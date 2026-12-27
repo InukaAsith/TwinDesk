@@ -99,10 +99,10 @@
     { id: 'ancs', icon: 'bluetooth', name: t('ANCS'), sub: t('ANCS only: notifications over Bluetooth') },
   ];
 
-  // The three ways as one pill; pick(id).
-  function modes(pick) {
-    const box = el('div', { class: 'im-modes', attrs: { role: 'radiogroup', 'aria-label': t('How the iPhone connects') } });
-    const btns = MODES.map((m, i) => {
+  // The three ways as one pill; pick(id). LIST, label: another choice (shared/ui-android.js).
+  function modes(pick, LIST = MODES, label = t('How the iPhone connects')) {
+    const box = el('div', { class: 'im-modes', attrs: { role: 'radiogroup', 'aria-label': label } });
+    const btns = LIST.map((m, i) => {
       const b = el('button', { class: 'im-mode', title: m.sub, attrs: { type: 'button', role: 'radio', 'aria-label': m.sub } }, [UI.lineIcon(m.icon), el('span', { text: m.name })]);
       b.onclick = () => { set(m.id); pick(m.id); };
       b.onkeydown = (e) => {
@@ -117,14 +117,14 @@
       return b;
     });
     function set(id) {
-      MODES.forEach((m, i) => {
+      LIST.forEach((m, i) => {
         const on = m.id === id;
         btns[i].classList.toggle('on', on);
         btns[i].setAttribute('aria-checked', String(on));
         btns[i].tabIndex = on ? 0 : -1;
       });
     }
-    set('app');
+    set(LIST === MODES ? 'app' : '');
     return { el: box, set };
   }
 
@@ -695,5 +695,5 @@
     };
   }
 
-  UI.iphone = { links, near, ancsCard, connect, slider, tab, settings, stateText, bonded, linkCard };
+  UI.iphone = { links, near, ancsCard, connect, slider, tab, settings, stateText, bonded, linkCard, parts: { line, qrBox, modes } };
 })();

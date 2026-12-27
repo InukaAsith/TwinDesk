@@ -19,11 +19,11 @@ UI.adbMessage = (message, device) => {
   return install ? t('Couldn’t install ({error})', { error: t(install[1]) }) : t(text);
 };
 
-// The connected Android phone's Home: wireless debugging while it isn't on, with Set Up, which asks the phone and
-// opens Connection, where its steps are. Once it's on the card goes; while it's being looked for, it stays as it was.
+// The connected Android phone's Home: wireless debugging while it isn't on, with Set Up, which opens
+// its steps (shared/ui-android.js). Once it's on the card goes; while it's being looked for, it stays as it was.
 UI.adbOffCard = () => {
   const t = (s) => (window.I18n ? window.I18n.t(s) : s);
-  const set = UI.button(t('Set Up'), () => { UI.api.phoneRetry(); UI.go('connection'); }, 'small primary');
+  const set = UI.button(t('Set Up'), () => { if (UI.android) UI.android.connect('adb'); else { UI.api.phoneRetry(); UI.go('connection'); } }, 'small primary');
   const row = UI.row(t('Wireless debugging is off'), '', [set]);
   const card = UI.card(t('Wireless debugging'), [row]);
   card.hidden = true;

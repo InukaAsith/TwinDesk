@@ -60,7 +60,7 @@
     note.replaceChildren(ic, el('span', { class: 'xp-note-t' }, [el('b', { text: tr('Previewing {kind}', { kind: tr(NAMES[UI.preview]) }) }),
       el('small', { text: tr('How this page looks with one connected. Nothing changes until you connect.') })]),
     UI.button(tr('Stop preview'), () => UI.previewKind(null), 'small'),
-    UI.button(tr(connect), () => { const k = UI.preview; UI.preview = null; paintBar(); place(); UI.go(k === 'ios' ? 'iossign' : 'connection'); }, 'small primary'));
+    UI.button(tr(connect), () => { const k = UI.preview; UI.preview = null; paintBar(); place(); UI.go(k === 'ios' ? 'iossign' : 'connection'); if (k === 'android' && UI.android) UI.android.connect(); }, 'small primary'));
     const head = page.querySelector(':scope > .page-head');
     if (head && head.nextSibling !== note) head.after(note);
   };
@@ -142,7 +142,7 @@
       dots.className = compact ? 'xp-dots' : 'xp-chips';
       const actions = el('div', { class: 'xp-actions' }, [
         UI.button(tr(peek), () => UI.previewKind(sel), 'small'),
-        UI.button(tr(connect), () => UI.go(sel === 'ios' ? 'iossign' : sel === 'web' ? 'web' : 'connection'), 'small primary'),
+        UI.button(tr(connect), () => { UI.go(sel === 'ios' ? 'iossign' : sel === 'web' ? 'web' : 'connection'); if (sel === 'android' && UI.android) UI.android.connect(); }, 'small primary'),
       ]);
       // The page: the kind and its two buttons in a bar above the picture, the features under it;
       // Home's card: dots and the buttons under the picture.

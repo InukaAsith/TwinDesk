@@ -50,6 +50,7 @@ UI.tab({
     const peerDev = el('div', { class: 'device mac' });
     const how = UI.iphone ? UI.iphone.slider() : null; // an iPhone: Hybrid | TwinDesk | ANCS
     const ancsCard = UI.iphone ? UI.iphone.ancsCard() : null; // the iPhone linked over Bluetooth: Connect full, Disconnect, Unlink
+    const androidConn = UI.android ? UI.android.card() : null; // an Android phone: the same popup for it (shared/ui-android.js)
     // iPhone or iPad: the popup that checks this computer, pairs and says what works (shared/ui-iphone.js).
     const iphoneConn = UI.iphone && api.qrPair ? UI.card(t('iPhone or iPad'), [UI.row(t('Connect an iPhone or iPad'),
       t('The TwinDesk app with a QR code, its notifications over Bluetooth, or both.'),
@@ -137,6 +138,7 @@ UI.tab({
           UI.card(t('Found nearby'), [discRow, foundList], { actions: [refresh] }),
           ...(qrPair ? [qrPair.el] : []),
           ...(ancsCard ? [ancsCard.el] : []),
+          ...(androidConn ? [androidConn] : []),
           ...(iphoneConn ? [iphoneConn] : []),
           hero,
       ] },
