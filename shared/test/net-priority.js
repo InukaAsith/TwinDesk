@@ -90,5 +90,29 @@ assert.strictEqual(disc.get('peer-1').address, '192.168.0.89');
   await new Promise((r) => setImmediate(r));
   assert.deepStrictEqual(dialed, [{ address: '10.77.44.2', port: P.PORT, fromSeen: true }]);
 
+  // 3. Even with ZERO UDP discovery (resolveAddress -> null), welcome.lan triggers automatic TB4 upgrade.
+  const dialed2 = [];
+  const link2 = new Link({
+    device: { id: 'self-id', name: 'Host' },
+    partner: () => false,
+    rankAddress,
+    probeTcp: async () => true,
+    resolveAddress: () => null,
+    store: {
+      load: () => ({ macId: 'peer-1', macName: 'mbair', os: P.OS.MAC, address: '192.168.0.89', port: P.PORT, fp: 'bb'.repeat(32), token: 'tok' }),
+      save: () => {},
+      clear: () => {},
+    },
+  });
+  link2.authed = true;
+  link2.mode = 'session';
+  link2.ws = { address: '192.168.0.89', port: P.PORT, readyState: 1, close() {}, terminate() {} };
+  link2.peerLan = ['10.77.44.2', '192.168.0.89'];
+  link2.peerLanPort = P.PORT;
+  link2._connect = () => { dialed2.push({ address: link2.dialAt, port: link2.dialPort, fromSeen: link2.fromSeen }); };
+  assert.strictEqual(link2.upgradeIfBetter(null), true);
+  await new Promise((r) => setImmediate(r));
+  assert.deepStrictEqual(dialed2, [{ address: '10.77.44.2', port: P.PORT, fromSeen: true }]);
+
   console.log('net-priority: ok');
 })().catch((e) => { console.error(e); process.exit(1); });

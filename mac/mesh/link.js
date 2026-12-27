@@ -53,6 +53,8 @@ class Link extends EventEmitter {
     // beacon with its id (and its fingerprint, which beacons show). pairing.address becomes it once a
     // session is up there; a different certificate there only makes it an address not to try again.
     this.badAt = new Set(); // 'address:port' where something else answered, till the next session
+    this.peerLan = []; // host's advertised LAN IPv4 addresses from welcome.lan (works even without UDP discovery)
+    this.peerLanPort = 0;
     this.upgradeCooldown = new Map(); // 'address:port' -> epoch ms until next TCP upgrade probe
     this.probingUpgrade = false;
     this.pairState = null; // pairing in progress: {phase, address, port, macName, code, error}
@@ -195,17 +197,42 @@ class Link extends EventEmitter {
     this.timers.reconnect = setTimeout(() => !this.ws && !this.pairState && this._connect('session'), 300);
   }
 
-  // If discovery sees a strictly higher-priority address (e.g. Thunderbolt Bridge over Ethernet/Wi-Fi),
-  // probe TCP reachability while idle and seamlessly upgrade the session without interrupting input.
+  // Best known candidate address from UDP discovery and the host's authenticated welcome.lan list.
+  _bestCandidate(extra = null) {
+    const cands = [];
+    const seen = extra || (this.pairing ? this.resolveAddress(this.pairing.macId) : null);
+    if (seen && seen.address && seen.port) cands.push({ address: seen.address, port: seen.port });
+    const lanPort = this.peerLanPort || (this.pairing && this.pairing.port) || P.PORT;
+    for (const addr of this.peerLan) {
+      if (addr && !cands.some((c) => c.address === addr && c.port === lanPort)) {
+        cands.push({ address: addr, port: lanPort });
+      }
+    }
+    const now = Date.now();
+    let best = null;
+    let bestRank = -1;
+    for (const c of cands) {
+      const key = c.address + ':' + c.port;
+      if (this.badAt.has(key) || (this.upgradeCooldown.get(key) || 0) > now) continue;
+      const r = this.rankAddress(c.address);
+      if (r > bestRank) {
+        best = c;
+        bestRank = r;
+      }
+    }
+    return best;
+  }
+
+  // If discovery or welcome.lan advertises a strictly higher-priority address (e.g. Thunderbolt Bridge
+  // over Ethernet/Wi-Fi), probe TCP reachability while idle and seamlessly upgrade the session.
   upgradeIfBetter(seen) {
     if (this.destroyed || this.stopped || !this.authed || this.mode !== 'session' || !this.ws || !this.pairing) return false;
     if (this.partner() || this.probingUpgrade) return false;
-    if (!seen || !seen.address || !seen.port) return false;
-    const key = seen.address + ':' + seen.port;
-    if (seen.address === this.ws.address && seen.port === this.ws.port) return false;
-    if (this.badAt.has(key)) return false;
-    if ((this.upgradeCooldown.get(key) || 0) > Date.now()) return false;
-    if (this.rankAddress(seen.address) <= this.rankAddress(this.ws.address)) return false;
+    const cand = this._bestCandidate(seen);
+    if (!cand) return false;
+    const key = cand.address + ':' + cand.port;
+    if (cand.address === this.ws.address && cand.port === this.ws.port) return false;
+    if (this.rankAddress(cand.address) <= this.rankAddress(this.ws.address)) return false;
 
     this.probingUpgrade = true;
     const finish = (reachable) => {
@@ -215,20 +242,20 @@ class Link extends EventEmitter {
         return;
       }
       if (this.destroyed || this.stopped || !this.authed || this.mode !== 'session' || !this.ws || this.partner()) return;
-      if (this.rankAddress(seen.address) <= this.rankAddress(this.ws.address)) return;
-      console.log(`[link] upgrading ${this.pairing.macName || this.pairing.macId} from ${this.ws.address} to ${seen.address}`);
-      this.dialAt = seen.address;
-      this.dialPort = seen.port;
+      if (this.rankAddress(cand.address) <= this.rankAddress(this.ws.address)) return;
+      console.log(`[link] upgrading ${this.pairing.macName || this.pairing.macId} from ${this.ws.address} to ${cand.address}`);
+      this.dialAt = cand.address;
+      this.dialPort = cand.port;
       this.fromSeen = true;
       this.attempt = 0;
       this._connect('session');
     };
     if (this.probeTcp) {
-      Promise.resolve(this.probeTcp(seen.address, seen.port)).then((ok) => finish(!!ok), () => finish(false));
+      Promise.resolve(this.probeTcp(cand.address, cand.port)).then((ok) => finish(!!ok), () => finish(false));
       return true;
     }
     let done = false;
-    const sock = net.createConnection({ host: seen.address, port: seen.port });
+    const sock = net.createConnection({ host: cand.address, port: cand.port });
     const end = (ok) => {
       if (done) return;
       done = true;
@@ -253,11 +280,10 @@ class Link extends EventEmitter {
     this.nw = this.nm = null;
     let target = mode === 'pair' ? this.pairState : this.pairing;
     if (mode === 'session' && !this.dialAt && this.pairing) {
-      const seen = this.resolveAddress(this.pairing.macId);
-      const key = seen && seen.address && seen.port ? seen.address + ':' + seen.port : '';
-      if (key && !this.badAt.has(key) && this.rankAddress(seen.address) > this.rankAddress(this.pairing.address)) {
-        this.dialAt = seen.address;
-        this.dialPort = seen.port;
+      const best = this._bestCandidate();
+      if (best && this.rankAddress(best.address) > this.rankAddress(this.pairing.address)) {
+        this.dialAt = best.address;
+        this.dialPort = best.port;
         this.fromSeen = true;
       }
     }
@@ -408,6 +434,10 @@ class Link extends EventEmitter {
     this.busyBy = '';
     this.badAt.clear();
     this.upgradeCooldown.clear();
+    if (Array.isArray(msg.lan)) {
+      this.peerLan = msg.lan.filter((a) => typeof a === 'string' && /^\d{1,3}(\.\d{1,3}){3}$/.test(a));
+      this.peerLanPort = Number.isInteger(msg.lanPort) && msg.lanPort > 0 && msg.lanPort < 65536 ? msg.lanPort : this.pairing.port;
+    }
     if (this.ws.fromSeen && (this.ws.address !== this.pairing.address || this.ws.port !== this.pairing.port)) {
       this.pairing.address = this.ws.address; // the host is here now: proven
       this.pairing.port = this.ws.port;
@@ -421,6 +451,8 @@ class Link extends EventEmitter {
     this.fx2Port = this.fx ? require('../../shared/meshfx.js').fx2Port(msg) : 0;
     this.fxAddress = peerIp(this.ws, this.pairing.address);
     this.emit('welcome', msg);
+    // If welcome.lan or discovery advertises a strictly faster interface (e.g. TB4), probe & upgrade while idle.
+    this.upgradeIfBetter(this.resolveAddress(this.pairing.macId));
   }
 
   _onError(msg) {
