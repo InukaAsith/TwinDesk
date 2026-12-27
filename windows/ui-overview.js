@@ -49,6 +49,12 @@ UI.tab({
     hsForm.hidden = true;
     let hsShown = false;
     const peerDev = el('div', { class: 'device mac' });
+    const how = UI.iphone ? UI.iphone.slider() : null; // an iPhone: Hybrid | TwinDesk | ANCS
+    const ancsCard = UI.iphone ? UI.iphone.ancsCard() : null; // the iPhone linked over Bluetooth: Connect full, Disconnect, Unlink
+    // iPhone or iPad: the popup that checks this computer, pairs and says what works (shared/ui-iphone.js).
+    const iphoneConn = UI.iphone && api.qrPair ? UI.card(t('iPhone or iPad'), [UI.row(t('Connect an iPhone or iPad'),
+      t('The TwinDesk app with a QR code, its notifications over Bluetooth, or both.'),
+      [UI.button(t('Connect'), () => UI.iphone.connect(), 'small primary')])]) : null;
     const hero = el('div', { class: 'card hero' }, [
       el('div', { class: 'hero-devices' }, [
         el('div', { class: 'hero-device' }, [el('div', { class: 'device pc' }), pcName]),
@@ -57,6 +63,7 @@ UI.tab({
       ]),
       status,
       sessionBtns,
+      how && how.el,
       hsForm,
       netCancel,
       bandNote,
@@ -95,7 +102,7 @@ UI.tab({
       refresh.disabled = true;
       refresh.textContent = t('Looking…');
       setTimeout(() => { refresh.disabled = false; refresh.textContent = t('Refresh'); }, 1500);
-    }, 'small');
+    }, 'small grow');
 
     // ---- a connected phone's wireless debugging (shared/ui-adb.js) and pairing by QR code (shared/ui-qrpair.js) ----
     const adb = UI.adbCard();
@@ -120,6 +127,8 @@ UI.tab({
           UI.card('', [addrRow, ipRow]),
           UI.card(t('Found nearby'), [discRow, foundList], { actions: [refresh] }),
           ...(qrPair ? [qrPair.el] : []),
+          ...(ancsCard ? [ancsCard.el] : []),
+          ...(iphoneConn ? [iphoneConn] : []),
           hero,
           returnCard,
       ] },
@@ -249,6 +258,9 @@ UI.tab({
       againBtn.hidden = connected || !s.paired || !(stopped || busyBy);
       againBtn.textContent = busyBy || (stopped && l.message) ? t('Take over') : t('Connect');
       sessionBtns.hidden = discBtn.hidden && againBtn.hidden;
+      if (how) how.update(s);
+      if (ancsCard) ancsCard.update(s);
+      if (iphoneConn) iphoneConn.hidden = !!(UI.isIphone && UI.isIphone(s) && UI.anyConnected(s));
       // Moving the session to Wi-Fi (files, screens through Bluetooth: netlink.js)
       const n = s.net || {};
       const moving = { hotspot: t('Switch on {name}’s hotspot, then type its name and password here.', { name: p.name }), asking: t('Asking {name} for Wi-Fi…', { name: p.name }), hosting: t('Starting Wi-Fi Direct for {name}…', { name: p.name }), joining: t('Joining {ssid}…', { ssid: n.ssid || 'Wi-Fi' }), joined: t('On Wi-Fi with {name}', { name: p.name }) }[n.state];
@@ -368,7 +380,7 @@ UI.tab({
         const online = x.id === live;
         const waking = !online && wk.waking === x.id;
         // An offline computer that told us how to wake it gets Wake.
-        const wakeBtn = !online && wk.peers[x.id] ? UI.button(waking ? t('Waking…') : t('Wake'), () => api.wakePeer(x.id), 'small') : null;
+        const wakeBtn = !online && wk.peers[x.id] ? UI.button(waking ? t('Waking…') : t('Wake'), () => api.wakePeer(x.id), 'small grow') : null;
         if (wakeBtn) wakeBtn.disabled = waking;
         const route = x.mine ? routeOf(s) : null;
         const status = online ? (route && route.now ? t('Connected · {address}', { address: route.now }) : t('Connected')) : waking ? t('Waking {name}…', { name: x.name }) : x.hint;
@@ -377,8 +389,8 @@ UI.tab({
           route ? route.select : null,
           wakeBtn,
           // Switch to it: whatever the session is now, it ends (paired, and nearby to be reached).
-          !online && x.connect ? UI.button(live ? t('Switch') : t('Connect'), x.connect, 'small') : null,
-          UI.button(t('Forget'), x.forget, 'small'),
+          !online && x.connect ? UI.button(live ? t('Switch') : t('Connect'), x.connect, 'small grow') : null,
+          UI.button(t('Forget'), x.forget, 'small grow'),
         ], { literal: true });
         if (route && route.missed) r.hint.classList.add('bad');
         r.querySelector('.text').prepend(UI.osIcon(UI.osOf ? UI.osOf(x) : x.os));

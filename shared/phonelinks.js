@@ -11,7 +11,7 @@ const SCHEMES = { sms: 'sms', smsto: 'sms', mms: 'sms', mmsto: 'sms', tel: 'tel'
 
 function parse(arg) {
   const s = typeof arg === 'string' ? arg.trim() : '';
-  const m = /^([a-z]+):(?:\/\/)?([^?#]*)(?:\?([^#]*))?/i.exec(s);
+  const m = /^([a-z]+):(?:\/\/)?([^?&#]*)(?:[?&]([^#]*))?/i.exec(s); // sms:+1&body=hi is Apple's form
   if (!m || s.length > 4000) return null;
   const kind = SCHEMES[m[1].toLowerCase()];
   if (!kind) return null;
@@ -22,7 +22,9 @@ function parse(arg) {
   let body = '';
   if (kind === 'sms' && m[3]) {
     for (const kv of m[3].split('&')) {
-      const [k, v = ''] = kv.split('=');
+      const eq = kv.indexOf('=');
+      const k = eq < 0 ? kv : kv.slice(0, eq);
+      const v = eq < 0 ? '' : kv.slice(eq + 1); // a body may hold '=' of its own (body=2+2=4)
       if (k.toLowerCase() !== 'body') continue;
       try { body = decodeURIComponent(v.replace(/\+/g, ' ')); } catch (_) { body = v; }
     }

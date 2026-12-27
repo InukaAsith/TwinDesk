@@ -49,11 +49,34 @@
     return r;
   }
 
+  // A button's or a tab's icon, by what it says.
+  const SIGNS = {
+    'Install': 'M10 3v9 M6.5 8.5 10 12l3.5-3.5 M4 15.5h12', 'Update': 'M15.8 8A6 6 0 1 0 16 11.5 M16 4v4h-4', 'Uninstall': 'M4 5.5h12 M8 5.5V4h4v1.5 M5.5 5.5l.8 11h7.4l.8-11 M8.5 8.5v5 M11.5 8.5v5',
+    'Open': 'M11.5 4H16v4.5 M16 4l-7 7 M13.5 11.5V16H4V6.5h4.5', 'Choose…': 'M2.5 5h5.5l1.5 2h8v9.5h-15z', 'Use': 'M4.5 10.5l3.5 3.5 7.5-8', 'Back': 'M12 4.5 6.5 10l5.5 5.5',
+    'Browse': 'M4 4h5v5H4z M11 4h5v5h-5z M4 11h5v5H4z M11 11h5v5h-5z', 'Themes': 'M10 3a7 7 0 1 0 0 14c1.5 0 1.5-1.2 1-2s0-2 1.5-2H15a2.5 2.5 0 0 0 2-2.5C17 6 14 3 10 3z M6.5 9h.1 M9 6.3h.1 M12.5 7h.1',
+    'Installed': 'M10 2.5a7.5 7.5 0 1 0 0 15 7.5 7.5 0 0 0 0-15z M6.8 10.2l2.2 2.2 4.2-4.6',
+  };
+  Object.assign(SIGNS, { 'Updates': SIGNS.Update, 'Refresh': SIGNS.Update, 'Updating…': SIGNS.Update, 'Installing…': SIGNS.Install, 'Try again': SIGNS.Update, 'Restart': SIGNS.Update });
+  let signs = null;
+  function sign(b, text) {
+    if (!signs) signs = new Map(Object.entries(SIGNS).map(([k, d]) => [t(k), d]));
+    const d = signs.get(text);
+    if (!d) return b;
+    const NS = 'http://www.w3.org/2000/svg', s = document.createElementNS(NS, 'svg'), p = document.createElementNS(NS, 'path');
+    s.setAttribute('viewBox', '0 0 20 20');
+    s.setAttribute('class', 'bi');
+    s.setAttribute('aria-hidden', 'true');
+    p.setAttribute('d', d);
+    s.append(p);
+    b.prepend(s);
+    b.classList.toggle('red', text === t('Uninstall'));
+    return b;
+  }
   const button = (text, run, o = {}) => {
     const b = el('button', { type: 'button', className: `btn${o.primary ? ' primary' : ''}`, text, disabled: !!o.disabled || busy, onclick: run });
     if (o.label) b.setAttribute('aria-label', o.label);
     b.dataset.key = o.key || '';
-    return b;
+    return sign(b, text);
   };
   const toggle = (label, on, run, key, disabled) => {
     const s = el('input', { type: 'checkbox', className: 'switch', checked: on, disabled: !!disabled || busy });
@@ -78,7 +101,7 @@
       p.setAttribute('d', f[0]);
       svg.append(p);
       tile.append(svg);
-      tile.style.background = f[1];
+      UI.glassIcon(tile, f[1], f[2] || '');
     } else tile.textContent = [...name][0] || '';
     return tile;
   }
@@ -115,6 +138,8 @@
   };
   const opens = (p) => ({ icon: icon(p.id, p.name), open: () => go(p.id), key: 'about:' + p.id });
   const by = (p) => ({ text: p.author ? t('By {name}', { name: p.author }) : '' });
+  // How often it was downloaded, in the language's own short form (1.2K); none known: nothing.
+  const downloads = (e) => (e && Number.isSafeInteger(e.downloads) && e.downloads > 0 ? (e.downloads === 1 ? t('1 download') : t('{n} downloads', { n: new Intl.NumberFormat(i18n.locale, { notation: 'compact', maximumFractionDigits: 1 }).format(e.downloads) })) : '');
   const section = (title, rows) => (rows.length ? [title ? el('h2', { text: title }) : null, el('div', { className: 'card' }, rows)] : []);
   const empty = (text) => el('div', { className: 'empty', text });
   const caps = (list) => list.map((c) => t(v.caps[c] || c));
@@ -182,6 +207,23 @@
       p.devices.length ? null : row(t('No other computer connected'), '', [], []),
     ].filter(Boolean);
   }
+  // What it has to ask for (the screen, the mouse and keyboard): the person's answer, to change or take back.
+  function grants(p) {
+    const time = (ms) => new Date(ms).toLocaleTimeString(i18n.locale, { hour: '2-digit', minute: '2-digit' });
+    return (p.grants || []).map((g) => {
+      const label = caps([g.cap])[0];
+      const c = el('select', { disabled: busy }, [['ask', t('Ask each time')], ['hour', t('For an hour')], ['always', t('Always allowed')], ['no', t('Not allowed')]].map(([value, text]) => el('option', { value, text })));
+      c.value = g.how;
+      c.setAttribute('aria-label', label);
+      c.dataset.key = `${p.id}!${g.cap}`;
+      c.onchange = async () => {
+        await act({ do: 'grant', id: p.id, cap: g.cap, how: c.value });
+        const now = [...document.querySelectorAll('[data-key]')].find((x) => x.dataset.key === c.dataset.key);
+        if (now) now.focus({ preventScroll: true }); // it was drawn anew
+      };
+      return row(label, '', [g.until ? { text: t('Allowed until {time}', { time: time(g.until) }) } : null, g.used ? { text: t('Last used at {time}', { time: time(g.used) }) } : null], [c]);
+    });
+  }
   function details(p) {
     if (!p.running) return null;
     const used = new Set();
@@ -203,7 +245,7 @@
       if (c.list && c.list.length) rows.push(el('div', { className: 'plugin-list' }, c.list.map(own)));
     }
     for (const d of p.settings) settingRow(d.key);
-    rows.push(...devices(p));
+    rows.push(...grants(p), ...devices(p));
     return rows.length ? el('div', { className: 'more' }, rows) : null;
   }
 
@@ -222,16 +264,16 @@
   }, { primary: true, disabled: !!v.working, key: 'in:' + e.id, label: `${t('Install')} ${e.name}` });
   const openButton = (p) => ((p.tab ? !p.restart : p.html) && p.running ? button(t('Open'), () => act({ do: 'page', id: p.id }), { key: 'open:' + p.id, label: `${t('Open')} ${p.name}` }) : null);
   const removeButton = (p) => button(t('Uninstall'), async () => { if (await ask(t('Uninstall {name}?', { name: p.name }), t('Its settings and data on this computer will also be deleted.'), [], t('Uninstall'))) act({ do: 'uninstall', id: p.id }); }, { key: 'rm:' + p.id, label: `${t('Uninstall')} ${p.name}` });
-  const onSwitch = (p) => toggle(p.name, p.on && !p.blocked, (on) => act({ do: 'set', id: p.id, on }), 'on:' + p.id, p.blocked || p.missing);
+  const onSwitch = (p) => toggle(p.name, p.on && !p.blocked && !p.unfit, (on) => act({ do: 'set', id: p.id, on }), 'on:' + p.id, p.blocked || p.missing || p.unfit);
   // A theme: Use, and what the window has now.
   const useButtons = (p) => (p.on && !p.blocked ? (p.themes || []).map((x) => button(p.themes.length > 1 ? x.name : t('Use'), () => act({ do: 'theme', theme: x.id }), { disabled: x.using, key: 'use:' + x.id, label: `${t('Use')} ${x.name}` })) : []);
   const trouble = (p) => [
     p.source === 'manual' ? { text: t('Developer plugin, not verified by TwinDesk') } : null,
-    p.error ? { text: p.error, bad: true } : null,
+    p.unfit || p.error ? { text: p.unfit || p.error, bad: true } : null, // not for this TwinDesk, or what stopped it
     p.restart ? { text: t('Restart needed') } : null,
     p.missing ? { text: t('Plugin files are missing. Uninstall the plugin, then install it again.'), bad: true } : null,
   ].filter(Boolean);
-  const whyNot = (e) => (e.why === 'newer' ? t('Requires a newer version of TwinDesk') : t('Not available for this computer'));
+  const whyNot = (e) => (e.why === 'newer' ? (e.min ? t('Requires TwinDesk {version} or later', { version: e.min }) : t('Requires a newer version of TwinDesk')) : e.why === 'old' ? t('Not made for this version of TwinDesk') : t('Not available for this computer'));
   const badge = () => el('span', { className: 'badge', text: t('Installed') });
 
   function installed() {
@@ -278,7 +320,7 @@
     const mine = themes ? new Map(v.plugins.map((p) => [p.id, p])) : null;
     if (themes) for (const p of v.plugins) if (p.theme && !list.some((e) => e.id === p.id) && matches(p.name, p.description, p.author)) list.push({ ...p, installed: true });
     out.push(...section(themes ? '' : t('Plugin store'), list.map((e) => row(e.name, e.version, [
-      { text: e.description }, by(e), e.version || e.installed ? null : { text: whyNot(e) },
+      { text: e.description }, { text: [by(e).text, downloads(e)].filter(Boolean).join(', ') }, e.version || e.installed ? null : { text: whyNot(e) },
     ], [e.featured ? el('span', { className: 'badge featured', text: t('Featured') }) : null, ...(e.installed ? (themes && useButtons(mine.get(e.id)).length ? useButtons(mine.get(e.id)) : [badge()]) : [e.version ? installButton(e) : null])].filter(Boolean), opens(e)))));
     if (!themes) out.push(...section(t('Comes with TwinDesk'), v.features.filter((f) => f.gone && matches(t(f.label))).map((f) => row(t(f.label), '', [f.restart ? { text: t('Restart needed') } : null], [
       button(t('Install'), () => act({ do: 'feature', id: f.id, on: true, gone: false }), { primary: true, key: 'in:' + f.id, label: `${t('Install')} ${t(f.label)}` }),
@@ -336,6 +378,7 @@
       [t('Author'), x.author], [t('Last update'), e && e.date ? date(e.date) : ''], [t('Version'), version],
       [t('Works on'), (x.systems || []).flatMap((s) => (s === 'any' ? Object.keys(SYSTEMS) : [s])).map((s) => SYSTEMS[s]).filter(Boolean).join(', ')],
       [t('Size'), e && e.size ? `${Math.max(1, Math.round(e.size / 1024))} KB` : ''], [t('Licence'), x.license],
+      [t('Downloads'), e && e.downloads > 0 ? new Intl.NumberFormat(i18n.locale).format(e.downloads) : ''],
     ].filter((f) => f[1]);
     const needs = caps(x.needs || []);
     const fact = (name, kids) => el('div', { className: 'fact' }, [el('h4', { text: name }), ...kids]);
@@ -375,13 +418,14 @@
     if (shown) {
       const b = el('button', { type: 'button', className: 'back', text: t('Back'), onclick: () => go('') });
       b.dataset.key = 'back';
+      sign(b, t('Back'));
       $('tabs').replaceChildren(b);
     } else $('tabs').replaceChildren(...[['browse', t('Browse')], ['themes', t('Themes')], ['installed', t('Installed')], ['updates', t('Updates')]].map(([id, name]) => {
       const b = el('button', { type: 'button', text: name, onclick: () => { tab = id; draw(); $('list').scrollTop = 0; } }, [id === 'updates' && ups ? el('span', { className: 'count', text: String(ups) }) : null]);
       b.setAttribute('role', 'tab');
       b.setAttribute('aria-selected', String(tab === id));
       b.dataset.key = 'tab:' + id;
-      return b;
+      return sign(b, name);
     }));
     const restart = v.restart || v.features.some((f) => f.restart);
     $('bar').hidden = !error && !restart;
@@ -400,9 +444,29 @@
   $('find').placeholder = t('Search');
   $('find').setAttribute('aria-label', t('Search'));
   $('find').oninput = draw;
+  // The list and its download counts again; the rest of the window stays usable meanwhile.
+  const reload = $('reload');
+  sign(reload, t('Refresh'));
+  reload.title = t('Refresh');
+  reload.setAttribute('aria-label', t('Refresh'));
+  reload.onclick = async () => {
+    if (reload.classList.contains('busy')) return;
+    reload.classList.add('busy');
+    try { await window.plugins.act({ do: 'refresh' }); } finally { reload.classList.remove('busy'); }
+  };
   // Back: Esc, Alt+Left and the mouse's back button. To the list where it was.
   window.addEventListener('keydown', (e) => { if (shown && !document.querySelector('dialog') && (e.key === 'Escape' || (e.altKey && e.key === 'ArrowLeft'))) { e.preventDefault(); go(''); } });
   window.addEventListener('mouseup', (e) => { if (e.button === 3 && shown && !document.querySelector('dialog')) go(''); });
-  window.plugins.onView((x) => { v = x; if (!document.querySelector('dialog')) draw(); });
+  // Opened for one plugin (its page), once the store's list is here.
+  let want = q.get('show') || '';
+  const wanted = () => {
+    if (!want || document.querySelector('dialog') || !(v.store || []).concat(v.plugins).some((x) => x.id === want)) return;
+    const id = want;
+    want = '';
+    go(id);
+  };
+  $('tabs').addEventListener('click', () => { want = ''; }); // they went elsewhere meanwhile
+  window.plugins.onShow((id) => { want = id; wanted(); });
+  window.plugins.onView((x) => { v = x; if (!document.querySelector('dialog')) draw(); wanted(); });
   act({ do: 'get' });
 })();

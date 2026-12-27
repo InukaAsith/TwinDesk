@@ -2,8 +2,8 @@
 // An introduction to a feature, on its page in place of the settings: a picture of its own, animated, in
 // the colours of its sidebar icon, its name, what it does, and Dismiss, which shows the settings. On a page
 // with a switch at the top it's there while that's off, and Dismiss holds until TwinDesk starts again; on
-// one without (Files, Terminal, Mount) it's there until dismissed, which is remembered. Messages, Calls and
-// Photos (inline): their page has nothing to show while off, so the picture fills the room under its top
+// one without (Files, Terminal, Mount) it's there until dismissed, which is remembered. Messages, Calls,
+// Photos, Phone Files and Drop (inline): their page has nothing to show while off, so the picture fills the room under its top
 // (the search box, the settings button), every time it's off, without Dismiss. Every desktop app;
 // shared/mesh-intro.js draws devices with device().
 //   FeatureArt.FREE                -> tab ids that work without a connected device; on the others (and Overview's
@@ -14,9 +14,11 @@
 //   FeatureArt.create(id, { color, keep, onDismiss, inline }) -> { el, set(show) }; color: the tab's (a CSS gradient),
 //     keep: Dismiss is remembered; inline: the page's off state, under the page's own top
 //   FeatureArt.picture(scene, { color }) -> a scene alone, part of a page (Full KVM's, shared/ui-fullkvm.js)
+//   FeatureArt.OFF                 -> the pages that show their scene every time they're off (inline)
+// A scene moves only while it's on screen in the window in front, for 30 seconds at most (play, below).
 (function () {
   const t = (text) => window.I18n ? window.I18n.t(text) : text;
-  const FREE = ['home', 'explore', 'files', 'fullkvm', 'overview', 'android-overview', 'ios-overview', 'multi', 'debug', 'activity', 'general', 'about', 'phone', 'calls', 'messages', 'media', 'pfiles', 'web', 'airplay', 'iossign', 'wd-overview', 'wd-share', 'wd-receive', 'wd-remote', 'wd-clipboard', 'wd-notifications', 'wd-files', 'wd-drop', 'wd-audio', 'wd-camera']; // web, airplay, wd-*: TwinDesk Web (shared/ui-web.js), its own server; iossign: TwinDesk iPhone, on its own
+  const FREE = ['home', 'ancs-home', 'explore', 'files', 'fullkvm', 'overview', 'android-overview', 'ios-overview', 'multi', 'debug', 'activity', 'general', 'about', 'phone', 'calls', 'ios-calls', 'messages', 'ios-messages', 'media', 'pfiles', 'web', 'airplay', 'iossign', 'wd-overview', 'wd-share', 'wd-receive', 'wd-remote', 'wd-clipboard', 'wd-notifications', 'wd-files', 'wd-drop', 'wd-audio', 'wd-camera']; // web, airplay, wd-*: TwinDesk Web (shared/ui-web.js), its own server; iossign: TwinDesk iPhone, on its own
 
   // Nothing connected: a switch of a feature can't be turned on or off (it shows dimmed, styled from
   // .no-peer). Held here, before the page's own handler, so each page keeps setting its switches as it does.
@@ -91,6 +93,28 @@
   }
   const sparkle = (x, y, s, dur, begin) => `<g transform="translate(${x} ${y}) scale(${s})"><g>${grow(dur, '0.4;1.15;0.4', '', begin)}`
     + '<path class="fa-c1" d="M0-9C1-2 2-1 9 0C2 1 1 2 0 9C-1 2-2 1-9 0C-2-1-1-2 0-9z"/></g></g>';
+
+  // An <svg>'s animations run only while it can be seen in the window in front, and stop after 30 s: a page left open
+  // costs nothing. One observer and one timer for all of them.
+  const RUN_MS = 30000;
+  const seen = new Set();
+  let rest = 0;
+  const still = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const move = () => {
+    clearTimeout(rest);
+    const on = document.hasFocus() && !document.hidden;
+    for (const s of seen) { if (on) s.unpauseAnimations(); else s.pauseAnimations(); }
+    if (on && seen.size) rest = setTimeout(() => { for (const s of seen) s.pauseAnimations(); }, RUN_MS);
+  };
+  const eye = still || !window.IntersectionObserver ? null : new IntersectionObserver((list) => {
+    for (const e of list) {
+      if (e.isIntersecting) seen.add(e.target);
+      else { seen.delete(e.target); e.target.pauseAnimations(); if (!e.target.isConnected) eye.unobserve(e.target); }
+    }
+    move();
+  });
+  if (eye) { window.addEventListener('focus', move); window.addEventListener('blur', move); document.addEventListener('visibilitychange', move); }
+  const play = (svg) => { if (eye && svg && svg.pauseAnimations) { svg.pauseAnimations(); svg.setCurrentTime(1.6); eye.observe(svg); } }; // it starts part way in: never an empty picture
 
   // ---- one picture per feature, each its own scene ----
   const SCENES = {
@@ -406,11 +430,104 @@
     return out;
   };
 
+  // Drop: one conversation between a computer, a phone and a tablet; a picture, a file and a message go round.
+  SCENES.drop = (id) => {
+    const D = 6;
+    const bubble = (x, y, w, at, mine) => `<g opacity="0">${fade(D, '0;0;1;1;0', `0;${at};${at + 0.04};0.94;1`)}`
+      + `<rect ${mine ? `fill="url(#fa-g-${id})"` : 'class="fa-paper fa-out"'} x="${x}" y="${y}" width="${w}" height="16" rx="8"/></g>`;
+    const go = (path, at, what) => `<g opacity="0">${what}<animateMotion dur="${D}s" ${rep} calcMode="linear" path="${path}" keyPoints="0;0;1;1" keyTimes="0;${at};${at + 0.14};1"/>`
+      + `${fade(D, '0;1;0;0', `0;${at};${at + 0.14};1`, 'discrete')}</g>`;
+    const note = `<rect fill="url(#fa-g-${id})" x="-15" y="-9" width="30" height="18" rx="9"/><path class="fa-wlines" d="M-8 0h16"/>`;
+    const photo = `<rect class="fa-paper fa-out" x="-13" y="-11" width="26" height="22" rx="4"/><circle class="fa-c2" cx="5" cy="-4" r="2.6"/><path class="fa-c1" d="M-10 8l7-9 5 6 3-3 5 6z"/>`;
+    return '<ellipse class="fa-bg" cx="200" cy="124" rx="180" ry="102"/>'
+      + '<path class="fa-dash" d="M150 92Q210 40 268 70M150 124Q200 170 262 158"/>'
+      + laptop(34, 70, 122, 82) + bubble(48, 84, 52, 0.02, true) + bubble(84, 104, 58, 0.36, false) + bubble(48, 124, 44, 0.66, false)
+      + phone(272, 26, 52, 96) + bubble(280, 42, 30, 0.2, false) + bubble(286, 62, 30, 0.32, true) + bubble(280, 82, 26, 0.66, false)
+      + '<rect class="fa-dev" x="262" y="134" width="106" height="78" rx="9"/><rect class="fa-scr" x="269" y="141" width="92" height="64" rx="4"/>'
+      + bubble(276, 148, 46, 0.2, false) + bubble(276, 168, 40, 0.42, false) + bubble(312, 188, 42, 0.58, true)
+      + go('M150 92Q210 40 268 70', 0.06, note) + go('M150 124Q200 170 262 158', 0.06, note)
+      + go('M268 70Q210 40 150 92', 0.34, photo) + go('M262 158Q200 170 150 124', 0.6, doc(0.6));
+  };
+  // ---- connecting an iPhone (shared/ui-iphone.js), one picture a step ----
+  // A QR code: three corners and a scatter of dots, w x w at x, y.
+  const qr = (x, y, w) => {
+    const k = w / 9;
+    const corner = (cx, cy) => `<path class="fa-c2" fill-rule="evenodd" d="M${x + cx * k} ${y + cy * k}h${3 * k}v${3 * k}h${-3 * k}z M${x + (cx + 0.7) * k} ${y + (cy + 0.7) * k}v${1.6 * k}h${1.6 * k}v${-1.6 * k}z"/>`;
+    const dots = '40 51 42 43 04 15 24 34 44 54 64 75 84 46 57 48 66 68 77 86 88 55 73'.split(' ').map((d) => `<rect class="fa-c2" x="${x + d[0] * k}" y="${y + d[1] * k}" width="${k}" height="${k}"/>`).join('');
+    return `<rect class="fa-paper" x="${x - 6}" y="${y - 6}" width="${w + 12}" height="${w + 12}" rx="6"/>${corner(0, 0)}${corner(6, 0)}${corner(0, 6)}${dots}`;
+  };
+  const tickAt = (id, x, y, extra = '') => `<g transform="translate(${x} ${y})"><g>${extra}<circle fill="url(#fa-g-${id})" r="13"/><path class="fa-wlines" d="M-6 0l4 4L6-4.5"/></g></g>`;
+  // The same Wi-Fi for both: waves between a laptop and a phone.
+  SCENES['ios-wifi'] = (id) => {
+    const wave = (r, i) => `<path class="fa-band" opacity="0.2" d="M${206 - r} ${112 - r * 0.62}a${r * 1.18} ${r * 1.18} 0 0 1 ${2 * r} 0">${fade(2.4, '0.2;0.2;1;1;0.2', `0;${0.15 + i * 0.18};${0.2 + i * 0.18};0.9;1`)}</path>`;
+    return '<ellipse class="fa-bg" cx="204" cy="122" rx="182" ry="100"/>'
+      + laptop(44, 84, 126, 82) + win(58, 98, 98, 54) + '<path class="fa-lines" d="M68 122h56M68 134h38"/>'
+      + phone(284, 62, 56, 112) + '<rect class="fa-c1" x="296" y="82" width="32" height="22" rx="5"/><path class="fa-lines" d="M297 118h30M297 130h20"/>'
+      + `<circle fill="url(#fa-g-${id})" cx="206" cy="122" r="6.5"/>${wave(14, 0)}${wave(28, 1)}${wave(42, 2)}`;
+  };
+  // The phone's camera on the code on this computer's screen.
+  SCENES['ios-scan'] = (id) => '<ellipse class="fa-bg" cx="200" cy="120" rx="182" ry="102"/>'
+    + monitor(44, 40, 176, 116) + qr(97, 62, 70)
+    + `<g>${shift(4, '10 6;0 0;0 0;10 6', '0;0.25;0.8;1')}${phone(254, 58, 70, 138)}`
+    + '<path class="fa-band" d="M268 96v-10h10M300 86h10v10M310 136v10h-10M278 146h-10v-10"/>'
+    + `<g opacity="0.9">${qr(277, 104, 24)}</g><rect fill="url(#fa-g-${id})" x="268" y="92" width="42" height="3" rx="1.5">${shift(2, '0 0;0 48;0 0')}</rect></g>`
+    + `<path class="fa-dash" d="M224 104Q240 96 252 104"/>`;
+  // The same number on both: Pair.
+  SCENES['ios-code'] = (id) => {
+    const D = 4.5;
+    const code = (x, y, k) => [0, 1, 2, 3, 4, 5].map((i) => `<rect class="${i % 2 ? 'fa-c2' : 'fa-c1'}" x="${x + (i + (i > 2 ? 0.6 : 0)) * k * 1.5}" y="${y}" width="${k}" height="${k * 1.5}" rx="${k * 0.25}"/>`).join('');
+    const press = `<animate attributeName="opacity" dur="${D}s" ${rep} values="1;1;0.45;1;1" keyTimes="0;0.4;0.46;0.54;1"/>`;
+    return '<ellipse class="fa-bg" cx="200" cy="120" rx="182" ry="102"/>'
+      + monitor(40, 40, 184, 118) + '<rect class="fa-paper fa-out" x="68" y="62" width="128" height="72" rx="9"/>' + code(81, 74, 10)
+      + `<rect fill="url(#fa-g-${id})" x="104" y="106" width="56" height="17" rx="8.5">${press}</rect>`
+      + phone(262, 48, 78, 150) + '<rect class="fa-paper fa-out" x="271" y="86" width="60" height="66" rx="8"/>' + code(277, 97, 5)
+      + `<rect fill="url(#fa-g-${id})" x="280" y="124" width="42" height="15" rx="7.5">${press}</rect>`
+      + `<g opacity="0">${fade(D, '0;0;1;1;0', '0;0.56;0.62;0.94;1')}${tickAt(id, 243, 60)}</g>`;
+  };
+  // iPhone Settings › Bluetooth › ⓘ: Share System Notifications switched on, and they come.
+  SCENES['ios-share'] = (id) => {
+    const D = 5;
+    const rowAt = (y, w) => `<rect class="fa-paper" x="70" y="${y}" width="124" height="28" rx="8"/><path class="fa-lines" d="M82 ${y + 14}h${w}"/>`;
+    return '<ellipse class="fa-bg" cx="204" cy="120" rx="182" ry="104"/>'
+      + phone(58, 16, 148, 214) + '<path class="fa-lines wide" d="M96 48h72"/>' + rowAt(64, 46) + rowAt(100, 60) + '<rect class="fa-paper fa-out" x="70" y="136" width="124" height="34" rx="9"/><path class="fa-lines" d="M82 148h54M82 158h38"/>'
+      + `<rect class="fa-desk" x="154" y="144" width="32" height="18" rx="9"/><rect fill="url(#fa-g-${id})" x="154" y="144" width="32" height="18" rx="9" opacity="0">${fade(D, '0;0;1;1;0', '0;0.24;0.3;0.95;1')}</rect>`
+      + `<g>${shift(D, '0 0;0 0;14 0;14 0;0 0', '0;0.24;0.3;0.95;1')}<circle class="fa-paper fa-out" cx="163" cy="153" r="7"/></g>`
+      + monitor(236, 70, 132, 86)
+      + `<g opacity="0">${fade(D, '0;0;1;1;0', '0;0.42;0.5;0.95;1')}<rect class="fa-paper fa-out" x="282" y="84" width="74" height="24" rx="6"/><circle class="fa-c2" cx="294" cy="96" r="5"/><path class="fa-lines" d="M304 93h42M304 100h28"/></g>`
+      + `<g opacity="0">${fade(D, '0;0;1;1;0', '0;0.6;0.68;0.95;1')}<rect class="fa-paper fa-out" x="282" y="114" width="74" height="24" rx="6"/><circle class="fa-c1" cx="294" cy="126" r="5"/><path class="fa-lines" d="M304 123h34M304 130h42"/></g>`;
+  };
+  // It asks on this computer: Allow.
+  SCENES['ios-allow'] = (id) => {
+    const D = 4;
+    return '<ellipse class="fa-bg" cx="200" cy="122" rx="182" ry="102"/>'
+      + monitor(106, 34, 228, 136) + '<rect class="fa-paper fa-out" x="146" y="58" width="148" height="86" rx="10"/>'
+      + phone(158, 70, 20, 34) + '<path class="fa-lines" d="M190 80h84M190 93h56"/>'
+      + `<rect class="fa-desk" x="160" y="116" width="54" height="18" rx="9"/><rect fill="url(#fa-g-${id})" x="224" y="116" width="58" height="18" rx="9">${fade(D, '1;1;0.45;1;1', '0;0.5;0.56;0.64;1')}</rect>`
+      + `<g>${shift(D, '60 46;60 46;0 0;0 0;60 46', '0;0.1;0.45;0.8;1')}<path class="fa-dev" stroke="#fff" stroke-width="1.5" d="M254 124l22 8.5-9.5 3-3.5 9.5z"/></g>`
+      + person(66, 250, 1.1, { back: true, hair: 'hr2', shirt: 'fa-c2' });
+  };
+  // Phone unlock: a finger on the phone's sensor, the word goes across, the computer's padlock opens.
+  SCENES.unlock = (id) => {
+    const D = 5;
+    const shut = fade(D, '1;0;1', '0;0.5;0.96', 'discrete');
+    const open = fade(D, '0;1;0', '0;0.5;0.96', 'discrete');
+    return '<ellipse class="fa-bg" cx="204" cy="122" rx="176" ry="102"/>'
+      + phone(56, 38, 84, 160)
+      + `<circle class="fa-c1" cx="98" cy="126" r="24" opacity="0.35"><animate attributeName="r" dur="${D}s" ${rep} values="18;18;30;18;18" keyTimes="0;0.1;0.22;0.34;1"/></circle>`
+      + `<g class="fa-band thin"><path d="M88 134c2-4 3-7 3-11a7 7 0 0 1 14 0c0 6-1 11-3 16"/><path d="M98 122c0 6-1 11-4 16"/><path d="M83 128c1-2 1-4 1-6a14 14 0 0 1 28 0c0 4 0 7-1 10"/></g>`
+      + '<path class="fa-dash" d="M146 112Q186 78 222 98"/>'
+      + `<circle fill="url(#fa-g-${id})" r="7" opacity="0">${along(D, '146,112;146,112;184,89;222,98;222,98', '0;0.28;0.38;0.48;1')}${fade(D, '0;1;0;0', '0;0.28;0.48;1', 'discrete')}</circle>`
+      + monitor(208, 42, 158, 108)
+      + `<g>${shut}<path class="fa-band" d="M275 90v-9a12 12 0 0 1 24 0v9"/></g><g opacity="0">${open}<path class="fa-band" d="M275 90v-15a12 12 0 0 1 24 0v2"/></g>`
+      + `<rect fill="url(#fa-g-${id})" x="268" y="88" width="38" height="30" rx="7"/><circle class="fa-paper" cx="287" cy="101" r="3.6"/><path class="fa-paper" d="M285.5 102h3v7h-3z"/>`
+      + `<g opacity="0" transform="translate(334 128)">${open}<circle class="fa-c1" r="10"/><path class="fa-wlines" d="M-4.5 0.5l3 3 6-6.500"/></g>`;
+  };
+
   // Tab ids -> scene: the Mac's screen tabs and the PC apps' are called differently.
   const SCENE = {
     cursor: 'cursor', keyboard: 'keyboard', clipboard: 'clipboard', notifications: 'notifications', audio: 'audio', apps: 'apps',
     share: 'share', receive: 'view', 'mac-pc': 'view', 'pc-mac': 'mirror', files: 'files', terminal: 'terminal', mount: 'mount',
-    calls: 'calls', messages: 'messages', media: 'media', pfiles: 'pfiles', camera: 'camera', remote: 'remote', rezume: 'rezume',
+    calls: 'calls', messages: 'messages', media: 'media', pfiles: 'pfiles', camera: 'camera', remote: 'remote', rezume: 'rezume', drop: 'drop',
   };
 
   // The feature's name and what it does, the same for every device.
@@ -436,6 +553,11 @@
     remote: ['Phone as a remote', 'Use the phone as this computer’s touchpad, keyboard or gamepad.'],
     rezume: ['ReZume', 'Like Handoff on Apple devices: go on here with the page, document or phone app you were using on the other device, and the other way round.'],
   };
+
+  TEXT.drop = ['Drop', 'One conversation with all your devices: send a message, link, picture or file and it shows up on every one. Turn it on with the switch at the top.'];
+  // Off, these pages have nothing to show: the scene, under their own top; Drop's in place of its empty conversation.
+  const OFF = ['messages', 'calls', 'media', 'pfiles', 'drop'];
+  const WHOLE = ['drop'];
 
   // A kind's own version of a page (variantOf, shared/ui-kinds.js): its family's introduction.
   const base = (id) => {
@@ -487,6 +609,7 @@
       pic.innerHTML = `<svg viewBox="0 0 400 240"><defs><linearGradient id="fa-g-${tabId}" x1="0" y1="0" x2="0.4" y2="1">`
         + `<stop class="fa-s1" offset="0"/><stop class="fa-s2" offset="1"/></linearGradient></defs>${SCENES[SCENE[id]](tabId)}</svg>`;
       const svg = pic.firstChild;
+      play(svg);
       if (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches && svg.pauseAnimations) {
         svg.pauseAnimations(); // one still frame, part way through
         svg.setCurrentTime(1.6);
@@ -511,7 +634,8 @@
     }
     return {
       el,
-      inline, // the page's off state, under its own top (Messages, Calls, Photos)
+      whole: !inline || WHOLE.includes(id), // the page's own body goes while it shows
+      inline, // the page's off state, under its own top (OFF)
       // The page's switch is on: its introduction never shows again.
       seen() {
         if (gone || inline) return;
@@ -538,6 +662,7 @@
     el.innerHTML = `<svg viewBox="0 0 400 240"><defs><linearGradient id="fa-g-${scene}-pic" x1="0" y1="0" x2="0.4" y2="1">`
       + `<stop class="fa-s1" offset="0"/><stop class="fa-s2" offset="1"/></linearGradient></defs>${SCENES[scene](scene + '-pic')}</svg>`;
     const svg = el.firstChild;
+    play(svg);
     if (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches && svg.pauseAnimations) {
       svg.pauseAnimations();
       svg.setCurrentTime(2.6);
@@ -545,5 +670,5 @@
     return el;
   }
 
-  window.FeatureArt = { FREE, has, skip, device, dismissed, create, picture };
+  window.FeatureArt = { FREE, OFF, has, skip, device, dismissed, create, picture };
 })();

@@ -14,6 +14,9 @@ final class Injector {
   private var heldKeys = Set<UInt16>()         // non-modifier keys we pressed
   private var heldMods = Set<String>()         // modifier DOM codes we pressed
   private var capsLock = false
+  private var capsDown = false                 // Caps Lock held, while it also switches the input source
+  private var capsHold: DispatchWorkItem?      // ...not held long enough yet to turn Caps Lock on
+  private static let capsHoldSeconds = 0.4
   var heldButtons = Set<Int>()                 // P.BUTTON values
   /// Mission Control is ours. Remote pointers and keys are dropped. Restore clears the flag
   /// and does not press anything that holdRemoteForOverview already released.
@@ -179,7 +182,15 @@ final class Injector {
     let e = CGEvent(scrollWheelEvent2Source: source, units: lines ? .line : .pixel, wheelCount: 2,
                     wheel1: clamp(dy), wheel2: clamp(dx), wheel3: 0)
     e?.flags = flags
-    post(e)
+    // While capturing remote input (e.g. a moved-window in.wh), post marked wheel injections
+    // directly at session level so HID wheel filters cannot replace them without injectedMark.
+    if Capture.shared.capturing, let e = e {
+      e.setIntegerValueField(.eventSourceUserData, value: injectedMark)
+      e.post(tap: .cgSessionEventTap)
+      declareActivity()
+    } else {
+      post(e)
+    }
   }
 
   func nextInputSource() {
@@ -224,6 +235,7 @@ final class Injector {
       return
     }
     if code == "CapsLock" {
+      if capsDown || InputSources.capsLockSwitches { return switchingCaps(down) }
       if down {
         capsLock.toggle()
         let e = CGEvent(keyboardEventSource: source, virtualKey: vk, keyDown: true)
@@ -239,6 +251,45 @@ final class Injector {
     e?.flags = flags.union(KeyCodes.keyFlags(vk))
     if repeating { e?.setIntegerValueField(.keyboardEventAutorepeat, value: 1) }
     post(e)
+  }
+
+  /// macOS's "Use Caps Lock to switch to and from ABC" is on: a tap switches the input source, holding it
+  /// turns Caps Lock on, as on the Mac's own keyboard (#736). A tap is only known at the key-up.
+  private func switchingCaps(_ down: Bool) {
+    if down {
+      if capsDown { return } // repeats of a held key
+      capsDown = true
+      if lockLit() { _ = caps(set: false); return } // on: any press turns it off
+      let hold = DispatchWorkItem { [weak self] in
+        guard let self = self else { return }
+        self.capsHold = nil
+        _ = self.caps(set: true)
+      }
+      capsHold = hold
+      DispatchQueue.main.asyncAfter(deadline: .now() + Injector.capsHoldSeconds, execute: hold)
+      return
+    }
+    capsDown = false
+    guard let hold = capsHold else { return }
+    hold.cancel()
+    capsHold = nil
+    let e = CGEvent(keyboardEventSource: source, virtualKey: 0x39, keyDown: true)
+    e?.type = .flagsChanged
+    e?.flags = flags.union(.maskAlphaShift)
+    post(e)
+  }
+
+  /// The keyboard's own Caps Lock state, which our events' flags don't touch.
+  private func lockLit() -> Bool {
+    let svc = IOServiceGetMatchingService(kIOMainPortDefault, IOServiceMatching(kIOHIDSystemClass))
+    if svc == 0 { return capsLock }
+    defer { IOObjectRelease(svc) }
+    var conn: io_connect_t = 0
+    guard IOServiceOpen(svc, mach_task_self_, UInt32(kIOHIDParamConnectType), &conn) == KERN_SUCCESS else { return capsLock }
+    defer { IOServiceClose(conn) }
+    var on = false
+    guard IOHIDGetModifierLockState(conn, Int32(kIOHIDCapsLockState), &on) == KERN_SUCCESS else { return capsLock }
+    return on
   }
 
   static func kind(_ code: String) -> String {
@@ -282,6 +333,9 @@ final class Injector {
       post(e)
     }
     heldKeys.removeAll()
+    capsHold?.cancel()
+    capsHold = nil
+    capsDown = false
     tapDown.removeAll()
     modsOnly = false
     swallowSpace = false
@@ -295,6 +349,13 @@ final class Injector {
 
 // The keyboard layouts and input methods the person enabled, as the input menu lists them.
 enum InputSources {
+  /// Keyboard settings' "Use Caps Lock to switch to and from ABC" (off or never set: false).
+  static var capsLockSwitches: Bool {
+    CFPreferencesAppSynchronize(kCFPreferencesAnyApplication)
+    guard let v = CFPreferencesCopyAppValue("TISRomanSwitchState" as CFString, kCFPreferencesAnyApplication) else { return false }
+    return (v as? NSNumber)?.boolValue ?? false
+  }
+
   private static let selectableProps: CFDictionary = [
     kTISPropertyInputSourceCategory as String: kTISCategoryKeyboardInputSource as String,
     kTISPropertyInputSourceIsSelectCapable as String: true,

@@ -41,7 +41,8 @@ void emit(const char *line); // one line to stdout (the only writer)
 int key_evdev(const char *code);   // -1 if unknown
 const char *key_code(int evdev);   // NULL if unknown
 void keys_layout(double id, Display *dpy); // keyLayout's reply: what each key types alone (NULL dpy: nothing)
-void keys_type(Display *dpy, const char *text); // text as it is, on spare key codes (NULL dpy: nothing)
+void keys_type(Display *dpy, const char *text); // text as it is, whatever the layout (NULL dpy: nothing)
+void keys_shutdown(Display *dpy); // the spare key codes it mapped, empty again
 
 // ---- screens.c: XRandR monitors (physical px) ----
 enum { SIDE_NONE = -1, SIDE_LEFT, SIDE_RIGHT, SIDE_TOP, SIDE_BOTTOM };
@@ -108,6 +109,7 @@ void shortcut_tick(void);
 
 // ---- drop.c: file drags across the edge, out (X11): the edge strip, an XDND drop target ----
 void drop_config(const JObj *c);
+void drop_flick_sides(const char *list); // Flick (docs/flick.md): files dropped on these edges are sent
 void drop_tick(int capturing, int side, int driveOther, int leftDown, int backSide);
 void drop_xevent(XEvent *e);
 void drop_shutdown(void);
@@ -150,6 +152,7 @@ void wins_place(unsigned long wid, int x, int y);
 
 // ---- wl.c: Wayland backend (evdev + uinput) ----
 struct pollfd;
+int hypr_cursor(double *x, double *y); // the real pointer, from Hyprland (hypr.c); 0: not there
 int wl_init(void);
 int wl_fds(struct pollfd *p, int max);
 void wl_read(struct pollfd *p, int n);
@@ -194,6 +197,12 @@ void touch_leave(int wl);
 // ---- ble.c: Bluetooth LE through BlueZ (Ble.cs's commands and events), its own thread ----
 int ble_handle(const char *line); // 1: a ble*/blp* command, taken
 void ble_shutdown(void);
+void ble_begin(void); // its thread, for ancs.c
+int ble_phone_yield(const char *dev);
+char *ble_phone_info(const char *dev, int secure);
+int ancs_handle(const char *line); // 1: an ancs* command, taken (ancs.c); before ble_handle
+void ancs_shutdown(void);
+int pbap_handle(const char *line); // 1: pbapPull, taken (pbap.c)
 
 double now_ms(void);
 

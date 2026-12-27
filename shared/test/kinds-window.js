@@ -33,14 +33,14 @@ const EXPECT = {
   },
   android: {
     has: ['android-overview', 'calls', 'messages', 'media', 'pfiles', 'remote', 'mirror', 'papps', 'cursor', 'keyboard', 'clipboard', 'files'],
-    not: ['overview', 'ios-overview', 'ios-mirror', 'ios-papps', 'mac-pc', 'apps', 'terminal', 'fullkvm'],
+    not: ['overview', 'ios-overview', 'ios-mirror', 'ios-papps', 'ios-calls', 'ios-messages', 'mac-pc', 'apps', 'terminal', 'fullkvm'],
   },
   tv: { // TwinDesk TV (android-tv/): the screen, the sound, files, cursor and keyboard only
     has: ['tv-overview', 'files', 'audio', 'cursor', 'keyboard'],
     not: ['fullkvm', 'overview', 'android-overview', 'ios-overview', 'calls', 'messages', 'media', 'pfiles', 'remote', 'mirror', 'papps', 'clipboard', 'notifications', 'mount', 'camera', 'deck', 'drop', 'rezume', 'receive', 'apps', 'terminal'],
   },
   ios: {
-    has: ['ios-overview', 'ios-mirror', 'ios-papps', 'media', 'pfiles', 'remote', 'clipboard', 'files', 'pc-mac'],
+    has: ['ios-overview', 'ios-mirror', 'ios-papps', 'ios-calls', 'ios-messages', 'media', 'pfiles', 'remote', 'clipboard', 'files', 'pc-mac'],
     not: ['overview', 'android-overview', 'mirror', 'papps', 'calls', 'messages', 'cursor', 'keyboard', 'mount', 'mac-pc', 'apps', 'terminal', 'fullkvm'],
   },
 };
@@ -86,7 +86,7 @@ async function testMode(mode) {
     await win.loadFile(path.join(dir, 'app.html'), { query: { language: 'en' } });
     for (let i = 0; i < 100 && !(await read('!!UI.state')); i++) await delay(30);
     const visible = () => read('UI.tabs.filter((d) => !d.navHidden && !d.web && !(d.hidden && d.hidden(UI.state))).map((d) => d.id)');
-    const navShown = () => read('[...document.querySelectorAll(":is(#nav, #nav-pins) .nav-item[data-base]")].filter((b) => !b.parentElement.hidden).map((b) => b.getAttribute("aria-controls").slice(5))');
+    const navShown = () => read('[...document.querySelectorAll("#nav .nav-item[data-base]")].filter((b) => !b.parentElement.hidden).map((b) => b.getAttribute("aria-controls").slice(5))');
     const open = () => read('[...document.querySelectorAll("#pages > .page")].filter((p) => !p.hidden).map((p) => p.id.slice(5))');
     const text = (id) => read(`document.getElementById('page-${id}').textContent`);
     const shownBtns = (id) => read(`[...document.querySelectorAll('#page-${id} .dv-actions button')].filter((b) => !b.hidden).map((b) => b.textContent.trim())`);
@@ -167,7 +167,7 @@ async function testMode(mode) {
     for (const [id, label] of [['calls', 'Back up contacts'], ['messages', 'Back up texts and calls']]) {
       await go(id); await delay(120);
       assert.strictEqual(await seen(id, label), false, `${mode}: ${label} isn't on the page itself`);
-      await read(`document.querySelector('#page-${id} .msg-bar .gear-btn, #page-${id} .msg-bar > button:last-child').click()`); await delay(80);
+      await read(`document.querySelector('#page-${id} .page-head .gear-btn').click()`); await delay(80);
       assert.strictEqual(await seen(id, label), true, `${mode}: ${label} is in its settings`);
     }
     state = session('android'); push(); await delay(120);

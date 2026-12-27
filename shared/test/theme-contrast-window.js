@@ -82,18 +82,20 @@ app.whenReady().then(async () => {
   const pages = ['home', 'connection', 'general', 'cursor', 'keyboard', 'clipboard', 'notifications', 'activity', 'files', 'drop', 'audio', 'camera', 'rezume', 'terminal', 'multi', 'about'];
   const bad = new Map();
   let texts = 0;
-  for (const skin of skins) for (const th of ['light', 'dark']) {
-    settings.ui.style = skin.id;
+  // Aether with solid surfaces too, in some of its accents.
+  const solid = ['#0a84ff', '#ff9f0a', '#8e8e93'].map((accent) => ({ id: 'glass', name: 'Solid' + accent.slice(1), accent, pages: ['home', 'connection', 'general', 'clipboard', 'files'] }));
+  for (const skin of [...skins, ...solid]) for (const th of ['light', 'dark']) {
+    Object.assign(settings.ui, { style: skin.id, accent: skin.accent || '', backdrop: skin.accent ? 'solid' : '' });
     nativeTheme.themeSource = th;
     push();
     await delay(350);
-    for (const id of pages) {
+    for (const id of skin.pages || pages) {
       win.webContents.send('go', id);
       await delay(110);
       await js("[...document.querySelectorAll('#content button')].filter((b) => b.textContent.trim() === 'Dismiss' && b.offsetParent).forEach((b) => b.click()); 1"); // the page's introduction
       await delay(60);
       texts += await js("document.querySelectorAll('#content .label').length");
-      for (const [k, text, where, fg, bg] of await js(`(${audit})()`)) { const key = `${where} ${fg} on ${bg}`; if (!bad.has(key)) bad.set(key, `${skin.id} ${th} ${id}: ${k} "${text}" ${key}`); }
+      for (const [k, text, where, fg, bg] of await js(`(${audit})()`)) { const key = `${where} ${fg} on ${bg}`; if (!bad.has(key)) bad.set(key, `${skin.accent || skin.id} ${th} ${id}: ${k} "${text}" ${key}`); }
       if (process.env.TWINDESK_SHOTS && ['general', 'cursor', 'notifications'].includes(id)) { await delay(250); fs.writeFileSync(path.join(process.env.TWINDESK_SHOTS, `theme-${skin.name.replace(/ /g, '')}-${th}-${id}.png`), (await win.webContents.capturePage()).toPNG()); }
     }
   }

@@ -84,7 +84,7 @@ fun WirelessGuide(core: Core, ctx: Context, v: Int) {
             Spacer(Modifier.height(8.dp))
             Button(
                 onClick = { Guide.close(core) }, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(10.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = pal.accent, contentColor = Color.White),
+                colors = ButtonDefaults.buttonColors(containerColor = pal.accent, contentColor = pal.onAccent),
             ) { Text(tr("Done"), modifier = Modifier.padding(vertical = 4.dp)) }
         }
     }
@@ -146,7 +146,7 @@ private fun WirelessSteps(core: Core, ctx: Context, title: String, foot: @Compos
             Row(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedTextField(
                     code, { code = it.filter { c -> c.isDigit() }.take(6) }, placeholder = { Text(tr("Or enter the code"), color = pal.faint, fontSize = 14.sp) }, singleLine = true,
-                    modifier = Modifier.weight(1f), shape = RoundedCornerShape(8.dp),
+                    modifier = Modifier.weight(1f), shape = RoundedCornerShape(50),
                     textStyle = androidx.compose.ui.text.TextStyle(fontSize = 16.sp, color = pal.text, letterSpacing = 3.sp),
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
                 )
@@ -177,7 +177,7 @@ private fun Step(n: Int, title: String, hint: String, done: Boolean, first: Bool
 }
 
 @Composable
-private fun Primary(label: String, onClick: () -> Unit) = Button(onClick = onClick, colors = ButtonDefaults.buttonColors(containerColor = pal.accent, contentColor = Color.White), shape = RoundedCornerShape(8.dp)) { Text(label) }
+private fun Primary(label: String, onClick: () -> Unit) = Button(onClick = onClick, colors = ButtonDefaults.buttonColors(containerColor = pal.accent, contentColor = pal.onAccent), shape = RoundedCornerShape(50)) { Text(label) }
 
 @Composable
-private fun Secondary(label: String, onClick: () -> Unit) = OutlinedButton(onClick = onClick, shape = RoundedCornerShape(8.dp)) { Text(label, color = pal.text) }
+private fun Secondary(label: String, onClick: () -> Unit) = OutlinedButton(onClick = onClick, shape = RoundedCornerShape(50)) { Text(label, color = pal.text) }

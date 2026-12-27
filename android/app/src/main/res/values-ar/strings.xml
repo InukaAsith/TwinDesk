@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Arabic for what Android itself shows (values/strings.xml). -->
+<resources>
+    <string name="sc_adb_short">تصحيح الأخطاء اللاسلكي</string>
+    <string name="sc_adb_long">تشغيل تصحيح الأخطاء اللاسلكي</string>
+    <string name="sc_screen_short">شاشة الـ Mac</string>
+    <string name="sc_screen_long">عرض شاشة الـ Mac</string>
+    <string name="input_service">TwinDesk: ماوس الكمبيوتر ولوحة مفاتيحه</string>
+    <string name="input_service_desc">يتيح للكمبيوتر الذي أقرنته في TwinDesk النقر والتمرير والكتابة على هذا الهاتف بالماوس ولوحة المفاتيح عندما لا يتوفر تصحيح الأخطاء اللاسلكي (مثلًا عبر Bluetooth). لا ينفّذ TwinDesk إلا ما يرسله ذلك الكمبيوتر أثناء مشاركتك مؤشره، ولا يقرأ شاشتك. الاستثناء الوحيد، وفقط إذا شغّلته: لفتح قفل هذا الهاتف من الكمبيوتر، يبحث عن لوحة PIN في شاشة القفل أو قفل التطبيقات ويُدخل قفلك هناك.</string>
+    <string name="label_screen">شاشة الـ Mac</string>
+    <string name="label_remote">التحكم عن بعد</string>
+    <string name="label_deck">لوحة الأزرار</string>
+    <string name="label_send">إرسال إلى الكمبيوتر</string>
+    <string name="label_copy">النسخ إلى الكمبيوتر</string>
+    <string name="label_open">الفتح على الكمبيوتر</string>
+    <string name="label_clip_tile">إرسال الحافظة</string>
+    <string name="label_power_tile">TwinDesk</string>
+    <string name="widget_perf">أداء الكمبيوتر</string>
+    <string name="widget_perf_desc">مدى انشغال الكمبيوتر</string>
+    <string name="widget_media">قيد التشغيل الآن</string>
+    <string name="widget_media_desc">ما يُشغَّل على الكمبيوتر</string>
+    <string name="widget_send">إرسال إلى الكمبيوتر</string>
+    <string name="widget_send_desc">ملفات أو الحافظة أو صورة إلى الكمبيوتر</string>
+    <string name="widget_actions">إجراءات سريعة</string>
+    <string name="widget_actions_desc">القفل والرنين ومستوى الصوت وغيرها بنقرة واحدة</string>
+    <string name="widget_unlock">فتح القفل</string>
+    <string name="widget_unlock_desc">افتح قفل الكمبيوتر ببصمتك</string>
+</resources>

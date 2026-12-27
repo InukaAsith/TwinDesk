@@ -9,6 +9,11 @@
   const t = (key, vars) => window.I18n ? window.I18n.t(key, vars)
     : String(key).replace(/\{(\w+)\}/g, (match, name) => vars && Object.prototype.hasOwnProperty.call(vars, name) ? String(vars[name]) : match);
 
+  // Drawn here, not emoji: those look different (or are missing) on each system.
+  const svg = (d) => `<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+  const UPDATE_ICON = svg('<path d="M20.5 11A8.6 8.6 0 0 0 5.2 6.6L3 9"/><path d="M3 4v5h5"/><path d="M3.5 13a8.6 8.6 0 0 0 15.3 4.4L21 15"/><path d="M21 20v-5h-5"/>');
+  const PACKAGE_ICON = svg('<path d="M21 8v8l-9 5-9-5V8l9-5z"/><path d="M3 8l9 5 9-5M12 13v8M7.5 5.5l9 5"/>');
+
   let overlay = null;
   let banner = null;
   let lastUpdates = null;
@@ -43,67 +48,6 @@
     }
   }
 
-  function parseMarkdownNotes(raw) {
-    if (!raw || typeof raw !== 'string' || !raw.trim()) {
-      return `<p class="updater-empty-notes">${escapeHtml(t('No release notes provided for this version.'))}</p>`;
-    }
-
-    const lines = raw.split(/\r?\n/);
-    const html = [];
-    let inList = false;
-
-    const closeList = () => {
-      if (inList) {
-        html.push('</ul>');
-        inList = false;
-      }
-    };
-
-    const formatInline = (text) => {
-      let s = escapeHtml(text);
-      s = s.replace(/`([^`]+)`/g, '<code class="mono">$1</code>');
-      s = s.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
-      s = s.replace(/\*([^*]+)\*/g, '<em>$1</em>');
-      s = s.replace(/(^|[\s(])#(\d+)([\s),.]|$)/g, '$1<span class="updater-issue">#$2</span>$3');
-      s = s.replace(/(^|[\s(])@([a-zA-Z0-9_-]+)([\s),.]|$)/g, '$1<span class="updater-mention">@$2</span>$3');
-      // Links stay text: this window doesn't open new windows, so a click would open a bare one
-      s = s.replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, '$1 ($2)');
-      return s;
-    };
-
-    for (let i = 0; i < lines.length; i++) {
-      const line = lines[i].trim();
-      if (!line) {
-        closeList();
-        continue;
-      }
-
-      const hMatch = line.match(/^(#{1,4})\s+(.+)$/);
-      if (hMatch) {
-        closeList();
-        const level = Math.min(hMatch[1].length + 2, 5);
-        html.push(`<h${level} class="updater-heading">${formatInline(hMatch[2])}</h${level}>`);
-        continue;
-      }
-
-      const liMatch = line.match(/^[-*]\s+(.+)$/);
-      if (liMatch) {
-        if (!inList) {
-          html.push('<ul class="updater-list">');
-          inList = true;
-        }
-        html.push(`<li>${formatInline(liMatch[1])}</li>`);
-        continue;
-      }
-
-      closeList();
-      html.push(`<p class="updater-p">${formatInline(line)}</p>`);
-    }
-
-    closeList();
-    return html.join('\n');
-  }
-
   function createElements() {
     if (overlay) return;
 
@@ -123,7 +67,7 @@
     head.className = 'updater-head';
 
     const icon = document.createElement('div');
-    icon.className = 'updater-icon';
+    icon.className = 'updater-icon app-mark'; // the app's own icon, as in the sidebar
     icon.setAttribute('role', 'img');
     icon.setAttribute('aria-label', t('TwinDesk icon'));
 
@@ -279,9 +223,13 @@
     const text = document.createElement('div');
     text.className = 'updater-banner-text';
 
-    const spark = document.createElement('span');
-    spark.className = 'updater-banner-spark';
-    spark.textContent = '✨';
+    const icon = document.createElement('span');
+    icon.className = 'updater-banner-icon app-mark'; // the app's own icon, as in the sidebar
+    icon.setAttribute('aria-hidden', 'true');
+
+    const glyph = document.createElement('span');
+    glyph.className = 'updater-banner-glyph';
+    glyph.innerHTML = UPDATE_ICON;
 
     const lead = document.createElement('span');
     lead.className = 'updater-banner-lead';
@@ -289,7 +237,7 @@
     const sub = document.createElement('span');
     sub.className = 'updater-banner-sub';
 
-    text.append(spark, lead, sub);
+    text.append(icon, glyph, lead, sub);
 
     const bannerActions = document.createElement('div');
     bannerActions.className = 'updater-banner-actions';
@@ -358,7 +306,7 @@
     // Asset
     if (u.download && u.download.name) {
       assetBar.hidden = false;
-      assetName.innerHTML = `📦 <span>${escapeHtml(u.download.name)}</span>`;
+      assetName.innerHTML = `${PACKAGE_ICON}<span>${escapeHtml(u.download.name)}</span>`;
       assetSize.textContent = formatBytes(u.download.size);
       updateBtn.textContent = u.canInstall ? t('Install now') : t('Download & Install');
     } else {
@@ -370,7 +318,7 @@
     overlay._refs.linkBtn.textContent = u.canInstall ? t('Download from GitHub ↗') : t('View on GitHub ↗');
 
     // Release Notes
-    notesBox.innerHTML = parseMarkdownNotes(u.releaseNotes);
+    notesBox.innerHTML = window.ReleaseNotes.html(u.releaseNotes, t);
 
     overlay.hidden = false;
     updateBtn.focus();

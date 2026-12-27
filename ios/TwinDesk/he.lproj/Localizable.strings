@@ -10,3 +10,6 @@ Files = "קבצים";
 "Show Computer’s Screen" = "הצג את מסך המחשב";
 "Play or Pause on Computer" = "נגן או השהה במחשב";
 "Lock Computer" = "נעל את המחשב";
+"Send Clipboard in Background" = "שלח לוח העתקה ברקע";
+"Sends what Get Clipboard gives it to the connected computer, without opening TwinDesk." = "שולח את מה שהתקבל מלוח ההעתקה למחשב המחובר, בלי לפתוח את TwinDesk.";
+Content = "תוכן";

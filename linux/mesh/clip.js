@@ -10,6 +10,7 @@ const { Pool } = require('../../shared/mesh.js');
 const { Latest } = require('../../shared/clipsync.js');
 const { MeshClipImages, trimPictures, itemView } = require('../../shared/clipimage.js');
 const Recent = require('../../shared/cliprecent.js');
+const { putText } = require('../../shared/clipput.js');
 
 const electronClipboard = electron.clipboard; // undefined under plain node (tests inject one)
 const POLL_MS = 500; // instant mode: how often the clipboard is checked for a new copy
@@ -205,7 +206,9 @@ class Clip {
   // the formats alone miss a picture copied after another. offerClipboard() sends
   // each picture once (sigOf), so looking again costs a read, nothing more.
   async pollOnce() {
+    if (this.putting) return;
     const t = await this._readText();
+    if (this.putting) return;
     const copied = this.copied;
     this.copied = false;
     let picture = false;
@@ -248,6 +251,11 @@ class Clip {
     return (f && f.name) || from;
   }
 
+  // What is on the clipboard afterwards: the text, or the old one if the write didn't land (#462).
+  _putText(text) {
+    return putText(this, text, () => this._readText(), (t) => this.clipboard.writeText(t));
+  }
+
   async _onClip(m, from) {
     const c = this.cfg;
     if (!c.enabled || !this._takes(from) || !m || !P.clipAllowed(m.text)) return;
@@ -259,12 +267,12 @@ class Clip {
     const name = this._nameOf(r.msg.o, m.on, from);
     if (!this.latest.accept(r.msg, 'text')) return void console.log(`[clip] text from ${name} (${m.text.length} characters, by ${this._name(from)}) is older than the newest copy here: not applied`);
     const text = m.text;
-    console.log(`[clip] text from ${name} (${text.length} characters, by ${this._name(from)}): on the clipboard`);
     this.images.text(); // a picture still on its way either way is out of date
     this.lastSync.received = text;
-    this.seen = text; // so instant mode doesn't publish it back
-    if ((await this._readText()) !== text) this.clipboard.writeText(text);
+    const landed = await this._putText(text);
+    if (landed === text) console.log(`[clip] text from ${name} (${text.length} characters, by ${this._name(from)}): on the clipboard`);
     this._remember('in', text, name);
+    if (landed !== text) this.lastSync.sent = landed; // the old text still there is not a new copy
     this.onChange();
   }
 
@@ -330,9 +338,8 @@ class Clip {
     const h = this.history[index];
     if (!h) return;
     if (h.image) return void this.images.copy(h, h.dir).catch((e) => console.error('[clip] picture not copied:', e.message));
-    this.clipboard.writeText(h.text);
-    this.seen = h.text;
     if (h.dir === 'out') this.lastSync.sent = null;
+    this._putText(h.text).then((landed) => { if (landed !== h.text) this.lastSync.sent = landed; });
   }
 
   clearHistory() {

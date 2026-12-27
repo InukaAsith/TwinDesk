@@ -19,6 +19,7 @@ unlock can, except in Professional, where they're built in.
 **The store** is [twindesk-plugins](https://github.com/InukaAsith/twindesk-plugins): plugins come in by pull request
 and are listed once accepted. The list is signed with a key only that repo's publishing has (Ed25519), and each
 download has to match its SHA-256 in it. An older list than the last one seen is refused.
+Download counts come from GitHub's list of the store's releases, asked when the Plugins window opens or on Refresh.
 
 **Developer mode**: switch it on at the bottom of Installed, then *Load plugin*. Off at
 first; switching it off stops those plugins.
@@ -155,6 +156,8 @@ are needed, as Theme (System, Light, Dark) stays the person's.
 - `accents`: up to 12 more accent colours, `{ "id": "peach", "name": "Peach", "light": "#b0561f", "dark": "#ffccab" }`. General ›
   Appearance › Accent colour then has your `accent` first and these after it. Without `accents` that setting isn't shown.
 - `radius`: the cards' corners, 0 to 24. 10 without it.
+- `base`: a look TwinDesk had until 3.4.2, in the person's own accent: `"glass"`, frosted panes over a gradient, or `"simple"`, flat. The colours are then
+  only its picture in Style, and `accents`, `colors` and `radius` aren't used. After 3.4.2: say so in `engines.twindesk`.
 - A theme that can't be read is refused: `text` needs a contrast of 4.5 on `background`, `card`, `sidebar` and `control`, `muted`
   4.5 on `card`, `accent` and each of `accents` 3 on `card`. What stands on the accent and on `colors` is black or white, whichever reads better.
 
@@ -211,7 +214,7 @@ Each asked for is shown to the person before installing.
 
 | Asked for | Gives |
 |---|---|
-| `peer` | `peer.devices()` `send()` `ask()` `on()` `onChange()` `allowed(device)` `onRevoke(fn(device))`: the same plugin on the other computers. One-to-one there is one, in Multi-device several. A message is at most 256 KB |
+| `peer` | `peer.devices()` `send()` `ask()` `on()` `onChange()` `allowed(device)` `onRevoke(fn(device))`: the same plugin on the other computers. One-to-one there is one, in Multi-device several. A message is at most 256 KB; `peer.sendFile()` `peer.onFile()` for more: [files](#files-between-computers) |
 | `notify` | `notify(title, body, onClick)`, `openPage()` |
 | `open` `files` `clipboard` `devices` | `open(link or path)`, `pickFiles()` (`{folders: true}`: folders) `receivedFolder()` (where TwinDesk puts what arrives), `clipboard.read()/write()`, `devices.list()` |
 | `net` `exec` | nothing given: it says the plugin uses the internet, or runs a program |
@@ -222,9 +225,37 @@ isn't allowed nothing reaches `peer.on()`, and its `peer.ask()` fails with `not 
 itself. `peer.onRevoke(fn)` is called when a computer is no longer allowed, so the plugin lets go of what it was doing
 for it. A plugin that shows the screen or runs something for others should still ask first (`confirm`).
 
+### Files between computers
+
+With `peer`, since TwinDesk 3.5.2, for anything bigger than a message:
+
+```js
+const d = ctx.peer.devices().find((x) => x.files);  // it has the plugin on, and its TwinDesk takes files
+const stop = new AbortController();
+await ctx.peer.sendFile(d.id, 'photo', '/path/to/photo.jpg', {   // a path, or a Buffer
+  name: 'photo.jpg', data: { note: 'abc' },         // JSON that goes with it
+  onProgress: ({ sent, size }) => {}, signal: stop.signal,   // stop.abort() cancels
+});
+
+ctx.peer.onFile('photo', { max: 50e6, accept: ({ name, size, data }, from) => size > 0 }, async (file, from) => {
+  await fs.promises.rename(file.path, path.join(ctx.dataDir(), 'photo.jpg'));   // keep it: move it
+  return { saved: true };                           // what sendFile gives at the other end
+});
+```
+
+- The file goes from disk to disk in small pieces, and the handler runs only once all of it is there and its SHA-256
+  matches. `file` is `{path, name, size, data}`. It's deleted after the handler, unless the handler moved it.
+- `max` is 100 MB unless said (4 GB at most). `accept` may ask the person first; false or an error refuses.
+- `file.name` is safe to save under, but it's what the other computer said: don't overwrite by it.
+- A plugin's files for one computer go one after another. Other messages get through meanwhile, a little slower.
+- It ends with an error when the person sets either computer to *Not allowed*, the connection goes, the plugin is
+  turned off, or nothing moves for 30 s. It doesn't resume: send it again. Through Bluetooth at most 64 KB.
+- An older TwinDesk has no `ctx.peer.sendFile`: ask for `"twindesk": ">=3.5.2"`, or look before using it. Where only
+  the other computer is older, its `files` in `devices()` is false, and `sendFile` fails with `not on there`.
+
 ## The newer capabilities
 
-`actions` `events` `phone` `control` `confirm` `shortcuts` `window` `phonewindow` `crossing`. The names in `ctx` are the same, but
+`actions` `events` `phone` `control` `confirm` `shortcuts` `window` `phonewindow` `crossing` `flick` `computer` `screen` `input`. The names in `ctx` are the same, but
 for `ctx.phoneWindow`. Their code is loaded when the first plugin that asks for one starts. Devices are named by id
 (`ctx.phone.devices()`, `ctx.devices.list()`); where a phone's id may be left out, it is the last one that connected.
 Functions that ask a phone return promises, and throw a sentence you can show.
@@ -274,6 +305,10 @@ listener to its last, once for all plugins.
 | `file.received` | `{device, paths, count, complete}` | TwinDesk |
 | `media` | `{device, app, title, artist, album, playing}` | Windows, macOS and MPRIS say; the phone too (Media controls on) |
 | `kvm` | `{mode, device}`: 'home', or where the mouse and keyboard are | TwinDesk |
+| `computer.fullscreen` (3.4.2) | `{on}`: an app covers the whole screen, or no longer | Windows says. Not on macOS and Linux: `why` says so |
+| `computer.windowDrag` (3.4.2) | `{at, id, x, y}`: a window held by its title bar: `at` is `start`, `move` or `end` | Windows says, on a Mac TwinDesk's helper, and only while a plugin listens |
+| `transfers` (3.4.2) | `{moving}`: a transfer of File Sharing started or ended; how many are going | How far each is: `control.transfers()`, asked while one moves |
+| `rezume` (3.4.2) | `{offer}`: what the other device offers to go on with, as `control.rezume.offer()`, or null | TwinDesk (ReZume on) |
 
 `events.now(name)` reads how something is at this moment, once, and watches nothing: a promise of what the event gives, or
 null where this computer can't tell. For `wifi`, `app.front`, `computer.battery` (this computer's), `computer.locked`
@@ -299,7 +334,7 @@ TwinDesk is refused, with *Messages is off in TwinDesk*. The last argument is th
 | `calls.log(id, n)` `.contacts(query, id)` `.dial(number, id)` `.answer(id)` `.hangup(id)` | |
 | `photos.list({kind, before, n}, id)` `.thumb(photoId, id)` `.save(ids, id)` `.delete(ids, id)` | kind: all, photos, videos, screenshots. list: `{items, more, next}`; `next` is the `before` of the next page. thumb: base64 JPEG. save: they arrive as received files (`file.received`). delete: `{gone, failed, confirm}`; the phone asks the person |
 | `files.list(path, id)` `.save(paths, id)` `.upload(folder, localPaths, id)` `.rename(path, name, id)` `.mkdir(folder, name, id)` `.delete(paths, id)` | paths are inside the phone's shared storage, '' its top. list: `{path, items, free, total}` |
-| `media.state(id)` `.act('play', 'pause', 'toggle', 'next', 'prev' or 'seek', {pos}, id)` | state: `{app, appName, title, artist, album, playing, duration, position}` or null |
+| `media.state(id)` `.act('play', 'pause', 'toggle', 'next', 'prev' or 'seek', {pos}, id)` | state: `{app, appName, title, artist, album, playing, duration, position, art}` or null; `art` (3.4.2): the cover, a data URL or '' |
 | `apps.list(id)` `.open(appId, id)` | open: the app in a window here, as from its page (needs wireless debugging or TwinDesk's own screen sharing) |
 | `toggles.get(id)` `.set(name, value, id)` | wifi, bluetooth, data, hotspot, torch, dnd, rotate, saver: true or false; volume 0–1; ringer normal, vibrate, silent. What the phone can't change it refuses |
 | `ring(on, id)` `lock(id)` | |
@@ -335,10 +370,17 @@ An iPhone has only what TwinDesk has there: no calls, messages or notifications 
   has it, without those of modules that are off. `control.pages.open(id)` opens its window there.
 - `control.devices.list()` → `[{id, name, os, phone, connected, near, connect}]`: the devices paired with this computer.
   `control.devices.connect(id)` connects one that is near (`connect` is true). It never pairs a new one.
+- Since 3.4.2 `list()` also has `battery` (0 to 100, or null) and `charging`, a computer's too, and:
+  `control.devices.state(id)` → `{can, battery, charging, volume, bluetooth, dnd, ringing}` or null, what that phone or computer
+  says of itself (null where it doesn't); `control.devices.do(id, what, value)`: `ring` `ringStop` `lock` `sleep`, `bluetooth` and
+  `dnd` with true or false, `volume` with 0 to 1. `can` has the ones it takes. Any TwinDesk at the other end will do.
 
 - `control.portals.get()` → `{supported, on, mine, peers: [{id, name, displays, rules}]}`, Mouse › Cursor portals; `.set(rules, device)` → `{ok, why}`.
 - `control.shelf.open('shelf' or 'recent')`, `control.shelf.add(paths)`: File Shelf's window. `control.transfers()`: File Sharing ›
   Transfers. `control.apps()`: the other computer's apps, after `control.run('listApps')`.
+- Since 3.4.2: `control.screen(id)`, another computer's screen in a window here, as Receive screen's button (a phone's: `phone.screen(id)`).
+  `control.rezume.offer()` → `{id, kind: 'web', 'doc', 'app' or 'window', title, name, url, app, icon, at}` or null, what the other device
+  offers to go on with; `.take()` opens it here, `.dismiss()` leaves it.
 - `control.run(name, …args)`: more of what TwinDesk's window does, with the arguments its page gives (`*/ipc.js`). `control.can()`
   lists what this app has of: `pauseSend` `resumeSend` `forgetSend` `cancelDrop` `transfer` `pinHistory` `muteNotifApp`
   `openReceivedFolder` `openDrive` `listApps` `launchApp` `wakePeer` `refreshFound` `openMonitor` `remoteScreen` `iosScreen`
@@ -379,7 +421,7 @@ has no frame and may be of any size.
 
 | Option | |
 |---|---|
-| `at` | `'top'` `'bottom'` `'left'` `'right'`: the middle of that edge of the display, kept as displays change; or `{x, y}` |
+| `at` | `'top'` `'bottom'` `'left'` `'right'`: the middle of that edge of the display, kept as displays change; or `{x, y}`. Since 3.4.2 also `'top-left'` `'top-right'` `'bottom-left'` `'bottom-right'` |
 | `display` | the id of the display for `at`; without it, the one the pointer is on |
 | `over: true` | over the menu bar, the taskbar and full-screen apps |
 | `transparent: true` | only what the page draws is seen |
@@ -387,6 +429,8 @@ has no frame and may be of any size.
 | `focusable: false` | it never takes the keyboard |
 
 - `win.place({at, display, width, height})`: another size or place, growing from its edge. `win.clickThrough(on)`.
+- `win.shape({x, y, width, height})` (3.4.2): only this part of it is there, and what is under the rest gets the clicks; `null`: all of it. `win.keyboard(on)` (3.4.2): one with `focusable: false` takes the keyboard while something is typed in it, and gives it back.
+  Nothing moves or is sized, so an animation inside doesn't jump. On a Mac it returns false: `place` it.
 - Files dropped on it (`files` capability): in the page `TwinDesk.drop([...event.dataTransfer.files])`, and `win.on('drop', paths)`
   in the plugin gets their paths. The page never does.
 - Files out of it (`files`): `win.drag(paths)`, asked for by its page's `dragstart`.
@@ -405,6 +449,30 @@ const strip = ctx.window.open({ html: 'strip.html', at: 'left', width: 2, height
 strip.on('message', () => ctx.control.kvm.to(to.id, { display: ctx.control.kvm.displays(to.id)[0].id, side: 'top', offset: 0.5 })); // sent on mouseenter
 ```
 
+### computer
+
+Since TwinDesk 3.4.2; an older one refuses a plugin that has it in `needs`, and gives no `ctx.computer` to one that has it in
+`wants`. This computer, as the Deck and TwinDesk's helper already read and change it. Each call is one question or one
+command, a promise; nothing is watched for it. Levels are 0 to 1. For changes, listen to `events`: a volume changed
+elsewhere has none.
+
+| `computer.` | |
+|---|---|
+| `can()` | `{sound, mixer, media, brightness, bluetooth, windows, apps, share}`, at once: false where this computer hasn't it |
+| `share(paths)` | the system's own Share for files, at the pointer: the Mac's menu (AirDrop is in it), Windows' Share. None on Linux |
+| `sound.get()` | `{level, muted, mic: {level, muted}, outputs, inputs}`, the last two `[{id, name, on}]` |
+| `sound.set({level, muted})` `.mic({level, muted})` `.output(id)` `.input(id)` | either of the two may be left out |
+| `mixer.list()` `.set(name, {level, muted})` | each app's volume, `[{name, level, muted}]`. Not on a Mac |
+| `media.now({art})` | `{app, title, artist, album, playing, position, duration}` or null. Seconds; null where the app doesn't say. With `art: true` also the cover, a data URL or '' (on Linux only one that is a file) |
+| `media.act('play', 'pause', 'toggle', 'next', 'prev' or 'seek', {pos})` | |
+| `brightness.list()` `.set(level, id)` | `[{id, name, level, internal}]` |
+| `bluetooth.get()` `.set(on)` `.connect(id, on)` | `{on, devices: [{id, name, connected, audio}]}` |
+| `windows.list()` `.act(id, 'front', 'minimize', 'restore' or 'close')` `.place(id, {x, y, width, height})` `.snap(id, {x, y, width, height}, {display, next})`: a part of its display, 0 to 1, or of another. `.board()` → `{apps: [{name, icon, windows: [{id, title, minimized, front, display, x, y, width, height}]}], displays}`, places 0 to 1; also `desktops: [{id, name, current, windows}]` and `can: {add, move}`. `.desktop(id)` goes to a virtual desktop (`'new'`: a new one), `.desktop(id, window)` moves a window there. Desktops: Windows and macOS, moving: Windows | `[{id, app, title, minimized, front, x, y, width, height}]`. Not on Wayland |
+| `apps.list({icons})` `.open(id)` | `[{id, name, icon}]` |
+| `state()` | `{dark, cpu, memory, temp}`: cpu since the last ask |
+
+Position moves on by itself while something plays: ask once and count, don't ask each second.
+
 ### crossing
 
 The animation where the pointer leaves or arrives, in place of TwinDesk's own. You give its frames once; TwinDesk draws them, and
@@ -417,6 +485,72 @@ nothing of yours runs at a crossing. Off on the Mouse page is off for yours too.
   spot of light (x, y, r). Colour is 0xRRGGBB, or -1 for the system's accent. Width 0 is filled.
 - x is how far in from the edge and y along it from the pointer, both up to 200; TwinDesk turns it to the edge crossed. `leaveSpot`
   and `arriveSpot` are for a jump with no edge, around the pointer.
+
+### flick
+
+Since 3.6.0. The [animation of files](flick.md) dragged or flicked to another device, in place of TwinDesk's own.
+
+- `flick.set({html, data, light})`, or null for TwinDesk's own; it throws what's wrong. `html` is a page of your plugin, `data` anything JSON for it.
+  With `light`, a colour as `#ff3b2f`, TwinDesk makes the edge glow and bend under your page in it. Your page never gets the screen.
+  The last plugin to set one has it, until it stops. With Animation on None yours isn't shown either.
+- `flick.preview({leaving})` plays it at the side nearest to the pointer. `flick.why()` is '' or why nothing can show.
+- The page lies over the whole screen, see-through, and no click reaches it. It's made for a flick and closed after it: call
+  `TwinDesk.close()` as soon as yours has ended. Load no network content, and stop drawing when nothing moves.
+- `TwinDesk.onMessage(fn)` gets `{do: 'hold'|'go', side, at, x, y, dx, dy, land, width, height, count, files, drag, leaving, data}`: files
+  held at the point x, y of the border (dx, dy points into the screen), then let go. `land` is where they end, `leaving` says they go away
+  from here, and `files` are the first three, as `{name, dir, thumb}`. Then `at` (they moved along the edge), `pics` (their pictures, a
+  moment later), `off` (taken back), and with `drag`, `follow {x, y}` with the pointer until `drop`.
+
+### screen
+
+Since TwinDesk 3.5.0. A picture of this computer's screen, **only after the person at it allows it**. TwinDesk asks, in its own words and window: *Allow
+once*, *For an hour*, *Always allow* or *Deny*. The answer is kept by TwinDesk, shown in the plugin's rows in the Plugins window
+with when it was last used, and changed or taken back there at any time. A plugin can't answer or change it.
+
+```js
+const p = await ctx.screen.capture({ why: 'To read the error on it', format: 'jpeg', maxSide: 1600 });
+// { data: Buffer, mime, width, height, display, area: { x, y, width, height }, at }
+```
+
+- `screen.capture({display, rect, maxSide, maxBytes, format, quality, why})`: `display` is an id of `displays()` (the main one if not given);
+  `rect` only that part, in the desktop's points; `format` 'png' or 'jpeg' (`quality` 30 to 95). `maxBytes` makes it smaller until it
+  fits: 180000 leaves room for base64 in one `peer` message. `why` is shown under the question as the plugin's reason.
+- While the computer is locked or its displays are off there may be no picture (a Mac gives none): it throws and says so.
+- It throws `not allowed` after a no. It may then ask again after 30 seconds. One question at a time.
+- `area` is what the picture covers in the desktop's points, and `display` its id, or 'all' when it holds every display.
+- `screen.displays()` → `[{id, name, x, y, width, height, scale, primary}]`. `screen.why()` is '' or why there can be no picture here.
+- `screen.allowed()` → 'ask', 'hour', 'always' or 'no'. `screen.onAllowed(fn)`: `fn(how)` when that changes, also when the hour ends.
+  Returns the function that stops it. A plugin that takes pictures again and again stops there.
+- For another computer's screen, `peer.ask` the plugin there: it captures, and the person there is asked.
+
+### input
+
+Since TwinDesk 3.5.2. This computer's mouse and keyboard, **only after the person at it allows it**: asked, kept and taken back as for
+[screen](#screen).
+
+```js
+await ctx.input.click(400, 300, { why: 'To press Play in your music app' }); // also button: 'right', count: 2
+await ctx.input.keys('Ctrl+S');
+await ctx.input.type('Hello');
+```
+
+| `input.` | |
+|---|---|
+| `move(x, y, {why})` `click(x, y, {button, count, why})` `drag(x0, y0, x1, y1, {button, why})` | the desktop's points. Not on a Mac yet |
+| `wheel(dx, dy, {why})` | lines, at most 100 |
+| `keys('Ctrl+S', {why})` | pressed together, then let go. Names, or key codes in a list: `['ControlLeft', 'KeyS']` |
+| `type(text, {why})` | at most 20000 characters. Not on Wayland. On X11 a letter can now and then come out wrong: check what matters |
+| `can()` | `{pointer, keys, type, why}`: what this computer can do, and why not now |
+| `allowed()` `onAllowed(fn)` | as for screen |
+
+- Each is a promise. *Allow once* is for that one call. It throws `not allowed` after a no.
+- **Never on TwinDesk itself:** it throws while one of its windows has the focus or a question is open, and for a point where one of
+  its windows is. Otherwise a plugin allowed once could press Always allow. Wayland doesn't say where windows are: there the
+  pointer is refused while any window of TwinDesk's is open.
+- It throws while the person used the mouse or keyboard in the last second, and while they are used on another device from here.
+  From another computer that uses this one it works: that's the same person.
+- After a yes it waits, at most 10 seconds, until their hands are off and TwinDesk's window is no longer in front.
+- Taken back, or the plugin turned off: an action stops halfway, and what it held down is let go.
 
 ### phonewindow
 
@@ -453,6 +587,7 @@ when the layer goes. Until `capture()` the window's input is untouched, and with
 | `clipboard` event | at once | up to 2 s | up to 2 s | up to 2 s, where the desktop lets apps read it |
 | `crossing` | yes | yes | with compositing | no, `why()` says so |
 | Placed windows (`at`) | yes | yes | yes | the system places them |
+| `screen` | yes | with Screen Recording allowed | yes | with spectacle, grim or gnome-screenshot; every display in one picture |
 | `actions` | the catalogue says what isn't there | the same | the same | fewer: no windows, no app in front |
 
 Multi-device's layout and pairs aren't in one-to-one. Everything else is the same in both.

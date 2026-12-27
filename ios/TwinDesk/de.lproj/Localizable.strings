@@ -10,3 +10,6 @@ Files = "Dateien";
 "Show Computer’s Screen" = "Bildschirm des Computers anzeigen";
 "Play or Pause on Computer" = "Abspielen oder Pause auf dem Computer";
 "Lock Computer" = "Computer sperren";
+"Send Clipboard in Background" = "Zwischenablage im Hintergrund senden";
+"Sends what Get Clipboard gives it to the connected computer, without opening TwinDesk." = "Sendet, was „Zwischenablage abrufen“ liefert, an den verbundenen Computer, ohne TwinDesk zu öffnen.";
+Content = "Inhalt";

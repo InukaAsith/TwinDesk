@@ -4,8 +4,8 @@
 // "Nothing playing" on Ubuntu 26.04). playerctl is still used when gdbus isn't there.
 // Which player: one that plays (a browser's own first only among equals), else the one that paused
 // last seen playing, else the first paused one; a stopped one never.
-//   now() → Promise<{app, title, artist, album, playing, position, name} | null>
-//   act(cmd) → Promise<bool>  cmd: toggle | play | pause | next | previous
+//   now() → Promise<{app, title, artist, album, playing, position, duration, artUrl, name} | null> (seconds)
+//   act(cmd) → Promise<bool>  cmd: toggle | play | pause | next | previous; seek(seconds) → Promise<bool>
 'use strict';
 
 const { execFile } = require('child_process');
@@ -53,7 +53,7 @@ async function read(name) {
   const pos = num(out, 'Position');
   // The app: the bus name's own part ("firefox.instance_1_128" → firefox, "vlc" → vlc).
   const app = name.slice('org.mpris.MediaPlayer2.'.length).split('.')[0];
-  return { name, app, title, artist: list(out, 'xesam:artist').join(', '), album: field(out, 'xesam:album'), playing: status === 'Playing', position: pos === null ? null : Math.floor(pos / 1e6) };
+  return { name, app, title, artist: list(out, 'xesam:artist').join(', '), album: field(out, 'xesam:album'), playing: status === 'Playing', position: pos === null ? null : Math.floor(pos / 1e6), duration: Math.floor((num(out, 'mpris:length') || 0) / 1e6), artUrl: field(out, 'mpris:artUrl'), track: field(out, 'mpris:trackid') };
 }
 
 // The one to show and control.
@@ -79,4 +79,12 @@ async function act(cmd) {
   return (await call(p.name, `org.mpris.MediaPlayer2.Player.${method}`)) !== null;
 }
 
-module.exports = { now, act, players, _parse: { field, list, num } };
+async function seek(sec) {
+  const p = await pick();
+  if (!p) return false;
+  const to = Math.round(Math.max(0, Number(sec) || 0) * 1e6), M = 'org.mpris.MediaPlayer2.Player';
+  if (/^\/[\w/]*$/.test(p.track) && await call(p.name, `${M}.SetPosition`, `objectpath '${p.track}'`, `int64 ${to}`) !== null) return true;
+  return p.position !== null && await call(p.name, `${M}.Seek`, `int64 ${to - p.position * 1e6}`) !== null;
+}
+
+module.exports = { now, act, seek, players, _parse: { field, list, num } };

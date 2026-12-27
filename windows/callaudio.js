@@ -43,8 +43,12 @@ function addError(e) {
 }
 
 class CallAudio extends EventEmitter {
-  constructor({ device, save }) {
+  // guard: connected only while a call can be heard and spoken here (an iPhone's: Calls.cs Guard).
+  constructor({ device, save, guard, picks }) {
     super();
+    this.picks = picks || (() => ({})); // {mic, out}: names, when TwinDesk plays the call itself (shared/callbridge.js)
+    this.guard = !!guard;
+    this.why = ''; // waiting: 'mic', 'speaker', 'headset'
     this.saved = device; // () => the paired phone chosen before (its device id)
     this.save = save;
     this.proc = null;
@@ -57,6 +61,8 @@ class CallAudio extends EventEmitter {
     this.error = refused;
     this.here = false; // a call under way with its sound on this PC (macshare-calls' call events)
     this.local = true; // Windows can play calls here (false while this PC's call devices are Bluetooth)
+    this.status = '';
+    this.who = null; // the call's {name, number, out}
     this.forced = false; // registered again once, when the exe came up without its identity
     this.denied = false; // Windows said no (its privacy settings, or another app has the line): Connect after fixing that
     this.denial = '';
@@ -107,6 +113,25 @@ class CallAudio extends EventEmitter {
   // The microphone here, for the call.
   mute(on) {
     this._send({ cmd: 'mute', on: !!on });
+  }
+
+  // An iPhone's calls, which TwinDesk has only through this line (shared/ancscall.js).
+  answer() {
+    this._send({ cmd: 'answer' });
+  }
+
+  // Let go of the line: the phone takes its call back.
+  release() {
+    this._send({ cmd: 'release' });
+  }
+
+  dial(number) {
+    this._send({ cmd: 'dial', number });
+  }
+
+  // Hang up (an iPhone's call: shared/ancscall.js; an Android phone's is ended by its own app).
+  end() {
+    this._send({ cmd: 'end' });
   }
 
   // The call ended: the next one here again, not muted.
@@ -206,18 +231,22 @@ class CallAudio extends EventEmitter {
       return this.emit('change');
     }
     if (m.ev === 'call') {
+      this.status = String(m.status || ''); // incoming, dialing, talking, held, ended, lost
+      this.who = { name: String(m.name || '').slice(0, 100), number: String(m.number || '').slice(0, 40), out: !!m.out };
       const here = !!m.here && !['ended', 'lost'].includes(m.status);
       if (here !== this.here) this._log(`call ${m.status}: sound ${here ? 'here' : 'on the phone'}`);
       this.here = here;
       return this.emit('change');
     }
     if (m.ev === 'state') {
-      this._log(`hands-free ${m.state}${m.access ? ` (access ${m.access})` : ''}${m.error ? ` (${m.error})` : ''}`);
+      this._log(`hands-free ${m.state}${m.why ? ` (${m.why})` : ''}${m.access ? ` (access ${m.access})` : ''}${m.error ? ` (${m.error})` : ''}`);
       this.denied = false;
       this.denial = '';
-      if (m.state !== 'connected') this.here = false;
+      if (m.state !== 'connected') { this.here = false; this.status = ''; }
       if (m.state === 'connected') { this.tries = 0; this.error = ''; return this._set('ready'); }
       if (m.state === 'connecting') return this._set('connecting');
+      if (m.state === 'released') return this._set('off');
+      if (m.state === 'waiting') { this.why = String(m.why || ''); this.tries = 0; this.error = ''; return this._set('waiting'); }
       if (m.access === 'DeniedByUser') {
         this.denied = true;
         this.denial = 'privacy';
@@ -259,7 +288,7 @@ class CallAudio extends EventEmitter {
     if (!d) { this.id = ''; return this._set(this.devices.length ? 'choose' : 'needs-pair'); }
     this.id = d.id;
     if (d.id !== saved) this.save(d.id);
-    this._send({ cmd: 'connect', id: d.id });
+    this._send({ cmd: 'connect', id: d.id, ...(this.guard ? { guard: true, ...this.picks() } : {}) });
   }
 
   // Dropped or refused (the phone busy with a car, or out of range): again a little later, a few times.
@@ -290,11 +319,12 @@ class CallAudio extends EventEmitter {
         : `Connected to ${name}, but calls stay on the phone while a Bluetooth headset is connected to this PC: Windows plays calls only through wired or built-in speakers and a microphone, with no Bluetooth headset connected`,
       failed: this.denied ? this.error : `Couldn’t reach ${name} over Bluetooth${this.error && this.error !== 'stopped' ? ` (${this.error})` : ''}. ${this.tries > RETRY_MS.length ? 'Click Connect to try again' : 'Trying again soon'}`,
       off: 'Off',
+      waiting: 'Needs a microphone and speakers here that aren’t Bluetooth',
     };
     return {
       state: this.state, message: MESSAGES[this.state] || '', device: this.id,
       ui: { targetName: (dev && dev.name) || this.phoneName, phoneName: this.phoneName, local: this.local,
-        denied: this.denied, denial: this.denial, error: this.error, retrying: this.tries <= RETRY_MS.length },
+        denied: this.denied, denial: this.denial, error: this.error, why: this.state === 'waiting' ? this.why : '', retrying: this.tries <= RETRY_MS.length },
       devices: this.devices, here: this.here, address: this.address, canMute: this.here, canMove: this.local, canUnpair: true,
       pairHow: `In Settings › Bluetooth & devices: Add device › Bluetooth, then pick ${this.phoneName || 'the phone'} (the one with a phone icon)`,
     };

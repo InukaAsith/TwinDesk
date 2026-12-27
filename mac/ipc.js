@@ -21,6 +21,7 @@ const SETTINGS_URLS = {
   bluetooth: 'x-apple.systempreferences:com.apple.preference.security?Privacy_Bluetooth',
   location: 'x-apple.systempreferences:com.apple.preference.security?Privacy_LocationServices',
   extensions: 'x-apple.systempreferences:com.apple.ExtensionsPreferences?Sharing',
+  displays: 'x-apple.systempreferences:com.apple.Displays-Settings.extension',
 };
 const TABS = ['phone', 'overview', 'connection', 'mirror', 'papps', 'calls', 'messages', 'media', 'pfiles', 'share', 'receive', 'cursor', 'keyboard', 'activity', 'clipboard', 'notifications', 'files', 'mount', 'terminal', 'audio', 'camera', 'remote', 'deck', 'apps', 'rezume', 'multi', 'web', 'airplay', 'iossign', 'general', 'about'];
 
@@ -47,14 +48,14 @@ const SCHEMA = {
   updates: { auto: bool, remind: bool, skipped: (v) => (typeof v === 'string' ? v.slice(0, 40) : ''), install: bool },
   audio: { send: bool, receive: bool, muteLocal: bool, engine: oneOf(['helper', 'system'], 'helper'), volume: clamp(0, 1, 1), phoneMedia: bool, micSend: bool, micReceive: bool, micDevice: devId, micOut: devId, routes: (v) => require('../shared/sound-route.js').normRoutes(v), sync: bool, buffer: (v) => require('../shared/sound-route.js').normBuffer(v) }, // mic*: shared/mic.js; routes, sync: the mixer (shared/sound-route.js)
   terminal: { allowPc: bool, connectPc: bool },
-  files: { shelf: bool, acceptDrops: bool, reveal: bool, dragEdge: bool, outboxHours: oneOf([0, 1, 24, 168], 24), clipReceived: bool, plain: bool, shortcuts: bool, copyKeys: accel('Control+Alt+C'), pasteKeys: accel('Control+Alt+V') },
+  files: { flick: oneOf(['glow', 'none'], 'glow'), flickThrow: bool, shelf: bool, acceptDrops: bool, reveal: bool, dragEdge: bool, outboxHours: oneOf([0, 1, 24, 168], 24), clipReceived: bool, plain: bool, shortcuts: bool, copyKeys: accel('Control+Alt+C'), pasteKeys: accel('Control+Alt+V') },
   notifs: { send: bool, receive: bool, hideText: bool, batteryAlerts: bool, disconnectAlerts: bool },
   smb: { connectPc: bool },
   apps: { offer: bool, onVirtual: bool, moveWindows: bool, moveKey: oneOf(['ControlRight', 'ControlLeft', 'ShiftRight', 'ShiftLeft', 'AltRight', 'AltLeft', 'MetaRight', 'MetaLeft'], 'MetaRight'), hidden: require('../shared/apps-offer.js').normHidden }, // moveWindows: Apps › Move windows (movewin.js)
   receive: { on: bool, fullScreen: bool, input: bool, framegen: bool, bar: oneOf(['top', 'bottom', 'left', 'right', 'none'], 'top') },
   sharing: { remote: bool, pace: oneOf(['fast', 'smooth', 'steady'], 'fast'), codec: oneOf(['h264', 'h265'], 'h264'), fps: oneOf([0, 30, 60], 0) },
   papps: { on: bool },
-  phone: { sound: bool, bitrateMbps: (v) => Math.round(clamp(2, 40, 8)(v)), maxSize: oneOf([0, 1920, 1600, 1280, 1024], 0), wallpaper: bool, input: oneOf(['adb', 'phone'], 'adb'), inputPicked: bool, mirror: oneOf(['auto', 'adb', 'native'], 'auto'), soundVia: oneOf(['auto', 'adb', 'native'], 'auto'), enterSends: bool, enterAll: bool, arrowSwipe: bool, hover: bool, uhid: bool, direct: bool, lowLatency: bool, keepPanelOff: bool },
+  phone: { sound: bool, bitrateMbps: (v) => Math.round(clamp(2, 40, 8)(v)), maxSize: oneOf([0, 1920, 1600, 1280, 1024], 0), wallpaper: bool, input: oneOf(['adb', 'phone'], 'adb'), inputPicked: bool, mirror: oneOf(['auto', 'adb', 'native'], 'auto'), soundVia: oneOf(['auto', 'adb', 'native'], 'auto'), enterSends: bool, enterAll: bool, arrowSwipe: bool, hover: bool, hopWake: bool, fingerUnlock: bool, uhid: bool, direct: bool, lowLatency: bool, keepPanelOff: bool },
   mount: { on: bool },
   clipboard: {
     enabled: bool, send: bool, receive: bool, mode: oneOf(['switch', 'instant'], 'instant'),
@@ -209,6 +210,7 @@ function setupIpc(ctx) {
       setGroup('phone', partial);
       if (partial && 'input' in partial) ctx.phone.bridge.tellVia();
       if (partial && ('input' in partial || 'mirror' in partial || 'soundVia' in partial)) ctx.phone.bridge.modesChanged(); // ADB or Native (shared/phonemodes.js)
+      if (partial && 'fingerUnlock' in partial && ctx.phone.bridge.finger) ctx.phone.bridge.finger.changed();
       if (partial && ('enterSends' in partial || 'arrowSwipe' in partial) && ctx.phoneViews) ctx.phoneViews.applyOpts(); // the open phone windows light their buttons
       if (partial && 'keepPanelOff' in partial) ctx.phoneViews?.panelPreferenceChanged();
     },
@@ -475,6 +477,15 @@ function setupIpc(ctx) {
       const r = await dialog.showOpenDialog({ properties: ['openFile', 'openDirectory', 'multiSelections'], buttonLabel: t('Send') });
       if (!r.canceled) actions.sendFiles(r.filePaths);
     },
+    // iPhone notifications/calls/now-playing/battery over Bluetooth (ANCS; shared/ancsmanager.js).
+    setAncs(partial) {
+      settings.ancs = require('../shared/ancsmanager.js').merge(settings.ancs, partial);
+      save();
+      if (ctx.ancs) ctx.ancs.applySettings();
+    },
+    ancsScan() { if (ctx.ancs) ctx.ancs.scan(); }, // this Mac's Bluetooth, and the iPhones paired with it
+    ancsMedia(m) { if (ctx.ancs) ctx.ancs.mediaControl(String((m && m.a) || m || '')); },
+    ancsCall(m) { if (ctx.ancs) ctx.ancs.callAction(m && m.uid, String((m && m.a) || '')); },
     setNotifs(partial) {
       setGroup('notifs', partial);
       Object.assign(settings.notifs, require('../shared/notifrules.js').clean(partial, settings.notifs)); // style, otpCopy, quiet, phoneApps
@@ -510,6 +521,7 @@ function setupIpc(ctx) {
       ctx.drop.clearRecent();
       if (ctx.fileSend) ctx.fileSend.clearRecent();
     },
+    flickPreview(arriving) { return ctx.flick ? ctx.flick().preview(arriving === true) : ''; }, // shared/flick.js
     showFileShelf(view) {
       ctx.showFileShelf({ view: view === 'shelf' ? 'shelf' : 'recent' });
     },
@@ -625,6 +637,7 @@ function setupIpc(ctx) {
     // The phone's media controls on the Overview (shared/nowplaying.js).
     phoneMedia(m) {
       const np = ctx.loadNowPlaying ? ctx.loadNowPlaying() : null;
+      if (m && ctx.ancs && ctx.ancs.mediaButton(np ? np.view : null, String(m.a || ''))) return;
       if (m && np) np.control(String(m.a || ''), m.pos);
     },
     phoneBtPick() {}, // no Bluetooth speaker mode on macOS
@@ -775,15 +788,6 @@ function setupIpc(ctx) {
     deviceDo(c) {
       if (c && typeof c === 'object' && ctx.devctl) ctx.devctl.do(c);
     },
-    // General › Overview: what Overview shows.
-    setOverview(o) {
-      if (!o || typeof o !== 'object') return;
-      const cur = settings.ui.overview || {};
-      for (const k of ['media', 'qs', 'notifs', 'apps', 'clipboard', 'files']) if (typeof o[k] === 'boolean') cur[k] = o[k];
-      settings.ui.overview = cur;
-      store.saveSettings(settings);
-      ctx.pushState();
-    },
     // Messages: WhatsApp, Telegram and Instagram there too.
     setChats(on) {
       settings.ui.chats = on === true;
@@ -811,6 +815,7 @@ function setupIpc(ctx) {
       if (typeof o.theme === 'string') settings.ui.theme = Look.theme(o.theme);
       if (typeof o.accent === 'string') settings.ui.accent = Look.accent(o.accent);
       if (typeof o.themeAccent === 'string') settings.ui.themeAccent = Look.themeAccent(o.themeAccent);
+      if (typeof o.backdrop === 'string') settings.ui.backdrop = Look.backdrop(o.backdrop);
       store.saveSettings(settings);
       if (ctx.onLook) ctx.onLook();
       ctx.pushState();
@@ -848,6 +853,9 @@ function setupIpc(ctx) {
       require('./multi').set(on === true); // Multi-device: TwinDesk restarts
     },
     // The Deck page (shared/ui-deck.js): the layout, and Try (runs a button here).
+    deckOn(v) { // the page's switch
+      if (ctx.deck) ctx.deck.turn(v === true);
+    },
     deckSave(layout) {
       if (ctx.deck && layout && typeof layout === 'object') ctx.deck.save(layout);
     },
@@ -881,6 +889,12 @@ function setupIpc(ctx) {
   ipcMain.handle('soundSpeakers', (_e, list) => { if (Array.isArray(list) && list.length <= 32 && ctx.audio && ctx.audio.setSpeakers) ctx.audio.setSpeakers(list); }); // this Mac's speakers, from the settings window
   ipcMain.handle('soundOwn', (_e, v) => { const o = ctx.ownSound; if (!o) return; if (Array.isArray(v) && v.length <= 8) o.set(v); else if (v && typeof v === 'object' && typeof v.mode === 'string') o.mode(v.mode); else if (v && typeof v === 'object' && typeof v.def === 'string') o.setDefault(v.def); }); // This Mac: System default or Choose devices (shared/own-sound.js)
   ipcMain.handle('soundVolume', (_e, level) => require('../shared/sound-local.js').volume('darwin', ctx.helper, level).catch(() => ({ volume: null })));
+  // What plays on this Mac, asked only while the media card shows it (shared/ownmedia.js).
+  let ownMedia = null;
+  ipcMain.handle('pcMedia', (_e, m) => (ownMedia = ownMedia || require('../shared/ownmedia.js').ownMedia({ key: (code) => {
+    const T = require('../shared/protocol.js').T;
+    for (const t of [T.K_KEY_DOWN, T.K_KEY_UP]) ctx.helper.send('inject', { ev: { t, code } });
+  } }))(m && typeof m === 'object' ? m : null));
   ipcMain.handle('deckState', (_e, obs) => (ctx.deck ? ctx.deck.state(obs === true, obs === 'mix').catch(() => ({})) : {})); // its sound, Bluetooth and display pickers (OBS's: obs)
   ipcMain.handle('deckGitHub', (_e, v) => (ctx.deck && ctx.deck.gitHub && (v === undefined || v === null || typeof v === 'string') ? ctx.deck.gitHub(v) : { hasToken: false })); // the Build widget's GitHub token: kept sealed, never sent back
   ipcMain.handle('deckObs', () => (ctx.deck ? ctx.deck.obsConfig() : null)); // OBS Studio's port, and whether a password is kept
@@ -911,6 +925,7 @@ function setupIpc(ctx) {
   });
   ipcMain.handle('qrPair', () => (ctx.qrPair ? ctx.qrPair() : { url: '' })); // Connection: the phone pairing QR code's link
   for (const [name, fn] of Object.entries(actions)) ipcMain.on(name, (_e, arg) => fn(arg));
+  ipcMain.on('dragReceived', (e, at) => require('../shared/received.js').dragOut(e.sender, ctx.drop.recent, at)); // Files › Recent: out of the window
   return actions;
 }
 

@@ -91,7 +91,7 @@ async function testMode(mode) {
     await win.loadFile(path.join(dir, 'control.html'), { query: { language: 'en' } });
     for (let i = 0; i < 100 && !(await read('!!UI.state')); i++) await delay(30);
     const visible = () => read('UI.tabs.filter((d) => !d.navHidden && !d.web && !(d.hidden && d.hidden(UI.state))).map((d) => d.id)');
-    const navShown = () => read('[...document.querySelectorAll(":is(#nav, #nav-pins) .nav-item[data-base]")].filter((b) => !b.parentElement.hidden).map((b) => b.getAttribute("aria-controls").slice(5))');
+    const navShown = () => read('[...document.querySelectorAll("#nav .nav-item[data-base]")].filter((b) => !b.parentElement.hidden).map((b) => b.getAttribute("aria-controls").slice(5))');
     const open = () => read('[...document.querySelectorAll("#pages > .page")].filter((p) => !p.hidden).map((p) => p.id.slice(5))');
     const text = (id) => read(`document.getElementById('page-${id}').textContent`);
     const shownBtns = (id) => read(`[...document.querySelectorAll('#page-${id} .dv-actions button')].filter((b) => !b.hidden).map((b) => b.textContent.trim())`);
@@ -130,6 +130,11 @@ async function testMode(mode) {
       assert.deepStrictEqual(await open(), [ov], `${mode} ${kind}: Overview is ${ov}`);
       for (const id of v) { await go(id); assert.deepStrictEqual(await open(), [id], `${mode} ${kind}: ${id} opens`); }
     }
+
+    // Home's live cards (shared/ui-live-cards.js) from the Mac's own state.
+    const liveOn = (more) => read(`(() => { const s = { ...UI.state, ...${JSON.stringify(more)} }; return UI.liveCards('computer').filter((c) => { c.paint(s); return !c.el.hidden; }).map((c) => c.id.slice(5)); })()`);
+    assert.deepStrictEqual(await liveOn({}), []);
+    assert.deepStrictEqual(await liveOn({ receive: { status: 'live' }, sharing: { on: true }, stream: { status: 'live' }, papps: { windows: [{ wid: 1 }] } }), ['receive', 'share', 'apps']);
 
     // What each Overview shows.
     await as('computer'); await go('overview');

@@ -1,6 +1,7 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
 // Shortcuts actions: Send Clipboard (put it on Back Tap or the Action button: copy, then tap, and it's
-// on the computer), Save Copied Files, Connect. They open TwinDesk for a moment where iOS needs the
+// on the computer), Send Clipboard in Background (the same without opening TwinDesk: a shortcut's Get
+// Clipboard reads it and hands it over), Save Copied Files, Connect. They open TwinDesk for a moment where iOS needs the
 // app in front to read the clipboard.
 import AppIntents
 import UIKit
@@ -15,8 +16,51 @@ struct SendClipboardIntent: AppIntent {
         let core = Core.shared
         core.wake()
         for _ in 0..<30 where !core.connected { try? await Task.sleep(nanoseconds: 100_000_000) }
-        guard core.connected else { return .result(dialog: "\(tr("Not connected to a computer."))") }
-        return .result(dialog: "\(core.clip.sendCurrent(force: true) ? tr("Sent to {name}.", ["name": core.link.host?.name ?? tr("the computer")]) : tr("Nothing to send."))")
+        return .result(dialog: "\(ClipRun.say { core.clip.sendCurrent(force: true) })")
+    }
+}
+
+// iOS lets only the app in front read the clipboard, but Shortcuts reads it any time: its Get Clipboard
+// first, then this with what it got. TwinDesk stays where it is.
+struct SendClipboardContentIntent: AppIntent {
+    static var title: LocalizedStringResource = "Send Clipboard in Background"
+    static var description = IntentDescription("Sends what Get Clipboard gives it to the connected computer, without opening TwinDesk.")
+    static var openAppWhenRun = false
+
+    @Parameter(title: "Content", supportedTypeIdentifiers: ["public.image", "public.plain-text", "public.url"])
+    var content: IntentFile
+
+    @MainActor
+    func perform() async throws -> some IntentResult & ProvidesDialog {
+        let core = Core.shared
+        _ = await ready()
+        let data = content.data
+        let said = ClipRun.say {
+            if let img = UIImage(data: data) { return core.clip.sendPicture(img) }
+            guard let text = String(data: data, encoding: .utf8) else { return false }
+            return core.clip.sendText(text)
+        }
+        // iOS pauses TwinDesk again once this returns: what was sent leaves first (a picture takes a while).
+        try? await Task.sleep(nanoseconds: 500_000_000)
+        for _ in 0..<100 where core.link.queued() > 0 { try? await Task.sleep(nanoseconds: 200_000_000) }
+        return .result(dialog: "\(said)")
+    }
+}
+
+// The last Send Clipboard, whichever way it was started: the only sign iOS gives an app that Back Tap is
+// set up (Shortcuts page, BackTapCard).
+@MainActor
+enum ClipRun {
+    private(set) static var last: (at: Date, ok: Bool, said: String)?
+
+    static func say(_ send: () -> Bool) -> String {
+        let core = Core.shared
+        let ok = core.connected && send()
+        let said = ok ? tr("Sent to {name}.", ["name": core.link.host?.name ?? tr("the computer")])
+            : core.connected ? tr("Nothing to send.") : tr("Not connected to a computer.")
+        last = (Date(), ok, said)
+        core.changed()
+        return said
     }
 }
 

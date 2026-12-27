@@ -1,0 +1,15 @@
+/* Shortcuts: the actions’ titles and descriptions (iOS shows them in the iPhone’s language). */
+"Send Clipboard to Computer" = "إرسال الحافظة إلى الكمبيوتر";
+"Sends what you copied on this iPhone to the connected computer." = "يرسل ما نسخته على هذا الـ iPhone إلى الكمبيوتر المتصل.";
+"Save Files Copied on Computer" = "حفظ الملفات المنسوخة على الكمبيوتر";
+"Brings the files copied on the computer (⌃⌥C there) to Files › TwinDesk." = "يجلب الملفات المنسوخة على الكمبيوتر (⌃⌥C هناك) إلى «الملفات › TwinDesk».";
+"Connect to Computer" = "الاتصال بالكمبيوتر";
+"Send Files to Computer" = "إرسال الملفات إلى الكمبيوتر";
+"Sends files or photos to the connected computer or phone." = "يرسل ملفات أو صورًا إلى الكمبيوتر أو الهاتف المتصل.";
+Files = "الملفات";
+"Show Computer’s Screen" = "عرض شاشة الكمبيوتر";
+"Play or Pause on Computer" = "تشغيل أو إيقاف مؤقت على الكمبيوتر";
+"Lock Computer" = "قفل الكمبيوتر";
+"Send Clipboard in Background" = "إرسال الحافظة في الخلفية";
+"Sends what Get Clipboard gives it to the connected computer, without opening TwinDesk." = "يرسل ما يعطيه «الحصول على الحافظة» إلى الكمبيوتر المتصل، دون فتح TwinDesk.";
+Content = "المحتوى";

@@ -21,6 +21,10 @@ private let sessionTapCallback: CGEventTapCallBack = { _, type, event, _ in
   Capture.shared.handleSession(type, event)
 }
 
+private let wheelTapCallback: CGEventTapCallBack = { _, type, event, _ in
+  Capture.shared.handleWheel(type, event)
+}
+
 private func now() -> Double { ProcessInfo.processInfo.systemUptime }
 
 // Hiding the pointer from a background process needs the window server's "SetsCursorInBackground"
@@ -56,6 +60,10 @@ final class Capture {
   static let shared = Capture()
 
   private var tap: CFMachPort?
+  private var wheelTap: CFMachPort?
+  private var wheelTracker = WheelScrollTracker()
+  private var wheelDrain = WheelMomentumDrain()
+  private var wheelDrainWork: DispatchWorkItem?
   private var sessionTap: CFMachPort?
   private var sessionTapEnabled = false
   private let ownPid = Int32(getpid())
@@ -201,6 +209,72 @@ final class Capture {
     return true
   }
 
+  // A separate wheel-only session tap keeps keyboard sharing independent and runs
+  // after HID wheel filters (e.g. LinearMouse) that may swallow HID events and post
+  // processed pixel streams plus scroll companion gestures directly to the session.
+  private func setWheelTapEnabled(_ on: Bool) {
+    if let t = wheelTap, !CFMachPortIsValid(t) { wheelTap = nil }
+    if on && wheelTap == nil {
+      let mask = (CGEventMask(1) << CGEventType.scrollWheel.rawValue)
+        | (CGEventMask(1) << CGEventMask(wheelCompanionGestureType))
+      guard let t = CGEvent.tapCreate(tap: .cgSessionEventTap, place: .tailAppendEventTap, options: .defaultTap,
+                                      eventsOfInterest: mask, callback: wheelTapCallback, userInfo: nil) else {
+        log("wheel session tap unavailable; using HID")
+        return
+      }
+      wheelTap = t
+      CFRunLoopAddSource(CFRunLoopGetMain(), CFMachPortCreateRunLoopSource(nil, t, 0), .commonModes)
+    }
+    if let t = wheelTap { CGEvent.tapEnable(tap: t, enable: on) }
+  }
+
+  private func beginWheelDrain() {
+    wheelDrainWork?.cancel()
+    wheelDrain.begin(until: now() + 1.5)
+    let work = DispatchWorkItem { [weak self] in
+      guard let self = self, !(self.capturing && self.capMouse) else { return }
+      self.cancelWheelDrain()
+    }
+    wheelDrainWork = work
+    DispatchQueue.main.asyncAfter(deadline: .now() + 1.5, execute: work)
+  }
+
+  private func cancelWheelDrain() {
+    wheelDrainWork?.cancel()
+    wheelDrainWork = nil
+    wheelDrain.cancel()
+    if !capturing || !capMouse { setWheelTapEnabled(false) }
+  }
+
+  func handleWheel(_ type: CGEventType, _ event: CGEvent) -> Unmanaged<CGEvent>? {
+    if type == .tapDisabledByTimeout || type == .tapDisabledByUserInput {
+      if (capturing && capMouse) || wheelDrain.isActive(now: now()) {
+        setWheelTapEnabled(true)
+      } else {
+        cancelWheelDrain()
+      }
+      return Unmanaged.passUnretained(event)
+    }
+    if capturing && capMouse {
+      let action = wheelAction(event, atSession: true, sessionEnabled: true,
+                               sharingMouse: true, injectedMark: injectedMark)
+      if event.type == .scrollWheel && action != .pass {
+        wheelTracker.observeSessionWheel(event, now: now())
+      }
+      if let message = action.message {
+        ev(message)
+        return nil
+      }
+      return action == .swallow ? nil : Unmanaged.passUnretained(event)
+    }
+    if wheelDrain.shouldSwallowSession(event, now: now(), injectedMark: injectedMark) {
+      if !wheelDrain.active { cancelWheelDrain() }
+      return nil
+    }
+    if !wheelDrain.active { cancelWheelDrain() }
+    return Unmanaged.passUnretained(event)
+  }
+
   private func ensureSessionTap() -> Bool {
     if sessionTap != nil { return true }
     let mask = CGEventMask(1) << CGEventType.keyDown.rawValue | CGEventMask(1) << CGEventType.keyUp.rawValue
@@ -290,17 +364,27 @@ final class Capture {
     deadman?.invalidate()
     deadman = Timer.scheduledTimer(withTimeInterval: 0.25, repeats: true) { [weak self] _ in
       guard let self = self, self.capturing, now() - self.lastCommand > 1.5 else { return }
-      self.stopCapture(side: nil, offset: nil)
+      self.stopCapture(side: nil, offset: nil, allowDrain: false)
       emit(["event": "captureEnded", "reason": "deadman"])
     }
+    cancelWheelDrain()
+    wheelTracker.reset()
+    setWheelTapEnabled(mouse)
     setSessionTapEnabled(keyboard)
   }
 
-  func stopCapture(side: String?, offset: Double?) {
+  func stopCapture(side: String?, offset: Double?, allowDrain: Bool = true) {
     guard capturing else { return }
     capturing = false
     crossingWatch = false
     hkPending = nil
+    let shouldDrain = allowDrain && wheelTap != nil && wheelTracker.shouldDrainOnStop(now: now())
+    wheelTracker.reset()
+    if shouldDrain {
+      beginWheelDrain()
+    } else {
+      cancelWheelDrain()
+    }
     setSessionTapEnabled(false)
     deferredKeys.removeAll()
     for action in syntheticMods.releaseAll(remoteDown: &remoteDown) {
@@ -744,10 +828,11 @@ final class Capture {
       }
       if down {
         hkPending = kc // wait: a shortcut sends it, a tap doesn't
+      } else if remoteDown.remove(kc) != nil {
+        localDown.remove(kc) // press reached the other machine: its release follows (#574)
+        ev(["t": "k.ku", "code": code])
       } else if localDown.remove(kc) != nil {
         return false // pressed at home: release at home
-      } else if remoteDown.remove(kc) != nil {
-        ev(["t": "k.ku", "code": code])
       } else if hkPending == kc {
         hkPending = nil
       }
@@ -769,7 +854,11 @@ final class Capture {
     let down = flags & m.device != 0
     if capturing && capKeyboard {
       if down { syntheticMods.relinquishModifier(vk: kc, remoteDown: &remoteDown) }
-      if !down && localDown.remove(kc) != nil { return false } // pressed at home: release at home
+      if !down && keyReleaseRoute(keyVK: kc, localDown: localDown, remoteDown: remoteDown) == .local {
+        localDown.remove(kc)
+        return false // pressed at home only: release at home
+      }
+      localDown.remove(kc) // the press is (or was) the other machine's now (#574)
       if down { remoteDown.insert(kc) } else { remoteDown.remove(kc) }
       ev(["t": down ? "k.kd" : "k.ku", "code": code])
       return true
@@ -792,7 +881,10 @@ final class Capture {
   /// While capturing: send what the gesture means (k.ge) and swallow it, so it doesn't also act on
   /// this Mac. At home: pass it through.
   private func onGesture(_ e: CGEvent) -> Bool {
-    guard capturing && capMouse else { return false }
+    guard capturing && capMouse else {
+      if wheelDrain.active && !isScrollCompanionGesture(e) { cancelWheelDrain() }
+      return false
+    }
     guard gestures else { return true }
     if e.getIntegerValueField(Capture.fHidType) == 23 { // dock swipe
       // Streamed as it happens (a Mac on the other side replays it, so Spaces and Mission Control
@@ -836,6 +928,7 @@ final class Capture {
     guard let kc = hkPending, capturing && capKeyboard, let code = KeyCodes.code(kc) else { hkPending = nil; return }
     hkPending = nil
     remoteDown.insert(kc)
+    localDown.remove(kc)
     ev(["t": "k.kd", "code": code])
   }
 
@@ -850,12 +943,13 @@ final class Capture {
         sourcePid: pid, ownPid: ownPid, flags: e.flags.rawValue, keyVK: keyVK, keyDom: code,
         isAutorepeat: repeatFlag, remoteDown: remoteDown, localDown: localDown) {
         for action in planned {
-          if action.down { remoteDown.insert(action.vk) }
+          if action.down { remoteDown.insert(action.vk); localDown.remove(action.vk) }
           ev(["t": action.down ? "k.kd" : "k.ku", "code": action.domCode])
         }
         return true
       }
       remoteDown.insert(keyVK)
+      localDown.remove(keyVK) // pressed at home, autorepeat crossed over: release follows (#574)
       ev(["t": "k.kd", "code": code])
     } else {
       if let planned = syntheticMods.planKeyUp(
@@ -881,7 +975,7 @@ final class Capture {
       if emergencyShortcut.matches(keyCode: kc, flags: e.flags, down: down, kbType: e.getIntegerValueField(.keyboardEventKeyboardType)) {
         let wasCapturing = capturing
         emergencyGate.stop()
-        if wasCapturing { stopCapture(side: nil, offset: nil) }
+        if wasCapturing { stopCapture(side: nil, offset: nil, allowDrain: false) }
         else {
           DragIn.shared.cancel() // avoid dropping a file when releasing the injected mouse button
           injector.releaseAll()
@@ -902,7 +996,21 @@ final class Capture {
     }
     if down && swallowUps.contains(kc) { return true } // suppress autorepeat until the release
     if capturing && capKeyboard {
-      if !down && localDown.remove(kc) != nil { return false }
+      if !down {
+        // A press that reached the other machine (or is deferred to the session tap) owns
+        // its release, even if the key was first pressed at home — else it sticks (#574).
+        switch keyReleaseRoute(keyVK: kc, localDown: localDown, remoteDown: remoteDown, deferredKeys: deferredKeys) {
+        case .deferred:
+          localDown.remove(kc)
+          e.setIntegerValueField(.eventSourceUserData, value: deferredMark)
+          return false
+        case .local:
+          localDown.remove(kc)
+          return false
+        case .remote, nil:
+          localDown.remove(kc)
+        }
+      }
       let pid = Int32(e.getIntegerValueField(.eventSourceUnixProcessID))
       let userData = e.getIntegerValueField(.eventSourceUserData)
       if down,
@@ -912,10 +1020,6 @@ final class Capture {
            blockedByEmergency: false, localKeyRelease: false, flags: e.flags.rawValue) {
         e.setIntegerValueField(.eventSourceUserData, value: deferredMark)
         deferredKeys.insert(kc)
-        return false
-      }
-      if !down, deferredKeys.contains(kc) {
-        e.setIntegerValueField(.eventSourceUserData, value: deferredMark)
         return false
       }
       return forwardCapturedKey(e, keyVK: kc, down: down)
@@ -985,14 +1089,13 @@ final class Capture {
           : type == .rightMouseDown || type == .rightMouseUp ? 1 : Int(e.getIntegerValueField(.mouseEventButtonNumber))
         ev(["t": isDown ? "k.md" : "k.mu", "b": b])
       } else if type == .scrollWheel {
-        if e.getIntegerValueField(.scrollWheelEventIsContinuous) != 0 {
-          ev(["t": "k.wh", "mode": "pixel",
-              "dx": -e.getDoubleValueField(.scrollWheelEventPointDeltaAxis2),
-              "dy": -e.getDoubleValueField(.scrollWheelEventPointDeltaAxis1)])
-        } else {
-          ev(["t": "k.wh", "mode": "line",
-              "dx": -e.getDoubleValueField(.scrollWheelEventFixedPtDeltaAxis2),
-              "dy": -e.getDoubleValueField(.scrollWheelEventFixedPtDeltaAxis1)])
+        let enabled = wheelTap.map { CFMachPortIsValid($0) && CGEvent.tapIsEnabled(tap: $0) } ?? false
+        let action = wheelAction(e, atSession: false, sessionEnabled: enabled,
+                                 sharingMouse: true, injectedMark: injectedMark)
+        if let message = action.message {
+          ev(message)
+        } else if action == .pass {
+          return false
         }
       } else if dx != 0 || dy != 0 {
 #if TDFAST
@@ -1005,12 +1108,18 @@ final class Capture {
       return true
     }
 
+    if wheelDrain.active && isFreshLocalHIDScroll(e) { cancelWheelDrain() }
+
     if noteLocal(type, dx, dy) { return false } // ours again: the event goes on here as it is
     if dx != 0 || dy != 0 {
       arrival = portalAdvanceArrival(arrival, now: now(), dx: dx, dy: dy, guardWindow: guardWindow)
     }
     let allowed = !capturing && edgeEnabled ? crossingAllowed(e.flags) : true
     if type == .leftMouseDown { dragPbCount = NSPasteboard(name: .drag).changeCount }
+    if !FlickEdge.shared.sides.isEmpty, !capturing { // Drag.swift
+      if type == .leftMouseDragged { FlickEdge.shared.follow(e.location, files: draggedFiles) }
+      else if type == .leftMouseUp { FlickEdge.shared.released() }
+    }
     // A file drag pushed through the crossing edge carries the files over.
 #if MULTI
     if type == .leftMouseDragged, !capturing, edgeEnabled, dragFiles, allowed,

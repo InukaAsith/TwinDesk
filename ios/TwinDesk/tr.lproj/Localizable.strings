@@ -10,3 +10,6 @@ Files = "Dosyalar";
 "Show Computer’s Screen" = "Bilgisayarın ekranını göster";
 "Play or Pause on Computer" = "Bilgisayarda Oynat veya Duraklat";
 "Lock Computer" = "Bilgisayarı kilitle";
+"Send Clipboard in Background" = "Panoyu arka planda gönder";
+"Sends what Get Clipboard gives it to the connected computer, without opening TwinDesk." = "Panoyu Al’ın verdiğini TwinDesk’i açmadan bağlı bilgisayara gönderir.";
+Content = "İçerik";

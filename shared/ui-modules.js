@@ -17,8 +17,8 @@ UI.setModule = (id, on, s, gone) => {
 };
 
 // The Plugins window, from General, the sidebar's menu and Arrange. It's told which modules this app has: a page
-// registered, a page skipped, or a script skipped (off at start).
-UI.openPlugins = () => {
+// registered, a page skipped, or a script skipped (off at start). show: a plugin's own page in it, from its id.
+UI.openPlugins = (show = '') => {
   const M = window.TdModules;
   const known = new Set([...UI.tabs.map((d) => M.ofPage(d.id)).filter(Boolean), ...(M.skipped || [])]);
   for (const id of M.keep || []) known.delete(id);
@@ -27,9 +27,9 @@ UI.openPlugins = () => {
   for (const m of M.LIST) {
     const d = UI.tabs.find((x) => M.ofPage(x.id) === m.id && x.color);
     const path = UI.icon(d ? d.icon || d.id : (UI.MOD_ICON || {})[m.id] || m.id).querySelector('path');
-    icons[m.id] = [(path && path.getAttribute('d')) || '', d ? d.color : 'linear-gradient(#8e8e93, #636366)'];
+    icons[m.id] = [(path && path.getAttribute('d')) || '', d ? d.color : 'linear-gradient(#8e8e93, #636366)', d ? d.icon || d.id : (UI.MOD_ICON || {})[m.id] || m.id];
   }
-  return UI.api.plugins({ do: 'open', known: [...known], icons, accent: getComputedStyle(document.documentElement).getPropertyValue('--accent').trim() });
+  return UI.api.plugins({ do: 'open', show, known: [...known], icons, accent: getComputedStyle(document.documentElement).getPropertyValue('--accent').trim() });
 };
 
 UI.modulesCard = () => {

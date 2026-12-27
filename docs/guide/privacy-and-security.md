@@ -39,6 +39,10 @@ Your calls, texts, photos, camera and screen go from one of your devices to anot
   (or Mac, or PC) signs a one-time challenge with a key that only its own biometric opens, and the
   computer's service checks the signature. On Windows your password stays encrypted under a key only
   that device holds. Only on your network or USB, and a few wrong tries lock it for 15 minutes.
+- **Unlock an Android phone from a computer** (off by default, on both sides): the phone's PIN, password or
+  pattern stays on the phone, encrypted so that the phone alone can't read it: it takes the computer's Touch ID
+  or Windows Hello each time. It is never sent to the computer. What this does and doesn't protect against is in
+  [phone-unlock.md](../phone-unlock.md). Without it, a PIN typed in a phone window is typed on the phone and not kept.
 
 The full model, its limits and how to report a vulnerability are in [SECURITY.md](../../SECURITY.md).
 The privacy policy is [PRIVACY.md](../../PRIVACY.md).

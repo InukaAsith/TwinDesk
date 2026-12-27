@@ -29,6 +29,7 @@ function status() {
 const driver = {
   name: 'Xbox 360 controller',
   kinds: ['xbox', 'ds4'], // or a PlayStation DualShock 4 (#266)
+  motion: true, // that one with its gyro and touchpad: feed(…, 'ds4', {motion: true}), 28 bytes a state
 
   async check() {
     if (!fs.existsSync(EXE)) return { supported: false, message: 'Not in this build of TwinDesk' };
@@ -56,8 +57,8 @@ const driver = {
   },
 
   // The controller, plugged in while this runs; pad states (12 bytes each) go to its stdin.
-  feed(onExit, kind) {
-    const p = spawn(EXE, kind === 'ds4' ? ['feed', 'ds4'] : ['feed'], { windowsHide: true, stdio: ['pipe', 'ignore', 'ignore'] });
+  feed(onExit, kind, { motion = false } = {}) {
+    const p = spawn(EXE, kind === 'ds4' ? ['feed', 'ds4', ...(motion ? ['motion'] : [])] : ['feed'], { windowsHide: true, stdio: ['pipe', 'ignore', 'ignore'] });
     p.on('exit', onExit);
     p.on('error', onExit);
     p.stdin.on('error', () => {});

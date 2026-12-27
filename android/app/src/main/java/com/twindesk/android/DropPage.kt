@@ -88,7 +88,7 @@ fun ColumnScope.DropPage(core: Core, v: Int) {
     val pick = rememberLauncherForActivityResult(ActivityResultContracts.GetMultipleContents()) { uris -> if (uris.isNotEmpty()) drop.postFiles(to, uris) }
     DisposableEffect(Unit) { drop.ask(); onDispose { } }
     PageHead(tr("Drop"), tr("Messages, links, pictures and files across all devices."), drop.on) { drop.setOn(it) }
-    if (!drop.on) { Note(tr("Off.")); return }
+    if (!drop.on) { FeatureCard("drop", tr("Off")); return }
     val items = drop.view()
     if (drop.unread() > 0 && MainActivity.shown) LaunchedEffect(items.size) { drop.read() }
     val members = drop.members
@@ -144,7 +144,7 @@ private fun DropThread(core: Core, drop: Drop, items: List<Drop.Item>, modifier:
             Row(Modifier.fillMaxWidth(), horizontalArrangement = if (out) Arrangement.End else Arrangement.Start) {
                 Column(Modifier.widthIn(max = 300.dp).clip(RoundedCornerShape(16.dp)).background(if (out) pal.accent else pal.trackOff)
                     .clickable { open = if (open == x.id) null else x.id }.padding(horizontal = 11.dp, vertical = 7.dp)) {
-                    val fg = if (out) Color.White else pal.text
+                    val fg = if (out) pal.onAccent else pal.text
                     val head = when {
                         !out && x.to == "*" -> x.name
                         !out -> tr("{name}, only to you", "name" to x.name)

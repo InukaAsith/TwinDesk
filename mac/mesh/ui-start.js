@@ -32,7 +32,7 @@
     lastGroup = def.group;
     const stateEl = el('span', { class: 'state' });
     const tile = el('span', { class: 'tile' }, [UI.icon(def.icon || def.id)]);
-    tile.style.background = def.color; // CSSOM, allowed by the CSP (inline style attributes aren't)
+    UI.glassIcon(tile, def.color, def.icon || def.id);
     const label = el('span', { class: 'label', text: tr(def.title) });
     if (def.title.includes('{')) label.dataset.peer = tr(def.title); // peer-dependent (UI.names)
     const navBtn = el('button', { class: 'nav-item', attrs: { role: 'tab', 'aria-controls': `page-${def.id}` } }, [
@@ -74,7 +74,7 @@
     const art = FeatureArt.has(def.id) ? FeatureArt.create(def.id, {
       color: def.color,
       keep: !def.master, // without a switch at the top, an introduction once
-      inline: ['messages', 'calls', 'media'].includes(def.id), // empty while off: the picture under the page's own top
+      inline: FeatureArt.OFF.includes(def.id), // empty while off: the picture under the page's own top
       onDismiss: () => UI.state && renderPage(views.get(def.id), UI.state),
     }) : null;
     if (art && !art.inline) page.append(art.el);
@@ -148,7 +148,7 @@
       } catch (e) { /* its state isn't there yet */ }
       if (!off && v.art.seen) v.art.seen(); // turned on once: Share screen's introduction is done
       v.art.set(off);
-      v.body.hidden = !v.art.inline && !v.art.el.hidden;
+      v.body.hidden = v.art.whole && !v.art.el.hidden;
     }
     if (v.devTag) { // the selected device's name on the sections that show its settings and data
       const n = M.isScoped(v.def.id) && s.client ? s.client.name : '';
@@ -320,7 +320,7 @@
       const subs = new Map(tiles.map((t) => [t.id, t.sub]));
       for (const b of $('phones').children) {
         const sub = b.querySelector('.phone-sub');
-        if (sub && subs.has(b.dataset.id) && sub.textContent !== subs.get(b.dataset.id)) sub.textContent = subs.get(b.dataset.id);
+        if (sub && subs.has(b.dataset.id)) UI.phoneSub(sub, subs.get(b.dataset.id));
       }
       return;
     }
@@ -343,7 +343,7 @@
         title: t.state === 'via' ? tr('{name} is reached through {via}', { name: t.name, via: t.via.join(', ') }) : t.action === 'connect' ? tr('Connect to {name}', { name: t.name }) : t.name,
       }, [
         wall,
-        el('span', { class: 'phone-text' }, [el('span', { class: 'phone-name', text: t.name, attrs: { 'data-literal': '' } }), el('span', { class: 'phone-sub', text: t.sub, attrs: { 'data-literal': '' } })]),
+        el('span', { class: 'phone-text' }, [el('span', { class: 'phone-name', text: t.name, attrs: { 'data-literal': '' } }), UI.phoneSub(el('span', { class: 'phone-sub', attrs: { 'data-literal': '' } }), t.sub)]),
         t.connected ? el('span', { class: 'dot good' }) : t.state === 'connecting' ? el('span', { class: 'spin', attrs: { 'aria-hidden': 'true' } }) : t.state === 'via' ? el('span', { class: 'pill muted', text: tr('via {name}', { name: t.via[0] || '…' }) }) : null,
       ]);
       b.dataset.id = t.id;
@@ -488,7 +488,7 @@
   if (api.onGo) api.onGo((tab) => typeof tab === 'string' && views.has(tab) && show(tab, true));
 
   // ↑/↓ move between tabs while the sidebar has focus.
-  for (const list of [nav, $('nav-pins')]) list.addEventListener('keydown', (e) => {
+  nav.addEventListener('keydown', (e) => {
     if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
     e.preventDefault();
     const ids = [...views.keys()];

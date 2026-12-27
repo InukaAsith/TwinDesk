@@ -14,6 +14,13 @@ If it adds a page to the sidebar, TwinDesk asks for a restart.
 
 <table>
 <tr>
+<td colspan="2" valign="top">
+<a href="https://github.com/InukaAsith/twindesk-plugins/tree/main/plugins/notchie"><img src="https://raw.githubusercontent.com/InukaAsith/twindesk-plugins/main/media/notchie/overview.png" alt="Notchie's music, windows, devices and calendar pages"></a><br>
+<b><a href="https://github.com/InukaAsith/twindesk-plugins/tree/main/plugins/notchie">Notchie</a></b> (new)<br>
+A notch for all your devices, a dynamic island that does things: music with lyrics, a dock for windows and desktops, phone control, notifications, batteries, a file shelf, your day, notes and Gemini. Notchie dances to the music, or stays off. Needs TwinDesk 3.4.2.
+</td>
+</tr>
+<tr>
 <td width="50%" valign="top">
 <a href="https://github.com/InukaAsith/twindesk-plugins/tree/main/plugins/key-mapping"><img src="https://raw.githubusercontent.com/InukaAsith/twindesk-plugins/main/media/key-mapping/editor.png" alt="The Key mapping editor: keys placed on a phone game's picture"></a><br>
 <b><a href="https://github.com/InukaAsith/twindesk-plugins/tree/main/plugins/key-mapping">Key mapping</a></b><br>

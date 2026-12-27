@@ -272,6 +272,8 @@ static int addr_type(const char *dev) {
   return t;
 }
 
+static __thread int att_secure; // this thread's next link: only encrypted, with the pairing there is (ble_phone_info)
+
 // An LE link to dev with ATT on it, MTU agreed. NULL (and *why) when it didn't come up.
 static Att *att_open(const char *dev, void (*notify)(void *, guint16, const guint8 *, gsize), void (*lost)(void *), void *ctx, const char **why) {
   int fd = socket(AF_BT, SOCK_SEQPACKET | SOCK_CLOEXEC, BTPROTO_L2CAP_);
@@ -283,6 +285,10 @@ static Att *att_open(const char *dev, void (*notify)(void *, guint16, const guin
     them.bdaddr[5 - i] = (guint8)strtol(h, NULL, 16);
   }
   if (bind(fd, (struct sockaddr *)&me, sizeof me) < 0) { close(fd); *why = "bind failed"; return NULL; }
+  if (att_secure) {
+    guint8 sec[2] = { 2, 0 }; // struct bt_security: medium, any key size
+    if (setsockopt(fd, 274 /* SOL_BLUETOOTH */, 4 /* BT_SECURITY */, sec, sizeof sec) < 0) { close(fd); *why = "no encrypted link"; return NULL; }
+  }
   fcntl(fd, F_SETFL, fcntl(fd, F_GETFL) | O_NONBLOCK);
   int r = connect(fd, (struct sockaddr *)&them, sizeof them);
   if (r < 0 && errno != EINPROGRESS) {
@@ -485,7 +491,12 @@ typedef struct Pipe {
   guint16 h[C_N], cccd[C_N];
   GAsyncQueue *q; // Item
   volatile gint alive;
+  int open; // a session is on it, not only linked (mu)
 } Pipe;
+
+// The iPhone whose link ancs.c needs (its path's address), "*" while one is being paired: no phone pipe there (mu).
+static char yielded[16];
+static int yields(const char *dev) { return !strcmp(yielded, "*") || (yielded[0] && !strcmp(yielded, dev)); }
 
 static void ev_name(char *out, const Scanner *sc, const char *what) {
   snprintf(out, 24, "%s%s", sc->ev, what);
@@ -669,6 +680,11 @@ static gpointer pipe_run(gpointer data) {
 
 static void pipe_open(Scanner *sc, const char *dev, const char *hello, int open) {
   g_mutex_lock(&mu);
+  if (sc == &phones && yields(dev)) {
+    g_mutex_unlock(&mu);
+    sevent(sc, "close", dev, "error", "its notifications use the link");
+    return;
+  }
   Pipe *old = g_hash_table_lookup(sc->pipes, dev);
   if (old) pipe_end(old, 1);
   Pipe *p = g_new0(Pipe, 1);
@@ -676,6 +692,7 @@ static void pipe_open(Scanner *sc, const char *dev, const char *hello, int open)
   g_strlcpy(p->dev, dev, sizeof p->dev);
   p->q = g_async_queue_new();
   p->alive = 1;
+  p->open = open;
   g_hash_table_insert(sc->pipes, g_strdup(dev), p);
   g_mutex_unlock(&mu);
   OpenJob *j = g_new0(OpenJob, 1);
@@ -707,6 +724,7 @@ static void pipe_send(Scanner *sc, const char *dev, GBytes *b) {
 static void pipe_ctrl(Scanner *sc, const char *dev, int open) {
   g_mutex_lock(&mu);
   Pipe *p = g_hash_table_lookup(sc->pipes, dev);
+  if (p) p->open = open;
   if (p) g_async_queue_push(p->q, ctrl_item(open ? "{\"op\":\"open\"}" : "{\"op\":\"close\"}", open, 0));
   g_mutex_unlock(&mu);
   if (!p && open) sevent(sc, "close", dev, "error", "not linked");
@@ -751,6 +769,7 @@ static void seen(Scanner *sc, const char *dev) {
   if (!sc->on) return;
   gint64 now = g_get_monotonic_time();
   g_mutex_lock(&mu);
+  if (sc == &phones && yields(dev)) { g_mutex_unlock(&mu); return; }
   const char *info = g_hash_table_lookup(sc->infos, dev);
   gchar *say = NULL;
   if (info) {
@@ -816,7 +835,9 @@ static void device_props(const char *path, GVariant *props, int added) {
 
 static void apply_scan(void) {
   if (!adapter[0]) return;
-  int want = guest.on || phones.on;
+  g_mutex_lock(&mu);
+  int want = (guest.on || phones.on) && strcmp(yielded, "*"); // no scan while an iPhone pairs
+  g_mutex_unlock(&mu);
   if (want) {
     GVariantBuilder ub, fb;
     g_variant_builder_init(&ub, G_VARIANT_TYPE("as"));
@@ -1470,6 +1491,170 @@ static void on_added(GDBusConnection *c, const char *sender, const char *path, c
   g_variant_unref(ifaces);
 }
 
+// ---- iPhone over Bluetooth: ANCS / AMS / Battery (shared/ancsmanager.js + shared/ancsfeed.js) ----
+// A second GATT link where this computer is the central and the iPhone the peripheral — the opposite
+// role to the TwinDesk phone pipe, so it's a separate link that can disturb the main one (hence strictly
+// opt-in, each signal off by default). The native side is a thin bridge: it opens the link, discovers
+// the chosen services, subscribes to their notifying characteristics, forwards every notification as
+// ancs.data {uuid,data}, and writes bytes back on ancsWrite. All the protocol lives in the shared JS.
+// Everything runs on the BLE command thread, except notifications, which arrive on att_open's reader
+// thread and go straight out through emit() (mutex-guarded), exactly like the phone pipe's notify path.
+
+#define ANCS_MAX 8 // Control Point + Notification/Data Source + two AMS chars + Battery Level, with room
+
+static Att *ancs_att; // the link, NULL when stopped (only the BLE command thread sets it)
+static char ancs_uuid[ANCS_MAX][40]; // the full UUID of each subscribed/writable characteristic
+static guint16 ancs_hval[ANCS_MAX]; // its value handle
+static int ancs_cnt;
+
+// Within one service's handle range, each wanted characteristic's value handle (val[]) and, for the
+// notifying ones, its CCCD handle (cccd[]). Mirrors att_discover(), for an arbitrary service + UUIDs.
+static void ancs_svc(Att *a, const char *svc, const char *const *chr, int nchr, guint16 val[], guint16 cccd[]) {
+  guint8 want[16], cu[ANCS_MAX][16];
+  guint16 decl[ANCS_MAX];
+  uuid128(svc, want);
+  for (int i = 0; i < nchr; i++) { uuid128(chr[i], cu[i]); val[i] = cccd[i] = decl[i] = 0; }
+  guint16 s0 = 0, s1 = 0;
+  for (guint16 at = 1; !s0 && at;) { // primary services (Read By Group Type, 0x2800)
+    guint8 q[7] = { 0x10 };
+    put16(q + 1, at); put16(q + 3, 0xFFFF); put16(q + 5, 0x2800);
+    GBytes *r = NULL;
+    if (att_req(a, q, 7, 0x11, &r)) break;
+    gsize n;
+    const guint8 *d = g_bytes_get_data(r, &n);
+    guint8 L = n > 1 ? d[1] : 0;
+    guint16 last = 0;
+    for (gsize o = 2; L >= 6 && o + L <= n; o += L) {
+      guint16 st = get16(d + o), en = get16(d + o + 2);
+      if (L == 20 && !memcmp(d + o + 4, want, 16)) { s0 = st; s1 = en; }
+      last = en;
+    }
+    g_bytes_unref(r);
+    at = last && last < 0xFFFF ? (guint16)(last + 1) : 0;
+  }
+  if (!s0) return;
+  for (guint16 at = s0; at && at <= s1;) { // characteristics (Read By Type, 0x2803)
+    guint8 q[7] = { 0x08 };
+    put16(q + 1, at); put16(q + 3, s1); put16(q + 5, 0x2803);
+    GBytes *r = NULL;
+    if (att_req(a, q, 7, 0x09, &r)) break;
+    gsize n;
+    const guint8 *d = g_bytes_get_data(r, &n);
+    guint8 L = n > 1 ? d[1] : 0;
+    guint16 last = 0;
+    for (gsize o = 2; L >= 7 && o + L <= n; o += L) {
+      last = get16(d + o);
+      if (L != 21) continue;
+      for (int i = 0; i < nchr; i++) if (!memcmp(d + o + 5, cu[i], 16)) { val[i] = get16(d + o + 3); decl[i] = last; }
+    }
+    g_bytes_unref(r);
+    at = last && last < s1 ? (guint16)(last + 1) : 0;
+  }
+  for (int i = 0; i < nchr; i++) { // each notifying characteristic's CCCD (0x2902)
+    if (!val[i]) continue;
+    guint16 end = s1;
+    for (int k = 0; k < nchr; k++) if (decl[k] > val[i] && decl[k] - 1 < end) end = (guint16)(decl[k] - 1);
+    if (val[i] >= end) continue;
+    guint8 q[5] = { 0x04 };
+    put16(q + 1, (guint16)(val[i] + 1)); put16(q + 3, end);
+    GBytes *r = NULL;
+    if (att_req(a, q, 5, 0x05, &r) == 0) {
+      gsize n;
+      const guint8 *d = g_bytes_get_data(r, &n);
+      if (n >= 2 && d[1] == 1)
+        for (gsize o = 2; o + 4 <= n; o += 4) if (get16(d + o + 2) == 0x2902) { cccd[i] = get16(d + o); break; }
+      g_bytes_unref(r);
+    }
+  }
+}
+
+// A notification from the iPhone (reader thread): find which characteristic by handle, forward its bytes.
+static void ancs_notified(void *ctx, guint16 h, const guint8 *d, gsize n) {
+  (void)ctx;
+  for (int i = 0; i < ancs_cnt; i++) if (ancs_hval[i] == h) {
+    gchar *b = g_base64_encode(d, n);
+    GString *s = g_string_new("{\"event\":\"ancs.data\",\"uuid\":");
+    jesc(s, ancs_uuid[i]);
+    g_string_append(s, ",\"data\":");
+    jesc(s, b);
+    g_string_append_c(s, '}');
+    emit(s->str);
+    g_string_free(s, TRUE);
+    g_free(b);
+    return;
+  }
+}
+
+static void ancs_lost(void *ctx) { (void)ctx; event("ancs.closed", NULL, "why", "the link went", 0); }
+
+static void ancs_stop_bridge(void) {
+  Att *a = ancs_att;
+  ancs_att = NULL;
+  ancs_cnt = 0;
+  if (a) att_close(a);
+}
+
+// Known UUIDs (must match shared/ancs.js exactly). Index order matters for ANCS below.
+static const char *const ANCS_CHARS[3] = { // 0 Notification Source (notify), 1 Control Point (write), 2 Data Source (notify)
+  "9fbf120d-6301-42d9-8c58-25e699a21dbd", "69d1d8f3-45e1-49a8-9821-9bbdfdaad9d9", "22eac6e9-24d6-4bb5-be44-b36ace7c7bfb",
+};
+static const char *const AMS_CHARS[2] = { // Remote Command, Entity Update (both write + notify)
+  "9b3c81d8-57b1-4a8a-b8df-0e56f7ca51c2", "2f7cabce-808d-411f-9a0c-bb92ba96c102",
+};
+
+static const char *ancs_start_bridge(const char *addr, int notif, int call, int media, int battery) {
+  ancs_stop_bridge();
+  if (strlen(addr) != 12) return "no iPhone over Bluetooth";
+  const char *why = NULL;
+  Att *a = att_open(addr, ancs_notified, ancs_lost, NULL, &why);
+  if (!a) return why ? why : "couldn’t reach the iPhone over Bluetooth";
+  att_mtu(a);
+  const guint8 on[2] = { 0x01, 0x00 }; // Notify on the CCCD
+  if (notif || call) { // ANCS: Control Point writable, Notification + Data Source notifying
+    guint16 val[3], cccd[3];
+    ancs_svc(a, "7905f431-b5ce-4e99-a40f-4b1e122d00d0", ANCS_CHARS, 3, val, cccd);
+    if (val[1]) { g_strlcpy(ancs_uuid[ancs_cnt], ANCS_CHARS[1], 40); ancs_hval[ancs_cnt++] = val[1]; } // Control Point
+    for (int i = 0; i < 3; i += 2) if (val[i] && cccd[i] && att_write(a, cccd[i], on, 2)) {
+      g_strlcpy(ancs_uuid[ancs_cnt], ANCS_CHARS[i], 40); ancs_hval[ancs_cnt++] = val[i];
+    }
+  }
+  if (media) { // AMS: both writable, both notifying
+    guint16 val[2], cccd[2];
+    ancs_svc(a, "89d3502b-0f36-433a-8ef4-c502ad55f8dc", AMS_CHARS, 2, val, cccd);
+    for (int i = 0; i < 2; i++) if (val[i]) {
+      g_strlcpy(ancs_uuid[ancs_cnt], AMS_CHARS[i], 40); ancs_hval[ancs_cnt++] = val[i];
+      if (cccd[i]) att_write(a, cccd[i], on, 2);
+    }
+  }
+  if (battery) { // Battery Service: Battery Level notify
+    const char *const bchr[1] = { "00002a19-0000-1000-8000-00805f9b34fb" };
+    guint16 val[1], cccd[1];
+    ancs_svc(a, "0000180f-0000-1000-8000-00805f9b34fb", bchr, 1, val, cccd);
+    if (val[0]) {
+      g_strlcpy(ancs_uuid[ancs_cnt], bchr[0], 40); ancs_hval[ancs_cnt++] = val[0];
+      if (cccd[0]) att_write(a, cccd[0], on, 2);
+      guint8 q[3] = { 0x0A }; // read the level once now (notifications only come on change)
+      put16(q + 1, val[0]);
+      GBytes *r = NULL;
+      if (att_req(a, q, 3, 0x0B, &r) == 0) {
+        gsize rn;
+        const guint8 *rd = g_bytes_get_data(r, &rn);
+        if (rn >= 2) ancs_notified(NULL, val[0], rd + 1, rn - 1);
+        g_bytes_unref(r);
+      }
+    }
+  }
+  if (!ancs_cnt) { att_close(a); return "the iPhone isn’t offering these over Bluetooth"; }
+  ancs_att = a; // set before ready: the feed answers ready with writes that come back to ancsWrite
+  event("ancs.ready", NULL, NULL, NULL, 0);
+  return NULL;
+}
+
+static void ancs_write_uuid(const char *uuid, const guint8 *d, gsize n) {
+  if (!ancs_att || !uuid[0]) return;
+  for (int i = 0; i < ancs_cnt; i++) if (!g_ascii_strcasecmp(ancs_uuid[i], uuid)) { att_write(ancs_att, ancs_hval[i], d, n); return; }
+}
+
 // ---- commands (the BLE thread) ----
 
 static void command(char *line) {
@@ -1526,7 +1711,16 @@ static void command(char *line) {
   else if (!strcmp(cmd, "blpOpen")) pipe_ctrl(&phones, dev, 1);
   else if (!strcmp(cmd, "blpEnd")) pipe_ctrl(&phones, dev, 0);
   else if (!strcmp(cmd, "blpDrop")) pipe_close(&phones, dev);
-  else error = "unknown command";
+  else if (!strcmp(cmd, "ancsStart")) { // iPhone notifications/calls/now-playing/battery over Bluetooth
+    const char *why = ancs_start_bridge(jstr(c, "addr", ""), jbool(c, "notif", 0), jbool(c, "call", 0), jbool(c, "media", 0), jbool(c, "battery", 0));
+    if (why) event("ancs.closed", NULL, "why", why, 0);
+  } else if (!strcmp(cmd, "ancsStop")) ancs_stop_bridge();
+  else if (!strcmp(cmd, "ancsWrite")) {
+    gsize n;
+    guchar *d = g_base64_decode(jstr(c, "data", ""), &n);
+    ancs_write_uuid(jstr(c, "uuid", ""), d, n);
+    g_free(d);
+  } else error = "unknown command";
   reply(id, error);
   json_free(c);
 }
@@ -1553,9 +1747,57 @@ static gpointer run(gpointer data) {
   return NULL;
 }
 
-// The main thread: ours when it's a ble*/blp* command (handled on the BLE thread, in order).
-int ble_handle(const char *line) {
-  if (!strstr(line, "\"cmd\":\"ble") && !strstr(line, "\"cmd\":\"blp")) return 0;
+static gboolean rescan(gpointer d) { (void)d; apply_scan(); return G_SOURCE_REMOVE; }
+
+// ---- for ancs.c (any thread, after ble_begin) ----
+
+// dev's link is wanted for its notifications ("*": every phone's, while one is paired; "": none any more). A phone
+// pipe that only keeps the link up ends; one with a session on it stays (1: not free yet), except for "*".
+int ble_phone_yield(const char *dev) {
+  int all = !strcmp(dev, "*"), busy = 0;
+  g_mutex_lock(&mu);
+  int was = !strcmp(yielded, "*");
+  g_strlcpy(yielded, dev, sizeof yielded);
+  GList *l = dev[0] ? g_hash_table_get_values(phones.pipes) : NULL;
+  for (GList *i = l; i; i = i->next) {
+    Pipe *p = i->data;
+    if (!all && strcmp(p->dev, dev)) continue;
+    if (!all && p->open) { busy = 1; continue; }
+    sevent(&phones, "gone", p->dev, NULL, NULL);
+    pipe_end(p, 1);
+  }
+  g_list_free(l);
+  if (busy) yielded[0] = 0; // it may link again after its session; asked for again until it's free
+  g_mutex_unlock(&mu);
+  if (was != all) g_main_context_invoke(ctx, rescan, NULL);
+  return busy;
+}
+
+// A phone's INFO over a link of our own (g_free it), NULL when it can't be read. secure: only over the pairing there
+// is, so NULL then means that the phone doesn't know it any more. Blocks: a thread of its own.
+gchar *ble_phone_info(const char *dev, int secure) {
+  for (int i = 0; i < 50 && !(bus && adapter[0]); i++) g_usleep(100000); // just started
+  if (!bus || !adapter[0]) return NULL;
+  const char *error = NULL;
+  gchar *info = NULL;
+  g_mutex_lock(&reading_mu);
+  att_secure = secure;
+  Att *a = att_open(dev, NULL, NULL, NULL, &error);
+  att_secure = 0;
+  if (a) {
+    guint16 h[C_N], cccd[C_N];
+    att_mtu(a);
+    error = att_discover(a, U_PHONE, h, cccd);
+    if (!error && h[C_INFO]) info = att_read_value(a, h[C_INFO]);
+    att_close(a);
+  }
+  g_mutex_unlock(&reading_mu);
+  if (error) fprintf(stderr, "[ble] info %s: %s\n", dev, error);
+  return info;
+}
+
+// The main thread: the BLE thread and its tables, once.
+void ble_begin(void) {
   if (!started) {
     started = TRUE;
     ctx = g_main_context_new();
@@ -1571,12 +1813,18 @@ int ble_handle(const char *line) {
     uuids = g_hash_table_new_full(g_str_hash, g_str_equal, g_free, NULL);
     g_thread_unref(g_thread_new("ble", run, NULL));
   }
+}
+
+// The main thread: ours when it's a ble*/blp* command (handled on the BLE thread, in order). ancs.c takes its own first.
+int ble_handle(const char *line) {
+  if (!strstr(line, "\"cmd\":\"ble") && !strstr(line, "\"cmd\":\"blp") && !strstr(line, "\"cmd\":\"ancs")) return 0;
+  ble_begin();
   g_main_context_invoke(ctx, command_cb, g_strdup(line));
   return 1;
 }
 
 // Exiting: our LE links go with the process (and BlueZ drops our advertisement, application and
-// discovery itself when we go).
+// discovery itself when we go). The ANCS link (ancs_att) goes the same way, so no teardown here.
 void ble_shutdown(void) {}
 
 #else // built without GLib: no Bluetooth
@@ -1584,7 +1832,7 @@ void ble_shutdown(void) {}
 #include <string.h>
 
 int ble_handle(const char *line) {
-  if (!strstr(line, "\"cmd\":\"ble") && !strstr(line, "\"cmd\":\"blp")) return 0;
+  if (!strstr(line, "\"cmd\":\"ble") && !strstr(line, "\"cmd\":\"blp") && !strstr(line, "\"cmd\":\"ancs")) return 0;
   JObj *c = json_parse(line);
   const char *cmd = jstr(c, "cmd", "");
   if (strstr(cmd, "Scan") || !strcmp(cmd, "bleStart")) emit(cmd[2] == 'p' ? "{\"event\":\"blp.state\",\"state\":\"unsupported\"}" : "{\"event\":\"ble.state\",\"state\":\"unsupported\"}");

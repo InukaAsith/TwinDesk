@@ -53,7 +53,13 @@ function begin(o, getWin) {
       // One that can't be read stays not allowed: a damaged file never lets anyone in.
       access[id] = Object.fromEntries(ok.map(([dev, a]) => [dev, { how: a.how === 'hour' && Number.isSafeInteger(a.until) ? 'hour' : 'no', until: Number.isSafeInteger(a.until) ? a.until : 0, name: String(a.name || '').slice(0, 100) }]));
     }
-    return { installed, access, settings: obj(v.settings), secrets: obj(v.secrets), manual: v.manual === true, serial: Number.isSafeInteger(v.serial) ? v.serial : 0 };
+    // What the person said of the capabilities a plugin has to ask for: {plugin id: {capability: {how, until}}}. What can't be read asks again.
+    const grants = {};
+    for (const [id, caps] of Object.entries(obj(v.grants))) {
+      if (!installed[id]) continue;
+      grants[id] = Object.fromEntries(Object.entries(obj(caps)).filter(([, a]) => a && (['always', 'no'].includes(a.how) || (a.how === 'hour' && Number.isSafeInteger(a.until)))).map(([cap, a]) => [cap, { how: a.how, until: a.how === 'hour' ? a.until : 0 }]));
+    }
+    return { installed, access, grants, settings: obj(v.settings), secrets: obj(v.secrets), manual: v.manual === true, serial: Number.isSafeInteger(v.serial) ? v.serial : 0 };
   })();
   const save = () => {
     const tmp = file + '.tmp';
@@ -175,6 +181,8 @@ function begin(o, getWin) {
         saveSettings: (id, v) => { cfg.settings[id] = v; save(); },
         access: (id) => cfg.access[id],
         saveAccess: (id, devs) => { if (Object.keys(devs).length) cfg.access[id] = devs; else delete cfg.access[id]; save(); },
+        grants: (id) => cfg.grants[id],
+        saveGrants: (id, caps) => { if (Object.keys(caps).length) cfg.grants[id] = caps; else delete cfg.grants[id]; save(); },
         secret: (id, key) => Seal.unseal(obj(cfg.secrets[id])[key]),
         saveSecret: (id, key, text) => { cfg.secrets[id] = { ...obj(cfg.secrets[id]), [key]: Seal.seal(text) }; if (!text) delete cfg.secrets[id][key]; save(); },
       },
@@ -183,6 +191,7 @@ function begin(o, getWin) {
         notify: (title, body, onClick) => { const { Notification } = require('electron'); const n = new Notification({ title, body }); if (onClick) n.on('click', onClick); n.show(); },
         open: (t) => (/^https?:\/\//i.test(t) ? shell.openExternal(t) : path.isAbsolute(t) ? shell.openPath(t) : Promise.resolve('')),
         openPage,
+        ask: (id, name, cap, q) => theWindows().allow(id, name, cap, q),
         v2, stopped: (id) => { if (windows) windows.stop(id); },
         pick: async ({ folders = false } = {}) => { const r = await dialog.showOpenDialog(parent(), { properties: [...(folders ? ['openDirectory', 'createDirectory'] : ['openFile']), 'multiSelections'] }); return r.canceled ? [] : r.filePaths; },
         received: () => { // General › Received files; the Mac's own name for it is files.folder
@@ -209,10 +218,24 @@ function begin(o, getWin) {
         if (!dev.base && index.serial !== cfg.serial) { cfg.serial = index.serial; save(); }
         list = Store.pick(index, o.system, process.arch, app.getVersion());
         listError = '';
+        putCounts();
         keepIcons();
       } catch (e) { listError = errText(e); log('[plugins] store: ' + listError); }
     })().finally(() => { asking = null; push(); });
     return asking;
+  }
+  // The downloads as they are now: only for someone looking (the window opens, or Refresh), at most once a minute.
+  let counted = {};
+  let countedAt = 0;
+  const putCounts = () => { for (const e of list || []) if (Object.hasOwn(counted, e.id) && counted[e.id] > (e.downloads || 0)) e.downloads = counted[e.id]; };
+  async function count() {
+    if (Date.now() - countedAt < 60 * 1000) return;
+    countedAt = Date.now();
+    try {
+      counted = await require('./plugin-store.js').counts({ fetch: (u, x) => net.fetch(u, x), ...(dev.base ? { url: dev.base + 'releases' } : {}) });
+      putCounts();
+      push();
+    } catch (e) { log('[plugins] downloads: ' + errText(e)); } // the store's own numbers stay
   }
   // The installed plugins' icons, for when the store can't be reached. Only the Plugins window reads them.
   const iconFile = path.join(root, 'plugin-icons.json');
@@ -324,6 +347,7 @@ function begin(o, getWin) {
     setLooks(id);
     delete cfg.settings[id];
     delete cfg.access[id];
+    delete cfg.grants[id];
     delete cfg.secrets[id];
     save();
     log(`[plugins] ${id} uninstalled`);
@@ -374,11 +398,11 @@ function begin(o, getWin) {
 
   function view() {
     const plugins = Object.entries(cfg.installed).map(([id, p]) => {
-      const v = host && !codeless.has(id) ? host.view(id) : { running: false, error: '', cards: [], settings: [], values: {}, devices: null };
+      const v = host && !codeless.has(id) ? host.view(id) : { running: false, error: '', cards: [], settings: [], values: {}, devices: null, grants: [] };
       const m = manifestOf(id); // null: gone from the disk
       const u = updateOf(id);
       return {
-        id, ...p, ...v, themes: (themes.get(id) || []).map((x) => ({ id: x.id, name: x.name, using: obj(obj(o.deps ? o.deps() : {}).settings).ui?.style === x.id })), theme: !!m && require('./plugin-model.js').onlyThemes(m), blocked: p.source === 'manual' && !cfg.manual, missing: !m,
+        id, ...p, ...v, themes: (themes.get(id) || []).map((x) => ({ id: x.id, name: x.name, using: obj(obj(o.deps ? o.deps() : {}).settings).ui?.style === x.id })), theme: !!m && require('./plugin-model.js').onlyThemes(m), blocked: p.source === 'manual' && !cfg.manual, missing: !m, unfit: m ? require('./plugin-model.js').fit(m, o.system, app.getVersion()).why : '',
         description: m ? m.description : '', author: m ? m.author : '', license: m ? m.license : '', needs: m ? [...m.needs, ...m.wants] : [], systems: m ? m.platforms : [], homepage: m ? m.homepage : '', html: !!(m && m.page && m.page.html), tab: !!(m && m.contributes && m.contributes.pages.length), adds: !!(m && m.contributes), restart: !!(m && m.contributes) && stale(id), needs: m ? [...m.needs, ...m.wants] : [],
         update: u ? { version: u.version, notes: u.notes, needs: u.needs.filter((c) => !m || ![...m.needs, ...m.wants].includes(c)) } : null,
       };
@@ -393,22 +417,24 @@ function begin(o, getWin) {
     w.webContents.on('will-navigate', (e) => e.preventDefault());
   };
 
-  // The main window's own icons for the features: {id: [an SVG path, the tile's colour]}.
-  const featureIcons = (v) => Object.fromEntries(Object.entries(obj(v)).filter(([k, x]) => /^[a-z]{1,30}$/.test(k) && Array.isArray(x) && /^[MmLlHhVvCcSsQqTtAaZz\d\s.,-]{1,2000}$/.test(x[0]) && /^linear-gradient\([\w#\s.,%-]{1,100}\)$/.test(x[1])));
+  // The main window's own icons for the features: {id: [an SVG path, the tile's colour, the icon's name in shared/ui-icons.js]}.
+  const featureIcons = (v) => Object.fromEntries(Object.entries(obj(v)).filter(([k, x]) => /^[a-z]{1,30}$/.test(k) && Array.isArray(x) && /^[MmLlHhVvCcSsQqTtAaZz\d\s.,-]{1,2000}$/.test(x[0]) && /^linear-gradient\([\w#\s.,%-]{1,100}\)$/.test(x[1]) && (x[2] === undefined || /^[\w-]{1,30}$/.test(x[2]))));
 
   function open(a) {
     if (a && Array.isArray(a.known)) opened = { known: a.known.filter((x) => typeof x === 'string'), accent: /^#[0-9a-f]{6}$/i.test(a.accent || '') ? a.accent : '', icons: featureIcons(a.icons) };
-    if (win && !win.isDestroyed()) { win.show(); win.focus(); return; }
+    const show = a && /^[a-z][a-z0-9-]{1,39}$/.test(a.show || '') ? a.show : ''; // one plugin's page
+    if (win && !win.isDestroyed()) { win.show(); win.focus(); if (show) win.webContents.send('plugins-show', show); return; }
     win = new BrowserWindow({
       width: 840, height: 680, minWidth: 560, minHeight: 420, show: false, title: 'Plugins & Modules', autoHideMenuBar: true,
-      backgroundColor: require('electron').nativeTheme.shouldUseDarkColors ? '#1e1e1f' : '#f2f2f5',
+      backgroundColor: require('electron').nativeTheme.shouldUseDarkColors ? '#151518' : '#eef0f7',
       webPreferences: { preload: path.join(__dirname, 'plugins-preload.js'), contextIsolation: true, sandbox: true },
     });
     lock(win);
     win.once('ready-to-show', () => { if (win) win.show(); });
     win.on('closed', () => { win = null; clearTimeout(pushTimer); pushTimer = null; });
-    win.loadFile(path.join(__dirname, 'plugins-window.html'), { query: { language: o.language(), accent: opened.accent } });
+    win.loadFile(path.join(__dirname, 'plugins-window.html'), { query: { language: o.language(), accent: opened.accent, ...(show ? { show } : {}) } });
     refresh();
+    count();
   }
 
   async function act(a) {
@@ -419,7 +445,7 @@ function begin(o, getWin) {
       case 'icons': return { ok: true, plugins: icons(), features: opened.icons };
       case 'about': return { ok: true, ...about(id) };
       case 'picture': return { ok: true, src: await picture(id, Number(a.n)) };
-      case 'refresh': await refresh(); return { ok: true };
+      case 'refresh': await Promise.all([refresh(), count()]); return { ok: true };
       case 'install': case 'update': case 'manual': {
         if (working) return { ok: false, error: '' };
         working = a.do === 'manual' ? '*' : id;
@@ -444,6 +470,7 @@ function begin(o, getWin) {
         return { ok: true };
       case 'setting': return { ok: !!host && host.setSettings(id, { [String(a.key)]: a.value }) };
       case 'allow': return { ok: !!host && host.allow(id, String(a.device), String(a.how)) };
+      case 'grant': return { ok: !!host && host.grant(id, String(a.cap), String(a.how)) };
       case 'call': return host ? host.callFrom(id, String(a.op), a.args) : { ok: false, error: 'off' };
       case 'page': return { ok: !!host && openPage(id) };
       case 'feature': return feature(id, a.on === true, a.gone === true);

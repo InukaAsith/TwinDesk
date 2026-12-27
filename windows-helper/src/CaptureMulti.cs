@@ -49,7 +49,7 @@ namespace MacShare
         // edge: the side that was crossed (null: the pointer's own edge, or none), for the animation.
         public void Begin(bool mouse, bool keys, string edge)
         {
-            if (capturing) { capMouse = mouse; capKeys = keys; return; }
+            if (capturing) { bool more = keys && !capKeys; capMouse = mouse; capKeys = keys; if (more) KeysFirst(); return; }
             mouseArrivalGuard = false;
             capturing = true; capMouse = mouse; capKeys = keys;
             CrossingReset();
@@ -73,6 +73,7 @@ namespace MacShare
             }
             pushes.Clear();
             lastCross = DateTime.UtcNow; arrivalSide = null;
+            KeysFirst();
         }
 
         // side == null: put the pointer back where capture began.

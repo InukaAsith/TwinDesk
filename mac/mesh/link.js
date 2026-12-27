@@ -9,6 +9,8 @@
 // onState(fn) is called on every status or pairing change.
 'use strict';
 
+const net = require('net');
+const os = require('os');
 const WebSocket = require('ws');
 const { EventEmitter } = require('events');
 const P = require('../../shared/protocol.js');
@@ -16,11 +18,45 @@ const { PairLimit, versionMessage } = require('../../shared/pairlimit.js');
 const Tailnet = require('../../shared/tailnet.js'); // away from its network: its Tailscale address (#161)
 const Quiet = require('../../shared/quiet.js'); // idle sessions stop pinging every second (#143)
 const { linkLane, peerIp } = require('../../shared/inputlane.js');
+const { rankOf, ifaceFor, v4 } = require('../../shared/lantype.js');
 
 const T = P.T;
 // A host without `os` is an older Mac.
 const osOf = (o) => (Object.values(P.OS).includes(o) ? o : P.OS.MAC);
 const KEEPALIVE_TICK_MS = 250; // how often the keep-alive decides whether to ping
+const UPGRADE_COOLDOWN_MS = 30000; // per-endpoint backoff after a failed higher-rank attempt
+const UPGRADE_TIMEOUT_MS = 5000; // pending pinned-WSS resume handshake timeout
+const MAX_PEER_LAN = 8;
+const MAX_TRACKED_BAD = 64;
+const MAX_UPGRADE_RETRIES = 6;
+
+const validPort = (p) => Number.isInteger(p) && p > 0 && p < 65536;
+const wsUrl = (address, port) => {
+  const raw = String(address || '');
+  const host = raw.includes(':') && !raw.startsWith('[') ? `[${raw}]` : raw;
+  return `wss://${host}:${port}`;
+};
+
+function selfIpv4s(ifaces) {
+  const out = new Set();
+  for (const list of Object.values(ifaces || {})) {
+    for (const i of list || []) {
+      if ((i.family === 'IPv4' || i.family === 4) && typeof i.address === 'string') out.add(i.address);
+    }
+  }
+  return out;
+}
+
+// Automatic welcome.lan candidates must be valid on-link unicast IPv4 addresses not belonging to this host.
+function isEligibleLanIp(addr, selfAddrs, ifaces) {
+  if (typeof addr !== 'string' || !net.isIPv4(addr)) return false;
+  const n = v4(addr);
+  if (n == null) return false;
+  const first = n >>> 24;
+  if (first === 0 || first === 127 || first >= 224) return false;
+  if (selfAddrs.has(addr)) return false;
+  return !!ifaceFor(addr, ifaces);
+}
 
 const PAIR_ERRORS = {
   [P.E.PAIR_REFUSED]: 'Pairing was refused.',
@@ -41,12 +77,24 @@ class Link extends EventEmitter {
     this.busy = opts.busy || (() => true);
     this.partner = opts.partner || (() => false); // input shared over this link: it never goes quiet (shared/quiet.js)
     this.store = opts.store;
+    this.hasResolver = typeof opts.resolveAddress === 'function';
     this.resolveAddress = opts.resolveAddress || (() => null);
+    this.getIfaces = opts.getIfaces || (() => os.networkInterfaces());
+    this.rankAddress = opts.rankAddress || null;
+    this.upgradeCooldownMs = opts.upgradeCooldownMs !== undefined ? opts.upgradeCooldownMs : UPGRADE_COOLDOWN_MS;
+    this.upgradeTimeoutMs = opts.upgradeTimeoutMs !== undefined ? opts.upgradeTimeoutMs : UPGRADE_TIMEOUT_MS;
     this.pairing = this.store.load(); // {macId, macName, address, port, fp, token, os} or null
     // Where discovery last saw the host, tried but not yet believed: anyone on the network can send a
     // beacon with its id (and its fingerprint, which beacons show). pairing.address becomes it once a
     // session is up there; a different certificate there only makes it an address not to try again.
-    this.badAt = new Set(); // 'address:port' where something else answered, till the next session
+    this.badAt = new Set(); // 'address:port' where a different certificate answered (retained across fallback sessions)
+    this.upgradeCooldown = new Map(); // 'address:port' -> untilMs after TLS/WSS/hello failure
+    this.peerLan = []; // validated on-link IPv4 addresses advertised in welcome.lan
+    this.peerLanPort = 0;
+    this.resumeKey = '';
+    this.pending = null; // pending pinned WSS socket for non-destructive hello {resume} upgrade
+    this.sessionGen = 0; // incremented on every session lifecycle change to invalidate late upgrades
+    this.upgradeRetries = 0;
     this.pairState = null; // pairing in progress: {phase, address, port, macName, code, error}
     this.pairLimit = new PairLimit((why) => this._pairFailed(why)); // each waiting phase has a time limit (shared/pairlimit.js)
     this.status = { state: this.pairing ? 'connecting' : 'not_paired', rtt: null, message: '' };
@@ -73,7 +121,7 @@ class Link extends EventEmitter {
   // ---- public API ----
 
   start() {
-    if (this.pairing) this._connect('session');
+    if (this.pairing) this._connect('session', this._pickDialTarget());
   }
 
   onState(fn) {
@@ -105,6 +153,7 @@ class Link extends EventEmitter {
 
   startPairing({ address, port, macName }) {
     clearTimeout(this.timers.reconnect);
+    this._cancelPending();
     this.pairState = { phase: 'connecting', address, port: port || P.PORT, macName: macName || address, code: '', error: '' };
     this._connect('pair');
     this._changed();
@@ -143,11 +192,18 @@ class Link extends EventEmitter {
     this.stopped = null;
     this.takeover = !!takeover;
     this.attempt = 0;
-    this._connect('session');
+    this.badAt.clear();
+    this.upgradeCooldown.clear();
+    this._connect('session', this._pickDialTarget());
   }
 
   forget() {
     this.stopped = null;
+    this.peerLan = [];
+    this.peerLanPort = 0;
+    this.resumeKey = '';
+    this.badAt.clear();
+    this.upgradeCooldown.clear();
     clearTimeout(this.timers.reconnect);
     this._closeSocket();
     this.store.clear();
@@ -159,6 +215,7 @@ class Link extends EventEmitter {
   // until the inbound one ends (poke()).
   yieldSession() {
     if (this.destroyed) return;
+    this._cancelPending();
     if (this.authed) {
       this._closeSocket();
       return this._scheduleReconnect();
@@ -176,6 +233,7 @@ class Link extends EventEmitter {
     this.destroyed = true;
     if (this.ilLane) this.ilLane.close();
     clearTimeout(this.timers.reconnect);
+    clearTimeout(this.timers.upgradeRetry);
     this._closeSocket();
   }
 
@@ -184,25 +242,289 @@ class Link extends EventEmitter {
     if (this.destroyed || !this.pairing || this.pairState || this.ws || this.stopped || this.status.state === 'identity_changed') return;
     this.attempt = 0;
     clearTimeout(this.timers.reconnect);
-    this.timers.reconnect = setTimeout(() => !this.ws && !this.pairState && this._connect('session'), 300);
+    this.timers.reconnect = setTimeout(() => !this.ws && !this.pairState && this._connect('session', this._pickDialTarget()), 300);
+  }
+
+  // Non-destructively upgrade an authenticated session to a strictly higher-priority address
+  // (e.g. Wi-Fi -> direct Thunderbolt bridge) using the existing pinned WSS hello {resume} flow.
+  // Leaves the active session, transfers and selection untouched on any error or wrong certificate.
+  upgradeIfBetter(seen) {
+    if (this.destroyed || !this.authed || this.mode !== 'session' || !this.ws || !this.pairing) return false;
+    if (this.pending || this.pairState || !this.resumeKey || this.partner() || this.blocked()) return false;
+    const now = Date.now();
+    const curAddr = this.ws.address || this.pairing.address;
+    const curPort = this.ws.port || this.pairing.port;
+    const curKey = `${curAddr}:${curPort}`;
+    const ifaces = this.getIfaces();
+    const curRank = this._rank(curAddr, ifaces);
+    const cands = this._collectCandidates(seen, ifaces);
+    let best = null;
+    for (const c of cands) {
+      if (c.key === curKey) continue;
+      if (c.rank <= curRank) continue;
+      if (this.badAt.has(c.key) || this._isCooledDown(c.key, now)) continue;
+      if (!best || c.rank > best.rank) best = c;
+    }
+    if (!best) return false;
+    this._startUpgrade(best, seen);
+    return true;
+  }
+
+  // ---- candidate selection & upgrade helpers ----
+
+  _rank(address, ifaces = this.getIfaces()) {
+    return this.rankAddress ? this.rankAddress(address) : rankOf(address, { ifaces });
+  }
+
+  _markBad(key) {
+    if (!this.badAt.has(key) && this.badAt.size >= MAX_TRACKED_BAD) {
+      const oldest = this.badAt.values().next().value;
+      if (oldest !== undefined) this.badAt.delete(oldest);
+    }
+    this.badAt.add(key);
+  }
+
+  _markCooldown(key, now = Date.now()) {
+    if (!this.upgradeCooldown.has(key) && this.upgradeCooldown.size >= MAX_TRACKED_BAD) {
+      const oldest = this.upgradeCooldown.keys().next().value;
+      if (oldest !== undefined) this.upgradeCooldown.delete(oldest);
+    }
+    this.upgradeCooldown.set(key, now + this.upgradeCooldownMs);
+  }
+
+  _isCooledDown(key, now = Date.now()) {
+    const until = this.upgradeCooldown.get(key);
+    if (!until) return false;
+    if (now >= until) {
+      this.upgradeCooldown.delete(key);
+      return false;
+    }
+    return true;
+  }
+
+  _cleanPeerLan(lan, lanPort) {
+    if (!Array.isArray(lan) || !lan.length) {
+      this.peerLan = [];
+      this.peerLanPort = 0;
+      return;
+    }
+    const port = validPort(lanPort) ? lanPort : (this.pairing ? this.pairing.port : P.PORT);
+    const ifaces = this.getIfaces();
+    const selfAddrs = selfIpv4s(ifaces);
+    const out = [];
+    for (const a of lan) {
+      if (out.length >= MAX_PEER_LAN) break;
+      if (isEligibleLanIp(a, selfAddrs, ifaces) && !out.includes(a)) out.push(a);
+    }
+    this.peerLan = out;
+    this.peerLanPort = out.length ? port : 0;
+  }
+
+  _collectCandidates(seen, ifaces = this.getIfaces()) {
+    const p = this.pairing;
+    if (!p) return [];
+    const seenObj = seen !== undefined ? seen : this.resolveAddress(p.macId);
+    const byKey = new Map();
+    // fromSeen: an address to prove and then keep; live: discovery sees it now (peerLan is what the peer
+    // said last session, perhaps on another network: it never keeps Tailscale from being tried).
+    const add = (address, port, fromSeen, live = fromSeen) => {
+      if (typeof address !== 'string' || !address) return;
+      const prt = validPort(port) ? port : p.port;
+      if (!validPort(prt)) return;
+      const key = `${address}:${prt}`;
+      if (byKey.has(key)) return;
+      byKey.set(key, { address, port: prt, key, rank: this._rank(address, ifaces), fromSeen, live });
+    };
+    if (seenObj && typeof seenObj.address === 'string') add(seenObj.address, seenObj.port, true);
+    if (seenObj && seenObj.addrs && typeof seenObj.addrs.values === 'function') {
+      for (const a of seenObj.addrs.values()) if (a && typeof a.address === 'string') add(a.address, a.port, true);
+    }
+    for (const addr of this.peerLan) add(addr, this.peerLanPort || p.port, true, false);
+    add(p.address, p.port, false);
+    return [...byKey.values()];
+  }
+
+  // Unified dial policy for initial connects and reconnects:
+  // highest-ranked non-bad, non-cooled-down candidate wins (preferring stored pairing on tie);
+  // falls back to Tailscale (when no discovered LAN candidate is usable) or the last authenticated endpoint.
+  _pickDialTarget(seen, now = Date.now()) {
+    const p = this.pairing;
+    if (!p) return null;
+    const ifaces = this.getIfaces();
+    const cands = this._collectCandidates(seen, ifaces);
+    const storedKey = `${p.address}:${p.port}`;
+    let best = null;
+    let hasEligibleLive = false;
+    for (const c of cands) {
+      if (this.badAt.has(c.key) || this._isCooledDown(c.key, now)) continue;
+      if (c.live) hasEligibleLive = true;
+      if (!best || c.rank > best.rank || (c.rank === best.rank && c.key === storedKey)) best = c;
+    }
+    if (!hasEligibleLive) {
+      const tailAddr = Tailnet.pick({ address: p.address, seen: null, tail: p.tail, attempt: this.attempt });
+      const tailKey = `${tailAddr}:${p.port}`;
+      if (tailAddr !== p.address && !this.badAt.has(tailKey) && !this._isCooledDown(tailKey, now)) {
+        return { address: tailAddr, port: p.port, fromSeen: false };
+      }
+    }
+    if (best) return { address: best.address, port: best.port, fromSeen: best.fromSeen && best.key !== storedKey };
+    return { address: p.address, port: p.port, fromSeen: false };
+  }
+
+  _isCandidateFresh(cand, seenArg, ifaces) {
+    const live = this.hasResolver && this.pairing ? this.resolveAddress(this.pairing.macId) : seenArg;
+    return this._collectCandidates(live, ifaces).some((c) => c.key === cand.key);
+  }
+
+  _cancelPending() {
+    clearTimeout(this.timers.pending);
+    const ws = this.pending;
+    this.pending = null;
+    if (!ws) return;
+    try { ws.terminate(); } catch (_) {}
+  }
+
+  _scheduleUpgradeRetry() {
+    if (this.destroyed || !this.authed || this.upgradeRetries >= MAX_UPGRADE_RETRIES) return;
+    clearTimeout(this.timers.upgradeRetry);
+    this.upgradeRetries++;
+    const gen = this.sessionGen;
+    this.timers.upgradeRetry = setTimeout(() => {
+      if (this.destroyed || !this.authed || gen !== this.sessionGen) return;
+      this.upgradeIfBetter();
+    }, this.upgradeCooldownMs + 250);
+    if (this.timers.upgradeRetry.unref) this.timers.upgradeRetry.unref();
+  }
+
+  _startUpgrade(cand, seenArg) {
+    clearTimeout(this.timers.upgradeRetry);
+    const gen = this.sessionGen;
+    const originWs = this.ws;
+    const originPairing = this.pairing;
+    let ws;
+    try {
+      ws = new WebSocket(wsUrl(cand.address, cand.port), {
+        rejectUnauthorized: false, // self-signed; fingerprint pinned before sending hello {resume}
+        maxPayload: P.MAX_PAYLOAD,
+        handshakeTimeout: Math.min(5000, this.upgradeTimeoutMs),
+      });
+    } catch (_) {
+      this._markCooldown(cand.key);
+      this._scheduleUpgradeRetry();
+      return;
+    }
+    Object.assign(ws, { address: cand.address, port: cand.port, fromSeen: true });
+    this.pending = ws;
+    let seenFp = '';
+    const abortPending = (cooldown) => {
+      if (ws !== this.pending) return;
+      if (cooldown) this._markCooldown(cand.key);
+      this._cancelPending();
+      if (cooldown && gen === this.sessionGen && this.authed && !this.destroyed) this._scheduleUpgradeRetry();
+    };
+    this.timers.pending = setTimeout(() => abortPending(true), this.upgradeTimeoutMs);
+    if (this.timers.pending.unref) this.timers.pending.unref();
+    ws.on('upgrade', (res) => { seenFp = P.normFingerprint(res.socket.getPeerCertificate().fingerprint256); });
+    ws.on('open', () => {
+      if (ws !== this.pending) return;
+      if (this.destroyed || !this.authed || gen !== this.sessionGen || this.ws !== originWs || this.pairing !== originPairing || this.blocked()) {
+        return this._cancelPending();
+      }
+      if (!seenFp || seenFp !== originPairing.fp) {
+        this._markBad(cand.key);
+        this._markCooldown(cand.key);
+        return this._cancelPending();
+      }
+      ws.send(JSON.stringify({
+        t: T.HELLO,
+        v: P.PROTOCOL_VERSION,
+        id: this.device.id,
+        name: this.device.name,
+        os: P.OS.MAC,
+        resume: this.resumeKey,
+      }));
+    });
+    ws.on('message', (data, isBinary) => {
+      if (ws === this.pending) {
+        if (isBinary) return;
+        this._onPendingMessage(ws, String(data), { cand, gen, originWs, originPairing, seenArg });
+      } else if (ws === this.ws && !isBinary) {
+        this._onMessage(String(data));
+      }
+    });
+    ws.on('error', (err) => {
+      if (ws === this.pending) abortPending(true);
+      else if (ws === this.ws) this.lastError = err.code || err.message;
+    });
+    ws.on('close', () => {
+      if (ws === this.pending) abortPending(true);
+      else if (ws === this.ws) this._onClose();
+    });
+  }
+
+  _onPendingMessage(ws, text, { cand, gen, originWs, originPairing, seenArg }) {
+    let msg;
+    try { msg = JSON.parse(text); } catch { return; }
+    if (!msg || typeof msg.t !== 'string') return;
+    if (msg.t === T.ERROR) {
+      this._markCooldown(cand.key);
+      this._cancelPending();
+      if (gen === this.sessionGen && this.authed && !this.destroyed) this._scheduleUpgradeRetry();
+      return;
+    }
+    if (msg.t !== T.WELCOME || !msg.resumed) return;
+    const ifaces = this.getIfaces();
+    const canPromote = !this.destroyed && this.authed && gen === this.sessionGen
+      && this.ws === originWs && this.pairing === originPairing
+      && !this.blocked() && !this.partner()
+      && this._isCandidateFresh(cand, seenArg, ifaces)
+      && this._rank(cand.address, ifaces) > this._rank(originWs.address || originPairing.address, ifaces);
+    if (!canPromote) return this._cancelPending();
+    clearTimeout(this.timers.pending);
+    clearTimeout(this.timers.upgradeRetry);
+    this.pending = null;
+    this.upgradeRetries = 0;
+    this.badAt.delete(cand.key);
+    this.upgradeCooldown.delete(cand.key);
+    this.ws = ws;
+    this.lastRx = this.lastTx = Date.now();
+    // Old socket is no longer this.ws, so closing it will not emit 'closed' or disturb transfers/selection.
+    if (originWs) {
+      if (originWs.readyState === WebSocket.OPEN) originWs.close();
+      else originWs.terminate();
+    }
+    if (cand.address !== this.pairing.address || cand.port !== this.pairing.port) {
+      this.pairing.address = cand.address;
+      this.pairing.port = cand.port;
+      this.store.save(this.pairing);
+    }
+    const nextIp = peerIp(ws, this.pairing.address);
+    this.fxAddress = nextIp;
+    if (this.ilLane && !this.ilLane.native && this.ilLane.keys && this.ilLane.peer && typeof this.ilLane._target === 'function') {
+      const target = this.ilLane._target(nextIp);
+      if (target) this.ilLane.peer = { address: target, port: this.ilLane.peer.port };
+    }
+    console.log(`[link] upgraded ${this.pairing.macName} to ${cand.address}:${cand.port} (resumed)`);
+    this._changed();
+    this._emit('transport', {});
   }
 
   // ---- connection ----
 
-  _connect(mode) {
+  _connect(mode, dialTarget = null) {
     if (this.destroyed) return;
-    this._closeSocket();
     clearTimeout(this.timers.reconnect);
+    // Check tie-break / inbound block BEFORE closing any existing socket or mutating state.
     if (mode === 'session' && this.blocked()) return this._scheduleReconnect(); // mesh: wait our turn
+    this._closeSocket();
     this.mode = mode;
     this.nw = this.nm = null;
     let target = mode === 'pair' ? this.pairState : this.pairing;
-    if (mode === 'session' && this.dialAt) target = { ...target, address: this.dialAt, port: this.dialPort || target.port }; // this attempt only (Tailnet.pick, discovery)
-    const fromSeen = mode === 'session' && !!this.fromSeen;
-    this.dialAt = '';
-    this.dialPort = 0;
-    this.fromSeen = false;
-    const ws = new WebSocket(`wss://${target.address}:${target.port}`, {
+    if (mode === 'session' && dialTarget && dialTarget.address) {
+      target = { ...target, address: dialTarget.address, port: dialTarget.port || target.port };
+    }
+    const fromSeen = mode === 'session' && !!(dialTarget && dialTarget.fromSeen);
+    const ws = new WebSocket(wsUrl(target.address, target.port), {
       rejectUnauthorized: false, // self-signed; the fingerprint is pinned instead
       maxPayload: P.MAX_PAYLOAD,
       handshakeTimeout: 5000,
@@ -236,7 +558,9 @@ class Link extends EventEmitter {
       this._closeSocket();
       if (ws.address !== this.pairing.address || ws.port !== this.pairing.port) {
         // Not where the host was: whatever told us it was there (a beacon) was wrong. Not that one again.
-        this.badAt.add(ws.address + ':' + ws.port);
+        const key = ws.address + ':' + ws.port;
+        this._markBad(key);
+        this._markCooldown(key);
         this.lastError = 'Another device answered at ' + ws.address;
         return this._scheduleReconnect();
       }
@@ -342,7 +666,12 @@ class Link extends EventEmitter {
     if (!this.unquiet) this.unquiet = Quiet.onChange(() => { if (this.authed) this._keepalive(); }); // a hold reaches the other end at once
     this.takeover = false;
     this.busyBy = '';
-    this.badAt.clear();
+    this.upgradeRetries = 0;
+    this.resumeKey = typeof msg.resume === 'string' && msg.resume ? msg.resume : '';
+    const curKey = `${this.ws.address}:${this.ws.port}`;
+    this.badAt.delete(curKey);
+    this.upgradeCooldown.delete(curKey);
+    this._cleanPeerLan(msg.lan, msg.lanPort);
     if (this.ws.fromSeen && (this.ws.address !== this.pairing.address || this.ws.port !== this.pairing.port)) {
       this.pairing.address = this.ws.address; // the host is here now: proven
       this.pairing.port = this.ws.port;
@@ -356,6 +685,8 @@ class Link extends EventEmitter {
     this.fx2Port = this.fx ? require('../../shared/meshfx.js').fx2Port(msg) : 0;
     this.fxAddress = peerIp(this.ws, this.pairing.address);
     this.emit('welcome', msg);
+    // If a strictly faster on-link address is already known (discovery or welcome.lan), try non-destructive resume.
+    this.upgradeIfBetter();
   }
 
   _onError(msg) {
@@ -388,10 +719,18 @@ class Link extends EventEmitter {
   }
 
   _onClose() {
+    const ws = this.ws;
     const wasAuthed = this.authed;
+    this.sessionGen++;
+    this._cancelPending();
     this._clearSocketTimers();
     this.ws = null;
     this.authed = false;
+    this.resumeKey = '';
+    // Back off a failed alternate candidate so the next reconnect tries other fresh addresses or last authenticated endpoint.
+    if (!wasAuthed && ws && this.mode === 'session' && this.pairing && (ws.address !== this.pairing.address || ws.port !== this.pairing.port)) {
+      this._markCooldown(`${ws.address}:${ws.port}`);
+    }
     if (wasAuthed && this.ilLane) this.ilLane.stop();
     if (wasAuthed) this._emit('closed', {});
     if (this.mode === 'pair') {
@@ -428,24 +767,19 @@ class Link extends EventEmitter {
     this._setStatus('reconnecting', this.lastError || '');
     this.timers.reconnect = setTimeout(() => {
       if (!this.pairing || this.pairState || this.destroyed) return;
-      const seen = this.resolveAddress(this.pairing.macId);
-      const ok = seen && !this.badAt.has(seen.address + ':' + seen.port) ? seen : null;
-      const moved = ok && (ok.address !== this.pairing.address || ok.port !== this.pairing.port);
-      // Not seen here: every other attempt through Tailscale, when both are on it.
-      const at = Tailnet.pick({ address: this.pairing.address, seen: ok, tail: this.pairing.tail, attempt: this.attempt });
-      this.dialAt = moved ? ok.address : at !== this.pairing.address ? at : '';
-      this.dialPort = moved ? ok.port : 0;
-      this.fromSeen = !!moved;
-      this._connect('session');
+      this._connect('session', this._pickDialTarget());
     }, delay);
   }
 
   _closeSocket() {
     const ws = this.ws;
+    this.sessionGen++;
+    this._cancelPending();
     this._clearSocketTimers();
     this.ws = null;
     const wasAuthed = this.authed;
     this.authed = false;
+    this.resumeKey = '';
     if (wasAuthed && this.ilLane) this.ilLane.stop();
     if (wasAuthed) this._emit('closed', {});
     if (!ws) return;
@@ -456,6 +790,8 @@ class Link extends EventEmitter {
   _clearSocketTimers() {
     clearInterval(this.timers.ping);
     clearTimeout(this.timers.hello);
+    clearTimeout(this.timers.pending);
+    clearTimeout(this.timers.upgradeRetry);
   }
 
   _raw(obj) {
@@ -476,7 +812,10 @@ class Link extends EventEmitter {
       const q = Quiet.tick(ws, now, rx, (m) => this._raw(m), this.partner());
       if (q.quiet) {
         if (q.dead) { this.lastError = 'Stopped answering'; ws.terminate(); }
-        else if (q.ping) this._raw({ t: T.PING, ts: now });
+        else if (q.ping) {
+          this._raw({ t: T.PING, ts: now });
+          this.upgradeIfBetter();
+        }
         return;
       }
       rx = q.rx;
@@ -486,7 +825,10 @@ class Link extends EventEmitter {
       if (this.ws) this.ws.terminate();
       return;
     }
-    if (now - this.lastTx >= (busy ? P.PING_MS : P.IDLE_PING_MS)) this._raw({ t: T.PING, ts: now });
+    if (now - this.lastTx >= (busy ? P.PING_MS : P.IDLE_PING_MS)) {
+      this._raw({ t: T.PING, ts: now });
+      this.upgradeIfBetter();
+    }
   }
 
   // Local events ('welcome', 'closed') go to the listeners of this EventEmitter.
@@ -506,4 +848,4 @@ class Link extends EventEmitter {
   }
 }
 
-module.exports = { Link };
+module.exports = { Link, wsUrl, isEligibleLanIp };

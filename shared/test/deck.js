@@ -188,6 +188,41 @@ const fakeSys = {
   second.emit('closed');
   assert.deepStrictEqual(d.view().surface, ['Pixel']);
 
+  // The page's switch: the phone is told, nothing runs, the page stays to turn it on again.
+  second.current = null;
+  d.turn(false);
+  assert.strictEqual(settings.deckOff, true);
+  assert.deepStrictEqual(server.last(T.DECK_OFFER), { t: T.DECK_OFFER, v: 2, off: true });
+  assert.ok(!d.view().on && d.view().near, 'off, its page still there');
+  calls.length = 0;
+  const firstTile = lay.layout.spaces[0].pages[0].tiles[0].id;
+  server.emit(`t:${T.DECK_RUN}`, { id: firstTile });
+  assert.strictEqual(server.last(T.DECK_DONE).ok, false);
+  assert.strictEqual(calls.length, 0, 'nothing ran');
+  // A phone that connects while it's off isn't offered it.
+  second.current = { os: 'ios', name: 'iPhone' };
+  const offers = () => second.sent.filter((m) => m.t === T.DECK_OFFER).length;
+  const had = offers();
+  second.emit('client', second.current);
+  assert.strictEqual(offers(), had);
+  d.turn(true);
+  assert.deepStrictEqual(server.last(T.DECK_OFFER), { t: T.DECK_OFFER, v: 2 });
+  assert.strictEqual(offers(), had + 1, 'offered to the one that came meanwhile too');
+  assert.ok(d.view().on && d.view().near);
+  second.emit('closed');
+  second.current = null;
+  // TwinDesk Web hears deck.layout {off}, also when it says hello while it's off.
+  const webBus = new FakeServer();
+  const webDeck = d.web(webBus);
+  d.turn(false);
+  webBus.current = { os: 'web', name: 'Tablet' };
+  webBus.emit(`t:${T.DECK_HELLO}`, {});
+  assert.strictEqual(webBus.last(T.DECK_LAYOUT).off, true);
+  d.turn(true);
+  assert.ok(webBus.last(T.DECK_LAYOUT).layout, 'on again: its layout, with no hello');
+  webDeck.shutdown();
+  server.emit(`t:${T.DECK_HELLO}`, {});
+
   // A device's save keeps the paths.
   const edit = JSON.parse(JSON.stringify(lay.layout));
   M.find(edit, 'sc').label = 'Nightly';
@@ -292,6 +327,27 @@ const fakeSys = {
   assert.strictEqual(ad.ok, true);
   assert.strictEqual(ad.why, 'That app isn’t on this Mac');
   fakeSys.wins = realWins; fakeSys.apps = realApps; fakeSys.openApp = realOpen;
+  // The virtual desktops: with the windows on the others, an app only there among the known; a tap goes there, a window onto one.
+  assert.strictEqual(w2.desks, undefined, 'none where the computer tells of none');
+  fakeSys.desks = async () => ({ desks: [{ id: 'a', name: '', on: true }, { id: 'b', name: 'Work', on: false }], windows: [{ wid: 21, app: 'Mail', bundle: 'com.apple.mail', title: 'Inbox', x: 0, y: 25, w: 600, h: 775, desk: 'b' }], can: { add: true, move: true } });
+  fakeSys.deskGo = async (id) => { calls.push(['deskgo', id]); };
+  fakeSys.deskMove = async (wid, id) => { calls.push(['deskmove', wid, id]); };
+  server.emit(`t:${T.DECK_WINS}`, {});
+  await new Promise((r) => setTimeout(r, 10));
+  const vdw = server.last(T.DECK_WINS);
+  assert.deepStrictEqual(vdw.desks, [{ id: 'a', name: '', on: true, windows: [] }, { id: 'b', name: 'Work', windows: [{ wid: 21, key: 'com.apple.mail', title: 'Inbox', display: 'd1', f: [0, 0, 0.5, 1] }] }]);
+  assert.ok(vdw.known.some((k) => k.key === 'com.apple.mail' && k.name === 'Mail'));
+  assert.deepStrictEqual(vdw.deskCan, { add: true, move: true });
+  calls.length = 0;
+  server.emit(`t:${T.DECK_PLACE}`, { desk: 'b' });
+  server.emit(`t:${T.DECK_PLACE}`, { desk: 'b', wid: 7 });
+  await new Promise((r) => setTimeout(r, 10));
+  assert.deepStrictEqual(calls, [['deskgo', 'b'], ['deskmove', 7, 'b']]);
+  fakeSys.desks = async () => { throw new Error('unknown command'); };
+  server.emit(`t:${T.DECK_WINS}`, {});
+  await new Promise((r) => setTimeout(r, 10));
+  assert.ok(server.last(T.DECK_WINS).apps.length && !server.last(T.DECK_WINS).desks, 'an older helper: the windows all the same');
+  delete fakeSys.desks;
   // Minimized windows: listed with their app (marked), a tap brings one back, a zone puts it there.
   fakeSys.wins = async () => ({ ...(await realWins()), minimized: [{ wid: 11, pid: 3, app: 'Code', bundle: 'com.microsoft.VSCode', title: 'main.js' }, { wid: 12, pid: 1, app: 'Notes', bundle: 'com.apple.Notes', title: 'B' }] });
   server.emit(`t:${T.DECK_WINS}`, {});

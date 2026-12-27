@@ -217,7 +217,7 @@ class Hub(core: Core) : Feature(core) {
             "messages" to JSONObject().put("perm", perm("messages")).put("missing", jsonArray(missing("messages"))).put("sims", messages?.sims() ?: JSONArray())
                 .put("mms", true), // pictures and group texts (sms.send image, addrs)
             "media" to JSONObject().put("perm", perm("media")).put("remove", true).put("backup", true), // media.delete; backup: media.index, media.has, media.backup
-            "files" to JSONObject().put("perm", perm("files")).put("one", true), // one: fs.save takes a batch
+            "files" to JSONObject().put("perm", perm("files")).put("one", true).put("folders", true), // one: fs.save takes a batch; folders: a folder too
             "bt" to if (callsOn) bt() else JSONObject(),
             "contacts" to JSONObject().put("on", contactsOn()).put("perm", perm("contacts")), // Contacts backup there (ContactsDump.kt)
             "opens" to Settings.canDrawOverlays(core.ctx), // Allow on the computer opens the prompt here (else a notification)

@@ -6,6 +6,7 @@
 //   open(id, o)                ctx.window.open() → {send, on, close, show, hide, place, clickThrough, drag}
 //   displays(helper)           ctx.window.displays(): the displays, a Mac's with its notch
 //   confirm(name, o)           ctx.confirm(): TwinDesk's own question, one at a time, → 'once' | 'always' | 'deny'
+//   allow(id, name, cap, o)    the question before a capability that has to be allowed, → those or 'hour'
 //   stop(id)                   the plugin stopped: everything of it closed
 // Required by shared/plugins-app.js once one of them is wanted.
 'use strict';
@@ -15,7 +16,7 @@ const { pathToFileURL } = require('url');
 const { insidePath } = require('./plugin-model.js');
 
 const MAX_WINDOWS = 6; // per plugin
-const EDGES = ['top', 'bottom', 'left', 'right'];
+const EDGES = ['top', 'bottom', 'left', 'right', 'top-left', 'top-right', 'bottom-left', 'bottom-right'];
 const ASK_MS = 60000;
 const MAX_ASKS = 5; // waiting at once: more are denied
 const dark = () => require('electron').nativeTheme.shouldUseDarkColors;
@@ -136,6 +137,14 @@ class PluginWindows {
     if (!v.view.webContents.isDestroyed()) v.view.webContents.close();
   }
 
+  // ---- ctx.flick ----
+
+  // A plugin's scene for Flick's own window (shared/flick-window.js): what it loads, in the plugin's sandbox. null: it's off.
+  scene(id, html) {
+    const live = this._live(id);
+    return live && insidePath(html, /\.html$/) ? { webPreferences: this._prefs(id, live.dir), file: path.join(live.dir, ...html.split('/')) } : null;
+  }
+
   // ---- ctx.window ----
 
   // [{id, name, x, y, width, height, work, scale, primary, notch}]; notch: {width, height} at the middle of its top, or null.
@@ -150,13 +159,13 @@ class PluginWindows {
     });
   }
 
-  // Where a window with `at` goes: the middle of an edge of a display, or {x, y}.
+  // Where a window with `at` goes: the middle of an edge of a display, a corner of it, or {x, y}.
   _at(at, display, width, height) {
     const { screen } = require('electron');
     if (!EDGES.includes(at)) return { x: num(at.x, -100000, 100000, 0), y: num(at.y, -100000, 100000, 0), width, height };
     const b = (screen.getAllDisplays().find((d) => String(d.id) === String(display)) || screen.getDisplayNearestPoint(screen.getCursorScreenPoint())).bounds;
-    const x = at === 'left' ? b.x : at === 'right' ? b.x + b.width - width : b.x + Math.round((b.width - width) / 2);
-    const y = at === 'top' ? b.y : at === 'bottom' ? b.y + b.height - height : b.y + Math.round((b.height - height) / 2);
+    const x = at.endsWith('left') ? b.x : at.endsWith('right') ? b.x + b.width - width : b.x + Math.round((b.width - width) / 2);
+    const y = at.startsWith('top') ? b.y : at.startsWith('bottom') ? b.y + b.height - height : b.y + Math.round((b.height - height) / 2);
     return { x, y, width, height };
   }
 
@@ -197,8 +206,10 @@ class PluginWindows {
       if (process.platform === 'darwin') w.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true, skipTransformProcessType: true });
     } else if (o.onTop === true || floats) w.setAlwaysOnTop(true, 'floating');
     // Windows makes none under 32 × 39: the rest of a smaller one is cut off, and what's under it gets the clicks.
+    let cut = null; // win.shape()'s part of it
     const size = (b) => {
       w.setBounds(b);
+      if (cut) return w.setShape([cut]);
       if (process.platform !== 'win32') return;
       const got = w.getBounds();
       w.setShape(got.width > b.width || got.height > b.height ? [{ x: 0, y: 0, width: b.width, height: b.height }] : []);
@@ -249,6 +260,24 @@ class PluginWindows {
         height = num(p.height, 1, 3000, height);
         put();
       },
+      // Only this part of it is there, {x, y, width, height}: what is under the rest gets the clicks. null: all of it. Without
+      // moving or sizing the window, so nothing jumps. false: not on a Mac (use place).
+      shape: (r) => {
+        if (!floats) throw new Error('shape: open it with at, over or transparent');
+        if (process.platform === 'darwin') return false;
+        if (w.isDestroyed()) return true;
+        cut = r && typeof r === 'object' ? { x: num(r.x, 0, 4000, 0), y: num(r.y, 0, 3000, 0), width: num(r.width, 1, 4000, width), height: num(r.height, 1, 3000, height) } : null;
+        if (cut) w.setShape([cut]); else size(w.getBounds());
+        return true;
+      },
+      // For one with focusable: false: the keyboard while something is typed in it, then given back.
+      keyboard: (yes) => {
+        if (!floats) throw new Error('keyboard: open it with at, over or transparent');
+        if (w.isDestroyed() || w.isFocusable() === (yes === true)) return;
+        w.setFocusable(yes === true);
+        w.setSkipTaskbar(true);
+        if (yes === true) { w.focus(); w.webContents.focus(); }
+      },
       clickThrough: (yes) => {
         if (!floats) throw new Error('clickThrough: open it with at, over or transparent');
         if (!w.isDestroyed()) w.setIgnoreMouseEvents(yes === true, { forward: true });
@@ -271,18 +300,22 @@ class PluginWindows {
 
   confirm(id, name, o) {
     o = o && typeof o === 'object' ? o : {};
-    const { signal } = o; // an AbortSignal: what it asked about is off, so the question goes too
+    return this._queue(id, { name, title: str(o.title, 120), body: str(o.body, 1000), detail: str(o.detail, 8000), allow: str(o.allow, 40), deny: str(o.deny, 40), always: o.always !== false }, num(o.timeout, 5000, 600000, ASK_MS), o.signal);
+  }
+
+  // A capability the person allows first: the words are TwinDesk's (plugin-confirm.js), `why` alone is the plugin's.
+  allow(id, name, cap, { why, all, signal } = {}) {
+    return this._queue(id, { name, cap, why: str(why, 200), all: all === true, always: true, hour: true }, ASK_MS, signal);
+  }
+
+  _queue(id, ask, ms, signal) { // signal, an AbortSignal: what it asked about is off, so the question goes too
     if (this.asks.length >= MAX_ASKS || (signal && signal.aborted)) return Promise.resolve('deny');
     return new Promise((done) => {
       let q = null;
       const off = () => this._answer(q, 'deny');
       const resolve = (how) => { if (signal) signal.removeEventListener('abort', off); done(how); };
       if (signal) signal.addEventListener('abort', off);
-      this.asks.push(q = {
-        id, resolve,
-        ask: { name, title: str(o.title, 120), body: str(o.body, 1000), detail: str(o.detail, 8000), allow: str(o.allow, 40), deny: str(o.deny, 40), always: o.always !== false },
-        ms: num(o.timeout, 5000, 600000, ASK_MS),
-      });
+      this.asks.push(q = { id, resolve, ask, ms });
       this._ask();
     });
   }
@@ -303,7 +336,7 @@ class PluginWindows {
         const x = this.asks[0];
         if (!x || !x.win || e.sender !== x.win.webContents) return;
         // A yes in the first moment was meant for whatever was there before.
-        const yes = (a === 'once' || (a === 'always' && x.ask.always)) && x.at && Date.now() - x.at > 500;
+        const yes = (a === 'once' || (a === 'always' && x.ask.always) || (a === 'hour' && x.ask.hour)) && x.at && Date.now() - x.at > 500;
         if (yes || a === 'deny') this._answer(x, yes ? a : 'deny');
       });
     }

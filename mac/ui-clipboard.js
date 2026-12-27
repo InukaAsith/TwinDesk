@@ -21,10 +21,10 @@ UI.tab({
     const handoffNote = UI.note('info', '', { literal: true });
     const send = UI.switch((v) => set({ send: v }), { label: I18n.t('Send') });
     const receive = UI.switch((v) => set({ receive: v }), { label: I18n.t('Receive') });
-    const mode = UI.segmented([
-      { value: 'switch', label: I18n.t('When you switch') },
-      { value: 'instant', label: I18n.t('Instantly') },
-    ], (v) => set({ mode: v }));
+    const mode = UI.pictures([
+      { value: 'switch', pic: 'clip-switch', label: I18n.t('When you switch') },
+      { value: 'instant', pic: 'clip-instant', label: I18n.t('Instantly') },
+    ], (v) => set({ mode: v }), I18n.t('Sync'));
     const modeRow = UI.row(I18n.t('Sync'), '', [mode]);
     const concealed = UI.switch((v) => set({ skipConcealed: v }), { label: I18n.t('Skip passwords') });
     const maxKB = UI.select([

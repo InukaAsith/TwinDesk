@@ -153,6 +153,18 @@
     b.onclick = onClick;
     return b;
   };
+  // The gear in the page's head, beside its search and switch: no line of its own.
+  UI.headGear = (body, gear) => {
+    const place = () => {
+      const head = body.closest('.page') && body.closest('.page').querySelector('.page-head');
+      if (!head) return false;
+      const search = head.querySelector('.search-pill') || head.querySelector('.titles');
+      if (search) search.after(gear); else head.append(gear);
+      return true;
+    };
+    if (!place()) setTimeout(place, 0); // a page whose head comes after its build
+    return gear;
+  };
   // A page in two views: its own (top card with the gear at its end, then the rest) and its settings (Back, then
   // the setting cards, one column). top: the rows of the top card; main: what follows; settings: cards.
   //   const v = UI.gearView(body, { top: [rows], main: [cards], settings: [cards] }); v.show(on)

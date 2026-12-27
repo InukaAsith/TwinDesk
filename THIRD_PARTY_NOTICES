@@ -100,6 +100,36 @@ License: MIT (see windows-helper/pad/vigem/LICENSE)
   Copyright (c) 2017-2023 Nefarius Software Solutions e.U. and Contributors
 
 
+ancs4linux and Tether
+---------------------
+Source:  https://github.com/pzmarzly/ancs4linux
+         https://github.com/zackb/tether
+Used in: linux-helper/src/ancs.c (pairing an iPhone and its notifications over Bluetooth on Linux:
+         the advertisements, the pairing agent and the order of steps, rewritten in C)
+         shared/ancstext.js, linux-helper/src/pbap.c, windows-helper/src/Map.cs (answering its texts:
+         the message's form and the steps with obexd, from Tether, rewritten)
+         linux/iphonebt.js (its Bluetooth class unit and setup commands, from Tether)
+License: MIT
+
+  ancs4linux: Copyright (C) 2019-2026 Paweł Zmarzły
+  Tether:     Copyright (c) 2026 Zack Bartel
+
+  Permission is hereby granted, free of charge, to any person obtaining a copy of this software
+  and associated documentation files (the "Software"), to deal in the Software without restriction,
+  including without limitation the rights to use, copy, modify, merge, publish, distribute,
+  sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is
+  furnished to do so, subject to the following conditions:
+
+  The above copyright notice and this permission notice shall be included in all copies or
+  substantial portions of the Software.
+
+  THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT
+  NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND
+  NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM,
+  DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT
+  OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+
+
 scrcpy (scrcpy-server 5.0.1)
 ----------------------------
 Source:  https://github.com/Genymobile/scrcpy

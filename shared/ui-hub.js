@@ -26,6 +26,65 @@
   // Ask the phone (only while that page's switch is on: phonehub.js checks).
   UI.hubAsk = (msg) => UI.api.hub({ do: 'send', msg });
 
+  // An item of Photos or Phone Files dragged straight out of the window (shared/phoneout.js): it's fetched
+  // from the phone as the drag starts, and the system's own drag takes over once it's here, if it's still
+  // held; let go before that, it's kept, and the next drag starts at once.
+  //   UI.dragOut(node, () => ({what: 'media'|'files', items, thumb?}) | null, (text) => …)
+  let outSay = null; // the page whose drag it is: told how it goes
+  let outDown = false;
+  const outWire = () => {
+    if (outWire.done) return;
+    outWire.done = true;
+    let swallow = false;
+    UI.dragOut.began = () => { swallow = true; outDown = true; };
+    document.addEventListener('pointerdown', () => { swallow = false; }, true);
+    document.addEventListener('pointerup', () => { if (outDown) { outDown = false; UI.api.hub({ do: 'out', a: 'up' }); } }, true);
+    // Let go over the item it began on: that's no click.
+    document.addEventListener('click', (e) => { if (swallow) { swallow = false; e.preventDefault(); e.stopPropagation(); } }, true);
+    UI.hubOn('phone.out', (m) => {
+      if (m.a !== 'drag' || !outSay) return;
+      outSay(m.state === 'ready' ? (m.dragging ? '' : tr('Ready to drag')) : UI.outText(m, tr('Update TwinDesk on the phone to drag this out.')));
+    });
+  };
+  UI.outText = (m, old) => (m.state === 'failed' ? (m.why === 'old' ? old : tr('Didn’t arrive'))
+    : m.total && m.got ? tr('Fetching… {percent}%', { percent: Math.min(99, Math.floor((100 * m.got) / m.total)) }) : tr('Fetching…'));
+  UI.dragOut = (node, get, say) => {
+    outWire();
+    node.draggable = true;
+    node.addEventListener('dragstart', (e) => {
+      e.preventDefault(); // the system's drag, with real files, in its place
+      e.stopPropagation();
+      const r = get();
+      if (!r || !r.items.length) return;
+      outSay = say;
+      UI.dragOut.began();
+      UI.api.hub({ do: 'out', a: 'drag', ...r });
+    });
+  };
+
+  // Files › Recent: a received item (one of files.recent) dragged out of the window, from where it was saved.
+  UI.dragReceived = (node, r) => {
+    if (!r || !r.path || r.ok === false || !UI.api.dragReceived) return node;
+    node.draggable = true;
+    node.addEventListener('dragstart', (e) => { e.preventDefault(); UI.api.dragReceived(r.at); });
+    return node;
+  };
+  // The last ones received, for the Files page of Windows and Linux (the Mac's lists them itself).
+  UI.receivedList = (api) => {
+    const box = UI.el('div');
+    let key = '';
+    return {
+      el: box,
+      update(recent) {
+        const list = (Array.isArray(recent) ? recent : []).map((r, i) => ({ r, i })).filter(({ r }) => r.path && r.ok !== false).slice(0, 8);
+        const k = JSON.stringify(list.map(({ r, i }) => [r.at, i])) + Math.floor(Date.now() / 60000);
+        if (k === key) return;
+        key = k;
+        box.replaceChildren(...list.map(({ r, i }) => UI.dragReceived(UI.row(r.files > 1 ? tr('{count} items', { count: r.files }) : r.name, UI.ago(r.at), [UI.button(tr('Show'), () => api.revealDrop(i), 'small')], { literal: true, literalHint: true }), r)));
+      },
+    };
+  };
+
   // The folder saved files go to here, by its name: General › Received files on Windows and Linux
   // (files.received, the one in use), Files › Save to on the Mac (files.folder, '' = Downloads).
   UI.receivedName = (s) => {
@@ -92,9 +151,12 @@
     const t = (text, vars) => window.I18n ? window.I18n.t(text, vars) : text.replace(/\{(\w+)\}/g, (m, k) => vars && Object.prototype.hasOwnProperty.call(vars, k) ? String(vars[k]) : m);
     if (UI.onBle(s)) return t('Bluetooth');
     const n = (s && s.net) || {};
-    // A group up beside a session on the real network is still that network: Ethernet when this
-    // computer reaches the other one through a cable (state.net.lan, shared/lantype.js, #140).
-    if (!['hosting', 'joined'].includes(n.state) || n.onGroup === false) return n.lan === 'Ethernet' ? t('Ethernet') : 'Wi-Fi';
+    // A group up beside a session on the real network is still that network: Thunderbolt or
+    // Ethernet when this computer reaches the other one through a cable (state.net.lan, shared/lantype.js, #140).
+    if (!['hosting', 'joined'].includes(n.state) || n.onGroup === false) {
+      if (n.lan === 'Thunderbolt') return t('Thunderbolt');
+      return n.lan === 'Ethernet' ? t('Ethernet') : 'Wi-Fi';
+    }
     const name = n.kind === 'hotspot' ? t('Hotspot') : 'Wi-Fi Direct';
     const asked = ['user', 'hotspot'].some((w) => (n.why || []).includes(w) || (n.peerWhy || []).includes(w));
     return asked ? name : t('Temporary {transport}', { transport: name });

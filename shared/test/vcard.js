@@ -61,6 +61,16 @@ assert.strictEqual(birthday('1990-04-12T00:00:00.000Z'), '1990-04-12');
 assert.strictEqual(birthday('--04-12'), '--04-12');
 assert.ok(unfold(card({ name: 'x', bday: 'April 12' })).includes('NOTE:Birthday: April 12'));
 
+// A date-shaped value that isn't a real day is no BDAY either; it is kept in the note, not lost.
+for (const bad of ['1990-13-45', '1990-02-30', '2023-02-29', '1900-02-29', '1990-04-31', '1990-00-10', '1990-04-00', '0000-01-01', '--02-30', '--13-01']) {
+  assert.strictEqual(birthday(bad), '', bad);
+  const kept = unfold(card({ name: 'x', bday: bad }));
+  assert.ok(!kept.some((l) => l.startsWith('BDAY:')), bad);
+  assert.ok(kept.includes(`NOTE:Birthday: ${bad}`), bad);
+}
+assert.strictEqual(birthday('2000-02-29'), '2000-02-29', 'a leap year divisible by 400');
+assert.strictEqual(birthday('--02-29'), '--02-29', 'a leap-day birthday without a year');
+
 // Nothing in a field starts a line of its own, and odd input doesn't throw.
 assert.ok(!unfold(card({ name: 'a\r\nEND:VCARD', urls: [{ v: 'http://x\nTEL:1' }], photo: 'x\r\nTEL:1' })).some((l, i, a) => (l === 'END:VCARD' && i !== a.length - 1) || l.startsWith('TEL')));
 assert.strictEqual(esc(5), '');

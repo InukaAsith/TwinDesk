@@ -341,11 +341,11 @@ const UI = {
   // Playback of shared screens (both directions, the same on both computers via
   // pair.sync): one row used by Share and Receive. Returns the row with .render(state).
   paceRow() {
-    const seg = UI.segmented([
-      { value: 'fast', label: I18n.t('Fastest') },
-      { value: 'smooth', label: I18n.t('Smooth') },
-      { value: 'steady', label: I18n.t('Steady') },
-    ], (v) => UI.api.setMonitor({ pacing: v }));
+    const seg = UI.pictures([
+      { value: 'fast', pic: 'pace-fast', label: I18n.t('Fastest') },
+      { value: 'smooth', pic: 'pace-smooth', label: I18n.t('Smooth') },
+      { value: 'steady', pic: 'pace-steady', label: I18n.t('Steady') },
+    ], (v) => UI.api.setMonitor({ pacing: v }), I18n.t('Playback'));
     const row = UI.row(I18n.t('Playback'), '', [seg]);
     row.render = (s) => {
       const pace = (s.monitor && s.monitor.pacing) || 'fast';

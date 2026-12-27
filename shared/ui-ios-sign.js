@@ -218,8 +218,8 @@
       const daysSel = UI.select([1, 2, 3, 4, 5, 6].map((n) => ({ value: String(n), label: n === 1 ? tr('Less than 1 day') : tr('Less than {count} days', { count: n }) })), (v) => act({ a: 'set', days: Number(v) }));
       const daysRow = UI.row(tr('Refresh when the remaining time is'), '', [daysSel.el]);
       const howSeg = UI.segmented([
-        { value: 'self', label: tr('Automatic') },
-        { value: 'ask', label: tr('Ask first') },
+        { value: 'self', icon: 'auto', label: tr('Automatic') },
+        { value: 'ask', icon: 'ask', label: tr('Ask first') },
       ], (v) => act({ a: 'set', how: v }));
       const howRow = UI.row(tr('Confirmation on the iPhone'), '', [howSeg]);
       const whichSel = UI.select([
@@ -274,13 +274,26 @@
       // computer and this computer's folder in the Files app.
       const sharing = UI.card(tr('AirPlay and the Files app'), [UI.row(tr('Share with an iPhone or iPad'), tr('Receive AirPlay, and show a folder of this computer in its Files app (SMB).'),
         [UI.button(tr('Open'), () => { UI.tourPeek = 'airplay'; UI.go('airplay'); }, 'small')])]);
-      body.append(missing, onCard, hero, warn, webNote, expCard, progCard, devCard, installCard, refreshCard, autoCard, keepCard, how, sharing);
+      const connect = UI.iphone.tab(); // Connect, and ANCS settings: shared/ui-iphone.js
+      const ancs = UI.iphone.settings();
+
+      // The page is a tab bar: Connect, Install on iPhone, then ANCS settings.
+      const sections = UI.tabbed('iossign', [
+        { id: 'connect', icon: 'link', title: tr('Connect'), cards: connect.cards },
+        { id: 'install', icon: 'phone', title: tr('Install on iPhone'), cards: [missing, onCard, hero, warn, webNote, expCard, progCard, devCard, installCard, refreshCard, autoCard, keepCard, how, sharing] },
+        { id: 'ancs', icon: 'bluetooth', title: tr('ANCS settings'), cards: ancs.cards },
+      ]);
+      connect.bar = sections;
+      body.append(sections);
 
       let devKey = '';
       let appKey = '';
       let certKey = '';
       let idsKey = '';
       return (s) => {
+        sections.spy(); // show/hide tabs as cards appear and disappear
+        connect.update(s);
+        ancs.update(s);
         const v = s.iosSign || {};
         const run = v.run;
         const last = v.last || {};
@@ -332,7 +345,7 @@
         const missingTd = !td;
         // Not found: Install right under the devices. Found: after the options, for an IPA or a reinstall.
         const before = missingTd ? refreshCard : how;
-        if (installCard.nextSibling !== before) body.insertBefore(installCard, before);
+        if (installCard.nextSibling !== before) before.parentNode.insertBefore(installCard, before);
         installCard.querySelector('.card-title span').textContent = missingTd ? tr('Install TwinDesk') : tr('Reinstall');
         installHead.label.textContent = !v.udid ? (devs.length ? tr('Select a device above') : tr('No device connected'))
           : missingTd ? tr('TwinDesk is not installed on {device}', { device: devName }) : v.anyIpa ? tr('Reinstall TwinDesk or install another app') : tr('TwinDesk');

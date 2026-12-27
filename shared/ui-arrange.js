@@ -65,7 +65,7 @@
 
   // ---------------------------------------------------------------- a page of the person's own
   // The sidebar button of a page's version shown now, or null.
-  const shownBtn = (base) => [...document.querySelectorAll(`:is(#nav, #nav-pins) .nav-item[data-base="${base}"]`)].find((b) => b.parentElement && !b.parentElement.hidden && !b.parentElement.classList.contains('mod-off'));
+  const shownBtn = (base) => [...document.querySelectorAll(`#nav .nav-item[data-base="${base}"]`)].find((b) => b.parentElement && !b.parentElement.hidden && !b.parentElement.classList.contains('mod-off'));
 
   function ownPage(x0, k0) {
     const cur = (s) => (read(kindOf(s)) || []).find((x) => x.id === x0.id); // as it is for the kind in session
@@ -77,7 +77,7 @@
         const { el } = UI;
         const list = el('div', { class: 'own-page' });
         const paint = (v) => { seg.set(v); list.classList.toggle('as-list', v === 'list'); };
-        const seg = UI.segmented([{ value: 'grid', label: t('Grid') }, { value: 'list', label: t('List') }], (v) => {
+        const seg = UI.segmented([{ value: 'grid', icon: 'apps', label: t('Grid') }, { value: 'list', icon: 'list', label: t('List') }], (v) => {
           const k = kindOf(UI.state);
           write(k, (read(k) || []).map((y) => (y.id === x0.id ? { ...y, view: v } : y)));
           paint(v);
@@ -113,7 +113,6 @@
 
   // ---------------------------------------------------------------- the sidebar, for the kind in session
   let nav = null;
-  let pins = null; // Multi-device's: the line and what is under it, in a list of its own that stays at the window's bottom
   let base = []; // the sidebar as the shell built it: the default order
   const ownLis = new Map(); // the person's own pages' items, in the sidebar only for their kind
   let mine = []; // the gaps and groups laid out here
@@ -152,8 +151,7 @@
     if (!items) mine = order.filter((li) => !base.includes(li));
     const at = order.findIndex((li) => li.classList.contains('sep'));
     const bottom = at < 0 ? [] : order.slice(at);
-    nav.replaceChildren(...order.slice(0, at < 0 ? order.length : at), ...extra, ...(pins ? [] : bottom));
-    if (pins) pins.replaceChildren(...bottom);
+    nav.replaceChildren(...order.slice(0, at < 0 ? order.length : at), ...extra, ...bottom);
     lit();
   }
 
@@ -178,7 +176,7 @@
     const { el } = UI;
     const kids = el('ul', { class: 'nav-kids', id: 'nav-' + x.id }, lis);
     const tile = el('span', { class: 'tile' }, [UI.icon(x.icon)]);
-    tile.style.background = GREY;
+    UI.glassIcon(tile, GREY, x.icon);
     const head = el('button', { class: 'nav-item nav-group-head', attrs: { 'aria-controls': 'nav-' + x.id } }, [
       tile, el('span', { class: 'label', text: x.name, attrs: { 'data-literal': '' } }), UI.icon('down', 'nav-chev')]);
     const li = el('li', { class: 'nav-group' }, [head, kids]);
@@ -222,7 +220,7 @@
     const { el } = UI;
     menu = el('div', { class: 'arrange-menu ' + cls, attrs: { role: 'menu' } }, items.map((i) => {
       if (i === '-') return el('hr');
-      const b = el('button', { class: i.on ? 'on' : '', attrs: { role: 'menuitem', ...(cls ? { title: i.label, 'aria-label': i.label } : {}) } }, [i.icon ? (i.icon.nodeType ? i.icon : UI.icon(i.icon)) : null, cls ? null : el('span', { text: i.label, attrs: { 'data-literal': '' } })]);
+      const b = el('button', { class: (i.on ? 'on' : '') + (i.danger ? ' red' : ''), attrs: { role: 'menuitem', ...(cls ? { title: i.label, 'aria-label': i.label } : {}) } }, [i.icon ? (i.icon.nodeType ? i.icon : UI.icon(i.icon)) : null, cls ? null : el('span', { text: i.label, attrs: { 'data-literal': '' } })]);
       b.onclick = () => { closeMenu(); i.run(); };
       return b;
     }));
@@ -363,7 +361,7 @@
     };
     const boxRow = (x) => {
       const tile = el('button', { class: 'tile arrange-icon', attrs: { 'aria-label': t('Icon'), title: t('Icon') } }, [UI.icon(x.icon)]);
-      tile.style.background = GREY;
+      UI.glassIcon(tile, GREY, x.icon);
       tile.onclick = () => popMenu(tile, L.ICONS.map((name) => ({ label: name, icon: name, on: name === x.icon, run: () => edit(x.id, { icon: name }) })), 'icons');
       const name = el('input', { class: 'arrange-name', value: x.name, attrs: { 'aria-label': t('Name'), maxlength: '40', spellcheck: 'false' } });
       name.oninput = () => { const y = d().items.find((i) => i.id === x.id); if (y) y.name = name.value; d().dirty = true; };
@@ -395,7 +393,7 @@
         if (!(TdModules.skipped || []).includes(m.id) || loaded.has(m.id) || isGone(m.id) || (kind === 'tv' && !m.pages.some((p) => UI.TV_PAGES.includes(p))) || (kind === 'web' && !m.pages.some((p) => UI.WEB_KEEP.includes(p))) || (kind === 'none' && !m.pages.some((p) => UI.ALWAYS_PAGES.includes(p)))) continue;
         const on = mods.has(m.id) ? mods.get(m.id) : !offAtOpen.includes(m.id);
         const tile = el('span', { class: 'tile' }, [UI.icon(MOD_ICON[m.id] || m.id)]);
-        tile.style.background = GREY;
+        UI.glassIcon(tile, GREY, MOD_ICON[m.id] || m.id);
         rows.push(offRow(t(m.label), tile, [{ label: on ? t('Turn off') : t('Turn on'), run: () => { mods.set(m.id, !on); render(); } }, ...uninstall(m.id)], on ? t('After a restart') : ''));
       }
       return rows;
@@ -550,7 +548,7 @@
     const icon = UI.icon('apps');
     icon.querySelector('path').setAttribute('d', 'M4 7h3.2a2 2 0 1 1 3.6 0H14v3.2a2 2 0 1 1 0 3.6V17H4z'); // a puzzle piece
     const tile = UI.el('span', { class: 'tile' }, [icon]);
-    tile.style.background = 'linear-gradient(180deg, #2fd6a3, #0c9a73)';
+    UI.glassIcon(tile, 'linear-gradient(180deg, #2fd6a3, #0c9a73)');
     const b = UI.el('button', { class: 'nav-item nav-plugins' }, [tile, UI.el('span', { class: 'label', text: t('Plugins') }), UI.el('span', { class: 'state' })]);
     b.onclick = () => UI.openPlugins();
     plugLi = UI.el('li', {}, [b]);
@@ -562,7 +560,6 @@
   UI.arrangeHold = (el) => {
     if (!el) return;
     nav = el;
-    pins = document.getElementById('nav-pins');
     addPlugins();
     for (const li of nav.children) {
       const id = baseId(li);
@@ -571,10 +568,9 @@
       if (base.length && isGap(base[base.length - 1])) base.pop(); // the space before the first of them
     }
     nav.replaceChildren(...base);
-    if (pins) { const at = base.findIndex((li) => li.classList.contains('sep')); if (at >= 0) pins.replaceChildren(...base.slice(at)); }
     new MutationObserver(lit).observe(nav, { subtree: true, attributes: true, attributeFilter: ['class'] });
     if (UI.api && UI.api.getState) Promise.resolve(UI.api.getState()).then((s) => hideOff((s && s.modules && s.modules.off) || []), () => {});
-    for (const list of [nav, pins]) if (list) list.addEventListener('contextmenu', (e) => {
+    nav.addEventListener('contextmenu', (e) => {
       e.preventDefault();
       popMenu({ x: e.clientX, y: e.clientY }, [
         { label: t('Arrange sidebar'), icon: 'activity', run: () => UI.arrangeOpen() },

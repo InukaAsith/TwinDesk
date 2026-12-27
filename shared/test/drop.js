@@ -208,5 +208,20 @@ assert.deepStrictEqual(off.view().items, []);
   assert.deepStrictEqual(did.map((d) => d[0]), ['reveal', 'open']);
 
   fs.rmSync(base, { recursive: true, force: true });
+// A device with Drop off never says hello: named to the sender, once it had the time to (#728).
+{
+  const r = make('S');
+  link('S', 'X'); link('S', 'Y');
+  for (const id of ['S', 'X', 'Y']) up.add(id);
+  r.up('X'); r.up('Y');
+  r.heard(T.HI, { ids: [], gone: [] }, 'Y');
+  assert.deepStrictEqual(r.offFor('*'), [], 'just connected: not known yet');
+  for (const id of ['X', 'Y']) r.upAt.set(id, Date.now() - 60000);
+  assert.deepStrictEqual(r.offFor('*'), ['Dev X']);
+  assert.deepStrictEqual(r.offFor('Y'), []);
+  r.heard(T.HI, { ids: [], gone: [] }, 'X');
+  assert.deepStrictEqual(r.offFor('X'), [], 'turned on there');
+}
+
   console.log('drop: ok');
 })();

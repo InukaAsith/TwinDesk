@@ -25,6 +25,7 @@ final class PcApps: Feature {
     private(set) var message = ""
     private(set) var windows: [Win] = []
     private(set) var asked = false
+    private var round = 0 // which refresh is the latest
     // The window shown now (PcWindowScreen), nil: none; set by launch when its first window comes.
     var shown: Int64?
     var wantCover = false // RootView presents the window screen when this goes true
@@ -54,6 +55,14 @@ final class PcApps: Feature {
         asked = true
         loading = core.send(msg("papps.list"))
         core.changed()
+        // No answer (an older TwinDesk there, its Apps turned off): the page doesn't go on loading. A late one still counts.
+        round += 1
+        let mine = round
+        DispatchQueue.main.asyncAfter(deadline: .now() + 8) { [weak self] in
+            guard let self, self.round == mine, self.loading else { return }
+            self.loading = false
+            self.core.changed()
+        }
     }
 
     func launch(_ id: String) {
@@ -145,7 +154,7 @@ final class PcApps: Feature {
             }.sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
             icons.removeAll()
             loading = false
-            message = apps.isEmpty ? tr("{name} doesn’t share its apps. In TwinDesk on {name}, turn on Apps › Share apps.", ["name": core.host?.name ?? tr("the computer")]) : ""
+            message = "" // none: the page says it isn't sharing them
             core.changed()
         case "papp.launched":
             if !m.bool("ok") {

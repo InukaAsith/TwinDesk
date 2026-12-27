@@ -39,6 +39,10 @@ enum Proto {
         static let pairCancel = "pair.cancel"
         static let hello = "hello"
         static let bleHost = "ble.host" // computer->us {ads, ble}: ads false: its Bluetooth can't advertise, we do (BleServe)
+        static let ancsState = "ancs.state" // computer->us {mode, on, stamp}: how this iPhone is connected (AncsInfo)
+        static let ancsAsk = "ancs.ask" // us->computer {do: log|seen, key?}
+        static let ancsLog = "ancs.log" // computer->us {calls, threads}
+        static let ancsBond = "ancs.bond" // computer->us {k, n}: pair over Bluetooth now (Ble.bond); {off}: that's over
         static let welcome = "welcome"
         static let error = "error"
         static let ping = "ping"

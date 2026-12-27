@@ -35,6 +35,8 @@
       const ring = D.ring(doIt);
       const discBtn = D.button(t('Disconnect'), 'disconnect', () => (api.disconnectPhone ? api.disconnectPhone() : api.disconnect()));
       const hero = D.hero([showBtn, ring.btn, discBtn], ring.note);
+      const how = UI.iphone.slider(); // Hybrid | TwinDesk only | ANCS only (shared/ui-iphone.js)
+      hero.el.querySelector('.dv-hero-main').append(how.el);
       const notConnected = UI.note('info', '');
       const shortcuts = D.tilesCard(t('Shortcuts'), { key: 'ios.shortcuts', standard: SC_STANDARD });
       const media = D.media();
@@ -45,6 +47,7 @@
 
       return (s) => {
         if (airplay) airplay.update(s);
+        how.update(s);
         const ph = s.phone || {};
         const c = ph.connected;
         const on = D.linked(s);
@@ -54,7 +57,6 @@
         const p = UI.peer(s);
         const info = ph.info || {};
         const ctl = ph.ctl || null; // what it can do (deviceDo: Ring), null: an older TwinDesk
-        const ov = (s.ui && s.ui.overview) || {}; // General › Overview: what's left out
 
         // hero
         const devName = c ? c.name : (s.peer && s.peer.name) || (s.client && s.client.name) || p.name;
@@ -73,7 +75,8 @@
 
         const pi = (ctl && ctl.info) || {};
         hero.setFacts([
-          [t('Storage'), pi.storageTotal ? t('{used} of {total} GB', { used: pi.storageUsed, total: pi.storageTotal }) : info.storage ? t('{used} of {total} GB', { used: info.storage.used, total: info.storage.total }) : ''],
+          [t('Storage'), pi.storageTotal ? t('{used} of {total} GB', { used: pi.storageUsed, total: pi.storageTotal }) : info.storage ? t('{used} of {total} GB', { used: info.storage.used, total: info.storage.total }) : '',
+            pi.storageTotal ? pi.storageUsed / pi.storageTotal : info.storage ? info.storage.used / info.storage.total : 0],
           [t('Network'), [pi.wifi, pi.cell].filter(Boolean).join(', ')],
           [t('Link'), via],
           ['TwinDesk', D.version(ctl)],
@@ -89,7 +92,7 @@
           ...D.pageTiles(s),
         ]);
 
-        media.update(s, ov);
+        media.update(s);
         lower.update(s, { phone: true, devName });
         if (rezume) rezume.update(s, devName);
       };
