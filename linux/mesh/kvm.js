@@ -1260,6 +1260,7 @@ class Kvm {
   _setMode(mode, message) {
     const was = this.mode;
     this.mode = mode;
+    this.sharedAt = Date.now(); // the silence watch counts from here at the earliest: a link idle at home was last heard a while ago
     if (was === 'driving' && mode !== 'driving') this.lanes.drive.idle(); // the helper's lane: no more moves from the tap
     if (was === 'driven' && mode !== 'driven') this.caps.release(); // our own Num Lock back
     this.lanes.active(mode !== 'home'); // the partner's lane pinged more often
@@ -1302,7 +1303,7 @@ class Kvm {
     if (mode !== 'home') {
       this.silence = setInterval(() => {
         const limit = this._transportOf(this.partner) === 'ble' ? P.KVM_SILENCE_BLE_MS : P.KVM_SILENCE_MS;
-        if (Date.now() - this._lastRx() > limit) this._linkLost('{Name} stopped answering');
+        if (Date.now() - Math.max(this._lastRx(), this.sharedAt) > limit) this._linkLost('{Name} stopped answering');
       }, 250);
     }
     this.onChange();
