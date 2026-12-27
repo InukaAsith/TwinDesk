@@ -116,6 +116,9 @@ class Kvm extends EventEmitter {
     // Cursor sharing is remembered per pair: on connect take this pair's value, and the
     // host tells it so both computers agree; after that kvm.link keeps them in step.
     server.on('client', (ctx) => {
+      if (this.mode === 'driven') this._drivenHome('');
+      this.peerRoute = 0;
+      this.wheel = null;
       this.lastName = ctx.name;
       // So a session that is "connected but the keyboard is dead" can be told from a healthy one in the log (#337).
       console.log(`[kvm] ${ctx.name} connected: ${this.mode}, cursor sharing ${this.linked ? 'on' : 'off'}${this.locked ? ', locked' : ''}`);
@@ -946,6 +949,7 @@ class Kvm extends EventEmitter {
   _drivenHome(message) {
     if (this.mode !== 'driven') return;
     this.heldMove = null;
+    this.wheel = null;
     this.drop.cancelDrag();
     this.drop.dragIn.cancel(); // before releaseAll: the held button must not drop the files
     this.helper.send('releaseAll');
