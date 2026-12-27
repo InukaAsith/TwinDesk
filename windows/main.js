@@ -1867,16 +1867,17 @@ function whenLoaded(w, fn) {
 // for itself, Windows takes the one its scaling needs). Its menu by kind (shared/traymenu.js); only
 // connecting while nothing is connected.
 // Plain (General › Appearance): white on a dark taskbar, black on a light one.
+const { hasConnection, trayIconFile } = require('./tray-status.js');
 let trayLight = false;
+let trayConnected = false;
 let trayFile = '';
-const trayIcon = () => {
-  trayFile = settings.ui.tray !== 'plain' ? 'tray.ico' : trayLight ? 'tray-black.ico' : 'tray-white.ico';
-  return nativeImage.createFromPath(path.join(__dirname, 'assets', trayFile));
-};
 function applyTray() {
-  const was = trayFile;
-  const img = trayIcon();
-  if (tray && was !== trayFile) tray.setImage(img);
+  const file = trayIconFile(settings.ui.tray, trayLight, trayConnected);
+  if (tray && file === trayFile) return;
+  trayFile = file;
+  const img = nativeImage.createFromPath(path.join(__dirname, 'assets', trayFile));
+  if (tray) tray.setImage(img);
+  return img;
 }
 
 // The taskbar follows "Windows mode" (SystemUsesLightTheme), not the apps' light/dark.
@@ -1888,7 +1889,7 @@ function checkTaskbar() {
 }
 
 function createTray() {
-  tray = new Tray(trayIcon());
+  tray = new Tray(applyTray());
   tray.setToolTip('TwinDesk');
   tray.on('click', showMain);
   checkTaskbar();
@@ -1897,6 +1898,8 @@ function createTray() {
 
 function updateTray(s = buildState()) {
   if (!tray) return;
+  trayConnected = hasConnection(s);
+  applyTray();
   const connected = s.link.state === 'connected';
   const name = connected && s.peer ? s.peer.name : '';
   const k = settings.kvm;
