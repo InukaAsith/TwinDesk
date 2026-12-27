@@ -9,6 +9,7 @@
 // phone would only dial them in vain.
 'use strict';
 const os = require('os');
+const { kindOf } = require('./lantype.js');
 
 const MAX = 3;
 const VIRTUAL = /docker|^br-|^veth|vethernet|virbr|vmnet|virtualbox|vbox|tailscale|^zt|^utun|^tun|^tap|wsl|hyper-v/i;
@@ -28,19 +29,34 @@ function isLinkLocal(a) {
 }
 
 // ifaces: os.networkInterfaces()'s shape (tests give their own).
-function mine(ifaces = null) {
-  const out = [];
+// opts.preferDirect: for computer-to-computer mesh welcomes, prioritize verified Thunderbolt
+// bridges ahead of generic private interfaces while preserving default phone behavior.
+function mine(ifaces = null, opts = null) {
+  const direct = [];
+  const priv = [];
+  const ll = [];
+  const seen = new Set();
+  const preferDirect = !!(opts && opts.preferDirect);
+  const platform = (opts && opts.platform) || process.platform;
+  const ports = (opts && opts.ports) || null;
   try {
     for (const [name, list] of Object.entries(ifaces || os.networkInterfaces())) {
       if (VIRTUAL.test(name)) continue;
+      const isTb = preferDirect && kindOf(name, platform, ports) === 'Thunderbolt';
       for (const n of list || []) {
         const v4 = n.family === 'IPv4' || n.family === 4;
-        if (!n.internal && v4 && (isPrivate(n.address) || isLinkLocal(n.address)) && !out.includes(n.address)) out.push(n.address);
+        if (!n.internal && v4 && (isPrivate(n.address) || isLinkLocal(n.address)) && !seen.has(n.address)) {
+          seen.add(n.address);
+          if (isTb) direct.push(n.address);
+          else if (isPrivate(n.address)) priv.push(n.address);
+          else ll.push(n.address);
+        }
       }
     }
   } catch {}
-  // Private addresses first: a link-local one only fills a place none of them takes.
-  return [...out.filter(isPrivate), ...out.filter(isLinkLocal)].slice(0, MAX);
+  // Default: private addresses first, link-local fills remaining slots.
+  // With preferDirect: verified direct Thunderbolt bridges first, then private, then link-local.
+  return [...direct, ...priv, ...ll].slice(0, MAX);
 }
 
 module.exports = { mine, isPrivate, isLinkLocal, MAX };

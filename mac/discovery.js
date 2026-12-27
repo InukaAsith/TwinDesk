@@ -10,7 +10,9 @@ const dgram = require('dgram');
 const os = require('os');
 const { EventEmitter } = require('events');
 const P = require('../shared/protocol.js');
-const { rankOf } = require('../shared/lantype.js');
+const { rankOf, onPortsUpdated } = require('../shared/lantype.js');
+
+const MAX_ADDRS_PER_PEER = 16;
 
 const RETRY_BIND_MS = 5000;
 // Errors that mean macOS's Local Network permission is missing.
@@ -40,12 +42,15 @@ function interfaces() {
 const isIPv4 = (s) => /^(\d{1,3})(\.\d{1,3}){3}$/.test(s) && s.split('.').every((o) => Number(o) < 256);
 
 // Pick the highest-priority fresh address for a peer (Thunderbolt > Ethernet > Wi-Fi > other).
-// On an equal-rank tie, keep `current` when still fresh so dual same-tier interfaces never flap.
-function pickBestAddress(addrs, current, rankFn = rankOf) {
+// Reuses one networkInterfaces snapshot per pass. On an equal-rank tie, keeps `current` when
+// still fresh so dual same-tier interfaces never flap.
+function pickBestAddress(addrs, current, rankFn) {
+  const ifaces = rankFn ? null : os.networkInterfaces();
+  const score = rankFn || ((addr) => rankOf(addr, { ifaces }));
   let best = null;
   let bestRank = -1;
   for (const a of addrs.values()) {
-    const r = rankFn(a.address);
+    const r = score(a.address);
     if (!best || r > bestRank) {
       best = a;
       bestRank = r;
@@ -62,7 +67,7 @@ class Discovery extends EventEmitter {
     super();
     this.self = { id: macId, name: macName, fp, os: P.OS.MAC, port };
     this.reclaim = !!(opts && opts.rc); // beacon rc:1: this host accepts a non-takeover phone reclaim (#192)
-    this.rankAddress = (opts && opts.rankAddress) || rankOf;
+    this.rankAddress = (opts && opts.rankAddress) || null;
     this.found = new Map(); // id -> {id, name, os, address, port, fp, lastSeen, invited, addrs}
     this.status = { on: false, error: '', localNetwork: true };
     this.waiters = new Map(); // address -> resolve(device) for unicast probes
@@ -70,6 +75,7 @@ class Discovery extends EventEmitter {
     this.timers = [];
     this.sendErrors = new Set();
     this.extra = null; // Bluetooth (blepipe.js BleHost): devices near but not on this network, {list(), invite(id)}
+    this._unsubPorts = this.rankAddress ? null : onPortsUpdated(() => this._rerankAll());
   }
 
   start() {
@@ -89,6 +95,7 @@ class Discovery extends EventEmitter {
   stop() {
     for (const t of this.timers) clearInterval(t);
     clearTimeout(this.bindTimer);
+    if (this._unsubPorts) { this._unsubPorts(); this._unsubPorts = null; }
     if (this.sock) try { this.sock.close(); } catch {}
     this.sock = null;
   }
@@ -235,28 +242,55 @@ class Discovery extends EventEmitter {
     const old = this.found.get(m.id);
     const addrs = (old && old.addrs) ? old.addrs : new Map();
     for (const [k, a] of addrs) if (now - a.lastSeen > P.DEVICE_STALE_MS) addrs.delete(k);
-    addrs.set(rinfo.address, { address: rinfo.address, port, lastSeen: now });
-    const best = pickBestAddress(addrs, old && old.address, this.rankAddress) || { address: rinfo.address, port };
-    const d = {
+    const name = typeof m.name === 'string' && m.name ? m.name.slice(0, 100) : o === P.OS.MAC ? 'Mac' : 'PC';
+    const dialPort = o === P.OS.ANDROID && Number.isInteger(m.dp) && m.dp > 0 && m.dp < 65536 ? m.dp : 0;
+    const fp = P.normFingerprint(m.fp);
+    const respondent = {
       id: m.id,
-      name: typeof m.name === 'string' && m.name ? m.name.slice(0, 100) : o === P.OS.MAC ? 'Mac' : 'PC',
+      name,
       os: o,
-      address: best.address,
-      port: best.port,
-      // An Android phone that lets computers connect (Let computers connect): this computer dials it (shared/dialphone.js).
-      dialPort: o === P.OS.ANDROID && Number.isInteger(m.dp) && m.dp > 0 && m.dp < 65536 ? m.dp : 0,
-      fp: P.normFingerprint(m.fp),
+      address: rinfo.address,
+      port,
+      dialPort,
+      fp,
       lastSeen: now,
       invited: (old && old.invited) || m.t === P.T.INVITE,
       free: m.free === 1, // a phone that is in no session now (shared/autophone.js)
       tv: m.tv === 1, // TwinDesk TV (android-tv/): a phone for the protocol, a TV in the lists (UI.osOf)
+    };
+    if (!addrs.has(rinfo.address) && addrs.size >= MAX_ADDRS_PER_PEER) {
+      // Evict the oldest entry to bound candidate memory per peer.
+      let oldestKey = null, oldestAt = Infinity;
+      for (const [k, a] of addrs) if (a.lastSeen < oldestAt) { oldestAt = a.lastSeen; oldestKey = k; }
+      if (oldestKey != null) addrs.delete(oldestKey);
+    }
+    addrs.set(rinfo.address, respondent);
+    const best = pickBestAddress(addrs, old && old.address, this.rankAddress) || respondent;
+    const d = {
+      ...best,
+      lastSeen: now,
+      invited: (old && old.invited) || m.t === P.T.INVITE,
       addrs,
     };
     this.found.set(m.id, d);
+    // Unicast ask(address) must resolve with the actual respondent at rinfo.address, not a cached alternate IP.
     const w = this.waiters.get(rinfo.address);
-    if (w) w(d);
+    if (w) w({ ...respondent });
     if (m.t === P.T.INVITE) this.emit('invite', d);
     if (!old || old.name !== d.name || old.address !== d.address || old.port !== d.port || old.os !== d.os || old.dialPort !== d.dialPort || old.invited !== d.invited) this.emit('change');
+  }
+
+  _rerankAll() {
+    let changed = false;
+    for (const [id, d] of this.found) {
+      if (!d.addrs || d.addrs.size < 2) continue;
+      const best = pickBestAddress(d.addrs, d.address, this.rankAddress);
+      if (best && (best.address !== d.address || best.port !== d.port)) {
+        Object.assign(d, best, { lastSeen: d.lastSeen, invited: d.invited, addrs: d.addrs });
+        changed = true;
+      }
+    }
+    if (changed) this.emit('change');
   }
 
   _prune() {
@@ -268,11 +302,12 @@ class Discovery extends EventEmitter {
         if (d.addrs.size === 0) {
           this.found.delete(id);
           changed = true;
-        } else if (!d.addrs.has(d.address)) {
-          const best = pickBestAddress(d.addrs, null, this.rankAddress);
-          d.address = best.address;
-          d.port = best.port;
-          changed = true;
+        } else {
+          const best = pickBestAddress(d.addrs, d.addrs.has(d.address) ? d.address : null, this.rankAddress);
+          if (best && (best.address !== d.address || best.port !== d.port)) {
+            Object.assign(d, best, { lastSeen: d.lastSeen, invited: d.invited, addrs: d.addrs });
+            changed = true;
+          }
         }
       } else if (now - d.lastSeen > P.DEVICE_STALE_MS) {
         this.found.delete(id);
