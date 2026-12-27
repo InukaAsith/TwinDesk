@@ -973,7 +973,7 @@ app.whenReady().then(() => {
     // The Android phones connected here: Debug answers for them (shared/phone-debug.js).
     phones: () => ((svc.phone && svc.phone.all) || []).filter((u) => u.link.current && u.link.current.os === P.OS.ANDROID).map((u) => ({
       id: u.link.current.deviceId, name: u.link.current.name, info: u.phone.info || {},
-      adb: () => (u.bridge.serial && u.bridge.state === 'ready' ? { bin: u.bridge.adb.bin, serial: u.bridge.serial } : null),
+      adb: () => (u.bridge.rest.nudge(), u.bridge.serial && u.bridge.state === 'ready' ? { bin: u.bridge.adb.bin, serial: u.bridge.serial } : null),
       bridge: { state: u.bridge.state, message: u.bridge.message },
     })),
     app, hub, device: { id: id.macId, name: id.macName }, settings, save: () => store.saveSettings(settings),

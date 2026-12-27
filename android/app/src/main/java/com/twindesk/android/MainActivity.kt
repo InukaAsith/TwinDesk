@@ -2109,6 +2109,7 @@ private fun GeneralPage(core: Core, v: Int) {
                 if (core.notifs.allowedButUnbound) core.notifs.requestRebind()
                 ctx.startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
             } else MacRow(tr("Notification access"), tr("Requires the full version (from {name})", "name" to name))
+            if (xiaomi) MacRow(tr("Autostart"), tr("HyperOS and MIUI: turn it on for TwinDesk, so it and its notification access come back after a restart.")) { Secondary(tr("Open")) { openAutostart(ctx) } }
             Setup(tr("Battery optimization"), tr("Exempt from battery optimization", "name" to name), pm.isIgnoringBatteryOptimizations(ctx.packageName), tr("Allow")) {
                 @Suppress("BatteryLife")
                 ctx.startActivity(Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:${ctx.packageName}")))

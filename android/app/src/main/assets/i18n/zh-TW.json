@@ -1812,5 +1812,7 @@
   "This plugin is off on {name}.": "此外掛程式在 {name} 上已關閉。",
   "This works while both devices are on Wi-Fi.": "兩台裝置都連上 Wi-Fi 時才能使用。",
   "{name} doesn’t allow this phone to use it.": "{name} 不允許這支手機使用它。",
-  "This phone has no speech service.": "這支手機沒有語音服務。"
+  "This phone has no speech service.": "這支手機沒有語音服務。",
+  "Autostart": "自動啟動",
+  "HyperOS and MIUI: turn it on for TwinDesk, so it and its notification access come back after a restart.": "HyperOS 和 MIUI：請為 TwinDesk 開啟此項，這樣重新啟動後它和它的通知存取權都會恢復。"
 }

@@ -29,6 +29,7 @@ const { Session, ACTION } = require('./scrcpy');
 const { KeyState, ANDROID } = require('./android-keys');
 const { PhoneInput } = require('../shared/phoneinput.js');
 const Modes = require('../shared/phonemodes.js');
+const { AdbRest } = require('../shared/adbrest.js');
 const { NativeScreen } = require('../shared/nativescreen.js');
 
 const T = P.T;
@@ -116,6 +117,7 @@ class PhoneBridge extends EventEmitter {
       this.pair(m.code, port > 0 && port < 65536 ? `${address}:${port}` : '');
     });
     phone.on('info', () => this._kick());
+    require('../shared/listenerfix.js').watch(this, phone, `${APP_ID}/${APP_ID}.NotifListener`); // allowed on the phone but not listening since its restart (#759)
     this.setup = false; // set up on purpose this session (Connection's Set Up, a pairing code)
     server.on('client', (ctx) => {
       if (isPhone(ctx)) {
@@ -162,6 +164,7 @@ class PhoneBridge extends EventEmitter {
     server.on('client', () => { soundReset(); this._sound(); });
     server.on('closed', () => { if (!isPhone(server.current)) soundReset(); this._sound(); });
     server.on('transport', () => this._sound());
+    this.rest = new AdbRest(this); // ADB only while something uses it, unless it's kept (shared/adbrest.js)
     setInterval(() => this._poll(), POLL_MS);
   }
 
@@ -260,6 +263,7 @@ class PhoneBridge extends EventEmitter {
   }
 
   _stopAll(message) {
+    this.rest.stop();
     if (this.kvm) this._kvmEnd(false); // before the control session goes: its button up and hover exit
     if (this.control) this.control.stop();
     this.control = null;
@@ -271,6 +275,7 @@ class PhoneBridge extends EventEmitter {
   // ---- setup ----
 
   _kick() {
+    this.rest.kick();
     clearTimeout(this.kickTimer);
     this.kickTimer = setTimeout(() => this._poll(), 50);
   }
@@ -311,6 +316,7 @@ class PhoneBridge extends EventEmitter {
   async _poll() {
     this._sound();
     if (this.polling || !isPhone(this.server.current)) return;
+    if (this.state === 'ready' && (this.rest.resting || (this.control && !this.control.closed)) && await this.rest.poll()) return; // ADB rests
     if (this.state === 'ready' && this.control && !this.control.closed) {
       const usb = this.wired && this.wired.serialOf(this.server.current.deviceId);
       if (usb && usb !== this.serial) {
@@ -320,10 +326,11 @@ class PhoneBridge extends EventEmitter {
         this.control = null;
       } else {
         // Watch for the switch going on (no restart needed).
-        if (this.inputBlocked && this.serial) await this._checkInput(this.serial).catch(() => {});
+        if (this.inputBlocked && this.serial && (this.blockedTurn = (this.blockedTurn || 0) + 1) % 5 === 0) await this._checkInput(this.serial).catch(() => {});
         return;
       }
     }
+    if (this.rest.slow() && !(this.wired && this.wired.serialOf(this.server.current.deviceId))) return;
     this.polling = true;
     const epoch = this.phoneEpoch || 0;
     try {
@@ -588,6 +595,7 @@ class PhoneBridge extends EventEmitter {
     const d = this._display();
     if (d) s.mouse(ACTION.HOVER_EXIT, 0, 0, d.w, d.h, 0, 0);
     this._set('ready');
+    this.rest.woke();
   }
 
   // The phone copied something (scrcpy sees it even with TwinDesk in the background): it goes
@@ -766,7 +774,7 @@ class PhoneBridge extends EventEmitter {
 
   _take(m) {
     const d = this._display();
-    if (!this.ctl || !d) {
+    if ((!this.ctl && !this.rest.resting) || !d) {
       setImmediate(() => this.server.inject({ t: T.KVM_REFUSE, route: m.route, why: P.REFUSE.NOT_ALLOWED }));
       if (d && (this.viaPhone || (this.state !== 'ready' && this.inputMode !== 'adb'))) { // no wireless debugging (Bluetooth), or chosen: the phone does it itself, once allowed
         this.server.sendToClient({ t: T.PHONE_INPUT_ASK });
@@ -788,6 +796,7 @@ class PhoneBridge extends EventEmitter {
     // The screen on for the pointer, and the PIN pad when it's locked (shared/phonewake.js).
     (this.phoneWake || (this.phoneWake = new (require('../shared/phonewake.js').PhoneWake)(this))).take();
     this._hover();
+    this.rest.took();
     this.emit('change');
   }
 

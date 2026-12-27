@@ -127,6 +127,13 @@ class Notifs(core: Core) : Feature(core) {
         runCatching { NotificationListenerService.requestRebind(ComponentName(core.ctx, NotifListener::class.java)) }
     }
 
+    // After a restart HyperOS keeps the access on but doesn't run the listener (#759): asked for again a few
+    // times, nothing once it listens. Still not there, the computer is told (phone.info) and gives it again.
+    fun requestRebindSoon() {
+        if (!supported) return
+        for (s in longArrayOf(5, 20, 60, 180)) core.bg.schedule({ requestRebind(); core.info.sendInfo(false) }, s, java.util.concurrent.TimeUnit.SECONDS)
+    }
+
     fun sendPolicy() {
         core.send(msg(Proto.T.NOTIF_POLICY, "accept" to core.sync.get("notifs", "in")))
     }

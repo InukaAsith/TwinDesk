@@ -1812,5 +1812,7 @@
   "This plugin is off on {name}.": "Bu eklenti {name} üzerinde kapalı.",
   "This works while both devices are on Wi-Fi.": "Bu, iki cihaz da Wi-Fi’deyken çalışır.",
   "{name} doesn’t allow this phone to use it.": "{name} bu telefonun onu kullanmasına izin vermiyor.",
-  "This phone has no speech service.": "Bu telefonda konuşma hizmeti yok."
+  "This phone has no speech service.": "Bu telefonda konuşma hizmeti yok.",
+  "Autostart": "Otomatik başlatma",
+  "HyperOS and MIUI: turn it on for TwinDesk, so it and its notification access come back after a restart.": "HyperOS ve MIUI: TwinDesk için açın; böylece o ve bildirim erişimi yeniden başlatmadan sonra geri gelir."
 }

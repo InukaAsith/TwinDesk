@@ -216,6 +216,7 @@ object SearchIndex {
         Entry("Reconnect in the background", { tr("Reconnect in the background") }, "Connections", "General", ""),
         Entry("Reconnect over Bluetooth", { tr("Reconnect over Bluetooth") }, "Connections", "General", ""),
         Entry("Page order", { tr("Page order") }, "", "General", ""),
+        Entry("Autostart", { tr("Autostart") }, "Permissions", "General", ""),
         Entry("Without a computer", { tr("Without a computer") }, "Permissions", "General", ""),
         Entry("Turn off wireless debugging when disconnected", { tr("Turn off wireless debugging when disconnected") }, "Permissions", "General", ""),
         Entry("Mouse and keyboard", { tr("Mouse and keyboard") }, "Permissions", "General", ""),

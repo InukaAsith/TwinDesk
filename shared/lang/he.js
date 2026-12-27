@@ -4594,4 +4594,6 @@
   "It’s paired. TwinDesk reads its notifications from here on.": "הוא מקושר. מעכשיו TwinDesk קורא את ההתראות שלו.",
   "Everything goes through the TwinDesk app.": "הכול עובר דרך אפליקציית TwinDesk.",
   "It connects when the iPhone is near.": "הוא מתחבר כשה-iPhone בקרבת מקום.",
+  "Keep ADB connected": "השארת ADB מחובר",
+  "Off: over Wi-Fi, ADB disconnects after a minute without use and connects again when needed. Text copied on the phone then comes only from TwinDesk there.": "כבוי: דרך Wi-Fi, ה-ADB מתנתק אחרי דקה ללא שימוש ומתחבר שוב בעת הצורך. טקסט שמועתק בטלפון מגיע אז רק מ-TwinDesk שבטלפון.",
 });

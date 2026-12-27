@@ -1812,5 +1812,7 @@
   "This plugin is off on {name}.": "Questo plugin è disattivato su {name}.",
   "This works while both devices are on Wi-Fi.": "Funziona quando entrambi i dispositivi sono in Wi-Fi.",
   "{name} doesn’t allow this phone to use it.": "{name} non consente a questo telefono di usarlo.",
-  "This phone has no speech service.": "Questo telefono non ha un servizio vocale."
+  "This phone has no speech service.": "Questo telefono non ha un servizio vocale.",
+  "Autostart": "Avvio automatico",
+  "HyperOS and MIUI: turn it on for TwinDesk, so it and its notification access come back after a restart.": "HyperOS e MIUI: attivalo per TwinDesk, così l’app e il suo accesso alle notifiche tornano dopo un riavvio."
 }

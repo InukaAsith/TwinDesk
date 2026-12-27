@@ -1812,5 +1812,7 @@
   "This plugin is off on {name}.": "این افزونه در {name} خاموش است.",
   "This works while both devices are on Wi-Fi.": "این وقتی کار می‌کند که هر دو دستگاه روی Wi-Fi باشند.",
   "{name} doesn’t allow this phone to use it.": "{name} به این گوشی اجازهٔ استفاده از آن را نمی‌دهد.",
-  "This phone has no speech service.": "این گوشی سرویس گفتار ندارد."
+  "This phone has no speech service.": "این گوشی سرویس گفتار ندارد.",
+  "Autostart": "شروع خودکار",
+  "HyperOS and MIUI: turn it on for TwinDesk, so it and its notification access come back after a restart.": "HyperOS و MIUI: آن را برای TwinDesk روشن کنید تا خودش و دسترسی آن به اعلان‌ها پس از راه‌اندازی دوباره برگردد."
 }
