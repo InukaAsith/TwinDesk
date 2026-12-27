@@ -61,9 +61,9 @@ final class Capture {
 
   private var tap: CFMachPort?
   private var wheelTap: CFMachPort?
+  private var wheelTracker = WheelScrollTracker()
   private var wheelDrain = WheelMomentumDrain()
   private var wheelDrainWork: DispatchWorkItem?
-  private var forwardedSessionWheel = false
   private var sessionTap: CFMachPort?
   private var sessionTapEnabled = false
   private let ownPid = Int32(getpid())
@@ -211,8 +211,9 @@ final class Capture {
 
   // A separate wheel-only session tap keeps keyboard sharing independent and runs
   // after HID wheel filters (e.g. LinearMouse) that may swallow HID events and post
-  // processed pixel streams plus companion gestures directly to the session.
+  // processed pixel streams plus scroll companion gestures directly to the session.
   private func setWheelTapEnabled(_ on: Bool) {
+    if let t = wheelTap, !CFMachPortIsValid(t) { wheelTap = nil }
     if on && wheelTap == nil {
       let mask = (CGEventMask(1) << CGEventType.scrollWheel.rawValue)
         | (CGEventMask(1) << CGEventMask(wheelCompanionGestureType))
@@ -247,21 +248,24 @@ final class Capture {
 
   func handleWheel(_ type: CGEventType, _ event: CGEvent) -> Unmanaged<CGEvent>? {
     if type == .tapDisabledByTimeout || type == .tapDisabledByUserInput {
-      if (capturing && capMouse) || wheelDrain.active { setWheelTapEnabled(true) }
+      if (capturing && capMouse) || wheelDrain.isActive(now: now()) {
+        setWheelTapEnabled(true)
+      } else {
+        cancelWheelDrain()
+      }
       return Unmanaged.passUnretained(event)
     }
     if capturing && capMouse {
-      switch wheelAction(event, atSession: true, sessionEnabled: true,
-                         sharingMouse: true, injectedMark: injectedMark) {
-      case .pass:
-        return Unmanaged.passUnretained(event)
-      case .swallow:
-        return nil
-      case let .forward(mode, dx, dy):
-        forwardedSessionWheel = true
-        ev(["t": "k.wh", "mode": mode, "dx": dx, "dy": dy])
+      let action = wheelAction(event, atSession: true, sessionEnabled: true,
+                               sharingMouse: true, injectedMark: injectedMark)
+      if event.type == .scrollWheel && action != .pass {
+        wheelTracker.observeSessionWheel(event, now: now())
+      }
+      if let message = action.message {
+        ev(message)
         return nil
       }
+      return action == .swallow ? nil : Unmanaged.passUnretained(event)
     }
     if wheelDrain.shouldSwallowSession(event, now: now(), injectedMark: injectedMark) {
       if !wheelDrain.active { cancelWheelDrain() }
@@ -360,23 +364,23 @@ final class Capture {
     deadman?.invalidate()
     deadman = Timer.scheduledTimer(withTimeInterval: 0.25, repeats: true) { [weak self] _ in
       guard let self = self, self.capturing, now() - self.lastCommand > 1.5 else { return }
-      self.stopCapture(side: nil, offset: nil)
+      self.stopCapture(side: nil, offset: nil, allowDrain: false)
       emit(["event": "captureEnded", "reason": "deadman"])
     }
     cancelWheelDrain()
-    forwardedSessionWheel = false
+    wheelTracker.reset()
     setWheelTapEnabled(mouse)
     setSessionTapEnabled(keyboard)
   }
 
-  func stopCapture(side: String?, offset: Double?) {
+  func stopCapture(side: String?, offset: Double?, allowDrain: Bool = true) {
     guard capturing else { return }
     capturing = false
     crossingWatch = false
     hkPending = nil
-    let drain = forwardedSessionWheel && wheelTap != nil
-    forwardedSessionWheel = false
-    if drain {
+    let shouldDrain = allowDrain && wheelTap != nil && wheelTracker.shouldDrainOnStop(now: now())
+    wheelTracker.reset()
+    if shouldDrain {
       beginWheelDrain()
     } else {
       cancelWheelDrain()
@@ -878,7 +882,7 @@ final class Capture {
   /// this Mac. At home: pass it through.
   private func onGesture(_ e: CGEvent) -> Bool {
     guard capturing && capMouse else {
-      if wheelDrain.active { cancelWheelDrain() }
+      if wheelDrain.active && !isScrollCompanionGesture(e) { cancelWheelDrain() }
       return false
     }
     guard gestures else { return true }
@@ -971,7 +975,7 @@ final class Capture {
       if emergencyShortcut.matches(keyCode: kc, flags: e.flags, down: down, kbType: e.getIntegerValueField(.keyboardEventKeyboardType)) {
         let wasCapturing = capturing
         emergencyGate.stop()
-        if wasCapturing { stopCapture(side: nil, offset: nil) }
+        if wasCapturing { stopCapture(side: nil, offset: nil, allowDrain: false) }
         else {
           DragIn.shared.cancel() // avoid dropping a file when releasing the injected mouse button
           injector.releaseAll()
@@ -1085,13 +1089,13 @@ final class Capture {
           : type == .rightMouseDown || type == .rightMouseUp ? 1 : Int(e.getIntegerValueField(.mouseEventButtonNumber))
         ev(["t": isDown ? "k.md" : "k.mu", "b": b])
       } else if type == .scrollWheel {
-        let enabled = wheelTap.map { CGEvent.tapIsEnabled(tap: $0) } ?? false
-        switch wheelAction(e, atSession: false, sessionEnabled: enabled,
-                           sharingMouse: true, injectedMark: injectedMark) {
-        case .pass: return false
-        case .swallow: return true
-        case let .forward(mode, dx, dy):
-          ev(["t": "k.wh", "mode": mode, "dx": dx, "dy": dy])
+        let enabled = wheelTap.map { CFMachPortIsValid($0) && CGEvent.tapIsEnabled(tap: $0) } ?? false
+        let action = wheelAction(e, atSession: false, sessionEnabled: enabled,
+                                 sharingMouse: true, injectedMark: injectedMark)
+        if let message = action.message {
+          ev(message)
+        } else if action == .pass {
+          return false
         }
       } else if dx != 0 || dy != 0 {
 #if TDFAST
@@ -1104,7 +1108,7 @@ final class Capture {
       return true
     }
 
-    if type == .scrollWheel && wheelDrain.active { cancelWheelDrain() }
+    if wheelDrain.active && isFreshLocalHIDScroll(e) { cancelWheelDrain() }
 
     if noteLocal(type, dx, dy) { return false } // ours again: the event goes on here as it is
     if dx != 0 || dy != 0 {
