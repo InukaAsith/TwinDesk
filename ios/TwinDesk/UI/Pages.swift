@@ -718,11 +718,9 @@ struct ShortcutsView: View {
                 }
                 .glassCard()
             } right: {
+                if !Device.isPad { BackTapCard() } // iPads have no Back Tap
                 VStack(alignment: .leading, spacing: 10) {
-                    Text(tr("Back Tap")).font(.headline)
-                    Text(tr("Settings › Accessibility › Touch › Back Tap › Double Tap › Send Clipboard to Computer. Copy something, then double-tap the back of the {device} to send it.", ["device": Device.word]))
-                        .font(.caption).foregroundStyle(.secondary)
-                    Text(tr("Share sheet")).font(.headline).padding(.top, 6)
+                    Text(tr("Share sheet")).font(.headline)
                     Text(tr("Send to Computer is available in the Share sheet of every app, for photos, files, links and text."))
                         .font(.caption).foregroundStyle(.secondary)
                 }
@@ -734,6 +732,7 @@ struct ShortcutsView: View {
 
     static let actions: [(String, String, String)] = [
         (tr("Send Clipboard to Computer"), tr("Copies this device’s clipboard to the computer"), "doc.on.clipboard"),
+        (tr("Send Clipboard in Background"), tr("The same without opening TwinDesk, after Get Clipboard in a shortcut"), "doc.on.clipboard.fill"),
         (tr("Send Files to Computer"), tr("Sends photos or files to the computer’s Downloads folder"), "square.and.arrow.up"),
         (tr("Save Files Copied on Computer"), tr("Saves files copied on the computer (⌃⌥C) to Files › TwinDesk"), "square.and.arrow.down"),
         (tr("Show Computer’s Screen"), tr("Opens the computer’s screen in full screen"), "display"),
@@ -741,6 +740,42 @@ struct ShortcutsView: View {
         (tr("Lock Computer"), tr("Locks the computer’s screen"), "lock"),
         (tr("Connect to Computer"), tr("Connects to the last computer"), "link"),
     ]
+}
+
+// Double-tap the back to send what's copied. iOS lets no app turn Back Tap on or see whether it is, so this
+// says where it is, then proves it: a test line to copy, and what came of the double-tap.
+struct BackTapCard: View {
+    @EnvironmentObject var core: Core
+    @State private var testedAt: Date?
+
+    var body: some View {
+        let _ = core.tick
+        let run = ClipRun.last.flatMap { r in testedAt.map { r.at >= $0 } == true ? r : nil }
+        VStack(alignment: .leading, spacing: 12) {
+            CardHeader(symbol: "hand.tap.fill", color: Page.shortcuts.color, title: tr("Back Tap"),
+                       detail: tr("Copy, double-tap the back of the {device}, and it’s on the computer", ["device": Device.word]))
+            Text(tr("Settings › Accessibility › Touch › Back Tap › Double Tap › Send Clipboard to Computer. Copy something, then double-tap the back of the {device} to send it.", ["device": Device.word]))
+                .font(.caption).foregroundStyle(.secondary)
+            Text(tr("To send without opening TwinDesk: in Shortcuts, make a shortcut with Get Clipboard, then Send Clipboard in Background, and choose that one under Double Tap."))
+                .font(.caption).foregroundStyle(.secondary)
+            if let r = run {
+                Label(r.ok ? tr("Back Tap works. {result}", ["result": r.said]) : r.said, systemImage: r.ok ? "checkmark.circle.fill" : "exclamationmark.circle")
+                    .font(.subheadline.weight(.semibold)).foregroundStyle(r.ok ? Color.green : Color.orange)
+            } else if testedAt != nil {
+                HStack(spacing: 8) {
+                    ProgressView()
+                    Text(tr("Now double-tap the back, near the camera")).font(.subheadline)
+                }
+            }
+            Button(tr("Copy a test line")) {
+                UIPasteboard.general.string = tr("Sent with a double-tap from my {device}", ["device": Device.word])
+                testedAt = Date()
+            }
+            .secondaryButton()
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .glassCard()
+    }
 }
 
 // ---- About ----

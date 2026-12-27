@@ -1282,5 +1282,13 @@
   "The TwinDesk app only": "Yalnızca TwinDesk uygulaması",
   "TwinDesk and Bluetooth notifications": "TwinDesk ve Bluetooth bildirimleri",
   "TwinDesk and Bluetooth notifications, both connected": "TwinDesk ve Bluetooth bildirimleri, ikisi de bağlı",
-  "Unknown number": "Bilinmeyen numara"
+  "Unknown number": "Bilinmeyen numara",
+  "Send Clipboard in Background": "Panoyu arka planda gönder",
+  "The same without opening TwinDesk, after Get Clipboard in a shortcut": "TwinDesk’i açmadan aynısı, bir kestirmede Panoyu Al’dan sonra",
+  "Copy, double-tap the back of the {device}, and it’s on the computer": "Kopyalayın, {device} cihazının arkasına çift dokunun, bilgisayarda olsun",
+  "To send without opening TwinDesk: in Shortcuts, make a shortcut with Get Clipboard, then Send Clipboard in Background, and choose that one under Double Tap.": "TwinDesk’i açmadan göndermek için: Kestirmeler’de önce Panoyu Al, sonra Panoyu arka planda gönder içeren bir kestirme oluşturun ve Çift Dokunma altında onu seçin.",
+  "Back Tap works. {result}": "Arkaya Dokun çalışıyor. {result}",
+  "Now double-tap the back, near the camera": "Şimdi arkaya, kameranın yakınına çift dokunun",
+  "Copy a test line": "Test satırı kopyala",
+  "Sent with a double-tap from my {device}": "{device} cihazımdan çift dokunuşla gönderildi"
 }

@@ -1282,5 +1282,13 @@
   "The TwinDesk app only": "Solo l’app TwinDesk",
   "TwinDesk and Bluetooth notifications": "TwinDesk e notifiche via Bluetooth",
   "TwinDesk and Bluetooth notifications, both connected": "TwinDesk e notifiche via Bluetooth, entrambi connessi",
-  "Unknown number": "Numero sconosciuto"
+  "Unknown number": "Numero sconosciuto",
+  "Send Clipboard in Background": "Invia appunti in background",
+  "The same without opening TwinDesk, after Get Clipboard in a shortcut": "Lo stesso senza aprire TwinDesk, dopo Ottieni appunti in un comando rapido",
+  "Copy, double-tap the back of the {device}, and it’s on the computer": "Copia, tocca due volte il retro del {device} ed è sul computer",
+  "To send without opening TwinDesk: in Shortcuts, make a shortcut with Get Clipboard, then Send Clipboard in Background, and choose that one under Double Tap.": "Per inviare senza aprire TwinDesk: in Comandi rapidi crea un comando con Ottieni appunti, poi Invia appunti in background, e sceglilo in Tocca due volte.",
+  "Back Tap works. {result}": "Tocco posteriore funziona. {result}",
+  "Now double-tap the back, near the camera": "Ora tocca due volte il retro, vicino alla fotocamera",
+  "Copy a test line": "Copia una riga di prova",
+  "Sent with a double-tap from my {device}": "Inviato con un doppio tocco dal mio {device}"
 }

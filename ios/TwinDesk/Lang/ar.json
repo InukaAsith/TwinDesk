@@ -1282,5 +1282,13 @@
   "The TwinDesk app only": "تطبيق TwinDesk فقط",
   "TwinDesk and Bluetooth notifications": "TwinDesk وإشعارات Bluetooth",
   "TwinDesk and Bluetooth notifications, both connected": "TwinDesk وإشعارات Bluetooth، كلاهما متصل",
-  "Unknown number": "رقم غير معروف"
+  "Unknown number": "رقم غير معروف",
+  "Send Clipboard in Background": "إرسال الحافظة في الخلفية",
+  "The same without opening TwinDesk, after Get Clipboard in a shortcut": "الأمر نفسه دون فتح TwinDesk، بعد «الحصول على الحافظة» في اختصار",
+  "Copy, double-tap the back of the {device}, and it’s on the computer": "انسخ، ثم اضغط مرتين على ظهر الـ {device}، وسيكون على الكمبيوتر",
+  "To send without opening TwinDesk: in Shortcuts, make a shortcut with Get Clipboard, then Send Clipboard in Background, and choose that one under Double Tap.": "للإرسال دون فتح TwinDesk: في تطبيق الاختصارات، أنشئ اختصارًا فيه «الحصول على الحافظة» ثم «إرسال الحافظة في الخلفية»، واختره ضمن الضغط مرتين.",
+  "Back Tap works. {result}": "الضغط من الخلف يعمل. {result}",
+  "Now double-tap the back, near the camera": "اضغط الآن مرتين على الظهر، قرب الكاميرا",
+  "Copy a test line": "نسخ سطر تجريبي",
+  "Sent with a double-tap from my {device}": "أُرسل بالضغط مرتين من الـ {device} الخاص بي"
 }

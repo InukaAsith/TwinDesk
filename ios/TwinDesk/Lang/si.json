@@ -1282,5 +1282,13 @@
   "The TwinDesk app only": "TwinDesk යෙදුම පමණි",
   "TwinDesk and Bluetooth notifications": "TwinDesk සහ Bluetooth දැනුම්දීම්",
   "TwinDesk and Bluetooth notifications, both connected": "TwinDesk සහ Bluetooth දැනුම්දීම්, දෙකම සම්බන්ධයි",
-  "Unknown number": "නොදන්නා අංකය"
+  "Unknown number": "නොදන්නා අංකය",
+  "Send Clipboard in Background": "Clipboard පසුබිමින් යවන්න",
+  "The same without opening TwinDesk, after Get Clipboard in a shortcut": "TwinDesk විවෘත නොකර එයම, shortcut එකක Get Clipboard ට පසුව",
+  "Copy, double-tap the back of the {device}, and it’s on the computer": "පිටපත් කර, {device} හි පිටුපස දෙවරක් තට්ටු කරන්න, එය පරිගණකයේ ඇත",
+  "To send without opening TwinDesk: in Shortcuts, make a shortcut with Get Clipboard, then Send Clipboard in Background, and choose that one under Double Tap.": "TwinDesk විවෘත නොකර යැවීමට: Shortcuts හි Get Clipboard, ඉන්පසු Send Clipboard in Background ඇති shortcut එකක් සාදා, Double Tap යටතේ එය තෝරන්න.",
+  "Back Tap works. {result}": "Back Tap ක්‍රියා කරයි. {result}",
+  "Now double-tap the back, near the camera": "දැන් පිටුපස, කැමරාව අසල දෙවරක් තට්ටු කරන්න",
+  "Copy a test line": "පරීක්ෂණ පේළියක් පිටපත් කරන්න",
+  "Sent with a double-tap from my {device}": "මගේ {device} වෙතින් දෙවරක් තට්ටු කර යවන ලදී"
 }

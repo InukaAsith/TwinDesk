@@ -10,3 +10,6 @@ Files = "Fichiers";
 "Show Computer’s Screen" = "Afficher l’écran de l’ordinateur";
 "Play or Pause on Computer" = "Lecture ou pause sur l’ordinateur";
 "Lock Computer" = "Verrouiller l’ordinateur";
+"Send Clipboard in Background" = "Envoyer le presse-papiers en arrière-plan";
+"Sends what Get Clipboard gives it to the connected computer, without opening TwinDesk." = "Envoie ce que donne Obtenir le presse-papiers à l’ordinateur connecté, sans ouvrir TwinDesk.";
+Content = "Contenu";

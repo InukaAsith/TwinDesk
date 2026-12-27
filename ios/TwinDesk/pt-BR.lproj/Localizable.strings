@@ -10,3 +10,6 @@ Files = "Arquivos";
 "Show Computer’s Screen" = "Mostrar a tela do computador";
 "Play or Pause on Computer" = "Reproduzir ou pausar no computador";
 "Lock Computer" = "Bloquear computador";
+"Send Clipboard in Background" = "Enviar área de transferência em segundo plano";
+"Sends what Get Clipboard gives it to the connected computer, without opening TwinDesk." = "Envia o que Obter Área de Transferência fornece ao computador conectado, sem abrir o TwinDesk.";
+Content = "Conteúdo";

@@ -10,3 +10,6 @@ Files = "الملفات";
 "Show Computer’s Screen" = "عرض شاشة الكمبيوتر";
 "Play or Pause on Computer" = "تشغيل أو إيقاف مؤقت على الكمبيوتر";
 "Lock Computer" = "قفل الكمبيوتر";
+"Send Clipboard in Background" = "إرسال الحافظة في الخلفية";
+"Sends what Get Clipboard gives it to the connected computer, without opening TwinDesk." = "يرسل ما يعطيه «الحصول على الحافظة» إلى الكمبيوتر المتصل، دون فتح TwinDesk.";
+Content = "المحتوى";
