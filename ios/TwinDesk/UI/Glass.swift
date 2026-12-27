@@ -592,7 +592,30 @@ struct ActionCard: View {
     let title: String
     var detail: String = ""
     var sign = "chevron.right"
+    var tall = false // two side by side: the name under the icon, where it has the card's whole width
     var body: some View {
+        Group {
+            if tall {
+                VStack(alignment: .leading, spacing: 12) {
+                    HStack {
+                        FeatureIcon(symbol: symbol, color: color, size: 44)
+                        Spacer(minLength: 8)
+                        mark
+                    }
+                    Text(title).font(.headline).lineLimit(1).minimumScaleFactor(0.75).foregroundStyle(TDColor.text)
+                }
+            } else { row }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .glassCard()
+        .contentShape(Rectangle())
+    }
+
+    private var mark: some View {
+        Image(systemName: sign).font(.system(size: 15, weight: .semibold)).foregroundStyle(.secondary)
+    }
+
+    private var row: some View {
         HStack(spacing: 14) {
             FeatureIcon(symbol: symbol, color: color, size: 44)
             VStack(alignment: .leading, spacing: 3) {
@@ -600,11 +623,8 @@ struct ActionCard: View {
                 if !detail.isEmpty { Text(detail).font(.caption).foregroundStyle(.secondary).multilineTextAlignment(.leading) }
             }
             Spacer(minLength: 8)
-            Image(systemName: sign).font(.system(size: 15, weight: .semibold)).foregroundStyle(.secondary)
+            mark
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .glassCard()
-        .contentShape(Rectangle())
     }
 }
 

@@ -439,6 +439,9 @@ func handle(_ line: String) {
     reply(id, ["done": Apps.focus(wid: (msg["wid"] as? NSNumber)?.intValue ?? 0)])
   case "appClose":
     reply(id, ["done": Apps.close(wid: (msg["wid"] as? NSNumber)?.intValue ?? 0)])
+  case "flickSides": // Drag.swift
+    FlickEdge.shared.sides = (msg["sides"] as? [String]) ?? []
+    reply(id)
   case "dragStart":
     DragIn.shared.start(drag: (msg["drag"] as? String) ?? "", items: (msg["items"] as? [[String: Any]]) ?? [])
     reply(id)

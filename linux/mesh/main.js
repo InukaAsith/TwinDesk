@@ -155,6 +155,7 @@ let dbg = null; // Debug (shared/debug-start.js): this computer's tools and the 
 let localApi = null; // General › Local API (shared/localapi.js), with Debug's calls
 let meshLayoutApi = null; // GET/POST /v1/layout (shared/mesh-layout-api.js)
 let layoutWatch = null; // multi.json hot-reload (shared/multi-layout-watch.js)
+let flick = null; // the animation of files over an edge (shared/flick.js)
 let fileShelf = null; // File Shelf: its windows (shared/file-shelf.js FileShelves), made when first opened
 let taskAlerts = null; // Local API › task alerts (shared/task-alerts.js); its server attaches when it is up
 let layoutSync = null; // layout-sync.js: where every paired device sits; the kvm's edges come from it
@@ -499,6 +500,10 @@ function start() {
   layoutWatch.start();
   for (const ev of ['display-added', 'display-removed', 'display-metrics-changed']) require('electron').screen.on(ev, () => layoutSync.displaysChanged());
   kvm = new Kvm({ hub, layoutSync, helper, clip, fileDrop, fileRecv, dragRecv, settings, save: saveSettings, onChange: onKvmChange });
+  // Flick (shared/flick.js, docs/flick.md): the animation where files leave or come in over an edge. It only listens until then.
+  flick = new (require('../../shared/flick.js').Flick)({ dragging: () => dragRecv.dragging, settings: () => settings, hub, takes: (id) => consent.get(id, 'files', 'in'), language: () => i18n.locale, why: () => (process.env.WAYLAND_DISPLAY || process.env.XDG_SESSION_TYPE === 'wayland' ? 'Wayland doesn’t let an app draw at the edge of the screen' : helper.composited === false ? 'This desktop can’t draw see-through windows' : '') });
+  kvm.onFlick = (e) => flick.cross(e);
+  kvm.onStrip = (m) => flick.strip(m, (side, at) => kvm.flickTo(side, at), (paths, to) => { const u = fileDrop.unit(to); if (u) u.send(paths); });
   const shadow = new MeshShadow({ hub, kvm: () => kvm, sound: () => sound, mic: () => mic, settings: () => settings }).start(); // the graph beside today's routing, logs only (docs/mesh-graph.md, step 1)
   dbg = startDebug({ // Debug: any device of the mesh, from here or the code agent's MCP server (docs/debug.md)
     // The Android phones connected here: Debug answers for them (shared/phone-debug.js).
@@ -765,7 +770,7 @@ function start() {
   });
   // File Sharing › Share by QR code (shared/qrshare-host.js): for a device without TwinDesk on this network.
   require('../../shared/qrshare-host.js').installQrShare({ win: () => mainWin, saveDir: () => receivedDir(settings, app.getPath('downloads')), addresses: () => ownAddresses().filter((a) => isIPv4(a)).slice(0, 4), name: () => device.name });
-  const ipc = setupIpc({ showFileShelf, batteryAlerts, disconnectAlerts, iosScreen: (pid) => {
+  const ipc = setupIpc({ showFileShelf, flick: () => flick, batteryAlerts, disconnectAlerts, iosScreen: (pid) => {
     const k = hub.mesh.known().find((x) => x.id === pid);
     console.log(`[relay] show ${pid}: ${JSON.stringify((ios && ios.cableFor(pid)) || (android && android.cableFor(pid)) || null)}`);
     return !!(phone && phone.first.views.openCable(pid, (k && k.name) || (k && k.os === P.OS.ANDROID ? 'Phone' : 'iPhone')));
@@ -823,7 +828,7 @@ function start() {
   if (!modulesAtStart.includes('drop')) drop = require('../../shared/drop-host.js').start({ selfId: device.id, name: () => device.name, os: P.OS.LINUX, settings: () => settings, save: saveSettings, push: pushState, hub }, () => mainWin);
   // Plugins (shared/plugins-app.js, docs/plugins.md): the Plugins window, and the store's plugins that are on.
   plugins = require('../../shared/plugins-app.js').start({ system: 'linux', modules: () => require('../../shared/modules.js').view(settings.modules, modulesAtStart), language: () => i18n.locale, id: () => device.id, name: () => device.name, updates: () => settings.updates.auto !== false, hub,
-    deps: () => ({ mesh: hub, settings, t, goTab, discovery, notifs, devctl, kvm, helper, actions: ipc.calls, phones: phone, fileRecv, files: fileDrop, api: localApi && localApi.actions, hub: loadHub, shelf: showFileShelf, phoneCtx: (pid) => phoneLink.ctxOf(pid), clipboard: () => require('../wlclip').clipboard(), flash: () => require('../edgeflash') }) }, () => mainWin);
+    deps: () => ({ mesh: hub, flick, settings, t, goTab, discovery, notifs, devctl, kvm, helper, actions: ipc.calls, phones: phone, fileRecv, files: fileDrop, api: localApi && localApi.actions, hub: loadHub, shelf: showFileShelf, phoneCtx: (pid) => phoneLink.ctxOf(pid), clipboard: () => require('../wlclip').clipboard(), flash: () => require('../edgeflash') }) }, () => mainWin);
   // The mesh's computers for a phone, read only (shared/mesh-view.js): names, connected, a laptop's battery.
   meshView = require('../../shared/mesh-view.js').onHub({ hub, mesh, selfId: device.id, name: () => device.name, os: P.OS.LINUX, devLocal: devctl.local, onChange: pushState });
   // Controller sharing (Camera & Controller, shared/pad-share.js): this computer's controller on another, or theirs here.
@@ -1167,6 +1172,7 @@ function loadHub() {
   phoneHub.on('asked', () => { if (fileRecv) fileRecv.askedSends(); }); // its files come back as a Send (#239)
   phoneHub.on('change', pushState);
   phoneHub.on('data', (m) => mainWin && !mainWin.isDestroyed() && mainWin.webContents.send('hub', m));
+  phoneHub.on('drag', (d) => mainWin && !mainWin.isDestroyed() && mainWin.webContents.startDrag(d)); // out of Photos or Phone Files (shared/phoneout.js)
   const popup = () => {
     if (!phoneHub.call && ancsCalls && (ancsCalls.call || ancsCalls.ended)) return; // the iPhone's call has the window
     if (!callwin && (!phoneHub.call || phoneHub.quietCall)) return; // quietCall: the phone's Do Not Disturb, followed here

@@ -103,6 +103,7 @@ class Core private constructor(val ctx: Context) : Link.Events {
     val wake = Wake(this)
     val adb = Adb(this)
     val pointer = Pointer(this)
+    val flickIn = FlickIn(this)
     val input = Input(this)
     val drive = Drive(this)
     val screen = Screen(this)
@@ -148,7 +149,7 @@ class Core private constructor(val ctx: Context) : Link.Events {
     // shown and its features hear nothing from the computer.
     val modulesAtStart: Set<String> = Modules.off(store)
     fun moduleOn(id: String) = id in Modules.FIXED || id !in modulesAtStart
-    private val features: List<Feature> = listOf(net, sync, clip, notifs, files, fclip, info, apps, wake, adb, pointer, input, drive, pcApps, screen, macSound, shortcuts, kvm, remote, hub, share, phoneDrive, sound, mirror, shots, nowPlaying, rezume, dev, mesh, pcMedia, deck, tether, phoneNet, drop, unlock, phoneKey, debugLog, pcPerf, wakePc)
+    private val features: List<Feature> = listOf(net, sync, clip, notifs, files, fclip, info, apps, wake, adb, pointer, flickIn, input, drive, pcApps, screen, macSound, shortcuts, kvm, remote, hub, share, phoneDrive, sound, mirror, shots, nowPlaying, rezume, dev, mesh, pcMedia, deck, tether, phoneNet, drop, unlock, phoneKey, debugLog, pcPerf, wakePc)
         .filter { f ->
             when (f) {
                 clip, fclip -> moduleOn("clipboard")

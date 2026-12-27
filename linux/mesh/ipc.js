@@ -248,9 +248,10 @@ function setupIpc(ctx) {
   handle('setMacApps', (partial) => change('macApps', partial, () => peerApps.apply()));
   handle('ownApps', () => (pcApps && pcApps.ownApps ? pcApps.ownApps() : [])); // Apps › Apps it can open (shared/ui-apps-share.js)
   handle('setPcApps', (partial) => change('pcApps', partial, () => { pcApps.apply(); pcApps.input.release(); if (peerApps) peerApps.apply(); }));
+  handle('flickPreview', (arriving) => (ctx.flick ? ctx.flick().preview(arriving === true) : ''));
   handle('setFiles', (partial) => {
     // shareOn/shareFolder only change through share()/unshare()
-    const p = partial && typeof partial === 'object' ? { dropToMac: partial.dropToMac, mountMac: partial.mountMac, acceptFromMac: partial.acceptFromMac, edgeDrag: partial.edgeDrag,
+    const p = partial && typeof partial === 'object' ? { dropToMac: partial.dropToMac, mountMac: partial.mountMac, acceptFromMac: partial.acceptFromMac, edgeDrag: partial.edgeDrag, flick: partial.flick, flickThrow: typeof partial.flickThrow === 'boolean' ? partial.flickThrow : undefined,
       shortcuts: partial.shortcuts, copyKeys: partial.copyKeys, pasteKeys: partial.pasteKeys, outboxHours: [0, 1, 24, 168].includes(partial.outboxHours) ? partial.outboxHours : undefined, clipReceived: typeof partial.clipReceived === 'boolean' ? partial.clipReceived : undefined,
       // Show shared folders from (Multi-device): 'all' or the device ids picked
       mountFrom: partial.mountFrom === 'all' ? 'all' : Array.isArray(partial.mountFrom) ? partial.mountFrom.filter((x) => typeof x === 'string').slice(0, 32) : undefined , shelf: typeof partial.shelf === 'boolean' ? partial.shelf : undefined } : {};
@@ -352,6 +353,7 @@ function setupIpc(ctx) {
     const recv = ctx.fileRecv;
     if (recv && typeof recv.reveal === 'function') recv.reveal(index);
   });
+  ipcMain.on('dragReceived', (e, at) => ctx.fileRecv && require('../../shared/received.js').dragOut(e.sender, ctx.fileRecv.recent, at)); // Files › Recent: out of the window
   handle('clearFiles', () => ctx.clearFiles && ctx.clearFiles());
   handle('showFileShelf', (view) => ctx.showFileShelf && ctx.showFileShelf({ view: view === 'shelf' ? 'shelf' : 'recent' })); // File Shelf (shared/file-shelf.js)
   handle('setPcScreen', (partial) => {

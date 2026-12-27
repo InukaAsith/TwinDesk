@@ -122,6 +122,7 @@ UI.tab({
     const shelf = UI.shelfTab ? UI.shelfTab(api) : null; // File Sharing › File Shelf
     const qrShare = UI.qrShareCard ? UI.qrShareCard(api) : null; // Share by QR code (shared/ui-qrshare.js)
     const qrAlone = UI.qrShareCard ? UI.qrShareCard(api) : null; // its own copy, for the tab with nothing connected
+    const flick = UI.flickCard(api, dragRow); // Flick (file drags) (shared/ui-flick.js)
     const sections = UI.tabbed('files', [ // tabs: a bar at the top, one part at a time
       // Nothing connected: only this and File Shelf (UI.tabbed); after, Share by QR code is in Send & receive.
       { id: 'qr', icon: 'code', title: I18n.t('Share by QR code'), alone: true, only: 'none', cards: [qrAlone ? qrAlone.card : null] },
@@ -140,12 +141,13 @@ UI.tab({
       { id: 'folders', icon: 'folder', title: I18n.t('Shared folders'), cards: [...(drive ? [drive.folders, drive.invites] : []), netFolders] },
       { id: 'settings', icon: 'gear', title: I18n.t('Settings'), cards: [
         UI.card(I18n.t('Shortcuts'), [keysRow, copyRow, pasteRow], { cls: 'keep-on' }),
-        UI.card(I18n.t('Transfers'), [dragRow, encryptRow], { cls: 'keep-on' }),
+        UI.card(I18n.t('Transfers'), [encryptRow], { cls: 'keep-on' }),
         UI.card(I18n.t('Received files'), [
           folderRow,
           UI.row(I18n.t('Show in Finder'), '', [reveal]),
           UI.row(I18n.t('Copy to clipboard'), '', [clipSw]),
         ]),
+        flick.card,
       ] },
     ]);
     body.append(sections);
@@ -193,6 +195,7 @@ UI.tab({
         : ck.incoming ? I18n.t('{device} copied {items} · press {keys}', { device: pc, items: ck.incoming.name || I18n.t('{count} items', { count: ck.incoming.items }), keys: UI.keysLabel(f.pasteKeys) })
           : I18n.t('Into the app in front (a chat, a mail…), or the Finder folder in front, else the Desktop'));
       dragSw.set(f.dragEdge !== false);
+      flick.update(f);
       encryptSw.set(f.plain !== true);
       encryptRow.setHint(f.plain === true ? I18n.t('Off: files cross the network unencrypted, so others on it can read them (changes are still caught). Turn it off on both computers; a phone follows its computer.') : I18n.t('Files are encrypted on the way, like everything else'));
       encryptRow.hint.classList.toggle('bad', f.plain === true);
@@ -241,14 +244,14 @@ UI.tab({
       if (k === key) return;
       key = k;
       list.replaceChildren(...(items.length
-        ? items.map((r) => el('div', { class: 'hist-item' }, [
+        ? items.map((r) => UI.dragReceived(el('div', { class: 'hist-item' }, [
           el('span', { class: `hist-dir ${r.dir}`, title: UI.fill(r.dir === 'out' ? I18n.t('Sent to {name}') : I18n.t('From {name}')) }, [UI.icon(r.dir === 'out' ? 'up' : 'down')]),
           el('div', { class: 'hist-text' }, [
             el('div', { class: 'hist-preview', text: r.name }),
             el('div', { class: 'hint', text: `${r.ok ? (r.dir === 'in' ? tilde(r.path) : r.where || pc) : I18n.t('Failed: {error}', { error: r.error })}, ${UI.ago(r.at)}` }),
           ]),
           r.dir === 'in' && r.ok ? UI.button(I18n.t('Show'), () => api.revealDrop(f.recent.indexOf(f.recent.find((x) => x.at === r.at))), 'small') : null,
-        ]))
+        ]), r.dir === 'in' ? r : null))
         : [UI.row(I18n.t('Nothing yet'), '')]));
     };
   },

@@ -1790,5 +1790,16 @@
   "Unlock this phone from a computer": "Desbloquear este celular pelo computador",
   "Unlock with a computer’s fingerprint": "Desbloquear com a digital em um computador",
   "{name} can now unlock this phone. Both show the code {code}": "{name} já pode desbloquear este celular. Os dois mostram o código {code}",
-  "{name} has no Touch ID or Windows Hello set up": "{name} não tem Touch ID nem Windows Hello configurado"
+  "{name} has no Touch ID or Windows Hello set up": "{name} não tem Touch ID nem Windows Hello configurado",
+  "Photos to {name}": "Fotos para {name}",
+  "Show your photos here": "Mostrar suas fotos aqui",
+  "Allow photos to choose them on this page": "Permita o acesso às fotos para escolhê-las nesta página",
+  "Hold and flick": "Segure e jogue",
+  "Hold a photo and flick it off any side of the screen. Tap to choose several": "Segure uma foto e jogue-a para fora por qualquer lado da tela. Toque para escolher várias",
+  "Open gallery": "Abrir galeria",
+  "Choose from albums and the cloud": "Escolha dos álbuns e da nuvem",
+  "Show files as they come in": "Mostrar os arquivos ao chegar",
+  "Light at the edge, and the files coming out of it": "Luz na borda e os arquivos saindo dela",
+  "Photo": "Foto",
+  "Video": "Vídeo"
 }

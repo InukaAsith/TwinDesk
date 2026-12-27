@@ -1790,5 +1790,16 @@
   "Unlock this phone from a computer": "从电脑解锁这台手机",
   "Unlock with a computer’s fingerprint": "用电脑的指纹解锁",
   "{name} can now unlock this phone. Both show the code {code}": "{name} 现在可以解锁这台手机。两边都显示代码 {code}",
-  "{name} has no Touch ID or Windows Hello set up": "{name} 未设置触控 ID 或 Windows Hello"
+  "{name} has no Touch ID or Windows Hello set up": "{name} 未设置触控 ID 或 Windows Hello",
+  "Photos to {name}": "发送照片到 {name}",
+  "Show your photos here": "在这里显示你的照片",
+  "Allow photos to choose them on this page": "允许访问照片，即可在此页面选择",
+  "Hold and flick": "按住并甩出",
+  "Hold a photo and flick it off any side of the screen. Tap to choose several": "按住一张照片，把它甩出屏幕任意一侧。点按可选择多张",
+  "Open gallery": "打开相册",
+  "Choose from albums and the cloud": "从相簿和云端选择",
+  "Show files as they come in": "显示传入的文件",
+  "Light at the edge, and the files coming out of it": "边缘的光，以及从中出来的文件",
+  "Photo": "照片",
+  "Video": "视频"
 }

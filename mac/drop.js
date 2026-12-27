@@ -384,7 +384,7 @@ class Drop extends EventEmitter {
     if (this.rb.quiet(b)) return this._changed();
     if (b.kind === 'backup') { this._changed(); if (b.on) return b.on({ batch, ok: b.ok === b.count, placed: b.placed }); return this.emit('backup', { batch, ok: b.ok === b.count, placed: b.placed }); } // quiet: Photo backup files it
     const name = b.placed.length === 1 ? path.basename(b.placed[0]) : `${b.placed.length} items`;
-    this._remember({ name, size: 0, path: b.placed[0] || null, ok: b.ok > 0, ...(b.ok === b.count ? {} : { error: `${b.count - b.ok} of ${b.count} failed` }) });
+    this._remember({ name, size: 0, path: b.placed[0] || null, all: b.placed, ok: b.ok > 0, ...(b.ok === b.count ? {} : { error: `${b.count - b.ok} of ${b.count} failed` }) });
     if (b.ok && !b.app && !b.to && (this.cfg.reveal || b.kind === 'paste')) shell.showItemInFolder(b.placed[0]);
     // Files › Put received files on the clipboard: Send files and shares, ready for ⌘V.
     if (b.ok && !b.to && b.kind === 'send' && this.cfg.clipReceived) require('../shared/pastefiles.js').toClipboard(b.placed).catch(() => {});
@@ -610,9 +610,10 @@ class Drop extends EventEmitter {
     if (this._changeTimer.unref) this._changeTimer.unref();
   }
 
-  _remember(r) {
+  _remember({ all, ...r }) {
     const from = this.server.current && this.server.current.deviceId; // the device it came from
     this.recent.unshift({ ...r, at: Date.now(), ...(from ? { from } : {}) });
+    require('../shared/received.js').keepAll(this.recent[0], all); // Files › Recent: a batch dragged out whole
     this.recent.length = Math.min(this.recent.length, MAX_RECENT);
     if (this.onRecent) this.onRecent(); // an open tray (shared/phonetray.js)
     this._changed();

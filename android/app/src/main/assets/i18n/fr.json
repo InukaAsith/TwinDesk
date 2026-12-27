@@ -1790,5 +1790,16 @@
   "Unlock this phone from a computer": "Déverrouiller ce téléphone depuis un ordinateur",
   "Unlock with a computer’s fingerprint": "Déverrouiller avec l’empreinte d’un ordinateur",
   "{name} can now unlock this phone. Both show the code {code}": "{name} peut maintenant déverrouiller ce téléphone. Les deux affichent le code {code}",
-  "{name} has no Touch ID or Windows Hello set up": "Ni Touch ID ni Windows Hello n’est configuré sur {name}"
+  "{name} has no Touch ID or Windows Hello set up": "Ni Touch ID ni Windows Hello n’est configuré sur {name}",
+  "Photos to {name}": "Photos vers {name}",
+  "Show your photos here": "Afficher vos photos ici",
+  "Allow photos to choose them on this page": "Autorisez l’accès aux photos pour les choisir sur cette page",
+  "Hold and flick": "Maintenir et lancer",
+  "Hold a photo and flick it off any side of the screen. Tap to choose several": "Maintenez une photo et lancez-la par n’importe quel côté de l’écran. Touchez pour en choisir plusieurs",
+  "Open gallery": "Ouvrir la galerie",
+  "Choose from albums and the cloud": "Choisir dans les albums et le cloud",
+  "Show files as they come in": "Montrer les fichiers à leur arrivée",
+  "Light at the edge, and the files coming out of it": "Une lumière au bord, et les fichiers qui en sortent",
+  "Photo": "Photo",
+  "Video": "Vidéo"
 }

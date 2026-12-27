@@ -1290,5 +1290,12 @@
   "Back Tap works. {result}": "Back Tap ක්‍රියා කරයි. {result}",
   "Now double-tap the back, near the camera": "දැන් පිටුපස, කැමරාව අසල දෙවරක් තට්ටු කරන්න",
   "Copy a test line": "පරීක්ෂණ පේළියක් පිටපත් කරන්න",
-  "Sent with a double-tap from my {device}": "මගේ {device} වෙතින් දෙවරක් තට්ටු කර යවන ලදී"
+  "Sent with a double-tap from my {device}": "මගේ {device} වෙතින් දෙවරක් තට්ටු කර යවන ලදී",
+  "Photos to {name}": "{name} වෙත ඡායාරූප",
+  "Allow photos to choose them on this page": "මෙම පිටුවේ තේරීමට ඡායාරූප සඳහා අවසර දෙන්න",
+  "Hold a photo and flick it off any side of the screen. Tap to choose several": "ඡායාරූපයක් අල්ලාගෙන තිරයේ ඕනෑම පැත්තකින් පිටතට විසි කරන්න. කිහිපයක් තේරීමට තට්ටු කරන්න",
+  "Open gallery": "ගැලරිය විවෘත කරන්න",
+  "Or flick it off any side of the screen": "නැතහොත් තිරයේ ඕනෑම පැත්තකින් පිටතට විසි කරන්න",
+  "Photo": "ඡායාරූපය",
+  "Video": "වීඩියෝව"
 }

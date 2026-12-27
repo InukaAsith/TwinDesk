@@ -90,6 +90,8 @@ const ENTRIES = [
   { t: 'Notification history', page: 'notifications', k: 'past notifications, missed, old alerts, history' },
   { t: 'Activity', page: 'activity', k: 'activity timeline, recent activity, what happened, newest first' },
   { t: 'Send files', page: 'files', k: 'send file, transfer, share file, airdrop, drag and drop, upload, photos to pc' },
+  { t: 'Flick (file drags)', page: 'files', on: 'desk', k: 'flick, drag files to another computer, file drop animation, throw files, namedrop, ufo, rocket, black hole' },
+  { t: 'Flick without a shared cursor', page: 'files', on: 'desk', k: 'flick, throw a file at the edge, drag without mouse sharing' },
   { t: 'Received files', page: 'files', k: 'downloads, where are files, received folder, save to' },
   { t: 'Message all your devices', page: 'drop', k: 'drop, chat, group chat, message, send text, send link, note to self, pictures, conversation, every device' },
   { t: 'Browse the phone’s storage', page: 'phonefiles', dir: 'p2c', k: 'phone files, file manager, storage, copy from phone, sd card' },

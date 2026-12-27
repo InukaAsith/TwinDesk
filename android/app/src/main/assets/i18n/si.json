@@ -1790,5 +1790,16 @@
   "Unlock this phone from a computer": "පරිගණකයකින් මෙම දුරකථනයේ අගුළු අරින්න",
   "Unlock with a computer’s fingerprint": "පරිගණකයේ ඇඟිලි සලකුණෙන් අගුළු අරින්න",
   "{name} can now unlock this phone. Both show the code {code}": "{name} හට දැන් මෙම දුරකථනයේ අගුළු ඇරිය හැක. දෙකෙහිම {code} කේතය පෙන්වයි",
-  "{name} has no Touch ID or Windows Hello set up": "{name} හි Touch ID හෝ Windows Hello සකසා නැත"
+  "{name} has no Touch ID or Windows Hello set up": "{name} හි Touch ID හෝ Windows Hello සකසා නැත",
+  "Photos to {name}": "{name} වෙත ඡායාරූප",
+  "Show your photos here": "ඔබේ ඡායාරූප මෙහි පෙන්වන්න",
+  "Allow photos to choose them on this page": "මෙම පිටුවේ තේරීමට ඡායාරූප සඳහා අවසර දෙන්න",
+  "Hold and flick": "අල්ලාගෙන විසි කරන්න",
+  "Hold a photo and flick it off any side of the screen. Tap to choose several": "ඡායාරූපයක් අල්ලාගෙන තිරයේ ඕනෑම පැත්තකින් පිටතට විසි කරන්න. කිහිපයක් තේරීමට තට්ටු කරන්න",
+  "Open gallery": "ගැලරිය විවෘත කරන්න",
+  "Choose from albums and the cloud": "ඇල්බම සහ ක්ලවුඩ් වෙතින් තෝරන්න",
+  "Show files as they come in": "පැමිණෙන ගොනු පෙන්වන්න",
+  "Light at the edge, and the files coming out of it": "දාරයේ ආලෝකයක් සහ ඉන් පිටතට එන ගොනු",
+  "Photo": "ඡායාරූපය",
+  "Video": "වීඩියෝව"
 }

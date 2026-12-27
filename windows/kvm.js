@@ -272,8 +272,18 @@ class Kvm {
     return !!(f.edgeDrag && f.dropToMac && this.peerDrags);
   }
 
+  // Flick (shared/flick.js): files thrown at the border go to the other device, the mouse not shared with it. A switch
+  // of its own: file drags with the shared mouse (edgeDrag) go on without it, and it without them.
+  _flicks() { const f = this.settings.files; return !!(this.connected && f.flickThrow && f.dropToMac); }
+
+  // What is at that place of an edge.
+  flickTo(side, at) {
+    return side === this.crossingSide && this._flicks() ? { to: '', toSide: P.opposite(side), toAt: this.map.toPeer(at) } : null;
+  }
+
   applyConfig() {
     const k = this.cfg;
+    const drive = !!(this.portalsReady && this.linked && k.driveOther && k.mouse && this.connected && !this._iphone() && this.crossingSide && !this.blockEdge() && !this.paused && !(this.locked && this.mode === 'home'));
     this.helper.send('kvmConfig', {
       side: this.crossingSide,
       resistancePx: k.resistancePx,
@@ -281,7 +291,7 @@ class Kvm {
       crossingModifier: Crossing.modifier(k.portalsOn ? '' : k.crossingModifier), // leaving this computer at its edge needs this key held; portals have their own keys
       stayFullscreen: !!k.stayFullscreen, // #373 (the helper's fullscreen guard)
       emergencyKeys: Crossing.emergency(this.settings.keys.emergencyKeys),
-      driveOther: !!(this.portalsReady && this.linked && k.driveOther && k.mouse && this.connected && !this._iphone() && this.crossingSide && !this.blockEdge() && !this.paused && !(this.locked && this.mode === 'home')),
+      driveOther: drive,
       keyboard: !!k.keyboard,
       deadmanMs: P.HELPER_DEADMAN_MS,
       doubleTapMs: P.DOUBLE_TAP_MS,
@@ -297,6 +307,7 @@ class Kvm {
       shake: k.shakeLevel || 'normal', // Shake to bring the pointer back: how hard (Shake.cs)
       takeBack: !k.syncPads, // off with Sync touchpads: our own trackpad never takes the computer back (the 'local' watch)
     });
+    this.helper.send('flickSides', { sides: !drive && this.crossingSide && this._flicks() ? [this.crossingSide] : [] });
     // Our switch, for the Mac (it doesn't pick up drags towards us while it's off).
     const accept = !!(this.settings.files.edgeDrag && this.settings.files.acceptFromMac); // dragrecv.js takes a drag only with both
     if (this.connected && accept !== this.sentDragPolicy) {
@@ -516,6 +527,9 @@ class Kvm {
         this._take({ portal: { target: rule.target, offset }, side: rule.target.side, offset: along === null ? 0.5 : along });
         break;
       }
+      case 'flick': // files held over an edge whose device the mouse isn't shared with (shared/flick.js)
+        if (this.onStrip) this.onStrip(msg);
+        break;
       case 'edge': // The helper is already capturing
         if (this.mode !== 'home' || !this._canDrive() || !this.cfg.mouse || !this.crossingSide || this.locked) {
           this.helper.send('capture', { on: false });
@@ -531,6 +545,7 @@ class Kvm {
           if (drag) { // order: kvm.take, drag.start, then the files
             this.dragOutPaths = paths;
             this.fileDrop.beginDrag(drag);
+            if (this.onFlick) this.onFlick({ side: this.crossingSide, at: msg.offset, toAt: this.map.toPeer(msg.offset), paths }); // shared/flick.js
             this.dragPending = true;
           }
         }
@@ -861,7 +876,10 @@ class Kvm {
     const out = this._dragHome(msg, drag);
     this.link.send(msg);
     this.caps.handOver((c) => this.link.send(c), true); // our Caps Lock, home
-    if (out) this.fileDrop.beginDrag(out); // after kvm.home: drag.start, then the files
+    if (out) { // after kvm.home: drag.start, then the files
+      this.fileDrop.beginDrag(out);
+      if (this.onFlick && this.crossingSide) this.onFlick({ side: this.crossingSide, at: offset, toAt: this.map.toPeer(offset), paths: drag.paths });
+    }
     this._drivenHome(message, true);
   }
 
