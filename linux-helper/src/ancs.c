@@ -48,6 +48,7 @@
 #define PAIR_MS 90000   // the iPhone waits for a person
 #define SETTLE_MS 3000  // classic first, then LE
 #define AD_FAST_MS 20   // Apple's intervals (QA1931): this for 30 s, then a slow one
+#define HOLD_S 180
 #define AD_FAST_S 30
 #define AD_SLOW_MS 760
 #define TRY_S 3
@@ -253,7 +254,8 @@ static const char AD_ASK_XML[] =
   "<property name='Discoverable' type='b' access='read'/><property name='LocalName' type='s' access='read'/>"
   "<property name='MinInterval' type='u' access='read'/><property name='MaxInterval' type='u' access='read'/></interface></node>";
 
-static struct { int kind; guint obj; guint32 ms; int gen; guint slow; } ad;
+static struct { int kind; guint obj; guint32 ms; int gen; guint slow, hold; } ad; // hold: on the air until its time is over
+static int link_waits(void);
 static void bond_ad(int ok);
 
 static void ad_method(GDBusConnection *c, const char *sender, const char *path, const char *iface, const char *name, GVariant *args,
@@ -313,6 +315,9 @@ static void ad_off(void) {
 }
 
 static void ad_on(int kind, guint32 ms);
+static void ad_idle(void) { if (ad.kind == AD_ASK && !ad.hold) ad_off(); }
+static void ad_unhold(void) { stop_timer(&ad.hold); }
+static gboolean ad_over(gpointer d) { (void)d; ad.hold = 0; if (!link_waits()) ad_idle(); return G_SOURCE_REMOVE; }
 static gboolean ad_slow(gpointer d) { (void)d; ad.slow = 0; ad_on(AD_ASK, AD_SLOW_MS); return G_SOURCE_REMOVE; }
 
 static void ad_done(GObject *src, GAsyncResult *res, gpointer gen) {
@@ -340,6 +345,15 @@ static void ad_on(int kind, guint32 ms) {
   ad.obj = g_dbus_connection_register_object(abus, AD_PATH, info[i]->interfaces[0], &AD_TABLE, NULL, NULL, NULL);
   g_dbus_connection_call(abus, BLUEZ, hci, ADVERTS, "RegisterAdvertisement", g_variant_new("(oa{sv})", AD_PATH, NULL), NULL,
                          G_DBUS_CALL_FLAGS_NONE, 20000, NULL, ad_done, GINT_TO_POINTER(ad.gen));
+}
+
+// iOS shows "Show Message Notifications" and "Sync Contacts" only while a paired device asks for ANCS, connected or
+// not: after a pairing and when the person looks for them, for as long as Tether does.
+static void ad_ask(void) {
+  if (!radio(NULL)) return;
+  ad_unhold();
+  ad.hold = after(HOLD_S * 1000, ad_over, NULL);
+  ad_on(AD_ASK, AD_FAST_MS);
 }
 
 // ---- the link: its notifications and the rest ----
@@ -390,7 +404,7 @@ static void link_off(void) {
   if (link_.ready) for (int i = 0; i < R_N; i++) if (link_.chr[i][0] && i != R_CP && i != R_CMD) call_later(link_.chr[i], GATT, "StopNotify", NULL);
   stop_timer(&link_.tick);
   stop_timer(&link_.soon);
-  if (ad.kind == AD_ASK) ad_off();
+  ad_idle();
   ble_phone_yield("");
   memset(&link_, 0, sizeof link_);
 }
@@ -441,7 +455,7 @@ static void link_try(void) {
   if (!link_.on) return;
   link_.ready = 1;
   stop_timer(&link_.tick);
-  if (ad.kind == AD_ASK) ad_off();
+  ad_idle();
   char *name = get_str(link_.path, DEVICE, "Alias");
   say("ancs.ready", "addr", link_.addr, "name", name, NULL);
   g_free(name);
@@ -449,6 +463,7 @@ static void link_try(void) {
   if (level >= 0) link_level(level);
 }
 
+static int link_waits(void) { return link_.on && !link_.ready; }
 static gboolean link_soon(gpointer d) { (void)d; link_.soon = 0; link_try(); return G_SOURCE_REMOVE; }
 static void link_poke(void) { if (link_.on && !link_.ready && !link_.soon) link_.soon = after(400, link_soon, NULL); }
 static gboolean link_tick(gpointer d) { // asks nothing of the radio; slower once it has been connected for a while
@@ -633,6 +648,7 @@ static gboolean bond_done(gpointer d) {
   g_free(mac);
   g_free(name);
   bond_off();
+  ad_ask(); // only now: never while it pairs
   return G_SOURCE_REMOVE;
 }
 
@@ -863,6 +879,8 @@ static void bond_ad(int ok) {
 static void bond_on(const char *key, int watch) {
   bond_off();
   link_off();
+  ad_unhold();
+  ad_idle();
   bond.on = 1;
   bond.watch = watch;
   bond.before = g_hash_table_new_full(g_str_hash, g_str_equal, g_free, NULL);
@@ -964,6 +982,7 @@ static gboolean command(gpointer data) {
   else if (!strcmp(cmd, "ancsFind")) find();
   else if (!strcmp(cmd, "ancsBond")) bond_on(jstr(c, "key", ""), jbool(c, "watch", 0));
   else if (!strcmp(cmd, "ancsBondStop")) bond_off();
+  else if (!strcmp(cmd, "ancsAsk")) { if (!bond.on) ad_ask(); }
   else if (!strcmp(cmd, "ancsStart")) { bond_off(); theirs = !link_on(c); }
   else if (!strcmp(cmd, "ancsStop")) { theirs = !link_.on; link_off(); }
   else if (!strcmp(cmd, "ancsWrite")) { theirs = !link_.on; link_write(c); }
@@ -978,6 +997,8 @@ static void bluez_gone(GDBusConnection *c, const char *name, gpointer data) { //
   (void)c; (void)name; (void)data;
   if (bond.on) bond_fail("radio");
   link_lost("Bluetooth is off");
+  ad_unhold();
+  ad_off();
 }
 
 static gpointer run(gpointer data) {

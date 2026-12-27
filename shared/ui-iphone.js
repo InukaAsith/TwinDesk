@@ -515,6 +515,7 @@
 
     // Notifications & Calls only: the iPhones paired here; none, or on request, the guide in its place.
     const list = el('div');
+    const su = setup();
     const pick = el('div', { class: 'im-page' }, [
       head(t('Notifications & Calls only (ANCS)'), t('Notifications, calls, what’s playing and the battery, over Bluetooth. Nothing to install on the iPhone.'), () => show('')),
       UI.card(t('iPhones near {computer}', { computer: here() }), [list,
@@ -522,7 +523,8 @@
         UI.row(UI.api.ancsBond ? t('Without the TwinDesk app') : t('Don’t see it?'), !UI.api.ancsBond ? t('It has to be paired over Bluetooth once.') : win ? t('Phone Link can make the pairing instead, once.') : t('Pair it from the iPhone’s own Bluetooth settings (experimental).'), [
           UI.api.ancsBond && !win ? UI.button(t('Pair'), () => connect('bluetooth', true, true), 'small') : null, UI.button(t('Show the guide'), () => show('guide'), 'small')].filter(Boolean))].filter(Boolean),
       { actions: [UI.button(t('Refresh'), scan, 'small')] }),
-    ]);
+      su ? su.el : null,
+    ].filter(Boolean));
     const guideBtns = el('div', { class: 'im-btns' }, [openBluetoothBtn('primary im-big'), UI.button(t('I’ve paired it'), () => { scan(); show('ancs'); }, 'im-big')].filter(Boolean));
     const guide = el('div', { class: 'im-page' }, [
       head(win ? t('Pair it with Phone Link') : t('Pair it over Bluetooth'),
@@ -544,7 +546,7 @@
     const views = { '': chooser, ancs: pick, guide, full };
     function show(id) {
       for (const [k, v] of Object.entries(views)) v.hidden = k !== id;
-      if (id === 'ancs') scan();
+      if (id === 'ancs') { scan(); if (su) su.check(); }
       const scroller = chooser.closest && chooser.closest('.page');
       for (let e = scroller; e; e = e.parentElement) if (e.scrollTop) e.scrollTop = 0;
     }
@@ -576,7 +578,47 @@
     };
   }
 
+  // Linux: what iOS wants to see before it offers its messages and contacts (linux/iphonebt.js). setup() -> a card.
+  let setupNow = null; // the last answer, for every card
+  const setups = new Set();
+  function setup() {
+    if (!UI.api.iphoneBt) return null;
+    const go = UI.button(t('Set up'), () => run('install'), 'primary');
+    const off = UI.button(t('Remove'), () => run('remove'), 'small');
+    const show = UI.button(t('Show the switches'), () => { UI.api.iphoneBt('ask'); asked = true; paint(); setTimeout(() => { asked = false; paint(); }, 180000); }, 'small');
+    const row = UI.row(t('Messages and contacts'), '', [off, show, go]);
+    let busy = false;
+    let asked = false;
+    const paint = () => {
+      const c = setupNow || { need: [] };
+      const need = c.need.length > 0;
+      go.hidden = !need; go.disabled = off.disabled = busy;
+      off.hidden = !c.installed;
+      show.hidden = need || !c.adapter;
+      row.setHint(busy ? t('Waiting for your password…')
+        : c.error ? t('It didn’t work: {why}', { why: c.error })
+        : !setupNow ? t('Checking…')
+        : !c.adapter ? t('Turn on Bluetooth first')
+        : need ? t('An iPhone gives these only to a hands-free. Set up makes this computer’s Bluetooth look like one to every device, and may restart Bluetooth. It asks for your password once. Do it before pairing; paired already, forget it on both and pair again.')
+        : asked ? t('On the iPhone, open Settings › Bluetooth › ⓘ beside this computer and turn on Show Message Notifications and Sync Contacts. They can take a few minutes to appear.')
+        : t('Ready. If Show Message Notifications isn’t in the iPhone’s Settings › Bluetooth › ⓘ, click Show the switches and look again.'));
+    };
+    async function run(op) {
+      if (busy) return;
+      busy = op !== 'check';
+      paint();
+      const r = await Promise.resolve(UI.api.iphoneBt(op)).catch(() => null);
+      busy = false;
+      setupNow = r || { need: [], adapter: '' };
+      for (const f of setups) f();
+    }
+    setups.add(paint);
+    paint();
+    return { el: UI.card(t('Linux setup'), [row]), check: () => run('check') };
+  }
+
   function settings() {
+    const su = setup();
     const s1 = slider();
     const SIG = [['notif', t('Notifications'), t('From every app on the iPhone')], ['call', t('Incoming calls'), t('With Answer and Decline')], ['media', t('Now playing'), t('What the iPhone plays, with its controls')], ['battery', t('Battery'), t('Its charge, in Status below')]];
     const sw = SIG.map(([k, label]) => UI.switch((v) => setAncs({ [k]: v }), { label }));
@@ -588,8 +630,9 @@
     const phone = UI.row(t('iPhone'), t('Disconnect stops it until you connect again. Unlink forgets this iPhone here.'), [forget, ln.off, ln.unlink]);
     const way = UI.card(t('Connection mode'), [s1.el]);
     const card = UI.card(t('iPhone ANCS options'), [...SIG.map(([, label, hint], i) => UI.row(label, hint, [sw[i].el || sw[i]])), talkRow, phone, status]);
+    if (su) su.check();
     return {
-      cards: [way, card],
+      cards: su ? [way, card, su.el] : [way, card],
       update(s) {
         const a = s.ancs || {};
         s1.update(s);

@@ -208,6 +208,12 @@ send('ancsBond', key=KEY, watch=False); want('ancs.bond', state='looking'); on_b
 on_bus(lambda: app.put('org.bluez.Device1', 'RSSI', dbus.Int16(-42)))
 want('ancs.bond', state='failed', why='declined'); soon(lambda: 'agent off' in log)
 
+case('its switches: asked for by hand, on the air until its time is over')
+send('ancsAsk'); soon(lambda: any(x[0] == 'advert' and list(x[1].get('SolicitUUIDs', [])) == [ANCS] for x in log))
+send('ancsStop'); time.sleep(.5); assert 'advert off' not in log, log
+send('ancsBond', key='', watch=True); want('ancs.bond', state='looking'); assert 'advert off' in log, 'never while it pairs'
+send('ancsBondStop'); soon(lambda: 'agent off' in log)
+
 case('the link: asks, the iPhone connects, notifications both ways, the link goes')
 send('ancsStart', addr='555555555555', notif=True, call=True, media=False, battery=True)
 soon(lambda: any(x[0] == 'advert' for x in log))
