@@ -1297,5 +1297,16 @@
   "Photo": "عکس",
   "Photos to {name}": "عکس‌ها به {name}",
   "Video": "ویدیو",
-  "Or flick it off any side of the screen": "یا آن را از هر سمت صفحه به بیرون پرتاب کنید"
+  "Or flick it off any side of the screen": "یا آن را از هر سمت صفحه به بیرون پرتاب کنید",
+  "Plugins": "افزونه‌ها",
+  "From the plugins on {name}. They run there.": "از افزونه‌های {name}. همان‌جا اجرا می‌شوند.",
+  "It couldn’t be opened. Try again.": "باز نشد. دوباره تلاش کنید.",
+  "It opens while this phone and {name} are on Wi-Fi.": "وقتی این گوشی و {name} روی Wi-Fi باشند باز می‌شود.",
+  "They open while this phone and {name} are on Wi-Fi.": "وقتی این گوشی و {name} روی Wi-Fi باشند باز می‌شوند.",
+  "Opening {name}…": "در حال باز کردن {name}…",
+  "The computer didn’t answer.": "کامپیوتر پاسخ نداد.",
+  "This plugin is off on {name}.": "این افزونه در {name} خاموش است.",
+  "This works while both devices are on Wi-Fi.": "این وقتی کار می‌کند که هر دو دستگاه روی Wi-Fi باشند.",
+  "{name} doesn’t allow this phone to use it.": "{name} به این گوشی اجازهٔ استفاده از آن را نمی‌دهد.",
+  "Try again": "تلاش مجدد"
 }

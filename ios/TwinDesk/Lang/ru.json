@@ -1297,5 +1297,16 @@
   "Open gallery": "Открыть галерею",
   "Or flick it off any side of the screen": "Или смахните за любой край экрана",
   "Photo": "Фото",
-  "Video": "Видео"
+  "Video": "Видео",
+  "Plugins": "Плагины",
+  "From the plugins on {name}. They run there.": "Из плагинов на {name}. Они работают там.",
+  "It couldn’t be opened. Try again.": "Не удалось открыть. Попробуйте ещё раз.",
+  "It opens while this phone and {name} are on Wi-Fi.": "Открывается, когда этот телефон и {name} подключены к Wi-Fi.",
+  "They open while this phone and {name} are on Wi-Fi.": "Открываются, когда этот телефон и {name} подключены к Wi-Fi.",
+  "Opening {name}…": "Открывается {name}…",
+  "The computer didn’t answer.": "Компьютер не ответил.",
+  "This plugin is off on {name}.": "Этот плагин выключен на {name}.",
+  "This works while both devices are on Wi-Fi.": "Это работает, когда оба устройства подключены к Wi-Fi.",
+  "{name} doesn’t allow this phone to use it.": "{name} не разрешает этому телефону его использовать.",
+  "Try again": "Повторить"
 }

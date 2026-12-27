@@ -1297,5 +1297,16 @@
   "Open gallery": "打开相册",
   "Or flick it off any side of the screen": "或把它甩出屏幕任意一侧",
   "Photo": "照片",
-  "Video": "视频"
+  "Video": "视频",
+  "Plugins": "插件",
+  "From the plugins on {name}. They run there.": "来自 {name} 上的插件，在那里运行。",
+  "It couldn’t be opened. Try again.": "无法打开，请重试。",
+  "It opens while this phone and {name} are on Wi-Fi.": "此手机和 {name} 都连接 Wi-Fi 时才能打开。",
+  "They open while this phone and {name} are on Wi-Fi.": "此手机和 {name} 都连接 Wi-Fi 时才能打开。",
+  "Opening {name}…": "正在打开 {name}…",
+  "The computer didn’t answer.": "电脑没有响应。",
+  "This plugin is off on {name}.": "此插件在 {name} 上已关闭。",
+  "This works while both devices are on Wi-Fi.": "两台设备都连接 Wi-Fi 时才能使用。",
+  "{name} doesn’t allow this phone to use it.": "{name} 不允许此手机使用它。",
+  "Try again": "重试"
 }

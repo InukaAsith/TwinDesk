@@ -717,7 +717,9 @@ function phone(S) {
       return { id, ...S.net().info(id), battery: Number.isFinite(b) ? b : null, charging: !!(i.charging || s.charging) };
     }),
     notifications: {
-      list: (dev) => { const id = notifs(dev); return (S.d.notifs.history || []).filter((x) => mine(x, id)).map((x) => ({ id: x.id, app: x.app, appName: x.appName, title: x.title, text: x.body, at: x.at, reply: !!x.reply, actions: (x.actions || []).map((a, i) => ({ i, label: typeof a === 'string' ? a : str(a && (a.title || a.label || a.t), 100) })) })); },
+      list: (dev) => { const id = notifs(dev); return (S.d.notifs.history || []).filter((x) => mine(x, id)).map((x) => ({ id: x.id, app: x.app, appName: x.appName, title: x.title, text: x.body, at: x.at, reply: !!x.reply, picture: !!x.pic, actions: (x.actions || []).map((a, i) => ({ i, label: typeof a === 'string' ? a : str(a && (a.title || a.label || a.t), 100) })) })); },
+      // The picture it came with (a photo in a chat, a video's), a data URL or ''. Only when asked: they are large.
+      picture: (nid, dev) => { const id = notifs(dev), x = (S.d.notifs.history || []).find((y) => y.id === nid && mine(y, id)); return (x && x.pic) || ''; },
       reply: (nid, text, dev) => { item(notifs(dev), nid); return S.call('notifReply', { id: String(nid), text: str(text, 2000) }); },
       act: (nid, i, dev) => { item(notifs(dev), nid); return S.d.notifs.act(nid, Number(i)); },
       dismiss: (nid, dev) => { item(notifs(dev), nid); return S.d.notifs.dismiss(nid); },
