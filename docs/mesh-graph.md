@@ -117,7 +117,11 @@ Which of a receiver's speakers play an edge, and how loud on each, is that recei
 answers with `audio.outs`. Keep speakers in sync (`audio.route {sync: 200}`) holds every receiver's
 network delay plus jitter buffer to 200 ms, so the same room no longer echoes. The capture leaves
 TwinDesk's own playback out on every platform (the Mac's helper, Windows' process loopback, Linux's
-capture sink), so a device that both sends and plays never sends back what it plays.
+capture sink), so a device that both sends and plays never sends back what it plays. One headset connected to
+both devices (#764) is the other duplicate: the source already reaches it directly, so forwarding
+the same sound through the other device to that headset is skipped (`shared/sound-route.js`
+`duplicateSend`/`duplicateRecv`, by the headset's name on each side; Mute while sending keeps the
+forwarded copy, as picked).
 
 ## On the wire
 

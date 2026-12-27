@@ -137,4 +137,24 @@ assert.deepStrictEqual(where, [lb.CAP, 'alsa_output.speakers', null, null, null]
 const { normBuffer } = require('../sound-route.js');
 assert.deepStrictEqual([0, 100, 250, 99, '100', undefined].map(normBuffer), [0, 100, 250, 0, 0, 0]);
 
+// ---- one headset on both devices (#764): the direct path wins, no forwarding to it again ----
+// Our default output is the headset; the phone would play our sound on the same headset.
+const H = end('H', 'phone');
+H.r.setOwn([{ id: 'bt', name: 'Headphones (WH-1000XM5)', def: true }, { id: 'spk', name: 'Speakers' }]);
+H.r.onOuts({ outs: [{ id: 'a2dp', name: 'WH-1000XM5', def: true }, { id: 'phone', name: 'Speaker' }], route: [{ id: 'a2dp', vol: 1 }] });
+assert.strictEqual(H.r.duplicateSend(), true, 'our sound already reaches the headset directly');
+assert.strictEqual(H.r.duplicateRecv(), true, 'the phone’s sound already reaches the headset directly');
+H.cfg.muteLocal = true;
+assert.strictEqual(H.r.duplicateSend(), false, 'muted here while sending: forwarding is the path the user picked');
+H.cfg.muteLocal = false;
+// The phone routes our sound to its own speaker instead: no duplicate, send as before.
+H.r.onOuts({ outs: [{ id: 'a2dp', name: 'WH-1000XM5', def: true }, { id: 'phone', name: 'Speaker' }], route: [{ id: 'phone', vol: 1 }] });
+assert.strictEqual(H.r.duplicateSend(), false, 'a different output on the receiver still gets our sound');
+// Same model of built-in speakers on two computers is not one shared headset.
+const S = end('S', 'mac');
+S.r.setOwn([{ id: 'spk', name: 'MacBook Pro Speakers', def: true }]);
+S.r.onOuts({ outs: [{ id: 'spk', name: 'MacBook Pro Speakers', def: true }], route: [{ id: 'spk', vol: 1 }] });
+assert.strictEqual(S.r.duplicateSend(), false, 'built-in speakers with the same name stay separate');
+assert.strictEqual(S.r.duplicateRecv(), false);
+
 console.log('sound-route: all passed');
