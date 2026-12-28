@@ -288,6 +288,7 @@ extension DenseCard where Actions == EmptyView {
 // One row of a dense card: an icon, a name, a line under it, what's on the right.
 struct DenseRow<Trailing: View>: View {
     var symbol: String? = nil
+    var color: Color? = nil // the symbol as a feature's icon, in colour
     let title: String
     var hint: String = ""
     var hintColor: Color = .secondary
@@ -298,7 +299,8 @@ struct DenseRow<Trailing: View>: View {
         VStack(spacing: 0) {
             if divider { Divider().overlay(TDColor.line) }
             HStack(spacing: 12) {
-                if let s = symbol {
+                if let s = symbol, let c = color { FeatureIcon(symbol: s, color: c, size: 32) }
+                else if let s = symbol {
                     Image(systemName: s).font(.system(size: 17, weight: .medium)).foregroundStyle(TDColor.text.opacity(0.85))
                         .frame(width: 30)
                 }
@@ -475,6 +477,8 @@ struct FeatureIcon: View {
         "play.fill": "play", "pause.fill": "pause", "forward.fill": "next", "music.note": "media", "gearshape.fill": "general", "info": "about",
         "mic.fill": "mic", "hand.point.up.left.fill": "cursor", "dot.radiowaves.forward": "air", "play.rectangle.on.rectangle.fill": "present",
         "lock.fill": "lock", "lock.open.fill": "lock", "moon.zzz.fill": "sleep", "moon.fill": "dnd", "clock.arrow.circlepath": "history",
+        "hand.draw.fill": "flick", "iphone": "phone", "iphone.gen2": "phone", "ipad": "phone", "desktopcomputer": "display", "laptopcomputer": "display",
+        "server.rack": "display", "appletv": "remote", "checkmark.shield": "shield", "info.circle": "about", "dot.radiowaves.left.and.right": "bluetooth", "wifi": "link", "qrcode.viewfinder": "qr",
     ]
 }
 

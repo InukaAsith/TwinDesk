@@ -117,7 +117,7 @@ final class FlickIn: Feature {
         DispatchQueue.main.async { self.told(m) }
         return true
     }
-    override func onClosed() { DispatchQueue.main.async { if FlickShow.shared.incoming { FlickShow.shared.clear() } } }
+    override func onClosed() { DispatchQueue.main.async { FlickPile.shared.linkGone(self.core); if FlickShow.shared.incoming { FlickShow.shared.clear() } } }
 
     private func told(_ m: JSON) {
         let show = FlickShow.shared, what = m.str("do", max: 8), from = m.str("id", max: 64)

@@ -12,6 +12,21 @@ Everyone who sent code, reported a problem or tested is thanked under their vers
 ## Unreleased
 
 ## Released
+## 3.6.1
+
+- **Dragging in Flick is easy** (Android and iPhone): hold a photo or a file, or pull it sideways, and it comes along with your finger. Holding no
+  longer selects: only the Select button starts choosing.
+- **iPhone and iPad:** files dragged in from another app can leave at every side and corner of the screen on every page, not only on Flick's.
+- **iPhone:** Flick no longer gets stuck when the computer disconnects while you hold a file.
+- **Home with nothing connected has the coloured icons** on the computers and the iPhone and iPad, as on Android.
+- **Flick has its own coloured icon** in the Android and iPhone apps.
+- **Text backup** keeps every message that shares its time with another (#810 by [@r1shabhsharma05](https://github.com/r1shabhsharma05)).
+- **One-time codes** written after a hyphen, like OTP-482913, are read (#812 by [@r1shabhsharma05](https://github.com/r1shabhsharma05)).
+- **AirPlay's remote control** takes only the sender's own answer, and a cut-short one no longer causes an error
+  (#814 by [@r1shabhsharma05](https://github.com/r1shabhsharma05)).
+- **The phone's internet on the computer:** turned off while it was still starting, the system proxy is put back
+  (#816 by [@r1shabhsharma05](https://github.com/r1shabhsharma05)).
+
 ## 3.6.0
 
 - **Play the computer's games on the phone** (#776, Android and iPhone): On-screen gamepad, on the page for the computer's screen, puts your
@@ -27,7 +42,7 @@ Everyone who sent code, reported a problem or tested is thanked under their vers
   Shortcuts and Back Tap.
 - **Tray icon:** the logo in colour or plain (General › Appearance), with a menu for each kind of device connected.
 - **Flick's page is like your phone's own Photos and Files** (Android and iPhone): days, albums, search and pinch to zoom, and a Files tab on
-  iPhone too. A tap opens, a quick pull sideways takes it, and holding chooses.
+  iPhone too. A tap opens, a quick pull sideways takes it, and Select chooses.
 - **A shelf and a Send button in Flick:** what you choose waits on a shelf at the bottom. Drag it off the screen, or press Send and it flies off by itself.
 - **Flick from phone to phone,** with the same animation on both, while they're connected.
 - **Flick in TwinDesk Web:** choose files, put them on the shelf and send them to the computer, with the animation on both.

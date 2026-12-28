@@ -1,7 +1,8 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
-// The Flick page: Photos and Files, as Apple's own do it. A tap opens, up and down scrolls, a quick sideways drag lifts one, a hold
-// chooses it (and those swept over after it), two fingers make the photos larger or smaller. The chosen wait on the shelf at the
-// bottom, from both tabs, the gallery and Apple's file browser: drag them off any side of the screen, or Send does it.
+// The Flick page: Photos and Files, as Apple's own do it. A tap opens, up and down scrolls, a sideways drag or a hold lifts one,
+// two fingers make the photos larger or smaller. Select, and only it, starts choosing: a tap or a sideways sweep then.
+// The chosen wait on the shelf at the bottom, from both tabs, the gallery and Apple's file browser: drag them off any side of the
+// screen, or Send does it.
 import Photos
 import PhotosUI
 import QuickLook
@@ -417,6 +418,7 @@ struct FlickGrid: UIViewRepresentable {
         private let shelf = FlickShelf.shared
         private var hand = Flick.Hand()
         private var lifted: [FlickItem] = []
+        private var still: CGPoint? // lifted there by a hold, and not moved since
         private var sweep: (from: Int, was: [FlickItem], last: Int)?
         private var link: CADisplayLink?
         private var finger = CGPoint.zero // on the view's own frame, while sweeping
@@ -535,23 +537,24 @@ struct FlickGrid: UIViewRepresentable {
             case .began:
                 guard lifted.isEmpty, sweep == nil, let at = v.indexPathForItem(at: g.location(in: v)) else { return }
                 let x = item(at)
-                // A hold chooses it, as ever, and those the finger goes on to; so does a sweep while choosing. One already chosen: all lifted.
-                if !shelf.has(x), g !== side || shelf.selecting {
+                // Choosing (Select), a sideways sweep chooses. Anything else lifts it, with all the chosen; a hold never chooses.
+                if !shelf.has(x), g === side, shelf.selecting {
                     sweep = (of.source.index(at), shelf.items, -1)
-                    shelf.selecting = true
-                    if g !== side { UIImpactFeedbackGenerator(style: .medium).impactOccurred() }
                     swept(g)
                     return
                 }
+                still = g === side ? nil : p
                 lift(x, p)
             case .changed:
                 if sweep != nil { swept(g); return }
                 guard !lifted.isEmpty else { return }
+                if let s = still { if hypot(p.x - s.x, p.y - s.y) > 10 { still = nil } else { return } }
                 hand.add(p)
                 FlickPile.shared.move(of.core, p)
             case .ended:
                 if sweep != nil { endSweep(); return }
                 guard !lifted.isEmpty else { return }
+                if still != nil { FlickPile.shared.down(of.core); settle(0.21); return } // held and let go: put back, at a side of the screen too
                 let l = lifted, sent = FlickPile.shared.letGo(of.core, p, hand.speed())
                 if sent { Flick.send(of.core, l); shelf.clear() }
                 settle(sent ? 0 : 0.21)

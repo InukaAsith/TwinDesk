@@ -1,7 +1,7 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
 // The Flick page: Files and Photos, as a phone's own do it, and as the iPhone app's (ios/TwinDesk/UI/FlickPage.swift). A tap opens,
-// up and down scrolls, a quick sideways drag lifts one, a hold chooses it (and those swept over after it), two fingers make the
-// photos larger or smaller. The chosen wait on the shelf at the bottom, from both tabs and the system's pickers: drag them off any
+// up and down scrolls, a sideways drag or a hold lifts one, two fingers make the photos larger or smaller. Select, and only it,
+// starts choosing: a tap or a sideways sweep then. The chosen wait on the shelf at the bottom, from both tabs and the system's pickers: drag them off any
 // side of the screen, or Send does it (Flick.kt).
 //   Nothing here runs or stays while the page isn't open: the list is read when it opens, the small pictures go with it.
 package com.twindesk.android
@@ -228,6 +228,7 @@ internal fun ColumnScope.FlickBody(core: Core) {
     }
     fun let(speed: VelocityTracker) {
         val p = Flick.pile ?: return
+        if (!Flick.linked(core)) { Flick.takeBack(core); p.back = true; return } // the computer went meanwhile: nothing left
         val v = speed.calculateVelocity()
         val h = Flick.hold?.takeIf { it.went == 0L }
         val off = Flick.off(p.at.x, p.at.y, v.x, v.y, Flick.screen.width.toFloat(), Flick.screen.height.toFloat(), dens) ?: h?.let { Flick.Off(it.side, it.at) }
@@ -237,20 +238,23 @@ internal fun ColumnScope.FlickBody(core: Core) {
         Flick.post(core, p.entries)
         stop()
     }
-    // The pile goes with the finger until it's let go.
-    suspend fun AwaitPointerEventScope.carry(id: PointerId, origin: () -> Offset) {
+    // The pile goes with the finger until it's let go. still: lifted there by a hold; let go before it moved, it's put back, at a
+    // side of the screen too.
+    suspend fun AwaitPointerEventScope.carry(id: PointerId, origin: () -> Offset, still: Offset? = null) {
         val speed = VelocityTracker()
+        var moved = still == null
         var done = false
         try {
             while (true) {
                 val c = awaitPointerEvent(PointerEventPass.Initial).changes.let { all -> all.forEach { it.consume() }; all.firstOrNull { it.id == id } } ?: break
                 val o = origin() + c.position
                 speed.addPosition(c.uptimeMillis, o)
-                Flick.pile?.let { it.at = o; if (c.pressed) Flick.near(core, it, dens) }
+                if (still != null && (o - still).getDistance() > viewConfiguration.touchSlop) moved = true
+                if (moved) Flick.pile?.let { it.at = o; if (c.pressed) Flick.near(core, it, dens) }
                 if (!c.pressed) { done = true; break }
             }
         } finally { // taken away by the system, or the page went: nothing is sent
-            if (done) let(speed) else Flick.pile?.let { Flick.takeBack(core); it.back = true }
+            if (done && moved) let(speed) else Flick.pile?.let { Flick.takeBack(core); it.back = true }
         }
     }
     val touch = Modifier.pointerInput(tab) {
@@ -259,10 +263,10 @@ internal fun ColumnScope.FlickBody(core: Core) {
             if (Flick.pile != null) return@awaitEachGesture
             val i = at(down.position)
             val e0 = i?.let(::entry)
-            // Two fingers: larger or smaller. Sideways: lifted (or swept over, choosing). Up or down: the list's own. Held still: chosen.
+            // Two fingers: larger or smaller. Sideways: lifted (or swept over, choosing). Held: lifted. Up or down: the list's own.
             var o = down.position
             val slop = viewConfiguration.touchSlop
-            val how = withTimeoutOrNull(HOLD) {
+            suspend fun AwaitPointerEventScope.way(): String {
                 var r = ""
                 while (true) {
                     val ev = awaitPointerEvent(PointerEventPass.Initial).changes
@@ -274,8 +278,10 @@ internal fun ColumnScope.FlickBody(core: Core) {
                     if (abs(d.y) > slop && abs(d.y) >= abs(d.x)) break
                     if (abs(d.x) > slop * 0.8f && abs(d.x) > abs(d.y)) { if (e0 != null) { c.consume(); r = "side" }; break }
                 }
-                r
-            } ?: "held"
+                return r
+            }
+            // While the phone was busy, moves may be waiting behind the timer: they are looked at first.
+            val how = withTimeoutOrNull(HOLD) { way() } ?: withTimeoutOrNull(40L) { way() } ?: "held"
             if (how == "two") {
                 if (tab != "photos" || shape != "grid") return@awaitEachGesture
                 var from = 0f
@@ -293,9 +299,9 @@ internal fun ColumnScope.FlickBody(core: Core) {
                 return@awaitEachGesture
             }
             if (how == "" || e0 == null) return@awaitEachGesture
-            if (e0 !in shelf && (how == "held" || selecting)) {
+            if (e0 !in shelf && selecting && how == "side") {
                 val was = shelf.toList()
-                shelf.add(e0); selecting = true
+                shelf.add(e0)
                 haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                 var last = i
                 while (true) {
@@ -317,7 +323,7 @@ internal fun ColumnScope.FlickBody(core: Core) {
             // The one under the finger on top.
             val seen = rects().mapNotNull { (k, r) -> entry(k)?.let { it.uri to pic(r) } }.toMap()
             lift(if (e0 in shelf) shelf.filter { it != e0 } + e0 else listOf(e0), { seen[it] ?: spots[it] }, root() + o)
-            carry(down.id, ::root)
+            carry(down.id, ::root, if (how == "held") root() + o else null)
         }
     }
     Box(Modifier.fillMaxWidth().weight(1f).clip(RoundedCornerShape(topStart = 18.dp, topEnd = 18.dp)).onGloballyPositioned { place = it }.then(touch)) {

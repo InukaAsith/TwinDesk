@@ -367,7 +367,7 @@ The IPA is unsigned: AltStore, SideStore or another signing tool signs it with y
 Pull a photo or a file off the edge of one screen, and watch it come in on the other. It works between
 computers, phones and [TwinDesk Web](#twindesk-web), and from phone to phone.
 
-- **On the phone,** the Flick page is like your own Photos and Files. A quick pull sideways takes a file, a tap opens it, and holding chooses several.
+- **On the phone,** the Flick page is like your own Photos and Files. Pull a file sideways or hold it to take it, tap to open it, and press Select to choose several.
 - **A shelf and a Send button:** what you choose waits at the bottom. Drag it all off together, or press Send and it flies off by itself.
 - **On the computer,** drag a file over the screen's edge, and it goes on under the pointer on the next screen.
 - **Your choice:** turn off the animation, or flicking to a device. More animations are in the [plugin store](#plugins).

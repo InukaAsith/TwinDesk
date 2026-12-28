@@ -182,7 +182,6 @@ struct RootView: View {
     @StateObject private var ui = AppUI.shared
     @Environment(\.horizontalSizeClass) private var width
     @State private var dropping = false
-    @State private var area = CGRect.zero // in the window
     @AppStorage(Accent.key) private var accent = ""
 
     var body: some View {
@@ -191,8 +190,7 @@ struct RootView: View {
             .id(accent)
             .environmentObject(ui)
             .tint(TDColor.accent)
-            .background(GeometryReader { g in Color.clear.onAppear { area = g.frame(in: .global) }.onChange(of: g.frame(in: .global)) { area = $0 } })
-            .onDrop(of: [.fileURL, .item], delegate: FlickDrop(core: core, area: area, over: $dropping)) // dropped, or flicked off a side
+            .background(FlickDrop(core: core, over: $dropping).allowsHitTesting(false).accessibilityHidden(true)) // dropped, or flicked off a side
             .overlay { if dropping { DropOverlay(name: core.host?.name ?? (core.peer.connected ? core.peer.peerName : nil), connected: core.flicks) } }
             .overlay { FlickHand() } // photos held on Flick
             .background(shortcuts)
