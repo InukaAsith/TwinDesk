@@ -12,6 +12,7 @@ const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
 const P = require('./protocol.js');
+const { capName } = require('./received.js');
 
 const T = P.T;
 const PHOTOS = 24, FILES = 24, SHARED = 12;
@@ -23,8 +24,7 @@ const OLD_MS = 24 * 3600000;
 function safeName(name) {
   let s = String(name || '').split(/[\\/]/).pop().replace(/[\u0000-\u001f\u007f<>:"|?*\u202a-\u202e\u2066-\u2069]/g, '_').replace(/[. ]+$/, '').replace(/^\.+/, '');
   if (/^(con|prn|aux|nul|com\d|lpt\d)(\.|$)/i.test(s)) s = '_' + s;
-  if (s.length > 120) { const e = path.extname(s).slice(0, 12); s = s.slice(0, 120 - e.length) + e; }
-  return s || 'file';
+  return capName(s, 120) || 'file';
 }
 
 // Folders of runs that ended without cleaning up.

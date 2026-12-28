@@ -27,6 +27,7 @@ function req(url, { method = 'GET', body = null, headers = {} } = {}) {
   assert.strictEqual(safeName('CON.txt'), '_CON.txt');
   assert.strictEqual(safeName('a\u202eb.txt'), 'ab.txt');
   assert.strictEqual(safeName(''), 'file');
+  assert.ok(Buffer.byteLength(safeName('\u{1F600}'.repeat(100) + '.png')) <= 200 && safeName('\u{1F600}'.repeat(100) + '.png').endsWith('.png'), 'capped in bytes, extension kept');
   assert.strictEqual(human(0), '0 B');
   assert.strictEqual(human(1023), '1023 B');
   assert.strictEqual(human(1024), '1.0 KB');
