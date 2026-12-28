@@ -61,4 +61,18 @@ long();
 n.gone(LONG, DEV);
 assert.strictEqual(n.history.length, 0, 'gone on the phone');
 
+// The phone went away: a button, a Reply and a dismiss reach nobody and say so, and the
+// notification stays in the list instead of looking answered or cleared.
+const away = n.remember({ id: KEY, app: 'com.whatsapp', title: 'Away', reply: true, actions: ['Mark as read'] },
+  { from: 'PHONE1', origin: 'PHONE1', on: 'Phone 1', direct: true });
+n.bus.connectedIds = () => [];
+assert.strictEqual(n.act(away.id, 0), false, 'a button click with the phone away is not done');
+assert.strictEqual(n.reply(away.id, 'hi'), false, 'a reply with the phone away is not sent');
+assert.strictEqual(n.dismiss(away.id), false, 'a dismiss with the phone away clears nothing');
+assert.strictEqual(n.sent.length, 0, 'nothing was sent');
+assert.deepStrictEqual(n.history.map((h) => h.title), ['Away'], 'still in the list');
+n.bus.connectedIds = () => ['PHONE1'];
+assert.strictEqual(n.act(away.id, 0), true, 'back again: the button goes');
+assert.deepStrictEqual(n.sent.pop(), ['PHONE1', { t: 'notif.act', id: KEY, i: 0 }]);
+
 console.log('notif-mesh-id: ok');
