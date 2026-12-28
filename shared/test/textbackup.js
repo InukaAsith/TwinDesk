@@ -7,8 +7,10 @@
 const assert = require('assert');
 const { collect, fileOf, PAGE } = require('../textbackup.js');
 
-// A phone with two conversations: one of 450 messages (three pages), one of 2.
-const msgs = { 7: Array.from({ length: 450 }, (_, i) => ({ id: 'm' + i, body: 'hi ' + i, at: 1000 + i, out: i % 2 === 0 })), 9: [{ id: 'x', body: 'yo', at: 50 }, { id: 'y', body: 'ok', at: 60, out: true }] };
+// A phone with two conversations: one of 450 messages (three pages), one of 2. Three messages share
+// each time (an MMS's time is whole seconds, a restored thread's can repeat), so a page ends in the
+// middle of one time: paging by that time alone would drop the rest of it from the backup.
+const msgs = { 7: Array.from({ length: 450 }, (_, i) => ({ id: 'm' + i, body: 'hi ' + i, at: 1000 + Math.floor(i / 3), out: i % 2 === 0 })), 9: [{ id: 'x', body: 'yo', at: 50 }, { id: 'y', body: 'ok', at: 60, out: true }] };
 const asked = [];
 const request = async (m, type, match) => {
   asked.push(m);
