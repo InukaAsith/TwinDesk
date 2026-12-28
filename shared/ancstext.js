@@ -37,6 +37,9 @@ function time(v) {
   const m = /^(\d{4})(\d\d)(\d\d)T(\d\d)(\d\d)(\d\d)(?:(Z)|([+-])(\d\d)(\d\d))?$/.exec(String(v || '').trim());
   if (!m) return 0;
   const p = [+m[1], m[2] - 1, +m[3], +m[4], +m[5], +m[6]];
+  const leap = p[0] % 4 === 0 && (p[0] % 100 !== 0 || p[0] % 400 === 0);
+  if (p[1] > 11 || p[2] < 1 || p[2] > [31, leap ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][p[1]] || p[3] > 23 || p[4] > 59 || p[5] > 59) return 0;
+  if (m[8] && (+m[9] > 14 || +m[10] > 59)) return 0;
   if (!m[7] && !m[8]) return new Date(...p).getTime();
   return Date.UTC(...p) - (m[8] ? (m[8] === '-' ? -1 : 1) * (+m[9] * 60 + +m[10]) * 60000 : 0);
 }
