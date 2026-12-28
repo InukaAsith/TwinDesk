@@ -12,6 +12,7 @@ import SwiftUI
 
 final class WebHost: NSObject, WKScriptMessageHandler, WKNavigationDelegate, WKUIDelegate {
     let page: String
+    let over: Bool
     let view: WKWebView
     private weak var core: Core?
     private var ready = false
@@ -34,6 +35,7 @@ final class WebHost: NSObject, WKScriptMessageHandler, WKNavigationDelegate, WKU
         event: (name) => post({ k: 'event', name: String(name) }),
         setPad: (id, code) => post({ k: 'setPad', id: String(id), code: String(code) }),
         setLayout: (json) => post({ k: 'setLayout', s: String(json) }),
+        setOpacity: (v) => post({ k: 'setOpacity', v: Number(v) }),
         pad: (b, lx, ly, rx, ry, lt, rt) => post({ k: 'pad', b, lx, ly, rx, ry, lt, rt }),
         motion: (on) => post({ k: 'motion', on: !!on }),
       };
@@ -43,7 +45,9 @@ final class WebHost: NSObject, WKScriptMessageHandler, WKNavigationDelegate, WKU
     """
 
     // dir: "web" (the Android app's pages) or "WebIOS" (this app's own: the camera).
-    init(_ page: String, core: Core, dir: String = "web") {
+    // over: shown over the computer's screen (the viewer's On-screen gamepad): see-through (TD.over).
+    init(_ page: String, core: Core, dir: String = "web", over: Bool = false) {
+        self.over = over
         self.page = page
         self.core = core
         let cfg = WKWebViewConfiguration()
@@ -52,14 +56,15 @@ final class WebHost: NSObject, WKScriptMessageHandler, WKNavigationDelegate, WKU
         cfg.allowsPictureInPictureMediaPlayback = false
         let uc = WKUserContentController()
         uc.addUserScript(WKUserScript(source: Self.shim, injectionTime: .atDocumentStart, forMainFrameOnly: true))
+        if over { uc.addUserScript(WKUserScript(source: "window.TD.over = () => true;", injectionTime: .atDocumentStart, forMainFrameOnly: true)) }
         uc.addUserScript(WKUserScript(source: I18n.shared.webScript, injectionTime: .atDocumentStart, forMainFrameOnly: true))
         cfg.userContentController = uc
         view = WKWebView(frame: CGRect(x: 0, y: 0, width: 10, height: 10), configuration: cfg)
         super.init()
         uc.add(WeakHandler(self), name: "td")
         view.isOpaque = false
-        view.backgroundColor = .black
-        view.scrollView.backgroundColor = .black
+        view.backgroundColor = over ? .clear : .black
+        view.scrollView.backgroundColor = over ? .clear : .black
         view.scrollView.isScrollEnabled = false
         view.scrollView.bounces = false
         view.scrollView.contentInsetAdjustmentBehavior = .never
@@ -130,6 +135,7 @@ final class WebHost: NSObject, WKScriptMessageHandler, WKNavigationDelegate, WKU
         case "event": onEvent((o["name"] as? String) ?? "", nil)
         case "setPad": core.remote.setPad((o["id"] as? String) ?? "", (o["code"] as? String) ?? "")
         case "setLayout": core.remote.setLayout((o["s"] as? String) ?? "")
+        case "setOpacity": core.remote.setOverOpacity((o["v"] as? NSNumber)?.intValue ?? 50)
         case "pad":
             let n = { (key: String) in (o[key] as? NSNumber)?.doubleValue ?? 0 }
             core.remote.pad(b: Int(n("b")), lx: n("lx"), ly: n("ly"), rx: n("rx"), ry: n("ry"), lt: n("lt"), rt: n("rt"))
@@ -184,7 +190,7 @@ struct WebPageView: UIViewRepresentable {
     let host: WebHost
     func makeUIView(context: Context) -> UIView {
         let box = UIView()
-        box.backgroundColor = .black
+        box.backgroundColor = host.over ? .clear : .black
         host.view.removeFromSuperview()
         host.view.alpha = 1
         host.view.isUserInteractionEnabled = true

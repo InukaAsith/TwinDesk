@@ -2,6 +2,7 @@
 window.TwinDeskWeb = { lang: 'fa', messages: {
   "Another device uses {name}’s apps now.": "دستگاه دیگری اکنون از برنامه‌های {name} استفاده می‌کند.",
   "No tiles on this page yet.": "هنوز کاشی‌ای در این صفحه نیست.",
+  "Opacity": "میزان ماتی",
   "Open {name}’s apps here, each in a window of its own.": "برنامه‌های {name} را اینجا باز کنید، هرکدام در پنجره‌ای جداگانه.",
   "Opening apps": "باز کردن برنامه‌ها",
   "Opening apps is turned off for this device on {name}.": "باز کردن برنامه‌ها برای این دستگاه روی {name} خاموش است.",

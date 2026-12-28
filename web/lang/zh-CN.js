@@ -2,6 +2,7 @@
 window.TwinDeskWeb = { lang: 'zh-CN', messages: {
   "Another device uses {name}’s apps now.": "另一台设备正在使用 {name} 的应用。",
   "No tiles on this page yet.": "此页面还没有磁贴。",
+  "Opacity": "不透明度",
   "Open {name}’s apps here, each in a window of its own.": "在此打开 {name} 的应用，每个应用都有自己的窗口。",
   "Opening apps": "打开应用",
   "Opening apps is turned off for this device on {name}.": "{name} 已关闭此设备打开应用的权限。",

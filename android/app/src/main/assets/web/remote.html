@@ -10,6 +10,7 @@
 <body>
   <header id="top">
     <span id="name" data-i18n>Remote</span>
+    <button id="b-bar" class="game-only" aria-label="Hide">⌃</button>
     <button id="b-rotate" class="pad-only" aria-label="Rotate" data-i18n>Rotate</button>
     <button id="b-kbd" class="kbd-only" aria-label="Keyboard" data-i18n>Keyboard</button>
     <button id="b-look" class="game-only" aria-label="Controller">PS</button>
@@ -81,7 +82,9 @@
   <!-- Editing the gamepad (Edit): drag a control to move it; tap one to size it, hide it, rename it or
        set its key; add buttons of your own. Saved as you go (Remote.kt's layout). -->
   <div id="edit-top" class="game-only" hidden>
+    <button id="edit-fold" aria-label="Hide">⌃</button>
     <span data-i18n>Drag to move · tap to change</span>
+    <label id="edit-over"><span data-i18n>Opacity</span> <input id="edit-opacity" type="range" min="10" max="100" step="5"></label>
     <button id="edit-add">+ <span data-i18n>Button</span></button>
     <button id="edit-reset" data-i18n>Reset</button>
     <button id="edit-done" data-i18n>Done</button>

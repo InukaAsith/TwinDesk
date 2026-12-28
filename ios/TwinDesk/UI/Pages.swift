@@ -63,6 +63,21 @@ struct ReceiveScreenView: View {
                     ToggleRow(symbol: "film.fill", color: Color(red: 0.69, green: 0.32, blue: 0.87), title: tr("Smooth"), detail: tr("Smoother playback with about one frame of added delay"), on: opt("screen.smooth", false))
                 }
                 .glassCard()
+                VStack(alignment: .leading, spacing: 12) {
+                    CardHeader(symbol: "gamecontroller.fill", color: Page.remote.color, title: tr("Gamepad"))
+                    ToggleRow(title: tr("On-screen gamepad"), detail: tr("Your Remote gamepad, with its layout and keys, over the computer’s screen"),
+                              on: Binding(get: { _ = core.tick; return core.remote.overScreen }, set: { core.remote.setOverScreen($0) }))
+                    if core.remote.overScreen {
+                        Divider()
+                        HStack {
+                            Text(tr("Opacity"))
+                            Slider(value: Binding<Double>(get: { _ = core.tick; return Double(core.remote.overOpacity) }, set: { core.remote.setOverOpacity(Int($0)) }), in: 10...100, step: 5)
+                                .accessibilityLabel(tr("Opacity"))
+                            Text(verbatim: "\(core.remote.overOpacity)%").font(.caption).foregroundStyle(.secondary).monospacedDigit()
+                        }
+                    }
+                }
+                .glassCard()
             } right: {
                 VStack(alignment: .leading, spacing: 10) {
                     CardHeader(symbol: "keyboard", color: Color(white: 0.45), title: tr("Keyboard and mouse"))
@@ -107,11 +122,14 @@ struct ViewerScreen: View {
     // now) and Screenshot (the picture, into Photos).
     @AppStorage("viewer.autoRotate") private var autoRotate = true
     @State private var note: String?
+    // The On-screen gamepad (Receive screen's switch): the Remote's page over the picture, made only while it shows.
+    @State private var pad: WebHost?
 
     var body: some View {
         ZStack(alignment: .top) {
             Color.black.ignoresSafeArea()
             if let h = host { WebPageView(host: h).ignoresSafeArea() }
+            if let p = pad { WebPageView(host: p).ignoresSafeArea() }
             if let n = note {
                 Text(n).font(.subheadline).foregroundStyle(.white).padding(.horizontal, 14).padding(.vertical, 8)
                     .background(.black.opacity(0.7), in: Capsule()).padding(.top, 80).transition(.opacity)
@@ -130,17 +148,44 @@ struct ViewerScreen: View {
             host = h
             core.screen.attach(h)
             if !autoRotate { Orientation.lockAsNow() }
+            if core.remote.overScreen { showPad(true) }
             autoHide()
         }
         .onDisappear {
+            let turned = pad != nil
+            if let p = pad { core.remote.detach(p); p.destroy() }
+            pad = nil
             if let h = host { core.screen.detach(h); h.destroy() }
             host = nil
-            if !autoRotate { Orientation.free() }
+            if turned || !autoRotate { Orientation.free() }
         }
         .onChange(of: core.tick) { _ in
             if core.screen.sharing { seenOn = true }
             else if seenOn && core.screen.autoOpened && core.screen.state != nil { close() }
             if !core.connected { close() }
+        }
+    }
+
+    // The gamepad is held sideways; without it the screen turns as Auto-rotate says.
+    private func showPad(_ on: Bool) {
+        if on {
+            guard pad == nil else { return }
+            let p = WebHost("remote.html", core: core, over: true)
+            p.onEvent = { ev, _ in
+                switch ev {
+                case "close": showPad(false)
+                case "padReset": core.remote.resetPad()
+                default: break
+                }
+            }
+            pad = p
+            core.remote.attach(p, mode: "gamepad")
+            Orientation.landscape()
+        } else if let p = pad {
+            core.remote.detach(p)
+            p.destroy()
+            pad = nil
+            if autoRotate { Orientation.free() } else { Orientation.lockAsNow() }
         }
     }
 
@@ -162,9 +207,12 @@ struct ViewerScreen: View {
                     s.setOpt("screen.touchpad", !s.touchpad)
                 }
                 barButton(tr("Keyboard"), icon: "keyboard", selected: keyboard) { keyboard.toggle() }
+                if core.remote.overScreen {
+                    barButton(tr("Gamepad"), icon: "gamecontroller", selected: pad != nil) { showPad(pad == nil) }
+                }
                 barButton(tr("Auto-rotate"), icon: autoRotate ? "arrow.triangle.2.circlepath" : "lock.rotation", selected: autoRotate) {
                     autoRotate.toggle()
-                    if autoRotate { Orientation.free() } else { Orientation.lockAsNow() }
+                    if pad != nil { Orientation.landscape() } else if autoRotate { Orientation.free() } else { Orientation.lockAsNow() }
                 }
                 barButton(tr("Screenshot"), icon: "camera.viewfinder") { shot() }
                 barButton(tr("Close"), icon: "xmark") { s.end(); close() }

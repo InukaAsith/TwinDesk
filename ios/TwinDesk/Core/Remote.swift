@@ -35,6 +35,13 @@ final class Remote: Feature {
     func setControllerOn(_ on: Bool) { core.store.setFlag("remote.controller", on); watchControllers(); core.changed() }
     var controllerName: String? { controller?.vendorName ?? (controller != nil ? "Controller" : nil) }
 
+    // On-screen gamepad (Receive screen): this gamepad, its layout and keys, over the computer's screen
+    // (ViewerScreen). Off until turned on; how solid it is there, in percent.
+    var overScreen: Bool { core.store.flag("screen.gamepad", false) }
+    func setOverScreen(_ on: Bool) { core.store.setFlag("screen.gamepad", on); core.changed() }
+    var overOpacity: Int { min(100, max(10, Int(core.store.string("screen.gamepadOpacity", "50")) ?? 50)) }
+    func setOverOpacity(_ v: Int) { core.store.setString("screen.gamepadOpacity", String(min(100, max(10, v)))); push() }
+
     func padKey(_ id: String) -> String { (overrides()[id] as? String) ?? Self.defaults[id] ?? "" }
     func setPad(_ id: String, _ code: String) {
         guard Self.controls.contains(where: { $0.0 == id }), Self.keys.contains(where: { $0.0 == code }) else { return }
@@ -60,7 +67,7 @@ final class Remote: Feature {
         for (id, _) in Self.controls { pads[id] = padKey(id) }
         return msg("opts", ["mode": mode, "name": core.host?.name ?? tr("the computer"), "me": core.store.deviceName, "connected": core.connected,
                             "os": core.host?.os ?? "", "ble": false, "speed": speed, "tap": tapClick, "flip": flipScroll, "smooth": smooth, "pad": pads,
-                            "layout": layout(), "bt": false, "btName": "",
+                            "layout": layout(), "opacity": Double(overOpacity) / 100, "nativePad": controller != nil, "bt": false, "btName": "",
                             "controls": Self.controls.map { [$0.0, $0.1] }, "keys": Self.keys.map { [$0.0, $0.1] }])
     }
 
@@ -139,6 +146,7 @@ final class Remote: Feature {
             g.valueChangedHandler = { [weak self] gp, _ in self?.padChanged(gp) }
             hello()
         }
+        host?.post(opts()) // an open gamepad page leaves the controller to us (nativePad)
         core.changed()
     }
 
