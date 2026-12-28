@@ -90,21 +90,38 @@ class DragIn {
     const dirs = Array.isArray(m.dirs) ? m.dirs : [];
     if (!items.length || items.length > MAX_FILES || list.length > MAX_FILES || dirs.length > MAX_FILES) return fail();
     const names = new Set();
+    // This Mac's disk takes names that differ only by case, or by how an accent is written,
+    // for one file: a Linux drag holding both would have the second overwrite the first in
+    // the temp tree. Every path (and each folder above it) is checked folded, as
+    // shared/foldershare.js folds a name; the same path again (a folder in items and dirs)
+    // is the one file, not a clash.
+    const folded = new Map(); // folded path -> the path as sent
+    const clash = (rel) => {
+      const parts = rel.split('/');
+      for (let i = 1; i <= parts.length; i++) {
+        const at = parts.slice(0, i).join('/');
+        const key = at.normalize('NFC').toLowerCase();
+        const was = folded.get(key);
+        if (was !== undefined && was !== at) return true;
+        folded.set(key, at);
+      }
+      return false;
+    };
     for (const it of items) {
       const p = splitRel(it && it.name);
-      if (!p || p.length !== 1 || names.has(it.name)) return fail();
+      if (!p || p.length !== 1 || names.has(it.name) || clash(it.name)) return fail();
       names.add(it.name);
     }
     const files = new Map(); // rel -> {size, state: 'waiting'|'here'|'failed', id}
     for (const f of list) {
       const p = splitRel(f && f.rel);
       const size = Number(f && f.size);
-      if (!p || !names.has(p[0]) || files.has(f.rel) || !(size >= 0) || size > P.FILE_MAX_BYTES) return fail();
+      if (!p || !names.has(p[0]) || files.has(f.rel) || clash(f.rel) || !(size >= 0) || size > P.FILE_MAX_BYTES) return fail();
       files.set(f.rel, { size, state: 'waiting', id: null });
     }
     for (const r of dirs) {
       const p = splitRel(r);
-      if (!p || !names.has(p[0])) return fail();
+      if (!p || !names.has(p[0]) || clash(r)) return fail();
     }
     const id = m.drag;
     const root = path.join(ROOT, crypto.createHash('sha1').update(id).digest('hex').slice(0, 12));
