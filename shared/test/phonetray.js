@@ -21,6 +21,7 @@ const tickOnce = () => new Promise((r) => setImmediate(r));
 
 for (const [bad, good] of [['../../evil.exe', 'evil.exe'], ['a:b?.txt', 'a_b_.txt'], ['CON.txt', '_CON.txt'], ['  .. ', '  '.trim() || 'file'], ['x\u202egpj.exe', 'x_gpj.exe'], ['name. ', 'name'], ['', 'file'], ['.hidden', 'hidden']]) assert.strictEqual(safeName(bad), good, JSON.stringify(bad));
 assert.ok(safeName('x'.repeat(300) + '.jpeg').length <= 120 && safeName('x'.repeat(300) + '.jpeg').endsWith('.jpeg'));
+assert.ok(Buffer.byteLength(safeName('\u{1F600}'.repeat(100) + '.png')) <= 120 && safeName('\u{1F600}'.repeat(100) + '.png').endsWith('.png'), 'capped in bytes, extension kept');
 
 function world({ os: phoneOs = P.OS.ANDROID, media = true, files = true, one = true, transport = 'wifi', perm = 'ok', adb = null } = {}) {
   const sent = [], out = [], drags = [], acts = [], expected = new Map(), stopped = [];

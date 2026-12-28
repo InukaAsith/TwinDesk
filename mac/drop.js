@@ -54,11 +54,8 @@ const INCOMING = path.join(os.tmpdir(), 'macshare-incoming');
 function cleanName(name) {
   let n = path.basename(String(name || '')).replace(/[\u0000-\u001f/:\\]/g, '_').trim();
   if (!n || n === '.' || n === '..') n = 'file';
-  if (n.length > 200) {
-    const ext = path.extname(n).slice(0, 20);
-    n = n.slice(0, 200 - ext.length) + ext;
-  }
-  return n;
+  if (/^(con|prn|aux|nul|com\d|lpt\d)(\..*)?$/i.test(n)) n = '_' + n;
+  return Received.capName(n) || 'file';
 }
 
 // "name.ext", "name 2.ext", "name 3.ext"…

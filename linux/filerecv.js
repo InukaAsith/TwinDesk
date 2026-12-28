@@ -11,7 +11,7 @@ const fs = require('fs');
 const path = require('path');
 const P = require('../shared/protocol.js');
 const { streamPressure, receiverHook } = require('../shared/fastfile.js');
-const { receivedDir, uniquePath, placeFile, batchPath, sweepLater, keepAll } = require('../shared/received.js');
+const { receivedDir, uniquePath, placeFile, batchPath, sweepLater, keepAll, capName } = require('../shared/received.js');
 const { Partials, big, whyFailed } = require('../shared/partials.js');
 const { Transfers } = require('../shared/transfers.js');
 const { RecvBatches } = require('../shared/recv-batches.js');
@@ -484,7 +484,7 @@ class FileRecv {
 function safeName(name) {
   let n = path.basename(String(name || 'file')).replace(/[<>:"/\\|?*\x00-\x1f]/g, '_').replace(/[. ]+$/, '');
   if (!n || /^(con|prn|aux|nul|com\d|lpt\d)(\..*)?$/i.test(n)) n = '_' + (n || 'file');
-  return n.slice(0, 200);
+  return capName(n) || 'file';
 }
 
 const partName = (final) => final + '.macshare-part';

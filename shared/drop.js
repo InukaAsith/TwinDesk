@@ -39,6 +39,7 @@ const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 const { EventEmitter } = require('events');
+const { capName } = require('./received.js');
 
 const T = { HI: 'drop.hi', MSGS: 'drop.msgs', MSG: 'drop.msg', DEL: 'drop.del', WHO: 'drop.who' };
 const MAX_FILE = 5 * 1024 * 1024;
@@ -57,7 +58,10 @@ const B64 = /^[A-Za-z0-9+/]*={0,2}$/;
 const str = (v, n) => (typeof v === 'string' ? v.slice(0, n) : '');
 // Also without the characters that make a name read otherwise than it is: right-to-left overrides
 // ("Report\u202efdp.exe" shows as "Reportexe.pdf") and invisible ones.
-const safeName = (n) => (str(n, 200).replace(/[\u200b-\u200f\u202a-\u202e\u2060-\u2069\ufeff\u061c]/g, '').replace(/[\\/:*?"<>|\u0000-\u001f\u007f]/g, '_').replace(/^\.+/, '_').trim() || 'file');
+const safeName = (n) => {
+  const s = str(n, 10000).replace(/[\u200b-\u200f\u202a-\u202e\u2060-\u2069\ufeff\u061c]/g, '').replace(/[\\/:*?"<>|\u0000-\u001f\u007f]/g, '_').replace(/^\.+/, '_').trim();
+  return capName(/^(con|prn|aux|nul|com\d|lpt\d)(\..*)?$/i.test(s) ? '_' + s : s) || 'file';
+};
 const byTime = (a, b) => (a.at - b.at) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
 
 // A received item, checked; null when it isn't one. Keeps the file's data (base64) when there is one.
