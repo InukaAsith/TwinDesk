@@ -23,6 +23,8 @@ assert.strictEqual(sender([it('Amma', '0771234567', 'On  my way'), it('Amma', '+
 assert.strictEqual(sender([it('Sam', '0711111111', 'On my way')], 'Amma', last), '', 'the same words from somebody else');
 assert.strictEqual(sender([it('Sam', '0711111111', 'On my way', '20261227T100005'), it('Sam', '0722222222', 'On my way', '20261220T100005')], 'Sam', last), '0711111111', 'two with one name: the one of that time');
 assert.strictEqual(sender([it('Sam', '0711111111', 'On my way'), it('Sam', '0722222222', 'On my way')], 'Sam', last), '', 'can’t tell: nobody');
+assert.strictEqual(sender([it('Sam', '9876543210', 'On my way'), it('Sam', '8876543210', 'On my way')], 'Sam', last), '', 'same last nine digits, two people: nobody');
+assert.strictEqual(sender([it('Sam', '+94771234567', 'On my way'), it('Sam', '94771234567', 'On my way')], 'Sam', last), '94771234567', 'one person, with and without the plus');
 assert.strictEqual(sender([it('', '0711111111', 'On my way')], 'Sam', last), '0711111111');
 assert.strictEqual(sender([it('', '0711111111', 'On my way', '20261226T100005')], 'Sam', last), '');
 const long = 'word '.repeat(80).trim();

@@ -38,6 +38,17 @@ say('pbap.data', { what: 'cch', text: call('RECEIVED', '20261227T100000', '07712
 assert.deepStrictEqual([book.state, allowed, book.contacts.length, book.calls.length], ['ok', true, 2, 2]);
 assert.strictEqual(book.nameOf('0771234567'), 'Amma, home', 'a local number is the international one');
 assert.strictEqual(book.nameOf('119'), '');
+{ // two numbers sharing their last nine digits are different people
+  const h2 = new EventEmitter(); h2.send = () => {};
+  const b2 = new AncsBook({ helper: h2, name: () => 'iPhone', allowed: () => true, allow: () => {} });
+  const pb2 = ['BEGIN:VCARD', 'FN:Asha', 'TEL:+91 98765 43210', 'END:VCARD', 'BEGIN:VCARD', 'FN:Bala', 'TEL:+91 88765 43210', 'END:VCARD'].join('\r\n');
+  b2.pull();
+  h2.emit('event', 'pbap.data', { what: 'pb', text: pb2 }); h2.emit('event', 'pbap.done', { what: 'pb' }); h2.emit('event', 'pbap.done', { what: 'cch' });
+  assert.strictEqual(b2.nameOf('+919876543210'), 'Asha');
+  assert.strictEqual(b2.nameOf('9876543210'), 'Asha');
+  assert.strictEqual(b2.nameOf('+918876543210'), 'Bala');
+  assert.strictEqual(b2.nameOf('876543210'), '', 'only the shared nine: nobody, not the wrong one');
+}
 const at = new Date(2026, 11, 27, 10, 0, 20).getTime();
 const m = book.merge([{ type: 'in', name: '', number: '+94771234567', at, dur: 60, app: '' }]);
 assert.deepStrictEqual(m.map((x) => [x.name, x.dur]), [['Amma, home', 60], ['', 0]], 'the same call once, with its length and name');
