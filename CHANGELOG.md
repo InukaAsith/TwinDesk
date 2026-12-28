@@ -26,6 +26,12 @@ Everyone who sent code, reported a problem or tested is thanked under their vers
   (#814 by [@r1shabhsharma05](https://github.com/r1shabhsharma05)).
 - **The phone's internet on the computer:** turned off while it was still starting, the system proxy is put back
   (#816 by [@r1shabhsharma05](https://github.com/r1shabhsharma05)).
+- **Contacts backup** works for a phone with a long name in Chinese and other wide scripts (#818 by [@r1shabhsharma05](https://github.com/r1shabhsharma05)).
+- **Shared folders** whose names differ only in how an accent is written no longer arrive under one name (#820 by [@r1shabhsharma05](https://github.com/r1shabhsharma05)).
+- **Simplified Chinese** is chosen by itself for Chinese systems set to any region (#822 by [@r1shabhsharma05](https://github.com/r1shabhsharma05)).
+- **A phone that already reconnected** is no longer reported as disconnected (#824 by [@r1shabhsharma05](https://github.com/r1shabhsharma05)).
+- **Chats:** the same words sent twice, or by two people, stay two messages (#826 by [@r1shabhsharma05](https://github.com/r1shabhsharma05)).
+- **niri:** settings written on one line are read (#828 by [@r1shabhsharma05](https://github.com/r1shabhsharma05)).
 
 ## 3.6.0
 
