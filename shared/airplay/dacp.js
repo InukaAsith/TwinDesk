@@ -18,36 +18,53 @@ function encodeName(labels) {
   return Buffer.concat([...labels.map((l) => { const b = Buffer.from(l, 'utf8'); return Buffer.concat([Buffer.from([b.length]), b]); }), Buffer.from([0])]);
 }
 
-// Skip a (possibly compressed) name; → the offset after it.
-function skipName(b, i) {
+// A (possibly compressed) name at i: [name, the offset after it], or null when it runs past
+// the packet or a label is a kind DNS doesn't have.
+function readName(b, i) {
+  const labels = [];
+  let next = -1;
   for (let g = 0; g < 128 && i < b.length; g++) {
     const n = b[i];
-    if (n === 0) return i + 1;
-    if ((n & 0xc0) === 0xc0) return i + 2;
+    if (n === 0) return [labels.join('.'), next < 0 ? i + 1 : next];
+    if ((n & 0xc0) === 0xc0) {
+      if (i + 2 > b.length) return null;
+      if (next < 0) next = i + 2;
+      i = ((n & 0x3f) << 8) | b[i + 1];
+      continue;
+    }
+    if (n > 63 || i + 1 + n > b.length) return null;
+    labels.push(b.toString('utf8', i + 1, i + 1 + n));
     i += 1 + n;
   }
-  return -1;
+  return null;
 }
 
-// The SRV record's port for the sender's remote control, from its answer.
-function srvPort(b) {
-  if (b.length < 12) return 0;
+// The SRV record's port for the sender's remote control (iTunes_Ctrl_<id>), from its answer.
+// Another service's SRV in the same packet (an answer often carries more) is not it, and a
+// cut-short packet is no answer rather than a throw in the socket's message handler.
+function srvPort(b, id) {
+  if (!Buffer.isBuffer(b) || b.length < 12) return 0;
+  const want = id ? `itunes_ctrl_${String(id).toLowerCase()}._dacp._tcp.local` : '';
   const qd = b.readUInt16BE(4);
   const rr = b.readUInt16BE(6) + b.readUInt16BE(8) + b.readUInt16BE(10);
   let i = 12;
-  for (let q = 0; q < qd; q++) { i = skipName(b, i); if (i < 0) return 0; i += 4; }
-  for (let r = 0; r < rr && i >= 0 && i + 10 <= b.length; r++) {
-    i = skipName(b, i);
-    if (i < 0 || i + 10 > b.length) return 0;
+  for (let q = 0; q < qd; q++) { const n = readName(b, i); if (!n) return 0; i = n[1] + 4; }
+  for (let r = 0; r < rr; r++) {
+    const n = readName(b, i);
+    if (!n) return 0;
+    i = n[1];
+    if (i + 10 > b.length) return 0;
     const type = b.readUInt16BE(i);
     const len = b.readUInt16BE(i + 8);
-    if (type === 33 && len >= 6) return b.readUInt16BE(i + 10 + 4);
+    if (i + 10 + len > b.length) return 0; // cut short: nothing after it can be trusted either
+    if (type === 33 && len >= 6 && (!want || n[0].toLowerCase() === want)) return b.readUInt16BE(i + 10 + 4);
     i += 10 + len;
   }
   return 0;
 }
 
 function findPort(ip, id) {
+  if (Buffer.byteLength(`iTunes_Ctrl_${id}`) > 63) return Promise.resolve(0); // no DNS label holds it
   const key = `${ip} ${id}`;
   if (ports.has(key)) return Promise.resolve(ports.get(key));
   return new Promise((resolve) => {
@@ -56,7 +73,7 @@ function findPort(ip, id) {
     const name = [`iTunes_Ctrl_${id}`, '_dacp', '_tcp', 'local'];
     const q = Buffer.concat([Buffer.from([0, 0x2a, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0]), encodeName(name), Buffer.from([0, 33, 0x80, 1])]); // SRV, unicast answer wanted
     s.on('error', () => done(0));
-    s.on('message', (m) => { const p = srvPort(m); if (p) done(p); });
+    s.on('message', (m) => { const p = srvPort(m, id); if (p) done(p); });
     const ask = () => {
       try { s.send(q, 5353, '224.0.0.251'); } catch (_) {}
       try { s.send(q, 5353, ip); } catch (_) {} // straight to the sender too
