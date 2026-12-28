@@ -20,6 +20,7 @@ const fs = require('fs');
 const path = require('path');
 const vcard = require('./vcard.js');
 const atomic = require('./atomicfile.js');
+const { capName } = require('./received.js');
 
 const T = 'contacts.dump';
 const ANSWER_MS = 60000;
@@ -28,9 +29,11 @@ const MAX_CONTACTS = 100000;
 const FEWER = 0.8; // under this much of the last backup, the older copy is kept
 
 const str = (v, n) => (typeof v === 'string' ? v.slice(0, n) : '');
+// Capped in bytes as well as characters: 80 wide characters are 240 bytes, and with
+// " contacts.vcf" and the part file's suffix beside it the name was too long to open at all.
 const safeName = (v) => {
-  const n = str(v, 80).replace(/[\u0000-\u001f<>:"/\\|?*]/g, ' ').replace(/\s+/g, ' ').replace(/[. ]+$/, '').trim();
-  return !n || /^\.+$/.test(n) ? 'Phone' : n;
+  const n = [...str(v, 400)].slice(0, 80).join('').replace(/[\u0000-\u001f<>:"/\\|?*]/g, ' ').replace(/\s+/g, ' ').replace(/[. ]+$/, '').trim();
+  return !n || /^\.+$/.test(n) ? 'Phone' : capName(n, 180) || 'Phone';
 };
 const WHY = {
   off: 'Allow it on the phone first: TwinDesk › General › Connections › Contacts backup',

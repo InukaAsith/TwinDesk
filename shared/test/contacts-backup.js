@@ -210,6 +210,16 @@ function fixture(count, opts = {}) {
     assert.deepStrictEqual(f.files(), ['Jose contacts.vcf', 'José contacts.vcf']);
   }
 
+  { // A long name in wide characters: capped in bytes, or the part file's name is too long to open.
+    const f = fixture(3);
+    f.phone.current = { ...f.phone.current, name: '测'.repeat(80) };
+    const r = await f.b.run();
+    assert.ok(r.ok, r.error);
+    assert.ok(Buffer.byteLength(path.basename(r.file)) <= 200, 'the backup name fits a folder');
+    assert.strictEqual(countOf(r.file), 3);
+    assert.deepStrictEqual(f.files(), [path.basename(r.file)], 'no part file left');
+  }
+
   { // Through phonehub.js: not loaded until asked for, or once a day is on; an older phone says null.
     const dir = path.join(root, 'hub');
     fs.mkdirSync(dir);
