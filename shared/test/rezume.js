@@ -247,6 +247,14 @@ const start = (p, a, b) => {
   assert.ok(!tabs.titleMatches('Example Domain Two - Google Chrome', 'Example Domain'));
   assert.deepStrictEqual(tabs.splitTitle('Inbox - Personal - Microsoft\u200b Edge'), { page: 'Inbox', app: 'Microsoft Edge' });
   assert.deepStrictEqual(tabs.splitTitle('report - Word'), { page: 'report', app: 'Word' });
+  // a file's name in a title: on its own, as a full path's last part (Notepad++ shows the path),
+  // and after a longer name it sits inside; never inside another name alone
+  assert.ok(tabs.titleShows('notes.txt - Editor', 'notes.txt'));
+  assert.ok(tabs.titleShows('C:\\Users\\me\\notes.txt - Notepad++', 'notes.txt'));
+  assert.ok(tabs.titleShows('/home/me/report.pdf - Editor', 'report.pdf'));
+  assert.ok(tabs.titleShows('mynotes.txt - notes - Editor', 'notes'));
+  assert.ok(!tabs.titleShows('mynotes.txt - Editor', 'notes.txt'));
+  assert.ok(!tabs.titleShows('notes.txt.bak - Editor', 'notes.txt'));
   // mozLz4: literals only, then a match that repeats them
   const lit = Buffer.from('abcd');
   const block = Buffer.concat([Buffer.from([0x44]), lit, Buffer.from([4, 0]), Buffer.from([0x00])]); // 4 literals, offset 4, length 4+4
