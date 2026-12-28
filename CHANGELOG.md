@@ -12,6 +12,30 @@ Everyone who sent code, reported a problem or tested is thanked under their vers
 ## Unreleased
 
 ## Released
+## 3.6.3
+
+- **The edge glows and bends on your phone too** (Android and iPhone): as files leave or come in, TwinDesk's own light swells there, bends the
+  screen and runs over it in a ring, as on the computers, under every animation and in its colour. On Android the screen bends while TwinDesk is
+  open; over other apps it's the light alone.
+- **All nine Flick animations come through a portal** (Flick plugin 1.2.0): a ringed tunnel opens in the edge, half on each screen, with stars, sky or
+  deep water inside and small planets, clouds or bubbles floating round it. The file and its rocket, UFO or comet fly out, and the portal bursts
+  into thin rings over the screen.
+- **iPhone Duo:** open, TwinDesk fills the inner screen, with the sidebar beside the page; closed, it's the phone's tab bar, on the same page.
+- **Galaxy Z Fold and other folding phones:** half open like a laptop, the computer's screen stays on the upper half, and the Remote and the Deck
+  on the lower one. Half open like a book, the sidebar and the page have a half each.
+- **Screen sharing to an Android phone over Tailscale** no longer stays on Connecting, in Multi-device on Windows
+  (#868 by [@GallagherX15](https://github.com/GallagherX15)).
+- **Linux:** a Wi-Fi network with a backslash in its name can be joined (#856 by [@r1shabhsharma05](https://github.com/r1shabhsharma05)).
+- **Linux:** an input method started after TwinDesk is found, without a restart (#857 by [@r1shabhsharma05](https://github.com/r1shabhsharma05)).
+- **Shared folders:** making a folder that is already there says so, instead of an error (#858 by [@r1shabhsharma05](https://github.com/r1shabhsharma05)).
+- **Mesh manager:** picking a computer again keeps its Biometric unlock choice (#859 by [@r1shabhsharma05](https://github.com/r1shabhsharma05)).
+- **Mac:** a drag from Linux with two names that differ only in capitals is refused, instead of one file replacing the other (#860 by [@r1shabhsharma05](https://github.com/r1shabhsharma05)).
+- **iPhone:** history turned off and on again can still be opened after a restart (#861 by [@r1shabhsharma05](https://github.com/r1shabhsharma05)).
+- **Windows:** two computers with the same name each have their own entry in Send to (#866 by [@r1shabhsharma05](https://github.com/r1shabhsharma05)).
+- **Windows:** the firewall check is right on a company's domain network (#867 by [@r1shabhsharma05](https://github.com/r1shabhsharma05)).
+- **Android:** beta versions are compared in the right order (#869 by [@r1shabhsharma05](https://github.com/r1shabhsharma05)).
+- **Android:** addresses that can't exist are left out (#870 by [@r1shabhsharma05](https://github.com/r1shabhsharma05)).
+
 ## 3.6.2
 
 - **The Flick animation you choose on the computer plays on your phones too** (Android and iPhone): the rocket or any other, as soon as the

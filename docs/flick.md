@@ -43,6 +43,9 @@ A file dragged across, not flicked, has its own switch and choice: *Edge only* (
 dragged back), or the animation of a flick. A phone draws while its app may (Android: Accessibility or Display over other apps; iPhone:
 while TwinDesk is open).
 
+The light and the bend are one page on every device (`shared/flick-page.js`; the phones have a copy in `assets/web`). It bends a still of the
+screen, which never leaves that page: on a computer the display's, on a phone TwinDesk's own window. A plugin's page never gets it.
+
 No animation can stay: each has a time it must be over by, on the computers and the phones, whatever the other side says or doesn't.
 
 It needs a screen that lets an app draw over it: not Linux on Wayland.
