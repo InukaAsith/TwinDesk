@@ -20,6 +20,18 @@
   const get = (k) => { try { return localStorage.getItem(k); } catch (_) { return null; } };
   const put = (k, v) => { try { localStorage.setItem(k, v); } catch (_) { /* this time only */ } };
   const icon = (name, size = 18) => { const s = el('span', { class: 'hm-ic' }); s.innerHTML = window.TwinFeatures ? TwinFeatures.ICON(name, size) : ''; return s; };
+  // The same in colour, as the pages' own icons are (shared/ui-icons.js), on a card's tile. One without a picture stays a line.
+  const BLUE = '#64d2ff,#0a84ff';
+  const LOOK = { android: ['phone', BLUE], iphone: ['phone', BLUE], laptop: ['display', BLUE], monitor: ['multi', '#5e5ce6,#3634a3'], tv: ['remote', '#bf5af2,#8944ab'],
+    globe: ['globe', '#6ff0c0,#1f8bff'], link: ['link', BLUE], send: ['files', BLUE], folder: ['folder', BLUE], clipboard: ['clipboard', '#64d2ff,#30b0c7'],
+    activity: ['activity', '#bf5af2,#5e5ce6'], screen: ['receive', '#5ac8fa,#007aff'], qr: ['qr', '#7fb2ff,#6a4dff'], play: ['explore', '#ff6482,#ff2d55'], check: ['general', '#aeaeb2,#636366'] };
+  const paintTile = (box, name, size) => {
+    box.replaceChildren(icon(name, size));
+    const look = LOOK[name];
+    if (look && UI.glassIcon) UI.glassIcon(box, `linear-gradient(${look[1]})`, look[0]);
+    return box;
+  };
+  const tile = (name, cls = 'hm-tile', size = 18) => paintTile(el('span', { class: cls }), name, size);
   const homeOn = !(window.TdModules && TdModules.pageOff(TdModules.off || [], 'home'));
   const me = (s) => (s && (s.macName || s.pcName || s.name)) || tr('This computer');
 
@@ -78,11 +90,11 @@
     el('header', { class: 'hm-head' }, [el('h3', { text: title }), sub ? el('p', { text: sub }) : null]), ...kids]);
   const text = (title, sub) => el('span', { class: 'hm-t' }, [el('b', { text: title }), sub ? el('small', { text: sub }) : null]);
   const link = (ic, title, go, sub) => {
-    const b = el('button', { class: 'hm-link' }, [ic ? el('span', { class: 'hm-tile' }, [icon(ic)]) : null, text(title, sub), icon('next', 16)]);
+    const b = el('button', { class: 'hm-link' }, [ic ? tile(ic) : null, text(title, sub), icon('next', 16)]);
     b.onclick = go;
     return b;
   };
-  const device = (ic, title, sub, action) => el('div', { class: 'hm-dev' }, [el('span', { class: 'hm-tile' }, [icon(ic)]), text(title, sub), action]);
+  const device = (ic, title, sub, action) => el('div', { class: 'hm-dev' }, [tile(ic), text(title, sub), action]);
   const waiting = (title) => device('search', title, '', el('span', { class: 'hm-spin', attrs: { 'aria-hidden': 'true' } }));
 
   // General › Network and Bluetooth, scrolled to and lit up for a moment.
@@ -170,19 +182,19 @@
         const k = JSON.stringify([f.id, f.name, f.kind, f.state, UI.focus.ago(f.at), box.length]);
         if (k === key) return;
         key = k;
-        pic.replaceChildren(icon(f.kind === 'computer' ? 'laptop' : f.kind === 'tv' ? 'tv' : f.kind === 'ios' ? 'iphone' : 'android', 22));
+        paintTile(pic, f.kind === 'computer' ? 'laptop' : f.kind === 'tv' ? 'tv' : f.kind === 'ios' ? 'iphone' : 'android', 22);
         name.textContent = f.name;
         when.textContent = f.state === 'nearby' ? tr('Nearby, not connected') : tr('Away, last seen {when}', { when: UI.focus.ago(f.at) });
-        const tile = [...document.querySelectorAll('#phones .phone-tile, #pcs .phone-tile')].find((b) => ((b.querySelector('.phone-name') || {}).textContent || '').trim() === f.name);
+        const side = [...document.querySelectorAll('#phones .phone-tile, #pcs .phone-tile')].find((b) => ((b.querySelector('.phone-name') || {}).textContent || '').trim() === f.name);
         const btns = [];
-        if (tile) btns.push(UI.button(tr('Connect'), () => tile.click(), 'small primary'));
+        if (side) btns.push(UI.button(tr('Connect'), () => side.click(), 'small primary'));
         else if (f.kind === 'computer' && UI.api.wakePeer) btns.push(UI.button(tr('Wake'), () => UI.api.wakePeer(), 'small'));
         btns.push(UI.button(tr('Not now'), () => UI.focus.letGo(), 'small'));
         acts.replaceChildren(...btns);
         const list = [];
         if (box.length) list.push(link('send', box.length === 1 ? tr('1 send waiting') : tr('{n} sends waiting', { n: box.length }), () => UI.go('files')));
         list.push(link('clipboard', tr('Clipboard history'), () => UI.go('clipboard')));
-        if (UI.tabs.some((d) => d.id === 'activity')) list.push(link('bell', tr('Activity'), () => UI.go('activity')));
+        if (UI.tabs.some((d) => d.id === 'activity')) list.push(link('activity', tr('Activity'), () => UI.go('activity')));
         rows.replaceChildren(...list);
       };
       return { el: c, paint };
@@ -193,7 +205,7 @@
       const kind = el('small', { class: 'hm-me-kind', text: tr(/^Mac/.test(navigator.platform) ? 'Mac' : /Win/.test(navigator.platform) ? 'Windows PC' : 'Linux PC') });
       const ip = el('small', { class: 'hm-me-kind hm-me-ip', attrs: { 'data-literal': '' } }); // the address others reach it at, as on Connection
       // On the right, as a figure: Discoverable, On this network; a click opens Network and Bluetooth.
-      const disc = el('button', { class: 'hm-disc' }, [el('span', { class: 'hm-tile' }, [icon('link')]),
+      const disc = el('button', { class: 'hm-disc' }, [tile('link'),
         el('span', { class: 'hm-t' }, [el('small', { text: tr('Discoverable') }), el('b', { class: 'hm-disc-v' }), el('small', { class: 'hm-disc-s' })]), icon('next', 14)]);
       // Computers on this network (any network nearby with Bluetooth with computers); phones on any network
       // nearby too while Bluetooth with phones is on (General › Network and Bluetooth).
@@ -272,7 +284,7 @@
     explore: { name: 'Explore TwinDesk', group: 'TwinDesk', make() {
       const F = window.TwinFeatures;
       const kinds = F ? F.KINDS.map(([k, name, ic]) => {
-        const b = el('button', { class: 'hm-kind' }, [el('span', { class: 'hm-kind-ic' }, [icon(ic, 26)]), el('span', { text: tr(name) })]);
+        const b = el('button', { class: 'hm-kind' }, [tile(ic, 'hm-kind-ic', 26), el('span', { text: tr(name) })]);
         b.onclick = () => UI.explore(k);
         return b;
       }) : [];
@@ -304,7 +316,7 @@
     if (!def || !def.master || OWN['sw:' + id]) continue;
     OWN['sw:' + id] = { name: def.title, group: 'TwinDesk', make() {
       const sw = UI.switch((v) => def.master.set(v), { label: tr(def.title) });
-      return { el: card(tr(def.title), '', [el('div', { class: 'hm-dev' }, [el('span', { class: 'hm-tile' }, [icon(id === 'multi' ? 'monitor' : id === 'web' ? 'globe' : 'screen')]), text(tr('Turned on')), sw.el]),
+      return { el: card(tr(def.title), '', [el('div', { class: 'hm-dev' }, [tile(id === 'multi' ? 'monitor' : id === 'web' ? 'globe' : 'screen'), text(tr('Turned on')), sw.el]),
         link('', tr('Open {page}', { page: tr(def.title) }), () => UI.go(id))]),
       paint: (s) => { try { sw.set(!!def.master.get(s)); } catch (_) { /* its state isn't there yet */ } } };
     } };

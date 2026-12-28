@@ -145,6 +145,8 @@ html[dir="rtl"] .hg-when{padding:8px 14px 8px 52px}
 .hm-head h3 { margin: 0; font-size: 13px; font-weight: 600; }
 .hm-head p { margin: 2px 0 0; color: var(--muted); font-size: 12px; }
 .hm-tile { width: 30px; height: 30px; flex: none; border-radius: 8px; display: grid; place-items: center; background: rgba(127,127,127,.14); color: var(--text); }
+.hm-tile.gi, .hm-kind-ic.gi { color: #fff; } /* a plugin's theme: the sign on its colour */
+html:not(.skin) :is(.hm-tile, .hm-kind-ic).gi > .hm-ic { display: none; } /* else the picture (shared/ui-look.css, .gi) */
 .hm-ic { display: inline-grid; place-items: center; line-height: 0; }
 .hm-t { display: flex; flex-direction: column; gap: 1px; min-width: 0; flex: 1; text-align: left; }
 .hm-t b { font-weight: 500; font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

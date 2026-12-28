@@ -253,7 +253,7 @@ private val GLASS = mapOf(
     "lock" to R.drawable.glass_lock, "sleep" to R.drawable.glass_sleep, "dnd" to R.drawable.glass_dnd, "mic" to R.drawable.glass_mic,
     "gamepad" to R.drawable.glass_gamepad, "air" to R.drawable.glass_air, "present" to R.drawable.glass_present, "media" to R.drawable.glass_media,
     "play" to R.drawable.glass_play, "pause" to R.drawable.glass_pause, "next" to R.drawable.glass_next, "bluetooth" to R.drawable.glass_bluetooth,
-    "history" to R.drawable.glass_history, "shield" to R.drawable.glass_shield,
+    "flick" to R.drawable.glass_flick, "history" to R.drawable.glass_history, "shield" to R.drawable.glass_shield,
 )
 
 // Each decoded once for the whole app, no larger than this screen shows it (painterResource would do it again in every place,

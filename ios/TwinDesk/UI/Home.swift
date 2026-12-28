@@ -608,8 +608,7 @@ struct AwayCard: View {
             let connecting = core.state == "connecting" && core.host?.id == d.id || core.peer.waitingFor == d.id
             HomeCard {
                 HStack(spacing: 12) {
-                    Image(systemName: HomeFocus.symbol(d.kind)).font(.title2).foregroundStyle(TDColor.accent)
-                        .frame(width: 50, height: 50).background(TDColor.accent.opacity(0.14), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                    FeatureIcon(symbol: HomeFocus.symbol(d.kind), color: TDColor.accent, size: 50)
                     VStack(alignment: .leading, spacing: 2) {
                         Text(d.name).font(.headline).lineLimit(1)
                         Text(connecting ? tr("Connecting…") : near ? tr("Nearby, not connected") : tr("Away, last seen {when}", ["when": HomeFocus.ago(d.at)]))
@@ -623,7 +622,7 @@ struct AwayCard: View {
                     Button(tr("Not now")) { HomeFocus.letGo(core) }.secondaryButton()
                 }.controlSize(.small)
                 if d.kind == "computer" {
-                    DenseRow(symbol: "clock.arrow.circlepath", title: tr("Clipboard history")) { Image(systemName: "chevron.right").foregroundStyle(.tertiary) }
+                    DenseRow(symbol: "clock.arrow.circlepath", color: TDColor.accent, title: tr("Clipboard history")) { Image(systemName: "chevron.right").foregroundStyle(.tertiary) }
                         .contentShape(Rectangle()).onTapGesture { ui.history = "clip" }
                 }
             }
@@ -652,7 +651,7 @@ struct MeCard: View {
             }
             if compact { Text(core.store.deviceName).font(.subheadline.weight(.semibold)).lineLimit(1) }
             Button { ui.open(.connection) } label: {
-                DenseRow(symbol: core.store.flag("ble", true) ? "dot.radiowaves.left.and.right" : "wifi", title: tr("Discoverable"),
+                DenseRow(symbol: core.store.flag("ble", true) ? "dot.radiowaves.left.and.right" : "wifi", color: TDColor.accent, title: tr("Discoverable"),
                          hint: core.store.flag("ble", true) ? tr("On any network nearby") : tr("On this network")) { Image(systemName: "chevron.right").foregroundStyle(.tertiary) }
             }.buttonStyle(.plain)
         }
@@ -675,7 +674,7 @@ struct DevicesCard: View {
         HomeCard(title: title, detail: detail) {
             if list.isEmpty { DenseRow(symbol: "magnifyingglass", title: empty, divider: false) { ProgressView() } }
             ForEach(Array(list.prefix(6).enumerated()), id: \.element.id) { i, d in
-                DenseRow(symbol: d.symbol, title: d.name, hint: d.sub, divider: i > 0, stacked: compact) {
+                DenseRow(symbol: d.symbol, color: TDColor.accent, title: d.name, hint: d.sub, divider: i > 0, stacked: compact) {
                     if d.busy { ProgressView() }
                     else if d.pair { Button(tr("Pair"), action: d.go).primaryButton() }
                     else { Button(tr("Connect"), action: d.go).secondaryButton() }
@@ -728,8 +727,7 @@ struct PairCard: View {
         HomeCard(title: tr("Pair a computer"), detail: tr("Mac, Windows or Linux")) {
             HStack(spacing: 12) {
                 if !compact {
-                    Image(systemName: "qrcode.viewfinder").font(.system(size: 26)).foregroundStyle(TDColor.accent)
-                        .frame(width: 52, height: 52).background(TDColor.accent.opacity(0.14), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                    FeatureIcon(symbol: "qrcode.viewfinder", color: TDColor.accent, size: 52)
                 }
                 Text(tr("Computer: Connection › Pair a phone. Scan its code with the Camera.")).font(.caption).foregroundStyle(.secondary)
             }
@@ -742,8 +740,8 @@ struct StartCard: View {
     @EnvironmentObject var ui: AppUI
     var body: some View {
         HomeCard(title: tr("Get started")) {
-            Button { ui.open(.general) } label: { DenseRow(symbol: "checkmark.shield", title: tr("Permissions"), divider: false) { Image(systemName: "chevron.right").foregroundStyle(.tertiary) } }.buttonStyle(.plain)
-            Button { ui.open(.about) } label: { DenseRow(symbol: "info.circle", title: tr("About TwinDesk")) { Image(systemName: "chevron.right").foregroundStyle(.tertiary) } }.buttonStyle(.plain)
+            Button { ui.open(.general) } label: { DenseRow(symbol: "checkmark.shield", color: TDColor.accent, title: tr("Permissions"), divider: false) { Image(systemName: "chevron.right").foregroundStyle(.tertiary) } }.buttonStyle(.plain)
+            Button { ui.open(.about) } label: { DenseRow(symbol: "info.circle", color: TDColor.accent, title: tr("About TwinDesk")) { Image(systemName: "chevron.right").foregroundStyle(.tertiary) } }.buttonStyle(.plain)
         }
     }
 }
@@ -781,8 +779,7 @@ struct ExploreCard: View {
                 ForEach(ks) { k in
                     Button { kind = k.id } label: {
                         VStack(spacing: 6) {
-                            Image(systemName: k.symbol).font(.title2).foregroundStyle(TDColor.accent)
-                                .frame(width: 52, height: 52).background(TDColor.accent.opacity(0.14), in: RoundedRectangle(cornerRadius: 15, style: .continuous))
+                            FeatureIcon(symbol: k.symbol, color: TDColor.accent, size: 52)
                             Text(k.name).font(.caption).foregroundStyle(TDColor.text).lineLimit(1)
                         }
                     }.buttonStyle(PressScale())
