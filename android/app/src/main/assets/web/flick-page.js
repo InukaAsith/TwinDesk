@@ -19,6 +19,8 @@ uniform vec2 res, p, n;      // the screen, the point on its edge, into the scre
 uniform float grow, dome, domeA, R, ring, time, px, has, edge;
 uniform vec3 tint;           // the light's colour, white at its heart
 uniform sampler2D tex;
+// Its edges may come the larger first, which the built-in one leaves to the graphics chip (as pow of less than 0: some phones drew nothing).
+float ramp(float a, float b, float x) { float t = clamp((x - a) / (b - a), 0., 1.); return t * t * (3. - 2. * t); }
 float hash(vec2 v) { return fract(sin(dot(v, vec2(41.3, 289.1))) * 43758.5453); }
 void main() {
   vec2 v = vec2(gl_FragCoord.x, 0.) * px + vec2(0., res.y - gl_FragCoord.y * px);
@@ -28,16 +30,16 @@ void main() {
   float g = max(grow, .001), bell = exp(-pow(max(u, 0.) / (.155 * g), 1.35)) * exp(-s * s / (.13 * g * g));
   float soft = exp(-r * r / (.17 * g * g));
   // …and a tall one along the whole edge, a little colour where it ends, the screen beside it blurred.
-  float side = edge * exp(-s * s / .55), tall = side * exp(-max(u, 0.) / .085), sheen = side * exp(-pow((u - .17) / .07, 2.));
+  float side = edge * exp(-s * s / .55), tall = side * exp(-max(u, 0.) / .085), sheen = side * exp(-(u - .17) * (u - .17) / .0049);
   float glow = min(grow * 1.6, 1.) * (.80 * bell + .15 * soft);
   glow = 1. - (1. - glow) * (1. - .72 * tall);
   // The ring of glass.
   float wide = .085 + .055 * min(R, 1.6), x = (r - R) / wide, lens = exp(-x * x * 1.6);
-  float inside = smoothstep(.6, -1.2, x);
+  float inside = ramp(.6, -1.2, x);
   float far = exp(-r * r / (.10 * g * g)) * min(grow * 1.4, 1.);
   // What's under it, bent and blurred.
   vec2 bend = dir * (ring * x * lens * .17) + (n * .075 + vec2(-n.y, n.x) * s * .35) * far;
-  float blur = .020 * far + .016 * side * smoothstep(.55, .05, u) + ring * (.0035 * lens + .009 * inside * exp(-(R - r) * 4.));
+  float blur = .020 * far + .016 * side * ramp(.55, .05, u) + ring * (.0035 * lens + .009 * inside * exp(-(R - r) * 4.));
   float moved = length(bend) + blur;
   vec4 under = vec4(0.);
   if (has > .5 && moved > .0012) {
@@ -50,18 +52,18 @@ void main() {
       at = abs(at); at = res - abs(res - at); // mirrored at the screen's own edges
       sum += texture2D(tex, at / res).rgb * c; w += c;
     }
-    under = vec4(sum / w, 1.) * smoothstep(.0012, .0034, moved);
+    under = vec4(sum / w, 1.) * ramp(.0012, .0034, moved);
   }
   // The dome, white, with its thin fringe; the crest of the ring and the light it leaves behind.
   float e = (r - dome) / .030;
-  float white = domeA * smoothstep(1., -1., e), fringe = domeA * exp(-e * e * .9);
+  float white = domeA * ramp(1., -1., e), fringe = domeA * exp(-e * e * .9);
   float halo = domeA * .45 * exp(-max(r - dome, 0.) * 9.);
   float crest = ring * (.42 * exp(-x * x * 9.) + .16 * lens), wake = ring * .30 * inside * exp(-(R - r) * 2.8);
-  vec3 fr = mix(vec3(.66, .97, 1.), vec3(1., .70, .82), smoothstep(-1.1, .9, e));
-  vec3 cr = mix(vec3(.80, .97, 1.), vec3(.93, .82, 1.), smoothstep(-.9, .9, x));
+  vec3 fr = mix(vec3(.66, .97, 1.), vec3(1., .70, .82), ramp(-1.1, .9, e));
+  vec3 cr = mix(vec3(.80, .97, 1.), vec3(.93, .82, 1.), ramp(-.9, .9, x));
   float A = 1. - (1. - glow) * (1. - white) * (1. - fringe * .8) * (1. - halo) * (1. - crest) * (1. - wake) * (1. - .13 * sheen);
   float all = glow + white * 2. + fringe + halo + crest + wake + .13 * sheen;
-  vec3 C = (.13 * sheen * mix(vec3(.72, .95, 1.), vec3(1., .74, .92), smoothstep(-.3, .3, s + u - .17)) + glow * mix(tint, vec3(1.), glow * glow * .8) + white * 2. * mix(tint, vec3(1.), smoothstep(.9, -5., e)) + tint * (halo + wake * vec3(.96, .97, 1.) + fringe * fr + crest * cr)) / max(all, .0001);
+  vec3 C = (.13 * sheen * mix(vec3(.72, .95, 1.), vec3(1., .74, .92), ramp(-.3, .3, s + u - .17)) + glow * mix(tint, vec3(1.), glow * glow * .8) + white * 2. * mix(tint, vec3(1.), ramp(.9, -5., e)) + tint * (halo + wake * vec3(.96, .97, 1.) + fringe * fr + crest * cr)) / max(all, .0001);
   A = clamp(A + (hash(gl_FragCoord.xy + time) - .5) / 160. * step(.004, A), 0., 1.);
   gl_FragColor = vec4(C * A, A) + under * (1. - A);
 }`;
@@ -96,8 +98,9 @@ void main() {
 }`;
 const MOTE_FRAG = `precision mediump float;
 varying vec2 c; varying float o, kind; varying vec3 col;
+float ramp(float a, float b, float x) { float t = clamp((x - a) / (b - a), 0., 1.); return t * t * (3. - 2. * t); }
 void main() {
-  float d = kind == 0. ? (1. - c.y * c.y) * smoothstep(-1., .7, c.x) * smoothstep(1., .75, c.x) : kind == 1. ? exp(-dot(c, c) * 3.5) : smoothstep(1., .45, length(c));
+  float d = kind == 0. ? (1. - c.y * c.y) * ramp(-1., .7, c.x) * ramp(1., .75, c.x) : kind == 1. ? exp(-dot(c, c) * 3.5) : ramp(1., .45, length(c));
   float A = max(d, 0.) * o;
   gl_FragColor = vec4(col * A, A);
 }`;
