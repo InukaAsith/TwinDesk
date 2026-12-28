@@ -16,7 +16,7 @@
   // The pages in the sidebar now (their names as shown), and the entries for this app.
   function entries() {
     const ids = new Set(UI.tabs.map((d) => d.id).concat(UI.tabs.map((d) => UI.baseOf(d))));
-    const app = mac ? 'mac' : 'windows';
+    const app = mac ? 'mac' : /^Win/.test(navigator.platform) ? 'windows' : 'linux';
     const names = {};
     const web = new Set(UI.tabs.filter((d) => d.web).map((d) => UI.baseOf(d))); // a web device's own pages
     for (const b of document.querySelectorAll('#nav .nav-item[data-base]')) {
