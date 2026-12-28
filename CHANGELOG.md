@@ -11,7 +11,7 @@ Everyone who sent code, reported a problem or tested is thanked under their vers
 
 ## Unreleased
 
-## Relesed
+## Released
 ## 3.6.0
 
 - **Play the computer's games on the phone** (#776, Android and iPhone): On-screen gamepad, on the page for the computer's screen, puts your
