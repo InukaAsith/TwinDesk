@@ -6,6 +6,11 @@ on:
   push:
     branches: ['sim/**']
   workflow_dispatch:
+    inputs:
+      devices:
+        description: 'One simulator (iPhone Duo). Empty: a folding iPhone, an iPhone and an iPad.'
+        required: false
+        default: ''
 
 permissions:
   contents: read
@@ -28,7 +33,11 @@ jobs:
           xcodebuild -project TwinDesk.xcodeproj -scheme TwinDesk -configuration Release -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
             -derivedDataPath build ARCHS=arm64 CODE_SIGNING_ALLOWED=NO build | xcbeautify --quiet
       - name: Run
-        run: bash ios/simulator.sh
+        timeout-minutes: 12
+        env:
+          DEVICES: ${{ inputs.devices }}
+        run: |
+          if [ -n "$DEVICES" ]; then bash ios/simulator.sh "$DEVICES"; else bash ios/simulator.sh; fi
       - uses: actions/upload-artifact@v4
         if: always()
         with:
