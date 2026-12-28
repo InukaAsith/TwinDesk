@@ -41,6 +41,11 @@ const cases = [
   ['Your code is 4821. Card ending 9911 was used.', '4821'],
   ['Error code 12 — your verification code is 663201', '663201'],
   ['G-482913 is your Google verification code', '482913'],
+  // The code first, then another number: the later one isn't the code.
+  ['482913 is your verification code, order total 5500', '482913'],
+  ['G-482913 is your Google verification code, balance 123456', '482913'],
+  ['5500 debited. Your code is 482913', '482913'],
+  ['998877 is your order number, code 482913', '482913'],
   ['', ''],
 ];
 for (const [text, want] of cases) assert.strictEqual(otpOf(text), want, JSON.stringify(text));
