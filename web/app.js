@@ -204,7 +204,8 @@
   const ago = (t) => {
     const s = Math.round((Date.now() - t) / 1000);
     if (s < 45) return 'now';
-    if (s < 3600) return `${Math.round(s / 60)} min`;
+    const m = Math.round(s / 60);
+    if (m < 60) return `${m} min`;
     if (s < 86400) return new Date(t).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
     return new Date(t).toLocaleDateString([], { month: 'short', day: 'numeric' });
   };
