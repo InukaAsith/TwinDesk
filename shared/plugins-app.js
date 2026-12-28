@@ -285,20 +285,24 @@ function begin(o, getWin) {
   // A program of the plugin may take a moment to let go of its folder (Windows).
   async function settle(fn) {
     for (let i = 0; ; i++) {
-      try { return fn(); } catch (e) { if (i >= 20 || !['EBUSY', 'EPERM', 'EACCES', 'ENOTEMPTY'].includes(e.code)) throw e; }
+      try { return await fn(); } catch (e) { if (i >= 20 || !['EBUSY', 'EPERM', 'EACCES', 'ENOTEMPTY'].includes(e.code)) throw e; }
       await new Promise((r) => setTimeout(r, 250));
     }
   }
 
-  // Puts a plugin in place: made beside it first, so a failure leaves the one that was there, still running.
+  // Puts a plugin in place: made beside it first, so a failure leaves the one that was there, still running. The mouse
+  // and keyboard go on meanwhile (this is the main process): its files are written, copied and deleted asynchronously.
   async function place(source, fill, want) {
     const M = require('./plugin-model.js');
     fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
+    // One left by a TwinDesk that closed meanwhile (one install at a time: act).
+    for (const n of fs.readdirSync(dir)) if (n.startsWith('.new-')) await fs.promises.rm(path.join(dir, n), { recursive: true, force: true }).catch(() => {});
     const tmp = fs.mkdtempSync(path.join(dir, '.new-'));
     let id = '';
     let old = '';
     try {
-      fill(tmp);
+      await fill(tmp);
+      if (quitting) throw new Error('TwinDesk is closing');
       const r = M.manifest(JSON.parse(fs.readFileSync(path.join(tmp, 'twindesk-plugin.json'), 'utf8')));
       if (!r.ok) throw new Error(r.why);
       if (want && (r.m.id !== want.id || r.m.version !== want.version)) throw new Error('The download isn’t the plugin the store lists');
@@ -315,7 +319,7 @@ function begin(o, getWin) {
       log(`[plugins] ${id} ${r.m.version} installed (${source})`);
       return { ok: true };
     } finally {
-      for (const d of [tmp, old]) if (d) await settle(() => fs.rmSync(d, { recursive: true, force: true })).catch(() => {});
+      for (const d of [tmp, old]) if (d) await settle(() => fs.promises.rm(d, { recursive: true, force: true })).catch(() => {});
       if (id) run(id); // the new one, or the one that was there
     }
   }
@@ -334,9 +338,9 @@ function begin(o, getWin) {
     const r = await dialog.showOpenDialog(win, { properties: ['openFile'], filters: [{ name: 'TwinDesk plugin', extensions: ['tdplugin', 'json'] }] });
     if (r.canceled || !r.filePaths[0]) return { ok: true };
     const f = r.filePaths[0];
-    if (/\.tdplugin$/i.test(f)) return place('manual', (tmp) => require('./plugin-store.js').unzip(fs.readFileSync(f), tmp));
+    if (/\.tdplugin$/i.test(f)) return place('manual', async (tmp) => require('./plugin-store.js').unzip(await fs.promises.readFile(f), tmp));
     if (path.basename(f) !== 'twindesk-plugin.json') throw new Error('Pick a .tdplugin file, or the twindesk-plugin.json of a plugin’s folder');
-    return place('manual', (tmp) => fs.cpSync(path.dirname(f), tmp, { recursive: true, filter: (s) => !/[\\/](\.git|node_modules)$/.test(s) }));
+    return place('manual', (tmp) => fs.promises.cp(path.dirname(f), tmp, { recursive: true, filter: (s) => !/[\\/](\.git|node_modules)$/.test(s) }));
   }
 
   async function uninstall(id) {
