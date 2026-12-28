@@ -42,6 +42,8 @@ class FlickScene(private val ctx: Context, core: Core, val scene: PluginPages.Sc
     private val end = Runnable { finish() }
 
     val view: WebView = WebView(ctx).apply {
+        // As tall as its place: without this a page's own height (vh) is 0 in Compose, and all it puts by it is at the top (#872).
+        layoutParams = android.view.ViewGroup.LayoutParams(android.view.ViewGroup.LayoutParams.MATCH_PARENT, android.view.ViewGroup.LayoutParams.MATCH_PARENT)
         settings.javaScriptEnabled = true
         settings.allowFileAccess = false
         settings.allowContentAccess = false
