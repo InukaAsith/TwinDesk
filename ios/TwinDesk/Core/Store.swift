@@ -135,4 +135,10 @@ final class Store {
         get { d.string(forKey: "lastHost") }
         set { d.set(newValue, forKey: "lastHost") }
     }
+    // Disconnect was pressed here: no computer brings us back by itself until a person connects, here or there. Kept: iOS may
+    // end the app meanwhile, and a computer's call over Bluetooth starts it again.
+    var left: Bool {
+        get { d.bool(forKey: "left") }
+        set { d.set(newValue, forKey: "left") }
+    }
 }

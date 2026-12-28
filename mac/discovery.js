@@ -74,7 +74,7 @@ class Discovery extends EventEmitter {
     this.sock = null;
     this.timers = [];
     this.sendErrors = new Set();
-    this.extra = null; // Bluetooth (blepipe.js BleHost): devices near but not on this network, {list(), invite(id)}
+    this.extra = null; // Bluetooth (blepipe.js BleHost): devices near but not on this network, {list(), invite(id, user)}
     this._unsubPorts = this.rankAddress ? null : onPortsUpdated(() => this._rerankAll());
   }
 
@@ -150,7 +150,7 @@ class Discovery extends EventEmitter {
   invite(address, auto = false) {
     if (String(address).startsWith('ble:')) {
       const d = this.extra && this.extra.list().find((x) => x.address === address);
-      if (d) this.extra.invite(d.id);
+      if (d) this.extra.invite(d.id, !auto);
       return;
     }
     const { id, name, os: o, port, fp } = this.self;
