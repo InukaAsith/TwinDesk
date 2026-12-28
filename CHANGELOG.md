@@ -101,6 +101,7 @@ Everyone who sent code, reported a problem or tested is thanked under their vers
 - **Search** takes the device after "to" as where it goes: "audio to phone from pc" (#763, #767 by [@r1shabhsharma05](https://github.com/r1shabhsharma05)).
 - **Shared folders** named like a Windows device (CON, AUX…) work on Windows (#761, #765 by [@r1shabhsharma05](https://github.com/r1shabhsharma05)).
 - **QR share** shows 1.0 MB, not 1024 KB (#762, #766 by [@r1shabhsharma05](https://github.com/r1shabhsharma05)).
+- **Arabic (العربية)** on every app, right to left (#719, #733 by [@hasanmostafa0103](https://github.com/hasanmostafa0103)).
 - **Persian (فارسی)** on every app, right to left (#753 by [@amirwolf512k](https://github.com/amirwolf512k)).
 - **Contacts backup:** a birthday that isn't a real date is kept in the contact's note instead of making a line other apps refuse
   (#754, #756 by [@r1shabhsharma05](https://github.com/r1shabhsharma05)).
@@ -120,6 +121,34 @@ Everyone who sent code, reported a problem or tested is thanked under their vers
 - **File Sharing on Windows and Linux** lists the last files received, each with Show.
 - **iPhone: File Sharing:** Files and Photos show their whole names, TwinDesk Drive is named once, and the tab bar no longer shrinks to a
   "…" over the list in pages opened from More.
+- **The first crossing after a while no longer comes straight home** with "stopped answering", and changing the computer's clock while the
+  mouse is shared no longer does it either (#727, #729 by [@m2kyungmin](https://github.com/m2kyungmin)).
+- **Scrolling on a Mac from another Mac:** apps that change the wheel, such as LinearMouse, count there too, and slow scrolling at 1× loses no steps
+  (#742, #744 and #743, #745 by [@nullifyr](https://github.com/nullifyr)).
+- **Thunderbolt between Macs** is named as what it is, and direct links are used before slower ones (#747, #748 by [@nullifyr](https://github.com/nullifyr)).
+- **Reach the computer through a phone on its USB cable:** a second phone on that phone's Wi-Fi or hotspot connects too, the screen included
+  (#678, #717 by [@Alamgir-Office](https://github.com/Alamgir-Office)).
+- **Mac: a call pauses what plays in any app,** browsers too, not only Music and Spotify (#725, #726 by [@bercedev](https://github.com/bercedev)).
+- **Mac, Multi-device:** a device that reconnects keeps its own cursor sharing (#731, #732 by [@DavidGao520](https://github.com/DavidGao520)), and addresses remembered from
+  the last time no longer keep Tailscale from being tried.
+- **Mac: Caps Lock** held on the other computer turns Caps Lock on where a tap switches the input source (#736).
+- **Windows and Linux, Multi-device:** when a device connects, the host's switches go to it, not the other way (#728, #735 by [@nxbeeeel](https://github.com/nxbeeeel)).
+  Receive files from shows what's really on, and Drop says when it's off on the other device.
+- **Windows:** typing on the other computer works with a RustDesk window open here (#749 by [@icariantk](https://github.com/icariantk)). Touch and pen on a shared screen land
+  on the right monitor (#647), muting the microphone also mutes the one calls use (#686), and in Multi-device a computer reached over Bluetooth is
+  looked for while a phone is connected (#655).
+- **Windows, Full KVM:** the pointer no longer comes back at 128 px (#708 by [@icariantk](https://github.com/icariantk)).
+- **Linux on X11:** text typed by TwinDesk no longer comes out with wrong letters, or not at all (#716 by [@icariantk](https://github.com/icariantk)).
+- **Linux on Wayland:** Num Lock stays as it was when the pointer returns (#706, #707 by [@wwlWang](https://github.com/wwlWang)). On Hyprland the pointer no longer crosses
+  from the middle of the screen (#730).
+- **Linux, Full KVM:** Login & admin shows the installed service's version and updates it after you change AppImages (#709, #710 by [@wwlWang](https://github.com/wwlWang)),
+  and there's an Arch package (#711, #713 by [@wwlWang](https://github.com/wwlWang)).
+- **Linux:** the phone's window no longer resizes itself over and over (#750).
+- **Android:** the Keyboard button over the computer's screen follows the keyboard that is really showing (#737, #738 by [@nxbeeeel](https://github.com/nxbeeeel)).
+- **An sms: link** whose message has an equals sign keeps all of it (#723, #724 by [@r1shabhsharma05](https://github.com/r1shabhsharma05)).
+- **For plugins:** ask to use the mouse and keyboard (#714), and send files to the same plugin on another computer (#734, both by [@icariantk](https://github.com/icariantk)).
+- **Troubleshooting:** two Macs on Wi-Fi whose pointer stutters once a second (#721, #722 by [@m2kyungmin](https://github.com/m2kyungmin)).
+- **Overview:** its buttons no longer lie over the facts in a narrow window (#741).
 
 ## 3.5.1
 

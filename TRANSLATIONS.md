@@ -1,6 +1,6 @@
 # Translating TwinDesk
 
-TwinDesk speaks seventeen languages on every app: the computers (Windows, macOS, Linux), Android,
+TwinDesk speaks eighteen languages on every app: the computers (Windows, macOS, Linux), Android,
 iPhone and iPad, and TwinDesk Web. New languages and fixes to existing ones are welcome.
 
 | Language | Code | Desktop | Android | iPhone | Web | Translated by |
