@@ -462,6 +462,10 @@ class FolderShare extends EventEmitter {
         return s.pipe(res);
       }
       case 'PUT file': {
+        // Onto a folder (the shared folder itself, or one inside it) there is no file to write:
+        // the part file would land beside it, outside the folder for the folder itself.
+        const st = await fsp.stat(p).catch(() => null);
+        if (st && st.isDirectory()) return done(409);
         const tmp = `${p}.twindesk-part`;
         const l = this._track(rel, root, res);
         const ok = await new Promise((resolve) => {
@@ -474,8 +478,13 @@ class FolderShare extends EventEmitter {
         });
         this.live.delete(l);
         if (!ok) { fs.rm(tmp, { force: true }, () => {}); return l.cut ? undefined : done(409); }
-        await fsp.rename(tmp, p);
-        return done(201, JSON.stringify(entry(p, await fsp.stat(p))));
+        try {
+          await fsp.rename(tmp, p);
+          return done(201, JSON.stringify(entry(p, await fsp.stat(p))));
+        } catch {
+          await fsp.rm(tmp, { force: true }).catch(() => {}); // never leave the part file behind
+          return done(409);
+        }
       }
       case 'POST mkdir':
         await fsp.mkdir(p);
