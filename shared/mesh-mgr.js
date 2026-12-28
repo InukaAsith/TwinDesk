@@ -150,7 +150,9 @@ class MeshMgr {
     if (!c.on || !ID.test(String(id || '')) || id === this.selfId || this.isPhone(id)) return false;
     if (on) {
       if (!c.picked[id] && Object.keys(c.picked).length >= MAX) return false;
-      c.picked[id] = { unlock: false };
+      // Picked again (a stale page, a double tap): its Biometric unlock choice stays. Resetting
+      // it here showed unlock off while that computer still held the grant and could be unlocked.
+      c.picked[id] = { unlock: !!(c.picked[id] && c.picked[id].unlock) };
       this._send(id, 'power', true);
     } else {
       delete c.picked[id];
