@@ -90,8 +90,7 @@ const i18n = fs.readFileSync(path.join(IOS, 'TwinDesk/Core/I18n.swift'), 'utf8')
 for (const [code, name, flag] of [['en', 'English', '🇬🇧'], ['zh-CN', '简体中文', '🇨🇳'], ['zh-TW', '繁體中文', ''], ['ru', 'Русский', '🇷🇺'], ['tr', 'Türkçe', '🇹🇷'], ['pt-BR', 'Português (Brasil)', '🇧🇷'], ['de', 'Deutsch', '🇩🇪'], ['es', 'Español', '🇪🇸'], ['he', 'עברית', '🇮🇱'], ['pl', 'Polski', '🇵🇱'], ['pa', 'ਪੰਜਾਬੀ', '🇮🇳'], ['it', 'Italiano', '🇮🇹'], ['uk', 'Українська', '🇺🇦'], ['si', 'සිංහල', '🇱🇰'], ['id', 'Bahasa Indonesia', '🇮🇩'], ['fr', 'Français', '🇫🇷'], ['ar', 'العربية', '🇪🇬'], ['fa', 'فارسی', '🇮🇷']]) {
   assert.ok(i18n.includes(`("${code}", "${name}", "${flag}")`), `General offers ${name} with its flag`);
 }
-assert.ok(i18n.includes('first == "ar" || first.hasPrefix("ar-")'), 'an Arabic iPhone starts in Arabic');
-assert.ok(i18n.includes('first == "fa" || first.hasPrefix("fa-")'), 'a Persian iPhone starts in Persian');
+assert.ok(i18n.includes('case "ru", "tr", "de", "es", "pl", "it", "uk", "si", "fr", "ar", "fa":'), 'an Arabic or Persian iPhone starts in its language');
 assert.ok(i18n.includes('var isRtl: Bool { lang == "he" || lang == "ar" || lang == "fa" }'), 'Hebrew, Arabic and Persian read from the right');
 const project = fs.readFileSync(path.join(IOS, 'project.yml'), 'utf8');
 // The catalog is Gurmukhi: exact pa with a Gurmukhi script, or no script outside Pakistan, only.
