@@ -112,9 +112,12 @@ final class History {
     }
 
     // Off: the saved history and its key go (this session's lists stay until TwinDesk quits).
+    // The cached key goes too: kept, turning it back on in this session would encrypt with a
+    // key the Keychain no longer holds, and the saved history could not be opened after a restart.
     private func forget() {
         for what in ["clip", "notifs"] { try? FileManager.default.removeItem(at: file(what)) }
         SecItemDelete([kSecClass as String: kSecClassGenericPassword, kSecAttrAccount as String: History.account] as CFDictionary)
+        cached = nil
     }
 
     // The key: 256 bits in the Keychain, this device only.
