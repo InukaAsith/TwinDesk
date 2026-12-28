@@ -43,6 +43,10 @@
     if (/[.-]{2}|\(\s*\)/.test(plain)) return null;
     if (/^\d{4}-\d{2}-\d{2}$/.test(plain) || /^\d{1,2}[.-]\d{1,2}[.-]\d{2,4}$/.test(plain)) return null; // a date
     if (/^\d+\.\d+$/.test(plain)) return null; // a decimal
+    // An IP address (192.168.1.1): four dotted groups of at most 255. A dotted phone number
+    // (650.555.0100, +1.650.555.0100) has a group past that, so it still gets its button.
+    const ip = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(plain.trim());
+    if (ip && ip.slice(1).every((g) => Number(g) <= 255)) return null;
     return { kind: 'call', url: 'tel:' + (plain.trim().startsWith('+') ? '+' : '') + digits };
   }
 
