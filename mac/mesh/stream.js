@@ -180,7 +180,8 @@ class Stream extends EventEmitter {
   }
 
   _ensureWindow() {
-    if (this.win && !this.win.isDestroyed()) return Promise.resolve();
+    // Still loading for another start: wait for the page too, or this one's 'start' goes to nobody.
+    if (this.win && !this.win.isDestroyed()) return this.winLoad || Promise.resolve();
     this.win = new BrowserWindow({
       show: false,
       webPreferences: {
@@ -197,7 +198,9 @@ class Stream extends EventEmitter {
       this._scheduleRetry();
     });
     this.win.webContents.on('console-message', (e) => console.log(`[capture] ${e.message}`));
-    return this.win.loadFile(path.join(__dirname, '..', 'capture.html'));
+    const load = this.winLoad = this.win.loadFile(path.join(__dirname, '..', 'capture.html'));
+    load.catch(() => { if (this.winLoad === load) this.winLoad = null; }); // the next start may go on
+    return load;
   }
 
   _toWindow(channel, msg) {
