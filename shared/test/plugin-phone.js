@@ -25,7 +25,9 @@ function plugin(id, more, main) {
 
 (async () => {
   const man = (phone) => M.manifest({ id: 'demo', name: 'Demo', version: '1.0.0', phone });
-  assert.deepStrictEqual(man({ html: 'ui/index.html' }).m.phone, { title: 'Demo', desc: '', html: 'ui/index.html', uses: [] });
+  assert.deepStrictEqual(man({ html: 'ui/index.html' }).m.phone, { title: 'Demo', desc: '', html: 'ui/index.html', uses: [], away: false });
+  assert.strictEqual(man({ html: 'ui/index.html', away: true }).m.phone.away, true);
+  assert.strictEqual(man({ html: 'ui/index.html', away: 'yes' }).m.phone.away, false);
   assert.deepStrictEqual(man({ html: 'ui/index.html', uses: ['root', 'voice', 'notify'] }).m.phone.uses, ['notify', 'voice']);
   assert.strictEqual(man(undefined).m.phone, null);
   for (const html of ['../x.html', 'index.html', '/ui/x.html', 'ui/x.js', undefined]) assert.ok(!man({ html }).ok, `${html} refused`);
@@ -63,6 +65,7 @@ exports.activate = (c) => {
   assert.ok(host.run('board').ok);
   assert.deepStrictEqual(got('pages').map(([to]) => to), ['ph'], 'only the phone that can show it hears');
   const page = got('pages')[0][1].pages[0];
+  assert.ok(!('away' in page), 'only a plugin that says so opens without its computer');
   assert.deepStrictEqual([page.p, page.title, page.color, page.icon.line, page.html, page.files], ['board', 'Board', '#112233', 'M1 1h3', 'ui/index.html', [['ui/index.html', 15], ['ui/sub/big.js', 200000]]], 'and only the page’s folder');
 
   // files, in parts
@@ -101,6 +104,17 @@ exports.activate = (c) => {
   up = ['pc', 'ph']; peerEv.emit('welcome', 'ph'); assert.strictEqual(got('ask').length, 1, 'it hears it when it is back');
   say({ k: 'asked', p: 'board', i: got('ask')[0][1].i, ok: true }); assert.strictEqual((await one.r).value, true);
   sent.length = 0; for (let i = 0; i < 30; i++) await host.call('board', 'notify', { title: 'x' }); assert.strictEqual(got('notify').length, 20, 'no flood');
+
+  // a scene for flicked files: apart from the pages, with how it looks, and gone when the plugin leaves it to TwinDesk
+  plugin('ufo', { phone: { scene: true, html: 'ui/index.html' } }, `let look = { data: { style: 'ufo' }, light: '#2bff77' };
+exports.activate = (c) => { c.phonePage.state(() => look); c.handle('off', () => { look = null; c.phonePage.refresh(); }); };`);
+  sent.length = 0; assert.ok(host.run('ufo').ok); host.allow('ufo', 'ph', 'always'); await tick();
+  const offer = got('pages').pop()[1];
+  assert.ok(!offer.pages.some((p) => p.p === 'ufo'), 'no page to open');
+  assert.deepStrictEqual(offer.scenes.map((p) => [p.p, p.look]), [['ufo', { data: { style: 'ufo' }, light: '#2bff77' }]]);
+  sent.length = 0; await host.call('ufo', 'off'); await tick();
+  assert.strictEqual(got('pages').pop()[1].scenes, undefined);
+  host.stop('ufo');
 
   // over Bluetooth alone it waits
   ble = 'ph';

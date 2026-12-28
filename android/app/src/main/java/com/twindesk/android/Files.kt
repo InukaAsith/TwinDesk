@@ -65,6 +65,7 @@ class Files(core: Core) : Feature(core) {
         var done = 0
         var ok = true
         var got = 0L
+        val saved = !target.toDownloads && target.onDone == null // into the folder chosen on Flick (SaveTo.kt)
         val placed = mutableListOf<Pair<Uri, String?>>() // (uri, mime) of each file, in order
         val tops = linkedSetOf<String>()
         val key = (id.hashCode() and 0x7fff)
@@ -439,8 +440,8 @@ class Files(core: Core) : Feature(core) {
                 val id = m.optString("drag")
                 if (id.isNotEmpty()) {
                     drags[id] = m.optInt("files", 0)
-                    if (m.optInt("files", 0) == 0) core.send(msg("drag.end", "drag" to id, "result" to "dropped", "where" to "Download/TwinDesk"))
-                    else expect(id, Target(true))
+                    if (m.optInt("files", 0) == 0) core.send(msg("drag.end", "drag" to id, "result" to "dropped", "where" to SaveTo.downloads(core.store)))
+                    // where they go is looked up as they come (offer)
                 }
             }
             "drag.cancel" -> io.execute {
@@ -499,11 +500,12 @@ class Files(core: Core) : Feature(core) {
         if (size < 0 || size > Proto.FILE_MAX_BYTES) return refuse(id, "too_big")
         val batchId = (if (drop == "drag") m.optString("drag") else m.optString("batch")).ifEmpty { id }
         if (batchId in dropped) return refuse(id, "cancelled")
+        if (drop == "send" && batchId.startsWith(FLICK) && !core.flickIn.here) return refuse(id, "not_allowed") // Flick › Settings
         val rel = m.optString("rel").ifEmpty { m.optString("name") }.split('/').filter { it.isNotEmpty() }.map(::cleanSegment)
         if (rel.isEmpty()) return refuse(id, "bad_name")
         var batch = batches[batchId]
         if (batch == null) {
-            val target = expected.remove(batchId) ?: if (drop == "send" || drop == "drag") Target(true) else return refuse(id, "not_expected")
+            val target = expected.remove(batchId) ?: if (drop == "send" || drop == "drag") (SaveTo.dir(core.store)?.let { Target(false, it, SaveTo.name(core.store), keepBoth = true) } ?: Target(true)) else return refuse(id, "not_expected")
             batch = Batch(batchId, drop, m.optInt("count", 1).coerceAtLeast(1), m.optLong("bytes", size), target)
             batch.ctl = drop == "send" && m.optInt("q") == 1
             if (drop == "send") m.optString("cont").ifEmpty { null }?.let { batch.root = it.take(128) }
@@ -531,7 +533,7 @@ class Files(core: Core) : Feature(core) {
         try {
             val inc = if (old != null) Incoming(id, batchId, name, rel.joinToString("/"), size, NoOut, old.uri, null, old)
             else if (batch.target.toDownloads) {
-                val dir = (listOf("Download", "TwinDesk") + rel.dropLast(1)).joinToString("/") + "/"
+                val dir = (listOf(SaveTo.downloads(core.store)) + rel.dropLast(1)).joinToString("/") + "/"
                 val mime = mimeOf(name)
                 val values = ContentValues().apply {
                     put(MediaStore.Downloads.DISPLAY_NAME, name)
@@ -544,12 +546,13 @@ class Files(core: Core) : Feature(core) {
                 Incoming(id, batchId, name, rel.joinToString("/"), size, if (part != null) NoOut else core.ctx.contentResolver.openOutputStream(uri)!!, uri, null, part)
             } else {
                 var f = File(batch.target.dir!!, rel.joinToString("/"))
-                if (batch.target.keepBoth && rel.size == 1) {
+                if (batch.target.keepBoth && rel.size == 1 && !batch.saved) {
                     var i = 2
                     val dot = name.lastIndexOf('.')
                     val (base, ext) = if (dot > 0) name.substring(0, dot) to name.substring(dot) else name to ""
                     while (f.exists()) f = File(batch.target.dir, "$base ${i++}$ext")
                 }
+                if (batch.saved) f = SaveTo.free(f)
                 f.parentFile?.mkdirs()
                 Incoming(id, batchId, name, rel.joinToString("/"), size, f.outputStream(), null, f)
             }
@@ -612,9 +615,13 @@ class Files(core: Core) : Feature(core) {
             batch?.placed?.add(f.uri to mimeOf(f.name))
         } else if (f.file != null) {
             // (only FileClip's folder is shared through the FileProvider; a folder on the storage isn't)
+            if (batch?.saved == true) { // the folder chosen on Flick: known to the phone's other apps, and opened from the notification
+                core.send(msg(Proto.T.FILE_DONE, "id" to f.id, "ok" to true, "path" to batch.target.where + "/${f.rel}"))
+                return SaveTo.seen(core.ctx, f.file) { u -> io.execute { u?.let { batch.placed.add(it to mimeOf(f.name)) }; fileFinished(batch, true) } }
+            }
             runCatching { FileProvider.getUriForFile(core.ctx, "${core.ctx.packageName}.files", f.file) }.getOrNull()?.let { batch?.placed?.add(it to mimeOf(f.name)) }
         }
-        core.send(msg(Proto.T.FILE_DONE, "id" to f.id, "ok" to true, "path" to (batch?.target?.where?.ifEmpty { null } ?: "Download/TwinDesk") + "/${f.rel}"))
+        core.send(msg(Proto.T.FILE_DONE, "id" to f.id, "ok" to true, "path" to (batch?.target?.where?.ifEmpty { null } ?: SaveTo.downloads(core.store)) + "/${f.rel}"))
         batch?.let { fileFinished(it, true) }
     }
 
@@ -927,7 +934,7 @@ class Files(core: Core) : Feature(core) {
         if (!ok) b.ok = false
         if (b.done < b.count) return
         batches.remove(b.id)
-        val where = b.target.where.ifEmpty { "Download/TwinDesk" }
+        val where = b.target.where.ifEmpty { SaveTo.downloads(core.store) }
         if (drags.remove(b.id) != null) core.send(msg("drag.end", "drag" to b.id, "result" to if (b.ok) "dropped" else "failed", "where" to where))
         else core.send(msg(Proto.T.FILES_DONE, "batch" to b.id, "ok" to b.ok, "where" to where, "files" to b.done))
         val from = core.host?.name ?: tr("your computer")
@@ -947,7 +954,7 @@ class Files(core: Core) : Feature(core) {
         } else {
             val open = if (b.placed.size == 1) Notify.viewIntent(b.placed[0].first, b.placed[0].second)
             else Intent(android.app.DownloadManager.ACTION_VIEW_DOWNLOADS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            Notify.files(core.ctx, b.key, if (b.ok) tr("{what} from {from}", "what" to what, "from" to from) else tr("Some files didn’t arrive from {from}", "from" to from), if (b.ok) tr("In Downloads › TwinDesk. Tap to open.") else tr("{what} is incomplete", "what" to what), null, open)
+            Notify.files(core.ctx, b.key, if (b.ok) tr("{what} from {from}", "what" to what, "from" to from) else tr("Some files didn’t arrive from {from}", "from" to from), if (b.ok) SaveTo.line(core.store) else tr("{what} is incomplete", "what" to what), null, open)
         }
         core.changed()
     }
@@ -1005,6 +1012,7 @@ class Files(core: Core) : Feature(core) {
         val bytes = unique.sumOf { it.size }
         val tops = unique.map { it.rel.ifEmpty { it.name }.substringBefore('/') }.toSet()
         val b = OutBatch(batch, kind, from?.name?.ifEmpty { null } ?: if (tops.size == 1) tops.first() else trCount(tops.size, "item"), unique.size, bytes)
+        b.shown = batch.startsWith(FLICK) // a flick is always told to its end, however small
         b.order = from?.order ?: orders.incrementAndGet()
         b.doneFiles = from?.doneFiles ?: 0
         b.doneBytes = from?.doneBytes ?: 0
@@ -1311,7 +1319,7 @@ class Files(core: Core) : Feature(core) {
         b.lastNote = now
         core.changed()
         // Over 5 MB: a notification with a live progress bar, as for files coming in.
-        if (b.bytes > 5L * 1024 * 1024 && b.kind != "backup") { // Photo backup's: quiet
+        if ((b.bytes > 5L * 1024 * 1024 || b.id.startsWith(FLICK)) && b.kind != "backup") { // Photo backup's: quiet
             b.shown = true
             Notify.files(core.ctx, b.key, tr("Sending {file} to {name}", "file" to b.name, "name" to (core.host?.name ?: tr("your computer"))), moving(b.sent + b.doneBytes, b.bytes + b.doneBytes, b.meter), pct(b.sent + b.doneBytes, b.bytes + b.doneBytes), null, up = true, cancel = b.id, pause = if (b.kind == "send") b.id else null)
             if (outBatches[b.id] == null) Notify.cancelFiles(core.ctx, b.key) // cancelled meanwhile

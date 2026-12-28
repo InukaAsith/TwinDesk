@@ -184,7 +184,7 @@ private fun peerHas(t: Tab, mine: Set<String>, can: (String) -> Boolean): Boolea
         Tab.Screen -> can("screen")
         Tab.Clipboard -> can("clip")
         Tab.Notifications -> can("notifs")
-        Tab.Files -> can("files")
+        Tab.Files, Tab.Flick -> can("files")
         Tab.Messages -> can("messages") || "messages" in mine
         Tab.Photos -> can("photos") || "photos" in mine
         Tab.FileAccess -> can("fs") || "fs" in mine
@@ -221,7 +221,7 @@ private fun defaultBar(kind: String) = if (kind == "computer" || kind == NavOrde
 // Home always; with a phone, only what it can do.
 private fun shown(core: Core, t: Tab) = core.moduleOn(t.name.lowercase()) && // General › Modules (Modules.kt)
     (t != Tab.Deck || (core.host != null && core.deck.offered)) && // the computer has the Deck on
-    (t != Tab.Plugins || (core.host != null && core.pluginPages.pages.isNotEmpty())) &&
+    (t != Tab.Plugins || core.pluginPages.pages.isNotEmpty()) &&
     (t != Tab.Apps || core.host?.os.let { it == null || it == "mac" || it == "win" || it == "linux" }) && // a computer's apps
     if (peerMode(core)) peerShown(core, t) else true
 
@@ -427,7 +427,7 @@ fun App(core: Core, resumed: Int) {
                 }
             }
         }
-        if (Flick.pile != null || tab == Tab.Flick) FlickHand() // photos held above the page (Flick.kt)
+        if (Flick.pile != null || Flick.hold != null || tab == Tab.Flick) FlickHand(core) // photos held above the page (Flick.kt)
     }
 }
 
@@ -566,6 +566,15 @@ private fun Page(core: Core, v: Int, resumed: Int, tab: Tab, modifier: Modifier)
         Column(modifier.fillMaxHeight().padding(horizontal = 24.dp, vertical = 20.dp)) { Column(Modifier.widthIn(max = 820.dp).weight(1f).align(Alignment.CenterHorizontally)) { DropPage(core, v) } }
         return
     }
+    // Flick: its list is the height of the screen.
+    if (tab == Tab.Flick) {
+        var intro by remember { mutableStateOf(Flick.linked(core) && core.store.prefsString("flick.tour", "").isEmpty()) }
+        Box(modifier) {
+            Column(Modifier.fillMaxSize().flickBlur(core).padding(horizontal = 16.dp).padding(top = 16.dp)) { Column(Modifier.widthIn(max = 1200.dp).weight(1f).align(Alignment.CenterHorizontally)) { FlickPage(core, v) } }
+            if (intro) FlickIntro { intro = false; core.store.setPrefsString("flick.tour", "1") }
+        }
+        return
+    }
     Column(modifier.fillMaxHeight().verticalScroll(rememberScrollState()).padding(horizontal = if (LocalConfiguration.current.screenWidthDp >= 600) 24.dp else 16.dp, vertical = 20.dp)) {
         Column(Modifier.widthIn(max = if (tab == Tab.Overview || tab == Tab.Activity) 1200.dp else 820.dp).fillMaxWidth().align(Alignment.CenterHorizontally)) { // Home's cards side by side on a tablet
             if (peerMode(core) && tab != Tab.Overview && tab != Tab.Connection && tab != Tab.General && tab != Tab.About) PeerPage(core, v, tab.name)
@@ -586,7 +595,7 @@ private fun Page(core: Core, v: Int, resumed: Int, tab: Tab, modifier: Modifier)
                 Tab.Clipboard -> ClipboardPage(core, v)
                 Tab.Notifications -> NotificationsPage(core, v + resumed)
                 Tab.Files -> FilesPage(core, v)
-                Tab.Flick -> FlickPage(core, v)
+                Tab.Flick -> Unit // above
                 Tab.Rezume -> RezumePage(core, v)
                 Tab.Drop -> Unit // above
                 Tab.Activity -> ActivityPage(core, v)
@@ -1754,11 +1763,10 @@ private fun NotificationsPage(core: Core, v: Int) {
 // ---- Flick ----
 
 @Composable
-private fun FlickPage(core: Core, v: Int) {
+private fun ColumnScope.FlickPage(core: Core, v: Int) {
     @Suppress("UNUSED_EXPRESSION") v // redraw on every Core change (Compose skips unread parameters)
-    PageHead(tr("Flick"), tr("Hold a file or a photo and flick it to the computer."))
-    if (core.host == null) { NotConnected(core, v, "files"); return }
-    FlickCard(core, them(core)) // Flick.kt
+    if (!Flick.linked(core)) { PageHead(tr("Flick"), tr("Drag a file or a photo off any side of the screen, to the computer.")); NotConnected(core, v, "files"); return }
+    FlickBody(core) // FlickPage.kt
 }
 
 // ---- Files ----
@@ -1821,7 +1829,10 @@ private fun FilesPage(core: Core, v: Int) {
     }
     MacCard(tr("From {name}", "name" to name)) {
         MacRow(tr("Drag across the screen edge"), tr("Saved to Downloads › TwinDesk"), first = true, icon = Ico.cursor)
-        if (core.pointer.allowed) SwitchRow(tr("Show files as they come in"), tr("Light at the edge, and the files coming out of it"), core.flickIn.on, icon = Ico.files) { core.store.setFlag("flick.in", it); core.changed() }
+        if (core.pointer.allowed) {
+            SwitchRow(tr("Show animations when files are flicked"), tr("Light and a wave over the screen, and the files coming out of it"), core.flickIn.on, icon = Ico.files) { core.store.setFlag("flick.in", it); core.changed() }
+            SwitchRow(tr("Show animations when dragging files"), tr("Only at the edge, where they come in"), core.flickIn.drags, icon = Ico.cursor) { core.store.setFlag("flick.drag", it); core.changed() }
+        }
         MacRow(tr("Copy on {name} with ⌃⌥C", "name" to name), tr("Paste or save here"), icon = Ico.clipboard)
         MacRow(tr("Drop on the phone window"), tr("Files dropped on its window on {name} save here", "name" to name), icon = Ico.display)
     }
@@ -2412,6 +2423,7 @@ private fun AboutPage(core: Core, v: Int) {
         Logo(110)
         Text(tr("TwinDesk for Android"), fontSize = 28.sp, fontWeight = FontWeight.Bold, color = pal.text, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 10.dp))
         Text(tr("All your computers and phones as one desk"), color = pal.text, fontSize = 15.sp, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 4.dp))
+        Text(tr("by inukaasith"), color = pal.accent, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 6.dp))
         Text(tr("Version {version}", "version" to BuildConfig.VERSION_NAME), color = pal.muted, fontSize = 13.sp, modifier = Modifier.padding(top = 6.dp, bottom = 20.dp))
     }
     val ctx = LocalContext.current

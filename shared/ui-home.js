@@ -283,7 +283,7 @@
     share: { name: 'Share without connecting', group: 'TwinDesk', make() {
       return { el: card(tr('Share without connecting'), '', [
         link('qr', tr('Share by QR code'), () => UI.api.qrShare && UI.api.qrShare({ op: 'window' })),
-        link('folder', tr('File Shelf'), () => UI.api.showFileShelf && UI.api.showFileShelf('shelf')),
+        window.TdModules && TdModules.off.includes('fileshelf') ? null : link('folder', tr('File Shelf'), () => UI.api.showFileShelf && UI.api.showFileShelf('shelf')),
         link('globe', tr('TwinDesk Web'), () => UI.go('web')),
       ]), paint() {} };
     } },

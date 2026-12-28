@@ -3,6 +3,8 @@
   if (typeof module === 'object' && module.exports) module.exports = messages;
   else (root.TwinDeskLanguages = root.TwinDeskLanguages || {})["ar"] = messages;
 })(typeof globalThis !== 'undefined' ? globalThis : this, {
+  "Allow this device to open apps": "السماح لهذا الجهاز بفتح التطبيقات",
+  "Opens this computer’s apps there, each in a window of its own. Needs control.": "يفتح تطبيقات هذا الكمبيوتر هناك، كل منها في نافذة خاصة به. يتطلب التحكم.",
   "KDE window sharing": "مشاركة نوافذ KDE",
   "System managed": "يديره النظام",
   "Install dependencies": "تثبيت الحزم المطلوبة",
@@ -4896,7 +4898,6 @@
   "Receiving": "استقبال",
   "From your phone": "من هاتفك",
   "Flick": "Flick",
-  "In TwinDesk on the phone, open Flick, hold a photo and flick it off any side of the screen. It comes in on the opposite side here.": "في TwinDesk على الهاتف، افتح Flick واضغط مطولًا على صورة ثم اقذفها خارج أي جانب من الشاشة. ستصل هنا من الجانب المقابل.",
   "Flick (file drags)": "Flick (سحب الملفات)",
   "Animation is off": "الحركة متوقفة",
   "Change the animation shown when files are dragged or flicked to another device, with their names and small pictures": "تغيير الحركة التي تظهر عند سحب الملفات أو قذفها إلى جهاز آخر، مع أسمائها وصورها المصغرة",
@@ -5060,4 +5061,16 @@
   "It connects when the iPhone is near.": "يتصل عندما يكون iPhone قريبًا.",
   "Keep ADB connected": "إبقاء ADB متصلاً",
   "Off: over Wi-Fi, ADB disconnects after a minute without use and connects again when needed. Text copied on the phone then comes only from TwinDesk there.": "عند الإيقاف: عبر Wi-Fi، ينقطع اتصال ADB بعد دقيقة من عدم الاستخدام ويتصل مجددًا عند الحاجة. ويصل النص المنسوخ على الهاتف عندها من TwinDesk على الهاتف فقط.",
+  "Connect a device, then set where it sits on the {page} page.": "صِل جهازًا، ثم حدّد مكانه في صفحة {page}.",
+  "Throw at the edge where the device is. Change where it sits on the {page} page.": "اقذف نحو الحافة التي يوجد عندها الجهاز. غيّر مكانه في صفحة {page}.",
+  "Drag animation": "حركة السحب",
+  "Drop flicked files into what’s open": "إسقاط الملفات المقذوفة في ما هو مفتوح",
+  "Edge only": "الحافة فقط",
+  "Flick animation": "حركة Flick",
+  "In TwinDesk on the phone, open Flick and drag a photo off any side of the screen. It comes in on the opposite side here.": "في TwinDesk على الهاتف، افتح Flick واسحب صورة خارج أي جانب من الشاشة. ستصل هنا من الجانب المقابل.",
+  "Into the folder or the app in front here. An app gets them pasted, through the clipboard. Off: they go to Downloads": "في المجلد أو التطبيق الظاهر هنا في المقدمة. تُلصق في التطبيق عبر الحافظة. عند الإيقاف: تذهب إلى التنزيلات",
+  "Only at the edge, as a file goes over. Dragged back, nothing shows": "عند الحافة فقط، أثناء عبور الملف. إذا سحبته عائدًا فلا يظهر شيء",
+  "Where your devices are": "أماكن أجهزتك",
+  "Show animations when dragging files": "إظهار الحركات عند سحب الملفات",
+  "by inukaasith": "من inukaasith",
 });

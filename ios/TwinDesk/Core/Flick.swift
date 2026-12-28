@@ -1,9 +1,10 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
-// Flick (docs/flick.md): photos held on the Flick page, or files held over TwinDesk from another app, flicked off any side of
-// the screen. They go to the computer and come in on the opposite side of its screen, at the same place along it (`flick`,
+// Flick (docs/flick.md): photos lifted on the Flick page, or files held over TwinDesk from another app, flicked off any side of
+// the screen. Held at a side they are half here and half on the computer, moving along with the hand. They go to the computer and come in on the opposite side of its screen, at the same place along it (`flick`,
 // shared/flick.js; the files go as any others do). The same as Android's Flick.kt. Its views: UI/FlickView.swift.
 import ImageIO
 import Photos
+import SwiftUI
 import UIKit
 
 enum Flick {
@@ -11,7 +12,13 @@ enum Flick {
     struct Off: Equatable { let side: String; let at: CGFloat }
 
     static let fast: CGFloat = 800 // pt/s: a flick
-    static let border: CGFloat = 24 // pt: let go this close to a side counts too
+    static let border: CGFloat = 34 // pt: at a side, held or let go
+    static let away: CGFloat = 64 // pt: this far from it again, pulled back in
+    static let batch = "flick-" // how the id of a flicked batch begins (shared/flick-land.js)
+
+    // The Flick page's settings (FlickSettings).
+    static func here(_ store: Store) -> Bool { store.flag("flick.here", true) } // files flicked to this device are taken; off: refused, and nothing drawn
+    static func drawn(_ store: Store) -> Bool { store.flag("flick.show", true) } // the animations, both ways
 
     // The hand let go at `p`, moving `v` pt/s, on a screen of `size`. nil: put down, not flicked.
     static func off(_ p: CGPoint, _ v: CGVector, _ size: CGSize) -> Off? {
@@ -50,13 +57,18 @@ enum Flick {
     @discardableResult
     static func tell(_ core: Core, _ off: Off, count: Int, files: [JSON]) -> String {
         let id = String(UUID().uuidString.prefix(12))
-        core.send(msg("flick", ["id": id, "do": "go", "side": opposite(off.side), "at": Double(off.at), "count": count, "files": files]))
+        core.flick(["id": id, "do": "go", "side": opposite(off.side), "at": Double(off.at), "count": count, "files": files])
         return id
     }
 
     // A small JPEG for it, in base64: 256 pixels, 64 KB at most.
     static func thumb(_ img: UIImage) -> String? {
-        guard let s = img.jpegData(compressionQuality: 0.75)?.base64EncodedString(), s.count <= 64 * 1024 else { return nil }
+        let o = UIGraphicsImageRendererFormat()
+        o.scale = 1
+        o.opaque = true
+        let k = min(1, 256 / max(1, max(img.size.width, img.size.height) * img.scale)) * img.scale, size = CGSize(width: max(1, img.size.width * k), height: max(1, img.size.height * k))
+        let flat = UIGraphicsImageRenderer(size: size, format: o).image { c in UIColor.white.setFill(); c.fill(CGRect(origin: .zero, size: size)); img.draw(in: CGRect(origin: .zero, size: size)) } // an icon is see-through
+        guard let s = flat.jpegData(compressionQuality: 0.75)?.base64EncodedString(), s.count <= 64 * 1024 else { return nil }
         return s
     }
 
@@ -66,20 +78,139 @@ enum Flick {
         return thumb(UIImage(cgImage: c))
     }
 
-    // Photos of the library, to the computer; off nil: sent, not flicked.
-    static func send(_ core: Core, _ assets: [PHAsset], _ pics: [UIImage?], _ off: Off?) {
-        guard core.connected, !assets.isEmpty else { return }
-        if let off = off {
-            let ble = core.link.viaBle
-            let files: [JSON] = (0..<min(3, assets.count)).map { i in
-                var f: JSON = ["name": PHAssetResource.assetResources(for: assets[i]).first?.originalFilename ?? "photo.jpg"]
-                if !ble, i < pics.count, let p = pics[i], let t = thumb(p) { f["thumb"] = t } // over Bluetooth they'd wait in front of the rest
-                return f
+    // The system's own icon for a file of that kind.
+    static func icon(_ name: String) -> UIImage? { UIDocumentInteractionController(url: URL(fileURLWithPath: "/" + (name.isEmpty ? "file" : name.replacingOccurrences(of: "/", with: "_")))).icons.last }
+
+    // Photos and files, to the computer or the other phone. One that can't be read goes back on the shelf.
+    static func send(_ core: Core, _ items: [FlickItem]) {
+        guard core.flicks, !items.isEmpty else { return }
+        core.hub.originals(of: items.compactMap { $0.asset }) { photos in
+            DispatchQueue.global(qos: .userInitiated).async {
+                var files: [URL] = [], left: [FlickItem] = []
+                for x in items { if let u = x.url { if let c = FlickFolders.copy(u) { files.append(c) } else { left.append(x) } } }
+                DispatchQueue.main.async {
+                    if !core.flickFiles(photos + files) { left = items }
+                    FlickShelf.shared.add(left)
+                }
             }
-            tell(core, off, count: assets.count, files: files)
         }
-        core.hub.originals(of: assets) { urls in
-            DispatchQueue.main.async { _ = core.files.send(urls) }
+    }
+}
+
+// Where it goes: the computer, or the other phone (one of them has the session; Peer.swift).
+extension Core {
+    var flicks: Bool { connected || peer.connected }
+    func flick(_ m: JSON) { if connected { send(msg("flick", m)) } else { peer.send(msg("flick", m)) } }
+    func flickFiles(_ urls: [URL]) -> Bool {
+        let id = Flick.batch + UUID().uuidString
+        return connected ? files.send(urls, batch: id) : peer.sendFiles(urls, batch: id)
+    }
+}
+
+// Files coming from the computer or another phone, drawn while TwinDesk is on the screen (iOS lets no app draw over another): `flick`, only a
+// picture; the files come as ever.
+final class FlickIn: Feature {
+    private var id = "" // main thread
+
+    override func onMessage(_ t: String, _ m: JSON) -> Bool {
+        guard t == "flick" else { return false }
+        DispatchQueue.main.async { self.told(m) }
+        return true
+    }
+    override func onClosed() { DispatchQueue.main.async { if FlickShow.shared.incoming { FlickShow.shared.clear() } } }
+
+    private func told(_ m: JSON) {
+        let show = FlickShow.shared, what = m.str("do", max: 8), from = m.str("id", max: 64)
+        let at = CGFloat(min(1, max(0, (m["at"] as? NSNumber)?.doubleValue ?? 0.5)))
+        if what == "hold" || what == "go" {
+            guard Flick.here(core.store), Flick.drawn(core.store), UIApplication.shared.applicationState == .active, FlickPile.shared.count == 0 else { return }
+            if show.incoming, from == id, what == "go", show.phase == .hold { show.move(at); show.go(); return }
+            let side = m.str("side", max: 8)
+            guard ["left", "right", "top", "bottom"].contains(side) else { return }
+            id = from
+            show.begin(core, side: side, at: at, files: files(m), count: min(99999, max(1, m.int("count", 1))), incoming: true)
+            if what == "go" { show.go() }
+            return
         }
+        guard show.incoming, from == id else { return }
+        switch what {
+        case "at": show.move(at)
+        case "pics": show.pictures(files(m))
+        case "off": show.off()
+        default: break
+        }
+    }
+
+    // What was said, made safe to draw.
+    private func files(_ m: JSON) -> [JSON] {
+        ((m["files"] as? [JSON]) ?? []).prefix(3).map { f in
+            let t = f.str("thumb", max: 64 * 1024 + 1)
+            return ["name": f.str("name", max: 200), "dir": f.bool("dir"), "thumb": t.count <= 64 * 1024 && Data(base64Encoded: t) != nil ? t : ""]
+        }
+    }
+}
+
+// The light at a side of this screen, for files that leave or come in there. A plugin's animation (UI/FlickScene.swift) draws in its
+// place where the computer has one. Whatever is or isn't heard, it's gone within seconds.
+final class FlickShow: ObservableObject {
+    static let shared = FlickShow()
+    enum Phase { case none, hold, go, off }
+    @Published private(set) var phase = Phase.none
+    @Published private(set) var side = "left"
+    @Published private(set) var at: CGFloat = 0.5
+    @Published private(set) var pics: [UIImage?] = []
+    @Published private(set) var count = 0
+    @Published private(set) var scene: FlickScene?
+    @Published private(set) var tint: UIColor = .white
+    private(set) var incoming = false
+    private(set) var went = Date.distantPast
+    private var end: DispatchWorkItem?
+
+    func begin(_ core: Core, side: String, at: CGFloat, files: [JSON], count: Int, incoming: Bool) {
+        clear()
+        self.side = side; self.at = at; self.count = count; self.incoming = incoming
+        guard Flick.drawn(core.store) else { return } // the files go all the same
+        tint = core.pluginPages.light ?? .white
+        pics = incoming ? Self.images(files) : []
+        if let s = core.pluginPages.scene {
+            let v = FlickScene(core, s) { [weak self] in self?.clear() }
+            v.begin(side: side, at: at, leaving: !incoming, count: count, files: files)
+            scene = v
+        }
+        withAnimation(.easeOut(duration: 0.3)) { phase = .hold }
+        over(11)
+    }
+    func move(_ at: CGFloat) { self.at = at; scene?.move(at) }
+    func pictures(_ files: [JSON]) { if incoming { pics = Self.images(files) }; scene?.pictures(files) }
+    func go() {
+        guard phase == .hold else { return }
+        went = Date()
+        scene?.go(at)
+        withAnimation(.easeOut(duration: 0.9)) { phase = .go }
+        over(scene == nil ? (incoming ? 1.9 : 0.95) : 6)
+    }
+    func off() {
+        guard phase == .hold else { return }
+        scene?.off()
+        withAnimation(.easeOut(duration: 0.22)) { phase = .off }
+        over(scene == nil ? 0.25 : 1.2)
+    }
+    func clear() {
+        end?.cancel(); end = nil
+        scene?.destroy()
+        if scene != nil { scene = nil }
+        if phase != .none { phase = .none }
+        pics = []
+        incoming = false
+    }
+    private func over(_ s: Double) {
+        end?.cancel()
+        let w = DispatchWorkItem { [weak self] in self?.clear() }
+        end = w
+        DispatchQueue.main.asyncAfter(deadline: .now() + s, execute: w)
+    }
+    private static func images(_ files: [JSON]) -> [UIImage?] {
+        let l = files.map { f in Data(base64Encoded: f.str("thumb", max: 64 * 1024)).flatMap { UIImage(data: $0) } ?? (f.bool("dir") ? nil : Flick.icon(f.str("name", max: 200))) }
+        return l.isEmpty ? [nil] : l.reversed()
     }
 }

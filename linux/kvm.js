@@ -4,6 +4,7 @@
 // own shortcuts. File drags across the edge: in, a drop into a folder (dragrecv.js); out, on X11,
 // the helper's edge strip (drop.c) hands us the dragged paths with its `edge` event.
 const P = require('../shared/protocol.js');
+const { flickOff } = require('../shared/flick-land.js');
 const { Silence } = require('../shared/silence.js');
 const { CapsSync } = require('../shared/capsync.js');
 const blepipe = require('../shared/blepipe.js');
@@ -285,7 +286,7 @@ class Kvm {
   // Tell the helper where the edge is and whether to watch it.
   // Flick (shared/flick.js): files thrown at the border go to the other device, the mouse not shared with it. A switch
   // of its own: file drags with the shared mouse (edgeDrag) go on without it, and it without them.
-  _flicks() { const f = this.settings.files; return !!(this.connected && f.flickThrow && f.dropToMac); }
+  _flicks() { const f = this.settings.files; return !!(this.connected && f.flickThrow && !flickOff() && f.dropToMac); }
 
   // What is at that place of an edge.
   flickTo(side, at) {

@@ -5,6 +5,8 @@
 //   Not sharing it (or a device whose pointer can't be ours, an iPhone): pulled away from the edge, then thrown at the border
 //   and let go there, the files go to its Downloads (files.flickThrow, a switch of its own).
 //   Nothing is drawn before the border: a drag that only comes near one is any other drag.
+//   A flick (pulled away, then thrown at the border) has its animation (files.flick), with the mouse shared or not. Any other
+//   drag that goes over has a small one, at the edge alone (files.dragShow, files.dragStyle); brought back, none.
 //   A phone's own: photos flicked off its screen.
 // This part only listens: what draws (flick-window.js) is loaded for an animation and its window goes with it. With
 // Animation on None neither ever is.
@@ -16,13 +18,13 @@
 //     windows()   shared/plugin-windows.js, for a plugin's scene
 //   cross({side, at, to, toSide, toAt, paths})  a held file drag went over `side` here, `at` along it (0 to 1)
 //   strip(m, find, send)                        the helper's strip, where the mouse isn't shared: {do: 'hold', side, offset, paths},
-//                                               'at', 'off', 'drop'. find(side, offset) → {to, toSide, toAt}; send(paths, to)
-//   setScene(plugin id, {html, data, light} | null)    a plugin's scene in place of ours (ctx.flick, plugin-services.js)
-//   preview(arriving)                           → '' or why not
+//                                               'at', 'off', 'drop'; 'thrown': the crossing right after it is a flick. find(side, offset) → {to, toSide, toAt}; send(paths, to)
+//   setScene(plugin id, {html, data, light} | null, drag)    a plugin's scene in place of ours (ctx.flick, plugin-services.js)
+//   preview(arriving, drag)                           → '' or why not
 //
 // The message `flick` {id, do, …}, sender → receiver, only ever a picture (the files go as they always did; who doesn't know it ignores it):
 //   hold {side, at, count, files}   files are held at the receiver's `side`      at {at}   they moved along it
-//   go {side, at, count, files, drag?}  let go: they come in. drag: still held, with the pointer      off   taken back
+//   go {side, at, count, files, drag?, flick?}  let go: they come in. drag: still held, with the pointer; flick: thrown      off   taken back
 //   pics {files}   their small pictures, once made
 'use strict';
 
@@ -35,6 +37,7 @@ const SHOWN = 3; // files drawn at once: the first ones
 const THUMB_PX = 256;
 const THUMB_MAX = 64 * 1024; // base64
 const GAP_MS = 250; // between two animations asked for from outside
+const THROWN_MS = 1500; // from the helper's word of a throw to its crossing (a file manager's drag ends in between)
 const AT_MS = 33; // the hand along the edge, told at most this often (Bluetooth: every third)
 const PICTURE = /\.(jpe?g|png|gif|webp|bmp|heic|heif|tiff?|avif|mp4|mov|m4v|mkv|webm|avi)$/i;
 
@@ -54,13 +57,15 @@ function clean(m) {
   if (m.do === 'pics') return { do: 'pics', id, files: filesOf(m.files) };
   if ((m.do !== 'hold' && m.do !== 'go') || !SIDES.includes(m.side)) return null;
   const files = filesOf(m.files), n = Number(m.count);
-  return { do: m.do, id, side: m.side, at, count: Math.max(1, files.length, Number.isSafeInteger(n) ? Math.min(n, 99999) : 1), files, drag: m.do === 'go' && m.drag === true };
+  return { do: m.do, id, side: m.side, at, count: Math.max(1, files.length, Number.isSafeInteger(n) ? Math.min(n, 99999) : 1), files, drag: m.do === 'go' && m.drag === true, flick: m.flick === true };
 }
 
 class Flick {
   constructor(o) {
     Object.assign(this, o);
     this.scene = null; // {id, html, data, light}
+    this.dragScene = null; // the same, for a drag that isn't a flick
+    this.thrown = 0; // when files were last thrown at a border the mouse goes over
     this.win = null; // flick-window.js, once something was drawn
     this.last = -Infinity;
     this.mine = null; // what is held at an edge here or went over it: {id, to, side, paths, sentAt, held}
@@ -74,7 +79,10 @@ class Flick {
     }
   }
 
-  get on() { return (this.settings().files || {}).flick !== 'none'; }
+  get on() { return this._draws(false); }
+
+  // drag: files carried over, not flicked.
+  _draws(drag) { const f = this.settings().files || {}; return drag ? f.dragShow !== false : f.flick !== 'none'; }
 
   // Files are let in at all: this computer's own switch for them (Mac, then Windows and Linux).
   _takes(from) {
@@ -85,16 +93,21 @@ class Flick {
 
   // ---- told by another device ----
 
-  _told(raw, from) {
-    if (!this.on) return;
+  // A page of TwinDesk Web: who it is and whether its files are let in, webhub.js has looked at. raw null: it went.
+  web(raw, id) { if (raw) this._told(raw, 'web:' + id, true); else this._gone('web:' + id); }
+
+  _told(raw, from, may = false) {
     const m = clean(raw);
     if (!m) return;
     if (m.do === 'hold' || m.do === 'go') {
+      if (!this._draws(m.drag && !m.flick)) return;
       const same = this.theirs && this.theirs.from === from && this.theirs.id === m.id;
       const now = Date.now();
-      if (!same && (now - this.last < GAP_MS || !this._takes(from))) return;
+      if (!same && (now - this.last < GAP_MS || !(may || this._takes(from)))) return;
       if (!same) this.last = now;
       this.theirs = { id: m.id, from };
+      // Held here already: let go from where it is, with no new picture of the screen.
+      if (same && m.do === 'go' && !m.drag && this.win && this.win.holding) { this._show({ do: 'at', at: m.at }); return void this._show({ do: 'go' }); }
       return void this._show({ ...m, leaving: false });
     }
     if (!this.theirs || this.theirs.from !== from || this.theirs.id !== m.id) return;
@@ -112,11 +125,14 @@ class Flick {
 
   cross({ side, at, to = '', toSide, toAt, paths = [] }) {
     if (!SIDES.includes(side)) return;
+    const flick = Date.now() - this.thrown < THROWN_MS;
+    this.thrown = 0;
     // After what crosses the edge is on its way: nothing here may hold up the pointer or the files.
-    setImmediate(() => { try { this._begin('go', { side, at, to, toSide, toAt, paths, drag: true }); } catch (err) { this._log(err); } });
+    setImmediate(() => { try { this._begin('go', { side, at, to, toSide, toAt, paths, drag: true, flick }); } catch (err) { this._log(err); } });
   }
 
   strip(m, find, send) {
+    if (m.do === 'thrown') { this.thrown = Date.now(); return; }
     const c = this.mine && this.mine.held ? this.mine : null;
     if (m.do === 'hold') {
       const paths = Array.isArray(m.paths) ? m.paths.filter((p) => typeof p === 'string') : [];
@@ -140,13 +156,13 @@ class Flick {
     }
   }
 
-  _begin(what, { side, at, to = '', toSide, toAt, paths, drag }) {
+  _begin(what, { side, at, to = '', toSide, toAt, paths, drag, flick = false }) {
     const id = crypto.randomBytes(6).toString('hex');
     const files = paths.slice(0, SHOWN).map((p) => ({ name: path.basename(p), dir: isDir(p) }));
-    const told = { id, side: SIDES.includes(toSide) ? toSide : P.opposite(side), at: unit(toAt === undefined ? at : toAt), count: paths.length || 1, files, ...(drag ? { drag: true } : {}) };
+    const told = { id, side: SIDES.includes(toSide) ? toSide : P.opposite(side), at: unit(toAt === undefined ? at : toAt), count: paths.length || 1, files, ...(drag ? { drag: true } : {}), ...(flick ? { flick: true } : {}) };
     const c = this.mine = { id, to, side, paths, told, sentAt: 0, held: what === 'hold', drag };
     this._send(to, { do: what, ...told });
-    this._show({ do: what, side, at: unit(at), count: told.count, files, drag, leaving: true });
+    this._show({ do: what, side, at: unit(at), count: told.count, files, drag, flick, leaving: true });
     this._pictures(paths.slice(0, SHOWN), files).then((pics) => {
       if (!pics) return;
       c.told.files = pics;
@@ -187,39 +203,44 @@ class Flick {
 
   // ---- drawing ----
 
-  setScene(id, s) {
-    if (!s && (!this.scene || this.scene.id !== id)) return; // another plugin's
-    this.scene = s ? { id, html: s.html, data: s.data, light: s.light || '' } : null;
+  setScene(id, s, drag = false) {
+    const k = drag ? 'dragScene' : 'scene';
+    if (!s && (!this[k] || this[k].id !== id)) return; // another plugin's
+    this[k] = s ? { id, html: s.html, data: s.data, light: s.light || '' } : null;
     if (this.win) this.win.close();
   }
 
   // Half a second at the edge, as if held there, then over it.
-  preview(arriving) {
-    const why = this.cant();
+  // drag: carried over instead.
+  preview(arriving, drag = false) {
+    const why = this.cant(drag);
     if (why) return why;
     const { screen } = require('electron');
     const p = screen.getCursorScreenPoint(), b = screen.getDisplayNearestPoint(p).bounds;
-    const e = { side: p.x - b.x < b.width / 2 ? 'left' : 'right', at: unit((p.y - b.y) / b.height), count: 1, files: [{ name: 'TwinDesk.jpg', dir: false }], leaving: !arriving };
-    this._show({ do: 'hold', ...e });
+    const e = { side: p.x - b.x < b.width / 2 ? 'left' : 'right', at: unit((p.y - b.y) / b.height), count: 1, files: [{ name: 'TwinDesk.jpg', dir: false }], leaving: !arriving, ...(drag ? { drag: true } : {}) };
+    clearTimeout(this.previewing);
+    if (!drag) this._show({ do: 'hold', ...e });
     require('./wallpaper.js').thumb().then((url) => { // a photo to see it with: this computer's desktop picture
       if (!url) return;
       e.files = [{ ...e.files[0], thumb: url.slice(url.indexOf(',') + 1) }];
       this._show({ do: 'pics', files: e.files });
     }, () => {});
-    clearTimeout(this.previewing);
-    this.previewing = setTimeout(() => this._show({ do: 'go', ...e }), 900);
+    if (drag) this._show({ do: 'go', ...e });
+    else this.previewing = setTimeout(() => this._show({ do: 'go', ...e }), 900);
     return '';
   }
 
   // '' or why nothing shows here.
-  cant() { return this.on ? (this.why ? this.why() : '') : 'Animation is off'; }
+  cant(drag = false) { return this._draws(drag) ? (this.why ? this.why() : '') : 'Animation is off'; }
 
   _show(m) {
     const begins = m.do === 'hold' || (m.do === 'go' && !!m.side);
     if (!begins && !this.win) return;
-    if (begins) { if (this.cant()) return; clearTimeout(this.previewing); this.shown = null; }
+    const drag = begins ? !!m.drag && !m.flick : !!this.carried;
+    if (begins) { if (this.cant(drag)) return; this.carried = drag; clearTimeout(this.previewing); this.shown = null; }
     if (!this.win) this.win = new (require('./flick-window.js').FlickWindow)(this);
-    this.win.show(m, this.scene).catch((err) => this._log(err));
+    const scene = drag ? this.dragScene : this.scene;
+    this.win.show(begins && drag && !scene && (this.settings().files || {}).dragStyle !== 'glow' ? { ...m, edge: true } : m, scene).catch((err) => this._log(err));
   }
 
   _log(err) { (this.log || console.log)('[flick] ' + ((err && err.message) || err)); }

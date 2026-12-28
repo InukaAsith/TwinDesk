@@ -225,10 +225,11 @@ function manifest(raw) {
     }
   }
   // Its page on a phone (plugin-phone.js): with the files of the folder it is in, and nothing else of the plugin.
+  // scene: no page to open, but what the phone draws files with as they are flicked (docs/flick.md).
   let phone = null;
   if (raw.phone && typeof raw.phone === 'object') {
     if (!insidePath(raw.phone.html, /\.html$/) || !raw.phone.html.includes('/')) return bad('phone.html: an .html file in a folder of the plugin');
-    phone = { title: str(raw.phone.title, 40) || name, desc: str(raw.phone.desc, 200), html: raw.phone.html, uses: PHONE_USES.filter((u) => Array.isArray(raw.phone.uses) && raw.phone.uses.includes(u)) };
+    phone = { title: str(raw.phone.title, 40) || name, desc: str(raw.phone.desc, 200), html: raw.phone.html, uses: PHONE_USES.filter((u) => Array.isArray(raw.phone.uses) && raw.phone.uses.includes(u)), away: raw.phone.away === true, ...(raw.phone.scene === true ? { scene: true } : {}) };
   }
   const settings = (Array.isArray(raw.settings) ? raw.settings : []).slice(0, 80).map(setting).filter(Boolean);
   if (new Set(settings.map((s) => s.key)).size !== settings.length) return bad('settings: two with the same key');

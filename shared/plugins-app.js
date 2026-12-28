@@ -202,6 +202,7 @@ function begin(o, getWin) {
       },
     });
     host.attach(o.hub ? { hub: o.hub } : { link: o.link });
+    require('./web/pluginnet.js').whenReady((n) => host.attachWeb(n));
     return host;
   }
   const run = (id) => { setLooks(id); if (may(id) && !quitting && !codeless.has(id)) theHost().run(id); arm(); push(id); };

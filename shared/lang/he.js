@@ -3,6 +3,8 @@
   if (typeof module === 'object' && module.exports) module.exports = messages;
   else (root.TwinDeskLanguages = root.TwinDeskLanguages || {})["he"] = messages;
 })(typeof globalThis !== 'undefined' ? globalThis : this, {
+  "Allow this device to open apps": "לאפשר למכשיר הזה לפתוח אפליקציות",
+  "Opens this computer’s apps there, each in a window of its own. Needs control.": "פותח שם את האפליקציות של המחשב הזה, כל אחת בחלון משלה. דורש שליטה.",
   "The service will restart briefly. Your settings and pairings will stay the same.": "השירות יופעל מחדש לזמן קצר. ההגדרות והשיוכים שלך יישמרו.",
   "KDE window sharing": "שיתוף חלונות ב־KDE",
   "System managed": "בניהול המערכת",
@@ -4433,7 +4435,6 @@
   "Receiving": "קבלה",
   "From your phone": "מהטלפון שלך",
   "Flick": "Flick",
-  "In TwinDesk on the phone, open Flick, hold a photo and flick it off any side of the screen. It comes in on the opposite side here.": "ב-TwinDesk בטלפון, פתח את Flick, החזק תמונה והעף אותה מכל צד של המסך. כאן היא תיכנס מהצד הנגדי.",
   "Flick (file drags)": "Flick (גרירת קבצים)",
   "Animation is off": "האנימציה כבויה",
   "Change the animation shown when files are dragged or flicked to another device, with their names and small pictures": "שינוי האנימציה שמוצגת כשקבצים נגררים או מועפים למכשיר אחר, עם שמותיהם ותמונות קטנות שלהם",
@@ -4597,4 +4598,16 @@
   "It connects when the iPhone is near.": "הוא מתחבר כשה-iPhone בקרבת מקום.",
   "Keep ADB connected": "השארת ADB מחובר",
   "Off: over Wi-Fi, ADB disconnects after a minute without use and connects again when needed. Text copied on the phone then comes only from TwinDesk there.": "כבוי: דרך Wi-Fi, ה-ADB מתנתק אחרי דקה ללא שימוש ומתחבר שוב בעת הצורך. טקסט שמועתק בטלפון מגיע אז רק מ-TwinDesk שבטלפון.",
+  "Connect a device, then set where it sits on the {page} page.": "חבר מכשיר, ואז קבע היכן הוא נמצא בדף {page}.",
+  "Throw at the edge where the device is. Change where it sits on the {page} page.": "העף אל הקצה שבו נמצא המכשיר. שנה את מיקומו בדף {page}.",
+  "Drag animation": "אנימציית גרירה",
+  "Drop flicked files into what’s open": "שחרור קבצים שהועפו לתוך מה שפתוח",
+  "Edge only": "רק בקצה",
+  "Flick animation": "אנימציית Flick",
+  "In TwinDesk on the phone, open Flick and drag a photo off any side of the screen. It comes in on the opposite side here.": "ב-TwinDesk בטלפון, פתח את Flick וגרור תמונה אל מחוץ לכל צד של המסך. כאן היא תיכנס מהצד הנגדי.",
+  "Into the folder or the app in front here. An app gets them pasted, through the clipboard. Off: they go to Downloads": "לתיקייה או לאפליקציה שמקדימה כאן. באפליקציה הם מודבקים דרך הלוח. כבוי: הם עוברים להורדות",
+  "Only at the edge, as a file goes over. Dragged back, nothing shows": "רק בקצה, כשקובץ עובר. אם גוררים בחזרה, לא מוצג דבר",
+  "Where your devices are": "היכן המכשירים שלך",
+  "Show animations when dragging files": "הצגת אנימציות בגרירת קבצים",
+  "by inukaasith": "מאת inukaasith",
 });

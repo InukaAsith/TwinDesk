@@ -211,12 +211,15 @@ drawn over it, and keeps running while another page is shown.
 
 ### A page on the phone
 
-Since 3.5.2. The plugin still runs on the computer; its page shows in TwinDesk on an Android phone or an iPhone or iPad (Plugins there), over Wi-Fi.
+Since 3.6.0. The plugin still runs on the computer; its page shows in TwinDesk on an Android phone or an iPhone or iPad (Plugins there), over Wi-Fi.
 It's there by itself; the person can remove it from a phone, and bring it back, in General › Plugins on that phone (its kept data goes with it).
 
 ```json
 "phone": { "title": "Boards", "desc": "Draw here", "html": "ui/index.html", "uses": ["notify", "clipboard"] }
 ```
+
+It's also in [TwinDesk Web](../README.md#twindesk-web), under Plugins, on any device with a browser. The page is the same; it loads its files from the
+computer, at an address only that device has, in a frame that reaches nothing else.
 
 The phone gets the files of the html's folder and of the folders in it, never `main.js` or anything beside it: 200 files and 8 MB at
 most. Its icon and colour are those of the plugin's first `contributes.pages`. The page has `TwinDesk.call(op, args)` and
@@ -241,7 +244,7 @@ lists it; `TwinDesk.phone.can(name)` says whether it is there. All of it works o
 
 | | | uses |
 |---|---|---|
-| `os` `name` | `'android'` or `'ios'`; the model | |
+| `os` `name` | `'android'`, `'ios'` or `'web'` (TwinDesk Web); the model | |
 | `onBack(fn)` | Back was pressed: return true if you went back inside the page, else it closes | |
 | `close()` | closes the page | |
 | `haptic(kind)` | `'tap'` `'heavy'` `'good'` `'bad'` | |
@@ -249,12 +252,35 @@ lists it; `TwinDesk.phone.can(name)` says whether it is there. All of it works o
 | `turn(how)` | `'portrait'` `'landscape'` `'any'` | |
 | `store.get(key)` `store.set(key, value)` | kept on this phone for this plugin, 256 KB in all; null removes | |
 | `copy(text)` `paste()` | the phone's clipboard; iOS asks the person before it gives it | `clipboard` |
+| `keep(key, value)` `kept(key)` | what the page needs while the computer is away (below) | |
+| `away` `onAway(fn)` | true: it opened without the computer; `fn(false)` once it's back | |
 | `share({title, text})` | the phone's share sheet | `share` |
 | `open(url)` | an https address, in the browser | `open` |
 | `voice()` | one sentence, spoken; `''` if nothing was. Android only: the iPhone's keyboard has dictation | `voice` |
 | `motion(fn)` | `fn({rot, up, dt})` up to 80 times a second: the turn in radians since the last one, and which way is up, by the phone's x, y and z. null: no gyroscope. Returns a function that ends it | `motion` |
 
 A picture or a photo: `<input type="file" accept="image/*">`.
+
+TwinDesk Web has no `voice` and doesn't open without the computer (no `keep` or `away`). The rest is there when the browser has it, so ask
+`TwinDesk.phone.can(name)`.
+
+**Without the computer.** With `"away": true` in `phone`, the page also opens while the computer isn't connected, to read: `TwinDesk.phone.away`
+is true, `onState` gets the last state it had, and every `TwinDesk.call` fails. Keep what else it needs as it comes, and read it back then:
+
+```js
+const phone = TwinDesk.phone, reads = phone && phone.keep;        // not in TwinDesk 3.5.1
+async function note(id) {
+  if (reads && phone.away) return phone.kept(`note.${id}`);       // null: never opened on this phone
+  const n = await TwinDesk.call('get', { id });
+  if (reads) phone.keep(`note.${id}`, n).catch(() => {});
+  return n;
+}
+```
+
+2 MB each and 8 MB for a plugin; past that, the ones kept longest ago go. The phone may clear it when it's short of space. Turn off what
+changes things while `away` is true. TwinDesk says over the page that it's read-only. Once the computer is back, `onAway(fn)` gets false,
+then the state comes and calls work. A page that was open when the computer went stays as it is. Removing the plugin from the phone or on
+the computer, or forgetting the computer on the phone, removes the copy.
 
 **When the page is closed**, with `"notify"` in `phone.uses`, also over Bluetooth:
 
@@ -271,7 +297,7 @@ open again.
 
 ### Streams
 
-Since TwinDesk 3.5.2, for a song or a film that isn't in the plugin's folder, or is on another computer: it plays, and jumps ahead,
+Since TwinDesk 3.6.0, for a song or a film that isn't in the plugin's folder, or is on another computer: it plays, and jumps ahead,
 without being there whole.
 
 ```js
@@ -287,7 +313,7 @@ a policy of its own needs `media-src td-stream:` in it.
 - It's asked for at most 256 KB at a time, and only as the page takes them. Jumping ahead (Range) works. `read` may give less than
   asked, never none.
 - `type` is `audio/…`, `video/…` or `image/…`. null, or an error: the page gets an error.
-- Only the plugin's own pages reach it, while it's on. An older TwinDesk has no `ctx.stream`: ask for `"twindesk": ">=3.5.2"`, or look
+- Only the plugin's own pages reach it, while it's on. An older TwinDesk has no `ctx.stream`: ask for `"twindesk": ">=3.6.0"`, or look
   before using it.
 - From another computer, `read` can `peer.ask` for the piece: base64 of 180000 bytes fits an answer.
 
@@ -310,7 +336,7 @@ for it. A plugin that shows the screen or runs something for others should still
 
 ### Files between computers
 
-With `peer`, since TwinDesk 3.5.2, for anything bigger than a message:
+With `peer`, since TwinDesk 3.6.0, for anything bigger than a message:
 
 ```js
 const d = ctx.peer.devices().find((x) => x.files);  // it has the plugin on, and its TwinDesk takes files
@@ -333,7 +359,7 @@ ctx.peer.onFile('photo', { max: 50e6, accept: ({ name, size, data }, from) => si
 - A plugin's files for one computer go one after another. Other messages get through meanwhile, a little slower.
 - It ends with an error when the person sets either computer to *Not allowed*, the connection goes, the plugin is
   turned off, or nothing moves for 30 s. It doesn't resume: send it again. Through Bluetooth at most 64 KB.
-- An older TwinDesk has no `ctx.peer.sendFile`: ask for `"twindesk": ">=3.5.2"`, or look before using it. Where only
+- An older TwinDesk has no `ctx.peer.sendFile`: ask for `"twindesk": ">=3.6.0"`, or look before using it. Where only
   the other computer is older, its `files` in `devices()` is false, and `sendFile` fails with `not on there`.
 
 ## The newer capabilities
@@ -412,7 +438,7 @@ TwinDesk is refused, with *Messages is off in TwinDesk*. The last argument is th
 | `phone.` | |
 |---|---|
 | `devices()` | `[{id, name, os, battery, charging}]`, connected ones |
-| `notifications.list(id)` `.reply(nid, text, id)` `.act(nid, i, id)` `.dismiss(nid, id)` `.picture(nid, id)` | list: `[{id, app, appName, title, text, at, reply, picture, actions: [{i, label}]}]`. Since 3.5.2 `picture` says it came with one, and `.picture()` gives it: a data URL or ''. Phones send them while TwinDesk's own pop-ups are on |
+| `notifications.list(id)` `.reply(nid, text, id)` `.act(nid, i, id)` `.dismiss(nid, id)` `.picture(nid, id)` | list: `[{id, app, appName, title, text, at, reply, picture, actions: [{i, label}]}]`. Since 3.6.0 `picture` says it came with one, and `.picture()` gives it: a data URL or ''. Phones send them while TwinDesk's own pop-ups are on |
 | `messages.threads(id, n)` `.thread(threadId, {before, n}, id)` `.send(to, text, id)` | thread: `{items, more}` |
 | `calls.log(id, n)` `.contacts(query, id)` `.dial(number, id)` `.answer(id)` `.hangup(id)` | |
 | `photos.list({kind, before, n}, id)` `.thumb(photoId, id)` `.save(ids, id)` `.delete(ids, id)` | kind: all, photos, videos, screenshots. list: `{items, more, next}`; `next` is the `before` of the next page. thumb: base64 JPEG. save: they arrive as received files (`file.received`). delete: `{gone, failed, confirm}`; the phone asks the person |
@@ -498,7 +524,7 @@ clicks elsewhere: `show()` brings it back at once, so keep one that opens often.
 It opens in the middle of the display the pointer is on, unless `center` is false; with `center: true` also at each `show()`.
 Without a frame and with `onTop` it is a panel on the Mac: it takes the keys while the app in front stays in front.
 `corner: true` puts it at the bottom right instead of the middle, and with `focus: false` it never takes the keyboard.
-Since 3.5.2 a page in a window with a frame may fill the screen (`requestFullscreen()`, on a click); Esc and F11 leave it.
+Since 3.6.0 a page in a window with a frame may fill the screen (`requestFullscreen()`, on a click); Esc and F11 leave it.
 
 **One that floats** over other apps: at an edge, round a Mac's notch, a strip that catches the pointer. Any of these makes one; it
 has no frame and may be of any size.
@@ -584,6 +610,11 @@ Since 3.6.0. The [animation of files](flick.md) dragged or flicked to another de
   held at the point x, y of the border (dx, dy points into the screen), then let go. `land` is where they end, `leaving` says they go away
   from here, and `files` are the first three, as `{name, dir, thumb}`. Then `at` (they moved along the edge), `pics` (their pictures, a
   moment later), `off` (taken back), and with `drag`, `follow {x, y}` with the pointer until `drop`.
+- **On the phones:** `"phone": {"scene": true, "html": "scene/scene.html"}` in the manifest, and the phones connected to this computer draw
+  flicks with that page. The folder it's in goes to them, so keep only the scene there. Say how it looks with
+  `ctx.phonePage.state(() => ({data, light}))`, or null for TwinDesk's own, and `ctx.phonePage.refresh()` when that changes. The page gets
+  the same messages.
+- `flick.setDrag({html, data, light})`: the same for files dragged across and not flicked. Without it they get the light at the edge.
 
 ### screen
 
@@ -609,7 +640,7 @@ const p = await ctx.screen.capture({ why: 'To read the error on it', format: 'jp
 
 ### input
 
-Since TwinDesk 3.5.2. This computer's mouse and keyboard, **only after the person at it allows it**: asked, kept and taken back as for
+Since TwinDesk 3.6.0. This computer's mouse and keyboard, **only after the person at it allows it**: asked, kept and taken back as for
 [screen](#screen).
 
 ```js

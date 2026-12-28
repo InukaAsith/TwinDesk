@@ -701,7 +701,7 @@ function whenLoaded(fn) {
 // File Shelf (shared/file-shelf.js): the last files received, opened from the menu bar or Files › Recent.
 // view 'recent' (the menu bar, Files › Recent) or 'shelf'; at: under the pointer (a shaken file drag).
 function showFileShelf(o = {}) {
-  if (!svc || modulesAtStart.includes('files')) return;
+  if (!svc || modulesAtStart.includes('files') || modulesAtStart.includes('fileshelf')) return;
   fileShelf ||= new (require('../../shared/file-shelf.js').FileShelves)({ drop: svc.drop, t,
     devices: () => (hub ? hub.peers().filter((d) => d.connected).map((d) => ({ id: d.id, name: d.name, os: d.os })) : []),
     send: (paths, id) => { const u = svc.fileSend.unit && svc.fileSend.unit(id); (u || svc.fileSend).send(paths); },
@@ -713,7 +713,7 @@ let shelfWatcher = null;
 function applyShelfWatch() {
   if (!svc || (!shelfWatcher && settings.files.shelf !== true)) return;
   shelfWatcher ||= require('../../shared/shelf-watch.js').shelfWatch({ helper: () => svc && svc.helper,
-    on: () => settings.files.shelf === true && !modulesAtStart.includes('files'), open: (at) => showFileShelf({ view: 'shelf', at }) });
+    on: () => settings.files.shelf === true && !modulesAtStart.includes('files') && !modulesAtStart.includes('fileshelf'), open: (at) => showFileShelf({ view: 'shelf', at }) });
   shelfWatcher.apply();
 }
 
@@ -1494,9 +1494,12 @@ app.whenReady().then(() => {
     // Drop (shared/drop.js): one conversation with every TwinDesk device, through this app's links.
     if (!modulesAtStart.includes('drop')) drop = require('../../shared/drop-host.js').start({ selfId: id.macId, name: () => id.macName, os: P.OS.MAC, settings: () => settings, save: () => store.saveSettings(settings), push: pushState, hub }, () => win);
     // Flick (shared/flick.js, docs/flick.md): the animation where files leave or come in over an edge. It only listens until then.
-    flick = new (require('../../shared/flick.js').Flick)({ dragging: () => svc.drop.dragIn.dragging, settings: () => settings, hub, language: () => i18n.locale });
-    svc.kvm.onFlick = (e) => flick.cross(e);
-    svc.kvm.onStrip = (m) => flick.strip(m, (side, at) => svc.kvm.flickTo(side, at), (paths, to) => { const u = svc.fileSend.unit(to); if (u) u.send(paths); });
+    if (modulesAtStart.includes('edgeflick')) require('../../shared/flick-land.js').turnOff(); // General › Modules
+    else {
+      flick = new (require('../../shared/flick.js').Flick)({ dragging: () => svc.drop.dragIn.dragging, settings: () => settings, hub, language: () => i18n.locale });
+      svc.kvm.onFlick = (e) => flick.cross(e);
+      svc.kvm.onStrip = (m) => flick.strip(m, (side, at) => svc.kvm.flickTo(side, at), (paths, to) => { const u = svc.fileSend.unit(to); if (u) require('../../shared/flick-land.js').sendFlick(u, paths); });
+    }
     // Plugins (shared/plugins-app.js, docs/plugins.md): the Plugins window, and the store's plugins that are on.
     plugins = require('../../shared/plugins-app.js').start({ system: 'mac', modules: () => require('../../shared/modules.js').view(settings.modules, modulesAtStart), language: () => i18n.locale, id: () => id.macId, name: () => id.macName, updates: () => settings.updates.auto !== false, hub,
       deps: () => ({ mesh: hub, flick, settings, t, goTab, state: () => state, discovery, actions, notifs: svc.notifs, devctl, kvm: svc.kvm, helper: svc.helper, phones: svc.phone, drop: svc.drop, files: svc.fileSend, api: localApi && localApi.actions, hub: loadHub, shelf: showFileShelf, phoneCtx: (pid) => svc.phoneDir.ctxOf(pid) }) }, () => win);
@@ -1576,6 +1579,11 @@ app.whenReady().then(() => {
       : on ? { key: name ? 'With {name}. Double-tap {key} to turn it off' : 'Double-tap {key} to turn it off', vars: { name, key } }
         : { key: 'Double-tap {key} to turn it on', vars: { key } };
     hud.show(on ? 'linkOn' : 'linkOff', { key: on ? 'Cursor sharing on' : 'Cursor sharing off' }, sub);
+  });
+  // A flick is always told to its end, both ways (shared/flick-live.js).
+  require('../../shared/flick-live.js').watch(svc.fileQueue.tx, {
+    t, popup: (kind, words) => hud.show(kind, words),
+    note: (title, body) => { if (Notification.isSupported()) try { new Notification({ title, body, silent: true }).show(); } catch {} },
   });
   svc.filesRelay.notify = (key, vars) => hud.show('driven', { key: key.replace('file(s)', vars.count === 1 ? 'file' : 'files'), vars });
   svc.drop.on('batch', (b) => {
@@ -1908,7 +1916,7 @@ function setupWeb() {
   const save = () => store.saveSettings(settings);
   web = startWeb({
     dir: app.getPath('userData'), root: path.join(__dirname, '..', '..'), t,
-    settings: () => settings, save, pushState,
+    settings: () => settings, save, pushState, flick: () => flick,
     self: () => ({ id: id.macId, name: id.macName, os: 'mac', version: app.getVersion() }),
     receivedDir: () => settings.files.folder || app.getPath('downloads'),
     say: (title, body, onClick) => {
@@ -1927,6 +1935,11 @@ function setupWeb() {
       enabled: () => settings.web.control !== false && (!svc.kvm || svc.kvm.mode === 'home'),
       swapKeys: () => !apple(bus.current) && settings.keys.swapCtrlCmd !== false,
     }),
+    // This Mac's apps on a web device's Apps page (shared/web/appsbus.js): sent as to another computer.
+    apps: (bus, allows) => {
+      bus.keySwap = () => { const d = bus.dev && web.hub.devices.find((x) => x.id === bus.dev); return !apple(d) && settings.keys.swapCtrlCmd !== false; };
+      return new (require('../appsend.js').AppSend)({ server: bus, helper: svc.helper, displays: svc.displays, getSettings: () => settings, allows });
+    },
     remote: (bus, getSettings) => new PhoneRemote({ server: bus, helper: svc.helper, getSettings, atHome: () => !svc.kvm || svc.kvm.mode === 'home', onChange: pushState,
       padNote: 'Real gamepad isn’t on the Mac: the gamepad’s buttons work as keys' }),
     deck: svc.deck ? (bus) => svc.deck.web(bus) : null, // the Deck module off: TwinDesk Web shows none

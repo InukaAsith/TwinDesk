@@ -30,7 +30,8 @@ final class CatchView: NSView {
 }
 
 /// Flick (docs/flick.md): sides whose device the mouse isn't shared with. Files pulled away from one of them and thrown onto
-/// the very border find a clear strip there, any other drag never does; main hears where they are held (`flick {do, side, offset, paths}`), and dropped there they are sent.
+/// the very border find a clear strip there, any other drag never does (thrown at a side the mouse does go over, they cross as
+/// any drag, and main hears `flick {do: 'thrown'}` just before); main hears where they are held (`flick {do, side, offset, paths}`), and dropped there they are sent.
 final class FlickEdge: NSView {
   static let shared = FlickEdge()
   var sides: [String] = []
@@ -38,17 +39,29 @@ final class FlickEdge: NSView {
   private var side = "", paths: [String] = [], over = false, told = -1.0, looked = -1
   private var throwing: [String: (near: CGFloat, at: TimeInterval)] = [:] // this drag's: the nearest so far, when pulled away
 
-  /// The left button drags at `p`. `files`: what is on the drag pasteboard, looked at once a drag.
-  func follow(_ p: CGPoint, files: () -> [String]) {
-    guard !over, !DragIn.shared.active else { return }
-    // Pulled 80 pt away from the side, and not over 1.5 s ago: now going back to it.
+  /// The left button drags at `p`: how far from each of these sides, two numbers a side.
+  func pull(_ p: CGPoint, _ sides: [String]) {
     let now = ProcessInfo.processInfo.systemUptime
     for s in sides {
       let d = s == "left" ? p.x : s == "right" ? -p.x : s == "top" ? p.y : -p.y
       let w = throwing[s] ?? (near: d, at: -10)
       throwing[s] = d > w.near + 80 ? (near: d, at: now) : (near: min(d, w.near), at: w.at)
     }
-    guard let s = sides.first(where: { Screens.isOuterEdge(p, side: $0) }), now - (throwing[s]?.at ?? -10) < 1.5 else { return }
+  }
+  private func thrown(_ s: String) -> Bool { ProcessInfo.processInfo.systemUptime - (throwing[s]?.at ?? -10) < 1.5 }
+
+  /// Files cross this side now, with the mouse: said when they were thrown at it.
+  func crossing(_ s: String) {
+    if thrown(s) { emit(["event": "flick", "do": "thrown", "side": s, "offset": 0]) }
+    throwing = [:]
+  }
+
+  /// The left button drags at `p`. `files`: what is on the drag pasteboard, looked at once a drag.
+  func follow(_ p: CGPoint, files: () -> [String]) {
+    guard !over, !DragIn.shared.active else { return }
+    // Pulled 80 pt away from the side, and not over 1.5 s ago: now going back to it.
+    pull(p, sides)
+    guard let s = sides.first(where: { Screens.isOuterEdge(p, side: $0) }), thrown(s) else { return }
     let count = NSPasteboard(name: .drag).changeCount
     if count != looked { looked = count; paths = files() }
     guard !paths.isEmpty, !(panel?.isVisible ?? false && side == s) else { return }

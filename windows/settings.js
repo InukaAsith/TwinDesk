@@ -221,6 +221,7 @@ function normalize(s) {
     files: {
       dropToMac: bool(files.dropToMac, false),
       shelf: bool(files.shelf, false), // File Shelf: shake a dragged file to open it (shared/shelf-watch.js)
+      flickOpen: bool(files.flickOpen, false), // flicked files go into the folder or app that's open (shared/flick-land.js)
       clipReceived: bool(files.clipReceived, false), // Put received files on the clipboard (filerecv.js)
       outboxHours: [0, 1, 24, 168].includes(files.outboxHours) ? files.outboxHours : 24, // Keep files to send (shared/outbox.js), 0 = off
       shareOn: bool(files.shareOn, false), // set only by a successful share setup (smb.js)
@@ -231,6 +232,8 @@ function normalize(s) {
       edgeDrag: bool(files.edgeDrag, false), // drag files/folders across the screen edge, both ways (drag.policy)
       flickThrow: bool(files.flickThrow, false), // files thrown at the border of a device the mouse isn't shared with go to it (shared/flick.js)
       flick: files.flick === 'none' ? 'none' : 'glow', // the animation where files leave or come in over an edge (shared/flick.js)
+      dragShow: bool(files.dragShow, true), // files carried over an edge, not flicked, are seen there too
+      dragStyle: files.dragStyle === 'glow' ? 'glow' : 'edge', // how: at the edge alone, or as a flick
       // Copy and paste files with two global shortcuts (fclip.js)
       shortcuts: bool(files.shortcuts, false),
       copyKeys: accel(files.copyKeys, 'Control+Alt+C'),

@@ -16,6 +16,7 @@ const { receivedDir, taken, sweepLater, keepAll } = require('../shared/received.
 const { Partials, big, whyFailed } = require('../shared/partials.js');
 const { Transfers } = require('../shared/transfers.js');
 const { RecvBatches } = require('../shared/recv-batches.js');
+const { FlickLand, isFlick, refused } = require('../shared/flick-land.js');
 
 const T = P.T;
 
@@ -62,6 +63,12 @@ class FileRecv {
     // Send files batches that didn't finish (paused, cut off): their folders, so the rest (file.offer
     // cont: the first batch's id, shared/outbox.js) goes into them, not into "Photos 2" (shared/partials.js).
     this.rb = new RecvBatches(this);
+    this.land = new FlickLand({ // flicked files into what's open (shared/flick-land.js)
+      on: () => this.settings.files.flickOpen === true,
+      front: async () => { const f = (await this.helper.request('frontFolder')) || {}; return f.path ? { dir: f.path } : f.app && f.pid !== process.pid ? { app: { hwnd: f.hwnd } } : null; },
+      into: (paths, to) => this.helper.request('pasteFiles', { paths, hwnd: to.hwnd }),
+      show: (dir, paths) => this.helper.request('selectItems', { dir, names: paths.map((p) => path.basename(p)) }).catch(() => {}),
+    });
     const link = this.link;
     link.on(T.FILE_OFFER, (m) => this._offer(m));
     link.on(T.FILE_CHUNK, (m) => this._chunk(m));
@@ -283,6 +290,7 @@ class FileRecv {
     const size = Number(m.size);
     const count = Number(m.count);
     if (this.rb.refused.has(m.batch)) return refuse('cancelled'); // cancelled here: the rest of it too
+    if (refused(m)) return refuse('not_allowed'); // Flick is off in General › Modules
     if (typeof m.batch !== 'string' || !m.batch || m.batch.length > 128 || !Number.isInteger(count) || count < 1 || count > 10000) return refuse('bad_message');
     if (!Number.isSafeInteger(size) || size < 0 || size > P.FILE_MAX_BYTES) return refuse('too_big');
     const rel = safeRel(m.rel || m.name);
@@ -293,6 +301,8 @@ class FileRecv {
       return void moving.then(() => { if (this.session === session) this._offerBatch(m, refuse); });
     }
     let b = this.batches.get(m.batch);
+    const land = !b && this._accepts() ? this.land.wait(m, this.expected) : null;
+    if (land) { const session = this.session; return void land.then(() => { if (this.session === session) this._offerBatch(m, refuse); }); }
     if (!b) {
       const pasted = this.expected.get(m.batch);
       if ((m.drop === 'paste' || m.drop === 'rezume') && !pasted) return refuse('not_allowed'); // we never asked for it
@@ -304,7 +314,7 @@ class FileRecv {
       const was = m.drop === 'send' && typeof m.cont === 'string' ? this.rb.kept(m.cont) : null; // the rest of an earlier one
       // A phone's batch for another device of the mesh (shared/files-relay.js): into a folder of its own, passed on.
       const relay = m.drop === 'send' && !was && typeof m.to === 'string' && m.to && this.relayDir ? this.relayDir(m.to.slice(0, 64), m.batch) : '';
-      b = { kind: m.drop, to: relay ? m.to.slice(0, 64) : '', dir: relay || (was ? was.dir : pasted ? pasted.dir : receivedDir(this.settings, app.getPath('downloads'))), app: !!(pasted && pasted.app), count, offered: 0, done: 0, ok: 0, on: (pasted && pasted.on) || null, tops: was ? was.tops : new Map(), paths: new Set(), placed: was ? was.placed : [], cont: was ? m.cont : '', root: m.drop === 'send' && typeof m.cont === 'string' && m.cont ? m.cont.slice(0, 128) : m.batch, ctl: m.q === 1, total, got: 0, at: Date.now() };
+      b = { kind: m.drop, to: relay ? m.to.slice(0, 64) : '', dir: relay || (was ? was.dir : (pasted && pasted.dir) || receivedDir(this.settings, app.getPath('downloads'))), app: !!(pasted && pasted.app), flick: isFlick(m.batch), count, offered: 0, done: 0, ok: 0, on: (pasted && pasted.on) || null, tops: was ? was.tops : new Map(), paths: new Set(), placed: was ? was.placed : [], cont: was ? m.cont : '', root: m.drop === 'send' && typeof m.cont === 'string' && m.cont ? m.cont.slice(0, 128) : m.batch, ctl: m.q === 1, total, got: 0, at: Date.now() };
       this.batches.set(m.batch, b);
       this.expected.delete(m.batch);
       this.rb.started(m.batch, b, m, rel);
@@ -495,7 +505,8 @@ class FileRecv {
     // Files › Put received files on the clipboard: Send files and shares, ready for Ctrl+V (the helper:
     // as Explorer's Copy puts them).
     if (b.ok && !b.to && b.kind === 'send' && this.settings.files.clipReceived) this.helper.request('clipFiles', { paths: b.placed }).catch(() => {});
-    if (this.onBatch) this.onBatch({ batch, kind: b.kind, files: b.ok, count: b.count, ok: b.ok === b.count, placed: b.placed, to: b.to });
+    if (b.flick) this.land.landed(batch, b.placed);
+    if (this.onBatch) this.onBatch({ batch, flick: b.flick, kind: b.kind, files: b.ok, count: b.count, ok: b.ok === b.count, placed: b.placed, to: b.to });
     this.onChange();
   }
 

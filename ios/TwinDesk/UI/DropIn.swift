@@ -5,13 +5,10 @@ import SwiftUI
 import UniformTypeIdentifiers
 
 enum DropIn {
-    // flick: they were flicked in (UI/FlickView.swift): the small pictures of the first go after, for the computer to draw.
-    static func take(_ providers: [NSItemProvider], _ core: Core, flick: String = "") {
-        guard core.connected else { return }
+    // Our own copies of what's dropped, under their names. got: one is here (not on the main thread); done: all are (on it).
+    static func load(_ providers: [NSItemProvider], got: @escaping (Int, URL, String) -> Void, done: @escaping ([URL]) -> Void) {
         let group = DispatchGroup()
         var urls: [URL] = []
-        var pics: [Int: JSON] = [:]
-        let small = !flick.isEmpty && !core.link.viaBle ? min(3, providers.count) : 0
         let lock = NSLock()
         for (n, p) in providers.enumerated() {
             // A file's own bytes (with its name): the most specific type it offers that is data.
@@ -26,15 +23,27 @@ enum DropIn {
                 let name = p.suggestedName.map { n in url.pathExtension.isEmpty || n.hasSuffix("." + url.pathExtension) ? n : n + "." + url.pathExtension } ?? url.lastPathComponent
                 let to = dir.appendingPathComponent(name)
                 if (try? FileManager.default.copyItem(at: url, to: to)) != nil { lock.lock(); urls.append(to); lock.unlock() }
-                if n < small {
-                    var f: JSON = ["name": name]
-                    if let t = Flick.thumb(file: to) { f["thumb"] = t }
-                    lock.lock(); pics[n] = f; let all = pics.count == small; let files = (0..<small).compactMap { pics[$0] }; lock.unlock()
-                    if all { DispatchQueue.main.async { core.send(msg("flick", ["id": flick, "do": "pics", "files": files])) } }
-                }
+                got(n, to, name)
             }
         }
-        group.notify(queue: .main) {
+        group.notify(queue: .main) { done(urls) }
+    }
+
+    // flick: they were flicked in (UI/FlickView.swift): the small pictures of the first go after, for the computer to draw.
+    static func take(_ providers: [NSItemProvider], _ core: Core, flick: String = "") {
+        guard core.flicks else { return }
+        var pics: [Int: JSON] = [:]
+        let small = !flick.isEmpty && !core.link.viaBle ? min(3, providers.count) : 0
+        let lock = NSLock()
+        load(providers) { n, to, name in
+            guard n < small else { return }
+            var f: JSON = ["name": name]
+            if let t = Flick.thumb(file: to) { f["thumb"] = t }
+            lock.lock(); pics[n] = f; let all = pics.count == small; let files = (0..<small).compactMap { pics[$0] }; lock.unlock()
+            if all { DispatchQueue.main.async { core.flick(["id": flick, "do": "pics", "files": files]) } }
+        } done: { urls in
+            if !flick.isEmpty { _ = core.flickFiles(urls); return } // told of to its end
+            if !core.connected { core.peer.sendFiles(urls); return }
             for u in urls { core.files.adopt(u) }
             core.files.flushShares()
         }

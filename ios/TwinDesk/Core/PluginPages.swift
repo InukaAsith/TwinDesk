@@ -6,6 +6,7 @@
 // Only when the computer offers one; nothing is loaded or kept in memory before a page is opened.
 import Foundation
 import CoreMotion
+import CryptoKit
 import UIKit
 
 final class PluginPages: Feature {
@@ -13,6 +14,8 @@ final class PluginPages: Feature {
         let id, name, title, desc, color, line, fill, html, ver: String
         let files: [(path: String, size: Int)]
         let uses: Set<String>
+        let away: Bool // can open without its computer, read-only
+        let raw: JSON
         static func == (a: Page, b: Page) -> Bool { a.id == b.id && a.ver == b.ver && a.title == b.title && a.uses == b.uses }
     }
 
@@ -37,13 +40,95 @@ final class PluginPages: Feature {
         let icon = o.obj("icon") ?? [:]
         return Page(id: id, name: o.str("name", max: 60), title: o.str("title", max: 40), desc: o.str("desc", max: 200),
                     color: matches(color, "#[0-9a-fA-F]{6}") ? color : "#7c5cff", line: icon.str("line", max: 2000), fill: icon.str("fill", max: 2000),
-                    html: html, ver: ver, files: files, uses: Set((o["uses"] as? [String]) ?? []).intersection(uses))
+                    html: html, ver: ver, files: files, uses: Set((o["uses"] as? [String]) ?? []).intersection(uses), away: o.bool("away"), raw: o)
+    }
+
+    // ---- the computer away ----
+    // A plugin that can (phone.away) opens as it was, read-only: its page, the last state and what the page asked to keep
+    // (TwinDesk.phone.keep) are beside its files in the cache. Written when its page closes; read once, as TwinDesk starts.
+    struct Saved { let page: Page, host: String, name: String }
+    private(set) var saved: [Saved] = [] // main thread, as all of this
+    private var from: Computer? // the computer of this session, and since when
+    private var since = Date()
+    private var last: (page: Page, state: Any)? // the open page's newest state
+    private let disk = DispatchQueue(label: "td.plugin.pages", qos: .utility)
+    private static let keeps = ["away.json", "state.json", "kept"]
+    private static let mostKept = 2 * 1024 * 1024
+
+    override init(_ core: Core) {
+        super.init(core)
+        disk.async {
+            let l: [Saved] = ((try? FileManager.default.contentsOfDirectory(atPath: self.root.path)) ?? []).compactMap { d in
+                guard let b = try? Data(contentsOf: self.root.appendingPathComponent("\(d)/away.json")), let o = (try? JSONSerialization.jsonObject(with: b)) as? JSON,
+                      let page = o.obj("page").flatMap(Self.parse), page.id == d, self.missing(page).isEmpty else { return nil }
+                return Saved(page: page, host: o.str("host"), name: o.str("name"))
+            }
+            if !l.isEmpty { DispatchQueue.main.async { self.saved = l; self.core.changed() } }
+        }
+    }
+    func savedFrom(_ id: String) -> String { saved.first { $0.page.id == id }?.name ?? "" }
+    private func beside(_ id: String, _ f: String) -> URL { root.appendingPathComponent("\(id)/\(f)") }
+    // Its page opened with its computer there: from now on it can open without. Another computer's copy goes first.
+    private func remember(_ p: Page) {
+        guard p.away, let h = from else { return }
+        let was = saved.first { $0.page.id == p.id }
+        if let w = was, w.host == h.id, w.page.ver == p.ver, w.name == h.name { return }
+        saved = saved.filter { $0.page.id != p.id } + [Saved(page: p, host: h.id, name: h.name)]
+        let other = was?.host != h.id, o: JSON = ["page": p.raw, "host": h.id, "name": h.name]
+        disk.async {
+            if other { for f in ["kept", "state.json"] { try? FileManager.default.removeItem(at: self.beside(p.id, f)) } }
+            try? FileManager.default.createDirectory(at: self.root.appendingPathComponent(p.id), withIntermediateDirectories: true)
+            try? JSONSerialization.data(withJSONObject: o).write(to: self.beside(p.id, "away.json"), options: .atomic)
+        }
+    }
+    private func keepState() {
+        guard let l = last else { return }
+        last = nil
+        guard saved.contains(where: { $0.page.id == l.page.id }) else { return }
+        disk.async { try? JSONSerialization.data(withJSONObject: l.state, options: .fragmentsAllowed).write(to: self.beside(l.page.id, "state.json"), options: .atomic) }
+    }
+    func savedState(_ id: String, _ done: @escaping (Any) -> Void) {
+        disk.async {
+            let s = (try? Data(contentsOf: self.beside(id, "state.json"))).flatMap { try? JSONSerialization.jsonObject(with: $0, options: .fragmentsAllowed) } ?? NSNull()
+            DispatchQueue.main.async { done(s) }
+        }
+    }
+    private func drop(_ gone: (Saved) -> Bool) {
+        let l = saved.filter(gone).map { $0.page.id }
+        guard !l.isEmpty else { return }
+        saved.removeAll(where: gone)
+        disk.async { for id in l { for f in Self.keeps { try? FileManager.default.removeItem(at: self.beside(id, f)) } } }
+    }
+    // A computer forgotten here: nothing of it stays.
+    func forget(_ host: String) { drop { $0.host == host } }
+    private func keptFile(_ id: String, _ key: String) -> URL { beside(id, "kept/" + SHA256.hash(data: Data(key.utf8)).map { String(format: "%02x", $0) }.joined()) }
+    // At most 2 MB each and 8 MB in all: the ones kept longest ago go.
+    func keep(_ id: String, _ key: String, _ v: String, _ done: @escaping (Bool) -> Void) {
+        disk.async {
+            let f = self.keptFile(id, key), fm = FileManager.default, b = Data(v.utf8)
+            if b.isEmpty { try? fm.removeItem(at: f); return done(true) }
+            guard b.count <= Self.mostKept else { return done(false) }
+            let dir = f.deletingLastPathComponent()
+            try? fm.createDirectory(at: dir, withIntermediateDirectories: true)
+            guard (try? b.write(to: f, options: .atomic)) != nil else { return done(false) }
+            let all = ((try? fm.contentsOfDirectory(at: dir, includingPropertiesForKeys: [.contentModificationDateKey, .fileSizeKey])) ?? []).map { u -> (url: URL, at: Date, size: Int) in
+                let r = try? u.resourceValues(forKeys: [.contentModificationDateKey, .fileSizeKey])
+                return (u, r?.contentModificationDate ?? .distantPast, r?.fileSize ?? 0)
+            }
+            var left = 4 * Self.mostKept
+            for x in all.sorted(by: { $0.at > $1.at }) { left -= x.size; if left < 0 && x.url.lastPathComponent != f.lastPathComponent { try? fm.removeItem(at: x.url) } }
+            done(true)
+        }
+    }
+    func kept(_ id: String, _ key: String, _ done: @escaping (String) -> Void) {
+        disk.async { done((try? String(contentsOf: self.keptFile(id, key), encoding: .utf8)) ?? "") }
     }
 
     // What the computer offers, and of it what shows here: all, less what was removed from this phone (General › Plugins).
+    // Away, the ones that can open without it.
     private(set) var offered: [Page] = [] // main thread
     private var off = Set(UserDefaults.standard.stringArray(forKey: "plugins.off") ?? []) // main thread
-    var pages: [Page] { offered.filter { !off.contains($0.id) } }
+    var pages: [Page] { (core.connected ? offered : saved.map { $0.page }).filter { !off.contains($0.id) } }
     func shown(_ id: String) -> Bool { !off.contains(id) }
     // Removed: its page and what it kept here go. The plugin on the computer stays as it is.
     func setShown(_ id: String, _ on: Bool) {
@@ -51,6 +136,7 @@ final class PluginPages: Feature {
         UserDefaults.standard.set(off.sorted(), forKey: "plugins.off")
         if !on {
             Notifier.shared.cancelPlugin(id)
+            saved.removeAll { $0.page.id == id }
             try? FileManager.default.removeItem(at: root.appendingPathComponent(id))
             try? FileManager.default.removeItem(at: kept(id))
         }
@@ -63,10 +149,17 @@ final class PluginPages: Feature {
     // Answers given while the computer was away (iOS ends the session of an app that sleeps): it asks again once back.
     private var given: [String: (ok: Bool, at: Date)] = [:] // main thread
 
+    override func onWelcome(_ host: Computer, _ m: JSON) { from = host; since = Date() }
+
     override func onClosed() {
         lock.lock(); let left = Array(asks.values); asks = [:]; lock.unlock()
         for f in left { f(["e": "disconnected"]) }
-        DispatchQueue.main.async { self.offered = []; self.core.changed() }
+        DispatchQueue.main.async {
+            self.keepState()
+            // What that computer no longer has, or no longer lets this phone use. Not after a moment there: its plugins start one by one.
+            if let h = self.from, Date().timeIntervalSince(self.since) > 60 { self.drop { s in s.host == h.id && !self.offered.contains { $0.id == s.page.id } } }
+            self.from = nil; self.offered = []; self.scene = nil; self.light = nil; self.core.changed()
+        }
     }
 
     override func onMessage(_ t: String, _ m: JSON) -> Bool {
@@ -74,17 +167,42 @@ final class PluginPages: Feature {
         switch m.str("k") {
         case "pages":
             let l = ((m["pages"] as? [JSON]) ?? []).prefix(40).compactMap(Self.parse)
-            DispatchQueue.main.async { self.offered = l; self.core.changed() }
+            let scenes = (m["scenes"] as? [JSON]) ?? []
+            DispatchQueue.main.async { self.offered = l; self.take(scenes); self.core.changed() }
         case "a": take(m.int("q", -1))?(m)
         case "ask", "notify": DispatchQueue.main.async { self.note(m) }
         case "unask": Notifier.shared.cancel("plugin.\(m.str("p", max: 40))/\(m.int("i"))")
         case "state":
             let id = m.str("p", max: 40), s = m["s"] ?? NSNull()
-            DispatchQueue.main.async { if let o = self.open, o.id == id { o.to(s) } }
+            DispatchQueue.main.async {
+                guard let o = self.open, o.id == id else { return }
+                if let p = self.offered.first(where: { $0.id == id }), p.away { self.last = (p, s) }
+                o.to(s)
+            }
         default: break
         }
         return true
     }
+
+    // ---- a scene for flicked files ---- (phone.scene in the manifest; docs/flick.md, UI/FlickScene.swift)
+    // The computer's own choice of animation, drawn here too. Its files come once for each version; until they're here, and
+    // with none offered, TwinDesk's own light is drawn.
+    struct Scene { let page: Page, data: Any }
+    private(set) var scene: Scene? // main thread
+    private(set) var light: UIColor? // the colour it lights up in
+    private func take(_ l: [JSON]) {
+        scene = nil; light = nil
+        guard let o = l.first, let p = Self.parse(o), let look = o.obj("look") else { return }
+        var hex = look.str("light", max: 9)
+        if hex.isEmpty { hex = look.obj("data")?.str("colour", max: 9) ?? "" }
+        if Self.matches(hex, "#[0-9a-fA-F]{6}"), let n = Int(hex.dropFirst(), radix: 16) {
+            light = UIColor(red: CGFloat(n >> 16) / 255, green: CGFloat((n >> 8) & 255) / 255, blue: CGFloat(n & 255) / 255, alpha: 1)
+        }
+        let s = Scene(page: p, data: look["data"] ?? NSNull()), told = seen + 1
+        seen = told
+        fetch(p, { _ in }) { e in if e.isEmpty, self.seen == told, self.core.connected { self.scene = s } }
+    }
+    private var seen = 0
 
     // ---- notifications ----
 
@@ -134,28 +252,34 @@ final class PluginPages: Feature {
     }
 
     func show(_ id: String, _ to: @escaping (Any) -> Void) { open = (id, to); _ = core.send(msg(Self.t, ["k": "open", "p": id])) }
-    func hide(_ id: String) { if open?.id == id { open = nil; _ = core.send(msg(Self.t, ["k": "close", "p": id])) } }
+    func hide(_ id: String) { if open?.id == id { keepState(); open = nil; _ = core.send(msg(Self.t, ["k": "close", "p": id])) } }
 
     // ---- its files ----
 
     private var root: URL { FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0].appendingPathComponent("plugin-pages") }
     func dir(_ p: Page) -> URL { root.appendingPathComponent("\(p.id)/\(p.ver)") }
 
+    private func missing(_ p: Page) -> [(path: String, size: Int)] {
+        let dir = self.dir(p)
+        return p.files.filter { f in
+            let a = try? FileManager.default.attributesOfItem(atPath: dir.appendingPathComponent(f.path).path)
+            return (a?[.size] as? NSNumber)?.intValue != f.size || (a?[.type] as? FileAttributeType) != .typeRegular
+        }
+    }
+
     // Fetches what is missing, one after the other. progress and done on the main thread; done: "" or why not.
     func fetch(_ p: Page, _ progress: @escaping (Double) -> Void, _ done: @escaping (String) -> Void) {
         let dir = self.dir(p), old = root.appendingPathComponent(p.id), fm = FileManager.default
         let end = { (e: String) in DispatchQueue.main.async { done(e) } }
         DispatchQueue.global(qos: .userInitiated).async {
-            let want = p.files.filter { f in
-                let a = try? fm.attributesOfItem(atPath: dir.appendingPathComponent(f.path).path)
-                return (a?[.size] as? NSNumber)?.intValue != f.size || (a?[.type] as? FileAttributeType) != .typeRegular
-            }
+            let want = self.missing(p)
             let total = Double(max(1, want.reduce(0) { $0 + $1.size }))
             var got = 0
             func next(_ i: Int) {
                 guard i < want.count else {
                     // The versions before it go.
-                    for v in (try? fm.contentsOfDirectory(atPath: old.path)) ?? [] where v != p.ver { try? fm.removeItem(at: old.appendingPathComponent(v)) }
+                    for v in (try? fm.contentsOfDirectory(atPath: old.path)) ?? [] where v != p.ver && !Self.keeps.contains(v) { try? fm.removeItem(at: old.appendingPathComponent(v)) }
+                    DispatchQueue.main.async { self.remember(p) }
                     return end("")
                 }
                 let f = want[i]

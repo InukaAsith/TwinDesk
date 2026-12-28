@@ -5,11 +5,14 @@
 ; Stopped while it drove another computer, its pointer would stay blank (HideCursor.cs): the
 ; recovery reloads the user's cursors only if a transparent replacement remains.
 
-!define CURSOR_RECOVERY_HELPER "${__FILEDIR__}\..\..\windows-helper\bin\macshare-winhelper.exe"
+; The installed helper does it, where it is: a copy put in the temp folder and run from there is what
+; droppers do, and antivirus flagged it (TwinDesk-CursorRecovery.exe, a trojan by its name). A first
+; install has no pointer of ours to bring back. An old helper that doesn't know the word is stopped.
 !macro RecoverCursor
-  InitPluginsDir
-  File /oname=$PLUGINSDIR\TwinDesk-CursorRecovery.exe "${CURSOR_RECOVERY_HELPER}"
-  nsExec::Exec '"$PLUGINSDIR\TwinDesk-CursorRecovery.exe" --recover-cursor'
+  ${If} ${FileExists} "$INSTDIR\resources\app\windows-helper\bin\macshare-winhelper.exe"
+    nsExec::Exec /TIMEOUT=3000 '"$INSTDIR\resources\app\windows-helper\bin\macshare-winhelper.exe" --recover-cursor'
+    Pop $R9
+  ${EndIf}
 !macroend
 
 !macro customInit

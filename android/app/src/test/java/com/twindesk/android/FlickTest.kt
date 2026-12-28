@@ -29,7 +29,7 @@ class FlickTest {
     @Test fun putDown() {
         assertNull(off(500, 1000, 0, 0))
         assertNull(off(500, 1000, 700, 700)) // slow
-        assertNull(off(60, 1000, 0, 0)) // 30 dp from the side
+        assertNull(off(80, 1000, 0, 0)) // 40 dp from the side
     }
 
     @Test fun letGoAtTheSide() {

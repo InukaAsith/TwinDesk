@@ -3,6 +3,8 @@
   if (typeof module === 'object' && module.exports) module.exports = messages;
   else (root.TwinDeskLanguages = root.TwinDeskLanguages || {})["id"] = messages;
 })(typeof globalThis !== 'undefined' ? globalThis : this, {
+  "Allow this device to open apps": "Izinkan perangkat ini membuka aplikasi",
+  "Opens this computer’s apps there, each in a window of its own. Needs control.": "Membuka aplikasi komputer ini di sana, masing-masing di jendelanya sendiri. Memerlukan kontrol.",
   "The service will restart briefly. Your settings and pairings will stay the same.": "Layanan akan dimulai ulang sebentar. Pengaturan dan pemasangan perangkat Anda akan tetap tersimpan.",
   "Key presets": "Key presets",
   "Customize modifier keys, shortcuts and actions": "Customize modifier keys, shortcuts and actions",
@@ -4328,7 +4330,6 @@
   "Receiving": "Menerima",
   "From your phone": "Dari ponsel Anda",
   "Flick": "Flick",
-  "In TwinDesk on the phone, open Flick, hold a photo and flick it off any side of the screen. It comes in on the opposite side here.": "Di TwinDesk pada ponsel, buka Flick, tahan sebuah foto dan lempar keluar dari sisi layar mana pun. Di sini foto masuk dari sisi seberangnya.",
   "Flick (file drags)": "Flick (seret file)",
   "Animation is off": "Animasi nonaktif",
   "Change the animation shown when files are dragged or flicked to another device, with their names and small pictures": "Mengubah animasi yang tampil saat file diseret atau dilempar ke perangkat lain, dengan nama dan gambar kecilnya",
@@ -4492,4 +4493,16 @@
   "It connects when the iPhone is near.": "Terhubung saat iPhone berada di dekat sini.",
   "Keep ADB connected": "Biarkan ADB terhubung",
   "Off: over Wi-Fi, ADB disconnects after a minute without use and connects again when needed. Text copied on the phone then comes only from TwinDesk there.": "Nonaktif: lewat Wi-Fi, ADB terputus setelah satu menit tidak digunakan dan terhubung lagi saat diperlukan. Teks yang disalin di ponsel kemudian hanya datang dari TwinDesk di sana.",
+  "Connect a device, then set where it sits on the {page} page.": "Hubungkan perangkat, lalu atur letaknya di halaman {page}.",
+  "Throw at the edge where the device is. Change where it sits on the {page} page.": "Lempar ke tepi tempat perangkat berada. Ubah letaknya di halaman {page}.",
+  "Drag animation": "Animasi seret",
+  "Drop flicked files into what’s open": "Jatuhkan file yang dilempar ke yang sedang terbuka",
+  "Edge only": "Hanya tepi",
+  "Flick animation": "Animasi Flick",
+  "In TwinDesk on the phone, open Flick and drag a photo off any side of the screen. It comes in on the opposite side here.": "Di TwinDesk pada ponsel, buka Flick dan seret sebuah foto keluar dari sisi layar mana pun. Di sini foto masuk dari sisi seberangnya.",
+  "Into the folder or the app in front here. An app gets them pasted, through the clipboard. Off: they go to Downloads": "Ke folder atau aplikasi yang ada di depan di sini. Di aplikasi, file ditempel lewat papan klip. Nonaktif: file masuk ke Unduhan",
+  "Only at the edge, as a file goes over. Dragged back, nothing shows": "Hanya di tepi, saat file melintas. Jika diseret kembali, tidak ada yang tampil",
+  "Where your devices are": "Letak perangkat Anda",
+  "Show animations when dragging files": "Tampilkan animasi saat menyeret file",
+  "by inukaasith": "oleh inukaasith",
 });

@@ -44,6 +44,7 @@ function fixture(kind = 'app') {
     PlayerI18n: { translate() {}, text() {}, literal() {}, t: key => key, onChange() {} },
     addEventListener: (name, fn) => events.set(name, fn),
     MirrorRail: () => rail,
+    PhoneUnlock: () => ({ open() {}, frame() {}, check() {} }), // shared/phone-unlock-ui.js
   };
   vm.runInNewContext(code, {
     window, document: { body: element(), activeElement: null, createElement: element, getElementById: key => nodes[key] || null, querySelector: () => element(), addEventListener() {} },

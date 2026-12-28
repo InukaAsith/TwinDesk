@@ -11,14 +11,45 @@ Everyone who sent code, reported a problem or tested is thanked under their vers
 
 ## Unreleased
 
+## 3.6.0
+
+- **Flick's page is like your phone's own Photos and Files** (Android and iPhone): days, albums, search and pinch to zoom, and a Files tab on
+  iPhone too. A tap opens, a quick pull sideways takes it, and holding chooses.
+- **A shelf and a Send button in Flick:** what you choose waits on a shelf at the bottom. Drag it off the screen, or press Send and it flies off by itself.
+- **Flick from phone to phone,** with the same animation on both, while they're connected.
+- **Flick in TwinDesk Web:** choose files, put them on the shelf and send them to the computer, with the animation on both.
+- **Flick's settings on the phone:** allow flicking to this device, turn its animations off and, on Android, choose the folder received files go to.
+- **Flick and File Shelf are modules:** turn them off in General › Plugins & Modules on the computer.
+- **Files without a picture show what kind they are:** a page with its type, instead of a plain colour, in Flick on Android and the web.
+- **Send files on the phone's Home** opens Flick, in place of Send photos. A Home you arranged stays as it is, and Send photos is in Customize.
+- **Windows installer:** it no longer copies a helper to the temporary folder and runs it there, which some antivirus programs took for a trojan.
 - **Flick has its own page** on the phone and the computer. On Android and iPhone it's in the bottom bar beside Connect, where Screen was
-  (Screen is under More; Page order changes it back). Android's lists your recent files as well as your photos: hold one and flick it off
-  the screen. On the computer it's a tab in File Sharing, and its animations show their pictures again in the installed app.
+  (Screen is under More; Page order changes it back). Android's lists your recent files as well as your photos. On the computer it's a tab in File Sharing, and its animations show their pictures again in the installed app.
+- **Flicking feels like dragging a photo:** no holding first, a Select button and sweeping over several, a grid or a list, the files' own
+  pictures, and the page as tall as the screen. At the edge the photo is half on each screen with light along it, on every device; let go
+  or pull it back.
+- **Files dragged across have their own animation**, apart from a flick's: only at the edge, and nothing when dragged back. File Sharing ›
+  Flick on the computers, General on the phones.
+- **The Flick plugin's animations on your phone too**, in its colours, once it's installed on the computer.
+- **See a flick on its way** on both sides, with how far it is, and drop it straight into the folder or app that's open (off by default).
+- **File Sharing › Flick shows where your devices are** when flicking without a shared cursor, and where to change it.
+- **A flick's animation can no longer stay on the screen:** it always ends by itself.
+- **TwinDesk Web has the new look,** with the coloured icons, and the TV app has those icons too.
+- **TwinDesk Web has the new Home:** the connected computer with its battery, Screen and Lock, quick actions and its volume, your shortcuts,
+  what plays in its cover's colour, the clipboard, notifications and files. Customize Home moves and hides the cards, and cards come and go by
+  themselves for a low battery, transfers, something new in Drop, the camera or the microphone.
+- **TwinDesk Web also has** Activity, Search (Ctrl/⌘ K), voice typing, solid accent colours, the computer in the sidebar and the apps' tab bar.
+- **TwinDesk Web has the Deck:** its tiles, sliders and window layouts, editing them there, and full screen.
+- **The computer's apps in TwinDesk Web:** open one in a browser, in a window of its own, with mouse, touch and keyboard (Mac, Windows, and
+  Linux with X11). The device's Share screen page on the computer has the switch.
+- **Plugins' pages in TwinDesk Web:** a plugin with a page for phones shows it in the browser too ([for plugins](docs/plugins.md#a-page-on-the-phone)).
 - **Android: a Quick Settings tile for Files**, TwinDesk Files.
 - **iPhone: fewer waits on the screen.** TwinDesk no longer asks iOS about Face ID each time a page is drawn, nor lets go of sound it
   wasn't playing at every connect.
 - **Choose which plugins show on your phone:** General › Plugins on Android and iPhone. A plugin on the computer shows by itself; off, it
   goes from that phone with what it kept there, and stays on the computer.
+- **Plugins on your phone without the computer:** a plugin that can opens as it was, to read, while the computer isn't connected, and is live
+  again once it is. Changes wait for the computer ([for plugins](docs/plugins.md#a-page-on-the-phone)).
 - **ADB uses far less of the network** (#760): over Wi-Fi the phone's sound comes as Opus instead of raw, about a tenth of the traffic, and
   a phone that can't be reached is looked for less often. Connection › Wireless debugging has Keep ADB connected, on as before: off, ADB
   disconnects after a minute without use and connects again when something needs it (Windows, Mac and Linux).
@@ -62,7 +93,7 @@ Everyone who sent code, reported a problem or tested is thanked under their vers
   cursor: pull the file away from the edge, throw it at the edge and let go, and it's in Downloads there. In File Sharing › Settings, where the
   animation can also be off; nine more are in the Flick plugin. Nothing is drawn until a file is at the border, and nothing runs in between.
   On Linux it needs X11. [How it works](docs/flick.md).
-- **Flick from your phone:** hold a photo on Android's or iPhone's Flick page, or choose several, and flick it off any side of the screen: it comes in on the opposite side of the computer. On iPhone, files held from another app can go over an edge too.
+- **Flick from your phone:** pull a photo sideways on Android's or iPhone's Flick page, or choose several, and flick it off any side of the screen: it comes in on the opposite side of the computer. On iPhone, files held from another app can go over an edge too.
 - **Videos play in Photos,** from Android and iPhone: Play over the picture, with how far it is while it comes. Open plays it in this
   computer's own player.
 - **File Sharing on Windows and Linux** lists the last files received, each with Show.

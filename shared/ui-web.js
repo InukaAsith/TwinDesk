@@ -529,6 +529,7 @@
       const screenSw = allowSw('screen');
       const extendSw = allowSw('extend');
       const controlSw = allowSw('control');
+      const appsSw = allowSw('apps');
       const q = UI.select ? UI.select([[0, tr('As the device asks')], [720, '720p'], [1080, '1080p'], [1440, '1440p'], [2160, '4K']].map(([value, label]) => ({ value, label })), (v) => UI.webDev && api().webAllow({ id: UI.webDev, maxH: Number(v) })) : null;
       const stRow = UI.row(tr('Status'), '', [UI.button(tr('Stop'), () => UI.webDev && api().webStopScreen(UI.webDev), 'small')], { literalHint: true });
       const extRow = UI.row(tr('Extend'), '', [extendSw]);
@@ -544,6 +545,7 @@
           UI.row(tr('Allow this device to view this screen'), tr('Includes this computer’s audio when the device requests it.'), [screenSw]),
           extRow,
           UI.row(tr('Allow this device to control this computer'), tr('Mouse, keyboard and pen from the screen viewer, and the Remote page.'), [controlSw]),
+          UI.row(tr('Allow this device to open apps'), tr('Opens this computer’s apps there, each in a window of its own. Needs control.'), [appsSw]),
         ]),
         UI.card(tr('Sharing'), [
           dispRow,
@@ -556,7 +558,7 @@
       return (s) => {
         const d = UI.webDevOf(s);
         if (!d) return;
-        setAll(d, [screenSw, extendSw, controlSw]);
+        setAll(d, [screenSw, extendSw, controlSw, appsSw]);
         if (q) q.set(String((d.allow || {}).maxH || 0));
         const al = d.allow || {};
         const ds = W(s).displays || [];

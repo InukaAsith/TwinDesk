@@ -3,6 +3,8 @@
   if (typeof module === 'object' && module.exports) module.exports = messages;
   else (root.TwinDeskLanguages = root.TwinDeskLanguages || {})["tr"] = messages;
 })(typeof globalThis !== 'undefined' ? globalThis : this, {
+  "Allow this device to open apps": "Bu cihazın uygulama açmasına izin ver",
+  "Opens this computer’s apps there, each in a window of its own. Needs control.": "Bu bilgisayarın uygulamalarını orada, her birini kendi penceresinde açar. Kontrol gerektirir.",
   "The service will restart briefly. Your settings and pairings will stay the same.": "Hizmet kısa süreliğine yeniden başlatılacak. Ayarlarınız ve eşleştirmeleriniz korunacak.",
   "KDE window sharing": "KDE pencere paylaşımı",
   "System managed": "Sistem yönetiyor",
@@ -4330,7 +4332,6 @@
   "Receiving": "Alma",
   "From your phone": "Telefonunuzdan",
   "Flick": "Flick",
-  "In TwinDesk on the phone, open Flick, hold a photo and flick it off any side of the screen. It comes in on the opposite side here.": "Telefondaki TwinDesk’te Flick’i açın, bir fotoğrafı basılı tutun ve ekranın herhangi bir kenarından dışarı fırlatın. Burada karşı kenardan gelir.",
   "Flick (file drags)": "Flick (dosya sürükleme)",
   "Animation is off": "Animasyon kapalı",
   "Change the animation shown when files are dragged or flicked to another device, with their names and small pictures": "Dosyalar başka bir cihaza sürüklenirken veya fırlatılırken gösterilen animasyonu, adları ve küçük resimleriyle değiştirme",
@@ -4494,4 +4495,16 @@
   "It connects when the iPhone is near.": "iPhone yakındayken bağlanır.",
   "Keep ADB connected": "ADB bağlı kalsın",
   "Off: over Wi-Fi, ADB disconnects after a minute without use and connects again when needed. Text copied on the phone then comes only from TwinDesk there.": "Kapalıyken: Wi-Fi üzerinden ADB, bir dakika kullanılmayınca bağlantıyı keser ve gerektiğinde yeniden bağlanır. Telefonda kopyalanan metin o zaman yalnızca oradaki TwinDesk’ten gelir.",
+  "Connect a device, then set where it sits on the {page} page.": "Bir cihaz bağlayın, ardından yerini {page} sayfasında ayarlayın.",
+  "Throw at the edge where the device is. Change where it sits on the {page} page.": "Cihazın bulunduğu kenara fırlatın. Yerini {page} sayfasında değiştirin.",
+  "Drag animation": "Sürükleme animasyonu",
+  "Drop flicked files into what’s open": "Fırlatılan dosyaları açık olana bırak",
+  "Edge only": "Yalnızca kenar",
+  "Flick animation": "Flick animasyonu",
+  "In TwinDesk on the phone, open Flick and drag a photo off any side of the screen. It comes in on the opposite side here.": "Telefondaki TwinDesk’te Flick’i açın ve bir fotoğrafı ekranın herhangi bir kenarından dışarı sürükleyin. Burada karşı kenardan gelir.",
+  "Into the folder or the app in front here. An app gets them pasted, through the clipboard. Off: they go to Downloads": "Burada önde olan klasöre veya uygulamaya. Uygulamaya pano aracılığıyla yapıştırılır. Kapalı: İndirilenler’e gider",
+  "Only at the edge, as a file goes over. Dragged back, nothing shows": "Yalnızca kenarda, bir dosya geçerken. Geri sürüklerseniz hiçbir şey görünmez",
+  "Where your devices are": "Cihazlarınızın yeri",
+  "Show animations when dragging files": "Dosyaları sürüklerken animasyon göster",
+  "by inukaasith": "Geliştiren: inukaasith",
 });

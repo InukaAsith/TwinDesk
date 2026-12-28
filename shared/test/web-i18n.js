@@ -1,5 +1,5 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
-// TwinDesk Web's translations (web/app.js tr(), web/lang/pick.js): every English text the page passes to
+// TwinDesk Web's translations (web/app.js, deck.js, pcapps.js, plugins.js: tr(), web/lang/pick.js): every English text the page passes to
 // tr() or trNodes() — and the phone app's pages it shows in a frame (android/…/assets/web: their t()
 // and data-i18n/aria-label/placeholder, through TD.tr) and the bridge — has a translation in every
 // web/lang/<language>.js, with the same {placeholders}, and nothing else is there.
@@ -17,7 +17,7 @@ const unq = (s) => s.replace(/\\(.)/g, '$1');
 
 function keys() {
   const found = new Set();
-  for (const f of ['app.js', 'td-bridge.js']) {
+  for (const f of ['app.js', 'td-bridge.js', 'deck.js', 'pcapps.js', 'plugins.js']) {
     const src = fs.readFileSync(path.join(WEB, f), 'utf8');
     for (const m of src.matchAll(/\b(?:tr|trNodes|TD\.tr)\(\s*'((?:[^'\\]|\\.)*)'/g)) found.add(unq(m[1]));
     for (const m of src.matchAll(/\b(?:tr|trNodes)\(\s*`/g)) assert.fail(`${f}: a key in backquotes, use '…' with {name}`);

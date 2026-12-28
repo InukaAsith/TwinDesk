@@ -13,6 +13,7 @@
 'use strict';
 
 const P = require('../../shared/protocol.js');
+const { flickOff } = require('../../shared/flick-land.js');
 const { Silence } = require('../../shared/silence.js');
 // Hold a key to cross (#230; in Multi-device, only this computer's own mouse or touchpad at its
 // edges) and the emergency return (#178).
@@ -392,7 +393,7 @@ class Kvm {
   }
 
   // Flick's own switch: file drags with the shared mouse (edgeDrag) go on without it, and it without them.
-  _flicks(id) { const f = this.settings.files; return !!(f.flickThrow && f.dropToMac && this._connectedTo(id)); }
+  _flicks(id) { const f = this.settings.files; return !!(f.flickThrow && !flickOff() && f.dropToMac && this._connectedTo(id)); }
 
   // Flick (shared/flick.js): the sides with a connected device that takes files but that the pointer doesn't go to
   // now (an iPhone, or the mouse isn't shared with it): files thrown at the border there are sent.

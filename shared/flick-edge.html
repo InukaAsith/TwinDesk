@@ -1,0 +1,18 @@
+<!DOCTYPE html>
+<!-- TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE. Files carried over the edge, not flicked (flick-edge.js, docs/flick.md). -->
+<html>
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; img-src data:">
+<style>
+html, body { margin: 0; height: 100%; overflow: hidden; background: transparent }
+#glow, #file { position: fixed; opacity: 0 }
+#glow { width: 420px; height: 420px; margin: -210px; background: radial-gradient(closest-side, rgba(255, 255, 255, .85), rgba(214, 236, 255, .4) 34%, rgba(214, 236, 255, 0)) }
+#file { width: 72px; height: 72px; margin: -36px }
+#file i { position: absolute; inset: 0; box-sizing: border-box; border: 2px solid rgba(255, 255, 255, .85); border-radius: 12px; background: #fff center / cover; box-shadow: 0 4px 14px rgba(0, 0, 0, .3); overflow: hidden; color: #2f7bff; font: 700 15px/84px system-ui, sans-serif; text-align: center }
+#file i.dir { background-image: linear-gradient(#7cc5ff, #4aa3f5) }
+#file b { position: absolute; right: -9px; top: -9px; min-width: 10px; padding: 2px 6px; border-radius: 11px; background: #ff3b4e; color: #fff; font: 700 12px/16px system-ui, sans-serif; text-align: center }
+</style>
+</head>
+<body><div id="glow"></div><div id="file"></div><script src="flick-edge.js"></script></body>
+</html>

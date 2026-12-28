@@ -20,7 +20,7 @@ func peerHas(_ p: Page, mine: Set<String>, can: (String) -> Bool) -> Bool {
     case .share: return true // it views this screen (Share Screen first)
     case .clipboard: return can("clip")
     case .notifications: return can("notifs")
-    case .files: return can("files")
+    case .files, .flick: return can("files")
     case .photos: return can("photos") || mine.contains("photos")
     case .messages: return can("messages")
     case .activity: return can("clip") || can("notifs") || can("files")
