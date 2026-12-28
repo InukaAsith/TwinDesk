@@ -125,7 +125,7 @@
     v.navBtn.setAttribute('aria-selected', 'true');
     $('content').scrollTop = 0;
     for (const t of $('phones').children) t.classList.toggle('active', t.dataset.connected === '1' && !UI.webDev);
-    if (user) api.setTab(v.def.id);
+    if (user) api.setTab(v.def.web ? 'web' : UI.baseOf(v.def)); // the family's id: a variant reopens as its own kind's page
     if (UI.state) renderPage(v, UI.state);
   }
 
