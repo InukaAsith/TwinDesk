@@ -19,6 +19,7 @@ Everyone who sent code, reported a problem or tested is thanked under their vers
   open; over other apps it's the light alone.
 - **Flick on the phones starts as the photo reaches the edge,** a little sooner than the finger does, with the right animation at once, and it plays to
   its end.
+- **Android: the On-screen gamepad's buttons are in their places again** over the computer's screen, not all at the top (#872).
 - **Every Flick animation has an opening of its own in the edge** (Flick plugin 1.2.0), half on each screen: a ringed portal with planets for the
   UFO and the rocket, a whirlpool for the wave, a turning storm with lightning, a swell of water for the bubble, ice for the comet, and clouds
   that part for the paper plane. The file comes out of it, and it breaks up behind.
