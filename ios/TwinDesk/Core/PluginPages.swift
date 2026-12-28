@@ -130,6 +130,14 @@ final class PluginPages: Feature {
     private var off = Set(UserDefaults.standard.stringArray(forKey: "plugins.off") ?? []) // main thread
     var pages: [Page] { (core.connected ? offered : saved.map { $0.page }).filter { !off.contains($0.id) } }
     func shown(_ id: String) -> Bool { !off.contains(id) }
+    // Each as a page of its own in the bar, More and the sidebar, in place of the one Plugins page (General › Modules, Arrange).
+    var tabs: Bool { UserDefaults.standard.bool(forKey: "plugins.tabs") }
+    func asTabs(_ on: Bool) {
+        guard on != tabs else { return }
+        UserDefaults.standard.set(on, forKey: "plugins.tabs")
+        AppUI.shared.navVersion += 1
+        core.changed()
+    }
     // Removed: its page and what it kept here go. The plugin on the computer stays as it is.
     func setShown(_ id: String, _ on: Bool) {
         if on { off.remove(id) } else { off.insert(id) }
@@ -158,7 +166,7 @@ final class PluginPages: Feature {
             self.keepState()
             // What that computer no longer has, or no longer lets this phone use. Not after a moment there: its plugins start one by one.
             if let h = self.from, Date().timeIntervalSince(self.since) > 60 { self.drop { s in s.host == h.id && !self.offered.contains { $0.id == s.page.id } } }
-            self.from = nil; self.offered = []; self.scene = nil; self.light = nil; self.core.changed()
+            self.from = nil; self.offered = []; self.scene = nil; self.due = nil; self.light = nil; self.core.changed()
         }
     }
 
@@ -191,18 +199,31 @@ final class PluginPages: Feature {
     private(set) var scene: Scene? // main thread
     private(set) var light: UIColor? // the colour it lights up in
     private func take(_ l: [JSON]) {
-        scene = nil; light = nil
+        scene = nil; due = nil; light = nil; seen += 1
         guard let o = l.first, let p = Self.parse(o), let look = o.obj("look") else { return }
         var hex = look.str("light", max: 9)
         if hex.isEmpty { hex = look.obj("data")?.str("colour", max: 9) ?? "" }
         if Self.matches(hex, "#[0-9a-fA-F]{6}"), let n = Int(hex.dropFirst(), radix: 16) {
             light = UIColor(red: CGFloat(n >> 16) / 255, green: CGFloat((n >> 8) & 255) / 255, blue: CGFloat(n & 255) / 255, alpha: 1)
         }
-        let s = Scene(page: p, data: look["data"] ?? NSNull()), told = seen + 1
-        seen = told
-        fetch(p, { _ in }) { e in if e.isEmpty, self.seen == told, self.core.connected { self.scene = s } }
+        due = Scene(page: p, data: look["data"] ?? NSNull())
+        again()
     }
-    private var seen = 0
+    private var seen = 0 // which offer this is
+    private var due: Scene? // what the computer draws with, its files here or not
+    private var fetching = 0
+    // Not here yet (over Bluetooth alone they don't come, or it broke off): asked for again at each flick.
+    func again() {
+        guard scene == nil, let s = due, core.connected, !core.link.viaBle, fetching != seen else { return }
+        let told = seen
+        fetching = told
+        fetch(s.page, { _ in }) { e in
+            DispatchQueue.main.async {
+                if self.fetching == told { self.fetching = 0 }
+                if e.isEmpty, self.seen == told, self.core.connected { self.scene = s }
+            }
+        }
+    }
 
     // ---- notifications ----
 

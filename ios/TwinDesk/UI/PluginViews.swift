@@ -36,19 +36,21 @@ struct PluginsView: View {
 }
 
 // The plugin's own drawing, on 64 × 64, in white on its colour.
-private struct PluginIcon: View {
+struct PluginIcon: View {
     let page: PluginPages.Page
+    var size: CGFloat = 44
     var body: some View {
+        let sign = size * 26 / 44
         ZStack {
-            RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Color(uiColor: Accent.color(page.color)))
+            RoundedRectangle(cornerRadius: size * 12 / 44, style: .continuous).fill(Color(uiColor: Accent.color(page.color)))
             if page.line.isEmpty && page.fill.isEmpty { Image(systemName: "puzzlepiece.extension.fill").foregroundColor(.white) }
             else {
                 ZStack {
-                    SvgShape(d: page.line).stroke(Color.white, style: StrokeStyle(lineWidth: 4.5 * 26 / 64, lineCap: .round, lineJoin: .round))
+                    SvgShape(d: page.line).stroke(Color.white, style: StrokeStyle(lineWidth: 4.5 * sign / 64, lineCap: .round, lineJoin: .round))
                     SvgShape(d: page.fill).fill(Color.white)
-                }.frame(width: 26, height: 26)
+                }.frame(width: sign, height: sign)
             }
-        }.frame(width: 44, height: 44).accessibilityHidden(true)
+        }.frame(width: size, height: size).accessibilityHidden(true)
     }
 }
 

@@ -216,6 +216,13 @@ private struct Rise: ViewModifier {
     }
 }
 
+// Without an animation, whatever is under way: a first measure or what was saved, taken as the page appears.
+func atOnce(_ f: () -> Void) {
+    var t = Transaction()
+    t.disablesAnimations = true
+    withTransaction(t, f)
+}
+
 extension View {
     func rise(_ delay: Double = 0) -> some View { modifier(Rise(delay: delay)) }
 }
@@ -477,7 +484,7 @@ struct FeatureIcon: View {
         "play.fill": "play", "pause.fill": "pause", "forward.fill": "next", "music.note": "media", "gearshape.fill": "general", "info": "about",
         "mic.fill": "mic", "hand.point.up.left.fill": "cursor", "dot.radiowaves.forward": "air", "play.rectangle.on.rectangle.fill": "present",
         "lock.fill": "lock", "lock.open.fill": "lock", "moon.zzz.fill": "sleep", "moon.fill": "dnd", "clock.arrow.circlepath": "history",
-        "hand.draw.fill": "flick", "iphone": "phone", "iphone.gen2": "phone", "ipad": "phone", "desktopcomputer": "display", "laptopcomputer": "display",
+        "hand.draw.fill": "flick", "puzzlepiece.extension.fill": "plugins", "airplayvideo": "airplay", "signature": "refresh", "square.stack.3d.up.fill": "shortcuts", "phone.fill": "call", "iphone": "phone", "iphone.gen2": "phone", "ipad": "phone", "desktopcomputer": "display", "laptopcomputer": "display",
         "server.rack": "display", "appletv": "remote", "checkmark.shield": "shield", "info.circle": "about", "dot.radiowaves.left.and.right": "bluetooth", "wifi": "link", "qrcode.viewfinder": "qr",
     ]
 }

@@ -26,6 +26,7 @@ enum NavOrder {
         return core.peer.can("tv") ? "tv" : core.peer.peerOs == "ios" ? "ios" : "android"
     }
     // The pages a kind can have: as connected now, else as such a device usually is.
+    static func has(_ n: NavItem, _ kind: String) -> Bool { has(n.page ?? .plugins, kind) }
     static func has(_ p: Page, _ kind: String) -> Bool {
         if fixed.contains(p) || !Modules.isOn(p, Core.shared.store) { return false }
         let mine = Core.shared.ancs.known && !Device.isPad // Phone and Messages: this iPhone's, once a computer has them
@@ -63,8 +64,8 @@ enum NavOrder {
         return Saved(order: s.order, bar: min(max(s.bar, minBar), maxBar))
     }
 
-    static func save(_ kind: String, _ order: [Page], bar: Int) {
-        if let d = try? JSONEncoder().encode(Saved(order: order.map(\.rawValue), bar: min(max(bar, minBar), maxBar))) { UserDefaults.standard.set(d, forKey: key + "." + kind) }
+    static func save(_ kind: String, _ order: [NavItem], bar: Int) {
+        if let d = try? JSONEncoder().encode(Saved(order: order.map(\.id), bar: min(max(bar, minBar), maxBar))) { UserDefaults.standard.set(d, forKey: key + "." + kind) }
         AppUI.shared.navVersion += 1
     }
 
@@ -84,14 +85,37 @@ enum NavOrder {
 
     // The pages but General and About, in the saved order; one new since keeps its place after
     // the one it follows by default.
-    static func ordered(_ kind: String = now) -> [Page] {
-        let all = Page.allCases.filter { !fixed.contains($0) }
+    static func ordered(_ kind: String = now, own: Bool = Core.shared.pluginPages.tabs) -> [NavItem] {
+        let all = items(Page.allCases.filter { !fixed.contains($0) }, own: own)
         guard let s = load(kind) else { return all }
         var rank: [String: Double] = [:]
         for (i, id) in s.order.enumerated() where rank[id] == nil { rank[id] = Double(i) }
         var last = -1.0
-        return all.map { p -> (Double, Page) in let k = rank[p.rawValue] ?? (last + 0.001); last = k; return (k, p) }
+        return all.map { p -> (Double, NavItem) in let k = rank[p.id] ?? (last + 0.001); last = k; return (k, p) }
             .sorted { $0.0 < $1.0 }.map(\.1)
+    }
+    // own: each plugin's page in the Plugins page's place.
+    static func items(_ pages: [Page], own: Bool = Core.shared.pluginPages.tabs) -> [NavItem] {
+        pages.flatMap { p -> [NavItem] in p == .plugins && own ? Core.shared.pluginPages.pages.map { NavItem.plugin($0.id) } : [.page(p)] }
+    }
+}
+
+// An entry of the bar, More and the sidebar: a page of the app, or a plugin's.
+enum NavItem: Hashable, Identifiable {
+    case page(Page), plugin(String)
+    var id: String { switch self { case .page(let p): return p.rawValue; case .plugin(let p): return "plugin." + p } }
+    var page: Page? { if case .page(let p) = self { return p } else { return nil } }
+    private var own: PluginPages.Page? {
+        guard case .plugin(let id) = self else { return nil }
+        return Core.shared.pluginPages.pages.first { $0.id == id }
+    }
+    var title: String { page?.title ?? own?.title ?? "" }
+    var tabTitle: String { page?.tabTitle ?? title }
+    var tab: PhoneTab { switch self { case .page(let p): return .page(p); case .plugin(let id): return .plugin(id) } }
+    func shown(_ core: Core) -> Bool { (page ?? .plugins).shown(core) }
+    @ViewBuilder func picture(_ size: CGFloat) -> some View {
+        if let p = page { FeatureIcon(symbol: p.icon, color: p.color, size: size) }
+        else if let o = own { PluginIcon(page: o, size: size) }
     }
 }
 
@@ -105,18 +129,25 @@ extension Page {
 
 // The layout being made for a kind; only the changed ones are saved.
 private struct ArrangeDraft {
-    var pages: [Page]
+    var pages: [NavItem]
     var bar: Int
     var changed = false
     var reset = false
 
     // As it is, or the default: the pages in the bar first when there is no layout yet.
-    init(_ kind: String, search: Bool, byDefault: Bool = false) {
+    init(_ kind: String, search: Bool, own: Bool, byDefault: Bool = false) {
         let saved = byDefault ? nil : NavOrder.load(kind)
         let first = Page.defaultBottom.filter { NavOrder.has($0, kind) }
-        let all = saved == nil ? first + Page.allCases.filter { !first.contains($0) } : NavOrder.ordered(kind)
+        let all = saved == nil ? NavOrder.items(first + Page.allCases.filter { !first.contains($0) }, own: own) : NavOrder.ordered(kind, own: own)
         pages = all.filter { NavOrder.has($0, kind) }
         bar = min(max(saved?.bar ?? first.count, NavOrder.minBar), NavOrder.barLimit(search: search))
+    }
+    // Other entries now (plugins as tabs, or not): what left goes, what's new comes after the one before it; the rest stays as arranged.
+    mutating func take(_ items: [NavItem]) {
+        pages.removeAll { !items.contains($0) }
+        for (i, x) in items.enumerated() where !pages.contains(x) {
+            pages.insert(x, at: i == 0 ? 0 : (pages.firstIndex(of: items[i - 1]) ?? pages.count - 1) + 1)
+        }
     }
 }
 
@@ -125,15 +156,17 @@ struct ArrangeSheet: View {
     @State private var kind: String
     @State private var drafts: [String: ArrangeDraft]
     @State private var search: Bool
+    @State private var own: Bool // each plugin as a tab of its own
 
     init() {
-        let on = NavOrder.searchButton
+        let on = NavOrder.searchButton, own = Core.shared.pluginPages.tabs
+        _own = State(initialValue: own)
         _kind = State(initialValue: NavOrder.now)
         _search = State(initialValue: on)
-        _drafts = State(initialValue: Dictionary(uniqueKeysWithValues: (NavOrder.kinds.map(\.id) + [NavOrder.none]).map { ($0, ArrangeDraft($0, search: on)) }))
+        _drafts = State(initialValue: Dictionary(uniqueKeysWithValues: (NavOrder.kinds.map(\.id) + [NavOrder.none]).map { ($0, ArrangeDraft($0, search: on, own: own)) }))
     }
 
-    private var pages: [Page] { drafts[kind]?.pages ?? [] }
+    private var pages: [NavItem] { drafts[kind]?.pages ?? [] }
     private var bar: Int { drafts[kind]?.bar ?? NavOrder.minBar }
     private func edit(_ f: (inout ArrangeDraft) -> Void) {
         guard var d = drafts[kind] else { return }
@@ -147,6 +180,7 @@ struct ArrangeSheet: View {
             if d.reset { NavOrder.reset(k) } else if d.changed { NavOrder.save(k, d.pages, bar: d.bar) }
         }
         NavOrder.setSearchButton(search)
+        Core.shared.pluginPages.asTabs(own)
         dismiss()
     }
 
@@ -186,12 +220,13 @@ struct ArrangeSheet: View {
                                 if n != x.bar { drafts[k]?.bar = n; if NavOrder.load(k) != nil && !x.reset { drafts[k]?.changed = true } }
                             }
                         }
+                    Toggle(tr("Show plugins as tabs"), isOn: $own)
+                        .onChange(of: own) { on in for k in Array(drafts.keys) { drafts[k]?.take(ArrangeDraft(k, search: search, own: on).pages) } }
                 } footer: { Text(tr("The first ones are in the bottom bar, the rest under More.")) }
                 Section {
                     ForEach(Array(pages.enumerated()), id: \.element) { i, p in
                         HStack(spacing: 12) {
-                            Image(systemName: p.icon).font(.system(size: 14, weight: .semibold)).foregroundStyle(.white)
-                                .frame(width: 28, height: 28).background(p.color, in: RoundedRectangle(cornerRadius: 7, style: .continuous))
+                            p.picture(28)
                             Text(p.title)
                             Spacer()
                             if i < bar { Text(tr("In the bar")).font(.caption).foregroundStyle(.secondary) }
@@ -207,7 +242,7 @@ struct ArrangeSheet: View {
                 ToolbarItem(placement: .cancellationAction) { Button(tr("Cancel")) { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) { Button(tr("Done")) { done() }.bold() }
                 ToolbarItem(placement: .bottomBar) { Button(tr("Reset"), role: .destructive) {
-                    var d = ArrangeDraft(kind, search: search, byDefault: true)
+                    var d = ArrangeDraft(kind, search: search, own: own, byDefault: true)
                     d.reset = true
                     drafts[kind] = d
                 } }

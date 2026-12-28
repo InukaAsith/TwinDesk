@@ -158,18 +158,34 @@ final class Core: ObservableObject, LinkEvents {
         }
     }
 
-    func changed() { DispatchQueue.main.async { self.tick &+= 1; self.quietCheck() } }
+    // Many at once (a computer's first messages) are one redraw.
+    func changed() {
+        changeLock.lock()
+        let due = changeDue
+        changeDue = true
+        changeLock.unlock()
+        if due { return }
+        DispatchQueue.main.async {
+            self.changeLock.lock(); self.changeDue = false; self.changeLock.unlock()
+            self.tick &+= 1
+            self.quietCheck()
+        }
+    }
+    private let changeLock = NSLock()
+    private var changeDue = false
 
     private func refresh() {
         let l = link
         let apply = {
-            self.state = l.state
-            self.message = l.message
-            self.pair = l.pair
-            self.host = l.host
-            self.rttMs = l.rttMs
+            // Only what is another now: each of these redraws every view.
+            if self.state != l.state { self.state = l.state }
+            if self.message != l.message { self.message = l.message }
+            if self.pair != nil || l.pair != nil { self.pair = l.pair }
+            if self.host != l.host { self.host = l.host }
+            if self.rttMs != l.rttMs { self.rttMs = l.rttMs }
             self.nearby = self.discovery.list()
-            self.hosts = self.store.hosts().sorted { $0.lastSeen > $1.lastSeen }
+            let hosts = self.store.hosts().sorted { $0.lastSeen > $1.lastSeen }
+            if self.hosts != hosts { self.hosts = hosts }
             self.discovery.setSlow(!self.inFront)
             self.drive.linkChanged() // the session moved (Bluetooth <-> Wi-Fi, the cable): synced folders follow
         }
@@ -519,6 +535,7 @@ final class Core: ObservableObject, LinkEvents {
             if self.peer.connected { NSLog("TwinDesk: ending the phone session for %@", host.name); self.peer.disconnect() }
             for f in self.features { f.onWelcome(host, m) }
             self.refresh()
+            self.changed()
             Background.shared.apply()
         }
     }
@@ -534,6 +551,7 @@ final class Core: ObservableObject, LinkEvents {
     func linkClosed(_ host: Computer, _ code: String?) {
         DispatchQueue.main.async {
             for f in self.features { f.onClosed() }
+            self.changed()
             // The session on the cable (not Bluetooth's pipe, also on 127.0.0.1) failed: maybe unplugged.
             if code != "local", host.address == "127.0.0.1", host.port == Proto.port { self.usb.sessionFailed() }
             self.refresh()

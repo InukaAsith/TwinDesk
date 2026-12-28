@@ -193,6 +193,7 @@ object Ico {
     val keyboard = lineIcon("keyboard", "M2.5 6h15v8h-15z M5.5 9h1 M8.5 9h1 M11.5 9h1 M14.5 9h0 M6.5 11.5h7")
     val rezume = lineIcon("rezume", "M2 4.5h8v6H2z M1 12.5h10 M13.5 6.5h4.5v10h-4.5z M15.2 14.5h1.1 M3.5 16h6 M8 14.4l1.6 1.6L8 17.6")
     val apps = lineIcon("apps", "M3.5 3.5h5v5h-5z M11.5 3.5h5v5h-5z M3.5 11.5h5v5h-5z M14 11v6 M11 14h6")
+    val plugins = lineIcon("puzzle", "M4.5 7h1.6a2.3 2.3 0 1 1 4.3 0H12a1.8 1.8 0 0 1 1.8 1.8v1.7a2.3 2.3 0 1 1 0 4.2v1a1.8 1.8 0 0 1-1.8 1.8H4.5a1.8 1.8 0 0 1-1.8-1.8V8.8A1.8 1.8 0 0 1 4.5 7z")
     val deck = lineIcon("deck", "M3 3h6v6H3z M11 3h6v6h-6z M3 11h6v6H3z M11 11h6v6h-6z")
     val remote = lineIcon("remote", "M6.5 6.5h7a4 4 0 0 1 4 4v1.5a2.8 2.8 0 0 1-5 1.7L11.4 12H8.6l-1.1 1.7a2.8 2.8 0 0 1-5-1.7v-1.5a4 4 0 0 1 4-4z M6 8.5v3 M4.5 10h3 M13 9.5h0 M14.5 11h0")
     val clipboard = lineIcon("clipboard", "M6 4h8v13H6z M8 3h4v2.5H8z M8 9h4 M8 12h4")
@@ -253,7 +254,7 @@ private val GLASS = mapOf(
     "lock" to R.drawable.glass_lock, "sleep" to R.drawable.glass_sleep, "dnd" to R.drawable.glass_dnd, "mic" to R.drawable.glass_mic,
     "gamepad" to R.drawable.glass_gamepad, "air" to R.drawable.glass_air, "present" to R.drawable.glass_present, "media" to R.drawable.glass_media,
     "play" to R.drawable.glass_play, "pause" to R.drawable.glass_pause, "next" to R.drawable.glass_next, "bluetooth" to R.drawable.glass_bluetooth,
-    "flick" to R.drawable.glass_flick, "history" to R.drawable.glass_history, "shield" to R.drawable.glass_shield,
+    "flick" to R.drawable.glass_flick, "puzzle" to R.drawable.glass_plugins, "history" to R.drawable.glass_history, "shield" to R.drawable.glass_shield,
 )
 
 // Each decoded once for the whole app, no larger than this screen shows it (painterResource would do it again in every place,

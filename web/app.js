@@ -165,8 +165,8 @@
     return s;
   }
   // The coloured icons of the other apps (web/gi), each on a light plate; one without a picture is a line on its colours.
-  const GI = { cast: 'present', drop: 'message', drive: 'folder', moon: 'sleep', bolt: 'apps', share: 'present', up: 'files', down: 'phone', ring: 'bell' };
-  const PICS = new Set(['about', 'activity', 'air', 'apps', 'audio', 'bell', 'bluetooth', 'camera', 'clipboard', 'cursor', 'deck', 'display', 'dnd', 'files', 'flick', 'folder', 'gamepad', 'general', 'link', 'lock', 'media', 'message', 'mic', 'next', 'overview', 'phone', 'photo', 'present', 'remote', 'sleep']);
+  const GI = { cast: 'airplay', drop: 'message', drive: 'folder', moon: 'sleep', bolt: 'apps', share: 'present', up: 'files', down: 'phone', ring: 'bell' };
+  const PICS = new Set(['about', 'activity', 'air', 'airplay', 'apps', 'audio', 'bell', 'bluetooth', 'camera', 'clipboard', 'cursor', 'deck', 'display', 'dnd', 'files', 'flick', 'folder', 'gamepad', 'general', 'link', 'lock', 'media', 'message', 'mic', 'next', 'overview', 'phone', 'photo', 'present', 'remote', 'sleep']);
   const tile = (name, colors, size = 30) => (PICS.has(GI[name] || name) ? el('span', { class: 'tile gi', 'aria-hidden': 'true', style: `width:${size}px;height:${size}px;border-radius:${Math.round(size * 0.32)}px;--gi:url(/gi/${GI[name] || name}.webp)` }) : el('span', { class: 'tile', style: `width:${size}px;height:${size}px;border-radius:${Math.round(size * 0.27)}px;background:linear-gradient(${colors[0]},${colors[1]})` }, [icon(name, Math.round(size * 0.62))]));
   const btn = (label, onclick, cls = '', ico) => el('button', { class: `btn ${cls}`.trim(), onclick, type: 'button' }, [ico ? icon(ico) : null, label]);
   function sw(onchange) {

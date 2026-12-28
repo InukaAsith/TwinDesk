@@ -26,7 +26,7 @@ enum Intro {
     private static var list: [News] {
         [News(v: "3.4", items: [
             (tr("Home"), tr("The first page. Cards for nearby devices, pairing and Explore; while connected, the device’s own.")),
-            (tr("Customize Home"), tr("Hold a card. Drag to move, drag the right edge to resize, Add card for any page’s settings.")),
+            (tr("Customize Home"), tr("Drag to move, drag the right edge to resize, Add card for any page’s settings.")),
             (tr("Last connected"), tr("While away, the last device leads Home: last seen, Connect, Not now.")),
             (tr("Explore"), tr("What a computer, a phone, an iPhone or a TV does with this {device}.", ["device": Device.word])),
         ], changes: [

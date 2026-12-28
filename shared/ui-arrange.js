@@ -532,7 +532,7 @@
   const BASIC = ['cursor', 'keyboard', 'multi', 'home', 'explore', ...(window.tdFullKvm ? ['fullkvm', 'phoneunlock'] : [])];
   const canGo = (m) => !!(UI.api && UI.api.plugins) && !BASIC.includes(m);
   // Icons of modules whose pages aren't loaded (their page's icon, where it isn't the module's id).
-  const MOD_ICON = { home: 'overview', share: 'display', notifications: 'bell', mount: 'folder', calls: 'call', messages: 'message', media: 'photo', pfiles: 'folder', papps: 'apps', mirror: 'phone', drop: 'message', web: 'globe', airplay: 'display', iossign: 'phone', phoneunlock: 'phone', edgeflick: 'flick', fileshelf: 'shelf' };
+  const MOD_ICON = { home: 'overview', share: 'display', notifications: 'bell', mount: 'folder', calls: 'call', messages: 'message', media: 'photo', pfiles: 'folder', papps: 'apps', mirror: 'phone', drop: 'message', web: 'globe', iossign: 'phone', phoneunlock: 'phone', edgeflick: 'flick', fileshelf: 'shelf' };
   UI.MOD_ICON = MOD_ICON; // the Plugins window's too (shared/ui-modules.js)
 
   // Plugins, above General: opens the Plugins window. One of the bottom items, so every arrangement keeps it there.

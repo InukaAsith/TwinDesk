@@ -61,6 +61,7 @@ class FlickIn(core: Core) : Feature(core) {
             val at = m.optDouble("at", 0.5).toFloat().let { if (it.isFinite()) it.coerceIn(0f, 1f) else 0.5f }
             val files = m.optJSONArray("files") ?: JSONArray()
             web?.let { w -> if (from == id && what == "go") { w.at(at); w.go(at); main.removeCallbacks(gone); main.postDelayed(gone, 6_000); return }; remove() }
+            core.pluginPages.again()
             val scene = core.pluginPages.scene
             if (scene != null && !small) {
                 val side = m.optString("side").takeIf { it in SIDES } ?: return

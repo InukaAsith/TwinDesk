@@ -172,6 +172,7 @@ final class FlickShow: ObservableObject {
         guard Flick.drawn(core.store) else { return } // the files go all the same
         tint = core.pluginPages.light ?? .white
         pics = incoming ? Self.images(files) : []
+        core.pluginPages.again()
         if let s = core.pluginPages.scene {
             let v = FlickScene(core, s) { [weak self] in self?.clear() }
             v.begin(side: side, at: at, leaving: !incoming, count: count, files: files)
