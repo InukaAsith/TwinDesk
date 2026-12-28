@@ -57,6 +57,20 @@ w.reset();
 fire();
 assert.strictEqual(shown.length, 1);
 
+// A replaced session's late close: the phone reconnected first, so nothing is said, and the
+// new session dropping afterwards still says it once.
+const oldSession = phone(), newSession = phone();
+w.begin(oldSession);
+w.begin(newSession);
+w.end(oldSession);
+fire();
+assert.strictEqual(shown.length, 1, 'the old session closing late does not call the phone disconnected');
+w.end(newSession);
+w.end(newSession);
+fire();
+assert.strictEqual(shown.length, 2, 'the session that replaced it dropping still alerts, once');
+w.begin(phone());
+
 // The notification: title with the name; none where notifications aren't supported.
 class N { constructor(o) { this.o = o; } static isSupported() { return true; } on() {} show() { N.shown = this; } close() {} }
 const h = showDisconnectNotification({ name: 'Pixel' }, { Notification: N, t: (s, v) => s.replace('{name}', v ? v.name : '') });
