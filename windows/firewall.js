@@ -12,6 +12,9 @@ const { script, scriptElevated } = require('./ps');
 const arr = (v) => (Array.isArray(v) ? v : v ? [v] : []);
 const profilesOf = (s) => (/any/i.test(s) || !s ? null : String(s).split(/,\s*/));
 const touches = (set, wanted) => set === null || wanted.some((w) => set.includes(w));
+// A network's category (Get-NetConnectionProfile) names the domain profile DomainAuthenticated;
+// a rule's profile (Get-NetFirewallRule) names it Domain. Read both as the rule's name.
+const profileOf = (category) => (category === 'DomainAuthenticated' ? 'Domain' : category);
 
 // Same reading as Beamer's interpret(): a block rule on a connected profile wins over allows.
 function interpret(payload) {
@@ -19,8 +22,8 @@ function interpret(payload) {
   const nets = arr(payload.networks);
   // The LAN is the internet-connected interface(s); else every connected one.
   const lan = nets.some((n) => /internet/i.test(n.ipv4)) ? nets.filter((n) => /internet/i.test(n.ipv4)) : nets;
-  const lanProfiles = [...new Set(lan.map((n) => n.category).filter(Boolean))];
-  const active = [...new Set(nets.map((n) => n.category).filter(Boolean))];
+  const lanProfiles = [...new Set(lan.map((n) => profileOf(n.category)).filter(Boolean))];
+  const active = [...new Set(nets.map((n) => profileOf(n.category)).filter(Boolean))];
   const allows = rules.filter((r) => /allow/i.test(r.action)).map((r) => profilesOf(r.profile));
   const blocks = rules.filter((r) => /block/i.test(r.action)).map((r) => profilesOf(r.profile));
   const blocked = blocks.some((p) => touches(p, active.length ? active : ['Domain', 'Private', 'Public']));
