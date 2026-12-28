@@ -22,6 +22,14 @@ Everyone who sent code, reported a problem or tested is thanked under their vers
 - **Flick and File Shelf are modules:** turn them off in General › Plugins & Modules on the computer.
 - **Files without a picture show what kind they are:** a page with its type, instead of a plain colour, in Flick on Android and the web.
 - **Send files on the phone's Home** opens Flick, in place of Send photos. A Home you arranged stays as it is, and Send photos is in Customize.
+- **Multi-device: two phones' notifications no longer mix.** With the same id on both, a button, Reply or dismiss could reach the wrong phone
+  (#779, #784 by [@r1shabhsharma05](https://github.com/r1shabhsharma05)).
+- **Contacts backup:** phones whose names differ only in capitals, or in how an accent is written, no longer share one file on Windows and Mac
+  (#781, #786 by [@r1shabhsharma05](https://github.com/r1shabhsharma05), #788 by [@qianeric-backup](https://github.com/qianeric-backup)).
+- **Android after a restart:** opening TwinDesk asks for its notification access again if Android hasn't started it (#759, #777 by [@r1shabhsharma05](https://github.com/r1shabhsharma05)).
+- **KDE on Wayland:** long text in scripts such as Hindi or Chinese reaches the clipboard (#778, #783 by [@r1shabhsharma05](https://github.com/r1shabhsharma05)).
+- **Pictures with large colour profiles** are no longer dropped (#780, #785 by [@r1shabhsharma05](https://github.com/r1shabhsharma05)).
+- **Times** go from 59 min to 1 h, never "60 min ago" or "24 h ago" (#782, #787 by [@r1shabhsharma05](https://github.com/r1shabhsharma05)).
 - **Windows installer:** it no longer copies a helper to the temporary folder and runs it there, which some antivirus programs took for a trojan.
 - **Flick has its own page** on the phone and the computer. On Android and iPhone it's in the bottom bar beside Connect, where Screen was
   (Screen is under More; Page order changes it back). Android's lists your recent files as well as your photos. On the computer it's a tab in File Sharing, and its animations show their pictures again in the installed app.

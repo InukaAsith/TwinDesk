@@ -22,7 +22,7 @@ function withPhoneActions(Cls) {
   Object.assign(Cls.prototype, {
     // Gone here: from the list, and its notification closed.
     gone(id) {
-      id = str(id, 200);
+      id = str(id, 500); // Multi-device's is the device's and the notification's together
       if (!id) return;
       if (this.pop) this.pop.gone(id);
       const had = (this.history || []).length;
