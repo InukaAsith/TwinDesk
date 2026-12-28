@@ -28,6 +28,7 @@ final class FlickPile: ObservableObject {
         n += 1
         lost = false
         FlickShow.shared.clear()
+        look(core)
         (self.pics, self.from, count, self.at, up, snap, gone, id) = (pics, from, items.count, at, 0, 0, false, "")
         withAnimation(.spring(response: 0.32, dampingFraction: 0.72)) { up = 1 }
         // Its pictures as the computer gets them are made meanwhile, so that they are there by the time it's at the side.
@@ -48,11 +49,23 @@ final class FlickPile: ObservableObject {
             }
         }
     }
+    // The screen before the pile is on it, for the light to bend.
+    private func look(_ core: Core) {
+        FlickShow.shared.still = ""
+        guard core.flicks, Flick.drawn(core.store) else { return }
+        let me = n
+        FlickStill.take { s in
+            guard self.n == me else { return }
+            FlickShow.shared.still = s
+            if !FlickShow.shared.incoming { FlickShow.shared.under?.still(s) }
+        }
+    }
     // Files another app's drag holds over TwinDesk: iOS draws them itself, so only the light here, and the computer's screen.
     func guest(_ core: Core, _ names: [String]) {
         n += 1
         lost = false
         FlickShow.shared.clear()
+        look(core)
         (pics, from, count, up, snap, gone, id) = ([], [], max(1, names.count), 1, 0, false, "")
         files = names.prefix(3).map { ["name": $0] }
     }
@@ -232,7 +245,8 @@ private struct FlickLight: View {
         let c = CGPoint(x: show.side == "left" ? 0 : show.side == "right" ? size.width : show.at * size.width, y: show.side == "top" ? 0 : show.side == "bottom" ? size.height : show.at * size.height)
         let m = min(size.width, size.height), held = show.phase == .hold, went = show.phase == .go, tint = Color(uiColor: show.tint)
         ZStack {
-            if let s = show.scene { FlickSceneView(scene: s) } else {
+            if let u = show.under { FlickSceneView(scene: u).id(ObjectIdentifier(u)) }
+            if let s = show.scene { FlickSceneView(scene: s).id(ObjectIdentifier(s)) } else if !show.lit {
                 Rectangle().fill(.ultraThinMaterial)
                     .mask(LinearGradient(stops: [.init(color: .black, location: 0), .init(color: .black.opacity(0.7), location: 0.3), .init(color: .clear, location: 0.72)], startPoint: edge, endPoint: far))
                     .opacity(held ? 1 : 0)

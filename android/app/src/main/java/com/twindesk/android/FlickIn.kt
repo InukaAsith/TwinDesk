@@ -38,6 +38,8 @@ class FlickIn(core: Core) : Feature(core) {
     private var wm: WindowManager? = null
     private var id = ""
     private var web: FlickScene? = null // the plugin's animation, in place of ours
+    private var under: FlickScene? = null // the light at the edge, under either
+    private var box: android.widget.FrameLayout? = null // what the window has in it
 
     val on: Boolean get() = core.store.flag("flick.in", true)
     val here: Boolean get() = core.store.flag("flick.here", true) // files flicked to this phone are taken; off: refused, and nothing drawn
@@ -60,14 +62,14 @@ class FlickIn(core: Core) : Feature(core) {
             // A plugin's animation on the computer: the same one here.
             val at = m.optDouble("at", 0.5).toFloat().let { if (it.isFinite()) it.coerceIn(0f, 1f) else 0.5f }
             val files = m.optJSONArray("files") ?: JSONArray()
-            web?.let { w -> if (from == id && what == "go") { w.at(at); w.go(at); main.removeCallbacks(gone); main.postDelayed(gone, 6_000); return }; remove() }
+            web?.let { w -> if (from == id && what == "go") { w.at(at); w.go(at); under?.at(at); under?.go(at); main.removeCallbacks(gone); main.postDelayed(gone, 6_000); return }; remove() }
             core.pluginPages.again()
             val scene = core.pluginPages.scene
             if (scene != null && !small) {
                 val side = m.optString("side").takeIf { it in SIDES } ?: return
                 remove()
                 val s = runCatching { FlickScene(InputService.running ?: core.ctx, core, scene) { remove() } }.getOrNull()
-                if (s != null && add(s.view)) {
+                if (s != null && add(listOfNotNull(if (scene.light != null) edge(what, side, at) else null, s.view))) {
                     web = s; id = from
                     val b = wm!!.currentBounds()
                     s.begin(what, side, at, b.first, b.second, false, m.optInt("count", 1).coerceIn(1, 99999), files)
@@ -76,7 +78,9 @@ class FlickIn(core: Core) : Feature(core) {
                 }
                 s?.destroy()
             }
-            val v = view ?: Scene(InputService.running ?: core.ctx).takeIf { add(it) }?.also { view = it } ?: return
+            if (from != id && !small) remove()
+            val v = view ?: Scene(InputService.running ?: core.ctx).takeIf { v -> add(listOfNotNull(m.optString("side").takeIf { it in SIDES && !small }?.let { edge(what, it, at) }, v)) }?.also { view = it } ?: return
+            if (from == id && what == "go") { under?.at(at); under?.go(at) }
             if (from != id) { id = from; v.fresh() }
             // Whatever is or isn't heard after this, and with the screen off too: nothing of it stays.
             main.removeCallbacks(gone)
@@ -96,17 +100,17 @@ class FlickIn(core: Core) : Feature(core) {
         if (from != id) return
         web?.let { w ->
             when (what) {
-                "at" -> w.at(m.optDouble("at", 0.5).toFloat().let { if (it.isFinite()) it.coerceIn(0f, 1f) else 0.5f })
+                "at" -> m.optDouble("at", 0.5).toFloat().let { if (it.isFinite()) it.coerceIn(0f, 1f) else 0.5f }.let { w.at(it); under?.at(it) }
                 "pics" -> w.pictures(m.optJSONArray("files") ?: JSONArray())
-                "off" -> w.off()
+                "off" -> { w.off(); under?.off() }
             }
             return
         }
         val v = view ?: return
         when (what) {
-            "at" -> v.place = m.optDouble("at", 0.5).toFloat().let { if (it.isFinite()) it.coerceIn(0f, 1f) else 0.5f }
+            "at" -> { v.place = m.optDouble("at", 0.5).toFloat().let { if (it.isFinite()) it.coerceIn(0f, 1f) else 0.5f }; under?.at(v.place) }
             "pics" -> v.pics = pics(m.optJSONArray("files"))
-            "off" -> v.off()
+            "off" -> { v.off(); under?.off() }
         }
         v.invalidate()
     }
@@ -126,9 +130,19 @@ class FlickIn(core: Core) : Feature(core) {
         if (android.os.Build.VERSION.SDK_INT >= 30) currentWindowMetrics.bounds.let { it.width() to it.height() }
         else android.util.DisplayMetrics().also { @Suppress("DEPRECATION") defaultDisplay.getRealMetrics(it) }.let { it.widthPixels to it.heightPixels }
 
-    private fun add(v: View): Boolean {
+    // TwinDesk's own light at that edge, and the screen bent there while TwinDesk itself is in front.
+    private fun edge(what: String, side: String, at: Float): View? {
+        val u = runCatching { FlickScene(InputService.running ?: core.ctx, core, null) { under?.destroy(); under = null } }.getOrNull() ?: return null
+        val b = ((InputService.running ?: core.ctx).getSystemService(Context.WINDOW_SERVICE) as WindowManager).currentBounds()
+        under = u
+        u.begin(what, side, at, b.first, b.second, false, 1, JSONArray(), core.pluginPages.light)
+        FlickStill.take { s -> if (under === u) u.still(s) }
+        return u.view
+    }
+
+    private fun add(views: List<View>): Boolean {
         val service = InputService.running
-        if (service == null && !Settings.canDrawOverlays(core.ctx)) return false
+        if (service == null && !Settings.canDrawOverlays(core.ctx)) { under?.destroy(); under = null; return false }
         val host: Context = service ?: core.ctx
         val p = WindowManager.LayoutParams(
             WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.MATCH_PARENT,
@@ -142,8 +156,9 @@ class FlickIn(core: Core) : Feature(core) {
             if (service == null) alpha = 0.79f
         }
         val m = host.getSystemService(Context.WINDOW_SERVICE) as WindowManager
-        if (runCatching { m.addView(v, p) }.isFailure) return false
-        wm = m
+        val v = android.widget.FrameLayout(host).apply { for (x in views) addView(x, android.widget.FrameLayout.LayoutParams(-1, -1)) }
+        if (runCatching { m.addView(v, p) }.isFailure) { v.removeAllViews(); under?.destroy(); under = null; return false }
+        wm = m; box = v
         return true
     }
 
@@ -151,9 +166,9 @@ class FlickIn(core: Core) : Feature(core) {
 
     private fun remove() {
         main.removeCallbacks(gone)
-        view?.let { runCatching { wm?.removeViewImmediate(it) } }
-        web?.let { w -> runCatching { wm?.removeViewImmediate(w.view) }; w.destroy() }
-        view = null; web = null; wm = null; id = ""
+        box?.let { runCatching { wm?.removeViewImmediate(it) }; it.removeAllViews() }
+        web?.destroy(); under?.destroy()
+        view = null; web = null; under = null; box = null; wm = null; id = ""
     }
 
     private inner class Scene(ctx: Context) : View(ctx) {
@@ -203,7 +218,8 @@ class FlickIn(core: Core) : Feature(core) {
             val run = min(1f, since / 520f)
             val reach = min(w, h) * (if (small) 0.16f * up else 0.34f * up * breath + 0.5f * run)
             val a = (if (went > 0) (1 - run) else up) * out
-            if (a > 0.01f && reach > 1) {
+            val paged = under?.shown == true // the page under this draws the light
+            if (a > 0.01f && reach > 1 && !paged) {
                 val s = (225 * a).toInt()
                 if (!small) { // tall, along the whole edge, as on the screen it comes from
                     val deep = min(w, h) * 0.34f
@@ -217,7 +233,7 @@ class FlickIn(core: Core) : Feature(core) {
             }
             // The wave: a ring of light that opens from the edge and runs over the whole screen, faster as it goes.
             val t = (since - 150) / 1000f
-            if (went > 0 && !small && t > 0 && t < 0.85f) {
+            if (went > 0 && !small && t > 0 && t < 0.85f && !paged) {
                 val far = min(w, h) * (0.2f + 1.5f * t + 1.9f * t * t)
                 val k0 = min(1f, t / 0.08f) * (1 - ((t - 0.38f) / 0.45f).coerceIn(0f, 1f)) * out
                 val thick = (min(w, h) * 0.11f / far).coerceAtMost(0.9f)

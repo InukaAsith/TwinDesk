@@ -100,6 +100,7 @@ class ViewerActivity : ComponentActivity() {
         }
         val rail = MirrorRail(this).headless() // Auto-rotate and Screenshot, in the bar below
         setContent { Theme { Viewer(core, h, started, rail) { finish() } } }
+        Fold.stand(this, lower = false)
     }
 
     override fun onStart() {

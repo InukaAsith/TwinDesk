@@ -219,6 +219,7 @@ class RemoteActivity : ComponentActivity() {
             }
             setContentView(frame)
         } else setContentView(h.view)
+        if (mode != "voice") Fold.stand(this, lower = true)
     }
 
     // The presentation remote: the volume keys go back (up) and forward (down) a slide, as on a clicker.

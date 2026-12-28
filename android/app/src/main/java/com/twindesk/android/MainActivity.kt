@@ -388,8 +388,11 @@ fun App(core: Core, resumed: Int) {
     // The phone's page is the whole window (dark: the darker one); the tablet's a sheet beside the sidebar.
     Box(Modifier.fillMaxSize().background(if (wide || pal.text.luminance() > 0.5f) pal.content else pal.sheet)) {
         if (wide) {
+            val hinge = Fold.book()?.takeIf { it.from > 0 }
+            val part = with(androidx.compose.ui.platform.LocalDensity.current) { hinge?.let { it.from.toDp() to (it.to - it.from).toDp() } } // a phone half open like a book: a half each
             Row(Modifier.safeDrawingPadding()) {
-                Sidebar(core, v, tab) { tab = it }
+                Sidebar(core, v, tab, part?.first ?: 250.dp) { tab = it }
+                if (part != null) Spacer(Modifier.width(part.second))
                 // the page in a rounded sheet beside the sidebar, as the phone's under its branding
                 Box(Modifier.weight(1f).fillMaxHeight().padding(top = 10.dp, end = 10.dp, bottom = 10.dp).clip(RoundedCornerShape(32.dp)).background(pal.sheet)) {
                     Page(core, v, resumed, tab, Modifier.fillMaxSize())
@@ -464,9 +467,9 @@ private fun Identity(core: Core, v: Int) {
 }
 
 @Composable
-private fun Sidebar(core: Core, v: Int, tab: Tab, go: (Tab) -> Unit) {
+private fun Sidebar(core: Core, v: Int, tab: Tab, wide: androidx.compose.ui.unit.Dp, go: (Tab) -> Unit) {
     @Suppress("UNUSED_EXPRESSION") v // redraw on every Core change (Compose skips unread parameters)
-    Column(Modifier.width(250.dp).fillMaxHeight().background(pal.sidebar).verticalScroll(rememberScrollState()).padding(horizontal = 10.dp, vertical = 14.dp)) {
+    Column(Modifier.width(wide).fillMaxHeight().background(pal.sidebar).verticalScroll(rememberScrollState()).padding(horizontal = 10.dp, vertical = 14.dp)) {
         Box(Modifier.padding(bottom = 12.dp)) { Identity(core, v) }
         AwayTile(core, v) // the device last connected, while away (Home.kt)
         Devices(core, v) { go(Tab.Overview) }

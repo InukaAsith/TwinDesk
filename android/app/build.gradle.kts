@@ -10,8 +10,8 @@ android {
         applicationId = "com.twindesk.android"
         minSdk = 29 // Android 10: wireless debugging needs 11, everything else works from 10
         targetSdk = 36
-        versionCode = 30602
-        versionName = "3.6.2"
+        versionCode = 30603
+        versionName = "3.6.3"
     }
     // Two builds of the same app (same id and signature, so one installs over the other):
     //   standard — what people download: no notification access, SMS or Accessibility service, which
@@ -79,6 +79,7 @@ dependencies {
     implementation("androidx.compose.material3:material3")
     implementation("androidx.compose.ui:ui")
     implementation("androidx.activity:activity-compose:1.13.0")
+    implementation("androidx.window:window:1.5.0") // the hinge of a phone that folds (Fold.kt)
     implementation("com.squareup.okhttp3:okhttp:5.5.0")
     // Shizuku (General › Permissions › Without a computer), full build only: its small client API; the app itself is the person's own install.
     "fullImplementation"("dev.rikka.shizuku:api:13.1.5")

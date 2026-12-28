@@ -181,6 +181,10 @@ struct RootView: View {
     @EnvironmentObject var core: Core
     @StateObject private var ui = AppUI.shared
     @Environment(\.horizontalSizeClass) private var width
+    @Environment(\.verticalSizeClass) private var height
+    // Room for the sidebar: an iPad (in Slide Over or a narrow split, not), and an iPhone Duo open. A Max sideways is wide but low:
+    // it keeps the tab bar, as every other iPhone and a Duo closed.
+    private var roomy: Bool { width == .regular && (Device.isPad || height == .regular) }
     @State private var dropping = false
     @AppStorage(Accent.key) private var accent = ""
 
@@ -221,9 +225,9 @@ struct RootView: View {
 
     @ViewBuilder
     private var layout: some View {
-        // The sidebar only on an iPad (in Slide Over or a narrow split, the tab bar); every iPhone,
-        // a Max sideways too, keeps the tab bar.
-        if UIDevice.current.userInterfaceIdiom == .pad && width == .regular { split } else { stack }
+        // Folded or opened, the page that was open stays: the sidebar's into the bar, the bar's into the sidebar.
+        Group { if roomy { split } else { stack } }
+            .onChange(of: roomy) { on in if !on, let p = ui.page { ui.open(p) } }
     }
 
     // iPhone: the tab bar (with a phone holding the session, only the tabs it can do), and Search

@@ -161,6 +161,9 @@ final class FlickShow: ObservableObject {
     @Published private(set) var pics: [UIImage?] = []
     @Published private(set) var count = 0
     @Published private(set) var scene: FlickScene?
+    @Published private(set) var under: FlickScene? // the light at the edge and the screen bent there, under it
+    @Published private(set) var lit = false // it draws by now
+    var still = "" // the screen as the files were lifted off it
     @Published private(set) var tint: UIColor = .white
     private(set) var incoming = false
     private(set) var went = Date.distantPast
@@ -173,6 +176,13 @@ final class FlickShow: ObservableObject {
         tint = core.pluginPages.light ?? .white
         pics = incoming ? Self.images(files) : []
         core.pluginPages.again()
+        if core.pluginPages.scene == nil || core.pluginPages.light != nil {
+            let u = FlickScene(core, nil) { [weak self] in self?.dark() }
+            u.onShown = { [weak self, weak u] in if let s = self, let u = u, s.under === u { s.lit = true } }
+            u.begin(side: side, at: at, leaving: !incoming, count: count, files: [], light: core.pluginPages.light)
+            under = u
+            if incoming { FlickStill.take { [weak u] s in u?.still(s) } } else if !still.isEmpty { u.still(still) }
+        }
         if let s = core.pluginPages.scene {
             let v = FlickScene(core, s) { [weak self] in self?.clear() }
             v.begin(side: side, at: at, leaving: !incoming, count: count, files: files)
@@ -181,23 +191,27 @@ final class FlickShow: ObservableObject {
         withAnimation(.easeOut(duration: 0.3)) { phase = .hold }
         over(11)
     }
-    func move(_ at: CGFloat) { self.at = at; scene?.move(at) }
+    func move(_ at: CGFloat) { self.at = at; scene?.move(at); under?.move(at) }
     func pictures(_ files: [JSON]) { if incoming { pics = Self.images(files) }; scene?.pictures(files) }
     func go() {
         guard phase == .hold else { return }
         went = Date()
         scene?.go(at)
+        under?.go(at)
         withAnimation(.easeOut(duration: 0.9)) { phase = .go }
         over(scene == nil ? (incoming ? 1.9 : 0.95) : 6)
     }
     func off() {
         guard phase == .hold else { return }
         scene?.off()
+        under?.off()
         withAnimation(.easeOut(duration: 0.22)) { phase = .off }
-        over(scene == nil ? 0.25 : 1.2)
+        over(scene == nil && under == nil ? 0.25 : 1.2)
     }
+    private func dark() { under?.destroy(); if under != nil { under = nil }; if lit { lit = false } }
     func clear() {
         end?.cancel(); end = nil
+        dark()
         scene?.destroy()
         if scene != nil { scene = nil }
         if phase != .none { phase = .none }
