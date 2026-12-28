@@ -87,9 +87,10 @@ class FolderShare extends EventEmitter {
     const extra = this._extra();
     if (!extra.length) return null;
     const out = this.settings.shareServe ? [{ name: path.basename(this.folder) || 'Folder', path: this.folder }] : [];
+    const key = (n) => n.normalize('NFC').toLowerCase(); // an accent written the other way is the same name
     for (const f of extra) {
       let n = f.name, i = 2;
-      while (out.some((x) => x.name.toLowerCase() === n.toLowerCase())) n = `${f.name} ${i++}`;
+      while (out.some((x) => key(x.name) === key(n))) n = `${f.name} ${i++}`;
       out.push({ name: n, path: f.path });
     }
     return out;
