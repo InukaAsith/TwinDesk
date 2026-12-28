@@ -498,8 +498,15 @@ class FolderShare extends EventEmitter {
         const name = str(u.searchParams.get('name'), 255);
         if (!name || /[/\\\u0000-\u001f]/.test(name) || name === '.' || name === '..' || p === root) return done(400);
         const to = path.join(path.dirname(p), name);
-        if (fs.existsSync(to)) return done(412);
-        await fsp.rename(p, to);
+        if (to !== p && fs.existsSync(to)) {
+          // The name it already has under another case (or accent spelling): on a Mac or Windows the
+          // new name "exists" because it is this same file, not another one. A folder that really
+          // holds both spellings lists the new one itself, and that stays a clash.
+          const names = await fsp.readdir(path.dirname(p)).catch(() => []);
+          const [a, b] = await Promise.all([fsp.lstat(p).catch(() => null), fsp.lstat(to).catch(() => null)]);
+          if (names.includes(name) || !a || !b || a.ino !== b.ino || a.dev !== b.dev) return done(412);
+        }
+        if (to !== p) await fsp.rename(p, to);
         return done(200, JSON.stringify(entry(to, await fsp.stat(to))));
       }
       default:
