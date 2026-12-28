@@ -6,8 +6,9 @@ TwinDesk is maintained by a single person in their spare time. Requests and pull
 but there is **no guarantee when a feature will be added or that a pull request will be merged**,
  and replies can take a while. 
 
-I will definitely real your issues and will absolutely merge and accept your changes eventually. Can take time but I really love to see your support
-If you are going to work on a feature open an issue first and lets talk about it before you put effort 
+I will definitely real your issues and will absolutely merge and accept your changes eventually. Can take time but I really love to see your support.
+
+If you are going to work on a feature open an issue first and lets talk about it before you put effort.
 
 If you'd like to support the project, see [SPONSOR.md](SPONSOR.md).
 
@@ -20,10 +21,12 @@ To find the logs, choose **Open Log Folder** in TwinDesk's menu bar or tray menu
 ## Pull requests
 
 If Pr do a fix Keep each PR to one fix and say which issue it fixes.
+
 For features also keep it to a feature based manner if possible. If you cant di seperation rhats fibe tell in pr that
 
-About prs merging, I usually do edits on top of prs and some get closed and idea will be taken and reimplemented with you being a co owner, If you dont like that tell in pr
-No pr is allowed to change license without a prior talk in issues
+About prs merging, I usually do edits on top of prs and some get closed and idea will be taken and reimplemented with you being a co owner, If you dont like that tell in pr.
+
+No pr is allowed to change license without a prior talk in issues.
 
 ## Translations
 
