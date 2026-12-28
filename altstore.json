@@ -31,11 +31,11 @@
       "versions": [
         {
           "version": "3.6.2",
-          "buildVersion": "211",
+          "buildVersion": "214",
           "date": "2026-12-28",
           "localizedDescription": "Home and Quick Settings appear smoothly as a computer connects, a computer's Flick animation plays here too, and plugins can be tabs of their own (General › Modules). Flick is easier to drag: hold a photo or a file, or pull it sideways, and it comes along; only Select starts choosing. Files dragged in from other apps leave at every side, on every page, and Flick no longer gets stuck when the computer disconnects. Home has coloured icons.",
           "downloadURL": "https://github.com/InukaAsith/TwinDesk/releases/download/v3.6.2/TwinDesk.ipa",
-          "size": 7260587,
+          "size": 7409726,
           "minOSVersion": "16.0"
         },
         {
