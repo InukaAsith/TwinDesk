@@ -124,7 +124,7 @@ const buffer = (list) => { const b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_B
 function light() {
   if (gl !== null) return gl;
   // No graphics card behind it: the file alone, rather than a busy processor.
-  gl = canvas.getContext('webgl', { alpha: true, premultipliedAlpha: true, antialias: false, depth: false, stencil: false, failIfMajorPerformanceCaveat: true, powerPreference: 'low-power' }) || false;
+  gl = canvas.getContext('webgl', { alpha: true, premultipliedAlpha: true, antialias: false, depth: false, stencil: false, failIfMajorPerformanceCaveat: !window.TDFlick, powerPreference: 'low-power' }) || false; // (Android says so of phones that do well)
   if (!gl) return gl;
   try {
     sky = program(VERT, FRAG);

@@ -38,4 +38,10 @@ class FlickTest {
     }
 
     @Test fun theOtherSide() = assertEquals(listOf("right", "left", "bottom", "top"), listOf("left", "right", "top", "bottom").map { Flick.opposite(it) })
+
+    // It begins as the held picture's side reaches the screen's, not for one only lifted near it (2 px to a dp).
+    @Test
+    fun beginsAsThePictureReachesTheSide() {
+        assertEquals(listOf(true, true, false, false), listOf(Flick.begins(160f, 400f, 2f), Flick.begins(60f, 60f, 2f), Flick.begins(130f, 135f, 2f), Flick.begins(200f, 600f, 2f)))
+    }
 }

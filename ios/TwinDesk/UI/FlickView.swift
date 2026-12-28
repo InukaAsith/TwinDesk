@@ -20,6 +20,7 @@ final class FlickPile: ObservableObject {
     private(set) var gone = false
     private var lost = false // put down by linkGone, whatever the finger still does
     private(set) var went = "" // the id of the last that left, for its small pictures
+    private var most: [String: CGFloat] = [:] // side -> the furthest from it so far
     private var id = "", files: [JSON] = [], sent: TimeInterval = 0, n = 0
 
     static var screen: CGSize { UIApplication.shared.connectedScenes.compactMap { ($0 as? UIWindowScene)?.keyWindow }.first?.bounds.size ?? UIScreen.main.bounds.size }
@@ -52,6 +53,7 @@ final class FlickPile: ObservableObject {
     // The screen before the pile is on it, for the light to bend.
     private func look(_ core: Core) {
         FlickShow.shared.still = ""
+        most = [:]
         guard core.flicks, Flick.drawn(core.store) else { return }
         let me = n
         FlickStill.take { s in
@@ -103,8 +105,10 @@ final class FlickPile: ObservableObject {
                 return
             }
             back(core)
+            most = [:]
         }
-        guard core.flicks, let near = far.min(by: { $0.value < $1.value }), near.value <= Flick.border else { return }
+        for (d, v) in far where v > most[d] ?? 0 { most[d] = v }
+        guard core.flicks, let near = far.min(by: { $0.value < $1.value }), Flick.begins(near.value, most[near.key] ?? 0) else { return }
         hold(core, near.key, along(near.key), "hold")
         withAnimation(.spring(response: 0.26, dampingFraction: 0.8)) { snap = 1 }
     }
@@ -246,7 +250,7 @@ private struct FlickLight: View {
         let m = min(size.width, size.height), held = show.phase == .hold, went = show.phase == .go, tint = Color(uiColor: show.tint)
         ZStack {
             if let u = show.under { FlickSceneView(scene: u).id(ObjectIdentifier(u)) }
-            if let s = show.scene { FlickSceneView(scene: s).id(ObjectIdentifier(s)) } else if !show.lit {
+            if let s = show.scene { FlickSceneView(scene: s).id(ObjectIdentifier(s)) } else if show.plain {
                 Rectangle().fill(.ultraThinMaterial)
                     .mask(LinearGradient(stops: [.init(color: .black, location: 0), .init(color: .black.opacity(0.7), location: 0.3), .init(color: .clear, location: 0.72)], startPoint: edge, endPoint: far))
                     .opacity(held ? 1 : 0)

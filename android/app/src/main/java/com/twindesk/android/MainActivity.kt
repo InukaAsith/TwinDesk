@@ -111,6 +111,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
+        FlickStill.window = java.lang.ref.WeakReference(this) // any page of it can be bent by a flick
         shown = true
         resumed.value++ // permissions may have changed in Settings
         Core.get(this).foreground() // a look at the session; one put off by Reconnect in the background
@@ -439,7 +440,7 @@ fun App(core: Core, resumed: Int) {
                 }
             }
         }
-        if (Flick.pile != null || Flick.hold != null || tab == Tab.Flick) FlickHand(core) // photos held above the page (Flick.kt)
+        if (Flick.pile != null || Flick.hold != null || Flick.under != null || Flick.web != null || tab == Tab.Flick) FlickHand(core) // photos held above the page (Flick.kt)
     }
 }
 

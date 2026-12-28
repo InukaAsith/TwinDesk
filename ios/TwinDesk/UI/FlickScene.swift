@@ -16,10 +16,10 @@ final class FlickScene: NSObject, WKScriptMessageHandler, WKURLSchemeHandler, WK
     private let data: Any
     private let dir: URL?
     private let host: String
-    var onShown: (() -> Void)?
     private let done: () -> Void
     private let start: URL
-    private var gone = false, ready = false
+    private var gone = false, ready = false, begun = false
+    private(set) var dead = false // its page was taken away by iOS while it waited (TwinDesk in the background)
     private var early: [JSON] = []
     private var size = CGSize(width: 1, height: 1)
     private var side = "left"
@@ -63,6 +63,7 @@ final class FlickScene: NSObject, WKScriptMessageHandler, WKURLSchemeHandler, WK
 
     func begin(side: String, at: CGFloat, leaving: Bool, count: Int, files: [JSON], light: UIColor? = nil) {
         let b = (UIApplication.shared.connectedScenes.compactMap { ($0 as? UIWindowScene)?.keyWindow }.first?.bounds ?? UIScreen.main.bounds).size
+        begun = true
         size = CGSize(width: b.width * Self.sharp, height: b.height * Self.sharp)
         self.side = side
         let across = side == "left" || side == "right", deep = min(520, (across ? size.width : size.height) * 0.36), p = place(at)
@@ -108,12 +109,11 @@ final class FlickScene: NSObject, WKScriptMessageHandler, WKURLSchemeHandler, WK
         ready = true
         for m in early { run(m) }
         early = []
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.09) { [weak self] in if let s = self, !s.gone { s.onShown?() } }
     }
     func webView(_ w: WKWebView, decidePolicyFor a: WKNavigationAction, decisionHandler done: @escaping (WKNavigationActionPolicy) -> Void) {
         done(a.request.url == start && a.targetFrame?.isMainFrame == true ? .allow : .cancel)
     }
-    func webViewWebContentProcessDidTerminate(_ w: WKWebView) { if !gone { done() } }
+    func webViewWebContentProcessDidTerminate(_ w: WKWebView) { dead = true; if !gone, begun { done() } }
     func userContentController(_ uc: WKUserContentController, didReceive m: WKScriptMessage) { if !gone { done() } } // it's over
 
     func webView(_ w: WKWebView, start task: WKURLSchemeTask) {

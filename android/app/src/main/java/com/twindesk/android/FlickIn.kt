@@ -130,11 +130,20 @@ class FlickIn(core: Core) : Feature(core) {
         if (android.os.Build.VERSION.SDK_INT >= 30) currentWindowMetrics.bounds.let { it.width() to it.height() }
         else android.util.DisplayMetrics().also { @Suppress("DEPRECATION") defaultDisplay.getRealMetrics(it) }.let { it.widthPixels to it.heightPixels }
 
+    private var paged = false // the page draws the light, or did
+    private fun unlit() {
+        val v = view
+        if (v != null && v.waiting) paged = false // it can't draw here (no graphics): ours
+        under?.destroy(); under = null
+        if (web == null && v?.visibility == View.GONE) remove()
+    }
+
     // TwinDesk's own light at that edge, and the screen bent there while TwinDesk itself is in front.
     private fun edge(what: String, side: String, at: Float): View? {
-        val u = runCatching { FlickScene(InputService.running ?: core.ctx, core, null) { under?.destroy(); under = null } }.getOrNull() ?: return null
+        val u = runCatching { FlickScene(InputService.running ?: core.ctx, core, null) { unlit() } }.getOrNull() ?: return null
         val b = ((InputService.running ?: core.ctx).getSystemService(Context.WINDOW_SERVICE) as WindowManager).currentBounds()
         under = u
+        paged = true
         u.begin(what, side, at, b.first, b.second, false, 1, JSONArray(), core.pluginPages.light)
         FlickStill.take { s -> if (under === u) u.still(s) }
         return u.view
@@ -168,7 +177,7 @@ class FlickIn(core: Core) : Feature(core) {
         main.removeCallbacks(gone)
         box?.let { runCatching { wm?.removeViewImmediate(it) }; it.removeAllViews() }
         web?.destroy(); under?.destroy()
-        view = null; web = null; under = null; box = null; wm = null; id = ""
+        view = null; web = null; under = null; box = null; paged = false; wm = null; id = ""
     }
 
     private inner class Scene(ctx: Context) : View(ctx) {
@@ -197,6 +206,7 @@ class FlickIn(core: Core) : Feature(core) {
         private fun lit(a: Int) = Color.argb(a, r, g, b)
 
         fun fresh() { began = SystemClock.uptimeMillis(); went = 0; left = 0; x = Float.NaN }
+        val waiting get() = went == 0L
         fun go() { if (went == 0L) went = SystemClock.uptimeMillis() }
         fun off() { if (left == 0L) left = SystemClock.uptimeMillis() }
 
@@ -210,7 +220,7 @@ class FlickIn(core: Core) : Feature(core) {
             val since = if (went > 0) now - went else 0L
             val out = if (left > 0) 1 - min(1f, (now - left) / 220f) else if (went > 0) 1 - ((since - (if (small) 520 else 1150)) / (if (small) 220f else 300f)).coerceIn(0f, 1f) else 1f
             // Held too long with nothing more said (the computer went): it goes by itself.
-            if (out <= 0f || (went == 0L && now - began > HOLD_MS)) { main.post { if (view === this) remove() }; return }
+            if (out <= 0f || (went == 0L && now - began > HOLD_MS)) { main.post { if (view === this) { if (under != null && left == 0L && went > 0) visibility = GONE else remove() } }; return } // the light's last, without the files
 
             // The light: breathing while held, a bloom that runs over the screen and fades once let in.
             val up = min(1f, (now - began) / 260f)
@@ -218,7 +228,6 @@ class FlickIn(core: Core) : Feature(core) {
             val run = min(1f, since / 520f)
             val reach = min(w, h) * (if (small) 0.16f * up else 0.34f * up * breath + 0.5f * run)
             val a = (if (went > 0) (1 - run) else up) * out
-            val paged = under?.shown == true // the page under this draws the light
             if (a > 0.01f && reach > 1 && !paged) {
                 val s = (225 * a).toInt()
                 if (!small) { // tall, along the whole edge, as on the screen it comes from
