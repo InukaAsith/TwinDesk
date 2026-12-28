@@ -16,6 +16,8 @@ Everyone who sent code, reported a problem or tested is thanked under their vers
 
 - **The Flick animation you choose on the computer plays on your phones too** (Android and iPhone): the rocket or any other, as soon as the
   plugin is installed, with nothing to update in the plugin.
+- **Animations for dragged files too:** the Flick plugin (1.1.0) has all nine for files you drag across the edge without flicking them, picked apart
+  from the flick's, and its card is now above TwinDesk's own Flick card in File Sharing.
 - **Plugins as tabs** (Android and iPhone): each plugin's page as a tab of its own in the bottom bar, More and the sidebar. Off by default; turn it on
   in Settings › Modules or in Arrange the pages.
 - **Modules has its own tab in the phones' settings** (Android and iPhone), out of General.
