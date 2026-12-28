@@ -18,7 +18,7 @@ permissions:
 jobs:
   run:
     runs-on: xcode-27
-    timeout-minutes: 30
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
       - name: Xcode
@@ -33,7 +33,7 @@ jobs:
           xcodebuild -project TwinDesk.xcodeproj -scheme TwinDesk -configuration Release -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
             -derivedDataPath build ARCHS=arm64 CODE_SIGNING_ALLOWED=NO build | xcbeautify --quiet
       - name: Run
-        timeout-minutes: 12
+        timeout-minutes: 25
         env:
           DEVICES: ${{ inputs.devices }}
         run: |

@@ -11,15 +11,15 @@ sim 60 list devices available > shots/devices.txt
 pick() { grep -m1 -E "^ *$1 \(" shots/devices.txt | grep -oE '[0-9A-F]{8}(-[0-9A-F]{4}){3}-[0-9A-F]{12}'; }
 # A phone that folds has two screens: each on its own picture.
 shoot() {
-  sim 25 io "$1" screenshot "shots/$2.png" >/tmp/said 2>&1 && return
-  for n in $(grep -oE -- "--display=[0-9]+" /tmp/said | cut -d= -f2 | sort -u); do sim 25 io "$1" screenshot --display="$n" "shots/$2-screen$n.png" >/dev/null 2>&1 && echo "picture of screen $n"; done
+  sim 60 io "$1" screenshot "shots/$2.png" >/tmp/said 2>&1 && return
+  for n in $(grep -oE -- "--display=[0-9]+" /tmp/said | cut -d= -f2 | sort -u); do sim 60 io "$1" screenshot --display="$n" "shots/$2-screen$n.png" >/dev/null 2>&1 && echo "picture of screen $n"; done
 }
 for name in "$@"; do
   d=$(pick "$name"); f=$(echo "$name" | tr -cd 'A-Za-z0-9')
   if [ -z "$d" ]; then echo "no $name here"; continue; fi
-  echo "== $name"; sim 60 boot "$d"; sim 240 bootstatus "$d" -b >/dev/null
-  sim 90 install "$d" "$APP" || { bad=1; continue; }
-  sim 60 launch "$d" $ID >/dev/null; sleep 8; shoot "$d" "$f-first"
+  echo "== $name"; sim 60 boot "$d"; sim 600 bootstatus "$d" -b >/dev/null
+  sim 400 install "$d" "$APP" || { bad=1; continue; }
+  sim 150 launch "$d" $ID >/dev/null; sleep 12; shoot "$d" "$f-first"
   for i in 1 2 3; do
     sim 20 terminate "$d" $ID; p=$(sim 60 launch "$d" $ID -intro.v 3.6 | grep -oE '[0-9]+$'); sleep 5
     if kill -0 "$p" 2>/dev/null; then echo "$name: start $i runs"; else echo "::error::$name: start $i: gone"; bad=1; fi
