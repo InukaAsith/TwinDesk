@@ -30,24 +30,6 @@
       ],
       "versions": [
         {
-          "version": "3.6.2",
-          "buildVersion": "214",
-          "date": "2026-12-28",
-          "localizedDescription": "Home and Quick Settings appear smoothly as a computer connects, a computer's Flick animation plays here too, and plugins can be tabs of their own (General › Modules). Flick is easier to drag: hold a photo or a file, or pull it sideways, and it comes along; only Select starts choosing. Files dragged in from other apps leave at every side, on every page, and Flick no longer gets stuck when the computer disconnects. Home has coloured icons.",
-          "downloadURL": "https://github.com/InukaAsith/TwinDesk/releases/download/v3.6.2/TwinDesk.ipa",
-          "size": 7409726,
-          "minOSVersion": "16.0"
-        },
-        {
-          "version": "3.6.0",
-          "buildVersion": "208",
-          "date": "2026-12-28",
-          "localizedDescription": "Flick: throw photos and files onto your computer or another phone and see them land. Its notifications, calls and battery on the computer over Bluetooth, plugins' pages on the iPhone, an on-screen gamepad over the computer's screen, and Arabic and Persian.",
-          "downloadURL": "https://github.com/InukaAsith/TwinDesk/releases/download/v3.6.0/TwinDesk.ipa",
-          "size": 7193409,
-          "minOSVersion": "16.0"
-        },
-        {
           "version": "3.5.1",
           "buildVersion": "177",
           "date": "2026-12-26",
