@@ -218,6 +218,18 @@ function fixture(count, opts = {}) {
     assert.ok(Buffer.byteLength(path.basename(r.file)) <= 200, 'the backup name fits a folder');
     assert.strictEqual(countOf(r.file), 3);
     assert.deepStrictEqual(f.files(), [path.basename(r.file)], 'no part file left');
+    // A second phone whose name differs only past the byte cap truncates to the same
+    // prefix: the uniqueness suffix still fits and the backups do not collide.
+    f.phone.people = people(5);
+    f.phone.current = { ...f.phone.current, deviceId: 'other', name: '测'.repeat(60) + '试'.repeat(20) };
+    const s = await f.b.run();
+    assert.ok(s.ok, s.error);
+    assert.notStrictEqual(s.file, r.file);
+    assert.ok(path.basename(s.file).endsWith(' contacts 2.vcf'), path.basename(s.file));
+    assert.ok(Buffer.byteLength(path.basename(s.file)) + '.12345678.tmp'.length <= 255, 'suffix and part file fit');
+    assert.strictEqual(countOf(r.file), 3, 'the first phone\'s backup is still its own');
+    assert.strictEqual(countOf(s.file), 5);
+    assert.strictEqual(f.files().length, 2);
   }
 
   { // Through phonehub.js: not loaded until asked for, or once a day is on; an older phone says null.
