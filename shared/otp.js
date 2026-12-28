@@ -20,7 +20,8 @@
   const NUMBER_OF = /(?:\b(?:ending(?: in)?|ends in|account|acct|a\/c|card|order|invoice|package|parcel|tracking|ref(?:erence)?|room|flight|seat)\s*(?:no\.?|number|#)?\s*[:#]?\s*|#\s*|\+\d{1,3}[ -]?)$/i;
   // Right after the digits: "482913 is your Google verification code" — that one is the code,
   // whatever number follows it ("…, order total 5500" was taken instead).
-  const CODE_AFTER = new RegExp(`^[^\\p{L}\\p{N}]*(?:(?:is|was)\\s+(?:(?:your|the|a)\\s+)?(?:[\\p{L}]+\\s+){0,2})?(?:${WORDS.source})`, 'iu');
+// Not across a stop or a comma, nor when a number follows the word: "Balance 5500. Code: 482913" is 482913.
+  const CODE_AFTER = new RegExp(`^["')\\]]*[ \\t]+(?:(?:is|was)\\s+(?:(?:your|the|a)\\s+)?(?:[\\p{L}]+\\s+){0,2})?(?:${WORDS.source})(?![^\\d.,;!?\\n]{0,24}\\d{3})`, 'iu');
 
   function otpOf(text) {
     const raw = String(text || '');
