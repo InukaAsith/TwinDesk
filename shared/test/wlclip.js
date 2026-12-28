@@ -132,6 +132,11 @@ const cb = wlClipboard({ run, start, nativeImage });
   const long = 'x'.repeat(200 * 1024);
   await kde.writeText(long);
   assert.strictEqual(e2.wrote, long, 'longer than a command line takes: Electron\'s');
+  // The command-line limit is bytes, not characters: 50k three-byte characters are 150 KB.
+  const longUnicode = 'क'.repeat(50 * 1024);
+  e2.wrote = undefined;
+  await kde.writeText(longUnicode);
+  assert.strictEqual(e2.wrote, longUnicode, 'long in bytes, short in characters: Electron\'s');
   // Pictures on KDE: through X11 (Xwayland), whose clipboard KWin hands to Wayland's apps (linux/x11clip.js);
   // Electron's when X11 fails, or there's no Xwayland.
   const pic = { toPNG: () => Buffer.from('png!') };
