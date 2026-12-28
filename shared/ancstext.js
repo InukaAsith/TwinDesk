@@ -56,7 +56,20 @@ function bmessage(to, text) {
 // Who sent the message being answered: the one address the inbox has for it, '' when there's none or more than one.
 function sender(items, name, last) {
   const text = flat(last.text);
-  const one = (l) => { const all = new Map(l.map((x) => [same(address(x.from)), address(x.from)]).filter(([k]) => k)); return all.size === 1 ? [...all.values()][0] : ''; };
+  // One person, however their number is written; two numbers of one length that share only their last
+  // nine digits are two people (98765 43210 and 88765 43210), and a reply to the wrong one can't be taken back.
+  const one = (l) => {
+    const all = new Map();
+    for (const x of l) {
+      const a = address(x.from);
+      if (!a) continue;
+      const k = same(a);
+      const had = all.get(k);
+      if (had && had !== a && !a.includes('@') && digits(had).length === digits(a).length && digits(had) !== digits(a)) return '';
+      all.set(k, a);
+    }
+    return all.size === 1 ? [...all.values()][0] : '';
+  };
   const fits = items.filter((x) => {
     const t = flat(x.text); // cut at 255 bytes there
     return t && (t === text || (t.length > 60 && text.startsWith(t.replace(/(\.\.\.|…)$/, ''))));
