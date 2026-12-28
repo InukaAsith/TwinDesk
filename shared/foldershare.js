@@ -487,9 +487,17 @@ class FolderShare extends EventEmitter {
           return done(409);
         }
       }
-      case 'POST mkdir':
-        await fsp.mkdir(p);
+      case 'POST mkdir': {
+        // Already there (made on this computer since the phone listed the folder, or a file of
+        // that name the list never showed): a clash the phone can show, not a server error.
+        try {
+          await fsp.mkdir(p);
+        } catch (e) {
+          if (e.code === 'EEXIST') return done(409);
+          throw e;
+        }
         return done(201, JSON.stringify(entry(p, await fsp.stat(p))));
+      }
       case 'POST delete':
         if (p === root) return done(403);
         await fsp.rm(p, { recursive: true, force: true });
@@ -506,8 +514,15 @@ class FolderShare extends EventEmitter {
           const [a, b] = await Promise.all([fsp.lstat(p).catch(() => null), fsp.lstat(to).catch(() => null)]);
           if (names.includes(name) || !a || !b || a.ino !== b.ino || a.dev !== b.dev) return done(412);
         }
-        if (to !== p) await fsp.rename(p, to);
-        return done(200, JSON.stringify(entry(to, await fsp.stat(to))));
+        // Gone since the phone listed it (deleted or moved on this computer): not found,
+        // as stat and list answer, not a server error.
+        try {
+          if (to !== p) await fsp.rename(p, to);
+          return done(200, JSON.stringify(entry(to, await fsp.stat(to))));
+        } catch (e) {
+          if (e.code === 'ENOENT') return done(404);
+          throw e;
+        }
       }
       default:
         return done(405);
