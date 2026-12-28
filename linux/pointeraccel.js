@@ -103,8 +103,10 @@ async function sway() {
   return out === null ? null : parseSway(out);
 }
 
-// niri's config.kdl: `input { touchpad { tap; natural-scroll; accel-speed 0.2; accel-profile "flat" } }`,
-// each a line of its own (// comments out). Its default config has tap and natural-scroll on.
+// niri's config.kdl: `input { touchpad { tap; natural-scroll; accel-speed 0.2; accel-profile "flat" } }`.
+// KDL nodes end at a newline or a semicolon and a block may sit on one line, so the text is first
+// split into one node a line (// comments out; a ; or brace inside a string is the string's).
+// Its default config has tap and natural-scroll on.
 // The acceleration is the mouse block's where it sets one (a gaming mouse's `accel-profile "flat"`,
 // #349), else the touchpad's, as on KDE and Sway the mouse's comes first.
 function niriBlock(lines, name) {
@@ -121,8 +123,27 @@ function niriBlock(lines, name) {
   return out;
 }
 
+function niriLines(text) {
+  let out = '';
+  let inString = false;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (inString) {
+      out += c;
+      if (c === '\\') out += text[++i] || '';
+      else if (c === '"') inString = false;
+    } else if (c === '"') { inString = true; out += c; }
+    else if (c === '/' && text[i + 1] === '/') { while (i < text.length && text[i] !== '\n') i++; out += '\n'; }
+    else if (c === ';') out += '\n';
+    else if (c === '{') out += ' {\n';
+    else if (c === '}') out += '\n}\n';
+    else out += c;
+  }
+  return out.split('\n').map((l) => l.trim());
+}
+
 function parseNiri(text) {
-  const lines = String(text).split('\n').map((l) => l.replace(/\/\/.*$/, '').trim());
+  const lines = niriLines(String(text));
   const pad = niriBlock(lines, 'touchpad');
   const mouse = niriBlock(lines, 'mouse') || [];
   const out = { ...DEFAULT, padTap: !!pad && pad.some((l) => /^tap\b(?!-)/.test(l)), padNatural: !!pad && pad.some((l) => /^natural-scroll\b/.test(l)) };
