@@ -50,6 +50,19 @@ const names = desktopApps.list().map((a) => a.name);
 for (const name of ['Here App', 'Abs Here', 'No TryExec']) assert.ok(names.includes(name), name + ' listed: ' + names);
 for (const name of ['Gone App', 'Abs Gone', 'Not Runnable']) assert.ok(!names.includes(name), name + ' not listed: ' + names);
 
+// The desktop file's own string escapes (\\s, \\\\ in the file) are undone when the entry is
+// read, before the Exec line's quoting: a name shows its space and backslash, and a quoted
+// Exec argument written the spec's way (a backslash quadrupled, \\$ for a dollar) reaches
+// the app with one backslash and a plain dollar, not two backslashes and a backslash-dollar.
+fs.writeFileSync(path.join(apps, 'escaped.desktop'),
+  '[Desktop Entry]\nType=Application\nName=Escaped\\sApp\\\\Name\n' +
+  'Exec="/opt/a\\\\\\\\b/here-app" "--price=\\\\$5" --label=Foo\\\\Bar\n');
+const escaped = desktopApps.list().find((a) => a.id === 'escaped.desktop');
+assert.ok(escaped, 'escaped entry listed');
+assert.strictEqual(escaped.name, 'Escaped App\\Name');
+assert.deepStrictEqual(desktopApps.argv(escaped.exec, escaped),
+  ['/opt/a\\b/here-app', '--price=$5', '--label=Foo\\Bar']);
+
 // Installed since the last list: it counts on the next one.
 fs.writeFileSync(path.join(bin, 'gone-app-xyz'), '#!/bin/sh\n', { mode: 0o755 });
 assert.ok(desktopApps.list().some((a) => a.name === 'Gone App'), 'newly installed app listed');
