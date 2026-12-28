@@ -171,6 +171,28 @@ function fixture(count, opts = {}) {
     assert.deepStrictEqual(f.files(), ['Pixel contacts 2.vcf', 'Pixel contacts.vcf']);
   }
 
+  { // Names that differ only in case, or in how an accent is written, are one file name on Windows
+    // and a Mac: a file each here too, or the second phone's backup writes over the first one's.
+    const f = fixture(3);
+    await f.b.run();
+    f.phone.people = people(5);
+    f.phone.current = { ...f.phone.current, deviceId: 'other', name: 'pixel' };
+    const r = await f.b.run();
+    assert.strictEqual(path.basename(r.file), 'pixel contacts 2.vcf');
+    assert.strictEqual(countOf(f.file), 3, 'the first phone\'s backup is still its own');
+    assert.strictEqual(countOf(r.file), 5);
+
+    const g = fixture(3);
+    g.phone.current = { ...g.phone.current, deviceId: 'one', name: 'Caf\u00e9' };
+    await g.b.run();
+    g.phone.people = people(5);
+    g.phone.current = { ...g.phone.current, deviceId: 'two', name: 'cafe\u0301' };
+    const s = await g.b.run();
+    assert.strictEqual(path.basename(s.file), 'cafe\u0301 contacts 2.vcf');
+    assert.strictEqual(countOf(path.join(g.folder, 'Caf\u00e9 contacts.vcf')), 3);
+    assert.strictEqual(countOf(s.file), 5);
+  }
+
   { // Through phonehub.js: not loaded until asked for, or once a day is on; an older phone says null.
     const dir = path.join(root, 'hub');
     fs.mkdirSync(dir);
