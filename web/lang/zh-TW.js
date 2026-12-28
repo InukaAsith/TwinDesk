@@ -2,6 +2,7 @@
 window.TwinDeskWeb = { lang: 'zh-TW', messages: {
   "Another device uses {name}’s apps now.": "另一部裝置正在使用 {name} 的應用程式。",
   "No tiles on this page yet.": "此頁面還沒有功能方塊。",
+  "Opacity": "不透明度",
   "Open {name}’s apps here, each in a window of its own.": "在此開啟 {name} 的應用程式，每個都有自己的視窗。",
   "Opening apps": "開啟應用程式",
   "Opening apps is turned off for this device on {name}.": "{name} 已關閉此裝置開啟應用程式的權限。",

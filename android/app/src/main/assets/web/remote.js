@@ -30,6 +30,9 @@
   document.documentElement.dir = lang === 'he' || lang === 'ar' || lang === 'fa' ? 'rtl' : 'ltr';
   const t = (text, vars = {}) => (typeof TD.tr === 'function' ? TD.tr(text, JSON.stringify(vars))
     : text.replace(/^[^|]*\|/, '').replace(/\{(\w+)\}/g, (m, k) => (k in vars ? String(vars[k]) : m)));
+  // Over the computer's screen (the viewer's On-screen gamepad): see-through, the empty places a touchpad.
+  const over = typeof TD.over === 'function' && TD.over() === true;
+  document.documentElement.classList.toggle('over', over);
   for (const e of document.querySelectorAll('[data-i18n]')) e.textContent = t(e.dataset.i18n || e.textContent);
   for (const e of document.querySelectorAll('[aria-label]')) e.setAttribute('aria-label', t(e.getAttribute('aria-label')));
   for (const e of document.querySelectorAll('[placeholder]')) e.placeholder = t(e.placeholder);
@@ -85,6 +88,7 @@
     document.body.classList.toggle('air', air);
     document.body.classList.toggle('present', present);
     document.body.classList.toggle('pad', !game && !voice && !air && !present);
+    if (over) { opacitySet(Number(opts.opacity) || 0.5); foldSet('bar', layout.bar === false); }
     const name = opts.name, me = opts.me;
     $('name').textContent = game && opts.bt ? t('Bluetooth gamepad · {name}', { name: opts.btName || t('connected') })
       : `${game ? (real ? t('Gamepad (real)') : t('Gamepad')) : voice ? t('Voice typing') : air ? t('Air mouse') : present ? t('Presentation') : t('Touchpad')} · ${name}`;
@@ -143,6 +147,7 @@
   window.tdRecv = (m) => {
     if (m.t === 'opts') {
       if ((m.bt === true) !== (opts.bt === true)) releaseAll(); // what's held goes the old way
+      if (m.nativePad === true && opts.nativePad !== true) { hwRelease(); hwInUse(true); }
       opts = { ...opts, ...m };
       if (m.layout && !layoutIn) { layoutIn = true; layoutApply(m.layout); }
       if (!opts.connected && !opts.bt) { allowed = null; voiceOk = null; releaseAll(); }
@@ -729,11 +734,15 @@
     for (const id of Object.keys(hwHeld)) hwButton(id, false);
     if (hwSticks.some((v) => v)) { hwSticks = [0, 0, 0, 0]; lsMove(0, 0); rsMove(0, 0); }
   }
+  // Over the screen the touch controls hide while a controller is played with; a touch shows them again.
+  const hwInUse = (on) => { if (over) document.body.classList.toggle('hw', on); };
+  if (over) window.addEventListener('pointerdown', () => hwInUse(false), true);
   function hwPoll() {
     hwFrame = 0;
     const pads = navigator.getGamepads ? [...navigator.getGamepads()].filter((g) => g && g.connected) : [];
     const g = pads.find((x) => x.mapping === 'standard') || pads[0];
-    if (opts.mode !== 'gamepad' || editing || !g) { hwRelease(); if (pads.length) hwFrame = requestAnimationFrame(hwPoll); return; }
+    // nativePad: the app itself sends this controller (iPhone, Remote.swift), so not from here too.
+    if (opts.mode !== 'gamepad' || editing || !g || opts.nativePad === true) { hwRelease(); if (pads.length) hwFrame = requestAnimationFrame(hwPoll); return; }
     HW.forEach((id, i) => {
       const btn = g.buttons[i];
       if (!btn) return;
@@ -741,6 +750,7 @@
       hwButton(id, btn.pressed || btn.value > 0.5);
     });
     const ax = [0, 1, 2, 3].map((i) => dz(g.axes[i] || 0));
+    if (over && (ax.some((v) => v) || g.buttons.some((b) => b.pressed))) hwInUse(true);
     if (ax[0] !== hwSticks[0] || ax[1] !== hwSticks[1]) lsMove(ax[0], ax[1]);
     if (ax[2] !== hwSticks[2] || ax[3] !== hwSticks[3]) rsMove(ax[2], ax[3]);
     hwSticks = ax;
@@ -800,7 +810,7 @@
     for (const el of document.querySelectorAll('#game .custom')) el.remove();
     const of = (o) => { const from = o && typeof o.items === 'object' && o.items ? o.items : {}, out = {}; for (const id of Object.keys(UNITS)) out[id] = typeof from[id] === 'object' && from[id] ? from[id] : {}; return out; };
     const custom = Array.isArray(l && l.custom) ? l.custom.filter((c) => c && typeof c.id === 'string').slice(0, 24) : [];
-    layout = { items: of(l), custom, ps: { items: of(l && l.ps) }, ...(l && l.look === 'ps' ? { look: 'ps' } : {}), ...(l && l.gyro === false ? { gyro: false } : {}) };
+    layout = { items: of(l), custom, ps: { items: of(l && l.ps) }, ...(l && l.look === 'ps' ? { look: 'ps' } : {}), ...(l && l.gyro === false ? { gyro: false } : {}), ...(l && l.bar === false ? { bar: false } : {}) };
     for (const id of Object.keys(UNITS)) place(unitEl(id), itemOf(id));
     for (const c of custom) makeCustom(c);
   }
@@ -881,7 +891,25 @@
     save();
   };
 
+  // Over the screen: how solid the gamepad is (Edit's slider, as the screen page's), and its bars folded
+  // away to a small arrow (the top one stays as it was left: layout.bar).
+  function opacitySet(v) {
+    document.documentElement.style.setProperty('--over', String(Math.max(0.1, Math.min(1, v))));
+    if (document.activeElement !== $('edit-opacity')) $('edit-opacity').value = String(Math.round(v * 100));
+  }
+  $('edit-opacity').oninput = () => opacitySet($('edit-opacity').value / 100);
+  $('edit-opacity').onchange = () => { opts.opacity = $('edit-opacity').value / 100; $('edit-opacity').blur(); try { TD.setOpacity(Math.round(opts.opacity * 100)); } catch (_) { /* older app */ } };
+  function foldSet(which, on) {
+    document.body.classList.toggle(`${which}-folded`, on);
+    const b = $(which === 'bar' ? 'b-bar' : 'edit-fold');
+    b.textContent = on ? '⌄' : '⌃';
+    b.setAttribute('aria-label', on ? t('Show') : t('Hide'));
+  }
+  $('b-bar').onclick = () => { layout.bar = layout.bar === false; foldSet('bar', layout.bar === false); save(); };
+  $('edit-fold').onclick = () => { const on = !document.body.classList.contains('edit-folded'); foldSet('edit', on); if (on) select(null); };
+
   function editStart() {
+    foldSet('edit', false);
     releaseAll();
     $('map').hidden = true;
     editing = true;

@@ -1317,6 +1317,14 @@ private fun ScreenPage(core: Core, v: Int) {
         }
         if (!s.inputOn) MacRow(tr("Input is off"), tr("Input refused. Share screen › Receive input on {name}.", "name" to name))
     }
+    MacCard(tr("Gamepad")) {
+        @Suppress("UNUSED_EXPRESSION") v // capture the revision in this remembered content
+        val r = core.remote
+        SwitchRow(tr("On-screen gamepad"), tr("Your Remote gamepad, with its layout and keys, over the computer’s screen"), r.overScreen, first = true) { r.setOverScreen(it) }
+        if (r.overScreen) MacRow(tr("Opacity")) {
+            MacSlider(r.overOpacity.toFloat(), 10f..100f, 17, { "${kotlin.math.round(it).toInt()}%" }) { r.setOverOpacity(kotlin.math.round(it).toInt()) }
+        }
+    }
     MacCard(tr("Stylus")) {
         @Suppress("UNUSED_EXPRESSION") v // capture the revision in this remembered content
         SwitchRow(tr("Pen"), tr("Pressure, tilt, eraser, side button. Palm rejection. Off: stylus as mouse.", "name" to name), core.store.flag("screen.pen", true), first = true) { s.setOpt("screen.pen", it) }

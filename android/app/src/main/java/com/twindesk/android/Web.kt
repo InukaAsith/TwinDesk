@@ -19,7 +19,7 @@ import android.webkit.WebChromeClient
 import android.webkit.WebView
 import org.json.JSONObject
 
-class WebHost(ctx: Context, page: String, private val core: Core, private val onEvent: (String, JSONObject?) -> Unit = { _, _ -> }) {
+class WebHost(ctx: Context, page: String, private val core: Core, private val over: Boolean = false, private val onEvent: (String, JSONObject?) -> Unit = { _, _ -> }) {
     private val main = Handler(Looper.getMainLooper())
     // Set: what the page sends goes here instead of to the computer (an app window, PcApps.kt, adds its wid).
     @Volatile var outbound: ((JSONObject) -> Unit)? = null
@@ -36,7 +36,7 @@ class WebHost(ctx: Context, page: String, private val core: Core, private val on
         settings.mediaPlaybackRequiresUserGesture = false
         settings.allowFileAccess = true
         settings.domStorageEnabled = false
-        setBackgroundColor(android.graphics.Color.BLACK)
+        setBackgroundColor(if (over) android.graphics.Color.TRANSPARENT else android.graphics.Color.BLACK)
         isFocusable = true
         isFocusableInTouchMode = true
         webChromeClient = object : WebChromeClient() {
@@ -56,6 +56,9 @@ class WebHost(ctx: Context, page: String, private val core: Core, private val on
     private inner class Bridge {
         // The pages' text in the app's language (I18n.kt); vars: a JSON object for its {name} parts.
         @JavascriptInterface fun lang(): String = I18n.lang
+
+        // Shown over the computer's screen (ViewerActivity's On-screen gamepad): remote.html is see-through.
+        @JavascriptInterface fun over(): Boolean = over
 
         @JavascriptInterface fun tr(text: String, vars: String): String {
             val o = runCatching { JSONObject(vars) }.getOrNull() ?: JSONObject()
@@ -117,6 +120,8 @@ class WebHost(ctx: Context, page: String, private val core: Core, private val on
         }.let { }
         // The gamepad's layout (Edit): where each control is, its size, hidden ones, extra buttons.
         @JavascriptInterface fun setLayout(json: String) = main.post { core.remote.setLayout(json) }.let { }
+        // How solid the On-screen gamepad is (its Edit's slider), in percent.
+        @JavascriptInterface fun setOpacity(percent: Int) = main.post { core.remote.setOverOpacity(percent) }.let { }
         // The gamepad's state, as a Bluetooth gamepad (BtPad: remote.html while a computer is connected to it).
         @JavascriptInterface fun pad(b: Int, lx: Double, ly: Double, rx: Double, ry: Double, lt: Double, rt: Double) {
             if (core.btPadMade) core.btPad.pad(b, lx, ly, rx, ry, lt, rt)

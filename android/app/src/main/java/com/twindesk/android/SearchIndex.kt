@@ -107,6 +107,8 @@ object SearchIndex {
         Entry("Zoom", { tr("Zoom") }, "Touch", "Screen", ""),
         Entry("Drag", { tr("Drag") }, "Touch", "Screen", ""),
         Entry("Input is off", { tr("Input is off") }, "Touch", "Screen", ""),
+        Entry("On-screen gamepad", { tr("On-screen gamepad") }, "Gamepad", "Screen", ""),
+        Entry("Opacity", { tr("Opacity") }, "Gamepad", "Screen", ""),
         Entry("Stylus", { tr("Stylus") }, "", "Screen", ""),
         Entry("Pen", { tr("Pen") }, "Stylus", "Screen", ""),
         Entry("Fast writing", { tr("Fast writing") }, "Stylus", "Screen", ""),

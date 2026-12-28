@@ -2,7 +2,8 @@
 // The Mac's screen, full screen: Mirror (the Mac's own screen) or Extend (a second screen for the
 // Mac, sized to this one). The picture and the touches are viewer.html's; this activity adds a
 // small bar (tap the handle at the top): Mirror / Extend, which display, Displays & desktops, previous/next desktop, keyboard,
-// Screenshot, Auto-rotate, close.
+// Screenshot, Auto-rotate, close. With On-screen gamepad on (the Screen page), the Remote's gamepad
+// (remote.html, its layout and keys) lies over the picture, see-through; the bar's Gamepad hides and shows it.
 // When this Mac sends a desktop catalog, that sheet is the mirror, display, and desktop control.
 // Stop, the keyboard, and Close stay on the bar. An older Mac, or a picture that is not sharing
 // or not taking input, keeps Mirror, Extend, the display list, and previous/next.
@@ -39,9 +40,11 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -156,6 +159,27 @@ private fun Viewer(core: Core, host: WebHost, started: Boolean, rail: MirrorRail
         1f,
     ) == 0f
     val s = core.screen
+    // The On-screen gamepad: a page of its own, made only while it shows, and the phone held sideways for it.
+    val activity = LocalContext.current as android.app.Activity
+    val padSetting = core.remote.overScreen
+    var padShown by remember { mutableStateOf(true) }
+    val padOn = padSetting && padShown
+    val pad = remember(padOn) {
+        if (!padOn) null else WebHost(activity, "remote.html", core, over = true) { ev, _ ->
+            when (ev) { "close" -> padShown = false; "padReset" -> core.remote.resetPad() }
+        }
+    }
+    DisposableEffect(pad) {
+        if (pad != null) {
+            activity.requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+            pad.view.requestFocus() // a controller paired to the phone is read by the page in focus
+        }
+        onDispose { if (pad != null) { pad.destroy(); rail.reapply() } }
+    }
+    DisposableEffect(pad, started) { // let go before it's destroyed (disposed in reverse)
+        if (pad != null && started) core.remote.attach(pad, "gamepad")
+        onDispose { pad?.let { core.remote.detach(it) } }
+    }
     LaunchedEffect(bar, s.spaceNote) {
         if (bar && s.spaceNote.isEmpty()) { delay(4000); bar = false }
     }
@@ -181,6 +205,7 @@ private fun Viewer(core: Core, host: WebHost, started: Boolean, rail: MirrorRail
 
     Box(Modifier.fillMaxSize().background(Color.Black).windowInsetsPadding(WindowInsets.displayCutout)) {
         AndroidView(factory = { host.view.also { (it.parent as? android.view.ViewGroup)?.removeView(it) } }, modifier = Modifier.fillMaxSize())
+        if (pad != null) key(pad) { AndroidView(factory = { pad.view }, modifier = Modifier.fillMaxSize()) }
         // A small handle at the top: tap for the bar (the rest of the screen is the Mac's).
         Box(
             Modifier.align(Alignment.TopCenter).padding(top = 4.dp).width(72.dp).height(18.dp)
@@ -217,8 +242,15 @@ private fun Viewer(core: Core, host: WebHost, started: Boolean, rail: MirrorRail
                         ) { Text(tr("Displays & desktops"), color = Color.White) }
                     }
                     TextButton(onClick = { keyboardAsked = !keyboard; s.keyboard(keyboardAsked); bar = true }) { Text(if (keyboard) tr("Hide keyboard") else tr("Keyboard"), color = Color.White) }
+                    if (padSetting) {
+                        if (padOn) FilledTonalButton(onClick = { padShown = false; bar = true }) { Text(tr("Gamepad")) }
+                        else TextButton(onClick = { padShown = true; bar = false }) { Text(tr("Gamepad"), color = Color.White) }
+                    }
                     TextButton(onClick = { rail.screenshot(); bar = true }) { Text(tr("Screenshot"), color = Color.White) }
-                    TextButton(onClick = { rail.toggleAuto(); autoRotate = rail.autoOn; bar = true }) {
+                    TextButton(onClick = {
+                        rail.toggleAuto(); autoRotate = rail.autoOn; bar = true
+                        if (padOn) activity.requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+                    }) {
                         Text(if (autoRotate) tr("Auto-rotate on") else tr("Auto-rotate off"), color = Color.White)
                     }
                     TextButton(onClick = { s.end(); close() }) { Text(tr("Close"), color = Color.White) }

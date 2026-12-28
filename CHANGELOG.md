@@ -11,8 +11,12 @@ Everyone who sent code, reported a problem or tested is thanked under their vers
 
 ## Unreleased
 
+
 ## 3.6.0
 
+- **Play the computer's games on the phone** (#776, Android and iPhone): On-screen gamepad, on the page for the computer's screen, puts your
+  Remote gamepad over the picture, see-through, with the layout, buttons and keys you made. The rest of the screen is a touchpad, and the
+  controls hide while a controller paired to the phone is used. Off by default; its opacity has a slider, there and in Edit, and its bars fold away.
 - **iPhone, connected anew over Bluetooth:** its notifications, incoming calls, what it plays and its battery on the computer (Windows, Mac and
   Linux), also while the TwinDesk app isn't open. Off until you turn it on. Connection has a guide that pairs it, with a QR code or from
   the Bluetooth settings.
