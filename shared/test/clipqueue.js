@@ -68,5 +68,43 @@ const { ClipQueue, MeshClipQueue, itemsOf } = require('../clipqueue.js');
   clip.cfg.queue = false; connected.delete('A');
   text = 'three'; await m._look(); text = 'four'; await m._look();
   assert.strictEqual(m.size, 0);
+  // The concealed check failing must not lose the copy: the next look retries it. A copy the
+  // check does call concealed is skipped for good (not rechecked every look), and a welcome
+  // landing mid-check also leaves the copy for the next look.
+  let text2 = 'before';
+  let check = async () => { throw new Error('no answer'); };
+  let checks = 0;
+  const clip2 = {
+    cfg: { enabled: true, send: true, receive: true, maxKB: 256, skipConcealed: true },
+    bus: { connectedIds: () => ['A'], send: () => true },
+    lastSync: { received: null }, onChange() {},
+    _readText: async () => text2, _remember() {}, clipboard: { writeText() {} },
+  };
+  const m2 = new MeshClipQueue(clip2, {
+    concealed: () => { checks++; return check(); },
+    activePair: (id) => pairs.get(id), knownPair: (id, pair) => pairs.get(id) === pair,
+  });
+  m2.destroy();
+  m2.welcome('A'); m2.welcome('B'); // B away
+  await m2._look(); // baseline
+  text2 = 'while away';
+  await m2._look(); // the check throws: not queued, not marked handled
+  assert.strictEqual(m2.size, 0);
+  check = async () => false;
+  await m2._look(); // the check answers now: the same copy queues
+  assert.strictEqual(m2.size, 1, 'a copy whose concealed check failed is retried, not lost');
+  text2 = 'a password';
+  check = async () => true;
+  checks = 0;
+  await m2._look(); await m2._look();
+  assert.strictEqual(m2.size, 1, 'a concealed copy is never queued');
+  assert.strictEqual(checks, 1, 'and is not rechecked on every look');
+  text2 = 'mid check';
+  check = async () => { m2.welcome('B'); return false; }; // B says hello while the check runs
+  await m2._look();
+  assert.strictEqual(m2.size, 1, 'not queued off a stale look');
+  check = async () => false;
+  await m2._look();
+  assert.strictEqual(m2.size, 2, 'the next look queues it');
   console.log('clipqueue: ok');
 })().catch((e) => { console.error(e); process.exit(1); });
