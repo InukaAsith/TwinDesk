@@ -302,8 +302,9 @@ class Server extends EventEmitter {
 
   send(ctx, msg) {
     if (!ctx || ctx.ws.readyState !== ctx.ws.OPEN) return;
-    // A phone on the USB cable: its WebRTC goes through the relay too (wired.js).
-    if (ctx.ice && ICE_OFFERS.has(msg.t)) msg = { ...msg, ice: ctx.ice };
+    // A phone on the USB cable (or over Tailscale): its WebRTC goes through the relay too (wired.js / tailturn.js).
+    const ice = ctx.ice || ctx.tailIce;
+    if (ice && ICE_OFFERS.has(msg.t)) msg = { ...msg, ice };
     // Cursor › Mouse and keyboard over Bluetooth: the pointer and keys on that socket (shared/bleinput.js; null: off).
     const ws = this.bleInput ? this.bleInput.route(ctx.ws, ctx.alt, msg) : ctx.ws;
     Quiet.sent(ws, msg);
@@ -342,6 +343,12 @@ class Server extends EventEmitter {
       const go = () => { if (!ctx.authed && this.sockets.has(ctx) && ctx.ws.readyState === ctx.ws.OPEN) this.authenticate(ctx, who, welcome); };
       return void wait.then(go, go);
     }
+    const tailWait = !ctx.tailWaited && this.tailTurnWait ? this.tailTurnWait({ ...ctx, os }) : null;
+    if (tailWait) {
+      ctx.tailWaited = true;
+      const go = () => { if (!ctx.authed && this.sockets.has(ctx) && ctx.ws.readyState === ctx.ws.OPEN) this.authenticate(ctx, who, welcome); };
+      return void tailWait.then(go, go);
+    }
     const old = this.clients.get(deviceId);
     if (old && old !== ctx) {
       this.clients.delete(deviceId);
@@ -353,6 +360,7 @@ class Server extends EventEmitter {
     ctx.os = os;
     ctx.authSeq = ++this.authSeq;
     ctx.ice = this.iceFor ? this.iceFor(ctx) : null; // a phone through adb reverse: the relay's RTCConfiguration
+    ctx.tailIce = !ctx.ice && this.tailIceFor ? this.tailIceFor(ctx) : null; // a phone over Tailscale: its own relay (usb stays false)
     ctx.resumeKey = P.randomHex(16);
     this.clients.set(deviceId, ctx);
     // The input lane (shared/inputlane.js): a lane of its own, when its hello asked, over the network only.

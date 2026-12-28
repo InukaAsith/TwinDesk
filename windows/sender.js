@@ -121,10 +121,12 @@ class Sender extends EventEmitter {
     return nic ? { address: nic.address, netmask: nic.netmask } : null;
   }
 
-  // A phone on the USB cable: WebRTC through the relay (wired.js), else null.
+  // A phone on the USB cable (or over Tailscale): WebRTC through its relay, else null.
   _ice() {
-    const c = this.link.hosting && this.link.server && this.link.server.current;
-    return (c && c.ice) || null;
+    const srv = this.link.hosting && this.link.server;
+    if (!srv) return null;
+    const c = (this.link.id && srv.clients && srv.clients.get(this.link.id)) || srv.current;
+    return (c && (c.ice || c.tailIce)) || null;
   }
 
   stop(session, tellMac = true) {
