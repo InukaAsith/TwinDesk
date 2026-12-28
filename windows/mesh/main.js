@@ -224,6 +224,7 @@ let lockKey = null; // the cursor lock key at home (shared/cursorlock.js)
 let jumpKeys = null; // jump shortcuts at home (shared/jumpkeys.js)
 let layoutSync = null; // layout-sync.js: where every paired device sits; the kvm's edges come from it
 let wired = null; // wired.js, with the phone
+let tailTurn = null; // shared/tailturn.js, WebRTC relay bound only to Tailscale IPv4
 let phoneRemote = null; // each phone's Remote page: touchpad, keyboard and gamepad here (shared/perphone.js phoneRemote)
 let deck = null; // the Deck (shared/deck.js): each phone's (and web device's) buttons run here
 let iosSign = null; // shared/iossign.js: TwinDesk iPhone, one iPhone at a time, as in the one-to-one app (shared/perphone.js anyPhone)
@@ -965,6 +966,11 @@ function startPhone(server, pairing) {
   // A phone on a USB cable: pairing, the session, screen and sound through it (no Wi-Fi needed).
   wired = new Wired({ adb, raw: server, peer: pl, getId: () => device.id, getName: () => device.name,
     hasPhone: () => pairing.list().some((x) => P.isPhoneOs(x.os)) });
+  tailTurn = new (require('../../shared/tailturn.js').TailTurn)({
+    enabled: () => !(settings && settings.net && settings.net.tailscale === false),
+  });
+  server.tailTurnWait = (ctx) => tailTurn.waitFor(ctx);
+  server.tailIceFor = (ctx) => tailTurn.iceFor(ctx);
   pairing.isWired = (nonce) => wired.knows(nonce) || qrKnows(nonce); // the cable, or Connection's QR code (Allow only)
   pairing.isQr = qrKnows;
   pairing.consumeQr = () => { qrPair = null; }; // a QR pairing that went through: the link is single-use
@@ -2287,6 +2293,7 @@ app.on('before-quit', () => {
   if (fileClip) fileClip.shutdown();
   if (phone) phone.shutdown();
   if (wired) wired.stop();
+  if (tailTurn) tailTurn.stop();
   if (devctl) devctl.stop();
   if (chats) chats.stop();
   if (phoneDrive) phoneDrive.shutdown();
