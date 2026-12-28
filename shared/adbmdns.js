@@ -35,7 +35,8 @@ function readName(buf, off) {
       off++;
       break;
     }
-    if ((len & 0xc0) === 0xc0) {
+    if (len & 0xc0) {
+      if ((len & 0xc0) !== 0xc0) break; // a label is at most 63 bytes; the other two forms aren't used
       if (next < 0) next = off + 2;
       off = ((len & 0x3f) << 8) | buf[off + 1];
       continue;
@@ -55,8 +56,10 @@ function records(buf) {
   for (let i = 0; i < qd; i++) off = readName(buf, off)[1] + 4;
   for (let i = 0; i < total && off + 10 <= buf.length; i++) {
     const [name, o] = readName(buf, off);
+    if (o + 10 > buf.length) break;
     const type = buf.readUInt16BE(o);
     const len = buf.readUInt16BE(o + 8);
+    if (o + 10 + len > buf.length) break; // cut short: nothing after it can be read either
     out.push({ name, type, ttl: buf.readUInt32BE(o + 4), at: o + 10, len });
     off = o + 10 + len;
   }
@@ -76,8 +79,8 @@ function parse(buf, from, found) {
   const ptr = []; // [service type, instance]
   const addr = new Map(); // host -> [IPv4]
   for (const r of recs) {
-    if (r.type === 12) ptr.push([r.name, readName(buf, r.at)[0]]);
-    else if (r.type === 33) srv.set(r.name, { port: buf.readUInt16BE(r.at + 4), host: readName(buf, r.at + 6)[0], ttl: r.ttl });
+    if (r.type === 12 && r.len >= 1) ptr.push([r.name, readName(buf, r.at)[0]]);
+    else if (r.type === 33 && r.len >= 7) srv.set(r.name, { port: buf.readUInt16BE(r.at + 4), host: readName(buf, r.at + 6)[0], ttl: r.ttl });
     else if (r.type === 1 && r.len === 4) addr.set(r.name, [...(addr.get(r.name) || []), [...buf.subarray(r.at, r.at + 4)].join('.')]);
   }
   for (const [name, s] of srv) {
