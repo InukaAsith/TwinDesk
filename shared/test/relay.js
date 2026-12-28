@@ -11,13 +11,13 @@ const { spawn } = require('child_process');
 const R = require('../relay.js');
 
 const PORT = 47000 + Math.floor(Math.random() * 900);
-const KEY = 'test-key-123';
+const KEY = 'test key 123'; // a space in it: the relay and TwinDesk clean it the same way, so it still matches
 
 function client(id, key, send) {
   return new Promise((resolve) => {
     const s = net.connect({ host: '127.0.0.1', port: PORT });
     let got = '';
-    s.on('connect', () => s.write(`TDR1 join ${id} ${key}\n`));
+    s.on('connect', () => s.write(`TDR1 join ${id} ${R.cleanKey(key)}\n`)); // as a phone does: the key it was told, cleaned
     s.on('data', (d) => {
       got += d.toString();
       if (got.startsWith('ok\n') && send) { const x = send; send = null; s.write(x); }
