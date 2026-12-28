@@ -72,6 +72,11 @@ test('the larger id waits INBOUND_WAIT_MS and then dials itself when the smaller
   }
 });
 
+// One link, and the socket it took the place of is gone on both sides: for a moment after pairing both ways a side
+// has the two, and a Disconnect then would go to the one that is closing.
+const oneLink = (lo, hi) => linked(lo, hi) && socketCount(lo, hi) === 1
+  && [lo.sessions.get(HI), hi.sessions.get(LO)].every((s) => !(s.hostUp && s.linkUp));
+
 // Disconnect as the apps do it: a guest we host is let go, a host we dialled is left.
 function disconnect(from, to) {
   const s = from.sessions.get(to.id);
@@ -83,7 +88,7 @@ for (const side of ['the side that dialled', 'the side that was dialled']) {
   test(`Disconnect on ${side} holds until Connect`, async () => {
     const { lo, hi } = await mutual({ inboundWaitMs: 300 });
     try {
-      await waitFor(() => linked(lo, hi) && socketCount(lo, hi) === 1, 'one link');
+      await waitFor(() => oneLink(lo, hi), 'one link');
       const dialler = lo.links.get(HI).authed ? lo : hi;
       const by = (dialler === lo) === (side === 'the side that dialled') ? lo : hi;
       const other = by === lo ? hi : lo;
@@ -107,7 +112,7 @@ for (const side of ['the side that dialled', 'the side that was dialled']) {
 test('Connect to a computer that is already connected to us, its socket closing late: we dial it', async () => {
   const { lo, hi } = await mutual({ inboundWaitMs: 300 });
   try {
-    await waitFor(() => linked(lo, hi) && socketCount(lo, hi) === 1, 'one link');
+    await waitFor(() => oneLink(lo, hi), 'one link');
     const dialler = lo.links.get(HI).authed ? lo : hi;
     const host = dialler === lo ? hi : lo;
     const ctx = host.server.clients.get(dialler.id);
@@ -128,7 +133,7 @@ for (const by of ['dialler', 'host']) {
       test(`Disconnect by the ${by}, then Connect by the ${again}${slow ? ', the old socket closing late' : ''}: linked`, async () => {
         const { lo, hi } = await mutual({ inboundWaitMs: 300 });
         try {
-          await waitFor(() => linked(lo, hi) && socketCount(lo, hi) === 1, 'one link');
+          await waitFor(() => oneLink(lo, hi), 'one link');
           const dialler = lo.links.get(HI).authed ? lo : hi;
           const n = { dialler, host: dialler === lo ? hi : lo };
           const ctx = n.host.server.clients.get(dialler.id);
