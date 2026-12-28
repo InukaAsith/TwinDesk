@@ -98,6 +98,10 @@ async function main() {
   copy(path.join(ROOT, 'linux-helper', 'bin', 'twindesk-vcam'), path.join(STAGE, 'linux-helper', 'bin', 'twindesk-vcam'));
   // Remote › Real gamepad's writer (gamepad.js).
   copy(path.join(ROOT, 'linux-helper', 'bin', 'twindesk-pad'), path.join(STAGE, 'linux-helper', 'bin', 'twindesk-pad'));
+  // Flick's animation on Wayland (flick-layer.js), where GTK's headers were there to build it.
+  const flick = path.join(ROOT, 'linux-helper', 'bin', 'twindesk-flick');
+  if (fs.existsSync(flick)) copy(flick, path.join(STAGE, 'linux-helper', 'bin', 'twindesk-flick'));
+  else console.log('note: no linux-helper/bin/twindesk-flick — no Flick animation on Wayland (libgtk-3-dev)');
   // A phone: its screen, apps and input go through adb and scrcpy-server (phone-bridge.js).
   if (!fs.existsSync(path.join(LIN, 'vendor', 'scrcpy-server'))) {
     copy(path.join(ROOT, 'mac', 'vendor', 'scrcpy-server'), path.join(STAGE, 'linux', 'vendor', 'scrcpy-server'));
@@ -173,7 +177,7 @@ async function main() {
         recommends: ['bluez', 'network-manager', 'wl-clipboard', ...(FULL_KVM ? ['python3-gi', 'gstreamer1.0-pipewire', 'gstreamer1.0-plugins-base'] : []), ...(ARCH === 'x64' ? [] : ['adb'])],
         priority: 'optional',
         // Through fpm: electron-builder's deb options have no `suggests` (it refuses the whole configuration).
-        fpm: ['--deb-suggests', 'xdg-desktop-portal-wlr', '--deb-suggests', 'samba',
+        fpm: ['--deb-suggests', 'xdg-desktop-portal-wlr', '--deb-suggests', 'samba', '--deb-suggests', 'libgtk-layer-shell0',
           '--conflicts', FULL_KVM ? 'twindesk' : 'twindesk-fullkvm', '--replaces', FULL_KVM ? 'twindesk' : 'twindesk-fullkvm', ...systemFiles],
       },
     },
