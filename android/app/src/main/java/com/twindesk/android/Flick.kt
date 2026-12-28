@@ -104,6 +104,7 @@ object Flick {
         val uris = entries.mapTo(HashSet()) { it.uri }
         var pics by mutableStateOf(pics)
         var at by mutableStateOf(at)
+        val far = HashMap<String, Float>() // side -> the furthest from it so far
         val fly = Animatable(0f) // 0 held, 1 off the screen (to), or back in its place (back)
         var to by mutableStateOf<Offset?>(null)
         var back by mutableStateOf(false)
@@ -122,7 +123,30 @@ object Flick {
     var under by mutableStateOf<FlickScene?>(null) // the light at the edge and the screen bent there, under it
     private var still = "" // the screen as the files were lifted off it
     private const val AT_MS = 33 // the hand along the edge, told at most this often
-    private const val AWAY = 64f // …and this far: pulled back in
+    private const val AWAY = 112f // …and this far: pulled back in
+    private const val REACH = 84f // dp: the held picture's own side is at the screen's by now, so there it begins
+    private const val TOWARD = 20f // …once the hand has gone this much towards it: a picture lifted near a side stays held
+    // far: the furthest from that side the hand has been since it was lifted, or pulled back in.
+    fun begins(d: Float, far: Float, density: Float) = d <= BORDER * density || (d <= REACH * density && far - d >= TOWARD * density)
+
+    // The page that lights the edge and the plugin's, loaded and waiting while the Flick page is open: they begin at once.
+    private var spare: FlickScene? = null
+    private var spareWeb: FlickScene? = null
+    private var open = false
+    private fun lamp(core: Core) = runCatching { FlickScene(core.ctx, core, null) { under?.destroy(); under = null; if (hold?.went == 0L) plain = true; warm(core) } }.getOrNull()
+    private fun play(core: Core, sc: PluginPages.Scene) = runCatching { FlickScene(core.ctx, core, sc) { web?.destroy(); web = null; warm(core) } }.getOrNull()
+    fun warm(core: Core) {
+        if (!open || !linked(core) || !core.flickIn.on) return cool()
+        core.pluginPages.again()
+        val sc = core.pluginPages.scene
+        if (spare?.dead == true) { spare?.destroy(); spare = null }
+        if (spareWeb != null && (spareWeb?.scene !== sc || spareWeb?.dead == true)) { spareWeb?.destroy(); spareWeb = null }
+        if (spare == null && under == null && (sc == null || sc.light != null)) spare = lamp(core)
+        if (spareWeb == null && web == null && sc != null) spareWeb = play(core, sc)
+    }
+    private fun cool() { spare?.destroy(); spare = null; spareWeb?.destroy(); spareWeb = null }
+    fun shown(core: Core, on: Boolean) { open = on; warm(core) }
+    var plain by mutableStateOf(false) // the page can't draw here (no graphics): our own simple light instead
 
     var screen = IntSize.Zero
 
@@ -300,13 +324,19 @@ object Flick {
         web?.destroy(); web = null
         under?.destroy(); under = null
         if (!core.flickIn.on) return
+        plain = false
         if (sc == null || sc.light != null) {
-            under = runCatching { FlickScene(core.ctx, core, null) { under?.destroy(); under = null } }.getOrNull()
+            if (spare?.dead == true) { spare?.destroy(); spare = null }
+            under = spare ?: lamp(core)
+            spare = null
+            if (under == null) plain = true
             under?.begin(what, h.side, h.at, screen.width, screen.height, true, p.count, JSONArray(), core.pluginPages.light)
             if (still.isNotEmpty()) under?.still(still)
         }
         if (sc == null) return
-        web = runCatching { FlickScene(core.ctx, core, sc) { web?.destroy(); web = null } }.getOrNull()
+        web = spareWeb?.takeIf { it.scene === sc && !it.dead } ?: play(core, sc)
+        if (web !== spareWeb) spareWeb?.destroy()
+        spareWeb = null
         web?.begin(what, h.side, h.at, screen.width, screen.height, true, p.count, p.files ?: files(p, false))
     }
     private fun endLight() { hold = null; web?.destroy(); web = null; under?.destroy(); under = null }
@@ -333,9 +363,11 @@ object Flick {
                 return
             }
             takeBack(core)
+            p.far.clear()
         }
+        for ((side, d) in dist) if (d > (p.far[side] ?: 0f)) p.far[side] = d
         val n = dist.minByOrNull { it.value }!!
-        if (n.value > BORDER * density) return
+        if (!begins(n.value, p.far.getValue(n.key), density)) return
         val q = Hold(UUID.randomUUID().toString().take(12), n.key, along(n.key))
         hold = q
         say(core, "do" to "hold", "id" to q.id, "side" to opposite(q.side), "at" to q.at.toDouble(), "count" to p.count, "files" to (p.files ?: files(p, false)))
@@ -445,7 +477,7 @@ private fun FlickLight(core: Core) {
     val go = remember(h) { Animatable(0f) }
     LaunchedEffect(h) { up.animateTo(1f, tween(300)) }
     if (h.went > 0) LaunchedEffect(h) { go.animateTo(1f, tween(900, easing = androidx.compose.animation.core.LinearEasing)); if (Flick.hold === h) Flick.hold = null }
-    if (!core.flickIn.on || Flick.web != null || Flick.under?.shown == true) return
+    if (!core.flickIn.on || !Flick.plain || Flick.web != null) return
     val tint = core.pluginPages.light?.let { Color(it) } ?: Color.White
     androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
         val w = size.width; val tall = size.height; val m = minOf(w, tall)
@@ -474,8 +506,6 @@ private fun FlickLight(core: Core) {
 @Composable
 internal fun FlickHand(core: Core) {
     Box(Modifier.fillMaxSize().onSizeChanged { Flick.screen = it }) {
-        val here = androidx.compose.ui.platform.LocalView.current
-        LaunchedEffect(here) { var c = here.context; while (c is android.content.ContextWrapper && c !is android.app.Activity) c = c.baseContext; FlickStill.window = java.lang.ref.WeakReference(c as? android.app.Activity) }
         FlickLight(core)
         val under = Flick.under
         if (under != null) androidx.compose.runtime.key(under) { androidx.compose.ui.viewinterop.AndroidView({ under.view }, Modifier.fillMaxSize()) }

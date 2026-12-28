@@ -83,8 +83,9 @@ struct FlickPage: View {
         .background(Color.clear.fileImporter(isPresented: $adding, allowedContentTypes: [.folder]) { r in if case .success(let u) = r { folders.add(u); look() } })
         .quickLookPreview($preview)
         .sheet(isPresented: $settings) { FlickSettings().environmentObject(core) }
-        .onAppear { Self.shown = true; look() }
-        .onDisappear { Self.shown = false }
+        .onAppear { Self.shown = true; look(); DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { if Self.shown { FlickShow.shared.shown(core, true) } } }
+        .onDisappear { Self.shown = false; FlickShow.shared.shown(core, false) }
+        .onChange(of: core.tick) { _ in FlickShow.shared.warm(core) } // the computer came or went, or has another animation
         .onChange(of: gallery) { items in picked(items) }
         .onChange(of: tab) { _ in source = nil; look() }
         .onChange(of: find) { _ in look() }

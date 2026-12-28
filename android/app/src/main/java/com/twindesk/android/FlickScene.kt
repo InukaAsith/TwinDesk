@@ -28,12 +28,14 @@ import kotlin.math.max
 import kotlin.math.min
 
 @SuppressLint("SetJavaScriptEnabled")
-class FlickScene(private val ctx: Context, core: Core, private val scene: PluginPages.Scene?, private val done: () -> Unit) {
+class FlickScene(private val ctx: Context, core: Core, val scene: PluginPages.Scene?, private val done: () -> Unit) {
     private val main = Handler(Looper.getMainLooper())
     private val density = ctx.resources.displayMetrics.density
     private val dir = scene?.let { core.pluginPages.dir(it.page) }
     private val bridge by lazy { ctx.assets.open("web/flick-bridge.js").use { it.readBytes() } }
     private var gone = false
+    var dead = false; private set // its page was taken away by the system while it waited
+    private var begun = false
     private var ready = false
     var shown by mutableStateOf(false); private set // it draws the files now
     private val early = ArrayList<JSONObject>()
@@ -56,7 +58,7 @@ class FlickScene(private val ctx: Context, core: Core, private val scene: Plugin
             override fun shouldInterceptRequest(v: WebView, r: WebResourceRequest): WebResourceResponse =
                 if (scene != null) pluginFile(scene.page, dir!!, { bridge }, r.url, VIEWPORT) else own(r.url)
             override fun onPageFinished(v: WebView, url: String?) { ready = true; for (m in early) run(m); early.clear(); main.postDelayed({ shown = true }, 90) }
-            override fun onRenderProcessGone(v: WebView, d: android.webkit.RenderProcessGoneDetail): Boolean { finish(); return true }
+            override fun onRenderProcessGone(v: WebView, d: android.webkit.RenderProcessGoneDetail): Boolean { dead = true; if (begun) finish(); return true }
         }
         addJavascriptInterface(Bridge(), "TDFlick")
         loadUrl(if (scene != null) "https://${scene.page.id}.plugin.invalid/${scene.page.html}" else "$OWN/flick.html")
@@ -76,6 +78,7 @@ class FlickScene(private val ctx: Context, core: Core, private val scene: Plugin
     private var w = 1f
     private var h = 1f
     fun begin(what: String, side: String, at: Float, w: Int, h: Int, leaving: Boolean, count: Int, files: JSONArray, light: Int? = null) {
+        begun = true
         this.w = w / density * SHARP; this.h = h / density * SHARP
         main.removeCallbacks(end); main.postDelayed(end, LAST_MS)
         val across = side == "left" || side == "right"

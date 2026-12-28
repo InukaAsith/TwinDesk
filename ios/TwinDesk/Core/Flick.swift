@@ -13,7 +13,10 @@ enum Flick {
 
     static let fast: CGFloat = 800 // pt/s: a flick
     static let border: CGFloat = 34 // pt: at a side, held or let go
-    static let away: CGFloat = 64 // pt: this far from it again, pulled back in
+    static let away: CGFloat = 112 // pt: this far from it again, pulled back in
+    // The held picture's own side is at the screen's by 84 pt, so there it begins, once the hand has gone 20 towards it (one lifted near
+    // a side stays held). far: the furthest from that side since it was lifted, or pulled back in.
+    static func begins(_ d: CGFloat, _ far: CGFloat) -> Bool { d <= border || (d <= 84 && far - d >= 20) }
     static let batch = "flick-" // how the id of a flicked batch begins (shared/flick-land.js)
 
     // The Flick page's settings (FlickSettings).
@@ -162,7 +165,23 @@ final class FlickShow: ObservableObject {
     @Published private(set) var count = 0
     @Published private(set) var scene: FlickScene?
     @Published private(set) var under: FlickScene? // the light at the edge and the screen bent there, under it
-    @Published private(set) var lit = false // it draws by now
+    @Published private(set) var plain = false // the page can't draw here: our own simple light instead
+    // Both pages loaded and waiting while the Flick page is open: they begin at once.
+    private var spare: FlickScene?, spareScene: FlickScene?, spareOf = ""
+    private var open = false
+    private func lamp(_ core: Core) -> FlickScene { FlickScene(core, nil) { [weak self] in self?.dark(); self?.warm(core) } }
+    private func play(_ core: Core, _ s: PluginPages.Scene) -> FlickScene { FlickScene(core, s) { [weak self] in self?.clear(); self?.warm(core) } }
+    private static func name(_ s: PluginPages.Scene) -> String { "\(s.page.id) \(s.page.ver) " + (encodeJSON(["d": s.data]) ?? "") }
+    func shown(_ core: Core, _ on: Bool) { open = on; warm(core) }
+    func warm(_ core: Core) {
+        guard open, core.flicks, Flick.drawn(core.store) else { spare?.destroy(); spare = nil; spareScene?.destroy(); spareScene = nil; return }
+        core.pluginPages.again()
+        let s = core.pluginPages.scene
+        if spare?.dead == true { spare?.destroy(); spare = nil }
+        if spareScene != nil, spareScene!.dead || s == nil || Self.name(s!) != spareOf { spareScene?.destroy(); spareScene = nil }
+        if spare == nil, under == nil, s == nil || core.pluginPages.light != nil { spare = lamp(core) }
+        if spareScene == nil, scene == nil, let s = s { spareScene = play(core, s); spareOf = Self.name(s) }
+    }
     var still = "" // the screen as the files were lifted off it
     @Published private(set) var tint: UIColor = .white
     private(set) var incoming = false
@@ -177,14 +196,17 @@ final class FlickShow: ObservableObject {
         pics = incoming ? Self.images(files) : []
         core.pluginPages.again()
         if core.pluginPages.scene == nil || core.pluginPages.light != nil {
-            let u = FlickScene(core, nil) { [weak self] in self?.dark() }
-            u.onShown = { [weak self, weak u] in if let s = self, let u = u, s.under === u { s.lit = true } }
+            if spare?.dead == true { spare?.destroy(); spare = nil }
+            let u = spare ?? lamp(core)
+            spare = nil
             u.begin(side: side, at: at, leaving: !incoming, count: count, files: [], light: core.pluginPages.light)
             under = u
             if incoming { FlickStill.take { [weak u] s in u?.still(s) } } else if !still.isEmpty { u.still(still) }
         }
         if let s = core.pluginPages.scene {
-            let v = FlickScene(core, s) { [weak self] in self?.clear() }
+            let v = spareScene != nil && !spareScene!.dead && Self.name(s) == spareOf ? spareScene! : play(core, s)
+            if v !== spareScene { spareScene?.destroy() }
+            spareScene = nil
             v.begin(side: side, at: at, leaving: !incoming, count: count, files: files)
             scene = v
         }
@@ -199,7 +221,7 @@ final class FlickShow: ObservableObject {
         scene?.go(at)
         under?.go(at)
         withAnimation(.easeOut(duration: 0.9)) { phase = .go }
-        over(scene == nil ? (incoming ? 1.9 : 0.95) : 6)
+        over(scene == nil ? (incoming ? 2.2 : 1.6) : 6) // the page itself ends before
     }
     func off() {
         guard phase == .hold else { return }
@@ -208,10 +230,15 @@ final class FlickShow: ObservableObject {
         withAnimation(.easeOut(duration: 0.22)) { phase = .off }
         over(scene == nil && under == nil ? 0.25 : 1.2)
     }
-    private func dark() { under?.destroy(); if under != nil { under = nil }; if lit { lit = false } }
+    private func dark() {
+        if under != nil, phase == .hold { plain = true } // no graphics here
+        under?.destroy()
+        if under != nil { under = nil }
+    }
     func clear() {
         end?.cancel(); end = nil
         dark()
+        if plain { plain = false }
         scene?.destroy()
         if scene != nil { scene = nil }
         if phase != .none { phase = .none }
