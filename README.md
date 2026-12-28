@@ -38,6 +38,7 @@
 </p>
 
 <p align="center">
+  <a href="#features"><b>What you can do</b></a> ·
   <a href="#flick"><b>Flick</b></a> ·
   <a href="#plugins"><b>Plugins</b></a> ·
   <a href="#iphone"><b>iPhone and iPad</b></a> ·
@@ -121,6 +122,65 @@ A native Rust input lane over UDP, a parallel file engine, hardware video. [How]
 </td>
 </tr>
 </table>
+
+---
+
+<a name="features"></a>
+
+# What you can do
+
+<table>
+<tr>
+<td width="50%" valign="top">
+<a href="#flick"><img src=".github/assets/v36-flick.gif" alt="A photo flicked from a phone onto a computer"></a><br>
+<b><a href="#flick">🪄 Flick</a></b><br>
+Throw photos and files off one screen and onto the next.
+</td>
+<td width="50%" valign="top">
+<a href="#computers"><img src=".github/assets/v35-computers.jpg" alt="TwinDesk’s pages on a Windows PC"></a><br>
+<b><a href="#computers">💻 Computer to computer</a></b><br>
+One mouse and keyboard, one clipboard, each other’s files, screens and apps.
+</td>
+</tr>
+<tr>
+<td width="50%" valign="top">
+<a href="#iphone"><img src=".github/assets/v36-iphone.jpg" alt="An iPhone’s Home, Calls and Messages on a PC"></a><br>
+<b><a href="#iphone">📱 iPhone and iPad</a></b><br>
+Calls, messages and notifications on your computer, and its screen on the iPhone.
+</td>
+<td width="50%" valign="top">
+<a href="#android"><img src=".github/assets/v35-android-connected.jpg" alt="A connected Pixel and the Android app"></a><br>
+<b><a href="#android">🤖 Android</a></b><br>
+A full peer: calls, texts, photos, apps in windows, camera and remote.
+</td>
+</tr>
+<tr>
+<td width="50%" valign="top">
+<a href="#twindesk-web"><img src=".github/assets/v36-web.jpg" alt="TwinDesk Web in a browser"></a><br>
+<b><a href="#twindesk-web">🌐 TwinDesk Web</a></b><br>
+Any device with a browser joins, with nothing to install.
+</td>
+<td width="50%" valign="top">
+<a href="#phone-unlock"><img src=".github/assets/v36-unlock.jpg" alt="Unlocking a phone with Windows Hello"></a><br>
+<b><a href="#phone-unlock">🔓 Unlock your phone</a></b><br>
+Open your Android phone with Touch ID or Windows Hello.
+</td>
+</tr>
+<tr>
+<td width="50%" valign="top">
+<a href="#plugins"><img src=".github/assets/v36-plugins.jpg" alt="Shared notepad and Shared canvas on a phone"></a><br>
+<b><a href="#plugins">🧩 Plugins</a></b><br>
+Notchie, AI agents, automations and themes, on the computer and the phone.
+</td>
+<td width="50%" valign="top">
+<a href="#airplay"><img src=".github/assets/v35-airplay.jpg" alt="The AirPlay page"></a><br>
+<b><a href="#airplay">📺 AirPlay receiver</a></b><br>
+Mirror an iPhone, iPad or Mac to a Windows PC or Linux box.
+</td>
+</tr>
+</table>
+
+**Also:** [every device at once](#mesh) · [ReZume](#rezume) · [make it yours](#yours) · [how it compares](#compare)
 
 ---
 
@@ -408,22 +468,115 @@ what it may use before you install it. Every plugin is open source and read befo
 <a name="iphone-headline"></a>
 <a name="iphone"></a>
 
-# 📱 iPhone and iPad: two ways in
+# 📱 iPhone and iPad
 
 <p align="center">
   <img src=".github/assets/v35-banner.jpg" alt="TwinDesk on a computer, an iPad and two iPhones" width="100%">
 </p>
 
-| | 🌐 **TwinDesk Web** | 📱 **The app** |
+Three ways to connect one, together or on their own:
+
+| | What you get | Install |
 |---|---|---|
-| **Install** | Nothing. Safari, then *Add to Home Screen* if you like | AltStore, SideStore or any signing tool, with your Apple ID |
-| **Best for** | Trying TwinDesk in ten seconds, a borrowed iPad, any laptop or tablet | Everyday use: background link, USB, Bluetooth, Share Screen |
-| **Connects over** | Same Wi-Fi | Wi-Fi, USB cable (to a Mac), Bluetooth |
-| **The computer's screen** | ✅ mirror or extend, touch, Apple Pencil | ✅ mirror or extend, touch, Apple Pencil |
-| **Files, clipboard, notifications, remote, camera, microphone** | ✅ | ✅ |
-| **Deck, the computer's apps, plugins' pages** | ✅ | ✅ |
-| **The iPhone's own screen on the computer** | through AirPlay | ✅ Share Screen, or AirPlay |
-| **Photos on the computer, Shortcuts, Back Tap, Lock Screen media** | Shortcuts | ✅ |
+| **[Over Bluetooth](#iphone-bluetooth)** | Its calls, messages, notifications, music and battery on the computer | Nothing: pair it once |
+| **[The app](#iphone-app)** | Everything: screen, files, photos, clipboard, camera, sound and remote | [AltStore or SideStore](#altstore) |
+| **[TwinDesk Web](#twindesk-web)** | The computer's screen, files, clipboard and remote, in Safari | Nothing: open `twindesk.local` |
+
+<a name="iphone-bluetooth"></a>
+
+## 📞 Calls, messages and notifications
+
+<p align="center">
+  <img src=".github/assets/v36-iphone.jpg" alt="An iPhone's Home, Calls and Messages pages on a Windows PC" width="100%">
+</p>
+
+Your iPhone rings, and you answer on the computer. A text comes, and you reply from the keyboard. It works over Bluetooth, even
+while the TwinDesk app isn't open.
+
+<details>
+<summary><b>What works, and how to turn it on</b> <sub>calls, texts, music, battery</sub></summary>
+
+- **Notifications, incoming calls, what plays and the battery** on Mac, Windows and Linux.
+- **Calls and Messages pages** on Windows and Linux: answer or decline, see past calls and contacts, and read and answer its texts, which the iPhone sends itself.
+- **To turn it on:** Connection has a guide that pairs the iPhone, with a QR code or from the Bluetooth settings. It's off until you do.
+- **What it may share** is asked on the iPhone, with switches beside the computer in Settings › Bluetooth.
+- **With the app too,** both are one tile on the computer. Connect full adds files, photos and its screen.
+
+</details>
+
+<a name="iphone-app"></a>
+
+## 📱 The app
+
+<p align="center">
+  <img src=".github/assets/v35-iphone.jpg" alt="The iPhone app: Home, Media, Remote, Clipboard and Share screen" width="100%">
+</p>
+
+A native app for iPhone and iPad. Use the computer's screen from the sofa, or as a second display on an iPad with the Apple Pencil. Your
+photos, files and clipboard are on both.
+
+<details>
+<summary><b>Everything in the app</b> <sub>screens, files, camera, remote, Shortcuts</sub></summary>
+
+**Screens**
+
+- **The computer's screen on the iPhone or iPad,** mirrored or as a second display, with touch, a touchpad mode and the Apple Pencil as a pen, with pressure, tilt and eraser.
+- **Share Screen:** the whole iPhone screen in a window on the computer.
+
+**Files and photos**
+
+- **Files both ways,** *Send to Computer* in the share sheet, and the computer's folder in Files.
+- **[Flick](#flick)** photos and files onto the computer.
+- **Photos on the computer:** the iPhone's photos and videos, newest first.
+
+**Sound, camera and remote**
+
+- The computer's sound on the iPhone, and the iPhone's camera and microphone on the computer.
+- **Remote:** touchpad, keyboard, gamepad and voice typing. **Media:** the computer's Now Playing on the Lock Screen.
+
+**The rest**
+
+- **Clipboard** both ways, and the computer's notifications.
+- **Shortcuts and Back Tap:** send the clipboard or files, show the computer's screen, lock it, play or pause.
+- **Wi-Fi, USB cable or Bluetooth.** Off screen the session moves onto Bluetooth, and back to Wi-Fi when you open TwinDesk.
+- **A tab bar on iPhone** (Liquid Glass on iOS 26), **a sidebar on iPad** with two columns, drag and drop and keyboard shortcuts.
+
+<p align="center">
+  <img src=".github/assets/v35-ipad.jpg" alt="The iPad app: Home in dark and light, and Receive screen" width="100%">
+  <br><br><img src=".github/assets/v35-iphone-light-dark.jpg" alt="The iPhone app’s Remote and Notifications in light and dark" width="100%">
+</p>
+
+</details>
+
+<a name="altstore"></a>
+
+### Install the app
+
+TwinDesk isn't on the App Store yet (that's what [sponsoring](SPONSOR.md) pays for), so you install
+the IPA with your own Apple ID:
+
+<p>
+  <a href="https://intradeus.github.io/http-protocol-redirector?r=altstore://source?url=https://raw.githubusercontent.com/InukaAsith/TwinDesk/main/altstore.json"><img src=".github/assets/buttons/get-altstore.png" width="240" alt="Add to AltStore"></a><br>
+  <a href="https://intradeus.github.io/http-protocol-redirector?r=sidestore://source?url=https://raw.githubusercontent.com/InukaAsith/TwinDesk/main/altstore.json"><img src="https://img.shields.io/badge/Add_to-SideStore-8e5cf6?style=for-the-badge&logo=apple&logoColor=white" alt="Add to SideStore"></a>
+  <a href="https://github.com/InukaAsith/TwinDesk/releases/download/v3.5.1/TwinDesk.ipa"><img src="https://img.shields.io/badge/Download-.ipa-555555?style=for-the-badge" alt="Download the IPA"></a>
+</p>
+
+<details>
+<summary><b>Step by step</b> <sub>AltStore, SideStore, or let the computer install it</sub></summary>
+
+1. Install [AltStore](https://altstore.io) or [SideStore](https://sidestore.io) on the iPhone.
+2. Tap **Add to AltStore** (or SideStore) above on the iPhone, or add this source by hand:<br>
+   `https://raw.githubusercontent.com/InukaAsith/TwinDesk/main/altstore.json`
+3. Install TwinDesk from the source. It updates from there when a new version is out.
+
+With a free Apple ID, apps installed this way have to be refreshed every 7 days; AltStore and
+SideStore do it for you in the background. Needs iOS or iPadOS 16 or later.
+
+**Or let the computer do it** (opt in): the **TwinDesk iPhone** page on Mac, Windows or
+Linux signs the app with your own free Apple ID, installs it over the cable or Wi-Fi and refreshes it
+before it expires. Updates install the same way.
+
+</details>
 
 <a name="twindesk-web"></a>
 
@@ -433,8 +586,11 @@ what it may use before you install it. Every plugin is open source and read befo
   <img src=".github/assets/v36-web.jpg" alt="TwinDesk Web in a browser: Home with the computer, its volume, music, clipboard and notifications, and Flick" width="100%">
 </p>
 
-Every TwinDesk computer can serve the iPhone app's little sibling straight to a browser. It works
-on an iPhone, an iPad, a Chromebook, a friend's laptop, anything with a modern browser.
+Turn on **TwinDesk Web** on the computer, type **`twindesk.local`** in any browser on the same Wi-Fi, and enter the code once. It works on
+an iPhone, an iPad, a Chromebook or a friend's laptop.
+
+<details>
+<summary><b>Connect it, step by step</b> <sub>four steps, once</sub></summary>
 
 1. **On the computer,** open TwinDesk › **TwinDesk Web** and switch it on. A pairing code and a QR
    code appear. (Mac, Windows and Linux, in one-to-one and Multi-device mode.)
@@ -446,7 +602,10 @@ on an iPhone, an iPad, a Chromebook, a friend's laptop, anything with a modern b
    connects by itself, and the computer's notifications arrive as real alerts through Web Push, sent
    by your own computer with no server in between.
 
-What you get in the browser:
+</details>
+
+<details>
+<summary><b>Everything in the browser</b> <sub>Home, screens, files, remote, camera</sub></summary>
 
 - **Home:** the computer with its battery, quick actions and volume, your shortcuts, what plays, the clipboard and
   notifications, on cards you arrange.
@@ -460,76 +619,23 @@ What you get in the browser:
 - **Send screen** through the computer's AirPlay receiver, and **Shortcuts** actions.
 - Several computers on the network? The pairing page lists them all to pick from.
 
-<a name="iphone-app"></a>
+</details>
 
-## 📱 The TwinDesk app for iPhone and iPad
+<details>
+<summary><b>TwinDesk Web or the app?</b> <sub>side by side</sub></summary>
 
-<p align="center">
-  <img src=".github/assets/v35-iphone.jpg" alt="The iPhone app: Home, Media, Remote, Clipboard and Share screen" width="100%">
-  <br><br><img src=".github/assets/v35-ipad.jpg" alt="The iPad app: Home in dark and light, and Receive screen" width="100%">
-</p>
+| | 🌐 **TwinDesk Web** | 📱 **The app** |
+|---|---|---|
+| **Install** | Nothing. Safari, then *Add to Home Screen* if you like | AltStore, SideStore or any signing tool, with your Apple ID |
+| **Best for** | Trying TwinDesk in ten seconds, a borrowed iPad, any laptop or tablet | Everyday use: background link, USB, Bluetooth, Share Screen |
+| **Connects over** | Same Wi-Fi | Wi-Fi, USB cable (to a Mac), Bluetooth |
+| **The computer's screen** | ✅ mirror or extend, touch, Apple Pencil | ✅ mirror or extend, touch, Apple Pencil |
+| **Files, clipboard, notifications, remote, camera, microphone** | ✅ | ✅ |
+| **Deck, the computer's apps, plugins' pages** | ✅ | ✅ |
+| **The iPhone's own screen on the computer** | through AirPlay | ✅ Share Screen, or AirPlay |
+| **Photos on the computer, Shortcuts, Back Tap, Lock Screen media** | Shortcuts | ✅ |
 
-A native SwiftUI app with every page of the Android app. On the computer, an iPhone is a phone like
-any other.
-
-- **The computer's screen on the iPhone or iPad,** mirrored or as a second display, with touch, a
-  touchpad mode and the **Apple Pencil as a pen**, pressure, tilt and eraser included.
-- **Share Screen:** the whole iPhone screen in a window on the computer, every app, like presenting
-  in a video call.
-- **Files both ways,** *Send to Computer* in the share sheet, and the computer's folder in Files.
-- **Photos on the computer:** its Photos page shows the iPhone's photos and videos, newest first.
-- **Clipboard** both ways, the computer's **notifications**, its **sound** on the iPhone, the
-  iPhone's **camera** and **microphone** on the computer.
-- **Remote** (touchpad and keyboard, gamepad, voice typing) and **Media** with the computer's
-  Now Playing on the Lock Screen.
-- **Wi-Fi, USB cable or Bluetooth.** Off screen the session moves onto Bluetooth, and back to Wi-Fi
-  when you open TwinDesk.
-- **Shortcuts and Back Tap:** send the clipboard, send files, show the computer's screen, lock it,
-  play or pause.
-- **iPhone gets a tab bar** (Liquid Glass on iOS 26), **iPad gets a sidebar** with two columns, drag
-  and drop and keyboard shortcuts.
-
-<p align="center">
-  <img src=".github/assets/v35-iphone-light-dark.jpg" alt="The iPhone app’s Remote and Notifications in light and dark" width="100%">
-</p>
-
-<a name="iphone-bluetooth"></a>
-
-### Calls, messages and notifications over Bluetooth
-
-<p align="center">
-  <img src=".github/assets/v36-iphone.jpg" alt="An iPhone's Home, Calls and Messages pages on a Windows PC" width="100%">
-</p>
-
-Pair the iPhone with your computer over Bluetooth, and its **notifications, incoming calls, music and battery** are there even
-while the TwinDesk app isn't open. On Windows and Linux it gets **Calls and Messages** pages: answer or decline, see past
-calls and contacts, and read and answer its texts, which the iPhone sends itself. It's off until you turn it on; Connection has a guide
-that pairs it.
-
-<a name="altstore"></a>
-
-### Install it
-
-TwinDesk isn't on the App Store yet (that's what [sponsoring](SPONSOR.md) pays for), so you install
-the IPA with your own Apple ID:
-
-<p>
-  <a href="https://intradeus.github.io/http-protocol-redirector?r=altstore://source?url=https://raw.githubusercontent.com/InukaAsith/TwinDesk/main/altstore.json"><img src=".github/assets/buttons/get-altstore.png" width="240" alt="Add to AltStore"></a><br>
-  <a href="https://intradeus.github.io/http-protocol-redirector?r=sidestore://source?url=https://raw.githubusercontent.com/InukaAsith/TwinDesk/main/altstore.json"><img src="https://img.shields.io/badge/Add_to-SideStore-8e5cf6?style=for-the-badge&logo=apple&logoColor=white" alt="Add to SideStore"></a>
-  <a href="https://github.com/InukaAsith/TwinDesk/releases/download/v3.5.1/TwinDesk.ipa"><img src="https://img.shields.io/badge/Download-.ipa-555555?style=for-the-badge" alt="Download the IPA"></a>
-</p>
-
-1. Install [AltStore](https://altstore.io) or [SideStore](https://sidestore.io) on the iPhone.
-2. Tap **Add to AltStore** (or SideStore) above on the iPhone, or add this source by hand:<br>
-   `https://raw.githubusercontent.com/InukaAsith/TwinDesk/main/altstore.json`
-3. Install TwinDesk from the source. It updates from there when a new version is out.
-
-With a free Apple ID, apps installed this way have to be refreshed every 7 days; AltStore and
-SideStore do it for you in the background. Needs iOS or iPadOS 16 or later.
-
-**Or let the computer do it** (opt in): the **TwinDesk iPhone** page on Mac, Windows or
-Linux signs the app with your own free Apple ID, installs it over the cable or Wi-Fi and refreshes it
-before it expires. Updates install the same way.
+</details>
 
 ---
 
@@ -557,6 +663,9 @@ Trackpad gestures (Spaces swipes, pinch to zoom, show desktop) carry over. Each 
 trackpad takes its pointer back, shake the mouse to find the pointer, and a double-tap of the hotkey
 brings everything home.
 
+<details>
+<summary><b>More about the mouse and keyboard</b> <sub>the layout, Cursor lock, crossing with a key, touchpads</sub></summary>
+
 - **Where the other computer is:** drag the screens on the Mouse page to match your desk.
 - **Cursor lock** keeps the pointer on the computer it's on: **Scroll Lock** (F14 on a Mac), the
   Mouse page, or the tray and menu bar.
@@ -567,6 +676,8 @@ brings everything home.
 - **Linux touchpads** drive the other device with taps, two-finger scrolling and pinch.
 - **Over Bluetooth on busy Wi-Fi** (off by default): the pointer and keys ride Bluetooth
   while screens, files and the clipboard stay on Wi-Fi.
+
+</details>
 
 <a name="move-windows"></a>
 
@@ -591,12 +702,17 @@ your own.
 Extend your Mac onto a PC or another Mac with a **real virtual display**, or mirror it. Or bring the
 other computer's screen into a window and control it from there.
 
+<details>
+<summary><b>Quality, pens and sizes</b> <sub>4K, frame rates, Apple Pencil, Linux</sub></summary>
+
 - **Low-latency H.264 or H.265,** hardware encoding with a fallback, up to **4K**.
 - **Fastest, Smooth or Steady** playback, a frame-rate cap, and optional frame generation.
 - **Pens**: a stylus, a drawing tablet or an Apple Pencil over Sidecar draws on the other
   computer with pressure, tilt and eraser. Real multitouch on Windows.
 - **Any size on Windows**: Extend with a custom width and height, 320 to 7680.
 - **Linux:** Extend on GNOME and X11, and a guide for KDE Plasma on Wayland.
+
+</details>
 
 <p align="center">
   <img src=".github/assets/v35-screen-window.jpg" alt="The Receive screen page in dark and light, with playback and toolbar choices as pictures" width="100%">
@@ -612,9 +728,14 @@ into the app in front. Send from the macOS Share menu or Explorer's *Send to*, o
 that shows up as a network drive on the other side. Big and small, files move on [fx2](#speed).
 Need a shell? `ssh twindesk` opens one on the other computer, no passwords needed.
 
+<details>
+<summary><b>More ways to move files</b> <sub>File Shelf, transfers, QR code</sub></summary>
+
 - **File Shelf:** shake a file while dragging it, and a shelf opens under the pointer to keep files on their way somewhere.
 - **Transfers go on:** a large file that was cut off continues from what had arrived. One list pauses, retries and reorders them.
 - **Share by QR code:** files, a folder or a text to any phone or computer on your network, without TwinDesk on it.
+
+</details>
 
 <a name="drive"></a>
 
@@ -652,6 +773,9 @@ DualShock 4 controller.
 
 ## 🧭 Every page on a computer
 
+<details>
+<summary><b>See every page</b> <sub>what each one is for</sub></summary>
+
 | Page | What it's for |
 |---|---|
 | **Home** | Cards you arrange, for what is connected, away or not there yet |
@@ -674,6 +798,8 @@ DualShock 4 controller.
 Every page but General, About, Connection, Overview and Plugins can be switched off in **General › Plugins & Modules**,
 and **search** (<kbd>⌘K</kbd>, <kbd>Ctrl+K</kbd>) finds any setting by what it does, and runs TwinDesk's commands.
 
+</details>
+
 <a name="mesh"></a>
 
 ## 🕸 TwinDesk Mesh: every device at once
@@ -688,6 +814,10 @@ each talking straight to the others with no hub in between.
 - **One mouse, every screen.** Line your devices up on the map once, and the pointer goes from the PC to the Mac to the Linux laptop to the phone.
 - **One clipboard.** Copy on any of them, paste on any other. The newest copy wins.
 - **One notification pool.** Your phone buzzes, and every computer shows it.
+
+<details>
+<summary><b>More in Mesh</b> <sub>one map, every screen, managers, shortcuts</sub></summary>
+
 - **One map for every monitor**: drag every device's monitors into place, and the
   pointer crosses only where they touch, even through an offline device to the next one.
 - **Pair once, join all.** A new device paired with one computer meets the rest by itself.
@@ -700,6 +830,8 @@ each talking straight to the others with no hub in between.
   down the others, each only once it has accepted on its own screen.
 - **Pages follow the device**: pick a TV or a browser, and the pages it can't use stay
   one click away under the computer that can.
+
+</details>
 
 <details>
 <summary><b>What's in Mesh, and how it differs</b></summary>
@@ -753,6 +885,9 @@ AirPlay receivers too.** Open Control Center on an iPhone or iPad, tap **Screen 
 PC is in the list, right next to the Apple TV. Pick it, and the whole iPhone screen appears on the
 computer, **with its sound**. A Mac mirrors to it the same way.
 
+<details>
+<summary><b>More about AirPlay</b> <sub>what it mirrors, and a folder for the Files app</sub></summary>
+
 - **No app on the iPhone.** It's the AirPlay already built into iOS, iPadOS and macOS.
 - **Screen and sound,** for presenting, demos, a game on the big screen, or a video from any app.
 - **Video or music only:** tap AirPlay in Photos, Safari, Music or YouTube and pick the computer.
@@ -762,6 +897,8 @@ computer, **with its sound**. A Mac mirrors to it the same way.
 
 **Plus SMB for the Files app.** The same page shares a folder on the computer that an iPhone or iPad
 adds in **Files › ⋯ › Connect to Server**, so the computer's files sit right next to iCloud Drive.
+
+</details>
 
 ---
 
@@ -797,6 +934,32 @@ Bluetooth**. Archive, mark as read or delete a conversation on the phone, or wri
 <p align="center">
   <img src=".github/assets/v35-phone.jpg" alt="The Calls, Messages, Mirroring and Phone apps pages for the connected phone" width="100%">
 </p>
+
+<a name="phone-unlock"></a>
+
+## 🔓 Unlock your phone from the computer
+
+<p align="center">
+  <img src=".github/assets/v36-unlock.jpg" alt="The phone's window on the computer: locked with an Unlock button, then asking for Windows Hello" width="100%">
+</p>
+
+Leave the phone where it is. A PC's **Windows Hello** or a Mac's **Touch ID** opens its lock screen, from its window or as the pointer reaches it.
+
+<details>
+<summary><b>Set it up, and how it stays safe</b> <sub>off by default</sub></summary>
+
+1. **On the computer:** Mirroring › Unlock › **Unlock with a fingerprint**.
+2. **On the phone:** General › Unlock › **Unlock with a computer's fingerprint**, then **Add** next to the computer.
+3. Type the PIN or password, or draw the pattern, and confirm on the computer. Both show the same code.
+
+- Your PIN stays on the phone, encrypted so that it opens only with the computer's fingerprint. It's never sent.
+- It also opens the app lock some makers add.
+- It needs the full Android app and its Accessibility service. After the phone restarts, unlock it by hand once.
+- On Linux, Unlock asks for the PIN.
+
+[How it works](docs/phone-unlock.md)
+
+</details>
 
 ## 📲 Phone apps in windows
 
@@ -835,9 +998,14 @@ and accent in the phone's own layout comes out right.
 
 ## 🎮 Remote, Deck and gamepad
 
+Your phone is a touchpad, a keyboard, a presenter and a game controller for the computer.
+
 <p align="center">
   <img src=".github/assets/v23-remote.jpg" alt="The phone's Remote: a touchpad with a row of keys, and the gamepad laid out like an Xbox controller" width="100%">
 </p>
+
+<details>
+<summary><b>Everything on the Remote</b> <sub>touchpad, air mouse, gamepads</sub></summary>
 
 - **Touchpad and keyboard** for the couch, with the keys a phone keyboard lacks. A three-finger tap
   is a middle click.
@@ -847,6 +1015,8 @@ and accent in the phone's own layout comes out right.
 - **Gamepad,** laid out like an Xbox controller. Its buttons press the keys you choose, or turn on
   **Real gamepad** and the computer sees an actual controller (Windows and Linux).
 - **A Bluetooth gamepad for any computer**, the Mac included, with no TwinDesk and no driver there.
+
+</details>
 
 <a name="deck"></a>
 
@@ -867,6 +1037,11 @@ to show what's on your screen. Use touch as the mouse, or switch on touchpad mod
 
 ## 📤 Files, clipboard, notifications, media and sound
 
+Copy on one and paste on the other, send a file from any share menu, and answer notifications from the computer.
+
+<details>
+<summary><b>See what goes each way</b> <sub>files, clipboard, notifications, media, sound, internet</sub></summary>
+
 - **Files.** *Send to computer* or *Copy to computer* from any Android app's share menu; from the
   computer, the Share menu, *Send to*, a drag across the screen edge or <kbd>⌃⌥C</kbd> / <kbd>Ctrl+Alt+C</kbd>.
 - **Clipboard.** Text and pictures both ways, the phone's screenshots included.
@@ -877,11 +1052,15 @@ to show what's on your screen. Use touch as the mouse, or switch on touchpad mod
   computer's Now Playing on the phone.
 - **Sound.** The phone's sound on the computer, or the computer's on the phone.
 - **Internet.** The phone's connection for this computer.
-- **Unlock the phone** from the computer with Touch ID or Windows Hello. Off by default. [How it works](docs/phone-unlock.md)
 - **Which Mac display**: pick the monitor an Android phone mirrors, from the Screen page
   or the viewer's toolbar.
 
+</details>
+
 ## 🧭 Every page for a phone
+
+<details>
+<summary><b>See every page</b> <sub>on the computer and on the phone</sub></summary>
 
 | On the computer | On the phone |
 |---|---|
@@ -895,6 +1074,8 @@ to show what's on your screen. Use touch as the mouse, or switch on touchpad mod
 <p align="center">
   <img src=".github/assets/v35-android.jpg" alt="The Android app: Home, Screen, Files and Activity" width="100%">
 </p>
+
+</details>
 
 <a name="phone-to-phone"></a>
 
@@ -1071,7 +1252,7 @@ them.
 
 ✅ yes · ◐ partly · ✗ no · — doesn't apply
 
-<details open>
+<details>
 <summary><b>What each app can do</b></summary>
 
 | | Mac | Windows | Linux | Android | iPhone and iPad | TwinDesk Web |
@@ -1137,7 +1318,7 @@ November 2026. If something here is out of date or wrong, please
 
 ✅ yes · ◐ partly · ✗ no · — not confirmed
 
-<details open>
+<details>
 <summary><b>Computer to computer</b></summary>
 
 | | **TwinDesk** | Synergy 3 | Deskflow | ShareMouse | Mouse without Borders | Universal Control |
@@ -1167,7 +1348,7 @@ November 2026. If something here is out of date or wrong, please
 
 </details>
 
-<details open>
+<details>
 <summary><b>Phone to computer</b></summary>
 
 | | **TwinDesk** | Phone Link | KDE Connect | Apple Continuity | scrcpy | LocalSend |
