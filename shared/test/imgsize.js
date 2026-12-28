@@ -67,4 +67,16 @@ assert.strictEqual(decoded, 0);
 assert.strictEqual(Img.fromDataURL(ni, 'data:image/png;base64,' + png(64, 64).toString('base64'), Img.PIXELS.ICON).isEmpty(), false);
 assert.strictEqual(decoded, 1);
 
+// A JPEG's frame header can sit past several full-size APP segments (an ICC profile or XMP
+// extension is split across them, each at most 64 KB): as a data: URL its size is still read,
+// and a bomb behind the same segments is still refused before decoding.
+const app = () => { const b = Buffer.alloc(2 + 65535); b[0] = 0xff; b[1] = 0xe2; b.writeUInt16BE(65535, 2); return b; };
+const frame = (w, h) => { const b = Buffer.alloc(19); b[0] = 0xff; b[1] = 0xc0; b.writeUInt16BE(17, 2); b[4] = 8; b.writeUInt16BE(h, 5); b.writeUInt16BE(w, 7); return b; };
+const lateJpeg = (w, h) => Buffer.concat([Buffer.from([0xff, 0xd8]), app(), app(), app(), app(), frame(w, h)]);
+assert.deepStrictEqual(Img.size(lateJpeg(4000, 3000)), { w: 4000, h: 3000 });
+assert.strictEqual(Img.fromDataURL(ni, 'data:image/jpeg;base64,' + lateJpeg(4000, 3000).toString('base64'), Img.PIXELS.PHOTO).isEmpty(), false, 'a JPEG size past large APP segments is read');
+assert.strictEqual(decoded, 2);
+assert.strictEqual(Img.fromDataURL(ni, 'data:image/jpeg;base64,' + lateJpeg(50000, 50000).toString('base64'), Img.PIXELS.PHOTO).isEmpty(), true, 'a bomb past large APP segments is refused');
+assert.strictEqual(decoded, 2);
+
 console.log('imgsize: ok');
