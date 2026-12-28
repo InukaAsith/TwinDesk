@@ -193,6 +193,23 @@ function fixture(count, opts = {}) {
     assert.strictEqual(countOf(s.file), 5);
   }
 
+  { // Names differing only in case: a file each.
+    const f = fixture(3);
+    await f.b.run();
+    f.phone.current = { ...f.phone.current, deviceId: 'other', name: 'pixel' };
+    await f.b.run();
+    assert.deepStrictEqual(f.files(), ['Pixel contacts.vcf', 'pixel contacts 2.vcf']);
+  }
+
+  { // With an accent and without are two names on every system: a file each, no number.
+    const f = fixture(3);
+    f.phone.current = { ...f.phone.current, deviceId: 'accented', name: 'José' };
+    await f.b.run();
+    f.phone.current = { ...f.phone.current, deviceId: 'plain', name: 'Jose' };
+    await f.b.run();
+    assert.deepStrictEqual(f.files(), ['Jose contacts.vcf', 'José contacts.vcf']);
+  }
+
   { // Through phonehub.js: not loaded until asked for, or once a day is on; an older phone says null.
     const dir = path.join(root, 'hub');
     fs.mkdirSync(dir);
