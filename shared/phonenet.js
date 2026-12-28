@@ -37,7 +37,9 @@ const PORTS = [31480, 31481, 31482, 0]; // this computer's proxy: the same one e
 const CONNECT_MS = 12_000;
 const STATES = ['off', 'on', 'error'];
 // Local addresses stay direct: Windows' Internet settings take wildcards, GNOME's CIDR ranges.
-const BYPASS = ['localhost', '127.0.0.1', '::1', '*.local', '10.*', '192.168.*', '172.16.*', '169.254.*'];
+// 172.16.0.0/12 is sixteen second octets (a phone hotspot is 172.20.10.x), so Windows gets them all.
+const BYPASS = ['localhost', '127.0.0.1', '::1', '*.local', '10.*', '192.168.*',
+  ...Array.from({ length: 16 }, (_, i) => `172.${16 + i}.*`), '169.254.*'];
 const BYPASS_GNOME = ['localhost', '127.0.0.0/8', '::1', '*.local', '10.0.0.0/8', '192.168.0.0/16', '172.16.0.0/12', '169.254.0.0/16'];
 const str = (v, n = 200) => (typeof v === 'string' ? v.slice(0, n) : '');
 const mac = (key, s) => crypto.createHmac('sha256', key).update(s).digest('hex');

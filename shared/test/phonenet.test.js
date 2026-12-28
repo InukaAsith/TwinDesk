@@ -16,7 +16,7 @@ const crypto = require('crypto');
 const { EventEmitter } = require('events');
 const { test } = require('node:test');
 
-const { PhoneNet, mac } = require('../phonenet.js');
+const { PhoneNet, mac, systemProxy } = require('../phonenet.js');
 
 const tick = (ms = 20) => new Promise((r) => setTimeout(r, ms));
 
@@ -183,4 +183,17 @@ test('the phone over Bluetooth or a phone that can’t: nothing asked', async ()
   say({ can: true, state: 'off' });
   assert.strictEqual(sent.length, 0);
   assert.strictEqual(pn.view.state, 'error');
+});
+
+test('Windows bypass keeps the whole 172.16.0.0/12 local, as GNOME’s CIDR does', async () => {
+  let bypass = '';
+  const winHelper = async (m) => {
+    if (m.cmd === 'sysProxyGet') return { proxy: { enable: false, server: '', bypass: '', pac: '' } };
+    bypass = m.bypass;
+    return {};
+  };
+  await systemProxy({ platform: 'win32', winHelper }).set(31480);
+  const list = bypass.split(';');
+  for (let i = 16; i <= 31; i++) assert.ok(list.includes(`172.${i}.*`), `172.${i}.* stays direct (a hotspot is 172.20.10.x)`);
+  assert.ok(!list.includes('172.15.*') && !list.includes('172.32.*'), 'outside the private range still goes through the phone');
 });
