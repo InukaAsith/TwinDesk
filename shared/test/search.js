@@ -22,6 +22,12 @@ for (const os of ['windows', 'linux']) {
   assert.strictEqual(first('proximity lock', os), 'Lock this computer when the phone disconnects');
   assert.ok(!S.forApp(os).some((e) => e.t === 'Lock Mac when the phone disconnects'));
 }
+// Linux has no fingerprint signer for unlocking the phone (docs/phone-unlock.md), so its search
+// must not offer that entry: the window asks the index for Linux's entries, not Windows'.
+assert.ok(!S.forApp('linux').some((e) => e.t === 'Unlock with a fingerprint'));
+assert.ok(S.forApp('windows').some((e) => e.t === 'Unlock with a fingerprint'));
+assert.ok(/const app = mac \? 'mac' : \/\^Win\/\.test\(navigator\.platform\) \? 'windows' : 'linux';/
+  .test(fs.readFileSync(path.join(ROOT, 'shared/ui-search.js'), 'utf8')), 'ui-search: Linux is not Windows');
 assert.strictEqual(first('send file'), 'Send files');
 assert.strictEqual(first('mous'), 'One mouse and keyboard for both computers');
 assert.strictEqual(first('reorder tabs', 'ios'), 'Arrange the pages');
