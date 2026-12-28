@@ -11,6 +11,7 @@ const path = require('path');
 const { BrowserWindow, ipcMain, session, desktopCapturer, webContents, systemPreferences } = require('electron');
 const { EventEmitter } = require('events');
 const P = require('../../shared/protocol.js');
+const { exactOf } = require('../../shared/viewer-size.js');
 const ScreenCodec = require('../../shared/screencodec.js');
 const { loopback } = require('../audiohub.js');
 
@@ -85,6 +86,14 @@ class Stream extends EventEmitter {
       if (c && P.isPhoneOs(c.os) && on && msg.width > 0 && msg.height > 0) {
         this.phoneSize = { width: msg.width | 0, height: msg.height | 0 };
         this.displays.setOverride(this.phoneSize);
+      } else if (c && !P.isPhoneOs(c.os) && on) {
+        // A computer's viewer in full screen: Extend takes its monitor's size, and its own again after.
+        const full = exactOf(msg.full);
+        if (JSON.stringify(full) !== JSON.stringify(this.viewerFull || null)) {
+          this.viewerFull = full;
+          console.log(`[stream] viewer full screen: ${full ? `${full.width}x${full.height}` : 'off'}`);
+          this.displays.setOverride(full);
+        }
       }
       this.waitingPolicy = false;
       clearTimeout(this.policyTimer);
@@ -96,6 +105,7 @@ class Stream extends EventEmitter {
     server.on('closed', () => {
       if (!server.current || !P.isPhoneOs(server.current.os)) {
         this.phoneSize = null;
+        this.viewerFull = null;
         this.displays.setOverride(null);
       }
       if (!server.current) this._stopWindow('nothing connected');
