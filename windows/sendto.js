@@ -46,6 +46,16 @@ class SendTo {
       .map((p) => ({ id: String(p.id || '').replace(/[^A-Za-z0-9._-]/g, ''), name: String(p.name || '').replace(/[<>:"/\\|?*\x00-\x1f]/g, '_').replace(/[. ]+$/, '').slice(0, 80) }))
       .filter((p) => p.name);
     list.push({ id: QR, name: QR_NAME, qr: true });
+    // One shortcut file per device: two computers can share a name (or one can be named like the
+    // QR entry), and Windows file names don't care about case, so a name already taken gets a
+    // number — else the later shortcut overwrites the earlier and sends to the wrong device.
+    const taken = new Set();
+    for (const p of list) {
+      let name = p.name;
+      for (let n = 2; taken.has(name.toLowerCase()); n++) name = p.name + ' (' + n + ')';
+      p.name = name;
+      taken.add(name.toLowerCase());
+    }
     if (this.shown && !this.shown()) list.length = 0; // switched off: ours go
     const key = list.map((p) => p.id + '=' + p.name).join('|');
     if (key === this.key) return;
