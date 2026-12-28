@@ -85,15 +85,24 @@ ${iconKey}
   return exe;
 }
 
-// The bundles the Dock keeps (persistent-apps), as paths.
+// A bundle's file URL for the Dock: each part escaped on its own, so a name with # or ? (C# Tools)
+// stays in the path instead of starting the URL's fragment or query (encodeURI leaves both).
+const fileUrl = (dir) => `file://${dir.split('/').map(encodeURIComponent).join('/')}/`;
+
+// The bundles the Dock keeps (persistent-apps), as paths. defaults prints the URL percent-escaped
+// (%23 for #, %3F for ?) and escapes quotes and backslashes in its quoted strings, so undo both:
+// decodeURI alone left %23 in the path, the kept bundle never matched, and sweep() deleted it.
+function dockPaths(out) {
+  const set = new Set();
+  for (const m of String(out || '').matchAll(/"?_CFURLString"?\s*=\s*"((?:\\.|[^"\\])*)"/g)) {
+    const url = m[1].replace(/\\(.)/g, '$1').replace(/^file:\/\/(?:localhost)?/, '');
+    try { set.add(decodeURIComponent(url).replace(/\/$/, '')); } catch { set.add(url.replace(/\/$/, '')); }
+  }
+  return set;
+}
+
 function dockKept() {
-  return new Promise((resolve) => execFile('/usr/bin/defaults', ['read', 'com.apple.dock', 'persistent-apps'], (err, out) => {
-    const set = new Set();
-    for (const m of String(out || '').matchAll(/"?_CFURLString"?\s*=\s*"([^"]+)"/g)) {
-      try { set.add(decodeURI(m[1].replace(/^file:\/\//, '')).replace(/\/$/, '')); } catch {}
-    }
-    resolve(set);
-  }));
+  return new Promise((resolve) => execFile('/usr/bin/defaults', ['read', 'com.apple.dock', 'persistent-apps'], (err, out) => resolve(dockPaths(out))));
 }
 
 // A temporary bundle goes once nothing runs it and the Dock doesn't keep it.
@@ -181,11 +190,11 @@ async function addToDock(appInfo) {
   const exe = await bundle(appInfo, true);
   if (!exe) return false;
   const dir = exe.replace(/\/Contents\/MacOS\/dockstub$/, '');
-  const url = `file://${encodeURI(dir)}/`;
+  const url = fileUrl(dir);
   const tile = `<dict><key>tile-data</key><dict><key>file-data</key><dict><key>_CFURLString</key><string>${xml(url)}</string><key>_CFURLStringType</key><integer>15</integer></dict></dict></dict>`;
   const ok = await run('/usr/bin/defaults', ['write', 'com.apple.dock', 'persistent-apps', '-array-add', tile]);
   if (ok) await run('/usr/bin/killall', ['Dock']);
   return ok;
 }
 
-module.exports = { DockStub, bundle, addToDock, sweep, APPS_DIR, TEMP_DIR };
+module.exports = { DockStub, bundle, addToDock, sweep, APPS_DIR, TEMP_DIR, fileUrl, dockPaths };
