@@ -104,6 +104,7 @@ function mk(audio) {
   assert.strictEqual(l.unread, 0);
   assert.strictEqual(when('20260102T030405', Date.now()), new Date(2026, 0, 2, 3, 4, 5).getTime());
   assert.strictEqual(when('', 42), 42);
+  assert.strictEqual(when('20261340T999999', 42), 42, 'not a real time: now, not a rolled-over day');
 }
 { // a microphone picked: TwinDesk carries the sound; it failing gives the iPhone its call back
   const t = mk(true);

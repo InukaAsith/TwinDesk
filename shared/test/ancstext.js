@@ -16,6 +16,7 @@ assert.ok(bmessage('me@example.com', 'x').includes('EMAIL:7:me@example.com\r\n')
 
 const at = new Date(2026, 11, 27, 10, 0, 0).getTime();
 assert.deepStrictEqual([time('20261227T100000'), time('20261227T100000Z'), time('20261227T100000+0530'), time('x')], [at, Date.UTC(2026, 11, 27, 10), Date.UTC(2026, 11, 27, 4, 30), 0]);
+for (const bad of ['20261340T999999Z', '20260230T100000', '20261227T100000+1560']) assert.strictEqual(time(bad), 0, bad);
 const it = (who, from, text, t = '20261227T100005') => ({ who, from, text, at: t });
 const last = { text: 'On my way', at };
 assert.strictEqual(sender([it('Amma', '0771234567', 'On  my way'), it('Amma', '+94771234567', 'On my way'), it('Sam', '0711111111', 'On my way')], 'Amma', last), '+94771234567', 'one person, written two ways');
