@@ -6,5 +6,5 @@ NSCameraUsageDescription = "استخدم هذه الكاميرا على الكم
 NSMicrophoneUsageDescription = "أرسل صوت هذا الميكروفون إلى الكمبيوتر، ما دمت تسمح بذلك.";
 NSBluetoothAlwaysUsageDescription = "يُبقي TwinDesk اتصال Bluetooth بالكمبيوتر، لتصلك إشعاراته في الخلفية وتستمر الجلسة بعيدًا عن Wi-Fi.";
 NSLocationAlwaysAndWhenInUseUsageDescription = "يستخدم TwinDesk موقعك التقريبي (دون GPS) فقط ليبقى متصلًا بالكمبيوتر عندما لا يكون على الشاشة. ولا يحفظ موقعك ولا يرسله أبدًا.";
-NSPhotoLibraryAddUsageDescription = "لحفظ لقطات شاشة الكمبيوتر.";
+NSPhotoLibraryAddUsageDescription = "لحفظ الصور ومقاطع الفيديو التي تستلمها ولقطات شاشة الكمبيوتر.";
 NSFaceIDUsageDescription = "أكّد هويتك قبل إعادة تشغيل كمبيوتر في شبكتك المترابطة أو إيقاف تشغيله أو فتح قفله، أو قبل الرد على طلب إقران.";

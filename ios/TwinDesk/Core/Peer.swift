@@ -469,6 +469,7 @@ final class Peer: NSObject, LinkEvents, PeerServerHandler {
                     self.inFiles.removeValue(forKey: id)
                     self.moved(bid, size)
                     self.send(msg("f.done", ["id": id, "ok": true]))
+                    PhotosIn.take(url, self.core.store)
                     self.finished(bid, true)
                 } else {
                     self.send(msg("f.cancel", ["id": id]))
@@ -484,6 +485,7 @@ final class Peer: NSObject, LinkEvents, PeerServerHandler {
         guard inFiles[f.id] === f else { return }
         inFiles.removeValue(forKey: f.id)
         send(msg("f.done", ["id": f.id, "ok": true]))
+        PhotosIn.take(f.url, core.store)
         finished(f.batch, true)
     }
 

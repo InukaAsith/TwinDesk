@@ -20,6 +20,8 @@ Everyone who sent code, reported a problem or tested is thanked under their vers
 - **Every Flick animation has an opening of its own in the edge** (Flick plugin 1.2.0), half on each screen: a ringed portal with planets for the
   UFO and the rocket, a whirlpool for the wave, a turning storm with lightning, a swell of water for the bubble, ice for the comet, and clouds
   that part for the paper plane. The file comes out of it, and it breaks up behind.
+- **iPhone and iPad: pictures and videos you receive are saved to Photos,** from the computer or another phone. On by default; the switch is in File
+  Sharing and in Flick's settings. They stay in Received too.
 - **iPhone Duo:** open, TwinDesk fills the inner screen, with the sidebar beside the page; closed, it's the phone's tab bar, on the same page.
 - **Galaxy Z Fold and other folding phones:** half open like a laptop, the computer's screen stays on the upper half, and the Remote and the Deck
   on the lower one. Half open like a book, the sidebar and the page have a half each.

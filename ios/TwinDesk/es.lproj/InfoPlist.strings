@@ -6,5 +6,5 @@ NSCameraUsageDescription = "Usa esta cámara en tu equipo (su pestaña «Cámara
 NSMicrophoneUsageDescription = "Envía el sonido de este micrófono a tu equipo, mientras lo permitas.";
 NSBluetoothAlwaysUsageDescription = "TwinDesk mantiene una conexión Bluetooth con tu equipo para que sus notificaciones te lleguen en segundo plano y la sesión siga sin Wi-Fi.";
 NSLocationAlwaysAndWhenInUseUsageDescription = "TwinDesk usa tu ubicación aproximada (sin GPS) solo para seguir conectado a tu equipo mientras no está en pantalla. Nunca guarda ni envía dónde estás.";
-"NSPhotoLibraryAddUsageDescription" = "Para guardar capturas de la pantalla del equipo.";
+"NSPhotoLibraryAddUsageDescription" = "Para guardar las imágenes y los vídeos que recibes y capturas de la pantalla del equipo.";
 "NSFaceIDUsageDescription" = "Confirma que eres tú antes de reiniciar, apagar o desbloquear un equipo de tu malla, o antes de responder a una vinculación.";

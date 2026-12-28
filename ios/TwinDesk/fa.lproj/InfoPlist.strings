@@ -6,5 +6,5 @@ NSCameraUsageDescription = "تا زمانی که اجازه دهید، از ای
 NSMicrophoneUsageDescription = "تا زمانی که اجازه دهید، صدای این میکروفون را به کامپیوتر ارسال کنید.";
 NSBluetoothAlwaysUsageDescription = "TwinDesk اتصال Bluetooth به کامپیوتر را نگه می‌دارد تا اعلان‌های آن در پس‌زمینه برسند و جلسه خارج از Wi-Fi ادامه پیدا کند.";
 NSLocationAlwaysAndWhenInUseUsageDescription = "TwinDesk فقط از موقعیت تقریبی شما (بدون GPS) استفاده می‌کند تا وقتی برنامه روی صفحه نیست به کامپیوتر متصل بماند. موقعیت شما هرگز ذخیره یا ارسال نمی‌شود.";
-NSPhotoLibraryAddUsageDescription = "برای ذخیره اسکرین‌شات‌های کامپیوتر.";
+NSPhotoLibraryAddUsageDescription = "برای ذخیرهٔ تصاویر و ویدیوهای دریافتی و اسکرین‌شات‌های کامپیوتر.";
 NSFaceIDUsageDescription = "پیش از راه‌اندازی مجدد، خاموش کردن یا باز کردن قفل یک کامپیوتر در شبکه Mesh خود، یا پیش از پاسخ به درخواست جفت‌سازی، هویت خود را تایید کنید.";

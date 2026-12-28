@@ -102,6 +102,7 @@ final class Core: ObservableObject, LinkEvents {
         if on { offScreenWork?.cancel(); offScreenWork = nil; unfocused = false; Notifier.shared.cancel("net.need") }
         quietCheck()
         if on {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { PhotosIn.flush() } // pictures that came before iOS could ask
             link.wake()
             updates.onScreen()
             if let h = resumeLater {

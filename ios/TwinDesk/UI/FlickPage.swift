@@ -629,6 +629,7 @@ private struct FlickSettings: View {
                 Section {
                     ToggleRow(symbol: "tray.and.arrow.down.fill", title: tr("Allow flicking to this device"), detail: tr("Off: files flicked here are refused"), on: flag("flick.here", Flick.here(core.store)))
                     ToggleRow(symbol: "sparkles", title: tr("Flick animations"), detail: tr("The light at the edge as files leave and come in"), on: flag("flick.show", Flick.drawn(core.store)))
+                    PhotosInRow()
                 }
                 Section { } footer: { Text(tr("Files flicked here are in the Files app, under TwinDesk › Received.")) }
             }

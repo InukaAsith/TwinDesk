@@ -6,5 +6,5 @@ NSCameraUsageDescription = "Nutze diese Kamera auf deinem Computer (sein Tab „
 NSMicrophoneUsageDescription = "Sende den Ton dieses Mikrofons an deinen Computer, solange du es erlaubst.";
 NSBluetoothAlwaysUsageDescription = "TwinDesk hält eine Bluetooth-Verbindung zu deinem Computer, damit dich seine Mitteilungen im Hintergrund erreichen und die Sitzung auch ohne WLAN weiterläuft.";
 NSLocationAlwaysAndWhenInUseUsageDescription = "TwinDesk nutzt deinen ungefähren Standort (kein GPS) nur, um mit deinem Computer verbunden zu bleiben, während es nicht auf dem Bildschirm ist. Es speichert oder sendet nie, wo du bist.";
-"NSPhotoLibraryAddUsageDescription" = "Um Bildschirmfotos vom Bildschirm des Computers zu speichern.";
+"NSPhotoLibraryAddUsageDescription" = "Um empfangene Bilder und Videos sowie Bildschirmfotos vom Computer zu sichern.";
 "NSFaceIDUsageDescription" = "Bestätige, dass du es bist, bevor ein Computer deines Mesh neu gestartet, ausgeschaltet oder entsperrt wird oder bevor du auf eine Kopplung antwortest.";
