@@ -120,12 +120,16 @@ class Chats {
       c.id = str(m.id, 200);
       c.reply = m.reply === true;
     }
+    // What was kept before this update: a message in it replaces one of those, each at most once,
+    // never another message of the same update (two people, or one person twice, saying "Yes" a
+    // second apart are two messages, and the resent history still merges without doubles).
+    const kept = c.items.slice();
     for (const x of m.items.slice(-60)) {
       if (!x || typeof x !== 'object') continue;
       const it = { at: Number(x.at) > 0 ? Math.round(Number(x.at)) : Date.now(), from: str(x.from, 120), text: str(x.text, 4000), me: x.me === true };
       if (!it.text) continue;
-      const i = c.items.findIndex((y) => same(y, it));
-      if (i >= 0) c.items[i] = it; // the phone's copy replaces one typed here
+      const i = kept.findIndex((y) => y && same(y, it));
+      if (i >= 0) { c.items[c.items.indexOf(kept[i])] = it; kept[i] = null; } // the phone's copy replaces one typed here
       else c.items.push(it);
     }
     c.items.sort((a, b) => a.at - b.at);
