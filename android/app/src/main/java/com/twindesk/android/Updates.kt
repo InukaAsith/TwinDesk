@@ -229,13 +229,20 @@ class Updates(private val core: Core) {
 
         private class Version(val nums: List<Int>, val pre: String)
 
-        // "v1.2.3" / "1.2" / "1.2.3-beta.1"; null when it isn't a version.
+        // "v1.2.3" / "1.2" / "1.2.3-beta.1" (build metadata after + counts for nothing), as
+        // shared/updates.js; null when it isn't a version. A number too big for an Int is no
+        // version either: compare() is handed the connected computer's version as it said it.
         private fun parse(v: String): Version? {
-            val m = Regex("""^v?(\d+(?:\.\d+){0,3})(?:-([0-9A-Za-z.-]+))?""").find(v.trim()) ?: return null
-            return Version(m.groupValues[1].split('.').map { it.toInt() }, m.groupValues[2])
+            val m = Regex("""^v?(\d+(?:\.\d+){0,3})(?:-([0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*))?(?:\+[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?$""", RegexOption.IGNORE_CASE).find(v.trim()) ?: return null
+            val nums = m.groupValues[1].split('.').map { it.toIntOrNull() ?: return null }
+            val pre = m.groupValues[2]
+            if (pre.split('.').any { Regex("""^0\d+$""").matches(it) }) return null
+            return Version(nums, pre)
         }
 
-        // > 0 when a is newer than b. A pre-release is older than the same version without one.
+        // > 0 when a is newer than b. A pre-release is older than the same version without one, and
+        // its parts compare one by one: numbers as numbers (beta.10 after beta.2), a number before
+        // a word, the shorter list first (alpha before alpha.1).
         fun compare(a: String, b: String): Int {
             val x = parse(a) ?: return 0
             val y = parse(b) ?: return 0
@@ -246,7 +253,19 @@ class Updates(private val core: Core) {
             if (x.pre == y.pre) return 0
             if (x.pre.isEmpty()) return 1
             if (y.pre.isEmpty()) return -1
-            return x.pre.compareTo(y.pre)
+            val xp = x.pre.split('.')
+            val yp = y.pre.split('.')
+            for (i in 0 until maxOf(xp.size, yp.size)) {
+                val p = xp.getOrNull(i) ?: return -1
+                val q = yp.getOrNull(i) ?: return 1
+                if (p == q) continue
+                val pn = p.all { it.isDigit() }
+                val qn = q.all { it.isDigit() }
+                if (pn && qn) return if (p.length != q.length) p.length - q.length else p.compareTo(q)
+                if (pn != qn) return if (pn) -1 else 1
+                return p.compareTo(q)
+            }
+            return 0
         }
 
         // TwinDesk-2.0.0-full.apk for the full build; the other .apk (TwinDesk-2.0.0.apk) for the standard one.
