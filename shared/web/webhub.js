@@ -69,6 +69,7 @@ const { MdnsHost, ipv4s } = require('./mdnshost.js');
 const { WebPush } = require('./webpush.js');
 const { AppsBus } = require('./appsbus.js');
 const { PluginNet } = require('./pluginnet.js');
+const { capName } = require('../received.js');
 const { ifaceFor, kindOf, isUsbLink, refreshPorts } = require('../lantype.js');
 
 // ws: beside shared/ in a build (app/node_modules); in a checkout, the platform app's own.
@@ -172,7 +173,8 @@ function deckWords() {
 
 // A name not taken in that folder: "photo.jpg", "photo 2.jpg", …
 function freeName(dir, name) {
-  const safe = path.basename(String(name || 'file')).replace(/[\u0000-\u001f/\\:*?"<>|]/g, '_').slice(0, 180) || 'file';
+  const cleaned = path.basename(String(name || 'file')).replace(/[\u0000-\u001f/\\:*?"<>|]/g, '_').slice(0, 10000);
+  const safe = capName(/^(con|prn|aux|nul|com\d|lpt\d)(\..*)?$/i.test(cleaned) ? '_' + cleaned : cleaned, 170) || 'file';
   const ext = path.extname(safe);
   const stem = safe.slice(0, safe.length - ext.length);
   for (let i = 1; i < 10000; i++) {

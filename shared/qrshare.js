@@ -16,7 +16,7 @@ const fsp = fs.promises;
 const http = require('http');
 const path = require('path');
 const { zipFolder, listFolder, zipSize } = require('./zipstream.js');
-const { uniquePath, placeFile } = require('./received.js');
+const { uniquePath, placeFile, capName } = require('./received.js');
 
 const LIFE_MS = 10 * 60000;
 const MAX_FILES = 500;
@@ -28,11 +28,11 @@ const PART = '.twindesk-qr-part';
 
 // A name from the other device, made safe for every file system here.
 function safeName(n) {
-  let s = String(n || '').normalize('NFC').slice(0, 200)
+  let s = String(n || '').normalize('NFC').slice(0, 10000)
     .replace(/[\u200b-\u200f\u202a-\u202e\u2060-\u2069\ufeff\u061c]/g, '')
     .replace(/[\\/:*?"<>|\u0000-\u001f\u007f]/g, '_').replace(/^[.\s]+/, '_').replace(/[.\s]+$/, '').trim();
   if (/^(con|prn|aux|nul|com\d|lpt\d)(\..*)?$/i.test(s)) s = '_' + s;
-  return s || 'file';
+  return capName(s) || 'file';
 }
 
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));

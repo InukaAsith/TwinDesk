@@ -38,6 +38,24 @@ function normalizeFolder(v) {
   return typeof v === 'string' && v.length <= 1000 && path.isAbsolute(v) ? v : '';
 }
 
+// A name capped in bytes, as a folder counts them (255 at most, and a temp suffix still has to
+// fit): capped in characters, 100 emoji were 200 of them but 400 bytes, and the file never
+// landed. The extension is kept, no character is cut in half, and the cut leaves no trailing
+// dot or space (Windows strips those, so the name on disk wouldn't be the name kept).
+function capName(name, maxBytes = 200) {
+  const ext = path.extname(name);
+  const keep = ext && ext !== '.' && Buffer.byteLength(ext) <= 20 && !name.slice(0, name.length - ext.length).endsWith('.') ? ext : '';
+  let stem = keep ? name.slice(0, name.length - keep.length) : name;
+  const room = maxBytes - Buffer.byteLength(keep);
+  if (Buffer.byteLength(stem) > room) {
+    let out = ''; let bytes = 0;
+    for (const ch of stem) { const n = Buffer.byteLength(ch); if (bytes + n > room) break; out += ch; bytes += n; }
+    stem = out;
+  }
+  stem = stem.replace(/[. ]+$/, '');
+  return stem ? stem + keep : '';
+}
+
 // A name is taken when anything is there, a link included: existsSync follows links, so a link
 // whose target is gone looked free, and a file could replace the link or be written where it pointed.
 function taken(p) {
@@ -130,4 +148,4 @@ function dragOut(sender, recent, at) {
 }
 const keepAll = (entry, all) => { if (Array.isArray(all) && all.length > 1) Object.defineProperty(entry, 'all', { value: all.slice() }); };
 
-module.exports = { dragOut, keepAll, receivedDir, normalizeFolder, redirectTo, redirected, taken, uniquePath, placeFile, batchPath, sweepParts, sweepLater };
+module.exports = { dragOut, keepAll, receivedDir, normalizeFolder, redirectTo, redirected, taken, uniquePath, placeFile, batchPath, sweepParts, sweepLater, capName };
