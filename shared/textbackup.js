@@ -28,15 +28,22 @@ async function collect({ request, texts = true, calls = true, onProgress = () =>
       const id = String(t.id || '');
       if (!id) continue;
       const msgs = [];
+      const seen = new Set(); // message ids already kept, for the overlap below
       let before = 0;
       for (let page = 0; page < MAX_PAGES; page++) {
         const a = await request({ t: 'sms.thread', id, before, n: PAGE }, 'sms.thread', (m) => String(m.id) === id && (Number(m.before) || 0) === before);
         const items = Array.isArray(a && a.items) ? a.items : [];
-        msgs.unshift(...items.map(item)); // each page is older than the one before it
-        if (!a || !a.more || !items.length) break;
+        // The phone answers with the messages older than `before`, so the next page is asked from
+        // just after this page's oldest time, not from it: messages sharing that time (an MMS's is
+        // whole seconds) would otherwise be skipped, and the ones already kept come again and are
+        // dropped by id. A page with nothing new ends it (more than a page at one time).
+        const fresh = items.map(item).filter((m) => !m.id || !seen.has(m.id));
+        for (const m of fresh) if (m.id) seen.add(m.id);
+        msgs.unshift(...fresh); // each page is older than the one before it
+        if (!a || !a.more || !items.length || !fresh.length) break;
         const oldest = Math.min(...items.map((m) => Number(m.at) || 0));
-        if (!oldest || oldest === before) break;
-        before = oldest;
+        if (oldest + 1 === before) break;
+        before = oldest + 1;
       }
       msgs.sort((x, y) => x.at - y.at);
       out.threads.push({ id, name: t.name || '', addrs: Array.isArray(t.addrs) ? t.addrs.map(String) : [], messages: msgs });
