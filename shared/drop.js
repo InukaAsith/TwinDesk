@@ -478,6 +478,7 @@ function normalize(d) {
 }
 
 const MIME = { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif', webp: 'image/webp', bmp: 'image/bmp', heic: 'image/heic', pdf: 'application/pdf', txt: 'text/plain', mp4: 'video/mp4', mov: 'video/quicktime', mp3: 'audio/mpeg', zip: 'application/zip' };
-function mimeOf(p) { return MIME[String(p).split('.').pop().toLowerCase()] || 'application/octet-stream'; }
+// By its extension: a file merely named "png" (or a hidden ".png") has none, so it isn't a picture.
+function mimeOf(p) { return MIME[path.extname(String(p)).slice(1).toLowerCase()] || 'application/octet-stream'; }
 
 module.exports = { DropRoom, T, clean, normalize, MAX_FILE, MAX_TEXT, KEEP, HI_IDS, mimeOf };
