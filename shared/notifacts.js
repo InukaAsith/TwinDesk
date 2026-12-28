@@ -38,13 +38,15 @@ function withPhoneActions(Cls) {
     act(id, i) {
       const item = (this.history || []).find((h) => h.id === id);
       if (!item || !Number.isInteger(i) || !(item.actions || [])[i]) return false;
-      this.send({ t: 'notif.act', id: item.id, i });
+      // Multi-device's send() is false when the phone it came from isn't connected here: the
+      // click reached nobody, so say so (the pop-up stays) instead of reporting it done.
+      if (this.send({ t: 'notif.act', id: item.id, i }) === false) return false;
       return true;
     },
     dismiss(id) {
       const item = (this.history || []).find((h) => h.id === id);
       if (!item) return false;
-      this.send({ t: 'notif.dismiss', id: item.id });
+      if (this.send({ t: 'notif.dismiss', id: item.id }) === false) return false;
       this.gone(item.id);
       return true;
     },

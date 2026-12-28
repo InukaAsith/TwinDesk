@@ -74,12 +74,13 @@ class NotifPop {
       this._arm(w);
       try { w.win.setFocusable(true); w.win.focus(); w.win.webContents.focus(); } catch (_) { /* typed after a click */ }
     });
-    ipcMain.on('notifpop:act', (e, i) => { const w = of(e); if (w && this.opts.act) { this.opts.act(w.id, Number(i)); this._close(w); } });
+    // A button, a Reply or a dismiss that reached nobody (the phone went away) keeps its
+    // window: closing it would throw the typed reply away as if it had been sent.
+    ipcMain.on('notifpop:act', (e, i) => { const w = of(e); if (w && (!this.opts.act || this.opts.act(w.id, Number(i)) !== false)) this._close(w); });
     ipcMain.on('notifpop:reply', (e, text) => {
       const w = of(e);
       if (!w || !this.opts.reply || typeof text !== 'string' || !text.trim()) return;
-      this.opts.reply(w.id, text.slice(0, 5000));
-      this._close(w);
+      if (this.opts.reply(w.id, text.slice(0, 5000)) !== false) this._close(w);
     });
     ipcMain.on('notifpop:copy', (e) => {
       const w = of(e);
@@ -89,7 +90,7 @@ class NotifPop {
     });
     ipcMain.on('notifpop:open', (e) => { const w = of(e); if (w) { if (this.opts.open) this.opts.open(w.item); this._close(w); } });
     ipcMain.on('notifpop:close', (e) => { const w = of(e); if (w) this._close(w); });
-    ipcMain.on('notifpop:dismiss', (e) => { const w = of(e); if (w) { if (this.opts.dismiss) this.opts.dismiss(w.id); this._close(w); } });
+    ipcMain.on('notifpop:dismiss', (e) => { const w = of(e); if (w && (!this.opts.dismiss || this.opts.dismiss(w.id) !== false)) this._close(w); });
   }
 
   _view(w) {
