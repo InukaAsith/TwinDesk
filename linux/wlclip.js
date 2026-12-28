@@ -74,7 +74,7 @@ function wlClipboard(opts = {}) {
 // through it. Pictures (Klipper takes text only) go through X11, whose clipboard KWin hands to Wayland's
 // apps (linux/x11clip.js); without Xwayland, Electron's. opts.run: execFile (tests); opts.qdbus: the qdbus to use.
 const X11_WAIT_MS = 3000; // a picture onto X11's clipboard, at most; then Electron's
-const ARG_MAX = 120 * 1024; // one command-line argument at most (Linux: 128 KiB); longer: Electron's
+const ARG_MAX = 120 * 1024; // one command-line argument at most, in bytes (Linux: 128 KiB); longer: Electron's
 function klipperClipboard(opts = {}) {
   const run = opts.run || execFile;
   const bin = opts.qdbus || (onPath('qdbus6') ? 'qdbus6' : onPath('qdbus') ? 'qdbus' : null);
@@ -128,7 +128,7 @@ function probedClipboard(opts = {}) {
       const both = {};
       for (const k of ['availableFormats', 'readBuffer', 'readImage', 'writeImage', 'read', 'write']) if (typeof electron[k] === 'function') both[k] = (...a) => electron[k](...a);
       both.readText = kde.readText;
-      both.writeText = (text) => (String(text).length > ARG_MAX ? electron.writeText(text) : kde.writeText(text));
+      both.writeText = (text) => (Buffer.byteLength(String(text), 'utf8') > ARG_MAX ? electron.writeText(text) : kde.writeText(text));
       if (viaX) {
         both.writeImage = async (img) => {
           const png = img.toPNG();
