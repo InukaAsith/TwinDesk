@@ -43,27 +43,21 @@ final class I18n: ObservableObject {
     static func resolve(_ pref: String, preferred: [String] = Locale.preferredLanguages) -> String {
         if known(pref) { return pref }
         guard let first = preferred.first?.replacingOccurrences(of: "_", with: "-").lowercased() else { return "en" }
-        if first.hasPrefix("zh") {
-            let parts = first.split(separator: "-")
+        // The whole first subtag, as Android and the desktop match it: Arpitan (frp) isn't French,
+        // Ingush (inh) isn't Indonesian and Zhuang (zha) isn't Chinese.
+        let parts = first.split(separator: "-")
+        switch parts.first {
+        case "zh":
             let traditional = parts.contains("hant") || (!parts.contains("hans") && (parts.contains("tw") || parts.contains("hk") || parts.contains("mo")))
             return traditional ? "zh-TW" : "zh-CN"
+        case "ru", "tr", "de", "es", "pl", "it", "uk", "si", "fr", "ar", "fa":
+            return String(parts.first!)
+        case "pt": return "pt-BR" // every Portuguese locale reads Brazilian Portuguese better than English
+        case "he", "iw": return "he"
+        case "id", "in": return "id"
+        default: break
         }
-        if first.hasPrefix("ru") { return "ru" }
-        if first.hasPrefix("tr") { return "tr" }
-        if first.hasPrefix("pt") { return "pt-BR" }
-        if first.hasPrefix("de") { return "de" }
-        if first.hasPrefix("es") { return "es" }
-        if first.hasPrefix("he") || first.hasPrefix("iw") { return "he" }
-        if first.hasPrefix("pl") { return "pl" }
-        if first.hasPrefix("it") { return "it" }
-        if first.hasPrefix("uk") { return "uk" }
-        if first.hasPrefix("si") { return "si" }
-        if first.hasPrefix("id") || first.hasPrefix("in") { return "id" }
-        if first.hasPrefix("fr") { return "fr" }
-        if first == "ar" || first.hasPrefix("ar-") { return "ar" }
-        if first == "fa" || first.hasPrefix("fa-") { return "fa" }
         // The Punjabi catalog is Gurmukhi: only pa with a Gurmukhi script, or no script outside Pakistan, picks it on its own.
-        let parts = first.split(separator: "-")
         if parts.first == "pa" {
             let script = parts.count > 1 && parts[1].count == 4 ? parts[1] : nil
             if script == "guru" || (script == nil && !parts.contains("pk")) { return "pa" }
