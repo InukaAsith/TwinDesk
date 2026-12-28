@@ -42,11 +42,17 @@ class InputMethods {
 
   async _kind() {
     if (this.kind) return this.kind;
+    // available() and current() ask together (wrap's keyLayout): they share one probe,
+    // or the second would read the throttle below as "none running" mid-probe.
+    if (this.probing) return this.probing;
     if (this.now() - this.checkedAt < 30000) return null;
     this.checkedAt = this.now();
-    if (await this.exec('fcitx5-remote', ['-n'])) this.kind = 'fcitx5';
-    else if (await this.exec('ibus', ['engine'])) this.kind = 'ibus';
-    return this.kind || null;
+    this.probing = (async () => {
+      if (await this.exec('fcitx5-remote', ['-n'])) this.kind = 'fcitx5';
+      else if (await this.exec('ibus', ['engine'])) this.kind = 'ibus';
+      return this.kind || null;
+    })().finally(() => { this.probing = null; });
+    return this.probing;
   }
 
   // {engine, active}: the engine in use and whether it composes (Fcitx 5's 2; IBus: always).

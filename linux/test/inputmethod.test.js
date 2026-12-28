@@ -21,6 +21,17 @@ test('an input method started after TwinDesk is found without a restart', async 
   assert.equal(await im.current(), 'ja');
 });
 
+test('available and current asked together share the first probe', async () => {
+  // wrap's keyLayout asks both at once; the second must not read the
+  // recheck throttle as "none running" while the first probe is in flight.
+  const exec = async (cmd, args) => {
+    if (cmd !== 'fcitx5-remote') return null;
+    return args[0] === '-n' ? 'hangul' : '2';
+  };
+  const im = new InputMethods(exec, () => 0);
+  assert.deepEqual(await Promise.all([im.available(), im.current()]), [true, 'ko']);
+});
+
 test('switching from Fcitx 5 to IBus is picked up too', async () => {
   let fcitx = 'mozc';
   let ibus = null;
