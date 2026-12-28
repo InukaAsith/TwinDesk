@@ -154,6 +154,8 @@ Everyone who sent code, reported a problem or tested is thanked under their vers
 - **Search on Linux** lists Linux's own settings, not Windows' (#800 by [@r1shabhsharma05](https://github.com/r1shabhsharma05)).
 - **The phone's internet on Windows:** devices on every private 172 address, a phone's hotspot among them, are reached directly (#802 by [@r1shabhsharma05](https://github.com/r1shabhsharma05)).
 - **Shared folders:** an upload onto a folder itself is refused, and leaves no part file beside it (#804 by [@r1shabhsharma05](https://github.com/r1shabhsharma05)).
+- **The window opens on the page you left it on,** Home, Drop and an iPhone's Calls included (#806 by [@r1shabhsharma05](https://github.com/r1shabhsharma05)).
+- **iPhone app:** a phone in a language TwinDesk doesn't have no longer starts in another with a similar code (#808 by [@r1shabhsharma05](https://github.com/r1shabhsharma05)).
 - **For plugins:** ask to use the mouse and keyboard (#714), and send files to the same plugin on another computer (#734, both by [@icariantk](https://github.com/icariantk)).
 - **Troubleshooting:** two Macs on Wi-Fi whose pointer stutters once a second (#721, #722 by [@m2kyungmin](https://github.com/m2kyungmin)).
 - **Overview:** its buttons no longer lie over the facts in a narrow window (#741).
