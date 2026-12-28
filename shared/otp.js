@@ -18,6 +18,9 @@
   // country code ("+44 7911…").
   const MONEY = /(?:[$€£¥₹₩₦₱]|\b(?:rs|inr|usd|eur|gbp|lkr|aud|cad)\.?)\s*$/i;
   const NUMBER_OF = /(?:\b(?:ending(?: in)?|ends in|account|acct|a\/c|card|order|invoice|package|parcel|tracking|ref(?:erence)?|room|flight|seat)\s*(?:no\.?|number|#)?\s*[:#]?\s*|#\s*|\+\d{1,3}[ -]?)$/i;
+  // Right after the digits: "482913 is your Google verification code" — that one is the code,
+  // whatever number follows it ("…, order total 5500" was taken instead).
+  const CODE_AFTER = new RegExp(`^[^\\p{L}\\p{N}]*(?:(?:is|was)\\s+(?:(?:your|the|a)\\s+)?(?:[\\p{L}]+\\s+){0,2})?(?:${WORDS.source})`, 'iu');
 
   function otpOf(text) {
     const raw = String(text || '');
@@ -35,6 +38,7 @@
       if (OTHER_END.test(lead) || MONEY.test(lead) || NUMBER_OF.test(lead)) continue;
       // More digit groups around it: a date (2026-10-08) or a phone number (+44 7911 123456).
       if (/^[ -/]\d{2,}/.test(raw.slice(start + m[1].length)) || /\d[ -]$/.test(lead)) continue;
+      if (CODE_AFTER.test(t.slice(start + m[1].length, start + m[1].length + 48))) return digits;
       best = digits;
       // The first code after a code word wins ("Code 1234 for order 99887766").
       const before = t.slice(Math.max(0, m.index - 40), m.index);
