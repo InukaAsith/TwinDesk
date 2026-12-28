@@ -15,6 +15,9 @@ assert.strictEqual(c[0].name, 'Amma, home');
 assert.deepStrictEqual(c[0].numbers, [{ n: '+94 77 123 4567', label: 'mobile' }, { n: '011 234 5678', label: 'home' }]);
 assert.strictEqual(c[1].name, 'Sam Perera');
 assert.deepStrictEqual(parse(call('TYPE=MISSED', '20261227T101112Z', '1234567')).map((x) => [x.type, x.at]), [['missed', Date.UTC(2026, 11, 27, 10, 11, 12)]]);
+assert.strictEqual(parse(call('MISSED', '20261227T100000+0530', '1234567'))[0].at, Date.UTC(2026, 11, 27, 4, 30), 'an offset is not the computer\'s own time');
+assert.strictEqual(parse(call('MISSED', '20261227T100000-0500', '1234567'))[0].at, Date.UTC(2026, 11, 27, 15, 0));
+for (const bad of ['20261340T999999Z', '20260230T100000', '20261227T246000+0530', '20261227T100000+1560']) assert.strictEqual(parse(call('MISSED', bad, '1234567'))[0].at, 0, bad);
 
 const helper = new EventEmitter();
 const sent = [];
