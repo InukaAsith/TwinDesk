@@ -81,6 +81,13 @@ function node(id, { canManage = false, pro = false } = {}) {
   assert.strictEqual(B.m.mayUnlock('A'), true);
   assert.strictEqual(C.m.mayUnlock('A'), false);
 
+  // Picking B again (a stale page, a double tap) keeps its unlock choice: it must not show
+  // unlock off here while B still holds the grant and can be unlocked.
+  A.m.pick('B', true);
+  await tick();
+  assert.strictEqual(A.m.view().computers.find((d) => d.id === 'B').wantUnlock, true);
+  assert.strictEqual(B.m.mayUnlock('A'), true);
+
   // A command from a computer that isn't the manager is refused, and nothing runs.
   r = await B.m.act('C', 'lock');
   assert.strictEqual(r.ok, false);
