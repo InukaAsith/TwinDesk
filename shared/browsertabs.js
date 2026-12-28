@@ -184,16 +184,22 @@ function tabOf(app, windowTitle) {
   }
 }
 
-// The title shows this file's name, as a word of its own ("report.odt - LibreOffice Writer", "*notes.txt - Mousepad", "report - Word").
+// The title shows this file's name, as a word of its own ("report.odt - LibreOffice Writer", "*notes.txt - Mousepad", "report - Word", a full path's last part).
 function titleShows(title, name) {
   const t = String(title || '');
   const n = String(name || '');
   if (n.length < 2) return false;
-  const i = t.toLowerCase().indexOf(n.toLowerCase());
-  if (i < 0) return false;
-  const before = i === 0 || ' *[(-—–•|'.includes(t[i - 1]);
-  const end = i + n.length;
-  return before && (end === t.length || ' *])-—–•|:'.includes(t[end]));
+  const hay = t.toLowerCase();
+  const needle = n.toLowerCase();
+  // Every place it occurs: a title may show a longer name it sits inside first
+  // ("mynotes.txt - notes - Editor"), or the full path ("C:\Users\me\notes.txt - Notepad++",
+  // "/home/me/report.pdf - Editor"), where a path separator stands before the name.
+  for (let i = hay.indexOf(needle); i >= 0; i = hay.indexOf(needle, i + 1)) {
+    const before = i === 0 || ' *[(-—–•|/\\"\'“‘'.includes(t[i - 1]);
+    const end = i + n.length;
+    if (before && (end === t.length || ' *])-—–•|:"\'”’'.includes(t[end]))) return true;
+  }
+  return false;
 }
 
 // A window's title by part: "Page - Google Chrome" → {page: 'Page', app: 'Google Chrome'},
