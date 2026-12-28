@@ -32,6 +32,7 @@ const safeName = (v) => {
   const n = str(v, 80).replace(/[\u0000-\u001f<>:"/\\|?*]/g, ' ').replace(/\s+/g, ' ').replace(/[. ]+$/, '').trim();
   return !n || /^\.+$/.test(n) ? 'Phone' : n;
 };
+const foldName = (v) => v.normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase();
 const WHY = {
   off: 'Allow it on the phone first: TwinDesk › General › Connections › Contacts backup',
   permission: 'Allow Contacts for TwinDesk on the phone',
@@ -82,11 +83,11 @@ class ContactsBackup extends EventEmitter {
   // Where this phone's backup goes. Two phones of the same name: the second gets a number.
   _file(c) {
     const dir = c.folder && path.isAbsolute(c.folder) ? c.folder : path.join(this.opts.documents, 'TwinDesk');
-    const taken = new Set(Object.values(this.data.phones).filter((x) => x && x !== c && x.last && x.last.file).map((x) => x.last.file));
+    const taken = new Set(Object.values(this.data.phones).filter((x) => x && x !== c && x.last && x.last.file).map((x) => foldName(x.last.file)));
     if (c.last && c.last.file && path.dirname(c.last.file) === dir) return c.last.file;
     for (let i = 1; ; i++) {
       const f = path.join(dir, `${safeName(c.name)} contacts${i > 1 ? ` ${i}` : ''}.vcf`);
-      if (!taken.has(f)) return f;
+      if (!taken.has(foldName(f))) return f;
     }
   }
 
