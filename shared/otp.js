@@ -27,7 +27,12 @@
     const raw = String(text || '');
     if (!raw) return '';
     // The other kinds of code don't count as a code word.
-    const t = raw.replace(OTHER_CODE, (w) => ' '.repeat(w.length));
+    // A hyphen joining the word to its code ("OTP-482913", "code -482913") counts as the colon in
+    // "OTP: 482913": CODE won't take digits after a hyphen (a date's or a phone number's groups),
+    // so that one hyphen becomes a colon, in place, after the other kinds above are blanked out
+    // ("error code-4040" keeps its hyphen and stays out).
+    const t = raw.replace(OTHER_CODE, (w) => ' '.repeat(w.length))
+      .replace(/(\b(?:code|otp|passcode|pass code|verification|verify|security|login|log-in|sign[- ]in|2fa|two[- ]factor|pin|token|authenticat\w*|confirm\w*)|कोड|رمز|รหัส|කේතය)(\s*)[-–—](?=\d)/gi, (m, w, sp) => w + ':' + sp);
     if (!WORDS.test(t)) return '';
     let best = '';
     for (const m of t.matchAll(CODE)) {
