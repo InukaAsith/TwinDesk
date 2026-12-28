@@ -23,7 +23,10 @@ const arg = (name, env, d) => {
 };
 const PORT = Number(arg('port', 'RELAY_PORT', 47100));
 const HOST = arg('host', 'RELAY_HOST', '0.0.0.0');
-const KEY = String(arg('key', 'RELAY_KEY', '')).slice(0, 128);
+// Cleaned the way TwinDesk cleans the key it's given (shared/relay.js cleanKey: the wire line is
+// space-separated, so spaces and other non-printables can't be part of it). Without this, the same
+// key typed with a space in it here and in TwinDesk never matched and every device was refused.
+const KEY = String(arg('key', 'RELAY_KEY', '')).replace(/[^\x21-\x7e]/g, '').slice(0, 128);
 const MAX_HOSTS = 1000, MAX_WAITING = 64, JOIN_MS = 15000, IDLE_MS = 180000, MAX_CONNS = 4000;
 
 const hosts = new Map(); // id → control socket
