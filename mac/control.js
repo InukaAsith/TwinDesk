@@ -447,8 +447,10 @@ const UI = {
     const s = Math.round((Date.now() - ts) / 1000);
     if (s < 10) return I18n.t('just now');
     if (s < 60) return I18n.t('{count} s ago', { count: s });
-    if (s < 3600) return I18n.t('{count} min ago', { count: Math.round(s / 60) });
-    if (s < 86400) return I18n.t('{count} h ago', { count: Math.round(s / 3600) });
+    const m = Math.round(s / 60);
+    if (m < 60) return I18n.t('{count} min ago', { count: m });
+    const h = Math.round(s / 3600);
+    if (h < 24) return I18n.t('{count} h ago', { count: h });
     return new Date(ts).toLocaleDateString(I18n.locale);
   },
 
