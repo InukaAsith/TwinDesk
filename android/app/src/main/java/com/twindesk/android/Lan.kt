@@ -11,11 +11,13 @@ object Lan {
     private const val MAX = 3
     private val V4 = Regex("^(\\d{1,3})\\.(\\d{1,3})\\.(\\d{1,3})\\.(\\d{1,3})$")
 
+    // Four parts of at most 255: the shape alone lets 192.168.999.999 through.
+    fun isV4(a: String): Boolean = V4.find(a)?.groupValues?.drop(1)?.all { it.toInt() <= 255 } == true
+
     fun isPrivate(a: String): Boolean {
         val m = V4.find(a) ?: return false
-        val b1 = m.groupValues[1].toInt()
-        val b2 = m.groupValues[2].toInt()
-        return b1 == 10 || (b1 == 172 && b2 in 16..31) || (b1 == 192 && b2 == 168)
+        val b = m.groupValues.drop(1).map { it.toInt() }
+        return b.all { it <= 255 } && (b[0] == 10 || (b[0] == 172 && b[1] in 16..31) || (b[0] == 192 && b[1] == 168))
     }
 
     // 169.254.1.0 to 169.254.254.255 (RFC 3927): two devices on a network with no DHCP server (from PR #294).

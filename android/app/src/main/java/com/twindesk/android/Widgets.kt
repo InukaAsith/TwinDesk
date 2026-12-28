@@ -338,7 +338,7 @@ class WakePc(core: Core) : Feature(core) {
         val (id, m) = said ?: return
         val a = m.optJSONArray("macs") ?: JSONArray()
         val macs = MagicPacket.macs((0 until minOf(a.length(), 16)).map { a.optString(it) }).joinToString(",")
-        val address = m.str("address", 40).takeIf { it.matches(Regex("^\\d{1,3}(\\.\\d{1,3}){3}$")) } ?: ""
+        val address = m.str("address", 40).takeIf { Lan.isV4(it) } ?: ""
         if (macs.isNotEmpty() && core.store.prefsString(key(id), "") != "$macs|$address") core.store.setPrefsString(key(id), "$macs|$address")
     }
 
