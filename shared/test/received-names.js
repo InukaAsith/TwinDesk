@@ -62,6 +62,7 @@ assert.strictEqual(R.sweepParts(path.join(dir, 'nope')), 0);
   assert.strictEqual([...emoji].join(''), emoji, 'no lone surrogate');
   assert.strictEqual(R.capName('a'.repeat(300) + '.jpeg', 200).length, 200);
   assert.strictEqual(R.capName('short.txt', 200), 'short.txt');
+  assert.strictEqual(R.capName('Vol .2', 200), 'Vol .2', 'one that fits stays as it was');
   assert.ok(!/[. ]$/.test(R.capName('a'.repeat(199) + '. ' + 'b'.repeat(50), 200)), 'no trailing dot or space after the cut');
   assert.ok(Buffer.byteLength(R.capName('\u6f22'.repeat(100), 200)) <= 200, 'CJK capped in bytes too');
 }

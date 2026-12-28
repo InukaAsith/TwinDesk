@@ -146,6 +146,12 @@ Everyone who sent code, reported a problem or tested is thanked under their vers
 - **Linux:** the phone's window no longer resizes itself over and over (#750).
 - **Android:** the Keyboard button over the computer's screen follows the keyboard that is really showing (#737, #738 by [@nxbeeeel](https://github.com/nxbeeeel)).
 - **An sms: link** whose message has an equals sign keeps all of it (#723, #724 by [@r1shabhsharma05](https://github.com/r1shabhsharma05)).
+- **One-time codes:** with the code first and another number after it, the code is the one copied (#789, #790 by [@r1shabhsharma05](https://github.com/r1shabhsharma05)).
+- **Received files with long names** in emoji, Chinese or Japanese are saved, their name shortened and its extension kept (#794 by [@r1shabhsharma05](https://github.com/r1shabhsharma05)).
+- **Wireless debugging:** a broken answer on the network no longer stops TwinDesk (#791, #792 by [@r1shabhsharma05](https://github.com/r1shabhsharma05)).
+- **An IP address you copied** no longer gets a Call button (#796 by [@r1shabhsharma05](https://github.com/r1shabhsharma05)).
+- **Long notifications** that differ only near the end are both shown (#798 by [@r1shabhsharma05](https://github.com/r1shabhsharma05)).
+- **Search on Linux** lists Linux's own settings, not Windows' (#800 by [@r1shabhsharma05](https://github.com/r1shabhsharma05)).
 - **For plugins:** ask to use the mouse and keyboard (#714), and send files to the same plugin on another computer (#734, both by [@icariantk](https://github.com/icariantk)).
 - **Troubleshooting:** two Macs on Wi-Fi whose pointer stutters once a second (#721, #722 by [@m2kyungmin](https://github.com/m2kyungmin)).
 - **Overview:** its buttons no longer lie over the facts in a narrow window (#741).

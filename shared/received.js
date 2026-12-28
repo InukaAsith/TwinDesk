@@ -50,9 +50,8 @@ function capName(name, maxBytes = 200) {
   if (Buffer.byteLength(stem) > room) {
     let out = ''; let bytes = 0;
     for (const ch of stem) { const n = Buffer.byteLength(ch); if (bytes + n > room) break; out += ch; bytes += n; }
-    stem = out;
-  }
-  stem = stem.replace(/[. ]+$/, '');
+    stem = out.replace(/[. ]+$/, '');
+  } else if (!keep) stem = stem.replace(/[. ]+$/, ''); // short enough with an extension: as it is, a folder made before keeps its name
   return stem ? stem + keep : '';
 }
 
