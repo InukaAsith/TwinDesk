@@ -26,6 +26,16 @@ for (const n of ['CON', 'con.txt', 'AUX', 'PRN', 'NUL ', 'COM1', 'lpt9', 'CONIN$
 assert.strictEqual(DF.safeName('Photos'), 'Photos');
 assert.ok(!/[. ]$/.test(DF.safeName(`${'a'.repeat(59)}.${'b'.repeat(10)}`)), 'the length cut leaves no trailing dot');
 assert.ok(!/[. ]$/.test(DF.safeName(`${'a'.repeat(59)} ${'b'.repeat(10)}`)), 'the length cut leaves no trailing space');
+// An accent written the other way is the same folder name on Windows and a Mac: one spelling is
+// kept, and two such folders served to a phone don't arrive under the one name.
+assert.strictEqual(DF.safeName('Cafe\u0301'), 'Caf\u00e9');
+assert.deepStrictEqual(
+  DF.forDevice({ drive: { folders: [
+    { id: 'aaaaaaaa', name: 'Caf\u00e9', path: '/tmp/a', devices: 'all' },
+    { id: 'bbbbbbbb', name: 'Cafe\u0301', path: '/tmp/b', devices: 'all' },
+  ] } }, 'phone').map((f) => f.name),
+  ['Caf\u00e9', 'Café 2'],
+);
 
 const base = fs.mkdtempSync(path.join(os.tmpdir(), 'td-drivefolders-'));
 try {
