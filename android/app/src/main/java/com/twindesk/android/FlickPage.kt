@@ -209,9 +209,6 @@ internal fun ColumnScope.FlickBody(core: Core) {
     fun root() = place?.takeIf { it.isAttached }?.positionInRoot() ?: Offset.Zero
     val grid = remember(tab) { LazyGridState() }
     val lines = remember(tab) { LazyListState() }
-    // The animation loaded and waiting while this page is open; again as the computer comes, goes or has another.
-    LaunchedEffect(Flick.linked(core), core.pluginPages.scene, core.flickIn.on) { delay(350); Flick.shown(core, true) }
-    androidx.compose.runtime.DisposableEffect(Unit) { onDispose { Flick.shown(core, false) } }
     LaunchedEffect(album, named) { grid.scrollToItem(0); lines.scrollToItem(0) }
     // Where each one on the screen is, in this list.
     fun rects(): List<Pair<Int, Rect>> =
