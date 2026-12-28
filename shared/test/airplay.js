@@ -13,6 +13,25 @@ const path = require('path');
 const bplist = require('../airplay/bplist.js');
 const { AirPlayReceiver } = require('../airplay/receiver.js');
 
+// A plist whose arrays each reference the next one twice: read once per object, not expanded
+// (155 bytes would otherwise expand to 2^28 leaves and hang the receiver).
+{
+  const objs = [];
+  for (let i = 0; i < 28; i++) objs.push(Buffer.from([0xa2, i + 1, i + 1]));
+  objs.push(Buffer.from([0x10, 1]));
+  let at = 8;
+  const offsets = objs.map((o) => { const x = at; at += o.length; return x; });
+  const trailer = Buffer.alloc(32);
+  trailer[6] = 1; trailer[7] = 1;
+  trailer.writeBigUInt64BE(BigInt(objs.length), 8);
+  trailer.writeBigUInt64BE(BigInt(at), 24);
+  const v = bplist.parse(Buffer.concat([Buffer.from('bplist00'), ...objs, Buffer.from(offsets), trailer]));
+  assert.strictEqual(v[0], v[1], 'a shared reference is the same object');
+  let leaf = v;
+  while (Array.isArray(leaf)) leaf = leaf[0];
+  assert.strictEqual(leaf, 1);
+}
+
 const b64u = (b) => Buffer.from(b).toString('base64url');
 const rawPub = (k) => Buffer.from(crypto.createPublicKey(k).export({ format: 'jwk' }).x, 'base64url');
 const sha512 = (...p) => { const h = crypto.createHash('sha512'); for (const x of p) h.update(x); return h.digest(); };
