@@ -213,6 +213,7 @@ final class Files: Feature {
             return finished(f.batch, false)
         }
         core.send(msg(Proto.T.fileDone, ["id": f.id, "ok": true, "path": "TwinDesk/Received/\(f.rel)"]))
+        PhotosIn.take(f.url, core.store)
         finished(f.batch, true)
     }
 

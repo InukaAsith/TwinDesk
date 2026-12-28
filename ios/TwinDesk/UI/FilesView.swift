@@ -43,6 +43,8 @@ struct FilesView: View {
                         }
                         .buttonStyle(.plain).glassCard().hoverLift()
 
+                        VStack(alignment: .leading, spacing: 10) { PhotosInRow() }.glassCard()
+
                         DriveCards()
 
                         if core.connected {
@@ -92,5 +94,23 @@ struct FilesView: View {
     private func openReceived() {
         let dir = Files.receivedDir
         if let url = URL(string: "shareddocuments://" + dir.path) { UIApplication.shared.open(url) }
+    }
+}
+
+// Received pictures and videos into Photos (Core/PhotosIn.swift): here and in Flick's settings.
+struct PhotosInRow: View {
+    @EnvironmentObject var core: Core
+    var body: some View {
+        let _ = core.tick
+        let on = PhotosIn.on(core.store)
+        ToggleRow(symbol: "photo.on.rectangle", color: Page.photos.color, title: tr("Save pictures and videos to Photos"), detail: tr("The ones you receive. They stay in Received too"),
+                  on: Binding(get: { on }, set: { core.store.setFlag(PhotosIn.key, $0); core.changed() }))
+        if on && PhotosIn.refused {
+            HStack {
+                Text(tr("TwinDesk may not add to Photos.")).font(.footnote).foregroundStyle(TDColor.warn)
+                Spacer()
+                Button(tr("Open Settings")) { if let u = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(u) } }.secondaryButton().controlSize(.small)
+            }
+        }
     }
 }
