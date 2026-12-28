@@ -46,6 +46,10 @@ const cases = [
   ['G-482913 is your Google verification code, balance 123456', '482913'],
   ['5500 debited. Your code is 482913', '482913'],
   ['998877 is your order number, code 482913', '482913'],
+  ['Balance 5500. Code: 482913', '482913'],
+  ['You paid 5500, OTP 482913', '482913'],
+  ['Total 5500\nVerification code: 482913', '482913'],
+  ['Balance 5500 code 482913', '482913'],
   ['', ''],
 ];
 for (const [text, want] of cases) assert.strictEqual(otpOf(text), want, JSON.stringify(text));
