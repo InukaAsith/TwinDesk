@@ -16,7 +16,9 @@ const CHATS = new Set([SMS, 'net.whatsapp.WhatsApp', 'net.whatsapp.WhatsAppSMB',
 // iOS's date of a notification, "20261227T161532", in its own time.
 function when(date, now) {
   const m = /^(\d{4})(\d\d)(\d\d)T(\d\d)(\d\d)(\d\d)$/.exec(date || '');
-  const at = m ? new Date(+m[1], m[2] - 1, +m[3], +m[4], +m[5], +m[6]).getTime() : NaN;
+  const leap = m && +m[1] % 4 === 0 && (+m[1] % 100 !== 0 || +m[1] % 400 === 0);
+  const real = m && +m[2] >= 1 && +m[2] <= 12 && +m[3] >= 1 && +m[3] <= [31, leap ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][+m[2] - 1] && +m[4] <= 23 && +m[5] <= 59 && +m[6] <= 59;
+  const at = real ? new Date(+m[1], m[2] - 1, +m[3], +m[4], +m[5], +m[6]).getTime() : NaN;
   return Number.isFinite(at) && at <= now + 60000 ? at : now;
 }
 
