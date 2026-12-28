@@ -17,9 +17,9 @@ Everyone who sent code, reported a problem or tested is thanked under their vers
 - **The edge glows and bends on your phone too** (Android and iPhone): as files leave or come in, TwinDesk's own light swells there, bends the
   screen and runs over it in a ring, as on the computers, under every animation and in its colour. On Android the screen bends while TwinDesk is
   open; over other apps it's the light alone.
-- **All nine Flick animations come through a portal** (Flick plugin 1.2.0): a ringed tunnel opens in the edge, half on each screen, with stars, sky or
-  deep water inside and small planets, clouds or bubbles floating round it. The file and its rocket, UFO or comet fly out, and the portal bursts
-  into thin rings over the screen.
+- **Every Flick animation has an opening of its own in the edge** (Flick plugin 1.2.0), half on each screen: a ringed portal with planets for the
+  UFO and the rocket, a whirlpool for the wave, a turning storm with lightning, a swell of water for the bubble, ice for the comet, and clouds
+  that part for the paper plane. The file comes out of it, and it breaks up behind.
 - **iPhone Duo:** open, TwinDesk fills the inner screen, with the sidebar beside the page; closed, it's the phone's tab bar, on the same page.
 - **Galaxy Z Fold and other folding phones:** half open like a laptop, the computer's screen stays on the upper half, and the Remote and the Deck
   on the lower one. Half open like a book, the sidebar and the page have a half each.
