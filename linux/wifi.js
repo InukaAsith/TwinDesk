@@ -56,8 +56,21 @@ function nmcli(args, timeout = 20000) {
   });
 }
 
-// nmcli -t output: fields split on unescaped ':'.
-const fields = (line) => line.split(/(?<!\\):/).map((f) => f.replace(/\\:/g, ':'));
+// nmcli -t output: fields split on unescaped ':'; a ':' or '\' inside a field is
+// backslash-escaped, so an SSID or connection name with a backslash (Cafe\WiFi, or one
+// ending in a backslash, where the separator follows the escaped pair) reads back as itself.
+function fields(line) {
+  const out = [];
+  let cur = '';
+  for (let i = 0; i < line.length; i++) {
+    const c = line[i];
+    if (c === '\\' && i + 1 < line.length) cur += line[++i];
+    else if (c === ':') { out.push(cur); cur = ''; }
+    else cur += c;
+  }
+  out.push(cur);
+  return out;
+}
 
 // `nmcli connection up` with the network's password from a file only we can read.
 async function up(name, pass, ifname, wait) {
@@ -344,7 +357,7 @@ class Wifi {
   // A fresh scan lists this network.
   async _visible(ssid) {
     const out = await nmcli(['-t', '-f', 'SSID', 'device', 'wifi', 'list', ...(this.dev ? ['ifname', this.dev] : []), '--rescan', 'yes'], 15000).catch(() => '');
-    return out.split('\n').some((l) => l.replace(/\\:/g, ':') === ssid);
+    return out.split('\n').some((l) => fields(l)[0] === ssid);
   }
 
   async leave() {
@@ -387,4 +400,4 @@ class Wifi {
   }
 }
 
-module.exports = { Wifi };
+module.exports = { Wifi, fields };
