@@ -31,11 +31,11 @@
       "versions": [
         {
           "version": "3.6.3",
-          "buildVersion": "216",
+          "buildVersion": "219",
           "date": "2026-12-28",
-          "localizedDescription": "Flick: files leave and come in with the edge glowing and the screen bending, as on the computer, under any of the Flick plugin's animations. iPhone Duo: open, TwinDesk fills the inner screen. Home and Quick Settings appear smoothly as a computer connects, plugins can be tabs of their own (General › Modules), an iPhone's notifications, calls and music on the computer over Bluetooth, and new icons.",
+          "localizedDescription": "Flick: files leave and come in with the edge glowing and the screen bending, as on the computer, under any of the Flick plugin's animations. iPhone Duo: open, TwinDesk fills the inner screen. Received pictures and videos are saved to Photos. Home and Quick Settings appear smoothly as a computer connects, plugins can be tabs of their own (General › Modules), an iPhone's notifications, calls and music on the computer over Bluetooth, and new icons.",
           "downloadURL": "https://github.com/InukaAsith/TwinDesk/releases/download/v3.6.3/TwinDesk.ipa",
-          "size": 7229444,
+          "size": 7245682,
           "minOSVersion": "16.0"
         },
         {
