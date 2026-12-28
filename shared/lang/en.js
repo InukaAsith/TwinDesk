@@ -3,6 +3,8 @@
   if (typeof module === 'object' && module.exports) module.exports = messages;
   else (root.TwinDeskLanguages = root.TwinDeskLanguages || {})["en"] = messages;
 })(typeof globalThis !== 'undefined' ? globalThis : this, {
+  "Allow this device to open apps": "Allow this device to open apps",
+  "Opens this computer’s apps there, each in a window of its own. Needs control.": "Opens this computer’s apps there, each in a window of its own. Needs control.",
   "The service will restart briefly. Your settings and pairings will stay the same.": "The service will restart briefly. Your settings and pairings will stay the same.",
   "KDE window sharing": "KDE window sharing",
   "System managed": "System managed",
@@ -4330,7 +4332,6 @@
   "Receiving": "Receiving",
   "From your phone": "From your phone",
   "Flick": "Flick",
-  "In TwinDesk on the phone, open Flick, hold a photo and flick it off any side of the screen. It comes in on the opposite side here.": "In TwinDesk on the phone, open Flick, hold a photo and flick it off any side of the screen. It comes in on the opposite side here.",
   "Flick (file drags)": "Flick (file drags)",
   "Animation is off": "Animation is off",
   "Change the animation shown when files are dragged or flicked to another device, with their names and small pictures": "Change the animation shown when files are dragged or flicked to another device, with their names and small pictures",
@@ -4494,4 +4495,16 @@
   "It connects when the iPhone is near.": "It connects when the iPhone is near.",
   "Keep ADB connected": "Keep ADB connected",
   "Off: over Wi-Fi, ADB disconnects after a minute without use and connects again when needed. Text copied on the phone then comes only from TwinDesk there.": "Off: over Wi-Fi, ADB disconnects after a minute without use and connects again when needed. Text copied on the phone then comes only from TwinDesk there.",
+  "Connect a device, then set where it sits on the {page} page.": "Connect a device, then set where it sits on the {page} page.",
+  "Throw at the edge where the device is. Change where it sits on the {page} page.": "Throw at the edge where the device is. Change where it sits on the {page} page.",
+  "Drag animation": "Drag animation",
+  "Drop flicked files into what’s open": "Drop flicked files into what’s open",
+  "Edge only": "Edge only",
+  "Flick animation": "Flick animation",
+  "In TwinDesk on the phone, open Flick and drag a photo off any side of the screen. It comes in on the opposite side here.": "In TwinDesk on the phone, open Flick and drag a photo off any side of the screen. It comes in on the opposite side here.",
+  "Into the folder or the app in front here. An app gets them pasted, through the clipboard. Off: they go to Downloads": "Into the folder or the app in front here. An app gets them pasted, through the clipboard. Off: they go to Downloads",
+  "Only at the edge, as a file goes over. Dragged back, nothing shows": "Only at the edge, as a file goes over. Dragged back, nothing shows",
+  "Where your devices are": "Where your devices are",
+  "Show animations when dragging files": "Show animations when dragging files",
+  "by inukaasith": "by inukaasith",
 });

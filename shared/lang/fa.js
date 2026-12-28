@@ -3,6 +3,8 @@
   if (typeof module === 'object' && module.exports) module.exports = messages;
   else (root.TwinDeskLanguages = root.TwinDeskLanguages || {})["fa"] = messages;
 })(typeof globalThis !== 'undefined' ? globalThis : this, {
+  "Allow this device to open apps": "اجازه به این دستگاه برای باز کردن برنامه‌ها",
+  "Opens this computer’s apps there, each in a window of its own. Needs control.": "برنامه‌های این رایانه را آنجا باز می‌کند، هرکدام در پنجره‌ای جداگانه. به کنترل نیاز دارد.",
   "KDE window sharing": "اشتراک‌گذاری پنجره KDE",
   "System managed": "مدیریت‌شده توسط سیستم",
   "Install dependencies": "نصب پیش‌نیازها",
@@ -4896,7 +4898,6 @@
   "Receiving": "دریافت",
   "From your phone": "از گوشی شما",
   "Flick": "Flick",
-  "In TwinDesk on the phone, open Flick, hold a photo and flick it off any side of the screen. It comes in on the opposite side here.": "در TwinDesk روی گوشی، «Flick» را باز کنید، عکسی را نگه دارید و از هر سمت صفحه به بیرون پرتاب کنید. از سمت مقابل وارد اینجا می‌شود.",
   "Flick (file drags)": "Flick (کشیدن فایل)",
   "Animation is off": "پویانمایی خاموش است",
   "Change the animation shown when files are dragged or flicked to another device, with their names and small pictures": "تغییر پویانمایی‌ای که هنگام کشیدن یا پرتاب فایل‌ها به دستگاه دیگر، با نام و تصویر کوچک آن‌ها نشان داده می‌شود",
@@ -5060,4 +5061,16 @@
   "It connects when the iPhone is near.": "وقتی iPhone نزدیک باشد وصل می‌شود.",
   "Keep ADB connected": "متصل نگه داشتن ADB",
   "Off: over Wi-Fi, ADB disconnects after a minute without use and connects again when needed. Text copied on the phone then comes only from TwinDesk there.": "خاموش: از طریق Wi-Fi، ‏ADB پس از یک دقیقه بی‌استفاده ماندن قطع می‌شود و هنگام نیاز دوباره وصل می‌شود. متنی که در گوشی کپی می‌شود آن‌گاه فقط از TwinDesk در گوشی می‌آید.",
+  "Connect a device, then set where it sits on the {page} page.": "دستگاهی را متصل کنید، سپس جای آن را در صفحهٔ {page} تعیین کنید.",
+  "Throw at the edge where the device is. Change where it sits on the {page} page.": "به سمت لبه‌ای پرتاب کنید که دستگاه آنجاست. جای آن را در صفحهٔ {page} تغییر دهید.",
+  "Drag animation": "پویانمایی کشیدن",
+  "Drop flicked files into what’s open": "رها کردن فایل‌های پرتاب‌شده در آنچه باز است",
+  "Edge only": "فقط لبه",
+  "Flick animation": "پویانمایی Flick",
+  "In TwinDesk on the phone, open Flick and drag a photo off any side of the screen. It comes in on the opposite side here.": "در TwinDesk روی گوشی، «Flick» را باز کنید و عکسی را از هر سمت صفحه به بیرون بکشید. از سمت مقابل وارد اینجا می‌شود.",
+  "Into the folder or the app in front here. An app gets them pasted, through the clipboard. Off: they go to Downloads": "در پوشه یا برنامه‌ای که اینجا جلوست. در برنامه از راه کلیپ‌بورد جای‌گذاری می‌شوند. خاموش: به بارگیری‌ها می‌روند",
+  "Only at the edge, as a file goes over. Dragged back, nothing shows": "فقط در لبه، هنگام عبور فایل. اگر برگردانید، چیزی نشان داده نمی‌شود",
+  "Where your devices are": "جای دستگاه‌های شما",
+  "Show animations when dragging files": "نمایش پویانمایی هنگام کشیدن فایل‌ها",
+  "by inukaasith": "ساخته شده توسط inukaasith",
 });

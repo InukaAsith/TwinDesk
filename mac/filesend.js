@@ -22,6 +22,7 @@ const P = require('../shared/protocol.js');
 const awake = require('../shared/awake.js');
 const { Outbox } = require('../shared/outbox.js');
 const { Transfers, CTL } = require('../shared/transfers.js');
+const { isFlick } = require('../shared/flick-land.js');
 const { fileId, unpack, big, segBytes } = require('../shared/partials.js');
 
 const HIGH_WATER = 1024 * 1024; // pause reading while the socket has more than this queued
@@ -202,7 +203,7 @@ class FileSend extends EventEmitter {
 
   _offerAll(list, kind, batch, { name, items, cont }) {
     const bytes = list.reduce((s, f) => s + f.size, 0);
-    this.batches.set(batch, { kind, name, items, files: list.length, bytes, at: Date.now(), list, arrived: new Set(), cont });
+    this.batches.set(batch, { flick: isFlick(batch), kind, name, items, files: list.length, bytes, at: Date.now(), list, arrived: new Set(), cont });
     const c = this.server.current;
     const to = { id: (c && (c.deviceId || c.name)) || '', name: (c && c.name) || '' };
     const e = kind === 'send' && this.outbox.began ? this.outbox.began(batch, { list, cont, name, peer: to.id ? to : null }) : null;
@@ -565,7 +566,7 @@ class FileSend extends EventEmitter {
   // Files on their way: a batch as one entry {name, items, files, left, bytes, sent, at}; the others
   // one by one (the first few).
   get view() {
-    const batches = new Map([...this.batches].map(([id, b]) => [id, { id, kind: b.kind, name: b.name, items: b.items, files: b.files, left: 0, bytes: b.bytes, sent: b.bytes, at: b.at }]));
+    const batches = new Map([...this.batches].map(([id, b]) => [id, { id, kind: b.kind, name: b.name, items: b.items, files: b.files, left: 0, bytes: b.bytes, sent: b.bytes, at: b.at, flick: b.flick }]));
     const sending = [];
     let more = 0;
     for (const f of this.outgoing.values()) {

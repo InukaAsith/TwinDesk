@@ -38,7 +38,7 @@
 </p>
 
 <p align="center">
-  <a href="#whats-new"><b>What's new in 3.5</b></a> ·
+  <a href="#whats-new"><b>What's new in 3.6</b></a> ·
   <a href="#plugins"><b>Plugins</b></a> ·
   <a href="#iphone"><b>iPhone and iPad</b></a> ·
   <a href="#computers"><b>Computers</b></a> ·
@@ -297,7 +297,19 @@ The IPA is unsigned: AltStore, SideStore or another signing tool signs it with y
 
 <a name="whats-new"></a>
 
-# ✨ New in 3.5
+# ✨ New in 3.6
+
+- **[Flick](docs/flick.md):** throw photos and files off one screen and onto another, and see them leave here and come in there. Between
+  computers, phones and TwinDesk Web, and from phone to phone.
+- **Flick's own page on the phone,** like your Photos and Files, with a shelf and a Send button.
+- **TwinDesk Web, remade:** the new look and Home, the Deck, the computer's apps, plugins' pages and Flick, in any browser.
+- **Plugins on your phone:** a plugin on the computer can have a page on Android and iPhone. The first are Shared canvas and Shared notepad.
+- **Unlock an Android phone** with Touch ID or Windows Hello.
+- **Drag photos, videos and files straight out of TwinDesk** onto the desktop, a folder or an app.
+- **ADB uses far less of the network,** and Persian is here.
+
+<details>
+<summary><b>New in 3.5</b></summary>
 
 <p align="center">
   <img src=".github/assets/v35-hero.jpg" alt="TwinDesk 3.5: Your desk, your way. Plugins, Notchie and a new look" width="100%">
@@ -315,6 +327,8 @@ The IPA is unsigned: AltStore, SideStore or another signing tool signs it with y
 <p align="center">
   <img src=".github/assets/v35-look.jpg" alt="Aether, the new look, in dark and light" width="100%">
 </p>
+
+</details>
 
 <details>
 <summary><b>New in 3.4</b></summary>
@@ -504,6 +518,7 @@ what it may use before you install it. Every plugin is open source and read befo
 | **Connects over** | Same Wi-Fi | Wi-Fi, USB cable (to a Mac), Bluetooth |
 | **The computer's screen** | ✅ mirror or extend, touch, Apple Pencil | ✅ mirror or extend, touch, Apple Pencil |
 | **Files, clipboard, notifications, remote, camera, microphone** | ✅ | ✅ |
+| **Deck, the computer's apps, plugins' pages** | ✅ | ✅ |
 | **The iPhone's own screen on the computer** | through AirPlay | ✅ Share Screen, or AirPlay |
 | **Photos on the computer, Shortcuts, Back Tap, Lock Screen media** | Shortcuts | ✅ |
 

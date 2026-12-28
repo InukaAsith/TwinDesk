@@ -2,6 +2,8 @@
 // Flick, coming in (docs/flick.md): files dragged from a computer over the edge this phone is at, drawn here: light where they
 // come through, their small pictures out of it, along with the computer's pointer while they're still held. Only a picture
 // (`flick`, shared/flick.js): the files come as ever (Files.kt).
+//   A flick has the whole animation: the light bursts and a wave of it runs over the screen. Files only dragged across have a
+// small one, at the edge alone. Each has its switch.
 //   A window over everything that takes no touches, made at the first message and gone within two seconds of the last: the
 // Accessibility service's, else the app's (Draw over other apps, a little see-through: Android stops touches under more).
 // With neither, nothing is drawn. Off: Files › From the computer.
@@ -35,8 +37,11 @@ class FlickIn(core: Core) : Feature(core) {
     private var view: Scene? = null
     private var wm: WindowManager? = null
     private var id = ""
+    private var web: FlickScene? = null // the plugin's animation, in place of ours
 
     val on: Boolean get() = core.store.flag("flick.in", true)
+    val here: Boolean get() = core.store.flag("flick.here", true) // files flicked to this phone are taken; off: refused, and nothing drawn
+    val drags: Boolean get() = core.store.flag("flick.drag", true) // files dragged across, not flicked
 
     override fun onMessage(t: String, m: JSONObject): Boolean {
         if (t != "flick") return false
@@ -50,21 +55,53 @@ class FlickIn(core: Core) : Feature(core) {
         val what = m.optString("do")
         val from = m.optString("id")
         if (what == "hold" || what == "go") {
-            if (!on) return
-            val v = view ?: add() ?: return
+            val small = m.optBoolean("drag") && !m.optBoolean("flick")
+            if (!(if (small) drags else on && (here || m.optBoolean("drag")))) return
+            // A plugin's animation on the computer: the same one here.
+            val at = m.optDouble("at", 0.5).toFloat().let { if (it.isFinite()) it.coerceIn(0f, 1f) else 0.5f }
+            val files = m.optJSONArray("files") ?: JSONArray()
+            web?.let { w -> if (from == id && what == "go") { w.at(at); w.go(at); main.removeCallbacks(gone); main.postDelayed(gone, 6_000); return }; remove() }
+            val scene = core.pluginPages.scene
+            if (scene != null && !small) {
+                val side = m.optString("side").takeIf { it in SIDES } ?: return
+                remove()
+                val s = runCatching { FlickScene(InputService.running ?: core.ctx, core, scene) { remove() } }.getOrNull()
+                if (s != null && add(s.view)) {
+                    web = s; id = from
+                    val b = wm!!.currentBounds()
+                    s.begin(what, side, at, b.first, b.second, false, m.optInt("count", 1).coerceIn(1, 99999), files)
+                    main.removeCallbacks(gone); main.postDelayed(gone, if (what == "go") 7_000 else HOLD_MS + 1_000)
+                    return
+                }
+                s?.destroy()
+            }
+            val v = view ?: Scene(InputService.running ?: core.ctx).takeIf { add(it) }?.also { view = it } ?: return
             if (from != id) { id = from; v.fresh() }
+            // Whatever is or isn't heard after this, and with the screen off too: nothing of it stays.
+            main.removeCallbacks(gone)
+            main.postDelayed(gone, if (what == "go") 3_000 else HOLD_MS + 1_000)
             val side = m.optString("side").takeIf { it in SIDES } ?: return
             v.side = side
             v.place = m.optDouble("at", 0.5).toFloat().let { if (it.isFinite()) it.coerceIn(0f, 1f) else 0.5f }
             v.count = m.optInt("count", 1).coerceIn(1, 99999)
             v.pics = pics(m.optJSONArray("files"))
             v.held = m.optBoolean("drag")
+            v.small = small
+            v.tint(core.pluginPages.light ?: Color.WHITE)
             if (what == "go") v.go()
             v.invalidate()
             return
         }
-        val v = view ?: return
         if (from != id) return
+        web?.let { w ->
+            when (what) {
+                "at" -> w.at(m.optDouble("at", 0.5).toFloat().let { if (it.isFinite()) it.coerceIn(0f, 1f) else 0.5f })
+                "pics" -> w.pictures(m.optJSONArray("files") ?: JSONArray())
+                "off" -> w.off()
+            }
+            return
+        }
+        val v = view ?: return
         when (what) {
             "at" -> v.place = m.optDouble("at", 0.5).toFloat().let { if (it.isFinite()) it.coerceIn(0f, 1f) else 0.5f }
             "pics" -> v.pics = pics(m.optJSONArray("files"))
@@ -75,7 +112,7 @@ class FlickIn(core: Core) : Feature(core) {
 
     private fun pics(l: JSONArray?): List<Bitmap?> = (0 until min(3, l?.length() ?: 0)).map { i ->
         val s = l!!.optJSONObject(i)?.optString("thumb") ?: ""
-        if (s.isEmpty() || s.length > 64 * 1024) null
+        if (s.isEmpty() || s.length > 64 * 1024) l.optJSONObject(i)?.takeIf { !it.optBoolean("dir") }?.optString("name")?.takeIf { it.isNotEmpty() }?.let { n -> Flick.paper(n, 0xFFEEF3FA.toInt()) }
         else runCatching {
             val b = Base64.decode(s, Base64.DEFAULT)
             val o = BitmapFactory.Options().apply { inJustDecodeBounds = true }
@@ -84,9 +121,13 @@ class FlickIn(core: Core) : Feature(core) {
         }.getOrNull()
     }.ifEmpty { listOf(null) }
 
-    private fun add(): Scene? {
+    private fun WindowManager.currentBounds(): Pair<Int, Int> =
+        if (android.os.Build.VERSION.SDK_INT >= 30) currentWindowMetrics.bounds.let { it.width() to it.height() }
+        else android.util.DisplayMetrics().also { @Suppress("DEPRECATION") defaultDisplay.getRealMetrics(it) }.let { it.widthPixels to it.heightPixels }
+
+    private fun add(v: View): Boolean {
         val service = InputService.running
-        if (service == null && !Settings.canDrawOverlays(core.ctx)) return null
+        if (service == null && !Settings.canDrawOverlays(core.ctx)) return false
         val host: Context = service ?: core.ctx
         val p = WindowManager.LayoutParams(
             WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.MATCH_PARENT,
@@ -100,16 +141,18 @@ class FlickIn(core: Core) : Feature(core) {
             if (service == null) alpha = 0.79f
         }
         val m = host.getSystemService(Context.WINDOW_SERVICE) as WindowManager
-        val v = Scene(host)
-        if (runCatching { m.addView(v, p) }.isFailure) return null
+        if (runCatching { m.addView(v, p) }.isFailure) return false
         wm = m
-        view = v
-        return v
+        return true
     }
 
+    private val gone = Runnable { remove() }
+
     private fun remove() {
+        main.removeCallbacks(gone)
         view?.let { runCatching { wm?.removeViewImmediate(it) } }
-        view = null; wm = null; id = ""
+        web?.let { w -> runCatching { wm?.removeViewImmediate(w.view) }; w.destroy() }
+        view = null; web = null; wm = null; id = ""
     }
 
     private inner class Scene(ctx: Context) : View(ctx) {
@@ -118,6 +161,7 @@ class FlickIn(core: Core) : Feature(core) {
         var count = 1
         var pics: List<Bitmap?> = listOf(null)
         var held = false // still dragged: it goes along with the computer's pointer
+        var small = false // dragged across, not flicked: at the edge alone, and soon over
         private var began = SystemClock.uptimeMillis()
         private var went = 0L // let in
         private var left = 0L // taken back
@@ -131,6 +175,11 @@ class FlickIn(core: Core) : Feature(core) {
         private val text = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE; textSize = 13 * d; textAlign = Paint.Align.CENTER; isFakeBoldText = true }
         private val dot = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFFF3B4E.toInt() }
 
+        // The light's colour: the computer's animation's, white at its heart.
+        private var r = 255; private var g = 255; private var b = 255
+        fun tint(c: Int) { r = Color.red(c); g = Color.green(c); b = Color.blue(c) }
+        private fun lit(a: Int) = Color.argb(a, r, g, b)
+
         fun fresh() { began = SystemClock.uptimeMillis(); went = 0; left = 0; x = Float.NaN }
         fun go() { if (went == 0L) went = SystemClock.uptimeMillis() }
         fun off() { if (left == 0L) left = SystemClock.uptimeMillis() }
@@ -143,35 +192,51 @@ class FlickIn(core: Core) : Feature(core) {
             val ex = when (side) { "left" -> 0f; "right" -> w; else -> place * w }
             val ey = when (side) { "top" -> 0f; "bottom" -> h; else -> place * h }
             val since = if (went > 0) now - went else 0L
-            val out = if (left > 0) 1 - min(1f, (now - left) / 220f) else if (went > 0) 1 - ((since - 1150) / 300f).coerceIn(0f, 1f) else 1f
+            val out = if (left > 0) 1 - min(1f, (now - left) / 220f) else if (went > 0) 1 - ((since - (if (small) 520 else 1150)) / (if (small) 220f else 300f)).coerceIn(0f, 1f) else 1f
             // Held too long with nothing more said (the computer went): it goes by itself.
-            if (out <= 0f || (went == 0L && now - began > 60_000)) { main.post { if (view === this) remove() }; return }
+            if (out <= 0f || (went == 0L && now - began > HOLD_MS)) { main.post { if (view === this) remove() }; return }
 
             // The light: breathing while held, a bloom that runs over the screen and fades once let in.
             val up = min(1f, (now - began) / 260f)
             val breath = 1 + 0.05f * kotlin.math.sin((now - began) / 480f)
             val run = min(1f, since / 520f)
-            val reach = min(w, h) * (0.34f * up * breath + 1.3f * run)
+            val reach = min(w, h) * (if (small) 0.16f * up else 0.34f * up * breath + 0.5f * run)
             val a = (if (went > 0) (1 - run) else up) * out
             if (a > 0.01f && reach > 1) {
                 val s = (225 * a).toInt()
-                light.shader = RadialGradient(ex, ey, reach, intArrayOf(Color.argb(s, 255, 255, 255), Color.argb((s * 0.45f).toInt(), 244, 249, 255), Color.TRANSPARENT), floatArrayOf(0f, 0.45f, 1f), Shader.TileMode.CLAMP)
-                c.drawRect(0f, 0f, w, h, light)
+                if (!small) { // tall, along the whole edge, as on the screen it comes from
+                    val deep = min(w, h) * 0.34f
+                    val (x0, y0) = when (side) { "right" -> w to 0f; "bottom" -> 0f to h; else -> 0f to 0f }
+                    val (x1, y1) = when (side) { "left" -> deep to 0f; "right" -> w - deep to 0f; "top" -> 0f to deep; else -> 0f to h - deep }
+                    light.shader = android.graphics.LinearGradient(x0, y0, x1, y1, intArrayOf(Color.argb((184 * a).toInt(), 255, 255, 255), lit((87 * a).toInt()), Color.TRANSPARENT), floatArrayOf(0f, 0.3f, 1f), Shader.TileMode.CLAMP)
+                    c.drawRect(min(x0, x1), min(y0, y1), if (x0 == x1) w else max(x0, x1), if (y0 == y1) h else max(y0, y1), light)
+                }
+                light.shader = RadialGradient(ex, ey, reach, intArrayOf(Color.argb(s, 255, 255, 255), lit((s * 0.45f).toInt()), Color.TRANSPARENT), floatArrayOf(0f, 0.45f, 1f), Shader.TileMode.CLAMP)
+                c.drawRect(max(0f, ex - reach), max(0f, ey - reach), min(w, ex + reach), min(h, ey + reach), light)
+            }
+            // The wave: a ring of light that opens from the edge and runs over the whole screen, faster as it goes.
+            val t = (since - 150) / 1000f
+            if (went > 0 && !small && t > 0 && t < 0.85f) {
+                val far = min(w, h) * (0.2f + 1.5f * t + 1.9f * t * t)
+                val k0 = min(1f, t / 0.08f) * (1 - ((t - 0.38f) / 0.45f).coerceIn(0f, 1f)) * out
+                val thick = (min(w, h) * 0.11f / far).coerceAtMost(0.9f)
+                light.shader = RadialGradient(ex, ey, far, intArrayOf(Color.TRANSPARENT, lit((46 * k0).toInt()), lit((170 * k0).toInt()), Color.TRANSPARENT), floatArrayOf(0f, 1 - thick, 1 - thick * 0.3f, 1f), Shader.TileMode.CLAMP)
+                c.drawRect(max(0f, ex - far), max(0f, ey - far), min(w, ex + far), min(h, ey + far), light)
             }
 
             // The files: half in at the edge, then to their place or the pointer, eased by the time gone, not the frames drawn.
             val inX = when (side) { "left" -> 1f; "right" -> -1f; else -> 0f }
             val inY = when (side) { "top" -> 1f; "bottom" -> -1f; else -> 0f }
             val p = core.pointer
-            var tx = ex + inX * (if (went > 0) w * 0.42f else 6 * d)
-            var ty = ey + inY * (if (went > 0) h * 0.32f else 6 * d)
-            if (went > 0 && held && p.shown) { tx = p.x + 34 * d; ty = p.y + 40 * d }
+            var tx = ex + inX * (if (small) 44 * d else if (went > 0) w * 0.42f else 6 * d)
+            var ty = ey + inY * (if (small) 44 * d else if (went > 0) h * 0.32f else 6 * d)
+            if (went > 0 && held && !small && p.shown) { tx = p.x + 34 * d; ty = p.y + 40 * d }
             if (x.isNaN()) { x = ex - inX * 60 * d; y = ey - inY * 60 * d; last = now }
             val k = 1 - exp(-(now - last) / (if (held && since > 250) 40f else 95f))
             last = now
             x += (tx - x) * k
             y += (ty - y) * k
-            val side0 = 96 * d * (0.8f + 0.2f * up)
+            val side0 = (if (small) 64 else 96) * d * (0.8f + 0.2f * up)
             pics.forEachIndexed { i, b ->
                 c.save()
                 c.translate(x, y)
@@ -204,5 +269,8 @@ class FlickIn(core: Core) : Feature(core) {
         }
     }
 
-    private companion object { val SIDES = setOf("left", "right", "top", "bottom") }
+    private companion object {
+        val SIDES = setOf("left", "right", "top", "bottom")
+        const val HOLD_MS = 10_000L // held at the edge: the picture goes, the files are still held
+    }
 }

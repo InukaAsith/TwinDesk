@@ -92,6 +92,7 @@ class PluginHost {
     this.asks = new Map();
     this.seq = 0;
     this.net = null;
+    this.web = null; // TwinDesk Web's devices (shared/web/pluginnet.js): for the phones' pages only
   }
 
   attach(o) {
@@ -112,6 +113,24 @@ class PluginHost {
     });
     this._sayHi();
     if (this.phones) this.phones.tell();
+  }
+
+  // TwinDesk Web's devices, for plugins' pages on phones.
+  attachWeb(web) {
+    this.web = web;
+    web.message = (m, from) => { if (this.phones) this.phones.message(m, from); };
+    web.up = (id) => { if (this.phones) this.phones.tell(id); this._changed(); };
+    web.down = (id) => { if (this.phones) this.phones.gone(id); this._changed(); };
+    web.file = (id, dev, name) => (this.phones ? this.phones.file(id, dev, name) : null);
+    if (this.phones) this.phones.tell();
+  }
+
+  // Everyone a phone page may be on: the session's or the mesh's devices, and the web ones.
+  _everyone() {
+    const { net, web } = this;
+    if (!web || !net) return net || web;
+    const of = (id) => (web.ids().includes(id) ? web : net);
+    return { ids: () => [...net.ids(), ...web.ids()], info: (id) => of(id).info(id), ble: (id) => of(id).ble(id), send: (id, m) => of(id).send(id, m) };
   }
 
   // ---- running ----
@@ -314,7 +333,7 @@ class PluginHost {
   _phones() {
     if (!this.phones) {
       const { PluginPhone } = require('./plugin-phone.js');
-      this.phones = new PluginPhone({ net: () => this.net, log: this.log, may: (id, dev) => this._mayUse(id, dev), refused: (l, dev) => this._refused(l, dev), fits: (m) => this._fits(m), safe: (l, fn, ...a) => this._safe(l, fn, ...a) });
+      this.phones = new PluginPhone({ net: () => this._everyone(), log: this.log, may: (id, dev) => this._mayUse(id, dev), refused: (l, dev) => this._refused(l, dev), fits: (m) => this._fits(m), safe: (l, fn, ...a) => this._safe(l, fn, ...a) });
     }
     return this.phones;
   }
@@ -347,10 +366,11 @@ class PluginHost {
     if (!live || !this._talks(live) || typeof dev !== 'string' || !['always', 'hour', 'no'].includes(how)) return false;
     const all = { ...this._access(id) };
     const known = Object.hasOwn(all, dev);
-    if (!known && !(this.net && this.net.ids().includes(dev))) return false;
+    const here = this._everyone();
+    if (!known && !(here && here.ids().includes(dev))) return false;
     const had = this._mayUse(id, dev);
     if (how === 'always') delete all[dev];
-    else all[dev] = { how, until: how === 'hour' ? Date.now() + HOUR_MS : 0, name: String((this.net && this.net.info(dev).name) || (known && all[dev].name) || '').slice(0, 100) };
+    else all[dev] = { how, until: how === 'hour' ? Date.now() + HOUR_MS : 0, name: String((here && here.info(dev).name) || (known && all[dev].name) || '').slice(0, 100) };
     this.store.saveAccess(id, all);
     this.log(`[plugins] ${id}: ${dev} ${{ always: 'allowed', hour: 'allowed for an hour', no: 'not allowed' }[how]}`);
     live.refused.delete(dev);
@@ -478,7 +498,8 @@ class PluginHost {
   _devices(live) {
     if (!this._talks(live)) return null;
     const id = live.m.id, all = this._access(id);
-    const here = (this.net ? this.net.ids() : []).map((dev) => ({ dev, ...this.net.info(dev) })).filter((d) => (this._peers(live) && (!d.os || COMPUTERS.includes(d.os))) || (live.m.phone && (d.os === 'android' || d.os === 'ios')));
+    const net = this._everyone();
+    const here = (net ? net.ids() : []).map((dev) => ({ dev, ...net.info(dev) })).filter((d) => (this._peers(live) && (!d.os || COMPUTERS.includes(d.os))) || (live.m.phone && (d.os === 'android' || d.os === 'ios' || d.os === 'web')));
     const away = Object.keys(all).filter((dev) => !here.some((d) => d.dev === dev)).map((dev) => ({ dev, name: all[dev].name, away: true }));
     return [...here, ...away].map((d) => {
       const a = Object.hasOwn(all, d.dev) ? all[d.dev] : null;

@@ -35,6 +35,8 @@ const ICONS = {
   doc: 'M5 2.5h6.5L15 6v11.5H5z M11.5 2.5V6H15',
   folder: 'M2.5 5h5.5l1.5 2h8v9.5h-15z',
   camera: 'M2.5 6h10v8h-10z M12.5 8.5l5-2.5v8l-5-2.5', // a video camera: Camera
+  flick: 'M8.5 4h8v12h-8z M2.5 7h3.5 M1.5 10h4.5 M2.5 13h3.5',
+  shelf: 'M3 11l2-6.5h10L17 11v5H3z M3 11h4l1 2h4l1-2h4',
   rezume: 'M2 4.5h8v6H2z M1 12.5h10 M13.5 6.5h4.5v10h-4.5z M15.2 14.5h1.1 M3.5 16h6 M8 14.4l1.6 1.6L8 17.6', // a computer and a phone, something going across: ReZume
   remote: 'M7 2.5h6v15H7z M10 5.2v.1 M8.6 8.5h2.8 M8.6 11h2.8 M8.6 13.5h2.8', // a remote control: Remote
   globe: 'M10 2.5a7.5 7.5 0 1 0 0 15 7.5 7.5 0 0 0 0-15z M2.5 10h15 M10 2.5c-2.2 2.3-2.2 12.7 0 15 M10 2.5c2.2 2.3 2.2 12.7 0 15', // Sharing

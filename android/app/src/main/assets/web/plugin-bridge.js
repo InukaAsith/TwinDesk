@@ -1,18 +1,19 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
 // What a plugin's page on a phone gets before its own scripts (docs/plugins.md, "A page on the phone"): the same on Android
 // (PluginPages.kt) and iPhone (PluginPages.swift). The app puts window.__tdLook = {dark, accent, os, can, name} before it, answers
-// post(id, op, json) with __td(id, error, value), and says what happened with __td(-1, '', state) and __td(-2, '', x, y, z, upX, upY, upZ, seconds).
+// post(id, op, json) with __td(id, error, value), and says what happened with __td(-1, '', state), __td(-3, '', false) (the computer is back) and __td(-2, '', x, y, z, upX, upY, upZ, seconds).
 // Ops that start with @ are the phone's own; the app checks each against what the plugin's manifest says it uses.
 'use strict';
 (() => {
-  const droid = window.TDPlugin, look = window.__tdLook || {}, waits = new Map(), states = [], moves = new Set();
+  const droid = window.TDPlugin, look = window.__tdLook || {}, waits = new Map(), states = [], moves = new Set(), aways = [];
   const post = droid ? (i, op, a) => droid.call(i, op, a) : (i, op, a) => window.webkit.messageHandlers.TDPlugin.postMessage({ i, op, a });
-  let n = 0, last, had = false, back = null;
+  let n = 0, last, had = false, back = null, away = !!look.away;
   try { delete window.TDPlugin; delete window.__tdLook; } catch (_) { /* stays */ }
   // Its only way out is this one.
   for (const k of ['RTCPeerConnection', 'webkitRTCPeerConnection', 'WebTransport', 'WebSocket', 'EventSource']) try { Object.defineProperty(window, k, { value: undefined }); } catch (_) { /* the page's rules stop it too */ }
   const td = (i, e, v, ...more) => {
     if (i === -1) { last = v; had = true; for (const f of states) f(v); return; }
+    if (i === -3) { away = !!v; for (const f of aways) f(away); return; }
     if (i === -2) { const m = [v, ...more]; for (const f of moves) f(v === null ? null : { rot: m.slice(0, 3), up: m.slice(3, 6), dt: m[6] }); return; }
     const w = waits.get(i);
     if (!w) return;
@@ -32,6 +33,12 @@
       // Back (the button, or the swipe from the edge): f() → true if it went back in the page; else the page closes.
       onBack: (f) => { back = f; },
       close: () => ask('@close'),
+      // The computer away (phone.away in the manifest): the page opened from what this phone kept, to read. away: so now; onAway(f): f(false) once
+      // the computer is back, before its state comes. keep: what the page needs then, 2 MB each; null removes. kept: that, or null.
+      get away() { return away; },
+      onAway: (f) => { aways.push(f); },
+      keep: (key, v) => ask('@keep', { key: String(key), v: v === undefined || v === null ? '' : JSON.stringify(v) }),
+      kept: (key) => ask('@kept', { key: String(key) }).then((r) => (r.v ? JSON.parse(r.v) : null)),
       haptic: (kind) => ask('@haptic', { kind }), // 'tap' | 'heavy' | 'good' | 'bad'
       awake: (on) => ask('@awake', { on: !!on }), // the screen stays on while the page is open
       turn: (how) => ask('@turn', { how }), // 'any' | 'portrait' | 'landscape'

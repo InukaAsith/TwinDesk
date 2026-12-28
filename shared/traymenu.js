@@ -71,7 +71,7 @@ const items = (m, list) => (list || []).filter((x) => !x.module || on(m, x.modul
 function template(m) {
   const t = m.t || ((text) => text); // platforms opt in without changing their existing menus
   const status = { label: m.status, enabled: false };
-  const shelf = m.fileShelf && on(m, 'files') ? [{ label: t('File Shelf'), click: m.fileShelf }] : [];
+  const shelf = m.fileShelf && on(m, 'files') && on(m, 'fileshelf') ? [{ label: t('File Shelf'), click: m.fileShelf }] : [];
   const extra = m.extra || [];
   if (!m.connected && m.ancs) { // only an iPhone's Bluetooth
     return [{ label: m.ancs.status, enabled: false }, ...items(m, m.ancs.items), sep, { label: t('Connection'), submenu: [...m.ancs.connection, sep, ...(m.again ? [m.again] : []), connectTo(m, t)] }, ...extra, sep,

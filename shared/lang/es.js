@@ -3,6 +3,8 @@
   if (typeof module === 'object' && module.exports) module.exports = messages;
   else (root.TwinDeskLanguages = root.TwinDeskLanguages || {})["es"] = messages;
 })(typeof globalThis !== 'undefined' ? globalThis : this, {
+  "Allow this device to open apps": "Permitir que este dispositivo abra apps",
+  "Opens this computer’s apps there, each in a window of its own. Needs control.": "Abre allí las apps de este ordenador, cada una en su propia ventana. Necesita el control.",
   "The service will restart briefly. Your settings and pairings will stay the same.": "El servicio se reiniciará brevemente. Se conservarán los ajustes y los emparejamientos.",
   "KDE window sharing": "Compartir ventanas en KDE",
   "System managed": "Gestionado por el sistema",
@@ -4328,7 +4330,6 @@
   "Receiving": "Al recibir",
   "From your phone": "Desde tu teléfono",
   "Flick": "Flick",
-  "In TwinDesk on the phone, open Flick, hold a photo and flick it off any side of the screen. It comes in on the opposite side here.": "En TwinDesk en el teléfono, abre Flick, mantén pulsada una foto y lánzala por cualquier lado de la pantalla. Aquí entra por el lado opuesto.",
   "Flick (file drags)": "Flick (arrastre de archivos)",
   "Animation is off": "La animación está desactivada",
   "Change the animation shown when files are dragged or flicked to another device, with their names and small pictures": "Cambiar la animación que se muestra al arrastrar o lanzar archivos a otro dispositivo, con sus nombres e imágenes pequeñas",
@@ -4492,4 +4493,16 @@
   "It connects when the iPhone is near.": "Se conecta cuando el iPhone está cerca.",
   "Keep ADB connected": "Mantener ADB conectado",
   "Off: over Wi-Fi, ADB disconnects after a minute without use and connects again when needed. Text copied on the phone then comes only from TwinDesk there.": "Desactivado: por Wi-Fi, ADB se desconecta tras un minuto sin uso y se vuelve a conectar cuando hace falta. El texto copiado en el teléfono llega entonces solo desde TwinDesk en él.",
+  "Connect a device, then set where it sits on the {page} page.": "Conecta un dispositivo y luego indica dónde está en la página {page}.",
+  "Throw at the edge where the device is. Change where it sits on the {page} page.": "Lanza hacia el borde donde está el dispositivo. Cambia su lugar en la página {page}.",
+  "Drag animation": "Animación al arrastrar",
+  "Drop flicked files into what’s open": "Soltar los archivos lanzados en lo que esté abierto",
+  "Edge only": "Solo el borde",
+  "Flick animation": "Animación de Flick",
+  "In TwinDesk on the phone, open Flick and drag a photo off any side of the screen. It comes in on the opposite side here.": "En TwinDesk en el teléfono, abre Flick y arrastra una foto fuera de cualquier lado de la pantalla. Aquí entra por el lado opuesto.",
+  "Into the folder or the app in front here. An app gets them pasted, through the clipboard. Off: they go to Downloads": "En la carpeta o la app que está delante aquí. En una app se pegan, mediante el portapapeles. Desactivado: van a Descargas",
+  "Only at the edge, as a file goes over. Dragged back, nothing shows": "Solo en el borde, cuando un archivo pasa. Si lo devuelves, no se muestra nada",
+  "Where your devices are": "Dónde están tus dispositivos",
+  "Show animations when dragging files": "Mostrar animaciones al arrastrar archivos",
+  "by inukaasith": "por inukaasith",
 });

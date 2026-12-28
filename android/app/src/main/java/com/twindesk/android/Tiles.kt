@@ -11,6 +11,7 @@ package com.twindesk.android
 import android.content.Intent
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -142,7 +143,7 @@ fun TilesCard(core: Core) {
     val host = core.host ?: return
     val ctx = LocalContext.current
     val name = host.name
-    val pick = rememberLauncherForActivityResult(ActivityResultContracts.GetMultipleContents()) { uris -> if (uris.isNotEmpty()) core.files.send(core.files.describe(uris), "send") }
+    val photos = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia()) { uris -> if (uris.isNotEmpty()) core.files.send(core.files.describe(uris), "send") }
     val c = core.dev.computer
     val can = c?.optJSONObject("can")
     val toast = { text: String -> Toast.makeText(ctx, text, Toast.LENGTH_SHORT).show() }
@@ -158,7 +159,8 @@ fun TilesCard(core: Core) {
         Def("gamepad", tr("Gamepad"), Ico.gamepad, g(0xFFBF5AF2, 0xFF8944AB), state = { tr("Keys or a controller") }) { remote("gamepad") },
         Def("air", tr("Air mouse"), Ico.air, g(0xFF5AC8FA, 0xFF30B0C7), state = { tr("Point to move") }) { remote("air") },
         Def("present", tr("Presentation"), Ico.present, g(0xFFFF9F0A, 0xFFFF6B00), state = { tr("Next, previous, pointer") }) { remote("present") },
-        Def("files", tr("Send files"), Ico.send, g(0xFF64D2FF, 0xFF0A84FF), state = { tr("To Downloads") }) { pick.launch("*/*") },
+        Def("files", tr("Send files"), Ico.send, g(0xFF64D2FF, 0xFF0A84FF), state = { tr("To Downloads") }) { page("Flick") },
+        Def("photos", tr("Send photos"), Ico.photo, g(0xFFFFD60A, 0xFFFF9500), state = { tr("To {name}", "name" to name) }) { photos.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo)) },
         Def("clipboard", tr("Send clipboard"), Ico.clipboard, g(0xFF64D2FF, 0xFF30B0C7), state = { tr("What’s copied here") }) {
             toast(if (core.clip.sendCurrent(true)) tr("Clipboard sent to {name}", "name" to name) else tr("Nothing to send on the clipboard"))
         },

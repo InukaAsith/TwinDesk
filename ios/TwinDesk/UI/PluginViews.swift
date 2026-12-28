@@ -10,12 +10,13 @@ struct PluginsView: View {
 
     var body: some View {
         let _ = core.tick
-        let name = core.host?.name ?? ""
+        let pages = core.pluginPages.pages
+        let name = (core.connected ? core.host?.name : pages.first.map { core.pluginPages.savedFrom($0.id) }) ?? ""
         PageScroll(title: tr("Plugins")) {
-            if !core.connected { NeedsComputer(what: tr("Plugins")) }
+            if !core.connected && pages.isEmpty { NeedsComputer(what: tr("Plugins")) }
             else {
-                Text(tr("From the plugins on {name}. They run there.", ["name": name])).font(.subheadline).foregroundStyle(.secondary).frame(maxWidth: .infinity, alignment: .leading)
-                ForEach(core.pluginPages.pages) { p in
+                Text(core.connected ? tr("From the plugins on {name}. They run there.", ["name": name]) : tr("{name} isn’t connected. These open as they were, read-only.", ["name": name])).font(.subheadline).foregroundStyle(.secondary).frame(maxWidth: .infinity, alignment: .leading)
+                ForEach(pages) { p in
                     Button { ui.cover = .plugin(p.id) } label: {
                         HStack(spacing: 14) {
                             PluginIcon(page: p)
@@ -28,7 +29,7 @@ struct PluginsView: View {
                         }.contentShape(Rectangle())
                     }.buttonStyle(.plain).glassCard()
                 }
-                if core.link.viaBle { Text(tr("They open while this phone and {name} are on Wi-Fi.", ["name": name])).font(.footnote).foregroundStyle(.secondary) }
+                if core.connected && core.link.viaBle { Text(tr("They open while this phone and {name} are on Wi-Fi.", ["name": name])).font(.footnote).foregroundStyle(.secondary) }
             }
         }
     }
@@ -159,6 +160,7 @@ struct PluginScreen: View {
     @State private var web: PluginWeb?
     @State private var at = 0.0
     @State private var why = ""
+    @State private var away = false
 
     var body: some View {
         let _ = core.tick
@@ -175,6 +177,8 @@ struct PluginScreen: View {
                     Button { close() } label: { Image(systemName: "xmark").font(.system(size: 15, weight: .semibold)).frame(width: 48, height: 44).contentShape(Rectangle()) }.accessibilityLabel(tr("Close"))
                 }
             }.frame(height: 44)
+            // Opened without its computer: said above it, until that one is back.
+            if away { Text(tr("As it was on {name}. Read-only until it’s connected.", ["name": core.pluginPages.savedFrom(id)])).font(.footnote).foregroundStyle(.secondary).multilineTextAlignment(.center).padding(.horizontal, 16).padding(.bottom, 8) }
             ZStack {
                 if let w = web { PluginWebView(view: w.view).id(w.page.ver) }
                 if page == nil || web == nil {
@@ -190,7 +194,8 @@ struct PluginScreen: View {
         .onAppear { load(page) }
         // Gone for a moment (the network changed), the page stays; back in a new version, it opens anew.
         .onChange(of: page) { load($0) }
-        .onChange(of: phase) { p in if p == .active { web?.back() } else if p == .background { web?.away() } }
+        .onChange(of: core.connected) { _ in load(core.pluginPages.pages.first { $0.id == id }) }
+        .onChange(of: phase) { p in if p == .active { web?.back(); away = web?.away ?? false } else if p == .background { web?.hide() } }
         .onDisappear { web?.destroy(); web = nil; Orientation.free() }
     }
 
@@ -210,13 +215,14 @@ struct PluginScreen: View {
     private func load(_ page: PluginPages.Page?) {
         guard let page = page else { return }
         why = ""
-        if let w = web, w.page.ver == page.ver { w.back(); return }
+        if let w = web, w.page.ver == page.ver { w.back(); away = w.away; return }
         core.pluginPages.fetch(page, { at = $0 }) { e in
             guard ui.cover == .plugin(id) else { return }
             if !e.isEmpty { why = e; return }
             if web?.page.ver == page.ver { return }
             web?.destroy()
             web = PluginWeb(page, core: core, dark: scheme == .dark) { close() }
+            away = web?.away ?? false
         }
     }
 }
@@ -236,6 +242,7 @@ final class PluginWeb: NSObject, WKScriptMessageHandler, WKURLSchemeHandler, WKN
     private let dir: URL
     private let close: () -> Void
     private let start: URL
+    private(set) var away: Bool // opened from what this phone kept; ends as the computer is back
     private var gone = false, shown = false, awake = false
     private var motion: PhoneMotion?
 
@@ -243,6 +250,7 @@ final class PluginWeb: NSObject, WKScriptMessageHandler, WKURLSchemeHandler, WKN
         self.page = page
         self.core = core
         self.close = close
+        away = !core.connected
         dir = core.pluginPages.dir(page)
         start = URL(string: "\(Self.scheme)://\(page.id)/")!.appendingPathComponent(page.html)
         let cfg = WKWebViewConfiguration()
@@ -253,7 +261,7 @@ final class PluginWeb: NSObject, WKScriptMessageHandler, WKURLSchemeHandler, WKN
         var hue = (CGFloat(0), CGFloat(0), CGFloat(0), CGFloat(0))
         TDColor.uiAccent.getRed(&hue.0, green: &hue.1, blue: &hue.2, alpha: &hue.3)
         let hex = [hue.0, hue.1, hue.2].map { String(format: "%02x", Int((min(1, max(0, $0)) * 255).rounded())) }.joined()
-        let look = encodeJSON(["dark": dark, "accent": "#" + hex, "os": "ios", "name": UIDevice.current.model, "can": Array(page.uses)]) ?? "{}"
+        let look = encodeJSON(["dark": dark, "accent": "#" + hex, "os": "ios", "name": UIDevice.current.model, "away": away, "can": Array(page.uses)]) ?? "{}"
         let bridge = Bundle.main.url(forResource: "web", withExtension: nil).flatMap { try? String(contentsOf: $0.appendingPathComponent("plugin-bridge.js"), encoding: .utf8) } ?? ""
         cfg.userContentController.addUserScript(WKUserScript(source: "window.__tdLook=\(look);\n\(bridge)", injectionTime: .atDocumentStart, forMainFrameOnly: true))
         let files = WeakFiles()
@@ -283,7 +291,7 @@ final class PluginWeb: NSObject, WKScriptMessageHandler, WKURLSchemeHandler, WKN
 
     // ---- its files ----
 
-    private static let types = ["html": "text/html", "js": "text/javascript", "mjs": "text/javascript", "css": "text/css", "json": "application/json", "svg": "image/svg+xml",
+    static let types = ["html": "text/html", "js": "text/javascript", "mjs": "text/javascript", "css": "text/css", "json": "application/json", "svg": "image/svg+xml",
                                 "png": "image/png", "jpg": "image/jpeg", "jpeg": "image/jpeg", "webp": "image/webp", "gif": "image/gif", "woff2": "font/woff2", "woff": "font/woff",
                                 "ttf": "font/ttf", "txt": "text/plain", "md": "text/plain"]
 
@@ -322,6 +330,7 @@ final class PluginWeb: NSObject, WKScriptMessageHandler, WKURLSchemeHandler, WKN
         let i = (o["i"] as? NSNumber)?.intValue ?? 0, a = decodeJSON((o["a"] as? String) ?? "") ?? [:]
         if op == "@ready" { back(); return }
         if op.hasPrefix("@") { own(i, op, a); return }
+        if away { js(i, tr("Read-only until {name} is connected.", ["name": core?.pluginPages.savedFrom(page.id) ?? ""]), NSNull()); return }
         core?.pluginPages.ask(msg(PluginPages.t, ["k": "call", "p": page.id, "op": String(op.prefix(60)), "a": a])) { [weak self] r in
             var e = ""
             if r["e"] != nil {
@@ -337,6 +346,13 @@ final class PluginWeb: NSObject, WKScriptMessageHandler, WKURLSchemeHandler, WKN
     private func own(_ i: Int, _ op: String, _ a: JSON) {
         let need = ["@copy": "clipboard", "@paste": "clipboard", "@share": "share", "@open": "open", "@voice": "voice", "@motion": "motion"][op] ?? ""
         if !need.isEmpty && !page.uses.contains(need) { return js(i, need == "voice" ? "Use the keyboard’s microphone." : "phone.uses: \(need)", NSNull()) }
+        // Kept for when the computer is away: also as the page goes off the screen.
+        if op == "@kept" { core?.pluginPages.kept(page.id, a.str("key", max: 200)) { [weak self] v in self?.js(i, "", ["v": v]) }; return }
+        if op == "@keep" {
+            guard page.away, !away else { return js(i, page.away ? "not kept" : "phone.away", NSNull()) }
+            core?.pluginPages.keep(page.id, a.str("key", max: 200), a.str("v", max: .max)) { [weak self] ok in self?.js(i, ok ? "" : "not kept", true) }
+            return
+        }
         guard shown, let core = core else { return js(i, "not on the screen", NSNull()) }
         switch op {
         case "@haptic":
@@ -390,9 +406,14 @@ final class PluginWeb: NSObject, WKScriptMessageHandler, WKURLSchemeHandler, WKN
         guard !gone else { return }
         shown = true
         if awake { UIApplication.shared.isIdleTimerDisabled = true }
+        if away, core?.connected != true {
+            core?.pluginPages.savedState(page.id) { [weak self] s in if self?.away == true { self?.js(-1, "", s) } }
+            return
+        }
+        if away { away = false; js(-3, "", false) }
         core?.pluginPages.show(page.id) { [weak self] s in self?.js(-1, "", s) }
     }
-    func away() {
+    func hide() {
         shown = false
         motion?.stop(); motion = nil
         if awake { UIApplication.shared.isIdleTimerDisabled = false }
@@ -400,7 +421,7 @@ final class PluginWeb: NSObject, WKScriptMessageHandler, WKURLSchemeHandler, WKN
     }
     func destroy() {
         guard !gone else { return }
-        away()
+        hide()
         gone = true
         view.configuration.userContentController.removeScriptMessageHandler(forName: "TDPlugin")
         view.stopLoading()

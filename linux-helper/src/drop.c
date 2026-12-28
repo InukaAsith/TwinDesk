@@ -11,7 +11,8 @@
 // held in a file manager drag here: caught the same way, the input goes home with the files
 // (capture_drag_return) and that button is let go on the strip.
 // drop_flick_sides: sides whose device the mouse isn't shared with. Files pulled away from one and thrown onto the very
-// border (thrown) find the strip there; any other drag never does. The drag stays the file manager's: main hears
+// border (thrown) find the strip there; any other drag never does (thrown at the side the mouse goes over, they cross as
+// any drag and main hears `flick {do: thrown}` just before). The drag stays the file manager's: main hears
 // where it is held (`flick {do, side, offset, paths}`), and dropped there the files are sent.
 // The window and its XDND messages live on the injection connection (events from main.c).
 #include "helper.h"
@@ -31,7 +32,8 @@ static int hasUris, requested, taken;
 static double takenAt;
 static int flickSides[4], nFlick, stripFlick, over; // over: a drag of files is held over such a side
 static double told, upAt;
-static struct { int on, d; double at; } throws[4]; // by flickSides: the nearest so far, when pulled away; this drag's
+static struct { int on, d; double at; } throws[4]; // by side: the nearest so far, when pulled away; this drag's
+static int pulling, stripThrown; // something is in throws; the drag on the strip was thrown at it, not carried there
 static Atom A_AWARE, A_ENTER, A_POSITION, A_STATUS, A_LEAVE, A_DROP, A_FINISHED, A_SELECTION, A_TYPELIST, A_COPY, A_URIS, A_PROP;
 
 void drop_config(const JObj *c) { dragFiles = jbool(c, "dragFiles", 1); }
@@ -44,8 +46,9 @@ void drop_flick_sides(const char *list) {
 }
 
 // Pulled 80 px away from the side, and not over 1.5 s ago: now going back to it.
-static int thrown(int i, int x, int y) {
-  int s = flickSides[i], d = s == SIDE_LEFT ? x : s == SIDE_RIGHT ? -x : s == SIDE_TOP ? y : -y;
+static int thrown(int s, int x, int y) {
+  int i = s, d = s == SIDE_LEFT ? x : s == SIDE_RIGHT ? -x : s == SIDE_TOP ? y : -y;
+  pulling = 1;
   if (!throws[i].on) { throws[i].on = 1; throws[i].d = d; throws[i].at = -1e9; }
   if (d < throws[i].d) throws[i].d = d;
   else if (d > throws[i].d + 80) { throws[i].d = d; throws[i].at = now_ms(); }
@@ -104,7 +107,7 @@ int drop_holding(void) { return source && stripBack && hasUris && dragFiles; }
 // backSide: the way back while driven (the button is the driver's, injected), else SIDE_NONE.
 void drop_tick(int capturing, int side, int driveOther, int leftDown, int backSide) {
   int back = !capturing && backSide != SIDE_NONE;
-  if (!leftDown && nFlick) memset(throws, 0, sizeof throws);
+  if (!leftDown && !back && pulling) { memset(throws, 0, sizeof throws); pulling = 0; }
   if (!leftDown && !shown && !taken && !back) return;
   Window rr, cr;
   int x = 0, y = 0, wx, wy, mx, my, mw, mh;
@@ -122,6 +125,8 @@ void drop_tick(int capturing, int side, int driveOther, int leftDown, int backSi
     return;
   }
   if (back) side = backSide;
+  if (!(mask & Button1Mask) && pulling) { memset(throws, 0, sizeof throws); pulling = 0; }
+  int threw = (mask & Button1Mask) && !capturing && side != SIDE_NONE && (back || (driveOther && leftDown)) ? thrown(side, x, y) : 0;
   int want = dragFiles && (back || driveOther) && side != SIDE_NONE && !capturing && (back || leftDown) && (mask & Button1Mask) && screens_monitor(x, y, &mx, &my, &mw, &mh);
   if (want) {
     int px = side == SIDE_LEFT ? mx : side == SIDE_RIGHT ? mx + mw - 1 : x;
@@ -134,7 +139,7 @@ void drop_tick(int capturing, int side, int driveOther, int leftDown, int backSi
     for (int i = 0; i < nFlick; i++) {
       int s = flickSides[i], ex = s == SIDE_LEFT ? mx : s == SIDE_RIGHT ? mx + mw - 1 : x, ey = s == SIDE_TOP ? my : s == SIDE_BOTTOM ? my + mh - 1 : y;
       int d = abs(ex - x) + abs(ey - y);
-      if (thrown(i, x, y) && d < best && screens_on_outer_edge(ex, ey, s)) { best = d; side = s; want = flick = 1; }
+      if (thrown(s, x, y) && d < best && screens_on_outer_edge(ex, ey, s)) { best = d; side = s; want = flick = 1; }
     }
   }
   if (!want) {
@@ -153,6 +158,7 @@ void drop_tick(int capturing, int side, int driveOther, int leftDown, int backSi
   stripSide = side;
   stripBack = back;
   stripFlick = flick;
+  stripThrown = !flick && threw;
   XFlush(dpy_in);
 }
 
@@ -228,6 +234,7 @@ static void got_uris(void) {
     if (stripFlick) { over = 1; upAt = 0; tell("hold", x, y, out); free(out); return; }
     taken = 1;
     takenAt = now_ms();
+    if (stripThrown) tell("thrown", x, y, NULL);
     if (stripBack) capture_drag_return(out, x, y, stripSide);
     else capture_drag_cross(out, x, y, sx, sy, sw, sh);
   }

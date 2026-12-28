@@ -3,6 +3,8 @@
   if (typeof module === 'object' && module.exports) module.exports = messages;
   else (root.TwinDeskLanguages = root.TwinDeskLanguages || {})["ru"] = messages;
 })(typeof globalThis !== 'undefined' ? globalThis : this, {
+  "Allow this device to open apps": "Разрешить этому устройству открывать приложения",
+  "Opens this computer’s apps there, each in a window of its own. Needs control.": "Открывает там приложения этого компьютера, каждое в своём окне. Требуется управление.",
   "The service will restart briefly. Your settings and pairings will stay the same.": "Служба ненадолго перезапустится. Настройки и сопряжения сохранятся.",
   "KDE window sharing": "Общий доступ к окнам KDE",
   "System managed": "Под управлением системы",
@@ -4330,7 +4332,6 @@
   "Receiving": "Получение",
   "From your phone": "С телефона",
   "Flick": "Flick",
-  "In TwinDesk on the phone, open Flick, hold a photo and flick it off any side of the screen. It comes in on the opposite side here.": "В TwinDesk на телефоне откройте Flick, удерживайте фото и смахните его за любой край экрана. Здесь оно появится с противоположной стороны.",
   "Flick (file drags)": "Flick (перетаскивание файлов)",
   "Animation is off": "Анимация выключена",
   "Change the animation shown when files are dragged or flicked to another device, with their names and small pictures": "Менять анимацию при перетаскивании или броске файлов на другое устройство, с их именами и миниатюрами",
@@ -4494,4 +4495,16 @@
   "It connects when the iPhone is near.": "Подключается, когда iPhone рядом.",
   "Keep ADB connected": "Не отключать ADB",
   "Off: over Wi-Fi, ADB disconnects after a minute without use and connects again when needed. Text copied on the phone then comes only from TwinDesk there.": "Если выключено: по Wi-Fi ADB отключается после минуты без использования и подключается снова, когда нужен. Текст, скопированный на телефоне, тогда приходит только из TwinDesk на нём.",
+  "Connect a device, then set where it sits on the {page} page.": "Подключите устройство, затем укажите его место на странице «{page}».",
+  "Throw at the edge where the device is. Change where it sits on the {page} page.": "Бросайте к тому краю, где находится устройство. Его место меняется на странице «{page}».",
+  "Drag animation": "Анимация перетаскивания",
+  "Drop flicked files into what’s open": "Помещать брошенные файлы в то, что открыто",
+  "Edge only": "Только край",
+  "Flick animation": "Анимация Flick",
+  "In TwinDesk on the phone, open Flick and drag a photo off any side of the screen. It comes in on the opposite side here.": "В TwinDesk на телефоне откройте Flick и перетащите фото за любой край экрана. Здесь оно появится с противоположной стороны.",
+  "Into the folder or the app in front here. An app gets them pasted, through the clipboard. Off: they go to Downloads": "В папку или приложение, открытые здесь поверх остальных. В приложение они вставляются через буфер обмена. Выкл.: попадают в «Загрузки»",
+  "Only at the edge, as a file goes over. Dragged back, nothing shows": "Только у края, когда файл переходит. Если вернуть его, ничего не показывается",
+  "Where your devices are": "Где находятся ваши устройства",
+  "Show animations when dragging files": "Показывать анимацию при перетаскивании файлов",
+  "by inukaasith": "Автор: inukaasith",
 });

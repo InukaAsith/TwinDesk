@@ -2,8 +2,10 @@
 // A plugin's page on a phone (docs/plugins.md, "phone" in its manifest). The plugin runs here; the phone's app shows the page
 // (PluginPages.kt) in a web view with no network, and everything it asks comes back over the session, to the ops the
 // plugin gave the phone (ctx.phonePage.handle) and no others. Loaded by plugin-host.js when a plugin with such a page starts:
-// without one nothing is loaded, kept or sent.
+// without one nothing is loaded, kept or sent. A device of TwinDesk Web (os 'web') is a phone here too: it gets url, the page's address
+// here, in the place of files (shared/web/pluginnet.js).
 //   here → phone  {k: 'pages', pages: [{p, name, title, desc, color, icon, html, ver, files: [[path, size]], uses}]}   what there is, again when it changes
+//                 …, scenes: [{p, …, html, ver, files, look}]   apart from them, scenes for flicked files (phone.scene; docs/flick.md). look: the plugin's {data, light}
 //                 {k: 'ask', p, i, title, text, yes, no}   a notification with two buttons    {k: 'unask', p, i}   it's settled    {k: 'notify', p, i, title, text}
 //                 {k: 'a', q, d | e}   an answer    {k: 'state', p, s}   while that page is open there
 //   phone → here  {k: 'get', q, p, f, at}   a part of a file    {k: 'open' | 'close', p}    {k: 'call', q, p, op, a}    {k: 'asked', p, i, ok}
@@ -17,7 +19,7 @@ const M = require('./plugin-model.js');
 const PART = 150 * 1024; // of a file, in one message
 const MAX_FILES = 200, MAX_SIZE = 8 * 1024 * 1024;
 const SOON = 40; // ms between two states
-const PHONES = ['android', 'ios'];
+const PHONES = ['android', 'ios', 'web'];
 const ASKS = 8, NOTES = 20; // waiting at once; in a minute
 const NAME = /^[\w@+-][\w@+. -]*$/;
 
@@ -61,7 +63,7 @@ class PluginPhone {
     return {
       handle: (op, fn) => { if (M.OP.test(op) && typeof fn === 'function') x.ops.set(op, fn); },
       state: (fn) => { x.state = fn; },
-      refresh: () => { if (mine() && x.open.size && !x.timer) x.timer = setTimeout(() => { x.timer = null; for (const dev of [...x.open]) this._state(id, dev); }, SOON); },
+      refresh: () => { if (mine() && x.live.m.phone.scene) return this.tell(); if (mine() && x.open.size && !x.timer) x.timer = setTimeout(() => { x.timer = null; for (const dev of [...x.open]) this._state(id, dev); }, SOON); },
       open: () => [...x.open],
       // The phones with TwinDesk that may use it, connected now.
       devices: () => (mine() ? this._for(id) : []).map((dev) => ({ id: dev, ...this.host.net().info(dev) })),
@@ -121,7 +123,7 @@ class PluginPhone {
   _info(id, x) {
     if (!x.info) {
       const { m, dir } = x.live, p = m.phone, own = ((m.contributes && m.contributes.pages) || [])[0] || {};
-      try { x.info = { p: id, name: m.name, title: p.title, desc: p.desc, color: own.color || '', uses: p.uses, icon: own.icon && typeof own.icon === 'object' ? own.icon : null, html: p.html, ...filesOf(dir, p.html) }; } catch (e) { this.host.log(`[plugins] ${id}: ${e.message}`); x.info = { bad: true }; }
+      try { x.info = { p: id, name: m.name, title: p.title, desc: p.desc, color: own.color || '', uses: p.uses, ...(p.away ? { away: true } : {}), icon: own.icon && typeof own.icon === 'object' ? own.icon : null, html: p.html, ...filesOf(dir, p.html) }; } catch (e) { this.host.log(`[plugins] ${id}: ${e.message}`); x.info = { bad: true }; }
     }
     return x.info.bad ? null : x.info;
   }
@@ -132,12 +134,19 @@ class PluginPhone {
     if (!net) return;
     for (const dev of only ? [only] : net.ids()) {
       if (!PHONES.includes(net.info(dev).os)) continue;
-      const pages = [...this.pages].filter(([id]) => this.host.may(id, dev)).map(([id, x]) => this._info(id, x)).filter(Boolean);
-      const key = pages.map((p) => `${p.p}:${p.ver}`).join();
+      const all = [...this.pages].filter(([id]) => this.host.may(id, dev)), of = (scene) => all.filter(([, x]) => !!x.live.m.phone.scene === scene).map(([id, x]) => this._info(id, x)).filter(Boolean);
+      const pages = of(false), scenes = of(true).map((p) => ({ ...p, look: this._look(p.p) })).filter((p) => p.look); // none: the plugin leaves it to TwinDesk
+      const key = pages.map((p) => `${p.p}:${p.ver}`).concat(scenes.map((p) => `${p.p}:${p.ver}:${JSON.stringify(p.look)}`)).join();
       if ((this.told.get(dev) || '') === key && !(only && key)) continue;
-      if (net.send(dev, { t: M.T.PHONE, k: 'pages', pages }) !== false) this.told.set(dev, key);
+      if (net.send(dev, { t: M.T.PHONE, k: 'pages', pages, ...(scenes.length ? { scenes } : {}) }) !== false) this.told.set(dev, key);
     }
     if (only) for (const i of this.asks.keys()) this._askOn(i, only);
+  }
+
+  // What a scene is drawn with, small: it goes with the offer.
+  _look(id) {
+    const x = this.pages.get(id), l = x.state ? this.host.safe(x.live, x.state, '') : null;
+    return l && typeof l === 'object' && JSON.stringify(l).length < 4096 ? { data: l.data === undefined ? null : l.data, light: /^#[0-9a-f]{6}$/i.test(l.light || '') ? l.light : '' } : null;
   }
 
   _state(id, dev) {
@@ -145,6 +154,12 @@ class PluginPhone {
     if (!x || !net || net.ble(dev) || !this.host.may(id, dev)) return;
     const s = x.state ? this.host.safe(x.live, x.state, dev) : null, m = { t: M.T.PHONE, k: 'state', p: id, s: s === undefined ? null : s };
     if (this.host.fits(m)) net.send(dev, m); else this.host.log(`[plugins] ${id}: its phone page’s state is too large`);
+  }
+
+  // A file of its page, for a web device: {path, html: the page itself}, or null.
+  file(id, dev, name) {
+    const x = this.pages.get(id), info = x && this._for(id, dev).length ? this._info(id, x) : null;
+    return info && info.files.some(([n]) => n === name) ? { path: path.join(x.live.dir, name), html: name === info.html } : null;
   }
 
   message(m, dev) {

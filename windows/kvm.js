@@ -2,6 +2,7 @@
 // Shared cursor and keyboard: state machine, Windows side, both roles
 // (this PC drives the Mac, or the Mac drives this PC).
 const P = require('../shared/protocol.js');
+const { flickOff } = require('../shared/flick-land.js');
 const { Silence } = require('../shared/silence.js');
 const { CapsSync } = require('../shared/capsync.js');
 const CL = require('../shared/cursorlock.js');
@@ -274,7 +275,7 @@ class Kvm {
 
   // Flick (shared/flick.js): files thrown at the border go to the other device, the mouse not shared with it. A switch
   // of its own: file drags with the shared mouse (edgeDrag) go on without it, and it without them.
-  _flicks() { const f = this.settings.files; return !!(this.connected && f.flickThrow && f.dropToMac); }
+  _flicks() { const f = this.settings.files; return !!(this.connected && f.flickThrow && !flickOff() && f.dropToMac); }
 
   // What is at that place of an edge.
   flickTo(side, at) {

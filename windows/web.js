@@ -31,7 +31,7 @@ function setupWeb(c) {
   let extending = false; // the virtual monitor is the web device's
   web = startWeb({
     dir: app.getPath('userData'), root: path.join(__dirname, '..'), t: c.t,
-    settings, save: c.save, pushState: c.pushState,
+    settings, save: c.save, pushState: c.pushState, flick: c.flick,
     self: () => ({ id: c.device().id, name: c.device().name, os: 'win', version: app.getVersion() }),
     receivedDir: () => receivedDir(settings(), app.getPath('downloads')),
     say: (title, body, onClick) => {
@@ -97,6 +97,23 @@ function setupWeb(c) {
       return ri;
     },
     deck: c.deck, // the Deck (shared/deck.js), none while its module is off
+    // This computer's apps on a web device's Apps page: the windows are sent as to another computer (pcapps.js,
+    // sender.js), on a link and a hidden sender window of their own, which goes 30 s after the device has left.
+    apps: (bus, allows) => {
+      const Sender = require('./sender'), PcApps = require('./pcapps');
+      Object.defineProperty(bus, 'peerOs', { get: () => { const d = bus.dev && web.hub.devices.find((x) => x.id === bus.dev); return apple(d) ? P.OS.MAC : P.OS.WIN; } });
+      const sender = new Sender(bus);
+      sender.codec = () => settings().pcScreen.codec;
+      const own = new Proxy({}, { get: (_, k) => (k === 'pcScreen' ? { ...settings().pcScreen, input: true } : settings()[k]) });
+      let idle = null;
+      bus.on('welcome', () => clearTimeout(idle));
+      bus.on('closed', () => {
+        clearTimeout(idle);
+        idle = setTimeout(() => { const w = sender.win; if (!w || sender.live.size) return; sender.win = null; sender.ready = false; sender.queue = []; if (!w.isDestroyed()) w.destroy(); }, 30000);
+        if (idle.unref) idle.unref();
+      });
+      return new PcApps({ link: bus, helper, sender, settings: own, allows, inputAllowed: () => settings().web.control !== false && home(), onChange() {} });
+    },
     remote: (bus, getSettings) => new PhoneRemote({ server: bus, helper, getSettings, atHome: home, onChange: c.pushState,
       loadPad: () => require('./gamepad'), save: c.save }),
     notifs: c.notifs && c.notifs.want ? c.notifs : null,

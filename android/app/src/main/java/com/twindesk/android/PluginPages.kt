@@ -37,9 +37,12 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
@@ -82,13 +85,15 @@ import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
 
 class PluginPages(core: Core) : Feature(core) {
-    class Page(val id: String, val name: String, val title: String, val desc: String, val color: Color, val icon: ImageVector, val html: String, val ver: String, val files: List<Pair<String, Int>>, val uses: Set<String>)
+    class Page(val id: String, val name: String, val title: String, val desc: String, val color: Color, val icon: ImageVector, val html: String, val ver: String, val files: List<Pair<String, Int>>, val uses: Set<String>, val away: Boolean, val raw: JSONObject)
 
     companion object {
         const val T = "plugin.ph"
         private val ID = Regex("[a-z][a-z0-9-]{1,39}")
         private val PART = Regex("[\\w@+-][\\w@+. -]*")
         private const val MAX = 8 * 1024 * 1024
+        private const val KEEP = 2 * 1024 * 1024
+        private val AWAY = setOf("away.json", "state.json", "kept")
         val USES = setOf("notify", "voice", "motion", "clipboard", "share", "open") // shared/plugin-model.js PHONE_USES
         // A path inside the plugin's folder, and nowhere else.
         fun path(p: String) = p.length in 1..200 && p.split('/').all { PART.matches(it) }
@@ -106,7 +111,7 @@ class PluginPages(core: Core) : Feature(core) {
             val line = icon?.str("line", 2000).orEmpty()
             val fill = icon?.str("fill", 2000).orEmpty()
             val color = o.str("color", 9).takeIf { it.matches(Regex("#[0-9a-fA-F]{6}")) }?.let { Color(AColor.parseColor(it)) } ?: Color(0xFF7C5CFF)
-            return Page(id, o.str("name", 60), o.str("title", 40), o.str("desc", 200), color, runCatching { icon64(id, line, fill) }.getOrNull() ?: Ico.apps, html, ver, files, o.optJSONArray("uses").let { u -> (0 until (u?.length() ?: 0)).map { u!!.optString(it) }.filter { it in USES }.toSet() })
+            return Page(id, o.str("name", 60), o.str("title", 40), o.str("desc", 200), color, runCatching { icon64(id, line, fill) }.getOrNull() ?: Ico.apps, html, ver, files, o.optJSONArray("uses").let { u -> (0 until (u?.length() ?: 0)).map { u!!.optString(it) }.filter { it in USES }.toSet() }, o.optBoolean("away"), o)
         }
 
         // The plugin's own drawing, on 64 × 64.
@@ -120,16 +125,76 @@ class PluginPages(core: Core) : Feature(core) {
     }
 
     private val main = Handler(Looper.getMainLooper())
+
+    // ---- the computer away ----
+    // A plugin that can (phone.away) opens as it was, read-only: its page, the last state and what the page asked to keep
+    // (TwinDesk.phone.keep) are beside its files in the cache. Written when its page closes; read once, as TwinDesk starts.
+    class Saved(val page: Page, val host: String, val name: String)
+    var saved by mutableStateOf<List<Saved>>(emptyList()); private set // main thread
+    private var from: Host? = null // the computer of this session, and since when (main thread)
+    private var since = 0L
+    private var last: Pair<Page, String>? = null // the open page's newest state (main thread)
+    init {
+        core.bg.execute {
+            val l = root.listFiles().orEmpty().mapNotNull { d ->
+                runCatching { JSONObject(File(d, "away.json").readText()).let { o -> Saved(parse(o.getJSONObject("page"))!!, o.getString("host"), o.getString("name")) } }.getOrNull()?.takeIf { it.page.id == d.name && missing(it.page).isEmpty() }
+            }
+            if (l.isNotEmpty()) main.post { saved = l; core.changed() }
+        }
+    }
+    fun savedFrom(id: String) = saved.firstOrNull { it.page.id == id }?.name ?: ""
+    // Its page opened with its computer there: from now on it can open without. Another computer's copy goes first.
+    private fun remember(p: Page) {
+        val h = from ?: return
+        if (!p.away) return
+        val was = saved.firstOrNull { it.page.id == p.id }
+        if (was != null && was.host == h.id && was.page.ver == p.ver && was.name == h.name) return
+        saved = saved.filter { it.page.id != p.id } + Saved(p, h.id, h.name)
+        core.bg.execute {
+            val d = File(root, p.id)
+            if (was == null || was.host != h.id) { File(d, "kept").deleteRecursively(); File(d, "state.json").delete() }
+            runCatching { d.mkdirs(); File(d, "away.json").writeText(JSONObject().put("page", p.raw).put("host", h.id).put("name", h.name).toString()) }
+        }
+    }
+    private fun keepState() {
+        val (p, s) = last ?: return
+        last = null
+        if (saved.any { it.page.id == p.id }) core.bg.execute { runCatching { val f = File(root, "${p.id}/state.json"); val t = File(f.path + ".part"); t.writeText(s); t.renameTo(f) } }
+    }
+    fun savedState(id: String, done: (String) -> Unit) = core.bg.execute { done(runCatching { File(root, "$id/state.json").readText() }.getOrDefault("null")) }
+    private fun drop(l: List<Saved>) {
+        if (l.isEmpty()) return
+        saved = saved - l.toSet()
+        core.bg.execute { for (x in l) { val d = File(root, x.page.id); File(d, "away.json").delete(); File(d, "state.json").delete(); File(d, "kept").deleteRecursively() } }
+    }
+    // A computer forgotten here: nothing of it stays.
+    fun forget(host: String) { main.post { drop(saved.filter { it.host == host }) } }
+    private fun keptFile(id: String, key: String) = File(root, "$id/kept/" + java.security.MessageDigest.getInstance("SHA-256").digest(key.toByteArray()).joinToString("") { "%02x".format(it) })
+    // At most 2 MB each and 8 MB in all: the ones kept longest ago go.
+    @Synchronized fun keep(id: String, key: String, v: String): Boolean {
+        val f = keptFile(id, key)
+        if (v.isEmpty()) { f.delete(); return true }
+        if (v.length > KEEP) return false
+        return runCatching {
+            f.parentFile?.mkdirs(); val t = File(f.path + ".part"); t.writeText(v); val ok = t.renameTo(f)
+            var left = 4L * KEEP
+            for (x in f.parentFile?.listFiles().orEmpty().sortedByDescending { it.lastModified() }) { left -= x.length(); if (left < 0 && x != f) x.delete() }
+            ok
+        }.getOrDefault(false)
+    }
+    @Synchronized fun kept(id: String, key: String): String = runCatching { keptFile(id, key).readText() }.getOrDefault("")
+
     // What the computer offers, and of it what shows here: all, less what was removed from this phone (General › Plugins).
+    // Away, the ones that can open without it.
     var offered by mutableStateOf<List<Page>>(emptyList()); private set // written on the main thread
     private var off by mutableStateOf(core.store.prefsString("plugins.off", "").split(',').filter { it.isNotEmpty() }.toSet())
-    val pages get() = offered.filter { it.id !in off }
+    val pages get() = (if (core.host != null) offered else saved.map { it.page }).filter { it.id !in off }
     fun shown(id: String) = id !in off
     // Removed: its page, what it kept here and its notifications go. The plugin on the computer stays as it is.
     fun setShown(id: String, on: Boolean) {
         off = if (on) off - id else off + id
         core.store.setPrefsString("plugins.off", off.joinToString(","))
-        if (!on) { Notify.cancelPluginAll(core.ctx, id); core.bg.execute { File(root, id).deleteRecursively(); kept(id).delete() } }
+        if (!on) { Notify.cancelPluginAll(core.ctx, id); saved = saved.filter { it.page.id != id }; core.bg.execute { File(root, id).deleteRecursively(); kept(id).delete() } }
         core.changed()
     }
     private class Ask(val done: (JSONObject) -> Unit)
@@ -137,23 +202,54 @@ class PluginPages(core: Core) : Feature(core) {
     private val seq = AtomicInteger()
     @Volatile private var open: Pair<String, (String) -> Unit>? = null // the page on the screen, and where its state goes
 
+    override fun onWelcome(host: Host) { main.post { from = host; since = android.os.SystemClock.elapsedRealtime() } }
+
     override fun onClosed() {
         for (q in asks.keys.toList()) asks.remove(q)?.done?.invoke(JSONObject().put("e", "disconnected"))
         Notify.cancelPlugin(core.ctx) // nobody there hears an answer now; it asks again once back
-        main.post { offered = emptyList(); core.changed() }
+        main.post {
+            keepState()
+            // What that computer no longer has, or no longer lets this phone use. Not after a moment there: its plugins start one by one.
+            from?.let { h -> if (android.os.SystemClock.elapsedRealtime() - since > 60000) drop(saved.filter { s -> s.host == h.id && offered.none { it.id == s.page.id } }) }
+            from = null; offered = emptyList(); scene = null; core.changed()
+        }
     }
 
     override fun onMessage(t: String, m: JSONObject): Boolean {
         if (t != T) return false
         when (m.optString("k")) {
-            "pages" -> { val l = m.optJSONArray("pages").objs().take(40).mapNotNull(::parse); main.post { offered = l; core.changed() } }
+            "pages" -> { val l = m.optJSONArray("pages").objs().take(40).mapNotNull(::parse); main.post { offered = l; scenes(m.optJSONArray("scenes").objs()); core.changed() } }
             "a" -> asks.remove(m.optInt("q", -1))?.done?.invoke(m)
             "ask", "notify" -> main.post { note(m) }
             "unask" -> Notify.cancelPlugin(core.ctx, "${m.str("p", 40)}/${m.optInt("i")}")
-            "state" -> open?.let { (id, to) -> if (id == m.optString("p")) to(m.opt("s")?.toString() ?: "null") }
+            "state" -> open?.let { (id, to) ->
+                if (id == m.optString("p")) {
+                    val s = m.opt("s")?.toString() ?: "null"
+                    to(s)
+                    main.post { offered.firstOrNull { it.id == id && it.away }?.let { last = it to s } }
+                }
+            }
         }
         return true
     }
+
+    // ---- scenes for flicked files ---- (phone.scene in the manifest; docs/flick.md, FlickScene.kt)
+    // The computer's own choice of animation, drawn here too. Its files come once for each version; until they're here, and
+    // with none offered, TwinDesk's own light is drawn.
+    class Scene(val page: Page, val data: Any?, val light: Int?)
+    var scene: Scene? = null; private set // main thread; set once its files are here
+    private fun scenes(l: List<JSONObject>) {
+        scene = null
+        val o = l.firstOrNull() ?: return
+        val p = parse(o) ?: return
+        val look = o.optJSONObject("look") ?: return
+        val hex = look.str("light", 9).ifEmpty { (look.opt("data") as? JSONObject)?.optString("colour").orEmpty() }
+        val s = Scene(p, look.opt("data"), hex.takeIf { it.matches(Regex("#[0-9a-fA-F]{6}")) }?.let { AColor.parseColor(it) })
+        light = s.light
+        if (!core.flickIn.on) return
+        fetch(p, {}) { e -> if (e.isEmpty()) main.post { if (core.host != null && light == s.light) scene = s } }
+    }
+    var light: Int? = null; private set // the colour it lights up in
 
     // A notification of a plugin that says it uses them; a question has two buttons.
     private fun note(m: JSONObject) {
@@ -191,7 +287,7 @@ class PluginPages(core: Core) : Feature(core) {
     }
 
     fun show(id: String, onState: (String) -> Unit) { open = id to onState; core.send(msg(T, "k" to "open", "p" to id)) }
-    fun hide(id: String) { if (open?.first == id) { open = null; core.send(msg(T, "k" to "close", "p" to id)) } }
+    fun hide(id: String) { if (open?.first == id) { keepState(); open = null; core.send(msg(T, "k" to "close", "p" to id)) } }
 
     private val root get() = File(core.ctx.cacheDir, "plugin-pages")
     fun dir(p: Page) = File(root, "${p.id}/${p.ver}")
@@ -207,7 +303,8 @@ class PluginPages(core: Core) : Feature(core) {
             fun next(i: Int) {
                 if (i >= want.size) {
                     // The versions before it go.
-                    File(root, p.id).listFiles()?.forEach { if (it.name != p.ver) it.deleteRecursively() }
+                    File(root, p.id).listFiles()?.forEach { if (it.name != p.ver && it.name !in AWAY) it.deleteRecursively() }
+                    main.post { remember(p) }
                     return done("")
                 }
                 val (f, size) = want[i]
@@ -238,8 +335,8 @@ class PluginPages(core: Core) : Feature(core) {
 fun PluginsPage(core: Core, v: Int) {
     @Suppress("UNUSED_EXPRESSION") v // redraw on every Core change
     val ctx = LocalContext.current
-    val name = core.host?.name ?: ""
-    PageHead(tr("Plugins"), tr("From the plugins on {name}. They run there.", "name" to name))
+    val name = core.host?.name ?: core.pluginPages.pages.firstOrNull()?.let { core.pluginPages.savedFrom(it.id) } ?: ""
+    PageHead(tr("Plugins"), if (core.host != null) tr("From the plugins on {name}. They run there.", "name" to name) else tr("{name} isn’t connected. These open as they were, read-only.", "name" to name))
     for (p in core.pluginPages.pages) {
         Row(Modifier.padding(bottom = 10.dp).fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(pal.card).clickable { PluginActivity.open(ctx, p.id) }.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(44.dp).clip(RoundedCornerShape(12.dp)).background(p.color), contentAlignment = Alignment.Center) { Icon(p.icon, null, tint = Color.White, modifier = Modifier.size(26.dp)) }
@@ -249,7 +346,7 @@ fun PluginsPage(core: Core, v: Int) {
             }
         }
     }
-    if (core.link.ble) Text(tr("They open while this phone and {name} are on Wi-Fi.", "name" to name), color = pal.muted, fontSize = 13.sp, modifier = Modifier.padding(top = 4.dp))
+    if (core.host != null && core.link.ble) Text(tr("They open while this phone and {name} are on Wi-Fi.", "name" to name), color = pal.muted, fontSize = 13.sp, modifier = Modifier.padding(top = 4.dp))
 }
 
 class PluginActivity : ComponentActivity() {
@@ -258,6 +355,7 @@ class PluginActivity : ComponentActivity() {
     }
 
     private var web: PluginWeb? = null
+    var away by mutableStateOf(false) // the page on the screen opened without its computer
     private var picked: ValueCallback<Array<Uri>>? = null
     private val pick = registerForActivityResult(ActivityResultContracts.GetMultipleContents()) { l -> picked?.onReceiveValue(l.toTypedArray()); picked = null }
 
@@ -290,16 +388,22 @@ class PluginActivity : ComponentActivity() {
                 var ready by remember { mutableStateOf<PluginPages.Page?>(null) }
                 var again by remember { mutableStateOf(0) }
                 // Gone for a moment (the network changed), the page stays; back in a new version, it opens anew.
-                LaunchedEffect(page?.ver, again) {
+                val there = core.host != null
+                LaunchedEffect(page?.ver, there, again) {
                     if (page == null) return@LaunchedEffect
                     why = ""
                     if (ready?.ver == page.ver) { web?.back(); return@LaunchedEffect }
                     core.pluginPages.fetch(page, { at = it }) { e -> runOnUiThread { if (e.isEmpty()) ready = page else why = e } }
                 }
-                Box(Modifier.fillMaxSize().background(pal.content)) {
+                Column(Modifier.fillMaxSize().background(pal.content)) {
+                    // Opened without its computer: said above it, until that one is back.
+                    if (ready != null && away) Text(tr("As it was on {name}. Read-only until it’s connected.", "name" to core.pluginPages.savedFrom(id)), color = pal.muted, fontSize = 13.sp,
+                        modifier = Modifier.fillMaxWidth().background(pal.card).windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)).padding(horizontal = 16.dp, vertical = 8.dp))
+                Box(Modifier.fillMaxSize().then(if (ready != null && away) Modifier.consumeWindowInsets(WindowInsets.safeDrawing.only(WindowInsetsSides.Top)) else Modifier)) {
                     val r = ready
                     if (r != null) {
                         val dark = pal.content.luminance() < 0.5f
+                        LaunchedEffect(dark) { WindowCompat.getInsetsController(window, window.decorView).isAppearanceLightStatusBars = !dark }
                         val accent = pal.accent.toArgb()
                         androidx.compose.runtime.key(r.ver) {
                             AndroidView(modifier = Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing), factory = { c ->
@@ -324,6 +428,7 @@ class PluginActivity : ComponentActivity() {
                         }
                     }
                 }
+                }
             }
         }
     }
@@ -333,6 +438,24 @@ class PluginActivity : ComponentActivity() {
     override fun onStop() { web?.away(); super.onStop() }
 }
 
+private val none get() = WebResourceResponse("text/plain", "utf-8", 404, "Not found", emptyMap(), ByteArrayInputStream(ByteArray(0)))
+// Every request of a plugin's page ends here: its own files, or nothing.
+internal fun pluginFile(page: PluginPages.Page, dir: File, bridge: () -> ByteArray, u: Uri, head: String = ""): WebResourceResponse {
+    if ("${u.scheme}://${u.host}" != "https://${page.id}.plugin.invalid" || u.port != -1) return none
+    val f = u.path.orEmpty().removePrefix("/")
+    val headers = mapOf("Content-Security-Policy" to "default-src 'self' blob: data:; script-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'self' blob: data:; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'", "Cache-Control" to "no-store", "X-Content-Type-Options" to "nosniff")
+    if (f == "@bridge.js") return WebResourceResponse("text/javascript", "utf-8", 200, "OK", headers, ByteArrayInputStream(bridge()))
+    if (page.files.none { it.first == f }) return none
+    var data = runCatching { File(dir, f).readBytes() }.getOrNull() ?: return none
+    val type = when (f.substringAfterLast('.').lowercase()) {
+        "html" -> "text/html"; "js", "mjs" -> "text/javascript"; "css" -> "text/css"; "json" -> "application/json"; "svg" -> "image/svg+xml"
+        "png" -> "image/png"; "jpg", "jpeg" -> "image/jpeg"; "webp" -> "image/webp"; "gif" -> "image/gif"; "woff2" -> "font/woff2"; "woff" -> "font/woff"; "ttf" -> "font/ttf"; "txt", "md" -> "text/plain"
+        else -> "application/octet-stream"
+    }
+    if (f == page.html) data = data.toString(Charsets.UTF_8).let { h -> val i = Regex("<head[^>]*>", RegexOption.IGNORE_CASE).find(h)?.range?.last?.plus(1) ?: 0; h.substring(0, i) + head + "<script src=\"/@bridge.js\"></script>" + h.substring(i) }.toByteArray()
+    return WebResourceResponse(type, if (type.startsWith("text/") || type.endsWith("json") || type.endsWith("xml")) "utf-8" else null, 200, "OK", headers, ByteArrayInputStream(data))
+}
+
 // One plugin's page in a web view.
 @SuppressLint("SetJavaScriptEnabled", "ViewConstructor")
 private class PluginWeb(private val ctx: Context, private val act: PluginActivity, private val core: Core, private val page: PluginPages.Page, private val dark: Boolean, private val accent: Int, private val choose: (ValueCallback<Array<Uri>>) -> Unit) {
@@ -340,10 +463,12 @@ private class PluginWeb(private val ctx: Context, private val act: PluginActivit
     private val origin = "https://${page.id}.plugin.invalid" // answered here, never asked of a network
     private val dir = core.pluginPages.dir(page)
     @Volatile private var gone = false
+    @Volatile private var away = core.host == null // opened from what this phone kept; ends as the computer is back
+    init { act.away = away }
     private var motion: Motion? = null
     // assets/web/plugin-bridge.js, the same on iPhone, told how the app looks.
     private val bridge: ByteArray by lazy {
-        val look = JSONObject().put("dark", dark).put("accent", "#%06x".format(accent and 0xFFFFFF)).put("os", "android").put("name", Build.MODEL).put("can", org.json.JSONArray(page.uses.toList()))
+        val look = JSONObject().put("dark", dark).put("accent", "#%06x".format(accent and 0xFFFFFF)).put("os", "android").put("name", Build.MODEL).put("away", away).put("can", org.json.JSONArray(page.uses.toList()))
         "window.__tdLook=$look;\n".toByteArray() + ctx.assets.open("web/plugin-bridge.js").use { it.readBytes() }
     }
 
@@ -362,7 +487,7 @@ private class PluginWeb(private val ctx: Context, private val act: PluginActivit
         overScrollMode = WebView.OVER_SCROLL_NEVER
         webViewClient = object : WebViewClient() {
             override fun shouldOverrideUrlLoading(v: WebView, r: WebResourceRequest) = true // it stays on its page
-            override fun shouldInterceptRequest(v: WebView, r: WebResourceRequest): WebResourceResponse = answer(r.url)
+            override fun shouldInterceptRequest(v: WebView, r: WebResourceRequest): WebResourceResponse = pluginFile(page, dir, { bridge }, r.url)
             override fun onRenderProcessGone(v: WebView, d: android.webkit.RenderProcessGoneDetail): Boolean { gone = true; (v.context as? android.app.Activity)?.finish(); return true }
         }
         webChromeClient = object : WebChromeClient() {
@@ -372,29 +497,12 @@ private class PluginWeb(private val ctx: Context, private val act: PluginActivit
         loadUrl("$origin/${page.html}")
     }
 
-    private val none get() = WebResourceResponse("text/plain", "utf-8", 404, "Not found", emptyMap(), ByteArrayInputStream(ByteArray(0)))
-    // Every request of the page ends here: its own files, or nothing.
-    private fun answer(u: Uri): WebResourceResponse {
-        if ("${u.scheme}://${u.host}" != origin || u.port != -1) return none
-        val f = u.path.orEmpty().removePrefix("/")
-        val headers = mapOf("Content-Security-Policy" to "default-src 'self' blob: data:; script-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'self' blob: data:; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'", "Cache-Control" to "no-store", "X-Content-Type-Options" to "nosniff")
-        if (f == "@bridge.js") return WebResourceResponse("text/javascript", "utf-8", 200, "OK", headers, ByteArrayInputStream(bridge))
-        if (page.files.none { it.first == f }) return none
-        var data = runCatching { File(dir, f).readBytes() }.getOrNull() ?: return none
-        val type = when (f.substringAfterLast('.').lowercase()) {
-            "html" -> "text/html"; "js", "mjs" -> "text/javascript"; "css" -> "text/css"; "json" -> "application/json"; "svg" -> "image/svg+xml"
-            "png" -> "image/png"; "jpg", "jpeg" -> "image/jpeg"; "webp" -> "image/webp"; "gif" -> "image/gif"; "woff2" -> "font/woff2"; "woff" -> "font/woff"; "ttf" -> "font/ttf"; "txt", "md" -> "text/plain"
-            else -> "application/octet-stream"
-        }
-        if (f == page.html) data = data.toString(Charsets.UTF_8).let { h -> val i = Regex("<head[^>]*>", RegexOption.IGNORE_CASE).find(h)?.range?.last?.plus(1) ?: 0; h.substring(0, i) + "<script src=\"/@bridge.js\"></script>" + h.substring(i) }.toByteArray()
-        return WebResourceResponse(type, if (type.startsWith("text/") || type.endsWith("json") || type.endsWith("xml")) "utf-8" else null, 200, "OK", headers, ByteArrayInputStream(data))
-    }
-
     private inner class Bridge {
         @JavascriptInterface fun ready() { main.post { back() } }
         @JavascriptInterface fun call(i: Int, op: String, args: String) {
             val a = runCatching { JSONObject(args) }.getOrDefault(JSONObject())
             if (op.startsWith("@")) { main.post { if (!gone) own(i, op, a) }; return }
+            if (away) return js(i, tr("Read-only until {name} is connected.", "name" to core.pluginPages.savedFrom(page.id)), "null")
             core.pluginPages.ask(msg(PluginPages.T, "k" to "call", "p" to page.id, "op" to op.take(60), "a" to a)) { r ->
                 val e = if (r.has("e")) when (val x = r.str("e", 300)) {
                     "wifi" -> tr("This works while both devices are on Wi-Fi.")
@@ -411,6 +519,11 @@ private class PluginWeb(private val ctx: Context, private val act: PluginActivit
         fun ok(v: String = "true") = js(i, "", v)
         val need = when (op) { "@copy", "@paste" -> "clipboard"; "@share" -> "share"; "@open" -> "open"; "@voice" -> "voice"; "@motion" -> "motion"; else -> "" }
         if (need.isNotEmpty() && need !in page.uses) return js(i, "phone.uses: $need", "null")
+        // Kept for when the computer is away: also as the page goes off the screen.
+        if (op == "@keep" || op == "@kept") { core.bg.execute {
+            if (op == "@kept") ok(JSONObject().put("v", core.pluginPages.kept(page.id, a.str("key", 200))).toString())
+            else if (page.away && !away && core.pluginPages.keep(page.id, a.str("key", 200), a.optString("v"))) ok() else js(i, if (page.away) "not kept" else "phone.away", "null")
+        }; return }
         if (!shown) return js(i, "not on the screen", "null")
         when (op) {
             "@haptic" -> { view.performHapticFeedback(when (a.optString("kind")) {
@@ -438,7 +551,13 @@ private class PluginWeb(private val ctx: Context, private val act: PluginActivit
     private var shown = false
 
     private fun js(i: Int, e: String, v: String) { main.post { if (!gone) view.evaluateJavascript("__td($i,${JSONObject.quote(e)},$v)", null) } }
-    fun back() { if (!gone) { shown = true; view.onResume(); core.pluginPages.show(page.id) { s -> js(-1, "", s) } } }
+    fun back() {
+        if (gone) return
+        shown = true; view.onResume()
+        if (away && core.host == null) return core.pluginPages.savedState(page.id) { s -> if (away) js(-1, "", s) }
+        if (away) { away = false; act.away = false; js(-3, "", "false") }
+        core.pluginPages.show(page.id) { s -> js(-1, "", s) }
+    }
     fun away() { shown = false; motion?.stop(); motion = null; core.pluginPages.hide(page.id); if (!gone) view.onPause() }
     fun destroy() { shown = false; motion?.stop(); motion = null; core.pluginPages.hide(page.id); gone = true; view.stopLoading(); (view.parent as? ViewGroup)?.removeView(view); view.destroy() }
 }

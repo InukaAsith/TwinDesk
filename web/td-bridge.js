@@ -7,7 +7,9 @@
 
 (() => {
   const host = () => (window.parent !== window && window.parent.TDHost) || null;
-  const kind = /remote/.test(location.pathname) ? 'remote' : 'viewer';
+  // With ?wid=…: one of the computer's windows (web/pcapps.js), not its screen.
+  const wid = new URLSearchParams(location.search).get('wid');
+  const kind = /remote/.test(location.pathname) ? 'remote' : wid ? `viewer:${wid}` : 'viewer';
   // A tap felt: Android vibrates; an iPhone has no vibrate for pages, but toggling a switch
   // (<input type=checkbox switch>, Safari 18) taps its haptic engine, inside the touch that asked.
   const IOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);

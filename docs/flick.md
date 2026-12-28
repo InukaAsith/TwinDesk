@@ -8,16 +8,44 @@ Files over the edge of a screen, seen on both screens at once. File Sharing › 
 |---|---|---|
 | A computer that shares its cursor with the other device | Drag a file over the edge, as before | Where it's dropped; on an Android phone, in its Downloads |
 | A computer that doesn't (*Flick without a shared cursor*, off by default) | Drag a file away from the edge, throw it at the edge and let go there | Downloads |
-| The phone app | Flick: hold a photo (on Android a recent file too), or choose several, and flick it off any side | Downloads, coming in on the opposite side |
+| The phone app | Flick: pull a photo or a file sideways to take it, then over any side. Hold to choose several: they go on the shelf, and Send sends them, or drag one to take them all. A tap opens | Downloads, coming in on the opposite side |
+| TwinDesk Web | Flick: choose files, which go on the shelf, then Send | Downloads on the computer |
+| A phone, to another phone | The same page, with the other phone connected ([phone to phone](android-peer.md)) | The other phone's folder for received files |
 | iPhone, from another app | Drag files into TwinDesk, then over any side | Downloads |
 
 Pulling away counts from 80 pixels, and the throw has to reach the border within 1.5 seconds. Only the border itself counts: a drag
 that comes near it, or lies along it, is any other drag and nothing is drawn.
 
+Held at the edge, the files are half on each screen, with a tall light along the edge and the screen soft beside it, and they go along
+with the finger or the pointer. Pulled back, nothing is sent.
+
+**Drop flicked files into what's open** (`files.flickOpen`, off): a flick lands in the folder in front on the receiving computer, or is
+saved as ever and pasted into the app in front, through the clipboard (`shared/flick-land.js`). A flick's batch id starts with `flick-`.
+While it goes, both sides show how far it is. An iPhone can't keep a notification moving, so there it's in Files, and a notification at the end.
+
+## Settings on the phone
+
+The gear on the phone's Flick page:
+
+- **Allow flicking to this device** (`flick.here`, on). Off: nothing is drawn and files flicked here are refused. Files sent any other way still come.
+- **Flick animations** (on). Off: the files go all the same.
+- **Save files to** (Android, `files.saveTo`): the folder every received file goes to, Download/TwinDesk until changed.
+
+On a computer, Flick and File Shelf are modules in General › Plugins & Modules. Off, Flick has no tab, draws nothing and refuses flicked
+files; File Shelf has no tab, window or tray item.
+
 ## The animation
 
-*Bend and glow* is TwinDesk's own; *None* draws nothing and the files go all the same. Each computer has its own choice. The Flick
-plugin has nine more ([ctx.flick](plugins.md#flick)). It needs a screen that lets an app draw over it: not Linux on Wayland.
+*Bend and glow* is TwinDesk's own; *None* draws nothing and the files go all the same. Each device has its own choice. The Flick
+plugin has nine more ([ctx.flick](plugins.md#flick)), on the phones connected to that computer too.
+
+A file dragged across, not flicked, has its own switch and choice: *Edge only* (light and the file at the edge itself, nothing when it's
+dragged back), or the animation of a flick. A phone draws while its app may (Android: Accessibility or Display over other apps; iPhone:
+while TwinDesk is open).
+
+No animation can stay: each has a time it must be over by, on the computers and the phones, whatever the other side says or doesn't.
+
+It needs a screen that lets an app draw over it: not Linux on Wayland.
 
 ## What it costs
 
@@ -42,5 +70,6 @@ The receiver's own switches still decide about the files; one that takes none fr
 
 ## Tests
 
+- `node shared/test/flick-land.js`: where flicked files land, and what's shown on the way.
 - `electron shared/test/flick-window.js`: the window, its frames and what it uses, on this computer's screen.
 - `mac-helper/dev/flick-drag-test.py`: real file drags on a Mac.

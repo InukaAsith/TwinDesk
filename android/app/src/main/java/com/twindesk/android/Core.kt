@@ -538,6 +538,7 @@ class Core private constructor(val ctx: Context) : Link.Events {
 
     fun forget(id: String) {
         clip.forgetQueue(id)
+        pluginPages.forget(id)
         if (returnHost()?.id == id) stopReturn()
         taskAlerts.forget(id)
         nearIf?.forget(id)

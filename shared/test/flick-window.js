@@ -39,7 +39,7 @@ app.whenReady().then(async () => {
 
   const link = Object.assign(new EventEmitter(), { sent: [], send(m) { this.sent.push(m); }, current: { transport: 'wifi' } });
   const said = (what) => link.sent.filter((m) => m.do === what);
-  const files = { flick: 'none', acceptFromMac: true };
+  const files = { flick: 'none', dragShow: false, acceptFromMac: true };
   let held = false;
   const f = new Flick({ settings: () => ({ files }), link, language: () => 'en', dragging: () => held, still: async () => shot });
   // A still to bend: this screen's own, taken once up front (WARP=0: none, the light alone).
@@ -85,6 +85,7 @@ app.whenReady().then(async () => {
 
   // Files aren't let in: nothing is drawn either.
   files.flick = 'glow';
+  files.dragShow = true;
   files.acceptFromMac = false;
   link.emit('flick', { do: 'hold', side: 'left', at: 0.5 });
   none('not let in');
@@ -104,6 +105,8 @@ app.whenReady().then(async () => {
     'in-bottom': [[0, { do: 'go', side: 'bottom', at: 0.3, count: 3, files: [...pics, { name: 'Trip', dir: true }] }]],
     'taken-back': [[0, { do: 'hold', side: 'left', at: 0.5, count: 1, files: pics.slice(0, 1) }], [700, { do: 'off' }]],
     'carried': [[0, { do: 'go', side: 'left', at: 0.5, count: 1, drag: true, files: pics.slice(0, 1) }], [1300, () => { held = false; }]],
+    // Let go, or taken back, before the first picture is up: over like any other, never held on the screen.
+    'thrown-quick': [[0, { do: 'hold', side: 'left', at: 0.5, count: 1, files: one }], [15, { do: 'go', side: 'left', at: 0.5, count: 1, files: one }]],
     'out-left': [[0, () => f.cross({ side: 'left', at: 0.6, paths: [pic, doc] })]],
   };
   const shoot = !!process.env.SHOTS, only = process.env.ONLY && process.env.ONLY.split(',');
@@ -128,6 +131,19 @@ app.whenReady().then(async () => {
     const seen = w.isDestroyed() ? [] : await w.webContents.executeJavaScript('window.seen');
     const gaps = seen.slice(1).map((v, i) => v - seen[i]).sort((a, b) => a - b), q = (k) => (gaps.length ? gaps[Math.floor((gaps.length - 1) * k)].toFixed(1) : '?');
     console.log(`  ${name}: shown after ${came} ms, ${ms} ms in all; frames ${q(0.5)} ms, 95% ${q(0.95)}, 99% ${q(0.99)}, worst ${q(1)}; ${cpu}`);
+  }
+  // Taken back before anything shows: nothing does. Held with nothing more heard: it goes by itself.
+  if (!only || only.includes('ends')) {
+    await wait(300);
+    tell({ id: 'gone', do: 'hold', side: 'left', at: 0.5, count: 1, files: one });
+    tell({ id: 'gone', do: 'off' });
+    await wait(700);
+    assert(!f.win.w || !f.win.w.isVisible(), 'taken back at once: not shown');
+    tell({ id: 'silent', do: 'hold', side: 'left', at: 0.5, count: 1, files: one });
+    await until(() => f.win.w && f.win.w.isVisible(), 'shown silent');
+    const t0 = Date.now();
+    while (f.win.w && f.win.w.isVisible() && Date.now() - t0 < 14000) await wait(50);
+    assert(Date.now() - t0 < 12500, 'held for good: ' + (Date.now() - t0) + ' ms');
   }
   // A scene with a light: our own page under it, that alone gets the still of the screen, and neither is left behind.
   if (!only || only.includes('light')) {

@@ -1051,19 +1051,20 @@ function accel(v, system) {
 // A scene: a page of the plugin's that draws the animation where files leave or come in. Its data goes with every play.
 function flick(S, h) {
   const f = () => S.d.flick || refuse('Not in this app');
-  h.onStop(() => { if (S.d.flick) S.d.flick.setScene(h.id, null); });
+  h.onStop(() => { if (S.d.flick) for (const drag of [false, true]) S.d.flick.setScene(h.id, null, drag); });
+  const set = (drag) => (s) => {
+    if (!h.alive()) return;
+    if (s && !insidePath(s.html, /\.html$/)) refuse('html: an .html file inside the plugin');
+    const data = s && s.data !== undefined ? JSON.stringify(s.data) : 'null';
+    if (data.length > 64 * 1024) refuse('data: 64 KB at most');
+    if (s && s.light && !/^#[0-9a-f]{6}$/i.test(s.light)) refuse('light: a colour, as #ff3b2f');
+    f().windows = S.windows;
+    f().setScene(h.id, s ? { html: s.html, data: JSON.parse(data), light: s.light } : null, drag);
+  };
   return {
-    set: (s) => {
-      if (!h.alive()) return;
-      if (s && !insidePath(s.html, /\.html$/)) refuse('html: an .html file inside the plugin');
-      const data = s && s.data !== undefined ? JSON.stringify(s.data) : 'null';
-      if (data.length > 64 * 1024) refuse('data: 64 KB at most');
-      if (s && s.light && !/^#[0-9a-f]{6}$/i.test(s.light)) refuse('light: a colour, as #ff3b2f');
-      f().windows = S.windows;
-      f().setScene(h.id, s ? { html: s.html, data: JSON.parse(data), light: s.light } : null);
-    },
+    set: set(false), setDrag: set(true),
     why: () => { const w = f().cant(); return w && S.t(w); },
-    preview: (o) => { const w = f().preview(!(o && o.leaving === true)); if (w) refuse(S.t(w)); },
+    preview: (o) => { const w = f().preview(!(o && o.leaving === true), !!(o && o.drag === true)); if (w) refuse(S.t(w)); },
   };
 }
 

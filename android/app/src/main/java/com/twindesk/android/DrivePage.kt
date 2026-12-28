@@ -24,7 +24,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import java.io.File
 
-private fun treeFile(tree: Uri): File? {
+internal fun treeFile(tree: Uri): File? {
     val id = runCatching { DocumentsContract.getTreeDocumentId(tree) }.getOrNull() ?: return null
     val vol = id.substringBefore(':')
     val rest = id.substringAfter(':', "")

@@ -883,11 +883,11 @@ struct AboutView: View {
         VStack(spacing: 10) {
             Image("Mark").resizable().frame(width: 104, height: 104).clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
                 .shadow(color: TDColor.accent.opacity(0.35), radius: 18, y: 6)
-            Text("TwinDesk").font(.largeTitle.bold())
+            Text(tr("TwinDesk for iOS")).font(.largeTitle.bold()).multilineTextAlignment(.center)
             Text(tr("Version {version} ({build})", ["version": version, "build": build])).font(.subheadline).foregroundStyle(.secondary)
-            Text(tr("Use your {device} and computers together: clipboard, files, screens, remote control and audio.", ["device": Device.word]))
+            Text(tr("All your computers and phones as one desk"))
                 .font(.subheadline).multilineTextAlignment(.center).foregroundStyle(.secondary)
-            Text(tr("by Inuka Asith")).font(.footnote.weight(.semibold)).foregroundStyle(TDColor.accent)
+            Text(tr("by inukaasith")).font(.footnote.weight(.semibold)).foregroundStyle(TDColor.accent)
         }
         .frame(maxWidth: .infinity)
         .padding(.vertical, 8)

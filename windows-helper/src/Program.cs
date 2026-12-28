@@ -17,6 +17,8 @@ using System.Windows.Forms;
 // The name Windows shows for this process: Location's prompt and its list of apps, Task Manager.
 [assembly: AssemblyTitle("TwinDesk")]
 [assembly: AssemblyProduct("TwinDesk")]
+[assembly: AssemblyDescription("Keyboard, mouse, display and clipboard for TwinDesk (github.com/InukaAsith/TwinDesk)")]
+[assembly: AssemblyCopyright("Copyright (C) 2026 inukaasith. GPL-3.0")]
 
 namespace MacShare
 {

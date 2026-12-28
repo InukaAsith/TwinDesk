@@ -15,6 +15,7 @@
 const { WheelScale } = require('../../shared/wheelscale.js');
 const { EventEmitter } = require('events');
 const P = require('../../shared/protocol.js');
+const { flickOff } = require('../../shared/flick-land.js');
 const { Silence } = require('../../shared/silence.js');
 const { CapsSync } = require('../../shared/capsync.js');
 const E = require('../../shared/kvm-edges.js');
@@ -537,13 +538,13 @@ class Kvm extends EventEmitter {
   // Flick (shared/flick.js): the sides with a connected device that takes files but that the pointer doesn't go to
   // now (an iPhone, or the mouse isn't shared with it): files thrown at the border there are sent (flickThrow, a switch of its own beside dragEdge).
   _flickSides(cross) {
-    return (this.getSettings().files || {}).flickThrow === true ? this.layoutSync.edgeConfig((id) => this._connectedTo(id)).sides.filter((s) => !cross.includes(s)) : [];
+    return !flickOff() && (this.getSettings().files || {}).flickThrow === true ? this.layoutSync.edgeConfig((id) => this._connectedTo(id)).sides.filter((s) => !cross.includes(s)) : [];
   }
 
   // …and who is at that place of one.
   flickTo(side, at) {
     const r = this.layoutSync.cross(side, at);
-    return r && (this.getSettings().files || {}).flickThrow === true && this._connectedTo(r.to) ? { to: r.to, toSide: P.opposite(side), toAt: r.offset } : null;
+    return r && !flickOff() && (this.getSettings().files || {}).flickThrow === true && this._connectedTo(r.to) ? { to: r.to, toSide: P.opposite(side), toAt: r.offset } : null;
   }
 
   // Tell the helper where the crossing sides are and whether edge crossing is armed.

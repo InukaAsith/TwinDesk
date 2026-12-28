@@ -11,6 +11,7 @@
 // FlickSides: sides whose device the mouse isn't shared with (docs/flick.md). Files pulled away from one of them and
 // thrown onto the very border (Thrown) find the strip there; any other drag never does. The strip lets the drag stay
 // Explorer's: main hears where it is held (`flick {do, side, offset, paths}`), and dropped there the files are sent.
+// Thrown at a side the mouse does go over, they cross as any drag does, and main hears `flick {do: 'thrown'}` just before.
 // What it knows of the capture comes through IDragEdge: this helper's own (LocalEdge), or with Full
 // KVM the service's, which can't have the strip (DragRelay.cs).
 using System;
@@ -108,6 +109,7 @@ namespace MacShare
         Point pendingAt;
         string stripSide; // the side the strip covers now
         bool stripBack;   // …as the way back, while driven
+        bool stripThrown, pendingThrown; // the drag on it was pulled away and thrown at it, not carried there
         bool pendingBack; // the drag was caught on the way back
         DateTime seenCross; // the last crossing seen; after one the pointer is at the edge…
         bool away = true;   // …and the strip waits until it has moved off it (a drag that came home starts there)
@@ -206,6 +208,7 @@ namespace MacShare
                 all = new List<string>(sides);
                 foreach (string s in FlickSides) if (Thrown(s, p) && !all.Contains(s)) all.Add(s);
             }
+            if (held && !edge.Capturing) foreach (string s in sides) Thrown(s, p); // two numbers a side, only while the button is held
             if (!held || edge.Capturing || all.Count == 0) { if (Visible) Hide(); return; }
             Rectangle m = Screen.FromPoint(new Point(p.x, p.y)).Bounds;
             // The nearest of them to the pointer: on a monitor with two (Ryzen9's right one: the Mac to the
@@ -226,6 +229,7 @@ namespace MacShare
             if (dist > 16) away = true;
             if (!away) { if (Visible) Hide(); return; }
             stripSide = side;
+            stripThrown = Thrown(side, p);
             stripBack = back.Count > 0;
             stripFlick = !sides.Contains(side);
             int wide = stripFlick ? 1 : STRIP; // a flick: the border itself
@@ -270,6 +274,7 @@ namespace MacShare
             taken = true;
             pending = paths;
             pendingBack = stripBack;
+            pendingThrown = stripThrown;
             // Hold crossing (both outgoing and returning) until OnDrop or the 600 ms fallback clears it,
             // so the injected left-up below doesn't open OnRawMove's crossing gate before OnDrop runs.
             edge.Hold(true);
@@ -298,6 +303,7 @@ namespace MacShare
             string side = stripSide;
             bool back = pendingBack;
             Console.Error.WriteLine("[drag] strip: dropped, crossing through the " + side + " edge");
+            if (pendingThrown && Emit != null) Tell("thrown", null);
             BeginInvoke((MethodInvoker)delegate { edge.Cross(at, side, back, paths); });
         }
     }

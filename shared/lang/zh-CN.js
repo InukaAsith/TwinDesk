@@ -3,6 +3,8 @@
   if (typeof module === 'object' && module.exports) module.exports = messages;
   else (root.TwinDeskLanguages = root.TwinDeskLanguages || {})["zh-CN"] = messages;
 })(typeof globalThis !== 'undefined' ? globalThis : this, {
+  "Allow this device to open apps": "允许此设备打开应用",
+  "Opens this computer’s apps there, each in a window of its own. Needs control.": "在该设备上打开这台电脑的应用，每个应用都有自己的窗口。需要控制权限。",
   "The service will restart briefly. Your settings and pairings will stay the same.": "服务将短暂重启，现有设置和配对会保留。",
   "KDE window sharing": "KDE 窗口互通",
   "System managed": "系统管理",
@@ -4331,7 +4333,6 @@
   "Receiving": "接收",
   "From your phone": "从手机",
   "Flick": "Flick",
-  "In TwinDesk on the phone, open Flick, hold a photo and flick it off any side of the screen. It comes in on the opposite side here.": "在手机上的 TwinDesk 中打开“Flick”，按住一张照片，把它甩出屏幕任意一侧。它会从这里相对的一侧进来。",
   "Flick (file drags)": "Flick（拖动文件）",
   "Animation is off": "动画已关闭",
   "Change the animation shown when files are dragged or flicked to another device, with their names and small pictures": "更改文件被拖动或甩到其他设备时显示的动画，包括文件名和小图",
@@ -4495,4 +4496,16 @@
   "It connects when the iPhone is near.": "iPhone 在附近时会自动连接。",
   "Keep ADB connected": "保持 ADB 连接",
   "Off: over Wi-Fi, ADB disconnects after a minute without use and connects again when needed. Text copied on the phone then comes only from TwinDesk there.": "关闭时：通过 Wi-Fi 连接的 ADB 在一分钟未使用后断开，需要时再重新连接。此时在手机上复制的文本只会通过手机上的 TwinDesk 传来。",
+  "Connect a device, then set where it sits on the {page} page.": "连接一台设备，然后在“{page}”页面设置它的位置。",
+  "Throw at the edge where the device is. Change where it sits on the {page} page.": "朝设备所在的边缘甩出。可在“{page}”页面更改它的位置。",
+  "Drag animation": "拖动动画",
+  "Drop flicked files into what’s open": "将甩来的文件放入当前打开的位置",
+  "Edge only": "仅边缘",
+  "Flick animation": "Flick 动画",
+  "In TwinDesk on the phone, open Flick and drag a photo off any side of the screen. It comes in on the opposite side here.": "在手机上的 TwinDesk 中打开“Flick”，把一张照片拖出屏幕任意一侧。它会从这里相对的一侧进来。",
+  "Into the folder or the app in front here. An app gets them pasted, through the clipboard. Off: they go to Downloads": "放入此处最前面的文件夹或应用。在应用中通过剪贴板粘贴。关闭时：文件进入“下载”",
+  "Only at the edge, as a file goes over. Dragged back, nothing shows": "仅在文件越过边缘时显示。拖回来则不显示",
+  "Where your devices are": "你的设备所在位置",
+  "Show animations when dragging files": "拖动文件时显示动画",
+  "by inukaasith": "作者：inukaasith",
 });

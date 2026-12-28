@@ -16,7 +16,7 @@ const SIZE = 150, LONG = [1100, 800, 560]; // a file; the light's longer side, i
 
 const FRAG = `precision highp float;
 uniform vec2 res, p, n;      // the screen, the point on its edge, into the screen; all over its shorter side
-uniform float grow, dome, domeA, R, ring, time, px, has;
+uniform float grow, dome, domeA, R, ring, time, px, has, edge;
 uniform vec3 tint;           // the light's colour, white at its heart
 uniform sampler2D tex;
 float hash(vec2 v) { return fract(sin(dot(v, vec2(41.3, 289.1))) * 43758.5453); }
@@ -27,14 +27,17 @@ void main() {
   // Held: a soft bell of light on the edge.
   float g = max(grow, .001), bell = exp(-pow(max(u, 0.) / (.155 * g), 1.35)) * exp(-s * s / (.13 * g * g));
   float soft = exp(-r * r / (.17 * g * g));
+  // …and a tall one along the whole edge, a little colour where it ends, the screen beside it blurred.
+  float side = edge * exp(-s * s / .55), tall = side * exp(-max(u, 0.) / .085), sheen = side * exp(-pow((u - .17) / .07, 2.));
   float glow = min(grow * 1.6, 1.) * (.80 * bell + .15 * soft);
+  glow = 1. - (1. - glow) * (1. - .72 * tall);
   // The ring of glass.
   float wide = .085 + .055 * min(R, 1.6), x = (r - R) / wide, lens = exp(-x * x * 1.6);
   float inside = smoothstep(.6, -1.2, x);
   float far = exp(-r * r / (.10 * g * g)) * min(grow * 1.4, 1.);
   // What's under it, bent and blurred.
   vec2 bend = dir * (ring * x * lens * .17) + (n * .075 + vec2(-n.y, n.x) * s * .35) * far;
-  float blur = .020 * far + ring * (.0035 * lens + .009 * inside * exp(-(R - r) * 4.));
+  float blur = .020 * far + .016 * side * smoothstep(.55, .05, u) + ring * (.0035 * lens + .009 * inside * exp(-(R - r) * 4.));
   float moved = length(bend) + blur;
   vec4 under = vec4(0.);
   if (has > .5 && moved > .0012) {
@@ -56,9 +59,9 @@ void main() {
   float crest = ring * (.42 * exp(-x * x * 9.) + .16 * lens), wake = ring * .30 * inside * exp(-(R - r) * 2.8);
   vec3 fr = mix(vec3(.66, .97, 1.), vec3(1., .70, .82), smoothstep(-1.1, .9, e));
   vec3 cr = mix(vec3(.80, .97, 1.), vec3(.93, .82, 1.), smoothstep(-.9, .9, x));
-  float A = 1. - (1. - glow) * (1. - white) * (1. - fringe * .8) * (1. - halo) * (1. - crest) * (1. - wake);
-  float all = glow + white * 2. + fringe + halo + crest + wake;
-  vec3 C = (glow * mix(tint, vec3(1.), glow * glow * .8) + white * 2. * mix(tint, vec3(1.), smoothstep(.9, -5., e)) + tint * (halo + wake * vec3(.96, .97, 1.) + fringe * fr + crest * cr)) / max(all, .0001);
+  float A = 1. - (1. - glow) * (1. - white) * (1. - fringe * .8) * (1. - halo) * (1. - crest) * (1. - wake) * (1. - .13 * sheen);
+  float all = glow + white * 2. + fringe + halo + crest + wake + .13 * sheen;
+  vec3 C = (.13 * sheen * mix(vec3(.72, .95, 1.), vec3(1., .74, .92), smoothstep(-.3, .3, s + u - .17)) + glow * mix(tint, vec3(1.), glow * glow * .8) + white * 2. * mix(tint, vec3(1.), smoothstep(.9, -5., e)) + tint * (halo + wake * vec3(.96, .97, 1.) + fringe * fr + crest * cr)) / max(all, .0001);
   A = clamp(A + (hash(gl_FragCoord.xy + time) - .5) / 160. * step(.004, A), 0., 1.);
   gl_FragColor = vec4(C * A, A) + under * (1. - A);
 }`;
@@ -163,7 +166,7 @@ function shine(s, o) {
   gl.uniform1f(sky.at('px'), 1 / (k * m));
   gl.uniform1f(sky.at('has'), still0 ? 1 : 0);
   gl.uniform3f(sky.at('tint'), ...s.tint);
-  for (const name of ['grow', 'dome', 'domeA', 'R', 'ring', 'time']) gl.uniform1f(sky.at(name), o[name]);
+  for (const name of ['edge', 'grow', 'dome', 'domeA', 'R', 'ring', 'time']) gl.uniform1f(sky.at(name), o[name]);
   gl.drawArrays(gl.TRIANGLES, 0, 3);
   if (o.much < 0.01) return;
   gl.enable(gl.BLEND);
@@ -217,7 +220,7 @@ const blurred = () => hazy.replaceChildren(...[...pile.querySelectorAll('.tile')
 let s = null, asked = 0;
 
 function begin(m) {
-  s = { ...m, phase: m.do, since: 0, t0: 0, last: 0, hx: m.x, hy: m.y, tx: m.x, ty: m.y, vx: 0, vy: 0, scale: 0.86, fade: 0, grow: 0, much: 0, flow: 0, fx: null };
+  s = { ...m, phase: m.do, since: 0, t0: 0, last: 0, hx: m.x, hy: m.y, tx: m.x, ty: m.y, vx: 0, vy: 0, scale: 0.86, fade: 0, grow: 0, edge: 0, much: 0, flow: 0, fx: null };
   const c = parseInt((m.light || '#ffffff').slice(1), 16);
   s.tint = [c >> 16, (c >> 8) & 255, c & 255].map((v) => v / 255);
   pile.style.display = hazy.style.display = m.light ? 'none' : ''; // under a plugin's scene: the light alone
@@ -254,7 +257,7 @@ function frame(now) {
   s.hy = toward(s.hy, s.ty, 18, dt);
 
   // Held: the light swells and breathes. Let go: a breath in (BREATH), the dome, then the ring over the whole screen.
-  const o1 = { dome: 0, domeA: 0, R: 0, ring: 0 }, go1 = s.phase === 'go', loud = s.soft || drag ? 0.45 : s.leaving ? 0.75 : 1; // still held: nothing in the way
+  const o1 = { dome: 0, domeA: 0, R: 0, ring: 0 }, go1 = s.phase === 'go', loud = s.soft || (s.drag && !s.flick) ? 0.45 : s.leaving ? 0.75 : 1; // still held: nothing in the way
   if (held) s.grow = toward(s.grow, 1 + 0.035 * Math.sin(now * 2.1), 3.4, dt);
   else if (over) s.grow = toward(s.grow, 0, 9, dt);
   else {
@@ -266,8 +269,9 @@ function frame(now) {
   // The specks: drawn in faster once it's let go, and gone with the light.
   s.much = held ? toward(s.much, 1, 5, dt) : over ? toward(s.much, 0, 8, dt) : toward(s.much, t < 0.4 ? 1 : 0, t < 0.4 ? 14 : 5, dt);
   s.flow += dt * (held ? 1 : 1.9);
+  s.edge = toward(s.edge, held ? 1 : 0, held ? 4 : over ? 9 : 7, dt);
   if (still) { Object.assign(o1, { domeA: 0, ring: 0 }); s.much = 0; }
-  shine(s, { ...o1, grow: s.grow, much: s.much, flow: s.flow, time: still ? 0 : now - s.t0 });
+  shine(s, { ...o1, edge: s.edge, grow: s.grow, much: s.much, flow: s.flow, time: still ? 0 : now - s.t0 });
 
   // The file, on a spring.
   const o = inside(s.hx, s.hy);
@@ -296,7 +300,7 @@ function frame(now) {
   hazy.style.opacity = Math.max(0.01, s.fade * Math.min(1, haze * 1.5)).toFixed(3);
   pile.style.opacity = (s.fade * (1 - haze * 0.85)).toFixed(3);
 
-  const dark = s.grow < 0.01 && s.much < 0.01 && (!go1 || t > 1);
+  const dark = s.grow < 0.01 && s.edge < 0.01 && s.much < 0.01 && (!go1 || t > 1);
   if (over ? t > 0.4 && dark : s.phase === 'go' && (s.leaving ? t > 1 : !s.drag && t > 1.4)) return end();
   // Carried around with the light gone: only a move of the pointer needs a frame.
   if (drag && dark && t > 1.5 && Math.abs(s.vx) + Math.abs(s.vy) < 1 && Math.hypot(to.x - s.cx, to.y - s.cy) < 0.3) { s.idle = true; return; }

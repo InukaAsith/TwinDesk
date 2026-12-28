@@ -507,6 +507,7 @@ final class Capture {
       arrival = portalAdvanceArrival(arrival, now: now(), dx: dx, dy: dy, guardWindow: guardWindow)
     }
     guard !returnSides.isEmpty || !portalReturns.isEmpty else { return }
+    if dragFiles, injector.heldButtons.contains(0) { FlickEdge.shared.pull(p, returnSides + portalReturns.map { $0.side }) }
     guard !returnRequiresModifier || allowsCrossing(required: crossingModifier, flags: flags) else { retBy.removeAll(); return }
     // Came in through a portal: the ways back are the portals' ranges only, each with its own keys.
     if !portalReturns.isEmpty {
@@ -533,7 +534,7 @@ final class Capture {
       Flash.shared.leave(at: p, side: portal.side)
       var out: [String: Any] = ["event": "return", "side": portal.side, "offset": portal.offset,
                                 "portal": portal.index, "portalOffset": portal.local]
-      if let d = returnDrag(at: p) { out["drag"] = d }
+      if let d = returnDrag(at: p, portal.side) { out["drag"] = d }
       let moving = WindowGrab.shared.take(keepUp: false)
       if moving != 0 { out["moving"] = moving; out["movingPid"] = WindowGrab.shared.pid }
       emit(out)
@@ -557,7 +558,7 @@ final class Capture {
     lastCross = now()
     Flash.shared.leave(at: p, side: found.side)
     var out: [String: Any] = ["event": "return", "side": found.side, "offset": found.offset]
-    if let d = returnDrag(at: p) { out["drag"] = d }
+    if let d = returnDrag(at: p, found.side) { out["drag"] = d }
     let moving = WindowGrab.shared.take(keepUp: false)
     if moving != 0 { out["moving"] = moving; out["movingPid"] = WindowGrab.shared.pid } // a grabbed window goes along
     emit(out)
@@ -590,6 +591,7 @@ final class Capture {
       arrival = portalAdvanceArrival(arrival, now: now(), dx: dx, dy: dy, guardWindow: guardWindow)
     }
     guard !returnRequiresModifier || allowsCrossing(required: crossingModifier, flags: flags) else { ret.push = 0; return }
+    if let s = returnSide, dragFiles, injector.heldButtons.contains(0) { FlickEdge.shared.pull(p, [s]) }
     let portalEdge: Bool? = portalReturn == nil ? nil : (portalReturnStops(for: flags).first.map { portalReturnContains(p, stop: $0) } ?? false)
     let effResistance = (portalReturn != nil && !remoteCrossingFlags.isEmpty) ? 0.0 : returnResistance
     guard let side = returnSide, let off = push(&ret, p, dx, dy, side, effResistance, returnZones, edgeOverride: portalEdge) else { return }
@@ -597,7 +599,7 @@ final class Capture {
     lastCross = now()
     Flash.shared.leave(at: p, side: side)
     var out: [String: Any] = ["event": "return", "offset": off]
-    if let d = returnDrag(at: p) { out["drag"] = d }
+    if let d = returnDrag(at: p, side) { out["drag"] = d }
     let moving = WindowGrab.shared.take(keepUp: false)
     if moving != 0 { out["moving"] = moving; out["movingPid"] = WindowGrab.shared.pid } // a grabbed window goes along
     emit(out)
@@ -638,7 +640,7 @@ final class Capture {
   /// The driver's left button still held in a file drag as the pointer goes back: it carries on
   /// there. Our drag in from it (DragIn) comes back (`back`: main cancels it here); a Finder drag
   /// ends on a catcher here and its files go over (`paths`).
-  private func returnDrag(at p: CGPoint) -> [String: Any]? {
+  private func returnDrag(at p: CGPoint, _ side: String) -> [String: Any]? {
     guard injector.heldButtons.contains(0) else { return nil }
     if DragIn.shared.active { return ["back": true] }
     guard dragFiles else { return nil }
@@ -647,12 +649,14 @@ final class Capture {
     injector.heldButtons.remove(0) // the catcher's button-up releases it
     DragIn.shared.swallowLocalDrag(at: p)
     log("return: drag through the edge, \(paths.count) file(s) on the drag pasteboard")
+    FlickEdge.shared.crossing(side)
     return ["paths": paths]
   }
 
   /// The driver pressed the left button here (injected, so the tap doesn't see it): a drag that
   /// starts now is a new one (draggedFiles).
   func injectedLeftDown() {
+    FlickEdge.shared.released() // nor pulled away yet
     dragPbCount = NSPasteboard(name: .drag).changeCount
   }
 
@@ -1116,9 +1120,17 @@ final class Capture {
     }
     let allowed = !capturing && edgeEnabled ? crossingAllowed(e.flags) : true
     if type == .leftMouseDown { dragPbCount = NSPasteboard(name: .drag).changeCount }
-    if !FlickEdge.shared.sides.isEmpty, !capturing { // Drag.swift
-      if type == .leftMouseDragged { FlickEdge.shared.follow(e.location, files: draggedFiles) }
-      else if type == .leftMouseUp { FlickEdge.shared.released() }
+    if !capturing { // Drag.swift
+      if type == .leftMouseDragged {
+        if edgeEnabled, dragFiles {
+#if MULTI
+          FlickEdge.shared.pull(e.location, sides)
+#else
+          FlickEdge.shared.pull(e.location, [side])
+#endif
+        }
+        if !FlickEdge.shared.sides.isEmpty { FlickEdge.shared.follow(e.location, files: draggedFiles) }
+      } else if type == .leftMouseUp { FlickEdge.shared.released() }
     }
     // A file drag pushed through the crossing edge carries the files over.
 #if MULTI
@@ -1130,6 +1142,7 @@ final class Capture {
         startCapture(mouse: true, keyboard: cfgKeyboard, side: hit.side)
         DragIn.shared.swallowLocalDrag(at: e.location) // Finder's drag ends here, quietly
         Flash.shared.leave(at: e.location, side: hit.side)
+        FlickEdge.shared.crossing(hit.side)
         emit(["event": "edge", "side": hit.side, "offset": hit.offset, "crossingFlags": crossingBits(e.flags), "drag": ["paths": paths]])
         return true
       }
@@ -1143,6 +1156,7 @@ final class Capture {
         startCapture(mouse: true, keyboard: cfgKeyboard, side: side)
         DragIn.shared.swallowLocalDrag(at: e.location) // Finder's drag ends here, quietly
         Flash.shared.leave(at: e.location, side: side)
+        FlickEdge.shared.crossing(side)
         emit(["event": "edge", "offset": off, "crossingFlags": crossingBits(e.flags), "drag": ["paths": paths]])
         return true
       }
