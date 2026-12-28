@@ -750,6 +750,7 @@ class DeckActivity : ComponentActivity() {
                 DeckFull(core, start, { clock }, { clock = it }) { finish() }
             }
         }
+        Fold.stand(this, lower = true)
     }
 
     // The phone's wallpaper behind the window (the system composites it), or the app's own background.

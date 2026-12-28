@@ -118,7 +118,9 @@ object Flick {
         var went by mutableStateOf(0L) // let go: when
     }
     var hold by mutableStateOf<Hold?>(null)
-    var web by mutableStateOf<FlickScene?>(null) // a plugin's animation, in place of our light
+    var web by mutableStateOf<FlickScene?>(null) // a plugin's animation, in place of our files
+    var under by mutableStateOf<FlickScene?>(null) // the light at the edge and the screen bent there, under it
+    private var still = "" // the screen as the files were lifted off it
     private const val AT_MS = 33 // the hand along the edge, told at most this often
     private const val AWAY = 64f // …and this far: pulled back in
 
@@ -278,6 +280,8 @@ object Flick {
     // Lifted: its pictures as the computer gets them are made meanwhile, so that they are there by the time it's at the edge.
     fun lifted(core: Core, p: Pile) {
         endLight()
+        still = ""
+        if (core.flickIn.on && linked(core)) FlickStill.take { s -> if (pile === p) { still = s; under?.still(s) } } // before the pile is on it
         pile = p
         core.bg.execute {
             val top = p.entries.takeLast(3)
@@ -293,12 +297,19 @@ object Flick {
     private fun light(core: Core, p: Pile, h: Hold, what: String) {
         core.pluginPages.again()
         val sc = core.pluginPages.scene
-        if (sc == null || !core.flickIn.on) return
-        web?.destroy()
+        web?.destroy(); web = null
+        under?.destroy(); under = null
+        if (!core.flickIn.on) return
+        if (sc == null || sc.light != null) {
+            under = runCatching { FlickScene(core.ctx, core, null) { under?.destroy(); under = null } }.getOrNull()
+            under?.begin(what, h.side, h.at, screen.width, screen.height, true, p.count, JSONArray(), core.pluginPages.light)
+            if (still.isNotEmpty()) under?.still(still)
+        }
+        if (sc == null) return
         web = runCatching { FlickScene(core.ctx, core, sc) { web?.destroy(); web = null } }.getOrNull()
         web?.begin(what, h.side, h.at, screen.width, screen.height, true, p.count, p.files ?: files(p, false))
     }
-    private fun endLight() { hold = null; web?.destroy(); web = null }
+    private fun endLight() { hold = null; web?.destroy(); web = null; under?.destroy(); under = null }
     private fun pictures(core: Core, p: Pile, h: Hold) {
         val l = p.files ?: return
         if (!slow(core)) say(core, "do" to "pics", "id" to h.id, "files" to l)
@@ -316,7 +327,7 @@ object Flick {
         if (now != null) {
             if (dist.getValue(now.side) <= AWAY * density) {
                 now.at = along(now.side)
-                web?.at(now.at)
+                web?.at(now.at); under?.at(now.at)
                 val t = android.os.SystemClock.uptimeMillis()
                 if (t - now.sent >= (if (slow(core)) AT_MS * 3 else AT_MS)) { now.sent = t; say(core, "do" to "at", "id" to now.id, "at" to now.at.toDouble()) }
                 return
@@ -335,7 +346,7 @@ object Flick {
         val h = hold ?: return
         if (h.went > 0) return
         hold = null
-        web?.off()
+        web?.off(); under?.off()
         say(core, "do" to "off", "id" to h.id)
     }
 
@@ -352,6 +363,7 @@ object Flick {
         if (hold?.side != off.side) takeBack(core)
         val h = hold ?: Hold(UUID.randomUUID().toString().take(12), off.side, off.at).also { hold = it; light(core, p, it, "hold") }
         web?.at(off.at); web?.go(off.at)
+        under?.at(off.at); under?.go(off.at)
         h.at = off.at
         h.went = android.os.SystemClock.uptimeMillis()
         go(core, h.id, p, off)
@@ -407,7 +419,7 @@ private fun mix(a: Float, b: Float, k: Float) = a + (b - a) * k
 @Composable
 internal fun Modifier.flickBlur(core: Core): Modifier {
     if (android.os.Build.VERSION.SDK_INT < 31) return this
-    val h = Flick.hold?.takeIf { it.went == 0L && core.flickIn.on }
+    val h = Flick.hold?.takeIf { it.went == 0L && core.flickIn.on && Flick.under == null }
     val much = androidx.compose.animation.core.animateFloatAsState(if (h != null) 1f else 0f, tween(260), label = "blur")
     var side by remember { mutableStateOf("left") }
     LaunchedEffect(h?.side) { h?.let { side = it.side } }
@@ -433,7 +445,7 @@ private fun FlickLight(core: Core) {
     val go = remember(h) { Animatable(0f) }
     LaunchedEffect(h) { up.animateTo(1f, tween(300)) }
     if (h.went > 0) LaunchedEffect(h) { go.animateTo(1f, tween(900, easing = androidx.compose.animation.core.LinearEasing)); if (Flick.hold === h) Flick.hold = null }
-    if (!core.flickIn.on || Flick.web != null) return
+    if (!core.flickIn.on || Flick.web != null || Flick.under?.shown == true) return
     val tint = core.pluginPages.light?.let { Color(it) } ?: Color.White
     androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
         val w = size.width; val tall = size.height; val m = minOf(w, tall)
@@ -462,7 +474,11 @@ private fun FlickLight(core: Core) {
 @Composable
 internal fun FlickHand(core: Core) {
     Box(Modifier.fillMaxSize().onSizeChanged { Flick.screen = it }) {
+        val here = androidx.compose.ui.platform.LocalView.current
+        LaunchedEffect(here) { var c = here.context; while (c is android.content.ContextWrapper && c !is android.app.Activity) c = c.baseContext; FlickStill.window = java.lang.ref.WeakReference(c as? android.app.Activity) }
         FlickLight(core)
+        val under = Flick.under
+        if (under != null) androidx.compose.runtime.key(under) { androidx.compose.ui.viewinterop.AndroidView({ under.view }, Modifier.fillMaxSize()) }
         val web = Flick.web
         if (web != null) androidx.compose.runtime.key(web) { androidx.compose.ui.viewinterop.AndroidView({ web.view }, Modifier.fillMaxSize()) }
         val p = Flick.pile ?: return@Box

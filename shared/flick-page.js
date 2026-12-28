@@ -225,6 +225,7 @@ function begin(m) {
   s.tint = [c >> 16, (c >> 8) & 255, c & 255].map((v) => v / 255);
   pile.style.display = hazy.style.display = m.light ? 'none' : ''; // under a plugin's scene: the light alone
   const o = inside(m.x, m.y), back = m.leaving ? (m.do === 'go' ? -0.35 : 0) : 1.1; // it comes from over the edge
+  if (m.light && !light()) { s = null; return TwinDesk.close(); } // no graphics chip: nothing to light
   s.cx = o.x - m.dx * SIZE * back;
   s.cy = o.y - m.dy * SIZE * back;
   build(m.files, m.count);
@@ -321,6 +322,7 @@ TwinDesk.onMessage((m) => {
   if (m.do === 'go') { if (!s || s.phase !== 'hold') return begin(m); Object.assign(s, { land: m.land, drag: m.drag, tx: m.x, ty: m.y }); phase('go'); }
   if (!s) return;
   if (m.do === 'at') { s.tx = m.x; s.ty = m.y; }
+  if (m.do === 'screen') under(m.screen); // a phone's still of its screen, ready a moment later
   if (m.do === 'pics') for (const el of pile.querySelectorAll('.tile')) { const f = m.files[el.dataset.i]; if (f && f.thumb) dress(el, f, blurred); }
   if (m.do === 'follow') s.fx = { x: m.x, y: m.y };
   if ((m.do === 'off' || m.do === 'drop') && s.phase !== m.do) phase(m.do);
