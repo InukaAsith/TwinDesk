@@ -1,0 +1,53 @@
+// TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
+// shared/notifacts.js in Multi-device: a notification's id is the phone's own (Android's
+// StatusBarNotification key, e.g. "0|com.whatsapp|1|null|10123"), so two phones can send the
+// same id for different notifications. Each device's copy is its own here: a button, a Reply
+// or a dismiss on one goes to that phone only (with the phone's own id), and one phone's
+// notif.gone leaves the other phone's copy in the list.
+// Run: node shared/test/notif-mesh-id.js
+'use strict';
+
+const assert = require('assert');
+const { withMeshPhoneActions } = require('../notifacts.js');
+
+class Notifs {
+  constructor() {
+    this.history = [];
+    this.live = new Set();
+    this.sent = [];
+    this.bus = {
+      connectedIds: () => ['PHONE1', 'PHONE2'],
+      send: (to, m) => this.sent.push([to, m]),
+    };
+  }
+  changed() {}
+}
+withMeshPhoneActions(Notifs);
+
+const n = new Notifs();
+const KEY = '0|com.whatsapp|1|null|10123'; // the same on both phones
+const one = n.remember({ id: KEY, app: 'com.whatsapp', title: 'One', reply: true, actions: ['Mark as read'] },
+  { from: 'PHONE1', origin: 'PHONE1', on: 'Phone 1', direct: true });
+const two = n.remember({ id: KEY, app: 'com.whatsapp', title: 'Two', reply: true, actions: ['Mark as read'] },
+  { from: 'PHONE2', origin: 'PHONE2', on: 'Phone 2', direct: true });
+assert.strictEqual(n.history.length, 2, 'both phones\' notifications are kept');
+assert.notStrictEqual(one.id, two.id, 'the list tells the two apart');
+
+// The second phone's button and Reply go to the second phone, with its own id.
+assert.strictEqual(n.act(two.id, 0), true);
+assert.deepStrictEqual(n.sent.pop(), ['PHONE2', { t: 'notif.act', id: KEY, i: 0 }]);
+assert.strictEqual(n.reply(two.id, 'hi'), true);
+assert.deepStrictEqual(n.sent.pop(), ['PHONE2', { t: 'notif.reply', id: KEY, text: 'hi' }]);
+
+// Gone on the first phone: only its copy leaves; the second phone's stays, buttons and all.
+n.gone(KEY, 'PHONE1');
+assert.deepStrictEqual(n.history.map((h) => h.title), ['Two'], 'the other phone\'s copy stays');
+assert.strictEqual(n.act(two.id, 0), true);
+assert.deepStrictEqual(n.sent.pop(), ['PHONE2', { t: 'notif.act', id: KEY, i: 0 }]);
+
+// Dismissing the second sends to the second phone and clears only its copy.
+assert.strictEqual(n.dismiss(two.id), true);
+assert.deepStrictEqual(n.sent.pop(), ['PHONE2', { t: 'notif.dismiss', id: KEY }]);
+assert.strictEqual(n.history.length, 0);
+
+console.log('notif-mesh-id: ok');
