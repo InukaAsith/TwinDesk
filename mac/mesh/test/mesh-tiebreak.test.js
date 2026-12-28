@@ -77,6 +77,11 @@ test('when the one link drops, the smaller id dials and the larger one does not 
 const settled = (lo, hi) => linked(lo, hi) && socketCount(lo, hi) === 1
   && [[lo, HI], [hi, LO]].every(([n, id]) => { const s = n.hub.sessions.get(id); return !!s && s.linkUp !== s.hostUp; });
 
+// One link, and the socket it took the place of is gone on both sides: for a moment after pairing both ways a side
+// has the two, and a Disconnect then would go to the one that is closing.
+const oneLink = (lo, hi) => linked(lo, hi) && socketCount(lo, hi) === 1
+  && [lo.sessions.get(HI), hi.sessions.get(LO)].every((s) => !(s.hostUp && s.linkUp));
+
 // Disconnect as the apps do it: a guest we host is let go, a host we dialled is left.
 function disconnect(from, to) {
   const s = from.hub.sessions.get(to.id);

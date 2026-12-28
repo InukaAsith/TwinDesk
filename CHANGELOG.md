@@ -13,6 +13,15 @@ Everyone who sent code, reported a problem or tested is thanked under their vers
 
 ## 3.6.0
 
+- **iPhone, connected anew over Bluetooth:** its notifications, incoming calls, what it plays and its battery on the computer (Windows, Mac and
+  Linux), also while the TwinDesk app isn't open. Off until you turn it on. Connection has a guide that pairs it, with a QR code or from
+  the Bluetooth settings.
+- **An iPhone has its own Home, Calls and Messages on Windows and Linux:** answer or decline a call, see past calls and contacts, and read and
+  answer its texts, which the iPhone sends itself. It's one tile with the TwinDesk app's session, with Connect full for files, photos and its
+  screen. iOS asks on the iPhone for each of these, and has switches for them beside the computer in Settings › Bluetooth.
+- **iPhone app:** Phone and Messages pages, how it's connected, less battery for its Bluetooth link, and Send Clipboard in Background for
+  Shortcuts and Back Tap.
+- **Tray icon:** the logo in colour or plain (General › Appearance), with a menu for each kind of device connected.
 - **Flick's page is like your phone's own Photos and Files** (Android and iPhone): days, albums, search and pinch to zoom, and a Files tab on
   iPhone too. A tap opens, a quick pull sideways takes it, and holding chooses.
 - **A shelf and a Send button in Flick:** what you choose waits on a shelf at the bottom. Drag it off the screen, or press Send and it flies off by itself.

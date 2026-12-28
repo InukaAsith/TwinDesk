@@ -302,6 +302,7 @@ The IPA is unsigned: AltStore, SideStore or another signing tool signs it with y
 - **[Flick](docs/flick.md):** throw photos and files off one screen and onto another, and see them leave here and come in there. Between
   computers, phones and TwinDesk Web, and from phone to phone.
 - **Flick's own page on the phone,** like your Photos and Files, with a shelf and a Send button.
+- **iPhone, connected anew:** its notifications, calls, music and battery over Bluetooth, with its own Calls and Messages on Windows and Linux.
 - **TwinDesk Web, remade:** the new look and Home, the Deck, the computer's apps, plugins' pages and Flick, in any browser.
 - **Plugins on your phone:** a plugin on the computer can have a page on Android and iPhone. The first are Shared canvas and Shared notepad.
 - **Unlock an Android phone** with Touch ID or Windows Hello.
