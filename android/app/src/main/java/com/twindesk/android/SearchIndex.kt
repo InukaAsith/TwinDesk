@@ -232,6 +232,7 @@ object SearchIndex {
         Entry("Connect through Tailscale", { tr("Connect through Tailscale") }, "", "General", ""),
         Entry("How to set it up", { tr("How to set it up") }, "", "General", ""),
         Entry("This phone", { tr("This phone") }, "", "General", ""),
+        Entry("Show plugins as tabs", { tr("Show plugins as tabs") }, "Plugins", "General", ""),
         Entry("Modules", { tr("Modules") }, "", "General", ""),
         Entry("Restart to apply", { tr("Restart to apply") }, "Modules", "General", ""),
         Entry("Notification buttons", { tr("Notification buttons") }, "", "General", ""),

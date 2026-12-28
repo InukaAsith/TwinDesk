@@ -56,7 +56,7 @@ function boxes(s, mesh) {
 
 UI.flickCard = (api, dragRow) => {
   const t = (k, v) => I18n.t(k, v);
-  let has = false; // the Flick plugin is on: its card, with its animations, is under this one
+  let has = false; // the Flick plugin is on: its card, with its animations, is over this one (ui-plugins.js)
   try { has = JSON.parse(new URLSearchParams(location.search).get('plug') || '[]').some((p) => p.id === 'flick'); } catch (_) { /* none */ }
   const theirs = has ? [] : [['ufo', t('UFO')], ['rocket', t('Rocket')], ['hole', t('Black hole')], ['portal', t('Portal')], ['comet', t('Comet')], ['plane', t('Paper plane')], ['wave', t('Wave')], ['storm', t('Thunderstorm')], ['bubble', t('Water bubble')]];
   // One of the plugin's: what it takes, and the way there.
@@ -89,6 +89,7 @@ UI.flickCard = (api, dragRow) => {
   const openRow = UI.row(t('Drop flicked files into what’s open'), t('Into the folder or the app in front here. An app gets them pasted, through the clipboard. Off: they go to Downloads'), [openSw]);
   const phone = UI.row(t('From your phone'), t('In TwinDesk on the phone, open Flick and drag a photo off any side of the screen. It comes in on the opposite side here.'), []);
   const card = UI.card(t('Flick (file drags)'), [dragRow, throwRow, placeRow, animRow, need, tryRow, dragShowRow, dragStyleRow, openRow, phone], { cls: 'keep-on' });
+  card.dataset.flick = '';
   return {
     card,
     update: (f, s) => {
