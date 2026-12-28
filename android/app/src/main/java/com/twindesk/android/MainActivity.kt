@@ -114,6 +114,7 @@ class MainActivity : ComponentActivity() {
         shown = true
         resumed.value++ // permissions may have changed in Settings
         Core.get(this).foreground() // a look at the session; one put off by Reconnect in the background
+        Core.get(this).notifs.requestRebindSoon() // opened after a restart and still not listening (#759): ask again, the service may already be running
         Core.get(this).adb.check() // back from Settings: is wireless debugging on now?
         Core.get(this).hub.let { if (it.callsOn || it.messagesOn || it.mediaOn || it.filesOn) it.permsChanged() }
         Core.get(this).taskAlerts.linkChanged()
