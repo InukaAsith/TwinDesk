@@ -116,6 +116,25 @@ exports.activate = (c) => { c.phonePage.state(() => look); c.handle('off', () =>
   assert.strictEqual(got('pages').pop()[1].scenes, undefined);
   host.stop('ufo');
 
+  // a scene set for this computer only (ctx.flick.set), its page at the plugin's top: the phones get it at once, without the plugin's own code
+  plugin('rocket', {}, 'exports.activate = () => {};');
+  const top = path.join(tmp, 'plugins/rocket');
+  fs.writeFileSync(path.join(top, 'scene.html'), '<script src="run.js"></script>'); fs.writeFileSync(path.join(top, 'run.js'), '1'); fs.writeFileSync(path.join(top, 'README.md'), 'x');
+  for (const d of ['test', 'pictures', 'media']) { fs.mkdirSync(path.join(top, d)); fs.writeFileSync(path.join(top, d, 'a.webp'), 'w'); }
+  assert.ok(host.run('rocket').ok); host.allow('rocket', 'ph', 'always');
+  const drawn = (s) => { sent.length = 0; host._phones().drawn('rocket', host.live.get('rocket'), s); return got('pages').pop(); };
+  let there = drawn({ html: 'scene.html', data: { style: 'rocket' }, light: '#ff9f0a' })[1];
+  assert.ok(!there.pages.some((p) => p.p === 'rocket'));
+  assert.deepStrictEqual(there.scenes.map((p) => [p.p, p.html, p.look]), [['rocket', 'scene.html', { data: { style: 'rocket' }, light: '#ff9f0a' }]]);
+  assert.deepStrictEqual(there.scenes[0].files.map((f) => f[0]).sort(), ['media/a.webp', 'run.js', 'scene.html', 'ui/index.html', 'ui/sub/big.js']);
+  assert.ok((await ask({ k: 'get', p: 'rocket', f: 'run.js', at: 0 })).d);
+  assert.ok((await ask({ k: 'get', p: 'rocket', f: 'main.js', at: 0 })).e, 'not its own code');
+  there = drawn({ html: 'scene.html', data: { style: 'comet' } })[1];
+  assert.strictEqual(there.scenes[0].look.data.style, 'comet', 'another animation chosen');
+  assert.strictEqual(drawn(null)[1].scenes, undefined);
+  drawn({ html: 'scene.html', data: {} }); sent.length = 0; host.stop('rocket');
+  assert.strictEqual(got('pages').pop()[1].scenes, undefined, 'off: gone');
+
   // over Bluetooth alone it waits
   ble = 'ph';
   assert.strictEqual((await ask({ k: 'get', p: 'board', f: 'ui/index.html' })).e, 'wifi');

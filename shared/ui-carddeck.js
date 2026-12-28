@@ -2,7 +2,7 @@
 // Card decks (Mac, Windows, Linux; one-to-one and Multi-device): Home with nothing connected (shared/ui-home.js)
 // and each device's Home once one is (its Overview), as a deck of cards to arrange like the Deck's tiles; and
 // the cards under a page of the person's own (shared/ui-arrange.js).
-// Customize (the link under the cards, a right-click, or Cmd/Ctrl+E): drag a card by its blue tab, resize
+// Customize (the link under the cards, or Cmd/Ctrl+E): drag a card by its blue tab, resize
 // it by its edges, … for its menu; Add card brings in the page's own cards and any settings card of the
 // other pages (General's, Screen sharing's…). A settings card is the card itself, not a copy: on Home while
 // Home shows, back on its page after, working as there. Its … menu, Edit settings, picks which of its
@@ -117,7 +117,6 @@
     });
     body.append(g.toolbar, g.el, foot);
     editLink.onclick = () => g.edit(true);
-    page.addEventListener('contextmenu', (e) => { if (!e.target.closest || e.target.closest('input, textarea, a, .hg-menu, .hm-sheet')) return; e.preventDefault(); g.edit(true); });
 
     // The settings cards shown come into their places; the rest go back.
     function fill() {

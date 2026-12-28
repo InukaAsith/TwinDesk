@@ -259,7 +259,10 @@ class PluginHost {
     if (m.phone) ctx.phonePage = this._phones().api(id, live);
     if (s.v2) {
       const h = {
-        id, m, dir: live.dir, net: () => this.net, alive: () => this.live.get(id) === live, call: (op, args) => this.call(id, op, args),
+        id, m, dir: live.dir, net: () => this.net, alive: () => this.live.get(id) === live,
+        // Its scene for flicked files, for the phones as well; one with a page of its own for them says what they draw.
+        drawn: (s) => { if (!m.phone && (s || this.phones)) this._phones().drawn(id, live, s); },
+        call: (op, args) => this.call(id, op, args),
         safe: (fn, ...args) => (this.live.get(id) === live ? this._safe(live, fn, ...args) : undefined),
         onStop: (fn) => { if (this.live.get(id) === live) live.stops.push(fn); else fn(); },
         guard: (cap, q) => this._guard(live, cap, q),

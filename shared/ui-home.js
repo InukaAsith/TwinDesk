@@ -1,7 +1,7 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
 // Home (Mac, Windows, Linux; one-to-one and Multi-device): the first page with nothing connected. A short,
 // calm page of cards, a deck (shared/ui-carddeck.js) to arrange like the Deck's tiles: Customize Home (the
-// link at the bottom, a right-click, or Cmd/Ctrl+E) moves and resizes cards, Add card brings in more:
+// link at the bottom, or Cmd/Ctrl+E) moves and resizes cards, Add card brings in more:
 //   Connect: This computer (its desktop picture, its name; where it can be found, which opens General ›
 //     Network and Bluetooth), Nearby devices, Paired devices, New devices, Pair a phone, TwinDesk Web devices;
 //   TwinDesk: Explore, Share without connecting, Get started, and the switches of TwinDesk Web,

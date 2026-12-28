@@ -12,8 +12,17 @@ Everyone who sent code, reported a problem or tested is thanked under their vers
 ## Unreleased
 
 ## Released
-## 3.6.1
+## 3.6.2
 
+- **The Flick animation you choose on the computer plays on your phones too** (Android and iPhone): the rocket or any other, as soon as the
+  plugin is installed, with nothing to update in the plugin.
+- **Plugins as tabs** (Android and iPhone): each plugin's page as a tab of its own in the bottom bar, More and the sidebar. Off by default; turn it on
+  in Settings › Modules or in Arrange the pages.
+- **Modules has its own tab in the phones' settings** (Android and iPhone), out of General.
+- **iPhone and iPad: Home no longer jumps when a computer connects.** Its controls and Quick actions fade in while the rest glides, and the app
+  redraws far less while it connects.
+- **Customize Home opens only from its link** (or Cmd/Ctrl+E on the computers): a right-click or a long press on Home no longer brings it up.
+- **New icons:** Plugins on Android and iPhone, AirPlay & SMB everywhere, and App refresh, Shortcuts and Phone on the iPhone.
 - **Dragging in Flick is easy** (Android and iPhone): hold a photo or a file, or pull it sideways, and it comes along with your finger. Holding no
   longer selects: only the Select button starts choosing.
 - **iPhone and iPad:** files dragged in from another app can leave at every side and corner of the screen on every page, not only on Flick's.
@@ -32,6 +41,16 @@ Everyone who sent code, reported a problem or tested is thanked under their vers
 - **A phone that already reconnected** is no longer reported as disconnected (#824 by [@r1shabhsharma05](https://github.com/r1shabhsharma05)).
 - **Chats:** the same words sent twice, or by two people, stay two messages (#826 by [@r1shabhsharma05](https://github.com/r1shabhsharma05)).
 - **niri:** settings written on one line are read (#828 by [@r1shabhsharma05](https://github.com/r1shabhsharma05)).
+- **iPhone call times** follow their own time zone, and a time that isn't real is left out (#830 by [@r1shabhsharma05](https://github.com/r1shabhsharma05)).
+- **A caller's name** is no longer taken from another number that only ends in the same nine digits (#832 by [@r1shabhsharma05](https://github.com/r1shabhsharma05)).
+- **An app's icon file on the Mac** that refers to itself again and again no longer takes ever more memory (#834 by [@r1shabhsharma05](https://github.com/r1shabhsharma05)).
+- **A relay key** pasted with a space in it works (#836 by [@r1shabhsharma05](https://github.com/r1shabhsharma05)).
+- **A file without an extension** no longer gets its type from its whole name (#838 by [@r1shabhsharma05](https://github.com/r1shabhsharma05)).
+- **A shared file** can be renamed to the name it has (#841 by [@r1shabhsharma05](https://github.com/r1shabhsharma05)).
+- **A reply to a notification** that never reached the phone stays, to send again (#843 by [@r1shabhsharma05](https://github.com/r1shabhsharma05)).
+- **Clipboard:** a copy waiting for the check for concealed content is tried again when that check fails (#845 by [@r1shabhsharma05](https://github.com/r1shabhsharma05)).
+- **Linux:** the apps list leaves out apps whose program is gone (#847 by [@r1shabhsharma05](https://github.com/r1shabhsharma05)).
+- **ReZume** finds the file when the window's title shows its full path (#849 by [@r1shabhsharma05](https://github.com/r1shabhsharma05)).
 
 ## 3.6.0
 

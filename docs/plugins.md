@@ -610,7 +610,9 @@ Since 3.6.0. The [animation of files](flick.md) dragged or flicked to another de
   held at the point x, y of the border (dx, dy points into the screen), then let go. `land` is where they end, `leaving` says they go away
   from here, and `files` are the first three, as `{name, dir, thumb}`. Then `at` (they moved along the edge), `pics` (their pictures, a
   moment later), `off` (taken back), and with `drag`, `follow {x, y}` with the pointer until `drop`.
-- **On the phones:** `"phone": {"scene": true, "html": "scene/scene.html"}` in the manifest, and the phones connected to this computer draw
+- **On the phones** connected to this computer the scene you set plays too, with the same data and light, as soon as it's set (TwinDesk 3.6.2).
+  They get the files beside its page: html, js, css, json, pictures and fonts, without `main.js`, the manifest, `test/` and `pictures/` at the
+  plugin's top; keep them under 200 files and 8 MB. For a scene of their own: `"phone": {"scene": true, "html": "scene/scene.html"}` in the manifest, and the phones connected to this computer draw
   flicks with that page. The folder it's in goes to them, so keep only the scene there. Say how it looks with
   `ctx.phonePage.state(() => ({data, light}))`, or null for TwinDesk's own, and `ctx.phonePage.refresh()` when that changes. The page gets
   the same messages.

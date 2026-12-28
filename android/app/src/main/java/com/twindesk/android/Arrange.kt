@@ -126,14 +126,21 @@ private class ArrangeDraft(start: ArrangeStart) {
     val bar = mutableIntStateOf(start.bar.coerceIn(NavOrder.MIN_BAR, NavOrder.MAX_BAR))
     var changed = false
     var reset = false
+    // Other entries now (plugins as tabs, or not): what left goes, what's new comes after the one before it; the rest stays as arranged.
+    fun take(items: List<ArrangeItem>) {
+        list.removeAll { x -> items.none { it.id == x.id } }
+        items.forEachIndexed { i, x -> if (list.none { it.id == x.id }) list.add(if (i == 0) 0 else list.indexOfFirst { it.id == items[i - 1].id } + 1, x) }
+    }
     fun edit(f: () -> Unit) { f(); changed = true; reset = false }
 }
 
 @Composable
-fun ArrangeDialog(store: Store, now: String, start: (kind: String, default: Boolean) -> ArrangeStart, onClose: () -> Unit) {
+// own: each plugin as a tab of its own (PluginPages.tabs), saved with Done.
+fun ArrangeDialog(store: Store, now: String, ownNow: Boolean, setOwn: (Boolean) -> Unit, start: (kind: String, default: Boolean, own: Boolean) -> ArrangeStart, onClose: () -> Unit) {
     var kind by remember { mutableStateOf(now) }
     val drafts = remember { mutableStateMapOf<String, ArrangeDraft>() }
-    val d = drafts[kind] ?: remember(kind) { ArrangeDraft(start(kind, false)) }.also { fresh -> SideEffect { drafts.putIfAbsent(kind, fresh) } }
+    var own by remember { mutableStateOf(ownNow) }
+    val d = drafts[kind] ?: remember(kind) { ArrangeDraft(start(kind, false, own)) }.also { fresh -> SideEffect { drafts.putIfAbsent(kind, fresh) } }
     val list = d.list
     val bar = d.bar.intValue
     var search by remember { mutableStateOf(NavOrder.searchButton(store)) }
@@ -162,6 +169,10 @@ fun ArrangeDialog(store: Store, now: String, start: (kind: String, default: Bool
                     Text(tr("Search button"), color = pal.text, fontSize = 15.sp, modifier = Modifier.weight(1f))
                     MacSwitch(search, { search = it })
                 }
+                Row(Modifier.fillMaxWidth().padding(bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(tr("Show plugins as tabs"), color = pal.text, fontSize = 15.sp, modifier = Modifier.weight(1f))
+                    MacSwitch(own, { on -> own = on; for ((k, x) in drafts) x.take(start(k, false, on).items) })
+                }
                 list.forEachIndexed { i, it ->
                     if (i == bar) Text(tr("Under More"), color = pal.muted, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 10.dp, bottom = 4.dp))
                     Row(Modifier.fillMaxWidth().padding(vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -177,11 +188,12 @@ fun ArrangeDialog(store: Store, now: String, start: (kind: String, default: Bool
         confirmButton = { TextButton(onClick = {
             for ((k, x) in drafts) if (x.reset) NavOrder.reset(store, k) else if (x.changed) NavOrder.save(store, k, x.list.map { it.id }, x.bar.intValue)
             NavOrder.setSearchButton(store, search)
+            setOwn(own)
             onClose()
         }) { Text(tr("Done"), color = pal.accent) } },
         dismissButton = {
             Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                TextButton(onClick = { drafts[kind] = ArrangeDraft(start(kind, true)).apply { reset = true } }) { Text(tr("Reset"), color = pal.muted) }
+                TextButton(onClick = { drafts[kind] = ArrangeDraft(start(kind, true, own)).apply { reset = true } }) { Text(tr("Reset"), color = pal.muted) }
                 TextButton(onClick = onClose) { Text(tr("Cancel"), color = pal.muted) }
             }
         },

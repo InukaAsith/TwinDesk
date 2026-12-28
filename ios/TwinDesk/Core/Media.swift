@@ -115,6 +115,7 @@ final class DevCtl: Feature {
     private(set) var battery: Int? // a laptop's (shared/devlocal.js); a desktop sends none
     private(set) var charging = false
     private var ringTimer: Timer?
+    private var hostId = ""
 
     func act(_ what: String, _ extra: JSON = [:]) {
         var m = msg("dev.do", extra)
@@ -128,7 +129,9 @@ final class DevCtl: Feature {
     }
 
     override func onWelcome(_ host: Computer, _ m: JSON) {
-        can = []
+        // What it could the last time, until it says (dev.state, a moment later): its controls are there from the start.
+        can = Can(rawValue: UserDefaults.standard.integer(forKey: "dev.can." + host.id))
+        hostId = host.id
         volume = nil
         battery = nil
         sendState()
@@ -157,6 +160,7 @@ final class DevCtl: Feature {
             if cm.bool("bluetooth") { c.insert(.bluetooth) }
             if cm.bool("ring") { c.insert(.ring) }
             can = c
+            if !hostId.isEmpty, UserDefaults.standard.integer(forKey: "dev.can." + hostId) != c.rawValue { UserDefaults.standard.set(c.rawValue, forKey: "dev.can." + hostId) }
             volume = (m["volume"] as? NSNumber)?.doubleValue
             dnd = m["dnd"] as? Bool
             bluetooth = m["bluetooth"] as? Bool

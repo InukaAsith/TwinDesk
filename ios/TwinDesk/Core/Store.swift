@@ -79,16 +79,22 @@ final class Store {
         return readHosts(list)
     }
 
+    // Kept once read: the Keychain is another process, asked at every redraw otherwise.
+    private var kept: [String: [Computer]] = [:] // under lock
     private func readHosts(_ list: String = "hosts") -> [Computer] {
+        if let k = kept[list] { return k }
         let q: [String: Any] = [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: service,
                                 kSecAttrAccount as String: list, kSecReturnData as String: true]
         var out: CFTypeRef?
         guard SecItemCopyMatching(q as CFDictionary, &out) == errSecSuccess, let data = out as? Data else { return [] }
-        return (try? JSONDecoder().decode([Computer].self, from: data)) ?? []
+        guard let l = try? JSONDecoder().decode([Computer].self, from: data) else { return [] }
+        kept[list] = l
+        return l
     }
 
     private func writeHosts(_ list: [Computer], _ account: String = "hosts") {
         guard let data = try? JSONEncoder().encode(list) else { return }
+        kept[account] = nil // read again: what the Keychain really has
         let q: [String: Any] = [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: service,
                                 kSecAttrAccount as String: account]
         // After first unlock: the app reconnects in the background while the phone is locked.

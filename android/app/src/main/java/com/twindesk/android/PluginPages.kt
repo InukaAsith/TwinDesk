@@ -111,7 +111,7 @@ class PluginPages(core: Core) : Feature(core) {
             val line = icon?.str("line", 2000).orEmpty()
             val fill = icon?.str("fill", 2000).orEmpty()
             val color = o.str("color", 9).takeIf { it.matches(Regex("#[0-9a-fA-F]{6}")) }?.let { Color(AColor.parseColor(it)) } ?: Color(0xFF7C5CFF)
-            return Page(id, o.str("name", 60), o.str("title", 40), o.str("desc", 200), color, runCatching { icon64(id, line, fill) }.getOrNull() ?: Ico.apps, html, ver, files, o.optJSONArray("uses").let { u -> (0 until (u?.length() ?: 0)).map { u!!.optString(it) }.filter { it in USES }.toSet() }, o.optBoolean("away"), o)
+            return Page(id, o.str("name", 60), o.str("title", 40), o.str("desc", 200), color, runCatching { icon64(id, line, fill) }.getOrNull() ?: Ico.plugins, html, ver, files, o.optJSONArray("uses").let { u -> (0 until (u?.length() ?: 0)).map { u!!.optString(it) }.filter { it in USES }.toSet() }, o.optBoolean("away"), o)
         }
 
         // The plugin's own drawing, on 64 × 64.
@@ -190,6 +190,9 @@ class PluginPages(core: Core) : Feature(core) {
     private var off by mutableStateOf(core.store.prefsString("plugins.off", "").split(',').filter { it.isNotEmpty() }.toSet())
     val pages get() = (if (core.host != null) offered else saved.map { it.page }).filter { it.id !in off }
     fun shown(id: String) = id !in off
+    // Each as a page of its own in the bar, More and the sidebar, in place of the one Plugins page (Settings › Modules, Arrange).
+    var tabs by mutableStateOf(core.store.flag("plugins.tabs", false)); private set
+    fun asTabs(on: Boolean) { if (tabs == on) return; tabs = on; core.store.setFlag("plugins.tabs", on); core.changed() }
     // Removed: its page, what it kept here and its notifications go. The plugin on the computer stays as it is.
     fun setShown(id: String, on: Boolean) {
         off = if (on) off - id else off + id
@@ -211,7 +214,7 @@ class PluginPages(core: Core) : Feature(core) {
             keepState()
             // What that computer no longer has, or no longer lets this phone use. Not after a moment there: its plugins start one by one.
             from?.let { h -> if (android.os.SystemClock.elapsedRealtime() - since > 60000) drop(saved.filter { s -> s.host == h.id && offered.none { it.id == s.page.id } }) }
-            from = null; offered = emptyList(); scene = null; core.changed()
+            from = null; offered = emptyList(); scene = null; due = null; light = null; core.changed()
         }
     }
 
@@ -239,15 +242,24 @@ class PluginPages(core: Core) : Feature(core) {
     class Scene(val page: Page, val data: Any?, val light: Int?)
     var scene: Scene? = null; private set // main thread; set once its files are here
     private fun scenes(l: List<JSONObject>) {
-        scene = null
+        scene = null; due = null; light = null
         val o = l.firstOrNull() ?: return
         val p = parse(o) ?: return
         val look = o.optJSONObject("look") ?: return
         val hex = look.str("light", 9).ifEmpty { (look.opt("data") as? JSONObject)?.optString("colour").orEmpty() }
         val s = Scene(p, look.opt("data"), hex.takeIf { it.matches(Regex("#[0-9a-fA-F]{6}")) }?.let { AColor.parseColor(it) })
         light = s.light
-        if (!core.flickIn.on) return
-        fetch(p, {}) { e -> if (e.isEmpty()) main.post { if (core.host != null && light == s.light) scene = s } }
+        due = s
+        again()
+    }
+    private var due: Scene? = null // what the computer draws with, its files here or not
+    private var fetching: Scene? = null
+    // Not here yet (over Bluetooth alone they don't come, or it broke off): asked for again at each flick.
+    fun again() {
+        val s = due ?: return
+        if (scene != null || fetching === s || !core.flickIn.on || core.host == null || core.link.ble) return
+        fetching = s
+        fetch(s.page, {}) { e -> main.post { if (fetching === s) fetching = null; if (e.isEmpty() && core.host != null && due === s) scene = s } }
     }
     var light: Int? = null; private set // the colour it lights up in
 

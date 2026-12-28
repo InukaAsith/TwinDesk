@@ -84,7 +84,7 @@ object Intro {
     private val NEWS_LIST get() = listOf(
         News("3.4", listOf(
             tr("Home") to tr("The first page. Cards for nearby devices, pairing and Explore; while connected, the device’s own."),
-            tr("Customize Home") to tr("Hold a card. Drag to move, drag the right edge to resize, Add card for any page’s settings."),
+            tr("Customize Home") to tr("Drag to move, drag the right edge to resize, Add card for any page’s settings."),
             tr("Last connected") to tr("While away, the last device leads Home: last seen, Connect, what’s queued for it."),
             tr("Explore") to tr("What a computer, a phone, an iPhone or a TV does with this phone."),
             tr("Transfers") to tr("Files sent while offline go once the device is back."),

@@ -1059,7 +1059,9 @@ function flick(S, h) {
     if (data.length > 64 * 1024) refuse('data: 64 KB at most');
     if (s && s.light && !/^#[0-9a-f]{6}$/i.test(s.light)) refuse('light: a colour, as #ff3b2f');
     f().windows = S.windows;
-    f().setScene(h.id, s ? { html: s.html, data: JSON.parse(data), light: s.light } : null, drag);
+    const scene = s ? { html: s.html, data: JSON.parse(data), light: s.light } : null;
+    f().setScene(h.id, scene, drag);
+    if (!drag && h.drawn) h.drawn(scene); // the phones' flicks look the same
   };
   return {
     set: set(false), setDrag: set(true),

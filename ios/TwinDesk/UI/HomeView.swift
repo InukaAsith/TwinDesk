@@ -18,21 +18,23 @@ struct OverviewView: View {
         // One deck per state (Home.swift): a computer's, a phone's, or nothing connected (away too).
         let state = core.connected ? "pc" : core.peer.connected ? (core.peer.can("tv") ? "tv" : "phone") : "idle"
         PageScroll(title: tr("Home"), wide: true) {
-            if state == "idle" { HomeHead() }
-            Group {
+            // One fades into the other in the same place; what is above moves with it.
+            VStack(spacing: 16) {
+            if state == "idle" { HomeHead().transition(.opacity) }
+            ZStack(alignment: .top) {
                 switch state {
                 case "pc":
                     CardDeck(key: "home.deck.pc", cards: pcCards)
                         // Asked here, not by the Computers card: it takes no place until there's an answer.
                         .onAppear { core.mesh.look(true) }
                         .onDisappear { core.mesh.look(false) }
-                case "idle": CardDeck(key: "home.deck.idle", cards: homeIdleCards(core, ui, wide: Device.isPad))
-                default: CardDeck(key: "home.deck." + state, cards: phoneCards)
+                        .transition(.opacity)
+                case "idle": CardDeck(key: "home.deck.idle", cards: homeIdleCards(core, ui, wide: Device.isPad)).transition(.opacity)
+                default: CardDeck(key: "home.deck." + state, cards: phoneCards).id(state).transition(.opacity)
                 }
             }
-            .id(state)
-            .transition(.opacity.combined(with: .move(edge: .bottom)))
-            .animation(.easeInOut(duration: 0.3), value: state)
+            }
+            .animation(.spring(response: 0.38, dampingFraction: 0.95), value: state)
         }
         .photosPicker(isPresented: $pickingPhotos, selection: $photos, maxSelectionCount: 50, matching: .any(of: [.images, .videos]))
         .onChange(of: photos) { items in sendPhotos(items) }

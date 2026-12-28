@@ -291,6 +291,7 @@ object Flick {
 
     // The light at the edge here: the computer's own animation where a plugin gave it one, else ours (FlickLight).
     private fun light(core: Core, p: Pile, h: Hold, what: String) {
+        core.pluginPages.again()
         val sc = core.pluginPages.scene
         if (sc == null || !core.flickIn.on) return
         web?.destroy()

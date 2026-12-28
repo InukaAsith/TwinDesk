@@ -6,6 +6,7 @@
 // here, in the place of files (shared/web/pluginnet.js).
 //   here → phone  {k: 'pages', pages: [{p, name, title, desc, color, icon, html, ver, files: [[path, size]], uses}]}   what there is, again when it changes
 //                 …, scenes: [{p, …, html, ver, files, look}]   apart from them, scenes for flicked files (phone.scene; docs/flick.md). look: the plugin's {data, light}
+//                 Also the scene a plugin without such a page draws flicks with here (ctx.flick.set): drawn(), below.
 //                 {k: 'ask', p, i, title, text, yes, no}   a notification with two buttons    {k: 'unask', p, i}   it's settled    {k: 'notify', p, i, title, text}
 //                 {k: 'a', q, d | e}   an answer    {k: 'state', p, s}   while that page is open there
 //   phone → here  {k: 'get', q, p, f, at}   a part of a file    {k: 'open' | 'close', p}    {k: 'call', q, p, op, a}    {k: 'asked', p, i, ok}
@@ -27,12 +28,15 @@ const NAME = /^[\w@+-][\w@+. -]*$/;
 function filesOf(dir, html) {
   const top = path.posix.dirname(html);
   if (top === '.') throw new Error('phone.html: in a folder of its own');
+  return pack(dir, top, () => true);
+}
+function pack(dir, top, takes) {
   const out = [], h = crypto.createHash('sha1');
   let size = 0;
   const walk = (rel) => {
     for (const e of fs.readdirSync(path.join(dir, rel), { withFileTypes: true }).sort((a, b) => (a.name < b.name ? -1 : 1))) {
-      const f = `${rel}/${e.name}`;
-      if (!NAME.test(e.name) || e.isSymbolicLink()) continue;
+      const f = rel ? `${rel}/${e.name}` : e.name;
+      if (!NAME.test(e.name) || e.isSymbolicLink() || !takes(f, e)) continue;
       if (e.isDirectory()) { walk(f); continue; }
       const b = fs.readFileSync(path.join(dir, f));
       size += b.length;
@@ -43,6 +47,14 @@ function filesOf(dir, html) {
   };
   walk(top);
   return { files: out, ver: h.digest('hex').slice(0, 16) };
+}
+
+// The same for a plugin that only set its scene here, which may be a page at the top of the plugin: what a page can load,
+// and not the plugin's own code or its tests.
+const LOADS = /\.(html|js|mjs|css|json|svg|png|jpe?g|webp|gif|woff2?|ttf)$/i, ASIDE = ['node_modules', 'test', 'pictures'];
+function sceneFiles(dir, html, main) {
+  if (path.posix.dirname(html) !== '.') return filesOf(dir, html);
+  return pack(dir, '', (rel, e) => (e.isDirectory() ? !ASIDE.includes(e.name) : LOADS.test(e.name) && rel !== main && rel !== 'twindesk-plugin.json'));
 }
 
 class PluginPhone {
@@ -72,6 +84,18 @@ class PluginPhone {
       notify: (o) => (mine() ? this._notify(id, x, o || {}) : 0),
     };
   }
+
+  // A plugin set its scene for flicked files on this computer, {html, data, light} or null (plugin-services.js): the phones draw
+  // it too, at once, with no page for them in its manifest.
+  drawn(id, live, s) {
+    let x = this.pages.get(id);
+    if (!s) { if (x && x.auto) { this.pages.delete(id); this.tell(); } return; }
+    if (!x || x.live !== live) this.pages.set(id, x = { live, auto: '', ops: new Map(), state: null, open: new Set(), timer: null, info: null });
+    if (x.auto !== s.html) { x.auto = s.html; x.info = null; }
+    x.state = () => ({ data: s.data, light: s.light });
+    this.tell();
+  }
+  _scene(x) { return !!x.auto || !!x.live.m.phone.scene; }
 
   stopped(id) {
     const x = this.pages.get(id);
@@ -122,8 +146,8 @@ class PluginPhone {
 
   _info(id, x) {
     if (!x.info) {
-      const { m, dir } = x.live, p = m.phone, own = ((m.contributes && m.contributes.pages) || [])[0] || {};
-      try { x.info = { p: id, name: m.name, title: p.title, desc: p.desc, color: own.color || '', uses: p.uses, ...(p.away ? { away: true } : {}), icon: own.icon && typeof own.icon === 'object' ? own.icon : null, html: p.html, ...filesOf(dir, p.html) }; } catch (e) { this.host.log(`[plugins] ${id}: ${e.message}`); x.info = { bad: true }; }
+      const { m, dir } = x.live, p = x.auto ? { title: m.name, desc: '', html: x.auto, uses: [] } : m.phone, own = ((m.contributes && m.contributes.pages) || [])[0] || {};
+      try { x.info = { p: id, name: m.name, title: p.title, desc: p.desc, color: own.color || '', uses: p.uses, ...(p.away ? { away: true } : {}), icon: own.icon && typeof own.icon === 'object' ? own.icon : null, html: p.html, ...(x.auto ? sceneFiles(dir, p.html, m.main) : filesOf(dir, p.html)) }; } catch (e) { this.host.log(`[plugins] ${id}: ${e.message}`); x.info = { bad: true }; }
     }
     return x.info.bad ? null : x.info;
   }
@@ -134,7 +158,7 @@ class PluginPhone {
     if (!net) return;
     for (const dev of only ? [only] : net.ids()) {
       if (!PHONES.includes(net.info(dev).os)) continue;
-      const all = [...this.pages].filter(([id]) => this.host.may(id, dev)), of = (scene) => all.filter(([, x]) => !!x.live.m.phone.scene === scene).map(([id, x]) => this._info(id, x)).filter(Boolean);
+      const all = [...this.pages].filter(([id]) => this.host.may(id, dev)), of = (scene) => all.filter(([, x]) => this._scene(x) === scene).map(([id, x]) => this._info(id, x)).filter(Boolean);
       const pages = of(false), scenes = of(true).map((p) => ({ ...p, look: this._look(p.p) })).filter((p) => p.look); // none: the plugin leaves it to TwinDesk
       const key = pages.map((p) => `${p.p}:${p.ver}`).concat(scenes.map((p) => `${p.p}:${p.ver}:${JSON.stringify(p.look)}`)).join();
       if ((this.told.get(dev) || '') === key && !(only && key)) continue;

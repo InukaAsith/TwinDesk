@@ -161,7 +161,7 @@ private enum class Tab(val title: String, val icon: ImageVector, val colors: Lis
     Remote("Remote", Ico.remote, grad(0xFFBF5AF2, 0xFF8944AB), "Input"),
     Apps("Apps", Ico.apps, grad(0xFF64D2FF, 0xFF5E5CE6), "Display"), // the computer's apps, each window in its own window (PcAppsPage.kt)
     Deck("Deck", Ico.deck, grad(0xFFBF5AF2, 0xFF5E5CE6), "Input"), // only while the computer offers it (Deck.kt)
-    Plugins("Plugins", Ico.apps, grad(0xFFA48BFF, 0xFF7C5CFF), "More"), // only while a plugin on the computer has a page for the phone (PluginPages.kt)
+    Plugins("Plugins", Ico.plugins, grad(0xFFA48BFF, 0xFF7C5CFF), "More"), // only while a plugin on the computer has a page for the phone (PluginPages.kt)
     Clipboard("Clipboard", Ico.clipboard, grad(0xFF64D2FF, 0xFF30B0C7), "Share"),
     Notifications("Notifications", Ico.bell, grad(0xFFFF6961, 0xFFFF3B30), "Share"),
     Files("Files", Ico.files, grad(0xFF64D2FF, 0xFF0A84FF), "Share"),
@@ -200,23 +200,31 @@ private fun peerHas(t: Tab, mine: Set<String>, can: (String) -> Boolean): Boolea
 private fun navKind(core: Core) = when { core.host != null -> "computer"; !core.peer.connected -> if (Focus.away(core) == null) NavOrder.NONE else "computer"; core.peer.isTv -> "tv"; core.peer.peerOs == "ios" -> "ios"; else -> "android" }
 // A kind's layout for Arrange: the pages it can have (as connected now, else as such a device usually is), those
 // in the bar by default first when there is none yet.
-private fun arrangeStart(core: Core, kind: String, default: Boolean): ArrangeStart {
+private fun arrangeStart(core: Core, kind: String, default: Boolean, own: Boolean): ArrangeStart {
     val caps = if (kind == "tv") setOf("tv", "trackpad") else core.peer.defaultCaps(kind)
     val has = { t: Tab -> core.moduleOn(t.name.lowercase()) && (kind == "computer" || (if (kind == NavOrder.NONE) t != Tab.Deck else if (kind == navKind(core)) peerShown(core, t) else peerHas(t, core.peer.myCaps()) { it in caps })) }
     val saved = if (default) null else NavOrder.load(core.store, kind)
     val first = defaultBar(kind).filter(has).take(4)
-    val tabs = (if (saved != null) ordered(core, kind) else first + (Tab.entries - first.toSet())).filter { it.group != "bottom" && has(it) }
-    return ArrangeStart(tabs.map { ArrangeItem(it.name.lowercase(), tr(it.title), it.icon, it.colors) }, saved?.bar ?: first.size)
+    val tabs = (if (saved != null) ordered(core, kind, own) else navs(core, first + (Tab.entries - first.toSet()), own)).filter { it.group != "bottom" && has(it.tab ?: Tab.Plugins) }
+    return ArrangeStart(tabs.map { ArrangeItem(it.id, it.title, it.icon, it.colors) }, saved?.bar ?: first.size)
 }
 
+// An entry of the bar, More and the sidebar: a page of the app, or a plugin's (own: each plugin in the Plugins page's place).
+private class Nav(val id: String, val title: String, val icon: ImageVector, val colors: List<Color>, val group: String, val tab: Tab? = null, val plugin: String = "")
+private fun nav(t: Tab) = Nav(t.name.lowercase(), tr(t.title), t.icon, t.colors, t.group, t)
+private fun navs(core: Core, tabs: List<Tab>, own: Boolean): List<Nav> = tabs.flatMap { t ->
+    if (t == Tab.Plugins && own) core.pluginPages.pages.map { Nav("plugin.${it.id}", it.title, it.icon, listOf(it.color, it.color), t.group, plugin = it.id) } else listOf(nav(t))
+}
+private fun shown(core: Core, n: Nav) = shown(core, n.tab ?: Tab.Plugins)
+
 // The pages in the person's order (Arrange.kt), General and About last.
-private fun ordered(core: Core, kind: String = navKind(core)): List<Tab> =
-    NavOrder.sort(core.store, kind, Tab.entries.filter { it.group != "bottom" }) { it.name.lowercase() } + Tab.entries.filter { it.group == "bottom" }
+private fun ordered(core: Core, kind: String = navKind(core), own: Boolean = core.pluginPages.tabs): List<Nav> =
+    NavOrder.sort(core.store, kind, navs(core, Tab.entries.filter { it.group != "bottom" }, own)) { it.id } + Tab.entries.filter { it.group == "bottom" }.map(::nav)
 
 // The bottom bar, four pages and More: Home first, Connection second, the same connected or not.
 // Arranged: the first pages shown, as many as chosen.
-private fun bottom(core: Core): List<Tab> = NavOrder.load(core.store, navKind(core))?.let { s -> ordered(core).filter { it.group != "bottom" && shown(core, it) }.take(s.bar) }
-    ?: defaultBar(navKind(core)).filter { !peerMode(core) || peerShown(core, it) }.take(4)
+private fun bottom(core: Core): List<Nav> = NavOrder.load(core.store, navKind(core))?.let { s -> ordered(core).filter { it.group != "bottom" && shown(core, it) }.take(s.bar) }
+    ?: defaultBar(navKind(core)).filter { !peerMode(core) || peerShown(core, it) }.take(4).map(::nav)
 private fun defaultBar(kind: String) = if (kind == "computer" || kind == NavOrder.NONE) listOf(Tab.Overview, Tab.Connection, Tab.Flick, Tab.Files)
     else listOf(Tab.Overview, Tab.Connection, Tab.Remote, Tab.Screen, Tab.Files)
 // Home always; with a phone, only what it can do.
@@ -279,7 +287,7 @@ fun App(core: Core, resumed: Int) {
     Focus.record(core) // the device Home leads with once it's away (Home.kt)
     if (!shown(core, tab)) tab = Tab.Overview // a page the other device can't do
     @Suppress("UNUSED_EXPRESSION") NavOrder.version.intValue // redraw when arranged
-    val BOTTOM = bottom(core).filter { core.moduleOn(it.name.lowercase()) } // General › Modules
+    val BOTTOM = bottom(core).filter { core.moduleOn((it.tab ?: Tab.Plugins).name.lowercase()) } // General › Modules
     var more by rememberSaveable { mutableStateOf(false) }
     MainActivity.openTab.value?.let { name ->
         Tab.entries.firstOrNull { it.name == name }?.takeIf { shown(core, it) }?.let { tab = it; more = false }
@@ -368,7 +376,7 @@ fun App(core: Core, resumed: Int) {
     if (Guide.open.value) return WirelessGuide(core, ctx, v + resumed)
 
     if (NavOrder.open.value) {
-        ArrangeDialog(core.store, navKind(core), { kind, default -> arrangeStart(core, kind, default) }) { NavOrder.open.value = false }
+        ArrangeDialog(core.store, navKind(core), core.pluginPages.tabs, core.pluginPages::asTabs, { kind, default, own -> arrangeStart(core, kind, default, own) }) { NavOrder.open.value = false }
     }
     // A history's own view (History.kt): from its page or an Overview shortcut.
     History.view.value?.let { what -> return HistoryScreen(core, v, what) }
@@ -411,11 +419,11 @@ fun App(core: Core, resumed: Int) {
                 // The bar floats off the edges, rounded (the tablet keeps the sidebar). Search is the
                 // round button at the right (Search.kt). Holding the bar opens Arrange.
                 PhoneBottomChrome(buildList {
-                    for (t in BOTTOM) add(BottomDest(
-                        if (t == Tab.Connection) tr("Connect") else tr(t.title),
-                        t.icon, !more && tab == t, isOn(core, t),
-                    ) { go(t, false) })
-                    add(BottomDest(tr("More"), Ico.more, more || tab !in BOTTOM, false) { go(tab, true) })
+                    for (n in BOTTOM) add(BottomDest(
+                        if (n.tab == Tab.Connection) tr("Connect") else n.title,
+                        n.icon, !more && n.tab == tab, n.tab != null && isOn(core, n.tab),
+                    ) { if (n.tab != null) go(n.tab, false) else PluginActivity.open(ctx, n.plugin) })
+                    add(BottomDest(tr("More"), Ico.more, more || BOTTOM.none { it.tab == tab }, false) { go(tab, true) })
                 }, search = if (NavOrder.searchButton(core.store)) {
                     {
                         Box(
@@ -462,6 +470,7 @@ private fun Sidebar(core: Core, v: Int, tab: Tab, go: (Tab) -> Unit) {
         Box(Modifier.padding(bottom = 12.dp)) { Identity(core, v) }
         AwayTile(core, v) // the device last connected, while away (Home.kt)
         Devices(core, v) { go(Tab.Overview) }
+        val ctx = LocalContext.current
         var group: String? = null
         val custom = NavOrder.load(core.store, navKind(core)) != null // arranged: no groups' gaps
         for (t in ordered(core).filter { shown(core, it) }) {
@@ -469,7 +478,7 @@ private fun Sidebar(core: Core, v: Int, tab: Tab, go: (Tab) -> Unit) {
             if (g == "bottom" && group != "bottom") Box(Modifier.padding(horizontal = 8.dp, vertical = 8.dp).fillMaxWidth().height(1.dp).background(pal.line))
             else if (group != null && g != group) Spacer(Modifier.height(14.dp))
             group = g
-            NavItem(t.icon, t.colors, tr(t.title), tab == t, isOn(core, t), isNew = NewMark.page(core, t.name)) { go(t) }
+            NavItem(t.icon, t.colors, t.title, t.tab == tab, t.tab != null && isOn(core, t.tab), isNew = t.tab != null && NewMark.page(core, t.tab.name)) { if (t.tab != null) go(t.tab) else PluginActivity.open(ctx, t.plugin) }
         }
     }
 }
@@ -535,21 +544,24 @@ private fun Devices(core: Core, v: Int, open: () -> Unit) {
 }
 
 @Composable
-private fun MoreList(core: Core, v: Int, BOTTOM: List<Tab>, modifier: Modifier, go: (Tab) -> Unit) {
+private fun MoreList(core: Core, v: Int, BOTTOM: List<Nav>, modifier: Modifier, go: (Tab) -> Unit) {
     @Suppress("UNUSED_EXPRESSION") v // redraw on every Core change (Compose skips unread parameters)
+    val ctx = LocalContext.current
     Column(modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 20.dp)) {
         PageHead(tr("More"), "")
         SearchField() // Search.kt
         MacCard {
-            ordered(core).filter { it !in BOTTOM && shown(core, it) }.forEachIndexed { i, t ->
+            ordered(core).filter { n -> BOTTOM.none { it.id == n.id } && shown(core, n) }.forEachIndexed { i, t ->
                 Column {
                     if (i > 0) Box(Modifier.padding(start = 64.dp).fillMaxWidth().height(1.dp).background(pal.line))
-                    Row(Modifier.fillMaxWidth().clickable { go(t) }.padding(horizontal = 16.dp, vertical = 11.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Row(Modifier.fillMaxWidth().clickable { if (t.tab != null) go(t.tab) else PluginActivity.open(ctx, t.plugin) }.padding(horizontal = 16.dp, vertical = 11.dp), verticalAlignment = Alignment.CenterVertically) {
                         Tile(t.icon, t.colors, 34)
-                        Text(tr(t.title), color = pal.text, fontSize = 16.sp, modifier = Modifier.padding(start = 14.dp).weight(1f))
-                        if (NewMark.page(core, t.name)) NewPill()
-                        if (wifiOnly(core, t)) Text(tr("Wi-Fi Direct"), color = pal.muted, fontSize = 12.sp)
-                        if (isOn(core, t)) Dot(pal.good, 7)
+                        Text(t.title, color = pal.text, fontSize = 16.sp, modifier = Modifier.padding(start = 14.dp).weight(1f))
+                        if (t.tab != null) {
+                            if (NewMark.page(core, t.tab.name)) NewPill()
+                            if (wifiOnly(core, t.tab)) Text(tr("Wi-Fi Direct"), color = pal.muted, fontSize = 12.sp)
+                            if (isOn(core, t.tab)) Dot(pal.good, 7)
+                        }
                         Text("›", color = pal.faint, fontSize = 20.sp, modifier = Modifier.padding(start = 8.dp))
                     }
                 }
@@ -1954,26 +1966,28 @@ private fun SoundStart(core: Core) {
 
 // ---- General ----
 
-// General › Modules (Modules.kt): a switch per page but Overview, Connection, General and About.
+// Settings › Modules (Modules.kt), a section of its own: a switch per page but Overview, Connection, General and About.
 // Exit-and-start-again applies them (the process holds the set it started with).
 @Composable
 private fun ModulesCard(core: Core) {
     val ctx = LocalContext.current
     var off by remember { mutableStateOf(Modules.off(core.store)) }
-    var open by remember { mutableStateOf(false) } // collapsed each time the page opens
     val all = Tab.entries.filter { it.name.lowercase() !in Modules.FIXED }
+    MacCard(tr("Plugins")) {
+        SwitchRow(tr("Show plugins as tabs"), tr("Each plugin’s page is a tab of its own, in place of the Plugins page"), core.pluginPages.tabs, first = true, icon = Ico.plugins) { core.pluginPages.asTabs(it) }
+        MacRow(tr("Arrange the pages"), tr("Bottom bar and order. Or hold the bar")) { Secondary(tr("Arrange…")) { NavOrder.open.value = true } }
+    }
     MacCard(tr("Modules")) {
         MacRow(
             tr("Modules"),
-            if (open) tr("Off: not loaded. Applies after restart.")
-            else tr("{on} of {all} on", "on" to all.count { it.name.lowercase() !in off }, "all" to all.size),
-            first = true, onClick = { open = !open },
-        ) { Text(if (open) tr("Done") else tr("Choose"), color = pal.accent, fontSize = 14.sp) }
+            tr("{on} of {all} on", "on" to all.count { it.name.lowercase() !in off }, "all" to all.size) + ". " + tr("Off: not loaded. Applies after restart."),
+            first = true,
+        )
         if (off != core.modulesAtStart) MacRow(tr("Restart to apply"), tr("Modules load or unload when TwinDesk starts")) { Primary(tr("Restart")) { Modules.restart(ctx) } }
-        if (open) for (t in Tab.entries) {
+        for (t in Tab.entries) {
             val id = t.name.lowercase()
             if (id in Modules.FIXED) continue
-            SwitchRow(tr(t.title), "", id !in off) {
+            SwitchRow(tr(t.title), "", id !in off, icon = t.icon) {
                 Modules.set(core.store, id, it)
                 if (id == "notifications") core.taskAlerts.modulesChanged()
                 off = Modules.off(core.store)
@@ -2061,10 +2075,11 @@ private fun GeneralPage(core: Core, v: Int) {
     // Settings in sections: the list first; only the open one's cards are built (and asked for what they show).
     var tab by rememberSaveable { mutableStateOf("") }
     val sections = listOfNotNull(
-        SettingsSection("general", tr("General"), tr("Startup, device, pages, modules"), Ico.general, listOf(Color(0xFFAEAEB2), Color(0xFF636366))),
+        SettingsSection("general", tr("General"), tr("Startup, device, pages"), Ico.general, listOf(Color(0xFFAEAEB2), Color(0xFF636366))),
+        SettingsSection("modules", tr("Modules"), tr("Turn pages off, show plugins as tabs"), Ico.deck, listOf(Color(0xFFBF5AF2), Color(0xFF5E5CE6))),
         SettingsSection("connections", tr("Connections"), tr("Reconnect, network, Bluetooth, Tailscale"), Ico.link, listOf(Color(0xFF5AC8FA), Color(0xFF0A84FF))),
         SettingsSection("permissions", tr("Permissions"), tr("What TwinDesk may use on this device"), Ico.shield, listOf(Color(0xFF5EE07A), Color(0xFF30B94D))),
-        if (core.host != null && core.pluginPages.offered.isNotEmpty()) SettingsSection("plugins", tr("Plugins"), tr("Which plugins show on this phone"), Ico.apps, listOf(Color(0xFFA48BFF), Color(0xFF7C5CFF))) else null,
+        if (core.host != null && core.pluginPages.offered.isNotEmpty()) SettingsSection("plugins", tr("Plugins"), tr("Which plugins show on this phone"), Ico.plugins, listOf(Color(0xFFA48BFF), Color(0xFF7C5CFF))) else null,
         SettingsSection("unlock", tr("Unlock"), tr("Biometric unlock"), Ico.lock, listOf(Color(0xFFFFB340), Color(0xFFFF9500))),
         SettingsSection("security", tr("Security"), tr("Banking apps"), Ico.shield, listOf(Color(0xFFFF6961), Color(0xFFFF3B30))),
         SettingsSection("appearance", tr("Appearance"), tr("Theme, accent colour and language"), Ico.display, listOf(Color(0xFFBF5AF2), Color(0xFF5E5CE6))),
@@ -2102,8 +2117,8 @@ private fun GeneralPage(core: Core, v: Int) {
         MacCard(tr("Page order")) {
             MacRow(tr("Arrange the pages"), tr("Bottom bar and order. Or hold the bar"), first = true) { Secondary(tr("Arrange…")) { NavOrder.open.value = true } }
         }
-        ModulesCard(core)
     }
+    if (tab == "modules") ModulesCard(core)
     // The plugins on the computer with a page for the phone (PluginPages.kt): on by themselves, each can go from here and come back.
     if (tab == "plugins") {
         MacCard(tr("Plugins")) {
