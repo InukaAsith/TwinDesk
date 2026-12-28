@@ -15,6 +15,9 @@ const DELAY_MS = 5000;
 function createDisconnectWatch({ getEnabled, notify, delayMs = DELAY_MS, setTimer = setTimeout, clearTimer = clearTimeout } = {}) {
   const waiting = new Map(); // deviceId -> timer
   const shown = new Map(); // deviceId -> notification handle
+  const live = new Map(); // deviceId -> the session ctx now connected
+  const begun = new WeakSet(); // sessions begin() saw, so a replaced one's late close is known
+  const ended = new WeakSet(); // sessions end() already took: a second close says nothing again
 
   const enabled = () => { try { return !!(getEnabled && getEnabled()); } catch (_) { return false; } };
   const cancel = (id) => { const t = waiting.get(id); if (t) clearTimer(t); waiting.delete(id); };
@@ -28,18 +31,26 @@ function createDisconnectWatch({ getEnabled, notify, delayMs = DELAY_MS, setTime
     begin(ctx) {
       const id = ctx && ctx.deviceId;
       if (!id) return;
+      begun.add(ctx);
+      live.set(id, ctx);
       cancel(id);
       unshow(id); // back: "disconnected" isn't true any more
     },
     end(ctx) {
       const id = ctx && ctx.deviceId;
-      if (!id || !ctx.authed || ctx.expectedClose || ctx.released) return;
+      if (!id || ended.has(ctx)) return;
+      // A late close of a session a newer one replaced: the phone is back, not disconnected
+      // (as in battery-alerts.js). A ctx begin() never saw is taken as the current session's.
+      if (begun.has(ctx) && live.get(id) !== ctx) return;
+      ended.add(ctx);
+      if (live.get(id) === ctx || !begun.has(ctx)) live.delete(id);
+      if (!ctx.authed || ctx.expectedClose || ctx.released) return;
       cancel(id);
       if (!enabled()) return;
       const name = typeof ctx.name === 'string' && ctx.name ? ctx.name.slice(0, 80) : '';
       const t = setTimer(() => {
         waiting.delete(id);
-        if (!enabled()) return;
+        if (!enabled() || live.has(id)) return; // back already: "disconnected" isn't true
         let n = null;
         try { n = notify && notify({ deviceId: id, name }); } catch (_) { n = null; }
         if (n) shown.set(id, n);
@@ -47,8 +58,9 @@ function createDisconnectWatch({ getEnabled, notify, delayMs = DELAY_MS, setTime
       if (t && t.unref) t.unref();
       waiting.set(id, t);
     },
-    forget(id) { cancel(id); unshow(id); },
+    forget(id) { live.delete(id); cancel(id); unshow(id); },
     reset() {
+      live.clear();
       for (const id of [...waiting.keys()]) cancel(id);
       for (const id of [...shown.keys()]) unshow(id);
     },
