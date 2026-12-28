@@ -166,22 +166,6 @@ final class FlickShow: ObservableObject {
     @Published private(set) var scene: FlickScene?
     @Published private(set) var under: FlickScene? // the light at the edge and the screen bent there, under it
     @Published private(set) var plain = false // the page can't draw here: our own simple light instead
-    // Both pages loaded and waiting while the Flick page is open: they begin at once.
-    private var spare: FlickScene?, spareScene: FlickScene?, spareOf = ""
-    private var open = false
-    private func lamp(_ core: Core) -> FlickScene { FlickScene(core, nil) { [weak self] in self?.dark(); self?.warm(core) } }
-    private func play(_ core: Core, _ s: PluginPages.Scene) -> FlickScene { FlickScene(core, s) { [weak self] in self?.clear(); self?.warm(core) } }
-    private static func name(_ s: PluginPages.Scene) -> String { "\(s.page.id) \(s.page.ver) " + (encodeJSON(["d": s.data]) ?? "") }
-    func shown(_ core: Core, _ on: Bool) { open = on; warm(core) }
-    func warm(_ core: Core) {
-        guard open, core.flicks, Flick.drawn(core.store) else { spare?.destroy(); spare = nil; spareScene?.destroy(); spareScene = nil; return }
-        core.pluginPages.again()
-        let s = core.pluginPages.scene
-        if spare?.dead == true { spare?.destroy(); spare = nil }
-        if spareScene != nil, spareScene!.dead || s == nil || Self.name(s!) != spareOf { spareScene?.destroy(); spareScene = nil }
-        if spare == nil, under == nil, s == nil || core.pluginPages.light != nil { spare = lamp(core) }
-        if spareScene == nil, scene == nil, let s = s { spareScene = play(core, s); spareOf = Self.name(s) }
-    }
     var still = "" // the screen as the files were lifted off it
     @Published private(set) var tint: UIColor = .white
     private(set) var incoming = false
@@ -196,17 +180,13 @@ final class FlickShow: ObservableObject {
         pics = incoming ? Self.images(files) : []
         core.pluginPages.again()
         if core.pluginPages.scene == nil || core.pluginPages.light != nil {
-            if spare?.dead == true { spare?.destroy(); spare = nil }
-            let u = spare ?? lamp(core)
-            spare = nil
+            let u = FlickScene(core, nil) { [weak self] in self?.dark() } // made as it begins, in place on the screen
             u.begin(side: side, at: at, leaving: !incoming, count: count, files: [], light: core.pluginPages.light)
             under = u
             if incoming { FlickStill.take { [weak u] s in u?.still(s) } } else if !still.isEmpty { u.still(still) }
         }
         if let s = core.pluginPages.scene {
-            let v = spareScene != nil && !spareScene!.dead && Self.name(s) == spareOf ? spareScene! : play(core, s)
-            if v !== spareScene { spareScene?.destroy() }
-            spareScene = nil
+            let v = FlickScene(core, s) { [weak self] in self?.clear() }
             v.begin(side: side, at: at, leaving: !incoming, count: count, files: files)
             scene = v
         }

@@ -129,23 +129,9 @@ object Flick {
     // far: the furthest from that side the hand has been since it was lifted, or pulled back in.
     fun begins(d: Float, far: Float, density: Float) = d <= BORDER * density || (d <= REACH * density && far - d >= TOWARD * density)
 
-    // The page that lights the edge and the plugin's, loaded and waiting while the Flick page is open: they begin at once.
-    private var spare: FlickScene? = null
-    private var spareWeb: FlickScene? = null
-    private var open = false
-    private fun lamp(core: Core) = runCatching { FlickScene(core.ctx, core, null) { under?.destroy(); under = null; if (hold?.went == 0L) plain = true; warm(core) } }.getOrNull()
-    private fun play(core: Core, sc: PluginPages.Scene) = runCatching { FlickScene(core.ctx, core, sc) { web?.destroy(); web = null; warm(core) } }.getOrNull()
-    fun warm(core: Core) {
-        if (!open || !linked(core) || !core.flickIn.on) return cool()
-        core.pluginPages.again()
-        val sc = core.pluginPages.scene
-        if (spare?.dead == true) { spare?.destroy(); spare = null }
-        if (spareWeb != null && (spareWeb?.scene !== sc || spareWeb?.dead == true)) { spareWeb?.destroy(); spareWeb = null }
-        if (spare == null && under == null && (sc == null || sc.light != null)) spare = lamp(core)
-        if (spareWeb == null && web == null && sc != null) spareWeb = play(core, sc)
-    }
-    private fun cool() { spare?.destroy(); spare = null; spareWeb?.destroy(); spareWeb = null }
-    fun shown(core: Core, on: Boolean) { open = on; warm(core) }
+    // Made as it begins, in place on the screen: a page loaded beforehand, off the screen, didn't draw.
+    private fun lamp(core: Core) = runCatching { FlickScene(core.ctx, core, null) { under?.destroy(); under = null; if (hold?.went == 0L) plain = true } }.getOrNull()
+    private fun play(core: Core, sc: PluginPages.Scene) = runCatching { FlickScene(core.ctx, core, sc) { web?.destroy(); web = null } }.getOrNull()
     var plain by mutableStateOf(false) // the page can't draw here (no graphics): our own simple light instead
 
     var screen = IntSize.Zero
@@ -326,17 +312,13 @@ object Flick {
         if (!core.flickIn.on) return
         plain = false
         if (sc == null || sc.light != null) {
-            if (spare?.dead == true) { spare?.destroy(); spare = null }
-            under = spare ?: lamp(core)
-            spare = null
+            under = lamp(core)
             if (under == null) plain = true
             under?.begin(what, h.side, h.at, screen.width, screen.height, true, p.count, JSONArray(), core.pluginPages.light)
             if (still.isNotEmpty()) under?.still(still)
         }
         if (sc == null) return
-        web = spareWeb?.takeIf { it.scene === sc && !it.dead } ?: play(core, sc)
-        if (web !== spareWeb) spareWeb?.destroy()
-        spareWeb = null
+        web = play(core, sc)
         web?.begin(what, h.side, h.at, screen.width, screen.height, true, p.count, p.files ?: files(p, false))
     }
     private fun endLight() { hold = null; web?.destroy(); web = null; under?.destroy(); under = null }
