@@ -42,7 +42,8 @@ const xml = (s) => String(s).replace(/[<>&"']/g, (c) => ({ '<': '&lt;', '>': '&g
 const base = (p) => p.replace(/\/+$/, '').split('/').pop();
 const dirOf = (p) => p.replace(/\/+$/, '').split('/').slice(0, -1).join('/') || '/';
 const TYPES = { jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', gif: 'image/gif', webp: 'image/webp', heic: 'image/heic', mp4: 'video/mp4', mov: 'video/quicktime', mkv: 'video/x-matroska', mp3: 'audio/mpeg', m4a: 'audio/mp4', ogg: 'audio/ogg', wav: 'audio/wav', pdf: 'application/pdf', txt: 'text/plain', zip: 'application/zip', apk: 'application/vnd.android.package-archive' };
-const typeOf = (name) => TYPES[(name.split('.').pop() || '').toLowerCase()] || 'application/octet-stream';
+// By its extension: a file merely named "png" (or a hidden ".png") has none, so it isn't a picture.
+const typeOf = (name) => { const dot = name.lastIndexOf('.'); return TYPES[dot > 0 ? name.slice(dot + 1).toLowerCase() : ''] || 'application/octet-stream'; };
 
 class PhoneDrive extends EventEmitter {
   constructor({ adb, bridge, phone, mounter }) {
@@ -483,4 +484,4 @@ class PhoneDrive extends EventEmitter {
   }
 }
 
-module.exports = { PhoneDrive };
+module.exports = { PhoneDrive, typeOf };
