@@ -50,4 +50,15 @@ assert.strictEqual(n.dismiss(two.id), true);
 assert.deepStrictEqual(n.sent.pop(), ['PHONE2', { t: 'notif.dismiss', id: KEY }]);
 assert.strictEqual(n.history.length, 0);
 
+// A long id (Android's has the app's own tag in it) goes too, here and from the phone.
+const LONG = `0|com.example|1|${'t'.repeat(170)}|10123`, DEV = 'aaaaaaaa-0000-4000-8000-000000000001';
+n.bus.connectedIds = () => [DEV];
+const long = () => n.remember({ id: LONG, app: 'com.example', title: 'Long' }, { from: DEV, origin: DEV, on: 'Phone', direct: true });
+assert.strictEqual(n.dismiss(long().id), true);
+assert.deepStrictEqual(n.sent.pop(), [DEV, { t: 'notif.dismiss', id: LONG }]);
+assert.strictEqual(n.history.length, 0, 'dismissed here');
+long();
+n.gone(LONG, DEV);
+assert.strictEqual(n.history.length, 0, 'gone on the phone');
+
 console.log('notif-mesh-id: ok');
