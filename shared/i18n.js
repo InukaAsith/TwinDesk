@@ -22,7 +22,9 @@
     if (savedLanguage(preference)) return preference;
     const system = typeof systemLanguage === 'string' ? systemLanguage.replace(/_/g, '-').toLowerCase() : '';
     if (/^zh-(?:hant|tw|hk|mo)(?:-|$)/.test(system)) return 'zh-TW';
-    if (/^(zh|zh-cn|zh-sg|zh-hans(?:-[a-z]+)?)$/.test(system)) return 'zh-CN';
+    // Every other Chinese locale (zh-MY, zh-US, zh-Hans-CN with an extension…) reads Simplified
+    // better than English, as every Portuguese locale reads Brazilian below.
+    if (/^zh(-|$)/.test(system)) return 'zh-CN';
     if (/^ru(-|$)/.test(system)) return 'ru';
     if (/^tr(-|$)/.test(system)) return 'tr';
     if (/^de(-|$)/.test(system)) return 'de';

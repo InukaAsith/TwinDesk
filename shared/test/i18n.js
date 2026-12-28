@@ -18,6 +18,10 @@ for (const system of ['zh-TW', 'zh_HK', 'zh-MO', 'zh-Hant', 'zh-Hant-TW', 'zh-Ha
 for (const system of ['zh', 'zh-CN', 'zh-SG', 'zh-Hans', 'zh-Hans-TW', 'zh-Hans-HK']) {
   assert.strictEqual(I18n.resolveLanguage('', system), 'zh-CN', `${system} keeps Simplified Chinese`);
 }
+for (const system of ['zh-MY', 'zh-US', 'zh-AU', 'zh-Hans-CN-u-co-pinyin', 'zh-SG-u-foo']) {
+  assert.strictEqual(I18n.resolveLanguage('', system), 'zh-CN', `${system} selects Simplified Chinese`);
+}
+assert.strictEqual(I18n.resolveLanguage('', 'zhx'), 'en', 'zhx is not Chinese');
 assert.strictEqual(I18n.resolveLanguage('en', 'zh-TW'), 'en');
 assert.strictEqual(I18n.resolveLanguage('zh-CN', 'zh-Hant-HK'), 'zh-CN');
 assert.strictEqual(I18n.resolveLanguage('zh-TW', 'zh-CN'), 'zh-TW');
