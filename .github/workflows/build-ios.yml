@@ -32,7 +32,7 @@ jobs:
       # filled only by an app built with it; the app runs from iOS 16).
       - name: Xcode
         run: |
-          X=$(for a in $(ls -d /Applications/Xcode_*.app | sort -V); do case "$(readlink -f "$a")" in *[Bb]eta*|*[Cc]andidate*) ;; *) echo "$a";; esac; done | tail -1)
+          X=$(bash ios/xcode.sh)
           echo "Using $X"
           sudo xcode-select -s "$X"
           xcodebuild -version

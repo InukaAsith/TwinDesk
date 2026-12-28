@@ -18,7 +18,7 @@ jobs:
       - uses: actions/checkout@v4
       - name: Xcode
         run: |
-          X=$(for a in $(ls -d /Applications/Xcode_*.app | sort -V); do case "$(readlink -f "$a")" in *[Bb]eta*|*[Cc]andidate*) ;; *) echo "$a";; esac; done | tail -1)
+          X=$(bash ios/xcode.sh)
           sudo xcode-select -s "$X"
           xcodebuild -version
           brew install xcodegen
