@@ -163,11 +163,12 @@ class BleHost extends EventEmitter {
     return out;
   }
 
-  // Ask a guest (by device id) to connect, as discovery's invite does over the network.
-  invite(deviceId) {
+  // Ask a guest (by device id) to connect, as discovery's invite does over the network. user: a person pressed Connect here;
+  // an iPhone where Disconnect was pressed answers only that.
+  invite(deviceId, user = false) {
     for (const [dev, g] of this.guests) {
       if (g.id === deviceId) {
-        this.helper.send('bleCtrl', { dev, msg: JSON.stringify({ op: 'invite' }) });
+        this.helper.send('bleCtrl', { dev, msg: JSON.stringify({ op: 'invite', ...(user ? { user: 1 } : {}) }) });
         return true;
       }
     }
