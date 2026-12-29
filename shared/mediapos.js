@@ -60,9 +60,9 @@ function atTime(url, sec) {
   try {
     const u = new URL(url);
     const h = u.hostname.replace(/^(www|m)\./, '');
-    if ((h === 'youtube.com' && (u.pathname === '/watch' || u.pathname.startsWith('/shorts/') || u.pathname.startsWith('/live/'))) || h === 'youtu.be') {
+    if (((h === 'youtube.com' || h === 'music.youtube.com') && (u.pathname === '/watch' || u.pathname.startsWith('/shorts/') || u.pathname.startsWith('/live/'))) || h === 'youtu.be') {
       u.searchParams.set('t', `${sec}s`);
-    } else if (h === 'vimeo.com' && /^\/\d+/.test(u.pathname)) {
+    } else if ((h === 'vimeo.com' && /^\/\d+/.test(u.pathname)) || (h === 'player.vimeo.com' && /^\/video\/\d+/.test(u.pathname))) {
       u.hash = `t=${sec}s`;
     } else if (h === 'twitch.tv' && u.pathname.startsWith('/videos/')) {
       u.searchParams.set('t', `${Math.floor(sec / 3600)}h${Math.floor((sec % 3600) / 60)}m${sec % 60}s`);
@@ -86,7 +86,7 @@ function fromStart(url) {
   } catch (_) { return url; }
 }
 
-const isVideo = (url) => /^https?:\/\/((www|m)\.)?(youtube\.com\/(watch|shorts\/|live\/)|youtu\.be\/|vimeo\.com\/\d|twitch\.tv\/videos\/|dailymotion\.com\/video\/)/i.test(String(url || ''))
+const isVideo = (url) => /^https?:\/\/(((www|m)\.)?youtube\.com\/(watch|shorts\/|live\/)|music\.youtube\.com\/watch|((www|m)\.)?youtu\.be\/|((www|m)\.)?vimeo\.com\/\d|player\.vimeo\.com\/video\/\d|((www|m)\.)?(twitch\.tv\/videos\/|dailymotion\.com\/video\/))/i.test(String(url || ''))
   || (() => { try { return FILE.test(new URL(url).pathname); } catch (_) { return false; } })();
 
 module.exports = { position, atTime, isVideo };
