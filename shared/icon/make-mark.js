@@ -1,12 +1,12 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
-// TwinDesk's mark in coloured glass, on nothing: the start screen's drawing (shared/boot.css, #boot .boot-mark) with its exact
-// proportions, on its 16 x 16 units, larger and with the glass' light: the violet window seen softened through the blue one,
-// a glow inside each edge, a rim that's bright at two opposite corners.
-//   mark.png       16.8 units across: the 16 and a little room, its shadow small enough to end in there (the apps, the taskbar)
-//   mark-tile.png  21 units across, with a wide soft shadow: for a box of its own (the Dock, Start, phones)
+// TwinDesk's mark on nothing, larger, from the start screen's drawing (shared/boot.css, #boot .boot-mark: 16 x 16 units).
+//   mark.png       that drawing as it is, 16.8 units across: the 16 and a little room for its shadow (the apps, the taskbar)
+//   mark-tile.png  the same proportions in glass, 21 units across, for a box (the Dock, Start, phones): the violet window seen
+//                  softened through the blue one, both through the pointer, a glow inside each edge, a rim bright at two corners
 // make-icon.py makes every icon from the two. Run after changing the drawing: node shared/icon/make-mark.js (needs Playwright's
 // Chromium), then make-icon.py.
 'use strict';
+const fs = require('fs');
 const path = require('path');
 const { chromium } = require('playwright');
 
@@ -33,22 +33,37 @@ const svg = (units, px, shadow) => `<svg xmlns="http://www.w3.org/2000/svg" widt
     <filter id="sh" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="${shadow.blur}"/></filter>
     <filter id="glow" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation=".28"/></filter>
     <filter id="soft" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation=".22"/></filter>
+    <clipPath id="pc"><path d="${CURSOR}"/></clipPath>
+    <linearGradient id="pf" x2=".7" y2="1"><stop stop-color="#fff" stop-opacity=".92"/><stop offset="1" stop-color="#fff" stop-opacity=".5"/></linearGradient>
     <filter id="cs" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation=".28"/></filter>
   </defs>
+  <g id="windows">
   ${pane('b', 5, 5, 11, 10, ['#ad7dff', '#9d4bfa'], 0.24, shadow, '', `<g stroke="#fff" stroke-width=".3" fill="none"><path d="M11.7 6.25h.8M14.3 5.85l.8.8M15.1 5.85l-.8.8"/><path d="M13 5.87h.76v.76H13z"/></g>`)}
   ${pane('a', 0, 1, 11, 9, ['#55bdff', '#2b7dff'], 0.29, shadow,
     '<g filter="url(#soft)"><rect x="5" y="5" width="11" height="10" rx="2.3" fill="#8a6bff" opacity=".62"/><rect x="5.1" y="5.1" width="10.800" height="9.800" rx="2.2" fill="none" stroke="#fff" stroke-width=".25" opacity=".45"/></g>',
     '<circle cx="1.9" cy="2.25" r=".5" fill="#ff5f57"/><circle cx="3.4" cy="2.25" r=".5" fill="#febc2e"/><circle cx="4.9" cy="2.25" r=".5" fill="#28c840"/>')}
-  <path d="${CURSOR}" fill="#140a3c" opacity=".5" transform="translate(.06 .22)" filter="url(#cs)"/>
-  <path d="${CURSOR}" fill="#fff" stroke="#1b1740" stroke-width=".9" stroke-linejoin="round" paint-order="stroke"/>
+  </g>
+  <path d="${CURSOR}" fill="#140a3c" opacity=".55" transform="translate(.08 .3)" filter="url(#cs)"/>
+  <path d="${CURSOR}" fill="#1b1740" stroke="#1b1740" stroke-width=".9" stroke-linejoin="round"/>
+  <g clip-path="url(#pc)">
+    <use href="#windows" filter="url(#soft)"/>
+    <path d="${CURSOR}" fill="url(#pf)"/>
+    <path d="${CURSOR}" fill="none" stroke="#fff" stroke-width=".9" filter="url(#glow)"/>
+    <path d="${CURSOR}" fill="none" stroke="#fff" stroke-width=".3"/>
+  </g>
 </svg>`;
 
 (async () => {
   const browser = await chromium.launch();
-  for (const [name, px, units, shadow] of [['mark', 1024, 16.8, { a: 0.3, y: 0.12, blur: 0.12 }], ['mark-tile', 1280, 21, { a: 0.42, y: 0.42, blur: 0.62 }]]) {
+  const shot = async (name, px, html) => {
     const page = await browser.newPage({ viewport: { width: px, height: px } });
-    await page.setContent(`<style>body { margin: 0; } svg { display: block; }</style>${svg(units, px, shadow)}`);
-    await page.screenshot({ path: path.join(__dirname, name + '.png'), omitBackground: true });
-  }
+    await page.setContent(html);
+    await page.screenshot({ path: path.join(__dirname, name), omitBackground: true });
+  };
+  const u = 1024 / 16.8;
+  const css = fs.readFileSync(path.join(__dirname, '..', 'boot.css'), 'utf8').replace(/drop-shadow\([^)]*\)\)/, `drop-shadow(0 ${0.1 * u}px ${0.12 * u}px rgba(16, 12, 48, 0.3))`); // one that ends within the picture
+  await shot('mark.png', 1024, `<style>${css} #boot#boot { display: block; background: none; } #boot .boot-mark.boot-mark { --u: ${u}px; position: absolute; left: ${0.4 * u}px; top: ${0.4 * u}px; }</style>
+    <div id="boot"><span class="boot-mark"><i class="boot-back"></i><i class="boot-front"></i><i class="boot-cursor"></i></span></div>`);
+  await shot('mark-tile.png', 1280, `<style>body { margin: 0; } svg { display: block; }</style>${svg(21, 1280, { a: 0.42, y: 0.42, blur: 0.62 })}`);
   await browser.close();
 })();

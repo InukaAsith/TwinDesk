@@ -250,6 +250,10 @@ def place(out):
     put('mark', 240, *tv, 'drawable-nodpi', 'twindesk_logo.png')
     put('teindesk-dark', 96, *tv, 'mipmap-xhdpi', 'ic_launcher.png')
     banner(os.path.join(root, *tv, 'drawable-xhdpi', 'banner.png'))
+    for r, n in ((res, 432), (tv, 216)):  # the launcher's front layer, 108 dp: the mark in the 66 that always show
+        fg = Image.new('RGBA', (n, n), (0, 0, 0, 0)); w = round(n * 0.66)
+        fg.alpha_composite(mark(w, 'mark-tile.png'), ((n - w) // 2,) * 2)
+        fg.save(os.path.join(root, *r, 'drawable-nodpi', 'ic_launcher_fg.png'), optimize=True)
     square = icon(True).resize((1024, 1024), Image.LANCZOS)  # iOS rounds it itself
     square.convert('RGB').save(os.path.join(root, 'ios', 'TwinDesk', 'Assets.xcassets', 'AppIcon.appiconset', 'icon-1024.png'))
 
