@@ -75,8 +75,8 @@ class LinkManager extends EventEmitter {
     return this.pairLink ? this.pairLink.pairState : null;
   }
 
-  // Dial the computer at target {address, port, macName} to pair with it. One pairing at a time.
-  startPairing({ address, port, macName, route } = {}) {
+  // Dial the computer at target {address, port, macName, id, route} to pair with it. One pairing at a time.
+  startPairing({ address, port, macName, id, route } = {}) {
     if (this.closed) return false;
     if (this.pairLink) {
       if (this.pairLink.pairState && this.pairLink.pairState.phase !== 'failed') return false;
@@ -85,7 +85,7 @@ class LinkManager extends EventEmitter {
     if (this.links.size >= P.MAX_DEVICES) return false;
     const link = this._newLink(null);
     this.pairLink = link;
-    link.startPairing({ address, port, macName, route }); // route: the network picked (Found nearby)
+    link.startPairing({ address, port, macName, id, route }); // id: one met over Bluetooth; route: the network picked (Found nearby)
     return true;
   }
 

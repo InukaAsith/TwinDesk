@@ -50,6 +50,7 @@ Everyone who sent code, reported a problem or tested is thanked under their vers
 - **Android tablets:** the logo is level with the page's title.
 - **Slow Wi-Fi:** a phone's long list of apps no longer ends the connection while it is still arriving (#945 by [@bercedev](https://github.com/bercedev)).
 - **Android:** a slow update download is no longer cut off after 20 seconds (#908 by [@bercedev](https://github.com/bercedev)).
+- **Multi-device on Windows:** a computer near over Bluetooth can be paired (#946 by [@animatorluffy](https://github.com/animatorluffy)).
 - **Multi-device:** a nearby phone's tile connects, also with its screen on a cable (#910 by [@icariantk](https://github.com/icariantk)).
 - **Plugins:** installing one no longer holds up the mouse and keyboard (#912 by [@icariantk](https://github.com/icariantk)).
 - **Log:** a second start says it hands over to the TwinDesk already running (#911 by [@icariantk](https://github.com/icariantk)).
