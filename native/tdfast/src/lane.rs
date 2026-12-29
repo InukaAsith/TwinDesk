@@ -49,6 +49,7 @@ struct Session {
     rtt_told: Option<Instant>,
     last_pong: Option<Instant>,
     ping_every: u64,
+    ping_from: Instant, // since when it pings every ping_every (pong_late)
     next_ping: Instant,
     // driving
     drive_route: u32,
@@ -89,6 +90,15 @@ pub struct Lane {
     pub sent: u64,
     pub received: u64,
     closed: bool, // close_lane(): its thread ends and its socket goes
+}
+
+// No PONG for DOWN_AFTER pings, counted from when it began to ping this often: pinging faster from now
+// on (idle -> driving), the last PONG still belongs to the slower pings, and a healthy lane would go
+// down just as the pointer crosses over. Never longer than an idle lane waits. The same as
+// inputlane.js _pongLate.
+fn pong_late(s: &Session, now: Instant) -> bool {
+    let over = |t: Instant, every: u64| now.duration_since(t) > Duration::from_millis(DOWN_AFTER * every + 50);
+    s.last_pong.map_or(true, |t| over(t.max(s.ping_from), s.ping_every) || over(t, PING_IDLE))
 }
 
 fn now_us(epoch: Instant) -> u64 {
@@ -189,6 +199,7 @@ impl Lane {
         }
         s.up = up;
         s.ping_every = if up { if active { PING_ACTIVE } else { PING_IDLE } } else { PING_UP };
+        s.ping_from = now;
         s.next_ping = now; // a ping at once, as the JS _pingLoop
         if up {
             s.rtt_told = Some(now);
@@ -198,7 +209,7 @@ impl Lane {
 
     fn ping(&mut self, now: Instant, out: &mut Vec<Out>) {
         let (up, overdue) = match &self.sess {
-            Some(s) => (s.up, s.last_pong.map_or(true, |t| now.duration_since(t) > Duration::from_millis(DOWN_AFTER * s.ping_every + 50))),
+            Some(s) => (s.up, pong_late(s, now)),
             None => return,
         };
         if up && overdue {
@@ -538,7 +549,7 @@ pub fn start_lane(id: u32, role: &str, key_hex: &str, ip: &str, port: u16) -> bo
         l.sess = Some(Session {
             keys: derive_keys(&key, if role == "host" { "host" } else { "guest" }),
             peer, qos, seq: 0, win: ReplayWindow::new(), up: false, rtt_ms: -1.0, rtt_told: None, last_pong: None,
-            ping_every: PING_UP, next_ping: now,
+            ping_every: PING_UP, ping_from: now, next_ping: now,
             drive_route: 0, mn: 0, cx: 0.0, cy: 0.0, es: 0, mv: None, move_at: None, move_due: None, move_tails: vec![],
             events: VecDeque::new(), event_tails: vec![],
             d_route: 0, speed: 1.0, hold: false, held_d: (0.0, 0.0), ma_mn: 0, ma_cx: 0.0, ma_cy: 0.0, done: 0, held: None, early: None,
@@ -579,7 +590,8 @@ pub fn active_lane(id: u32, on: bool) {
         if let Some(s) = &mut l.sess {
             if s.up {
                 s.ping_every = if on { PING_ACTIVE } else { PING_IDLE };
-                s.next_ping = Instant::now();
+                s.ping_from = Instant::now();
+                s.next_ping = s.ping_from;
             }
         }
         l.wake();
@@ -771,3 +783,40 @@ pub fn hold(on: bool) { hold_lane(0, on) }
 pub fn fence_apply(route: u32, mn: u32, cx: f64, cy: f64) -> Option<(f64, f64)> { fence_apply_lane(0, route, mn, cx, cy) }
 pub fn done(es: u32) { done_lane(0, es) }
 pub fn counts() -> (u64, u64) { counts_lane(0) }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    // Crossing over late in an idle second: a healthy lane stays up; one that is really gone still goes down.
+    #[test]
+    fn crossing_late_in_an_idle_second_keeps_the_lane_up() {
+        let key = "00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff";
+        // Nobody answers on the discard port: the PONGs are set by hand.
+        let mut l = Lane::new();
+        l.sess = Some(Session {
+            keys: derive_keys(&hex32(key).unwrap(), "guest"),
+            peer: SocketAddr::new(IpAddr::V4(Ipv4Addr::LOCALHOST), 9), qos: None, seq: 0, win: ReplayWindow::new(), up: true, rtt_ms: 1.0,
+            rtt_told: None, last_pong: None, ping_every: PING_ACTIVE, ping_from: Instant::now(), next_ping: Instant::now(),
+            drive_route: 0, mn: 0, cx: 0.0, cy: 0.0, es: 0, mv: None, move_at: None, move_due: None, move_tails: vec![],
+            events: VecDeque::new(), event_tails: vec![],
+            d_route: 0, speed: 1.0, hold: false, held_d: (0.0, 0.0), ma_mn: 0, ma_cx: 0.0, ma_cy: 0.0, done: 0, held: None, early: None,
+        });
+        l.active = true;
+        let pong = Instant::now();
+        let at = |ms| pong + Duration::from_millis(ms);
+        let s = l.sess.as_mut().unwrap();
+        s.last_pong = Some(pong);
+        s.ping_from = at(950); // crossed over
+        assert!(!pong_late(s, at(950 + 800)), "three fast pings to answer");
+        assert!(pong_late(s, at(950 + 801)), "then it is late");
+        s.ping_from = at(3000); // crossing back and forth doesn't keep a dead lane up
+        assert!(pong_late(s, at(3051)), "never longer than an idle lane waits");
+        s.ping_from = at(950);
+        let mut out = vec![];
+        l.ping(at(950), &mut out);
+        assert!(l.sess.as_ref().unwrap().up, "healthy: stays up");
+        l.ping(at(1950), &mut out);
+        assert!(!l.sess.as_ref().unwrap().up, "no answer to the fast pings: down");
+    }
+}

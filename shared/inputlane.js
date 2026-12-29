@@ -233,6 +233,7 @@ class InputLane extends EventEmitter {
     this.isActive = false;
     this.pingTimer = null;
     this.lastPong = 0;
+    this.pingFrom = 0; // since when it pings every pingEvery (_pongLate)
     this.pingEvery = PING_UP_MS;
     this.move = null; // the latest totals to send (this.mv while there are any)
     this.moveAt = 0;
@@ -577,12 +578,22 @@ class InputLane extends EventEmitter {
     } catch (_) { /* closed */ }
   }
 
+  // No PONG for DOWN_AFTER pings, counted from when it began to ping this often: pinging faster from now
+  // on (idle -> driving), the last PONG still belongs to the slower pings, and a healthy lane would go
+  // down just as the pointer crosses over. Never longer than an idle lane waits.
+  _pongLate() {
+    const now = performance.now();
+    return now - Math.max(this.lastPong, this.pingFrom) > DOWN_AFTER * this.pingEvery + 50
+      || now - this.lastPong > DOWN_AFTER * PING_IDLE_MS + 50;
+  }
+
   _pingLoop(ms) {
     clearInterval(this.pingTimer);
+    if (ms !== this.pingEvery) this.pingFrom = performance.now();
     this.pingEvery = ms;
     const ping = () => {
       if (!this.keys) return;
-      if (this.up && performance.now() - this.lastPong > DOWN_AFTER * this.pingEvery + 50) this._setUp(false);
+      if (this.up && this._pongLate()) this._setUp(false);
       if (this.up && performance.now() - (this.vSaid || 0) > 10000) { // Debug › Verbose log › lane
         this.vSaid = performance.now();
         try { require('./applog.js').v('lane', `up, rtt ${this.rttMs == null ? '–' : this.rttMs.toFixed(1)} ms, last pong ${Math.round(performance.now() - this.lastPong)} ms ago, pinging every ${this.pingEvery} ms`); } catch (_) { /* no log */ }
