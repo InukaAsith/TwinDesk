@@ -862,14 +862,31 @@ function loadCamera() {
   if (camShare || !settings.camera.on) return camShare;
   const { CamShare } = require('../shared/camshare.js');
   loadVcam();
-  const computer = () => link.status.state === 'connected' && !(link.current && link.current.os === P.OS.ANDROID);
+  const isComp = () => link.status.state === 'connected' && !(link.current && link.current.os === P.OS.ANDROID);
+  const isTv = () => !!(phoneServer && phoneServer.current && phone && phone.info && Array.isArray(phone.info.caps) && phone.info.caps.includes('tv'));
+  const computer = () => isComp() || isTv();
   camShare = new CamShare({
     getLanguage: () => i18n.locale,
-    link: { on: (t, fn) => link.on(t, fn), send: (m) => link.send(m), connected: computer, ble: () => !!(link.current && link.current.transport === 'ble'), closed: (fn) => link.on('closed', fn) },
+    link: {
+      on: (t, fn) => {
+        link.on(t, fn);
+        if (phoneServer) {
+          if (t === 'welcome') phoneServer.on(`t:${P.T.PHONE_INFO}`, (m) => m && Array.isArray(m.caps) && m.caps.includes('tv') && fn());
+          else phoneServer.on(`t:${t}`, (m) => isTv() && fn(m));
+        }
+      },
+      send: (m) => (isComp() ? link.send(m) : isTv() ? phoneServer.sendToClient(m) : false),
+      connected: computer,
+      ble: () => !!(isComp() && link.current && link.current.transport === 'ble'),
+      closed: (fn) => {
+        link.on('closed', fn);
+        if (phoneServer) phoneServer.on('closed', fn);
+      },
+    },
     cfg: () => settings.camera,
     save: saveSettings,
     popup: (kind, text, presentation) => hud && hud.show(kind, presentation || text),
-    peerName,
+    peerName: () => (isComp() ? peerName() : (phoneServer && phoneServer.current && phoneServer.current.name) || peerName()),
     onChange: pushState,
   });
   camShare.sendPolicy(); // connected already: the other computer hears whether it's shared

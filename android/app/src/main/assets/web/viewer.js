@@ -305,6 +305,22 @@
       for (const c of queue) await my.addIceCandidate(c).catch(() => {});
       if (my !== pc) return;
       pending = null;
+      if (typeof RTCRtpReceiver !== 'undefined' && RTCRtpReceiver.getCapabilities) {
+        const caps = RTCRtpReceiver.getCapabilities('video');
+        if (caps && Array.isArray(caps.codecs)) {
+          const h264 = caps.codecs.filter((c) => c.mimeType && c.mimeType.toLowerCase() === 'video/h264');
+          const rest = caps.codecs.filter((c) => !c.mimeType || c.mimeType.toLowerCase() !== 'video/h264');
+          if (h264.length) {
+            const trs = my.getTransceivers ? my.getTransceivers() : [];
+            for (let i = 0; i < trs.length; i++) {
+              const tr = trs[i];
+              if (tr.receiver && tr.receiver.track && tr.receiver.track.kind === 'video' && typeof tr.setCodecPreferences === 'function') {
+                try { tr.setCodecPreferences(h264.concat(rest)); } catch (_) {}
+              }
+            }
+          }
+        }
+      }
       await my.setLocalDescription(await my.createAnswer());
       if (my !== pc) return;
       send({ t: 'rtc.answer', session: msg.session, sdp: my.localDescription.sdp });
