@@ -2,7 +2,7 @@
 // TwinDesk's mark on nothing, larger, from the start screen's drawing (shared/boot.css, #boot .boot-mark: 16 x 16 units).
 //   mark.png       that drawing as it is, 16.8 units across: the 16 and a little room for its shadow (the apps, the taskbar)
 //   mark-tile.png  the same proportions in glass, 21 units across, for a box (the Dock, Start, phones): the violet window seen
-//                  softened through the blue one, both through the pointer (a shadow, no outline), a glow inside each edge, a rim bright at two corners
+//                  softened through the blue one, both through the pointer (its shadow, close to it, is its edge), a glow inside each edge, a rim bright at two corners
 // make-icon.py makes every icon from the two. Run after changing the drawing: node shared/icon/make-mark.js (needs Playwright's
 // Chromium), then make-icon.py.
 'use strict';
@@ -11,7 +11,7 @@ const path = require('path');
 const { chromium } = require('playwright');
 
 const CURSOR = 'M5.5 3.6V11.37L7.42 9.59 8.68 12.48 10.01 11.89 8.79 9.08H11.27z';
-const POINTER = 'M5.72 3.37 5.65 3.32 5.58 3.29 5.49 3.28 5.41 3.29 5.34 3.32 5.27 3.38 5.22 3.44 5.19 3.52 5.18 3.60 5.18 11.37 5.19 11.45 5.22 11.53 5.27 11.59 5.34 11.64 5.41 11.68 5.49 11.69 5.57 11.68 5.65 11.65 5.72 11.60 7.31 10.13 8.39 12.61 8.43 12.68 8.49 12.74 8.56 12.78 8.65 12.80 8.73 12.80 8.81 12.77 10.14 12.18 10.21 12.14 10.27 12.08 10.31 12.01 10.33 11.93 10.33 11.84 10.30 11.76 9.28 9.40 11.27 9.40 11.35 9.39 11.43 9.36 11.50 9.30 11.55 9.24 11.58 9.16 11.59 9.07 11.58 8.99 11.54 8.91 11.49 8.85z'; // it, a third of a unit larger, its corners round: the glass one has no dark outline
+const POINTER = 'M5.90 3.52 5.80 3.46 5.68 3.42 5.56 3.42 5.45 3.45 5.35 3.51 5.26 3.59 5.20 3.70 5.17 3.77 5.16 3.83 5.16 11.09 5.17 11.17 5.19 11.26 5.23 11.33 5.28 11.41 5.34 11.46 5.45 11.52 5.54 11.55 5.62 11.55 5.71 11.54 5.79 11.52 5.88 11.48 5.94 11.43 7.04 10.41 7.12 10.37 7.16 10.35 7.25 10.34 7.34 10.36 7.38 10.37 7.46 10.42 7.49 10.44 7.54 10.51 8.27 12.16 8.31 12.24 8.36 12.33 8.42 12.40 8.49 12.48 8.57 12.56 8.64 12.60 8.73 12.65 8.84 12.70 8.93 12.73 9.01 12.75 9.13 12.77 9.21 12.77 9.31 12.76 9.43 12.74 9.51 12.72 9.60 12.69 9.70 12.64 9.79 12.58 9.87 12.52 9.94 12.45 9.99 12.39 10.06 12.29 10.11 12.21 10.15 12.13 10.18 12.02 10.21 11.92 10.22 11.84 10.22 11.72 10.21 11.62 10.19 11.52 10.17 11.43 10.14 11.35 9.49 9.87 9.48 9.82 9.48 9.73 9.51 9.64 9.55 9.56 9.62 9.49 9.70 9.45 9.78 9.42 10.96 9.42 11.08 9.41 11.16 9.38 11.24 9.33 11.31 9.27 11.36 9.20 11.39 9.14 11.42 9.06 11.43 8.96 11.42 8.88 11.39 8.79 11.36 8.71 11.28 8.62z'; // it for the glass one: a third of a unit larger, its corners and the tail's end round
 // A window: id, place and size, its colours from top to bottom, how light its title bar is, what's seen through it.
 const pane = (id, x, y, w, h, [c0, c1], bar, shadow, through, buttons) => `
   <defs>
@@ -36,6 +36,7 @@ const svg = (units, px, shadow) => `<svg xmlns="http://www.w3.org/2000/svg" widt
     <filter id="soft" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation=".22"/></filter>
     <clipPath id="pc"><path d="${POINTER}"/></clipPath>
     <linearGradient id="pf" x2=".7" y2="1"><stop stop-color="#fff" stop-opacity=".92"/><stop offset="1" stop-color="#fff" stop-opacity=".5"/></linearGradient>
+    <filter id="edge" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation=".085"/></filter>
     <filter id="cs" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation=".28"/></filter>
   </defs>
   <g id="windows">
@@ -44,7 +45,8 @@ const svg = (units, px, shadow) => `<svg xmlns="http://www.w3.org/2000/svg" widt
     '<g filter="url(#soft)"><rect x="5" y="5" width="11" height="10" rx="2.3" fill="#8a6bff" opacity=".62"/><rect x="5.1" y="5.1" width="10.800" height="9.800" rx="2.2" fill="none" stroke="#fff" stroke-width=".25" opacity=".45"/></g>',
     '<circle cx="1.9" cy="2.25" r=".5" fill="#ff5f57"/><circle cx="3.4" cy="2.25" r=".5" fill="#febc2e"/><circle cx="4.9" cy="2.25" r=".5" fill="#28c840"/>')}
   </g>
-  <path d="${CURSOR}" fill="#0c0430" stroke="#0c0430" stroke-width=".7" stroke-linejoin="round" opacity=".62" transform="translate(.06 .22)" filter="url(#cs)"/>
+  <path d="${POINTER}" fill="#0c0430" opacity=".5" transform="translate(.08 .3)" filter="url(#cs)"/>
+  <path d="${POINTER}" fill="#0c0430" stroke="#0c0430" stroke-width=".22" stroke-linejoin="round" opacity=".72" transform="translate(.02 .05)" filter="url(#edge)"/>
   <g clip-path="url(#pc)">
     <use href="#windows" filter="url(#soft)"/>
     <path d="${POINTER}" fill="url(#pf)"/>
