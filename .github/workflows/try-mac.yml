@@ -40,8 +40,8 @@ jobs:
       - name: Tests
         run: |
           ls shared/test/*.js mac/test/*.js mac/mesh/test/*.js | grep -v movebench > /tmp/list
-          xargs -P 4 -I{} bash -c 'perl -e "alarm 120; exec @ARGV" node {} > /tmp/$(echo {} | tr / _).log 2>&1 || { echo "RESULT test {} FAILED"; tail -5 /tmp/$(echo {} | tr / _).log; }' < /tmp/list || true
-          echo "RESULT tests run: $(wc -l < /tmp/list)"
+          xargs -P 4 -n 1 tools/try/one.sh < /tmp/list > /tmp/tests.txt; grep -A6 FAILED /tmp/tests.txt || true
+          echo "RESULT tests: $(grep -c 'RESULT ok' /tmp/tests.txt) passed of $(wc -l < /tmp/list)"
       - name: The app as packaged, both modes, every tab
         run: |
           ST=$RUNNER_TEMP/st; mkdir -p $ST/shared $ST/node_modules $ST/shared/web
@@ -51,9 +51,10 @@ jobs:
           echo '{"name":"twindesk","productName":"TwinDesk","version":"3.6.3","main":"mac/main.js"}' > $ST/package.json
           node tools/join-scripts.js $ST mac/control.html mac/mesh/control.html; node tools/make-apppack.js $ST
           E=mac/node_modules/electron/dist/Electron.app/Contents/MacOS/Electron
+          [ -x $E ] || (cd mac && node node_modules/electron/install.js); ls -la $E
           for m in one multi; do
             pkill -f Electron.app || true
             D="$HOME/Library/Application Support/MacShare"; rm -rf "$D"; mkdir -p "$D"
             [ $m = multi ] && echo '{"on":true}' > "$D/multi.json"
-            for i in 1 2 3; do perl -e 'alarm 60; exec @ARGV' $E -r $PWD/tools/try/app.js $ST 2>&1 | grep -a "RESULT\|Error" | sed "s/^/$m $i /" || true; done
+            for i in 1 2 3; do perl -e 'alarm 60; exec @ARGV' $E -r $PWD/tools/try/app.js $ST > /tmp/app.txt 2>&1 || true; grep -a RESULT /tmp/app.txt | sed "s/^/$m $i /" || { echo "RESULT $m $i: nothing said"; tail -20 /tmp/app.txt; }; done
           done
