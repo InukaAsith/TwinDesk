@@ -140,7 +140,7 @@
       update(s) {
         last = s;
         // Computers only: with a phone, an iPhone or iPad (or a TV) in session or picked in the sidebar, the
-        // Controller tab is gone.
+        // Controller page is hidden.
         const phone = phoneShown(s);
         sendCard.hidden = recvCard.hidden = !s.pads || phone;
         if (s.pads && !phone) paint(s);
@@ -148,4 +148,25 @@
       },
     };
   };
+
+  UI.tab({
+    id: 'controller',
+    group: 'More',
+    order: 76,
+    title: t('Controller'),
+    icon: 'pad',
+    color: 'linear-gradient(#bf5af2, #8944ab)',
+    desc: t('A controller shared between computers.'),
+    for: ['computer'],
+    hidden: (s) => !s.pads,
+    master: {
+      get: (s) => !!(s.pads && s.pads.on),
+      set: (v) => UI.api.setPads && UI.api.setPads({ on: v }),
+    },
+    build(body) {
+      const p = UI.padCard();
+      body.append(...p.cards);
+      return (s) => p.update(s);
+    },
+  });
 })();
