@@ -87,16 +87,22 @@ class Tv private constructor(val ctx: Context) : Link.Events {
         get() {
             val active = connectivity.getNetworkCapabilities(connectivity.activeNetwork)
             return when {
-                active == null -> "Offline"
-                active.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET) -> "Ethernet"
-                active.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) -> "Wi-Fi"
-                active.hasTransport(NetworkCapabilities.TRANSPORT_VPN) -> "VPN"
-                else -> "Connected"
+                active == null -> tr("Offline")
+                active.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET) -> tr("Ethernet")
+                active.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) -> tr("Wi-Fi")
+                active.hasTransport(NetworkCapabilities.TRANSPORT_VPN) -> tr("VPN")
+                else -> tr("Connected")
             }
         }
 
     init {
+        I18n.init(ctx, store)
         link.busyHere = { screen.viewing || sound.playing || camera.viewing || files.busy || System.currentTimeMillis() - pointerAt < 15000 }
+    }
+
+    fun setLanguage(code: String) {
+        I18n.choose(code, store)
+        changed()
     }
 
     // ---- the UI ----

@@ -18,6 +18,10 @@ val sharePhone = tasks.register<Sync>("sharePhone") {
         include("viewer.html", "viewer.js", "viewer.css", "audio.html", "audio.js")
         into("assets/web")
     }
+    from(phone.resolve("assets/i18n")) {
+        include("*.json")
+        into("assets/i18n")
+    }
 }
 
 android {

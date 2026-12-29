@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">TwinDesk TV</string>
+    <string name="input_service">TwinDesk TV</string>
+    <string name="input_service_desc">TwinDesk TV 支持在电视上查看已配对电脑的投屏与摄像头画面、播放声音、传输文件，并使用电脑的鼠标和键盘控制电视。无障碍权限仅用于输入光标与按键，以及在打字时读取当前输入框。</string>
+</resources>
