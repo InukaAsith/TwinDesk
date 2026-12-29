@@ -148,7 +148,7 @@ async function testMode(mode) {
     for (let i = 0; i < 100 && !(await read('!!UI.state')); i++) await delay(30);
     await as('computer'); await go('overview');
     await having({ camera: { on: true, viewing: true, sending: true, sources: [{ id: 'pc2', name: 'Other PC', os: 'win' }] }, stream: { ...state.stream, state: 'on' },
-      apps: { ...state.apps, open: 2 }, audio: { ...state.audio, mic: { sending: true, receiving: true } }, pads: { on: true, playing: 'pc2', devices: [{ id: 'pc2', name: 'Other PC' }] } });
+      apps: { ...state.apps, open: 2 }, audio: { ...state.audio, mic: { sending: true, receiving: true } }, pads: { on: true, playing: 'pc2', used: true, devices: [{ id: 'pc2', name: 'Other PC' }] } });
     assert.deepStrictEqual(await live(), ['webcam', 'camera', 'mic', 'receive', 'apps', 'pad']);
     const order = await read(`[...document.querySelectorAll('.page:not([hidden]) .hg-card')].map((f) => f.dataset.id)`);
     const first = order.findIndex((x) => !x.startsWith('live:'));

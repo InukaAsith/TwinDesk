@@ -284,12 +284,12 @@
     return row;
   };
 
-  // TwinDesk's own icon: three looks of it, each dark or light as this window is, or always one of them.
+  // TwinDesk's own icon: four looks of it, each dark or light as this window is, or always one of them.
   UI.logoRow = (onChange) => {
     let look = 'glass', tone = '';
     const pick = () => onChange(tone ? look + '-' + tone : look === 'glass' ? '' : look);
     const shade = UI.segmented([{ value: '', label: t('Automatic') }, { value: 'dark', label: t('Dark') }, { value: 'light', label: t('Light') }], (v) => { tone = v; pick(); });
-    const looks = UI.pictures([['glass', 'Liquid Glass'], ['flat', t('Flat')], ['classic', t('Classic')]]
+    const looks = UI.pictures([['glass', 'Liquid Glass'], ['flat', t('Flat')], ['first', '3.6.4'], ['classic', t('Classic')]]
       .map(([value, label]) => ({ value, label, image: UI.el('span', { class: 'logo-pic' }, [UI.el('i', { class: 'logo-' + value })]) })), (v) => { look = v; pick(); }, t('Logo'));
     const row = UI.row(t('Logo'), '', [shade.el, looks.el]);
     row.classList.add('logo-row');
@@ -555,7 +555,7 @@
       const tabs = host && host.querySelector('.sections.tabs');
       if (tabs) return void tabs.reveal(sec);
       const box = host && host.querySelector(`[data-sec="${sec}"]`);
-      if (box && !box.hidden) box.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      if (box && !box.hidden) box.scrollIntoView({ block: 'start' });
     }, 60);
   };
   // Before scrolling to something in a page: the section it's in is the one shown.
@@ -695,13 +695,18 @@
       const top = s.getBoundingClientRect().top;
       return head && getComputedStyle(head).position === 'sticky' ? Math.max(top, head.getBoundingClientRect().bottom) : top;
     };
+    let picked = null, pickedTop = 0; // the one clicked stays the marked one until the page is scrolled (a short one near the end can't reach the top)
     const links = cards.map((c) => {
       const title = c.querySelector('.card-title span');
       const name = title ? title.textContent : '';
       const b = UI.el('button', { class: 'sec-link' }, [secIcon(name), UI.el('span', { text: name })]);
       b.onclick = () => {
         const s = box();
-        if (s) s.scrollTo({ top: s.scrollTop + c.getBoundingClientRect().top - under(s) - 14, behavior: 'smooth' });
+        if (!s) return;
+        s.scrollTop += c.getBoundingClientRect().top - under(s) - 14; // there at once, no gliding
+        picked = c;
+        pickedTop = s.scrollTop;
+        spy();
       };
       list.append(b);
       // A card that's hidden (General's Portable in an installed app) has no link either, and gets it when shown.
@@ -718,6 +723,7 @@
       let at = 0;
       cards.forEach((c, i) => { if (!c.hidden && c.getBoundingClientRect().top <= top) at = i; });
       if (s.scrollTop + s.clientHeight >= s.scrollHeight - 2) at = cards.map((c) => !c.hidden).lastIndexOf(true); // the bottom: the last one shown, however short
+      if (picked && !picked.hidden && Math.abs(s.scrollTop - pickedTop) < 2) at = cards.indexOf(picked); else picked = null;
       links.forEach((b, i) => b.classList.toggle('active', i === at));
     };
     const later = () => { if (!queued && wrap.offsetParent) { queued = true; requestAnimationFrame(spy); } };

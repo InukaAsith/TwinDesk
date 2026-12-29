@@ -1113,7 +1113,7 @@
   "{h} h": "{h} ساعت",
   "{h} h {m} min": "{h} ساعت و {m} دقیقه",
   "{n} min": "{n} دقیقه",
-  "Theme, accent colour and language": "پوسته، رنگ تاکیدی و زبان",
+  "Theme and accent colour": "پوسته و رنگ تاکیدی",
   "What TwinDesk may use on this device": "مواردی که TwinDesk می‌تواند روی این دستگاه استفاده کند",
   "Zoom": "بزرگ‌نمایی",
   "Open permissions": "باز کردن مجوزها",

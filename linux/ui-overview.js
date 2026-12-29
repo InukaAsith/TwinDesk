@@ -83,7 +83,7 @@ UI.tab({
       try { await api.connectAddress(v); } finally { asking = ''; render(); }
     }, 'small primary');
     ipInput.onkeydown = (e) => { if (e.key === 'Enter') ipBtn.click(); };
-    const ipRow = UI.row(t('Connect by address'), '', [ipInput, ipBtn], { literal: true });
+    const ipRow = UI.row(t('Connect by address'), '', [el('span', { class: 'field-go' }, [ipInput, ipBtn])], { literal: true });
 
     // ---- found nearby (always visible) ----
     const discRow = UI.row(t('Can’t look for computers on this network.'), '', [UI.button(t('Fix firewall'), () => api.fixFirewall(), 'small')], { literal: true });

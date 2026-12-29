@@ -33,12 +33,16 @@ const backdrop = (v) => (v === 'solid' ? 'solid' : '');
 // settings.ui.tray: the tray icon, '' in colour or 'plain' (white, or black on a light taskbar).
 const tray = (v) => (v === 'plain' ? 'plain' : '');
 
-// settings.ui.logo: TwinDesk's own icon, '' Liquid Glass, 'flat' or 'classic' (before 3.7), dark or light as the window is; or
-// 'glass-dark', 'classic-light'…: always that.
-const LOGOS = ['flat', 'classic', ...['glass', 'flat', 'classic'].flatMap((l) => [l + '-dark', l + '-light'])];
+// settings.ui.logo: TwinDesk's own icon, '' Liquid Glass or 'flat' (without a box, but in the Dock), 'first' (3.6.4's first) or 'classic', dark or light as the window is; or
+// 'glass-dark', 'classic-light'…: always that, on its box.
+const LOGOS = ['flat', 'first', 'classic', ...['glass', 'flat', 'first', 'classic'].flatMap((l) => [l + '-dark', l + '-light'])];
 const logo = (v) => (LOGOS.includes(v) ? v : '');
 // The picture for the window, the taskbar or the Dock; '': the app's own.
-const logoFile = (assets, v) => (logo(v) ? require('path').join(assets, `logo-${v.replace('-dark', '')}.png`) : '');
+const logoFile = (assets, v) => {
+  if (!logo(v)) return '';
+  const bare = process.platform !== 'darwin' && /^(glass|flat)/.test(v); // its dark one is a file of its own: without either, no box
+  return require('path').join(assets, `logo-${bare ? v : v.replace(/-dark$/, '')}.png`);
+};
 
 // systemPreferences.getAccentColor(): "rrggbbaa" on macOS and Windows; missing or throwing elsewhere.
 function osAccent(systemPreferences) {

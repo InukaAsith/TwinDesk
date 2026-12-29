@@ -20,15 +20,17 @@ function runs(root, page, off, plug) {
   const file = path.join(root, page), html = fs.readFileSync(file, 'utf8');
   const base = path.join(path.dirname(file), (/<base href="([^"]+)"/.exec(html) || [])[1] || '.');
   const out = [], TdModules = { off, SCRIPTS, skipped: [], scriptOn: require('../modules.js').scriptOn };
-  for (const [, attrs] of html.matchAll(/<script ([^>]*)>/g)) {
+  const read = (page) => { for (const [, attrs] of page.matchAll(/<script ([^>]*)>/g)) {
     const at = (n) => (new RegExp(`(?:^| )${n}="([^"]*)"`).exec(attrs) || [])[1];
     if (!at('data-src')) { out.push(at('src')); continue; }
-    const document = { currentScript: { dataset: { src: at('data-src'), if: at('data-if'), joined: at('data-joined') } }, write: (h) => { for (const m of h.matchAll(/src="([^"]+)"/g)) out.push(m[1]); } };
+    const other = at('data-else') && at('data-else').replace(/&#(\d+);/g, (_, c) => String.fromCharCode(c));
+    const document = { currentScript: { dataset: { src: at('data-src'), if: at('data-if'), joined: at('data-joined'), else: other } }, write: (h) => { if (h === other) return read(h); for (const m of h.matchAll(/src="([^"]+)"/g)) out.push(m[1]); } };
     const c = { document, TdModules, URLSearchParams, location: { search: plug ? '?plug=1' : '' } };
     c.window = c;
     vm.runInNewContext(modload, c);
-  }
-  return { text: out.map((s) => lean(fs.readFileSync(path.join(base, s), 'utf8'))).join('\n;\n'), files: out.length, skipped: TdModules.skipped };
+  } };
+  read(html);
+  return { text: out.map((s) => lean(fs.readFileSync(path.join(base, s), 'utf8')).replace(/^'use strict';\n;\n/, '')).join('\n;\n'), files: out.length, skipped: TdModules.skipped };
 }
 
 try {
@@ -42,6 +44,8 @@ try {
       if (!off.length) assert(b.files < a.files / 2, `${page}: ${b.files} files of ${a.files}`);
     }
     assert(r.count > 80, page);
+    // It finds the language's file by its own address: joined, it would load the joined file again, without end.
+    assert(/<script src="[^"]*shared\/lang\/pick\.js"><\/script>/.test(fs.readFileSync(path.join(stage, page), 'utf8')) || !/lang\/pick\.js/.test(fs.readFileSync(path.join(ROOT, page), 'utf8')), `${page}: lang/pick.js must stay by itself`);
   }
   console.log('join-scripts: ok');
 } finally { fs.rmSync(stage, { recursive: true, force: true }); }

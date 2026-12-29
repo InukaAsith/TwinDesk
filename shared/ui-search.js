@@ -192,7 +192,7 @@
         const settings = e.row.closest && e.row.closest('.feed-settings');
         if (settings && settings.hidden && settings.open) settings.open();
         if (UI.reveal) UI.reveal(e.row); // General shows one section at a time
-        e.row.scrollIntoView({ block: 'center', behavior: 'smooth' });
+        e.row.scrollIntoView({ block: 'center' });
         e.row.classList.add('search-hit');
         setTimeout(() => e.row.classList.remove('search-hit'), 1600);
       }, 60);
