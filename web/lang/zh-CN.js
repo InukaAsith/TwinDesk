@@ -806,4 +806,5 @@ window.TwinDeskWeb = { lang: 'zh-CN', messages: {
   "{count} files": "{count} 个文件",
   "Remove {name}": "移除 {name}",
   "Choose files, then Send: they fly off this page and onto {name}’s screen.": "选择文件，然后点“发送”：它们会从此页面飞到 {name} 的屏幕上。",
+  "Unlock": "解锁"
 } };

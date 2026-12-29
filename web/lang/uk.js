@@ -806,4 +806,5 @@ window.TwinDeskWeb = { lang: 'uk', messages: {
   "{count} files": "Файлів: {count}",
   "Remove {name}": "Прибрати {name}",
   "Choose files, then Send: they fly off this page and onto {name}’s screen.": "Виберіть файли й натисніть «Надіслати»: вони полетять із цієї сторінки на екран {name}.",
+  "Unlock": "Розблокувати"
 } };
