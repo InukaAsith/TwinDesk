@@ -6,8 +6,10 @@
 //   {do: 'go'} (what's held is let go)   {do: 'off'}
 //   --check   exit 0: this compositor has layer-shell (GNOME's hasn't) and the library is here
 //   --parse   no screen: says what it made of each line (linux/test/flick-layer.js)
+// The screen under it bends as on the other systems (shared/flick-page.js) where a still of it can be had (still.h); else it's the light alone.
 // gtk-layer-shell is looked for when it runs, so the app needs it neither to build nor to start.
 // What comes was said by another device: every length has its limit, and a picture is a JPEG or nothing.
+#define _GNU_SOURCE
 #include "../src/helper.h"
 #include <dlfcn.h>
 #include <errno.h>
@@ -17,6 +19,7 @@
 #include <math.h>
 #include <string.h>
 #include <unistd.h>
+#include "still.h"
 
 #define SHOWN 3
 #define THUMB_MAX (64 * 1024) // base64, as shared/flick.js
@@ -30,6 +33,9 @@
 #define STRIP 90
 #define EDGE_DEEP 160 // the small one, of a drag that isn't a flick
 // Nothing here stays, as in shared/flick-window.js
+#define SHOT_S 0.16 // a still that takes longer isn't waited for
+#define LONG 1100.0 // the bent screen's longer side in its own pixels, as in shared/flick-page.js
+#define CELL 4 // it's worked out at every so many of them, and even between
 #define MAX_MS 6000
 #define HOLD_MS 10000
 #define LAST_MS 27000
@@ -224,6 +230,10 @@ static struct {
   double t0, since, last; // seconds; 0: not a frame yet
   double at, cx, cy, vx, vy, size, fade, grow, edge;
   cairo_rectangle_int_t was, lit; // where the files and the light were drawn
+  double asked, begins, R, ring; // the still: since when; the ring of glass: how far, how much
+  double short_, k; // the screen's shorter side; the bent one's pixels to the surface's
+  double bent_grow, bent_at; // what the bent screen was last made for
+  cairo_surface_t *bent; int bent_on;
   guint end, all;
 } S;
 
@@ -256,7 +266,8 @@ static void finish(int say) {
   if (S.end) g_source_remove(S.end);
   if (S.all) g_source_remove(S.all);
   if (S.w) gtk_widget_destroy(S.w);
-  drop_surface(&S.pile); drop_surface(&S.glow); drop_surface(&S.strip);
+  drop_surface(&S.pile); drop_surface(&S.glow); drop_surface(&S.strip); drop_surface(&S.bent);
+  shot_drop();
   ev_free(&S.e);
   int shown = S.w != NULL, id = S.e.id;
   memset(&S, 0, sizeof S);
@@ -300,6 +311,122 @@ static cairo_rectangle_int_t light_at(void) {
   return (cairo_rectangle_int_t){ (int)(S.e.side == LEFT ? 0 : S.e.side == RIGHT ? S.W - w : x - w / 2.0), (int)(S.e.side == TOP ? 0 : S.e.side == BOTTOM ? S.H - h : y - h / 2.0), w, h };
 }
 
+// ---- the screen, bent ----
+
+// The still is taken with the surface up and nothing on it yet: only then is it known which screen it's on. 1: not there yet.
+static int waits(double now) {
+  if (!Shot.man || S.e.edge || S.still) return 0;
+  if (!S.begins) S.begins = now;
+  if (!S.asked) {
+    GdkMonitor *m = gdk_display_get_monitor_at_window(gdk_display_get_default(), gtk_widget_get_window(S.w));
+    if (!m) return now - S.begins < SHOT_S;
+    GdkRectangle g;
+    gdk_monitor_get_geometry(m, &g);
+    int w = gtk_widget_get_allocated_width(S.w), h = gtk_widget_get_allocated_height(S.w);
+    S.asked = now;
+    S.short_ = MIN(g.width, g.height);
+    S.k = MIN(1, LONG / MAX(g.width, g.height));
+    shot_ask(m, S.e.side == RIGHT ? g.width - w : 0, S.e.side == BOTTOM ? g.height - h : 0, w, h, (int)(w * S.k), (int)(h * S.k));
+  }
+  if (Shot.frame && now - S.asked < SHOT_S) return 1;
+  shot_stop(); // too late: our own light would be on it
+  if (Shot.sharp && Shot.soft) S.bent = cairo_image_surface_create(CAIRO_FORMAT_ARGB32, Shot.tw, Shot.th);
+  return 0;
+}
+
+typedef struct { float x, y, soft, under, white; } Bend;
+
+static float ramp(float a, float b, float x) { float t = CLAMP((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); }
+
+// shared/flick-page.js's shader at one point: how far what's under it is moved and how much of it is blurred, and the light.
+static Bend bend_at(float x, float y, float px, float py, float g, float nx, float ny, float deep) {
+  Bend b = { 0, 0, 0, 0, 0 };
+  float qx = x - (px - nx * 0.035f), qy = y - (py - ny * 0.035f), r = sqrtf(qx * qx + qy * qy), R = (float)S.R, ring = (float)S.ring;
+  float u = (x - px) * nx + (y - py) * ny, s = (x - px) * -ny + (y - py) * nx;
+  float far = expf(-r * r / (0.10f * g * g)) * MIN(g * 1.4f, 1), blur = 0.020f * far;
+  b.x = (nx * 0.075f - ny * s * 0.35f) * far;
+  b.y = (ny * 0.075f + nx * s * 0.35f) * far;
+  if (ring > 0.002f) {
+    float wide = 0.085f + 0.055f * MIN(R, 1.6f), v = (r - R) / wide, lens = expf(-v * v * 1.6f), in = ramp(0.6f, -1.2f, v), pull = ring * v * lens * 0.17f / MAX(r, 1e-4f);
+    b.x += qx * pull;
+    b.y += qy * pull;
+    blur += ring * (0.0035f * lens + (in > 0 ? 0.009f * in * expf(-(R - r) * 4) : 0));
+    b.white = ring * (0.42f * expf(-v * v * 9) + 0.16f * lens + (in > 0 ? 0.30f * in * expf(-(R - r) * 2.8f) : 0));
+  }
+  float edge = ramp(0, 0.16f, deep - u); // it ends within the surface, not at its end
+  b.under = ramp(0.0012f, 0.0034f, sqrtf(b.x * b.x + b.y * b.y) + blur) * edge;
+  b.white = MIN(b.white, 1) * edge;
+  b.soft = MIN(blur / 0.014f, 1);
+  return b;
+}
+
+static int mirrored(int v, int n) { v = ABS(v); if (v >= n) v = 2 * n - 2 - v; return CLAMP(v, 0, n - 1); }
+
+// One colour (sh: its bits) of the still at (x, y) in 1/256 pixels, `soft` of 256 parts of it from the blurred one.
+static int colour(const uint32_t *a, const uint32_t *b, int row, int w, int h, int x, int y, int sh, int soft) {
+  int ix = x >> 8, iy = y >> 8, fx = x & 255, fy = y & 255, x0 = ix, x1 = ix + 1, y0 = iy, y1 = iy + 1;
+  if (ix < 0 || iy < 0 || x1 >= w || y1 >= h) { x0 = mirrored(x0, w); x1 = mirrored(x1, w); y0 = mirrored(y0, h); y1 = mirrored(y1, h); }
+  const uint32_t *p = a + y0 * row, *q = a + y1 * row;
+  int top = (int)(p[x0] >> sh & 255) * (256 - fx) + (int)(p[x1] >> sh & 255) * fx, low = (int)(q[x0] >> sh & 255) * (256 - fx) + (int)(q[x1] >> sh & 255) * fx;
+  int sharp = (top * (256 - fy) + low * fy) >> 16;
+  return (sharp * (256 - soft) + (int)(b[y0 * row + x0] >> sh & 255) * soft) >> 8;
+}
+
+static void bend(void) {
+  int w = Shot.tw, h = Shot.th, row = cairo_image_surface_get_stride(S.bent) / 4, from = cairo_image_surface_get_stride(Shot.sharp) / 4, cols = w / CELL + 2;
+  const uint32_t *sharp = (const uint32_t *)(const void *)cairo_image_surface_get_data(Shot.sharp), *soft = (const uint32_t *)(const void *)cairo_image_surface_get_data(Shot.soft);
+  uint32_t *out = (uint32_t *)(void *)cairo_image_surface_get_data(S.bent);
+  double hx, hy, unit_ = S.k * S.short_;
+  place(0, &hx, &hy);
+  float px = (float)(hx / S.short_), py = (float)(hy / S.short_), g = (float)MAX(S.grow, 0.001), deep = (float)((across() ? S.W : S.H) / S.short_), to = (float)(unit_ * 256);
+  Bend *grid = g_new(Bend, (size_t)cols * 2), *up = grid, *down = grid + cols;
+  cairo_surface_flush(S.bent);
+  for (int i = 0; i < cols; i++) down[i] = bend_at((float)(i * CELL / unit_), 0, px, py, g, (float)into_x(), (float)into_y(), deep);
+  for (int y = 0; y < h; y += CELL) {
+    Bend *was = up; up = down; down = was;
+    for (int i = 0; i < cols; i++) down[i] = bend_at((float)(i * CELL / unit_), (float)((y + CELL) / unit_), px, py, g, (float)into_x(), (float)into_y(), deep);
+    for (int i = 0; i * CELL < w; i++) {
+      const Bend *a = up + i, *b = up + i + 1, *c = down + i, *d = down + i + 1;
+      int left = i * CELL, wide = MIN(CELL, w - left), low = MIN(y + CELL, h);
+      if (a->under + b->under + c->under + d->under + a->white + b->white + c->white + d->white < 0.004f) {
+        for (int yy = y; yy < low; yy++) memset(out + yy * row + left, 0, (size_t)wide * 4);
+        continue;
+      }
+      for (int yy = y; yy < low; yy++) {
+        float v = (float)(yy - y) / CELL;
+#define AT(f) float f##0 = a->f + (c->f - a->f) * v, f##d = (b->f + (d->f - b->f) * v - f##0) / CELL
+        AT(x); AT(y); AT(soft); AT(under); AT(white);
+#undef AT
+        for (int xx = left; xx < left + wide; xx++) {
+          float j = (float)(xx - left), mx = (x0 + xd * j) * to, my = (y0 + yd * j) * to, white = white0 + whited * j, un = (under0 + underd * j) * (1 - white);
+          int bl = (int)((soft0 + softd * j) * 256), k = (int)(un * 256), wh = (int)(white * 255), X = xx * 256, Y = yy * 256;
+          // red, green and blue are bent a little less and more: the fringe of colour
+          int R = k ? colour(sharp, soft, from, w, h, X + (int)(mx * 0.88f), Y + (int)(my * 0.88f), 16, bl) : 0;
+          int G = k ? colour(sharp, soft, from, w, h, X + (int)mx, Y + (int)my, 8, bl) : 0;
+          int B = k ? colour(sharp, soft, from, w, h, X + (int)(mx * 1.12f), Y + (int)(my * 1.12f), 0, bl) : 0;
+          int A = MIN(255, (255 * k >> 8) + wh);
+          R = MIN(A, (R * k >> 8) + wh * 236 / 255); G = MIN(A, (G * k >> 8) + wh * 246 / 255); B = MIN(A, (B * k >> 8) + wh);
+          out[yy * row + xx] = (uint32_t)A << 24 | (uint32_t)R << 16 | (uint32_t)G << 8 | (uint32_t)B;
+        }
+      }
+    }
+  }
+  g_free(grid);
+  cairo_surface_mark_dirty(S.bent);
+}
+
+// Made again only when it would look different.
+static void bends(void) {
+  int on = S.grow > 0.02 || S.ring > 0.002;
+  if (on && S.ring <= 0.002 && S.bent_on == 1 && fabs(S.grow - S.bent_grow) < 0.004 && fabs(S.at - S.bent_at) < 0.0005) return;
+  if (!on && !S.bent_on) return;
+  if (on) bend();
+  S.bent_on = !on ? 0 : S.ring > 0.002 ? 2 : 1;
+  S.bent_grow = S.grow;
+  S.bent_at = S.at;
+  gtk_widget_queue_draw(S.w);
+}
+
 static void begun(double now) {
   double x, y, back = S.e.leaving ? (S.phase == GO ? -0.35 : 0) : 1.1; // it comes from over the edge
   S.t0 = S.since = S.last = now;
@@ -336,6 +463,10 @@ static int flick(double t, double dt) {
   else S.grow = toward(S.grow, t < 0.18 ? 1 : 0, t < 0.18 ? 16 : 5, dt);
   S.edge = toward(S.edge, held || (!off && t < 0.18) ? 1 : 0, held ? 4 : 7, dt);
 
+  double ran = t - 0.19;
+  S.ring = 0;
+  if (S.bent && S.phase == GO && ran > 0) { S.R = 0.20 + 1.5 * ran + 1.9 * ran * ran; S.ring = (in ? 1 : 0.75) * smooth(ran / 0.07) * (1 - smooth((ran - 0.38) / 0.4)); }
+
   double ox, oy, dx = into_x(), dy = into_y(), w = 17, z = 0.86, size = 1, fade = 1;
   place(SIZE * 0.62, &ox, &oy);
   double x = ox, y = oy, land = MIN(520, (across() ? S.W : S.H) - SIZE * 0.75);
@@ -357,11 +488,12 @@ static gboolean frame(GtkWidget *w, GdkFrameClock *clock, gpointer none) {
   (void)none;
   double now = gdk_frame_clock_get_frame_time(clock) / 1e6;
   if (gtk_widget_get_allocated_width(w) < 2 || gtk_widget_get_allocated_height(w) < 2) return G_SOURCE_CONTINUE;
-  if (!S.t0) begun(now);
+  if (!S.t0) { if (waits(now)) return G_SOURCE_CONTINUE; begun(now); }
   double dt = CLAMP(now - S.last, 0, 0.05), grow = S.grow, edge = S.edge;
   S.last = now;
   S.at = toward(S.at, S.e.at, 18, dt); // the hand comes over the network in steps
   if (S.e.edge ? small(now - S.since) : flick(now - S.since, dt)) { ends_in(0); return G_SOURCE_REMOVE; } // not from in here: it's GTK's own list of these
+  if (S.bent) bends();
   if (fabs(grow - S.grow) > 0.0005 || S.lit.x != light_at().x || S.lit.y != light_at().y) redraw(&S.lit, light_at());
   if (S.strip && fabs(edge - S.edge) > 0.0005) {
     int sw = cairo_image_surface_get_width(S.strip), sh = cairo_image_surface_get_height(S.strip);
@@ -378,6 +510,14 @@ static gboolean draw(GtkWidget *w, cairo_t *c, gpointer none) {
   cairo_paint(c);
   cairo_set_operator(c, CAIRO_OPERATOR_OVER);
   if (!S.glow) return TRUE;
+  if (S.bent_on) {
+    cairo_save(c);
+    cairo_scale(c, (double)S.W / Shot.tw, (double)S.H / Shot.th);
+    cairo_set_source_surface(c, S.bent, 0, 0);
+    cairo_pattern_set_filter(cairo_get_source(c), CAIRO_FILTER_BILINEAR);
+    cairo_paint(c);
+    cairo_restore(c);
+  }
   if (S.strip && S.edge > 0.002) {
     cairo_set_source_surface(c, S.strip, S.e.side == RIGHT ? S.W - cairo_image_surface_get_width(S.strip) : 0, S.e.side == BOTTOM ? S.H - cairo_image_surface_get_height(S.strip) : 0);
     cairo_paint_with_alpha(c, S.edge);
@@ -504,6 +644,7 @@ int main(int argc, char **argv) {
   gdk_set_allowed_backends("wayland"); // the app may run its own windows on X11
   if (!gtk_init_check(NULL, NULL) || !layer_load()) return 1;
   if (argc > 1 && !strcmp(argv[1], "--check")) return 0;
+  shot_look();
   fcntl(0, F_SETFL, fcntl(0, F_GETFL) | O_NONBLOCK);
   g_unix_fd_add(0, G_IO_IN | G_IO_HUP | G_IO_ERR, readable, NULL);
   gtk_main();

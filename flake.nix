@@ -122,7 +122,7 @@
 
               # Flick's animation on Wayland (linux/flick-layer.js); it opens gtk-layer-shell by name, so where that is goes in
               $CC -O2 -Wall -Wextra -std=gnu11 linux-helper/flick/flick.c linux-helper/src/json.c \
-                -o linux-helper/bin/twindesk-flick $(pkg-config --cflags --libs gtk+-3.0) -lm -ldl \
+                -o linux-helper/bin/twindesk-flick $(pkg-config --cflags --libs gtk+-wayland-3.0 wayland-client) -lm -ldl \
                 '-DLAYER_LIB="${pkgs.gtk-layer-shell}/lib/libgtk-layer-shell.so.0"'
 
               runHook postBuild
