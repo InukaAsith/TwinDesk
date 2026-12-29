@@ -195,6 +195,11 @@ const writes = (h) => h.sent.filter((s) => s.cmd === 'ancsWrite');
   assert.deepStrictEqual(sent, ['next']);
   const other = { on: true, why: '', now: { title: 'Other' } };
   assert.strictEqual(mgr.phoneMedia(other), other);
+  // Hybrid with the app's own media controls off (the default), or with nothing from them: this, and its buttons
+  for (const v of [null, { on: false, why: '', now: null }, { on: true, why: 'listener', now: null }]) {
+    const m = mgr.phoneMedia(v);
+    assert.deepStrictEqual([m.now.title, m.ancs, mgr.mediaButton(v, 'toggle')], ['Song', true, true]);
+  }
 }
 { // Disconnect keeps the iPhone and what's on, Connect or a mode picked links again; Unlink forgets it
   const { merge } = require('../ancsmanager.js');
