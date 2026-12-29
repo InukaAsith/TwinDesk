@@ -7,7 +7,7 @@ on:
 permissions:
   contents: read
   actions: read
-env: { GH_TOKEN: '${{ github.token }}', WIN: '52467420242', LIN: '52467422644', MAC: '52467425065' }
+env: { GH_TOKEN: '${{ github.token }}', WIN: '52506597208', LIN: '52506594604', MAC: '52506591623' }
 jobs:
   windows:
     runs-on: windows-latest
@@ -19,8 +19,8 @@ jobs:
       - name: Install
         shell: pwsh
         run: |
-          gh run download $env:WIN -n twindesk-windows-x64 -D dl; Get-ChildItem dl -Recurse | % { "$($_.Name) $($_.Length)" }
-          $s = (Get-ChildItem dl -Recurse -Filter 'TwinDesk-Setup-*.exe' | select -First 1).FullName
+          gh run download $env:WIN -n twindesk-windows-unsigned -D dl; Get-ChildItem dl -Recurse | % { "$($_.Name) $($_.Length)" }
+          $s = (Get-ChildItem dl -Recurse -Filter 'TwinDesk-Setup-*.exe' | ? Name -notmatch 'arm64' | select -First 1).FullName
           $t = Get-Date; $p = Start-Process $s '/S' -PassThru; if (-not $p.WaitForExit(240000)) { 'RESULT installer still going' }
           "RESULT installed in $([int]((Get-Date) - $t).TotalSeconds) s, exit $($p.ExitCode)"
           Get-Process TwinDesk -ErrorAction SilentlyContinue | Stop-Process -Force
