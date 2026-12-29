@@ -229,11 +229,11 @@
   let goAfter = null; // { id, kind, timer }: open the sections once the new selection reached this window
 
   function pick(t) {
-    if (t.cable) return api.iosScreen(t.cable); // its screen through a USB cable of the mesh
-    if (t.action === 'connect') {
+    if (t.action === 'connect') { // as its line says, also with its screen on a cable (a right-click opens that)
       connectWant = { id: t.id, until: Date.now() + 60000 };
       return api.connectPhone(t.id);
     }
+    if (t.cable) return api.iosScreen(t.cable); // its screen through a USB cable of the mesh
     if (t.action !== 'select') return;
     const go = () => {
       if (goAfter) clearTimeout(goAfter.timer);
@@ -325,7 +325,7 @@
         setTimeout(() => pick(want), 0); // after this render: pick selects it and opens its sections
       }
     }
-    const key = JSON.stringify([tiles.map((tile) => [tile.id, tile.kind, tile.name, tile.os, tile.state, tile.selected, tile.action, tile.via, tile.forget]), ph.held, ph.activeId, (ph.phones || []).map((x) => [x.id, x.colors]), colors, UI.phoneWall ? UI.phoneWall.length : 0, current && current.def.id, foldOpen]);
+    const key = JSON.stringify([tiles.map((tile) => [tile.id, tile.kind, tile.name, tile.os, tile.state, tile.selected, tile.action, tile.via, tile.forget, tile.cable]), ph.held, ph.activeId, (ph.phones || []).map((x) => [x.id, x.colors]), colors, UI.phoneWall ? UI.phoneWall.length : 0, current && current.def.id, foldOpen]);
     if (key === phonesKey) {
       const subs = new Map(tiles.map((tile) => [tile.id, tile.sub]));
       for (const b of $('phones').children) {
@@ -362,6 +362,7 @@
       b.dataset.selected = tile.selected ? '1' : '';
       if (tile.action === 'none' && !tile.cable) b.setAttribute('aria-disabled', 'true');
       b.onclick = () => pick(tile);
+      if (tile.cable && tile.action === 'connect') b.oncontextmenu = (e) => { e.preventDefault(); api.iosScreen(tile.cable); }; // its screen, without connecting
       if (tile.forget && tile.forget.length) { // paired but offline: forget it (right-click, or the x on hover); a stale twin goes too
         const forget = () => { for (const id of tile.forget) Promise.resolve(api.forgetPeer(id)).catch(() => {}); };
         b.appendChild(el('span', { class: 'tile-x', role: 'button', title: t('Forget {name}', { name: tile.name }), text: '×', onclick: (e) => { e.stopPropagation(); forget(); } }));
