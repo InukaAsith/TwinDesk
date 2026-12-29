@@ -221,3 +221,56 @@ class Sound(private val tv: Tv) {
         return true
     }
 }
+
+// The computer's camera here (cam.* WebRTC, shared/camshare.js): camera.html in a WebView answers its offer.
+class Camera(private val tv: Tv) {
+    @Volatile var peerShares = false; private set
+    @Volatile var viewing = false; private set
+    private var host: WebHost? = null
+
+    fun attach(h: WebHost) {
+        host = h
+        viewing = true
+        h.post(msg("cam.opts", "name" to (tv.link.host?.name ?: "the computer")))
+        h.post(msg("cam.state", "status" to "starting"))
+        if (tv.link.connected) tv.send(msg("cam.open"))
+        tv.changed()
+    }
+
+    fun detach(h: WebHost) {
+        if (host !== h) return
+        host = null
+        viewing = false
+        if (tv.link.connected) tv.send(msg("cam.close"))
+        tv.changed()
+    }
+
+    fun retry() {
+        val h = host ?: return
+        h.post(msg("cam.state", "status" to "starting"))
+        if (tv.link.connected) tv.send(msg("cam.open"))
+    }
+
+    fun rotate() { host?.post(msg("cam.rotate")) }
+    fun mirror() { host?.post(msg("cam.mirror")) }
+
+    fun onClosed() {
+        peerShares = false
+        host?.post(msg("cam.state", "status" to "ended"))
+        tv.changed()
+    }
+
+    fun onMessage(t: String, m: JSONObject): Boolean {
+        when (t) {
+            "cam.policy" -> {
+                peerShares = m.optBoolean("share")
+                if (!peerShares) host?.post(msg("cam.state", "status" to "refused"))
+                tv.changed()
+            }
+            "cam.offer", "cam.state", "cam.close" -> host?.post(m)
+            "cam.ice" -> if (m.optString("from") == "send") host?.post(m)
+            else -> return false
+        }
+        return true
+    }
+}

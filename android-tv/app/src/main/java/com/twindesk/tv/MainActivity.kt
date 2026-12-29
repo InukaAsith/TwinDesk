@@ -47,9 +47,9 @@ class MainActivity : Activity() {
     private val dp get() = resources.displayMetrics.density
     private val appName by lazy { applicationInfo.loadLabel(packageManager).toString() }
 
-    private val tabs = listOf("overview" to "Overview", "connection" to "Connection", "screen" to "Screen", "sound" to "Sound", "files" to "Files",
+    private val tabs = listOf("overview" to "Overview", "connection" to "Connection", "screen" to "Screen", "camera" to "Camera", "sound" to "Sound", "files" to "Files",
         "controls" to "Controls", "general" to "General", "input" to "Input test", "about" to "About")
-    private val icons = mapOf("overview" to R.drawable.glass_overview, "connection" to R.drawable.glass_link, "screen" to R.drawable.glass_display, "sound" to R.drawable.glass_audio,
+    private val icons = mapOf("overview" to R.drawable.glass_overview, "connection" to R.drawable.glass_link, "screen" to R.drawable.glass_display, "camera" to R.drawable.glass_display, "sound" to R.drawable.glass_audio,
         "files" to R.drawable.glass_files, "controls" to R.drawable.glass_gamepad, "general" to R.drawable.glass_general,
         "input" to R.drawable.glass_cursor, "about" to R.drawable.glass_about) // coloured, as in the other apps
     private lateinit var dot: View
@@ -211,6 +211,7 @@ class MainActivity : Activity() {
     }
 
     private fun showScreen() = startActivity(Intent(this, ViewerActivity::class.java))
+    private fun showCamera() = startActivity(Intent(this, CameraActivity::class.java))
 
     // ---- what's shown ----
 
@@ -246,7 +247,7 @@ class MainActivity : Activity() {
         val key = listOf(pageKey, link.state, p?.phase, p?.code, p?.error, h?.id, h?.name, tv.files.line, tv.files.recent.joinToString(), InputService.running != null, tv.inputAsked,
             s.sound, s.volume, s.mode, s.value("res", "1080"), s.value("pace", "fast"), s.autoConnect, s.connectAfterBoot, s.autoShow, s.hoverOutline,
             s.focusFollowsPointer, s.wheelSpeed, s.reverseWheel, s.wheelSideways, s.outlineColor, s.outlineWidth, (1..8).map { s.shortcut(it) }, tv.networkLabel, tv.pcInputLabel,
-            storageOk(), tv.screen.sharing, tv.screen.modes, tv.screen.mode,
+            storageOk(), tv.screen.sharing, tv.screen.modes, tv.screen.mode, tv.camera.peerShares,
             tv.discovery.list().joinToString { it.id + it.name + it.invited }, s.hosts().joinToString { it.id + it.name },
             ph.connected, ph.name, pp?.name, pp?.code, pp?.allowed, ph.paired().joinToString()).joinToString("|")
         if (key == drawn) { updateInputStatus(); return }
@@ -270,6 +271,7 @@ class MainActivity : Activity() {
                 pp != null -> phonePairing(pp)
                 tab == "connection" -> connection()
                 tab == "screen" -> screen()
+                tab == "camera" -> camera()
                 tab == "sound" -> sound()
                 tab == "files" -> files()
                 tab == "controls" -> controls()
@@ -309,6 +311,23 @@ class MainActivity : Activity() {
         text("Connect to a computer to $what.", 18f)
         row(button("Go to Connection", "goconn") { rail.getValue("connection").requestFocus() })
         return true
+    }
+
+    private fun camera() {
+        if (needsComputer("view its camera")) return
+        val name = tv.link.host?.name ?: "the computer"
+        if (!tv.webViewOk) {
+            text("Android System WebView (${tv.webView}) is too old to show the camera. Update it to version 72 or later.", 18f)
+            row(button("Update WebView", "cam:webview") { openWebViewStore() })
+            return
+        }
+        if (tv.camera.peerShares) {
+            text("$name is sharing its camera.", 18f)
+        } else {
+            text("$name is not sharing its camera yet. On $name, open Camera and turn on “Let this TV see this camera”.", 18f)
+        }
+        row(button("View camera", "cam:view") { showCamera() })
+        text("While viewing, press OK on the remote to rotate, mirror, retry, or close.", 15f)
     }
 
     private fun overview() {
