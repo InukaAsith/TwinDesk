@@ -74,7 +74,7 @@
         flush();
         const kind = m[2] ? 'ol' : 'ul';
         if (list && list !== kind) end();
-        if (!list) { list = kind; out.push(`<${kind} class="updater-list">`); }
+        if (!list) { list = kind; const start = kind === 'ol' && Number(m[2]) !== 1 ? ` start="${Number(m[2])}"` : ''; out.push(`<${kind} class="updater-list"${start}>`); }
         text = { open: m[1].length >= 2 ? '<li class="sub">' : '<li>', close: '</li>', words: m[3] };
       } else if (text) text.words += ' ' + line; // the sentence goes on
       else text = list ? { open: '<li class="on">', close: '</li>', words: line } : { open: '<p class="updater-p">', close: '</p>', words: line };
