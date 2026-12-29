@@ -171,6 +171,7 @@ private enum class Tab(val title: String, val icon: ImageVector, val colors: Lis
     Activity("Activity", Ico.activity, grad(0xFFBF5AF2, 0xFF5E5CE6), "Share"), // clipboard, notifications, files, newest first (ActivityPage.kt); a module
     Sound("Sound", Ico.audio, grad(0xFFFF6482, 0xFFFF2D55), "More"),
     Media("Media", Ico.media, grad(0xFFFF6482, 0xFFBF5AF2), "More"),
+    Library("Library", Ico.media, grad(0xFFFF6482, 0xFFE0457B), "More"), // the computers' music and videos (LibraryPage.kt)
     Camera("Camera", Ico.camera, grad(0xFFBF5AF2, 0xFF8944AB), "More"),
     General("General", Ico.general, grad(0xFFAEAEB2, 0xFF636366), "bottom"),
     About("About", Ico.about, grad(0xFF64D2FF, 0xFF0A84FF), "bottom"),
@@ -257,6 +258,7 @@ private fun isOnPc(core: Core, t: Tab): Boolean = when (t) {
     Tab.Notifications -> core.sync.get("notifs", "in") || core.sync.get("notifs", "out")
     Tab.Sound -> core.sync.get("audio", "in") || core.sync.get("audio", "out")
     Tab.Media -> core.pcMedia.now?.playing == true
+    Tab.Library -> core.library.player?.playing == true
     Tab.Camera -> core.adb.camera.on
     Tab.Rezume -> core.rezume.on
     Tab.Drop -> core.drop.on
@@ -422,7 +424,7 @@ fun App(core: Core, resumed: Int) {
                 // Line icons; the open page's is a pill in the accent with its name.
                 // The bar floats off the edges, rounded (the tablet keeps the sidebar). Search is the
                 // round button at the right (Search.kt). Holding the bar opens Arrange.
-                PhoneBottomChrome(buildList {
+                if (more || tab != Tab.Library || !keyboardUp()) PhoneBottomChrome(buildList {
                     for (n in BOTTOM) add(BottomDest(
                         if (n.tab == Tab.Connection) tr("Connect") else n.title,
                         n.icon, !more && n.tab == tab, n.tab != null && isOn(core, n.tab),
@@ -583,6 +585,11 @@ private fun Page(core: Core, v: Int, resumed: Int, tab: Tab, modifier: Modifier)
         Column(modifier.fillMaxHeight().padding(horizontal = 24.dp, vertical = 20.dp)) { Column(Modifier.widthIn(max = 820.dp).weight(1f).align(Alignment.CenterHorizontally)) { DropPage(core, v) } }
         return
     }
+    // The library: its list scrolls by itself, with what plays under it.
+    if (tab == Tab.Library && !peerMode(core)) {
+        Column(modifier.fillMaxHeight().padding(horizontal = if (LocalConfiguration.current.screenWidthDp >= 600) 24.dp else 16.dp, vertical = 14.dp)) { Column(Modifier.widthIn(max = 820.dp).weight(1f).align(Alignment.CenterHorizontally)) { LibraryPage(core, v) } }
+        return
+    }
     // Flick: its list is the height of the screen.
     if (tab == Tab.Flick) {
         var intro by remember { mutableStateOf(Flick.linked(core) && core.store.prefsString("flick.tour", "").isEmpty()) }
@@ -618,6 +625,7 @@ private fun Page(core: Core, v: Int, resumed: Int, tab: Tab, modifier: Modifier)
                 Tab.Activity -> ActivityPage(core, v)
                 Tab.Sound -> SoundPage(core, v)
                 Tab.Media -> MediaPage(core, v)
+                Tab.Library -> Unit // above
                 Tab.Camera -> CameraPage(core, v)
                 Tab.General -> GeneralPage(core, v + resumed)
                 Tab.About -> AboutPage(core, v)

@@ -969,6 +969,7 @@ private fun kinds() = listOf(
         "Photos" to tr("Photos and videos on the computer"),
         "Sound" to tr("Play audio from one device on the other."),
         "Media" to tr("Now playing and volume"),
+        "Library" to tr("The music and videos of all your computers."),
         "Camera" to tr("Webcam for the computer"),
     )),
     Kind("phone", tr("Android"), Ico.phone, listOf(

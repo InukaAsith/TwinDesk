@@ -87,12 +87,15 @@ class PcMedia(core: Core) : Feature(core) {
         }
     }
 
+    // The library's own controls came or went (Library.kt): one of the two is shown.
+    fun again() { main.post { show() } }
+
     // ---- the media notification ----
 
     private fun show() {
         val n = now
         val nm = Notify.nm(core.ctx)
-        if (n == null || !notifOn || !core.link.connected) {
+        if (n == null || !notifOn || !core.link.connected || core.library.covers(n.title)) {
             runCatching { nm.cancel(ID) }
             session?.run { isActive = false; release() }
             session = null

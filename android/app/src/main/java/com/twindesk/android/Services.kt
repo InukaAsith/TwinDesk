@@ -123,6 +123,7 @@ class ActionReceiver : BroadcastReceiver() {
             RING_STOP -> core.dev.stopRing()
             REZUME_DISMISS -> core.rezume.dismiss() // ReZume's notification: Dismiss
             PC_MEDIA -> core.pcMedia.control(arg.ifEmpty { "toggle" }) // the computer's media notification, or Play/Pause on ours
+            LIBRARY -> core.library.button(arg) // the library's notification
             RING_PC -> core.dev.ask("ring")
             FILES_CANCEL -> core.files.cancel(arg) // a transfer's notification: Cancel
             FILES_PAUSE -> core.files.pause(arg) // … Pause (Send files): the rest waits on the Files page
@@ -150,6 +151,7 @@ class ActionReceiver : BroadcastReceiver() {
         const val RING_STOP = "com.twindesk.android.RING_STOP"
         const val REZUME_DISMISS = "com.twindesk.android.REZUME_DISMISS"
         const val PC_MEDIA = "com.twindesk.android.PC_MEDIA"
+        const val LIBRARY = "com.twindesk.android.LIBRARY"
         const val RING_PC = "com.twindesk.android.RING_PC"
         const val LOCK_PC = "com.twindesk.android.LOCK_PC"
         const val PLUGIN_ALLOW = "com.twindesk.android.PLUGIN_ALLOW"

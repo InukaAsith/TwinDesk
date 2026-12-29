@@ -11,6 +11,9 @@ Everyone who sent code, reported a problem or tested is thanked under their vers
 
 ## Unreleased
 
+- **Android and iPhone: a Library page** for the Media Library plugin: the music and videos of all your computers on the phone. Search it, play
+  it on any computer or on the phone, move what plays from one to another, and keep songs and videos on the phone for when it isn't connected.
+
 ## Released
 
 ## 3.6.5

@@ -234,7 +234,7 @@ class PhoneDrive(core: Core) : Feature(core) {
         chargeOnly && !charging() -> "charge"
         else -> ""
     }
-    private fun onWifi(): Boolean {
+    fun onWifi(): Boolean {
         if (core.link.wired) return true
         if (Proto.GROUP_NETS.any { core.link.endpoint()?.first?.startsWith(it) == true }) return true // Wi-Fi Direct or a hotspot between the two
         val cm = core.ctx.getSystemService(ConnectivityManager::class.java) ?: return false

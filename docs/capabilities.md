@@ -156,6 +156,7 @@ Richer notifications and messages (3.2.1). Each is a field an older app ignores:
 | `media.index` (ask and answer) | `{album, before, n, videos}` / `{items: [{key, id, name, at, size, video}], more, next}` | One album's items, light; `key` stays the same across sessions | not sent: the phone didn't say `media.backup` |
 | `media.has` (ask and answer) | `keys` | Which backed-up items are still in the library (Remove here what's removed on the phone) | nothing is removed here |
 | `media.backup` | `{id, batch}`; answer `{batch, ok: false, gone}` when it can't be read | One file as `file.offer` drop `backup` of that batch: accepted only for a batch the computer asked for, into the album's folder, without a window, Recent or notifications | not sent |
+| `plugin.hi` (both ways) | `pl: {"mesh-library": version}` | The phone's Library page: the computer has the Media Library plugin on (2.1.0 or newer), the phone asks it with `plugin {p, op: "page", d, q}` and hears `plugin {p, op: "players", d}` | the page says to turn the plugin on, or to update it; what was downloaded still plays |
 
 A phone that sends no `caps` is older. For phone to phone, an older Android phone is taken to have
 all of them, and an older iPhone has no `messages`, `fs` or `sound`.

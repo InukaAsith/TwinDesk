@@ -81,6 +81,7 @@ dependencies {
     implementation("androidx.activity:activity-compose:1.13.0")
     implementation("androidx.window:window:1.5.0") // the hinge of a phone that folds (Fold.kt)
     implementation("com.squareup.okhttp3:okhttp:5.5.0")
+    implementation("androidx.media3:media3-exoplayer:1.11.2") // the library's videos (LibraryFilm.kt)
     // Shizuku (General › Permissions › Without a computer), full build only: its small client API; the app itself is the person's own install.
     "fullImplementation"("dev.rikka.shizuku:api:13.1.5")
     "fullImplementation"("dev.rikka.shizuku:provider:13.1.5")
