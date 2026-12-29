@@ -282,6 +282,7 @@ function pushState() {
     state.ui = settings.ui;
     state.look = Look.view(settings.ui, systemPreferences); // General › Appearance
     state.app = settings.app;
+    state.ports = require('../shared/ports.js').now(); // the ones this run uses (General › Advanced)
     if (kvm) state.input = kvm.view;
     // General › Advanced › Engines in use (shared/engines.js), while connected.
     state.engines = peer ? Engines.snapshot({
@@ -764,7 +765,8 @@ app.whenReady().then(() => {
   // Dock app bundles nothing keeps any more (#389): a while after start, off the start path.
   setTimeout(() => { try { require('./dockstub').sweep().catch(() => {}); } catch {} }, 20000);
   modulesAtStart = Mods.normalize(settings.modules).off; // fixed for this run: the window's scripts are
-  require('../shared/inputlane.js').setLaneProtocol(settings.app.inputProtocol); // General › Advanced, before any lane binds
+  require('../shared/ports.js').use(settings.app); // General › Advanced: the TCP and UDP ports, before anything listens
+  require('../shared/inputlane.js').setLaneProtocol(require('../shared/ports.js').one() ? 'tcp' : settings.app.inputProtocol); // General › Advanced, before any lane binds
   if (settings.app.hideFromShares === true) require('../shared/hideshare.js').apply(require('electron'), true); // General › Privacy, before the first window
   // Quiet links (#143): an idle session stops pinging every second; General › Advanced › Keep pinging.
   require('../shared/quiet.js').use(() => !!(settings && settings.app && settings.app.keepPinging === true));
@@ -778,7 +780,7 @@ app.whenReady().then(() => {
   server.on('listening', () => console.log(`[server] listening on 0.0.0.0:${server.port}`));
   applyRelay();
   server.on('listenError', (err) => {
-    state.serverError = `Cannot listen on port ${P.PORT}: ${err.code || err.message}`;
+    state.serverError = `Cannot listen on port ${server.port}: ${err.code || err.message}`;
     console.error(`[server] ${state.serverError}`);
     pushState();
   });
@@ -1038,7 +1040,7 @@ app.whenReady().then(() => {
     const { IosNet } = require('../shared/iosnet.js');
     svc.iosNet = new IosNet({
       getId: () => id.macId, getName: () => id.macName,
-      allowed: (port) => port === P.PORT || port === svc.wired.turnPort || (!!server.fx2Port && port === server.fx2Port()),
+      allowed: (port) => port === server.port || port === svc.wired.turnPort || (!!server.fx2Port && port === server.fx2Port()),
     });
     svc.iosNet.on('change', () => { if (svc.iosNet.view.devices.some((d) => d.app)) svc.wired.relay(); pushState(); });
   }

@@ -4809,4 +4809,12 @@
   "Working…": "Working…",
   "Works without a microphone: answer here and talk on the phone": "Works without a microphone: answer here and talk on the phone",
   "You": "You",
+  "TCP port": "Porta TCP",
+  "UDP port": "Porta UDP",
+  "Where other devices connect to this computer. Empty: {port}. Needs a restart": "Por onde outros dispositivos se conectam a este computador. Vazio: {port}. Requer reinício",
+  "For finding devices, beside the standard one. Empty: {port}. Needs a restart": "Para encontrar dispositivos, além da padrão. Vazio: {port}. Requer reinício",
+  "Everything through one port": "Tudo por uma única porta",
+  "Screens, sound, files, mouse and keyboard all use the TCP port, for networks that open only one. Turn it on on the computer the others connect to. A little slower. Needs a restart": "Telas, som, arquivos, mouse e teclado usam a porta TCP, para redes que abrem só uma. Ative no computador ao qual os outros se conectam. Um pouco mais lento. Requer reinício",
+  "Use 80, 443 or a number from 1024 to 65535": "Use 80, 443 ou um número de 1024 a 65535",
+  "TwinDesk uses port {port} for something else. Use another one": "O TwinDesk usa a porta {port} para outra coisa. Use outra",
 });

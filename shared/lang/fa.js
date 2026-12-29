@@ -5230,4 +5230,12 @@
   "With Answer and Decline": "With Answer and Decline",
   "Without the TwinDesk app": "Without the TwinDesk app",
   "Works without a microphone: answer here and talk on the phone": "Works without a microphone: answer here and talk on the phone",
+  "TCP port": "درگاه TCP",
+  "UDP port": "درگاه UDP",
+  "Where other devices connect to this computer. Empty: {port}. Needs a restart": "جایی که دستگاه‌های دیگر به این رایانه وصل می‌شوند. خالی: {port}. نیاز به راه‌اندازی دوباره دارد",
+  "For finding devices, beside the standard one. Empty: {port}. Needs a restart": "برای پیدا کردن دستگاه‌ها، در کنار درگاه استاندارد. خالی: {port}. نیاز به راه‌اندازی دوباره دارد",
+  "Everything through one port": "همه‌چیز از یک درگاه",
+  "Screens, sound, files, mouse and keyboard all use the TCP port, for networks that open only one. Turn it on on the computer the others connect to. A little slower. Needs a restart": "صفحه‌ها، صدا، فایل‌ها، ماوس و صفحه‌کلید همه از درگاه TCP استفاده می‌کنند؛ برای شبکه‌هایی که فقط یکی را باز می‌کنند. روی رایانه‌ای روشن کنید که بقیه به آن وصل می‌شوند. کمی کندتر است. نیاز به راه‌اندازی دوباره دارد",
+  "Use 80, 443 or a number from 1024 to 65535": "از 80، 443 یا عددی بین 1024 تا 65535 استفاده کنید",
+  "TwinDesk uses port {port} for something else. Use another one": "TwinDesk از درگاه {port} برای کار دیگری استفاده می‌کند. درگاه دیگری انتخاب کنید",
 });

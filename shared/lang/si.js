@@ -4796,4 +4796,12 @@
   "Works without a microphone: answer here and talk on the phone": "Works without a microphone: answer here and talk on the phone",
   "You": "You",
   "Your own relay": "Your own relay",
+  "TCP port": "TCP තොට",
+  "UDP port": "UDP තොට",
+  "Where other devices connect to this computer. Empty: {port}. Needs a restart": "අනෙක් උපාංග මෙම පරිගණකයට සම්බන්ධ වන තැන. හිස්: {port}. නැවත ආරම්භ කළ යුතුය",
+  "For finding devices, beside the standard one. Empty: {port}. Needs a restart": "උපාංග සොයා ගැනීමට, සම්මත තොටට අමතරව. හිස්: {port}. නැවත ආරම්භ කළ යුතුය",
+  "Everything through one port": "සියල්ල එක තොටකින්",
+  "Screens, sound, files, mouse and keyboard all use the TCP port, for networks that open only one. Turn it on on the computer the others connect to. A little slower. Needs a restart": "තිර, ශබ්දය, ගොනු, මූසිකය සහ යතුරුපුවරුව සියල්ල TCP තොට භාවිත කරයි; එක තොටක් පමණක් විවෘත කරන ජාල සඳහා. අනෙක් ඒවා සම්බන්ධ වන පරිගණකයේ මෙය සක්‍රිය කරන්න. තරමක් මන්දගාමී වේ. නැවත ආරම්භ කළ යුතුය",
+  "Use 80, 443 or a number from 1024 to 65535": "80, 443 හෝ 1024 සිට 65535 දක්වා අංකයක් භාවිත කරන්න",
+  "TwinDesk uses port {port} for something else. Use another one": "TwinDesk {port} තොට වෙනත් දෙයකට භාවිත කරයි. වෙනත් එකක් භාවිත කරන්න",
 });

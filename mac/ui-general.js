@@ -107,6 +107,7 @@ UI.tab({
     let notifyCmd = '';
     const notifyRow = UI.row(t('Task alerts'), '', [UI.button(t('Copy'), () => notifyCmd && api.copyText(notifyCmd), 'small')], { literalHint: true });
     notifyRow.hidden = true;
+    const ports = UI.portRows(); // TCP port, UDP port, Everything through one port (shared/ui-engines.js)
     const engines = UI.enginesRows(); // Engines in use, while connected (shared/ui-engines.js)
     const modules = UI.modulesCard ? UI.modulesCard() : { card: null, update() {} }; // General › Plugins & Modules (shared/ui-modules.js)
     // Debug (shared/ui-debug.js, Multi-device): its page opens from here instead of the sidebar.
@@ -159,7 +160,7 @@ UI.tab({
       UI.card(t('This computer'), [deviceRow, helperRow]),
       UI.card(t('Connections'), [pingRow, apiRow, notifyRow]),
       ...(modules.card ? [modules.card] : []),
-      UI.card(t('Advanced'), [protoRow, ...engines.rows]),
+      UI.card(t('Advanced'), [protoRow, ...ports.rows, ...engines.rows]),
       debugCard,
       ...(UI.pluginGeneral ? UI.pluginGeneral() : []),
     ], { tabs: true });
@@ -180,6 +181,7 @@ UI.tab({
       logoRow.render(s.look && s.look.logo);
       sections.spy();
       media.update(s);
+      ports.update(s);
       engines.update(s);
       modules.update(s);
       if (autoRow) autoRow.update(s);

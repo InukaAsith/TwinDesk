@@ -4798,4 +4798,12 @@
   "Works without a microphone: answer here and talk on the phone": "Mikrofon olmadan da çalışır: buradan yanıtlayın ve telefondan konuşun",
   "You": "Siz",
   "Your own relay": "Kendi aktarıcınız",
+  "TCP port": "TCP portu",
+  "UDP port": "UDP portu",
+  "Where other devices connect to this computer. Empty: {port}. Needs a restart": "Diğer cihazların bu bilgisayara bağlandığı yer. Boş: {port}. Yeniden başlatma gerekir",
+  "For finding devices, beside the standard one. Empty: {port}. Needs a restart": "Standart olanın yanında, cihazları bulmak için. Boş: {port}. Yeniden başlatma gerekir",
+  "Everything through one port": "Her şey tek porttan",
+  "Screens, sound, files, mouse and keyboard all use the TCP port, for networks that open only one. Turn it on on the computer the others connect to. A little slower. Needs a restart": "Ekranlar, ses, dosyalar, fare ve klavye TCP portunu kullanır; yalnızca bir port açan ağlar için. Diğerlerinin bağlandığı bilgisayarda açın. Biraz daha yavaştır. Yeniden başlatma gerekir",
+  "Use 80, 443 or a number from 1024 to 65535": "80, 443 ya da 1024 ile 65535 arasında bir sayı kullanın",
+  "TwinDesk uses port {port} for something else. Use another one": "TwinDesk {port} portunu başka bir şey için kullanıyor. Başka birini kullanın",
 });

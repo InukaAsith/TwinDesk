@@ -7,6 +7,7 @@ const { BrowserWindow, ipcMain } = require('electron');
 const { EventEmitter } = require('events');
 const path = require('path');
 const P = require('../shared/protocol.js');
+const OnePort = require('../shared/oneport.js');
 const ScreenCodec = require('../shared/screencodec.js');
 const Idle = require('../shared/idlewindow.js');
 const NativeScreen = require('./native-screen');
@@ -126,7 +127,7 @@ class Sender extends EventEmitter {
   // A phone on the USB cable (or over Tailscale): WebRTC through its relay, else null.
   _ice() {
     const srv = this.link.hosting && this.link.server;
-    if (!srv) return null;
+    if (!srv) return OnePort.of(this.link); // we connected to it: its one port, if it has only that
     const c = (this.link.id && srv.clients && srv.clients.get(this.link.id)) || srv.current;
     return (c && (c.ice || c.tailIce)) || null;
   }

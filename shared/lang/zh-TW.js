@@ -4797,4 +4797,12 @@
   "Working…": "Working…",
   "Works without a microphone: answer here and talk on the phone": "Works without a microphone: answer here and talk on the phone",
   "You": "You",
+  "TCP port": "TCP 連接埠",
+  "UDP port": "UDP 連接埠",
+  "Where other devices connect to this computer. Empty: {port}. Needs a restart": "其他裝置透過此連接埠連線到這台電腦。留空：{port}。需要重新啟動",
+  "For finding devices, beside the standard one. Empty: {port}. Needs a restart": "用於尋找裝置，與標準連接埠並用。留空：{port}。需要重新啟動",
+  "Everything through one port": "全部透過一個連接埠",
+  "Screens, sound, files, mouse and keyboard all use the TCP port, for networks that open only one. Turn it on on the computer the others connect to. A little slower. Needs a restart": "螢幕、聲音、檔案、滑鼠和鍵盤都使用 TCP 連接埠，適合只開放一個連接埠的網路。請在其他裝置要連線的那台電腦上開啟。速度會稍慢。需要重新啟動",
+  "Use 80, 443 or a number from 1024 to 65535": "請使用 80、443 或 1024 到 65535 之間的數字",
+  "TwinDesk uses port {port} for something else. Use another one": "TwinDesk 已將連接埠 {port} 用於其他用途，請換一個",
 });

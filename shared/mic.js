@@ -20,6 +20,7 @@ const path = require('path');
 const { BrowserWindow, ipcMain } = require('electron');
 const { execFile } = require('child_process');
 const P = require('./protocol.js');
+const OnePort = require('./oneport.js');
 
 const T = P.T;
 const CABLE = /CABLE Input|VB-Audio|BlackHole|Loopback Audio|Soundflower|Virtual Cable/i;
@@ -34,7 +35,7 @@ function transportOf(opts) {
       connected: () => !!(l.status && l.status.state === 'connected'),
       welcome: (fn) => l.on('welcome', fn),
       closed: (fn) => l.on('closed', fn),
-      ice: () => { const c = l.hosting && l.server && l.server.current; return (c && c.ice) || null; },
+      ice: () => { const c = l.hosting && l.server && l.server.current; return (c && c.ice) || OnePort.of(l); },
     };
   }
   const s = opts.server;
@@ -44,7 +45,7 @@ function transportOf(opts) {
     connected: () => !!s.current,
     welcome: (fn) => s.on('client', fn),
     closed: (fn) => s.on('closed', () => { if (!s.current) fn(); }),
-    ice: () => (s.current && s.current.ice) || null,
+    ice: () => (s.current && s.current.ice) || OnePort.of(s),
   };
 }
 

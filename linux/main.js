@@ -246,7 +246,8 @@ function start() {
   settings = normalize(store.read('settings.json', {}));
   modulesAtStart = settings.modules.off; // fixed for this run: the window's scripts are
   require('../shared/edition.js').moduleOff(modulesAtStart.includes('fullkvm')); // General › Modules › Full KVM, before the helper is made
-  require('../shared/inputlane.js').setLaneProtocol(settings.app.inputProtocol); // General › Advanced, before any lane binds
+  require('../shared/ports.js').use(settings.app); // General › Advanced: the TCP and UDP ports, before anything listens
+  require('../shared/inputlane.js').setLaneProtocol(require('../shared/ports.js').one() ? 'tcp' : settings.app.inputProtocol); // General › Advanced, before any lane binds
   // Quiet links (#143): an idle session stops pinging every second; General › Advanced › Keep pinging.
   require('../shared/quiet.js').use(() => !!(settings && settings.app && settings.app.keepPinging === true));
   require('../shared/tailnet.js').use(() => !(settings && settings.net && settings.net.tailscale === false)); // General › Tailscale (#161)
@@ -1623,6 +1624,7 @@ function buildState() {
     ui: settings.ui,
     look: Look.view(settings.ui, null), // Linux has no system accent colour to read
     app: settings.app,
+    ports: require('../shared/ports.js').now(), // the ones this run uses (General › Advanced)
     proximityLockSupported: proximityLock?.supported === true,
     phoneState: phoneState ? phoneState.view() : [],
     engines: enginesView(),
@@ -1714,10 +1716,16 @@ function onKvmChange() {
 
 // ---- firewall, open at login ----
 
+// ufw was fixed, and for the ports in use now.
+function fixedFor() {
+  const f = store.read('firewall.json', {});
+  return !!f.fixed && (f.ports || '47800/47801') === system.portsKey();
+}
+
 async function checkFirewall() {
   fw = { ...fw, checking: true };
   pushState();
-  fw = { ...(await system.checkFirewall(!!store.read('firewall.json', {}).fixed)), checking: false };
+  fw = { ...(await system.checkFirewall(fixedFor())), checking: false };
   pushState();
 }
 
@@ -1726,7 +1734,7 @@ async function fixFirewall() {
   pushState();
   try {
     await system.fixFirewall(fw.tool);
-    if (fw.tool === 'ufw') store.write('firewall.json', { fixed: true });
+    if (fw.tool === 'ufw') store.write('firewall.json', { fixed: true, ports: system.portsKey() });
     fw = { ...(await system.checkFirewall(true)), checking: false };
   } catch (e) {
     fw = { ...fw, checking: false, message: 'Not fixed: ' + e.message };

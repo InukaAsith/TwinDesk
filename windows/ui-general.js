@@ -149,6 +149,7 @@ UI.tab({
     let notifyCmd = '';
     const notifyRow = UI.row(t('Task alerts'), '', [UI.button(t('Copy'), () => notifyCmd && api.copyText(notifyCmd), 'small')], { literalHint: true });
     notifyRow.hidden = true;
+    const ports = UI.portRows(); // TCP port, UDP port, Everything through one port (shared/ui-engines.js)
     const engines = UI.enginesRows(); // Engines in use, while connected (shared/ui-engines.js)
     const modules = UI.modulesCard ? UI.modulesCard() : { card: null, update() {} }; // General › Plugins & Modules (shared/ui-modules.js)
     const portable = UI.portableCard ? UI.portableCard() : { card: null, update() {} }; // TwinDesk Portable (shared/ui-portable.js)
@@ -200,7 +201,7 @@ UI.tab({
       UI.card(t('This computer'), [deviceRow, helperRow, vddRow]),
       UI.card(t('Connections'), [pingRow, apiRow, notifyRow]),
       ...(modules.card ? [modules.card] : []),
-      UI.card(t('Advanced'), [bleRoleRow, bleRoleDevRow, protoRow, ...(api.setEncoder ? [encRow] : []), ...engines.rows]),
+      UI.card(t('Advanced'), [bleRoleRow, bleRoleDevRow, protoRow, ...(api.setEncoder ? [encRow] : []), ...ports.rows, ...engines.rows]),
       debugCard,
       ...(UI.pluginGeneral ? UI.pluginGeneral() : []),
     ], { tabs: true });
@@ -209,6 +210,7 @@ UI.tab({
     return (s) => {
       debugCard.hidden = !(UI.tabs || []).some((d) => d.id === 'debug'); // the Debug module, in Multi-device
       debugPill.hidden = !(s.debug && s.debug.debuggedBy && s.debug.debuggedBy.length); // someone debugging this computer now
+      ports.update(s);
       engines.update(s);
       modules.update(s);
       if (autoRow) autoRow.update(s);

@@ -55,6 +55,7 @@ function viewOf(s) {
     authed: true,
     ws: c ? c.ws : (s.link ? s.link.ws : null),
     ice: c ? c.ice : null,
+    oneIce: !c && s.link ? s.link.oneIce : null, // everything through its one port (shared/oneport.js)
     // Save binds this: the outbound socket. Route.deliver replaces it with the ingress socket
     // when a message names the one it arrived on. Not a protocol field.
     conn: outboundOf(s),

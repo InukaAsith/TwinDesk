@@ -4799,4 +4799,12 @@
   "Works without a microphone: answer here and talk on the phone": "Works without a microphone: answer here and talk on the phone",
   "You": "You",
   "Your own relay": "Your own relay",
+  "TCP port": "TCP 端口",
+  "UDP port": "UDP 端口",
+  "Where other devices connect to this computer. Empty: {port}. Needs a restart": "其他设备通过此端口连接这台电脑。留空：{port}。需要重新启动",
+  "For finding devices, beside the standard one. Empty: {port}. Needs a restart": "用于查找设备，与标准端口并用。留空：{port}。需要重新启动",
+  "Everything through one port": "全部通过一个端口",
+  "Screens, sound, files, mouse and keyboard all use the TCP port, for networks that open only one. Turn it on on the computer the others connect to. A little slower. Needs a restart": "屏幕、声音、文件、鼠标和键盘都使用 TCP 端口，适合只开放一个端口的网络。请在其他设备要连接的那台电脑上开启。速度会稍慢。需要重新启动",
+  "Use 80, 443 or a number from 1024 to 65535": "请使用 80、443 或 1024 到 65535 之间的数字",
+  "TwinDesk uses port {port} for something else. Use another one": "TwinDesk 已将端口 {port} 用于其他用途，请换一个",
 });

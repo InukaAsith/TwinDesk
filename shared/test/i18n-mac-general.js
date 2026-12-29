@@ -32,6 +32,7 @@ function render(locale) {
     pictures(options, change) { return this.segmented(options, change); },
     mediaControlsRow: () => ({ el: el('media'), update() {} }),
     enginesRows: () => ({ rows: [], update() {} }), // shared/ui-engines.js
+    portRows: () => ({ rows: [], update() {} }),
     // shared/ui-look.js
     styleRow: () => Object.assign(el('row'), { render() {} }),
     themeRow: () => Object.assign(el('row'), { render() {} }),

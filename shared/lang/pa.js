@@ -4796,4 +4796,12 @@
   "Works without a microphone: answer here and talk on the phone": "Works without a microphone: answer here and talk on the phone",
   "You": "You",
   "Your own relay": "Your own relay",
+  "TCP port": "TCP ਪੋਰਟ",
+  "UDP port": "UDP ਪੋਰਟ",
+  "Where other devices connect to this computer. Empty: {port}. Needs a restart": "ਜਿੱਥੇ ਹੋਰ ਡਿਵਾਈਸ ਇਸ ਕੰਪਿਊਟਰ ਨਾਲ ਜੁੜਦੇ ਹਨ। ਖਾਲੀ: {port}। ਮੁੜ ਚਾਲੂ ਕਰਨ ਦੀ ਲੋੜ ਹੈ",
+  "For finding devices, beside the standard one. Empty: {port}. Needs a restart": "ਡਿਵਾਈਸ ਲੱਭਣ ਲਈ, ਮਿਆਰੀ ਪੋਰਟ ਦੇ ਨਾਲ। ਖਾਲੀ: {port}। ਮੁੜ ਚਾਲੂ ਕਰਨ ਦੀ ਲੋੜ ਹੈ",
+  "Everything through one port": "ਸਭ ਕੁਝ ਇੱਕ ਪੋਰਟ ਰਾਹੀਂ",
+  "Screens, sound, files, mouse and keyboard all use the TCP port, for networks that open only one. Turn it on on the computer the others connect to. A little slower. Needs a restart": "ਸਕ੍ਰੀਨਾਂ, ਆਵਾਜ਼, ਫਾਈਲਾਂ, ਮਾਊਸ ਅਤੇ ਕੀਬੋਰਡ ਸਾਰੇ TCP ਪੋਰਟ ਵਰਤਦੇ ਹਨ, ਉਹਨਾਂ ਨੈੱਟਵਰਕਾਂ ਲਈ ਜੋ ਸਿਰਫ਼ ਇੱਕ ਖੋਲ੍ਹਦੇ ਹਨ। ਇਸਨੂੰ ਉਸ ਕੰਪਿਊਟਰ 'ਤੇ ਚਾਲੂ ਕਰੋ ਜਿਸ ਨਾਲ ਬਾਕੀ ਜੁੜਦੇ ਹਨ। ਥੋੜ੍ਹਾ ਹੌਲੀ। ਮੁੜ ਚਾਲੂ ਕਰਨ ਦੀ ਲੋੜ ਹੈ",
+  "Use 80, 443 or a number from 1024 to 65535": "80, 443 ਜਾਂ 1024 ਤੋਂ 65535 ਤੱਕ ਦਾ ਨੰਬਰ ਵਰਤੋ",
+  "TwinDesk uses port {port} for something else. Use another one": "TwinDesk ਪੋਰਟ {port} ਕਿਸੇ ਹੋਰ ਕੰਮ ਲਈ ਵਰਤਦਾ ਹੈ। ਕੋਈ ਹੋਰ ਵਰਤੋ",
 });
