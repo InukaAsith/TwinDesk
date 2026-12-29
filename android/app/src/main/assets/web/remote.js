@@ -152,6 +152,7 @@
       if (m.layout && !layoutIn) { layoutIn = true; layoutApply(m.layout); }
       if (!opts.connected && !opts.bt) { allowed = null; voiceOk = null; releaseAll(); }
       if (opts.bt || !opts.connected) canText = false; // a Bluetooth keyboard has only keys
+      if ($('b-unlock')) $('b-unlock').hidden = !(opts.canUnlock === true);
     } else if (m.t === 'remote.state') {
       allowed = m.allowed === true;
       why = typeof m.why === 'string' ? m.why : '';
@@ -166,6 +167,11 @@
       gyro = moves;
       padKinds = kind && Array.isArray(m.padKinds) ? m.padKinds : [];
       if ((m.pad === true) !== real) { releaseAll(); real = m.pad === true; } // what's held goes the old way
+    } else if (m.t === 'unlock') {
+      opts.canUnlock = m.canUnlock === true;
+      const ub = $('b-unlock');
+      if (ub) ub.hidden = !opts.canUnlock;
+      return;
     } else if (m.t === 'volkey') { // Android's volume keys on the presentation remote: Previous (up) and Next (down)
       if (opts.mode === 'present') slide(m.dir > 0 ? -1 : 1);
       return;
@@ -179,6 +185,7 @@
     : { t: 'pair.sync', feature: 'remote', dir: 'out', on: true });
   // The touchpad held sideways (or upright again): the activity turns, the page follows.
   $('b-rotate').onclick = () => TD.event('rotate');
+  if ($('b-unlock')) $('b-unlock').onclick = () => TD.event('unlock');
   document.addEventListener('visibilitychange', () => { if (document.hidden) releaseAll(); render(); });
   window.addEventListener('contextmenu', (e) => { if (e.target !== vbox) e.preventDefault(); }); // the voice box keeps its own (select, paste)
 

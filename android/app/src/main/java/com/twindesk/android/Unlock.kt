@@ -80,9 +80,11 @@ class Unlock(core: Core) : Feature(core) {
         return hasKey(s.key).also { keySeen = s to it }
     }
 
+    fun canUnlockHost(): Boolean = state?.let { it.locked && on && keyHere() } == true
+
     var on: Boolean
         get() = core.store.flag("unlock", false)
-        set(v) { core.store.setFlag("unlock", v); if (!v) { pending = null; dismiss() }; said.clear(); hi(hostId); core.changed() }
+        set(v) { core.store.setFlag("unlock", v); if (!v) { pending = null; dismiss() }; said.clear(); hi(hostId); core.remote.pushUnlock(); core.changed() }
 
     // Whether this phone can do it at all: a strong biometric and a screen lock.
     fun supported(): Boolean = runCatching {
@@ -142,7 +144,8 @@ class Unlock(core: Core) : Feature(core) {
                 if (System.currentTimeMillis() < (quietUntil[host] ?: 0L)) return no(host, nonce, "busy")
                 if (pending != null) return no(host, nonce, "busy") // one prompt at a time
                 pending = Pending(host, nonce, false, m.optString("user").take(64), nonce, m.optString("wrapped").take(1000), "", m.optString("why"))
-                if (!MainActivity.shown) notifyAsk() // tapped, TwinDesk opens and the prompt with it
+                if (!MainActivity.shown && !core.remote.active && !core.screen.viewing) notifyAsk() // tapped, TwinDesk opens and the prompt with it
+                core.remote.pushUnlock()
                 core.changed()
             }
             ENROLL -> {
@@ -168,15 +171,16 @@ class Unlock(core: Core) : Feature(core) {
             }
             DONE -> {
                 note = if (m.optBoolean("ok")) tr("Unlocked {name}", "name" to shown(host)) else tr("{name} wasn’t unlocked: {why}", "name" to shown(host), "why" to tr(m.optString("why")))
+                core.remote.pushUnlock()
                 core.changed()
             }
             END -> {
                 val p = pending
-                if (p != null && p.host == host && p.nonce == m.optString("nonce") && !p.enroll) { pending = null; cancel?.cancel(); dismiss(); core.changed() }
+                if (p != null && p.host == host && p.nonce == m.optString("nonce") && !p.enroll) { pending = null; cancel?.cancel(); dismiss(); core.remote.pushUnlock(); core.changed() }
             }
             FORGET -> {
                 val key = m.optString("key")
-                if (key.isNotEmpty() && key == keyFor(host)) { delete(key); prefs.edit().remove("host.$host").apply(); core.changed() }
+                if (key.isNotEmpty() && key == keyFor(host)) { delete(key); prefs.edit().remove("host.$host").apply(); core.remote.pushUnlock(); core.changed() }
             }
         }
         return true
