@@ -1,6 +1,7 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
 // app.pack for a package's staging folder (shared/apppack.js reads it): the text of every module the main
-// process may load. The files themselves stay in the package too: windows, workers and helpers read them.
+// process may load, without its comments and in one byte a letter where it can be (lean-js.js: the process
+// keeps it all in memory). The files themselves stay in the package too: windows, workers and helpers read them.
 //   node tools/make-apppack.js <staging folder>
 'use strict';
 
@@ -8,6 +9,7 @@ const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 const { write } = require('../shared/apppack.js');
+const { lean } = require('./lean-js.js');
 
 const DIRS = ['linux', 'windows', 'mac', 'shared', 'web', 'node_modules'];
 const SKIP = new Set(['test', 'dev', 'scripts', 'vendor', 'installer', 'dist', 'assets', 'icon', 'lang']); // lang: a start reads one or two of its 9 MB, from their files
@@ -32,10 +34,13 @@ async function make(root) {
     if (b.length > 2 && b[0] === 0x23 && b[1] === 0x21) continue; // #!: a program, not a module
     if (/^(import|export)\s/m.test(b.toString('latin1')) && !/\brequire\(|module\.exports/.test(b.toString('latin1'))) continue; // an ES module
     if (/(^|[^.\w])import\(/m.test(b.toString('latin1'))) continue; // import() needs Node's own loader
-    files[rel] = [at, b.length];
-    parts.push(b);
-    at += b.length;
-    hash.update(rel + '\0' + b.length + '\0').update(b);
+    const s = b.toString('utf8'), text = lean(s) ?? s;
+    const latin = !/[^\x00-\xff]/.test(text); // 1: one byte a letter, in the file as in memory
+    const t = Buffer.from(text, latin ? 'latin1' : 'utf8');
+    files[rel] = latin ? [at, t.length, 1] : [at, t.length];
+    parts.push(t);
+    at += t.length;
+    hash.update(rel + '\0' + t.length + '\0').update(t);
   }
   await write(path.join(root, 'app.pack'), 'TDPACK1\n', { hash: hash.digest('hex').slice(0, 32), files }, parts);
   return { count: parts.length, bytes: at };

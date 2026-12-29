@@ -831,10 +831,11 @@ app.whenReady().then(() => {
   pairing.on('request', showWindow);
   peer = new Peer(server, link);
   peer.setPlain(settings.files.plain === true); // Files › Encrypt file transfers
-  // The files engine (shared/fx2.js) stays up while another TwinDesk computer is on the network: a
-  // session with it then starts without waiting for it. Alone, it isn't running at all.
-  const fx2Nearby = () => { if (peer.fx2) peer.fx2.need('nearby', discovery.found.size > 0); };
-  discovery.on('change', fx2Nearby);
+  // The files engine (shared/fx2.js) stays up while a paired computer is on the network: a session with it
+  // then starts without waiting for it. Otherwise it isn't running (19 MB): a connection coming or going starts it.
+  const fx2Known = (d) => link.hosts.some((h) => h.id === d.id) || pairing.list().some((p) => p.id === d.id);
+  const fx2Nearby = () => { if (peer.fx2) peer.fx2.need('nearby', [...discovery.found.values()].some(fx2Known)); };
+  for (const from of [discovery, pairing, link]) from.on('change', fx2Nearby); // paired or forgotten meanwhile
   fx2Nearby();
   peer.on('client', (ctx) => {
     console.log(`[peer] session with ${ctx.name} (${ctx.os}, ${ctx.role === 'host' ? 'we are its guest' : 'it is our guest'})`);
