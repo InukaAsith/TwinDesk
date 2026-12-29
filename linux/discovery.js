@@ -82,7 +82,7 @@ class Discovery extends EventEmitter {
   // On the network first; Bluetooth adds the ones it alone sees (ble: true, address 'ble:…').
   list() {
     const out = [...this.found.values()]
-      .map(({ id, name, os: o, address, port, fp, invited, free }) => ({ id, name, os: o, address, port, fp, invited: !!invited, free }));
+      .map(({ id, name, os: o, address, port, fp, invited, free, tv }) => ({ id, name, os: o, address, port, fp, invited: !!invited, free, tv }));
     for (const x of this.extras) for (const d of x.list()) if (d.id !== this.self.id && !out.some((o) => o.id === d.id)) out.push({ ...d, invited: !!d.invited });
     return out.sort((a, b) => (b.invited - a.invited) || a.name.localeCompare(b.name));
   }
