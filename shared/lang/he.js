@@ -4611,4 +4611,6 @@
   "Show animations when dragging files": "הצגת אנימציות בגרירת קבצים",
   "by inukaasith": "מאת inukaasith",
   "All your computers and phones as one workspace": "כל המחשבים והטלפונים שלך כסביבת עבודה אחת",
+  "Logo": "לוגו",
+  "Flat": "שטוח",
 });

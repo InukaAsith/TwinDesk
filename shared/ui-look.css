@@ -84,6 +84,10 @@
 .mini i:nth-child(5) { top: 54%; }
 .mini i:nth-child(6) { right: 13%; top: 64%; width: 15%; height: 11%; border-radius: 9px; background: var(--m3); }
 .mini.glassy { background: linear-gradient(90deg, rgba(127, 127, 127, .16) 30%, transparent 30%), radial-gradient(circle at 85% 10%, color-mix(in srgb, var(--m3) 55%, transparent), transparent 60%), radial-gradient(circle at 20% 100%, color-mix(in srgb, var(--m3) 35%, transparent), transparent 60%), var(--m0); }
+/* No room beside the text (a narrow window): under it, on as many lines as it takes. */
+.row:has(.swatches) { flex-wrap: wrap; row-gap: 10px; }
+.row:has(.swatches) > .text { flex: 1 1 180px; }
+.row:has(.swatches) > .controls { flex: 0 1 auto; min-width: 0; max-width: 100%; }
 .swatches { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; max-width: 400px; }
 .swatch {
   width: 20px; height: 20px; border-radius: 50%; border: 0; padding: 0; background: var(--sw); cursor: default; outline: none;
@@ -94,7 +98,7 @@
 .swatch.on { box-shadow: 0 0 0 2px var(--card), 0 0 0 4px var(--sw); }
 .swatch:focus-visible { box-shadow: 0 0 0 2px var(--card), 0 0 0 4px var(--accent-soft); }
 /* Aether: its gradients, and under them the same colours on solid surfaces, each drawn as a plate with the colour in it */
-.swatches.two { display: grid; grid-template-columns: auto auto; align-items: center; gap: 10px 14px; max-width: none; }
+.swatches.two { display: grid; grid-template-columns: auto minmax(0, auto); align-items: center; gap: 10px 14px; max-width: none; }
 .sw-line { display: flex; flex-wrap: wrap; gap: 8px; }
 .sw-name { font-size: 12px; text-align: end; }
 .swatch.solid { background: radial-gradient(circle closest-side, var(--sw) 44%, transparent 52%), light-dark(color-mix(in srgb, #fff 82%, var(--sw)), color-mix(in srgb, #0c0c0e 88%, var(--sw))); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--text) 18%, transparent); }
@@ -800,3 +804,19 @@ html:not(.skin) .page-head > .search-pill { margin-block: 0; align-self: center;
   html.glass:not(.skin, .solid) .card .btn:not(.link, .primary):hover:not(:disabled) { background-color: rgba(255, 255, 255, 0.75); }
   html.glass:not(.skin, .solid) .card .seg button.on { background-color: #fff; box-shadow: 0 1px 3px rgba(28, 32, 56, 0.16); }
 }
+
+/* General › Appearance › Logo (UI.look, UI.logoRow): its look, and dark or light where it's not as the window is. */
+:is(html[data-logo="flat"] :is(.app-mark, .about-icon), .logo-flat) { background: url(logo-flat-light.webp) center / contain no-repeat; }
+:is(html[data-logo="glass"] :is(.app-mark, .about-icon), .logo-glass) { background: url(logo-glass-light.webp) center / contain no-repeat; }
+:is(html[data-logo="classic"] :is(.app-mark, .about-icon), .logo-classic) { background: url(logo-classic-light.webp) center / contain no-repeat; }
+@media (prefers-color-scheme: dark) {
+  html:not([data-logo-tone="light"]) :is([data-logo="flat"] :is(.app-mark, .about-icon), .logo-flat) { background-image: url(logo-flat.webp); }
+  html:not([data-logo-tone="light"]) :is([data-logo="glass"] :is(.app-mark, .about-icon), .logo-glass) { background-image: url(logo-glass.webp); }
+  html:not([data-logo-tone="light"]) :is([data-logo="classic"] :is(.app-mark, .about-icon), .logo-classic) { background-image: url(logo-classic.webp); }
+}
+html[data-logo-tone="dark"] :is([data-logo="flat"] :is(.app-mark, .about-icon), .logo-flat) { background-image: url(logo-flat.webp); }
+html[data-logo-tone="dark"] :is([data-logo="glass"] :is(.app-mark, .about-icon), .logo-glass) { background-image: url(logo-glass.webp); }
+html[data-logo-tone="dark"] :is([data-logo="classic"] :is(.app-mark, .about-icon), .logo-classic) { background-image: url(logo-classic.webp); }
+.pick > .logo-pic { display: flex; align-items: center; justify-content: center; background: color-mix(in srgb, var(--text) 5%, transparent); }
+.logo-pic i { width: 56px; height: 56px; border-radius: 13px; }
+.logo-row > .controls { flex-wrap: wrap; justify-content: flex-start; row-gap: 12px; }
