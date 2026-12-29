@@ -18,6 +18,20 @@ val sharePhone = tasks.register<Sync>("sharePhone") {
         include("viewer.html", "viewer.js", "viewer.css", "audio.html", "audio.js")
         into("assets/web")
     }
+    from(phone.resolve("assets/i18n")) {
+        include("*.json")
+        into("assets/i18n")
+    }
+    // Of the phone's 1,850 texts, only those the TV's code and pages have: a tenth of the size, in the APK and in memory.
+    val code = files(projectDir.resolve("src/main/java"), projectDir.resolve("src/main/assets/web"), phone.resolve("assets/web").listFiles { f -> f.name.matches(Regex("(viewer|audio)\\.(html|js)")) })
+    inputs.files(code)
+    doLast {
+        val text = code.asFileTree.files.joinToString("\n") { it.readText() }
+        for (f in shared.resolve("assets/i18n").listFiles().orEmpty()) {
+            val all = groovy.json.JsonSlurper().parse(f, "UTF-8") as Map<*, *>
+            f.writeText(groovy.json.JsonOutput.toJson(all.filterKeys { k -> text.contains(k.toString().replace("\"", "\\\"")) }))
+        }
+    }
 }
 
 android {
@@ -54,6 +68,9 @@ android {
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
+    }
+    androidResources {
+        ignoreAssetsPattern = "!PublicSuffixDatabase.list:!.*:!*~" // OkHttp's list for cookies, never read here (a tenth of the APK)
     }
     packaging {
         resources.excludes += listOf("META-INF/**", "kotlin/**", "okhttp3/**", "DebugProbesKt.bin")

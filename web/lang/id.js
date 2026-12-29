@@ -694,6 +694,7 @@ window.TwinDeskWeb = { lang: 'id', messages: {
   "TwinDesk shares this screen with {name} as an extended or mirrored display, with keyboard and mouse.": "TwinDesk shares this screen with {name} as an extended or mirrored display, with keyboard and mouse.",
   "Type or paste text": "Type or paste text",
   "Typing on {name}…": "Typing on {name}…",
+  "Unlock": "Buka kunci",
   "Up": "Up",
   "Up arrow": "Up arrow",
   "Use Chrome for Android, or AirPlay or screen casting if the computer has it turned on.": "Use Chrome for Android, or AirPlay or screen casting if the computer has it turned on.",

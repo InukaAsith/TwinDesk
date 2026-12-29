@@ -694,6 +694,7 @@ window.TwinDeskWeb = { lang: 'ko', messages: {
   "TwinDesk shares this screen with {name} as an extended or mirrored display, with keyboard and mouse.": "TwinDesk가 키보드와 마우스를 사용할 수 있는 확장 또는 미러링 디스플레이로 이 화면을 {name}에 공유합니다.",
   "Type or paste text": "텍스트 입력 또는 붙여넣기",
   "Typing on {name}…": "{name}에 입력 중…",
+  "Unlock": "잠금 해제",
   "Up": "위로",
   "Up arrow": "위쪽 화살표",
   "Use Chrome for Android, or AirPlay or screen casting if the computer has it turned on.": "Android용 Chrome을 사용하거나, 컴퓨터에서 켜져 있으면 AirPlay 또는 화면 전송을 사용하세요.",

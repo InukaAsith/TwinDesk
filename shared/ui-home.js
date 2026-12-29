@@ -36,7 +36,7 @@
   const me = (s) => (s && (s.macName || s.pcName || s.name)) || tr('This computer');
 
   // Each device's own page is Home while it's connected: one Home in the sidebar, at the top.
-  const COLOR = { web: '#30d5c8,#0a9396', multi: '#5e5ce6,#3634a3', about: '#64d2ff,#0a84ff', cursor: '#c79bff,#7a4dff', camera: '#6be585,#28a745',
+  const COLOR = { controller: '#bf5af2,#8944ab', web: '#30d5c8,#0a9396', multi: '#5e5ce6,#3634a3', about: '#64d2ff,#0a84ff', cursor: '#c79bff,#7a4dff', camera: '#6be585,#28a745',
     apps: '#5ac8fa,#007aff', files: '#5ac8fa,#007aff' };
   const HOME = 'linear-gradient(#aeaeb2, #636366)'; // Home: grey, a device's own Home too
   for (const d of UI.tabs) {
