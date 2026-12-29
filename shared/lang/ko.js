@@ -4196,7 +4196,7 @@
   "{n} min": "{n}분",
   "{h} h {m} min": "{h}시간 {m}분",
   "{h} h": "{h}시간",
-  "Windows": "창",
+  "Windows": "Windows",
   "Receiving {files}": "Receiving {files}",
   "Send queue": "Send queue",
   "Nothing connected": "연결된 기기 없음",
