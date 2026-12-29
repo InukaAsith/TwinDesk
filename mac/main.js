@@ -1182,13 +1182,19 @@ app.whenReady().then(() => {
   svc.loadCamera = () => {
     if (svc.camShare || settings.camera.on === false) return svc.camShare || null;
     const { CamShare } = require('../shared/camshare.js');
-    // A computer, or an iPhone (its app shares its camera the same way); an Android phone's goes through adb.
-    const computer = () => !!peer.current && peer.current.os !== P.OS.ANDROID;
+    // A computer, an iPhone (its app shares its camera the same way), or an Android TV (receives ours); an Android phone's goes through adb.
+    const isTv = () => !!(peer.current && peer.current.os === P.OS.ANDROID && svc.phone && svc.phone.info && Array.isArray(svc.phone.info.caps) && svc.phone.info.caps.includes('tv'));
+    const computer = () => !!peer.current && (peer.current.os !== P.OS.ANDROID || isTv());
     svc.loadVcam();
     svc.camShare = new CamShare({
       getLanguage: () => i18n.locale,
       link: {
-        on: (t, fn) => (t === 'welcome' ? peer.on('client', (ctx) => ctx.os !== P.OS.ANDROID && fn()) : peer.on(`t:${t}`, (m) => fn(m))),
+        on: (t, fn) => {
+          if (t === 'welcome') {
+            peer.on('client', (ctx) => ctx.os !== P.OS.ANDROID && fn());
+            peer.on(`t:${P.T.PHONE_INFO}`, (m, ctx) => ctx && ctx.os === P.OS.ANDROID && m && Array.isArray(m.caps) && m.caps.includes('tv') && fn());
+          } else peer.on(`t:${t}`, (m) => fn(m));
+        },
         send: (m) => peer.sendToClient(m),
         connected: computer,
         ble: () => !!(peer.current && peer.current.transport === 'ble'),

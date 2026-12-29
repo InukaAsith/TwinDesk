@@ -33,6 +33,16 @@ async function start(deviceId) {
     track.onended = () => { if (alive()) { status('failed', 'the camera went away'); stop(); } };
     const pc = (cur.pc = new RTCPeerConnection({ iceServers: [] }));
     const tr = pc.addTransceiver(track, { direction: 'sendonly', streams: [stream] });
+    if (typeof tr.setCodecPreferences === 'function' && RTCRtpSender.getCapabilities) {
+      const caps = RTCRtpSender.getCapabilities('video');
+      if (caps && Array.isArray(caps.codecs)) {
+        const h264 = caps.codecs.filter((c) => c.mimeType.toLowerCase() === 'video/h264');
+        const rest = caps.codecs.filter((c) => c.mimeType.toLowerCase() !== 'video/h264');
+        if (h264.length) {
+          try { tr.setCodecPreferences([...h264, ...rest]); } catch (_) {}
+        }
+      }
+    }
     pc.onicecandidate = (e) => e.candidate && alive() && api.send({ t: 'ice', candidate: e.candidate.toJSON() });
     pc.onconnectionstatechange = () => {
       if (!alive()) return;

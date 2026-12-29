@@ -172,7 +172,7 @@
 
       // This computer's camera there.
       const mesh = () => !!document.querySelector('.app-name .mesh-pill:not(.portable-pill)');
-      const computers = (s) => (s.peers || []).filter((d) => d && d.id && !/^(android|ios)$/.test(d.os || ''));
+      const computers = (s) => (s.peers || []).filter((d) => d && d.id && (!/^(android|ios)$/.test(d.os || '') || (UI.osOf && UI.osOf(d) === 'tv')));
       // Multi-device: turning it on asks who may see it, the device picked in the sidebar ticked.
       const askWho = (s) => {
         const c = s.camera || {};
@@ -290,9 +290,12 @@
                       : tr(v.message || '') || tr('Off: the picture stays in TwinDesk. On: it’s also {camera}, a camera other apps can pick', { camera: vName }));
 
         // This computer's own camera (not with a phone).
-        ourCard.hidden = phone && !isMesh();
-        // Receive: the picker at the top (Multi-device), whatever the sidebar selects.
+        const isTv = UI.deviceKind(s) === 'tv';
         const meshOn = isMesh();
+        picCard.hidden = isTv && !meshOn;
+        vCard.hidden = isTv && !meshOn;
+        ourCard.hidden = phone && !meshOn;
+        // Receive: the picker at the top (Multi-device), whatever the sidebar selects.
         fromRow.hidden = !meshOn;
         if (meshOn) {
           const list = sources(s);
