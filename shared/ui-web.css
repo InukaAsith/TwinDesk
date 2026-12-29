@@ -32,11 +32,11 @@
 #webdevs:empty { display: none; }
 /* Inside #side-scroll (overflow-y: auto), avoid clipping the top of #pcs or #webdevs when first visible. */
 #side-scroll > #pcs, #side-scroll > #webdevs { margin-top: 0; }
-#phones:has(> :not([hidden])):not(:has(~ #focus-more:not([hidden]))) + #pcs:has(> :not([hidden])), #phones:has(> :not([hidden])) ~ #webdevs:has(> :not([hidden])), #pcs:has(> :not([hidden])) + #webdevs:has(> :not([hidden])) { margin-top: -6px; }
+#phones:has(> :not([hidden])):not(:has(~ #focus-more:not([hidden]))) + #pcs:has(> :not([hidden])), #phones:has(> :not([hidden])):not(:has(~ .ancs-tile, ~ #focus-more:not([hidden]), ~ .focus-list)) ~ #webdevs:has(> :not([hidden])), #pcs:has(> :not([hidden])) + #webdevs:has(> :not([hidden])) { margin-top: -6px; }
 /* A web device's Overview: what it may do here, each a way to its page. */
 .web-feats { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; padding: 12px; }
 .web-feat { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--line);
-  background: transparent; color: var(--text); font: inherit; text-align: left; cursor: default; }
+  background: transparent; color: var(--text); font: inherit; text-align: start; cursor: default; }
 .web-feat:hover { background: var(--nav-hover); }
 .web-feat-state { font-size: 12px; color: var(--muted); }
 .web-feat-state.on { color: var(--good); }
