@@ -61,6 +61,7 @@ final class Capture {
 
   private var tap: CFMachPort?
   private var wheelTap: CFMachPort?
+  private var wheelTapOn = false
   private var wheelTracker = WheelScrollTracker()
   private var wheelDrain = WheelMomentumDrain()
   private var wheelDrainWork: DispatchWorkItem?
@@ -213,7 +214,7 @@ final class Capture {
   // after HID wheel filters (e.g. LinearMouse) that may swallow HID events and post
   // processed pixel streams plus scroll companion gestures directly to the session.
   private func setWheelTapEnabled(_ on: Bool) {
-    if let t = wheelTap, !CFMachPortIsValid(t) { wheelTap = nil }
+    if let t = wheelTap, !CFMachPortIsValid(t) { wheelTap = nil; wheelTapOn = false }
     if on && wheelTap == nil {
       let mask = (CGEventMask(1) << CGEventType.scrollWheel.rawValue)
         | (CGEventMask(1) << CGEventMask(wheelCompanionGestureType))
@@ -223,9 +224,16 @@ final class Capture {
         return
       }
       wheelTap = t
+      wheelTapOn = false
       CFRunLoopAddSource(CFRunLoopGetMain(), CFMachPortCreateRunLoopSource(nil, t, 0), .commonModes)
     }
-    if let t = wheelTap { CGEvent.tapEnable(tap: t, enable: on) }
+    // Every tapEnable is a synchronous WindowServer round trip. Asking for the state the tap is
+    // already in is not free: answering a tapDisabled notification with another disable re-armed
+    // the same notification and spun at ~500 IPC/s on the main thread (34% CPU, cursor lag).
+    if let t = wheelTap, wheelTapOn != on {
+      wheelTapOn = on
+      CGEvent.tapEnable(tap: t, enable: on)
+    }
   }
 
   private func beginWheelDrain() {
@@ -248,6 +256,7 @@ final class Capture {
 
   func handleWheel(_ type: CGEventType, _ event: CGEvent) -> Unmanaged<CGEvent>? {
     if type == .tapDisabledByTimeout || type == .tapDisabledByUserInput {
+      wheelTapOn = false // the window server dropped it; re-enabling is not needed to record that
       if (capturing && capMouse) || wheelDrain.isActive(now: now()) {
         setWheelTapEnabled(true)
       } else {
