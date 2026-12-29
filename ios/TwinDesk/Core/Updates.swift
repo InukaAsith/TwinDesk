@@ -96,18 +96,32 @@ final class Updates {
     var url: URL { available ? (download ?? releaseUrl) : releaseUrl }
     func open() { UIApplication.shared.open(url) }
 
-    // "v1.2.3" / "1.2" / "1.2.3-beta.1"; nil when it isn't a version.
+    // "v1.2.3" / "1.2" / "1.2.3-beta.1" (build metadata after + counts for nothing), as
+    // shared/updates.js and Updates.kt; nil when it isn't a version. A number too big for an
+    // Int is no version either: compare() is handed the connected computer's version as it said it.
     private static func parse(_ v: String) -> (nums: [Int], pre: String)? {
-        let s = v.trimmingCharacters(in: .whitespaces)
-        guard let m = s.range(of: #"^v?\d+(\.\d+){0,3}(-[0-9A-Za-z.-]+)?"#, options: .regularExpression) else { return nil }
-        var head = String(s[m])
-        if head.hasPrefix("v") { head.removeFirst() }
+        let s = v.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard s.range(of: #"^v?\d+(\.\d+){0,3}(-[0-9A-Za-z-]+(\.[0-9A-Za-z-]+)*)?(\+[0-9A-Za-z-]+(\.[0-9A-Za-z-]+)*)?$"#,
+                      options: [.regularExpression, .caseInsensitive]) != nil else { return nil }
+        var head = s
+        if head.hasPrefix("v") || head.hasPrefix("V") { head.removeFirst() }
+        if let plus = head.firstIndex(of: "+") { head = String(head[..<plus]) }
         let parts = head.split(separator: "-", maxSplits: 1).map(String.init)
-        let nums = parts[0].split(separator: ".").compactMap { Int($0) }
-        return (nums, parts.count > 1 ? parts[1] : "")
+        var nums: [Int] = []
+        for part in parts[0].split(separator: ".") {
+            guard let n = Int(part) else { return nil }
+            nums.append(n)
+        }
+        let pre = parts.count > 1 ? parts[1] : ""
+        if pre.split(separator: ".").contains(where: { part in
+            part.count > 1 && part.hasPrefix("0") && part.allSatisfy { $0.isNumber }
+        }) { return nil }
+        return (nums, pre)
     }
 
-    // > 0 when a is newer than b. A pre-release is older than the same version without one.
+    // > 0 when a is newer than b. A pre-release is older than the same version without one, and
+    // its parts compare one by one: numbers as numbers (beta.10 after beta.2), a number before
+    // a word, the shorter list first (alpha before alpha.1).
     static func compare(_ a: String, _ b: String) -> Int {
         guard let x = parse(a), let y = parse(b) else { return 0 }
         for i in 0..<max(x.nums.count, y.nums.count) {
@@ -117,6 +131,19 @@ final class Updates {
         if x.pre == y.pre { return 0 }
         if x.pre.isEmpty { return 1 }
         if y.pre.isEmpty { return -1 }
-        return x.pre < y.pre ? -1 : 1
+        let xp = x.pre.split(separator: ".").map(String.init)
+        let yp = y.pre.split(separator: ".").map(String.init)
+        for i in 0..<max(xp.count, yp.count) {
+            if i >= xp.count { return -1 }
+            if i >= yp.count { return 1 }
+            let p = xp[i], q = yp[i]
+            if p == q { continue }
+            let pn = p.allSatisfy { $0.isNumber }
+            let qn = q.allSatisfy { $0.isNumber }
+            if pn && qn { return p.count != q.count ? p.count - q.count : (p < q ? -1 : 1) }
+            if pn != qn { return pn ? -1 : 1 }
+            return p < q ? -1 : 1
+        }
+        return 0
     }
 }
