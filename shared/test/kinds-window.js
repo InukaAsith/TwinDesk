@@ -230,6 +230,23 @@ async function testMode(mode) {
     const near = await read(`(() => { const on = (e) => !!e && e.getClientRects().length > 0; return { tiles: [...document.querySelectorAll('#phones .phone-tile')].filter(on).map((b) => b.querySelector('.phone-name').textContent), line: on(document.getElementById('focus-more')) }; })()`);
     assert.deepStrictEqual([near.tiles, near.line], mode.endsWith('mesh') ? [['My iPad', 'Near One', 'Near Two'], false] : [['My iPad'], true], `${mode}: the others in a line; Multi-device's as tiles`);
 
+    // A phone nearby whose screen also comes through a USB cable of the mesh: a click connects it, a right-click opens that screen.
+    if (mode.endsWith('mesh')) {
+      const did = [];
+      for (const c of ['connectPhone', 'iosScreen']) { ipcMain.removeHandler(c); ipcMain.handle(c, (_e, id) => { did.push(`${c} ${id}`); }); }
+      const press = (type) => read(`(() => { const b = document.querySelector('#phones .phone-tile[data-id="ip"]'); return !b.dispatchEvent(new MouseEvent('${type}', { bubbles: true, cancelable: true })); })()`);
+      state = { ...base, phone: { ...base.phone, nearby: [{ id: 'ip', name: 'iPhone', os: 'ios' }] } };
+      push(); await delay(120);
+      await press('contextmenu'); await delay(50);
+      assert.deepStrictEqual(did, [], `${mode}: no cable: a right-click does nothing`);
+      state = { ...state, iosScreens: [{ id: 'ip', name: 'iPhone', os: 'ios' }] };
+      push(); await delay(120);
+      await press('contextmenu'); await delay(50);
+      assert.deepStrictEqual(did.splice(0), ['iosScreen ip'], `${mode}: the cable plugged in: a right-click opens its screen`);
+      await press('click'); await delay(50);
+      assert.deepStrictEqual(did, ['connectPhone ip'], `${mode}: and a click connects`);
+    }
+
     // Camera: an iPhone shares its own (camshare.js, as a computer does); an Android phone's goes
     // through wireless debugging. The PC and Linux used to send an iPhone's through ADB.
     if ((await read('UI.tabs.map((d) => d.id)')).includes('camera')) {
