@@ -87,6 +87,7 @@ class Server extends EventEmitter {
     // Once open, ws destroys the socket on a TCP error without passing it on (the close says only
     // 1006): its code (ECONNRESET, ETIMEDOUT, EPIPE…) is kept for the close's line (#327).
     if (ws._socket) ws._socket.on('error', (err) => { ws.sockErr = err.code || err.message; });
+    if (ws._socket) ws._socket.on('data', () => { ws.lastBytes = Date.now(); }); // pieces of a big message: heard (#904)
   }
 
   _onSocketClose(ws, code, reason) {
@@ -211,7 +212,7 @@ class Server extends EventEmitter {
         for (const ws of [ctx.ws, ctx.alt]) {
           if (!ws) continue;
           const limit = ws.transport === 'ble' ? P.BLE_TIMEOUT_MS : Quiet.silence(P.TIMEOUT_MS, P.isPhoneOs(ctx.os));
-          let rx = Math.max(ws.lastRx, (ws.blePort && this.blePorts.get(ws.blePort)) || 0); // through Bluetooth, bytes of a big message count too
+          let rx = Math.max(ws.lastRx, ws.lastBytes || 0, (ws.blePort && this.blePorts.get(ws.blePort)) || 0); // bytes of a big message still arriving count too
           // Quiet links (shared/quiet.js): both ends idle, a ping every few minutes. Not through Bluetooth.
           if (ws.transport !== 'ble' && ws.readyState === ws.OPEN) {
             const q = Quiet.tick(ws, now, rx, (m) => ws.send(JSON.stringify(m)));
