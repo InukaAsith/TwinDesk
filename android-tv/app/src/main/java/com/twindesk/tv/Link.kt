@@ -139,6 +139,7 @@ class Link(private val store: Store, private val events: Events) {
     // The session's address and port, and an HTTPS client pinned to it (fast files).
     fun endpoint(): Pair<String, Int>? = if (connected) endpoint else null
     fun https(): OkHttpClient? = host?.fp?.let { client(it).newBuilder().readTimeout(30, TimeUnit.SECONDS).writeTimeout(30, TimeUnit.SECONDS).build() }
+    fun httpsStream(): OkHttpClient? = host?.fp?.let { client(it).newBuilder().readTimeout(0, TimeUnit.MILLISECONDS).writeTimeout(30, TimeUnit.SECONDS).build() }
 
     // ---- socket ----
 

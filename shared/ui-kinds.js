@@ -78,7 +78,7 @@
     const a = !UI.anyConnected(s) && UI.focus && UI.focus.away(s);
     return a && a.kind === 'ios' ? !!(rule && rule(s)) : true; // paired with the app too: its pages stay
   };
-  const TV_PAGES = ['home', 'explore', 'connection', 'phone', 'share', 'pc-mac', 'audio', 'files', 'cursor', 'keyboard', 'camera', 'general', 'about', 'multi', 'debug', 'fullkvm'];
+  const TV_PAGES = ['home', 'explore', 'connection', 'phone', 'mirror', 'share', 'pc-mac', 'audio', 'files', 'cursor', 'keyboard', 'camera', 'general', 'about', 'multi', 'debug', 'fullkvm'];
   UI.TV_PAGES = TV_PAGES;
   UI.baseOf = (def) => (def ? def.variantOf || def.id : '');
 
