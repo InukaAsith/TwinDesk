@@ -730,6 +730,14 @@ html:not(.skin) .dropzone { height: auto; min-height: 118px; padding: 16px; box-
 /* The bar over the phone's files; Refresh turns as it's pressed */
 html .hub-media-bar > .btn.grow.small:not(.link).small, .hub-media-bar > .btn.round.small:not(.link).small { min-width: 44px; padding: 0 13px; justify-content: center; }
 html:not(.skin) .hub-media-bar .btn.on.on:not(.link) { background: color-mix(in srgb, var(--accent) 24%, transparent); color: var(--text); }
+/* Connect and Disconnect while they work: a loading ring in the button's own colour, where its icon was, or in
+   the middle of one with words only (its size stays). A device's tile: at its end. */
+:is(.btn, .focus-go).turning, .phone-tile.turning { position: relative; }
+:is(.btn, .focus-go).turning::before, .phone-tile.turning:not(:has(.spin))::after { content: ''; flex: none; box-sizing: border-box; width: 14px; height: 14px; border-radius: 50%; border: 2px solid color-mix(in srgb, currentColor 28%, transparent); border-top-color: currentColor; animation: turning 0.7s linear infinite; }
+.btn.turning:has(> svg) > svg { display: none !important; }
+:is(.btn, .focus-go).turning:not(:has(> svg)) { -webkit-text-fill-color: transparent; }
+:is(.btn, .focus-go).turning:not(:has(> svg))::before { position: absolute; top: calc(50% - 7px); left: calc(50% - 7px); }
+@keyframes turning { to { transform: rotate(360deg); } }
 .btn[data-ic="refresh"] svg { transition: transform 0.45s cubic-bezier(0.2, 0.8, 0.2, 1); }
 .btn[data-ic="refresh"]:active svg { transform: rotate(180deg); transition-duration: 0.1s; }
 @media (prefers-reduced-motion: reduce) { .btn[data-ic="refresh"]:active svg { transform: none; } }
