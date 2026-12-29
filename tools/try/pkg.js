@@ -5,7 +5,8 @@ const [exe, mode, shot, ...more] = process.argv.slice(2);
 const say = (...a) => console.log('RESULT', mode, ...a), wait = (ms) => new Promise((r) => setTimeout(r, ms));
 (async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'td-try-')), port = 9300 + Math.floor(Math.random() * 90);
-  if (mode === 'multi') fs.writeFileSync(path.join(dir, 'multi.json'), '{"on":true}');
+  const at = process.platform === 'darwin' ? path.join(os.homedir(), 'Library/Application Support/MacShare') : dir; fs.mkdirSync(at, { recursive: true });
+  if (mode === 'multi') fs.writeFileSync(path.join(at, 'multi.json'), '{"on":true}');
   for (const run of [1, 2]) {
     const t0 = Date.now(); let out = '';
     const p = spawn(exe, [`--user-data-dir=${dir}`, `--remote-debugging-port=${port + run}`, ...more], { stdio: ['ignore', 'pipe', 'pipe'] });
