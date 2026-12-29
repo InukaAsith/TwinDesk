@@ -11,9 +11,9 @@
   const src = me && me.dataset.src;
   if (!src || !window.TdModules) return;
   if (me.dataset.if && !new URLSearchParams(location.search).has(me.dataset.if)) return; // plugins' part of the window, only while one adds to it
-  if (!TdModules.scriptOn(TdModules.off || [], src)) {
-    for (const m of TdModules.SCRIPTS[src.split("/").pop()] || []) if (!TdModules.skipped.includes(m)) TdModules.skipped.push(m); // General › Modules still lists them
-    return;
-  }
-  document.write(`<script src="${src.replace(/[^\w./-]/g, '')}"></` + 'script>');
+  const list = src.split(' '), on = list.filter((x) => TdModules.scriptOn(TdModules.off || [], x));
+  for (const x of list) if (!on.includes(x)) for (const m of TdModules.SCRIPTS[x.split("/").pop()] || []) if (!TdModules.skipped.includes(m)) TdModules.skipped.push(m); // General › Modules still lists them
+  // A package has those that follow each other in one file too (tools/join-scripts.js): for when none of them is off.
+  const load = me.dataset.joined && on.length === list.length ? [me.dataset.joined] : on;
+  document.write(load.map((x) => `<script src="${x.replace(/[^\w./-]/g, '')}"></` + 'script>').join(''));
 })();
