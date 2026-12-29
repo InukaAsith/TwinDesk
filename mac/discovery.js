@@ -71,7 +71,7 @@ class Discovery extends EventEmitter {
     this.rankAddress = (opts && opts.rankAddress) || null;
     this.found = new Map(); // id -> {id, name, os, address, port, fp, lastSeen, invited, addrs}
     this.status = { on: false, error: '', localNetwork: true };
-    this.waiters = new Map(); // address -> resolve(device) for unicast probes
+    this.waiters = new Map(); // address -> Set of resolve(device) for unicast probes
     this.sock = null;
     this.timers = [];
     this.sendErrors = new Set();
@@ -139,13 +139,19 @@ class Discovery extends EventEmitter {
     return new Promise((resolve) => {
       const done = (d) => {
         clearTimeout(timer);
-        this.waiters.delete(address);
+        const set = this.waiters.get(address);
+        if (set) {
+          set.delete(done); // only itself: a newer ask to the same address stays waiting
+          if (!set.size) this.waiters.delete(address);
+        }
         resolve(d);
       };
       const timer = setTimeout(() => done(null), P.PROBE_REPLY_MS);
-      this.waiters.set(address, done);
+      let set = this.waiters.get(address);
+      if (!set) this.waiters.set(address, (set = new Set()));
+      set.add(done);
       this.probe(address);
-      setTimeout(() => this.waiters.has(address) && this.probe(address), 500); // UDP may drop one
+      setTimeout(() => this.waiters.get(address)?.size && this.probe(address), 500); // UDP may drop one
     });
   }
 
@@ -280,8 +286,8 @@ class Discovery extends EventEmitter {
     };
     this.found.set(m.id, d);
     // Unicast ask(address) must resolve with the actual respondent at rinfo.address, not a cached alternate IP.
-    const w = this.waiters.get(rinfo.address);
-    if (w) w({ ...respondent });
+    const ws = this.waiters.get(rinfo.address);
+    if (ws) for (const w of [...ws]) w({ ...respondent });
     if (m.t === P.T.INVITE) this.emit('invite', d);
     if (!old || old.name !== d.name || old.address !== d.address || old.port !== d.port || old.os !== d.os || old.dialPort !== d.dialPort || old.invited !== d.invited) this.emit('change');
   }
