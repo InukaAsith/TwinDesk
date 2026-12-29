@@ -3,7 +3,7 @@
 # every app's own copy of them (place()).
 # The mark: a blue macOS window in front of a violet Windows window, and one cursor where they overlap, on a
 # near-black tile (dark) or a pale one (light). Three looks (General > Appearance > Logo): coloured glass
-# (mark.png, the start screen's own drawing: make-mark.js), in the apps and on the taskbar without a tile; flat/, on its tile; classic/, the one before them: frosted windows on a blue-violet tile or a black one.
+# (make-mark.js: the start screen's own drawing), in the apps and on the taskbar without a tile; flat/, on its tile; classic/, the one before them: frosted windows on a blue-violet tile or a black one.
 import importlib.util
 import os
 import sys
@@ -87,15 +87,15 @@ def tile(dark):
     return gradient([(0, hexc('#26262c')), (1, hexc('#030304'))] if dark else [(0, hexc('#ffffff')), (1, hexc('#dfe3f1'))])
 
 
-def mark(n):
+def mark(n, name='mark.png'):
     """The mark alone, n px, with nothing behind it."""
-    return Image.open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'mark.png')).convert('RGBA').resize((n, n), Image.LANCZOS)
+    return Image.open(os.path.join(os.path.dirname(os.path.abspath(__file__)), name)).convert('RGBA').resize((n, n), Image.LANCZOS)
 
 
 def icon(dark=False, look='glass', wide=0.74):
     if look == 'glass':  # `wide`: the mark's part of the tile
-        im = tile(dark); n = round(S * wide)
-        im.alpha_composite(mark(n), ((S - n) // 2, (S - n) // 2))
+        im = tile(dark); n = round(S * wide * 21 / 16.8); e = max(0, (n - S) // 2)  # mark-tile.png: the same mark, room around it for its shadow
+        im.alpha_composite(mark(n, 'mark-tile.png').crop((e, e, n - e, n - e)), (max(0, (S - n) // 2),) * 2)
         return im
     if look == 'flat':
         im = tile(dark)
@@ -257,7 +257,7 @@ def place(out):
 def banner(path):
     """Android TV's home row: the mark and the name, the words from the banner there (white on any ground)."""
     im = tile(True).resize((640, 360), Image.LANCZOS)
-    im.alpha_composite(mark(252), (62, 54))
+    im.alpha_composite(mark(315, 'mark-tile.png'), (30, 22))
     im.alpha_composite(Image.open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'banner-words.png')).convert('RGBA'), (0, 0))
     im.convert('RGB').save(path)
 
