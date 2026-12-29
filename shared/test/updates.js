@@ -77,6 +77,10 @@ assert(formatted.includes('<strong>improvements</strong>'));
 assert(formatted.includes('<code class="mono">zero-gc</code>'));
 assert(formatted.includes('https://github.com/InukaAsith/TwinDesk') && !formatted.includes('<a '));
 
+// A numbered list keeps its number when it does not start at 1 (say, after a paragraph).
+assert(formatReleaseNotes('1. first\n\nA note in between.\n\n2. second').includes('<ol class="updater-list" start="2">'));
+assert(formatReleaseNotes('1. first\n2. second').includes('<ol class="updater-list">'), 'a list from 1 needs no start');
+
 // HTML escaping verification
 const dirty = '## <script>alert(1)</script>\n* <img src=x onerror=alert(2)>';
 const safe = formatReleaseNotes(dirty);
