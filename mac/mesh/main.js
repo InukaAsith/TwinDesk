@@ -1091,6 +1091,11 @@ app.whenReady().then(() => {
   svc.phoneDir = phoneDir;
   svc.wired = new Wired({ adb, raw: server, peer: phoneDir, getId: () => id.macId, getName: () => id.macName,
     hasPhone: () => pairing.list().some((x) => P.isPhoneOs(x.os)) });
+  svc.tailTurn = new (require('../../shared/tailturn.js').TailTurn)({
+    enabled: () => !(settings && settings.net && settings.net.tailscale === false),
+  });
+  server.tailTurnWait = (ctx) => svc.tailTurn.waitFor(ctx);
+  server.tailIceFor = (ctx) => svc.tailTurn.iceFor(ctx);
   pairing.isWired = (nonce) => svc.wired.knows(nonce) || qrKnows(nonce); // the cable, or Connection's QR code (Allow only)
   pairing.isQr = qrKnows;
   pairing.consumeQr = () => { qrPair = null; }; // a QR pairing that went through: the link is single-use
@@ -2016,6 +2021,7 @@ app.on('before-quit', () => {
   if (svc && svc.phone) svc.phone.shutdown();
   if (svc && svc.phoneDrive) svc.phoneDrive.shutdown();
   if (svc && svc.wired) svc.wired.stop();
+  if (svc && svc.tailTurn) svc.tailTurn.stop();
   if (svc) svc.shutdown(); // KVM home first, so the helper releases input
   if (discovery) discovery.stop();
   if (links) links.close();

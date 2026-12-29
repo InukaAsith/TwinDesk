@@ -99,10 +99,12 @@ class Sender extends EventEmitter {
     if (this.live.has(session)) this._toWin({ t: 'inset', session, inset: inset || null });
   }
 
-  // A phone on the USB cable: WebRTC through the relay (wired.js), else null.
+  // A phone on the USB cable (or over Tailscale): WebRTC through its relay, else null.
   _ice() {
-    const c = this.link.hosting && this.link.server && this.link.server.current;
-    return (c && c.ice) || OnePort.of(this.link);
+    const srv = this.link.hosting && this.link.server;
+    if (!srv) return OnePort.of(this.link);
+    const c = (this.link.id && srv.clients && srv.clients.get(this.link.id)) || srv.current;
+    return (c && (c.ice || c.tailIce)) || OnePort.of(this.link);
   }
 
   stop(session, tellMac = true) {
