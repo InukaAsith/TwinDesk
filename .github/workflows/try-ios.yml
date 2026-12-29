@@ -2,7 +2,7 @@
 name: Try iOS
 on:
   push:
-    branches: ['claude/eager-darwin-u230aa']
+    branches: ['optimize']
     paths: ['.github/workflows/try-ios.yml', 'ios/**', 'tools/try/Try.swift']
 permissions:
   contents: read
