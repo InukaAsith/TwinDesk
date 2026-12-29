@@ -1198,6 +1198,7 @@ app.whenReady().then(() => {
           } else peer.on(`t:${t}`, (m) => fn(m));
         },
         send: (m) => peer.sendToClient(m),
+        get current() { return peer.current; },
         connected: computer,
         ble: () => !!(peer.current && peer.current.transport === 'ble'),
         closed: (fn) => peer.on('closed', fn),

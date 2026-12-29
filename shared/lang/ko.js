@@ -5212,5 +5212,5 @@
   "Everything through one port": "모두 한 포트로",
   "Screens, sound, files, mouse and keyboard all use the TCP port, for networks that open only one. Turn it on on the computer the others connect to. A little slower. Needs a restart": "화면, 소리, 파일, 마우스와 키보드가 모두 TCP 포트를 사용합니다. 포트를 하나만 여는 네트워크용입니다. 다른 기기가 연결하는 컴퓨터에서 켜세요. 조금 느려집니다. 다시 시작해야 합니다",
   "Use 80, 443 or a number from 1024 to 65535": "80, 443 또는 1024~65535 사이의 숫자를 사용하세요",
-  "TwinDesk uses port {port} for something else. Use another one": "TwinDesk가 {port} 포트를 다른 용도로 사용합니다. 다른 포트를 사용하세요",
+  "Port {port} can’t be used here. Use another one": "{port} 포트는 여기에서 사용할 수 없습니다. 다른 포트를 사용하세요",
 });

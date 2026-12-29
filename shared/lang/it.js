@@ -4805,5 +4805,5 @@
   "Everything through one port": "Tutto attraverso una porta",
   "Screens, sound, files, mouse and keyboard all use the TCP port, for networks that open only one. Turn it on on the computer the others connect to. A little slower. Needs a restart": "Schermi, audio, file, mouse e tastiera usano tutti la porta TCP, per le reti che ne aprono solo una. Attivalo sul computer a cui si collegano gli altri. Un po’ più lento. Richiede il riavvio",
   "Use 80, 443 or a number from 1024 to 65535": "Usa 80, 443 o un numero da 1024 a 65535",
-  "TwinDesk uses port {port} for something else. Use another one": "TwinDesk usa la porta {port} per altro. Usane un’altra",
+  "Port {port} can’t be used here. Use another one": "La porta {port} non può essere usata qui. Usane un’altra",
 });

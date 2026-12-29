@@ -5237,5 +5237,5 @@
   "Everything through one port": "كل شيء عبر منفذ واحد",
   "Screens, sound, files, mouse and keyboard all use the TCP port, for networks that open only one. Turn it on on the computer the others connect to. A little slower. Needs a restart": "الشاشات والصوت والملفات والماوس ولوحة المفاتيح تستخدم كلها منفذ TCP، للشبكات التي تفتح منفذًا واحدًا فقط. شغّله على الكمبيوتر الذي تتصل به الأجهزة الأخرى. أبطأ قليلًا. يلزم إعادة التشغيل",
   "Use 80, 443 or a number from 1024 to 65535": "استخدم 80 أو 443 أو رقمًا من 1024 إلى 65535",
-  "TwinDesk uses port {port} for something else. Use another one": "يستخدم TwinDesk المنفذ {port} لشيء آخر. استخدم منفذًا غيره",
+  "Port {port} can’t be used here. Use another one": "لا يمكن استخدام المنفذ {port} هنا. استخدم منفذًا غيره",
 });

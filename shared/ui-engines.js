@@ -75,7 +75,8 @@ UI.portRows = () => {
   const { el } = UI;
   const t = (...args) => (typeof I18n === 'undefined' ? args[0] : I18n.t(...args));
   const STANDARD = { tcp: 47800, udp: 47801 };
-  const TAKEN = { tcp: [47801, 47802, 47803, 47806, 47807], udp: [5353] }; // TwinDesk's own for other things (shared/ports.js)
+  // TwinDesk's own for other things, and those Chromium never connects to (shared/ports.js)
+  const TAKEN = { tcp: [47801, 47802, 47803, 47806, 47807, 1719, 1720, 1723, 2049, 3659, 4045, 4190, 5060, 5061, 6000, 6566, 6665, 6666, 6667, 6668, 6669, 6697, 10080], udp: [5353] };
   const restart = () => { const b = UI.button(t('Restart'), () => UI.api.relaunch(), 'small primary'); b.hidden = true; return b; };
   const port = (kind, key, label, hint) => {
     const input = el('input', { type: 'text', class: 'port-in', placeholder: String(STANDARD[kind]), maxLength: 5, inputMode: 'numeric', autocomplete: 'off', spellcheck: false, attrs: { 'aria-label': label } });
@@ -86,7 +87,7 @@ UI.portRows = () => {
       const text = input.value.trim(), n = Number(text);
       const std = !text || n === STANDARD[kind];
       if (!std && (!/^\d+$/.test(text) || n > 65535 || (n < 1024 && ![53, 80, 443].includes(n)))) row.setHint(t('Use 80, 443 or a number from 1024 to 65535'));
-      else if (TAKEN[kind].includes(n)) row.setHint(t('TwinDesk uses port {port} for something else. Use another one', { port: n }));
+      else if (TAKEN[kind].includes(n)) row.setHint(t('Port {port} can’t be used here. Use another one', { port: n }));
       else { row.setHint(hint); UI.api.setApp({ [key]: std ? 0 : n }); return; }
       input.value = saved;
     };

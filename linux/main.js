@@ -877,6 +877,7 @@ function loadCamera() {
         }
       },
       send: (m) => (isComp() ? link.send(m) : isTv() ? phoneServer.sendToClient(m) : false),
+      get current() { return isComp() ? link.current : null; },
       connected: computer,
       ble: () => !!(isComp() && link.current && link.current.transport === 'ble'),
       closed: (fn) => {

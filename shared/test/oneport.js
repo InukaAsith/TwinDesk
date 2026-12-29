@@ -33,7 +33,9 @@ const peer = (ip, port) => { const b = Buffer.alloc(8); b[1] = 1; b.writeUInt16B
 (async () => {
   // ---- choosing ----
   assert.deepStrictEqual(Ports.settings({}), { tcpPort: 0, udpPort: 0, onePort: false });
-  assert.deepStrictEqual([5000, '443', 80, 47800, 47802, 22, 70000, 'x', 1.5].map((v) => Ports.clean(v, 'tcp')), [5000, 443, 80, 0, 0, 0, 0, 0, 0]);
+  assert.deepStrictEqual([5000, '443', 80, 47800, 47802, 22, 70000, 'x', 1.5, 5060, 10080].map((v) => Ports.clean(v, 'tcp')), [5000, 443, 80, 0, 0, 0, 0, 0, 0, 0, 0]);
+  const ui = /const TAKEN = \{ tcp: \[([^\]]*)\]/.exec(fs.readFileSync(path.join(__dirname, '../ui-engines.js'), 'utf8'))[1].split(',').map(Number);
+  assert.deepStrictEqual(ui, [47801, 47802, 47803, 47806, 47807, ...Ports.REFUSED], 'the page refuses the same ones');
   assert.deepStrictEqual([47801, 5353, 5001].map((v) => Ports.clean(v, 'udp')), [0, 0, 5001]);
   delete process.env.MACSHARE_DEV_PORT;
   assert.deepStrictEqual([Ports.now(), Ports.udpAll(), Ports.standard(() => {})], [{ tcp: 47800, udp: 47801, one: false }, [47801], null]);
