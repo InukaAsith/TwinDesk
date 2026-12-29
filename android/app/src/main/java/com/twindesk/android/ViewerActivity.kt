@@ -160,8 +160,13 @@ private fun Viewer(core: Core, host: WebHost, started: Boolean, rail: MirrorRail
         1f,
     ) == 0f
     val s = core.screen
+    val u = core.unlock
+    val canUnlock = u.canUnlockHost()
     // The On-screen gamepad: a page of its own, made only while it shows, and the phone held sideways for it.
     val activity = LocalContext.current as android.app.Activity
+    LaunchedEffect(u.pending, v) {
+        if (u.pending != null) u.prompt(activity)
+    }
     val padSetting = core.remote.overScreen
     var padShown by remember { mutableStateOf(true) }
     val padOn = padSetting && padShown
@@ -181,11 +186,11 @@ private fun Viewer(core: Core, host: WebHost, started: Boolean, rail: MirrorRail
         if (pad != null && started) core.remote.attach(pad, "gamepad")
         onDispose { pad?.let { core.remote.detach(it) } }
     }
-    LaunchedEffect(bar, s.spaceNote) {
-        if (bar && s.spaceNote.isEmpty()) { delay(4000); bar = false }
+    LaunchedEffect(bar, s.spaceNote, canUnlock) {
+        if (bar && s.spaceNote.isEmpty() && !canUnlock) { delay(4000); bar = false }
     }
-    LaunchedEffect(s.spaceNote) {
-        if (s.spaceNote.isNotEmpty()) bar = true
+    LaunchedEffect(s.spaceNote, canUnlock) {
+        if (s.spaceNote.isNotEmpty() || canUnlock) bar = true
     }
     val desks = s.desktopCatalog
     // A catalog from this Mac, while it is sharing and taking input, is the new sheet.
@@ -225,6 +230,7 @@ private fun Viewer(core: Core, host: WebHost, started: Boolean, rail: MirrorRail
                         modifier = Modifier.padding(end = 4.dp).clip(RoundedCornerShape(6.dp))
                             .background(if (core.link.wired) Color(0xFF30D158).copy(alpha = 0.35f) else Color(0x33FFFFFF)).padding(horizontal = 6.dp, vertical = 2.dp),
                     )
+                    if (canUnlock) FilledTonalButton(onClick = { u.want(); bar = true }) { Text(tr("Unlock")) }
                     if (s.remote) {
                         if (!sheetReady) {
                             for (mode in listOf("mirror", "extend")) {

@@ -34,7 +34,7 @@
     { id: 'fileshelf', label: 'File Shelf', pages: [], part: 'files' }, // off: no tab, no window, no tray item, the pointer isn't watched
     { id: 'mount', label: 'Mount', pages: ['mount'] },
     { id: 'audio', label: 'Audio', pages: ['audio'] },
-    { id: 'camera', label: 'Camera', pages: ['camera'] },
+    { id: 'camera', label: 'Camera', pages: ['camera', 'controller'] },
     { id: 'rezume', label: 'ReZume', pages: ['rezume'] },
     { id: 'terminal', label: 'Terminal', pages: ['terminal'] },
     { id: 'calls', label: 'Calls', pages: ['calls', 'ios-calls'] },
