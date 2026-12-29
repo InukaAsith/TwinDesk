@@ -161,5 +161,14 @@
   "{name} wants to see this TV’s screen. Tap Start and allow screen capture.": "{name} 请求查看本电视画面，请点击「开始」并允许录屏。",
   "Start": "开始",
   "Show this TV on {name}": "在 {name} 上显示电视画面",
-  "Opens this TV’s screen in a window on {name}.": "在 {name} 上以窗口形式打开本电视画面。"
+  "Opens this TV’s screen in a window on {name}.": "在 {name} 上以窗口形式打开本电视画面。",
+  "Background keep-alive": "后台保活",
+  "Allowed. This TV won’t restrict {app} in the background.": "已允许。系统不会限制 {app} 在后台运行。",
+  "Allow {app} to stay connected when you return to the home screen or switch apps.": "允许 {app} 在返回桌面或切换其他应用时保持后台连接。",
+  "Allow background running": "允许后台运行",
+  "Keep connected in the background": "保持后台连接",
+  "To stay connected when you return to the home screen or open other apps, allow {app} to run in the background without battery optimization.": "为避免返回桌面或打开其他应用时断开连接，请允许 {app} 忽略电池优化并在后台运行。",
+  "Allow": "去设置",
+  "Later": "稍后",
+  "Open TV Settings › Apps › {app} and allow background running": "请在电视「设置 › 应用 › {app}」中允许后台运行"
 }

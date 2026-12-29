@@ -145,6 +145,7 @@ class MainActivity : Activity() {
         tv.shown(true)
         drawn = ""
         render()
+        maybePromptKeepAlive()
     }
 
     override fun onStop() {
@@ -202,6 +203,31 @@ class MainActivity : Activity() {
         val pkg = "com.google.android.webview"
         val ok = runCatching { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("market://details?id=$pkg"))) }.isSuccess
         if (!ok) Toast.makeText(this, "Find Android System WebView in your TV’s app store and update it.", Toast.LENGTH_LONG).show()
+    }
+
+    private fun ignoringBatteryOptimizations(): Boolean {
+        val pm = getSystemService(android.os.PowerManager::class.java) ?: return true
+        return pm.isIgnoringBatteryOptimizations(packageName)
+    }
+
+    @android.annotation.SuppressLint("BatteryLife")
+    private fun openBatteryOptimizationSettings() {
+        val pkg = Uri.parse("package:$packageName")
+        val ok = runCatching { startActivity(Intent(android.provider.Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, pkg)) }.isSuccess
+            || runCatching { startActivity(Intent(android.provider.Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)) }.isSuccess
+            || runCatching { startActivity(Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, pkg)) }.isSuccess
+        if (!ok) Toast.makeText(this, tr("Open TV Settings › Apps › {app} and allow background running", "app" to appName), Toast.LENGTH_LONG).show()
+    }
+
+    private fun maybePromptKeepAlive() {
+        if (tv.store.bgSetupAsked || ignoringBatteryOptimizations()) return
+        tv.store.bgSetupAsked = true
+        android.app.AlertDialog.Builder(this)
+            .setTitle(tr("Keep connected in the background"))
+            .setMessage(tr("To stay connected when you return to the home screen or open other apps, allow {app} to run in the background without battery optimization.", "app" to appName))
+            .setPositiveButton(tr("Allow")) { _, _ -> openBatteryOptimizationSettings() }
+            .setNegativeButton(tr("Later"), null)
+            .show()
     }
 
     private fun pickFiles() {
@@ -428,6 +454,13 @@ class MainActivity : Activity() {
         choices(tr("Open the screen when a computer shares"), listOf("on" to tr("On"), "off" to tr("Off")), if (tv.store.autoShow) "on" else "off") { tv.store.autoShow = it == "on"; tv.changed() }
         text(tr("When a computer picks this TV in Share screen, its screen opens here. With Off, open it from Screen."), 15f)
         row(button(tr("Pointer, wheel and shortcuts"), "gocontrols") { rail.getValue("controls").requestFocus() })
+        heading(tr("Background keep-alive"))
+        if (ignoringBatteryOptimizations()) {
+            text(tr("Allowed. This TV won’t restrict {app} in the background.", "app" to appName), 15f)
+        } else {
+            text(tr("Allow {app} to stay connected when you return to the home screen or switch apps.", "app" to appName), 15f)
+            row(button(tr("Allow background running"), "bgkeepalive") { openBatteryOptimizationSettings() })
+        }
         heading(tr("This TV’s name"))
         text(tr("Computers see this TV as {name}. Change it in the TV’s Settings, under Device Preferences › About › Device name.", "name" to tv.store.deviceName), 16f)
         if (Build.VERSION.SDK_INT < 29) {
