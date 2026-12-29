@@ -176,8 +176,8 @@ async function main() {
   }, null, 2));
 
   for (const p of ['windows/app.html', 'windows/mesh/app.html']) require('../../tools/join-scripts').join(STAGE, p); // a window reads a few files, not a hundred
-  const pack = await require('../../tools/make-apppack').make(STAGE);
-  console.log(`app.pack: ${pack.count} modules`); // a start reads one file, not hundreds (shared/apppack.js)
+  const packed = await require('../../tools/make-apppack').make(STAGE);
+  console.log(`app.pack: ${packed.count} modules`); // a start reads one file, not hundreds (shared/apppack.js)
 
   for (const arch of ARCHS) await (STORE ? packStore(arch) : PORTABLE ? packPortable(arch) : pack(arch));
 }
