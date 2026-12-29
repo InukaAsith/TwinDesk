@@ -26,7 +26,7 @@ UI.tab({
     const ipInput = el('input', { type: 'text', placeholder: '192.168.1.20', autocomplete: 'off', spellcheck: false, attrs: { 'aria-label': tr('Address') } });
     const ipBtn = UI.button(tr('Connect'), () => api.connectAddress(ipInput.value), 'small primary');
     ipInput.onkeydown = (e) => { if (e.key === 'Enter') ipBtn.click(); };
-    const ipRow = UI.row(tr('Connect by address'), '', [ipInput, ipBtn], { literal: true });
+    const ipRow = UI.row(tr('Connect by address'), '', [el('span', { class: 'field-go' }, [ipInput, ipBtn])], { literal: true });
 
     // Bluetooth: a tablet near that isn't on this network (Let computers connect on it); Find lists them.
     const bleFindBtn = UI.button(tr('Find'), () => api.bleFind(), 'small');

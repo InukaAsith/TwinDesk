@@ -30,6 +30,24 @@
       ],
       "versions": [
         {
+          "version": "3.6.5",
+          "buildVersion": "237",
+          "date": "2026-12-29",
+          "localizedDescription": "Unlock the computer from Home, the Remote and its screen with a button. A new logo and icons, and Korean. Home changes smoothly as a computer connects or goes, and as the app opens. Disconnect lasts until someone connects again.",
+          "downloadURL": "https://github.com/InukaAsith/TwinDesk/releases/download/v3.6.5/TwinDesk.ipa",
+          "size": 7656922,
+          "minOSVersion": "16.0"
+        },
+        {
+          "version": "3.6.4",
+          "buildVersion": "230",
+          "date": "2026-12-29",
+          "localizedDescription": "Unlock the computer from Home, the Remote and its screen with a button. A new logo and icons, and Korean. Home changes smoothly as a computer connects or goes, and as the app opens. Disconnect lasts until someone connects again.",
+          "downloadURL": "https://github.com/InukaAsith/TwinDesk/releases/download/v3.6.4/TwinDesk.ipa",
+          "size": 7233009,
+          "minOSVersion": "16.0"
+        },
+        {
           "version": "3.6.3",
           "buildVersion": "226",
           "date": "2026-12-28",

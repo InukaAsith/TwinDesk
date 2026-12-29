@@ -321,7 +321,7 @@
   const wideQ = matchMedia('(min-width: 760px)');
   const darkQ = matchMedia('(prefers-color-scheme: dark)');
   const isDark = () => prefs.theme === 'dark' || (prefs.theme !== 'light' && darkQ.matches);
-  const logo = () => (isDark() ? '/logo-dark.png' : '/logo-light.png');
+  const logo = () => '/icon.png';
   const ACCENTS = ['#0a84ff', '#5e5ce6', '#bf5af2', '#ff375f', '#ff453a', '#ff9f0a', '#30d158', '#00c7be', '#8e8e93'];
   function applyLook() {
     const h = document.documentElement;

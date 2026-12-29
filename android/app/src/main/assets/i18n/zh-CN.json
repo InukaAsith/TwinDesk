@@ -1113,7 +1113,7 @@
   "{h} h": "{h} 小时",
   "{h} h {m} min": "{h} 小时 {m} 分钟",
   "{n} min": "{n} 分钟",
-  "Theme, accent colour and language": "主题、强调色和语言",
+  "Theme and accent colour": "主题和强调色",
   "What TwinDesk may use on this device": "TwinDesk 可在此设备上使用的内容",
   "Zoom": "缩放",
   "Open permissions": "打开权限",
