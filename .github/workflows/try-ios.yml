@@ -10,35 +10,35 @@ concurrency: { group: try-ios, cancel-in-progress: true }
 jobs:
   measure:
     runs-on: xcode-27
-    timeout-minutes: 45
-    strategy: { fail-fast: false, matrix: { version: [before, after] } }
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
         with: { fetch-depth: 0 }
-      - name: Build
+      - name: Build both
         run: |
           sudo xcode-select -s "$(bash ios/xcode.sh)"; brew install xcodegen >/dev/null
-          [ ${{ matrix.version }} = after ] || git checkout b2c167f -- ios
-          cp tools/try/Try.swift ios/TwinDesk/App/
-          sed -i '' -E 's/@Synced private\(set\) var (state|host)/@Synced var \1/' ios/TwinDesk/Core/Link.swift
-          sed -i '' 's/^        Core.shared.start()$/        Core.shared.start(); Try.shared.run()/' ios/TwinDesk/App/*.swift
-          grep -c "Try.shared" ios/TwinDesk/App/*.swift
-          cd ios && xcodegen generate --quiet
-          xcodebuild -project TwinDesk.xcodeproj -scheme TwinDesk -configuration Release -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
-            -derivedDataPath build ARCHS=arm64 CODE_SIGNING_ALLOWED=YES CODE_SIGN_IDENTITY=- build > /tmp/build.txt 2>&1 || { grep -E "error|warning: unre" /tmp/build.txt | sort -u | head -30; exit 1; }
-      - name: Measure
+          b() { rm -rf /tmp/$1; mkdir /tmp/$1; cp -R . /tmp/$1/; cd /tmp/$1; [ $1 = after ] || git checkout -q b2c167f -- ios
+            cp tools/try/Try.swift ios/TwinDesk/App/
+            sed -i '' -E 's/@Synced private\(set\) var (state|host)/@Synced var \1/' ios/TwinDesk/Core/Link.swift
+            sed -i '' 's/^        Core.shared.start()$/        Core.shared.start(); Try.shared.run()/' ios/TwinDesk/App/*.swift
+            cd ios && xcodegen generate --quiet
+            xcodebuild -project TwinDesk.xcodeproj -scheme TwinDesk -configuration Release -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
+              -derivedDataPath build ARCHS=arm64 CODE_SIGNING_ALLOWED=YES CODE_SIGN_IDENTITY=- build > /tmp/build-$1.txt 2>&1 || { grep -E "error" /tmp/build-$1.txt | sort -u | head -30; exit 1; }; }
+          (b before) & p=$!; (b after); wait $p
+      - name: Measure in turns
         run: |
           within() { perl -e 'alarm shift; exec @ARGV' "$@"; }
           D=$(xcrun simctl list devices available | grep -m1 -E '^ *iPhone 18 Pro \(' | grep -oE '[0-9A-F]{8}(-[0-9A-F]{4}){3}-[0-9A-F]{12}')
-          xcrun simctl boot $D; within 600 xcrun simctl bootstatus $D -b > /dev/null
-          within 400 xcrun simctl install $D ios/build/Build/Products/Release-iphonesimulator/TwinDesk.app
-          for i in 1 2 3; do
-            xcrun simctl terminate $D com.twindesk.ios 2>/dev/null || true; sleep 4
-            (within 75 xcrun simctl launch --console-pty $D com.twindesk.ios -intro.v 3.6 || true) 2>&1 | while IFS= read -r l; do
-              case "$l" in *RESULT\ SHOT*) n=$(echo "$l" | tr -d '\r' | awk '{print $NF}'); [ $i = 3 ] && { sleep 1; xcrun simctl io $D screenshot --type=jpeg /tmp/$n.jpg >/dev/null 2>&1; };; *RESULT*) echo "$i ${{ matrix.version }} $l";; esac
-            done
-          done
-          (within 60 xcrun simctl launch --console-pty $D com.twindesk.ios -intro.v 3.6 >/dev/null 2>&1 || true) & sleep 8
-          P=$(pgrep -f 'TwinDesk.app/TwinDesk' | head -1); sample $P 22 2 -mayDie -file /tmp/s.txt >/dev/null 2>&1 || true; python3 tools/try/hot.py /tmp/s.txt || true
-          for n in connected idle; do [ -f /tmp/$n.jpg ] && { sips -Z 700 -s formatOptions 45 /tmp/$n.jpg >/dev/null; echo "PIC $n $(base64 -i /tmp/$n.jpg | tr -d '\n')"; }; done
+          xcrun simctl boot $D; within 600 xcrun simctl bootstatus $D -b > /dev/null; sleep 60
+          for i in 1 2 3 4; do for v in before after; do
+            xcrun simctl terminate $D com.twindesk.ios 2>/dev/null || true
+            within 200 xcrun simctl install $D /tmp/$v/ios/build/Build/Products/Release-iphonesimulator/TwinDesk.app; sleep 5
+            rm -f /tmp/out.txt; (within 75 xcrun simctl launch --console-pty $D com.twindesk.ios -intro.v 3.6 > /tmp/out.txt 2>&1 || true) & w=$!
+            if [ $i = 4 ]; then
+              for k in $(seq 1 60); do grep -q "RESULT open" /tmp/out.txt && break; sleep 0.5; done
+              sample $(pgrep -f 'TwinDesk.app/TwinDesk' | head -1) 14 1 -mayDie -file /tmp/s-$v.txt > /dev/null 2>&1 || true
+            fi
+            wait $w; grep -a RESULT /tmp/out.txt | sed "s/^/$i $v /"
+          done; done
+          for v in before after; do python3 tools/try/hot.py /tmp/s-$v.txt | sed "s/^/$v /" || true; done
           ls ~/Library/Logs/DiagnosticReports/ | grep TwinDesk || echo "no crash reports"

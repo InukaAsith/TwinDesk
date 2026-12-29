@@ -16,5 +16,5 @@ for l in open(sys.argv[1], errors='replace'):
     if all(k != s[1] for s in stack): tot[k] += n
     stack.append((d, k))
 print('RESULT HOT total samples', total)
-for lib, n in (('TwinDesk', 45), ('', 60)):
+for lib, n in (('TwinDesk: ', 90), ('', 120)):
     for k, v in [x for x in tot.most_common(3000) if x[0].startswith(lib)][:n]: print('RESULT HOT', v, k)
