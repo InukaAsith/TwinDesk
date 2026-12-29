@@ -34,6 +34,8 @@ class HevcToH264 extends EventEmitter {
     super();
     this.closed = false;
     this.buf = Buffer.alloc(0);
+    this.scanned = 0; // of buf, looked through for the delimiters
+    this.auds = []; // … found
     this.pts = 0;
     this.proc = spawn(bin, [
       '-hide_banner', '-loglevel', 'error', '-nostdin',
@@ -65,11 +67,26 @@ class HevcToH264 extends EventEmitter {
 
   _out(d) {
     this.buf = this.buf.length ? Buffer.concat([this.buf, d]) : d;
-    const starts = nals(this.buf);
+    // As nals(), only the bytes not looked through yet: a big frame comes in many pieces.
+    const buf = this.buf, auds = this.auds;
+    let i = this.scanned;
+    for (; i + 3 < buf.length; i++) {
+      if (buf[i] !== 0 || buf[i + 1] !== 0) continue;
+      const short = buf[i + 2] === 1;
+      if (!short && (buf[i + 2] !== 0 || buf[i + 3] !== 1)) continue;
+      if (!short && i + 4 >= buf.length) break; // its type comes with the next piece
+      if (typeAt(buf, i) === NAL_AUD) auds.push(i);
+      i += short ? 2 : 3;
+    }
+    this.scanned = i;
     // Access units: from one delimiter to the next (the last one waits for more).
-    const auds = starts.filter((s) => typeAt(this.buf, s) === NAL_AUD);
-    for (let i = 0; i + 1 < auds.length; i++) this._unit(this.buf.subarray(auds[i], auds[i + 1]));
-    if (auds.length > 1) this.buf = Buffer.from(this.buf.subarray(auds[auds.length - 1]));
+    for (let k = 0; k + 1 < auds.length; k++) this._unit(buf.subarray(auds[k], auds[k + 1]));
+    if (auds.length > 1) {
+      const last = auds[auds.length - 1];
+      this.buf = Buffer.from(buf.subarray(last));
+      this.scanned -= last;
+      this.auds = [0];
+    }
   }
 
   _unit(au) {

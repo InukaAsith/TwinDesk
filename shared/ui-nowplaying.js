@@ -375,7 +375,8 @@ UI.nowPlaying = (onShow) => {
     const s = state;
     if (!s) return;
     const ancs = viaAncs();
-    const m = s.phoneMedia, theirs = ancs ? s.ancs.nowPlaying || null : UI.isPhone(s) && m && m.now ? m.now : null, mine = allowed() ? own : null;
+    const m = s.phoneMedia, theirs = ancs ? s.ancs.nowPlaying || null : UI.isPhone(s) && m && m.now && !(m.ancs && (s.audio || {}).phoneMedia === false && !(UI.isIphone && UI.isIphone(s))) ? m.now : null, // the switch off: the iPhone's own page only
+      mine = allowed() ? own : null;
     const before = side;
     // This computer's when picked here, else the one asked for while it has something.
     side = want === 'pc' ? (picked || mine || !theirs ? 'pc' : 'phone') : theirs || !mine ? 'phone' : 'pc';

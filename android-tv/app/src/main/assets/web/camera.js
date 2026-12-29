@@ -3,11 +3,18 @@
 (() => {
   const video = document.getElementById('video');
   const status = document.getElementById('status');
+  const TD = window.TD || {};
+  const lang = typeof TD.lang === 'function' ? TD.lang() : 'en';
+  document.documentElement.lang = lang;
+  document.documentElement.dir = (lang === 'he' || lang === 'ar' || lang === 'fa') ? 'rtl' : 'ltr';
+  const t = (text, vars) => (typeof TD.tr === 'function'
+    ? TD.tr(text, JSON.stringify(vars || {}))
+    : text.replace(/\{(\w+)\}/g, (m, k) => (vars && k in vars ? String(vars[k]) : m)));
   let pc = null;
   let pending = [];
   let turn = 0;
   let mirrored = false;
-  let hostName = 'the computer';
+  let hostName = t('the computer');
 
   function send(msg) {
     if (window.TD && window.TD.send) window.TD.send(JSON.stringify(msg));
@@ -59,7 +66,7 @@
       if (me.connectionState === 'connected') {
         say('');
       } else if (me.connectionState === 'failed') {
-        say('The picture could not get through from ' + hostName + '. Make sure both are on the same network.');
+        say(t('The picture could not get through from {name}. Make sure both are on the same network.', { name: hostName }));
       }
     };
     try {
@@ -94,7 +101,7 @@
     } catch (e) {
       if (pc === me) {
         reset();
-        say('The camera did not start: ' + (e && e.message ? e.message : 'unknown error'));
+        say(t('The camera did not start: {error}', { error: e && e.message ? e.message : t('unknown error') }));
       }
     }
   }
@@ -129,22 +136,22 @@
     }
     if (m.t === 'cam.close') {
       reset();
-      say(hostName + ' stopped its camera.');
+      say(t('{name} stopped its camera.', { name: hostName }));
       return;
     }
     if (m.t === 'cam.state') {
       const st = String(m.status || '');
       if (st === 'starting') {
-        say('Asking ' + hostName + ' for its camera…');
+        say(t('Asking {name} for its camera…', { name: hostName }));
       } else if (st === 'refused') {
         reset();
-        say(hostName + ' is not sharing its camera. Turn on Camera → “Let this TV see this camera” on ' + hostName + '.');
+        say(t('{name} is not sharing its camera. Turn on Camera → “Let this TV see this camera” on {name}.', { name: hostName }));
       } else if (st === 'failed') {
         reset();
-        say(hostName + '’s camera did not start: ' + (m.error || 'unknown error'));
+        say(t('{name}’s camera did not start: {error}', { name: hostName, error: m.error || t('unknown error') }));
       } else if (st === 'ended') {
         reset();
-        say(hostName + ' stopped its camera.');
+        say(t('{name} stopped its camera.', { name: hostName }));
       }
     }
   };

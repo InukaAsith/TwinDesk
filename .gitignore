@@ -37,3 +37,8 @@ mac-helper/lib/
 linux-helper/lib/
 windows/fullkvm/bin/
 linux/fullkvm/bin/
+
+# Drawn again by shared/icon/make-icon.py, only its sizes are kept
+shared/icon/flat/
+shared/icon/classic/
+__pycache__/

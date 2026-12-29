@@ -7,7 +7,9 @@ const { BrowserWindow, ipcMain } = require('electron');
 const { EventEmitter } = require('events');
 const path = require('path');
 const P = require('../shared/protocol.js');
+const OnePort = require('../shared/oneport.js');
 const ScreenCodec = require('../shared/screencodec.js');
+const Idle = require('../shared/idlewindow.js');
 const NativeScreen = require('./native-screen');
 const { interfaces, isIPv4, sameNet } = require('./discovery');
 
@@ -101,6 +103,7 @@ class Sender extends EventEmitter {
   start(opts) {
     const session = ++this.counter;
     this.live.add(session);
+    Idle.cancel(this);
     this.options.set(session, opts);
     const owner = this.link.peerOs === P.OS.ANDROID && opts.offer?.kind === 'screen' && this.link.outbound?.();
     if (owner) this.detailOwners.set(session, owner);
@@ -124,7 +127,7 @@ class Sender extends EventEmitter {
   // A phone on the USB cable (or over Tailscale): WebRTC through its relay, else null.
   _ice() {
     const srv = this.link.hosting && this.link.server;
-    if (!srv) return null;
+    if (!srv) return OnePort.of(this.link); // we connected to it: its one port, if it has only that
     const c = (this.link.id && srv.clients && srv.clients.get(this.link.id)) || srv.current;
     return (c && (c.ice || c.tailIce)) || null;
   }
@@ -139,6 +142,7 @@ class Sender extends EventEmitter {
     const win = this.windows.delete(session);
     this.queue = this.queue.filter((m) => m.session !== session);
     this._toWin({ t: 'stop', session });
+    if (!this.live.size) Idle.soon(this, () => this.live.size > 0, () => { this.ready = false; this.queue = []; }); // nothing sent for a while: no window kept
     if (tellMac && this.link.status.state === 'connected') this.link.send(win ? { t: T.RTC2_STOP, session, win: 'send' } : { t: T.RTC2_STOP, session });
   }
 

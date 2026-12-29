@@ -14,6 +14,7 @@
 const path = require('path');
 const { spawn, execFile } = require('child_process');
 const { EventEmitter } = require('events');
+const { ByteQueue } = require('./bytequeue.js');
 
 // macOS's own capture (the Mac only); ios-control's helper (each platform's build, ios-control/build.sh).
 const BIN = process.platform === 'darwin' ? path.join(__dirname, '..', 'mac-helper', '.build', 'release', 'macshare-iosusb') : '';
@@ -167,15 +168,14 @@ class IosUsbScreen extends EventEmitter {
 
   // scrcpy's packets, as shared/nativescreen.js reads them.
   _read(stream) {
-    let buf = Buffer.alloc(0);
+    const buf = new ByteQueue();
     let need = 12;
     let head = null;
     stream.on('data', (chunk) => {
-      buf = buf.length ? Buffer.concat([buf, chunk]) : chunk;
+      buf.push(chunk);
       while (buf.length >= need) {
         if (!head) {
-          const h = buf.subarray(0, 12);
-          buf = buf.subarray(12);
+          const h = buf.take(12);
           if (h[0] & 0x80) {
             const w = h.readUInt32BE(4);
             const ht = h.readUInt32BE(8);
@@ -191,8 +191,7 @@ class IosUsbScreen extends EventEmitter {
           need = size;
           continue;
         }
-        const data = Buffer.from(buf.subarray(0, head.size));
-        buf = buf.subarray(head.size);
+        const data = buf.own(head.size); // own copy: it goes to the window
         const f = head.ptsFlags;
         head = null;
         need = 12;

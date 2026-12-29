@@ -104,7 +104,7 @@ a file manager or `adb install`. Open it on the TV: computers with TwinDesk open
 are listed. Pick one, check that the TV and the computer show the same code, and confirm on both.
 Then, from the computer: Share screen picks the TV like a phone, Audio plays on it, and File Sharing
 sends files to its Downloads › TwinDesk. For the computer's cursor and keyboard on the TV, switch on
-**TwinDesk TV: cursor and keyboard** in the TV's Settings › Accessibility, then place the TV next to
+**TwinDesk TV** in the TV's Settings › Accessibility, then place the TV next to
 the computer's screen as you would a phone.
 
 ## Many devices at once

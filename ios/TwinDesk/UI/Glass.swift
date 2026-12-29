@@ -223,7 +223,19 @@ func atOnce(_ f: () -> Void) {
     withTransaction(t, f)
 }
 
+// One of Home's decks giving way to another: the old one is gone before the new one is half there. Both half seen, two sets of
+// cards lay over each other, the old ones emptying as their device went.
+extension AnyTransition {
+    static var deck: AnyTransition { .asymmetric(insertion: .opacity.animation(.easeOut(duration: 0.26).delay(0.06)), removal: .opacity.animation(.easeOut(duration: 0.12))) }
+}
+
 extension View {
+    // iOS 26 melts glass that comes into glass that goes near it: not cards.
+    @ViewBuilder
+    func stillGlass() -> some View {
+        if #available(iOS 26.0, *) { glassEffectTransition(.identity) } else { self }
+    }
+
     func rise(_ delay: Double = 0) -> some View { modifier(Rise(delay: delay)) }
 }
 

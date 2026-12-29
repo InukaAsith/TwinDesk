@@ -273,15 +273,17 @@ class Updates(private val core: Core) {
             return 0
         }
 
-        // TwinDesk-2.0.0-full.apk for the full build; the other .apk (TwinDesk-2.0.0.apk) for the standard one.
-        private fun pickApk(assets: org.json.JSONArray?, full: Boolean): Apk? {
+        // TwinDesk-2.0.0-full.apk for the full build; TwinDesk-2.0.0.apk for the standard one. The
+        // version starts with a digit, which keeps the TV asset (TwinDesk-TV-2.0.0.apk, another
+        // package) out whichever order the release lists its assets in.
+        internal fun pickApk(assets: org.json.JSONArray?, full: Boolean): Apk? {
             if (assets == null) return null
             for (i in 0 until assets.length()) {
                 val a = assets.optJSONObject(i) ?: continue
                 val name = a.optString("name")
                 val url = a.optString("browser_download_url")
-                if (!name.endsWith(".apk", true) || url.isEmpty()) continue
-                if (name.contains("full", true) == full) return Apk(name, url, a.optLong("size"), a.optString("digest"))
+                if (url.isEmpty() || !Regex("^TwinDesk-\\d.*\\.apk$", RegexOption.IGNORE_CASE).matches(name)) continue
+                if (name.endsWith("-full.apk", true) == full) return Apk(name, url, a.optLong("size"), a.optString("digest"))
             }
             return null
         }

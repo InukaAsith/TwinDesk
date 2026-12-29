@@ -267,11 +267,11 @@
 .dv-vols[hidden] { display: none; }
 .dv-vols .row.dv-sound { display: flex; flex-direction: column; align-items: stretch; gap: 4px; border: 0; min-width: 0; }
 .dv-vols .row.dv-sound .controls { flex: none; width: 100%; }
-.dv-vol-more, .hub-more { width: 32px; height: 32px; flex: none; display: grid; place-items: center; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--muted); cursor: pointer; }
+.dv-vol-more, button.hub-more { width: 32px; height: 32px; flex: none; display: grid; place-items: center; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--muted); cursor: pointer; }
 .dv-vol-more[hidden] { display: none; }
-.dv-vol-more:hover, .hub-more:hover { background: var(--track-off); color: var(--text); }
-.dv-vol-more svg, .hub-more svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
-.hub-more svg { stroke-width: 2.6; }
+.dv-vol-more:hover, button.hub-more:hover { background: var(--track-off); color: var(--text); }
+.dv-vol-more svg, button.hub-more svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+button.hub-more svg { stroke-width: 2.6; }
 .dv-vol-more[aria-expanded="true"] svg { transform: rotate(180deg); }
 .dv-vols { padding-bottom: 12px; }
 .dv-vols .row + .row.dv-sound::before { display: none; }

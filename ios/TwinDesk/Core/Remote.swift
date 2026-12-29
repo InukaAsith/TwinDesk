@@ -68,7 +68,12 @@ final class Remote: Feature {
         return msg("opts", ["mode": mode, "name": core.host?.name ?? tr("the computer"), "me": core.store.deviceName, "connected": core.connected,
                             "os": core.host?.os ?? "", "ble": false, "speed": speed, "tap": tapClick, "flip": flipScroll, "smooth": smooth, "pad": pads,
                             "layout": layout(), "opacity": Double(overOpacity) / 100, "nativePad": controller != nil, "bt": false, "btName": "",
+                            "canUnlock": core.unlock.canUnlockHost,
                             "controls": Self.controls.map { [$0.0, $0.1] }, "keys": Self.keys.map { [$0.0, $0.1] }])
+    }
+
+    func pushUnlock() {
+        host?.post(msg("unlock", ["canUnlock": core.unlock.canUnlockHost]))
     }
 
     private func push() {

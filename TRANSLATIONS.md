@@ -1,7 +1,7 @@
 # Translating TwinDesk
 
 TwinDesk speaks eighteen languages on every app: the computers (Windows, macOS, Linux), Android,
-iPhone and iPad, and TwinDesk Web. Korean is on the computers and Android so far. New languages and fixes to existing ones are welcome.
+iPhone and iPad, and TwinDesk Web. New languages and fixes to existing ones are welcome.
 
 | Language | Code | Desktop | Android | iPhone | Web | Translated by |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -23,7 +23,7 @@ iPhone and iPad, and TwinDesk Web. Korean is on the computers and Android so far
 | Français (French) | `fr` | ✓ | ✓ | ✓ | ✓ | [@vv7r](https://github.com/vv7r) |
 | العربية (Arabic) | `ar` | ✓ | ✓ | ✓ | ✓ | [@hasanmostafa0103](https://github.com/hasanmostafa0103) |
 | فارسی (Persian) | `fa` | ✓ | ✓ | ✓ | ✓ | [@amirwolf512k](https://github.com/amirwolf512k) |
-| 한국어 (Korean) | `ko` | started | ✓ | | | [@flslwl1412](https://github.com/flslwl1412). About 510 texts on the computers, mostly macOS and Linux ones, are still in English, and iPhone and Web aren't started: help is welcome |
+| 한국어 (Korean) | `ko` | started | ✓ | ✓ | ✓ | [@flslwl1412](https://github.com/flslwl1412). About 430 texts on the computers, mostly macOS and Linux ones, are still in English: help is welcome |
 
 Each catalog holds every English message. A missing or empty entry
 shows in English, so a partial translation never breaks anything.

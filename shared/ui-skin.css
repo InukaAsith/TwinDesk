@@ -26,6 +26,8 @@
 .skin:where(:not(.glass, .plain)) .dv-tile:nth-child(3n + 2) .dv-tile-ico { background: var(--tint-1) !important; color: var(--ink-1); }
 .skin:where(:not(.glass, .plain)) .dv-tile:nth-child(3n) .dv-tile-ico { background: var(--tint-2) !important; color: var(--ink-2); }
 .skin:where(:not(.glass, .plain)) .new-pill, .skin:where(:not(.glass, .plain)) .nav-item.active .new-pill { background: var(--tint-2); color: var(--ink-2); }
+.skin:where(:not(.glass, .plain)) .app-name .mesh-pill:not(.portable-pill) { background: var(--tint-1); color: var(--ink-1); }
+.skin:where(:not(.glass, .plain)) :is(.app-name, .pro-offer) .pro-pill { background: var(--tint-2); color: var(--ink-2); }
 .skin:where(:not(.glass, .plain)) .switch:checked::after { background: var(--on-accent); }
 .skin:where(:not(.glass, .plain)) .dv-tiles .dv-tile.on .dv-tile-ico { background: color-mix(in srgb, currentColor 14%, transparent) !important; color: inherit; }
 .skin:where(:not(.glass, .plain)) :is(.dv-qs-tile, .dv-tile).on { background: var(--tint-0); border-color: transparent; color: var(--ink-0); }

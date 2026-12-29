@@ -16,6 +16,7 @@
 'use strict';
 
 const net = require('net');
+const P = require('./protocol.js');
 const { EventEmitter } = require('events');
 
 const SOCK = process.platform === 'win32' ? { host: '127.0.0.1', port: 27015 } : '/var/run/usbmuxd';
@@ -206,7 +207,8 @@ class IosNet extends EventEmitter {
       const after = line.subarray(nl + 1);
       d.waiting.delete(sock);
       this._fill(id); // another one waits in its place
-      const port = m ? Number(m[1]) : 0;
+      const asked = m ? Number(m[1]) : 0;
+      const port = asked === P.PORT ? require('./ports.js').tcp() : asked; // the app knows the session's by its standard number
       if (!port || !this.allowed(port)) return sock.destroy();
       this._join(sock, port, after);
     };

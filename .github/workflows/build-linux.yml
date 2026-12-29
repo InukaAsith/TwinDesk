@@ -69,7 +69,7 @@ jobs:
             export DEBIAN_FRONTEND=noninteractive
             apt-get update || { sed -i "s|http://[a-z.]*ubuntu.com/ubuntu|http://old-releases.ubuntu.com/ubuntu|g" /etc/apt/sources.list; apt-get update; }
             apt-get install -y --no-install-recommends build-essential pkg-config curl ca-certificates \
-              libx11-dev libxi-dev libxtst-dev libxext-dev libxrandr-dev libxfixes-dev libglib2.0-dev libpam0g-dev
+              libx11-dev libxi-dev libxtst-dev libxext-dev libxrandr-dev libxfixes-dev libglib2.0-dev libgtk-3-dev libpam0g-dev
             curl -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal
             . "$HOME/.cargo/env"
             sh linux-helper/build.sh

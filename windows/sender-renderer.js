@@ -34,7 +34,9 @@ function report(me, status, error) {
 // Bitrate hints in the video fmtp lines (start high, keep a floor). Values in kbps.
 function withBitrate(sdp, mbps) {
   const max = Math.round(mbps * 1000);
-  const extra = `x-google-start-bitrate=${Math.round(max * 0.6)};x-google-min-bitrate=${Math.round(max * 0.2)};x-google-max-bitrate=${max}`;
+  // The most is for WebRTC's estimate of the link, not the picture (maxBitrate, below): with room above it a
+  // large picture (another page, a window opening) leaves at the link's speed, not the video's, in half the time.
+  const extra = `x-google-start-bitrate=${Math.round(max * 0.6)};x-google-min-bitrate=${Math.round(max * 0.2)};x-google-max-bitrate=${max * 4}`;
   const pts = new Set();
   const lines = sdp.split('\r\n');
   let inVideo = false;
@@ -229,7 +231,7 @@ async function stats(me) {
     width: out.frameWidth || 0,
     height: out.frameHeight || 0,
     mbps: Math.round(mbps * 10) / 10,
-    targetMbps: pair && pair.availableOutgoingBitrate ? Math.round(pair.availableOutgoingBitrate / 1e5) / 10 : 0,
+    targetMbps: pair && pair.availableOutgoingBitrate ? Math.min(me.mbps, Math.round(pair.availableOutgoingBitrate / 1e5) / 10) : 0,
     encoder: out.encoderImplementation || '',
     codec: codec ? codec.mimeType.replace(/^video\//, '') : '',
     qp,
