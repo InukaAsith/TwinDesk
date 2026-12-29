@@ -1606,7 +1606,7 @@ function setupNet() {
       for (const d of svc.bleLook.list()) if (d.os !== P.OS.MAC && !out.some((x) => x.id === d.id)) out.push(d); // a Mac can't come through Bluetooth to a Mac
       return out;
     },
-    invite: (devId) => svc.ble.invite(devId) || svc.bleLook.invite(devId),
+    invite: (devId, user) => svc.ble.invite(devId, user) || svc.bleLook.invite(devId),
   };
   const wifi = (cmd, args, ms) => svc.helper.request(cmd, args, ms);
   svc.net = new NetLink({

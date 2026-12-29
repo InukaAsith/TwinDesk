@@ -393,9 +393,9 @@ final class Ble: Feature, CBCentralManagerDelegate, CBPeripheralDelegate {
             guard let o = (try? JSONSerialization.jsonObject(with: v)) as? JSON else { return }
             switch o["op"] as? String {
             case "invite":
-                let id = c.hostId
-                NSLog("TwinDesk: invited over Bluetooth")
-                DispatchQueue.main.async { self.core.bleInvite(id) }
+                let id = c.hostId, asked = o["user"] as? Int == 1
+                NSLog("TwinDesk: invited over Bluetooth%@", asked ? ", asked for there" : "")
+                DispatchQueue.main.async { self.core.bleInvite(id, asked: asked) }
             case "closed": closePipe(c, tell: false)
             default: break
             }
