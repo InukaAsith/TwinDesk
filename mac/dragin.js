@@ -119,6 +119,14 @@ class DragIn {
       if (!p || !names.has(p[0]) || files.has(f.rel) || clash(f.rel) || !(size >= 0) || size > P.FILE_MAX_BYTES) return fail();
       files.set(f.rel, { size, state: 'waiting', id: null });
     }
+    // The converse: a file item must have its own entry in the list and nothing nested
+    // under it. Without one the drop would report success with no file written; with
+    // only nested entries those would be moved onto the file's own path. An empty
+    // folder item is fine: it needs no entries at all.
+    const nested = new Set([...files.keys()].filter((rel) => rel.includes('/')).map((rel) => rel.split('/')[0]));
+    for (const it of items) {
+      if (!it.dir && (!files.has(it.name) || nested.has(it.name))) return fail();
+    }
     for (const r of dirs) {
       const p = splitRel(r);
       if (!p || !names.has(p[0]) || clash(r)) return fail();

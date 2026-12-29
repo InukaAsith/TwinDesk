@@ -2,7 +2,8 @@
 // A drag from a Linux computer can hold two names that differ only by case (or by how an
 // accent is written): Docs/Readme.txt and Docs/README.txt. On this Mac's disk those are one
 // file, so the second overwrote the first in the temp tree and only one arrived. The drag
-// is refused up front instead, before anything is sent.
+// is refused up front instead, before anything is sent. A file item with no entry of its
+// own in the list is refused the same way: its drop reported success with nothing written.
 // Run with: node --test mac/test/dragin-case.test.js
 'use strict';
 
@@ -68,6 +69,38 @@ test('an ordinary folder drag is still accepted', () => {
     items: [{ name: 'Docs', dir: true }],
     dirs: ['Docs', 'Docs/Sub'],
     list: [{ rel: 'Docs/Readme.txt', size: 3 }, { rel: 'Docs/Sub/notes.txt', size: 5 }],
+  });
+  assert.strictEqual(r.accepted, true);
+  assert.deepStrictEqual(r.reqs, ['dragStart']);
+});
+
+test('a file item with an empty list: refused, no session', () => {
+  const r = drag({
+    items: [{ name: 'ghost.txt' }],
+    dirs: [],
+    list: [],
+  });
+  assert.strictEqual(r.accepted, false);
+  assert.deepStrictEqual(r.reqs, []); // no drag session started
+  assert.strictEqual(r.sent[0].result, 'failed');
+});
+
+test('a file item with only a nested list entry: refused, no session', () => {
+  const r = drag({
+    items: [{ name: 'ghost.txt' }],
+    dirs: [],
+    list: [{ rel: 'ghost.txt/inner.txt', size: 3 }],
+  });
+  assert.strictEqual(r.accepted, false);
+  assert.deepStrictEqual(r.reqs, []);
+  assert.strictEqual(r.sent[0].result, 'failed');
+});
+
+test('an empty folder beside an ordinary file is still accepted', () => {
+  const r = drag({
+    items: [{ name: 'Empty', dir: true }, { name: 'notes.txt' }],
+    dirs: ['Empty'],
+    list: [{ rel: 'notes.txt', size: 3 }],
   });
   assert.strictEqual(r.accepted, true);
   assert.deepStrictEqual(r.reqs, ['dragStart']);
