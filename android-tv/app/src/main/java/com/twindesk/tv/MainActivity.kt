@@ -327,7 +327,7 @@ class MainActivity : Activity() {
             text("$name is not sharing its camera yet. On $name, open Camera and turn on “Let this TV see this camera”.", 18f)
         }
         row(button("View camera", "cam:view") { showCamera() })
-        hint("While viewing, press OK on the remote to rotate, mirror, retry, or close.")
+        text("While viewing, press OK on the remote to rotate, mirror, retry, or close.", 15f)
     }
 
     private fun overview() {
