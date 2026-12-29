@@ -4,12 +4,11 @@
  "<g transform='translate(4.25 7.75) scale(0.6000) translate(0 0)' stroke-width='2.17' fill='none' stroke='#fff' stroke-linecap='round' stroke-linejoin='round'><path d='M2.5 7.5a11 11 0 0 1 15 0 M5 10.3a7.3 7.3 0 0 1 10 0 M7.6 13a3.5 3.5 0 0 1 4.8 0 M10 15.8v.1'/></g>|#5ac8fa|#007aff",
  "<g transform='translate(4.25 7.75) scale(0.6000) translate(0 0)' stroke-width='2.17' fill='none' stroke='#fff' stroke-linecap='round' stroke-linejoin='round'><path d='M2.5 7.5a11 11 0 0 1 15 0 M5 10.3a7.3 7.3 0 0 1 10 0 M7.6 13a3.5 3.5 0 0 1 4.8 0 M10 15.8v.1'/></g>|#64d2ff|#0a84ff",
  "<g transform='translate(4.25 7.75) scale(0.6000) translate(0 0)' stroke-width='2.17' fill='none' stroke='#fff' stroke-linecap='round' stroke-linejoin='round'><path d='M3.6 7A7 7 0 0 1 16.4 7 M5.5 13V10a4.5 4.5 0 0 1 9 0v1.5 M8 16.5a6 6 0 0 0 .5-2.5v-4a1.5 1.5 0 0 1 3 0v3 M11.5 15.5a8 8 0 0 1-.6 2.3 M14.5 14a10 10 0 0 1-.5 2'/></g>|#30d158|#248a3d",
- "<g transform='translate(4.25 7.75) scale(0.6000) translate(0 0)' stroke-width='2.17' fill='none' stroke='#fff' stroke-linecap='round' stroke-linejoin='round'><path d='M4 7h3.2a2 2 0 1 1 3.6 0H14v3.2a2 2 0 1 1 0 3.6V17H4z'/></g>|#2fd6a3|#0c9a73",
+ "puzzle|#2fd6a3|#0c9a73",
  "<g transform='translate(4.25 7.75) scale(0.6000) translate(0 0)' stroke-width='2.17' fill='none' stroke='#fff' stroke-linecap='round' stroke-linejoin='round'><path d='M6 6.5l8 7-4 3.5V3l4 3.5-8 7'/></g>|#5ac8fa|#007aff",
  "<g transform='translate(4.25 7.75) scale(0.6000) translate(0 0)' stroke-width='2.17' fill='none' stroke='#fff' stroke-linecap='round' stroke-linejoin='round'><path d='M6 6.5l8 7-4 3.5V3l4 3.5-8 7'/></g>|#64d2ff|#0a84ff",
  "<g transform='translate(4.25 7.75) scale(0.6000) translate(0 0)' stroke-width='2.17' fill='none' stroke='#fff' stroke-linecap='round' stroke-linejoin='round'><path d='M7 2.5h6v4l-1.5 2.5V17.5h-3V9L7 6.5z'/></g>|#ffd60a|#ff9f0a",
  "about|#64d2ff|#0a84ff",
- "about|#8e8e93|#48484a",
  "activity|#bf5af2|#5e5ce6",
  "apps|#5ac8fa|#007aff",
  "apps|#bf5af2|#5e5ce6",
@@ -89,6 +88,7 @@
  "qr|#7fb2ff|#6a4dff",
  "receive|#5ac8fa|#007aff",
  "receive|#5ac8fa|#0a84ff",
+ "pad|#bf5af2|#8944ab",
  "remote|#bf5af2|#8944ab",
  "rezume|#64d2ff|#0a84ff",
  "ring|#5ac8fa|#007aff",
@@ -103,5 +103,9 @@
  "sleep|#7d7aff|#5856d6",
  "sleep|#8e8e93|#48484a",
  "sleep|#ff6961|#ff3b30",
- "terminal|#3a3a3c|#1c1c1e"
+ "terminal|#3a3a3c|#1c1c1e",
+ "android|#8df07a|#1fae5b",
+ "iphone|#64d2ff|#0a84ff",
+ "tv|#bf5af2|#8944ab",
+ "light|puzzle|#2fd6a3|#0c9a73"
 ]

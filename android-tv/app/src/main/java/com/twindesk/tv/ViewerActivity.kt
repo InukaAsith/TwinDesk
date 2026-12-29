@@ -47,9 +47,9 @@ class ViewerActivity : Activity() {
             setPadding((20 * d).toInt(), (8 * d).toInt(), (20 * d).toInt(), (8 * d).toInt())
             setOnClickListener { click(); bar.visibility = View.GONE }
         }.also { bar.addView(it, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { setMargins((6 * d).toInt(), 0, (6 * d).toInt(), 0) }) }
-        btn("Mirror") { tv.screen.pick("mirror") }
-        btn("Extend") { tv.screen.pick("extend") }
-        btn("Stop sharing") { tv.screen.end(); finish() }
+        btn(tr("Mirror")) { tv.screen.pick("mirror") }
+        btn(tr("Extend")) { tv.screen.pick("extend") }
+        btn(tr("Stop sharing")) { tv.screen.end(); finish() }
         val root = FrameLayout(this).apply { setBackgroundColor(Color.BLACK) }
         root.addView(h.view, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
         root.addView(bar, FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply { bottomMargin = (24 * d).toInt() })

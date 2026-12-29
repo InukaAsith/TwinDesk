@@ -91,7 +91,7 @@ class NearMeter(private var enter: Int, private var leave: Int) {
         if (near) {
             if (v != null && v >= leave) { bad = 0; same++ }
             else if (++bad >= AWAY_LOOKS) { near = false; why = if (v == null) "lost" else "far"; bad = 0; same = 0 }
-        } else if (v != null && v >= enter && rssi.size >= ENTER_NEED) { near = true; why = "signal"; bad = 0; same = 0 }
+        } else if (v != null && v >= enter && rssi.count { it in -126..20 } >= ENTER_NEED) { near = true; why = "signal"; bad = 0; same = 0 } // 127 (no reading) doesn't count toward the two
         else { why = if (v == null) "lost" else "far"; same++ }
         return near
     }

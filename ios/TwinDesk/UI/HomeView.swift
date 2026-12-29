@@ -28,11 +28,12 @@ struct OverviewView: View {
                         // Asked here, not by the Computers card: it takes no place until there's an answer.
                         .onAppear { core.mesh.look(true) }
                         .onDisappear { core.mesh.look(false) }
-                        .transition(.opacity)
-                case "idle": CardDeck(key: "home.deck.idle", cards: homeIdleCards(core, ui, wide: Device.isPad)).transition(.opacity)
-                default: CardDeck(key: "home.deck." + state, cards: phoneCards).id(state).transition(.opacity)
+                        .transition(.deck)
+                case "idle": CardDeck(key: "home.deck.idle", cards: homeIdleCards(core, ui, wide: Device.isPad)).transition(.deck)
+                default: CardDeck(key: "home.deck." + state, cards: phoneCards).id(state).transition(.deck)
                 }
             }
+            .stillGlass()
             }
             .animation(.spring(response: 0.38, dampingFraction: 0.95), value: state)
         }
@@ -86,7 +87,9 @@ struct OverviewView: View {
             TileDef(id: "media", label: playing ? tr("Pause") : tr("Play"), symbol: playing ? "pause.fill" : "play.fill", color: Page.media.color, on: playing,
                     state: now.map { [$0.title, $0.artist].filter { !$0.isEmpty }.joined(separator: " · ") } ?? tr("Nothing playing")) { core.media.ctl("toggle") },
             TileDef(id: "next", label: tr("Next track"), symbol: "forward.fill", color: Page.media.color, state: now?.title ?? "") { core.media.ctl("next") },
-            TileDef(id: "lock", label: tr("Lock"), symbol: "lock.fill", color: Color(white: 0.45), has: can.contains(.lock), state: name) { core.dev.act("lock") },
+            TileDef(id: "lock", label: core.unlock.canUnlockHost ? tr("Unlock") : tr("Lock"), symbol: core.unlock.canUnlockHost ? "lock.open.fill" : "lock.fill", color: Color(white: 0.45), has: core.unlock.canUnlockHost || can.contains(.lock), on: core.unlock.canUnlockHost, state: name) {
+                if core.unlock.canUnlockHost { core.unlock.want() } else { core.dev.act("lock") }
+            },
             TileDef(id: "sleep", label: tr("Sleep"), symbol: "moon.zzz.fill", color: Color(red: 0.37, green: 0.36, blue: 0.9), has: can.contains(.sleep), state: name) { core.dev.act("sleep") },
             TileDef(id: "dnd", label: tr("Focus"), symbol: "moon.fill", color: Color(red: 0.37, green: 0.36, blue: 0.9), has: can.contains(.dnd), on: core.dev.dnd == true,
                     state: core.dev.dnd == true ? tr("On") : tr("Off")) { core.dev.act("dnd", ["on": !(core.dev.dnd ?? false)]) },
@@ -186,7 +189,8 @@ struct ControlsCard: View {
         let dnd = core.dev.dnd == true
         var out: [Item] = []
         if can.contains(.dnd) { out.append(Item(id: "dnd", symbol: dnd ? "moon.fill" : "moon", title: tr("Focus"), state: dnd ? tr("On") : tr("Off"), on: dnd) { core.dev.act("dnd", ["on": !dnd]) }) }
-        if can.contains(.lock) { out.append(Item(id: "lock", symbol: "lock.fill", title: tr("Lock"), state: name) { core.dev.act("lock") }) }
+        if core.unlock.canUnlockHost { out.append(Item(id: "lock", symbol: "lock.open.fill", title: tr("Unlock"), state: name) { core.unlock.want() }) }
+        else if can.contains(.lock) { out.append(Item(id: "lock", symbol: "lock.fill", title: tr("Lock"), state: name) { core.dev.act("lock") }) }
         if can.contains(.sleep) { out.append(Item(id: "sleep", symbol: "moon.zzz.fill", title: tr("Sleep"), state: name) { core.dev.act("sleep") }) }
         if can.contains(.ring) { out.append(Item(id: "ring", symbol: "bell.and.waves.left.and.right.fill", title: tr("Ring"), state: name) { core.dev.act("ring") }) }
         return out
@@ -398,11 +402,12 @@ struct PcNotifsCard: View {
 
 private func ago(_ d: Date) -> String {
     if Date().timeIntervalSince(d) < 60 { return tr("Just now") }
-    let f = RelativeDateTimeFormatter()
-    f.unitsStyle = .short
-    f.locale = Locale(identifier: I18n.shared.lang)
-    return f.localizedString(for: d, relativeTo: Date())
+    if agoLang != I18n.shared.lang { agoLang = I18n.shared.lang; agoFormat.locale = Locale(identifier: agoLang) }
+    return agoFormat.localizedString(for: d, relativeTo: Date())
 }
+// One for every row and redraw: making one takes longer than all it's used for.
+private var agoLang = ""
+private let agoFormat: RelativeDateTimeFormatter = { let f = RelativeDateTimeFormatter(); f.unitsStyle = .short; return f }()
 
 struct NowPlayingCard: View {
     @EnvironmentObject var core: Core

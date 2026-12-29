@@ -90,7 +90,7 @@ class Peer {
     server.on('listening', () => { this.host = { on: true, error: '' }; this._changed(); });
     server.on('listenError', (err) => {
       console.error('[server]', err.code || err.message);
-      this.host = { on: false, error: err.code === 'EADDRINUSE' || err.code === 'EACCES' ? 'Port ' + P.PORT + ' is in use by another program (another copy of TwinDesk, or one in WSL). Trying again…' : err.code || err.message };
+      this.host = { on: false, error: err.code === 'EADDRINUSE' || err.code === 'EACCES' ? 'Port ' + require('../shared/ports.js').tcp() + ' is in use by another program (another copy of TwinDesk, or one in WSL). Trying again…' : err.code || err.message };
       this._changed();
     });
     server.on('client', (ctx) => {
@@ -187,7 +187,7 @@ class Peer {
     if (!this.link.authed) return null;
     const p = this.link.snapshot().paired;
     const address = this.link.transport !== 'ble' && this.link.ws ? this.link.ws.address : p && p.address;
-    return p && { deviceId: p.macId, name: p.macName || '', os: p.os, role: 'host', transport: this.link.transport === 'ble' ? 'ble' : 'ip', address };
+    return p && { deviceId: p.macId, name: p.macName || '', os: p.os, role: 'host', transport: this.link.transport === 'ble' ? 'ble' : 'ip', address, oneIce: this.link.oneIce };
   }
 
   outbound() {

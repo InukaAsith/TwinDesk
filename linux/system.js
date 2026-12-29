@@ -22,7 +22,9 @@ const fs = require('fs');
 const path = require('path');
 const P = require('../shared/protocol.js');
 
-const PORTS = { tcp: P.PORT, udp: P.DISCOVERY_PORT };
+const Ports = require('../shared/ports.js');
+const PORTS = { get tcp() { return Ports.tcp(); }, get udp() { return Ports.udp(); } }; // General › Advanced
+const portsKey = () => PORTS.tcp + '/' + PORTS.udp; // what ufw was fixed for (it can't be asked)
 
 function run(cmd, args, timeout = 8000) {
   return new Promise((resolve) => {
@@ -101,16 +103,17 @@ async function firewalldOpen() {
 // Also mDNS (5353/udp): adb finds a phone's wireless debugging with it (phone-bridge.js).
 async function fixFirewall(tool) {
   if (fs.existsSync('/etc/NIXOS')) {
-    throw new Error('On NixOS, add networking.firewall.allowedTCPPorts = [ 47800 47802 ]; and networking.firewall.allowedUDPPorts = [ 47801 5353 ]; in configuration.nix (or enable services.twindesk.enable).');
+    throw new Error('On NixOS, add networking.firewall.allowedTCPPorts = [ ' + PORTS.tcp + ' 47802 ]; and networking.firewall.allowedUDPPorts = [ ' + PORTS.udp + ' 5353 ]; in configuration.nix (or enable services.twindesk.enable).');
   }
   let script;
+  const std = PORTS.udp === P.DISCOVERY_PORT ? '' : P.DISCOVERY_PORT; // the standard one stays open too
   if (tool === 'firewalld') {
     // Each active zone (an interface in a zone other than the default one is let in too); one
     // permanent change per command, as some firewalld versions refuse ports and a service together.
     const zones = (await firewalldZones()).filter((z) => /^[\w.-]+$/.test(z));
     const zs = zones.length ? zones.map((z) => ' --zone=' + z) : [''];
-    script = zs.map((z) => 'firewall-cmd --permanent' + z + ' --add-port=' + PORTS.tcp + '/tcp --add-port=' + PORTS.udp + '/udp --add-port=' + P.QR_SHARE_PORT + '/tcp && firewall-cmd --permanent' + z + ' --add-service=mdns').join(' && ') + ' && firewall-cmd --reload';
-  } else script = 'ufw allow ' + PORTS.tcp + '/tcp && ufw allow ' + PORTS.udp + '/udp && ufw allow 5353/udp && ufw allow ' + P.QR_SHARE_PORT + '/tcp'; // and Share by QR code's page
+    script = zs.map((z) => 'firewall-cmd --permanent' + z + ' --add-port=' + PORTS.tcp + '/tcp --add-port=' + PORTS.udp + '/udp' + (std && ' --add-port=' + std + '/udp') + ' --add-port=' + P.QR_SHARE_PORT + '/tcp && firewall-cmd --permanent' + z + ' --add-service=mdns').join(' && ') + ' && firewall-cmd --reload';
+  } else script = 'ufw allow ' + PORTS.tcp + '/tcp && ufw allow ' + PORTS.udp + '/udp' + (std && ' && ufw allow ' + std + '/udp') + ' && ufw allow 5353/udp && ufw allow ' + P.QR_SHARE_PORT + '/tcp'; // and Share by QR code's page
   const r = await run('pkexec', ['sh', '-c', script], 120000);
   if (r.ok) return true;
   throw new Error(r.code === 126 ? 'the password prompt was closed' : r.err || 'pkexec failed');
@@ -315,4 +318,4 @@ async function removeInput() {
 }
 
 module.exports = {
-  portsCover, activeZones, inputKinds, session, checkFirewall, fixFirewall, inputBlocker, inputAccess, inputMissing, staleNote, fixInput, leaveInputGroup, removeInput, helperBin };
+  portsCover, portsKey, activeZones, inputKinds, session, checkFirewall, fixFirewall, inputBlocker, inputAccess, inputMissing, staleNote, fixInput, leaveInputGroup, removeInput, helperBin };

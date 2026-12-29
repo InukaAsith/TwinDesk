@@ -53,9 +53,10 @@ class Phones(private val tv: Tv) : PeerServer.Handler {
     fun start() {
         if (server.running) return
         if (!server.start()) Log.w("TwinDeskTV", "phones: can't host")
-        main.removeCallbacks(tick)
-        main.postDelayed(tick, 1000)
     }
+
+    // Once a second while a phone is connected or pairing; nothing runs otherwise.
+    private fun startTick() = main.post { main.removeCallbacks(tick); main.postDelayed(tick, 1000) }
 
     // Only when nothing needs it: no phone, no pairing.
     fun stop() {
@@ -69,7 +70,7 @@ class Phones(private val tv: Tv) : PeerServer.Handler {
             val now = System.currentTimeMillis()
             ws?.let { w -> if (now - w.lastRx > Proto.TIMEOUT_MS) { Log.i("TwinDeskTV", "phones: $name stopped answering"); w.close() } else w.send(msg(Proto.T.PING, "ts" to now).toString()) }
             pairing?.let { p -> if (now - p.at > 60_000) { pairing = null; fail(p.ws, Proto.E.PAIR_TIMEOUT, "Pairing timed out"); tv.changed() } }
-            if (server.running) main.postDelayed(this, 1000)
+            if (server.running && (connected || pairing != null)) main.postDelayed(this, 1000)
         }
     }
 
@@ -156,6 +157,7 @@ class Phones(private val tv: Tv) : PeerServer.Handler {
         if (pid.isEmpty() || !Regex("^[0-9a-f]{64}$").matches(commit)) return fail(ws, "bad_message", "pair.start needs id and commit")
         val nm = Proto.randomHex(16)
         pairing = PairReq(ws, pid.take(64), m.optString("name").take(64).ifEmpty { "Phone" }, commit, nm)
+        startTick()
         ws.send(msg(Proto.T.PAIR_NONCE, "nonce" to nm, "os" to Proto.OS).toString())
         tv.changed()
     }
@@ -194,6 +196,7 @@ class Phones(private val tv: Tv) : PeerServer.Handler {
         // One phone at a time: a second one replaces the first.
         this.ws?.let { old -> if (old !== ws) { old.send(msg(Proto.T.ERROR, "code" to Proto.E.REPLACED, "message" to "Another phone connected").toString()); old.close() } }
         this.ws = ws
+        startTick()
         id = pid
         name = m.optString("name").take(64).ifEmpty { e.optString("name") }
         e.put("name", name); val g = guests(); g.put(pid, e); saveGuests(g)

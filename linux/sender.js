@@ -7,7 +7,9 @@ const { BrowserWindow, ipcMain } = require('electron');
 const { EventEmitter } = require('events');
 const path = require('path');
 const P = require('../shared/protocol.js');
+const OnePort = require('../shared/oneport.js');
 const ScreenCodec = require('../shared/screencodec.js');
+const Idle = require('../shared/idlewindow.js');
 
 const T = P.T;
 
@@ -68,6 +70,7 @@ class Sender extends EventEmitter {
   start(opts) {
     const session = ++this.counter;
     this.live.add(session);
+    Idle.cancel(this);
     const owner = opts.offer?.kind === 'screen' && linkOs(this.link) === P.OS.ANDROID && this.link.screenSocket?.();
     if (owner) this.detailOwners.set(session, owner);
     if (opts.offer && opts.offer.kind === 'window') this.windows.add(session);
@@ -99,7 +102,7 @@ class Sender extends EventEmitter {
   // A phone on the USB cable: WebRTC through the relay (wired.js), else null.
   _ice() {
     const c = this.link.hosting && this.link.server && this.link.server.current;
-    return (c && c.ice) || null;
+    return (c && c.ice) || OnePort.of(this.link);
   }
 
   stop(session, tellMac = true) {
@@ -109,6 +112,7 @@ class Sender extends EventEmitter {
     this.detailOwners.delete(session);
     const win = this.windows.delete(session);
     this._toWin({ t: 'stop', session });
+    if (!this.live.size) Idle.soon(this, () => this.live.size > 0, () => { this.ready = false; this.queue = []; }); // nothing sent for a while: no window kept
     if (tellMac && this.link.status.state === 'connected') this.link.send(win ? { t: T.RTC2_STOP, session, win: 'send' } : { t: T.RTC2_STOP, session });
   }
 
@@ -128,7 +132,7 @@ class Sender extends EventEmitter {
   _create() {
     this.ready = false;
     this.queue = [];
-    this.win = new BrowserWindow({
+    const win = this.win = new BrowserWindow({
       show: false,
       webPreferences: {
         preload: path.join(__dirname, 'preload-sender.js'),
@@ -142,7 +146,7 @@ class Sender extends EventEmitter {
     this.win.webContents.on('render-process-gone', () => {
       for (const session of [...this.kdeFeeds.keys()]) this.emit('state', session, { status: 'failed', error: 'Window renderer stopped' });
     });
-    this.win.on('closed', () => { this.win = null; this.ready = false; });
+    win.on('closed', () => { if (this.win === win) { this.win = null; this.ready = false; } });
   }
 }
 
