@@ -58,6 +58,7 @@
 'use strict';
 
 const fs = require('fs');
+const os = require('os');
 const path = require('path');
 const http = require('http');
 const https = require('https');
@@ -144,7 +145,7 @@ const v4n = (a) => {
 };
 const candAddr = (c) => { const f = String((c && c.candidate) || c || '').split(' '); return f.length > 5 ? f[4] : ''; };
 function linkOf(local) {
-  const name = ifaceFor(local);
+  const name = ifaceFor(local, os.networkInterfaces()); // asked now, not shared/ifaces.js: the cable may have just come in
   if (!name) return '';
   if (isUsbLink(name, local)) return 'USB-C';
   return kindOf(name);

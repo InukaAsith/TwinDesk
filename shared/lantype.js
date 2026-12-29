@@ -9,8 +9,8 @@
 //   Windows: the adapter's name and InterfaceDescription, read on load and periodically.
 'use strict';
 
-const os = require('os');
 const fs = require('fs');
+const Ifaces = require('./ifaces.js');
 
 const v4 = (a) => {
   const m = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(String(a || '').replace(/^::ffff:/i, ''));
@@ -22,7 +22,7 @@ const v4 = (a) => {
 
 // The name of the local interface on the same subnet as `address` ('' none: Bluetooth, a route).
 // Prefer the longest matching prefix (most specific subnet) when multiple interfaces overlap.
-function ifaceFor(address, ifaces = os.networkInterfaces()) {
+function ifaceFor(address, ifaces = Ifaces.interfaces()) {
   const peer = v4(address);
   if (peer == null) return '';
   let bestName = '';
