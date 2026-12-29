@@ -9,6 +9,13 @@ import org.junit.Test
 
 class UpdatesTest {
     @Test
+    fun downloadTimeoutDoesNotLimitWholeCall() {
+        assertEquals(20_000, Updates.http.callTimeoutMillis)
+        assertEquals(0, Updates.downloadHttp.callTimeoutMillis)
+        assertEquals(30_000, Updates.downloadHttp.readTimeoutMillis)
+    }
+
+    @Test
     fun preReleasesOrderPartByPart() {
         val ordered = listOf("2.5.0-alpha", "2.5.0-alpha.1", "2.5.0-alpha.beta", "2.5.0-beta", "2.5.0-beta.2", "2.5.0-beta.10", "2.5.0-rc.1", "2.5.0")
         for (i in 1 until ordered.size) {
