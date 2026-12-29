@@ -2,7 +2,7 @@
 name: Try Mac
 on:
   push:
-    branches: ['claude/eager-darwin-u230aa']
+    branches: ['optimize']
     paths: ['.github/workflows/try-mac.yml', 'tools/try/**']
 permissions:
   contents: read
