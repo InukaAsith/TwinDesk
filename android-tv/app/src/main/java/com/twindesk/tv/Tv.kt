@@ -138,6 +138,11 @@ class Tv private constructor(val ctx: Context) : Link.Events {
 
     fun connectAfterBoot(): Boolean {
         if (!store.connectAfterBoot) return false
+        return reconnectLastHost()
+    }
+
+    // Reconnect to the last paired computer in the background (boot, or TvService restarted by the system).
+    fun reconnectLastHost(): Boolean {
         if (link.connected || link.state == "connecting" || reconnecting) return true
         if (link.state != "idle" || link.pair != null) return false
         val host = store.hosts().firstOrNull() ?: return false

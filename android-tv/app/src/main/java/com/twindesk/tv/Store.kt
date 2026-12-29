@@ -94,6 +94,11 @@ class Store(private val ctx: Context) {
         get() = prefs.getBoolean("autoConnect", true)
         set(v) = prefs.edit().putBoolean("autoConnect", v).apply()
 
+    // First-launch prompt to allow background keep-alive (ignore battery optimizations).
+    var bgSetupAsked: Boolean
+        get() = prefs.getBoolean("bgSetupAsked", false)
+        set(v) = prefs.edit().putBoolean("bgSetupAsked", v).apply()
+
     var connectAfterBoot: Boolean
         get() = prefs.getBoolean("connectAfterBoot", false)
         set(v) {
