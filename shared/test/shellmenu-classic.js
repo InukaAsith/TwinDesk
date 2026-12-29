@@ -18,7 +18,7 @@ const WIN = path.join(ROOT, 'windows');
 const FILE = path.join(WIN, 'shellmenu.js');
 const CODE = fs.readFileSync(FILE, 'utf8');
 
-function loadShellMenu({ classic, scriptOut, mark, items }) {
+function loadShellMenu({ classic, scriptOut, mark, items, regFail }) {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'twindesk-shellmenu-'));
   const markFile = path.join(tmp, 'shellmenu.json');
   if (mark !== undefined) fs.writeFileSync(markFile, JSON.stringify(mark));
@@ -37,6 +37,7 @@ function loadShellMenu({ classic, scriptOut, mark, items }) {
         execCalls.push(args);
         if (typeof opts === 'function') { cb = opts; }
         if (args[0] === 'query') return cb(classic ? null : new Error('not found')); // the old menu's key
+        if (regFail && regFail()) return cb(new Error('reg failed'));
         return cb(null); // reg add/delete: the labels and values
       },
     };
@@ -185,5 +186,28 @@ async function waitFor(fn, label) {
     assert.strictEqual(regs.length, 3, 'a switch writes nothing while Windows 11’s menu has it');
   }
 
-  console.log('shellmenu classic-menu removal: ok, failed removal leaves no mark, already-removed skips, register path unchanged; one entry only, and only what General has on');
+  // 9. A reg write that fails is not remembered as written: the next sync (devices are
+  // pushed with every state change) writes it again instead of leaving the menu stale
+  // for the whole run. The same for a failed delete.
+  {
+    let fail = true;
+    const MenuItems = require('../menuitems.js');
+    const s = loadShellMenu({ classic: false, scriptOut: '{"ok":true}', mark: {}, items: () => MenuItems.clean({ qr: false }), regFail: () => fail });
+    const deviceCalls = () => s.execCalls.filter((a) => a[a.indexOf('/v') + 1] === 'Devices');
+    s.menu.devices([{ id: 'mac1', name: 'Mac' }]); // reg add fails
+    fail = false;
+    s.menu.devices([{ id: 'mac1', name: 'Mac' }]); // same list again: written now
+    assert.strictEqual(deviceCalls().length, 2, 'a failed reg add is retried on the next sync');
+    assert.strictEqual(deviceCalls()[1][0], 'add');
+    fail = true;
+    s.menu.devices([]); // reg delete fails
+    fail = false;
+    s.menu.devices([]);
+    assert.strictEqual(deviceCalls().length, 4, 'a failed reg delete is retried on the next sync');
+    assert.strictEqual(deviceCalls()[3][0], 'delete');
+    s.menu.devices([]); // written already: no more calls
+    assert.strictEqual(deviceCalls().length, 4, 'a delete that worked is not repeated');
+  }
+
+  console.log('shellmenu classic-menu removal: ok, failed removal leaves no mark, already-removed skips, register path unchanged; one entry only, and only what General has on; a failed reg write is retried');
 })();
