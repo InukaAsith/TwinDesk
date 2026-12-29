@@ -1113,7 +1113,7 @@
   "{h} h": "{h} س",
   "{h} h {m} min": "{h} س {m} د",
   "{n} min": "{n} د",
-  "Theme, accent colour and language": "السمة ولون التمييز واللغة",
+  "Theme and accent colour": "السمة ولون التمييز",
   "What TwinDesk may use on this device": "ما يمكن لـ TwinDesk استخدامه على هذا الجهاز",
   "Zoom": "تكبير/تصغير",
   "Open permissions": "فتح الأذونات",
