@@ -184,6 +184,7 @@ select option { background: var(--solid); color: var(--text); }
 .app-icon { border-radius: 10px; }
 .app-icon.gi.gi { background: var(--gi) center / 100% 100% no-repeat !important; border-radius: 0; }
 .app-icon.gi > svg { display: none; }
+@media (prefers-color-scheme: light) { .app-icon.gi[style*="--gl"] { --gi: var(--gl) !important; } }
 .app-icon.tile:not(.gi) { background: linear-gradient(160deg, color-mix(in srgb, var(--accent) 70%, #fff), var(--accent)); }
 .badge { display: inline-flex; align-items: center; }
 #tabs .back { color: var(--text); }

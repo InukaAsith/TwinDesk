@@ -548,7 +548,7 @@
     const icon = UI.icon('apps');
     icon.querySelector('path').setAttribute('d', 'M4 7h3.2a2 2 0 1 1 3.6 0H14v3.2a2 2 0 1 1 0 3.6V17H4z'); // a puzzle piece
     const tile = UI.el('span', { class: 'tile' }, [icon]);
-    UI.glassIcon(tile, 'linear-gradient(180deg, #2fd6a3, #0c9a73)');
+    UI.glassIcon(tile, 'linear-gradient(180deg, #2fd6a3, #0c9a73)', 'puzzle');
     const b = UI.el('button', { class: 'nav-item nav-plugins' }, [tile, UI.el('span', { class: 'label', text: t('Plugins') }), UI.el('span', { class: 'state' })]);
     b.onclick = () => UI.openPlugins();
     plugLi = UI.el('li', {}, [b]);
