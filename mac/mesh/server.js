@@ -147,6 +147,7 @@ class Server extends EventEmitter {
     // Once open, ws destroys the socket on a TCP error without passing it on (the close says only
     // 1006): its code (ECONNRESET, ETIMEDOUT, EPIPE…) is kept for the close's line (#327).
     if (ws._socket) ws._socket.on('error', (err) => { ws.sockErr = err.code || err.message; });
+    if (ws._socket) ws._socket.on('data', () => { ws.lastBytes = this._now(); }); // pieces of a big message: heard (#904)
   }
 
   _onSocketClose(ws, code, reason) {
@@ -254,8 +255,8 @@ class Server extends EventEmitter {
           if (!ws) continue;
           const primary = ws === ctx.ws; // the session's own socket: its times are the client's (ctx)
           const ble = ws.transport === 'ble';
-          // through Bluetooth a big message takes seconds: bytes still arriving count as a sign of life
-          let rx = Math.max(primary ? ctx.lastRx || 0 : ws.lastRx || 0, (ws.blePort && this.blePorts.get(ws.blePort)) || 0);
+          // a big message takes seconds (Bluetooth, a slow Wi-Fi): bytes still arriving count as a sign of life
+          let rx = Math.max(primary ? ctx.lastRx || 0 : ws.lastRx || 0, ws.lastBytes || 0, (ws.blePort && this.blePorts.get(ws.blePort)) || 0);
           // Quiet links (shared/quiet.js): both ends idle, a ping every few minutes. Not through Bluetooth;
           // never the input partner's link (setBusy true).
           if (!ble && ws.readyState === ws.OPEN) {
