@@ -61,6 +61,7 @@ final class Capture {
 
   private var tap: CFMachPort?
   private var wheelTap: CFMachPort?
+  private var wheelTapEnabled = false
   private var wheelTracker = WheelScrollTracker()
   private var wheelDrain = WheelMomentumDrain()
   private var wheelDrainWork: DispatchWorkItem?
@@ -212,20 +213,29 @@ final class Capture {
   // A separate wheel-only session tap keeps keyboard sharing independent and runs
   // after HID wheel filters (e.g. LinearMouse) that may swallow HID events and post
   // processed pixel streams plus scroll companion gestures directly to the session.
-  private func setWheelTapEnabled(_ on: Bool) {
-    if let t = wheelTap, !CFMachPortIsValid(t) { wheelTap = nil }
+  private func setWheelTapEnabled(_ on: Bool, force: Bool = false) {
+    if let t = wheelTap, !CFMachPortIsValid(t) {
+      wheelTap = nil
+      wheelTapEnabled = false
+    }
     if on && wheelTap == nil {
       let mask = (CGEventMask(1) << CGEventType.scrollWheel.rawValue)
         | (CGEventMask(1) << CGEventMask(wheelCompanionGestureType))
       guard let t = CGEvent.tapCreate(tap: .cgSessionEventTap, place: .tailAppendEventTap, options: .defaultTap,
                                       eventsOfInterest: mask, callback: wheelTapCallback, userInfo: nil) else {
         log("wheel session tap unavailable; using HID")
+        wheelTapEnabled = false
         return
       }
       wheelTap = t
+      wheelTapEnabled = false
       CFRunLoopAddSource(CFRunLoopGetMain(), CFMachPortCreateRunLoopSource(nil, t, 0), .commonModes)
     }
-    if let t = wheelTap { CGEvent.tapEnable(tap: t, enable: on) }
+    guard let t = wheelTap else { wheelTapEnabled = false; return }
+    if force || wheelTapEnabled != on {
+      wheelTapEnabled = on
+      CGEvent.tapEnable(tap: t, enable: on)
+    }
   }
 
   private func beginWheelDrain() {
@@ -239,19 +249,27 @@ final class Capture {
     DispatchQueue.main.asyncAfter(deadline: .now() + 1.5, execute: work)
   }
 
-  private func cancelWheelDrain() {
+  private func cancelWheelDrain(disableTap: Bool = true) {
     wheelDrainWork?.cancel()
     wheelDrainWork = nil
     wheelDrain.cancel()
-    if !capturing || !capMouse { setWheelTapEnabled(false) }
+    if !capturing || !capMouse {
+      if disableTap {
+        setWheelTapEnabled(false)
+      } else {
+        wheelTapEnabled = false
+      }
+    }
   }
 
   func handleWheel(_ type: CGEventType, _ event: CGEvent) -> Unmanaged<CGEvent>? {
     if type == .tapDisabledByTimeout || type == .tapDisabledByUserInput {
       if (capturing && capMouse) || wheelDrain.isActive(now: now()) {
-        setWheelTapEnabled(true)
+        setWheelTapEnabled(true, force: true)
       } else {
-        cancelWheelDrain()
+        // The tap is already disabled; calling CGEvent.tapEnable(false) from this notification
+        // causes SkyLight to emit another .tapDisabledByUserInput in an infinite feedback loop.
+        cancelWheelDrain(disableTap: false)
       }
       return Unmanaged.passUnretained(event)
     }
