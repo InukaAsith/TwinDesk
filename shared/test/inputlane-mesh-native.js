@@ -27,6 +27,7 @@ function fakeHelper({ old = false } = {}) {
   const p = spawn(BIN, [], { stdio: ['pipe', 'pipe', 'inherit'] });
   const h = new EventEmitter();
   h.running = true;
+  p.stdin.on('error', (e) => { if (h.running) throw e; }); // killed with a close still on its way: fine
   h.sent = [];
   h.injected = [];
   const waiting = [];
