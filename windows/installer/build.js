@@ -175,6 +175,7 @@ async function main() {
     license: pkg.license, author: 'inukaasith', main: 'windows/main.js', dependencies: pkg.dependencies,
   }, null, 2));
 
+  if (PORTABLE) require('./portable-launcher').install(); // never deletes a running TwinDesk's files
   for (const arch of ARCHS) await (STORE ? packStore(arch) : PORTABLE ? packPortable(arch) : pack(arch));
 }
 
