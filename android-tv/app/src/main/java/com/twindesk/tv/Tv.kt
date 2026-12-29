@@ -37,6 +37,7 @@ class Tv private constructor(val ctx: Context) : Link.Events {
     val link = Link(store, this)
     val screen = Screen(this)
     val sound = Sound(this)
+    val camera = Camera(this)
     val files = Files(this)
     val phones = Phones(this)
     val discovery = Discovery(ctx, { store.deviceId to store.deviceName }, ::changed, ::onInvite, { phones.port })
@@ -95,7 +96,7 @@ class Tv private constructor(val ctx: Context) : Link.Events {
         }
 
     init {
-        link.busyHere = { screen.viewing || sound.playing || files.busy || System.currentTimeMillis() - pointerAt < 15000 }
+        link.busyHere = { screen.viewing || sound.playing || camera.viewing || files.busy || System.currentTimeMillis() - pointerAt < 15000 }
     }
 
     // ---- the UI ----
@@ -266,7 +267,7 @@ class Tv private constructor(val ctx: Context) : Link.Events {
     override fun onMessage(m: JSONObject) {
         val t = m.optString("t")
         main.post {
-            if (screen.onMessage(t, m) || sound.onMessage(t, m) || files.onMessage(t, m)) return@post
+            if (screen.onMessage(t, m) || sound.onMessage(t, m) || camera.onMessage(t, m) || files.onMessage(t, m)) return@post
             when (t) {
                 Proto.T.PAIR_SYNC -> onSync(m)
                 Proto.T.ADB_BRIDGE -> updateInputRoute { bridgeState(m.optString("state")) }
@@ -307,6 +308,7 @@ class Tv private constructor(val ctx: Context) : Link.Events {
             updateInputRoute { reset() }
             screen.onClosed()
             sound.stop()
+            camera.onClosed()
             files.onClosed()
             InputService.running?.hidePointer()
             val now = SystemClock.elapsedRealtime()
