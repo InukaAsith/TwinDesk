@@ -21,6 +21,8 @@ assert.strictEqual(M.combo('Ctrl+<script>'), '', 'codes only');
 assert.deepStrictEqual(M.codesOf('Mod+KeyC', true), ['MetaLeft', 'KeyC']);
 assert.deepStrictEqual(M.codesOf('Mod+KeyC', false), ['ControlLeft', 'KeyC']);
 assert.strictEqual(M.url('example.com/a'), 'https://example.com/a');
+assert.strictEqual(M.url('example.com:8080/a'), 'https://example.com:8080/a', 'a host and port is not a scheme');
+assert.strictEqual(M.url('localhost:3000'), 'https://localhost:3000/');
 assert.strictEqual(M.url('javascript:alert(1)'), '');
 assert.strictEqual(M.url('file:///etc/passwd'), '');
 assert.deepStrictEqual(M.action({ k: 'url', url: 'javascript:x' }), { k: 'url', url: '' }, 'kept, empty: does nothing');
