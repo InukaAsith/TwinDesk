@@ -84,10 +84,12 @@
 .mini i:nth-child(5) { top: 54%; }
 .mini i:nth-child(6) { right: 13%; top: 64%; width: 15%; height: 11%; border-radius: 9px; background: var(--m3); }
 .mini.glassy { background: linear-gradient(90deg, rgba(127, 127, 127, .16) 30%, transparent 30%), radial-gradient(circle at 85% 10%, color-mix(in srgb, var(--m3) 55%, transparent), transparent 60%), radial-gradient(circle at 20% 100%, color-mix(in srgb, var(--m3) 35%, transparent), transparent 60%), var(--m0); }
-/* No room beside the text (a narrow window): under it, on as many lines as it takes. */
-.row:has(.swatches) { flex-wrap: wrap; row-gap: 10px; }
-.row:has(.swatches) > .text { flex: 1 1 180px; }
-.row:has(.swatches) > .controls { flex: 0 1 auto; min-width: 0; max-width: 100%; }
+/* No room beside the text (a narrow window, a longer language): under it, on as many lines as it takes. */
+.row:has(> .controls :is(.swatches, input[type="text"], input[type="password"])) { flex-wrap: wrap; row-gap: 10px; }
+.row:has(> .controls :is(.swatches, input[type="text"], input[type="password"])) > .text { flex: 1 1 180px; }
+.row:has(> .controls :is(.swatches, input[type="text"], input[type="password"])) > .controls { flex: 0 1 auto; flex-wrap: wrap; min-width: 0; max-width: 100%; }
+.row > .controls > :is(input[type="text"], input[type="password"]) { flex: 1 1 190px; min-width: 140px; }
+.row .hint { overflow-wrap: break-word; } /* a long path */
 .swatches { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; max-width: 400px; }
 .swatch {
   width: 20px; height: 20px; border-radius: 50%; border: 0; padding: 0; background: var(--sw); cursor: default; outline: none;
@@ -725,6 +727,10 @@ html:not(.skin) .hub-media-bar .btn.on.on:not(.link) { background: color-mix(in 
   html:not(.skin) .btn.primary:not(.link, .danger, .cl-call) { background: color-mix(in srgb, var(--accent) 30%, #fff); color: oklch(from var(--accent) 0.38 c h); }
   html:not(.skin) .btn.primary:not(.link, .danger, .cl-call):hover:not(:disabled) { background: color-mix(in srgb, var(--accent) 38%, #fff); color: oklch(from var(--accent) 0.38 c h); opacity: 1; }
 }
+/* Text boxes: as the buttons and menus beside them. No stronger than the apps' own rule, so a box with a design of its own keeps it. */
+:where(html:not(.skin)) input:where([type="text"], [type="password"], [type="url"], [type="number"], [type="email"], [type="tel"]):not([type="x"]) { padding: 5px 13px; border: 1px solid transparent; border-radius: 999px; background: var(--fill); color: var(--text); box-shadow: none; transition: background-color .15s; }
+:where(html:not(.skin)) input:where([type="text"], [type="password"], [type="url"], [type="number"], [type="email"], [type="tel"]):not([type="x"]):hover:not(:focus, :disabled) { background-color: var(--fill-on); }
+:where(html:not(.skin)) input:where([type="text"], [type="password"], [type="url"], [type="number"], [type="email"], [type="tel"]):not([type="x"]):focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
 html:not(.skin) .page input[type="search"]:not(.search-input) { border-color: transparent; border-radius: 12px; background-color: var(--fill); }
 
 /* The glass icons a little larger than the tiles they stand in for, with the room for it */
