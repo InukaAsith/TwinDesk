@@ -201,8 +201,6 @@ body.setup #sidebar { display: none; }
 
 /* From ../control.css and ../control-pages.css: TwinDesk iPhone (iOS signing), ReZume icons, history thumbnails, the
    spinner, code hints and the Multi-device popup, which this window loads too. */
-.side-drag { height: 46px; margin: 0 -10px; -webkit-app-region: drag; }
-
 .mesh-art { margin: 8px 0 0; text-align: center; color: var(--muted); }
 
 .mesh-art svg { display: block; width: 100%; max-width: 560px; height: auto; margin: 0 auto; }

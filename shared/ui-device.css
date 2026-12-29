@@ -12,7 +12,7 @@
 .dv-hero .device.tv.big::after { left: 22px; right: 22px; bottom: -14px; height: 9px; }
 .dv-hero-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
 .dv-hero .hero-name { margin: 0; font-size: 20px; font-weight: 600; }
-.dv-hero .hero-status { margin: 0; padding: 0; border: 0; text-align: left; color: var(--muted); font-variant-numeric: tabular-nums; }
+.dv-hero .hero-status { margin: 0; padding: 0; border: 0; text-align: start; color: var(--muted); font-variant-numeric: tabular-nums; }
 .dv-batt-row { display: flex; align-items: center; gap: 10px; margin-top: 4px; }
 .dv-batt { position: relative; box-sizing: border-box; width: 44px; height: 21px; margin-inline-end: 4px; padding: 2px; border: 1.5px solid var(--muted); border-radius: 7px; }
 .dv-batt::after { content: ''; position: absolute; inset-inline-end: -5px; top: 5px; width: 2.5px; height: 8px; border-radius: 0 2px 2px 0; background: var(--muted); }
@@ -24,12 +24,12 @@
 .dv-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
 .dv-ring-note { color: var(--bad); margin-top: 4px; }
 .dv-facts { margin: 0; display: grid; grid-template-columns: auto auto; gap: 6px 18px; align-self: stretch; align-content: center;
-  padding-left: 22px; border-left: 1px solid var(--row-line); font-size: 12px; min-width: 200px; }
+  padding-inline-start: 22px; border-inline-start: 1px solid var(--row-line); font-size: 12px; min-width: 200px; }
 .dv-fact { display: contents; }
 .dv-share, .dv-fact-ic { display: none; }
 .dv-facts dt { display: flex; align-items: center; gap: 8px; color: var(--muted); }
 .dv-facts dt .line-ic { width: 15px; height: 15px; flex: none; }
-.dv-facts dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; }
+.dv-facts dd { margin: 0; text-align: end; font-variant-numeric: tabular-nums; }
 .dv-facts dd.dv-old { color: var(--bad); font-weight: 600; } /* the other side's TwinDesk is older */
 
 .dv-media { padding: 4px 14px; }
@@ -38,7 +38,7 @@
 /* Quick actions in even rows: all in one when they fit, else two (--cols, ui-device.js). */
 .dv-qs { display: grid; grid-template-columns: repeat(var(--cols, 4), minmax(0, 1fr)); gap: 8px; padding: 12px 14px; }
 .dv-qs-tile { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; padding: 11px 12px; border-radius: 10px;
-  border: 1px solid var(--control-line); background: var(--control); text-align: left; cursor: default;
+  border: 1px solid var(--control-line); background: var(--control); text-align: start; cursor: default;
   transition: background-color 0.15s, border-color 0.15s; }
 .dv-qs-tile:hover { border-color: var(--accent); }
 .dv-qs-tile svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
@@ -75,7 +75,7 @@
 /* Apps */
 .papps-bar { display: flex; align-items: center; gap: 12px; margin-bottom: 10px; }
 .papps-bar input[type=search] { flex: 1; max-width: 360px; }
-.papps-bar .btn { margin-left: auto; white-space: nowrap; } /* + Install Apps */
+.papps-bar .btn { margin-inline-start: auto; white-space: nowrap; } /* + Install Apps */
 #page-papps .app-grid { max-height: none; }
 /* shared/ui-papps.js: badges, the lists of states, Manage… */
 .papps-bar .seg button.on { font-weight: 400; } /* no other weight on this page: loading one made it open 20 ms later */
@@ -105,7 +105,7 @@
 .qr-img canvas { width: 100%; height: 100%; image-rendering: pixelated; display: block; }
 .qr-text { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
 .qr-text strong { font-size: 14px; }
-.qr-text ol { margin: 4px 0 0; padding-left: 18px; color: var(--muted); }
+.qr-text ol { margin: 4px 0 0; padding-inline-start: 18px; color: var(--muted); }
 .qr-text ol li { margin: 2px 0; }
 
 /* By the card's own width, not the window's: Home's card is narrower than the window, and larger text or
@@ -114,13 +114,13 @@
 @container (max-width: 680px) {
   .dv-hero { flex-wrap: wrap; }
   .dv-hero > .dv-hero-main { flex: 1 1 200px; }
-  .dv-hero > .dv-facts { flex: 1 1 100%; border-left: 0; padding-left: 0; grid-template-columns: auto 1fr; }
+  .dv-hero > .dv-facts { flex: 1 1 100%; border-inline-start: 0; padding-inline-start: 0; grid-template-columns: auto 1fr; }
 }
 .dv-actions > * { max-width: 100%; }
 
 @media (max-width: 860px) {
   .dv-hero { flex-wrap: wrap; }
-  .dv-facts { border-left: 0; padding-left: 0; }
+  .dv-facts { border-inline-start: 0; padding-inline-start: 0; }
   .dv-two { grid-template-columns: minmax(0, 1fr); }
 }
 
@@ -185,7 +185,7 @@
 .dv-tiles { display: grid; grid-template-rows: repeat(var(--rows, 2), minmax(84px, auto)); grid-template-columns: repeat(var(--cols, 4), minmax(100px, 1fr));
   gap: 8px; padding: 12px; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: thin; }
 .dv-tile { position: relative; display: flex; flex-direction: column; align-items: flex-start; justify-content: space-between; gap: 6px; min-width: 0;
-  padding: 11px 12px; border-radius: 14px; border: 1px solid var(--control-line); background: var(--control); color: var(--text); text-align: left;
+  padding: 11px 12px; border-radius: 14px; border: 1px solid var(--control-line); background: var(--control); color: var(--text); text-align: start;
   cursor: default; transition: background-color 0.15s, border-color 0.15s, transform 0.12s, box-shadow 0.15s; }
 .dv-tile:hover { border-color: color-mix(in srgb, var(--accent) 55%, var(--control-line)); }
 .dv-tile:active { transform: scale(0.97); }
@@ -210,7 +210,7 @@
 .dv-tile.large .dv-tile-state { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; font-size: 12px; }
 .dv-tile.missing { opacity: 0.4; }
 /* Customizing: each tile outlined, the chosen one in the accent, − to take it off, dragged into place. */
-.dv-tiles.editing { padding-top: 18px; padding-left: 18px; }
+.dv-tiles.editing { padding-top: 18px; padding-inline-start: 18px; }
 .dv-tiles.editing .dv-tile { border-style: dashed; animation: dv-wiggle 0.32s ease-in-out infinite alternate; cursor: grab; }
 .dv-tiles.editing .dv-tile:nth-child(2n) { animation-delay: -0.16s; }
 .dv-tiles.editing .dv-tile:hover { animation-play-state: paused; }
@@ -219,7 +219,7 @@
 .dv-tiles.editing .dv-tile.drop { box-shadow: 0 0 0 2px var(--accent); }
 @keyframes dv-wiggle { from { transform: rotate(-0.6deg); } to { transform: rotate(0.6deg); } }
 @media (prefers-reduced-motion: reduce) { .dv-tiles.editing .dv-tile { animation: none; } }
-.dv-tile-x { position: absolute; top: -8px; left: -8px; width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center;
+.dv-tile-x { position: absolute; top: -8px; inset-inline-start: -8px; width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center;
   background: #8e8e93; color: #fff; font-size: 15px; font-weight: 700; line-height: 1; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3); cursor: default; z-index: 2; }
 .dv-tile-x:hover { background: var(--bad); }
 .dv-tiles-empty { grid-column: 1 / -1; align-self: center; }
@@ -231,7 +231,7 @@
 .dv-tiles-sel { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .dv-tiles-edit .seg button[hidden] { display: none; }
 .dv-tiles-add { display: flex; flex-wrap: wrap; gap: 8px; }
-.dv-tiles-chip { display: inline-flex; align-items: center; gap: 8px; padding: 4px 12px 4px 4px; border-radius: 999px; border: 1px solid var(--control-line);
+.dv-tiles-chip { display: inline-flex; align-items: center; gap: 8px; padding-block: 4px; padding-inline: 4px 12px; border-radius: 999px; border: 1px solid var(--control-line);
   background: var(--control); color: var(--text); font-size: 12.5px; cursor: default; }
 .dv-tiles-chip:hover { border-color: var(--accent); }
 .dv-tiles-chip .dv-tile-ico { width: 24px; height: 24px; border-radius: 7px; }
