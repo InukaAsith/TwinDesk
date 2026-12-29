@@ -164,11 +164,12 @@ html:not(.skin) :is(.hm-tile, .hm-kind-ic).gi > .hm-ic { display: none; } /* els
   background: linear-gradient(135deg, rgba(127,127,127,.22), rgba(127,127,127,.08)); border: 1px solid var(--line); }
 .hm-wall img { width: 100%; height: 100%; object-fit: cover; display: block; animation: hm-in .4s ease both; }
 @keyframes hm-in { from { opacity: 0; } }
-.hm-me-t { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; min-width: 0; flex: 1; }
+.hm-me-t { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; min-width: 104px; flex: 1 1 104px; }
 .hm-me-kind { color: var(--muted); font-size: 12px; }
 .hm-me-ip { user-select: text; cursor: text; }
 .hm-me-name { font-size: 16px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
-.hm-disc { display: flex; align-items: center; gap: 10px; padding: 4px 10px; line-height: 1.25; margin-right: 4px; border-radius: 10px; background: none; border: 0; color: inherit; font: inherit; cursor: pointer; flex: none; }
+.hm-disc { display: flex; align-items: center; gap: 10px; padding: 4px 10px; line-height: 1.25; margin-right: 4px; border-radius: 10px; background: none; border: 0; color: inherit; font: inherit; cursor: pointer; flex: 0 1 auto; min-width: 0; text-align: start; }
+.hm-disc > .hm-t { min-width: 0; }
 .hm-disc:hover { background: rgba(127,127,127,.08); }
 .hm-disc .hm-t b { font-size: 13px; }
 .hm-disc > .hm-ic:last-child { color: var(--faint); }
