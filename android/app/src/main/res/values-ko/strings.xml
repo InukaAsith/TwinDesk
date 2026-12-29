@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Korean for what Android itself shows (values/strings.xml). -->
+<resources>
+    <string name="sc_adb_short">무선 디버깅</string>
+    <string name="sc_adb_long">무선 디버깅 켜기</string>
+    <string name="sc_screen_short">Mac 화면</string>
+    <string name="sc_screen_long">Mac 화면 표시</string>
+    <string name="input_service">TwinDesk: 컴퓨터의 마우스와 키보드</string>
+    <string name="input_service_desc">무선 디버깅을 사용할 수 없을 때(예: 블루투스 연결) TwinDesk에서 페어링한 컴퓨터가 마우스와 키보드로 이 휴대폰을 탭하고 스크롤하고 입력할 수 있게 합니다. TwinDesk는 커서를 공유하는 동안 해당 컴퓨터가 보내는 명령만 실행하며 화면 내용을 읽지 않습니다. 단, 컴퓨터에서 이 휴대폰의 잠금을 해제하는 기능을 직접 켠 경우에만 잠금화면이나 앱 잠금의 PIN 입력판을 찾아 잠금 정보를 입력합니다.</string>
+    <string name="label_screen">Mac 화면</string>
+    <string name="label_remote">리모컨</string>
+    <string name="label_deck">Deck</string>
+    <string name="label_send">컴퓨터로 보내기</string>
+    <string name="label_copy">컴퓨터로 복사</string>
+    <string name="label_open">컴퓨터에서 열기</string>
+    <string name="label_files_tile">TwinDesk 파일</string>
+    <string name="label_clip_tile">클립보드 보내기</string>
+    <string name="label_power_tile">TwinDesk</string>
+    <string name="widget_perf">PC 성능</string>
+    <string name="widget_perf_desc">컴퓨터의 사용량을 표시합니다</string>
+    <string name="widget_media">지금 재생 중</string>
+    <string name="widget_media_desc">컴퓨터에서 재생 중인 항목</string>
+    <string name="widget_send">컴퓨터로 보내기</string>
+    <string name="widget_send_desc">파일, 클립보드 또는 사진을 컴퓨터로 보냅니다</string>
+    <string name="widget_actions">빠른 작업</string>
+    <string name="widget_actions_desc">잠금, 벨 울리기, 볼륨 등을 한 번에</string>
+    <string name="widget_unlock">잠금 해제</string>
+    <string name="widget_unlock_desc">지문으로 컴퓨터 잠금 해제</string>
+</resources>
