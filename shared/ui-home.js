@@ -263,8 +263,8 @@
           until = v.until || Date.now() + 120000;
         }, () => { busy = false; until = Date.now() + 15000; });
       };
-      // On the left the words, with Connection's icon: a click goes there, where phones are paired. The code on the right.
-      const go = el('button', { class: 'hm-pair-go' }, [tile('link'), el('span', { class: 'hm-head' }, [el('h3', { text: tr('Pair a phone') }), el('p', { text: tr('Scan with the TwinDesk app or the iPhone camera') })]), icon('next', 16)]);
+      // The words on the left (a click goes to Connection, where phones are paired), the code on the right.
+      const go = el('button', { class: 'hm-pair-go' }, [el('span', { class: 'hm-head' }, [el('h3', { text: tr('Pair a phone') }), el('p', { text: tr('Scan with the TwinDesk app or the iPhone camera') })]), icon('next', 16)]);
       go.onclick = () => UI.go('connection');
       const c = el('section', { class: 'card hm-card hm-pair' }, [go, qr]);
       c.dataset.room = '1';
