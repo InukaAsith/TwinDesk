@@ -175,11 +175,12 @@ html:not(.skin) :is(.hm-tile, .hm-kind-ic).gi > .hm-ic { display: none; } /* els
 .hm-disc .hm-t b { font-size: 13px; }
 .hm-disc > .hm-ic:last-child { color: var(--faint); }
 /* Pair a phone */
-.hm-card.hm-pair, .hg-body > section.hm-card.hm-pair { display: flex; flex-direction: row; align-items: center; gap: 8px; padding: 12px 8px 12px 0; box-sizing: border-box; }
-.hm-pair > .hm-head { flex: 1; min-width: 0; padding: 0 8px 0 16px; }
-.hm-pair-go { flex: none; display: grid; place-items: center; width: 30px; height: 44px; border-radius: 8px; background: none; border: 0; color: var(--faint); cursor: pointer; }
-.hm-pair-go:hover { background: rgba(127,127,127,.1); color: var(--text); }
-[dir="rtl"] .hm-pair-go svg { transform: scaleX(-1); }
+.hm-card.hm-pair, .hg-body > section.hm-card.hm-pair { display: flex; flex-direction: row; align-items: center; gap: 10px; padding: 12px 16px 12px 8px; box-sizing: border-box; }
+.hm-pair-go > .hm-head { flex: 1; min-width: 0; padding: 0; text-align: start; }
+.hm-pair-go { flex: 1; min-width: 0; align-self: stretch; display: flex; align-items: center; gap: 12px; padding: 0 8px; border-radius: 12px; background: none; border: 0; color: inherit; font: inherit; cursor: pointer; }
+.hm-pair-go:hover { background: rgba(127,127,127,.08); }
+.hm-pair-go > .hm-ic:last-child { color: var(--faint); }
+[dir="rtl"] .hm-pair-go > .hm-ic:last-child svg { transform: scaleX(-1); }
 .hm-qr { flex: none; width: 148px; height: 148px; border-radius: 10px; background: #fff; display: grid; place-items: center; color: #1c1c1e; }
 .hm-qr canvas { width: 132px; height: 132px; image-rendering: pixelated; }
 /* Explore: one icon per kind of device */
