@@ -62,6 +62,16 @@ Everyone who sent code, reported a problem or tested is thanked under their vers
 - **Shared folders:** a folder isn't taken for another whose name starts the same (#889 by [@r1shabhsharma05](https://github.com/r1shabhsharma05)).
 - **Relay:** phones that were waiting are offered again after a reconnect (#891 by [@r1shabhsharma05](https://github.com/r1shabhsharma05)).
 - **The phone's internet on the computer:** it is asked about once at a time (#893 by [@r1shabhsharma05](https://github.com/r1shabhsharma05)).
+- **Send to, on Windows:** files for two computers that are away both wait for them (#940 by [@r1shabhsharma05](https://github.com/r1shabhsharma05)).
+- **Mac:** files dragged in that couldn't all be sent no longer leave an empty stand-in; the rest arrives (#942 by [@r1shabhsharma05](https://github.com/r1shabhsharma05)).
+- **Mac:** two looks for the same computer at once both get their answer (#941 by [@r1shabhsharma05](https://github.com/r1shabhsharma05)).
+- **A TV nearby:** shows as a TV on every computer (#937 by [@r1shabhsharma05](https://github.com/r1shabhsharma05)).
+- **Relay:** a phone that waits stays listed when an earlier session of it ends (#939 by [@r1shabhsharma05](https://github.com/r1shabhsharma05)).
+- **Linux:** a finished transfer no longer leaves its progress notification up (#938 by [@r1shabhsharma05](https://github.com/r1shabhsharma05)).
+- **Android:** a phone is never offered the TV's app as its update (#943 by [@r1shabhsharma05](https://github.com/r1shabhsharma05)).
+- **Android:** unlocking when near no longer counts a missing reading (#944 by [@r1shabhsharma05](https://github.com/r1shabhsharma05)).
+- **Deck:** an address with a port, like server:8080/page, opens whole (#935 by [@r1shabhsharma05](https://github.com/r1shabhsharma05)).
+- **What's new:** numbered lists go on counting after a paragraph (#936 by [@r1shabhsharma05](https://github.com/r1shabhsharma05)).
 
 ## 3.6.3
 

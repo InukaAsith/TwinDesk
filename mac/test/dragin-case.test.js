@@ -29,8 +29,9 @@ function drag(m) {
   d.isDriven = () => true;
   d._start({ drag: 'd1', ...m });
   const accepted = !!d.cur;
+  const arrived = d.cur ? d.cur.items.map((x) => x.name) : [];
   if (d.cur) d._end('cancelled');
-  return { accepted, sent, reqs };
+  return { accepted, sent, reqs, items: arrived };
 }
 
 test('two files in a folder differing only by case: refused', () => {
@@ -104,4 +105,14 @@ test('an empty folder beside an ordinary file is still accepted', () => {
   });
   assert.strictEqual(r.accepted, true);
   assert.deepStrictEqual(r.reqs, ['dragStart']);
+});
+
+test('a link among files (left out by the other computer): the rest arrives', () => {
+  const r = drag({
+    items: [{ name: 'link' }, { name: 'notes.txt' }],
+    dirs: [],
+    list: [{ rel: 'notes.txt', size: 3 }],
+  });
+  assert.strictEqual(r.accepted, true);
+  assert.deepStrictEqual(r.items, ['notes.txt']);
 });
