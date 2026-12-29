@@ -471,7 +471,7 @@ private fun Identity(core: Core, v: Int) {
 private fun Sidebar(core: Core, v: Int, tab: Tab, wide: androidx.compose.ui.unit.Dp, go: (Tab) -> Unit) {
     @Suppress("UNUSED_EXPRESSION") v // redraw on every Core change (Compose skips unread parameters)
     Column(Modifier.width(wide).fillMaxHeight().background(pal.sidebar).verticalScroll(rememberScrollState()).padding(horizontal = 10.dp, vertical = 14.dp)) {
-        Box(Modifier.padding(bottom = 12.dp)) { Identity(core, v) }
+        Box(Modifier.padding(top = 10.dp, bottom = 12.dp)) { Identity(core, v) } // level with the page’s own title beside it
         AwayTile(core, v) // the device last connected, while away (Home.kt)
         Devices(core, v) { go(Tab.Overview) }
         val ctx = LocalContext.current
