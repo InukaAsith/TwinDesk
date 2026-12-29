@@ -644,7 +644,7 @@ function setupIpc(ctx) {
     phoneBtPick() {}, // no Bluetooth speaker mode on macOS
     // Camera tab: the other computer's camera here, this Mac's there (shared/camshare.js). macOS
     // asks for the camera when sharing is first turned on.
-    // Camera & Controller › Controller (shared/pad-share.js): the states read in the window, and its settings.
+    // the Controller page (shared/pad-share.js): the states read in the window, and its settings.
     padState(st) { const p = ctx.padShare && ctx.padShare(); if (p) p.fromWindow(st); },
     setPads(o) { const p = ctx.padShare && ctx.padShare(); if (p && o && typeof o === 'object') p.set(o); },
     camera(m) {

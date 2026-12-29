@@ -282,7 +282,7 @@ function publishState() {
     state.look = Look.view(settings.ui, systemPreferences); // General › Appearance
     state.mesh = settings.mesh;
     state.matrix = edges ? edges.view() : null; // the Multi-device tab's matrix (shared/mesh-edges.js)
-    state.pads = padShare ? padShare.view() : null; // Camera & Controller › Controller
+    state.pads = padShare ? padShare.view() : null; // the Controller page
     state.mgr = mgr ? mgr.view() : null; // Multi-device › Mesh managers and the Mesh manager page (shared/mesh-mgr.js)
     state.unlocker = unlocker ? unlocker.state() : null; // Unlock other computers (shared/unlock-client.js)
     state.debug = dbg ? dbg.view() : null; // Debug tab (shared/debug-start.js)
@@ -1520,7 +1520,7 @@ app.whenReady().then(() => {
       deps: () => ({ mesh: hub, flick, settings, t, goTab, state: () => state, discovery, actions, notifs: svc.notifs, devctl, kvm: svc.kvm, helper: svc.helper, phones: svc.phone, drop: svc.drop, files: svc.fileSend, api: localApi && localApi.actions, hub: loadHub, shelf: showFileShelf, phoneCtx: (pid) => svc.phoneDir.ctxOf(pid) }) }, () => win);
     // The mesh's computers for a phone, read only (shared/mesh-view.js): names, connected, a laptop's battery.
     meshView = require('../../shared/mesh-view.js').onHub({ hub, mesh, selfId: id.macId, name: () => id.macName, os: P.OS.MAC, devLocal: devctl.local, onChange: pushState });
-    // Controller sharing (Camera & Controller, shared/pad-share.js): this computer's controller on another, or theirs here.
+    // Controller sharing ( shared/pad-share.js): this computer's controller on another, or theirs here.
     padShare = new (require('../../shared/pad-share.js').PadShare)({
       send: (to, m) => hub.bus.send(to, m), on: (t, fn) => hub.bus.on(t, fn), connected: (to) => hub.bus.connectedIds().includes(to),
       devices: () => hub.peers({ indirect: true }), // the computers it can be shared with

@@ -1,5 +1,5 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
-// Camera & Controller › Controller (shared/pad-share.js), one-to-one and Multi-device.
+// the Controller page (shared/pad-share.js), one-to-one and Multi-device.
 //   Receive (first): the controllers other computers share with this one; the one picked plays here as an Xbox 360
 //   or DualShock 4 controller (Windows: the ViGEmBus driver, Install puts it in; Linux: uinput). A Mac can't
 //   receive one: it says so.

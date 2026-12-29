@@ -222,7 +222,7 @@ function setupIpc(ctx) {
   handle('pcMedia', (m) => (ownMedia = ownMedia || require('../shared/ownmedia.js').ownMedia())(m && typeof m === 'object' ? m : null));
   handle('phoneBtPick', (id) => typeof id === 'string' && id && ctx.btAudio && ctx.btAudio.pick(id));
   // Camera tab: the other computer's camera here, this one's there (shared/camshare.js).
-  // Camera & Controller › Controller (shared/pad-share.js): the states read in the window, and its settings.
+  // the Controller page (shared/pad-share.js): the states read in the window, and its settings.
   ipcMain.on('padState', (_e, st) => { const p = ctx.padShare && ctx.padShare(); if (p) p.fromWindow(st); });
   handle('setPads', (o) => { const p = ctx.padShare && ctx.padShare(); if (p && o && typeof o === 'object') p.set(o); });
   handle('camera', (m) => {
