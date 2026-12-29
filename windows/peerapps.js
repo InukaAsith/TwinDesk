@@ -11,6 +11,7 @@ const crypto = require('crypto');
 const { app, BrowserWindow, ipcMain, nativeImage, screen: displays } = require('electron');
 const Img = require('../shared/imgsize.js');
 const P = require('../shared/protocol.js');
+require('../shared/viewer-close.js'); // Close in the middle of its window while there is no picture
 const I18n = require('../shared/i18n.js');
 
 const T = P.T;
