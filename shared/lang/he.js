@@ -4610,4 +4610,5 @@
   "Where your devices are": "היכן המכשירים שלך",
   "Show animations when dragging files": "הצגת אנימציות בגרירת קבצים",
   "by inukaasith": "מאת inukaasith",
+  "All your computers and phones as one workspace": "כל המחשבים והטלפונים שלך כסביבת עבודה אחת",
 });

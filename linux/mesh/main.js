@@ -12,7 +12,7 @@
 // Extend (a virtual monitor from Mutter on Wayland, a spare output on X11).
 const { lanType } = require('../../shared/lantype.js'); // Wi-Fi or Ethernet for Overview (#140)
 const FolderMenu = require('../../shared/foldermenu.js'); // the file manager's Share this folder
-const { app, BrowserWindow, Tray, Menu, nativeImage, nativeTheme, Notification, shell } = require('electron');
+const { app, BrowserWindow, Tray, Menu, nativeImage, nativeTheme, Notification, shell, systemPreferences } = require('electron');
 require('../../shared/wallpaper.js').install(); // Home's This computer card: the desktop picture, small
 const { Updates } = require('../../shared/updates.js');
 const { aboutInfo } = require('../../shared/about.js');
@@ -1937,7 +1937,7 @@ function createMainWindow() {
     minHeight: 480,
     title: 'TwinDesk',
     icon: path.join(__dirname, '..', 'assets', 'icon.png'),
-    backgroundColor: nativeTheme.shouldUseDarkColors ? '#2b2b2e' : '#e9e9ee',
+    backgroundColor: Look.ground(settings.ui, nativeTheme.shouldUseDarkColors),
     show: false,
     webPreferences: {
       preload: path.join(__dirname, 'preload-app.js'),
@@ -1946,17 +1946,8 @@ function createMainWindow() {
       sandbox: true,
     },
   });
-  mainWin.loadFile(path.join(__dirname, 'app.html'), { query: { language: i18n.locale, look: Look.style(settings.ui.style), off: modulesAtStart.join(','), ...(plugins && plugins.query()) } });
+  mainWin.loadFile(path.join(__dirname, 'app.html'), { query: { language: i18n.locale, line: i18n.t('All your computers and phones as one workspace'), look: Look.style(settings.ui.style), backdrop: Look.backdrop(settings.ui.backdrop), accent: Look.view(settings.ui, systemPreferences).color, off: modulesAtStart.join(','), ...(plugins && plugins.query()) } });
   const win = mainWin;
-  let shown = false;
-  const show = () => {
-    if (shown || win.isDestroyed()) return;
-    shown = true;
-    if (!startHidden) win.show();
-  };
-  win.once('ready-to-show', show);
-  // Match the ordinary window's fallback without revealing a start-to-tray launch.
-  win.webContents.once('did-finish-load', show);
   for (const ev of ['show', 'hide', 'minimize', 'restore']) mainWin.on(ev, () => applyBle()); // Bluetooth looks only while it's open
   mainWin.on('show', () => lookForPhones());
   mainWin.on('close', (e) => {
@@ -1966,6 +1957,16 @@ function createMainWindow() {
       mainWin.hide();
     }
   });
+  // As soon as its page is there, before the page's scripts have run: the first thing it paints is TwinDesk's icon
+  // (shared/boot.css), over which the rest loads.
+  let shown = false;
+  const show = () => {
+    if (shown || win.isDestroyed()) return;
+    shown = true;
+    if (!startHidden) win.show();
+  };
+  win.webContents.once('did-navigate', show);
+  win.webContents.once('did-finish-load', show);
 }
 
 // A new language restarts TwinDesk: every window then loads English and that language only

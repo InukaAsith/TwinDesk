@@ -57,4 +57,11 @@ function applyTheme(nativeTheme, t) {
   if (nativeTheme && nativeTheme.themeSource !== want) nativeTheme.themeSource = want;
 }
 
-module.exports = { setSkins, styles, THEMES, STYLES, ACCENTS, FALLBACK, style, theme, accent, themeAccent, backdrop, tray, osAccent, view, applyTheme };
+// The main window's own colour, seen until its page paints: the page's (ui-look.css --base, a theme's background, Simple's --content).
+function ground(ui, dark) {
+  const v = view(ui);
+  if (v.skin && !v.skin.base) return (dark ? v.skin.dark : v.skin.light).background;
+  return (v.skin ? v.skin.base : v.style) === 'simple' ? (dark ? '#1e1e1f' : '#f2f2f5') : dark ? '#151518' : '#f2f2f5';
+}
+
+module.exports = { ground, setSkins, styles, THEMES, STYLES, ACCENTS, FALLBACK, style, theme, accent, themeAccent, backdrop, tray, osAccent, view, applyTheme };

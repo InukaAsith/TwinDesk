@@ -507,5 +507,5 @@
     show(saved === 'display' ? 'share' : saved || 'connection', false); // 'display' = before the split
     if (window.Tour) Tour.maybe(s); // new here: the tour, once; after an update: What's new (shared/ui-tour.js)
     render(s);
-  });
+  }).finally(Boot.done); // the loading picture (shared/boot.css) goes
 })();

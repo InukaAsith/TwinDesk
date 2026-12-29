@@ -4509,4 +4509,5 @@
   "Where your devices are": "你的裝置所在位置",
   "Show animations when dragging files": "拖曳檔案時顯示動畫",
   "by inukaasith": "作者：inukaasith",
+  "All your computers and phones as one workspace": "你的所有電腦和手機，合為一個工作空間",
 });
