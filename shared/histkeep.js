@@ -39,8 +39,8 @@ class HistKeep {
   setOn(on, days) {
     this.days = DAYS.includes(Number(days)) ? Number(days) : 7;
     if (on && !this.on) {
+      if (!this._pub()) this._makeKeys(); // first: if this throws, a later setOn(true) must retry, not see itself on
       this.on = true;
-      if (!this._pub()) this._makeKeys();
     } else if (!on && this.on) {
       this.on = false;
       this.forget();
