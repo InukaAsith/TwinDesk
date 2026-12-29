@@ -67,10 +67,11 @@ function itemsOf(m) {
 // to it, not through the pool). clip: the mesh Clip (cfg, bus, lastSync, _readText, _remember,
 // clipboard, onChange); concealed(): the clipboard holds a password now.
 class MeshClipQueue {
-  constructor(clip, { concealed = async () => false, nameOf = (id) => id,
+  constructor(clip, { concealed = async () => false, skipped = async () => false, nameOf = (id) => id,
     activePair = (id) => id, knownPair = () => true, currentSocket = () => null, changed = () => clip.onChange() } = {}) {
     this.clip = clip;
     this.concealed = concealed;
+    this.skipped = skipped; // Clipboard › Leave out these apps: the copy's program is left out
     this.nameOf = nameOf;
     this.queues = new Map(); // device id -> ClipQueue
     this.changed = changed;
@@ -144,6 +145,8 @@ class MeshClipQueue {
       if (epoch !== this.epoch || !this.applies()) return; // changed under us: seen stays, next look retries
       if (hidden) { this.seen = text; return; } // a password: skipped for good, not rechecked every look
     }
+    if (await this.skipped().catch(() => false)) { this.seen = text; return; } // left out: not queued either
+    if (epoch !== this.epoch || !this.applies()) return;
     this.seen = text;
     const stillAway = new Map(this._away());
     let added = false;
