@@ -8,9 +8,6 @@ on:
       tag:
         type: string
         required: true
-      ref:
-        type: string
-        default: main
       edition:
         type: string
         required: true
@@ -19,10 +16,6 @@ on:
       tag:
         description: Release whose .deb to package (e.g. v2.3.0; a draft works too).
         required: true
-      ref:
-        description: Branch the PKGBUILD comes from.
-        required: false
-        default: main
       edition:
         description: Which Linux .deb to package.
         type: choice
@@ -46,8 +39,6 @@ jobs:
         run: pacman -Syu --noconfirm git github-cli namcap
 
       - uses: actions/checkout@v4
-        with:
-          ref: ${{ inputs.ref || 'main' }}
 
       # Downloaded here, not by makepkg: a draft's files aren't at the public URL yet. makepkg uses
       # the file already in the folder under the source's name.

@@ -12,10 +12,6 @@ on:
         description: Release to put the IPA on (e.g. v2.6.0; made as a draft if it isn't there). Empty = run artifacts only.
         required: false
         default: ''
-      ref:
-        description: Branch to build.
-        required: false
-        default: main
 
 permissions:
   contents: write
@@ -25,8 +21,6 @@ jobs:
     runs-on: xcode-27
     steps:
       - uses: actions/checkout@v4
-        with:
-          ref: ${{ inputs.ref || github.ref }}
 
       # The newest released Xcode on the runner, no beta or candidate (the iOS 27.1 SDK or later: an iPhone Duo's inner screen is
       # filled only by an app built with it; the app runs from iOS 16).

@@ -7,10 +7,6 @@ on:
         description: Release to put the files on (e.g. v2.0.1; made as a draft if it isn't there). Empty = run artifacts only.
         required: false
         default: ''
-      ref:
-        description: Branch to build (a test branch; releases come from main).
-        required: false
-        default: main
       edition:
         description: "normal, or full-kvm: the Full KVM packages (docs/full-kvm.md, TwinDesk-FullKVM-*), for their own release (e.g. v3.2.0-fullkvm), never the normal one: APT and the updater would take them"
         type: choice
@@ -31,10 +27,7 @@ jobs:
     runs-on: ${{ matrix.arch == 'arm64' && 'ubuntu-24.04-arm' || 'ubuntu-24.04' }}
 
     steps:
-      # main unless another branch is asked for (ref), whichever branch the run was started from.
       - uses: actions/checkout@v4
-        with:
-          ref: ${{ inputs.ref || 'main' }}
 
       - uses: actions/setup-node@v4
         with:
@@ -139,5 +132,4 @@ jobs:
     uses: ./.github/workflows/build-aur.yml
     with:
       tag: ${{ inputs.tag }}
-      ref: ${{ inputs.ref || 'main' }}
       edition: full-kvm
