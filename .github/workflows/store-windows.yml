@@ -6,11 +6,6 @@ name: Microsoft Store (MSIX)
 
 on:
   workflow_dispatch:
-    inputs:
-      ref:
-        description: Branch to build (releases come from main)
-        required: false
-        default: main
 
 # Write: as before.
 permissions:
@@ -22,8 +17,6 @@ jobs:
 
     steps:
       - uses: actions/checkout@v4
-        with:
-          ref: ${{ inputs.ref || 'main' }}
 
       - uses: actions/setup-node@v4
         with:

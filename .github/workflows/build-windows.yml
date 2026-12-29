@@ -3,10 +3,6 @@ name: Build Windows
 on:
   workflow_dispatch:
     inputs:
-      ref:
-        description: Branch to build (a test branch; releases come from main).
-        required: false
-        default: main
       signing:
         description: SignPath signing policy (test-signing = self-signed test certificate; release-signing once the SignPath Foundation certificate is issued; none = unsigned)
         type: choice
@@ -35,10 +31,7 @@ jobs:
     runs-on: windows-2022
 
     steps:
-      # main unless another branch is asked for (ref), whichever branch the run was started from.
       - uses: actions/checkout@v4
-        with:
-          ref: ${{ inputs.ref || 'main' }}
 
       - uses: actions/setup-node@v4
         with:
