@@ -4505,4 +4505,5 @@
   "Where your devices are": "Wo deine Geräte stehen",
   "Show animations when dragging files": "Animationen beim Ziehen von Dateien zeigen",
   "by inukaasith": "von inukaasith",
+  "All your computers and phones as one workspace": "Alle deine Computer und Handys als ein Arbeitsplatz",
 });

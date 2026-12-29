@@ -385,5 +385,5 @@
     show((s.ui && s.ui.tab) || home(s), false);
     if (window.Tour) Tour.maybe(s); // new here: the tour, once; after an update: What's new (shared/ui-tour.js). Before render: a page that throws can't keep it away
     render(s);
-  });
+  }).finally(Boot.done); // the loading picture (shared/boot.css) goes
 })();

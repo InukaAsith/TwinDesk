@@ -1,10 +1,8 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
 // Main process: lifecycle, windows, tray, IPC and the state pushed to the main window.
-// Launch: the compiled code of every module after this one is kept on disk (Node's compile cache).
-try {
-  const m = require('module');
-  if (typeof m.enableCompileCache === 'function') m.enableCompileCache();
-} catch {}
+// Launch: a package's modules come from one file, their compiled code kept on disk (shared/apppack.js).
+// Nothing changes where neither can be: they're read and compiled one by one.
+try { require('../shared/apppack.js').start(require('path').join(__dirname, '..')); } catch {}
 const Mods = require('../shared/modules.js'); // General › Modules: the ones off at start aren't loaded
 const MenuItems = require('../shared/menuitems.js'); // General › Right-click menu
 const FolderMenu = require('../shared/foldermenu.js'); // the file manager's Share this folder
@@ -1806,7 +1804,7 @@ function createMainWindow(tab) {
     minHeight: 480,
     title: 'TwinDesk',
     icon: path.join(__dirname, 'assets', 'icon.png'),
-    backgroundColor: nativeTheme.shouldUseDarkColors ? '#2b2b2e' : '#e9e9ee',
+    backgroundColor: Look.ground(settings.ui, nativeTheme.shouldUseDarkColors),
     show: false,
     webPreferences: {
       preload: path.join(__dirname, 'preload-app.js'),
@@ -1815,21 +1813,22 @@ function createMainWindow(tab) {
       sandbox: true,
     },
   });
-  mainWin.loadFile(path.join(__dirname, 'app.html'), { query: { language: i18n.locale, look: Look.style(settings.ui.style), backdrop: Look.backdrop(settings.ui.backdrop), off: Mods.offQuery({ off: modulesAtStart }), ...(plugins && plugins.query()) } });
+  mainWin.loadFile(path.join(__dirname, 'app.html'), { query: { language: i18n.locale, line: i18n.t('All your computers and phones as one workspace'), look: Look.style(settings.ui.style), backdrop: Look.backdrop(settings.ui.backdrop), accent: Look.view(settings.ui, systemPreferences).color, off: Mods.offQuery({ off: modulesAtStart }), ...(plugins && plugins.query()) } });
   const win = mainWin;
+  if (tab) win.webContents.once('did-finish-load', () => { if (!win.isDestroyed()) win.webContents.send('go', tab); });
+  win.on('close', () => saveBounds());
+  win.on('closed', () => { if (mainWin === win) mainWin = null; });
+  // As soon as its page is there, before the page's scripts have run: the first thing it paints is TwinDesk's icon
+  // (shared/boot.css), over which the rest loads.
   let shown = false;
   const show = () => {
     if (shown || win.isDestroyed()) return;
     shown = true;
-    if (tab) win.webContents.send('go', tab);
     win.show();
     win.focus();
   };
-  win.once('ready-to-show', show);
-  // Hidden-window painting can stall; a loaded page can already be shown on our background.
+  win.webContents.once('did-navigate', show);
   win.webContents.once('did-finish-load', show);
-  win.on('close', () => saveBounds());
-  win.on('closed', () => { if (mainWin === win) mainWin = null; });
 }
 
 // A new language restarts TwinDesk: every window then loads English and that language only

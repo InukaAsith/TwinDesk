@@ -5073,4 +5073,5 @@
   "Where your devices are": "أماكن أجهزتك",
   "Show animations when dragging files": "إظهار الحركات عند سحب الملفات",
   "by inukaasith": "من inukaasith",
+  "All your computers and phones as one workspace": "كل حواسيبك وهواتفك كمساحة عمل واحدة",
 });

@@ -4505,4 +4505,5 @@
   "Where your devices are": "ඔබගේ උපාංග තිබෙන තැන්",
   "Show animations when dragging files": "ගොනු අදින විට සජීවිකරණ පෙන්වන්න",
   "by inukaasith": "inukaasith විසින්",
+  "All your computers and phones as one workspace": "ඔබේ සියලු පරිගණක සහ දුරකථන එකම වැඩබිමක් ලෙස",
 });

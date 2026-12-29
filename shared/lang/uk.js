@@ -4505,4 +4505,5 @@
   "Where your devices are": "Де розташовані ваші пристрої",
   "Show animations when dragging files": "Показувати анімацію під час перетягування файлів",
   "by inukaasith": "автор: inukaasith",
+  "All your computers and phones as one workspace": "Усі ваші комп’ютери й телефони — один робочий простір",
 });

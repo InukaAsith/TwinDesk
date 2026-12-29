@@ -487,5 +487,5 @@
     show((s.ui && s.ui.tab) === 'phone' && !(s.phone && s.phone.connected) ? 'connection' : (s.ui && s.ui.tab) || 'connection', false);
     if (window.Tour) Tour.maybe(s); // new here: the tour, once; after an update: What's new (shared/ui-tour.js)
     render(s);
-  });
+  }).finally(Boot.done); // the loading picture (shared/boot.css) goes
 })();

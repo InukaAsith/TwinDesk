@@ -131,6 +131,9 @@ async function main() {
     homepage: 'https://github.com/InukaAsith/TwinDesk', main: 'linux/main.js', dependencies: pkg.dependencies,
   }, null, 2));
 
+  const pack = await require('../../tools/make-apppack').make(STAGE);
+  console.log(`app.pack: ${pack.count} modules`); // a start reads one file, not hundreds (shared/apppack.js)
+
   console.log('Packaging…');
   await builder.build({
     targets: builder.Platform.LINUX.createTarget(['AppImage', 'deb'], builder.Arch[ARCH]),

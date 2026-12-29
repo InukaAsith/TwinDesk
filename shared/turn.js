@@ -212,12 +212,14 @@ class Turn {
 
   // Media to a client: dropped while it is too far behind (see maxQueue).
   _media(c, b) {
-    if (c.sock.destroyed) return;
-    if (c.sock.writableLength > this.maxQueue) {
-      c.dropped = (c.dropped || 0) + 1;
-      return;
-    }
-    c.sock.write(b);
+    if (!this._behind(c)) c.sock.write(b);
+  }
+
+  _behind(c) {
+    if (c.sock.destroyed) return true;
+    if (c.sock.writableLength <= this.maxQueue) return false;
+    c.dropped = (c.dropped || 0) + 1;
+    return true;
   }
 
   _error(c, m, code, reason, extra = []) {
@@ -314,10 +316,15 @@ class Turn {
   _fromPeer(c, data, from) {
     const num = c.peers.get(`${from.address}:${from.port}`);
     if (num) {
-      const h = Buffer.alloc(4);
-      h.writeUInt16BE(num, 0);
-      h.writeUInt16BE(data.length, 2);
-      return this._media(c, Buffer.concat([h, data, Buffer.alloc(pad4(data.length) - data.length)]));
+      if (this._behind(c)) return; // before copying it
+      const end = 4 + data.length;
+      const b = Buffer.allocUnsafe(pad4(end));
+      b.writeUInt16BE(num, 0);
+      b.writeUInt16BE(data.length, 2);
+      b.set(data, 4);
+      b.fill(0, end);
+      c.sock.write(b);
+      return;
     }
     this._media(c, message(M.DATA, crypto.randomBytes(12), [attr(A.XOR_PEER_ADDRESS, xorAddr(from.address, from.port)), attr(A.DATA, data)]));
   }

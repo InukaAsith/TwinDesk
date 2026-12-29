@@ -4505,4 +4505,5 @@
   "Where your devices are": "Letak perangkat Anda",
   "Show animations when dragging files": "Tampilkan animasi saat menyeret file",
   "by inukaasith": "oleh inukaasith",
+  "All your computers and phones as one workspace": "Semua komputer dan ponsel Anda sebagai satu ruang kerja",
 });

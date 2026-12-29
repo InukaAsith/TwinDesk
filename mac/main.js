@@ -34,12 +34,9 @@
 // }
 'use strict';
 
-// Launch: the compiled code of every module after this one is kept on disk (Node's compile cache),
-// so the next start skips parsing them. Nothing changes if the cache can't be written.
-try {
-  const m = require('module');
-  if (typeof m.enableCompileCache === 'function') m.enableCompileCache();
-} catch {}
+// Launch: a package's modules come from one file, their compiled code kept on disk (shared/apppack.js).
+// Nothing changes where neither can be: they're read and compiled one by one.
+try { require('../shared/apppack.js').start(require('path').join(__dirname, '..')); } catch {}
 
 let qrPair = null; // Connection's phone pairing QR code: {nonce, until}
 let adbQr = null; // wireless debugging's pairing QR code while shown (shared/adbqr.js)
@@ -583,8 +580,12 @@ function createWindow() {
   win.webContents.on('console-message', (e) => {
     if (e.level === 'warning' || e.level === 'error') console.log(`[window] ${e.level}: ${e.message}`);
   });
-  win.loadFile(path.join(__dirname, 'control.html'), { query: { language: i18n.locale, look: Look.style(settings.ui.style), backdrop: Look.backdrop(settings.ui.backdrop), off: Mods.offQuery({ off: modulesAtStart }), ...(plugins && plugins.query()) } });
-  win.once('ready-to-show', showWindow);
+  win.loadFile(path.join(__dirname, 'control.html'), { query: { language: i18n.locale, line: i18n.t('All your computers and phones as one workspace'), look: Look.style(settings.ui.style), backdrop: Look.backdrop(settings.ui.backdrop), accent: Look.view(settings.ui, systemPreferences).color, off: Mods.offQuery({ off: modulesAtStart }), ...(plugins && plugins.query()) } });
+  // As soon as its page is there, before the page's scripts have run: the first thing it paints is TwinDesk's icon (shared/boot.css).
+  let shown = false;
+  const first = () => { if (!shown) { shown = true; showWindow(); } };
+  win.webContents.once('did-navigate', first);
+  win.once('ready-to-show', first);
   // In the Dock and ⌘-Tab only while the window is open; menu bar only otherwise.
   const w = win;
   w.on('show', dockIcon);

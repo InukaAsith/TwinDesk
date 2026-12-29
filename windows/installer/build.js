@@ -175,6 +175,9 @@ async function main() {
     license: pkg.license, author: 'inukaasith', main: 'windows/main.js', dependencies: pkg.dependencies,
   }, null, 2));
 
+  const pack = await require('../../tools/make-apppack').make(STAGE);
+  console.log(`app.pack: ${pack.count} modules`); // a start reads one file, not hundreds (shared/apppack.js)
+
   for (const arch of ARCHS) await (STORE ? packStore(arch) : PORTABLE ? packPortable(arch) : pack(arch));
 }
 

@@ -4507,4 +4507,5 @@
   "Where your devices are": "Где находятся ваши устройства",
   "Show animations when dragging files": "Показывать анимацию при перетаскивании файлов",
   "by inukaasith": "Автор: inukaasith",
+  "All your computers and phones as one workspace": "Все ваши компьютеры и телефоны — одно рабочее пространство",
 });
