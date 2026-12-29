@@ -562,6 +562,9 @@ function start() {
   new PeerLogs({ bus: hub.bus, nameOf: (id) => { const s = hub.sessions.get(id); return s ? s.displayName() : id; }, dir: () => require('../../shared/applog.js').dir(), share: () => settings.mesh.shareLogs !== false, collect: () => settings.mesh.collectLogs !== false }).start(); // the other devices' logs, copied here (docs/peer-logs.md)
   require('../../shared/applog.js').linkStats(() => kvm.linkSample()); // the link's line in the log every 30 s
   hud = new Hud(() => settings);
+  hud.keep = () => hub._connectedIds().length > 0;
+  hub.on('peerAdded', () => hud.warm());
+  hub.on('peerRemoved', () => hud.idle());
   // Cursor sharing switched on/off (hotkey double-tap, tray, or the other computer): the big card.
   // ble: Over Bluetooth was switched (kvm.setShared through Bluetooth).
   kvm.onLinked = (on, here, ble) => {

@@ -48,6 +48,7 @@ const Clip = require('./clip');
 const Helper = require('./helper');
 const Kvm = require('./kvm');
 const Hud = require('./hud');
+const IdleWindow = require('../shared/idlewindow.js');
 const Sound = require('./sound');
 const FileDrop = require('./filedrop');
 const FileRecv = require('./filerecv');
@@ -404,6 +405,9 @@ function start() {
   fileRecv = new FileRecv({ link, helper, settings, onChange: pushState, tx: transfers.tx, partials: transfers.partials, peer: () => { const v = link.snapshot().session; return v ? { id: v.id || v.name || '', name: v.name || '' } : null; } });
   fileQueue = transfers.list(fileDrop, () => [fileRecv]);
   hud = new Hud(() => settings);
+  hud.keep = () => link.status.state === 'connected';
+  link.on('welcome', () => hud.warm());
+  link.on('closed', () => hud.idle());
   const dragRecv = new DragRecv({ link, helper, settings, isDriven: () => kvm && kvm.mode === 'driven', popup: (kind, text) => hud.show(kind, text), onChange: pushState });
   kvm = new Kvm({ link, helper, clip, fileDrop, fileRecv, dragRecv, settings, save: saveSettings, onChange: onKvmChange });
   // Flick (shared/flick.js, docs/flick.md): the animation where files leave or come in over an edge. It only listens until then.
@@ -2004,3 +2008,4 @@ app.on('before-quit', () => {
 
 // Closing the main window only hides it while there is a tray; the app lives there until Quit.
 app.on('window-all-closed', () => { if (!tray) app.quit(); });
+IdleWindow.allowed = () => !!tray; // no tray: the last hidden window going would quit the app

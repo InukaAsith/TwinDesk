@@ -579,7 +579,7 @@ class PhoneViews extends EventEmitter {
       // For an H.264 conversion started later (_h264): the parameter sets, and the frames from the last
       // keyframe on (an iPhone sends one seldom, and a keyframe asked for may not come).
       if (p.config) v.config = p.data;
-      else if ((v.usb || v.relay) && !v.h264) {
+      else if ((v.usb || (v.relay && s.os !== 'android')) && !v.h264) { // an Android phone's is H.264 already: nothing to keep
         if (p.key) v.gop = [p];
         else if (v.gop) v.gop.push(p);
         if (v.gop && v.gop.length > 1800) v.gop = null; // too far: the next keyframe

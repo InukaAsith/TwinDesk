@@ -82,6 +82,7 @@ async function start(m) {
       audio: m.audio ? { mandatory: { chromeMediaSource: 'desktop' } } : false,
       video: { mandatory: video },
     });
+    me.stream = stream; // stop() ends it, also while the sound is looked for
     if (m.audioLabel) { // this computer's sound, from the loopback source
       const devs = await navigator.mediaDevices.enumerateDevices();
       const d = devs.find((x) => x.kind === 'audioinput' && x.label.includes(m.audioLabel));
@@ -91,7 +92,6 @@ async function start(m) {
       }
     }
     if (!alive(me)) return stream.getTracks().forEach((t) => t.stop());
-    me.stream = stream;
     const captured = stream.getVideoTracks()[0];
     captured.onended = () => alive(me) && report(me, 'ended', 'The captured ' + (m.offer.kind === 'window' ? 'window' : 'monitor') + ' went away');
     me.inset = m.inset || null;
@@ -134,9 +134,12 @@ async function start(m) {
     const sdp = m.steady ? window.TwinDeskScreenCodec.steady(pc.localDescription.sdp) : pc.localDescription.sdp;
     api.send({ ...m.offer, t: T.RTC2_OFFER, session: me.session, sdp, kind, ...(me.detail ? { detail: me.detail.offer } : {}) });
     report(me, 'connecting');
-    me.statsTimer = setInterval(() => stats(me), 1000);
+    me.statsTimer = setInterval(() => stats(me).catch(() => {}), 1000);
   } catch (e) {
-    if (alive(me)) report(me, 'failed', 'Capturing: ' + e.message);
+    if (alive(me)) {
+      report(me, 'failed', 'Capturing: ' + e.message);
+      stop(me.session); // the capture and the connection don't stay open behind it
+    }
   }
 }
 
@@ -214,10 +217,15 @@ async function onAnswer(m) {
   try {
     await me.pc.setRemoteDescription({ type: 'answer', sdp: withOpus(withBitrate(m.sdp, me.mbps)) });
     if (window.TwinDeskScreenCodec) console.log(`[sender] sending ${window.TwinDeskScreenCodec.negotiated(m.sdp) || 'no video'} (Encoder: ${me.codec || 'h264'})`);
-    for (const c of me.pending.splice(0)) await me.pc.addIceCandidate(c).catch(() => {});
-    me.pending = null;
+    if (!alive(me) || !me.pending) return;
+    const queue = me.pending;
+    me.pending = null; // before the wait: a candidate that comes meanwhile is added at once, not lost
+    for (const c of queue) {
+      if (!alive(me)) return;
+      await me.pc.addIceCandidate(c).catch(() => {});
+    }
   } catch (e) {
-    report(me, 'failed', '{Name}’s answer: ' + e.message);
+    if (alive(me)) report(me, 'failed', '{Name}’s answer: ' + e.message);
   }
 }
 

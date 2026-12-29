@@ -88,9 +88,12 @@ async function start(m) {
     const kind = m.offer.kind === 'screen' && audio ? 'screen+audio' : m.offer.kind;
     api.send({ ...m.offer, t: T.RTC2_OFFER, session: me.session, sdp: pc.localDescription.sdp, kind });
     report(me, 'connecting');
-    me.statsTimer = setInterval(() => stats(me), 1000);
+    me.statsTimer = setInterval(() => stats(me).catch(() => {}), 1000);
   } catch (e) {
-    if (alive(me)) report(me, 'failed', 'Capturing: ' + e.message);
+    if (alive(me)) {
+      report(me, 'failed', 'Capturing: ' + e.message);
+      stop(me.session); // the capture and the connection don't stay open behind it
+    }
   }
 }
 
@@ -143,10 +146,15 @@ async function onAnswer(m) {
   try {
     await me.pc.setRemoteDescription({ type: 'answer', sdp: withOpus(withBitrate(m.sdp, me.mbps)) });
     if (window.TwinDeskScreenCodec) console.log(`[sender] sending ${window.TwinDeskScreenCodec.negotiated(m.sdp) || 'no video'} (Encoder: ${me.codec || 'h264'})`);
-    for (const c of me.pending.splice(0)) await me.pc.addIceCandidate(c).catch(() => {});
-    me.pending = null;
+    if (!alive(me) || !me.pending) return;
+    const queue = me.pending;
+    me.pending = null; // before the wait: a candidate that comes meanwhile is added at once, not lost
+    for (const c of queue) {
+      if (!alive(me)) return;
+      await me.pc.addIceCandidate(c).catch(() => {});
+    }
   } catch (e) {
-    report(me, 'failed', '{Name}’s answer: ' + e.message);
+    if (alive(me)) report(me, 'failed', '{Name}’s answer: ' + e.message);
   }
 }
 
