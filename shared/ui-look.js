@@ -555,7 +555,7 @@
       const tabs = host && host.querySelector('.sections.tabs');
       if (tabs) return void tabs.reveal(sec);
       const box = host && host.querySelector(`[data-sec="${sec}"]`);
-      if (box && !box.hidden) box.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      if (box && !box.hidden) box.scrollIntoView({ block: 'start' });
     }, 60);
   };
   // Before scrolling to something in a page: the section it's in is the one shown.
@@ -695,13 +695,18 @@
       const top = s.getBoundingClientRect().top;
       return head && getComputedStyle(head).position === 'sticky' ? Math.max(top, head.getBoundingClientRect().bottom) : top;
     };
+    let picked = null, pickedTop = 0; // the one clicked stays the marked one until the page is scrolled (a short one near the end can't reach the top)
     const links = cards.map((c) => {
       const title = c.querySelector('.card-title span');
       const name = title ? title.textContent : '';
       const b = UI.el('button', { class: 'sec-link' }, [secIcon(name), UI.el('span', { text: name })]);
       b.onclick = () => {
         const s = box();
-        if (s) s.scrollTo({ top: s.scrollTop + c.getBoundingClientRect().top - under(s) - 14, behavior: 'smooth' });
+        if (!s) return;
+        s.scrollTop += c.getBoundingClientRect().top - under(s) - 14; // there at once, no gliding
+        picked = c;
+        pickedTop = s.scrollTop;
+        spy();
       };
       list.append(b);
       // A card that's hidden (General's Portable in an installed app) has no link either, and gets it when shown.
@@ -718,6 +723,7 @@
       let at = 0;
       cards.forEach((c, i) => { if (!c.hidden && c.getBoundingClientRect().top <= top) at = i; });
       if (s.scrollTop + s.clientHeight >= s.scrollHeight - 2) at = cards.map((c) => !c.hidden).lastIndexOf(true); // the bottom: the last one shown, however short
+      if (picked && !picked.hidden && Math.abs(s.scrollTop - pickedTop) < 2) at = cards.indexOf(picked); else picked = null;
       links.forEach((b, i) => b.classList.toggle('active', i === at));
     };
     const later = () => { if (!queued && wrap.offsetParent) { queued = true; requestAnimationFrame(spy); } };
