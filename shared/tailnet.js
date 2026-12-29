@@ -7,7 +7,7 @@
 // settings.net.tailscale on (on by default: without Tailscale nothing here ever runs a dial).
 // Nothing else changes: same port, same pinned certificate and token as on the local network.
 'use strict';
-const os = require('os');
+const Ifaces = require('./ifaces.js');
 
 const MAX = 2; // addresses kept per computer
 let enabled = () => true; // General › Tailscale (main.js: use)
@@ -30,7 +30,7 @@ function mine() {
 function read() {
   const out = [];
   try {
-    for (const list of Object.values(os.networkInterfaces())) {
+    for (const list of Object.values(Ifaces.interfaces())) {
       for (const n of list || []) if (!n.internal && isTailnet(n.address) && !out.includes(n.address)) out.push(n.address);
     }
   } catch {}
