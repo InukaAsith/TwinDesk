@@ -20,13 +20,21 @@ const SCRIPTS = path.join(__dirname, 'scripts');
 const DEFAULT_FOLDER = path.join(os.homedir(), 'MacShare'); // shared with the PC unless another is chosen
 
 // An existing smbfs mount of //…@host/share, if any (e.g. still mounted from the last run).
-function existingMount(host, share) {
+// Host and share must match whole: a substring search took Data Backup's mount for Data's (and
+// reported the wrong folder mounted), and mount prints a share's spaces percent-escaped
+// (Data%20Backup), so the share is unescaped before comparing. out: mount's text, for tests.
+function existingMount(host, share, out) {
   try {
-    const out = require('child_process').execFileSync('/sbin/mount', [], { encoding: 'utf8' });
-    const want = `@${host}/${share}`.toLowerCase();
-    const line = out.split('\n').find((l) => l.toLowerCase().includes(want) && l.includes('(smbfs'));
-    const m = line && / on (.+?) \(smbfs/.exec(line);
-    return m ? m[1] : null;
+    const text = out === undefined ? require('child_process').execFileSync('/sbin/mount', [], { encoding: 'utf8' }) : out;
+    for (const line of String(text).split('\n')) {
+      const m = /^\/\/[^/]*@([^/@]+)\/(.+?) on (.+?) \(smbfs/.exec(line);
+      const bare = (h) => String(h).replace(/^\[(.*)\]$/, '$1').toLowerCase();
+      if (!m || bare(m[1]) !== bare(host)) continue;
+      let name = m[2];
+      try { name = decodeURIComponent(name); } catch { /* as printed */ }
+      if (name.toLowerCase() === String(share).toLowerCase()) return m[3];
+    }
+    return null;
   } catch {
     return null;
   }
@@ -261,4 +269,4 @@ class Smb extends EventEmitter {
   }
 }
 
-module.exports = { Smb };
+module.exports = { Smb, existingMount };
