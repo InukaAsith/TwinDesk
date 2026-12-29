@@ -1,6 +1,6 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
 // Draws the pages' glass icons (shared/ui-icons.js) into shared/gi/*.png, once, so that TwinDesk draws none itself: each
-// SVG with its blur costs memory and time in every window. One for each line of glass-keys.json (sign|colour|colour).
+// SVG with its blur costs memory and time in every window. One for each line of glass-keys.json (sign|colour|colour; light|… for light mode's).
 // Run after changing a drawing or a colour: <electron> shared/icon/make-glass.js
 'use strict';
 

@@ -176,6 +176,10 @@ async function main() {
   }, null, 2));
 
   if (PORTABLE) require('./portable-launcher').install(); // never deletes a running TwinDesk's files
+  for (const p of ['windows/app.html', 'windows/mesh/app.html']) require('../../tools/join-scripts').join(STAGE, p); // a window reads a few files, not a hundred
+  const packed = await require('../../tools/make-apppack').make(STAGE);
+  console.log(`app.pack: ${packed.count} modules`); // a start reads one file, not hundreds (shared/apppack.js)
+
   for (const arch of ARCHS) await (STORE ? packStore(arch) : PORTABLE ? packPortable(arch) : pack(arch));
 }
 

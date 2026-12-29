@@ -1,7 +1,7 @@
 #!/bin/sh
 # TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
 # Builds bin/macshare-linuxhelper. Needs gcc and the X11 dev packages, and GLib for Bluetooth:
-#   sudo apt install build-essential libx11-dev libxi-dev libxtst-dev libxrandr-dev libxfixes-dev libglib2.0-dev
+#   sudo apt install build-essential libx11-dev libxi-dev libxtst-dev libxrandr-dev libxfixes-dev libglib2.0-dev libgtk-3-dev
 # Without GLib it builds anyway, without Bluetooth (ble.c says so to every ble* command).
 set -e
 cd "$(dirname "$0")"
@@ -38,6 +38,14 @@ ${CC:-gcc} -O2 -Wall -Wextra -std=gnu11 wifiap/wifiap.c -o bin/twindesk-wifiap
 ${CC:-gcc} -O2 -Wall -Wextra -std=gnu11 vcam/vcam.c -o bin/twindesk-vcam
 # Remote › Real gamepad's writer (linux/gamepad.js): a uinput gamepad.
 ${CC:-gcc} -O2 -Wall -Wextra -std=gnu11 pad/pad.c -o bin/twindesk-pad
+# Flick's animation on Wayland (linux/flick-layer.js). gtk-layer-shell is looked for when it runs, not here.
+if pkg-config --exists gtk+-wayland-3.0 wayland-client 2>/dev/null; then
+  # shellcheck disable=SC2046
+  ${CC:-gcc} -O2 -Wall -Wextra -std=gnu11 flick/flick.c src/json.c -o bin/twindesk-flick $(pkg-config --cflags --libs gtk+-wayland-3.0 wayland-client) -lm -ldl
+  echo "built bin/twindesk-flick"
+else
+  echo "gtk+-3.0 not found: no Flick animation on Wayland (install libgtk-3-dev)" >&2
+fi
 echo "built bin/macshare-linuxhelper bin/macshare-linuxhelper-multi bin/twindesk-wifiap bin/twindesk-vcam bin/twindesk-pad"
 # Full KVM › Biometric unlock's PAM module (linux/fullkvm/pam/pam_twindesk.c): the Full KVM build ships it,
 # install.sh puts it beside pam_unix.so when a phone is added. Needs libpam's headers (libpam0g-dev).

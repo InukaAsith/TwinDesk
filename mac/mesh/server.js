@@ -32,7 +32,8 @@ const ICE_OFFERS = new Set([P.T.RTC_OFFER, P.T.AUDIO_OFFER]);
 const isLoopback = (a) => a === '127.0.0.1' || a === '::1';
 
 // Dev only (dev/stream-check): listen elsewhere so a running PC doesn't take over the session.
-const LISTEN_PORT = Number(process.env.MACSHARE_DEV_PORT) || P.PORT;
+const Ports = require('../../shared/ports.js'); // where it listens: General › Advanced, read at the start
+const OnePort = require('../../shared/oneport.js'); // everything through that port, when it's turned on
 
 // How often liveness is checked. A ping goes out only when nothing was sent for the interval.
 const TICK_MS = 250;
@@ -55,6 +56,7 @@ class Server extends EventEmitter {
     this.https = https.createServer(this.tls);
     this.https.requestTimeout = 0; // not Node's 5-min cap on a whole request: fast files' PUTs (a phone's, a guest's) outlast it
     this.wss = new WebSocketServer({ server: this.https, maxPayload: P.MAX_PAYLOAD });
+    OnePort.attach(this);
     // A phone's own screen (an iPhone's Share Screen, Android's Mirroring › Native): its upload here.
     this.https.on('request', (req, res) => {
       if (require('../../shared/phone-relay.js').ScreenHost.active?.request(req, res)) return; // a phone of ours (an iPhone on our cable, an Android phone connected here), watched from there
@@ -67,7 +69,7 @@ class Server extends EventEmitter {
     this.wss.on('connection', (ws, req) => this._onConnection(ws, req));
     this.wss.on('error', () => {}); // ws repeats the server's errors here; listenError below reports them
     this.https.on('error', (err) => this.emit('listenError', err)); // e.g. EADDRINUSE: another copy listens
-    this.port = port !== undefined ? port : LISTEN_PORT;
+    this.port = port !== undefined ? port : Ports.tcp();
     this.https.listen(this.port, '0.0.0.0', () => {
       this.port = this.https.address().port;
       this.emit('listening');
@@ -145,6 +147,7 @@ class Server extends EventEmitter {
     // Once open, ws destroys the socket on a TCP error without passing it on (the close says only
     // 1006): its code (ECONNRESET, ETIMEDOUT, EPIPE…) is kept for the close's line (#327).
     if (ws._socket) ws._socket.on('error', (err) => { ws.sockErr = err.code || err.message; });
+    if (ws._socket) ws._socket.on('data', () => { ws.lastBytes = this._now(); }); // pieces of a big message: heard (#904)
   }
 
   _onSocketClose(ws, code, reason) {
@@ -252,8 +255,8 @@ class Server extends EventEmitter {
           if (!ws) continue;
           const primary = ws === ctx.ws; // the session's own socket: its times are the client's (ctx)
           const ble = ws.transport === 'ble';
-          // through Bluetooth a big message takes seconds: bytes still arriving count as a sign of life
-          let rx = Math.max(primary ? ctx.lastRx || 0 : ws.lastRx || 0, (ws.blePort && this.blePorts.get(ws.blePort)) || 0);
+          // a big message takes seconds (Bluetooth, a slow Wi-Fi): bytes still arriving count as a sign of life
+          let rx = Math.max(primary ? ctx.lastRx || 0 : ws.lastRx || 0, ws.lastBytes || 0, (ws.blePort && this.blePorts.get(ws.blePort)) || 0);
           // Quiet links (shared/quiet.js): both ends idle, a ping every few minutes. Not through Bluetooth;
           // never the input partner's link (setBusy true).
           if (!ble && ws.readyState === ws.OPEN) {
@@ -301,6 +304,7 @@ class Server extends EventEmitter {
     if (!ws) return;
     // A phone on the USB cable: its WebRTC goes through the relay too (wired.js).
     if (ctx.ice && ICE_OFFERS.has(msg.t)) msg = { ...msg, ice: ctx.ice };
+    msg = OnePort.offer(this, ctx, msg);
     Quiet.sent(ws, msg);
     this._raw(ws, msg);
     ctx.lastTx = ws.lastTx;
@@ -355,7 +359,7 @@ class Server extends EventEmitter {
     const il = ctx.ilWanted && ctx.transport !== 'ble' ? this.ilPool.offer(ctx, ctx.ilWanted, ctx.address) : null;
     ctx.fx = ctx.fxWanted ? P.randomHex(16) : ''; // fast files: this session's token (session.js routes its requests)
     ctx.fx2 = ctx.fx && ctx.fx2Wanted && this.fx2Port ? this.fx2Port() || 0 : 0; // its files engine's port
-    this.send(ctx, { ...welcome, resume: ctx.resumeKey, ...(il ? { il } : {}), ...(ctx.fx ? { fx: ctx.fx } : {}), ...(ctx.fx2 ? { fx2: { port: ctx.fx2 } } : {}) });
+    this.send(ctx, { ...welcome, resume: ctx.resumeKey, ...OnePort.welcome(this), ...(il ? { il } : {}), ...(ctx.fx ? { fx: ctx.fx } : {}), ...(ctx.fx2 ? { fx2: { port: ctx.fx2 } } : {}) });
     this.emit('client', ctx);
   }
 

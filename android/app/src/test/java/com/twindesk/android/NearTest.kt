@@ -42,6 +42,7 @@ class NearTest {
         val m = room
         assertFalse(m.eval(0)); assertEquals("searching", m.why)
         assertFalse("one reading isn't enough", m.look(listOf(-50), 0))
+        assertFalse("a no reading isn't a second reading", m.look(listOf(-50, 127), 1))
         assertFalse("nothing heard", m.look(emptyList(), 15_000)); assertEquals("lost", m.why)
         assertFalse("one good of three", m.look(listOf(-50, -95, -95), 30_000)); assertEquals("far", m.why)
         assertTrue("one bad of three", m.look(listOf(-50, -95, -50), 45_000)); assertEquals("signal", m.why)

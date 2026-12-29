@@ -90,7 +90,10 @@ function join(sock, id, rest) {
   if (rest.length) sock.unshift(rest);
   list.set(n, sock);
   waiting.set(id, list);
-  const drop = () => { list.delete(n); if (!list.size) waiting.delete(id); };
+  // Only remove the waiting entry if it is still this list: once this phone was taken its list is
+  // empty and gone, and a later phone joining under the same id has put a new list there — this
+  // session closing must not delete that phone's entry and make its take answer 'no'.
+  const drop = () => { list.delete(n); if (!list.size && waiting.get(id) === list) waiting.delete(id); };
   const timer = setTimeout(() => { drop(); sock.end('no\n'); }, JOIN_MS);
   sock.once('close', () => { clearTimeout(timer); drop(); });
   sock._relayTimer = timer;

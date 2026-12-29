@@ -18,6 +18,7 @@ class Helper extends EventEmitter {
   // canRun(): '' or why the helper can't work in this session (Wayland, no display)
   constructor(canRun = () => '') {
     super();
+    this.setMaxListeners(100); // every feature listens to it: past Node's 10 by design
     this.canRun = canRun;
     this.proc = null;
     this.buf = '';

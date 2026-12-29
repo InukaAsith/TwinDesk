@@ -31,6 +31,7 @@ const net = require('net');
 const os = require('os');
 const path = require('path');
 const { EventEmitter } = require('events');
+const { ByteQueue } = require('../bytequeue.js');
 const bplist = require('./bplist.js');
 const { FairPlay } = require('./fairplay.js');
 const { Pairing, loadIdentity, sha512 } = require('./pairing.js');
@@ -112,7 +113,14 @@ class Session extends EventEmitter {
   }
 
   _data(d) {
-    this.buf = this.buf.length ? Buffer.concat([this.buf, d]) : d;
+    // The rest of a body whose head was read: kept in the pieces it comes in, and joined once.
+    if (this.parts) {
+      this.parts.push(d);
+      if ((this.missing -= d.length) > 0) return;
+      d = Buffer.concat(this.parts);
+      this.parts = null;
+      this.buf = d;
+    } else this.buf = this.buf.length ? Buffer.concat([this.buf, d]) : d;
     for (;;) {
       const end = this.buf.indexOf('\r\n\r\n');
       if (end < 0) { if (this.buf.length > 16384) this.sock.destroy(); return; }
@@ -122,7 +130,7 @@ class Session extends EventEmitter {
       for (const l of lines.slice(1)) { const c = l.indexOf(':'); if (c > 0) headers[l.slice(0, c).trim().toLowerCase()] = l.slice(c + 1).trim(); }
       const len = Number(headers['content-length'] || 0);
       if (!(len >= 0 && len <= MAX_BODY)) return this.sock.destroy();
-      if (this.buf.length < end + 4 + len) return;
+      if (this.buf.length < end + 4 + len) { this.missing = end + 4 + len - this.buf.length; this.parts = [this.buf]; return; }
       const body = this.buf.subarray(end + 4, end + 4 + len);
       this.buf = this.buf.subarray(end + 4 + len);
       if (method !== 'POST' || !/feedback/.test(uri || '')) this.rx._trace(`${this.ip} ${method} ${uri} (${len} bytes)`);
@@ -300,18 +308,22 @@ class Session extends EventEmitter {
         if (this.mirror.sock) this.mirror.sock.destroy();
         this.mirror.sock = c;
         c.setNoDelay(true);
-        let buf = Buffer.alloc(0);
+        const buf = new ByteQueue();
+        let head = null; // the packet coming in, once its header is read
         c.on('error', () => {});
         c.on('data', (d) => {
-          buf = buf.length ? Buffer.concat([buf, d]) : d;
-          while (buf.length >= 128) {
-            const size = buf.readUInt32LE(0);
-            if (size > 32 << 20) return c.destroy();
-            if (buf.length < 128 + size) break;
-            const head = buf.subarray(0, 128);
-            const payload = buf.subarray(128, 128 + size);
-            buf = buf.subarray(128 + size);
-            this._packet(head, payload, ctr);
+          buf.push(d);
+          for (;;) {
+            if (!head) {
+              if (buf.length < 128) break;
+              head = buf.take(128);
+              if (head.readUInt32LE(0) > 32 << 20) return c.destroy();
+            }
+            const size = head.readUInt32LE(0);
+            if (buf.length < size) break;
+            const h = head;
+            head = null;
+            this._packet(h, buf.take(size), ctr);
           }
         });
       });

@@ -96,13 +96,18 @@ struct TileDef {
 struct TilesCard: View {
     @EnvironmentObject var core: Core
     let defs: [TileDef]
-    @State private var layout = TileLayout.standard
-    @State private var loaded = false
+    @State private var layout: TileLayout
     @State private var editing = false
     @State private var sel: String?
     @State private var width: CGFloat = 340 // the card's inside, measured
     private let gap: CGFloat = 10
     private static let anim = Animation.easeInOut(duration: 0.2)
+
+    // As saved from its first frame (as Home's deck, Home.swift).
+    init(defs: [TileDef]) {
+        self.defs = defs
+        _layout = State(initialValue: TileLayout.load(Core.shared.store))
+    }
 
     private var byId: [String: TileDef] { Dictionary(defs.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a }) }
 
@@ -147,7 +152,6 @@ struct TilesCard: View {
             })
             if editing { editor.glassCard() }
         }
-        .onAppear { if !loaded { atOnce { layout = TileLayout.load(core.store); loaded = true } } }
     }
 
     private func set(_ l: TileLayout) { layout = l; l.save(core.store) }
