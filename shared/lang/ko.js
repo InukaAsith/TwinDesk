@@ -2766,7 +2766,7 @@
   "Delete for me": "나에게서만 삭제",
   "Destination": "도착 위치",
   "Display unavailable": "디스플레이를 사용할 수 없음",
-  "Drop": "드롭",
+  "Drop": "Drop",
   "Drop is off.": "Drop이 꺼져 있습니다.",
   "Everyone": "모두",
   "Held while the pointer reaches the portal. Needed on an edge that touches another display here.": "포인터가 포털에 닿을 때 누르고 있을 키입니다. 여기의 다른 디스플레이와 맞닿은 가장자리에는 꼭 필요합니다.",
