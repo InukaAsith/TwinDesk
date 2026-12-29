@@ -85,7 +85,7 @@ class DragIn {
       return;
     }
     if (!this.getSettings().files.acceptDrops) return fail();
-    const items = Array.isArray(m.items) ? m.items : [];
+    let items = Array.isArray(m.items) ? m.items : [];
     const list = Array.isArray(m.list) ? m.list : [];
     const dirs = Array.isArray(m.dirs) ? m.dirs : [];
     if (!items.length || items.length > MAX_FILES || list.length > MAX_FILES || dirs.length > MAX_FILES) return fail();
@@ -119,14 +119,12 @@ class DragIn {
       if (!p || !names.has(p[0]) || files.has(f.rel) || clash(f.rel) || !(size >= 0) || size > P.FILE_MAX_BYTES) return fail();
       files.set(f.rel, { size, state: 'waiting', id: null });
     }
-    // The converse: a file item must have its own entry in the list and nothing nested
-    // under it. Without one the drop would report success with no file written; with
-    // only nested entries those would be moved onto the file's own path. An empty
-    // folder item is fine: it needs no entries at all.
+    // A file item with nothing of its own in the list (a link or a file too big, left out over there) goes, or it
+    // would show up as a file that was never written; with none left, or with files nested under it, the drag is refused.
     const nested = new Set([...files.keys()].filter((rel) => rel.includes('/')).map((rel) => rel.split('/')[0]));
-    for (const it of items) {
-      if (!it.dir && (!files.has(it.name) || nested.has(it.name))) return fail();
-    }
+    if (items.some((it) => !it.dir && nested.has(it.name))) return fail();
+    items = items.filter((it) => it.dir || files.has(it.name));
+    if (!items.length) return fail();
     for (const r of dirs) {
       const p = splitRel(r);
       if (!p || !names.has(p[0]) || clash(r)) return fail();

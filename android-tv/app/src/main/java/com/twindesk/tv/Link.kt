@@ -156,11 +156,12 @@ class Link(private val store: Store, private val events: Events) {
     }
 
     // One set of threads for every connection, and one client for each pinned computer: retries and files used
-    // to make their own each time. No connection is kept for later (each file opens its own, as before).
+    // to make their own each time. No connection is kept for later (each file opens its own, as before):
+    // that's the 0. The minutes are also how often it looks again while one is in use, so never a short time.
     private val base by lazy {
         OkHttpClient.Builder()
             .dispatcher(Dispatcher().apply { maxRequestsPerHost = 64 }) // a session counts as a request while it lasts
-            .connectionPool(ConnectionPool(0, 1, TimeUnit.MILLISECONDS))
+            .connectionPool(ConnectionPool(0, 5, TimeUnit.MINUTES))
             .build()
     }
     private var pinned: Pair<String, OkHttpClient>? = null
