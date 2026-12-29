@@ -100,6 +100,7 @@ const { apply: applySettings, migrateKvm, load: loadSettings, save: storeSetting
 
 // ../main.js has set the command-line switches (WebRTC, PipeWire) and the user data folder before handing over.
 if (!app.requestSingleInstanceLock()) {
+  require('../../shared/applog.js').handover(); // the "started" line above was this start's
   app.quit();
 } else {
   Menu.setApplicationMenu(null); // its accelerators would steal keys meant for the other computer
