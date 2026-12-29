@@ -197,7 +197,7 @@ fun IntroScreen(core: Core, onDone: (String) -> Unit) {
                     // The icon: big in the middle, then smaller at the scene's centre, where the lines start.
                     val inP = phase(t, 0f, 630f)
                     val sh = phase(t, 630f, 520f)
-                    Image(painterResource(R.drawable.twindesk_logo_light), "TwinDesk", Modifier.size(104.dp).graphicsLayer {
+                    Image(painterResource(R.drawable.twindesk_logo), "TwinDesk", Modifier.size(104.dp).graphicsLayer {
                         alpha = inP
                         val s = (0.7f + 0.3f * inP) * (1f - 0.4f * sh)
                         scaleX = s; scaleY = s

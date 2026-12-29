@@ -1,24 +1,24 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- TwinDesk's mark in coloured glass (shared/icon/make-icon.py), inside the 66dp safe zone: the blue window over the violet one, and the pointer. -->
+<!-- TwinDesk's mark (shared/icon/mark.png), inside the 66dp safe zone: the blue window over the violet one, and the pointer. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:aapt="http://schemas.android.com/aapt"
     android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
-    <path android:strokeColor="#73FFFFFF" android:strokeWidth="0.5" android:pathData="M44,47 h34 a4,4 0 0 1 4,4 v24 a4,4 0 0 1 -4,4 h-34 a4,4 0 0 1 -4,-4 v-24 a4,4 0 0 1 4,-4 z">
+    <path android:strokeColor="#8CFFFFFF" android:strokeWidth="0.6" android:pathData="M51.62,43.8 h21.76 a7.82,7.82 0 0 1 7.82,7.82 v18.36 a7.82,7.82 0 0 1 -7.82,7.82 h-21.76 a7.82,7.82 0 0 1 -7.82,-7.82 v-18.36 a7.82,7.82 0 0 1 7.82,-7.82 z">
         <aapt:attr name="android:fillColor">
-            <gradient android:type="linear" android:startX="0" android:startY="47" android:endX="0" android:endY="79" android:startColor="#FFA878FF" android:endColor="#FFA052F8" />
+            <gradient android:type="linear" android:startX="0" android:startY="43.8" android:endX="0" android:endY="77.8" android:startColor="#FFA878FF" android:endColor="#FFA052F8" />
         </aapt:attr>
     </path>
-    <path android:fillColor="#3DFFFFFF" android:pathData="M44,47 h34 a4,4 0 0 1 4,4 v4.5 h-42 v-4.5 a4,4 0 0 1 4,-4 z" />
-    <path android:strokeColor="#FFFFFFFF" android:strokeWidth="0.8" android:pathData="M70.4,51.3 h2 M74,50.3 h2 v2 h-2 z M77.7,50.3 l2,2 M79.7,50.3 l-2,2" />
-    <path android:strokeColor="#8CFFFFFF" android:strokeWidth="0.5" android:pathData="M30,33 h36 a4,4 0 0 1 4,4 v26 a4,4 0 0 1 -4,4 h-36 a4,4 0 0 1 -4,-4 v-26 a4,4 0 0 1 4,-4 z">
+    <path android:fillColor="#3DFFFFFF" android:pathData="M51.62,43.8 h21.76 a7.82,7.82 0 0 1 7.82,7.82 v0.68 h-37.4 v-0.68 a7.82,7.82 0 0 1 7.82,-7.82 z" />
+    <path android:strokeColor="#FFFFFFFF" android:strokeWidth="1.02" android:pathData="M66.58,48.05 L69.3,48.05 M71,46.76 h2.58 v2.58 h-2.58 z M75.42,46.69 L78.14,49.41 M78.14,46.69 L75.42,49.41" />
+    <path android:strokeColor="#A6FFFFFF" android:strokeWidth="0.6" android:pathData="M34.62,30.2 h21.76 a7.82,7.82 0 0 1 7.82,7.82 v14.96 a7.82,7.82 0 0 1 -7.82,7.82 h-21.76 a7.82,7.82 0 0 1 -7.82,-7.82 v-14.96 a7.82,7.82 0 0 1 7.82,-7.82 z">
         <aapt:attr name="android:fillColor">
-            <gradient android:type="linear" android:startX="0" android:startY="33" android:endX="0" android:endY="67" android:startColor="#E65CC0FF" android:endColor="#E63385FF" />
+            <gradient android:type="linear" android:startX="0" android:startY="30.2" android:endX="0" android:endY="60.8" android:startColor="#DB5CC0FF" android:endColor="#DB3385FF" />
         </aapt:attr>
     </path>
-    <path android:fillColor="#4AFFFFFF" android:pathData="M30,33 h36 a4,4 0 0 1 4,4 v5 h-44 v-5 a4,4 0 0 1 4,-4 z" />
-    <path android:fillColor="#FFFF5F57" android:pathData="M31.5,37.5m-1.3,0a1.3,1.3 0 1,0 2.6,0a1.3,1.3 0 1,0 -2.6,0" />
-    <path android:fillColor="#FFFEBC2E" android:pathData="M35.5,37.5m-1.3,0a1.3,1.3 0 1,0 2.6,0a1.3,1.3 0 1,0 -2.6,0" />
-    <path android:fillColor="#FF28C840" android:pathData="M39.5,37.5m-1.3,0a1.3,1.3 0 1,0 2.6,0a1.3,1.3 0 1,0 -2.6,0" />
-    <path android:fillColor="#FFFFFFFF" android:strokeColor="#FF1B1740" android:strokeWidth="1.6"
-        android:strokeLineJoin="round" android:pathData="M54,44 L54,70 L60,64 L64.5,73.5 L68.5,71.5 L64,62.5 L72,62.5 Z" />
+    <path android:fillColor="#4AFFFFFF" android:pathData="M34.62,30.2 h21.76 a7.82,7.82 0 0 1 7.82,7.82 v0.68 h-37.4 v-0.68 a7.82,7.82 0 0 1 7.82,-7.82 z" />
+    <path android:fillColor="#FFFF5F57" android:pathData="M33.26,34.45m-1.7,0a1.7,1.7 0 1,0 3.4,0a1.7,1.7 0 1,0 -3.4,0" />
+    <path android:fillColor="#FFFEBC2E" android:pathData="M38.36,34.45m-1.7,0a1.7,1.7 0 1,0 3.4,0a1.7,1.7 0 1,0 -3.4,0" />
+    <path android:fillColor="#FF28C840" android:pathData="M43.46,34.45m-1.7,0a1.7,1.7 0 1,0 3.4,0a1.7,1.7 0 1,0 -3.4,0" />
+    <path android:strokeColor="#FF1B1740" android:strokeWidth="3.06" android:strokeLineJoin="round" android:pathData="M45.5,39.04 L45.5,65.46 L52.03,59.41 L56.31,69.23 L60.83,67.23 L56.69,57.67 L65.12,57.67 Z" />
+    <path android:fillColor="#FFFFFFFF" android:pathData="M45.5,39.04 L45.5,65.46 L52.03,59.41 L56.31,69.23 L60.83,67.23 L56.69,57.67 L65.12,57.67 Z" />
 </vector>

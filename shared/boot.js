@@ -5,9 +5,7 @@ const Boot = {
   done() {
     'use strict';
     const el = document.getElementById('boot');
-    if (!el || el.classList.contains('gone')) return;
-    el.classList.add('gone');
-    setTimeout(() => el.remove(), 200);
+    if (el) el.remove();
   },
 };
 setTimeout(Boot.done, 15000); // whatever happens

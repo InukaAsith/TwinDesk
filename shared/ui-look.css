@@ -840,17 +840,15 @@ html:not(.skin) .page-head > .search-pill { margin-block: 0; align-self: center;
 
 /* General › Appearance › Logo (UI.look, UI.logoRow): its look, and dark or light where it's not as the window is. */
 :is(html[data-logo="flat"] :is(.app-mark, .about-icon), .logo-flat) { background: url(logo-flat-light.webp) center / contain no-repeat; }
-:is(html[data-logo="glass"] :is(.app-mark, .about-icon), .logo-glass) { background: url(logo-glass-light.webp) center / contain no-repeat; }
+:is(html[data-logo="glass"] :is(.app-mark, .about-icon), .logo-glass) { background: url(logo-glass.webp) center / contain no-repeat; }
 :is(html[data-logo="classic"] :is(.app-mark, .about-icon), .logo-classic) { background: url(logo-classic-light.webp) center / contain no-repeat; }
 @media (prefers-color-scheme: dark) {
   html:not([data-logo-tone="light"]) :is([data-logo="flat"] :is(.app-mark, .about-icon), .logo-flat) { background-image: url(logo-flat.webp); }
-  html:not([data-logo-tone="light"]) :is([data-logo="glass"] :is(.app-mark, .about-icon), .logo-glass) { background-image: url(logo-glass.webp); }
   html:not([data-logo-tone="light"]) :is([data-logo="classic"] :is(.app-mark, .about-icon), .logo-classic) { background-image: url(logo-classic.webp); }
 }
 html[data-logo-tone="dark"] :is([data-logo="flat"] :is(.app-mark, .about-icon), .logo-flat) { background-image: url(logo-flat.webp); }
-html[data-logo-tone="dark"] :is([data-logo="glass"] :is(.app-mark, .about-icon), .logo-glass) { background-image: url(logo-glass.webp); }
 html[data-logo-tone="dark"] :is([data-logo="classic"] :is(.app-mark, .about-icon), .logo-classic) { background-image: url(logo-classic.webp); }
 .pick > .logo-pic { display: flex; align-items: center; justify-content: center; background: color-mix(in srgb, var(--text) 5%, transparent); }
-.logo-pic i { width: 56px; height: 56px; border-radius: 13px; }
+.logo-pic i { width: 56px; height: 56px; }
 .logo-row > .controls { flex-wrap: wrap; justify-content: flex-start; row-gap: 12px; }
 html:lang(ko) body { word-break: keep-all; overflow-wrap: break-word; } /* Korean breaks between words */

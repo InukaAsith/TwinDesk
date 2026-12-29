@@ -48,7 +48,7 @@ for (const [mode, open, names] of [
   const ctx = vm.createContext({
     BrowserWindow: Window, path, __dirname, console, nativeTheme: {}, i18n: { locale: 'en', t: (s) => s }, systemPreferences: null, windowIcon: () => '', Look: require('../look.js'), settings: { windows: {}, ui: {} },
     Mods: { offQuery: () => '' }, plugins: null, modulesAtStart: [], startupSeen: null, mainWin: null, win: null, quitting: false, saveSettings() {}, refreshPermissions() {}, refreshUniversalControl() {},
-    app: { dock, focus() {} }, TABS: ['files'], setTimeout, svc: {}, sendBatch: [], sendTimer: null,
+    app: { dock, focus() {}, getVersion: () => '1.0.0' }, TABS: ['files'], setTimeout, svc: {}, sendBatch: [], sendTimer: null,
   });
   vm.runInContext([...names, open, 'goTab', 'showUpdateWindow', 'whenLoaded', ...(mode === 'mac/mesh' ? ['askSend'] : [])].map((n) => cut(source, n)).join('\n'), ctx);
   const run = (code) => vm.runInContext(code, ctx);

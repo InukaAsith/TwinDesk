@@ -9,7 +9,7 @@
 'use strict';
 
 const SHELL = 'twindesk-shell-v3';
-const FILES = ['/', '/app.css', '/app.js', '/icon.png', '/touch-icon.png', '/logo-light.png', '/logo-dark.png',
+const FILES = ['/', '/app.css', '/app.js', '/icon.png', '/touch-icon.png', 
   '/td/viewer.html', '/td/viewer.js', '/td/viewer.css', '/td/remote.html', '/td/remote.js', '/td/remote.css', '/td-bridge.js', '/td-bridge.css', '/lang/pick.js',
   '/gi/about.webp', '/gi/activity.webp', '/gi/air.webp', '/gi/airplay.webp', '/gi/apps.webp', '/gi/audio.webp', '/gi/bell.webp', '/gi/bluetooth.webp', '/gi/camera.webp', '/gi/clipboard.webp', '/gi/cursor.webp', '/gi/deck.webp', '/gi/display.webp', '/gi/dnd.webp', '/gi/files.webp', '/gi/flick.webp', '/gi/folder.webp', '/gi/gamepad.webp', '/gi/general.webp', '/gi/history.webp', '/gi/link.webp', '/gi/lock.webp', '/gi/media.webp', '/gi/message.webp', '/gi/mic.webp', '/gi/next.webp', '/gi/overview.webp', '/gi/phone.webp', '/gi/photo.webp', '/gi/present.webp', '/gi/remote.webp', '/gi/sleep.webp'];
 

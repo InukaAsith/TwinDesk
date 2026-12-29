@@ -33,12 +33,12 @@ const backdrop = (v) => (v === 'solid' ? 'solid' : '');
 // settings.ui.tray: the tray icon, '' in colour or 'plain' (white, or black on a light taskbar).
 const tray = (v) => (v === 'plain' ? 'plain' : '');
 
-// settings.ui.logo: TwinDesk's own icon, '' Liquid Glass, 'flat' or 'classic' (before 3.7), dark or light as the window is; or
+// settings.ui.logo: TwinDesk's own icon, '' Liquid Glass (the mark without a box, but in the Dock), 'flat' or 'classic', dark or light as the window is; or
 // 'glass-dark', 'classic-light'…: always that.
 const LOGOS = ['flat', 'classic', ...['glass', 'flat', 'classic'].flatMap((l) => [l + '-dark', l + '-light'])];
 const logo = (v) => (LOGOS.includes(v) ? v : '');
 // The picture for the window, the taskbar or the Dock; '': the app's own.
-const logoFile = (assets, v) => (logo(v) ? require('path').join(assets, `logo-${v.replace('-dark', '')}.png`) : '');
+const logoFile = (assets, v) => (logo(v) && (process.platform === 'darwin' || !v.startsWith('glass')) ? require('path').join(assets, `logo-${v.replace('-dark', '')}.png`) : '');
 
 // systemPreferences.getAccentColor(): "rrggbbaa" on macOS and Windows; missing or throwing elsewhere.
 function osAccent(systemPreferences) {

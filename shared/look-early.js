@@ -48,7 +48,7 @@ const SkinLook = (() => {
 try {
   const q = new URLSearchParams(location.search);
   if (q.get('line')) document.documentElement.style.setProperty('--boot-line', JSON.stringify(q.get('line'))); // shared/boot.css
-  if (q.get('by')) document.documentElement.style.setProperty('--boot-by', JSON.stringify(q.get('by')));
+  if (q.get('by')) document.documentElement.style.setProperty('--boot-by', JSON.stringify(q.get('by')).replace('\\n', '\\a '));
   const s = q.get('look');
   const skin = JSON.parse(q.get('skins') || '[]').find((x) => x.id === s);
   document.documentElement.classList.toggle('glass', !skin && s !== 'simple');

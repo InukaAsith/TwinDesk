@@ -30,7 +30,7 @@ for (const mode of ['windows', 'windows/mesh']) {
           show() { this.shows++; }
           focus() { this.focuses++; }
         }
-        const ctx = vm.createContext({ BrowserWindow: Window,
+        const ctx = vm.createContext({ BrowserWindow: Window, app: { getVersion: () => '1.0.0' },
           path, __dirname: dir, nativeTheme: { shouldUseDarkColors: false }, i18n: { locale: 'zh-CN', t: (s) => s }, systemPreferences: null, windowIcon: () => '', Look: require('../look.js'), settings: { windows: {}, ui: {} }, Mods: require('../modules.js'), plugins: null, modulesAtStart: [],
           mainWin: null, startHidden: false, quitting: false, saveBounds() {},
         });
