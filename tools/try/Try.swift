@@ -28,10 +28,10 @@ final class Try: NSObject {
 
     private func cycle(_ n: Int, _ ups: [[Double]], _ downs: [[Double]]) {
         let core = Core.shared, link = core.link, h = core.store.hosts()[0]
-        if n == 12 {
+        if n == 14 {
             let mid = { (l: [[Double]], i: Int) -> Double in let s = l.dropFirst(2).map { $0[i] }.sorted(); return s[s.count / 2] }
             for (name, l) in [("connect", ups), ("disconnect", downs)] {
-                Self.say(String(format: "%@: main thread %.0f ms, late frames %.0f, time lost %.0f ms, longest frame %.0f ms (medians of 10)", name, mid(l, 0), mid(l, 3), mid(l, 1), mid(l, 2)))
+                Self.say(String(format: "%@: main thread %.0f ms, late frames %.0f, time lost %.0f ms, longest frame %.0f ms (medians)", name, mid(l, 0), mid(l, 3), mid(l, 1), mid(l, 2)))
             }
             return up(core, link, h) { Self.say("SHOT connected"); DispatchQueue.main.asyncAfter(deadline: .now() + 9) { self.down(core, link, h) { Self.say("SHOT idle") } } }
         }
