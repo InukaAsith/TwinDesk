@@ -113,7 +113,14 @@ class Session extends EventEmitter {
   }
 
   _data(d) {
-    this.buf = this.buf.length ? Buffer.concat([this.buf, d]) : d;
+    // The rest of a body whose head was read: kept in the pieces it comes in, and joined once.
+    if (this.parts) {
+      this.parts.push(d);
+      if ((this.missing -= d.length) > 0) return;
+      d = Buffer.concat(this.parts);
+      this.parts = null;
+      this.buf = d;
+    } else this.buf = this.buf.length ? Buffer.concat([this.buf, d]) : d;
     for (;;) {
       const end = this.buf.indexOf('\r\n\r\n');
       if (end < 0) { if (this.buf.length > 16384) this.sock.destroy(); return; }
@@ -123,7 +130,7 @@ class Session extends EventEmitter {
       for (const l of lines.slice(1)) { const c = l.indexOf(':'); if (c > 0) headers[l.slice(0, c).trim().toLowerCase()] = l.slice(c + 1).trim(); }
       const len = Number(headers['content-length'] || 0);
       if (!(len >= 0 && len <= MAX_BODY)) return this.sock.destroy();
-      if (this.buf.length < end + 4 + len) return;
+      if (this.buf.length < end + 4 + len) { this.missing = end + 4 + len - this.buf.length; this.parts = [this.buf]; return; }
       const body = this.buf.subarray(end + 4, end + 4 + len);
       this.buf = this.buf.subarray(end + 4 + len);
       if (method !== 'POST' || !/feedback/.test(uri || '')) this.rx._trace(`${this.ip} ${method} ${uri} (${len} bytes)`);

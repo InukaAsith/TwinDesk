@@ -256,8 +256,14 @@ async function session(serial, jar) {
       fs.renameSync(tmp, hintFile);
     }
   };
-  const timer = setInterval(() => tick().catch((e) => log('poll:', e.message)), POLL_MS);
-  tick().catch((e) => log('poll:', e.message));
+  let ticking = false; // adb slower than POLL_MS: two at once would leave an adb reverse port behind on the phone (#892)
+  const poll = () => {
+    if (ticking) return;
+    ticking = true;
+    tick().catch((e) => log('poll:', e.message)).finally(() => { ticking = false; });
+  };
+  const timer = setInterval(poll, POLL_MS);
+  poll();
   await new Promise((resolve) => child.on('exit', (code) => { alive = false; clearInterval(timer); log(`helper ended (${code})`); resolve(); }));
   await unreverse();
   await unhint();
