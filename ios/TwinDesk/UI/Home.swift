@@ -18,9 +18,13 @@ enum HomeFocus {
     struct Dev: Codable, Equatable { let id: String; let name: String; let kind: String; let at: Double }
     private static let LAST = "focus.last", OFF = "focus.off"
 
+    private static var read: (text: String, dev: Dev?) = ("", nil) // main: asked several times at every redraw, decoded once
     static func last(_ core: Core) -> Dev? {
-        guard let d = core.store.string(LAST, "").data(using: .utf8) else { return nil }
-        return try? JSONDecoder().decode(Dev.self, from: d)
+        let text = core.store.string(LAST, "")
+        if Thread.isMainThread, text == read.text { return read.dev }
+        let dev = text.data(using: .utf8).flatMap { try? JSONDecoder().decode(Dev.self, from: $0) }
+        if Thread.isMainThread { read = (text, dev) }
+        return dev
     }
 
     // While something is connected: remembered, its last-seen time written at most once a minute.
@@ -35,7 +39,7 @@ enum HomeFocus {
         if was == nil || was!.id != d.id || was!.name != d.name || now - was!.at > 60,
            let data = try? JSONEncoder().encode(d), let s = String(data: data, encoding: .utf8) { core.store.setString(LAST, s) }
         if !core.store.string(OFF, "").isEmpty { core.store.setString(OFF, "") }
-        core.store.setFlag("home.used", true)
+        if !core.store.flag("home.used", false) { core.store.setFlag("home.used", true) }
     }
 
     static func away(_ core: Core) -> Dev? {
@@ -58,10 +62,10 @@ enum HomeFocus {
 
     static func ago(_ at: Double) -> String {
         if Date().timeIntervalSince1970 - at < 60 { return tr("just now") }
-        let f = RelativeDateTimeFormatter()
-        f.unitsStyle = .full
-        return f.localizedString(for: Date(timeIntervalSince1970: at), relativeTo: Date())
+        return full.localizedString(for: Date(timeIntervalSince1970: at), relativeTo: Date())
     }
+
+    private static let full: RelativeDateTimeFormatter = { let f = RelativeDateTimeFormatter(); f.unitsStyle = .full; return f }()
 
     static func symbol(_ kind: String) -> String { kind == "computer" ? "desktopcomputer" : kind == "tv" ? "appletv" : "iphone" }
 }
@@ -86,10 +90,14 @@ struct DeckCard: Identifiable {
 private struct Slot: Codable, Equatable { let id: String; var w: Int; var h: Bool; var u: Int? = nil }
 
 private enum DeckStore {
+    private static var read: [String: (text: String, slots: [Slot]?)] = [:] // main: a deck asks at every redraw of its page
     static func load(_ core: Core, _ key: String) -> [Slot]? {
         let s = core.store.string(key, "")
         guard !s.isEmpty, let d = s.data(using: .utf8) else { return nil }
-        return try? JSONDecoder().decode([Slot].self, from: d)
+        if let r = read[key], r.text == s { return r.slots }
+        let slots = try? JSONDecoder().decode([Slot].self, from: d)
+        read[key] = (s, slots)
+        return slots
     }
     static func save(_ core: Core, _ key: String, _ l: [Slot]?) {
         guard let l = l, let d = try? JSONEncoder().encode(l) else { core.store.setString(key, ""); return }
@@ -182,7 +190,6 @@ struct CardDeck: View {
     let key: String
     let cards: [DeckCard]
     @State private var saved: [Slot]?
-    @State private var loaded = false
     @State private var edit = false
     @State private var adding = false
     @State private var editing: DeckCard?
@@ -192,7 +199,12 @@ struct CardDeck: View {
     @State private var deckWidth: CGFloat = 360
     @State private var rowsRev = 0
 
-    init(key: String, cards: [DeckCard]) { self.key = key; self.cards = cards }
+    // Arranged as saved from its first frame: loaded once it was there, the cards jumped to their places as Home changed.
+    init(key: String, cards: [DeckCard]) {
+        self.key = key
+        self.cards = cards
+        _saved = State(initialValue: DeckStore.load(Core.shared, key))
+    }
 
     private func shownSpan(_ s: Slot) -> Int {
         guard single else { return span(s.w, wide) }
@@ -249,7 +261,6 @@ struct CardDeck: View {
             }
         }
         .background(GeometryReader { g in Color.clear.onAppear { deckWidth = g.size.width }.onChange(of: g.size.width) { deckWidth = $0 } })
-        .onAppear { if !loaded { atOnce { saved = DeckStore.load(core, key); loaded = true } } }
         .sheet(isPresented: $adding) { addSheet }
         .sheet(item: Binding(get: { editing.map { IdBox(id: $0.id) } }, set: { if $0 == nil { editing = nil } })) { _ in if let c = editing { settingsSheet(c) } }
     }

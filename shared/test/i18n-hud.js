@@ -41,7 +41,7 @@ for (const platform of ['windows', 'mac']) for (const preference of ['', 'en', '
     loadFile(file, options) { loaded = options; return Promise.resolve(); }
   }
   const module = { exports: {} };
-  const customRequire = (name) => name === 'electron' ? { app: { getLocale: () => 'zh_CN' }, BrowserWindow: FakeWindow } : name.includes('i18n') ? I18n : require(name);
+  const customRequire = (name) => name === 'electron' ? { app: { getLocale: () => 'zh_CN' }, BrowserWindow: FakeWindow } : name.includes('i18n') ? I18n : require('module').createRequire(file)(name); // relative to hud.js
   vm.runInNewContext(fs.readFileSync(file, 'utf8'), { require: customRequire, module, __dirname: path.dirname(file), setTimeout, clearTimeout });
   const Hud = platform === 'windows' ? module.exports : module.exports.Hud;
   new Hud(() => ({ ui: { language: preference }, app: {} }))._ensure();

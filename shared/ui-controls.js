@@ -5,6 +5,8 @@
 //   Every <select>, a plugin's too, opens a menu of TwinDesk's own instead of the system's: icons, a tick, letters to
 //     find by. The <select> stays, with its value and its change event, so pages use it as before.
 //   UI.langPicker(onPick): the languages as in the first setup, for General › Language.
+//   The sidebar opens a page when the mouse goes down on it, as native apps do, not when it comes up again.
+//   Connect and Disconnect have a loading ring from the press until it's done (.turning, shared/ui-look.css).
 // One listener for all the menus, and a menu exists only while it's open.
 'use strict';
 
@@ -130,6 +132,51 @@
     });
     return b;
   };
+
+  // ---- the sidebar: on the press ----
+  let pressed = null; // opened on the press: the click that follows is the same one
+  document.addEventListener('pointerdown', (e) => {
+    pressed = null;
+    if (e.button !== 0 || e.pointerType !== 'mouse' || e.ctrlKey) return; // a finger may be scrolling; Ctrl-click is a Mac's right click
+    const b = e.target.closest && e.target.closest('#nav .nav-item[aria-controls^="page-"]');
+    if (!b || b.disabled) return;
+    b.click();
+    pressed = b;
+  }, true);
+  document.addEventListener('click', (e) => {
+    if (!pressed || !e.detail) return; // detail 0: the keyboard, or a page's own click()
+    const b = pressed;
+    pressed = null;
+    if (b.contains(e.target)) e.stopImmediatePropagation();
+  }, true);
+
+  // ---- Connect and Disconnect: a loading ring at once ----
+  // From the press until it's done: the button says something else or goes, or nothing is connecting any more.
+  const LINKS = new Set(['Connect', 'Disconnect', 'Reconnect', 'Connect full', 'Pair', 'Take over', 'Switch'].map((x) => t(x)));
+  const TRYING = new Set(['Connecting…', 'Reconnecting…', 'Pairing…', 'Taking over…'].map((x) => t(x)));
+  const LEAST = 500, SETTLE = 1500, MOST = 20000; // ms: long enough to be seen; for the state to say it's trying; a link that never answers
+  const turning = new Map(); // button -> {at, label}
+  let watch = 0;
+  const trying = (s) => !!(s && ((s.link && /connecting/.test(s.link.state || '')) || (s.phone && s.phone.connecting) || s.pairing
+    || (s.peers || []).some((p) => p && /connecting/.test(p.state || ''))));
+  function look() {
+    for (const [b, x] of turning) {
+      const ms = Date.now() - x.at, now = b.textContent.trim();
+      const over = !b.isConnected || ms > MOST || (ms > LEAST && ((now !== x.label && !TRYING.has(now)) || (ms > SETTLE && !TRYING.has(now) && !trying(UI.state))));
+      if (over) { b.classList.remove('turning'); turning.delete(b); }
+    }
+    if (!turning.size) { clearInterval(watch); watch = 0; }
+  }
+  document.addEventListener('click', (e) => {
+    const b = e.target.closest && e.target.closest('button');
+    if (!b || b.disabled) return;
+    const tile = b.matches('.phone-tile:not(.connected, .web-tile, .away)') && b.dataset.near !== '' && !b.dataset.connected;
+    const label = b.textContent.trim();
+    if (!tile && !LINKS.has(label)) return;
+    b.classList.add('turning');
+    turning.set(b, { at: Date.now(), label });
+    if (!watch) watch = setInterval(look, 150);
+  }, true);
 
   // ---- menus ----
   let open = null;

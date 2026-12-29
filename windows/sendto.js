@@ -28,12 +28,14 @@ class SendTo {
     Object.assign(this, opts);
     this.dir = path.join(app.getPath('appData'), 'Microsoft', 'Windows', 'SendTo');
     this.key = null; // the shortcuts we made last ('' = none)
-    this.pending = null; // {paths, until, to}: started with --send-files before the link was up
+    this.pending = []; // [{paths, until, to}]: started with --send-files before the link was up; a queue, so a second Send to while away doesn't overwrite the first batch
     const flush = (id) => {
-      const p = this.pending;
-      if (!p || (p.to && p.to !== id)) return;
-      this.pending = null;
-      if (Date.now() < p.until) this._send(p.paths, p.to);
+      const keep = [];
+      for (const p of this.pending) {
+        if (p.to && p.to !== id) { keep.push(p); continue; } // another device's batch waits for its own welcome
+        if (Date.now() < p.until) this._send(p.paths, p.to);
+      }
+      this.pending = keep;
     };
     if (this.bus) this.bus.onPeer('welcome', (id) => flush(id));
     else this.link.on('welcome', () => flush(null));
@@ -101,7 +103,7 @@ class SendTo {
     if (toArg === TO + QR) { require('../shared/qrshare-host.js').queue(paths); return true; }
     const to = toArg && this.bus ? toArg.slice(TO.length) : null;
     if (!(to ? this.bus.connectedIds().includes(to) : this.link.status.state === 'connected')) {
-      this.pending = { paths, until: Date.now() + 30000, to }; // sent once the link is up
+      this.pending.push({ paths, until: Date.now() + 30000, to }); // sent once the link is up
       this.popup('away', { key: 'Not connected yet' }, { key: 'Sending once {name} is connected', vars: { name: this._who(to) } });
       return true;
     }

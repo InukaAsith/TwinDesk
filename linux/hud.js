@@ -6,6 +6,7 @@
 const path = require('path');
 const { app, BrowserWindow, screen } = require('electron');
 const I18n = require('../shared/i18n.js');
+const Idle = require('../shared/idlewindow.js');
 
 const W = 380, H = 64, SHOW_MS = 1400;
 const BIG_W = 460, BIG_H = 230, BIG_MS = 2200; // the cursor sharing on/off card
@@ -16,10 +17,23 @@ class Hud {
     this.win = null;
     this.ready = null;
     this.timer = null;
+    this.keep = () => true; // main: true while a session is on (the window stays for the next popup)
+    this.dropped = false;
+  }
+
+  // A session started: a window that went meanwhile is made again now, so its first popup shows at once.
+  warm() {
+    if (this.dropped && this.getSettings().app.hud !== false) this._ensure();
+  }
+
+  // No session and nothing showing for a while: the window goes (shared/idlewindow.js).
+  idle() {
+    Idle.soon(this, () => this.keep() || this.win.isVisible(), () => { this.ready = null; this.dropped = true; });
   }
 
   _ensure() {
     if (this.win && !this.win.isDestroyed()) return this.ready;
+    this.dropped = false;
     this.win = new BrowserWindow({
       width: W, height: H, show: false, frame: false, roundedCorners: false, transparent: true, resizable: false, movable: false,
       focusable: false, skipTaskbar: true, hasShadow: false, alwaysOnTop: true, type: 'notification',
@@ -40,8 +54,9 @@ class Hud {
   async show(kind, text, sub = '') {
     const big = kind === 'linkOn' || kind === 'linkOff';
     if (this.getSettings().app.hud === false && !big && kind !== 'lock') return; // the on/off card and the lock always show
+    Idle.cancel(this);
     await this._ensure();
-    if (this.win.isDestroyed()) return;
+    if (!this.win || this.win.isDestroyed()) return;
     const d = screen.getDisplayNearestPoint(screen.getCursorScreenPoint()).workArea;
     const [w, h] = big ? [BIG_W, BIG_H] : [W, H];
     const y = big ? d.y + (d.height - h) / 2 - d.height * 0.08 : d.y + d.height - h - 72;
@@ -52,7 +67,10 @@ class Hud {
     clearTimeout(this.timer);
     this.timer = setTimeout(() => {
       if (this.win && !this.win.isDestroyed()) this.win.webContents.send('hud', { kind: 'hide' });
-      this.timer = setTimeout(() => this.win && !this.win.isDestroyed() && this.win.hide(), 400);
+      this.timer = setTimeout(() => {
+        if (this.win && !this.win.isDestroyed()) this.win.hide();
+        this.idle();
+      }, 400);
     }, big ? BIG_MS : SHOW_MS);
   }
 }

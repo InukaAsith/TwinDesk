@@ -11,6 +11,7 @@ const { app, BrowserWindow, ipcMain } = require('electron');
 const path = require('path');
 const Place = require('../shared/screen-place.js');
 const P = require('../shared/protocol.js');
+require('../shared/viewer-close.js'); // Close in the middle of its window while there is no picture
 const I18n = require('../shared/i18n.js');
 
 const T = P.T;

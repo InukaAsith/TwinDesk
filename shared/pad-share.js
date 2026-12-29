@@ -1,5 +1,5 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
-// Controller sharing (Camera & Controller › Controller), one-to-one and Multi-device: a controller plugged
+// Controller sharing (the Controller page), one-to-one and Multi-device: a controller plugged
 // into one computer plays on others, as a real Xbox 360 or DualShock 4 controller there, through the driver
 // Real gamepad uses (windows/gamepad.js: ViGEmBus; linux/gamepad.js: uinput). A Mac has no such driver: it
 // only sends.

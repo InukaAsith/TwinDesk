@@ -11,6 +11,7 @@ const crypto = require('crypto');
 const { app, BrowserWindow, ipcMain, nativeImage, screen: displays } = require('electron');
 const Img = require('../shared/imgsize.js');
 const P = require('../shared/protocol.js');
+require('../shared/viewer-close.js'); // Close in the middle of its window while there is no picture
 const I18n = require('../shared/i18n.js');
 
 const T = P.T;
@@ -371,7 +372,7 @@ class PeerApps {
     const w = this.wins.get(Number(m.wid));
     if (!w || w.win.isDestroyed()) return; // not listed yet: the sender lists before it offers
     w.session = m.session;
-    this._toWin(w, { t: 'offer', session: m.session, sdp: m.sdp, pacing: this.settings.monitor.pacing || 'fast' });
+    this._toWin(w, { t: 'offer', session: m.session, sdp: m.sdp, ice: m.ice, pacing: this.settings.monitor.pacing || 'fast' });
   }
 
   _toWin(w, m) {

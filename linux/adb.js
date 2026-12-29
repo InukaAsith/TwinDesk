@@ -58,7 +58,10 @@ class Adb {
   }
 
   get available() {
-    if (!this.bin) this.bin = findAdb(); // installed since (Try Again)
+    if (!this.bin && Math.abs(Date.now() - (this.looked || 0)) > 1000) { // installed since (Try Again); asked for with every state, so not each time
+      this.looked = Date.now();
+      this.bin = findAdb();
+    }
     return !!(this.bin && this.server);
   }
 

@@ -828,7 +828,7 @@ function places(S) {
   const { LIST, ofPage, isOn } = require('./modules.js');
   const { PAGES, forApp } = require('./search-index.js');
   const mac = S.system === 'mac', out = [], names = {};
-  const label = { overview: 'Overview', connection: 'Connection', general: 'General', about: 'About', cursor: 'Mouse', files: 'File Sharing', camera: 'Camera & Controller' }; // as the sidebar has them
+  const label = { overview: 'Overview', connection: 'Connection', general: 'General', about: 'About', cursor: 'Mouse', files: 'File Sharing', camera: 'Camera', controller: 'Controller' }; // as the sidebar has them
   for (const p of Object.values(PAGES)) {
     const id = (mac ? p.mac : p.win) || p.desk;
     if (!id || names[id] || id === 'fullkvm') continue; // Professional's own

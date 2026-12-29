@@ -40,6 +40,7 @@ async function startSend({ session, ice }) {
     dest.channelCount = 2;
     me.player.connect(dest);
     await me.actx.resume();
+    if (send !== me) return; // stopped meanwhile (close() ended the context): no connection left open
     const pc = new RTCPeerConnection(ice || { iceServers: [] });
     me.pc = pc;
     pc.addTransceiver(dest.stream.getAudioTracks()[0], { direction: 'sendonly' });
@@ -70,8 +71,8 @@ async function onRecvOffer({ session, sdp, ice }) {
     await pc.setLocalDescription({ type: 'answer', sdp: withOpus(answer.sdp) });
     if (recv !== me) return;
     api.send({ t: P.T.AUDIO_ANSWER, dir: 'w2m', session, sdp: pc.localDescription.sdp });
+    me.remoteSet = true; // before the wait: a candidate that comes meanwhile is added at once, not lost
     for (const c of me.pendingIce.splice(0)) await pc.addIceCandidate(c);
-    me.remoteSet = true;
   } catch (e) {
     api.state({ dir: 'w2m', session, status: `error: ${e.message}` });
   }

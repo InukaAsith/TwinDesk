@@ -144,7 +144,7 @@ async function onOffer(m) {
   document.body.classList.toggle('input-off', !inputOn);
   video.muted = !m.audio;
   video.volume = Math.max(0, Math.min(1, Number(m.volume)));
-  const my = (pc = new RTCPeerConnection({ iceServers: [] }));
+  const my = (pc = new RTCPeerConnection(m.ice || { iceServers: [] }));
   const queue = (pending = []);
   const ms = new MediaStream();
   setOverlay('Connecting…');
@@ -178,7 +178,8 @@ async function onOffer(m) {
     if (my !== pc) return;
     api.send({ t: T.RTC2_ANSWER, session: m.session, sdp: my.localDescription.sdp });
     for (const c of queue) await my.addIceCandidate(c).catch(() => {});
-    if (my === pc) pending = null;
+    if (my !== pc) return; // a newer session: its timer isn't replaced by one for this
+    pending = null;
     statsTimer = setInterval(() => stats(my).catch(() => {}), 1000);
   } catch (e) {
     if (my === pc) {

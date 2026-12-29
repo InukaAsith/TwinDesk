@@ -28,6 +28,8 @@ assert.ok(!M.scriptOn(['calls'], '../shared/ui-calls.js'));
 assert.ok(M.scriptOn(['cursor'], '../shared/mesh-intro.js'), 'Multi-device still needs it');
 assert.ok(!M.scriptOn(['cursor', 'multi'], '../shared/mesh-intro.js'));
 assert.ok(M.scriptOn(['mirror'], '../shared/ui-mirror.js'), 'Phone apps still needs it');
+assert.ok(M.scriptOn(['camera'], '../shared/ui-pads.js') && M.scriptOn(['controller'], '../shared/ui-camera.js'), 'Camera and Controller: each on its own');
+assert.ok(!M.scriptOn(['controller'], '../shared/ui-pads.js') && M.ofPage('controller') === 'controller' && M.ofPage('camera') === 'camera');
 assert.ok(M.scriptOn(['web', 'airplay'], '../shared/ui-web.js'), 'shared by core pages: always loaded');
 
 // Off remembers whether its page was on; on again restores it after the restart.

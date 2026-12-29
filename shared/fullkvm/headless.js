@@ -73,6 +73,7 @@ function sendScreens(helper) {
 
 async function main() {
   const settings = loadSettings(store);
+  require('../ports.js').use(settings.app); // the ports the person chose
   const save = () => storeSettings(store, settings);
   const device = loadDevice();
   log(`${device.name} (${device.id}) at the login screen`);

@@ -11,6 +11,7 @@ const path = require('path');
 const { BrowserWindow, ipcMain, session, desktopCapturer, webContents, systemPreferences } = require('electron');
 const { EventEmitter } = require('events');
 const P = require('../../shared/protocol.js');
+const OnePort = require('../../shared/oneport.js');
 const { exactOf } = require('../../shared/viewer-size.js');
 const ScreenCodec = require('../../shared/screencodec.js');
 const { loopback } = require('../audiohub.js');
@@ -275,7 +276,7 @@ class Stream extends EventEmitter {
         session: s, bitrateMbps: set.bitrateMbps, // Share screen › Quality, for phones too
         sourceId: src.id, width, height, audio,
         detailSource: detailOwner ? { width: target.pixelWidth, height: target.pixelHeight } : null,
-        ice: (this.server.current && this.server.current.ice) || null, // a phone on the USB cable: through the relay
+        ice: (this.server.current && this.server.current.ice) || OnePort.of(this.server), // a phone on the USB cable: through the relay
         fps: ScreenCodec.fps(target.hz, set.sharing && set.sharing.fps), // Share screen › Frame rate
         steady: !!(set.sharing && set.sharing.pace === 'steady'), // Playback › Steady (shared/screencodec.js)
       });

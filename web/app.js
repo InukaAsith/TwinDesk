@@ -19,7 +19,7 @@
   // As in the apps: the English text is the key; web/lang/<language>.js (written in by web/lang/pick.js
   // before this script) gives another language's; anything missing stays English. {name} parts are
   // filled once, so braces in a computer's name stay as they are. What goes to the computer stays English.
-  const LANGUAGES = [['en', 'English', '🇬🇧'], ['zh-CN', '简体中文', '🇨🇳'], ['zh-TW', '繁體中文', ''], ['ru', 'Русский', '🇷🇺'], ['tr', 'Türkçe', '🇹🇷'], ['pt-BR', 'Português (Brasil)', '🇧🇷'], ['de', 'Deutsch', '🇩🇪'], ['es', 'Español', '🇪🇸'], ['he', 'עברית', '🇮🇱'], ['pl', 'Polski', '🇵🇱'], ['pa', 'ਪੰਜਾਬੀ', '🇮🇳'], ['it', 'Italiano', '🇮🇹'], ['uk', 'Українська', '🇺🇦'], ['si', 'සිංහල', '🇱🇰'], ['id', 'Bahasa Indonesia', '🇮🇩'], ['fr', 'Français', '🇫🇷'], ['ar', 'العربية', '🇪🇬'], ['fa', 'فارسی', '🇮🇷']];
+  const LANGUAGES = [['en', 'English', '🇬🇧'], ['zh-CN', '简体中文', '🇨🇳'], ['zh-TW', '繁體中文', ''], ['ru', 'Русский', '🇷🇺'], ['tr', 'Türkçe', '🇹🇷'], ['pt-BR', 'Português (Brasil)', '🇧🇷'], ['de', 'Deutsch', '🇩🇪'], ['es', 'Español', '🇪🇸'], ['he', 'עברית', '🇮🇱'], ['pl', 'Polski', '🇵🇱'], ['pa', 'ਪੰਜਾਬੀ', '🇮🇳'], ['it', 'Italiano', '🇮🇹'], ['uk', 'Українська', '🇺🇦'], ['si', 'සිංහල', '🇱🇰'], ['id', 'Bahasa Indonesia', '🇮🇩'], ['fr', 'Français', '🇫🇷'], ['ar', 'العربية', '🇪🇬'], ['fa', 'فارسی', '🇮🇷'], ['ko', '한국어', '🇰🇷']];
   const LANG = (window.TwinDeskWeb && window.TwinDeskWeb.lang) || 'en';
   const MESSAGES = (window.TwinDeskWeb && window.TwinDeskWeb.messages) || {};
   document.documentElement.lang = LANG;
@@ -1247,7 +1247,7 @@
             el('li', { text: tr('Open TwinDesk from the Home Screen: it pairs there and stays connected.') }),
           ]),
           el('div', { class: 'desc', text: tr('The Home Screen app keeps its own sign-in, apart from Safari, so pair it inside the app.') }),
-          hold ? link(tr('Pair here in Safari instead'), () => { sessionStorage.setItem(HOLD_KEY, '1'); render(); if (S.pairCode && S.pairCode.length === 6) pair(S.pairCode); }) : null,
+          hold ? link(tr('Pair here in Safari instead'), () => { sessionStorage.setItem(HOLD_KEY, '1'); render(); if (S.pairCode && S.pairCode.length === 6) pair(S.pairCode); }) : '',
         );
       } else {
         const b = installBtn();

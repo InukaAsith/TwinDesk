@@ -20,6 +20,24 @@ Bluetooth LE. Discovery uses UDP **47801**. Control messages are JSON (`shared/p
 guest sends **hello**, and the host answers with **welcome**. New capabilities are added as fields in
 those two messages, so an app that doesn't know a field ignores it.
 
+### Ports of your own (#922)
+
+General › Advanced › **TCP port**, **UDP port** and **Everything through one port**. All off by default: with nothing
+set, TwinDesk uses the ports above and nothing here runs. They are read at the start, so a change needs a restart
+(`shared/ports.js`).
+
+- **TCP port:** where other devices connect to this computer. Its discovery beacon says which, so devices nearby
+  find it; by address, type `address:port`. A few numbers aren't allowed, such as 5060 and 6000, as Chromium
+  connects to none of them.
+- **UDP port:** for finding devices, *beside* the standard one, which stays open for older apps and phones.
+- **Everything through one port:** turned on on the computer the others connect to, for a network that lets one TCP
+  port in. The input lane and fx2 aren't offered, so input and files use the session's port, and WebRTC (screens,
+  sound, camera) goes through a relay on that same port (`shared/oneport.js`, `shared/turn.js`): a connection's
+  first byte tells TLS from the relay. **welcome** carries the relay's name and password (`one`), to paired devices
+  only, and the relay reaches this computer and nothing else. The picture stays encrypted end to end. It's a
+  little slower than UDP. A guest needs a TwinDesk that knows `one`; a phone gets the relay with each screen or
+  sound offer, as on the USB cable. An iPhone's own camera and Android TV's camera view don't use it yet.
+
 ### Quiet links (#143)
 
 Each side pings every **PING_MS** (1 s) and closes the socket after **TIMEOUT_MS** (8 s) of silence.

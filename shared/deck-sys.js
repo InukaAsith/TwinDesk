@@ -28,6 +28,7 @@ const run = (cmd, args, timeout = 8000) => new Promise((resolve, reject) => {
   cp.execFile(cmd, args, { timeout, shell: false }, (err, out) => (err ? reject(err) : resolve(String(out || ''))));
 });
 const CACHE_MS = 60000;
+const CAPS_MS = 5000; // a tool installed meanwhile is found then
 const os = require('os');
 let cpuWas = null;
 
@@ -76,11 +77,14 @@ function sys(platform, { helper, press }) {
   const X11 = linux && process.env.XDG_SESSION_TYPE !== 'wayland' && !!process.env.DISPLAY;
   let appCache = null;
   let appAt = 0;
+  let capsWas = null, capsPath, capsAt = 0;
 
   const api = {
     platform,
     // What this computer can do, for the editor and the device (sub-steps are checked when run).
+    // Linux looks for the tools on disk, two thirds of building the window's state: its answer is kept for CAPS_MS.
     caps() {
+      if (linux && capsWas && capsPath === process.env.PATH && Date.now() - capsAt < CAPS_MS) return { ...capsWas };
       const c = { audio: true, outputs: true, mic: true, mixer: platform !== 'mac', spotify: true, spotifyModes: platform !== 'mac', bt: true, bright: true, win: true, windows: !linux || X11, darkmode: true, dnd: platform !== 'mac', screenoff: !linux, perf: true, temp: platform === 'mac' || (linux && thermal().length > 0) };
       if (linux) {
         c.audio = c.outputs = c.mic = c.mixer = which('pactl');
@@ -88,6 +92,7 @@ function sys(platform, { helper, press }) {
         c.bt = which('bluetoothctl');
         c.bright = which('brightnessctl');
         c.darkmode = c.dnd = which('gsettings');
+        [capsWas, capsPath, capsAt] = [{ ...c }, process.env.PATH, Date.now()];
       }
       return c;
     },

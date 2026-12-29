@@ -25,7 +25,8 @@ const ICE_OFFERS = new Set([P.T.RTC_OFFER, P.T.RTC2_OFFER, P.T.AUDIO_OFFER]);
 const isLoopback = (a) => a === '127.0.0.1' || a === '::1';
 
 // Dev only: listen elsewhere (a second copy on the same PC).
-const LISTEN_PORT = Number(process.env.MACSHARE_DEV_PORT) || P.PORT;
+const Ports = require('../shared/ports.js'); // where it listens: General › Advanced, read at the start
+const OnePort = require('../shared/oneport.js'); // everything through that port, when it's turned on
 
 class Server extends EventEmitter {
   constructor({ pfx, passphrase }) {
@@ -38,9 +39,10 @@ class Server extends EventEmitter {
     this.https = https.createServer(this.tls);
     this.https.requestTimeout = 0; // not Node's 5-min cap on a whole request: fast files' PUTs (a phone's, a guest's) outlast it
     this.wss = new WebSocketServer({ server: this.https, maxPayload: P.MAX_PAYLOAD });
+    OnePort.attach(this);
     this.wss.on('connection', (ws, req) => this._onConnection(ws, req));
     this.wss.on('error', () => {}); // ws repeats the server's errors here; listenError below reports them
-    this.port = LISTEN_PORT;
+    this.port = Ports.tcp();
     // The port taken (another copy, or a program in WSL with mirrored networking, #124): tried again
     // every 10 s, so TwinDesk starts listening once it's free, without a restart.
     this.https.on('error', (err) => {
@@ -50,7 +52,7 @@ class Server extends EventEmitter {
         this.listenRetry = setTimeout(() => !this.closed && !this.https.listening && this.https.listen(this.port, '0.0.0.0'), 10000);
       }
     });
-    this.https.listen(LISTEN_PORT, '0.0.0.0', () => this.emit('listening'));
+    this.https.listen(this.port, '0.0.0.0', () => this.emit('listening'));
     this.tick = null; // the liveness timer: only while there are sockets (_arm), none on an idle tray
     this.unquiet = Quiet.onChange(() => { if (this.tick) this._liveness(); }); // a hold reaches the other end at once
   }
@@ -88,6 +90,7 @@ class Server extends EventEmitter {
     // Once open, ws destroys the socket on a TCP error without passing it on (the close says only
     // 1006): its code (ECONNRESET, ETIMEDOUT, EPIPE…) is kept for the close's line (#327).
     if (ws._socket) ws._socket.on('error', (err) => { ws.sockErr = err.code || err.message; });
+    if (ws._socket) ws._socket.on('data', () => { ws.lastBytes = Date.now(); }); // pieces of a big message: heard (#904)
   }
 
   _onSocketClose(ws, code, reason) {
@@ -214,7 +217,7 @@ class Server extends EventEmitter {
         for (const ws of [ctx.ws, ctx.alt]) {
           if (!ws) continue;
           const limit = ws.transport === 'ble' ? P.BLE_TIMEOUT_MS : Quiet.silence(P.TIMEOUT_MS, P.isPhoneOs(ctx.os));
-          let rx = Math.max(ws.lastRx, (ws.blePort && this.blePorts.get(ws.blePort)) || 0); // through Bluetooth, bytes of a big message count too
+          let rx = Math.max(ws.lastRx, ws.lastBytes || 0, (ws.blePort && this.blePorts.get(ws.blePort)) || 0); // bytes of a big message still arriving count too
           // Quiet links (shared/quiet.js): both ends idle, a ping every few minutes. Not through Bluetooth.
           if (ws.transport !== 'ble' && ws.readyState === ws.OPEN) {
             const q = Quiet.tick(ws, now, rx, (m) => ws.send(JSON.stringify(m)));
@@ -242,6 +245,7 @@ class Server extends EventEmitter {
     if (!ctx || ctx.ws.readyState !== ctx.ws.OPEN) return;
     // A phone on the USB cable: its WebRTC goes through the relay too (wired.js).
     if (ctx.ice && ICE_OFFERS.has(msg.t)) msg = { ...msg, ice: ctx.ice };
+    msg = OnePort.offer(this, ctx, msg);
     // Cursor › Mouse and keyboard over Bluetooth: the pointer and keys on that socket (shared/bleinput.js; null: off).
     const ws = this.bleInput ? this.bleInput.route(ctx.ws, ctx.alt, msg) : ctx.ws;
     Quiet.sent(ws, msg);
@@ -320,7 +324,7 @@ class Server extends EventEmitter {
     this.current = ctx;
     // The input lane (shared/inputlane.js): when its hello asked, over the network only.
     const il = ctx.ilWanted && ctx.transport === 'ip' && this.ilOffer ? this.ilOffer(ctx) : null;
-    this.send(ctx, { ...welcome, resume: ctx.resumeKey, ...(ctx.fx ? { fx: ctx.fx } : {}), ...(ctx.fx2 ? { fx2: { port: ctx.fx2 } } : {}), ...(this.fxPlainOffer ? this.fxPlainOffer(ctx) : {}), ...(il ? { il } : {}) });
+    this.send(ctx, { ...welcome, resume: ctx.resumeKey, ...OnePort.welcome(this), ...(ctx.fx ? { fx: ctx.fx } : {}), ...(ctx.fx2 ? { fx2: { port: ctx.fx2 } } : {}), ...(this.fxPlainOffer ? this.fxPlainOffer(ctx) : {}), ...(il ? { il } : {}) });
     this.emit('client', ctx);
   }
 

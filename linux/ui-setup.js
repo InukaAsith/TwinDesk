@@ -64,7 +64,7 @@ UI.setup = (() => {
     const fw = s.firewall || {};
     const fwBad = s.setup.missing.includes('firewall');
     fwRow.hidden = !shown.has('firewall');
-    fwRow.setHint(fw.checking ? t('Checking…') : fwBad ? t('{message} Fix lets ports {port} and {discovery} in (asks for your password).', { message: fw.message || '', port: UI.P.PORT, discovery: UI.P.DISCOVERY_PORT }) : '');
+    fwRow.setHint(fw.checking ? t('Checking…') : fwBad ? t('{message} Fix lets ports {port} and {discovery} in (asks for your password).', { message: fw.message || '', port: (s.ports || {}).tcp || UI.P.PORT, discovery: (s.ports || {}).udp || UI.P.DISCOVERY_PORT }) : '');
     fwFix.hidden = !fwBad || fw.checking;
     fwDone.hidden = fwBad || fw.checking;
 

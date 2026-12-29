@@ -14,6 +14,7 @@
 'use strict';
 
 const P = require('./protocol.js');
+const { viewOf } = require('./hub-route.js');
 
 const T = P.T;
 const TYPES = [T.CAM_POLICY, T.CAM_OPEN, T.CAM_CLOSE, T.CAM_ANSWER, T.CAM_OFFER, T.CAM_ICE, T.CAM_STATE];
@@ -65,9 +66,11 @@ class CamMulti {
     if (e) return e;
     const handlers = new Map();
     const add = (t, fn) => { if (!handlers.has(t)) handlers.set(t, []); handlers.get(t).push(fn); };
+    const view = () => viewOf(this._session(id));
     e = this._make(id, {
       on: add,
       send: (m) => this.hub.bus.send(id, m),
+      get current() { return view(); }, // its one port, if it has only that (shared/oneport.js)
       connected: () => this._camPeer(id),
       ble: () => { const s = this._session(id); return !!s && s.transport === 'ble'; },
       closed: (fn) => add('closed', fn),

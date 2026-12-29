@@ -74,7 +74,9 @@ function transportOf(o) {
 
 // Off means its code is out of memory, so an update or a reinstall loads afresh.
 function unload(dir) {
-  const mine = Object.keys(require.cache).filter((f) => inside(dir, f));
+  let real = dir; // Node names a module by its real path: the settings folder may be behind a link
+  try { real = fs.realpathSync(dir); } catch { /* removed already */ }
+  const mine = Object.keys(require.cache).filter((f) => inside(dir, f) || inside(real, f));
   const gone = new Set(mine.map((f) => require.cache[f]));
   for (const f of mine) delete require.cache[f];
   if (gone.size && module.children) module.children = module.children.filter((c) => !gone.has(c));

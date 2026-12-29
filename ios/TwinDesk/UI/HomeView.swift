@@ -28,11 +28,12 @@ struct OverviewView: View {
                         // Asked here, not by the Computers card: it takes no place until there's an answer.
                         .onAppear { core.mesh.look(true) }
                         .onDisappear { core.mesh.look(false) }
-                        .transition(.opacity)
-                case "idle": CardDeck(key: "home.deck.idle", cards: homeIdleCards(core, ui, wide: Device.isPad)).transition(.opacity)
-                default: CardDeck(key: "home.deck." + state, cards: phoneCards).id(state).transition(.opacity)
+                        .transition(.deck)
+                case "idle": CardDeck(key: "home.deck.idle", cards: homeIdleCards(core, ui, wide: Device.isPad)).transition(.deck)
+                default: CardDeck(key: "home.deck." + state, cards: phoneCards).id(state).transition(.deck)
                 }
             }
+            .stillGlass()
             }
             .animation(.spring(response: 0.38, dampingFraction: 0.95), value: state)
         }
@@ -398,11 +399,12 @@ struct PcNotifsCard: View {
 
 private func ago(_ d: Date) -> String {
     if Date().timeIntervalSince(d) < 60 { return tr("Just now") }
-    let f = RelativeDateTimeFormatter()
-    f.unitsStyle = .short
-    f.locale = Locale(identifier: I18n.shared.lang)
-    return f.localizedString(for: d, relativeTo: Date())
+    if agoLang != I18n.shared.lang { agoLang = I18n.shared.lang; agoFormat.locale = Locale(identifier: agoLang) }
+    return agoFormat.localizedString(for: d, relativeTo: Date())
 }
+// One for every row and redraw: making one takes longer than all it's used for.
+private var agoLang = ""
+private let agoFormat: RelativeDateTimeFormatter = { let f = RelativeDateTimeFormatter(); f.unitsStyle = .short; return f }()
 
 struct NowPlayingCard: View {
     @EnvironmentObject var core: Core

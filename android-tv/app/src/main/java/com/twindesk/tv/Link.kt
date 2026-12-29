@@ -9,6 +9,8 @@ import android.util.Log
 import com.twindesk.android.Proto
 import com.twindesk.android.hex
 import com.twindesk.android.msg
+import okhttp3.ConnectionPool
+import okhttp3.Dispatcher
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.Response
@@ -139,6 +141,7 @@ class Link(private val store: Store, private val events: Events) {
     // The session's address and port, and an HTTPS client pinned to it (fast files).
     fun endpoint(): Pair<String, Int>? = if (connected) endpoint else null
     fun https(): OkHttpClient? = host?.fp?.let { client(it).newBuilder().readTimeout(30, TimeUnit.SECONDS).writeTimeout(30, TimeUnit.SECONDS).build() }
+    fun httpsStream(): OkHttpClient? = host?.fp?.let { client(it).newBuilder().readTimeout(0, TimeUnit.MILLISECONDS).writeTimeout(30, TimeUnit.SECONDS).build() }
 
     // ---- socket ----
 
@@ -152,7 +155,23 @@ class Link(private val store: Store, private val events: Events) {
         ws = client(pinFp).newWebSocket(Request.Builder().url("wss://$h:$port").build(), Listener())
     }
 
-    private fun client(pinFp: String?): OkHttpClient {
+    // One set of threads for every connection, and one client for each pinned computer: retries and files used
+    // to make their own each time. No connection is kept for later (each file opens its own, as before):
+    // that's the 0. The minutes are also how often it looks again while one is in use, so never a short time.
+    private val base by lazy {
+        OkHttpClient.Builder()
+            .dispatcher(Dispatcher().apply { maxRequestsPerHost = 64 }) // a session counts as a request while it lasts
+            .connectionPool(ConnectionPool(0, 5, TimeUnit.MINUTES))
+            .build()
+    }
+    private var pinned: Pair<String, OkHttpClient>? = null
+
+    @Synchronized private fun client(pinFp: String?): OkHttpClient {
+        pinned?.let { (fp, c) -> if (fp == pinFp) return c }
+        return newClient(pinFp).also { if (pinFp != null) pinned = pinFp to it }
+    }
+
+    private fun newClient(pinFp: String?): OkHttpClient {
         val trust = object : X509TrustManager {
             override fun checkClientTrusted(chain: Array<out X509Certificate>?, authType: String?) {}
             override fun checkServerTrusted(chain: Array<out X509Certificate>, authType: String?) {
@@ -163,7 +182,7 @@ class Link(private val store: Store, private val events: Events) {
             override fun getAcceptedIssuers(): Array<X509Certificate> = arrayOf()
         }
         val ssl = SSLContext.getInstance("TLS").apply { init(null, arrayOf(trust), null) }
-        return OkHttpClient.Builder()
+        return base.newBuilder()
             .sslSocketFactory(ssl.socketFactory, trust)
             .hostnameVerifier { _, _ -> true }
             .connectTimeout(5, TimeUnit.SECONDS)

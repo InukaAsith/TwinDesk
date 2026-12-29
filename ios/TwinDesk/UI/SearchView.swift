@@ -60,9 +60,14 @@ enum NavOrder {
     static func load(_ kind: String = now) -> Saved? {
         let store = UserDefaults.standard
         let own = store.data(forKey: key + "." + kind) ?? (kind == none ? store.data(forKey: key + ".computer") : nil)
-        guard let d = own ?? store.data(forKey: key), let s = try? JSONDecoder().decode(Saved.self, from: d), !s.order.isEmpty else { return nil }
-        return Saved(order: s.order, bar: min(max(s.bar, minBar), maxBar))
+        guard let d = own ?? store.data(forKey: key) else { return nil }
+        if Thread.isMainThread, d == read.data { return read.saved }
+        var saved: Saved?
+        if let s = try? JSONDecoder().decode(Saved.self, from: d), !s.order.isEmpty { saved = Saved(order: s.order, bar: min(max(s.bar, minBar), maxBar)) }
+        if Thread.isMainThread { read = (d, saved) }
+        return saved
     }
+    private static var read: (data: Data, saved: Saved?) = (Data(), nil) // main: the tabs and the sidebar ask at every redraw
 
     static func save(_ kind: String, _ order: [NavItem], bar: Int) {
         if let d = try? JSONEncoder().encode(Saved(order: order.map(\.id), bar: min(max(bar, minBar), maxBar))) { UserDefaults.standard.set(d, forKey: key + "." + kind) }
