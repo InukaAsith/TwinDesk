@@ -4804,4 +4804,12 @@
   "With Answer and Decline": "With Answer and Decline",
   "Without the TwinDesk app": "Without the TwinDesk app",
   "Works without a microphone: answer here and talk on the phone": "Works without a microphone: answer here and talk on the phone",
+  "TCP port": "יציאת TCP",
+  "UDP port": "יציאת UDP",
+  "Where other devices connect to this computer. Empty: {port}. Needs a restart": "היציאה שדרכה מכשירים אחרים מתחברים למחשב הזה. ריק: {port}. נדרשת הפעלה מחדש",
+  "For finding devices, beside the standard one. Empty: {port}. Needs a restart": "לאיתור מכשירים, לצד היציאה הרגילה. ריק: {port}. נדרשת הפעלה מחדש",
+  "Everything through one port": "הכול דרך יציאה אחת",
+  "Screens, sound, files, mouse and keyboard all use the TCP port, for networks that open only one. Turn it on on the computer the others connect to. A little slower. Needs a restart": "מסכים, צליל, קבצים, עכבר ומקלדת משתמשים כולם ביציאת ה-TCP, לרשתות שפותחות רק אחת. יש להפעיל במחשב שאליו האחרים מתחברים. מעט איטי יותר. נדרשת הפעלה מחדש",
+  "Use 80, 443 or a number from 1024 to 65535": "יש להשתמש ב-80, ב-443 או במספר בין 1024 ל-65535",
+  "TwinDesk uses port {port} for something else. Use another one": "TwinDesk משתמש ביציאה {port} למשהו אחר. יש לבחור אחרת",
 });

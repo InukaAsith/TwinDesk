@@ -144,7 +144,7 @@ class PcView extends EventEmitter {
     this.sized = false;
     clearTimeout(this.closeTimer);
     this._open();
-    this._toWin({ t: 'offer', session: m.session, sdp: m.sdp, audio: m.kind === 'screen+audio', volume: this.getSettings().audio.volume, input: !!this.cfg.input,
+    this._toWin({ t: 'offer', session: m.session, sdp: m.sdp, ice: m.ice, audio: m.kind === 'screen+audio', volume: this.getSettings().audio.volume, input: !!this.cfg.input,
       pacing: this.getSettings().sharing.pace || 'fast', framegen: !!this.cfg.framegen, bar: this.cfg.bar });
     if (this.remote) this._toWin({ t: 'remote', ...this.remote });
     this.emit('change');

@@ -5205,4 +5205,12 @@
   "Display {n}": "디스플레이 {n}",
   "Thunderbolt": "Thunderbolt",
   "TwinDesk Web: {names}": "TwinDesk Web: {names}",
+  "TCP port": "TCP 포트",
+  "UDP port": "UDP 포트",
+  "Where other devices connect to this computer. Empty: {port}. Needs a restart": "다른 기기가 이 컴퓨터에 연결하는 포트입니다. 비워 두면 {port}. 다시 시작해야 합니다",
+  "For finding devices, beside the standard one. Empty: {port}. Needs a restart": "표준 포트와 함께 기기를 찾는 데 씁니다. 비워 두면 {port}. 다시 시작해야 합니다",
+  "Everything through one port": "모두 한 포트로",
+  "Screens, sound, files, mouse and keyboard all use the TCP port, for networks that open only one. Turn it on on the computer the others connect to. A little slower. Needs a restart": "화면, 소리, 파일, 마우스와 키보드가 모두 TCP 포트를 사용합니다. 포트를 하나만 여는 네트워크용입니다. 다른 기기가 연결하는 컴퓨터에서 켜세요. 조금 느려집니다. 다시 시작해야 합니다",
+  "Use 80, 443 or a number from 1024 to 65535": "80, 443 또는 1024~65535 사이의 숫자를 사용하세요",
+  "TwinDesk uses port {port} for something else. Use another one": "TwinDesk가 {port} 포트를 다른 용도로 사용합니다. 다른 포트를 사용하세요",
 });

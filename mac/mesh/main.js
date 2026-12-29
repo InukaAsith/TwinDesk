@@ -288,6 +288,7 @@ function publishState() {
     state.debug = dbg ? dbg.view() : null; // Debug tab (shared/debug-start.js)
     state.localApi = localApi ? localApi.view() : null; // General › Local API
     state.app = settings.app;
+    state.ports = require('../../shared/ports.js').now(); // the ones this run uses (General › Advanced)
     if (kvm) state.input = kvm.view;
     // The device the pointer is with, for the Overview's sentence (not the selected one; docs/mesh-graph.md).
     if (kvm && state.input) { const ps = kvm.partner ? hub.sessions.get(kvm.partner) : null; state.input = { ...state.input, partnerName: ps ? ps.displayName() : '' }; }
@@ -784,7 +785,8 @@ app.whenReady().then(() => {
   // Dock app bundles nothing keeps any more (#389): a while after start, off the start path.
   setTimeout(() => { try { require('../dockstub').sweep().catch(() => {}); } catch {} }, 20000);
   modulesAtStart = require('../../shared/modules.js').normalize(settings.modules).off.filter((id) => id !== 'multi'); // General › Modules: fixed for this run (the window's scripts are)
-  require('../../shared/inputlane.js').setLaneProtocol(settings.app.inputProtocol); // General › Advanced, before any lane binds
+  require('../../shared/ports.js').use(settings.app); // General › Advanced: the TCP and UDP ports, before anything listens
+  require('../../shared/inputlane.js').setLaneProtocol(require('../../shared/ports.js').one() ? 'tcp' : settings.app.inputProtocol); // General › Advanced, before any lane binds
   if (settings.app.hideFromShares === true) require('../../shared/hideshare.js').apply(require('electron'), true); // General › Privacy, before the first window
   // Quiet links (#143): an idle session stops pinging every second; General › Advanced › Keep pinging.
   require('../../shared/quiet.js').use(() => !!(settings && settings.app && settings.app.keepPinging === true));
@@ -797,7 +799,7 @@ app.whenReady().then(() => {
   server = new Server(id);
   server.on('listening', () => console.log(`[server] listening on 0.0.0.0:${server.port}`));
   server.on('listenError', (err) => {
-    state.serverError = `Cannot listen on port ${P.PORT}: ${err.code || err.message}`;
+    state.serverError = `Cannot listen on port ${server.port}: ${err.code || err.message}`;
     console.error(`[server] ${state.serverError}`);
     pushState();
   });

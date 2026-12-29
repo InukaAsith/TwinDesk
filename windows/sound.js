@@ -6,6 +6,7 @@
 const { BrowserWindow, ipcMain, session, desktopCapturer } = require('electron');
 const path = require('path');
 const P = require('../shared/protocol.js');
+const OnePort = require('../shared/oneport.js');
 const { Routes } = require('../shared/sound-route.js');
 const Idle = require('../shared/idlewindow.js');
 const syscap = require('./syscapture');
@@ -173,7 +174,7 @@ class Sound {
   // A phone on the USB cable: WebRTC through the relay (wired.js), else null.
   _ice() {
     const c = this.link.hosting && this.link.server && this.link.server.current;
-    return (c && c.ice) || null;
+    return (c && c.ice) || OnePort.of(this.link);
   }
 
   _toWin(m) {

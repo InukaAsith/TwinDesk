@@ -15,6 +15,7 @@
 'use strict';
 
 const net = require('net');
+const os = require('os');
 const dgram = require('dgram');
 const crypto = require('crypto');
 const { Worker, isMainThread, parentPort, workerData } = require('worker_threads');
@@ -22,6 +23,7 @@ const Tailnet = require('./tailnet.js');
 
 const MAX_QUEUE = 64 * 1024; // bytes waiting to go to one client: ~30 ms at 16 Mbps
 const MAX_CONNS = 16; // simultaneous TURN TCP sockets
+const MAX_SHARED = 64; // … on the session's port: several devices
 const MAX_BUF = 1024 * 1024; // max buffered bytes per socket before closing
 const AUTH_TIMEOUT_MS = 15000; // close unauthenticated sockets that never complete Allocate
 
@@ -104,11 +106,12 @@ function u32(n) {
 }
 
 class Turn {
-  constructor({ port, host = '127.0.0.1', password }) {
+  constructor({ port, host = '127.0.0.1', password, shared = false }) {
     this.port = port;
     this.host = host;
+    this.shared = shared; // on the session's own port (shared/oneport.js): any network, each client by the address it reached us at
     this.isTailnet = host !== '127.0.0.1' && Tailnet.isTailnet(host);
-    this.maxQueue = this.isTailnet ? 256 * 1024 : MAX_QUEUE; // mobile/VPN RTT needs slightly more headroom than USB
+    this.maxQueue = this.isTailnet || shared ? 256 * 1024 : MAX_QUEUE; // mobile/VPN RTT needs slightly more headroom than USB
     this.username = 'td';
     this.password = password || crypto.randomBytes(16).toString('hex');
     this.key = crypto.createHash('md5').update(`${this.username}:${REALM}:${this.password}`).digest();
@@ -117,12 +120,24 @@ class Turn {
   }
 
   // Both peers allocate their relay on this.host, so relayed media only ever targets this.host.
+  // Shared: this computer's own addresses, never another one's.
   _allowedPeer(ip) {
+    if (this.shared) return !!ip && this._mine().has(ip);
     return !!ip && ip === this.host;
+  }
+
+  _mine() {
+    const now = Date.now();
+    if (!this.own || now - this.ownAt > 5000) {
+      this.ownAt = now;
+      this.own = new Set(Object.values(os.networkInterfaces()).flat().filter((i) => i && i.family === 'IPv4' && !i.internal).map((i) => i.address));
+    }
+    return this.own;
   }
 
   _allowedClient(ip) {
     if (!ip) return false;
+    if (this.shared) return true; // the password decides
     if (this.isTailnet) return ip === this.host || Tailnet.isTailnet(ip);
     return ip === '127.0.0.1';
   }
@@ -154,12 +169,12 @@ class Turn {
 
   _conn(sock) {
     const remoteRaw = String(sock.remoteAddress || '').replace(/^::ffff:/, '');
-    if (this.conns.size >= MAX_CONNS || !this._allowedClient(remoteRaw)) {
+    if (this.conns.size >= (this.shared ? MAX_SHARED : MAX_CONNS) || !this._allowedClient(remoteRaw)) {
       sock.destroy();
       return;
     }
     sock.setNoDelay(true);
-    const c = { sock, buf: Buffer.alloc(0), relay: null, channels: new Map(), peers: new Map(), expires: 0 };
+    const c = { sock, host: this.shared ? String(sock.localAddress || '').replace(/^::ffff:/, '') : this.host, buf: Buffer.alloc(0), relay: null, channels: new Map(), peers: new Map(), expires: 0 };
     const authTimer = setTimeout(() => { if (!c.relay) sock.destroy(); }, AUTH_TIMEOUT_MS);
     authTimer.unref();
     c.authTimer = authTimer;
@@ -262,14 +277,14 @@ class Turn {
         return this._send(c, message(M.BINDING | SUCCESS, m.tid, [mapped]));
       case M.ALLOCATE: {
         if (!this._authed(c, raw, m)) return;
-        const done = () => { clearTimeout(c.authTimer); this._ok(c, m, [attr(A.XOR_RELAYED_ADDRESS, xorAddr(this.host, c.relay.address().port)), mapped, attr(A.LIFETIME, u32(LIFETIME))]); };
+        const done = () => { clearTimeout(c.authTimer); this._ok(c, m, [attr(A.XOR_RELAYED_ADDRESS, xorAddr(c.host, c.relay.address().port)), mapped, attr(A.LIFETIME, u32(LIFETIME))]); };
         if (c.relay) return done(); // a retransmission
         const rt = m.attrs.get(A.REQUESTED_TRANSPORT);
         if (!rt || rt[0] !== 17) return this._error(c, m, 442, 'Unsupported Transport Protocol');
         const relay = dgram.createSocket('udp4');
         relay.on('message', (data, from) => this._fromPeer(c, data, from));
         relay.on('error', () => {});
-        relay.bind(0, this.host, () => {
+        relay.bind(0, c.host, () => {
           c.relay = relay;
           if (c.sock.destroyed) return relay.close();
           done();

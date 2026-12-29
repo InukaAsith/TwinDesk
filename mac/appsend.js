@@ -18,6 +18,7 @@ const path = require('path');
 const { BrowserWindow, ipcMain, screen, desktopCapturer } = require('electron');
 const { EventEmitter } = require('events');
 const P = require('../shared/protocol.js');
+const OnePort = require('../shared/oneport.js');
 const { offer } = require('../shared/apps-offer.js');
 const ScreenCodec = require('../shared/screencodec.js');
 
@@ -323,7 +324,7 @@ class AppSend extends EventEmitter {
         this.live.add(session);
         this.streams.set(wid, session);
         this._toWin({
-          t: 'start', session, sourceId: src ? src.id : `window:${wid}:0`, width: MAX_W, height: MAX_H, follow: true,
+          t: 'start', ice: OnePort.of(this.server), session, sourceId: src ? src.id : `window:${wid}:0`, width: MAX_W, height: MAX_H, follow: true,
           mbps: this.getSettings().bitrateMbps, fps, offer: { kind: 'window', wid },
           codec: ScreenCodec.mode((this.getSettings().sharing || {}).codec), // Share screen › Encoder
         });

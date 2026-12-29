@@ -4796,4 +4796,12 @@
   "Works without a microphone: answer here and talk on the phone": "Works without a microphone: answer here and talk on the phone",
   "You": "You",
   "Your own relay": "Your own relay",
+  "TCP port": "Port TCP",
+  "UDP port": "Port UDP",
+  "Where other devices connect to this computer. Empty: {port}. Needs a restart": "Tu inne urządzenia łączą się z tym komputerem. Puste: {port}. Wymaga ponownego uruchomienia",
+  "For finding devices, beside the standard one. Empty: {port}. Needs a restart": "Do znajdowania urządzeń, obok standardowego. Puste: {port}. Wymaga ponownego uruchomienia",
+  "Everything through one port": "Wszystko przez jeden port",
+  "Screens, sound, files, mouse and keyboard all use the TCP port, for networks that open only one. Turn it on on the computer the others connect to. A little slower. Needs a restart": "Ekrany, dźwięk, pliki, mysz i klawiatura używają portu TCP, dla sieci, które otwierają tylko jeden. Włącz na komputerze, z którym łączą się pozostałe. Trochę wolniej. Wymaga ponownego uruchomienia",
+  "Use 80, 443 or a number from 1024 to 65535": "Użyj 80, 443 lub liczby od 1024 do 65535",
+  "TwinDesk uses port {port} for something else. Use another one": "TwinDesk używa portu {port} do czegoś innego. Użyj innego",
 });

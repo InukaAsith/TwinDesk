@@ -10,6 +10,7 @@ const dgram = require('dgram');
 const os = require('os');
 const { EventEmitter } = require('events');
 const P = require('../shared/protocol.js');
+const Ports = require('../shared/ports.js');
 const { rankOf, onPortsUpdated } = require('../shared/lantype.js');
 
 const MAX_ADDRS_PER_PEER = 16;
@@ -80,6 +81,7 @@ class Discovery extends EventEmitter {
 
   start() {
     this._bind();
+    this.standard = Ports.standard((buf, rinfo, via) => this._onMessage(buf, rinfo, via)); // another UDP port chosen: the standard one too
     // One timer for all three (one wakeup every BEACON_MS): the beacon, the stale ones gone, and
     // every PROBE_MS a probe. Beacons stay at BEACON_MS: other computers drop us after DEVICE_STALE_MS.
     let n = 0;
@@ -93,6 +95,8 @@ class Discovery extends EventEmitter {
   }
 
   stop() {
+    if (this.standard) this.standard.close();
+    this.standard = null;
     for (const t of this.timers) clearInterval(t);
     clearTimeout(this.bindTimer);
     if (this._unsubPorts) { this._unsubPorts(); this._unsubPorts = null; }
@@ -169,7 +173,7 @@ class Discovery extends EventEmitter {
       this.bindTimer = setTimeout(() => this._bind(), RETRY_BIND_MS);
     });
     this.sock = sock;
-    sock.bind(P.DISCOVERY_PORT, () => {
+    sock.bind(Ports.udp(), () => {
       sock.setBroadcast(true);
       this._setStatus(true, '');
       this._beacon();
@@ -201,9 +205,9 @@ class Discovery extends EventEmitter {
     for (const target of this._targets()) this._send(msg, target);
   }
 
-  _send(msg, address, port = P.DISCOVERY_PORT) {
+  _send(msg, address, port, via) {
     if (!this.sock) return;
-    this.sock.send(Buffer.from(JSON.stringify(msg)), port, address, (err) => {
+    const sent = (err) => {
       if (!err) {
         if (!this.status.localNetwork && address !== '255.255.255.255') {
           this.status.localNetwork = true;
@@ -222,10 +226,12 @@ class Discovery extends EventEmitter {
         this.status.localNetwork = false;
         this.emit('change');
       }
-    });
+    };
+    const b = Buffer.from(JSON.stringify(msg));
+    for (const p of port ? [port] : Ports.udpAll()) (via || this.sock).send(b, p, address, sent);
   }
 
-  _onMessage(buf, rinfo) {
+  _onMessage(buf, rinfo, via) { // via: the socket it came to, when not ours (Ports.standard)
     let m;
     try {
       m = JSON.parse(buf.toString('utf8'));
@@ -233,7 +239,7 @@ class Discovery extends EventEmitter {
       return;
     }
     if (!m || m.v !== P.PROTOCOL_VERSION || typeof m.id !== 'string' || m.id === this.self.id) return;
-    if (m.t === P.T.PROBE) return this._send(this._beaconMsg(), rinfo.address, rinfo.port);
+    if (m.t === P.T.PROBE) return this._send(this._beaconMsg(), rinfo.address, rinfo.port, via);
     if (m.t !== P.T.BEACON && m.t !== P.T.INVITE) return;
     const port = Number.isInteger(m.port) && m.port > 0 && m.port < 65536 ? m.port : P.PORT;
     // Older beacons came only from Macs.

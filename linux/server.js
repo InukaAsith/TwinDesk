@@ -26,7 +26,8 @@ const ICE_OFFERS = new Set([P.T.RTC_OFFER, P.T.RTC2_OFFER, P.T.AUDIO_OFFER]);
 const isLoopback = (a) => a === '127.0.0.1' || a === '::1';
 
 // Dev only: listen elsewhere (a second copy on the same computer).
-const LISTEN_PORT = Number(process.env.MACSHARE_DEV_PORT) || P.PORT;
+const Ports = require('../shared/ports.js'); // where it listens: General › Advanced, read at the start
+const OnePort = require('../shared/oneport.js'); // everything through that port, when it's turned on
 
 class Server extends EventEmitter {
   constructor({ key, cert }) {
@@ -39,11 +40,12 @@ class Server extends EventEmitter {
     this.https = https.createServer(this.tls);
     this.https.requestTimeout = 0; // not Node's 5-min cap on a whole request: fast files' PUTs (a phone's, a guest's) outlast it
     this.wss = new WebSocketServer({ server: this.https, maxPayload: P.MAX_PAYLOAD });
+    OnePort.attach(this);
     this.wss.on('connection', (ws, req) => this._onConnection(ws, req));
     this.wss.on('error', () => {}); // ws repeats the server's errors here; listenError below reports them
     this.https.on('error', (err) => this.emit('listenError', err)); // e.g. EADDRINUSE: another copy listens
-    this.port = LISTEN_PORT;
-    this.https.listen(LISTEN_PORT, '0.0.0.0', () => this.emit('listening'));
+    this.port = Ports.tcp();
+    this.https.listen(this.port, '0.0.0.0', () => this.emit('listening'));
     this.tick = null; // the liveness timer: only while there are sockets (_arm), none on an idle tray
     this.unquiet = Quiet.onChange(() => { if (this.tick) this._liveness(); }); // a hold reaches the other end at once
   }
@@ -236,6 +238,7 @@ class Server extends EventEmitter {
     if (!ctx || ctx.ws.readyState !== ctx.ws.OPEN) return;
     // A phone on the USB cable: its WebRTC goes through the relay too (wired.js).
     if (ctx.ice && ICE_OFFERS.has(msg.t)) msg = { ...msg, ice: ctx.ice };
+    msg = OnePort.offer(this, ctx, msg);
     // Cursor › Mouse and keyboard over Bluetooth: the pointer and keys on that socket (shared/bleinput.js; null: off).
     const ws = this.bleInput ? this.bleInput.route(ctx.ws, ctx.alt, msg) : ctx.ws;
     Quiet.sent(ws, msg);
@@ -315,7 +318,7 @@ class Server extends EventEmitter {
     this.current = ctx;
     // The input lane (shared/inputlane.js): when its hello asked, over the network only.
     const il = ctx.ilWanted && ctx.transport === 'ip' && this.ilOffer ? this.ilOffer(ctx) : null;
-    this.send(ctx, { ...welcome, resume: ctx.resumeKey, ...(ctx.fx ? { fx: ctx.fx } : {}), ...(ctx.fx2 ? { fx2: { port: ctx.fx2 } } : {}), ...(this.fxPlainOffer ? this.fxPlainOffer(ctx) : {}), ...(il ? { il } : {}) });
+    this.send(ctx, { ...welcome, resume: ctx.resumeKey, ...OnePort.welcome(this), ...(ctx.fx ? { fx: ctx.fx } : {}), ...(ctx.fx2 ? { fx2: { port: ctx.fx2 } } : {}), ...(this.fxPlainOffer ? this.fxPlainOffer(ctx) : {}), ...(il ? { il } : {}) });
     this.emit('client', ctx);
   }
 

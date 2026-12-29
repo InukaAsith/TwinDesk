@@ -4796,4 +4796,12 @@
   "Works without a microphone: answer here and talk on the phone": "Works without a microphone: answer here and talk on the phone",
   "You": "You",
   "Your own relay": "Your own relay",
+  "TCP port": "Port TCP",
+  "UDP port": "Port UDP",
+  "Where other devices connect to this computer. Empty: {port}. Needs a restart": "Tempat perangkat lain terhubung ke komputer ini. Kosong: {port}. Perlu mulai ulang",
+  "For finding devices, beside the standard one. Empty: {port}. Needs a restart": "Untuk menemukan perangkat, selain port standar. Kosong: {port}. Perlu mulai ulang",
+  "Everything through one port": "Semua lewat satu port",
+  "Screens, sound, files, mouse and keyboard all use the TCP port, for networks that open only one. Turn it on on the computer the others connect to. A little slower. Needs a restart": "Layar, suara, file, mouse, dan keyboard semuanya memakai port TCP, untuk jaringan yang hanya membuka satu. Aktifkan di komputer tempat yang lain terhubung. Sedikit lebih lambat. Perlu mulai ulang",
+  "Use 80, 443 or a number from 1024 to 65535": "Gunakan 80, 443, atau angka dari 1024 sampai 65535",
+  "TwinDesk uses port {port} for something else. Use another one": "TwinDesk memakai port {port} untuk hal lain. Gunakan yang lain",
 });

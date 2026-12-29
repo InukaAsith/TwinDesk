@@ -4798,4 +4798,12 @@
   "Works without a microphone: answer here and talk on the phone": "Works without a microphone: answer here and talk on the phone",
   "You": "You",
   "Your own relay": "Your own relay",
+  "TCP port": "Порт TCP",
+  "UDP port": "Порт UDP",
+  "Where other devices connect to this computer. Empty: {port}. Needs a restart": "Сюда другие устройства подключаются к этому компьютеру. Пусто: {port}. Нужен перезапуск",
+  "For finding devices, beside the standard one. Empty: {port}. Needs a restart": "Для поиска устройств, вдобавок к стандартному. Пусто: {port}. Нужен перезапуск",
+  "Everything through one port": "Всё через один порт",
+  "Screens, sound, files, mouse and keyboard all use the TCP port, for networks that open only one. Turn it on on the computer the others connect to. A little slower. Needs a restart": "Экраны, звук, файлы, мышь и клавиатура идут через порт TCP, для сетей, где открыт только один. Включите на компьютере, к которому подключаются остальные. Немного медленнее. Нужен перезапуск",
+  "Use 80, 443 or a number from 1024 to 65535": "Укажите 80, 443 или число от 1024 до 65535",
+  "TwinDesk uses port {port} for something else. Use another one": "TwinDesk использует порт {port} для другого. Укажите другой",
 });
