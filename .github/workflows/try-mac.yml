@@ -17,8 +17,8 @@ jobs:
         run: |
           cd mac-helper; S=Sources/macshare-helper
           t() { n=$1; shift; f=""; for x in "$@"; do f="$f $S/$x.swift"; done; swiftc -O -swift-version 5 -parse-as-library -o /tmp/$n $f test/$n.swift > /tmp/$n.log 2>&1 && /tmp/$n >> /tmp/$n.log 2>&1 && echo "RESULT swift $n ok" || { echo "RESULT swift $n FAILED"; tail -15 /tmp/$n.log; }; }
-          t wheel-capture WheelCapture; t portal-edge PortalEdge; t portal-deadline PortalDeadline; t emergency-input-gate EmergencyInputGate
-          t emergency-shortcut EmergencyShortcut; t crossing-modifier CrossingModifier; t input-source-shortcut InputSourceShortcut; t key-flags KeyCodes; t mission-control-key KeyCodes
+          t wheel-capture WheelCapture; t portal-edge PortalEdge Screens; t portal-deadline PortalDeadline; t emergency-input-gate EmergencyInputGate
+          t emergency-shortcut EmergencyShortcut KeyCodes; t crossing-modifier CrossingModifier; t input-source-shortcut InputSourceShortcut Inject; t key-flags KeyCodes; t mission-control-key KeyCodes
           swiftc -O -swift-version 5 -o /tmp/sm $S/SyntheticMods.swift test/synthetic-mods.swift && /tmp/sm && echo "RESULT swift synthetic-mods ok" || echo "RESULT swift synthetic-mods FAILED"
       - name: The helper before and after, round trips
         run: |
