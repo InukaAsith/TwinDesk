@@ -16,7 +16,7 @@ const { normalizeFolder } = require('../shared/received.js');
 // The keys that can be held to move a window to the other computer (the helper grabs with them).
 const MOVE_KEYS = ['ControlRight', 'ControlLeft', 'ShiftRight', 'ShiftLeft', 'AltRight', 'AltLeft', 'MetaRight', 'MetaLeft'];
 
-const TABS = ['phone', 'overview', 'connection', 'mirror', 'papps', 'calls', 'messages', 'media', 'pfiles', 'mac-pc', 'pc-mac', 'cursor', 'keyboard', 'activity', 'clipboard', 'notifications', 'files', 'mount', 'terminal', 'audio', 'camera', 'remote', 'deck', 'apps', 'rezume', 'multi', 'debug', 'web', 'airplay', 'iossign', 'general', 'about'];
+const TABS = ['home', 'explore', 'drop', 'biounlock', 'fullkvm', 'meshmgr', 'phone', 'overview', 'connection', 'mirror', 'papps', 'calls', 'messages', 'media', 'pfiles', 'mac-pc', 'pc-mac', 'cursor', 'keyboard', 'activity', 'clipboard', 'notifications', 'files', 'mount', 'terminal', 'audio', 'camera', 'remote', 'deck', 'apps', 'rezume', 'multi', 'debug', 'web', 'airplay', 'iossign', 'general', 'about'];
 
 const PLUGIN_TAB = /^p-[a-z0-9-]{1,62}$/; // a plugin's page (shared/ui-plugins.js)
 const OLD_TABS = { display: 'mac-pc', receive: 'mac-pc', share: 'pc-mac' }; // older names
@@ -193,6 +193,7 @@ function normalize(s) {
     files: {
       dropToMac: bool(files.dropToMac, false),
       shelf: bool(files.shelf, false), // File Shelf: shake a dragged file to open it (shared/shelf-watch.js)
+      flickOpen: bool(files.flickOpen, false), // flicked files go into the folder or app that's open (shared/flick-land.js)
       clipReceived: bool(files.clipReceived, false), // Put received files on the clipboard (filerecv.js)
       outboxHours: [0, 1, 24, 168].includes(files.outboxHours) ? files.outboxHours : 24, // Keep files to send (shared/outbox.js), 0 = off
       shareOn: bool(files.shareOn, false), // set only by a successful share setup (smb.js)
@@ -201,6 +202,10 @@ function normalize(s) {
       mountFrom: Array.isArray(files.mountFrom) ? files.mountFrom.filter((x) => typeof x === 'string').slice(0, 32) : 'all', // Multi-device: whose shared folders connect here (shared/smb-mesh.js)
       acceptFromMac: bool(files.acceptFromMac, false), // files dragged from the Mac across the edge
       edgeDrag: bool(files.edgeDrag, false), // drag files/folders across the screen edge, both ways (drag.policy)
+      flickThrow: bool(files.flickThrow, false), // files thrown at the border of a device the mouse isn't shared with go to it (shared/flick.js)
+      flick: files.flick === 'none' ? 'none' : 'glow', // the animation where files leave or come in over an edge (shared/flick.js)
+      dragShow: bool(files.dragShow, true), // files carried over an edge, not flicked, are seen there too
+      dragStyle: files.dragStyle === 'glow' ? 'glow' : 'edge', // how: at the edge alone, or as a flick
       // Copy and paste files with two global shortcuts (fclip.js)
       shortcuts: bool(files.shortcuts, false),
       copyKeys: accel(files.copyKeys, 'Control+Alt+C'),
@@ -217,6 +222,7 @@ function normalize(s) {
       muted: Array.isArray(nf.muted) ? nf.muted.filter((x) => typeof x === 'string').map((x) => x.slice(0, 300)).slice(0, 500) : [],
       ...require('../shared/notifrules.js').saved(nf), // style, otpCopy, quiet, phoneApps: how a phone's show here
     },
+    ancs: require('../shared/ancsmanager.js').clean(s.ancs), // iPhone notifications/calls/now-playing/battery over Bluetooth; each off by default
     pcScreen: { // Display › PC → Mac; Off/Mirror/Extend itself is never saved
       monitor: typeof pcs.monitor === 'string' ? pcs.monitor : '', // Electron display id for Mirror ('' = main)
       mbps: [10, 20, 30, 50, 80].includes(pcs.mbps) ? pcs.mbps : 30, // same presets as the Mac
@@ -255,6 +261,8 @@ function normalize(s) {
       enterAll: bool(ph.enterAll, false), // Enter sends in every app, through the phone's Accessibility (#359)
       uhid: bool(ph.uhid, false), // Type as a hardware keyboard (shared/uhidkbd.js)
       arrowSwipe: bool(ph.arrowSwipe, false),
+      adbHold: bool(ph.adbHold, true), // Keep ADB connected; off: only while something uses it (shared/adbrest.js)
+      hopWake: bool(ph.hopWake, true), // the cursor gets to the phone: its screen on, and its PIN pad when locked (shared/phonewake.js)
       hover: bool(ph.hover, true), // the mouse hovers over the phone (#330); off: only presses and drags reach it
       // Mirroring over wireless debugging: past adbd straight over the Wi-Fi (scrcpy.js), and the
       // encoder's low-latency profile.
@@ -264,7 +272,7 @@ function normalize(s) {
     },
     // Bluetooth for devices not on this network (blepipe.js, netlink.js): with phones (ble), with computers (blePc);
     // bleWifiOff: none at all while the session is on the same Wi-Fi (blepolicy.js wifiQuiet)
-    net: { ble: bool(nt.ble, true), blePc: bool(nt.blePc, false), bleWifiOff: bool(nt.bleWifiOff, true), autoPhone: bool(nt.autoPhone, false), hotspots: hotspots(nt.hotspots), keepWifi: bool(nt.keepWifi, true), tailscale: bool(nt.tailscale, true), bleInput: bool(nt.bleInput, false), fallback: bool(nt.fallback, false), keepDevice: bool(nt.keepDevice, false), iface: typeof nt.iface === 'string' ? nt.iface.replace(/[^\w.:@-]/g, '').slice(0, 32) : '', relay: require('../shared/relay.js').clean(nt.relay) }, // relay: your own (shared/relay.js), none by default // tailscale: shared/tailnet.js; bleInput: shared/bleinput.js
+    net: { ble: bool(nt.ble, true), blePc: bool(nt.blePc, false), bleWifiOff: bool(nt.bleWifiOff, true), bleSteady: bool(nt.bleSteady, false), autoPhone: bool(nt.autoPhone, false), hotspots: hotspots(nt.hotspots), keepWifi: bool(nt.keepWifi, true), tailscale: bool(nt.tailscale, true), bleInput: bool(nt.bleInput, false), fallback: bool(nt.fallback, false), keepDevice: bool(nt.keepDevice, false), iface: typeof nt.iface === 'string' ? nt.iface.replace(/[^\w.:@-]/g, '').slice(0, 32) : '', relay: require('../shared/relay.js').clean(nt.relay) }, // relay: your own (shared/relay.js), none by default // tailscale: shared/tailnet.js; bleInput: shared/bleinput.js
     mount: { on: bool(mt.on, false) }, // the phone as a drive (phonedrive.js), only when Mount is clicked
     drive: { on: bool(dr.on, false), folder: typeof dr.folder === 'string' ? dr.folder.slice(0, 1024) : '', ...require('../shared/drive-folders.js').clean(dr) }, // File Sharing › TwinDesk Shared folders (shared/drive-host.js); '' = ~/TwinDesk Drive; devices and the shared folders (shared/drive-folders.js)
     // Calls, Messages, Photos and Files from a phone (shared/phonehub.js), each off until switched on.
@@ -274,7 +282,7 @@ function normalize(s) {
       calls: bool(hub.calls, false), messages: bool(hub.messages, false), media: bool(hub.media, false), files: bool(hub.files, false),
       callAudio: bool(hub.callAudio, true), btDevices: btDevices(hub.btDevices),
       callVia: ['auto', 'bt', 'link'].includes(hub.callVia) ? hub.callVia : 'auto', // the calls' sound: Bluetooth, TwinDesk's connection, or whichever there is (shared/phonehub.js)
-      callPause: bool(hub.callPause, false), // pause what plays here during a call (shared/callpause.js)
+      callRing: bool(hub.callRing, true), callPause: bool(hub.callPause, false), // pause what plays here during a call (shared/callpause.js)
       // Shared folders (shared/foldershare.js), both ways, off until switched on.
       shareMount: bool(hub.shareMount, false), shareServe: bool(hub.shareServe, false), shareFolder: typeof hub.shareFolder === 'string' ? hub.shareFolder.slice(0, 1000) : '',
       tether: bool(hub.tether, false), // Internet over USB (shared/tether.js)
@@ -287,7 +295,7 @@ function normalize(s) {
     setup: { skipped: Array.isArray(setup.skipped) ? setup.skipped.filter((x) => typeof x === 'string').slice(0, 10) : [], done: bool(setup.done, Array.isArray(setup.skipped) && setup.skipped.length > 0) },
     // overview: what Overview shows (General › Overview); chats: Messages' chat apps; language: the UI's ('' = the system's).
     ui: { tab: OLD_TABS[ui.tab] || (TABS.includes(ui.tab) || PLUGIN_TAB.test(ui.tab) ? ui.tab : 'overview'), overview: overviewParts(ui.overview), chats: bool(ui.chats, false), language: savedLanguage(ui.language),
-      style: Look.style(ui.style), theme: Look.theme(ui.theme), accent: Look.accent(ui.accent), themeAccent: Look.themeAccent(ui.themeAccent), backdrop: Look.backdrop(ui.backdrop) }, // General › Appearance (shared/look.js)
+      style: Look.style(ui.style), theme: Look.theme(ui.theme), accent: Look.accent(ui.accent), themeAccent: Look.themeAccent(ui.themeAccent), backdrop: Look.backdrop(ui.backdrop), tray: Look.tray(ui.tray) }, // General › Appearance (shared/look.js)
     windows: s.windows && typeof s.windows === 'object' ? s.windows : {},
     modules: require('../shared/modules.js').normalize(s.modules), // General › Modules
     deckOff: s.deckOff === true, // the Deck page's switch

@@ -37,6 +37,7 @@ UI.tab({
       nameEl,
       verEl,
       el('div', { class: 'about-tag', text: t('All your computers and phones as one desk') }),
+      el('div', { class: 'about-tag', text: t('by inukaasith') }),
     ]);
 
     // Updates: new releases of TwinDesk on GitHub.

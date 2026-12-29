@@ -11,6 +11,7 @@
 //       found: [{label, click}], byAddress(), lookAgain(), again?: {label, click},
 //       disconnect?: {label, click}, update?: {label, click}, windowsBack?: {label, click}, fileShelf?(), open(), quit(),
 //       rezume?: [{label, click}] (Continue …, Send … to: shared/rezume.js),
+//       device?: {kind, items}, ancs?, extra? (shared/traydevice.js: a phone, TV or iPhone has only what works with it),
 //       off?: [module ids] (General › Modules, shared/modules.js: their items aren't there)}
 'use strict';
 
@@ -32,10 +33,16 @@ function connectTo(m, t) {
 // The menus by kind, the same in the tray and the Mac's own menu bar (appMenu).
 // short: the Mac's menu bar, where the names sit side by side ("Mouse & Keyboard").
 const on = (m, id) => !(m.off || []).includes(id); // General › Modules
+const kindOf = (m) => (m.device && m.device.kind) || 'computer';
 function kinds(m, t, short = false) {
-  const cursor = on(m, 'cursor');
-  const keyboard = on(m, 'keyboard');
-  const clipSound = [...(on(m, 'clipboard') ? [check(t('Share Clipboard'), m.clipboard)] : []), ...(on(m, 'audio') ? [check(t('Send Sound'), m.sound)] : [])];
+  const kind = kindOf(m);
+  const pc = kind === 'computer';
+  const cursor = on(m, 'cursor') && kind !== 'ios'; // iOS takes no mouse or keyboard from an app
+  const keyboard = on(m, 'keyboard') && kind !== 'ios';
+  // Only a computer shows its screen by Receive Screen (after the line).
+  const line = m.screen.findIndex((x) => x.sep);
+  const screen = m.device && !pc && line >= 0 ? m.screen.slice(0, line) : m.screen;
+  const clipSound = [...(on(m, 'clipboard') && kind !== 'tv' ? [check(t('Share Clipboard'), m.clipboard)] : []), ...(on(m, 'audio') ? [check(t('Send Sound'), m.sound)] : [])];
   return [
     ...(cursor || keyboard ? [{
       label: t(short ? 'Mouse & Keyboard' : 'Mouse and Keyboard'),
@@ -45,34 +52,46 @@ function kinds(m, t, short = false) {
           ...(m.lock ? [check(m.lock.label, m.lock)] : []),
           ...(keyboard ? [sep] : []),
           check(m.drive.label, m.drive),
-          ...(m.driven ? [check(m.driven.label, m.driven)] : []),
+          ...(m.driven && (pc || !m.device) ? [check(m.driven.label, m.driven)] : []),
           sep,
           check(t('Show a Popup When Switching'), m.popup),
         ] : []),
       ],
     }] : []),
-    ...(on(m, 'share') || on(m, 'receive') ? [{ label: t('Screen'), submenu: m.screen.map((x) => (x.sep ? sep : check(x.label, x))) }] : []),
+    ...(on(m, 'share') || on(m, 'receive') ? [{ label: t('Screen'), submenu: screen.map((x) => (x.sep ? sep : check(x.label, x))) }] : []),
     ...(clipSound.length ? [{ label: t(short ? 'Clipboard & Sound' : 'Clipboard and Sound'), submenu: clipSound }] : []),
-    ...(on(m, 'files') ? [{ label: t('Files'), submenu: [check(t('Drag Files Across the Screen Edge'), m.drag), check(m.shortcuts.label, m.shortcuts)] }] : []),
+    ...(on(m, 'files') && (pc || kind === 'android') ? [{ label: t('Files'), submenu: [check(t('Drag Files Across the Screen Edge'), m.drag), check(m.shortcuts.label, m.shortcuts)] }] : []),
     { label: t('Connection'), submenu: [...(m.disconnect ? [m.disconnect, sep] : []), connectTo(m, t)] },
   ];
 }
 
+// A device's own pages and actions, without those of modules that are off.
+const items = (m, list) => (list || []).filter((x) => !x.module || on(m, x.module)).map(({ module, ...x }) => x);
+
 function template(m) {
   const t = m.t || ((text) => text); // platforms opt in without changing their existing menus
   const status = { label: m.status, enabled: false };
-  const shelf = m.fileShelf && on(m, 'files') ? [{ label: t('File Shelf'), click: m.fileShelf }] : [];
-  if (!m.connected) {
-    return [status, ...(m.again ? [m.again] : []), connectTo(m, t), sep, ...shelf, { label: t('Open TwinDesk…'), click: m.open }, { label: t('Quit TwinDesk'), click: m.quit }];
+  const shelf = m.fileShelf && on(m, 'files') && on(m, 'fileshelf') ? [{ label: t('File Shelf'), click: m.fileShelf }] : [];
+  const extra = m.extra || [];
+  if (!m.connected && m.ancs) { // only an iPhone's Bluetooth
+    return [{ label: m.ancs.status, enabled: false }, ...items(m, m.ancs.items), sep, { label: t('Connection'), submenu: [...m.ancs.connection, sep, ...(m.again ? [m.again] : []), connectTo(m, t)] }, ...extra, sep,
+      ...(m.update ? [m.update] : []), ...shelf, { label: t('Open TwinDesk…'), click: m.open }, { label: t('Quit TwinDesk'), click: m.quit }];
   }
+  if (!m.connected) {
+    return [status, ...(m.again ? [m.again] : []), ...extra, connectTo(m, t), sep, ...shelf, { label: t('Open TwinDesk…'), click: m.open }, { label: t('Quit TwinDesk'), click: m.quit }];
+  }
+  const own = items(m, m.device && m.device.items);
   return [
     status,
     ...(m.home ? [{ label: t('Bring Mouse and Keyboard Back'), click: m.home }] : []),
     ...(m.windowsBack ? [m.windowsBack] : []), // windows moved to the other computer (Apps › Move windows)
     ...(m.rezume && m.rezume.length && on(m, 'rezume') ? [...m.rezume, sep] : []),
-    ...(on(m, 'cursor') ? [check(t('Cursor Sharing'), m.shared)] : []),
+    ...(on(m, 'cursor') && kindOf(m) !== 'ios' ? [check(t('Cursor Sharing'), m.shared)] : []),
+    ...(own.length ? [sep, ...own] : []),
     sep,
     ...kinds(m, t),
+    ...(m.ancs ? [{ label: m.ancs.status, submenu: [...items(m, m.ancs.items), sep, ...m.ancs.connection] }] : []), // beside another device
+    ...extra,
     sep,
     ...(m.update ? [m.update] : []),
     ...shelf,

@@ -21,11 +21,16 @@ function parse(buf) {
   const uint = (at, n) => { let v = 0; for (let i = 0; i < n; i++) v = v * 256 + buf[at + i]; return v; };
   const offset = (i) => uint(table + i * offSize, offSize);
   let depth = 0;
+  // An object read once is the same object wherever it's referenced again: without this, a small
+  // plist whose arrays each reference the next one twice expands exponentially (2^28 leaves from
+  // 155 bytes) and a sender on the network can hang the receiver with one request body.
+  const seen = new Map();
 
   function obj(i) {
-    if (i >= count) throw new Error('bad plist ref');
+    if (!(i >= 0 && i < count)) throw new Error('bad plist ref');
+    if (seen.has(i)) return seen.get(i);
     if (++depth > 64) throw new Error('plist too deep');
-    try { return read(offset(i)); } finally { depth--; }
+    try { const v = read(offset(i)); seen.set(i, v); return v; } finally { depth--; }
   }
   // A length: in the marker's low nibble, or an int object after it when that's 0xF.
   function len(at) {

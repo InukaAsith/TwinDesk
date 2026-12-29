@@ -130,7 +130,7 @@ api.on((m) => {
     case T.AUDIO_ANSWER: onAnswer(m); break;
     case T.AUDIO_ICE: onIce(m); break;
     case T.AUDIO_STOP: closeRecv(); break;
-    case 'start-send': startSend(m.session, m.label, m.ice); break;
+    case 'start-send': startSend(m.session, m.label, m.ice); outs.watch(); break;
     case 'stop-send': stopSend(); break;
     case 'stop-all': closeRecv(); stopSend(); break;
     case 'volume': outs.volume(m.volume); break;

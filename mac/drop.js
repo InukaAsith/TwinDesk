@@ -27,6 +27,7 @@ const Received = require('../shared/received.js');
 const { Partials, big, whyFailed } = require('../shared/partials.js');
 const { Transfers } = require('../shared/transfers.js');
 const { RecvBatches } = require('../shared/recv-batches.js');
+const { FlickLand, isFlick, refused } = require('../shared/flick-land.js');
 const { DragIn } = require('./dragin');
 
 const DESKTOP = path.join(os.homedir(), 'Desktop');
@@ -53,11 +54,8 @@ const INCOMING = path.join(os.tmpdir(), 'macshare-incoming');
 function cleanName(name) {
   let n = path.basename(String(name || '')).replace(/[\u0000-\u001f/:\\]/g, '_').trim();
   if (!n || n === '.' || n === '..') n = 'file';
-  if (n.length > 200) {
-    const ext = path.extname(n).slice(0, 20);
-    n = n.slice(0, 200 - ext.length) + ext;
-  }
-  return n;
+  if (/^(con|prn|aux|nul|com\d|lpt\d)(\..*)?$/i.test(n)) n = '_' + n;
+  return Received.capName(n) || 'file';
 }
 
 // "name.ext", "name 2.ext", "name 3.ext"…
@@ -101,6 +99,17 @@ class Drop extends EventEmitter {
     // Send files batches that didn't finish (paused, cut off): their folders, so the rest (file.offer
     // cont: the first batch's id, shared/outbox.js) goes into them, not into "Photos 2" (shared/partials.js).
     this.rb = new RecvBatches(this);
+    const front = async () => (await this.helper.request('fileSource')).front || '';
+    this.land = new FlickLand({ // flicked files into what's open (shared/flick-land.js)
+      on: () => this.cfg.flickOpen === true,
+      front: async () => {
+        const f = await front();
+        if (f === 'com.apple.finder') return { dir: (await require('./fclip.js').finderFolder()).replace(/\/$/, '') };
+        return f && !f.startsWith('org.macshare.') ? { app: f } : null;
+      },
+      into: async (paths, to) => { if (await front() === to) await require('../shared/pastefiles.js').pasteInto(this.helper, paths); }, // another one is in front by now: they stay where they were saved
+      show: null,
+    });
     try { if (!Drop.cleaned) Received.sweepLater('', this.cfg.folder || require('electron').app.getPath('downloads'), this.partials); } catch (_) { /* tests: no app */ }
     Drop.cleaned = true;
     if (server.fx) server.fx.pressure((id) => this.pressure(id)); // fast files wait for our disk
@@ -262,9 +271,12 @@ class Drop extends EventEmitter {
     const size = Number(m.size);
     const count = Number(m.count);
     if (this.rb.refused.has(m.batch)) return refuse('cancelled'); // cancelled here: the rest of it too
+    if (refused(m)) return refuse('not_allowed'); // Flick is off in General › Modules
     if (typeof m.batch !== 'string' || !m.batch || !Number.isInteger(count) || count < 1) return refuse('bad_message');
     if (!Number.isFinite(size) || size < 0 || size > P.FILE_MAX_BYTES) return refuse('too_big');
     let b = this.batches.get(m.batch);
+    const land = !b && this._accepts() ? this.land.wait(m, this.expected) : null;
+    if (land) { const p = this.rb.from(); return void land.then(() => { if (this.rb.from() === p) this._offerBatch(m, refuse, ctx, ws); }); }
     if (!b) {
       const pasted = this.expected.get(m.batch);
       if ((m.drop === 'paste' || m.drop === 'rezume') && !pasted) return refuse('not_allowed'); // we never asked for it
@@ -275,7 +287,7 @@ class Drop extends EventEmitter {
       const was = m.drop === 'send' && typeof m.cont === 'string' ? this.rb.kept(m.cont) : null; // the rest of an earlier one
       // A phone's batch for another device of the mesh (shared/files-relay.js): into a folder of its own, passed on.
       const relay = m.drop === 'send' && !was && typeof m.to === 'string' && m.to && this.relayDir ? this.relayDir(m.to.slice(0, 64), m.batch) : '';
-      b = { kind: m.drop, to: relay ? m.to.slice(0, 64) : '', dir: relay || (was ? was.dir : (pasted && pasted.dir) || this.cfg.folder || DOWNLOADS), app: !!(pasted && pasted.app), on: (pasted && pasted.on) || null, count, done: 0, ok: 0, tops: was ? was.tops : new Map(), placed: was ? was.placed : [],
+      b = { kind: m.drop, to: relay ? m.to.slice(0, 64) : '', dir: relay || (was ? was.dir : (pasted && pasted.dir) || this.cfg.folder || DOWNLOADS), app: !!(pasted && pasted.app), flick: isFlick(m.batch), on: (pasted && pasted.on) || null, count, done: 0, ok: 0, tops: was ? was.tops : new Map(), placed: was ? was.placed : [],
         bytes: Number(m.bytes) > 0 ? Number(m.bytes) : 0, doneBytes: 0, at: Date.now(), cont: was ? m.cont : '', root: m.drop === 'send' && typeof m.cont === 'string' && m.cont ? m.cont.slice(0, 128) : m.batch, ctl: m.q === 1,
         askedGrant: !this._accepts() && asked ? this.asked.open : null }; // bytes: the batch's total, when the sender says
       this.batches.set(m.batch, b);
@@ -384,11 +396,12 @@ class Drop extends EventEmitter {
     if (this.rb.quiet(b)) return this._changed();
     if (b.kind === 'backup') { this._changed(); if (b.on) return b.on({ batch, ok: b.ok === b.count, placed: b.placed }); return this.emit('backup', { batch, ok: b.ok === b.count, placed: b.placed }); } // quiet: Photo backup files it
     const name = b.placed.length === 1 ? path.basename(b.placed[0]) : `${b.placed.length} items`;
-    this._remember({ name, size: 0, path: b.placed[0] || null, ok: b.ok > 0, ...(b.ok === b.count ? {} : { error: `${b.count - b.ok} of ${b.count} failed` }) });
+    this._remember({ name, size: 0, path: b.placed[0] || null, all: b.placed, ok: b.ok > 0, ...(b.ok === b.count ? {} : { error: `${b.count - b.ok} of ${b.count} failed` }) });
     if (b.ok && !b.app && !b.to && (this.cfg.reveal || b.kind === 'paste')) shell.showItemInFolder(b.placed[0]);
     // Files › Put received files on the clipboard: Send files and shares, ready for ⌘V.
     if (b.ok && !b.to && b.kind === 'send' && this.cfg.clipReceived) require('../shared/pastefiles.js').toClipboard(b.placed).catch(() => {});
-    this.emit('batch', { kind: b.kind, files: b.ok, count: b.count, ok: b.ok === b.count, placed: b.placed, to: b.to });
+    if (b.flick) this.land.landed(batch, b.placed);
+    this.emit('batch', { flick: b.flick, kind: b.kind, files: b.ok, count: b.count, ok: b.ok === b.count, placed: b.placed, to: b.to });
   }
 
   // A file of a native drag (dragin.js): streamed into the drag's temp tree.
@@ -610,9 +623,10 @@ class Drop extends EventEmitter {
     if (this._changeTimer.unref) this._changeTimer.unref();
   }
 
-  _remember(r) {
+  _remember({ all, ...r }) {
     const from = this.server.current && this.server.current.deviceId; // the device it came from
     this.recent.unshift({ ...r, at: Date.now(), ...(from ? { from } : {}) });
+    require('../shared/received.js').keepAll(this.recent[0], all); // Files › Recent: a batch dragged out whole
     this.recent.length = Math.min(this.recent.length, MAX_RECENT);
     if (this.onRecent) this.onRecent(); // an open tray (shared/phonetray.js)
     this._changed();
@@ -632,7 +646,7 @@ class Drop extends EventEmitter {
   // Files on their way: a batch (Send files, a paste) as one entry, {count, done, bytes, got, at}; the
   // others one by one (the first few: a drag of 10,000 files isn't 10,000 lines).
   get view() {
-    const batches = new Map([...this.batches].filter(([, b]) => b.kind !== 'backup').map(([id, b]) => [id, { kind: b.kind, count: b.count, done: b.done, bytes: b.bytes, got: b.doneBytes, at: b.at }]));
+    const batches = new Map([...this.batches].filter(([, b]) => b.kind !== 'backup').map(([id, b]) => [id, { flick: b.flick, kind: b.kind, count: b.count, done: b.done, bytes: b.bytes, got: b.doneBytes, at: b.at }]));
     const receiving = [];
     let more = 0;
     for (const t of this.active.values()) {

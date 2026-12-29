@@ -125,6 +125,8 @@ UI.tab({
     // Network fallback (shared/netlink.js, off by default; one-to-one): a Wi-Fi link when the network drops.
     const fallbackSw = UI.switch((v) => api.setNet({ fallback: v }), { label: t('Network fallback') });
     const fallbackRow = UI.row(t('Network fallback'), '', [fallbackSw]);
+    const stableSw = UI.switch((v) => api.setNet({ bleSteady: v }), { label: t('Bluetooth stability over battery') });
+    const stableRow = UI.row(t('Bluetooth stability over battery'), t('An iPhone’s lost Bluetooth link is looked for every few seconds, here and on the iPhone. Uses more of its battery.'), [stableSw]);
     const bleWifiSw = UI.switch((v) => api.setNet({ bleWifiOff: v }), { label: t('Turn off Bluetooth on Wi-Fi connections') });
     const bleWifiRow = UI.row(t('Turn off Bluetooth on Wi-Fi connections'), '', [bleWifiSw]);
     // Hosting Wi-Fi Direct beside this computer's own Wi-Fi network (wifi.js: a second interface, set up as root once).
@@ -145,6 +147,7 @@ UI.tab({
     const styleRow = UI.styleRow((v) => api.setLook({ style: v })); // Glass or Simple (shared/ui-glass.css)
     const themeRow = UI.themeRow((v) => api.setLook({ theme: v }));
     const accentRow = UI.accentRow((v) => api.setLook(v));
+    const trayRow = UI.trayRow((v) => api.setLook({ tray: v }));
     // Its sections listed on the left, the one that is open beside them; Permissions first.
     // Advanced: how input travels (shared/inputlane.js). UDP (tdv2, the default): moves on their own
     // lane beside the session. TCP (tdv1): everything on the session. Read at startup, so Restart shows.
@@ -193,6 +196,7 @@ UI.tab({
         styleRow,
         themeRow,
         accentRow,
+        trayRow,
         UI.arrangeRow ? UI.arrangeRow() : null,
         UI.row(t('Show a popup when switching'), t('When the mouse and keyboard move between devices'), [hudSw]),
         ...(notices ? notices.rows : []), // New badges, Update reminders (shared/ui-new.js)
@@ -206,7 +210,7 @@ UI.tab({
         UI.row(t('Tour of TwinDesk'), t('How to install TwinDesk on your other device, connect it, and what each page does.'), [UI.button(t('Show the tour'), () => window.Tour && Tour.start(), 'small')]),
         UI.row(t('What’s new'), t('What came in this version.'), [UI.button(t('Show'), () => window.Tour && Tour.news(), 'small')]),
       ]),
-      UI.card(t('Network and Bluetooth'), [ifaceRow, bleRow, blePcRow, bleWifiRow, fallbackRow, wakeRow, keepRow]),
+      UI.card(t('Network and Bluetooth'), [ifaceRow, bleRow, blePcRow, bleWifiRow, stableRow, fallbackRow, wakeRow, keepRow, ...(UI.bluetoothGuideRow ? [UI.bluetoothGuideRow()] : [])]),
       UI.card(t('Tailscale'), [tailRow, tailHere, tailHow]),
       relayCard ? relayCard.el : null, // your own relay (shared/ui-relay.js)
       UI.card(t('This computer'), [deviceRow, sessRow, inRow, helperRow, kwin]),
@@ -236,6 +240,7 @@ UI.tab({
       styleRow.render(s.look);
       themeRow.render(s.look && s.look.theme);
       accentRow.render(s.look);
+      trayRow.render(s.look && s.look.tray);
       sections.spy();
       media.update(s);
       wallSw.set(!s.phone || !s.phone.settings || s.phone.settings.wallpaper !== false);
@@ -313,6 +318,8 @@ UI.tab({
         : radio || t('A phone nearby connects through Bluetooth; files and screens switch to Wi-Fi for a moment'));
       blePcSw.set(n.blePc === true);
       bleWifiSw.set(n.bleWifiOff !== false);
+      stableSw.set(n.bleSteady === true);
+      stableRow.hidden = n.ble === false;
       fallbackRow.hidden = typeof location !== 'undefined' && /\/mesh\//.test(location.pathname); // one-to-one for now
       fallbackSw.set(n.fallback === true);
       fallbackRow.setHint(n.fallback === true ? t('When the Wi-Fi drops, the phone makes a Wi-Fi Direct link and this computer joins it, so screens, sound and files go on. Back on the usual Wi-Fi when the phone sees it again')

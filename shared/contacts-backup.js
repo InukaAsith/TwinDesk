@@ -20,6 +20,7 @@ const fs = require('fs');
 const path = require('path');
 const vcard = require('./vcard.js');
 const atomic = require('./atomicfile.js');
+const { capName } = require('./received.js');
 
 const T = 'contacts.dump';
 const ANSWER_MS = 60000;
@@ -28,9 +29,11 @@ const MAX_CONTACTS = 100000;
 const FEWER = 0.8; // under this much of the last backup, the older copy is kept
 
 const str = (v, n) => (typeof v === 'string' ? v.slice(0, n) : '');
+// Capped in bytes as well as characters: 80 wide characters are 240 bytes, and with
+// " contacts.vcf" and the part file's suffix beside it the name was too long to open at all.
 const safeName = (v) => {
-  const n = str(v, 80).replace(/[\u0000-\u001f<>:"/\\|?*]/g, ' ').replace(/\s+/g, ' ').replace(/[. ]+$/, '').trim();
-  return !n || /^\.+$/.test(n) ? 'Phone' : n;
+  const n = [...str(v, 400)].slice(0, 80).join('').replace(/[\u0000-\u001f<>:"/\\|?*]/g, ' ').replace(/\s+/g, ' ').replace(/[. ]+$/, '').trim();
+  return !n || /^\.+$/.test(n) ? 'Phone' : capName(n, 180) || 'Phone';
 };
 const WHY = {
   off: 'Allow it on the phone first: TwinDesk › General › Connections › Contacts backup',
@@ -79,14 +82,17 @@ class ContactsBackup extends EventEmitter {
     return c;
   }
 
-  // Where this phone's backup goes. Two phones of the same name: the second gets a number.
+  // Where this phone's backup goes. Two phones of the same name: the second gets a number. Names that
+  // differ only in case, or in how an accent is written, are one file name on Windows and a Mac, so
+  // they are the same name here too: otherwise the second phone's backup writes over the first one's.
   _file(c) {
     const dir = c.folder && path.isAbsolute(c.folder) ? c.folder : path.join(this.opts.documents, 'TwinDesk');
-    const taken = new Set(Object.values(this.data.phones).filter((x) => x && x !== c && x.last && x.last.file).map((x) => x.last.file));
-    if (c.last && c.last.file && path.dirname(c.last.file) === dir) return c.last.file;
+    const same = (f) => f.normalize('NFC').toLowerCase();
+    const taken = new Set(Object.values(this.data.phones).filter((x) => x && x !== c && x.last && x.last.file).map((x) => same(x.last.file)));
+    if (c.last && c.last.file && path.dirname(c.last.file) === dir && !taken.has(same(c.last.file))) return c.last.file;
     for (let i = 1; ; i++) {
       const f = path.join(dir, `${safeName(c.name)} contacts${i > 1 ? ` ${i}` : ''}.vcf`);
-      if (!taken.has(f)) return f;
+      if (!taken.has(same(f))) return f;
     }
   }
 

@@ -69,7 +69,7 @@ const wanted = keys();
 assert.ok(wanted.length > 500, 'the app wraps its text in tr()');
 for (const k of wanted) assert.ok(!/\$\{|\$[A-Za-z]/.test(k), `no Kotlin template left in a key: ${k}`);
 
-const LANGS = { 'zh-CN': 'zh-rCN', 'zh-TW': 'b+zh+Hant', ru: 'ru', tr: 'tr', 'pt-BR': 'pt-rBR', de: 'de', es: 'es', he: 'iw', pl: 'pl', pa: 'pa', it: 'it', uk: 'uk', si: 'si', id: 'id', fr: 'fr' };
+const LANGS = { 'zh-CN': 'zh-rCN', 'zh-TW': 'b+zh+Hant', ru: 'ru', tr: 'tr', 'pt-BR': 'pt-rBR', de: 'de', es: 'es', he: 'iw', pl: 'pl', pa: 'pa', it: 'it', uk: 'uk', si: 'si', id: 'id', fr: 'fr', ar: 'ar', fa: 'fa' };
 const placeholders = (s) => (s.match(/\{\w+\}/g) || []).sort();
 const resNames = [...fs.readFileSync(path.join(APP, 'res/values/strings.xml'), 'utf8').matchAll(/<string name="([^"]+)"/g)].map((m) => m[1]);
 for (const [lang, res] of Object.entries(LANGS)) {
@@ -91,12 +91,16 @@ for (const [lang, res] of Object.entries(LANGS)) {
 
 // The language picker and the fallbacks (I18n.kt): English keys, the phone's language first.
 const i18n = fs.readFileSync(path.join(KT, 'I18n.kt'), 'utf8');
-for (const [code, name] of [['zh-CN', '简体中文'], ['zh-TW', '繁體中文'], ['ru', 'Русский'], ['tr', 'Türkçe'], ['pt-BR', 'Português (Brasil)'], ['de', 'Deutsch'], ['es', 'Español'], ['he', 'עברית'], ['pl', 'Polski'], ['pa', 'ਪੰਜਾਬੀ'], ['it', 'Italiano'], ['uk', 'Українська'], ['si', 'සිංහල'], ['id', 'Bahasa Indonesia'], ['fr', 'Français']]) {
+for (const [code, name] of [['zh-CN', '简体中文'], ['zh-TW', '繁體中文'], ['ru', 'Русский'], ['tr', 'Türkçe'], ['pt-BR', 'Português (Brasil)'], ['de', 'Deutsch'], ['es', 'Español'], ['he', 'עברית'], ['pl', 'Polski'], ['pa', 'ਪੰਜਾਬੀ'], ['it', 'Italiano'], ['uk', 'Українська'], ['si', 'සිංහල'], ['id', 'Bahasa Indonesia'], ['fr', 'Français'], ['ar', 'العربية'], ['fa', 'فارسی']]) {
   assert.ok(i18n.includes(`"${code}" to "${name}"`), `General offers ${name}`);
 }
 assert.ok(/system\.language == "pt" -> "pt-BR"/.test(i18n), 'a Portuguese phone starts in Brazilian Portuguese');
 assert.ok(/system\.language == "ru" -> "ru"/.test(i18n) && /system\.language == "tr" -> "tr"/.test(i18n), 'Russian and Turkish phones start in their language');
 assert.ok(/system\.language == "he" \|\| system\.language == "iw" -> "he"/.test(i18n), 'a Hebrew phone starts in Hebrew');
+assert.ok(/system\.language == "ar" -> "ar"/.test(i18n), 'an Arabic phone starts in Arabic');
+assert.ok(/system\.language == "fa" -> "fa"/.test(i18n), 'a Persian phone starts in Persian');
+assert.ok(i18n.includes('get() = lang == "he" || lang == "ar" || lang == "fa"'), 'Hebrew, Arabic and Persian read from the right');
+for (const f of ['remote.js', 'viewer.js']) assert.ok(fs.readFileSync(path.join(WEB, f), 'utf8').includes("lang === 'he' || lang === 'ar' || lang === 'fa' ? 'rtl' : 'ltr'"), `${f} too`);
 assert.ok(/system\.language == "pl" -> "pl"/.test(i18n), 'a Polish phone starts in Polish');
 // Pakistani Punjabi reads Shahmukhi, not the catalog's Gurmukhi: only Gurmukhi locales start in Punjabi.
 assert.ok(/system\.language == "pa" && \(system\.script == "Guru" \|\| system\.script\.isEmpty\(\) && system\.country != "PK"\) -> "pa"/.test(i18n), 'only Gurmukhi or scriptless non-Pakistani Punjabi starts in Punjabi');

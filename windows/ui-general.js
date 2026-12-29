@@ -66,6 +66,31 @@ UI.tab({
     const bleRow = UI.row(t('Bluetooth with phones'), '', [bleSw]);
     const blePcSw = UI.switch((v) => api.setNet({ blePc: v }), { label: t('Bluetooth with computers') });
     const blePcRow = UI.row(t('Bluetooth with computers'), '', [blePcSw]);
+    // How an iPhone or iPad links over Bluetooth (windows/main.js, ble.host): Automatic hosts here and
+    // falls back to the phone advertising; This computer hosts never gives up; The phone hosts forces it.
+    const bleRoleSel = UI.select([
+      { value: 'auto', label: t('Automatic') },
+      { value: 'pc', label: t('This computer hosts') },
+      { value: 'phone', label: t('The phone hosts') },
+    ], (v) => api.setNet({ bleRole: v }));
+    const bleRoleRow = UI.row(t('iPhone Bluetooth link'), t('How an iPhone or iPad stays connected over Bluetooth. Automatic lets this computer host when it can and the phone otherwise; choose This computer hosts if your iPhone keeps disconnecting.'), [bleRoleSel.el]);
+    // Per-device override for the iPhone connected now: Default follows the setting above, or force one
+    // way for this iPhone only (windows/main.js bleRoleFor, net.bleRoleBy[deviceId]). Shown only for an iPhone.
+    let bleRoleByMap = {}; // last map from state, so a change merges instead of replacing it
+    let bleRoleCurId = '';
+    const bleRoleDevSel = UI.select([
+      { value: 'auto', label: t('Default (use the setting above)') },
+      { value: 'pc', label: t('This computer hosts') },
+      { value: 'phone', label: t('The phone hosts') },
+    ], (v) => {
+      if (!bleRoleCurId) return;
+      const by = { ...bleRoleByMap };
+      if (v === 'pc' || v === 'phone') by[bleRoleCurId] = v; else delete by[bleRoleCurId];
+      bleRoleByMap = by;
+      api.setNet({ bleRoleBy: by });
+    });
+    const bleRoleDevRow = UI.row(t('This iPhone’s Bluetooth link'), '', [bleRoleDevSel.el]);
+    bleRoleDevRow.hidden = true;
     // Bluetooth off altogether while the session is on the same Wi-Fi (blepolicy.js wifiQuiet).
     // Tailscale (#161, shared/tailnet.js): reaching a paired device away from its network.
     const relayCard = UI.relayCard ? UI.relayCard() : null; // General › Your own relay
@@ -77,6 +102,8 @@ UI.tab({
     const fallbackSw = UI.switch((v) => api.setNet({ fallback: v }), { label: t('Network fallback') });
     const fallbackRow = UI.row(t('Network fallback'), '', [fallbackSw]);
     const bleWifiSw = UI.switch((v) => api.setNet({ bleWifiOff: v }), { label: t('Turn off Bluetooth on Wi-Fi connections') });
+    const steadySw = UI.switch((v) => api.setNet({ bleSteady: v }), { label: t('Bluetooth stability over battery') });
+    const steadyRow = UI.row(t('Bluetooth stability over battery'), t('An iPhone’s lost Bluetooth link is looked for every few seconds, here and on the iPhone. Uses more of its battery.'), [steadySw]);
     const bleWifiRow = UI.row(t('Turn off Bluetooth on Wi-Fi connections'), '', [bleWifiSw]);
     // What Windows has to allow, in one place (each is also asked for where a feature needs it).
     const btPill = el('span', { class: 'pill' });
@@ -94,6 +121,7 @@ UI.tab({
     const styleRow = UI.styleRow((v) => api.setLook({ style: v })); // Glass or Simple (shared/ui-glass.css)
     const themeRow = UI.themeRow((v) => api.setLook({ theme: v }));
     const accentRow = UI.accentRow((v) => api.setLook(v));
+    const trayRow = UI.trayRow((v) => api.setLook({ tray: v }));
     // Its sections listed on the left, the one that is open beside them; Permissions first.
     // Advanced: how input travels (shared/inputlane.js). UDP (tdv2, the default): moves on their own
     // lane beside the session. TCP (tdv1): everything on the session. Read at startup, so Restart shows.
@@ -149,6 +177,7 @@ UI.tab({
         styleRow,
         themeRow,
         accentRow,
+        trayRow,
         UI.arrangeRow ? UI.arrangeRow() : null,
         UI.row(t('Show a popup when switching'), t('When the mouse and keyboard move between devices'), [hudSw]),
         ...(notices ? notices.rows : []), // New badges, Update reminders (shared/ui-new.js)
@@ -162,14 +191,14 @@ UI.tab({
         UI.row(t('Tour of TwinDesk'), t('How to install TwinDesk on your other device, connect it, and what each page does.'), [UI.button(t('Show the tour'), () => window.Tour && Tour.start(), 'small')]),
         UI.row(t('What’s new'), t('What came in this version.'), [UI.button(t('Show'), () => window.Tour && Tour.news(), 'small')]),
       ]),
-      UI.card(t('Network and Bluetooth'), [bleRow, blePcRow, bleWifiRow, fallbackRow, wakeRow]),
+      UI.card(t('Network and Bluetooth'), [bleRow, blePcRow, bleWifiRow, steadyRow, fallbackRow, wakeRow, ...(UI.bluetoothGuideRow ? [UI.bluetoothGuideRow()] : [])]),
       UI.card(t('Right-click menu'), [menuAll, ...menuRows]),
       UI.card(t('Tailscale'), [tailRow, tailHere, tailHow]),
       relayCard ? relayCard.el : null, // your own relay (shared/ui-relay.js)
       UI.card(t('This computer'), [deviceRow, helperRow, vddRow]),
       UI.card(t('Connections'), [pingRow, apiRow, notifyRow]),
       ...(modules.card ? [modules.card] : []),
-      UI.card(t('Advanced'), [protoRow, ...(api.setEncoder ? [encRow] : []), ...engines.rows]),
+      UI.card(t('Advanced'), [bleRoleRow, bleRoleDevRow, protoRow, ...(api.setEncoder ? [encRow] : []), ...engines.rows]),
       debugCard,
       ...(UI.pluginGeneral ? UI.pluginGeneral() : []),
     ], { tabs: true });
@@ -198,6 +227,7 @@ UI.tab({
       styleRow.render(s.look);
       themeRow.render(s.look && s.look.theme);
       accentRow.render(s.look);
+      trayRow.render(s.look && s.look.tray);
       sections.spy();
       media.update(s);
       wallSw.set(!s.phone || !s.phone.settings || s.phone.settings.wallpaper !== false);
@@ -261,7 +291,22 @@ UI.tab({
       bleRow.setHint(n.ble === false ? t('Only phones on this network or a USB cable connect')
         : radio || t('A phone nearby connects through Bluetooth; files and screens switch to Wi-Fi Direct for a moment'));
       blePcSw.set(n.blePc === true);
+      bleRoleSel.set(n.bleRole || 'auto');
+      bleRoleRow.setHint(n.bleRole === 'pc' ? t('This computer keeps hosting over Bluetooth; it won’t fall back to the phone, so the iPhone stays on one steady link')
+        : n.bleRole === 'phone' ? t('The phone advertises and this computer connects to it; use this only if this computer’s Bluetooth can’t host')
+        : t('Automatic: this computer hosts when its Bluetooth can, and the phone hosts otherwise'));
+      // The override for the iPhone connected now (only then): its own choice, or Default.
+      bleRoleByMap = (n.bleRoleBy && typeof n.bleRoleBy === 'object') ? n.bleRoleBy : {};
+      const iph = s.peer && s.peer.os === 'ios' && s.peer.id ? s.peer : null;
+      bleRoleCurId = iph ? iph.id : '';
+      bleRoleDevRow.hidden = !iph;
+      if (iph) {
+        bleRoleDevSel.set(bleRoleByMap[iph.id] === 'pc' || bleRoleByMap[iph.id] === 'phone' ? bleRoleByMap[iph.id] : 'auto');
+        bleRoleDevRow.setHint(t('For {name} only. Default follows the setting above', { name: iph.name || t('this iPhone') }));
+      }
       bleWifiSw.set(n.bleWifiOff !== false);
+      steadySw.set(n.bleSteady === true);
+      steadyRow.hidden = n.ble === false;
       fallbackRow.hidden = typeof location !== 'undefined' && /\/mesh\//.test(location.pathname); // one-to-one for now
       fallbackSw.set(n.fallback === true);
       fallbackRow.setHint(n.fallback === true ? t('When the Wi-Fi drops, the phone makes a Wi-Fi Direct link and this computer joins it, so screens, sound and files go on. Back on the usual Wi-Fi when the phone sees it again')

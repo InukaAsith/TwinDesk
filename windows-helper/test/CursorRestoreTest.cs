@@ -15,7 +15,10 @@ namespace MacShare
         internal static int Reloads, Replacements;
         internal static bool FailReplace;
         internal static string AnimationPath = System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), @"Cursors\aero_busy.ani");
-        static string CursorPath(uint id) { return id == 32514 ? AnimationPath : "test.cur"; }
+        internal static string ArrowPath = "test.cur";
+        static string CursorPath(uint id) { return id == 32514 ? AnimationPath : id == 32512 ? ArrowPath : "test.cur"; }
+        internal static int PickedSize = 32;
+        static int UserSize() { return PickedSize; }
         static IntPtr LoadCursor(IntPtr instance, IntPtr id)
         {
             IntPtr cursor; return TestSystem.TryGetValue((uint)id.ToInt64(), out cursor) ? cursor : IntPtr.Zero;
@@ -175,6 +178,18 @@ class CursorRestoreTest
             // An orphaned blank with nothing saved: the default roles reload, the user's files over them.
             HideCursor.TestSystem[32512] = ReplaceWithBlank(HideCursor.TestSystem[32512]); HideCursor.Recover();
             Check(HideCursor.Reloads == reloads + 1 && Pixels(HideCursor.TestSystem[32512]) == color, "agent recovery reloads defaults, then the user's scheme");
+            // … and at the user's size: Windows' own arrow file has its 128 px image first.
+            HideCursor.ArrowPath = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), @"Cursors\aero_arrow.cur");
+            foreach (int size in new[] { 32, 64 })
+            {
+                HideCursor.PickedSize = size;
+                HideCursor.TestSystem[32512] = ReplaceWithBlank(HideCursor.TestSystem[32512]); HideCursor.Recover();
+                CursorImages.Shape arrow;
+                Check(CursorImages.Read(HideCursor.TestSystem[32512], out arrow) && arrow.Width == size && arrow.Height == size && !arrow.Blank, "agent recovery at the user's size: " + arrow.Width + " for " + size);
+                HideCursor.Hide(); HideCursor.Show();
+                Check(CursorImages.Read(HideCursor.TestSystem[32512], out arrow) && arrow.Width == size, "the next crossing keeps it: " + arrow.Width + " for " + size);
+            }
+            HideCursor.ArrowPath = "test.cur";
             HideCursor.AsSystem = false;
             Console.WriteLine("Cursor restore: up to 256px, alpha pixels, hotspots, animation frames, padded masks, user changes and failed restore retries passed. No system cursors were modified.");
         }

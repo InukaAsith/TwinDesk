@@ -30,6 +30,7 @@ class TwinService : Service() {
         // Closed (Exit, or for a banking app) and Android started the service again by itself:
         // no "Ready to connect", it stops at once. Opening TwinDesk (Core.wake) clears this.
         if (closed(core)) { stopForeground(STOP_FOREGROUND_REMOVE); stopSelf() }
+        if (!closed(core)) core.notifs.requestRebindSoon()
         core.widgets.changed() // back after Android ended the process: the home screen has a picture of before
     }
 
@@ -100,6 +101,7 @@ class NotifListener : NotificationListenerService() {
     override fun onListenerConnected() {
         running = this
         runCatching { Core.get(this).nowPlaying.retry() }
+        runCatching { Core.get(this).info.sendInfo(false) } // nothing when it said so already
         runCatching { Core.get(this).changed() }
     }
 }
@@ -125,6 +127,8 @@ class ActionReceiver : BroadcastReceiver() {
             FILES_CANCEL -> core.files.cancel(arg) // a transfer's notification: Cancel
             FILES_PAUSE -> core.files.pause(arg) // … Pause (Send files): the rest waits on the Files page
             LOCK_PC -> core.dev.ask("lock")
+            PLUGIN_ALLOW -> core.pluginPages.answer(arg, true) // a plugin's question (PluginPages.kt)
+            PLUGIN_DENY -> core.pluginPages.answer(arg, false)
             PAIR_CODE -> {
                 val code = android.app.RemoteInput.getResultsFromIntent(intent)?.getCharSequence("code")?.toString() ?: ""
                 core.adb.sendPairCode(code)
@@ -148,6 +152,8 @@ class ActionReceiver : BroadcastReceiver() {
         const val PC_MEDIA = "com.twindesk.android.PC_MEDIA"
         const val RING_PC = "com.twindesk.android.RING_PC"
         const val LOCK_PC = "com.twindesk.android.LOCK_PC"
+        const val PLUGIN_ALLOW = "com.twindesk.android.PLUGIN_ALLOW"
+        const val PLUGIN_DENY = "com.twindesk.android.PLUGIN_DENY"
         const val FILES_CANCEL = "com.twindesk.android.FILES_CANCEL"
         const val FILES_PAUSE = "com.twindesk.android.FILES_PAUSE"
     }
@@ -214,6 +220,15 @@ class ClipTile : TileService() {
             @Suppress("DEPRECATION")
             startActivityAndCollapse(i)
         }
+    }
+}
+
+// Quick Settings: straight to Files, to send or flick one.
+class FilesTile : TileService() {
+    override fun onClick() {
+        val i = Intent(this, MainActivity::class.java).putExtra("tab", "Files").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        if (android.os.Build.VERSION.SDK_INT >= 34) startActivityAndCollapse(android.app.PendingIntent.getActivity(this, 3, i, android.app.PendingIntent.FLAG_IMMUTABLE or android.app.PendingIntent.FLAG_UPDATE_CURRENT))
+        else @Suppress("DEPRECATION") startActivityAndCollapse(i)
     }
 }
 

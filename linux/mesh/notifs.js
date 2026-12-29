@@ -70,7 +70,7 @@ class Notifs extends EventEmitter {
 
     const bus = this.bus;
     bus.on(T.NOTIF, (m, from) => this._show(m, from));
-    bus.on('notif.gone', (m, from) => { const h = (this.history || []).find((x) => x.id === m.id); if (h && h.from === from) this.gone(m.id); }); // gone from the phone (shared/notifacts.js)
+    bus.on('notif.gone', (m, from) => this.gone(m.id, from)); // gone from that device only (shared/notifacts.js)
     bus.on(T.NOTIF_POLICY, (m, from) => {
       const e = this.mesh.get(from);
       if (e) e.notifPool = m.accept === true;
@@ -336,6 +336,33 @@ class Notifs extends EventEmitter {
     n.show();
     this.shown++;
     this.onChange();
+  }
+
+  // An iPhone's own notification or incoming call over Bluetooth with no app on the phone (ANCS →
+  // shared/ancsmanager.js). Kept in the history and raised like a received one, but gated by General ›
+  // iPhone over Bluetooth upstream, not the peer policy. A muted app is still skipped.
+  showPhone(m, fromName) {
+    const app = str(m.app, 200);
+    if (app && this.cfg.muted.includes(app)) return null;
+    const origin = str(fromName, 100) || 'iPhone';
+    const item = this.remember(m, { from: origin, origin, on: origin, direct: false });
+    const appName = str(m.appName, 100);
+    const body = [[appName, origin].filter(Boolean).join(' · '), str(m.subtitle, 200), str(m.body)].filter(Boolean).join('\n');
+    const sys = require('../../shared/linuxnotify.js').show({ title: item.title, body, icon: this.iconsIn ? this.iconsIn.for(m) : undefined, actions: [], onClose: () => this.live.delete(sys) });
+    if (sys) { sys.tdId = item.id; this.live.add(sys); this.shown++; }
+    else if (this.Notification.isSupported()) {
+      const n = new this.Notification({ title: item.title, icon: this.iconsIn ? this.iconsIn.for(m) : undefined, body });
+      n.tdId = item.id;
+      this.live.add(n);
+      const drop = () => this.live.delete(n);
+      n.on('close', drop);
+      const timer = setTimeout(drop, 60000);
+      if (timer && timer.unref) timer.unref();
+      n.show();
+      this.shown++;
+    }
+    this.onChange();
+    return item;
   }
 
   shutdown() {

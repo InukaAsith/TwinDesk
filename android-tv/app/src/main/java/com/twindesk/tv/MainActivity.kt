@@ -49,9 +49,9 @@ class MainActivity : Activity() {
 
     private val tabs = listOf("overview" to "Overview", "connection" to "Connection", "screen" to "Screen", "sound" to "Sound", "files" to "Files",
         "controls" to "Controls", "general" to "General", "input" to "Input test", "about" to "About")
-    private val icons = mapOf("overview" to R.drawable.ic_overview, "connection" to R.drawable.ic_connection, "screen" to R.drawable.ic_screen, "sound" to R.drawable.ic_sound,
-        "files" to R.drawable.ic_files, "controls" to R.drawable.ic_general, "general" to R.drawable.ic_general,
-        "input" to R.drawable.ic_connection, "about" to R.drawable.ic_about)
+    private val icons = mapOf("overview" to R.drawable.glass_overview, "connection" to R.drawable.glass_link, "screen" to R.drawable.glass_display, "sound" to R.drawable.glass_audio,
+        "files" to R.drawable.glass_files, "controls" to R.drawable.glass_gamepad, "general" to R.drawable.glass_general,
+        "input" to R.drawable.glass_cursor, "about" to R.drawable.glass_about) // coloured, as in the other apps
     private lateinit var dot: View
     private lateinit var linkLine: TextView
 
@@ -82,9 +82,8 @@ class MainActivity : Activity() {
             // OK on a tab goes into its page; a tap (a phone's trackpad, touch mode) opens it.
             val b = button(label, "tab:$id") { if (tab != id) { tab = id; render() } else firstInBody()?.requestFocus() }
             b.gravity = Gravity.CENTER_VERTICAL or Gravity.START
-            b.setCompoundDrawablesRelativeWithIntrinsicBounds(icons.getValue(id), 0, 0, 0)
+            b.setCompoundDrawablesRelative(getDrawable(icons.getValue(id))?.apply { setBounds(0, 0, (28 * d).toInt(), (28 * d).toInt()) }, null, null, null)
             b.compoundDrawablePadding = (16 * d).toInt()
-            b.compoundDrawableTintList = resources.getColorStateList(R.color.button_text, theme)
             b.setOnFocusChangeListener { _, has -> if (has && !rebuildingPage && tab != id) { tab = id; render() } }
             rail[id] = b
             side.addView(b, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { setMargins(0, (4 * d).toInt(), 0, (4 * d).toInt()) })
@@ -534,6 +533,8 @@ class MainActivity : Activity() {
         r.addView(ImageView(this).apply { setImageResource(R.drawable.twindesk_logo) }, LinearLayout.LayoutParams((88 * dp).toInt(), (88 * dp).toInt()))
         val words = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding((20 * dp).toInt(), 0, 0, 0) }
         words.addView(TextView(this).apply { text = appName; textSize = 26f; setTextColor(0xFFFFFFFF.toInt()); typeface = Typeface.DEFAULT_BOLD })
+        words.addView(TextView(this).apply { text = "All your computers and phones as one desk"; textSize = 16f; setTextColor(0xFFFFFFFF.toInt()) })
+        words.addView(TextView(this).apply { text = "by inukaasith"; textSize = 15f; setTextColor(0xFF6FA8FF.toInt()) })
         words.addView(TextView(this).apply { text = "Version $version"; textSize = 16f; setTextColor(0xFFB0B0B8.toInt()) })
         r.addView(words)
         body.addView(r)

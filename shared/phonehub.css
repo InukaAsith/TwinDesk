@@ -116,17 +116,28 @@
 #pages:has(> #page-messages:not([hidden])), #pages:has(> #page-calls:not([hidden])) { max-width: none; }
 /* Messages: the conversation fills what's left of the window below the notes, its compose row always in view. */
 #pages:has(> #page-messages:not([hidden])) { min-height: 100%; box-sizing: border-box; display: flex; flex-direction: column; }
-#page-messages:not([hidden]), #page-messages .page-body { flex: 1; display: flex; flex-direction: column; min-height: 0; }
-#page-messages .hub-msgs { flex: 1 0 360px; height: auto; min-height: 360px; }
-#page-calls .calls-main { display: grid; grid-template-columns: minmax(280px, 340px) minmax(0, 1fr); gap: 0 18px; align-items: start; }
-#page-calls .calls-main[hidden] { display: none; }
-#page-calls .calls-main > :first-child { grid-column: 1 / -1; }
-#page-calls .calls-main > .cl-dialer[hidden] + .cl-lists { grid-column: 1 / -1; }
-#page-calls .cl-lists { min-width: 0; }
-@media (max-width: 800px) { #page-calls .calls-main { grid-template-columns: minmax(0, 1fr); } }
+#page-messages:not([hidden]), :is(#page-messages, #page-ios-messages) .page-body { flex: 1; display: flex; flex-direction: column; min-height: 0; }
+:is(#page-messages, #page-ios-messages) .hub-msgs { flex: 1 0 360px; height: auto; min-height: 360px; }
+:is(#page-calls, #page-ios-calls) .calls-main { display: grid; grid-template-columns: minmax(0, 1fr) minmax(280px, 340px); gap: 0 18px; align-items: start; }
+:is(#page-calls, #page-ios-calls) .calls-main[hidden] { display: none; }
+:is(#page-calls, #page-ios-calls) .calls-main > :first-child { grid-column: 1 / -1; }
+:is(#page-calls, #page-ios-calls) .calls-main:has(> .cl-dialer[hidden]) > .cl-lists { grid-column: 1 / -1; }
+:is(#page-calls, #page-ios-calls) .cl-lists { min-width: 0; position: relative; }
+/* Recents | Contacts stand where the card's own title was; its Refresh or Clear stays at the right */
+.cl-lists .cl-tabs { position: absolute; top: 0; inset-inline-start: 0; z-index: 1; }
+.cl-lists:not(.one) .card-title > span:first-child { visibility: hidden; }
+.cl-lists .card-title { min-height: 38px; }
+.cl-pane[hidden] { display: none; }
+.cl-how { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; padding: 20px; }
+.cl-how[hidden] { display: none; }
+.cl-how .hub-empty { align-self: center; }
+.cl-step { display: flex; align-items: center; gap: 12px; }
+.cl-step b { flex: none; width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; background: var(--accent-soft); font-size: 12px; }
+.ancs-lists { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 0 18px; align-items: start; }
+@media (max-width: 800px) { :is(#page-calls, #page-ios-calls) .calls-main { grid-template-columns: minmax(0, 1fr); } }
 /* The dialer: the number large in the middle, its keys, one green button */
 .cl-dial { display: flex; flex-direction: column; align-items: stretch; gap: 14px; padding: 18px; }
-#page-calls .cl-dialer > .card-title:first-child, #page-calls .cl-lists > :first-child > .card-title:first-child { min-height: 30px; box-sizing: border-box; display: flex; align-items: center; }
+:is(#page-calls, #page-ios-calls) .cl-dialer > .card-title:first-child, :is(#page-calls, #page-ios-calls) .cl-lists > :first-child > .card-title:first-child { min-height: 30px; box-sizing: border-box; display: flex; align-items: center; }
 .cl-num { position: relative; }
 .cl-num .hub-number { width: 100%; box-sizing: border-box; height: 46px; padding: 0 44px; border-radius: 16px; border-color: transparent; background: rgba(127, 127, 127, 0.12); box-shadow: none; text-align: center; font-size: 21px; font-weight: 500; }
 .cl-num .hub-number::placeholder { font-size: 14px; font-weight: 400; letter-spacing: 0; }
@@ -144,7 +155,7 @@ html .cl-dial .btn.cl-call.cl-call:not(.link), html .cl-dial .btn.cl-call.cl-cal
 .cl-lists .hub-empty { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 28px 14px; }
 .cl-lists .hub-empty:empty { display: none; }
 .cl-lists .hub-empty .line-ic { width: 26px; height: 26px; opacity: 0.55; }
-#page-calls .hub-scroll { max-height: max(220px, calc(50vh - 130px)); }
+:is(#page-calls, #page-ios-calls) .hub-scroll { max-height: max(220px, calc(50vh - 130px)); }
 
 /* ---------- Photos ---------- */
 .hub-media[hidden] { display: none; }
@@ -176,7 +187,20 @@ html .cl-dial .btn.cl-call.cl-call:not(.link), html .cl-dial .btn.cl-call.cl-cal
 .hub-big { max-width: calc(100% - 120px); max-height: 100%; object-fit: contain; border-radius: 4px; transform-origin: center; transition: transform 0.08s linear; user-select: none; }
 .hub-big.zoomed { cursor: grab; transition: none; }
 .hub-big.zoomed:active { cursor: grabbing; }
-.hub-viewer-stage { overflow: hidden; }
+.hub-viewer-stage { overflow: hidden; position: relative; }
+.hub-big[hidden], .hub-play[hidden], .hub-play-label[hidden] { display: none; }
+video.hub-big { min-width: 0; min-height: 0; background: #000; }
+.hub-play {
+  position: absolute; left: 50%; top: 50%; translate: -50% -50%; width: 76px; height: 76px; padding: 0; border: 0; border-radius: 50%;
+  display: grid; place-items: center; cursor: pointer; color: #fff; background: rgba(0, 0, 0, 0.55); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px);
+}
+.hub-play:hover { background: rgba(0, 0, 0, 0.72); }
+.hub-play:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.hub-play svg { width: 38px; height: 38px; fill: currentColor; }
+.hub-play-label {
+  position: absolute; left: 50%; bottom: 22px; translate: -50% 0; max-width: 80%; padding: 6px 14px; border-radius: 16px; text-align: center;
+  color: #fff; background: rgba(0, 0, 0, 0.65); font-size: 13px; font-variant-numeric: tabular-nums; pointer-events: none;
+}
 /* The viewer's bar: icon buttons, their names as tooltips; .says shows the words too */
 .hub-viewer-bar .ibtn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-width: 36px; height: 34px; padding: 0 9px; }
 .hub-viewer-bar .ibtn svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; flex: none; }
@@ -305,6 +329,7 @@ body.callpop.missed .cp-sub { color: var(--bad); }
 .np-src[hidden] { display: none; }
 .np-btn.np-from { width: 26px; height: 24px; border-radius: 999px; opacity: 0.55; }
 .np-btn.np-from svg { width: 14px; height: 14px; }
+.np-btn.np-from:disabled, html:not(.skin) .np-btn.np-from:disabled { opacity: 0.25; cursor: default; }
 .np-btn.np-from.on { background: var(--card, var(--bg)); opacity: 1; }
 .np-out { width: 30px; height: 30px; flex: none; }
 .np-out svg { width: 16px; height: 16px; fill: none; stroke: var(--muted); }
@@ -417,7 +442,7 @@ body.notifpop.capsule { background: transparent; padding: 4px; }
 .msg-bar > .gear-btn { width: 34px; height: 34px; padding: 6px; margin-left: auto; }
 .msg-bar > .gear-btn svg { width: 22px; height: 22px; }
 /* Messages fills the window: the view holding the conversation is the page body's flexible part. */
-#page-messages .msg-main:not([hidden]) { flex: 1; display: flex; flex-direction: column; min-height: 0; }
+:is(#page-messages, #page-ios-messages) .msg-main:not([hidden]) { flex: 1; display: flex; flex-direction: column; min-height: 0; }
 /* The search box fits its column (the app's inputs have a 190px minimum). */
 .hub-side-head .hub-search { min-width: 0; width: auto; }
 /* Attach: a paperclip */
@@ -439,3 +464,5 @@ body.notifpop.capsule { background: transparent; padding: 4px; }
 @media (max-width: 760px) { .call-ask { flex-wrap: wrap; } .call-ask > .text { flex-basis: 60%; } .call-ask-do { margin-inline-start: auto; } }
 .page-head .gear-btn { width: 34px; height: 34px; padding: 6px; flex: none; }
 .page-head .gear-btn[hidden] { display: none; }
+
+.call-ask > .im-ic { flex: none; width: 48px; height: 48px; }

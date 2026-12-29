@@ -4,7 +4,7 @@
 //   connected  a computer or a phone is in session: its Home (what Overview was), its cards;
 //   away       nothing is, but one was: it leads Home (last seen…, Connect, Not now), with what waits for it;
 //   none       never connected, or let go: This phone, Nearby devices, Pair a computer, Explore, Get started.
-// Customize Home (the link under the cards, or a long press on one): drag a card by its handle, drag its
+// Customize Home (the link under the cards): drag a card by its handle, drag its
 // right edge to resize it (half or whole on a phone; whole columns on a tablet), × hides it; Add card brings
 // back a hidden one, any page as a shortcut, or a page's settings (Clipboard, Notifications…), whose
 // Edit settings picks which show and in what order. Each state keeps its own arrangement; until it's
@@ -290,9 +290,7 @@ fun CardDeck(core: Core, key: String, cards: List<DeckCard>, wide: Boolean, labe
                             shadowElevation = 28f * lift
                             shape = RoundedCornerShape(26.dp); clip = false
                         }
-                        .then(if (edit && over == s.id) Modifier.border(2.dp, pal.accent, RoundedCornerShape(26.dp)) else Modifier)
-                        // A long press anywhere on a card: Customize (as a right-click on the computers).
-                        .then(if (!edit) Modifier.pointerInputLongPress { edit = true } else Modifier),
+                        .then(if (edit && over == s.id) Modifier.border(2.dp, pal.accent, RoundedCornerShape(26.dp)) else Modifier),
                 ) {
                     androidx.compose.animation.AnimatedVisibility(edit,
                         enter = androidx.compose.animation.expandVertically() + androidx.compose.animation.fadeIn(),
@@ -451,7 +449,6 @@ private fun orderOf(settings: List<HomeSetting>, cfg: JSONObject): List<HomeSett
     return settings.sortedBy { s -> order.indexOf(s.id).let { if (it < 0) 1000 + settings.indexOf(s) else it } }
 }
 
-private fun Modifier.pointerInputLongPress(go: () -> Unit) = this.pointerInput("long") { detectTapGestures(onLongPress = { go() }) }
 private fun Modifier.pointerInputSwallow() = this.pointerInput("swallow") { detectTapGestures { } }
 private fun Modifier.pointerInputDrag(key: String, start: () -> Unit, move: (Offset) -> Unit, end: () -> Unit) = this.pointerInput(key) {
     detectDragGestures(onDragStart = { start() }, onDragEnd = end, onDragCancel = end) { ch, d -> ch.consume(); move(d) }

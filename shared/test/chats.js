@@ -102,4 +102,22 @@ again.stop();
   fs.rmSync(mdir, { recursive: true, force: true });
 }
 fs.rmSync(dir, { recursive: true, force: true });
+
+// The same words a second apart are two messages: two people in a group, then the history resent
+// with a third. A message replaces only one kept before its update, never another of the same update.
+{
+  const sdir = fs.mkdtempSync(path.join(os.tmpdir(), 'td-chats-same-'));
+  const son = {};
+  const slink = { on: (ev, fn) => (son[ev] = fn), send: () => {}, current: { deviceId: 'phone1' } };
+  const s = new Chats({ link: slink, dir: sdir, want: () => true });
+  son.welcome();
+  const group = (items) => ({ key: 'g1', app: 'com.whatsapp', appName: 'WhatsApp', name: 'Family', group: true, id: 'k1', reply: true, items });
+  son['chat.conv'](group([{ at: 10000, from: 'Mum', text: 'Yes' }, { at: 10500, from: 'Dad', text: 'Yes' }]));
+  son['chat.conv'](group([{ at: 10000, from: 'Mum', text: 'Yes' }, { at: 10500, from: 'Dad', text: 'Yes' }, { at: 11000, from: 'Mum', text: 'Yes' }]));
+  assert.deepStrictEqual(s.view()[0].items.map((x) => x.from), ['Mum', 'Dad', 'Mum'], 'same text from two people, and again, all kept');
+  son['chat.conv']({ key: 'a1', app: 'com.whatsapp', name: 'Ann', group: false, id: 'k2', reply: true, items: [{ at: 20000, from: 'Ann', text: 'ok' }, { at: 20800, from: 'Ann', text: 'ok' }] });
+  assert.strictEqual(s.view().find((x) => x.name === 'Ann').items.length, 2, 'one person saying it twice is two messages');
+  s.stop();
+  fs.rmSync(sdir, { recursive: true, force: true });
+}
 console.log('chats ok');

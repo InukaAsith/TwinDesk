@@ -5,7 +5,7 @@ never in place of it: a phone can be connected to a computer and to another phon
 
 ## What it does
 
-- **Files**, both ways, into Download/TwinDesk. Use Send files on the Android page, or share from any
+- **Files**, both ways, into Download/TwinDesk or the folder chosen in Flick's settings, and [Flick](flick.md) with its animation. Use Send files on the Android page, or share from any
   app to TwinDesk while no computer is connected.
 - **Clipboard** text, both ways.
 - **Notifications**, both ways. Sending this phone's own notifications needs notification access

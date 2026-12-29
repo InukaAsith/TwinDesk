@@ -18,8 +18,12 @@ const net = require('net');
 const dgram = require('dgram');
 const crypto = require('crypto');
 const { Worker, isMainThread, parentPort, workerData } = require('worker_threads');
+const Tailnet = require('./tailnet.js');
 
 const MAX_QUEUE = 64 * 1024; // bytes waiting to go to one client: ~30 ms at 16 Mbps
+const MAX_CONNS = 16; // simultaneous TURN TCP sockets
+const MAX_BUF = 1024 * 1024; // max buffered bytes per socket before closing
+const AUTH_TIMEOUT_MS = 15000; // close unauthenticated sockets that never complete Allocate
 
 const COOKIE = 0x2112a442;
 const M = {
@@ -103,11 +107,24 @@ class Turn {
   constructor({ port, host = '127.0.0.1', password }) {
     this.port = port;
     this.host = host;
+    this.isTailnet = host !== '127.0.0.1' && Tailnet.isTailnet(host);
+    this.maxQueue = this.isTailnet ? 256 * 1024 : MAX_QUEUE; // mobile/VPN RTT needs slightly more headroom than USB
     this.username = 'td';
-    this.password = password || crypto.randomBytes(12).toString('hex');
+    this.password = password || crypto.randomBytes(16).toString('hex');
     this.key = crypto.createHash('md5').update(`${this.username}:${REALM}:${this.password}`).digest();
     this.nonce = crypto.randomBytes(8).toString('hex');
     this.conns = new Set();
+  }
+
+  // Both peers allocate their relay on this.host, so relayed media only ever targets this.host.
+  _allowedPeer(ip) {
+    return !!ip && ip === this.host;
+  }
+
+  _allowedClient(ip) {
+    if (!ip) return false;
+    if (this.isTailnet) return ip === this.host || Tailnet.isTailnet(ip);
+    return ip === '127.0.0.1';
   }
 
   start() {
@@ -127,20 +144,29 @@ class Turn {
     if (this.server) this.server.close();
   }
 
-  // What both ends pass to RTCPeerConnection while the phone is on the cable.
+  // What both ends pass to RTCPeerConnection while the phone is on the cable (or Tailscale).
   ice() {
     return {
-      iceServers: [{ urls: `turn:127.0.0.1:${this.port}?transport=tcp`, username: this.username, credential: this.password }],
+      iceServers: [{ urls: `turn:${this.host}:${this.port}?transport=tcp`, username: this.username, credential: this.password }],
       iceTransportPolicy: 'relay',
     };
   }
 
   _conn(sock) {
+    const remoteRaw = String(sock.remoteAddress || '').replace(/^::ffff:/, '');
+    if (this.conns.size >= MAX_CONNS || !this._allowedClient(remoteRaw)) {
+      sock.destroy();
+      return;
+    }
     sock.setNoDelay(true);
     const c = { sock, buf: Buffer.alloc(0), relay: null, channels: new Map(), peers: new Map(), expires: 0 };
+    const authTimer = setTimeout(() => { if (!c.relay) sock.destroy(); }, AUTH_TIMEOUT_MS);
+    authTimer.unref();
+    c.authTimer = authTimer;
     this.conns.add(c);
     sock.on('data', (d) => {
       c.buf = c.buf.length ? Buffer.concat([c.buf, d]) : d;
+      if (c.buf.length > MAX_BUF) { sock.destroy(); return; }
       try {
         this._drain(c);
       } catch (e) {
@@ -149,6 +175,7 @@ class Turn {
       }
     });
     const end = () => {
+      clearTimeout(authTimer);
       this.conns.delete(c);
       if (c.relay) c.relay.close();
       c.relay = null;
@@ -176,17 +203,17 @@ class Turn {
 
   _channelData(c, frame) {
     const peer = c.channels.get(frame.readUInt16BE(0));
-    if (peer && c.relay) c.relay.send(frame.subarray(4, 4 + frame.readUInt16BE(2)), peer.port, peer.ip);
+    if (peer && this._allowedPeer(peer.ip) && c.relay) c.relay.send(frame.subarray(4, 4 + frame.readUInt16BE(2)), peer.port, peer.ip);
   }
 
   _send(c, b) {
     if (!c.sock.destroyed) c.sock.write(b);
   }
 
-  // Media to a client: dropped while it is too far behind (see MAX_QUEUE).
+  // Media to a client: dropped while it is too far behind (see maxQueue).
   _media(c, b) {
     if (c.sock.destroyed) return;
-    if (c.sock.writableLength > MAX_QUEUE) {
+    if (c.sock.writableLength > this.maxQueue) {
       c.dropped = (c.dropped || 0) + 1;
       return;
     }
@@ -225,20 +252,22 @@ class Turn {
   _stun(c, raw) {
     if (raw.readUInt32BE(4) !== COOKIE) return;
     const m = parse(raw);
-    const mapped = attr(A.XOR_MAPPED_ADDRESS, xorAddr('127.0.0.1', c.sock.remotePort || 0));
+    const remoteRaw = String(c.sock.remoteAddress || '').replace(/^::ffff:/, '');
+    const remoteIp = /^\d+\.\d+\.\d+\.\d+$/.test(remoteRaw) ? remoteRaw : '127.0.0.1';
+    const mapped = attr(A.XOR_MAPPED_ADDRESS, xorAddr(remoteIp, c.sock.remotePort || 0));
     switch (m.type) {
       case M.BINDING:
         return this._send(c, message(M.BINDING | SUCCESS, m.tid, [mapped]));
       case M.ALLOCATE: {
         if (!this._authed(c, raw, m)) return;
-        const done = () => this._ok(c, m, [attr(A.XOR_RELAYED_ADDRESS, xorAddr('127.0.0.1', c.relay.address().port)), mapped, attr(A.LIFETIME, u32(LIFETIME))]);
+        const done = () => { clearTimeout(c.authTimer); this._ok(c, m, [attr(A.XOR_RELAYED_ADDRESS, xorAddr(this.host, c.relay.address().port)), mapped, attr(A.LIFETIME, u32(LIFETIME))]); };
         if (c.relay) return done(); // a retransmission
         const rt = m.attrs.get(A.REQUESTED_TRANSPORT);
         if (!rt || rt[0] !== 17) return this._error(c, m, 442, 'Unsupported Transport Protocol');
         const relay = dgram.createSocket('udp4');
         relay.on('message', (data, from) => this._fromPeer(c, data, from));
         relay.on('error', () => {});
-        relay.bind(0, '127.0.0.1', () => {
+        relay.bind(0, this.host, () => {
           c.relay = relay;
           if (c.sock.destroyed) return relay.close();
           done();
@@ -253,15 +282,18 @@ class Turn {
         if (secs === 0) c.sock.end();
         return;
       }
-      case M.CREATE_PERMISSION:
+      case M.CREATE_PERMISSION: {
         if (!this._authed(c, raw, m)) return;
-        return this._ok(c, m, []); // only loopback peers exist here: every one is allowed
+        const peer = unXorAddr(m.attrs.get(A.XOR_PEER_ADDRESS));
+        if (!peer || !this._allowedPeer(peer.ip)) return this._error(c, m, 403, 'Forbidden');
+        return this._ok(c, m, []);
+      }
       case M.CHANNEL_BIND: {
         if (!this._authed(c, raw, m)) return;
         const ch = m.attrs.get(A.CHANNEL_NUMBER);
         const peer = unXorAddr(m.attrs.get(A.XOR_PEER_ADDRESS));
         const num = ch && ch.length >= 2 ? ch.readUInt16BE(0) : 0;
-        if (!peer || num < 0x4000 || num > 0x4fff) return this._error(c, m, 400, 'Bad Request');
+        if (!peer || !this._allowedPeer(peer.ip) || num < 0x4000 || num > 0x4fff) return this._error(c, m, 400, 'Bad Request');
         c.channels.set(num, peer);
         c.peers.set(`${peer.ip}:${peer.port}`, num);
         return this._ok(c, m, []);
@@ -269,7 +301,7 @@ class Turn {
       case M.SEND: {
         const peer = unXorAddr(m.attrs.get(A.XOR_PEER_ADDRESS));
         const data = m.attrs.get(A.DATA);
-        if (peer && data && c.relay) c.relay.send(data, peer.port, peer.ip);
+        if (peer && this._allowedPeer(peer.ip) && data && c.relay) c.relay.send(data, peer.port, peer.ip);
         return;
       }
       default:
@@ -296,7 +328,7 @@ class TurnThread {
   constructor({ port, host = '127.0.0.1' }) {
     this.port = port;
     this.host = host;
-    this.password = crypto.randomBytes(12).toString('hex');
+    this.password = crypto.randomBytes(16).toString('hex');
     this.worker = null;
   }
 

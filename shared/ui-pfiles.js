@@ -2,7 +2,8 @@
 // Phone Files page (Mac, PC and Linux): the phone's storage, folder by folder, through TwinDesk on
 // the phone with All files access (Hub.kt, FsBrowse.kt there), so no ADB: Mount is the drive in the
 // file manager, through ADB. Open a folder, Save files and folders here (into Downloads, as Send
-// does), Upload into the folder that's open (or drop files on it), New folder, Rename, Delete.
+// does), Upload into the folder that's open (or drop files on it), drag a file or folder out of the window
+// (UI.dragOut), New folder, Rename, Delete.
 // On USB, Wi-Fi or Wi-Fi Direct; over Bluetooth it says so, with Connect with Wi-Fi Direct.
 // Shared folders (shared/foldershare.js), both ways: the folder the phone shares opens here in the
 // file manager, and a folder here shows in the phone's Files app.
@@ -219,6 +220,10 @@ UI.tab({
       r.classList.add('hub-fs-row');
       r.classList.toggle('chosen', chosen.has(it.name));
       r.prepend(check, kindIcon(it.dir));
+      if (renaming !== it.name) {
+        UI.dragOut(r, () => ({ what: 'files', items: (chosen.has(it.name) ? items.filter((x) => chosen.has(x.name)) : [it]).map((x) => ({ path: join(x.name), size: x.size || 0, at: x.at || 0, dir: !!x.dir })) }),
+          (text) => { status.textContent = text; });
+      }
       return r;
     }
 
@@ -278,7 +283,8 @@ UI.tab({
       if (!UI.hubReady(UI.state, 'files')) return;
       e.preventDefault();
       // As an array: a FileList reaches the preload as a plain object, which can't be iterated.
-      const paths = api.pathsOf ? api.pathsOf([...e.dataTransfer.files]) : [];
+      // Not what was dragged off this page and let go on it again (shared/phoneout.js' folder).
+      const paths = (api.pathsOf ? api.pathsOf([...e.dataTransfer.files]) : []).filter((p) => !/[\\/]TwinDesk Pages[\\/]/.test(p));
       if (paths.length) {
         api.hub({ do: 'upload', path: cwd, paths });
         status.textContent = tr(paths.length === 1 ? 'Sending a file to {folder}…' : 'Sending {count} items to {folder}…', { count: paths.length, folder: cwd || tr('Storage') });

@@ -26,6 +26,7 @@ const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
 const P = require('./protocol.js');
+const { capName } = require('./received.js');
 
 const T = P.T;
 const PAGE = 500; // items per media.index
@@ -42,12 +43,13 @@ const ALBUM = KEY;
 const str = (v, n) => (typeof v === 'string' ? v.slice(0, n) : '');
 // A name as a folder name on every system: no separators, nothing Windows refuses, never '.' or '..'.
 function folderName(s, fallback) {
-  const n = String(s || '').replace(/[\u0000-\u001f<>:"/\\|?*]/g, ' ').replace(/[. ]+$/, '').replace(/\s+/g, ' ').trim().slice(0, 80);
+  const n = capName([...String(s || '').replace(/[\u0000-\u001f<>:"/\\|?*]/g, ' ').replace(/[. ]+$/, '').replace(/\s+/g, ' ').trim()].slice(0, 80).join(''), 240);
   return !n || /^\.+$/.test(n) || /^(con|prn|aux|nul|com\d|lpt\d)$/i.test(n) ? fallback : n;
 }
 const fileName = (s) => {
-  const n = String(s || '').replace(/[\u0000-\u001f<>:"/\\|?*]/g, '_').trim().slice(0, 200);
-  return !n || /^\.+$/.test(n) ? '' : n;
+  const n = String(s || '').replace(/[\u0000-\u001f<>:"/\\|?*]/g, '_').trim().slice(0, 10000);
+  if (!n || /^\.+$/.test(n)) return '';
+  return capName(/^(con|prn|aux|nul|com\d|lpt\d)(\..*)?$/i.test(n) ? '_' + n : n);
 };
 const sizeOf = (p) => { try { const st = fs.statSync(p); return st.isFile() ? st.size : -1; } catch (_) { return -1; } };
 

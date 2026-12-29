@@ -1,8 +1,9 @@
 # TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
-# Usage: python make-tray.py  → tray / menu bar glyphs, drawn from the dark icon's mark
-# (teindesk-dark.png: a front window, a window behind it, one cursor where they overlap).
-# One colour on transparency: white and black for the Windows taskbar (dark/light), a black
-# template for the macOS menu bar (macOS tints it), white for Linux panels. Needs Pillow.
+# Usage: python make-tray.py  -> tray / menu bar icons from the app icon's mark (teindesk-dark.png: a front
+# window, a window behind it, one cursor where they overlap).
+# Windows and Linux: Fluent, in the logo's blue and violet, for dark and light taskbars alike; every size
+# drawn for itself (tray.ico: 16 to 64 px), never one scaled. macOS menu bar: a black template (macOS tints it).
+# Needs Pillow.
 import os
 from PIL import Image, ImageDraw, ImageFilter
 
@@ -53,29 +54,106 @@ def save(img, *parts):
     img.save(p)
 
 
+def mix(a, b, u): return tuple(round(a[i] + (b[i] - a[i]) * u) for i in range(3))
+
+
+def fluent(px, plain=None, connected=False):
+    """The mark in colour (plain: in that one colour, the back window lighter) at px x px, on a 16-unit grid whose window edges fall on whole pixels."""
+    n = px * SS
+    u = n / 16
+    snap = lambda v: round(v * px / 16) * SS
+    front = (0, snap(1), snap(11), snap(10))
+    back = (snap(5), snap(5), n, snap(15))
+    r = 2.3 * u
+    out = Image.new('RGBA', (n, n), (0, 0, 0, 0))
+
+    def mask(box, grow=0):
+        m = Image.new('L', (n, n), 0)
+        ImageDraw.Draw(m).rounded_rectangle((box[0] - grow, box[1] - grow, box[2] + grow - 1, box[3] + grow - 1), radius=r + grow, fill=255)
+        return m
+
+    def window(box, c0, c1, bar):
+        """A window: its gradient from the top left, a lighter title bar."""
+        w, h = box[2] - box[0], box[3] - box[1]
+        g = Image.new('RGBA', (n, n))
+        d = ImageDraw.Draw(g)
+        for i in range(w + h):
+            d.line((box[0] + i, box[1], box[0] + i - h, box[1] + h), fill=mix(c0, c1, i / (w + h)) + (255,), width=2)
+        top = Image.new('RGBA', (n, n), (0, 0, 0, 0))
+        ImageDraw.Draw(top).rectangle((box[0], box[1], box[2], box[1] + snap(2.5)), fill=(255, 255, 255, bar))
+        return Image.alpha_composite(g, top)
+
+    out.paste(window(back, (0x9a, 0x7b, 0xff), (0xb4, 0x4d, 0xf5), 70), (0, 0), mask(back))
+    out.paste((0, 0, 0, 0), (0, 0), mask(front, max(SS, round(0.8 * u))))  # a gap, so the two read apart
+    out.paste(window(front, (0x62, 0xd4, 0xff), (0x2f, 0x6b, 0xff), 95), (0, 0), mask(front))
+    d = ImageDraw.Draw(out)
+    if px >= 32:  # its three buttons, where there's room for them
+        for i, c in enumerate(((0xff, 0x5f, 0x57), (0xfe, 0xbc, 0x2e), (0x28, 0xc8, 0x40))):
+            cx, cy, k = (1.9 + i * 1.5) * u, front[1] + snap(2.5) / 2, 0.5 * u
+            d.ellipse((cx - k, cy - k, cx + k, cy + k), fill=c + (255,))
+    # The cursor, white with a dark edge: it reads on both windows and on any taskbar.
+    arrow = [(0, 0), (0, 21), (5.2, 16.2), (8.6, 24), (12.2, 22.4), (8.9, 14.8), (15.6, 14.8)]
+    k = 0.37 * u
+    pts = [(5.5 * u + x * k, 3.6 * u + y * k) for x, y in arrow]  # its middle in the icon's, where the windows meet
+    m = Image.new('L', (n, n), 0)
+    ImageDraw.Draw(m).polygon(pts, fill=255)
+    edge = m.filter(ImageFilter.MaxFilter(2 * round(0.55 * u) + 1)) if px < 48 else m.filter(ImageFilter.MaxFilter(2 * round(0.45 * u) + 1))
+    if plain:
+        a = Image.new('L', (n, n), 0)
+        a.paste(140, (0, 0), mask(back))
+        a.paste(0, (0, 0), mask(front, max(SS, round(0.8 * u))))
+        a.paste(255, (0, 0), mask(front))
+        a.paste(0, (0, 0), edge)
+        a.paste(255, (0, 0), m)
+        out = Image.new('RGBA', (n, n), plain + (255,))
+        out.putalpha(a)
+    else:
+        out.paste((0x1b, 0x17, 0x40, 255), (0, 0), edge)
+        out.paste((255, 255, 255, 255), (0, 0), m)
+    if connected:  # Windows: a green dot with a dark rim, clear on either taskbar
+        d = ImageDraw.Draw(out)
+        d.ellipse((10 * u, 10 * u, n - 1, n - 1), fill=(0x1b, 0x17, 0x40, 255))
+        d.ellipse((11 * u, 11 * u, 15 * u - 1, 15 * u - 1), fill=(0x22, 0xc5, 0x5e, 255))
+    return out.resize((px, px), Image.LANCZOS)
+
+
 WHITE, BLACK = (255, 255, 255), (0, 0, 0)
 win = os.path.join(root, 'windows', 'assets')
 lin = os.path.join(root, 'linux', 'assets')
-# Windows taskbar: 16 px and 32 px (@2x); white on a dark taskbar, black on a light one.
-for base, color in (('tray-white', WHITE), ('tray-black', BLACK), ('tray', WHITE)):
-    save(glyph(16, color, 1.4), win, base + '.png')
-    save(glyph(32, color, 2.4), win, base + '@2x.png')
-# Linux panels (mostly dark).
-save(glyph(16, WHITE, 1.4), lin, 'tray.png')
-save(glyph(32, WHITE, 2.4), lin, 'tray@2x.png')
+sizes = (16, 20, 24, 28, 32, 40, 48, 64)
+# General > Appearance > Tray icon: in colour, or plain (white, black on a light taskbar).
+looks = {}
+for name, c in (('tray', None), ('tray-white', WHITE), ('tray-black', BLACK)):
+    looks[name] = {n: fluent(n, c) for n in sizes}
+    looks[name + '-connected'] = {n: fluent(n, c, connected=True) for n in sizes}
+arts = looks['tray']
+for name, a in looks.items():
+    a[64].save(os.path.join(win, name + '.ico'), sizes=[(n, n) for n in sizes], append_images=[a[n] for n in sizes[:-1]])
+# Linux panels: 24 px and @2x.
+save(arts[24], lin, 'tray.png')
+save(arts[48], lin, 'tray@2x.png')
+save(looks['tray-white'][24], lin, 'tray-plain.png')
+save(looks['tray-white'][48], lin, 'tray-plain@2x.png')
 # macOS menu bar template, 18 pt and @2x (for the Mac app: mac/assets/trayTemplate*.png).
 save(glyph(18, BLACK, 1.5), here, 'trayTemplate.png')
 save(glyph(36, BLACK, 2.6), here, 'trayTemplate@2x.png')
 
-if __name__ == '__main__' and os.environ.get('PREVIEW'):
-    prev = Image.new('RGBA', (640, 200), (32, 32, 36, 255))
-    x = 10
-    for px, line in ((16, 1.4), (32, 2.4), (64, 4)):
-        g = glyph(px, WHITE, line).resize((px * 4 if px < 64 else px * 2,) * 2, Image.NEAREST)
-        prev.alpha_composite(g, (x, 10))
-        x += g.size[0] + 20
-    lt = Image.new('RGBA', (200, 200), (236, 236, 240, 255))
-    lt.alpha_composite(glyph(36, BLACK, 2.6).resize((144, 144), Image.NEAREST), (28, 28))
-    prev.paste(lt, (440, 0))
-    prev.save(os.path.join(here, 'tray-preview.png'))
+if os.environ.get('PREVIEW'):  # a picture of every size, on a dark and a light taskbar
+    prev = Image.new('RGBA', (1420, 420), (32, 32, 36, 255))
+    prev.paste((238, 240, 244, 255), (0, 210, 1420, 420))
+    for row in (0, 210):
+        x = 10
+        for n in (16, 20, 24, 32, 48):
+            prev.alpha_composite(arts[n], (x, row + 10))
+            big = arts[n].resize((n * (128 // n),) * 2, Image.NEAREST)
+            prev.alpha_composite(big, (x, row + 70))
+            x += big.size[0] + 30
+        prev.alpha_composite(arts[64].resize((190, 190), Image.LANCZOS), (x, row + 10))
+        x += 210
+        for n in (16, 24, 32):
+            p = looks['tray-black' if row else 'tray-white'][n]
+            prev.alpha_composite(p, (x, row + 10))
+            prev.alpha_composite(p.resize((n * (128 // n),) * 2, Image.NEAREST), (x, row + 70))
+            x += 140
+    prev.save(os.environ['PREVIEW'])
 print('done')

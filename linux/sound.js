@@ -30,7 +30,7 @@ class Sound {
     this.routes = new Routes({
       send: (m) => this.link.send(m), toWin: (m) => this._toWin(m), cfg: () => this.cfg,
       peerId: () => (this.link.current && this.link.current.deviceId) || this.link.id || '',
-      save: opts.save || (() => {}), onChange: () => this.onChange(), receiving: () => this.status.receiving,
+      save: opts.save || (() => {}), onChange: () => this.onChange(), onShared: () => this.apply(), receiving: () => this.status.receiving,
     });
     this.saidSync = null; // Keep speakers in sync, as last said to it while sending
     this.lastApply = '';      // the last apply() decision logged
@@ -113,9 +113,9 @@ class Sound {
     if (!receive) this._toWin({ t: T.AUDIO_STOP, dir: 'm2w' });
     this._toWin({ t: 'volume', volume: this.cfg.volume });
     this.routes.push();
-    const want = connected && this._on('send') && this.macAccepts;
+    const want = connected && this._on('send') && this.macAccepts && !this.routes.duplicateSend(); // the same headset there and here has it already (#764)
     loopback.setMute(!!this.cfg.muteLocal); // Mute while sending: the speakers quiet, the capture goes on (loopback.js)
-    const line = `with ${this._who()}: connected ${connected}, play ${receive}, send ${this._on('send')}, they accept ${this.macAccepts} -> ${want ? 'sending' : 'not sending'}`;
+    const line = `with ${this._who()}: connected ${connected}, play ${receive}, send ${this._on('send')}, they accept ${this.macAccepts}, same headset ${this.routes.duplicateSend()} -> ${want ? 'sending' : 'not sending'}`;
     if (line !== this.lastApply) this._log((this.lastApply = line));
     if (want && !this.sending) {
       const me = (this.sending = { session: ++this.session, loop: false });

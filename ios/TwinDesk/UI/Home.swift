@@ -4,7 +4,7 @@
 //   connected  a computer or a phone is in session: its Home (what Overview was), its cards;
 //   away       nothing is, but one was: it leads Home (last seen, Connect, Not now), with what waits for it;
 //   none       never connected, or let go: This iPhone, Nearby devices, Pair a computer, Explore, Get started.
-// Customize Home (the link under the cards, or a long press on one): drag a card by its grip, drag its right
+// Customize Home (the link under the cards): drag a card by its grip, drag its right
 // edge or tap its width to resize it (half or whole on an iPhone; whole columns on an iPad; upright,
 // whole until made half, a width of its own), × hides it;
 // Add card brings back a hidden one, any page as a shortcut, or a page's settings, whose Edit settings picks
@@ -125,21 +125,48 @@ private func nextSpan(_ w: Int, _ wide: Bool) -> Int { !wide ? (w < 12 ? 12 : 6)
 private func snap(_ w: Double, _ wide: Bool) -> Int { wide ? min(max(Int(w.rounded()), 3), 12) : (w < 9 ? 6 : 12) }
 private func spanLabel(_ w: Int, _ wide: Bool) -> String { let n = span(w, wide); return n == 12 ? tr("Full") : n == 6 ? "½" : "\(n)/12" }
 
-// A row of cards by their spans of 12 columns, all as tall as the tallest.
-private struct DeckRow: Layout {
-    let spans: [Int]
+// The cards in rows, by their spans of 12 columns, all of a row as tall as its tallest. One layout for the whole deck: a
+// card stays the same view whatever comes or goes above it, so the others glide to their places instead of being made anew.
+private struct DeckCell: Equatable { var row = 0; var span = 12 }
+private struct DeckCellKey: LayoutValueKey { static let defaultValue = DeckCell() }
+private struct DeckGrid: Layout {
     var gap: CGFloat = 12
-    private func widths(_ w: CGFloat) -> [CGFloat] { let col = (w - gap * 11) / 12; return spans.map { col * CGFloat($0) + gap * CGFloat($0 - 1) } }
-    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
-        let w = proposal.width ?? 360
-        let h = zip(subviews, widths(w)).map { $0.sizeThatFits(ProposedViewSize(width: $1, height: nil)).height }.max() ?? 0
-        return CGSize(width: w, height: h)
+    var between: CGFloat = 14
+    struct Cache { var width: CGFloat = -1; var rows: [Range<Int>] = []; var heights: [CGFloat] = [] }
+    func makeCache(subviews: Subviews) -> Cache { Cache() }
+    func updateCache(_ cache: inout Cache, subviews: Subviews) { cache = Cache() }
+    private func width(_ v: LayoutSubview, _ w: CGFloat) -> CGFloat {
+        let n = CGFloat(v[DeckCellKey.self].span)
+        return max(0, (w - gap * 11) / 12 * n + gap * (n - 1))
     }
-    func placeSubviews(in b: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
-        var x = b.minX
-        for (v, w) in zip(subviews, widths(b.width)) {
-            v.place(at: CGPoint(x: x, y: b.minY), proposal: ProposedViewSize(width: w, height: b.height))
-            x += w + gap
+    private func measure(_ w: CGFloat, _ subviews: Subviews, _ cache: inout Cache) {
+        if cache.width == w { return }
+        var rows: [Range<Int>] = [], heights: [CGFloat] = [], from = 0
+        while from < subviews.count {
+            var to = from + 1
+            while to < subviews.count, subviews[to][DeckCellKey.self].row == subviews[from][DeckCellKey.self].row { to += 1 }
+            rows.append(from..<to)
+            heights.append((from..<to).map { subviews[$0].sizeThatFits(ProposedViewSize(width: width(subviews[$0], w), height: nil)).height }.max() ?? 0)
+            from = to
+        }
+        cache = Cache(width: w, rows: rows, heights: heights)
+    }
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout Cache) -> CGSize {
+        let w = proposal.width.map { $0.isFinite ? $0 : 360 } ?? 360
+        measure(w, subviews, &cache)
+        return CGSize(width: w, height: cache.heights.reduce(0, +) + between * CGFloat(max(0, cache.heights.count - 1)))
+    }
+    func placeSubviews(in b: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout Cache) {
+        measure(b.width, subviews, &cache)
+        var y = b.minY
+        for (row, h) in zip(cache.rows, cache.heights) {
+            var x = b.minX
+            for i in row {
+                let w = width(subviews[i], b.width)
+                subviews[i].place(at: CGPoint(x: x, y: y), proposal: ProposedViewSize(width: w, height: h))
+                x += w + gap
+            }
+            y += h + between
         }
     }
 }
@@ -201,12 +228,18 @@ struct CardDeck: View {
             if used + w > 12 { rows.append([]); used = 0 }
             rows[rows.count - 1].append(s); used += w
         }
+        var cells: [String: DeckCell] = [:]
+        for (i, row) in rows.enumerated() { for (s, n) in zip(row, spans(row)) { cells[s.id] = DeckCell(row: i, span: n) } }
         return VStack(spacing: 14) {
             if edit { editBar.transition(.move(edge: .top).combined(with: .opacity)) }
-            ForEach(Array(rows.enumerated()), id: \.offset) { _, row in
-                DeckRow(spans: spans(row)) {
-                    ForEach(row, id: \.id) { s in cardFrame(s, index: visible.firstIndex(of: s) ?? 0) }
+            if !visible.isEmpty {
+                DeckGrid {
+                    ForEach(visible, id: \.id) { s in
+                        cardFrame(s).layoutValue(key: DeckCellKey.self, value: cells[s.id] ?? DeckCell()).transition(.opacity)
+                    }
                 }
+                // A card that comes (the computer's controls, what plays) fades in while the rest move down for it.
+                .animation(.spring(response: 0.38, dampingFraction: 0.95), value: visible.map(\.id))
             }
             if visible.isEmpty { Text(tr("No cards")).font(.subheadline).foregroundStyle(.secondary).padding(.vertical, 24) }
             if !edit {
@@ -216,7 +249,7 @@ struct CardDeck: View {
             }
         }
         .background(GeometryReader { g in Color.clear.onAppear { deckWidth = g.size.width }.onChange(of: g.size.width) { deckWidth = $0 } })
-        .onAppear { if !loaded { saved = DeckStore.load(core, key); loaded = true } }
+        .onAppear { if !loaded { atOnce { saved = DeckStore.load(core, key); loaded = true } } }
         .sheet(isPresented: $adding) { addSheet }
         .sheet(item: Binding(get: { editing.map { IdBox(id: $0.id) } }, set: { if $0 == nil { editing = nil } })) { _ in if let c = editing { settingsSheet(c) } }
     }
@@ -250,7 +283,7 @@ struct CardDeck: View {
     }
 
     @ViewBuilder
-    private func cardFrame(_ s: Slot, index: Int) -> some View {
+    private func cardFrame(_ s: Slot) -> some View {
         if let c = card(s.id) {
             VStack(spacing: 6) {
                 if edit { strip(s, c).transition(.opacity.combined(with: .move(edge: .top))) }
@@ -274,8 +307,6 @@ struct CardDeck: View {
             }
             .scaleEffect(dragging == s.id ? 0.98 : 1)
             .opacity(dragging == s.id ? 0.6 : 1)
-            .rise(min(Double(index), 8) * 0.045)
-            .simultaneousGesture(LongPressGesture(minimumDuration: 0.5).onEnded { _ in if !edit { withAnimation(.spring(response: 0.35)) { edit = true } } })
             .onDrop(of: [.text], delegate: Reorder(target: s.id, dragging: $dragging, move: move))
         }
     }
@@ -608,8 +639,7 @@ struct AwayCard: View {
             let connecting = core.state == "connecting" && core.host?.id == d.id || core.peer.waitingFor == d.id
             HomeCard {
                 HStack(spacing: 12) {
-                    Image(systemName: HomeFocus.symbol(d.kind)).font(.title2).foregroundStyle(TDColor.accent)
-                        .frame(width: 50, height: 50).background(TDColor.accent.opacity(0.14), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                    FeatureIcon(symbol: HomeFocus.symbol(d.kind), color: TDColor.accent, size: 50)
                     VStack(alignment: .leading, spacing: 2) {
                         Text(d.name).font(.headline).lineLimit(1)
                         Text(connecting ? tr("Connecting…") : near ? tr("Nearby, not connected") : tr("Away, last seen {when}", ["when": HomeFocus.ago(d.at)]))
@@ -623,7 +653,7 @@ struct AwayCard: View {
                     Button(tr("Not now")) { HomeFocus.letGo(core) }.secondaryButton()
                 }.controlSize(.small)
                 if d.kind == "computer" {
-                    DenseRow(symbol: "clock.arrow.circlepath", title: tr("Clipboard history")) { Image(systemName: "chevron.right").foregroundStyle(.tertiary) }
+                    DenseRow(symbol: "clock.arrow.circlepath", color: TDColor.accent, title: tr("Clipboard history")) { Image(systemName: "chevron.right").foregroundStyle(.tertiary) }
                         .contentShape(Rectangle()).onTapGesture { ui.history = "clip" }
                 }
             }
@@ -652,7 +682,7 @@ struct MeCard: View {
             }
             if compact { Text(core.store.deviceName).font(.subheadline.weight(.semibold)).lineLimit(1) }
             Button { ui.open(.connection) } label: {
-                DenseRow(symbol: core.store.flag("ble", true) ? "dot.radiowaves.left.and.right" : "wifi", title: tr("Discoverable"),
+                DenseRow(symbol: core.store.flag("ble", true) ? "dot.radiowaves.left.and.right" : "wifi", color: TDColor.accent, title: tr("Discoverable"),
                          hint: core.store.flag("ble", true) ? tr("On any network nearby") : tr("On this network")) { Image(systemName: "chevron.right").foregroundStyle(.tertiary) }
             }.buttonStyle(.plain)
         }
@@ -675,7 +705,7 @@ struct DevicesCard: View {
         HomeCard(title: title, detail: detail) {
             if list.isEmpty { DenseRow(symbol: "magnifyingglass", title: empty, divider: false) { ProgressView() } }
             ForEach(Array(list.prefix(6).enumerated()), id: \.element.id) { i, d in
-                DenseRow(symbol: d.symbol, title: d.name, hint: d.sub, divider: i > 0, stacked: compact) {
+                DenseRow(symbol: d.symbol, color: TDColor.accent, title: d.name, hint: d.sub, divider: i > 0, stacked: compact) {
                     if d.busy { ProgressView() }
                     else if d.pair { Button(tr("Pair"), action: d.go).primaryButton() }
                     else { Button(tr("Connect"), action: d.go).secondaryButton() }
@@ -728,8 +758,7 @@ struct PairCard: View {
         HomeCard(title: tr("Pair a computer"), detail: tr("Mac, Windows or Linux")) {
             HStack(spacing: 12) {
                 if !compact {
-                    Image(systemName: "qrcode.viewfinder").font(.system(size: 26)).foregroundStyle(TDColor.accent)
-                        .frame(width: 52, height: 52).background(TDColor.accent.opacity(0.14), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                    FeatureIcon(symbol: "qrcode.viewfinder", color: TDColor.accent, size: 52)
                 }
                 Text(tr("Computer: Connection › Pair a phone. Scan its code with the Camera.")).font(.caption).foregroundStyle(.secondary)
             }
@@ -742,8 +771,8 @@ struct StartCard: View {
     @EnvironmentObject var ui: AppUI
     var body: some View {
         HomeCard(title: tr("Get started")) {
-            Button { ui.open(.general) } label: { DenseRow(symbol: "checkmark.shield", title: tr("Permissions"), divider: false) { Image(systemName: "chevron.right").foregroundStyle(.tertiary) } }.buttonStyle(.plain)
-            Button { ui.open(.about) } label: { DenseRow(symbol: "info.circle", title: tr("About TwinDesk")) { Image(systemName: "chevron.right").foregroundStyle(.tertiary) } }.buttonStyle(.plain)
+            Button { ui.open(.general) } label: { DenseRow(symbol: "checkmark.shield", color: TDColor.accent, title: tr("Permissions"), divider: false) { Image(systemName: "chevron.right").foregroundStyle(.tertiary) } }.buttonStyle(.plain)
+            Button { ui.open(.about) } label: { DenseRow(symbol: "info.circle", color: TDColor.accent, title: tr("About TwinDesk")) { Image(systemName: "chevron.right").foregroundStyle(.tertiary) } }.buttonStyle(.plain)
         }
     }
 }
@@ -781,8 +810,7 @@ struct ExploreCard: View {
                 ForEach(ks) { k in
                     Button { kind = k.id } label: {
                         VStack(spacing: 6) {
-                            Image(systemName: k.symbol).font(.title2).foregroundStyle(TDColor.accent)
-                                .frame(width: 52, height: 52).background(TDColor.accent.opacity(0.14), in: RoundedRectangle(cornerRadius: 15, style: .continuous))
+                            FeatureIcon(symbol: k.symbol, color: TDColor.accent, size: 52)
                             Text(k.name).font(.caption).foregroundStyle(TDColor.text).lineLimit(1)
                         }
                     }.buttonStyle(PressScale())

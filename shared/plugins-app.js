@@ -202,6 +202,7 @@ function begin(o, getWin) {
       },
     });
     host.attach(o.hub ? { hub: o.hub } : { link: o.link });
+    require('./web/pluginnet.js').whenReady((n) => host.attachWeb(n));
     return host;
   }
   const run = (id) => { setLooks(id); if (may(id) && !quitting && !codeless.has(id)) theHost().run(id); arm(); push(id); };
@@ -422,7 +423,8 @@ function begin(o, getWin) {
 
   function open(a) {
     if (a && Array.isArray(a.known)) opened = { known: a.known.filter((x) => typeof x === 'string'), accent: /^#[0-9a-f]{6}$/i.test(a.accent || '') ? a.accent : '', icons: featureIcons(a.icons) };
-    if (win && !win.isDestroyed()) { win.show(); win.focus(); return; }
+    const show = a && /^[a-z][a-z0-9-]{1,39}$/.test(a.show || '') ? a.show : ''; // one plugin's page
+    if (win && !win.isDestroyed()) { win.show(); win.focus(); if (show) win.webContents.send('plugins-show', show); return; }
     win = new BrowserWindow({
       width: 840, height: 680, minWidth: 560, minHeight: 420, show: false, title: 'Plugins & Modules', autoHideMenuBar: true,
       backgroundColor: require('electron').nativeTheme.shouldUseDarkColors ? '#151518' : '#eef0f7',
@@ -431,7 +433,7 @@ function begin(o, getWin) {
     lock(win);
     win.once('ready-to-show', () => { if (win) win.show(); });
     win.on('closed', () => { win = null; clearTimeout(pushTimer); pushTimer = null; });
-    win.loadFile(path.join(__dirname, 'plugins-window.html'), { query: { language: o.language(), accent: opened.accent } });
+    win.loadFile(path.join(__dirname, 'plugins-window.html'), { query: { language: o.language(), accent: opened.accent, ...(show ? { show } : {}) } });
     refresh();
     count();
   }

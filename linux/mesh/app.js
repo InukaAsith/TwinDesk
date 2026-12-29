@@ -119,7 +119,7 @@
     v.navBtn.setAttribute('aria-selected', 'true');
     $('content').scrollTop = 0;
     markTiles();
-    if (user) api.setTab(v.def.id);
+    if (user) api.setTab(v.def.web ? 'web' : UI.baseOf(v.def)); // the family's id: a variant reopens as its own kind's page
     if (UI.state) renderPage(v, UI.state);
   }
 
@@ -192,7 +192,7 @@
         : !!v.def.web || !!(v.def.hidden && v.def.hidden(s));
       if (v.navBtn.parentElement) v.navBtn.parentElement.hidden = hide;
       // Hidden for the device now in session: its version of this page (shared/ui-kinds.js), else the start.
-      if (hide && current === v && UI.tourPeek !== v.def.id) { const twin = UI.webDev ? v.def.id : UI.pick(v.def.id, s); show(twin !== v.def.id ? twin : M.firstSection(kindOfState(s), availableFor(kindOfState(s))), false); }
+      if (hide && current === v && UI.tourPeek !== v.def.id) { const twin = UI.webDev ? v.def.id : UI.pick(v.def.id, s); show(twin !== v.def.id ? twin : UI.ancsMode(s) ? 'ancs-home' : M.firstSection(kindOfState(s), availableFor(kindOfState(s))), false); }
     }
     // A group with every tab hidden takes its gap with it.
     for (const v of views.values()) if (v.gap) v.gap.hidden = [...views.values()].every((x) => x.gap !== v.gap || !x.navBtn.parentElement || x.navBtn.parentElement.hidden);
@@ -465,7 +465,7 @@
   $('pair-cancel').onclick = () => api.cancelPair();
   PairPop.attach($('banner'), $('pair-match')); // the popup over the window, Allow there presses this one
   window.addEventListener('macshare-go', (e) => show(e.detail, true));
-  api.onGo((tab) => typeof tab === 'string' && views.has(tab) && show(tab, true));
+  api.onGo((to) => { const tab = UI.trayGo(to); return typeof tab === 'string' && views.has(tab) && show(tab, true); });
 
   // ↑/↓ move between tabs while the sidebar has focus.
   nav.addEventListener('keydown', (e) => {

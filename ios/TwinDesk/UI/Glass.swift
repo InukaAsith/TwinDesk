@@ -216,6 +216,13 @@ private struct Rise: ViewModifier {
     }
 }
 
+// Without an animation, whatever is under way: a first measure or what was saved, taken as the page appears.
+func atOnce(_ f: () -> Void) {
+    var t = Transaction()
+    t.disablesAnimations = true
+    withTransaction(t, f)
+}
+
 extension View {
     func rise(_ delay: Double = 0) -> some View { modifier(Rise(delay: delay)) }
 }
@@ -288,6 +295,7 @@ extension DenseCard where Actions == EmptyView {
 // One row of a dense card: an icon, a name, a line under it, what's on the right.
 struct DenseRow<Trailing: View>: View {
     var symbol: String? = nil
+    var color: Color? = nil // the symbol as a feature's icon, in colour
     let title: String
     var hint: String = ""
     var hintColor: Color = .secondary
@@ -298,7 +306,8 @@ struct DenseRow<Trailing: View>: View {
         VStack(spacing: 0) {
             if divider { Divider().overlay(TDColor.line) }
             HStack(spacing: 12) {
-                if let s = symbol {
+                if let s = symbol, let c = color { FeatureIcon(symbol: s, color: c, size: 32) }
+                else if let s = symbol {
                     Image(systemName: s).font(.system(size: 17, weight: .medium)).foregroundStyle(TDColor.text.opacity(0.85))
                         .frame(width: 30)
                 }
@@ -475,6 +484,8 @@ struct FeatureIcon: View {
         "play.fill": "play", "pause.fill": "pause", "forward.fill": "next", "music.note": "media", "gearshape.fill": "general", "info": "about",
         "mic.fill": "mic", "hand.point.up.left.fill": "cursor", "dot.radiowaves.forward": "air", "play.rectangle.on.rectangle.fill": "present",
         "lock.fill": "lock", "lock.open.fill": "lock", "moon.zzz.fill": "sleep", "moon.fill": "dnd", "clock.arrow.circlepath": "history",
+        "hand.draw.fill": "flick", "puzzlepiece.extension.fill": "plugins", "airplayvideo": "airplay", "signature": "refresh", "square.stack.3d.up.fill": "shortcuts", "phone.fill": "call", "iphone": "phone", "iphone.gen2": "phone", "ipad": "phone", "desktopcomputer": "display", "laptopcomputer": "display",
+        "server.rack": "display", "appletv": "remote", "checkmark.shield": "shield", "info.circle": "about", "dot.radiowaves.left.and.right": "bluetooth", "wifi": "link", "qrcode.viewfinder": "qr",
     ]
 }
 
@@ -592,7 +603,30 @@ struct ActionCard: View {
     let title: String
     var detail: String = ""
     var sign = "chevron.right"
+    var tall = false // two side by side: the name under the icon, where it has the card's whole width
     var body: some View {
+        Group {
+            if tall {
+                VStack(alignment: .leading, spacing: 12) {
+                    HStack {
+                        FeatureIcon(symbol: symbol, color: color, size: 44)
+                        Spacer(minLength: 8)
+                        mark
+                    }
+                    Text(title).font(.headline).lineLimit(1).minimumScaleFactor(0.75).foregroundStyle(TDColor.text)
+                }
+            } else { row }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .glassCard()
+        .contentShape(Rectangle())
+    }
+
+    private var mark: some View {
+        Image(systemName: sign).font(.system(size: 15, weight: .semibold)).foregroundStyle(.secondary)
+    }
+
+    private var row: some View {
         HStack(spacing: 14) {
             FeatureIcon(symbol: symbol, color: color, size: 44)
             VStack(alignment: .leading, spacing: 3) {
@@ -600,11 +634,8 @@ struct ActionCard: View {
                 if !detail.isEmpty { Text(detail).font(.caption).foregroundStyle(.secondary).multilineTextAlignment(.leading) }
             }
             Spacer(minLength: 8)
-            Image(systemName: sign).font(.system(size: 15, weight: .semibold)).foregroundStyle(.secondary)
+            mark
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .glassCard()
-        .contentShape(Rectangle())
     }
 }
 

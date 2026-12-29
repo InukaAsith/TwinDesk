@@ -15,6 +15,8 @@
 const { WheelScale } = require('../../shared/wheelscale.js');
 const { EventEmitter } = require('events');
 const P = require('../../shared/protocol.js');
+const { flickOff } = require('../../shared/flick-land.js');
+const { Silence } = require('../../shared/silence.js');
 const { CapsSync } = require('../../shared/capsync.js');
 const E = require('../../shared/kvm-edges.js');
 const blepipe = require('../../shared/blepipe.js');
@@ -51,6 +53,7 @@ class Kvm extends EventEmitter {
     });
     drop.dragIn.isDriven = () => this.mode === 'driven';
     this.mode = 'home';
+    this.silent = new Silence();
     this.route = 0;
     this.peerRoute = 0;
     this.selBack = null; // the device selected before a crossing selected the partner, until it accepts (#245)
@@ -532,6 +535,18 @@ class Kvm extends EventEmitter {
     else if (this.mode === 'driven') this._sendHome(undefined, OFF_BLE);
   }
 
+  // Flick (shared/flick.js): the sides with a connected device that takes files but that the pointer doesn't go to
+  // now (an iPhone, or the mouse isn't shared with it): files thrown at the border there are sent (flickThrow, a switch of its own beside dragEdge).
+  _flickSides(cross) {
+    return !flickOff() && (this.getSettings().files || {}).flickThrow === true ? this.layoutSync.edgeConfig((id) => this._connectedTo(id)).sides.filter((s) => !cross.includes(s)) : [];
+  }
+
+  // …and who is at that place of one.
+  flickTo(side, at) {
+    const r = this.layoutSync.cross(side, at);
+    return r && !flickOff() && (this.getSettings().files || {}).flickThrow === true && this._connectedTo(r.to) ? { to: r.to, toSide: P.opposite(side), toAt: r.offset } : null;
+  }
+
   // Tell the helper where the crossing sides are and whether edge crossing is armed.
   // Call after settings.kvm or the link changed.
   config() {
@@ -539,6 +554,7 @@ class Kvm extends EventEmitter {
     const edge = this._edgeConfig();
     const sides = edge.sides;
     const portals = this._portalList();
+    this.helper.request('flickSides', { sides: this._flickSides(sides) }).catch(() => {});
     this.helper
       .request('kvmConfig', {
         side: sides[0] || null, sides, zones: edge.zones, resistancePx: k.resistancePx, keyboard: !!k.keyboard,
@@ -616,13 +632,13 @@ class Kvm extends EventEmitter {
     this.config();
   }
 
-  // A device came up. A device that dialled us gets our cursor state (and our side of it).
+  // A device came up. A device that dialled us gets our cursor state for it (and our side of it).
   _onPeerUp(id) {
     const s = this.hub.sessions.get(id);
     if (s && s.hostUp && !s.linkUp) {
       const side = this._sideOf(id);
       if (side) this._send(id, { t: P.T.KVM_LAYOUT, pcSide: side });
-      this._send(id, { t: P.T.KVM_LINK, on: this.linked });
+      this._send(id, { t: P.T.KVM_LINK, on: this._linkedFor(id) });
     }
     this.config();
   }
@@ -655,6 +671,7 @@ class Kvm extends EventEmitter {
     const prev = this.mode;
     if (prev !== mode) console.log(`[kvm] ${prev} -> ${mode}${message ? ` (${message})` : ''}`);
     this.mode = mode;
+    this.silent.start(); // the silence watch counts from here
     if (prev === 'driving' && mode !== 'driving') this.lanes.drive.idle(); // the helper's lane: no more moves from the tap
     this.lanes.active(mode !== 'home'); // the partner's lane pinged more often
     // The partner link is busy while input is shared; idle at home.
@@ -685,7 +702,7 @@ class Kvm extends EventEmitter {
     if (this.mode === 'home') return;
     if (this.mode === 'driving') this.helper.send('keepalive');
     const s = this.partner ? this.hub.sessions.get(this.partner) : null;
-    if (!s || !s.connected || Date.now() - s.lastRx > (s.transport === 'ble' ? P.KVM_SILENCE_BLE_MS : P.KVM_SILENCE_MS)) {
+    if (!s || !s.connected || this.silent.ms(s.lastRx) > (s.transport === 'ble' ? P.KVM_SILENCE_BLE_MS : P.KVM_SILENCE_MS)) {
       const text = this._them('{them} stopped answering');
       if (this.mode === 'driving') this.goHome(text);
       else {
@@ -751,6 +768,7 @@ class Kvm extends EventEmitter {
     if (to && !(this.local && this.local.drives(to))) this.caps.handOver((m) => this._send(to, m)); // our Caps Lock, there
     if (plan) {
       this.dragOut = this.fileSend.startDrag(plan); // drag.start right after kvm.take
+      if (this.onFlick && fields.where.side) this.onFlick({ side: P.opposite(fields.where.side), at: fields.at === undefined ? fields.where.offset : fields.at, to: via || target, toAt: fields.where.offset, paths: fields.paths }); // shared/flick.js
       console.log(`[drag] out ${this.dragOut}: ${plan.items.length} item(s), ${plan.files} file(s), ${plan.bytes} bytes`);
     } else if (fields.paths && fields.paths.length && takes) console.log('[drag] out: nothing sendable in', fields.paths);
     this.clipboard.sendIfChanged('switch');
@@ -859,6 +877,9 @@ class Kvm extends EventEmitter {
   _onHelper(name, ev) {
     const k = this.cfg;
     switch (name) {
+      case 'flick': // files held over an edge whose device the mouse isn't shared with (shared/flick.js)
+        if (this.onStrip) this.onStrip(ev);
+        break;
       case 'edge':
         this._onEdge(ev);
         break;
@@ -950,7 +971,7 @@ class Kvm extends EventEmitter {
       this.helper.send('capture', { on: false });
       return;
     }
-    this._take({ where: { side: P.opposite(side), offset: r.offset }, paths: ev.drag && ev.drag.paths, crossingFlags: ev.crossingFlags }, id, before);
+    this._take({ where: { side: P.opposite(side), offset: r.offset }, at: ev.offset, paths: ev.drag && ev.drag.paths, crossingFlags: ev.crossingFlags }, id, before);
     if (ev.moving && this.onMoveWindow) this.onMoveWindow(ev, id); // a window grabbed with the move key (main.js)
   }
 
@@ -982,6 +1003,7 @@ class Kvm extends EventEmitter {
     }
     this.partner = from;
     this.peerRoute = m.route;
+    this.wheel = null; // no partial lines or pixels from the previous crossing
     if (m.drag) console.log(`[drag] in: the PC crossed with a drag of ${m.drag.count} item(s)`);
     if (m.drag) this.drop.armDrag();
     this._setMode('driven', '');
@@ -1233,6 +1255,7 @@ class Kvm extends EventEmitter {
   // Rows 8b / 9b: stop being driven.
   _drivenHome(message) {
     if (this.mode !== 'driven') return;
+    this.wheel = null;
     this.drop.cancelDrag();
     this.drop.dragIn.cancel(); // before releaseAll: the held button must not drop the files
     this.helper.send('releaseAll');

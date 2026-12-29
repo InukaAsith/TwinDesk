@@ -14,9 +14,9 @@ struct TileLayout: Equatable {
     var items: [TileItem]
 
     static let key = "overview.tiles"
-    // One row of four; the rest under Edit › Add.
+    // One row of four; the rest under Edit › Add. Only a layout that was changed is kept, so a new default never changes one.
     static let standard = TileLayout(rows: 1, items: [
-        .init(id: "screen", size: "s"), .init(id: "voice", size: "s"), .init(id: "touchpad", size: "s"), .init(id: "photos", size: "s"),
+        .init(id: "screen", size: "s"), .init(id: "voice", size: "s"), .init(id: "touchpad", size: "s"), .init(id: "files", size: "s"),
     ])
 
     static func load(_ store: Store) -> TileLayout {
@@ -143,11 +143,11 @@ struct TilesCard: View {
             }
             .frame(maxWidth: .infinity)
             .background(GeometryReader { g in
-                Color.clear.onAppear { width = g.size.width }.onChange(of: g.size.width) { w in width = w }
+                Color.clear.onAppear { atOnce { width = g.size.width } }.onChange(of: g.size.width) { w in atOnce { width = w } }
             })
             if editing { editor.glassCard() }
         }
-        .onAppear { if !loaded { layout = TileLayout.load(core.store); loaded = true } }
+        .onAppear { if !loaded { atOnce { layout = TileLayout.load(core.store); loaded = true } } }
     }
 
     private func set(_ l: TileLayout) { layout = l; l.save(core.store) }

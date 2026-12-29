@@ -6,13 +6,14 @@
     <string name="sc_screen_short">Экран Mac</string>
     <string name="sc_screen_long">Показать экран Mac</string>
     <string name="input_service">TwinDesk: мышь и клавиатура компьютера</string>
-    <string name="input_service_desc">Позволяет компьютеру, сопряжённому в TwinDesk, нажимать, прокручивать и печатать на этом телефоне своей мышью и клавиатурой, когда отладка по Wi-Fi недоступна (например, по Bluetooth). TwinDesk выполняет только то, что присылает этот компьютер, пока вы делитесь его курсором; он не читает ваш экран.</string>
+    <string name="input_service_desc">Позволяет компьютеру, сопряжённому в TwinDesk, нажимать, прокручивать и печатать на этом телефоне своей мышью и клавиатурой, когда отладка по Wi-Fi недоступна (например, по Bluetooth). TwinDesk выполняет только то, что присылает этот компьютер, пока вы делитесь его курсором; он не читает ваш экран. Единственное исключение, только если вы его включите: чтобы разблокировать этот телефон с компьютера, он находит поле ввода PIN-кода на экране блокировки или в блокировке приложений и вводит туда вашу блокировку.</string>
     <string name="label_screen">Экран Mac</string>
     <string name="label_remote">Пульт</string>
     <string name="label_deck">Deck</string>
     <string name="label_send">Отправить на компьютер</string>
     <string name="label_copy">Копировать на компьютер</string>
     <string name="label_open">Открыть на компьютере</string>
+    <string name="label_files_tile">Файлы TwinDesk</string>
     <string name="label_clip_tile">Отправить буфер обмена</string>
     <string name="label_power_tile">TwinDesk</string>
     <string name="widget_perf">Производительность ПК</string>

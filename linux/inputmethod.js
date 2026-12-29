@@ -30,28 +30,57 @@ function run(cmd, args) {
 }
 
 class InputMethods {
-  constructor(exec = run) {
+  constructor(exec = run, now = Date.now) {
     this.exec = exec;
-    this.kind = undefined; // 'fcitx5' | 'ibus' | null (none running), found on first use
+    this.now = now;
+    this.kind = undefined; // 'fcitx5' | 'ibus', once one is found running
+    this.checkedAt = -Infinity; // when none was last found: looked for again after a while,
+    // so an input method started after TwinDesk (or a session that starts one late) is
+    // picked up without a restart, without probing on every keyLayout either
     this.before = null; // {engine, active}: in use before select(), for restore()
   }
 
   async _kind() {
-    if (this.kind !== undefined) return this.kind;
-    if (await this.exec('fcitx5-remote', ['-n'])) this.kind = 'fcitx5';
-    else if (await this.exec('ibus', ['engine'])) this.kind = 'ibus';
-    else this.kind = null;
-    return this.kind;
+    if (this.kind) return this.kind;
+    // available() and current() ask together (wrap's keyLayout): they share one probe,
+    // or the second would read the throttle below as "none running" mid-probe.
+    if (this.probing) return this.probing;
+    if (this.now() - this.checkedAt < 30000) return null;
+    this.checkedAt = this.now();
+    this.probing = (async () => {
+      if (await this.exec('fcitx5-remote', ['-n'])) this.kind = 'fcitx5';
+      else if (await this.exec('ibus', ['engine'])) this.kind = 'ibus';
+      return this.kind || null;
+    })().finally(() => { this.probing = null; });
+    return this.probing;
   }
 
   // {engine, active}: the engine in use and whether it composes (Fcitx 5's 2; IBus: always).
-  async _now() {
+  async _now(again = true) {
     const kind = await this._kind();
     if (kind === 'fcitx5') {
       const engine = await this.exec('fcitx5-remote', ['-n']);
+      if (!engine) { // it stopped: the other one may have taken over
+        this._gone();
+        return again ? this._now(false) : null;
+      }
       return { engine, active: (await this.exec('fcitx5-remote', [])) === '2' };
     }
-    if (kind === 'ibus') return { engine: await this.exec('ibus', ['engine']), active: true };
+    if (kind === 'ibus') {
+      const engine = await this.exec('ibus', ['engine']);
+      if (!engine) {
+        this._gone();
+        return again ? this._now(false) : null;
+      }
+      return { engine, active: true };
+    }
+    return null;
+  }
+
+  // The one that was running is gone: forget it and look again next time.
+  _gone() {
+    this.kind = undefined;
+    this.checkedAt = -Infinity;
     return null;
   }
 
@@ -107,7 +136,7 @@ class InputMethods {
     if (this.kind === 'fcitx5') {
       await this.exec('fcitx5-remote', ['-s', was.engine]);
       if (!was.active) await this.exec('fcitx5-remote', ['-c']);
-    } else await this.exec('ibus', ['engine', was.engine]);
+    } else if (this.kind === 'ibus') await this.exec('ibus', ['engine', was.engine]);
   }
 }
 

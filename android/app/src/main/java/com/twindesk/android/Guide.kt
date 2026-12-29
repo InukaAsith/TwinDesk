@@ -61,7 +61,15 @@ object Guide {
     }
 }
 
-private val xiaomi = Build.MANUFACTURER.equals("Xiaomi", true) || Build.BRAND.equals("POCO", true) || Build.BRAND.equals("Redmi", true)
+// HyperOS and MIUI's Autostart list, or the app's own page where it isn't.
+internal fun openAutostart(ctx: Context) {
+    val list = Intent().setClassName("com.miui.securitycenter", "com.miui.permcenter.autostart.AutoStartManagementActivity").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    runCatching { ctx.startActivity(list) }.onFailure {
+        runCatching { ctx.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, android.net.Uri.parse("package:${ctx.packageName}")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+    }
+}
+
+internal val xiaomi = Build.MANUFACTURER.equals("Xiaomi", true) || Build.BRAND.equals("POCO", true) || Build.BRAND.equals("Redmi", true)
 
 @Composable
 fun WirelessGuide(core: Core, ctx: Context, v: Int) {

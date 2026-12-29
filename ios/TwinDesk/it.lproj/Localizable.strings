@@ -10,3 +10,6 @@ Files = "File";
 "Show Computer’s Screen" = "Mostra lo schermo del computer";
 "Play or Pause on Computer" = "Riproduci o metti in pausa sul computer";
 "Lock Computer" = "Blocca il computer";
+"Send Clipboard in Background" = "Invia appunti in background";
+"Sends what Get Clipboard gives it to the connected computer, without opening TwinDesk." = "Invia al computer connesso ciò che fornisce Ottieni appunti, senza aprire TwinDesk.";
+Content = "Contenuto";

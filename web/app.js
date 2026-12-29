@@ -19,11 +19,11 @@
   // As in the apps: the English text is the key; web/lang/<language>.js (written in by web/lang/pick.js
   // before this script) gives another language's; anything missing stays English. {name} parts are
   // filled once, so braces in a computer's name stay as they are. What goes to the computer stays English.
-  const LANGUAGES = [['en', 'English', '🇬🇧'], ['zh-CN', '简体中文', '🇨🇳'], ['zh-TW', '繁體中文', ''], ['ru', 'Русский', '🇷🇺'], ['tr', 'Türkçe', '🇹🇷'], ['pt-BR', 'Português (Brasil)', '🇧🇷'], ['de', 'Deutsch', '🇩🇪'], ['es', 'Español', '🇪🇸'], ['he', 'עברית', '🇮🇱'], ['pl', 'Polski', '🇵🇱'], ['pa', 'ਪੰਜਾਬੀ', '🇮🇳'], ['it', 'Italiano', '🇮🇹'], ['uk', 'Українська', '🇺🇦'], ['si', 'සිංහල', '🇱🇰'], ['id', 'Bahasa Indonesia', '🇮🇩'], ['fr', 'Français', '🇫🇷']];
+  const LANGUAGES = [['en', 'English', '🇬🇧'], ['zh-CN', '简体中文', '🇨🇳'], ['zh-TW', '繁體中文', ''], ['ru', 'Русский', '🇷🇺'], ['tr', 'Türkçe', '🇹🇷'], ['pt-BR', 'Português (Brasil)', '🇧🇷'], ['de', 'Deutsch', '🇩🇪'], ['es', 'Español', '🇪🇸'], ['he', 'עברית', '🇮🇱'], ['pl', 'Polski', '🇵🇱'], ['pa', 'ਪੰਜਾਬੀ', '🇮🇳'], ['it', 'Italiano', '🇮🇹'], ['uk', 'Українська', '🇺🇦'], ['si', 'සිංහල', '🇱🇰'], ['id', 'Bahasa Indonesia', '🇮🇩'], ['fr', 'Français', '🇫🇷'], ['ar', 'العربية', '🇪🇬'], ['fa', 'فارسی', '🇮🇷']];
   const LANG = (window.TwinDeskWeb && window.TwinDeskWeb.lang) || 'en';
   const MESSAGES = (window.TwinDeskWeb && window.TwinDeskWeb.messages) || {};
   document.documentElement.lang = LANG;
-  document.documentElement.dir = LANG === 'he' ? 'rtl' : 'ltr';
+  document.documentElement.dir = LANG === 'he' || LANG === 'ar' || LANG === 'fa' ? 'rtl' : 'ltr';
   function tr(text, vars) {
     const s = MESSAGES[text] || text.replace(/^[^|]*\|/, '');
     return vars ? s.replace(/\{(\w+)\}/g, (x, k) => (k in vars ? String(vars[k]) : x)) : s;
@@ -104,6 +104,13 @@
     display: 'M3 4h14v9H3z M7 17h6 M10 13v4',
     cast: 'M2.5 4h15v9.5h-15z M7 17h6 M10 6.5v4.5 M7.8 8.8L10 11l2.2-2.2', // a screen that receives (not Apple's AirPlay symbol)
     files: 'M3 5h5l1.5 2H17v9H3z',
+    deck: 'M3 3.5h5.5V9H3z M11.5 3.5H17V9h-5.5z M3 11.5h5.5V17H3z M11.5 11.5H17V17h-5.5z',
+    apps: 'M3 4h14v12H3z M3 7.5h14 M5.2 5.8h.1 M7.2 5.8h.1',
+    plugins: 'M7.5 5V3 M12.5 5V3 M5 5h10v4.5a5 5 0 0 1-10 0z M10 14.5V17.5',
+    back: 'M12.5 4 6.5 10l6 6',
+    edit: 'M4 16l.8-3.5L13.5 3.8l2.7 2.7-8.7 8.7z M11.8 5.5l2.7 2.7',
+    fit: 'M2.5 4.5v11 M17.5 4.5v11 M5.5 10h9 M7.5 8l-2 2 2 2 M12.5 8l2 2-2 2',
+    flick: 'M8.5 4h8v12h-8z M2.5 7h3.5 M1.5 10h4.5 M2.5 13h3.5',
     drop: 'M4 4.5h12a1.5 1.5 0 0 1 1.5 1.5v7a1.5 1.5 0 0 1-1.5 1.5H9l-4 3v-3H4A1.5 1.5 0 0 1 2.5 13V6A1.5 1.5 0 0 1 4 4.5z M6.5 8.5h7 M6.5 11h4',
     drive: 'M3 11.5 5 4.5h10l2 7 M3 11.5h14v4H3z M13.5 13.5h.1',
     link: 'M8.5 11.5a3.2 3.2 0 0 0 4.5 0l2.5-2.5a3.2 3.2 0 0 0-4.5-4.5l-.8.8 M11.5 8.5a3.2 3.2 0 0 0-4.5 0L4.5 11a3.2 3.2 0 0 0 4.5 4.5l.8-.8',
@@ -143,6 +150,9 @@
     pause: 'M6.5 4.5v11 M13.5 4.5v11',
     next: 'M5 4.5 12 10l-7 5.5z M15 4.5v11',
     prev: 'M15 4.5 8 10l7 5.5z M5 4.5v11',
+    close: 'M5.5 5.5l9 9 M14.5 5.5l-9 9',
+    search: 'M9 3.5a5.5 5.5 0 1 0 0 11 5.5 5.5 0 0 0 0-11z M13 13l4 4',
+    activity: 'M2.5 10.5H6l2-5.5 4 10 2-4.5h3.5',
   };
   function icon(name, size) {
     const s = document.createElementNS(SVG, 'svg');
@@ -154,7 +164,10 @@
     s.append(p);
     return s;
   }
-  const tile = (name, colors, size = 30) => el('span', { class: 'tile', style: `width:${size}px;height:${size}px;border-radius:${Math.round(size * 0.27)}px;background:linear-gradient(${colors[0]},${colors[1]})` }, [icon(name, Math.round(size * 0.62))]);
+  // The coloured icons of the other apps (web/gi), each on a light plate; one without a picture is a line on its colours.
+  const GI = { cast: 'airplay', drop: 'message', drive: 'folder', moon: 'sleep', bolt: 'apps', share: 'present', up: 'files', down: 'phone', ring: 'bell' };
+  const PICS = new Set(['about', 'activity', 'air', 'airplay', 'apps', 'audio', 'bell', 'bluetooth', 'camera', 'clipboard', 'cursor', 'deck', 'display', 'dnd', 'files', 'flick', 'folder', 'gamepad', 'general', 'link', 'lock', 'media', 'message', 'mic', 'next', 'overview', 'phone', 'photo', 'present', 'remote', 'sleep']);
+  const tile = (name, colors, size = 30) => (PICS.has(GI[name] || name) ? el('span', { class: 'tile gi', 'aria-hidden': 'true', style: `width:${size}px;height:${size}px;border-radius:${Math.round(size * 0.32)}px;--gi:url(/gi/${GI[name] || name}.webp)` }) : el('span', { class: 'tile', style: `width:${size}px;height:${size}px;border-radius:${Math.round(size * 0.27)}px;background:linear-gradient(${colors[0]},${colors[1]})` }, [icon(name, Math.round(size * 0.62))]));
   const btn = (label, onclick, cls = '', ico) => el('button', { class: `btn ${cls}`.trim(), onclick, type: 'button' }, [ico ? icon(ico) : null, label]);
   function sw(onchange) {
     const i = el('input', { type: 'checkbox', class: 'sw', role: 'switch' });
@@ -204,7 +217,8 @@
   const ago = (t) => {
     const s = Math.round((Date.now() - t) / 1000);
     if (s < 45) return 'now';
-    if (s < 3600) return `${Math.round(s / 60)} min`;
+    const m = Math.round(s / 60);
+    if (m < 60) return `${m} min`;
     if (s < 86400) return new Date(t).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
     return new Date(t).toLocaleDateString([], { month: 'short', day: 'numeric' });
   };
@@ -270,7 +284,7 @@
   const save = (o) => { try { localStorage.setItem(STORE, JSON.stringify(o)); } catch (_) {} };
   const prefs = {
     sound: true, touch: 'pad', speed: 1, tap: true, pad: {}, pen: true, control: true, pacing: 'fast', quality: 'auto', mode: 'mirror', full: false,
-    theme: 'system', accent: '#0a84ff', keepAlive: false, push: true,
+    theme: 'system', accent: '#0a84ff', solid: false, keepAlive: false, push: true,
     ...((load().prefs) || {}),
   };
   const savePrefs = () => { const o = load(); o.prefs = prefs; save(o); };
@@ -289,6 +303,7 @@
     chat: [],
     uploads: new Map(), // local id -> {name, size, sent}
     notifs: [], notifsOn: false, unseen: 0,
+    plugins: 0, // how many plugins of the computer's have a page for this device (web/plugins.js)
     screen: { status: 'off', on: false },
     picture: null, // [w, h] of what the viewer shows
     remote: null, // remote.state
@@ -311,10 +326,11 @@
   function applyLook() {
     const h = document.documentElement;
     h.classList.toggle('dark', isDark());
+    h.classList.toggle('solid', !!prefs.solid);
     h.classList.remove('mac');
     h.style.setProperty('--accent', prefs.accent || '#0a84ff');
     const m = $('theme-color');
-    if (m) requestAnimationFrame(() => { m.content = getComputedStyle(document.body).backgroundColor; });
+    if (m) requestAnimationFrame(() => { m.content = getComputedStyle(h).backgroundColor; });
     for (const img of document.querySelectorAll('img.logo')) img.src = logo();
   }
   darkQ.addEventListener('change', () => { applyLook(); });
@@ -547,6 +563,7 @@
       if (prev && prev.sock === sock) { if (ws && ws.readyState === 1) return; prev = null; return; }
       if (ws !== sock) return;
       ws = null;
+      if (!prev) partsClosed();
       if (prev && moveBack()) return render();
       // The cable came out under it: straight back on the page's own address.
       if (via && e.code !== 4001 && e.code !== 4002 && !S.paused) { via = ''; tries = 0; return connect(true); }
@@ -624,7 +641,7 @@
       case 'pc.links': if (S.pc) { S.pc.ips = m.ips || S.pc.ips; S.pc.cable = m.cable || []; } probeCable(); break;
       case 'pong': lastPong = performance.now(); S.rtt = Math.max(1, Math.round(performance.now() - m.at)); renderTop(); refresh('connection', 'receive'); break;
       case 'clip': S.clip = { text: m.text || '', at: m.at, from: m.from, history: m.history || S.clip.history }; refresh('clipboard', 'overview'); if (copyWant) copyLatest(); break;
-      case 'chat.all': S.chat = m.items || []; refresh('files', 'drop', 'overview'); break;
+      case 'chat.all': S.chat = m.items || []; if (load().dropSeen === undefined) dropSeen(); refresh('files', 'drop', 'overview'); break;
       case 'chat.add':
         S.chat.push(m.item);
         if (m.item.from === 'pc' && !document.hidden && cur !== 'drop' && cur !== 'files') toast(m.item.file ? tr('{name} sent {file}', { name: pcName(), file: m.item.file.name }) : `${pcName()}: ${String(m.item.text).slice(0, 60)}`);
@@ -691,11 +708,22 @@
         presentBar();
         refresh('send');
         break;
-      case 'dev.state': S.devs = { can: m.can || {}, state: m.state || {} }; refresh('overview'); break;
+      case 'dev.state': S.devsAt = Date.now(); S.devs = { can: m.can || {}, state: m.state || {} }; refresh('overview'); break;
       case 'dev.error': toast(tr('Could not {action}: {reason}', { action: m.do, reason: m.why })); break;
       case 'mount': S.mount = m; refresh('mount'); break;
-      case 'media.state': S.media = m; paintMedia(); refresh('background', 'overview'); break;
-      default: break;
+      case 'media.state': S.media = m; paintMedia(); refresh('background', 'overview', 'deck'); break;
+      case 'pc.has': if (S.pc) { S.pc.deck = !!m.deck; renderNav(); if (cur === 'deck') show('deck'); } break;
+      case 'plugin.ph':
+        if (m.k === 'pages') {
+          const n = (m.pages || []).length;
+          if (n !== S.plugins) { S.plugins = n; renderNav(); if (cur === 'plugins' && !n) show('overview'); }
+          if (!n && !LIVE.plugins && !coming.plugins) break; // none, and nothing of it loaded
+        }
+        partSay('plugins', m);
+        break;
+      default:
+        if (m.t.startsWith('deck.')) partSay('deck', m);
+        else if (/^(papps?|rtc2)\./.test(m.t)) partSay('apps', m);
     }
     if (m.t === 'welcome' || m.t === 'paired') {
       clearInterval(pingTimer);
@@ -721,6 +749,7 @@
     if (!document.hidden) {
       setBadge(0);
       send({ t: 'seen' });
+      if (cur === 'overview') askState();
       if (S.creds && !ws) { tries = 0; connect(); }
       if (overlay) lockScreen(true);
     }
@@ -729,15 +758,20 @@
 
   // ---------------------------------------------------------------- the frame
   const PAGES = [
-    { id: 'overview', title: tr('Overview'), icon: 'overview', c: ['#8E8E93', '#636366'], g: 1 },
+    { id: 'overview', title: tr('Home'), icon: 'overview', c: ['#8E8E93', '#636366'], g: 1 },
     { id: 'connection', title: tr('Connection'), icon: 'link', c: ['#30D158', '#248A3D'], g: 1 },
     { id: 'receive', title: tr('Receive screen'), short: tr('Screen'), icon: 'display', c: ['#5AC8FA', '#0A84FF'], g: 2 },
     { id: 'send', title: tr('Send screen'), icon: 'cast', c: ['#64D2FF', '#5E5CE6'], g: 2 },
     { id: 'remote', title: tr('Remote'), icon: 'remote', c: ['#BF5AF2', '#8944AB'], g: 3 },
+    { id: 'deck', title: tr('Deck'), icon: 'deck', c: ['#BF5AF2', '#5E5CE6'], g: 3 },
+    { id: 'apps', title: tr('Apps'), icon: 'apps', c: ['#64D2FF', '#0A84FF'], g: 3 },
+    { id: 'plugins', title: tr('Plugins'), icon: 'plugins', c: ['#30D158', '#248A3D'], g: 3 },
     { id: 'clipboard', title: tr('Clipboard'), icon: 'clipboard', c: ['#64D2FF', '#30B0C7'], g: 4 },
     { id: 'notifications', title: tr('Notifications'), short: tr('Alerts'), icon: 'bell', c: ['#FF6961', '#FF3B30'], g: 4 },
     { id: 'files', title: tr('Files'), icon: 'files', c: ['#64D2FF', '#0A84FF'], g: 4 },
+    { id: 'flick', title: tr('Flick'), icon: 'flick', c: ['#64D2FF', '#5E5CE6'], g: 4 },
     { id: 'drop', title: tr('Drop'), icon: 'drop', c: ['#FFB340', '#FF9500'], g: 4 },
+    { id: 'activity', title: tr('Activity'), icon: 'activity', c: ['#BF5AF2', '#5E5CE6'], g: 4 },
     { id: 'mount', title: tr('Mount'), icon: 'drive', c: ['#AEAEB2', '#636366'], g: 4 },
     { id: 'sound', title: tr('Sound'), icon: 'audio', c: ['#FF6482', '#FF2D55'], g: 5 },
     { id: 'camera', title: tr('Camera'), icon: 'camera', c: ['#BF5AF2', '#8944AB'], g: 5 },
@@ -747,6 +781,8 @@
     { id: 'about', title: tr('About'), icon: 'about', c: ['#64D2FF', '#0A84FF'], g: 'bottom' },
   ];
   const PAGE = Object.fromEntries(PAGES.map((p) => [p.id, p]));
+  // Flick turned off or uninstalled on the computer: no tab for it. The Deck, the apps and plugins' pages: only where it has them.
+  const here = (p) => (p.id === 'deck' || p.id === 'apps' ? !!(S.pc && S.pc[p.id]) : p.id === 'plugins' ? S.plugins > 0 : p.id !== 'flick' || !S.creds || !S.pc || S.pc.flick !== false);
   const BOTTOM = ['overview', 'receive', 'files', 'drop'];
   let cur = 'overview';
   let more = false;
@@ -767,6 +803,7 @@
     if (!S.creds) {
       navEl = null;
       sideEl = null;
+      closeSearch();
       root.replaceChildren(topEl, sheetEl);
     } else if (wide) {
       sideEl = el('nav', { class: 'side' });
@@ -808,15 +845,15 @@
         const p = PAGE[id] || { title: tr('More'), icon: 'more' };
         const count = id === 'more' && S.unseen ? el('i', { class: 'count', text: String(Math.min(99, S.unseen)) }) : null;
         const live = id === 'receive' && S.screen.on ? el('span', { class: 'dot' }) : null;
-        return el('button', { class: on ? 'on' : '', onclick: () => (id === 'more' ? showMore() : show(id)) }, [
-          el('span', { class: 'pill' }, [icon(p.icon, 24), count, live]), el('span', { text: p.short || p.title }),
+        return el('button', { type: 'button', class: on ? 'on' : '', 'aria-current': on ? 'page' : null, onclick: () => (id === 'more' ? showMore() : show(id)) }, [
+          el('span', { class: 'pill' }, [icon(p.icon, 22), count, live]), el('span', { class: 'lbl', text: p.short || p.title }),
         ]);
       }));
     }
     if (sideEl) {
-      const kids = [topEl];
+      const kids = [topEl, sideDevice(), el('button', { type: 'button', class: 'side-search', onclick: () => openSearch() }, [icon('search', 17), el('span', { text: tr('Search') }), el('kbd', { text: ME.os === 'mac' || ME.apple ? '⌘K' : 'Ctrl K' })])];
       let g = null;
-      for (const p of PAGES) {
+      for (const p of PAGES.filter(here)) {
         if (p.g === 'bottom' && g !== 'bottom') kids.push(el('div', { class: 'sep' }));
         else if (g !== null && p.g !== g) kids.push(el('div', { class: 'group' }));
         g = p.g;
@@ -825,6 +862,21 @@
       sideEl.replaceChildren(...kids);
     }
   }
+  // The computer, under the name in the sidebar; a tap goes to its Home.
+  let sideDev = null;
+  function sideDevice() {
+    const who = el('span', { class: 't' });
+    const dot = el('span', { class: 'dot' });
+    sideDev = el('button', { type: 'button', class: 'side-dev', onclick: () => show('overview') }, [devicePic('mini'), who, dot]);
+    sideDev.update = () => {
+      const b = battery();
+      sideDev.classList.toggle('on', online());
+      dot.className = `dot${online() ? ' good' : S.conn === 'offline' || S.conn === 'paused' ? '' : ' warn'}`;
+      keep(who, [pcName(), online(), S.rtt, b, statusText()], () => [el('b', { text: pcName() }), el('span', { text: online() ? [S.rtt != null ? `${S.rtt} ms` : S.link, b >= 0 ? `${b}%` : ''].filter(Boolean).join(' · ') || tr('Connected') : statusText() })]);
+    };
+    sideDev.update();
+    return sideDev;
+  }
   function navState(id) {
     if (id === 'notifications' && S.unseen) return el('span', { class: 'state', text: String(S.unseen) });
     const on = (id === 'receive' && S.screen.on) || (id === 'camera' && S.cam.on) || (id === 'sound' && (S.listening || S.mic.on)) || (id === 'background' && kaOn);
@@ -832,11 +884,14 @@
   }
 
   function show(id) {
-    if (!PAGE[id]) id = 'overview';
+    if (!PAGE[id] || !here(PAGE[id])) id = 'overview';
     if (cur === 'remote' && id !== 'remote') send({ t: 'remote.release' });
+    if (cur !== id && LIVE[cur] && LIVE[cur].left) LIVE[cur].left();
     cur = id;
     more = false;
     if (id === 'notifications') S.unseen = 0;
+    if (id === 'overview') askState();
+    if (id === 'drop') dropSeen();
     let v = built.get(id);
     if (!v) {
       const page = el('div', { class: 'page' });
@@ -846,13 +901,20 @@
     }
     sheetEl.replaceChildren(v.el);
     const narrow = !wideQ.matches;
-    sheetEl.classList.toggle('gap', narrow && !!S.creds && id !== 'overview');
-    if (narrow && S.creds) topEl.hidden = id !== 'overview';
+    sheetEl.classList.toggle('gap', narrow && !!S.creds);
+    if (narrow && S.creds) topEl.hidden = true; // each page has its own title; the computer is on Home
     v.el.scrollTop = 0;
     renderPage();
     renderNav();
   }
   const go = show;
+  // The computer's battery, volume and switches change while nobody looks: asked again when Home is
+  // looked at, at most once a minute (never on a timer).
+  function askState() {
+    if (!online() || !S.devsAt || Date.now() - S.devsAt < 60000) return;
+    S.devsAt = Date.now();
+    send({ t: 'dev.get' });
+  }
   let pendingGo = null;
   // A clipboard alert tapped: what was copied on the computer goes onto this device's clipboard.
   // Browsers let a page write the clipboard only while it's in front (Safari: inside a tap), so when
@@ -862,6 +924,9 @@
     copyWant = false;
     const t = S.clip && S.clip.text;
     if (!t) { copyWant = true; return; } // the computer's clipboard comes with the welcome
+    return offerCopy(t);
+  }
+  async function offerCopy(t) {
     if (document.hasFocus() && (await copyText(t))) { haptic(); return toast(tr('Copied from {name}', { name: pcName() })); }
     const bar = el('div', { class: 'copy-bar' }, [
       el('span', { text: tr('Copied on {name}: {text}', { name: pcName(), text: t.replace(/\s+/g, ' ').slice(0, 80) }) }),
@@ -882,11 +947,11 @@
     more = true;
     if (!wideQ.matches) topEl.hidden = true;
     sheetEl.classList.add('gap');
-    const page = el('div', { class: 'page' }, [head(tr('More'))]);
+    const page = el('div', { class: 'page' }, [head(tr('More'), searchBtn())]);
     let g = null;
     let rows = [];
     const flush = () => { if (rows.length) page.append(card('', rows)); rows = []; };
-    for (const p of PAGES.filter((x) => !BOTTOM.includes(x.id))) {
+    for (const p of PAGES.filter((x) => !BOTTOM.includes(x.id) && here(x))) {
       if (g !== null && p.g !== g) flush();
       g = p.g;
       const r = row(p.title, '', [navState(p.id), el('span', { class: 'chev', text: '›' })], () => show(p.id));
@@ -903,7 +968,7 @@
   const POLICY = {
     receive: [['screen', tr('Viewing the screen')]], sound: [['sound', tr('Computer audio')], ['mic', tr('The microphone')]],
     clipboard: [['clipOut', tr('Receiving the clipboard')], ['clipIn', tr('Sending the clipboard')]], notifications: [['notifs', tr('Notifications')]],
-    files: [['files', tr('Sending files')]], camera: [['camera', tr('The camera')]], remote: [['control', tr('Control')]], send: [['share', tr('Sharing this screen')]],
+    files: [['files', tr('Sending files')]], flick: [['files', tr('Sending files')]], camera: [['camera', tr('The camera')]], remote: [['control', tr('Control')]], deck: [['control', tr('Control')]], apps: [['control', tr('Control')], ['apps', tr('Opening apps')]], send: [['share', tr('Sharing this screen')]],
   };
   function policyNote(v) {
     const off = (POLICY[cur] || []).filter(([k]) => S.allow && S.allow[k] === false).map(([, label]) => label);
@@ -914,11 +979,14 @@
   }
   function renderPage() {
     if (topEl) topEl.update();
+    if (sideEl && sideDev) sideDev.update();
     const v = built.get(cur);
     if (v && !more) { try { policyNote(v); v.render(); } catch (e) { console.error(e); } }
   }
   function refresh(...ids) {
-    if (!more && ids.includes(cur)) renderPage();
+    if (cur === 'drop' && !more && !document.hidden && ids.includes('drop')) dropSeen();
+    // Home and Activity show a little of everything; they make again only what changed.
+    if (!more && (ids.includes(cur) || cur === 'overview' || cur === 'activity')) renderPage();
     if (ids.some((i) => ['notifications', 'receive', 'camera', 'sound', 'background'].includes(i))) renderNav();
   }
   function render() { renderTop(); renderNav(); renderPage(); }
@@ -932,6 +1000,41 @@
 
   // ---------------------------------------------------------------- the pages
   const BUILD = {};
+
+  // Pages in files of their own, loaded when they're first needed: the Deck, the computer's apps, plugins' pages.
+  const PARTS = {
+    deck: ['/shared/deck-model.js', '/shared/deck-catalog.js', '/shared/deck-icons.js', ...(LANG === 'en' ? [] : [`/deck-lang/${LANG}.js`]), '/deck.js'],
+    apps: ['/pcapps.js'], plugins: ['/plugins.js'],
+  };
+  const LIVE = {}; // id → what it gave: {build(page) → render, on(message), left?}
+  const coming = {};
+  const KIT = {
+    el, btn, seg, sw, row, card, tile, icon, toast, haptic: () => haptic(), send, pcName, online, tr, copyText, prefs, needOnline: () => needOnline(),
+    lang: LANG, mobile: ME.mobile, model: ME.model, rtl: document.documentElement.dir === 'rtl',
+    color: (id) => PAGE[id].c, accent: () => prefs.accent || '#0a84ff', media: () => S.media, pcId: () => (S.pc && S.pc.id) || '',
+    offerCopy: (t) => offerCopy(t), freeScreen: () => closeOverlay(),
+  };
+  const script = (src) => new Promise((ok, no) => document.head.append(el('script', { src, onload: ok, onerror: () => no(new Error(src)) })));
+  function part(id) {
+    if (!coming[id]) {
+      coming[id] = (async () => { for (const src of PARTS[id]) await script(src).catch((e) => { if (!src.startsWith('/deck-lang/')) throw e; }); return (LIVE[id] = window.TDParts[id](KIT)); })();
+      coming[id].catch(() => { delete coming[id]; });
+    }
+    return coming[id];
+  }
+  const partSay = (id, m) => { if (LIVE[id]) LIVE[id].on(m); else part(id).then((x) => x.on(m), () => {}); };
+  function partsClosed() { for (const x of Object.values(LIVE)) x.on({ t: 'closed' }); }
+  for (const id of Object.keys(PARTS)) BUILD[id] = (page) => {
+    const hd = head(PAGE[id].title);
+    const wait = el('div', { class: 'card empty', text: tr('Loading…') });
+    page.classList.add('wide-page');
+    page.append(hd);
+    let draw = null;
+    const make = (x) => { wait.remove(); draw = x.build(page); };
+    if (LIVE[id]) make(LIVE[id]);
+    else { page.append(wait); part(id).then((x) => { make(x); if (cur === id) renderPage(); }, () => { wait.textContent = tr('It couldn’t be opened. Try again.'); built.delete(id); }); }
+    return () => { if (draw) draw(); };
+  };
 
   // The two devices and the link between them.
   let heroWas = null; // kept across rebuilds of the page, so the moment it connects is seen
@@ -954,6 +1057,7 @@
     e.update = (buttons, text) => {
       meN.textContent = load().name || ME.model;
       pcN.textContent = pcName();
+      e.classList.toggle('on', online());
       line.className = `line${online() ? ' up' : S.conn === 'connecting' || S.conn === 'boot' ? '' : ' idle'}`;
       // Just connected: the line fills in and both pictures light up once.
       if (online() && heroWas === false) {
@@ -1266,111 +1370,480 @@
     ], v ? el('span', { class: 'muted act', text: tr('Version {version}', { version: v }) }) : null);
   }
 
-  // ---- Overview: the computer, its actions, and what's happening ----
+  // ---- Home: the connected computer, as the other apps draw it ----
+  // The device and its screen at the top, then cards: quick actions and volume, shortcuts, what plays, the
+  // clipboard, notifications, files. Customize Home moves and hides them (kept in this browser). Above them,
+  // cards that come and go by themselves. All of it reads what the page has already: nothing runs for it,
+  // and each part is made again only when what it shows has changed.
+  function keep(e, key, make) {
+    const k = JSON.stringify(key);
+    if (e.kept === k) return;
+    e.kept = k;
+    e.replaceChildren(...[].concat(make()).filter(Boolean));
+  }
+  const can = (what) => !!(S.devs && S.devs.can && S.devs.can[what]);
+  const devState = () => (S.devs && S.devs.state) || {};
+  // Asked of the computer, and shown at once: its answer (dev.state) puts it right if it didn't work.
+  function ask(what, more = {}, state = {}) {
+    if (!needOnline()) return;
+    haptic();
+    send({ t: 'dev.do', do: what, ...more });
+    if (S.devs) S.devs.state = { ...devState(), ...state };
+    refresh('overview');
+  }
+  const ring = () => { const on = !!devState().ringing; ask(on ? 'ringStop' : 'ring', {}, { ringing: !on }); };
+  const lockPc = () => { ask('lock'); toast(tr('Locking {name}', { name: pcName() })); };
+  const sleepPc = () => { ask('sleep'); toast(tr('Putting {name} to sleep', { name: pcName() })); };
+  const flip = (what) => { const on = !devState()[what]; ask(what, { on }, { [what]: on }); };
+  const media = (cmd) => { if (needOnline()) { haptic(); send({ t: 'media.do', cmd }); } };
+  const battery = () => { const n = devState().battery; return online() && Number.isInteger(n) ? n : -1; };
+  const devicePic = (cls = '') => el('div', { class: `dv-pic ${cls}`.trim(), 'aria-hidden': 'true' }, [el('div', { class: 'screen' }), el('div', { class: 'base' })]);
+
+  // The shortcuts: [icon, name, what a tap does, whether it's there, whether it's on].
+  const SHORTCUTS = {
+    screen: ['display', tr('Its screen'), () => openViewer()],
+    voice: ['mic', tr('Voice typing'), () => openRemote('voice')],
+    touchpad: ['cursor', tr('Touchpad'), () => openRemote('pad')],
+    files: ['files', tr('Send files'), () => pickFiles()],
+    photos: ['photo', tr('Photos and videos'), () => pickFiles('image/*,video/*')],
+    clipboard: ['clipboard', tr('Send clipboard'), () => pastePhone()],
+    gamepad: ['gamepad', tr('Gamepad'), () => openRemote('gamepad')],
+    air: ['air', tr('Air mouse'), () => openRemote('air')],
+    present: ['present', tr('Presentation'), () => openRemote('present')],
+    sound: ['audio', tr('Sound'), () => { if (needOnline()) (S.listening ? stopListen : startListen)(); }, null, () => S.listening],
+    camera: ['camera', tr('Camera'), () => go('camera')],
+    share: ['phone', tr('Send screen'), () => go('send'), () => CAN_SHARE, () => S.scr.on],
+    media: ['media', tr('Play'), () => media('toggle'), () => !!(S.pc && S.pc.media), () => !!(S.media && S.media.title && S.media.playing !== false)],
+    next: ['next', tr('Next track'), () => media('next'), () => !!(S.pc && S.pc.media)],
+    lock: ['lock', tr('Lock'), () => lockPc(), () => can('lock')],
+    sleep: ['sleep', tr('Sleep'), () => sleepPc(), () => can('sleep')],
+    ring: ['bell', tr('Ring'), () => ring(), () => can('ring'), () => !!devState().ringing],
+    flick: ['flick', tr('Flick'), () => go('flick'), () => here(PAGE.flick)],
+    deck: ['deck', tr('Deck'), () => go('deck'), () => here(PAGE.deck)],
+    apps: ['apps', tr('Apps'), () => go('apps'), () => here(PAGE.apps)],
+    activity: ['activity', tr('Activity'), () => go('activity')],
+  };
+  const SHORTCUTS_FIRST = ['screen', 'voice', 'touchpad', 'files'];
+  const HOME_CARDS = ['quick', 'tiles', 'playing', 'clip', 'notifs', 'files', 'send'];
+  const known = (list, all) => [...new Set((Array.isArray(list) ? list : []).filter((x) => all.includes(x)))];
+  const shortcuts = () => (Array.isArray(prefs.tiles) ? known(prefs.tiles, Object.keys(SHORTCUTS)) : SHORTCUTS_FIRST);
+  const cardOrder = () => { const o = known(prefs.home, HOME_CARDS); return [...o, ...HOME_CARDS.filter((x) => !o.includes(x))]; };
+  const cardsOff = () => known(prefs.homeOff, HOME_CARDS);
+  // The list with one of its items a place earlier or later, among those that show.
+  function moved(list, id, by, shown = list) {
+    const to = shown[shown.indexOf(id) + by];
+    if (!to) return list;
+    const out = list.filter((x) => x !== id);
+    out.splice(out.indexOf(to) + (by > 0 ? 1 : 0), 0, id);
+    return out;
+  }
+
+  // What's new in Drop since it was last open here.
+  const dropLast = () => S.chat.reduce((n, x) => (x.from === 'pc' && x.kind !== 'files' && x.at > n ? x.at : n), 0);
+  function dropSeen() {
+    const o = load();
+    const last = dropLast();
+    if (last > (o.dropSeen || 0) || o.dropSeen === undefined) { o.dropSeen = last; save(o); }
+  }
+  const dropNew = () => { const seen = load().dropSeen; return seen === undefined ? 0 : S.chat.filter((x) => x.from === 'pc' && x.kind !== 'files' && x.at > seen).length; };
+
+  // The cards that come and go by themselves: [id, icon, title, line, button, its page or action].
+  function liveCards() {
+    const L = [];
+    const here = tr('On {device}', { device: load().name || ME.model });
+    const there = tr('On {device}', { device: pcName() });
+    const b = battery();
+    if (b >= 0 && b <= 20 && !devState().charging) L.push(['battery', b, tr('Low battery'), `${pcName()}, ${tr('{percent}% and not charging', { percent: b })}`]);
+    if (online() && S.listening) L.push(['listen', 'audio', tr('Sound'), here, tr('Stop'), () => stopListen()]);
+    if (S.cam.on) L.push(['cam', 'camera', tr('Camera'), there, tr('Open'), () => go('camera')]);
+    if (S.mic.on) L.push(['mic', 'mic', tr('Microphone'), there, tr('Stop'), () => stopMic()]);
+    if (S.scr.on) L.push(['scr', 'display', tr('Send screen'), there, tr('Open'), () => go('send')]);
+    const ups = [...S.uploads.values()];
+    if (ups.length) {
+      const size = ups.reduce((n, u) => n + u.size, 0), sent = ups.reduce((n, u) => n + u.sent, 0);
+      L.push(['up', 'files', tr('Sending'), tr('{sent} of {size}', { sent: bytes(sent), size: bytes(size) }), tr('Open'), () => go(ups.some((u) => u.to !== 'drop') ? 'files' : 'drop')]);
+    }
+    const wait = S.chat.filter((x) => x.kind === 'files' && x.file && x.from === 'pc' && !x.file.saved).length;
+    if (wait) L.push(['wait', 'files', tr('Files'), tr('{count} new', { count: wait }), tr('Open'), () => go('files')]);
+    const n = dropNew();
+    if (n) L.push(['drop', 'drop', tr('Drop'), tr('{count} new', { count: n }), tr('Open'), () => go('drop')]);
+    return L;
+  }
+  function liveCard([id, ic, title, line, label, run]) {
+    const pic = id === 'battery' ? el('span', { class: 'batt low', style: `--level:${Math.max(6, ic)}%`, 'aria-hidden': 'true' }) : tile(ic, PAGE.files.c, 40);
+    return el('div', { class: 'card live' }, [pic, el('div', { class: 't' }, [el('b', { text: title }), el('span', { text: line })]), label ? btn(label, run, 'small') : null]);
+  }
+
+  // A cover's own colour, for the card behind it: read once for each cover, from a few pixels of it.
+  let coverOf = '';
+  let coverColor = '';
+  function cover(src, then) {
+    if (src === coverOf) return coverColor;
+    coverOf = src;
+    coverColor = '';
+    if (!src) return '';
+    const img = new Image();
+    img.onload = () => {
+      if (src !== coverOf) return;
+      try {
+        const c = el('canvas', { width: 8, height: 8 });
+        const x = c.getContext('2d');
+        x.drawImage(img, 0, 0, 8, 8);
+        const d = x.getImageData(0, 0, 8, 8).data;
+        let r = 0, g = 0, b = 0, w = 0;
+        for (let i = 0; i < d.length; i += 4) { // the livelier a pixel, the more it counts
+          const k = 8 + Math.max(d[i], d[i + 1], d[i + 2]) - Math.min(d[i], d[i + 1], d[i + 2]);
+          r += d[i] * k; g += d[i + 1] * k; b += d[i + 2] * k; w += k;
+        }
+        coverColor = `rgb(${Math.round(r / w)}, ${Math.round(g / w)}, ${Math.round(b / w)})`;
+        then();
+      } catch (_) {}
+    };
+    img.src = src;
+    return '';
+  }
+
+  // The computer's volume: a thick bar, set when it's let go (each change is a question to the computer).
+  function volumeBar() {
+    const pct = el('span', { class: 'pct' });
+    const range = el('input', { type: 'range', min: '0', max: '100', step: '1', 'aria-label': tr('Volume') });
+    const e = el('div', { class: 'level' }, [el('i'), icon('audio'), pct, range]);
+    let held = false;
+    const show = (v) => { e.style.setProperty('--v', `${v}%`); pct.textContent = `${v}%`; };
+    range.oninput = () => { held = true; show(Number(range.value)); };
+    range.onchange = () => { held = false; const level = Number(range.value) / 100; ask('volume', { level }, { volume: level }); };
+    e.set = (v) => { if (held) return; const n = Math.round(v * 100); range.value = String(n); show(n); };
+    return e;
+  }
+
   BUILD.overview = (page) => {
-    page.classList.add('wide-page');
+    page.classList.add('wide-page', 'home');
+    let edit = false; // Customize Home
+    let editTiles = false;
+    let picked = ''; // the shortcut being moved
+    const hd = head(tr('Home'), wideQ.matches ? null : searchBtn());
+
+    // The computer.
     const name = el('h2');
-    const status = el('div', { class: 'dv-status' });
     const dot = el('span', { class: 'dot' });
     const stText = el('span');
-    status.append(dot, stText);
     const actions = el('div', { class: 'dv-actions' });
     const facts = el('dl', { class: 'dv-facts' });
-    const hero = el('div', { class: 'dv-hero' }, [
-      el('div', { class: 'dv-pic' }, [el('div', { class: 'screen' }), el('div', { class: 'base' })]),
-      el('div', { class: 'dv-main' }, [name, status, actions]),
-      facts,
-    ]);
+    const bye = el('button', { class: 'x', type: 'button', 'aria-label': tr('Disconnect'), title: tr('Disconnect'), onclick: () => disconnectHere() }, [icon('close', 18)]);
+    const dv = el('div', { class: 'dv-hero' }, [devicePic(), el('div', { class: 'dv-main' }, [name, el('div', { class: 'dv-status' }, [dot, stText])]), actions, facts, bye]);
     const off = el('div');
-    // Now playing on the computer.
-    const art = el('div', { class: 'art' }, [icon('audio')]);
-    const npT = el('b'), npA = el('span');
-    const ctl = (ic, cmd) => el('button', { type: 'button', 'aria-label': cmd, onclick: () => { haptic(); send({ t: 'media.do', cmd }); } }, [icon(ic)]);
-    const playB = ctl('play', 'toggle');
-    const np = card(tr('Now playing'), [el('div', { class: 'np' }, [art, el('div', { class: 't' }, [npT, npA]), el('div', { class: 'ctl' }, [ctl('prev', 'previous'), playB, ctl('next', 'next')])])]);
-    np.classList.add('span');
-    const clipText = el('div', { class: 'clip-text' });
-    const clip = card(tr('Clipboard'), [el('div', { class: 'pad16' }, [clipText, el('div', { class: 'two' }, [
-      btn(tr('Copy'), () => copy(S.clip.text), 'soft', 'copy'),
-      btn(tr('Send clipboard'), () => pastePhone(), '', 'up'),
-    ])])], link(tr('History'), () => go('clipboard')));
+    const live = el('div', { class: 'lives' });
+
+    // Quick actions and the volume.
+    const quick = el('div', { class: 'acts' });
+    const volume = volumeBar();
+    const act = (ic, label, sub, on, run) => el('button', { type: 'button', class: `act-tile${on ? ' on' : ''}`, 'aria-pressed': on == null ? null : String(!!on), onclick: run }, [on ? el('span', { class: 'on-ic' }, [icon(ic === 'bell' ? 'ring' : ic, 20)]) : tile(ic, PAGE.general.c, 36), el('span', { class: 't' }, [el('b', { text: label }), el('span', { text: sub })])]);
+
+    // Shortcuts.
+    const tiles = el('div', { class: 'tiles' });
+    const tileTools = el('div');
+    const editBtn = link(tr('Edit'), () => { editTiles = !editTiles; picked = ''; renderPage(); });
+    const saveTiles = (list) => { prefs.tiles = list; savePrefs(); renderPage(); };
+
+    // What plays on the computer.
+    const np = el('div', { class: 'np' });
+
+    const clipList = el('div', { class: 'card mini-list' });
     const nList = el('div', { class: 'card mini-list' });
-    const notifs = el('div', { class: 'card-wrap' }, [el('div', { class: 'card-title' }, [el('span', { text: tr('Latest notifications') }), link(tr('See all'), () => go('notifications'))]), nList]);
     const fList = el('div', { class: 'card mini-list' });
-    const files = el('div', { class: 'card-wrap' }, [el('div', { class: 'card-title' }, [el('span', { text: tr('Recent files') }), link(tr('See all'), () => go('files'))]), fList]);
-    const zone = el('div', { class: 'dropzone slim', onclick: () => pickFiles() }, [icon('up', 28), el('b', { text: tr('Drop files here') }), el('span', { text: tr('or click to choose') })]);
-    const sendCard = card(tr('Send files'), [zone]);
+    const zone = el('div', { class: 'dropzone slim', role: 'button', tabindex: '0', onclick: () => pickFiles(), onkeydown: (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pickFiles(); } } }, [icon('up', 28), el('b', { text: tr('Drop files here') }), el('span', { text: tr('or click to choose') })]);
     zone.ondragover = (e) => { e.preventDefault(); zone.classList.add('over'); };
     zone.ondragleave = () => zone.classList.remove('over');
     zone.ondrop = (e) => { e.preventDefault(); zone.classList.remove('over'); if (e.dataTransfer.files.length) upload([...e.dataTransfer.files], true); };
-    const btSw = sw((v) => send({ t: 'dev.do', do: 'bluetooth', on: v }));
-    const dndSw = sw((v) => send({ t: 'dev.do', do: 'dnd', on: v }));
-    const btRow = row(tr('Bluetooth'), '', [btSw]);
-    const dndRow = row(tr('Do Not Disturb'), '', [dndSw]);
-    const controls = card(tr('Controls'), [btRow, dndRow]);
-    // The clipboard and Send files side by side first, at iPad and desktop widths alike; then the rest in pairs.
-    const grid = el('div', { class: 'ov-grid' }, [clip, sendCard, np, notifs, files, controls]);
+
+    // Each card: its title, what's in it, the link beside the title, and whether it has something to show.
+    const C = {
+      quick: { title: tr('Quick actions'), body: el('div', {}, [quick, volume]), wide: true, has: () => online() && ['bluetooth', 'dnd', 'sleep', 'ring', 'volume'].some(can) },
+      tiles: { title: tr('Shortcuts'), body: el('div', {}, [tiles, tileTools]), act: editBtn, wide: true, has: () => online() },
+      playing: { title: tr('Now playing'), body: np, wide: true, has: () => online() && !!(S.pc && S.pc.media && S.media && S.media.title) },
+      clip: { title: '', body: clipList, act: link(tr('History'), () => go('clipboard')), has: () => online() && !!S.clip.text },
+      notifs: { title: tr('Latest notifications'), body: nList, act: link(tr('See all'), () => go('notifications')), has: () => S.notifs.length > 0 },
+      files: { title: tr('Recent files'), body: fList, act: link(tr('See all'), () => go('files')), has: () => S.chat.some((x) => x.file) },
+      send: { title: tr('Send files'), body: el('div', { class: 'card' }, [zone]), has: () => online() && !(ME.mobile && !IPAD) },
+    };
+    const nameOf = (id) => (id === 'clip' ? tr('Clipboard') : C[id].title);
+    for (const [id, c] of Object.entries(C)) {
+      c.t = el('span', { text: c.title });
+      c.tools = el('span', { class: 'edit-tools' }, [
+        el('button', { type: 'button', 'aria-label': `${tr('Move up')}: ${nameOf(id)}`, title: tr('Move up'), onclick: () => place(id, -1) }, [icon('up', 18)]),
+        el('button', { type: 'button', 'aria-label': `${tr('Move down')}: ${nameOf(id)}`, title: tr('Move down'), onclick: () => place(id, 1) }, [icon('down', 18)]),
+        btn(tr('Hide'), () => { prefs.homeOff = [...cardsOff(), id]; savePrefs(); renderPage(); }, 'small'),
+      ]);
+      c.el = el('section', { class: `card-wrap${c.wide ? ' span' : ''}`, 'aria-label': nameOf(id) }, [el('div', { class: 'card-title' }, [c.t, c.act || null, c.tools]), c.body]);
+    }
+    const place = (id, by) => {
+      const list = cardOrder();
+      prefs.home = moved(list, id, by, list.filter((x) => !cardsOff().includes(x)));
+      savePrefs();
+      renderPage();
+    };
+    const grid = el('div', { class: 'ov-grid' });
+    const foot = el('div', { class: 'home-foot' });
     const inst = installCard();
     const secOffer = secureOffer();
-    page.append(hero, off, secOffer, inst, grid);
-    return () => {
-      inst.update();
-      secOffer.update();
-      const can = (S.devs && S.devs.can) || {};
-      const st = (S.devs && S.devs.state) || {};
-      const ringing = !!st.ringing;
+    page.append(hd, live, dv, off, secOffer, inst, grid, foot);
+
+    function paintHero() {
+      const b = battery();
+      dv.classList.toggle('on', online());
       name.textContent = pcName();
       dot.className = `dot${online() ? ' good' : S.conn === 'offline' || S.conn === 'paused' ? '' : ' warn'}`;
-      stText.textContent = [statusText(), osName(S.pc && S.pc.os)].filter(Boolean).join(' · ');
-      const A = online() ? [
-        btn(tr('Show screen'), () => openViewer(), 'primary', 'display'),
-        btn(tr('Send files'), () => pickFiles(), '', 'up'),
-        can.ring && btn(ringing ? tr('Stop ringing') : tr('Ring'), () => { haptic(); send({ t: 'dev.do', do: ringing ? 'ringStop' : 'ring' }); st.ringing = !ringing; renderPage(); }, ringing ? 'on' : '', 'ring'),
-        can.lock && btn(tr('Lock'), () => { haptic(); send({ t: 'dev.do', do: 'lock' }); toast(tr('Locking {name}', { name: pcName() })); }, '', 'lock'),
-        can.sleep && btn(tr('Sleep'), () => { haptic(); send({ t: 'dev.do', do: 'sleep' }); toast(tr('Putting {name} to sleep', { name: pcName() })); }, '', 'sleep'),
-        btn(tr('Disconnect'), () => disconnectHere(), '', 'stop'),
-      ] : S.conn === 'paused' ? [
-        btn(tr('Connect'), () => reconnect(), 'primary'),
-        btn(tr('Use another computer'), () => forgetHere()),
+      stText.textContent = [online() ? '' : statusText(), osName(S.pc && S.pc.os), online() ? S.link : '', online() && S.rtt != null ? `${S.rtt} ms` : '', b >= 0 ? tr('Battery {percent}%', { percent: b }) + (devState().charging ? `, ${tr('Charging')}` : '') : ''].filter(Boolean).join(' · ');
+      bye.hidden = !online();
+      keep(actions, [S.conn, can('lock')], () => (online() ? [
+        btn(tr('Screen'), () => openViewer(), 'primary', 'display'),
+        can('lock') && btn(tr('Lock'), () => lockPc(), '', 'lock'),
       ] : [
-        btn(tr('Try again'), () => { tries = 0; connect(); }, 'primary'),
+        S.conn === 'paused' ? btn(tr('Connect'), () => reconnect(), 'primary') : btn(tr('Try again'), () => { tries = 0; connect(); }, 'primary'),
         btn(tr('Use another computer'), () => forgetHere()),
-      ];
-      actions.replaceChildren(...A.filter(Boolean));
+      ]));
       const F = [
         [tr('Connection'), [S.link, S.secure ? tr('Secure') : tr('Not secure')].filter(Boolean).join(' · ')],
         [tr('Latency'), online() && S.rtt != null ? `${S.rtt} ms` : '—'],
         [tr('Address'), (S.pc && S.pc.ips && S.pc.ips[0]) || location.hostname],
         ['TwinDesk', (S.pc && S.pc.version) || '—'],
       ];
-      facts.replaceChildren(...F.flatMap(([k, v]) => [el('dt', { text: k }), el('dd', { text: v })]));
-      off.replaceChildren(...(online() ? [] : [offlineNote()]));
+      keep(facts, F, () => F.flatMap(([k, v]) => [el('dt', { text: k }), el('dd', { text: v })]));
+      keep(off, [S.conn, S.paused, pcName()], () => (online() ? [] : [offlineNote()]));
+      const L = liveCards();
+      keep(live, L.map((x) => x.slice(0, 5)), () => L.map(liveCard));
+    }
+
+    function paintQuick() {
+      const st = devState();
+      const onOff = (v) => (v ? tr('On') : tr('Off'));
+      keep(quick, [can('bluetooth'), can('dnd'), can('sleep'), can('ring'), !!st.bluetooth, !!st.dnd, !!st.ringing, pcName()], () => [
+        can('bluetooth') && act('bluetooth', tr('Bluetooth'), onOff(st.bluetooth), !!st.bluetooth, () => flip('bluetooth')),
+        can('dnd') && act('dnd', tr('Do not disturb'), onOff(st.dnd), !!st.dnd, () => flip('dnd')),
+        can('sleep') && act('sleep', tr('Sleep'), pcName(), null, () => sleepPc()),
+        can('ring') && act('bell', st.ringing ? tr('Stop') : tr('Ring'), pcName(), !!st.ringing, () => ring()),
+      ]);
+      volume.hidden = !can('volume') || typeof st.volume !== 'number';
+      if (!volume.hidden) volume.set(st.volume);
+    }
+
+    function paintTiles() {
+      const all = Object.keys(SHORTCUTS);
+      const here = (id) => !SHORTCUTS[id][3] || SHORTCUTS[id][3]();
+      const list = shortcuts();
+      const shown = list.filter(here);
+      const on = shown.filter((id) => SHORTCUTS[id][4] && SHORTCUTS[id][4]());
+      const label = (id) => (id === 'media' && on.includes(id) ? tr('Pause') : id === 'ring' && on.includes(id) ? tr('Stop') : SHORTCUTS[id][1]);
+      editBtn.textContent = editTiles ? tr('Done') : tr('Edit');
+      tiles.classList.toggle('editing', editTiles);
+      keep(tiles, [shown, on, editTiles, picked], () => (shown.length ? shown.map((id) => el('button', {
+        type: 'button', class: `qtile${on.includes(id) ? ' on' : ''}${editTiles && picked === id ? ' picked' : ''}`,
+        onclick: () => { if (!editTiles) return SHORTCUTS[id][2](); picked = picked === id ? '' : id; renderPage(); },
+      }, [tile(SHORTCUTS[id][0], PAGE.files.c, 40), el('span', { text: label(id) }), on.includes(id) ? el('span', { class: 'dot' }) : null])) : [el('div', { class: 'muted none', text: editTiles ? tr('Add shortcuts below.') : tr('No shortcuts. Tap Edit to add some.') })]));
+      keep(tileTools, [editTiles, picked, list, all.filter(here)], () => (!editTiles ? [] : [
+        picked && list.includes(picked) ? el('div', { class: 'tile-tools' }, [
+          el('b', { text: SHORTCUTS[picked][1] }),
+          btn(tr('Move up'), () => saveTiles(moved(list, picked, -1, shown)), 'small'),
+          btn(tr('Move down'), () => saveTiles(moved(list, picked, 1, shown)), 'small'),
+          btn(tr('Remove'), () => { const id = picked; picked = ''; saveTiles(list.filter((x) => x !== id)); }, 'small danger'),
+        ]) : null,
+        el('div', { class: 'tile-more' }, all.filter((id) => here(id) && !list.includes(id)).map((id) => el('button', { type: 'button', class: 'chip', 'aria-label': `${tr('Add')}: ${SHORTCUTS[id][1]}`, onclick: () => saveTiles([...list, id]) }, [icon('plus', 16), SHORTCUTS[id][1]]))),
+      ]));
+    }
+
+    function paintPlaying() {
       const m = S.media || {};
-      np.hidden = !(S.pc && S.pc.media && m.title && online());
-      npT.textContent = m.title || '';
-      npA.textContent = [m.artist, m.album].filter(Boolean).join(' — ');
-      art.style.backgroundImage = m.art ? `url("${m.art}")` : '';
-      art.firstChild.style.display = m.art ? 'none' : '';
-      playB.replaceChildren(icon(m.playing === false ? 'play' : 'pause'));
-      clipText.textContent = S.clip.text || tr('The clipboard is empty');
-      clipText.classList.toggle('muted', !S.clip.text);
-      clip.hidden = !online();
+      const tint = cover(m.art || '', () => refresh('overview'));
+      np.style.setProperty('--cover', tint || 'transparent');
+      const ctl = (ic, label, cmd, cls = '') => el('button', { type: 'button', class: cls, 'aria-label': label, onclick: () => media(cmd) }, [icon(ic)]);
+      keep(np, [m.title, m.artist, m.album, m.art ? [m.art.length, m.art.slice(-40)] : '', m.playing !== false], () => [
+        el('div', { class: 'art', style: m.art ? `background-image:url("${m.art}")` : '' }, m.art ? [] : [icon('audio')]),
+        el('div', { class: 't' }, [el('b', { text: m.title || '' }), el('span', { text: [m.artist, m.album].filter(Boolean).join(' · ') })]),
+        el('div', { class: 'ctl' }, [ctl('prev', tr('Previous'), 'previous'), ctl(m.playing === false ? 'play' : 'pause', m.playing === false ? tr('Play') : tr('Pause'), 'toggle', 'main'), ctl('next', tr('Next track'), 'next')]),
+      ]);
+    }
+
+    function paintLists() {
+      C.clip.t.textContent = tr('{name}’s clipboard', { name: pcName() });
+      const H = (S.clip.history || []).length ? S.clip.history.slice(0, 3) : [{ text: S.clip.text, at: S.clip.at }];
+      keep(clipList, H.map((x) => [x.text, x.from, ago(x.at)]), () => H.map((x) => row(x.text.replace(/\s+/g, ' ').slice(0, 120), [x.from, x.at ? ago(x.at) : ''].filter(Boolean).join(' · '), [el('button', { type: 'button', class: 'round flat', 'aria-label': tr('Copy'), title: tr('Copy'), onclick: () => copy(x.text) }, [icon('copy', 18)])])));
       const N = S.notifs.slice(0, 3);
-      nList.replaceChildren(...N.map((n) => row([n.appName, n.title].filter(Boolean).join(' · ') || tr('Notification'), String(n.body || '').slice(0, 90), [el('span', { class: 'muted', style: 'font-size:12px', text: ago(n.at) })])));
-      notifs.hidden = !N.length;
+      keep(nList, N.map((n) => [n.id, n.title, n.body, ago(n.at)]), () => N.map((n) => row(n.title || n.appName || tr('Notification'), [n.title ? n.appName : '', String(n.body || '').slice(0, 90), ago(n.at)].filter(Boolean).join(' · '))));
       const fl = S.chat.filter((x) => x.file).slice(-3).reverse();
-      fList.replaceChildren(...fl.map((x) => fileRow(x)));
-      files.hidden = !fl.length;
-      sendCard.hidden = !online() || (ME.mobile && !IPAD);
-      btRow.hidden = !can.bluetooth;
-      dndRow.hidden = !can.dnd;
-      btSw.checked = !!st.bluetooth;
-      dndSw.checked = !!st.dnd;
-      controls.hidden = !online() || (!can.bluetooth && !can.dnd);
-      // A card alone in the grid takes the whole width.
-      grid.classList.toggle('one', [...grid.children].filter((c) => !c.hidden).length < 2);
+      keep(fList, fl.map((x) => [x.id, x.file.saved, ago(x.at)]), () => fl.map((x) => fileRow(x)));
+    }
+
+    return () => {
+      inst.update();
+      secOffer.update();
+      paintHero();
+      paintQuick();
+      paintTiles();
+      paintPlaying();
+      paintLists();
+      const gone = cardsOff();
+      const order = cardOrder().filter((id) => !gone.includes(id));
+      keep(grid, [order], () => order.map((id) => C[id].el));
+      page.classList.toggle('editing', edit);
+      // The last of an odd number of half-width cards takes the whole width.
+      const full = new Set();
+      let lone = '';
+      for (const id of order) {
+        const has = C[id].has();
+        C[id].el.hidden = !has && !edit;
+        C[id].el.classList.toggle('empty-card', !has);
+        if (C[id].el.hidden) continue;
+        if (C[id].wide) { full.add(id).add(lone); lone = ''; } else lone = lone ? '' : id;
+      }
+      full.add(lone);
+      for (const id of order) C[id].el.classList.toggle('span', full.has(id));
+      keep(foot, [edit, gone], () => (edit ? [
+        gone.length ? el('div', { class: 'card-title' }, [el('span', { text: tr('Add card') })]) : null,
+        el('div', { class: 'tile-more' }, gone.map((id) => el('button', { type: 'button', class: 'chip', onclick: () => { prefs.homeOff = gone.filter((x) => x !== id); savePrefs(); renderPage(); } }, [icon('plus', 16), nameOf(id)]))),
+        el('div', { class: 'foot-btns' }, [
+          btn(tr('Reset'), () => { delete prefs.home; delete prefs.homeOff; delete prefs.tiles; savePrefs(); renderPage(); }, 'small'),
+          btn(tr('Done'), () => { edit = false; renderPage(); }, 'small primary'),
+        ]),
+      ] : [btn(tr('Customize Home'), () => { edit = true; renderPage(); }, 'small')]));
     };
   };
+
+  // ---- Activity: the clipboard, notifications and files in one list, newest first ----
+  // Only what the page has already: nothing more is kept or asked for.
+  BUILD.activity = (page) => {
+    page.classList.add('wide-page');
+    let kind = 'all';
+    let open = ''; // wide: the one shown whole beside the list
+    const wide = wideQ.matches;
+    const hd = head(tr('Activity'));
+    hd.desc(tr('Clipboard, notifications and files, newest first.'));
+    const tabs = seg([['all', tr('All')], ['clip', tr('Clipboard')], ['notif', tr('Notifications')], ['file', tr('Files')]], () => kind, (v) => { kind = v; renderPage(); });
+    const list = el('div', { class: 'ac-list' });
+    const side = el('div', { class: 'ac-side' });
+    page.append(hd, el('div', { class: 'ac-tabs' }, [tabs]), el('div', { class: 'ac' }, wide ? [list, side] : [list]));
+    const ICON = { clip: 'clipboard', notif: 'bell', file: 'files' };
+    const all = () => {
+      const mine = [load().name, ME.model];
+      const out = [
+        ...(S.clip.history || []).map((x) => ({ kind: 'clip', at: x.at, head: x.text.replace(/\s+/g, ' ').trim().slice(0, 200), sub: mine.includes(x.from) ? tr('Copied here') : tr('Copied on {name}', { name: x.from || pcName() }), text: x.text })),
+        ...S.notifs.map((n) => ({ kind: 'notif', at: n.at, id: n.id, head: [n.appName, n.title].filter(Boolean).join(': '), sub: String(n.body || ''), text: [n.title, n.body].filter(Boolean).join('\n') })),
+        ...S.chat.filter((x) => x.file).map((x) => ({ kind: 'file', at: x.at, id: x.id, head: x.file.name, sub: `${x.from === 'pc' ? pcName() : tr('Sent')} · ${bytes(x.file.size)}`, text: x.file.name, item: x })),
+      ];
+      for (const e of out) e.key = `${e.kind}:${e.id || e.at}`;
+      return out.filter((e) => kind === 'all' || e.kind === kind).sort((a, b) => b.at - a.at).slice(0, 200);
+    };
+    return () => {
+      const L = all();
+      const now = Date.now();
+      const today = new Date().toDateString();
+      const when = (e) => (now - e.at < 3600000 ? tr('Now') : new Date(e.at).toDateString() === today ? tr('Today') : new Date(e.at).toLocaleDateString(LANG, { year: 'numeric', month: 'long', day: 'numeric' }));
+      const cur1 = wide ? L.find((e) => e.key === open) || L[0] : null;
+      keep(list, [L.map((e) => [e.key, e.head, e.sub, when(e)]), cur1 && cur1.key], () => {
+        if (!L.length) return [el('div', { class: 'card empty' }, [tile('activity', PAGE.activity.c, 54), el('div', { text: tr('Nothing yet') })])];
+        const out = [];
+        let g = '', box = null;
+        for (const e of L) {
+          if (when(e) !== g) { g = when(e); box = el('div', { class: 'ac-group' }); out.push(el('h2', { class: 'ac-day', text: g }), box); }
+          const tap = wide ? () => { open = e.key; renderPage(); } : e.kind === 'clip' ? () => copy(e.text) : e.kind === 'file' ? () => go('files') : null;
+          box.append(el(tap ? 'button' : 'div', { class: `ac-row${cur1 === e ? ' on' : ''}`, ...(tap ? { type: 'button', onclick: tap } : {}) }, [
+            tile(ICON[e.kind], PAGE.files.c, 36),
+            el('span', { class: 't' }, [el('b', { text: e.head }), e.sub ? el('span', { text: e.sub }) : null]),
+            el('time', { text: new Date(e.at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) }),
+            !wide && e.kind === 'clip' ? icon('copy', 18) : null,
+          ]));
+        }
+        return out;
+      });
+      if (!wide) return;
+      side.hidden = !cur1;
+      if (cur1) keep(side, [cur1.key, cur1.text], () => el('div', { class: 'card pad16' }, [
+        el('div', { class: 'clip-text' }, [linkify(cur1.text)]),
+        el('div', {}, [el('b', { text: cur1.kind === 'clip' ? cur1.sub : cur1.head }), el('div', { class: 'muted', style: 'font-size:13px', text: new Date(cur1.at).toLocaleString(LANG, { dateStyle: 'medium', timeStyle: 'short' }) })]),
+        cur1.item && cur1.item.from === 'pc' ? saveBtn(cur1.item) : btn(tr('Copy'), () => copy(cur1.text), 'primary', 'copy'),
+      ]));
+    };
+  };
+
+  // ---- Search (Ctrl+K, ⌘K): pages, their settings, and what can be done right away ----
+  const searchBtn = () => el('button', { class: 'round', type: 'button', 'aria-label': tr('Search'), title: tr('Search'), onclick: () => openSearch() }, [icon('search', 20)]);
+  function searchItems() {
+    const P = PAGES.filter(here).map((p) => ({ g: tr('Pages'), icon: p.icon, c: p.c, name: p.title, words: p.id, run: () => show(p.id) }));
+    const s = (page, name) => ({ g: tr('Settings'), icon: PAGE[page].icon, c: PAGE[page].c, name, sub: PAGE[page].title, words: page, run: () => show(page) });
+    const A = online() ? Object.entries(SHORTCUTS).filter(([id, d]) => !['activity', 'camera', 'share', 'flick', 'deck', 'apps'].includes(id) && (!d[3] || d[3]())).map(([id, d]) => ({ g: tr('Actions'), icon: d[0], c: PAGE.files.c, name: d[1], sub: pcName(), words: id, run: d[2] })) : [];
+    if (online()) {
+      if (can('bluetooth')) A.push({ g: tr('Actions'), icon: 'bluetooth', c: PAGE.files.c, name: tr('Bluetooth'), sub: devState().bluetooth ? tr('On') : tr('Off'), words: 'bluetooth', run: () => flip('bluetooth') });
+      if (can('dnd')) A.push({ g: tr('Actions'), icon: 'dnd', c: PAGE.files.c, name: tr('Do not disturb'), sub: devState().dnd ? tr('On') : tr('Off'), words: 'do not disturb dnd', run: () => flip('dnd') });
+      A.push({ g: tr('Actions'), icon: 'link', c: PAGE.files.c, name: tr('Disconnect'), sub: pcName(), words: 'disconnect', run: () => disconnectHere() });
+    }
+    return [...P,
+      s('general', tr('Language')), s('general', tr('Theme')), s('general', tr('Accent color')), s('general', tr('Device name')),
+      s('connection', tr('Security')), s('connection', tr('Addresses')), s('connection', ME.apple ? tr('Add to Home Screen') : tr('Install as an app')),
+      s('clipboard', tr('History')), s('notifications', tr('Lock screen alerts')), s('sound', tr('Microphone')), s('sound', tr('Computer audio')),
+      ...A];
+  }
+  let searchEl = null;
+  function closeSearch() {
+    if (!searchEl) return;
+    const back = searchEl.back;
+    searchEl.remove();
+    searchEl = null;
+    if (back && back.isConnected) back.focus();
+  }
+  function openSearch() {
+    if (searchEl) return closeSearch();
+    if (!S.creds || overlay) return;
+    const items = searchItems();
+    const plain = (t) => t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+    const input = el('input', { type: 'search', class: 'sr-in', placeholder: tr('Search settings and features'), 'aria-label': tr('Search settings and features'), autocomplete: 'off', spellcheck: 'false', enterkeyhint: 'go' });
+    const out = el('div', { class: 'sr-list' });
+    let hits = [];
+    let at = 0;
+    const run = (x) => { searchEl.back = null; closeSearch(); x.run(); };
+    const paint = () => {
+      const q = plain(input.value.trim());
+      const score = (x) => { const n = plain(x.name); return n.startsWith(q) ? 0 : n.includes(` ${q}`) ? 1 : n.includes(q) ? 2 : `${x.words} ${plain(x.sub || '')}`.includes(q) ? 3 : 9; };
+      hits = q ? items.map((x) => [score(x), x]).filter(([n]) => n < 9).sort((a, b) => a[0] - b[0]).map(([, x]) => x).slice(0, 30) : items.filter((x) => x.g !== tr('Settings'));
+      // By group, the group with the best match first; the arrows go down the list as it's shown.
+      const groups = [...new Set(hits.map((x) => x.g))];
+      hits = groups.flatMap((g) => hits.filter((x) => x.g === g));
+      at = Math.min(at, Math.max(0, hits.length - 1));
+      const kids = [];
+      let g = '';
+      hits.forEach((x, i) => {
+        if (x.g !== g) { g = x.g; kids.push(el('div', { class: 'sr-g', text: g })); }
+        kids.push(el('button', { type: 'button', class: `sr-row${i === at ? ' on' : ''}`, onclick: () => run(x) }, [tile(x.icon, x.c, 30), el('span', { class: 't' }, [el('b', { text: x.name }), x.sub ? el('span', { text: x.sub }) : null])]));
+      });
+      out.replaceChildren(...(kids.length ? kids : [el('div', { class: 'empty', text: tr('Nothing found') })]));
+    };
+    input.oninput = () => { at = 0; paint(); };
+    const box = el('div', { class: 'sr', role: 'dialog', 'aria-modal': 'true', 'aria-label': tr('Search') }, [el('div', { class: 'sr-top' }, [icon('search', 20), input, el('button', { type: 'button', class: 'round flat', 'aria-label': tr('Close'), onclick: () => closeSearch() }, [icon('close', 18)])]), out]);
+    const back = document.activeElement;
+    searchEl = el('div', { class: 'sr-back', onclick: (e) => { if (e.target === searchEl) closeSearch(); } }, [box]);
+    searchEl.back = back;
+    searchEl.onkeydown = (e) => {
+      if (e.key === 'Escape') { e.preventDefault(); return closeSearch(); }
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+        e.preventDefault();
+        at = hits.length ? (at + (e.key === 'ArrowDown' ? 1 : hits.length - 1)) % hits.length : 0;
+        paint();
+        input.focus();
+        const on = out.querySelector('.sr-row.on');
+        if (on) on.scrollIntoView({ block: 'nearest' });
+      }
+      if (e.key === 'Enter' && e.target === input && !e.isComposing && hits[at]) { e.preventDefault(); run(hits[at]); }
+      if (e.key === 'Tab') { // stays inside
+        const f = [...box.querySelectorAll('input, button')];
+        const i = f.indexOf(document.activeElement);
+        if (e.shiftKey ? i <= 0 : i === f.length - 1) { e.preventDefault(); f[e.shiftKey ? f.length - 1 : 0].focus(); }
+      }
+    };
+    document.body.append(searchEl);
+    paint();
+    input.focus();
+  }
+  addEventListener('keydown', (e) => {
+    if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'k' && S.creds && !overlay) { e.preventDefault(); openSearch(); }
+  });
 
   // ---- Connection ----
   BUILD.connection = (page) => {
@@ -1665,6 +2138,187 @@
     };
   };
 
+  // ---- Flick (docs/flick.md) ----
+  // Files chosen here wait on the shelf; Send throws them off the top of this page and they come in at the bottom of the
+  // computer's screen. The computer draws its side from `flick` messages (only a picture); the files go as any others do.
+  const shelf = []; // {file, url, img}: until sent, or the page goes
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+  const kindOf = (name) => { const e = /\.([^.]{1,5})$/.exec(name); return e ? e[1].toUpperCase() : '•'; };
+  function shelve(files) {
+    for (const file of files) {
+      if (shelf.some((x) => x.file.name === file.name && x.file.size === file.size && x.file.lastModified === file.lastModified)) continue;
+      shelf.push({ file, url: /^image\//.test(file.type) ? URL.createObjectURL(file) : '' });
+    }
+    refresh('flick');
+  }
+  function unshelve(x) {
+    const i = shelf.indexOf(x);
+    if (i < 0) return;
+    shelf.splice(i, 1);
+    if (x.url) URL.revokeObjectURL(x.url);
+  }
+  // A sheet of paper with a turned corner, a drawing for the kind of file and its letters (Android's: Flick.kt, paper).
+  const LOOKS = [
+    ['#e5484d', 'M5 6h14 M5 10.7h14 M5 15.4h14 M5 20h8', 'PDF'],
+    ['#2f6fed', 'M5 6h14 M5 10.7h14 M5 15.4h14 M5 20h8', 'DOC DOCX ODT RTF PAGES TXT MD EPUB'],
+    ['#1e9e5a', 'M4 5h16v14H4z M4 9.7h16 M4 14.4h16 M10 5v14', 'XLS XLSX CSV ODS'],
+    ['#e8692a', 'M3 5h18v11H3z M12 16v4 M8 20h8 M10 8.2v4.6l4.2-2.3z', 'PPT PPTX ODP KEY'],
+    ['#b7791f', 'M12 3v2 M12 7.5v2 M12 12v2 M9.5 16.5h5V21h-5z', 'ZIP RAR 7Z TAR GZ XZ ISO'],
+    ['#d6409f', 'M9 17.5V6l10-2v11.5 M9 17.5a2.5 2.5 0 1 1-5 0a2.5 2.5 0 1 1 5 0z M19 15.5a2.5 2.5 0 1 1-5 0a2.5 2.5 0 1 1 5 0z', 'MP3 M4A WAV FLAC OGG OPUS AAC'],
+    ['#7c5ce6', 'M3 6h18v12H3z M10 9.3v5.4l4.7-2.7z', 'MP4 MOV MKV AVI WEBM 3GP M4V'],
+    ['#0e9bb8', 'M4 5h16v14H4z M4 16l5-5 4 4 3-3 4 4 M15.5 9h.1', 'JPG JPEG PNG GIF HEIC HEIF WEBP SVG BMP TIFF DNG PSD'],
+    ['#2fa36b', 'M5 5h5v5H5z M14 5h5v5h-5z M5 14h5v5H5z M14 14h5v5h-5z', 'APK APKS XAPK EXE MSI DMG DEB IPA'],
+    ['#5b6b82', 'M9 7l-5 5 5 5 M15 7l5 5-5 5', 'JSON XML HTML CSS JS TS KT JAVA PY C CPP H SH YML YAML SQL'],
+  ];
+  const papers = new Map();
+  function paper(kind) {
+    if (papers.has(kind)) return papers.get(kind);
+    const look = LOOKS.find((x) => x[2].split(' ').includes(kind)) || ['#6e7781', LOOKS[0][1]];
+    const c = el('canvas');
+    c.width = c.height = 256;
+    const g = c.getContext('2d');
+    g.fillStyle = '#fff'; g.shadowColor = 'rgba(0,0,0,0.25)'; g.shadowBlur = 9; g.shadowOffsetY = 3;
+    g.fill(new Path2D('M60 16H152L206 70V226a14 14 0 0 1-14 14H64a14 14 0 0 1-14-14V30a14 14 0 0 1 14-14z'));
+    g.shadowColor = 'transparent'; g.fillStyle = '#d5dde8';
+    g.fill(new Path2D('M152 16L206 70H164a12 12 0 0 1-12-12z'));
+    g.save(); g.translate(86, 82); g.scale(3.5, 3.5);
+    g.strokeStyle = look[0]; g.lineWidth = 1.9; g.lineCap = g.lineJoin = 'round';
+    g.stroke(new Path2D(look[1])); g.restore();
+    g.fillStyle = look[0]; g.textAlign = 'center'; g.font = '700 34px system-ui, sans-serif';
+    if (kind !== '•') g.fillText(kind, 128, 218);
+    const url = c.toDataURL('image/png');
+    papers.set(kind, url);
+    return url;
+  }
+  // Its picture, else the page of its kind.
+  function flickPic(x, cls) {
+    const e = el('span', { class: cls }, [el('img', { src: paper(kindOf(x.file.name)), alt: '', draggable: 'false' })]);
+    if (x.url) {
+      const i = el('img', { src: x.url, alt: '', draggable: 'false' });
+      i.onload = () => e.replaceChildren(i); // else this browser doesn't show that kind: the page stays
+    }
+    return e;
+  }
+  // A small JPEG for the computer: 256 pixels, 64 KB of base64 at most. '' when it can't be made.
+  async function flickThumb(x) {
+    try {
+      const i = new Image();
+      i.src = x.url || paper(kindOf(x.file.name));
+      try { await i.decode(); } catch (_) { i.src = paper(kindOf(x.file.name)); await i.decode(); }
+      const k = Math.min(1, 256 / Math.max(i.naturalWidth, i.naturalHeight));
+      const c = el('canvas');
+      c.width = Math.max(1, Math.round(i.naturalWidth * k));
+      c.height = Math.max(1, Math.round(i.naturalHeight * k));
+      const g = c.getContext('2d');
+      g.fillStyle = '#eef3fa';
+      g.fillRect(0, 0, c.width, c.height);
+      g.drawImage(i, 0, 0, c.width, c.height);
+      const b = c.toDataURL('image/jpeg', 0.78).split(',')[1] || '';
+      return b.length <= 65536 ? b : '';
+    } catch (_) { return ''; }
+  }
+  let flicking = false;
+  async function flickSend(from) {
+    if (flicking || !shelf.length || !needOnline()) return;
+    if (S.allow && S.allow.files === false) return renderPage(); // the note at the top says so
+    flicking = true;
+    renderPage();
+    const list = shelf.slice();
+    const top = list.slice(-3).reverse(); // the one on top first
+    const id = Math.random().toString(36).slice(2, 14);
+    const at = 0.5;
+    const told = { side: 'bottom', at, count: list.length, files: top.map((x) => ({ name: x.file.name })) };
+    const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const over = el('div', { class: 'flick-over', 'aria-hidden': 'true' });
+    const light = el('i', { class: 'flick-light' });
+    const ring = el('i', { class: 'flick-ring' });
+    over.append(light, ring);
+    document.body.append(over);
+    try {
+      const small = await Promise.race([Promise.all(top.map(flickThumb)), wait(500).then(() => null)]); // a slow picture isn't waited for
+      if (small) told.files = told.files.map((f, i) => (small[i] ? { ...f, thumb: small[i] } : f));
+      if (!still) {
+        const size = Math.min(170, innerWidth * 0.42);
+        const cards = top.map((x, i) => {
+          const c = flickPic(x, 'flick-card');
+          c.style.width = c.style.height = `${size}px`;
+          c.style.zIndex = String(3 - i);
+          over.append(c);
+          const r = from[i] || { left: innerWidth / 2 - 30, top: innerHeight - 120, width: 60 };
+          const place = (px, py, k, turn) => `translate(${px}px, ${py}px) rotate(${turn}deg) scale(${k})`;
+          const mid = innerWidth / 2 - size / 2, turn = i * -7;
+          const start = place(r.left + r.width / 2 - size / 2, r.top + r.width / 2 - size / 2, r.width / size, 0);
+          const held = place(mid, -size / 2, 1, turn); // half here, half there
+          c.style.transform = start;
+          c.animate([{ transform: start }, { transform: place(mid, innerHeight * 0.4, 1, turn), offset: 0.45 }, { transform: held }], { duration: 620, easing: 'cubic-bezier(0.3, 0, 0.2, 1)', fill: 'forwards' });
+          return { c, held, gone: place(mid, -size * 1.6, 0.9, turn) };
+        });
+        await wait(470);
+        light.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 220, fill: 'forwards' });
+        send({ t: 'flick', do: 'hold', id, ...told });
+        await wait(430);
+        send({ t: 'flick', do: 'go', id, ...told });
+        haptic();
+        for (const x of cards) x.c.animate([{ transform: x.held }, { transform: x.gone }], { duration: 230, easing: 'ease-in', fill: 'forwards' });
+        light.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 480, delay: 120, fill: 'forwards' });
+        ring.animate([{ transform: 'translate(-50%, -50%) scale(0.1)', opacity: 0.9 }, { transform: 'translate(-50%, -50%) scale(1)', opacity: 0 }], { duration: 850, easing: 'cubic-bezier(0.2, 0.6, 0.3, 1)', fill: 'forwards' });
+      } else send({ t: 'flick', do: 'go', id, ...told });
+      // Sent as it leaves; what's on the shelf goes with it.
+      if (online()) { upload(list.map((x) => x.file), true); for (const x of list) unshelve(x); } else needOnline();
+      renderPage();
+      if (!still) await wait(860);
+    } finally { over.remove(); flicking = false; renderPage(); }
+  }
+
+  BUILD.flick = (page) => {
+    const hd = head(tr('Flick'));
+    const pick = () => pickFiles('', 'flick'), photos = () => pickFiles('image/*,video/*', 'flick');
+    const zone = el('div', { class: 'dropzone', onclick: pick }, [tile('flick', PAGE.flick.c, 46), el('b', { text: tr('Drop files here') }), el('span', { text: tr('or click to choose files') })]);
+    const actions = el('div', { class: 'two', style: 'margin-bottom:18px' }, [
+      el('button', { class: 'btn big', onclick: pick }, [icon('files'), tr('Choose files')]),
+      el('button', { class: 'btn big', onclick: photos }, [icon('camera'), tr('Photos and videos')]),
+    ]);
+    const strip = el('div', { class: 'flick-strip' });
+    const sendBtn = el('button', { class: 'btn primary big', onclick: () => flickSend([...strip.children].slice(-3).reverse().map((x) => x.firstChild.getBoundingClientRect())) }, [icon('send'), tr('Send')]);
+    const clear = el('button', { class: 'muted act', text: tr('Clear'), onclick: () => { if (!flicking) { for (const x of shelf.slice()) unshelve(x); renderPage(); } } });
+    const title = el('span');
+    const tray = el('div', { class: 'card-wrap' }, [el('div', { class: 'card-title' }, [title, clear]), el('div', { class: 'card flick-tray' }, [strip, sendBtn])]);
+    const prog = el('div', { class: 'card' });
+    const progWrap = el('div', { class: 'card-wrap' }, [el('div', { class: 'card-title', text: tr('Sending') }), prog]);
+    let depth = 0;
+    page.ondragenter = (e) => { e.preventDefault(); depth++; zone.classList.add('over'); };
+    page.ondragleave = () => { if (--depth <= 0) { depth = 0; zone.classList.remove('over'); } };
+    page.ondragover = (e) => { e.preventDefault(); };
+    page.ondrop = (e) => { e.preventDefault(); depth = 0; zone.classList.remove('over'); if (e.dataTransfer.files.length) shelve([...e.dataTransfer.files]); };
+    page.append(hd, zone, actions, tray, progWrap);
+    let shown = null;
+    return () => {
+      hd.desc(tr('Choose files, then Send: they fly off this page and onto {name}’s screen.', { name: pcName() }));
+      const touchOnly = ME.mobile && !IPAD;
+      zone.hidden = touchOnly;
+      actions.hidden = !touchOnly;
+      tray.hidden = !shelf.length;
+      title.textContent = shelf.length === 1 ? tr('1 file') : tr('{count} files', { count: shelf.length });
+      sendBtn.disabled = flicking || !online();
+      strip.style.opacity = flicking ? '0.35' : '';
+      if (!shown || shown.length !== shelf.length || shelf.some((x, i) => x !== shown[i])) {
+        shown = shelf.slice();
+        strip.replaceChildren(...shelf.map((x) => el('div', { class: 'flick-item', title: x.file.name }, [
+          flickPic(x, 'flick-pic'),
+          el('button', { class: 'flick-x', 'aria-label': tr('Remove {name}', { name: x.file.name }), onclick: () => { if (!flicking) { unshelve(x); renderPage(); } }, text: '×' }),
+          el('span', { class: 'flick-name', text: x.file.name }),
+        ])));
+      }
+      const ups = [...S.uploads.values()].filter((u) => u.to !== 'drop');
+      progWrap.hidden = !ups.length;
+      prog.replaceChildren(...ups.map((u) => {
+        const r = row(u.name, tr('{sent} of {size}', { sent: bytes(u.sent), size: bytes(u.size) }), [el('span', { class: 'spin' })]);
+        r.querySelector('.text').append(el('div', { class: 'bar' }, [el('i', { style: `width:${Math.round(u.sent / Math.max(1, u.size) * 100)}%` })]));
+        return r;
+      }));
+    };
+  };
+
   // ---- Files ----
   BUILD.files = (page) => {
     const hd = head(tr('Files'));
@@ -1840,17 +2494,17 @@
   const fileInput = el('input', { type: 'file', multiple: true, hidden: true });
   document.body.append(fileInput);
   let inDrop = false;
-  fileInput.onchange = () => { const f = [...fileInput.files]; fileInput.value = ''; if (f.length) upload(f, inDrop, inDrop ? 'drop' : 'files'); };
+  fileInput.onchange = () => { const f = [...fileInput.files]; fileInput.value = ''; if (!f.length) return; if (inDrop === 'flick') shelve(f); else upload(f, inDrop, inDrop ? 'drop' : 'files'); };
   function pickFiles(accept, drop) {
-    if (!needOnline()) return;
-    inDrop = !!drop;
+    if (drop !== 'flick' && !needOnline()) return;
+    inDrop = drop === 'flick' ? drop : !!drop;
     fileInput.accept = accept || '';
     fileInput.click();
   }
   let upSeq = 0;
   // Progress repaints at most 5 times a second: repainting on every event slows a phone's upload.
   let progT = null;
-  const progressSoon = () => { if (!progT) progT = setTimeout(() => { progT = null; refresh('files', 'drop'); }, 200); };
+  const progressSoon = () => { if (!progT) progT = setTimeout(() => { progT = null; refresh('files', 'flick', 'drop', 'overview'); }, 200); };
   function upload(files, stay, to) {
     if (!needOnline()) return;
     if (!stay && cur !== 'files' && cur !== 'drop') go('files');
@@ -1865,11 +2519,11 @@
         S.uploads.delete(id);
         if (x.status !== 200) toast(tr('Could not send {name}', { name: u.name }));
         else haptic();
-        refresh('files', 'drop', 'overview');
+        refresh('files', 'flick', 'drop', 'overview');
       };
       x.send(f);
     }
-    refresh('files', 'drop');
+    refresh('files', 'flick', 'drop');
   }
 
   async function pastePhone(asMessage) {
@@ -2217,7 +2871,7 @@
     page.append(
       hd,
       langs,
-      card(tr('Appearance'), [row(tr('Theme'), '', [themeSeg]), row(tr('Accent color'), '', [sw8])]),
+      card(tr('Appearance'), [row(tr('Theme'), '', [themeSeg]), row(tr('Accent color'), '', [sw8, seg([[false, tr('Gradient')], [true, tr('Solid')]], () => !!prefs.solid, (v) => { prefs.solid = v; look(); })])]),
       card(tr('This device'), [nameRow]),
     );
     return () => {
@@ -2260,7 +2914,7 @@
         el('h1', { text: 'TwinDesk' }),
         ver,
         el('p', { class: 'muted', text: tr('Use your computers and phones together: screens, files, clipboard and input.') }),
-        el('p', { class: 'about-by', text: tr('by Inuka Asith') }),
+        el('p', { class: 'about-by', text: tr('by inukaasith') }),
       ]),
       card(tr('Made by'), [
         row('Inuka Asith', tr('Designed and built TwinDesk · inukaasith.com'), [chev()], go('https://inukaasith.com')),
@@ -2351,7 +3005,9 @@
 
   window.TDHost = {
     tr: (text, vars) => { let v = {}; try { v = JSON.parse(vars || '{}'); } catch (_) {} return tr(text, v); },
+    // 'viewer:<wid>': a window of the computer's (web/pcapps.js).
     ready(kind, win) {
+      if (kind.includes(':')) return LIVE.apps && LIVE.apps.host.ready(Number(kind.slice(7)), win);
       frames[kind] = win;
       toFrame(kind, optsFor(kind));
       if (kind === 'remote') { send({ t: 'remote.hello' }); if (S.remote) toFrame('remote', S.remote); }
@@ -2365,17 +3021,19 @@
       let m;
       try { m = JSON.parse(json); } catch (_) { return; }
       if (!m || typeof m.t !== 'string') return;
+      if (kind.includes(':')) return LIVE.apps && LIVE.apps.host.send(Number(kind.slice(7)), m);
       if (m.t === 'pair.sync') return toast(tr('Turn on Remote in TwinDesk on {name}', { name: pcName() }));
       if (kind === 'viewer' && m.t.startsWith('in.') && !prefs.control) return;
       if (kind === 'viewer' && m.t === 'screen.start') return startScreen();
       send(m);
     },
     event(kind, name) {
+      if (kind.includes(':')) return;
       if (name === 'close') closeOverlay();
       if (name === 'padReset') { prefs.pad = {}; savePrefs(); toFrame('remote', optsFor('remote')); }
     },
     setPad(kind, id, code) { prefs.pad[id] = code; savePrefs(); toFrame('remote', optsFor('remote')); },
-    playing(kind, w, h) { S.picture = w && h ? [w, h] : null; refresh('receive'); },
+    playing(kind, w, h) { if (kind.includes(':')) return; S.picture = w && h ? [w, h] : null; refresh('receive'); },
   };
 
   async function lockScreen(on) {

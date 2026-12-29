@@ -27,7 +27,7 @@ class LiveProgress {
 
   // The bar's notification says how it ended ('' title: it goes).
   done(tag, title, body) {
-    if (!this.ids[tag] && !this.busy[tag]) return;
+    if (!this.ids[tag] && !this.busy[tag] && !this.at[tag]) return;
     const id = this.ids[tag];
     this.ids[tag] = 0;
     this.at[tag] = 0;

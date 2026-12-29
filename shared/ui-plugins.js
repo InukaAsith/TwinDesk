@@ -204,7 +204,10 @@
           try {
             const box = place(plugin, 'card', c.id, c.title);
             const tabs = c.tab && body.querySelector('.tabbed, .sections');
-            if (!(tabs && tabs.add && tabs.add(c.tab, box))) body.append(box);
+            const tab = plugin.id === 'flick' && c.page === 'files' ? 'flick' : c.tab; // made when Flick was in Settings
+            if (!(tabs && tabs.add && (tabs.add(tab, box) || tabs.add(c.tab, box)))) body.append(box);
+            const own = plugin.id === 'flick' && body.querySelector('[data-flick]'); // the Flick plugin's animations: over TwinDesk's own Flick card
+            if (own && own.parentNode === box.parentNode) own.before(box);
           } catch (e) { console.error(`plugin ${plugin.id}:`, e); }
           return render;
         };

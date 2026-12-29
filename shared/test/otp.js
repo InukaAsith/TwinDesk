@@ -41,6 +41,23 @@ const cases = [
   ['Your code is 4821. Card ending 9911 was used.', '4821'],
   ['Error code 12 — your verification code is 663201', '663201'],
   ['G-482913 is your Google verification code', '482913'],
+  // The code first, then another number: the later one isn't the code.
+  ['482913 is your verification code, order total 5500', '482913'],
+  ['G-482913 is your Google verification code, balance 123456', '482913'],
+  ['5500 debited. Your code is 482913', '482913'],
+  ['998877 is your order number, code 482913', '482913'],
+  ['Balance 5500. Code: 482913', '482913'],
+  ['You paid 5500, OTP 482913', '482913'],
+  ['Total 5500\nVerification code: 482913', '482913'],
+  ['Balance 5500 code 482913', '482913'],
+  // Joined to the word by a hyphen, as senders write it: still the code, and the other kinds of
+  // "code" and a date after such a word still aren't.
+  ['OTP-482913 is your one-time password', '482913'],
+  ['Your verification code-482913, valid 5 min', '482913'],
+  ['OTP -482913', '482913'],
+  ['Login failed with error code-4040.', ''],
+  ['Delivery to zip code-94043 is scheduled.', ''],
+  ['Your login was recorded on login-2026-10-08.', ''],
   ['', ''],
 ];
 for (const [text, want] of cases) assert.strictEqual(otpOf(text), want, JSON.stringify(text));

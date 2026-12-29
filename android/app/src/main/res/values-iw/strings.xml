@@ -6,13 +6,14 @@
     <string name="sc_screen_short">מסך ה-Mac</string>
     <string name="sc_screen_long">הצגת מסך ה-Mac</string>
     <string name="input_service">TwinDesk: העכבר והמקלדת של המחשב שלך</string>
-    <string name="input_service_desc">מאפשר למחשב שקישרת ב-TwinDesk להקיש, לגלול ולהקליד בטלפון הזה באמצעות העכבר והמקלדת שלו כאשר ניפוי שגיאות אלחוטי אינו זמין (למשל דרך Bluetooth). TwinDesk פועל רק לפי מה שהמחשב הזה שולח בזמן שיתוף הסמן, ואינו קורא את המסך שלך.</string>
+    <string name="input_service_desc">מאפשר למחשב שקישרת ב-TwinDesk להקיש, לגלול ולהקליד בטלפון הזה באמצעות העכבר והמקלדת שלו כאשר ניפוי שגיאות אלחוטי אינו זמין (למשל דרך Bluetooth). TwinDesk פועל רק לפי מה שהמחשב הזה שולח בזמן שיתוף הסמן, ואינו קורא את המסך שלך. היוצא מן הכלל היחיד, רק אם תפעיל זאת: כדי לבטל את נעילת הטלפון הזה מהמחשב, הוא מאתר את לוח ה-PIN במסך הנעילה או בנעילת אפליקציות ומזין שם את הנעילה שלך.</string>
     <string name="label_screen">מסך ה-Mac</string>
     <string name="label_remote">שלט רחוק</string>
     <string name="label_deck">Deck</string>
     <string name="label_send">שלח למחשב</string>
     <string name="label_copy">העתק למחשב</string>
     <string name="label_open">פתח במחשב</string>
+    <string name="label_files_tile">קבצי TwinDesk</string>
     <string name="label_clip_tile">שלח לוח העתקה</string>
     <string name="label_power_tile">TwinDesk</string>
     <string name="widget_perf">ביצועי המחשב</string>

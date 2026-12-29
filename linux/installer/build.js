@@ -77,7 +77,7 @@ async function main() {
   // Every shared module (a list missed new ones: the app then failed on its first require), and the
   // pages' styles and the call window (phonehub.css, callpop.html).
   for (const name of fs.readdirSync(path.join(ROOT, 'shared'))) {
-    if (name === 'lang' || name === 'gi' || name === 'web' || name === 'airplay' || (FULL_KVM && name === 'fullkvm') || /\.(js|css|html)$/.test(name)) copy(path.join(ROOT, 'shared', name), path.join(STAGE, 'shared', name));
+    if (name === 'lang' || name === 'gi' || name === 'web' || name === 'airplay' || /\.webp$/.test(name) || (FULL_KVM && name === 'fullkvm') || /\.(js|css|html)$/.test(name)) copy(path.join(ROOT, 'shared', name), path.join(STAGE, 'shared', name));
   }
   // TwinDesk Web (shared/web/webwire.js): its server pieces, the page a browser loads (web/), and the
   // phone app's viewer and remote it reuses (android-web/).
@@ -154,6 +154,10 @@ async function main() {
         artifactName: (FULL_KVM ? 'TwinDesk-FullKVM-' : 'TwinDesk-') + '${version}-${arch}.${ext}',
       },
       deb: {
+        // The Full KVM package gets its own name (#663): both editions were "twindesk", so an APT
+        // repository could not carry both. Each conflicts with and replaces the other, since
+        // both install the same files: installing one takes the other's place, either way round.
+        packageName: FULL_KVM ? 'twindesk-fullkvm' : 'twindesk',
         // Electron's own needs plus what TwinDesk calls: openssl (host certificate), pactl (sound),
         // dbus-monitor (notifications), pkexec (firewall / input access fixes), GIO (the helper's
         // Bluetooth and the Wi-Fi it moves to (NetworkManager) are for devices not on this network:
@@ -166,7 +170,8 @@ async function main() {
         recommends: ['bluez', 'network-manager', 'wl-clipboard', ...(FULL_KVM ? ['python3-gi', 'gstreamer1.0-pipewire', 'gstreamer1.0-plugins-base'] : []), ...(ARCH === 'x64' ? [] : ['adb'])],
         priority: 'optional',
         // Through fpm: electron-builder's deb options have no `suggests` (it refuses the whole configuration).
-        fpm: ['--deb-suggests', 'xdg-desktop-portal-wlr', '--deb-suggests', 'samba', ...systemFiles],
+        fpm: ['--deb-suggests', 'xdg-desktop-portal-wlr', '--deb-suggests', 'samba',
+          '--conflicts', FULL_KVM ? 'twindesk' : 'twindesk-fullkvm', '--replaces', FULL_KVM ? 'twindesk' : 'twindesk-fullkvm', ...systemFiles],
       },
     },
   });

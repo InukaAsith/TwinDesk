@@ -147,6 +147,16 @@
                 <action android:name="android.intent.action.TIMEZONE_CHANGED" />
             </intent-filter>
         </receiver>
+        <!-- A plugin's page (PluginPages.kt) -->
+        <activity
+            android:name=".PluginActivity"
+            android:exported="false"
+            android:label="TwinDesk"
+            android:theme="@style/Theme.TwinDesk"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|density|keyboard|keyboardHidden|navigation|uiMode"
+            android:windowSoftInputMode="adjustResize"
+            android:launchMode="singleTop" />
+
         <activity
             android:name=".DeckActivity"
             android:exported="false"
@@ -347,6 +357,17 @@
             android:exported="true"
             android:icon="@drawable/ic_stat"
             android:label="@string/label_clip_tile"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
+
+        <service
+            android:name=".FilesTile"
+            android:exported="true"
+            android:icon="@drawable/ic_stat"
+            android:label="@string/label_files_tile"
             android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
             <intent-filter>
                 <action android:name="android.service.quicksettings.action.QS_TILE" />

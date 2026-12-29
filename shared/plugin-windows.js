@@ -1,6 +1,6 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
 // The windows plugins have (docs/plugins.md), all in one sandbox: only files of the plugin's own folder load, nothing
-// from the network, no permissions, a session of its own, and only plugin-page-preload.js between it and its plugin.
+// from the network but what its plugin streams to it (shared/plugin-stream.js), no permissions but full screen, a session of its own, and only plugin-page-preload.js between it and its plugin.
 //   openPage(id)               manifest page.html, in a window of its own
 //   view(id, page, rect)       a contributed page's html inside the main window's page, at rect (null: hidden)
 //   open(id, o)                ctx.window.open() → {send, on, close, show, hide, place, clickThrough, drag}
@@ -14,6 +14,7 @@
 const path = require('path');
 const { pathToFileURL } = require('url');
 const { insidePath } = require('./plugin-model.js');
+const Stream = require('./plugin-stream.js');
 
 const MAX_WINDOWS = 6; // per plugin
 const EDGES = ['top', 'bottom', 'left', 'right', 'top-left', 'top-right', 'bottom-left', 'bottom-right'];
@@ -57,8 +58,10 @@ class PluginWindows {
     const { session } = require('electron');
     const ses = session.fromPartition(`plugin-${id}`); // in memory
     const own = pathToFileURL(dir + path.sep).href;
-    ses.webRequest.onBeforeRequest((d, cb) => cb({ cancel: !(d.url.startsWith(own) || d.url.startsWith('data:') || d.url.startsWith('blob:') || d.url.startsWith('devtools:')) }));
-    ses.setPermissionRequestHandler((_w, _p, cb) => cb(false));
+    ses.webRequest.onBeforeRequest((d, cb) => cb({ cancel: !(d.url.startsWith(own) || d.url.startsWith('data:') || d.url.startsWith('blob:') || d.url.startsWith('devtools:') || d.url.startsWith(`${Stream.SCHEME}://${id}/`)) }));
+    Stream.serve(this.host, id, ses); // what its plugin streams to it (ctx.stream)
+    // No permissions, but for one: a window with a frame of its own may fill the screen (a film). Esc and F11 leave it, as ever.
+    ses.setPermissionRequestHandler((wc, p, cb) => cb(p === 'fullscreen' && !!wc && (this.all.get(wc.id) || {}).full === true));
     ses.setPermissionCheckHandler(() => false);
     return { session: ses, preload: path.join(__dirname, 'plugin-page-preload.js'), contextIsolation: true, sandbox: true, nodeIntegration: false };
   }
@@ -137,6 +140,14 @@ class PluginWindows {
     if (!v.view.webContents.isDestroyed()) v.view.webContents.close();
   }
 
+  // ---- ctx.flick ----
+
+  // A plugin's scene for Flick's own window (shared/flick-window.js): what it loads, in the plugin's sandbox. null: it's off.
+  scene(id, html) {
+    const live = this._live(id);
+    return live && insidePath(html, /\.html$/) ? { webPreferences: this._prefs(id, live.dir), file: path.join(live.dir, ...html.split('/')) } : null;
+  }
+
   // ---- ctx.window ----
 
   // [{id, name, x, y, width, height, work, scale, primary, notch}]; notch: {width, height} at the middle of its top, or null.
@@ -211,7 +222,7 @@ class PluginWindows {
     const fns = { message: [], closed: [], blur: [], shown: [], hidden: [], drop: [] };
     const emit = (name, ...a) => { for (const fn of fns[name].slice()) safe(fn, ...a); };
     const can = (c) => live.m.needs.includes(c) || live.m.wants.includes(c);
-    const mine = this._own(id, w.webContents, { extra: true, close: () => w.destroy(), closable: true, on: emit, files: can('files') });
+    const mine = this._own(id, w.webContents, { extra: true, close: () => w.destroy(), closable: true, on: emit, files: can('files'), full: o.frame !== false && !floats });
     // Windows leaves the keyboard with a window that was hidden while it had it: handed to the app before it first.
     const hide = () => { if (process.platform === 'win32' && w.isFocused()) w.blur(); if (w.isVisible()) w.hide(); };
     let covered = false; // out of the way of a question

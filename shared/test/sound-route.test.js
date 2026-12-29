@@ -137,4 +137,27 @@ assert.deepStrictEqual(where, [lb.CAP, 'alsa_output.speakers', null, null, null]
 const { normBuffer } = require('../sound-route.js');
 assert.deepStrictEqual([0, 100, 250, 99, '100', undefined].map(normBuffer), [0, 100, 250, 0, 0, 0]);
 
+// ---- one Bluetooth headset on both devices (#764): it has our sound already, so no second copy ----
+{
+  const phone = (type, name, more = {}) => ({ outs: [{ id: `android:${type}:7`, name, def: true }, { id: 'android:2:2', name: 'Speaker' }], route: [{ id: `android:${type}:7`, vol: 1 }], ...more });
+  const at = (name, m, mute = false) => { const e = end('H', 'x'); e.cfg.muteLocal = mute; e.r.onWin({ outs: [{ id: 'd', name, def: true }, { id: 'o', name: 'Other (Bluetooth)' }], lat: 0 }); e.r.onOuts(m); return e.r.duplicateSend(); };
+  const XM = 'Headphones (WH-1000XM5) (Bluetooth)', desk = (name, more) => ({ outs: [{ id: 'q', name, def: true }], route: [{ id: 'q', vol: 1 }], custom: false, ...more });
+  assert.ok(at(XM, phone(8, 'WH-1000XM5')));
+  assert.ok(at('WH-1000XM5', phone(8, 'WH-1000XM5')), 'Linux doesn’t say Bluetooth, the phone does');
+  assert.ok(at('Headset (گوشی من) (Bluetooth)', phone(8, 'گوشی من')), 'any script');
+  assert.ok(at(XM, desk('WH-1000XM5 (Bluetooth)')));
+  assert.ok(!at(XM, phone(8, 'WH-1000XM5'), true), 'muted here: the copy is the one heard');
+  assert.ok(!at(XM, desk('WH-1000XM5 (Bluetooth)', { custom: true })), 'picked there: sent');
+  assert.ok(!at(XM, phone(8, 'WH-1000XM5', { route: [{ id: 'android:2:2', vol: 1 }] })), 'another speaker there');
+  assert.ok(!at(XM, phone(8, 'WH-1000XM4')));
+  // The same name on two computers, and not one thing.
+  for (const n of ['Headphones (Realtek(R) Audio)', 'External Headphones (Built-in)', 'Speakers (27GL850 (NVIDIA High Definition Audio))', 'MacBook Pro Speakers (Built-in)', 'Headset (Bluetooth)']) assert.ok(!at(n, desk(n)), n);
+  // The settings window's old list alone decides nothing; the sound class hears each change once.
+  let heard = 0;
+  const r = new Routes({ send() {}, toWin() {}, peerId: () => 'x', cfg: () => ({}), onShared: () => { heard++; } });
+  r.setOwn([{ id: 'd', name: XM, def: true }]); r.onOuts(phone(8, 'WH-1000XM5')); assert.deepStrictEqual([r.duplicateSend(), heard], [false, 0]);
+  const live = (def) => r.onWin({ outs: [{ id: 'd', name: XM, def: def === 'd' }, { id: 's', name: 'Speakers', def: def === 's' }], lat: 0 });
+  live('d'); live('d'); assert.strictEqual(heard, 1); live('s'); assert.deepStrictEqual([r.duplicateSend(), heard], [false, 2], 'the headset gone: sent again'); live('d'); r.reset(); assert.ok(!r.duplicateSend());
+}
+
 console.log('sound-route: all passed');

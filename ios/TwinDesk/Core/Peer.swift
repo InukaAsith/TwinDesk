@@ -26,7 +26,7 @@ final class Peer: NSObject, LinkEvents, PeerServerHandler {
     private let work = DispatchQueue(label: "td.peer.work")
 
     // main
-    private(set) var role = "" // "" | host | guest
+    @Synced private(set) var role = "" // (discovery reads it on its queue: Core.free) "" | host | guest
     private(set) var peerId = ""
     private(set) var peerName = ""
     private(set) var peerModel = ""
@@ -255,6 +255,7 @@ final class Peer: NSObject, LinkEvents, PeerServerHandler {
         outFiles.removeAll()
         screenEnded()
         screenOut.stop()
+        core.flickIn.onClosed()
         hosting()
         changed()
     }
@@ -286,6 +287,7 @@ final class Peer: NSObject, LinkEvents, PeerServerHandler {
                                         lastSeen: Date().timeIntervalSince1970), Self.hostsList)
         case "clip": clipIn(m)
         case "notif": notifIn(m)
+        case "flick": _ = core.flickIn.onMessage(t, m)
         case "f.offer": inOffer(m)
         case "f.accept": outAccepted(m.str("id", max: 128))
         case "f.done": outDone(m.str("id", max: 128), m.bool("ok"))
@@ -365,9 +367,8 @@ final class Peer: NSObject, LinkEvents, PeerServerHandler {
     private(set) var batches: [String: Batch] = [:]
 
     @discardableResult
-    func sendFiles(_ urls: [URL]) -> Bool {
+    func sendFiles(_ urls: [URL], batch: String = UUID().uuidString) -> Bool {
         guard connected, !urls.isEmpty else { return false }
-        let batch = UUID().uuidString
         let items = urls.map { u -> (URL, Int64) in (u, Int64((try? u.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0)) }
         let bytes = items.reduce(0) { $0 + $1.1 }
         batches[batch] = Batch(id: batch, up: true, name: items.count == 1 ? items[0].0.lastPathComponent : trCount(items.count, "item"), count: items.count, bytes: bytes)
@@ -433,6 +434,7 @@ final class Peer: NSObject, LinkEvents, PeerServerHandler {
         let rel = (m.str("rel", max: 1000).isEmpty ? m.str("name", max: 255) : m.str("rel", max: 1000)).split(separator: "/").map { clean(String($0)) }
         guard !rel.isEmpty else { send(msg("f.cancel", ["id": id])); return }
         let bid = m.str("batch", max: 128).isEmpty ? id : m.str("batch", max: 128)
+        if bid.hasPrefix(Flick.batch), !Flick.here(core.store) { send(msg("f.cancel", ["id": id])); return } // Flick › Settings
         let count = max(1, m.int("count", 1))
         if batches[bid] == nil {
             batches[bid] = Batch(id: bid, up: false, name: count == 1 ? rel.last! : trCount(count, "item"), count: count, bytes: m.int64("bytes", size))
@@ -467,6 +469,7 @@ final class Peer: NSObject, LinkEvents, PeerServerHandler {
                     self.inFiles.removeValue(forKey: id)
                     self.moved(bid, size)
                     self.send(msg("f.done", ["id": id, "ok": true]))
+                    PhotosIn.take(url, self.core.store)
                     self.finished(bid, true)
                 } else {
                     self.send(msg("f.cancel", ["id": id]))
@@ -482,6 +485,7 @@ final class Peer: NSObject, LinkEvents, PeerServerHandler {
         guard inFiles[f.id] === f else { return }
         inFiles.removeValue(forKey: f.id)
         send(msg("f.done", ["id": f.id, "ok": true]))
+        PhotosIn.take(f.url, core.store)
         finished(f.batch, true)
     }
 

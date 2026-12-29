@@ -126,7 +126,7 @@ namespace MacShare
             info[0].type = PT_PEN;
             info[0].pen.pointerInfo.pointerType = PT_PEN;
             info[0].pen.pointerInfo.pointerFlags = flags | POINTER_FLAG_PRIMARY;
-            info[0].pen.pointerInfo.ptPixelLocation = new Native.POINT(lastX, lastY);
+            info[0].pen.pointerInfo.ptPixelLocation = Touch.FromDesktopCorner(lastX, lastY);
             info[0].pen.pointerInfo.ButtonChangeType = change;
             bool er = Json.Bool(pen, "er", false);
             uint penFlags = 0;

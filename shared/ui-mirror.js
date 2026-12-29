@@ -70,7 +70,7 @@
         controls = UI.switch((v) => api.setPhone({ controls: v ? 'side' : 'top' }), { label: tr('Side panel') });
         rows.push(UI.row(tr('Side panel'), tr('All the buttons down the right of each phone window: volume, rotate, screenshot and more. Off: Back, Home, Recents and Notifications in the title bar.'), [controls]));
       }
-      let enterSends = null, enterAll = null, enterAllRow = null, arrowSwipe = null, hover = null;
+      let enterSends = null, enterAll = null, enterAllRow = null, arrowSwipe = null, hover = null, hopWake = null;
       {
         enterSends = UI.switch((v) => api.setPhone({ enterSends: v }), { label: tr('{key} sends messages', { key: mac ? 'Return' : 'Enter' }) });
         rows.push(UI.row(tr('{key} sends messages', { key: mac ? 'Return' : 'Enter' }), tr('In WhatsApp, Instagram and Telegram. {shortcut} adds a new line.', { shortcut: mac ? '⇧Return' : 'Shift+Enter' }), [enterSends]));
@@ -80,6 +80,8 @@
         rows.push(enterAllRow);
         arrowSwipe = UI.switch((v) => api.setPhone({ arrowSwipe: v }), { label: tr('Arrow keys swipe') });
         rows.push(UI.row(tr('Arrow keys swipe'), tr('Up and down through feeds and Shorts, left and right through pages. Off: arrows move the text cursor.'), [arrowSwipe]));
+        hopWake = UI.switch((v) => api.setPhone({ hopWake: v }), { label: tr('Wake the phone when the cursor reaches it') });
+        rows.push(UI.row(tr('Wake the phone when the cursor reaches it'), tr('If it’s locked, its PIN pad opens too: type the PIN or password here and press {key}. It isn’t saved.', { key: mac ? 'Return' : 'Enter' }), [hopWake]));
         hover = UI.switch((v) => api.setPhone({ hover: v }), { label: tr('Mouse hover') });
         rows.push(UI.row(tr('Mouse hover'), tr('Apps on the phone see the pointer pass over them, as with a mouse plugged in. Off: only clicks and drags reach the phone.'), [hover]));
       }
@@ -102,7 +104,12 @@
       const optsCard = UI.card(tr('Phone windows'), rows);
       const kbRow = UI.row(tr('Mouse and keyboard'), tr('Push the pointer past the screen edge to use the phone.'), [UI.button(tr('Mouse Settings'), () => UI.go('cursor'), 'small')]);
 
-      body.append(UI.card('', [modeRow]), adb.el, UI.card('', pickRow ? [pickRow, showRow] : [showRow]), winCard, UI.card('', [kbRow]), optsCard); // the settings last
+      // Unlock the phone with this computer's Touch ID or Windows Hello (shared/phonekey.js): off until turned on.
+      const how = mac ? tr('Touch ID') : tr('Windows Hello');
+      const finger = UI.switch((v) => api.setPhone({ fingerUnlock: v }), { label: tr('Unlock with a fingerprint') });
+      const fingerRow = UI.row(tr('Unlock with a fingerprint'), '', [finger]);
+      const fingerCard = UI.card(tr('Unlock'), [fingerRow]);
+      body.append(UI.card('', [modeRow]), adb.el, UI.card('', pickRow ? [pickRow, showRow] : [showRow]), winCard, UI.card('', [kbRow]), fingerCard, optsCard); // the settings last
 
       let winKey = '';
       return (s) => {
@@ -127,6 +134,21 @@
         showRow.setHint(native && UI.onBle(s) ? tr('Screens need Wi-Fi: {phone} is connected through Bluetooth', { phone: name })
           : tr('Opens in its own window. Close it any time; the phone keeps running.'));
         const st = ph.settings || {};
+        const fg = br.finger;
+        fingerCard.hidden = !fg;
+        if (fg) {
+          finger.set(fg.on);
+          finger.disable(!fg.can && !fg.on);
+          fingerRow.setHint(!fg.can ? (mac ? tr('Set up Touch ID on this Mac first') : tr('Set up Windows Hello on this PC first'))
+            : !fg.on ? tr('{how} opens the phone’s screen lock: with Unlock, or when the cursor reaches it', { how })
+              : !fg.phoneKnows ? tr('Update TwinDesk on {phone}', { phone: name })
+                : fg.busy ? tr('Confirm with {how}…', { how })
+                  : !fg.phoneOn ? tr('On {phone}, open TwinDesk › General › Unlock and turn it on there', { phone: name })
+                    : !fg.set ? tr('On {phone}, open TwinDesk › General › Unlock and add this computer', { phone: name })
+                      : !fg.access ? tr('Turn on TwinDesk in Accessibility on {phone}', { phone: name })
+                        : !fg.local ? tr('Only on the same network, the USB cable or Bluetooth')
+                          : tr('{how} unlocks {phone}. Both show the code {code}', { how, phone: name, code: fg.code }));
+        }
         sound.set(!!st.sound);
         quality.set(String(st.bitrateMbps || 8));
         direct.set(!!st.direct);
@@ -135,6 +157,7 @@
         if (enterSends) enterSends.set(st.enterSends !== false);
         if (enterAll) { enterAll.set(st.enterAll === true); enterAllRow.hidden = st.enterSends === false; }
         if (arrowSwipe) arrowSwipe.set(st.arrowSwipe === true);
+        if (hopWake) hopWake.set(st.hopWake !== false);
         if (hover) hover.set(st.hover !== false);
         if (keepOff) keepOff.set(st.keepPanelOff === true);
         const wins = br.windows || [];

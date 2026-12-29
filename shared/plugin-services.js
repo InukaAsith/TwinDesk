@@ -1,6 +1,6 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
 // What the newer plugin capabilities do in TwinDesk (docs/plugins.md): actions, events, phone, control, confirm,
-// shortcuts, window, phonewindow, crossing and screen. One file for all six apps; loaded by shared/plugins-app.js when a plugin that
+// shortcuts, window, phonewindow, crossing, flick, screen and input. One file for all six apps; loaded by shared/plugins-app.js when a plugin that
 // asked for one of them starts, so with no such plugin on nothing here exists. Every source of events is watched
 // only while a plugin listens to it, once for all of them.
 //
@@ -15,6 +15,7 @@
 //       state()                    what its window is told, where actions.getState isn't there (the Mac)
 //       shelf({view, add})         File Shelf, with files put on it (showFileShelf)
 //       flash()                    Linux: what draws the crossing animation (linux/edgeflash.js); elsewhere the helper does
+//       flick                      shared/flick.js: what draws the animation of files over an edge
 //       hub() → PhoneHub, phoneCtx(id), clipboard() where Electron's isn't the one (Wayland), t
 //       state() → what the window draws, where actions has no getState (Mac); mesh: Multi-device's hub (its links and sessions)
 //     net()     plugin-host.js transportOf()
@@ -27,6 +28,7 @@ const crypto = require('crypto');
 const path = require('path');
 const { execFile } = require('child_process');
 const P = require('./protocol.js');
+const { insidePath } = require('./plugin-model.js');
 
 const T = P.T;
 const HUB_OF = { calls: 'Calls', messages: 'Messages', media: 'Photos', files: 'Files' };
@@ -715,7 +717,9 @@ function phone(S) {
       return { id, ...S.net().info(id), battery: Number.isFinite(b) ? b : null, charging: !!(i.charging || s.charging) };
     }),
     notifications: {
-      list: (dev) => { const id = notifs(dev); return (S.d.notifs.history || []).filter((x) => mine(x, id)).map((x) => ({ id: x.id, app: x.app, appName: x.appName, title: x.title, text: x.body, at: x.at, reply: !!x.reply, actions: (x.actions || []).map((a, i) => ({ i, label: typeof a === 'string' ? a : str(a && (a.title || a.label || a.t), 100) })) })); },
+      list: (dev) => { const id = notifs(dev); return (S.d.notifs.history || []).filter((x) => mine(x, id)).map((x) => ({ id: x.id, app: x.app, appName: x.appName, title: x.title, text: x.body, at: x.at, reply: !!x.reply, picture: !!x.pic, actions: (x.actions || []).map((a, i) => ({ i, label: typeof a === 'string' ? a : str(a && (a.title || a.label || a.t), 100) })) })); },
+      // The picture it came with (a photo in a chat, a video's), a data URL or ''. Only when asked: they are large.
+      picture: (nid, dev) => { const id = notifs(dev), x = (S.d.notifs.history || []).find((y) => y.id === nid && mine(y, id)); return (x && x.pic) || ''; },
       reply: (nid, text, dev) => { item(notifs(dev), nid); return S.call('notifReply', { id: String(nid), text: str(text, 2000) }); },
       act: (nid, i, dev) => { item(notifs(dev), nid); return S.d.notifs.act(nid, Number(i)); },
       dismiss: (nid, dev) => { item(notifs(dev), nid); return S.d.notifs.dismiss(nid); },
@@ -1043,6 +1047,29 @@ function accel(v, system) {
   return [...mods, k].join('+');
 }
 
+// ---- flick ---- (shared/flick.js, docs/flick.md)
+// A scene: a page of the plugin's that draws the animation where files leave or come in. Its data goes with every play.
+function flick(S, h) {
+  const f = () => S.d.flick || refuse('Not in this app');
+  h.onStop(() => { if (S.d.flick) for (const drag of [false, true]) S.d.flick.setScene(h.id, null, drag); });
+  const set = (drag) => (s) => {
+    if (!h.alive()) return;
+    if (s && !insidePath(s.html, /\.html$/)) refuse('html: an .html file inside the plugin');
+    const data = s && s.data !== undefined ? JSON.stringify(s.data) : 'null';
+    if (data.length > 64 * 1024) refuse('data: 64 KB at most');
+    if (s && s.light && !/^#[0-9a-f]{6}$/i.test(s.light)) refuse('light: a colour, as #ff3b2f');
+    f().windows = S.windows;
+    const scene = s ? { html: s.html, data: JSON.parse(data), light: s.light } : null;
+    f().setScene(h.id, scene, drag);
+    if (!drag && h.drawn) h.drawn(scene); // the phones' flicks look the same
+  };
+  return {
+    set: set(false), setDrag: set(true),
+    why: () => { const w = f().cant(); return w && S.t(w); },
+    preview: (o) => { const w = f().preview(!(o && o.leaving === true), !!(o && o.drag === true)); if (w) refuse(S.t(w)); },
+  };
+}
+
 const CAPS = {
   actions, events, phone, control, shortcuts,
   confirm: (S, h) => (o) => S.windows().confirm(h.id, h.m.name, o),
@@ -1053,7 +1080,9 @@ const CAPS = {
   }),
   computer: (S) => (S.made.computer ||= require('./plugin-computer.js').api(S)),
   crossing: (S, h) => (S.made.crossing ||= new (require('./crossanim.js').CrossAnim)(S)).api(h),
+  flick: (S, h) => flick(S, h),
   screen: (S, h) => (S.made.screen ||= new (require('./plugin-screen.js').PluginScreen)(S)).api(h),
+  input: (S, h) => (S.made.input ||= new (require('./plugin-input.js').PluginInput)(S)).api(h),
   phonewindow: (S, h) => (S.made.pw ||= new (require('./plugin-phonewindow.js').PhoneWindows)(S)).api(h),
 };
 

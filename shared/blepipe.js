@@ -7,7 +7,7 @@
 //              Bluetooth (server.blePorts), so it gets the longer timeout and no USB relay.
 //   BleGuest — we connect to a host (a PC to its Mac or PC): scan, and open() a pipe to a host,
 //              which gives a 127.0.0.1 port to connect the session's WSS to.
-// Helper commands: bleStart {info}, bleStop, bleSend {dev, data}, bleCtrl {dev, msg} (host);
+// Helper commands: bleStart {info, persist}, bleStop, bleSend {dev, data}, bleCtrl {dev, msg} (host);
 //   bleScan {on}, bleOpen {dev, hello}, bleSend {dev, data}, bleClose {dev} (guest).
 // Helper events: ble.state, ble.guest, ble.open, ble.data, ble.close, ble.gone, ble.sent (host);
 //   ble.state, ble.found {dev, info}, ble.invite {dev}, ble.opened {dev}, ble.data, ble.close,
@@ -85,9 +85,11 @@ class BleHost extends EventEmitter {
   // no advertising, a slow interval; an iPhone's link, which wakes TwinDesk there). Helpers without it: off.
   // holdAds() -> true: held, but still advertising (an iPhone in the session isn't linked yet: without
   // it, any other device's link kept this computer silent and the iPhone never found it).
-  constructor({ helper, server, info, enabled = () => true, accept = () => true, hold = () => false, holdAds = () => false }) {
+  // keepTrying() -> true: never give up on advertising (forced "PC hosts" for an iPhone: the helper
+  // keeps retrying instead of falling back to the phone advertising). Default off: unchanged.
+  constructor({ helper, server, info, enabled = () => true, accept = () => true, hold = () => false, holdAds = () => false, keepTrying = () => false }) {
     super();
-    Object.assign(this, { helper, server, info, enabled, accept, hold, holdAds });
+    Object.assign(this, { helper, server, info, enabled, accept, hold, holdAds, keepTrying });
     this.state = 'off';
     this.wanted = false; // advertising asked for (enabled(): blepolicy.js)
     this.guests = new Map(); // dev -> {id, name, os, at}
@@ -105,7 +107,9 @@ class BleHost extends EventEmitter {
     const on = !!this.enabled();
     const hold = !on && !!this.applied && !!this.hold(); // only from up: a stopped service has no links to keep
     const ads = hold && !!this.holdAds();
-    const key = on ? JSON.stringify(this.info()) : hold ? (ads ? 'hold+ads' : 'hold') : '';
+    const persist = on && !!this.keepTrying(); // forced "PC hosts": the helper never gives up advertising
+    const info = on ? JSON.stringify(this.info()) : '';
+    const key = on ? (persist ? info + '\u0000persist' : info) : hold ? (ads ? 'hold+ads' : 'hold') : '';
     if (on !== this.wanted) {
       this.wanted = on;
       this.emit('change');
@@ -115,7 +119,9 @@ class BleHost extends EventEmitter {
     this.applied = key;
     if (on) {
       clearTimeout(this.retry);
-      this.helper.request('bleStart', { info: key }).then(() => { this.fails = 0; }, (e) => {
+      // 20 s: a service that replaces another waits for the old one to be gone, longer than a request's usual 3 s;
+      // taken for a failure, it was started again and again, each time in place of one that worked.
+      this.helper.request('bleStart', { info, persist }, 20000).then(() => { this.fails = 0; }, (e) => {
         console.log(`[ble] ${e.message}`);
         // BlueZ refusing one advertisement (busy controller, a registration still going away: "Failed to
         // register advertisement") isn't for good: start again in 10 s, 30 s, … up to 5 min. Not with the
@@ -521,6 +527,20 @@ class BlePhones extends EventEmitter {
     this._radio();
   }
 
+  // An iPhone paired with this computer (its Bluetooth address, ancsmanager.js): the TwinDesk app's service is on
+  // that link too, also when iOS has stopped its advertising, and asking for it wakes the app. Tried less and
+  // less often while the app isn't there (closed by hand); steady: every 20 s (General's switch).
+  look(addr, steady) {
+    const dev = String(addr || '').toUpperCase();
+    if (!/^[0-9A-F]{12}$/.test(dev) || /^0+$/.test(dev)) return;
+    const l = this.looked && this.looked.dev === dev ? this.looked : (this.looked = { dev, at: 0, n: 0 });
+    if ([...this.found.values()].some((f) => f.os === P.OS.IOS && this.links.has(f.dev))) { l.n = 0; return; }
+    if (Date.now() - l.at < (steady ? 20000 : Math.min(600000, 20000 * 2 ** l.n))) return;
+    l.at = Date.now();
+    l.n = Math.min(l.n + 1, 6);
+    this.helper.send('blpLook', { dev });
+  }
+
   _radio() {
     const on = this.scanning || !!this.bursting;
     if (on === this.radio) return;
@@ -571,6 +591,8 @@ class BlePhones extends EventEmitter {
         try { info = JSON.parse(m.info); } catch { return; }
         if (!info || typeof info.id !== 'string' || !info.id) return;
         const old = this.found.get(info.id);
+        // Linked by its own address already (look): the one it advertises under is the same phone
+        if (old && old.dev !== dev && this.looked && old.dev === this.looked.dev && this.links.get(old.dev) === 'up') { old.lastSeen = Date.now(); return; }
         if (old && old.dev !== dev) this._drop(old.dev); // a new address (Android changes it now and then)
         // os: an iPhone or iPad that advertises (its BleServe.swift, for a computer that can't) says ios
         this.found.set(info.id, { dev, id: info.id.slice(0, 64), name: str(info.name, 64) || 'Phone', os: info.os === P.OS.IOS ? P.OS.IOS : P.OS.ANDROID, lastSeen: Date.now() });

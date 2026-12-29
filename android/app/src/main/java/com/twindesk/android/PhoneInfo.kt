@@ -145,6 +145,7 @@ class PhoneInfo(core: Core) : Feature(core) {
                 Proto.T.PHONE_INFO, "model" to Build.MODEL, "maker" to Build.MANUFACTURER.replaceFirstChar { it.uppercase() },
                 "release" to Build.VERSION.RELEASE, "sdk" to Build.VERSION.SDK_INT, "battery" to battery, "charging" to charging,
                 "colors" to jsonArray(colors()), "display" to display(), "dnd" to core.dnd.on,
+                "listener" to if (core.notifs.allowedButUnbound) "unbound" else "", // the computer gives the access again (shared/listenerfix.js)
                 // This app's version and what it can do that older ones can't (the computer picks by them).
                 "app" to BuildConfig.VERSION_NAME, "caps" to jsonArray(CAPS + if (PhoneDrive.supported && core.moduleOn("files")) listOf("drive") else emptyList()),
             )

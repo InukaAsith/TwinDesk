@@ -6,13 +6,14 @@
     <string name="sc_screen_short">Tela do Mac</string>
     <string name="sc_screen_long">Mostrar a tela do Mac</string>
     <string name="input_service">TwinDesk: mouse e teclado do seu computador</string>
-    <string name="input_service_desc">Permite que o computador pareado no TwinDesk toque, role e digite neste celular com o mouse e o teclado dele quando a depuração por Wi-Fi não está disponível (por exemplo, por Bluetooth). O TwinDesk só age sobre o que esse computador envia enquanto você compartilha o cursor dele; ele não lê a sua tela.</string>
+    <string name="input_service_desc">Permite que o computador pareado no TwinDesk toque, role e digite neste celular com o mouse e o teclado dele quando a depuração por Wi-Fi não está disponível (por exemplo, por Bluetooth). O TwinDesk só age sobre o que esse computador envia enquanto você compartilha o cursor dele; ele não lê a sua tela. A única exceção, só se você ativar: para desbloquear este celular pelo computador, ele procura o teclado do PIN da tela de bloqueio ou de um bloqueio de apps e insere ali o seu bloqueio.</string>
     <string name="label_screen">Tela do Mac</string>
     <string name="label_remote">Remoto</string>
     <string name="label_deck">Deck</string>
     <string name="label_send">Enviar para o computador</string>
     <string name="label_copy">Copiar para o computador</string>
     <string name="label_open">Abrir no computador</string>
+    <string name="label_files_tile">Arquivos TwinDesk</string>
     <string name="label_clip_tile">Enviar área de transferência</string>
     <string name="label_power_tile">TwinDesk</string>
     <string name="widget_perf">Desempenho do PC</string>

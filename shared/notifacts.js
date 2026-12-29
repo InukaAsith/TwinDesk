@@ -22,7 +22,7 @@ function withPhoneActions(Cls) {
   Object.assign(Cls.prototype, {
     // Gone here: from the list, and its notification closed.
     gone(id) {
-      id = str(id, 200);
+      id = str(id, 500); // Multi-device's is the device's and the notification's together
       if (!id) return;
       if (this.pop) this.pop.gone(id);
       const had = (this.history || []).length;
@@ -38,13 +38,15 @@ function withPhoneActions(Cls) {
     act(id, i) {
       const item = (this.history || []).find((h) => h.id === id);
       if (!item || !Number.isInteger(i) || !(item.actions || [])[i]) return false;
-      this.send({ t: 'notif.act', id: item.id, i });
+      // Multi-device's send() is false when the phone it came from isn't connected here: the
+      // click reached nobody, so say so (the pop-up stays) instead of reporting it done.
+      if (this.send({ t: 'notif.act', id: item.id, i }) === false) return false;
       return true;
     },
     dismiss(id) {
       const item = (this.history || []).find((h) => h.id === id);
       if (!item) return false;
-      this.send({ t: 'notif.dismiss', id: item.id });
+      if (this.send({ t: 'notif.dismiss', id: item.id }) === false) return false;
       this.gone(item.id);
       return true;
     },
@@ -57,15 +59,26 @@ function withPhoneActions(Cls) {
 // none). Its instances have bus (send(id, m), connectedIds()) and changed().
 function withMeshPhoneActions(Cls) {
   withPhoneActions(Cls);
+  const goneHere = Cls.prototype.gone;
   Object.assign(Cls.prototype, {
+    // Gone on the device it came from (notif.gone {id}, from): only that device's copy leaves.
+    // Without `from` (a dismiss here) the id is this list's own, as in withPhoneActions.
+    gone(id, from) {
+      if (from === undefined) return goneHere.call(this, id);
+      const item = (this.history || []).find((h) => h.key === str(id, 200) && h.from === str(from, 200));
+      if (item) goneHere.call(this, item.id);
+    },
     // A notification just shown: into the list (newest first, 50 kept). `direct` = it came from the
-    // device it started on. Returns the item.
+    // device it started on. Returns the item. Its id here is the device's and the notification's
+    // together (key: the notification's own): two phones can send the same id (Android's key is
+    // per phone), and a button, Reply or dismiss must reach the phone it was clicked on.
     remember(m, { from, origin, on, direct }) {
       if (!this.history) this.history = [];
       if (!this.historyIcons) this.historyIcons = new Map();
       const appName = str(m.appName, 100);
+      const key = str(m.id, 200) || String(Date.now());
       const item = {
-        id: str(m.id, 200) || String(Date.now()),
+        id: `${str(origin || from, 200)}\n${key}`, key,
         app: str(m.app, 200), appName,
         title: str(m.title, 200) || appName || str(on, 100),
         subtitle: str(m.subtitle, 200), body: str(m.body, 1000),
@@ -82,11 +95,12 @@ function withMeshPhoneActions(Cls) {
       this.history = [item, ...this.history.filter((x) => !(x.id === item.id && x.from === item.from))].slice(0, 50);
       return item;
     },
-    // notif.act / notif.dismiss / notif.reply: to the device the notification came from.
+    // notif.act / notif.dismiss / notif.reply: to the device the notification came from, with
+    // the notification's own id (key), not this list's.
     send(m) {
       const item = (this.history || []).find((h) => h.id === m.id);
       if (!item || !item.from || !this.bus.connectedIds().includes(item.from)) return false;
-      this.bus.send(item.from, m);
+      this.bus.send(item.from, { ...m, id: item.key || m.id });
       return true;
     },
     reply(id, text) {

@@ -29,13 +29,16 @@
     { id: 'clipboard', label: 'Clipboard', pages: ['clipboard'] },
     { id: 'notifications', label: 'Notifications', pages: ['notifications'] },
     { id: 'files', label: 'Files', pages: ['files'] },
+    // Parts of the Files page, without a page of their own (part: whose). Their ids aren't the store's Flick plugin's ('flick').
+    { id: 'edgeflick', label: 'Flick (file drags)', pages: [], part: 'files' }, // off: no Flick tab, nothing drawn, files flicked here are refused (shared/flick-land.js)
+    { id: 'fileshelf', label: 'File Shelf', pages: [], part: 'files' }, // off: no tab, no window, no tray item, the pointer isn't watched
     { id: 'mount', label: 'Mount', pages: ['mount'] },
     { id: 'audio', label: 'Audio', pages: ['audio'] },
     { id: 'camera', label: 'Camera', pages: ['camera'] },
     { id: 'rezume', label: 'ReZume', pages: ['rezume'] },
     { id: 'terminal', label: 'Terminal', pages: ['terminal'] },
-    { id: 'calls', label: 'Calls', pages: ['calls'] },
-    { id: 'messages', label: 'Messages', pages: ['messages'] },
+    { id: 'calls', label: 'Calls', pages: ['calls', 'ios-calls'] },
+    { id: 'messages', label: 'Messages', pages: ['messages', 'ios-messages'] },
     { id: 'media', label: 'Media', pages: ['media'] },
     { id: 'pfiles', label: 'Phone files', pages: ['pfiles'] },
     { id: 'papps', label: 'Phone apps', pages: ['papps', 'ios-papps'] },
@@ -51,7 +54,7 @@
     { id: 'phoneunlock', label: 'Phone unlock', pages: ['biounlock'] }, // TwinDesk Professional: a phone's fingerprint or Face ID unlocks this computer (shared/ui-fullkvm.js)
   ];
   // Always there: not modules.
-  const FIXED = ['general', 'about', 'connection', 'overview', 'android-overview', 'ios-overview', 'phone', 'setup'];
+  const FIXED = ['general', 'about', 'connection', 'overview', 'android-overview', 'ios-overview', 'ancs-home', 'phone', 'setup'];
   // Page scripts (basenames) that only modules use: loaded when any of the modules is on.
   const SCRIPTS = {
     'ui-display.js': ['share'], 'ui-share.js': ['share'], 'ui-fullkvm.js': ['fullkvm', 'phoneunlock'],
@@ -59,7 +62,7 @@
     'kvm-geom.js': ['cursor'], 'kvm-map-ui.js': ['cursor'], 'cursor-portals.js': ['cursor'], 'ui-cursor-portals.js': ['cursor'], 'ui-cursor.js': ['cursor'], 'mesh-intro.js': ['cursor', 'multi'],
     'ui-keyboard.js': ['keyboard'], 'key-presets.js': ['keyboard'], 'ui-key-presets.js': ['keyboard'], 'ui-timeline.js': ['activity'], 'timeline.js': ['activity'], 'ui-clipboard.js': ['clipboard'], 'ui-notifs.js': ['notifications'],
     'ui-mic.js': ['audio'], 'ui-audio.js': ['audio'], 'ui-camera.js': ['camera'], 'ui-pads.js': ['camera'], 'ui-remote.js': ['remote'],
-    'ui-terminal.js': ['terminal'], 'ui-files.js': ['files'], 'ui-drive.js': ['files'], 'ui-qrshare.js': ['files'], 'ui-mount.js': ['mount'], 'ui-apps.js': ['apps'],
+    'ui-terminal.js': ['terminal'], 'ui-files.js': ['files'], 'ui-drive.js': ['files'], 'ui-qrshare.js': ['files'], 'ui-flick.js': ['edgeflick'], 'ui-shelf.js': ['fileshelf'], 'ui-mount.js': ['mount'], 'ui-apps.js': ['apps'],
     'ui-mirror.js': ['mirror', 'papps'], 'ui-papps.js': ['papps'], 'ui-apps-share.js': ['papps'], 'ui-ios-screen.js': ['mirror'], 'ui-multi.js': ['multi'],
     'ui-calls.js': ['calls'], 'ui-messages.js': ['messages'], 'ui-media.js': ['media'], 'ui-pfiles.js': ['pfiles'],
     'ui-deck.js': ['deck'], 'deck-model.js': ['deck'], 'deck-catalog.js': ['deck'], 'deck-icons.js': ['deck', 'keyboard'],

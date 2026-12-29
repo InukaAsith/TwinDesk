@@ -1,19 +1,20 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- What Android itself shows (launcher shortcuts, the share sheet, Quick Settings, Accessibility),
-     in the phone's language: values-zh-rCN, values-b+zh+Hant, values-ru, values-tr, values-pt-rBR, values-de, values-es, values-iw, values-pl, values-pa, values-uk and values-fr have the translations. The app's own pages use I18n.kt. -->
+     in the phone's language: values-zh-rCN, values-b+zh+Hant, values-ru, values-tr, values-pt-rBR, values-de, values-es, values-iw, values-pl, values-pa, values-uk, values-fr, values-ar and values-fa have the translations. The app's own pages use I18n.kt. -->
 <resources>
     <string name="sc_adb_short">Wireless debugging</string>
     <string name="sc_adb_long">Turn on wireless debugging</string>
     <string name="sc_screen_short">Mac screen</string>
     <string name="sc_screen_long">Show the Mac’s screen</string>
     <string name="input_service">TwinDesk: your computer’s mouse and keyboard</string>
-    <string name="input_service_desc">Lets the computer you paired in TwinDesk tap, scroll and type on this phone with its mouse and keyboard when wireless debugging isn’t available (for example over Bluetooth). TwinDesk only acts on what that computer sends while you share its cursor; it doesn’t read your screen.</string>
+    <string name="input_service_desc">Lets the computer you paired in TwinDesk tap, scroll and type on this phone with its mouse and keyboard when wireless debugging isn’t available (for example over Bluetooth). TwinDesk only acts on what that computer sends while you share its cursor; it doesn’t read your screen. The one exception, only if you turn it on: to unlock this phone from the computer, it looks for the PIN pad of the lock screen or an app lock and enters your lock there.</string>
     <string name="label_screen">Mac screen</string>
     <string name="label_remote">Remote</string>
     <string name="label_deck">Deck</string>
     <string name="label_send">Send to computer</string>
     <string name="label_copy">Copy to computer</string>
     <string name="label_open">Open on computer</string>
+    <string name="label_files_tile">TwinDesk Files</string>
     <string name="label_clip_tile">Send clipboard</string>
     <string name="label_power_tile">TwinDesk</string>
     <!-- The home screen widgets, in the widget picker (Widgets.kt) -->

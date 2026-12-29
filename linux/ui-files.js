@@ -87,6 +87,7 @@ UI.tab({
     const cancelBtn = UI.button(I18n.t('Cancel'), () => api.cancelDrop(), 'small');
     const outRow = UI.row('', '', [cancelBtn], { literal: true });
     const inRow = UI.row('', '', [], { literal: true });
+    const got = UI.receivedList(api); // the last files received, to drag out or show (shared/ui-hub.js)
     // TwinDesk Drive (shared/ui-drive.js): one-to-one and Multi-device alike; hidden where the state has none.
     const drive = UI.driveCard ? UI.driveCard(api, { tilde: (p) => String(p || '').replace(/^\/home\/[^/]+/, '~'), manager: '' }) : null;
     // Four tabs listed beside the page: File Sharing, TwinDesk Drive, Shared folders, Settings.
@@ -97,7 +98,7 @@ UI.tab({
     const meshDevs = (s) => (UI.meshDevices ? UI.meshDevices(s, 'files', { in: !!(s.files && s.files.acceptFromMac) }) : []);
     const recvPick = UI.pickRow ? UI.pickRow({
       label: I18n.t('Receive files from'), title: I18n.t('Receive files from'), devices: meshDevs,
-      get: () => kept('td.pick.files.in', 'all'),
+      get: (s) => UI.takesFrom(meshDevs(s), !!(s.files && s.files.acceptFromMac), kept('td.pick.files.in', 'all')), // what's really taken (#728)
       save: (sel, s) => {
         keepIt('td.pick.files.in', sel);
         if (sel === 'all') api.setFiles({ acceptFromMac: true });
@@ -128,25 +129,27 @@ UI.tab({
     const shelf = UI.shelfTab ? UI.shelfTab(api) : null; // File Sharing › File Shelf
     const qrShare = UI.qrShareCard ? UI.qrShareCard(api) : null; // Share by QR code (shared/ui-qrshare.js)
     const qrAlone = UI.qrShareCard ? UI.qrShareCard(api) : null; // its own copy, for the tab with nothing connected
+    const flick = UI.flickCard ? UI.flickCard(api, edgeRow) : null; // Flick (file drags) (shared/ui-flick.js)
     const sections = UI.tabbed('files', [ // tabs: a bar at the top, one part at a time
       // Nothing connected: only this and File Shelf (UI.tabbed); after, Share by QR code is in Send & receive.
       { id: 'qr', icon: 'code', title: I18n.t('Share by QR code'), alone: true, only: 'none', cards: [qrAlone ? qrAlone.card : null] },
       { id: 'share', icon: 'swap', title: I18n.t('Send & receive'), cards: [
-        UI.card(I18n.t('Send'), [sendOnRow, ...(sendPick ? [sendPick.el] : []), sendRow, zone], { cls: 'keep-on' }),
+        UI.card(I18n.t('Send'), [sendOnRow, ...(sendPick ? [sendPick.el] : []), sendRow, zone, ...(flick ? [] : [edgeRow])], { cls: 'keep-on' }),
         UI.card(I18n.t('Receive'), [acceptRow, recvPick && recvPick.el].filter(Boolean), { cls: 'keep-on' }),
         qrShare ? qrShare.card : null,
         outbox ? outbox.card : null,
-        UI.card(I18n.t('Recent'), [outRow, inRow], { actions: [
-          (UI.withNew || ((b) => b))(UI.button(I18n.t('File Shelf'), () => api.showFileShelf(), 'small'), 'file-shelf'), // the last files received, to drag into another app (shared/file-shelf.js)
+        UI.card(I18n.t('Recent'), [outRow, inRow, got.el], { actions: [
+          ...(shelf ? [(UI.withNew || ((b) => b))(UI.button(I18n.t('File Shelf'), () => api.showFileShelf(), 'small'), 'file-shelf')] : []), // the last files received, to drag into another app (shared/file-shelf.js)
           UI.button(I18n.t('Clear'), () => api.clearFiles(), 'small'),
         ] }),
       ] },
-      { id: 'shelf', icon: 'shelf', title: I18n.t('File Shelf'), alone: true, cards: [shelf ? shelf.card : null] }, // shared/ui-shelf.js
+      ...(flick ? [{ id: 'flick', icon: 'flick', title: I18n.t('Flick'), cards: [flick.card] }] : []), // shared/ui-flick.js; the Flick plugin's own card comes under it
+      ...(shelf ? [{ id: 'shelf', icon: 'shelf', title: I18n.t('File Shelf'), alone: true, cards: [shelf.card] }] : []), // shared/ui-shelf.js
       { id: 'drive', icon: 'drive', title: I18n.t('TwinDesk Drive'), cards: [drive ? drive.card : null] },
       { id: 'folders', icon: 'folder', title: I18n.t('Shared folders'), cards: [...(drive ? [drive.folders, drive.invites] : []), netFolders] },
       { id: 'settings', icon: 'gear', title: I18n.t('Settings'), cards: [
         UI.card(I18n.t('Shortcuts'), [keysRow, copyRow, pasteRow], { cls: 'keep-on' }),
-        UI.card(I18n.t('Transfers'), [edgeRow, encryptRow, clipRow]),
+        UI.card(I18n.t('Transfers'), [encryptRow, clipRow]),
       ] },
     ]);
     body.append(sections);
@@ -159,6 +162,7 @@ UI.tab({
       sendOn.set(!!f.dropToMac);
       acceptOn.set(!!f.acceptFromMac);
       sections.spy();
+      got.update(f.recent);
       lastFiles = s;
       const inMesh = !!(UI.inMesh && UI.inMesh());
       pcShare.hidden = macDrive.hidden = acceptRow.hidden = sendOnRow.hidden = inMesh; // Multi-device: Send to, Receive files from and Show shared folders from, per device
@@ -167,6 +171,7 @@ UI.tab({
       if (shelf) shelf.update(s);
       if (outbox) outbox.update(f);
       clipSw.set(!!f.clipReceived);
+      if (flick) flick.update(f, s);
       // Send files
       canSend = s.link.state === 'connected';
       // Not connected: they wait for the device last connected (shared/outbox.js), when that's on.

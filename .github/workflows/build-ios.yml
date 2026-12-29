@@ -22,16 +22,17 @@ permissions:
 
 jobs:
   build:
-    runs-on: macos-26
+    runs-on: xcode-27
     steps:
       - uses: actions/checkout@v4
         with:
           ref: ${{ inputs.ref || github.ref }}
 
-      # The newest Xcode on the runner (the iOS 26 SDK: Liquid Glass; the app runs from iOS 16).
+      # The newest released Xcode on the runner, no beta or candidate (the iOS 27.1 SDK or later: an iPhone Duo's inner screen is
+      # filled only by an app built with it; the app runs from iOS 16).
       - name: Xcode
         run: |
-          X=$(ls -d /Applications/Xcode_*.app | sort -V | tail -1)
+          X=$(bash ios/xcode.sh)
           echo "Using $X"
           sudo xcode-select -s "$X"
           xcodebuild -version

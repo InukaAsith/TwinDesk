@@ -39,6 +39,7 @@ class MirrorRail(private val activity: Activity, private val surface: () -> Surf
     fun headless(): MirrorRail { setAuto(prefs.getBoolean("auto", true), quiet = true); return this }
     val autoOn: Boolean get() = auto
     fun toggleAuto() = setAuto(!auto)
+    fun reapply() = setAuto(auto, quiet = true) // after something else held the screen (the On-screen gamepad)
     fun screenshot() = shot()
 
     // Over the activity's content, at its top edge, centred.

@@ -135,10 +135,16 @@ class MeshClipQueue {
     try { text = await this.clip._readText(); } catch (_) { return; }
     if (epoch !== this.epoch || !this.applies()) return;
     const previous = this.seen;
+    if (previous === null || !text || text === previous || text === this.clip.lastSync.received || require('./otp.js').isQuiet(text)) { this.seen = text; return; }
+    if (this.clip.cfg.skipConcealed) {
+      let hidden;
+      // The check itself failing is not "concealed": leave seen alone so the next look tries
+      // this copy again, instead of marking it handled and losing it for good.
+      try { hidden = await this.concealed(); } catch (_) { return; }
+      if (epoch !== this.epoch || !this.applies()) return; // changed under us: seen stays, next look retries
+      if (hidden) { this.seen = text; return; } // a password: skipped for good, not rechecked every look
+    }
     this.seen = text;
-    if (previous === null || !text || text === previous || text === this.clip.lastSync.received || require('./otp.js').isQuiet(text)) return;
-    if (this.clip.cfg.skipConcealed && (await this.concealed().catch(() => true))) return;
-    if (epoch !== this.epoch || !this.applies()) return;
     const stillAway = new Map(this._away());
     let added = false;
     for (const [id, pair] of away) {

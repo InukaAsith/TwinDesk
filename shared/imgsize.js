@@ -24,8 +24,13 @@ function size(buf) {
   }
   // GIF: logical screen size (each frame is within it)
   if (b.toString('latin1', 0, 4) === 'GIF8') return { w: b.readUInt16LE(6), h: b.readUInt16LE(8) };
-  // BMP
-  if (b[0] === 0x42 && b[1] === 0x4d && b.length >= 26) return { w: Math.abs(b.readInt32LE(18)), h: Math.abs(b.readInt32LE(22)) };
+  // BMP: the DIB header's size (at 14) says the layout. The 12-byte BITMAPCOREHEADER (OS/2) holds
+  // width and height as uint16s; every later header holds int32s, a negative height meaning top-down.
+  // A negative width is not a thing, so it isn't made positive: fits() then refuses it.
+  if (b[0] === 0x42 && b[1] === 0x4d && b.length >= 26) {
+    if (b.readUInt32LE(14) === 12) return { w: b.readUInt16LE(18), h: b.readUInt16LE(20) };
+    return { w: b.readInt32LE(18), h: Math.abs(b.readInt32LE(22)) };
+  }
   // WebP: VP8, VP8L or VP8X
   if (b.toString('latin1', 0, 4) === 'RIFF' && b.toString('latin1', 8, 12) === 'WEBP' && b.length >= 30) {
     const kind = b.toString('latin1', 12, 16);
@@ -61,15 +66,23 @@ function fromBuffer(nativeImage, buf, maxPixels) {
   return fits(buf, maxPixels) ? nativeImage.createFromBuffer(Buffer.isBuffer(buf) ? buf : Buffer.from(buf)) : nativeImage.createEmpty();
 }
 
-// A data: URL's picture (base64). Only its first bytes are decoded to read the size.
+// A data: URL's picture (base64). Only its first bytes are decoded to read the size. A JPEG is
+// the one format whose size can sit far in: its frame header follows the APP segments, and an
+// ICC profile or XMP extension is split across several of them at up to 64 KB each, so when a
+// JPEG's size isn't in the bytes decoded so far, more of them are decoded (doubling, so the
+// re-decoding stays under twice the last head) until it is found or the URL runs out.
 function fromDataURL(nativeImage, url, maxPixels) {
   const s = typeof url === 'string' ? url : '';
   const at = s.indexOf('base64,');
   if (!s.startsWith('data:image/') || at < 0) return nativeImage.createEmpty();
-  const b64 = s.slice(at + 7, at + 7 + 262144).replace(/[^A-Za-z0-9+/]/g, ''); // a JPEG's size can follow 64 KB of EXIF
-  const head = Buffer.from(b64.slice(0, b64.length - (b64.length % 4)), 'base64');
-  if (!fits(head, maxPixels)) return nativeImage.createEmpty();
-  return nativeImage.createFromDataURL(s);
+  const payload = s.slice(at + 7);
+  for (let take = 262144; ; take = Math.min(payload.length, take * 2)) {
+    const b64 = payload.slice(0, take).replace(/[^A-Za-z0-9+/]/g, '');
+    const head = Buffer.from(b64.slice(0, b64.length - (b64.length % 4)), 'base64');
+    if (fits(head, maxPixels)) return nativeImage.createFromDataURL(s);
+    const jpeg = head.length >= 2 && head[0] === 0xff && head[1] === 0xd8;
+    if (!jpeg || size(head) || take >= payload.length) return nativeImage.createEmpty();
+  }
 }
 
 module.exports = { size, fits, fromBuffer, fromDataURL, PIXELS };

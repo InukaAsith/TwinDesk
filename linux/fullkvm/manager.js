@@ -9,6 +9,8 @@
 const fs = require('fs');
 const path = require('path');
 const { execFile } = require('child_process');
+const { createHash } = require('crypto');
+const { compare, parse } = require('../../shared/updates.js');
 const Pkexec = require('../../shared/pkexec.js'); // pkexec where the app may not gain rights (#515)
 const { app, ipcMain, session } = require('electron');
 
@@ -16,6 +18,7 @@ const UNIT = '/etc/systemd/system/twindesk-fullkvm.service';
 const CONF = '/etc/twindesk/fullkvm.json';
 const SCRIPT = path.join(__dirname, 'install.sh');
 const APP_ROOT = path.join(__dirname, '..', '..');
+const RUNTIME = '/usr/local/lib/twindesk/runtime';
 const MODES = ['off', 'simple', 'system'];
 
 function run(cmd, args, ms = 10000) {
@@ -45,10 +48,33 @@ function nixos() {
 let helper = null;
 let lastError = '';
 
+// Older AppImages never announced a version. Only inspect the extracted copy when
+// the installed unit actually uses it (a native install may leave an old tree).
+function serviceVersion() {
+  const live = helper && helper.viaService && helper.svc && helper.svc.serviceVersion;
+  if (parse(live)) return live;
+  try {
+    const unit = fs.readFileSync(UNIT, 'utf8');
+    if (!unit.split('\n').some((line) => line.startsWith('ExecStart=' + RUNTIME + '/twindesk '))) return '';
+    const { version } = JSON.parse(fs.readFileSync(path.join(RUNTIME, 'resources/app/package.json'), 'utf8'));
+    return parse(version) ? version : '';
+  } catch (e) {
+    if (e.code !== 'ENOENT') console.warn('[fullkvm] cannot read installed version:', e.message);
+    return '';
+  }
+}
+
+function updateInfo(mode) {
+  if (mode === 'off' || nixos()) return null;
+  const installed = serviceVersion();
+  const current = app.getVersion();
+  return { installed, current, canUpdate: compare(current, installed) >= 0 };
+}
+
 async function state() {
   const mode = readMode();
   const active = mode !== 'off' && (await run('systemctl', ['is-active', 'twindesk-fullkvm.service'])).out.trim() === 'active';
-  return { os: 'linux', mode, active, connected: !!(helper && helper.viaService), error: lastError, ...(declarative() ? { declarative: true } : {}) };
+  return { os: 'linux', mode, active, update: updateInfo(mode), connected: !!(helper && helper.viaService), error: lastError, ...(declarative() ? { declarative: true } : {}) };
 }
 
 // install.sh as root: its text through `pkexec sh -c` (inside an AppImage root can't read our mount).
@@ -56,28 +82,43 @@ async function asRoot(args) {
   const script = fs.readFileSync(SCRIPT, 'utf8');
   const r = await run('pkexec', ['sh', '-c', script, 'install.sh', ...args], 180000);
   if (r.code === 0) return;
-  throw new Error(r.code === 126 || r.code === 127 ? 'The administrator’s approval was not given' : r.err.split('\n').pop() || 'Full KVM could not be changed');
+  const detail = r.err.split('\n').slice(args[0] === 'update' ? -2 : -1).join(' ');
+  throw new Error(r.code === 126 || r.code === 127 ? 'The administrator’s approval was not given' : detail || 'Full KVM could not be changed');
 }
 
-async function set(mode) {
+// The file at APPIMAGE can be replaced while the mounted copy is still running.
+function manifestHash() {
+  return createHash('sha256').update(fs.readFileSync(path.join(__dirname, '../package.json'))).digest('hex');
+}
+
+const set = (mode) => change(mode, false);
+let changing = false;
+async function change(mode, update) {
   if (!MODES.includes(mode)) throw new Error('bad mode');
+  if (changing) throw new Error('Full KVM change already in progress');
   const now = readMode();
   lastError = '';
+  changing = true;
   try {
-    if (mode === now) return state();
+    if (!update && mode === now) return state();
     if (nixos()) {
       throw new Error(declarative()
         ? 'Full KVM is set in the NixOS configuration (programs.twindesk.fullKvm and fullKvmMode); change it there and rebuild'
         : 'On NixOS, turn Full KVM on in the configuration (programs.twindesk.fullKvm = true) and rebuild');
     }
     const cfg = app.getPath('userData'); // System-wide: our certificate, device id and pairings for the machine node
-    if (mode === 'off') await asRoot(['remove']);
-    else if (now === 'off') {
+    if (update && !updateInfo(now)?.canUpdate) throw new Error('Full KVM service update unavailable');
+    if (update || now === 'off') {
       const appImage = process.env.APPIMAGE;
-      await asRoot(['install', mode, appImage || process.execPath, appImage ? '@APPDIR' : APP_ROOT, cfg]);
+      const source = [appImage || process.execPath, appImage ? '@APPDIR' : APP_ROOT];
+      await asRoot(update ? ['update', ...source, manifestHash()] : ['install', mode, ...source, cfg]);
+    } else if (mode === 'off') {
+      await asRoot(['remove']);
     } else await asRoot(['mode', mode, cfg]);
   } catch (e) {
     lastError = e.message;
+  } finally {
+    changing = false;
   }
   return state();
 }
@@ -161,6 +202,7 @@ function attach(ctx) {
   });
   ipcMain.handle('fullkvm', async (_e, op, arg, arg2) => {
     if (op === 'set') return set(String(arg));
+    if (op === 'update') return change(readMode(), true);
     if (op === 'unlock') { await unlock.refresh(); return unlock.state(); }
     if (op === 'unlockAdd') return unlock.add(String(arg));
     if (op === 'unlockDrop') return unlock.drop(String(arg));

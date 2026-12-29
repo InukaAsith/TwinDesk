@@ -1,0 +1,45 @@
+name: iOS simulator
+
+# The iPhone app started in the simulator (iPhone, iPhone Duo, iPad): pictures of its first pages, and any crash report. Built for
+# the simulator, unsigned, nothing released. By hand, or on a push to a branch named sim/….
+on:
+  push:
+    branches: ['sim/**']
+  workflow_dispatch:
+    inputs:
+      devices:
+        description: 'One simulator (iPhone Duo). Empty: a folding iPhone, an iPhone and an iPad.'
+        required: false
+        default: ''
+
+permissions:
+  contents: read
+
+jobs:
+  run:
+    runs-on: xcode-27
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - name: Xcode
+        run: |
+          X=$(bash ios/xcode.sh)
+          sudo xcode-select -s "$X"
+          xcodebuild -version
+          brew install xcodegen
+      - name: Build
+        run: |
+          cd ios && xcodegen generate --quiet
+          xcodebuild -project TwinDesk.xcodeproj -scheme TwinDesk -configuration Release -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath build ARCHS=arm64 CODE_SIGNING_ALLOWED=NO build | xcbeautify --quiet
+      - name: Run
+        timeout-minutes: 25
+        env:
+          DEVICES: ${{ inputs.devices }}
+        run: |
+          if [ -n "$DEVICES" ]; then bash ios/simulator.sh "$DEVICES"; else bash ios/simulator.sh; fi
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: simulator
+          path: ios/shots

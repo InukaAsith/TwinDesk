@@ -17,19 +17,21 @@ UI.setModule = (id, on, s, gone) => {
 };
 
 // The Plugins window, from General, the sidebar's menu and Arrange. It's told which modules this app has: a page
-// registered, a page skipped, or a script skipped (off at start).
-UI.openPlugins = () => {
+// registered, a page skipped, or a script skipped (off at start). show: a plugin's own page in it, from its id.
+UI.openPlugins = (show = '') => {
   const M = window.TdModules;
   const known = new Set([...UI.tabs.map((d) => M.ofPage(d.id)).filter(Boolean), ...(M.skipped || [])]);
+  for (const m of M.LIST) if (m.part && known.has(m.part)) known.add(m.id); // no page of their own: Flick, File Shelf
   for (const id of M.keep || []) known.delete(id);
   // The icons of their pages, as the sidebar has them; of one that isn't loaded, its glyph on grey (shared/ui-arrange.js).
   const icons = {};
   for (const m of M.LIST) {
     const d = UI.tabs.find((x) => M.ofPage(x.id) === m.id && x.color);
+    const of = !d && m.part && UI.tabs.find((x) => M.ofPage(x.id) === m.part && x.color); // a part: its own glyph, its page's colour
     const path = UI.icon(d ? d.icon || d.id : (UI.MOD_ICON || {})[m.id] || m.id).querySelector('path');
-    icons[m.id] = [(path && path.getAttribute('d')) || '', d ? d.color : 'linear-gradient(#8e8e93, #636366)', d ? d.icon || d.id : (UI.MOD_ICON || {})[m.id] || m.id];
+    icons[m.id] = [(path && path.getAttribute('d')) || '', d || of ? (d || of).color : 'linear-gradient(#8e8e93, #636366)', d ? d.icon || d.id : (UI.MOD_ICON || {})[m.id] || m.id];
   }
-  return UI.api.plugins({ do: 'open', known: [...known], icons, accent: getComputedStyle(document.documentElement).getPropertyValue('--accent').trim() });
+  return UI.api.plugins({ do: 'open', show, known: [...known], icons, accent: getComputedStyle(document.documentElement).getPropertyValue('--accent').trim() });
 };
 
 UI.modulesCard = () => {

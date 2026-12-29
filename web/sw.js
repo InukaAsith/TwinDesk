@@ -8,9 +8,10 @@
 //    page, which sends it to the computer (it has the device's token; this doesn't).
 'use strict';
 
-const SHELL = 'twindesk-shell-v1';
+const SHELL = 'twindesk-shell-v3';
 const FILES = ['/', '/app.css', '/app.js', '/icon.png', '/touch-icon.png', '/logo-light.png', '/logo-dark.png',
-  '/td/viewer.html', '/td/viewer.js', '/td/viewer.css', '/td/remote.html', '/td/remote.js', '/td/remote.css', '/td-bridge.js', '/td-bridge.css', '/lang/pick.js'];
+  '/td/viewer.html', '/td/viewer.js', '/td/viewer.css', '/td/remote.html', '/td/remote.js', '/td/remote.css', '/td-bridge.js', '/td-bridge.css', '/lang/pick.js',
+  '/gi/about.webp', '/gi/activity.webp', '/gi/air.webp', '/gi/airplay.webp', '/gi/apps.webp', '/gi/audio.webp', '/gi/bell.webp', '/gi/bluetooth.webp', '/gi/camera.webp', '/gi/clipboard.webp', '/gi/cursor.webp', '/gi/deck.webp', '/gi/display.webp', '/gi/dnd.webp', '/gi/files.webp', '/gi/flick.webp', '/gi/folder.webp', '/gi/gamepad.webp', '/gi/general.webp', '/gi/history.webp', '/gi/link.webp', '/gi/lock.webp', '/gi/media.webp', '/gi/message.webp', '/gi/mic.webp', '/gi/next.webp', '/gi/overview.webp', '/gi/phone.webp', '/gi/photo.webp', '/gi/present.webp', '/gi/remote.webp', '/gi/sleep.webp'];
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(SHELL).then((c) => Promise.all(FILES.map((f) => c.add(f).catch(() => {})))).then(() => self.skipWaiting()));
@@ -50,7 +51,7 @@ self.addEventListener('fetch', (e) => {
     })());
     return;
   }
-  if (e.request.method !== 'GET' || u.pathname.startsWith('/api/') || u.pathname === '/ws' || u.pathname === '/sw.js') return;
+  if (e.request.method !== 'GET' || u.pathname.startsWith('/api/') || u.pathname.startsWith('/pp/') || u.pathname === '/ws' || u.pathname === '/sw.js') return;
   if (e.request.mode === 'navigate' || FILES.includes(u.pathname)) e.respondWith(fresh(e.request));
 });
 

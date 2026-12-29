@@ -27,7 +27,7 @@ function wire() {
 function view() {
   if (!hub) return null;
   const v = hub.view;
-  return { call: v.call, ended: v.ended, muted: v.muted, audio: v.audio, link: v.callAudio ? v.link : null, phone: v.name };
+  return { call: v.call, ended: v.ended, muted: v.muted, audio: v.audio, link: v.callAudio ? v.link : null, phone: v.name, ring: !!(v.callRing && v.call && v.call.state === 'ringing' && !v.call.silenced && !v.call.quiet && !hub.quietCall), ringOut: v.ringOut || '' };
 }
 
 // Where it goes: the corner notifications use (top right on a Mac and Linux, bottom right on Windows).
@@ -43,7 +43,7 @@ function open() {
     ...at, width: W, height: H, show: false, frame: false, resizable: false, minimizable: false, maximizable: false,
     fullscreenable: false, skipTaskbar: true, alwaysOnTop: true, focusable: true, title: 'Call',
     backgroundColor: nativeTheme.shouldUseDarkColors ? '#2a2a2c' : '#ffffff',
-    webPreferences: { preload: path.join(__dirname, 'preload-callpop.js'), contextIsolation: true, nodeIntegration: false, sandbox: true },
+    webPreferences: { preload: path.join(__dirname, 'preload-callpop.js'), contextIsolation: true, nodeIntegration: false, sandbox: true, autoplayPolicy: 'no-user-gesture-required' },
   });
   win.setAlwaysOnTop(true, 'pop-up-menu');
   if (process.platform === 'darwin') win.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });

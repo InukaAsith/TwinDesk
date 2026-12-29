@@ -1,5 +1,5 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
-// TwinDesk Web's translations (web/app.js tr(), web/lang/pick.js): every English text the page passes to
+// TwinDesk Web's translations (web/app.js, deck.js, pcapps.js, plugins.js: tr(), web/lang/pick.js): every English text the page passes to
 // tr() or trNodes() — and the phone app's pages it shows in a frame (android/…/assets/web: their t()
 // and data-i18n/aria-label/placeholder, through TD.tr) and the bridge — has a translation in every
 // web/lang/<language>.js, with the same {placeholders}, and nothing else is there.
@@ -17,7 +17,7 @@ const unq = (s) => s.replace(/\\(.)/g, '$1');
 
 function keys() {
   const found = new Set();
-  for (const f of ['app.js', 'td-bridge.js']) {
+  for (const f of ['app.js', 'td-bridge.js', 'deck.js', 'pcapps.js', 'plugins.js']) {
     const src = fs.readFileSync(path.join(WEB, f), 'utf8');
     for (const m of src.matchAll(/\b(?:tr|trNodes|TD\.tr)\(\s*'((?:[^'\\]|\\.)*)'/g)) found.add(unq(m[1]));
     for (const m of src.matchAll(/\b(?:tr|trNodes)\(\s*`/g)) assert.fail(`${f}: a key in backquotes, use '…' with {name}`);
@@ -51,7 +51,7 @@ const wanted = keys();
 assert.ok(wanted.length > 500, 'the page wraps its text in tr()');
 const placeholders = (s) => (s.match(/\{\w+\}/g) || []).sort();
 const tags = (s) => (s.match(/<\/?\w+>/g) || []).sort();
-const LANGS = ['zh-CN', 'zh-TW', 'ru', 'tr', 'pt-BR', 'de', 'es', 'he', 'pl', 'pa', 'it', 'uk', 'si', 'id', 'fr'];
+const LANGS = ['zh-CN', 'zh-TW', 'ru', 'tr', 'pt-BR', 'de', 'es', 'he', 'pl', 'pa', 'it', 'uk', 'si', 'id', 'fr', 'ar', 'fa'];
 for (const lang of LANGS) {
   const m = catalog(lang);
   assert.deepStrictEqual(wanted.filter((k) => !(k in m)), [], `every text has ${lang}`);
@@ -66,7 +66,7 @@ for (const lang of LANGS) {
 
 // The picker (with flags), pick.js before the page, and the same languages in both.
 const app = fs.readFileSync(path.join(WEB, 'app.js'), 'utf8');
-for (const [code, name, flag] of [['en', 'English', '🇬🇧'], ['zh-CN', '简体中文', '🇨🇳'], ['zh-TW', '繁體中文', ''], ['ru', 'Русский', '🇷🇺'], ['tr', 'Türkçe', '🇹🇷'], ['pt-BR', 'Português (Brasil)', '🇧🇷'], ['de', 'Deutsch', '🇩🇪'], ['es', 'Español', '🇪🇸'], ['he', 'עברית', '🇮🇱'], ['pl', 'Polski', '🇵🇱'], ['pa', 'ਪੰਜਾਬੀ', '🇮🇳'], ['it', 'Italiano', '🇮🇹'], ['uk', 'Українська', '🇺🇦'], ['si', 'සිංහල', '🇱🇰'], ['id', 'Bahasa Indonesia', '🇮🇩'], ['fr', 'Français', '🇫🇷']]) {
+for (const [code, name, flag] of [['en', 'English', '🇬🇧'], ['zh-CN', '简体中文', '🇨🇳'], ['zh-TW', '繁體中文', ''], ['ru', 'Русский', '🇷🇺'], ['tr', 'Türkçe', '🇹🇷'], ['pt-BR', 'Português (Brasil)', '🇧🇷'], ['de', 'Deutsch', '🇩🇪'], ['es', 'Español', '🇪🇸'], ['he', 'עברית', '🇮🇱'], ['pl', 'Polski', '🇵🇱'], ['pa', 'ਪੰਜਾਬੀ', '🇮🇳'], ['it', 'Italiano', '🇮🇹'], ['uk', 'Українська', '🇺🇦'], ['si', 'සිංහල', '🇱🇰'], ['id', 'Bahasa Indonesia', '🇮🇩'], ['fr', 'Français', '🇫🇷'], ['ar', 'العربية', '🇪🇬'], ['fa', 'فارسی', '🇮🇷']]) {
   assert.ok(app.includes(`['${code}', '${name}', '${flag}']`), `General offers ${name} with its flag`);
 }
 const pick = fs.readFileSync(path.join(WEB, 'lang/pick.js'), 'utf8');
@@ -92,6 +92,15 @@ for (const language of ['pl', 'pl-PL', 'pl_PL']) {
 for (const language of ['fr', 'fr-FR', 'fr-CA', 'fr_BE']) {
   assert.deepStrictEqual(picked('', language), ['<script src="/lang/fr.js"></script>'], language);
 }
+for (const language of ['ar', 'ar-EG', 'ar-SA', 'ar_AE', 'ar-001']) {
+  assert.deepStrictEqual(picked('', language), ['<script src="/lang/ar.js"></script>'], language);
+}
+assert.deepStrictEqual(picked('', 'arn'), [], 'Mapudungun is not Arabic');
+for (const language of ['fa', 'fa-IR', 'fa_IR', 'fa-AF']) {
+  assert.deepStrictEqual(picked('', language), ['<script src="/lang/fa.js"></script>'], language);
+}
+assert.deepStrictEqual(picked('', 'fan'), [], 'Fang is not Persian');
+assert.ok(app.includes("LANG === 'he' || LANG === 'ar' || LANG === 'fa' ? 'rtl' : 'ltr'"), 'Hebrew, Arabic and Persian read from the right');
 assert.deepStrictEqual(picked('en', 'zh-TW'), [], 'an explicit English preference wins');
 assert.deepStrictEqual(picked('zh-TW', 'zh-CN'), ['<script src="/lang/zh-TW.js"></script>']);
 assert.deepStrictEqual(picked('zh-CN', 'zh-Hant-HK'), ['<script src="/lang/zh-CN.js"></script>']);

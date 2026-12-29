@@ -557,6 +557,7 @@ class PhoneViews extends EventEmitter {
     const via = v.native || v.usb || v.relay ? null : this.bridge.via;
     if (v.native && !v.usb) setImmediate(() => this.bridge._sound()); // its sound, when it plays it
     if (v.native) s.on('waiting', () => this._send(v, 'phoneview:status', { error: 'Tap Start on the phone to share its screen', errorKey: 'Tap Start on the phone to share its screen' }));
+    if (via === 'wifi' && s.opts) s.opts.opus = true;
     v.session = s;
     s.on('size', (size) => {
       v.size = size;
@@ -568,7 +569,9 @@ class PhoneViews extends EventEmitter {
       v.shaped = true;
     });
     s.on('video', (p) => this._send(v, 'phoneview:video', p));
-    s.on('audio', (p) => !p.config && this._send(v, 'phoneview:audio', p.data));
+    // Over Wi-Fi the sound comes as Opus, about a tenth of raw's traffic (#760): decoded as the phone's own capture is.
+    s.on('audio', (p) => !p.config && (s.opus ? this._send(v, 'phoneview:netaudio', { codec: 'opus', p: [p.data.toString('base64')] }) : this._send(v, 'phoneview:audio', p.data)));
+    s.on('audioCodec', (c) => { if (c <= 1 && s.opus && (v.kind === 'sound' || v.kind === 'mic')) this.close(v.id); }); // opened again, raw, by the bridge's next look
     s.on('closed', (why, metadata) => {
       if (v.session !== s) return; // one a flip replaced
       v.appFrame = null;
@@ -703,6 +706,8 @@ class PhoneViews extends EventEmitter {
   }
 
   _input(v, m) {
+    // Its lock screen: is it up, and Unlock (shared/devadb.js, shared/phone-unlock-ui.js).
+    if ((v.kind === 'screen' || v.kind === 'app') && require('../shared/devadb.js').windowLock(v.native ? null : this.bridge, m, (x) => this._send(v, 'phoneview:status', x))) return;
     // Keep on top (the title bar's pin): the window's own, no phone needed. 'floating': over other
     // apps' windows, under menus and the Dock.
     if (m.t === 'pin') {

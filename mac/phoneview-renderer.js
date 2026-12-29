@@ -209,7 +209,10 @@
   }
   let hwDecode = true;
 
+  // Its lock screen: Unlock on the picture and in the title bar (shared/phone-unlock-ui.js).
+  const lock = window.PhoneUnlock({ api, canvas, on: kind === 'screen' || kind === 'app', app: kind === 'app' });
   api.on('video', (p) => {
+    lock.frame();
     const data = p.data instanceof Uint8Array ? p.data : new Uint8Array(p.data);
     if (p.config) {
       config = data;
@@ -578,7 +581,7 @@
     if (e.inputType === 'insertText') typed(e.data); // committed without a composition
     else if (e.inputType === 'insertLineBreak' || e.inputType === 'insertParagraph') tapKey('Enter'); // Enter that ended a composition
   });
-  const imeFocus = () => { if (document.activeElement !== ime) ime.focus({ preventScroll: true }); };
+  const imeFocus = () => { if (document.activeElement !== ime && !document.querySelector('.pu-card')) ime.focus({ preventScroll: true }); };
   window.addEventListener('focus', imeFocus);
   document.addEventListener('pointerup', () => setTimeout(imeFocus, 0));
   imeFocus();

@@ -503,6 +503,7 @@ class Link {
     this.takeover = false;
     this.busyBy = '';
     this.badAt.clear();
+    if (this.ws.transport === 'ble' && !this.pairing.ble) { this.pairing.ble = true; this.store.save(this.pairing); } // reached that way: looked for that way (main.js)
     const seen = this.dialSeen;
     if (seen && this.ws.transport === 'ip' && this.ws.address === seen.address && this.ws.port === seen.port
       && (seen.address !== this.pairing.address || seen.port !== this.pairing.port)) {

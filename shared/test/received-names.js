@@ -54,5 +54,18 @@ assert.strictEqual(R.sweepParts(sw, { plainPart: true }), 2, 'TwinDesk’s own i
 assert.ok(fs.existsSync(path.join(sw, 'fresh.macshare-part')), 'written lately: being resumed');
 assert.strictEqual(R.sweepParts(path.join(dir, 'nope')), 0);
 
+// capName: a name capped in bytes, its extension kept, no character cut in half, and the cut
+// leaves no trailing dot or space.
+{
+  const emoji = R.capName('\u{1F600}'.repeat(100) + '.png', 200);
+  assert.ok(Buffer.byteLength(emoji) <= 200 && emoji.endsWith('.png'), emoji);
+  assert.strictEqual([...emoji].join(''), emoji, 'no lone surrogate');
+  assert.strictEqual(R.capName('a'.repeat(300) + '.jpeg', 200).length, 200);
+  assert.strictEqual(R.capName('short.txt', 200), 'short.txt');
+  assert.strictEqual(R.capName('Vol .2', 200), 'Vol .2', 'one that fits stays as it was');
+  assert.ok(!/[. ]$/.test(R.capName('a'.repeat(199) + '. ' + 'b'.repeat(50), 200)), 'no trailing dot or space after the cut');
+  assert.ok(Buffer.byteLength(R.capName('\u6f22'.repeat(100), 200)) <= 200, 'CJK capped in bytes too');
+}
+
 fs.rmSync(dir, { recursive: true, force: true });
 console.log('received-names: ok');

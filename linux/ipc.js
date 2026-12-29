@@ -29,11 +29,11 @@ function setupIpc(ctx) {
     if (!require('../shared/i18n.js').savedLanguage(language)) return;
     change('ui', { language }, () => ctx.onLanguage());
   });
-  // General › Appearance: { style }, { theme }, { accent } ('' follows the system) and/or { themeAccent } (a theme's own), { backdrop } ('solid' or ''); local only.
+  // General › Appearance: { style }, { theme }, { accent } ('' follows the system) and/or { themeAccent } (a theme's own), { backdrop } ('solid' or ''), { tray } ('plain' or ''); local only.
   // {}: the plugins' themes changed (shared/plugins-app.js), so only the window is told.
   handle('setLook', (o) => {
     if (!o || typeof o !== 'object') return;
-    const p = Object.fromEntries(['style', 'theme', 'accent', 'themeAccent', 'backdrop'].filter((k) => typeof o[k] === 'string').map((k) => [k, o[k]]));
+    const p = Object.fromEntries(['style', 'theme', 'accent', 'themeAccent', 'backdrop', 'tray'].filter((k) => typeof o[k] === 'string').map((k) => [k, o[k]]));
     if (Object.keys(p).length) change('ui', p, () => ctx.onLook && ctx.onLook()); else ctx.push();
   });
   // Calls, Messages and Photos (shared/phonehub.js, loaded the first time it's used).
@@ -216,7 +216,7 @@ function setupIpc(ctx) {
   handle('soundSpeakers', (list) => { if (Array.isArray(list) && list.length <= 32 && sound.setSpeakers) sound.setSpeakers(list); }); // this computer's speakers, from the settings window (every device's mixer lists them)
   handle('soundOwn', (v) => { const o = ctx.ownSound && ctx.ownSound(); if (!o) return; if (Array.isArray(v) && v.length <= 8) o.set(v); else if (v && typeof v === 'object' && typeof v.mode === 'string') o.mode(v.mode); else if (v && typeof v === 'object' && typeof v.def === 'string') o.setDefault(v.def); ctx.push(); }); // This device: System default or Choose devices (shared/own-sound.js)
   handle('soundVolume', (level) => require('../shared/sound-local.js').volume(process.platform, kvm.helper, level).catch(() => ({ volume: null })));
-  handle('phoneMedia', (m) => m && ctx.nowPlaying && ctx.nowPlaying.control(String(m.a || ''), m.pos));
+  handle('phoneMedia', (m) => m && !(ctx.ancs && ctx.ancs.mediaButton(ctx.nowPlaying ? ctx.nowPlaying.view : null, String(m.a || ''))) && ctx.nowPlaying && ctx.nowPlaying.control(String(m.a || ''), m.pos));
   // What plays on this computer, asked only while the media card shows it (shared/ownmedia.js).
   let ownMedia = null;
   handle('pcMedia', (m) => (ownMedia = ownMedia || require('../shared/ownmedia.js').ownMedia())(m && typeof m === 'object' ? m : null));
@@ -279,9 +279,10 @@ function setupIpc(ctx) {
   handle('setMacApps', (partial) => change('macApps', partial, () => peerApps.apply()));
   handle('ownApps', () => (pcApps && pcApps.ownApps ? pcApps.ownApps() : [])); // Apps › Apps it can open (shared/ui-apps-share.js)
   handle('setPcApps', (partial) => change('pcApps', partial, () => { pcApps.apply(); pcApps.input.release(); if (peerApps) peerApps.apply(); }));
+  handle('flickPreview', (arriving, drag) => (ctx.flick && ctx.flick() ? ctx.flick().preview(arriving === true, drag === true) : ''));
   handle('setFiles', (partial) => {
     // shareOn/shareFolder only change through share()/unshare()
-    const p = partial && typeof partial === 'object' ? { dropToMac: partial.dropToMac, mountMac: partial.mountMac, acceptFromMac: partial.acceptFromMac, edgeDrag: partial.edgeDrag,
+    const p = partial && typeof partial === 'object' ? { dropToMac: partial.dropToMac, mountMac: partial.mountMac, acceptFromMac: partial.acceptFromMac, edgeDrag: partial.edgeDrag, flick: partial.flick, dragShow: typeof partial.dragShow === 'boolean' ? partial.dragShow : undefined, dragStyle: partial.dragStyle, flickThrow: typeof partial.flickThrow === 'boolean' ? partial.flickThrow : undefined, flickOpen: typeof partial.flickOpen === 'boolean' ? partial.flickOpen : undefined,
       shortcuts: partial.shortcuts, copyKeys: partial.copyKeys, pasteKeys: partial.pasteKeys, plain: partial.plain, outboxHours: [0, 1, 24, 168].includes(partial.outboxHours) ? partial.outboxHours : undefined, clipReceived: typeof partial.clipReceived === 'boolean' ? partial.clipReceived : undefined , shelf: typeof partial.shelf === 'boolean' ? partial.shelf : undefined } : {};
     Object.keys(p).forEach((k) => p[k] === undefined && delete p[k]);
     change('files', p, () => { smb.applyMount(); kvm.applyConfig(); fileClip.apply(); link.setPlain(settings.files.plain === true); });
@@ -349,6 +350,22 @@ function setupIpc(ctx) {
     });
   });
   handle('muteNotifApp', (arg) => arg && typeof arg.app === 'string' && notifs.setMuted(arg.app.slice(0, 300), arg.muted === true));
+  // iPhone notifications/calls/now-playing/battery over Bluetooth (ANCS; ancsmanager.js).
+  handle('setAncs', (partial) => change('ancs', require('../shared/ancsmanager.js').merge(settings.ancs, partial), () => { if (ctx.ancs) ctx.ancs.applySettings(); }));
+  // Pairing the iPhone over Bluetooth from here (shared/ancsmanager.js bond): on {watch}, or off.
+  handle('ancsBond', (o) => {
+    if (!ctx.ancs) return;
+    if (!o) ctx.ancs.bondStop(ctx.tellBond);
+    else ctx.ancs.bond(ctx.deviceName(), { watch: o.watch === true, tell: ctx.tellBond });
+  });
+  handle('iphoneBt', (op) => { // Set up for its messages and contacts (linux/iphonebt.js); 'ask': its switches show on the iPhone
+    if (op === 'ask') { kvm.helper.send('ancsAsk', {}); return undefined; }
+    return require('./iphonebt.js').act(op);
+  });
+  handle('ancsScan', () => { if (ctx.ancs) ctx.ancs.scan(); }); // this computer's Bluetooth, and the iPhones paired with it
+  handle('ancsMedia', (m) => { if (ctx.ancs) ctx.ancs.mediaControl(String((m && m.a) || m || '')); });
+  handle('ancsCall', (m) => { if (ctx.ancs) ctx.ancs.callAction(m && m.uid, String((m && m.a) || '')); });
+  handle('ancsDo', (m) => (ctx.ancs ? ctx.ancs.act(m) : undefined)); // the iPhone's Calls and Messages pages (shared/ancsmanager.js act)
   handle('cancelDrop', () => fileDrop.cancel());
   handle('pauseSend', (batch) => typeof batch === 'string' && fileDrop.pause(batch));
   handle('resumeSend', (id) => typeof id === 'string' && fileDrop.resume(id));
@@ -359,6 +376,7 @@ function setupIpc(ctx) {
     const recv = ctx.fileRecv;
     if (recv && typeof recv.reveal === 'function') recv.reveal(index);
   });
+  ipcMain.on('dragReceived', (e, at) => ctx.fileRecv && require('../shared/received.js').dragOut(e.sender, ctx.fileRecv.recent, at)); // Files › Recent: out of the window
   handle('clearFiles', () => ctx.clearFiles && ctx.clearFiles());
   handle('showFileShelf', (view) => ctx.showFileShelf && ctx.showFileShelf({ view: view === 'shelf' ? 'shelf' : 'recent' })); // File Shelf (shared/file-shelf.js)
   handle('setPcScreen', (partial) => {
@@ -372,7 +390,7 @@ function setupIpc(ctx) {
   phone('disconnectPhone', () => { ctx.proximityLock?.cancel(); return ctx.phone.disconnect(); });
   handle('setPhone', (partial) => change('phone', partial, () => {
     if (partial && 'input' in partial && ctx.phone) ctx.phone.bridge.tellVia();
-    if (partial && ('input' in partial || 'mirror' in partial || 'soundVia' in partial) && ctx.phone) ctx.phone.bridge.modesChanged(); // ADB or Native (shared/phonemodes.js)
+    if (partial && ('input' in partial || 'mirror' in partial || 'soundVia' in partial || 'adbHold' in partial) && ctx.phone) ctx.phone.bridge.modesChanged(); // ADB or Native (shared/phonemodes.js)
     if (partial && ('enterSends' in partial || 'arrowSwipe' in partial) && ctx.phoneViews) ctx.phoneViews.applyOpts();
   }));
   // The phone as a drive (phonedrive.js). The Mount page's switch: off unmounts and stops

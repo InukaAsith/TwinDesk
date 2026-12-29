@@ -14,6 +14,7 @@ const P = require('../shared/protocol.js');
 const awake = require('../shared/awake.js');
 const { Outbox } = require('../shared/outbox.js');
 const { Transfers, CTL } = require('../shared/transfers.js');
+const { isFlick } = require('../shared/flick-land.js');
 const { fileId, unpack, big, segBytes } = require('../shared/partials.js');
 
 const T = P.T;
@@ -123,7 +124,7 @@ class FileDrop {
 
   _queueAll(jobs, kind, batch, { name, itemCount, cont }) {
     const bytes = jobs.reduce((s, j) => s + j.size, 0);
-    this.batches.set(batch, { kind, name, itemCount, files: jobs.length, bytes, sent: 0, jobs, arrived: new Set(), cont });
+    this.batches.set(batch, { flick: isFlick(batch), kind, name, itemCount, files: jobs.length, bytes, sent: 0, jobs, arrived: new Set(), cont });
     if (this.peer) this.lastPeer = this.peer();
     const to = (this.peer && this.peer()) || { id: '', name: '' };
     const e = kind === 'send' && this.outbox.began ? this.outbox.began(batch, { list: jobs, cont, name, peer: to.id ? to : null }) : null;

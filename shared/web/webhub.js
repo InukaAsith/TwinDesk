@@ -25,6 +25,9 @@
 //     push.sub {sub, alerts} | push.off | alerts {alerts} | push.test | seen (the badge is read)
 //     dev.get | dev.do {do, on, level} (ring, lock, sleep… this computer: shared/devlocal.js)
 //     scr.offer/scr.ice/scr.stop (the device's own screen here: a browser that can share it)
+//     flick {do, …} (what is drawn here as its files come in: shared/flick.js; the files are POSTs to /api/up)
+//     papps.list, papp.*, rtc2.*, in.* with a wid (this computer's apps there: appsbus.js) | plugin.ph {k, …} (plugins'
+//     pages there: shared/plugin-phone.js, pluginnet.js) | deck.* (shared/deck.js)
 //     mount.get | media.do {cmd} (play, pause, next, previous: what plays here)
 //   here → phone: nonce {n} (first, on every socket) | welcome {pc, token, device} | paired {id, key, pc, token} | unknown | bad-code {wait}
 //     forgotten | clip {text, at} | chat.all {items} | chat.add {item} | chat.gone {id}
@@ -46,6 +49,8 @@
 //   capture (shared/web/webcap.js), camRecv (shared/web/webrecv.js), notifSource (EventEmitter
 //   'notif'; want(on)), devLocal (shared/devlocal.js: can(), state(), do()), smbInfo() → the shared
 //   folder for the Files app (or null), media (EventEmitter 'change'; state(), do(cmd)) or null,
+//   flick() → shared/flick.js, or null while Flick is off here,
+//   apps(bus, allows) → this computer's app windows for one web device (appsbus.js), or none,
 //   extendable() → whether a screen of its own can be made for a web device (Extend).
 // Alerts (clipboard, Drop messages, files, this computer's notifications) go to a device whose page
 // isn't in front: as Web Push (shared/web/webpush.js) when it subscribed, or on its socket.
@@ -62,6 +67,9 @@ const { EventEmitter } = require('events');
 const webca = require('./webca.js');
 const { MdnsHost, ipv4s } = require('./mdnshost.js');
 const { WebPush } = require('./webpush.js');
+const { AppsBus } = require('./appsbus.js');
+const { PluginNet } = require('./pluginnet.js');
+const { capName } = require('../received.js');
 const { ifaceFor, kindOf, isUsbLink, refreshPorts } = require('../lantype.js');
 
 // ws: beside shared/ in a build (app/node_modules); in a checkout, the platform app's own.
@@ -91,18 +99,34 @@ const MIME = {
   '.shortcut': 'application/octet-stream',
 };
 
+// Files of shared/ the page loads as they are (its Deck: web/deck.js).
+const SHARED = new Set(['deck-model.js', 'deck-catalog.js', 'deck-icons.js']);
+// What a plugin's page has before TwinDesk's plugin-bridge.js, in the place of the phone app: the page around it.
+const PLUGIN_FRAME = `(() => {
+  const up = window.parent; let look = {}; try { look = JSON.parse(window.name); } catch (_) {} window.name = '';
+  window.__tdLook = look;
+  window.TDPlugin = { call: (i, op, a) => up.postMessage({ td: 'call', i, op, a }, '*'), ready: () => up.postMessage({ td: 'ready' }, '*') };
+  addEventListener('message', (e) => {
+    if (e.source !== up || !e.data || !e.data.td) return;
+    e.stopImmediatePropagation();
+    if (e.data.td === 'back') up.postMessage({ td: 'back', ok: window.__td.back() }, '*'); else if (Array.isArray(e.data.td)) window.__td(...e.data.td);
+  });
+})();
+`;
+
 const sha = (s) => crypto.createHash('sha256').update(String(s)).digest('hex');
 const str = (v, n = 200) => (typeof v === 'string' ? v.slice(0, n) : '');
 const ALERT_KINDS = ['clip', 'drop', 'files', 'notifs'];
 // What this computer lets one device do (its pages in the window); new devices get settings.web's.
+//   apps: open this computer's apps there (with control: they take its mouse and keyboard)
 //   screen: view this screen · sound: hear it · control: mouse, keyboard, Remote · extend: a screen of its own
 //   clipOut: this clipboard to it · clipIn: its clipboard here · notifs: this computer's notifications there
 //   files: take its files · folder: where they go ('' = the received files folder) · camera, mic: its camera
 //   and microphone here · share: its screen here · maxH: the highest picture it gets (0: as it asks)
-const ALLOW = { screen: true, sound: true, control: true, extend: true, clipOut: true, clipIn: true, notifs: true, files: true, folder: '', camera: true, mic: true, share: true, maxH: 0, fps: 0, mbps: 0, display: '',
+const ALLOW = { screen: true, sound: true, control: true, apps: true, extend: true, clipOut: true, clipIn: true, notifs: true, files: true, folder: '', camera: true, mic: true, share: true, maxH: 0, fps: 0, mbps: 0, display: '',
   // Its screen here (Receive screen): full screen, on top, with its sound; the most it sends (0: as it picks).
   scrFull: false, scrTop: false, scrSound: true, scrMaxH: 0, scrFps: 0 };
-const ALERT_DEFAULTS = { clip: true, drop: true, files: true, notifs: false, preview: true, badge: true };
+const ALERT_DEFAULTS = { clip: true, drop: true, files: true, notifs: false, plugin: true, preview: true, badge: true };
 const EXT = { 'image/jpeg': '.jpg', 'image/png': '.png', 'image/heic': '.heic', 'image/gif': '.gif', 'image/webp': '.webp', 'video/quicktime': '.mov', 'video/mp4': '.mp4', 'application/pdf': '.pdf', 'text/plain': '.txt', 'audio/mp4': '.m4a', 'application/zip': '.zip' };
 const OSES = new Set(['ios', 'ipados', 'android', 'mac', 'win', 'linux', 'other']);
 const newCode = () => String(crypto.randomInt(0, 1000000)).padStart(6, '0');
@@ -135,9 +159,22 @@ function writeJson(file, value) {
   fs.renameSync(tmp, file);
 }
 
+const PLUGIN_MIME = { '.mjs': MIME['.js'], '.woff2': 'font/woff2', '.woff': 'font/woff', '.ttf': 'font/ttf', '.md': 'text/plain; charset=utf-8', '.wasm': 'application/wasm' };
+
+// The Deck's actions by name, and what it says when one can't run: in English, as shared/lang has them.
+function deckWords() {
+  const C = require('../deck-catalog.js');
+  const words = new Set(C.GROUPS.map((g) => g.name));
+  const add = (v) => { if (typeof v === 'string') words.add(v); else if (v) for (const x of Object.values(v)) words.add(x); };
+  for (const e of C.ENTRIES) { add(e.name); add(e.desc); }
+  for (const f of ['deck.js', 'deck-catalog.js', 'obs.js']) for (const m of fs.readFileSync(path.join(__dirname, '..', f), 'utf8').matchAll(/'((?:[^'\\]|\\.)* (?:[^'\\]|\\.)*)'/g)) words.add(m[1]);
+  return words;
+}
+
 // A name not taken in that folder: "photo.jpg", "photo 2.jpg", …
 function freeName(dir, name) {
-  const safe = path.basename(String(name || 'file')).replace(/[\u0000-\u001f/\\:*?"<>|]/g, '_').slice(0, 180) || 'file';
+  const cleaned = path.basename(String(name || 'file')).replace(/[\u0000-\u001f/\\:*?"<>|]/g, '_').slice(0, 10000);
+  const safe = capName(/^(con|prn|aux|nul|com\d|lpt\d)(\..*)?$/i.test(cleaned) ? '_' + cleaned : cleaned, 170) || 'file';
   const ext = path.extname(safe);
   const stem = safe.slice(0, safe.length - ext.length);
   for (let i = 1; i < 10000; i++) {
@@ -177,6 +214,19 @@ class WebHub extends EventEmitter {
     this.deckBus = new EventEmitter();
     this.deckBus.current = null;
     this.deckBus.sendToClient = (m) => this.deckBus.dev && this._send(this.deckBus.dev, m);
+    // The module turned on or off: the pages show or hide the Deck.
+    for (const ev of ['newListener', 'removeListener']) this.deckBus.on(ev, (n) => n === 't:deck.hello' && setImmediate(() => this._all({ t: 'pc.has', deck: this.deckBus.listenerCount('t:deck.hello') > 0 })));
+    // This computer's apps on a web device, and plugins' pages there.
+    this.appsBus = new AppsBus({
+      send: (id, m) => this._sendRtc(id, m),
+      may: (id) => { const d = this.devices.find((x) => x.id === id), a = this.allow(d); return !!d && a.apps && a.control; },
+    });
+    this.appsBus.make = this.apps || null;
+    this.pluginNet = new PluginNet({
+      ids: () => [...this.socks.keys()], send: (id, m) => this._send(id, m),
+      name: (id) => { const d = this.devices.find((x) => x.id === id); return d ? d.name : null; },
+      note: (id, m) => this._alert(this.devices.find((x) => x.id === id), 'plugin', { title: m.title, body: m.text, go: 'plugins' }), // with the page out of sight
+    });
     // The screen viewer's input (the phone app's viewer.js: in.* normalized to the screen shared) as
     // a computer's input arrives in a session (mac/input.js and the others take it from here).
     this.inBus = new EventEmitter();
@@ -424,11 +474,14 @@ class WebHub extends EventEmitter {
       }));
     }
     if (req.method !== 'GET' && req.method !== 'HEAD') { res.writeHead(405, head); return res.end(); }
+    if (p.startsWith('/pp/')) return this._plugin(req, res, p.slice(4), secure, head);
+    if (p.startsWith('/deck-lang/')) return this._deckLang(res, p.slice(11), head);
     // The phone app's own screen viewer and remote (android/…/assets/web), as they are, with the bridge
     // that stands in for the app (web/td-bridge.js) loaded before them.
     const td = p.startsWith('/td/') && this.tdRoot;
-    const root = td ? this.tdRoot : this.webRoot;
-    const rel = p === '/' ? 'index.html' : td ? p.slice(4) : p.replace(/^\/+/, '');
+    const sh = p.startsWith('/shared/') && SHARED.has(p.slice(8));
+    const root = td ? this.tdRoot : sh ? path.join(__dirname, '..') : this.webRoot;
+    const rel = p === '/' ? 'index.html' : td ? p.slice(4) : sh ? p.slice(8) : p.replace(/^\/+/, '');
     const file = path.join(root, rel);
     if (td && rel.endsWith('.html') && file.startsWith(root + path.sep) && fs.existsSync(file)) {
       const html = fs.readFileSync(file, 'utf8')
@@ -448,6 +501,43 @@ class WebHub extends EventEmitter {
     });
     if (req.method === 'HEAD') return res.end();
     fs.createReadStream(file).pipe(res);
+  }
+
+  // A file of a plugin's page (pluginnet.js). The page is a stranger here: an origin of its own (sandbox), its own
+  // files and nothing else on any network, and only this computer's page may show it.
+  _plugin(req, res, rest, secure, head) {
+    const none = () => { res.writeHead(404, { ...head, 'Content-Type': 'text/plain' }); res.end('Not found'); };
+    const host = String(req.headers.host || '');
+    if (!/^[\w.-]+(:\d+)?$/.test(host)) return none();
+    const slash = rest.indexOf('/');
+    const bridge = rest.slice(slash + 1) === '@bridge.js';
+    const f = bridge ? { key: rest.slice(0, slash) } : this.pluginNet.find(rest);
+    if (!f || (bridge && !this.pluginNet.keys.has(f.key))) return none();
+    const own = `${secure ? 'https' : 'http'}://${host}`, dir = `${own}/pp/${f.key}/`;
+    let body;
+    try { body = bridge ? PLUGIN_FRAME + fs.readFileSync(path.join(this.tdRoot, 'plugin-bridge.js'), 'utf8') : fs.readFileSync(f.path); } catch (_) { return none(); }
+    if (f.html) {
+      const s = body.toString('utf8'), h = /<head[^>]*>/i.exec(s), i = h ? h.index + h[0].length : 0;
+      body = `${s.slice(0, i)}<script src="/pp/${f.key}/@bridge.js"></script>${s.slice(i)}`;
+    }
+    res.writeHead(200, {
+      ...head, 'Content-Type': bridge ? MIME['.js'] : PLUGIN_MIME[path.extname(f.name).toLowerCase()] || MIME[path.extname(f.name).toLowerCase()] || 'application/octet-stream',
+      'Access-Control-Allow-Origin': '*', 'Referrer-Policy': 'no-referrer', // its origin is null; the key is what lets it in
+      'Content-Security-Policy': `sandbox allow-scripts; default-src ${dir} blob: data:; script-src ${dir}; style-src ${dir} 'unsafe-inline'; connect-src ${dir} blob: data:; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors ${own}`,
+    });
+    return res.end(req.method === 'HEAD' ? undefined : body);
+  }
+
+  // The names of the Deck's actions in one language, from the computers' own (shared/lang).
+  _deckLang(res, name, head) {
+    const lang = /^([A-Za-z-]{2,7})\.js$/.exec(name);
+    const file = lang && path.join(__dirname, '..', 'lang', `${lang[1]}.js`);
+    if (!file || !fs.existsSync(file)) { res.writeHead(404, head); return res.end(); }
+    const all = require(file);
+    const out = {};
+    for (const k of deckWords()) if (all[k]) out[k] = all[k];
+    res.writeHead(200, { ...head, 'Content-Type': MIME['.js'] });
+    return res.end(`window.TwinDeskDeckWords = ${JSON.stringify(out)};`);
   }
 
   _upload(req, res, u) {
@@ -620,7 +710,8 @@ class WebHub extends EventEmitter {
     return {
       id: s.id, name: s.name, os: s.os, version: s.version || '', host: this.host, port: this.port, ips: ipv4s().map((i) => i.address), cable: this._cableIps(), control: this.cfg.control !== false,
       vapid: this.push ? this.push.publicKey : '', media: !!this.media, mount: !!this.smbInfo, devices: !!this.devLocal,
-      extend: !!(this.extendable && this.extendable()),
+      extend: !!(this.extendable && this.extendable()), flick: !!(this.flick && this.flick()),
+      deck: this.deckBus.listenerCount('t:deck.hello') > 0, apps: !!this.appsBus.make,
     };
   }
 
@@ -661,6 +752,7 @@ class WebHub extends EventEmitter {
     if (this.devLocal) this._devState().then((x) => this._sendWs(ws, x));
     if (this.smbInfo) this._sendWs(ws, this._mount());
     if (this.media) this._sendWs(ws, { t: 'media.state', ...this._media() });
+    this.pluginNet.hello(dev.id);
     this.emit('change');
   }
 
@@ -790,6 +882,11 @@ class WebHub extends EventEmitter {
       if (text) this._chatAdd(dev.id, { from: 'phone', text });
       return;
     }
+    if (t === 'flick') {
+      const f = this.flick && this.allow(dev).files && this.flick();
+      if (f) f.web(m, dev.id);
+      return;
+    }
     if (t === 'chat.del') return this._chatDel(dev.id, str(m.id, 64));
     if (t === 'notifs') {
       dev.notifs = !!m.on;
@@ -808,6 +905,9 @@ class WebHub extends EventEmitter {
       if (t.endsWith('.offer') && !this.allow(dev)[key]) return this._sendWs(ws, { t: `${kind}.state`, status: `error: ${kind === 'scr' ? 'Screen sharing' : kind === 'cam' ? 'Camera' : 'Microphone'} from this device is off on ${this.self().name}` });
       return this.camRecv && this.camRecv.fromPhone(dev, m, this.allow(dev));
     }
+    if (t === 'plugin.ph') return this.pluginNet.message && this.pluginNet.message(m, dev.id);
+    if (t === 'rtc2.ice' && !this._onLink(dev.id, m.candidate, true)) return;
+    if (this.appsBus.from(dev, m, ws.ip)) return;
     if (t.startsWith('in.')) {
       if (this.screenDev === dev.id && this.screen.video && this.allow(dev).control) this.inBus.emit(`t:${t}`, m);
       return;
@@ -838,10 +938,14 @@ class WebHub extends EventEmitter {
   }
 
   _devGone(id) {
+    const f = this.flick && this.flick();
+    if (f) f.web(null, id);
     if (this.screenDev === id) this._screenStop();
     if (this.camRecv) this.camRecv.stopDevice(id);
     this._remoteGone(id);
     if (this.deckBus.dev && this.deckBus.dev === id) { this.deckBus.dev = null; this.deckBus.current = null; this.deckBus.emit('closed'); }
+    this.appsBus.leave(id);
+    this.pluginNet.gone(id);
     this._wantNotifs();
   }
 
@@ -1161,6 +1265,7 @@ class WebHub extends EventEmitter {
     if (!a.sound && this.screenDev === id && !this.screen.video) this._screenStop();
     if (this.camRecv) for (const [kind, key] of [['cam', 'camera'], ['mic', 'mic'], ['scr', 'share']]) if (!a[key] && this.camRecv.state[kind] && this.camRecv.state[kind].dev === id) this.camRecv._stop(kind);
     if (!a.control) this._remoteGone(id);
+    if (!a.control || !a.apps) this.appsBus.end(id);
     if (this.camRecv && this.camRecv.scrOpts && this.camRecv.state.scr.dev === id) this.camRecv.scrOpts(a);
     this._send(id, { t: 'policy', allow: a });
     this._wantNotifs();

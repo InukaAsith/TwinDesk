@@ -103,6 +103,8 @@ contextBridge.exposeInMainWorld('macshare', {
   transfer: call('transfer'), // {op, id}: File Sharing › Transfers (shared/transfers.js)
   clearFiles: call('clearFiles'),
   showFileShelf: call('showFileShelf'),
+  flickPreview: call('flickPreview'), // shared/flick.js
+  dragReceived: (at) => ipcRenderer.send('dragReceived', at), // Files › Recent: a received file dragged out of the window
   revealDrop: call('revealDrop'), // Activity: show a received file by its index
   setShareOn: call('setShareOn'),
   chooseReceivedFolder: call('chooseReceivedFolder'),
@@ -148,6 +150,12 @@ contextBridge.exposeInMainWorld('macshare', {
   fixFirewall: call('fixFirewall'),
   setStartup: call('setStartup'),
   setNet: call('setNet'),
+  setAncs: call('setAncs'), // iPhone notifications/calls/now-playing/battery over Bluetooth
+  ancsScan: call('ancsScan'),
+  ancsBond: call('ancsBond'),
+  ancsMedia: call('ancsMedia'),
+  ancsCall: call('ancsCall'),
+  ancsDo: call('ancsDo'),
   netCancel: call('netCancel'),
   netLocation: call('netLocation'),
   openBluetoothSettings: call('openBluetoothSettings'),

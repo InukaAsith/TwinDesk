@@ -56,6 +56,7 @@ class Phone extends EventEmitter {
         charging: !!m.charging, colors, wallpaper, display, platform: str(m.platform, 10),
         // In Do Not Disturb now (null: an app that doesn't say; Notifications › Follow the phone's Do Not Disturb).
         dnd: typeof m.dnd === 'boolean' ? m.dnd : null,
+        unbound: m.listener === 'unbound', // its notification access is on, but Android isn't running it (shared/listenerfix.js)
         // This app's version and what it can do without wireless debugging (shared/phonemodes.js caps): an older app sends neither.
         app: str(m.app, 40), caps: Array.isArray(m.caps) ? m.caps.filter((c) => typeof c === 'string').slice(0, 50).map((c) => c.slice(0, 40)) : [],
       };

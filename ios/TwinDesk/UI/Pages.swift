@@ -63,6 +63,21 @@ struct ReceiveScreenView: View {
                     ToggleRow(symbol: "film.fill", color: Color(red: 0.69, green: 0.32, blue: 0.87), title: tr("Smooth"), detail: tr("Smoother playback with about one frame of added delay"), on: opt("screen.smooth", false))
                 }
                 .glassCard()
+                VStack(alignment: .leading, spacing: 12) {
+                    CardHeader(symbol: "gamecontroller.fill", color: Page.remote.color, title: tr("Gamepad"))
+                    ToggleRow(title: tr("On-screen gamepad"), detail: tr("Your Remote gamepad, with its layout and keys, over the computer’s screen"),
+                              on: Binding(get: { _ = core.tick; return core.remote.overScreen }, set: { core.remote.setOverScreen($0) }))
+                    if core.remote.overScreen {
+                        Divider()
+                        HStack {
+                            Text(tr("Opacity"))
+                            Slider(value: Binding<Double>(get: { _ = core.tick; return Double(core.remote.overOpacity) }, set: { core.remote.setOverOpacity(Int($0)) }), in: 10...100, step: 5)
+                                .accessibilityLabel(tr("Opacity"))
+                            Text(verbatim: "\(core.remote.overOpacity)%").font(.caption).foregroundStyle(.secondary).monospacedDigit()
+                        }
+                    }
+                }
+                .glassCard()
             } right: {
                 VStack(alignment: .leading, spacing: 10) {
                     CardHeader(symbol: "keyboard", color: Color(white: 0.45), title: tr("Keyboard and mouse"))
@@ -107,11 +122,14 @@ struct ViewerScreen: View {
     // now) and Screenshot (the picture, into Photos).
     @AppStorage("viewer.autoRotate") private var autoRotate = true
     @State private var note: String?
+    // The On-screen gamepad (Receive screen's switch): the Remote's page over the picture, made only while it shows.
+    @State private var pad: WebHost?
 
     var body: some View {
         ZStack(alignment: .top) {
             Color.black.ignoresSafeArea()
             if let h = host { WebPageView(host: h).ignoresSafeArea() }
+            if let p = pad { WebPageView(host: p).ignoresSafeArea() }
             if let n = note {
                 Text(n).font(.subheadline).foregroundStyle(.white).padding(.horizontal, 14).padding(.vertical, 8)
                     .background(.black.opacity(0.7), in: Capsule()).padding(.top, 80).transition(.opacity)
@@ -130,17 +148,44 @@ struct ViewerScreen: View {
             host = h
             core.screen.attach(h)
             if !autoRotate { Orientation.lockAsNow() }
+            if core.remote.overScreen { showPad(true) }
             autoHide()
         }
         .onDisappear {
+            let turned = pad != nil
+            if let p = pad { core.remote.detach(p); p.destroy() }
+            pad = nil
             if let h = host { core.screen.detach(h); h.destroy() }
             host = nil
-            if !autoRotate { Orientation.free() }
+            if turned || !autoRotate { Orientation.free() }
         }
         .onChange(of: core.tick) { _ in
             if core.screen.sharing { seenOn = true }
             else if seenOn && core.screen.autoOpened && core.screen.state != nil { close() }
             if !core.connected { close() }
+        }
+    }
+
+    // The gamepad is held sideways; without it the screen turns as Auto-rotate says.
+    private func showPad(_ on: Bool) {
+        if on {
+            guard pad == nil else { return }
+            let p = WebHost("remote.html", core: core, over: true)
+            p.onEvent = { ev, _ in
+                switch ev {
+                case "close": showPad(false)
+                case "padReset": core.remote.resetPad()
+                default: break
+                }
+            }
+            pad = p
+            core.remote.attach(p, mode: "gamepad")
+            Orientation.landscape()
+        } else if let p = pad {
+            core.remote.detach(p)
+            p.destroy()
+            pad = nil
+            if autoRotate { Orientation.free() } else { Orientation.lockAsNow() }
         }
     }
 
@@ -162,9 +207,12 @@ struct ViewerScreen: View {
                     s.setOpt("screen.touchpad", !s.touchpad)
                 }
                 barButton(tr("Keyboard"), icon: "keyboard", selected: keyboard) { keyboard.toggle() }
+                if core.remote.overScreen {
+                    barButton(tr("Gamepad"), icon: "gamecontroller", selected: pad != nil) { showPad(pad == nil) }
+                }
                 barButton(tr("Auto-rotate"), icon: autoRotate ? "arrow.triangle.2.circlepath" : "lock.rotation", selected: autoRotate) {
                     autoRotate.toggle()
-                    if autoRotate { Orientation.free() } else { Orientation.lockAsNow() }
+                    if pad != nil { Orientation.landscape() } else if autoRotate { Orientation.free() } else { Orientation.lockAsNow() }
                 }
                 barButton(tr("Screenshot"), icon: "camera.viewfinder") { shot() }
                 barButton(tr("Close"), icon: "xmark") { s.end(); close() }
@@ -718,11 +766,9 @@ struct ShortcutsView: View {
                 }
                 .glassCard()
             } right: {
+                if !Device.isPad { BackTapCard() } // iPads have no Back Tap
                 VStack(alignment: .leading, spacing: 10) {
-                    Text(tr("Back Tap")).font(.headline)
-                    Text(tr("Settings › Accessibility › Touch › Back Tap › Double Tap › Send Clipboard to Computer. Copy something, then double-tap the back of the {device} to send it.", ["device": Device.word]))
-                        .font(.caption).foregroundStyle(.secondary)
-                    Text(tr("Share sheet")).font(.headline).padding(.top, 6)
+                    Text(tr("Share sheet")).font(.headline)
                     Text(tr("Send to Computer is available in the Share sheet of every app, for photos, files, links and text."))
                         .font(.caption).foregroundStyle(.secondary)
                 }
@@ -734,6 +780,7 @@ struct ShortcutsView: View {
 
     static let actions: [(String, String, String)] = [
         (tr("Send Clipboard to Computer"), tr("Copies this device’s clipboard to the computer"), "doc.on.clipboard"),
+        (tr("Send Clipboard in Background"), tr("The same without opening TwinDesk, after Get Clipboard in a shortcut"), "doc.on.clipboard.fill"),
         (tr("Send Files to Computer"), tr("Sends photos or files to the computer’s Downloads folder"), "square.and.arrow.up"),
         (tr("Save Files Copied on Computer"), tr("Saves files copied on the computer (⌃⌥C) to Files › TwinDesk"), "square.and.arrow.down"),
         (tr("Show Computer’s Screen"), tr("Opens the computer’s screen in full screen"), "display"),
@@ -741,6 +788,42 @@ struct ShortcutsView: View {
         (tr("Lock Computer"), tr("Locks the computer’s screen"), "lock"),
         (tr("Connect to Computer"), tr("Connects to the last computer"), "link"),
     ]
+}
+
+// Double-tap the back to send what's copied. iOS lets no app turn Back Tap on or see whether it is, so this
+// says where it is, then proves it: a test line to copy, and what came of the double-tap.
+struct BackTapCard: View {
+    @EnvironmentObject var core: Core
+    @State private var testedAt: Date?
+
+    var body: some View {
+        let _ = core.tick
+        let run = ClipRun.last.flatMap { r in testedAt.map { r.at >= $0 } == true ? r : nil }
+        VStack(alignment: .leading, spacing: 12) {
+            CardHeader(symbol: "hand.tap.fill", color: Page.shortcuts.color, title: tr("Back Tap"),
+                       detail: tr("Copy, double-tap the back of the {device}, and it’s on the computer", ["device": Device.word]))
+            Text(tr("Settings › Accessibility › Touch › Back Tap › Double Tap › Send Clipboard to Computer. Copy something, then double-tap the back of the {device} to send it.", ["device": Device.word]))
+                .font(.caption).foregroundStyle(.secondary)
+            Text(tr("To send without opening TwinDesk: in Shortcuts, make a shortcut with Get Clipboard, then Send Clipboard in Background, and choose that one under Double Tap."))
+                .font(.caption).foregroundStyle(.secondary)
+            if let r = run {
+                Label(r.ok ? tr("Back Tap works. {result}", ["result": r.said]) : r.said, systemImage: r.ok ? "checkmark.circle.fill" : "exclamationmark.circle")
+                    .font(.subheadline.weight(.semibold)).foregroundStyle(r.ok ? Color.green : Color.orange)
+            } else if testedAt != nil {
+                HStack(spacing: 8) {
+                    ProgressView()
+                    Text(tr("Now double-tap the back, near the camera")).font(.subheadline)
+                }
+            }
+            Button(tr("Copy a test line")) {
+                UIPasteboard.general.string = tr("Sent with a double-tap from my {device}", ["device": Device.word])
+                testedAt = Date()
+            }
+            .secondaryButton()
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .glassCard()
+    }
 }
 
 // ---- About ----
@@ -848,11 +931,11 @@ struct AboutView: View {
         VStack(spacing: 10) {
             Image("Mark").resizable().frame(width: 104, height: 104).clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
                 .shadow(color: TDColor.accent.opacity(0.35), radius: 18, y: 6)
-            Text("TwinDesk").font(.largeTitle.bold())
+            Text(tr("TwinDesk for iOS")).font(.largeTitle.bold()).multilineTextAlignment(.center)
             Text(tr("Version {version} ({build})", ["version": version, "build": build])).font(.subheadline).foregroundStyle(.secondary)
-            Text(tr("Use your {device} and computers together: clipboard, files, screens, remote control and audio.", ["device": Device.word]))
+            Text(tr("All your computers and phones as one desk"))
                 .font(.subheadline).multilineTextAlignment(.center).foregroundStyle(.secondary)
-            Text(tr("by Inuka Asith")).font(.footnote.weight(.semibold)).foregroundStyle(TDColor.accent)
+            Text(tr("by inukaasith")).font(.footnote.weight(.semibold)).foregroundStyle(TDColor.accent)
         }
         .frame(maxWidth: .infinity)
         .padding(.vertical, 8)

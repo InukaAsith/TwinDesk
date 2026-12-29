@@ -155,6 +155,7 @@ final class Files: Feature {
         let size = m.int64("size", -1)
         guard size >= 0, size <= Proto.fileMaxBytes else { return refuse(id, "too_big") }
         let batchId = (drop == "drag" ? m.str("drag", max: 128) : m.str("batch", max: 128)).isEmpty ? id : (drop == "drag" ? m.str("drag", max: 128) : m.str("batch", max: 128))
+        if drop == "send", batchId.hasPrefix(Flick.batch), !Flick.here(core.store) { return refuse(id, "not_allowed") } // Flick › Settings
         let relRaw = m.str("rel", max: 4096).isEmpty ? m.str("name", max: 4096) : m.str("rel", max: 4096)
         let rel = relRaw.split(separator: "/").map { clean(String($0)) }
         guard let name = rel.last else { return refuse(id, "bad_name") }
@@ -212,6 +213,7 @@ final class Files: Feature {
             return finished(f.batch, false)
         }
         core.send(msg(Proto.T.fileDone, ["id": f.id, "ok": true, "path": "TwinDesk/Received/\(f.rel)"]))
+        PhotosIn.take(f.url, core.store)
         finished(f.batch, true)
     }
 

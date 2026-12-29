@@ -19,7 +19,7 @@ import android.webkit.WebChromeClient
 import android.webkit.WebView
 import org.json.JSONObject
 
-class WebHost(ctx: Context, page: String, private val core: Core, private val onEvent: (String, JSONObject?) -> Unit = { _, _ -> }) {
+class WebHost(ctx: Context, page: String, private val core: Core, private val over: Boolean = false, private val onEvent: (String, JSONObject?) -> Unit = { _, _ -> }) {
     private val main = Handler(Looper.getMainLooper())
     // Set: what the page sends goes here instead of to the computer (an app window, PcApps.kt, adds its wid).
     @Volatile var outbound: ((JSONObject) -> Unit)? = null
@@ -32,11 +32,13 @@ class WebHost(ctx: Context, page: String, private val core: Core, private val on
 
     @SuppressLint("SetJavaScriptEnabled")
     val view: WebView = WebView(ctx).apply {
+        // As tall as its place: without this a page's own height (vh) is 0 in Compose, and all it puts by it is at the top (#872).
+        layoutParams = android.view.ViewGroup.LayoutParams(android.view.ViewGroup.LayoutParams.MATCH_PARENT, android.view.ViewGroup.LayoutParams.MATCH_PARENT)
         settings.javaScriptEnabled = true
         settings.mediaPlaybackRequiresUserGesture = false
         settings.allowFileAccess = true
         settings.domStorageEnabled = false
-        setBackgroundColor(android.graphics.Color.BLACK)
+        setBackgroundColor(if (over) android.graphics.Color.TRANSPARENT else android.graphics.Color.BLACK)
         isFocusable = true
         isFocusableInTouchMode = true
         webChromeClient = object : WebChromeClient() {
@@ -56,6 +58,9 @@ class WebHost(ctx: Context, page: String, private val core: Core, private val on
     private inner class Bridge {
         // The pages' text in the app's language (I18n.kt); vars: a JSON object for its {name} parts.
         @JavascriptInterface fun lang(): String = I18n.lang
+
+        // Shown over the computer's screen (ViewerActivity's On-screen gamepad): remote.html is see-through.
+        @JavascriptInterface fun over(): Boolean = over
 
         @JavascriptInterface fun tr(text: String, vars: String): String {
             val o = runCatching { JSONObject(vars) }.getOrNull() ?: JSONObject()
@@ -117,6 +122,8 @@ class WebHost(ctx: Context, page: String, private val core: Core, private val on
         }.let { }
         // The gamepad's layout (Edit): where each control is, its size, hidden ones, extra buttons.
         @JavascriptInterface fun setLayout(json: String) = main.post { core.remote.setLayout(json) }.let { }
+        // How solid the On-screen gamepad is (its Edit's slider), in percent.
+        @JavascriptInterface fun setOpacity(percent: Int) = main.post { core.remote.setOverOpacity(percent) }.let { }
         // The gamepad's state, as a Bluetooth gamepad (BtPad: remote.html while a computer is connected to it).
         @JavascriptInterface fun pad(b: Int, lx: Double, ly: Double, rx: Double, ry: Double, lt: Double, rt: Double) {
             if (core.btPadMade) core.btPad.pad(b, lx, ly, rx, ry, lt, rt)
@@ -882,6 +889,12 @@ class Screen(core: Core) : Feature(core) {
 // The Mac's sound here (audio m2w): a page in a WebView with no window answers its offers.
 class MacSound(core: Core) : Feature(core) {
     private var host: WebHost? = null
+    // A headset connected or gone while a computer is: it hears of it (#764).
+    private val speakers = object : android.media.AudioDeviceCallback() {
+        override fun onAudioDevicesAdded(added: Array<out android.media.AudioDeviceInfo>) = sendOuts()
+        override fun onAudioDevicesRemoved(removed: Array<out android.media.AudioDeviceInfo>) = sendOuts()
+    }
+    @Volatile private var saidOuts = ""
     @Volatile var playing = false; private set
 
     fun sendPolicy() {
@@ -914,15 +927,24 @@ class MacSound(core: Core) : Feature(core) {
             outs.put(JSONObject().put("id", "android:" + d.type + ":" + d.id).put("name", name.take(120)).apply { if (i == 0) put("def", true) })
         }
         val def = outs.getJSONObject(0).getString("id")
+        if (outs.toString() == saidOuts) return
+        saidOuts = outs.toString()
         core.send(JSONObject().put("t", "audio.outs").put("outs", outs).put("route", org.json.JSONArray().put(JSONObject().put("id", def).put("vol", 1))).put("lat", 0))
     }
 
     override fun onWelcome(host: Host) {
         sendPolicy()
+        saidOuts = ""
         sendOuts()
+        val am = core.ctx.getSystemService(android.media.AudioManager::class.java) ?: return
+        am.unregisterAudioDeviceCallback(speakers)
+        am.registerAudioDeviceCallback(speakers, android.os.Handler(android.os.Looper.getMainLooper()))
     }
 
-    override fun onClosed() = stop()
+    override fun onClosed() {
+        core.ctx.getSystemService(android.media.AudioManager::class.java)?.unregisterAudioDeviceCallback(speakers)
+        stop()
+    }
 
     private fun stop() {
         host?.destroy()

@@ -17,6 +17,8 @@ using System.Windows.Forms;
 // The name Windows shows for this process: Location's prompt and its list of apps, Task Manager.
 [assembly: AssemblyTitle("TwinDesk")]
 [assembly: AssemblyProduct("TwinDesk")]
+[assembly: AssemblyDescription("Keyboard, mouse, display and clipboard for TwinDesk (github.com/InukaAsith/TwinDesk)")]
+[assembly: AssemblyCopyright("Copyright (C) 2026 inukaasith. GPL-3.0")]
 
 namespace MacShare
 {
@@ -105,6 +107,7 @@ namespace MacShare
             {
                 dragRelay = new DragRelay(localEdge, Emit);
                 dropEdge = new DropEdge(dragRelay);
+                dropEdge.Emit = Emit;
             }
             if (!agent) { try { clipWatch = new ClipWatch(Emit); } catch (Exception) { /* no clipboard events: clip.js polls */ } }
             if (!agent) Notifs.Emit = Emit; // // file drags across the edge (shown only while dragging)
@@ -350,6 +353,7 @@ namespace MacShare
                     case "crossAnim": capture.Flash.SetAnim(Json.Obj(c, "anim")); break; // a plugin's (shared/crossanim.js), null: ours
                     case "crossAnimPlay": capture.Flash.Play(new Point((int)Json.Num(c, "x", 0), (int)Json.Num(c, "y", 0)), Json.Str(c, "side", null), Json.Bool(c, "leaving", true)); break; // its preview
                     case "crossingWatch": capture.WatchCrossingFlags(); break; // hold-to-cross (Crossing.cs)
+                    case "flickSides": if (dropEdge != null) dropEdge.FlickSides = Json.Strs(c, "sides") ?? new List<string>(); break; // DropEdge.cs
                     case "dragStrip": if (dragRelay != null) dragRelay.Update(c); break; // Full KVM: the service's capture (DragRelay.cs)
                     case "dragHold": capture.HoldReturn = Json.Bool(c, "on", false); break; // Full KVM: a drag on the way back, caught by the user's helper
                     case "unswallow": c["held"] = capture.Unswallow((int)Json.Num(c, "button", 0)); break; // Full KVM: a drag that came home starts in the user's helper (dragStart home, dragLocal): its button's release must reach it; held false: already let go
@@ -455,6 +459,9 @@ namespace MacShare
                             Async(c, delegate (Dictionary<string, object> r) { Hello.Dispatch(hc, c, r); });
                             return;
                         }
+                    case "screenStill": // Flick's animation bends it (Still.cs)
+                        Async(c, delegate (Dictionary<string, object> r) { r["image"] = Still.Take((int)Json.Num(c, "x", 0), (int)Json.Num(c, "y", 0), (int)Json.Num(c, "width", 0), (int)Json.Num(c, "height", 0)); });
+                        return;
                     case "icons":
                         System.Collections.IList paths = c.ContainsKey("paths") ? c["paths"] as System.Collections.IList : null;
                         int size = (int)Json.Num(c, "size", 256);

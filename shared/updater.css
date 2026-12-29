@@ -63,13 +63,7 @@
   width: 54px;
   height: 54px;
   flex: none;
-  border-radius: 12px;
-  background: image-set(
-    url(assets/sidebar-icon-light@1x.png) 1x,
-    url(assets/sidebar-icon-light@2x.png) 2x,
-    url(assets/sidebar-icon-light@3x.png) 3x,
-    url(assets/sidebar-icon-light@4x.png) 4x
-  ) center / contain no-repeat;
+  border-radius: 12px; /* its picture: .app-mark, each app's own */
   box-shadow: 0 4px 14px rgba(0, 0, 0, 0.14);
 }
 
@@ -161,6 +155,11 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.updater-asset-name svg {
+  flex: none;
+  color: var(--accent);
 }
 
 .updater-asset-size {
@@ -352,6 +351,7 @@
   border: 1px solid color-mix(in srgb, var(--accent) 38%, transparent);
   box-shadow: 0 4px 18px rgba(0, 0, 0, 0.12);
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
@@ -368,12 +368,26 @@
   gap: 8px;
   font-size: 13px;
   color: var(--text);
+  flex: 1 1 260px;
+  flex-wrap: wrap;
   min-width: 0;
 }
 
-.updater-banner-spark {
-  font-size: 15px;
+.updater-banner-icon {
+  width: 30px;
+  height: 30px;
   flex: none;
+}
+
+.updater-banner-glyph {
+  display: inline-flex;
+  flex: none;
+  color: var(--accent);
+}
+
+.updater-banner-glyph svg {
+  width: 18px;
+  height: 18px;
 }
 
 .updater-banner-lead {
@@ -386,6 +400,7 @@
 }
 
 .updater-banner-actions {
+  margin-inline-start: auto;
   display: flex;
   align-items: center;
   gap: 8px;
@@ -410,9 +425,4 @@
 .updater-banner-close:hover {
   background: var(--nav-hover);
   color: var(--text);
-}
-
-/* The dark icon on a dark appearance (the light one above). */
-@media (prefers-color-scheme: dark) {
-  .updater-icon { background-image: image-set(url(assets/sidebar-icon@1x.png) 1x, url(assets/sidebar-icon@2x.png) 2x, url(assets/sidebar-icon@3x.png) 3x, url(assets/sidebar-icon@4x.png) 4x); }
 }

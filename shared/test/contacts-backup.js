@@ -171,6 +171,67 @@ function fixture(count, opts = {}) {
     assert.deepStrictEqual(f.files(), ['Pixel contacts 2.vcf', 'Pixel contacts.vcf']);
   }
 
+  { // Names that differ only in case, or in how an accent is written, are one file name on Windows
+    // and a Mac: a file each here too, or the second phone's backup writes over the first one's.
+    const f = fixture(3);
+    await f.b.run();
+    f.phone.people = people(5);
+    f.phone.current = { ...f.phone.current, deviceId: 'other', name: 'pixel' };
+    const r = await f.b.run();
+    assert.strictEqual(path.basename(r.file), 'pixel contacts 2.vcf');
+    assert.strictEqual(countOf(f.file), 3, 'the first phone\'s backup is still its own');
+    assert.strictEqual(countOf(r.file), 5);
+
+    const g = fixture(3);
+    g.phone.current = { ...g.phone.current, deviceId: 'one', name: 'Caf\u00e9' };
+    await g.b.run();
+    g.phone.people = people(5);
+    g.phone.current = { ...g.phone.current, deviceId: 'two', name: 'cafe\u0301' };
+    const s = await g.b.run();
+    assert.strictEqual(path.basename(s.file), 'cafe\u0301 contacts 2.vcf');
+    assert.strictEqual(countOf(path.join(g.folder, 'Caf\u00e9 contacts.vcf')), 3);
+    assert.strictEqual(countOf(s.file), 5);
+  }
+
+  { // Names differing only in case: a file each.
+    const f = fixture(3);
+    await f.b.run();
+    f.phone.current = { ...f.phone.current, deviceId: 'other', name: 'pixel' };
+    await f.b.run();
+    assert.deepStrictEqual(f.files(), ['Pixel contacts.vcf', 'pixel contacts 2.vcf']);
+  }
+
+  { // With an accent and without are two names on every system: a file each, no number.
+    const f = fixture(3);
+    f.phone.current = { ...f.phone.current, deviceId: 'accented', name: 'José' };
+    await f.b.run();
+    f.phone.current = { ...f.phone.current, deviceId: 'plain', name: 'Jose' };
+    await f.b.run();
+    assert.deepStrictEqual(f.files(), ['Jose contacts.vcf', 'José contacts.vcf']);
+  }
+
+  { // A long name in wide characters: capped in bytes, or the part file's name is too long to open.
+    const f = fixture(3);
+    f.phone.current = { ...f.phone.current, name: '测'.repeat(80) };
+    const r = await f.b.run();
+    assert.ok(r.ok, r.error);
+    assert.ok(Buffer.byteLength(path.basename(r.file)) <= 200, 'the backup name fits a folder');
+    assert.strictEqual(countOf(r.file), 3);
+    assert.deepStrictEqual(f.files(), [path.basename(r.file)], 'no part file left');
+    // A second phone whose name differs only past the byte cap truncates to the same
+    // prefix: the uniqueness suffix still fits and the backups do not collide.
+    f.phone.people = people(5);
+    f.phone.current = { ...f.phone.current, deviceId: 'other', name: '测'.repeat(60) + '试'.repeat(20) };
+    const s = await f.b.run();
+    assert.ok(s.ok, s.error);
+    assert.notStrictEqual(s.file, r.file);
+    assert.ok(path.basename(s.file).endsWith(' contacts 2.vcf'), path.basename(s.file));
+    assert.ok(Buffer.byteLength(path.basename(s.file)) + '.12345678.tmp'.length <= 255, 'suffix and part file fit');
+    assert.strictEqual(countOf(r.file), 3, 'the first phone\'s backup is still its own');
+    assert.strictEqual(countOf(s.file), 5);
+    assert.strictEqual(f.files().length, 2);
+  }
+
   { // Through phonehub.js: not loaded until asked for, or once a day is on; an older phone says null.
     const dir = path.join(root, 'hub');
     fs.mkdirSync(dir);

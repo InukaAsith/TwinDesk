@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Persian for what Android itself shows (values/strings.xml). -->
+<resources>
+    <string name="sc_adb_short">اشکال‌زدایی بی‌سیم</string>
+    <string name="sc_adb_long">روشن کردن اشکال‌زدایی بی‌سیم</string>
+    <string name="sc_screen_short">صفحه Mac</string>
+    <string name="sc_screen_long">نمایش صفحه Mac</string>
+    <string name="input_service">TwinDesk: ماوس و صفحه‌کلید کامپیوتر شما</string>
+    <string name="input_service_desc">به کامپیوتری که در TwinDesk جفت کرده‌اید اجازه می‌دهد هنگام در دسترس نبودن اشکال‌زدایی بی‌سیم (مثلاً از طریق Bluetooth) با ماوس و صفحه‌کلید خود روی این گوشی کلیک کند، اسکرول کند و تایپ کند. TwinDesk فقط دستوراتی را که آن کامپیوتر هنگام اشتراک‌گذاری نشانگر می‌فرستد اجرا می‌کند و صفحه شما را نمی‌خواند. تنها استثنا، فقط در صورتی که خودتان آن را روشن کنید: برای باز کردن قفل این گوشی از کامپیوتر، به دنبال صفحه‌کلید PIN در صفحه قفل یا قفل برنامه می‌گردد و رمز قفل شما را آنجا وارد می‌کند.</string>
+    <string name="label_screen">صفحه Mac</string>
+    <string name="label_remote">کنترل از راه دور</string>
+    <string name="label_deck">Deck</string>
+    <string name="label_send">ارسال به کامپیوتر</string>
+    <string name="label_copy">کپی به کامپیوتر</string>
+    <string name="label_open">باز کردن در کامپیوتر</string>
+    <string name="label_files_tile">فایل‌های TwinDesk</string>
+    <string name="label_clip_tile">ارسال کلیپ‌بورد</string>
+    <string name="label_power_tile">TwinDesk</string>
+    <string name="widget_perf">عملکرد کامپیوتر</string>
+    <string name="widget_perf_desc">میزان درگیری کامپیوتر شما</string>
+    <string name="widget_media">در حال پخش</string>
+    <string name="widget_media_desc">آنچه در کامپیوتر شما پخش می‌شود</string>
+    <string name="widget_send">ارسال به کامپیوتر</string>
+    <string name="widget_send_desc">ارسال فایل، کلیپ‌بورد یا عکس به کامپیوتر شما</string>
+    <string name="widget_actions">اقدامات سریع</string>
+    <string name="widget_actions_desc">قفل کردن، زنگ زدن، صدا و موارد بیشتر با یک لمس</string>
+    <string name="widget_unlock">باز کردن قفل</string>
+    <string name="widget_unlock_desc">قفل کامپیوتر خود را با اثر انگشت باز کنید</string>
+</resources>

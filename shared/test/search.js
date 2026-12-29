@@ -22,6 +22,12 @@ for (const os of ['windows', 'linux']) {
   assert.strictEqual(first('proximity lock', os), 'Lock this computer when the phone disconnects');
   assert.ok(!S.forApp(os).some((e) => e.t === 'Lock Mac when the phone disconnects'));
 }
+// Linux has no fingerprint signer for unlocking the phone (docs/phone-unlock.md), so its search
+// must not offer that entry: the window asks the index for Linux's entries, not Windows'.
+assert.ok(!S.forApp('linux').some((e) => e.t === 'Unlock with a fingerprint'));
+assert.ok(S.forApp('windows').some((e) => e.t === 'Unlock with a fingerprint'));
+assert.ok(/const app = mac \? 'mac' : \/\^Win\/\.test\(navigator\.platform\) \? 'windows' : 'linux';/
+  .test(fs.readFileSync(path.join(ROOT, 'shared/ui-search.js'), 'utf8')), 'ui-search: Linux is not Windows');
 assert.strictEqual(first('send file'), 'Send files');
 assert.strictEqual(first('mous'), 'One mouse and keyboard for both computers');
 assert.strictEqual(first('reorder tabs', 'ios'), 'Arrange the pages');
@@ -30,6 +36,11 @@ assert.deepStrictEqual(S.match('zzzz qqqq', S.forApp('mac')), []);
 assert.strictEqual(S.direction('phone audio on pc'), 'p2c');
 assert.strictEqual(S.direction('pc audio to phone'), 'c2p');
 assert.strictEqual(S.direction('audio on phone'), 'c2p');
+// The destination named first, the source after "from": the way still goes to the destination.
+assert.strictEqual(S.direction('audio to phone from pc'), 'c2p');
+assert.strictEqual(S.direction('audio on pc from phone'), 'p2c');
+assert.strictEqual(first('audio to phone from pc'), 'Play the computer’s sound on the phone');
+assert.strictEqual(first('audio on pc from phone'), 'Play the phone’s sound on the computer');
 
 // Pages: each a page of that app.
 const deskIds = (os) => {

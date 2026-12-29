@@ -20,6 +20,7 @@
 
 const crypto = require('crypto');
 const { EventEmitter } = require('events');
+const phoneHop = require('../shared/phonehop.js');
 const { TurnThread } = require('../shared/turn.js');
 const P = require('../shared/protocol.js');
 const usbadb = require('../shared/usbadb.js');
@@ -47,7 +48,7 @@ class Wired extends EventEmitter {
     this.turnOk = false;
     this.phoneTurn = TURN_PORT; // the relay's port on the phone's side of adb reverse
     // Every session from 127.0.0.1 is a phone through adb reverse: its WebRTC uses the relay.
-    raw.iceFor = (ctx) => (P.isPhoneOs(ctx.os) && isLoopback(ctx.address) && ctx.transport !== 'ble' && this.turnOk ? this._ice() : null);
+    raw.iceFor = (ctx) => this._iceFor(ctx);
     peer.on('t:phone.wired', (m, ctx) => {
       const hit = [...this.plugged].find(([, p]) => p.nonce && p.nonce === m.nonce);
       if (!hit || !ctx.deviceId) return;
@@ -120,7 +121,28 @@ class Wired extends EventEmitter {
     return true;
   }
 
+  // Every session from 127.0.0.1 is a phone through adb reverse: its WebRTC uses the relay. So does a
+  // phone through a phone hop (shared/phonehop.js), at the hop's relay address too.
+  _iceFor(ctx) {
+    if (!P.isPhoneOs(ctx.os) || ctx.transport === 'ble') return null;
+    const hop = phoneHop.match(ctx.address);
+    if (!isLoopback(ctx.address) && !hop) return null;
+    if (!this.turnOk) {
+      if (hop) this._relay(); // _hopIce() gives it to the session once it's up
+      return null;
+    }
+    return phoneHop.ice(this._ice(), hop);
+  }
+
+  // A session through a phone hop that began before the relay was up (or the hop): the relay now.
+  _hopIce() {
+    for (const c of [this.raw.current]) {
+      if (c && !c.ice && phoneHop.match(c.address)) c.ice = this._iceFor(c);
+    }
+  }
+
   async _poll() {
+    this._hopIce();
     if (this.polling || !this.adb.available) return;
     this.polling = true;
     try {

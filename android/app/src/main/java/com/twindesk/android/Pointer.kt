@@ -31,13 +31,19 @@ class Pointer(core: Core) : Feature(core) {
     private var wm: WindowManager? = null
     val allowed get() = InputService.running != null || Settings.canDrawOverlays(core.ctx)
 
+    // Where it is (FlickIn.kt draws files along with it).
+    @Volatile var shown = false; private set
+    @Volatile var x = 0; private set
+    @Volatile var y = 0; private set
+
     override fun onMessage(t: String, m: JSONObject): Boolean {
         if (t != Proto.T.PHONE_POINTER) return false
-        if (!m.optBoolean("on", true)) hide() else show(m.optInt("x"), m.optInt("y"))
+        shown = m.optBoolean("on", true)
+        if (!shown) hide() else { x = m.optInt("x"); y = m.optInt("y"); show(x, y) }
         return true
     }
 
-    override fun onClosed() = hide()
+    override fun onClosed() { shown = false; hide() }
 
     private fun show(x: Int, y: Int) {
         val service = InputService.running

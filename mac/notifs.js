@@ -157,6 +157,34 @@ class Notifs extends EventEmitter {
     this.emit('change');
   }
 
+  // An iPhone's own notification or incoming call over Bluetooth with no app on the phone (ANCS →
+  // shared/ancsmanager.js). Shown like a received one — kept in the history and raised as a Mac
+  // notification — but gated by General › iPhone over Bluetooth upstream, not the peer policy, and
+  // sourced from the iPhone's name. A muted app is still skipped.
+  showPhone(m, fromName) {
+    const app = str(m.app, 200);
+    if (app && (this.cfg.muted || []).includes(app)) return null;
+    const appName = str(m.appName, 100);
+    const peer = str(fromName, 100) || (this.server.current ? this.server.current.name : '');
+    const item = {
+      id: str(m.id, 200) || String(Date.now()), app, appName, title: str(m.title, 200) || appName || peer,
+      subtitle: str(m.subtitle, 200), body: str(m.body, 1000), at: Math.round(Number(m.at)) || Date.now(), reply: false, actions: [],
+    };
+    this.history = [item, ...(this.history || []).filter((x) => x.id !== item.id)].slice(0, 50);
+    if (Notification.isSupported()) {
+      const n = new Notification({ title: item.title, subtitle: [appName, peer].filter(Boolean).join(' · '), body: [str(m.subtitle, 200), str(m.body)].filter(Boolean).join('\n') });
+      n.tdId = item.id;
+      this.live.push(n);
+      const drop = () => { this.live = this.live.filter((x) => x !== n); };
+      n.on('close', drop);
+      setTimeout(drop, 60000);
+      n.show();
+      this.shown++;
+    }
+    this.emit('change');
+    return item;
+  }
+
   // An answer to a phone's notification (a chat's Reply), typed here: the phone sends it with the app.
   reply(id, text) {
     const item = (this.history || []).find((h) => h.id === id);

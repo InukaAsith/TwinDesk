@@ -37,6 +37,13 @@
 .pick:focus-visible > :first-child { outline: 2px solid var(--accent); outline-offset: 4px; }
 .pick:disabled { opacity: 0.4; }
 .pick:disabled:hover > :first-child { box-shadow: 0 0 0 1px var(--control-line); }
+/* Flick: where the other devices are (ui-flick.js) */
+.fd svg { display: block; max-width: 100%; margin: 2px 0 8px; }
+.fd-me { fill: var(--accent); }
+.fd-dev { fill: var(--track-off); stroke: var(--muted); stroke-opacity: 0.5; }
+.fd-cut { fill: var(--muted); fill-opacity: 0.6; }
+.fd-name { fill: var(--text); font-size: 10.5px; text-anchor: middle; }
+.fd-me ~ .fd-name { fill: #fff; }
 /* A choice drawn (UI.pictures, ui-look.js) */
 .px > svg { display: block; width: 100%; height: 100%; }
 .px-desk { fill: var(--track-off); }
@@ -106,6 +113,7 @@
 #pcs:empty { display: none; }
 .pc-wall { width: 26px; height: 46px; flex: none; display: grid; place-items: center; }
 .pc-wall .os-ico { transform: scale(0.9); }
+html:not(.skin) .phone-tile .phone-wall.computer-wall { width: 26px; height: 46px; border: 0; background: none; box-shadow: none; }
 
 /* A page in sections (General): its title stays while the sections scroll under it, the section
    list just below it. The title's background is the page's, so the cards pass under it cleanly. */
@@ -655,8 +663,8 @@ html:not(.skin) .phone-tile { gap: 13px; padding: 10px 14px 10px 12px; border: 0
 html:not(.skin) .phone-tile:hover:not(.active) { background: color-mix(in srgb, var(--text) 9%, transparent); }
 html:not(.skin) .phone-tile .phone-name { font-size: 14px; }
 html:not(.skin) .phone-tile .phone-sub { margin-top: 1px; font-size: 11.5px; color: var(--muted); }
-html:not(.skin) .phone-tile .phone-wall { width: 27px; height: 50px; border-radius: 8px; border: 2px solid color-mix(in srgb, var(--text) 26%, #1c1c20); box-shadow: none; }
-html:not(.skin) .phone-tile.connected .phone-wall:not([style*="url"]):not(:has(img)) { background: radial-gradient(90% 50% at 20% 8%, #7fc9ee, transparent 75%), radial-gradient(90% 60% at 100% 55%, #9478d8, transparent 75%), radial-gradient(90% 50% at 20% 100%, #e08aa6, transparent 75%), #4c66bd; background-origin: border-box; }
+html:not(.skin) .phone-tile .phone-wall:not(.computer-wall) { width: 27px; height: 50px; border-radius: 8px; border: 2px solid color-mix(in srgb, var(--text) 26%, #1c1c20); box-shadow: none; }
+html:not(.skin) .phone-tile.connected .phone-wall:not(.computer-wall):not([style*="url"]):not(:has(img)) { background: radial-gradient(90% 50% at 20% 8%, #7fc9ee, transparent 75%), radial-gradient(90% 60% at 100% 55%, #9478d8, transparent 75%), radial-gradient(90% 50% at 20% 100%, #e08aa6, transparent 75%), #4c66bd; background-origin: border-box; }
 html:not(.skin) .focus-more { gap: 6px; padding: 5px 5px 5px 14px; border: 0; border-radius: 999px; background: color-mix(in srgb, var(--text) 4%, transparent); box-shadow: none; }
 html:not(.skin) .nav-item { border-radius: 14px; }
 /* Light: the backdrop's colour comes through the cards; what's on them is clearer glass, not grey */

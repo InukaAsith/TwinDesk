@@ -14,6 +14,7 @@ namespace MacShare
 {
     class Touch
     {
+        const int SM_XVIRTUALSCREEN = 76, SM_YVIRTUALSCREEN = 77;
         const uint PT_TOUCH = 2, POINTER_FEEDBACK_DEFAULT = 1, MAX = 10;
         const uint POINTER_FLAG_INRANGE = 0x2, POINTER_FLAG_INCONTACT = 0x4, POINTER_FLAG_PRIMARY = 0x2000,
             POINTER_FLAG_DOWN = 0x10000, POINTER_FLAG_UPDATE = 0x20000, POINTER_FLAG_UP = 0x40000;
@@ -144,6 +145,13 @@ namespace MacShare
             }
         }
 
+        // InjectSyntheticPointerInput counts from the whole desktop's top left corner, not the main monitor's:
+        // with a monitor left of the main one or above it, every touch landed on another monitor (#647).
+        public static Native.POINT FromDesktopCorner(int x, int y)
+        {
+            return new Native.POINT(x - Native.GetSystemMetrics(SM_XVIRTUALSCREEN), y - Native.GetSystemMetrics(SM_YVIRTUALSCREEN));
+        }
+
         static POINTER_TYPE_INFO Info(int id, Native.POINT at, uint flags, bool primary)
         {
             POINTER_TYPE_INFO i = new POINTER_TYPE_INFO();
@@ -151,7 +159,7 @@ namespace MacShare
             i.touch.pointerInfo.pointerType = PT_TOUCH;
             i.touch.pointerInfo.pointerId = (uint)id;
             i.touch.pointerInfo.pointerFlags = flags | (primary ? POINTER_FLAG_PRIMARY : 0);
-            i.touch.pointerInfo.ptPixelLocation = at;
+            i.touch.pointerInfo.ptPixelLocation = FromDesktopCorner(at.x, at.y);
             return i;
         }
 

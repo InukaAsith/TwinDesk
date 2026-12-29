@@ -69,3 +69,21 @@ const cs = tray.template(model(['audio'])).find((i) => i.label === 'Clipboard an
 assert.deepStrictEqual(cs.submenu.map((i) => i.label), ['Share Clipboard']);
 
 console.log('modules: ok');
+
+// Flick and File Shelf: parts of the Files page, each on its own.
+for (const [id, src] of [['edgeflick', 'ui-flick.js'], ['fileshelf', 'ui-shelf.js']]) {
+  assert.ok(!M.scriptOn([id], `../shared/${src}`) && M.scriptOn(['files'], `../shared/${src}`), `${src} follows ${id}`);
+  assert.strictEqual(M.LIST.find((m) => m.id === id).part, 'files');
+  assert.deepStrictEqual(M.set({}, id, false, false, true), { off: [id], was: [], gone: [id] }, 'uninstalled');
+  for (const app of ['windows', 'linux', 'mac']) for (const main of ['main.js', 'mesh/main.js']) {
+    assert.ok(fs.readFileSync(path.join(__dirname, '..', '..', app, main), 'utf8').includes(`modulesAtStart.includes('${id}')`), `${app}/${main}: ${id} off starts nothing`);
+  }
+}
+const shelfItem = (off) => tray.template({ ...model(off), fileShelf() {} }).some((i) => i.label === 'File Shelf');
+assert.ok(shelfItem([]) && !shelfItem(['fileshelf']) && !shelfItem(['files']));
+const Land = require('../flick-land.js');
+const flicked = { drop: 'send', batch: 'flick-1' };
+assert.ok(!Land.refused(flicked), 'on: taken');
+Land.turnOff();
+assert.ok(Land.refused(flicked), 'off: refused');
+assert.ok(!Land.refused({ drop: 'send', batch: 'x' }) && !Land.refused({ ...flicked, to: 'other' }) && !Land.refused({ drop: 'drag', batch: 'flick-1' }), 'other files, and one on its way to another device, still come');

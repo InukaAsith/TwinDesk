@@ -16,6 +16,26 @@ const { Drive } = require('../drive.js');
 const { DriveLink } = require('../drive-link.js');
 const { createMesh } = require('../drive-host.js');
 const P = require('../protocol.js');
+const DF = require('../drive-folders.js');
+
+// A shared folder's name has to be one Windows can hold too (its default folder is made from it
+// there): no reserved device name, and no trailing dot or space left by the length cut.
+for (const n of ['CON', 'con.txt', 'AUX', 'PRN', 'NUL ', 'COM1', 'lpt9', 'CONIN$', 'com¹']) {
+  assert.ok(!/^(con|prn|aux|nul|conin\$|conout\$|(?:com|lpt)[0-9¹²³])(\..*)?$/i.test(DF.safeName(n)), `${n} is not a name Windows can hold`);
+}
+assert.strictEqual(DF.safeName('Photos'), 'Photos');
+assert.ok(!/[. ]$/.test(DF.safeName(`${'a'.repeat(59)}.${'b'.repeat(10)}`)), 'the length cut leaves no trailing dot');
+assert.ok(!/[. ]$/.test(DF.safeName(`${'a'.repeat(59)} ${'b'.repeat(10)}`)), 'the length cut leaves no trailing space');
+// An accent written the other way is the same folder name on Windows and a Mac: one spelling is
+// kept, and two such folders served to a phone don't arrive under the one name.
+assert.strictEqual(DF.safeName('Cafe\u0301'), 'Caf\u00e9');
+assert.deepStrictEqual(
+  DF.forDevice({ drive: { folders: [
+    { id: 'aaaaaaaa', name: 'Caf\u00e9', path: '/tmp/a', devices: 'all' },
+    { id: 'bbbbbbbb', name: 'Cafe\u0301', path: '/tmp/b', devices: 'all' },
+  ] } }, 'phone').map((f) => f.name),
+  ['Caf\u00e9', 'Café 2'],
+);
 
 const base = fs.mkdtempSync(path.join(os.tmpdir(), 'td-drivefolders-'));
 try {

@@ -5,6 +5,8 @@
 // sent once, however many times it comes. Plain Node, no Electron.
 'use strict';
 
+const crypto = require('crypto');
+
 class NotifGuard {
   constructor({ windowMs = 15000, limit = 300, now = Date.now } = {}) {
     this.windowMs = windowMs;
@@ -16,7 +18,11 @@ class NotifGuard {
   // true when this notification is a repeat of one let through a moment ago (drop it).
   repeat(...parts) {
     const t = this.now();
-    const key = parts.map((p) => String(p == null ? '' : p).slice(0, 200)).join('\u0001');
+    // The whole text, hashed: two long notifications that differ only past a cut-off are not repeats,
+    // and the lengths keep one part's text from standing in for another's.
+    const hash = crypto.createHash('sha256');
+    for (const p of parts) { const s = String(p == null ? '' : p); hash.update(`${s.length}:`); hash.update(s); }
+    const key = hash.digest('hex');
     const was = this.last.get(key);
     if (was !== undefined && t - was < this.windowMs) return true;
     this.last.set(key, t);

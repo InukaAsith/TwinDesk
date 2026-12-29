@@ -25,6 +25,7 @@ const { MirrorSave } = require('../shared/mirror-save.js');
 
 const T = P.T;
 const NOTIFIED_MS = 60000; // how long a clicked notification waits for the unlock and wireless debugging
+const FIT_SLACK = 4; // px: a window this close to the size we asked for is that size (_resized)
 let nextId = 1;
 let quitting = false; // a camera's window hides on close, but not on quit
 app.on('before-quit', () => { quitting = true; });
@@ -447,11 +448,7 @@ class PhoneViews extends EventEmitter {
     this.views.set(id, v);
     win.loadFile(path.join(__dirname, 'phoneview.html'), { query: { kind, title, titleKey, titleName, ...(kind === 'mic' ? { sink, virtual: process.platform === 'linux' ? '1' : '' } : {}), language: this._i18n().locale } });
     if (kind === 'screen' || kind === 'camera') {
-      let fitTimer = null;
-      win.on('resize', () => {
-        clearTimeout(fitTimer);
-        fitTimer = setTimeout(() => this._fit(v, 'height'), 140);
-      });
+      win.on('resize', () => this._resized(v));
     }
     if (kind === 'app') {
       const paintState = () => this._send(v, 'phoneview:opts', { minimized: win.isMinimized() });
@@ -506,6 +503,18 @@ class PhoneViews extends EventEmitter {
     return v;
   }
 
+  // Linux has no `resized` event: the end of a drag is a pause in `resize`.
+  _resized(v) {
+    clearTimeout(v.fitTimer);
+    if (v.win.isDestroyed()) return;
+    const { width: w, height: h } = v.win.getContentBounds();
+    // Our own resize (_fit), or the window manager's answer to it a few pixels off (borders, fractional
+    // scaling): fitting that again never ended, and the window flickered (#750).
+    if (v.fitted && Math.abs(v.fitted.w - w) <= FIT_SLACK && Math.abs(v.fitted.h - h) <= FIT_SLACK) return;
+    if (v.fitTries >= 2 && Date.now() - v.fitAt < 500) return; // it wants another size: its size, then
+    v.fitTimer = setTimeout(() => this._fit(v, 'height'), 140);
+  }
+
   _fit(v, keep) {
     if (!v.size || !v.win || v.win.isDestroyed() || v.win.isMaximized() || v.win.isFullScreen()) return;
     const b = v.win.getContentBounds();
@@ -522,9 +531,16 @@ class PhoneViews extends EventEmitter {
     }
     const nh = ch + bar;
     if (Math.abs(b.width - cw) > 2 || Math.abs(b.height - nh) > 2) {
+      v.fitTries = Date.now() - (v.fitAt || 0) < 500 ? (v.fitTries || 0) + 1 : 1;
+      v.fitAt = Date.now();
+      v.fitted = { w: cw, h: nh };
       v.win.setContentBounds({ x: b.x, y: b.y, width: cw, height: nh });
+    } else v.fitted = { w: b.width, h: b.height };
+    const ratio = Math.round((cw / nh) * 1000) / 1000;
+    if (v.ratio !== ratio) { // each call is a new size hint, which some window managers answer with a resize
+      v.ratio = ratio;
+      v.win.setAspectRatio(cw / nh);
     }
-    v.win.setAspectRatio(cw / nh);
   }
 
   _send(v, ch, m) {
@@ -547,6 +563,7 @@ class PhoneViews extends EventEmitter {
     const via = v.native || v.relay || v.usb ? null : this.bridge.via;
     if (v.native) setImmediate(() => this.bridge._sound()); // its sound, when it plays it
     if (v.native) s.on('waiting', () => this._send(v, 'phoneview:status', { error: 'Tap Start on the phone to share its screen', errorKey: 'Tap Start on the phone to share its screen' }));
+    if (via === 'wifi' && s.opts) s.opts.opus = true;
     v.session = s;
     s.on('size', (size) => {
       v.size = size;
@@ -570,7 +587,9 @@ class PhoneViews extends EventEmitter {
       if (v.h264) v.h264.push(p);
       else this._send(v, 'phoneview:video', p);
     });
-    s.on('audio', (p) => !p.config && this._send(v, 'phoneview:audio', p.data));
+    // Over Wi-Fi the sound comes as Opus, about a tenth of raw's traffic (#760): decoded as the phone's own capture is.
+    s.on('audio', (p) => !p.config && (s.opus ? this._send(v, 'phoneview:netaudio', { codec: 'opus', p: [p.data.toString('base64')] }) : this._send(v, 'phoneview:audio', p.data)));
+    s.on('audioCodec', (c) => { if (c <= 1 && s.opus && (v.kind === 'sound' || v.kind === 'mic')) this.close(v.id); }); // opened again, raw, by the bridge's next look
     s.on('closed', (why, metadata) => {
       if (v.session !== s) return; // one a flip replaced
       setImmediate(() => this.emit('focus')); // closed (s.closed set): the edges cross again
@@ -653,6 +672,8 @@ class PhoneViews extends EventEmitter {
   }
 
   _input(v, m) {
+    // Its lock screen: is it up, and Unlock (shared/devadb.js, shared/phone-unlock-ui.js).
+    if ((v.kind === 'screen' || v.kind === 'app') && require('../shared/devadb.js').windowLock(v.native ? null : this.bridge, m, (x) => this._send(v, 'phoneview:status', x))) return;
     // Keep on top (the title bar's pin): the window's own, no phone needed.
     if (m.t === 'pin') {
       const on = !v.win.isAlwaysOnTop();

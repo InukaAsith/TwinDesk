@@ -91,6 +91,30 @@ body.ps .face.down { color: #fff; }
 /* What the computer sees it as (a real controller), under the top bar. */
 #pad-note { position: fixed; top: calc(40px + 4vh + 11vh + 8px); left: 28vw; right: 28vw; text-align: center; font-size: 12.5px; line-height: 1.4; color: #8be9a8; pointer-events: none; }
 
+/* ---- over the computer's screen (the viewer's On-screen gamepad): see-through by --over, its bar under the
+   viewer's handle, and every place without a control the computer's touchpad ---- */
+html.over { color-scheme: normal; }
+html.over, html.over body { background: transparent; }
+html.over #game, html.over body.gamepad #top { opacity: var(--over, 0.5); }
+html.over body.editing #game { pointer-events: auto; }
+html.over #game { pointer-events: none; }
+html.over #game > * { pointer-events: auto; }
+html.over #pad-note { display: none !important; }
+html.over body.gamepad #top { top: 26px; width: auto; height: 28px; padding: 0; background: none; }
+html.over #name { display: none; }
+html.over #top button { height: 28px; font-size: 12.5px; }
+html.over body.gamepad #pad-view { display: block !important; inset: 0; padding: 0; }
+html.over body.bar-folded #top button:not(#b-bar) { display: none; }
+html.over #edit-top { top: 26px; border-radius: 14px; }
+html.over #edit-top > span { display: none; }
+#edit-over { display: flex; align-items: center; gap: 6px; }
+html:not(.over) #edit-over, html:not(.over) #b-bar { display: none; }
+#edit-over input { width: 110px; touch-action: manipulation; }
+body.edit-folded #edit-top > :not(#edit-fold) { display: none; }
+html.over #keys, html.over #clicks, html.over #pad > span { display: none; }
+html.over #pad { position: absolute; inset: 0; border: 0; border-radius: 0; background: transparent; }
+html.over body.hw:not(.editing) #game, html.over body.hw:not(.editing) #top { visibility: hidden; }
+
 /* ---- the gamepad's keys (Keys at the top): what each control presses when it isn't a real controller ---- */
 #map { position: fixed; inset: 0; z-index: 5; background: rgba(11, 11, 13, 0.97); display: flex; flex-direction: column; padding: 12px 16px; box-sizing: border-box; }
 #map[hidden] { display: none; }

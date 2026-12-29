@@ -38,6 +38,23 @@ function normalizeFolder(v) {
   return typeof v === 'string' && v.length <= 1000 && path.isAbsolute(v) ? v : '';
 }
 
+// A name capped in bytes, as a folder counts them (255 at most, and a temp suffix still has to
+// fit): capped in characters, 100 emoji were 200 of them but 400 bytes, and the file never
+// landed. The extension is kept, no character is cut in half, and the cut leaves no trailing
+// dot or space (Windows strips those, so the name on disk wouldn't be the name kept).
+function capName(name, maxBytes = 200) {
+  const ext = path.extname(name);
+  const keep = ext && ext !== '.' && Buffer.byteLength(ext) <= 20 && !name.slice(0, name.length - ext.length).endsWith('.') ? ext : '';
+  let stem = keep ? name.slice(0, name.length - keep.length) : name;
+  const room = maxBytes - Buffer.byteLength(keep);
+  if (Buffer.byteLength(stem) > room) {
+    let out = ''; let bytes = 0;
+    for (const ch of stem) { const n = Buffer.byteLength(ch); if (bytes + n > room) break; out += ch; bytes += n; }
+    stem = out.replace(/[. ]+$/, '');
+  } else if (!keep) stem = stem.replace(/[. ]+$/, ''); // short enough with an extension: as it is, a folder made before keeps its name
+  return stem ? stem + keep : '';
+}
+
 // A name is taken when anything is there, a link included: existsSync follows links, so a link
 // whose target is gone looked free, and a file could replace the link or be written where it pointed.
 function taken(p) {
@@ -114,4 +131,20 @@ function sweepLater(incoming, received, partials = null) {
   if (t.unref) t.unref();
 }
 
-module.exports = { receivedDir, normalizeFolder, redirectTo, redirected, taken, uniquePath, placeFile, batchPath, sweepParts, sweepLater };
+// Files › Recent: a received item dragged out of the window (webContents.startDrag). recent: the receiver's
+// list; at: the entry's time, never a path from the page. A batch of several goes whole: `all`, its paths,
+// which stays out of the state sent to the page (not enumerable).
+function dragOut(sender, recent, at) {
+  const r = (Array.isArray(recent) ? recent : []).find((x) => x && x.at === at && x.ok !== false && x.path);
+  if (!r) return false;
+  const files = (r.all || [r.path]).filter((p) => fs.existsSync(p)).slice(0, 1000);
+  if (!files.length) return false;
+  const { nativeImage } = require('electron');
+  const os = process.platform === 'darwin' ? 'mac' : process.platform === 'win32' ? 'windows' : 'linux';
+  const icon = nativeImage.createFromPath(path.join(__dirname, '..', os, 'assets', 'sidebar-icon@2x.png')).resize({ width: 48 });
+  try { sender.startDrag({ file: files[0], ...(files.length > 1 ? { files } : {}), icon }); } catch (_) { return false; } // let go meanwhile
+  return true;
+}
+const keepAll = (entry, all) => { if (Array.isArray(all) && all.length > 1) Object.defineProperty(entry, 'all', { value: all.slice() }); };
+
+module.exports = { dragOut, keepAll, receivedDir, normalizeFolder, redirectTo, redirected, taken, uniquePath, placeFile, batchPath, sweepParts, sweepLater, capName };

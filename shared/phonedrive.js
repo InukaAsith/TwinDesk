@@ -42,7 +42,8 @@ const xml = (s) => String(s).replace(/[<>&"']/g, (c) => ({ '<': '&lt;', '>': '&g
 const base = (p) => p.replace(/\/+$/, '').split('/').pop();
 const dirOf = (p) => p.replace(/\/+$/, '').split('/').slice(0, -1).join('/') || '/';
 const TYPES = { jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', gif: 'image/gif', webp: 'image/webp', heic: 'image/heic', mp4: 'video/mp4', mov: 'video/quicktime', mkv: 'video/x-matroska', mp3: 'audio/mpeg', m4a: 'audio/mp4', ogg: 'audio/ogg', wav: 'audio/wav', pdf: 'application/pdf', txt: 'text/plain', zip: 'application/zip', apk: 'application/vnd.android.package-archive' };
-const typeOf = (name) => TYPES[(name.split('.').pop() || '').toLowerCase()] || 'application/octet-stream';
+// By its extension: a file merely named "png" (or a hidden ".png") has none, so it isn't a picture.
+const typeOf = (name) => { const dot = name.lastIndexOf('.'); return TYPES[dot > 0 ? name.slice(dot + 1).toLowerCase() : ''] || 'application/octet-stream'; };
 
 class PhoneDrive extends EventEmitter {
   constructor({ adb, bridge, phone, mounter }) {
@@ -396,6 +397,7 @@ class PhoneDrive extends EventEmitter {
         if (sc) return res.end(sc.data.subarray(start, end + 1));
         const cmd = start || len !== st.size ? `tail -c +${start + 1} ${q(p)} | head -c ${len}` : `cat ${q(p)}`;
         const child = spawn(this.adb.bin, ['-s', serial, 'exec-out', cmd], { stdio: ['ignore', 'pipe', 'ignore'], windowsHide: true });
+        if (this.adb.use) this.adb.use.child(serial, child);
         child.stdout.pipe(res);
         res.on('close', () => child.kill());
         return undefined;
@@ -420,6 +422,7 @@ class PhoneDrive extends EventEmitter {
         req.on('data', (c) => { sent += c.length; });
         const code = await new Promise((resolve) => {
           const child = spawn(this.adb.bin, ['-s', serial, 'exec-in', `cat > ${q(p)}`], { stdio: ['pipe', 'ignore', 'ignore'], windowsHide: true });
+          if (this.adb.use) this.adb.use.child(serial, child);
           req.pipe(child.stdin);
           child.stdin.on('error', () => {});
           child.on('close', (c) => resolve(c));
@@ -481,4 +484,4 @@ class PhoneDrive extends EventEmitter {
   }
 }
 
-module.exports = { PhoneDrive };
+module.exports = { PhoneDrive, typeOf };

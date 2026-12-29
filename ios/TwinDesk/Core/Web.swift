@@ -9,15 +9,15 @@ import Foundation
 import WebKit
 import UIKit
 import SwiftUI
-import CoreMotion
 
 final class WebHost: NSObject, WKScriptMessageHandler, WKNavigationDelegate, WKUIDelegate {
     let page: String
+    let over: Bool
     let view: WKWebView
     private weak var core: Core?
     private var ready = false
     private var queue: [JSON] = []
-    private var motion: CMMotionManager?
+    private var motion: PhoneMotion?
     var onEvent: (String, JSON?) -> Void = { _, _ in }
     // Set: what the page sends goes here instead of to the computer (an app window, PcApps.swift, adds its wid).
     var outbound: ((JSON) -> Void)?
@@ -35,6 +35,7 @@ final class WebHost: NSObject, WKScriptMessageHandler, WKNavigationDelegate, WKU
         event: (name) => post({ k: 'event', name: String(name) }),
         setPad: (id, code) => post({ k: 'setPad', id: String(id), code: String(code) }),
         setLayout: (json) => post({ k: 'setLayout', s: String(json) }),
+        setOpacity: (v) => post({ k: 'setOpacity', v: Number(v) }),
         pad: (b, lx, ly, rx, ry, lt, rt) => post({ k: 'pad', b, lx, ly, rx, ry, lt, rt }),
         motion: (on) => post({ k: 'motion', on: !!on }),
       };
@@ -44,7 +45,9 @@ final class WebHost: NSObject, WKScriptMessageHandler, WKNavigationDelegate, WKU
     """
 
     // dir: "web" (the Android app's pages) or "WebIOS" (this app's own: the camera).
-    init(_ page: String, core: Core, dir: String = "web") {
+    // over: shown over the computer's screen (the viewer's On-screen gamepad): see-through (TD.over).
+    init(_ page: String, core: Core, dir: String = "web", over: Bool = false) {
+        self.over = over
         self.page = page
         self.core = core
         let cfg = WKWebViewConfiguration()
@@ -53,14 +56,15 @@ final class WebHost: NSObject, WKScriptMessageHandler, WKNavigationDelegate, WKU
         cfg.allowsPictureInPictureMediaPlayback = false
         let uc = WKUserContentController()
         uc.addUserScript(WKUserScript(source: Self.shim, injectionTime: .atDocumentStart, forMainFrameOnly: true))
+        if over { uc.addUserScript(WKUserScript(source: "window.TD.over = () => true;", injectionTime: .atDocumentStart, forMainFrameOnly: true)) }
         uc.addUserScript(WKUserScript(source: I18n.shared.webScript, injectionTime: .atDocumentStart, forMainFrameOnly: true))
         cfg.userContentController = uc
         view = WKWebView(frame: CGRect(x: 0, y: 0, width: 10, height: 10), configuration: cfg)
         super.init()
         uc.add(WeakHandler(self), name: "td")
         view.isOpaque = false
-        view.backgroundColor = .black
-        view.scrollView.backgroundColor = .black
+        view.backgroundColor = over ? .clear : .black
+        view.scrollView.backgroundColor = over ? .clear : .black
         view.scrollView.isScrollEnabled = false
         view.scrollView.bounces = false
         view.scrollView.contentInsetAdjustmentBehavior = .never
@@ -131,6 +135,7 @@ final class WebHost: NSObject, WKScriptMessageHandler, WKNavigationDelegate, WKU
         case "event": onEvent((o["name"] as? String) ?? "", nil)
         case "setPad": core.remote.setPad((o["id"] as? String) ?? "", (o["code"] as? String) ?? "")
         case "setLayout": core.remote.setLayout((o["s"] as? String) ?? "")
+        case "setOpacity": core.remote.setOverOpacity((o["v"] as? NSNumber)?.intValue ?? 50)
         case "pad":
             let n = { (key: String) in (o[key] as? NSNumber)?.doubleValue ?? 0 }
             core.remote.pad(b: Int(n("b")), lx: n("lx"), ly: n("ly"), rx: n("rx"), ry: n("ry"), lt: n("lt"), rt: n("rt"))
@@ -141,32 +146,11 @@ final class WebHost: NSObject, WKScriptMessageHandler, WKNavigationDelegate, WKU
         }
     }
 
-    // The phone's turning, for remote.html (window.tdMotion: the air mouse, the presentation pointer):
-    // radians about the phone's x, y and z added up between calls (about every 12 ms), and which way is
-    // up (against gravity, a unit vector), in the phone's frame; last, the seconds they were added up over. tdMotion(null): no gyroscope.
+    // The phone's turning, for remote.html (window.tdMotion: the air mouse, the presentation pointer): PhoneMotion, PluginPages.swift.
     private func motionOn(_ on: Bool) {
-        if !on { motion?.stopDeviceMotionUpdates(); motion = nil; return }
+        if !on { motion?.stop(); motion = nil; return }
         guard motion == nil else { return }
-        let m = CMMotionManager()
-        guard m.isDeviceMotionAvailable else { return js("window.tdMotion&&tdMotion(null)") }
-        motion = m
-        m.deviceMotionUpdateInterval = 1.0 / 100
-        var a = (0.0, 0.0, 0.0), last: TimeInterval = 0, sent: TimeInterval = 0, span = 0.0
-        m.startDeviceMotionUpdates(to: .main) { [weak self] d, _ in
-            guard let self = self, let d = d, self.ready else { return }
-            if last > 0 {
-                let dt = d.timestamp - last
-                if dt > 0 && dt < 0.1 { a.0 += d.rotationRate.x * dt; a.1 += d.rotationRate.y * dt; a.2 += d.rotationRate.z * dt; span += dt }
-            }
-            last = d.timestamp
-            guard d.timestamp - sent >= 0.012 else { return }
-            sent = d.timestamp
-            let g = d.gravity
-            let f = { (v: Double) in String(format: "%.6f", v) }
-            self.view.evaluateJavaScript("window.tdMotion&&tdMotion(\(f(a.0)),\(f(a.1)),\(f(a.2)),\(f(-g.x)),\(f(-g.y)),\(f(-g.z)),\(f(span)))", completionHandler: nil)
-            a = (0, 0, 0)
-            span = 0
-        }
+        motion = PhoneMotion { [weak self] m in if let self = self, self.ready { self.view.evaluateJavaScript("window.tdMotion&&tdMotion(\(m))", completionHandler: nil) } }
     }
 
     // Links never open in here.
@@ -192,7 +176,7 @@ final class WebHost: NSObject, WKScriptMessageHandler, WKNavigationDelegate, WKU
 }
 
 // WKUserContentController keeps its handlers strongly: this breaks the cycle.
-private final class WeakHandler: NSObject, WKScriptMessageHandler {
+final class WeakHandler: NSObject, WKScriptMessageHandler {
     weak var target: WKScriptMessageHandler?
     init(_ t: WKScriptMessageHandler) { target = t }
     func userContentController(_ uc: WKUserContentController, didReceive message: WKScriptMessage) {
@@ -206,7 +190,7 @@ struct WebPageView: UIViewRepresentable {
     let host: WebHost
     func makeUIView(context: Context) -> UIView {
         let box = UIView()
-        box.backgroundColor = .black
+        box.backgroundColor = host.over ? .clear : .black
         host.view.removeFromSuperview()
         host.view.alpha = 1
         host.view.isUserInteractionEnabled = true

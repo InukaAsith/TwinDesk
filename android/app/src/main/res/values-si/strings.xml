@@ -6,13 +6,14 @@
     <string name="sc_screen_short">Mac තිරය</string>
     <string name="sc_screen_long">Mac හි තිරය පෙන්වන්න</string>
     <string name="input_service">TwinDesk: ඔබේ පරිගණකයේ mouse සහ keyboard</string>
-    <string name="input_service_desc">TwinDesk හි pair කළ පරිගණකයට, wireless debugging නොමැති විට (උදාහරණයක් ලෙස Bluetooth හරහා), එහි mouse සහ keyboard සමඟ මෙම දුරකථනයේ tap, scroll සහ type කිරීමට ඉඩ දෙයි. ඔබ එහි cursor බෙදාගන්නා අතරේ එම පරිගණකය එවන දේට පමණක් TwinDesk ක්‍රියා කරයි; එය ඔබේ තිරය කියවන්නේ නැත.</string>
+    <string name="input_service_desc">TwinDesk හි pair කළ පරිගණකයට, wireless debugging නොමැති විට (උදාහරණයක් ලෙස Bluetooth හරහා), එහි mouse සහ keyboard සමඟ මෙම දුරකථනයේ tap, scroll සහ type කිරීමට ඉඩ දෙයි. ඔබ එහි cursor බෙදාගන්නා අතරේ එම පරිගණකය එවන දේට පමණක් TwinDesk ක්‍රියා කරයි; එය ඔබේ තිරය කියවන්නේ නැත. එකම ව්‍යතිරේකය, ඔබ එය සක්‍රිය කළහොත් පමණි: පරිගණකයෙන් මෙම දුරකථනයේ අගුළු ඇරීමට, එය අගුළු තිරයේ හෝ යෙදුම් අගුලක PIN යතුරු සොයා ඔබේ අගුල එහි ඇතුළත් කරයි.</string>
     <string name="label_screen">Mac තිරය</string>
     <string name="label_remote">Remote</string>
     <string name="label_deck">Deck</string>
     <string name="label_send">පරිගණකයට යවන්න</string>
     <string name="label_copy">පරිගණකයට පිටපත් කරන්න</string>
     <string name="label_open">පරිගණකයේ විවෘත කරන්න</string>
+    <string name="label_files_tile">TwinDesk ගොනු</string>
     <string name="label_clip_tile">Clipboard යවන්න</string>
     <string name="label_power_tile">TwinDesk</string>
     <!-- The home screen widgets, in the widget picker (Widgets.kt) -->

@@ -26,15 +26,43 @@ final class Notifier: NSObject, UNUserNotificationCenterDelegate {
         let send = UNNotificationAction(identifier: "send", title: tr("Send"), options: [.foreground]) // reading the clipboard needs us in front
         let save = UNNotificationAction(identifier: "save", title: tr("Save"), options: [])
         let connect = UNNotificationAction(identifier: "connect", title: tr("Pair"), options: [.foreground])
-        c.setNotificationCategories([
+        base = [
             UNNotificationCategory(identifier: Cat.clipIn, actions: [copy], intentIdentifiers: []),
             UNNotificationCategory(identifier: Cat.clipOut, actions: [send], intentIdentifiers: []),
             UNNotificationCategory(identifier: Cat.fclip, actions: [save], intentIdentifiers: []),
             UNNotificationCategory(identifier: Cat.invite, actions: [connect], intentIdentifiers: []),
             UNNotificationCategory(identifier: Cat.sign, actions: [UNNotificationAction(identifier: "refresh", title: tr("Refresh"), options: [.foreground])], intentIdentifiers: []),
             UNNotificationCategory(identifier: Cat.screen, actions: [UNNotificationAction(identifier: "view", title: tr("View"), options: [.foreground])], intentIdentifiers: []),
-        ])
+        ]
+        c.setNotificationCategories(Set(base))
         c.requestAuthorization(options: [.alert, .sound, .badge]) { _, _ in }
+    }
+
+    // A plugin's notification (PluginPages.swift). A question's two buttons have words of its own, so a category is made for
+    // them; Allow needs the phone unlocked.
+    private var base: [UNNotificationCategory] = []
+    private var asked: [UNNotificationCategory] = []
+    func plugin(_ tag: String, _ title: String, _ from: String, _ body: String, page: String, buttons: (String, String)?) {
+        let n = UNMutableNotificationContent()
+        n.title = title
+        n.subtitle = from
+        n.body = body
+        n.sound = .default
+        n.threadIdentifier = "plugin." + page
+        n.userInfo = ["plugin": page, "tag": tag]
+        n.categoryIdentifier = "plugin"
+        if let (yes, no) = buttons {
+            let id = "plugin.\(yes)|\(no)"
+            n.categoryIdentifier = id
+            if !asked.contains(where: { $0.identifier == id }) {
+                asked = asked.suffix(19) + [UNNotificationCategory(identifier: id, actions: [
+                    UNNotificationAction(identifier: "allow", title: yes, options: [.authenticationRequired]),
+                    UNNotificationAction(identifier: "deny", title: no, options: []),
+                ], intentIdentifiers: [])]
+                c.setNotificationCategories(Set(base + asked))
+            }
+        }
+        c.add(UNNotificationRequest(identifier: "plugin." + tag, content: n, trigger: nil))
     }
 
     private func post(_ id: String, _ title: String, _ body: String, cat: String? = nil, info: [String: Any] = [:], sound: Bool = false, thread: String? = nil) {
@@ -89,6 +117,12 @@ final class Notifier: NSObject, UNUserNotificationCenterDelegate {
     }
 
     func cancel(_ id: String) { c.removeDeliveredNotifications(withIdentifiers: [id]) }
+    // A plugin removed from this phone: all of its own, and no other's.
+    func cancelPlugin(_ id: String) {
+        c.getDeliveredNotifications { l in
+            self.c.removeDeliveredNotifications(withIdentifiers: l.map { $0.request.identifier }.filter { $0.hasPrefix("plugin.\(id)/") })
+        }
+    }
 
     // Anything else (a one-off line from a feature).
     func note(_ id: String, _ title: String, _ body: String, sound: Bool = false) { post(id, title, body, sound: sound) }
@@ -125,7 +159,7 @@ final class Notifier: NSObject, UNUserNotificationCenterDelegate {
                                 withCompletionHandler done: @escaping (UNNotificationPresentationOptions) -> Void) {
         // In front: the app shows these itself; the computer's own notifications still show.
         let id = notification.request.identifier
-        if id.hasPrefix("n.") { done([.banner, .sound, .list]) } else { done([]) }
+        if id.hasPrefix("n.") || id.hasPrefix("plugin.") { done([.banner, .sound, .list]) } else { done([]) }
     }
 
     func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse,
@@ -133,6 +167,12 @@ final class Notifier: NSObject, UNUserNotificationCenterDelegate {
         let info = response.notification.request.content.userInfo
         let core = Core.shared
         switch (response.notification.request.content.categoryIdentifier, response.actionIdentifier) {
+        case (let cat, let act) where cat.hasPrefix("plugin"):
+            let page = info["plugin"] as? String ?? "", tag = info["tag"] as? String ?? ""
+            DispatchQueue.main.async {
+                if act == "allow" || act == "deny" { core.pluginPages.answer(tag, act == "allow") }
+                else if act == UNNotificationDefaultActionIdentifier { AppUI.shared.cover = .plugin(page) }
+            }
         case (Cat.clipIn, "copy"), (Cat.clipIn, UNNotificationDefaultActionIdentifier):
             if let t = info["text"] as? String { core.clip.write(t) }
         case (Cat.clipOut, "send"), (Cat.clipOut, UNNotificationDefaultActionIdentifier):

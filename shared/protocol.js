@@ -183,6 +183,7 @@
       DRAG_CANCEL: 'drag.cancel', // owner->receiver {drag}
       DRAG_END: 'drag.end', // receiver->owner {drag, result: 'dropped'|'cancelled'|'failed', where?}
       DRAG_POLICY: 'drag.policy', // both {accept}: this side takes drags across the edge (assume true until told)
+      FLICK: 'flick', // either {id, do: hold|at|go|off|pics, side?, at?, count?, drag?, files?: [{name, dir?, thumb?}]}: files at or over your `side`, `at` along it: draw it (shared/flick.js). The files go as ever
       // Notifications, Send files, copy/paste files with shortcuts
       NOTIF: 'notif', // either {id, app, appName, title, subtitle, body, at}: a notification on the sender
       NOTIF_POLICY: 'notif.policy', // either {accept}: this side shows the other's notifications
@@ -374,7 +375,16 @@
       // computer's Bluetooth can't advertise (Windows aborts it on some adapters), so the phone advertises
       // instead and the computer links to it (shared/blepipe.js BlePhones, ios BleServe.swift); ble: Bluetooth
       // with phones is on here. Older phones ignore it and keep linking only to a computer that advertises.
-      BLE_HOST: 'ble.host',
+      BLE_HOST: 'ble.host', // steady: Bluetooth stability over battery (General): the phone looks for a lost link more often
+      // computer->iPhone or iPad {k, n}: pair over Bluetooth now (its notifications need it, shared/ancsmanager.js
+      // bond): the phone advertises with k in its INFO, the computer finds it and asks to pair; {off: true}: over.
+      // The same as opening twindesk://ancs?k=…&n=… from the computer's QR code. Older apps ignore it.
+      ANCS_BOND: 'ancs.bond',
+      // The iPhone whose Bluetooth this computer uses (shared/ancsapp.js): how the two are connected, and what its
+      // Phone and Messages pages list (iOS lets no app read them itself). Older apps ignore them.
+      ANCS_STATE: 'ancs.state', // computer->iPhone {mode: 'app'|'hybrid'|'ancs', on, stamp}: on: its Bluetooth is linked here; stamp: changes with the lists
+      ANCS_ASK: 'ancs.ask', // iPhone->computer {do: 'log'|'seen', key?}
+      ANCS_LOG: 'ancs.log', // computer->iPhone {calls: [{type, name, number, at, dur, app}], threads: [{key, name, app, sms, unread, at, items: [{at, text, from}]}]}
       // Calls, Messages and Media from a phone (shared/phonehub.js here, Hub.kt on the phone). Each is
       // off until switched on (its page here, or the phone's Overview); while one is off the phone
       // keeps nothing running for it: no listener, no observer, no query.
@@ -411,7 +421,7 @@
       FS_LIST: 'fs.list', // computer->phone {path, hidden?} | phone->computer {path, items: [{name, dir, size, at, n? (a folder's items)}], free, total, error?}
       FS_DO: 'fs.do', // computer->phone {a: 'mkdir'|'rename'|'delete', path, name? (mkdir, rename: the new name), paths? (delete), ref}
       FS_DONE: 'fs.done', // phone->computer {ref, ok, error?, path (the folder that changed)}
-      FS_SAVE: 'fs.save', // computer->phone {paths}: send these here, folders with what's in them (file.offer, drop 'send'); {paths: [one], batch}: that one file as drop 'backup' of this batch (phones whose hub.state files says one), or fs.done {ref: batch, ok: false}
+      FS_SAVE: 'fs.save', // computer->phone {paths}: send these here, folders with what's in them (file.offer, drop 'send'); {paths: [one], batch}: that one file (or folder, where files says folders) as drop 'backup' of this batch (phones whose hub.state files says one), or fs.done {ref: batch, ok: false}
       FS_EXPECT: 'fs.expect', // computer->phone {batch, path}: the files of this batch (file.offer, drop 'send') go into that folder
       // Shared folders (shared/foldershare.js, FolderShare.kt), on USB, Wi-Fi or Wi-Fi Direct only.
       SHARE_OFFER: 'share.offer', // phone->computer {on, port, secret, name}: its folder over WebDAV at its address, http://<it>:<port>/<secret>/<name>/; sent again when the session moves

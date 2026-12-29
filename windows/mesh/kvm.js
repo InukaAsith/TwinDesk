@@ -13,6 +13,8 @@
 'use strict';
 
 const P = require('../../shared/protocol.js');
+const { flickOff } = require('../../shared/flick-land.js');
+const { Silence } = require('../../shared/silence.js');
 // Hold a key to cross (#230; in Multi-device, only this computer's own mouse or touchpad at its
 // edges) and the emergency return (#178).
 const Crossing = require('../../shared/crossing.js');
@@ -38,6 +40,7 @@ class Kvm {
   constructor(opts) {
     Object.assign(this, opts);
     this.mode = 'home'; // 'home' | 'driving' | 'driven'
+    this.silent = new Silence();
     this.route = 0;
     this.peerRoute = 0;
     this.sub = null; // driven by a computer, passing its input on to a phone through our own bridge: {to, side, route}
@@ -389,6 +392,21 @@ class Kvm {
     return this.dragPolicyBy.get(this.hub.selectedId) !== false;
   }
 
+  // Flick's own switch: file drags with the shared mouse (edgeDrag) go on without it, and it without them.
+  _flicks(id) { const f = this.settings.files; return !!(f.flickThrow && !flickOff() && f.dropToMac && this._connectedTo(id)); }
+
+  // Flick (shared/flick.js): the sides with a connected device that takes files but that the pointer doesn't go to
+  // now (an iPhone, or the mouse isn't shared with it): files thrown at the border there are sent.
+  _flickSides(cross) {
+    return this.layoutSync.edgeConfig((id) => this._flicks(id)).sides.filter((s) => !cross.includes(s));
+  }
+
+  // …and who is at that place of one.
+  flickTo(side, at) {
+    const r = this.layoutSync.cross(side, at);
+    return r && this._flicks(r.to) ? { to: r.to, toSide: P.opposite(side), toAt: r.offset } : null;
+  }
+
   applyConfig() {
     const k = this.cfg;
     const portals = this._portalList();
@@ -440,6 +458,7 @@ class Kvm {
       shake: k.shakeLevel || 'normal', // Shake to bring the pointer back: how hard (Shake.cs)
       takeBack: !k.syncPads, // off with Sync touchpads: our own trackpad never takes the computer back (the 'local' watch)
     });
+    this.helper.send('flickSides', { sides: this._flickSides(sides) });
     // Our switches, for every connected device (it doesn't pick up drags towards us while they're off):
     // dragrecv.js takes a drag only with both, so a device told yes for edgeDrag alone had every drag cancelled.
     const accept = !!(this.settings.files.edgeDrag && this.settings.files.acceptFromMac);
@@ -662,6 +681,9 @@ class Kvm {
       case 'portal':
         this._onPortal(msg);
         break;
+      case 'flick': // files held over an edge whose device the mouse isn't shared with (shared/flick.js)
+        if (this.onStrip) this.onStrip(msg);
+        break;
       case 'edge':
         this._onEdge(msg);
         break;
@@ -782,6 +804,7 @@ class Kvm {
     if (drag) { // order: kvm.take, drag.start, then the files
       this.dragOut = { drag: drag.drag, paths }; // for when it comes back home still held (kvm.home drag.back)
       this.fileDrop.beginDrag(drag);
+      if (this.onFlick) this.onFlick({ side, at: msg.offset, to: id, toAt: r.offset, paths }); // shared/flick.js
       this.dragPending = true;
     }
   }
@@ -1175,7 +1198,10 @@ class Kvm {
     const out = this._dragHome(msg, drag, to);
     this._send(to, msg);
     this.caps.handOver((c) => this._send(to, c), true); // our Caps Lock, home
-    if (out) this.fileDrop.beginDrag(out); // after kvm.home: drag.start, then the files
+    if (out) { // after kvm.home: drag.start, then the files
+      this.fileDrop.beginDrag(out);
+      if (this.onFlick && side) this.onFlick({ side: P.opposite(side), at: offset, to, toSide: side, paths: drag.paths });
+    }
     this._drivenHome(message, true);
   }
 
@@ -1264,6 +1290,7 @@ class Kvm {
   _setMode(mode, message) {
     const was = this.mode;
     this.mode = mode;
+    this.silent.start(); // the silence watch counts from here
     if (was === 'driving' && mode !== 'driving') this.lanes.drive.idle(); // the helper's lane: no more moves from the tap
     if (was === 'driven' && mode !== 'driven') this.caps.release(); // our own Num Lock back
     this.lanes.active(mode !== 'home'); // the partner's lane pinged more often
@@ -1308,7 +1335,7 @@ class Kvm {
     if (mode !== 'home') {
       this.silence = setInterval(() => {
         const limit = this._transportOf(this.partner) === 'ble' ? P.KVM_SILENCE_BLE_MS : P.KVM_SILENCE_MS;
-        if (Date.now() - this._lastRx() > limit) this._linkLost('{Name} stopped answering');
+        if (this.silent.ms(this._lastRx()) > limit) this._linkLost('{Name} stopped answering');
       }, 250);
     }
     this.onChange();

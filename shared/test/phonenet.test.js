@@ -16,7 +16,7 @@ const crypto = require('crypto');
 const { EventEmitter } = require('events');
 const { test } = require('node:test');
 
-const { PhoneNet, mac } = require('../phonenet.js');
+const { PhoneNet, mac, systemProxy } = require('../phonenet.js');
 
 const tick = (ms = 20) => new Promise((r) => setTimeout(r, ms));
 
@@ -183,4 +183,43 @@ test('the phone over Bluetooth or a phone that can’t: nothing asked', async ()
   say({ can: true, state: 'off' });
   assert.strictEqual(sent.length, 0);
   assert.strictEqual(pn.view.state, 'error');
+});
+
+test('Windows bypass keeps the whole 172.16.0.0/12 local, as GNOME’s CIDR does', async () => {
+  let bypass = '';
+  const winHelper = async (m) => {
+    if (m.cmd === 'sysProxyGet') return { proxy: { enable: false, server: '', bypass: '', pac: '' } };
+    bypass = m.bypass;
+    return {};
+  };
+  await systemProxy({ platform: 'win32', winHelper }).set(31480);
+  const list = bypass.split(';');
+  for (let i = 16; i <= 31; i++) assert.ok(list.includes(`172.${i}.*`), `172.${i}.* stays direct (a hotspot is 172.20.10.x)`);
+  assert.ok(!list.includes('172.15.*') && !list.includes('172.32.*'), 'outside the private range still goes through the phone');
+});
+
+test('switched off while the system proxy is still being set: put back, not left pointing here', async () => {
+  const phone = await fakePhone();
+  const calls = [];
+  let release;
+  const sysProxy = {
+    set: (p) => { calls.push(['set', p]); return new Promise((r) => { release = () => r({ was: 'direct' }); }); },
+    restore: async (s) => { calls.push(['restore', s.was]); },
+  };
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'phonenet-'));
+  const stateFile = path.join(dir, 'proxy.json');
+  const { hub, say } = makeHub(phone);
+  const pn = new PhoneNet(hub, { sysProxy, stateFile, log: () => {} });
+  pn.started();
+  say({ can: true, state: 'on', port: phone.port, addrs: ['127.0.0.1'] });
+  for (let i = 0; i < 50 && !release; i++) await tick();
+  assert.ok(release, 'the proxy is being set');
+  pn.act('set', { on: false }); // off (or the phone goes) before the set lands
+  release();
+  await tick(80);
+  assert.deepStrictEqual(calls.map((c) => c[0]), ['set', 'restore'], 'what was set after the stop is put back');
+  assert.strictEqual(pn.proxied, false);
+  assert.strictEqual(pn.server, null, 'no proxy left listening either');
+  assert.ok(!fs.existsSync(stateFile));
+  phone.srv.close();
 });

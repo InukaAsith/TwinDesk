@@ -37,7 +37,9 @@ const PORTS = [31480, 31481, 31482, 0]; // this computer's proxy: the same one e
 const CONNECT_MS = 12_000;
 const STATES = ['off', 'on', 'error'];
 // Local addresses stay direct: Windows' Internet settings take wildcards, GNOME's CIDR ranges.
-const BYPASS = ['localhost', '127.0.0.1', '::1', '*.local', '10.*', '192.168.*', '172.16.*', '169.254.*'];
+// 172.16.0.0/12 is sixteen second octets (a phone hotspot is 172.20.10.x), so Windows gets them all.
+const BYPASS = ['localhost', '127.0.0.1', '::1', '*.local', '10.*', '192.168.*',
+  ...Array.from({ length: 16 }, (_, i) => `172.${16 + i}.*`), '169.254.*'];
 const BYPASS_GNOME = ['localhost', '127.0.0.0/8', '::1', '*.local', '10.0.0.0/8', '192.168.0.0/16', '172.16.0.0/12', '169.254.0.0/16'];
 const str = (v, n = 200) => (typeof v === 'string' ? v.slice(0, n) : '');
 const mac = (key, s) => crypto.createHmac('sha256', key).update(s).digest('hex');
@@ -130,6 +132,7 @@ class PhoneNet extends EventEmitter {
     this.stats = { down: 0, up: 0, open: 0, failed: 0 };
     this.socks = new Set();
     this.busy = false;
+    this.proxyOps = Promise.resolve(); // system-proxy changes, one at a time, in order
     const on = (t, fn) => hub.server.on(`t:${t}`, (m, ctx) => ctx === hub.phone && fn(m));
     on(T.STATE, (m) => this._state(m));
     this._recover();
@@ -139,13 +142,31 @@ class PhoneNet extends EventEmitter {
     return this.hub.settings.phoneNet === true;
   }
 
+  // Setting and putting back the system proxy are slow (a helper, gsettings): queued, so a
+  // stop's restore can't land after the next start's set and undo it, or the other way round.
+  _proxyOp(fn) {
+    const p = this.proxyOps.then(fn, fn);
+    this.proxyOps = p.catch(() => {});
+    return p;
+  }
+
+  // Still wanted, as sync() last asked: on, the phone here and sharing, and asked to.
+  _wanted() {
+    return !!(this.enabled && this.hub.phone && this.can && this.sent && this.phone.state === 'on' && this.phone.port);
+  }
+
+  _closeServer() {
+    if (this.server) { this.server.close(); this.server = null; this.port = 0; }
+  }
+
   // A crash or a power cut left the proxy pointing here: put back what was there.
   _recover() {
     if (!this.stateFile || !this.sysProxy) return;
     let saved = null;
     try { saved = JSON.parse(fs.readFileSync(this.stateFile, 'utf8')); } catch { return; }
     this.log('putting back the system proxy as it was before the last run');
-    this.sysProxy.restore(saved).then(() => { try { fs.unlinkSync(this.stateFile); } catch {} }, (e) => this.log(`couldn’t put back the proxy: ${e.message}`));
+    this._proxyOp(async () => { await this.sysProxy.restore(saved); try { fs.unlinkSync(this.stateFile); } catch {} })
+      .catch((e) => this.log(`couldn’t put back the proxy: ${e.message}`));
   }
 
   // ---- the session ----
@@ -203,7 +224,13 @@ class PhoneNet extends EventEmitter {
     }
     if (this.phone.state === 'on' && this.phone.port && !this.busy && (!this.server || !this.proxied)) {
       this.busy = true;
-      this._start().catch((e) => this._err(e.message)).then(() => { this.busy = false; this.emit('change'); });
+      // Asked again while it was starting (off, then on): sync once more, unless it failed.
+      this._start().catch((e) => this._err(e.message)).then(() => {
+        this.busy = false;
+        this.emit('change');
+        const left = this._wanted() ? !this.server || (this.sysProxy && !this.proxied) : this.server || this.proxied;
+        if (!this.error && left) this.sync();
+      });
     }
   }
 
@@ -216,9 +243,17 @@ class PhoneNet extends EventEmitter {
 
   async _start() {
     await this._listen();
-    if (!this.enabled || !this.hub.phone) return;
+    // Switched off, or the phone went, while that was opening: nothing stays listening.
+    if (!this._wanted()) { this._closeServer(); return; }
     if (this.sysProxy && !this.proxied) {
-      const saved = await this.sysProxy.set(this.port);
+      const saved = await this._proxyOp(() => this.sysProxy.set(this.port));
+      // …or while the system proxy was being set: put back what that set changed, at once,
+      // instead of leaving every app pointing at a proxy that has stopped.
+      if (!this._wanted()) {
+        await this._proxyOp(() => this.sysProxy.restore(saved)).catch((e) => this.log(`couldn’t put back the proxy: ${e.message}`));
+        this._closeServer();
+        return;
+      }
       if (this.stateFile) {
         try { fs.mkdirSync(path.dirname(this.stateFile), { recursive: true }); fs.writeFileSync(this.stateFile, JSON.stringify(saved)); } catch {}
       }
@@ -428,7 +463,7 @@ class PhoneNet extends EventEmitter {
     this._unproxy();
     for (const s of this.socks) s.destroy();
     this.socks.clear();
-    if (this.server) { this.server.close(); this.server = null; this.port = 0; }
+    this._closeServer();
   }
 
   _unproxy() {
@@ -436,8 +471,8 @@ class PhoneNet extends EventEmitter {
     this.proxied = false;
     const saved = this.saved;
     this.saved = null;
-    const p = this.sysProxy ? this.sysProxy.restore(saved) : Promise.resolve();
-    p.then(() => { if (this.stateFile) try { fs.unlinkSync(this.stateFile); } catch {} }, (e) => this.log(`couldn’t put back the proxy: ${e.message}`));
+    const p = this.sysProxy ? this._proxyOp(async () => { await this.sysProxy.restore(saved); if (this.stateFile) try { fs.unlinkSync(this.stateFile); } catch {} }) : Promise.resolve();
+    p.catch((e) => this.log(`couldn’t put back the proxy: ${e.message}`));
     this.log('the system proxy is as it was');
   }
 

@@ -20,8 +20,9 @@
 // backup: Photo backup's options (shared/photo-backup.js: file, pictures, receiver, trash, chooseFolder,
 // reveal). Its code is loaded only while it's on for a phone (looked at when a phone connects) or its
 // settings are opened; off, nothing of it runs.
+// Dragging out of Photos and Phone Files, and playing a video, are shared/phoneout.js's, loaded with the first.
 //
-// Events: 'change' (view), 'data' (a reply for the window: forwarded as is), 'call' (call, before).
+// Events: 'drag' (what the window's native drag takes: webContents.startDrag), 'change' (view), 'data' (a reply for the window: forwarded as is), 'call' (call, before).
 'use strict';
 
 const crypto = require('crypto');
@@ -82,6 +83,7 @@ class PhoneHub extends EventEmitter {
     this.chats = null; // apps in a voice chat on the phone, as last looked for: {busy, items, error}
     this.pairTimer = null; // looking for the phone's pairing (watchPair)
     this.taps = new Set(); // the phone windows' trays (shared/phonetray.js): fn(m) → true: the answer was theirs
+    this.out = null; // items dragged off the pages, videos played (shared/phoneout.js)
     this.share = null;
     if (share) {
       this.share = new (require('./foldershare.js').FolderShare)(this, share);
@@ -129,7 +131,7 @@ class PhoneHub extends EventEmitter {
           mms: !!(m.messages && m.messages.mms), // sends pictures and group texts
         },
         media: { perm: perm(m.media), remove: !!(m.media && m.media.remove), backup: !!(m.media && m.media.backup) }, // remove: takes media.delete; backup: media.index, media.has, media.backup
-        files: { perm: perm(m.files), one: !!(m.files && m.files.one) }, // one: fs.save takes a batch (one file, quietly)
+        files: { perm: perm(m.files), one: !!(m.files && m.files.one), folders: !!(m.files && m.files.folders) }, // one: fs.save takes a batch (one file, quietly); folders: or one folder
         bt: {
           allowed: bt.allowed !== false, radio: bt.radio !== false, name: str(bt.name, 100), bonded: bt.bonded === true ? true : bt.bonded === false ? false : null,
           le: !!bt.le, bonding: !!bt.bonding, forget: !!bt.forget, // le: paired over Bluetooth LE only (no calls' sound through it)
@@ -209,6 +211,7 @@ class PhoneHub extends EventEmitter {
   // A phone's session started (or this was loaded while one is connected).
   started() {
     this.emit('unasked'); // a new connection does not keep the previous Save
+    if (this.out) this.out.reset();
     this.state = null;
     this.call = null;
     this.unread = 0;
@@ -225,6 +228,7 @@ class PhoneHub extends EventEmitter {
 
   stopped() {
     this.emit('unasked'); // Stop: the Save's files may no longer arrive on this session
+    if (this.out) this.out.reset();
     if (this.share) this.share.stopped();
     if (this.tether) this.tether.stopped();
     if (this.phoneNet) this.phoneNet.stopped();
@@ -268,6 +272,7 @@ class PhoneHub extends EventEmitter {
   // {do: 'set', what, on} | {do: 'opt', callAudio?, callVia?, btDevice?} | {do: 'ask', what} | {do: 'seen'}
   // | {do: 'send', msg} | {do: 'audio', a: 'here'|'phone'|'connect'|'check'|'settings'|'forget'} | {do: 'call', a, number?, on?}
   // | {do: 'upload', path, paths? (none: chosen here first)} | {do: 'share', a: 'mount'|'unmount'|'auto'|'serve'|'choose'|'default', on?}
+  // | {do: 'out', a: 'drag'|'up'|'play'|'open'|'stop', …}: an item dragged out, a video played (shared/phoneout.js)
   // | {do: 'copyImage', data} | {do: 'shareImage', data, name}: Photos' viewer, its picture (a data: URL)
   act(r) {
     if (!r || typeof r !== 'object') return;
@@ -284,6 +289,7 @@ class PhoneHub extends EventEmitter {
       case 'opt':
         if (typeof r.callAudio === 'boolean') { s.callAudio = r.callAudio; if (!r.callAudio && this.sound) this.sound.stop(); }
         if (['auto', 'bt', 'link'].includes(r.callVia)) { s.callVia = r.callVia; if (r.callVia === 'bt' && this.sound) this.sound.stop(); }
+        if (typeof r.callRing === 'boolean') s.callRing = r.callRing; // Calls › Ring this computer (callwin.js)
         if (typeof r.callPause === 'boolean') s.callPause = r.callPause; // Calls › Pause what plays here (shared/callpause.js)
         if (typeof r.btDevice === 'string') this.btDevice(r.btDevice.slice(0, 400)); // Windows' device ids are long
         this.save();
@@ -316,6 +322,12 @@ class PhoneHub extends EventEmitter {
         return this.tether && this.tether.act(String(r.a || ''), r);
       case 'phonenet': // The phone's internet here: {a: 'set', on}
         return this.phoneNet && this.phoneNet.act(String(r.a || ''), r);
+      case 'out':
+        if (!this.out) {
+          if (!['drag', 'play', 'open'].includes(r.a) || !this.phone) return;
+          this.out = require('./phoneout.js').create(this);
+        }
+        return this.out.act(r);
       case 'copyImage':
         return this.copyImage(r.data);
       case 'shareImage':
@@ -511,7 +523,8 @@ class PhoneHub extends EventEmitter {
     const p = phonePath(dir);
     if (p == null || !this.settings.files || !this.phone || !this.sendFiles) return;
     if (!Array.isArray(paths)) paths = this.choose ? await this.choose() : [];
-    paths = (paths || []).filter((x) => typeof x === 'string' && x).slice(0, 1000);
+    // Not what was just dragged off the page: it came from there.
+    paths = (paths || []).filter((x) => typeof x === 'string' && x && !(this.out && this.out.owns(x))).slice(0, 1000);
     if (!paths.length || !this.phone) return;
     const batch = crypto.randomUUID();
     this.server.sendToClient({ t: T.FS_EXPECT, batch, path: p });
@@ -629,7 +642,7 @@ class PhoneHub extends EventEmitter {
   // Running only while Calls and its Bluetooth option are on, with a phone connected.
   applyAudio() {
     const s = this.settings;
-    const want = !!(this.makeAudio && s.calls && s.callAudio && s.callVia !== 'link' && this.phone);
+    const want = !!(this.makeAudio && s.calls && s.callAudio && s.callVia !== 'link' && this.phone && this.phone.os !== 'ios'); // an iPhone's: shared/ancscall.js
     if (!want) {
       this.unwatchPair();
       if (this.audio) {
@@ -758,7 +771,7 @@ class PhoneHub extends EventEmitter {
   get view() {
     const s = this.settings;
     return {
-      calls: !!s.calls, messages: !!s.messages, media: !!s.media, files: !!s.files, callAudio: !!s.callAudio, callPause: !!s.callPause, callVia: s.callVia || 'auto', btDevice: this.btDevice(),
+      calls: !!s.calls, messages: !!s.messages, media: !!s.media, files: !!s.files, callAudio: !!s.callAudio, callRing: s.callRing !== false, callPause: !!s.callPause, callVia: s.callVia || 'auto', btDevice: this.btDevice(),
       connected: !!this.phone, name: this.phone ? this.phone.name : '',
       supported: !!this.state, // the phone app answered (an older one doesn't know these)
       perm: this.state, call: this.call, ended: this.ended, unread: this.unread, muted: this.muted,
@@ -777,5 +790,7 @@ class PhoneHub extends EventEmitter {
     };
   }
 }
+
+PhoneHub.phonePath = phonePath; // shared/phoneout.js
 
 module.exports = { PhoneHub };

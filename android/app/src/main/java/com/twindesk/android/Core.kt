@@ -103,6 +103,7 @@ class Core private constructor(val ctx: Context) : Link.Events {
     val wake = Wake(this)
     val adb = Adb(this)
     val pointer = Pointer(this)
+    val flickIn = FlickIn(this)
     val input = Input(this)
     val drive = Drive(this)
     val screen = Screen(this)
@@ -110,6 +111,7 @@ class Core private constructor(val ctx: Context) : Link.Events {
     val shortcuts = Shortcuts(this)
     val kvm = Kvm(this)
     val deck = Deck(this) // the Deck: buttons here the computer runs (only when it offers it)
+    val pluginPages = PluginPages(this) // pages of the plugins on the computer (only when it offers one)
     val remote = Remote(this) // this phone as the computer's touchpad, keyboard and gamepad (the Remote page)
     // …and as a Bluetooth gamepad for any computer: made only when it's on or the Remote page asks.
     private val btPadLazy = lazy { BtPad(this) }
@@ -129,6 +131,7 @@ class Core private constructor(val ctx: Context) : Link.Events {
     val rezume = Rezume(this) // ReZume: go on with what's in use on the other device (off until turned on)
     val drop = Drop(this) // Drop: one conversation with every device (shared/drop.js)
     val unlock = Unlock(this) // Biometric unlock: this phone's fingerprint unlocks a Full KVM computer (off until turned on)
+    val phoneKey = PhoneKey(this) // a computer's Touch ID or Windows Hello unlocks this phone (off until turned on)
     val mesh = MeshMgr(this) // the whole mesh's computers on Overview (shared/mesh-view.js, read only): asks only while shown
     val dev = DevCtl(this) // this phone's controls on the computer's Overview, the computer's on the Computer page
     val appList = AppList(this) // the phone's apps, for the pages that pick some (Notifications, Banking apps)
@@ -147,7 +150,7 @@ class Core private constructor(val ctx: Context) : Link.Events {
     // shown and its features hear nothing from the computer.
     val modulesAtStart: Set<String> = Modules.off(store)
     fun moduleOn(id: String) = id in Modules.FIXED || id !in modulesAtStart
-    private val features: List<Feature> = listOf(net, sync, clip, notifs, files, fclip, info, apps, wake, adb, pointer, input, drive, pcApps, screen, macSound, shortcuts, kvm, remote, hub, share, phoneDrive, sound, mirror, shots, nowPlaying, rezume, dev, mesh, pcMedia, deck, tether, phoneNet, drop, unlock, debugLog, pcPerf, wakePc)
+    private val features: List<Feature> = listOf(pluginPages, net, sync, clip, notifs, files, fclip, info, apps, wake, adb, pointer, flickIn, input, drive, pcApps, screen, macSound, shortcuts, kvm, remote, hub, share, phoneDrive, sound, mirror, shots, nowPlaying, rezume, dev, mesh, pcMedia, deck, tether, phoneNet, drop, unlock, phoneKey, debugLog, pcPerf, wakePc)
         .filter { f ->
             when (f) {
                 clip, fclip -> moduleOn("clipboard")
@@ -160,6 +163,7 @@ class Core private constructor(val ctx: Context) : Link.Events {
                 hub -> listOf("calls", "messages", "photos", "fileaccess").any(::moduleOn)
                 deck -> moduleOn("deck")
                 pcApps -> moduleOn("apps")
+                pluginPages -> moduleOn("plugins")
                 phoneDrive -> moduleOn("files")
                 else -> true
             }
@@ -534,6 +538,7 @@ class Core private constructor(val ctx: Context) : Link.Events {
 
     fun forget(id: String) {
         clip.forgetQueue(id)
+        pluginPages.forget(id)
         if (returnHost()?.id == id) stopReturn()
         taskAlerts.forget(id)
         nearIf?.forget(id)

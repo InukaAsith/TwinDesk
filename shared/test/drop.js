@@ -187,6 +187,22 @@ assert.strictEqual(rooms.C.view().items.find((x) => x.text === 'from A, through 
 // A file name can't read otherwise than it is (right-to-left override, invisible characters).
 rooms.C.heard(T.MSG, { item: { id: 'rtlo-file-0001', from: 'B', at: (clock += 10), to: '*', file: { name: 'Report\u202efdp.exe', size: 1, mime: 'application/pdf', data: Buffer.from('x').toString('base64') } } }, 'B');
 assert.strictEqual(rooms.C.view().items.find((x) => x.id === 'rtlo-file-0001').file.name, 'Reportfdp.exe');
+// A name every file system here can hold: capped in bytes (a folder holds 255), not characters —
+// 100 emoji are 200 characters but 400 bytes, and the file never landed — its extension kept, no
+// reserved Windows device name, no trailing dot Windows would strip.
+for (const [id, name, want] of [
+  ['emoji-file-001', '\u{1F600}'.repeat(100) + '.png', null],
+  ['con-file-00001', 'CON.txt', '_CON.txt'],
+  ['dot-file-00001', 'report.txt.', 'report.txt'],
+]) {
+  rooms.C.heard(T.MSG, { item: { id, from: 'B', at: (clock += 10), to: '*', file: { name, size: 1, mime: 'image/png', data: Buffer.from('x').toString('base64') } } }, 'B');
+  const got = rooms.C.view().items.find((x) => x.id === id);
+  assert.ok(got && got.file, `${name.slice(0, 12)}: the file landed`);
+  if (want) assert.strictEqual(got.file.name, want);
+  assert.ok(Buffer.byteLength(got.file.name) <= 200, 'capped in bytes');
+  assert.ok(got.file.name.endsWith('.png') || got.file.name.endsWith('.txt'), 'extension kept');
+  assert.ok(fs.existsSync(rooms.C.filePath(id)), 'on disk under that name');
+}
 // Off (a new install): nothing heard, nothing sent.
 const offS = { drop: {} };
 const off = new DropRoom({ selfId: 'O', name: 'O', dir: path.join(base, 'O'), settings: () => offS, save: () => {}, neighbors: () => ['A'], send: () => { throw new Error('sent while off'); } });
@@ -208,5 +224,20 @@ assert.deepStrictEqual(off.view().items, []);
   assert.deepStrictEqual(did.map((d) => d[0]), ['reveal', 'open']);
 
   fs.rmSync(base, { recursive: true, force: true });
+// A device with Drop off never says hello: named to the sender, once it had the time to (#728).
+{
+  const r = make('S');
+  link('S', 'X'); link('S', 'Y');
+  for (const id of ['S', 'X', 'Y']) up.add(id);
+  r.up('X'); r.up('Y');
+  r.heard(T.HI, { ids: [], gone: [] }, 'Y');
+  assert.deepStrictEqual(r.offFor('*'), [], 'just connected: not known yet');
+  for (const id of ['X', 'Y']) r.upAt.set(id, Date.now() - 60000);
+  assert.deepStrictEqual(r.offFor('*'), ['Dev X']);
+  assert.deepStrictEqual(r.offFor('Y'), []);
+  r.heard(T.HI, { ids: [], gone: [] }, 'X');
+  assert.deepStrictEqual(r.offFor('X'), [], 'turned on there');
+}
+
   console.log('drop: ok');
 })();

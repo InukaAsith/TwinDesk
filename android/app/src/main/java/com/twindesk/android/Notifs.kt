@@ -108,8 +108,7 @@ class Notifs(core: Core) : Feature(core) {
         get() {
             if (!supported) return false
             val flat = Settings.Secure.getString(core.ctx.contentResolver, "enabled_notification_listeners") ?: return false
-            val me = ComponentName(core.ctx, NotifListener::class.java).flattenToString()
-            return flat.split(':').any { it == me }
+            return listenerListed(flat, core.ctx.packageName, NotifListener::class.java.name)
         }
 
     // Actually bound and listening now, like Input.on: after a force-stop the component stays
@@ -125,6 +124,17 @@ class Notifs(core: Core) : Feature(core) {
     fun requestRebind() {
         if (!allowedButUnbound) return
         runCatching { NotificationListenerService.requestRebind(ComponentName(core.ctx, NotifListener::class.java)) }
+    }
+
+    // After a restart HyperOS keeps the access on but doesn't run the listener (#759): asked for again a few
+    // times, nothing once it listens. Still not there, the computer is told (phone.info) and gives it again.
+    @Volatile private var rebindSoonAt = 0L
+    fun requestRebindSoon() {
+        if (!supported || !allowedButUnbound) return
+        val now = System.currentTimeMillis()
+        if (now - rebindSoonAt < 30_000) return // service start and opening the app ask together
+        rebindSoonAt = now
+        for (s in longArrayOf(0, 5, 20, 60, 180)) core.bg.schedule({ requestRebind(); core.info.sendInfo(false) }, s, java.util.concurrent.TimeUnit.SECONDS)
     }
 
     fun sendPolicy() {
@@ -556,3 +566,15 @@ class Notifs(core: Core) : Feature(core) {
         }
     }
 }
+
+// enabled_notification_listeners holds flattened component names, long (pkg/com.example.Listener)
+// or short (pkg/.Listener) depending on who wrote it: both mean the access is granted (#759).
+fun listenerListed(flat: String, pkg: String, cls: String): Boolean =
+    flat.split(':').any { entry ->
+        val slash = entry.indexOf('/')
+        if (slash <= 0) false
+        else {
+            val name = entry.substring(slash + 1)
+            entry.substring(0, slash) == pkg && (name == cls || (name.startsWith(".") && pkg + name == cls))
+        }
+    }

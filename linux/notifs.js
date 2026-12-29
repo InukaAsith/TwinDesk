@@ -228,6 +228,35 @@ class Notifs extends EventEmitter {
     this.onChange();
   }
 
+  // An iPhone's own notification or incoming call over Bluetooth with no app on the phone (ANCS →
+  // ancsmanager.js). Shown like a received one — kept in the history and raised as a system notification —
+  // but gated by General › iPhone over Bluetooth upstream, not the peer policy, and sourced from the
+  // iPhone's name. A muted app is still skipped.
+  showPhone(m, fromName) {
+    const app = str(m.app, 300);
+    if (app && this.cfg.muted.includes(app)) return null;
+    const appName = str(m.appName, 100);
+    const peer = str(fromName, 100) || this.peerName();
+    const title = str(m.title, 200) || appName || peer;
+    const item = { id: str(m.id, 200) || String(Date.now()), app, appName, title, subtitle: str(m.subtitle, 200), body: str(m.body, 1000), at: Math.round(Number(m.at)) || Date.now(), reply: false, actions: [] };
+    this.history = [item, ...(this.history || []).filter((x) => x.id !== item.id)].slice(0, 50);
+    const body = [[appName, peer].filter(Boolean).join(' · '), str(m.subtitle, 200), str(m.body)].filter(Boolean).join('\n');
+    const sys = require('../shared/linuxnotify.js').show({ title, body, actions: [], onClose: () => this.live.delete(sys) });
+    if (sys) { sys.tdId = item.id; this.live.add(sys); this.shown++; }
+    else if (Notification.isSupported()) {
+      const n = new Notification({ title, body });
+      n.tdId = item.id;
+      this.live.add(n);
+      const drop = () => this.live.delete(n);
+      n.on('close', drop);
+      setTimeout(drop, 60000);
+      n.show();
+      this.shown++;
+    }
+    this.onChange();
+    return item;
+  }
+
   // An answer to a phone's notification (a chat's Reply), typed here: the phone sends it with the app.
   reply(id, text) {
     const item = (this.history || []).find((h) => h.id === id);

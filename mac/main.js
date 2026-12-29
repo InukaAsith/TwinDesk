@@ -75,6 +75,7 @@ require('../shared/watchdog.js').start(app); // a main thread stuck for good (a 
   const on = codec.features(hub.loopback() ? hub.LOOPBACK_FEATURES : []);
   if (on) app.commandLine.appendSwitch('enable-features', on);
 }
+require('../shared/plugin-stream.js').register(); // what plugins stream to their pages: before ready, both modes
 // Multi-device switched on (multi.js, docs/multi-device.md): mesh/main.js runs instead of everything below.
 if (require('./multi').on()) return void require('./mesh/main.js');
 if (!app.requestSingleInstanceLock()) {
@@ -132,6 +133,7 @@ let padShare = null; // controller sharing with the other computer (shared/pad-s
 let unlocker = null; // Biometric unlock from this Mac (shared/unlock-client.js)
 let macUnlock = null; // This Mac unlocked with a phone (unlock.js): only in a build that carries its service
 let phoneHub = null; // Calls, Messages and Photos (loadHub); svc.hub is the Mac's sound capture (audiohub.js)
+let flick = null; // the animation of files over an edge (shared/flick.js)
 let fileShelf = null; // File Shelf: its windows (shared/file-shelf.js FileShelves)
 
 const state = {
@@ -278,6 +280,7 @@ function pushState() {
     state.remote = svc && svc.phoneRemote ? svc.phoneRemote.view
       : svc ? { allow: false, why: '', opened: false, using: false, pad: { on: false, supported: false, live: false, busy: '', message: '', name: '' } } : null;
     state.phoneMedia = svc && svc.nowPlaying ? svc.nowPlaying.view : null;
+    if (svc && svc.ancs) state.phoneMedia = svc.ancs.phoneMedia(state.phoneMedia);
     state.btAudio = null; // macOS can't be a phone's Bluetooth speaker
     state.ui = settings.ui;
     state.look = Look.view(settings.ui, systemPreferences); // General › Appearance
@@ -302,6 +305,7 @@ function pushState() {
     state.unlocker = unlocker ? unlocker.state() : null; // Unlock other computers (shared/unlock-client.js), on Overview
     state.macUnlock = macUnlock ? macUnlock.state() : null; // unlock.js
     if (svc) state.notifs = { ...settings.notifs, ...svc.notifs.view };
+    if (svc && svc.ancs) state.ancs = svc.ancs.view(); // iPhone notifications/calls/now-playing/battery over Bluetooth
     state.history = svc && svc.history ? svc.history.view() : null; // Keep history (shared/histkeeper.js)
     state.chats = svc && svc.chats ? svc.chats.view() : null; // Messages' WhatsApp, Instagram… conversations
     if (svc) {
@@ -657,7 +661,7 @@ function phoneAdb(b) {
 // File Shelf (shared/file-shelf.js): the last files received, opened from the menu bar or Files › Recent.
 // view 'recent' (the menu bar, Files › Recent) or 'shelf'; at: under the pointer (a shaken file drag).
 function showFileShelf(o = {}) {
-  if (!svc || modulesAtStart.includes('files')) return;
+  if (!svc || modulesAtStart.includes('files') || modulesAtStart.includes('fileshelf')) return;
   fileShelf ||= new (require('../shared/file-shelf.js').FileShelves)({ drop: svc.drop, t,
     devices: () => (state.client ? [{ id: 'peer', name: state.client.name, os: state.client.os, portal: svc.kvm.canPortalDrag() }] : []),
     send: (paths) => svc.fileSend.send(paths),
@@ -670,7 +674,7 @@ let shelfWatcher = null;
 function applyShelfWatch() {
   if (!svc || (!shelfWatcher && settings.files.shelf !== true)) return;
   shelfWatcher ||= require('../shared/shelf-watch.js').shelfWatch({ helper: () => svc && svc.helper,
-    on: () => settings.files.shelf === true && !modulesAtStart.includes('files'), open: (at) => showFileShelf({ view: 'shelf', at }) });
+    on: () => settings.files.shelf === true && !modulesAtStart.includes('files') && !modulesAtStart.includes('fileshelf'), open: (at) => showFileShelf({ view: 'shelf', at }) });
   shelfWatcher.apply();
 }
 
@@ -922,9 +926,16 @@ app.whenReady().then(() => {
   require('../shared/drive-wake.js').driveWake((t, fn) => peer.on(`t:${t}`, (m) => fn(m)), () => svc.drive, svc.loadDrive); // a computer's shared folder offered here
   // Drop (shared/drop.js): one conversation with every TwinDesk device, through this app's links.
   if (!modulesAtStart.includes('drop')) drop = require('../shared/drop-host.js').start({ selfId: id.macId, name: () => id.macName, os: P.OS.MAC, settings: () => settings, save: () => store.saveSettings(settings), push: pushState, link: { on: (ev, fn) => (ev === 'welcome' ? peer.on('client', fn) : ev === 'closed' ? peer.on('closed', fn) : peer.on('t:' + ev, fn)), send: (m) => peer.sendToClient(m), get current() { return peer.current; } } }, () => win);
+  // Flick (shared/flick.js, docs/flick.md): the animation where files leave or come in over an edge. It only listens until then.
+  if (modulesAtStart.includes('edgeflick')) require('../shared/flick-land.js').turnOff(); // General › Modules
+  else {
+    flick = new (require('../shared/flick.js').Flick)({ dragging: () => svc.drop.dragIn.dragging, settings: () => settings, link: { on: (ev, fn) => peer.on('t:' + ev, fn), send: (m) => peer.sendToClient(m), get current() { return peer.current; } }, language: () => i18n.locale });
+    svc.kvm.onFlick = (e) => flick.cross(e);
+    svc.kvm.onStrip = (m) => flick.strip(m, (side, at) => svc.kvm.flickTo(side, at), (paths) => require('../shared/flick-land.js').sendFlick(svc.fileSend, paths));
+  }
   // Plugins (shared/plugins-app.js, docs/plugins.md): the Plugins window, and the store's plugins that are on.
   plugins = require('../shared/plugins-app.js').start({ system: 'mac', modules: () => Mods.view(settings.modules, modulesAtStart), language: () => i18n.locale, id: () => id.macId, name: () => id.macName, updates: () => settings.updates.auto !== false, link: { on: (ev, fn) => (ev === 'welcome' ? peer.on('client', fn) : ev === 'closed' ? peer.on('closed', fn) : peer.on('t:' + ev, fn)), send: (m) => peer.sendToClient(m), get current() { return peer.current; } },
-    deps: () => ({ settings, t, goTab, state: () => state, discovery, actions, notifs: svc.notifs, devctl: svc.devctl, kvm: svc.kvm, helper: svc.helper, phone: svc.phone, views: svc.phoneViews, drop: svc.drop, files: svc.fileSend, api: svc.localApi && svc.localApi.actions, hub: loadHub, shelf: showFileShelf }) }, () => win);
+    deps: () => ({ flick, settings, t, goTab, state: () => state, discovery, actions, notifs: svc.notifs, devctl: svc.devctl, kvm: svc.kvm, helper: svc.helper, phone: svc.phone, views: svc.phoneViews, drop: svc.drop, files: svc.fileSend, api: svc.localApi && svc.localApi.actions, hub: loadHub, shelf: showFileShelf }) }, () => win);
   // Controller sharing (Camera & Controller › Controller, shared/pad-share.js): a controller here plays on the other
   // computer. A Mac has no virtual controller driver: it only sends.
   {
@@ -1017,6 +1028,11 @@ app.whenReady().then(() => {
   svc.phone.bridge.on('save', () => store.saveSettings(settings));
   // A phone on a USB cable: pairing, the session, screen and sound through it (no Wi-Fi needed).
   svc.wired = new Wired({ adb: svc.phone.bridge.adb, raw: server, peer, getId: () => id.macId, getName: () => id.macName });
+  // Touch ID unlocks the phone (shared/phonekey.js): off until turned on.
+  svc.phone.bridge.finger = new (require('../shared/phonekey.js').PhoneKey)({
+    server: peer, signer: require('../shared/unlock-client.js').macSigner(svc.helper), settings: () => settings, save: () => store.saveSettings(settings), selfId: id.macId,
+    push: () => svc.phone.bridge.emit('change'),
+  });
   // An iPhone's or iPad's session through its USB cable (iosnet.js: usbmuxd to the app's port): this
   // server, the WebRTC relay (wired.js) and the files engine, nothing else.
   {
@@ -1385,7 +1401,7 @@ app.whenReady().then(() => {
     link,
     ...svc,
     hub: loadHub,
-    showFileShelf,
+    showFileShelf, flick: () => flick,
     login,
     refreshPermissions,
     updates,
@@ -1442,22 +1458,22 @@ app.whenReady().then(() => {
       liveNote[tag].show();
     } catch { liveNote[tag] = null; }
   };
-  const liveDone = (tag, title, body) => {
+  const liveDone = (tag, title, body, always = false) => { // always: a flick, in before anything of it showed
     const n = liveNote[tag];
-    if (!n) return;
+    if (!n) { if (always && Notification.isSupported()) try { new Notification({ title, body, silent: true }).show(); } catch {} return; }
     liveNote[tag] = null;
     try { n.close(); new Notification({ title, body, silent: true }).show(); } catch {}
   };
   svc.fileSend.on('batchDone', (b) => {
     const label = b.items > 1 ? t('{count} items', { count: b.items }) : b.name;
-    liveDone('send', b.ok ? t('Sent {file}', { file: label }) : t('Not everything arrived'), t(b.ok ? 'On {name}' : 'On {name}: some files didn’t make it', { name: peerLabel() }));
+    liveDone('send', b.ok ? t('Sent {file}', { file: label }) : t('Not everything arrived'), t(b.ok ? 'On {name}' : 'On {name}: some files didn’t make it', { name: peerLabel() }), b.flick);
   });
   peer.on('closed', () => {
     liveDone('recv', t('Files stopped'), t('{name} disconnected', { name: peerLabel() }));
     liveDone('send', t('Files stopped'), t('{name} disconnected', { name: peerLabel() }));
   });
   svc.drop.on('batch', (b) => {
-    liveDone('recv', b.files ? t(b.files === 1 ? 'Received {count} file' : 'Received {count} files', { count: b.files }) : t('Nothing arrived'), b.files ? t('From {name}', { name: peerLabel() }) : '');
+    liveDone('recv', b.files ? t(b.files === 1 ? 'Received {count} file' : 'Received {count} files', { count: b.files }) : t('Nothing arrived'), b.files ? t('From {name}', { name: peerLabel() }) : '', b.flick);
     if (b.kind === 'send' && svc.phonePhoto && svc.phonePhoto.arrived(b.placed)) return; // photo: copied; scan: the PDF stays in received files
     if (svc.rz && svc.rz.received(b)) return; // a document taken here: it opens
     if (b.kind === 'send') hud.show('driven', { key: b.files === 1 ? 'Received {count} file from {name}' : 'Received {count} files from {name}', vars: { count: b.files, name: peer.current ? peer.current.name : { key: 'the other computer' } } });
@@ -1477,7 +1493,7 @@ app.whenReady().then(() => {
     const pct = (n, of) => Math.min(99, Math.floor((100 * n) / Math.max(1, of)));
     // The popup and the notification: batches that have taken more than a moment.
     const now = Date.now();
-    const rb = dv.inBatches.find((b) => now - b.at >= 400);
+    const rb = dv.inBatches.find((b) => b.flick || now - b.at >= 400);
     if (rb) {
       const key = rb.kind === 'paste'
         ? rb.count === 1 ? 'Pasting {count} file from {name}' : 'Pasting {count} files from {name}'
@@ -1486,7 +1502,7 @@ app.whenReady().then(() => {
       hud.show('driven', { key: `${key} · {percent} %`, vars });
       liveShow('recv', t(key, vars), t('From {name}', { name: peerLabel() }));
     }
-    const sb = sv.outBatches.find((b) => now - b.at >= 400 && b.bytes > 5 * 1024 * 1024);
+    const sb = sv.outBatches.find((b) => b.flick || (now - b.at >= 400 && b.bytes > 5 * 1024 * 1024));
     if (sb && !rb) {
       const file = sb.items > 1 ? { key: '{count} items', vars: { count: sb.items } } : sb.name;
       hud.show('away', { key: 'Sending {file} to {name} · {percent} %', vars: { file, name: peerLabel(), percent: pct(sb.sent, sb.bytes) } });
@@ -1743,6 +1759,7 @@ function loadHub() {
   require('../shared/asked-send.js').wireAsked(hub, svc.drop); // Photos/Files › Save comes back as one Send (#239)
   hub.on('change', pushState);
   hub.on('data', (m) => win && !win.isDestroyed() && win.webContents.send('hub', m));
+  hub.on('drag', (d) => win && !win.isDestroyed() && win.webContents.startDrag(d)); // out of Photos or Phone Files (shared/phoneout.js)
   const popup = () => {
     if (!callwin && (!hub.call || hub.quietCall)) return; // quietCall: the phone's Do Not Disturb, followed here
     callwin = callwin || require('../shared/callwin.js');
@@ -1769,7 +1786,7 @@ function setupWeb() {
   const apple = (c) => !!c && ['ios', 'ipados', 'mac'].includes(c.os);
   web = startWeb({
     dir: app.getPath('userData'), root: path.join(__dirname, '..'), t,
-    settings: () => settings, save: () => store.saveSettings(settings), pushState,
+    settings: () => settings, save: () => store.saveSettings(settings), pushState, flick: () => flick,
     self: () => ({ id: id.macId, name: id.macName, os: 'mac', version: app.getVersion() }),
     receivedDir: () => settings.files.folder || app.getPath('downloads'),
     say: (title, body, onClick) => {
@@ -1819,6 +1836,11 @@ function setupWeb() {
       swapKeys: () => !apple(bus.current) && settings.keys.swapCtrlCmd !== false, // an iPhone's keyboard has ⌘ already
     }),
     deck: svc.deck ? (bus) => svc.deck.web(bus) : null, // the Deck module off: TwinDesk Web shows none
+    // This Mac's apps on a web device's Apps page (shared/web/appsbus.js): sent as to another computer.
+    apps: (bus, allows) => {
+      bus.keySwap = () => { const d = bus.dev && web.hub.devices.find((x) => x.id === bus.dev); return !apple(d) && settings.keys.swapCtrlCmd !== false; };
+      return new (require('./appsend.js').AppSend)({ server: bus, helper: svc.helper, displays: svc.displays, getSettings: () => settings, allows });
+    },
     remote: (bus, getSettings) => new PhoneRemote({ server: bus, helper: svc.helper, getSettings, atHome: () => svc.kvm.mode === 'home', onChange: pushState,
       padNote: 'Real gamepad isn’t on the Mac: the gamepad’s buttons work as keys' }),
     notifs: svc.notifs,

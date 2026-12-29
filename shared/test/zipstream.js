@@ -39,7 +39,7 @@ assert z.read('Holiday photos/café ü.txt')==b'unicode name'
 assert len(z.read('Holiday photos/sub/big.bin'))==3*1024*1024+7
 assert 'Holiday photos/sub/empty/' in names
 assert not any(n.endswith('/link') for n in names)`;
-  const names = execFileSync('python3', ['-c', py, out]).toString();
+  const names = execFileSync(process.platform === 'win32' ? 'python' : 'python3', ['-c', py, out]).toString();
   assert.ok(names.includes('Holiday photos/zero'));
   try { execFileSync('unzip', ['-tq', out], { stdio: 'pipe' }); } catch (e) { if (e.code !== 'ENOENT') throw new Error('unzip -t: ' + e.stdout); }
 

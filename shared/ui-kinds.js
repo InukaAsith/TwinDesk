@@ -59,6 +59,25 @@
   const bare = (def, s) => !def.web && !ALWAYS.includes(UI.baseOf(def)) && !previewing(s) && !UI.anyConnected(s)
     && (!awayOf(s) || AWAY_HIDE.includes(UI.baseOf(def)))
     || (UI.baseOf(def) === 'explore' && !!awayOf(s)); // a device kept at the top: Explore is for before any
+  // Only the iPhone's Bluetooth is used (ANCS): nothing connected, or another device is and the iPhone's tile was
+  // picked (UI.ancsView). Its Home, Calls, Messages and Notifications then, and this computer's own pages.
+  UI.ancsView = false;
+  UI.ancsMode = (s) => !!(UI.api && UI.api.ancsDo && s && s.ancs && s.ancs.running) && !UI.webDev && !UI.preview
+    && (UI.anyConnected(s) ? UI.ancsView && !(UI.isIphone && UI.isIphone(s)) : true);
+  // Notifications' switches are the iPhone's: in ANCS mode, and while its Bluetooth is only out of reach.
+  UI.ancsNotifs = (s) => UI.ancsMode(s) || !!(UI.api && UI.api.ancsDo && s && s.ancs && s.ancs.mode !== 'app' && s.ancs.dev) && !UI.webDev && !UI.preview && !UI.anyConnected(s);
+  const ANCS_KEEP = ['notifications', 'connection', 'multi', 'web', 'iossign', 'general', 'about', 'debug', 'meshmgr', 'fullkvm'];
+  const ancsRule = (def, rule) => (s) => {
+    const on = UI.ancsMode(s);
+    if (def.ancsHome) return !on;
+    if (!on) return !!(rule && rule(s));
+    if (def.ancs) return false;
+    const base = UI.baseOf(def);
+    if (['home', 'overview'].includes(base)) return true;
+    if (ANCS_KEEP.includes(base)) return base === 'notifications' ? !!(def.for && !def.for.includes('ios')) : !!(rule && rule(s));
+    const a = !UI.anyConnected(s) && UI.focus && UI.focus.away(s);
+    return a && a.kind === 'ios' ? !!(rule && rule(s)) : true; // paired with the app too: its pages stay
+  };
   const TV_PAGES = ['home', 'explore', 'connection', 'phone', 'share', 'pc-mac', 'audio', 'files', 'cursor', 'keyboard', 'general', 'about', 'multi', 'debug', 'fullkvm'];
   UI.TV_PAGES = TV_PAGES;
   UI.baseOf = (def) => (def ? def.variantOf || def.id : '');
@@ -80,11 +99,15 @@
     const mine = def.hidden;
     // In Explore's preview a device page shows as it would with the device (its own rule waits for one).
     const own = mine && ((s) => (previewing(s) && !ALWAYS.includes(UI.baseOf(def)) ? false : mine(s)));
-    if (Array.isArray(def.for)) {
+    if (def.ancs) { // an iPhone's calls and messages: they come over Bluetooth, with no session too (shared/ancsmanager.js)
+      const mode = (s) => !UI.anyConnected(s) && !!(s.ancs && s.ancs.running);
+      def.hidden = (s) => !mode(s) && (!def.for.includes(UI.deviceKind(s)) || bare(def, s));
+    } else if (Array.isArray(def.for)) {
       def.hidden = (s) => !def.for.includes(UI.deviceKind(s)) || bare(def, s) || !!(own && own(s));
     } else if (!def.web && !def.plugin) { // a plugin's page (shared/ui-plugins.js) is there whatever is connected
       def.hidden = (s) => (UI.deviceKind(s) === 'tv' && !TV_PAGES.includes(def.id)) || bare(def, s) || !!(own && own(s));
     }
+    if (!def.web && !def.plugin) def.hidden = ancsRule(def, def.hidden);
     return register.call(UI, def);
   };
 
@@ -95,6 +118,7 @@
     const base = UI.baseOf(def);
     const shown = (d) => !(d.hidden && d.hidden(s));
     if (shown(def)) return id;
+    if (UI.ancsMode(s) && ['home', 'overview'].includes(base)) return 'ancs-home';
     const sibling = UI.tabs.find((d) => d !== def && UI.baseOf(d) === base && shown(d));
     return sibling ? sibling.id : id;
   };

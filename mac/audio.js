@@ -25,7 +25,7 @@ class Audio extends EventEmitter {
     this.routes = new Routes({
       send: (m) => this.server.current && this.server.sendToClient(m), toWin: (m) => this._toWin('route', m), cfg: () => this.cfg,
       peerId: () => (this.server.current && this.server.current.deviceId) || '', save: saveSettings,
-      onChange: () => this.emit('change'), receiving: () => !!(this.receiving && this.receiving.status === 'live'),
+      onChange: () => this.emit('change'), onShared: () => this.evaluate(), receiving: () => !!(this.receiving && this.receiving.status === 'live'),
     });
     this.saidSync = null; // Keep speakers in sync, as last said to it while sending
     this.win = null;
@@ -130,7 +130,7 @@ class Audio extends EventEmitter {
   // m2w: start or stop sending to match the switches.
   async evaluate() {
     const screenCarries = this.stream.audio.on;
-    const want = !!(this._on('send') && this.peerAccepts && this.server.current && !screenCarries);
+    const want = !!(this._on('send') && this.peerAccepts && this.server.current && !screenCarries && !this.routes.duplicateSend()); // the same headset there and here has it already (#764)
     if (want && !this.sending) {
       const session = ++this.sendSession;
       this.sending = { session, status: 'starting' };

@@ -15,6 +15,7 @@ class El {
     this.children.splice(this.children.indexOf(ref), 0, n);
   }
   get nextSibling() { return this.parent ? this.parent.children[this.parent.children.indexOf(this) + 1] || null : null; }
+  get parentNode() { return this.parent; }
   get firstChild() { return this.children[0]; }
   setAttribute(k, v) { this.attrs[k] = v; }
   get classList() { const e = this; return { add: (c) => { e.className += ` ${c}`; }, toggle: (c, on) => { e.className = e.className.split(' ').filter((x) => x !== c).concat(on ? [c] : []).join(' '); } }; }
@@ -43,7 +44,24 @@ global.UI = {
   switch: (onChange) => { const e = el('input'); return { el: e, on: onChange, set: (v) => { e.checked = !!v; } }; },
   select: (options, onChange) => { const e = el('select'); e.change = (v) => { e.value = v; onChange(v); }; return { el: e, on: onChange, options: (o) => { e.opts = o; }, set: (v) => { e.value = v; } }; },
   segmented: (options, onChange) => { const e = el('div'); return { el: e, on: onChange, set: (v) => { e.value = v; } }; },
+  pictures: (options, onChange) => { const e = el('div'); return { el: e, on: onChange, set: (v) => { e.value = v; }, disable: () => {} }; },
+  // The page's sub-tab bar: each group's cards go in their own pane box (where the install cards now live).
+  tabbed: (page, groups) => {
+    const wrap = el('div', { class: 'tabbed' });
+    wrap.panes = {};
+    for (const g of groups) {
+      const box = el('div', { class: `tab-pane ${g.id}` });
+      for (const c of g.cards.filter(Boolean)) box.append(c);
+      wrap.append(box);
+      wrap.panes[g.id] = box;
+    }
+    wrap.spy = () => {}; wrap.show = () => {}; wrap.update = () => {};
+    return wrap;
+  },
 };
+// Connect and ANCS settings: shared/ui-iphone.js, checked in the real window (kinds-window.js).
+const part = () => ({ cards: [el('div')], update() {} });
+UI.iphone = { tab: part, settings: part };
 require('../ui-ios-sign.js');
 
 const tab = tabs[0];
@@ -75,7 +93,9 @@ const states = [
 for (const s of states) update(s);
 
 const card = (title) => find(body, (n) => n.tag === 'section' && n.titleSpan && n.titleSpan.textContent === title)[0];
-const order = () => body.children.map((c) => (c.titleSpan ? c.titleSpan.textContent : c.className));
+// The install cards live in the Install-on-iPhone sub-tab's pane, not directly under body.
+const pane = () => body.children[0].panes.install;
+const order = () => pane().children.map((c) => (c.titleSpan ? c.titleSpan.textContent : c.className));
 // TwinDesk not on the device: Install right under the devices; there: Reinstall after the options
 update({ iosSign: base });
 assert.ok(order().indexOf('Devices') < order().indexOf('Install TwinDesk'), order().join());
@@ -86,7 +106,7 @@ assert.ok(order().indexOf('Reinstall') > order().indexOf('Apple developer accoun
 const warnEl = find(body, (n) => n.className === 'ios-warn')[0];
 const heroEl = find(body, (n) => n.className === 'ios-hero')[0];
 const webEl = find(body, (n) => n.className === 'ios-alt')[0];
-assert.deepStrictEqual([heroEl, warnEl, webEl].map((n) => body.children.indexOf(n)), [2, 3, 4]);
+assert.deepStrictEqual([heroEl, warnEl, webEl].map((n) => pane().children.indexOf(n)), [2, 3, 4]);
 assert.ok(warnEl.hidden && heroEl.hidden && webEl.hidden);
 update({ iosSign: { ...base, on: false } });
 assert.ok(!warnEl.hidden && !heroEl.hidden && !webEl.hidden);
