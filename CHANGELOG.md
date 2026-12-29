@@ -45,6 +45,7 @@ Everyone who sent code, reported a problem or tested is thanked under their vers
 - **iPhone:** Disconnect lasts until someone connects again (#909 by [@icariantk](https://github.com/icariantk)).
 - **Notifications turned on** show the other devices' here too.
 - **Icons:** Android, iPhone and Android TV have icons of their own on Home, Plugins is a puzzle piece, and the pages' colours match everywhere.
+- **Home is shorter:** its cards are as tall as what's in them, and Pair a phone has its code beside the words, with a way to Connection.
 - **Text boxes and the Pro, Mesh and Portable badges** have the new look, and no text lies under a button in a narrow window.
 - **Android tablets:** the logo is level with the page's title.
 - **Android:** a slow update download is no longer cut off after 20 seconds (#908 by [@bercedev](https://github.com/bercedev)).
