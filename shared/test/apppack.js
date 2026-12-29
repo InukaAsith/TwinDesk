@@ -11,7 +11,7 @@ const os = require('os');
 const path = require('path');
 const { make } = require('../../tools/make-apppack.js');
 
-const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'td-pack-'));
+const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'td-pack-'))); // a Mac's own is behind a link
 const root = path.join(tmp, 'app'), cache = path.join(tmp, 'settings');
 const put = (f, s) => { fs.mkdirSync(path.dirname(path.join(root, f)), { recursive: true }); fs.writeFileSync(path.join(root, f), s); };
 fs.mkdirSync(cache, { recursive: true });

@@ -20,7 +20,9 @@ function close() {
 
 function tune(sdp, mbps) {
   const max = Math.round(mbps * 1000);
-  const extra = `x-google-start-bitrate=${Math.round(max * 0.6)};x-google-min-bitrate=${Math.round(max * 0.15)};x-google-max-bitrate=${max}`;
+  // The most is for WebRTC's estimate of the link, not the picture (maxBitrate, below): with room above it a
+  // large picture (another page, a window opening) leaves at the link's speed, not the video's, in half the time.
+  const extra = `x-google-start-bitrate=${Math.round(max * 0.6)};x-google-min-bitrate=${Math.round(max * 0.15)};x-google-max-bitrate=${max * 4}`;
   const video = new Set();
   let inVideo = false;
   const lines = sdp.split('\r\n');
