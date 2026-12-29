@@ -120,7 +120,7 @@ class Discovery extends EventEmitter {
     if (String(address).startsWith('ble:')) {
       for (const x of this.extras) {
         const d = x.invite && x.list().find((e) => e.address === address);
-        if (d) return x.invite(d.id);
+        if (d) return x.invite(d.id, !auto);
       }
       return;
     }
