@@ -610,7 +610,6 @@ private fun computerCards(core: Core, v: Int, host: Host, tabs: List<HomeTab>, w
             else MacCard { HeroBody(core, v, core.store.deviceName, host, core.link, accent) }
         },
         DeckCard("computer", name, dev, present = core.dev.computer != null) { ComputerCard(core, name) },
-        DeckCard("unlock", tr("Biometric unlock"), dev) { UnlockCard(core, name) },
         DeckCard("mesh", tr("Computers"), dev) { MeshCard(core, v) },
         DeckCard("tiles", tr("Shortcuts"), dev, fits = false) { TilesCard(core) },
     )
