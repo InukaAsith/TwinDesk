@@ -97,6 +97,7 @@ const AUMID = Store.STORE ? Store.AUMID : app.isPackaged ? 'org.macshare.windows
 
 // ../main.js has set the command-line switches (WebRTC) and the user data folder before handing over.
 if (!app.requestSingleInstanceLock()) {
+  require('../../shared/applog.js').handover(); // the "started" line above was this start's
   app.quit();
 } else {
   Menu.setApplicationMenu(null); // its accelerators would steal keys meant for the Mac
