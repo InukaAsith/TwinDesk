@@ -46,10 +46,10 @@ class CameraActivity : Activity() {
             setPadding((20 * d).toInt(), (8 * d).toInt(), (20 * d).toInt(), (8 * d).toInt())
             setOnClickListener { click(); if (hideAfter) bar.visibility = View.GONE }
         }.also { bar.addView(it, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { setMargins((6 * d).toInt(), 0, (6 * d).toInt(), 0) }) }
-        btn("Rotate", hideAfter = false) { tv.camera.rotate() }
-        btn("Mirror", hideAfter = false) { tv.camera.mirror() }
-        btn("Retry") { tv.camera.retry() }
-        btn("Close") { finish() }
+        btn(tr("Rotate"), hideAfter = false) { tv.camera.rotate() }
+        btn(tr("Mirror"), hideAfter = false) { tv.camera.mirror() }
+        btn(tr("Retry")) { tv.camera.retry() }
+        btn(tr("Close")) { finish() }
         val root = FrameLayout(this).apply { setBackgroundColor(Color.BLACK) }
         root.addView(h.view, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
         root.addView(bar, FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply { bottomMargin = (24 * d).toInt() })
