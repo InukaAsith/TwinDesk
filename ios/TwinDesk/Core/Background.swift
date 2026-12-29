@@ -44,6 +44,9 @@ final class Background: NSObject, CLLocationManagerDelegate {
     // The computer's music on the Lock Screen (PcMedia): our sound doesn't mix with others then,
     // which is what makes iOS show our Now Playing.
     private(set) var nowPlaying = false
+    // The library plays here (LibraryPlayer): the sound's session is its own, and it keeps the app running by itself.
+    private var library: Bool { Core.shared.library.phone.on }
+    private var ours: Bool { recording || library }
     var authorization: CLAuthorizationStatus { lm.authorizationStatus }
 
     override init() {
@@ -66,7 +69,7 @@ final class Background: NSObject, CLLocationManagerDelegate {
         let want = enabled && !store.hosts().isEmpty
         let sharing = Core.shared.mirror.sharing // the screen shared: the app relays it, so it stays up meanwhile
         if want && useLocation { startLocation() } else { stopLocation() }
-        if want && (useAudio || nowPlaying || sharing) { startAudio() } else { stopAudio() }
+        if want && !library && (useAudio || nowPlaying || sharing) { startAudio() } else { stopAudio() }
         Core.shared.changed()
     }
 
@@ -91,7 +94,10 @@ final class Background: NSObject, CLLocationManagerDelegate {
         }
         apply()
         Core.shared.backgrounded() // General › Background › Off screen: Bluetooth (the default)
-        DispatchQueue.main.asyncAfter(deadline: .now() + 20) { self.endTask() }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 20) {
+            if UIApplication.shared.applicationState == .background { Core.shared.backgrounded() } // what kept it on the network for a moment is over (the library's downloads)
+            self.endTask()
+        }
     }
 
     private func endTask() {
@@ -151,7 +157,7 @@ final class Background: NSObject, CLLocationManagerDelegate {
         do {
             let s = AVAudioSession.sharedInstance()
             if !recording { // the microphone's play-and-record session takes our silence as it is
-                try s.setCategory(.playback, mode: .default, options: nowPlaying ? [] : [.mixWithOthers])
+                try s.setCategory(.playback, mode: .default, options: nowPlaying || Core.shared.library.phone.holds ? [] : [.mixWithOthers])
                 held = true
                 try s.setActive(true)
             }
@@ -178,7 +184,7 @@ final class Background: NSObject, CLLocationManagerDelegate {
         engine?.stop()
         player = nil
         engine = nil
-        if !recording && held {
+        if !ours && held && !Core.shared.library.phone.holds {
             held = false
             try? AVAudioSession.sharedInstance().setActive(false, options: [.notifyOthersOnDeactivation])
         }

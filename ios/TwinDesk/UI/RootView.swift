@@ -7,7 +7,7 @@ import SwiftUI
 import UniformTypeIdentifiers
 
 enum Page: String, CaseIterable, Identifiable, Hashable {
-    case overview, connection, flick, receive, share, remote, apps, deck, plugins, clipboard, notifications, files, drop, activity, photos, phone, messages, audio, camera, media, airplay, shortcuts, signing, unlock, general, about
+    case overview, connection, flick, receive, share, remote, apps, deck, plugins, clipboard, notifications, files, drop, activity, photos, phone, messages, audio, camera, media, library, airplay, shortcuts, signing, unlock, general, about
     var id: String { rawValue }
 
     var title: String {
@@ -32,6 +32,7 @@ enum Page: String, CaseIterable, Identifiable, Hashable {
         case .audio: return tr("Audio")
         case .camera: return tr("Camera")
         case .media: return tr("Media")
+        case .library: return tr("Library")
         case .airplay: return tr("AirPlay & SMB")
         case .shortcuts: return tr("Shortcuts")
         case .signing: return tr("App refresh")
@@ -63,6 +64,7 @@ enum Page: String, CaseIterable, Identifiable, Hashable {
         case .audio: return "speaker.wave.2.fill"
         case .camera: return "video.fill"
         case .media: return "play.fill"
+        case .library: return "music.note.list"
         case .airplay: return "airplayvideo"
         case .shortcuts: return "square.stack.3d.up.fill"
         case .signing: return "signature"
@@ -88,6 +90,7 @@ enum Page: String, CaseIterable, Identifiable, Hashable {
         case .audio: return Color(red: 1, green: 0.3, blue: 0.42)
         case .camera: return Color(red: 0.69, green: 0.32, blue: 0.87)
         case .media: return Color(red: 0.98, green: 0.24, blue: 0.5)
+        case .library: return Color(red: 0.9, green: 0.45, blue: 0.1)
         case .airplay: return Color(red: 1, green: 0.8, blue: 0.0)
         case .drop: return Color(red: 1, green: 0.62, blue: 0.04)
         case .activity: return Color(red: 0.75, green: 0.35, blue: 0.95)
@@ -105,7 +108,7 @@ enum Page: String, CaseIterable, Identifiable, Hashable {
         [.overview, .connection, .flick],
         [.receive, .share, .remote, .apps, .deck, .plugins],
         [.clipboard, .notifications, .files, .drop, .activity, .photos, .phone, .messages],
-        [.audio, .camera, .media],
+        [.audio, .camera, .media, .library],
         [.airplay, .shortcuts, .signing, .unlock],
         [.general, .about],
     ]
@@ -665,6 +668,7 @@ struct PageView: View {
         case .audio: AudioView()
         case .camera: CameraView()
         case .media: MediaView()
+        case .library: LibraryView()
         case .airplay: AirPlayView()
         case .shortcuts: ShortcutsView()
         case .signing: SignerView()

@@ -70,18 +70,34 @@ final class PcMedia: Feature {
     // ---- Now Playing ----
 
     private var commandsSet = false
-    private func commands() {
+    func commands() {
         guard !commandsSet else { return }
         commandsSet = true
         let c = MPRemoteCommandCenter.shared()
-        c.playCommand.addTarget { [weak self] _ in self?.ctl("play"); return .success }
-        c.pauseCommand.addTarget { [weak self] _ in self?.ctl("pause"); return .success }
-        c.togglePlayPauseCommand.addTarget { [weak self] _ in self?.ctl("toggle"); return .success }
-        c.nextTrackCommand.addTarget { [weak self] _ in self?.ctl("next"); return .success }
-        c.previousTrackCommand.addTarget { [weak self] _ in self?.ctl("prev"); return .success }
+        c.playCommand.addTarget { [weak self] _ in self?.press("play"); return .success }
+        c.pauseCommand.addTarget { [weak self] _ in self?.press("pause"); return .success }
+        c.togglePlayPauseCommand.addTarget { [weak self] _ in self?.press("toggle"); return .success }
+        c.nextTrackCommand.addTarget { [weak self] _ in self?.press("next"); return .success }
+        c.previousTrackCommand.addTarget { [weak self] _ in self?.press("prev"); return .success }
+        c.changePlaybackPositionCommand.isEnabled = false
+        c.changePlaybackPositionCommand.addTarget { [weak self] e in
+            guard let p = self?.core.library.phone, p.holds, let to = (e as? MPChangePlaybackPositionCommandEvent)?.positionTime else { return .commandFailed }
+            DispatchQueue.main.async { p.run(["do": "seek", "to": to]) }
+            return .success
+        }
+    }
+    // The Lock Screen's buttons: this iPhone's own library player's while it plays (LibraryPlayer), else the computer's.
+    private func press(_ a: String) {
+        DispatchQueue.main.async {
+            let p = self.core.library.phone
+            if p.holds { p.run(["do": a == "play" ? "resume" : a]) } else { self.ctl(a) }
+        }
     }
 
-    private func show() {
+    func show() {
+        if let n = now, n.playing { core.library.phone.yield() } // paused here, and the computer plays: its turn
+        if core.library.phone.holds { Background.shared.setNowPlaying(false); return core.library.phone.show() }
+        MPRemoteCommandCenter.shared().changePlaybackPositionCommand.isEnabled = false
         let center = MPNowPlayingInfoCenter.default()
         guard lockScreen, let n = now, core.connected else {
             center.nowPlayingInfo = nil
