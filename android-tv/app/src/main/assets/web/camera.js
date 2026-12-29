@@ -65,6 +65,22 @@
     try {
       await me.setRemoteDescription({ type: 'offer', sdp });
       if (pc !== me) return;
+      if (typeof RTCRtpReceiver !== 'undefined' && RTCRtpReceiver.getCapabilities) {
+        const caps = RTCRtpReceiver.getCapabilities('video');
+        if (caps && Array.isArray(caps.codecs)) {
+          const h264 = caps.codecs.filter((c) => c.mimeType && c.mimeType.toLowerCase() === 'video/h264');
+          const rest = caps.codecs.filter((c) => !c.mimeType || c.mimeType.toLowerCase() !== 'video/h264');
+          if (h264.length) {
+            const trs = me.getTransceivers ? me.getTransceivers() : [];
+            for (let i = 0; i < trs.length; i++) {
+              const tr = trs[i];
+              if (tr.receiver && tr.receiver.track && tr.receiver.track.kind === 'video' && typeof tr.setCodecPreferences === 'function') {
+                try { tr.setCodecPreferences(h264.concat(rest)); } catch (_) {}
+              }
+            }
+          }
+        }
+      }
       const answer = await me.createAnswer();
       if (pc !== me) return;
       await me.setLocalDescription(answer);
