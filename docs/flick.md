@@ -49,8 +49,9 @@ screen, which never leaves that page: on a computer the display's, on a phone Tw
 No animation can stay: each has a time it must be over by, on the computers and the phones, whatever the other side says or doesn't.
 
 It needs a screen that lets an app draw over it. On Wayland that's a compositor with layer-shell (Hyprland, KDE Plasma, niri,
-sway; not GNOME) and the `gtk-layer-shell` package: `linux-helper/flick` draws there (`linux/flick-layer.js`), the light and the files
-without the bend, since that takes a still of the screen. It's on the screen in use, a plugin's scene plays as *Bend and glow*, and a drag
+sway; not GNOME) and the `gtk-layer-shell` package: `linux-helper/flick` draws there (`linux/flick-layer.js`). The screen bends too where
+the compositor gives a still of it without asking (`wlr-screencopy`: Hyprland, niri, sway); on KDE Plasma it's the light and the files.
+The still never leaves the helper and goes with the animation. It's on the screen in use, a plugin's scene plays as *Bend and glow*, and a drag
 that comes in with the pointer lands as a flick does. Without them the files go all the same, with nothing drawn.
 
 ## What it costs

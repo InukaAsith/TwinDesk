@@ -39,9 +39,9 @@ ${CC:-gcc} -O2 -Wall -Wextra -std=gnu11 vcam/vcam.c -o bin/twindesk-vcam
 # Remote › Real gamepad's writer (linux/gamepad.js): a uinput gamepad.
 ${CC:-gcc} -O2 -Wall -Wextra -std=gnu11 pad/pad.c -o bin/twindesk-pad
 # Flick's animation on Wayland (linux/flick-layer.js). gtk-layer-shell is looked for when it runs, not here.
-if pkg-config --exists gtk+-3.0 2>/dev/null; then
+if pkg-config --exists gtk+-wayland-3.0 wayland-client 2>/dev/null; then
   # shellcheck disable=SC2046
-  ${CC:-gcc} -O2 -Wall -Wextra -std=gnu11 flick/flick.c src/json.c -o bin/twindesk-flick $(pkg-config --cflags --libs gtk+-3.0) -lm -ldl
+  ${CC:-gcc} -O2 -Wall -Wextra -std=gnu11 flick/flick.c src/json.c -o bin/twindesk-flick $(pkg-config --cflags --libs gtk+-wayland-3.0 wayland-client) -lm -ldl
   echo "built bin/twindesk-flick"
 else
   echo "gtk+-3.0 not found: no Flick animation on Wayland (install libgtk-3-dev)" >&2
