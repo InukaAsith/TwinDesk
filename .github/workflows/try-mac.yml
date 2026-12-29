@@ -58,3 +58,6 @@ jobs:
             [ $m = multi ] && echo '{"on":true}' > "$D/multi.json"
             for i in 1 2 3; do perl -e 'alarm 60; exec @ARGV' $E -r $PWD/tools/try/app.js $ST > /tmp/app.txt 2>&1 || true; grep -a RESULT /tmp/app.txt | sed "s/^/$m $i /" || { echo "RESULT $m $i: nothing said"; tail -20 /tmp/app.txt; }; done
           done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: mac-shots, path: shots }
