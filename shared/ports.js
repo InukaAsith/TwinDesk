@@ -11,13 +11,14 @@ const P = require('./protocol.js');
 
 const RETRY_MS = 5000;
 const OURS = { tcp: [P.DISCOVERY_PORT, P.QR_SHARE_PORT, 47803, 47806, 47807], udp: [5353] }; // the relay and QR page, Tailscale's relay, a phone's own two; mDNS
+const REFUSED = [1719, 1720, 1723, 2049, 3659, 4045, 4190, 5060, 5061, 6000, 6566, 6665, 6666, 6667, 6668, 6669, 6697, 10080]; // Chromium connects to none of these, a phone's or a window's
 let set = { tcp: 0, udp: 0, one: false };
 
 // A port to choose, or 0 (the standard one). WebRTC's relay takes no port below 1024 but these.
 function clean(v, kind) {
   const n = Number(v);
   if (!Number.isInteger(n) || n < 1 || n > 65535 || (n < 1024 && ![53, 80, 443].includes(n))) return 0;
-  return OURS[kind].includes(n) || n === (kind === 'tcp' ? P.PORT : P.DISCOVERY_PORT) ? 0 : n;
+  return OURS[kind].includes(n) || (kind === 'tcp' && REFUSED.includes(n)) || n === (kind === 'tcp' ? P.PORT : P.DISCOVERY_PORT) ? 0 : n;
 }
 const settings = (a) => ({ tcpPort: clean(a && a.tcpPort, 'tcp'), udpPort: clean(a && a.udpPort, 'udp'), onePort: !!a && a.onePort === true });
 function use(a) {
@@ -49,4 +50,4 @@ function standard(onMessage) {
   return { close() { closed = true; clearTimeout(timer); try { sock.close(); } catch (_) { /* closed */ } } };
 }
 
-module.exports = { use, settings, clean, tcp, udp, udpAll, one, standard, now: () => ({ tcp: tcp(), udp: udp(), one: one() }) };
+module.exports = { REFUSED, use, settings, clean, tcp, udp, udpAll, one, standard, now: () => ({ tcp: tcp(), udp: udp(), one: one() }) };

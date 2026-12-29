@@ -11,6 +11,7 @@
 // whole RTCConfiguration (ice), as on the USB cable.
 'use strict';
 
+const net = require('net');
 const P = require('./protocol.js');
 const Ports = require('./ports.js');
 
@@ -61,12 +62,39 @@ function offer(server, ctx, msg) {
 
 // ---- the one that connected ----
 
+// With a system proxy here, Chromium takes WebRTC's connection to that proxy, which refuses it or can't reach the
+// computer; never one to 127.0.0.1. Then it goes through a port of our own there, straight on to the computer.
+const routes = new Map(); // what a computer said and where it is -> {ice, server}; the newest few
+async function straight(r, key, at, port) {
+  let session = null;
+  try { ({ session } = require('electron')); } catch (_) { /* a test, plain Node */ }
+  if (!session || !session.defaultSession) return;
+  const url = `https://${at.includes(':') ? `[${at}]` : at}:${port}`;
+  const via = await session.defaultSession.resolveProxy(url).catch(() => 'DIRECT');
+  if (routes.get(key) !== r || /^\s*(DIRECT|$)/.test(via)) return;
+  const server = r.server = net.createServer((a) => {
+    const b = net.connect(port, at);
+    for (const [x, y] of [[a, b], [b, a]]) { x.setNoDelay(true); x.on('error', () => y.destroy()); x.on('close', () => y.destroy()); x.pipe(y); }
+  });
+  server.on('error', () => {});
+  server.listen(0, '127.0.0.1', () => { r.ice.iceServers[0].urls = `turn:127.0.0.1:${server.address().port}?transport=tcp`; });
+  server.unref();
+}
+
 // one: what welcome said; ws: the session's socket now. The relay as an RTCConfiguration, or null.
 function guest(one, ws) {
   if (!one || typeof one.u !== 'string' || typeof one.p !== 'string' || !ws || ws.transport === 'ble') return null;
   const at = clean((ws._socket && ws._socket.remoteAddress) || ws.address);
   const port = (ws._socket && ws._socket.remotePort) || ws.port;
-  return at && port ? config(at, port, one.u.slice(0, 64), one.p.slice(0, 128)) : null;
+  if (!at || !port) return null;
+  const u = one.u.slice(0, 64), p = one.p.slice(0, 128), key = [at, port, u, p].join(' ');
+  let r = routes.get(key);
+  if (!r) {
+    routes.set(key, r = { ice: config(at, port, u, p), server: null });
+    if (routes.size > 8) { const [old, o] = routes.entries().next().value; routes.delete(old); if (o.server) o.server.close(); } // what goes through it now carries on
+    if (!loopback(at)) straight(r, key, at, port);
+  }
+  return r.ice;
 }
 // What a window that sends or shows needs: x.current is the computer we connected to (its link's oneIce).
 const of = (x) => (x && x.current && x.current.oneIce) || null;

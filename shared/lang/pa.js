@@ -4803,5 +4803,5 @@
   "Everything through one port": "ਸਭ ਕੁਝ ਇੱਕ ਪੋਰਟ ਰਾਹੀਂ",
   "Screens, sound, files, mouse and keyboard all use the TCP port, for networks that open only one. Turn it on on the computer the others connect to. A little slower. Needs a restart": "ਸਕ੍ਰੀਨਾਂ, ਆਵਾਜ਼, ਫਾਈਲਾਂ, ਮਾਊਸ ਅਤੇ ਕੀਬੋਰਡ ਸਾਰੇ TCP ਪੋਰਟ ਵਰਤਦੇ ਹਨ, ਉਹਨਾਂ ਨੈੱਟਵਰਕਾਂ ਲਈ ਜੋ ਸਿਰਫ਼ ਇੱਕ ਖੋਲ੍ਹਦੇ ਹਨ। ਇਸਨੂੰ ਉਸ ਕੰਪਿਊਟਰ 'ਤੇ ਚਾਲੂ ਕਰੋ ਜਿਸ ਨਾਲ ਬਾਕੀ ਜੁੜਦੇ ਹਨ। ਥੋੜ੍ਹਾ ਹੌਲੀ। ਮੁੜ ਚਾਲੂ ਕਰਨ ਦੀ ਲੋੜ ਹੈ",
   "Use 80, 443 or a number from 1024 to 65535": "80, 443 ਜਾਂ 1024 ਤੋਂ 65535 ਤੱਕ ਦਾ ਨੰਬਰ ਵਰਤੋ",
-  "TwinDesk uses port {port} for something else. Use another one": "TwinDesk ਪੋਰਟ {port} ਕਿਸੇ ਹੋਰ ਕੰਮ ਲਈ ਵਰਤਦਾ ਹੈ। ਕੋਈ ਹੋਰ ਵਰਤੋ",
+  "Port {port} can’t be used here. Use another one": "ਪੋਰਟ {port} ਇੱਥੇ ਨਹੀਂ ਵਰਤਿਆ ਜਾ ਸਕਦਾ। ਕੋਈ ਹੋਰ ਵਰਤੋ",
 });

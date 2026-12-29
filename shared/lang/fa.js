@@ -5237,5 +5237,5 @@
   "Everything through one port": "همه‌چیز از یک درگاه",
   "Screens, sound, files, mouse and keyboard all use the TCP port, for networks that open only one. Turn it on on the computer the others connect to. A little slower. Needs a restart": "صفحه‌ها، صدا، فایل‌ها، ماوس و صفحه‌کلید همه از درگاه TCP استفاده می‌کنند؛ برای شبکه‌هایی که فقط یکی را باز می‌کنند. روی رایانه‌ای روشن کنید که بقیه به آن وصل می‌شوند. کمی کندتر است. نیاز به راه‌اندازی دوباره دارد",
   "Use 80, 443 or a number from 1024 to 65535": "از 80، 443 یا عددی بین 1024 تا 65535 استفاده کنید",
-  "TwinDesk uses port {port} for something else. Use another one": "TwinDesk از درگاه {port} برای کار دیگری استفاده می‌کند. درگاه دیگری انتخاب کنید",
+  "Port {port} can’t be used here. Use another one": "از درگاه {port} نمی‌توان اینجا استفاده کرد. درگاه دیگری انتخاب کنید",
 });

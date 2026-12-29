@@ -4803,5 +4803,5 @@
   "Everything through one port": "Semua lewat satu port",
   "Screens, sound, files, mouse and keyboard all use the TCP port, for networks that open only one. Turn it on on the computer the others connect to. A little slower. Needs a restart": "Layar, suara, file, mouse, dan keyboard semuanya memakai port TCP, untuk jaringan yang hanya membuka satu. Aktifkan di komputer tempat yang lain terhubung. Sedikit lebih lambat. Perlu mulai ulang",
   "Use 80, 443 or a number from 1024 to 65535": "Gunakan 80, 443, atau angka dari 1024 sampai 65535",
-  "TwinDesk uses port {port} for something else. Use another one": "TwinDesk memakai port {port} untuk hal lain. Gunakan yang lain",
+  "Port {port} can’t be used here. Use another one": "Port {port} tidak bisa dipakai di sini. Gunakan yang lain",
 });

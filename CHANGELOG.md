@@ -11,6 +11,10 @@ Everyone who sent code, reported a problem or tested is thanked under their vers
 
 ## Unreleased
 
+- **Choose TwinDesk's ports** (#922): General › Advanced has a TCP port and a UDP port, and **Everything through one port** for networks that open
+  only one: screens, sound, files, mouse and keyboard all use the TCP port. Off unless you set them; a change needs a restart.
+- **Icons:** Android, iPhone and Android TV have icons of their own on Home, Plugins is a puzzle piece, and the pages' colours match everywhere.
+
 ## Released
 ## 3.6.3
 
