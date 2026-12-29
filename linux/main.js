@@ -412,7 +412,7 @@ function start() {
   if (modulesAtStart.includes('edgeflick')) require('../shared/flick-land.js').turnOff(); // General › Modules
   else {
     const flickLayer = process.env.WAYLAND_DISPLAY ? require('./flick-layer.js') : null;
-    if (flickLayer) flickLayer.check();
+    if (flickLayer) setTimeout(() => flickLayer.check().then(pushState), 3000).unref(); // it starts GTK: once the window is up
     flick = new (require('../shared/flick.js').Flick)({ dragging: () => dragRecv.dragging, settings: () => settings, link, language: () => i18n.locale, layer: () => (flickLayer && flickLayer.able ? new flickLayer.FlickLayer() : null), why: () => (flickLayer && flickLayer.able ? '' : process.env.WAYLAND_DISPLAY || process.env.XDG_SESSION_TYPE === 'wayland' ? 'Wayland doesn’t let an app draw at the edge of the screen' : helper.composited === false ? 'This desktop can’t draw see-through windows' : '') });
     kvm.onFlick = (e) => flick.cross(e);
     kvm.onStrip = (m) => flick.strip(m, (side, at) => kvm.flickTo(side, at), (paths) => require('../shared/flick-land.js').sendFlick(fileDrop, paths));
