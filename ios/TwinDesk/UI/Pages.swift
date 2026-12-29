@@ -197,6 +197,9 @@ struct ViewerScreen: View {
                 Text(core.link.wired ? "USB" : core.link.viaBle ? tr("Bluetooth") : "Wi-Fi").font(.caption2.weight(.semibold))
                     .padding(.horizontal, 6).padding(.vertical, 2)
                     .background((core.link.wired ? TDColor.good.opacity(0.35) : Color.white.opacity(0.18)), in: RoundedRectangle(cornerRadius: 6))
+                if core.unlock.canUnlockHost {
+                    barButton(tr("Unlock"), icon: "lock.open", selected: true) { core.unlock.want() }
+                }
                 if s.remote {
                     ForEach(["mirror", "extend"].filter { s.modes.contains($0) }, id: \.self) { m in
                         barButton(m == "mirror" ? tr("Mirror") : tr("Extend"), selected: s.sharing && s.mode == m) { s.pick(m) }
@@ -435,6 +438,7 @@ struct RemoteScreen: View {
                 switch ev {
                 case "close": ui.cover = nil
                 case "rotate": Orientation.toggle()
+                case "unlock": core.unlock.want()
                 case "padReset": core.remote.resetPad()
                 default: break
                 }

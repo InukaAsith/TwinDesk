@@ -12,7 +12,7 @@ final class I18n: ObservableObject {
     // What General offers: code, the name in its own language, its flag.
     static let languages: [(code: String, name: String, flag: String)] = [
         ("en", "English", "🇬🇧"), ("zh-CN", "简体中文", "🇨🇳"), ("zh-TW", "繁體中文", ""), ("ru", "Русский", "🇷🇺"),
-        ("tr", "Türkçe", "🇹🇷"), ("pt-BR", "Português (Brasil)", "🇧🇷"), ("de", "Deutsch", "🇩🇪"), ("es", "Español", "🇪🇸"), ("he", "עברית", "🇮🇱"), ("pl", "Polski", "🇵🇱"), ("pa", "ਪੰਜਾਬੀ", "🇮🇳"), ("it", "Italiano", "🇮🇹"), ("uk", "Українська", "🇺🇦"), ("si", "සිංහල", "🇱🇰"), ("id", "Bahasa Indonesia", "🇮🇩"), ("fr", "Français", "🇫🇷"), ("ar", "العربية", "🇪🇬"), ("fa", "فارسی", "🇮🇷"),
+        ("tr", "Türkçe", "🇹🇷"), ("pt-BR", "Português (Brasil)", "🇧🇷"), ("de", "Deutsch", "🇩🇪"), ("es", "Español", "🇪🇸"), ("he", "עברית", "🇮🇱"), ("pl", "Polski", "🇵🇱"), ("pa", "ਪੰਜਾਬੀ", "🇮🇳"), ("it", "Italiano", "🇮🇹"), ("uk", "Українська", "🇺🇦"), ("si", "සිංහල", "🇱🇰"), ("id", "Bahasa Indonesia", "🇮🇩"), ("fr", "Français", "🇫🇷"), ("ar", "العربية", "🇪🇬"), ("fa", "فارسی", "🇮🇷"), ("ko", "한국어", "🇰🇷"),
     ]
     private static let key = "language"
 
@@ -50,7 +50,7 @@ final class I18n: ObservableObject {
         case "zh":
             let traditional = parts.contains("hant") || (!parts.contains("hans") && (parts.contains("tw") || parts.contains("hk") || parts.contains("mo")))
             return traditional ? "zh-TW" : "zh-CN"
-        case "ru", "tr", "de", "es", "pl", "it", "uk", "si", "fr", "ar", "fa":
+        case "ru", "tr", "de", "es", "pl", "it", "uk", "si", "fr", "ar", "fa", "ko":
             return String(parts.first!)
         case "pt": return "pt-BR" // every Portuguese locale reads Brazilian Portuguese better than English
         case "he", "iw": return "he"

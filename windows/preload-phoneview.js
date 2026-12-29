@@ -23,6 +23,7 @@ contextBridge.exposeInMainWorld('camout', {
 
 contextBridge.exposeInMainWorld('playerLanguage', {
   onChange: (fn) => ipcRenderer.on('ui-language', (_e, language) => fn(language)),
+  close: () => ipcRenderer.send('viewer-close'), // shared/viewer-close.js
 });
 
 // A plugin's layer over this window (shared/plugin-phonewindow.js): a JavaScript world of its own, with a bridge to the

@@ -29,11 +29,11 @@ function setupIpc(ctx) {
     if (!require('../../shared/i18n.js').savedLanguage(language)) return;
     change('ui', { language }, () => ctx.onLanguage());
   });
-  // General › Appearance: { style }, { theme }, { accent } ('' follows the system) and/or { themeAccent } (a theme's own), { backdrop } ('solid' or ''), { tray } ('plain' or ''); local only.
+  // General › Appearance: { style }, { theme }, { accent } ('' follows the system) and/or { themeAccent } (a theme's own), { backdrop } ('solid' or ''), { tray } ('plain' or ''), { logo } (shared/look.js); local only.
   // {}: the plugins' themes changed (shared/plugins-app.js), so only the window is told.
   handle('setLook', (o) => {
     if (!o || typeof o !== 'object') return;
-    const p = Object.fromEntries(['style', 'theme', 'accent', 'themeAccent', 'backdrop', 'tray'].filter((k) => typeof o[k] === 'string').map((k) => [k, o[k]]));
+    const p = Object.fromEntries(['style', 'theme', 'accent', 'themeAccent', 'backdrop', 'tray', 'logo'].filter((k) => typeof o[k] === 'string').map((k) => [k, o[k]]));
     if (Object.keys(p).length) change('ui', p, () => ctx.onLook && ctx.onLook()); else ctx.push();
   });
   // Calls, Messages and Photos (shared/phonehub.js, loaded the first time it's used).
@@ -544,7 +544,7 @@ function setupIpc(ctx) {
 
   // Mesh managers (shared/mesh-mgr.js): manager mode, a computer added or let go, its Biometric unlock,
   // this computer's answer to a manager, Revoke, and a manager's action.
-  // Camera & Controller › Controller (shared/pad-share.js): a window's controller state, and the settings.
+  // the Controller page (shared/pad-share.js): a window's controller state, and the settings.
   ipcMain.on('padState', (_e, st) => { const p = ctx.padShare(); if (p) p.fromWindow(st); });
   handle('setPads', (o) => { const p = ctx.padShare(); if (p && o && typeof o === 'object') p.set(o); });
   handle('setMgr', (o) => {

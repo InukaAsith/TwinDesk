@@ -32,10 +32,12 @@ function render(locale) {
     pictures(options, change) { return this.segmented(options, change); },
     mediaControlsRow: () => ({ el: el('media'), update() {} }),
     enginesRows: () => ({ rows: [], update() {} }), // shared/ui-engines.js
+    portRows: () => ({ rows: [], update() {} }),
     // shared/ui-look.js
     styleRow: () => Object.assign(el('row'), { render() {} }),
     themeRow: () => Object.assign(el('row'), { render() {} }),
     accentRow: () => Object.assign(el('row'), { render() {} }),
+    logoRow: () => Object.assign(el('row'), { render() {} }),
     sections: (cards) => {
       assert.ok(cards.every(Boolean), 'section navigation needs a card for every entry');
       return Object.assign(el('sections', {}, cards), { spy() {} });

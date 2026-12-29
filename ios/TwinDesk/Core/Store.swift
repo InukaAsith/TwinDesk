@@ -86,7 +86,9 @@ final class Store {
         let q: [String: Any] = [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: service,
                                 kSecAttrAccount as String: list, kSecReturnData as String: true]
         var out: CFTypeRef?
-        guard SecItemCopyMatching(q as CFDictionary, &out) == errSecSuccess, let data = out as? Data else { return [] }
+        let status = SecItemCopyMatching(q as CFDictionary, &out)
+        if status == errSecItemNotFound { kept[list] = []; return [] } // none paired (phones, for most): kept as well. Locked, it's asked again
+        guard status == errSecSuccess, let data = out as? Data else { return [] }
         guard let l = try? JSONDecoder().decode([Computer].self, from: data) else { return [] }
         kept[list] = l
         return l
@@ -94,16 +96,18 @@ final class Store {
 
     private func writeHosts(_ list: [Computer], _ account: String = "hosts") {
         guard let data = try? JSONEncoder().encode(list) else { return }
-        kept[account] = nil // read again: what the Keychain really has
+        kept[account] = nil // not written: read again, what the Keychain really has
         let q: [String: Any] = [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: service,
                                 kSecAttrAccount as String: account]
         // After first unlock: the app reconnects in the background while the phone is locked.
         let attrs: [String: Any] = [kSecValueData as String: data, kSecAttrAccessible as String: kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly]
-        if SecItemUpdate(q as CFDictionary, attrs as CFDictionary) == errSecItemNotFound {
+        var status = SecItemUpdate(q as CFDictionary, attrs as CFDictionary)
+        if status == errSecItemNotFound {
             var add = q
             for (k, v) in attrs { add[k] = v }
-            SecItemAdd(add as CFDictionary, nil)
+            status = SecItemAdd(add as CFDictionary, nil)
         }
+        if status == errSecSuccess { kept[account] = list }
     }
 
     func host(_ id: String, _ list: String = "hosts") -> Computer? { hosts(list).first { $0.id == id } }

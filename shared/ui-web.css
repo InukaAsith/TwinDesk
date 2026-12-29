@@ -30,7 +30,9 @@
 /* Web devices under the phones and computers, spaced as they are. */
 #webdevs { display: flex; flex-direction: column; gap: 6px; margin: -6px 0 12px; }
 #webdevs:empty { display: none; }
-#phones:not(:empty) + #pcs:not(:empty), #phones:not(:empty) ~ #webdevs:not(:empty), #pcs:not(:empty) + #webdevs:not(:empty) { margin-top: -6px; }
+/* Inside #side-scroll (overflow-y: auto), avoid clipping the top of #pcs or #webdevs when first visible. */
+#side-scroll > #pcs, #side-scroll > #webdevs { margin-top: 0; }
+#phones:has(> :not([hidden])):not(:has(~ #focus-more:not([hidden]))) + #pcs:has(> :not([hidden])), #phones:has(> :not([hidden])) ~ #webdevs:has(> :not([hidden])), #pcs:has(> :not([hidden])) + #webdevs:has(> :not([hidden])) { margin-top: -6px; }
 /* A web device's Overview: what it may do here, each a way to its page. */
 .web-feats { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; padding: 12px; }
 .web-feat { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--line);
