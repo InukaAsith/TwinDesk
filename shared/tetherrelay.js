@@ -48,54 +48,79 @@ function fold(s) {
   while (s > 0xffff) s = (s & 0xffff) + (s >>> 16);
   return (~s) & 0xffff;
 }
-const ipBytes = (a) => a.split('.').map(Number);
 const ipStr = (b, o) => `${b[o]}.${b[o + 1]}.${b[o + 2]}.${b[o + 3]}`;
 
-// An IPv4 packet (no options) around a TCP or UDP payload `l4` whose checksum field is zero; fills
-// in both checksums.
-function ipPacket(proto, src, dst, l4, csumAt) {
-  const p = Buffer.alloc(20 + l4.length);
+// sum16 of a whole packet part that starts at an even address, a 16-bit word at a time (4x faster on a
+// full segment). The sum's bytes come out swapped on these little-endian computers (RFC 1071 2.B), so
+// it's folded and swapped back.
+const LITTLE = new Uint8Array(new Uint16Array([1]).buffer)[0] === 1;
+function sumWords(buf, start, end) {
+  const at = buf.byteOffset + start;
+  if (!LITTLE || at & 1) return sum16(buf, start, end);
+  const n = (end - start) >> 1;
+  const words = new Uint16Array(buf.buffer, at, n);
+  let s = 0;
+  for (let i = 0; i < n; i++) s += words[i];
+  if ((end - start) & 1) s += buf[end - 1];
+  while (s > 0xffff) s = (s & 0xffff) + (s >>> 16);
+  return ((s & 0xff) << 8) | (s >>> 8);
+}
+
+function putIp(p, at, a) {
+  let n = 0;
+  for (let i = 0; i < a.length; i++) {
+    const c = a.charCodeAt(i);
+    if (c === 46) { p[at++] = n; n = 0; } else n = n * 10 + c - 48;
+  }
+  p[at] = n;
+}
+
+// An IPv4 packet (no options) with room for `l4` bytes of TCP or UDP, whose head of `head` bytes is
+// zero: the caller fills them in, then seal() both checksums. One buffer for all of it.
+function ipPacket(proto, src, dst, l4, head) {
+  const p = Buffer.allocUnsafe(20 + l4);
+  p.fill(0, 0, 20 + head);
   p[0] = 0x45;
   p.writeUInt16BE(p.length, 2);
-  p.writeUInt16BE(0x4000, 6); // don't fragment
+  p[6] = 0x40; // don't fragment
   p[8] = 64;
   p[9] = proto;
-  const s = ipBytes(src), d = ipBytes(dst);
-  for (let i = 0; i < 4; i++) { p[12 + i] = s[i]; p[16 + i] = d[i]; }
+  putIp(p, 12, src);
+  putIp(p, 16, dst);
   p.writeUInt16BE(fold(sum16(p, 0, 20)), 10);
-  l4.copy(p, 20);
+  return p;
+}
+
+function seal(p, csumAt) {
   // The pseudo-header: addresses, protocol, length.
-  let acc = sum16(p, 12, 20) + proto + l4.length;
-  acc = sum16(p, 20, p.length, acc);
-  let c = fold(acc);
-  if (proto === 17 && c === 0) c = 0xffff;
+  let c = fold(sum16(p, 12, 20) + p[9] + p.length - 20 + sumWords(p, 20, p.length));
+  if (p[9] === 17 && c === 0) c = 0xffff;
   p.writeUInt16BE(c, 20 + csumAt);
   return p;
 }
 
 function tcpPacket(f, flags, seq, ack, window, payload, opts) {
-  const o = opts || Buffer.alloc(0);
-  const pl = payload || Buffer.alloc(0);
-  const h = Buffer.alloc(20 + o.length + pl.length);
-  h.writeUInt16BE(f.dport, 0); // from the far end ...
-  h.writeUInt16BE(f.sport, 2); // ... to the phone's app
-  h.writeUInt32BE(seq >>> 0, 4);
-  h.writeUInt32BE(ack >>> 0, 8);
-  h[12] = ((20 + o.length) / 4) << 4;
-  h[13] = flags;
-  h.writeUInt16BE(Math.max(0, Math.min(WINDOW, window)), 14);
-  o.copy(h, 20);
-  pl.copy(h, 20 + o.length);
-  return ipPacket(6, f.dst, f.src, h, 16);
+  const o = opts ? opts.length : 0;
+  const p = ipPacket(6, f.dst, f.src, 20 + o + (payload ? payload.length : 0), 20);
+  p.writeUInt16BE(f.dport, 20); // from the far end ...
+  p.writeUInt16BE(f.sport, 22); // ... to the phone's app
+  p.writeUInt32BE(seq >>> 0, 24);
+  p.writeUInt32BE(ack >>> 0, 28);
+  p[32] = ((20 + o) / 4) << 4;
+  p[33] = flags;
+  p.writeUInt16BE(Math.max(0, Math.min(WINDOW, window)), 34);
+  if (o) p.set(opts, 40);
+  if (payload) p.set(payload, 40 + o);
+  return seal(p, 16);
 }
 
 function udpPacket(src, sport, dst, dport, payload) {
-  const h = Buffer.alloc(8 + payload.length);
-  h.writeUInt16BE(sport, 0);
-  h.writeUInt16BE(dport, 2);
-  h.writeUInt16BE(h.length, 4);
-  payload.copy(h, 8);
-  return ipPacket(17, src, dst, h, 6);
+  const p = ipPacket(17, src, dst, 8 + payload.length, 8);
+  p.writeUInt16BE(sport, 20);
+  p.writeUInt16BE(dport, 22);
+  p.writeUInt16BE(8 + payload.length, 24);
+  p.set(payload, 28);
+  return seal(p, 6);
 }
 
 // The MSS option of a SYN (536 when it has none).
@@ -407,4 +432,4 @@ class Packets {
   }
 }
 
-module.exports = { Relay, Packets, DNS_IP, MTU, tcpPacket, udpPacket, ipPacket, sum16, fold, FIN, SYN, RST, PSH, ACK };
+module.exports = { Relay, Packets, DNS_IP, MTU, tcpPacket, udpPacket, sum16, fold, FIN, SYN, RST, PSH, ACK };

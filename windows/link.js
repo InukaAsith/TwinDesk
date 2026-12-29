@@ -6,6 +6,7 @@
 // takes the session over (hello {resume}); the Bluetooth one stays as the fallback (alt).
 const WebSocket = require('ws');
 const P = require('../shared/protocol.js');
+const OnePort = require('../shared/oneport.js');
 const Tailnet = require('../shared/tailnet.js'); // away from its network: its Tailscale address (#161)
 const Quiet = require('../shared/quiet.js'); // idle sessions stop pinging every second (#143)
 const { PairLimit, versionMessage } = require('../shared/pairlimit.js');
@@ -444,6 +445,7 @@ class Link {
         return this._changed();
     }
     if (!this.authed) return;
+    msg = OnePort.incoming(this.oneIce, msg);
     if (this.onAny) return this.onAny(msg, ws);
     const fns = this.handlers.get(msg.t);
     if (fns) for (const fn of fns) fn(msg);
@@ -489,10 +491,14 @@ class Link {
     this._hello();
   }
 
+  // WebRTC through the one port of the computer we connected to, or null (as ever).
+  get oneIce() { return this.authed && this.one ? OnePort.guest(this.one, this.ws) : null; }
+
   _onWelcome(msg) {
     if (this.mode !== 'session' || this.authed) return;
     clearTimeout(this.timers.hello);
     this.authed = true;
+    this.one = msg.one && typeof msg.one === 'object' ? msg.one : null; // everything through its one port (shared/oneport.js); most: null
     this.attempt = 0;
     const tail = Tailnet.clean(msg.tail); // its Tailscale addresses (none: older, or not on it)
     if (!Tailnet.same(tail, this.pairing.tail) && (tail.length || this.pairing.tail)) { this.pairing.tail = tail; this.store.save(this.pairing); }

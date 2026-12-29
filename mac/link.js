@@ -9,6 +9,7 @@
 const WebSocket = require('ws');
 const { EventEmitter } = require('events');
 const P = require('../shared/protocol.js');
+const OnePort = require('../shared/oneport.js');
 const Tailnet = require('../shared/tailnet.js');
 const Quiet = require('../shared/quiet.js'); // idle sessions stop pinging every second (#143)
 const { PairLimit, versionMessage } = require('../shared/pairlimit.js');
@@ -235,7 +236,7 @@ class Link extends EventEmitter {
         }
         return;
     }
-    if (this.authed) this.emit('message', msg, this.ws);
+    if (this.authed) this.emit('message', OnePort.incoming(this.ctx && this.ctx.oneIce, msg), this.ws);
   }
 
   _onNonce(msg) {
@@ -295,6 +296,7 @@ class Link extends EventEmitter {
       fx: typeof msg.fx === 'string' && /^[0-9a-f]{32}$/.test(msg.fx) ? msg.fx : '', // fast files (shared/fastfile.js); older hosts: none
       il: msg.il && typeof msg.il === 'object' ? msg.il : null, // the input lane (shared/inputlane.js); older hosts: none
       fx2Port: msg.fx2 && typeof msg.fx2 === 'object' && Number.isInteger(msg.fx2.port) && msg.fx2.port > 0 && msg.fx2.port < 65536 ? msg.fx2.port : 0, // fast files v2 (shared/fx2.js); older hosts: none
+      oneIce: OnePort.guest(msg.one, this.ws), // everything through its one port (shared/oneport.js); null: as ever
       fxPlainMsg: msg.fxPlain, // unencrypted file transfers (shared/fastfile.js parsePlain); older hosts: none
     };
     const beat = () => {

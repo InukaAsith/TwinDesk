@@ -98,6 +98,10 @@ async function main() {
   copy(path.join(ROOT, 'linux-helper', 'bin', 'twindesk-vcam'), path.join(STAGE, 'linux-helper', 'bin', 'twindesk-vcam'));
   // Remote › Real gamepad's writer (gamepad.js).
   copy(path.join(ROOT, 'linux-helper', 'bin', 'twindesk-pad'), path.join(STAGE, 'linux-helper', 'bin', 'twindesk-pad'));
+  // Flick's animation on Wayland (flick-layer.js), where GTK's headers were there to build it.
+  const flick = path.join(ROOT, 'linux-helper', 'bin', 'twindesk-flick');
+  if (fs.existsSync(flick)) copy(flick, path.join(STAGE, 'linux-helper', 'bin', 'twindesk-flick'));
+  else console.log('note: no linux-helper/bin/twindesk-flick — no Flick animation on Wayland (libgtk-3-dev)');
   // A phone: its screen, apps and input go through adb and scrcpy-server (phone-bridge.js).
   if (!fs.existsSync(path.join(LIN, 'vendor', 'scrcpy-server'))) {
     copy(path.join(ROOT, 'mac', 'vendor', 'scrcpy-server'), path.join(STAGE, 'linux', 'vendor', 'scrcpy-server'));
@@ -130,6 +134,10 @@ async function main() {
     license: pkg.license, author: { name: 'inukaasith', email: 'inukaasith@users.noreply.github.com' },
     homepage: 'https://github.com/InukaAsith/TwinDesk', main: 'linux/main.js', dependencies: pkg.dependencies,
   }, null, 2));
+
+  for (const p of ['linux/app.html', 'linux/mesh/app.html']) require('../../tools/join-scripts').join(STAGE, p); // a window reads a few files, not a hundred
+  const packed = await require('../../tools/make-apppack').make(STAGE);
+  console.log(`app.pack: ${packed.count} modules`); // a start reads one file, not hundreds (shared/apppack.js)
 
   console.log('Packaging…');
   await builder.build({
@@ -170,7 +178,7 @@ async function main() {
         recommends: ['bluez', 'network-manager', 'wl-clipboard', ...(FULL_KVM ? ['python3-gi', 'gstreamer1.0-pipewire', 'gstreamer1.0-plugins-base'] : []), ...(ARCH === 'x64' ? [] : ['adb'])],
         priority: 'optional',
         // Through fpm: electron-builder's deb options have no `suggests` (it refuses the whole configuration).
-        fpm: ['--deb-suggests', 'xdg-desktop-portal-wlr', '--deb-suggests', 'samba',
+        fpm: ['--deb-suggests', 'xdg-desktop-portal-wlr', '--deb-suggests', 'samba', '--deb-suggests', 'libgtk-layer-shell0',
           '--conflicts', FULL_KVM ? 'twindesk' : 'twindesk-fullkvm', '--replaces', FULL_KVM ? 'twindesk' : 'twindesk-fullkvm', ...systemFiles],
       },
     },

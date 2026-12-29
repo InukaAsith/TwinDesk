@@ -16,6 +16,7 @@
 
 const path = require('path');
 const P = require('./protocol.js');
+const OnePort = require('./oneport.js');
 const I18n = require('./i18n.js');
 
 const T = P.T;
@@ -44,7 +45,7 @@ class CamShare {
       if (this.viewer) this._viewStatus('ended');
     });
     link.on(T.CAM_ANSWER, (m) => m && typeof m.sdp === 'string' && this._toSender({ t: 'answer', sdp: m.sdp }));
-    link.on(T.CAM_OFFER, (m) => m && typeof m.sdp === 'string' && this._toViewer({ t: 'offer', sdp: m.sdp }));
+    link.on(T.CAM_OFFER, (m) => m && typeof m.sdp === 'string' && this._toViewer({ t: 'offer', sdp: m.sdp, ice: OnePort.of(link) }));
     link.on(T.CAM_ICE, (m) => {
       if (!m || !m.candidate) return;
       if (m.from === 'view') this._toSender({ t: 'ice', candidate: m.candidate });
@@ -123,7 +124,7 @@ class CamShare {
     if (!this.share || (this.current && !this.allows(this.current()))) return this.link.send({ t: T.CAM_STATE, status: 'refused' }); // current(): the device on the link (Multi-device)
     if (this.link.ble()) return this.link.send({ t: T.CAM_STATE, status: 'failed', error: 'needs Wi-Fi or a cable: not through Bluetooth' });
     this._stopSending(false);
-    this._toSender({ t: 'start', deviceId: this.cfg().device || '' }, true);
+    this._toSender({ t: 'start', deviceId: this.cfg().device || '', ice: OnePort.of(this.link) }, true);
     this.sender.status = 'starting';
     this.link.send({ t: T.CAM_STATE, status: 'starting' });
     this.popup('driven', `${this.peerName()} is viewing this computer’s camera`, { key: '{name} is viewing this computer’s camera', vars: { name: this.peerName() } });

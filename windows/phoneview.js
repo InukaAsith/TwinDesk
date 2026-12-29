@@ -19,6 +19,7 @@ const { app, BrowserWindow, ipcMain, screen, shell, nativeImage, clipboard } = r
 const Img = require('../shared/imgsize.js');
 const { EventEmitter } = require('events');
 const P = require('../shared/protocol.js');
+require('../shared/viewer-close.js'); // Close in the middle of its window while there is no picture
 const I18n = require('../shared/i18n.js');
 const { Session, ACTION, TYPE } = require('./scrcpy');
 const { NativeScreen } = require('../shared/nativescreen.js');

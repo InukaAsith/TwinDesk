@@ -161,7 +161,10 @@
     };
 
     // ---- the top: two switches in a line, Edit beside each, More settings ----
-    const shareSw = UI.switch((v) => apply('out', v), { label: o.shareLabel });
+    const shareSw = UI.switch((v) => {
+      apply('out', v);
+      if (v && o.feature === 'notifs' && !recvSw.el.checked) apply('in', true); // notifications turned on: the other devices' show here too, until that switch is turned off
+    }, { label: o.shareLabel });
     const recvSw = UI.switch((v) => apply('in', v), { label: o.receiveLabel });
     const shareEdit = UI.button(t('Edit'), () => edit('out'), 'small');
     const recvEdit = UI.button(t('Edit'), () => edit('in'), 'small');

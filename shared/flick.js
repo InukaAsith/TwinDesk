@@ -11,10 +11,11 @@
 // This part only listens: what draws (flick-window.js) is loaded for an animation and its window goes with it. With
 // Animation on None neither ever is.
 //
-//   new Flick({ system, settings(), hub | link, language(), accent(), why(), windows(), dragging(), log })
+//   new Flick({ system, settings(), hub | link, language(), accent(), why(), windows(), dragging(), log, layer() })
 //     link        {on(type, fn), send(m), current}, as plugins-app.js has it
 //     why()       '' or why nothing can be drawn here (a sentence; Wayland)
 //     dragging()  a drag from another computer is held here now
+//     layer()     null, or what draws in place of our window (linux/flick-layer.js, on Wayland)
 //     windows()   shared/plugin-windows.js, for a plugin's scene
 //   cross({side, at, to, toSide, toAt, paths})  a held file drag went over `side` here, `at` along it (0 to 1)
 //   strip(m, find, send)                        the helper's strip, where the mouse isn't shared: {do: 'hold', side, offset, paths},
@@ -215,9 +216,14 @@ class Flick {
   preview(arriving, drag = false) {
     const why = this.cant(drag);
     if (why) return why;
-    const { screen } = require('electron');
-    const p = screen.getCursorScreenPoint(), b = screen.getDisplayNearestPoint(p).bounds;
-    const e = { side: p.x - b.x < b.width / 2 ? 'left' : 'right', at: unit((p.y - b.y) / b.height), count: 1, files: [{ name: 'TwinDesk.jpg', dir: false }], leaving: !arriving, ...(drag ? { drag: true } : {}) };
+    let side = 'right', at = 0.5;
+    if (!this.layer || !this.layer()) { // Wayland doesn't say where the pointer is
+      const { screen } = require('electron');
+      const p = screen.getCursorScreenPoint(), b = screen.getDisplayNearestPoint(p).bounds;
+      side = p.x - b.x < b.width / 2 ? 'left' : 'right';
+      at = unit((p.y - b.y) / b.height);
+    }
+    const e = { side, at, count: 1, files: [{ name: 'TwinDesk.jpg', dir: false }], leaving: !arriving, ...(drag ? { drag: true } : {}) };
     clearTimeout(this.previewing);
     if (!drag) this._show({ do: 'hold', ...e });
     require('./wallpaper.js').thumb().then((url) => { // a photo to see it with: this computer's desktop picture
@@ -238,7 +244,7 @@ class Flick {
     if (!begins && !this.win) return;
     const drag = begins ? !!m.drag && !m.flick : !!this.carried;
     if (begins) { if (this.cant(drag)) return; this.carried = drag; clearTimeout(this.previewing); this.shown = null; }
-    if (!this.win) this.win = new (require('./flick-window.js').FlickWindow)(this);
+    if (!this.win) this.win = (this.layer && this.layer()) || new (require('./flick-window.js').FlickWindow)(this);
     const scene = drag ? this.dragScene : this.scene;
     this.win.show(begins && drag && !scene && (this.settings().files || {}).dragStyle !== 'glow' ? { ...m, edge: true } : m, scene).catch((err) => this._log(err));
   }

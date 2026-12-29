@@ -1,5 +1,5 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
-// Camera & Controller › Controller (shared/pad-share.js), one-to-one and Multi-device.
+// the Controller page (shared/pad-share.js), one-to-one and Multi-device.
 //   Receive (first): the controllers other computers share with this one; the one picked plays here as an Xbox 360
 //   or DualShock 4 controller (Windows: the ViGEmBus driver, Install puts it in; Linux: uinput). A Mac can't
 //   receive one: it says so.
@@ -140,7 +140,7 @@
       update(s) {
         last = s;
         // Computers only: with a phone, an iPhone or iPad (or a TV) in session or picked in the sidebar, the
-        // Controller tab is gone.
+        // Controller page is hidden.
         const phone = phoneShown(s);
         sendCard.hidden = recvCard.hidden = !s.pads || phone;
         if (s.pads && !phone) paint(s);
@@ -148,4 +148,25 @@
       },
     };
   };
+
+  UI.tab({
+    id: 'controller',
+    group: 'More',
+    order: 76,
+    title: t('Controller'),
+    icon: 'pad',
+    color: 'linear-gradient(#bf5af2, #8944ab)',
+    desc: t('A controller shared between computers.'),
+    for: ['computer'],
+    hidden: (s) => !s.pads,
+    master: {
+      get: (s) => !!(s.pads && s.pads.on),
+      set: (v) => UI.api.setPads && UI.api.setPads({ on: v }),
+    },
+    build(body) {
+      const p = UI.padCard();
+      body.append(...p.cards);
+      return (s) => p.update(s);
+    },
+  });
 })();

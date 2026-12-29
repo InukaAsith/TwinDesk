@@ -42,8 +42,16 @@ class WebHost(ctx: Context, page: String, private val tv: Tv) {
         loadUrl("file:///android_asset/web/$page")
     }
 
-    // What the pages call (viewer.js, audio.js). No TD.tr: the pages fall back to their English.
+    // What the pages call (viewer.js, audio.js, camera.js).
     private inner class Bridge {
+        @JavascriptInterface fun lang(): String = I18n.lang
+        @JavascriptInterface fun tr(text: String, varsJson: String?): String {
+            if (varsJson.isNullOrEmpty() || varsJson == "{}") return com.twindesk.tv.tr(text)
+            val o = runCatching { JSONObject(varsJson) }.getOrNull() ?: return com.twindesk.tv.tr(text)
+            val pairs = mutableListOf<Pair<String, Any?>>()
+            for (k in o.keys()) pairs.add(k to o.opt(k))
+            return com.twindesk.tv.tr(text, *pairs.toTypedArray())
+        }
         @JavascriptInterface fun send(json: String) { runCatching { tv.send(JSONObject(json)) } }
         // A mouse plugged into the TV over the picture: in.mm (kind 2); the others aren't used here.
         @JavascriptInterface fun move(kind: Int, a: Double, b: Double, smooth: Boolean) {

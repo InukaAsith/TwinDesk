@@ -225,6 +225,7 @@
 
   UI.look = (look) => {
     if (look && look.style) {
+      [document.documentElement.dataset.logo, document.documentElement.dataset.logoTone = ''] = (look.logo || '').split('-');
       document.documentElement.classList.toggle('glass', look.skin ? look.skin.base === 'glass' : look.style !== 'simple');
       document.documentElement.classList.toggle('solid', !look.skin && look.style !== 'simple' && look.backdrop === 'solid');
       SkinLook.set(look.skin, look.themeAccent);
@@ -280,6 +281,23 @@
     ], onChange, t('Theme'));
     const row = UI.row(t('Theme'), t('System follows this computer’s light or dark setting'), [seg.el]);
     row.render = (v) => seg.set(v || 'system');
+    return row;
+  };
+
+  // TwinDesk's own icon: three looks of it, each dark or light as this window is, or always one of them.
+  UI.logoRow = (onChange) => {
+    let look = 'glass', tone = '';
+    const pick = () => onChange(tone ? look + '-' + tone : look === 'glass' ? '' : look);
+    const shade = UI.segmented([{ value: '', label: t('Automatic') }, { value: 'dark', label: t('Dark') }, { value: 'light', label: t('Light') }], (v) => { tone = v; pick(); });
+    const looks = UI.pictures([['glass', 'Liquid Glass'], ['flat', t('Flat')], ['classic', t('Classic')]]
+      .map(([value, label]) => ({ value, label, image: UI.el('span', { class: 'logo-pic' }, [UI.el('i', { class: 'logo-' + value })]) })), (v) => { look = v; pick(); }, t('Logo'));
+    const row = UI.row(t('Logo'), '', [shade.el, looks.el]);
+    row.classList.add('logo-row');
+    row.render = (v) => {
+      [look, tone = ''] = (v || 'glass').split('-');
+      looks.set(look);
+      shade.set(tone);
+    };
     return row;
   };
 
@@ -410,7 +428,7 @@
     return String(text).replace(new RegExp('(' + esc(sp.name) + '|' + esc(sp.Name) + ')([’\'])s\\b', 'g'), '$1$2');
   };
 
-  // A page in tabs (File Sharing; Camera & Controller): a bar of tabs at the top, only the chosen tab's cards
+  // A page in tabs (File Sharing): a bar of tabs at the top, only the chosen tab's cards
   // below, room under them. The bar is the only way to switch. A tab can have its own switch in the bar
   // (Camera, Controller: each on or off by itself under the page's switch); its cards dim while it's off.
   // A tab whose cards are all hidden has no button. The chosen tab is remembered here (localStorage).

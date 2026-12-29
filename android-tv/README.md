@@ -1,7 +1,7 @@
 # TwinDesk TV
 
 The app for Android TV and Google TV (Android 7.0 and later). To the computers it is a phone that
-says `caps: ['tv']` (docs/capabilities.md), with only the screen, the sound, files and the computer's
+says `caps: ['tv']` (docs/capabilities.md), with the screen, camera, sound, files, and the computer's
 cursor and keyboard. Phones connect to it as to another phone (their Connect with Android), and
 their Remote page is a trackpad for the TV. Plain Views, the system WebView, OkHttp: the APK is about 350 KB.
 

@@ -3,6 +3,8 @@
 // input travels (tdv2 native or JS, tdv1), how files go (fx2, fx, file.chunk) and why a fallback,
 // the files engine, and the screen's codec and encoder. state.engines from shared/engines.js.
 // UI.enginesRows() → {rows, update(state)}.
+// UI.portRows() → the same: Advanced's TCP port, UDP port and Everything through one port (shared/ports.js,
+// shared/oneport.js). Read at the start: a change shows Restart, for as long as this run uses other ones.
 'use strict';
 
 UI.enginesRows = () => {
@@ -65,6 +67,51 @@ UI.enginesRows = () => {
       engine.row.setHint(e.engineWhy ? t('In TwinDesk itself: {why}', { why: e.engineWhy }) : '');
       screen.row.hidden = !e.screen;
       if (e.screen) screen.v.textContent = [e.screen.codec, e.screen.encoder].filter(Boolean).join(', ');
+    },
+  };
+};
+
+UI.portRows = () => {
+  const { el } = UI;
+  const t = (...args) => (typeof I18n === 'undefined' ? args[0] : I18n.t(...args));
+  const STANDARD = { tcp: 47800, udp: 47801 };
+  // TwinDesk's own for other things, and those Chromium never connects to (shared/ports.js)
+  const TAKEN = { tcp: [47801, 47802, 47803, 47806, 47807, 1719, 1720, 1723, 2049, 3659, 4045, 4190, 5060, 5061, 6000, 6566, 6665, 6666, 6667, 6668, 6669, 6697, 10080], udp: [5353] };
+  const restart = () => { const b = UI.button(t('Restart'), () => UI.api.relaunch(), 'small primary'); b.hidden = true; return b; };
+  const port = (kind, key, label, hint) => {
+    const input = el('input', { type: 'text', class: 'port-in', placeholder: String(STANDARD[kind]), maxLength: 5, inputMode: 'numeric', autocomplete: 'off', spellcheck: false, attrs: { 'aria-label': label } });
+    const again = restart();
+    const row = UI.row(label, hint, [input, again]);
+    let saved = '';
+    input.onchange = () => {
+      const text = input.value.trim(), n = Number(text);
+      const std = !text || n === STANDARD[kind];
+      if (!std && (!/^\d+$/.test(text) || n > 65535 || (n < 1024 && ![53, 80, 443].includes(n)))) row.setHint(t('Use 80, 443 or a number from 1024 to 65535'));
+      else if (TAKEN[kind].includes(n)) row.setHint(t('Port {port} can’t be used here. Use another one', { port: n }));
+      else { row.setHint(hint); UI.api.setApp({ [key]: std ? 0 : n }); return; }
+      input.value = saved;
+    };
+    input.onkeydown = (e) => { if (e.key === 'Enter') input.blur(); };
+    return { row, update(s) {
+      const v = (s.app && s.app[key]) || 0;
+      saved = v ? String(v) : '';
+      if (document.activeElement !== input) input.value = saved;
+      again.hidden = !s.ports || s.ports[kind] === (v || STANDARD[kind]);
+    } };
+  };
+  const tcp = port('tcp', 'tcpPort', t('TCP port'), t('Where other devices connect to this computer. Empty: {port}. Needs a restart', { port: STANDARD.tcp }));
+  const udp = port('udp', 'udpPort', t('UDP port'), t('For finding devices, beside the standard one. Empty: {port}. Needs a restart', { port: STANDARD.udp }));
+  const again = restart();
+  const sw = UI.switch((v) => UI.api.setApp({ onePort: v }), { label: t('Everything through one port') });
+  const one = UI.row(t('Everything through one port'), t('Screens, sound, files, mouse and keyboard all use the TCP port, for networks that open only one. Turn it on on the computer the others connect to. A little slower. Needs a restart'), [sw, again]);
+  return {
+    rows: [tcp.row, udp.row, one],
+    update(s) {
+      if (!s.app) return;
+      tcp.update(s);
+      udp.update(s);
+      sw.set(s.app.onePort === true);
+      again.hidden = !s.ports || s.ports.one === (s.app.onePort === true);
     },
   };
 };

@@ -27,6 +27,7 @@
 
 const crypto = require('crypto');
 const { EventEmitter } = require('events');
+const { ByteQueue } = require('./bytequeue.js');
 const P = require('./protocol.js');
 const { PhoneInput } = require('./phoneinput.js');
 
@@ -131,15 +132,14 @@ class NativeScreen extends EventEmitter {
   _stream(req, res) {
     if (this.req) this.req.destroy(); // a newer one replaces it
     this.req = req;
-    let buf = Buffer.alloc(0);
+    const buf = new ByteQueue();
     let need = 12;
     let head = null;
     req.on('data', (chunk) => {
-      buf = buf.length ? Buffer.concat([buf, chunk]) : chunk;
+      buf.push(chunk);
       while (buf.length >= need) {
         if (!head) {
-          const h = buf.subarray(0, 12);
-          buf = buf.subarray(12);
+          const h = buf.take(12);
           if (h[0] & 0x80) {
             const w = h.readUInt32BE(4);
             const ht = h.readUInt32BE(8);
@@ -155,8 +155,7 @@ class NativeScreen extends EventEmitter {
           need = size;
           continue;
         }
-        const data = Buffer.from(buf.subarray(0, head.size)); // own copy: it goes to the window
-        buf = buf.subarray(head.size);
+        const data = buf.own(head.size); // own copy: it goes to the window
         const f = head.ptsFlags;
         head = null;
         need = 12;

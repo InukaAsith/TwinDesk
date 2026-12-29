@@ -16,6 +16,7 @@ const REQUEST_MS = 3000;
 class Helper extends EventEmitter {
   constructor() {
     super();
+    this.setMaxListeners(100); // every feature listens to it: past Node's 10 by design
     this.proc = null;
     this.buf = '';
     this.nextId = 1;

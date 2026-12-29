@@ -1581,7 +1581,8 @@ Beside the session run the **tdv2** UDP lane for input (`shared/inputlane.js`, `
 cameras and sound. Each is negotiated in hello and welcome and falls back by itself.
 
 Ports: TCP **47800** (the session and files), UDP **47801** (discovery), and the input lane and fx2
-on ports the two sides agree on per session.
+on ports the two sides agree on per session. General › Advanced can change the TCP and UDP port, or send
+everything through the one TCP port ([how](docs/protocol.md#ports-of-your-own-922)). Both are off unless you set them.
 
 </details>
 

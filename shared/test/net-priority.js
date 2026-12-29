@@ -106,7 +106,7 @@ function startWssServer(tlsCreds, onConn) {
 
     // Explicit ask(wifiIp) MUST return the actual respondent at wifiIp (with its own port/fp/name), not cached TB IP!
     let resolved = null;
-    d.waiters.set('192.168.0.89', (dev) => { resolved = dev; d.waiters.delete('192.168.0.89'); });
+    d.waiters.set('192.168.0.89', new Set([(dev) => { resolved = dev; d.waiters.delete('192.168.0.89'); }]));
     d._onMessage(beacon('peer-a', 'MacBook-WiFi', 'CC:DD', 47899), { address: '192.168.0.89', port: 47801 });
     assert.ok(resolved);
     assert.strictEqual(resolved.address, '192.168.0.89');

@@ -133,7 +133,7 @@
     const s = str(v, 2000).trim();
     if (!s) return '';
     try {
-      const u = new URL(/^[a-z][a-z0-9+.-]*:/i.test(s) ? s : `https://${s}`);
+      const u = new URL(/^[a-z][a-z0-9+.-]*:(?!\d+(?:[/?#]|$))/i.test(s) ? s : `https://${s}`);
       return u.protocol === 'http:' || u.protocol === 'https:' ? u.href : '';
     } catch (_) { return ''; }
   }
