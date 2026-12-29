@@ -54,7 +54,7 @@ assert.ok(padBytes({ lx: 'x' }).equals(Buffer.alloc(12)));
   assert.strictEqual(installs, 1, 'installed the first time');
   assert.ok(r.padProc, 'feeding');
   assert.strictEqual(sent.pop().pad, true);
-  assert.deepStrictEqual(r.view.pad, { on: true, supported: true, live: true, busy: '', message: '', name: 'Xbox 360 controller', kind: 'xbox', kinds: ['xbox', 'ds4'] });
+  assert.deepStrictEqual(r.view.pad, { on: true, supported: true, live: true, used: false, busy: '', message: '', name: 'Xbox 360 controller', kind: 'xbox', kinds: ['xbox', 'ds4'] });
   // A PlayStation controller instead (#266): plugged in again as one.
   r.setPadKind('ds4');
   assert.strictEqual(settings.remote.padKind, 'ds4');
@@ -67,6 +67,16 @@ assert.ok(padBytes({ lx: 'x' }).equals(Buffer.alloc(12)));
   server.emit('t:remote.pad', { b: 1, lx: 1 });
   assert.strictEqual(written.length, 1);
   assert.strictEqual(written[0].readUInt16LE(0), 1);
+  // In use only while it's played: gone when the page closes, though it stays plugged in, and what the page lets go
+  // as it closes (all zeros, which may come last) or a stick's drift doesn't bring it back.
+  assert.strictEqual(r.view.pad.used, true, 'played');
+  server.emit('t:remote.release', {});
+  assert.strictEqual(r.view.pad.used, false, 'the page closed');
+  assert.strictEqual(r.view.pad.live, true, 'still plugged in');
+  server.emit('t:remote.pad', { b: 0, lx: 0.02 });
+  assert.strictEqual(r.view.pad.used, false, 'at rest');
+  server.emit('t:remote.pad', { b: 1, lx: 1 });
+  written.length = 1;
 
   // Not taken while this computer's mouse is elsewhere.
   r.atHome = () => false;

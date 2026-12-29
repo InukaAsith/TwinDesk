@@ -19,11 +19,9 @@
 /* In the window's language from the first frame (its address, look-early.js): the page's own words come with its scripts. */
 #boot small { margin-top: -16px; padding: 0 24px; font-size: 13px; color: var(--muted); text-align: center; }
 #boot small::before { content: var(--boot-line, "All your computers and phones as one workspace"); }
-/* A bar that runs on while the page loads, slower the further it gets (the compositor moves it, no script); full once it's there. */
-#boot .boot-bar { position: absolute; bottom: 40px; width: 96px; height: 3px; border-radius: 2px; overflow: hidden; background: color-mix(in srgb, var(--text) 12%, transparent); }
-#boot u { display: block; height: 100%; border-radius: 2px; background: linear-gradient(90deg, #5cc0ff, #a052f8); animation: boot-bar 5s cubic-bezier(0.2, 0.6, 0.35, 1) both; will-change: transform; }
-#boot.gone u { animation: none; }
-@keyframes boot-bar { 0% { transform: translateX(-92%); } 12% { transform: translateX(-45%); } 40% { transform: translateX(-18%); } 100% { transform: translateX(-4%); } }
+/* The version and who makes it, at the bottom. */
+#boot em { position: absolute; bottom: 32px; font-size: 12px; font-style: normal; color: var(--muted); }
+#boot em::before { content: var(--boot-by, "by inukaasith"); }
 /* Moving from the first frame: most starts are over in a third of a second. */
 @keyframes boot-cursor { 0%, 100% { transform: none; } 30%, 44% { transform: translate(36%, 30%); } 74%, 82% { transform: translate(-24%, -6%); } }
 @keyframes boot-back { 0%, 66%, 100% { transform: none; } 30%, 44% { transform: translate(3%, 3%) scale(1.07); } }

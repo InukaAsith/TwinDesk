@@ -15,9 +15,11 @@ Everyone who sent code, reported a problem or tested is thanked under their vers
 
 ## 3.6.4
 
-- **A faster start:** the window opens at once with TwinDesk's logo and a load bar in it, and the app's own files load from one pack.
+- **A faster start:** the window opens at once with TwinDesk's logo in it, and the app's own files load from one pack.
 - **New logo in Liquid Glass,** on the computers, the phones, the TV and the web. General › Appearance › Logo has Flat and Classic too, each dark or light.
 - **Snappier:** a page opens on the press, and Connect and Disconnect show a loading ring at once.
+- **A click in a page's own menu** (Connection, General and the others) is there at once, without gliding, and Connect is inside the address box.
+- **Home's Controller card** goes away when the phone's gamepad closes, not only when the phone disconnects.
 - **Less memory:** about 8 to 14 MB less with the window open, as the app's own text takes less than half the room in memory. The file
   engine (19 MB) no longer runs for computers nearby that aren't paired with this one, and hidden windows for sound and pop-ups go when unused.
 - **Android TV: its screen on the computer** without wireless debugging. Android asks on the TV first (#921 by [@anonysoul](https://github.com/anonysoul)).

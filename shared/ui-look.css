@@ -90,6 +90,10 @@
 .row:has(> .controls :is(.swatches, input[type="text"], input[type="password"])) > .controls { flex: 0 1 auto; flex-wrap: wrap; min-width: 0; max-width: 100%; }
 .row > .controls > :is(input[type="text"], input[type="password"]) { flex: 1 1 190px; min-width: 140px; }
 .row .hint { overflow-wrap: break-word; } /* a long path */
+/* A field with its button inside, at its end (Connect by address) */
+.field-go { position: relative; display: flex; align-items: center; flex: 1 1 280px; min-width: 0; }
+.field-go > input[type="text"] { flex: 1; min-width: 0; width: 100%; padding-inline-end: 140px; }
+.field-go > .btn { position: absolute; inset-inline-end: 4px; }
 .swatches { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; max-width: 400px; }
 .swatch {
   width: 20px; height: 20px; border-radius: 50%; border: 0; padding: 0; background: var(--sw); cursor: default; outline: none;

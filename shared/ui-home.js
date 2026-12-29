@@ -107,7 +107,7 @@
       const box = t && t.closest('.card-wrap');
       if (!box) return;
       if (UI.reveal) UI.reveal(box);
-      box.scrollIntoView({ block: 'start', behavior: 'smooth' });
+      box.scrollIntoView({ block: 'start' });
       box.classList.add('search-hit');
       setTimeout(() => box.classList.remove('search-hit'), 1600);
     }, 80);
