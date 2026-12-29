@@ -319,4 +319,13 @@ function v(tag, ...args) {
   console.log(`VERBOSE [${tag}]`, ...args);
 }
 
-module.exports = { start, dir, open, linkStats, crash, verbose, verboseOn, verboseState, v };
+// A second start while TwinDesk already runs (the Full KVM service at sign-in, then Windows' startup apps; an update's
+// restart; a link or Explorer's menu): it has already written "started" above, so it says it hands over and quits,
+// and with what, so two "started" lines in a row aren't read as two TwinDesks. Links are cut short (they can carry codes).
+function handover(argv = process.argv) {
+  const args = argv.slice(1).map((a) => (/^[a-z][a-z0-9+.-]*:/i.test(a) && !/^[a-z]:[\\/]/i.test(a) ? a.replace(/^([^:]+:).*$/, '$1…') : a))
+    .join(' ').slice(0, 200) || 'no arguments';
+  write(`${stamp()} ---- TwinDesk is already running here: this start (${args}) hands over to it and quits ----\n`);
+}
+
+module.exports = { start, dir, open, linkStats, crash, verbose, verboseOn, verboseState, v, handover };
