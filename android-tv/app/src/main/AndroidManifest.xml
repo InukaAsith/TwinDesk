@@ -44,6 +44,9 @@
         <activity android:name=".ViewerActivity" android:exported="false" android:theme="@style/Tv.Viewer"
             android:screenOrientation="landscape" android:configChanges="keyboard|keyboardHidden|navigation|screenSize|screenLayout|orientation" />
 
+        <activity android:name=".CameraActivity" android:exported="false" android:theme="@style/Tv.Viewer"
+            android:screenOrientation="landscape" android:configChanges="keyboard|keyboardHidden|navigation|screenSize|screenLayout|orientation" />
+
         <service android:name=".TvService" android:exported="false" android:foregroundServiceType="connectedDevice" />
 
         <!-- General › Connect after TV restart switches it on (Store.kt) -->
