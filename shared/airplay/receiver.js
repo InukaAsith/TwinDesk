@@ -31,6 +31,7 @@ const net = require('net');
 const os = require('os');
 const path = require('path');
 const { EventEmitter } = require('events');
+const { ByteQueue } = require('../bytequeue.js');
 const bplist = require('./bplist.js');
 const { FairPlay } = require('./fairplay.js');
 const { Pairing, loadIdentity, sha512 } = require('./pairing.js');
@@ -300,18 +301,22 @@ class Session extends EventEmitter {
         if (this.mirror.sock) this.mirror.sock.destroy();
         this.mirror.sock = c;
         c.setNoDelay(true);
-        let buf = Buffer.alloc(0);
+        const buf = new ByteQueue();
+        let head = null; // the packet coming in, once its header is read
         c.on('error', () => {});
         c.on('data', (d) => {
-          buf = buf.length ? Buffer.concat([buf, d]) : d;
-          while (buf.length >= 128) {
-            const size = buf.readUInt32LE(0);
-            if (size > 32 << 20) return c.destroy();
-            if (buf.length < 128 + size) break;
-            const head = buf.subarray(0, 128);
-            const payload = buf.subarray(128, 128 + size);
-            buf = buf.subarray(128 + size);
-            this._packet(head, payload, ctr);
+          buf.push(d);
+          for (;;) {
+            if (!head) {
+              if (buf.length < 128) break;
+              head = buf.take(128);
+              if (head.readUInt32LE(0) > 32 << 20) return c.destroy();
+            }
+            const size = head.readUInt32LE(0);
+            if (buf.length < size) break;
+            const h = head;
+            head = null;
+            this._packet(h, buf.take(size), ctr);
           }
         });
       });

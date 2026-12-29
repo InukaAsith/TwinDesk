@@ -152,7 +152,7 @@ async function start({ session, bitrateMbps, sourceId, width, height, audio, fps
     const pl = /a=fmtp:\d+ .*profile-level-id=([0-9a-f]{6})/i.exec(pc.localDescription.sdp);
     console.log(`offer: first H.264 profile-level-id ${pl ? pl[1] : 'none'}`);
     api.state({ session, status: 'waiting for answer' });
-    me.statsTimer = setInterval(() => stats(me), 1000);
+    me.statsTimer = setInterval(() => stats(me).catch(() => {}), 1000);
   } catch (e) {
     console.error('capture start failed:', e);
     if (cur === me) api.state({ session, status: `error: ${e.message}` });

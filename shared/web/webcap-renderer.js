@@ -12,6 +12,7 @@ function close() {
   if (!cur) return;
   clearInterval(cur.timer);
   if (cur.stream) cur.stream.getTracks().forEach((t) => t.stop());
+  if (cur.source) cur.source.stop();
   if (cur.pc) cur.pc.close();
   if (cur.actx) cur.actx.close();
   cur = null;
@@ -92,9 +93,9 @@ async function start(o) {
       try { tr.setCodecPreferences(window.TwinDeskScreenCodec.order(RTCRtpSender.getCapabilities('video').codecs, 'h264')); } catch (_) {}
     }
     let at = me.stream ? me.stream.getAudioTracks()[0] : null;
-    if (!at && o.audio === 'source' && o.label) at = await sourceTrack(o.label).catch((e) => { console.warn('sound: ' + e.message); return null; });
+    if (!at && o.audio === 'source' && o.label) me.source = at = await sourceTrack(o.label).catch((e) => { console.warn('sound: ' + e.message); return null; });
     else if (!at && o.audio) at = await helperTrack(me, o.worklet);
-    if (cur !== me) return;
+    if (cur !== me) return void (me.source && me.source.stop());
     if (at) pc.addTransceiver(at, { direction: 'sendonly', streams: [me.stream || new MediaStream([at])] });
     if (!vt && !at) throw new Error('nothing to send');
     pc.onicecandidate = (e) => e.candidate && cur === me && api.send({ t: 'rtc.ice', session: o.session, candidate: e.candidate.toJSON() });

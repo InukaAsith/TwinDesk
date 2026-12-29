@@ -48,6 +48,7 @@ const Kvm = require('./kvm');
 const { AutoJoin } = require('./autojoin');
 const LayoutSync = require('./layout-sync'); // the mesh's shared layout (docs/mesh.md)
 const Hud = require('../hud');
+const IdleWindow = require('../../shared/idlewindow.js');
 const Sound = require('../sound');
 const FileDrop = require('../filedrop');
 const FileRecv = require('../filerecv');
@@ -443,6 +444,9 @@ function start() {
   helper = new Helper(() => system.inputBlocker(session));
   if (require('../../shared/edition.js').fullKvm()) require('../fullkvm/manager.js').attach({ helper, hub, name: () => device.name, settings: () => settings, save: saveSettings, may: (id, cls) => (cls === 'phone' ? true : !!mgr && mgr.mayUnlock(id)) }); // phones: only directly connected; computers: mesh managers it accepted for Unlock (shared/mesh-mgr.js) // the Full KVM build: its tab and service (docs/full-kvm.md)
   hud = new Hud(() => settings);
+  hud.keep = () => hub._connectedIds().length > 0;
+  hub.on('peerAdded', () => hud.warm());
+  hub.on('peerRemoved', () => hud.idle());
   // Files from every device, each on its own link: the computer driving this one isn't selected here
   // (shared/files-mesh.js). fileRecv and dragRecv are the set's single-receiver API.
   // A phone's Send to another computer of the mesh: taken here and passed on (shared/files-relay.js).
@@ -2267,3 +2271,4 @@ app.on('before-quit', () => {
 
 // Closing the main window only hides it while there is a tray; the app lives there until Quit.
 app.on('window-all-closed', () => { if (!tray) app.quit(); });
+IdleWindow.allowed = () => !!tray; // no tray: the last hidden window going would quit the app
