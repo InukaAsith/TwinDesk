@@ -248,11 +248,9 @@ final class Capture {
 
   func handleWheel(_ type: CGEventType, _ event: CGEvent) -> Unmanaged<CGEvent>? {
     if type == .tapDisabledByTimeout || type == .tapDisabledByUserInput {
-      if (capturing && capMouse) || wheelDrain.isActive(now: now()) {
-        setWheelTapEnabled(true)
-      } else {
-        cancelWheelDrain()
-      }
+      // Not wanted now: it stays off. macOS says this after every tapEnable(false), also of a tap that's off already, so
+      // turning it off again here never ended: a third of a core or more, and the pointer stopped crossing (#895).
+      if (capturing && capMouse) || wheelDrain.isActive(now: now()) { setWheelTapEnabled(true) }
       return Unmanaged.passUnretained(event)
     }
     if capturing && capMouse {
