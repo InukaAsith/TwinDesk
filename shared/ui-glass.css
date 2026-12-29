@@ -193,6 +193,7 @@ html[dir="rtl"] .code,
 html[dir="rtl"] .code-hint { direction: ltr; unicode-bidi: isolate; }
 html[dir="rtl"] input[type="text"],
 html[dir="rtl"] input[type="search"],
+html[dir="rtl"] input[type="password"],
 html[dir="rtl"] textarea { unicode-bidi: plaintext; }
 html[dir="rtl"] .page-head h1,
 html[dir="rtl"] .app-name { letter-spacing: normal; }
