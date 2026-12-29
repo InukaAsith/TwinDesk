@@ -155,5 +155,11 @@
   "Cancel": "取消",
   "Back": "返回",
   "Waiting for {name} to confirm…": "正在等待 {name} 确认…",
-  "Waiting for {name}: tap Pair there when the codes match.": "正在等待 {name}：确认配对码一致后请在对方设备上点击「配对」。"
+  "Waiting for {name}: tap Pair there when the codes match.": "正在等待 {name}：确认配对码一致后请在对方设备上点击「配对」。",
+  "This TV on {name}": "在 {name} 上查看电视画面",
+  "Sharing this TV’s screen to {name}.": "正在将本电视画面共享给 {name}。",
+  "{name} wants to see this TV’s screen. Tap Start and allow screen capture.": "{name} 请求查看本电视画面，请点击「开始」并允许录屏。",
+  "Start": "开始",
+  "Show this TV on {name}": "在 {name} 上显示电视画面",
+  "Opens this TV’s screen in a window on {name}.": "在 {name} 上以窗口形式打开本电视画面。"
 }

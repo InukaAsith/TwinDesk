@@ -36,6 +36,7 @@ class Tv private constructor(val ctx: Context) : Link.Events {
     val store = Store(ctx)
     val link = Link(store, this)
     val screen = Screen(this)
+    val mirror = TvMirror(this)
     val sound = Sound(this)
     val camera = Camera(this)
     val files = Files(this)
@@ -43,6 +44,7 @@ class Tv private constructor(val ctx: Context) : Link.Events {
     val discovery = Discovery(ctx, { store.deviceId to store.deviceName }, ::changed, ::onInvite, { phones.port })
     private val watchers = mutableSetOf<() -> Unit>()
     private var shown = 0 // activities on screen
+    val isShown get() = shown > 0
     @Volatile var inputAsked = false; private set // the computer's cursor came over and the service is off
     @Volatile private var pointerAt = 0L
     private var retryUntil = 0L
@@ -97,7 +99,7 @@ class Tv private constructor(val ctx: Context) : Link.Events {
 
     init {
         I18n.init(ctx, store)
-        link.busyHere = { screen.viewing || sound.playing || camera.viewing || files.busy || System.currentTimeMillis() - pointerAt < 15000 }
+        link.busyHere = { screen.viewing || mirror.on || mirror.wanted || sound.playing || camera.viewing || files.busy || System.currentTimeMillis() - pointerAt < 15000 }
     }
 
     fun setLanguage(code: String) {
@@ -256,7 +258,7 @@ class Tv private constructor(val ctx: Context) : Link.Events {
         (ctx.getSystemService(Context.WINDOW_SERVICE) as WindowManager).defaultDisplay.getRealMetrics(dm)
         return msg(Proto.T.PHONE_INFO, "model" to Build.MODEL, "maker" to Build.MANUFACTURER, "release" to Build.VERSION.RELEASE, "sdk" to Build.VERSION.SDK_INT,
             "display" to JSONObject().put("w", dm.widthPixels).put("h", dm.heightPixels).put("rot", 0).put("dpi", dm.densityDpi),
-            "app" to BuildConfig.VERSION_NAME, "caps" to jsonArray(listOf("tv")), "platform" to "tv")
+            "app" to BuildConfig.VERSION_NAME, "caps" to jsonArray(listOf("tv", "mirror.native")), "platform" to "tv")
     }
 
     // phone.input {on, via: phone}: the computer's mouse and keyboard come through InputService. A computer
@@ -273,7 +275,7 @@ class Tv private constructor(val ctx: Context) : Link.Events {
     override fun onMessage(m: JSONObject) {
         val t = m.optString("t")
         main.post {
-            if (screen.onMessage(t, m) || sound.onMessage(t, m) || camera.onMessage(t, m) || files.onMessage(t, m)) return@post
+            if (screen.onMessage(t, m) || mirror.onMessage(t, m) || sound.onMessage(t, m) || camera.onMessage(t, m) || files.onMessage(t, m)) return@post
             when (t) {
                 Proto.T.PAIR_SYNC -> onSync(m)
                 Proto.T.ADB_BRIDGE -> updateInputRoute { bridgeState(m.optString("state")) }
@@ -313,6 +315,7 @@ class Tv private constructor(val ctx: Context) : Link.Events {
             told = null
             updateInputRoute { reset() }
             screen.onClosed()
+            mirror.onClosed()
             sound.stop()
             camera.onClosed()
             files.onClosed()

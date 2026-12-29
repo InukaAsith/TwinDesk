@@ -599,6 +599,21 @@ class MainActivity : Activity() {
         choices(tr("Resolution"), tv.RES.map { it.first.toString() to tr(it.second) }, tv.store.value("res", "1080")) { tv.setValue("res", it.toInt()) }
         choices(tr("Smoothness"), tv.PACE.map { it.first to tr(it.second) }, tv.store.value("pace", "fast")) { tv.setValue("pace", it) }
         text(tr("The same settings as Share screen on {name}: a change on either one changes both.", "name" to h.name), 15f)
+        heading(tr("This TV on {name}", "name" to h.name))
+        when {
+            tv.mirror.on -> {
+                text(tr("Sharing this TV’s screen to {name}.", "name" to h.name), 15f)
+                row(button(tr("Stop sharing"), "mirror:stop") { tv.mirror.stop() })
+            }
+            tv.mirror.wanted -> {
+                text(tv.mirror.error.ifEmpty { tr("{name} wants to see this TV’s screen. Tap Start and allow screen capture.", "name" to h.name) }, 15f)
+                row(button(tr("Start"), "mirror:start") { tv.mirror.startConsent(this) }, button(tr("Cancel"), "mirror:cancel") { tv.mirror.stop() })
+            }
+            else -> {
+                row(button(tr("Show this TV on {name}", "name" to h.name), "mirror:open") { tv.mirror.openOnComputer() })
+                text(tr("Opens this TV’s screen in a window on {name}.", "name" to h.name), 15f)
+            }
+        }
     }
 
     private fun sound() {
