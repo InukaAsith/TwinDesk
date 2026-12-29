@@ -263,7 +263,11 @@
           until = v.until || Date.now() + 120000;
         }, () => { busy = false; until = Date.now() + 15000; });
       };
-      const c = card(tr('Pair a phone'), tr('Scan with the TwinDesk app or the iPhone camera'), [el('div', { class: 'hm-pair' }, [qr])]);
+      // The words on the left, the code on the right, then the way to Connection, where phones are paired.
+      const go = el('button', { class: 'hm-pair-go', attrs: { 'aria-label': tr('Connection'), title: tr('Connection') } }, [icon('next', 16)]);
+      go.onclick = () => UI.go('connection');
+      const c = el('section', { class: 'card hm-card hm-pair' }, [
+        el('header', { class: 'hm-head' }, [el('h3', { text: tr('Pair a phone') }), el('p', { text: tr('Scan with the TwinDesk app or the iPhone camera') })]), qr, go]);
       c.dataset.room = '1';
       return { el: c, paint };
     } },
@@ -331,10 +335,10 @@
   // Explore turned off (General › Modules): no card for it either.
   if (window.TdModules && TdModules.pageOff(TdModules.off || [], 'explore')) delete OWN.explore;
 
-  const SIZE = { away: [12, 5], me: [12, 3], nearby: [6, 6], pair: [6, 6], explore: [7, 6], share: [5, 6], start: [12, 4], paired: [12, 5], found: [6, 6], webdevs: [6, 6] };
-  const FRESH = { explore: [12, 6], share: [12, 5] }; // nothing paired yet: Explore and Share each across the row
+  const SIZE = { away: [12, 5], me: [12, 3], nearby: [6, 5], pair: [6, 5], explore: [7, 5], share: [5, 5], start: [12, 4], paired: [12, 5], found: [6, 6], webdevs: [6, 6] };
+  const FRESH = { explore: [12, 4], share: [12, 5] }; // nothing paired yet: Explore and Share each across the row
   const SHOWN = ['away', 'me', 'nearby', 'paired', 'pair', 'explore', 'share', 'start'];
-  if (!OWN.explore) SIZE.share = [12, 6]; // the row Explore shared, to itself
+  if (!OWN.explore) SIZE.share = [12, 5]; // the row Explore shared, to itself
 
   UI.tab({
     id: 'home',
