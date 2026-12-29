@@ -428,7 +428,7 @@
     return String(text).replace(new RegExp('(' + esc(sp.name) + '|' + esc(sp.Name) + ')([’\'])s\\b', 'g'), '$1$2');
   };
 
-  // A page in tabs (File Sharing; Camera & Controller): a bar of tabs at the top, only the chosen tab's cards
+  // A page in tabs (File Sharing): a bar of tabs at the top, only the chosen tab's cards
   // below, room under them. The bar is the only way to switch. A tab can have its own switch in the bar
   // (Camera, Controller: each on or off by itself under the page's switch); its cards dim while it's off.
   // A tab whose cards are all hidden has no button. The chosen tab is remembered here (localStorage).
