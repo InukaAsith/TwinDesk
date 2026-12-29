@@ -2390,6 +2390,7 @@ internal fun ColumnScope.HeroBody(core: Core, v: Int, me: String, host: Host?, l
             else -> tr("No computer paired")
         }
         val show = { core.ctx.startActivity(Intent(core.ctx, ViewerActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+        val canUnlock = host != null && core.unlock.canUnlockHost()
         val canLock = host != null && c?.optJSONObject("can")?.optBoolean("lock") == true
         // On Bluetooth: a direct Wi-Fi link on request, or made for files and screens: Back to Bluetooth ends it (both sides).
         val onWifi = core.net.wanted("user") || core.net.linked
@@ -2400,7 +2401,8 @@ internal fun ColumnScope.HeroBody(core: Core, v: Int, me: String, host: Host?, l
             Row(if (fill) Modifier.fillMaxWidth() else Modifier, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 val m = if (fill) Modifier.weight(1f) else Modifier
                 if (host != null) HeroButton(tr("Screen"), Ico.display, true, m, show)
-                if (canLock) HeroButton(tr("Lock"), Ico.lock, false) { core.dev.ask("lock") }
+                if (canUnlock) HeroButton(tr("Unlock"), Ico.lock, false) { core.unlock.want() }
+                else if (canLock) HeroButton(tr("Lock"), Ico.lock, false) { core.dev.ask("lock") }
                 if (ph != null && ph.can("screen")) HeroButton(tr("Screen"), Ico.phone, true, m) { PeerScreen.view(ph, core.ctx) }
             }
         }
