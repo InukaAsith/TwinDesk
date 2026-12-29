@@ -315,14 +315,16 @@ function start() {
     show: () => goTab('files'),
     open: (f) => require('electron').shell.openPath(f),
   });
-  // The files engine (shared/fx2.js) stays up while another TwinDesk computer is on the network: a
-  // session with it then starts without waiting for it. Alone, it isn't running at all.
-  const fx2Nearby = () => { if (link.fx2) link.fx2.need('nearby', discovery.found.size > 0); };
+  // The files engine (shared/fx2.js) stays up while a paired computer is on the network: a session with it
+  // then starts without waiting for it. Otherwise it isn't running (19 MB): a connection coming or going starts it.
+  const fx2Known = (d) => !!(guest.pairing && guest.pairing.macId === d.id) || !!(link.pairing && link.pairing.list().some((p) => p.id === d.id));
+  const fx2Nearby = () => { if (link.fx2) link.fx2.need('nearby', [...discovery.found.values()].some(fx2Known)); };
   discovery.on('change', fx2Nearby);
   fx2Nearby();
   startHost(guest);
   link.onState(() => {
     discovery.wantProbes = link.snapshot().link.state !== 'connected'; // probe every 10 s only while not connected
+    fx2Nearby(); // paired or forgotten meanwhile
     pushState();
   });
   clip = new Clip(link, () => settings.clipboard, pushState, { popup: (kind, text) => hud && hud.show(kind, text), peerName });

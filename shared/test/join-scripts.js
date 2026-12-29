@@ -8,6 +8,7 @@ const os = require('os');
 const path = require('path');
 const vm = require('vm');
 const { join } = require('../../tools/join-scripts.js');
+const { lean } = require('../../tools/lean-js.js'); // a joined script has no comments
 const { SCRIPTS } = require('../modules.js');
 
 const ROOT = path.join(__dirname, '..', '..');
@@ -27,7 +28,7 @@ function runs(root, page, off, plug) {
     c.window = c;
     vm.runInNewContext(modload, c);
   }
-  return { text: out.map((s) => fs.readFileSync(path.join(base, s), 'utf8')).join('\n;\n'), files: out.length, skipped: TdModules.skipped };
+  return { text: out.map((s) => lean(fs.readFileSync(path.join(base, s), 'utf8'))).join('\n;\n'), files: out.length, skipped: TdModules.skipped };
 }
 
 try {

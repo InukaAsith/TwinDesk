@@ -9,7 +9,8 @@
 //
 //   start(root) first thing in main.js; use(root, cacheDir) → true with a pack.
 //
-// app.pack:   'TDPACK1\n', the index's length (u32), the index {hash, files: {path: [at, bytes]}}, the texts.
+// app.pack:   'TDPACK1\n', the index's length (u32), the index {hash, files: {path: [at, bytes, 1: Latin-1]}},
+//             the texts (tools/lean-js.js).
 // code.cache: 'TDCODE1\n', the same, its index {key, files}, V8's data.
 'use strict';
 
@@ -72,7 +73,7 @@ function use(root, cacheDir) {
   const text = (at) => {
     const b = Buffer.allocUnsafe(at[1]);
     if (fs.readSync(pack.fd, b, 0, b.length, pack.base + at[0]) !== b.length) throw new Error('app.pack is cut short');
-    return b.toString('utf8');
+    return b.toString(at[2] ? 'latin1' : 'utf8');
   };
 
   const fromDisk = Module._extensions['.js'];

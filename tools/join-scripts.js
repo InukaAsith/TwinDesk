@@ -3,12 +3,13 @@
 //   node tools/join-scripts.js <staging folder> <page.html>…   (paths in it; run before make-apppack.js)
 // Scripts that follow each other become one, in their order, in shared/ (where the ones that look for files beside them are).
 // Those a module can switch off (shared/modload.js) are joined among themselves: with one of them off, each loads alone, as from source.
-// The scripts themselves stay in the package. What's joined is what runs from source: nothing is rewritten or left out.
+// The scripts themselves stay in the package. What's joined is what runs from source, without its comments (lean-js.js).
 'use strict';
 
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
+const { lean } = require('./lean-js.js');
 
 const TAG = /^[ \t]*<script src="([^"]+)"(?: data-src="([^"]+)")?( data-if="[^"]+")?><\/script>[ \t]*$/;
 const ALONE = /(^|\/)(look-early|boot|modload)\.js$/; // before the first picture, or what loads the others
@@ -26,7 +27,7 @@ function join(root, page) {
     if (!run) return;
     if (run.list.length < 2) out.push(...run.lines);
     else {
-      const to = `${name}-${++n}.js`, text = run.list.map((s) => run.text.get(s)).join('\n;\n');
+      const to = `${name}-${++n}.js`, text = run.list.map((s) => lean(run.text.get(s)) ?? run.text.get(s)).join('\n;\n');
       new vm.Script(text, { filename: to }); // the same name twice, or half a file: the build stops
       fs.writeFileSync(path.join(root, 'shared', to), text);
       out.push(run.module ? `  <script src="${shared}/modload.js" data-src="${run.list.join(' ')}" data-joined="${shared}/${to}"></script>` : `  <script src="${shared}/${to}"></script>`);
