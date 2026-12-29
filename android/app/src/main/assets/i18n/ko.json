@@ -1113,7 +1113,7 @@
   "{h} h": "{h}시간",
   "{h} h {m} min": "{h}시간 {m}분",
   "{n} min": "{n}분",
-  "Theme, accent colour and language": "테마, 강조 색상 및 언어",
+  "Theme and accent colour": "테마 및 강조 색상",
   "What TwinDesk may use on this device": "이 기기에서 TwinDesk가 사용할 수 있는 항목",
   "Zoom": "확대/축소",
   "Open permissions": "권한 열기",

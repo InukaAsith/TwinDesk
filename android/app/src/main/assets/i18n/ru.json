@@ -1113,7 +1113,7 @@
   "{h} h": "{h} ч",
   "{h} h {m} min": "{h} ч {m} мин",
   "{n} min": "{n} мин",
-  "Theme, accent colour and language": "Тема, цвет акцента и язык",
+  "Theme and accent colour": "Тема и цвет акцента",
   "What TwinDesk may use on this device": "Что TwinDesk может использовать на этом устройстве",
   "Zoom": "Масштаб",
   "Open permissions": "Открыть разрешения",

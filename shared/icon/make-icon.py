@@ -271,7 +271,7 @@ def place(out):
     res = ('android', 'app', 'src', 'main', 'res')
     for d, n in (('mdpi', 48), ('hdpi', 72), ('xhdpi', 96), ('xxhdpi', 144), ('xxxhdpi', 192)):
         put('teindesk-dark', n, *res, f'mipmap-{d}', 'ic_launcher.png')
-    put('mark', 512, *res, 'drawable-nodpi', 'twindesk_logo.png')
+    put('mark-flat', 512, *res, 'drawable-nodpi', 'twindesk_logo.png')
     tv = ('android-tv', 'app', 'src', 'main', 'res')
     put('mark', 240, *tv, 'drawable-nodpi', 'twindesk_logo.png')
     put('teindesk-dark', 96, *tv, 'mipmap-xhdpi', 'ic_launcher.png')

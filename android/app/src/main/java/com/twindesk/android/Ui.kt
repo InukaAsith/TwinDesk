@@ -201,6 +201,7 @@ object Ico {
     val files = lineIcon("files", "M3 5h5l1.5 2H17v9H3z")
     val audio = lineIcon("audio", "M4 8h3l4-3v10l-4-3H4z M14 7.5c1 .8 1 4.2 0 5 M16 5.5c2.2 1.8 2.2 7.2 0 9")
     // A gear (the computers' own, shared/ui-feed.js), not rays: those read as brightness.
+    val globe = lineIcon("globe", "M10 3a7 7 0 1 1 0 14a7 7 0 0 1 0-14z M3 10h14 M10 3c-3.4 3.9-3.4 10.1 0 14 M10 3c3.4 3.9 3.4 10.1 0 14")
     val general = lineIcon("general", "M16.02 8.14 L18.04 8.37 L18.04 11.63 L16.02 11.86 L15.57 12.94 L16.83 14.53 L14.53 16.83 L12.94 15.57 L11.86 16.02 L11.63 18.04 L8.37 18.04 L8.14 16.02 L7.06 15.57 L5.47 16.83 L3.17 14.53 L4.43 12.94 L3.98 11.86 L1.96 11.63 L1.96 8.37 L3.98 8.14 L4.43 7.06 L3.17 5.47 L5.47 3.17 L7.06 4.43 L8.14 3.98 L8.37 1.96 L11.63 1.96 L11.86 3.98 L12.94 4.43 L14.53 3.17 L16.83 5.47 L15.57 7.06Z M12.5 10a2.5 2.5 0 1 1-5 0a2.5 2.5 0 1 1 5 0z")
     val about = lineIcon("about", "M10 2.5a7.5 7.5 0 1 0 0 15 7.5 7.5 0 0 0 0-15z M10 9v5 M10 6.2v.1")
     val activity = lineIcon("activity", "M3.5 5h13 M3.5 10h13 M3.5 15h8") // a short list, as on the computers
@@ -254,7 +255,7 @@ private val GLASS = mapOf(
     "lock" to R.drawable.glass_lock, "sleep" to R.drawable.glass_sleep, "dnd" to R.drawable.glass_dnd, "mic" to R.drawable.glass_mic,
     "gamepad" to R.drawable.glass_gamepad, "air" to R.drawable.glass_air, "present" to R.drawable.glass_present, "media" to R.drawable.glass_media,
     "play" to R.drawable.glass_play, "pause" to R.drawable.glass_pause, "next" to R.drawable.glass_next, "bluetooth" to R.drawable.glass_bluetooth,
-    "flick" to R.drawable.glass_flick, "puzzle" to R.drawable.glass_plugins, "history" to R.drawable.glass_history, "shield" to R.drawable.glass_shield,
+    "flick" to R.drawable.glass_flick, "puzzle" to R.drawable.glass_plugins, "history" to R.drawable.glass_history, "globe" to R.drawable.glass_globe, "shield" to R.drawable.glass_shield,
 )
 
 // Each decoded once for the whole app, no larger than this screen shows it (painterResource would do it again in every place,
@@ -286,7 +287,7 @@ fun Tile(icon: ImageVector, colors: List<Color>, size: Int = 26, alpha: Float = 
 }
 
 @Composable
-// The mark, without a box: on either theme.
+// The mark, the flat one without a box: on either theme.
 fun Logo(size: Int) = Image(painterResource(R.drawable.twindesk_logo), "TwinDesk", Modifier.size(size.dp))
 
 @Composable
