@@ -290,12 +290,15 @@
     const pick = () => onChange(tone ? look + '-' + tone : look === 'glass' ? '' : look);
     const shade = UI.segmented([{ value: '', label: t('Automatic') }, { value: 'dark', label: t('Dark') }, { value: 'light', label: t('Light') }], (v) => { tone = v; pick(); });
     const looks = UI.pictures([['glass', 'Liquid Glass'], ['flat', t('Flat')], ['classic', t('Classic')]]
-      .map(([value, label]) => ({ value, label, image: UI.el('span', { class: 'logo-pic' }, [UI.el('i', { class: 'logo-' + value })]) })), (v) => { look = v; pick(); }, t('Logo'));
+      .map(([value, label]) => ({ value, label, image: UI.el('span', { class: 'logo-pic' }, [UI.el('i', { class: 'logo-' + value })]) })), (v) => { look = v; toned(); pick(); }, t('Logo'));
+    // Liquid Glass has no box to be dark or light, but in the Mac's Dock.
+    const toned = () => { shade.el.style.display = look === 'glass' && !/Mac/.test(navigator.platform) ? 'none' : ''; };
     const row = UI.row(t('Logo'), '', [shade.el, looks.el]);
     row.classList.add('logo-row');
     row.render = (v) => {
       [look, tone = ''] = (v || 'glass').split('-');
       looks.set(look);
+      toned();
       shade.set(tone);
     };
     return row;

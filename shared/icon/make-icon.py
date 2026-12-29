@@ -3,7 +3,8 @@
 # every app's own copy of them (place()).
 # The mark: a blue macOS window in front of a violet Windows window, and one cursor where they overlap, on a
 # near-black tile (dark) or a pale one (light). Three looks (General > Appearance > Logo): coloured glass
-# (Apple's Liquid Glass); flat/, the same without it; classic/, the one before them: frosted windows on a blue-violet tile or a black one.
+# (mark.png, the start screen's own drawing: make-mark.js), in the apps and on the taskbar without a tile; flat/, on its tile; classic/, the one before them: frosted windows on a blue-violet tile or a black one.
+import importlib.util
 import os
 import sys
 from PIL import Image, ImageChops, ImageDraw, ImageFilter
@@ -82,46 +83,27 @@ def flat(im, box, r, stops, bar):
     return paint(im, ImageChops.multiply(ring, diag().point(lambda v: 170 - int(v * 0.6))), (255, 255, 255, 255))
 
 
-def pane(im, box, r, stops, bar, clear):
-    """A window of flat coloured glass (Apple's Liquid Glass): an even colour, `clear` of it what's behind, softened;
-    a lighter title bar; the light on its edge, brightest at two opposite corners, and a little of it inside."""
-    m = rounded(box, r)
-    behind = im.filter(ImageFilter.GaussianBlur(9 * k))  # before our own shadow
-    sh = Image.new('L', (S, S), 0)
-    ImageDraw.Draw(sh).rounded_rectangle(P(box[0], box[1] + 18, box[2], box[3] + 24), radius=r * k, fill=105)
-    im = paint(im, sh.filter(ImageFilter.GaussianBlur(24 * k)), (14, 8, 54, 255))
-    w, h = (box[2] - box[0]) * k, (box[3] - box[1]) * k
-    down = Image.linear_gradient('L').resize((w, h))
-    chans = [down.point([round(stops[0][c] + (stops[1][c] - stops[0][c]) * i / 255) for i in range(256)]) for c in range(3)]
-    face = Image.new('RGBA', (S, S), (0, 0, 0, 0))
-    face.paste(Image.merge('RGBA', chans + [Image.new('L', (w, h), 255)]), (box[0] * k, box[1] * k))
-    behind = ImageChops.lighter(behind, face.point(lambda v: v * 3 // 4))  # a black tile behind it doesn't dull it
-    behind.putalpha(255)
-    im = Image.composite(Image.blend(face, behind, clear), im, m)
-    top = Image.new('L', (S, S), 0)
-    ImageDraw.Draw(top).rectangle(P(box[0], box[1], box[2], box[1] + 104), fill=255)
-    im = paint(im, ImageChops.multiply(top, m), (255, 255, 255, bar))
-    light = Image.new('L', (S, S), 0)  # along the diagonal of the window itself: bright, faint, bright
-    a = ImageChops.add(down.point(lambda v: v // 2), Image.linear_gradient('L').rotate(90).transpose(Image.FLIP_LEFT_RIGHT).resize((w, h)).point(lambda v: v // 2))
-    light.paste(a.point(lambda v: 60 + round(195 * (abs(v - 127.5) / 127.5) ** 1.4)), (box[0] * k, box[1] * k))
-    inner = ImageChops.subtract(m, rounded((box[0] + 20, box[1] + 20, box[2] - 20, box[3] - 20), r - 18).filter(ImageFilter.GaussianBlur(9 * k)))
-    im = paint(im, ImageChops.multiply(ImageChops.multiply(inner, light), m).point(lambda v: v * 95 // 255), (255, 255, 255, 255))
-    ring = ImageChops.subtract(m, rounded((box[0] + 6, box[1] + 6, box[2] - 6, box[3] - 6), r - 6))
-    return paint(im, ImageChops.multiply(ring, light), (255, 255, 255, 255))
-
-
 def tile(dark):
     return gradient([(0, hexc('#26262c')), (1, hexc('#030304'))] if dark else [(0, hexc('#ffffff')), (1, hexc('#dfe3f1'))])
 
 
-def icon(dark=False, look='glass'):
-    if look != 'classic':
-        im = tile(dark) if dark is not None else Image.new('RGBA', (S, S), (0, 0, 0, 0))  # None: the mark alone
+def mark(n):
+    """The mark alone, n px, with nothing behind it."""
+    return Image.open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'mark.png')).convert('RGBA').resize((n, n), Image.LANCZOS)
+
+
+def icon(dark=False, look='glass', wide=0.74):
+    if look == 'glass':  # `wide`: the mark's part of the tile
+        im = tile(dark); n = round(S * wide)
+        im.alpha_composite(mark(n), ((S - n) // 2, (S - n) // 2))
+        return im
+    if look == 'flat':
+        im = tile(dark)
         B = (392, 352, 872, 772)
-        im = flat(im, B, 64, (hexc('#9a7bff'), hexc('#b44df5')), 62) if look == 'flat' else pane(im, B, 64, (hexc('#a878ff'), hexc('#a052f8')), 62, 0.1)
+        im = flat(im, B, 64, (hexc('#9a7bff'), hexc('#b44df5')), 62)
         buttons(ImageDraw.Draw(im), B, (255, 255, 255, 255), 11)
         A = (152, 212, 632, 632)
-        im = flat(im, A, 64, (hexc('#62d4ff'), hexc('#2f6bff')), 88) if look == 'flat' else pane(im, A, 64, (hexc('#5cc0ff'), hexc('#3385ff')), 74, 0.34)
+        im = flat(im, A, 64, (hexc('#62d4ff'), hexc('#2f6bff')), 88)
         return finish(im, A)
     # Blue -> violet tile with soft cyan and pink light for the glass to blur. The dark
     # version is a plain black tile with smoked glass.
@@ -182,11 +164,12 @@ def framed(im, full):
         o.paste(im, (0, 0), rounded((0, 0, 1023, 1023), 224))
         return o.resize((1024, 1024), Image.LANCZOS)
     sh = Image.new('L', (S, S), 0)
-    ImageDraw.Draw(sh).rounded_rectangle(P(100, 112, 924, 936), radius=185 * k, fill=110)
+    a, b, r = 80, 944, 194  # the Dock's box: a little more than Apple's 824 of 1024
+    ImageDraw.Draw(sh).rounded_rectangle(P(a, a + 12, b, b + 12), radius=r * k, fill=110)
     o = paint(o, sh.filter(ImageFilter.GaussianBlur(14 * k)), (0, 0, 0, 255))
     layer = Image.new('RGBA', (S, S), (0, 0, 0, 0))
-    layer.paste(im.resize((round(S * 824 / 1024),) * 2, Image.LANCZOS), (100 * k, 100 * k))
-    o.paste(layer, (0, 0), rounded((100, 100, 924, 924), 185))
+    layer.paste(im.resize(((b - a) * k,) * 2, Image.LANCZOS), (a * k, a * k))
+    o.paste(layer, (0, 0), rounded((a, a, b, b), r))
     return o.resize((1024, 1024), Image.LANCZOS)
 
 
@@ -205,6 +188,20 @@ def make(out, look):
             full.resize((n, n), Image.LANCZOS).save(os.path.join(out, f'{name}-{n}.png'))
 
 
+def ico(path, ims): ims[-1].save(path, sizes=[i.size for i in ims], append_images=ims[:-1])
+
+
+def windows_icons(root):
+    """window.ico, the taskbar's: the mark without a box, the smallest sizes the tray's (make-tray.py), drawn for each of them.
+    icon.ico, the program's own: that at the sizes of a pinned taskbar button, and on its box at Start's and the desktop's."""
+    spec = importlib.util.spec_from_file_location('tray', os.path.join(os.path.dirname(os.path.abspath(__file__)), 'make-tray.py'))
+    tray = importlib.util.module_from_spec(spec); spec.loader.exec_module(tray)
+    small = {n: tray.fluent(n) if n < 30 else mark(n) for n in (16, 20, 24, 30, 32, 36, 40, 48, 64, 96, 256)}
+    ico(os.path.join(root, 'windows', 'assets', 'window.ico'), list(small.values()))
+    box = framed(icon(True, wide=0.8), True)
+    ico(os.path.join(root, 'windows', 'installer', 'icon.ico'), [small[n] if n in (16, 20, 24, 30, 36) else box.resize((n, n), Image.LANCZOS) for n in (16, 20, 24, 30, 32, 36, 40, 48, 64, 96, 128, 256)])
+
+
 LOOKS = (('glass', ''), ('flat', 'flat/'), ('classic', 'classic/'))
 
 
@@ -212,7 +209,7 @@ def place(out):
     """Each app's own sizes, from the 1024 px masters."""
     root = os.path.join(out, '..', '..')
     art = {n: Image.open(os.path.join(out, *n.split('/')) + '.png').convert('RGBA') for n in (
-        'teindesk', 'teindesk-dark', 'teindesk-mac', 'teindesk-dark-mac',
+        'mark', 'teindesk', 'teindesk-dark', 'teindesk-mac', 'teindesk-dark-mac',
         *(f'{look}/teindesk{x}' for look in ('flat', 'classic') for x in ('', '-dark', '-mac', '-dark-mac')))}
 
     def put(name, n, *path, **kw):
@@ -220,39 +217,37 @@ def place(out):
 
     for app in ('linux', 'windows', 'mac'):
         for i in (1, 2, 3, 4):
-            put('teindesk-dark', 60 * i, app, 'assets', f'sidebar-icon@{i}x.png')
-            put('teindesk', 60 * i, app, 'assets', f'sidebar-icon-light@{i}x.png')
+            put('mark', 60 * i, app, 'assets', f'sidebar-icon@{i}x.png', optimize=True)
         # The window's (the Dock's) with another logo picked: General > Appearance > Logo (shared/look.js).
         m = '-mac' if app == 'mac' else ''
         for logo, d in LOOKS:
+            if logo == 'glass' and not m: continue  # the mark: window.ico, icon.png
             put(d + 'teindesk-dark' + m, 512 if m else 256, app, 'assets', f'logo-{logo}.png', optimize=True)
             put(d + 'teindesk' + m, 512 if m else 256, app, 'assets', f'logo-{logo}-light.png', optimize=True)
-    for logo, d in LOOKS:
+    put('mark', 288, 'shared', 'logo-glass.webp', quality=92, method=6)
+    for logo, d in LOOKS[1:]:
         put(d + 'teindesk-dark', 288, 'shared', f'logo-{logo}.webp', quality=92, method=6)  # the pages'
         put(d + 'teindesk', 288, 'shared', f'logo-{logo}-light.webp', quality=92, method=6)
-    put('teindesk-dark', 512, 'linux', 'assets', 'icon.png')
-    put('teindesk-dark', 256, 'windows', 'assets', 'icon.png')
+    put('mark', 512, 'linux', 'assets', 'icon.png')
+    put('mark', 256, 'windows', 'assets', 'icon.png')
     put('teindesk-dark', 512, 'windows', 'installer', 'icon.png')
-    art['teindesk-dark'].save(os.path.join(root, 'windows', 'installer', 'icon.ico'), sizes=[(16, 16), (24, 24), (32, 32), (48, 48), (64, 64), (128, 128), (256, 256)])
-    put('teindesk-dark', 256, '.github', 'assets', 'icon.png')
-    for n, name in (('icon', 'teindesk-dark'), ('logo-dark', 'teindesk-dark'), ('logo-light', 'teindesk')):
-        put(name, 512, 'web', n + '.png')
+    windows_icons(root)
+    put('mark', 256, '.github', 'assets', 'icon.png')
+    put('mark', 512, 'web', 'icon.png')
     put('teindesk-dark', 180, 'web', 'touch-icon.png')
     # Microsoft Store tiles: the icon on its plate.
     plate = (30, 30, 34, 255)
     for name, w, h, n in (('Square150x150Logo', 150, 150, 150), ('Square44x44Logo', 44, 44, 44), ('StoreLogo', 50, 50, 50), ('Wide310x150Logo', 310, 150, 120)):
         t = Image.new('RGBA', (w, h), plate)
-        t.alpha_composite(art['teindesk-dark'].resize((n, n), Image.LANCZOS), ((w - n) // 2, (h - n) // 2))
+        t.alpha_composite(art['mark'].resize((n, n), Image.LANCZOS), ((w - n) // 2, (h - n) // 2))
         t.save(os.path.join(root, 'windows', 'installer', 'appx', name + '.png'))
     # Phones and TVs.
     res = ('android', 'app', 'src', 'main', 'res')
     for d, n in (('mdpi', 48), ('hdpi', 72), ('xhdpi', 96), ('xxhdpi', 144), ('xxxhdpi', 192)):
         put('teindesk-dark', n, *res, f'mipmap-{d}', 'ic_launcher.png')
-    put('teindesk-dark', 240, *res, 'drawable-nodpi', 'twindesk_logo.png')
-    put('teindesk-dark', 512, *res, 'drawable-nodpi', 'twindesk_logo_dark.png')
-    put('teindesk', 512, *res, 'drawable-nodpi', 'twindesk_logo_light.png')
+    put('mark', 512, *res, 'drawable-nodpi', 'twindesk_logo.png')
     tv = ('android-tv', 'app', 'src', 'main', 'res')
-    put('teindesk-dark', 240, *tv, 'drawable-nodpi', 'twindesk_logo.png')
+    put('mark', 240, *tv, 'drawable-nodpi', 'twindesk_logo.png')
     put('teindesk-dark', 96, *tv, 'mipmap-xhdpi', 'ic_launcher.png')
     banner(os.path.join(root, *tv, 'drawable-xhdpi', 'banner.png'))
     square = icon(True).resize((1024, 1024), Image.LANCZOS)  # iOS rounds it itself
@@ -262,8 +257,7 @@ def place(out):
 def banner(path):
     """Android TV's home row: the mark and the name, the words from the banner there (white on any ground)."""
     im = tile(True).resize((640, 360), Image.LANCZOS)
-    mark = icon(None).crop(P(110, 170, 914, 830)).resize((268, 220), Image.LANCZOS)
-    im.alpha_composite(mark, (56, 70))
+    im.alpha_composite(mark(252), (62, 54))
     im.alpha_composite(Image.open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'banner-words.png')).convert('RGBA'), (0, 0))
     im.convert('RGB').save(path)
 
