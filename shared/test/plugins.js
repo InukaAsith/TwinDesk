@@ -96,14 +96,30 @@ function zip(list) { // [{name, data, mode?, lie?}]
   // ---- unpacking ----
   const into = () => fs.mkdtempSync(path.join(tmp, 'u-'));
   const good = into();
-  Store.unzip(pkg, good);
+  await Store.unzip(pkg, good);
   assert.deepStrictEqual(fs.readdirSync(good).sort(), ['main.js', 'twindesk-plugin.json']);
-  for (const name of ['../evil.js', '/evil.js', 'a/../../evil.js', 'C:/evil.js', 'a\\..\\evil.js', 'con.js', 'x.', '.hidden']) assert.throws(() => Store.unzip(zip([{ name, data: 'x' }]), into()), /damaged/, name);
-  assert.throws(() => Store.unzip(zip([{ name: 'l', data: '/etc/passwd', mode: 0o120777 }]), into()), /damaged/, 'a link');
-  assert.throws(() => Store.unzip(zip([{ name: 'A.js', data: 'x' }, { name: 'a.js', data: 'y' }]), into()), /damaged/, 'one name twice');
-  assert.throws(() => Store.unzip(zip([{ name: 'b', data: Buffer.alloc(1e6), lie: 10 }]), into()), /damaged/, 'more than it says');
-  assert.throws(() => Store.unzip(Buffer.from('nothing'), into()), /damaged/);
+  for (const name of ['../evil.js', '/evil.js', 'a/../../evil.js', 'C:/evil.js', 'a\\..\\evil.js', 'con.js', 'x.', '.hidden']) await assert.rejects(() => Store.unzip(zip([{ name, data: 'x' }]), into()), /damaged/, name);
+  await assert.rejects(() => Store.unzip(zip([{ name: 'l', data: '/etc/passwd', mode: 0o120777 }]), into()), /damaged/, 'a link');
+  await assert.rejects(() => Store.unzip(zip([{ name: 'A.js', data: 'x' }, { name: 'a.js', data: 'y' }]), into()), /damaged/, 'one name twice');
+  await assert.rejects(() => Store.unzip(zip([{ name: 'b', data: Buffer.alloc(1e6), lie: 10 }]), into()), /damaged/, 'more than it says');
+  await assert.rejects(() => Store.unzip(Buffer.from('nothing'), into()), /damaged/);
   assert.ok(!fs.existsSync(path.join(tmp, 'evil.js')));
+  // The mouse and keyboard go through the main process: it isn't held up while a slow disk (or an antivirus) takes each file.
+  {
+    const sync = ['mkdirSync', 'writeFileSync'].map((k) => [k, fs[k]]);
+    const write = fs.promises.writeFile;
+    let held = 0;
+    let turns = 0;
+    let on = true;
+    (function turn() { turns++; if (on) setImmediate(turn); })();
+    const big = zip(Array.from({ length: 20 }, (_, i) => ({ name: `d${i % 4}/f${i}.js`, data: `// ${i}` })));
+    const to = into();
+    for (const [k, f] of sync) fs[k] = (...a) => { held++; return f(...a); };
+    fs.promises.writeFile = async (...a) => { await tick(5); return write(...a); };
+    try { await Store.unzip(big, to); } finally { on = false; fs.promises.writeFile = write; for (const [k, f] of sync) fs[k] = f; }
+    assert.deepStrictEqual([held, fs.readdirSync(to).length, fs.readFileSync(path.join(to, 'd3', 'f19.js'), 'utf8')], [0, 4, '// 19']);
+    assert.ok(turns > 20, `the rest goes on between the files (${turns})`);
+  }
 
   // ---- running, over a mesh of three and over one session ----
   const CODE = `exports.activate = (ctx) => {
