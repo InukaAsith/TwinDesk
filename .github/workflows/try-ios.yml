@@ -38,5 +38,7 @@ jobs:
               case "$l" in *RESULT\ SHOT*) n=$(echo "$l" | tr -d '\r' | awk '{print $NF}'); [ $i = 3 ] && { sleep 1; xcrun simctl io $D screenshot --type=jpeg /tmp/$n.jpg >/dev/null 2>&1; };; *RESULT*) echo "$i ${{ matrix.version }} $l";; esac
             done
           done
+          (within 60 xcrun simctl launch --console-pty $D com.twindesk.ios -intro.v 3.6 >/dev/null 2>&1 || true) & sleep 8
+          P=$(pgrep -f 'TwinDesk.app/TwinDesk' | head -1); sample $P 22 2 -mayDie -file /tmp/s.txt >/dev/null 2>&1 || true; python3 tools/try/hot.py /tmp/s.txt || true
           for n in connected idle; do [ -f /tmp/$n.jpg ] && { sips -Z 700 -s formatOptions 45 /tmp/$n.jpg >/dev/null; echo "PIC $n $(base64 -i /tmp/$n.jpg | tr -d '\n')"; }; done
           ls ~/Library/Logs/DiagnosticReports/ | grep TwinDesk || echo "no crash reports"
