@@ -25,7 +25,7 @@ Everyone who sent code, reported a problem or tested is thanked under their vers
 - **Android TV in 19 languages,** with a choice in General (#921 by [@anonysoul](https://github.com/anonysoul)).
 - **Android TV stays light:** one network client for all its connections and files, nothing that runs each second without a phone connected,
   and a smaller download than 3.6.3's, languages included.
-- **Unlock the computer from the phone's Remote and screen** with a button, on Android and iPhone (#921 by [@anonysoul](https://github.com/anonysoul)).
+- **Unlock the computer from the phone's Home, Remote and screen** with a button, on Android and iPhone (#921 by [@anonysoul](https://github.com/anonysoul)).
 - **Camera and Controller are two pages** on the computer, each with its own icon and its own switch in Plugins & Modules (#921 by [@anonysoul](https://github.com/anonysoul)).
 - **Korean (한국어)** on every app: the computers and Android by [@flslwl1412](https://github.com/flslwl1412) (#913), and iPhone, iPad, Android TV and TwinDesk Web.
 - **Choose TwinDesk's ports** (#922): General › Advanced has a TCP port and a UDP port, and **Everything through one port** for networks that open
