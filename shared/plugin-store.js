@@ -16,6 +16,7 @@ const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
 const zlib = require('zlib');
+const inflate = require('util').promisify(zlib.inflateRaw);
 const M = require('./plugin-model.js');
 
 const BASE = 'https://raw.githubusercontent.com/InukaAsith/twindesk-plugins/main/';
@@ -124,8 +125,9 @@ async function picture({ fetch, base = BASE, picture: p }) {
   return 'data:image/png;base64,' + buf.toString('base64');
 }
 
-// Stored and deflated files only, each inside dir; no links. Files under bin/ may run.
-function unzip(buf, dir) {
+// Stored and deflated files only, each inside dir; no links. Files under bin/ may run. Written without holding up the
+// main process, which the mouse and keyboard go through: an antivirus may take its time over each new file.
+async function unzip(buf, dir) {
   const bad = () => { throw new Error('The plugin’s file is damaged'); };
   let end = -1;
   for (let i = buf.length - 22; i >= 0 && i >= buf.length - 22 - 65535; i--) if (buf.readUInt32LE(i) === 0x06054b50) { end = i; break; }
@@ -158,11 +160,11 @@ function unzip(buf, dir) {
     if (start + csize > buf.length) bad();
     const raw = buf.subarray(start, start + csize);
     let data;
-    try { data = method === 0 ? raw : method === 8 ? zlib.inflateRawSync(raw, { maxOutputLength: Math.max(1, usize) }) : bad(); } catch (_) { bad(); }
+    try { data = method === 0 ? raw : method === 8 ? await inflate(raw, { maxOutputLength: Math.max(1, usize) }) : bad(); } catch (_) { bad(); }
     if (data.length !== usize || zlib.crc32(data) !== crc) bad();
     const file = path.join(dir, ...parts);
-    fs.mkdirSync(path.dirname(file), { recursive: true });
-    fs.writeFileSync(file, data, { flag: 'wx', mode: parts[0] === 'bin' ? 0o755 : 0o644 });
+    await fs.promises.mkdir(path.dirname(file), { recursive: true });
+    await fs.promises.writeFile(file, data, { flag: 'wx', mode: parts[0] === 'bin' ? 0o755 : 0o644 });
   }
 }
 
