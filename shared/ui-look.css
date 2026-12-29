@@ -601,6 +601,7 @@ html.glass:not(.skin) :is(.card, .dir-card, .hg-when) { box-shadow: inset 0 0.5p
 
 /* Icons: pictures of frosted glass over a colour (shared/ui-icons.js), no tile round them */
 html:not(.skin) .gi.gi.gi { background: var(--gi) center / 100% 100% no-repeat !important; border-radius: 0; box-shadow: none; }
+@media (prefers-color-scheme: light) { html:not(.skin) .gi[style*="--gl"] { --gi: var(--gl) !important; } } /* the single shapes have a clearer picture for light mode (shared/ui-icons.js) */
 html:not(.skin) .gi > svg { display: none; }
 html:not(.skin) .dv-tile.off .gi { filter: grayscale(1); opacity: 0.75; }
 
@@ -752,6 +753,7 @@ html:not(.skin) .hub-media-bar .btn.on.on:not(.link) { background: color-mix(in 
 :where(html:not(.skin)) input:where([type="text"], [type="password"], [type="url"], [type="number"], [type="email"], [type="tel"]):not([type="x"]) { padding: 5px 13px; border: 1px solid transparent; border-radius: 999px; background: var(--fill); color: var(--text); box-shadow: none; transition: background-color .15s; }
 :where(html:not(.skin)) input:where([type="text"], [type="password"], [type="url"], [type="number"], [type="email"], [type="tel"]):not([type="x"]):hover:not(:focus, :disabled) { background-color: var(--fill-on); }
 :where(html:not(.skin)) input:where([type="text"], [type="password"], [type="url"], [type="number"], [type="email"], [type="tel"]):not([type="x"]):focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+html:not(.skin) .row > .controls > input.port-in { flex: 0 0 auto; width: 88px; min-width: 0; text-align: center; font-variant-numeric: tabular-nums; } /* a port: five digits */
 html:not(.skin) .page input[type="search"]:not(.search-input) { border-color: transparent; border-radius: 12px; background-color: var(--fill); }
 
 /* The glass icons a little larger than the tiles they stand in for, with the room for it */
