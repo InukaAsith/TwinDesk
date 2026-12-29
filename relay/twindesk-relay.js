@@ -62,6 +62,11 @@ function host(sock, id) {
   hosts.set(id, sock);
   sock.setTimeout(IDLE_MS, () => sock.destroy());
   sock.write('ok\n');
+  // Phones still waiting for this computer (it was away, or its control connection dropped before
+  // it took their call): offer them again, or they wait out JOIN_MS and are refused even though
+  // the computer is back.
+  const list = waiting.get(id);
+  if (list) for (const n of list.keys()) sock.write(`call ${n}\n`);
   let buf = '';
   sock.on('data', (d) => {
     buf += d.toString('utf8');
