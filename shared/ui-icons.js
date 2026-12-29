@@ -1,7 +1,8 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3, see LICENSE.
 // The pages' icons, two layers each: a solid shape in the page's colours, and a sheet of frosted glass before it that
 // shows the first one blurred. Every icon is a still picture (an SVG image), drawn once and kept, so it costs what any
-// picture does. What has no drawing here (a plugin's page, some quick actions) gets its own sign on a glass square.
+// picture does. What has no drawing here (a plugin's page, some quick actions) gets its own sign on a glass square;
+// a plugin's page, and Plugins, on glass in its full colour, the sign larger and the shape behind beside it: easy to see.
 // UI.glassIcon(tile, color, name) puts one on a tile; a plugin's theme (html.skin) shows the plain sign on the colour.
 'use strict';
 
@@ -59,20 +60,24 @@
 
   const PLAIN = ['#8e8e93', '#636366'];
   const made = new Map();
+  const PLUG = "<g class='p'"; // how a plugin's sign starts
+  const mix = (c, to, k) => '#' + [1, 3, 5].map((i) => Math.round(parseInt(c.slice(i, i + 2), 16) * (1 - k) + to * k).toString(16).padStart(2, '0')).join('');
   function draw(name, colors, sign) {
-    const s = SIGN[name] || { b: o(16.2, 7.8, 6), f: r(2, 5.5, 16.5, 16.5, 4.6), g: sign };
-    const [a, b] = s.c || colors;
+    const plug = !SIGN[name] && String(sign).startsWith(PLUG);
+    const s = SIGN[name] || (plug ? { b: o(17, 7, 5), f: r(2, 4.5, 17.5, 17.5, 5), g: sign } : { b: o(16.2, 7.8, 6), f: r(2, 5.5, 16.5, 16.5, 4.6), g: sign });
+    const [a, b] = s.c || (plug ? [mix(colors[0], 255, 0.3), colors[1]] : colors);
     const line = "fill='none' stroke='#fff' stroke-linecap='round' stroke-linejoin='round'";
     const tf = s.tf ? ` transform='${s.tf}'` : '', back = `<path d='${s.b}' fill='url(#c)' fill-rule='evenodd'${s.tb ? ` transform='${s.tb}'` : ''}/>`;
     const svg = `<svg xmlns='http://www.w3.org/2000/svg' width='96' height='96' viewBox='0 0 24 24'><defs>`
       + `<linearGradient id='c' gradientUnits='userSpaceOnUse' x1='6' y1='2' x2='19' y2='19'><stop stop-color='${a}'/><stop offset='1' stop-color='${b}'/></linearGradient>`
-      + `<linearGradient id='g' x2='.6' y2='1'><stop stop-color='#fff' stop-opacity='.42'/><stop offset='1' stop-color='#fff' stop-opacity='.12'/></linearGradient>`
+      + (plug ? `<linearGradient id='p' x2='.5' y2='1'><stop stop-color='${colors[0]}'/><stop offset='1' stop-color='${mix(colors[1], 0, 0.3)}'/></linearGradient><linearGradient id='g' x2='.4' y2='1'><stop stop-color='#fff' stop-opacity='.3'/><stop offset='.6' stop-color='#fff' stop-opacity='0'/></linearGradient>`
+        : `<linearGradient id='g' x2='.6' y2='1'><stop stop-color='#fff' stop-opacity='.42'/><stop offset='1' stop-color='#fff' stop-opacity='.12'/></linearGradient>`)
       + `<linearGradient id='e' x2='1' y2='1'><stop stop-color='#fff' stop-opacity='.9'/><stop offset='.55' stop-color='#fff' stop-opacity='.2'/><stop offset='1' stop-color='#fff' stop-opacity='.45'/></linearGradient>`
       + `<filter id='f' x='-40%' y='-40%' width='180%' height='180%'><feGaussianBlur stdDeviation='1.7'/></filter>`
       + `<mask id='o' maskUnits='userSpaceOnUse' x='0' y='0' width='24' height='24'><path d='M0 0h24v24H0z' fill='#fff'/><path d='${s.f}' fill='#000' fill-rule='evenodd'${tf}/></mask>`
       + `<clipPath id='k'><path d='${s.f}' clip-rule='evenodd'${tf}/></clipPath></defs>`
       + `<g mask='url(#o)'>${back}</g>`
-      + `<g clip-path='url(#k)'><path d='M0 0h24v24H0z' fill='${b}' fill-opacity='.5'/><g filter='url(#f)'>${back}</g></g>`
+      + `<g clip-path='url(#k)'>${plug ? `<g filter='url(#f)'>${back}</g><path d='M0 0h24v24H0z' fill='url(#p)' fill-opacity='.9'/>` : `<path d='M0 0h24v24H0z' fill='${b}' fill-opacity='.5'/><g filter='url(#f)'>${back}</g>`}</g>`
       + (s.u ? `<path d='${s.u}' ${line.replace('#fff', 'url(#c)')} stroke-width='1.7'/>` : '')
       + `<path d='${s.f}' fill='url(#g)' stroke='url(#e)' stroke-width='.55' fill-rule='evenodd'${tf}/>`
       + (s.m ? `<path d='${s.m}' ${line} stroke-width='1.7'/>` : '') + (s.d ? `<path d='${s.d}' fill='#fff'/>` : '')
@@ -82,7 +87,7 @@
 
   // The app's own icons are ready-made pictures, shared/gi/<hash of the key>.png (shared/icon/make-glass.js draws them, and the
   // list here): nothing is drawn while TwinDesk runs. Another colour or sign, a plugin's, is drawn as an SVG.
-  const READY = new Set('108jahf 10bfkkk 11di2it 11s32fk 11u7d8g 12gwr28 12wp6o6 133qbsb 13tku4u 13y3mjk 13zgb75 14asf7j 14u339c 155sp7o 15g6w38 16mhxko 16t0hyc 1804yfy 19hb3ls 19kh4ri 19oduj0 19refj2 1aq25g6 1chp442 1cthby8 1ctl74s 1cxd5t2 1d9548y 1eg98g3 1ehd3rn 1fa3ner 1fd8gk8 1fh3ap0 1fvv1w3 1i5nv17 1iszm3h 1it3ejl 1ivuc0m 1jay06a 1k7xu2p 1ogtf33 1pjzd30 1q81g4g 1qydn0v 1rhej5a 1rms18p 1ssd78w 1svxjze 1swmtnu 1u6omqm 1v48554 1wq8qgo 1xdgi72 1xdzoqt 2ft9ca 2k94pz 2ke823 346kn3 37aqnv 3dxrix 58477d 62xrrx 6ims5q 6lp3sp 6nmllp 6vx2ql 7b3xri 8blc32 8cbw79 8qej1d 90las6 9t5yrv b04nob bbdyix byg8hx dhr0my erz9vd f66zut fumy6q gieanz hq4fxm jroxjq k2sraf mg437e mx2hdi o3wvyi stnhuh t683jt t8121o u6v8yn u9auee ue83wq uts4zk w4alha w5sssx wcihs7 wmqses wpu38n wrn31i wxcl25 wyqs8w xnyq99 z04s2y z6s4n0 zyk96l'.split(' '));
+  const READY = new Set('108jahf 10bfkkk 11di2it 11s32fk 11u7d8g 12gwr28 12wp6o6 133qbsb 13tku4u 13y3mjk 13zgb75 14asf7j 14u339c 155sp7o 15g6w38 1653a7x 16mhxko 16t0hyc 1804yfy 19hb3ls 19kh4ri 19oduj0 19refj2 1aq25g6 1chp442 1cthby8 1ctl74s 1cxd5t2 1d9548y 1eg98g3 1ehd3rn 1fa3ner 1fd8gk8 1fh3ap0 1fvv1w3 1i5nv17 1iszm3h 1it3ejl 1ivuc0m 1jay06a 1k7xu2p 1ogtf33 1pjzd30 1q81g4g 1qydn0v 1rhej5a 1rms18p 1ssd78w 1svxjze 1swmtnu 1u6omqm 1v48554 1wq8qgo 1xdgi72 1xdzoqt 2ft9ca 2k94pz 2ke823 346kn3 37aqnv 3dxrix 58477d 62xrrx 6ims5q 6lp3sp 6nmllp 6vx2ql 7b3xri 8blc32 8qej1d 90las6 9t5yrv b04nob bbdyix byg8hx dhr0my erz9vd f66zut fumy6q gieanz hq4fxm jroxjq k2sraf mg437e mx2hdi o3wvyi stnhuh t683jt t8121o u6v8yn u9auee ue83wq uts4zk w4alha w5sssx wcihs7 wmqses wpu38n wrn31i wxcl25 wyqs8w xnyq99 z04s2y z6s4n0 zyk96l'.split(' '));
   const HERE = typeof document !== 'undefined' && document.currentScript && document.currentScript.src ? new URL('gi/', document.currentScript.src).href : '';
   const hash = (key) => { let h = 0x811c9dc5; for (let i = 0; i < key.length; i++) h = Math.imul(h ^ key.charCodeAt(i), 0x01000193) >>> 0; return h.toString(36); };
 
@@ -95,9 +100,10 @@
     const svg = !SIGN[name] && tile.querySelector('svg');
     const box = svg ? (svg.getAttribute('viewBox') || '').split(' ').map(Number) : [];
     const paths = svg ? [...svg.querySelectorAll('path')].map((p) => [p.getAttribute('d') || '', /currentcolor/i.test(p.style.fill)]) : [];
-    const k = 12 / box[2];
+    const plug = name === undefined || String(name).startsWith('p-'); // Plugins, and a plugin's page (shared/ui-plugins.js)
+    const k = (plug ? 13.6 : 12) / box[2];
     const sign = paths.length && box.length === 4 && k > 0 && Number.isFinite(k) && paths.every(([d]) => /^[\w\s.,+-]+$/.test(d))
-      ? `<g transform='translate(4.25 7.75) scale(${k.toFixed(4)}) translate(${-box[0]} ${-box[1]})' stroke-width='${(1.3 / k).toFixed(2)}' fill='none' stroke='#fff' stroke-linecap='round' stroke-linejoin='round'>${paths.map(([d, solid]) => `<path d='${d}'${solid ? " fill='#fff' stroke='none'" : ''}/>`).join('')}</g>` : '';
+      ? `${plug ? PLUG : '<g'} transform='translate(${plug ? '3.95 6.45' : '4.25 7.75'}) scale(${k.toFixed(4)}) translate(${-box[0]} ${-box[1]})' stroke-width='${((plug ? 1.8 : 1.3) / k).toFixed(2)}' fill='none' stroke='#fff' stroke-linecap='round' stroke-linejoin='round'>${paths.map(([d, solid]) => `<path d='${d}'${solid ? " fill='#fff' stroke='none'" : ''}/>`).join('')}</g>` : '';
     if (!SIGN[name] && !sign) { tile.classList.remove('gi'); return; } // a letter, or something else: as it is, on its colour
     const key = [name in SIGN ? name : sign, ...colors].join('|');
     tile.classList.add('gi');
