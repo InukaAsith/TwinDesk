@@ -826,3 +826,4 @@ html[data-logo-tone="dark"] :is([data-logo="classic"] :is(.app-mark, .about-icon
 .pick > .logo-pic { display: flex; align-items: center; justify-content: center; background: color-mix(in srgb, var(--text) 5%, transparent); }
 .logo-pic i { width: 56px; height: 56px; border-radius: 13px; }
 .logo-row > .controls { flex-wrap: wrap; justify-content: flex-start; row-gap: 12px; }
+html:lang(ko) body { word-break: keep-all; overflow-wrap: break-word; } /* Korean breaks between words */
