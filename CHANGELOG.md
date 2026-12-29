@@ -18,7 +18,7 @@ Everyone who sent code, reported a problem or tested is thanked under their vers
 - **A faster start:** the window opens at once with TwinDesk's logo in it, and the app's own files load from one pack, its styles and
   scripts in a few files, so opening it from the tray is about a fifth faster too. The start screen is a still picture, gone as soon as the window is ready.
 - **New logo in Liquid Glass,** on the computers, the phones, the TV and the web. In the apps and on the Windows
-  taskbar it has no box around it. General › Appearance › Logo has Flat and Classic too, each dark or light.
+  taskbar it has no box around it. General › Appearance › Logo has Flat, the first 3.6.4 one and Classic too.
 - **The window opens in every language again:** in the first 3.6.4 files it froze on the start screen in any language but English.
 - **Snappier:** a page opens on the press, and Connect and Disconnect show a loading ring at once.
 - **A click in a page's own menu** (Connection, General and the others) is there at once, without gliding, and Connect is inside the address box.
