@@ -4508,4 +4508,6 @@
   "Show animations when dragging files": "Mostra animazioni quando trascini file",
   "by inukaasith": "di inukaasith",
   "All your computers and phones as one workspace": "Tutti i tuoi computer e telefoni in un unico spazio di lavoro",
+  "Logo": "Logo",
+  "Flat": "Piatto",
 });

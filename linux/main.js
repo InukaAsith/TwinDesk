@@ -603,7 +603,7 @@ function start() {
     get proximityLock() { return proximityLock; },
     get phoneState() { return phoneState; },
     get net() { return net; }, get wifi() { return wifi; }, get ancs() { return ancs; }, tellBond, deviceName: () => device.name, applyNet, joinHotspot, openBluetoothSettings,
-    checkFirewall, fixFirewall, fixInput, leaveInputGroup, removeInput, setStartup, onApp: () => { updateTray(buildState()); applyLocalApi(); if (awake) awake.update(); }, onLanguage: changeLanguage, onLook: () => { theme.setPref(settings.ui.theme); if (tray) tray.setImage(trayIcon()); } });
+    checkFirewall, fixFirewall, fixInput, leaveInputGroup, removeInput, setStartup, onApp: () => { updateTray(buildState()); applyLocalApi(); if (awake) awake.update(); }, onLanguage: changeLanguage, onLook: () => { applyLogo(); theme.setPref(settings.ui.theme); if (tray) tray.setImage(trayIcon()); } });
   pairSync = new PairSync({ link, settings, save: saveSettings, set: ipc.set }); // Two-way switches per pair
   nativeTheme.on('updated', pushState);
   loadReZume(); // only while it's on
@@ -1774,6 +1774,10 @@ function statusLine(s) {
 
 // The main window exists only while it's open: closing it (to the tray) frees its page, about
 // 50-100 MB; opening it again makes it anew (showMain).
+// The window's and the taskbar's: General › Appearance › Logo.
+function windowIcon() { return Look.logoFile(path.join(__dirname, 'assets'), settings.ui.logo) || path.join(__dirname, 'assets', 'icon.png'); }
+function applyLogo() { if (mainWin && !mainWin.isDestroyed()) mainWin.setIcon(windowIcon()); }
+
 function createMainWindow(tab) {
   const b = settings.windows.main || {};
   mainWin = new BrowserWindow({
@@ -1784,7 +1788,7 @@ function createMainWindow(tab) {
     minWidth: 720,
     minHeight: 480,
     title: 'TwinDesk',
-    icon: path.join(__dirname, 'assets', 'icon.png'),
+    icon: windowIcon(),
     backgroundColor: Look.ground(settings.ui, nativeTheme.shouldUseDarkColors),
     show: false,
     webPreferences: {

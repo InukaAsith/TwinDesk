@@ -4506,4 +4506,6 @@
   "Show animations when dragging files": "ਫਾਈਲਾਂ ਖਿੱਚਣ ਵੇਲੇ ਐਨੀਮੇਸ਼ਨ ਦਿਖਾਓ",
   "by inukaasith": "inukaasith ਵੱਲੋਂ",
   "All your computers and phones as one workspace": "ਤੁਹਾਡੇ ਸਾਰੇ ਕੰਪਿਊਟਰ ਅਤੇ ਫ਼ੋਨ ਇੱਕੋ ਵਰਕਸਪੇਸ ਵਜੋਂ",
+  "Logo": "ਲੋਗੋ",
+  "Flat": "ਫਲੈਟ",
 });

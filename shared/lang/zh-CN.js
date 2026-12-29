@@ -4509,4 +4509,6 @@
   "Show animations when dragging files": "拖动文件时显示动画",
   "by inukaasith": "作者：inukaasith",
   "All your computers and phones as one workspace": "你的所有电脑和手机，合为一个工作空间",
+  "Logo": "图标",
+  "Flat": "扁平",
 });

@@ -623,7 +623,17 @@ function changeLanguage() {
 
 // General › Appearance changed: the theme; the window's vibrancy only for Simple (Glass paints its
 // gradient over the whole window, the sidebar a frosted pane on it, so a blur under it would show nothing).
+// The Dock's icon: General › Appearance › Logo; else the bundle's (a dev run shows Electron's otherwise).
+let dockLogo = '';
+function applyLogo() {
+  const file = Look.logoFile(path.join(__dirname, '..', 'assets'), settings.ui.logo) || (app.isPackaged && !dockLogo ? '' : path.join(__dirname, '..', 'assets', 'logo-glass.png'));
+  if (file === dockLogo || !app.dock) return;
+  dockLogo = file;
+  try { app.dock.setIcon(file); } catch (e) { console.warn('[logo]', e.message); }
+}
+
 function applyLook() {
+  applyLogo();
   Look.applyTheme(nativeTheme, settings.ui.theme);
   if (win && !win.isDestroyed()) win.setVibrancy(Look.style(settings.ui.style) === 'simple' ? 'sidebar' : null);
 }
@@ -768,8 +778,6 @@ function updateTray() {
 
 app.whenReady().then(() => {
   if (app.dock) app.dock.hide();
-  // Dev runs show Electron's icon otherwise; the built app has it in its bundle.
-  if (app.dock && !app.isPackaged) app.dock.setIcon(path.join(__dirname, '..', '..', 'shared', 'icon', 'teindesk-dark-mac.png'));
   store.init(app.getPath('userData'));
   settings = store.loadSettings();
   // Dock app bundles nothing keeps any more (#389): a while after start, off the start path.
@@ -1544,6 +1552,7 @@ app.whenReady().then(() => {
   });
   updates.start();
   Look.applyTheme(nativeTheme, settings.ui.theme);
+  applyLogo();
   nativeTheme.on('updated', () => pushState());
   setupWeb();
   actions = setupIpc({ speakersLast: () => speakersLast, sendScreenState: () => sendScreenState(), iosScreen: (pid) => { const k = mesh.known().find((x) => x.id === pid); svc.phoneViews.openCable(pid, (k && k.name) || (k && k.os === P.OS.ANDROID ? 'Phone' : 'iPhone')); }, dbg: () => dbg, applyLocalApi, devctl: () => devctl, chats: () => chats, consent: () => consent, edges: () => edges, pairSync: () => pairSync, termNames: () => termNames, mgr: () => mgr, padShare: () => padShare, unlocker: () => unlocker,

@@ -4506,4 +4506,6 @@
   "Show animations when dragging files": "Mostrar animaciones al arrastrar archivos",
   "by inukaasith": "por inukaasith",
   "All your computers and phones as one workspace": "Todos tus ordenadores y teléfonos como un solo espacio de trabajo",
+  "Logo": "Logotipo",
+  "Flat": "Plano",
 });

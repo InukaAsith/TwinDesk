@@ -147,6 +147,7 @@ UI.tab({
     const styleRow = UI.styleRow((v) => api.setLook({ style: v })); // Glass or Simple (shared/ui-glass.css)
     const themeRow = UI.themeRow((v) => api.setLook({ theme: v }));
     const accentRow = UI.accentRow((v) => api.setLook(v));
+    const logoRow = UI.logoRow((v) => api.setLook({ logo: v }));
     const trayRow = UI.trayRow((v) => api.setLook({ tray: v }));
     // Its sections listed on the left, the one that is open beside them; Permissions first.
     // Advanced: how input travels (shared/inputlane.js). UDP (tdv2, the default): moves on their own
@@ -196,6 +197,7 @@ UI.tab({
         styleRow,
         themeRow,
         accentRow,
+        logoRow,
         trayRow,
         UI.arrangeRow ? UI.arrangeRow() : null,
         UI.row(t('Show a popup when switching'), t('When the mouse and keyboard move between devices'), [hudSw]),
@@ -240,6 +242,7 @@ UI.tab({
       styleRow.render(s.look);
       themeRow.render(s.look && s.look.theme);
       accentRow.render(s.look);
+      logoRow.render(s.look && s.look.logo);
       trayRow.render(s.look && s.look.tray);
       sections.spy();
       media.update(s);

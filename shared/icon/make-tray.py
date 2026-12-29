@@ -91,6 +91,15 @@ def fluent(px, plain=None, connected=False):
         for i, c in enumerate(((0xff, 0x5f, 0x57), (0xfe, 0xbc, 0x2e), (0x28, 0xc8, 0x40))):
             cx, cy, k = (1.9 + i * 1.5) * u, front[1] + snap(2.5) / 2, 0.5 * u
             d.ellipse((cx - k, cy - k, cx + k, cy + k), fill=c + (255,))
+    if px >= 40:  # the Windows window's: minimise, maximise, close
+        y, k, lw = back[1] + snap(2.5) / 2, 0.42 * u, max(1, round(0.3 * u))
+        for i, x in enumerate((12.1, 13.45, 14.8)):
+            x *= u
+            if i == 0: d.line((x - k, y, x + k, y), fill=(255, 255, 255, 255), width=lw)
+            elif i == 1: d.rectangle((x - k, y - k, x + k, y + k), outline=(255, 255, 255, 255), width=lw)
+            else:
+                d.line((x - k, y - k, x + k, y + k), fill=(255, 255, 255, 255), width=lw)
+                d.line((x - k, y + k, x + k, y - k), fill=(255, 255, 255, 255), width=lw)
     # The cursor, white with a dark edge: it reads on both windows and on any taskbar.
     arrow = [(0, 0), (0, 21), (5.2, 16.2), (8.6, 24), (12.2, 22.4), (8.9, 14.8), (15.6, 14.8)]
     k = 0.37 * u

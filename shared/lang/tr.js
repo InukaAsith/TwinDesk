@@ -4508,4 +4508,6 @@
   "Show animations when dragging files": "Dosyaları sürüklerken animasyon göster",
   "by inukaasith": "Geliştiren: inukaasith",
   "All your computers and phones as one workspace": "Tüm bilgisayarların ve telefonların tek bir çalışma alanı",
+  "Logo": "Logo",
+  "Flat": "Düz",
 });
