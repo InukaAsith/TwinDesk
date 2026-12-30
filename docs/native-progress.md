@@ -8,8 +8,11 @@ Work branch: `native`. 3.6 is closed: nothing here goes to `main` or into a rele
 ## Rules for working side by side
 
 1. **Claim first.** Put your branch name in the piece's row, push that, then begin. A row with a name in it is taken.
-2. **One branch for each piece**, from the newest work branch: `native-<piece id>`. No AI tool is named in branches, files, commits or their authors. Merge the work branch into yours before
+2. **One branch for each piece**, from the newest work branch: `native-<piece id>`. Merge the work branch into yours before
    you hand it over, and run the tests again then.
+   **Every commit is by inukaasith**, author and committer, with no co-author, session or "generated with" lines. No AI
+   tool is named in branches, files, commits or their authors; a branch a tool made for itself (`<tool>/…`) isn't pushed.
+   Before the first commit: `git config user.name inukaasith && git config user.email inukaasith7@gmail.com`
 3. **Stay in your own files.** The shared ones, `loop`, `json.h`, `web`, `crypto.h`, `store.h`, `test/run.sh` and
    `.github/workflows/tdstream.yml`, may be added to, not reshaped: others stand on them.
 4. **Don't change the JavaScript.** It still runs the app, and it's what the C++ is held against. If it has a bug, write it
@@ -70,7 +73,7 @@ None of this runs in the app people have: the engine there is still JavaScript i
 
 | Id | Piece | Today's code | Needs | Taken by |
 |---|---|---|---|---|
-| `share-one` | One screen shared start to finish in native, on Linux: capture → TdStream → viewer | `linux/{screen,pcscreen,sender}.js` | – | `claude/great-sagan-wi18gf` |
+| `share-one` | One screen shared start to finish in native, on Linux: capture → TdStream → viewer | `linux/{screen,pcscreen,sender}.js` | – | `native-share-one` |
 | `share-rtc` | The same through tdRTC, for older versions, phones and browsers | the same | `share-one` | |
 | `share-pick` | Choosing TdStream or WebRTC, and falling back by itself | new | `share-rtc` | |
 | `sound` | Sound both ways with Opus, in time with the picture | `*/sound.js`, `shared/sound-mesh.js` | – | |
