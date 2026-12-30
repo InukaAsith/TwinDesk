@@ -25,9 +25,14 @@ for (let i = 0; i < MAX; i++) f.fail('10.0.0.2');
 Date.now = real;
 assert.ok(!f.locked('10.0.0.2'));
 
-// Our own Bluetooth/wired pipe never locks.
-f.fail('127.0.0.1');
-assert.ok(!f.locked('127.0.0.1'));
+// Our own Bluetooth/wired pipe never locks, in any loopback spelling.
+for (const addr of ['127.0.0.1', '::1', '::ffff:127.0.0.1', '::ffff:127.5.6.7']) {
+  for (let i = 0; i < MAX; i++) f.fail(addr);
+  assert.ok(!f.locked(addr), addr);
+}
+// An IPv4-mapped address that is not loopback still locks.
+for (let i = 0; i < MAX; i++) f.fail('::ffff:192.168.1.9');
+assert.ok(f.locked('::ffff:192.168.1.9'));
 
 // The six host implementations, driven with a fake server. Every one must lock out after MAX
 // failed attempts, and a cancel or a dropped socket after an accepted pair.start must count

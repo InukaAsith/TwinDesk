@@ -6,16 +6,20 @@
 const MAX = 5;
 const WINDOW_MS = 10 * 60 * 1000;
 
+// Loopback is our own Bluetooth/wired pipe, not an attacker on the network: 127.0.0.1, ::1, and
+// an IPv4 loopback seen through an IPv6 socket (::ffff:127.x).
+const loopback = (a) => a === '127.0.0.1' || a === '::1' || /^::ffff:127\./i.test(a || '');
+
 class PairFails {
   constructor() { this.map = new Map(); } // address -> [timestamps within the window]
 
   fail(address) {
-    // 127.0.0.1 is our own Bluetooth/wired pipe, not an attacker on the network.
-    if (!address || address === '127.0.0.1') return;
+    if (!address || loopback(address)) return;
     this.map.set(address, this._live(address, Date.now()).concat(Date.now()));
   }
 
   locked(address) {
+    if (loopback(address)) return false;
     const list = this._live(address, Date.now());
     if (!list.length) this.map.delete(address);
     return list.length >= MAX;
