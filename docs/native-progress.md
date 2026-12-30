@@ -90,6 +90,9 @@ Nothing may hold up the pointer, clicks or keys: not files, the clipboard, a sha
 | What a viewer does on the screen, for the helper: pointer, stylus, fingers, wheel, keys | `native/engine/remoteinput` | `windows/remote-input.js` | `test/remoteinput.js` |
 | The Android viewer: TdStream onto a SurfaceView; WebRTC in the page for older computers and when TdStream finds no way. No sound over TdStream yet | `android/`, `native/tdstream` through the NDK | the page | CI's `android` (an emulator); no real device yet |
 
+**In the preview on Windows,** this computer's screen goes out by `tdscreen` for every device: TdStream, or WebRTC (`tdrtc`, now on Windows
+too) where there's none. The page's own capture is left for what needs a relay (cable, Tailscale, one port). No sound with it yet.
+
 **To try, without Node:** `native/engine/engine.cpp`, the engine by itself: a device finds the computer, pairs, sees its screen through
 TdStream and controls it. The mouse and keys go through today's Windows helper. No window, clipboard, files, sound or Bluetooth in it.
 In the preview's folder as `TwinDesk 4 Engine.exe`; `test/engine.js` tries it on Linux.
