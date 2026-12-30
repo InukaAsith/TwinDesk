@@ -128,6 +128,48 @@ function findNode(name) {
   const ret = take('return');
   ok('return edge after injected moves', !!ret, JSON.stringify(ret));
 
+  // 5b. a push past the desktop's outer edge reaches the relative device too (#988): GNOME's hot corner
+  // and the dock's show-on-push are pressure barriers, which only relative motion presses against.
+  await req('armReturn', { on: false });
+  const relNode = findNode('TwinDesk virtual keyboard');
+  const relSeen = [];
+  let rr = null;
+  if (relNode) {
+    rr = fs.createReadStream(relNode);
+    rr.on('error', () => {});
+    rr.on('data', (b) => {
+      for (let o = 0; o + 24 <= b.length; o += 24) {
+        const type = b.readUInt16LE(o + 16), code = b.readUInt16LE(o + 18), value = b.readInt32LE(o + 20);
+        if (type === 2 && (code === 0 || code === 1)) relSeen.push([code, value]);
+      }
+    });
+  }
+  await sleep(100);
+  await req('moveTo', { x: 960, y: 540 });
+  for (let i = 0; i < 5; i++) send('inject', { ev: { t: 'k.mm', dx: 0, dy: 50 } }); // to 790: inside
+  await sleep(200);
+  ok('no push inside the screen', relSeen.length === 0, JSON.stringify(relSeen));
+  for (let i = 0; i < 10; i++) send('inject', { ev: { t: 'k.mm', dx: 0, dy: 50 } }); // past the bottom
+  await sleep(200);
+  const down = relSeen.filter(([c, v]) => c === 1 && v > 0).reduce((a, [, v]) => a + v, 0);
+  ok('push at the bottom edge on the relative device', down >= 200 && !relSeen.some(([c]) => c === 0), JSON.stringify(relSeen));
+  relSeen.length = 0;
+  for (let i = 0; i < 6; i++) send('inject', { ev: { t: 'k.mm', dx: -2.5, dy: 0 } }); // along the edge
+  await sleep(200);
+  ok('no push along the edge', relSeen.length === 0, JSON.stringify(relSeen));
+  // A viewer's moveTo stops at the picture's edge: the same edge point again is a push; a slide is not.
+  relSeen.length = 0;
+  await req('moveTo', { x: 960, y: 1079 });
+  for (let i = 0; i < 8; i++) await req('moveTo', { x: 960, y: 1079 });
+  await sleep(150);
+  const byMoveTo = relSeen.filter(([c, v]) => c === 1 && v > 0).reduce((a, [, v]) => a + v, 0);
+  ok('moveTo on the edge again pushes', byMoveTo >= 90, JSON.stringify(relSeen));
+  relSeen.length = 0;
+  for (let x = 400; x <= 1400; x += 40) await req('moveTo', { x, y: 1079 });
+  await sleep(150);
+  ok('moveTo sliding along the edge: no push', relSeen.length === 0, JSON.stringify(relSeen));
+  if (rr) rr.destroy();
+
   // 6. dead-man
   await req('kvmConfig', { side: 'right', resistancePx: 60, hotkey: 'AltRight', driveOther: true, keyboard: true, deadmanMs: 600, doubleTapMs: 400 });
   await req('capture', { on: true, mouse: true, keyboard: true });
