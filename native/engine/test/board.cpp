@@ -4,13 +4,15 @@
 #include "../board.h"
 #include "../crypto.h"
 #include "../js.h"
+#include "lines.h"
 #include <atomic>
 #include <chrono>
-#include <ctime>
 #include <future>
 #include <iostream>
 #include <thread>
-#include <unistd.h>
+#ifndef _WIN32
+#include <ctime>
+#endif
 
 using namespace td;
 
@@ -55,9 +57,16 @@ int main() {
       const auto work = std::make_shared<double>(0), spent = std::make_shared<double>(0);
       const auto done = std::make_shared<bool>(false);
       const auto cpu = [] {
+#ifdef _WIN32
+        FILETIME a, b, kernel{}, user{};
+        GetThreadTimes(GetCurrentThread(), &a, &b, &kernel, &user);
+        const auto ms = [](FILETIME t) { return double(uint64_t(t.dwHighDateTime) << 32 | t.dwLowDateTime) / 1e4; };
+        return ms(kernel) + ms(user);
+#else
         timespec t{};
         clock_gettime(CLOCK_THREAD_CPUTIME_ID, &t);
         return double(t.tv_sec) * 1000 + double(t.tv_nsec) / 1e6;
+#endif
       };
       const auto over = std::make_shared<std::atomic<bool>>(false);
       const auto idle = std::make_shared<std::future<double>>(std::async(std::launch::async, [over] {
@@ -72,7 +81,6 @@ int main() {
       const auto tick = std::make_shared<std::function<void()>>();
       const auto ms = [](auto d) { return std::chrono::duration<double, std::milli>(d).count(); };
       auto png = std::make_shared<const std::string>(js::unbase64(m["png"].s()));
-      *start = *last = std::chrono::steady_clock::now(), *spent = cpu();
       *tick = [&, last, most, work, spent, cpu, done, tick, ms] {
         const auto now = std::chrono::steady_clock::now();
         *most = std::max(*most, ms(now - *last)), *last = now;
@@ -80,28 +88,22 @@ int main() {
         *work = std::max(*work, c - *spent), *spent = c;
         if (!*done) loop.after(1, *tick);
       };
-      loop.after(1, *tick);
-      board->decode(std::move(png), [&, most, work, idle, over, done, start, ms, tick](const Board::Look &p) {
-        board->putPicture(p, [&, most, work, idle, over, done, start, ms, tick](bool) {
-          board->picture([&, most, work, idle, over, done, start, ms, tick](const Board::Look &) {
-            *done = true, (*tick)(), *tick = nullptr, *over = true;
-            say(Json{{"most", *most}, {"work", *work}, {"idle", idle->get()}, {"took", ms(std::chrono::steady_clock::now() - *start)}});
+      loop.after(20, [&, last, most, work, spent, cpu, done, tick, ms, start, idle, over, png] { // once the question itself is put away: with a picture in it, that takes a while too
+        *start = *last = std::chrono::steady_clock::now(), *spent = cpu();
+        loop.after(1, *tick);
+        board->decode(png, [&, most, work, idle, over, done, start, ms, tick](const Board::Look &p) {
+          board->putPicture(p, [&, most, work, idle, over, done, start, ms, tick](bool) {
+            board->picture([&, most, work, idle, over, done, start, ms, tick](const Board::Look &) {
+              *done = true, (*tick)(), *tick = nullptr, *over = true;
+              say(Json{{"most", *most}, {"work", *work}, {"idle", idle->get()}, {"took", ms(std::chrono::steady_clock::now() - *start)}});
+            });
           });
         });
       });
     } else if (op == "watch") board->watch(m["on"].yes()), ok(true);
   };
-  std::string in;
-  loop.watch(0, false, [&](bool, bool) {
-    char b[65536];
-    const ssize_t n = read(0, b, sizeof b);
-    if (n <= 0) return loop.stop();
-    in.append(b, size_t(n));
-    for (size_t at; (at = in.find('\n')) != std::string::npos;) {
-      Json m;
-      if (Json::parse(in.substr(0, at), m)) op(m);
-      in.erase(0, at + 1);
-    }
+  lines(loop, [&](const std::string &line) {
+    Json m;
+    if (Json::parse(line, m)) op(m);
   });
-  loop.run();
 }

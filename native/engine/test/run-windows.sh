@@ -10,6 +10,9 @@ part() { # at once; what each said comes whole, and any that isn't the same fail
   for id in $ids; do wait "$id" || bad=1; done
 }
 part "out/input-test.exe"
+part "cargo test --release --manifest-path ../tdfast/Cargo.toml"
+# The real clipboard against Electron's (what's on it is lost). ELECTRON: its electron.exe.
+[ -z "$ELECTRON" ] || part "node test/board.js out/board-test.exe"
 part "node test/json.js out/json-test.exe" "node test/sender.js out/sender-test.exe $n" "node test/pairsync.js out/pairsync-test.exe 900 $n" "node test/clip.js out/clip-test.exe 400 $n" \
   "node test/layout.js out/layout-test.exe $n" "node test/layoutsync.js out/layoutsync-test.exe $n" "node test/pcscreen.js out/pcscreen-test.exe $n" \
   "node test/pairing.js out/pairing-test.exe 600 $n" "node test/pairing.js out/meshpair-test.exe 400 $n mesh" "node test/netlink.js out/netlink-test.exe 5000 $n"
