@@ -11,6 +11,10 @@ Everyone who sent code, reported a problem or tested is thanked under their vers
 
 ## Unreleased
 
+- **Windows: connects with a VPN on.** A VPN that sends the local network through its tunnel no longer keeps this PC from
+  connecting to a computer on the same network, and files, Drive and a phone's screen keep working when the VPN comes on
+  later. A connection that fails is now in the log, with the reason.
+
 ## Released
 
 ## 3.6.6

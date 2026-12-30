@@ -73,7 +73,7 @@ function early(message) {
 
 class FastFiles {
   // opts: session() -> null | {host, token, transport, address, port?, fp?} (host: we are the server;
-  //   port, fp: the host's, when we are the guest); deliver(msg): to the feature code as if from the
+  //   port, fp: the host's, when we are the guest; from?: our address to connect from, local-net.js); deliver(msg): to the feature code as if from the
   //   peer; send(msg): to the peer.
   constructor(opts) {
     this.o = opts;
@@ -223,8 +223,8 @@ class FastFiles {
   }
 
   _to2(s) {
-    if (this.plainOn && s.plain && okPort(s.plain.fx2Port)) return { host: s.address, port: s.plain.fx2Port, token: s.plain.token, plain: true };
-    return { host: s.address, port: s.fx2Port, fp: s.fp, token: s.token };
+    if (this.plainOn && s.plain && okPort(s.plain.fx2Port)) return { host: s.address, port: s.plain.fx2Port, token: s.plain.token, plain: true, from: s.from || '' };
+    return { host: s.address, port: s.fx2Port, fp: s.fp, token: s.token, from: s.from || '' };
   }
 
   // A receiver's backpressure: after each chunk, fn(id) -> a promise (the transfer waits for it)
@@ -485,7 +485,7 @@ class FastFiles {
       };
       const to = this._to(s);
       const req = to.mod.request({
-        host: s.address, port: to.port, method: 'PUT', path: PATH + encodeURIComponent(id), agent: to.agent,
+        host: s.address, port: to.port, ...(s.from ? { localAddress: s.from } : {}), method: 'PUT', path: PATH + encodeURIComponent(id), agent: to.agent,
         headers: { [HEADER]: to.token, 'content-type': 'application/octet-stream', 'content-length': size },
       });
       w.req = req;
@@ -642,7 +642,7 @@ class FastFiles {
     const r = this._track(id, null);
     // Not https.get: that sends the request (and the token) before the certificate is checked.
     const to = this._to(s);
-    const req = to.mod.request({ host: s.address, port: to.port, method: 'GET', path: PATH + encodeURIComponent(id), agent: to.agent, headers: { [HEADER]: to.token } });
+    const req = to.mod.request({ host: s.address, port: to.port, ...(s.from ? { localAddress: s.from } : {}), method: 'GET', path: PATH + encodeURIComponent(id), agent: to.agent, headers: { [HEADER]: to.token } });
     r.stream = req;
     const fail = () => {
       if (this.arriving.get(id) !== r) return;

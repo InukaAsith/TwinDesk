@@ -632,7 +632,7 @@ class Engine {
 
   _req(to, method, id, r, size) {
     return (to.plain ? http : https).request({
-      host: to.host, port: to.port, method, agent: to.plain ? this.plainAgent : this.agent,
+      host: to.host, port: to.port, ...(to.from ? { localAddress: to.from } : {}), method, agent: to.plain ? this.plainAgent : this.agent,
       path: `${PATH}${encodeURIComponent(id)}?i=${r.i}&off=${r.off}&len=${r.len}&total=${size}${r.seg ? `&seg=${r.seg}` : ''}`,
       headers: { [HEADER]: to.token, ...(method === 'PUT' ? { 'content-type': 'application/octet-stream', 'content-length': r.len } : {}) },
     });

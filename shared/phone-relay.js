@@ -54,7 +54,7 @@ function sizePacket(w, h) {
 
 // A request to the session's host, its certificate pinned as the session's (fastfile.js _pinned).
 function pinned(fx, opts, onResponse, onError) {
-  const req = https.request({ host: fx.address, port: fx.port, rejectUnauthorized: false, agent: false, ...opts }, onResponse);
+  const req = https.request({ host: fx.address, port: fx.port, ...(fx.from ? { localAddress: fx.from } : {}), rejectUnauthorized: false, agent: false, ...opts }, onResponse);
   req.on('error', onError);
   req.on('socket', (sock) => {
     const check = () => {

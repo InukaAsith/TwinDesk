@@ -10,6 +10,7 @@
 const P = require('../shared/protocol.js');
 const { FastFiles } = require('../shared/fastfile.js');
 const { Fx2, fx2Off } = require('../shared/fx2.js');
+const { sessionSource } = require('../shared/local-net.js');
 const { InputLane, laneOff } = require('../shared/inputlane.js');
 
 // The Mac's apps (app.*) only come from a Mac; app windows (papp.*) with a PC or a Linux computer.
@@ -241,7 +242,7 @@ class Peer {
     }
     const ws = this.link.ws;
     if (!this.link.authed || !this.link.fxToken || !ws || !this.link.pairing) return null;
-    return { host: false, token: this.link.fxToken, transport: this.link.transport, address: ws.address, port: ws.port, fp: this.link.pairing.fp, fx2: !!this.link.fx2Port, fx2Port: this.link.fx2Port, plain: this.fxPlain };
+    return { host: false, token: this.link.fxToken, transport: this.link.transport, address: ws.address, port: ws.port, fp: this.link.pairing.fp, fx2: !!this.link.fx2Port, fx2Port: this.link.fx2Port, plain: this.fxPlain, from: sessionSource(ws, ws.address) };
   }
 
   get bufferedAmount() {

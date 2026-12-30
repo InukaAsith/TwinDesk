@@ -17,6 +17,9 @@ const osOf = (o) => (Object.values(P.OS).includes(o) ? o : P.OS.MAC);
 const HELLO_TIMEOUT_MS = P.HELLO_TIMEOUT_MS; // no `welcome` this long after hello = retry
 const RESUME_RETRY_MS = 5000; // a failed move to the network: try again after this
 const NETWORK_RETRY_MS = 15000;
+const PAIR_DIALS_MS = 7500; // pairing from several of our addresses: all of them within pairlimit.js's limit for connecting
+const REFUSED_MAX = 3; // refused this often from one of our addresses: the next one
+const { sourcesFor } = require('../shared/local-net.js');
 const isBle = (a) => String(a || '').startsWith('ble:');
 const { orderRoutes } = require('./discovery');
 // The addresses to dial, in order: the chosen route (pairing.route) first even when discovery doesn't
@@ -55,6 +58,9 @@ class Link {
     this.pairing = this.store.load(); // {macId, macName, address, port, fp, token} or null
     // Where discovery last saw the host is tried but not believed till a session is up there (pairing.address
     // becomes it then); a different certificate there only makes it an address not to try again (_seen).
+    this.sourceAt = new Map(); // address -> which of sourcesFor(address) its next dial starts from: one that failed gives way to the next
+    this.refused = 0; // in a row, from our own address
+    this.dialsFailed = new Set(); // failed dials logged since the last session, so a retry every few seconds logs each once
     this.badAt = new Set(); // 'address:port' where something else answered, till the next session
     this.dialSeen = null; // discovery's entry this attempt went by
     this.pairState = null; // pairing in progress: {phase, address, port, macName, code, error}
@@ -221,6 +227,7 @@ class Link {
     clearTimeout(this.timers.reconnect);
     if (mode === 'session' && this.blocked()) return this._scheduleReconnect(); // hosting: try again later
     this.mode = mode;
+    this.pairDials = 0;
     this.nw = this.nm = null;
     let target = mode === 'pair' ? this.pairState : this.pairing;
     this.dialSeen = null;
@@ -282,14 +289,52 @@ class Link {
     return true;
   }
 
+  // A network address that didn't open (not one we closed ourselves): logged, and the next dial there
+  // starts from the next of our addresses (sourcesFor).
+  _dialFailed(ws, why) {
+    if (ws.transport !== 'ip' || (ws !== this.ws && ws !== this.pending)) return;
+    // Refused from our own address: most likely the host, its TwinDesk starting again, so the same way a few times
+    // (a pairing has one go).
+    if (why !== 'ECONNREFUSED' || !ws.from || this.mode === 'pair' || ++this.refused >= REFUSED_MAX) this._nextSource(ws);
+    const line = `${ws.address}:${ws.port} didn’t answer (${why || 'closed'})`;
+    if (this.dialsFailed.has(line)) return;
+    this.dialsFailed.add(line);
+    console.log(`[link] ${line}, dialled from ${ws.from || 'the address Windows chose'}`);
+  }
+
+  _nextSource(ws) {
+    this.refused = 0;
+    if (ws.sources > 1) this.sourceAt.set(ws.address, (this.sourceAt.get(ws.address) || 0) + 1);
+  }
+
+  // Pairing dials once, so it tries each of our addresses (sourcesFor) before it says nobody is there.
+  _pairAgain(ws) {
+    if (this.mode !== 'pair' || ws.opened || ws.transport !== 'ip' || !this.pairState || this.pairState.phase !== 'connecting') return false;
+    if (++this.pairDials >= ws.sources) return false;
+    this.ws = null;
+    this._open(ws.address, ws.port, 'ip');
+    return true;
+  }
+
   // A WSS to the host; messages go to whichever role it has then (session, fallback, moving).
   _socket(address, port, transport) {
+    const sources = transport === 'ip' ? sourcesFor(address) : [''];
+    const from = sources[(this.sourceAt.get(address) || 0) % sources.length]; // past a VPN's route
     const ws = new WebSocket('wss://' + address + ':' + port, {
       rejectUnauthorized: false, // self-signed; we pin the fingerprint instead
       maxPayload: P.MAX_PAYLOAD,
       handshakeTimeout: transport === 'ble' ? P.BLE_TIMEOUT_MS : 5000,
+      ...(from ? { localAddress: from } : {}),
     });
-    Object.assign(ws, { transport, fp: '', lastRx: Date.now(), address, port });
+    Object.assign(ws, { transport, fp: '', lastRx: Date.now(), address, port, from, sources: sources.length });
+    let up = false;
+    let why = '';
+    let late = null;
+    if (this.mode === 'pair' && sources.length > 1) { // a timer: handshakeTimeout can run to twice its time
+      late = setTimeout(() => { late = null; why = 'ETIMEDOUT'; ws.terminate(); }, Math.floor(PAIR_DIALS_MS / sources.length));
+    }
+    ws.on('open', () => { up = true; clearTimeout(late); });
+    ws.on('close', () => { clearTimeout(late); if (!up) this._dialFailed(ws, why); });
     ws.on('upgrade', (res) => {
       ws.fp = P.normFingerprint(res.socket.getPeerCertificate().fingerprint256);
     });
@@ -300,7 +345,8 @@ class Link {
       else if (ws === this.pending) this._onPending(String(data));
     });
     ws.on('error', (err) => {
-      if (ws === this.ws) this.lastError = err.code || err.message;
+      why = why || err.code || err.message;
+      if (ws === this.ws) this.lastError = why;
       if (transport === 'ip' && ((ws === this.ws && !this.authed) || ws === this.pending)) this.networkRetryAt = Date.now() + NETWORK_RETRY_MS;
     });
     return ws;
@@ -325,7 +371,7 @@ class Link {
       console.log('[link] back on ' + (alt.transport === 'ble' ? 'Bluetooth' : 'the network'));
       return this._emit('transport', {});
     }
-    if (this._nextRoute(ws)) return;
+    if (this._nextRoute(ws) || this._pairAgain(ws)) return;
     this._onClose();
   }
 
@@ -345,7 +391,10 @@ class Link {
     this.pending = ws;
     ws.on('open', () => {
       if (ws !== this.pending) return;
-      if (ws.fp !== this.pairing.fp) return ws.terminate();
+      if (ws.fp !== this.pairing.fp) {
+        if (ws.from) this._nextSource(ws); // as in _onOpen
+        return ws.terminate();
+      }
       ws.send(JSON.stringify({ t: T.HELLO, v: P.PROTOCOL_VERSION, id: this.device.id, name: this.device.name, os: P.OS.WIN, resume: this.resumeKey }));
     });
     ws.on('close', () => this._socketClosed(ws));
@@ -402,6 +451,13 @@ class Link {
     if (!seenFp || seenFp !== this.pairing.fp) {
       const ws = this.ws;
       this._closeSocket();
+      if (ws.from) {
+        // From our own network only: with a VPN whose network has the same addresses, the host may be the one
+        // behind it. The way Windows chooses says whether this address, or the host itself, is wrong.
+        this._nextSource(ws);
+        this.lastError = 'Another device answered at ' + ws.address;
+        return this._scheduleReconnect();
+      }
       if (ws.transport !== 'ip' || ws.address !== this.pairing.address || ws.port !== this.pairing.port) {
         // Not where the host was: whatever told us it was there (a beacon) was wrong. Not that one again.
         this.badAt.add(ws.address + ':' + ws.port);
@@ -548,6 +604,7 @@ class Link {
     this.takeover = false;
     this.busyBy = '';
     this.badAt.clear();
+    this.dialsFailed.clear();
     const seen = this.dialSeen;
     if (seen && this.ws.transport === 'ip' && this.ws.address === seen.address && this.ws.port === seen.port
       && (seen.address !== this.pairing.address || seen.port !== this.pairing.port)) {

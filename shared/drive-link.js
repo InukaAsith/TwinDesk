@@ -372,7 +372,7 @@ class DriveLink {
   // A request to the host, with the token, held until its certificate is the paired one's.
   _request(s, method, url, headers = {}) {
     if (!this.agent) this.agent = new https.Agent({ keepAlive: true, maxSockets: PARALLEL + 1, rejectUnauthorized: false, maxCachedSessions: 0 });
-    const req = https.request({ host: s.address, port: s.port, method, path: url, agent: this.agent, headers: { [HEADER]: s.token, ...headers } });
+    const req = https.request({ host: s.address, port: s.port, ...(s.from ? { localAddress: s.from } : {}), method, path: url, agent: this.agent, headers: { [HEADER]: s.token, ...headers } });
     if (method === 'GET') this._pinnedThen(req, s, () => req.end());
     return req;
   }

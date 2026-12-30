@@ -15,6 +15,7 @@
 'use strict';
 
 const { FastFiles } = require('./fastfile.js');
+const { sessionSource } = require('./local-net.js');
 
 const TOKEN = /^[0-9a-f]{32}$/;
 
@@ -36,7 +37,8 @@ function sessionFx(s, shared) {
 // as the host (ctx: the token we gave). null: none (an older app).
 function guestInfo(link, transport) {
   if (!link || !link.fx) return null;
-  return { host: false, token: link.fx, transport, address: link.fxAddress || link.pairing.address, port: link.pairing.port, fp: link.pairing.fp, fx2: !!link.fx2Port, fx2Port: link.fx2Port || 0 };
+  const address = link.fxAddress || link.pairing.address;
+  return { host: false, token: link.fx, transport, address, port: link.pairing.port, fp: link.pairing.fp, fx2: !!link.fx2Port, fx2Port: link.fx2Port || 0, from: sessionSource(link.ws, address) };
 }
 
 function hostInfo(ctx, transport) {
