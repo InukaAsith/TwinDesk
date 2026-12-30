@@ -91,6 +91,18 @@ jobs:
           done
           clang++ -std=c++17 -O1 -Wall -Wextra -Werror -Wno-missing-field-initializers -fsanitize=address,undefined -fno-sanitize-recover=all -I"$(brew --prefix openssl@3)/include" -L"$(brew --prefix openssl@3)/lib" layout.cpp layoutsync.cpp cliprules.cpp test/layoutsync.cpp -lcrypto -o out/layoutsync-test
           node test/layoutsync.js out/layoutsync-test
+  # The engine's parts that are for the Mac too.
+  engine-mac:
+    runs-on: macos-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: |
+          o=$(brew --prefix openssl@3)
+          export CXX="clang++ -I$o/include -L$o/lib -Wno-unused-command-line-argument"
+          PATH="$o/bin:$PATH" native/engine/test/files.sh
   # Our own WebRTC: known answers, bad lines, and there and back through a real Chromium.
   tdrtc:
     strategy:
