@@ -4,3 +4,5 @@ local.properties
 *.keystore
 .kotlin/
 dist/
+!preview.keystore
+.cxx/
