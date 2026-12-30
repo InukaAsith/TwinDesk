@@ -2,9 +2,11 @@
 // Linux's clipboard on X11, as Electron and linux/x11clip.js have it. What's copied stays with the program that copied
 // it, which hands it over when asked; so do we for ours. xcb and not Xlib: with Xlib an error ends the program.
 #include "board.h"
-#include "crypto.h"
+#include "png.h"
 #include <cstring>
 #include <deque>
+#include <cmath>
+#include <thread>
 #include <xcb/xcb.h>
 
 namespace td {
@@ -26,7 +28,12 @@ std::string fromLatin(const std::string &s) { // STRING is Latin-1
 class X11Board final : public Board {
 public:
   explicit X11Board(Loop &l) : loop_(l) { open(); }
-  ~X11Board() override { shut(); }
+  ~X11Board() override {
+    shut();
+    if (opener_.joinable()) opener_.join();
+    std::lock_guard<std::mutex> g(away_->lock);
+    away_->loop = nullptr;
+  }
 
   void text(std::function<void(std::optional<std::string>)> fn) override {
     if (mine()) return fn(png_ ? "" : text_);
@@ -61,25 +68,64 @@ public:
     if (mine()) return fn(png_);
     targets([this, fn](const std::vector<xcb_atom_t> &l) {
       if (!has(l, "image/png")) return fn(nullptr);
-      get(atom("image/png"), [this, fn](const std::string &s) { fn(decode(s)); });
+      get(atom("image/png"), [this, fn](std::string s) { opened(std::move(s), fn); });
     });
   }
 
   void putText(const std::string &s, std::function<void(bool)> fn) override { own(s, nullptr, fn); }
   void putPicture(Look p, std::function<void(bool)> fn) override { p && !p->png.empty() ? own("", p, fn) : fn(false); }
-  // The bytes themselves: nothing here opens a PNG yet, so none is made smaller and there's no preview.
-  Look decode(const std::string &png) override {
-    const auto s = clip::pngSize(png);
-    if (!s) return nullptr;
-    return std::make_shared<const Picture>(Picture{png.size() <= clip::kMaxPicture ? png : "", s->w, s->h, sha256Hex(png)});
+  Look decode(const std::string &file) override {
+    const auto b = png::open(file);
+    return b ? std::make_shared<const Picture>(Picture{png::write(*b, true), double(b->w), double(b->h), png::look(*b)}) : nullptr;
   }
-  std::string thumb(const Picture &) override { return ""; }
+  std::string thumb(const Picture &p) override {
+    const auto b = png::open(p.png);
+    return b ? png::thumb(*b) : "";
+  }
 
 private:
   struct Ask {
     xcb_atom_t target;
     std::function<void(std::string)> fn;
   };
+
+  struct Away { // what the thread that opens a picture may hold on to
+    std::mutex lock;
+    Loop *loop;
+  };
+
+  // A big one takes a second: on a thread of its own, so that nothing else waits. The same file again: the same answer.
+  void opened(std::string file, std::function<void(Look)> fn) {
+    if (file.empty()) return fn(nullptr);
+    if (file == file_ && look_) return fn(look_);
+    waiting_.push_back({std::move(file), std::move(fn)});
+    if (waiting_.size() == 1) openNext();
+  }
+  void openNext() {
+    if (opener_.joinable()) opener_.join(); // it has told us already: at its end
+    opener_ = std::thread([away = away_, file = waiting_.front().first, this] {
+      Look p;
+      if (auto b = png::open(file)) { // pngOf
+        const std::string how = png::look(*b);
+        std::string s = png::write(*b);
+        for (int n = 0; s.size() > clip::kMaxPicture && n < 5; n++) {
+          const double nw = std::max(1.0, std::round(b->w * std::sqrt(double(clip::kMaxPicture) / double(s.size())) * 0.9));
+          b = png::sized(*b, unsigned(nw), unsigned(std::max(1.0, std::floor(nw * b->h / b->w))));
+          s = png::write(*b);
+        }
+        p = std::make_shared<const Picture>(Picture{s.size() > clip::kMaxPicture ? "" : std::move(s), double(b->w), double(b->h), how});
+      }
+      std::lock_guard<std::mutex> g(away->lock);
+      if (away->loop) away->loop->post([away, p, this] {
+        if (!away->loop) return; // the board is gone: both on this thread
+        auto [f, fn] = std::move(waiting_.front());
+        waiting_.pop_front();
+        file_ = std::move(f), look_ = p;
+        if (!waiting_.empty()) openNext();
+        fn(p);
+      });
+    });
+  }
 
   // ---- the connection ----
 
@@ -267,6 +313,11 @@ private:
   std::string got_, text_;
   bool pieces_ = false, owner_ = false;
   Look png_; // what we hold: this, or the text
+  std::shared_ptr<Away> away_ = std::shared_ptr<Away>(new Away{{}, &loop_});
+  std::thread opener_;
+  std::deque<std::pair<std::string, std::function<void(Look)>>> waiting_; // the first one is being opened
+  std::string file_; // the last one opened
+  Look look_;
 };
 
 } // namespace
