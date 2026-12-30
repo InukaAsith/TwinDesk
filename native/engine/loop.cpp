@@ -6,6 +6,9 @@
 #include <climits>
 #include <csignal>
 #include <stdexcept>
+#ifdef _WIN32
+#include <mmsystem.h>
+#endif
 
 namespace td {
 
@@ -127,6 +130,24 @@ void Loop::run() {
 #else
   using Fd = int;
 #endif
+#ifdef _WIN32
+  // Windows counts time in 16 ms unless it's asked not to: asked while something is due sooner (the mouse), and a second on.
+  struct Fine {
+    int64_t until = 0;
+    void want(bool soon) {
+      const int64_t t = steady();
+      if (soon) {
+        if (!until) timeBeginPeriod(1);
+        until = t + 1000;
+      } else if (until && t > until) drop();
+    }
+    void drop() {
+      if (until) timeEndPeriod(1);
+      until = 0;
+    }
+    ~Fine() { drop(); }
+  } fine;
+#endif
   std::vector<pollfd> fds;
   for (;;) {
     int wait = -1;
@@ -136,6 +157,10 @@ void Loop::run() {
       if (!posts_.empty()) wait = 0;
     }
     if (wait && !timers_.empty()) wait = int(std::clamp<int64_t>(timers_.begin()->first - steady(), 0, INT_MAX));
+#ifdef _WIN32
+    fine.want(wait > 0 && wait < 32);
+    if (fine.until && (wait < 0 || wait > 1000)) wait = 1000; // to let go of it
+#endif
     fds.assign(1, {Fd(wake_[0]), POLLIN, 0});
     for (const auto &[fd, w] : watches_) if (w->read || w->write) fds.push_back({Fd(fd), short((w->read ? POLLIN : 0) | (w->write ? POLLOUT : 0)), 0});
     if (poll(fds.data(), fds.size(), wait) < 0) {

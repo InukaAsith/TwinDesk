@@ -207,7 +207,7 @@ const TESTS = {
   async 'asleep'(host, say, sys) {
     const c = await pair(host); await hello(host, c); host.op('sleep', { on: true }); say(await host.on('slept')); await c.closed;
     const d = new Raw(host); await d.opened; d.send({ t: 'hello', ...CLIENT, token: c.token }); await d.closed;
-    host.op('sleep', { on: false }); const e = await again(host, c.token);
+    host.op('sleep', { on: false }); host.op('status'); await host.on('status'); const e = await again(host, c.token);
     // Asleep while a welcome still waits for the files engine.
     host.op('fx', { on: true }); const f = new Raw(host); await f.opened; f.send({ t: 'hello', ...CLIENT, token: c.token, fx: 1, fx2: 1 }); await sleep(20); host.op('sleep', { on: true }); say(await host.on('slept')); if (sys === 'mac') await f.closed; await sleep(150);
     host.op('sleep', { on: false }); host.op('status'); say(await host.on('status'));
