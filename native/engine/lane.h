@@ -169,13 +169,14 @@ private:
 // The host's lanes: one is always ready, so welcome can carry its port at once.
 class LanePool {
 public:
-  explicit LanePool(Loop &loop) : loop_(loop) { refill(); }
+  explicit LanePool(Loop &loop) : LanePool([&loop] { return std::make_shared<Lane>(loop); }) {}
+  explicit LanePool(std::function<LanePtr()> make) : make_(std::move(make)) { refill(); }
   // For a hello's `il`: the session's lane, and welcome's `il` in `field`; or none.
   LanePtr offer(const Json &il, const std::string &ip, Json &field);
 
 private:
   void refill();
-  Loop &loop_;
+  std::function<LanePtr()> make_;
   LanePtr spare_;
 };
 
