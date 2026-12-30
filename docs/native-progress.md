@@ -198,6 +198,7 @@ Nothing may hold up the pointer, clicks or keys: not files, the clipboard, a sha
 | A phone's apps in windows, what's under them: whose app it is (work profile, clone), its display's size, turning with it, starting it | `native/engine/phoneapps` | `shared/{phoneusers,appsize,appturn,appstart}.js` | `test/phoneapps.js` |
 | A phone's windows: its screen, its apps, its camera, an iPhone's by cable or through another computer, sound and microphone; their sizes, buttons, keys, swipes, the lock screen, and on the Mac the phone's own screen left dark (not joined yet: *Handover*) | `native/engine/{phoneview,phoneshow,apppanel,phonelock,phonekeys}` | `{linux,windows,mac}/phoneview.js`, `mac/app-panel.js`, `shared/{devadb,phonetype,phonechat,uhidkbd}.js` | `test/phoneview.js` |
 | Calls, Messages, Photos and Files of a phone: what each page asks and gets, a call and where its sound goes, which of several phones it's for, texts marked or deleted, the backup of texts and calls (not joined yet: *Handover*) | `native/engine/phonehub` | `shared/{phonehub,phonehub-link,textbackup,smsmanage}.js` | `test/phonehub.js` |
+| An iPhone with no app on it, over Bluetooth: its notifications, calls (who, Answer, End, its sound here or there), what it plays, its battery, contacts and past calls, answering its texts, pairing it, and what the TwinDesk app there is told (not joined yet: *Handover*) | `native/engine/{ancs,ancspeople,ancscall}` | `shared/{ancs,ancsfeed,ancslog,ancsmanager,ancsapp,ancsbook,ancstext,ancscall}.js` | `test/ancs.js` |
 | This computer's mouse and keyboard on a phone, for all six versions, with the PIN pad and typing as a hardware keyboard. The app still uses `phonedrive` (one device, Windows' way): see *Handover*, `phones` | `native/engine/phonekvm` | the driving half of `{linux,windows,mac}/{,mesh/}phone-bridge.js`, `shared/{phonewake,phonechat,phonetype,uhidkbd,pinch}.js` | `test/phonekvm.js` |
 | tdRTC: WebRTC of our own | `native/tdrtc` | Chromium's | `test/run.sh`: bad lines, and a real Chromium |
 | TdStream: the protocol | `native/tdstream` (Rust) | new | `cargo test`, `tests/real.sh` |
@@ -319,6 +320,8 @@ release tags for the old clients: `git fetch --tags`.
 - `phoneview`: H.264 made out of HEVC on Linux for a window that can't show it isn't there: the native viewer shows HEVC itself. Pictures
   and sound go from the session to the window, not through this.
 - `phonehub`: a request that no answer comes to fails after 30 s as today, but ends quietly when the app does.
+- `ancscall`: Here or Phone pressed with a microphone picked, while an iPhone rings and there's no hands-free: nothing more happens; today's throws there.
+- `ancspeople`: the iPhone's contacts are read on another thread.
 - `phonekvm`: coming home from a phone whose screen's size is no longer known just comes home; today's throws there.
 - Files: the ranges' engine is a thread, not a process of its own, so there's no crash to come back from. One whose size changed
   since it was offered ends at once ("the file changed", "the file shrank"): today's sends too much, or stands still for half a minute.
@@ -523,7 +526,12 @@ Branch `native-phones`, with `native` merged in. **Ready to merge:** everything 
   (`foldershare`, `tether`, `phonenet`), `Backup` (photos, contacts), `Out` (`phoneout`). None is written yet; one that's missing is left out as on a computer
   that hasn't it. With several devices, `HubLink` gives it its phone, `held` is `bool(hub.call())`, and `refresh` follows a call's end. `Hooks::readable` and `copy`
   get a photo's bytes (up to 30 MB) and an answer now: read its header there, and make the picture for the clipboard on a thread.
-- **Next:** the rest of `phones-hub`: `ancs*`, `notifs`, `callaudio`, `callsound`, `callring`, `callbridge`. Fetching the full app (`shared/androidfull.js`) is a hook (`Hooks::apk`), not written.
+- **Done:** `ancs`, `ancspeople`, `ancscall`, on the main thread. `test/ancs.js` holds all three, joined as `main.js` joins them, against today's eight files:
+  broken bytes, contacts, an inbox that has two people of one name, calls from both links, six time zones. The helper, the hands-free and the iPhone are made up.
+- **To join `ancs`:** `Ancs::Hooks::helper` is the Bluetooth helper's `send(cmd, args)`; what it says goes to `event`, its start to `up`, its end to `exit`: `ancs`
+  hands them on to `AncsBook` and `AncsText`. `call` goes to `AncsCalls::ring`, `change` to `AncsCalls::apply`, `AncsApp::tell` and the page, as in `main.js`.
+  `AncsBook::Hooks::work` runs a job on a thread and then the second on the loop. The Mac makes `AncsCalls` without `audio` and neither contacts nor texts.
+- **Next:** the rest of `phones-hub`: `notifs`, `callaudio`, `callsound`, `callring`, `callbridge`. Fetching the full app (`shared/androidfull.js`) is a hook (`Hooks::apk`), not written.
 - **Not tested:** a real phone, a real scrcpy server, a television, Xiaomi's refusals, a real Mac or Windows with `adb`.
 
 ### clipboard

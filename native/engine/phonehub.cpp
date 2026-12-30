@@ -1,6 +1,6 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
 #include "phonehub.h"
-#include "js.h"
+#include "jstext.h"
 #include <chrono>
 #include <filesystem>
 #include <fstream>
@@ -8,6 +8,7 @@
 namespace td {
 namespace fs = std::filesystem;
 namespace {
+using js::number, js::orNone, js::trim;
 constexpr int64_t kPairWatch = 5 * 60000; // looking for the phone's pairing, this long after setup or Forget
 constexpr int kPairPoll = 3000;
 const char *const kWhat[] = {"calls", "messages", "media", "files"};
@@ -33,34 +34,7 @@ const char *answers(const Json &t) {
 }
 
 std::string str(const Json &v, size_t n = 200) { return v.kind() == Json::String ? js::cut(v.s(), n) : ""; }
-std::string orNone(const Json &v) { return js::truthy(v) ? js::str(v) : ""; } // String(v || '')
 bool whole(const Json &v) { return v.kind() == Json::Number && std::isfinite(v.num()) && std::floor(v.num()) == v.num(); }
-bool space(uint32_t u) { return (u >= 9 && u <= 13) || u == 32 || u == 0xa0 || u == 0x1680 || (u >= 0x2000 && u <= 0x200a) || u == 0x2028 || u == 0x2029 || u == 0x202f || u == 0x205f || u == 0x3000 || u == 0xfeff; }
-std::string trim(const std::string &s) { // JavaScript's
-  size_t from = std::string::npos, to = 0;
-  for (size_t k = 0; k < s.size();) {
-    const uint8_t c = uint8_t(s[k]);
-    const size_t len = c < 0x80 ? 1 : c < 0xe0 ? 2 : c < 0xf0 ? 3 : 4;
-    uint32_t u = len == 1 ? c : c & (0xff >> (len + 1));
-    for (size_t n = 1; n < len; n++) u = u << 6 | (k + n < s.size() ? uint8_t(s[k + n]) & 63u : 0);
-    if (!space(u)) from = std::min(from, k), to = std::min(k + len, s.size());
-    k += len;
-  }
-  return from == std::string::npos ? "" : s.substr(from, to - from);
-}
-double number(const Json &v) { // Number(v) || 0
-  double d = 0;
-  if (v.kind() == Json::Number || v.kind() == Json::Bool) d = v.num();
-  else if (v.kind() == Json::String) {
-    const std::string s = trim(v.s());
-    if (!s.empty() && s.find_first_not_of("0123456789.eE+-") == std::string::npos) {
-      char *end = nullptr;
-      d = std::strtod(s.c_str(), &end);
-      if (*end) d = 0;
-    }
-  }
-  return std::isfinite(d) ? d : 0;
-}
 bool control(const std::string &s) { return std::any_of(s.begin(), s.end(), [](char c) { return uint8_t(c) < 0x20; }); }
 std::string picture(const Json &v, size_t most) { // a data: URL of one
   if (v.kind() != Json::String) return "";
@@ -867,18 +841,6 @@ struct Collect : std::enable_shared_from_this<Collect> {
     done(&out, "");
   }
 };
-void pretty(const Json &v, size_t deep, std::string &o) { // JSON.stringify(v, null, 1)
-  const bool list = v.kind() == Json::Array;
-  const size_t n = list ? v.list().size() : v.map().size();
-  if ((!list && v.kind() != Json::Object) || !n) return void(o += v.text());
-  o += list ? '[' : '{';
-  for (size_t k = 0; k < n; k++) {
-    o += k ? ",\n" : "\n", o.append(deep + 1, ' ');
-    if (!list) o += Json(v.map()[k].first).text() + ": ";
-    pretty(list ? v.list()[k] : v.map()[k].second, deep + 1, o);
-  }
-  o += '\n', o.append(deep, ' '), o += list ? ']' : '}';
-}
 } // namespace
 
 void textbackup::collect(Request request, bool texts, bool calls, std::function<void(const Json &)> progress, std::function<void(Data *, const std::string &)> done) {
@@ -898,9 +860,7 @@ std::string textbackup::file(const Data &d, const std::string &phone, int64_t at
   char day[32], when[48];
   std::strftime(day, sizeof day, "%Y-%m-%dT%H:%M:%S", &t);
   std::snprintf(when, sizeof when, "%s.%03dZ", day, int(at % 1000));
-  std::string o;
-  pretty(Json{{"app", "TwinDesk"}, {"kind", "texts-and-calls"}, {"v", 1}, {"phone", phone}, {"exportedAt", when}, {"conversations", d.threads}, {"calls", d.calls}}, 0, o);
-  return o + '\n';
+  return Json{{"app", "TwinDesk"}, {"kind", "texts-and-calls"}, {"v", 1}, {"phone", phone}, {"exportedAt", when}, {"conversations", d.threads}, {"calls", d.calls}}.text(1) + '\n';
 }
 
 } // namespace td
