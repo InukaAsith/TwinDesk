@@ -44,7 +44,7 @@ public static class U {
 }
 "@
 [U]::Go()`;
-  cp.execFileSync('powershell', ['-NoProfile', '-Command', '-'], { input: code + '\n', stdio: ['pipe', 'inherit', 'inherit'] });
+  cp.execFileSync('powershell', ['-NoProfile', '-EncodedCommand', Buffer.from(`$ErrorActionPreference = 'Stop'\n${code}`, 'utf16le').toString('base64')], { stdio: ['ignore', 'inherit', 'inherit'] });
 }
 onWindows.there = () => true;
 
@@ -96,7 +96,7 @@ onWindows.there = () => true;
     tell({ op: 'input', on: true }), tell({ op: 'front' });
     await sleep(500);
     does('use');
-    await until('the wheel and a key', () => hands().some((m) => m.t === 'in.wh') && hands().some((m) => m.t === 'in.ku'));
+    await until('the wheel and a key', () => hands().some((m) => m.t === 'in.wh') && hands().some((m) => m.t === 'in.ku')).catch((e) => { throw new Error(`${e.message}: ${JSON.stringify(hands())}`); });
     const l = hands(), one = (t) => l.find((m) => m.t === t), near = (v) => Math.abs(v - 0.5) < 0.03;
     const down = one('in.md'), up = one('in.mu');
     assert.ok(down.b === 1 && near(down.x) && near(down.y) && up.b === 1 && l.indexOf(up) > l.indexOf(down), JSON.stringify(l));
