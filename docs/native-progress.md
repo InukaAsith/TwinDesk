@@ -61,6 +61,7 @@ Nothing may hold up the pointer, clicks or keys: not files, the clipboard, a sha
 | The two-way switches of each pair, with one device and with several, and asking before a shell | `native/engine/pairsync` | `{linux,windows,mac}/pairsync.js`, `shared/{pairsync-mesh,consent}.js` | `test/pairsync.js` |
 | Everything through one port, on the host's side, and the relay (TURN) it, a cable and Tailscale use, on a thread of its own | `native/engine/{turn,oneport.h}` | `shared/{turn,oneport}.js` | `test/{turn,oneport}.js` |
 | Sessions through Bluetooth: the pipes, who's near, when it runs, and the helper programs (the radio stays in them, they're native) | `native/engine/{ble,helper}` | `shared/{blepipe,blepolicy}.js`, `{linux,windows}/helper.js` | `test/ble.js` |
+| Wi-Fi made for a session on Bluetooth: who hosts, swapping, files that wait, Network fallback | `native/engine/netlink` | `shared/netlink.js` | `test/netlink.js` |
 | Sessions, the guest's side | `native/engine/link`, `routes.h`, `bleinput.h` | `link.js`, `mesh/link.js` (Linux, Windows), `pairlimit.js`, `tailnet.js`, `bleinput.js` | `test/link.js` |
 | The clipboard with several devices: text and pictures, what's queued, its history | `native/engine/{clip,cliprules}`, without the systems' own clipboards | `{linux,windows}/mesh/clip.js`, `mac/mesh/clipboard.js`, `shared/clip{image,queue,put,recent,sync}.js` | `test/clip.js` |
 | The input lane: offered in hello and welcome, driving, driven, a lane for each device | `native/engine/lane`, over `native/tdfast` | `shared/inputlane.js` | `test/lane.js` (`test/lane.sh` runs it alone) |
@@ -89,7 +90,7 @@ None of this runs in the app people have: the engine there is still JavaScript i
 | `files-https` | Files over HTTPS on the session's port | `shared/fastfile.js` | – | |
 | `rtc-turn` | tdRTC through a relay: a TURN client over TCP. A phone on the cable or Tailscale, and everything through one port, have no other way | Chromium's | `share-rtc` | |
 | `ble-real` | Bluetooth between real devices through the C++ engine: a computer and a phone, two computers, on each system. Needs somebody with the devices | – | `swap` | |
-| `netlink` | Wi-Fi made for a session on Bluetooth | `shared/netlink.js`, `linux/wifi.js` | – | |
+| `wifi-linux` | The Linux radio for Wi-Fi made for a session (NetworkManager). Taken by `native` | `linux/wifi.js` | – | |
 
 ### Screens and sound
 

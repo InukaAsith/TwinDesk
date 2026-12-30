@@ -51,5 +51,5 @@ const DO = {
 require('readline').createInterface({ input: process.stdin }).on('line', (l) => {
   const m = JSON.parse(l);
   DO[m.op](m);
-  realSet(() => { process.stdout.write(`${JSON.stringify([log, it.list(), it.radio && typeof it.radio === 'string' ? it.radio : '', server.blePorts ? server.blePorts.size : 0, B.backlog(), data])}\n`); log = []; }, m.wait || 12);
+  realSet(() => { process.stdout.write(`${JSON.stringify([log, it.list(), it.radio && typeof it.radio === 'string' ? it.radio : '', server.blePorts ? server.blePorts.size : 0, B.backlog(), data])}\n`); log = []; }, m.wait || 6);
 }).on('close', () => process.exit(0));

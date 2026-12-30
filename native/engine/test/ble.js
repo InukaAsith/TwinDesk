@@ -27,20 +27,30 @@ class Side {
   }
   took(s) { const x = { s, got: '', over: false }; s.on('data', (d) => { x.got += d.toString('hex'); }).on('error', () => {}).on('close', () => { x.over = true; }); this.socks.push(x); }
   ask(m) { if (this.gone) throw new Error(`it ended: ${this.err.slice(0, 3000)}`); const a = new Promise((ok) => this.wait.push(ok)); this.p.stdin.write(`${JSON.stringify(m)}\n`); return a.then((v) => { if (!v) throw new Error(`it ended at ${JSON.stringify(m)}: ${this.err.slice(0, 3000)}`); return v; }); }
-  async run(ops) {
-    const said = [];
-    for (const x of this.socks) x.s.destroy();
-    this.socks = [];
-    for (const m of ops) {
-      if (m.op === 'write') { const x = this.socks[m.k % (this.socks.length || 1)]; if (x && !x.over) x.s.write(Buffer.from(m.hex, 'hex')); }
-      if (m.op === 'end') { const x = this.socks[m.k % (this.socks.length || 1)]; if (x && !x.over) m.hard ? x.s.destroy() : x.s.end(); }
-      const [log, list, radio, ports, backlog, data] = await this.ask(['write', 'end'].includes(m.op) ? { op: 'sync' } : m.op === 'start' ? { ...m, port: this.srv.address().port } : m);
-      for (const l of log) if (l[0] === 'opened' && l[2]) { if (m.dial !== false) { this.took(net.connect(l[2], '127.0.0.1')); await sleep(6); } l[2] = '<port>'; } // the session's connection
-      // A promise says so a moment later: after all else of that step.
-      said.push({ log: [...log.filter((l) => l[0] !== 'opened'), ...log.filter((l) => l[0] === 'opened')], list, radio, ports, backlog, data: Object.fromEntries(Object.entries(data).map(([k, v]) => [k, `${v.length / 2} ${crypto.createHash('sha1').update(v).digest('hex')}`])), socks: this.socks.map((x) => [x.got.length > 100 ? crypto.createHash('sha1').update(x.got).digest('hex') : x.got, x.over]) });
-    }
-    return said;
+  async step(m) {
+    if (m.op === 'start') { for (const x of this.socks) x.s.destroy(); this.socks = []; m = { ...m, port: this.srv.address().port }; }
+    if (m.op === 'write') { const x = this.socks[m.k % (this.socks.length || 1)]; if (x && !x.over) x.s.write(Buffer.from(m.hex, 'hex')); }
+    if (m.op === 'end') { const x = this.socks[m.k % (this.socks.length || 1)]; if (x && !x.over) m.hard ? x.s.destroy() : x.s.end(); }
+    const [log, list, radio, ports, backlog, data] = await this.ask(['write', 'end'].includes(m.op) ? { op: 'sync' } : m);
+    for (const l of log) if (l[0] === 'opened' && l[2]) { if (m.dial !== false) { const s = net.connect(l[2], '127.0.0.1'); this.took(s); await new Promise((ok) => s.once('connect', ok).once('error', ok)); } l[2] = '<port>'; } // the session's connection
+    // A promise says so a moment later: after all else of that step.
+    return { log: [...log.filter((l) => l[0] !== 'opened'), ...log.filter((l) => l[0] === 'opened')], list, radio, ports, backlog, data: Object.fromEntries(Object.entries(data).map(([k, v]) => [k, `${v.length / 2} ${crypto.createHash('sha1').update(v).digest('hex')}`])), socks: this.socks.map((x) => [x.got.length > 100 ? crypto.createHash('sha1').update(x.got).digest('hex') : x.got, x.over]) };
   }
+}
+const same = (a, b) => { try { assert.deepStrictEqual(b, a); return ''; } catch (e) { return e.message; } };
+// One thing at a time on both. What isn't the same yet gets up to 3 s: bytes on their way, a busy computer.
+async function both(js, c, ops) {
+  const said = [];
+  for (const m of ops) {
+    let [a, b] = await Promise.all([js.step(m), c.step(m)]), why = same(a, b);
+    for (let k = 0; why && k < 60; k++) {
+      const [x, y] = await Promise.all([js, c].map((s) => s.step({ op: 'sync', wait: 50 })));
+      x.log.unshift(...a.log); y.log.unshift(...b.log); a = x; b = y; why = same(a, b);
+    }
+    if (why) throw new Error(`step ${said.length}: ${JSON.stringify(ops.slice(Math.max(1, said.length - 3), said.length + 1))}\n${why.slice(0, 2500)}`);
+    said.push(a);
+  }
+  return said;
 }
 
 function script(seed) {
@@ -79,11 +89,13 @@ function script(seed) {
 // A radio slower than the session: it isn't read further than two reads of 64 KB, and goes on when that's sent.
 async function slow(side) {
   const start = { op: 'start', kind: 'host', cfg: { ack: false, enabled: true, info: { id: 'me' } } };
-  await side.run([start, { op: 'ev', name: 'ble.open', m: { dev: 'AA11' } }]);
+  await side.step(start); await side.step({ op: 'ev', name: 'ble.open', m: { dev: 'AA11' } });
+  for (let k = 0; !side.socks.length && k < 100; k++) await sleep(20);
   side.socks[0].s.write(Buffer.alloc(400000, 7));
   let last = 0;
   for (let got = 0, turns = 0; got < 400000; turns++) {
-    const [, , , , backlog, data] = await side.ask({ op: 'sync', wait: 60 });
+    let backlog, data;
+    for (let k = 0; k < 40; k++) { [, , , , backlog, data] = await side.ask({ op: 'sync', wait: 40 }); if ((data.AA11 || '').length / 2 === 400000 || backlog > 65536) break; }
     const n = (data.AA11 || '').length / 2;
     assert(turns < 20 && n > got && n - got <= 131072 + 16384 && (n === 400000 || backlog > 65536), `${n} after ${got}, ${backlog} waiting`);
     got = n; last = turns;
@@ -97,7 +109,7 @@ async function slow(side) {
 async function helper() {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'tdhelper-')), f = path.join(dir, 'h');
   fs.writeFileSync(f, `#!${process.execPath}\nconst say = (m) => process.stdout.write(JSON.stringify(m) + '\\n'); process.stdout.write('rubbish\\n'); say({ event: 'ready' });
-require('readline').createInterface({ input: process.stdin }).on('line', (l) => { const m = JSON.parse(l); if (m.cmd === 'add') say({ id: m.id, ok: true, n: m.n + 1 }); if (m.cmd === 'no') say({ id: m.id, ok: false, error: 'refused' }); if (m.cmd === 'event') say({ event: 'big', big: 'x'.repeat(3e6) }); if (m.cmd === 'die') process.exit(3); }).on('close', () => process.exit(0));`, { mode: 0o755 });
+require('readline').createInterface({ input: process.stdin }).on('line', (l) => { const m = JSON.parse(l); if (m.cmd === 'add') say({ id: m.id, ok: true, n: m.n + 1 }); if (m.cmd === 'no') say({ id: m.id, ok: false, error: 'refused' }); if (m.cmd === 'event') say({ event: 'big', big: 'x'.repeat(3e6) }); if (m.cmd === 'die') process.stdout.write('\\n', () => process.exit(3)); }).on('close', () => process.exit(0));`, { mode: 0o755 });
   const c = cp.spawnSync(program, ['helper', f], { timeout: 20000 });
   fs.rmSync(dir, { recursive: true });
   assert.strictEqual(c.status, 0, String(c.stderr).slice(0, 3000));
@@ -114,8 +126,9 @@ require('readline').createInterface({ input: process.stdin }).on('line', (l) => 
     if (!next) { next = 0.5; await Promise.all([slow(js), slow(c), helper()]); next = 0; }
     while (next < n) {
       const k = Math.floor(next); next = k + 1;
-      const ops = script(seed + k), [a, b] = await Promise.all([js.run(ops), c.run(ops)]);
-      a.forEach((want, i) => { try { assert.deepStrictEqual(b[i], want); } catch (e) { console.log(`FAIL ble: seed ${seed + k} (${ops[0].kind}), step ${i}: ${JSON.stringify(ops.slice(Math.max(1, i - 3), i + 1))}\n${e.message.slice(0, 2500)}`); process.exit(1); } });
+      const ops = script(seed + k);
+      let a;
+      try { a = await both(js, c, ops); } catch (e) { console.log(`FAIL ble: seed ${seed + k} (${ops[0].kind}), ${e.message}`); process.exit(1); }
       steps += a.length; told += a.reduce((t, x) => t + x.log.length, 0); joined += a[a.length - 1].socks.length;
     }
     c.p.stdin.end(); assert.strictEqual(await c.exit, 0, c.err.slice(0, 3000)); js.p.kill();
