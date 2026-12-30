@@ -4,7 +4,7 @@ name: Native
 on:
   workflow_dispatch:
   push:
-    paths: ['native/tdstream/**', 'native/screen/**', 'native/engine/**', '.github/workflows/tdstream.yml']
+    paths: ['native/tdstream/**', 'native/screen/**', 'native/engine/**', 'native/tdrtc/**', '.github/workflows/tdstream.yml']
 permissions:
   contents: read
 jobs:
@@ -18,6 +18,27 @@ jobs:
       # The clients of old releases, to connect with.
       - run: for t in v2.0.0 v2.5.3 v3.0.0 v3.4.2 v3.6.5; do git fetch -q --depth 1 origin "refs/tags/$t:refs/tags/$t"; done
       - run: native/engine/test/run.sh
+  # Our own WebRTC: known answers, bad lines, and there and back through a real Chromium.
+  tdrtc:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - if: runner.os == 'Linux'
+        run: |
+          mkdir /tmp/el && cd /tmp/el && npm init -y >/dev/null && npm i --silent electron@44
+          test -x node_modules/electron/dist/electron || node node_modules/electron/install.js
+          echo "ELECTRON=/tmp/el/node_modules/.bin/electron" >> "$GITHUB_ENV"
+      - if: runner.os == 'macOS'
+        run: |
+          o=$(brew --prefix openssl@3)
+          echo "CXX=clang++ -I$o/include -L$o/lib -Wno-unused-command-line-argument" >> "$GITHUB_ENV"
+          echo "PATH=$(brew --prefix)/bin:$PATH" >> "$GITHUB_ENV"
+      - run: ${{ runner.os == 'macOS' && 'brew install --quiet bash coreutils && "$(brew --prefix)/bin/bash"' || 'bash' }} native/tdrtc/test/run.sh
   protocol:
     strategy:
       fail-fast: false

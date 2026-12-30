@@ -127,9 +127,41 @@ void Assembler::add(const Rtp &p, int64_t now) {
   }
   for (int64_t k = top_ + 1; k < n; k++) holes_[k] = {now, 0, 0};
   top_ = std::max(top_, n);
-  holes_.erase(n);
+  if (const auto h = holes_.find(n); h != holes_.end()) filled(h->second, now), holes_.erase(h);
   waiting_[n] = {p.time, p.marker, Bytes(p.body)};
+  if (!holes_.empty() && codec_ != Codec::Opus) jump(n);
   drain();
+}
+
+// A whole picture that stands alone is here, behind something missing: nothing before it is worth waiting for.
+void Assembler::jump(int64_t n) {
+  const auto at = waiting_.find(n);
+  auto to = at, from = at;
+  while (!to->second.marker) {
+    const auto x = std::next(to);
+    if (x == waiting_.end() || x->first != to->first + 1 || x->second.time != at->second.time) return;
+    to = x;
+  }
+  while (from != waiting_.begin()) {
+    const auto x = std::prev(from);
+    if (x->first != from->first - 1 || x->second.time != at->second.time) break;
+    from = x;
+  }
+  if (from->first <= holes_.begin()->first || from->second.body.size() < 6) return;
+  View b = from->second.body;
+  if (type(codec_, b) == (codec_ == Codec::H264 ? 24 : 48)) b.remove_prefix(codec_ == Codec::H264 ? 3 : 4);
+  const int t = type(codec_, b);
+  if (codec_ == Codec::H264 ? t != 7 : t != 32 && t != 33) return; // it doesn't start here
+  next_ = from->first;
+  waiting_.erase(waiting_.begin(), from), holes_.erase(holes_.begin(), holes_.lower_bound(next_));
+  needKey_ = true, config_ = false;
+}
+
+// It came after all. Too soon after asking to be the answer: it was only late, and next time we wait that long first.
+void Assembler::filled(const Hole &h, int64_t now) {
+  const double took = double(now - h.since);
+  if (h.times == 0 || (h.times == 1 && now - h.asked < rtt_ * 3 / 4)) late_ = std::min(std::max(late_ * 0.995, took + 1), 30.0);
+  else late_ *= 0.99;
 }
 
 void Assembler::drain() {
@@ -214,7 +246,9 @@ bool Assembler::open(const Packet &p, Bytes &out, bool &key) {
 
 std::vector<uint16_t> Assembler::missing(int64_t now, int rtt) {
   std::vector<uint16_t> l;
+  rtt_ = rtt;
   for (auto &[n, h] : holes_) {
+    if (!h.times && double(now - h.since) < late_) continue;
     if (h.times >= kTries || (h.times && now - h.asked < std::max(rtt + rtt / 4, 10)) || l.size() >= 256) continue;
     h.times++, h.asked = now;
     l.push_back(uint16_t(n));
@@ -227,6 +261,7 @@ void Assembler::tick(int64_t now, int rtt) {
   const int64_t patience = codec_ == Codec::Opus ? std::clamp(rtt * 2, 40, 120) : std::clamp(rtt * 4, 120, 600);
   int64_t gone = -1;
   for (const auto &[n, h] : holes_) if (now - h.since > patience) gone = n;
+  if (codec_ != Codec::Opus && holes_.size() > 60) gone = holes_.rbegin()->first; // the line broke down: a new start is sooner
   if (gone >= 0) lost(gone);
 }
 

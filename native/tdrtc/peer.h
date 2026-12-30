@@ -43,8 +43,10 @@ public:
   std::string answer(const std::string &offer); // "": can't
   bool accept(const std::string &answer);
   void candidate(const std::string &c); // what it doesn't know is left out
-  // One frame; micros: when it was taken. false: not connected, or the track isn't wanted there.
+  // One frame; micros: when it was taken. false: not sent: not connected, not wanted there, or it needs a picture that stands
+  // alone first (onKey says so).
   bool send(int track, View frame, int64_t micros);
+  int waiting() const; // ms until all that was given has left: over some 30, better not to encode the next picture yet
   void needKey(int track); // ask the other side for a picture that stands alone
   Codec codec(int track) const; // agreed on; None: this track isn't used
   void close();
@@ -63,7 +65,9 @@ private:
     uint32_t ssrc = 0, packets = 0, bytes = 0, lastTime = 0, start = 0;
     uint16_t seq = 0;
     int64_t lastMicros = 0, resentKey = 0;
-    std::map<uint16_t, Bytes> sent; // as they went out: one sent again is the same packet
+    bool needsKey = false; // some were thrown away
+    struct Sent { Bytes packet; int64_t at; };
+    std::map<uint16_t, Sent> sent; // as they went out: one sent again is the same packet
     // Receiving.
     uint32_t from = 0;
     std::unique_ptr<Assembler> in;
@@ -85,7 +89,7 @@ private:
     bool nominated = false;
   };
   struct Asked { size_t pair; int64_t at; bool use; };
-  struct Queued { Bytes packet; int track; bool again; };
+  struct Queued { Bytes packet; int track; bool again, first; }; // first: of a picture
   struct SslFree {
     void operator()(SSL *s) const { SSL_free(s); }
     void operator()(SSL_CTX *c) const { SSL_CTX_free(c); }
@@ -114,6 +118,8 @@ private:
   void onRtp(Bytes &&b);
   void onRtcp(Bytes &&b);
   void pump();
+  double pace() const; // bytes a µs
+  void drop();
   void put(Queued &&q);
   void rtcp(Bytes b);
   void beat(); // every 10 ms while connected
