@@ -82,7 +82,7 @@ class Clip {
     });
 
     // Copies made while a device is away go to its Recent when it's back (shared/clipqueue.js).
-    this.away = new (require('../../shared/clipqueue.js').MeshClipQueue)(this, { concealed: () => isConcealed(this.clipboard), nameOf: (id) => { const e = this.mesh.get(id); return (e && e.name) || id; } });
+    this.away = new (require('../../shared/clipqueue.js').MeshClipQueue)(this, { concealed: () => isConcealed(this.clipboard), skipped: () => this._fromSkippedApp(this.cfg), nameOf: (id) => { const e = this.mesh.get(id); return (e && e.name) || id; } });
     const bus = this.bus;
     bus.on(P.T.CLIP, (m, from) => this._onClip(m, from));
     bus.on(P.T.CLIP_QUEUE, (m, from) => this.away.receive(m, from));
