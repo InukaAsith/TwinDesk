@@ -165,7 +165,7 @@ class BrowserWindow extends EventEmitter {
     windows.set(this.id, this);
     // Its own title bar and edges: a window without the system's frame that can be resized.
     const frameless = o.frame === false || (o.titleBarStyle === 'hidden' && !MAC);
-    const env = { platform: process.platform, arch: process.arch, edges: frameless && !o.transparent && this._s.resizable && LINUX, log: VERBOSE };
+    const env = { platform: process.platform, arch: process.arch, edges: frameless && !o.transparent && this._s.resizable && LINUX, log: VERBOSE, bar: this._bar(o) };
     const preloads = [...this.webContents.session._preloads.values(), ...(p.preload ? [p.preload] : [])].map((f) => `function(require,process,exports,module){${fs.readFileSync(f, 'utf8')}\n}`);
     wire.send('win.new', {
       id: this.id, ...this._s.bounds, title: this._s.title, frame: !frameless, titleBarStyle: o.titleBarStyle || '', transparent: !!o.transparent, background: o.transparent ? '' : o.backgroundColor || '#ffffff',
@@ -179,6 +179,11 @@ class BrowserWindow extends EventEmitter {
     app.emit('browser-window-created', {}, this);
     app.emit('web-contents-created', {}, this.webContents);
     if (o.show !== false) this.show();
+  }
+  // titleBarOverlay: Windows' minimize, maximize and close over a page that draws the rest of its title bar (page/bridge.js).
+  _bar(o) {
+    const b = o.titleBarStyle === 'hidden' && !MAC && o.titleBarOverlay;
+    return b ? { color: b.color || '#ffffff', symbol: b.symbolColor || '#000000', height: b.height || 32, min: this._s.minimizable, max: this._s.maximizable && this._s.resizable } : null;
   }
   static getAllWindows() { return [...windows.values()]; }
   static fromId(id) { return windows.get(id) || null; }
@@ -295,7 +300,7 @@ class BrowserWindow extends EventEmitter {
   removeMenu() {}
   setMenuBarVisibility(on) { this._s.menuBar = !!on; }
   setAutoHideMenuBar() {}
-  setTitleBarOverlay() {}
+  setTitleBarOverlay({ color, symbolColor: symbol, height } = {}) { this.webContents._in({ w: { ...(color ? { color } : {}), ...(symbol ? { symbol } : {}), ...(height ? { height } : {}) } }); }
   setParentWindow(w) { this._parent = w || null; this._set('parent', w ? w.id : 0); }
   getParentWindow() { return this._parent; }
   getChildWindows() { return [...windows.values()].filter((w) => w._parent === this); }
@@ -317,6 +322,7 @@ class BrowserWindow extends EventEmitter {
     const b = was.bounds, n = s.bounds;
     if (b.width !== n.width || b.height !== n.height) this.emit('resize');
     if (b.x !== n.x || b.y !== n.y) { this.emit('move'); if (!LINUX) this.emit('moved'); }
+    if (was.max !== s.max || was.full !== s.full) this.webContents._in({ w: { on: s.max, full: s.full } });
     if (was.max !== s.max) this.emit(s.max ? 'maximize' : 'unmaximize');
     if (was.min !== s.min) this.emit(s.min ? 'minimize' : 'restore');
     if (was.full !== s.full) this.emit(s.full ? 'enter-full-screen' : 'leave-full-screen');
@@ -355,6 +361,8 @@ function fromPage(win, m) {
     const e = { message: b, level: ['debug', 'info', 'warning', 'error'][a], lineNumber: 0, sourceId: '' };
     wc.emit('console-message', e, a, b, 0, '');
   } else if (kind === 'zoom' && win._s.resizable && win._s.maximizable) win.isMaximized() ? win.unmaximize() : win.maximize();
+  else if (kind === 'min') win.minimize();
+  else if (kind === 'close') win.close();
 }
 
 // ---- the app ----

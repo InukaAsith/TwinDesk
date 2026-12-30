@@ -9,9 +9,7 @@
 // Through WebRTC (rtc.cpp) both speak as today's windows do: share is told start, rtc2.answer, rtc2.ice, rtc.detail and
 // says rtc2.offer, rtc2.ice, {status} and stats; view is told rtc.offer, rtc.ice, stream.stop and says rtc.answer, rtc.ice.
 #include "../engine/json.h"
-#ifndef TD_NO_RTC
 #include "rtc.h"
-#endif
 #include "screen.h"
 #include <atomic>
 #include <iostream>
@@ -20,20 +18,6 @@
 using namespace td;
 
 namespace {
-
-#ifdef TD_NO_RTC // Windows: tdrtc isn't there yet, only TdStream
-struct RtcSender {
-  template <class F> RtcSender(const Json &, F) {}
-  void message(const Json &) {}
-  void tick() {}
-  bool over() const { return true; }
-};
-struct RtcViewer {
-  template <class F> RtcViewer(View &, const Json &, bool, F) {}
-  void ice(const Json &) {}
-  void stats(int, int) {}
-};
-#endif
 
 constexpr uint64_t kComeUp = 6000, kSilent = 5000; // ms: for the line to come up, and without a word on it
 

@@ -1,10 +1,9 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
 // STUN as ICE uses it (RFC 8489, RFC 8445): a question and its answer, signed with the session's password.
 #pragma once
+#include "../engine/net.h"
 #include "bytes.h"
-#include <netinet/in.h>
 #include <optional>
-#include <sys/socket.h>
 
 namespace td::rtc {
 

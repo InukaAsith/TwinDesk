@@ -6,6 +6,7 @@
 const assert = require('assert');
 const fs = require('fs');
 const os = require('os');
+const cp = require('child_process');
 const path = require('path');
 const { app, BrowserWindow, clipboard, ipcMain, Menu, nativeImage, nativeTheme, Notification, powerMonitor, safeStorage, screen, session, Tray, utilityProcess } = require('electron');
 
@@ -126,9 +127,40 @@ const tests = {
     parent.destroy();
     assert.ok(child.isDestroyed());
   },
+  async 'a title bar the page draws has the system’s buttons'() {
+    const w = make({ titleBarStyle: 'hidden', titleBarOverlay: { color: '#102030', symbolColor: '#ffffff', height: 32 }, show: true });
+    await w.loadFile(path.join(__dirname, 'page.html'));
+    const js = (c) => w.webContents.executeJavaScript(c);
+    const there = (x) => js(`(() => { const e = document.elementFromPoint(innerWidth - ${x}, 16); return !!e && e.parentNode === document.documentElement && e !== document.body; })()`);
+    assert.deepStrictEqual([await there(20), await there(65), await there(110), await there(150)], [true, true, true, false]);
+    const WIN = process.platform === 'win32'; // Linux' test display has no window manager: nothing is maximized or full there
+    if (WIN) {
+      w.setFullScreen(true);
+      await until(async () => !(await there(20)), 'none in full screen');
+      w.setFullScreen(false);
+      await until(() => there(20), 'back after it');
+      await sleep(300);
+    }
+    // A real click on each.
+    const click = (x) => {
+      const b = w.getContentBounds(), at = [b.x + b.width - x, b.y + 16], p = screen.dipToScreenPoint ? screen.dipToScreenPoint({ x: at[0], y: at[1] }) : { x: at[0], y: at[1] };
+      if (WIN) cp.execFileSync('powershell', ['-NoProfile', '-Command', `Add-Type -Name M -Namespace T -MemberDefinition '[DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y); [DllImport("user32.dll")] public static extern void mouse_event(uint f, uint x, uint y, uint d, System.UIntPtr e);'; [T.M]::SetCursorPos(${p.x}, ${p.y}); Start-Sleep -m 100; [T.M]::mouse_event(2, 0, 0, 0, [UIntPtr]::Zero); [T.M]::mouse_event(4, 0, 0, 0, [UIntPtr]::Zero)`]);
+      else cp.execFileSync('xdotool', ['mousemove', ...at.map(String), 'click', '1']);
+    };
+    if (WIN) {
+      click(65);
+      await until(() => w.isMaximized(), 'maximized');
+      await sleep(400);
+      click(65);
+      await until(() => !w.isMaximized(), 'as before');
+      await sleep(400);
+    }
+    click(20);
+    await until(() => w.isDestroyed(), 'closed');
+  },
   async 'the screen in a page'() {
     if (process.platform !== 'win32') return;
-    const w = make();
+    const w = make(); // not shown, as today's sender isn't
     await w.loadFile(path.join(__dirname, 'page.html'));
     const [s] = await require('electron').desktopCapturer.getSources({ types: ['screen'] });
     const d = screen.getPrimaryDisplay();

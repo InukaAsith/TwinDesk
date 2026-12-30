@@ -1,6 +1,5 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
 #include "stun.h"
-#include <arpa/inet.h>
 #include <cstring>
 #include <openssl/crypto.h>
 #include <openssl/evp.h>
