@@ -3,37 +3,12 @@
 // connections real. `helper <program>`: helper.cpp with a program of the test's.
 #include "../ble.h"
 #include "../crypto.h"
-#include <fcntl.h>
+#include "time.h"
 #include <iostream>
-#include <unistd.h>
 
 using namespace td;
 
 namespace {
-
-struct Time final : Clock {
-  struct T {
-    int id;
-    int64_t at;
-    std::function<void()> fn;
-  };
-  int64_t t = 1700000000000;
-  int seq = 0;
-  std::vector<T> l;
-  int64_t now() override { return t; }
-  int after(int ms, std::function<void()> fn) override { return l.push_back({++seq, t + std::max(ms, 1), std::move(fn)}), seq; }
-  void cancel(int id) override { l.erase(std::remove_if(l.begin(), l.end(), [&](const T &x) { return x.id == id; }), l.end()); }
-  void forward(int ms) {
-    for (const int64_t end = t + ms;;) {
-      const auto x = std::min_element(l.begin(), l.end(), [](const T &a, const T &b) { return a.at != b.at ? a.at < b.at : a.id < b.id; });
-      if (x == l.end() || x->at > end) return void(t = end);
-      t = std::max(t, x->at);
-      const auto fn = std::move(x->fn);
-      l.erase(x);
-      fn();
-    }
-  }
-};
 
 Json::List heard;
 void say(Json::List l) { heard.push_back(std::move(l)); }
@@ -150,25 +125,15 @@ int main(int argc, char **argv) {
       const ble::Policy p = ble::policy(now, m["on"].yes(), m["window"].yes(), m["session"].yes(), m["ble"].yes(), int64_t(m["ended"].num()));
       say({"policy", p.look, p.keep, p.hold, ble::proven(now, int64_t(m["moved"].num()), int64_t(m["rx"].num())), quiet.check(now, m["on"].yes(), m["session"].yes() ? m["address"].s() : "", m["ble"].yes(), m["group"].yes())});
     }
-    loop.after(m["wait"].i(12), [&] {
+    loop.after(m["wait"].i(6), [&] {
       const Json l = host ? host->list() : guest ? guest->list() : look ? look->list() : phones->list();
       std::cout << Json(Json::List{heard, l, host ? host->radio() : "", uint64_t(ports.size()), uint64_t(ble::Pipe::backlog()), helper->data}).text() << std::endl;
       heard.clear();
     });
   };
-  std::string in;
-  fcntl(0, F_SETFL, O_NONBLOCK);
-  loop.watch(0, false, [&](bool, bool) {
-    char b[65536];
-    const ssize_t n = read(0, b, sizeof b);
-    if (n == 0) return loop.stop();
-    if (n > 0) in.append(b, size_t(n));
-    for (size_t e; (e = in.find('\n')) != std::string::npos; in.erase(0, e + 1)) {
-      Json m;
-      Json::parse(in.substr(0, e), m);
-      run(m);
-    }
+  lines(loop, [&](const std::string &l) {
+    Json m;
+    Json::parse(l, m);
+    run(m);
   });
-  loop.run();
-  loop.unwatch(0);
 }
