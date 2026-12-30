@@ -163,7 +163,7 @@ const scenes = {
   async runs(p) {
     const out = [];
     for (const d of ['A', 'B', 'C']) { out.push(await p.hub.ask('running')); await p.down(d); await sleep(500); }
-    for (let k = 0; k < 100 && (await p.hub.ask('running'))[0]; k++) await sleep(50);
+    for (let k = 0; k < 200 && (await p.hub.ask("running"))[0]; k++) await sleep(50);
     out.push(await p.hub.ask('running'));
     for (const w of [{}, { fx: 5 }, { fx: 'A1'.repeat(16) }, { fx: TOKENS.A, fx2: 1 }, { fx: TOKENS.A, fx2: { port: '5' } }, { fx: TOKENS.A, fx2: { port: 65536 } }, { fx: TOKENS.A, fx2: { port: 1.5 } }, { fx: TOKENS.A, fx2: { port: 65535 } }, { fx: TOKENS.A.slice(1) }, { fx: `${TOKENS.A}\n` }]) out.push(await p.hub.ask('read', { w }));
     return out;

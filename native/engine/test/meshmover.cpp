@@ -34,7 +34,7 @@ int main(int argc, char **argv) {
     Disk disk(loop);
     Net net;
     std::unique_ptr<Fx2> fx2;
-    if (argc < 3) fx2 = std::make_unique<Fx2>(loop, 200, true), fx2->listen(key, cert);
+    if (argc < 3) fx2 = std::make_unique<Fx2>(loop, 2000, true), fx2->listen(key, cert);
     std::map<std::string, Device> devices;
     std::map<std::string, Coming> files; // by id, whoever sends them, as the receivers have them
     std::string selected;

@@ -226,6 +226,8 @@ Stat look(const std::string &p) {
   FILE_ATTRIBUTE_TAG_INFO tag{};
   // A link, or a mount: another place. Not OneDrive's files, which are here once they're opened.
   const bool link = ok && x.dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT && GetFileInformationByHandleEx(h, FileAttributeTagInfo, &tag, sizeof tag) && IsReparseTagNameSurrogate(tag.ReparseTag);
+  FILE_STANDARD_INFO more{};
+  if (ok && GetFileInformationByHandleEx(h, FileStandardInfo, &more, sizeof more)) o.blocks = more.AllocationSize.QuadPart / 512;
   CloseHandle(h);
   if (!ok) return o;
   o.there = true;
