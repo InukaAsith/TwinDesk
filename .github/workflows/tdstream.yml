@@ -245,6 +245,8 @@ jobs:
           node test/phoneapps.js out/phoneapps-test 150 $(($(date +%s) % 1000000))
           $CXX -std=c++17 -O1 -g -Wall -Wextra -Werror -Wno-missing-field-initializers -fsanitize=address,undefined -fno-sanitize-recover=all loop.cpp phoneinput.cpp phonekeys.cpp phonelock.cpp apppanel.cpp phoneapps.cpp phoneview.cpp test/phoneview.cpp -o out/phoneview-test -lcrypto
           node test/phoneview.js out/phoneview-test 90 $(($(date +%s) % 1000000))
+          $CXX -std=c++17 -O1 -g -Wall -Wextra -Werror -Wno-missing-field-initializers -fsanitize=address,undefined -fno-sanitize-recover=all loop.cpp phonehub.cpp test/phonehub.cpp -o out/phonehub-test -lcrypto
+          node test/phonehub.js out/phonehub-test 150 $(($(date +%s) % 1000000))
           $CXX -std=c++17 -Wall -Wextra -Werror -Wno-missing-field-initializers -c phoneshow.cpp -o out/phoneshow.o
   # Our own WebRTC: known answers, bad lines, and there and back through a real Chromium.
   tdrtc:
