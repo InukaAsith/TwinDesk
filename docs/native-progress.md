@@ -45,9 +45,11 @@ Work branch: `native`. 3.6 is closed: nothing here goes to `main` or into a rele
 | Sessions, the guest's side | `native/engine/link`, `routes.h`, `bleinput.h` | `link.js`, `mesh/link.js` (Linux, Windows), `pairlimit.js`, `tailnet.js`, `bleinput.js` | `test/link.js` |
 | tdRTC: WebRTC of our own | `native/tdrtc` | Chromium's | `test/run.sh`: bad lines, and a real Chromium |
 | TdStream: the protocol | `native/tdstream` (Rust) | new | `cargo test`, `tests/real.sh` |
+| One screen shared, both ways, through TdStream | `native/engine/{sharing,watching,screens,child}`, `native/screen/tdscreen.cpp` | `pcscreen.js`, `screen.js` (Linux) | `test/sharing.js`; `native/screen/test/run.sh`: two engines, the picture read back |
 | The window on Linux | `native/shell` | Electron | `test/run.sh` |
 
-**Written, not joined to the app:** capture, encoding, decoding and viewing in `native/screen/{mac,linux,windows}`. Not tried on
+**Written, not joined to the app:** capture, encoding, decoding and viewing in `native/screen/windows` (Linux's and the Mac's run in
+`tdscreen`, a program of its own, gone when nothing is shared or watched). Not tried on
 real NVIDIA, AMD or Intel encoders, nor on Wayland.
 
 None of this runs in the app people have: the engine there is still JavaScript in Electron.
@@ -76,11 +78,10 @@ None of this runs in the app people have: the engine there is still JavaScript i
 
 | Id | Piece | Today's code | Needs | Taken by |
 |---|---|---|---|---|
-| `share-one` | One screen shared start to finish in native, on Linux: capture → TdStream → viewer | `linux/{screen,pcscreen,sender}.js` | – | `native-share-one` |
-| `share-rtc` | The same through tdRTC, for older versions, phones and browsers | the same | `share-one` | |
+| `share-rtc` | A screen through tdRTC, for older versions, phones and browsers: `Screens::start` says "has no TdStream" where it goes | `linux/{sender,sender-renderer,screen}.js` | – | |
 | `share-pick` | Choosing TdStream or WebRTC, and falling back by itself | new | `share-rtc` | |
 | `sound` | Sound both ways with Opus, in time with the picture | `*/sound.js`, `shared/sound-mesh.js` | – | |
-| `speed` | Measured against others at the same settings: TdStream has to be the fastest. **Not shown yet** | – | `share-one` | |
+| `speed` | Measured against others at the same settings: TdStream has to be the fastest. **Not shown yet** | – | – | |
 
 ### Input and clipboard
 
@@ -109,6 +110,7 @@ they count as done; so does the Mac, whose CI machine has no Bluetooth, trackpad
 ## How to test
 
     native/engine/test/run.sh [seed]     the engine; a seed repeats the random parts
+    native/screen/test/run.sh            a screen from one engine to another, start to finish
     native/tdrtc/test/run.sh             tdRTC; ELECTRON=<path to electron> for the one with Chromium
     native/shell/test/run.sh             the window on Linux; ASAN=1 with the checkers
     cargo test --release --manifest-path native/tdstream/Cargo.toml
@@ -128,6 +130,10 @@ release tags for the old clients: `git fetch --tags`.
 
 - `link`: a host typed by name, not by number, isn't looked up yet. The input lane's part of hello and welcome comes with `inputlane`.
 - `server`: files on its port (`files-https`), the relay (`oneport`), several devices at once (`mesh-server`).
+- `share-one`: Wayland's picker (the portal over D-Bus; `sharing` has its side of it, `pipewire.cpp` takes the stream), the virtual
+  monitor for Extend (`vdd.js`; until then Extend is Mirror, as where a desktop can't add one), sound (`sound`), pointer and
+  keys from the viewer's window (`kvm`), its bar, full screen and Playback › Steady, several streams of multi-device, Windows.
+- `share-one`: a monitor's id is its name on Linux, Electron's number before: a chosen monitor has to be found again by `swap`.
 
 ## Found on the way
 

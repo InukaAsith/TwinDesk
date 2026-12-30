@@ -1,7 +1,8 @@
 # TdStream
 
 TwinDesk's own protocol for screens, beside WebRTC. Status: the core (`native/tdstream`, Rust) and its
-tests on a simulated network. No app uses it yet.
+tests on a simulated network, and the C++ engine sharing a screen with it (`native/engine/screens.cpp`). The app people
+have doesn't use it yet.
 
 ## Rules
 
@@ -29,6 +30,19 @@ One UDP socket, each lane with its own AES-256-GCM keys and packet numbers:
 
 `cargo run --release --example bench` in `native/tdstream` prints the measurements. They leave out capture,
 encoding, decoding and drawing.
+
+## In a session
+
+`hello` and `welcome` say `tds: 1` where a side has it. When sharing starts (`screen.policy`, `screen.ctl`, as always):
+
+| Message | Direction | |
+|---|---|---|
+| `tds.offer {session, port, key, width, height}` | sharer to viewer | its UDP port; `key`: 32 random bytes as hex, new each time |
+| `tds.answer {session, port}` | viewer to sharer | the viewer's port. Both send to the other, so it's enough if one side's firewall lets the other in |
+| `tds.stop {session}` | sharer to viewer | |
+| `tds.leave {session, why?}` | viewer to sharer | the line didn't come up in 6 s, was silent for 5 s, or the window closed |
+
+The address is the session's own, never one from a message.
 
 ## Next
 
