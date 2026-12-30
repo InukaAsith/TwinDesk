@@ -1,0 +1,357 @@
+// TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
+// The C++ link against today's four (Linux and Windows, one device and multi-device): the same made-up computer does the
+// same things to both, and what the link said, saved and sent has to be the same.
+// WS_MODULE=<folder of ws> node engine/test/link.js <program> [seed] [only this]
+'use strict';
+
+const assert = require('assert');
+const cp = require('child_process');
+const crypto = require('crypto');
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const https = require('https');
+const WS = path.resolve(process.env.WS_MODULE || path.join(__dirname, '../out/node_modules/ws'));
+process.env.WS_MODULE = WS;
+const WebSocket = require(WS);
+const [program, seed0 = String(Date.now() % 1e6), only] = process.argv.slice(2);
+const sleep = (ms) => new Promise((ok) => setTimeout(ok, ms));
+const base = fs.mkdtempSync(path.join(os.tmpdir(), 'tdlink-'));
+const sha = (b) => crypto.createHash('sha256').update(b).digest('hex');
+const cert = (n) => {
+  cp.execFileSync('openssl', ['req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-sha256', '-days', '30', '-subj', '/CN=MacShare', '-keyout', `${base}/${n}.key`, '-out', `${base}/${n}.pem`], { stdio: 'ignore' });
+  const c = fs.readFileSync(`${base}/${n}.pem`);
+  return { key: fs.readFileSync(`${base}/${n}.key`), cert: c, fp: new crypto.X509Certificate(c).fingerprint256.replace(/:/g, '').toLowerCase() };
+};
+const MINE = cert('mine'), OTHER = cert('other');
+const TOKEN = 'a1'.repeat(32);
+
+// A computer to connect to. It says only what the scene tells it, and notes what it hears.
+class Host {
+  constructor(name, scene, id = MINE) { Object.assign(this, { name, scene, id, socks: [], live: new Set() }); }
+  async listen(address = '0.0.0.0', port = 0) {
+    this.https = https.createServer({ key: this.id.key, cert: this.id.cert });
+    this.https.on('connection', (s) => { this.live.add(s); s.on('close', () => this.live.delete(s)); s.on('error', () => {}); });
+    this.wss = new WebSocket.Server({ server: this.https });
+    this.wss.on('error', () => {});
+    this.wss.on('connection', (ws) => {
+      const n = this.socks.push(ws);
+      ws.log = []; ws.wakes = []; ws.pings = [];
+      ws.on('error', () => {});
+      ws.on('message', (d) => {
+        const m = JSON.parse(String(d));
+        if (m.t === 'ping') { ws.pings.push(Date.now()); if (!this.deaf) ws.send(JSON.stringify({ t: 'pong', ts: m.ts })); return; }
+        ws.log.push(m); this.scene.note([`${this.name}${n}`, m]);
+        for (const w of ws.wakes.splice(0)) w();
+      });
+      ws.on('close', (code) => this.scene.note([`${this.name}${n}`, 'closed', code]));
+      for (const w of (this.wakes || []).splice(0)) w();
+    });
+    await new Promise((ok) => this.https.listen(port, address, ok));
+    this.port = this.https.address().port;
+    return this;
+  }
+  // The next connection, and its next message of a type.
+  async sock(ms = 12000) {
+    this.at = this.at || 0;
+    for (const end = Date.now() + ms; this.socks.length <= this.at;) { if (Date.now() > end) throw new Error(`nobody came to ${this.name}; ${this.scene.told()}`); await Promise.race([sleep(100), new Promise((ok) => (this.wakes = this.wakes || []).push(ok))]); }
+    return this.socks[this.at++];
+  }
+  async got(ws, t, ms = 9000) {
+    ws.next = ws.next || {};
+    for (const end = Date.now() + ms; Date.now() < end;) {
+      const l = ws.log.filter((m) => m.t === t), k = ws.next[t] || 0;
+      if (l.length > k) { ws.next[t] = k + 1; return l[k]; }
+      await Promise.race([sleep(100), new Promise((ok) => ws.wakes.push(ok))]);
+    }
+    throw new Error(`no "${t}"; ${this.scene.told()}`);
+  }
+  async welcome(more = {}, ms) { const ws = await this.sock(ms); ws.hello = await this.got(ws, 'hello'); say(ws, { t: 'welcome', macId: 'HOST', macName: 'Höst', os: 'win', resume: 'r1', ...more }); return ws; }
+  close() { this.wss.close(); this.https.close(); for (const s of this.live) s.destroy(); }
+}
+const say = (ws, m) => ws.send(typeof m === 'string' || Buffer.isBuffer(m) ? m : JSON.stringify(m));
+
+class Scene {
+  constructor(kind, sys, mesh, pairing) {
+    this.kind = kind; this.sys = sys; this.mesh = mesh; this.win = sys === 'windows'; this.log = []; this.wakes = []; this.err = ''; this.gone = null; this.hosts = [];
+    this.pairing = pairing;
+  }
+  begin(pairing) {
+    const a = [this.sys, this.mesh ? 'mesh' : 'one', JSON.stringify(pairing || null)];
+    this.p = this.kind === 'js' ? cp.spawn(process.execPath, [path.join(__dirname, 'guest.js'), ...a]) : cp.spawn(program, a);
+    this.p.stdin.on('error', () => {});
+    this.p.stderr.on('data', (d) => { this.err += d; });
+    this.exit = new Promise((ok) => this.p.on('exit', (c, s) => { this.gone = s || c; ok(this.gone); }));
+    require('readline').createInterface({ input: this.p.stdout }).on('line', (l) => this.note(['link', ...JSON.parse(l)]));
+  }
+  note(x) { this.log.push(x); for (const w of this.wakes.splice(0)) w(); }
+  told() { return `${JSON.stringify(this.log.slice(-6))} ${this.err.slice(-2500)}`; }
+  op(op, more) { if (op === 'pair') this.at = this.log.length; this.p.stdin.write(`${JSON.stringify({ op, ...more })}\n`); }
+  async until(what, fn, ms = 12000) { // something new in what the link said
+    this.at = this.at || 0;
+    for (const end = Date.now() + ms; ;) {
+      for (let k = this.at; k < this.log.length; k++) if (this.log[k][0] === 'link' && fn(this.log[k])) { this.at = k + 1; return this.log[k]; }
+      if (Date.now() > end || this.gone !== null) throw new Error(`never ${what}: ${this.told()}`);
+      await Promise.race([sleep(100), new Promise((ok) => this.wakes.push(ok))]);
+    }
+  }
+  state(s, ms) { return this.until(s, (x) => x[1] === 'state' && x[2].state === s, ms); }
+  phase(s, ms) { return this.until(s, (x) => x[1] === 'state' && x[3] && x[3].phase === s, ms); }
+  event(s, ms) { return this.until(s, (x) => x[1] === 'event' && x[2] === s, ms); }
+  async host(name = 'host', id, address, port) { const h = await new Host(name, this, id).listen(address, port); this.hosts.push(h); return h; }
+  stored(h, more) { return { macId: 'HOST', macName: 'Höst', address: '127.0.0.1', port: h.port, fp: MINE.fp, token: TOKEN, os: 'win', ...more }; }
+  async end() {
+    this.p.stdin.end();
+    const c = await Promise.race([this.exit, sleep(6000)]);
+    if (this.gone === null) this.p.kill('SIGKILL');
+    for (const h of this.hosts) h.close();
+    assert.strictEqual(c, 0, `it ended with ${c}: ${this.err.slice(-3000)}`);
+  }
+  // What was said: by the link in order, by each socket in order; ports by name, random things out.
+  plain() {
+    const names = new Map(this.hosts.map((h) => [h.port, h.name]));
+    const by = {};
+    for (const [who, ...x] of this.log) {
+      (by[who] = by[who] || []).push(JSON.parse(JSON.stringify(x, (k, v) => (typeof v === 'string' ? (/^[0-9a-f]{32,}$/.test(v) && v !== TOKEN && v !== MINE.fp ? '<hex>' : k === 'code' && /^\d{6}$/.test(v) ? '<code>' : v.replace(/:(\d{4,5})\b/g, (a, p) => (names.has(+p) ? `:${names.get(+p)}` : a))) : k === 'port' && names.has(v) ? names.get(v) : k === 'ts' ? 0 : v))));
+    }
+    return by;
+  }
+}
+
+const SCENES = {
+  async pairing(s) {
+    const h = await s.host();
+    s.begin(); s.op('start');
+    s.op('pair', { address: '127.0.0.1', port: h.port, macName: 'Desk', route: '127.0.0.1' });
+    const ws = await h.sock(), st = await h.got(ws, 'pair.start');
+    const nm = crypto.randomBytes(16).toString('hex');
+    say(ws, { t: 'pair.nonce', nonce: nm });
+    const { nonce } = await h.got(ws, 'pair.reveal');
+    assert.strictEqual(sha(Buffer.from(nonce, 'hex')), st.commit);
+    const code = (await s.phase('code'))[3].code;
+    assert.strictEqual(code, String(crypto.createHash('sha256').update('macshare-sas-v1').update(Buffer.from(MINE.fp + nonce + nm, 'hex')).digest().readUInt32BE(0) % 1000000).padStart(6, '0'));
+    say(ws, { t: 'pair.ok', token: 'too soon', macId: 'x' });
+    await sleep(80);
+    s.op('confirm'); await h.got(ws, 'pair.confirm');
+    say(ws, { t: 'pair.ok', token: TOKEN, macId: 'HOST', macName: s.mesh ? '' : 'Höst', os: 'linux' });
+    await h.got(ws, 'hello');
+    say(ws, { t: 'clip', before: 'welcome' });
+    say(ws, { t: 'welcome', macId: 'HOST', macName: 'Höst 2', os: 'win', resume: 'r', tail: ['100.64.1.1', '100.200.1.1', '100.64.1.1', 5, 'fd7a:115c:a1e0::1', '100.99.1.1'], one: { u: 'u'.repeat(80), p: 'pé'.repeat(70) } });
+    await s.event('welcome');
+    for (const m of [{ t: 'clip', text: 'héllo 🙂', n: [1, 2.5, { a: null }] }, { t: 'rtc.offer', sdp: 'x' }, { t: 'nothing.known' }, { t: 5 }, 'not json', '[1]', 'null', Buffer.from([1, 2]), { t: 'welcome', macName: 'twice' }, { t: 'clip', last: 1 }]) say(ws, m);
+    await s.until('the last clip', (x) => x[1] === 'message' && x[2].last);
+    s.op('send', { m: { t: 'clip', text: 'back', ts: 1 } }); await h.got(ws, 'clip');
+    ws.close(1001);
+    const w2 = await h.welcome();
+    await s.event('welcome');
+    s.op('disconnect'); await h.got(w2, 'bye'); await s.state('stopped');
+    s.op('send', { m: { t: 'clip' } }); s.op('poke');
+    await sleep(500);
+    s.op('connect', { takeover: true });
+    const w3 = await h.sock(); await h.got(w3, 'hello'); say(w3, { t: 'welcome' });
+    await s.event('welcome');
+    s.op('forget'); await s.state('not_paired');
+    await sleep(150);
+  },
+  async pairingFails(s) {
+    const h = await s.host();
+    s.begin(s.stored(h, { address: '127.0.0.9', port: 1 }));
+    const go = (more) => { s.op('pair', { address: '127.0.0.1', port: h.port, macName: 'Desk', ...more }); return h.sock(); };
+    const code = async (more) => { const ws = await go(more); await h.got(ws, 'pair.start'); say(ws, { t: 'pair.nonce', nonce: 'ab'.repeat(16) }); await s.phase('code'); return ws; };
+    let ws = await go(); await h.got(ws, 'pair.start'); say(ws, { t: 'pair.nonce', nonce: 'AB'.repeat(16) }); await s.phase('failed');
+    ws = await go(); await h.got(ws, 'pair.start'); say(ws, { t: 'pair.nonce', nonce: 'abc'.repeat(11) }); await s.phase('failed');
+    ws = await code(); say(ws, { t: 'pair.cancel' }); await s.phase('failed');
+    ws = await code(); s.op('cancel'); await h.got(ws, 'pair.cancel'); await sleep(50);
+    ws = await code(); s.op('confirm'); await h.got(ws, 'pair.confirm'); say(ws, { t: 'pair.ok', token: '', macId: 'x' }); await s.phase('failed');
+    ws = await code(); s.op('confirm'); await h.got(ws, 'pair.confirm'); ws.terminate(); await s.phase('failed');
+    for (const e of [{ code: 'pair_refused' }, { code: 'busy' }, { code: 'pair_timeout' }, { code: 'version_mismatch' }, { code: 'version_mismatch', message: 'It speaks protocol v0' }, { code: 'version_mismatch', message: 'speaks v12, not xv3' }, { code: 'version_mismatch', message: 'v1' }, { code: 'strange' }, { code: 7 }, {}]) {
+      ws = await go(); await h.got(ws, 'pair.start'); say(ws, { t: 'error', ...e }); await s.phase('failed');
+    }
+    ws = await go({ macName: '' }); await h.got(ws, 'pair.start'); say(ws, { t: 'error', code: 'pair_refused' }); await s.phase('failed');
+    s.op('pair', { address: '127.0.0.1', port: 1 }); await s.phase('failed');
+    s.op('pair', { address: 'ble:x', id: 'x', macName: 'Phone' }); await s.phase('failed');
+    s.op('cancel'); await s.until('the end', (x) => x[1] === 'state' && !x[3]);
+  },
+  async refusals(s) {
+    const h = await s.host();
+    s.begin(s.stored(h)); s.op('start');
+    const long = `In use by ${'🙂é'.repeat(70)}`;
+    for (const e of [{ code: 'busy', message: long }, { code: 'version_mismatch' }, { code: 'bad_message' }, {}, { code: 'busy' }]) {
+      const ws = await h.sock(); await h.got(ws, 'hello'); say(ws, { t: 'error', ...e }); ws.close(1008); await s.state('reconnecting');
+      if (e.code === 'busy') { await sleep(100); s.op('poke'); }
+    }
+    for (const e of [{ code: 'replaced' }, { code: 'released' }, { code: 'released', message: 'It let go' }, { code: 'asleep', message: 'x' }]) {
+      const ws = await h.welcome(); await s.event('welcome'); say(ws, { t: 'error', ...e }); ws.close(1008); await s.event('closed');
+      if (e.code === 'asleep' && s.win) continue; // unknown there: it comes again by itself
+      await s.state('stopped'); await sleep(60); s.op('connect');
+    }
+    const ws = await h.sock(); await h.got(ws, 'hello'); say(ws, { t: 'error', code: 'bad_token' }); await s.state('not_paired');
+    await sleep(150);
+  },
+  async someoneElse(s) { // another certificate where the host was, and where a beacon said it is
+    const h = await s.host(), x = await s.host('other', OTHER);
+    s.begin(s.stored(h)); s.op('seen', { v: { address: '127.0.0.1', port: x.port } }); s.op('start');
+    for (let k = 0; k < 2; k++) { const ws = await h.welcome(); await s.event('welcome'); ws.close(1001); await s.event('closed'); }
+    s.op('seen', { v: null });
+    await h.welcome(); await s.event('welcome');
+    s.op('disconnect'); await s.state('stopped');
+    const y = await s.host('third', OTHER, '127.0.0.8', h.port).catch(() => null);
+    if (y) y.close();
+    h.close(); await sleep(100);
+    const z = new Host('host', s, OTHER); await z.listen('0.0.0.0', h.port); s.hosts.push(z);
+    s.op('connect'); await s.state('identity_changed');
+    s.op('poke'); await sleep(500);
+  },
+  async addresses(s) { // it moved; several networks; the chosen one
+    const h = await s.host('host', MINE, '127.0.0.2');
+    s.begin(s.stored(h, { address: '127.0.0.4' }));
+    s.op('seen', { v: { address: '127.0.0.2', port: h.port, routes: [{ address: '127.0.0.5', via: '' }, { address: '127.0.0.6', via: 'VirtualBox' }, { address: '127.0.0.2', via: 'Wi-Fi' }, { address: '127.0.0.7', via: 'Ethernet 2' }] } });
+    s.op('start');
+    let ws = await h.welcome(); await s.event('welcome');
+    s.op('route', { address: '127.0.0.5' }); await sleep(200);
+    ws.close(1001); await s.event('closed');
+    ws = await h.welcome(); await s.event('welcome');
+    s.op('route', { address: 'nonsense' }); s.op('route', { address: '' }); await sleep(100);
+    const g = await s.host('second', MINE, '127.0.0.3', h.port).catch(() => null); // the same port on another of its networks
+    s.op('seen', { v: { address: '127.0.0.2', port: h.port, routes: [{ address: '127.0.0.2', via: 'Wi-Fi' }, { address: '127.0.0.3', via: '' }] } });
+    s.op('route', { address: '127.0.0.3' });
+    if (s.win && !s.mesh) { const w = await g.sock(); await g.got(w, 'hello'); say(w, { t: 'welcome', resumed: true }); await s.event('transport'); await sleep(100); w.close(1001); } else { await sleep(300); ws.close(1001); }
+    await s.event('closed');
+    s.op('seen', { v: null });
+    await Promise.race([h.welcome(), g.welcome()]); await s.event('welcome');
+    await sleep(100);
+  },
+  async bluetooth(s) {
+    const h = await s.host();
+    s.begin(s.stored(h, { address: '127.0.0.4', port: 1 })); s.op('ble', { near: true, port: h.port }); s.op('start');
+    const b = await h.welcome(); await s.event('welcome');
+    s.op('seen', { v: { address: '127.0.0.3', port: h.port } });
+    let n = await h.sock(); await h.got(n, 'hello'); say(n, { t: 'error', code: 'bad' }); // it won't: again in 5 s
+    n = await h.sock(); await h.got(n, 'hello'); say(n, { t: 'clip', early: 1 }); say(n, 'x'); say(n, { t: 'welcome', resumed: true });
+    await s.event('transport');
+    for (const ws of [n, b]) { say(ws, { t: 'clip', from: ws === n ? 'the network' : 'Bluetooth' }); await s.until('it', (x) => x[1] === 'message'); }
+    s.op('send', { m: { t: 'clip', a: 1 } }); s.op('send', { m: { t: 'k.mm', a: 2 } }); await h.got(n, 'k.mm');
+    if (!(s.mesh && !s.win)) { s.op('bleInput'); s.op('send', { m: { t: 'clip', a: 3 } }); s.op('send', { m: { t: 'k.mm', a: 4 } }); await h.got(b, 'k.mm'); await h.got(n, 'clip'); await h.got(n, 'clip'); }
+    n.terminate(); await s.event('transport');
+    s.op('send', { m: { t: 'clip', a: 5 } }); await h.got(b, 'clip');
+    s.op('seen', { v: null });
+    b.terminate(); await s.event('closed');
+    s.op('ble', { near: true, port: 0 }); await sleep(1300);
+    s.op('ble', { near: false }); await sleep(2200);
+  },
+  async silence(s) {
+    const h = await s.host();
+    s.begin(s.stored(h)); s.op('start');
+    const ws = await h.sock(); await h.got(ws, 'hello'); await s.state('reconnecting', 6000); // no welcome
+    const w = await h.welcome(); await s.event('welcome'); await sleep(1500);
+    say(w, { t: 'ping', ts: 5 }); await h.got(w, 'pong');
+    h.deaf = true; await s.event('closed', 11000); h.deaf = false;
+    s.op('destroy'); await sleep(50);
+  },
+  async noAnswer(s) { // pairing with something that never goes on
+    const h = await s.host();
+    s.begin(); s.op('pair', { address: '127.0.0.1', port: h.port, macName: 'Desk' });
+    await h.sock(); await s.phase('failed', 17000);
+  },
+  async quiet(s) {
+    const h = await s.host();
+    s.begin(s.stored(h)); s.op('busy', { on: false }); s.op('start');
+    const ws = await h.welcome(); await s.event('welcome'); say(ws, { t: 'idle', on: true });
+    await sleep(6000);
+    const few = ws.pings.length; s.note(['pings', s.mesh ? few <= 2 : few >= 4 && few <= 7 || few]);
+    assert.strictEqual((await h.got(ws, 'idle', 13000)).on, true);
+    await sleep(2300); const n = ws.pings.length; await sleep(2300); assert.strictEqual(ws.pings.length, n, 'quiet');
+    s.op('send', { m: { t: 'clip', probe: 1 } }); await sleep(1300); assert.strictEqual(ws.pings.length, n + 1, 'a probe');
+    s.op('hold', { key: 'kvm', on: true }); assert.strictEqual((await h.got(ws, 'idle', 1500)).on, false);
+    s.op('busy', { on: true }); await sleep(2500); assert(ws.pings.length > n + 2, 'pings again');
+  },
+  async waiting(s) { // hosting meanwhile, giving way, Tailscale
+    const h = await s.host();
+    s.begin(s.stored(h)); s.op('blocked', { on: true }); s.op('start'); await sleep(1300); s.op('blocked', { on: false }); s.op('poke');
+    const ws = await h.welcome({ tail: ['100.64.9.9'] }); await s.event('welcome');
+    s.op('blocked', { on: true }); s.op('yield'); await s.event('closed'); await sleep(200); s.op('yield');
+    s.op('blocked', { on: false }); s.op('poke'); const w2 = await h.sock(); await h.got(w2, 'hello'); s.op('yield'); await sleep(200);
+    if (!s.mesh) say(w2, { t: 'welcome' }); else await h.welcome();
+    await s.event('welcome');
+    s.op('disconnect'); await s.state('stopped'); s.op('yield'); s.op('destroy'); s.op('connect'); await sleep(400);
+    void ws;
+  },
+};
+
+// Any order of odd things, with both at once: the next one comes when both have said as much. The seed repeats it.
+async function random(both, seed) {
+  let x = seed * 2654435761 >>> 0;
+  const r = (n) => { x ^= x << 13; x >>>= 0; x ^= x >>> 17; x ^= x << 5; x >>>= 0; return x % n; }, any = (l) => l[r(l.length)];
+  const hosts = await Promise.all(both.map((s) => s.host())), old = r(4);
+  both.forEach((s, k) => { s.begin(old ? s.stored(hosts[k]) : null); s.op('start'); });
+  const odd = [undefined, null, 0, 1, -1, 5.5, '', 'x', 'ab'.repeat(16), TOKEN, true, false, [], ['100.64.1.1'], {}, { a: 1 }, 'v9', '🙂'.repeat(100), 'busy', 'mac', 'ios'];
+  const types = ['welcome', 'welcome', 'error', 'error', 'pair.nonce', 'pair.ok', 'pair.cancel', 'ping', 'pong', 'idle', 'clip', 'rtc.offer', 'k.mm', 'other'];
+  const fields = { welcome: ['macName', 'os', 'resume', 'tail', 'one', 'resumed'], error: ['message'], 'pair.ok': ['token', 'macId', 'macName', 'os'], ping: ['ts'], pong: ['ts'], idle: ['on'], clip: ['text'] };
+  const codes = ['busy', 'busy', 'replaced', 'released', 'bad_token', 'version_mismatch', 'pair_refused', 'asleep', 'strange'];
+  const settle = async () => { for (const end = Date.now() + 2500; ;) { await sleep(12); const a = both.map((s) => s.log.length); await sleep(25); if (((Date.now() > end - 2250 || hosts.every((h) => [...h.live].length === h.socks.filter((w) => w.readyState < 3).length)) && a[0] === a[1] && a[0] === both[0].log.length && a[1] === both[1].log.length) || Date.now() > end) return; } };
+  await sleep(150);
+  for (let k = 0; k < 40; k++) {
+    await settle();
+    const ws = hosts.map((h) => h.socks[h.socks.length - 1]), live = ws.every((w) => w && w.readyState === 1);
+    const tell = (m) => ws.forEach((w) => say(w, m));
+    switch (live ? r(12) : 11) {
+      case 0: { const c = any([1000, 1001, 1008]); ws.forEach((w) => w.close(c)); break; }
+      case 1: tell({ t: 'pair.nonce', nonce: any(['ab'.repeat(16), 'cd'.repeat(64), any(odd)]) }); break;
+      case 2: tell({ t: 'pair.ok', token: TOKEN, macId: 'HOST', macName: any(['Höst', 'B']) }); break;
+      case 3: tell({ t: 'welcome', macName: 'Höst' }); break;
+      case 4: case 5: case 6: case 7: { const m = { t: any(types) }; for (const f of fields[m.t] || []) if (r(2)) m[f] = any(odd); if (m.t === 'error') m.code = any(codes); tell(m); break; }
+      default: { const [op, more] = any([['pair', { address: '127.0.0.1', macName: any(['', 'Desk']) }], ['pair', { address: '127.0.0.1' }], ['confirm'], ['confirm'], ['confirm'], ['cancel'], ['disconnect'], ['connect'], ['connect', { takeover: true }], ['forget'], ['yield'], ['send', { m: { t: 'clip', n: k } }], ['send', { m: { t: 'k.mm', n: k } }]]); both.forEach((s, i) => s.op(op, op === 'pair' ? { ...more, port: hosts[i].port } : more)); }
+    }
+  }
+  await settle();
+  for (const s of both) { s.op('destroy'); s.op('disconnect'); }
+  await sleep(80);
+}
+
+// The first place where they differ, in each voice.
+function differ(a, b) {
+  const out = [];
+  for (const w of new Set([...Object.keys(a), ...Object.keys(b)])) {
+    const x = (a[w] || []).map((m) => JSON.stringify(sorted(m))), y = (b[w] || []).map((m) => JSON.stringify(sorted(m)));
+    const k = x.findIndex((m, n) => m !== y[n]), at = k < 0 ? (y.length > x.length ? x.length : -1) : k;
+    if (at >= 0) out.push(`${w} ${at}: ${at ? `after ${x[at - 1]}` : ''}\n    js  ${x[at]}\n    cpp ${y[at]}\n    js  then ${x[at + 1]}\n    cpp then ${y[at + 1]}`);
+  }
+  return out.join('\n  ');
+}
+const sorted = (v) => (Array.isArray(v) ? v.map(sorted) : v && typeof v === 'object' ? Object.fromEntries(Object.keys(v).sort().map((k) => [k, sorted(v[k])])) : v);
+
+const T0 = Date.now();
+const LONG = ['pairingFails', 'bluetooth', 'silence', 'refusals', 'quiet'];
+(async () => {
+  const jobs = [];
+  for (const sys of ['linux', 'windows']) for (const mesh of [false, true]) {
+    for (const n of Object.keys(SCENES)) jobs.push([n, sys, mesh, 0]);
+    for (let k = 0; k < 6; k++) jobs.push(['random', sys, mesh, Number(seed0) + k]);
+  }
+  const todo = jobs.filter((j) => !only || j[0] === only).sort((a, b) => LONG.indexOf(b[0]) - LONG.indexOf(a[0]));
+  let bad = 0, done = 0, said = 0;
+  const run = async ([n, sys, mesh, seed]) => {
+    const began = Date.now();
+    const name = `${n}${seed ? ` ${seed}` : ''} ${sys}${mesh ? ' multi-device' : ''}`;
+    try {
+      const two = ['js', 'cpp'].map((kind) => new Scene(kind, sys, mesh));
+      const all = n === 'random' ? random(two, seed) : null;
+      const both = await Promise.all(two.map(async (s) => {
+        const { kind } = s;
+        let said;
+        try { await (all || SCENES[n](s)); said = s.plain(); } catch (e) { throw new Error(`${kind}: ${e.message}`); } finally { if (s.p) await s.end().catch((e) => { s.late = e; }); }
+        if (s.late) throw new Error(`${kind}: ${s.late.message}`);
+        return said;
+      }));
+      const d = differ(...both);
+      if (d) throw new Error(d);
+      if (process.env.TIMES) console.log(`${((Date.now() - began) / 1000).toFixed(1)} s ${name}, began at ${((began - T0) / 1000).toFixed(1)}`);
+      done++; said += Object.values(both[0]).reduce((a, l) => a + l.length, 0);
+    } catch (e) { bad++; if (bad < 6) console.log(`FAIL ${name}: ${String(e.message).slice(0, 3000)}`); }
+  };
+  const wide = Math.max(16, os.cpus().length * 12); // they mostly wait
+  await Promise.all(Array.from({ length: wide }, async () => { while (todo.length) await run(todo.shift()); }));
+  fs.rmSync(base, { recursive: true, force: true });
+  console.log(bad ? `FAIL: ${bad} of ${bad + done} (seed ${seed0})` : `link: ${done} runs the same with both, ${said} things said (seed ${seed0})`);
+  process.exit(bad ? 1 : 0);
+})();
