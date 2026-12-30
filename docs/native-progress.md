@@ -267,7 +267,7 @@ None of this runs in the app people have: the engine there is still JavaScript i
 | `phones-hub` | Calls, messages, photos, notifications of phones | `shared/{phonehub*,ancs*,callbridge,callring}.js`, `*/{notifs,callaudio}.js` | `phones-adb` | `native-phones` |
 | `settings` | Settings, languages, and what the pages ask the engine | `*/{settings,ipc}.js`, `mac/store.js` | – | `native` |
 | `deck` | The deck: its keys, what they do, its pages on other devices | `shared/deck*.js` | – | |
-| `updates` | Looking for a new version, getting it, checking it, putting it in | `shared/{updates,selfupdate}.js` | – | `native-updates` |
+| `updates` | Looking for a new version, getting it, checking it, putting it in. **Written** for all three systems; `swap` joins it (*Handover*) | `shared/{updates,selfupdate}.js` | – | `native-updates` |
 
 ### Later
 
@@ -323,6 +323,10 @@ release tags for the old clients: `git fetch --tags`.
 - `loopback`: the last release while it still loads, and an acquire while it still unloads, wait for it to be done. Today's leaves its
   modules behind there. `pactl` is asked in English: today's finds no app's stream where the computer's language is another.
 - Sound that comes is played in stereo. Today's window plays it in mono (*Found on the way*).
+
+- `updates`: a download on which nothing comes for a minute ends; today's waits for good. Only `https://` is asked, also after a redirect.
+  What a failed copy left in Applications is removed (*Found on the way*). An answer of GitHub's that can't be read is said so in plain words.
+- `updates` on Linux: the desktop's proxy is taken from GNOME's settings or KDE's file when it's one address; one found by a script (PAC) isn't.
 
 ## Not moved yet inside finished pieces
 
@@ -409,6 +413,9 @@ release tags for the old clients: `git fetch --tags`.
 - Sound from another device is mono in today's app: both channels come out as their middle, on a sender and a receiver of today's alike
   (`node native/screen/test/sound.js tdsound electron`). Likely, not proven: Chromium decodes Opus in stereo only if the answer it makes
   itself says `stereo=1`, and `*/sound-renderer.js` and `mac/audio-rtc.js` change only the one that comes.
+
+- `updates`: when the copy out of a Mac's disk image fails, today's app leaves the half-copied, hidden `.TwinDesk-update-….app` in Applications.
+- `updates`: a release taken back while its file is on the way is still installed (`shared/updates.js`). The C++ does the same.
 
 ## Handover
 
@@ -599,3 +606,28 @@ to the session's port, as that port is `web`'s; once for each connection, not fo
 1. Sending: `*/filedrop.js`, `shared/filedrop-mesh.js`, `shared/outbox.js` and the queue of `shared/transfers.js`, as `drop.*`.
 2. `test/board.js` on Windows: "text, both ways" and "a picture that comes in pieces …" fail there.
 3. Joining all of it to the app (main).
+
+### updates
+
+`native-updates`. Three pieces, none of which knows the app:
+
+- `fetch.*`: a GET through what the system has for it (WinHTTP, NSURLSession, libcurl when it's there), so its certificates and proxy count.
+  Each on a thread of its own, with the hash and the disk. Of use to others too (the phones' full app, languages).
+- `updates.*` is `shared/updates.js`: when to ask, which file is ours, skipping, reminding, installing by itself when nobody's there.
+- `selfupdate.*` is `shared/selfupdate.js`: checks the download and puts it in. The Mac's swap script is the same letter for letter.
+
+**For `swap`**
+- One `Updates` for the engine, with a `SelfUpdate` in it (`updates` in the settings folder; `installed` false when run from the source; on Windows null
+  for the portable one, and `store` for the Store's). Hold `start()` until the window's pages can be told.
+- `Hooks::ask`: `Fetch` with `ms`; keep it until its answer. `t`: the pages' languages. `idle`: the shell knows it (`idle` in `system.cpp`); without the
+  window somebody else has to say it, else nothing is installed by itself.
+- The pages' calls: `checkUpdates` → `check(true)`, `openUpdate` → `open()`, `skipUpdate`, `unskipUpdate`; `setUpdates` → save, then `setInstall` when `install` was in it,
+  then `start()`. `state.updates` is `view()`.
+- `relaunch(exe)` comes before `quit`: start it once we've ended. The Mac's script waits for the engine's process, so the window has to end with it.
+- `libcurl` belongs into the .deb's and AUR's dependencies.
+
+**Tested:** `test/updates.js`: 40,000 versions and lists of files, 500 made-up lives of 60 steps, 64 real downloads and installs with stand-ins for the
+programs, the same as today's; six mistakes planted, all seen; the memory and thread checkers. `test/updates-real.sh`: a real file from GitHub, an
+AppImage replaced; on GitHub's Mac a signed app swapped for the next one and one that doesn't start taken back; on its Windows an
+installer started.
+**Not tested:** Windows' question to the person and the real installer, a real .deb with its password, proxies of a real network, GNOME's setting.
