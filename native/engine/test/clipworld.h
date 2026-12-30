@@ -99,8 +99,8 @@ struct ClipWorld : Clock, Board {
     time = 1700000000000, next = 0, hold = anew = false, lands = true, on = {};
     state = m, set = m["set"];
   }
-  // What's the same for both clipboards.
-  template <class C> bool common(C &clip, const Json &m) {
+  // What's the same for everything in this world.
+  template <class C> bool basics(C &clip, const Json &m) {
     const std::string &op = m["op"].s();
     if (op == "pass") pass(m["ms"].i());
     else if (op == "set") {
@@ -114,7 +114,14 @@ struct ClipWorld : Clock, Board {
         asked.pop_front();
         a.fn(!m["fails"].yes() || a.what == "picture");
       }
-    } else if (op == "copy") {
+    } else if (op == "end") clip.reset(), pass(10000);
+    else return false;
+    return true;
+  }
+  template <class C> void common(C &clip, const Json &m) { // … for both clipboards
+    const std::string &op = m["op"].s();
+    if (basics(clip, m)) return;
+    if (op == "copy") {
       on = {m["text"].s(), nullptr, {}, {m["concealed"].yes(), m["remote"].yes()}, m["files"].yes()};
       if (m["png"].kind() == Json::String) {
         const std::string png = js::unbase64(m["png"].s());
@@ -129,9 +136,6 @@ struct ClipWorld : Clock, Board {
     else if (op == "again") clip->copyHistory(size_t(m["n"].i()));
     else if (op == "clear") clip->clearHistory();
     else if (op == "pin") clip->pinHistory(size_t(m["n"].i()), m["on"].yes());
-    else if (op == "end") clip.reset(), pass(10000);
-    else return false;
-    return true;
   }
   template <class C, class Act> void op(C &clip, const Json &m, Act act) {
     if (m["op"].is("meanwhile")) { // things that happen while a picture is being opened

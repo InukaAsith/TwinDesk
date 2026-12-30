@@ -71,13 +71,13 @@ class World {
   }
   async op(m) {
     for (const x of m.op === 'meanwhile' ? m.ops : [m]) await this.act(x);
-    this.say(['view', this.clip.view, this.asked.map((x) => x.what).join(' ')]);
+    this.say(['view', typeof this.clip.view === 'function' ? this.clip.view() : this.clip.view, this.asked.map((x) => x.what).join(' ')]);
   }
   async act(m) {
     const c = this.clip;
     switch (m.op) {
       case 'pass': await this.pass(m.ms); break;
-      case 'set': Object.assign(this.set, m.set); if (m.apply) c.applySettings(); break;
+      case 'set': Object.assign(this.set, m.set); if (m.apply) (c.applySettings || c.apply).call(c); break;
       case 'state': Object.assign(this.state, m.state); break;
       case 'board': Object.assign(this, { hold: !!m.hold, lands: !m.lost, anew: !!m.anew }); break;
       case 'answer': for (let n = m.n; n-- && this.asked.length;) { const a = this.asked.shift(); a.go(!m.fails || a.what === 'picture'); await settle(); } break;
@@ -99,6 +99,7 @@ class World {
   }
 }
 
+const picks = (any) => ({ chance: (p) => any() < p, pick: (l) => l[Math.floor(any() * l.length)], n: (k) => Math.floor(any() * k) });
 const png = (n, bytes, dims = [1 + (n % 50), 1 + (n % 30)], word = 'ok ') => {
   const b = Buffer.alloc(Math.max(28, bytes), n & 255);
   Buffer.from('89504e470d0a1a0a0000000d49484452', 'hex').copy(b);
@@ -144,4 +145,4 @@ async function compare({ World, begin, talk, what }) {
   process.exit(0);
 }
 
-module.exports = { ROOT, EventEmitter, World, compare: (o) => compare(o).catch((e) => { real.print(e); process.exit(1); }), png, PART };
+module.exports = { ROOT, picks, EventEmitter, World, compare: (o) => compare(o).catch((e) => { real.print(e); process.exit(1); }), png, PART };
