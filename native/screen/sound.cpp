@@ -104,7 +104,7 @@ void SoundPlayout::decode(int64_t now) {
   if (opus_decode_float(dec_, nullptr, 0, pcm, n, 0) != n) std::fill(pcm, pcm + n * 2, 0.f);
   put(pcm, size_t(n));
   stats_.filled += uint64_t(n);
-  if (gap) next_ += n;
+  if (gap) next_ += std::min<int64_t>(n, first->first - next_); // never past the one that's there
   else missed_ += n;
 }
 
@@ -116,10 +116,8 @@ double SoundPlayout::error(int64_t now) const {
 void SoundPlayout::even(int64_t now) {
   const double e = error(now);
   if ((e < 8 && e > -4) || since_ < size_t(kSoundRate) / (std::fabs(e) > 60 ? 50 : 12)) return;
-  if (e > 400) { // far off (the computer slept): from there on
-    const int64_t skip = int64_t((e - 5) * kSoundRate / 1000);
-    ready_.clear(), read_ = 0, next_ += skip, gain_ = 0;
-    stats_.cut += uint64_t(skip);
+  if (e > 400) { // far off (the computer slept): begun anew, with the one whose time it is
+    ready_.clear(), read_ = 0, playing_ = false;
     return;
   }
   const size_t most = std::clamp(size_t(std::fabs(e) * kSoundRate / 1000) + (e < 0 ? 96 : 0), kLeastLag * 2, kMostLag), need = most + kFade;
@@ -169,7 +167,12 @@ void SoundPlayout::pull(float *out, size_t frames, int64_t now, int64_t after) {
         done += 48;
         continue;
       }
-      playing_ = true, next_ = first->first, missed_ = 0, gain_ = 0, since_ = 0;
+      // Some are waiting already (the speaker took its time): the newest whose time has come.
+      for (auto x = std::next(packets_.begin()); x != packets_.end() && double(at) / 1000 >= base_ + ms(double(x->first)) + wants(); ++x) {
+        stats_.cut += uint64_t(x->first - packets_.begin()->first);
+        packets_.erase(packets_.begin());
+      }
+      playing_ = true, next_ = packets_.begin()->first, missed_ = 0, gain_ = 0, since_ = 0;
     }
     if (ready_.size() / 2 == read_) {
       ready_.clear(), read_ = 0;

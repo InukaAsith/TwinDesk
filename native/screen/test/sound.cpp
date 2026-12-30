@@ -21,6 +21,8 @@ struct Line {
   double lead;                // ms until what it asks for sounds
   double most;                // ms the sound may be late at the end, the line's delay left out
   double bad;                 // share of 5 ms pieces that may be off
+  int late = 0, sleep = 0;    // ms: until the speaker asks at all; and how long it doesn't, from second 12 on
+  int odd = 0;                // the sender's times aren't whole packets
 };
 int g_bad = 0;
 
@@ -36,14 +38,15 @@ void run(const Line &l, unsigned seed) {
     double at = double(now) / 1000 + l.delay + l.jitter * -std::log(1 - rnd() * 0.98) / 3;
     if (l.stall && std::fmod(at, l.stallEvery) < l.stall) at += l.stall - std::fmod(at, l.stallEvery);
     busy = std::max(at, busy); // in order
-    sent.push_back({time + 4000000, std::string(reinterpret_cast<const char *>(b), n), int64_t(busy * 1000)});
+    sent.push_back({time + 4000000 + l.odd, std::string(reinterpret_cast<const char *>(b), n), int64_t(busy * 1000)});
   });
   SoundPlayout p;
   p.hold(l.hold);
   constexpr int kSecs = 40;
   std::vector<float> heard;
   std::vector<int64_t> when;
-  double spoke = 0, asked = 1234;
+  double spoke = 0, asked = 1234 + l.late * 1000.0;
+  bool slept = false;
   size_t next = 0;
   int64_t n = 0;
   while (now < int64_t(kSecs) * 1000000) {
@@ -58,6 +61,7 @@ void run(const Line &l, unsigned seed) {
       enc.push(b, 480, now);
     }
     for (; next < sent.size() && sent[next].at <= now; next++) p.push(sent[next].time, reinterpret_cast<const uint8_t *>(sent[next].data.data()), sent[next].data.size(), now);
+    if (l.sleep && !slept && now >= 12000000) slept = true, asked += l.sleep * 1000.0;
     const double step = l.chunk * 1e6 / kSoundRate / (1 + l.drift);
     for (; asked + step <= double(now); asked += step) {
       std::vector<float> b(size_t(l.chunk) * 2);
@@ -112,6 +116,9 @@ int main(int argc, char **argv) {
     {"the line stops for 80 ms, each 3 s", 4, 2, 0, 0, 3000, 80, 480, 0, 0, 130, 0.02},
     {"kept in sync at 200 ms", 4, 6, 0, 0, 0, 0, 480, 200, 0, 235, 0},
     {"Sound buffer 100", 4, 30, 0.01, 0.0002, 0, 0, 1024, 100, 0, 160, 0.01},
+    {"the speaker starts 2 s late", 1, 0.5, 0, 0, 0, 0, 480, 0, 0, 45, 0, 1987},
+    {"the computer sleeps for 3 s", 1, 0.5, 0, 0, 0, 0, 480, 0, 0, 45, 0.002, 0, 3013},
+    {"… and odd times, 2% lost", 4, 3, 0.02, 0, 0, 0, 480, 0, 0, 55, 0.012, 777, 1777, 101},
   };
   for (const Line &l : lines) run(l, seed);
   return g_bad ? 1 : 0;

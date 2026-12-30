@@ -8,12 +8,13 @@
 #include <audioclientactivationparams.h>
 #include <avrt.h>
 #include <devicetopology.h>
-#include <functiondiscoverykeys_devpkey.h>
 #include <mmdeviceapi.h>
 #include <thread>
 #include <tlhelp32.h>
 #include <wrl/client.h>
 #include <wrl/implements.h>
+#include <initguid.h> // the next one's key is made here
+#include <functiondiscoverykeys_devpkey.h>
 
 namespace td {
 
