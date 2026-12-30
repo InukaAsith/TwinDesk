@@ -189,3 +189,16 @@ release tags for the old clients: `git fetch --tags`.
   the lane's thread has handed that move over. Seen in the code, not in a test; today's helpers have it too.
 - `*/mesh/kvm.js` never tells the helper's lane that it isn't driven any more (`LaneDriven.home`, which the one-device `kvm.js` calls), so
   a late move may still come after the pointer went home. The C++ `LaneMesh` has `home` for `kvm` to call.
+
+## Handover
+
+### share-rtc
+
+- **Done**, on `native-share-rtc`: a screen through WebRTC both ways, wherever the other device has no TdStream. What was tested and
+  what wasn't is under *Not moved yet*, at `share-rtc`.
+- **The mouse:** nothing of it is on the engine's main thread but small messages. Capturing, encoding, the connection and the
+  window are in `tdscreen`, a program of its own.
+- **`tdrtc`'s timed tests** (`clean`, `loss`, `drop`) failed now and then on GitHub's Linux, every picture a little late; 30 of 30 pass
+  elsewhere. They now run three at a time, away from the others. That a crowded machine was the cause is likely, not proven.
+- **Next:** `share-pick` (falling back to WebRTC by itself), then `sound`; relays with `oneport`. By hand: a phone, a browser, two
+  real computers, H.265.

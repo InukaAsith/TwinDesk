@@ -114,7 +114,7 @@ void RtcSender::stats() {
     const bool sent = l.sentPackets > 0 && s.encoded > 0;
     say_(Json{{"session", session_}, {"videoSent", sent}, {"fps", secs > 0 ? int(std::round(double(s.encoded - last_.encoded) / secs)) : 0}, {"width", sent ? w : 0}, {"height", sent ? h : 0},
       {"mbps", secs > 0 ? tenth(double(l.sentBytes - last_.bytes) * 8 / secs / 1e6) : 0.0}, {"targetMbps", std::min(mbps_, tenth(l.target / 1e6))}, {"encoder", ""}, {"codec", name(line_.peer->codec(0))},
-      {"encodeMs", tenth(s.encodeMs)}, {"hw", s.hardware}, {"dropped", s.left}, {"rttMs", live_ ? Json(l.rttMs) : Json()}, {"encoded", s.encoded}});
+      {"encodeMs", tenth(s.encodeMs)}, {"hw", s.hardware}, {"dropped", s.left}, {"rttMs", live_ ? Json(l.rttMs) : Json()}, {"captured", s.captured}, {"encoded", s.encoded}});
     last_ = {l.sentBytes, s.encoded, now};
   });
 }
