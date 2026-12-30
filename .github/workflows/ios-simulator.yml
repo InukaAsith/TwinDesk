@@ -38,6 +38,11 @@ jobs:
           DEVICES: ${{ inputs.devices }}
         run: |
           if [ -n "$DEVICES" ]; then bash ios/simulator.sh "$DEVICES"; else bash ios/simulator.sh; fi
+      - name: Pictures
+        if: always()
+        run: |
+          mkdir small; find ios/shots -name '*.png' | while read -r f; do sips -s format jpeg -s formatOptions 55 -Z 900 "$f" --out "small/$(basename "$f" .png).jpg" >/dev/null; done
+          echo PICS-BEGIN; tar czf - -C small . | base64; echo PICS-END
       - uses: actions/upload-artifact@v4
         if: always()
         with:
