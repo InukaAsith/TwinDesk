@@ -8,7 +8,7 @@ what the owner decided, where main stands, what comes next. The pieces and jobs 
 
 TwinDesk 4.0 is today's app moved to native code: no Electron, no Node.js. The pages stay the same HTML, CSS and JavaScript, shown by the
 system's web view. The engine becomes C++ (`native/engine`), with the network's most exposed parts in Rust (`native/tdstream`,
-`native/tdfast`). By a rough count a quarter of today's code is replaced, many of the hardest parts among it.
+`native/tdfast`). By a rough count a third of the native code is written, with what the four jobs have, many of the hardest parts among it.
 
 - Work branch: `native`. `main` has 3.6.6, finished and **not released**.
 - There's a **preview** people can run: today's app and Node.js under the native window, with native screen capture and TdStream.
@@ -33,23 +33,43 @@ They have one PC, with Windows (preferred) and Linux on it, and an Android table
 
 ## Where main stands
 
-**The newest preview**, commit `83e858a03`: [the build](https://github.com/InukaAsith/TwinDesk/actions/runs/52761566518), at the bottom of the
-page: `TwinDesk-4-Preview` (Windows) and `TwinDesk-4-Preview-Android`. GitHub keeps builds for a limited time and wants a login; any push that
-touches `native/` makes new ones. Android's is an app of its own, `com.twindesk.android.preview`: the owner's tablet refused the one before,
-which had the ordinary app's name, even with that app uninstalled. The computer's preview sets up the preview app by adb, not the ordinary one.
+**The newest preview**, commit `a8348327`, with the mending of the freeze below: [Windows](https://github.com/InukaAsith/TwinDesk/actions/runs/52771943131/artifacts/18250057042),
+[Android](https://github.com/InukaAsith/TwinDesk/actions/runs/52771943131/artifacts/18251095592); both passed on GitHub. GitHub keeps builds for a limited time and wants a login; any push that touches
+`native/` makes new ones. Android's is an app of its own, `com.twindesk.android.preview`.
 
-**Waiting for the owner:** the test on the PC and tablet. The table is under *The test* below. What they said about the preview before it: once
-its files were unblocked, all worked but the screen's sharing, which went through the web view there. This one has `tdscreen` instead, and a
-helper that no longer waits for Windows' question about downloaded files. Both pass on GitHub's Windows; neither was confirmed on their PC.
+**Which way the picture goes:** Share screen, Statistics, *Encoder*: `TdStream`, `tdRTC` (our WebRTC), or another name: the web view's. A build
+before `77d20e0c` leaves it empty for tdRTC. In the log: `[tdstream] session N: there`, with `through WebRTC` for tdRTC; `[sender]` is the web view's.
+
+**From the owner's PC and tablet:** tdRTC works, "way more stable" than the web view's: 1920x1080, 52 pictures a second, 10.1 Mb/s, round trip
+14 ms. All else in the preview worked too. **TdStream was never used there:** `windows/peer.js` and `windows/mesh/hub.js` left out that the tablet
+has it. Mended in `77d20e0c`, with `native/shell/test/preview-share.js` on GitHub's Windows for both modes. *Frames dropped* counted each try, not each
+picture: mended too.
+
+**TdStream there, with that preview:** it's used (`Hardware (TdStream)`, 39 pictures a second, 20.5 Mb/s, round trip 13 ms), but "we go
+smooth for a while then a sudden freeze then blur back to speed". Their log says nothing about the moment, so the cause there isn't
+proven. In the simulator a Wi-Fi that pauses for a moment does it: the viewer took packets that were only late for lost and had the
+sharer start over, with a key frame as small as any other picture, while pictures piled up in the line. Now the viewer knows a silence
+from a loss and asks up to three times when near, the sharer waits a pause out, a key frame gets twice the room, and a viewer that
+could wait forever for a picture no longer does (`a_pause_is_only_a_pause` in `native/tdstream/tests/lines.rs`). The log now says
+`the network paused for … ms, … new starts`. Half of it is the viewer's: **Android's app has to be replaced too.**
+
+**Settings are in C++** (`native/engine/settings`), the same as both JavaScript ones on 16,000 random files; nothing uses them yet, the swap will.
+`engine` failed once more in `test/link.js` (2 of 90: `addresses windows` link 16, `random 641693`, seed 641691), not explained.
+
+**Waiting for the owner:** whether the freeze is gone with both new builds; if not, those log lines.
 
 **Next, in this order**
 1. Their results. When the screen fails: the log's `[tdstream]` lines say which way it took and why it ended.
-2. `engine-windows` red on GitHub, listed in `docs/native-progress.md`, *Main: joining it*.
-3. `swap`: `native/engine/engine.cpp` is the start: `Server`, `Pairing`, `Discovery`, `Screens`, `RemoteInput`, `Helper` joined, no window.
-   To do: the tray, starting the window (`native/shell`) when it's opened and ending it when it's closed, answering its pages as
-   `node/electron.js` and `*/ipc.js` do, then the clipboard, then each job's piece.
-4. Settings (`settings`).
-5. Merging the jobs' branches as they say "ready to merge".
+2. `settings` and `swap`, being written now:
+   - `native/engine/settings.*`: `linux/settings.js` and `windows/settings.js` in C++; `test/settings.js` holds it against them. The Mac's `store.js` isn't in.
+   - Then the engine as the program people start. It starts `native/shell` when the window is opened, over the same three pipes the other way round, and
+     that process ends when the window is closed. It answers the pages as `node/electron.js` and `*/ipc.js` do. `getState` is `buildState` in `*/main.js`.
+     `native/engine/engine.cpp` is the start: `Server`, `Pairing`, `Discovery`, `Screens`, `RemoteInput` and `Helper` joined, no window. Linux first.
+   - Then the tray without the window toolkit, the clipboard, and each job's piece.
+3. Red on GitHub: `engine-windows` (`docs/native-progress.md`, *Main: joining it*); `engine`, "silence: 8 s for the one in use" as Windows' settings on
+   Linux; `mac`, `tdloop … window`, nothing arrives; none of the three explained. `android` fails now and then because Google Play services freeze in the
+   emulator and Android ends our app with them.
+4. Merging the jobs' branches as they say "ready to merge". `native-kvm` up to `6e536c7d9` is in: the settings need its key presets.
 
 **Known and open**
 - Sound doesn't go through TdStream. USB cable, Tailscale, one port and sharing a single window still use the web view's capture.
@@ -71,7 +91,7 @@ Both new apps. On the PC switch on Mouse, Remote, Pictures, Drag files and Flick
 
 | Do | Should happen |
 |---|---|
-| Share the whole PC screen to the tablet | A picture, and the encoder in Share screen says `TdStream` |
+| Share the whole PC screen to the tablet | A picture, and the encoder in Share screen says `Hardware (TdStream)` or `Software (TdStream)` |
 | Tap, drag, scroll on it | At the right place, without lag |
 | Move the mouse while a video plays | It stays smooth |
 | The tablet's Wi-Fi off and on | The picture comes back |
