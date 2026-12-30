@@ -17,6 +17,7 @@ public:
   struct File {
     std::string path, rel;
     double size = 0;
+    int64_t mtime = -1; // ms, when it was looked at; -1: not known. Not kept
   };
   using Files = std::shared_ptr<const std::vector<File>>;
   using Paths = std::shared_ptr<const std::vector<std::string>>;
@@ -77,6 +78,7 @@ public:
   Json view();
   const Peer &last() const { return last_; }
 
+  static std::string uuid(); // crypto.randomUUID()
   static std::string nameOf(const std::vector<std::string> &paths);
 
 private:
