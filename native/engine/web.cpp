@@ -93,6 +93,9 @@ const char *code(int e) { // the ones worth telling apart in the log
 
 } // namespace
 
+void nonblock(int fd) { nonblocking(fd); }
+std::string netError(int e) { return code(e); }
+
 const std::string *Request::header(std::string_view name) const {
   for (const auto &h : headers) if (h.first == name) return &h.second;
   return nullptr;
@@ -426,9 +429,22 @@ void WebSocket::head() {
   if (bad || a == std::string::npos || b == a || a == 0 || first.compare(b, 8, " HTTP/1.") != 0) return answer(400, "Bad Request");
   r.method = first.substr(0, a), r.path = first.substr(a + 1, b - a - 1);
   const std::string *c = r.header("connection");
-  if (!r.header("upgrade") || !c || lower(*c).find("upgrade") == std::string::npos) return answer(404, "Not Found");
+  if (!r.header("upgrade") || !c || lower(*c).find("upgrade") == std::string::npos) return web_ && web_->onHttp ? hand() : answer(404, "Not Found");
   upgrade(r);
   if (state_ == Open) opened(rest);
+}
+
+// Not ours to talk on any more: the connection goes on as plain HTTPS.
+void WebSocket::hand() {
+  WebServer *const w = web_;
+  dead_ = true, state_ = Closed, web_ = nullptr;
+  loop_.cancel(timer_);
+  timer_ = 0;
+  loop_.unwatch(fd_);
+  Handed h{std::move(ssl_), fd_, std::move(head_)};
+  fd_ = -1;
+  w->waiting_.erase(shared_from_this());
+  w->onHttp(std::move(h));
 }
 
 void WebSocket::upgrade(const Request &r) {
