@@ -486,8 +486,11 @@ void Window::set(const std::string &k, const Json &v) {
 }
 
 void Window::on(const std::string &op, const Json &m, Json &out) {
-  if (none_ && op == "win.load") return load("start", m["url"].s()), load("fail", m["url"].s(), "no WebView2");
-  if (none_ && op == "win.eval") return shell_.engine->failed(m["i"], "no WebView2");
+  if (!ready_ && (op == "win.load" || op == "win.eval")) { // what to say if there's never a page
+    auto no = [this, load_ = op == "win.load", url = m["url"].s(), id = m["i"]] { load_ ? (load("start", url), load("fail", url, "no WebView2")) : shell_.engine->failed(id, "no WebView2"); };
+    if (none_) return no();
+    refuse_.push_back(std::move(no));
+  }
   if (op == "win.js") web([this, code = m["code"].s()] { js(code); });
   else if (op == "win.set") set(m["k"].s(), m["v"]);
   else if (op == "win.load") web([this, url = m["url"].s()] {
@@ -670,12 +673,11 @@ void Window::made(ICoreWebView2Controller *c) {
 }
 
 void Window::ready() {
-  ready_ = true;
-  const auto l = std::move(waiting_);
-  waiting_.clear();
-  if (none_) return;
+  ready_ = !none_;
+  const auto l = std::move(none_ ? refuse_ : waiting_);
+  waiting_.clear(), refuse_.clear();
   for (const auto &fn : l) fn();
-  if (focused_) ctl_->MoveFocus(COREWEBVIEW2_MOVE_FOCUS_REASON_PROGRAMMATIC);
+  if (focused_ && ctl_) ctl_->MoveFocus(COREWEBVIEW2_MOVE_FOCUS_REASON_PROGRAMMATIC);
 }
 
 void Window::fit() {
