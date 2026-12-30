@@ -300,6 +300,11 @@ release tags for the old clients: `git fetch --tags`.
   be, isn't taken; at most 500 devices' copies are remembered; a number written as text isn't taken for one.
 - Several devices, Linux: one whose welcome still waits for the files engine as the computer falls asleep is refused, as on the
   Mac; today it's let in. An id over 128 letters can't be vouched for. The round trip is the session's own socket's everywhere.
+- Sound: a saved route has Chromium's own names for the speakers (64 digits), which nobody else can tell apart: such a one plays on the
+  default speaker at its volume, instead of nowhere.
+- `loopback`: the last release while it still loads, and an acquire while it still unloads, wait for it to be done. Today's leaves its
+  modules behind there. `pactl` is asked in English: today's finds no app's stream where the computer's language is another.
+- Sound that comes is played in stereo. Today's window plays it in mono (*Found on the way*).
 
 ## Not moved yet inside finished pieces
 
@@ -372,8 +377,24 @@ release tags for the old clients: `git fetch --tags`.
 - Bluetooth is made up in `test/ble.js` (a helper that isn't one, real connections on this computer). No radio was tried.
 - Wi-Fi in `test/wifi.js` is made up too: an `nmcli` that's a script. No adapter was tried.
 - The Mac with several devices kept dialling a computer's old address after it got another one on the same network, for good. An address that fails now waits its turn, in `mac/mesh/link.js` and in `native/engine/link`.
+- Sound from another device is mono in today's app: both channels come out as their middle, on a sender and a receiver of today's alike
+  (`node native/screen/test/sound.js tdsound electron`). Likely, not proven: Chromium decodes Opus in stereo only if the answer it makes
+  itself says `stereo=1`, and `*/sound-renderer.js` and `mac/audio-rtc.js` change only the one that comes.
 
 ## Handover
+
+### sound
+
+- **Done**, on `native-sound`, one to one with today's: who sends to whom and when, the speakers' routes, one device and several
+  (`engine/{sound,soundroute,soundmesh}`; `test/{sound,soundmesh}.js`: random scripts against `linux/sound.js` and `shared/sound-*.js`).
+- **Done on Linux**: the sound's program, `native/screen/tdsound`. It has the words of today's hidden window, through WebRTC, so it speaks
+  with every older device. `screen/test/sound.cpp`: a simulated line (loss, stops, clocks that drift). `screen/test/sound.js`: a real tone
+  between two PulseAudio servers, with today's app in a real Electron: no gaps, 58 ms late, where today's app is 156 ms late.
+- **Done on Linux**: `loopback.js`, what makes the `TwinDesk-Sound` source (`engine/loopback`, `loopback_linux`: `Loopback::system`).
+  `test/loopback.js`: random scripts against today's, and a real PulseAudio. `pids` has to have the engine's and each `tdsound`'s.
+- **Not joined, not there yet**: the Mac's and Windows' speakers and capture
+  (`SoundSystem` in `screen/sound.h`), sound over TdStream, relays. Not heard by anyone on real speakers.
+- **For main**: `Sound::Hooks::open` starts `tdsound` and gives its lines to `fromWin`, `toWin` writes lines to it, `close` ends its stdin.
 
 ### share-rtc
 
