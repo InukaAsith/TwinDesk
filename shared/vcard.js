@@ -95,7 +95,8 @@ function card(c) {
   if (day) lines.push(`BDAY:${day}`);
   const note = [s(c.note), !day && s(c.bday) ? `Birthday: ${s(c.bday)}` : ''].filter(Boolean).join('\n');
   if (note) lines.push(`NOTE:${esc(note)}`);
-  for (const x of list(c.urls)) if (s(x.v)) lines.push(`URL:${s(x.v).replace(/\s+/g, '%20')}`);
+  // A line break in a URL is dropped, never a new vCard line of its own; other spaces are %20.
+  for (const x of list(c.urls)) if (s(x.v)) lines.push(`URL:${s(x.v).replace(/[\r\n]+/g, '').replace(/\s+/g, '%20')}`);
   if (typeof c.photo === 'string' && c.photo && /^[A-Za-z0-9+/]+={0,2}$/.test(c.photo)) lines.push(`PHOTO;ENCODING=b;TYPE=JPEG:${c.photo}`);
   lines.push('END:VCARD');
   return lines.map(fold).join('');

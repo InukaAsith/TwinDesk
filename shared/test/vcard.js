@@ -73,6 +73,10 @@ assert.strictEqual(birthday('--02-29'), '--02-29', 'a leap-day birthday without 
 
 // Nothing in a field starts a line of its own, and odd input doesn't throw.
 assert.ok(!unfold(card({ name: 'a\r\nEND:VCARD', urls: [{ v: 'http://x\nTEL:1' }], photo: 'x\r\nTEL:1' })).some((l, i, a) => (l === 'END:VCARD' && i !== a.length - 1) || l.startsWith('TEL')));
+const injected = unfold(card({ name: 'x', urls: [{ v: 'https://example.com/a\r\nTEL:123' }, { v: 'https://example.com/b\nNOTE:hi' }] }));
+assert.ok(injected.includes('URL:https://example.com/aTEL:123'));
+assert.ok(injected.includes('URL:https://example.com/bNOTE:hi'));
+assert.ok(!injected.some((l) => l.startsWith('TEL:') || l.startsWith('NOTE:')));
 assert.strictEqual(esc(5), '');
 card({ nums: [null, 5, {}], emails: 'x', addrs: [{}], org: 'x', n: 7, urls: [null] });
 console.log('vcard ok');
