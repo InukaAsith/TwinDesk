@@ -61,7 +61,6 @@ class SendTo {
     if (this.shown && !this.shown()) list.length = 0; // switched off: ours go
     const key = list.map((p) => p.id + '=' + p.name).join('|');
     if (key === this.key) return;
-    this.key = key;
     const names = new Set(list.map((p) => p.name + SUFFIX));
     try {
       for (const f of fs.readdirSync(this.dir)) {
@@ -74,8 +73,9 @@ class SendTo {
         const ok = shell.writeShortcutLink(file, fs.existsSync(file) ? 'replace' : 'create', {
           target: launcher(), args, description: p.qr ? 'Share with a device without TwinDesk, by QR code' : 'Send to ' + p.name + ' with TwinDesk', icon: process.execPath, iconIndex: 0,
         });
-        if (!ok) console.warn('[sendto] Windows refused the Send to shortcut');
+        if (!ok) throw new Error('Windows refused the Send to shortcut'); // not cached below: the next state push retries
       }
+      this.key = key; // only a sync that finished is remembered; a failed one retries on the next push
     } catch (e) {
       console.warn('[sendto]', e.message);
     }
