@@ -1675,7 +1675,7 @@ function buildState() {
     localApi: localApi ? localApi.view() : null,
     firewall: fw,
     audio: { ...settings.audio, ...sound.view(), mic: mic ? mic.view() : null, own: ownSound ? ownSound.view() : null },
-    pcScreen: pcScreen.view(),
+    pcScreen: { ...pcScreen.view(), own: require('../shared/tdsend.js').there() },
     pcApps: pcApps.view(),
     macApps: settings.macApps,
     terminal: { ...settings.terminal, ...(terminal ? terminal.view() : { status: 'off', message: '', command: 'ssh twindesk' }), installedKey: undefined, installedKeys: undefined, server: sshd.view() },

@@ -548,6 +548,12 @@ class Hub extends EventEmitter {
       get peerOs() { const s = sess(); return s ? s.peerOs : P.OS.MAC; },
       get server() { return hub.server; },
       get pairing() { return hub.pairing; },
+      // Where its screen goes by our own program (shared/tdsend.js). Not `current`: without one, today's sender takes any network.
+      get reach() {
+        const s = sess();
+        if (!s || !s.connected) return null;
+        return { name: s.displayName(), transport: s.transport, address: s.hosting ? s.ctx.address : (s.link && s.link.pairing ? s.link.pairing.address : ''), tds: s.hosting && !!s.ctx.tds };
+      },
     };
     // Fast files of this device (shared/meshfx.js): its receivers' hooks join every session's.
     link.fx = require('../../shared/meshfx.js').facadeFx(sess, () => hub.sessions.list(), hub.sessions.fxShared);
@@ -658,6 +664,7 @@ class Hub extends EventEmitter {
         return {
           deviceId: s.id, name: s.displayName(), os: s.peerOs, role: s.role, transport: s.transport,
           address: hosting ? s.ctx.address : (s.link && s.link.pairing ? s.link.pairing.address : ''),
+          tds: hosting && !!s.ctx.tds,
           rttMs: s.status.rtt, lastRx: s.lastRx, ws: hosting ? s.ctx.ws : (s.link ? s.link.ws : null),
         };
       },
