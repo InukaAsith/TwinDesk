@@ -24,6 +24,7 @@ Everyone who sent code, reported a problem or tested is thanked under their vers
 - **Phones find each other from the start:** Connect with phones is on, unless you turned it off. Home has its switch, and one for Discoverable over Bluetooth.
 - **Connection on phones** shows phones, tablets and TVs beside the computers, in Nearby.
 - **iPhone: General in sections,** as on Android, and Clipboard and Notifications with a line each for Share and Receive.
+- **The first start** has a page for Flick, as it looks, and the plugin store.
 - **Gamepad has a page of its own** on the computer, with a phone connected.
 - **Tailscale:** a phone's screen and sound connect to Macs, Linux and one-to-one Windows through a relay on the computer (#980 by [@hardiksethi22](https://github.com/hardiksethi22)).
 - **Biometric unlock with Windows** works again from Android and iPhone, and Home no longer shows a card for it twice (#947 by [@anonysoul](https://github.com/anonysoul)).
