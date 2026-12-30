@@ -234,13 +234,16 @@
     return [...best.values()].sort((a, b) => b.it.at - a.it.at || a.seq - b.seq).map((x) => x.it);
   }
 
+  // Case and accents folded, as the ⌘K search folds them (shared/search-index.js): cafe finds Café.
+  const fold = (v) => String(v == null ? '' : v).toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g, '');
+
   function blob(it) {
-    return [it.title, it.subtitle, it.body, it.peer, it.path, baseName(it.path)].join('\n').toLowerCase();
+    return fold([it.title, it.subtitle, it.body, it.peer, it.path, baseName(it.path)].join('\n'));
   }
 
-  // Every whitespace-separated token must occur, case-insensitive. Empty query matches all.
+  // Every whitespace-separated token must occur, case- and accent-insensitive. Empty query matches all.
   function matchQuery(it, query) {
-    const q = String(query == null ? '' : query).trim().toLowerCase();
+    const q = fold(query).trim();
     if (!q) return true;
     const hay = blob(it);
     return q.split(/\s+/).every((tok) => hay.includes(tok));

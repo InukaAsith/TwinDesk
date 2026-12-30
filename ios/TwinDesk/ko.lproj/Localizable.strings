@@ -1,0 +1,15 @@
+/* Shortcuts: the actions’ titles and descriptions (iOS shows them in the iPhone’s language). */
+"Send Clipboard to Computer" = "컴퓨터로 클립보드 보내기";
+"Sends what you copied on this iPhone to the connected computer." = "이 iPhone에서 복사한 내용을 연결된 컴퓨터로 보냅니다.";
+"Save Files Copied on Computer" = "컴퓨터에서 복사한 파일 저장";
+"Brings the files copied on the computer (⌃⌥C there) to Files › TwinDesk." = "컴퓨터에서 복사한 파일(⌃⌥C)을 파일 › TwinDesk로 가져옵니다.";
+"Connect to Computer" = "컴퓨터에 연결";
+"Send Files to Computer" = "컴퓨터로 파일 보내기";
+"Sends files or photos to the connected computer or phone." = "연결된 컴퓨터나 휴대폰으로 파일 또는 사진을 보냅니다.";
+Files = "파일";
+"Show Computer’s Screen" = "컴퓨터 화면 보기";
+"Play or Pause on Computer" = "컴퓨터에서 재생 또는 일시 정지";
+"Lock Computer" = "컴퓨터 잠그기";
+"Send Clipboard in Background" = "백그라운드에서 클립보드 보내기";
+"Sends what Get Clipboard gives it to the connected computer, without opening TwinDesk." = "TwinDesk를 열지 않고 클립보드 가져오기의 내용을 연결된 컴퓨터로 보냅니다.";
+Content = "콘텐츠";

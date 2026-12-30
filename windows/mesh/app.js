@@ -16,8 +16,8 @@
   // Sidebar groups: no headings, one icon column, a small gap between groups: the device and
   // Connection, the phone's own things, screens, input, sharing, media; General below a line.
   // ORDER places each tab (the tab files' own order is the fallback), as in ../app.js.
-  const GROUP = { overview: 0, connection: 0, messages: 1, calls: 1, media: 1, papps: 1, mirror: 2, 'mac-pc': 2, 'pc-mac': 2, apps: 2, cursor: 3, keyboard: 3, remote: 3, activity: 4, clipboard: 4, notifications: 4, files: 4, pfiles: 4, mount: 4, audio: 5, camera: 5, rezume: 5, terminal: 5 };
-  const ORDER = { overview: 0, connection: 1, messages: 5, calls: 6, media: 7, papps: 8, mirror: 10, 'mac-pc': 11, 'pc-mac': 12, apps: 13, cursor: 20, keyboard: 21, remote: 22, activity: 39, clipboard: 40, notifications: 41, files: 42, pfiles: 43, mount: 44, audio: 60, camera: 61, rezume: 62, terminal: 63, multi: 95, debug: 96, general: 100, about: 110 };
+  const GROUP = { overview: 0, connection: 0, messages: 1, calls: 1, media: 1, papps: 1, mirror: 2, 'mac-pc': 2, 'pc-mac': 2, apps: 2, cursor: 3, keyboard: 3, remote: 3, activity: 4, clipboard: 4, notifications: 4, files: 4, pfiles: 4, mount: 4, audio: 5, camera: 5, controller: 5, rezume: 5, terminal: 5 };
+  const ORDER = { overview: 0, connection: 1, messages: 5, calls: 6, media: 7, papps: 8, mirror: 10, 'mac-pc': 11, 'pc-mac': 12, apps: 13, cursor: 20, keyboard: 21, remote: 22, activity: 39, clipboard: 40, notifications: 41, files: 42, pfiles: 43, mount: 44, audio: 60, camera: 61, controller: 61.5, rezume: 62, terminal: 63, multi: 95, debug: 96, general: 100, about: 110 };
   const orderOf = (d) => ORDER[UI.baseOf(d)] ?? d.order ?? 50; // a kind's own version of a page (variantOf): the page's place
   let lastGroup;
   let gap = null; // the gap before the current group (hidden with the group: renderSidebar)
@@ -229,11 +229,11 @@
   let goAfter = null; // { id, kind, timer }: open the sections once the new selection reached this window
 
   function pick(t) {
-    if (t.cable) return api.iosScreen(t.cable); // its screen through a USB cable of the mesh
-    if (t.action === 'connect') {
+    if (t.action === 'connect') { // as its line says, also with its screen on a cable (a right-click opens that)
       connectWant = { id: t.id, until: Date.now() + 60000 };
       return api.connectPhone(t.id);
     }
+    if (t.cable) return api.iosScreen(t.cable); // its screen through a USB cable of the mesh
     if (t.action !== 'select') return;
     const go = () => {
       if (goAfter) clearTimeout(goAfter.timer);
@@ -325,7 +325,7 @@
         setTimeout(() => pick(want), 0); // after this render: pick selects it and opens its sections
       }
     }
-    const key = JSON.stringify([tiles.map((tile) => [tile.id, tile.kind, tile.name, tile.os, tile.state, tile.selected, tile.action, tile.via, tile.forget]), ph.held, ph.activeId, (ph.phones || []).map((x) => [x.id, x.colors]), colors, UI.phoneWall ? UI.phoneWall.length : 0, current && current.def.id, foldOpen]);
+    const key = JSON.stringify([tiles.map((tile) => [tile.id, tile.kind, tile.name, tile.os, tile.state, tile.selected, tile.action, tile.via, tile.forget, tile.cable]), ph.held, ph.activeId, (ph.phones || []).map((x) => [x.id, x.colors]), colors, UI.phoneWall ? UI.phoneWall.length : 0, current && current.def.id, foldOpen]);
     if (key === phonesKey) {
       const subs = new Map(tiles.map((tile) => [tile.id, tile.sub]));
       for (const b of $('phones').children) {
@@ -362,6 +362,7 @@
       b.dataset.selected = tile.selected ? '1' : '';
       if (tile.action === 'none' && !tile.cable) b.setAttribute('aria-disabled', 'true');
       b.onclick = () => pick(tile);
+      if (tile.cable && tile.action === 'connect') b.oncontextmenu = (e) => { e.preventDefault(); api.iosScreen(tile.cable); }; // its screen, without connecting
       if (tile.forget && tile.forget.length) { // paired but offline: forget it (right-click, or the x on hover); a stale twin goes too
         const forget = () => { for (const id of tile.forget) Promise.resolve(api.forgetPeer(id)).catch(() => {}); };
         b.appendChild(el('span', { class: 'tile-x', role: 'button', title: t('Forget {name}', { name: tile.name }), text: '×', onclick: (e) => { e.stopPropagation(); forget(); } }));
@@ -487,5 +488,5 @@
     show((s.ui && s.ui.tab) === 'phone' && !(s.phone && s.phone.connected) ? 'connection' : (s.ui && s.ui.tab) || 'connection', false);
     if (window.Tour) Tour.maybe(s); // new here: the tour, once; after an update: What's new (shared/ui-tour.js)
     render(s);
-  });
+  }).finally(Boot.done); // the loading picture (shared/boot.css) goes
 })();

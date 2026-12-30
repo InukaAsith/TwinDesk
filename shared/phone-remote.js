@@ -44,6 +44,9 @@ function padBytes(m) {
   return b;
 }
 const PAD_ZERO = padBytes({});
+const PAD_USING_MS = 5000; // nothing pressed or moved for this long: the controller isn't "in use" (it stays plugged in)
+// Something is held in the feed's bytes: a button, a trigger, or a stick past where a resting one drifts.
+const padTouched = (b) => b.readUInt16LE(0) !== 0 || b[10] > 25 || b[11] > 25 || [2, 4, 6, 8].some((at) => Math.abs(b.readInt16LE(at)) > 5000);
 // A DualShock 4 with its gyro (a driver with motion: windows/gamepad.js, linux/gamepad.js): 28 bytes, the 12 with bits
 // 14 (PS) and 15 (the touchpad's click) too, i16 gyro x y z (1/16 degree a second), i16 accelerometer x y z (1/8192 g),
 // u16 touch x y (0xFFFF: no finger; 1920 by 943).
@@ -96,7 +99,7 @@ class PhoneRemote {
       const text = [...m.text.replace(/\p{Cc}/gu, '')].slice(0, 64).join('');
       if (text && this._take(m.voice === true)) this.helper.send('type', { text });
     });
-    on(T.REMOTE_PAD, (m) => this.padProc && this._take() && this._pad(m));
+    on(T.REMOTE_PAD, (m) => { if (this.padProc && this._take()) { this._pad(m); if (padTouched(padBytes(m))) this._padUsed(true); } });
     // Its PS or Xbox button on the phone: the other controller here, where there's a choice (remote.state padKinds).
     on(T.REMOTE_PAD_KIND, (m) => { if (this._kinds().includes(m.kind) && m.kind !== this.padKind && this.padProc && !this.why) this.setPadKind(m.kind); });
     // The presentation remote's laser: a red dot that follows the pointer, while Remote takes the phone's input.
@@ -104,6 +107,7 @@ class PhoneRemote {
     on(T.REMOTE_RELEASE, () => {
       this.laserSet(false);
       this.release();
+      this._padUsed(false);
       this.opened = false; // the page closed
       this.onChange();
     });
@@ -182,6 +186,15 @@ class PhoneRemote {
     if (Array.isArray(m.g) && m.g.some((v) => v)) this.gyroTimer = setTimeout(() => { if (this.padProc === p) p.stdin.write(motionBytes({ ...m, g: null })); }, GYRO_MS);
   }
 
+  // The controller is played now (Home's Controller card): until its page closes, or a while after the last press.
+  _padUsed(on) {
+    clearTimeout(this.padUsedTimer);
+    if (on) this.padUsedTimer = setTimeout(() => this._padUsed(false), PAD_USING_MS);
+    if (on === !!this.padUsed) return;
+    this.padUsed = on;
+    this.onChange();
+  }
+
   _padZero(p) {
     clearTimeout(this.gyroTimer);
     p.stdin.write(this.padMotion ? MOTION_ZERO : PAD_ZERO);
@@ -247,6 +260,7 @@ class PhoneRemote {
 
   _padStop() {
     const p = this.padProc;
+    this._padUsed(false);
     if (!p) return;
     this.padProc = null; // unplugged when its stdin closes
     this._padZero(p);
@@ -326,6 +340,7 @@ class PhoneRemote {
         on: this.padOn,
         supported: this.padSupported,
         live: !!this.padProc,
+        used: !!this.padProc && !!this.padUsed,
         busy: this.padBusy,
         message: this.padSupported ? this.padMessage : (this.padMessage || this.padNote),
         name: this.pad ? (this.pad.kinds && this.padKind === 'ds4' ? 'DualShock 4' : this.pad.name) : '',
@@ -336,4 +351,4 @@ class PhoneRemote {
   }
 }
 
-module.exports = { PhoneRemote, padBytes, motionBytes };
+module.exports = { PhoneRemote, padBytes, motionBytes, padTouched, PAD_USING_MS };

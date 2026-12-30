@@ -169,6 +169,7 @@ namespace MacShare
             BluetoothLEDevice device;
             GattSession session;
             volatile bool alive = true;
+            readonly List<GattDeviceService> services = new List<GattDeviceService>(); // opened here: let go in Close
             // Writable characteristics, keyed by their lower-case uuid string, for ancsWrite.
             readonly Dictionary<string, GattCharacteristic> writable = new Dictionary<string, GattCharacteristic>();
 
@@ -273,6 +274,7 @@ namespace MacShare
                         if (sr.Status != GattCommunicationStatus.Success || sr.Services.Count == 0)
                             sr = await c.Value.GetGattServicesForUuidAsync(AncsIds.Service, BluetoothCacheMode.Uncached);
                         has = sr.Status == GattCommunicationStatus.Success && sr.Services.Count > 0;
+                        foreach (GattDeviceService x in sr.Services) try { x.Dispose(); } catch (Exception) { } // only asked whether it has it: held, it would keep the link up
                     }
                     catch (Exception) { }
                     if (has) { Net.Log("ancs: found " + (string.IsNullOrEmpty(c.Key) ? c.Value.BluetoothAddress.ToString("X") : c.Key)); return c.Value; }
@@ -340,6 +342,7 @@ namespace MacShare
                     sr = await device.GetGattServicesForUuidAsync(service, BluetoothCacheMode.Uncached);
                 if (sr.Status != GattCommunicationStatus.Success || sr.Services.Count == 0) { Net.Log("ancs: service " + service + " missing (" + sr.Status + ")"); return 0; }
                 GattDeviceService svc = sr.Services[0];
+                lock (services) { if (alive) services.AddRange(sr.Services); else { foreach (GattDeviceService x in sr.Services) try { x.Dispose(); } catch (Exception) { } return 0; } }
                 try { await svc.OpenAsync(GattSharingMode.SharedReadAndWrite); } catch (Exception) { } // don't lock other apps out
                 int ok = 0;
                 // Ordered: notify characteristics in the given order (Data Source before Notification
@@ -399,6 +402,8 @@ namespace MacShare
                 alive = false;
                 try { if (session != null) { session.MaintainConnection = false; session.Dispose(); } } catch (Exception) { }
                 try { if (device != null) device.Dispose(); } catch (Exception) { }
+                // Windows keeps the iPhone linked while any of its services is held (TwinDesk only, Disconnect: it stayed connected).
+                lock (services) { foreach (GattDeviceService x in services) try { x.Dispose(); } catch (Exception) { } services.Clear(); }
                 session = null;
                 device = null;
                 Dictionary<string, object> e = new Dictionary<string, object>();

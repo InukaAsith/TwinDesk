@@ -59,6 +59,10 @@ final class Unlock: Feature {
     }
     var state: State? { states[hostId] }
     var connected: Bool { !hostId.isEmpty && core.connected } // and no state from it: not TwinDesk Professional there
+    var canUnlockHost: Bool {
+        guard let s = state, on, s.on, s.set, s.locked, !s.key.isEmpty else { return false }
+        return FileManager.default.fileExists(atPath: file(s.key, "sign").path)
+    }
     func stateOf(_ id: String) -> State? { states[id] }
 
     private func keyFor(_ host: String) -> String { UserDefaults.standard.string(forKey: "unlock.host.\(host)") ?? "" }
@@ -147,6 +151,7 @@ final class Unlock: Feature {
         default:
             break
         }
+        core.remote.pushUnlock()
         core.changed()
     }
 

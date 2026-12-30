@@ -97,6 +97,7 @@ const AUMID = Store.STORE ? Store.AUMID : app.isPackaged ? 'org.macshare.windows
 
 // ../main.js has set the command-line switches (WebRTC) and the user data folder before handing over.
 if (!app.requestSingleInstanceLock()) {
+  require('../../shared/applog.js').handover(); // the "started" line above was this start's
   app.quit();
 } else {
   Menu.setApplicationMenu(null); // its accelerators would steal keys meant for the Mac
@@ -275,7 +276,8 @@ function start() {
   settings = loadSettings(store); // settings.json and the mesh's own in multi.json (settings.js)
   modulesAtStart = require('../../shared/modules.js').normalize(settings.modules).off.filter((id) => id !== 'multi'); // the window's scripts are fixed at load
   require('../../shared/edition.js').moduleOff(modulesAtStart.includes('fullkvm')); // General › Modules › Full KVM, before the helper is made
-  require('../../shared/inputlane.js').setLaneProtocol(settings.app.inputProtocol); // General › Advanced, before any lane binds
+  require('../../shared/ports.js').use(settings.app); // General › Advanced: the TCP and UDP ports, before anything listens
+  require('../../shared/inputlane.js').setLaneProtocol(require('../../shared/ports.js').one() ? 'tcp' : settings.app.inputProtocol); // General › Advanced, before any lane binds
   hideShares(); // before the first window
   // Quiet links (#143): an idle session stops pinging every second; General › Advanced › Keep pinging.
   require('../../shared/quiet.js').use(() => !!(settings && settings.app && settings.app.keepPinging === true));
@@ -562,6 +564,9 @@ function start() {
   new PeerLogs({ bus: hub.bus, nameOf: (id) => { const s = hub.sessions.get(id); return s ? s.displayName() : id; }, dir: () => require('../../shared/applog.js').dir(), share: () => settings.mesh.shareLogs !== false, collect: () => settings.mesh.collectLogs !== false }).start(); // the other devices' logs, copied here (docs/peer-logs.md)
   require('../../shared/applog.js').linkStats(() => kvm.linkSample()); // the link's line in the log every 30 s
   hud = new Hud(() => settings);
+  hud.keep = () => hub._connectedIds().length > 0;
+  hub.on('peerAdded', () => hud.warm());
+  hub.on('peerRemoved', () => hud.idle());
   // Cursor sharing switched on/off (hotkey double-tap, tray, or the other computer): the big card.
   // ble: Over Bluetooth was switched (kvm.setShared through Bluetooth).
   kvm.onLinked = (on, here, ble) => {
@@ -812,7 +817,7 @@ function start() {
     get proximityLock() { return proximityLock; },
     get phoneState() { return phoneState; },
     get net() { return net; }, get ancs() { return ancs; }, tellBond, deviceName: () => device.name, applyNet, joinHotspot, applyMesh: () => autoJoin && autoJoin.schedule(),
-    checkFirewall, fixFirewall, setStartup, onApp: () => { hideShares(); updateTray(); applyLocalApi(); if (awake) awake.update(); }, onMenu: () => { if (shellMenu) shellMenu.apply(); if (explorer) explorer.apply(); }, onLanguage: changeLanguage, onLook: () => { Look.applyTheme(nativeTheme, settings.ui.theme); applyTray(); } });
+    checkFirewall, fixFirewall, setStartup, onApp: () => { hideShares(); updateTray(); applyLocalApi(); if (awake) awake.update(); }, onMenu: () => { if (shellMenu) shellMenu.apply(); if (explorer) explorer.apply(); }, onLanguage: changeLanguage, onLook: () => { applyLogo(); Look.applyTheme(nativeTheme, settings.ui.theme); applyTray(); } });
   Look.applyTheme(nativeTheme, settings.ui.theme);
   // Two-way switches per pair (shared/pairsync-mesh.js): every device's pair on its own session; the
   // settings hold the pair of the device the pages show (no ReZume or Remote here).
@@ -861,7 +866,7 @@ function start() {
     deps: () => ({ mesh: hub, flick, settings, t, goTab, discovery, notifs, devctl, kvm, helper, actions: ipc.calls, phones: phone, fileRecv, files: fileDrop, api: localApi && localApi.actions, hub: loadHub, shelf: showFileShelf, phoneCtx: (pid) => phoneLink.ctxOf(pid) }) }, () => mainWin);
   // The mesh's computers for a phone, read only (shared/mesh-view.js): names, connected, a laptop's battery.
   meshView = require('../../shared/mesh-view.js').onHub({ hub, mesh, selfId: device.id, name: () => device.name, os: P.OS.WIN, devLocal: devctl.local, onChange: pushState });
-  // Controller sharing (Camera & Controller, shared/pad-share.js): this computer's controller on another, or theirs here.
+  // Controller sharing ( shared/pad-share.js): this computer's controller on another, or theirs here.
   padShare = new (require('../../shared/pad-share.js').PadShare)({
     send: (to, m) => hub.bus.send(to, m), on: (t, fn) => hub.bus.on(t, fn), connected: (to) => hub.bus.connectedIds().includes(to),
       devices: () => hub.peers({ indirect: true }), // the computers it can be shared with
@@ -1813,7 +1818,7 @@ function buildState() {
     // The phones whose screen comes through another computer of the mesh (the sidebar opens it): iPhones on a USB cable, Android phones connected there.
     iosScreens: [...(ios ? ios.screens().map((pid) => ({ id: pid, name: (hub.mesh.known().find((x) => x.id === pid) || {}).name || 'iPhone', os: 'ios' })) : []), ...(android ? android.screens() : [])],
     matrix: edges ? edges.view() : null, // the Multi-device tab's matrix (shared/mesh-edges.js)
-    pads: padShare ? padShare.view() : null, // Camera & Controller › Controller (shared/pad-share.js)
+    pads: padShare ? padShare.view() : null, // the Controller page (shared/pad-share.js)
     mgr: mgr ? mgr.view() : null, // Multi-device › Mesh managers and the Mesh manager page (shared/mesh-mgr.js)
     unlocker: unlocker ? unlocker.state() : null, // Unlock other computers (shared/unlock-client.js)
     mesh: { selectedId: hub.selectedId, connectedIds: hub.bus.connectedIds(), autoJoin: settings.mesh.autoJoin !== false, shareLogs: settings.mesh.shareLogs !== false, collectLogs: settings.mesh.collectLogs !== false },
@@ -1836,6 +1841,7 @@ function buildState() {
     ui: settings.ui,
     look: Look.view(settings.ui, systemPreferences),
     app: settings.app,
+    ports: require('../../shared/ports.js').now(), // the ones this run uses (General › Advanced)
     proximityLockSupported: proximityLock?.supported === true,
     phoneState: phoneState ? phoneState.view() : [],
     engines: enginesView(),
@@ -1964,6 +1970,11 @@ function statusLine(s) {
 
 // The main window exists only while it's open: closing it (to the tray) frees its page, about
 // 50-100 MB; opening it again makes it anew (showMain).
+// The window's and the taskbar's: General › Appearance › Logo.
+// The taskbar: the mark without a box, each size of it (shared/icon/make-icon.py), unless another logo is picked.
+function windowIcon() { return Look.logoFile(path.join(__dirname, '..', 'assets'), settings.ui.logo) || path.join(__dirname, '..', 'assets', 'window.ico'); }
+function applyLogo() { if (mainWin && !mainWin.isDestroyed()) mainWin.setIcon(windowIcon()); }
+
 function createMainWindow(tab) {
   if (quitting) return;
   startupSeen = null; // General › Start at login as it is now (getStartup)
@@ -1976,8 +1987,8 @@ function createMainWindow(tab) {
     minWidth: 720,
     minHeight: 480,
     title: 'TwinDesk',
-    icon: path.join(__dirname, '..', 'assets', 'icon.png'),
-    backgroundColor: nativeTheme.shouldUseDarkColors ? '#2b2b2e' : '#e9e9ee',
+    icon: windowIcon(),
+    backgroundColor: Look.ground(settings.ui, nativeTheme.shouldUseDarkColors),
     show: false,
     webPreferences: {
       preload: path.join(__dirname, 'preload-app.js'),
@@ -1986,21 +1997,22 @@ function createMainWindow(tab) {
       sandbox: true,
     },
   });
-  mainWin.loadFile(path.join(__dirname, 'app.html'), { query: { language: i18n.locale, look: Look.style(settings.ui.style), off: modulesAtStart.join(','), ...(plugins && plugins.query()) } });
+  mainWin.loadFile(path.join(__dirname, 'app.html'), { query: { language: i18n.locale, line: i18n.t('All your computers and phones as one workspace'), by: `${i18n.t('by inukaasith')}\nv${app.getVersion()}`, look: Look.style(settings.ui.style), backdrop: Look.backdrop(settings.ui.backdrop), accent: Look.view(settings.ui, systemPreferences).color, off: modulesAtStart.join(','), ...(plugins && plugins.query()) } });
   const win = mainWin;
+  if (tab) win.webContents.once('did-finish-load', () => { if (!win.isDestroyed()) win.webContents.send('go', tab); });
+  win.on('close', () => saveBounds());
+  win.on('closed', () => { if (mainWin === win) mainWin = null; });
+  // As soon as its page is there, before the page's scripts have run: the first thing it paints is TwinDesk's icon
+  // (shared/boot.css), over which the rest loads.
   let shown = false;
   const show = () => {
     if (shown || win.isDestroyed()) return;
     shown = true;
-    if (tab) win.webContents.send('go', tab);
     win.show();
     win.focus();
   };
-  win.once('ready-to-show', show);
-  // Hidden-window painting can stall; a loaded page can already be shown on our background.
+  win.webContents.once('did-navigate', show);
   win.webContents.once('did-finish-load', show);
-  win.on('close', () => saveBounds());
-  win.on('closed', () => { if (mainWin === win) mainWin = null; });
 }
 
 // A new language restarts TwinDesk: every window then loads English and that language only

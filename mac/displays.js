@@ -154,8 +154,9 @@ class Displays extends EventEmitter {
   // A phone viewing Extend: the virtual display takes the phone's shape (its pixels at 2x, HiDPI),
   // in place of settings.virtual's size. null = settings.virtual again.
   setOverride(o) {
+    const k = o && o.exact ? 1 : 2; // exact: a pixel per point (shared/viewer-size.js); else HiDPI
     const next = o && o.width > 0 && o.height > 0
-      ? { width: Math.max(480, Math.round(o.width / 2)), height: Math.max(360, Math.round(o.height / 2)), hiDPI: true } : null;
+      ? { width: Math.max(480, Math.round(o.width / k)), height: Math.max(360, Math.round(o.height / k)), hiDPI: k === 2 } : null;
     if (JSON.stringify(next) === JSON.stringify(this.override || null)) return;
     this.override = next;
     const v = this.getSettings().virtual;

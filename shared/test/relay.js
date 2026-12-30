@@ -60,7 +60,25 @@ function client(id, key, send) {
     assert.strictEqual(await failed, 'The relay’s key is wrong');
     bad.stop();
 
+    // A phone waiting when the computer's control connection drops is offered again when the
+    // computer reconnects, not left to time out.
     host.stop();
+    const ctl = net.connect({ host: '127.0.0.1', port: PORT });
+    let ctlGot = '';
+    ctl.on('data', (d) => { ctlGot += d; });
+    ctl.on('error', () => {});
+    await new Promise((r) => ctl.once('connect', r));
+    ctl.write(`TDR1 host ${id} ${R.cleanKey(KEY)}\n`);
+    const phone = client(id, KEY, 'again');
+    for (let i = 0; i < 100 && !/call \d+/.test(ctlGot); i++) await new Promise((r) => setTimeout(r, 25));
+    assert.match(ctlGot, /call \d+/, 'the first control connection got the call');
+    ctl.destroy(); // dropped before taking it
+    await new Promise((r) => setTimeout(r, 100));
+    const host2 = new R.RelayHost({ server: { https: stub }, addr: `127.0.0.1:${PORT}`, key: KEY, id });
+    host2.start();
+    assert.strictEqual(await phone, 'ok\necho:again');
+    host2.stop();
+
     stub.close();
     console.log('relay: ok');
   } finally {

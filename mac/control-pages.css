@@ -118,8 +118,8 @@ kbd.key { font: 12px -apple-system, sans-serif; padding: 2px 7px; border-radius:
 .app-empty { grid-column: 1 / -1; opacity: .6; padding: 12px 0; font-size: 12px; }
 
 /* Overview address, nearby list, OS glyphs, setup page, details */
-input[type="text"] { padding: 4px 8px; border-radius: 6px; border: 1px solid var(--control-line); background: var(--control); color: var(--text); width: 150px; font: inherit; box-shadow: var(--shadow); }
-input[type="text"]:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--accent-soft); }
+input[type="text"], input[type="password"] { padding: 4px 8px; border-radius: 6px; border: 1px solid var(--control-line); background: var(--control); color: var(--text); width: 150px; font: inherit; box-shadow: var(--shadow); }
+input[type="text"]:focus-visible, input[type="password"]:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--accent-soft); }
 .value.addr { color: var(--text); font-variant-numeric: tabular-nums; user-select: text; }
 .row .hint.bad { color: var(--bad); }
 .row.with-ico .text { display: grid; grid-template-columns: auto 1fr; column-gap: 12px; align-items: center; }
@@ -160,7 +160,7 @@ body.setup #sidebar { display: none; }
 /* About: app icon, name and version */
 .about-hero { display: flex; flex-direction: column; align-items: center; padding: 26px 20px 22px; text-align: center; }
 .about-icon { width: 96px; height: 96px;
-  background: image-set(url(assets/sidebar-icon-light@2x.png) 1x, url(assets/sidebar-icon-light@4x.png) 2x) center / contain no-repeat; }
+  background: image-set(url(assets/sidebar-icon@2x.png) 1x, url(assets/sidebar-icon@4x.png) 2x) center / contain no-repeat; }
 .about-name { font-weight: 700; font-size: 20px; letter-spacing: -0.2px; margin-top: 12px; }
 .about-ver { color: var(--muted); font-variant-numeric: tabular-nums; margin-top: 2px; user-select: text; }
 .about-tag { color: var(--muted); font-size: 12px; margin-top: 8px; }
@@ -193,5 +193,4 @@ body.setup #sidebar { display: none; }
 
 /* The dark icon on a dark appearance (the light one above). */
 @media (prefers-color-scheme: dark) {
-  .about-icon { background-image: image-set(url(assets/sidebar-icon@2x.png) 1x, url(assets/sidebar-icon@4x.png) 2x); }
 }

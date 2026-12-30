@@ -23,6 +23,7 @@ iPhone and iPad, and TwinDesk Web. New languages and fixes to existing ones are 
 | Français (French) | `fr` | ✓ | ✓ | ✓ | ✓ | [@vv7r](https://github.com/vv7r) |
 | العربية (Arabic) | `ar` | ✓ | ✓ | ✓ | ✓ | [@hasanmostafa0103](https://github.com/hasanmostafa0103) |
 | فارسی (Persian) | `fa` | ✓ | ✓ | ✓ | ✓ | [@amirwolf512k](https://github.com/amirwolf512k) |
+| 한국어 (Korean) | `ko` | started | ✓ | ✓ | ✓ | [@flslwl1412](https://github.com/flslwl1412). About 430 texts on the computers, mostly macOS and Linux ones, are still in English: help is welcome |
 
 Each catalog holds every English message. A missing or empty entry
 shows in English, so a partial translation never breaks anything.

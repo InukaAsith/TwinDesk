@@ -16,7 +16,7 @@ for (const mode of ['windows', 'windows/mesh']) {
   const factory = source.slice(start, end);
   assert(factory.includes('new BrowserWindow'));
   {
-    for (const order of [['load', 'paint'], ['paint', 'load']]) {
+    for (const order of [['load', 'page'], ['page', 'load']]) {
       for (const destroyed of [false, true]) {
         let win;
         class Window extends EventEmitter {
@@ -30,14 +30,14 @@ for (const mode of ['windows', 'windows/mesh']) {
           show() { this.shows++; }
           focus() { this.focuses++; }
         }
-        const ctx = vm.createContext({ BrowserWindow: Window,
-          path, __dirname: dir, nativeTheme: { shouldUseDarkColors: false }, i18n: { locale: 'zh-CN' }, Look: { style: () => 'default', backdrop: () => '' }, settings: { windows: {}, ui: {} }, Mods: require('../modules.js'), plugins: null, modulesAtStart: [],
+        const ctx = vm.createContext({ BrowserWindow: Window, app: { getVersion: () => '1.0.0' },
+          path, __dirname: dir, nativeTheme: { shouldUseDarkColors: false }, i18n: { locale: 'zh-CN', t: (s) => s }, systemPreferences: null, windowIcon: () => '', Look: require('../look.js'), settings: { windows: {}, ui: {} }, Mods: require('../modules.js'), plugins: null, modulesAtStart: [],
           mainWin: null, startHidden: false, quitting: false, saveBounds() {},
         });
         vm.runInContext(factory + '\ncreateMainWindow("general");', ctx);
         win.destroyed = destroyed;
         for (const event of order) {
-          if (event === 'load') win.webContents.emit('did-finish-load'); else win.emit('ready-to-show');
+          if (event === 'load') win.webContents.emit('did-finish-load'); else win.webContents.emit('did-navigate');
           assert.strictEqual(win.shows, destroyed ? 0 : 1, `${mode}: ${event} must show once without waiting for the other event`);
         }
         assert.strictEqual(win.focuses, !destroyed ? 1 : 0);
@@ -45,10 +45,10 @@ for (const mode of ['windows', 'windows/mesh']) {
         // Closed to the tray: freed, and not a newer window's reference.
         win.emit('closed'); assert.strictEqual(vm.runInContext('mainWin', ctx), null, `${mode}: a closed window is let go`);
         // A settings reload must not reopen a window the user has hidden to the tray.
-        win.webContents.emit('did-finish-load'); win.emit('ready-to-show');
+        win.webContents.emit('did-finish-load'); win.webContents.emit('did-navigate');
         assert.strictEqual(win.shows, destroyed ? 0 : 1);
       }
     }
   }
 }
-console.log('window-first-load: ordinary/Mesh load/paint ordering, single show, freed when closed passed');
+console.log('window-first-load: ordinary/Mesh load/page ordering, single show, freed when closed passed');

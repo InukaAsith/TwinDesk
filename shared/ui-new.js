@@ -16,7 +16,7 @@
     'file-shelf': 'files', // Files › Recent › File Shelf
     'file-shelf-tab': 'files', // File Sharing › File Shelf (the tab)
     activity: 'activity',
-    'controller-share': 'camera', // Camera & Controller › Controller
+    'controller-share': 'controller', // Controller sharing
     'share-map': 'share', // Share screen map
   };
   let seen;

@@ -47,7 +47,7 @@
         rec {
           twindesk = pkgs.stdenv.mkDerivation rec {
             pname = "twindesk";
-            version = "3.6.3";
+            version = "3.6.5";
 
             src = self;
 
@@ -64,6 +64,7 @@
               pkgs.libxext
               pkgs.libxrandr
               pkgs.libxfixes
+              pkgs.gtk3
               tdfast
             ];
 
@@ -119,6 +120,11 @@
               # Camera > Virtual camera's writer (linux/vcam.js); without it the switch says "Not in this build"
               $CC -O2 -Wall -Wextra -std=gnu11 linux-helper/vcam/vcam.c               -o linux-helper/bin/twindesk-vcam
 
+              # Flick's animation on Wayland (linux/flick-layer.js); it opens gtk-layer-shell by name, so where that is goes in
+              $CC -O2 -Wall -Wextra -std=gnu11 linux-helper/flick/flick.c linux-helper/src/json.c \
+                -o linux-helper/bin/twindesk-flick $(pkg-config --cflags --libs gtk+-wayland-3.0 wayland-client) -lm -ldl \
+                '-DLAYER_LIB="${pkgs.gtk-layer-shell}/lib/libgtk-layer-shell.so.0"'
+
               runHook postBuild
             '';
 
@@ -158,6 +164,7 @@
               cp linux-helper/bin/twindesk-wifiap "$share/linux-helper/bin/"
               cp linux-helper/bin/twindesk-pad "$share/linux-helper/bin/"
               cp linux-helper/bin/twindesk-vcam "$share/linux-helper/bin/"
+              cp linux-helper/bin/twindesk-flick "$share/linux-helper/bin/"
               cp linux-helper/bin/twindesk-wifiap "$out/libexec/twindesk-wifiap"
 
               # Install twindesk-connector helper and polkit policy for Extend virtual display

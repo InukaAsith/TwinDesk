@@ -79,6 +79,11 @@ class Store(private val ctx: Context) {
         get() = prefs.getInt("volume", 100)
         set(v) = prefs.edit().putInt("volume", v.coerceIn(0, 100)).apply()
 
+    // General › Language: "" follows the TV's system language.
+    var language: String
+        get() = prefs.getString("language", "") ?: ""
+        set(v) = prefs.edit().putString("language", v).apply()
+
     // Open the computer's screen here when it starts sharing to this TV: on.
     var autoShow: Boolean
         get() = prefs.getBoolean("autoShow", true)
@@ -88,6 +93,11 @@ class Store(private val ctx: Context) {
     var autoConnect: Boolean
         get() = prefs.getBoolean("autoConnect", true)
         set(v) = prefs.edit().putBoolean("autoConnect", v).apply()
+
+    // First-launch prompt to allow background keep-alive (ignore battery optimizations).
+    var bgSetupAsked: Boolean
+        get() = prefs.getBoolean("bgSetupAsked", false)
+        set(v) = prefs.edit().putBoolean("bgSetupAsked", v).apply()
 
     var connectAfterBoot: Boolean
         get() = prefs.getBoolean("connectAfterBoot", false)

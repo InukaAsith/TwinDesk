@@ -14,6 +14,8 @@ const util = require('util');
 const { BrowserWindow, ipcMain, session, desktopCapturer, systemPreferences } = require('electron');
 const { EventEmitter } = require('events');
 const P = require('../shared/protocol.js');
+const OnePort = require('../shared/oneport.js');
+const { exactOf } = require('../shared/viewer-size.js');
 
 const RETRY_MS = 2000;
 // Stopped with nobody to share to (no session, or sharing off): the hidden capture window goes after
@@ -69,6 +71,14 @@ class Stream extends EventEmitter {
       if (c && P.isPhoneOs(c.os) && on && msg.width > 0 && msg.height > 0) {
         this.phoneSize = { width: msg.width | 0, height: msg.height | 0 };
         this.displays.setOverride(this.phoneSize);
+      } else if (c && !P.isPhoneOs(c.os) && on) {
+        // A computer's viewer in full screen: Extend takes its monitor's size, and its own again after.
+        const full = exactOf(msg.full);
+        if (JSON.stringify(full) !== JSON.stringify(this.viewerFull || null)) {
+          this.viewerFull = full;
+          console.log(`[stream] viewer full screen: ${full ? `${full.width}x${full.height}` : 'off'}`);
+          this.displays.setOverride(full);
+        }
       }
       this.waitingPolicy = false;
       clearTimeout(this.policyTimer);
@@ -80,6 +90,7 @@ class Stream extends EventEmitter {
     server.on('closed', () => {
       if (!server.current || !P.isPhoneOs(server.current.os)) {
         this.phoneSize = null;
+        this.viewerFull = null;
         this.displays.setOverride(null);
       }
       if (!server.current) this._stopWindow('nothing connected');
@@ -157,7 +168,8 @@ class Stream extends EventEmitter {
 
   _ensureWindow() {
     clearTimeout(this.dropTimer);
-    if (this.win && !this.win.isDestroyed()) return Promise.resolve();
+    // Still loading for another start: wait for the page too, or this one's 'start' goes to nobody.
+    if (this.win && !this.win.isDestroyed()) return this.winLoad || Promise.resolve();
     const w = this.win = new BrowserWindow({
       show: false,
       webPreferences: {
@@ -174,7 +186,9 @@ class Stream extends EventEmitter {
       this._scheduleRetry();
     });
     this.win.webContents.on('console-message', (e) => console.log(`[capture] ${e.message}`));
-    return this.win.loadFile(path.join(__dirname, 'capture.html'));
+    const load = this.winLoad = this.win.loadFile(path.join(__dirname, 'capture.html'));
+    load.catch(() => { if (this.winLoad === load) this.winLoad = null; }); // the next start may go on
+    return load;
   }
 
   _toWindow(channel, msg) {
@@ -238,7 +252,7 @@ class Stream extends EventEmitter {
         session: s, bitrateMbps: set.bitrateMbps, // Share screen › Quality, for phones too
         sourceId: src.id, width, height, audio,
         detailSource: detailOwner ? { width: target.pixelWidth, height: target.pixelHeight } : null,
-        ice: (this.server.current && this.server.current.ice) || null, // a phone on the USB cable: through the relay
+        ice: (this.server.current && this.server.current.ice) || OnePort.of(this.server), // a phone on the USB cable: through the relay
         fps: ScreenCodec.fps(target.hz, set.sharing && set.sharing.fps), // Share screen › Frame rate
         steady: !!(set.sharing && set.sharing.pace === 'steady'), // Playback › Steady (shared/screencodec.js)
         codec: ScreenCodec.mode(set.sharing && set.sharing.codec), // Share screen › Encoder

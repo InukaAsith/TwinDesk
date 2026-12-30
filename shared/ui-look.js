@@ -166,7 +166,7 @@
     return e;
   };
   // The languages: the app's own list, each in its own words, in English, and its flag (Traditional Chinese has none).
-  UI.LANGS = [['en', 'English', 'English', '🇬🇧'], ['zh-CN', '简体中文', 'Chinese, Simplified', '🇨🇳'], ['zh-TW', '繁體中文', 'Chinese, Traditional', ''], ['ru', 'Русский', 'Russian', '🇷🇺'], ['tr', 'Türkçe', 'Turkish', '🇹🇷'], ['pt-BR', 'Português (Brasil)', 'Portuguese', '🇧🇷'], ['de', 'Deutsch', 'German', '🇩🇪'], ['es', 'Español', 'Spanish', '🇪🇸'], ['he', 'עברית', 'Hebrew', '🇮🇱'], ['pl', 'Polski', 'Polish', '🇵🇱'], ['pa', 'ਪੰਜਾਬੀ', 'Punjabi', '🇮🇳'], ['it', 'Italiano', 'Italian', '🇮🇹'], ['uk', 'Українська', 'Ukrainian', '🇺🇦'], ['si', 'සිංහල', 'Sinhala', '🇱🇰'], ['id', 'Bahasa Indonesia', 'Indonesian', '🇮🇩'], ['fr', 'Français', 'French', '🇫🇷'], ['ar', 'العربية', 'Arabic', '🇪🇬'], ['fa', 'فارسی', 'Persian', '🇮🇷']];
+  UI.LANGS = [['en', 'English', 'English', '🇬🇧'], ['zh-CN', '简体中文', 'Chinese, Simplified', '🇨🇳'], ['zh-TW', '繁體中文', 'Chinese, Traditional', ''], ['ru', 'Русский', 'Russian', '🇷🇺'], ['tr', 'Türkçe', 'Turkish', '🇹🇷'], ['pt-BR', 'Português (Brasil)', 'Portuguese', '🇧🇷'], ['de', 'Deutsch', 'German', '🇩🇪'], ['es', 'Español', 'Spanish', '🇪🇸'], ['he', 'עברית', 'Hebrew', '🇮🇱'], ['pl', 'Polski', 'Polish', '🇵🇱'], ['pa', 'ਪੰਜਾਬੀ', 'Punjabi', '🇮🇳'], ['it', 'Italiano', 'Italian', '🇮🇹'], ['uk', 'Українська', 'Ukrainian', '🇺🇦'], ['si', 'සිංහල', 'Sinhala', '🇱🇰'], ['id', 'Bahasa Indonesia', 'Indonesian', '🇮🇩'], ['fr', 'Français', 'French', '🇫🇷'], ['ar', 'العربية', 'Arabic', '🇪🇬'], ['fa', 'فارسی', 'Persian', '🇮🇷'], ['ko', '한국어', 'Korean', '🇰🇷']];
   UI.btnIcon = (b, name, text) => {
     if (b.dataset.ic !== name) {
       b.dataset.ic = name;
@@ -225,6 +225,7 @@
 
   UI.look = (look) => {
     if (look && look.style) {
+      [document.documentElement.dataset.logo, document.documentElement.dataset.logoTone = ''] = (look.logo || '').split('-');
       document.documentElement.classList.toggle('glass', look.skin ? look.skin.base === 'glass' : look.style !== 'simple');
       document.documentElement.classList.toggle('solid', !look.skin && look.style !== 'simple' && look.backdrop === 'solid');
       SkinLook.set(look.skin, look.themeAccent);
@@ -280,6 +281,23 @@
     ], onChange, t('Theme'));
     const row = UI.row(t('Theme'), t('System follows this computer’s light or dark setting'), [seg.el]);
     row.render = (v) => seg.set(v || 'system');
+    return row;
+  };
+
+  // TwinDesk's own icon: four looks of it, each dark or light as this window is, or always one of them.
+  UI.logoRow = (onChange) => {
+    let look = 'glass', tone = '';
+    const pick = () => onChange(tone ? look + '-' + tone : look === 'glass' ? '' : look);
+    const shade = UI.segmented([{ value: '', label: t('Automatic') }, { value: 'dark', label: t('Dark') }, { value: 'light', label: t('Light') }], (v) => { tone = v; pick(); });
+    const looks = UI.pictures([['glass', 'Liquid Glass'], ['flat', t('Flat')], ['first', '3.6.4'], ['classic', t('Classic')]]
+      .map(([value, label]) => ({ value, label, image: UI.el('span', { class: 'logo-pic' }, [UI.el('i', { class: 'logo-' + value })]) })), (v) => { look = v; pick(); }, t('Logo'));
+    const row = UI.row(t('Logo'), '', [shade.el, looks.el]);
+    row.classList.add('logo-row');
+    row.render = (v) => {
+      [look, tone = ''] = (v || 'glass').split('-');
+      looks.set(look);
+      shade.set(tone);
+    };
     return row;
   };
 
@@ -410,7 +428,7 @@
     return String(text).replace(new RegExp('(' + esc(sp.name) + '|' + esc(sp.Name) + ')([’\'])s\\b', 'g'), '$1$2');
   };
 
-  // A page in tabs (File Sharing; Camera & Controller): a bar of tabs at the top, only the chosen tab's cards
+  // A page in tabs (File Sharing): a bar of tabs at the top, only the chosen tab's cards
   // below, room under them. The bar is the only way to switch. A tab can have its own switch in the bar
   // (Camera, Controller: each on or off by itself under the page's switch); its cards dim while it's off.
   // A tab whose cards are all hidden has no button. The chosen tab is remembered here (localStorage).
@@ -537,7 +555,7 @@
       const tabs = host && host.querySelector('.sections.tabs');
       if (tabs) return void tabs.reveal(sec);
       const box = host && host.querySelector(`[data-sec="${sec}"]`);
-      if (box && !box.hidden) box.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      if (box && !box.hidden) box.scrollIntoView({ block: 'start' });
     }, 60);
   };
   // Before scrolling to something in a page: the section it's in is the one shown.
@@ -677,13 +695,18 @@
       const top = s.getBoundingClientRect().top;
       return head && getComputedStyle(head).position === 'sticky' ? Math.max(top, head.getBoundingClientRect().bottom) : top;
     };
+    let picked = null, pickedTop = 0; // the one clicked stays the marked one until the page is scrolled (a short one near the end can't reach the top)
     const links = cards.map((c) => {
       const title = c.querySelector('.card-title span');
       const name = title ? title.textContent : '';
       const b = UI.el('button', { class: 'sec-link' }, [secIcon(name), UI.el('span', { text: name })]);
       b.onclick = () => {
         const s = box();
-        if (s) s.scrollTo({ top: s.scrollTop + c.getBoundingClientRect().top - under(s) - 14, behavior: 'smooth' });
+        if (!s) return;
+        s.scrollTop += c.getBoundingClientRect().top - under(s) - 14; // there at once, no gliding
+        picked = c;
+        pickedTop = s.scrollTop;
+        spy();
       };
       list.append(b);
       // A card that's hidden (General's Portable in an installed app) has no link either, and gets it when shown.
@@ -700,6 +723,7 @@
       let at = 0;
       cards.forEach((c, i) => { if (!c.hidden && c.getBoundingClientRect().top <= top) at = i; });
       if (s.scrollTop + s.clientHeight >= s.scrollHeight - 2) at = cards.map((c) => !c.hidden).lastIndexOf(true); // the bottom: the last one shown, however short
+      if (picked && !picked.hidden && Math.abs(s.scrollTop - pickedTop) < 2) at = cards.indexOf(picked); else picked = null;
       links.forEach((b, i) => b.classList.toggle('active', i === at));
     };
     const later = () => { if (!queued && wrap.offsetParent) { queued = true; requestAnimationFrame(spy); } };

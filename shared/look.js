@@ -33,6 +33,17 @@ const backdrop = (v) => (v === 'solid' ? 'solid' : '');
 // settings.ui.tray: the tray icon, '' in colour or 'plain' (white, or black on a light taskbar).
 const tray = (v) => (v === 'plain' ? 'plain' : '');
 
+// settings.ui.logo: TwinDesk's own icon, '' Liquid Glass or 'flat' (without a box, but in the Dock), 'first' (3.6.4's first) or 'classic', dark or light as the window is; or
+// 'glass-dark', 'classic-light'…: always that, on its box.
+const LOGOS = ['flat', 'first', 'classic', ...['glass', 'flat', 'first', 'classic'].flatMap((l) => [l + '-dark', l + '-light'])];
+const logo = (v) => (LOGOS.includes(v) ? v : '');
+// The picture for the window, the taskbar or the Dock; '': the app's own.
+const logoFile = (assets, v) => {
+  if (!logo(v)) return '';
+  const bare = process.platform !== 'darwin' && /^(glass|flat)/.test(v); // its dark one is a file of its own: without either, no box
+  return require('path').join(assets, `logo-${bare ? v : v.replace(/-dark$/, '')}.png`);
+};
+
 // systemPreferences.getAccentColor(): "rrggbbaa" on macOS and Windows; missing or throwing elsewhere.
 function osAccent(systemPreferences) {
   try {
@@ -48,7 +59,7 @@ function view(ui, systemPreferences) {
   const a = accent(ui && ui.accent);
   const skin = skinOf(ui && ui.style);
   const s = style(ui && ui.style);
-  return { style: skin || STYLES.includes(s) ? s : 'glass', skin, skins: skins.map(({ id, name, light, dark, colors, base }) => ({ id, name, light, dark, colors, base })), theme: theme(ui && ui.theme), accent: a, themeAccent: themeAccent(ui && ui.themeAccent), backdrop: backdrop(ui && ui.backdrop), tray: tray(ui && ui.tray), os: os || FALLBACK, color: a || os || FALLBACK, accents: ACCENTS };
+  return { style: skin || STYLES.includes(s) ? s : 'glass', skin, skins: skins.map(({ id, name, light, dark, colors, base }) => ({ id, name, light, dark, colors, base })), theme: theme(ui && ui.theme), accent: a, themeAccent: themeAccent(ui && ui.themeAccent), backdrop: backdrop(ui && ui.backdrop), tray: tray(ui && ui.tray), logo: logo(ui && ui.logo), os: os || FALLBACK, color: a || os || FALLBACK, accents: ACCENTS };
 }
 
 // nativeTheme.themeSource for a theme choice. On Linux, "system" is left to linux/theme.js.
@@ -57,4 +68,11 @@ function applyTheme(nativeTheme, t) {
   if (nativeTheme && nativeTheme.themeSource !== want) nativeTheme.themeSource = want;
 }
 
-module.exports = { setSkins, styles, THEMES, STYLES, ACCENTS, FALLBACK, style, theme, accent, themeAccent, backdrop, tray, osAccent, view, applyTheme };
+// The main window's own colour, seen until its page paints: the page's (ui-look.css --base, a theme's background, Simple's --content).
+function ground(ui, dark) {
+  const v = view(ui);
+  if (v.skin && !v.skin.base) return (dark ? v.skin.dark : v.skin.light).background;
+  return (v.skin ? v.skin.base : v.style) === 'simple' ? (dark ? '#1e1e1f' : '#f2f2f5') : dark ? '#151518' : '#f2f2f5';
+}
+
+module.exports = { ground, setSkins, styles, THEMES, STYLES, ACCENTS, FALLBACK, style, theme, accent, themeAccent, backdrop, tray, logo, logoFile, osAccent, view, applyTheme };

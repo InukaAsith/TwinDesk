@@ -6,6 +6,7 @@
   <base href="../"><!-- multi-device: this page is windows/mesh/app.html; everything else loads from windows/ -->
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:">
   <title>TwinDesk</title>
+  <link rel="stylesheet" href="../shared/boot.css">
   <link rel="stylesheet" href="mesh/app.css">
   <link rel="stylesheet" href="mesh/app-pages.css">
   <link rel="stylesheet" href="../shared/phonehub.css">
@@ -31,6 +32,7 @@
   <link rel="stylesheet" href="../shared/ui-key-presets.css">
 </head>
 <body>
+  <div id="boot" aria-hidden="true"><div class="boot-mark"></div><b>TwinDesk</b><small></small><em></em></div>
   <nav id="sidebar" aria-label="Sections" data-i18n-label="Sections">
     <div class="identity">
       <div class="app-mark" aria-hidden="true"></div>
@@ -61,6 +63,7 @@
     <div id="pages"></div>
   </main>
 
+  <script src="../shared/boot.js"></script>
   <script src="../shared/lang/en.js"></script>
   <script src="../shared/lang/pick.js"></script>
   <script src="../shared/i18n.js"></script>

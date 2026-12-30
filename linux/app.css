@@ -35,11 +35,11 @@ button, input, select { font: inherit; color: inherit; }
 /* ---------- sidebar ---------- */
 #sidebar { width: 220px; flex: none; padding: 16px 10px 12px; overflow-y: auto; border-right: 1px solid var(--line); }
 .identity { display: flex; align-items: center; gap: 14px; padding: 6px 8px 20px 4px; }
-.app-mark { /* the TwinDesk icon (shared/icon/teindesk.png; teindesk-dark.png on a dark appearance) */
+.app-mark { /* the TwinDesk icon (shared/icon/mark.png) */
   width: 60px; height: 60px; flex: none;
   /* the whole icon, rendered from the 1024 px master at the exact size for each display scale */
-  background: image-set(url(assets/sidebar-icon-light@1x.png) 1x, url(assets/sidebar-icon-light@2x.png) 2x,
-    url(assets/sidebar-icon-light@3x.png) 3x, url(assets/sidebar-icon-light@4x.png) 4x) center / contain no-repeat;
+  background: image-set(url(assets/sidebar-icon@1x.png) 1x, url(assets/sidebar-icon@2x.png) 2x,
+    url(assets/sidebar-icon@3x.png) 3x, url(assets/sidebar-icon@4x.png) 4x) center / contain no-repeat;
 }
 .who { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; min-width: 0; }
 .app-name { font-weight: 700; font-size: 18px; line-height: 1.2; text-align: left; letter-spacing: -0.2px; }
@@ -162,8 +162,8 @@ select { padding: 3px 24px 3px 8px; border-radius: 6px; border: 1px solid var(--
 #nav li.gap.rule { height: 15px; position: relative; } /* a separator put in with Arrange */
 #nav li.gap.rule::after { content: ''; position: absolute; left: 14px; right: 14px; top: 7px; border-top: 1px solid var(--line); opacity: .7; }
 .nav-item .state.warn::before { content: ""; display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: var(--warn); }
-input[type="text"], input[type="search"] { padding: 4px 8px; border-radius: 6px; border: 1px solid var(--control-line); background: var(--control); box-shadow: var(--shadow); min-width: 190px; user-select: text; }
-input[type="text"]:focus, input[type="search"]:focus { outline: none; box-shadow: 0 0 0 3px var(--accent-soft); border-color: var(--accent); }
+input[type="text"], input[type="password"], input[type="search"] { padding: 4px 8px; border-radius: 6px; border: 1px solid var(--control-line); background: var(--control); box-shadow: var(--shadow); min-width: 190px; user-select: text; }
+input[type="text"]:focus, input[type="password"]:focus, input[type="search"]:focus { outline: none; box-shadow: 0 0 0 3px var(--accent-soft); border-color: var(--accent); }
 .switch:hover:not(:disabled) { filter: brightness(1.05); }
 /* Direction cards */
 .dir-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 18px; align-items: start; }
@@ -189,17 +189,10 @@ input[type="text"]:focus, input[type="search"]:focus { outline: none; box-shadow
 
 /* ---------- motion (same as the Mac app) ---------- */
 :root { --ease: cubic-bezier(0.2, 0.8, 0.2, 1); --spring: cubic-bezier(0.34, 1.4, 0.64, 1); }
-.page:not([hidden]) .page-head { animation: rise 0.32s var(--ease) both; }
-.page:not([hidden]) .page-body > * { animation: rise 0.42s var(--ease) both; }
-.page:not([hidden]) .page-body > :nth-child(2) { animation-delay: 0.04s; }
-.page:not([hidden]) .page-body > :nth-child(3) { animation-delay: 0.08s; }
-.page:not([hidden]) .page-body > :nth-child(4) { animation-delay: 0.12s; }
-.page:not([hidden]) .page-body > :nth-child(n+5) { animation-delay: 0.16s; }
-@keyframes rise { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+/* A page is there the moment its tab is pressed, as in a native app: nothing fades or slides in. */
 @keyframes fade { from { opacity: 0; } to { opacity: 1; } }
 .page-head p:empty { display: none; }
 
-.nav-item { transition: background-color 0.18s var(--ease), color 0.18s var(--ease); }
 .nav-item .tile { transition: transform 0.25s var(--spring); }
 .nav-item:hover .tile { transform: scale(1.06); }
 .nav-item:active .tile { transform: scale(0.94); }
@@ -317,7 +310,6 @@ input[type="text"]:focus, input[type="search"]:focus { outline: none; box-shadow
 
 /* The dark icon on a dark appearance (the light one above). */
 @media (prefers-color-scheme: dark) {
-  .app-mark { background-image: image-set(url(assets/sidebar-icon@1x.png) 1x, url(assets/sidebar-icon@2x.png) 2x, url(assets/sidebar-icon@3x.png) 3x, url(assets/sidebar-icon@4x.png) 4x); }
 }
 
 /* A dropdown's list is drawn by the system from the option's own colours: the Glass style's controls

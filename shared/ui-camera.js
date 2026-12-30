@@ -87,15 +87,14 @@
     id: 'camera',
     group: 'More',
     order: 75,
-    title: tr('Camera & Controller'),
+    title: tr('Camera'),
     icon: 'camera',
     color: 'linear-gradient(#bf5af2, #8944ab)',
-    desc: tr('The other device’s camera here, and as a camera other apps can pick. A controller shared between computers.'),
+    desc: tr('The other device’s camera here, and as a camera other apps can pick.'),
     badge: (s) => (s.camera && s.camera.sending ? 'warn' : running(s) ? 'on' : ''),
-    // The whole page: Camera and Controller both. Each has its own switch in its tab too.
     master: {
-      get: (s) => !!((s.camera && s.camera.on) || (s.pads && s.pads.on)),
-      set: (v) => { UI.api.camera({ do: 'on', on: v }); if (UI.api.setPads) UI.api.setPads({ on: v }); },
+      get: (s) => !!(s.camera && s.camera.on),
+      set: (v) => UI.api.camera({ do: 'on', on: v }),
     },
     build(body) {
       const { api, el } = UI;
@@ -172,7 +171,7 @@
 
       // This computer's camera there.
       const mesh = () => !!document.querySelector('.app-name .mesh-pill:not(.portable-pill)');
-      const computers = (s) => (s.peers || []).filter((d) => d && d.id && !/^(android|ios)$/.test(d.os || ''));
+      const computers = (s) => (s.peers || []).filter((d) => d && d.id && (!/^(android|ios)$/.test(d.os || '') || (UI.osOf && UI.osOf(d) === 'tv')));
       // Multi-device: turning it on asks who may see it, the device picked in the sidebar ticked.
       const askWho = (s) => {
         const c = s.camera || {};
@@ -204,20 +203,11 @@
       const scanBtn = UI.button(tr('Scan document'), () => api.scanDocument && api.scanDocument());
       const scanRow = UI.row(tr('Scan a document with the phone'), tr('The phone’s camera scans pages into a PDF. It arrives with received files'), [scanBtn]);
       const photoCard = UI.card('', [photoRow, scanRow]);
-      const pads = UI.padCard ? UI.padCard() : null; // Controller sharing (shared/ui-pads.js)
-      // Two tabs, Camera and Controller, each with its own switch; the page's switch turns both on or off.
-      const tabs = pads ? UI.tabbed('camera', [
-        { id: 'camera', icon: 'camera', title: tr('Camera'), cards: [photoCard, picCard, vCard, ourCard, note], toggle: { get: (s) => !!(s.camera && s.camera.on), set: (v) => cam({ do: 'on', on: v }) } },
-        { id: 'controller', icon: 'pad', title: tr('Controller'), cards: pads.cards, toggle: { get: (s) => !!(s.pads && s.pads.on), set: (v) => api.setPads({ on: v }), disabled: (s) => !s.pads } },
-      ]) : null;
-      if (tabs) body.append(tabs);
-      else body.append(photoCard, picCard, vCard, ourCard, note);
+      body.append(photoCard, picCard, vCard, ourCard, note);
 
       let listed = false;
       return (s) => {
         cur = s;
-        if (pads) pads.update(s);
-        if (tabs) tabs.update(s);
         const c = s.camera || {};
         const v = s.vcam || {};
         const phone = adbPhone(s);
@@ -290,9 +280,12 @@
                       : tr(v.message || '') || tr('Off: the picture stays in TwinDesk. On: it’s also {camera}, a camera other apps can pick', { camera: vName }));
 
         // This computer's own camera (not with a phone).
-        ourCard.hidden = phone && !isMesh();
-        // Receive: the picker at the top (Multi-device), whatever the sidebar selects.
+        const isTv = UI.deviceKind(s) === 'tv';
         const meshOn = isMesh();
+        picCard.hidden = isTv && !meshOn;
+        vCard.hidden = isTv && !meshOn;
+        ourCard.hidden = phone && !meshOn;
+        // Receive: the picker at the top (Multi-device), whatever the sidebar selects.
         fromRow.hidden = !meshOn;
         if (meshOn) {
           const list = sources(s);

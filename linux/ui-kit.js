@@ -33,6 +33,7 @@ const ICONS = {
   photo: 'M3 4.5h14v11H3z M3 13l4-4 3.5 3.5 2-2L17 14.5 M12.5 7.5h.1',
   doc: 'M5 2.5h6.5L15 6v11.5H5z M11.5 2.5V6H15',
   folder: 'M2.5 5h5.5l1.5 2h8v9.5h-15z',
+  pad: 'M6 6.5h8a4 4 0 0 1 3.9 3.3l.7 3.9a2 2 0 0 1-3.5 1.6L13 13H7l-2.1 2.3a2 2 0 0 1-3.5-1.6l.7-3.9A4 4 0 0 1 6 6.5z M6.3 8.7v2.6 M5 10h2.6 M12.4 10.9v.1 M14.4 9v.1', // a gamepad: Controller
   camera: 'M2.5 6h10v8h-10z M12.5 8.5l5-2.5v8l-5-2.5', // a video camera: Camera
   flick: 'M8.5 4h8v12h-8z M2.5 7h3.5 M1.5 10h4.5 M2.5 13h3.5',
   shelf: 'M3 11l2-6.5h10L17 11v5H3z M3 11h4l1 2h4l1-2h4',
@@ -393,7 +394,7 @@ const UI = {
   osClass: (os) => (os === 'mac' ? 'mac' : os === 'tv' ? 'tv' : os === 'android' || os === 'ios' ? 'phone' : os === 'linux' ? 'pc linux' : 'pc'),
   // An app's icon in a grid: its own, else (none, or it doesn't load) TwinDesk's, light or dark as the appearance.
   appIcon(src) {
-    const fallback = matchMedia('(prefers-color-scheme: dark)').matches ? 'assets/sidebar-icon@2x.png' : 'assets/sidebar-icon-light@2x.png';
+    const fallback = 'assets/sidebar-icon@2x.png';
     const img = UI.el('img', { src: src || fallback, alt: '' });
     img.onerror = () => { img.onerror = null; img.src = fallback; };
     return img;

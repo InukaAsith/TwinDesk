@@ -11,6 +11,7 @@ const os = require('os');
 const { execFile } = require('child_process');
 const { EventEmitter } = require('events');
 const P = require('../shared/protocol.js');
+const Ports = require('../shared/ports.js');
 
 const RETRY_BIND_MS = 5000;
 
@@ -89,7 +90,7 @@ class Discovery extends EventEmitter {
   constructor(self) {
     super();
     this.reclaim = !!self.rc;
-    this.self = { id: self.id, name: self.name, fp: self.fp || '', os: P.OS.WIN, port: self.port || P.PORT };
+    this.self = { id: self.id, name: self.name, fp: self.fp || '', os: P.OS.WIN, port: self.port || Ports.tcp() };
     // id -> {id, name, os, address, port, fp, lastSeen, invited, routes}. routes: address -> {address,
     // via (this PC's adapter on that network, '' through a router), local, lastSeen}. A computer on a
     // cable and on Wi-Fi is seen on both: each stays until it is quiet for DEVICE_STALE_MS, and
@@ -106,6 +107,7 @@ class Discovery extends EventEmitter {
 
   start() {
     this._bind();
+    this.standard = Ports.standard((buf, rinfo, via) => this._onMessage(buf, rinfo, via)); // another UDP port chosen: the standard one too
     // One timer for all three (one wakeup every BEACON_MS): the beacon, the stale ones gone, and
     // every PROBE_MS a probe. Beacons stay at BEACON_MS: other computers drop us after DEVICE_STALE_MS.
     let n = 0;
@@ -118,6 +120,8 @@ class Discovery extends EventEmitter {
   }
 
   stop() {
+    if (this.standard) this.standard.close();
+    this.standard = null;
     for (const t of this.timers) clearInterval(t);
     clearTimeout(this.bindTimer);
     if (this.sock) try { this.sock.close(); } catch (e) { /* closed */ }
@@ -127,7 +131,7 @@ class Discovery extends EventEmitter {
   // On the network first; Bluetooth adds the ones it alone sees (ble: true, address 'ble:…').
   list() {
     const out = [...this.found.values()]
-      .map(({ id, name, os: o, address, port, fp, invited, free, routes }) => ({ id, name, os: o, address, port, fp, invited: !!invited, free, routes: this._routes(routes) }));
+      .map(({ id, name, os: o, address, port, fp, invited, free, tv, routes }) => ({ id, name, os: o, address, port, fp, invited: !!invited, free, tv, routes: this._routes(routes) }));
     for (const x of this.extras) for (const d of x.list()) if (d.id !== this.self.id && !out.some((o) => o.id === d.id)) out.push({ ...d, invited: !!d.invited });
     return out.sort((a, b) => (b.invited - a.invited) || a.name.localeCompare(b.name));
   }
@@ -175,7 +179,7 @@ class Discovery extends EventEmitter {
     if (String(address).startsWith('ble:')) {
       for (const x of this.extras) {
         const d = x.invite && x.list().find((e) => e.address === address);
-        if (d) return x.invite(d.id);
+        if (d) return x.invite(d.id, !auto);
       }
       return;
     }
@@ -220,12 +224,12 @@ class Discovery extends EventEmitter {
       // EACCES / EADDRINUSE: another program holds the port for itself (one in WSL with mirrored
       // networking, #124). Tried again below.
       this._setStatus(false, err.code === 'EACCES' || err.code === 'EADDRINUSE'
-        ? 'Port ' + P.DISCOVERY_PORT + ' is in use by another program (another copy of TwinDesk, or one in WSL)'
+        ? 'Port ' + Ports.udp() + ' is in use by another program (another copy of TwinDesk, or one in WSL)'
         : 'Can’t listen (' + (err.code || err.message) + ')');
       this.bindTimer = setTimeout(() => this._bind(), RETRY_BIND_MS);
     });
     this.sock = sock;
-    sock.bind(P.DISCOVERY_PORT, () => {
+    sock.bind(Ports.udp(), () => {
       sock.setBroadcast(true);
       this._setStatus(true, '');
       this._beacon();
@@ -258,18 +262,20 @@ class Discovery extends EventEmitter {
     for (const target of this._targets()) this._send(msg, target);
   }
 
-  _send(msg, address, port) {
+  _send(msg, address, port, via) {
     if (!this.sock) return;
-    this.sock.send(Buffer.from(JSON.stringify(msg)), port || P.DISCOVERY_PORT, address, (err) => {
+    const sent = (err) => {
       if (!err) return;
       const key = address + ':' + err.code;
       if (this.sendErrors.has(key)) return;
       this.sendErrors.add(key);
       console.error('[discovery] send to ' + address + ' failed: ' + (err.code || err.message));
-    });
+    };
+    const b = Buffer.from(JSON.stringify(msg));
+    for (const p of port ? [port] : Ports.udpAll()) (via || this.sock).send(b, p, address, sent);
   }
 
-  _onMessage(buf, rinfo) {
+  _onMessage(buf, rinfo, via) { // via: the socket it came to, when not ours (Ports.standard)
     let m;
     try {
       m = JSON.parse(buf.toString('utf8'));
@@ -277,7 +283,7 @@ class Discovery extends EventEmitter {
       return;
     }
     if (!m || m.v !== P.PROTOCOL_VERSION || typeof m.id !== 'string' || m.id === this.self.id) return;
-    if (m.t === P.T.PROBE) return this._send(this._beaconMsg(), rinfo.address, rinfo.port);
+    if (m.t === P.T.PROBE) return this._send(this._beaconMsg(), rinfo.address, rinfo.port, via);
     if (m.t !== P.T.BEACON && m.t !== P.T.INVITE) return;
     const port = Number.isInteger(m.port) && m.port > 0 && m.port < 65536 ? m.port : P.PORT;
     // Older beacons came only from Macs.

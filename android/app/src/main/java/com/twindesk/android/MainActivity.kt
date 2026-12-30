@@ -471,7 +471,7 @@ private fun Identity(core: Core, v: Int) {
 private fun Sidebar(core: Core, v: Int, tab: Tab, wide: androidx.compose.ui.unit.Dp, go: (Tab) -> Unit) {
     @Suppress("UNUSED_EXPRESSION") v // redraw on every Core change (Compose skips unread parameters)
     Column(Modifier.width(wide).fillMaxHeight().background(pal.sidebar).verticalScroll(rememberScrollState()).padding(horizontal = 10.dp, vertical = 14.dp)) {
-        Box(Modifier.padding(bottom = 12.dp)) { Identity(core, v) }
+        Box(Modifier.padding(top = 18.dp, bottom = 12.dp)) { Identity(core, v) } // clear of the status bar, by the page’s own title
         AwayTile(core, v) // the device last connected, while away (Home.kt)
         Devices(core, v) { go(Tab.Overview) }
         val ctx = LocalContext.current
@@ -2086,7 +2086,8 @@ private fun GeneralPage(core: Core, v: Int) {
         if (core.host != null && core.pluginPages.offered.isNotEmpty()) SettingsSection("plugins", tr("Plugins"), tr("Which plugins show on this phone"), Ico.plugins, listOf(Color(0xFFA48BFF), Color(0xFF7C5CFF))) else null,
         SettingsSection("unlock", tr("Unlock"), tr("Biometric unlock"), Ico.lock, listOf(Color(0xFFFFB340), Color(0xFFFF9500))),
         SettingsSection("security", tr("Security"), tr("Banking apps"), Ico.shield, listOf(Color(0xFFFF6961), Color(0xFFFF3B30))),
-        SettingsSection("appearance", tr("Appearance"), tr("Theme, accent colour and language"), Ico.display, listOf(Color(0xFFBF5AF2), Color(0xFF5E5CE6))),
+        SettingsSection("appearance", tr("Appearance"), tr("Theme and accent colour"), Ico.display, listOf(Color(0xFFBF5AF2), Color(0xFF5E5CE6))),
+        SettingsSection("language", tr("Language"), tr("The language TwinDesk uses on this phone"), Ico.globe, listOf(Color(0xFF6FF0C0), Color(0xFF1F8BFF))),
     )
     if (tab.isEmpty() || sections.none { it.id == tab }) {
         PageHead(tr("General"), "")
@@ -2242,10 +2243,8 @@ private fun GeneralPage(core: Core, v: Int) {
     if (tab == "security") {
         BankCard(core, v) // banking apps: debugging off and TwinDesk closes (BankGuard.kt)
     }
-    if (tab == "appearance") {
-        AppearanceCard()
-        LanguageCard(core)
-    }
+    if (tab == "appearance") AppearanceCard()
+    if (tab == "language") LanguageCard(core)
     if (tab == "general") {
         MacCard(tr("This device")) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -2390,6 +2389,7 @@ internal fun ColumnScope.HeroBody(core: Core, v: Int, me: String, host: Host?, l
             else -> tr("No computer paired")
         }
         val show = { core.ctx.startActivity(Intent(core.ctx, ViewerActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+        val canUnlock = host != null && core.unlock.canUnlockHost()
         val canLock = host != null && c?.optJSONObject("can")?.optBoolean("lock") == true
         // On Bluetooth: a direct Wi-Fi link on request, or made for files and screens: Back to Bluetooth ends it (both sides).
         val onWifi = core.net.wanted("user") || core.net.linked
@@ -2400,7 +2400,8 @@ internal fun ColumnScope.HeroBody(core: Core, v: Int, me: String, host: Host?, l
             Row(if (fill) Modifier.fillMaxWidth() else Modifier, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 val m = if (fill) Modifier.weight(1f) else Modifier
                 if (host != null) HeroButton(tr("Screen"), Ico.display, true, m, show)
-                if (canLock) HeroButton(tr("Lock"), Ico.lock, false) { core.dev.ask("lock") }
+                if (canUnlock) HeroButton(tr("Unlock"), Ico.lock, false) { core.unlock.want() }
+                else if (canLock) HeroButton(tr("Lock"), Ico.lock, false) { core.dev.ask("lock") }
                 if (ph != null && ph.can("screen")) HeroButton(tr("Screen"), Ico.phone, true, m) { PeerScreen.view(ph, core.ctx) }
             }
         }

@@ -47,11 +47,14 @@ const SkinLook = (() => {
 })();
 try {
   const q = new URLSearchParams(location.search);
+  if (q.get('line')) document.documentElement.style.setProperty('--boot-line', JSON.stringify(q.get('line'))); // shared/boot.css
+  if (q.get('by')) document.documentElement.style.setProperty('--boot-by', JSON.stringify(q.get('by')).replace('\\n', '\\a '));
   const s = q.get('look');
   const skin = JSON.parse(q.get('skins') || '[]').find((x) => x.id === s);
   document.documentElement.classList.toggle('glass', !skin && s !== 'simple');
   document.documentElement.classList.toggle('solid', !skin && s !== 'simple' && q.get('backdrop') === 'solid');
   if (skin) SkinLook.set(skin, q.get('themeAccent'));
+  if ((!skin || skin.base) && /^#[0-9a-f]{6}$/i.test(q.get('accent') || '')) document.documentElement.style.setProperty('--accent', q.get('accent')); // the accent from the first frame too, not once the state is here
 } catch {
   document.documentElement.classList.add('glass');
 }
@@ -65,7 +68,7 @@ try {
   const held = new Set(); // what this paused
   const endless = (a) => { try { return a.effect.getTiming().iterations === Infinity; } catch { return false; } };
   const hold = (a) => {
-    if (!endless(a) || a.playState !== 'running') return;
+    if (!endless(a) || a.playState !== 'running' || (a.effect.target && a.effect.target.closest && a.effect.target.closest('#boot'))) return; // the loading picture (shared/boot.css) is gone in a moment
     a.pause();
     held.add(a);
     if (held.size > 500) for (const x of held) if (!(x.effect && x.effect.target && x.effect.target.isConnected)) held.delete(x);

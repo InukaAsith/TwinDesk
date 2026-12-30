@@ -9,7 +9,9 @@
     <!-- No ACCESS_LOCAL_NETWORK while targetSdk is 36 (see the phone app's manifest, #403) -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" /> <!-- the picture opens when the computer starts sharing -->
     <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="28" /> <!-- received files on Android 8 and 9 -->
 
@@ -44,7 +46,14 @@
         <activity android:name=".ViewerActivity" android:exported="false" android:theme="@style/Tv.Viewer"
             android:screenOrientation="landscape" android:configChanges="keyboard|keyboardHidden|navigation|screenSize|screenLayout|orientation" />
 
+        <activity android:name=".CameraActivity" android:exported="false" android:theme="@style/Tv.Viewer"
+            android:screenOrientation="landscape" android:configChanges="keyboard|keyboardHidden|navigation|screenSize|screenLayout|orientation" />
+
+        <activity android:name=".MirrorConsentActivity" android:exported="false" android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+
         <service android:name=".TvService" android:exported="false" android:foregroundServiceType="connectedDevice" />
+
+        <service android:name=".MirrorService" android:exported="false" android:foregroundServiceType="mediaProjection" />
 
         <!-- General › Connect after TV restart switches it on (Store.kt) -->
         <receiver android:name=".BootReceiver" android:enabled="false" android:exported="false">

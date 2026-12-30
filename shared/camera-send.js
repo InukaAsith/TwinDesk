@@ -11,7 +11,7 @@ let me = null; // {pc, stream, pending}
 
 const status = (s, error = '') => api.send({ t: 'status', status: s, error });
 
-async function start(deviceId) {
+async function start(deviceId, ice) { // ice: everything through one port (oneport.js), or nothing
   stop();
   const cur = (me = { pc: null, stream: null, pending: [] });
   const alive = () => me === cur;
@@ -31,8 +31,18 @@ async function start(deviceId) {
     const track = stream.getVideoTracks()[0];
     track.contentHint = 'motion';
     track.onended = () => { if (alive()) { status('failed', 'the camera went away'); stop(); } };
-    const pc = (cur.pc = new RTCPeerConnection({ iceServers: [] }));
+    const pc = (cur.pc = new RTCPeerConnection(ice || { iceServers: [] }));
     const tr = pc.addTransceiver(track, { direction: 'sendonly', streams: [stream] });
+    if (typeof tr.setCodecPreferences === 'function' && RTCRtpSender.getCapabilities) {
+      const caps = RTCRtpSender.getCapabilities('video');
+      if (caps && Array.isArray(caps.codecs)) {
+        const h264 = caps.codecs.filter((c) => c.mimeType.toLowerCase() === 'video/h264');
+        const rest = caps.codecs.filter((c) => c.mimeType.toLowerCase() !== 'video/h264');
+        if (h264.length) {
+          try { tr.setCodecPreferences([...h264, ...rest]); } catch (_) {}
+        }
+      }
+    }
     pc.onicecandidate = (e) => e.candidate && alive() && api.send({ t: 'ice', candidate: e.candidate.toJSON() });
     pc.onconnectionstatechange = () => {
       if (!alive()) return;
@@ -100,7 +110,7 @@ async function devices() {
 
 api.on((m) => {
   if (!m) return;
-  if (m.t === 'start') start(m.deviceId || '');
+  if (m.t === 'start') start(m.deviceId || '', m.ice);
   else if (m.t === 'answer') answer(m.sdp);
   else if (m.t === 'ice') ice(m.candidate);
   else if (m.t === 'stop') stop();

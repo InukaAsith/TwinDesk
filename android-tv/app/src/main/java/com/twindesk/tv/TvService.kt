@@ -41,8 +41,11 @@ class TvService : Service() {
             .setOngoing(true)
             .build()
         if (Build.VERSION.SDK_INT >= 29) startForeground(1, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE) else startForeground(1, n)
-        val startingAfterBoot = intent?.action == AFTER_BOOT && tv.connectAfterBoot()
-        if (!startingAfterBoot && !tv.link.connected && tv.link.state != "connecting" && !tv.reconnecting) stopSelf()
-        return START_NOT_STICKY
+        val restarting = (intent == null && tv.reconnectLastHost()) || (intent?.action == AFTER_BOOT && tv.connectAfterBoot())
+        if (!restarting && !tv.link.connected && !tv.phones.connected && tv.link.state != "connecting" && !tv.reconnecting) {
+            stopSelf()
+            return START_NOT_STICKY
+        }
+        return START_STICKY
     }
 }

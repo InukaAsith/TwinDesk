@@ -125,7 +125,7 @@ final class Core: ObservableObject, LinkEvents {
         discovery.wantSweep = { [unowned self] in !self.link.connected }
         discovery.onChange = { [unowned self] in self.refresh(); DispatchQueue.main.async { self.offBle(); self.ble.start() } }
         discovery.onInvite = { [unowned self] f in self.onInvite(f) }
-        discovery.free = { [unowned self] in !self.link.connected && self.link.state != "connecting" && self.link.pair == nil && !self.peer.connected }
+        discovery.free = { [unowned self] in !self.link.connected && self.link.state != "connecting" && self.link.pair == nil && !self.peer.connected && !self.store.left }
         features = [sync, clip, notifs, signer, files, fclip, flickIn, drive, info, capture, taskAlerts, mirror, pcApps, screen, sound, remote, media, dev, smb, hub, camera, usb, ble, ancs, shareIn, mic, deck, pluginPages, mesh, drop, unlock]
         link.bleRx = { [unowned self] in self.ble.lastDown }
     }
@@ -167,24 +167,41 @@ final class Core: ObservableObject, LinkEvents {
         changeLock.unlock()
         if due { return }
         DispatchQueue.main.async {
-            self.changeLock.lock(); self.changeDue = false; self.changeLock.unlock()
-            self.tick &+= 1
             self.quietCheck()
+            let wait = self.calmUntil - ProcessInfo.processInfo.systemUptime
+            if wait > 0 { DispatchQueue.main.asyncAfter(deadline: .now() + wait) { self.redraw() } } else { self.redraw() }
         }
+    }
+    private func redraw() {
+        changeLock.lock(); changeDue = false; changeLock.unlock()
+        tick &+= 1
     }
     private let changeLock = NSLock()
     private var changeDue = false
+    // One Home fades into the other just after a session begins or ends (HomeView.swift). What the computer says in
+    // that moment (a dozen messages, each a redraw of the whole page) is drawn once, when the fade is over.
+    private var calmUntil: TimeInterval = 0
+    private static let calm: TimeInterval = 0.4
+    // linkWelcome has begun: only then is the screen told "connected". Told before, the page was first drawn without what
+    // the features know, and its cards jumped into it one by one.
+    private var welcomed = false
 
     private func refresh() {
         let l = link
         let apply = {
             // Only what is another now: each of these redraws every view.
-            if self.state != l.state { self.state = l.state }
+            let state = l.state
+            if state == "connected", !self.welcomed { return } // linkWelcome is next
+            if self.state != state {
+                if state == "connected" || self.state == "connected" { self.calmUntil = ProcessInfo.processInfo.systemUptime + Self.calm }
+                self.state = state
+            }
             if self.message != l.message { self.message = l.message }
             if self.pair != nil || l.pair != nil { self.pair = l.pair }
             if self.host != l.host { self.host = l.host }
             if self.rttMs != l.rttMs { self.rttMs = l.rttMs }
-            self.nearby = self.discovery.list()
+            let nearby = self.discovery.list()
+            if !self.nearby.elementsEqual(nearby, by: { $0.same($1) }) { self.nearby = nearby }
             let hosts = self.store.hosts().sorted { $0.lastSeen > $1.lastSeen }
             if self.hosts != hosts { self.hosts = hosts }
             self.discovery.setSlow(!self.inFront)
@@ -201,6 +218,7 @@ final class Core: ObservableObject, LinkEvents {
     // One session at a time: a phone's (Peer) ends when this one is welcomed (linkWelcome), and
     // nothing brings a computer back by itself while a phone holds it (resume, invites, the cable).
     func connect(_ h: Computer) {
+        store.left = false
         if usb.computerId == h.id { return connectWired(h, user: true) } // on the cable to it: through the cable
         resumeUntil = .distantPast
         var h = h
@@ -249,7 +267,7 @@ final class Core: ObservableObject, LinkEvents {
     func bleLinked(_ id: String) {
         bleUp()
         guard !link.connected, link.state != "connecting", discovery.get(id) == nil || offScreenBle else { return }
-        bleInvite(id)
+        bleInvite(id, asked: false)
     }
 
     // A Bluetooth link came up (ours or BleServe's) after TwinDesk left the screen with the session still on
@@ -268,7 +286,7 @@ final class Core: ObservableObject, LinkEvents {
     // A computer that can't advertise opened a pipe to us (BleServe: its invite, as bleInvite for one
     // that can): the session through it, with the same guards. False: not taken, the pipe closes.
     func bleServed(_ id: String, _ port: UInt16) -> Bool {
-        guard let h = store.host(id), link.pair == nil, !peer.connected,
+        guard let h = store.host(id), link.pair == nil, !peer.connected, !store.left,
               store.lastHostId == id || store.lastHostId == nil && store.flag("autoConnect", true) else { return false }
         if link.host?.id == id && (link.state == "connected" || link.state == "connecting") { return false }
         if link.connected { return false }
@@ -281,8 +299,10 @@ final class Core: ObservableObject, LinkEvents {
         return true
     }
 
-    func bleInvite(_ id: String) {
-        guard let h = store.host(id), link.pair == nil, store.lastHostId == id || store.lastHostId == nil && store.flag("autoConnect", true) else { return }
+    // asked: someone pressed Connect there. A computer without a session calls every 20 s or so by itself (its inviteIos), which
+    // isn't answered after Disconnect here; an older one doesn't say which it is, and counts as calling by itself.
+    func bleInvite(_ id: String, asked: Bool) {
+        guard let h = store.host(id), link.pair == nil, asked || !store.left, store.lastHostId == id || store.lastHostId == nil && (asked || store.flag("autoConnect", true)) else { return }
         if link.host?.id == id && (link.state == "connected" || link.state == "connecting") { return }
         if link.connected || peer.connected { return }
         connect(h)
@@ -386,7 +406,9 @@ final class Core: ObservableObject, LinkEvents {
         link.connect(w, force: true)
     }
 
-    func disconnect() {
+    // stay: pressed here, so it lasts; not when a phone takes the session or a computer is forgotten.
+    func disconnect(stay: Bool = true) {
+        store.left = stay
         resumeUntil = .distantPast
         store.lastHostId = nil // not back on our own until Connect again
         link.disconnect()
@@ -492,7 +514,7 @@ final class Core: ObservableObject, LinkEvents {
     func cancelPairing() { link.cancelPairing() }
 
     func forget(_ id: String) {
-        if link.host?.id == id { disconnect() }
+        if link.host?.id == id { disconnect(stay: false) }
         pluginPages.forget(id)
         store.forgetHost(id)
         if store.lastHostId == id { store.lastHostId = nil }
@@ -531,8 +553,11 @@ final class Core: ObservableObject, LinkEvents {
     func linkWelcome(_ host: Computer, _ m: JSON) {
         NSLog("TwinDesk: session with %@", host.name)
         DispatchQueue.main.async {
+            self.welcomed = true
+            self.refresh()
             self.resumeUntil = .distantPast
-            self.invite = nil
+            self.store.left = false
+            if self.invite != nil { self.invite = nil }
             if self.peer.connected { NSLog("TwinDesk: ending the phone session for %@", host.name); self.peer.disconnect() }
             for f in self.features { f.onWelcome(host, m) }
             self.refresh()
@@ -551,6 +576,7 @@ final class Core: ObservableObject, LinkEvents {
 
     func linkClosed(_ host: Computer, _ code: String?) {
         DispatchQueue.main.async {
+            self.welcomed = false
             for f in self.features { f.onClosed() }
             self.changed()
             // The session on the cable (not Bluetooth's pipe, also on 127.0.0.1) failed: maybe unplugged.

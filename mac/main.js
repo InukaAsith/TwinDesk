@@ -34,12 +34,9 @@
 // }
 'use strict';
 
-// Launch: the compiled code of every module after this one is kept on disk (Node's compile cache),
-// so the next start skips parsing them. Nothing changes if the cache can't be written.
-try {
-  const m = require('module');
-  if (typeof m.enableCompileCache === 'function') m.enableCompileCache();
-} catch {}
+// Launch: a package's modules come from one file, their compiled code kept on disk (shared/apppack.js).
+// Nothing changes where neither can be: they're read and compiled one by one.
+try { require('../shared/apppack.js').start(require('path').join(__dirname, '..')); } catch {}
 
 let qrPair = null; // Connection's phone pairing QR code: {nonce, until}
 let adbQr = null; // wireless debugging's pairing QR code while shown (shared/adbqr.js)
@@ -79,6 +76,7 @@ require('../shared/plugin-stream.js').register(); // what plugins stream to thei
 // Multi-device switched on (multi.js, docs/multi-device.md): mesh/main.js runs instead of everything below.
 if (require('./multi').on()) return void require('./mesh/main.js');
 if (!app.requestSingleInstanceLock()) {
+  require('../shared/applog.js').handover(); // the "started" line above was this start's
   app.quit();
   process.exit(0);
 }
@@ -285,6 +283,7 @@ function pushState() {
     state.ui = settings.ui;
     state.look = Look.view(settings.ui, systemPreferences); // General › Appearance
     state.app = settings.app;
+    state.ports = require('../shared/ports.js').now(); // the ones this run uses (General › Advanced)
     if (kvm) state.input = kvm.view;
     // General › Advanced › Engines in use (shared/engines.js), while connected.
     state.engines = peer ? Engines.snapshot({
@@ -300,7 +299,7 @@ function pushState() {
     if (svc) state.files = { ...settings.files, ...svc.drop.view, ...svc.fileSend.view, transfers: svc.fileQueue.view, clip: svc.fileClip.view };
     if (svc) state.drive = svc.drive ? svc.drive.view() : { on: false, folder: settings.drive.folder || path.join(require('os').homedir(), 'TwinDesk Drive'), custom: !!settings.drive.folder };
     state.folders = folders ? folders.view() : null; // File Sharing › Shared folders, and the Share folder sheet
-    state.pads = padShare ? padShare.view() : null; // Camera & Controller › Controller (shared/pad-share.js)
+    state.pads = padShare ? padShare.view() : null; // the Controller page (shared/pad-share.js)
     state.drop = drop ? drop.state() : null; // Drop (shared/drop-host.js): the page asks for the room when rev changes
     state.unlocker = unlocker ? unlocker.state() : null; // Unlock other computers (shared/unlock-client.js), on Overview
     state.macUnlock = macUnlock ? macUnlock.state() : null; // unlock.js
@@ -558,7 +557,17 @@ function changeLanguage() {
 
 // General › Appearance changed: the theme; the window's vibrancy only for Simple (Glass paints its
 // gradient over the whole window, the sidebar a frosted pane on it, so a blur under it would show nothing).
+// The Dock's icon: General › Appearance › Logo; else the bundle's (a dev run shows Electron's otherwise).
+let dockLogo = '';
+function applyLogo() {
+  const file = Look.logoFile(path.join(__dirname, 'assets'), settings.ui.logo) || (app.isPackaged && !dockLogo ? '' : path.join(__dirname, 'assets', 'logo-glass.png'));
+  if (file === dockLogo || !app.dock) return;
+  dockLogo = file;
+  try { app.dock.setIcon(file); } catch (e) { console.warn('[logo]', e.message); }
+}
+
 function applyLook() {
+  applyLogo();
   Look.applyTheme(nativeTheme, settings.ui.theme);
   if (win && !win.isDestroyed()) win.setVibrancy(Look.style(settings.ui.style) === 'simple' ? 'sidebar' : null);
 }
@@ -585,8 +594,12 @@ function createWindow() {
   win.webContents.on('console-message', (e) => {
     if (e.level === 'warning' || e.level === 'error') console.log(`[window] ${e.level}: ${e.message}`);
   });
-  win.loadFile(path.join(__dirname, 'control.html'), { query: { language: i18n.locale, look: Look.style(settings.ui.style), backdrop: Look.backdrop(settings.ui.backdrop), off: Mods.offQuery({ off: modulesAtStart }), ...(plugins && plugins.query()) } });
-  win.once('ready-to-show', showWindow);
+  win.loadFile(path.join(__dirname, 'control.html'), { query: { language: i18n.locale, line: i18n.t('All your computers and phones as one workspace'), by: `${i18n.t('by inukaasith')}\nv${app.getVersion()}`, look: Look.style(settings.ui.style), backdrop: Look.backdrop(settings.ui.backdrop), accent: Look.view(settings.ui, systemPreferences).color, off: Mods.offQuery({ off: modulesAtStart }), ...(plugins && plugins.query()) } });
+  // As soon as its page is there, before the page's scripts have run: the first thing it paints is TwinDesk's icon (shared/boot.css).
+  let shown = false;
+  const first = () => { if (!shown) { shown = true; showWindow(); } };
+  win.webContents.once('did-navigate', first);
+  win.once('ready-to-show', first);
   // In the Dock and ⌘-Tab only while the window is open; menu bar only otherwise.
   const w = win;
   w.on('show', dockIcon);
@@ -749,14 +762,13 @@ const afterLane = () => Promise.race([laneGate, new Promise((r) => setTimeout(r,
 
 app.whenReady().then(() => {
   if (app.dock) app.dock.hide();
-  // Dev runs show Electron's icon otherwise; the built app has it in its bundle.
-  if (app.dock && !app.isPackaged) app.dock.setIcon(path.join(__dirname, '..', 'shared', 'icon', 'teindesk-dark-mac.png'));
   store.init(app.getPath('userData'));
   settings = store.loadSettings();
   // Dock app bundles nothing keeps any more (#389): a while after start, off the start path.
   setTimeout(() => { try { require('./dockstub').sweep().catch(() => {}); } catch {} }, 20000);
   modulesAtStart = Mods.normalize(settings.modules).off; // fixed for this run: the window's scripts are
-  require('../shared/inputlane.js').setLaneProtocol(settings.app.inputProtocol); // General › Advanced, before any lane binds
+  require('../shared/ports.js').use(settings.app); // General › Advanced: the TCP and UDP ports, before anything listens
+  require('../shared/inputlane.js').setLaneProtocol(require('../shared/ports.js').one() ? 'tcp' : settings.app.inputProtocol); // General › Advanced, before any lane binds
   if (settings.app.hideFromShares === true) require('../shared/hideshare.js').apply(require('electron'), true); // General › Privacy, before the first window
   // Quiet links (#143): an idle session stops pinging every second; General › Advanced › Keep pinging.
   require('../shared/quiet.js').use(() => !!(settings && settings.app && settings.app.keepPinging === true));
@@ -770,7 +782,7 @@ app.whenReady().then(() => {
   server.on('listening', () => console.log(`[server] listening on 0.0.0.0:${server.port}`));
   applyRelay();
   server.on('listenError', (err) => {
-    state.serverError = `Cannot listen on port ${P.PORT}: ${err.code || err.message}`;
+    state.serverError = `Cannot listen on port ${server.port}: ${err.code || err.message}`;
     console.error(`[server] ${state.serverError}`);
     pushState();
   });
@@ -821,10 +833,11 @@ app.whenReady().then(() => {
   pairing.on('request', showWindow);
   peer = new Peer(server, link);
   peer.setPlain(settings.files.plain === true); // Files › Encrypt file transfers
-  // The files engine (shared/fx2.js) stays up while another TwinDesk computer is on the network: a
-  // session with it then starts without waiting for it. Alone, it isn't running at all.
-  const fx2Nearby = () => { if (peer.fx2) peer.fx2.need('nearby', discovery.found.size > 0); };
-  discovery.on('change', fx2Nearby);
+  // The files engine (shared/fx2.js) stays up while a paired computer is on the network: a session with it
+  // then starts without waiting for it. Otherwise it isn't running (19 MB): a connection coming or going starts it.
+  const fx2Known = (d) => link.hosts.some((h) => h.id === d.id) || pairing.list().some((p) => p.id === d.id);
+  const fx2Nearby = () => { if (peer.fx2) peer.fx2.need('nearby', [...discovery.found.values()].some(fx2Known)); };
+  for (const from of [discovery, pairing, link]) from.on('change', fx2Nearby); // paired or forgotten meanwhile
   fx2Nearby();
   peer.on('client', (ctx) => {
     console.log(`[peer] session with ${ctx.name} (${ctx.os}, ${ctx.role === 'host' ? 'we are its guest' : 'it is our guest'})`);
@@ -936,7 +949,7 @@ app.whenReady().then(() => {
   // Plugins (shared/plugins-app.js, docs/plugins.md): the Plugins window, and the store's plugins that are on.
   plugins = require('../shared/plugins-app.js').start({ system: 'mac', modules: () => Mods.view(settings.modules, modulesAtStart), language: () => i18n.locale, id: () => id.macId, name: () => id.macName, updates: () => settings.updates.auto !== false, link: { on: (ev, fn) => (ev === 'welcome' ? peer.on('client', fn) : ev === 'closed' ? peer.on('closed', fn) : peer.on('t:' + ev, fn)), send: (m) => peer.sendToClient(m), get current() { return peer.current; } },
     deps: () => ({ flick, settings, t, goTab, state: () => state, discovery, actions, notifs: svc.notifs, devctl: svc.devctl, kvm: svc.kvm, helper: svc.helper, phone: svc.phone, views: svc.phoneViews, drop: svc.drop, files: svc.fileSend, api: svc.localApi && svc.localApi.actions, hub: loadHub, shelf: showFileShelf }) }, () => win);
-  // Controller sharing (Camera & Controller › Controller, shared/pad-share.js): a controller here plays on the other
+  // Controller sharing (the Controller page, shared/pad-share.js): a controller here plays on the other
   // computer. A Mac has no virtual controller driver: it only sends.
   {
     const link = { on: (ev, fn) => (ev === 'welcome' ? peer.on('client', fn) : peer.on('t:' + ev, fn)), send: (m) => peer.sendToClient(m), get current() { return peer.current; } };
@@ -1039,7 +1052,7 @@ app.whenReady().then(() => {
     const { IosNet } = require('../shared/iosnet.js');
     svc.iosNet = new IosNet({
       getId: () => id.macId, getName: () => id.macName,
-      allowed: (port) => port === P.PORT || port === svc.wired.turnPort || (!!server.fx2Port && port === server.fx2Port()),
+      allowed: (port) => port === server.port || port === svc.wired.turnPort || (!!server.fx2Port && port === server.fx2Port()),
     });
     svc.iosNet.on('change', () => { if (svc.iosNet.view.devices.some((d) => d.app)) svc.wired.relay(); pushState(); });
   }
@@ -1183,14 +1196,21 @@ app.whenReady().then(() => {
   svc.loadCamera = () => {
     if (svc.camShare || settings.camera.on === false) return svc.camShare || null;
     const { CamShare } = require('../shared/camshare.js');
-    // A computer, or an iPhone (its app shares its camera the same way); an Android phone's goes through adb.
-    const computer = () => !!peer.current && peer.current.os !== P.OS.ANDROID;
+    // A computer, an iPhone (its app shares its camera the same way), or an Android TV (receives ours); an Android phone's goes through adb.
+    const isTv = () => !!(peer.current && peer.current.os === P.OS.ANDROID && svc.phone && svc.phone.info && Array.isArray(svc.phone.info.caps) && svc.phone.info.caps.includes('tv'));
+    const computer = () => !!peer.current && (peer.current.os !== P.OS.ANDROID || isTv());
     svc.loadVcam();
     svc.camShare = new CamShare({
       getLanguage: () => i18n.locale,
       link: {
-        on: (t, fn) => (t === 'welcome' ? peer.on('client', (ctx) => ctx.os !== P.OS.ANDROID && fn()) : peer.on(`t:${t}`, (m) => fn(m))),
+        on: (t, fn) => {
+          if (t === 'welcome') {
+            peer.on('client', (ctx) => ctx.os !== P.OS.ANDROID && fn());
+            peer.on(`t:${P.T.PHONE_INFO}`, (m, ctx) => ctx && ctx.os === P.OS.ANDROID && m && Array.isArray(m.caps) && m.caps.includes('tv') && fn());
+          } else peer.on(`t:${t}`, (m) => fn(m));
+        },
         send: (m) => peer.sendToClient(m),
+        get current() { return peer.current; },
         connected: computer,
         ble: () => !!(peer.current && peer.current.transport === 'ble'),
         closed: (fn) => peer.on('closed', fn),
@@ -1382,6 +1402,7 @@ app.whenReady().then(() => {
   });
   updates.start();
   Look.applyTheme(nativeTheme, settings.ui.theme);
+  applyLogo();
   nativeTheme.on('updated', () => pushState());
   // The system accent colour changed (General › Appearance › System follows it).
   try { systemPreferences.subscribeNotification('AppleColorPreferencesChangedNotification', () => pushState()); } catch {}
@@ -1607,7 +1628,7 @@ function setupNet() {
       for (const d of svc.bleLook.list()) if (d.os !== P.OS.MAC && !out.some((x) => x.id === d.id)) out.push(d); // a Mac can't come through Bluetooth to a Mac
       return out;
     },
-    invite: (devId) => svc.ble.invite(devId) || svc.bleLook.invite(devId),
+    invite: (devId, user) => svc.ble.invite(devId, user) || svc.bleLook.invite(devId),
   };
   const wifi = (cmd, args, ms) => svc.helper.request(cmd, args, ms);
   svc.net = new NetLink({

@@ -91,7 +91,7 @@ class Peer {
     server.on('listening', () => { this.host = { on: true, error: '' }; this._changed(); });
     server.on('listenError', (err) => {
       console.error('[server]', err.code || err.message);
-      this.host = { on: false, error: err.code === 'EADDRINUSE' ? 'Port ' + P.PORT + ' is in use (another copy of TwinDesk?)' : err.code || err.message };
+      this.host = { on: false, error: err.code === 'EADDRINUSE' ? 'Port ' + require('../shared/ports.js').tcp() + ' is in use (another copy of TwinDesk?)' : err.code || err.message };
       this._changed();
     });
     server.on('client', (ctx) => {
@@ -188,7 +188,7 @@ class Peer {
     }
     if (!this.link.authed) return null;
     const p = this.link.snapshot().paired;
-    return p && { deviceId: p.macId, name: p.macName || '', os: p.os, role: 'host', transport: this.link.transport === 'ble' ? 'ble' : 'ip', address: p.address };
+    return p && { deviceId: p.macId, name: p.macName || '', os: p.os, role: 'host', transport: this.link.transport === 'ble' ? 'ble' : 'ip', address: p.address, oneIce: this.link.oneIce };
   }
 
   // The authenticated physical connection carrying this viewer's screen session.

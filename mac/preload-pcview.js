@@ -14,4 +14,5 @@ contextBridge.exposeInMainWorld('pcview', {
 
 contextBridge.exposeInMainWorld('playerLanguage', {
   onChange: (fn) => ipcRenderer.on('ui-language', (_e, language) => fn(language)),
+  close: () => ipcRenderer.send('viewer-close'), // shared/viewer-close.js
 });

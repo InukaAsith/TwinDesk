@@ -22,11 +22,11 @@
   const icon = (name, size = 18) => { const s = el('span', { class: 'hm-ic' }); s.innerHTML = window.TwinFeatures ? TwinFeatures.ICON(name, size) : ''; return s; };
   // The same in colour, as the pages' own icons are (shared/ui-icons.js), on a card's tile. One without a picture stays a line.
   const BLUE = '#64d2ff,#0a84ff';
-  const LOOK = { android: ['phone', BLUE], iphone: ['phone', BLUE], laptop: ['display', BLUE], monitor: ['multi', '#5e5ce6,#3634a3'], tv: ['remote', '#bf5af2,#8944ab'],
+  const LOOK = { android: ['android', '#8df07a,#1fae5b'], iphone: ['iphone', BLUE], phone: ['phone', BLUE], laptop: ['display', BLUE], monitor: ['multi', '#5e5ce6,#3634a3'], tv: ['tv', '#bf5af2,#8944ab'],
     globe: ['globe', '#6ff0c0,#1f8bff'], link: ['link', BLUE], send: ['files', BLUE], folder: ['folder', BLUE], clipboard: ['clipboard', '#64d2ff,#30b0c7'],
     activity: ['activity', '#bf5af2,#5e5ce6'], screen: ['receive', '#5ac8fa,#007aff'], qr: ['qr', '#7fb2ff,#6a4dff'], play: ['explore', '#ff6482,#ff2d55'], check: ['general', '#aeaeb2,#636366'] };
   const paintTile = (box, name, size) => {
-    box.replaceChildren(icon(name, size));
+    box.replaceChildren(icon(name === 'phone' ? 'android' : name, size)); // phone: which kind isn't known
     const look = LOOK[name];
     if (look && UI.glassIcon) UI.glassIcon(box, `linear-gradient(${look[1]})`, look[0]);
     return box;
@@ -36,7 +36,8 @@
   const me = (s) => (s && (s.macName || s.pcName || s.name)) || tr('This computer');
 
   // Each device's own page is Home while it's connected: one Home in the sidebar, at the top.
-  const COLOR = { web: '#30d5c8,#0a9396', multi: '#bf5af2,#8944ab', about: '#8e8e93,#48484a' };
+  const COLOR = { web: '#30d5c8,#0a9396', multi: '#5e5ce6,#3634a3', about: '#64d2ff,#0a84ff', cursor: '#c79bff,#7a4dff', camera: '#6be585,#28a745',
+    apps: '#5ac8fa,#007aff', files: '#5ac8fa,#007aff' };
   const HOME = 'linear-gradient(#aeaeb2, #636366)'; // Home: grey, a device's own Home too
   for (const d of UI.tabs) {
     if (homeOn && UI.baseOf(d) === 'overview') { d.title = 'Home'; d.heading = 'Home'; d.color = HOME; }
@@ -106,7 +107,7 @@
       const box = t && t.closest('.card-wrap');
       if (!box) return;
       if (UI.reveal) UI.reveal(box);
-      box.scrollIntoView({ block: 'start', behavior: 'smooth' });
+      box.scrollIntoView({ block: 'start' });
       box.classList.add('search-hit');
       setTimeout(() => box.classList.remove('search-hit'), 1600);
     }, 80);
@@ -121,7 +122,7 @@
       for (const b of document.querySelectorAll('#sidebar .phone-tile')) {
         if (b.classList.contains('tour-demo') || b.classList.contains('web-tile') || !b.querySelector('.phone-name')) continue;
         const computer = b.classList.contains('pc-tile') || b.classList.contains('computer');
-        out.push({ name: b.querySelector('.phone-name').textContent, sub: (b.querySelector('.phone-sub') || {}).textContent || '', ic: computer ? 'laptop' : 'android', label: 'Connect', go: () => b.click() });
+        out.push({ name: b.querySelector('.phone-name').textContent, sub: (b.querySelector('.phone-sub') || {}).textContent || '', ic: computer ? 'laptop' : 'phone', label: 'Connect', go: () => b.click() });
       }
     }
     if (which !== 'paired') {
@@ -262,7 +263,10 @@
           until = v.until || Date.now() + 120000;
         }, () => { busy = false; until = Date.now() + 15000; });
       };
-      const c = card(tr('Pair a phone'), tr('Scan with the TwinDesk app or the iPhone camera'), [el('div', { class: 'hm-pair' }, [qr])]);
+      // The words on the left (a click goes to Connection, where phones are paired), the code on the right.
+      const go = el('button', { class: 'hm-pair-go' }, [el('span', { class: 'hm-head' }, [el('h3', { text: tr('Pair a phone') }), el('p', { text: tr('Scan with the TwinDesk app or the iPhone camera') })]), icon('next', 16)]);
+      go.onclick = () => UI.go('connection');
+      const c = el('section', { class: 'card hm-card hm-pair' }, [go, qr]);
       c.dataset.room = '1';
       return { el: c, paint };
     } },
@@ -330,10 +334,10 @@
   // Explore turned off (General › Modules): no card for it either.
   if (window.TdModules && TdModules.pageOff(TdModules.off || [], 'explore')) delete OWN.explore;
 
-  const SIZE = { away: [12, 5], me: [12, 3], nearby: [6, 6], pair: [6, 6], explore: [7, 6], share: [5, 6], start: [12, 4], paired: [12, 5], found: [6, 6], webdevs: [6, 6] };
-  const FRESH = { explore: [12, 6], share: [12, 5] }; // nothing paired yet: Explore and Share each across the row
+  const SIZE = { away: [12, 5], me: [12, 3], nearby: [6, 5], pair: [6, 5], explore: [7, 5], share: [5, 5], start: [12, 4], paired: [12, 5], found: [6, 6], webdevs: [6, 6] };
+  const FRESH = { explore: [12, 4], share: [12, 5] }; // nothing paired yet: Explore and Share each across the row
   const SHOWN = ['away', 'me', 'nearby', 'paired', 'pair', 'explore', 'share', 'start'];
-  if (!OWN.explore) SIZE.share = [12, 6]; // the row Explore shared, to itself
+  if (!OWN.explore) SIZE.share = [12, 5]; // the row Explore shared, to itself
 
   UI.tab({
     id: 'home',

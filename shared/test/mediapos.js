@@ -5,7 +5,7 @@ const { test } = require('node:test');
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
-const { atTime } = require('../mediapos.js');
+const { atTime, isVideo } = require('../mediapos.js');
 
 // Run the actual module with only its OS position probe replaced; no browser or D-Bus session.
 function probe(platform, value) {
@@ -26,6 +26,8 @@ test('video handoff never keeps an old URL timestamp, near the beginning too', (
   const cases = [
     ['https://www.youtube.com/watch?v=video&t=120s', 't', 'search'],
     ['https://vimeo.com/123#t=120s', 't', 'hash'],
+    ['https://music.youtube.com/watch?v=video&t=120s', 't', 'search'],
+    ['https://player.vimeo.com/video/123#t=120s', 't', 'hash'],
     ['https://www.twitch.tv/videos/123?t=0h2m0s', 't', 'search'],
     ['https://www.dailymotion.com/video/video?start=120', 'start', 'search'],
     ['https://example.test/movie.mp4#t=120', 't', 'hash'],
@@ -62,4 +64,6 @@ test('unknown positions and non-video links keep their original URL', () => {
   assert.equal(atTime(url, undefined), url);
   assert.equal(atTime('https://example.test/document#part', 0), 'https://example.test/document#part');
   assert.equal(atTime('not a URL', 30), 'not a URL');
+  assert.equal(isVideo('https://music.youtube.com/watch?v=video'), true);
+  assert.equal(isVideo('https://player.vimeo.com/video/123'), true);
 });

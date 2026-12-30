@@ -11,6 +11,7 @@ const path = require('path');
 const { app, BrowserWindow, ipcMain, screen } = require('electron');
 const { EventEmitter } = require('events');
 const P = require('../shared/protocol.js');
+require('../shared/viewer-close.js'); // Close in the middle of its window while there is no picture
 const I18n = require('../shared/i18n.js');
 const { attachKeys } = require('./viewer-keys');
 const { DockStub, addToDock } = require('./dockstub');
@@ -364,7 +365,7 @@ class PcApps extends EventEmitter {
     const w = this.wins.get(Number(m.wid));
     if (!w || w.win.isDestroyed()) return; // not listed (yet): the PC lists before it offers
     w.session = m.session;
-    this._toWin(w, { t: 'offer', session: m.session, sdp: m.sdp, audio: false, volume: 0, input: true });
+    this._toWin(w, { t: 'offer', session: m.session, sdp: m.sdp, ice: m.ice, audio: false, volume: 0, input: true });
   }
 
   _toWin(w, m) {

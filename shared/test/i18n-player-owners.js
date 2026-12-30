@@ -40,6 +40,7 @@ function fixture(file, language, system = 'en-US') {
       if (name === 'electron') return electron;
       if (name === './viewer-keys') return { attachKeys: () => ({ release() {} }) };
       if (name === './dockstub') return {};
+      if (name.endsWith('/viewer-close.js') || name.endsWith('/viewer-close')) return {}; // needs Electron itself
       if (name === './scrcpy') return {};
       if (name === './android-keys') return { KeyState: class {}, ANDROID: {} };
       return localRequire(name);

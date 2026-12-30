@@ -84,6 +84,16 @@
 .mini i:nth-child(5) { top: 54%; }
 .mini i:nth-child(6) { right: 13%; top: 64%; width: 15%; height: 11%; border-radius: 9px; background: var(--m3); }
 .mini.glassy { background: linear-gradient(90deg, rgba(127, 127, 127, .16) 30%, transparent 30%), radial-gradient(circle at 85% 10%, color-mix(in srgb, var(--m3) 55%, transparent), transparent 60%), radial-gradient(circle at 20% 100%, color-mix(in srgb, var(--m3) 35%, transparent), transparent 60%), var(--m0); }
+/* No room beside the text (a narrow window, a longer language): under it, on as many lines as it takes. */
+.row:has(> .controls :is(.swatches, input[type="text"], input[type="password"])) { flex-wrap: wrap; row-gap: 10px; }
+.row:has(> .controls :is(.swatches, input[type="text"], input[type="password"])) > .text { flex: 1 1 180px; }
+.row:has(> .controls :is(.swatches, input[type="text"], input[type="password"])) > .controls { flex: 0 1 auto; flex-wrap: wrap; min-width: 0; max-width: 100%; }
+.row > .controls > :is(input[type="text"], input[type="password"]) { flex: 1 1 190px; min-width: 140px; }
+.row .hint { overflow-wrap: break-word; } /* a long path */
+/* A field with its button inside, at its end (Connect by address) */
+.field-go { position: relative; display: flex; align-items: center; flex: 1 1 280px; min-width: 0; }
+.field-go > input[type="text"] { flex: 1; min-width: 0; width: 100%; padding-inline-end: 140px; }
+.field-go > .btn { position: absolute; inset-inline-end: 4px; }
 .swatches { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; max-width: 400px; }
 .swatch {
   width: 20px; height: 20px; border-radius: 50%; border: 0; padding: 0; background: var(--sw); cursor: default; outline: none;
@@ -94,7 +104,7 @@
 .swatch.on { box-shadow: 0 0 0 2px var(--card), 0 0 0 4px var(--sw); }
 .swatch:focus-visible { box-shadow: 0 0 0 2px var(--card), 0 0 0 4px var(--accent-soft); }
 /* Aether: its gradients, and under them the same colours on solid surfaces, each drawn as a plate with the colour in it */
-.swatches.two { display: grid; grid-template-columns: auto auto; align-items: center; gap: 10px 14px; max-width: none; }
+.swatches.two { display: grid; grid-template-columns: auto minmax(0, auto); align-items: center; gap: 10px 14px; max-width: none; }
 .sw-line { display: flex; flex-wrap: wrap; gap: 8px; }
 .sw-name { font-size: 12px; text-align: end; }
 .swatch.solid { background: radial-gradient(circle closest-side, var(--sw) 44%, transparent 52%), light-dark(color-mix(in srgb, #fff 82%, var(--sw)), color-mix(in srgb, #0c0c0e 88%, var(--sw))); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--text) 18%, transparent); }
@@ -565,6 +575,19 @@ html:not(.skin) .focus-go.main:hover { background: color-mix(in srgb, var(--acce
 
 /* The sidebar's names on one line; New in quiet words, there and everywhere */
 .nav-item .label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* MESH and PRO beside the name: the logo's two windows, blue and purple, as tinted glass */
+html:not(.skin) :is(.mesh-pill, .pro-pill) {
+  --pill: 245; padding: 2px 8px; font-weight: 650; letter-spacing: 0.4px;
+  color: light-dark(oklch(0.46 0.14 var(--pill)), oklch(0.86 0.08 var(--pill)));
+  background: linear-gradient(light-dark(oklch(0.72 0.13 var(--pill) / 0.2), oklch(0.78 0.12 var(--pill) / 0.26)), light-dark(oklch(0.62 0.16 var(--pill) / 0.3), oklch(0.66 0.16 var(--pill) / 0.22)));
+  box-shadow: inset 0 0 0 1px light-dark(oklch(0.6 0.15 var(--pill) / 0.22), oklch(0.85 0.1 var(--pill) / 0.2)), inset 0 1px 0 light-dark(rgb(255 255 255 / 0.65), rgb(255 255 255 / 0.12));
+}
+html:not(.skin) .pro-pill { --pill: 305; }
+/* on a line of their own they start where the name does */
+.app-name:has(> :is(.mesh-pill, .pro-pill)) { display: flex; flex-wrap: wrap; align-items: center; gap: 3px 6px; }
+.app-name:has(> :is(.mesh-pill, .pro-pill)) > * { margin-inline: 0; }
+html:not(.skin) .portable-pill { --pill: 150; } /* still green with full rights, orange without */
+html:not(.skin) .portable-pill.limited { --pill: 60; }
 html:not(.skin) .new-pill { padding: 1px 7px; background: var(--fill-on); color: var(--text); font-weight: 600; letter-spacing: 0; }
 html:not(.skin) .nav-item .new-pill { margin-inline: 0 -5px; padding: 0; background: none; color: var(--muted); font-weight: 500; }
 
@@ -582,6 +605,7 @@ html.glass:not(.skin) :is(.card, .dir-card, .hg-when) { box-shadow: inset 0 0.5p
 
 /* Icons: pictures of frosted glass over a colour (shared/ui-icons.js), no tile round them */
 html:not(.skin) .gi.gi.gi { background: var(--gi) center / 100% 100% no-repeat !important; border-radius: 0; box-shadow: none; }
+@media (prefers-color-scheme: light) { html:not(.skin) .gi[style*="--gl"] { --gi: var(--gl) !important; } } /* the single shapes have a clearer picture for light mode (shared/ui-icons.js) */
 html:not(.skin) .gi > svg { display: none; }
 html:not(.skin) .dv-tile.off .gi { filter: grayscale(1); opacity: 0.75; }
 
@@ -711,6 +735,14 @@ html:not(.skin) .dropzone { height: auto; min-height: 118px; padding: 16px; box-
 /* The bar over the phone's files; Refresh turns as it's pressed */
 html .hub-media-bar > .btn.grow.small:not(.link).small, .hub-media-bar > .btn.round.small:not(.link).small { min-width: 44px; padding: 0 13px; justify-content: center; }
 html:not(.skin) .hub-media-bar .btn.on.on:not(.link) { background: color-mix(in srgb, var(--accent) 24%, transparent); color: var(--text); }
+/* Connect and Disconnect while they work: a loading ring in the button's own colour, where its icon was, or in
+   the middle of one with words only (its size stays). A device's tile: at its end. */
+:is(.btn, .focus-go).turning, .phone-tile.turning { position: relative; }
+:is(.btn, .focus-go).turning::before, .phone-tile.turning:not(:has(.spin))::after { content: ''; flex: none; box-sizing: border-box; width: 14px; height: 14px; border-radius: 50%; border: 2px solid color-mix(in srgb, currentColor 28%, transparent); border-top-color: currentColor; animation: turning 0.7s linear infinite; }
+.btn.turning:has(> svg) > svg { display: none !important; }
+:is(.btn, .focus-go).turning:not(:has(> svg)) { -webkit-text-fill-color: transparent; }
+:is(.btn, .focus-go).turning:not(:has(> svg))::before { position: absolute; top: calc(50% - 7px); left: calc(50% - 7px); }
+@keyframes turning { to { transform: rotate(360deg); } }
 .btn[data-ic="refresh"] svg { transition: transform 0.45s cubic-bezier(0.2, 0.8, 0.2, 1); }
 .btn[data-ic="refresh"]:active svg { transform: rotate(180deg); transition-duration: 0.1s; }
 @media (prefers-reduced-motion: reduce) { .btn[data-ic="refresh"]:active svg { transform: none; } }
@@ -721,6 +753,11 @@ html:not(.skin) .hub-media-bar .btn.on.on:not(.link) { background: color-mix(in 
   html:not(.skin) .btn.primary:not(.link, .danger, .cl-call) { background: color-mix(in srgb, var(--accent) 30%, #fff); color: oklch(from var(--accent) 0.38 c h); }
   html:not(.skin) .btn.primary:not(.link, .danger, .cl-call):hover:not(:disabled) { background: color-mix(in srgb, var(--accent) 38%, #fff); color: oklch(from var(--accent) 0.38 c h); opacity: 1; }
 }
+/* Text boxes: as the buttons and menus beside them. No stronger than the apps' own rule, so a box with a design of its own keeps it. */
+:where(html:not(.skin)) input:where([type="text"], [type="password"], [type="url"], [type="number"], [type="email"], [type="tel"]):not([type="x"]) { padding: 5px 13px; border: 1px solid transparent; border-radius: 999px; background: var(--fill); color: var(--text); box-shadow: none; transition: background-color .15s; }
+:where(html:not(.skin)) input:where([type="text"], [type="password"], [type="url"], [type="number"], [type="email"], [type="tel"]):not([type="x"]):hover:not(:focus, :disabled) { background-color: var(--fill-on); }
+:where(html:not(.skin)) input:where([type="text"], [type="password"], [type="url"], [type="number"], [type="email"], [type="tel"]):not([type="x"]):focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+html:not(.skin) .row > .controls > input.port-in { flex: 0 0 auto; width: 88px; min-width: 0; text-align: center; font-variant-numeric: tabular-nums; } /* a port: five digits */
 html:not(.skin) .page input[type="search"]:not(.search-input) { border-color: transparent; border-radius: 12px; background-color: var(--fill); }
 
 /* The glass icons a little larger than the tiles they stand in for, with the room for it */
@@ -800,3 +837,24 @@ html:not(.skin) .page-head > .search-pill { margin-block: 0; align-self: center;
   html.glass:not(.skin, .solid) .card .btn:not(.link, .primary):hover:not(:disabled) { background-color: rgba(255, 255, 255, 0.75); }
   html.glass:not(.skin, .solid) .card .seg button.on { background-color: #fff; box-shadow: 0 1px 3px rgba(28, 32, 56, 0.16); }
 }
+
+/* General › Appearance › Logo (UI.look, UI.logoRow): its look, and dark or light where it's not as the window is. */
+:is(html[data-logo="glass"] :is(.app-mark, .about-icon), .logo-glass) { background: url(logo-glass.webp) center / contain no-repeat; }
+:is(html[data-logo="flat"] :is(.app-mark, .about-icon), .logo-flat) { background: url(logo-flat.webp) center / contain no-repeat; }
+:is(html[data-logo="first"] :is(.app-mark, .about-icon), .logo-first) { background: url(logo-first-light.webp) center / contain no-repeat; }
+:is(html[data-logo="classic"] :is(.app-mark, .about-icon), .logo-classic) { background: url(logo-classic-light.webp) center / contain no-repeat; }
+@media (prefers-color-scheme: dark) {
+  html:not([data-logo-tone="light"]) :is([data-logo="first"] :is(.app-mark, .about-icon), .logo-first) { background-image: url(logo-first.webp); }
+  html:not([data-logo-tone="light"]) :is([data-logo="classic"] :is(.app-mark, .about-icon), .logo-classic) { background-image: url(logo-classic.webp); }
+}
+html[data-logo-tone="dark"] :is([data-logo="first"] :is(.app-mark, .about-icon), .logo-first) { background-image: url(logo-first.webp); }
+html[data-logo-tone="dark"] :is([data-logo="classic"] :is(.app-mark, .about-icon), .logo-classic) { background-image: url(logo-classic.webp); }
+/* Liquid Glass and Flat have no box, but always dark or always light. */
+html[data-logo-tone="dark"] :is([data-logo="glass"] :is(.app-mark, .about-icon), .logo-glass) { background-image: url(logo-glass-dark.webp); }
+html[data-logo-tone="light"] :is([data-logo="glass"] :is(.app-mark, .about-icon), .logo-glass) { background-image: url(logo-glass-light.webp); }
+html[data-logo-tone="dark"] :is([data-logo="flat"] :is(.app-mark, .about-icon), .logo-flat) { background-image: url(logo-flat-dark.webp); }
+html[data-logo-tone="light"] :is([data-logo="flat"] :is(.app-mark, .about-icon), .logo-flat) { background-image: url(logo-flat-light.webp); }
+.pick > .logo-pic { display: flex; align-items: center; justify-content: center; background: color-mix(in srgb, var(--text) 5%, transparent); }
+.logo-pic i { width: 56px; height: 56px; }
+.logo-row > .controls { flex-wrap: wrap; justify-content: flex-start; row-gap: 12px; }
+html:lang(ko) body { word-break: keep-all; overflow-wrap: break-word; } /* Korean breaks between words */

@@ -49,7 +49,7 @@ final class Peer: NSObject, LinkEvents, PeerServerHandler {
     private func info() -> JSON { ["model": core.store.model, "os": Proto.os, "caps": Array(myCaps).sorted()] }
     // One session: the computer's ends as a phone's starts.
     private func takeOver() {
-        if core.connected || core.state == "connecting" { NSLog("TwinDesk: peer: ending the computer's session for %@", peerName); core.disconnect() }
+        if core.connected || core.state == "connecting" { NSLog("TwinDesk: peer: ending the computer's session for %@", peerName); core.disconnect(stay: core.store.left) }
     }
 
     // ---- hosting ----

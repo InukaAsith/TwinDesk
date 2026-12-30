@@ -11,6 +11,8 @@ const { app, BrowserWindow, ipcMain } = require('electron');
 const path = require('path');
 const Place = require('../shared/screen-place.js');
 const P = require('../shared/protocol.js');
+require('../shared/viewer-close.js'); // Close in the middle of its window while there is no picture
+const { fullOf } = require('../shared/viewer-size.js');
 const I18n = require('../shared/i18n.js');
 
 const T = P.T;
@@ -173,11 +175,12 @@ class Screen {
     // on (else the main one) in points, as the Mac sends it, so text is the size it is here; a
     // portrait monitor gives a portrait screen. Sent again when that size changes.
     const size = this._mySize();
-    const key = `${size.width}x${size.height}`;
+    const full = this._full(); // full screen: the monitor in real pixels too (docs/capabilities.md)
+    const key = `${size.width}x${size.height}${full ? ` ${full.width}x${full.height}` : ''}`;
     if (accept === this.sentAccept && key === this.sentSize) return;
     this.sentAccept = accept;
     this.sentSize = key;
-    this.link.send({ t: T.SCREEN_POLICY, accept, ...size, ...(this.multi ? { multi: true } : {}) }); // multi: Multi-device opens a window per extra stream
+    this.link.send({ t: T.SCREEN_POLICY, accept, ...size, ...(full ? { full } : {}), ...(this.multi ? { multi: true } : {}) }); // multi: Multi-device opens a window per extra stream
     this.onChange();
   }
 
@@ -203,6 +206,15 @@ class Screen {
     const k = Math.min(1, area.width / nw, area.height / nh);
     nw = Math.round(nw * k); nh = Math.round(nh * k);
     w.setBounds({ x: Math.max(area.x, Math.min(b.x, area.x + area.width - nw)), y: Math.max(area.y, Math.min(b.y, area.y + area.height - nh)), width: nw, height: nh });
+  }
+
+  // In full screen: this monitor in real pixels, for an Extend screen of exactly that size.
+  _full() {
+    try {
+      const w = this.win;
+      if (!w || w.isDestroyed() || !w.isFullScreen()) return null;
+      return fullOf(require('electron').screen.getDisplayMatching(w.getBounds()));
+    } catch (_) { return null; }
   }
 
   _mySize() {
@@ -384,7 +396,7 @@ class Screen {
     if (this.apps) this.apps.attach(win); // Mac app windows open from this renderer
     win.loadFile(path.join(__dirname, 'monitor.html'), { query: { ...(this.test ? { test: '1' } : {}), language: i18n.locale } });
     win.once('ready-to-show', () => { if (!this.startHidden) win.show(); this.startHidden = false; });
-    for (const ev of ['show', 'hide', 'minimize', 'restore', 'closed', 'moved']) win.on(ev, () => this.policy()); // moved: onto a monitor of another size
+    for (const ev of ['show', 'hide', 'minimize', 'restore', 'closed', 'moved', 'enter-full-screen', 'leave-full-screen']) win.on(ev, () => this.policy()); // moved: onto a monitor of another size; full screen: _full
     win.on('page-title-updated', (e) => e.preventDefault());
     // Clipboard follows the focus: our text goes over on focus, the Mac's comes back on blur.
     win.on('focus', () => { if (!this.test && this.state.state === 'on') this.clip.sendIfChanged(); });

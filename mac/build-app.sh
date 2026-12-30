@@ -59,6 +59,8 @@ require('fs').writeFileSync('$STAGE/package.json', JSON.stringify({
   name: p.name, productName: p.productName, version: p.version, description: p.description,
   license: p.license, main: 'mac/main.js', dependencies: p.dependencies,
 }, null, 2));"
+node "$ROOT/tools/join-scripts.js" "$STAGE" mac/control.html mac/mesh/control.html # a window reads a few files, not a hundred
+node "$ROOT/tools/make-apppack.js" "$STAGE" # a start reads one file, not hundreds (shared/apppack.js)
 
 # App icon: the TwinDesk dark icon (shared/icon, drawn by make-icon.py).
 cp "$ROOT/shared/icon/teindesk-dark.icns" dist/TwinDesk.icns

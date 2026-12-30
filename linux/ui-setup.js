@@ -11,7 +11,7 @@ UI.setup = (() => {
   const { el, api } = UI;
   const t = (...args) => I18n.t(...args);
   const language = UI.select([
-    { value: 'en', label: '🇬🇧 English' }, { value: 'zh-CN', label: '🇨🇳 简体中文' }, { value: 'zh-TW', label: '繁體中文' }, { value: 'ru', label: '🇷🇺 Русский' }, { value: 'tr', label: '🇹🇷 Türkçe' }, { value: 'pt-BR', label: '🇧🇷 Português (Brasil)' }, { value: 'de', label: '🇩🇪 Deutsch' }, { value: 'es', label: '🇪🇸 Español' }, { value: 'he', label: '🇮🇱 עברית' }, { value: 'pl', label: '🇵🇱 Polski' }, { value: 'pa', label: '🇮🇳 ਪੰਜਾਬੀ' }, { value: 'it', label: '🇮🇹 Italiano' }, { value: 'uk', label: '🇺🇦 Українська' }, { value: 'si', label: '🇱🇰 සිංහල' }, { value: 'id', label: '🇮🇩 Bahasa Indonesia' }, { value: 'fr', label: '🇫🇷 Français' }, { value: 'ar', label: '🇪🇬 العربية' }, { value: 'fa', label: '🇮🇷 فارسی' },
+    { value: 'en', label: '🇬🇧 English' }, { value: 'zh-CN', label: '🇨🇳 简体中文' }, { value: 'zh-TW', label: '繁體中文' }, { value: 'ru', label: '🇷🇺 Русский' }, { value: 'tr', label: '🇹🇷 Türkçe' }, { value: 'pt-BR', label: '🇧🇷 Português (Brasil)' }, { value: 'de', label: '🇩🇪 Deutsch' }, { value: 'es', label: '🇪🇸 Español' }, { value: 'he', label: '🇮🇱 עברית' }, { value: 'pl', label: '🇵🇱 Polski' }, { value: 'pa', label: '🇮🇳 ਪੰਜਾਬੀ' }, { value: 'it', label: '🇮🇹 Italiano' }, { value: 'uk', label: '🇺🇦 Українська' }, { value: 'si', label: '🇱🇰 සිංහල' }, { value: 'id', label: '🇮🇩 Bahasa Indonesia' }, { value: 'fr', label: '🇫🇷 Français' }, { value: 'ar', label: '🇪🇬 العربية' }, { value: 'fa', label: '🇮🇷 فارسی' }, { value: 'ko', label: '🇰🇷 한국어' },
   ], (v) => api.setLanguage(v));
   language.set(I18n.locale);
   const done = () => el('span', { class: 'pill good', text: t('Done') });
@@ -64,7 +64,7 @@ UI.setup = (() => {
     const fw = s.firewall || {};
     const fwBad = s.setup.missing.includes('firewall');
     fwRow.hidden = !shown.has('firewall');
-    fwRow.setHint(fw.checking ? t('Checking…') : fwBad ? t('{message} Fix lets ports {port} and {discovery} in (asks for your password).', { message: fw.message || '', port: UI.P.PORT, discovery: UI.P.DISCOVERY_PORT }) : '');
+    fwRow.setHint(fw.checking ? t('Checking…') : fwBad ? t('{message} Fix lets ports {port} and {discovery} in (asks for your password).', { message: fw.message || '', port: (s.ports || {}).tcp || UI.P.PORT, discovery: (s.ports || {}).udp || UI.P.DISCOVERY_PORT }) : '');
     fwFix.hidden = !fwBad || fw.checking;
     fwDone.hidden = fwBad || fw.checking;
 

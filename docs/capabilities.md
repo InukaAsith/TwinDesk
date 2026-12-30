@@ -118,6 +118,7 @@ Each is switched on by a field the computer sends; the messages themselves are d
 | `spaces`, `desktops`, `spaceHold` | `screen.state` (Mac only) | Previous/next desktop on the display being shown, the catalog of its displays and desktops, and why remote control is paused (Mission Control open, accessibility unreadable). In Multi-device each device's message is for the display it is shown (#264) | no Displays & desktops sheet; the bar keeps Mirror, Extend and the display list |
 | `screen.preview.want` answered by `screen.preview` | Mac only | A still of each desktop while the phone's sheet is open, one device at a time; `unavailable` on macOS 13 or without Screen Recording | no stills (the sheet says Not previewed yet) |
 | `multi: true` | `screen.policy` (viewer to sharer) | This viewer takes extra streams: a second screen of the same computer comes as stream `ch` 1 to 3 (`shared/screen-ch.js`), its messages tagged `ch`; stream 0 never carries `ch` | a second screen replaces the first, as before |
+| `full {width, height, scale}` | `screen.policy` (a Windows viewer to a Mac), only while the viewer is in full screen | The viewer's monitor in real pixels and its scale. An Extend screen takes that size, so the picture is one to one, and its own size again after (`shared/viewer-size.js`) | the Extend screen keeps its size and the picture is scaled |
 | `place` | `screen.state` | The viewer's display id the picture fills (Share screen map); several on one monitor share it in a grid (`shared/screen-place.js`) | the window opens where it always did |
 
 ## Phone capabilities
@@ -128,7 +129,7 @@ Each is switched on by a field the computer sends; the messages themselves are d
 | `phone.info` (phone to computer) | `caps` | `dnd`: it says when it's in Do Not Disturb (`dnd: true/false`) | Notifications > Follow the phone's Do Not Disturb; without it the row says the phone needs an update |
 | `phone.info` (phone to computer) | `caps` | `near`: it can tell near from away ([phone-state.md](phone-state.md)) | General > Lock when the phone moves away |
 | `hub.state` (phone to computer) | `contacts: {on, perm}` | Contacts backup, allowed there or not | Calls > settings > Back up contacts; without it the phone needs an update |
-| `phone.info` (TV to computer) | `caps` | `tv`: TwinDesk TV (`android-tv/`), a phone on the wire that takes only the screen, the sound, files and the cursor and keyboard | the computer shows it as a TV, with only those pages (below) |
+| `phone.info` (TV to computer) | `caps` | `tv`: TwinDesk TV (`android-tv/`), a phone on the wire that takes the screen, camera, sound, files, and the cursor and keyboard | the computer shows it as a TV, with those pages (below) |
 | `beacon` (phone) | `free: 1` while it is in no session, and it ignores an `invite` with `auto: 1` when it isn’t | the same, before it connects | General › Startup › Connect to a paired phone when it’s nearby ([autophone.js](../shared/autophone.js)) asks only a phone that says it; without it, Connect as before |
 | `beacon` (TV) | `tv: 1` | the same, before it connects | a TV icon in the computers' lists |
 | `beacon` (TV) | `ap: 1`, `phost` | the TV hosts phones (Connect with Android, `android-tv/.../Phones.kt`) | phones list it, as a TV |

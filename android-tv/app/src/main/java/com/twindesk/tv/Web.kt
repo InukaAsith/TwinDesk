@@ -42,8 +42,16 @@ class WebHost(ctx: Context, page: String, private val tv: Tv) {
         loadUrl("file:///android_asset/web/$page")
     }
 
-    // What the pages call (viewer.js, audio.js). No TD.tr: the pages fall back to their English.
+    // What the pages call (viewer.js, audio.js, camera.js).
     private inner class Bridge {
+        @JavascriptInterface fun lang(): String = I18n.lang
+        @JavascriptInterface fun tr(text: String, varsJson: String?): String {
+            if (varsJson.isNullOrEmpty() || varsJson == "{}") return com.twindesk.tv.tr(text)
+            val o = runCatching { JSONObject(varsJson) }.getOrNull() ?: return com.twindesk.tv.tr(text)
+            val pairs = mutableListOf<Pair<String, Any?>>()
+            for (k in o.keys()) pairs.add(k to o.opt(k))
+            return com.twindesk.tv.tr(text, *pairs.toTypedArray())
+        }
         @JavascriptInterface fun send(json: String) { runCatching { tv.send(JSONObject(json)) } }
         // A mouse plugged into the TV over the picture: in.mm (kind 2); the others aren't used here.
         @JavascriptInterface fun move(kind: Int, a: Double, b: Double, smooth: Boolean) {
@@ -217,6 +225,59 @@ class Sound(private val tv: Tv) {
             }
             "audio.stop" -> stop()
             else -> host?.post(m)
+        }
+        return true
+    }
+}
+
+// The computer's camera here (cam.* WebRTC, shared/camshare.js): camera.html in a WebView answers its offer.
+class Camera(private val tv: Tv) {
+    @Volatile var peerShares = false; private set
+    @Volatile var viewing = false; private set
+    private var host: WebHost? = null
+
+    fun attach(h: WebHost) {
+        host = h
+        viewing = true
+        h.post(msg("cam.opts", "name" to (tv.link.host?.name ?: "the computer")))
+        h.post(msg("cam.state", "status" to "starting"))
+        if (tv.link.connected) tv.send(msg("cam.open"))
+        tv.changed()
+    }
+
+    fun detach(h: WebHost) {
+        if (host !== h) return
+        host = null
+        viewing = false
+        if (tv.link.connected) tv.send(msg("cam.close"))
+        tv.changed()
+    }
+
+    fun retry() {
+        val h = host ?: return
+        h.post(msg("cam.state", "status" to "starting"))
+        if (tv.link.connected) tv.send(msg("cam.open"))
+    }
+
+    fun rotate() { host?.post(msg("cam.rotate")) }
+    fun mirror() { host?.post(msg("cam.mirror")) }
+
+    fun onClosed() {
+        peerShares = false
+        host?.post(msg("cam.state", "status" to "ended"))
+        tv.changed()
+    }
+
+    fun onMessage(t: String, m: JSONObject): Boolean {
+        when (t) {
+            "cam.policy" -> {
+                peerShares = m.optBoolean("share")
+                if (!peerShares) host?.post(msg("cam.state", "status" to "refused"))
+                tv.changed()
+            }
+            "cam.offer", "cam.state", "cam.close" -> host?.post(m)
+            "cam.ice" -> if (m.optString("from") == "send") host?.post(m)
+            else -> return false
         }
         return true
     }

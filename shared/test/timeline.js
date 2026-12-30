@@ -211,6 +211,9 @@ assert.ok(TL.filter(items, { category: 'call', query: 'ADA' }).some((it) => it.t
 assert.ok(TL.matchQuery({ title: 'A', subtitle: '', body: '', peer: 'Bee', path: '' }, 'bee'));
 assert.ok(!TL.matchQuery({ title: 'A', subtitle: '', body: '', peer: '', path: '/x/y/Zed.txt' }, 'nope'));
 assert.ok(TL.matchQuery({ title: '', subtitle: '', body: '', peer: '', path: '/x/y/Zed.txt' }, 'zed'));
+// Accents fold both ways, as the ⌘K search does: cafe finds Café, café finds Cafe.
+assert.ok(TL.matchQuery({ title: 'Café menu', subtitle: '', body: 'résumé attached', peer: '', path: '' }, 'cafe resume'));
+assert.ok(TL.matchQuery({ title: 'Cafe menu', subtitle: '', body: '', peer: '', path: '' }, 'café'));
 
 const c = TL.counts(items, 'report');
 assert.strictEqual(c.file, 1);

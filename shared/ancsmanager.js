@@ -285,8 +285,8 @@ class Ancs {
 
   // What plays, for the media card (state.phoneMedia): the TwinDesk app's when it says something, else this.
   phoneMedia(view) {
-    if ((view && (view.now || !view.on)) || !this.media) return view;
-    return { on: true, why: '', now: this._now() };
+    if ((view && view.now) || !this.media) return view;
+    return { on: true, why: '', now: this._now(), ancs: true }; // ancs: shown by the Bluetooth side's own switch (Now playing), not Audio's
   }
 
   // What the iPhone plays, as the media card takes it (shared/nowplaying.js's); null: nothing.

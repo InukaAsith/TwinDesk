@@ -137,7 +137,9 @@
 
   function slider() {
     const m = modes((id) => {
+      const app = id === 'app' && !onIphone(UI.state) ? near(UI.state) : null; // looked up first: it's known by the Bluetooth link
       setAncs({ mode: id });
+      if (app && UI.api.connectPhone) UI.api.connectPhone(app.id); // TwinDesk only: Bluetooth lets go, the app takes over
       if (id === 'app') return;
       const s = UI.state;
       if (canBle(s) === false || (s.ancs && s.ancs.found && !bonded(s))) connect('bluetooth'); // it can't work yet: what's missing
@@ -149,7 +151,7 @@
       el: box,
       update(s) {
         const a = s && s.ancs;
-        box.hidden = !UI.api.setAncs || !a || !(onIphone(s) || a.running);
+        box.hidden = !UI.api.setAncs || !a || !(onIphone(s) || a.running || (a.mode === 'app' && a.dev)); // TwinDesk picked with the app not open there: still the way back
         if (box.hidden) return;
         if (!asked) { asked = true; scan(); } // once: which iPhone is paired, for the pick above
         m.set(a.mode || 'app');

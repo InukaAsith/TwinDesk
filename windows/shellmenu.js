@@ -125,16 +125,25 @@ class ShellMenu {
     else this._del('Devices'); // none: reg add takes no empty list
   }
 
+  // written notes a value only once reg.exe took it: a write that failed is forgotten, so
+  // the next sync (the devices are pushed with every state change) writes it again instead
+  // of the menu staying stale for the whole run. A newer value written since is kept.
   _set(name, type, data) {
     if (this.written[name] === data) return;
     this.written[name] = data;
-    execFile('reg.exe', ['add', KEY, '/v', name, '/t', type, '/d', data, '/f'], { windowsHide: true }, (e) => e && console.log(`[shellmenu] ${name}: ${e.message}`));
+    execFile('reg.exe', ['add', KEY, '/v', name, '/t', type, '/d', data, '/f'], { windowsHide: true }, (e) => {
+      if (!e) return;
+      if (this.written[name] === data) delete this.written[name];
+      console.log(`[shellmenu] ${name}: ${e.message}`);
+    });
   }
 
   _del(name) {
     if (this.written[name] === null) return;
     this.written[name] = null;
-    execFile('reg.exe', ['delete', KEY, '/v', name, '/f'], { windowsHide: true }, () => {});
+    execFile('reg.exe', ['delete', KEY, '/v', name, '/f'], { windowsHide: true }, (e) => {
+      if (e && this.written[name] === null) delete this.written[name];
+    });
   }
 }
 

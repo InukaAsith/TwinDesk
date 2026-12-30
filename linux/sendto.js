@@ -99,6 +99,18 @@ class SendTo {
     const list = (Array.isArray(peers) ? peers : peers ? [{ id: '', name: peers }] : [])
       .map((p) => ({ id: String(p.id || '').replace(/[^A-Za-z0-9._-]/g, ''), name: String(p.name || '').replace(/[/\\\x00-\x1f]/g, '_').replace(/^\.+/, '').slice(0, 80) }))
       .filter((p) => p.name);
+    // One entry per device: two computers can share a name (or clean up to the same one), and in
+    // the Scripts menus the file name is the label, so a name already taken gets a number — else
+    // the later script overwrites the earlier and sends to the wrong device, and the other file
+    // managers show two identical labels. Case alone doesn't tell them apart either (a
+    // case-insensitive file system would keep one script), as on Windows (windows/sendto.js).
+    const taken = new Set();
+    for (const p of list) {
+      let name = p.name;
+      for (let n = 2; taken.has(name.toLowerCase()); n++) name = p.name + ' (' + n + ')';
+      p.name = name;
+      taken.add(name.toLowerCase());
+    }
     if (!this.shared) { this.shared = true; this._share(); }
     const key = list.map((p) => p.id + '=' + p.name).join('|');
     if (key === this.key) return;

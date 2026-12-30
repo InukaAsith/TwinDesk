@@ -49,7 +49,7 @@
   };
   // Away: the pages that are only the device itself (its screen, its apps, its photos, its terminal…) go;
   // the rest stay, with what's kept here (history, queues, settings).
-  const AWAY_HIDE = ['papps', 'apps', 'remote', 'camera', 'terminal', 'mount', 'mirror', 'ios-mirror', 'pfiles', 'phone', 'biounlock'];
+  const AWAY_HIDE = ['papps', 'apps', 'remote', 'camera', 'controller', 'terminal', 'mount', 'mirror', 'ios-mirror', 'pfiles', 'phone', 'biounlock'];
   UI.AWAY_HIDE = AWAY_HIDE;
   // With nothing connected the sidebar has only these: Home, Connection, Explore, what works on its own
   // (File Sharing's shelf and Send, Audio's own speakers, Multi-device, TwinDesk Web, TwinDesk iPhone), General and About.
@@ -78,7 +78,7 @@
     const a = !UI.anyConnected(s) && UI.focus && UI.focus.away(s);
     return a && a.kind === 'ios' ? !!(rule && rule(s)) : true; // paired with the app too: its pages stay
   };
-  const TV_PAGES = ['home', 'explore', 'connection', 'phone', 'share', 'pc-mac', 'audio', 'files', 'cursor', 'keyboard', 'general', 'about', 'multi', 'debug', 'fullkvm'];
+  const TV_PAGES = ['home', 'explore', 'connection', 'phone', 'mirror', 'share', 'pc-mac', 'audio', 'files', 'cursor', 'keyboard', 'camera', 'general', 'about', 'multi', 'debug', 'fullkvm'];
   UI.TV_PAGES = TV_PAGES;
   UI.baseOf = (def) => (def ? def.variantOf || def.id : '');
 

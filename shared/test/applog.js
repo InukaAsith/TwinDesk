@@ -32,6 +32,16 @@ const read = (f) => { try { return fs.readFileSync(path.join(dir, f), 'utf8'); }
     assert.ok(/Z hello world\n/.test(log), 'console.log, formatted');
     assert.ok(/WARN \[helper\] something/.test(log), 'warn says so');
 
+    // A second start that finds TwinDesk running says it hands over, and with what; a link's code isn't logged.
+    applog.handover(['TwinDesk.exe', '--hidden']);
+    applog.handover(['TwinDesk.exe', 'twindesk://pair?code=123456', 'C:\\Users\\me\\a file.txt']);
+    applog.handover(['TwinDesk.exe']);
+    log = read('TwinDesk.log');
+    assert.ok(/Z ---- TwinDesk is already running here: this start \(--hidden\) hands over to it and quits ----\n/.test(log), 'its arguments');
+    assert.ok(log.includes('this start (twindesk:… C:\\Users\\me\\a file.txt) hands over'), 'a link cut short, a path kept');
+    assert.ok(!log.includes('123456'), 'no code in the log');
+    assert.ok(log.includes('this start (no arguments) hands over'), 'none');
+
     // The same line in a loop (#239: 52 GB): once, then counted at 10, 100, and when another line comes.
     for (let i = 0; i < 150; i++) console.log('[phone] connecting: again');
     console.log('[phone] ready');

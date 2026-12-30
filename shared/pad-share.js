@@ -1,5 +1,5 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
-// Controller sharing (Camera & Controller › Controller), one-to-one and Multi-device: a controller plugged
+// Controller sharing (the Controller page), one-to-one and Multi-device: a controller plugged
 // into one computer plays on others, as a real Xbox 360 or DualShock 4 controller there, through the driver
 // Real gamepad uses (windows/gamepad.js: ViGEmBus; linux/gamepad.js: uinput). A Mac has no such driver: it
 // only sends.
@@ -24,7 +24,7 @@
 //   p.fromWindow(state); p.set({on?, pad?, padName?, to?, receive?, from?, kind?, install?}); p.view(); p.stop()
 'use strict';
 
-const { padBytes } = require('./phone-remote.js');
+const { padBytes, padTouched, PAD_USING_MS } = require('./phone-remote.js');
 
 const T = { STATE: 'pad.state', OFF: 'pad.off', OFFER: 'pad.offer' };
 const IDLE_MS = 30000; // no state this long from the one playing here: unplugged
@@ -209,6 +209,7 @@ class PadShare {
     clearTimeout(this.idle);
     this.idle = setTimeout(() => this._unplug(), IDLE_MS);
     if (!this._fresh(from, n)) return;
+    if (padTouched(bytes)) this._used(true);
     if (!this.proc) await this._plug();
     if (this.proc) this.proc.stdin.write(bytes);
   }
@@ -261,8 +262,19 @@ class PadShare {
     this.onChange();
   }
 
+  // Played now (Home's Controller card), not only plugged in: until a while after the last press.
+  _used(on) {
+    clearTimeout(this.usedTimer);
+    if (on) this.usedTimer = setTimeout(() => this._used(false), PAD_USING_MS);
+    if (on === !!this.used) return;
+    this.used = on;
+    this.onChange();
+  }
+
   _unplug() {
     clearTimeout(this.idle);
+    clearTimeout(this.usedTimer);
+    this.used = false;
     const p = this.proc;
     this.proc = null;
     this.playing = '';
@@ -287,6 +299,7 @@ class PadShare {
       offers: [...this.offers].map(([from, o]) => ({ from, device: nameOf(from), name: o.name })),
       canReceive: !!this.loadPad, driver: this.driverState, busy: this.busy, message: this.message,
       playing: this.proc ? this.playing : '',
+      used: !!this.proc && !!this.used,
     };
   }
 }

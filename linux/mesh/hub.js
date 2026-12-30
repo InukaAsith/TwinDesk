@@ -97,7 +97,7 @@ class Hub extends EventEmitter {
     server.on('listenError', (err) => {
       this._host = {
         on: false,
-        error: err.code === 'EADDRINUSE' ? 'Port ' + P.PORT + ' is in use (another copy of TwinDesk?)' : err.code || err.message,
+        error: err.code === 'EADDRINUSE' ? 'Port ' + require('../../shared/ports.js').tcp() + ' is in use (another copy of TwinDesk?)' : err.code || err.message,
       };
       this._change();
     });

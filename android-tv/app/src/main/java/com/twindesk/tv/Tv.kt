@@ -36,12 +36,15 @@ class Tv private constructor(val ctx: Context) : Link.Events {
     val store = Store(ctx)
     val link = Link(store, this)
     val screen = Screen(this)
+    val mirror = TvMirror(this)
     val sound = Sound(this)
+    val camera = Camera(this)
     val files = Files(this)
     val phones = Phones(this)
     val discovery = Discovery(ctx, { store.deviceId to store.deviceName }, ::changed, ::onInvite, { phones.port })
     private val watchers = mutableSetOf<() -> Unit>()
     private var shown = 0 // activities on screen
+    val isShown get() = shown > 0
     @Volatile var inputAsked = false; private set // the computer's cursor came over and the service is off
     @Volatile private var pointerAt = 0L
     private var retryUntil = 0L
@@ -62,12 +65,12 @@ class Tv private constructor(val ctx: Context) : Link.Events {
     val pcInputLabel get() = pcInputRoute.label
     val inputReport = linkedMapOf<String, String>()
     var scrollPage: ((Float, Float, Int, Int, Boolean) -> Boolean)? = null
-    private val publishInputReport = Runnable { for (w in watchers.toList()) w() }
+    private val redraw = Runnable { for (w in watchers.toList()) w() }
+    private fun redrawSoon() { main.removeCallbacks(redraw); main.post(redraw) } // several changes at once draw once
 
     fun reportInput(kind: String, result: String) {
         if (inputReport.put(kind, result) == result) return
-        main.removeCallbacks(publishInputReport)
-        main.post(publishInputReport)
+        redrawSoon()
     }
 
     fun resetInputReport() { inputReport.clear(); changed() }
@@ -86,16 +89,22 @@ class Tv private constructor(val ctx: Context) : Link.Events {
         get() {
             val active = connectivity.getNetworkCapabilities(connectivity.activeNetwork)
             return when {
-                active == null -> "Offline"
-                active.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET) -> "Ethernet"
-                active.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) -> "Wi-Fi"
-                active.hasTransport(NetworkCapabilities.TRANSPORT_VPN) -> "VPN"
-                else -> "Connected"
+                active == null -> tr("Offline")
+                active.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET) -> tr("Ethernet")
+                active.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) -> tr("Wi-Fi")
+                active.hasTransport(NetworkCapabilities.TRANSPORT_VPN) -> tr("VPN")
+                else -> tr("Connected")
             }
         }
 
     init {
-        link.busyHere = { screen.viewing || sound.playing || files.busy || System.currentTimeMillis() - pointerAt < 15000 }
+        I18n.init(ctx, store)
+        link.busyHere = { screen.viewing || mirror.on || mirror.wanted || sound.playing || camera.viewing || files.busy || System.currentTimeMillis() - pointerAt < 15000 }
+    }
+
+    fun setLanguage(code: String) {
+        I18n.choose(code, store)
+        changed()
     }
 
     // ---- the UI ----
@@ -104,7 +113,7 @@ class Tv private constructor(val ctx: Context) : Link.Events {
     fun unwatch(w: () -> Unit) { watchers.remove(w) }
 
     fun changed() {
-        main.post { for (w in watchers.toList()) w() }
+        redrawSoon()
         link.nudge()
     }
 
@@ -129,6 +138,11 @@ class Tv private constructor(val ctx: Context) : Link.Events {
 
     fun connectAfterBoot(): Boolean {
         if (!store.connectAfterBoot) return false
+        return reconnectLastHost()
+    }
+
+    // Reconnect to the last paired computer in the background (boot, or TvService restarted by the system).
+    fun reconnectLastHost(): Boolean {
         if (link.connected || link.state == "connecting" || reconnecting) return true
         if (link.state != "idle" || link.pair != null) return false
         val host = store.hosts().firstOrNull() ?: return false
@@ -249,7 +263,7 @@ class Tv private constructor(val ctx: Context) : Link.Events {
         (ctx.getSystemService(Context.WINDOW_SERVICE) as WindowManager).defaultDisplay.getRealMetrics(dm)
         return msg(Proto.T.PHONE_INFO, "model" to Build.MODEL, "maker" to Build.MANUFACTURER, "release" to Build.VERSION.RELEASE, "sdk" to Build.VERSION.SDK_INT,
             "display" to JSONObject().put("w", dm.widthPixels).put("h", dm.heightPixels).put("rot", 0).put("dpi", dm.densityDpi),
-            "app" to BuildConfig.VERSION_NAME, "caps" to jsonArray(listOf("tv")), "platform" to "tv")
+            "app" to BuildConfig.VERSION_NAME, "caps" to jsonArray(listOf("tv", "mirror.native")), "platform" to "tv")
     }
 
     // phone.input {on, via: phone}: the computer's mouse and keyboard come through InputService. A computer
@@ -266,7 +280,7 @@ class Tv private constructor(val ctx: Context) : Link.Events {
     override fun onMessage(m: JSONObject) {
         val t = m.optString("t")
         main.post {
-            if (screen.onMessage(t, m) || sound.onMessage(t, m) || files.onMessage(t, m)) return@post
+            if (screen.onMessage(t, m) || mirror.onMessage(t, m) || sound.onMessage(t, m) || camera.onMessage(t, m) || files.onMessage(t, m)) return@post
             when (t) {
                 Proto.T.PAIR_SYNC -> onSync(m)
                 Proto.T.ADB_BRIDGE -> updateInputRoute { bridgeState(m.optString("state")) }
@@ -306,7 +320,9 @@ class Tv private constructor(val ctx: Context) : Link.Events {
             told = null
             updateInputRoute { reset() }
             screen.onClosed()
+            mirror.onClosed()
             sound.stop()
+            camera.onClosed()
             files.onClosed()
             InputService.running?.hidePointer()
             val now = SystemClock.elapsedRealtime()

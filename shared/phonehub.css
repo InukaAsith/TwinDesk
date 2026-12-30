@@ -113,10 +113,10 @@
 
 /* Messages and Calls use the whole window (the app's other pages keep their reading width: #pages
    in app.css / control.css). Calls' cards flow into as many columns as fit, its lists as tall as the window. */
-#pages:has(> #page-messages:not([hidden])), #pages:has(> #page-calls:not([hidden])) { max-width: none; }
+#pages:has(> :is(#page-messages, #page-ios-messages, #page-calls, #page-ios-calls):not([hidden])) { max-width: none; }
 /* Messages: the conversation fills what's left of the window below the notes, its compose row always in view. */
-#pages:has(> #page-messages:not([hidden])) { min-height: 100%; box-sizing: border-box; display: flex; flex-direction: column; }
-#page-messages:not([hidden]), :is(#page-messages, #page-ios-messages) .page-body { flex: 1; display: flex; flex-direction: column; min-height: 0; }
+#pages:has(> :is(#page-messages, #page-ios-messages):not([hidden])) { min-height: 100%; box-sizing: border-box; display: flex; flex-direction: column; }
+#page-messages:not([hidden]), #page-ios-messages:not([hidden]), :is(#page-messages, #page-ios-messages) .page-body { flex: 1; display: flex; flex-direction: column; min-height: 0; }
 :is(#page-messages, #page-ios-messages) .hub-msgs { flex: 1 0 360px; height: auto; min-height: 360px; }
 :is(#page-calls, #page-ios-calls) .calls-main { display: grid; grid-template-columns: minmax(0, 1fr) minmax(280px, 340px); gap: 0 18px; align-items: start; }
 :is(#page-calls, #page-ios-calls) .calls-main[hidden] { display: none; }

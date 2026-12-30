@@ -231,7 +231,7 @@ async function session(serial, jar) {
   const unreverse = async () => { for (const rp of reversed.values()) await adb(serial, 'reverse', '--remove', `tcp:${rp}`); reversed.clear(); };
   cleanups.add(unreverse);
   let n = 0;
-  const tick = async () => {
+  const tickOnce = async () => {
     if (!alive) return;
     if (++n % 4 === 0) target = await findTarget(); // tethering switched on/off
     const b = await beacon();
@@ -255,6 +255,14 @@ async function session(serial, jar) {
       fs.writeFileSync(tmp, JSON.stringify(hint(target, at, TURN_PORT)));
       fs.renameSync(tmp, hintFile);
     }
+  };
+  // A poll can outlast POLL_MS (a slow adb): never two at once, or both set up the same adb
+  // reverse (the overwritten port leaks on the phone) and race the hint file's tmp name.
+  let ticking = false;
+  const tick = async () => {
+    if (ticking) return;
+    ticking = true;
+    try { await tickOnce(); } finally { ticking = false; }
   };
   const timer = setInterval(() => tick().catch((e) => log('poll:', e.message)), POLL_MS);
   tick().catch((e) => log('poll:', e.message));

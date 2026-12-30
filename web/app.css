@@ -847,3 +847,4 @@ html[dir="rtl"] textarea.field { unicode-bidi: plaintext; }
 html[dir="rtl"] h1.head,
 html[dir="rtl"] .promo h1,
 html[dir="rtl"] .identity .name { letter-spacing: normal; }
+html:lang(ko) body { word-break: keep-all; overflow-wrap: break-word; } /* Korean breaks between words */

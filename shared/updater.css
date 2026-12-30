@@ -63,8 +63,6 @@
   width: 54px;
   height: 54px;
   flex: none;
-  border-radius: 12px; /* its picture: .app-mark, each app's own */
-  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.14);
 }
 
 .updater-title-box {

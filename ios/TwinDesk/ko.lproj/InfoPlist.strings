@@ -1,0 +1,10 @@
+/* What iOS asks before TwinDesk uses something. */
+NSLocalNetworkUsageDescription = "TwinDesk가 이 네트워크에서 사용자의 컴퓨터를 찾아 연결합니다.";
+NSLocationWhenInUseUsageDescription = "TwinDesk는 앱이 화면에 없을 때 컴퓨터와의 연결을 유지하는 데만 대략적인 위치(GPS 사용 안 함)를 사용합니다. 위치는 저장하거나 전송하지 않습니다.";
+NSPhotoLibraryUsageDescription = "컴퓨터로 사진과 동영상을 보내고, 켜 둔 동안 컴퓨터의 사진 페이지에서 보고 저장할 수 있게 합니다.";
+NSCameraUsageDescription = "허용한 동안 컴퓨터(카메라 페이지와 가상 카메라)에서 이 카메라를 사용합니다.";
+NSMicrophoneUsageDescription = "허용한 동안 이 마이크의 소리를 컴퓨터로 보냅니다.";
+NSBluetoothAlwaysUsageDescription = "TwinDesk는 컴퓨터와 Bluetooth 연결을 유지합니다. 백그라운드에서도 컴퓨터의 알림을 받고 Wi-Fi 없이도 세션이 계속됩니다.";
+NSLocationAlwaysAndWhenInUseUsageDescription = "TwinDesk는 앱이 화면에 없을 때 컴퓨터와의 연결을 유지하는 데만 대략적인 위치(GPS 사용 안 함)를 사용합니다. 위치는 저장하거나 전송하지 않습니다.";
+"NSPhotoLibraryAddUsageDescription" = "받은 사진과 동영상, 컴퓨터 화면의 스크린샷을 저장합니다.";
+"NSFaceIDUsageDescription" = "메시의 컴퓨터를 재시동, 종료 또는 잠금 해제하거나 페어링에 응답하기 전에 본인인지 확인합니다.";

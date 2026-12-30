@@ -331,7 +331,7 @@ fun CardDeck(core: Core, key: String, cards: List<DeckCard>, wide: Boolean, labe
                     } }
                     Box(Modifier.fillMaxWidth().then(if (level) Modifier.weight(1f) else Modifier)) {
                         @Suppress("UNUSED_EXPRESSION") rowsRev
-                        Box(if (edit) Modifier.alpha(0.85f) else Modifier) {
+                        Column(if (edit) Modifier.alpha(0.85f) else Modifier) { // a card with a note above it (an older computer's): one below the other
                             androidx.compose.runtime.CompositionLocalProvider(LocalCompact provides (span(s.w, wide) <= if (wide) 4 else 6)) {
                                 if (c.present) c.content()
                                 else HomeCard { Text(c.whenShown, color = pal.muted, fontSize = 13.sp, modifier = Modifier.padding(horizontal = 20.dp, vertical = 16.dp)) }

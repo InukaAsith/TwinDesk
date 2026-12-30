@@ -24,6 +24,7 @@ import java.security.MessageDigest
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import org.json.JSONObject
+import java.util.concurrent.Executors
 import java.util.concurrent.ScheduledFuture
 import java.util.concurrent.TimeUnit
 
@@ -53,10 +54,11 @@ class Updates(private val core: Core) {
     // Install new versions by themselves (off until switched on).
     var install: Boolean
         get() = core.store.flag("updates.install", false)
-        set(on) { core.store.setFlag("updates.install", on); if (on && available) core.bg.execute { autoInstall() }; core.changed() }
+        set(on) { core.store.setFlag("updates.install", on); if (on && available) io.execute { autoInstall() }; core.changed() }
 
-    private val http by lazy { OkHttpClient.Builder().callTimeout(20, TimeUnit.SECONDS).build() }
     private var timer: ScheduledFuture<*>? = null
+    // Downloads and installs, one at a time: a slow one would hold up everything else on core.bg (#906).
+    private val io = Executors.newSingleThreadExecutor { r -> Thread(r, "td-update").apply { isDaemon = true } }
 
     // Start (or stop) the automatic checks after the setting changed.
     fun start() {
@@ -95,7 +97,7 @@ class Updates(private val core: Core) {
                 checkedAt = System.currentTimeMillis()
             }
             if (stage == "ready" && download?.url != fileFor) { stage = ""; file = null } // a newer release than the download
-            if (available && install) core.bg.execute { autoInstall() }
+            if (available && install) io.execute { autoInstall() }
             if (available && core.store.prefsString("updates.notified", "") != latest) {
                 core.store.setPrefsString("updates.notified", latest)
                 Notify.update(core.ctx, latest, current)
@@ -118,7 +120,7 @@ class Updates(private val core: Core) {
     // ---- in place ----
 
     // Update: downloaded (or the download reused) and installed over this TwinDesk.
-    fun installNow() { if (BuildConfig.UPDATER) core.bg.execute { installInPlace(asked = true) } }
+    fun installNow() { if (BuildConfig.UPDATER && stage != "downloading" && stage != "installing") io.execute { installInPlace(asked = true) } }
 
     private fun allowed(): Boolean = core.ctx.packageManager.canRequestPackageInstalls()
 
@@ -155,7 +157,7 @@ class Updates(private val core: Core) {
         stage = "downloading"; progress = 0f; installError = ""; core.changed()
         val sha = MessageDigest.getInstance("SHA-256")
         var got = 0L
-        http.newCall(Request.Builder().url(d.url).header("User-Agent", "TwinDesk/$current").build()).execute().use { res ->
+        downloadHttp.newCall(Request.Builder().url(d.url).header("User-Agent", "TwinDesk/$current").build()).execute().use { res ->
             if (!res.isSuccessful) throw Exception(tr("The download failed ({code})", "code" to res.code))
             val total = res.body.contentLength().takeIf { it > 0 } ?: d.size
             var said = 0L
@@ -216,11 +218,14 @@ class Updates(private val core: Core) {
         if (!install || !available || stage.isNotEmpty() && stage != "ready") return
         if (!allowed()) return
         try { fetch(download ?: return) } catch (e: Exception) { stage = ""; installError = e.message ?: ""; core.changed(); return }
-        if (core.host != null) { core.bg.schedule({ autoInstall() }, 10, TimeUnit.MINUTES); return }
+        if (core.host != null) { core.bg.schedule({ io.execute { autoInstall() } }, 10, TimeUnit.MINUTES); return }
         installInPlace(asked = false)
     }
 
     companion object {
+        internal val http by lazy { OkHttpClient.Builder().callTimeout(20, TimeUnit.SECONDS).build() }
+        // A slow download may take as long as it needs; 30 seconds without a byte ends it (#906).
+        internal val downloadHttp by lazy { http.newBuilder().callTimeout(0, TimeUnit.SECONDS).readTimeout(30, TimeUnit.SECONDS).build() }
         private const val REPO = "InukaAsith/TwinDesk"
         private const val API = "https://api.github.com/repos/$REPO/releases/latest"
         const val RELEASES = "https://github.com/$REPO/releases"
@@ -268,15 +273,17 @@ class Updates(private val core: Core) {
             return 0
         }
 
-        // TwinDesk-2.0.0-full.apk for the full build; the other .apk (TwinDesk-2.0.0.apk) for the standard one.
-        private fun pickApk(assets: org.json.JSONArray?, full: Boolean): Apk? {
+        // TwinDesk-2.0.0-full.apk for the full build; TwinDesk-2.0.0.apk for the standard one. The
+        // version starts with a digit, which keeps the TV asset (TwinDesk-TV-2.0.0.apk, another
+        // package) out whichever order the release lists its assets in.
+        internal fun pickApk(assets: org.json.JSONArray?, full: Boolean): Apk? {
             if (assets == null) return null
             for (i in 0 until assets.length()) {
                 val a = assets.optJSONObject(i) ?: continue
                 val name = a.optString("name")
                 val url = a.optString("browser_download_url")
-                if (!name.endsWith(".apk", true) || url.isEmpty()) continue
-                if (name.contains("full", true) == full) return Apk(name, url, a.optLong("size"), a.optString("digest"))
+                if (url.isEmpty() || !Regex("^TwinDesk-\\d.*\\.apk$", RegexOption.IGNORE_CASE).matches(name)) continue
+                if (name.endsWith("-full.apk", true) == full) return Apk(name, url, a.optLong("size"), a.optString("digest"))
             }
             return null
         }

@@ -32,10 +32,12 @@ function render(locale) {
     pictures(options, change) { return this.segmented(options, change); },
     mediaControlsRow: () => ({ el: el('media'), update() {} }),
     enginesRows: () => ({ rows: [], update() {} }), // shared/ui-engines.js
+    portRows: () => ({ rows: [], update() {} }),
     // shared/ui-look.js
     styleRow: () => Object.assign(el('row'), { render() {} }),
     themeRow: () => Object.assign(el('row'), { render() {} }),
     accentRow: () => Object.assign(el('row'), { render() {} }),
+    logoRow: () => Object.assign(el('row'), { render() {} }),
     sections: (cards) => {
       assert.ok(cards.every(Boolean), 'section navigation needs a card for every entry');
       return Object.assign(el('sections', {}, cards), { spy() {} });
@@ -64,7 +66,7 @@ function render(locale) {
   assert.strictEqual(selectors.length, 2, 'General and Setup both expose the language selector');
   for (const selector of selectors) {
     assert.strictEqual(selector.value, locale);
-    if (selector.options) assert.deepStrictEqual(Array.from(selector.options, (o) => o.label), ['🇬🇧 English', '🇨🇳 简体中文', '繁體中文', '🇷🇺 Русский', '🇹🇷 Türkçe', '🇧🇷 Português (Brasil)', '🇩🇪 Deutsch', '🇪🇸 Español', '🇮🇱 עברית', '🇵🇱 Polski', '🇮🇳 ਪੰਜਾਬੀ', '🇮🇹 Italiano', '🇺🇦 Українська', '🇱🇰 සිංහල', '🇮🇩 Bahasa Indonesia', '🇫🇷 Français', '🇪🇬 العربية', '🇮🇷 فارسی']);
+    if (selector.options) assert.deepStrictEqual(Array.from(selector.options, (o) => o.label), ['🇬🇧 English', '🇨🇳 简体中文', '繁體中文', '🇷🇺 Русский', '🇹🇷 Türkçe', '🇧🇷 Português (Brasil)', '🇩🇪 Deutsch', '🇪🇸 Español', '🇮🇱 עברית', '🇵🇱 Polski', '🇮🇳 ਪੰਜਾਬੀ', '🇮🇹 Italiano', '🇺🇦 Українська', '🇱🇰 සිංහල', '🇮🇩 Bahasa Indonesia', '🇫🇷 Français', '🇪🇬 العربية', '🇮🇷 فارسی', '🇰🇷 한국어']);
     selector.change(locale === 'en' ? 'zh-CN' : 'en');
   }
   assert.strictEqual(calls.filter(([key]) => key === 'setLanguage').length, 2);

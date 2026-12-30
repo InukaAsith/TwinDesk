@@ -31,7 +31,7 @@
     icon: 'phone',
     color: 'linear-gradient(#64d2ff, #0a84ff)',
     desc: tr('The phone’s screen in a window, with touch, mouse and keyboard.'),
-    for: ['android'], // an iPhone's or iPad's: shared/ui-ios-screen.js
+    for: ['android', 'tv'], // an iPhone's or iPad's: shared/ui-ios-screen.js
     hidden: (s) => !isPhone(s),
     build(body) {
       const { el, api } = UI;
@@ -57,8 +57,9 @@
       // by default: adb's forward as before), and the encoder's low-latency profile (settings.phone.lowLatency).
       const direct = UI.switch((v) => api.setPhone({ direct: v }), { label: tr('Skip adbd') });
       const lowLatency = UI.switch((v) => api.setPhone({ lowLatency: v }), { label: tr('Low latency') });
+      const soundRow = UI.row(tr('Play phone sound here'), tr('Android 11 or later'), [sound]);
       const rows = [
-        UI.row(tr('Play phone sound here'), tr('Android 11 or later'), [sound]),
+        soundRow,
         UI.row(tr('Picture quality'), tr('For the phone screen and app windows'), [quality]),
         UI.row(tr('Skip adbd'), tr('Over Wi-Fi, the picture, sound and input go straight to this computer, encrypted, instead of through wireless debugging. Falls back on its own if the phone can’t be reached'), [direct]),
         UI.row(tr('Low latency'), tr('The phone’s encoder sends each frame as soon as it’s ready. Some phones ignore it'), [lowLatency]),
@@ -122,17 +123,20 @@
           pick.options(list.map((p) => ({ value: p.id, label: p.name || p.id })));
           if (ph.activeId) pick.set(ph.activeId);
         }
+        const tv = !!(UI.isTv && UI.isTv(s));
         const native = br.mirror === 'native';
         mode.set(br.mirrorMode || (native ? 'native' : 'adb'));
         const ready = br.state === 'ready';
-        const name = (ph.connected && ph.connected.name) || tr('the phone');
+        const name = (ph.connected && ph.connected.name) || tr(tv ? 'the TV' : 'the phone');
+        showBtn.textContent = tr(tv ? 'Show TV Screen' : 'Show Phone Screen');
+        soundRow.hidden = tv;
         modeRow.setHint(br.mirrorMode === 'native' && !br.nativeMirror ? tr('Update TwinDesk on {phone} to share its screen without wireless debugging', { phone: name })
           : br.mirrorMode === 'auto' ? (native ? tr('Auto: Limited until wireless debugging is set up') : tr('Auto: Full (ADB), wireless debugging is ready'))
             : native ? tr('Limited: {phone} shares its screen itself. Tap Start there each time. Touch and typing need the full app’s Accessibility; no dragging in steps, hover or pinch', { phone: name })
               : tr('Full (ADB): through wireless debugging, with full touch, keys and sound') + (ready ? '' : tr(' (not set up yet)')));
         showBtn.disabled = native ? !br.nativeMirror || UI.onBle(s) : !ready;
         showRow.setHint(native && UI.onBle(s) ? tr('Screens need Wi-Fi: {phone} is connected through Bluetooth', { phone: name })
-          : tr('Opens in its own window. Close it any time; the phone keeps running.'));
+          : tr(tv ? 'Opens in its own window. Close it any time; the TV keeps running.' : 'Opens in its own window. Close it any time; the phone keeps running.'));
         const st = ph.settings || {};
         const fg = br.finger;
         fingerCard.hidden = !fg;

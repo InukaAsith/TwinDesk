@@ -14,6 +14,7 @@
 'use strict';
 
 const P = require('./protocol.js');
+const { viewOf } = require('./hub-route.js');
 
 const T = P.T;
 const TYPES = [T.CAM_POLICY, T.CAM_OPEN, T.CAM_CLOSE, T.CAM_ANSWER, T.CAM_OFFER, T.CAM_ICE, T.CAM_STATE];
@@ -22,12 +23,20 @@ class CamMulti {
   constructor({ hub, CamShare, cfg, save, popup, onChange, getLanguage = () => 'en', log = (...a) => console.log(...a) }) {
     Object.assign(this, { hub, CamShare, cfg, save, popup, onChange, getLanguage, log });
     this.shares = new Map(); // device id → { cam: CamShare, handlers: Map(type → [fn]) }
+    this.tvIds = new Set(); // connected Android TVs (phone.info caps includes 'tv')
     try { require('electron').ipcMain.setMaxListeners(64); } catch (_) { /* not in Electron (tests) */ } // a CamShare per device, each listening
     // Not tied to a device: lists this computer's cameras (its sender window does) and holds the switch.
     this.local = this._make('', { on: () => {}, send: () => false, connected: () => false, ble: () => false, closed: () => {} });
     for (const t of TYPES) hub.bus.on(t, (m, from) => this._deliver(from, t, m));
+    hub.bus.on(T.PHONE_INFO, (m, from) => {
+      if (!from || !m || !Array.isArray(m.caps) || !m.caps.includes('tv')) return;
+      this.tvIds.add(from);
+      this._get(from).cam.sendPolicy();
+      this.onChange();
+    });
     hub.bus.onPeer('welcome', (id) => this._deliver(id, 'welcome', {}));
     hub.bus.onPeer('closed', (id) => {
+      this.tvIds.delete(id);
       const e = this.shares.get(id);
       if (!e) return;
       for (const fn of e.handlers.get('closed') || []) fn();
@@ -40,8 +49,9 @@ class CamMulti {
   _os(id) { const s = this._session(id); return s ? s.peerOs : ''; }
   _up(id) { const s = this._session(id); return !!s && s.connected; }
   _computer(id) { return this._up(id) && !P.isPhoneOs(this._os(id)); }
-  // Devices whose camera can come here through camshare.js: computers and iPhones (Android has its own).
-  _camPeer(id) { return this._up(id) && this._os(id) !== P.OS.ANDROID; }
+  _tv(id) { return this._up(id) && this.tvIds.has(id); }
+  // Devices whose camera can come here through camshare.js (computers and iPhones), plus Android TVs receiving ours.
+  _camPeer(id) { return this._up(id) && (this._os(id) !== P.OS.ANDROID || this._tv(id)); }
   _ids() { return (this.hub.bus.connectedIds ? this.hub.bus.connectedIds() : []).filter((id) => this._camPeer(id)); }
   _name(id) { const s = this._session(id); return s ? s.displayName() : String(id || '').slice(0, 8); }
 
@@ -56,9 +66,11 @@ class CamMulti {
     if (e) return e;
     const handlers = new Map();
     const add = (t, fn) => { if (!handlers.has(t)) handlers.set(t, []); handlers.get(t).push(fn); };
+    const view = () => viewOf(this._session(id));
     e = this._make(id, {
       on: add,
       send: (m) => this.hub.bus.send(id, m),
+      get current() { return view(); }, // its one port, if it has only that (shared/oneport.js)
       connected: () => this._camPeer(id),
       ble: () => { const s = this._session(id); return !!s && s.transport === 'ble'; },
       closed: (fn) => add('closed', fn),
@@ -77,9 +89,9 @@ class CamMulti {
       peerName: () => this._name(id),
       onChange: () => this.onChange(),
     });
-    // Computers only, and only the ones picked: a phone never gets this computer's camera.
+    // Computers and Android TVs, and only the ones picked: a phone never gets this computer's camera.
     const allows = cam.allows.bind(cam);
-    cam.allows = (who) => this._computer(who) && allows(who);
+    cam.allows = (who) => (this._computer(who) || this._tv(who)) && allows(who);
     cam.current = () => id;
     cam.sendPolicy = () => { if (id && link.connected()) link.send({ t: T.CAM_POLICY, share: cam.share && cam.allows(id) }); };
     return { cam, handlers };

@@ -12,6 +12,80 @@ Everyone who sent code, reported a problem or tested is thanked under their vers
 ## Unreleased
 
 ## Released
+
+## 3.6.5
+
+- **The window opens in every language again:** 3.6.4's computer apps froze on the start screen in any language but English.
+- **A new logo in Liquid Glass,** everywhere: without a box in the apps and on the Windows taskbar, on a larger one in the Dock, Start and on
+  phones. General › Appearance › Logo also has Flat, 3.6.4's and Classic, each automatic, dark or light.
+- **Opens faster from the tray,** by about a fifth: the window reads its styles and scripts from a few files. The start screen is a still picture, gone as
+  soon as the window is ready, with the version at the bottom.
+- **A click in a page's own menu** (Connection, General and the others) is there at once, without gliding, and Connect is inside the address box.
+- **Home's Controller card** goes away when the phone's gamepad closes, not only when the phone disconnects.
+
+## 3.6.4
+
+- **A faster start:** the window opens at once with TwinDesk's logo and a load bar in it, and the app's own files load from one pack.
+- **New logo in Liquid Glass,** on the computers, the phones, the TV and the web. General › Appearance › Logo has Flat and Classic too, each dark or light.
+- **Snappier:** a page opens on the press, and Connect and Disconnect show a loading ring at once.
+- **Less memory:** about 8 to 14 MB less with the window open, as the app's own text takes less than half the room in memory. The file
+  engine (19 MB) no longer runs for computers nearby that aren't paired with this one, and hidden windows for sound and pop-ups go when unused.
+- **Android TV: its screen on the computer** without wireless debugging. Android asks on the TV first (#921 by [@anonysoul](https://github.com/anonysoul)).
+- **Android TV: the computer's camera on the TV** (#918 by [@anonysoul](https://github.com/anonysoul)).
+- **Android TV in 19 languages,** with a choice in General (#921 by [@anonysoul](https://github.com/anonysoul)).
+- **Android TV stays light:** one network client for all its connections and files, nothing that runs each second without a phone connected,
+  and a smaller download than 3.6.3's, languages included.
+- **Unlock the computer from the phone's Home, Remote and screen** with a button, on Android and iPhone (#921 by [@anonysoul](https://github.com/anonysoul)).
+- **Camera and Controller are two pages** on the computer, each with its own icon and its own switch in Plugins & Modules (#921 by [@anonysoul](https://github.com/anonysoul)).
+- **Korean (한국어)** on every app: the computers and Android by [@flslwl1412](https://github.com/flslwl1412) (#913), and iPhone, iPad, Android TV and TwinDesk Web.
+- **Choose TwinDesk's ports** (#922): General › Advanced has a TCP port and a UDP port, and **Everything through one port** for networks that open
+  only one: screens, sound, files, mouse and keyboard all use the TCP port. Off unless you set them; a change needs a restart.
+- **Flick on Wayland** (Hyprland, KDE, niri and sway) shows its light and files at the edge, and bends the screen where the desktop allows it
+  (by Felipe Nogueira).
+- **Mac: the pointer keeps crossing,** and TwinDesk's helper no longer uses 34 to 60 % of a processor core
+  (#895; fixes by [@hasanmostafa0103](https://github.com/hasanmostafa0103) #896, [@centopw](https://github.com/centopw) #917 and [@nullifyr](https://github.com/nullifyr) #920).
+- **Mac: the sidebar scrolls below the window's buttons,** not behind them (#924 by [@hardiksethi22](https://github.com/hardiksethi22)).
+- **Mac:** its screen no longer opens without a picture the first time (#898 by [@hasanmostafa0103](https://github.com/hasanmostafa0103)).
+- **Extend in full screen on a Windows PC:** the Mac's screen takes that monitor's size (#900 by [@hasanmostafa0103](https://github.com/hasanmostafa0103)).
+- **Screen sharing:** large pictures leave at the network's speed, not the video's, and connections no longer lose a way through while they start.
+- **A screen's window without a picture** says what it waits for, with Close in the middle.
+- **iPhone, connected anew:** on Windows, switching to TwinDesk only lets go of its Bluetooth and nothing else disconnects, and Hybrid shows what plays.
+- **iPhone and iPad:** Home changes smoothly as a computer connects or goes, and as the app opens.
+- **iPhone's page on the computer:** Show more is whole again, and Messages is as tall as the window.
+- **iPhone:** Disconnect lasts until someone connects again (#909 by [@icariantk](https://github.com/icariantk)).
+- **Notifications turned on** show the other devices' here too.
+- **Icons:** Android, iPhone and Android TV have icons of their own on Home, Plugins is a puzzle piece, and the pages' colours match everywhere.
+- **Home is shorter:** its cards are as tall as what's in them, and Pair a phone has its code beside the words, with a way to Connection.
+- **Text boxes and the Pro, Mesh and Portable badges** have the new look, and no text lies under a button in a narrow window.
+- **Android tablets:** the logo is level with the page's title.
+- **Slow Wi-Fi:** a phone's long list of apps no longer ends the connection while it is still arriving (#945 by [@bercedev](https://github.com/bercedev)).
+- **Android:** a slow update download is no longer cut off after 20 seconds (#908 by [@bercedev](https://github.com/bercedev)).
+- **Multi-device on Windows:** a computer near over Bluetooth can be paired (#946 by [@animatorluffy](https://github.com/animatorluffy)).
+- **Multi-device:** a nearby phone's tile connects, also with its screen on a cable (#910 by [@icariantk](https://github.com/icariantk)).
+- **Plugins:** installing one no longer holds up the mouse and keyboard (#912 by [@icariantk](https://github.com/icariantk)).
+- **Log:** a second start says it hands over to the TwinDesk already running (#911 by [@icariantk](https://github.com/icariantk)).
+- **Turkish** is complete (#914 by [@mehmedyusufo](https://github.com/mehmedyusufo)).
+- **Send to:** one entry for each computer when names match (#874 by [@r1shabhsharma05](https://github.com/r1shabhsharma05)).
+- **iPhone:** beta versions are compared in the right order (#877 by [@r1shabhsharma05](https://github.com/r1shabhsharma05)).
+- **Handing over a video** keeps its time on YouTube Music and Vimeo (#879 by [@r1shabhsharma05](https://github.com/r1shabhsharma05)).
+- **Activity:** search finds words with accents (#881 by [@r1shabhsharma05](https://github.com/r1shabhsharma05)).
+- **Linux:** app names and commands with escapes are read as written (#883 by [@r1shabhsharma05](https://github.com/r1shabhsharma05)).
+- **Windows:** TwinDesk's right-click menu tries again when it couldn't be added (#885 by [@r1shabhsharma05](https://github.com/r1shabhsharma05)).
+- **Mac:** apps with a # or ? in their name stay whole in the Dock (#887 by [@r1shabhsharma05](https://github.com/r1shabhsharma05)).
+- **Shared folders:** a folder isn't taken for another whose name starts the same (#889 by [@r1shabhsharma05](https://github.com/r1shabhsharma05)).
+- **Relay:** phones that were waiting are offered again after a reconnect (#891 by [@r1shabhsharma05](https://github.com/r1shabhsharma05)).
+- **The phone's internet on the computer:** it is asked about once at a time (#893 by [@r1shabhsharma05](https://github.com/r1shabhsharma05)).
+- **Send to, on Windows:** files for two computers that are away both wait for them (#940 by [@r1shabhsharma05](https://github.com/r1shabhsharma05)).
+- **Mac:** files dragged in that couldn't all be sent no longer leave an empty stand-in; the rest arrives (#942 by [@r1shabhsharma05](https://github.com/r1shabhsharma05)).
+- **Mac:** two looks for the same computer at once both get their answer (#941 by [@r1shabhsharma05](https://github.com/r1shabhsharma05)).
+- **A TV nearby:** shows as a TV on every computer (#937 by [@r1shabhsharma05](https://github.com/r1shabhsharma05)).
+- **Relay:** a phone that waits stays listed when an earlier session of it ends (#939 by [@r1shabhsharma05](https://github.com/r1shabhsharma05)).
+- **Linux:** a finished transfer no longer leaves its progress notification up (#938 by [@r1shabhsharma05](https://github.com/r1shabhsharma05)).
+- **Android:** a phone is never offered the TV's app as its update (#943 by [@r1shabhsharma05](https://github.com/r1shabhsharma05)).
+- **Android:** unlocking when near no longer counts a missing reading (#944 by [@r1shabhsharma05](https://github.com/r1shabhsharma05)).
+- **Deck:** an address with a port, like server:8080/page, opens whole (#935 by [@r1shabhsharma05](https://github.com/r1shabhsharma05)).
+- **What's new:** numbered lists go on counting after a paragraph (#936 by [@r1shabhsharma05](https://github.com/r1shabhsharma05)).
+
 ## 3.6.3
 
 - **The edge glows and bends on your phone too** (Android and iPhone): as files leave or come in, TwinDesk's own light swells there, bends the

@@ -62,6 +62,11 @@ function host(sock, id) {
   hosts.set(id, sock);
   sock.setTimeout(IDLE_MS, () => sock.destroy());
   sock.write('ok\n');
+  // Phones still waiting for this computer (it was away, or its control connection dropped before
+  // it took their call): offer them again, or they wait out JOIN_MS and are refused even though
+  // the computer is back.
+  const list = waiting.get(id);
+  if (list) for (const n of list.keys()) sock.write(`call ${n}\n`);
   let buf = '';
   sock.on('data', (d) => {
     buf += d.toString('utf8');
@@ -85,7 +90,10 @@ function join(sock, id, rest) {
   if (rest.length) sock.unshift(rest);
   list.set(n, sock);
   waiting.set(id, list);
-  const drop = () => { list.delete(n); if (!list.size) waiting.delete(id); };
+  // Only remove the waiting entry if it is still this list: once this phone was taken its list is
+  // empty and gone, and a later phone joining under the same id has put a new list there — this
+  // session closing must not delete that phone's entry and make its take answer 'no'.
+  const drop = () => { list.delete(n); if (!list.size && waiting.get(id) === list) waiting.delete(id); };
   const timer = setTimeout(() => { drop(); sock.end('no\n'); }, JOIN_MS);
   sock.once('close', () => { clearTimeout(timer); drop(); });
   sock._relayTimer = timer;

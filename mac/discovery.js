@@ -10,6 +10,7 @@ const dgram = require('dgram');
 const os = require('os');
 const { EventEmitter } = require('events');
 const P = require('../shared/protocol.js');
+const Ports = require('../shared/ports.js');
 const { rankOf, onPortsUpdated } = require('../shared/lantype.js');
 
 const MAX_ADDRS_PER_PEER = 16;
@@ -70,16 +71,17 @@ class Discovery extends EventEmitter {
     this.rankAddress = (opts && opts.rankAddress) || null;
     this.found = new Map(); // id -> {id, name, os, address, port, fp, lastSeen, invited, addrs}
     this.status = { on: false, error: '', localNetwork: true };
-    this.waiters = new Map(); // address -> resolve(device) for unicast probes
+    this.waiters = new Map(); // address -> Set of resolve(device) for unicast probes
     this.sock = null;
     this.timers = [];
     this.sendErrors = new Set();
-    this.extra = null; // Bluetooth (blepipe.js BleHost): devices near but not on this network, {list(), invite(id)}
+    this.extra = null; // Bluetooth (blepipe.js BleHost): devices near but not on this network, {list(), invite(id, user)}
     this._unsubPorts = this.rankAddress ? null : onPortsUpdated(() => this._rerankAll());
   }
 
   start() {
     this._bind();
+    this.standard = Ports.standard((buf, rinfo, via) => this._onMessage(buf, rinfo, via)); // another UDP port chosen: the standard one too
     // One timer for all three (one wakeup every BEACON_MS): the beacon, the stale ones gone, and
     // every PROBE_MS a probe. Beacons stay at BEACON_MS: other computers drop us after DEVICE_STALE_MS.
     let n = 0;
@@ -93,6 +95,8 @@ class Discovery extends EventEmitter {
   }
 
   stop() {
+    if (this.standard) this.standard.close();
+    this.standard = null;
     for (const t of this.timers) clearInterval(t);
     clearTimeout(this.bindTimer);
     if (this._unsubPorts) { this._unsubPorts(); this._unsubPorts = null; }
@@ -103,7 +107,7 @@ class Discovery extends EventEmitter {
   // On the network first; Bluetooth adds the ones it alone sees (ble: true, address 'ble:…').
   list() {
     const out = [...this.found.values()]
-      .map(({ id, name, os: o, address, port, fp, invited, free }) => ({ id, name, os: o, address, port, fp, invited: !!invited, free }));
+      .map(({ id, name, os: o, address, port, fp, invited, free, tv }) => ({ id, name, os: o, address, port, fp, invited: !!invited, free, tv }));
     if (this.extra) for (const d of this.extra.list()) if (!this.found.has(d.id)) out.push({ ...d, invited: false });
     return out.sort((a, b) => (b.invited - a.invited) || a.name.localeCompare(b.name));
   }
@@ -135,13 +139,19 @@ class Discovery extends EventEmitter {
     return new Promise((resolve) => {
       const done = (d) => {
         clearTimeout(timer);
-        this.waiters.delete(address);
+        const set = this.waiters.get(address);
+        if (set) {
+          set.delete(done); // only itself: a newer ask to the same address stays waiting
+          if (!set.size) this.waiters.delete(address);
+        }
         resolve(d);
       };
       const timer = setTimeout(() => done(null), P.PROBE_REPLY_MS);
-      this.waiters.set(address, done);
+      let set = this.waiters.get(address);
+      if (!set) this.waiters.set(address, (set = new Set()));
+      set.add(done);
       this.probe(address);
-      setTimeout(() => this.waiters.has(address) && this.probe(address), 500); // UDP may drop one
+      setTimeout(() => this.waiters.get(address)?.size && this.probe(address), 500); // UDP may drop one
     });
   }
 
@@ -150,7 +160,7 @@ class Discovery extends EventEmitter {
   invite(address, auto = false) {
     if (String(address).startsWith('ble:')) {
       const d = this.extra && this.extra.list().find((x) => x.address === address);
-      if (d) this.extra.invite(d.id);
+      if (d) this.extra.invite(d.id, !auto);
       return;
     }
     const { id, name, os: o, port, fp } = this.self;
@@ -169,7 +179,7 @@ class Discovery extends EventEmitter {
       this.bindTimer = setTimeout(() => this._bind(), RETRY_BIND_MS);
     });
     this.sock = sock;
-    sock.bind(P.DISCOVERY_PORT, () => {
+    sock.bind(Ports.udp(), () => {
       sock.setBroadcast(true);
       this._setStatus(true, '');
       this._beacon();
@@ -201,9 +211,9 @@ class Discovery extends EventEmitter {
     for (const target of this._targets()) this._send(msg, target);
   }
 
-  _send(msg, address, port = P.DISCOVERY_PORT) {
+  _send(msg, address, port, via) {
     if (!this.sock) return;
-    this.sock.send(Buffer.from(JSON.stringify(msg)), port, address, (err) => {
+    const sent = (err) => {
       if (!err) {
         if (!this.status.localNetwork && address !== '255.255.255.255') {
           this.status.localNetwork = true;
@@ -222,10 +232,12 @@ class Discovery extends EventEmitter {
         this.status.localNetwork = false;
         this.emit('change');
       }
-    });
+    };
+    const b = Buffer.from(JSON.stringify(msg));
+    for (const p of port ? [port] : Ports.udpAll()) (via || this.sock).send(b, p, address, sent);
   }
 
-  _onMessage(buf, rinfo) {
+  _onMessage(buf, rinfo, via) { // via: the socket it came to, when not ours (Ports.standard)
     let m;
     try {
       m = JSON.parse(buf.toString('utf8'));
@@ -233,7 +245,7 @@ class Discovery extends EventEmitter {
       return;
     }
     if (!m || m.v !== P.PROTOCOL_VERSION || typeof m.id !== 'string' || m.id === this.self.id) return;
-    if (m.t === P.T.PROBE) return this._send(this._beaconMsg(), rinfo.address, rinfo.port);
+    if (m.t === P.T.PROBE) return this._send(this._beaconMsg(), rinfo.address, rinfo.port, via);
     if (m.t !== P.T.BEACON && m.t !== P.T.INVITE) return;
     const port = Number.isInteger(m.port) && m.port > 0 && m.port < 65536 ? m.port : P.PORT;
     // Older beacons came only from Macs.
@@ -274,8 +286,8 @@ class Discovery extends EventEmitter {
     };
     this.found.set(m.id, d);
     // Unicast ask(address) must resolve with the actual respondent at rinfo.address, not a cached alternate IP.
-    const w = this.waiters.get(rinfo.address);
-    if (w) w({ ...respondent });
+    const ws = this.waiters.get(rinfo.address);
+    if (ws) for (const w of [...ws]) w({ ...respondent });
     if (m.t === P.T.INVITE) this.emit('invite', d);
     if (!old || old.name !== d.name || old.address !== d.address || old.port !== d.port || old.os !== d.os || old.dialPort !== d.dialPort || old.invited !== d.invited) this.emit('change');
   }

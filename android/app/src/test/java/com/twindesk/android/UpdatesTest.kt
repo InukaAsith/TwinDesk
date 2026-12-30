@@ -9,6 +9,28 @@ import org.junit.Test
 
 class UpdatesTest {
     @Test
+    fun downloadTimeoutDoesNotLimitWholeCall() {
+        assertEquals(20_000, Updates.http.callTimeoutMillis)
+        assertEquals(0, Updates.downloadHttp.callTimeoutMillis)
+        assertEquals(30_000, Updates.downloadHttp.readTimeoutMillis)
+    }
+
+    @Test
+    fun pickApkNeverPicksTheTvAsset() {
+        fun assets(vararg names: String) = org.json.JSONArray(names.map {
+            org.json.JSONObject().put("name", it).put("browser_download_url", "https://example.invalid/$it")
+        })
+        val tv = "TwinDesk-TV-3.6.3.apk"
+        val standard = "TwinDesk-3.6.3.apk"
+        val full = "TwinDesk-3.6.3-full.apk"
+        for (order in listOf(arrayOf(tv, standard, full), arrayOf(full, tv, standard), arrayOf(standard, full, tv))) {
+            assertEquals(standard, Updates.pickApk(assets(*order), false)?.name)
+            assertEquals(full, Updates.pickApk(assets(*order), true)?.name)
+        }
+        assertEquals(null, Updates.pickApk(assets(tv), false))
+    }
+
+    @Test
     fun preReleasesOrderPartByPart() {
         val ordered = listOf("2.5.0-alpha", "2.5.0-alpha.1", "2.5.0-alpha.beta", "2.5.0-beta", "2.5.0-beta.2", "2.5.0-beta.10", "2.5.0-rc.1", "2.5.0")
         for (i in 1 until ordered.size) {

@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">TwinDesk TV</string>
-    <string name="input_service">TwinDesk TV: cursor and keyboard</string>
-    <string name="input_service_desc">Lets the computer you connect to with TwinDesk use its mouse and keyboard on this TV. It reads only the text field in use, to type into it.</string>
+    <string name="input_service">TwinDesk TV</string>
+    <string name="input_service_desc">TwinDesk TV lets your paired computer share its screen, camera, sound, and files to this TV, and use its mouse and keyboard here. Accessibility is only used to inject pointer/keyboard input and read the active text field when typing.</string>
 </resources>

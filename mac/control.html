@@ -5,6 +5,7 @@
   <meta charset="utf-8">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:">
   <title>TwinDesk</title>
+  <link rel="stylesheet" href="../shared/boot.css">
   <link rel="stylesheet" href="control.css">
   <link rel="stylesheet" href="control-pages.css">
   <link rel="stylesheet" href="../shared/phonehub.css">
@@ -28,8 +29,8 @@
   <link rel="stylesheet" href="../shared/ui-key-presets.css">
 </head>
 <body>
+  <div id="boot" aria-hidden="true"><div class="boot-mark"></div><b>TwinDesk</b><small></small><em></em></div>
   <nav id="sidebar" aria-label="Sections" data-i18n-label="Sections">
-    <div class="side-drag" aria-hidden="true"></div>
     <div class="identity">
       <div class="app-mark" aria-hidden="true"></div>
       <div class="who">
@@ -37,10 +38,12 @@
         <div class="peer"><span id="peer-dot" class="dot"></span><span id="peer-text" data-i18n>Not connected</span></div>
       </div>
     </div>
-    <div id="phones"></div>
-    <div id="pcs"></div>
-    <div id="webdevs"></div>
-    <ul id="nav" role="tablist"></ul>
+    <div id="side-scroll">
+      <div id="phones"></div>
+      <div id="pcs"></div>
+      <div id="webdevs"></div>
+      <ul id="nav" role="tablist"></ul>
+    </div>
   </nav>
 
   <main id="content">
@@ -73,6 +76,7 @@
     <div id="pages"></div>
   </main>
 
+  <script src="../shared/boot.js"></script>
   <script src="../shared/lang/en.js"></script>
   <script src="../shared/lang/pick.js"></script>
   <script src="../shared/i18n.js"></script>
