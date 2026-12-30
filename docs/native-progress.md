@@ -130,6 +130,11 @@ release tags for the old clients: `git fetch --tags`.
 
 - `link`: a host typed by name, not by number, isn't looked up yet. The input lane's part of hello and welcome comes with `inputlane`.
 - `server`: files on its port (`files-https`), the relay (`oneport`), several devices at once (`mesh-server`).
+- `share-one`: how far it is. **Tested** on Linux with X11 (virtual screens, x264): today's `pcscreen.js` and `screen.js` line for line
+  with 1500 random scripts; two engines paired over a real session, both ways, the picture's colours read back from the
+  viewer's window; another size, stop and start, the capture killed, the connection gone and back, quitting in the middle, an
+  older device. **Not tested**: two real computers, hardware encoders, a real window manager, minimizing by hand. The Mac's
+  part is built and tried by CI only. Below: what isn't there yet.
 - `share-one`: Wayland's picker (the portal over D-Bus; `sharing` has its side of it, `pipewire.cpp` takes the stream), the virtual
   monitor for Extend (`vdd.js`; until then Extend is Mirror, as where a desktop can't add one), sound (`sound`), pointer and
   keys from the viewer's window (`kvm`), its bar, full screen and Playback › Steady, several streams of multi-device, Windows.
