@@ -23,6 +23,21 @@ Work branch: `native`. 3.6 is closed: nothing here goes to `main` or into a rele
    BSD, with its notice in a `THIRD_PARTY.md` beside it.
 6. **Every pull of the network, a file or another program is checked** for length and kind before it's used.
 
+## The mouse never waits
+
+Nothing may hold up the pointer, clicks or keys: not files, the clipboard, a shared screen, sound, a slow disk or a busy engine.
+
+- **On the network** input has a lane of its own: its own socket and thread, marked urgent (`native/tdfast`). That's so today.
+- **In the engine it isn't so yet. Open, for `kvm`, before it's called done.** `LaneCalls::call` in `native/engine/lane.cpp` hands
+  every move, click and key to the engine's main thread (`loop.post`). While that thread is busy, they wait. Seen in the code, not
+  measured. Today's app doesn't have this: its helper is a program of its own.
+- **What it has to be:** input on a thread of its own from end to end, on both computers: taking it from the system, the lane,
+  clicks and keys in their order, putting it into the system. The main thread may wait for the input thread, never the other way.
+  No disk, no big message and no lock held for long on it.
+- **The test:** freeze the main thread for 300 ms at a time while the mouse moves and clicks. The moves and clicks have to arrive as
+  fast as without it, in the same order, each once. It has to fail with the code as it is now.
+- **Every other piece:** big work (pictures, files, encoding) goes on a thread of its own, not on the main one, and never on input's.
+
 ## What "done" means
 
 - The C++ and today's JavaScript get the same input, scripted and random, and what they say, save and send is the same.
@@ -72,7 +87,7 @@ None of this runs in the app people have: the engine there is still JavaScript i
 | `identity` | Making and keeping the certificate, on each system | `*/identity.js` | – | |
 | `files-https` | Files over HTTPS on the session's port | `shared/fastfile.js` | – | |
 | `oneport` | Everything through one port: the relay, and tdRTC's TURN client | `shared/{oneport,turn}.js` | – | |
-| `pairsync` | Paired devices kept the same everywhere | `*/pairsync.js`, `shared/pairsync-mesh.js` | `mesh-server` | |
+| `pairsync` | Paired devices kept the same everywhere | `*/pairsync.js`, `shared/pairsync-mesh.js` | – | `native` |
 | `ble-linux` | Sessions through Bluetooth: BlueZ over D-Bus | `shared/blepipe.js`, `linux/` helper | – | |
 | `ble-win` | The same on Windows (WinRT) | `shared/blepipe.js`, `windows/` helper | `sockets-win` | |
 | `ble-mac` | The same on the Mac (CoreBluetooth) | `shared/blepipe.js`, `mac/` helper | – | |
@@ -93,7 +108,7 @@ None of this runs in the app people have: the engine there is still JavaScript i
 | Id | Piece | Today's code | Needs | Taken by |
 |---|---|---|---|---|
 | `clipboard` | Text, pictures and files | `*/clip.js`, `*/mesh/clip.js`, `shared/clipimage.js` | – | `native-clipboard` |
-| `kvm` | Mouse and keyboard crossing between computers. **Begun**: what it stands on is done, the crossing itself (`kvm.js`) isn't | `*/kvm.js`, `*/mesh/{kvm,layout-sync}.js`, `shared/{preset-input,key-presets,kvm-edges}.js` | – | `native-kvm` |
+| `kvm` | Mouse and keyboard crossing between computers, on a thread of their own: *The mouse never waits*, above. **Begun**: what it stands on is done, the crossing itself (`kvm.js`) isn't | `*/kvm.js`, `*/mesh/{kvm,layout-sync}.js`, `shared/{preset-input,key-presets,kvm-edges}.js` | – | `native-kvm` |
 
 ### Windows of the app
 
@@ -145,7 +160,7 @@ release tags for the old clients: `git fetch --tags`.
   **Tested:** the same made-up packets and messages to it and to `inputlane.js`, lost, twice, reordered or broken: the same clicks, at the
   same places; a lane that goes down and comes back; two devices; the C++ link and server agreeing on one; threads.
   **Not tested:** two real computers, real Wi-Fi, Windows.
-- `kvm`: still to come are the layout kept and sent between devices (`mesh/layout-sync.js`), key presets, and `kvm.js` itself, for one
+- `kvm`: input on a thread of its own (*The mouse never waits*) isn't there yet. Also still to come are the layout kept and sent between devices (`mesh/layout-sync.js`), key presets, and `kvm.js` itself, for one
   device and for several, on the three systems. Nothing of it moves a real mouse yet.
   **Tested:** made-up maps, keyboards, portals and times to the C++ and the JavaScript: the same answers, in the same order.
   **Not tested:** a real mouse or keyboard, two real computers. Export and import of portals stay in the window's page.
