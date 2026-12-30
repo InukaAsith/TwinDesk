@@ -84,7 +84,7 @@ None of this runs in the app people have: the engine there is still JavaScript i
 
 | Id | Piece | Today's code | Needs | Taken by |
 |---|---|---|---|---|
-| `kvm` | Mouse and keyboard crossing between computers | `*/kvm.js`, `*/mesh/kvm.js`, `shared/layout*.js` | – | |
+| `kvm` | Mouse and keyboard crossing between computers | `*/kvm.js`, `*/mesh/kvm.js`, `shared/layout*.js` | – | `native-kvm` |
 | `clipboard` | Text, pictures and files | `*/clip.js`, `*/mesh/clip.js`, `shared/clipimage.js` | – | |
 
 ### Windows of the app
