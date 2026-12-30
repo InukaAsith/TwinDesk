@@ -15,6 +15,7 @@
 #include <mftransform.h>
 #include <mutex>
 #include <thread>
+#include <utility>
 
 namespace td {
 namespace {
@@ -50,6 +51,7 @@ public:
       win_ = got.get();
       if (win_) canDraw_ = drawing();
     }
+    if (window) tell(win_ && canDraw_ ? "shown" : "failed");
   }
   ~WinView() override {
     {
@@ -57,7 +59,7 @@ public:
       t_.Reset(), chain_.Reset(), target_.Reset();
     }
     if (pump_.joinable()) {
-      if (win_) PostMessageW(win_, WM_APP, 0, 0);
+      if (win_) PostMessageW(win_, kEnd, 0, 0);
       pump_.join();
     }
     quit_.set_value();
@@ -88,9 +90,91 @@ public:
     return true;
   }
 
+  void clear() override {
+    std::lock_guard<std::mutex> l(m_);
+    t_.Reset();
+    if (!canDraw_) return;
+    context_->ClearState();
+    if (!target_) return;
+    const float black[4] = {0, 0, 0, 1};
+    context_->ClearRenderTargetView(target_.Get(), black);
+    chain_->Present(0, tear_ ? DXGI_PRESENT_ALLOW_TEARING : 0);
+  }
+
+  void onWindow(std::function<void(const char *)> fn) override {
+    const char *now = nullptr;
+    {
+      std::lock_guard<std::mutex> l(tell_);
+      told_ = fn, now = state_;
+    }
+    if (now && fn) fn(now);
+  }
+  void title(const std::string &t) override {
+    if (win_) SendNotifyMessageW(win_, kTitle, 0, LPARAM(new std::wstring(wide(t))));
+  }
+  void front() override {
+    if (win_) PostMessageW(win_, kFront, 0, 0);
+  }
+
 private:
+  enum : UINT { kEnd = WM_APP, kTitle, kFront, kShape };
+
+  static std::wstring wide(const std::string &t) {
+    std::wstring name(t.size() + 1, 0);
+    name.resize(size_t(std::max(0, MultiByteToWideChar(CP_UTF8, 0, t.c_str(), int(t.size()), &name[0], int(name.size())))));
+    return name;
+  }
+
+  void tell(const char *what) {
+    std::function<void(const char *)> fn;
+    {
+      std::lock_guard<std::mutex> l(tell_);
+      fn = told_, state_ = what;
+    }
+    if (fn) fn(what);
+  }
+
+  // The window takes the picture's shape, in the room it has: a portrait screen isn't a small one between black bars.
+  static void shape(HWND win, int w, int h) {
+    if (IsZoomed(win) || IsIconic(win)) return;
+    RECT out{}, in{};
+    MONITORINFO m{};
+    m.cbSize = sizeof m;
+    if (!GetWindowRect(win, &out) || !GetClientRect(win, &in) || !GetMonitorInfoW(MonitorFromWindow(win, MONITOR_DEFAULTTONEAREST), &m)) return;
+    const RECT &area = m.rcWork;
+    const int edgeW = out.right - out.left - in.right, edgeH = out.bottom - out.top - in.bottom;
+    const double a = double(w) / h, side = std::max(in.right, in.bottom);
+    const double nw = a >= 1 ? side : side * a, nh = a >= 1 ? side / a : side;
+    const double k = std::min({1.0, (area.right - area.left - edgeW) / nw, (area.bottom - area.top - edgeH) / nh});
+    const int iw = std::max(64, int(nw * k + 0.5)) + edgeW, ih = std::max(64, int(nh * k + 0.5)) + edgeH;
+    const int x = std::max(int(area.left), std::min(int(out.left), int(area.right) - iw)), y = std::max(int(area.top), std::min(int(out.top), int(area.bottom) - ih));
+    SetWindowPos(win, nullptr, x, y, iw, ih, SWP_NOZORDER | SWP_NOACTIVATE);
+  }
+
+  LRESULT heard(HWND w, UINT m, WPARAM a, LPARAM b) {
+    switch (m) {
+      case WM_CLOSE: return ShowWindow(w, SW_HIDE), tell("closed"), 0; // whoever made the view ends it
+      case WM_SIZE:
+        if (a == SIZE_MINIMIZED) small_ = true, tell("minimized");
+        else if (std::exchange(small_, false)) tell("restored");
+        return 0;
+      case kEnd: return DestroyWindow(w), 0;
+      case kTitle: {
+        const std::unique_ptr<std::wstring> t(reinterpret_cast<std::wstring *>(b));
+        return SetWindowTextW(w, t->c_str()), 0;
+      }
+      case kFront: return ShowWindow(w, IsIconic(w) ? SW_RESTORE : SW_SHOW), SetForegroundWindow(w), 0;
+      case kShape: return shape(w, int(a), int(b)), 0;
+      case WM_DESTROY: return PostQuitMessage(0), 0;
+      case WM_ERASEBKGND: return 1;
+    }
+    return DefWindowProcW(w, m, a, b);
+  }
+
   bool open(const Picture &p) {
     t_.Reset();
+    // Not for each size: a busy stream may be scaled down and back.
+    if (win_ && (!w_ || !h_ || std::abs(double(w_) / h_ - double(p.w) / p.h) > 0.02 * w_ / h_)) PostMessageW(win_, kShape, WPARAM(p.w), LPARAM(p.h));
     const MFT_REGISTER_TYPE_INFO in{MFMediaType_Video, p.codec == H265 ? MFVideoFormat_HEVC : MFVideoFormat_H264};
     IMFActivate **all = nullptr;
     UINT32 n = 0;
@@ -295,26 +379,25 @@ private:
   void pump(const std::string &title, std::promise<HWND> &made) {
     WNDCLASSW c{};
     c.lpfnWndProc = [](HWND w, UINT m, WPARAM a, LPARAM b) -> LRESULT {
-      if (m == WM_CLOSE) return ShowWindow(w, SW_HIDE), 0; // whoever made the view ends it
-      if (m == WM_APP) return DestroyWindow(w), 0;
-      if (m == WM_DESTROY) return PostQuitMessage(0), 0;
-      if (m == WM_ERASEBKGND) return 1;
+      if (m == WM_NCCREATE) SetWindowLongPtrW(w, GWLP_USERDATA, LONG_PTR(reinterpret_cast<CREATESTRUCTW *>(b)->lpCreateParams));
+      if (const auto me = reinterpret_cast<WinView *>(GetWindowLongPtrW(w, GWLP_USERDATA))) return me->heard(w, m, a, b);
       return DefWindowProcW(w, m, a, b);
     };
     c.hInstance = GetModuleHandleW(nullptr);
     c.lpszClassName = L"TwinDeskStream";
     c.hCursor = LoadCursorW(nullptr, MAKEINTRESOURCEW(32512)); // the arrow
     RegisterClassW(&c);
-    std::wstring name(title.size() + 1, 0);
-    name.resize(size_t(std::max(0, MultiByteToWideChar(CP_UTF8, 0, title.c_str(), int(title.size()), &name[0], int(name.size())))));
-    HWND w = CreateWindowExW(0, c.lpszClassName, name.c_str(), WS_OVERLAPPEDWINDOW | WS_VISIBLE, CW_USEDEFAULT, CW_USEDEFAULT, 960, 640, nullptr, nullptr, c.hInstance, nullptr);
+    HWND w = CreateWindowExW(0, c.lpszClassName, wide(title).c_str(), WS_OVERLAPPEDWINDOW | WS_VISIBLE, CW_USEDEFAULT, CW_USEDEFAULT, 960, 640, nullptr, nullptr, c.hInstance, this);
     made.set_value(w);
     if (!w) return;
     MSG m;
     while (GetMessageW(&m, nullptr, 0, 0) > 0) TranslateMessage(&m), DispatchMessageW(&m);
   }
 
-  std::mutex m_;
+  std::mutex m_, tell_;
+  std::function<void(const char *)> told_; // under tell_, as what's next
+  const char *state_ = nullptr;
+  bool small_ = false; // the window's thread
   bool ok_ = false, canDraw_ = false, tear_ = false;
   std::promise<bool> started_;
   std::promise<void> quit_;
