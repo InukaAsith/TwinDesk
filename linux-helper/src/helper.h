@@ -166,6 +166,7 @@ void wl_arm_return(int on, const char *sideList, int side, double resistance);
 void wl_inject(const JObj *ev);
 void wl_move_rel(double dx, double dy);
 void wl_move_to(int x, int y);
+void wl_point_to(int x, int y); // the moveTo command: wl_move_to and a push at the desktop's outer edge (#988)
 void wl_button(int b, int down);
 void wl_pen_moved(int x, int y); // the pen put the pointer there (pen.c)
 void wl_release_all(void);
