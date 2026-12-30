@@ -36,6 +36,7 @@ Work branch: `native`. 3.6 is closed: nothing here goes to `main` or into a rele
 | HTTPS and WebSockets | `native/engine/web` | `ws`, `https` | `test/server.js` |
 | Pairing, the host's side | `native/engine/pairing` | `hostpair.js`, `pairfail.js`, `reclaim.js` | `test/pairing.js` |
 | Sessions, the host's side | `native/engine/server` | `server.js` (one device) | `test/server.js`, with `link.js` of 5 old releases |
+| Files over HTTPS on the session's port, and in parallel ranges that go on where they stopped (fx2) | `native/engine/{files,fx2,fx2engine,http,disk}` | `shared/{fastfile,fx2,fx2-engine}.js` | `test/files.js`, on Linux and macOS |
 | Quiet links | `native/engine/quiet` | `shared/quiet.js` | in the two around it |
 | Finding devices | `native/engine/discovery` | `{linux,windows}/discovery.js`, `shared/{ifaces,ports}.js` | `test/discovery.js` |
 | Multi-device: a link for each computer, who dials whom, its files | `native/engine/links` | `{linux,windows}/mesh/{links,store}.js` | `test/links.js` |
@@ -61,7 +62,7 @@ None of this runs in the app people have: the engine there is still JavaScript i
 | `mac-link` | The Mac's own server, pairing, link and discovery | `mac/{server,pairing,link,discovery}.js`, `mac/mesh/link.js` | – | |
 | `sockets-win` | Loop and web on Windows: `WSAPoll`, Winsock | – | – | |
 | `identity` | Making and keeping the certificate, on each system | `*/identity.js` | – | |
-| `files-https` | Files over HTTPS on the session's port, and in parallel ranges (fx2) | `shared/{fastfile,fx2,fx2-engine}.js` | – | `native-files-https` |
+| `files-receive` | Who takes the files: Send files' receivers, and the half-received ones kept to go on with | `*/filerecv.js`, `mac/drop.js`, `shared/{partials,received,atomicfile}.js` | – | |
 | `oneport` | Everything through one port: the relay, and tdRTC's TURN client | `shared/{oneport,turn}.js` | – | |
 | `pairsync` | Paired devices kept the same everywhere | `*/pairsync.js`, `shared/pairsync-mesh.js` | `mesh-server` | |
 | `ble-linux` | Sessions through Bluetooth: BlueZ over D-Bus | `shared/blepipe.js`, `linux/` helper | – | |
@@ -106,6 +107,7 @@ they count as done; so does the Mac, whose CI machine has no Bluetooth, trackpad
 ## How to test
 
     native/engine/test/run.sh [seed]     the engine; a seed repeats the random parts
+    native/engine/test/files.sh [seed]   of those, only the files over HTTPS
     native/tdrtc/test/run.sh             tdRTC; ELECTRON=<path to electron> for the one with Chromium
     native/shell/test/run.sh             the window on Linux; ASAN=1 with the checkers
     cargo test --release --manifest-path native/tdstream/Cargo.toml
@@ -120,11 +122,17 @@ release tags for the old clients: `git fetch --tags`.
 - 1,000 devices found at most: a flood of made-up ones ends there.
 - The list of devices is sorted by a small table of ours (Latin letters with their accents, signs, digits), not by ICU.
 - A name cut at its limit isn't cut through the middle of an emoji.
+- Files: the ranges' engine is a thread, not a process of its own, so there's no crash to come back from. One whose size changed
+  since it was offered ends at once ("the file changed", "the file shrank"): today's sends too much, or stands still for half a minute.
+  No byte for 30 s ends a connection while it's being made too. A range with too few bytes is hung up on, not left waiting.
+  A 200 that comes before everything was sent isn't taken for "done". A request without an HTTP version is refused.
 
 ## Not moved yet inside finished pieces
 
 - `link`: a host typed by name, not by number, isn't looked up yet. The input lane's part of hello and welcome comes with `inputlane`.
-- `server`: files on its port (`files-https`), the relay (`oneport`), several devices at once (`mesh-server`).
+- `files`: `receiverHook`, `streamPressure` and `streamReady` of `fastfile.js` come with `files-receive`. `Server::Hooks` has a place for the
+  files (`request`, `welcome`, `fx2Port`, `fx2Wait`), and `link` for its part of hello; the app that joins them comes with `swap`.
+- `server`: the relay (`oneport`), several devices at once (`mesh-server`).
 
 ## Found on the way
 

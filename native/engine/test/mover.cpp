@@ -107,7 +107,7 @@ int main(int argc, char **argv) {
       else if (what == "accept") {
         Coming f;
         f.path = o["path"].s(), f.size = int64_t(o["size"].num()), f.slow = o["slow"].num(), f.rs = o["rs"], f.late = o["late"].yes();
-        files[id] = std::move(f), say({"accepted"});
+        files[id] = std::move(f), say(Json::List{"accepted", id});
       } else if (what == "send") {
         const auto sent = std::make_shared<double>(0);
         fx.send(id, o["path"].s(), int64_t(o["size"].num()), [=](int64_t n) { *sent += double(n); }, [=, &fx](const FileError *e, const std::string &sha) {

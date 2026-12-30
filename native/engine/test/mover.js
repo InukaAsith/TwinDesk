@@ -64,7 +64,7 @@ require('readline').createInterface({ input: process.stdin }).on('line', async (
     if (fx2) await fx2.whenReady(5000);
     say('ready', fx2 ? fx2.port : 0, fx2 ? fx2.plainPort : 0);
   } else if (o.op === 'running') say('running', !!fx2 && fx2.state !== 'stopped');
-  else if (o.op === 'accept') { files.set(id, { path: o.path, size: o.size, slow: o.slow, late: o.late, rs: o.rs, got: 0, seq: 0 }); say('accepted'); }
+  else if (o.op === 'accept') { files.set(id, { path: o.path, size: o.size, slow: o.slow, late: o.late, rs: o.rs, got: 0, seq: 0 }); say('accepted', id); }
   else if (o.op === 'send') {
     let sent = 0;
     fx.send(id, o.path, o.size, (n) => { sent += n; }, o.rs || null).then((sha256) => say('sent', id, sent, { t: 'file.end', id, sha256, ...fx.endFields(id) }), (e) => say('unsent', id, e.message, !!e.early));

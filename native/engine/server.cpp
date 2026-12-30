@@ -17,6 +17,10 @@ bool loopback(const std::string &a) { return a == "127.0.0.1" || a == "::1"; }
 Server::Server(Loop &loop, Quiet &quiet, const std::string &key, const std::string &cert, int port, std::string word, Hooks hooks)
     : loop_(loop), quiet_(quiet), word_(std::move(word)), on_(std::move(hooks)), wanted_(port), web_(loop, key, cert, size_t(kMax)) {
   web_.onSocket = [this](std::shared_ptr<WebSocket> ws) { connection(std::move(ws)); };
+  if (on_.request) {
+    http_ = std::make_unique<HttpServer>(loop, 5000, on_.request); // Node's time for the next request
+    web_.onHttp = [this](Handed &&h) { http_->adopt(std::make_shared<Wire>(loop_, std::move(h.ssl), h.fd, true), std::move(h.bytes)); };
+  }
   unquiet_ = quiet_.onChange([this] { if (tick_) liveness(); }); // a hold reaches the other end at once
 }
 

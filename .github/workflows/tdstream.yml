@@ -18,6 +18,18 @@ jobs:
       # The clients of old releases, to connect with.
       - run: for t in v2.0.0 v2.5.3 v3.0.0 v3.4.2 v3.6.5; do git fetch -q --depth 1 origin "refs/tags/$t:refs/tags/$t"; done
       - run: native/engine/test/run.sh
+  # The engine's parts that are for the Mac too.
+  engine-mac:
+    runs-on: macos-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: |
+          o=$(brew --prefix openssl@3)
+          export CXX="clang++ -I$o/include -L$o/lib -Wno-unused-command-line-argument"
+          PATH="$o/bin:$PATH" native/engine/test/files.sh
   # Our own WebRTC: known answers, bad lines, and there and back through a real Chromium.
   tdrtc:
     strategy:
