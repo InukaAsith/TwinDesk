@@ -2,15 +2,16 @@
 // The program the engine starts for a screen (engine/screens.cpp), so that capture, codecs and the window are only in
 // memory while they're used. It says and is told one JSON object a line; it ends when its stdin does.
 //   tdscreen monitors   {"monitors":[…]} and ends
-//   tdscreen share      told {op:'share', session, key, display|x,y,w,h, width, height, fps, mbps, h265, strict} and {op:'peer', ip, port};
+//   tdscreen share      told {op:'share', session, key, display|x,y,w,h, width, height, fps, mbps, h265, strict, audioLabel?} and {op:'peer', ip, port};
 //                       says ready (its port), live, stats, and failed {why: 'capture'|'line'}
-//   tdscreen view       a window; told {op:'join', session, key, ip, port}, leave, title, front; says ready, showing,
+//   tdscreen view       a window; told {op:'join', session, key, ip, port}, leave, title, front, audio {on, volume}; says ready, showing,
 //                       stats, window, and failed
 // Through WebRTC (rtc.cpp) both speak as today's windows do: share is told start, rtc2.answer, rtc2.ice, rtc.detail and
 // says rtc2.offer, rtc2.ice, {status} and stats; view is told rtc.offer, rtc.ice, stream.stop and says rtc.answer, rtc.ice.
 #include "../engine/json.h"
 #include "rtc.h"
 #include "screen.h"
+#include "screensound.h"
 #include <atomic>
 #include <iostream>
 #include <mutex>
@@ -84,6 +85,10 @@ private:
     if (m["strict"].yes()) to.strict = true, tds_strict(tds_); // TwinDesk without Node.js
     line_ = {};
     share_ = Share::start(to, o);
+    if (m["audioLabel"]) {
+      sound_ = std::make_unique<ScreenSoundOut>(m["audioLabel"].s(), [t = tds_](int64_t, const uint8_t *d, size_t n) { tds_sound(t, d, n); });
+      if (!sound_->on()) sound_.reset();
+    }
     say({{"say", "ready"}, {"port", int(tds_port(tds_))}});
   }
   void fail(const char *why, const std::string &error) {
@@ -91,7 +96,7 @@ private:
     say({{"say", "failed"}, {"why", why}, {"error", error}});
   }
   void stop() {
-    share_.reset();
+    sound_.reset(), share_.reset();
     if (tds_) tds_close(tds_);
     tds_ = nullptr;
   }
@@ -99,6 +104,7 @@ private:
   std::unique_ptr<RtcSender> rtc_;
   tds *tds_ = nullptr;
   std::unique_ptr<Share> share_;
+  std::unique_ptr<ScreenSoundOut> sound_;
   Line line_;
   bool live_ = false, over_ = false;
   int ticks_ = 0;
@@ -137,6 +143,7 @@ public:
     else if (op.is("leave")) leave(), view_->clear();
     else if (op.is("title")) view_->title(m["title"].s());
     else if (op.is("front")) view_->front();
+    else if (op.is("audio")) sound_.volume(m["on"].yes(), m["volume"].num(1));
   }
   void tick() {
     if (rtc_) {
@@ -171,6 +178,7 @@ private:
       std::lock_guard<std::mutex> l(v->m_);
       v->refused_++;
     };
+    cb.sound = [](void *c, uint32_t n, const uint8_t *d, size_t len) { static_cast<Viewer *>(c)->sound_.push(int64_t(n) * kScreenSoundMs * kSoundRate / 1000, d, len); };
     {
       std::lock_guard<std::mutex> l(m_);
       waiting_ = true, w_ = h_ = pictures_ = refused_ = 0;
@@ -190,16 +198,18 @@ private:
       waiting_ = true, w_ = h_ = pictures_ = refused_ = 0;
     }
     rtc_ = true;
-    watching_ = std::make_unique<RtcViewer>(*view_, m, m["steady"].yes(), say);
+    watching_ = std::make_unique<RtcViewer>(*view_, sound_, m, m["steady"].yes(), say);
   }
   void leave() {
     watching_.reset(), rtc_ = false;
     if (tds_) tds_close(tds_); // after it no callback runs
     tds_ = nullptr, rx_ = nullptr;
+    sound_.end();
     std::lock_guard<std::mutex> l(m_);
     waiting_ = false;
   }
 
+  ScreenSoundIn sound_;
   std::unique_ptr<RtcViewer> watching_; // through WebRTC
   std::atomic<bool> rtc_{false};
   tds *tds_ = nullptr;
