@@ -175,7 +175,7 @@ std::string Partials::whole(const std::string &from, const Json &rs, int64_t siz
 // its name only when it's whole.
 std::string Partials::landed(const EntryPtr &e) {
   const auto st = places::look(e->final);
-  if (e->ino.empty() || !st.file || st.id != e->ino) return "";
+  if (e->ino.empty() || !st.file || st.id != e->ino || st.size != e->size) return ""; // the size too: a number is given again once its file has gone
   if (places::look(e->part).there) places::remove(e->part); // its other name
   done(e, e->final);
   return e->final;
