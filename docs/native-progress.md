@@ -10,7 +10,8 @@ Work branch: `native`. 3.6 is closed: nothing here goes to `main` or into a rele
 ## Now: who does what
 
 Written 30 December 2026. Four sessions beside the main one. Everything from the earlier branches is in `native`: start from there.
-Were you told a number? That's your job. If not, take the first one whose row under *Open pieces* has no name in *Taken by*.
+Were you told a number? That's your job. If not, fetch, and take the first job whose rows
+under *Open pieces* still say "job" and its number in *Taken by*: a branch's name there means somebody has it.
 
 | Job | Branch | In short |
 |---|---|---|
@@ -95,7 +96,6 @@ Rows: `phones-adb`, then `phones-hub`. Files: `native/engine/{adb,scrcpy,phonein
 1. `*/adb.js` and `shared/{adbmdns,adbqr,adbrest,adbtrack}.js`: finding, pairing, connecting. Speak to the `adb` program as today.
 2. `*/scrcpy.js`: a session's three streams, its messages and its picture.
 3. `*/phone-bridge.js`, `shared/{phoneinput,phonemodes}.js`, `*/android-keys.js`. What moves the pointer goes on `Input`'s thread.
-   Compare your copy with `origin/main` first: `*/phone-bridge.js` may have two later fixes there. The C++ needs them too.
 4. `*/phoneview.js`: which windows there are, their sizes and states. The picture goes to `native/screen`'s viewer (`View`), a
    program of its own, with minimise, maximise and close.
 5. `phones-hub`: `shared/{phonehub,phonehub-link,ancs*,callbridge,callring}.js`, `*/{notifs,callaudio}.js`.
