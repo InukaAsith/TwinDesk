@@ -90,6 +90,7 @@ class ViewerActivity : ComponentActivity() {
                 core.screen.videoMetrics(it, data.optInt("generation"), data.optInt("session"), data.optInt("w"), data.optInt("h"),
                     data.optInt("fps", -1), data.optInt("kbps", -1), data.optLong("dropped", -1))
             }
+            if (ev == "sound" && data != null) picture?.sound = data.optBoolean("on")
             if (ev == "place" && data != null) picture?.place(data.optDouble("x"), data.optDouble("y"), data.optDouble("zoom", 1.0))
             if (ev == "playing" && data != null) core.screen.playing(data.optInt("w"), data.optInt("h"))
         }

@@ -101,6 +101,13 @@ class TdPictureTest {
         until("its numbers", 10000) { core.screen.lastDoctorSample?.let { (it.fps ?: 0) > 0 && (it.kbps ?: 0) > 0 } == true }
         Log.i("TdTest", "numbers: ${core.screen.doctorSummary}")
 
+        // The computer plays a tone (android.js); this one's Sound is off, then on.
+        assertEquals("heard with Sound off", 0L, core.screen.picture!!.loud)
+        core.screen.setOpt("screen.sound", true)
+        until("the sound", 15000, { "${core.screen.picture?.loud}" }) { (core.screen.picture?.loud ?: 0) in 200..400 }
+        core.screen.setOpt("screen.sound", false)
+        until("quiet", 5000) { core.screen.picture?.loud == 0L }
+
         val (x, y) = at(b, 0.25, 0.75)
         tap(x, y) // android.js hears it at 0.25, 0.75
         Thread.sleep(600)

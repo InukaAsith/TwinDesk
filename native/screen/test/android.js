@@ -17,7 +17,12 @@ const adb = (...a) => cp.spawnSync('adb', a, { encoding: 'utf8', maxBuffer: 1 <<
 
 (async () => {
   const x = run('Xvfb', ['-displayfd', '3', '-screen', '0', '1920x1080x24', '-nolisten', 'tcp'], { stdio: ['ignore', 'ignore', 'ignore', 'pipe'] });
-  const env = { ...process.env, DISPLAY: ':' + await new Promise((ok) => x.stdio[3].once('data', (d) => ok(String(d).trim()))) };
+  const { computer, tone } = require('./sound.js')(), pulse = await computer('a');
+  pulse.pactl('load-module', 'module-null-sink', 'sink_name=twindesk_cap', 'rate=48000');
+  pulse.pactl('load-module', 'module-remap-source', 'master=twindesk_cap.monitor', 'source_name=twindesk_sound', 'source_properties=device.description=TwinDesk-Sound');
+  pulse.pactl('set-default-sink', 'twindesk_cap');
+  tone(pulse.env);
+  const env = { ...process.env, ...pulse.env, DISPLAY: ':' + await new Promise((ok) => x.stdio[3].once('data', (d) => ok(String(d).trim()))) };
   run(path.join(out, 'pixels'), ['paint', '900'], { env, stdio: 'ignore' });
   cp.execFileSync('openssl', ['req', '-x509', '-newkey', 'ec', '-pkeyopt', 'ec_paramgen_curve:prime256v1', '-nodes', '-keyout', `${dir}/key.pem`, '-out', `${dir}/cert.pem`, '-days', '3', '-subj', '/CN=t'], { stdio: 'ignore' });
   fs.writeFileSync(`${dir}/fp`, new (require('crypto').X509Certificate)(fs.readFileSync(`${dir}/cert.pem`)).fingerprint256.replace(/:/g, '').toLowerCase());
@@ -33,6 +38,7 @@ const adb = (...a) => cp.spawnSync('adb', a, { encoding: 'utf8', maxBuffer: 1 <<
     if (m[0] === 'request' && m[1]) host.stdin.write('{"op":"respond"}\n');
   }));
   port = await listening;
+  host.stdin.write('{"op":"config","sound":"TwinDesk-Sound"}\n');
 
   adb('logcat', '-c');
   const t = run('adb', ['shell', 'am', 'instrument', '-w', '-e', 'port', String(port), 'com.twindesk.android.preview.test/androidx.test.runner.AndroidJUnitRunner']);

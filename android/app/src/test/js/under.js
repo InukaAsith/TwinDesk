@@ -18,17 +18,17 @@ async function open(browser, opts) {
     window.sent = []; window.told = [];
     const tell = (name) => (...a) => { window.told.push([name, ...a]); };
     window.TD = { send: (s) => { const m = JSON.parse(s); window.sent.push(m); if (window.answer) window.answer(m); }, ready() {}, haptic() {}, tick() {},
-      videoState: tell('videoState'), videoMetrics: tell('videoMetrics'), playing: tell('playing'), place: tell('place'), detail() {}, canDecodeVideo: () => false };
+      videoState: tell('videoState'), videoMetrics: tell('videoMetrics'), playing: tell('playing'), place: tell('place'), sound: tell('sound'), detail() {}, canDecodeVideo: () => false };
   });
   await p.goto(PAGE);
-  await p.evaluate((o) => { tdRecv({ t: 'opts', name: 'PC', inputOn: true, speed: 1, tap: true, touchpadZoom: true, ...o }); tdRecv({ t: 'screen.state', on: true, touch: false }); }, opts);
+  await p.evaluate((o) => { window.opts = o; tdRecv({ t: 'opts', name: 'PC', inputOn: true, speed: 1, tap: true, touchpadZoom: true, ...o }); tdRecv({ t: 'screen.state', on: true, touch: false }); }, opts);
   return { p, errors, cdp: await ctx.newCDPSession(p) };
 }
 
 // The picture: the app's, or a real WebRTC call from the page to itself.
 const show = {
   under: (p, w, h) => p.evaluate(([w, h]) => {
-    tdRecv({ t: 'tds.offer', session: 7, viewerGeneration: 3 });
+    tdRecv({ t: 'opts', name: 'PC', inputOn: true, speed: 1, tap: true, touchpadZoom: true, ...window.opts, sound: true }); tdRecv({ t: 'tds.offer', session: 7, viewerGeneration: 3, audio: true });
     tdRecv({ t: 'tds.size', session: 6, w: 1, h: 1 }); // one of before
     tdRecv({ t: 'tds.size', session: 7, w, h });
   }, [w, h]),
@@ -83,6 +83,7 @@ async function hands({ p, cdp }) {
         assert.deepStrictEqual(place.map((v) => (typeof v === 'number' ? Math.round(v * 1000) : v)), ['place', ...[x * 2, y * 2, z].map((v) => Math.round(v * 1000))]);
         const seen = await p.evaluate(() => [getComputedStyle(document.documentElement).backgroundColor, getComputedStyle(document.body).backgroundColor, getComputedStyle(document.getElementById('video')).visibility]);
         assert.deepStrictEqual(seen, ['rgba(0, 0, 0, 0)', 'rgba(0, 0, 0, 0)', 'hidden']);
+        assert.deepStrictEqual(await p.evaluate(() => told.filter((x) => x[0] === 'sound').pop()), ['sound', true]);
         await p.evaluate(() => { let n = 0; tdRecv({ t: 'tds.stats', session: 7, at: 1000, pictures: 0, refused: 0, bytes: 0 }); window.feed = setInterval(() => { n++; tdRecv({ t: 'tds.stats', session: 7, at: 1000 + n * 100, pictures: n * 6, refused: 2, bytes: n * 25000 }); }, 100); });
         await p.waitForFunction(() => told.some((x) => x[0] === 'videoMetrics' && x[5] === 60 && x[6] === 2000 && x[7] === 2), null, { timeout: 8000 });
         await p.evaluate(() => { clearInterval(feed); tdRecv({ t: 'tds.lost', session: 7 }); });

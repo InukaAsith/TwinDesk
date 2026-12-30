@@ -194,7 +194,7 @@ Nothing may hold up the pointer, clicks or keys: not files, the clipboard, a sha
 | The window on Windows: WebView2, all that Linux's has, global shortcuts, screen capture in a page | `native/shell/windows` | Electron | `test/run-windows.sh`, in CI |
 
 | What a viewer does on the screen, for the helper: pointer, stylus, fingers, wheel, keys | `native/engine/remoteinput` | `windows/remote-input.js` | `test/remoteinput.js` |
-| The Android viewer: TdStream onto a SurfaceView; WebRTC in the page for older computers and when TdStream finds no way. No sound over TdStream yet | `android/`, `native/tdstream` through the NDK | the page | CI's `android` (an emulator); no real device yet |
+| The Android viewer: TdStream onto a SurfaceView; WebRTC in the page for older computers and when TdStream finds no way | `android/`, `native/tdstream` through the NDK | the page | CI's `android` (an emulator); no real device yet |
 
 **In the preview on Windows,** this computer's screen goes out by `tdscreen` for every device: TdStream, or WebRTC (`tdrtc`, now on Windows
 too) where there's none. The page's own capture is left for what needs a relay (cable, Tailscale, one port). No sound with it yet.
@@ -403,7 +403,10 @@ release tags for the old clients: `git fetch --tags`.
   (`syscapture.js`, `audiohub.js`): `engine/soundlocal`, `test/soundlocal.js`. It asks today's helpers, as today.
 - **For main**: `Sound::Hooks::{acquire,release,setMute}` are `Loopback`'s on Linux and `SoundLocal`'s elsewhere; `carried` on the Mac:
   its sound goes with its screen now.
-- **Not there yet**: sound over TdStream in the Android viewer. Not heard by anyone on real speakers.
+- **Written**: sound over TdStream in the Android viewer (`screen/android/sound.cpp`, AAudio; Opus built with the app). CI's `android` plays a
+  tone on the computer and looks at how loud the tablet plays it. Not on a real phone. It doesn't ask for the audio focus, which the page did:
+  music on the phone goes on beside it.
+- **Not there yet**: Not heard by anyone on real speakers.
 - **For main**, the screen's sound: `Screens::Hooks::sound` and `soundOff` are `Loopback`'s acquire and release (Linux; elsewhere a label that
   isn't empty: Windows leaves out the program with that number, or for any other word the engine's own), `playing` is `{on, volume}`
   from `monitor.mute` and `monitor.volume`, and `applyAudio()` when those change. Without them all is as before.
