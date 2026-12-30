@@ -365,6 +365,10 @@ release tags for the old clients: `git fetch --tags`.
   explained yet; on Linux never seen.
 - `*/mesh/kvm.js` never tells the helper's lane that it isn't driven any more (`LaneDriven.home`, which the one-device `kvm.js` calls), so
   a late move may still come after the pointer went home. The C++ `LaneMesh` has `home` for `kvm` to call.
+- **On a Mac the input lane now and then never comes up**: macOS gives a socket for IPv6 with IPv4 a port that another program has on IPv4
+  (51 of 900 on the CI's Mac, `test/ports.js`), and that one gets the packets, so the mouse goes on the session's slower way. Seen in CI as "never
+  up". `native/tdfast` takes two sockets there now, as on Windows, which today's Mac helper gets too when it's built again.
+  `shared/inputlane.js`' own lane, used where the helper has none, still has it.
 - `linux/kvm.js` `jumpTo`: with one device it never starts the helper's capture (Windows' `_take` does, and so does `linux/mesh/kvm.js`), so
   the other computer waits for a mouse and keyboard that stay here. The C++ one starts it.
 - `mac/kvm.js`: with one device, coming home never takes the other computer's Caps Lock along: it asks whether we're home before the
