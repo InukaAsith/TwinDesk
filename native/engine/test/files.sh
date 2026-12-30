@@ -5,8 +5,8 @@ cd "$(dirname "$0")/.."
 mkdir -p out/files
 cc="${CXX:-c++} -std=c++17 -O1 -g -Wall -Wextra -Werror -Wno-missing-field-initializers -fsanitize=address,undefined -fno-sanitize-recover=all"
 ids= o=
-for f in loop web disk http files fx2engine fx2 filesmesh places partials transfers receive outbox drop identity safe test/queueing test/sending test/joined test/mover test/meshmover test/keeping test/receiving; do
-  case $f in filesmesh | places | partials | transfers | receive | outbox | drop | identity | safe | test/*) ;; *) o="$o out/files/$f.o";; esac
+for f in loop web disk http files fx2engine fx2 filesmesh places partials transfers receive outbox drop dragin program fm identity safe test/dragging test/queueing test/sending test/joined test/mover test/meshmover test/keeping test/receiving; do
+  case $f in filesmesh | places | partials | transfers | receive | outbox | drop | dragin | program | fm | identity | safe | test/*) ;; *) o="$o out/files/$f.o";; esac
   $cc -c $f.cpp -o "out/files/$(echo $f | tr / -).o" & ids="$ids $!"
 done
 for id in $ids; do wait "$id"; done
@@ -14,6 +14,7 @@ $cc $o out/files/test-mover.o -o out/mover-test -lssl -lcrypto -lpthread
 $cc $o out/files/filesmesh.o out/files/test-meshmover.o -o out/meshmover-test -lssl -lcrypto -lpthread
 $cc $o out/files/places.o out/files/partials.o out/files/test-keeping.o -o out/keeping-test -lssl -lcrypto -lpthread
 $cc $o out/files/places.o out/files/partials.o out/files/transfers.o out/files/receive.o out/files/test-receiving.o -o out/receiving-test -lssl -lcrypto -lpthread
+$cc $o out/files/places.o out/files/program.o out/files/dragin.o out/files/fm.o out/files/test-dragging.o -o out/dragin-test -lssl -lcrypto -lpthread
 keys=; [ "$(uname)" != Darwin ] || keys="-framework Security -framework CoreFoundation" # the Keychain, in safe
 send="$o out/files/places.o out/files/partials.o out/files/transfers.o out/files/outbox.o"
 $cc $send out/files/test-queueing.o -o out/outbox-test -lssl -lcrypto -lpthread
@@ -35,6 +36,7 @@ node test/keeping.js out/keeping-test 100 $((seed % 1000000)) & ids="$ids $!" # 
 node test/receive.js out/receiving-test 30 $((seed % 1000000)) & ids="$ids $!" # who takes them
 node test/outbox.js out/outbox-test 200 $((seed % 1000000)) & ids="$ids $!" # what waits to go
 for id in $ids; do wait "$id" || bad=1; done; ids=
+node test/dragin.js out/dragin-test 14 $((seed % 1000000)) & ids="$ids $!" # files dragged here
 node test/sending.js out/sending-test 15 $((seed % 1000000)) & ids="$ids $!" # who sends them
 rm -rf out/joined && mkdir out/joined
 out/joined-test out/joined 10 $((seed % 1000000)) 2> out/joined.log & ids="$ids $!" # files whole, from C++ to C++

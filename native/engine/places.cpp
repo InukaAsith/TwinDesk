@@ -320,6 +320,37 @@ std::string write(const std::string &p, const std::string &text) {
   return e;
 }
 
+std::string over(const std::string &tmp, const std::string &dest) {
+#ifdef _WIN32
+  // As on Unix: who reads the old one goes on with it (Windows 10 1709 on, NTFS). Else the plain way, tried for 0.3 s.
+  struct Info { // FILE_RENAME_INFO, with its flags
+    DWORD flags;
+    HANDLE root;
+    DWORD bytes;
+    wchar_t name[1];
+  };
+  const std::wstring to = wide(dest);
+  const HANDLE h = CreateFileW(wide(tmp).c_str(), DELETE | SYNCHRONIZE, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr, OPEN_EXISTING, 0, nullptr);
+  if (h != INVALID_HANDLE_VALUE) {
+    std::string b(sizeof(Info) + to.size() * sizeof(wchar_t), '\0');
+    auto *i = reinterpret_cast<Info *>(b.data());
+    i->flags = 3 /* REPLACE_IF_EXISTS | POSIX_SEMANTICS */, i->bytes = DWORD(to.size() * sizeof(wchar_t));
+    memcpy(i->name, to.data(), i->bytes);
+    const bool ok = SetFileInformationByHandle(h, FILE_INFO_BY_HANDLE_CLASS(22 /* FileRenameInfoEx */), i, DWORD(b.size())) != 0;
+    CloseHandle(h);
+    if (ok) return "";
+  }
+  for (DWORD ms = 10;; ms *= 2) {
+    if (MoveFileExW(wide(tmp).c_str(), to.c_str(), MOVEFILE_REPLACE_EXISTING)) return "";
+    const int e = failed();
+    if ((e != EBUSY && e != EPERM) || ms > 160) return fileError(e, "rename", dest);
+    Sleep(ms);
+  }
+#else
+  return ::rename(tmp.c_str(), dest.c_str()) == 0 ? "" : fileError(errno, "rename", dest);
+#endif
+}
+
 std::string place(const std::string &tmp, const std::string &dest) {
   int e = 0;
   // Moved only if nothing is there, in one go: not even something that came this moment is written over.
