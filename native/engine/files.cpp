@@ -467,7 +467,13 @@ void Files::pull(const std::string &id) {
   call->onClosed = [lost](const std::string &) { lost(); };
   call->onAnswer = [=](int status) {
     if (status != 200) return lost();
-    if (const InPtr r = weak.lock(); r && ours()) receive(id, r, nullptr);
+    const InPtr r = weak.lock();
+    if (!r || !ours()) return;
+    receive(id, r, nullptr);
+    c->onClosed = [=, cut = c->onClosed](const std::string &why) { // an answer that's no HTTP, before a byte of it: as none
+      const InPtr r = weak.lock();
+      r && why == "bad body" && !r->seq && r->data.empty() ? lost() : cut(why);
+    };
   };
 }
 
