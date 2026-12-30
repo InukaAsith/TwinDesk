@@ -123,7 +123,11 @@ Json Pairing::list() const {
 Json Pairing::pendingView() const {
   if (!pending_) return {};
   const Pending &p = *pending_;
-  return Json{{"name", p.name}, {"os", p.os}, {"code", p.code.empty() ? Json() : Json(p.code)}, {"confirmed", p.confirmed}, {"allowed", p.allowed}, {"wired", p.wired}, {"qr", p.qr}};
+  Json v = Json{std::initializer_list<std::pair<std::string, Json>>{}};
+  if (mac()) v.set("id", p.id);
+  v.set("name", p.name), v.set("os", p.os), v.set("code", p.code.empty() ? Json() : Json(p.code)), v.set("confirmed", p.confirmed);
+  v.set("allowed", p.allowed), v.set("wired", p.wired), v.set("qr", p.qr);
+  return v;
 }
 
 void Pairing::touch(const std::string &id) {
@@ -143,14 +147,14 @@ void Pairing::forget(const std::string &id) {
   }
   drop(id);
   save();
-  server_.closeDevice(id, "bad_token", "This computer forgot the pairing");
+  server_.closeDevice(id, "bad_token", mac() ? "This Mac forgot the pairing" : "This computer forgot the pairing");
   on_.change();
 }
 
 // Local Allow / Deny.
 void Pairing::respond(bool allow) {
   if (!pending_) return;
-  if (!allow) return abort("pair_refused", "Pairing was denied on the other " + host_.word);
+  if (!allow) return abort("pair_refused", mac() ? "The Mac user denied pairing" : "Pairing was denied on the other " + host_.word);
   if (pending_->code.empty()) return; // nothing to compare yet
   pending_->allowed = true;
   on_.change();
@@ -166,7 +170,7 @@ void Pairing::message(const Ctx &c, const Json &m) {
     if (on_.busy()) return server_.fail(c, "busy", "Connected to another device");
     if (pending_ && pending_->ctx != c) return server_.fail(c, "busy", "Another pairing is in progress");
     if (pending_) return server_.fail(c, "bad_message", "Pairing already started");
-    if (!m["v"].is(kProtocol)) return server_.fail(c, "version_mismatch", "This " + host_.word + " speaks protocol v1");
+    if (!m["v"].is(kProtocol)) return server_.fail(c, "version_mismatch", itself() + " speaks protocol v1");
     if (m["id"].kind() != Json::String || m["id"].s().empty() || m["commit"].kind() != Json::String || !isHex(m["commit"].s(), 64)) {
       fails_.fail(c->address);
       return server_.fail(c, "bad_message", "pair.start needs id and commit");
@@ -229,9 +233,9 @@ void Pairing::maybeFinish() {
 }
 
 void Pairing::hello(const Ctx &c, const Json &m) {
-  if (!m["v"].is(kProtocol)) return server_.fail(c, "version_mismatch", "This " + host_.word + " speaks protocol v1");
+  if (!m["v"].is(kProtocol)) return server_.fail(c, "version_mismatch", itself() + " speaks protocol v1");
   const Entry e = m["id"].kind() == Json::String ? find(m["id"].s()) : nullptr;
-  if (!e || m["token"].kind() != Json::String || (*e)["tokenHash"].kind() != Json::String || !tokenMatches(m["token"].s(), (*e)["tokenHash"].s())) return server_.fail(c, "bad_token", "Not paired with this computer");
+  if (!e || m["token"].kind() != Json::String || (*e)["tokenHash"].kind() != Json::String || !tokenMatches(m["token"].s(), (*e)["tokenHash"].s())) return server_.fail(c, "bad_token", mac() ? "Not paired with this Mac" : "Not paired with this computer");
   const std::string id = m["id"].s();
   // A phone only says hello when someone asked for it (or to resume): it takes the session.
   // A computer waits while a phone holds it.

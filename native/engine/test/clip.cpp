@@ -30,7 +30,7 @@ struct World final : ClipWorld {
       return p.kind() == Json::Bool ? bool(p) : bool(set[out ? "send" : "receive"]);
     };
     h.backlog = [this](const std::string &id) { return int64_t(state["backlog"][id].num()); };
-    h.ble = [this](const std::string &id) { return bool(state["ble"][id]); };
+    h.ble = [this](const std::string &id) { return sockets.count(id) && bool(state["ble"][id]); }; // one that left: no
     if (sys == Clip::Mac) {
       h.socket = [this](const std::string &id) { return reinterpret_cast<const void *>(sockets.count(id) ? sockets[id] : 0); };
       h.pair = [this](const std::string &id) { return state["pairing"][id].s(); };

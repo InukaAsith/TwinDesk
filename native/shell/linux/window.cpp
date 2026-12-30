@@ -15,12 +15,14 @@ GdkRGBA colour(const std::string &s) {
 }
 
 // The pages' web contexts, by partition: Electron's sessions. Kept for as long as we run.
-WebKitWebContext *context(const std::string &partition) {
+WebKitWebContext *context(const std::string &partition, const Shell &shell) {
   static std::map<std::string, Ref<WebKitWebContext>> all;
   auto &c = all[partition];
   if (!c) {
-    // Pages are files and TwinDesk's own state is the engine's: nothing of theirs stays on disk.
-    const Ref<WebKitWebsiteDataManager> d(webkit_website_data_manager_new_ephemeral());
+    // The app's own pages keep what they remember, and so does a persist: one; others forget it all.
+    std::string at = (shell.dataDir.empty() ? text(g_build_filename(g_get_user_config_dir(), shell.name.c_str(), nullptr)) : shell.dataDir) + "/WebView";
+    if (!partition.empty()) at += "/" + text(g_uri_escape_string(partition.c_str(), nullptr, FALSE));
+    const Ref<WebKitWebsiteDataManager> d(partition.empty() || partition.rfind("persist:", 0) == 0 ? webkit_website_data_manager_new("base-data-directory", at.c_str(), "base-cache-directory", (at + "/Cache").c_str(), nullptr) : webkit_website_data_manager_new_ephemeral());
     c.reset(webkit_web_context_new_with_website_data_manager(d.get()));
     webkit_web_context_set_cache_model(c.get(), WEBKIT_CACHE_MODEL_DOCUMENT_VIEWER);
   }
@@ -95,7 +97,7 @@ Window::Window(Shell &s, const Json &o) : shell_(s), id_(o["id"].i()), token_(o[
   webkit_settings_set_hardware_acceleration_policy(how.get(), gpu ? WEBKIT_HARDWARE_ACCELERATION_POLICY_ALWAYS : WEBKIT_HARDWARE_ACCELERATION_POLICY_NEVER);
   webkit_settings_set_media_playback_requires_user_gesture(how.get(), !o["autoplay"]);
   WebKitWebsitePolicies *play = webkit_website_policies_new_with_policies("autoplay", o["autoplay"] ? WEBKIT_AUTOPLAY_ALLOW : WEBKIT_AUTOPLAY_ALLOW_WITHOUT_SOUND, nullptr);
-  web_ = WEBKIT_WEB_VIEW(g_object_new(WEBKIT_TYPE_WEB_VIEW, "web-context", context(o["partition"].s()), "user-content-manager", content.get(), "settings", how.get(), "website-policies", play, nullptr));
+  web_ = WEBKIT_WEB_VIEW(g_object_new(WEBKIT_TYPE_WEB_VIEW, "web-context", context(o["partition"].s(), shell_), "user-content-manager", content.get(), "settings", how.get(), "website-policies", play, nullptr));
   g_object_unref(play);
   const GdkRGBA back = transparent_ ? GdkRGBA{0, 0, 0, 0} : colour(o["background"].s());
   webkit_web_view_set_background_color(web_, &back);

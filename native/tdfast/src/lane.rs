@@ -1,7 +1,7 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
 // The input lane in the helper (docs/protocol.md): what shared/inputlane.js's InputLane, MoveTotals,
 // MoveApply and LaneDriven do for moves, with the same timings, so a native peer and a JS peer behave
-// alike. One thread: recv with a 1 ms timeout drives the throttle, the tail resends and the pings while
+// alike. One thread: a wait for a packet of at most 1 ms (wait.rs) drives the throttle, the tail resends and the pings while
 // this side drives or is active; otherwise it sleeps until its next deadline (a ping), at most WAIT_MAX,
 // and whatever needs it sooner (a session, driving) wakes it at once (wake()).
 // td_move runs on the event tap's thread: a short lock and a send, never a wait.
@@ -89,6 +89,7 @@ pub struct Lane {
     epoch: Instant,
     pub sent: u64,
     pub received: u64,
+    busy: Arc<AtomicU32>, // calls of the sink on their way (settle)
     closed: bool, // close_lane(): its thread ends and its socket goes
 }
 
@@ -109,7 +110,7 @@ impl Lane {
     fn new() -> Self {
         let loss = std::env::var("TWINDESK_LANE_LOSS").ok().and_then(|v| v.parse::<f64>().ok()).unwrap_or(0.0);
         Lane {
-            sock: None, sock4: None, v6: true, port: 0, active: false, sess: None, sink: None, loss,
+            sock: None, sock4: None, v6: true, port: 0, active: false, sess: None, sink: None, busy: Arc::new(AtomicU32::new(0)), loss,
             rng: 0x9E3779B97F4A7C15 ^ (std::process::id() as u64), epoch: Instant::now(), sent: 0, received: 0, closed: false,
         }
     }
@@ -413,12 +414,14 @@ fn with_lane<R>(l: &Shared, f: impl FnOnce(&mut Lane, &mut Vec<Out>) -> R) -> R 
     let (r, sink) = {
         let mut g = l.lock().unwrap_or_else(|e| e.into_inner());
         let r = f(&mut g, &mut out);
-        (r, g.sink.clone())
+        let sink = if out.is_empty() { None } else { g.sink.clone() };
+        (r, sink.map(|s| (s, g.busy.clone(), g.busy.fetch_add(1, Ordering::AcqRel))))
     };
-    if let Some(sink) = sink {
+    if let Some((sink, busy, _)) = sink {
         for o in out {
             sink(o);
         }
+        busy.fetch_sub(1, Ordering::AcqRel);
     }
     r
 }
@@ -480,14 +483,15 @@ fn tune(s: socket2::Socket, is6: bool) -> UdpSocket {
 
 fn run(me: Shared, sock: Arc<UdpSocket>) {
     let mut buf = [0u8; 2048];
-    let mut cur = FAST;
+    let mut wait = crate::wait::Wait::new(&sock, FAST);
+    let mut most = FAST;
     loop {
-        let got = sock.recv_from(&mut buf);
+        let got = wait.packet(&sock, &mut buf, most);
         let next = with_lane(&me, |l, out| {
             if l.closed {
                 return None;
             }
-            if let Ok((n, from)) = got {
+            if let Some((n, from)) = got {
                 if n <= MAX_PACKET {
                     l.packet(&buf[..n], from, out);
                 }
@@ -496,10 +500,7 @@ fn run(me: Shared, sock: Arc<UdpSocket>) {
             l.tick(now, out);
             Some(l.wait(now))
         });
-        let next = match next { Some(n) => n, None => return }; // closed: the socket goes with this thread
-        if next != cur && sock.set_read_timeout(Some(next)).is_ok() {
-            cur = next;
-        }
+        most = match next { Some(n) => n, None => return }; // closed: the socket goes with this thread
     }
 }
 
@@ -733,6 +734,16 @@ pub fn fence_apply_lane(id: u32, route: u32, mn: u32, cx: f64, cy: f64) -> Optio
     })
 }
 
+/// After a fence: a move counted as taken may still be on its way to the sink, from the lane's own thread. This waits for it
+/// (it's a few microseconds, and never more than 20 ms). Not from inside the sink.
+pub fn settle_lane(id: u32) {
+    let busy = with(id, |l, _| l.busy.clone());
+    let from = Instant::now();
+    while busy.load(Ordering::Acquire) > 0 && from.elapsed() < Duration::from_millis(20) {
+        std::thread::yield_now();
+    }
+}
+
 /// Every event up to es is through (after it was injected): a move that waited for it goes now.
 pub fn done_lane(id: u32, es: u32) {
     with(id, |l, out| {
@@ -786,9 +797,12 @@ pub fn counts() -> (u64, u64) { counts_lane(0) }
 mod tests {
     use super::*;
 
+    static ONE: Mutex<()> = Mutex::new(()); // one lane drives at a time
+
     // A fast mouse: the lane never sends new totals more often than every 2 ms, and doesn't wait for its thread either.
     #[test]
     fn moves_go_every_two_ms_whatever_the_tick() {
+        let _one = ONE.lock().unwrap_or_else(|e| e.into_inner());
         let peer = UdpSocket::bind("127.0.0.1:0").unwrap();
         peer.set_nonblocking(true).unwrap();
         let key = "ab".repeat(32);
@@ -819,6 +833,45 @@ mod tests {
         }
         close_lane(7);
         assert!((80..=201).contains(&news), "{news} of about 200");
+    }
+
+    // The last of a few quick moves waits for the lane's own thread: a millisecond or two, on Windows too.
+    #[test]
+    fn the_last_move_isnt_late() {
+        let _one = ONE.lock().unwrap_or_else(|e| e.into_inner());
+        let peer = UdpSocket::bind("127.0.0.1:0").unwrap();
+        peer.set_read_timeout(Some(Duration::from_secs(2))).unwrap();
+        let key = "cd".repeat(32);
+        bind_lane(8);
+        assert!(start_lane(8, "guest", &key, "127.0.0.1", peer.local_addr().unwrap().port()));
+        with(8, |l, _| {
+            let s = l.sess.as_mut().unwrap();
+            s.up = true;
+            s.last_pong = Some(Instant::now() + Duration::from_secs(5));
+        });
+        drive_reset_lane(8, 1);
+        let keys = derive_keys(&hex32(&key).unwrap(), "host");
+        let mut buf = [0u8; 2048];
+        let mut took: Vec<f64> = vec![];
+        for k in 1..=40 {
+            with(8, |l, _| l.sess.as_mut().unwrap().last_pong = Some(Instant::now()));
+            let begin = Instant::now();
+            move_by(1.0, 0.0);
+            move_by(1.0, 0.0);
+            loop {
+                let n = peer.recv(&mut buf).expect("the last move");
+                if let Some(m) = open(&keys.rx, &buf[..n]).filter(|p| p.0 == MOVE).and_then(|p| decode_move(&p.2)) {
+                    if m.cx == 2.0 * k as f64 {
+                        break;
+                    }
+                }
+            }
+            took.push(begin.elapsed().as_secs_f64() * 1000.0);
+            std::thread::sleep(Duration::from_millis(5));
+        }
+        close_lane(8);
+        took.sort_by(|a, b| a.total_cmp(b));
+        assert!(took[20] < 6.0, "{:.1} ms, most of the time", took[20]);
     }
 
     // Crossing over late in an idle second: a healthy lane stays up; one that is really gone still goes down.

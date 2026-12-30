@@ -49,9 +49,9 @@ app.on('window-all-closed', () => {});
 app.whenReady().then(() => {
   if (app.dock) app.dock.hide();
   let turn = Promise.resolve();
-  require('readline').createInterface({ input: process.stdin }).on('line', (l) => {
-    const m = JSON.parse(l);
-    turn = turn.then(() => ops[m.op](m)).catch((e) => ({ error: e.message })).then((r) => process.stdout.write(`${JSON.stringify(r)}\n`));
-  }).on('close', () => app.exit(0));
-  process.stdout.write('{"ready":true}\n');
+  const say = process.send ? (m) => process.send(m) : (m) => process.stdout.write(`${JSON.stringify(m)}\n`);
+  const asked = (m) => { turn = turn.then(() => ops[m.op](m)).catch((e) => ({ error: e.message })).then(say); };
+  if (process.send) process.on('message', asked).on('disconnect', () => app.exit(0));
+  else require('readline').createInterface({ input: process.stdin }).on('line', (l) => asked(JSON.parse(l))).on('close', () => app.exit(0));
+  say({ ready: true });
 });

@@ -132,7 +132,7 @@ function next(r, st) {
 }
 
 async function conversation(seed) {
-  const r = rng(seed), sys = mesh ? ['linux', 'win', 'mac'][seed % 3] : seed % 2 ? 'linux' : 'win', base = fs.mkdtempSync(path.join(os.tmpdir(), 'tdpair-'));
+  const r = rng(seed), sys = ['linux', 'win', 'mac'][seed % 3], base = fs.mkdtempSync(path.join(os.tmpdir(), 'tdpair-'));
   const [a, b] = ['js', 'cpp'].map((d) => { fs.mkdirSync(path.join(base, d)); return path.join(base, d); });
   if (seed % 7 === 0) for (const d of [a, b]) fs.writeFileSync(path.join(d, 'paired.json'), JSON.stringify([{ id: 'phone', name: 'Old', os: 'android', tokenHash: P.sha256Hex('old'), ...(mesh ? { oldHashes: [P.sha256Hex('older'), 5, P.sha256Hex('oldest')] } : {}), pairedAt: 5, lastSeen: 6, later: { kept: [1.25] } }, { id: 'A', name: 'No os', tokenHash: P.sha256Hex('none') }], null, 2));
   const c = cp.spawn(program, [b, sys], { stdio: ['pipe', 'pipe', 'inherit'] });

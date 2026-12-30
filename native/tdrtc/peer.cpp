@@ -1,19 +1,20 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
 #include "peer.h"
 #include "../engine/crypto.h"
-#include <arpa/inet.h>
-#include <cerrno>
 #include <chrono>
 #include <cstring>
-#include <fcntl.h>
-#include <ifaddrs.h>
-#include <net/if.h>
 #include <openssl/bio.h>
 #include <openssl/err.h>
 #include <openssl/evp.h>
 #include <openssl/x509.h>
 #include <stdexcept>
-#include <unistd.h>
+#ifdef _WIN32
+#include <iphlpapi.h>
+#undef X509_NAME // wincrypt.h's
+#else
+#include <ifaddrs.h>
+#include <net/if.h>
+#endif
 
 namespace td::rtc {
 namespace {
@@ -57,6 +58,37 @@ const Identity &identity() {
   return i;
 }
 
+// This computer's own, and whether each is only for itself.
+std::vector<std::pair<Address, bool>> addresses() {
+  std::vector<std::pair<Address, bool>> l;
+  const auto add = [&](const sockaddr *a, bool own) {
+    if (!a || (a->sa_family != AF_INET && a->sa_family != AF_INET6)) return;
+    sockaddr_storage s{};
+    memcpy(&s, a, a->sa_family == AF_INET ? sizeof(sockaddr_in) : sizeof(sockaddr_in6));
+    l.emplace_back(Address::of(s), own);
+  };
+#ifdef _WIN32
+  std::vector<uint64_t> b(4096);
+  const auto all = [&] { return reinterpret_cast<IP_ADAPTER_ADDRESSES *>(b.data()); };
+  ULONG n = 0, e = ERROR_BUFFER_OVERFLOW;
+  for (int k = 0; k < 4 && e == ERROR_BUFFER_OVERFLOW; k++) {
+    n = ULONG(b.size() * 8);
+    e = GetAdaptersAddresses(AF_UNSPEC, GAA_FLAG_SKIP_ANYCAST | GAA_FLAG_SKIP_MULTICAST | GAA_FLAG_SKIP_DNS_SERVER | GAA_FLAG_SKIP_FRIENDLY_NAME, nullptr, all(), &n);
+    if (e == ERROR_BUFFER_OVERFLOW) b.resize(n / 8 + 1024);
+  }
+  if (e == NO_ERROR)
+    for (const auto *i = all(); i; i = i->Next)
+      if (i->OperStatus == IfOperStatusUp)
+        for (const auto *a = i->FirstUnicastAddress; a; a = a->Next) add(a->Address.lpSockaddr, i->IfType == IF_TYPE_SOFTWARE_LOOPBACK);
+#else
+  ifaddrs *all = nullptr;
+  if (getifaddrs(&all) != 0) return l;
+  for (const ifaddrs *a = all; a; a = a->ifa_next) if (a->ifa_flags & IFF_UP) add(a->ifa_addr, a->ifa_flags & IFF_LOOPBACK);
+  freeifaddrs(all);
+#endif
+  return l;
+}
+
 } // namespace
 
 // ---- making one ----
@@ -65,7 +97,7 @@ std::shared_ptr<Peer> Peer::make(Loop &loop, Limits limits) { return std::shared
 Peer::Peer(Loop &loop, Limits l) : loop_(loop), ufrag_(randomHex(4)), pwd_(randomHex(16)), cname_(randomHex(8)), id_(random64() >> 2), tie_(random64()), me_(random32() | 1), bwe_(l.start, l.least, l.most) {}
 Peer::~Peer() {
   for (const int t : {check_, beat_, pump_, dtlsTimer_}) loop_.cancel(t);
-  for (const Sock &s : socks_) loop_.unwatch(s.fd), ::close(s.fd);
+  for (const Sock &s : socks_) loop_.unwatch(s.fd), net::close(s.fd);
 }
 
 void Peer::later(std::function<void()> fn) {
@@ -207,34 +239,24 @@ void Peer::candidate(const std::string &c) {
 void Peer::gather() {
   if (gathered_) return;
   gathered_ = true;
-  ifaddrs *all = nullptr;
   std::vector<std::pair<Address, uint32_t>> l;
-  if (getifaddrs(&all) == 0) {
-    uint32_t pref = 65535;
-    for (int round = 0; round < 2 && (round == 0 || l.empty() || loopback); round++) // 127.0.0.1 only when there's nothing else
-      for (const ifaddrs *a = all; a; a = a->ifa_next) {
-        if (!a->ifa_addr || !(a->ifa_flags & IFF_UP) || bool(a->ifa_flags & IFF_LOOPBACK) != (round == 1)) continue;
-        const int f = a->ifa_addr->sa_family;
-        if (f != AF_INET && f != AF_INET6) continue;
-        sockaddr_storage s{};
-        memcpy(&s, a->ifa_addr, f == AF_INET ? sizeof(sockaddr_in) : sizeof(sockaddr_in6));
-        const Address x = Address::of(s);
-        if (x.v6() && (uint8_t(x.ip[0]) == 0xfe || round)) continue; // this link only
-        if (l.size() < 16) l.emplace_back(x, pref -= x.v6() ? 1000 : 1);
-      }
-    freeifaddrs(all);
-  }
+  uint32_t pref = 65535;
+  const auto here = addresses();
+  for (int round = 0; round < 2 && (round == 0 || l.empty() || loopback); round++) // 127.0.0.1 only when there's nothing else
+    for (const auto &[x, own] : here) {
+      if (own != (round == 1) || (x.v6() && (uint8_t(x.ip[0]) == 0xfe || round))) continue; // fe80: this link only
+      if (l.size() < 16) l.emplace_back(x, pref -= x.v6() ? 1000 : 1);
+    }
   for (const auto &[a, pref] : l) {
-    const int fd = socket(a.v6() ? AF_INET6 : AF_INET, SOCK_DGRAM, 0);
+    const int fd = net::socket(a.v6() ? AF_INET6 : AF_INET, SOCK_DGRAM);
     sockaddr_storage s;
     if (fd < 0) continue;
-    const int on = 1, room = 2 << 20;
-    if (a.v6()) setsockopt(fd, IPPROTO_IPV6, IPV6_V6ONLY, &on, sizeof on);
-    setsockopt(fd, SOL_SOCKET, SO_RCVBUF, &room, sizeof room), setsockopt(fd, SOL_SOCKET, SO_SNDBUF, &room, sizeof room);
-    fcntl(fd, F_SETFL, O_NONBLOCK), fcntl(fd, F_SETFD, FD_CLOEXEC);
+    if (a.v6()) net::set(fd, IPPROTO_IPV6, IPV6_V6ONLY);
+    net::set(fd, SOL_SOCKET, SO_RCVBUF, 2 << 20), net::set(fd, SOL_SOCKET, SO_SNDBUF, 2 << 20);
+    net::nonblock(fd);
     socklen_t n = a.to(s);
     if (bind(fd, reinterpret_cast<sockaddr *>(&s), n) != 0) {
-      ::close(fd);
+      net::close(fd);
       continue;
     }
     n = sizeof s;
@@ -278,7 +300,7 @@ void Peer::ask(size_t k, bool use) {
   const Bytes b = stun::build(m, theirPwd_);
   sockaddr_storage s;
   const socklen_t n = p.remote.to(s);
-  sendto(socks_[p.sock].fd, b.data(), b.size(), 0, reinterpret_cast<sockaddr *>(&s), n);
+  net::sendto(socks_[p.sock].fd, b.data(), b.size(), reinterpret_cast<sockaddr *>(&s), n);
 }
 
 // Every 20 ms the next pair is tried, until one works; then only that one is, once a second.
@@ -326,7 +348,7 @@ void Peer::onStun(size_t s, const Address &from, View b) {
     const Bytes o = stun::build(r, pwd_);
     sockaddr_storage to;
     const socklen_t n = from.to(to);
-    sendto(socks_[s].fd, o.data(), o.size(), 0, reinterpret_cast<sockaddr *>(&to), n);
+    net::sendto(socks_[s].fd, o.data(), o.size(), reinterpret_cast<sockaddr *>(&to), n);
     if (r.error) return;
     const size_t k = pair(s, from, m.priority);
     if (k == kNone || !described_) return;
@@ -366,9 +388,9 @@ void Peer::incoming(size_t s) {
   for (int k = 0; k < 512 && state_ != Closed; k++) {
     sockaddr_storage a{};
     socklen_t n = sizeof a;
-    const ssize_t got = recvfrom(socks_[s].fd, b, sizeof b, 0, reinterpret_cast<sockaddr *>(&a), &n);
+    const ssize_t got = net::recvfrom(socks_[s].fd, b, sizeof b, reinterpret_cast<sockaddr *>(&a), &n);
     if (got < 0) {
-      if (errno == EINTR || errno == ECONNREFUSED) continue; // an earlier one bounced
+      if (const int e = net::error(); e == EINTR || e == ECONNREFUSED || e == ECONNRESET) continue; // an earlier one bounced
       return;
     }
     if (got < 2) continue;
@@ -393,7 +415,7 @@ void Peer::raw(View b) {
   const Pair &p = pairs_[chosen_];
   sockaddr_storage s;
   const socklen_t n = p.remote.to(s);
-  sendto(socks_[p.sock].fd, b.data(), b.size(), 0, reinterpret_cast<sockaddr *>(&s), n);
+  net::sendto(socks_[p.sock].fd, b.data(), b.size(), reinterpret_cast<sockaddr *>(&s), n);
 }
 
 // ---- DTLS ----
@@ -497,7 +519,7 @@ void Peer::close() {
   if (ssl_ && shook_) SSL_shutdown(ssl_.get());
   state_ = Closed;
   for (int *t : {&check_, &beat_, &pump_, &dtlsTimer_}) loop_.cancel(*t), *t = 0;
-  for (const Sock &s : socks_) loop_.unwatch(s.fd), ::close(s.fd);
+  for (const Sock &s : socks_) loop_.unwatch(s.fd), net::close(s.fd);
   socks_.clear(), queue_.clear(), queued_ = 0;
   onCandidate = nullptr, onState = nullptr, onFrame = nullptr, onKey = nullptr, onRate = nullptr;
 }

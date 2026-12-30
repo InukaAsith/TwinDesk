@@ -261,6 +261,7 @@ class Pairing extends EventEmitter {
     if (Object.values(P.OS).includes(msg.os)) e.os = msg.os;
     e.lastSeen = Date.now();
     this._save();
+    ctx.tds = msg.tds === 1; // it takes a screen through TdStream (docs/tdstream.md)
     ctx.fxWanted = msg.fx === 1;
     ctx.fx2Wanted = msg.fx2 === 1 && !require('../shared/ports.js').one(); // fast files v2 (shared/fx2.js)
     ctx.fxPlainWanted = msg.fxPlain === 1 && !require('../shared/ports.js').one(); // unencrypted file transfers allowed (shared/fastfile.js plainOffer)

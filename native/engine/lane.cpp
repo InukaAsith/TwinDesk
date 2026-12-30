@@ -170,6 +170,7 @@ void Lane::done(uint32_t es) { td_lane_done(id_, es), drain(); }
 void Lane::fenced(const Totals &t) {
   double dx = 0, dy = 0;
   const bool more = td_lane_fence_apply(id_, t.route, t.mn, t.cx, t.cy, &dx, &dy) == 1;
+  td_lane_settle(id_);
   drain(); // came before it
   const auto fn = onMove;
   if (more && fn) fn(dx, dy);
@@ -351,7 +352,7 @@ double LaneMesh::rtt() const {
 // ---- the host's ----
 
 void LanePool::refill() {
-  if (!Lane::off() && !spare_) spare_ = std::make_shared<Lane>(loop_);
+  if (!Lane::off() && !spare_) spare_ = make_();
 }
 LanePtr LanePool::offer(const Json &il, const std::string &ip, Json &field) {
   refill();

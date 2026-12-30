@@ -1,0 +1,14 @@
+# TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
+# TdStream's viewer in the Android app (view.cpp). build-rust.sh first; android/app/build.gradle.kts runs this.
+cmake_minimum_required(VERSION 3.22)
+project(tdview CXX)
+set(CMAKE_CXX_STANDARD 17)
+set(RUST_arm64-v8a aarch64-linux-android)
+set(RUST_armeabi-v7a armv7-linux-androideabi)
+set(RUST_x86_64 x86_64-linux-android)
+set(TDS ${CMAKE_CURRENT_SOURCE_DIR}/../../tdstream)
+add_library(tdview SHARED view.cpp)
+target_include_directories(tdview PRIVATE ${TDS}/include)
+target_compile_options(tdview PRIVATE -O2 -Wall -Wextra -Werror -fvisibility=hidden)
+target_link_options(tdview PRIVATE -Wl,--gc-sections -Wl,--exclude-libs,ALL -Wl,-z,max-page-size=16384)
+target_link_libraries(tdview PRIVATE ${TDS}/target/${RUST_${ANDROID_ABI}}/release/libtdstream.a mediandk android log)

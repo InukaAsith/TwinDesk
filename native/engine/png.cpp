@@ -4,11 +4,14 @@
 #include "crypto.h"
 #include "js.h"
 #include <cmath>
-#include <png.h>
 #include <vector>
+#ifndef _WIN32 // there: windows/png_win.cpp opens and writes
+#include <png.h>
+#endif
 
 namespace td::png {
 
+#ifndef _WIN32
 // Down to its end mark: libpng is content without it, Electron isn't.
 static bool whole(const std::string &s) {
   for (size_t at = 8; at + 8 <= s.size();) {
@@ -42,6 +45,7 @@ std::string write(const Bitmap &b, bool quick) {
   o.resize(n), o.shrink_to_fit();
   return o;
 }
+#endif
 
 Ptr sized(const Bitmap &b, unsigned w, unsigned h) { // each new pixel: what it covers of the old, by how much
   struct Part {

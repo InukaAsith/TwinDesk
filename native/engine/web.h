@@ -18,10 +18,20 @@ struct SslFree {
 };
 using SslCtx = std::shared_ptr<SSL_CTX>;
 
+void nonblock(int fd); // … and not for programs we start, and small packets at once
+std::string netError(int e); // ECONNRESET, …
+
 struct Request {
   std::string method, path;
   std::vector<std::pair<std::string, std::string>> headers; // names in small letters
   const std::string *header(std::string_view name) const;
+};
+
+// A connection whose first request isn't for a WebSocket: all of it, for http.h.
+struct Handed {
+  std::unique_ptr<SSL, SslFree> ssl;
+  int fd;
+  std::string bytes; // what came on it
 };
 
 // Frames, both ways round. Fed bytes, it says messages; anything against the protocol ends it with a close code.
@@ -92,6 +102,7 @@ private:
   void wants();
   void gone(const std::string &why); // the connection went
   void head(); // looks for the end of the HTTP head in head_
+  void hand();
   void upgrade(const Request &r);
   void answer(int status, const char *text, const std::string &body = {}, const char *extra = "");
   void opened(std::string rest);
@@ -129,6 +140,7 @@ public:
 
   std::function<void(std::shared_ptr<WebSocket>)> onSocket;
   std::function<void()> onSecure; // someone's TLS is up
+  std::function<void(Handed &&)> onHttp; // what isn't a WebSocket; without: 404
   std::function<void(int fd)> onRelay; // a connection that starts with 0 or 1 is its owner's (oneport.h); without: none is looked at
 
 private:

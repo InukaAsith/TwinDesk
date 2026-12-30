@@ -1,5 +1,5 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
-// Finding devices on the network: linux/discovery.js, windows/discovery.js, shared/ports.js. A beacon says we're here,
+// Finding devices on the network: {linux,windows,mac}/discovery.js, shared/ports.js. A beacon says we're here,
 // a probe asks who else is, an invite asks one to pair.
 #pragma once
 #include "json.h"
@@ -27,7 +27,7 @@ struct Iface {
 struct Ifaces {
   static uint32_t number(const std::string &ip);
   static std::string text(uint32_t n);
-  static std::vector<Iface> list(); // IPv4, neither this computer's own nor without a DHCP answer
+  static std::vector<Iface> list(bool cables = false); // IPv4, not this computer's own; cables: also those without a DHCP answer
   static std::string defaultOne(const std::string &routes); // /proc/net/route as text -> the interface to the internet, or ""
   static const char *kind(const std::string &name);
   static std::vector<std::string> rank(const std::vector<Iface> &l, const std::string &peer, const std::string &prefer, const std::string &def);
@@ -41,12 +41,13 @@ public:
     std::string id, name, fp;
     int port = ports::kTcp;
     ports::Set ports;
-    bool win = false, reclaim = false;
-    std::function<std::vector<Iface>()> ifaces = Ifaces::list;
+    bool win = false, mac = false, reclaim = false;
+    std::function<std::vector<Iface>()> ifaces = [] { return Ifaces::list(); };
+    std::function<int(const std::string &address, const std::vector<Iface> &)> rank; // Mac: how good its network is (lantype.h)
     std::function<std::vector<std::string>()> gateways; // Windows: a phone's hotspot may not pass broadcasts on
     std::function<void(const std::string &)> log;
   };
-  struct Extra { // Bluetooth: devices near but not on this network
+  struct Extra { // Bluetooth: devices nigh but not on this network
     std::function<Json::List()> list;
     std::function<void(const std::string &id, bool person)> invite;
     std::function<void(const std::string &id)> clearInvite;
@@ -61,13 +62,14 @@ public:
   void stop();
   Json::List list() const;
   Json get(const std::string &id) const; // null when it isn't there
-  Json near(const std::string &id) const; // seen over Bluetooth only
+  Json nigh(const std::string &id) const; // seen over Bluetooth only
   void clearInvite(const std::string &id);
   void probe(const std::string &address = "");
   void invite(const std::string &address, bool byItself = false);
   void refresh();
   void ask(const std::string &address, std::function<void(const Json &)> done);
-  Json status() const { return {{"on", on_}, {"error", error_}}; }
+  Json status() const;
+  void rerank(); // Mac: what each network runs through is known now
 
   void self(const std::string &fp, int port) { o_.fp = fp, o_.port = port; }
   void rename(const std::string &name) { o_.name = name; }
@@ -88,6 +90,8 @@ private:
     int64_t seen = 0;
     bool invited = false, free = false, tv = false;
     std::vector<Route> routes;
+    int dialPort = 0;
+    std::vector<Device> addrs; // Mac: what it said from each of its addresses; the best one is the device
   };
   struct Sock {
     int fd = -1, retry = 0;
@@ -107,6 +111,8 @@ private:
   Json beaconOf() const;
   Json full(const Device &d) const;
   Json::List routesOf(const Device &d) const;
+  const Device *best(const Device &d, const std::string &current) const;
+  bool choose(Device &d, const std::string &current);
   Device *find(const std::string &id);
   const Device *find(const std::string &id) const { return const_cast<Discovery *>(this)->find(id); }
 
@@ -115,9 +121,10 @@ private:
   Sock own_, standard_;
   std::vector<Device> found_; // in the order they were first seen
   std::map<std::string, std::function<void(const Json &)>> waiters_; // by address
+  std::vector<std::pair<std::string, std::function<void(const Json &)>>> asked_; // Mac: several may ask the same one
   std::set<std::string> told_;
   int timer_ = 0, beats_ = 0;
-  bool on_ = false, running_ = false;
+  bool on_ = false, running_ = false, localNetwork_ = true; // Mac: whether the system lets us speak to the network
   std::string error_;
   std::shared_ptr<bool> alive_ = std::make_shared<bool>(true);
 };

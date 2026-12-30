@@ -6,6 +6,7 @@
 const assert = require('assert');
 const fs = require('fs');
 const os = require('os');
+const cp = require('child_process');
 const path = require('path');
 const { app, BrowserWindow, clipboard, ipcMain, Menu, nativeImage, nativeTheme, Notification, powerMonitor, safeStorage, screen, session, Tray, utilityProcess } = require('electron');
 
@@ -126,6 +127,66 @@ const tests = {
     parent.destroy();
     assert.ok(child.isDestroyed());
   },
+  async 'a title bar the page draws has the system’s buttons'() {
+    const w = make({ titleBarStyle: 'hidden', titleBarOverlay: { color: '#102030', symbolColor: '#ffffff', height: 32 }, show: true });
+    await w.loadFile(path.join(__dirname, 'page.html'));
+    const js = (c) => w.webContents.executeJavaScript(c);
+    const there = (x) => js(`(() => { const e = document.elementFromPoint(innerWidth - ${x}, 16); return !!e && e.parentNode === document.documentElement && e !== document.body; })()`);
+    assert.deepStrictEqual([await there(20), await there(65), await there(110), await there(150)], [true, true, true, false]);
+    const WIN = process.platform === 'win32'; // Linux' test display has no window manager: nothing is maximized or full there
+    if (WIN) {
+      w.setFullScreen(true);
+      await until(async () => !(await there(20)), 'none in full screen');
+      w.setFullScreen(false);
+      await until(() => there(20), 'back after it');
+      await sleep(300);
+    }
+    // A real click on each.
+    const click = (x) => {
+      const b = w.getContentBounds(), at = [b.x + b.width - x, b.y + 16], p = screen.dipToScreenPoint ? screen.dipToScreenPoint({ x: at[0], y: at[1] }) : { x: at[0], y: at[1] };
+      if (WIN) cp.execFileSync('powershell', ['-NoProfile', '-Command', `Add-Type -Name M -Namespace T -MemberDefinition '[DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y); [DllImport("user32.dll")] public static extern void mouse_event(uint f, uint x, uint y, uint d, System.UIntPtr e);'; [T.M]::SetCursorPos(${p.x}, ${p.y}); Start-Sleep -m 100; [T.M]::mouse_event(2, 0, 0, 0, [UIntPtr]::Zero); [T.M]::mouse_event(4, 0, 0, 0, [UIntPtr]::Zero)`]);
+      else cp.execFileSync('xdotool', ['mousemove', ...at.map(String), 'click', '1']);
+    };
+    if (WIN) {
+      click(65);
+      await until(() => w.isMaximized(), 'maximized');
+      await sleep(400);
+      click(65);
+      await until(() => !w.isMaximized(), 'as before');
+      await sleep(400);
+    }
+    click(20);
+    await until(() => w.isDestroyed(), 'closed');
+  },
+  async 'the screen in a page'() {
+    if (process.platform !== 'win32') return;
+    const w = make(); // not shown, as today's sender isn't
+    await w.loadFile(path.join(__dirname, 'page.html'));
+    const [s] = await require('electron').desktopCapturer.getSources({ types: ['screen'] });
+    const d = screen.getPrimaryDisplay();
+    assert.strictEqual(s.display_id, String(d.id));
+    const got = await Promise.race([sleep(15000).then(() => 'nothing'), w.webContents.executeJavaScript(`(async () => {
+      const m = await navigator.mediaDevices.getUserMedia({ audio: false, video: { mandatory: { chromeMediaSource: 'desktop', chromeMediaSourceId: ${JSON.stringify(s.id)}, maxWidth: 8000, maxHeight: 8000, maxFrameRate: 60 } } });
+      const v = document.createElement('video');
+      v.muted = true; v.srcObject = m;
+      await v.play();
+      const r = [v.videoWidth, v.videoHeight, m.getVideoTracks()[0].getSettings().displaySurface];
+      m.getTracks().forEach((t) => t.stop());
+      return r;
+    })()`)]);
+    assert.deepStrictEqual(got, [Math.round(d.size.width * d.scaleFactor), Math.round(d.size.height * d.scaleFactor), 'monitor']);
+    w.destroy();
+  },
+  async 'what a page remembers'() {
+    const open = async (partition) => { const w = make({ webPreferences: partition ? { partition } : {} }); await w.loadFile(path.join(__dirname, 'page.html')); return w; };
+    const ask = async (code, partition) => { const w = await open(partition); const v = await w.webContents.executeJavaScript(code); await sleep(300); w.destroy(); await sleep(1500); return v; };
+    await ask('localStorage.setItem("kept", "yes")');
+    assert.strictEqual(await ask('localStorage.getItem("kept")', 'plugin-x'), null);
+    assert.strictEqual(await ask('localStorage.getItem("kept")'), 'yes');
+    const w = await open(); // one page closing as another starts
+    w.destroy();
+    for (let i = 0; i < 5; i++) { await sleep(60 * i); (await open()).destroy(); }
+  },
   async 'the clipboard'() {
     clipboard.writeText('héllo\n"x"');
     assert.strictEqual(clipboard.readText(), 'héllo\n"x"');
@@ -135,6 +196,18 @@ const tests = {
     assert.deepStrictEqual([clipboard.readText(), clipboard.readHTML().includes('<b>t</b>'), clipboard.readImage().getSize()], ['t', true, { width: 6, height: 4 }]);
     clipboard.writeBuffer('x-special/test', Buffer.from([1, 0, 2]));
     assert.deepStrictEqual([...clipboard.readBuffer('x-special/test')], [1, 0, 2]);
+    // A password's mark: seen when it's there, and not for a picture without one (xclip answers any question with it).
+    const { isConcealed } = require('../../../shared/eclip.js');
+    if (process.platform === 'linux') {
+      clipboard.writeBuffer('x-kde-passwordManagerHint', Buffer.from('secret'));
+      assert.strictEqual(await isConcealed(clipboard), true);
+      const f = path.join(os.tmpdir(), `shellclip-${process.pid}.png`);
+      fs.writeFileSync(f, image.toPNG());
+      cp.spawnSync('xclip', ['-selection', 'clipboard', '-t', 'image/png', '-i', f], { stdio: 'ignore' });
+      fs.unlinkSync(f);
+      await until(() => clipboard.availableFormats().includes('image/png'), 'another program’s picture');
+    } else clipboard.write({ image });
+    assert.deepStrictEqual([await isConcealed(clipboard), clipboard.readImage().getSize()], [false, { width: 6, height: 4 }]);
     clipboard.clear();
     assert.strictEqual(clipboard.readText(), '');
   },

@@ -110,6 +110,8 @@ class WebHost(ctx: Context, page: String, private val core: Core, private val ov
             onEvent("videoMetrics", msg("videoMetrics", "generation" to generation, "session" to session,
                 "w" to w, "h" to h, "fps" to fps, "kbps" to kbps, "dropped" to dropped))
         }.let { }
+        // The picture under the page (TdPicture.kt): where it is and how large, in the screen's pixels.
+        @JavascriptInterface fun place(x: Double, y: Double, zoom: Double) = main.post { onEvent("place", msg("place", "x" to x, "y" to y, "zoom" to zoom)) }.let { }
         @JavascriptInterface fun playing(w: Int, h: Int) = main.post { onEvent("playing", JSONObject().put("w", w).put("h", h)) }.let { }
         @JavascriptInterface fun haptic() = main.post { view.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS) }.let { }
         // A light tap (a gamepad or touchpad button going down).
@@ -361,7 +363,10 @@ class Screen(core: Core) : Feature(core) {
         core.changed()
     }
 
+    var picture: TdPicture? = null // ViewerActivity's, while it's open
+
     private fun resetVideo(keepDoctor: Boolean = false) {
+        picture?.leave()
         if (!keepDoctor) clearDoctor()
         videoGeneration++
         videoSession = null
@@ -377,6 +382,32 @@ class Screen(core: Core) : Feature(core) {
         videoSession = m.optInt("session", -1)
         videoMarker = route.marker
         host?.post(JSONObject(m.toString()).put("viewerGeneration", videoGeneration))
+        core.changed()
+    }
+
+    // The same through TdStream. Not over the cable: that carries no UDP, so the computer uses WebRTC then.
+    internal fun onTdsOffer(m: JSONObject, route: Link.TrustedRoute?) {
+        if (route == null || !core.link.accepts(route)) return
+        val session = m.optInt("session")
+        val port = m.optInt("port")
+        val key = TdPicture.key(m.optString("key"))
+        if (session <= 0 || port !in 1..65535 || key == null) return
+        val p = picture
+        val h = host
+        if (p == null || h == null || !viewing) { core.link.sendFor(route.marker, msg("tds.leave", "session" to session)); return }
+        resetVideo()
+        videoSession = session
+        videoMarker = route.marker
+        val generation = videoGeneration
+        val lost = { why: String ->
+            core.link.sendFor(route.marker, msg("tds.leave", "session" to session, "why" to why))
+            if (generation == videoGeneration) { resetVideo(keepDoctor = true); h.post(msg("tds.lost", "session" to session)); core.changed() }
+        }
+        val ip = core.host?.address.orEmpty()
+        val ours = if (core.link.wired || core.link.ble) 0 else p.join(session, key, ip, port, lost)
+        if (ours == 0) { lost("no way for it here"); return }
+        h.post(msg("tds.offer", "session" to session, "viewerGeneration" to generation))
+        core.link.sendFor(route.marker, msg("tds.answer", "session" to session, "port" to ours))
         core.changed()
     }
 
@@ -864,6 +895,7 @@ class Screen(core: Core) : Feature(core) {
                 }
             }
             "stream.info" -> { lastInfo = m; host?.post(m) }
+            "tds.stop" -> if (m.optInt("session") == videoSession) { resetVideo(keepDoctor = true); host?.post(msg("stream.stop")); core.changed() }
             "stream.stop" -> { resetVideo(keepDoctor = true); host?.post(m); core.changed() }
             "rtc.ice" -> host?.post(m)
             else -> return false

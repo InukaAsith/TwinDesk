@@ -6,7 +6,10 @@
 //                       says ready (its port), live, stats, and failed {why: 'capture'|'line'}
 //   tdscreen view       a window; told {op:'join', session, key, ip, port}, leave, title, front; says ready, showing,
 //                       stats, window, and failed
+// Through WebRTC (rtc.cpp) both speak as today's windows do: share is told start, rtc2.answer, rtc2.ice, rtc.detail and
+// says rtc2.offer, rtc2.ice, {status} and stats; view is told rtc.offer, rtc.ice, stream.stop and says rtc.answer, rtc.ice.
 #include "../engine/json.h"
+#include "rtc.h"
 #include "screen.h"
 #include <atomic>
 #include <iostream>
@@ -44,15 +47,18 @@ struct Line {
 class Sharer {
 public:
   ~Sharer() { stop(); }
-  bool over() const { return over_; }
+  bool over() const { return over_ || (rtc_ && rtc_->over()); }
 
   void line(const std::string &text) {
     Json m;
     if (!Json::parse(text, m)) return;
-    if (m["op"].is("share") && !tds_) share(m);
+    if (m["t"].is("start") && !tds_ && !rtc_) rtc_ = std::make_unique<RtcSender>(m, say);
+    else if (rtc_) rtc_->message(m);
+    else if (m["op"].is("share") && !tds_) share(m);
     else if (m["op"].is("peer") && tds_ && !tds_peer(tds_, m["ip"].c(), uint16_t(m["port"].i()))) fail("line", "not an address");
   }
   void tick() {
+    if (rtc_) return rtc_->tick();
     if (!tds_ || over_) return;
     const auto line = tds_get_stats(tds_);
     const auto st = share_->stats();
@@ -88,6 +94,7 @@ private:
     tds_ = nullptr;
   }
 
+  std::unique_ptr<RtcSender> rtc_;
   tds *tds_ = nullptr;
   std::unique_ptr<Share> share_;
   Line line_;
@@ -110,7 +117,7 @@ public:
         first = !waiting_ ? false : w_ != w || h_ != h;
         if (first) w_ = w, h_ = h;
       }
-      if (first) say({{"say", "showing"}, {"session", session_.load()}, {"width", w}, {"height", h}});
+      if (first && !rtc_) say({{"say", "showing"}, {"session", session_.load()}, {"width", w}, {"height", h}});
     };
   }
   ~Viewer() { leave(); }
@@ -119,13 +126,22 @@ public:
   void line(const std::string &text) {
     Json m;
     if (!Json::parse(text, m)) return;
-    const Json &op = m["op"];
-    if (op.is("join")) join(m);
+    const Json &op = m["op"], &t = m["t"];
+    if (t.is("rtc.offer")) offer(m);
+    else if (t.is("rtc.ice")) {
+      if (watching_ && m["session"].is(session_)) watching_->ice(m);
+    } else if (t.is("stream.stop")) leave(), view_->clear();
+    else if (op.is("join")) join(m);
     else if (op.is("leave")) leave(), view_->clear();
     else if (op.is("title")) view_->title(m["title"].s());
     else if (op.is("front")) view_->front();
   }
   void tick() {
+    if (rtc_) {
+      if (++ticks_ % 10) return;
+      std::lock_guard<std::mutex> l(m_);
+      return watching_->stats(w_, h_);
+    }
     if (!tds_) return;
     const auto line = tds_get_stats(tds_);
     if (line_.dead(line)) {
@@ -164,13 +180,26 @@ private:
     line_ = {};
     say({{"say", "ready"}, {"session", session_.load()}, {"port", int(tds_port(tds_))}});
   }
+  void offer(const Json &m) {
+    leave(), view_->clear();
+    session_ = m["session"].i();
+    {
+      std::lock_guard<std::mutex> l(m_);
+      waiting_ = true, w_ = h_ = pictures_ = refused_ = 0;
+    }
+    rtc_ = true;
+    watching_ = std::make_unique<RtcViewer>(*view_, m, m["steady"].yes(), say);
+  }
   void leave() {
+    watching_.reset(), rtc_ = false;
     if (tds_) tds_close(tds_); // after it no callback runs
     tds_ = nullptr, rx_ = nullptr;
     std::lock_guard<std::mutex> l(m_);
     waiting_ = false;
   }
 
+  std::unique_ptr<RtcViewer> watching_; // through WebRTC
+  std::atomic<bool> rtc_{false};
   tds *tds_ = nullptr;
   std::atomic<tds *> rx_{nullptr};
   std::atomic<int> session_{0};
