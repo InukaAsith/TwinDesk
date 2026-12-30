@@ -202,6 +202,7 @@ void Server::send(const Ctx &x, const Json &m) {
   const Json &t = m["t"];
   if (ice.kind() != Json::Null && (t.is("rtc.offer") || t.is("rtc2.offer") || t.is("audio.offer"))) n.set("ice", ice);
   if (on_.offer) n = on_.offer(c, n);
+  if (one_) n = one_->offer(std::move(n), *c->ws->ws, c->ble, c->ice.kind() != Json::Null);
   // Cursor › Mouse and keyboard over Bluetooth: the pointer and keys on that socket.
   const SockPtr s = on_.route ? on_.route(c->ws, c->alt, n) : c->ws;
   quiet_.sent(s->quiet, n);
@@ -284,6 +285,7 @@ void Server::authenticate(const Ctx &x, const Who &who, const Json &welcome, std
   const Json il = c->ilWanted.kind() != Json::Null && !c->ble && on_.ilOffer ? on_.ilOffer(c) : Json();
   Json w = welcome;
   w.set("resume", c->resumeKey);
+  if (one_) w.set("one", one_->welcome());
   if (!c->fx.empty()) w.set("fx", c->fx);
   if (c->fx2) w.set("fx2", Json{{"port", c->fx2}});
   if (on_.welcome) on_.welcome(c, w);
