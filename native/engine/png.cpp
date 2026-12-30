@@ -9,8 +9,20 @@
 
 namespace td::png {
 
+// Down to its end mark: libpng is content without it, Electron isn't.
+static bool whole(const std::string &s) {
+  for (size_t at = 8; at + 8 <= s.size();) {
+    if (!s.compare(at + 4, 4, "IEND")) return true;
+    const auto b = [&](size_t k) { return size_t(uint8_t(s[at + k])); };
+    const size_t n = b(0) << 24 | b(1) << 16 | b(2) << 8 | b(3);
+    if (s.size() - at < 12 || s.size() - at - 12 < n) return false;
+    at += n + 12;
+  }
+  return false;
+}
+
 Ptr open(const std::string &file) {
-  if (!clip::fits(file)) return nullptr;
+  if (!clip::fits(file) || !whole(file)) return nullptr;
   png_image i = {};
   i.version = PNG_IMAGE_VERSION;
   if (!png_image_begin_read_from_memory(&i, file.data(), file.size())) return nullptr;

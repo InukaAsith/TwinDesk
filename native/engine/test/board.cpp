@@ -22,7 +22,7 @@ int main() {
     return m;
   };
   const auto say = [](const Json &m) { std::cout << m.text() << std::endl; };
-  const auto board = systemBoard(loop, [&](const Clip::Copy &c) { say(Json{{"copied", true}, {"concealed", c.concealed}, {"remote", c.remote}, {"initial", c.initial}}); });
+  const auto board = systemBoard(loop, [&](const Clip::Copy &c) { say(Json{{"copied", true}, {"concealed", c.concealed}, {"remote", c.remote}, {"initial", c.initial}}); }, [&](const std::string &l) { say(one("log", l)); });
   const auto look = [](const Board::Look &p, bool all) -> Json {
     if (!p) return Json();
     Json m = Json{{"w", p->w}, {"h", p->h}, {"look", p->look}, {"size", double(p->png.size())}};
