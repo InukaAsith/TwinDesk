@@ -11,16 +11,18 @@ namespace td {
 class Apart final : public Board {
 public:
   using Copied = std::function<void(const Clip::Copy &)>;
-  using Make = std::function<std::unique_ptr<Board>(Loop &, Copied)>; // the board: made, asked and ended on that thread
+  using Log = std::function<void(std::string)>;
+  using Make = std::function<std::unique_ptr<Board>(Loop &, Copied, Log)>; // the board: made, asked and ended on that thread
 
-  Apart(Loop &loop, Copied copied, const Make &make) : away_(std::make_shared<Away>()) {
+  Apart(Loop &loop, Copied copied, Log log, const Make &make) : away_(std::make_shared<Away>()) {
     away_->loop = &loop;
     const Copied told = back(std::move(copied));
+    const Log said = back(log ? std::move(log) : [](const std::string &) {});
     std::promise<Loop *> ready;
     auto its = ready.get_future();
-    thread_ = std::thread([&ready, make, told] {
+    thread_ = std::thread([&ready, make, told, said] {
       Loop l;
-      const auto b = make(l, told);
+      const auto b = make(l, told, said);
       board() = b.get();
       ready.set_value(&l);
       l.run();

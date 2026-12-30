@@ -3,7 +3,8 @@
 'use strict';
 
 const path = require('path');
-const { app, clipboard, nativeImage } = require('electron');
+const { app, clipboard: electrons, nativeImage } = require('electron');
+const clipboard = process.platform === 'linux' ? require(path.join(__dirname, '../../../linux/wlclip.js')).clipboard() : electrons; // as the app chooses it
 const { readClipImage, writeClipImage, pngOf, sigOf } = require(path.join(__dirname, '../../../shared/clipimage.js'));
 const about = (img) => {
   if (img.isEmpty()) return null;
@@ -22,6 +23,7 @@ const made = ({ w, h, noise, alpha }) => { // the same each time
 };
 const ops = {
   text: async () => ({ text: String((await clipboard.readText()) || '') }),
+  'x text': async () => ({ text: String((await electrons.readText()) || '') }),
   put: async (m) => { await clipboard.writeText(m.text); return { ok: true }; },
   picture: async () => ({ picture: about(await readClipImage(clipboard, nativeImage)) }),
   made: async (m) => ({ png: made(m).toPNG().toString('base64') }),

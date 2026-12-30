@@ -203,8 +203,8 @@ private:
 
 } // namespace
 
-std::unique_ptr<Board> systemBoard(Loop &loop, std::function<void(const Clip::Copy &)> copied) {
-  return std::make_unique<Apart>(loop, std::move(copied), [](Loop &l, const Apart::Copied &told) { return std::make_unique<MacBoard>(l, told); });
+std::unique_ptr<Board> systemBoard(Loop &loop, std::function<void(const Clip::Copy &)> copied, std::function<void(std::string)> log) {
+  return std::make_unique<Apart>(loop, std::move(copied), std::move(log), [](Loop &l, const Apart::Copied &told, const Apart::Log &) { return std::make_unique<MacBoard>(l, told); });
 }
 
 } // namespace td

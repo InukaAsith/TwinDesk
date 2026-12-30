@@ -146,6 +146,7 @@ release tags for the old clients: `git fetch --tags`.
 - 1,000 devices found at most: a flood of made-up ones ends there.
 - The list of devices is sorted by a small table of ours (Latin letters with their accents, signs, digits), not by ICU.
 - A name cut at its limit isn't cut through the middle of an emoji.
+- Clipboard on Wayland: where wl-clipboard can't be used, and on GNOME, it's X11's (Xwayland), not Electron's. Not tried on a real GNOME.
 - Clipboard: a stamp whose device isn't text, or is over 128 letters, or whose number, hops or list aren't what they should
   be, isn't taken; at most 500 devices' copies are remembered; a number written as text isn't taken for one.
 - Several devices, Linux: one whose welcome still waits for the files engine as the computer falls asleep is refused, as on the
@@ -161,12 +162,12 @@ release tags for the old clients: `git fetch --tags`.
   **Tested:** the same made-up packets and messages to it and to `inputlane.js`, lost, twice, reordered or broken: the same clicks, at the
   same places; a lane that goes down and comes back; two devices; the C++ link and server agreeing on one; threads.
   **Not tested:** two real computers, real Wi-Fi, Windows.
-- `clip`: Wayland's and Windows' own clipboards, the one with a single device (`*/clip.js`), and files (`*/fclip.js`, `shared/fclip-mesh.js`).
-  **How far:** the rules for several devices are done; Linux's clipboard on X11 (`board_x11`) and the Mac's (`board_mac.mm`) are there.
+- `clip`: Windows' own clipboard, the one with a single device (`*/clip.js`), and files (`*/fclip.js`, `shared/fclip-mesh.js`).
+  **How far:** the rules for several devices are done; Linux's clipboards on X11 (`board_x11`) and Wayland (`board_wl`) and the Mac's (`board_mac.mm`) are there.
   **Tested:** the same copies, messages and slow, failing or lost clipboards to it and to today's three: the same messages, writes, lists
   and logs. X11's against Electron's on a virtual screen; the Mac's against Electron's and the helper's watcher on a real pasteboard, in CI.
   A clipboard works on its own thread (`apart.h`): with a picture of 12 MB coming and going the engine's isn't held (`test/board.js` measures it).
-  **Not tested:** two real computers, a clipboard manager, Universal Clipboard from a real iPhone, Windows, Wayland.
+  **Not tested:** two real computers, a clipboard manager, Universal Clipboard from a real iPhone, Windows, a real KDE.
 - `share-one`: how far it is. **Tested** on Linux with X11 (virtual screens, x264): today's `pcscreen.js` and `screen.js` line for line
   with 1500 random scripts; two engines paired over a real session, both ways, the picture's colours read back from the
   viewer's window; another size, stop and start, the capture killed, the connection gone and back, quitting in the middle, an
@@ -181,6 +182,9 @@ release tags for the old clients: `git fetch --tags`.
 
 - `discovery.js`: a phone whose beacon has no name gets none, and with a second device in the list sorting throws
   (`undefined.localeCompare`). The C++ one gives it an empty name.
+- `linux/x11clip.js` (KDE on Wayland): **pictures from another computer stop arriving.** Once something else was copied it connects to X
+  anew, but goes on counting its requests (`seq`), so no answer is ever matched: 3 s of waiting, then Electron's clipboard, which KDE
+  drops from the background. Seen on a real X server; with `seq` back at 0 on connecting it works. The C++ one doesn't have it.
 - `linux/mesh/clip.js`: on Wayland `availableFormats()` is a promise, so a picture that isn't sent never logs that it stays here.
 - `shared/mesh.js`: the clipboard remembers any number of devices a peer makes up. The C++ one stops at 500.
 - `mac/mesh/clipboard.js`: `destroy()` leaves the timer for what waits running.
@@ -207,16 +211,18 @@ Branch `native-clipboard`, with `native` merged in. The piece isn't finished; no
 
 **Done**
 - `clip`, `cliprules`: the rules with several devices, for Linux, Windows and Mac: text, pictures, what waits for a device that's away, history.
+- `board_wl.cpp`: Linux's on Wayland, chosen as `linux/wlclip.js` does: wl-clipboard; on KDE Klipper for texts, X11 for pictures; else X11.
 - `board_x11.cpp`: Linux's clipboard on X11 (xcb). `board_mac.mm`: the Mac's. `png`: pictures on Linux, over libpng. `board.h` is what they share.
 - `apart.h`: a system's clipboard on a thread of its own; on X11 pictures are opened, shrunk and written on yet another. While a received
   picture is opened, `Clip` keeps what comes next waiting (`open()`, `later_`), so the order is the JavaScript's.
 
 **Tested**
 - `test/clip.js` (in `run.sh`): the same made-up conversations to it and to today's three files, also with things happening while a picture opens.
-- `test/board-linux.sh`, `test/board-mac.sh` (CI: `clipboard-linux`, `clipboard-mac`): against Electron's clipboard, and the Mac's against today's watcher.
+- `test/board-linux.sh`, `test/board-mac.sh` (CI: `clipboard-linux`, `clipboard-mac`): against Electron's clipboard, the Mac's against today's
+  watcher, Wayland's against `wlclip.js` on a real compositor (sway), and as on KDE with a stand-in for Klipper.
 - A picture of about 12 MB there and back took 600 ms on Linux, and the engine's main thread was held 1.2 to 1.4 ms at most (ordinary build, three runs).
 
-**Not tested:** two real computers, a clipboard manager, Universal Clipboard from a real iPhone, Windows, Wayland.
+**Not tested:** two real computers, a clipboard manager, Universal Clipboard from a real iPhone, Windows, a real KDE.
 
 **Still on the engine's main thread:** the rules, and a picture's pieces of 256 KB: about 1.2 ms to pack one, 2.2 ms to take one, measured
 without the link's encryption, and two are packed in a row when the link is free. That's why input can't depend on that thread (`kvm`).
@@ -224,9 +230,8 @@ without the link's encryption, and two are packed in a row when the link is free
 **For `native`:** its `clipboard-mac` job fails (`size_t` and `from_chars` in `json.h`); mended on this branch, so merging it is enough.
 
 **What comes next, in this order**
-1. Wayland, as `linux/wlclip.js`: wl-clipboard, Klipper over D-Bus, X11 for pictures on KDE.
-2. The clipboard with a single device: `{linux,windows}/clip.js`, `mac/clipboard.js`.
-3. Files copied and pasted: `*/fclip.js`, `shared/fclip-mesh.js`, `shared/pastefiles.js`; over `files-https`.
-4. `board_win.cpp`: Windows' clipboard, as `ClipWatch.cs` and Electron do it, behind `Apart`; a CI job like `clipboard-mac`. It needs
+1. The clipboard with a single device: `{linux,windows}/clip.js`, `mac/clipboard.js`.
+2. Files copied and pasted: `*/fclip.js`, `shared/fclip-mesh.js`, `shared/pastefiles.js`; over `files-https`.
+3. `board_win.cpp`: Windows' clipboard, as `ClipWatch.cs` and Electron do it, behind `Apart`; a CI job like `clipboard-mac`. It needs
    `sockets-win` first: the loop has no Windows version.
-5. Joining it to the app comes with `swap`: `Clip` wants its `Hooks`, and `systemBoard()` for the board.
+4. Joining it to the app comes with `swap`: `Clip` wants its `Hooks`, and `systemBoard()` for the board.

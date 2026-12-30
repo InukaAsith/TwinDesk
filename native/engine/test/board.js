@@ -5,26 +5,13 @@
 'use strict';
 
 const assert = require('assert');
-const cp = require('child_process');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
+const { started } = require('./board-started.js');
 const mac = process.platform === 'darwin';
 const [program, watcher] = process.argv.slice(2);
 const wait = (ms) => new Promise((ok) => setTimeout(ok, ms));
-
-function started(what, args) {
-  const p = cp.spawn(what, args, { stdio: ['pipe', 'pipe', 'inherit'] });
-  const waiting = [], copies = [];
-  const got = (m) => { if (m.copied || m.event) copies.push({ concealed: !!m.concealed, remote: !!m.remote, initial: !!m.initial }); else if (waiting.length) waiting.shift()(m); };
-  require('readline').createInterface({ input: p.stdout }).on('line', (l) => { let m; try { m = JSON.parse(l); } catch (_) { return; } got(m); });
-  p.on('exit', (c) => { while (waiting.length) waiting.shift()({ error: `${path.basename(what)} ended (${c})` }); });
-  const answer = (op) => new Promise((ok, no) => {
-    const t = setTimeout(() => no(new Error(`${path.basename(what)}: no answer to ${op}`)), 30000);
-    waiting.push((m) => { clearTimeout(t); if (m.error) no(new Error(m.error)); else ok(m); });
-  });
-  return { copies, first: () => answer('start'), ask: (op, m = {}) => { const a = answer(op); p.stdin.write(`${JSON.stringify({ op, ...m })}\n`); return a; }, end: () => p.stdin.end() };
-}
 
 (async () => {
   const ours = started(program, []), app = started(process.env.ELECTRON, [path.join(__dirname, 'board-electron.js')]), other = mac ? started(watcher, []) : null;
