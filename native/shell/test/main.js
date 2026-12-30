@@ -196,6 +196,18 @@ const tests = {
     assert.deepStrictEqual([clipboard.readText(), clipboard.readHTML().includes('<b>t</b>'), clipboard.readImage().getSize()], ['t', true, { width: 6, height: 4 }]);
     clipboard.writeBuffer('x-special/test', Buffer.from([1, 0, 2]));
     assert.deepStrictEqual([...clipboard.readBuffer('x-special/test')], [1, 0, 2]);
+    // A password's mark: seen when it's there, and not for a picture without one (xclip answers any question with it).
+    const { isConcealed } = require('../../../shared/eclip.js');
+    if (process.platform === 'linux') {
+      clipboard.writeBuffer('x-kde-passwordManagerHint', Buffer.from('secret'));
+      assert.strictEqual(await isConcealed(clipboard), true);
+      const f = path.join(os.tmpdir(), `shellclip-${process.pid}.png`);
+      fs.writeFileSync(f, image.toPNG());
+      cp.spawnSync('xclip', ['-selection', 'clipboard', '-t', 'image/png', '-i', f], { stdio: 'ignore' });
+      fs.unlinkSync(f);
+      await until(() => clipboard.availableFormats().includes('image/png'), 'another program’s picture');
+    } else clipboard.write({ image });
+    assert.deepStrictEqual([await isConcealed(clipboard), clipboard.readImage().getSize()], [false, { width: 6, height: 4 }]);
     clipboard.clear();
     assert.strictEqual(clipboard.readText(), '');
   },
