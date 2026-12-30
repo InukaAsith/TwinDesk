@@ -194,6 +194,8 @@ Nothing may hold up the pointer, clicks or keys: not files, the clipboard, a sha
 | Android phones, the first part: finding `adb`, pairing (code and QR), connecting, commands, the phones on the network and by cable; programs run on a thread | `native/engine/{adb,program}` | `{linux,windows,mac}/adb.js`, `shared/{adbtrack,adbmdns,adbqr}.js` | `test/adb.js` |
 | A session with a phone: its screen, sound and control through `adb`, or straight over Wi-Fi (Skip adbd); keys, touches, scrolls, its clipboard, app windows, cameras. And the mouse and keyboard through TwinDesk on the phone, and which of the two ways | `native/engine/{scrcpy,phoneinput}` | `{linux,windows,mac}/{scrcpy,android-keys}.js`, `shared/{phoneinput,phonemodes}.js` | `test/scrcpy.js` |
 | The way to a phone: finding it on Wi-Fi, on the cable and in TCP mode, pairing with its code, setting it up, its one control session, letting go of `adb` while nothing uses it, where its sound comes from, the full app onto it, its copies in the background | `native/engine/phonebridge` | `{linux,windows,mac}/{,mesh/}phone-bridge.js` but for the driving, `shared/{adbrest,listenerfix,clippoll}.js` | `test/phonebridge.js` |
+| A phone's screen without wireless debugging, as it sends it itself (not yet handed its requests by the server) | `native/engine/nativescreen` | `shared/nativescreen.js` | `test/phoneapps.js` |
+| A phone's apps in windows, what's under them: whose app it is (work profile, clone), its display's size, turning with it, starting it | `native/engine/phoneapps` | `shared/{phoneusers,appsize,appturn,appstart}.js` | `test/phoneapps.js` |
 | This computer's mouse and keyboard on a phone, for all six versions, with the PIN pad and typing as a hardware keyboard. The app still uses `phonedrive` (one device, Windows' way): see *Handover*, `phones` | `native/engine/phonekvm` | the driving half of `{linux,windows,mac}/{,mesh/}phone-bridge.js`, `shared/{phonewake,phonechat,phonetype,uhidkbd,pinch}.js` | `test/phonekvm.js` |
 | tdRTC: WebRTC of our own | `native/tdrtc` | Chromium's | `test/run.sh`: bad lines, and a real Chromium |
 | TdStream: the protocol | `native/tdstream` (Rust) | new | `cargo test`, `tests/real.sh` |
@@ -498,7 +500,9 @@ Branch `native-phones`, with `native` merged in. **Ready to merge:** everything 
   `handle` for `message`, `know` for `phone` and `settings`, `up` and `drop` for `control`. Then `phonedrive.*` can go. Yours to decide.
 - **To join `phonebridge`:** `Calls` from `PhoneBridge::of(adb)`; `Hand::know` posted to `PhoneKvm::know`; `Hand::session` makes a control-only `Scrcpy` on input's
   loop, and its end comes back with `ended`. No `Hooks::views`: the windows aren't there yet, and sound stays off.
-- **Next:** `phoneview.js` (the windows with a phone's screen, apps and cameras), then `phones-hub`. Fetching the full app (`shared/androidfull.js`) is a
+- **Done, under the phone's windows:** `nativescreen` and `phoneapps` (the table above). To join `nativescreen`: a POST on `NativeScreens::kPath` whose header names one goes
+  to its `stream`, `feed` and `end`; without one it's a 403.
+- **Next:** `phoneview.js` itself (which windows there are, what their buttons and keys do; the picture in `native/screen`'s viewer), then `phones-hub`. Fetching the full app (`shared/androidfull.js`) is a
   hook (`Hooks::apk`), not written.
 - **Not tested:** a real phone, a real scrcpy server, a television, Xiaomi's refusals, a real Mac or Windows with `adb`.
 

@@ -241,6 +241,8 @@ jobs:
           node test/phonekvm.js out/phonekvm-test 600 $(($(date +%s) % 1000000))
           $CXX -std=c++17 -O1 -g -Wall -Wextra -Werror -Wno-missing-field-initializers -fsanitize=address,undefined -fno-sanitize-recover=all loop.cpp program.cpp adb.cpp phoneinput.cpp phonebridge.cpp test/phonebridge.cpp -o out/phonebridge-test -lcrypto
           node test/phonebridge.js out/phonebridge-test 180 $(($(date +%s) % 1000000))
+          $CXX -std=c++17 -O1 -g -Wall -Wextra -Werror -Wno-missing-field-initializers -fsanitize=address,undefined -fno-sanitize-recover=all loop.cpp phoneinput.cpp nativescreen.cpp phoneapps.cpp test/phoneapps.cpp -o out/phoneapps-test -lcrypto
+          node test/phoneapps.js out/phoneapps-test 150 $(($(date +%s) % 1000000))
   # Our own WebRTC: known answers, bad lines, and there and back through a real Chromium.
   tdrtc:
     strategy:
