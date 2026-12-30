@@ -75,9 +75,13 @@ function started(what, args) {
     assert.ok(Math.abs(a.w - b.w) <= b.w * 0.1 && Math.abs(a.h - b.h) <= b.h * 0.1, `${a.w}x${a.h}, Electron's ${b.w}x${b.h}`);
   });
   await scene('a big picture holds up nothing else of the engine', async () => {
-    const { most, took } = await ours.ask('held', { png: (await app.ask('made', { w: 2600, h: 1700, noise: true })).png });
-    console.log(`     ${Math.round(took)} ms for the picture, ${most.toFixed(1)} ms the longest the engine's thread was held`);
-    assert.ok(took > 200 && most < 50, `held for ${most} ms of ${took}`);
+    const { png } = await app.ask('made', { w: 2600, h: 1700, noise: true });
+    for (let k = 0; k < 3; k++) {
+      const { most, work, idle, took } = await ours.ask('held', { png }), said = `${Math.round(took)} ms for the picture; the engine's thread held ${most.toFixed(1)} ms at most, ${work.toFixed(1)} of its own work; an idle thread ${idle.toFixed(1)}`;
+      console.log(`     ${said}`);
+      // A computer that's busy with something else holds up the idle thread as well.
+      assert.ok(took > 200 && work < 25 && most - idle < 50, said);
+    }
   });
   if (mac) await scene('as other programs copy: TIFF, an image, text with a picture, files, rubbish, nothing', async () => {
     const { png } = await app.ask('made', { w: 120, h: 80 }), b64 = (s) => Buffer.from(s).toString('base64');
