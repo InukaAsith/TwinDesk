@@ -1,5 +1,5 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
-#include "sharing.h"
+#include "pcscreen.h"
 
 namespace td {
 
@@ -19,68 +19,61 @@ bool sizeOf(const std::string &s, int &w, int &h) {
 }
 } // namespace
 
-Sharing::Sharing(Clock &loop, Hooks hooks, std::shared_ptr<Picked> picked, bool wayland, int channel)
+PcScreen::PcScreen(Clock &loop, Hooks hooks, std::shared_ptr<Picked> picked, bool wayland, int channel)
     : loop_(loop), on_(std::move(hooks)), picked_(std::move(picked)), wayland_(wayland), channel_(channel) {}
 
-Sharing::~Sharing() {
+PcScreen::~PcScreen() {
   *alive_ = false;
   loop_.cancel(retryTimer_), loop_.cancel(policyTimer_);
 }
 
 // X11 works in physical pixels; a Wayland compositor's logical pixels are Electron's.
-ScreenRect Sharing::rect(const ScreenDisplay &d, bool wayland) {
+ScreenRect PcScreen::screenRect(const ScreenDisplay &d, bool wayland) {
   const double k = wayland || d.scale == 0 ? 1 : d.scale;
   return {jsRound(d.x * k), jsRound(d.y * k), jsRound(d.w * k), jsRound(d.h * k)};
 }
 
-// Frames a second to send: the display's (30 to 120), so motion is never decimated. cap: 30 or 60, 0 the display's.
-int Sharing::fps(const ScreenDisplay &d, int cap) {
-  const int hz = int(std::min(120.0, std::max(30.0, jsRound(d.hz ? d.hz : 60))));
-  return cap == 30 || cap == 60 ? std::min(cap, hz) : hz;
-}
-
 // The device is there.
-void Sharing::welcome() {
-  viewer_ = {};
+void PcScreen::welcome() {
+  mac_ = {};
   stateKey_.clear();
   loop_.cancel(policyTimer_);
   policyTimer_ = loop_.after(1500, [this] { // never told: an older app, always watching
     policyTimer_ = 0;
-    if (!viewer_.told && channel_ <= 0) viewer_.accept = true, apply(); // an extra stream waits for its viewer
+    if (!mac_.told && channel_ <= 0) mac_.accept = true, apply(); // an extra stream waits for its viewer
   });
   apply();
 }
 
-void Sharing::closed() {
+void PcScreen::closed() {
   loop_.cancel(policyTimer_), policyTimer_ = 0;
-  viewer_.accept = false;
+  mac_.accept = false;
   stateKey_.clear();
   apply();
 }
 
-void Sharing::message(const Json &m) {
+void PcScreen::message(const Json &m) {
   const Json &t = m["t"];
-  if (t.is("screen.ctl")) return control(m);
+  if (t.is("screen.ctl")) return onCtl(m);
   if (t.is("screen.policy")) return policy(m);
-  if (t.s().compare(0, 3, "in.") != 0 || !sending_ || m["wid"].kind() != Json::Null) return; // wid: an app's window
-  on_.input(m, sending_->rect);
+  if (t.s().compare(0, 3, "in.") == 0) input(m);
 }
 
-void Sharing::policy(const Json &m) {
+void PcScreen::policy(const Json &m) {
   const auto side = [&](const char *k, int was) { // a viewer that only says accept keeps the size it told before
     if (!m.has(k)) return was;
     const double v = m[k].kind() == Json::Number ? m[k].num() : 0;
     return v == std::floor(v) && v >= 320 && v <= 7680 ? int(v) : 0;
   };
-  const int width = side("width", viewer_.width), height = side("height", viewer_.height);
-  const bool same = width == viewer_.width && height == viewer_.height;
-  viewer_.accept = m["accept"].yes(), viewer_.told = true, viewer_.multi = m["multi"].yes();
-  viewer_.width = width, viewer_.height = height;
+  const int width = side("width", mac_.width), height = side("height", mac_.height);
+  const bool same = width == mac_.width && height == mac_.height;
+  mac_.accept = m["accept"].yes(), mac_.told = true, mac_.multi = m["multi"].yes();
+  mac_.width = width, mac_.height = height;
   if (mode_ == "extend" && on_.config().extendSize == "mac" && !same) sizeExtend();
   else apply();
 }
 
-void Sharing::sender(int session, const std::string &status, const std::string &error) {
+void PcScreen::sender(int session, const std::string &status, const std::string &error) {
   if (!sending_ || session != sending_->session) return;
   status_.status = status, status_.error = error;
   if (status == "ended" || status == "failed") {
@@ -101,18 +94,24 @@ void Sharing::sender(int session, const std::string &status, const std::string &
   on_.change();
 }
 
+void PcScreen::senderStats(int session, const Json &st) {
+  if (!sending_ || session != sending_->session) return;
+  stats_ = st;
+  on_.change();
+}
+
 // A locked session can't be captured. Unlocked or awake: at once, and again a moment later.
-void Sharing::awake() {
+void PcScreen::awake() {
   retries_ = 0;
   apply();
   retryLater();
 }
 
-bool Sharing::wanted() const { // Bluetooth can't carry the picture: it starts once the session is on the network
-  return on_.connected() && mode_ != "off" && !busy_ && viewer_.accept && on_.transport() != "ble";
+bool PcScreen::wanted() const { // Bluetooth can't carry the picture: it starts once the session is on the network
+  return on_.connected() && mode_ != "off" && !busy_ && mac_.accept && on_.transport() != "ble";
 }
 
-void Sharing::retryLater() {
+void PcScreen::retryLater() {
   loop_.cancel(retryTimer_), retryTimer_ = 0;
   if (!wanted()) return;
   const int ms = std::min(30000, kRetry << std::min(retries_++, 4));
@@ -123,12 +122,12 @@ void Sharing::retryLater() {
 }
 
 // Wayland: a source just picked that never gets live isn't tried again, since every try opens the desktop's picker.
-void Sharing::failedBeforeLive(const std::string &message) {
+void PcScreen::failedBeforeLive(const std::string &message) {
   if (!wayland_) return retryLater();
   gaveUp(message);
 }
 
-void Sharing::gaveUp(const std::string &message) {
+void PcScreen::gaveUp(const std::string &message) {
   loop_.cancel(retryTimer_), retryTimer_ = 0;
   retries_ = 0;
   const std::string was = mode_;
@@ -139,7 +138,7 @@ void Sharing::gaveUp(const std::string &message) {
   on_.change();
 }
 
-void Sharing::setMode(std::string mode) {
+void PcScreen::setMode(std::string mode) {
   // last: this side's own switch, in the mode last picked here (the viewer's start is Mirror).
   if (mode == "last") return lastMode_ == "extend" ? extend() : setMode("mirror");
   if ((mode != "off" && mode != "mirror" && mode != "extend") || busy_) return;
@@ -184,17 +183,17 @@ void Sharing::setMode(std::string mode) {
 }
 
 // The virtual monitor's size: chosen, or what the viewer asks for (else 1920 × 1080).
-std::pair<int, int> Sharing::extendSize() const {
+std::pair<int, int> PcScreen::extendSize() const {
   int w, h;
   if (sizeOf(on_.config().extendSize, w, h)) return {w, h};
-  if (!viewer_.width) return {1920, 1080};
+  if (!mac_.width) return {1920, 1080};
   // A phone tells its pixels: a monitor half that size, so text is readable there.
-  if (phoneOs(on_.peerOs())) return {std::max(480, int(jsRound(viewer_.width / 4.0)) * 2), std::max(360, int(jsRound(viewer_.height / 4.0)) * 2)};
-  return {viewer_.width, viewer_.height};
+  if (phoneOs(on_.peerOs())) return {std::max(480, int(jsRound(mac_.width / 4.0)) * 2), std::max(360, int(jsRound(mac_.height / 4.0)) * 2)};
+  return {mac_.width, mac_.height};
 }
 
 // The size changed while Extend is on: one the desktop doesn't know yet has to switch it off and on.
-void Sharing::sizeExtend() {
+void PcScreen::sizeExtend() {
   if (mode_ != "extend" || busy_) return apply();
   busy_ = true;
   on_.change();
@@ -212,20 +211,20 @@ void Sharing::sizeExtend() {
 }
 
 // Scaled down to at most maxHeight, keeping the shape.
-std::pair<int, int> Sharing::streamSize(double w, double h) const {
+std::pair<int, int> PcScreen::streamSize(double w, double h) const {
   const int max = on_.config().maxHeight;
   if (!max || h <= max) return {int(w), int(h)};
   return {int(even(w * max / h)), max};
 }
 
 // Extend: the virtual monitor. Mirror: the chosen one, else the main one.
-void Sharing::target(std::function<void(std::optional<ScreenDisplay>)> fn) {
+void PcScreen::target(std::function<void(std::optional<ScreenDisplay>)> fn) {
   const auto all = on_.displays();
   if (mode_ == "extend") {
     return on_.virtualFind(safe([this, fn, all](std::optional<Monitor> m) {
       if (!m) return fn({});
       for (const auto &d : all) {
-        const ScreenRect r = rect(d, wayland_);
+        const ScreenRect r = screenRect(d, wayland_);
         if (r.x == m->x && r.y == m->y) return fn(d);
       }
       if (!wayland_) return fn({});
@@ -241,7 +240,7 @@ void Sharing::target(std::function<void(std::optional<ScreenDisplay>)> fn) {
 }
 
 // After welcome, a policy, a settings or display change. One at a time; asked meanwhile: once more after.
-void Sharing::apply() {
+void PcScreen::apply() {
   if (applying_) return void(again_ = true);
   applying_ = true, again_ = false;
   applyOnce(safe([this] {
@@ -251,68 +250,67 @@ void Sharing::apply() {
   }));
 }
 
-void Sharing::applyOnce(Next done) {
-  const bool connected = on_.connected(), want = wanted();
-  why(want || mode_ == "off" ? "" : !connected ? "its device isn’t connected" : busy_ ? "the screen is starting" : !viewer_.accept ? "nobody watches there (its viewer’s screen.policy)" : "the session is on Bluetooth");
+void PcScreen::applyOnce(Next done) {
+  const bool connected = on_.connected();
+  // Bluetooth can't carry the picture: it starts once the session is on Wi-Fi (netlink.js).
+  const std::string transport = on_.transport();
+  const bool want = wanted();
+  // Why nothing is sent, once per change (#256: "the virtual screen is there, the other side shows nothing").
+  why(!want && mode_ != "off" ? (!connected ? "its device isn’t connected" : busy_ ? "the screen is starting"
+    : !mac_.accept ? "nobody watches there (its viewer’s screen.policy)" : "the session is on Bluetooth") : "");
   if (!want) return stopSend(connected), done();
-  target([this, done](std::optional<ScreenDisplay> d) {
-    if (d) return begin(*d, done);
-    why(mode_ == "extend" ? "the virtual monitor isn’t among the displays (its position as the helper sees it didn’t match any)" : "no display to share");
-    stopSend(true), done();
+  target([=](std::optional<ScreenDisplay> d) {
+    if (!d) {
+      why(mode_ == "extend" ? "the virtual monitor isn’t among the displays (its position as the helper sees it didn’t match any)" : "no display to share");
+      return stopSend(true), done();
+    }
+    const Config cfg = on_.config();
+    const ScreenRect rect = screenRect(*d, wayland_);
+    // Wayland: rect is in logical pixels (right for input), so a scaled screen (1920 × 1080 at 1.6×
+    // is 1200 × 675) was captured below its real size. The stream is in physical pixels (#421).
+    const double k = wayland_ && d->scale != 0 ? d->scale : 1;
+    const auto [width, height] = streamSize(even(rect.w * k), even(rect.h * k));
+    const int fps = PcScreen::fps(*d, cfg.fps);
+    // Playback › Steady is set up per session (shared/screencodec.js steady()): a change starts a new one.
+    const bool steady = cfg.steady;
+    std::string key = d->id;
+    for (const double v : {rect.x, rect.y, rect.w, rect.h, double(width), cfg.mbps, double(cfg.sound), double(fps), double(steady)}) key += "," + Json::number(v);
+    key += "," + transport;
+    if (sending_ && sending_->key == key) return done();
+    const std::string pickKey = wayland_ ? mode_ + ":" + d->id : "";
+    const auto was = pickKey.empty() ? picked_->end() : picked_->find(pickKey);
+    const bool reused = was != picked_->end();
+    const auto have = [=, d = *d, width = width, height = height](std::optional<Source> src) {
+      if (!src) return done();
+      if (!pickKey.empty() && mode_ == "off") return done(); // stopped while the picker was open
+      if (!pickKey.empty() && !reused) (*picked_)[pickKey] = *src;
+      pickKey_ = pickKey;
+      const auto start = [=](const std::string &audio, const std::string &error) {
+        if (!error.empty()) status_.error = "Sound: " + error;
+        if (mode_ == "off" || !mac_.accept) {
+          if (!audio.empty()) on_.soundOff();
+          return done();
+        }
+        stopSend(true);
+        const double mbps = on_.config().mbps; // Share screen › Quality, for phones too
+        const int session = on_.start({src->id, audio, rect, width, height, wayland_ ? 0 : rect.w, wayland_ ? 0 : rect.h, fps, mbps, steady}); // its size: a viewer shapes its window to it (#255)
+        live_ = false;
+        sending_ = Sending{session, d.id, rect, key, !audio.empty(), pickKey, reused};
+        stats_ = Json();
+        status_.status = "starting", status_.error.clear(), status_.name = d.label.empty() ? src->name : d.label;
+        status_.width = rect.w, status_.height = rect.h;
+        done();
+      };
+      if (on_.config().sound) on_.sound(safe(start));
+      else start("", "");
+    };
+    if (reused) have(was->second);
+    else pick(*d, have);
   });
 }
 
-void Sharing::begin(const ScreenDisplay &d, Next done) {
-  const Config cfg = on_.config();
-  Start o;
-  o.rect = rect(d, wayland_);
-  // Wayland: that's in logical pixels, right for input; the stream is in physical ones (#421).
-  const double k = wayland_ && d.scale != 0 ? d.scale : 1;
-  std::tie(o.width, o.height) = streamSize(even(o.rect.w * k), even(o.rect.h * k));
-  o.fps = fps(d, cfg.fps), o.mbps = cfg.mbps, o.steady = cfg.steady;
-  std::string key = d.id;
-  for (const double v : {o.rect.x, o.rect.y, o.rect.w, o.rect.h, double(o.width), cfg.mbps, double(cfg.sound), double(o.fps), double(cfg.steady)}) key += "," + Json::number(v);
-  key += "," + on_.transport();
-  if (sending_ && sending_->key == key) return done();
-  const std::string pickKey = wayland_ ? mode_ + ":" + d.id : "";
-  const auto was = pickKey.empty() ? picked_->end() : picked_->find(pickKey);
-  const bool reused = was != picked_->end();
-  const auto have = [=](std::optional<Source> src) {
-    if (!src) return done();
-    if (!pickKey.empty() && mode_ == "off") return done(); // stopped while the picker was open
-    if (!pickKey.empty() && !reused) (*picked_)[pickKey] = *src;
-    pickKey_ = pickKey;
-    const auto go = [=](const std::string &label, const std::string &error) {
-      if (!error.empty()) status_.error = "Sound: " + error;
-      if (mode_ == "off" || !viewer_.accept) {
-        if (!label.empty()) on_.soundOff();
-        return done();
-      }
-      Start x = o;
-      x.sourceId = src->id, x.audioLabel = label;
-      send(d, *src, x, key, pickKey, reused, !label.empty());
-      done();
-    };
-    if (on_.config().sound) on_.sound(safe(go));
-    else go("", "");
-  };
-  if (reused) have(was->second);
-  else pick(d, have);
-}
-
-void Sharing::send(const ScreenDisplay &d, const Source &src, Start o, const std::string &key, const std::string &pickKey, bool reused, bool loop) {
-  stopSend(true);
-  const Config cfg = on_.config();
-  o.mbps = cfg.mbps;
-  const int session = on_.start(o);
-  live_ = false;
-  sending_ = Sending{session, o.rect, key, pickKey, loop, reused};
-  status_.status = "starting", status_.error.clear(), status_.name = d.label.empty() ? src.name : d.label;
-  status_.width = o.rect.w, status_.height = o.rect.h;
-}
-
 // What to capture for display d. Wayland: the portal hands back the one screen the person picked, without its id.
-void Sharing::pick(const ScreenDisplay &d, std::function<void(std::optional<Source>)> fn) {
+void PcScreen::pick(const ScreenDisplay &d, std::function<void(std::optional<Source>)> fn) {
   if (wayland_ && mode_ == "extend" && on_.popup) on_.popup(on_.virtualState().kind == "sway" ? "Choose the new extra screen to extend onto {name}" : "Choose “Virtual remote monitor” to extend onto {name}");
   on_.sources(safe([this, id = d.id, fn](std::vector<Source> all) {
     for (const auto &s : all) if (s.displayId == id) return fn(s);
@@ -325,14 +323,14 @@ void Sharing::pick(const ScreenDisplay &d, std::function<void(std::optional<Sour
   }));
 }
 
-void Sharing::why(const std::string &reason) { // once for each change
+void PcScreen::why(const std::string &reason) { // once for each change
   if (reason == whyNot_) return;
   whyNot_ = reason;
   if (!reason.empty() && on_.log) on_.log(mode_ + ": not sending, " + reason);
 }
 
 // Extend from a menu or the viewer. Without the driver: Mirror for now, and the page here where Install is.
-void Sharing::extend() {
+void PcScreen::extend() {
   const Virtual v = on_.virtualState();
   if (v.checked && !v.installed) {
     if (on_.needDriver) on_.needDriver();
@@ -342,7 +340,7 @@ void Sharing::extend() {
 }
 
 // Both, always. Multi-device: an extra stream, or a device given another monitor, just shows that screen.
-std::vector<std::string> Sharing::modes() const {
+std::vector<std::string> PcScreen::modes() const {
   if (channel_ > 0) return {};
   if (channel_ == 0 && mode_ == "mirror" && !monitorId_.empty())
     for (const auto &d : on_.displays()) if (d.primary && d.id != monitorId_) return {};
@@ -350,7 +348,7 @@ std::vector<std::string> Sharing::modes() const {
 }
 
 // screen.state after welcome, and whenever any of it changes (called with every state push).
-void Sharing::sendState() {
+void PcScreen::sendState() {
   if (!on_.connected()) return stateKey_.clear();
   const Config cfg = on_.config();
   Json list = Json::List{};
@@ -363,14 +361,14 @@ void Sharing::sendState() {
   on_.send(m);
 }
 
-void Sharing::viewerOff() { // the picked screen is kept, so its next start goes without the picker
+void PcScreen::viewerOff() { // the picked screen is kept, so its next start goes without the picker
   viewerStop_ = true;
   setMode("off");
   viewerStop_ = false;
 }
 
 // The viewer starts and stops our sharing, or switches Extend and Mirror, if we let it.
-void Sharing::control(const Json &m) {
+void PcScreen::onCtl(const Json &m) {
   const bool no = m["share"].kind() == Json::Bool && !m["share"].yes(), yes = m["share"].yes();
   if (no && m["close"].yes()) return viewerOff(); // the phone viewer's Close stops it anyway
   if (!on_.config().remote) {
@@ -387,28 +385,61 @@ void Sharing::control(const Json &m) {
   if (yes && mode_ == "off") setMode("mirror");
 }
 
-void Sharing::stopSend(bool tell) {
+// Frames a second to send: the display's (30 to 120), so motion is never decimated. cap: 30 or 60, 0 the display's.
+int PcScreen::fps(const ScreenDisplay &d, int cap) {
+  const int hz = int(std::min(120.0, std::max(30.0, jsRound(d.hz ? d.hz : 60))));
+  return cap == 30 || cap == 60 ? std::min(cap, hz) : hz;
+}
+
+void PcScreen::stopSend(bool tell) {
   on_.inputRelease();
   live_ = false;
   if (!sending_) return;
   const Sending was = *sending_;
   if (was.loop) on_.soundOff();
   sending_.reset();
+  stats_ = Json();
   status_.status = "off";
   on_.stop(was.session, tell);
 }
 
-void Sharing::shutdown() {
+// in.* from the viewer's window (no `wid`; those are app windows, pcapps.js): coordinates are normalized over the shared
+// monitor.
+void PcScreen::input(const Json &m) {
+  if (!sending_ || m["wid"].kind() != Json::Null) return;
+  on_.input(m, sending_->rect);
+}
+
+void PcScreen::applyInput() {
+  if (!on_.config().input) on_.inputRelease();
+}
+
+// Monitors for the Mirror picker.
+Json PcScreen::monitors() const {
+  const auto all = on_.displays();
+  const Virtual v = on_.virtualState(); // the virtual monitor is Extend's, not Mirror's
+  Json out = Json::List{};
+  for (const auto &d : all) {
+    const ScreenRect r = screenRect(d, wayland_);
+    if (v.on && v.mon && r.x == v.mon->x && r.y == v.mon->y) continue;
+    // The monitor's own name; a laptop panel often has none (real names, not 'Monitor').
+    const std::string name = !d.label.empty() ? d.label : d.internal ? "Built-in screen" : "Monitor " + std::to_string(out.list().size() + 1);
+    out.push(Json{{"id", d.id}, {"label", name + ", " + Json::number(r.w) + " × " + Json::number(r.h) + (d.primary ? " (main)" : "")}});
+  }
+  return out;
+}
+
+void PcScreen::shutdown() {
   stopSend(true);
   if (mode_ == "extend") on_.virtualOn(false, [](std::optional<Monitor>) {});
 }
 
-Json Sharing::view() const {
-  Json mac{{"accept", viewer_.accept}, {"width", viewer_.width}, {"height", viewer_.height}, {"told", viewer_.told}};
-  if (viewer_.multi) mac.set("multi", *viewer_.multi);
+Json PcScreen::view() const {
+  Json mac{{"accept", mac_.accept}, {"width", mac_.width}, {"height", mac_.height}, {"told", mac_.told}};
+  if (mac_.multi) mac.set("multi", *mac_.multi);
   const auto px = extendSize();
   return Json{{"mode", mode_}, {"busy", busy_}, {"mac", mac}, {"status", status_.status}, {"error", status_.error}, {"name", status_.name},
-    {"width", status_.width}, {"height", status_.height}, {"extendPx", Json::List{px.first, px.second}}, {"sending", bool(sending_)}};
+    {"width", status_.width}, {"height", status_.height}, {"extendPx", Json::List{px.first, px.second}}, {"sending", bool(sending_)}, {"stats", stats_}, {"monitors", monitors()}};
 }
 
 } // namespace td

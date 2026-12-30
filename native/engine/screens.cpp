@@ -13,11 +13,11 @@ bool session(const Json &m) { return whole(m["session"], 1, 1e9); }
 Screens::Screens(Loop &loop, std::string program, Hooks hooks)
     : loop_(loop), program_(std::move(program)), on_(std::move(hooks)),
 #ifdef __APPLE__
-      sharing_(loop, sharingHooks(), std::make_shared<Sharing::Picked>(), false),
+      pcScreen_(loop, pcScreenHooks(), std::make_shared<PcScreen::Picked>(), false),
 #else
-      sharing_(loop, sharingHooks(), std::make_shared<Sharing::Picked>(), false), // Wayland needs the portal first
+      pcScreen_(loop, pcScreenHooks(), std::make_shared<PcScreen::Picked>(), false), // Wayland needs the portal first
 #endif
-      watching_(watchingHooks()) {
+      screen_(screenHooks()) {
   findMonitors();
 }
 
@@ -39,8 +39,8 @@ void Screens::findMonitors() {
     loop_.post([this, alive = alive_] { // not inside the Child's own call
       if (!*alive) return;
       finder_.reset();
-      sharing_.displaysChanged();
-      watching_.policy(); // it tells our size
+      pcScreen_.displaysChanged();
+      screen_.policy(); // it tells our size
     });
   });
 }
@@ -52,15 +52,15 @@ bool Screens::ours(const Json &m) {
 }
 
 void Screens::welcome() {
-  sharing_.welcome();
-  watching_.welcome();
-  sharing_.sendState();
+  pcScreen_.welcome();
+  screen_.welcome();
+  pcScreen_.sendState();
 }
 
 void Screens::closed() {
   viewerGone();
-  sharing_.closed();
-  watching_.closed(on_.peerName());
+  pcScreen_.closed();
+  screen_.closed(on_.peerName());
 }
 
 void Screens::message(const Json &m) {
@@ -78,46 +78,46 @@ void Screens::message(const Json &m) {
     if (watched_ && m["session"].is(watched_)) viewerGone();
     return;
   }
-  sharing_.message(m);
-  watching_.message(m, on_.peerName());
+  pcScreen_.message(m);
+  screen_.message(m, on_.peerName());
 }
 
 Json Screens::view() const {
-  return Json{{"share", sharing_.view()}, {"watch", watching_.view()}, {"out", out_}, {"in", in_}, {"window", window_.shown}};
+  return Json{{"share", pcScreen_.view()}, {"watch", screen_.view()}, {"out", out_}, {"in", in_}, {"window", window_.shown}};
 }
 
 // ---- the sharer ----
 
-Sharing::Hooks Screens::sharingHooks() {
-  Sharing::Hooks h;
+PcScreen::Hooks Screens::pcScreenHooks() {
+  PcScreen::Hooks h;
   h.connected = on_.connected, h.transport = on_.transport, h.peerOs = on_.peerOs, h.send = on_.send, h.config = on_.config, h.log = on_.log;
   h.inputAllowed = [this] { return !on_.inputAllowed || on_.inputAllowed(); };
   h.inputRelease = [this] { if (on_.inputRelease) on_.inputRelease(); };
   h.input = [this](const Json &m, const ScreenRect &r) { if (on_.input) on_.input(m, r); };
   h.displays = [this] { return displays_; };
-  h.sources = [this](std::function<void(std::vector<Sharing::Source>)> fn) {
-    std::vector<Sharing::Source> all;
+  h.sources = [this](std::function<void(std::vector<PcScreen::Source>)> fn) {
+    std::vector<PcScreen::Source> all;
     for (const auto &d : displays_) all.push_back({d.id, d.label, d.id});
     fn(all);
   };
   h.sound = [](std::function<void(std::string, std::string)> fn) { fn("", ""); }; // the piece `sound`
   h.soundOff = [] {};
   h.change = [this] {
-    sharing_.sendState();
+    pcScreen_.sendState();
     if (on_.change) on_.change();
   };
-  h.start = [this](const Sharing::Start &o) { return start(o); };
+  h.start = [this](const PcScreen::Start &o) { return start(o); };
   h.stop = [this](int s, bool tell) { stop(s, tell); };
   // No virtual monitor yet: Extend is Mirror.
-  h.virtualState = [] { return Sharing::Virtual{false, true, ""}; };
+  h.virtualState = [] { return PcScreen::Virtual{false, true, "", false, {}}; };
   h.addMode = [](int, int) { return false; };
-  h.virtualOn = [](bool, std::function<void(std::optional<Sharing::Monitor>)> fn) { fn({}); };
-  h.virtualFind = [](std::function<void(std::optional<Sharing::Monitor>)> fn) { fn({}); };
-  h.virtualSize = [](const Sharing::Monitor &, int, int, std::function<void()> fn) { fn(); };
+  h.virtualOn = [](bool, std::function<void(std::optional<PcScreen::Monitor>)> fn) { fn({}); };
+  h.virtualFind = [](std::function<void(std::optional<PcScreen::Monitor>)> fn) { fn({}); };
+  h.virtualSize = [](const PcScreen::Monitor &, int, int, std::function<void()> fn) { fn(); };
   return h;
 }
 
-int Screens::start(const Sharing::Start &o) {
+int Screens::start(const PcScreen::Start &o) {
   const int s = sending_ = ++counter_;
   live_ = false;
   out_ = Json();
@@ -147,10 +147,10 @@ void Screens::sharerSaid(int s, const Json &m) {
   if (s != sending_) return;
   if (m["say"].is("live")) {
     live_ = true;
-    sharing_.sender(s, "live", "");
+    pcScreen_.sender(s, "live", "");
   } else if (m["say"].is("stats")) {
     out_ = m;
-    if (on_.change) on_.change();
+    pcScreen_.senderStats(s, m);
   } else if (m["say"].is("failed")) {
     const bool capture = m["why"].is("capture");
     const std::string error = capture ? "Capturing: " + m["error"].s() : m["error"].s();
@@ -158,12 +158,12 @@ void Screens::sharerSaid(int s, const Json &m) {
   }
 }
 
-// Sharing decides what comes next: again in a while, or not.
+// PcScreen decides what comes next: again in a while, or not.
 void Screens::ended(int s, const std::string &status, const std::string &error) {
   if (s != sending_) return;
   if (on_.log) on_.log("TdStream " + std::to_string(s) + " " + status + ": " + error);
   if (error.compare(0, 10, "Capturing:") == 0) findMonitors(); // the screen may have another size now
-  sharing_.sender(s, status, error);
+  pcScreen_.sender(s, status, error);
 }
 
 void Screens::stop(int s, bool tell) {
@@ -177,8 +177,8 @@ void Screens::stop(int s, bool tell) {
 
 // ---- the viewer ----
 
-Watching::Hooks Screens::watchingHooks() {
-  Watching::Hooks h;
+Screen::Hooks Screens::screenHooks() {
+  Screen::Hooks h;
   h.connected = on_.connected, h.send = on_.send;
   h.change = [this] { if (on_.change) on_.change(); };
   h.window = [this] { return window_; };
@@ -188,8 +188,8 @@ Watching::Hooks Screens::watchingHooks() {
     watched_ = 0, in_ = Json();
     viewer_.reset();
     window_ = {};
-    watching_.stopped(on_.peerName());
-    watching_.windowChanged();
+    screen_.stop(on_.peerName());
+    screen_.windowChanged();
   };
   h.title = [this](const std::string &t) { title_ = t, sayTitle(); };
   h.size = [this] {
@@ -206,7 +206,7 @@ void Screens::sayTitle() {
 void Screens::openWindow() {
   if (viewer_) return viewer_->say({{"op", "front"}});
   viewer_ = std::make_unique<Child>(loop_, std::vector<std::string>{program_, "view"}, [this](const Json &m) { viewerSaid(m); }, [this, alive = alive_] {
-    loop_.post([this, alive, was = viewer_.get()] { if (*alive && viewer_ && viewer_.get() == was) watching_.windowClosed(); });
+    loop_.post([this, alive, was = viewer_.get()] { if (*alive && viewer_ && viewer_.get() == was) screen_.windowClosed(); });
   });
   window_ = {true, false, false}; // shown when it says so
   title_ = on_.peerName().empty() ? "TwinDesk" : on_.peerName();
@@ -216,16 +216,17 @@ void Screens::openWindow() {
 void Screens::viewerSaid(const Json &m) {
   const Json &say = m["say"];
   if (say.is("window")) {
-    if (m["what"].is("closed")) return loop_.post([this, alive = alive_, was = viewer_.get()] { if (*alive && viewer_ && viewer_.get() == was) watching_.windowClosed(); });
+    if (m["what"].is("closed")) return loop_.post([this, alive = alive_, was = viewer_.get()] { if (*alive && viewer_ && viewer_.get() == was) screen_.windowClosed(); });
     if (m["what"].is("failed")) return; // the program ends too
     window_.shown = true, window_.minimized = m["what"].is("minimized");
-    return watching_.windowChanged();
+    return screen_.windowChanged();
   }
   if (!watched_ || !m["session"].is(watched_)) return; // of one before
   if (say.is("ready") && port(m)) on_.send({{"t", "tds.answer"}, {"session", watched_}, {"port", m["port"]}});
-  else if (say.is("showing")) watching_.showing("Shared screen", m["width"].i(), m["height"].i(), on_.peerName());
+  else if (say.is("showing")) screen_.onInfo("Shared screen", m["width"].i(), m["height"].i(), on_.peerName());
   else if (say.is("stats")) {
     in_ = m;
+    screen_.stats(m);
     if (on_.change) on_.change();
   } else if (say.is("failed")) {
     if (on_.log) on_.log("TdStream from there " + std::to_string(watched_) + ": " + m["error"].s());
@@ -246,7 +247,7 @@ void Screens::viewerGone() {
   if (!watched_) return;
   watched_ = 0, in_ = Json();
   if (viewer_) viewer_->say({{"op", "leave"}});
-  watching_.stopped(on_.peerName());
+  screen_.stop(on_.peerName());
 }
 
 } // namespace td

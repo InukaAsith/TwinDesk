@@ -1,6 +1,6 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
 // Share screen, the sharer's side: linux/pcscreen.js. Which screen goes out, how large, when, and what the viewer is told
-// and may ask. What captures, sends and shows is behind the hooks. engine/test/sharing.js holds it against the JavaScript.
+// and may ask. What captures, sends and shows is behind the hooks. engine/test/pcscreen.js holds it against the JavaScript.
 #pragma once
 #include "json.h"
 #include "loop.h"
@@ -20,7 +20,7 @@ struct ScreenRect {
   double x = 0, y = 0, w = 0, h = 0;
 };
 
-class Sharing {
+class PcScreen {
 public:
   struct Config { // settings.pcScreen, and steady: settings.monitor.pacing
     std::string monitor, extendSize = "mac";
@@ -32,7 +32,9 @@ public:
   struct Start { // what sender.js gets
     std::string sourceId, audioLabel;
     ScreenRect rect; // of the display, in the helper's pixels
-    int width = 0, height = 0, fps = 60;
+    int width = 0, height = 0;
+    double detailWidth = 0, detailHeight = 0; // detailSource: a phone zoomed in gets the monitor's own pixels; 0: none
+    int fps = 60;
     double mbps = 20;
     bool steady = false;
   };
@@ -40,7 +42,7 @@ public:
     std::string name;
     double x = 0, y = 0, w = 0, h = 0;
   };
-  struct Virtual { bool installed = false, checked = false; std::string kind; };
+  struct Virtual { bool installed = false, checked = false; std::string kind; bool on = false; std::optional<Monitor> mon; };
   using Picked = std::map<std::string, Source>; // Wayland: what the portal gave, until sharing is stopped; one for all devices
 
   // Those with a callback may answer at once or later, on the loop's thread, and always do.
@@ -68,16 +70,17 @@ public:
     std::function<bool()> extendFree; // multi-device: no other device is on Extend
   };
 
-  Sharing(Clock &clock, Hooks hooks, std::shared_ptr<Picked> picked, bool wayland, int channel = -1); // channel: a stream of multi-device
-  ~Sharing();
-  Sharing(const Sharing &) = delete;
-  Sharing &operator=(const Sharing &) = delete;
+  PcScreen(Clock &clock, Hooks hooks, std::shared_ptr<Picked> picked, bool wayland, int channel = -1); // channel: a stream of multi-device
+  ~PcScreen();
+  PcScreen(const PcScreen &) = delete;
+  PcScreen &operator=(const PcScreen &) = delete;
 
   // What happens around it.
   void welcome();
   void closed();
   void message(const Json &m); // screen.ctl, screen.policy, in.*
   void sender(int session, const std::string &status, const std::string &error);
+  void senderStats(int session, const Json &st);
   void displaysChanged() { apply(); } // the way there changed too
   void awake(); // unlocked, or back from sleep
 
@@ -85,30 +88,33 @@ public:
   void sizeExtend();
   void apply();
   void sendState();
-  void applyInput() { if (!on_.config().input) on_.inputRelease(); }
+  void applyInput();
+  Json monitors() const;
   void shutdown();
   void place(const std::string &monitor, const std::string &there) { monitorId_ = monitor, place_ = there; } // the sharing map
 
   const std::string &mode() const { return mode_; }
   int session() const { return sending_ ? sending_->session : 0; }
   Json view() const;
-  static ScreenRect rect(const ScreenDisplay &d, bool wayland);
+  static ScreenRect screenRect(const ScreenDisplay &d, bool wayland);
   static int fps(const ScreenDisplay &d, int cap);
 
 private:
   struct Sending {
     int session;
+    std::string displayId;
     ScreenRect rect;
-    std::string key, pickKey;
-    bool loop, reused;
+    std::string key;
+    bool loop;
+    std::string pickKey;
+    bool reused;
   };
   using Next = std::function<void()>;
   void applyOnce(Next done);
-  void begin(const ScreenDisplay &d, Next done);
-  void send(const ScreenDisplay &d, const Source &src, Start o, const std::string &key, const std::string &pickKey, bool reused, bool loop);
   void target(std::function<void(std::optional<ScreenDisplay>)> fn);
   void pick(const ScreenDisplay &d, std::function<void(std::optional<Source>)> fn);
-  void control(const Json &m);
+  void input(const Json &m);
+  void onCtl(const Json &m);
   void policy(const Json &m);
   void extend();
   void viewerOff();
@@ -135,12 +141,13 @@ private:
     bool accept = false, told = false;
     std::optional<bool> multi;
     int width = 0, height = 0;
-  } viewer_; // its screen.policy
+  } mac_; // its screen.policy
   struct {
     std::string status = "off", error, name;
     double width = 0, height = 0;
   } status_;
   std::optional<Sending> sending_;
+  Json stats_;
   bool busy_ = false, live_ = false, applying_ = false, again_ = false, viewerStop_ = false;
   int retries_ = 0, retryTimer_ = 0, policyTimer_ = 0;
   std::shared_ptr<bool> alive_ = std::make_shared<bool>(true);

@@ -3,7 +3,7 @@
 # engines. Linux: on two virtual X11 screens (Xvfb), the picture read back. A Mac: on its own screen.
 set -e
 cd "$(dirname "$0")/.."
-eng="loop web quiet server pairing link child sharing watching screens"
+eng="loop web quiet server pairing link child pcscreen screen screens"
 cc="${CXX:-c++} -std=c++17 -O1 -g -Wall -Wextra -Werror -Wno-missing-field-initializers -fsanitize=address,undefined -fno-sanitize-recover=all"
 pixels=
 if [ "$(uname)" = Darwin ]; then ./build-mac.sh

@@ -1,8 +1,8 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
-// The C++ Share screen (sharing.cpp, watching.cpp) for sharing.js: a script on stdin, what it did on stdout.
-// sharer.js is today's, behind the same words.   sharer-test <x11|wayland>
-#include "../sharing.h"
-#include "../watching.h"
+// The C++ Share screen (pcscreen.cpp, screen.cpp) for pcscreen.js: a script on stdin, what it did on stdout.
+// pcscreen-today.js is today's, behind the same words.   pcscreen-test <x11|wayland>
+#include "../pcscreen.h"
+#include "../screen.h"
 #include <deque>
 #include <iostream>
 
@@ -34,7 +34,7 @@ int main(int, char **argv) {
   const auto say = [](Json::List l) { std::cout << Json(std::move(l)).text() << '\n'; };
   Time time;
   Json e{{"transport", "ip"}, {"os", "win"}, {"allowed", true}, {"sound", "loop"}, {"extendFree", true}, {"virtual", Json{{"checked", true}}}, {"channel", -1}, {"size", Json::List{0, 0}}};
-  Sharing::Config cfg;
+  PcScreen::Config cfg;
   std::deque<std::function<void()>> waiting;
   std::vector<std::function<void()>> soon;
   int sessions = 0;
@@ -44,14 +44,14 @@ int main(int, char **argv) {
     if (e["slow"].yes()) waiting.push_back(fn);
     else soon.push_back(fn);
   };
-  const auto monitor = [&]() -> std::optional<Sharing::Monitor> {
+  const auto monitor = [&]() -> std::optional<PcScreen::Monitor> {
     const Json &m = e["monitor"];
     if (!m) return {};
-    return Sharing::Monitor{m["name"].s(), m["x"].num(), m["y"].num(), m["width"].num(), m["height"].num()};
+    return PcScreen::Monitor{m["name"].s(), m["x"].num(), m["y"].num(), m["width"].num(), m["height"].num()};
   };
-  std::unique_ptr<Sharing> pc;
-  std::unique_ptr<Watching> sc;
-  Sharing::Hooks h;
+  std::unique_ptr<PcScreen> pc;
+  std::unique_ptr<Screen> sc;
+  PcScreen::Hooks h;
   h.connected = [&] { return e["connected"].yes(); };
   h.inputAllowed = [&] { return e["allowed"].yes(); };
   h.transport = [&] { return e["transport"].s(); };
@@ -63,9 +63,9 @@ int main(int, char **argv) {
     for (const auto &d : e["displays"].list()) all.push_back({Json::number(d["id"].num()), d["label"].s(), d["x"].num(), d["y"].num(), d["w"].num(), d["h"].num(), d["scale"].num(), d["hz"].num(), d["internal"].yes(), d["primary"].yes()});
     return all;
   };
-  h.sources = [&](std::function<void(std::vector<Sharing::Source>)> fn) {
+  h.sources = [&](std::function<void(std::vector<PcScreen::Source>)> fn) {
     later("sources", [&, fn] {
-      std::vector<Sharing::Source> all;
+      std::vector<PcScreen::Source> all;
       for (const auto &s : e["sources"].list()) all.push_back({s["id"].s(), s["name"].s(), s["displayId"].s()});
       fn(all);
     });
@@ -80,21 +80,21 @@ int main(int, char **argv) {
   h.inputRelease = [&] { say({"release"}); };
   h.change = [&] { if (pc) pc->sendState(); };
   h.input = [&](const Json &m, const ScreenRect &r) { say({"input", m, Json::List{r.x, r.y, r.w, r.h}}); };
-  h.start = [&](const Sharing::Start &o) { return say({"start", o.sourceId, o.audioLabel, o.width, o.height, o.fps, o.mbps, o.steady}), ++sessions; };
+  h.start = [&](const PcScreen::Start &o) { return say({"start", o.sourceId, o.audioLabel, o.width, o.height, Json::List{o.detailWidth, o.detailHeight}, o.fps, o.mbps, o.steady}), ++sessions; };
   h.stop = [&](int s, bool tell) { say({"stop", s, tell}); };
-  h.virtualState = [&] { return Sharing::Virtual{e["virtual"]["installed"].yes(), e["virtual"]["checked"].yes(), e["virtual"]["kind"].s()}; };
+  h.virtualState = [&] { return PcScreen::Virtual{e["virtual"]["installed"].yes(), e["virtual"]["checked"].yes(), e["virtual"]["kind"].s(), e["virtual"]["on"].yes(), monitor()}; };
   h.addMode = [&](int w, int hh) { return say({"addMode", w, hh}), e["addMode"].yes(); };
-  h.virtualOn = [&](bool on, std::function<void(std::optional<Sharing::Monitor>)> fn) { later(on ? "on" : "off", [&, on, fn] { fn(on ? monitor() : std::nullopt); }); };
-  h.virtualSize = [&](const Sharing::Monitor &m, int w, int hh, std::function<void()> fn) { say({"size", m.name, w, hh}), later("sized", fn); };
-  h.virtualFind = [&](std::function<void(std::optional<Sharing::Monitor>)> fn) { later("find", [&, fn] { fn(monitor()); }); };
+  h.virtualOn = [&](bool on, std::function<void(std::optional<PcScreen::Monitor>)> fn) { later(on ? "on" : "off", [&, on, fn] { fn(on ? monitor() : std::nullopt); }); };
+  h.virtualSize = [&](const PcScreen::Monitor &m, int w, int hh, std::function<void()> fn) { say({"size", m.name, w, hh}), later("sized", fn); };
+  h.virtualFind = [&](std::function<void(std::optional<PcScreen::Monitor>)> fn) { later("find", [&, fn] { fn(monitor()); }); };
   h.popup = [&](const std::string &t) { say({"popup", t}); };
   h.log = [&](const std::string &t) { say({"log", t}); };
   h.needDriver = [&] { say({"needDriver"}); };
   h.extendFree = [&] { return e["extendFree"].yes(); };
 
-  Watching::Window win;
+  Screen::Window win;
   bool first = false;
-  Watching::Hooks w;
+  Screen::Hooks w;
   w.connected = h.connected, w.send = h.send, w.change = [] {};
   w.window = [&] { return win; };
   w.open = [&] {
@@ -104,6 +104,7 @@ int main(int, char **argv) {
   };
   w.hide = [&] { win.shown = win.minimized = false, say({"window", "hidden"}), sc->windowChanged(); };
   w.title = [&](const std::string &t) { say({"title", t}); };
+  w.shape = [&](int x, int y) { say({"shape", x, y}); };
   w.size = [&] { return std::make_pair(e["size"].at(0).i(), e["size"].at(1).i()); };
   w.apps = [&] { return e["apps"].yes(); };
   w.place = [&](const std::string &p) { if (win.there) say({"place", p}); };
@@ -114,8 +115,8 @@ int main(int, char **argv) {
     if (!Json::parse(line, o)) return 2;
     const std::string &op = o["op"].s();
     if (!pc && op != "set" && op != "config") {
-      pc = std::make_unique<Sharing>(time, h, std::make_shared<Sharing::Picked>(), wayland, e["channel"].i());
-      sc = std::make_unique<Watching>(w, e["self"].s(), e["multi"].yes());
+      pc = std::make_unique<PcScreen>(time, h, std::make_shared<PcScreen::Picked>(), wayland, e["channel"].i());
+      sc = std::make_unique<Screen>(w, e["self"].s(), e["multi"].yes());
     }
     std::cout << line << '\n';
     const auto settle = [&] {
@@ -160,13 +161,16 @@ int main(int, char **argv) {
     else if (op == "place") pc->place(o["monitor"].s(), o["place"].s());
     else if (op == "message") pc->message(o["m"]);
     else if (op == "sender") pc->sender(pc->session() ? pc->session() + o["other"].i() : 0, o["status"].s(), o["error"].s());
-    else if (op == "watchWelcome") e.set("connected", true), sc->welcome();
+    else if (op == "stats") {
+      if (pc->session()) pc->senderStats(pc->session() + o["other"].i(), Json{{"fps", o["fps"]}});
+    } else if (op == "watchWelcome") e.set("connected", true), sc->welcome();
     else if (op == "watchClosed") e.set("connected", false), sc->closed("P");
     else if (op == "watchMessage") sc->message(o["m"], "P");
     else if (op == "open") sc->open();
     else if (op == "close") sc->close();
     else if (op == "control") sc->control(o["share"].kind() == Json::Bool ? std::optional<bool>(o["share"].yes()) : std::nullopt, o["mode"].s());
     else if (op == "policy") sc->policy();
+    else if (op == "watchStats") sc->stats(o["st"]);
     else if (op == "minimize") {
       if (win.shown && !win.minimized) win.minimized = true, sc->windowChanged();
     } else if (op == "restore") {

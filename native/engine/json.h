@@ -16,6 +16,15 @@
 #include <unordered_map>
 #include <vector>
 
+// Before macOS 13.3 (to_chars) and 26 (from_chars) a Mac's C++ library has neither for doubles.
+#ifdef __APPLE__
+#define TD_NO_CHARCONV
+#include <xlocale.h>
+#endif
+#ifdef TD_NO_CHARCONV
+#include <clocale>
+#endif
+
 namespace td {
 
 class Json {
@@ -76,7 +85,7 @@ public:
     if (!std::isfinite(d)) return std::isnan(d) ? "NaN" : d > 0 ? "Infinity" : "-Infinity";
     if (d == 0) return "0";
     char b[40]; // d.ddde±xx: the fewest digits that say it
-    const std::string_view x(b, size_t(std::to_chars(b, b + sizeof b, std::fabs(d), std::chars_format::scientific).ptr - b));
+    const std::string_view x(b, shortest(b, sizeof b, std::fabs(d)));
     const size_t e = x.find('e');
     const int ten = atoi(std::string(x.substr(e + 1)).c_str());
     std::string s(1, x[0]);
@@ -114,6 +123,24 @@ private:
       return x >= 0 && (y < 0 || x < y);
     });
   }
+#ifdef TD_NO_CHARCONV
+  static locale_t plain() { // 1.5 whatever the computer's language is
+    static const locale_t l = newlocale(LC_ALL_MASK, "C", nullptr);
+    return l;
+  }
+  static size_t shortest(char *b, size_t n, double d) {
+    const locale_t was = uselocale(plain());
+    int k = 0;
+    for (int digits = 0; digits < 17; digits++) {
+      k = snprintf(b, n, "%.*e", digits, d);
+      if (strtod_l(b, nullptr, plain()) == d) break;
+    }
+    uselocale(was);
+    return size_t(k);
+  }
+#else
+  static size_t shortest(char *b, size_t n, double d) { return size_t(std::to_chars(b, b + n, d, std::chars_format::scientific).ptr - b); }
+#endif
   static const Json &none() {
     static const Json n;
     return n;
@@ -246,8 +273,12 @@ private:
         if (!digits()) return false;
       }
       double d = 0;
+#ifdef TD_NO_CHARCONV
+      d = strtod_l(std::string(s.substr(at, e - at)).c_str(), nullptr, plain());
+#else
       const auto r = std::from_chars(s.data() + at, s.data() + e, d); // not strtod: that reads 1,5 where people write it so
       if (r.ec == std::errc::result_out_of_range) d = strtod(std::string(s.substr(at, e - at)).c_str(), nullptr);
+#endif
       return at = e, o = Json(d), true;
     }
     bool hex(unsigned &v) {

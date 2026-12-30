@@ -45,7 +45,7 @@ Work branch: `native`. 3.6 is closed: nothing here goes to `main` or into a rele
 | Sessions, the guest's side | `native/engine/link`, `routes.h`, `bleinput.h` | `link.js`, `mesh/link.js` (Linux, Windows), `pairlimit.js`, `tailnet.js`, `bleinput.js` | `test/link.js` |
 | tdRTC: WebRTC of our own | `native/tdrtc` | Chromium's | `test/run.sh`: bad lines, and a real Chromium |
 | TdStream: the protocol | `native/tdstream` (Rust) | new | `cargo test`, `tests/real.sh` |
-| One screen shared, both ways, through TdStream | `native/engine/{sharing,watching,screens,child}`, `native/screen/tdscreen.cpp` | `pcscreen.js`, `screen.js` (Linux) | `test/sharing.js`; `native/screen/test/run.sh`: two engines, the picture read back |
+| One screen shared, both ways, through TdStream | `native/engine/{pcscreen,screen,screens,child}`, `native/screen/tdscreen.cpp` | `pcscreen.js`, `screen.js` (Linux) | `test/pcscreen.js`; `native/screen/test/run.sh`: two engines, the picture read back |
 | The window on Linux | `native/shell` | Electron | `test/run.sh` |
 
 **Written, not joined to the app:** capture, encoding, decoding and viewing in `native/screen/windows` (Linux's and the Mac's run in
@@ -135,7 +135,7 @@ release tags for the old clients: `git fetch --tags`.
   viewer's window; another size, stop and start, the capture killed, the connection gone and back, quitting in the middle, an
   older device. **Not tested**: two real computers, hardware encoders, a real window manager, minimizing by hand. The Mac's
   part is built and tried by CI only. Below: what isn't there yet.
-- `share-one`: Wayland's picker (the portal over D-Bus; `sharing` has its side of it, `pipewire.cpp` takes the stream), the virtual
+- `share-one`: Wayland's picker (the portal over D-Bus; `pcscreen` has its side of it, `pipewire.cpp` takes the stream), the virtual
   monitor for Extend (`vdd.js`; until then Extend is Mirror, as where a desktop can't add one), sound (`sound`), pointer and
   keys from the viewer's window (`kvm`), its bar, full screen and Playback › Steady, several streams of multi-device, Windows.
 - `share-one`: a monitor's id is its name on Linux, Electron's number before: a chosen monitor has to be found again by `swap`.
