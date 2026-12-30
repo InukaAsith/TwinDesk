@@ -427,6 +427,9 @@ release tags for the old clients: `git fetch --tags`.
   another program's tone comes in at its level, nothing of our own does, also not from a program of ours that starts later. A Mac can leave
   out only apps with a window, so what plays sound calls `SoundSystem::known()` first: a window nobody sees.
 - **Written, builds and runs on Windows** (`windows/sound.cpp`), but GitHub's Windows has no speakers, so nothing was heard there.
+- **Ready to merge** (all before it is in `native`): tdRTC goes slower while a full queue in the line drains (`Bwe::drains_`). `line.cpp`
+  "drop" sometimes stood still for 1.26 s on GitHub, over its limit; here 0.54 to 0.76 s in six runs, where it was 0.54 to 1.18 in four.
+  "slow" and "gone" are no worse.
 - **Done**: `rtc-turn`, a relay over TCP (`tdrtc/relay`): `Peer::ice` before `offer()` or `answer()`; `tdscreen` and `tdsound` take `ice` as
   today's windows do. `tdrtc/test/relay.js`: through today's `shared/turn.js` and the C++ one, and a real Chromium through today's. Not
   tried with a phone on a cable or Tailscale. The Android viewer still asks the page for these.
