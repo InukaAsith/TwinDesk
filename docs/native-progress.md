@@ -40,6 +40,7 @@ Work branch: `native`. 3.6 is closed: nothing here goes to `main` or into a rele
 | Finding devices | `native/engine/discovery` | `{linux,windows}/discovery.js`, `shared/{ifaces,ports}.js` | `test/discovery.js` |
 | Multi-device: a link for each computer, who dials whom, its files | `native/engine/links` | `{linux,windows}/mesh/{links,store}.js` | `test/links.js` |
 | Sessions, the guest's side | `native/engine/link`, `routes.h`, `bleinput.h` | `link.js`, `mesh/link.js` (Linux, Windows), `pairlimit.js`, `tailnet.js`, `bleinput.js` | `test/link.js` |
+| The clipboard with several devices: text and pictures, what's queued, its history | `native/engine/{clip,cliprules}`, without the systems' own clipboards | `{linux,windows}/mesh/clip.js`, `mac/mesh/clipboard.js`, `shared/clip{image,queue,put,recent,sync}.js` | `test/clip.js` |
 | tdRTC: WebRTC of our own | `native/tdrtc` | Chromium's | `test/run.sh`: bad lines, and a real Chromium |
 | TdStream: the protocol | `native/tdstream` (Rust) | new | `cargo test`, `tests/real.sh` |
 | The window on Linux | `native/shell` | Electron | `test/run.sh` |
@@ -85,7 +86,7 @@ None of this runs in the app people have: the engine there is still JavaScript i
 |---|---|---|---|---|
 | `kvm` | Mouse and keyboard crossing between computers | `*/kvm.js`, `*/mesh/kvm.js`, `shared/layout*.js` | – | |
 | `inputlane` | The fast lane for them (tdfast is there already) | `shared/inputlane.js` | – | |
-| `clipboard` | Text, pictures and files | `*/clip.js`, `*/mesh/clip.js`, `shared/clipimage.js` | – | |
+| `clipboard` | Text, pictures and files | `*/clip.js`, `*/mesh/clip.js`, `shared/clipimage.js` | – | `native-clipboard` |
 
 ### Windows of the app
 
@@ -120,13 +121,20 @@ release tags for the old clients: `git fetch --tags`.
 - 1,000 devices found at most: a flood of made-up ones ends there.
 - The list of devices is sorted by a small table of ours (Latin letters with their accents, signs, digits), not by ICU.
 - A name cut at its limit isn't cut through the middle of an emoji.
+- Clipboard: a stamp whose device isn't text, or is over 128 letters, or whose number, hops or list aren't what they should
+  be, isn't taken; at most 500 devices' copies are remembered; a number written as text isn't taken for one.
 
 ## Not moved yet inside finished pieces
 
 - `link`: a host typed by name, not by number, isn't looked up yet. The input lane's part of hello and welcome comes with `inputlane`.
+- `clip`: the systems' own clipboards, the one with a single device (`*/clip.js`), and files (`*/fclip.js`, `shared/fclip-mesh.js`).
 - `server`: files on its port (`files-https`), the relay (`oneport`), several devices at once (`mesh-server`).
 
 ## Found on the way
 
 - `discovery.js`: a phone whose beacon has no name gets none, and with a second device in the list sorting throws
   (`undefined.localeCompare`). The C++ one gives it an empty name.
+- `linux/mesh/clip.js`: on Wayland `availableFormats()` is a promise, so a picture that isn't sent never logs that it stays here.
+- `shared/mesh.js`: the clipboard remembers any number of devices a peer makes up. The C++ one stops at 500.
+- `mac/mesh/clipboard.js`: `destroy()` leaves the timer for what waits running.
+- `{linux,windows}/mesh/clip.js`: a removed device's waiting copies are kept until the app ends; the Mac drops them.
