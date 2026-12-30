@@ -49,7 +49,7 @@ function started(what, args) {
       const { png } = await app.ask('made', o), size = `${o.w}x${o.h}`;
       const put = await ours.ask('put picture', { png });
       assert.ok(put.ok, size);
-      if (mac) assert.match(put.thumb, /^data:image\/png;base64,./);
+      assert.match(put.thumb, /^data:image\/png;base64,./);
       const mine = (await ours.ask('picture')).picture, theirs = (await app.ask('picture')).picture;
       assert.deepStrictEqual(brief(mine), brief(put.picture), `${size}: read back, it looks another`);
       assert.deepStrictEqual([theirs.w, theirs.h], [o.w, o.h]);
@@ -57,7 +57,7 @@ function started(what, args) {
       assert.ok(far <= 3, `${size}: Electron reads ours ${far} off`);
       await app.ask('put picture', { png });
       const back = (await ours.ask('picture')).picture;
-      if (mac) assert.deepStrictEqual(brief(back), brief(put.picture), `${size}: from Electron, it looks another`);
+      assert.deepStrictEqual(brief(back), brief(put.picture), `${size}: from Electron, it looks another`);
       const off = (await app.ask('apart', { a: png, b: back.png })).apart;
       assert.ok(off <= 3, `${size}: we read Electron's ${off} off`);
     }
@@ -67,7 +67,7 @@ function started(what, args) {
     for (const o of [{ w: 300, h: 200 }, { w: 300, h: 200, alpha: true }, { w: 300, h: 201 }]) looks.add((await ours.ask('put picture', { png: (await app.ask('made', o)).png })).picture.look);
     assert.strictEqual(looks.size, 3);
   });
-  if (mac) await scene('a picture over 10 MB is made smaller', async () => {
+  await scene('a picture over 10 MB is made smaller', async () => {
     const { png } = await app.ask('made', { w: 2600, h: 1700, noise: true });
     await app.ask('put picture', { png });
     const a = (await ours.ask('picture')).picture, b = (await app.ask('picture')).picture;
@@ -120,7 +120,13 @@ function started(what, args) {
       assert.deepStrictEqual([await ours.ask('info'), (await ours.ask('text')).text, (await ours.ask('picture')).picture], [{ concealed, remote: false }, (await app.ask('text')).text, null], JSON.stringify(types));
       assert.strictEqual(concealed, types[hint] === b64('secret'));
     }
-    assert.strictEqual((await ours.ask('put picture', { png: b64('not a picture') })).ok, false);
+    for (const x of ['not a picture', Buffer.from(png, 'base64').subarray(0, 5000)]) assert.strictEqual((await ours.ask('put picture', { png: b64(x) })).ok, false);
+    // What a file says beside its pixels (where a photo was taken) stays here.
+    const small = Buffer.from((await app.ask('made', { w: 30, h: 20 })).png, 'base64'), note = Buffer.from('tEXtComment\0a secret place'), sum = Buffer.alloc(4), len = Buffer.alloc(4);
+    sum.writeUInt32BE(require('zlib').crc32(note)); len.writeUInt32BE(note.length - 4);
+    const said = Buffer.concat([small.subarray(0, 33), len, note, sum, small.subarray(33)]);
+    assert.ok((await ours.ask('put picture', { png: said.toString('base64') })).ok);
+    assert.ok(!Buffer.from((await ours.ask('picture')).picture.png, 'base64').includes('secret'));
   });
   if (!mac) await scene('the program that copied is gone, or never answers', async () => {
     await app.ask('put', { text: 'x' });
@@ -129,7 +135,6 @@ function started(what, args) {
     await ours.ask('put', { text: 'ours' });
     assert.strictEqual((await ours.ask('text')).text, 'ours');
   });
-  if (!mac) console.log('not on Linux yet (no PNG library): previews, pictures over 10 MB made smaller, knowing a picture another program wrote anew');
   for (const x of [ours, app, other]) if (x) x.end();
   if (!bad) console.log('all the same');
   process.exit(bad ? 1 : 0);

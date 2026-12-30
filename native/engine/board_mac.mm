@@ -92,6 +92,8 @@ public:
     Look p;
     @autoreleasepool {
       NSPasteboard *b = NSPasteboard.generalPasteboard;
+      const NSInteger count = b.changeCount;
+      if (look_ && count == looked_) return fn(look_); // the same as last time
       NSPasteboardType t = [b availableTypeFromArray:@[ NSPasteboardTypePNG, NSPasteboardTypeTIFF ]];
       Image i = t ? opened([b dataForType:t]) : Image();
       if (i) {
@@ -106,6 +108,7 @@ public:
         }
         p = made(i, s.size() > clip::kMaxPicture ? "" : std::move(s), how);
       }
+      look_ = p, looked_ = count;
     }
     fn(p);
   }
@@ -198,6 +201,8 @@ private:
   int tick_ = 0;
   NSInteger last_ = -1, seen_ = -1; // the count told of; the one on the last look
   bool first_ = true;
+  Look look_; // the last picture read, and the count then
+  NSInteger looked_ = -1;
 };
 
 } // namespace

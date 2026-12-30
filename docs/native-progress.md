@@ -19,8 +19,8 @@ Work branch: `native`. 3.6 is closed: nothing here goes to `main` or into a rele
    `.github/workflows/tdstream.yml`, may be added to, not reshaped: others stand on them.
 4. **Don't change the JavaScript.** It still runs the app, and it's what the C++ is held against. If it has a bug, write it
    under *Found on the way* and do as it does.
-5. **C++17, no new libraries** without asking; only tdfast and tdstream are Rust. Code taken from others has to be MIT or
-   BSD, with its notice in a `THIRD_PARTY.md` beside it.
+5. **C++17. Any library that's needed** may be used, and nothing today's app does may be lost; only tdfast and
+   tdstream are Rust. Code taken from others has to be MIT or BSD, with its notice in a `THIRD_PARTY.md` beside it.
 6. **Every pull of the network, a file or another program is checked** for length and kind before it's used.
 
 ## What "done" means
@@ -139,8 +139,6 @@ release tags for the old clients: `git fetch --tags`.
   **Tested:** the same made-up packets and messages to it and to `inputlane.js`, lost, twice, reordered or broken: the same clicks, at the
   same places; a lane that goes down and comes back; two devices; the C++ link and server agreeing on one; threads.
   **Not tested:** two real computers, real Wi-Fi, Windows.
-- `board_x11`: nothing opens a PNG on Linux yet, so there are no previews, a picture over 10 MB isn't made smaller, and one that
-  another program wrote anew isn't known as the same. It goes on as it was copied, with what its file says beside the pixels.
 - `clip`: Wayland's and Windows' own clipboards, the one with a single device (`*/clip.js`), and files (`*/fclip.js`, `shared/fclip-mesh.js`).
   **How far:** the rules for several devices are done; Linux's clipboard on X11 (`board_x11`) and the Mac's (`board_mac.mm`) are there.
   **Tested:** the same copies, messages and slow, failing or lost clipboards to it and to today's three: the same messages, writes, lists
