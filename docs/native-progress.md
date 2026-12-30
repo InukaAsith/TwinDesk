@@ -87,9 +87,7 @@ None of this runs in the app people have: the engine there is still JavaScript i
 | `identity` | Making and keeping the certificate, on each system | `*/identity.js` | – | |
 | `files-https` | Files over HTTPS on the session's port | `shared/fastfile.js` | – | |
 | `rtc-turn` | tdRTC through a relay: a TURN client over TCP. A phone on the cable or Tailscale, and everything through one port, have no other way | Chromium's | `share-rtc` | |
-| `ble-linux` | Sessions through Bluetooth: BlueZ over D-Bus | `shared/blepipe.js`, `linux/` helper | – | |
-| `ble-win` | The same on Windows (WinRT) | `shared/blepipe.js`, `windows/` helper | `sockets-win` | |
-| `ble-mac` | The same on the Mac (CoreBluetooth) | `shared/blepipe.js`, `mac/` helper | – | |
+| `ble` | Sessions through Bluetooth, on every system: the pipes, who's near, and the helper programs that already do the radio (native today) | `shared/blepipe.js`, `*/helper.js`, `shared/blepolicy.js` | – | `native` |
 | `netlink` | Wi-Fi made for a session on Bluetooth | `shared/netlink.js`, `linux/wifi.js` | – | |
 
 ### Screens and sound
