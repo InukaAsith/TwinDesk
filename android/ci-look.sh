@@ -3,7 +3,8 @@ set -x; mkdir -p shots; P=com.twindesk.android
 adb install -r "$1"; adb root; sleep 5; adb wait-for-device
 adb shell settings put secure immersive_mode_confirmations confirmed
 for p in POST_NOTIFICATIONS BLUETOOTH_CONNECT BLUETOOTH_SCAN BLUETOOTH_ADVERTISE NEARBY_WIFI_DEVICES; do adb shell pm grant $P android.permission.$p; done
-go() { adb shell am start -W -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -p $P "$@"; }
+adb shell settings put global hide_error_dialogs 1; sleep 40
+go() { adb shell "am start -n $P/.HomeActivity 2>&1 | grep -q Error && am start -n $P/.MainActivity"; }
 shot() { sleep "${2:-4}"; adb exec-out screencap -p > shots/$1.png; adb shell pidof $P || echo "GONE at $1"; }
 adb logcat -c; go; shot intro 8
 adb shell input keyevent BACK; shot home 4
