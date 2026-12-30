@@ -38,7 +38,7 @@ public:
   // From the session (Server's or Link's hooks).
   void welcome();
   void closed();
-  void transport() { pcScreen_.apply(); }
+  void transport() { noTds_ = false, pcScreen_.apply(); }
   void message(const Json &m, const void *ws = nullptr); // ws: the connection it came through
   static bool ours(const Json &m); // is it one for message()?
 
@@ -75,6 +75,7 @@ private:
   ScreenRect rect_;
   std::map<int, std::unique_ptr<Child>> windows_; // what sends through WebRTC, by session
   bool live_ = false;
+  bool noTds_ = false; // its packets don't get through here: WebRTC until the next session, or another way to it
   Json out_, in_; // the last stats
   Screen::Window window_;
   std::string title_;

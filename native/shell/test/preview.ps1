@@ -28,6 +28,6 @@ Get-ChildItem $data | Select-Object Name, Length | Format-Table | Out-String | W
 Get-Content seen\out.txt, seen\err.txt | Select-Object -First 120
 Copy-Item "$data\logs" seen\logs -Recurse -ErrorAction SilentlyContinue
 "packed: $([math]::Round((Get-ChildItem $dir -Recurse | Measure-Object Length -Sum).Sum / 1MB)) MB"
-if (!(Test-Path 'HKCU:\Software\Classes\Directory\shell\TwinDesk')) { throw 'an installed TwinDesk’s menu is gone' }
+if (!(Test-Path 'HKCU:\Software\Classes\Directory\shell\TwinDesk')) { throw 'the menu of an installed TwinDesk is gone' }
 if (!$seen) { throw 'no window, or nothing on its port' }
 if (!$p.HasExited) { Stop-Process -Id $p.Id -Force }
