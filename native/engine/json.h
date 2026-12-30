@@ -4,6 +4,7 @@
 #include <algorithm>
 #include <cctype>
 #include <charconv>
+#include <cstring>
 #include <cmath>
 #include <cstdint>
 #include <cstdio>
@@ -12,6 +13,7 @@
 #include <string>
 #include <string_view>
 #include <utility>
+#include <unordered_map>
 #include <vector>
 
 namespace td {
@@ -71,12 +73,18 @@ public:
   static std::string number(double d) { // String(d)
     if (!std::isfinite(d)) return std::isnan(d) ? "NaN" : d > 0 ? "Infinity" : "-Infinity";
     if (d == 0) return "0";
-    const double a = std::fabs(d);
-    char b[400];
-    std::string s(b, size_t(std::to_chars(b, b + sizeof b, d, a >= 1e21 || a < 1e-6 ? std::chars_format::scientific : std::chars_format::fixed).ptr - b));
-    const size_t e = s.find('e');
-    if (e != std::string::npos && s[e + 2] == '0') s.erase(e + 2, 1); // e+05: one digit is enough
-    return s;
+    char b[40]; // d.ddde±xx: the fewest digits that say it
+    const std::string_view x(b, size_t(std::to_chars(b, b + sizeof b, std::fabs(d), std::chars_format::scientific).ptr - b));
+    const size_t e = x.find('e');
+    const int ten = atoi(std::string(x.substr(e + 1)).c_str());
+    std::string s(1, x[0]);
+    if (e > 1) s.append(x.substr(2, e - 2));
+    const int n = int(s.size());
+    if (ten >= 21 || ten < -6) s = s.substr(0, 1) + (n > 1 ? "." + s.substr(1) : "") + (ten < 0 ? "e-" : "e+") + std::to_string(std::abs(ten));
+    else if (ten < 0) s = "0." + std::string(size_t(-ten - 1), '0') + s;
+    else if (ten >= n - 1) s.append(size_t(ten - n + 1), '0');
+    else s.insert(size_t(ten) + 1, ".");
+    return d < 0 ? "-" + s : s;
   }
 
   static bool parse(std::string_view s, Json &out) {
@@ -94,8 +102,13 @@ private:
 
   static void quote(std::string &o, const std::string &s) {
     o += '"';
-    for (const char c : s) {
-      if (c == '"' || c == '\\') o += '\\', o += c;
+    for (size_t at = 0; at < s.size(); at++) {
+      const char c = s[at];
+      if (uint8_t(c) == 0xed && at + 2 < s.size() && uint8_t(s[at + 1]) >= 0xa0) { // half a pair, as JSON.stringify says it
+        char b[8];
+        snprintf(b, sizeof b, "\\u%04x", 0xd000u | unsigned(uint8_t(s[at + 1]) & 63) << 6 | unsigned(uint8_t(s[at + 2]) & 63));
+        o += b, at += 2;
+      } else if (c == '"' || c == '\\') o += '\\', o += c;
       else if (const char *e = c == '\n' ? "\\n" : c == '\r' ? "\\r" : c == '\t' ? "\\t" : c == '\b' ? "\\b" : c == '\f' ? "\\f" : nullptr) o += e;
       else if (uint8_t(c) < 32) {
         char b[8];
@@ -172,21 +185,51 @@ private:
           if (at >= s.size() || s[at++] != ':') return false;
           Json v;
           if (!value(v, depth + 1)) return false;
-          o.set(std::move(k), std::move(v));
+          o.map_.emplace_back(std::move(k), std::move(v));
           space();
           if (at >= s.size()) return false;
-          if (s[at] == '}') return at++, true;
+          if (s[at] == '}') return at++, once(o.map_), true;
           if (s[at++] != ',') return false;
         }
       }
-      size_t end = at;
-      while (end < s.size() && (isdigit(uint8_t(s[end])) || s[end] == '-' || s[end] == '+' || s[end] == '.' || s[end] == 'e' || s[end] == 'E')) end++;
-      if (end == at || end - at > 40) return false;
-      const std::string n(s.substr(at, end - at));
-      char *stop;
-      const double d = strtod(n.c_str(), &stop);
-      if (*stop) return false;
-      return at = end, o = Json(d), true;
+      return number(o);
+    }
+    // A name twice: the last one counts, where the first one was.
+    static void once(Map &m) {
+      if (m.size() < 2) return;
+      std::unordered_map<std::string_view, size_t> at;
+      std::vector<char> gone(m.size());
+      bool any = false;
+      for (size_t k = 0; k < m.size(); k++) {
+        const auto [x, fresh] = at.emplace(m[k].first, k);
+        if (!fresh) m[x->second].second = std::move(m[k].second), gone[k] = 1, any = true;
+      }
+      if (!any) return;
+      Map o;
+      for (size_t k = 0; k < m.size(); k++) if (!gone[k]) o.push_back(std::move(m[k]));
+      m = std::move(o);
+    }
+    bool number(Json &o) { // -?(0|[1-9]\d*)(\.\d+)?([eE][+-]?\d+)?
+      size_t e = at;
+      const auto is = [&](const char *l) { return e < s.size() && s[e] && strchr(l, s[e]); };
+      const auto digits = [&] {
+        const size_t was = e;
+        while (e < s.size() && s[e] >= '0' && s[e] <= '9') e++;
+        return e > was;
+      };
+      if (is("-")) e++;
+      if (is("0")) e++;
+      else if (!digits()) return false;
+      if (is(".") && (e++, !digits())) return false;
+      if (is("eE")) {
+        e++;
+        if (is("+-")) e++;
+        if (!digits()) return false;
+      }
+      double d = 0;
+      const auto r = std::from_chars(s.data() + at, s.data() + e, d); // not strtod: that reads 1,5 where people write it so
+      if (r.ec == std::errc::result_out_of_range) d = strtod(std::string(s.substr(at, e - at)).c_str(), nullptr);
+      return at = e, o = Json(d), true;
     }
     bool hex(unsigned &v) {
       if (at + 4 > s.size()) return false;
@@ -203,11 +246,11 @@ private:
       at++;
       while (at < s.size()) {
         size_t end = at;
-        while (end < s.size() && s[end] != '"' && s[end] != '\\') end++;
+        while (end < s.size() && s[end] != '"' && s[end] != '\\' && uint8_t(s[end]) >= 32) end++;
         o.append(s.substr(at, end - at)), at = end;
         if (at >= s.size()) return false;
         if (s[at++] == '"') return true;
-        if (at >= s.size()) return false;
+        if (s[at - 1] != '\\' || at >= s.size()) return false;
         const char c = s[at++];
         switch (c) {
         case 'n': o += '\n'; break;
@@ -225,14 +268,14 @@ private:
             if (low >= 0xdc00 && low < 0xe000) v = 0x10000 + ((v - 0xd800) << 10) + (low - 0xdc00);
             else at = was;
           }
-          if (v >= 0xd800 && v < 0xe000) v = 0xfffd; // half a pair
           if (v < 0x80) o += char(v);
           else if (v < 0x800) o += char(0xc0 | v >> 6), o += char(0x80 | (v & 63));
           else if (v < 0x10000) o += char(0xe0 | v >> 12), o += char(0x80 | (v >> 6 & 63)), o += char(0x80 | (v & 63));
           else o += char(0xf0 | v >> 18), o += char(0x80 | (v >> 12 & 63)), o += char(0x80 | (v >> 6 & 63)), o += char(0x80 | (v & 63));
           break;
         }
-        default: o += c;
+        case '"': case '\\': case '/': o += c; break;
+        default: return false;
         }
       }
       return false;

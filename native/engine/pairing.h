@@ -4,19 +4,13 @@
 // shared/reclaim.js. engine/test/pairing.js holds this one against them.
 #pragma once
 #include "json.h"
+#include "loop.h"
 #include "store.h"
 #include <functional>
 #include <map>
 #include <memory>
 
 namespace td {
-
-struct Clock {
-  virtual ~Clock() = default;
-  virtual int64_t now() = 0; // Date.now()
-  virtual int after(int ms, std::function<void()> fn) = 0;
-  virtual void cancel(int id) = 0;
-};
 
 // A connection to this computer (server.js's ctx).
 struct Client {
