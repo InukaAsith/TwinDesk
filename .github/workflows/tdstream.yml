@@ -63,18 +63,24 @@ jobs:
       - name: Today's app offers its screen through TdStream
         run: node native/screen/test/tdsend.js native/screen/out/tdscreen.exe
       - name: The engine by itself starts
+        if: ${{ !cancelled() }}
         shell: bash
         run: |
           (sleep 6; echo q) | native/engine/out/engine.exe screen="$(cygpath -w $PWD/native/screen/out/tdscreen.exe)" helper="$(cygpath -w $PWD/windows-helper/bin/macshare-winhelper.exe)" > started.txt 2>&1 || true
           cat started.txt; grep -q Ready started.txt
       # TwinDesk itself in it: the preview, a folder that runs beside an installed TwinDesk.
-      - shell: cmd
+      - name: The preview, packed
+        id: packed
+        if: ${{ !cancelled() }}
+        shell: cmd
         run: |
           for /f "usebackq delims=" %%i in (`"%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe" -latest -property installationPath`) do call "%%i\VC\Auxiliary\Build\vcvarsall.bat" x64
           cd windows
           call npm install --omit=dev --no-audit --no-fund
           node installer\build.js native
-      - shell: pwsh
+      - name: The preview runs
+        if: ${{ !cancelled() && steps.packed.outcome == 'success' }}
+        shell: pwsh
         run: native/shell/test/preview.ps1
       - uses: actions/upload-artifact@v4
         if: always()
@@ -272,9 +278,10 @@ jobs:
           ini="$ANDROID_AVD_HOME/tab.avd/config.ini"
           sed -i '/^disk.dataPartition.size/d' "$ini"; echo 'disk.dataPartition.size=3G' >> "$ini"; df -h / | tail -1
           (emulator -avd tab -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 4096 >/tmp/emulator.log 2>&1 &)
-          timeout 300 adb wait-for-device shell 'while [ -z "$(getprop sys.boot_completed)" ]; do sleep 1; done; settings put global hidden_api_policy 1' || { tail -40 /tmp/emulator.log; adb devices; exit 1; }
+          timeout 300 adb wait-for-device shell 'while [ -z "$(getprop sys.boot_completed)" ]; do sleep 1; done; settings put global hidden_api_policy 1; settings put secure immersive_mode_confirmations confirmed' || { tail -40 /tmp/emulator.log; adb devices; exit 1; }
           adb install -g android/app/build/outputs/apk/full/debug/app-full-debug.apk
           adb install -g android/app/build/outputs/apk/androidTest/full/debug/app-full-debug-androidTest.apk
+          adb shell pm revoke com.twindesk.android android.permission.WRITE_SECURE_SETTINGS || true # else the app turns wireless debugging on, and Android asks over the picture
           node native/screen/test/android.js
       - uses: actions/upload-artifact@v4
         if: always()
