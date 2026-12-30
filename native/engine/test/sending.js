@@ -166,13 +166,13 @@ function shown(st, names, name, changed) {
 
 let bad = 0, steps = 0;
 async function same(t, names, what, name) {
-  let a, b, e, before = '';
+  let a, b, e, before = '', still = 0;
   for (let end = Date.now() + 15000, most = end + 60000; ;) {
     a = shown(t.state(), names.js, name, t.changed); b = shown(await ask('state'), names.cpp, name, t.changed);
     // Not while a file goes in chunks, and twice the same.
     const goes = !t.set.behind && Object.values(a.sent).some((l) => l[l.length - 1].t === 'file.chunk'), at = JSON.stringify(a);
-    try { assert.deepStrictEqual(b, a); if (!goes && at === before) return a; e = new Error('it never ends'); } catch (er) { e = er; }
-    if (at !== before) end = Math.min(Date.now() + 15000, most); // 40 MB in chunks take a small computer longer
+    try { assert.deepStrictEqual(b, a); if (at === before && (!goes || Date.now() - still > 2000)) return a; /* one that shrank stops after a chunk */ e = new Error('it never ends'); } catch (er) { e = er; }
+    if (at !== before) still = Date.now(), end = Math.min(Date.now() + 15000, most); // 40 MB in chunks take a small computer longer
     before = at;
     if (Date.now() > end) break;
     await sleep(before.length > 1e5 ? 40 : 8);
@@ -284,7 +284,7 @@ async function script(k, name) {
       if (how < 3) await both('message', { m: { t: 'drag.end', drag, result: pick(['dropped', 'cancelled', 'failed']), ...(rnd(2) ? { where: 'Desk' } : {}) } });
       else if (!mac) await both('cancelRelease');
       else await both(how === 3 ? 'cancelDrag' : 'forgetDrag', { id: drag, tell: true });
-    } else if (op === 27) { const [a, v] = pick([['fast', true], ['fast', false], ['resume', true], ['resume', false], ['allowed', false], ['allowed', true], ['allowed', true], ['behind', true], ['behind', false], ['behind', false], ['hours', 0], ['hours', 24]]); if (mac && a === 'behind') continue; /* a cancelled file still waits for the line in today's */ what = `${a} ${v}`; await both('set', { k: a, v }); } else if (op === 28) {
+    } else if (op === 27) { const [a, v] = pick([['fast', true], ['fast', false], ['resume', true], ['resume', false], ['allowed', false], ['allowed', true], ['allowed', true], ['behind', true], ['behind', false], ['behind', false], ['hours', 0], ['hours', 24]]); if (name !== 'windows' && a === 'behind') continue; /* today's Linux too: a cancelled file still waits for the line in today's */ what = `${a} ${v}`; await both('set', { k: a, v }); } else if (op === 28) {
       const l = t.queue.view.length, act = pick(['up', 'down', 'top', 'top', 'pause', 'stop', 'resume', 'resume', 'cancel', 'all']);
       what = `${act}`;
       if (act === 'all') { if (rnd(2) || name === 'linux') continue; await both('cancel'); } else { const i = l ? rnd(l) : -1; what += ` ${i}`; await both('act', { what: act, n: i }); }

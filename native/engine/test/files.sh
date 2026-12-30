@@ -14,10 +14,11 @@ $cc $o out/files/test-mover.o -o out/mover-test -lssl -lcrypto -lpthread
 $cc $o out/files/filesmesh.o out/files/test-meshmover.o -o out/meshmover-test -lssl -lcrypto -lpthread
 $cc $o out/files/places.o out/files/partials.o out/files/test-keeping.o -o out/keeping-test -lssl -lcrypto -lpthread
 $cc $o out/files/places.o out/files/partials.o out/files/transfers.o out/files/receive.o out/files/test-receiving.o -o out/receiving-test -lssl -lcrypto -lpthread
+keys=; [ "$(uname)" != Darwin ] || keys="-framework Security -framework CoreFoundation" # the Keychain, in safe
 send="$o out/files/places.o out/files/partials.o out/files/transfers.o out/files/outbox.o"
 $cc $send out/files/test-queueing.o -o out/outbox-test -lssl -lcrypto -lpthread
 $cc $send out/files/drop.o out/files/test-sending.o -o out/sending-test -lssl -lcrypto -lpthread
-$cc $send out/files/drop.o out/files/receive.o out/files/identity.o out/files/safe.o out/files/test-joined.o -o out/joined-test -lssl -lcrypto -lpthread
+$cc $send out/files/drop.o out/files/receive.o out/files/identity.o out/files/safe.o out/files/test-joined.o -o out/joined-test -lssl -lcrypto -lpthread $keys
 
 seed=${1:-$(date +%s)}; ids= bad=
 cpus=$(getconf _NPROCESSORS_ONLN)
