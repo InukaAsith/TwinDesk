@@ -1,5 +1,6 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
 #include "window.h"
+#include <algorithm>
 #include <X11/extensions/scrnsaver.h>
 #include <gdk/gdkx.h>
 #include <gio/gio.h>
@@ -176,13 +177,20 @@ struct System::Data {
           plain |= name == "text/plain";
           if (name != "text/plain;charset=utf-8") l.push(name);
         } else if (name == "UTF8_STRING" || name == "STRING") plain ? void() : (plain = true, l.push("text/plain"));
-        else if (name.find("GNOME") != std::string::npos || name.find("copied-files") != std::string::npos || name.rfind("application", 0) == 0) l.push(name);
+        else if (name.find("GNOME") != std::string::npos || name.find("copied-files") != std::string::npos || name.rfind("application", 0) == 0 || name.rfind("x-", 0) == 0) l.push(name); // x-kde-passwordManagerHint
       }
       return l;
     }
     if (what == "html" || what == "data") {
       const std::string f = what == "html" ? "text/html" : m["format"].s();
-      GtkSelectionData *d = gtk_clipboard_wait_for_contents(c, gdk_atom_intern(f.c_str(), FALSE));
+      // Only what's there: some programs hand over what they have, whatever they're asked for.
+      GdkAtom *t = nullptr;
+      gint count = 0;
+      const GdkAtom want = gdk_atom_intern(f.c_str(), FALSE);
+      if (!gtk_clipboard_wait_for_targets(c, &t, &count)) return "";
+      const std::unique_ptr<GdkAtom, Free> own(t);
+      if (std::find(t, t + count, want) == t + count) return "";
+      GtkSelectionData *d = gtk_clipboard_wait_for_contents(c, want);
       if (!d) return "";
       gint n = 0;
       const guchar *b = gtk_selection_data_get_data_with_length(d, &n);
