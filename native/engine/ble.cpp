@@ -16,34 +16,6 @@ constexpr size_t kHigh = 64 * 1024, kLow = 16 * 1024; // handed to the radio and
 constexpr int kStaleMs = 15000, kOpenMs = 15000, kPruneMs = 5000, kLinkMs = 15000;
 constexpr int kPort = 47800;
 
-const char kLetters[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
-std::string to64(std::string_view b) {
-  std::string o;
-  o.reserve((b.size() + 2) / 3 * 4);
-  for (size_t k = 0; k < b.size(); k += 3) {
-    uint32_t n = uint32_t(uint8_t(b[k])) << 16;
-    if (k + 1 < b.size()) n |= uint32_t(uint8_t(b[k + 1])) << 8;
-    if (k + 2 < b.size()) n |= uint8_t(b[k + 2]);
-    o += kLetters[n >> 18], o += kLetters[n >> 12 & 63];
-    o += k + 1 < b.size() ? kLetters[n >> 6 & 63] : '=', o += k + 2 < b.size() ? kLetters[n & 63] : '=';
-  }
-  return o;
-}
-std::string from64(std::string_view s) { // up to its end; what isn't a letter of it is skipped
-  std::string o;
-  o.reserve(s.size() / 4 * 3);
-  uint32_t n = 0;
-  int bits = 0;
-  for (const char c : s) {
-    const int v = c >= 'A' && c <= 'Z' ? c - 'A' : c >= 'a' && c <= 'z' ? c - 'a' + 26 : c >= '0' && c <= '9' ? c - '0' + 52 : c == '+' || c == '-' ? 62 : c == '/' || c == '_' ? 63 : -1;
-    if (c == '=') break;
-    if (v < 0) continue;
-    n = n << 6 | uint32_t(v), bits += 6;
-    if (bits >= 8) bits -= 8, o += char(n >> bits & 255);
-  }
-  return o;
-}
-
 std::string str(const Json &v, size_t n = 100) { return v.kind() == Json::String ? js::cut(v.s(), n) : ""; }
 std::string orName(const Json &v, const char *other) {
   const std::string s = str(v, 64);
@@ -150,7 +122,7 @@ void Pipe::ready(bool read, bool write) {
   }
   inflight_ += size_t(n);
   if (inflight_ > kHigh) paused_ = true, loop_.want(fd_, false, at_ < out_.size() || connecting_);
-  helper_.send(cmd_, Json{{"dev", dev}, {"data", to64({b, size_t(n)})}});
+  helper_.send(cmd_, Json{{"dev", dev}, {"data", js::base64({b, size_t(n)})}});
 }
 void Pipe::sent(double bytes) {
   inflight_ = bytes >= double(inflight_) ? 0 : bytes > 0 ? inflight_ - size_t(bytes) : inflight_;
@@ -160,7 +132,7 @@ void Pipe::sent(double bytes) {
 }
 void Pipe::data(const std::string &base64) {
   if (fd_ < 0) return;
-  out_ += from64(base64);
+  out_ += js::unbase64(base64);
   if (!connecting_) flush();
 }
 void Pipe::flush() {
