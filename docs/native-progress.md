@@ -3,12 +3,12 @@
 Where the move to native stands, and what can be worked on side by side. Read `docs/native-shell.md` (the rules) first.
 Whoever finishes or starts a piece changes its row here in the same commit.
 
-Work branch: `claude/upbeat-lamport-o5iih8`. 3.6 is closed: nothing here goes to `main` or into a release yet.
+Work branch: `native`. 3.6 is closed: nothing here goes to `main` or into a release yet.
 
 ## Rules for working side by side
 
 1. **Claim first.** Put your branch name in the piece's row, push that, then begin. A row with a name in it is taken.
-2. **One branch for each piece**, from the newest work branch: `native/<piece id>`. Merge the work branch into yours before
+2. **One branch for each piece**, from the newest work branch: `native-<piece id>`. No AI tool is named in branches, files, commits or their authors. Merge the work branch into yours before
    you hand it over, and run the tests again then.
 3. **Stay in your own files.** The shared ones, `loop`, `json.h`, `web`, `crypto.h`, `store.h`, `test/run.sh` and
    `.github/workflows/tdstream.yml`, may be added to, not reshaped: others stand on them.
@@ -53,8 +53,8 @@ None of this runs in the app people have: the engine there is still JavaScript i
 
 | Id | Piece | Today's code | Needs | Taken by |
 |---|---|---|---|---|
-| `discovery` | Finding computers nearby: beacons, probes, invites | `{linux,windows,mac}/discovery.js`, `shared/ifaces.js`, `ports.js` | – | `claude/upbeat-lamport-o5iih8` |
-| `mesh-links` | Multi-device: one link for each host, who dials whom | `*/mesh/links.js`, `mesh/server.js`, `mesh/hostpair.js`, `mesh/session.js` | – | `claude/upbeat-lamport-o5iih8` |
+| `discovery` | Finding computers nearby: beacons, probes, invites | `{linux,windows,mac}/discovery.js`, `shared/ifaces.js`, `ports.js` | – | `native` |
+| `mesh-links` | Multi-device: one link for each host, who dials whom | `*/mesh/links.js`, `mesh/server.js`, `mesh/hostpair.js`, `mesh/session.js` | – | `native` |
 | `mac-link` | The Mac's own server, pairing and link | `mac/{server,pairing,link}.js`, `mac/mesh/link.js` | – | |
 | `sockets-win` | Loop and web on Windows: `WSAPoll`, Winsock | – | – | |
 | `identity` | Making and keeping the certificate, on each system | `*/identity.js` | – | |

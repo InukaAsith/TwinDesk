@@ -10,7 +10,7 @@ for j in "${jobs_[@]}"; do wait $j || exit 1; done
 O="out/peer.o out/sdp.o out/rtp.o out/srtp.o out/stun.o out/loop.o"
 jobs_=(); for t in mirror line vectors rtp sdp; do $CXX $F out/t_$t.o $O -o out/$t-test -lssl -lcrypto & jobs_+=($!); done
 for j in "${jobs_[@]}"; do wait $j || exit 1; done
-declare -A p; for t in clean loss wobble slow drop gone; do timeout 60 out/line-test $t > out/$t.txt 2>&1 & p[$t]=$!; done
+declare -A p; for t in clean loss wobble slow drop gone; do TRACE=1 timeout 60 out/line-test $t > out/$t.txt 2>&1 & p[$t]=$!; done
 timeout 60 out/vectors-test > out/vectors.txt 2>&1 & p[vectors]=$!
 timeout 60 out/rtp-test > out/rtp.txt 2>&1 & p[rtp]=$!
 timeout 60 out/sdp-test > out/sdp.txt 2>&1 & p[sdp]=$!
