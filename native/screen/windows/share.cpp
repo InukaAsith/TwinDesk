@@ -524,7 +524,7 @@ private:
 
 class WinShare final : public Share {
 public:
-  WinShare(tds *s, const ShareOptions &o) : gate_(s), opt_(o), thread_([this] { run(); }) {}
+  WinShare(To s, const ShareOptions &o) : gate_(s), opt_(o), thread_([this] { run(); }) {}
   ~WinShare() override {
     stop_ = true;
     thread_.join();
@@ -631,6 +631,6 @@ private:
 
 } // namespace
 
-std::unique_ptr<Share> Share::start(tds *s, const ShareOptions &o) { return std::make_unique<WinShare>(s, o); }
+std::unique_ptr<Share> Share::start(To s, const ShareOptions &o) { return std::make_unique<WinShare>(s, o); }
 
 } // namespace td
