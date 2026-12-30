@@ -42,6 +42,7 @@ Work branch: `native`. 3.6 is closed: nothing here goes to `main` or into a rele
 | The host's side with several devices: a session each, the primary one, moving between networks, pairing, vouching for a device, and their files | `native/engine/{meshserver,meshpairing,meshstore}` | `{linux,windows,mac}/mesh/server.js`, `{linux,windows}/mesh/hostpair.js`, `mac/mesh/{pairing,store}.js` | `test/{meshserver,pairing}.js` |
 | Sessions, the guest's side | `native/engine/link`, `routes.h`, `bleinput.h` | `link.js`, `mesh/link.js` (Linux, Windows), `pairlimit.js`, `tailnet.js`, `bleinput.js` | `test/link.js` |
 | The clipboard with several devices: text and pictures, what's queued, its history | `native/engine/{clip,cliprules}`, without the systems' own clipboards | `{linux,windows}/mesh/clip.js`, `mac/mesh/clipboard.js`, `shared/clip{image,queue,put,recent,sync}.js` | `test/clip.js` |
+| The input lane: offered in hello and welcome, driving, driven, a lane for each device | `native/engine/lane`, over `native/tdfast` | `shared/inputlane.js` | `test/lane.js` (`test/lane.sh` runs it alone) |
 | tdRTC: WebRTC of our own | `native/tdrtc` | Chromium's | `test/run.sh`: bad lines, and a real Chromium |
 | TdStream: the protocol | `native/tdstream` (Rust) | new | `cargo test`, `tests/real.sh` |
 | The window on Linux | `native/shell` | Electron | `test/run.sh` |
@@ -84,9 +85,8 @@ None of this runs in the app people have: the engine there is still JavaScript i
 
 | Id | Piece | Today's code | Needs | Taken by |
 |---|---|---|---|---|
-| `kvm` | Mouse and keyboard crossing between computers | `*/kvm.js`, `*/mesh/kvm.js`, `shared/layout*.js` | – | |
-| `inputlane` | The fast lane for them (tdfast is there already) | `shared/inputlane.js` | – | |
 | `clipboard` | Text, pictures and files | `*/clip.js`, `*/mesh/clip.js`, `shared/clipimage.js` | – | `native-clipboard` |
+| `kvm` | Mouse and keyboard crossing between computers | `*/kvm.js`, `*/mesh/kvm.js`, `shared/layout*.js` | – | `native-kvm` |
 
 ### Windows of the app
 
@@ -128,9 +128,15 @@ release tags for the old clients: `git fetch --tags`.
 
 ## Not moved yet inside finished pieces
 
-- `link`: a host typed by name, not by number, isn't looked up yet. The input lane's part of hello and welcome comes with `inputlane`.
 - `clip`: the systems' own clipboards, the one with a single device (`*/clip.js`), and files (`*/fclip.js`, `shared/fclip-mesh.js`).
-- `server`: files on its port (`files-https`), the relay (`oneport`). `mesh/session.js`, which hands each device's messages out, comes with `engine-main`.
+- `server`: files on its port (`files-https`), the relay (`oneport`). `mesh/session.js`, which hands each device's messages out, comes with `swap`.
+- `link`: a host typed by name, not by number, isn't looked up yet.
+- `lane`: no mouse, keyboard or helper is joined to it: that's `kvm`, which gives `LaneMesh` its answers as `*/mesh/kvm.js` does,
+  and hands over `Lane::helloField`, `accept` and `LanePool::offer` where `test/lane.cpp` `session()` does. A Mac's lane doesn't follow
+  a session that moves to another address yet (`mac/mesh/link.js`: `mac-link`).
+  **Tested:** the same made-up packets and messages to it and to `inputlane.js`, lost, twice, reordered or broken: the same clicks, at the
+  same places; a lane that goes down and comes back; two devices; the C++ link and server agreeing on one; threads.
+  **Not tested:** two real computers, real Wi-Fi, Windows.
 
 ## Found on the way
 
@@ -140,3 +146,9 @@ release tags for the old clients: `git fetch --tags`.
 - `shared/mesh.js`: the clipboard remembers any number of devices a peer makes up. The C++ one stops at 500.
 - `mac/mesh/clipboard.js`: `destroy()` leaves the timer for what waits running.
 - `{linux,windows}/mesh/clip.js`: a removed device's waiting copies are kept until the app ends; the Mac drops them.
+- `tdfast`, **mended**: on a Linux whose clock ticks 250 times a second, new pointer moves left every 8 ms, not every 2, as its thread's
+  sleep of 1 ms is rounded up. A move that's due now goes from the one that comes next: 2.4 ms measured. What's sent is the same.
+- `tdfast`: a move and a click that arrive on the lane and on the session in the same few microseconds: the click may count just before
+  the lane's thread has handed that move over. Seen in the code, not in a test; today's helpers have it too.
+- `*/mesh/kvm.js` never tells the helper's lane that it isn't driven any more (`LaneDriven.home`, which the one-device `kvm.js` calls), so
+  a late move may still come after the pointer went home. The C++ `LaneMesh` has `home` for `kvm` to call.
