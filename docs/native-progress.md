@@ -71,6 +71,7 @@ Nothing may hold up the pointer, clicks or keys: not files, the clipboard, a sha
 | tdRTC: WebRTC of our own | `native/tdrtc` | Chromium's | `test/run.sh`: bad lines, and a real Chromium |
 | TdStream: the protocol | `native/tdstream` (Rust) | new | `cargo test`, `tests/real.sh` |
 | One screen shared, both ways, through TdStream | `native/engine/{pcscreen,screen,screens,child}`, `native/screen/tdscreen.cpp` | `pcscreen.js`, `screen.js` (Linux) | `test/pcscreen.js`; `native/screen/test/run.sh`: two engines, the picture read back |
+| A screen through WebRTC, both ways: older versions, phones, browsers | `native/engine/{sender,role}`, `native/screen/rtc` | `sender.js`, `sender-renderer.js`, `monitor.js` (rtc), `swapRole` | `test/sender.js`; `native/screen/test/today.js`: with today's app in a real Electron |
 | The window on Linux | `native/shell` | Electron | `test/run.sh` |
 
 **Written, not joined to the app:** capture, encoding, decoding and viewing in `native/screen/windows` (Linux's and the Mac's run in
@@ -97,8 +98,7 @@ None of this runs in the app people have: the engine there is still JavaScript i
 
 | Id | Piece | Today's code | Needs | Taken by |
 |---|---|---|---|---|
-| `share-rtc` | A screen through tdRTC, for older versions, phones and browsers: `Screens::start` says "has no TdStream" where it goes | `linux/{sender,sender-renderer,screen}.js` | – | |
-| `share-pick` | Choosing TdStream or WebRTC, and falling back by itself | new | `share-rtc` | |
+| `share-pick` | Choosing TdStream or WebRTC, and falling back by itself (now: TdStream where both have it) | new | – | |
 | `view-android` | Android's viewer: TdStream in the app (the Rust library through the NDK), the phone's own decoder (MediaCodec) onto a SurfaceView, touch and sound back. WebRTC in the page stays for older computers. The phone's own screen goes out the same way | `android/…/PeerScreen.kt` draws like this already (H.264 over HTTPS), `assets/web/viewer.js` is WebRTC | `share-one` | |
 | `sound` | Sound both ways with Opus, in time with the picture | `*/sound.js`, `shared/sound-mesh.js` | – | |
 | `speed` | Measured against others at the same settings: TdStream has to be the fastest. **Not shown yet** | – | – | |
@@ -129,7 +129,7 @@ they count as done; so does the Mac, whose CI machine has no Bluetooth, trackpad
 ## How to test
 
     native/engine/test/run.sh [seed]     the engine; a seed repeats the random parts
-    native/screen/test/run.sh            a screen from one engine to another, start to finish
+    native/screen/test/run.sh            a screen from one engine to another, start to finish; ELECTRON=<path>: and with today's app
     native/tdrtc/test/run.sh             tdRTC; ELECTRON=<path to electron> for the one with Chromium
     native/shell/test/run.sh             the window on Linux; ASAN=1 with the checkers
     cargo test --release --manifest-path native/tdstream/Cargo.toml
@@ -165,6 +165,13 @@ release tags for the old clients: `git fetch --tags`.
   viewer's window; another size, stop and start, the capture killed, the connection gone and back, quitting in the middle, an
   older device. **Not tested**: two real computers, hardware encoders, a real window manager, minimizing by hand. The Mac's
   part is built and tried by CI only. Below: what isn't there yet.
+- `share-rtc`: how far it is. **Tested** on Linux with X11 (virtual screens, x264): `sender.js`, `swapRole` and the detail sizes line
+  for line with 1800 random scripts; two C++ engines both ways, stop and start, the capture killed; today's app and the C++
+  both ways, the picture's colours read back, another size, Steady, and a phone's zoom (`rtc.detail`). **Not tested**: a real phone or
+  browser, a bad line (tdrtc's own tests have those), H.265, two real computers. The Mac's part is built and tried by CI only.
+- `share-rtc`: a Mac's `tdscreen` has Homebrew's OpenSSL in it, built for the builder's macOS: a release needs one built for macOS 13.
+- `share-rtc`: relays (`ice`: the USB cable, one port) come with `oneport`, sound with `sound`, app windows (the picture's border,
+  KDE's frames) with their own piece; the viewer's F9 numbers, frame generation and Smooth are for its window's bar.
 - `share-one`: Wayland's picker (the portal over D-Bus; `pcscreen` has its side of it, `pipewire.cpp` takes the stream), the virtual
   monitor for Extend (`vdd.js`; until then Extend is Mirror, as where a desktop can't add one), sound (`sound`), pointer and
   keys from the viewer's window (`kvm`), its bar, full screen and Playback › Steady, several streams of multi-device, Windows.
@@ -194,3 +201,22 @@ release tags for the old clients: `git fetch --tags`.
 - Bluetooth is made up in `test/ble.js` (a helper that isn't one, real connections on this computer). No radio was tried.
 - Wi-Fi in `test/wifi.js` is made up too: an `nmcli` that's a script. No adapter was tried.
 - The Mac with several devices kept dialling a computer's old address after it got another one on the same network, for good. An address that fails now waits its turn, in `mac/mesh/link.js` and in `native/engine/link`.
+
+## Handover
+
+### share-rtc
+
+- **Done**, on `native-share-rtc`: a screen through WebRTC both ways, wherever the other device has no TdStream. What was tested and
+  what wasn't is under *Not moved yet*, at `share-rtc`.
+- **The mouse:** nothing of it is on the engine's main thread but small messages. Capturing, encoding, the connection and the
+  window are in `tdscreen`, a program of its own.
+- **`tdrtc`'s timed tests** (`clean`, `loss`, `drop`) failed now and then on GitHub's Linux, every picture a little late; 30 of 30 pass
+  elsewhere. They now run three at a time, away from the others. That a crowded machine was the cause is likely, not proven.
+- **On a Mac** a capture sometimes starts and gives nothing, without an error, after the program that had one was killed: 1 or 2 times in
+  80. It's started again after 3 seconds (`again()` in `mac/share.mm`). Seen happening and mending itself on GitHub's Mac
+  (`KILLS=40 native/screen/test/run.sh`); the usual run kills it three times.
+- **Seen, not looked into:** `test/meshserver.js` fails now and then as today's Mac one (`random 622752` on GitHub, `forgotten; vouched
+  for; the last two tokens` here); the same seeds pass when run again. `test/turn.js`
+  once too (seed 625168). `test/pairsync.js out/pairsync-test 900 625098` differs every time (script 30, Linux, one device, op 47).
+- **Next:** `share-pick` (falling back to WebRTC by itself), then `sound`; relays with `oneport`. By hand: a phone, a browser, two
+  real computers, H.265.

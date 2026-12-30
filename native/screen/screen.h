@@ -2,6 +2,7 @@
 // This computer's screen into TdStream, and out of it into a window. One implementation per system
 // (mac/, later windows/ and linux/), each on the system's own capture, encoder and decoder.
 #pragma once
+#include "gate.h"
 #include "tdstream.h"
 #include <cstdint>
 #include <functional>
@@ -39,7 +40,10 @@ public:
   virtual ShareStats stats() const = 0;
   // Starts on its own; error() is empty while it's well.
   virtual std::string error() const = 0;
-  static std::unique_ptr<Share> start(tds *stream, const ShareOptions &);
+  // Another size from the next picture on (a phone that zooms in).
+  virtual void size(int, int) {}
+  static std::unique_ptr<Share> start(To to, const ShareOptions &);
+  static bool h265(); // is there an encoder in hardware for it? (Not on Windows yet.)
 };
 
 class View {
