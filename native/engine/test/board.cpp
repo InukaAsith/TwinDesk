@@ -36,6 +36,7 @@ int main() {
     if (op == "text") board->text(text);
     else if (op == "remote") board->remoteText(text);
     else if (op == "info") board->info([&](Board::Info i) { say(Json{{"concealed", i.concealed}, {"remote", i.remote}}); });
+    else if (op == "files") board->files([&](bool some) { say(one("files", some)); });
     else if (op == "formats") board->formats([&](const std::vector<std::string> &l) {
       Json x = Json::List{};
       for (const std::string &f : l) x.push(f);

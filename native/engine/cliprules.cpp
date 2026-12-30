@@ -35,6 +35,14 @@ Json plain(const Json &m) {
 }
 } // namespace
 
+bool anyPicture(const std::vector<std::string> &formats) {
+  return std::any_of(formats.begin(), formats.end(), [](const std::string &f) { return f.rfind("image/", 0) == 0; });
+}
+std::string joined(const std::vector<std::string> &l, const char *by) {
+  std::string o;
+  for (size_t k = 0; k < l.size(); k++) o += (k ? by : "") + l[k];
+  return o;
+}
 bool isPng(std::string_view b) { return b.size() > 8 && be32(b, 0) == 0x89504e47 && be32(b, 4) == 0x0d0a1a0a; }
 std::optional<Size> pngSize(std::string_view b) {
   if (b.size() < 24 || !isPng(b) || b.substr(12, 4) != "IHDR") return {};

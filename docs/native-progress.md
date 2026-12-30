@@ -65,6 +65,7 @@ Nothing may hold up the pointer, clicks or keys: not files, the clipboard, a sha
 | Everything through one port, on the host's side, and the relay (TURN) it, a cable and Tailscale use, on a thread of its own | `native/engine/{turn,oneport.h}` | `shared/{turn,oneport}.js` | `test/{turn,oneport}.js` |
 | Sessions, the guest's side | `native/engine/link`, `routes.h`, `bleinput.h` | `link.js`, `mesh/link.js` (Linux, Windows), `pairlimit.js`, `tailnet.js`, `bleinput.js` | `test/link.js` |
 | The clipboard with several devices: text and pictures, what's queued, its history | `native/engine/{clip,cliprules}`, without the systems' own clipboards | `{linux,windows}/mesh/clip.js`, `mac/mesh/clipboard.js`, `shared/clip{image,queue,put,recent,sync}.js` | `test/clip.js` |
+| The clipboard with a single device: the same, and the copies made while it's away | `native/engine/clipone`, over the same rules | `{linux,windows}/clip.js`, `mac/clipboard.js` | `test/clipone.js` |
 | The input lane: offered in hello and welcome, driving, driven, a lane for each device | `native/engine/lane`, over `native/tdfast` | `shared/inputlane.js` | `test/lane.js` (`test/lane.sh` runs it alone) |
 | tdRTC: WebRTC of our own | `native/tdrtc` | Chromium's | `test/run.sh`: bad lines, and a real Chromium |
 | TdStream: the protocol | `native/tdstream` (Rust) | new | `cargo test`, `tests/real.sh` |
@@ -161,9 +162,9 @@ release tags for the old clients: `git fetch --tags`.
   **Tested:** the same made-up packets and messages to it and to `inputlane.js`, lost, twice, reordered or broken: the same clicks, at the
   same places; a lane that goes down and comes back; two devices; the C++ link and server agreeing on one; threads.
   **Not tested:** two real computers, real Wi-Fi, Windows.
-- `clip`: Windows' own clipboard, the one with a single device (`*/clip.js`), and files (`*/fclip.js`, `shared/fclip-mesh.js`).
-  **How far:** the rules for several devices are done; Linux's clipboards on X11 (`board_x11`) and Wayland (`board_wl`) and the Mac's (`board_mac.mm`) are there.
-  **Tested:** the same copies, messages and slow, failing or lost clipboards to it and to today's three: the same messages, writes, lists
+- `clip`: Windows' own clipboard, and files (`*/fclip.js`, `shared/fclip-mesh.js`).
+  **How far:** the rules for one device and for several are done; Linux's clipboards on X11 (`board_x11`) and Wayland (`board_wl`) and the Mac's (`board_mac.mm`) are there.
+  **Tested:** the same copies, messages and slow, failing or lost clipboards to it and to today's six: the same messages, writes, lists
   and logs. X11's against Electron's on a virtual screen; the Mac's against Electron's and the helper's watcher on a real pasteboard, in CI.
   A clipboard works on its own thread (`apart.h`): with a picture of 12 MB coming and going the engine's isn't held (`test/board.js` measures it).
   **Not tested:** two real computers, a clipboard manager, Universal Clipboard from a real iPhone, Windows, a real KDE.
@@ -210,6 +211,7 @@ Branch `native-clipboard`, with `native` merged in. The piece isn't finished; no
 
 **Done**
 - `clip`, `cliprules`: the rules with several devices, for Linux, Windows and Mac: text, pictures, what waits for a device that's away, history.
+- `clipone`: the same with a single device, for all three; what it has in common with `clip` is `ClipBase` in `clip.h`.
 - `board_wl.cpp`: Linux's on Wayland, chosen as `linux/wlclip.js` does: wl-clipboard; on KDE Klipper for texts, X11 for pictures; else X11.
 - `board_x11.cpp`: Linux's clipboard on X11 (xcb). `board_mac.mm`: the Mac's. `png`: pictures on Linux, over libpng. `board.h` is what they share.
 - `apart.h`: a system's clipboard on a thread of its own; on X11 pictures are opened, shrunk and written on yet another. While a received
@@ -217,6 +219,8 @@ Branch `native-clipboard`, with `native` merged in. The piece isn't finished; no
 
 **Tested**
 - `test/clip.js` (in `run.sh`): the same made-up conversations to it and to today's three files, also with things happening while a picture opens.
+  `test/clipone.js`: that for a single device; its 250 conversations reach every line of `clipone.cpp` but one (another Apple device's copy is replaced
+  by one made here while its text is fetched). Both run in `test/clipworld.{js,h}`.
 - `test/board-linux.sh`, `test/board-mac.sh` (CI: `clipboard-linux`, `clipboard-mac`): against Electron's clipboard, the Mac's against today's
   watcher, Wayland's against `wlclip.js` on a real compositor (sway), and as on KDE with a stand-in for Klipper.
 - A picture of about 12 MB there and back took 600 ms on Linux, and the engine's main thread was held 1.2 to 1.4 ms at most (ordinary build, three runs).
@@ -229,8 +233,7 @@ without the link's encryption, and two are packed in a row when the link is free
 **For `native`:** its `clipboard-mac` job fails (`size_t` and `from_chars` in `json.h`); mended on this branch, so merging it is enough.
 
 **What comes next, in this order**
-1. The clipboard with a single device: `{linux,windows}/clip.js`, `mac/clipboard.js`.
-2. Files copied and pasted: `*/fclip.js`, `shared/fclip-mesh.js`, `shared/pastefiles.js`; over `files-https`.
-3. `board_win.cpp`: Windows' clipboard, as `ClipWatch.cs` and Electron do it, behind `Apart`; a CI job like `clipboard-mac`. It needs
+1. Files copied and pasted: `*/fclip.js`, `shared/fclip-mesh.js`, `shared/pastefiles.js`; over `files-https`.
+2. `board_win.cpp`: Windows' clipboard, as `ClipWatch.cs` and Electron do it, behind `Apart`; a CI job like `clipboard-mac`. It needs
    `sockets-win` first: the loop has no Windows version.
-4. Joining it to the app comes with `swap`: `Clip` wants its `Hooks`, and `systemBoard()` for the board.
+3. Joining it to the app comes with `swap`: `Clip` and `ClipOne` want their `Hooks`, and `systemBoard()` for the board.
