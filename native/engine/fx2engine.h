@@ -91,6 +91,7 @@ private:
   using ExPtr = std::shared_ptr<Exchange>;
 
   bool request(const HttpServer::AskedPtr &a, bool plain);
+  void answer(const HttpServer::AskedPtr &a, bool plain);
   void get(const std::string &id, const Range &r, const HttpServer::AskedPtr &a);
   void putIn(const std::string &id, const Range &r, int64_t total, const HttpServer::AskedPtr &a);
   static std::vector<int64_t> parts(const Range &r);

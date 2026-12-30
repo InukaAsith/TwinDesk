@@ -356,6 +356,7 @@ bool Body::feed(std::string_view &b, const std::function<bool(std::string_view)>
 void Exchange::write(std::string b) {
   if (over_ || finished_ || !wire_) return;
   if (!head_.empty()) head_ += b, b = std::move(head_), head_.clear();
+  begun_ = true;
   wire_->write(std::move(b));
 }
 void Exchange::finish() {
@@ -532,7 +533,13 @@ void HttpServer::work(const ConnPtr &conn, std::string_view b) {
           if (now->onData) now->onData(d);
           return c->home && !now->paused_;
         })) {
-      drop(c, "bad body");
+      b = {};
+      if (now->finished_ || now->begun_) drop(c, "bad body");
+      else { // nothing of ours went: they hear why
+        now->over_ = true, now->wire_ = nullptr, c->now = nullptr;
+        refuse(c, 400);
+        if (now->onClosed) now->onClosed("bad body");
+      }
       break;
     }
     if (!c->home || !c->body.done() || now->paused_) break;
@@ -672,7 +679,8 @@ void HttpClient::more() {
       const auto c = me.lock();
       if (!c || !c->home) return;
       if (why.empty() && c->now && c->now->answered_ && c->body.how() == Body::Rest) return c->keep = false, c->home->done(c);
-      c->home->drop(c, why.empty() ? "socket hang up" : why);
+      const bool never = !c->open && !why.empty() && why[0] == 'E' && why != "ECONNRESET"; // as Node says it
+      c->home->drop(c, why.empty() ? "socket hang up" : never ? "connect " + why + " " + c->key.substr(0, c->key.find(' ')) : why);
     };
     c->wire->start();
   }

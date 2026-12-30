@@ -244,12 +244,22 @@ void Engine::plain(bool on) {
   if (http_->port()) say_.plainPort(http_->port());
 }
 
+// Not at once: the serve it comes for may still wait in the loop, behind it.
 bool Engine::request(const HttpServer::AskedPtr &a, bool plain) {
+  if (a->request.path.compare(0, kPath.size(), kPath) != 0) return false;
+  a->pause(true);
+  loop_.post([this, alive = std::weak_ptr<bool>(alive_), a, plain] {
+    if (!alive.lock() || a->gone()) return;
+    a->pause(false); // goes on after this
+    answer(a, plain);
+  });
+  return true;
+}
+void Engine::answer(const HttpServer::AskedPtr &a, bool plain) {
   const Request &q = a->request;
-  if (q.path.compare(0, kPath.size(), kPath) != 0) return false;
   const std::string *theirs = q.header(kHeader);
   const auto &l = plain ? plainTokens_ : tokens_;
-  if (!theirs || std::none_of(l.begin(), l.end(), [&](const std::string &t) { return uri::same(*theirs, t); })) return a->answer(403), true;
+  if (!theirs || std::none_of(l.begin(), l.end(), [&](const std::string &t) { return uri::same(*theirs, t); })) return a->answer(403);
   const std::string url = q.path.substr(0, q.path.find('#'));
   const size_t mark = std::min(url.find('?'), url.size());
   const std::string id = uri::decode(url.substr(kPath.size(), mark - kPath.size()));
@@ -265,12 +275,12 @@ bool Engine::request(const HttpServer::AskedPtr &a, bool plain) {
   Range r{number("i"), number("off"), number("len")};
   const int64_t total = number("total");
   if (query.count("seg")) r.seg = number("seg");
-  if (!good) return a->answer(400), true;
+  if (!good) return a->answer(400);
   if (query.count("seg")) {
-    if (total <= 0 || r.seg != segSize(total) || r.i < 0 || r.i >= segCount(total) || r.len <= 0 || r.off != r.i * r.seg || r.len > total - r.off || ((r.off + r.len) % r.seg && r.off + r.len != total)) return a->answer(400), true;
+    if (total <= 0 || r.seg != segSize(total) || r.i < 0 || r.i >= segCount(total) || r.len <= 0 || r.off != r.i * r.seg || r.len > total - r.off || ((r.off + r.len) % r.seg && r.off + r.len != total)) return a->answer(400);
   } else {
     const auto l = total < 0 ? std::vector<Range>() : plan(total);
-    if (r.i < 0 || size_t(r.i) >= l.size() || l[size_t(r.i)].off != r.off || l[size_t(r.i)].len != r.len) return a->answer(400), true;
+    if (r.i < 0 || size_t(r.i) >= l.size() || l[size_t(r.i)].off != r.off || l[size_t(r.i)].len != r.len) return a->answer(400);
   }
   a->idle(kIdleMs);
   if (q.method == "GET") {
@@ -279,7 +289,6 @@ bool Engine::request(const HttpServer::AskedPtr &a, bool plain) {
     else get(id, r, a);
   } else if (q.method == "PUT") putIn(id, r, total, a);
   else a->answer(405);
-  return true;
 }
 
 // GET: a range of a file we serve.

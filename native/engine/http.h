@@ -95,7 +95,7 @@ protected:
   virtual void finished() {}
   std::shared_ptr<Wire> wire_; // while it's on it
   std::string head_; // goes with the first bytes of ours
-  bool over_ = false, finished_ = false, paused_ = false;
+  bool over_ = false, begun_ = false, finished_ = false, paused_ = false; // begun_: some of ours went
   int idleMs_ = 0;
 };
 
