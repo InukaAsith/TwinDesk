@@ -109,7 +109,7 @@ Wire::~Wire() {
   if (fd_ >= 0) loop_.unwatch(fd_), ::close(fd_);
 }
 
-std::shared_ptr<Wire> Wire::dial(Loop &loop, const std::string &address, int port, bool tls) {
+std::shared_ptr<Wire> Wire::dial(Loop &loop, Net *net, const std::string &address, int port, bool tls) {
   sockaddr_storage a{};
   socklen_t n = 0;
   if (auto *x = reinterpret_cast<sockaddr_in *>(&a); inet_pton(AF_INET, address.c_str(), &x->sin_addr) == 1) x->sin_family = AF_INET, x->sin_port = htons(uint16_t(port)), n = sizeof *x;
@@ -121,12 +121,12 @@ std::shared_ptr<Wire> Wire::dial(Loop &loop, const std::string &address, int por
     nonblock(fd);
     if (tls && (ssl.reset(SSL_new(client().get())), ssl)) SSL_set_fd(ssl.get(), fd), SSL_set_connect_state(ssl.get());
   }
-  auto w = std::make_shared<Wire>(loop, std::move(ssl), fd, false);
+  auto w = std::make_shared<Wire>(net ? *net->loop() : loop, std::move(ssl), fd, false);
   w->connecting_ = true;
   if (fd < 0) w->error = n && port > 0 && port < 65536 ? netError(e) : "EINVAL";
   else if (tls && !w->ssl_) w->error = "no TLS";
   else if (connect(fd, reinterpret_cast<sockaddr *>(&a), n) != 0 && errno != EINPROGRESS) w->error = netError(errno);
-  return w;
+  return apart(loop, net, std::move(w));
 }
 
 void Wire::start() {
@@ -303,6 +303,193 @@ std::string Wire::fingerprint() const {
   return c && X509_digest(c.get(), EVP_sha256(), h, &n) ? toHex({reinterpret_cast<char *>(h), n}) : "";
 }
 
+// ---- one that's on another thread ----
+
+// The near end. What the far one says is gathered in a box and told here in one go, in the order it was: open, written
+// bytes gone, bytes, closed. It reads on only while less than kBox of what it read waits here, so a main thread that's
+// busy costs no memory.
+class Wire::Far final : public Wire {
+public:
+  Far(Loop &loop, Net &net, std::shared_ptr<Wire> wire) : Wire(loop, nullptr, -1, wire->open_), home_(loop), net_(net.loop()), line_(std::make_shared<Line>()) {
+    error = wire->error;
+    line_->home = &loop, line_->wire = std::move(wire);
+  }
+  ~Far() override {
+    home_.cancel(late_);
+    Loop &l = *net_;
+    l.post([line = std::move(line_)] { line->wire->destroy(); }); // the last of it goes there too
+  }
+
+  void start() override {
+    line_->near = std::static_pointer_cast<Far>(shared_from_this());
+    far([](const std::shared_ptr<Line> &line) {
+      Wire &w = *line->wire;
+      const std::weak_ptr<Line> me = line;
+      w.onOpen = [me] {
+        const auto l = me.lock();
+        if (!l) return;
+        std::string fp = l->wire->fingerprint();
+        l->say([&](Box &b) { b.open = true, b.fp = std::move(fp); });
+      };
+      w.onDrain = [me] { if (const auto l = me.lock()) l->drained(); };
+      w.onData = [me](std::string_view d) {
+        const auto l = me.lock();
+        if (!l) return;
+        l->unread += d.size();
+        if (l->unread >= kBox) l->pause();
+        l->say([&](Box &b) { b.data.append(d); });
+      };
+      w.onClose = [me](const std::string &why) {
+        if (const auto l = me.lock()) l->say([&](Box &b) { b.closed = true, b.why = why; });
+      };
+      w.start();
+    });
+  }
+  void write(std::string b) override {
+    if (over_ || ending_ || b.empty()) return;
+    waiting_ += b.size();
+    far([b = std::move(b)](const std::shared_ptr<Line> &l) mutable {
+      l->written += b.size();
+      l->wire->write(std::move(b));
+      l->drained();
+    });
+  }
+  size_t waiting() const override { return waiting_; }
+  void pause(bool on) override {
+    if (paused_ == on || over_) return;
+    paused_ = on;
+    far([on](const std::shared_ptr<Line> &l) { l->held = on, l->pause(); });
+    if (!on) home_.post([me = weak_from_this()] { if (const auto s = me.lock()) static_cast<Far &>(*s).told(); });
+  }
+  void idle(int ms) override {
+    if (over_) return;
+    idle_ = ms;
+    far([ms](const std::shared_ptr<Line> &l) { l->wire->idle(ms); });
+  }
+  void end() override {
+    if (ending_ || over_) return;
+    ending_ = true, paused_ = false;
+    far([](const std::shared_ptr<Line> &l) { l->held = false, l->wire->end(); });
+  }
+  void destroy() override {
+    if (over_) return;
+    over_ = true, waiting_ = 0;
+    home_.cancel(late_);
+    late_ = 0;
+    in_.clear();
+    far([](const std::shared_ptr<Line> &l) { l->wire->destroy(); });
+  }
+  std::string fingerprint() const override { return fp_; }
+
+private:
+  static constexpr size_t kBox = 1 << 20, kPiece = 64 * 1024;
+  struct Box { // from there to here, under the lock
+    bool open = false, closed = false, posted = false;
+    std::string fp, data, why;
+    size_t gone = 0;
+  };
+  struct Line { // the far end; but for the box, only on its thread
+    Loop *home = nullptr;
+    std::weak_ptr<Far> near;
+    std::shared_ptr<Wire> wire;
+    size_t written = 0, unread = 0; // written: not told yet that it's gone
+    bool held = false;
+    std::mutex lock;
+    Box box;
+
+    void pause() { wire->pause(held || unread >= kBox); }
+    void drained() {
+      const size_t left = wire->waiting();
+      if (left >= written) return;
+      say([n = written - left](Box &b) { b.gone += n; });
+      written = left;
+    }
+    template <class F> void say(F &&fill) {
+      {
+        std::lock_guard<std::mutex> g(lock);
+        fill(box);
+        if (box.posted) return;
+        box.posted = true;
+      }
+      home->post([n = near] { if (const auto s = n.lock()) s->look(); });
+    }
+  };
+
+  template <class F> void far(F &&fn) {
+    net_->post([line = line_, fn = std::make_shared<std::decay_t<F>>(std::forward<F>(fn))] { (*fn)(line); });
+  }
+
+  void look() {
+    Box b;
+    {
+      std::lock_guard<std::mutex> g(line_->lock);
+      std::swap(b, line_->box);
+    }
+    if (over_) return;
+    const auto keep = shared_from_this();
+    if (b.open) {
+      fp_ = std::move(b.fp);
+      if (onOpen) onOpen();
+      if (over_) return;
+    }
+    if (b.gone) {
+      waiting_ -= std::min(waiting_, b.gone);
+      if (onDrain) onDrain();
+      if (over_) return;
+    }
+    if (in_.empty()) in_ = std::move(b.data);
+    else in_ += b.data;
+    if (b.closed) closed_ = true, why_ = std::move(b.why);
+    told();
+  }
+  // What's read, in pieces, while they take it; then that it's closed. Who is behind hears that once it has the rest,
+  // as it would if we read no further; one that never goes on hears it after its time.
+  void told() {
+    const auto keep = shared_from_this();
+    if (over_ || telling_) return;
+    telling_ = true;
+    const std::string all = std::move(in_); // theirs to look at, whatever they do to us
+    in_.clear();
+    size_t at = 0;
+    while (at < all.size() && !over_ && (ending_ || !paused_)) {
+      const size_t n = ending_ ? all.size() - at : std::min(kPiece, all.size() - at);
+      at += n;
+      if (!ending_ && onData) onData(std::string_view(all).substr(at - n, n));
+    }
+    telling_ = false;
+    if (over_) return;
+    in_ = all.substr(at);
+    if (at) {
+      far([at](const std::shared_ptr<Line> &l) { l->unread -= at, l->pause(); });
+    }
+    if (!closed_) return;
+    if (!in_.empty() && why_ != "stalled") {
+      if (idle_ && !late_) late_ = home_.after(idle_, [this] { late_ = 0, in_.clear(), told(); });
+      return;
+    }
+    over_ = true, waiting_ = 0;
+    home_.cancel(late_);
+    late_ = 0;
+    if (onClose) onClose(why_);
+  }
+
+  Loop &home_;
+  const std::shared_ptr<Loop> net_;
+  std::shared_ptr<Line> line_;
+  std::string in_, fp_, why_; // in_: read, not told yet
+  size_t waiting_ = 0;
+  int idle_ = 0, late_ = 0;
+  bool over_ = false, paused_ = false, ending_ = false, closed_ = false, telling_ = false;
+};
+
+std::shared_ptr<Wire> Wire::apart(Loop &loop, Net *net, std::shared_ptr<Wire> w) {
+  if (!net) return w;
+  return std::make_shared<Far>(loop, *net, std::move(w));
+}
+std::shared_ptr<Wire> Wire::take(Loop &loop, Net *net, std::unique_ptr<SSL, SslFree> ssl, int fd) {
+  return apart(loop, net, std::make_shared<Wire>(net ? *net->loop() : loop, std::move(ssl), fd, true));
+}
+
 // ---- bodies ----
 
 bool Body::from(const Request &r, bool answer, int status) {
@@ -465,7 +652,7 @@ void HttpServer::accept() {
       return;
     }
     nonblock(fd);
-    adopt(std::make_shared<Wire>(loop_, nullptr, fd, true), "");
+    adopt(Wire::take(loop_, net_, nullptr, fd), "");
   }
 }
 void HttpServer::close() {
@@ -659,7 +846,7 @@ void HttpClient::more() {
       return queue_.empty() ? void() : more();
     }
     const auto c = std::make_shared<Conn>();
-    c->home = this, c->key = call->key_, c->wire = Wire::dial(loop_, call->address_, call->port_, tls_);
+    c->home = this, c->key = call->key_, c->wire = Wire::dial(loop_, net_, call->address_, call->port_, tls_);
     conns_.push_back(c);
     give(c, call);
     if (!c->wire->error.empty()) {

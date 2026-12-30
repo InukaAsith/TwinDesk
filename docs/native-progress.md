@@ -217,21 +217,21 @@ Branch `native-files-https`, with `native` merged in. Finished as listed under *
 **Done**
 - `http`: HTTP/1.1 as server and client, on the session's port (`Server::Hooks::request`) and unencrypted on one of its own.
 - `files`: `fastfile.js`, one stream a file. `fx2`, `fx2engine`: ranges in parallel that go on where they stopped. `disk`: files read and
-  written on threads.
+  written on threads. The app makes one `Net` for `Files` and for `Server::Hooks::net`.
 
 **Tested**
 - `test/files.sh` (in `run.sh`; on macOS the CI job `engine-mac`): C++ and today's JavaScript in all four pairs of host and guest: sizes,
   many at once, missing and changed files, wrong tokens, refused, cancelled, cut, stalled, gone on with, broken requests and
-  answers, random storms. The thread checker over the ranges: storm, sizes and going on.
+  answers, random storms. The thread checker over both ways: storm, sizes, cut, cancelled, going on.
 
 **Not tested:** two real computers, real Wi-Fi, a phone, Windows, how fast it is next to today's.
 
-**Still on the engine's main thread** (seen in the code, not measured): a file that goes as one stream over HTTPS is encrypted
-and decrypted there, as in today's app. It's read and hashed on `Disk`'s threads, and the ranges' engine is a thread. *The mouse never
-waits* wants big work off the main thread, so it's open.
+**Off the main thread:** a file's connections are on a thread of their own (`Net` in `http.h`): reading, writing, encryption. `Disk`'s threads
+read and hash it, the ranges' engine is a thread too. Measured on one computer, 100 MB as one stream over HTTPS, ordinary build: the main
+thread's work went from about 80 to 12 ms where it's sent, from about 65 to 40 where it comes in (what's left hands the bytes to the
+receiver, 64 KB at a time). `load` in `test/files.js` fails if it comes back. **Still there:** the TLS handshake of a connection
+to the session's port, as that port is `web`'s; once for each connection, not for each file.
 
 **What comes next, in this order**
-1. The one stream's encryption off the main thread. The connection comes in on the session's port, so `web` would hand it to
-   another loop, as the relay does (`oneport.h`).
-2. `files-mesh`, then `files-receive`.
-3. Windows, after `sockets-win`.
+1. `files-mesh`, then `files-receive`.
+2. Windows, after `sockets-win`.

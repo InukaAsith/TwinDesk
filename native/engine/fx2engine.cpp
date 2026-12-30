@@ -223,7 +223,7 @@ void Engine::listen(const std::string &key, const std::string &cert) {
     return say_.port(0);
   }
   https_ = std::make_unique<HttpServer>(loop_, 60000, [this](const HttpServer::AskedPtr &a) { return request(a, false); });
-  server_->onHttp = [this](Handed &&h) { https_->adopt(std::make_shared<Wire>(loop_, std::move(h.ssl), h.fd, true), std::move(h.bytes)); };
+  server_->onHttp = [this](Handed &&h) { https_->adopt(std::move(h)); };
   if (!server_->listen(0)) {
     fprintf(stderr, "[fx2] server: %s\n", server_->error().c_str());
     server_ = nullptr;

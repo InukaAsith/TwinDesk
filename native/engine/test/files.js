@@ -565,6 +565,28 @@ async function twice(name, fn) {
   compare(name, await Promise.all([fn('js'), fn('cpp')]), ['js', 'cpp']);
 }
 
+// The mouse never waits: a big file as one stream costs the main thread next to nothing, on either side. Its share of
+// the work, not its time: that depends on the computer.
+async function load(way, how) {
+  if (skip(`load ${way}`)) return;
+  const p = new Pair(['cpp', 'cpp'], { ...how, fx2: false }), wrong = [];
+  try {
+    await p.open();
+    for (const from of ['guest', 'host']) {
+      const l = p.both(from);
+      for (const x of l) await x.ask('load');
+      await p.send(from, `load${from}`, 100 * MB, { accept: { sink: true }, odd: true });
+      for (const [k, x] of l.entries()) {
+        const [mine, all, longest] = await x.ask('load');
+        if (process.env.LOAD) console.log(`${way}, ${from} sends, ${k ? 'receiver' : 'sender'}: main ${mine.toFixed(0)} of ${all.toFixed(0)} ms, held ${longest.toFixed(1)} ms`);
+        if (mine > all * (k ? 0.6 : 0.3)) wrong.push(`${from} sends, ${k ? 'the receiver' : 'the sender'}: ${mine.toFixed(0)} of ${all.toFixed(0)} ms`);
+      }
+    }
+    await p.close();
+  } catch (e) { wrong.push(e.stack); }
+  if (wrong.length) { bad++; console.log(`FAIL load ${way}, on the main thread:\n  ${wrong.join('\n  ')}`); } else good++;
+}
+
 (async () => {
   const t0 = Date.now(), ways = { fx2: {}, fx: { fx2: false }, plain2: { plain: true }, plain: { plain: true, fx2: false } };
   file(60 * MB); file(100 * MB); file(41 * MB + 11);
@@ -577,6 +599,7 @@ async function twice(name, fn) {
     jobs.push(() => scene(`${n} ${w}`, fn, { ...how, relay: ['cancel', 'cut', 'stopped'].includes(n) }));
   }
   jobs.push(() => twice('raw requests', rawAt), () => twice('fake hosts', fakes));
+  jobs.push(() => load('fx', {}));
   jobs.push(() => storms('storm fx2', {}), () => storms('storm fx', { fx2: false }));
   if (only !== 'waits') for (const [k, j] of jobs.entries()) if (!lane || k % 3 === Number(lane[1])) await j();
   await late;
