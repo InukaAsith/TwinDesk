@@ -24,9 +24,11 @@ public:
   Event event(const std::string &code, bool down);
   int meta() const;
   void clear() { held_.clear(); }
+  const std::vector<std::string> &held() const { return held_; } // in the order they went down
+  bool shift() const;
 
 private:
-  std::set<std::string> held_;
+  std::vector<std::string> held_;
 };
 } // namespace android
 
@@ -40,6 +42,16 @@ public:
   virtual void backOrScreenOn(int action) = 0;
   virtual void stop() = 0;
   void tap(int keycode, int meta = 0) { key(android::Down, keycode, meta), key(android::Up, keycode, meta); }
+};
+
+// scrcpy's (scrcpy.h), with what only it can.
+class PhoneControl : public PhoneHand {
+public:
+  virtual bool closed() const = 0;
+  virtual void touch(int action, int64_t pointer, double x, double y, double w, double h, double pressure = 1, int actionButton = 0, int buttons = 0) = 0;
+  virtual void text(const std::string &s) = 0;
+  virtual void uhidCreate(int id, int vendor, int product, const std::string &name, const std::string &descriptor) = 0; // a keyboard of ours there
+  virtual void uhidInput(int id, const std::string &report) = 0;
 };
 
 // Sent as phone.in messages, which TwinDesk on the phone applies itself (its Accessibility service).

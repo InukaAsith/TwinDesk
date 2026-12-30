@@ -182,6 +182,8 @@ jobs:
           node test/adb.js out/adb-test $(($(date +%s) % 1000000))
           $CXX -std=c++17 -O1 -g -Wall -Wextra -Werror -Wno-missing-field-initializers -fsanitize=address,undefined -fno-sanitize-recover=all loop.cpp web.cpp program.cpp adb.cpp phoneinput.cpp scrcpy.cpp test/scrcpy.cpp -o out/scrcpy-test -lssl -lcrypto
           node test/scrcpy.js out/scrcpy-test 80 $(($(date +%s) % 1000000))
+          $CXX -std=c++17 -O1 -g -Wall -Wextra -Werror -Wno-missing-field-initializers -fsanitize=address,undefined -fno-sanitize-recover=all phonedrive.cpp phoneinput.cpp test/phonedrive.cpp -o out/phonedrive-test
+          node test/phonedrive.js out/phonedrive-test 600 $(($(date +%s) % 1000000))
   # Our own WebRTC: known answers, bad lines, and there and back through a real Chromium.
   tdrtc:
     strategy:
