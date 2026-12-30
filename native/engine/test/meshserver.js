@@ -13,6 +13,8 @@ const seed0 = Number(process.argv[4]) || Math.floor(Date.now() / 1000) % 1000000
 const A = { id: 'a', name: 'Änn', os: 'linux' }, B = { id: 'b', name: 'Bob', os: 'win' }, P = { id: 'ph', name: 'Phone', os: 'android' }, I = { id: 'ip', name: 'iPhone', os: 'ios' };
 const enter = async (host, who, more, opt) => { const c = await pair(host, who); const d = await again(host, c.token, { ...who, ...more }, opt); c.ws.terminate(); await host.on('closed'); return d; };
 const status = async (host) => { host.op('status'); return host.on('status'); };
+// Once no more than that many are there: a client may hear of its end before the host is done with it.
+const down = async (host, n) => { for (let k = 0; ; k++) { const s = await status(host); if (s[1] <= n || k === 250) return s; await sleep(40); } };
 const raw = async (host, m, opt) => { const c = new Raw(host, opt); await c.opened; if (m) c.send(m); return c; };
 const freePort = () => new Promise((ok) => { const s = net.createServer().listen(0, '127.0.0.1', () => { const p = s.address().port; s.close(() => ok(p)); }); });
 
@@ -38,13 +40,13 @@ const TESTS = {
   },
   async 'forgotten; vouched for; the last two tokens'(host, say) {
     const a = await enter(host, A), b = await enter(host, B);
-    host.op('forget', { id: 'a' }); await a.closed; say(await host.on('forget')); say(await status(host));
+    host.op('forget', { id: 'a' }); await a.closed; say(await host.on('forget')); say(await down(host, 1));
     const no = await raw(host, { t: 'hello', ...CLIENT, ...A, token: a.token }); await no.closed;
     const tokens = [];
     for (let k = 0; k < 4; k++) { host.op('grant', { who: A }); const g = (await host.on('grant'))[1]; say(g); tokens.push(g.token); }
     const l = [];
     for (const token of tokens) { const c = await raw(host, { t: 'hello', ...CLIENT, ...A, token }); await Promise.race([c.closed, c.got('welcome').catch(() => {})]); l.push(c); await sleep(60); }
-    for (const c of l) c.ws.terminate(); let last; for (let k = 0; k < 40 && (!last || last[1] > 1); k++) { await sleep(40); last = await status(host); } say(last);
+    for (const c of l) c.ws.terminate(); say(await down(host, 1));
     host.op('grant', { who: { id: 'HOST' } }); say(await host.on('grant'));
     return [a, b, no, ...l];
   },
