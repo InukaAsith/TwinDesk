@@ -1,7 +1,8 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
 // TwinDesk Portable (installer/build.js portable): one .exe, run without installing. electron-builder's
-// portable launcher unpacks the app to a temporary folder each run and says where it came from
-// (PORTABLE_EXECUTABLE_FILE). What differs from the installed app:
+// portable launcher (changed by installer/portable-launcher.js) unpacks the app to
+// %LOCALAPPDATA%\TwinDesk-Portable each run and says where it came from (PORTABLE_EXECUTABLE_FILE).
+// What differs from the installed app:
 //
 //   level     'full' when it runs as administrator, else 'limited'. Limited does what needs no
 //             administrator; the steps that would ask for one (scripts\elevate.ps1: the firewall,
