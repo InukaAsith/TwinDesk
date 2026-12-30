@@ -286,6 +286,7 @@ class Clip {
     try { text = await readText(); } catch (_) { return; }
     if (!text || require('../shared/otp.js').isQuiet(text)) return;
     if (c.skipConcealed && (await isConcealed().catch(() => false))) return;
+    if (await this._fromSkippedApp(c)) return; // Leave out these apps: not queued either
     if (this.queue.add(text, c.maxKB)) this.onChange();
   }
 
