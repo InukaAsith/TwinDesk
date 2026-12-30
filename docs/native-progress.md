@@ -554,7 +554,10 @@ sender, what's dragged, and several devices, and each is held against today's st
 and only as far as needed: `filebox.*` (its own list of transfers is `TransferQueue` now, `outbox.h`), two lines of `app.cpp`, one of
 `pastefiles.cpp`. `outbox.json` is the same file. `native/shell/test/native-send.js` is unchanged and tries it through the app, on
 GitHub's Windows only.
-Open: "leaves, one stream, hub and devices" of `filesmesh.js` fails in `engine-windows` (run 52769910806); not looked at.
+"leaves, one stream, hub and devices" of `filesmesh.js` failed once on Windows (run 52769910806); in the two runs looked at since, not again.
+Better than today's on Windows: a half-received file that a virus scanner or the indexer has open for a moment is moved and removed a moment
+later, as `store.js` does for the settings; today's leaves it lying (run 52829903937 had one left; that this was why is a guess, the log
+now says when it happens). A PNG cut short is refused there too, as Electron does.
 
 **Done**
 - `http`: HTTP/1.1 as server and client, on the session's port (`Server::Hooks::request`) and unencrypted on one of its own.
@@ -616,5 +619,4 @@ receiver, 64 KB at a time). `load` in `test/files.js` fails if it comes back. **
 to the session's port, as that port is `web`'s; once for each connection, not for each file.
 
 **What comes next, in this order**
-1. `test/board.js` on Windows: "text, both ways" and "a picture that comes in pieces …" fail there; and `filesmesh.js`' "leaves".
-2. Joining several devices and what's dragged to the app (main).
+1. Joining several devices and what's dragged to the app (main).

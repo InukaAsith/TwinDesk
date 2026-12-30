@@ -158,6 +158,22 @@ std::unique_ptr<Partials::Part> Partials::offer(const std::string &from, const J
   return std::unique_ptr<Part>(new Part(*this, e, std::move(have), ours_.count(key) > 0));
 }
 
+// Removed. On Windows a virus scanner or the indexer has it open for a moment at times, and then it can't be: again, for 3 s.
+void Partials::away(const std::string &path) {
+  const std::string e = places::remove(path);
+  const auto x = std::find_if(held_.begin(), held_.end(), [&](const auto &h) { return h.first == path; });
+  if (e.empty() || !places::taken(path)) {
+    if (x != held_.end()) held_.erase(x);
+    return;
+  }
+  if (x == held_.end()) fprintf(stderr, "[files] %s\n", e.c_str()), held_.emplace_back(path, 1);
+  else if (++x->second > 15) return void(held_.erase(x));
+  if (!again_) again_ = loop_.after(200, [this] {
+    again_ = 0;
+    for (const auto &[p, n] : std::vector<std::pair<std::string, int>>(held_)) away(p);
+  });
+}
+
 std::string Partials::whole(const std::string &from, const Json &rs, int64_t size) {
   if (rs.kind() != Json::Object) return "";
   const std::string key = keyOf(from, js::str(rs["id"]));
@@ -176,7 +192,7 @@ std::string Partials::whole(const std::string &from, const Json &rs, int64_t siz
 std::string Partials::landed(const EntryPtr &e) {
   const auto st = places::look(e->final);
   if (e->ino.empty() || !st.file || st.id != e->ino || st.size != e->size) return ""; // the size too: a number is given again once its file has gone
-  if (places::look(e->part).there) places::remove(e->part); // its other name
+  if (places::look(e->part).there) away(e->part); // its other name
   done(e, e->final);
   return e->final;
 }
@@ -189,7 +205,7 @@ void Partials::done(const EntryPtr &e, const std::string &final) {
   if (x == parts_.end()) parts_.push_back(n);
   else *x = n;
   save(); // at once: a sender may ask after a crash
-  if (places::plain(e->log)) places::remove(e->log);
+  if (places::plain(e->log)) away(e->log);
 }
 
 void Partials::arrived(const std::string &from, const Json &rs, int64_t size, const std::string &final) {
@@ -250,7 +266,7 @@ void Partials::drop(const std::string &key) {
   const EntryPtr e = *x;
   parts_.erase(x);
   ours_.erase(key);
-  if (e->done.empty()) for (const auto &p : {e->part, e->log}) if (places::plain(p)) places::remove(p);
+  if (e->done.empty()) for (const auto &p : {e->part, e->log}) if (places::plain(p)) away(p);
   later();
 }
 
@@ -361,8 +377,8 @@ bool Partials::Part::open(std::string &path, Json &rs) {
       why = places::create(e.log, head.text() + "\n");
       if (why.empty()) why = places::resize(e.part, e.size);
       if (!why.empty()) {
-        if (places::plain(e.part)) places::remove(e.part);
-        if (places::plain(e.log)) places::remove(e.log);
+        if (places::plain(e.part)) all_.away(e.part);
+        if (places::plain(e.log)) all_.away(e.log);
       }
     }
     if (!why.empty()) return fprintf(stderr, "[files] %s: %s\n", e.name.c_str(), why.c_str()), false;
