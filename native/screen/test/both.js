@@ -73,6 +73,17 @@ async function pair(host, guest) {
 }
 
 // from shares, to looks.
+// The capture's program is killed, a few times: it goes on by itself, with a picture.
+async function breaks(from, to) {
+  for (let k = 0; k < 3; k++) {
+    cp.spawnSync('pkill', ['-KILL', '-P', String(from.p.pid), '-f', 'tdscreen share']);
+    await to.view('nothing', (v) => v.watch.state === 'off');
+    await to.view(`it again (${k})`, (v) => v.watch.state === 'on' && v.in && v.in.fps > 0).catch((e) => {
+      throw new Error(`${e.message}\n---- ${from.name}, which shares:\n${from.said.slice(-12).map((x) => JSON.stringify(x)).join('\n')}\n${from.err.slice(-3000)}`);
+    });
+  }
+}
+
 async function share(from, to, title) {
   to.op('open'); // nothing shared yet: it asks for it
   await to.sent('screen.ctl', (m) => m.share === true);
@@ -124,10 +135,8 @@ async function share(from, to, title) {
 
       // The capture breaks: it goes on by itself.
       guest.op('open');
-      await guest.view('a picture', (v) => v.watch.state === 'on');
-      cp.spawnSync('pkill', ['-KILL', '-P', String(host.p.pid), '-f', 'tdscreen share']);
-      await guest.view('nothing', (v) => v.watch.state === 'off');
-      await guest.view('it again', (v) => v.watch.state === 'on');
+      await guest.view('a picture', (v) => v.watch.state === 'on' && v.in && v.in.fps > 0);
+      await breaks(host, guest);
       // The connection ends, and is there again: so is the picture.
       guest.op('disconnect');
       await guest.view('nothing', (v) => v.watch.state === 'off' && v.window);
@@ -145,9 +154,7 @@ async function share(from, to, title) {
       await share(old, host2, 'Guest');
       old.op('open');
       await old.view('a picture', (v) => v.watch.state === 'on' && v.in && v.in.fps > 0);
-      cp.spawnSync('pkill', ['-KILL', '-P', String(host2.p.pid), '-f', 'tdscreen share']);
-      await old.view('nothing', (v) => v.watch.state === 'off');
-      await old.view('it again', (v) => v.watch.state === 'on' && v.in && v.in.fps > 0);
+      await breaks(host2, old);
       for (const c of [host2, old]) assert(!c.said.some((m) => m[0] === 'sent' && /^tds\./.test(m[1].t)));
       await Promise.all([host2.end(), old.end()]);
     }
