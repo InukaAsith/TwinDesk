@@ -7,6 +7,8 @@ New-Item -ItemType Directory -Force seen | Out-Null
 $env:TWINDESK_SHELL_LOG = '1'; $env:TWINDESK_SHELL_QUIET = '1'
 $left = @('HKCU:\Software\Classes\*\shell\TwinDesk', 'HKCU:\Software\Classes\Directory\shell\TwinDesk')
 $left | ForEach-Object { New-Item -Force ($_ -replace '\*', '`*') -ErrorAction SilentlyContinue | Out-Null }
+# Its files marked as a browser's download, as they are for who unpacks the zip: nothing may wait for Windows' question.
+Get-ChildItem $dir -Recurse -Include *.exe, *.dll | ForEach-Object { Set-Content -LiteralPath $_.FullName -Stream Zone.Identifier -Value "[ZoneTransfer]`r`nZoneId=3" }
 $p = Start-Process -PassThru -FilePath "$dir\TwinDesk 4 Preview.exe" -RedirectStandardOutput seen\out.txt -RedirectStandardError seen\err.txt
 $seen = $false
 for ($k = 0; $k -lt 60 -and !$seen; $k++) {
@@ -35,4 +37,5 @@ Copy-Item "$data\logs" seen\logs -Recurse -ErrorAction SilentlyContinue
 "packed: $([math]::Round((Get-ChildItem $dir -Recurse | Measure-Object Length -Sum).Sum / 1MB)) MB"
 if (!(Test-Path 'HKCU:\Software\Classes\Directory\shell\TwinDesk')) { throw 'the menu of an installed TwinDesk is gone' }
 if (!$seen) { throw 'no window, or nothing on its port' }
+if (!(Select-String -Quiet -Path seen\out.txt, seen\err.txt -Pattern '\[lane\] native')) { throw 'the helper (mouse, keyboard, drags) never answered' }
 if (!$p.HasExited) { Stop-Process -Id $p.Id -Force }
