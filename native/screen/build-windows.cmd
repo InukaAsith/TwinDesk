@@ -18,13 +18,13 @@ if not defined OPUS if defined VCPKG_INSTALLATION_ROOT (
 )
 if not defined OPUS echo No Opus& exit /b 1
 set "cc=%cc% /I"%OPUS%\include" /I"%OPUS%\include\opus""
-%cc% /Fo"out\obj\\" windows\share.cpp windows\view.cpp windows\loop.cpp windows\program.cpp tdscreen.cpp rtc.cpp ..\tdrtc\peer.cpp ..\tdrtc\sdp.cpp ..\tdrtc\rtp.cpp ..\tdrtc\srtp.cpp ..\tdrtc\stun.cpp || exit /b 1
+%cc% /Fo"out\obj\\" windows\share.cpp windows\view.cpp windows\loop.cpp windows\program.cpp tdscreen.cpp rtc.cpp ..\tdrtc\peer.cpp ..\tdrtc\relay.cpp ..\tdrtc\sdp.cpp ..\tdrtc\rtp.cpp ..\tdrtc\srtp.cpp ..\tdrtc\stun.cpp || exit /b 1
 link /nologo /OUT:out\tdloop.exe out\obj\share.obj out\obj\view.obj out\obj\loop.obj %libs% || exit /b 1
 %cc% /Fo"out\obj\engine-loop.obj" ..\engine\loop.cpp || exit /b 1
 %cc% /Fo"out\obj\\" sound.cpp soundouts.cpp screensound.cpp tdsound.cpp test\soundreal.cpp || exit /b 1
 %cc% /Fo"out\obj\wasapi.obj" windows\sound.cpp || exit /b 1
 set "sound=out\obj\sound.obj out\obj\wasapi.obj "%OPUS%\lib\opus.lib" ole32.lib oleaut32.lib mmdevapi.lib avrt.lib propsys.lib user32.lib uuid.lib runtimeobject.lib"
-link /nologo /OUT:out\tdscreen.exe out\obj\share.obj out\obj\view.obj out\obj\program.obj out\obj\tdscreen.obj out\obj\rtc.obj out\obj\peer.obj out\obj\sdp.obj out\obj\rtp.obj out\obj\srtp.obj out\obj\stun.obj out\obj\engine-loop.obj out\obj\screensound.obj out\obj\soundouts.obj %sound% %libs% %ssl% || exit /b 1
+link /nologo /OUT:out\tdscreen.exe out\obj\share.obj out\obj\view.obj out\obj\program.obj out\obj\tdscreen.obj out\obj\rtc.obj out\obj\peer.obj out\obj\relay.obj out\obj\sdp.obj out\obj\rtp.obj out\obj\srtp.obj out\obj\stun.obj out\obj\engine-loop.obj out\obj\screensound.obj out\obj\soundouts.obj %sound% %libs% %ssl% || exit /b 1
 rem The sound's program, and what tries this PC's sound.
-link /nologo /OUT:out\tdsound.exe out\obj\tdsound.obj out\obj\soundouts.obj out\obj\peer.obj out\obj\sdp.obj out\obj\rtp.obj out\obj\srtp.obj out\obj\stun.obj out\obj\engine-loop.obj %sound% ws2_32.lib winmm.lib bcrypt.lib advapi32.lib ntdll.lib %ssl% || exit /b 1
+link /nologo /OUT:out\tdsound.exe out\obj\tdsound.obj out\obj\soundouts.obj out\obj\peer.obj out\obj\relay.obj out\obj\sdp.obj out\obj\rtp.obj out\obj\srtp.obj out\obj\stun.obj out\obj\engine-loop.obj %sound% ws2_32.lib winmm.lib bcrypt.lib advapi32.lib ntdll.lib %ssl% || exit /b 1
 link /nologo /OUT:out\soundreal.exe out\obj\soundreal.obj %sound% || exit /b 1

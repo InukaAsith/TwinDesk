@@ -115,7 +115,7 @@ async function early(b) {
 
 async function real() {
   if (process.platform !== 'linux' || cp.spawnSync('pulseaudio', ['--version']).error) return 'no PulseAudio here: not tried on a real one';
-  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'tdloopback-')), socket = path.join(tmp, 's'), env = { ...process.env, PULSE_SERVER: `unix:${socket}`, PULSE_RUNTIME_PATH: path.join(tmp, 'r'), HOME: tmp, LANG: 'de_DE.UTF-8' };
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'tdloopback-')), socket = path.join(tmp, 's'), env = { ...process.env, PULSE_SERVER: `unix:${socket}`, DBUS_SESSION_BUS_ADDRESS: 'unix:path=/none', PULSE_RUNTIME_PATH: path.join(tmp, 'r'), HOME: tmp, LANG: 'de_DE.UTF-8' };
   const server = cp.spawn('pulseaudio', ['-n', '--daemonize=no', '--exit-idle-time=-1', '--use-pid-file=no', '--disable-shm=yes', '-L', `module-native-protocol-unix socket=${socket} auth-anonymous=1`, '-L', 'module-null-sink sink_name=spk', '-L', 'module-null-sink sink_name=hdmi'], { env, stdio: 'ignore' });
   const kids = [server];
   process.on('exit', () => { for (const k of kids) k.kill('SIGKILL'); fs.rmSync(tmp, { recursive: true, force: true }); });

@@ -8,7 +8,7 @@ mkdir -p out
 o=$(brew --prefix openssl@3) # inside tdscreen, so a Mac needs none of its own
 u=$(brew --prefix opus)
 snd="mac/sound.mm sound.cpp soundouts.cpp $u/lib/libopus.a"
-rtc="rtc.cpp ../tdrtc/peer.cpp ../tdrtc/sdp.cpp ../tdrtc/rtp.cpp ../tdrtc/srtp.cpp ../tdrtc/stun.cpp ../engine/loop.cpp $o/lib/libssl.a $o/lib/libcrypto.a"
+rtc="rtc.cpp ../tdrtc/peer.cpp ../tdrtc/relay.cpp ../tdrtc/sdp.cpp ../tdrtc/rtp.cpp ../tdrtc/srtp.cpp ../tdrtc/stun.cpp ../engine/loop.cpp $o/lib/libssl.a $o/lib/libcrypto.a"
 for main in "mac/loop.mm -o out/tdloop" "mac/program.mm tdscreen.cpp screensound.cpp $snd $rtc -o out/tdscreen"; do
   clang++ -std=c++17 -fobjc-arc -O2 -Wall -Wextra -Wno-unused-parameter -Wno-missing-field-initializers -I../tdstream/include -I$o/include -I$u/include -I$u/include/opus \
     mac/share.mm mac/view.mm $main ../tdstream/target/release/libtdstream.a \

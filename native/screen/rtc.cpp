@@ -41,6 +41,7 @@ RtcSender::RtcSender(const Json &m, Say say)
   const Json &d = m["detailSource"], &r = m["rect"];
   sizes_ = screencodec::detailSizes(d["width"].num(), d["height"].num(), width_, height_);
   auto &p = *line_.peer;
+  p.ice = rtc::Ice::parse(m["ice"]);
   p.showAtOnce = !m["steady"].yes(); // Playback › Steady: no "show it now" on the frames
   p.add(true, true, {codec_ == "h265" ? rtc::Codec::H265 : rtc::Codec::H264});
   p.onCandidate = [this](const std::string &c, const std::string &mid, int index) { say_(candidate("rtc2.ice", session_, c, mid, index)); };
@@ -155,6 +156,7 @@ uint32_t RtcSender::push(uint64_t at, bool key, const uint8_t *data, size_t len)
 
 RtcViewer::RtcViewer(View &view, ScreenSoundIn &sound, const Json &m, bool steady, Say say) : say_(std::move(say)), session_(m["session"]), line_(rtc::Peer::Limits{}) {
   auto &p = *line_.peer;
+  p.ice = rtc::Ice::parse(m["ice"]);
   p.showAtOnce = !steady;
   p.add(true, false, {rtc::Codec::H265, rtc::Codec::H264}); // the sender decides
   p.add(false, false, {rtc::Codec::Opus}); // where the sharer has sound with it
