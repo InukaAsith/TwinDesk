@@ -358,7 +358,7 @@ async function random(both, seed) {
   }
   await settle();
   // One that's still dialling is cut off somewhere on its way: how far that connection came is chance.
-  const cut = both.some((s, k) => dialling(s, hosts[k])) ? Math.min(...hosts.map((h) => h.socks.length)) - 1 : Infinity;
+  const cut = both.some((s, k) => dialling(s, hosts[k])) ? Math.min(...hosts.map((h) => h.socks.length)) : Infinity;
   for (const s of both) { s.op('destroy'); s.op('disconnect'); }
   await sleep(380);
   for (const s of both) s.log = s.log.filter(([who]) => !(/^host\d+$/.test(who) && Number(who.slice(4)) >= cut));
