@@ -198,3 +198,33 @@ release tags for the old clients: `git fetch --tags`.
   For whoever does the settings: Windows' way on both.
 - `mac/mesh/main.js`: with several devices, `ble` and `res` from another device go to `setSharingOpts`, not to where they're read
   (`setKvm`, `setStreamMaxHeight`): the switch doesn't move, and `sharing` gets a value nobody reads. For `swap`: as `mac/main.js` does.
+
+## Handover
+
+Each piece: what's there, what isn't, where to go on. One heading a piece.
+
+### files
+
+Branch `native-files-https`, with `native` merged in. Finished as listed under *Done*; nothing of it is joined to the app yet.
+
+**Done**
+- `http`: HTTP/1.1 as server and client, on the session's port (`Server::Hooks::request`) and unencrypted on one of its own.
+- `files`: `fastfile.js`, one stream a file. `fx2`, `fx2engine`: ranges in parallel that go on where they stopped. `disk`: files read and
+  written on threads.
+
+**Tested**
+- `test/files.sh` (in `run.sh`; on macOS the CI job `engine-mac`): C++ and today's JavaScript in all four pairs of host and guest: sizes,
+  many at once, missing and changed files, wrong tokens, refused, cancelled, cut, stalled, gone on with, broken requests and
+  answers, random storms. The thread checker over the ranges: storm, sizes and going on.
+
+**Not tested:** two real computers, real Wi-Fi, a phone, Windows, how fast it is next to today's.
+
+**Still on the engine's main thread** (seen in the code, not measured): a file that goes as one stream over HTTPS is hashed, encrypted
+and decrypted there, as today's app does on its own. The ranges aren't: their engine is a thread. It breaks *The mouse never waits*
+for "every other piece", so it's open.
+
+**What comes next, in this order**
+1. The one stream's hashing and encryption off the main thread. Hashing can go to `Disk`'s threads. The encryption is harder: the
+   connection comes in on the session's port, so `web` would hand it to another loop, as the relay does (`oneport.h`).
+2. `files-mesh`, then `files-receive`.
+3. Windows, after `sockets-win`.
