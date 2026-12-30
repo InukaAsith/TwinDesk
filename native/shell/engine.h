@@ -2,7 +2,7 @@
 // The engine's process (node/start.js) and the three pipes to it (node/wire.js says what's on them).
 // Unix: Mac and Linux. What it asks comes to `on` on the thread that started it, in order (post does that).
 #pragma once
-#include "json.h"
+#include "../engine/json.h"
 #include <cerrno>
 #include <condition_variable>
 #include <deque>

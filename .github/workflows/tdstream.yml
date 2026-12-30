@@ -1,13 +1,21 @@
-name: TdStream
+name: Native
 # native/tdstream and native/screen: the protocol's tests, C++ over real sockets, and on a Mac the screen
-# captured, encoded, sent and decoded again.
+# captured, encoded, sent and decoded again. native/engine: each C++ piece against the JavaScript it replaces.
 on:
   workflow_dispatch:
   push:
-    paths: ['native/tdstream/**', 'native/screen/**', '.github/workflows/tdstream.yml']
+    paths: ['native/tdstream/**', 'native/screen/**', 'native/engine/**', '.github/workflows/tdstream.yml']
 permissions:
   contents: read
 jobs:
+  engine:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: native/engine/test/run.sh 600
   protocol:
     strategy:
       fail-fast: false
