@@ -32,7 +32,8 @@ function command() {
 function get() {
   try {
     const t = fs.readFileSync(file(), 'utf8');
-    return !/^Hidden=true$/m.test(t) && !/^X-GNOME-Autostart-enabled=false$/m.test(t);
+    // Spaces around the = and a CRLF ending are still the same key to a desktop reader.
+    return !/^Hidden[ \t]*=[ \t]*true[ \t]*\r?$/m.test(t) && !/^X-GNOME-Autostart-enabled[ \t]*=[ \t]*false[ \t]*\r?$/m.test(t);
   } catch (_) {
     return false;
   }

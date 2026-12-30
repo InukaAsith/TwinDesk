@@ -97,5 +97,16 @@ autostart.set(false);
 assert.strictEqual(autostart.get(), false);
 assert.ok(!fs.existsSync(desktop));
 
+// A Hidden key a desktop reader honours is off here too, spaces and CRLF included.
+fs.mkdirSync(path.dirname(desktop), { recursive: true });
+for (const line of ['Hidden=true', 'Hidden = true', 'Hidden=true ', 'Hidden=true\r', 'X-GNOME-Autostart-enabled = false']) {
+  fs.writeFileSync(desktop, '[Desktop Entry]\nType=Application\n' + line + '\n');
+  assert.strictEqual(autostart.get(), false, line);
+}
+fs.writeFileSync(desktop, '[Desktop Entry]\r\nType=Application\r\nHidden=true\r\n');
+assert.strictEqual(autostart.get(), false, 'a CRLF entry');
+fs.writeFileSync(desktop, '[Desktop Entry]\nType=Application\nHidden=false\n');
+assert.strictEqual(autostart.get(), true, 'Hidden=false is on');
+
 fs.rmSync(dir, { recursive: true, force: true });
 console.log('linux-autostart: passed');
