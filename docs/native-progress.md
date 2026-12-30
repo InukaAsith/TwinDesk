@@ -222,8 +222,8 @@ None of this runs in the app people have: the engine there is still JavaScript i
 | Id | Piece | Today's code | Needs | Taken by |
 |---|---|---|---|---|
 | `sockets-win` | Loop, web, files and helper programs on Windows. **Written**, builds and mostly passes on a real Windows; what fails there is under *Now* | – | – | `native` |
-| `files-mesh` | Files over HTTPS with several devices: `Files` for each session, `meshserver` hands over requests as `server` does | `shared/meshfx.js` | – | job 2 |
-| `files-receive` | Who takes the files: Send files' receivers, and the half-received ones kept to go on with | `*/filerecv.js`, `mac/drop.js`, `shared/{partials,received,atomicfile}.js` | – | job 2 |
+| `files-mesh` | Files over HTTPS with several devices: `Files` for each session, `meshserver` hands over requests as `server` does | `shared/meshfx.js` | – | `native-files` |
+| `files-receive` | Who takes the files: Send files' receivers, and the half-received ones kept to go on with | `*/filerecv.js`, `mac/drop.js`, `shared/{partials,received,atomicfile}.js` | – | `native-files` |
 | `rtc-turn` | tdRTC through a relay: a TURN client over TCP. A phone on the cable or Tailscale, and everything through one port, have no other way | Chromium's | – | job 3 |
 | `ble-real` | Bluetooth between real devices through the C++ engine: a computer and a phone, two computers, on each system. Needs somebody with the devices | – | `swap` | |
 | `keyring` | The Linux keyring for `Safe::System::passwords` without the window (the lookup is in `native/shell/linux/system.cpp`, `secrets`). On the Mac the Keychain may ask once, as the program isn't the one that saved it | – | – | |
