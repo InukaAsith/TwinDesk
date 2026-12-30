@@ -6,29 +6,11 @@
 // come in. One that came in is the link: ours to it stays down until it's gone.
 #pragma once
 #include "link.h"
+#include "meshstore.h"
 #include "store.h"
 #include <optional>
 
 namespace td {
-
-// The multi-device files: what's paired in the one-device app joins once (multi.json, `imported`), and its own files
-// are read, never written.
-class MeshStore {
-public:
-  explicit MeshStore(Store s) : s_(std::move(s)) {}
-  Json read(const std::string &name, Json other = Json()) const;
-  bool write(const std::string &name, const Json &v) const { return s_.write(name == "paired.json" ? "paired-mesh.json" : name, v); }
-  void remove(const std::string &name) const {
-    if (name != "pairing.json" && name != "paired.json") s_.remove(name);
-  }
-
-private:
-  Json::List imported(const char *kind) const;
-  void remember(const char *kind, const Json &key) const;
-  Json hosts(Json other) const;
-  Json guests(Json other) const;
-  const Store s_;
-};
 
 using LinkPtr = std::shared_ptr<Link>;
 

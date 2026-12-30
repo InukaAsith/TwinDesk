@@ -39,6 +39,7 @@ Work branch: `native`. 3.6 is closed: nothing here goes to `main` or into a rele
 | Quiet links | `native/engine/quiet` | `shared/quiet.js` | in the two around it |
 | Finding devices | `native/engine/discovery` | `{linux,windows}/discovery.js`, `shared/{ifaces,ports}.js` | `test/discovery.js` |
 | Multi-device: a link for each computer, who dials whom, its files | `native/engine/links` | `{linux,windows}/mesh/{links,store}.js` | `test/links.js` |
+| The host's side with several devices: a session each, the primary one, moving between networks, pairing, vouching for a device, and their files | `native/engine/{meshserver,meshpairing,meshstore}` | `{linux,windows,mac}/mesh/server.js`, `{linux,windows}/mesh/hostpair.js`, `mac/mesh/{pairing,store}.js` | `test/{meshserver,pairing}.js` |
 | Sessions, the guest's side | `native/engine/link`, `routes.h`, `bleinput.h` | `link.js`, `mesh/link.js` (Linux, Windows), `pairlimit.js`, `tailnet.js`, `bleinput.js` | `test/link.js` |
 | The clipboard with several devices: text and pictures, what's queued, its history | `native/engine/{clip,cliprules}`, without the systems' own clipboards | `{linux,windows}/mesh/clip.js`, `mac/mesh/clipboard.js`, `shared/clip{image,queue,put,recent,sync}.js` | `test/clip.js` |
 | tdRTC: WebRTC of our own | `native/tdrtc` | Chromium's | `test/run.sh`: bad lines, and a real Chromium |
@@ -58,7 +59,6 @@ None of this runs in the app people have: the engine there is still JavaScript i
 
 | Id | Piece | Today's code | Needs | Taken by |
 |---|---|---|---|---|
-| `mesh-server` | Multi-device, the host's side: many devices at once, and one session for each | `*/mesh/{server,hostpair,session}.js` | – | `native` |
 | `mac-link` | The Mac's own server, pairing, link and discovery | `mac/{server,pairing,link,discovery}.js`, `mac/mesh/link.js` | – | |
 | `sockets-win` | Loop and web on Windows: `WSAPoll`, Winsock | – | – | |
 | `identity` | Making and keeping the certificate, on each system | `*/identity.js` | – | |
@@ -123,12 +123,14 @@ release tags for the old clients: `git fetch --tags`.
 - A name cut at its limit isn't cut through the middle of an emoji.
 - Clipboard: a stamp whose device isn't text, or is over 128 letters, or whose number, hops or list aren't what they should
   be, isn't taken; at most 500 devices' copies are remembered; a number written as text isn't taken for one.
+- Several devices, Linux: one whose welcome still waits for the files engine as the computer falls asleep is refused, as on the
+  Mac; today it's let in. An id over 128 letters can't be vouched for. The round trip is the session's own socket's everywhere.
 
 ## Not moved yet inside finished pieces
 
 - `link`: a host typed by name, not by number, isn't looked up yet. The input lane's part of hello and welcome comes with `inputlane`.
 - `clip`: the systems' own clipboards, the one with a single device (`*/clip.js`), and files (`*/fclip.js`, `shared/fclip-mesh.js`).
-- `server`: files on its port (`files-https`), the relay (`oneport`), several devices at once (`mesh-server`).
+- `server`: files on its port (`files-https`), the relay (`oneport`). `mesh/session.js`, which hands each device's messages out, comes with `engine-main`.
 
 ## Found on the way
 
