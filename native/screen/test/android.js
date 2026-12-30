@@ -35,12 +35,12 @@ const adb = (...a) => cp.spawnSync('adb', a, { encoding: 'utf8', maxBuffer: 1 <<
   port = await listening;
 
   adb('logcat', '-c');
-  const t = run('adb', ['shell', 'am', 'instrument', '-w', '-e', 'port', String(port), 'com.twindesk.android.test/androidx.test.runner.AndroidJUnitRunner']);
+  const t = run('adb', ['shell', 'am', 'instrument', '-w', '-e', 'port', String(port), 'com.twindesk.android.preview.test/androidx.test.runner.AndroidJUnitRunner']);
   let test = '';
   t.stdout.on('data', (d) => { test += d; });
   await Promise.race([new Promise((ok) => t.on('close', ok)), new Promise((ok) => setTimeout(ok, 240000))]);
   fs.mkdirSync('seen', { recursive: true });
-  adb('pull', '/sdcard/Android/data/com.twindesk.android/files/.', 'seen');
+  adb('pull', '/sdcard/Android/data/com.twindesk.android.preview/files/.', 'seen');
   fs.writeFileSync('seen/logcat.txt', adb('logcat', '-d'));
   fs.writeFileSync('seen/engine.txt', said.map((m) => JSON.stringify(m)).join('\n') + '\n' + err);
   console.log(test.trim());
