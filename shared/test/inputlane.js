@@ -224,6 +224,39 @@ const keepAlive = setInterval(() => {}, 1000); // the lane's own timers don't ho
     s.close();
     assert.strictEqual(moves.length, n, 'a stranger’s packet');
 
+    // Crossing over late in an idle second: the last PONG is older than three of the faster pings, and the lane is fine.
+    g.active(false);
+    await until(() => performance.now() - g.lastPong < 100, 3000);
+    let downs = 0;
+    const count = () => { downs++; };
+    g.on('down', count);
+    g.lastPong = performance.now() - 950;
+    g.active(true);
+    assert.strictEqual(g.up, true, 'still up as it becomes active');
+    await wait(300);
+    assert.strictEqual(downs, 0, 'a healthy lane never went down');
+    g.removeListener('down', count);
+
+    // Crossing over on a lane that has just died: noticed after three of the faster pings, not of the idle ones.
+    g.active(false);
+    g.lastPong = performance.now();
+    g._send = () => {}; // nothing it sends arrives: no PONG
+    await wait(50); // nor one still on its way
+    const crossed = performance.now();
+    const died = new Promise((r) => g.once('down', r));
+    g.active(true);
+    await died;
+    const took = performance.now() - crossed;
+    assert.ok(took > 700 && took < 1500, `a dead lane is down soon after crossing (${Math.round(took)} ms)`);
+    // Crossing back and forth doesn't keep it up either.
+    g.up = true;
+    g.lastPong = performance.now() - 3100;
+    g.pingFrom = performance.now();
+    assert.ok(g._pongLate(), 'never longer than an idle lane waits');
+    delete g._send;
+    g.up = false;
+    await until(() => g.up, 3000);
+
     // One side goes silent: the other's lane goes down within three pings.
     const downAt = Date.now();
     const down = new Promise((r) => g.once('down', r));
