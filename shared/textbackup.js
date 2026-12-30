@@ -18,6 +18,8 @@ const item = (m) => ({
   ...(Array.isArray(m.parts) && m.parts.length ? { parts: m.parts.map((p) => ({ type: String(p.type || '') })) } : {}),
 });
 
+const keyOf = (m) => (m.id ? `id:${m.id}` : JSON.stringify([m.at, m.out, m.from || '', m.body, m.status || '', m.parts || null]));
+
 async function collect({ request, texts = true, calls = true, onProgress = () => {} }) {
   const out = { threads: [], calls: [], messages: 0 };
   if (texts) {
@@ -28,7 +30,8 @@ async function collect({ request, texts = true, calls = true, onProgress = () =>
       const id = String(t.id || '');
       if (!id) continue;
       const msgs = [];
-      const seen = new Set(); // message ids already kept, for the overlap below
+      const seen = new Map(); // message key -> times kept, for the overlap below: one with no id is
+      // told apart by its contents, and identical ones stay as many times as they first came
       let before = 0;
       for (let page = 0; page < MAX_PAGES; page++) {
         const a = await request({ t: 'sms.thread', id, before, n: PAGE }, 'sms.thread', (m) => String(m.id) === id && (Number(m.before) || 0) === before);
@@ -36,9 +39,15 @@ async function collect({ request, texts = true, calls = true, onProgress = () =>
         // The phone answers with the messages older than `before`, so the next page is asked from
         // just after this page's oldest time, not from it: messages sharing that time (an MMS's is
         // whole seconds) would otherwise be skipped, and the ones already kept come again and are
-        // dropped by id. A page with nothing new ends it (more than a page at one time).
-        const fresh = items.map(item).filter((m) => !m.id || !seen.has(m.id));
-        for (const m of fresh) if (m.id) seen.add(m.id);
+        // dropped as already kept. A page with nothing new ends it (more than a page at one time).
+        const overlap = new Map(seen);
+        const fresh = items.map(item).filter((m) => {
+          const n = overlap.get(keyOf(m)) || 0;
+          if (!n) return true;
+          overlap.set(keyOf(m), n - 1);
+          return false;
+        });
+        for (const m of fresh) seen.set(keyOf(m), (seen.get(keyOf(m)) || 0) + 1);
         msgs.unshift(...fresh); // each page is older than the one before it
         if (!a || !a.more || !items.length || !fresh.length) break;
         const oldest = Math.min(...items.map((m) => Number(m.at) || 0));

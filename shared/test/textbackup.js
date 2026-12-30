@@ -46,5 +46,18 @@ const request = async (m, type, match) => {
   assert.strictEqual(file.kind, 'texts-and-calls');
   assert.strictEqual(file.phone, 'Pixel');
   assert.strictEqual(file.conversations[1].messages[1].body, 'ok');
+  // Messages with no id: the overlap page repeats them and they are dropped, but identical
+  // messages are kept as many times as they really came (the first page was cut among three).
+  const pages = {
+    0: { items: [{ body: 'same', at: 100 }, { body: 'same', at: 100 }, { body: 'new', at: 101 }], more: true },
+    101: { items: [{ body: 'older', at: 99 }, { body: 'same', at: 100 }, { body: 'same', at: 100 }, { body: 'same', at: 100 }], more: false },
+  };
+  const noId = await collect({
+    calls: false,
+    request: async (m, type) => (m.t === 'sms.threads'
+      ? { t: type, items: [{ id: '5' }] }
+      : { t: type, id: m.id, before: m.before, ...pages[m.before] }),
+  });
+  assert.deepStrictEqual(noId.threads[0].messages.map((m) => m.body), ['older', 'same', 'same', 'same', 'new']);
   console.log('textbackup: ok');
 })().catch((e) => { console.error(e); process.exit(1); });
