@@ -406,7 +406,7 @@ Stretches stretches(const World &w, const Map &map, const std::string &self) {
               any = true;
               if (map.present(c->dev) && (!best || js::before(c->dev, best->dev))) best = c;
               if (!map.phone(c->dev) && (!pc || js::before(c->dev, pc->dev))) pc = c;
-              if (const double far = edgeAt(*c, side); std::fabs(far - e) > std::fabs(next - e)) next = far;
+              if (const double away = edgeAt(*c, side); std::fabs(away - e) > std::fabs(next - e)) next = away;
             }
             if (!any || best) break;
             if (pc && !stop) stop = pc;
@@ -612,8 +612,8 @@ World settle(const World &w, const Displays &d, const Ids &ids, const IdIs &phon
     double closest = 0;
     for (size_t k = 1; k < groups.size(); k++) {
       const Box b = *bounds(placed(o, d, groups[k], phone));
-      const double far = hypot2(std::max({0.0, b.x - (main.x + main.w), main.x - (b.x + b.w)}), std::max({0.0, b.y - (main.y + main.h), main.y - (b.y + b.h)}));
-      if (!g || far < closest) g = &groups[k], closest = far;
+      const double away = hypot2(std::max({0.0, b.x - (main.x + main.w), main.x - (b.x + b.w)}), std::max({0.0, b.y - (main.y + main.h), main.y - (b.y + b.h)}));
+      if (!g || away < closest) g = &groups[k], closest = away;
     }
     const Mons base = placed(o, d, *g, phone);
     Ids rest;
@@ -765,13 +765,13 @@ Edges neighbors(const Layout &layout, const std::string &id) {
   Edges o;
   const Cell *me = l.cells.find(id);
   if (!me) return o;
-  double far[4] = {};
+  double away[4] = {};
   for (const auto &[k, c] : l.cells) {
     if (k == id || (c.x != me->x && c.y != me->y)) continue;
     const bool row = c.y == me->y;
     const double d = row ? c.x - me->x : c.y - me->y;
     const Side s = row ? (d < 0 ? Left : Right) : d < 0 ? Top : Bottom;
-    if (o.side[s].empty() || std::fabs(d) < far[s]) o.side[s] = k, far[s] = std::fabs(d);
+    if (o.side[s].empty() || std::fabs(d) < away[s]) o.side[s] = k, away[s] = std::fabs(d);
   }
   return o;
 }
@@ -806,14 +806,14 @@ Cells pack(const Cells &cells, const std::string &keep) {
     if (!keep.empty() && o.has(keep)) while (!in(ps[kept], keep)) kept++;
     const Ids &main = ps[kept], &loose = ps[kept == 0 ? 1 : 0];
     const auto fits = [&](double dx, double dy) {
-      bool near = false;
+      bool nigh = false;
       for (const std::string &k : loose) {
         const Cell c{o.at(k).x + dx, o.at(k).y + dy};
         if (!isCoord(c.x) || !isCoord(c.y)) return false;
         for (const auto &[f, at] : o) if (at.x == c.x && at.y == c.y && !in(loose, f)) return false;
-        near = near || std::any_of(main.begin(), main.end(), [&](const std::string &m) { return touch(c, o.at(m)); });
+        nigh = nigh || std::any_of(main.begin(), main.end(), [&](const std::string &m) { return touch(c, o.at(m)); });
       }
-      return near;
+      return nigh;
     };
     std::optional<Cell> best;
     for (int d = 1; d <= 4 * kLimit && !best; d++) { // the shortest way, sideways first

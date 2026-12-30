@@ -35,7 +35,7 @@ Json oneIceOf(const Json &one, const LinkSock &s); // WebRTC through the host's 
 class Link {
 public:
   struct Ble { // blepipe.js's guest: a WSS through Bluetooth, over a port of ours on 127.0.0.1
-    std::function<bool(const std::string &id)> near;
+    std::function<bool(const std::string &id)> nigh;
     std::function<void(const std::string &id, std::function<void(int port, const std::string &error)>)> open;
     std::function<int64_t()> lastDown; // when bytes last came through
   };

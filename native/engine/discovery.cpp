@@ -310,9 +310,9 @@ Json::List Discovery::list() const { // on the network first; Bluetooth adds the
 }
 Json Discovery::get(const std::string &id) const {
   const Device *d = find(id);
-  return d ? full(*d) : o_.mac ? near(id) : Json();
+  return d ? full(*d) : o_.mac ? nigh(id) : Json();
 }
-Json Discovery::near(const std::string &id) const {
+Json Discovery::nigh(const std::string &id) const {
   if (!find(id)) for (const Extra &x : extras) for (const Json &d : x.list()) if (d["id"].is(id)) return d;
   return Json();
 }

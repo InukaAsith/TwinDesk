@@ -391,6 +391,7 @@ function defaultPath(name) {
     default: throw new Error(`Failed to get '${name}' path`);
   }
 }
+const login = (o = {}) => ({ path: o.path || boot.exe, args: o.args || [], name: o.name || '' });
 let ready;
 const isReady = new Promise((r) => { ready = r; });
 Object.assign(app, {
@@ -437,7 +438,7 @@ Object.assign(app, {
   getGPUFeatureStatus: () => ({}), getGPUInfo: async () => ({}), disableHardwareAcceleration() {}, disableDomainBlockingFor3DAPIs() {},
   setAppUserModelId: (id) => wire.send('app.id', { id }), setBadgeCount: (n) => { wire.send('app.badge', { n }); return true; }, getBadgeCount: () => 0,
   setAsDefaultProtocolClient: () => false, isDefaultProtocolClient: () => false, removeAsDefaultProtocolClient: () => false,
-  setLoginItemSettings: (o) => wire.send('app.login', { on: !!o.openAtLogin }), getLoginItemSettings: () => ({ openAtLogin: false, ...(LINUX ? null : wire.ask('app.logins', {})) }),
+  setLoginItemSettings: (o) => wire.send('app.login', { on: !!o.openAtLogin, ...login(o) }), getLoginItemSettings: (o) => ({ openAtLogin: false, ...(LINUX ? null : wire.ask('app.logins', login(o))) }),
   setActivationPolicy: (p) => wire.send('app.policy', { p }), setAccessibilitySupportEnabled() {}, setJumpList() {}, setUserTasks() {}, setAboutPanelOptions() {},
   addRecentDocument() {}, getFileIcon: async (p) => new NativeImage({ data: await wire.call('icon', { path: p }) }),
 });

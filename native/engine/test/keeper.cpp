@@ -20,7 +20,7 @@ int main(int, char **argv) { // linux|windows, the folder, {id, wait}
     std::set<std::string> guests, here;
     std::map<std::string, Json> seen;
     std::map<std::string, std::string> last;
-    std::string near;
+    std::string nigh;
     int pipe = 0;
     Links::Options o;
     o.id = set["id"].s(), o.name = "Mé", o.win = std::string(argv[1]) == "windows", o.inboundWait = set["wait"].i(), o.mac = mac;
@@ -69,9 +69,9 @@ int main(int, char **argv) { // linux|windows, the folder, {id, wait}
       else if (op == "here") m["on"].yes() ? void(here.insert(id)) : void(here.erase(id));
       else if (op == "seen") seen[id] = m["v"];
       else if (op == "ble") {
-        near = id, pipe = m["port"].i();
+        nigh = id, pipe = m["port"].i();
         const auto ble = std::make_shared<Link::Ble>();
-        ble->near = [&](const std::string &x) { return !near.empty() && x == near; };
+        ble->nigh = [&](const std::string &x) { return !nigh.empty() && x == nigh; };
         ble->open = [&](const std::string &, std::function<void(int, const std::string &)> done) { loop.post([done, pipe] { done(pipe, pipe ? "" : "the pipe broke"); }); };
         k->useBle(ble);
       } else if (op == "bleInput") {

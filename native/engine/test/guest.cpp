@@ -15,7 +15,7 @@ int main(int, char **argv) { // linux|windows, mesh|one, the pairing
     Quiet quiet(loop);
     Json seen, pairing;
     Json::parse(argv[3], pairing);
-    bool blocked = false, busy = true, partner = false, tail = false, near = false;
+    bool blocked = false, busy = true, partner = false, tail = false, nigh = false;
     int pipe = 0;
     std::string last;
     Link::Options o;
@@ -39,7 +39,7 @@ int main(int, char **argv) { // linux|windows, mesh|one, the pairing
     o.tailnet = [&] { return tail; };
     Link link(loop, quiet, o);
     const auto ble = std::make_shared<Link::Ble>();
-    ble->near = [&](const std::string &) { return near; };
+    ble->nigh = [&](const std::string &) { return nigh; };
     ble->open = [&](const std::string &, std::function<void(int, const std::string &)> done) { loop.post([done, pipe] { done(pipe, pipe ? "" : "the pipe broke"); }); };
     link.useBle(ble);
     link.onState([&] {
@@ -72,7 +72,7 @@ int main(int, char **argv) { // linux|windows, mesh|one, the pairing
       else if (op == "blocked") blocked = m["on"].yes();
       else if (op == "busy") busy = m["on"].yes(), partner = m["partner"].yes();
       else if (op == "tailnet") tail = m["on"].yes();
-      else if (op == "ble") near = m["near"].yes(), pipe = m["port"].i();
+      else if (op == "ble") nigh = m["near"].yes(), pipe = m["port"].i();
       else if (op == "hold") quiet.hold(m["key"].s(), m["on"].yes());
       else if (op == "bleInput") link.useRoute([](const LinkSockPtr &a, const LinkSockPtr &c, const Json &x) { return bleRoute(a, c, x, [](const LinkSockPtr &s) { return s->open(); }); });
       else if (op == "bleAgain") link.bleAgain();

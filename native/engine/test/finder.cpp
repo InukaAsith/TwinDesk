@@ -26,7 +26,7 @@ int main(int, char **argv) { // linux|windows, {udp, standard, ifaces, gateways,
   Loop loop;
   {
     auto ifaces = ifacesOf(set["ifaces"]);
-    Json::List near;
+    Json::List nigh;
     Discovery::Options o;
     o.id = "me", o.name = "Mé", o.fp = "ab", o.port = 47800, o.win = std::string(argv[1]) == "windows", o.reclaim = set["rc"].yes();
     o.ports.udp = set["udp"].i(), o.ports.standard = set["standard"].i();
@@ -39,7 +39,7 @@ int main(int, char **argv) { // linux|windows, {udp, standard, ifaces, gateways,
     const auto still = [](Json x) { if (x.has("lastSeen")) x.set("lastSeen", 0); return x; };
     d.onChange = [&] { say(Json::List{"change", d.list(), d.status()}); };
     d.onInvite = [&](const Json &x) { say(Json::List{"invite", still(x)}); };
-    d.extras.push_back({[&] { return near; }, [&](const std::string &id, bool person) { say(Json::List{"ble", id, person}); }, [&](const std::string &id) { say(Json::List{"ble clear", id}); }});
+    d.extras.push_back({[&] { return nigh; }, [&](const std::string &id, bool person) { say(Json::List{"ble", id, person}); }, [&](const std::string &id) { say(Json::List{"ble clear", id}); }});
     lines(loop, [&](const std::string &line) {
       Json m;
       Json::parse(line, m);
@@ -47,14 +47,14 @@ int main(int, char **argv) { // linux|windows, {udp, standard, ifaces, gateways,
       if (op == "start") d.start();
       else if (op == "stop") d.stop(), say(Json::List{"stopped"});
       else if (op == "list") say(Json::List{"list", d.list(), d.status()});
-      else if (op == "get") say(Json::List{"get", still(d.get(a)), o.mac ? Json() : d.near(a)});
+      else if (op == "get") say(Json::List{"get", still(d.get(a)), o.mac ? Json() : d.nigh(a)});
       else if (op == "clear") o.mac ? void() : d.clearInvite(a);
       else if (op == "probe") d.probe(a);
       else if (op == "invite") d.invite(a, m["auto"].yes());
       else if (op == "refresh") d.refresh();
       else if (op == "ask") d.ask(a, [&, a](const Json &x) { say(Json::List{"asked", a, still(x)}); });
       else if (op == "ifaces") ifaces = ifacesOf(m["l"]);
-      else if (op == "near") near = m["l"].list();
+      else if (op == "near") nigh = m["l"].list();
       else if (op == "self") d.self(a, m["port"].i());
       else if (op == "lan") {
         const auto l = ifacesOf(m["l"]);
