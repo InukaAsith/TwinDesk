@@ -11,7 +11,7 @@ printf '%s\n' settings test/settings meshkvm lane test/kvm presets test/presets 
   xargs -P "$(getconf _NPROCESSORS_ONLN)" -I{} sh -c '$0 -c {}.cpp -o "out/$(echo {} | tr / -).o"' "$cc"
 $cc out/loop.o out/web.o out/http.o out/turn.o out/quiet.o out/server.o out/pairing.o out/test-host.o -o out/host-test -lssl -lcrypto
 $cc out/loop.o out/pairing.o out/test-pairing.o -o out/pairing-test -lcrypto
-$cc out/loop.o out/web.o out/turn.o out/quiet.o out/meshserver.o out/meshpairing.o out/meshstore.o out/pairing.o out/test-meshhost.o -o out/meshhost-test -lssl -lcrypto
+$cc out/loop.o out/web.o out/http.o out/turn.o out/quiet.o out/meshserver.o out/meshpairing.o out/meshstore.o out/pairing.o out/test-meshhost.o -o out/meshhost-test -lssl -lcrypto
 $cc out/loop.o out/meshpairing.o out/meshstore.o out/pairing.o out/test-meshpair.o -o out/meshpair-test -lcrypto
 $cc out/pairsync.o out/test-pairsync.o -o out/pairsync-test
 $cc out/loop.o out/turn.o out/test-turn.o -o out/turn-test -lcrypto

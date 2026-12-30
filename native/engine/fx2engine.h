@@ -63,12 +63,15 @@ struct Says {
 
 class Engine {
 public:
-  Engine(Loop &loop, Says says);
+  // mesh: many sessions at once (shared/meshfx2-engine.js). Each has a key and every file of it is `<key>~<id>`; a
+  // request to us is taken under the key of the token it carries, ours to another device go out with the plain id.
+  Engine(Loop &loop, Says says, bool mesh = false);
   ~Engine();
   Engine(const Engine &) = delete;
   Engine &operator=(const Engine &) = delete;
 
   void listen(const std::string &key, const std::string &cert);
+  // mesh: "<key>=<token>" each.
   void tokens(std::vector<std::string> list, std::vector<std::string> plain) { tokens_ = std::move(list), plainTokens_ = std::move(plain); }
   void plain(bool on);
   // rs: {seg, have, key?, log?}; have: [segment] for the sender, [[segment, hash or null]] for the receiver.
@@ -78,6 +81,7 @@ public:
   void target(const std::string &id, std::string path, const Json &rs); // the answer to want; "": refused
   void cancel(const std::string &id);
   void reset();
+  void resetKey(const std::string &key); // mesh: one session ended, only its files stop
 
 private:
   struct Fd;
@@ -127,6 +131,7 @@ private:
 
   Loop &loop_;
   const Says say_;
+  const bool mesh_;
   Disk disk_;
   std::unique_ptr<HttpServer> https_, http_;
   std::unique_ptr<WebServer> server_;

@@ -13,7 +13,8 @@ namespace td {
 class Fx2 final : public Ranges {
 public:
   static bool off() { return getenv("TWINDESK_NO_FX2") != nullptr; }
-  explicit Fx2(Loop &loop, int idleMs = 30000) : loop_(loop), idleMs_(idleMs) {}
+  // mesh: for many sessions (filesmesh.h): ids and tokens with a session's key, as fx2engine.h has them.
+  explicit Fx2(Loop &loop, int idleMs = 30000, bool mesh = false) : loop_(loop), idleMs_(idleMs), mesh_(mesh) {}
   ~Fx2() override;
 
   void listen(const std::string &key, const std::string &cert); // our own server, as the host; without, a client only
@@ -23,6 +24,7 @@ public:
   bool whenReady(int ms, std::function<void(bool)> done);
   bool running() const { return engine_ != nullptr; }
   int port() const { return port_; }
+  void resetKey(const std::string &key); // mesh: reset(), for one session
   void close();
   std::function<void(int)> onPort;
 
@@ -64,6 +66,7 @@ private:
 
   Loop &loop_;
   const int idleMs_;
+  const bool mesh_;
   std::unique_ptr<Running> engine_;
   uint64_t run_ = 0; // what an engine that has stopped still says isn't listened to
   std::string key_, cert_;
