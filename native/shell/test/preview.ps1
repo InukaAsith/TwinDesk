@@ -21,6 +21,11 @@ $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
 $i = New-Object System.Drawing.Bitmap $b.Width, $b.Height
 [System.Drawing.Graphics]::FromImage($i).CopyFromScreen($b.Location, [System.Drawing.Point]::Empty, $b.Size)
 $i.Save("$PWD\seen\screen.png")
+# And small in the log, for who can't open the artifact.
+$small = New-Object System.Drawing.Bitmap $i, ([int](900 * $b.Width / $b.Height)), 900
+$m = New-Object IO.MemoryStream
+$small.Save($m, [System.Drawing.Imaging.ImageFormat]::Jpeg)
+'SEEN screen ' + [Convert]::ToBase64String($m.ToArray())
 $mine = @($p.Id); $all = Get-CimInstance Win32_Process
 for ($k = 0; $k -lt 6; $k++) { $mine += ($all | Where-Object { $mine -contains $_.ParentProcessId -and $mine -notcontains $_.ProcessId }).ProcessId }
 $all | Where-Object { $mine -contains $_.ProcessId } | ForEach-Object { '{0,-28} {1,6} MB' -f $_.Name, [math]::Round($_.WorkingSetSize / 1MB) }

@@ -44,6 +44,10 @@ const adb = (...a) => cp.spawnSync('adb', a, { encoding: 'utf8', maxBuffer: 1 <<
   fs.writeFileSync('seen/logcat.txt', adb('logcat', '-d'));
   fs.writeFileSync('seen/engine.txt', said.map((m) => JSON.stringify(m)).join('\n') + '\n' + err);
   console.log(test.trim());
+  for (const f of fs.readdirSync('seen').filter((x) => x.endsWith('.png'))) { // small in the log too
+    const small = cp.spawnSync('ffmpeg', ['-v', 'error', '-i', `seen/${f}`, '-vf', 'scale=-1:700', '-q:v', '6', '-f', 'mjpeg', '-'], { maxBuffer: 1 << 26 }).stdout;
+    if (small) console.log(`SEEN ${f} ${small.toString('base64')}`);
+  }
   console.log(adb('logcat', '-d', '-s', 'TdTest').trim());
 
   const sent = (type) => said.filter((m) => m[0] === 'sent' && m[1].t === type).length;
