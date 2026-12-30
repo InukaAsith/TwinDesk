@@ -14,6 +14,7 @@
 #include "js.h"
 #include "kvminput.h"
 #include "layoutsync.h"
+#include "link.h"
 #include "loopback.h"
 #include "pastefiles.h"
 #include "phonedrive.h"
@@ -165,7 +166,27 @@ private:
 
   // ---- the engine: this computer is the one others come to ----
 
-  SessionPtr now() const { return server_ && server_->current && server_->current->authed ? std::static_pointer_cast<Session>(server_->current) : nullptr; }
+  // The one session, whichever side opened it (peer.js): a device that connected to us, or a computer we connected to.
+  struct Peer {
+    std::string deviceId, name, os, address, fx, fp;
+    bool host = false, ble = false, tds = false; // host: it came to us
+    int rtt = -1, fx2 = 0, port = 0;
+  };
+  SessionPtr guest() const { return server_ && server_->current && server_->current->authed ? std::static_pointer_cast<Session>(server_->current) : nullptr; }
+  std::optional<Peer> now() const {
+    if (const SessionPtr c = guest()) return Peer{c->deviceId, c->name, c->os.empty() ? "win" : c->os, c->address, c->fx, "", true, c->ble, c->tds, c->rtt, c->fx2, 0};
+    if (!link_ || !link_->authed()) return {};
+    Peer p = there_;
+    const Json &k = link_->pairing();
+    p.deviceId = k["macId"].s(), p.name = k["macName"].s(), p.os = k["os"].s().empty() ? "mac" : k["os"].s(), p.fp = k["fp"].s();
+    p.ble = link_->ble(), p.rtt = link_->status().rtt;
+    if (const auto w = link_->socket()) p.address = w->address, p.port = w->port;
+    return p;
+  }
+  size_t waiting() const { // bytes for it that aren't out yet
+    const SessionPtr c = guest();
+    return c ? c->ws->ws->buffered() : link_ ? link_->buffered() : 0;
+  }
 
   void start() {
 #ifdef _WIN32
@@ -197,7 +218,8 @@ private:
     s.transport = [this]() -> std::string { return now() && now()->ble ? "ble" : "ip"; };
     s.peerOs = [this] { return now() ? now()->os : ""; };
     s.peerName = [this] { return now() ? now()->name : ""; };
-    s.send = [this](const Json &m) { for (const Json &x : out_(m)) server_->sendToClient(x); };
+    s.send = [this](const Json &m) { tell(m); };
+    s.ice = [this] { return !guest() && link_ ? link_->oneIce() : Json(); };
     s.inputAllowed = [this] { return settings_["pcScreen"]["input"].yes(); };
     s.input = [this](const Json &m, const ScreenRect &r) { input_->handle(m, input_->screen(r.x, r.y, r.w, r.h)); };
     s.inputRelease = [this] { if (input_) input_->release(); };
@@ -215,10 +237,10 @@ private:
     b.connected = [this] { return bool(now()); };
     b.send = [this](const Json &m) {
       if (!now()) return false;
-      for (const Json &x : out_(m)) server_->sendToClient(x);
+      tell(m);
       return true;
     };
-    b.backlog = [this] { return now() ? int64_t(now()->ws->ws->buffered()) : 0; };
+    b.backlog = [this] { return int64_t(waiting()); };
     b.ble = [this] { return now() && now()->ble; };
     b.name = [this] { return now() ? now()->name : ""; };
     b.front = [this](std::function<void(std::string)> fn) {
@@ -236,10 +258,11 @@ private:
 
     FileBox::Hooks f;
     f.session = [this]() -> std::optional<FilesSession> {
-      const SessionPtr c = now();
+      const auto c = now();
       if (!c || c->fx.empty()) return {};
       FilesSession x;
-      x.host = true, x.token = c->fx, x.transport = c->ble ? "ble" : "ip", x.address = c->address, x.fx2 = c->fx2 > 0;
+      x.host = c->host, x.token = c->fx, x.transport = c->ble ? "ble" : "ip", x.address = c->address, x.fx2 = c->fx2 > 0;
+      if (!c->host) x.port = c->port, x.fx2Port = c->fx2, x.fp = c->fp;
       return x;
     };
     f.send = b.send;
@@ -269,40 +292,20 @@ private:
     h.fx2Wait = [this](int ms, std::function<void()> done) { return box_->fx2Wait(ms, std::move(done)); };
     h.preauth = [this](const SessionPtr &c, const Json &m) { pairing_->message(c, m); };
     h.client = [this](const SessionPtr &c) {
-      invited_ = failed_ = Json();
-      phone_ = {}, linkUp(c);
       pairing_->rememberReturn(c), in_ = out_ = {}, in_.name = out_.name = c->name;
-      log("Connected: " + c->name + (c->tds ? ", it has TdStream" : ", no TdStream there"));
-      if (discovery_) discovery_->wantProbes = false;
-      screens_->welcome(), clip_->welcome(), sound_->welcome(), box_->connected(), refused_.clear(), fclip_->connected(true), push();
+      if (laneOf_ != c->deviceId) lane_ = nullptr;
+      welcome(*now());
     };
     h.closed = [this](const SessionPtr &c, bool) {
       pairing_->closed(c);
-      if (c->authed) {
-        log("Disconnected: " + c->name);
-        kvm_->down(c->deviceId), phone_ = {}, driven();
-        if (discovery_) discovery_->wantProbes = true;
-        input_->release(), screens_->closed(), clip_->closed(), sound_->closed(c->name), box_->closed(), fclip_->closed(c->deviceId), fclip_->connected(false);
-      }
+      if (c->authed) closed(c->deviceId, c->name);
       push();
     };
-    h.message = [this](const Json &m, const SessionPtr &, const SockPtr &sock) { 
-      for (const Json &x : in_(m)) {
-        const std::string &t = x["t"].s();
-        if (box_->message(x)) continue;
-        if (Screens::ours(x)) screens_->message(x, sock.get());
-        else if (t.rfind("audio.", 0) == 0) sound_->message(x);
-        else if (t.rfind("kvm.", 0) == 0 || t.rfind("k.", 0) == 0 || t == "drag.policy") kvm_->message(x, now()->deviceId);
-        else if (t == "clip" || t.rfind("clip.", 0) == 0) clip_->message(x);
-        else if (t.rfind("fclip.", 0) == 0) fclip_->message(now()->deviceId, x);
-        else if (isPhone()) phoneSaid(x);
-      }
+    h.message = [this](const Json &m, const SessionPtr &, const SockPtr &sock) {
+      for (const Json &x : in_(m)) message(x, sock.get());
     };
-    h.transport = [this](const SessionPtr &c) {
-      kvm_->one([&](Kvm &k) { k.transport(c->ble); });
-      driven(), screens_->transport(), push();
-    };
-    h.heard = [this] { if (line_) line_->heard = double(loop_.now()), line_->queued = now() ? double(now()->ws->ws->buffered()) : 0; };
+    h.transport = [this](const SessionPtr &) { moved(); };
+    h.heard = [this] { heard(); };
     h.ilOffer = [this](const SessionPtr &c) {
       Json field;
       lane_ = kvm_->offer(c->ilWanted, c->address, field), laneOf_ = c->deviceId;
@@ -319,17 +322,100 @@ private:
     Pairing::Hooks p;
     p.change = [this] { push(); };
     p.request = [this] { open("connection"), push(); };
-    p.busy = [] { return false; }; // it isn't a guest itself yet
+    p.busy = [this] { return link_ && link_->authed(); };
     p.keep = [this] { return settings_["net"]["keepDevice"].yes(); };
-    p.yieldTo = [] {};
+    p.yieldTo = [this] { link_->yieldSession(); };
     p.isWired = p.isQr = [this](const Json &n) { return !qr_.empty() && n.is(qr_) && loop_.now() < qrUntil_; };
     p.consumeQr = [this] { qr_.clear(); };
     p.randomHex = randomHex;
     p.welcome = [this](Json &w) { w.set("lan", addresses()), w.set("lanPort", server_->port()); };
     pairing_ = std::make_unique<Pairing>(*server_, loop_, store_, Pairing::Host{device_["id"].s(), device_["name"].s(), me.fp, kOs, kWord}, p);
     screens_ = std::make_unique<Screens>(loop_, fs::weakly_canonical(program).u8string(), s);
+    out();
     helper_->start(), kvm_->start();
     server_->listen();
+    link_->start();
+  }
+  // What a session is to the rest of it, whichever side opened it.
+  void welcome(const Peer &c) {
+    invited_ = Json();
+    phone_ = {}, linkUp(c);
+    log("Connected: " + c.name + (c.tds ? ", it has TdStream" : ", no TdStream there"));
+    if (discovery_) discovery_->wantProbes = false;
+    screens_->welcome(), clip_->welcome(), sound_->welcome(), box_->connected(), refused_.clear(), fclip_->connected(true), push();
+  }
+  void closed(const std::string &id, const std::string &name) {
+    log("Disconnected: " + name);
+    kvm_->down(id), phone_ = {}, driven();
+    if (discovery_) discovery_->wantProbes = true;
+    input_->release(), screens_->closed(), clip_->closed(), sound_->closed(name), box_->closed(), fclip_->closed(id), fclip_->connected(false);
+    push();
+  }
+  void message(const Json &x, const void *sock) {
+    const std::string &t = x["t"].s();
+    const auto from = now();
+    if (!from || box_->message(x)) return;
+    if (Screens::ours(x)) screens_->message(x, sock);
+    else if (t.rfind("audio.", 0) == 0) sound_->message(x);
+    else if (t.rfind("kvm.", 0) == 0 || t.rfind("k.", 0) == 0 || t == "drag.policy") kvm_->message(x, from->deviceId);
+    else if (t == "clip" || t.rfind("clip.", 0) == 0) clip_->message(x);
+    else if (t.rfind("fclip.", 0) == 0) fclip_->message(from->deviceId, x);
+    else if (isPhone()) phoneSaid(x);
+    else missing(t);
+  }
+  void moved() { // to Bluetooth, or back to the network
+    if (now()) kvm_->one([ble = now()->ble](Kvm &k) { k.transport(ble); });
+    driven(), screens_->transport(), push();
+  }
+  void heard() { if (line_) line_->heard = double(loop_.now()), line_->queued = double(waiting()); }
+
+  // ---- this computer goes to another one (link.js) ----
+
+  void out() {
+    Link::Options o;
+    o.id = device_["id"].s(), o.name = device_["name"].s(), o.win = kWin;
+    o.load = [this] {
+      const Json p = store_.read("pairing.json", Json());
+      for (const char *k : {"macId", "token", "fp", "address"}) if (p[k].s().empty()) return Json();
+      return p;
+    };
+    o.save = [this](const Json &p) { if (!store_.write("pairing.json", p)) log("The pairing couldn't be saved"); };
+    o.clear = [this] {
+      std::error_code e;
+      fs::remove(store_.file("pairing.json"), e);
+    };
+    o.resolve = [this](const std::string &id) { return discovery_ ? discovery_->get(id) : Json(); };
+    o.blocked = [this] { return server_->current || server_->phoneHolds(); }; // a phone keeps it while it may come back
+    o.hello = [this](Json &m, bool) {
+      m.set("tds", 1);
+      if (box_->warm()) m.set("fx2", 1);
+      Json il;
+      dialled_ = kvm_->lane(il);
+      if (dialled_) m.set("il", il);
+    };
+    link_ = std::make_unique<Link>(loop_, *quiet_, std::move(o));
+    link_->heard = [this] { heard(); };
+    link_->onState([this] { push(); });
+    link_->on("welcome", [this](const Json &m) {
+      there_ = {};
+      there_.tds = m["tds"].is(1);
+      const std::string &fx = m["fx"].s();
+      if (fx.size() == 32 && fx.find_first_not_of("0123456789abcdef") == std::string::npos) there_.fx = fx;
+      const double port = m["fx2"]["port"].num();
+      if (port > 0 && port < 65536 && port == int(port)) there_.fx2 = int(port);
+      const auto c = now();
+      if (!c) return;
+      lane_ = m["il"].kind() == Json::Object && !c->ble && kvm_->accept(dialled_, m["il"], c->address) ? dialled_ : nullptr, laneOf_ = c->deviceId;
+      dialled_ = nullptr;
+      welcome(*c);
+    });
+    link_->on("closed", [this](const Json &) { closed(link_->pairing()["macId"].s(), link_->pairing()["macName"].s()); });
+    link_->on("transport", [this](const Json &) { moved(); });
+    link_->onAny = [this](const Json &m, const LinkSockPtr &s) { message(m, s.get()); };
+  }
+  void connect() { // again, taking the session over
+    if (server_->current) server_->release(); // from a guest of ours to our host
+    link_->connect(true);
   }
   // The mouse and keyboard going over the edge. All of it is on input's own thread, with its own copy of the helper: what's here
   // is what it's told and what it tells.
@@ -452,7 +538,10 @@ private:
     }
     return o;
   }
-  void tell(const Json &m) { if (now()) for (const Json &x : out_(m)) server_->sendToClient(x); }
+  void tell(const Json &m) {
+    if (guest()) for (const Json &x : out_(m)) server_->sendToClient(x);
+    else if (link_ && link_->authed()) link_->send(m);
+  }
   Json monitors() const {
     Json l = Json::List{};
     for (const Json &d : sys_["displays"].list()) {
@@ -461,16 +550,16 @@ private:
     }
     return normalizeDisplays(l);
   }
-  void linkUp(const SessionPtr &c) {
+  void linkUp(const Peer &c) {
     KvmInput::State s;
     KvmInput::Device d;
-    d.phone = c->os == "android", d.connected = true;
-    s.devices[c->deviceId] = d;
+    d.phone = c.os == "android", d.connected = true;
+    s.devices[c.deviceId] = d;
     kvm_->know(std::move(s));
-    line_ = kvm_->line(c->deviceId), line_->heard = double(loop_.now());
+    line_ = kvm_->line(c.deviceId), line_->heard = double(loop_.now());
     MeshKvm::Peer p;
-    p.id = c->deviceId, p.name = c->name, p.os = c->os, p.ble = c->ble, p.mesh = false, p.dialled = true;
-    if (laneOf_ == c->deviceId) p.lane = std::move(lane_);
+    p.id = c.deviceId, p.name = c.name, p.os = c.os, p.ble = c.ble, p.mesh = false, p.dialled = c.host;
+    if (laneOf_ == c.deviceId) p.lane = std::move(lane_);
     lane_ = nullptr;
     kvm_->up(std::move(p)), driven();
   }
@@ -561,7 +650,7 @@ private:
     s.soundOff = [this] { loopback_->release(); };
 #endif
     o.connected = [this] { return bool(now()); };
-    o.send = [this](const Json &m) { if (now()) for (const Json &x : out_(m)) server_->sendToClient(x); };
+    o.send = [this](const Json &m) { tell(m); };
     o.current = [this] { return now() ? Json{{"deviceId", now()->deviceId}, {"name", now()->name}} : Json(); };
     o.cfg = [this]() -> Json & { return audio_; };
     o.save = [this] { change("audio", Json(audio_)); };
@@ -608,6 +697,13 @@ private:
     o.win = kWin, o.reclaim = true, o.log = [this](const std::string &x) { log(x); };
     discovery_ = std::make_unique<Discovery>(loop_, o);
     discovery_->onChange = [this] { push(); };
+    discovery_->onInvite = [this](const Json &d) {
+      if (!link_->pairing() || !d["id"].is(link_->pairing()["macId"].s())) return push(), open("connection"); // a computer wants to connect: Pair is there
+      discovery_->clearInvite(d["id"].s()); // our host asks us back
+      const bool busy = server_->current || server_->phoneHolds();
+      if (busy) server_->release();
+      loop_.after(busy ? 800 : 0, [this] { link_->connect(true); });
+    };
     discovery_->start();
     push();
   }
@@ -626,8 +722,10 @@ private:
     lane_ = nullptr;
     if (kvm_) kvm_->post([d = std::move(drive_)]() mutable { d = nullptr; });
     kvm_.reset();
+    if (link_) link_->destroy();
+    dialled_ = nullptr;
     if (server_) server_->current = nullptr;
-    pairing_.reset(), server_.reset(), box_.reset(), input_.reset(), helper_.reset(), quiet_.reset();
+    link_.reset(), pairing_.reset(), server_.reset(), box_.reset(), input_.reset(), helper_.reset(), quiet_.reset();
   }
 
   PcScreen::Config screenConfig() const {
@@ -673,19 +771,21 @@ private:
   Json state() const {
     Json o = base_;
     for (const auto &[k, v] : settings_.map()) o.set(k, base_.has(k) ? over(v, base_[k]) : v); // {...settings.x, ...x.view()}
-    const SessionPtr c = now();
+    const auto c = now();
+    const Json went = link_ ? link_->snapshot() : Json(); // us as a guest
     const Json req = pairing_ ? pairing_->pendingView() : Json(), guests = pairing_ ? pairing_->list() : Json(Json::List{});
     o.set("device", device_);
     o.set("modules", Json{{"off", settings_["modules"]["off"]}, {"atStart", settings_["modules"]["off"]}, {"restart", false}, {"restore", Json::List{}}});
-    o.set("link", Json{{"state", c ? "connected" : "not_paired"}, {"rtt", c && c->rtt >= 0 ? Json(c->rtt) : Json()}, {"message", ""}, {"busy", ""}, {"macName", c ? c->name : ""}, {"address", c ? c->address : ""}, {"transport", c ? (c->ble ? "ble" : "ip") : ""}});
+    o.set("link", c && c->host ? Json{{"state", "connected"}, {"rtt", c->rtt >= 0 ? Json(c->rtt) : Json()}, {"message", ""}, {"busy", ""}, {"macName", c->name}, {"address", c->address}, {"transport", c->ble ? "ble" : "ip"}} : went["link"]);
     o.set("pairing", req ? Json{{"phase", "request"}, {"role", "host"}, {"macName", req["name"]}, {"os", req["os"]}, {"code", req["code"].s()}, {"allowed", req["allowed"]}, {"wired", req["wired"]}, {"qr", req["qr"]}, {"address", ""}} : Json());
-    if (!req && failed_) o.set("pairing", failed_);
+    if (!req) o.set("pairing", went["pairing"]);
     o.set("inviting", invited_ && !req && loop_.now() < invitedUntil_ && !(c && invited_["id"].is(c->deviceId)) ? Json{{"name", invited_["name"]}} : Json());
-    o.set("paired", Json()), o.set("guests", guests);
-    o.set("session", c ? Json{{"role", "host"}, {"id", c->deviceId}, {"name", c->name}, {"os", c->os.empty() ? "win" : c->os}} : Json());
+    o.set("paired", went["paired"]), o.set("guests", guests);
+    o.set("session", c ? Json{{"role", c->host ? "host" : "guest"}, {"id", c->deviceId}, {"name", c->name}, {"os", c->os}} : Json());
     o.set("host", Json{{"on", hostError_.empty() && server_ && server_->port() > 0}, {"error", hostError_}});
     Json peer;
-    if (c) peer = Json{{"os", c->os}, {"name", c->name}, {"id", c->deviceId}, {"role", "guest"}};
+    if (c) peer = Json{{"os", c->os}, {"name", c->name}, {"id", c->deviceId}, {"role", c->host ? "guest" : "host"}};
+    else if (went["paired"]) peer = Json{{"os", went["paired"]["os"]}, {"name", went["paired"]["macName"]}, {"id", went["paired"]["macId"]}, {"role", "host"}};
     else for (const Json &g : guests.list()) if (!peer || g["lastSeen"].num() > peer["at"].num()) peer = Json{{"os", g["os"]}, {"name", g["name"]}, {"id", g["id"]}, {"role", "guest"}, {"at", g["lastSeen"].num()}};
     peer.kind() == Json::Object ? peer.erase("at") : void();
     o.set("peer", peer);
@@ -708,6 +808,9 @@ private:
       p.set("own", true);
       if (v["out"]) p.set("stats", v["out"]);
       o.set("pcScreen", p);
+      Json w = over(base_["stream"], v["watch"]);
+      w.set("watching", screens_->screen().watching());
+      o.set("stream", w);
     }
     o.set("phone", phoneView());
     if (kvm_ && kvm_->seen().view.kind() == Json::Object) o.set("kvmState", over(o["kvmState"], kvm_->seen().view)), o.set("input", kvm_->seen().view["mode"]);
@@ -888,10 +991,15 @@ private:
     if (name == "getState") return state();
     if (name == "win:isMaximized") return maximized_;
     if (name == "respondPair") pairing_->respond(a.yes());
-    else if (name == "cancelPair") invited_ = failed_ = Json(), pairing_->respond(false), push();
-    else if (name == "pair" || name == "connectAddress") pair(a.s());
+    else if (name == "cancelPair") invited_ = Json(), pairing_->pendingView() ? pairing_->respond(false) : link_->cancelPair(), push();
+    else if (name == "pair") pair(a.s(), plain(args.at(1)).s());
+    else if (name == "connectAddress") reach(a.s());
+    else if (name == "confirmCode") link_->confirmCode();
+    else if (name == "forget") link_->forget(), push();
+    else if (name == "connectAgain") connect();
+    else if (name == "setRoute") link_->setRoute(a.s());
     else if (name == "forgetGuest") pairing_->forget(a.s()), push();
-    else if (name == "disconnect") server_->release(), push();
+    else if (name == "disconnect") disconnect();
     else if (name == "refreshFound") { if (discovery_) discovery_->refresh(); }
     else if (name == "connectGuest") {
       const Json d = discovery_ ? discovery_->get(a.s()) : Json();
@@ -900,6 +1008,11 @@ private:
     } else if (name == "qrPair") return qrPair();
     else if (name == "setPcScreen") { if (change("pcScreen", a)) screens_->pcScreen().applyInput(), screens_->pcScreen().apply(); }
     else if (name == "setPcScreenMode") screens_->pcScreen().setMode(a.s()), push();
+    else if (name == "openMonitor") screens_->screen().open(), push();
+    else if (name == "remoteScreen") {
+      const Json &on = a["share"];
+      screens_->screen().control(on.kind() == Json::Bool ? std::optional<bool>(on.yes()) : std::nullopt, a["mode"].s()), push();
+    }
     else if (name == "setMonitor") { if (change("monitor", a)) screens_->applyAudio(), screens_->pcScreen().apply(); }
     else if (name == "setAudio") { if (change("audio", a)) audio_ = settings_["audio"], sound_->apply(); }
     else if (name == "soundRoute") {
@@ -971,12 +1084,45 @@ private:
   }
   static bool phone(const Json &d) { return d["os"].is("android") || d["os"].is("ios"); }
   // Pair on a device in the list. A phone or tablet connects to us: it's asked to, and its request comes (main.js connectPhoneDev).
-  void pair(const std::string &to) {
-    Json d = discovery_ ? discovery_->get(to) : Json();
-    if (!d && discovery_) for (const Json &x : discovery_->list()) if (x["address"].is(to)) d = x;
-    if (d && phone(d)) return invite(d);
-    // As a guest of another computer: not in yet (link.cpp has it). It says so, not nothing.
-    failed_ = Json{{"phase", "failed"}, {"role", "guest"}, {"macName", d ? d["name"].s() : to}, {"address", d ? d["address"].s() : to}, {"id", d["id"].s()}, {"error", "This build can’t connect to another computer yet. Choose this one there instead."}};
+  // via: one of its networks, as the list shows them, else the best.
+  void pair(const std::string &to, const std::string &via = "") {
+    const Json d = discovery_ ? discovery_->get(to) : Json();
+    d ? pair(d, via) : dial(to);
+  }
+  void pair(const Json &d, const std::string &via) {
+    if (phone(d)) return invite(d);
+    discovery_->clearInvite(d["id"].s());
+    Link::Target t;
+    t.address = d["address"].s(), t.port = d["port"].i(), t.macName = d["name"].s(), t.id = d["id"].s();
+    for (const Json &r : d["routes"].list()) if (!via.empty() && r["address"].is(via)) t.address = t.route = via;
+    link_->startPairing(t);
+  }
+  void reach(const std::string &text) { // an address: who is there is asked first
+    if (text.find(':') != std::string::npos || !discovery_) return dial(text);
+    std::string to = text;
+    while (!to.empty() && uint8_t(to.back()) <= ' ') to.pop_back();
+    to.erase(0, to.find_first_not_of(" \t"));
+    if (!to.empty()) discovery_->ask(to, [this, to](const Json &d) { d ? pair(d, "") : dial(to); });
+  }
+  void dial(const std::string &text) { // "address" or "address:port"
+    Link::Target t;
+    size_t a = text.find_first_not_of(" \t"), e = text.find_last_not_of(" \t\r\n");
+    if (a == std::string::npos) return;
+    std::string s = text.substr(a, e - a + 1);
+    const size_t c = s.find(':');
+    t.port = ports::kTcp;
+    if (c != std::string::npos) {
+      const std::string n = s.substr(c + 1);
+      if (n.empty() || n.size() > 5 || n.find_first_not_of("0123456789") != std::string::npos) return;
+      t.port = std::stoi(n), s.resize(c);
+    }
+    if (s.empty() || s.find_first_of(" \t") != std::string::npos || t.port < 1 || t.port > 65535) return;
+    t.address = t.macName = s;
+    link_->startPairing(t);
+  }
+  void disconnect() {
+    if (server_->current) server_->release();
+    else link_->disconnect();
     push();
   }
   void invite(const Json &d) {
@@ -985,7 +1131,6 @@ private:
     bool known = false;
     const Json guests = pairing_->list();
     for (const Json &g : guests.list()) known |= g["id"].is(id);
-    failed_ = Json();
     if (known) pairing_->expect(id);
     else invited_ = Json{{"id", id}, {"name", d["name"]}}, invitedUntil_ = loop_.now() + 60000, loop_.after(61000, [this] { push(); });
     log("Asked " + d["name"].s() + " to connect");
@@ -1020,7 +1165,7 @@ private:
   static std::string trayFile(bool connected) { return kWin ? connected ? "tray-connected.ico" : "tray.ico" : "tray.png"; }
   void trayMenu() {
     if (!tray_) return;
-    const SessionPtr c = now();
+    const auto c = now();
     const bool sharing = screens_ && !screens_->view()["share"]["mode"].is("off");
     const std::string status = c ? "Connected to " + c->name : "Not connected";
     const auto item = [](int id, const char *type, const std::string &label, bool on, bool checked) { return Json{{"id", id}, {"type", type}, {"label", label}, {"enabled", on}, {"checked", checked}, {"role", ""}, {"key", ""}, {"hint", ""}, {"icon", ""}}; };
@@ -1037,7 +1182,7 @@ private:
   void clicked(int id) {
     if (id == kOpen) open();
     else if (id == kQuit) loop_.stop();
-    else if (id == kLeave) server_->release(), push();
+    else if (id == kLeave) disconnect();
     else if (id == kShare) screens_->pcScreen().setMode(screens_->view()["share"]["mode"].is("off") ? "last" : "off");
   }
 
@@ -1051,7 +1196,7 @@ private:
   const bool hidden_;
   std::ofstream file_;
   std::string downloads_, desktop_, version_, hostError_, token_, go_, qr_, menu_;
-  Json base_, settings_, device_, sys_, bounds_, invited_, failed_;
+  Json base_, settings_, device_, sys_, bounds_, invited_;
   std::set<std::string> told_;
   int ids_ = 0, win_ = 0, tray_ = 0, pushing_ = 0, udp_ = 0;
   int64_t invitedUntil_ = 0, qrUntil_ = 0, crashed_ = 0;
@@ -1071,6 +1216,9 @@ private:
   std::unique_ptr<RemoteInput> input_;
   std::unique_ptr<Server> server_;
   std::unique_ptr<Pairing> pairing_;
+  std::unique_ptr<Link> link_;
+  Peer there_; // what its welcome said
+  LanePtr dialled_; // in our hello
   std::unique_ptr<Screens> screens_;
   std::unique_ptr<Board> board_;
   std::unique_ptr<ClipOne> clip_;

@@ -149,7 +149,7 @@ std::string lower(const std::string &s) {
 
 // Capped in bytes, as a folder counts them (255 at most, and a temp suffix still has to fit). No letter is cut in half.
 std::string capName(const std::string &name, size_t most) {
-  const std::string e = ext(name);
+  const std::string e = ext(kWindows && name.size() >= 2 && letter(name[0]) && name[1] == ':' ? name.substr(2) : name); // Node's: "C:.txt" has none there
   const std::string keep = !e.empty() && e != "." && e.size() <= 20 && name[name.size() - e.size() - 1] != '.' ? e : "";
   std::string stem = name.substr(0, name.size() - keep.size());
   const size_t room = most - keep.size();

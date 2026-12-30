@@ -37,6 +37,7 @@ public:
   int fx2Port() const { return fx2_ ? fx2_->port() : 0; }
   bool fx2Wait(int ms, std::function<void()> done) { return fx2_ && fx2_->whenReady(ms, [done](bool) { done(); }); }
 
+  bool warm() { return fx2_ && (fx2_->warm(), fx2_->client()); } // started for a hello: is it here?
   void connected();
   void closed();
   bool message(const Json &m); // true: it was about files
