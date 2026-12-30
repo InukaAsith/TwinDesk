@@ -61,6 +61,7 @@ Nothing may hold up the pointer, clicks or keys: not files, the clipboard, a sha
 | Finding devices | `native/engine/discovery` | `{linux,windows}/discovery.js`, `shared/{ifaces,ports}.js` | `test/discovery.js` |
 | Multi-device: a link for each computer, who dials whom, its files | `native/engine/links` | `{linux,windows}/mesh/{links,store}.js` | `test/links.js` |
 | The host's side with several devices: a session each, the primary one, moving between networks, pairing, vouching for a device, and their files | `native/engine/{meshserver,meshpairing,meshstore}` | `{linux,windows,mac}/mesh/server.js`, `{linux,windows}/mesh/hostpair.js`, `mac/mesh/{pairing,store}.js` | `test/{meshserver,pairing}.js` |
+| The two-way switches of each pair, with one device and with several, and asking before a shell | `native/engine/pairsync` | `{linux,windows,mac}/pairsync.js`, `shared/{pairsync-mesh,consent}.js` | `test/pairsync.js` |
 | Sessions, the guest's side | `native/engine/link`, `routes.h`, `bleinput.h` | `link.js`, `mesh/link.js` (Linux, Windows), `pairlimit.js`, `tailnet.js`, `bleinput.js` | `test/link.js` |
 | The clipboard with several devices: text and pictures, what's queued, its history | `native/engine/{clip,cliprules}`, without the systems' own clipboards | `{linux,windows}/mesh/clip.js`, `mac/mesh/clipboard.js`, `shared/clip{image,queue,put,recent,sync}.js` | `test/clip.js` |
 | The input lane: offered in hello and welcome, driving, driven, a lane for each device | `native/engine/lane`, over `native/tdfast` | `shared/inputlane.js` | `test/lane.js` (`test/lane.sh` runs it alone) |
@@ -87,8 +88,7 @@ None of this runs in the app people have: the engine there is still JavaScript i
 | `sockets-win` | Loop and web on Windows: `WSAPoll`, Winsock | – | – | |
 | `identity` | Making and keeping the certificate, on each system | `*/identity.js` | – | |
 | `files-https` | Files over HTTPS on the session's port | `shared/fastfile.js` | – | |
-| `oneport` | Everything through one port: the relay, and tdRTC's TURN client | `shared/{oneport,turn}.js` | – | |
-| `pairsync` | Paired devices kept the same everywhere | `*/pairsync.js`, `shared/pairsync-mesh.js` | – | `native` |
+| `oneport` | Everything through one port: the relay, and tdRTC's TURN client | `shared/{oneport,turn}.js` | – | `native` |
 | `ble-linux` | Sessions through Bluetooth: BlueZ over D-Bus | `shared/blepipe.js`, `linux/` helper | – | |
 | `ble-win` | The same on Windows (WinRT) | `shared/blepipe.js`, `windows/` helper | `sockets-win` | |
 | `ble-mac` | The same on the Mac (CoreBluetooth) | `shared/blepipe.js`, `mac/` helper | – | |
@@ -191,6 +191,11 @@ release tags for the old clients: `git fetch --tags`.
   the lane's thread has handed that move over. Seen in the code, not in a test; today's helpers have it too.
 - `*/mesh/kvm.js` never tells the helper's lane that it isn't driven any more (`LaneDriven.home`, which the one-device `kvm.js` calls), so
   a late move may still come after the pointer went home. The C++ `LaneMesh` has `home` for `kvm` to call.
+- `linux/settings.js` `pairSync()`: with one device, the switches fill its limit of 10 and the shared values (Playback, gestures,
+  Bluetooth…) come 11th, so they're lost at every start. Windows allows 20, and also keeps `rezume`, `res`, `syncPads` and `ble`.
+  For whoever does the settings: Windows' way on both.
+- `mac/mesh/main.js`: with several devices, `ble` and `res` from another device go to `setSharingOpts`, not to where they're read
+  (`setKvm`, `setStreamMaxHeight`): the switch doesn't move, and `sharing` gets a value nobody reads. For `swap`: as `mac/main.js` does.
 
 ## Handover
 
@@ -216,9 +221,12 @@ Branch `native-clipboard`, with `native` merged in. The piece isn't finished; no
 **Still on the engine's main thread:** the rules, and a picture's pieces of 256 KB: about 1.2 ms to pack one, 2.2 ms to take one, measured
 without the link's encryption, and two are packed in a row when the link is free. That's why input can't depend on that thread (`kvm`).
 
+**For `native`:** its `clipboard-mac` job fails (`size_t` and `from_chars` in `json.h`); mended on this branch, so merging it is enough.
+
 **What comes next, in this order**
-1. `board_win.cpp`: Windows' clipboard, as `ClipWatch.cs` and Electron do it, behind `Apart`; a CI job on Windows like `clipboard-mac`.
-2. Wayland, as `linux/wlclip.js`: wl-clipboard, Klipper over D-Bus, X11 for pictures on KDE.
-3. The clipboard with a single device: `{linux,windows}/clip.js`, `mac/clipboard.js`.
-4. Files copied and pasted: `*/fclip.js`, `shared/fclip-mesh.js`, `shared/pastefiles.js`; over `files-https`.
+1. Wayland, as `linux/wlclip.js`: wl-clipboard, Klipper over D-Bus, X11 for pictures on KDE.
+2. The clipboard with a single device: `{linux,windows}/clip.js`, `mac/clipboard.js`.
+3. Files copied and pasted: `*/fclip.js`, `shared/fclip-mesh.js`, `shared/pastefiles.js`; over `files-https`.
+4. `board_win.cpp`: Windows' clipboard, as `ClipWatch.cs` and Electron do it, behind `Apart`; a CI job like `clipboard-mac`. It needs
+   `sockets-win` first: the loop has no Windows version.
 5. Joining it to the app comes with `swap`: `Clip` wants its `Hooks`, and `systemBoard()` for the board.

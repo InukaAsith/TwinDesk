@@ -72,6 +72,12 @@ public:
     if (number) numbersFirst(map_);
   }
   List &items() { return list_; }
+  Json &ref(const std::string &k) { // to change what's under it; there from now on
+    if (!has(k)) set(k, Json());
+    for (auto &x : map_) if (x.first == k) return x.second;
+    return map_.back().second; // never
+  }
+  void erase(std::string_view k) { map_.erase(std::remove_if(map_.begin(), map_.end(), [&](const auto &x) { return x.first == k; }), map_.end()); }
   bool is(std::string_view s) const { return kind_ == String && str_ == s; }
   bool is(int n) const { return kind_ == Number && num_ == n; }
   bool yes() const { return kind_ == Bool && num_ != 0; } // === true
