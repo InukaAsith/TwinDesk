@@ -162,8 +162,10 @@ release tags for the old clients: `git fetch --tags`.
   **Not tested:** two real computers, real Wi-Fi, Windows.
 - `kvm`: input on a thread of its own (*The mouse never waits*) isn't there yet. Also still to come are key presets and `kvm.js` itself, for one
   device and for several, on the three systems. Nothing of it moves a real mouse yet.
-  **Tested:** made-up maps, keyboards, portals and times to the C++ and the JavaScript: the same answers, in the same order.
+  **Tested:** made-up maps, edits, messages from other devices, keyboards, portals and times to the C++ and the JavaScript: the same answers, in the same order.
   **Not tested:** a real mouse or keyboard, two real computers. Export and import of portals stay in the window's page.
+  On a Mac the layout and the keys are tested too; `layoutsync` not yet: it uses `cliprules.cpp`, which compiles there once
+  `native-clipboard`'s change to `json.h` is in.
 - `share-one`: how far it is. **Tested** on Linux with X11 (virtual screens, x264): today's `pcscreen.js` and `screen.js` line for line
   with 1500 random scripts; two engines paired over a real session, both ways, the picture's colours read back from the
   viewer's window; another size, stop and start, the capture killed, the connection gone and back, quitting in the middle, an
