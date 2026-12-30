@@ -66,13 +66,13 @@ bool PairFails::locked(const std::string &address) {
 // ---- hostpair.js ----
 
 Pairing::Pairing(PairServer &s, Clock &c, Store st, Host h, Hooks hooks) : server_(s), clock_(c), store_(std::move(st)), host_(std::move(h)), on_(std::move(hooks)), fails_(c) {
-  paired_ = store_.read("paired.json", Json::List{});
-  if (paired_.kind() != Json::Array) paired_ = Json::List{};
+  const Json paired = store_.read("paired.json", Json::List{});
+  for (const Json &x : paired.list()) paired_.push_back(std::make_shared<Json>(x));
   // The paired Android that may come back by itself after a long drop (shared/reclaim.js, #266).
   // Positive consent only: missing/unreadable/corrupt state cannot enable an automatic return.
   if (!store_.plain("phone-return.json")) return;
   const Json saved = store_.read("phone-return.json", {});
-  if (const Json *e = saved["id"].kind() == Json::String ? find(saved["id"].s()) : nullptr) if ((*e)["os"].is("android")) returnPhone_ = saved["id"].s();
+  if (const Entry e = saved["id"].kind() == Json::String ? find(saved["id"].s()) : nullptr) if ((*e)["os"].is("android")) returnPhone_ = saved["id"].s();
 }
 
 Pairing::~Pairing() {
@@ -80,13 +80,17 @@ Pairing::~Pairing() {
   if (pending_) clock_.cancel(pending_->timer);
 }
 
-Json *Pairing::find(const std::string &id) {
-  for (Json &x : paired_.items()) if (x["id"].is(id)) return &x;
+Pairing::Entry Pairing::find(const std::string &id) const {
+  for (const Entry &x : paired_) if ((*x)["id"].is(id)) return x;
   return nullptr;
 }
 void Pairing::drop(const std::string &id) {
-  auto &l = paired_.items();
-  l.erase(std::remove_if(l.begin(), l.end(), [&](const Json &x) { return x["id"].is(id); }), l.end());
+  paired_.erase(std::remove_if(paired_.begin(), paired_.end(), [&](const Entry &x) { return (*x)["id"].is(id); }), paired_.end());
+}
+bool Pairing::save() const {
+  Json l = Json::List{};
+  for (const Entry &x : paired_) l.push(*x);
+  return store_.write("paired.json", l);
 }
 
 bool Pairing::saveReturn(const std::string &id) {
@@ -106,7 +110,8 @@ bool Pairing::clearReturn(const std::string &id) {
 
 Json Pairing::list() const {
   Json l = Json::List{};
-  for (const Json &x : paired_.list()) {
+  for (const Entry &e : paired_) {
+    const Json &x = *e;
     Json o{{"id", x["id"]}, {"name", x["name"]}, {"os", truthy(x["os"]) ? x["os"] : Json("win")}};
     for (const char *k : {"pairedAt", "lastSeen"}) if (x.has(k)) o.set(k, x[k]);
     l.push(o);
@@ -122,7 +127,7 @@ Json Pairing::pendingView() const {
 }
 
 void Pairing::touch(const std::string &id) {
-  Json *e = find(id);
+  const Entry e = find(id);
   if (!e) return;
   e->set("lastSeen", clock_.now());
   save();
@@ -214,7 +219,7 @@ void Pairing::maybeFinish() {
   const std::string token = on_.randomHex(32);
   const int64_t now = clock_.now();
   drop(p.id);
-  paired_.push(Json{{"id", p.id}, {"name", p.name}, {"os", p.os}, {"tokenHash", sha256Hex(token)}, {"pairedAt", now}, {"lastSeen", now}});
+  paired_.push_back(std::make_shared<Json>(Json{{"id", p.id}, {"name", p.name}, {"os", p.os}, {"tokenHash", sha256Hex(token)}, {"pairedAt", now}, {"lastSeen", now}}));
   save();
   fails_.clear(p.ctx->address);
   server_.send(p.ctx, Json{{"t", "pair.ok"}, {"token", token}, {"macId", host_.id}, {"macName", host_.name}, {"os", host_.os}});
@@ -225,7 +230,7 @@ void Pairing::maybeFinish() {
 
 void Pairing::hello(const Ctx &c, const Json &m) {
   if (!m["v"].is(kProtocol)) return server_.fail(c, "version_mismatch", "This " + host_.word + " speaks protocol v1");
-  Json *e = m["id"].kind() == Json::String ? find(m["id"].s()) : nullptr;
+  const Entry e = m["id"].kind() == Json::String ? find(m["id"].s()) : nullptr;
   if (!e || m["token"].kind() != Json::String || (*e)["tokenHash"].kind() != Json::String || !tokenMatches(m["token"].s(), (*e)["tokenHash"].s())) return server_.fail(c, "bad_token", "Not paired with this computer");
   const std::string id = m["id"].s();
   // A phone only says hello when someone asked for it (or to resume): it takes the session.
@@ -233,7 +238,7 @@ void Pairing::hello(const Ctx &c, const Json &m) {
   const bool phone = phoneOs(knownOs(m["os"]) ? m["os"].s() : (*e)["os"].s());
   // Reclaim: the phone's grace window already ended. Authenticate this paired phone only when the
   // session is free. Never yield another session and never end another phone's grace.
-  if (m["rc"].is(1)) return reclaim(c, m, *e, phone);
+  if (m["rc"].is(1)) return reclaim(c, m, e, phone);
   // Take over (the person asked for it there, or here: Connect on it in this computer's list):
   // whoever holds the session is let go. Else a computer waits while another device holds it.
   const bool takeover = m["takeover"].yes() || (!expected_.empty() && expected_ == id && clock_.now() < expectedUntil_);
@@ -249,8 +254,7 @@ void Pairing::hello(const Ctx &c, const Json &m) {
   } else if (server_.phoneHolds()) return server_.fail(c, "busy", "In use by " + phoneName());
   else if (on_.busy()) return server_.fail(c, "busy", "Connected to another device");
   else if (held) return server_.fail(c, "busy", "In use by " + (held->name.empty() ? "another device" : held->name));
-  e = find(id); // the calls above may have changed the list
-  if (e) accept(c, m, *e, nullptr);
+  accept(c, m, e, nullptr);
 }
 
 // What is true right now. Called before the fast-files wait and again at the commit.
@@ -265,20 +269,19 @@ Refusal Pairing::reclaimNow(const std::string &id, bool phone) {
   return {};
 }
 
-void Pairing::reclaim(const Ctx &c, const Json &m, Json &e, bool phone) {
-  const std::string id = e["id"].s();
-  const Refusal d = reclaimNow(id, phone && e["os"].is("android"));
+void Pairing::reclaim(const Ctx &c, const Json &m, const Entry &e, bool phone) {
+  const Refusal d = reclaimNow((*e)["id"].s(), phone && (*e)["os"].is("android"));
   if (!d.ok) return server_.fail(c, d.code, d.message);
   c->automaticReturn = true;
   c->returnBase = server_.current, c->hasReturnBase = true;
-  accept(c, m, e, [this, id, phone, alive = alive_]() -> Refusal {
+  accept(c, m, e, [this, e, phone, alive = alive_]() -> Refusal {
     if (!*alive) return {false, "released", ""};
-    const Json *e = find(id); // forgotten since: no
-    return reclaimNow(id, phone && e && (*e)["os"].is("android"));
+    return reclaimNow((*e)["id"].s(), phone && (*e)["os"].is("android"));
   });
 }
 
-void Pairing::accept(const Ctx &c, const Json &m, Json &e, std::function<Refusal()> gate) {
+void Pairing::accept(const Ctx &c, const Json &m, const Entry &entry, std::function<Refusal()> gate) {
+  Json &e = *entry;
   c->canRevokeReturn = [this, alive = alive_, was = returnGeneration_] { return *alive && was == returnGeneration_; };
   if (!c->hasReturnBase) c->returnBase = server_.current, c->hasReturnBase = true;
   if (m["name"].kind() == Json::String && !m["name"].s().empty() && m["name"].s() != e["name"].s()) e.set("name", first(m["name"].s(), 64));
@@ -300,10 +303,10 @@ void Pairing::accept(const Ctx &c, const Json &m, Json &e, std::function<Refusal
 // Connect on a paired computer in this one's list: its next hello (it was invited) takes over.
 void Pairing::expect(const std::string &id) { expected_ = id, expectedUntil_ = clock_.now() + kExpect; }
 
-std::string Pairing::phoneName() {
+std::string Pairing::phoneName() const {
   const Ctx &c = server_.current;
   if (c && !c->name.empty()) return c->name;
-  const Json *e = find(c ? c->deviceId : server_.graceId);
+  const Entry e = find(c ? c->deviceId : server_.graceId);
   return e && truthy((*e)["name"]) ? string((*e)["name"]) : "phone";
 }
 

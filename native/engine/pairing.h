@@ -109,18 +109,20 @@ private:
     bool confirmed = false, allowed = false, wired = false, qr = false;
     int timer = 0;
   };
-  Json *find(const std::string &id);
+  // A paired device. Someone coming back holds on to the one it said hello as, also once that's replaced.
+  using Entry = std::shared_ptr<Json>;
+  Entry find(const std::string &id) const;
   void drop(const std::string &id);
-  bool save() const { return store_.write("paired.json", paired_); }
+  bool save() const;
   bool saveReturn(const std::string &id);
   void hello(const Ctx &c, const Json &m);
-  void reclaim(const Ctx &c, const Json &m, Json &e, bool phone);
+  void reclaim(const Ctx &c, const Json &m, const Entry &e, bool phone);
   Refusal reclaimNow(const std::string &id, bool phone);
-  void accept(const Ctx &c, const Json &m, Json &e, std::function<Refusal()> gate);
+  void accept(const Ctx &c, const Json &m, const Entry &e, std::function<Refusal()> gate);
   void maybeFinish();
   void abort(const std::string &code, const std::string &message);
   void clear();
-  std::string phoneName();
+  std::string phoneName() const;
 
   PairServer &server_;
   Clock &clock_;
@@ -128,7 +130,7 @@ private:
   const Host host_;
   const Hooks on_;
   PairFails fails_;
-  Json paired_;
+  std::vector<Entry> paired_;
   std::unique_ptr<Pending> pending_;
   std::string returnPhone_;
   bool returnStorageFailed_ = false;
