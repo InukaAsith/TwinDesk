@@ -85,6 +85,7 @@ Nothing may hold up the pointer, clicks or keys: not files, the clipboard, a sha
 | One screen shared, both ways, through TdStream | `native/engine/{pcscreen,screen,screens,child}`, `native/screen/tdscreen.cpp` | `pcscreen.js`, `screen.js` (Linux) | `test/pcscreen.js`; `native/screen/test/run.sh`: two engines, the picture read back |
 | A screen through WebRTC, both ways: older versions, phones, browsers | `native/engine/{sender,role}`, `native/screen/rtc` | `sender.js`, `sender-renderer.js`, `monitor.js` (rtc), `swapRole` | `test/sender.js`; `native/screen/test/today.js`: with today's app in a real Electron |
 | The window on Linux | `native/shell` | Electron | `test/run.sh` |
+| The window on Windows: WebView2, all that Linux's has, global shortcuts, screen capture in a page | `native/shell/windows` | Electron | `test/run-windows.sh`, in CI |
 
 **Written, not joined to the app:** capture, encoding, decoding and viewing in `native/screen/windows` (Linux's and the Mac's run in
 `tdscreen`, a program of its own, gone when nothing is shared or watched). Not tried on
@@ -100,9 +101,7 @@ None of this runs in the app people have: the engine there is still JavaScript i
 
 | Id | Piece | Today's code | Needs | Taken by |
 |---|---|---|---|---|
-| `sockets-win` | Loop and web on Windows: `WSAPoll`, Winsock | – | – | |
-| `files-https` | Files over HTTPS on the session's port | `shared/fastfile.js` | – | |
-| `identity` | Making and keeping the certificate, on each system | `*/identity.js` | – | |
+| `sockets-win` | Loop, web, files and helper programs on Windows. **Written**, builds on a real Windows; done when CI's `engine-windows` passes | – | – | `native` |
 | `files-mesh` | Files over HTTPS with several devices: `Files` for each session, `meshserver` hands over requests as `server` does | `shared/meshfx.js` | – | |
 | `files-receive` | Who takes the files: Send files' receivers, and the half-received ones kept to go on with | `*/filerecv.js`, `mac/drop.js`, `shared/{partials,received,atomicfile}.js` | – | |
 | `rtc-turn` | tdRTC through a relay: a TURN client over TCP. A phone on the cable or Tailscale, and everything through one port, have no other way | Chromium's | `share-rtc` | |
@@ -114,7 +113,7 @@ None of this runs in the app people have: the engine there is still JavaScript i
 | Id | Piece | Today's code | Needs | Taken by |
 |---|---|---|---|---|
 | `share-pick` | Choosing TdStream or WebRTC, and falling back by itself (now: TdStream where both have it) | new | – | |
-| `view-android` | Android's viewer: TdStream in the app (the Rust library through the NDK), the phone's own decoder (MediaCodec) onto a SurfaceView, touch and sound back. WebRTC in the page stays for older computers. The phone's own screen goes out the same way | `android/…/PeerScreen.kt` draws like this already (H.264 over HTTPS), `assets/web/viewer.js` is WebRTC | `share-one` | |
+| `view-android` | Android's viewer: TdStream in the app (the Rust library through the NDK), the phone's own decoder (MediaCodec) onto a SurfaceView, touch and sound back. WebRTC in the page stays for older computers. The phone's own screen goes out the same way | `android/…/PeerScreen.kt` draws like this already (H.264 over HTTPS), `assets/web/viewer.js` is WebRTC | `share-one` | `native` |
 | `sound` | Sound both ways with Opus, in time with the picture | `*/sound.js`, `shared/sound-mesh.js` | – | |
 | `speed` | Measured against others at the same settings: TdStream has to be the fastest. **Not shown yet** | – | – | |
 
@@ -122,7 +121,7 @@ None of this runs in the app people have: the engine there is still JavaScript i
 
 | Id | Piece | Today's code | Needs | Taken by |
 |---|---|---|---|---|
-| `clipboard` | Text, pictures and files | `*/clip.js`, `*/mesh/clip.js`, `shared/clipimage.js` | – | `native-clipboard` |
+| `clipboard` | **Several devices done, on Linux and the Mac.** Open: Windows' own clipboard (`board_win`), the one with a single device, files | `*/clip.js`, `*/fclip.js`, `shared/fclip-mesh.js` | – | |
 | `kvm` | Mouse and keyboard crossing between computers, on a thread of their own: *The mouse never waits*, above. **Begun**: what it stands on is done, the crossing itself (`kvm.js`) isn't | `*/kvm.js`, `*/mesh/kvm.js`, `shared/{preset-input,key-presets,kvm-edges}.js` | – | `native-kvm` |
 
 ### Windows of the app
@@ -130,7 +129,7 @@ None of this runs in the app people have: the engine there is still JavaScript i
 | Id | Piece | Today's code | Needs | Taken by |
 |---|---|---|---|---|
 | `shell-mac` | The window and tray on the Mac: WKWebView | `native/shell/linux` is the pattern | – | |
-| `shell-win` | The same on Windows: WebView2 | the same | – | |
+| `preview-win` | TwinDesk 4's preview: today's app under the native window with Node.js, beside an installed TwinDesk (`node windows/installer/build.js native`). For the first try with a real Android tablet | – | – | `native` |
 | `swap` | The engine is the main program; the window starts when opened and ends when closed | `docs/native-shell.md` | most of the above | |
 
 ### Later
@@ -174,8 +173,6 @@ release tags for the old clients: `git fetch --tags`.
 
 ## Not moved yet inside finished pieces
 
-- `server`: files on its port (`files-https`), the relay (`oneport`). `mesh/session.js`, which hands each device's messages out, comes with `swap`.
-- `clip`: the systems' own clipboards, the one with a single device (`*/clip.js`), and files (`*/fclip.js`, `shared/fclip-mesh.js`).
 - `server`: files with several devices (`files-mesh`). `mesh/session.js`, which hands each device's messages out, comes with `swap`.
 - `link`: a host typed by name, not by number, isn't looked up yet.
 - `lane`: no mouse, keyboard or helper is joined to it: that's `kvm`, which gives `LaneMesh` its answers as `*/mesh/kvm.js` does,
@@ -265,8 +262,6 @@ release tags for the old clients: `git fetch --tags`.
 - **Next:** `share-pick` (falling back to WebRTC by itself), then `sound`; relays with `oneport`. By hand: a phone, a browser, two
   real computers, H.265.
 
-## Handover
-
 Each piece that stops halfway: what's there, what isn't, where to go on. One heading a piece.
 
 ### clipboard
@@ -300,8 +295,6 @@ without the link's encryption, and two are packed in a row when the link is free
    `sockets-win` first: the loop has no Windows version.
 4. Joining it to the app comes with `swap`: `Clip` wants its `Hooks`, and `systemBoard()` for the board.
 
-## Handover
-
 ### kvm
 
 - **Done**, all on `native-kvm`: `layout`, `layoutsync`, `keys`, `moves.h`, `portals`, `input`. The lane (`lane`) is in `native`.
@@ -312,8 +305,6 @@ without the link's encryption, and two are packed in a row when the link is free
 - **Next:** `preset-input` and `key-presets`, then `*/mesh/kvm.js` as a class that lives on `Input`'s thread: its settings, the layout and the
   session's messages come in through `post`, what it sends or saves goes out through `tell`. `test/keys.js` is the pattern: one
   hand-moved clock and the same made-up steps to both.
-
-## Handover
 
 Each piece: what's there, what isn't, where to go on. One heading a piece.
 
