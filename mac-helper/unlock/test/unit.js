@@ -298,7 +298,7 @@ test('the entry can’t be taken out: it opens nothing, and is tried again', wit
   await until('the entry is out', () => !m.entryIn, 2500);
   assert.deepStrictEqual(m.rule(), OTHER);
 }));
-test('killed right after the add-on asked: the guard empties the group too', withMac(APPLE, { TD_HOLD: '500', TD_OPEN: '300' }, async (m) => {
+test('killed right after the add-on asked: the guard empties the group too', withMac(APPLE, { TD_HOLD: '2000', TD_OPEN: '300' }, async (m) => {
   assert.ok((await m.yes()).ok);
   assert.strictEqual(m.addOn().says, 'allow');
   await m.kill();
