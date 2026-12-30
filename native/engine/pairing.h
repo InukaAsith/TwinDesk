@@ -1,6 +1,6 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
 // The host's side of pairing, paired.json (the computers and phones that connect here) and `hello`:
-// linux/hostpair.js and windows/hostpair.js (which differ in a few words), with shared/pairfail.js and
+// linux/hostpair.js and windows/hostpair.js (which differ in a few words), mac/pairing.js, with shared/pairfail.js and
 // shared/reclaim.js. engine/test/pairing.js holds this one against them.
 #pragma once
 #include "json.h"
@@ -66,7 +66,7 @@ class Pairing {
 public:
   struct Host {
     std::string id, name, fp; // fp: the certificate's, plain hex
-    std::string os = "linux", word = "computer"; // "PC" on Windows
+    std::string os = "linux", word = "computer"; // "PC" on Windows, "Mac" on a Mac
   };
   struct Hooks {
     std::function<void()> change, request; // the pending one or the list changed; a new code is ready to show
@@ -107,6 +107,8 @@ private:
   };
   // A paired device. Someone coming back holds on to the one it said hello as, also once that's replaced.
   using Entry = std::shared_ptr<Json>;
+  bool mac() const { return host_.os == "mac"; }
+  std::string itself() const { return mac() ? "Mac" : "This " + host_.word; }
   Entry find(const std::string &id) const;
   void drop(const std::string &id);
   bool save() const;

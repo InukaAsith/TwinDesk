@@ -4,7 +4,7 @@ name: Native
 on:
   workflow_dispatch:
   push:
-    paths: ['native/tdstream/**', 'native/screen/**', 'native/engine/**', 'native/tdfast/**', 'shared/inputlane.js', 'shared/layout*.js', 'shared/keylayout.js', 'shared/preset-input.js', 'shared/key-presets.js', 'shared/modmap.js', '*/mesh/layout-sync.js', 'shared/cursorlock.js', 'shared/jumpkeys.js', 'shared/crossing.js', 'shared/capsync.js', 'shared/kvm-moves.js', 'shared/silence.js', 'shared/cursor-portals.js', 'native/tdrtc/**', '.github/workflows/tdstream.yml']
+    paths: ['native/tdstream/**', 'native/screen/**', 'native/engine/**', 'native/shell/**', 'native/tdfast/**', 'shared/inputlane.js', 'shared/layout*.js', 'shared/keylayout.js', 'shared/preset-input.js', 'shared/key-presets.js', 'shared/modmap.js', '*/mesh/layout-sync.js', 'shared/cursorlock.js', 'shared/jumpkeys.js', 'shared/crossing.js', 'shared/capsync.js', 'shared/kvm-moves.js', 'shared/silence.js', 'shared/cursor-portals.js', 'native/tdrtc/**', 'android/app/**', '.github/workflows/tdstream.yml']
 permissions:
   contents: read
 jobs:
@@ -18,6 +18,88 @@ jobs:
       # The clients of old releases, to connect with.
       - run: for t in v2.0.0 v2.5.3 v3.0.0 v3.4.2 v3.6.5; do git fetch -q --depth 1 origin "refs/tags/$t:refs/tags/$t"; done
       - run: native/engine/test/run.sh
+  # The same pieces on Windows, against today's app there.
+  engine-windows:
+    runs-on: windows-latest
+    timeout-minutes: 25
+    steps:
+      - run: git config --global core.autocrlf false
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - shell: bash
+        run: for t in v2.0.0 v2.5.3 v3.0.0 v3.4.2 v3.6.5; do git fetch -q --depth 1 origin "refs/tags/$t:refs/tags/$t"; done
+      - shell: cmd
+        run: |
+          for /f "usebackq delims=" %%i in (`"%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe" -latest -property installationPath`) do call "%%i\VC\Auxiliary\Build\vcvarsall.bat" x64
+          dir /s /b "%ProgramFiles%\OpenSSL\lib\*.lib"
+          native\engine\test\build-windows.cmd
+      - shell: bash
+        run: |
+          mkdir /tmp/el && cd /tmp/el && npm init -y >/dev/null && npm i --silent electron@44
+          test -e node_modules/electron/path.txt || node node_modules/electron/install.js
+          cd - >/dev/null
+          ELECTRON="$(cygpath -w /tmp/el/node_modules/electron/dist/electron.exe)" native/engine/test/run-windows.sh
+  # The Windows shell: WebView2 windows, tray, notifications, dialogs, against what the app expects of Electron.
+  shell-windows:
+    runs-on: windows-2022 # as the releases: the helpers don't build with a newer Visual Studio
+    timeout-minutes: 25
+    steps:
+      - run: git config --global core.autocrlf false
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - shell: cmd
+        run: |
+          for /f "usebackq delims=" %%i in (`"%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe" -latest -property installationPath`) do call "%%i\VC\Auxiliary\Build\vcvarsall.bat" x64
+          call native\shell\build-windows.cmd || exit /b 1
+          call native\screen\build-windows.cmd || exit /b 1
+          native\engine\test\build-windows.cmd engine
+      - shell: bash
+        run: native/shell/test/run-windows.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: shell-windows, path: native/shell/out/twindesk-shell.exe, if-no-files-found: ignore }
+      - name: Today's app offers its screen through TdStream
+        run: node native/screen/test/tdsend.js native/screen/out/tdscreen.exe
+      - name: The engine by itself starts
+        if: ${{ !cancelled() }}
+        shell: bash
+        run: |
+          (sleep 6; echo q) | native/engine/out/engine.exe screen="$(cygpath -w $PWD/native/screen/out/tdscreen.exe)" helper="$(cygpath -w $PWD/windows-helper/bin/macshare-winhelper.exe)" > started.txt 2>&1 || true
+          cat started.txt; grep -q Ready started.txt
+      # TwinDesk itself in it: the preview, a folder that runs beside an installed TwinDesk.
+      - name: The preview, packed
+        id: packed
+        if: ${{ !cancelled() }}
+        shell: cmd
+        run: |
+          for /f "usebackq delims=" %%i in (`"%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe" -latest -property installationPath`) do call "%%i\VC\Auxiliary\Build\vcvarsall.bat" x64
+          cd windows
+          call npm install --omit=dev --no-audit --no-fund
+          node installer\build.js native
+      - name: The preview runs
+        if: ${{ !cancelled() && steps.packed.outcome == 'success' }}
+        shell: pwsh
+        run: native/shell/test/preview.ps1
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: preview-seen, path: seen, if-no-files-found: ignore }
+      - uses: actions/upload-artifact@v4
+        with: { name: TwinDesk-4-Preview, path: windows/dist/TwinDesk 4 Preview, include-hidden-files: true }
+  # Linux's own clipboard on X11 and Wayland, against Electron's and wlclip.js.
+  clipboard-linux:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          sudo apt-get update -q && sudo apt-get install -y -q xvfb libxcb1-dev libpng-dev sway wl-clipboard >/dev/null
+          mkdir /tmp/el && cd /tmp/el && npm init -y >/dev/null && npm i --silent electron@44
+          test -x node_modules/electron/dist/electron || node node_modules/electron/install.js
+          printf '#!/bin/sh\nexec /tmp/el/node_modules/electron/dist/electron --no-sandbox "$@"\n' > electron && chmod +x electron
+          cd - >/dev/null
+          ELECTRON=/tmp/el/electron native/engine/test/board-linux.sh
   # The Mac's own clipboard, against Electron's and the watcher the app has today.
   clipboard-mac:
     runs-on: macos-latest
@@ -78,6 +160,18 @@ jobs:
           done
           clang++ -std=c++17 -O1 -Wall -Wextra -Werror -Wno-missing-field-initializers -fsanitize=address,undefined -fno-sanitize-recover=all -I"$(brew --prefix openssl@3)/include" -L"$(brew --prefix openssl@3)/lib" layout.cpp layoutsync.cpp cliprules.cpp test/layoutsync.cpp -lcrypto -o out/layoutsync-test
           node test/layoutsync.js out/layoutsync-test
+  # The engine's parts that are for the Mac too.
+  engine-mac:
+    runs-on: macos-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: |
+          o=$(brew --prefix openssl@3)
+          export CXX="clang++ -I$o/include -L$o/lib -Wno-unused-command-line-argument"
+          PATH="$o/bin:$PATH" native/engine/test/files.sh
   # Our own WebRTC: known answers, bad lines, and there and back through a real Chromium.
   tdrtc:
     strategy:
@@ -118,7 +212,7 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
-      - run: native/screen/build-mac.sh
+      - run: brew install --quiet openssl@3 || true; native/screen/build-mac.sh
       - name: This Mac's screen through TdStream
         run: |
           sysctl -n machdep.cpu.brand_string; sw_vers -productVersion
@@ -128,7 +222,6 @@ jobs:
           exit ${bad:-0}
       - name: Shared start to finish between two engines
         run: |
-          brew install --quiet openssl@3 || true
           o=$(brew --prefix openssl@3)
           CXX="clang++ -I$o/include -L$o/lib -Wno-unused-command-line-argument" native/screen/test/run.sh
   linux:
@@ -146,8 +239,56 @@ jobs:
             echo "== $how"; timeout 40 xvfb-run -a -s "-screen 0 1920x1080x24" native/screen/out/tdloop $how || bad=1
           done
           exit ${bad:-0}
-      - name: Shared start to finish between two engines
-        run: native/screen/test/run.sh
+      - name: Shared start to finish between two engines, and with today's app
+        run: |
+          mkdir /tmp/el && (cd /tmp/el && npm init -y >/dev/null && npm i --silent electron@44 && { test -x node_modules/electron/dist/electron || node node_modules/electron/install.js; })
+          ELECTRON=/tmp/el/node_modules/electron/dist/electron native/screen/test/run.sh
+  # The Android app's viewer on an emulated tablet, with the C++ engine sharing its screen.
+  android:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 21 }
+      - run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq libavcodec-dev libavutil-dev libswscale-dev libsdl2-dev libpipewire-0.3-dev libx11-dev libxext-dev libxdamage-dev libxfixes-dev libssl-dev xvfb ffmpeg >/dev/null
+      - name: The page over both pictures
+        run: |
+          mkdir /tmp/pw && cd /tmp/pw && npm init -y >/dev/null && npm i --silent playwright && npx playwright install --with-deps chromium >/dev/null
+          NODE_PATH=/tmp/pw/node_modules node "$GITHUB_WORKSPACE/android/app/src/test/js/under.js"
+      - name: Everything built side by side
+        run: |
+          native/screen/android/build-rust.sh
+          (native/screen/test/run.sh both) & a=$!
+          (cd android && ./gradlew --no-daemon -q assembleFullDebug assembleFullDebugAndroidTest) & b=$!
+          (yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" emulator platform-tools "system-images;android-34;google_apis;x86_64" >/dev/null) & c=$!
+          for id in $a $b $c; do wait $id || exit 1; done
+          ls -la android/app/build/outputs/apk/full/debug/
+          unzip -l android/app/build/outputs/apk/full/debug/app-full-debug.apk | grep '\.so$'
+      - name: The tablet
+        run: |
+          export PATH="$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH"
+          export ANDROID_AVD_HOME="$HOME/.android/avd"; mkdir -p "$ANDROID_AVD_HOME" # avdmanager and the emulator each look somewhere else
+          echo no | "$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager" create avd -n tab -k "system-images;android-34;google_apis;x86_64" -d pixel_tablet
+          # A small disk for it: the usual 7 GB doesn't fit beside the builds, and the emulator then never starts.
+          ini="$ANDROID_AVD_HOME/tab.avd/config.ini"
+          sed -i '/^disk.dataPartition.size/d' "$ini"; echo 'disk.dataPartition.size=3G' >> "$ini"; df -h / | tail -1
+          (emulator -avd tab -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 4096 >/tmp/emulator.log 2>&1 &)
+          timeout 300 adb wait-for-device shell 'while [ -z "$(getprop sys.boot_completed)" ]; do sleep 1; done; settings put global hidden_api_policy 1; settings put secure immersive_mode_confirmations confirmed' || { tail -40 /tmp/emulator.log; adb devices; exit 1; }
+          adb install -g android/app/build/outputs/apk/full/debug/app-full-debug.apk
+          adb install -g android/app/build/outputs/apk/androidTest/full/debug/app-full-debug-androidTest.apk
+          adb shell pm revoke com.twindesk.android android.permission.WRITE_SECURE_SETTINGS || true # else the app turns wireless debugging on, and Android asks over the picture
+          node native/screen/test/android.js
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: android-seen, path: seen, if-no-files-found: ignore }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: TwinDesk-4-Preview-Android, path: android/app/build/outputs/apk/full/debug/app-full-debug.apk, if-no-files-found: ignore }
   windows:
     runs-on: windows-latest
     timeout-minutes: 15

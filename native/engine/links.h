@@ -1,5 +1,6 @@
 // TwinDesk — Copyright (C) 2026 inukaasith, Erdoğan Yeşil. GPL-3.0, see LICENSE.
-// Multi-device: one Link for each computer we dial, kept in pairings.json (linux|windows/mesh/links.js), and the
+// Multi-device: one Link for each computer we dial, kept in pairings.json (linux|windows/mesh/links.js; the Mac's
+// in hosts.json, mac/mesh/links.js), and the
 // multi-device files beside the one-device ones (mesh/store.js). engine/test/links.js holds it against them.
 //
 // Two computers that hold each other dial each other: the smaller id at once, the larger one waits 5 s for the other to
@@ -18,7 +19,8 @@ class Links {
 public:
   struct Options {
     std::string id, name;
-    bool win = false;
+    bool win = false, mac = false;
+    decltype(Link::Options::rank) rank; // Mac
     int inboundWait = 5000;
     std::function<bool(const std::string &id)> guest; // it's paired to dial us too (hostpair.js)
     std::function<bool(const std::string &id)> here; // it's connected to our server now
@@ -47,7 +49,7 @@ public:
   void confirmCode();
   void cancelPair();
   void forget(const std::string &id);
-  // A computer that one we trust introduced: {macId, macName, os, fp, port, addrs, token}. "added", "updated", … or "".
+  // A computer that one we trust introduced: {macId, macName, os, fp, port, addrs (Mac: address), token}. "added", "updated", … or "".
   std::string addGrant(const Json &grant);
   void setBusy(const std::string &id, std::optional<bool> on); // none: as it is by itself, busy when it's the only one
 
@@ -62,12 +64,18 @@ public:
   void setBleInput(decltype(Link::Options::route) fn); // Windows: mouse and keyboard over Bluetooth; nullptr: off
   void bleAgain();
 
+  // The Mac's: every host again at once; to a better network where there is one; what the pages show.
+  void poke();
+  void checkBetterAddresses();
+  Json view() const;
+
 private:
   struct Others { // an introduced computer's addresses, tried in turn until it answers
     std::vector<std::string> addresses;
     int port = 0;
     size_t at = 0;
   };
+  const char *file() const { return o_.mac ? "hosts.json" : "pairings.json"; }
   LinkPtr make(Json entry);
   std::string idOf(const LinkPtr &l) const { return l && l->pairing() ? l->pairing()["macId"].s() : ""; }
   bool blocked(const LinkPtr &l);

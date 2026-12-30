@@ -89,6 +89,7 @@ bool Clip::anyAccepts() const { // with nobody connected too
 // ---- from the links ----
 
 void Clip::message(const std::string &from, const Json &m, const void *ws) {
+  if (busy_) return later_.push_back([this, from, m, ws] { message(from, m, ws); });
   const std::string &t = m["t"].s();
   if (t == "clip") return got(from, m);
   if (t == "clip.request") return sendIfChanged("request");
@@ -114,6 +115,7 @@ void Clip::message(const std::string &from, const Json &m, const void *ws) {
 }
 
 void Clip::welcome(const std::string &id) {
+  if (busy_) return later_.push_back([this, id] { welcome(id); });
   const std::string pair = h_.pair ? h_.pair(id) : id;
   const auto k = away_.known.find(id);
   if (k == away_.known.end() ? !pair.empty() : k->second != pair) away_.queues.erase(id);
@@ -129,6 +131,7 @@ void Clip::welcome(const std::string &id) {
 }
 
 void Clip::closed(const std::string &id) {
+  if (busy_) return later_.push_back([this, id] { closed(id); });
   const auto d = devices_.find(id);
   if (d != devices_.end()) d->second.refuses = d->second.pictures = false, d->second.out->cancel(), d->second.in.drop();
   if (sys_ == Mac) instant();
@@ -136,6 +139,7 @@ void Clip::closed(const std::string &id) {
   changed();
 }
 void Clip::forgotten(const std::string &id) {
+  if (busy_) return later_.push_back([this, id] { forgotten(id); });
   if (sys_ != Mac) return;
   away_.known.erase(id), away_.queues.erase(id);
   ++away_.epoch, ++away_.paste;
@@ -143,6 +147,7 @@ void Clip::forgotten(const std::string &id) {
 }
 
 void Clip::apply() {
+  if (busy_) return later_.push_back([this] { apply(); });
   if (sys_ == Mac) {
     ++away_.epoch, ++away_.paste;
     if (!queues()) away_.queues.clear(), away_.seen.reset();
@@ -171,6 +176,7 @@ void Clip::stopLook() {
   poll_ = 0;
 }
 void Clip::copied(const Copy &c) {
+  if (busy_) return later_.push_back([this, c] { copied(c); });
   copied_ = watched_ = true;
   if (sys_ != Mac) return;
   concealed_ = c.concealed, remote_ = c.remote;
@@ -203,6 +209,7 @@ void Clip::read(std::function<void(std::string)> fn) {
 }
 
 void Clip::sendIfChanged(const std::string &why) {
+  if (busy_) return later_.push_back([this, why] { sendIfChanged(why); });
   if (!anySend()) return;
   if (!anyAccepts()) return skip(sys_ == Mac ? "A connected device doesn’t accept this Mac’s clipboard" : "{name} doesn't accept {me}’s clipboard");
   if (sys_ == Mac) return macSend(why);
@@ -276,6 +283,7 @@ void Clip::remember(Item i, std::optional<double> at) {
 }
 
 void Clip::request() {
+  if (busy_) return later_.push_back([this] { request(); });
   const std::string id = h_.selected ? h_.selected() : "";
   if (!id.empty()) h_.send(id, Json{{"t", "clip.request"}});
 }
@@ -475,9 +483,9 @@ void Clip::dropPictures() {
   kept_.clear();
   for (auto &d : devices_) d.second.out->cancel(), d.second.in.drop();
 }
-Item Clip::item(const Board::Picture &p, bool shot) {
+Item Clip::item(Board::Bytes png, const Board::Picture &p, double w, double h, bool shot) {
   Item i;
-  i.picture = true, i.shot = shot, i.png = std::make_shared<const std::string>(p.png), i.size = p.png.size(), i.w = p.w, i.h = p.h, i.thumb = board_.thumb(p);
+  i.picture = true, i.shot = shot, i.size = png->size(), i.png = std::move(png), i.w = w, i.h = h, i.thumb = p.thumb;
   return i;
 }
 
@@ -514,7 +522,7 @@ void Clip::sendPicture(const Board::Look &p, std::function<void(std::string)> do
     log("picture " + Json::number(p->w) + "x" + Json::number(p->h) + ", " + kb(p->png.size()) + " KB: " + joined(l, ", ") + (no.empty() ? "" : "; not to " + joined(no, ", ")));
     kept_.clear();
     if (std::find(all->went.begin(), all->went.end(), true) == all->went.end()) return done("");
-    Item i = item(*p, false);
+    Item i = item(Board::Bytes(p, &p->png), *p, p->w, p->h, false);
     i.dir = "out";
     remember(std::move(i));
     changed();
@@ -530,11 +538,28 @@ void Clip::offered(const std::string &r) {
   else if (!r.empty()) skip(r);
 }
 
+void Clip::open(Board::Bytes png, std::function<void(const Board::Look &)> fn) {
+  busy_ = true;
+  board_.decode(std::move(png), [this, w = std::weak_ptr<int>(alive_), fn = std::move(fn)](const Board::Look &p) {
+    if (!w.lock()) return;
+    busy_ = false;
+    fn(p);
+    while (!busy_ && !later_.empty()) {
+      const auto next = std::move(later_.front());
+      later_.pop_front();
+      next();
+    }
+  });
+}
 void Clip::gotPicture(const std::string &from, std::optional<clip::Received> r) {
   if (!r) return;
   const std::string what = std::string(r->shot ? "screenshot " : "picture ") + Json::number(r->w) + "x" + Json::number(r->h) + ", " + kb(r->png.size()) + " KB from " + name(from);
   if (!pictures() || !takes(from)) return log(what + ": not taken, " + (pictures() ? "receiving the clipboard is off here" : "Pictures is off here"));
-  const Board::Look p = clip::fits(r->png) ? board_.decode(r->png) : nullptr;
+  const auto bytes = std::make_shared<const clip::Received>(std::move(*r));
+  if (clip::fits(bytes->png)) open(Board::Bytes(bytes, &bytes->png), [this, from, what, bytes](const Board::Look &p) { openedPicture(from, what, bytes, p); });
+  else openedPicture(from, what, bytes, nullptr);
+}
+void Clip::openedPicture(const std::string &from, const std::string &what, const std::shared_ptr<const clip::Received> &r, const Board::Look &p) {
   if (!p) return log(what + ": not a picture this computer can read, or too many pixels");
   Json stamp;
   if (r->stamp) stamp = Json{{"ts", r->stamp->ts}, {"o", r->stamp->o}};
@@ -543,21 +568,21 @@ void Clip::gotPicture(const std::string &from, std::optional<clip::Received> r) 
   kept_.clear();
   pictureReceived_ = p->look; // before the clipboard changes: a look at it must know already
   if (sys_ == Mac) ++receiving_, ++receiveSequence_;
-  board_.putPicture(p, safe([this, p, from, what, shot = r->shot, w = r->w, h = r->h, png = r->png](bool ok) {
+  board_.putPicture(p, safe([this, p, from, what, r](bool ok) {
     if (!ok) {
       log("picture not copied");
       if (sys_ == Mac) macEnd();
       return;
     }
-    board_.picture(safe([this, p, from, what, shot, w, h, png](const Board::Look &now) {
+    board_.picture(safe([this, p, from, what, r](const Board::Look &now) {
       pictureReceived_ = now && !now->look.empty() ? now->look : p->look; // as the clipboard holds it now
       log(what + ": on the clipboard");
       std::string who = nameOf(from);
       if (who.empty()) who = "another device";
-      Item i = item(Board::Picture{png, w ? w : p->w, h ? h : p->h, p->look}, shot);
+      Item i = item(Board::Bytes(r, &r->png), *p, r->w ? r->w : p->w, r->h ? r->h : p->h, r->shot);
       i.dir = "in", i.from = who;
       remember(std::move(i));
-      if (h_.popup) h_.popup(Json{{"key", shot ? "Screenshot from {name} copied: paste it with {keys}" : "Picture from {name} copied: paste it with {keys}"}, {"vars", Json{{"name", who}, {"keys", sys_ == Mac ? "⌘V" : "Ctrl+V"}}}});
+      if (h_.popup) h_.popup(Json{{"key", r->shot ? "Screenshot from {name} copied: paste it with {keys}" : "Picture from {name} copied: paste it with {keys}"}, {"vars", Json{{"name", who}, {"keys", sys_ == Mac ? "⌘V" : "Ctrl+V"}}}});
       changed();
       if (sys_ == Mac) ++readSequence_, macEnd();
     }));
@@ -567,18 +592,21 @@ void Clip::gotPicture(const std::string &from, std::optional<clip::Received> r) 
 // ---- Recent ----
 
 void Clip::copyHistory(size_t n) { // back on the clipboard: it then goes out by the normal rules
+  if (busy_) return later_.push_back([this, n] { copyHistory(n); });
   if (n >= recent_.all().size()) return;
   const Item h = recent_.all()[n];
   const bool out = h.dir == "out";
   if (h.picture) {
-    const Board::Look p = h.png ? board_.decode(*h.png) : nullptr;
-    if (!p) return;
-    if (!out) pictureReceived_ = p->look;
-    return board_.putPicture(p, safe([this, out, p](bool ok) {
-      if (!ok) return log("picture not copied");
-      if (out) return pictureSent_.clear();
-      board_.picture(safe([this, p](const Board::Look &now) { pictureReceived_ = now && !now->look.empty() ? now->look : p->look; }));
-    }));
+    if (!h.png) return;
+    return open(h.png, [this, out](const Board::Look &p) {
+      if (!p) return;
+      if (!out) pictureReceived_ = p->look;
+      board_.putPicture(p, safe([this, out, p](bool ok) {
+        if (!ok) return log("picture not copied");
+        if (out) return pictureSent_.clear();
+        board_.picture(safe([this, p](const Board::Look &now) { pictureReceived_ = now && !now->look.empty() ? now->look : p->look; }));
+      }));
+    });
   }
   if (out) sent_.reset();
   if (sys_ == Linux) return put(h.text, [this, t = h.text](const std::string &landed) { if (landed != t) sent_ = landed; });
@@ -586,10 +614,12 @@ void Clip::copyHistory(size_t n) { // back on the clipboard: it then goes out by
   seen_ = h.text;
 }
 void Clip::clearHistory() {
+  if (busy_) return later_.push_back([this] { clearHistory(); });
   recent_.clear();
   changed();
 }
 void Clip::pinHistory(size_t n, bool on) {
+  if (busy_) return later_.push_back([this, n, on] { pinHistory(n, on); });
   if (recent_.pin(n, on)) changed();
 }
 

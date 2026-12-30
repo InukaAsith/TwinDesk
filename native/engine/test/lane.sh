@@ -8,7 +8,7 @@ rm -f out/lane/*.o
 cargo build --quiet --release --manifest-path ../tdfast/Cargo.toml
 cc="${CXX:-c++} -std=c++17 -O1 -g -Wall -Wextra -Werror -Wno-missing-field-initializers -fsanitize=address,undefined -fno-sanitize-recover=all"
 ids=
-for f in loop web turn quiet server link lane input test/lane test/input; do $cc -c $f.cpp -o "out/lane/$(echo $f | tr / -).o" & ids="$ids $!"; done
+for f in loop web turn quiet server link upgrade lantype discovery lane test/lane input test/input http; do $cc -c $f.cpp -o "out/lane/$(echo $f | tr / -).o" & ids="$ids $!"; done
 for id in $ids; do wait "$id"; done
 # The mouse never waits: whatever the main thread does.
 $cc out/lane/loop.o out/lane/lane.o out/lane/input.o out/lane/test-input.o ../tdfast/target/release/libtdfast.a -o out/input-test -lssl -lcrypto -lpthread -lm

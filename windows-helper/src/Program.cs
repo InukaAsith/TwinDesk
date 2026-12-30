@@ -137,7 +137,17 @@ namespace MacShare
         // Started with ShellExecute: it
         // inherits none of our handles (the app's pipes see us close at once) and, as Node's job allows
         // silent breakaway, it is outside that job and lives on when the job is killed.
+        // On a thread of its own: for a file marked as downloaded (a zip that was unpacked, not installed)
+        // Windows asks first, and ShellExecute waits for the answer. The helper goes on without the guard then.
         static void StartCursorGuard()
+        {
+            Thread t = new Thread(LaunchCursorGuard);
+            t.IsBackground = true;
+            t.SetApartmentState(ApartmentState.STA);
+            t.Start();
+        }
+
+        static void LaunchCursorGuard()
         {
             try
             {

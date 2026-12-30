@@ -66,6 +66,47 @@
   let detailHeight = 0;
   const supportsViewGestures = () => !!detail || (touchpadZoom && touchMode === 'pad');
 
+  // TdStream (TdPicture.kt): the app draws the picture itself, under this page, and all the rest here stays: touch, pen, zoom,
+  // what's said over the picture. While it does, <video> and `pc` only say what the app tells of it.
+  let under = null; // {w, h, stats}
+  if (typeof TD.place === 'function') {
+    const own = (name) => Object.getOwnPropertyDescriptor(HTMLVideoElement.prototype, name) || Object.getOwnPropertyDescriptor(HTMLMediaElement.prototype, name);
+    const say = (name, what) => { const d = own(name); Object.defineProperty(video, name, { get: () => (under ? what() : d.get.call(video)), set: (v) => { if (d.set) d.set.call(video, v); } }); };
+    say('videoWidth', () => under.w);
+    say('videoHeight', () => under.h);
+    say('srcObject', () => under.stream);
+    say('paused', () => !under.w);
+    say('readyState', () => (under.w ? 4 : 0));
+    const next = video.requestVideoFrameCallback;
+    video.requestVideoFrameCallback = (fn) => (under ? setTimeout(() => { if (under && under.w) fn(); }, 0) : next ? next.call(video, fn) : requestAnimationFrame(fn));
+  }
+
+  function onUnder(msg) {
+    if (viewGestures) cancelInput();
+    closePc();
+    const mine = { w: 0, h: 0, stats: new Map(), stream: {} };
+    under = mine;
+    pc = {
+      connectionState: 'connected',
+      getStats: async () => mine.stats,
+      getReceivers: () => [],
+      close() { if (under === mine) { under = null; document.documentElement.classList.remove('under'); } },
+    };
+    session = msg.session;
+    viewGestures = supportsViewGestures();
+    viewerGeneration = msg.viewerGeneration || 0;
+    videoOwner = { pc, stream: mine.stream, generation: viewerGeneration, session };
+    setOverlay(t('Connecting to {name}…', { name }));
+  }
+
+  function underSize(msg) {
+    const first = !under.w;
+    under.w = msg.w;
+    under.h = msg.h;
+    document.documentElement.classList.add('under');
+    video.dispatchEvent(new Event(first ? 'playing' : 'resize'));
+  }
+
   function cancelDetail() {
     clearTimeout(detailTimer);
     detailTimer = null;
@@ -145,6 +186,7 @@
     panX = Math.max(-dx, Math.min(dx, panX));
     panY = Math.max(-dy, Math.min(dy, panY));
     video.style.transform = `translate(${panX}px, ${panY}px) scale(${zoom})`;
+    if (under) TD.place(panX * (window.devicePixelRatio || 1), panY * (window.devicePixelRatio || 1), zoom);
   }
   window.addEventListener('resize', () => { if (viewGestures) cancelViewTouch(); applyViewport(); scheduleDetail(); });
 
@@ -368,6 +410,20 @@
       case 'rtc.offer':
         setOverlay(t('Waiting for {name}…', { name }));
         onOffer(msg); break;
+      case 'tds.offer':
+        onUnder(msg); break;
+      case 'tds.size':
+        if (under && msg.session === session) underSize(msg);
+        break;
+      case 'tds.stats':
+        if (under && msg.session === session) under.stats = new Map([['v', { id: 'v', type: 'inbound-rtp', kind: 'video', timestamp: msg.at, framesDecoded: msg.pictures, framesDropped: msg.refused, bytesReceived: msg.bytes }]]);
+        break;
+      case 'tds.lost':
+        if (!under || msg.session !== session) break;
+        if (viewGestures) cancelInput();
+        closePc();
+        setOverlay(t('Reconnecting…'));
+        break;
       case 'rtc.ice':
         if (!pc || msg.session !== session || !msg.candidate) break;
         if (pending) pending.push(msg.candidate);

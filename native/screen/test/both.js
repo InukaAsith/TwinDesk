@@ -1,7 +1,7 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
 // One screen shared start to finish between two engines (both.cpp) on this computer: paired, asked for by the viewer,
 // captured, sent through TdStream, shown in the viewer's window and read back from its screen. Both ways round.
-// node screen/test/both.js <both-test> <tdscreen> [pixels]   Linux: with pixels each has an X11 screen of its own (Xvfb).
+// node screen/test/both.js <tds|rtc> <both-test> <tdscreen> [pixels]   Linux: with pixels each has an X11 screen of its own (Xvfb).
 'use strict';
 
 const assert = require('assert');
@@ -9,16 +9,19 @@ const cp = require('child_process');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-const [program, tdscreen, pixels] = process.argv.slice(2).map((p) => path.resolve(p));
+const [which, ...files] = process.argv.slice(2);
+const [program, tdscreenAt, pixels] = files.map((p) => path.resolve(p));
+let tdscreen = ''; // under a name of this run's own, to see whether one is left
 const sleep = (ms) => new Promise((ok) => setTimeout(ok, ms));
 const started = [];
 process.on('exit', () => { for (const p of started) p.kill('SIGKILL'); });
 
+const all = [];
 class Computer {
   constructor(role, dir, display) {
     this.name = role; this.display = display; this.said = []; this.at = 0; this.err = '';
     this.p = cp.spawn(program, [role, dir, tdscreen], { env: { ...process.env, ...(display ? { DISPLAY: display } : {}) } });
-    started.push(this.p);
+    started.push(this.p); all.push(this);
     this.p.stderr.on('data', (d) => { this.err += d; });
     this.gone = new Promise((ok) => this.p.on('close', (code, signal) => ok(signal || code)));
     require('readline').createInterface({ input: this.p.stdout }).on('line', (l) => this.said.push(JSON.parse(l)));
@@ -71,16 +74,26 @@ async function pair(host, guest) {
 }
 
 // from shares, to looks.
+// The capture's program is killed, a few times: it goes on by itself, with a picture.
+async function breaks(from, to) {
+  for (let k = 0; k < (process.env.KILLS || 3); k++) {
+    cp.spawnSync('pkill', ['-KILL', '-P', String(from.p.pid), '-f', 'tdscreen share']);
+    await to.view('nothing', (v) => v.watch.state === 'off');
+    await to.view(`it again (${k})`, (v) => v.watch.state === 'on' && v.in && v.in.fps > 0).catch((e) => {
+      throw new Error(`${e.message}\n---- ${from.name}, which shares:\n${from.said.slice(-12).map((x) => JSON.stringify(x)).join('\n')}\n${from.err.slice(-3000)}`);
+    });
+  }
+}
+
 async function share(from, to, title) {
-  from.op('has', { on: true });
   to.op('open'); // nothing shared yet: it asks for it
   await to.sent('screen.ctl', (m) => m.share === true);
   await from.view('live', (v) => v.share.status === 'live');
   const seen = await to.view('a picture', (v) => v.watch.state === 'on' && v.watch.width > 100);
   if (pixels) await until('the right picture', () => right(to.display, title));
-  await to.view('its numbers', (v) => v.in && v.in.fps > 0 && v.in.refused === 0);
+  await to.view('its numbers', (v) => v.in && v.in.fps > 0 && !v.in.refused);
   const out = await from.view('its numbers', (v) => v.out && v.out.encoded > 0);
-  console.log(`${from.name} -> ${to.name}: ${seen.watch.width} × ${seen.watch.height} ${out.out.codec}, encoded in ${out.out.encodeMs.toFixed(1)} ms, round trip ${out.out.rtt.toFixed(2)} ms`);
+  console.log(`${from.name} -> ${to.name}: ${seen.watch.width} × ${seen.watch.height} ${out.out.codec}, encoded in ${out.out.encodeMs.toFixed(1)} ms, round trip ${Number(out.out.rtt ?? out.out.rttMs).toFixed(2)} ms`);
   assert.deepStrictEqual(from.children(), ['share']); assert.deepStrictEqual(to.children(), ['view']);
 
   from.op('config', { maxHeight: 360 }); // a setting: a new stream in the same window
@@ -94,8 +107,8 @@ async function share(from, to, title) {
   from.op('mode', { mode: 'mirror' });
   await to.view('it again', (v) => v.watch.state === 'on');
   // What came from an earlier session, or isn't what it should be, changes nothing.
-  for (const m of [{ t: 'tds.leave', session: 1 }, { t: 'tds.leave' }, { t: 'tds.answer', session: 'x', port: 1 }, { t: 'tds.answer', port: 70000, session: 3 }]) from.op('hear', { m });
-  for (const m of [{ t: 'tds.stop', session: 1 }, { t: 'tds.offer', session: 9, port: 5, key: 'zz' }, { t: 'tds.offer', session: -1, port: 5, key: '0'.repeat(64) }, { t: 'tds.offer' }]) to.op('hear', { m });
+  for (const m of [{ t: 'tds.leave', session: 1 }, { t: 'tds.leave' }, { t: 'rtc2.answer', session: 1, sdp: 'v=0' }, { t: 'rtc2.answer', session: 'x' }, { t: 'rtc2.ice', session: 1, candidate: 'x' }, { t: 'rtc.detail', session: 1, height: 1 }, { t: 'tds.answer', session: 'x', port: 1 }, { t: 'tds.answer', port: 70000, session: 3 }]) from.op('hear', { m });
+  for (const m of [{ t: 'tds.stop', session: 1 }, { t: 'rtc.offer', session: 'x', sdp: 'v=0' }, { t: 'rtc.offer', session: 5 }, { t: 'rtc.ice', session: 1, candidate: { candidate: 'x' } }, { t: 'tds.offer', session: 9, port: 5, key: 'zz' }, { t: 'tds.offer', session: -1, port: 5, key: '0'.repeat(64) }, { t: 'tds.offer' }]) to.op('hear', { m });
   await sleep(300);
   await to.view('still there', (v) => v.watch.state === 'on' && v.in && v.in.fps > 0);
   // Closed by its button: the sharing it asked for ends, and both programs with it. (A Mac: by the engine.)
@@ -108,44 +121,64 @@ async function share(from, to, title) {
 
 (async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'tdboth-'));
+  fs.symlinkSync(tdscreenAt, tdscreen = path.join(dir, 'tdscreen'));
   try {
     const ssl = cp.spawnSync('openssl', ['req', '-x509', '-newkey', 'ec', '-pkeyopt', 'ec_paramgen_curve:prime256v1', '-nodes', '-keyout', `${dir}/key.pem`, '-out', `${dir}/cert.pem`, '-days', '3', '-subj', '/CN=t'], { encoding: 'utf8' });
     assert.strictEqual(ssl.status, 0, ssl.stderr);
     fs.writeFileSync(`${dir}/fp`, new (require('crypto').X509Certificate)(fs.readFileSync(`${dir}/cert.pem`)).fingerprint256.replace(/:/g, '').toLowerCase());
     const a = pixels ? await screenOf('1280x720') : '', b = pixels ? await screenOf('1280x720') : '';
     if (pixels) for (const d of [a, b]) started.push(cp.spawn(pixels, ['paint', '600'], { env: { ...process.env, DISPLAY: d } }));
-    const host = new Computer('host', dir, a), guest = new Computer('guest', '-', b);
-    await pair(host, guest);
-    await share(host, guest, 'Host');
-    await share(guest, host, 'Guest');
+    if (which === 'tds') {
+      const host = new Computer('host', dir, a), guest = new Computer('guest', '-', b);
+      await pair(host, guest);
+      await share(host, guest, 'Host');
+      await share(guest, host, 'Guest');
 
-    // The capture breaks: it goes on by itself.
-    guest.op('open');
-    await guest.view('a picture', (v) => v.watch.state === 'on');
-    cp.spawnSync('pkill', ['-KILL', '-P', String(host.p.pid), '-f', 'tdscreen share']);
-    await guest.view('nothing', (v) => v.watch.state === 'off');
-    await guest.view('it again', (v) => v.watch.state === 'on');
-    // The connection ends, and is there again: so is the picture.
-    guest.op('disconnect');
-    await guest.view('nothing', (v) => v.watch.state === 'off' && v.window);
-    await until('gone', () => host.children().length === 0);
-    guest.op('connect');
-    await guest.view('it again', (v) => v.watch.state === 'on');
-    // Quit in the middle: nothing is left behind.
-    await Promise.all([host.end(), guest.end()]);
+      // The capture breaks: it goes on by itself.
+      guest.op('open');
+      await guest.view('a picture', (v) => v.watch.state === 'on' && v.in && v.in.fps > 0);
+      await breaks(host, guest);
+      // The connection ends, and is there again: so is the picture.
+      guest.op('disconnect');
+      await guest.view('nothing', (v) => v.watch.state === 'off' && v.window);
+      await until('gone', () => host.children().length === 0);
+      guest.op('connect');
+      await guest.view('it again', (v) => v.watch.state === 'on' && v.in && v.in.fps > 0);
+      // A network that lets none of its packets through: WebRTC by itself, until they meet again.
+      host.op('mode', { mode: 'off' });
+      await guest.view('nothing', (v) => v.watch.state === 'off');
+      host.at = host.said.length; // offers of before
+      host.op('mode', { mode: 'mirror' });
+      const { session } = await host.sent('tds.offer');
+      host.op('hear', { m: { t: 'tds.leave', session, why: 'the line didn’t come up' } });
+      await host.sent('rtc2.offer');
+      await guest.view('it through WebRTC', (v) => v.watch.state === 'on' && v.in && v.in.fps > 0);
+      if (pixels) await until('the right picture through WebRTC', () => right(b, 'Host'));
+      guest.op('disconnect');
+      await guest.view('nothing', (v) => v.watch.state === 'off');
+      guest.op('connect');
+      await host.sent('tds.offer');
+      await guest.view('it again', (v) => v.watch.state === 'on');
+      // Quit in the middle: nothing is left behind.
+      await Promise.all([host.end(), guest.end()]);
+    } else {
+      // One without TdStream: nothing of it is offered, it goes through WebRTC.
+      const old = new Computer('guest', '-', b), host2 = new Computer('host', dir, a);
+      old.op('has', { on: false });
+      await pair(host2, old);
+      await share(host2, old, 'Host');
+      await share(old, host2, 'Guest');
+      old.op('open');
+      await old.view('a picture', (v) => v.watch.state === 'on' && v.in && v.in.fps > 0);
+      await breaks(host2, old);
+      for (const c of [host2, old]) assert(!c.said.some((m) => m[0] === 'sent' && /^tds\./.test(m[1].t)));
+      await Promise.all([host2.end(), old.end()]);
+    }
     await sleep(2500);
     const left = cp.spawnSync('pgrep', ['-f', `^${tdscreen}`], { encoding: 'utf8' }).stdout.trim();
     assert.strictEqual(left, '', 'a tdscreen is left');
-
-    // One without TdStream: nothing of it is offered. WebRTC comes with share-rtc.
-    const old = new Computer('guest', '-', b), host2 = new Computer('host', dir, a);
-    old.op('has', { on: false });
-    await pair(host2, old);
-    host2.op('mode', { mode: 'mirror' }); old.op('open');
-    await host2.view('told why', (v) => v.share.mode === 'mirror' && v.share.error === 'The other device has no TdStream');
-    assert(!host2.said.some((m) => m[0] === 'sent' && /^tds\./.test(m[1].t)));
-    await Promise.all([host2.end(), old.end()]);
-    console.log('both ways: well');
+    for (const c of all) for (const l of c.err.split('\n')) if (/^capture: /.test(l)) console.log(`${c.name}: ${l}`);
+    console.log(`${which}: both ways well`);
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
   process.exit(0);
 })().catch((e) => { console.error(e); process.exit(1); });

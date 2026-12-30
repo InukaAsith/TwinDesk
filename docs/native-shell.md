@@ -33,6 +33,17 @@ notifications, dialogs. The engine runs beside it and says what to do over three
     native/shell/out/twindesk-shell --app=linux
     native/shell/test/run.sh          the shell's test; ASAN=1 with the checkers
 
+On Windows (`native/shell/windows`):
+
+    native\shell\build-windows.cmd              needs Visual Studio; gets WebView2's SDK from NuGet
+    native/shell/test/run-windows.sh
+    node windows/installer/build.js native       the preview: a folder with today's app, the shell and Node.js
+
+The preview (`preview.json` beside the app) has a name, settings folder and ports of its own (47810, 47811), and leaves the
+right-click menus and Send to of an installed TwinDesk alone. `native/shell/test/preview.ps1` starts it in CI.
+
 Not here yet on Linux: `desktopCapturer` and WebRTC in the pages (WebKitGTK has none: the native viewers replace it),
 `protocol.handle` (what plugins stream to their pages), global shortcuts, the tray's click, positions on Wayland, KWallet.
-The shells for the Mac (WKWebView) and Windows (WebView2) come next.
+On Windows: `sharedTexture` (the picture goes through the browser's own capture instead), monitors only in
+`desktopCapturer`, `protocol.handle`.
+The Mac's shell (WKWebView) comes next.

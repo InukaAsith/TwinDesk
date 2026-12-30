@@ -152,7 +152,7 @@ private:
 
 class LinuxShare final : public Share {
 public:
-  LinuxShare(tds *s, const ShareOptions &o) : gate_(s), opt_(o), thread_([this] { run(); }) {}
+  LinuxShare(To s, const ShareOptions &o) : gate_(s), opt_(o), size_{o.width, o.height}, thread_([this] { run(); }) {}
   ~LinuxShare() override {
     stop_ = true;
     thread_.join();
@@ -164,6 +164,11 @@ public:
   std::string error() const override {
     std::lock_guard<std::mutex> l(m_);
     return error_;
+  }
+  void size(int w, int h) override {
+    std::lock_guard<std::mutex> l(m_);
+    size_[0] = w, size_[1] = h;
+    resized_ = true;
   }
 
 private:
@@ -198,10 +203,10 @@ private:
     while (!stop_) {
       std::this_thread::sleep_until(turn);
       if (!waiting) {
-        if (!grab->changed(50)) {
-          if (!grab->error().empty()) return fail(grab->error());
-          continue;
-        }
+        const bool changed = grab->changed(50);
+        if (!changed && !grab->error().empty()) return fail(grab->error());
+        if (!changed && !gate_.asks() && !resized_) continue;
+        resized_ = false;
         waiting = true;
         std::lock_guard<std::mutex> l(m_);
         stats_.captured++;
@@ -223,7 +228,11 @@ private:
         waiting = false;
         continue;
       }
-      const int w = (opt_.width ? opt_.width : shot.w) & ~1, h = (opt_.height ? opt_.height : shot.h) & ~1;
+      int w, h;
+      {
+        std::lock_guard<std::mutex> l(m_);
+        w = (size_[0] ? size_[0] : shot.w) & ~1, h = (size_[1] ? size_[1] : shot.h) & ~1;
+      }
       const int64_t bps = int64_t(bytes) * 8 * opt_.fps;
       if ((enc_.width() != w || enc_.height() != h) && !openEncoder(w, h, bps)) return gate_.failed(key), fail("no video encoder");
       const uint64_t began = clockUs();
@@ -248,6 +257,8 @@ private:
 
   Gate gate_;
   const ShareOptions opt_;
+  int size_[2];
+  std::atomic<bool> resized_{false};
   Encoder enc_;
   mutable std::mutex m_;
   ShareStats stats_;
@@ -258,6 +269,16 @@ private:
 
 } // namespace
 
-std::unique_ptr<Share> Share::start(tds *s, const ShareOptions &o) { return std::make_unique<LinuxShare>(s, o); }
+bool Share::h265() {
+  const int was = av_log_get_level();
+  av_log_set_level(AV_LOG_QUIET); // most computers lack one of them
+  Encoder e;
+  const bool yes = e.open("hevc_nvenc", 1280, 720, 60, 8000000) || e.open("hevc_vaapi", 1280, 720, 60, 8000000);
+  e.close();
+  av_log_set_level(was);
+  return yes;
+}
+
+std::unique_ptr<Share> Share::start(To s, const ShareOptions &o) { return std::make_unique<LinuxShare>(s, o); }
 
 } // namespace td

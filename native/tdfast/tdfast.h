@@ -45,6 +45,7 @@ void td_lane_send_event(uint32_t id, const uint8_t *json, size_t len, uint32_t e
 void td_lane_driven(uint32_t id, uint32_t route, double speed);
 void td_lane_hold(uint32_t id, int32_t on);
 int32_t td_lane_fence_apply(uint32_t id, uint32_t route, uint32_t mn, double cx, double cy, double *dx, double *dy);
+void td_lane_settle(uint32_t id); // moves on their way to the callback have got there: after a fence, before its event
 void td_lane_done(uint32_t id, uint32_t es);
 
 #endif

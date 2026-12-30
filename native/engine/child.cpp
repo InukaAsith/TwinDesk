@@ -89,12 +89,15 @@ void Child::writable() {
 }
 
 void Child::readable() {
-  const auto alive = alive_;
   char b[16384];
   const ssize_t n = read(out_, b, sizeof b);
   if (n < 0 && (errno == EAGAIN || errno == EINTR)) return;
   if (n <= 0) return end();
   got_.append(b, size_t(n));
+  took();
+}
+void Child::took() {
+  const auto alive = alive_;
   for (size_t e; (e = got_.find('\n')) != std::string::npos;) {
     Json m;
     const bool ok = e < line_ && Json::parse(std::string_view(got_).substr(0, e), m) && m.kind() == Json::Object;

@@ -1,0 +1,84 @@
+// TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
+// Screens through WebRTC (tdrtc), for older TwinDesks, phones and browsers: linux/sender-renderer.js (RtcSender) and what
+// linux/monitor.js does with rtc.* (RtcViewer). The connection has a thread of its own; everything here may be called
+// from tdscreen's main thread.
+#pragma once
+#include "../engine/json.h"
+#include "../engine/screencodec.h"
+#include "../tdrtc/peer.h"
+#include "screen.h"
+#include <atomic>
+#include <mutex>
+#include <thread>
+
+namespace td {
+
+using Say = std::function<void(const Json &)>; // from any thread
+
+// One connection and its thread.
+class RtcThread {
+public:
+  explicit RtcThread(rtc::Peer::Limits limits) : peer(rtc::Peer::make(loop, limits)) {}
+  ~RtcThread() { end(); }
+  void begin() { thread_ = std::thread([this] { loop.run(); }); }
+  void end();
+
+  Loop loop;
+  std::shared_ptr<rtc::Peer> peer; // once begun: on its thread only
+
+private:
+  std::thread thread_;
+};
+
+// The sharer.
+class RtcSender final : public Way {
+public:
+  RtcSender(const Json &start, Say say); // {t:'start', session, …} as sender.js gives it, and rect: what to capture
+  ~RtcSender() override;
+  void message(const Json &m); // rtc2.answer, rtc2.ice, rtc.detail
+  void tick(); // ten times a second
+  bool over() const { return over_; }
+
+  bool next(size_t &bytes, uint32_t &refs) override;
+  uint32_t push(uint64_t captureUs, bool key, const uint8_t *data, size_t len) override;
+  bool asks() override { return live_ && needKey_; }
+
+private:
+  void report(const std::string &status, const std::string &error = "");
+  void stats();
+
+  const Say say_;
+  const int session_;
+  const double mbps_;
+  const int fps_, width_, height_;
+  const std::string codec_;
+  std::vector<screencodec::Size> sizes_;
+  std::atomic<bool> live_{false}, needKey_{true}, over_{false};
+  bool wasLive_ = false, given_ = false;
+  std::atomic<int> rate_, given_ms_{0}, coming_{0};
+  std::atomic<int64_t> givenAt_{0};
+  std::atomic<uint64_t> encoded_{0};
+  uint32_t id_ = 0;
+  int w_, h_, ticks_ = 0;
+  struct { uint64_t bytes = 0, encoded = 0, at = 0; } last_;
+  RtcThread line_;
+  std::unique_ptr<Share> share_; // last: its threads use all of the above
+};
+
+// The viewer: answers an offer; its pictures go to `view`.
+class RtcViewer {
+public:
+  RtcViewer(View &view, const Json &offer, bool steady, Say say); // {t:'rtc.offer', session, sdp}
+  ~RtcViewer() { line_.end(); }
+  void ice(const Json &m);
+  void stats(int width, int height); // says them, once a second
+
+private:
+  const Say say_;
+  const Json session_;
+  int pictures_ = 0, refused_ = 0; // on its thread, as the rest
+  struct { uint64_t bytes = 0, at = 0; } last_;
+  RtcThread line_;
+};
+
+} // namespace td

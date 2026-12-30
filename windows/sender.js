@@ -11,6 +11,7 @@ const OnePort = require('../shared/oneport.js');
 const ScreenCodec = require('../shared/screencodec.js');
 const Idle = require('../shared/idlewindow.js');
 const NativeScreen = require('./native-screen');
+const TdSend = require('../shared/tdsend.js');
 const { interfaces, isIPv4, sameNet } = require('./discovery');
 
 const T = P.T;
@@ -30,6 +31,7 @@ class Sender extends EventEmitter {
     this.detailOwners = new Map();
     this.nativeFailed = false;
 
+    this.tds = TdSend.there() ? new TdSend(link, { live: (s) => this.live.has(s), state: (s, x) => this.emit('state', s, x), stats: (s, x) => this.emit('stats', s, x) }) : null; // TwinDesk 4's preview
     // `win: 'send'` is the other computer's own window sender talking to our viewer (peerapps.js).
     const ours = (m) => this.live.has(m.session) && m.win !== 'send';
     link.on(T.RTC2_ANSWER, (m) => ours(m) && typeof m.sdp === 'string' && this._toWin(m));
@@ -107,9 +109,11 @@ class Sender extends EventEmitter {
     this.options.set(session, opts);
     const owner = this.link.peerOs === P.OS.ANDROID && opts.offer?.kind === 'screen' && this.link.outbound?.();
     if (owner) this.detailOwners.set(session, owner);
+    const codec = ScreenCodec.mode(this.codec ? this.codec() : undefined);
+    if (this.tds && this.tds.start(session, { ...opts, detailSource: owner ? opts.detailSource : null, codec, relay: !!this._ice() })) return session; // by our own program
     if (opts.offer && opts.offer.kind === 'window') this.windows.add(session);
     // codec: Share screen › Encoder (settings.pcScreen.codec, shared/screencodec.js), for every session.
-    this._toWin({ ...opts, detailSource: owner ? opts.detailSource : null, codec: ScreenCodec.mode(this.codec ? this.codec() : undefined), ice: this._ice(), net: this._net(), t: 'start', session });
+    this._toWin({ ...opts, detailSource: owner ? opts.detailSource : null, codec, ice: this._ice(), net: this._net(), t: 'start', session });
     return session;
   }
 
@@ -136,6 +140,7 @@ class Sender extends EventEmitter {
     if (!this.live.delete(session)) return;
     this.options.delete(session);
     this.detailOwners.delete(session);
+    if (this.tds && this.tds.stop(session, tellMac)) return;
     if (this.paths) this.paths.delete(session);
     const native = this.native.get(session);
     if (native) { this.native.delete(session); native.stop(); }
@@ -151,6 +156,7 @@ class Sender extends EventEmitter {
   }
 
   _toWin(m) {
+    if (this.tds && this.tds.tell(m)) return;
     if (!this.win || this.win.isDestroyed()) {
       if (m.t !== 'start') return; // nothing to stop
       this._create();

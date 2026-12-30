@@ -48,11 +48,11 @@ struct Made final : Helper {
   void again() { ready(); }
 };
 
-int program(const char *path) { // helper.cpp itself
+int program(const char *path, const char *with) { // helper.cpp itself; with: what runs it, where a script can't start by itself
   Loop loop;
   int starts = 0, n = 0;
   Helper::Options o;
-  o.command = [&] { return std::vector<std::string>{path, std::to_string(++starts)}; };
+  o.command = [&] { return with ? std::vector<std::string>{with, path, std::to_string(++starts)} : std::vector<std::string>{path, std::to_string(++starts)}; };
   Helper h(loop, o);
   const auto print = [](const Json &m) { std::cout << m.text() << std::endl; };
   h.onEvent.push_back([&](const std::string &name, const Json &m) { print(Json::List{"event", name, uint64_t(m["big"].s().size())}); });
@@ -72,7 +72,7 @@ int program(const char *path) { // helper.cpp itself
 } // namespace
 
 int main(int argc, char **argv) {
-  if (argc > 2) return program(argv[2]);
+  if (argc > 2) return program(argv[2], argc > 3 ? argv[3] : nullptr);
   Loop loop;
   Time clock;
   Json cfg;

@@ -113,7 +113,7 @@ function links() { // [name, folder]
       fs.mkdirSync(at, { recursive: true });
       const dirs = ['shared', 'linux', 'windows'].filter((d) => cp.spawnSync('git', ['-C', ROOT, 'cat-file', '-e', `${t}:${d}/`]).status === 0 || d !== 'linux');
       const tar = cp.spawnSync('git', ['-C', ROOT, 'archive', t, ...dirs.filter((d) => cp.execFileSync('git', ['-C', ROOT, 'ls-tree', t, d]).length)], { maxBuffer: 1 << 30 });
-      cp.execFileSync('tar', ['x', '-C', at], { input: tar.stdout });
+      cp.execFileSync('tar', ['x'], { cwd: at, input: tar.stdout });
     }
     if (fs.existsSync(path.join(at, sys, 'link.js'))) out.push([`${sys} ${t || 'now'}`, path.join(at, sys)]);
   }
@@ -194,11 +194,24 @@ const TESTS = {
     host.op('status'); say((await host.on('status')).slice(2));
     return [c, d, e];
   },
-  async 'asleep'(host, say) {
+  async 'files on the same port'(host, say) {
+    const c = await pair(host); await hello(host, c);
+    const s = tls.connect({ port: host.port, host: '127.0.0.1', rejectUnauthorized: false });
+    let b = ''; s.on('data', (d) => { b += d; }); s.on('error', () => {});
+    const ask = async (t) => { b = ''; s.write(t); await until('an answer', () => b.includes('\r\n\r\n')); return b.slice(0, 12); };
+    say(await ask('GET /there HTTP/1.1\r\nHost: x\r\n\r\n')); say(await ask('GET /not HTTP/1.1\r\nHost: x\r\n\r\n'));
+    say(await ask('PUT /there HTTP/1.1\r\nHost: x\r\nContent-Length: 5\r\n\r\nhello')); say(await ask('GET /there HTTP/1.1\r\nHost: x\r\n\r\n'));
+    s.destroy(); c.send({ t: 'clip.text', text: 'still here' }); say(await host.on('message'));
+    return [c];
+  },
+  async 'asleep'(host, say, sys) {
     const c = await pair(host); await hello(host, c); host.op('sleep', { on: true }); say(await host.on('slept')); await c.closed;
     const d = new Raw(host); await d.opened; d.send({ t: 'hello', ...CLIENT, token: c.token }); await d.closed;
-    host.op('sleep', { on: false }); const e = await again(host, c.token);
-    return [c, d, e];
+    host.op('sleep', { on: false }); host.op('status'); await host.on('status'); const e = await again(host, c.token);
+    // Asleep while a welcome still waits for the files engine.
+    host.op('fx', { on: true }); const f = new Raw(host); await f.opened; f.send({ t: 'hello', ...CLIENT, token: c.token, fx: 1, fx2: 1 }); await sleep(200); host.op('sleep', { on: true }); say(await host.on('slept')); if (sys === 'mac') await f.closed; await sleep(150);
+    host.op('sleep', { on: false }); host.op('status'); say(await host.on('status'));
+    return [c, d, e, f];
   },
   async 'silence ends it, answers and bytes keep it'(host, say) {
     const c = await pair(host); await hello(host, c); c.ws.terminate(); await host.on('closed'); await host.on('closed').catch(() => {});
@@ -323,4 +336,4 @@ async function all(list, tests = TESTS) {
 }
 module.exports = { plain, Host, Raw, CLIENT, pair, hello, again, until, sleep, all, only, TESTS };
 
-if (require.main === module) all(Object.keys(TESTS).filter((n) => !only || n.includes(only)).flatMap((n) => (n.startsWith('link.js') || n === 'asleep' ? ['linux'] : ['linux', 'win']).map((sys) => [n, sys])));
+if (require.main === module) all(Object.keys(TESTS).filter((n) => !only || n.includes(only)).flatMap((n) => (n.startsWith('link.js') ? ['linux'] : n === 'asleep' ? ['linux', 'mac'] : ['linux', 'win', 'mac']).map((sys) => [n, sys])));

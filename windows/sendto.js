@@ -44,6 +44,7 @@ class SendTo {
   // Keep the shortcuts in step with the paired computers (called with every state push): a name (one-to-one),
   // or [{id, name}] (Multi-device, one each). Written only when they changed.
   sync(peers) {
+    if (process.env.TWINDESK_PREVIEW) return; // beside an installed TwinDesk, whose shortcuts these are (native/shell/node/start.js)
     const list = (Array.isArray(peers) ? peers : peers ? [{ id: '', name: peers }] : [])
       .map((p) => ({ id: String(p.id || '').replace(/[^A-Za-z0-9._-]/g, ''), name: String(p.name || '').replace(/[<>:"/\\|?*\x00-\x1f]/g, '_').replace(/[. ]+$/, '').slice(0, 80) }))
       .filter((p) => p.name);
