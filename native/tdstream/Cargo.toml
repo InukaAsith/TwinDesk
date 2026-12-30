@@ -1,0 +1,21 @@
+[package]
+name = "tdstream"
+version = "0.1.0"
+edition = "2021"
+license = "GPL-3.0-only"
+description = "TdStream: TwinDesk's own protocol for screens (docs/tdstream.md)"
+publish = false
+
+[lib]
+crate-type = ["staticlib", "rlib"]
+
+[dependencies]
+aes-gcm = "0.10"
+hkdf = "0.12"
+sha2 = "0.10"
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
+panic = "abort"
