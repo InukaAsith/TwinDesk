@@ -1,0 +1,321 @@
+/* TwinDesk — Custom Electron titlebar for Linux & Windows (shared/ui-titlebar.css). */
+
+body.has-titlebar {
+  flex-direction: column;
+}
+
+#app-shell {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  overflow: hidden;
+}
+
+#titlebar {
+  height: 38px;
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-left: 12px;
+  background: var(--sidebar);
+  border-bottom: 1px solid var(--line);
+  -webkit-app-region: drag;
+  user-select: none;
+  position: relative;
+  z-index: 20;
+}
+
+.glass #titlebar {
+  background: linear-gradient(180deg, var(--sheen), transparent 60%), var(--frost);
+  border-bottom: 1px solid var(--line);
+}
+
+#titlebar .identity {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0;
+  min-width: 0;
+  flex: 1;
+  -webkit-app-region: drag;
+}
+
+#titlebar .identity * {
+  -webkit-app-region: drag;
+}
+
+#titlebar .app-mark {
+  width: 20px;
+  height: 20px;
+  flex: none;
+}
+
+#titlebar .who {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  flex: 1;
+}
+
+#titlebar .app-name {
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: -0.1px;
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: nowrap;
+  gap: 5px;
+  white-space: nowrap;
+  flex: none;
+}
+
+#titlebar .app-name .mesh-pill,
+#titlebar .app-name .pro-pill,
+#titlebar .app-name .portable-pill {
+  margin-left: 0;
+  vertical-align: middle;
+  font-size: 9.5px;
+  padding: 1px 6px;
+}
+
+#titlebar .peer {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--muted);
+  min-width: 0;
+  max-width: 320px;
+  padding-left: 10px;
+  border-left: 1px solid var(--line);
+}
+
+#titlebar #peer-text {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+}
+
+.titlebar-controls {
+  display: flex;
+  align-items: stretch;
+  height: 100%;
+  flex: none;
+  -webkit-app-region: no-drag;
+}
+
+.titlebar-controls * {
+  -webkit-app-region: no-drag;
+}
+
+.tb-btn {
+  width: 46px;
+  height: 100%;
+  border: 0;
+  margin: 0;
+  padding: 0;
+  background: transparent;
+  color: var(--text);
+  display: grid;
+  place-items: center;
+  cursor: default;
+  outline: none;
+  transition: background 0.12s, color 0.12s;
+}
+
+.tb-btn svg {
+  width: 12px;
+  height: 12px;
+  stroke: currentColor;
+  fill: none;
+  stroke-width: 1.3;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.tb-btn:hover {
+  background: var(--nav-hover);
+}
+
+.tb-btn:active {
+  background: var(--track-off);
+}
+
+.tb-btn:focus-visible {
+  box-shadow: inset 0 0 0 2px var(--accent);
+}
+
+.tb-btn.tb-close:hover {
+  background: #e81123;
+  color: #fff;
+}
+
+.tb-btn.tb-close:active {
+  background: #c50f1f;
+  color: #fff;
+}
+
+/* Reclaim top space in sidebar now that .identity lives in #titlebar; keep 10px inside the scroll area */
+body.has-titlebar #sidebar {
+  padding-top: 0;
+}
+
+body.has-titlebar #side-scroll,
+body.has-titlebar #sidebar:not(:has(#side-scroll)) {
+  padding-top: 10px;
+}
+
+body.has-titlebar #phones {
+  margin-top: 0;
+}
+
+/* About hero badges */
+.about-badges {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 4px 0 2px;
+}
+
+.about-badges:empty {
+  display: none;
+}
+
+.about-badges .mesh-pill,
+.about-badges .pro-pill,
+.about-badges .portable-pill {
+  display: inline-block;
+  margin-left: 0;
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.5px;
+  line-height: 1.3;
+  color: #fff;
+  white-space: nowrap;
+}
+
+.about-badges .mesh-pill {
+  background: linear-gradient(#5e5ce6, #3634a3);
+}
+
+.about-badges .pro-pill {
+  background: linear-gradient(#ff9f0a, #d2691e);
+}
+
+.about-peer {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  margin-top: 4px;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+/* RTL support */
+html[dir="rtl"] #titlebar {
+  padding-left: 0;
+  padding-right: 12px;
+}
+
+html[dir="rtl"] #titlebar .peer {
+  padding-left: 0;
+  padding-right: 10px;
+  border-left: 0;
+  border-right: 1px solid var(--line);
+}
+
+/* Unified overlay-style scrollbars for sidebar & main content (no top/bottom arrows) */
+#sidebar,
+#sidebar:hover,
+#side-scroll,
+#side-scroll:hover,
+#content,
+#content:hover {
+  scrollbar-width: auto !important;
+  scrollbar-color: auto !important;
+}
+
+#sidebar::-webkit-scrollbar,
+#side-scroll::-webkit-scrollbar,
+#content::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+#sidebar::-webkit-scrollbar-button,
+#side-scroll::-webkit-scrollbar-button,
+#content::-webkit-scrollbar-button {
+  display: none;
+  width: 0;
+  height: 0;
+}
+
+#sidebar::-webkit-scrollbar-track,
+#side-scroll::-webkit-scrollbar-track,
+#content::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+#sidebar::-webkit-scrollbar-thumb,
+#side-scroll::-webkit-scrollbar-thumb,
+#content::-webkit-scrollbar-thumb {
+  background: transparent;
+  border-radius: 999px;
+}
+
+#sidebar:hover::-webkit-scrollbar-thumb,
+#side-scroll:hover::-webkit-scrollbar-thumb,
+#content:hover::-webkit-scrollbar-thumb {
+  background: color-mix(in srgb, var(--idle) 55%, transparent);
+}
+
+#sidebar::-webkit-scrollbar-thumb:hover,
+#side-scroll::-webkit-scrollbar-thumb:hover,
+#content::-webkit-scrollbar-thumb:hover {
+  background: var(--muted);
+}
+
+/* Full-width page header across the entire content pane */
+#pages {
+  max-width: none;
+  width: 100%;
+  padding-top: 0;
+}
+
+.page-head {
+  margin-left: -28px;
+  margin-right: -28px;
+  padding-left: 28px;
+  padding-right: 28px;
+}
+
+/* Pin all page headers to the top consistently */
+.page .page-head {
+  position: sticky;
+  top: 0;
+  z-index: 4;
+  background: var(--content);
+}
+
+.glass .page .page-head {
+  background: transparent;
+  -webkit-backdrop-filter: blur(24px);
+  backdrop-filter: blur(24px);
+}
+
+html.solid.glass:not(.skin) .page .page-head {
+  background: var(--sheet);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
