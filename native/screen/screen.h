@@ -21,7 +21,7 @@ struct ShareOptions {
   int fps = 60;
   bool h265 = true; // where it's in hardware; else H.264
   bool cursor = true;
-  // Linux. X11: the part of the screen (0 wide: all of it). Wayland: the portal's stream (fd -1: PipeWire's own).
+  // Windows: the monitor there. X11: the part of the screen (0 wide: all of it). Wayland: the portal's stream (fd -1: PipeWire's own).
   int x = 0, y = 0, w = 0, h = 0;
   int pipewireFd = -1;
   uint32_t pipewireNode = 0;
