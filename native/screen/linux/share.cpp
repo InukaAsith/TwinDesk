@@ -215,9 +215,12 @@ private:
       bool key = false;
       if (!gate_.ask(bytes, key)) {
         // Asked before the picture is taken, so what goes out when there's room is the screen as it is then.
-        std::this_thread::sleep_for(std::chrono::milliseconds(2));
-        std::lock_guard<std::mutex> l(m_);
-        stats_.left++;
+        const auto until = std::chrono::steady_clock::now() + std::chrono::milliseconds(2);
+        if (grab->changed(2)) {
+          std::lock_guard<std::mutex> l(m_);
+          stats_.captured++, stats_.left++; // the one before it never went
+        }
+        std::this_thread::sleep_until(until);
         continue;
       }
       turn = std::max(turn + gap, std::chrono::steady_clock::now() - gap);
