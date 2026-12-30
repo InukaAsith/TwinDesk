@@ -455,7 +455,7 @@ Branch `native-files`, with `native` merged in. Finished as listed under *Done*;
 - `places`: `shared/received.js`, `atomicfile.js` and the names' part of `*/filerecv.js` and `mac/drop.js`. A finished file is moved only if
   nothing is there, in one go. Also kept off, which today's lets through: `com¹`, `con .txt`, `conin$`. `place()` may copy a whole
   file (another disk): on a `Disk` thread.
-- `partials`: `shared/partials.js`. The same `partials.json`, parts and logs, so either app goes on with the other's so either app goes on with the other's half-received files.
+- `partials`: `shared/partials.js`. The same `partials.json`, parts and logs, so either app goes on with the other's half-received files.
 - `receive`: `windows/filerecv.js`, `linux/filerecv.js`, `mac/drop.js` and `shared/recv-batches.js` as one class, `Receive`, one for each
   device; `Receivers` for all of them. Where the three differ it asks `Os`, so each can be tested on any computer. What it needs of the app
   is in its `Hooks` (the message to the device, the folder, the window under the pointer, Explorer or Finder, the clipboard, Flick).
