@@ -267,7 +267,7 @@ None of this runs in the app people have: the engine there is still JavaScript i
 | `phones-hub` | Calls, messages, photos, notifications of phones | `shared/{phonehub*,ancs*,callbridge,callring}.js`, `*/{notifs,callaudio}.js` | `phones-adb` | `native-phones` |
 | `settings` | Settings, languages, and what the pages ask the engine | `*/{settings,ipc}.js`, `mac/store.js` | – | `native` |
 | `deck` | The deck: its keys, what they do, its pages on other devices | `shared/deck*.js` | – | |
-| `updates` | Looking for a new version, getting it, checking it, putting it in | in `shared` and each `main.js` | – | |
+| `updates` | Looking for a new version, getting it, checking it, putting it in | `shared/{updates,selfupdate}.js` | – | `native-updates` |
 
 ### Later
 
