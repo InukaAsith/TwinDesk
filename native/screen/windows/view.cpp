@@ -70,7 +70,12 @@ public:
     Picture p;
     if (!ok_ || !read(data, len, p)) return false;
     std::lock_guard<std::mutex> l(m_);
-    if (p.key && (!t_ || p.codec != codec_ || p.w != w_ || p.h != h_) && !open(p)) return false;
+    // Over WebRTC the size is in the picture itself (rtc.cpp gives 1x1): the decoder says it, and follows a change of it.
+    const bool own = p.w == 1 && p.h == 1;
+    if (p.key && (!t_ || p.codec != codec_ || own != own_ || (!own && (p.w != w_ || p.h != h_)))) {
+      own_ = own;
+      if (!open(p)) return false;
+    }
     if (!t_) return false;
     ComPtr<IMFSample> in;
     ComPtr<IMFMediaBuffer> b;
@@ -173,8 +178,6 @@ private:
 
   bool open(const Picture &p) {
     t_.Reset();
-    // Not for each size: a busy stream may be scaled down and back.
-    if (win_ && (!w_ || !h_ || std::abs(double(w_) / h_ - double(p.w) / p.h) > 0.02 * w_ / h_)) PostMessageW(win_, kShape, WPARAM(p.w), LPARAM(p.h));
     const MFT_REGISTER_TYPE_INFO in{MFMediaType_Video, p.codec == H265 ? MFVideoFormat_HEVC : MFVideoFormat_H264};
     IMFActivate **all = nullptr;
     UINT32 n = 0;
@@ -184,8 +187,16 @@ private:
       all[i]->Release();
     }
     CoTaskMemFree(all);
-    codec_ = p.codec, w_ = p.w, h_ = p.h;
+    codec_ = p.codec;
+    if (!own_) sized(p.w, p.h);
     return !!t_;
+  }
+
+  // Not a new shape for each size: a busy stream may be scaled down and back.
+  void sized(int w, int h) {
+    if (w == w_ && h == h_) return;
+    if (win_ && (!w_ || !h_ || std::abs(double(w_) / h_ - double(w) / h) > 0.02 * w_ / h_)) PostMessageW(win_, kShape, WPARAM(w), LPARAM(h));
+    w_ = w, h_ = h;
   }
 
   bool setUp(const Picture &p) {
@@ -206,7 +217,7 @@ private:
     i->SetGUID(MF_MT_MAJOR_TYPE, MFMediaType_Video);
     i->SetGUID(MF_MT_SUBTYPE, p.codec == H265 ? MFVideoFormat_HEVC : MFVideoFormat_H264);
     i->SetUINT32(MF_MT_INTERLACE_MODE, MFVideoInterlace_Progressive);
-    MFSetAttributeSize(i.Get(), MF_MT_FRAME_SIZE, p.w, p.h);
+    MFSetAttributeSize(i.Get(), MF_MT_FRAME_SIZE, own_ ? 1920 : UINT32(p.w), own_ ? 1080 : UINT32(p.h)); // until it has read the picture's own
     if (FAILED(t_->SetInputType(0, i.Get(), 0)) || !outputType()) return false;
     t_->ProcessMessage(MFT_MESSAGE_NOTIFY_BEGIN_STREAMING, 0);
     t_->ProcessMessage(MFT_MESSAGE_NOTIFY_START_OF_STREAM, 0);
@@ -222,6 +233,9 @@ private:
       MFGetAttributeSize(t.Get(), MF_MT_FRAME_SIZE, &w, &h);
       if (FAILED(t->GetUINT32(MF_MT_DEFAULT_STRIDE, &stride))) stride = w;
       ow_ = w, oh_ = h, stride_ = INT32(stride);
+      MFVideoArea seen{}; // without what's only there to fill the last blocks (1080 lines of 1088)
+      const bool part = SUCCEEDED(t->GetBlob(MF_MT_MINIMUM_DISPLAY_APERTURE, reinterpret_cast<UINT8 *>(&seen), sizeof seen, nullptr)) && seen.Area.cx > 0 && seen.Area.cy > 0;
+      seenW_ = part ? int(seen.Area.cx) : int(w), seenH_ = part ? int(seen.Area.cy) : int(h);
       return SUCCEEDED(t_->SetOutputType(0, t.Get(), 0));
     }
     return false;
@@ -251,6 +265,7 @@ private:
       ComPtr<IMFSample> s;
       if (own) s = own;
       else s.Attach(o.pSample);
+      if (own_ && seenW_ > 0 && seenH_ > 0) sized(seenW_, seenH_);
       ComPtr<IMFMediaBuffer> b;
       if (SUCCEEDED(s->GetBufferByIndex(0, &b)) && canDraw_) draw(b.Get());
       LONGLONG at = 0;
@@ -408,7 +423,8 @@ private:
   ComPtr<IMFTransform> t_;
   ComPtr<IMFDXGIDeviceManager> manager_;
   uint8_t codec_ = 0;
-  int w_ = 0, h_ = 0;
+  int w_ = 0, h_ = 0, seenW_ = 0, seenH_ = 0;
+  bool own_ = false; // the size is the picture's own
   UINT32 ow_ = 0, oh_ = 0;
   LONG stride_ = 0;
   ComPtr<IDXGISwapChain1> chain_;
