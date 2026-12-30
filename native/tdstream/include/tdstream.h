@@ -24,6 +24,8 @@ typedef struct {
 typedef struct {
   double rate, rtt_ms, loss; /* sharer: bits a second, and the line as it is */
   uint64_t heard_ms;         /* since the other side was last heard; UINT64_MAX: never */
+  uint64_t restarts;         /* sharer: times the viewer had to start over */
+  uint64_t paused_ms;        /* sharer: how long the line carried nothing, in all */
 } tds_stats;
 
 /* sharer: 1 for the computer whose screen it is. key: 32 random bytes from the session. port 0: any.

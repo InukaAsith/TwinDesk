@@ -184,8 +184,10 @@ Nothing may hold up the pointer, clicks or keys: not files, the clipboard, a sha
 | The clipboard with several devices: text and pictures, what's queued, its history | `native/engine/{clip,cliprules}`, without the systems' own clipboards | `{linux,windows}/mesh/clip.js`, `mac/mesh/clipboard.js`, `shared/clip{image,queue,put,recent,sync}.js` | `test/clip.js` |
 | The input lane: offered in hello and welcome, driving, driven, a lane for each device | `native/engine/lane`, over `native/tdfast` | `shared/inputlane.js` | `test/lane.js` (`test/lane.sh` runs it alone) |
 | The layout: the grid, the monitor map, where the pointer crosses | `native/engine/layout` | `shared/layout.js`, `shared/layout-world.js` | `test/layout.js` |
+| Key presets and the modifier table, for whichever computer drives this one | `native/engine/presets` | `shared/{preset-input,modmap}.js`, the checks of `shared/key-presets.js` | `test/presets.js` |
 | The one map of the mesh: kept, edited, sent to the others, with every device's monitors | `native/engine/layoutsync` | `{linux,windows,mac}/mesh/layout-sync.js`, `normalizeDisplays` of `shared/screen-mesh.js` | `test/layoutsync.js` |
 | What `kvm` stands on: keys across layouts, the lock and jump keys, Caps Lock, summed moves, portals | `native/engine/keys`, `moves.h`, `portals` | `shared/{keylayout,cursorlock,jumpkeys,crossing,capsync,kvm-moves,silence,cursor-portals}.js` | `test/keys.js` |
+| The crossing between several computers (`kvm`): taking and being taken, portals, the lock, drags, gestures, a phone through another computer | `native/engine/meshkvm`, `moves.h` | `{linux,windows,mac}/mesh/kvm.js`, `shared/{kvm-edges,wheelscale}.js` | `test/kvm.js` |
 | tdRTC: WebRTC of our own | `native/tdrtc` | Chromium's | `test/run.sh`: bad lines, and a real Chromium |
 | TdStream: the protocol | `native/tdstream` (Rust) | new | `cargo test`, `tests/real.sh` |
 | One screen shared, both ways, through TdStream | `native/engine/{pcscreen,screen,screens,child}`, `native/screen/tdscreen.cpp` | `pcscreen.js`, `screen.js` (Linux) | `test/pcscreen.js`; `native/screen/test/run.sh`: two engines, the picture read back |
@@ -242,7 +244,7 @@ None of this runs in the app people have: the engine there is still JavaScript i
 | Id | Piece | Today's code | Needs | Taken by |
 |---|---|---|---|---|
 | `clipboard` | **Several devices done, on Linux and the Mac.** Windows' own clipboard (`board_win`) is written, its test on a real Windows is in `engine-windows`. Open: the one with a single device, files | `*/clip.js`, `*/fclip.js`, `shared/fclip-mesh.js` | – | job 2 |
-| `kvm` | Mouse and keyboard crossing between computers, on a thread of their own: *The mouse never waits*, above. **Begun**: what it stands on is done, the crossing itself (`kvm.js`) isn't | `*/kvm.js`, `*/mesh/kvm.js`, `shared/{preset-input,key-presets,kvm-edges}.js` | – | job 1 |
+| `kvm` | Mouse and keyboard crossing between computers, on a thread of their own: *The mouse never waits*, above. **Begun**: what it stands on and the crossing between several computers are done, joined to nothing yet; the one-device `kvm.js` isn't | `*/kvm.js`, `*/mesh/kvm.js`, `shared/kvm-edges.js` | – | `native-kvm` |
 
 ### Windows of the app
 
@@ -322,12 +324,11 @@ release tags for the old clients: `git fetch --tags`.
   and logs. X11's against Electron's on a virtual screen; the Mac's against Electron's and the helper's watcher on a real pasteboard, in CI.
   A clipboard works on its own thread (`apart.h`): with a picture of 12 MB coming and going the engine's isn't held (`test/board.js` measures it).
   **Not tested:** two real computers, a clipboard manager, Universal Clipboard from a real iPhone, Windows, a real KDE.
-- `kvm`: input's own thread is there (*The mouse never waits*), nothing is joined to it yet. Still to come are key presets and `kvm.js` itself, for one
-  device and for several, on the three systems. Nothing of it moves a real mouse yet.
+- `kvm`: input's own thread is there (*The mouse never waits*), nothing is joined to it yet. The crossing between several computers (`meshkvm`) is there;
+  still to come is `kvm.js` for one device. Nothing of it moves a real mouse yet.
   **Tested:** made-up maps, edits, messages from other devices, keyboards, portals and times to the C++ and the JavaScript: the same answers, in the same order.
   **Not tested:** a real mouse or keyboard, two real computers. Export and import of portals stay in the window's page.
-  On a Mac the layout and the keys are tested too; `layoutsync` not yet: it uses `cliprules.cpp`, which compiles there once
-  `native-clipboard`'s change to `json.h` is in.
+  On a Mac all of these are tested too.
 - `files`: `receiverHook`, `streamPressure` and `streamReady` of `fastfile.js` come with `files-receive`. `Server::Hooks` has a place for the
   files (`request`, `welcome`, `fx2Port`, `fx2Wait`), and `link` for its part of hello; the app that joins them comes with `swap`.
 - `share-one`: how far it is. **Tested** on Linux with X11 (virtual screens, x264): today's `pcscreen.js` and `screen.js` line for line
@@ -362,6 +363,8 @@ release tags for the old clients: `git fetch --tags`.
   sleep of 1 ms is rounded up. A move that's due now goes from the one that comes next: 2.4 ms measured. What's sent is the same.
 - `tdfast`: a move and a click that arrive on the lane and on the session in the same few microseconds: the click may count just before
   the lane's thread has handed that move over. Seen in the code, not in a test; today's helpers have it too.
+- `test/lane.js` on GitHub's Mac, once in about eight runs: a C++ lane never came up in 8 s, and the same seed passed when run again. Not
+  explained yet; on Linux never seen.
 - `*/mesh/kvm.js` never tells the helper's lane that it isn't driven any more (`LaneDriven.home`, which the one-device `kvm.js` calls), so
   a late move may still come after the pointer went home. The C++ `LaneMesh` has `home` for `kvm` to call.
 - `fx2-engine.js`: a host whose guest went after some of a file's ranges, before it asked for the rest, notices nothing for 10 minutes
@@ -468,14 +471,18 @@ without the link's encryption, and two are packed in a row when the link is free
 
 ### kvm
 
-- **Done**, all on `native-kvm`: `layout`, `layoutsync`, `keys`, `moves.h`, `portals`, `input`. The lane (`lane`) is in `native`.
-- **Not done:** `shared/{preset-input,key-presets}.js`; `linux/kvm.js` (one device) and `*/mesh/kvm.js` (several), the crossing itself;
+- **Done**, all on `native-kvm`: `layout`, `layoutsync`, `keys`, `moves.h`, `portals`, `presets`, `input`, and `meshkvm` (`*/mesh/kvm.js` of all
+  three systems as one class, `MeshKvm`, for `Input`'s thread). The lane (`lane`) is in `native`.
+- **Not done:** `*/kvm.js` (one device); `MeshKvm` joined to the lane, the helpers, the settings and the session;
   the system's side on each computer (taking and putting input), which today is in the helpers; movements, clicks and scrolls on lanes
   of their own with the keyboard first: today one socket carries them all, a click with the place the pointer was at.
-- **Tested:** see `kvm` under *Not moved yet inside finished pieces*. **Not tested:** a real mouse, two real computers, Wi-Fi, Windows; `layoutsync` on a Mac.
-- **Next:** `preset-input` and `key-presets`, then `*/mesh/kvm.js` as a class that lives on `Input`'s thread: its settings, the layout and the
-  session's messages come in through `post`, what it sends or saves goes out through `tell`. `test/keys.js` is the pattern: one
-  hand-moved clock and the same made-up steps to both.
+- **Tested:** see `kvm` under *Not moved yet inside finished pieces*. `meshkvm`: `test/kvm.js`, 90 made-up scenes a run
+  (24,000 steps: crossings, portals, phones driven through another computer, drags, keys, gestures, links that go, helpers that stop) for Linux,
+  Windows and Mac in turn: the same messages, helper calls, saves and log lines in the same order as the JavaScript, with 20 seeds; 47 mistakes
+  planted, all but two caught (the lane's `idle` and the shortcut recorder, which nothing in that test can show). **Not tested:** the crossing over
+  the lane itself, a real mouse, two real computers, Wi-Fi, Windows.
+- **Next:** `*/kvm.js` for one device the same way, then `MeshKvm` made on `Input`'s thread: its settings, the layout and the session's
+  messages come in through `post`, what it sends or saves goes out through `tell`. `up` attaches a device's lane, `Hooks` lists all it asks.
 
 Each piece: what's there, what isn't, where to go on. One heading a piece.
 

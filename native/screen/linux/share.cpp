@@ -197,7 +197,7 @@ private:
     auto grab = opt_.pipewireNode ? Grab::pipewire(opt_, why) : Grab::x11(opt_, why);
     if (!grab) return fail(why);
     const auto gap = std::chrono::microseconds(1000000 / opt_.fps);
-    auto turn = std::chrono::steady_clock::now();
+    auto turn = std::chrono::steady_clock::now(), due = turn;
     bool waiting = false; // a change that isn't sent yet
     std::vector<uint8_t> out;
     while (!stop_) {
@@ -208,6 +208,7 @@ private:
         if (!changed && !gate_.asks() && !resized_) continue;
         resized_ = false;
         waiting = true;
+        due = std::chrono::steady_clock::now() + gap;
         std::lock_guard<std::mutex> l(m_);
         stats_.captured++;
       }
@@ -216,7 +217,8 @@ private:
       if (!gate_.ask(bytes, key)) {
         // Asked before the picture is taken, so what goes out when there's room is the screen as it is then.
         const auto until = std::chrono::steady_clock::now() + std::chrono::milliseconds(2);
-        if (grab->changed(2)) {
+        if (grab->changed(2) && until >= due) { // each move of the pointer is a change: one picture a turn counts
+          due = until + gap;
           std::lock_guard<std::mutex> l(m_);
           stats_.captured++, stats_.left++; // the one before it never went
         }
