@@ -68,6 +68,7 @@ Nothing may hold up the pointer, clicks or keys: not files, the clipboard, a sha
 | The clipboard with several devices: text and pictures, what's queued, its history | `native/engine/{clip,cliprules}`, without the systems' own clipboards | `{linux,windows}/mesh/clip.js`, `mac/mesh/clipboard.js`, `shared/clip{image,queue,put,recent,sync}.js` | `test/clip.js` |
 | The input lane: offered in hello and welcome, driving, driven, a lane for each device | `native/engine/lane`, over `native/tdfast` | `shared/inputlane.js` | `test/lane.js` (`test/lane.sh` runs it alone) |
 | The layout: the grid, the monitor map, where the pointer crosses | `native/engine/layout` | `shared/layout.js`, `shared/layout-world.js` | `test/layout.js` |
+| Key presets and the modifier table, for whichever computer drives this one | `native/engine/presets` | `shared/{preset-input,modmap}.js`, the checks of `shared/key-presets.js` | `test/presets.js` |
 | The one map of the mesh: kept, edited, sent to the others, with every device's monitors | `native/engine/layoutsync` | `{linux,windows,mac}/mesh/layout-sync.js`, `normalizeDisplays` of `shared/screen-mesh.js` | `test/layoutsync.js` |
 | What `kvm` stands on: keys across layouts, the lock and jump keys, Caps Lock, summed moves, portals | `native/engine/keys`, `moves.h`, `portals` | `shared/{keylayout,cursorlock,jumpkeys,crossing,capsync,kvm-moves,silence,cursor-portals}.js` | `test/keys.js` |
 | tdRTC: WebRTC of our own | `native/tdrtc` | Chromium's | `test/run.sh`: bad lines, and a real Chromium |
@@ -112,7 +113,7 @@ None of this runs in the app people have: the engine there is still JavaScript i
 | Id | Piece | Today's code | Needs | Taken by |
 |---|---|---|---|---|
 | `clipboard` | Text, pictures and files | `*/clip.js`, `*/mesh/clip.js`, `shared/clipimage.js` | – | `native-clipboard` |
-| `kvm` | Mouse and keyboard crossing between computers, on a thread of their own: *The mouse never waits*, above. **Begun**: what it stands on is done, the crossing itself (`kvm.js`) isn't | `*/kvm.js`, `*/mesh/kvm.js`, `shared/{preset-input,key-presets,kvm-edges}.js` | – | `native-kvm` |
+| `kvm` | Mouse and keyboard crossing between computers, on a thread of their own: *The mouse never waits*, above. **Begun**: what it stands on is done, the crossing itself (`kvm.js`) isn't | `*/kvm.js`, `*/mesh/kvm.js`, `shared/kvm-edges.js` | – | `native-kvm` |
 
 ### Windows of the app
 
@@ -164,7 +165,7 @@ release tags for the old clients: `git fetch --tags`.
   **Tested:** the same made-up packets and messages to it and to `inputlane.js`, lost, twice, reordered or broken: the same clicks, at the
   same places; a lane that goes down and comes back; two devices; the C++ link and server agreeing on one; threads.
   **Not tested:** two real computers, real Wi-Fi, Windows.
-- `kvm`: input's own thread is there (*The mouse never waits*), nothing is joined to it yet. Still to come are key presets and `kvm.js` itself, for one
+- `kvm`: input's own thread is there (*The mouse never waits*), nothing is joined to it yet. Still to come is `kvm.js` itself, for one
   device and for several, on the three systems. Nothing of it moves a real mouse yet.
   **Tested:** made-up maps, edits, messages from other devices, keyboards, portals and times to the C++ and the JavaScript: the same answers, in the same order.
   **Not tested:** a real mouse or keyboard, two real computers. Export and import of portals stay in the window's page.
@@ -192,6 +193,8 @@ release tags for the old clients: `git fetch --tags`.
   sleep of 1 ms is rounded up. A move that's due now goes from the one that comes next: 2.4 ms measured. What's sent is the same.
 - `tdfast`: a move and a click that arrive on the lane and on the session in the same few microseconds: the click may count just before
   the lane's thread has handed that move over. Seen in the code, not in a test; today's helpers have it too.
+- `test/lane.js` on GitHub's Mac, once in about eight runs: a C++ lane never came up in 8 s, and the same seed passed when run again. Not
+  explained yet; on Linux never seen.
 - `*/mesh/kvm.js` never tells the helper's lane that it isn't driven any more (`LaneDriven.home`, which the one-device `kvm.js` calls), so
   a late move may still come after the pointer went home. The C++ `LaneMesh` has `home` for `kvm` to call.
 - `linux/settings.js` `pairSync()`: with one device, the switches fill its limit of 10 and the shared values (Playback, gestures,
@@ -207,11 +210,11 @@ release tags for the old clients: `git fetch --tags`.
 
 ### kvm
 
-- **Done**, all on `native-kvm`: `layout`, `layoutsync`, `keys`, `moves.h`, `portals`, `input`. The lane (`lane`) is in `native`.
-- **Not done:** `shared/{preset-input,key-presets}.js`; `linux/kvm.js` (one device) and `*/mesh/kvm.js` (several), the crossing itself;
+- **Done**, all on `native-kvm`: `layout`, `layoutsync`, `keys`, `moves.h`, `portals`, `presets`, `input`. The lane (`lane`) is in `native`.
+- **Not done:** `linux/kvm.js` (one device) and `*/mesh/kvm.js` (several), the crossing itself;
   the system's side on each computer (taking and putting input), which today is in the helpers; movements, clicks and scrolls on lanes
   of their own with the keyboard first: today one socket carries them all, a click with the place the pointer was at.
 - **Tested:** see `kvm` under *Not moved yet inside finished pieces*. **Not tested:** a real mouse, two real computers, Wi-Fi, Windows; `layoutsync` on a Mac.
-- **Next:** `preset-input` and `key-presets`, then `*/mesh/kvm.js` as a class that lives on `Input`'s thread: its settings, the layout and the
+- **Next:** `*/mesh/kvm.js` as a class that lives on `Input`'s thread: its settings, the layout and the
   session's messages come in through `post`, what it sends or saves goes out through `tell`. `test/keys.js` is the pattern: one
   hand-moved clock and the same made-up steps to both.
