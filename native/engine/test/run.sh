@@ -7,7 +7,7 @@ mkdir -p out
 cc="${CXX:-c++} -std=c++17 -O1 -g -Wall -Wextra -Werror -Wno-missing-field-initializers -fsanitize=address,undefined -fno-sanitize-recover=all"
 # As many at a time as there are processors: all at once takes more memory than there is.
 cargo build --quiet --release --manifest-path ../tdfast/Cargo.toml # the lane's lines, for kvm-test
-printf '%s\n' settings test/settings meshkvm lane test/kvm presets test/presets loop web http turn ble helper child netlink wifi safe identity pcscreen screen test/pcscreen quiet server pairing link upgrade lantype maclink links meshstore meshpairing meshserver pairsync discovery clip cliprules test/clip test/keeper test/finder test/guest test/solo test/host test/pairing test/meshhost test/meshpair test/pairsync test/turn test/radio test/netwifi test/nmwifi test/safe test/json sender test/sender layout layoutsync keys portals test/layout test/layoutsync test/keys |
+printf '%s\n' settings test/settings meshkvm lane test/kvm presets test/presets loop web http turn ble helper child netlink wifi safe identity pcscreen screen test/pcscreen quiet server pairing link upgrade lantype maclink links meshstore meshpairing meshserver pairsync discovery clip clipone cliprules fclip test/clip test/clipone test/fclip test/keeper test/finder test/guest test/solo test/host test/pairing test/meshhost test/meshpair test/pairsync test/turn test/radio test/netwifi test/nmwifi test/safe test/json sender test/sender layout layoutsync keys portals test/layout test/layoutsync test/keys |
   xargs -P "$(getconf _NPROCESSORS_ONLN)" -I{} sh -c '$0 -c {}.cpp -o "out/$(echo {} | tr / -).o"' "$cc"
 $cc out/loop.o out/web.o out/http.o out/turn.o out/quiet.o out/server.o out/pairing.o out/test-host.o -o out/host-test -lssl -lcrypto
 $cc out/loop.o out/pairing.o out/test-pairing.o -o out/pairing-test -lcrypto
@@ -23,6 +23,8 @@ $cc out/safe.o out/identity.o out/test-safe.o -o out/safe-test -lcrypto
 $cc out/test-json.o -o out/json-test
 $cc out/loop.o out/web.o out/quiet.o out/link.o out/upgrade.o out/lantype.o out/discovery.o out/links.o out/meshstore.o out/test-keeper.o -o out/keeper-test -lssl -lcrypto
 $cc out/clip.o out/cliprules.o out/test-clip.o -o out/clip-test -lcrypto
+$cc out/clip.o out/clipone.o out/cliprules.o out/test-clipone.o -o out/clipone-test -lcrypto
+$cc out/fclip.o out/cliprules.o out/test-fclip.o -o out/fclip-test -lcrypto
 $cc out/loop.o out/discovery.o out/lantype.o out/test-finder.o -o out/finder-test
 $cc out/loop.o out/web.o out/quiet.o out/link.o out/upgrade.o out/lantype.o out/discovery.o out/test-guest.o -o out/guest-test -lssl -lcrypto
 $cc out/loop.o out/web.o out/quiet.o out/link.o out/upgrade.o out/lantype.o out/discovery.o out/maclink.o out/test-solo.o -o out/solo-test -lssl -lcrypto
@@ -43,7 +45,7 @@ part() { # runs what it's given at once, waits for all
   for id in $ids; do wait "$id" || bad=1; done
 }
 # First what only thinks; then, not beside it, what looks at how long things take. A second argument runs one of the four.
-case "${2:-1}" in 1) part "node test/json.js out/json-test" "node test/sender.js out/sender-test $n" "node test/safe.js out/safe-test" "node test/pairsync.js out/pairsync-test 900 $n" "node test/clip.js out/clip-test 200 $n" "node test/clip.js out/clip-test 200 $((n + 200))" \
+case "${2:-1}" in 1) part "node test/json.js out/json-test" "node test/sender.js out/sender-test $n" "node test/safe.js out/safe-test" "node test/pairsync.js out/pairsync-test 900 $n" "node test/clip.js out/clip-test 200 $n" "node test/clip.js out/clip-test 200 $((n + 200))" "node test/clipone.js out/clipone-test 250 $n" "node test/fclip.js out/fclip-test 250 $n" \
   "node test/layout.js out/layout-test $n" "node test/keys.js out/keys-test $n" "node test/presets.js out/presets-test $n" "node test/settings.js out/settings-test 600 $n" "node test/kvm.js out/kvm-test $n" "node test/layoutsync.js out/layoutsync-test $n" \
   "node test/pairing.js out/pairing-test 450 $seed" "node test/pairing.js out/pairing-test 450 $((seed + 450))" \
   "node test/pairing.js out/meshpair-test 300 $seed mesh" "node test/pairing.js out/meshpair-test 300 $((seed + 300)) mesh";; esac
