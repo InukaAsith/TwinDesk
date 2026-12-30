@@ -452,6 +452,10 @@ Branch `native-files`, with `native` merged in. Finished as listed under *Done*;
   what the features send with (`link.fx`). `MeshServer::Hooks`: `request`, `secure` → `warm()`, `fx2Port` → `port()`, `fx2Wait` →
   `wait()`, `net`. A guest's hello says `fx: 1`, and `fx2: 1` if `hello()`. `Server` has no `secure` yet: `*/peer.js` starts its
   engine then too.
+- `places`: `shared/received.js`, `atomicfile.js` and the names' part of `*/filerecv.js` and `mac/drop.js`. A finished file is moved only if
+  nothing is there, in one go. Also kept off, which today's lets through: `com¹`, `con .txt`, `conin$`. `place()` may copy a whole
+  file (another disk): on a `Disk` thread.
+- `partials`: `shared/partials.js`. The same `partials.json`, parts and logs, so either app goes on with the other's half-received files.
 
 **Tested**
 - `test/files.sh` (in `run.sh`; on macOS the CI job `engine-mac`): C++ and today's JavaScript in all four pairs of host and guest: sizes,
@@ -460,6 +464,8 @@ Branch `native-files`, with `native` merged in. Finished as listed under *Done*;
 
 - `test/filesmesh.js` (in `files.sh` and on Windows): one computer with three devices, C++ and JavaScript as either: the same file id to
   all at once, one that leaves in the middle, cancelled, one device's token on another's files.
+- `test/keeping.js` (there too): 12,000 names, by Linux', Windows' and the Mac's rules; half-received files in random scripts, each step's
+  folder compared.
 
 **Not tested:** two real computers, real Wi-Fi, a phone, how fast it is next to today's.
 
@@ -470,4 +476,5 @@ receiver, 64 KB at a time). `load` in `test/files.js` fails if it comes back. **
 to the session's port, as that port is `web`'s; once for each connection, not for each file.
 
 **What comes next, in this order**
-1. `files-receive`.
+1. `files-receive`: the receivers themselves (`*/filerecv.js`, `mac/drop.js`, `shared/recv-batches.js`), on `places` and `partials`. Names
+   and half-received files are done.
