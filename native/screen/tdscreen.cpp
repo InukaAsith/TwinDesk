@@ -68,7 +68,7 @@ public:
     if (!live_ && line_.up && st.encoded) live_ = true, say({{"say", "live"}});
     if (live_ && ++ticks_ % 10 == 0)
       say({{"say", "stats"}, {"captured", st.captured}, {"encoded", st.encoded}, {"left", st.left}, {"encodeMs", st.encodeMs}, {"hardware", st.hardware}, {"codec", st.codec == 2 ? "H.265" : "H.264"},
-        {"mbps", line.rate / 1e6}, {"rtt", line.rtt_ms}, {"loss", line.loss}});
+        {"mbps", line.rate / 1e6}, {"rtt", line.rtt_ms}, {"loss", line.loss}, {"restarts", double(line.restarts)}, {"paused", double(line.paused_ms)}});
   }
 
 private:

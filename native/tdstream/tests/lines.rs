@@ -21,3 +21,23 @@ fn every_line_holds() {
         }
     });
 }
+
+// A device on Wi-Fi looks for other networks: for a moment nothing passes, then all of it at once. The picture stands still
+// that long and no longer, and nobody starts over: a graphics card can only do that with a key frame, and that one looks poor.
+// 900 ms is longer than the line queues: there packets are really lost, and are asked for again.
+#[test]
+fn a_pause_is_only_a_pause() {
+    std::thread::scope(|s| {
+        for ms in [40.0, 100.0, 200.0, 400.0, 900.0] {
+            for (seed, card) in (1..5).flat_map(|s| [(s, true), (s, false)]) {
+                s.spawn(move || {
+                    let (net, fps, max) = sim::paused(ms, card);
+                    let r = sim::run(&net, Config { fps, start: 8e6, min: 5e5, max }, 30.0, seed);
+                    assert!(r.gap < ms + if ms > 500.0 { 250.0 } else { 150.0 }, "{ms} ms, seed {seed}, {card}: it stood still for {} ms", r.gap);
+                    assert!(r.keys <= if ms > 500.0 { 7 } else { 1 }, "{ms} ms, seed {seed}: {} key frames", r.keys);
+                    assert!(r.blur < 60.0, "{ms} ms, seed {seed}: slow for {} ms after each", r.blur);
+                });
+            }
+        }
+    });
+}

@@ -81,8 +81,11 @@ pub struct Sender {
     loss_long: f64, // over ten times as many packets: a calm moment doesn't end the repairs
     judged: u64,
     hold: u64,
+    pub restarts: u64, // times the viewer had to start over
+    pub paused: u64,   // µs the line carried nothing, in all
+    asked: u64, // the last picture sent into a silence
     raised: u64,
-    heard: u64,
+    unheard: Option<u64>, // the first packet since the viewer last said something
     pub overhead: f64,
     burst: f64,      // packets lost in a row, on average
     run: (u64, f64), // the last lost packet, and how many in a row
@@ -119,8 +122,11 @@ impl Sender {
             loss_long: 0.0,
             judged: 0,
             hold: 0,
+            restarts: 0,
+            paused: 0,
+            asked: 0,
             raised: 0,
-            heard: 0,
+            unheard: None,
             overhead: 0.0,
             burst: 1.0,
             run: (0, 0.0),
@@ -148,7 +154,15 @@ impl Sender {
             return None;
         }
         // Not a word of these in all that time: they're lost, not on their way.
-        let old = now.saturating_sub(self.rtt + self.rtt / 2 + 60_000);
+        let long = self.rtt + self.rtt / 2 + 60_000;
+        let old = now.saturating_sub(long);
+        // Nor of anything else: the line pauses. More pictures would only queue in it; now and then one, to ask.
+        if self.judged > 0 && self.unheard.is_some_and(|at| at < old) {
+            if now < self.asked + 100_000 {
+                return None;
+            }
+            self.asked = now;
+        }
         for o in self.out.values_mut().take_while(|o| o.at < old).filter(|o| !o.judged) {
             o.judged = true;
             self.flying = self.flying.saturating_sub(o.size);
@@ -243,6 +257,7 @@ impl Sender {
             };
             let (pkt, seq) = self.seal.seal(VIDEO, &[&v.write(now as u32), &k.data[i]]);
             self.flying += size;
+            self.unheard.get_or_insert(now);
             self.out.insert(seq, Out { at: now, size, frame: f, resend, came: false, judged: false });
             // A timer that wakes late may catch up a millisecond, not more.
             self.next_at = self.next_at.max(now.saturating_sub(1_000)) + (size as f64 * 8.0 / pace * 1e6) as u64;
@@ -258,7 +273,9 @@ impl Sender {
         }
         let Some((FEEDBACK, _, body)) = self.open.open(pkt) else { return };
         let Some(f) = Feedback::read(&body) else { return };
-        self.heard = now;
+        if let Some(at) = self.unheard.take().filter(|at| at + self.rtt + self.rtt / 2 + 60_000 < now) {
+            self.paused += now - at;
+        }
         self.arrivals(now, &f);
         if f.refresh {
             // The viewer gave up on a frame: go on from the last one it has, now. Asked again within a round
@@ -266,6 +283,7 @@ impl Sender {
             let same = self.refreshed.is_some_and(|(s, at)| s == f.shown && now < at + self.rtt + self.rtt / 2 + 15_000);
             if !same && f.shown <= self.frame {
                 self.refreshed = Some((f.shown, now));
+                self.restarts += 1;
                 self.queue.clear();
                 self.queued = 0;
                 self.base_ref = f.shown;

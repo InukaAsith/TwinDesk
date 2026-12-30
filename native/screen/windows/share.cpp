@@ -571,15 +571,19 @@ private:
     bool opened = false, waiting = false;
     int broken = 0;
     const auto gap = std::chrono::microseconds(1000000 / opt_.fps);
-    auto turn = std::chrono::steady_clock::now();
+    auto turn = std::chrono::steady_clock::now(), due = turn;
     std::vector<uint8_t> out;
     while (!stop_) {
       std::this_thread::sleep_until(turn);
       // Also while one waits: what goes out when there's room is the screen as it is then.
       if (s.changed(waiting ? 1 : 50)) {
-        std::lock_guard<std::mutex> l(m_);
-        stats_.captured++;
-        stats_.left += waiting; // the one before it never went
+        const auto now = std::chrono::steady_clock::now();
+        if (!waiting || now >= due) { // each move of the pointer is a change: one picture a turn counts, not a thousand
+          std::lock_guard<std::mutex> l(m_);
+          stats_.captured++;
+          stats_.left += waiting; // the one before it never went
+          due = now + gap;
+        }
         waiting = true;
       }
       if (!waiting) continue;
