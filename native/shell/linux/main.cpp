@@ -51,11 +51,12 @@ void Shell::finish(int status) {
 int main(int argc, char **argv) {
   using namespace td;
   const std::string exe = text(g_file_read_link("/proc/self/exe", nullptr)), here = text(g_path_get_dirname(exe.c_str()));
-  std::string app, node;
+  std::string app, node, own;
   std::vector<std::string> rest;
   for (int k = 1; k < argc; k++) {
     const std::string a = argv[k];
     if (a.rfind("--app=", 0) == 0) app = a.substr(6);
+    else if (a.rfind("--engine=", 0) == 0) own = a.substr(9); // TwinDesk without Node.js (native/engine/app.cpp)
     else rest.push_back(a);
   }
   // A package: this program, node and app/ in one folder. A checkout: node/ here, any Node.js.
@@ -81,7 +82,7 @@ int main(int argc, char **argv) {
     Shell shell;
     System system(shell);
     gSystem = &system;
-    std::vector<std::string> run{node, js + "/start.js", app};
+    std::vector<std::string> run = own.empty() ? std::vector<std::string>{node, js + "/start.js", app} : std::vector<std::string>{own, app};
     run.insert(run.end(), rest.begin(), rest.end());
     std::vector<std::string> env{"TWINDESK_SHELL=" + exe};
     if (packaged) env.push_back("TWINDESK_PACKAGED=1");

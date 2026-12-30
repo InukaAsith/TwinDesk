@@ -2,6 +2,7 @@
 // This computer's screen into TdStream, and out of it into a window. One implementation per system
 // (mac/, later windows/ and linux/), each on the system's own capture, encoder and decoder.
 #pragma once
+#include "hands.h"
 #include "gate.h"
 #include "tdstream.h"
 #include <cstdint>
@@ -60,6 +61,9 @@ public:
   virtual void onWindow(std::function<void(const char *)>) {}
   virtual void title(const std::string &) {}
   virtual void front() {}
+  // The mouse and keys over it (hands.h), said on the window's thread, while input(true). F11 fills the monitor and stays here.
+  virtual void onHand(std::function<void(const Hand &)>) {}
+  virtual void input(bool) {}
   // window false: only decodes (tests).
   static std::unique_ptr<View> make(bool window, const std::string &title);
 };

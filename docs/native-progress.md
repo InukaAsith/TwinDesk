@@ -68,7 +68,7 @@ Rows: `files-mesh`, `files-receive`, `clipboard`. Files: `native/engine/{filesme
 2. `files-receive`: `*/filerecv.js`, `mac/drop.js`, `shared/{partials,received,atomicfile}.js`.
 3. Sending: `*/filedrop.js`, `shared/filedrop-mesh.js`.
 4. The clipboard with a single device, then files copied and pasted: `*/fclip.js`, `shared/{fclip-mesh,pastefiles}.js`.
-5. The one stream's encryption off the main thread.
+5. The one stream's encryption off the main thread. **Done**, on `native-files`.
 6. `board_win.cpp` on a real Windows: in CI's `engine-windows`, "a picture that comes in pieces, a password manager's mark, nothing,
    rubbish" fails in `test/board.js`. That one is yours, not main's.
 
@@ -179,14 +179,20 @@ Nothing may hold up the pointer, clicks or keys: not files, the clipboard, a sha
 | The Mac's own: its link with one device, its discovery (several addresses for a device, the best network first), a session moving to a better network by itself, which network an address is on | `native/engine/{maclink,upgrade,lantype}`, and in `server`, `pairing`, `link`, `links`, `discovery` | `mac/{server,pairing,link,discovery}.js`, `mac/mesh/{link,links}.js`, `shared/lantype.js` | `test/{maclink,link,links,server,pairing,discovery}.js` |
 | Sessions, the guest's side | `native/engine/link`, `routes.h`, `bleinput.h` | `link.js`, `mesh/link.js` (Linux, Windows), `pairlimit.js`, `tailnet.js`, `bleinput.js` | `test/link.js` |
 | The clipboard with several devices: text and pictures, what's queued, its history | `native/engine/{clip,cliprules}`, without the systems' own clipboards | `{linux,windows}/mesh/clip.js`, `mac/mesh/clipboard.js`, `shared/clip{image,queue,put,recent,sync}.js` | `test/clip.js` |
+| The clipboard with a single device: the same, and the copies made while it's away | `native/engine/clipone`, over the same rules | `{linux,windows}/clip.js`, `mac/clipboard.js` | `test/clipone.js` |
+| Files copied on one computer and pasted on another, with one device and with several: the shortcuts, offers, asking for them, where they go | `native/engine/fclip`, without the disk and the system's clipboard | `{linux,windows,mac}/fclip.js`, `shared/{fclip-mesh,pastefiles}.js` | `test/fclip.js` |
 | The input lane: offered in hello and welcome, driving, driven, a lane for each device | `native/engine/lane`, over `native/tdfast` | `shared/inputlane.js` | `test/lane.js` (`test/lane.sh` runs it alone) |
 | The layout: the grid, the monitor map, where the pointer crosses | `native/engine/layout` | `shared/layout.js`, `shared/layout-world.js` | `test/layout.js` |
+| Settings: what a file may hold, and a change to it | `native/engine/settings` | `linux/settings.js`, `windows/settings.js`, but folder names aren't put in NFC yet | `test/settings.js` (runs on Linux for both systems' files; not in `run-windows.sh` yet) |
+| The app without Node: window, tray, settings, pairing, screen, mouse | `native/engine/{app,window}`, `page-state.json` | `*/main.js` (`buildState`), `*/ipc.js`, `native/shell/node` | `native/shell/test/{preview-share.js,preview.ps1}` |
 | Key presets and the modifier table, for whichever computer drives this one | `native/engine/presets` | `shared/{preset-input,modmap}.js`, the checks of `shared/key-presets.js` | `test/presets.js` |
 | The one map of the mesh: kept, edited, sent to the others, with every device's monitors | `native/engine/layoutsync` | `{linux,windows,mac}/mesh/layout-sync.js`, `normalizeDisplays` of `shared/screen-mesh.js` | `test/layoutsync.js` |
 | What `kvm` stands on: keys across layouts, the lock and jump keys, Caps Lock, summed moves, portals | `native/engine/keys`, `moves.h`, `portals` | `shared/{keylayout,cursorlock,jumpkeys,crossing,capsync,kvm-moves,silence,cursor-portals}.js` | `test/keys.js` |
 | The crossing between several computers (`kvm`): taking and being taken, portals, the lock, drags, gestures, a phone through another computer | `native/engine/meshkvm`, `moves.h` | `{linux,windows,mac}/mesh/kvm.js`, `shared/{kvm-edges,wheelscale}.js` | `test/kvm.js` |
 | The crossing on input's own thread (`kvm`), with its helper, its lanes and the layout: what the main thread knows goes in, what comes of it is told | `native/engine/kvminput` | the wiring in `linux/mesh/main.js` | `test/kvminput.cpp`, `test/kvmreal.sh` |
 | The crossing with one device (`kvm`): the same, and where the other computer's monitors touch ours | `native/engine/{kvm,kvmmap,kvmparts}` | `{linux,windows,mac}/kvm.js`, `shared/{kvm-map,kvm-geom}.js` | `test/kvm1.js` |
+| Android phones, the first part: finding `adb`, pairing (code and QR), connecting, commands, the phones on the network and by cable; programs run on a thread | `native/engine/{adb,program}` | `{linux,windows,mac}/adb.js`, `shared/{adbtrack,adbmdns,adbqr}.js` | `test/adb.js` |
+| A session with a phone: its screen, sound and control through `adb`, or straight over Wi-Fi (Skip adbd); keys, touches, scrolls, its clipboard, app windows, cameras. And the mouse and keyboard through TwinDesk on the phone, and which of the two ways | `native/engine/{scrcpy,phoneinput}` | `{linux,windows,mac}/{scrcpy,android-keys}.js`, `shared/{phoneinput,phonemodes}.js` | `test/scrcpy.js` |
 | tdRTC: WebRTC of our own | `native/tdrtc` | Chromium's | `test/run.sh`: bad lines, and a real Chromium |
 | TdStream: the protocol | `native/tdstream` (Rust) | new | `cargo test`, `tests/real.sh` |
 | One screen shared, both ways, through TdStream | `native/engine/{pcscreen,screen,screens,child}`, `native/screen/tdscreen.cpp` | `pcscreen.js`, `screen.js` (Linux) | `test/pcscreen.js`; `native/screen/test/run.sh`: two engines, the picture read back |
@@ -195,7 +201,7 @@ Nothing may hold up the pointer, clicks or keys: not files, the clipboard, a sha
 | The window on Windows: WebView2, all that Linux's has, global shortcuts, screen capture in a page | `native/shell/windows` | Electron | `test/run-windows.sh`, in CI |
 
 | What a viewer does on the screen, for the helper: pointer, stylus, fingers, wheel, keys | `native/engine/remoteinput` | `windows/remote-input.js` | `test/remoteinput.js` |
-| The Android viewer: TdStream onto a SurfaceView; WebRTC in the page for older computers and when TdStream finds no way. No sound over TdStream yet | `android/`, `native/tdstream` through the NDK | the page | CI's `android` (an emulator); no real device yet |
+| The Android viewer: TdStream onto a SurfaceView; WebRTC in the page for older computers and when TdStream finds no way | `android/`, `native/tdstream` through the NDK | the page | CI's `android` (an emulator); no real device yet |
 
 **In the preview on Windows,** this computer's screen goes out by `tdscreen` for every device: TdStream, or WebRTC (`tdrtc`, now on Windows
 too) where there's none. The page's own capture is left for what needs a relay (cable, Tailscale, one port). No sound with it yet.
@@ -223,9 +229,9 @@ None of this runs in the app people have: the engine there is still JavaScript i
 | Id | Piece | Today's code | Needs | Taken by |
 |---|---|---|---|---|
 | `sockets-win` | Loop, web, files and helper programs on Windows. **Written**, builds and mostly passes on a real Windows; what fails there is under *Now* | – | – | `native` |
-| `files-mesh` | Files over HTTPS with several devices: `Files` for each session, `meshserver` hands over requests as `server` does | `shared/meshfx.js` | – | job 2 |
-| `files-receive` | Who takes the files: Send files' receivers, and the half-received ones kept to go on with | `*/filerecv.js`, `mac/drop.js`, `shared/{partials,received,atomicfile}.js` | – | job 2 |
-| `rtc-turn` | tdRTC through a relay: a TURN client over TCP. A phone on the cable or Tailscale, and everything through one port, have no other way | Chromium's | – | job 3 |
+| `files-mesh` | Files over HTTPS with several devices: `Files` for each session, `meshserver` hands over requests as `server` does | `shared/meshfx.js` | – | `native-files` |
+| `files-receive` | Who takes the files: Send files' receivers, and the half-received ones kept to go on with | `*/filerecv.js`, `mac/drop.js`, `shared/{partials,received,atomicfile}.js` | – | `native-files` |
+| `rtc-turn` | tdRTC through a relay: a TURN client over TCP. A phone on the cable or Tailscale, and everything through one port, have no other way | Chromium's | – | `native-sound` |
 | `ble-real` | Bluetooth between real devices through the C++ engine: a computer and a phone, two computers, on each system. Needs somebody with the devices | – | `swap` | |
 | `keyring` | The Linux keyring for `Safe::System::passwords` without the window (the lookup is in `native/shell/linux/system.cpp`, `secrets`). On the Mac the Keychain may ask once, as the program isn't the one that saved it | – | – | |
 
@@ -235,14 +241,14 @@ None of this runs in the app people have: the engine there is still JavaScript i
 |---|---|---|---|---|
 | `share-pick` | Choosing TdStream or WebRTC, and falling back by itself (now: TdStream where both have it) | new | – | |
 | `view-android` | **Written.** Left: a real device, sound, a zoomed-in part in full detail, touches on TdStream's own lane, the phone's own screen going out the same way | – | `sound` | `native` |
-| `sound` | Sound both ways with Opus, in time with the picture | `*/sound.js`, `shared/sound-mesh.js` | – | job 3 |
+| `sound` | Sound both ways with Opus, in time with the picture | `*/sound.js`, `shared/sound-mesh.js` | – | `native-sound` |
 | `speed` | Measured against others at the same settings: TdStream has to be the fastest. **Not shown yet** | – | – | |
 
 ### Input and clipboard
 
 | Id | Piece | Today's code | Needs | Taken by |
 |---|---|---|---|---|
-| `clipboard` | **Several devices done, on Linux and the Mac.** Windows' own clipboard (`board_win`) is written, its test on a real Windows is in `engine-windows`. Open: the one with a single device, files | `*/clip.js`, `*/fclip.js`, `shared/fclip-mesh.js` | – | job 2 |
+| `clipboard` | **Several devices done, on Linux and the Mac.** Windows' own clipboard (`board_win`) is written, its test on a real Windows is in `engine-windows`. The one with a single device and the rules for copied files are done too. Open: those files on the disk and on the system's clipboard | `*/clip.js`, `*/fclip.js`, `shared/fclip-mesh.js` | – | job 2; the copied files: `native-clipboard` |
 | `kvm` | Mouse and keyboard crossing between computers, on a thread of their own: *The mouse never waits*, above. **Begun**: what it stands on and the crossing are done, with several computers and with one, for all three systems, on that thread with the helper and the lane; `swap` joins it to the sessions | `*/kvm.js`, `*/mesh/kvm.js`, `shared/kvm-edges.js` | – | `native-kvm` |
 
 ### Windows of the app
@@ -257,8 +263,8 @@ None of this runs in the app people have: the engine there is still JavaScript i
 
 | Id | Piece | Today's code | Needs | Taken by |
 |---|---|---|---|---|
-| `phones-adb` | Android phones through adb: finding and pairing, scrcpy, control, the phone's screen and apps in windows | `*/{adb,scrcpy,phone-bridge,phoneview,android-keys}.js`, `shared/{adb*,phoneinput,phonemodes}.js` | – | job 4 |
-| `phones-hub` | Calls, messages, photos, notifications of phones | `shared/{phonehub*,ancs*,callbridge,callring}.js`, `*/{notifs,callaudio}.js` | `phones-adb` | job 4 |
+| `phones-adb` | Android phones through adb: finding and pairing, scrcpy, control, the phone's screen and apps in windows | `*/{adb,scrcpy,phone-bridge,phoneview,android-keys}.js`, `shared/{adb*,phoneinput,phonemodes}.js` | – | `native-phones` |
+| `phones-hub` | Calls, messages, photos, notifications of phones | `shared/{phonehub*,ancs*,callbridge,callring}.js`, `*/{notifs,callaudio}.js` | `phones-adb` | `native-phones` |
 | `settings` | Settings, languages, and what the pages ask the engine | `*/{settings,ipc}.js`, `mac/store.js` | – | `native` |
 | `deck` | The deck: its keys, what they do, its pages on other devices | `shared/deck*.js` | – | |
 | `updates` | Looking for a new version, getting it, checking it, putting it in | in `shared` and each `main.js` | – | |
@@ -300,14 +306,26 @@ release tags for the old clients: `git fetch --tags`.
 - The list of devices is sorted by a small table of ours (Latin letters with their accents, signs, digits), not by ICU.
 - A name cut at its limit isn't cut through the middle of an emoji.
 - Clipboard on Wayland: where wl-clipboard can't be used, and on GNOME, it's X11's (Xwayland), not Electron's. Not tried on a real GNOME.
+- `adb`: a length from its server that's half rubbish (`00zz`) ends the feed; today's reads 0. No port over 65535 is taken from it. At most 256
+  announced services are remembered. On Windows it's looked for on a thread; commands asked for meanwhile wait.
+- `scrcpy`: a connection that breaks while the session is still starting ends it; today's never notices when it goes through the relay.
+  A frame or clipboard over 64 MB, or a sealed one over 4 MB, ends the session. The Mac's error for a session that ended while it connected says why, as
+  on Linux and Windows, not only "closed". An option that isn't one plain word isn't put into the phone's command line.
 - Files: the ranges' engine is a thread, not a process of its own, so there's no crash to come back from. One whose size changed
   since it was offered ends at once ("the file changed", "the file shrank"): today's sends too much, or stands still for half a minute.
   No byte for 30 s ends a connection while it's being made too. A range with too few bytes is hung up on, not left waiting.
   A 200 that comes before everything was sent isn't taken for "done". A request without an HTTP version is refused.
+- Copied files, on Linux with several devices: an offer without a list of names is left alone. Today's, broken off halfway, sends the next paste to
+  that device instead of the one the files are on. A paste that's no longer wanted doesn't make an empty folder first.
 - Clipboard: a stamp whose device isn't text, or is over 128 letters, or whose number, hops or list aren't what they should
   be, isn't taken; at most 500 devices' copies are remembered; a number written as text isn't taken for one.
 - Several devices, Linux: one whose welcome still waits for the files engine as the computer falls asleep is refused, as on the
   Mac; today it's let in. An id over 128 letters can't be vouched for. The round trip is the session's own socket's everywhere.
+- Sound: a saved route has Chromium's own names for the speakers (64 digits), which nobody else can tell apart: such a one plays on the
+  default speaker at its volume, instead of nowhere.
+- `loopback`: the last release while it still loads, and an acquire while it still unloads, wait for it to be done. Today's leaves its
+  modules behind there. `pactl` is asked in English: today's finds no app's stream where the computer's language is another.
+- Sound that comes is played in stereo. Today's window plays it in mono (*Found on the way*).
 
 ## Not moved yet inside finished pieces
 
@@ -319,9 +337,9 @@ release tags for the old clients: `git fetch --tags`.
   **Tested:** the same made-up packets and messages to it and to `inputlane.js`, lost, twice, reordered or broken: the same clicks, at the
   same places; a lane that goes down and comes back; two devices; the C++ link and server agreeing on one; threads.
   **Not tested:** two real computers, real Wi-Fi, Windows.
-- `clip`: Windows' own clipboard, the one with a single device (`*/clip.js`), and files (`*/fclip.js`, `shared/fclip-mesh.js`).
-  **How far:** the rules for several devices are done; Linux's clipboards on X11 (`board_x11`) and Wayland (`board_wl`) and the Mac's (`board_mac.mm`) are there.
-  **Tested:** the same copies, messages and slow, failing or lost clipboards to it and to today's three: the same messages, writes, lists
+- `clip`: copied files are in the app (`pastefiles.*`, `copied()` in `app.cpp`). Open: Explorer's own copy window for a paste, and on Linux the folder in front and pasting into an app.
+  **How far:** the rules for one device and for several are done; Linux's clipboards on X11 (`board_x11`) and Wayland (`board_wl`) and the Mac's (`board_mac.mm`) are there.
+  **Tested:** the same copies, messages and slow, failing or lost clipboards to it and to today's six: the same messages, writes, lists
   and logs. X11's against Electron's on a virtual screen; the Mac's against Electron's and the helper's watcher on a real pasteboard, in CI.
   A clipboard works on its own thread (`apart.h`): with a picture of 12 MB coming and going the engine's isn't held (`test/board.js` measures it).
   **Not tested:** two real computers, a clipboard manager, Universal Clipboard from a real iPhone, Windows, a real KDE.
@@ -391,8 +409,44 @@ release tags for the old clients: `git fetch --tags`.
 - Bluetooth is made up in `test/ble.js` (a helper that isn't one, real connections on this computer). No radio was tried.
 - Wi-Fi in `test/wifi.js` is made up too: an `nmcli` that's a script. No adapter was tried.
 - The Mac with several devices kept dialling a computer's old address after it got another one on the same network, for good. An address that fails now waits its turn, in `mac/mesh/link.js` and in `native/engine/link`.
+- Sound from another device is mono in today's app: both channels come out as their middle, on a sender and a receiver of today's alike
+  (`node native/screen/test/sound.js tdsound electron`). Likely, not proven: Chromium decodes Opus in stereo only if the answer it makes
+  itself says `stereo=1`, and `*/sound-renderer.js` and `mac/audio-rtc.js` change only the one that comes.
 
 ## Handover
+
+### sound
+
+- **Done**, on `native-sound`, one to one with today's: who sends to whom and when, the speakers' routes, one device and several
+  (`engine/{sound,soundroute,soundmesh}`; `test/{sound,soundmesh}.js`: random scripts against `linux/sound.js` and `shared/sound-*.js`).
+- **Done on Linux**: the sound's program, `native/screen/tdsound`. It has the words of today's hidden window, through WebRTC, so it speaks
+  with every older device. `screen/test/sound.cpp`: a simulated line (loss, stops, clocks that drift). `screen/test/sound.js`: a real tone
+  between two PulseAudio servers, with today's app in a real Electron: no gaps, 58 ms late, where today's app is 156 ms late.
+- **Done on Linux**: `loopback.js`, what makes the `TwinDesk-Sound` source (`engine/loopback`, `loopback_linux`: `Loopback::system`).
+  `test/loopback.js`: random scripts against today's, and a real PulseAudio. `pids` has to have the engine's and `tdsound`'s.
+- **Done on Linux**: this computer's sound with its screen (`screen/screensound`, in `tdscreen`): TdStream's own lane, and a track beside the
+  picture through WebRTC. `both.js`: a tone in one PulseAudio comes out of the other's, 51 to 56 ms late, muted when it should be.
+- **Done on the Mac**, on GitHub's (its speaker is a virtual one): the speakers and the capture (`mac/sound.mm`, `test/soundreal.cpp`):
+  another program's tone comes in at its level, nothing of our own does, also not from a program of ours that starts later. A Mac can leave
+  out only apps with a window, so what plays sound calls `SoundSystem::known()` first: a window nobody sees.
+- **Written, builds and runs on Windows** (`windows/sound.cpp`), but GitHub's Windows has no speakers, so nothing was heard there.
+- **Done**: `rtc-turn`, a relay over TCP (`tdrtc/relay`): `Peer::ice` before `offer()` or `answer()`; `tdscreen` and `tdsound` take `ice` as
+  today's windows do. `tdrtc/test/relay.js`: through today's `shared/turn.js` and the C++ one, and a real Chromium through today's. Not
+  tried with a phone on a cable or Tailscale. The Android viewer still asks the page for these.
+- **Done**: the speakers' volume on the Audio page (`sound-local.js`) and "Mute while sending" on Windows and the Mac
+  (`syscapture.js`, `audiohub.js`): `engine/soundlocal`, `test/soundlocal.js`. It asks today's helpers, as today.
+- **For main**: `Sound::Hooks::{acquire,release,setMute}` are `Loopback`'s on Linux and `SoundLocal`'s elsewhere; `carried` on the Mac:
+  its sound goes with its screen now.
+- **Written**: sound over TdStream in the Android viewer (`screen/android/sound.cpp`, AAudio; Opus built with the app). CI's `android` plays a
+  tone on the computer and looks at how loud the tablet plays it. Not on a real phone. It doesn't ask for the audio focus, which the page did:
+  music on the phone goes on beside it.
+- Not heard by anyone on real speakers yet, on any system.
+- **For main**, the screen's sound: `Screens::Hooks::sound` and `soundOff` are `Loopback`'s acquire and release (Linux; elsewhere a label that
+  isn't empty: Windows leaves out the program with that number, or for any other word the engine's own), `playing` is `{on, volume}`
+  from `monitor.mute` and `monitor.volume`, and `applyAudio()` when those change. Without them all is as before.
+- **For main**: one `tdsound` for all devices, as `Child`; each line has the device's `id`. `Sound::Hooks::open` says `{t:'open', id}` to it (and
+  starts it if it isn't there), `toWin` says its words with the `id` put in, what it says goes to the `fromWin` of its `id`, `close` says
+  `{t:'close', id}`; the last one closed: end it. If it ends by itself: `gone()` of each.
 
 ### share-rtc
 
@@ -413,12 +467,31 @@ release tags for the old clients: `git fetch --tags`.
 
 Each piece that stops halfway: what's there, what isn't, where to go on. One heading a piece.
 
+### phones
+
+Branch `native-phones`.
+
+- **Done:** `adb`, `program` (a program run once or for long, its output, a time limit; Node's `execFile` and `spawn`).
+- **Tested** (`test/adb.js`, in `run.sh` and `engine-mac`): against today's three `adb.js` with a stand-in for `adb`: 9,354 answers a run. The network
+  search once with a made-up phone over real multicast on Linux.
+- **Not tested:** a real phone, Windows (built there, its test needs `sh`), the Mac's Bonjour part with a phone.
+- **Done:** `scrcpy` (a session, all three streams, the relay, every message) and `phoneinput` (keys, phone.in, ADB or Native). A `Scrcpy` lives on the
+  loop of the `Adb` it's given: the one that moves the pointer gets an `Adb` of its own on `Input`'s loop, the pictures' never do. Both ways to a
+  phone's input are a `PhoneHand`, so the bridge needn't know which it has.
+- **Tested** (`test/scrcpy.js`, in `run.sh` and `engine-mac`): every session once with today's class and once with ours against the same made-up
+  phone: commands, frames, every byte sent, errors, how it ended. No real phone and no real scrcpy server yet.
+- **Main has written** the driving half of `phone-bridge.js` (`native/engine/phonedrive.*`: the crossing's input on a phone, pinch, letters by what they type, Enter in chat apps), against today's with `test/phonedrive.js`. Leave that file to main.
+- **Next for this job:** the other half, `phonebridge.*`: finding, pairing and setting up the phone's adb (`_step` to `_startControl`) and `_sound`; its control session goes to `PhoneDrive::control` on input's thread. The PIN pad (`phonewake.js` with adb) and typing as a hardware keyboard (`uhidkbd.js`) go with it. Then `phoneview.js`. `shared/adbrest.js` (letting go of adb while nothing uses it) goes with `phone-bridge.js`, whose fields it reads.
+
 ### clipboard
 
-Branch `native-clipboard`, with `native` merged in. The piece isn't finished; nothing of it is joined to the app yet.
+Branch `native-clipboard`, with `native` merged in. **Ready to merge:** everything under *Done*: it stands by itself, nothing of it is joined to
+the app yet. Copied files on the disk and the system's clipboard (*What comes next*, 1) follow on the same branch.
 
 **Done**
 - `clip`, `cliprules`: the rules with several devices, for Linux, Windows and Mac: text, pictures, what waits for a device that's away, history.
+- `clipone`: the same with a single device, for all three; what it has in common with `clip` is `ClipBase` in `clip.h`.
+- `fclip`: files copied and pasted, one class for the three systems, with one device and with several (`mesh`).
 - `board_wl.cpp`: Linux's on Wayland, chosen as `linux/wlclip.js` does: wl-clipboard; on KDE Klipper for texts, X11 for pictures; else X11.
 - `board_x11.cpp`: Linux's clipboard on X11 (xcb). `board_mac.mm`: the Mac's. `png`: pictures on Linux, over libpng. `board.h` is what they share.
 - `apart.h`: a system's clipboard on a thread of its own; on X11 pictures are opened, shrunk and written on yet another. While a received
@@ -426,6 +499,9 @@ Branch `native-clipboard`, with `native` merged in. The piece isn't finished; no
 
 **Tested**
 - `test/clip.js` (in `run.sh`): the same made-up conversations to it and to today's three files, also with things happening while a picture opens.
+  `test/clipone.js`: that for a single device; its 250 conversations reach every line of `clipone.cpp` but one (another Apple device's copy is replaced
+  by one made here while its text is fetched). Both run in `test/clipworld.{js,h}`.
+  `test/fclip.js`: that for copied files, against all six of today's; its 250 conversations reach every line of `fclip.cpp` but one.
 - `test/board-linux.sh`, `test/board-mac.sh` (CI: `clipboard-linux`, `clipboard-mac`): against Electron's clipboard, the Mac's against today's
   watcher, Wayland's against `wlclip.js` on a real compositor (sway), and as on KDE with a stand-in for Klipper.
 - A picture of about 12 MB there and back took 600 ms on Linux, and the engine's main thread was held 1.2 to 1.4 ms at most (ordinary build, three runs).
@@ -435,14 +511,12 @@ Branch `native-clipboard`, with `native` merged in. The piece isn't finished; no
 **Still on the engine's main thread:** the rules, and a picture's pieces of 256 KB: about 1.2 ms to pack one, 2.2 ms to take one, measured
 without the link's encryption, and two are packed in a row when the link is free. That's why input can't depend on that thread (`kvm`).
 
-**For `native`:** its `clipboard-mac` job fails (`size_t` and `from_chars` in `json.h`); mended on this branch, so merging it is enough.
-
 **What comes next, in this order**
-1. The clipboard with a single device: `{linux,windows}/clip.js`, `mac/clipboard.js`.
-2. Files copied and pasted: `*/fclip.js`, `shared/fclip-mesh.js`, `shared/pastefiles.js`; over `files-https`.
-3. `board_win.cpp`: Windows' clipboard, as `ClipWatch.cs` and Electron do it, behind `Apart`; a CI job like `clipboard-mac`. It needs
-   `sockets-win` first: the loop has no Windows version.
-4. Joining it to the app comes with `swap`: `Clip` wants its `Hooks`, and `systemBoard()` for the board.
+1. `fclip` to the disk and the system's clipboard: `Board::files` has to give the paths and take them (`toClipboard`), and what `pasteInto`
+   and "TwinDesk Paste" do on the disk goes on a thread. What it wants from `files-receive` and the sender is in `FileClip::Hooks`:
+   `plan`, `sendBatch`, `expect`, `startPaste`.
+2. Joining it to the app comes with `swap`: `Clip`, `ClipOne` and `FileClip` want their `Hooks`, and `systemBoard()` for the board. `FileKeys` (the
+   copy and paste shortcuts while driving) stands by itself, for `kvm` to ask on `Input`'s thread.
 
 ### kvm
 
@@ -480,26 +554,56 @@ Each piece: what's there, what isn't, where to go on. One heading a piece.
 
 ### files
 
-Branch `native-files-https`, with `native` merged in. Finished as listed under *Done*; nothing of it is joined to the app yet.
+Branch `native-files`, merged into `native` up to `106992f66`. `filebox.{h,cpp}` joins it to the app for one device.
+Main wrote the sending: `sending` (`*/filedrop.js`, batches; what's dragged across the edge waits for `kvm.js`) and `outbox`
+(`shared/outbox.js`, held against it by `test/outbox.js`). Open: `shared/filedrop-mesh.js`, sending to several devices at once.
+Open too: `filesmesh.js` on Windows, "leaves, one stream, hub and devices" fails in `engine-windows` (run 52769910806); not looked at.
 
 **Done**
 - `http`: HTTP/1.1 as server and client, on the session's port (`Server::Hooks::request`) and unencrypted on one of its own.
 - `files`: `fastfile.js`, one stream a file. `fx2`, `fx2engine`: ranges in parallel that go on where they stopped. `disk`: files read and
-  written on threads.
+  written on threads. The app makes one `Net` for `Files` and for `Server::Hooks::net`.
+- `filesmesh`: `shared/meshfx.js` and `meshfx2.js`, files with several devices at once. A `FilesMesh` has a `Files` for each device, and
+  one ranges engine for all (`Fx2(loop, 30000, true)`; `fx2.listen(key, cert)`, the server's). To join it: `session(device, hooks, token)`
+  with each session, `changed(up)` when it comes up, goes, or another connection takes its place; `way(device or the selected one)` is
+  what the features send with (`link.fx`). `MeshServer::Hooks`: `request`, `secure` → `warm()`, `fx2Port` → `port()`, `fx2Wait` →
+  `wait()`, `net`. A guest's hello says `fx: 1`, and `fx2: 1` if `hello()`. `Server` has no `secure` yet: `*/peer.js` starts its
+  engine then too.
+- `places`: `shared/received.js`, `atomicfile.js` and the names' part of `*/filerecv.js` and `mac/drop.js`. A finished file is moved only if
+  nothing is there, in one go. Also kept off, which today's lets through: `com¹`, `con .txt`, `conin$`. `place()` may copy a whole
+  file (another disk): on a `Disk` thread.
+- `partials`: `shared/partials.js`. The same `partials.json`, parts and logs, so either app goes on with the other's half-received files.
+- `receive`: `windows/filerecv.js`, `linux/filerecv.js`, `mac/drop.js` and `shared/recv-batches.js` as one class, `Receive`, one for each
+  device; `Receivers` for all of them. Where the three differ it asks `Os`, so each can be tested on any computer. What it needs of the app
+  is in its `Hooks` (the message to the device, the folder, the window under the pointer, Explorer or Finder, the clipboard, Flick).
+  For the clipboard: `expect(batch, {dir, bytes, quiet, on})` before a paste's files are asked for. Bytes are written, hashed and moved to
+  their place on `Disk` threads.
+- `transfers`: what's going and what's been, of `shared/transfers.js`. Its queue comes with sending.
+- Other than today's, on purpose: Linux and the Mac do as Windows does where today's could lose a file: temp files with random names (two
+  files of one name at once went into one temp file), and nothing is placed on a name that another file is on its way to.
 
 **Tested**
 - `test/files.sh` (in `run.sh`; on macOS the CI job `engine-mac`): C++ and today's JavaScript in all four pairs of host and guest: sizes,
   many at once, missing and changed files, wrong tokens, refused, cancelled, cut, stalled, gone on with, broken requests and
-  answers, random storms. The thread checker over the ranges: storm, sizes and going on.
+  answers, random storms. The thread checker over both ways: storm, sizes, cut, cancelled, going on.
 
-**Not tested:** two real computers, real Wi-Fi, a phone, Windows, how fast it is next to today's.
+- `test/filesmesh.js` (in `files.sh` and on Windows): one computer with three devices, C++ and JavaScript as either: the same file id to
+  all at once, one that leaves in the middle, cancelled, one device's token on another's files.
+- `test/keeping.js` (there too): 12,000 names, by Linux', Windows' and the Mac's rules; half-received files in random scripts, each step's
+  folder compared.
+- `test/receive.js` (there too): random conversations with today's receivers of the three systems and with `Receive`; after each step what
+  was said, shown, listed and left on the disk is compared. Then storms of files with the same names, cancelled and cut anywhere, while
+  others' files turn up: none written over, none half there, nothing left lying. The thread checker over it.
 
-**Still on the engine's main thread** (seen in the code, not measured): a file that goes as one stream over HTTPS is encrypted
-and decrypted there, as in today's app. It's read and hashed on `Disk`'s threads, and the ranges' engine is a thread. *The mouse never
-waits* wants big work off the main thread, so it's open.
+**Not tested:** two real computers, real Wi-Fi, a phone, how fast it is next to today's.
+
+**Off the main thread:** a file's connections are on a thread of their own (`Net` in `http.h`): reading, writing, encryption. `Disk`'s threads
+read and hash it, the ranges' engine is a thread too. Measured on one computer, 100 MB as one stream over HTTPS, ordinary build: the main
+thread's work went from about 80 to 12 ms where it's sent, from about 65 to 40 where it comes in (what's left hands the bytes to the
+receiver, 64 KB at a time). `load` in `test/files.js` fails if it comes back. **Still there:** the TLS handshake of a connection
+to the session's port, as that port is `web`'s; once for each connection, not for each file.
 
 **What comes next, in this order**
-1. The one stream's encryption off the main thread. The connection comes in on the session's port, so `web` would hand it to
-   another loop, as the relay does (`oneport.h`).
-2. `files-mesh`, then `files-receive`.
-3. Windows, after `sockets-win`.
+1. Sending: `*/filedrop.js`, `shared/filedrop-mesh.js`, `shared/outbox.js` and the queue of `shared/transfers.js`, as `drop.*`.
+2. `test/board.js` on Windows: "text, both ways" and "a picture that comes in pieces …" fail there.
+3. Joining all of it to the app (main).

@@ -136,7 +136,7 @@ void MeshKvm::forget(const std::string &id) {
 void MeshKvm::selected(const std::string &id) {
   selected_ = id;
   const Json by = k()["linkedBy"];
-  if (!id.empty() && by.has(id) && by[id].num() != linked()) { // the switch shows its pair; the pointer stays where it is
+  if (!id.empty() && by.has(id) && by[id].num() != double(linked())) { // the switch shows its pair; the pointer stays where it is
     set("linked", by[id]);
     save();
     h_.change();

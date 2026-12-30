@@ -112,6 +112,8 @@ class WebHost(ctx: Context, page: String, private val core: Core, private val ov
         }.let { }
         // The picture under the page (TdPicture.kt): where it is and how large, in the screen's pixels.
         @JavascriptInterface fun place(x: Double, y: Double, zoom: Double) = main.post { onEvent("place", msg("place", "x" to x, "y" to y, "zoom" to zoom)) }.let { }
+        // Is the sound that comes with it heard?
+        @JavascriptInterface fun sound(on: Boolean) = main.post { onEvent("sound", msg("sound", "on" to on)) }.let { }
         @JavascriptInterface fun playing(w: Int, h: Int) = main.post { onEvent("playing", JSONObject().put("w", w).put("h", h)) }.let { }
         @JavascriptInterface fun haptic() = main.post { view.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS) }.let { }
         // A light tap (a gamepad or touchpad button going down).
@@ -406,7 +408,7 @@ class Screen(core: Core) : Feature(core) {
         val ip = core.host?.address.orEmpty()
         val ours = if (core.link.wired || core.link.ble) 0 else p.join(session, key, ip, port, lost)
         if (ours == 0) { lost("no way for it here"); return }
-        h.post(msg("tds.offer", "session" to session, "viewerGeneration" to generation))
+        h.post(msg("tds.offer", "session" to session, "viewerGeneration" to generation, "audio" to m.optBoolean("audio")))
         core.link.sendFor(route.marker, msg("tds.answer", "session" to session, "port" to ours))
         core.changed()
     }

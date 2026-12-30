@@ -7,11 +7,11 @@ mkdir -p out
 cc="${CXX:-c++} -std=c++17 -O1 -g -Wall -Wextra -Werror -Wno-missing-field-initializers -fsanitize=address,undefined -fno-sanitize-recover=all"
 # As many at a time as there are processors: all at once takes more memory than there is.
 cargo build --quiet --release --manifest-path ../tdfast/Cargo.toml # the lane's lines, for kvm-test
-printf '%s\n' kvm kvmmap kvmparts meshkvm lane test/kvm input kvminput test/kvminput presets test/presets loop web http turn ble helper child netlink wifi safe identity pcscreen screen test/pcscreen quiet server pairing link upgrade lantype maclink links meshstore meshpairing meshserver pairsync discovery clip cliprules test/clip test/keeper test/finder test/guest test/solo test/host test/pairing test/meshhost test/meshpair test/pairsync test/turn test/radio test/netwifi test/nmwifi test/safe test/json sender test/sender layout layoutsync keys portals test/layout test/layoutsync test/keys |
+printf '%s\n' settings test/settings kvm kvmmap kvmparts meshkvm lane test/kvm input kvminput test/kvminput phonedrive test/phonedrive presets test/presets loop web http turn ble helper child netlink wifi safe identity pcscreen screen test/pcscreen soundroute sound soundmesh soundlocal test/soundlocal loopback loopback_linux test/sound test/soundmesh test/loopback quiet server pairing link upgrade lantype maclink links meshstore meshpairing meshserver pairsync discovery clip clipone cliprules fclip test/clip test/clipone test/fclip test/keeper test/finder test/guest test/solo test/host test/pairing test/meshhost test/meshpair test/pairsync test/turn test/radio test/netwifi test/nmwifi test/safe test/json sender test/sender layout layoutsync keys portals test/layout test/layoutsync test/keys program adb test/adb phoneinput scrcpy test/scrcpy |
   xargs -P "$(getconf _NPROCESSORS_ONLN)" -I{} sh -c '$0 -c {}.cpp -o "out/$(echo {} | tr / -).o"' "$cc"
 $cc out/loop.o out/web.o out/http.o out/turn.o out/quiet.o out/server.o out/pairing.o out/test-host.o -o out/host-test -lssl -lcrypto
 $cc out/loop.o out/pairing.o out/test-pairing.o -o out/pairing-test -lcrypto
-$cc out/loop.o out/web.o out/turn.o out/quiet.o out/meshserver.o out/meshpairing.o out/meshstore.o out/pairing.o out/test-meshhost.o -o out/meshhost-test -lssl -lcrypto
+$cc out/loop.o out/web.o out/http.o out/turn.o out/quiet.o out/meshserver.o out/meshpairing.o out/meshstore.o out/pairing.o out/test-meshhost.o -o out/meshhost-test -lssl -lcrypto
 $cc out/loop.o out/meshpairing.o out/meshstore.o out/pairing.o out/test-meshpair.o -o out/meshpair-test -lcrypto
 $cc out/pairsync.o out/test-pairsync.o -o out/pairsync-test
 $cc out/loop.o out/turn.o out/test-turn.o -o out/turn-test -lcrypto
@@ -23,17 +23,27 @@ $cc out/safe.o out/identity.o out/test-safe.o -o out/safe-test -lcrypto
 $cc out/test-json.o -o out/json-test
 $cc out/loop.o out/web.o out/quiet.o out/link.o out/upgrade.o out/lantype.o out/discovery.o out/links.o out/meshstore.o out/test-keeper.o -o out/keeper-test -lssl -lcrypto
 $cc out/clip.o out/cliprules.o out/test-clip.o -o out/clip-test -lcrypto
+$cc out/clip.o out/clipone.o out/cliprules.o out/test-clipone.o -o out/clipone-test -lcrypto
+$cc out/fclip.o out/cliprules.o out/test-fclip.o -o out/fclip-test -lcrypto
 $cc out/loop.o out/discovery.o out/lantype.o out/test-finder.o -o out/finder-test
 $cc out/loop.o out/web.o out/quiet.o out/link.o out/upgrade.o out/lantype.o out/discovery.o out/test-guest.o -o out/guest-test -lssl -lcrypto
 $cc out/loop.o out/web.o out/quiet.o out/link.o out/upgrade.o out/lantype.o out/discovery.o out/maclink.o out/test-solo.o -o out/solo-test -lssl -lcrypto
 $cc out/pcscreen.o out/screen.o out/test-pcscreen.o -o out/pcscreen-test
 $cc out/sender.o out/test-sender.o -o out/sender-test
+$cc out/soundroute.o out/sound.o out/test-sound.o -o out/sound-test
+$cc out/soundroute.o out/sound.o out/soundmesh.o out/test-soundmesh.o -o out/soundmesh-test
+$cc out/soundlocal.o out/test-soundlocal.o -o out/soundlocal-test
+$cc out/loop.o out/loopback.o out/loopback_linux.o out/test-loopback.o -o out/loopback-test -pthread
 $cc out/layout.o out/test-layout.o -o out/layout-test
 $cc out/layout.o out/layoutsync.o out/cliprules.o out/test-layoutsync.o -o out/layoutsync-test -lcrypto
 $cc out/layout.o out/keys.o out/portals.o out/test-keys.o -o out/keys-test
 $cc out/presets.o out/test-presets.o -o out/presets-test
+$cc out/settings.o out/discovery.o out/portals.o out/presets.o out/keys.o out/layout.o out/lantype.o out/loop.o out/test-settings.o -o out/settings-test -lssl -lcrypto
 $cc out/kvm.o out/kvmmap.o out/kvmparts.o out/meshkvm.o out/lane.o out/loop.o out/layout.o out/layoutsync.o out/cliprules.o out/keys.o out/presets.o out/portals.o out/test-kvm.o ../tdfast/target/release/libtdfast.a -o out/kvm-test -lssl -lcrypto -lpthread -lm
 $cc out/kvm.o out/kvmmap.o out/kvmparts.o out/meshkvm.o out/lane.o out/loop.o out/layout.o out/layoutsync.o out/cliprules.o out/keys.o out/presets.o out/portals.o out/input.o out/kvminput.o out/helper.o out/child.o out/test-kvminput.o ../tdfast/target/release/libtdfast.a -o out/kvminput-test -lssl -lcrypto -lpthread -lm
+$cc out/loop.o out/program.o out/adb.o out/test-adb.o -o out/adb-test -lcrypto -pthread
+$cc out/loop.o out/web.o out/program.o out/adb.o out/phoneinput.o out/scrcpy.o out/test-scrcpy.o -o out/scrcpy-test -lssl -lcrypto -pthread
+$cc out/loop.o out/phoneinput.o out/phonedrive.o out/test-phonedrive.o -o out/phonedrive-test -pthread
 [ -n "$WS_MODULE" ] || [ -d out/node_modules/ws ] || npm install --silent --no-save --prefix out ws@8 >/dev/null
 
 seed=${1:-$(date +%s)}; n=$((seed % 1000000)); bad=
@@ -43,12 +53,13 @@ part() { # runs what it's given at once, waits for all
   for id in $ids; do wait "$id" || bad=1; done
 }
 # First what only thinks; then, not beside it, what looks at how long things take. A second argument runs one of the four.
-case "${2:-1}" in 1) part "node test/json.js out/json-test" "node test/sender.js out/sender-test $n" "node test/safe.js out/safe-test" "node test/pairsync.js out/pairsync-test 900 $n" "node test/clip.js out/clip-test 200 $n" "node test/clip.js out/clip-test 200 $((n + 200))" \
-  "node test/layout.js out/layout-test $n" "node test/keys.js out/keys-test $n" "node test/presets.js out/presets-test $n" "node test/kvm.js out/kvm-test $n" "node test/kvm1.js out/kvm-test $n" "node test/layoutsync.js out/layoutsync-test $n" \
+case "${2:-1}" in 1) part "node test/json.js out/json-test" "node test/sender.js out/sender-test $n" "node test/sound.js out/sound-test $n" "node test/soundmesh.js out/soundmesh-test $n" "node test/soundlocal.js out/soundlocal-test $n" "node test/safe.js out/safe-test" "node test/pairsync.js out/pairsync-test 900 $n" "node test/clip.js out/clip-test 200 $n" "node test/clip.js out/clip-test 200 $((n + 200))" "node test/clipone.js out/clipone-test 250 $n" "node test/fclip.js out/fclip-test 250 $n" \
+  "node test/layout.js out/layout-test $n" "node test/keys.js out/keys-test $n" "node test/presets.js out/presets-test $n" "node test/settings.js out/settings-test 600 $n" "node test/kvm.js out/kvm-test $n" "node test/kvm1.js out/kvm-test $n" "node test/layoutsync.js out/layoutsync-test $n" \
   "node test/pairing.js out/pairing-test 450 $seed" "node test/pairing.js out/pairing-test 450 $((seed + 450))" \
   "node test/pairing.js out/meshpair-test 300 $seed mesh" "node test/pairing.js out/meshpair-test 300 $((seed + 300)) mesh";; esac
-case "${2:-2}" in 2) out/kvminput-test || bad=1; TWINDESK_LANE_LOSS=0.1 out/kvminput-test || bad=1; # one packet in ten lost
-   part "sh test/lane.sh $seed" "node test/link.js out/guest-test $n" "node test/links.js out/keeper-test $n" "node test/maclink.js out/solo-test $n" "node test/discovery.js out/finder-test $n" "node test/ble.js out/ble-test 300 $n" "node test/netlink.js out/netlink-test 5000 $n" "node test/pcscreen.js out/pcscreen-test $n";; esac
-case "${2:-3}" in 3) part "node test/turn.js out/turn-test 200 $n" "node test/wifi.js out/wifi-test 60 $n" "node test/oneport.js out/host-test" "node test/oneport.js out/meshhost-test '' mesh" "node test/server.js out/host-test" "node test/meshserver.js out/meshhost-test '' $n";; esac
+case "${2:-2}" in 2) out/kvminput-test || bad=1; TWINDESK_LANE_LOSS=0.1 out/kvminput-test || bad=1 # one packet in ten lost
+  part "node test/link.js out/guest-test $n" "node test/discovery.js out/finder-test $n" # by a real clock, with many at once: not beside the others
+  part "node test/loopback.js out/loopback-test $n" "sh test/lane.sh $seed" "node test/links.js out/keeper-test $n" "node test/maclink.js out/solo-test $n" "node test/ble.js out/ble-test 300 $n" "node test/netlink.js out/netlink-test 5000 $n" "node test/pcscreen.js out/pcscreen-test $n";; esac
+case "${2:-3}" in 3) part "node test/turn.js out/turn-test 200 $n" "node test/wifi.js out/wifi-test 60 $n" "node test/adb.js out/adb-test $n" "node test/scrcpy.js out/scrcpy-test 80 $n" "node test/phonedrive.js out/phonedrive-test $n" "node test/oneport.js out/host-test" "node test/oneport.js out/meshhost-test '' mesh" "node test/server.js out/host-test" "node test/meshserver.js out/meshhost-test '' $n";; esac
 case "${2:-4}" in 4) test/files.sh "$seed" || bad=1;; esac
 exit ${bad:-0}
