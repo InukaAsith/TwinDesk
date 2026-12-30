@@ -4,6 +4,7 @@
 #pragma once
 #include "pairing.h"
 #include "quiet.h"
+#include "oneport.h"
 #include "web.h"
 #include <set>
 
@@ -59,6 +60,7 @@ public:
   Server(Loop &loop, Quiet &quiet, const std::string &key, const std::string &cert, int port, std::string word, Hooks hooks);
   ~Server() override;
 
+  void onePort() { one_ = std::make_unique<OnePort>(web_); } // everything through this port: before listen()
   void listen();
   void send(const Ctx &c, const Json &m) override;
   void sendToClient(const Json &m) { send(current, m); }
@@ -96,6 +98,7 @@ private:
   const Hooks on_;
   const int wanted_;
   WebServer web_;
+  std::unique_ptr<OnePort> one_;
   std::vector<SessionPtr> sessions_; // in the order they came
   std::set<SockPtr> socks_; // every one until it has closed: what a socket calls knows its Sock only while it's here
   bool closed_ = false, asleep_ = false;
