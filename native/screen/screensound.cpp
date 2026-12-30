@@ -1,6 +1,7 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
 #include "screensound.h"
 #include "soundouts.h"
+#include <cmath>
 
 namespace td {
 
@@ -57,6 +58,9 @@ void ScreenSoundIn::run() {
           next->pull(b, frames, soundClock(), after);
           const float v = volume_;
           if (v != 1) for (size_t k = 0; k < frames * 2; k++) b[k] *= v;
+          float top = peak_;
+          for (size_t k = 0; k < frames * 2; k++) top = std::max(top, std::fabs(b[k]));
+          peak_ = top;
         });
       } else system.reset();
       playing = next;

@@ -29,6 +29,7 @@ public:
   ~ScreenSoundIn();
   void push(int64_t time, const uint8_t *opus, size_t len); // from any thread; time: in samples
   void volume(bool on, double volume); // its window's: Receive screen › sound
+  float peak() { return peak_.exchange(0); } // the loudest that was played since the last time
   void end(); // this session's is over
 
 private:
@@ -37,7 +38,7 @@ private:
   std::condition_variable woken_;
   std::shared_ptr<SoundPlayout> playout_; // of this session; none yet: nothing came
   bool stop_ = false;
-  std::atomic<float> volume_{1};
+  std::atomic<float> volume_{1}, peak_{0};
   std::thread thread_;
 };
 

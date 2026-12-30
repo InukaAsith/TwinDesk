@@ -163,7 +163,7 @@ Source:  https://github.com/xiph/opus
 License: BSD-3-Clause — Copyright (C) 2001-2023 Xiph.Org, Skype Limited, Octasic, Jean-Marc Valin, Timothy B. Terriberry,
          CSIRO, Gregory Maxwell, Mark Borgerding, Erik de Castro Lopo, Mozilla, Amazon.
 
-Inside TwinDesk 4's tdsound and tdscreen for the Mac and Windows, for sound; the Linux packages use the system's.
+Inside TwinDesk 4's tdsound and tdscreen for the Mac and Windows, and the Android app, for sound; the Linux packages use the system's.
 
 
 Downloaded at run time (not included in this repository)
