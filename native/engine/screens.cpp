@@ -52,6 +52,7 @@ bool Screens::ours(const Json &m) {
 }
 
 void Screens::welcome() {
+  noTds_ = false;
   pcScreen_.welcome();
   screen_.welcome();
   pcScreen_.sendState();
@@ -72,6 +73,7 @@ void Screens::message(const Json &m, const void *ws) {
     return;
   }
   if (t.is("tds.leave")) {
+    if (sending_ && m["session"].is(sending_) && !live_ && m["why"]) noTds_ = true;
     if (sending_ && m["session"].is(sending_)) ended(sending_, "failed", "The other device doesn’t get the picture");
     return;
   }
@@ -124,7 +126,7 @@ PcScreen::Hooks Screens::pcScreenHooks() {
 int Screens::start(const PcScreen::Start &o) {
   live_ = false;
   out_ = Json();
-  if (!on_.tds()) { // an older TwinDesk, a phone or a browser: WebRTC
+  if (noTds_ || !on_.tds()) { // an older TwinDesk, a phone or a browser: WebRTC
     rect_ = o.rect;
     Json opts{{"sourceId", o.sourceId}, {"width", o.width}, {"height", o.height}, {"detailSource", o.detailWidth > 0 ? Json{{"width", o.detailWidth}, {"height", o.detailHeight}} : Json()},
       {"mbps", o.mbps}, {"fps", o.fps}, {"steady", o.steady}, {"audio", false}, {"audioLabel", o.audioLabel}, {"offer", Json{{"kind", "screen"}, {"width", o.width}, {"height", o.height}}}};
@@ -160,6 +162,7 @@ void Screens::sharerSaid(int s, const Json &m) {
     pcScreen_.senderStats(s, m);
   } else if (m["say"].is("failed")) {
     const bool capture = m["why"].is("capture");
+    if (!capture && !live_) noTds_ = true;
     const std::string error = capture ? "Capturing: " + m["error"].s() : m["error"].s();
     loop_.post([this, alive = alive_, s, error, over = capture && live_] { if (*alive) ended(s, over ? "ended" : "failed", error); });
   }

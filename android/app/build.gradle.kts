@@ -10,6 +10,7 @@ android {
         applicationId = "com.twindesk.android"
         minSdk = 29 // Android 10: wireless debugging needs 11, everything else works from 10
         targetSdk = 36
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         versionCode = 30606
         versionName = "3.6.6"
     }
@@ -57,6 +58,16 @@ android {
             signingConfig = signingConfigs.getByName("debug")
         }
     }
+    // TdStream's viewer (TdPicture.kt), for the processors native/screen/android/build-rust.sh was run for. None: WebRTC only.
+    val rust = mapOf("arm64-v8a" to "aarch64-linux-android", "armeabi-v7a" to "armv7-linux-androideabi", "x86_64" to "x86_64-linux-android")
+        .filterValues { rootProject.file("../native/tdstream/target/$it/release/libtdstream.a").exists() }.keys
+    if (rust.isNotEmpty()) {
+        externalNativeBuild { cmake { path = rootProject.file("../native/screen/android/CMakeLists.txt") } }
+        defaultConfig {
+            ndk { abiFilters += rust }
+            externalNativeBuild { cmake { arguments += "-DANDROID_STL=c++_static" } }
+        }
+    }
     // The synced folders' tests (SyncJsTest) run OkHttp, whose log calls then do nothing.
     testOptions { unitTests.isReturnDefaultValues = true }
     lint {
@@ -73,6 +84,8 @@ android {
 }
 
 dependencies {
+    androidTestImplementation("androidx.test:runner:1.6.2")
+    androidTestImplementation("androidx.test.ext:junit:1.2.1")
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.json:json:20240303") // Android's own, for tests on the PC (SyncIndex.kt)
     implementation(platform("androidx.compose:compose-bom:2026.09.00"))
