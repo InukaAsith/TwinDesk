@@ -20,7 +20,7 @@ app.whenReady().then(async () => {
   let u = null; const calls = [];
   const base = { enabled: false, allowPhones: false, on: false, installed: false, left: false, busy: '', error: '', failed: '', keys: [], phones: [], locked: false };
   ipcMain.handle('macUnlock', (_e, op, arg) => { calls.push([op, arg]); return u; });
-  const { win, settings } = make(dir);
+  const { win } = make(dir);
   const js = (c) => win.webContents.executeJavaScript(c, true);
   await win.loadFile(path.join(dir, 'control.html'), { query: { language: 'en' } });
   await delay(1500);
@@ -57,7 +57,7 @@ app.whenReady().then(async () => {
   await click('Remove everything'); await shot('7-remove-everything-question');
   await js("[...document.querySelectorAll('.pair-pop.mesh-pop .btn')].pop().click()"); await delay(300);
   assert.ok(calls.some((c) => c[0] === 'uninstall'), 'undo runs');
-  settings.ui.theme = 'light'; await show('8-after-failed-undo', { left: true, error: 'failed' });
+  await show('8-after-failed-undo', { left: true, error: 'failed' });
   assert.deepStrictEqual(errors, []);
   console.log('mac-unlock-window: ok'); app.exit(0);
 }).catch((e) => { console.error(e); app.exit(1); });
