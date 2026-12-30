@@ -1,0 +1,610 @@
+// TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
+// TwinDesk without Node.js: the engine behind the window. The window (native/shell) starts this in Node's place and shows
+// today's pages; they get the same state (main.js buildState) and call the same names (ipc.js). What a page asks for that
+// isn't here yet is written to the log once, and shown as it is when it's off (page-state.json).
+//   twindesk-engine <app folder> [--user-data-dir=<folder>] [--hidden]
+#include "crypto.h"
+#include "discovery.h"
+#include "helper.h"
+#include "identity.h"
+#include "js.h"
+#include "remoteinput.h"
+#include "role.h"
+#include "screens.h"
+#include "server.h"
+#include "settings.h"
+#include "window.h"
+#include <ctime>
+#include <fstream>
+#include <iostream>
+#ifdef _WIN32
+#include "windows/text.h"
+#endif
+
+using namespace td;
+namespace fs = std::filesystem;
+
+namespace {
+
+#ifdef _WIN32
+constexpr bool kWin = true;
+const char *const kOs = "win", *const kWord = "PC", *const kName = "TwinDesk 4 Native";
+#else
+constexpr bool kWin = false;
+const char *const kOs = "linux", *const kWord = "computer", *const kName = "TwinDesk 4 Native";
+#endif
+constexpr int kTcp = 47820, kUdp = 47821; // its own, beside a TwinDesk that's installed
+
+std::string slurp(const fs::path &p) {
+  std::ifstream f(p, std::ios::binary);
+  if (!f) throw std::runtime_error("missing: " + p.u8string());
+  return {std::istreambuf_iterator<char>(f), {}};
+}
+std::string percent(const std::string &s, const char *plain) {
+  std::string o;
+  char b[4];
+  for (const char c : s) {
+    if (isalnum(uint8_t(c)) || strchr(plain, c)) o += c;
+    else snprintf(b, sizeof b, "%%%02X", uint8_t(c)), o += b;
+  }
+  return o;
+}
+std::string lower(std::string s) {
+  std::transform(s.begin(), s.end(), s.begin(), [](uint8_t c) { return char(tolower(c)); });
+  return s;
+}
+std::string hostName() {
+#ifdef _WIN32
+  wchar_t b[256];
+  DWORD n = 256;
+  return GetComputerNameExW(ComputerNameDnsHostname, b, &n) ? narrow({b, n}) : "PC";
+#else
+  char b[256] = "computer";
+  gethostname(b, sizeof b - 1);
+  return b;
+#endif
+}
+fs::path dataFolder() {
+#ifdef _WIN32
+  wchar_t b[32768];
+  return fs::path(std::wstring(b, GetEnvironmentVariableW(L"APPDATA", b, 32768))) / kName;
+#else
+  const char *x = getenv("XDG_CONFIG_HOME"), *h = getenv("HOME");
+  return x && *x ? fs::path(x) / kName : fs::path(h ? h : ".") / ".config" / kName;
+#endif
+}
+std::string systemName() {
+#ifdef _WIN32
+  using Get = LONG(WINAPI *)(OSVERSIONINFOW *);
+  OSVERSIONINFOW v{};
+  v.dwOSVersionInfoSize = sizeof v;
+  if (const auto get = reinterpret_cast<Get>(reinterpret_cast<void *>(GetProcAddress(GetModuleHandleW(L"ntdll.dll"), "RtlGetVersion")))) get(&v);
+  return std::string(v.dwBuildNumber >= 22000 ? "Windows 11" : "Windows 10") + " (" + std::to_string(v.dwBuildNumber) + ")";
+#else
+  return "Linux";
+#endif
+}
+
+class App {
+public:
+  App(Loop &loop, fs::path app, fs::path data, bool hidden) : loop_(loop), app_(std::move(app)), data_(std::move(data)), store_(data_), hidden_(hidden) {
+    fs::create_directories(data_ / "logs");
+    file_.open(data_ / "logs" / "TwinDesk.log", std::ios::app);
+    version_ = parsed(app_ / "package.json")["version"].s();
+    base_ = parsed(app_ / ".." / "native" / "engine" / "page-state.json");
+    Json first{{"app", Json{{"tcpPort", kTcp}, {"udpPort", kUdp}}}};
+    settings_ = settings::normalize(store_.read("settings.json", first), kWin);
+    device_ = store_.read("device.json", Json());
+    if (device_["id"].s().empty()) device_ = Json{{"id", randomHex(16)}}, store_.write("device.json", device_);
+    device_.set("name", hostName());
+  }
+
+  int run() {
+    window_ = std::make_unique<WindowPipe>(loop_, [this](const Json &m) { said(m); }, [this] { loop_.stop(); });
+#ifdef _WIN32
+    const int pid = int(GetCurrentProcessId());
+#else
+    const int pid = int(getpid());
+#endif
+    sys_ = window_->ask("hello", Json{{"name", kName}, {"pid", pid}});
+    window_->send("data", Json{{"dir", data_.u8string()}});
+    if (!window_->ask("lock", Json{{"name", data_.u8string()}, {"argv", Json::List{}}, {"cwd", ""}, {"data", Json()}})) return bye(0);
+    window_->send("theme", Json{{"v", settings_["ui"]["theme"].s()}});
+    window_->listen();
+    log("TwinDesk " + version_ + " without Node.js, " + systemName() + ". Its things: " + data_.u8string());
+    const Quit end{*this}; // in this order, whatever happens
+    start();
+    tray();
+    if (!hidden_) open();
+    loop_.run();
+    return bye(0);
+  }
+
+private:
+  struct Quit {
+    App &a;
+    ~Quit() { a.stop(); }
+  };
+
+  static Json parsed(const fs::path &p) {
+    Json v;
+    if (!Json::parse(slurp(p), v)) throw std::runtime_error("broken: " + p.u8string());
+    return v;
+  }
+  void log(const std::string &s) {
+    const std::time_t t = std::time(nullptr);
+    char at[32];
+    std::strftime(at, sizeof at, "%H:%M:%S  ", std::localtime(&t));
+    std::cout << at << s << std::endl;
+    file_ << at << s << std::endl;
+  }
+  int bye(int code) {
+    window_->send("bye", Json{{"code", code}, {"again", again_ ? Json{{"exe", self()}, {"args", Json::List{}}} : Json()}});
+    window_.reset(); // it's out
+    return code;
+  }
+  static std::string self() {
+    const char *e = getenv("TWINDESK_SHELL");
+    return e ? e : "";
+  }
+
+  // ---- the engine: this computer is the one others come to ----
+
+  SessionPtr now() const { return server_ && server_->current && server_->current->authed ? std::static_pointer_cast<Session>(server_->current) : nullptr; }
+
+  void start() {
+#ifdef _WIN32
+    Safe safe(Safe::here("TwinDesk", data_));
+    const Identity me = Identity::load(data_, safe);
+    const fs::path program = app_ / ".." / "native" / "screen" / "out" / "tdscreen.exe", helper = app_ / ".." / "windows-helper" / "bin" / "macshare-winhelper.exe";
+#else
+    const Identity me = Identity::load(data_);
+    const fs::path program = app_ / ".." / "native" / "screen" / "out" / "tdscreen", helper = app_ / ".." / "linux-helper" / "bin" / "macshare-linuxhelper";
+#endif
+    const ports::Set at = ports::of(settings_["app"]);
+    udp_ = at.udp;
+    quiet_ = std::make_unique<Quiet>(loop_);
+
+    Helper::Options ho;
+    ho.command = [p = fs::weakly_canonical(helper).u8string()] { return std::vector<std::string>{p}; };
+    ho.log = [this](const std::string &s) { log(s); };
+    helper_ = std::make_unique<Helper>(loop_, ho);
+    helper_->onReady.push_back([this] { log("Mouse and keys: ready"), push(); });
+    helper_->onExit.push_back([this] { push(); });
+    input_ = std::make_unique<RemoteInput>(RemoteInput::Hooks{[this] { return !settings_["pcScreen"].has("input") || settings_["pcScreen"]["input"].yes(); },
+      [this] { return now() && now()->os == "mac" && settings_["keys"]["swapCtrlCmd"].yes(); }, [this](const std::string &c, const Json &a) { helper_->send(c, a); }});
+
+    Screens::Hooks s;
+    s.connected = [this] { return bool(now()); };
+    s.tds = [this] { return now() && now()->tds; };
+    s.address = [this] { return now() ? now()->address : ""; };
+    s.transport = [this]() -> std::string { return now() && now()->ble ? "ble" : "ip"; };
+    s.peerOs = [this] { return now() ? now()->os : ""; };
+    s.peerName = [this] { return now() ? now()->name : ""; };
+    s.send = [this](const Json &m) { for (const Json &x : out_(m)) server_->sendToClient(x); };
+    s.inputAllowed = [this] { return settings_["pcScreen"]["input"].yes(); };
+    s.input = [this](const Json &m, const ScreenRect &r) { input_->handle(m, input_->screen(r.x, r.y, r.w, r.h)); };
+    s.inputRelease = [this] { if (input_) input_->release(); };
+    s.config = [this] { return screenConfig(); };
+    s.log = [this](const std::string &x) { log(x); };
+    s.change = [this] { push(); };
+
+    Server::Hooks h;
+    h.preauth = [this](const SessionPtr &c, const Json &m) { pairing_->message(c, m); };
+    h.client = [this](const SessionPtr &c) {
+      pairing_->rememberReturn(c), in_ = out_ = {}, in_.name = out_.name = c->name;
+      log("Connected: " + c->name + (c->tds ? ", with TdStream" : ", through WebRTC"));
+      if (discovery_) discovery_->wantProbes = false;
+      screens_->welcome(), push();
+    };
+    h.closed = [this](const SessionPtr &c, bool) {
+      pairing_->closed(c);
+      if (c->authed) {
+        log("Disconnected: " + c->name);
+        if (discovery_) discovery_->wantProbes = true;
+        input_->release(), screens_->closed();
+      }
+      push();
+    };
+    h.message = [this](const Json &m, const SessionPtr &, const SockPtr &sock) { for (const Json &x : in_(m)) if (Screens::ours(x)) screens_->message(x, sock.get()); };
+    h.transport = [this](const SessionPtr &) { screens_->transport(), push(); };
+    h.rtt = [this](const SessionPtr &) { push(); };
+    h.welcome = [](const SessionPtr &c, Json &w) { if (c->tds) w.set("tds", 1); };
+    h.noreclaim = [this](const std::string &id) { pairing_->clearReturn(id); };
+    h.listenError = [this](const std::string &e) { hostError_ = e, log("Can't listen: " + e), push(); };
+    h.listening = [this, fp = me.fp] { listening(fp); };
+    h.randomHex = randomHex;
+    server_ = std::make_unique<Server>(loop_, *quiet_, me.keyPem, me.certPem, at.tcp, kWord, h);
+
+    Pairing::Hooks p;
+    p.change = [this] { push(); };
+    p.request = [this] { open("connection"), push(); };
+    p.busy = [] { return false; }; // it isn't a guest itself yet
+    p.keep = [this] { return settings_["net"]["keepDevice"].yes(); };
+    p.yieldTo = [] {};
+    p.isWired = p.isQr = [this](const Json &n) { return !qr_.empty() && n.is(qr_) && loop_.now() < qrUntil_; };
+    p.consumeQr = [this] { qr_.clear(); };
+    p.randomHex = randomHex;
+    p.welcome = [this](Json &w) { w.set("lan", addresses()), w.set("lanPort", server_->port()); };
+    pairing_ = std::make_unique<Pairing>(*server_, loop_, store_, Pairing::Host{device_["id"].s(), device_["name"].s(), me.fp, kOs, kWord}, p);
+    screens_ = std::make_unique<Screens>(loop_, fs::weakly_canonical(program).u8string(), s);
+    helper_->start();
+    server_->listen();
+  }
+  void listening(const std::string &fp) {
+    hostError_.clear();
+    log("Ready, port " + std::to_string(server_->port()));
+    Discovery::Options o;
+    o.id = device_["id"].s(), o.name = device_["name"].s(), o.fp = fp, o.port = server_->port();
+    o.ports.tcp = server_->port(), o.ports.udp = udp_;
+    o.win = kWin, o.reclaim = true, o.log = [this](const std::string &x) { log(x); };
+    discovery_ = std::make_unique<Discovery>(loop_, o);
+    discovery_->onChange = [this] { push(); };
+    discovery_->start();
+    push();
+  }
+  void stop() {
+    if (input_) input_->release();
+    if (helper_) helper_->stop();
+    screens_.reset(), discovery_.reset();
+    if (server_) server_->current = nullptr;
+    pairing_.reset(), server_.reset(), input_.reset(), helper_.reset(), quiet_.reset();
+  }
+
+  PcScreen::Config screenConfig() const {
+    const Json &p = settings_["pcScreen"];
+    PcScreen::Config c;
+    c.monitor = p["monitor"].s(), c.extendSize = p["extendSize"].s(), c.mbps = p["mbps"].num(30), c.fps = p["fps"].i(), c.maxHeight = p["maxHeight"].i();
+    c.sound = p["sound"].yes(), c.remote = p["remote"].yes(), c.input = p["input"].yes(), c.codec = p["codec"].s();
+    c.steady = settings_["monitor"]["pacing"].is("steady");
+    return c;
+  }
+
+  // ---- what the pages show (main.js buildState) ----
+
+  static Json addresses() {
+    Json l = Json::List{};
+    for (const Iface &i : Ifaces::list()) l.push(i.address);
+    return l;
+  }
+  static Json over(const Json &a, const Json &b) { // {...a, ...b}
+    if (a.kind() != Json::Object || b.kind() != Json::Object) return b;
+    Json o = a;
+    for (const auto &[k, v] : b.map()) o.set(k, v);
+    return o;
+  }
+  static std::string osAccent(const Json &sys) {
+    const std::string &a = sys["accent"].s();
+    return a.size() >= 6 && a.find_first_not_of("0123456789abcdefABCDEF") == std::string::npos ? lower("#" + a.substr(0, 6)) : "";
+  }
+  Json look() const { // look.js view(); a plugin's theme waits for plugins
+    const Json &ui = settings_["ui"];
+    const std::string os = osAccent(sys_), a = ui["accent"].s(), &style = ui["style"].s();
+    Json o = base_["look"].kind() == Json::Object ? base_["look"] : Json{};
+    o.set("style", style == "simple" ? "simple" : "glass"), o.set("skin", Json()), o.set("skins", Json::List{});
+    for (const char *k : {"theme", "accent", "themeAccent", "backdrop", "brand", "tray", "logo"}) o.set(k, ui[k].s());
+    o.set("os", os.empty() ? kBlue : os), o.set("color", !a.empty() ? a : !os.empty() ? os : kBlue);
+    Json l = Json::List{};
+    for (const char *c : {kBlue, "#5e5ce6", "#bf5af2", "#d6409f", "#ff375f", "#ff453a", "#ff7a59", "#ff9f0a", "#30d158", "#00c7be", "#32ade6", "#ac8e68", "#8e8e93"}) l.push(c);
+    o.set("accents", l);
+    return o;
+  }
+  bool dark() const { return settings_["ui"]["theme"].is("dark") || (!settings_["ui"]["theme"].is("light") && sys_["dark"].yes()); }
+
+  Json state() const {
+    Json o = base_;
+    for (const auto &[k, v] : settings_.map()) o.set(k, base_.has(k) ? over(v, base_[k]) : v); // {...settings.x, ...x.view()}
+    const SessionPtr c = now();
+    const Json req = pairing_ ? pairing_->pendingView() : Json(), guests = pairing_ ? pairing_->list() : Json(Json::List{});
+    o.set("device", device_);
+    o.set("modules", Json{{"off", settings_["modules"]["off"]}, {"atStart", settings_["modules"]["off"]}, {"restart", false}, {"restore", Json::List{}}});
+    o.set("link", Json{{"state", c ? "connected" : "not_paired"}, {"rtt", c && c->rtt >= 0 ? Json(c->rtt) : Json()}, {"message", ""}, {"busy", ""}, {"macName", c ? c->name : ""}, {"address", c ? c->address : ""}, {"transport", c ? (c->ble ? "ble" : "ip") : ""}});
+    o.set("pairing", req ? Json{{"phase", "request"}, {"role", "host"}, {"macName", req["name"]}, {"os", req["os"]}, {"code", req["code"].s()}, {"allowed", req["allowed"]}, {"wired", req["wired"]}, {"qr", req["qr"]}, {"address", ""}} : Json());
+    o.set("paired", Json()), o.set("guests", guests);
+    o.set("session", c ? Json{{"role", "host"}, {"id", c->deviceId}, {"name", c->name}, {"os", c->os.empty() ? "win" : c->os}} : Json());
+    o.set("host", Json{{"on", hostError_.empty() && server_ && server_->port() > 0}, {"error", hostError_}});
+    Json peer;
+    if (c) peer = Json{{"os", c->os}, {"name", c->name}, {"id", c->deviceId}, {"role", "guest"}};
+    else for (const Json &g : guests.list()) if (!peer || g["lastSeen"].num() > peer["at"].num()) peer = Json{{"os", g["os"]}, {"name", g["name"]}, {"id", g["id"]}, {"role", "guest"}, {"at", g["lastSeen"].num()}};
+    peer.kind() == Json::Object ? peer.erase("at") : void();
+    o.set("peer", peer);
+    Json found = Json::List{};
+    if (discovery_) for (const Json &d : discovery_->list()) found.push(d);
+    std::stable_sort(found.items().begin(), found.items().end(), [](const Json &a, const Json &b) { return a["invited"].yes() != b["invited"].yes() ? a["invited"].yes() : lower(a["name"].s()) < lower(b["name"].s()); });
+    o.set("found", found);
+    o.set("discovery", discovery_ ? discovery_->status() : Json{{"on", false}, {"error", ""}});
+    o.set("addresses", addresses());
+    o.set("look", look()), o.set("ui", settings_["ui"]), o.set("version", version_), o.set("about", about());
+    o.set("ports", Json{{"tcp", server_ ? server_->port() : 0}, {"udp", udp_}, {"one", false}});
+    o.set("startup", false), o.set("deck", Json());
+    if (screens_) {
+      const Json v = screens_->view();
+      Json p = over(over(settings_["pcScreen"], base_["pcScreen"]), v["share"]);
+      p.set("own", true);
+      if (v["out"]) p.set("stats", v["out"]);
+      o.set("pcScreen", p);
+    }
+    const std::string bad = helper_ ? helper_->error() : "";
+    o.ref("kvmState").set("helper", bad);
+    Json miss = Json::List{};
+    if (!bad.empty()) miss.push("helper");
+    o.set("setup", over(settings_["setup"], Json{{"missing", miss}, {"show", false}}));
+    return o;
+  }
+  Json about() const {
+    return Json{{"app", Json{{"name", kWin ? "TwinDesk for Windows" : "TwinDesk for Linux"}, {"thanks", ""}, {"version", version_}, {"electron", ""}, {"chrome", ""}, {"node", ""}, {"arch", "64-bit Intel/AMD (x64)"}}},
+      {"pc", Json{{"host", device_["name"]}, {"os", systemName()}, {"kernel", ""}, {"cpu", ""}, {"cores", int(std::thread::hardware_concurrency())}, {"memory", ""}, {"arch", "64-bit Intel/AMD (x64)"}}}};
+  }
+  // Many things may change at once: one state for all of them.
+  void push() {
+    if (pushing_ || !window_) return;
+    pushing_ = loop_.after(40, [this] {
+      pushing_ = 0;
+      trayMenu();
+      if (loaded_) page("state", state());
+    });
+  }
+
+  // ---- the window ----
+
+  void in(const Json &m) { window_->send("win.js", Json{{"id", win_}, {"code", "window.__td&&__td(" + Json(token_).text() + "," + m.text() + ")"}}); }
+  void page(const char *channel, const Json &v) { if (win_) in(Json{{"c", channel}, {"a", Json::List{v}}}); }
+
+  void open(const std::string &tab = "") {
+    if (win_) {
+      window_->send("win.show", Json{{"id", win_}, {"on", true}, {"focus", true}});
+      if (minimized_) window_->send("win.set", Json{{"id", win_}, {"k", "min"}, {"v", false}});
+      window_->send("win.focus", Json{{"id", win_}});
+      if (!tab.empty()) loaded_ ? page("go", tab) : void(go_ = tab);
+      return;
+    }
+    win_ = ++ids_, loaded_ = shown_ = minimized_ = maximized_ = false, go_ = tab, token_ = randomHex(24);
+    const Json &b = settings_["windows"]["main"], &area = sys_["displays"].at(0)["workArea"];
+    const int w = b["width"].i(900), h = b["height"].i(680);
+    const int x = b["x"].kind() == Json::Number ? b["x"].i() : area["x"].i() + (area["width"].i(1280) - w) / 2, y = b["y"].kind() == Json::Number ? b["y"].i() : area["y"].i() + (area["height"].i(800) - h) / 2;
+    std::string bridge = slurp(app_ / ".." / "native" / "shell" / "page" / "bridge.js");
+    bridge.erase(bridge.find_last_not_of(" \r\n\t") + 1);
+    const Json env{{"platform", kWin ? "win32" : "linux"}, {"arch", "x64"}, {"edges", !kWin}, {"log", true}, {"bar", Json()}};
+    window_->send("win.new", Json{{"id", win_}, {"x", x}, {"y", y}, {"width", w}, {"height", h}, {"title", "TwinDesk"}, {"frame", false}, {"titleBarStyle", "hidden"}, {"transparent", false},
+      {"background", settings_["ui"]["style"].is("simple") ? (dark() ? "#1e1e1f" : "#f2f2f5") : dark() ? "#151518" : "#f2f2f5"}, {"top", false}, {"skipTaskbar", false}, {"focusable", true}, {"resizable", true}, {"minimizable", true},
+      {"maximizable", true}, {"contentSize", false}, {"min", Json::List{720, 480}}, {"max", Json::List{0, 0}}, {"type", ""}, {"shadow", true}, {"parent", 0}, {"modal", false}, {"icon", picture(kIcon)}, {"partition", ""}, {"autoplay", false},
+      {"throttle", true}, {"token", token_}, {"script", bridge + "(" + Json(token_).text() + "," + env.text() + ",[function(require,process,exports,module){" + slurp(app_ / "preload-app.js") + "\n}]);"}});
+    const Json l = look();
+    std::string q;
+    const auto add = [&](const char *k, const std::string &v) { q += (q.empty() ? "?" : "&") + std::string(k) + "=" + percent(v, "-_.*"); };
+    const std::string &lang = settings_["ui"]["language"].s();
+    add("language", lang.empty() ? "en" : lang), add("line", "All your computers and phones as one workspace"), add("by", "by inukaasith\nv" + version_);
+    for (const char *k : {"style", "backdrop", "brand"}) add(k[0] == 's' ? "look" : k, l[k].s());
+    add("accent", l["color"].s());
+    std::string file = fs::weakly_canonical(app_ / "app.html").u8string();
+    std::replace(file.begin(), file.end(), '\\', '/');
+    window_->send("win.load", Json{{"id", win_}, {"url", (kWin ? "file:///" : "file://") + percent(file, "/:-_.~!$&'()*+,;=@") + q}});
+  }
+  // As a PNG, whatever it is. Waits for the window: asked for while starting, kept after.
+  const std::string &picture(const std::string &name) {
+    const auto x = pictures_.find(name);
+    if (x != pictures_.end()) return x->second;
+    return pictures_[name] = window_->ask("image", Json{{"path", fs::weakly_canonical(app_ / "assets" / name).u8string()}, {"ops", Json::List{}}, {"out", "png"}}).s();
+  }
+  void show() {
+    if (shown_) return;
+    shown_ = true;
+    window_->send("win.show", Json{{"id", win_}, {"on", true}, {"focus", true}});
+  }
+  void close() {
+    if (!win_) return;
+    save();
+    window_->send("win.gone", Json{{"id", win_}});
+    win_ = 0, loaded_ = false;
+  }
+
+  void said(const Json &m) {
+    const std::string &e = m["e"].s();
+    if (e == "quit") return loop_.stop();
+    if (e == "second" || e == "activate") return open();
+    if (e == "tray") return m["item"] ? clicked(m["item"].i()) : open();
+    if (e == "theme") return sys_.set("dark", m["dark"]), sys_.set("accent", m["accent"]), push();
+    if (e == "displays") return sys_.set("displays", m["list"]), screens_->findMonitors(), push();
+    if (!win_ || m["id"].i() != win_) return;
+    if (e == "page") {
+      Json a;
+      if (Json::parse(m["m"].s(), a)) heard(a);
+    } else if (e == "load") {
+      if (m["at"].is("commit")) show();
+      else if (m["at"].is("fail")) log("The page didn't load: " + m["url"].s() + " " + m["why"].s());
+      else if (m["at"].is("done")) {
+        loaded_ = true, show(), push();
+        if (!go_.empty()) page("go", go_), go_.clear();
+      }
+    } else if (e == "close") close();
+    else if (e == "state") {
+      const bool was = maximized_;
+      maximized_ = m["max"].yes(), minimized_ = m["min"].yes();
+      if (!maximized_ && !minimized_ && !m["full"].yes()) bounds_ = m["bounds"];
+      if (was != maximized_) in(Json{{"w", Json{{"on", maximized_}, {"full", m["full"].yes()}}}}), page("win:maximized", maximized_);
+    } else if (e == "leave" || e == "popup") window_->send("open", Json{{"url", m["url"]}});
+    else if (e == "crashed") {
+      log("The page crashed: " + m["why"].s());
+      const bool again = shown_ && loop_.now() - crashed_ > 60000;
+      crashed_ = loop_.now(), close();
+      if (again) open();
+    }
+  }
+  void set(const char *k, Json v) { window_->send("win.set", Json{{"id", win_}, {"k", k}, {"v", std::move(v)}}); }
+  void heard(const Json &m) {
+    const std::string &kind = m.at(0).s();
+    if (kind == "invoke") {
+      Json back{{"r", m.at(3)}};
+      try {
+        back.set("v", call(m.at(1).s(), m.at(2)));
+      } catch (const std::exception &e) {
+        log(m.at(1).s() + ": " + e.what()), back.set("e", std::string("Error: ") + e.what());
+      }
+      if (win_) in(back);
+    } else if (kind == "send") {
+      const std::string &c = m.at(1).s();
+      if (c == "win:minimize") set("min", true);
+      else if (c == "win:maximize") set("max", !maximized_);
+      else if (c == "win:close") close();
+      else missing(c);
+    } else if (kind == "log") {
+      if (m.at(1).num() >= 3) log("[page] " + m.at(2).s().substr(0, 600));
+    } else if (kind == "zoom") set("max", !maximized_);
+    else if (kind == "min") set("min", true);
+    else if (kind == "close") close();
+  }
+
+  // ---- what a page asks (ipc.js) ----
+
+  void missing(const std::string &what) { if (told_.insert(what).second) log("not without Node.js yet: " + what); }
+  void save() {
+    if (bounds_.kind() == Json::Object) settings_.ref("windows").set("main", bounds_);
+    if (!store_.write("settings.json", settings_)) log("The settings couldn't be saved");
+  }
+  bool change(const char *section, const Json &partial) {
+    if (!settings::apply(settings_, section, partial, kWin)) return false;
+    save(), push();
+    return true;
+  }
+  static Json plain(const Json &v) { return v["$u"].is(1) ? Json() : v; } // undefined
+
+  Json call(const std::string &name, const Json &args) {
+    const Json a = plain(args.at(0));
+    if (name == "getState") return state();
+    if (name == "win:isMaximized") return maximized_;
+    if (name == "respondPair") pairing_->respond(a.yes());
+    else if (name == "cancelPair") pairing_->respond(false);
+    else if (name == "forgetGuest") pairing_->forget(a.s()), push();
+    else if (name == "disconnect") server_->release(), push();
+    else if (name == "refreshFound") { if (discovery_) discovery_->refresh(); }
+    else if (name == "connectGuest") {
+      const Json d = discovery_ ? discovery_->get(a.s()) : Json();
+      if (d) pairing_->expect(a.s()), discovery_->invite(d["address"].s());
+    } else if (name == "qrPair") return qrPair();
+    else if (name == "setPcScreen") { if (change("pcScreen", a)) screens_->pcScreen().applyInput(), screens_->pcScreen().apply(); }
+    else if (name == "setPcScreenMode") screens_->pcScreen().setMode(a.s()), push();
+    else if (name == "setMonitor") { if (change("monitor", a)) screens_->pcScreen().apply(); }
+    else if (name == "setLook") {
+      Json p{std::initializer_list<std::pair<std::string, Json>>{}};
+      for (const char *k : {"style", "theme", "accent", "themeAccent", "backdrop", "tray", "logo", "brand"}) if (a[k].kind() == Json::String) p.set(k, a[k]);
+      if (!p.map().empty() && change("ui", p)) window_->send("theme", Json{{"v", settings_["ui"]["theme"].s()}});
+    } else if (name == "setLanguage") {
+      if (change("ui", Json{{"language", a}})) again_ = true, loop_.stop();
+    } else if (name == "relaunch") again_ = true, loop_.stop();
+    else if (name == "setTab") change("ui", Json{{"tab", a}});
+    else if (name == "phoneAssets") return Json{{"wallpaper", ""}, {"apps", Json::List{}}};
+    else if (name == "wallpaper") return "";
+    else if (name == "openLink") link(a.s());
+    else {
+      // The switch moves and is kept; what it switches comes with its part.
+      static const std::map<std::string, const char *> sections{{"setKvm", "kvm"}, {"setKeys", "keys"}, {"setApp", "app"}, {"setClipboard", "clipboard"}, {"setAudio", "audio"}, {"setFiles", "files"}, {"setNotifs", "notifs"},
+        {"setNet", "net"}, {"setUpdates", "updates"}, {"setMount", "mount"}, {"setPhone", "phone"}, {"setPcApps", "pcApps"}, {"setMacApps", "macApps"}, {"setTerminal", "terminal"}, {"setReZume", "rezume"}, {"setAncs", "ancs"}};
+      const auto x = sections.find(name);
+      if (x != sections.end()) change(x->second, a);
+      if (x == sections.end() || name != "setNet") missing(name);
+    }
+    return Json{{"$u", 1}};
+  }
+  Json qrPair() {
+    if (qr_.empty() || loop_.now() > qrUntil_) qr_ = randomHex(8), qrUntil_ = loop_.now() + 600000;
+    const Json l = addresses();
+    if (!server_->port() || l.list().empty()) return Json{{"url", ""}, {"why", l.list().empty() ? "No network" : "Starting…"}};
+    std::string at;
+    for (size_t k = 0; k < l.list().size() && k < 4; k++) at += (k ? "," : "") + l.at(k).s();
+    return Json{{"url", "twindesk://pair?id=" + percent(device_["id"].s(), "-_.*") + "&n=" + percent(device_["name"].s(), "-_.*") + "&a=" + percent(at, "-_.*") + "&p=" + std::to_string(server_->port()) + "&k=" + qr_}, {"until", qrUntil_}};
+  }
+  void link(const std::string &k) { // about.js LINKS
+    static const std::map<std::string, std::string> links{{"portfolio", "https://inukaasith.com"}, {"github", "https://github.com/InukaAsith/TwinDesk"}, {"releases", "https://github.com/InukaAsith/TwinDesk/releases"},
+      {"licence", "https://github.com/InukaAsith/TwinDesk/blob/main/LICENSE"}, {"siteDownload", "https://twindesk.org/#download"}, {"siteIphone", "https://twindesk.org/#iphone"}, {"siteAndroid", "https://twindesk.org/#android"}, {"phoneLink", "ms-phone:"}};
+    const auto x = links.find(k);
+    if (x != links.end()) window_->send("open", Json{{"url", x->second}});
+    else if (k == "logs") window_->send("open", Json{{"path", (data_ / "logs").u8string()}});
+  }
+
+  // ---- the tray ----
+
+  enum Item { kOpen = 1, kShare, kLeave, kQuit };
+  void tray() {
+    for (const std::string &x : {std::string(kIcon), trayFile(true)}) picture(x);
+    tray_ = ++ids_;
+    if (!window_->ask("tray.new", Json{{"id", tray_}, {"icon", picture(trayFile(bool(now())))}})) tray_ = 0, log("No tray here");
+    trayMenu();
+  }
+  static std::string trayFile(bool connected) { return kWin ? connected ? "tray-connected.ico" : "tray.ico" : "tray.png"; }
+  void trayMenu() {
+    if (!tray_) return;
+    const SessionPtr c = now();
+    const bool sharing = screens_ && !screens_->view()["share"]["mode"].is("off");
+    const std::string status = c ? "Connected to " + c->name : "Not connected";
+    const auto item = [](int id, const char *type, const std::string &label, bool on, bool checked) { return Json{{"id", id}, {"type", type}, {"label", label}, {"enabled", on}, {"checked", checked}, {"role", ""}, {"key", ""}, {"hint", ""}, {"icon", ""}}; };
+    Json l = Json::List{};
+    l.push(item(100, "normal", status, false, false)), l.push(item(101, "separator", "", true, false));
+    if (c) l.push(item(kShare, "checkbox", "Share Screen", true, sharing)), l.push(item(kLeave, "normal", "Disconnect", true, false)), l.push(item(102, "separator", "", true, false));
+    l.push(item(kOpen, "normal", "Open TwinDesk", true, false)), l.push(item(kQuit, "normal", "Quit TwinDesk", true, false));
+    const std::string t = l.text();
+    if (t == menu_) return;
+    menu_ = t;
+    window_->send("tray.menu", Json{{"id", tray_}, {"items", l}}), window_->send("tray.tip", Json{{"id", tray_}, {"text", "TwinDesk: " + status}});
+    window_->send("tray.icon", Json{{"id", tray_}, {"icon", picture(trayFile(bool(now())))}});
+  }
+  void clicked(int id) {
+    if (id == kOpen) open();
+    else if (id == kQuit) loop_.stop();
+    else if (id == kLeave) server_->release(), push();
+    else if (id == kShare) screens_->pcScreen().setMode(screens_->view()["share"]["mode"].is("off") ? "last" : "off");
+  }
+
+  static constexpr const char *kIcon = kWin ? "window.ico" : "icon.png";
+  std::map<std::string, std::string> pictures_;
+  static constexpr const char *kBlue = "#0a84ff";
+  Loop &loop_;
+  const fs::path app_, data_;
+  const Store store_;
+  const bool hidden_;
+  std::ofstream file_;
+  std::string version_, hostError_, token_, go_, qr_, menu_;
+  Json base_, settings_, device_, sys_, bounds_;
+  std::set<std::string> told_;
+  int ids_ = 0, win_ = 0, tray_ = 0, pushing_ = 0, udp_ = 0;
+  int64_t qrUntil_ = 0, crashed_ = 0;
+  bool loaded_ = false, shown_ = false, maximized_ = false, minimized_ = false, again_ = false;
+  RoleSwap in_, out_;
+  std::unique_ptr<WindowPipe> window_;
+  std::unique_ptr<Quiet> quiet_;
+  std::unique_ptr<Helper> helper_;
+  std::unique_ptr<RemoteInput> input_;
+  std::unique_ptr<Server> server_;
+  std::unique_ptr<Pairing> pairing_;
+  std::unique_ptr<Screens> screens_;
+  std::unique_ptr<Discovery> discovery_;
+};
+
+int start(const std::vector<std::string> &args) {
+  std::string app;
+  fs::path data = dataFolder();
+  bool hidden = false;
+  for (const std::string &a : args) {
+    if (a.rfind("--user-data-dir=", 0) == 0) data = fs::u8path(a.substr(16));
+    else if (a == "--hidden") hidden = true;
+    else if (app.empty() && a[0] != '-') app = a;
+  }
+  if (app.empty()) throw std::runtime_error("twindesk-engine <app folder>, started by the window");
+  Loop loop;
+  return App(loop, fs::u8path(app), data, hidden).run();
+}
+
+} // namespace
+
+#ifdef _WIN32
+int wmain(int argc, wchar_t **argv) try {
+  std::vector<std::string> args;
+  for (int k = 1; k < argc; k++) args.push_back(narrow(argv[k]));
+  return start(args);
+#else
+int main(int argc, char **argv) try {
+  return start({argv + 1, argv + argc});
+#endif
+} catch (const std::exception &e) {
+  std::cerr << "TwinDesk can't start: " << e.what() << std::endl;
+  return 1;
+}

@@ -82,6 +82,10 @@ jobs:
         if: ${{ !cancelled() && steps.packed.outcome == 'success' }}
         shell: pwsh
         run: native/shell/test/preview.ps1
+      - name: The same without Node.js
+        if: ${{ !cancelled() && steps.packed.outcome == 'success' }}
+        shell: pwsh
+        run: native/shell/test/preview.ps1 -name 'TwinDesk 4 Native' -port 47820 -ready 'Mouse and keys: ready' -seenIn seen\native
       - name: A tablet gets the preview's screen
         if: ${{ !cancelled() && steps.packed.outcome == 'success' }}
         shell: bash
