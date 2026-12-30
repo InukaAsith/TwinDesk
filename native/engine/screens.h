@@ -5,11 +5,13 @@
 //   tds.answer viewer -> sharer  {session, port}
 //   tds.stop   sharer -> viewer  {session}
 //   tds.leave  viewer -> sharer  {session, why?}   the line didn't come up, or broke
-// Only with a device whose hello or welcome said tds: 1.
+// Only with a device whose hello or welcome said tds: 1. Older TwinDesks, phones and browsers get WebRTC: sender.cpp out, and
+// rtc.* in for the window, as today.
 #pragma once
 #include "child.h"
 #include "pcscreen.h"
 #include "screen.h"
+#include "sender.h"
 
 namespace td {
 
@@ -22,6 +24,8 @@ public:
     std::function<PcScreen::Config()> config;
     std::function<void()> change;
     // These may be missing.
+    std::function<const void *()> screenSocket; // sender.h
+    std::function<Json()> ice;
     std::function<bool()> inputAllowed;
     std::function<void(const Json &, const ScreenRect &)> input;
     std::function<void()> inputRelease;
@@ -35,7 +39,7 @@ public:
   void welcome();
   void closed();
   void transport() { pcScreen_.apply(); }
-  void message(const Json &m);
+  void message(const Json &m, const void *ws = nullptr); // ws: the connection it came through
   static bool ours(const Json &m); // is it one for message()?
 
   PcScreen &pcScreen() { return pcScreen_; }
@@ -45,16 +49,19 @@ public:
 
 private:
   PcScreen::Hooks pcScreenHooks();
+  Sender::Hooks senderHooks();
   Screen::Hooks screenHooks();
   // sharer
   int start(const PcScreen::Start &o);
   void stop(int session, bool tell);
   void sharerSaid(int session, const Json &m);
   void ended(int session, const std::string &status, const std::string &error);
+  void toWin(const Json &m);
   // viewer
   void openWindow();
   void viewerSaid(const Json &m);
   void offer(const Json &m);
+  void relay(const Json &m);
   void viewerGone();
   void sayTitle();
 
@@ -63,12 +70,16 @@ private:
   const Hooks on_;
   std::vector<ScreenDisplay> displays_;
   std::unique_ptr<Child> finder_, sharer_, viewer_;
-  int counter_ = 0, sending_ = 0, watched_ = 0; // the sessions, ours out and theirs in
+  int sending_ = 0, watched_ = 0; // TdStream's sessions, ours out and theirs in
+  Json watching_; // WebRTC's in: its session
+  ScreenRect rect_;
+  std::map<int, std::unique_ptr<Child>> windows_; // what sends through WebRTC, by session
   bool live_ = false;
   Json out_, in_; // the last stats
   Screen::Window window_;
   std::string title_;
   std::shared_ptr<bool> alive_ = std::make_shared<bool>(true);
+  Sender sender_;
   PcScreen pcScreen_;
   Screen screen_;
 };

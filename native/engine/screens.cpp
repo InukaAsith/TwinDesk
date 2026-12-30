@@ -11,7 +11,7 @@ bool session(const Json &m) { return whole(m["session"], 1, 1e9); }
 } // namespace
 
 Screens::Screens(Loop &loop, std::string program, Hooks hooks)
-    : loop_(loop), program_(std::move(program)), on_(std::move(hooks)),
+    : loop_(loop), program_(std::move(program)), on_(std::move(hooks)), sender_(senderHooks()),
 #ifdef __APPLE__
       pcScreen_(loop, pcScreenHooks(), std::make_shared<PcScreen::Picked>(), false),
 #else
@@ -47,7 +47,7 @@ void Screens::findMonitors() {
 
 bool Screens::ours(const Json &m) {
   const std::string &t = m["t"].s();
-  for (const char *p : {"tds.", "screen.", "stream.", "in."}) if (t.compare(0, strlen(p), p) == 0) return true;
+  for (const char *p : {"tds.", "screen.", "stream.", "in.", "rtc.", "rtc2."}) if (t.compare(0, strlen(p), p) == 0) return true;
   return false;
 }
 
@@ -59,11 +59,12 @@ void Screens::welcome() {
 
 void Screens::closed() {
   viewerGone();
+  sender_.closed();
   pcScreen_.closed();
   screen_.closed(on_.peerName());
 }
 
-void Screens::message(const Json &m) {
+void Screens::message(const Json &m, const void *ws) {
   const Json &t = m["t"];
   if (t.is("tds.offer")) return offer(m);
   if (t.is("tds.answer")) {
@@ -78,6 +79,9 @@ void Screens::message(const Json &m) {
     if (watched_ && m["session"].is(watched_)) viewerGone();
     return;
   }
+  if (t.is("rtc.offer") || t.is("rtc.ice")) return relay(m);
+  if (t.is("stream.stop")) viewerGone();
+  sender_.message(m, ws);
   pcScreen_.message(m);
   screen_.message(m, on_.peerName());
 }
@@ -118,13 +122,16 @@ PcScreen::Hooks Screens::pcScreenHooks() {
 }
 
 int Screens::start(const PcScreen::Start &o) {
-  const int s = sending_ = ++counter_;
   live_ = false;
   out_ = Json();
-  if (!on_.tds()) { // an older TwinDesk, a phone or a browser: WebRTC, the piece `share-rtc`
-    loop_.post([this, alive = alive_, s] { if (*alive) ended(s, "failed", "The other device has no TdStream"); });
-    return s;
+  if (!on_.tds()) { // an older TwinDesk, a phone or a browser: WebRTC
+    rect_ = o.rect;
+    Json opts{{"sourceId", o.sourceId}, {"width", o.width}, {"height", o.height}, {"detailSource", o.detailWidth > 0 ? Json{{"width", o.detailWidth}, {"height", o.detailHeight}} : Json()},
+      {"mbps", o.mbps}, {"fps", o.fps}, {"steady", o.steady}, {"audio", false}, {"audioLabel", o.audioLabel}, {"offer", Json{{"kind", "screen"}, {"width", o.width}, {"height", o.height}}}};
+    sending_ = 0;
+    return sender_.start(opts);
   }
+  const int s = sending_ = sender_.number();
   const std::string key = randomHex(32);
   sharer_ = std::make_unique<Child>(loop_, std::vector<std::string>{program_, "share"},
     [this, s, key, w = o.width, h = o.height](const Json &m) {
@@ -167,12 +174,44 @@ void Screens::ended(int s, const std::string &status, const std::string &error) 
 }
 
 void Screens::stop(int s, bool tell) {
+  if (sender_.live(s)) return out_ = Json(), sender_.stop(s, tell);
   if (s != sending_) return;
-  const bool began = bool(sharer_); // else it was never offered: an older one isn't told of it either
   sending_ = 0, live_ = false;
   sharer_.reset();
   out_ = Json();
-  if (began && tell && on_.connected()) on_.send({{"t", "tds.stop"}, {"session", s}});
+  if (tell && on_.connected()) on_.send({{"t", "tds.stop"}, {"session", s}});
+}
+
+// Through WebRTC. One program for each session, from its start to its stop.
+Sender::Hooks Screens::senderHooks() {
+  Sender::Hooks h;
+  h.connected = on_.connected, h.send = on_.send, h.peerOs = on_.peerOs, h.screenSocket = on_.screenSocket, h.ice = on_.ice;
+  h.codec = [this] { return on_.config().codec; };
+  h.toWin = [this](const Json &m) { toWin(m); };
+  h.state = [this](int s, const std::string &status, const std::string &error) {
+    if (on_.log) on_.log("WebRTC " + std::to_string(s) + " " + status + (error.empty() ? "" : ": " + error));
+    if (error.compare(0, 10, "Capturing:") == 0 || status == "ended") findMonitors();
+    pcScreen_.sender(s, status, error);
+  };
+  h.stats = [this](int s, const Json &m) {
+    out_ = m;
+    pcScreen_.senderStats(s, m);
+  };
+  return h;
+}
+
+void Screens::toWin(const Json &m) {
+  const int s = m["session"].i();
+  if (m["t"].is("stop")) return void(windows_.erase(s));
+  if (m["t"].is("start")) {
+    // What it says comes a turn later: it may end the session, and with it the Child that is speaking.
+    const auto from = [this, alive = alive_](const Json &x) { loop_.post([this, alive, x] { if (*alive) sender_.fromWin(x); }); };
+    windows_[s] = std::make_unique<Child>(loop_, std::vector<std::string>{program_, "share"}, from, [from, s] { from(Json{{"session", s}, {"status", "ended"}, {"error", "Capturing: it stopped"}}); });
+    Json x = m;
+    x.set("rect", Json{{"x", rect_.x}, {"y", rect_.y}, {"w", rect_.w}, {"h", rect_.h}});
+    return windows_[s]->say(x);
+  }
+  if (const auto w = windows_.find(s); w != windows_.end()) w->second->say(m);
 }
 
 // ---- the viewer ----
@@ -185,7 +224,7 @@ Screen::Hooks Screens::screenHooks() {
   h.open = [this] { openWindow(); };
   h.hide = [this] { // the program goes with its window
     if (watched_) on_.send({{"t", "tds.leave"}, {"session", watched_}});
-    watched_ = 0, in_ = Json();
+    watched_ = 0, watching_ = in_ = Json();
     viewer_.reset();
     window_ = {};
     screen_.stop(on_.peerName());
@@ -221,6 +260,16 @@ void Screens::viewerSaid(const Json &m) {
     window_.shown = true, window_.minimized = m["what"].is("minimized");
     return screen_.windowChanged();
   }
+  if (watching_.kind() == Json::Number && m["session"].kind() == Json::Number && m["session"].num() == watching_.num()) {
+    if (m["t"].is("rtc.answer") || m["t"].is("rtc.ice")) return on_.send(m);
+    if (say.is("line") && on_.log) on_.log("WebRTC from there " + watching_.text() + " " + m["state"].s() + (m["error"] ? ": " + m["error"].s() : ""));
+    if (say.is("stats")) {
+      in_ = m;
+      screen_.stats(m);
+      if (on_.change) on_.change();
+    }
+    return;
+  }
   if (!watched_ || !m["session"].is(watched_)) return; // of one before
   if (say.is("ready") && port(m)) on_.send({{"t", "tds.answer"}, {"session", watched_}, {"port", m["port"]}});
   else if (say.is("showing")) screen_.onInfo("Shared screen", m["width"].i(), m["height"].i(), on_.peerName());
@@ -238,15 +287,27 @@ void Screens::viewerSaid(const Json &m) {
 void Screens::offer(const Json &m) {
   if (!session(m) || !port(m) || !isHex(m["key"].s(), 64)) return;
   if (!viewer_) return on_.send({{"t", "tds.leave"}, {"session", m["session"]}}); // closed meanwhile
-  watched_ = m["session"].i(), in_ = Json();
+  watched_ = m["session"].i(), watching_ = in_ = Json();
   viewer_->say({{"op", "join"}, {"session", watched_}, {"key", m["key"]}, {"ip", on_.address()}, {"port", m["port"]}});
+}
+
+// rtc.offer and rtc.ice for the window. Closed meanwhile: it isn't shown, and our screen.policy has said so.
+void Screens::relay(const Json &m) {
+  if (!viewer_ || !session(m)) return;
+  if (m["t"].is("rtc.ice")) {
+    if (watching_.kind() == Json::Number && m["session"].num() == watching_.num()) viewer_->say(m);
+    return;
+  }
+  if (m["sdp"].kind() != Json::String) return;
+  watched_ = 0, watching_ = m["session"], in_ = Json();
+  viewer_->say(Json{{"t", "rtc.offer"}, {"session", watching_}, {"sdp", m["sdp"]}, {"steady", on_.config().steady}});
 }
 
 // The picture has ended; the window waits for the next one.
 void Screens::viewerGone() {
-  if (!watched_) return;
-  watched_ = 0, in_ = Json();
-  if (viewer_) viewer_->say({{"op", "leave"}});
+  if (!watched_ && watching_.kind() == Json::Null) return;
+  watched_ = 0, watching_ = in_ = Json();
+  if (viewer_) viewer_->say({{"t", "stream.stop"}});
   screen_.stop(on_.peerName());
 }
 

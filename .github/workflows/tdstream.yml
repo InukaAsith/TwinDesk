@@ -70,7 +70,7 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
-      - run: native/screen/build-mac.sh
+      - run: brew install --quiet openssl@3 || true; native/screen/build-mac.sh
       - name: This Mac's screen through TdStream
         run: |
           sysctl -n machdep.cpu.brand_string; sw_vers -productVersion
@@ -80,7 +80,6 @@ jobs:
           exit ${bad:-0}
       - name: Shared start to finish between two engines
         run: |
-          brew install --quiet openssl@3 || true
           o=$(brew --prefix openssl@3)
           CXX="clang++ -I$o/include -L$o/lib -Wno-unused-command-line-argument" native/screen/test/run.sh
   linux:
@@ -98,8 +97,10 @@ jobs:
             echo "== $how"; timeout 40 xvfb-run -a -s "-screen 0 1920x1080x24" native/screen/out/tdloop $how || bad=1
           done
           exit ${bad:-0}
-      - name: Shared start to finish between two engines
-        run: native/screen/test/run.sh
+      - name: Shared start to finish between two engines, and with today's app
+        run: |
+          mkdir /tmp/el && (cd /tmp/el && npm init -y >/dev/null && npm i --silent electron@44 && { test -x node_modules/electron/dist/electron || node node_modules/electron/install.js; })
+          ELECTRON=/tmp/el/node_modules/electron/dist/electron native/screen/test/run.sh
   windows:
     runs-on: windows-latest
     timeout-minutes: 15
