@@ -121,6 +121,8 @@ public:
   const std::string &bin() const { return bin_; }
   const std::string &server() const { return server_; }
   AdbTrack &track() { return track_; }
+  bool exists(const std::string &p) const { return o_.exists(p); }
+  std::weak_ptr<bool> alive() const { return alive_; }
 
   // Answers never come inside the call.
   void run(adb::Args args, Done done, int ms = 15000, std::optional<std::string> input = {});

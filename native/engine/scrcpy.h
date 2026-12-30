@@ -1,0 +1,138 @@
+// TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
+// A scrcpy-server session on a phone: {linux,windows,mac}/scrcpy.js. The server is pushed and started, then up to three connections
+// in order: video, audio, control. Several may run at once: one for the mouse, keyboard and clipboard, the mirror, one for each app's
+// window. Skip adbd (direct): the connections go to a small relay on the phone over Wi-Fi, sealed, and through adb when it
+// can't be reached.
+// It lives on the loop of the Adb it's given, and knows no other: the one with the pointer goes on Input's, with an Adb there.
+#pragma once
+#include "adb.h"
+#include "phoneinput.h"
+
+namespace td {
+
+class Scrcpy final : public PhoneHand {
+public:
+  struct Options {
+    bool video = true, audio = false, control = true;
+    int maxSize = 0, videoBitRate = 0;
+    double maxFps = 0;
+    std::optional<std::string> newDisplay; // "WxH/dpi": a display of its own, for an app
+    bool flex = false;
+    std::optional<int> displayId;
+    bool clipboardAutosync = false, opus = false, powerOn = true, stayAwake = false, keepActive = false, direct = false, lowLatency = false;
+    std::string audioSource, videoSource, cameraFacing, cameraSize, cameraAspectRatio;
+    std::optional<std::string> cameraId;
+    int cameraFps = 0;
+    bool cameraHighSpeed = false, cameraTorch = false;
+  };
+  struct Why { // in words, and as the pages' texts have it; key "": only words
+    std::string text, key;
+    Json vars;
+  };
+  struct Frame {
+    bool config = false, key = false;
+    int64_t pts = 0;
+    std::string data;
+  };
+  struct Hooks {
+    std::function<void()> ready;
+    std::function<void(const std::string &)> name, clipboard;
+    std::function<void(uint32_t w, uint32_t h)> size;
+    std::function<void(Frame &&)> video, audio;
+    std::function<void(uint32_t)> audioCodec; // 0, 1: it can't
+    std::function<void(const Why &)> closed; // once
+    std::function<void(const std::string &)> log;
+    std::vector<std::string> relays; // where the relay's jar may be
+  };
+  Scrcpy(Loop &loop, Adb &adb, std::string serial, Options o, Hooks h);
+  ~Scrcpy() override; // as stop(), without a word
+
+  void start(std::function<void(const Why *error)> done); // null: it's up. Never inside the call
+  void stop() override;
+  bool closed() const { return closed_; }
+  bool opus() const { return opus_; } // its sound comes as Opus
+  uint32_t width() const { return width_; }
+  uint32_t height() const { return height_; }
+  const std::string &id() const { return scid_; }
+
+  // ---- what it's told ----
+  void touch(int action, int64_t pointer, double x, double y, double w, double h, double pressure = 1, int actionButton = 0, int buttons = 0); // -1: the mouse
+  void mouse(int action, double x, double y, double w, double h, int actionButton, int buttons) override { touch(action, -1, x, y, w, h, buttons ? 1 : 0, actionButton, buttons); }
+  void scroll(double x, double y, double w, double h, double hs, double vs, int buttons = 0) override;
+  void key(int action, double keycode, double meta = 0, const std::string &text = "") override;
+  void text(const std::string &s);
+  void uhidCreate(int id, int vendor, int product, const std::string &name, const std::string &descriptor); // a keyboard or mouse of ours there
+  void uhidInput(int id, const std::string &report);
+  void uhidDestroy(int id);
+  void backOrScreenOn(int action) override;
+  void setClipboard(const std::string &s, bool paste = false);
+  void getClipboard();
+  void startApp(const std::string &name);
+  void resizeDisplay(int w, int h);
+  void setDisplayPower(bool on);
+  void scanFile(const std::string &path);
+  void setTorch(bool on);
+  enum Simple { ExpandNotifications = 5, ExpandSettings = 6, CollapsePanels = 7, Rotate = 11, ResetVideo = 17, ZoomIn = 19, ZoomOut = 20 };
+  void simple(Simple what);
+
+  struct Camera {
+    std::string id, facing;
+    std::vector<std::string> sizes;
+  };
+  static std::vector<Camera> cameras(const std::string &text);
+  static void listCameras(Loop &loop, Adb &adb, const std::string &serial, std::function<void(std::vector<Camera>)> done);
+
+  static constexpr const char *kVersion = "5.0.1";
+  static constexpr size_t kMost = 64u << 20; // of one frame
+
+private:
+  class Wire;
+  struct Stream {
+    int kind = 0; // 0 video, 1 audio, 2 control
+    std::unique_ptr<Wire> wire;
+    int step = 0;
+    bool first = false;
+    uint64_t flags = 0;
+    size_t want = 0;
+  };
+  template <class F> auto safe(F f) {
+    return [alive = std::weak_ptr<bool>(alive_), f = std::move(f)](auto &&...a) mutable { if (!alive.expired()) f(std::forward<decltype(a)>(a)...); };
+  }
+  void fail(const Why &w);
+  bool gone(); // closed while it started: ends that
+  void relay();
+  void relayFailed(const std::string &why);
+  void stopRelay();
+  void forward();
+  void server();
+  void first(int tries);
+  void next();
+  void up();
+  void read(size_t k);
+  bool step(Stream &s, std::string_view b, size_t &at);
+  void said(const std::string &piece);
+  void close(const Why &w);
+  void send(std::string b);
+  void log(const std::string &s) { if (h_.log) h_.log("[scrcpy " + scid_ + "] " + s); }
+
+  Loop &loop_;
+  Adb &adb_;
+  const std::string serial_, scid_;
+  const Options o_;
+  const Hooks h_;
+  std::string jar_, host_, key_; // key_: the relay's
+  int port_ = 0, relayPort_ = 0, missed_ = 0, timer_ = 0;
+  bool opus_ = false, closed_ = false, videoStarted_ = false, starting_ = false;
+  std::optional<std::pair<int, int>> resize_;
+  uint32_t width_ = 0, height_ = 0;
+  int64_t seq_ = 1;
+  std::vector<std::string> said_;
+  std::vector<Stream> streams_;
+  std::unique_ptr<Wire> trying_;
+  std::unique_ptr<Program> server_, relay_;
+  Why why_;
+  std::function<void(const Why *)> done_;
+  std::shared_ptr<bool> alive_ = std::make_shared<bool>(true);
+};
+
+} // namespace td

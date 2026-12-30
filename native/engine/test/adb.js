@@ -167,9 +167,10 @@ Module._load = function (name, parent, ...a) {
     const lists = Array.from({ length: n(6) }, () => Array.from({ length: n(3) }, () => pick(['a\tdevice\n', 'b c\toffline\r\n', 'é\tdevice x\n', 'none\n', '\tx\n'])).join(''));
     const bytes = Buffer.concat([Buffer.from(pick(['OKAY', 'OKAY', 'OKAY', 'FAIL', 'OK'])), ...lists.map(frame), Buffer.from(pick(['', 'zz', '0004ab', '-001']))]);
     const cuts = Array.from({ length: n(5) }, () => n(bytes.length)).sort((a, b) => a - b);
-    let asked = [];
+    let asked = [], ended = 0;
     const server = net.createServer(async (c) => {
       c.on('error', () => {});
+      c.on('close', () => ended++);
       c.once('data', async (d) => {
         asked.push(String(d));
         let at = 0;
@@ -183,13 +184,14 @@ Module._load = function (name, parent, ...a) {
     const t = new AdbTrack({ port });
     t.on('change', (l) => js.push(plain(l)));
     t.ensure(), t.ensure();
-    await wait(400);
+    const both = async (k) => { for (let i = 0; i < 400 && ended < k; i++) await wait(50); await wait(150); }; // a slow computer takes its time
+    await both(1);
     // One of them at a time in the C++ program: its track is replaced by the next, so each has a program of its own.
     const p = cp.spawn(bin, [], { stdio: ['pipe', 'pipe', 'inherit'] });
     let got = '';
     p.stdout.on('data', (d) => { got += d; });
     p.stdin.write(JSON.stringify({ op: 'track', id: 1, port }) + '\n');
-    await wait(900);
+    await both(2);
     p.stdin.end();
     await new Promise((r) => p.on('close', r));
     for (const l of got.split('\n').filter(Boolean)) ours.push(JSON.parse(l).r);

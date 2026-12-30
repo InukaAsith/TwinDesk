@@ -1,6 +1,7 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
 // engine/adb.cpp for adb.js: one op a line in, what came of it out, with the op's number.
 #include "../adb.h"
+#include "hand.h"
 #include "lines.h"
 #ifndef _WIN32
 #include <sys/stat.h>
@@ -9,25 +10,6 @@
 using namespace td;
 
 namespace {
-
-struct Hand final : Clock { // moved by hand, for the QR code
-  int64_t at = 1000000;
-  int next = 0;
-  std::map<int, std::pair<int64_t, std::function<void()>>> timers;
-  int64_t now() override { return at; }
-  int after(int ms, std::function<void()> fn) override { return timers[++next] = {at + ms, std::move(fn)}, next; }
-  void cancel(int id) override { timers.erase(id); }
-  void pass(int64_t ms) {
-    for (const int64_t until = at + ms;;) {
-      auto n = timers.end();
-      for (auto i = timers.begin(); i != timers.end(); ++i) if (i->second.first <= until && (n == timers.end() || i->second.first < n->second.first)) n = i;
-      if (n == timers.end()) return void(at = until);
-      const auto fn = std::move(n->second.second);
-      at = n->second.first, timers.erase(n);
-      fn();
-    }
-  }
-};
 
 Json of(const adb::Service &s) {
   Json o{{"name", s.name}, {"type", s.pairing ? "pairing" : "connect"}, {"address", s.address}, {"port", s.port}};
