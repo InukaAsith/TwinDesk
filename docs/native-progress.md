@@ -219,12 +219,12 @@ Branch `native-files-https`, with `native` merged in. Finished as listed under *
 
 **Not tested:** two real computers, real Wi-Fi, a phone, Windows, how fast it is next to today's.
 
-**Still on the engine's main thread** (seen in the code, not measured): a file that goes as one stream over HTTPS is hashed, encrypted
-and decrypted there, as today's app does on its own. The ranges aren't: their engine is a thread. It breaks *The mouse never waits*
-for "every other piece", so it's open.
+**Still on the engine's main thread** (seen in the code, not measured): a file that goes as one stream over HTTPS is encrypted
+and decrypted there, as in today's app. It's read and hashed on `Disk`'s threads, and the ranges' engine is a thread. *The mouse never
+waits* wants big work off the main thread, so it's open.
 
 **What comes next, in this order**
-1. The one stream's hashing and encryption off the main thread. Hashing can go to `Disk`'s threads. The encryption is harder: the
-   connection comes in on the session's port, so `web` would hand it to another loop, as the relay does (`oneport.h`).
+1. The one stream's encryption off the main thread. The connection comes in on the session's port, so `web` would hand it to
+   another loop, as the relay does (`oneport.h`).
 2. `files-mesh`, then `files-receive`.
 3. Windows, after `sockets-win`.
