@@ -78,7 +78,7 @@ struct Session {
 
 pub struct Lane {
     sock: Option<Arc<UdpSocket>>,
-    sock4: Option<Arc<UdpSocket>>, // Windows: IPv4 on the same port (qWAVE can't flow a dual-stack socket's IPv4)
+    sock4: Option<Arc<UdpSocket>>, // Windows and the Mac: IPv4 on the same port (make_socket)
     v6: bool,
     port: u16,
     active: bool,
@@ -839,9 +839,9 @@ mod tests {
     // The last of a few quick moves waits for the lane's own thread: a millisecond or two, on Windows too.
     #[test]
     fn a_lanes_port_is_its_own_on_ipv4_too() {
-        let held: Vec<UdpSocket> = (0..900).filter_map(|_| UdpSocket::bind("0.0.0.0:0").ok()).collect();
+        let held: Vec<UdpSocket> = (0..150).filter_map(|_| UdpSocket::bind("0.0.0.0:0").ok()).collect();
         let theirs: std::collections::HashSet<u16> = held.iter().map(|s| s.local_addr().unwrap().port()).collect();
-        for _ in 0..200 {
+        for _ in 0..300 { // few are open at a time: a Mac allows 256
             let (s, _, s4) = make_socket().expect("a socket");
             let port = s.local_addr().unwrap().port();
             assert!(!theirs.contains(&port), "{port} is someone else's on IPv4");
