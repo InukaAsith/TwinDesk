@@ -1,12 +1,7 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
 #include "ble.h"
 #include "js.h"
-#include <arpa/inet.h>
-#include <cerrno>
-#include <fcntl.h>
-#include <netinet/tcp.h>
-#include <sys/socket.h>
-#include <unistd.h>
+#include "net.h"
 
 namespace td {
 
@@ -50,7 +45,6 @@ sockaddr_in home(int port) {
   a.sin_family = AF_INET, a.sin_port = htons(uint16_t(port)), a.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
   return a;
 }
-void nonblocking(int fd) { fcntl(fd, F_SETFL, fcntl(fd, F_GETFL) | O_NONBLOCK), fcntl(fd, F_SETFD, FD_CLOEXEC); }
 
 } // namespace
 
@@ -66,10 +60,10 @@ Pipe::Ptr Pipe::of(Loop &loop, Helper &helper, const std::string &dev, const cha
   return p;
 }
 Pipe::Ptr Pipe::dial(Loop &loop, Helper &helper, const std::string &dev, const char *cmd, int port, std::function<void(Pipe &)> closed) {
-  const auto p = std::make_shared<Pipe>(loop, helper, dev, cmd, socket(AF_INET, SOCK_STREAM, 0), std::move(closed));
-  if (p->fd_ >= 0) nonblocking(p->fd_);
+  const auto p = std::make_shared<Pipe>(loop, helper, dev, cmd, net::socket(AF_INET, SOCK_STREAM), std::move(closed));
+  if (p->fd_ >= 0) net::nonblock(p->fd_);
   const sockaddr_in a = home(port);
-  if (p->fd_ < 0 || (connect(p->fd_, reinterpret_cast<const sockaddr *>(&a), sizeof a) != 0 && errno != EINPROGRESS)) {
+  if (p->fd_ < 0 || (connect(p->fd_, reinterpret_cast<const sockaddr *>(&a), sizeof a) != 0 && !net::pending(net::error()))) {
     loop.post([p] { p->end(); }); // not inside the call
     return p;
   }
@@ -82,9 +76,8 @@ Pipe::Pipe(Loop &loop, Helper &helper, std::string d, const char *cmd, int fd, s
 Pipe::~Pipe() { close(); }
 
 void Pipe::start() {
-  nonblocking(fd_);
-  const int on = 1;
-  setsockopt(fd_, IPPROTO_TCP, TCP_NODELAY, &on, sizeof on);
+  net::nonblock(fd_);
+  net::set(fd_, IPPROTO_TCP, TCP_NODELAY);
   sockaddr_in a{};
   socklen_t n = sizeof a;
   if (getsockname(fd_, reinterpret_cast<sockaddr *>(&a), &n) == 0) port_ = ntohs(a.sin_port);
@@ -93,7 +86,7 @@ void Pipe::start() {
 void Pipe::close() {
   closed_ = nullptr;
   live_.erase(this);
-  if (fd_ >= 0) loop_.unwatch(fd_), ::close(fd_);
+  if (fd_ >= 0) loop_.unwatch(fd_), net::close(fd_);
   fd_ = -1;
 }
 void Pipe::end() {
@@ -111,8 +104,8 @@ void Pipe::ready(bool read, bool write) {
   if (write) connecting_ = false, flush();
   if (!read || fd_ < 0 || paused_ || over_) return;
   char b[65536];
-  const ssize_t n = recv(fd_, b, sizeof b, 0);
-  if (n < 0 && (errno == EAGAIN || errno == EINTR || errno == ENOTCONN)) return;
+  const ssize_t n = net::recv(fd_, b, sizeof b);
+  if (n < 0 && (net::again(net::error()) || net::error() == ENOTCONN)) return;
   if (n < 0) return end();
   if (n == 0) { // it said its last: what it hasn't had yet goes out first
     over_ = true;
@@ -137,9 +130,9 @@ void Pipe::data(const std::string &base64) {
 }
 void Pipe::flush() {
   while (fd_ >= 0 && at_ < out_.size()) {
-    const ssize_t n = ::send(fd_, out_.data() + at_, out_.size() - at_, 0);
-    if (n < 0 && errno == EINTR) continue;
-    if (n < 0 && errno == EAGAIN) break;
+    const ssize_t n = net::send(fd_, out_.data() + at_, out_.size() - at_);
+    if (n < 0 && net::error() == EINTR) continue;
+    if (n < 0 && net::again(net::error())) break;
     if (n <= 0) {
       loop_.post([me = weak_from_this()] { if (const auto p = me.lock()) p->end(); });
       at_ = out_.size();
@@ -354,19 +347,19 @@ void BleGuest::opened(const std::string &dev) {
   const Opened done = std::move(w->second.done);
   clock_.cancel(w->second.timer);
   waiting_.erase(w);
-  const int fd = socket(AF_INET, SOCK_STREAM, 0);
+  const int fd = net::socket(AF_INET, SOCK_STREAM);
   sockaddr_in a = home(0);
   socklen_t len = sizeof a;
   if (fd < 0 || bind(fd, reinterpret_cast<sockaddr *>(&a), len) != 0 || listen(fd, 1) != 0 || getsockname(fd, reinterpret_cast<sockaddr *>(&a), &len) != 0) {
-    const std::string why = strerror(errno);
-    if (fd >= 0) ::close(fd);
+    const std::string why = strerror(net::error());
+    if (fd >= 0) net::close(fd);
     return done(why, 0);
   }
-  nonblocking(fd);
+  net::nonblock(fd);
   const int n = ++next_;
   listeners_[n] = {fd, clock_.after(kOpenMs, [this, n] { unlisten(n); })};
   loop_.watch(fd, false, [this, n, fd, dev](bool, bool) {
-    const int s = accept(fd, nullptr, nullptr);
+    const int s = net::accept(fd);
     if (s < 0) return;
     unlisten(n);
     closePipe(dev);
@@ -385,7 +378,7 @@ void BleGuest::unlisten(int n) {
   const Listener l = x->second;
   listeners_.erase(x);
   clock_.cancel(l.timer);
-  loop_.unwatch(l.fd), ::close(l.fd);
+  loop_.unwatch(l.fd), net::close(l.fd);
 }
 
 void BleGuest::event(const std::string &name, const Json &m) {

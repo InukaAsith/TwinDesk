@@ -3,11 +3,8 @@
 #include "crypto.h"
 #include "js.h"
 #include "uri.h"
-#include <cerrno>
-#include <fcntl.h>
+#include "posix.h"
 #include <openssl/evp.h>
-#include <sys/stat.h>
-#include <unistd.h>
 
 namespace td {
 namespace {
@@ -42,7 +39,7 @@ double number(const Json &m, const char *k) { // Number(m[k])
 struct Files::Source {
   Source(std::string p, int64_t n) : path(std::move(p)), size(n), hash(EVP_MD_CTX_new(), EVP_MD_CTX_free) { EVP_DigestInit_ex(hash.get(), EVP_sha256(), nullptr); }
   ~Source() {
-    if (fd >= 0) ::close(fd);
+    if (fd >= 0) file::close(fd);
   }
   Source(const Source &) = delete;
   Source &operator=(const Source &) = delete;
@@ -53,15 +50,15 @@ struct Files::Source {
   Got read() {
     Got g;
     if (fd < 0) {
-      fd = ::open(path.c_str(), O_RDONLY | O_CLOEXEC | O_NONBLOCK); // a pipe with nobody at its other end doesn't hold us
-      struct stat s;
-      if (fd < 0 || fstat(fd, &s) != 0) return g.error = fileError(errno, "open", path), g;
-      if (!S_ISREG(s.st_mode)) return g.error = S_ISDIR(s.st_mode) ? fileError(EISDIR, "read") : "not a file, '" + path + "'", g;
+      fd = file::open(path.c_str(), file::kRead);
+      const auto s = fd < 0 ? file::Info{} : file::info(fd);
+      if (!s.ok) return g.error = fileError(errno, "open", path), g;
+      if (!s.plain) return g.error = s.folder ? fileError(EISDIR, "read") : "not a file, '" + path + "'", g;
     }
     g.data.resize(size_t(std::min<int64_t>(size - at, int64_t(kRead)) + 1)); // one more: is there more than was offered?
     size_t have = 0;
     while (have < g.data.size()) {
-      const ssize_t n = ::read(fd, g.data.data() + have, g.data.size() - have);
+      const ssize_t n = file::read(fd, g.data.data() + have, g.data.size() - have);
       if (n < 0 && errno == EINTR) continue;
       if (n < 0) return g.error = fileError(errno, "read"), g.data.clear(), g;
       if (n == 0) break;

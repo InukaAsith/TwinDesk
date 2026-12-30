@@ -1,0 +1,19 @@
+#!/bin/bash
+# The engine on Windows against today's app on Windows (Git's bash; test/build-windows.cmd first). Linux's and the Mac's own
+# parts are in run.sh. A seed repeats the random parts.
+cd "$(dirname "$0")/.."
+[ -n "$WS_MODULE" ] || { [ -d out/node_modules/ws ] || npm install --silent --no-save --prefix out ws@8 >/dev/null; export WS_MODULE="$PWD/out/node_modules/ws"; }
+seed=${1:-$(date +%s)}; n=$((seed % 1000000)); bad=0
+part() { # at once; what each said comes whole, and any that isn't the same fails it all
+  local ids= k=0
+  for c in "$@"; do k=$((k + 1)); (bash -c "$c" > "out/said$k.txt" 2>&1; r=$?; echo "== $c: $r"; tail -c 3000 "out/said$k.txt"; exit $r) & ids="$ids $!"; done
+  for id in $ids; do wait "$id" || bad=1; done
+}
+part "out/input-test.exe"
+part "node test/json.js out/json-test.exe" "node test/sender.js out/sender-test.exe $n" "node test/pairsync.js out/pairsync-test.exe 900 $n" "node test/clip.js out/clip-test.exe 400 $n" \
+  "node test/layout.js out/layout-test.exe $n" "node test/layoutsync.js out/layoutsync-test.exe $n" "node test/pcscreen.js out/pcscreen-test.exe $n" \
+  "node test/pairing.js out/pairing-test.exe 600 $n" "node test/pairing.js out/meshpair-test.exe 400 $n mesh" "node test/netlink.js out/netlink-test.exe 5000 $n"
+part "node test/lane.js out/lane-test.exe $n" "node test/link.js out/guest-test.exe $n" "node test/links.js out/keeper-test.exe $n" "node test/maclink.js out/solo-test.exe $n" "node test/discovery.js out/finder-test.exe $n" "node test/ble.js out/ble-test.exe 300 $n"
+part "node test/turn.js out/turn-test.exe 200 $n" "node test/oneport.js out/host-test.exe" "node test/oneport.js out/meshhost-test.exe '' mesh" "node test/server.js out/host-test.exe" "node test/meshserver.js out/meshhost-test.exe '' $n"
+part "node test/files.js out/mover-test.exe waits $n" "node test/files.js out/mover-test.exe moves0 $n" "node test/files.js out/mover-test.exe moves1 $n" "node test/files.js out/mover-test.exe moves2 $n"
+exit $bad

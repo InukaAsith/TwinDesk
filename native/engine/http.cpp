@@ -1,16 +1,11 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
 #include "http.h"
 #include "crypto.h"
+#include "net.h"
 #include <algorithm>
-#include <arpa/inet.h>
-#include <cerrno>
-#include <fcntl.h>
-#include <netinet/in.h>
 #include <openssl/err.h>
 #include <openssl/evp.h>
 #include <openssl/x509.h>
-#include <sys/socket.h>
-#include <unistd.h>
 
 namespace td {
 namespace {
@@ -106,7 +101,7 @@ const SslCtx &client() {
 Wire::Wire(Loop &loop, std::unique_ptr<SSL, SslFree> ssl, int fd, bool open) : loop_(loop), ssl_(std::move(ssl)), fd_(fd), open_(open) {}
 Wire::~Wire() {
   loop_.cancel(timer_);
-  if (fd_ >= 0) loop_.unwatch(fd_), ::close(fd_);
+  if (fd_ >= 0) loop_.unwatch(fd_), net::close(fd_);
 }
 
 std::shared_ptr<Wire> Wire::dial(Loop &loop, const std::string &address, int port, bool tls) {
@@ -114,8 +109,8 @@ std::shared_ptr<Wire> Wire::dial(Loop &loop, const std::string &address, int por
   socklen_t n = 0;
   if (auto *x = reinterpret_cast<sockaddr_in *>(&a); inet_pton(AF_INET, address.c_str(), &x->sin_addr) == 1) x->sin_family = AF_INET, x->sin_port = htons(uint16_t(port)), n = sizeof *x;
   else if (auto *y = reinterpret_cast<sockaddr_in6 *>(&a); inet_pton(AF_INET6, address.c_str(), &y->sin6_addr) == 1) y->sin6_family = AF_INET6, y->sin6_port = htons(uint16_t(port)), n = sizeof *y;
-  const int fd = n && port > 0 && port < 65536 ? socket(a.ss_family, SOCK_STREAM, 0) : -1;
-  const int e = errno;
+  const int fd = n && port > 0 && port < 65536 ? net::socket(a.ss_family, SOCK_STREAM) : -1;
+  const int e = net::error();
   std::unique_ptr<SSL, SslFree> ssl;
   if (fd >= 0) {
     nonblock(fd);
@@ -125,7 +120,7 @@ std::shared_ptr<Wire> Wire::dial(Loop &loop, const std::string &address, int por
   w->connecting_ = true;
   if (fd < 0) w->error = n && port > 0 && port < 65536 ? netError(e) : "EINVAL";
   else if (tls && !w->ssl_) w->error = "no TLS";
-  else if (connect(fd, reinterpret_cast<sockaddr *>(&a), n) != 0 && errno != EINPROGRESS) w->error = netError(errno);
+  else if (connect(fd, reinterpret_cast<sockaddr *>(&a), n) != 0 && !net::pending(net::error())) w->error = netError(net::error());
   return w;
 }
 
@@ -153,22 +148,19 @@ void Wire::ready() {
   const auto keep = shared_from_this();
   if (dead_) return;
   if (connecting_) {
-    int e = 0;
-    socklen_t n = sizeof e;
-    getsockopt(fd_, SOL_SOCKET, SO_ERROR, &e, &n);
-    if (e) return gone(netError(e));
+    if (const int e = net::failed(fd_)) return gone(netError(e));
     connecting_ = false;
   }
   if (!open_) {
     if (ssl_) {
       ERR_clear_error();
-      errno = 0;
+      net::clear();
       const int r = SSL_do_handshake(ssl_.get());
       if (r != 1) {
         const int e = SSL_get_error(ssl_.get(), r);
         writeForRead_ = e == SSL_ERROR_WANT_WRITE;
         if (e == SSL_ERROR_WANT_READ || e == SSL_ERROR_WANT_WRITE) return wants();
-        return gone(e == SSL_ERROR_SYSCALL && errno ? netError(errno) : "TLS handshake failed");
+        return gone(e == SSL_ERROR_SYSCALL && net::error() ? netError(net::error()) : "TLS handshake failed");
       }
     }
     open_ = true, writeForRead_ = false, still_ = 0;
@@ -188,7 +180,7 @@ void Wire::readSome() {
   for (size_t total = 0; !dead_ && !paused_;) {
     if (total >= kTurn) return soon();
     int n;
-    errno = 0;
+    net::clear();
     if (ssl_) {
       ERR_clear_error();
       n = SSL_read(ssl_.get(), b, sizeof b);
@@ -196,13 +188,13 @@ void Wire::readSome() {
         const int e = SSL_get_error(ssl_.get(), n);
         if (e == SSL_ERROR_WANT_READ) return wants();
         if (e == SSL_ERROR_WANT_WRITE) return writeForRead_ = true, wants();
-        return gone(e == SSL_ERROR_ZERO_RETURN ? "" : e == SSL_ERROR_SYSCALL && errno ? netError(errno) : "socket hang up");
+        return gone(e == SSL_ERROR_ZERO_RETURN ? "" : e == SSL_ERROR_SYSCALL && net::error() ? netError(net::error()) : "socket hang up");
       }
     } else {
-      n = int(::read(fd_, b, sizeof b));
-      if (n < 0 && errno == EINTR) continue;
-      if (n < 0 && (errno == EAGAIN || errno == EWOULDBLOCK)) return wants();
-      if (n <= 0) return gone(n ? netError(errno) : "");
+      n = int(net::recv(fd_, b, sizeof b));
+      if (n < 0 && net::error() == EINTR) continue;
+      if (n < 0 && net::again(net::error())) return wants();
+      if (n <= 0) return gone(n ? netError(net::error()) : "");
     }
     total += size_t(n), still_ = 0;
     if (!ending_ && onData) onData({b, size_t(n)});
@@ -221,20 +213,20 @@ void Wire::flush() {
     const std::string &b = out_.front();
     const size_t left = std::min<size_t>(b.size() - at_, 1 << 20);
     int n;
-    errno = 0;
+    net::clear();
     if (ssl_) {
       ERR_clear_error();
       n = SSL_write(ssl_.get(), b.data() + at_, int(left));
       if (n <= 0) {
         const int e = SSL_get_error(ssl_.get(), n);
         if (e == SSL_ERROR_WANT_READ || e == SSL_ERROR_WANT_WRITE) return readForWrite_ = e == SSL_ERROR_WANT_READ, wants();
-        return gone(e == SSL_ERROR_SYSCALL && errno ? netError(errno) : "EPIPE");
+        return gone(e == SSL_ERROR_SYSCALL && net::error() ? netError(net::error()) : "EPIPE");
       }
     } else {
-      n = int(::write(fd_, b.data() + at_, left));
-      if (n < 0 && errno == EINTR) continue;
-      if (n < 0 && (errno == EAGAIN || errno == EWOULDBLOCK)) return wants();
-      if (n <= 0) return gone(netError(errno));
+      n = int(net::send(fd_, b.data() + at_, left));
+      if (n < 0 && net::error() == EINTR) continue;
+      if (n < 0 && net::again(net::error())) return wants();
+      if (n <= 0) return gone(netError(net::error()));
     }
     at_ += size_t(n), waiting_ -= size_t(n), still_ = 0;
     if (at_ == b.size()) out_.pop_front(), at_ = 0;
@@ -242,7 +234,7 @@ void Wire::flush() {
   if (ending_ && open_) {
     ERR_clear_error();
     if (ssl_) SSL_shutdown(ssl_.get());
-    shutdown(fd_, SHUT_WR);
+    net::half(fd_);
   }
   wants();
 }
@@ -290,7 +282,7 @@ void Wire::destroy() {
   dead_ = true;
   loop_.cancel(timer_);
   timer_ = 0;
-  if (fd_ >= 0) loop_.unwatch(fd_), ::close(fd_);
+  if (fd_ >= 0) loop_.unwatch(fd_), net::close(fd_);
   fd_ = -1;
   out_.clear(), waiting_ = at_ = 0;
 }
@@ -407,7 +399,7 @@ void HttpServer::Asked::finished() {
 HttpServer::~HttpServer() {
   closed_ = true;
   loop_.cancel(pause_);
-  if (fd_ >= 0) loop_.unwatch(fd_), ::close(fd_);
+  if (fd_ >= 0) loop_.unwatch(fd_), net::close(fd_);
   const auto l = std::move(conns_);
   conns_.clear();
   for (const auto &c : l) {
@@ -438,13 +430,13 @@ void HttpServer::adopt(std::shared_ptr<Wire> wire, std::string bytes) {
 }
 
 bool HttpServer::listen(int port) {
-  const int fd = socket(AF_INET, SOCK_STREAM, 0), on = 1;
+  const int fd = net::socket(AF_INET, SOCK_STREAM);
   sockaddr_in a{};
   a.sin_family = AF_INET, a.sin_port = htons(uint16_t(port)), a.sin_addr.s_addr = htonl(INADDR_ANY);
-  if (fd >= 0) setsockopt(fd, SOL_SOCKET, SO_REUSEADDR, &on, sizeof on);
+  if (fd >= 0) net::rebind(fd);
   if (fd < 0 || fd_ >= 0 || bind(fd, reinterpret_cast<sockaddr *>(&a), sizeof a) != 0 || ::listen(fd, 511) != 0) {
-    error_ = netError(errno);
-    if (fd >= 0) ::close(fd);
+    error_ = netError(net::error());
+    if (fd >= 0) net::close(fd);
     return false;
   }
   socklen_t n = sizeof a;
@@ -456,9 +448,9 @@ bool HttpServer::listen(int port) {
 }
 void HttpServer::accept() {
   for (int k = 0; k < 64; k++) {
-    const int fd = ::accept(fd_, nullptr, nullptr);
+    const int fd = net::accept(fd_);
     if (fd < 0) {
-      if (errno == EMFILE || errno == ENFILE || errno == ENOBUFS || errno == ENOMEM) { // no room now: not asked again at once
+      if (const int e = net::error(); e == EMFILE || e == ENFILE || e == ENOBUFS || e == ENOMEM) { // no room now: not asked again at once
         loop_.want(fd_, false, false);
         pause_ = loop_.after(200, [this] { pause_ = 0, loop_.want(fd_, true, false); });
       }
@@ -472,7 +464,7 @@ void HttpServer::close() {
   closed_ = true;
   loop_.cancel(pause_);
   pause_ = 0;
-  if (fd_ >= 0) loop_.unwatch(fd_), ::close(fd_);
+  if (fd_ >= 0) loop_.unwatch(fd_), net::close(fd_);
   fd_ = -1, port_ = 0;
   const auto l = conns_;
   for (const auto &c : l) {

@@ -258,7 +258,7 @@ const SCENES = {
     s.op('seen', { v: at(30, 40, 50), better: true });
     const c = await y.sock(); await y.got(c, 'hello'); say(c, { t: 'error', code: 'bad_message' }); // it won't; again a little later
     const d = await y.sock(); await y.got(d, 'hello'); // says nothing: again later
-    const e = await y.sock(); await y.got(e, 'hello'); s.op('busy', { on: true, partner: true }); say(e, { t: 'welcome', resumed: true }); await sleep(300); // the mouse is on it: not now
+    const e = await y.sock(); await y.got(e, 'hello'); s.op('busy', { on: true, partner: true }); await sleep(100); say(e, { t: 'welcome', resumed: true }); await sleep(300); // the mouse is on it: not now
     s.op('busy', { on: true });
     b.close(1001); await s.event('closed'); // the best of them
     const f = await y.welcome({ lan: [] }); await s.event('welcome');

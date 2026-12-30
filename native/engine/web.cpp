@@ -1,21 +1,15 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
 #include "web.h"
 #include "crypto.h"
+#include "net.h"
 #include <algorithm>
-#include <arpa/inet.h>
-#include <cerrno>
 #include <cstring>
-#include <fcntl.h>
-#include <netinet/in.h>
-#include <netinet/tcp.h>
 #include <openssl/err.h>
 #include <openssl/evp.h>
 #include <openssl/pem.h>
 #include <openssl/x509.h>
 #include <stdexcept>
 #include <tuple>
-#include <sys/socket.h>
-#include <unistd.h>
 
 namespace td {
 namespace {
@@ -61,10 +55,8 @@ bool utf8(std::string_view s) {
 bool closeCode(int c) { return (c >= 1000 && c <= 1014 && c != 1004 && c != 1005 && c != 1006) || (c >= 3000 && c <= 4999); }
 
 void nonblocking(int fd) {
-  fcntl(fd, F_SETFL, fcntl(fd, F_GETFL) | O_NONBLOCK);
-  fcntl(fd, F_SETFD, FD_CLOEXEC);
-  const int on = 1;
-  setsockopt(fd, IPPROTO_TCP, TCP_NODELAY, &on, sizeof on);
+  net::nonblock(fd);
+  net::set(fd, IPPROTO_TCP, TCP_NODELAY);
 }
 std::pair<std::string, int> name(const sockaddr_storage &a) {
   char b[INET6_ADDRSTRLEN] = "";
@@ -222,7 +214,7 @@ WebSocket::WebSocket(Loop &loop, SslCtx ctx, int fd, bool server, size_t max)
 }
 WebSocket::~WebSocket() {
   loop_.cancel(timer_);
-  if (fd_ >= 0) loop_.unwatch(fd_), ::close(fd_);
+  if (fd_ >= 0) loop_.unwatch(fd_), net::close(fd_);
 }
 
 void WebSocket::start() {
@@ -243,12 +235,12 @@ std::shared_ptr<WebSocket> WebSocket::dial(Loop &loop, const std::string &addres
   socklen_t n = 0;
   if (auto *x = reinterpret_cast<sockaddr_in *>(&a); inet_pton(AF_INET, address.c_str(), &x->sin_addr) == 1) x->sin_family = AF_INET, x->sin_port = htons(uint16_t(port)), n = sizeof *x;
   else if (auto *y = reinterpret_cast<sockaddr_in6 *>(&a); inet_pton(AF_INET6, address.c_str(), &y->sin6_addr) == 1) y->sin6_family = AF_INET6, y->sin6_port = htons(uint16_t(port)), n = sizeof *y;
-  const int fd = n ? socket(a.ss_family, SOCK_STREAM, 0) : -1;
+  const int fd = n ? net::socket(a.ss_family, SOCK_STREAM) : -1;
   auto s = std::make_shared<WebSocket>(loop, ctx, fd, false, max);
   s->address = address, s->remotePort = port;
-  if (fd < 0) return s->error = n ? code(errno) : "EINVAL", s->gone(s->error), s;
+  if (fd < 0) return s->error = n ? code(net::error()) : "EINVAL", s->gone(s->error), s;
   nonblocking(fd);
-  if (connect(fd, reinterpret_cast<sockaddr *>(&a), n) != 0 && errno != EINPROGRESS) return s->gone(code(errno)), s;
+  if (connect(fd, reinterpret_cast<sockaddr *>(&a), n) != 0 && !net::pending(net::error())) return s->gone(code(net::error())), s;
   s->connecting_ = true;
   s->timer_ = loop.after(handshakeMs, [me = s->weak_from_this()] { if (const auto s = me.lock()) s->gone("Opening handshake has timed out"); });
   s->start();
@@ -271,10 +263,7 @@ void WebSocket::ready(bool read, bool write) {
   const auto keep = shared_from_this();
   if (dead_) return;
   if (connecting_) {
-    int e = 0;
-    socklen_t n = sizeof e;
-    getsockopt(fd_, SOL_SOCKET, SO_ERROR, &e, &n);
-    if (e) return gone(code(e));
+    if (const int e = net::failed(fd_)) return gone(code(e));
     connecting_ = false;
   }
   (void)read, (void)write; // TLS may need either for either
@@ -291,7 +280,7 @@ bool WebSocket::handshake() {
   if (r != 1) {
     const int e = SSL_get_error(ssl_.get(), r);
     wantWrite_ = e == SSL_ERROR_WANT_WRITE;
-    if (e != SSL_ERROR_WANT_READ && e != SSL_ERROR_WANT_WRITE) gone(e == SSL_ERROR_SYSCALL && errno ? code(errno) : "TLS handshake failed");
+    if (e != SSL_ERROR_WANT_READ && e != SSL_ERROR_WANT_WRITE) gone(e == SSL_ERROR_SYSCALL && net::error() ? code(net::error()) : "TLS handshake failed");
     return false;
   }
   shook_ = true;
@@ -316,13 +305,13 @@ void WebSocket::readSome() {
       return;
     }
     ERR_clear_error();
-    errno = 0;
+    net::clear();
     const int n = SSL_read(ssl_.get(), b, sizeof b);
     if (n <= 0) {
       const int e = SSL_get_error(ssl_.get(), n);
       if (e == SSL_ERROR_WANT_READ) return;
       if (e == SSL_ERROR_WANT_WRITE) return void(wantWrite_ = true);
-      return gone(e == SSL_ERROR_SYSCALL && errno ? code(errno) : "");
+      return gone(e == SSL_ERROR_SYSCALL && net::error() ? code(net::error()) : "");
     }
     total += size_t(n);
     if (upgraded_) {
@@ -344,7 +333,7 @@ void WebSocket::write(std::string_view b) {
 void WebSocket::flush() {
   while (sent_ < out_.size()) {
     ERR_clear_error();
-    errno = 0;
+    net::clear();
     const int n = SSL_write(ssl_.get(), out_.data() + sent_, int(std::min<size_t>(out_.size() - sent_, 1 << 20)));
     if (n <= 0) {
       const int e = SSL_get_error(ssl_.get(), n);
@@ -352,7 +341,7 @@ void WebSocket::flush() {
         if (sent_ > (1 << 20)) out_.erase(0, sent_), sent_ = 0;
         return wants();
       }
-      return gone(e == SSL_ERROR_SYSCALL && errno ? code(errno) : "EPIPE");
+      return gone(e == SSL_ERROR_SYSCALL && net::error() ? code(net::error()) : "EPIPE");
     }
     sent_ += size_t(n);
   }
@@ -362,7 +351,7 @@ void WebSocket::flush() {
     ended_ = true;
     ERR_clear_error();
     SSL_shutdown(ssl_.get());
-    shutdown(fd_, SHUT_WR);
+    net::half(fd_);
   }
   wants();
 }
@@ -374,7 +363,7 @@ void WebSocket::gone(const std::string &why) {
   state_ = closeSent_ || closeSeen_ ? Closing : state_;
   loop_.cancel(timer_);
   timer_ = 0;
-  if (fd_ >= 0) loop_.unwatch(fd_), ::close(fd_);
+  if (fd_ >= 0) loop_.unwatch(fd_), net::close(fd_);
   fd_ = -1;
   out_.clear(), sent_ = 0, head_.clear();
   // Never inside the caller; and kept until it's said.
@@ -528,7 +517,7 @@ WebServer::WebServer(Loop &loop, const std::string &keyPem, const std::string &c
 WebServer::~WebServer() {
   close();
   onSocket = nullptr, onSecure = nullptr;
-  for (const auto &[fd, timer] : silent_) loop_.cancel(timer), loop_.unwatch(fd), ::close(fd);
+  for (const auto &[fd, timer] : silent_) loop_.cancel(timer), loop_.unwatch(fd), net::close(fd);
   const auto l = std::move(waiting_);
   waiting_.clear();
   for (const auto &s : l) s->web_ = nullptr, s->terminate();
@@ -536,18 +525,18 @@ WebServer::~WebServer() {
 
 bool WebServer::listen(int port) {
   close();
-  const int fd = socket(AF_INET, SOCK_STREAM, 0), on = 1;
+  const int fd = net::socket(AF_INET, SOCK_STREAM);
   sockaddr_in a{};
   a.sin_family = AF_INET, a.sin_port = htons(uint16_t(port)), a.sin_addr.s_addr = htonl(INADDR_ANY);
-  if (fd >= 0) setsockopt(fd, SOL_SOCKET, SO_REUSEADDR, &on, sizeof on);
+  if (fd >= 0) net::rebind(fd);
   if (fd < 0 || bind(fd, reinterpret_cast<sockaddr *>(&a), sizeof a) != 0 || ::listen(fd, 511) != 0) {
-    error_ = code(errno);
-    if (fd >= 0) ::close(fd);
+    error_ = code(net::error());
+    if (fd >= 0) net::close(fd);
     return false;
   }
   socklen_t n = sizeof a;
   getsockname(fd, reinterpret_cast<sockaddr *>(&a), &n);
-  fcntl(fd, F_SETFL, O_NONBLOCK), fcntl(fd, F_SETFD, FD_CLOEXEC);
+  net::nonblock(fd);
   fd_ = fd, port_ = ntohs(a.sin_port), error_.clear();
   loop_.watch(fd, false, [this](bool, bool) { accept(); });
   return true;
@@ -555,15 +544,15 @@ bool WebServer::listen(int port) {
 void WebServer::close() {
   loop_.cancel(pause_);
   pause_ = 0;
-  if (fd_ >= 0) loop_.unwatch(fd_), ::close(fd_);
+  if (fd_ >= 0) loop_.unwatch(fd_), net::close(fd_);
   fd_ = -1;
 }
 
 void WebServer::accept() {
   for (int k = 0; k < 64; k++) {
-    const int fd = ::accept(fd_, nullptr, nullptr);
+    const int fd = net::accept(fd_);
     if (fd < 0) {
-      if (errno == EMFILE || errno == ENFILE || errno == ENOBUFS || errno == ENOMEM) { // no room now: not asked again at once
+      if (const int e = net::error(); e == EMFILE || e == ENFILE || e == ENOBUFS || e == ENOMEM) { // no room now: not asked again at once
         loop_.want(fd_, false, false);
         pause_ = loop_.after(200, [this] { pause_ = 0, loop_.want(fd_, true, false); });
       }
@@ -574,17 +563,17 @@ void WebServer::accept() {
       secure(fd);
       continue;
     }
-    silent_[fd] = loop_.after(kFirstMs, [this, fd] { silent_.erase(fd), loop_.unwatch(fd), ::close(fd); });
+    silent_[fd] = loop_.after(kFirstMs, [this, fd] { silent_.erase(fd), loop_.unwatch(fd), net::close(fd); });
     loop_.watch(fd, false, [this, fd](bool, bool) { first(fd); });
   }
 }
 void WebServer::first(int fd) {
   uint8_t b = 0;
-  const ssize_t n = recv(fd, &b, 1, MSG_PEEK);
-  if (n < 0 && (errno == EAGAIN || errno == EINTR)) return;
+  const ssize_t n = net::recv(fd, &b, 1, MSG_PEEK);
+  if (n < 0 && net::again(net::error())) return;
   loop_.cancel(silent_[fd]);
   silent_.erase(fd), loop_.unwatch(fd);
-  if (n <= 0 || (b < 2 && !onRelay)) ::close(fd);
+  if (n <= 0 || (b < 2 && !onRelay)) net::close(fd);
   else if (b < 2) onRelay(fd);
   else secure(fd);
 }

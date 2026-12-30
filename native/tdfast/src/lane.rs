@@ -89,6 +89,7 @@ pub struct Lane {
     epoch: Instant,
     pub sent: u64,
     pub received: u64,
+    busy: Arc<AtomicU32>, // calls of the sink on their way (settle)
     closed: bool, // close_lane(): its thread ends and its socket goes
 }
 
@@ -109,7 +110,7 @@ impl Lane {
     fn new() -> Self {
         let loss = std::env::var("TWINDESK_LANE_LOSS").ok().and_then(|v| v.parse::<f64>().ok()).unwrap_or(0.0);
         Lane {
-            sock: None, sock4: None, v6: true, port: 0, active: false, sess: None, sink: None, loss,
+            sock: None, sock4: None, v6: true, port: 0, active: false, sess: None, sink: None, busy: Arc::new(AtomicU32::new(0)), loss,
             rng: 0x9E3779B97F4A7C15 ^ (std::process::id() as u64), epoch: Instant::now(), sent: 0, received: 0, closed: false,
         }
     }
@@ -413,12 +414,14 @@ fn with_lane<R>(l: &Shared, f: impl FnOnce(&mut Lane, &mut Vec<Out>) -> R) -> R 
     let (r, sink) = {
         let mut g = l.lock().unwrap_or_else(|e| e.into_inner());
         let r = f(&mut g, &mut out);
-        (r, g.sink.clone())
+        let sink = if out.is_empty() { None } else { g.sink.clone() };
+        (r, sink.map(|s| (s, g.busy.clone(), g.busy.fetch_add(1, Ordering::AcqRel))))
     };
-    if let Some(sink) = sink {
+    if let Some((sink, busy, _)) = sink {
         for o in out {
             sink(o);
         }
+        busy.fetch_sub(1, Ordering::AcqRel);
     }
     r
 }
@@ -731,6 +734,16 @@ pub fn fence_apply_lane(id: u32, route: u32, mn: u32, cx: f64, cy: f64) -> Optio
         }
         Some(d)
     })
+}
+
+/// After a fence: a move counted as taken may still be on its way to the sink, from the lane's own thread. This waits for it
+/// (it's a few microseconds, and never more than 20 ms). Not from inside the sink.
+pub fn settle_lane(id: u32) {
+    let busy = with(id, |l, _| l.busy.clone());
+    let from = Instant::now();
+    while busy.load(Ordering::Acquire) > 0 && from.elapsed() < Duration::from_millis(20) {
+        std::thread::yield_now();
+    }
 }
 
 /// Every event up to es is through (after it was injected): a move that waited for it goes now.

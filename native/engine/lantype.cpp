@@ -1,7 +1,9 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
 #include "lantype.h"
 #include "routes.h"
+#ifndef _WIN32
 #include <unistd.h>
+#endif
 
 namespace td::lantype {
 namespace {
@@ -43,12 +45,14 @@ const char *kindOf(const std::string &name, const std::string &os, const Ports &
   const auto x = p.find(name);
   const std::string port = x == p.end() ? "" : x->second;
   if (os == "linux") {
+#ifndef _WIN32
     const std::string at = "/sys/class/net/" + name;
     if (!access((at + "/wireless").c_str(), F_OK)) return "Wi-Fi";
     char b[512];
     const ssize_t n = readlink((at + "/device/driver").c_str(), b, sizeof b);
     const std::string d(b, n > 0 ? size_t(n) : 0), driver = d.substr(d.rfind('/') + 1);
     if (driver == "thunderbolt-net" || driver == "thunderbolt_net") return "Thunderbolt";
+#endif
     for (const char *s : {"en", "eth", "em", "usb"}) if (name.rfind(s, 0) == 0) return "Ethernet";
     return "";
   }

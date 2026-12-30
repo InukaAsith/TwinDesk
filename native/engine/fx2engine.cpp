@@ -3,10 +3,7 @@
 #include "crypto.h"
 #include "js.h"
 #include "uri.h"
-#include <cerrno>
-#include <fcntl.h>
-#include <sys/stat.h>
-#include <unistd.h>
+#include "posix.h"
 
 namespace td {
 namespace fx2 {
@@ -75,7 +72,7 @@ void SegHash::add(std::string_view b, Segs &ended) {
 struct Engine::Fd { // closed once nothing uses it: a write on its way too
   explicit Fd(int f) : fd(f) {}
   ~Fd() {
-    if (fd >= 0) ::close(fd);
+    if (fd >= 0) file::close(fd);
   }
   Fd(const Fd &) = delete;
   Fd &operator=(const Fd &) = delete;
@@ -86,7 +83,7 @@ struct Engine::Fd { // closed once nothing uses it: a write on its way too
 // says no more than what is there (a last line cut short is skipped when it's read).
 class Engine::SegLog {
 public:
-  SegLog(Loop &loop, const std::string &file) : loop_(loop), fd_(::open(file.c_str(), O_WRONLY | O_APPEND | O_CLOEXEC)) {} // none: the file just can't be resumed
+  SegLog(Loop &loop, const std::string &file) : loop_(loop), fd_(td::file::open(file.c_str(), td::file::kAppend)) {} // none: the file just can't be resumed
   ~SegLog() { loop_.cancel(timer_), go(); }
   SegLog(const SegLog &) = delete;
   SegLog &operator=(const SegLog &) = delete;
@@ -98,7 +95,7 @@ public:
 private:
   void go() {
     for (size_t at = 0; fd_.fd >= 0 && at < lines_.size();) {
-      const ssize_t n = ::write(fd_.fd, lines_.data() + at, lines_.size() - at);
+      const ssize_t n = file::write(fd_.fd, lines_.data() + at, lines_.size() - at);
       if (n < 0 && errno == EINTR) continue;
       if (n <= 0) break; // a full disk
       at += size_t(n);
@@ -166,12 +163,12 @@ struct Engine::Reader {
   Got read() {
     Got g;
     if (!fd) {
-      fd = std::make_unique<Fd>(::open(path.c_str(), O_RDONLY | O_CLOEXEC | O_NONBLOCK));
+      fd = std::make_unique<Fd>(file::open(path.c_str(), file::kRead));
       if (fd->fd < 0) return g.error = fileError(errno, "open", path), g;
     }
     g.data.resize(size_t(std::min<int64_t>(left, int64_t(kRead))));
     ssize_t n;
-    do n = ::pread(fd->fd, g.data.data(), g.data.size(), off_t(at));
+    do n = file::pread(fd->fd, g.data.data(), g.data.size(), int64_t(at));
     while (n < 0 && errno == EINTR);
     if (n <= 0) return g.error = n ? fileError(errno, "read") : "the file shrank", g.data.clear(), g;
     g.data.resize(size_t(n));
@@ -414,13 +411,13 @@ void Engine::readOld(const std::string &id, const FilePtr &f, bool send, Map &ma
     if (o->k < o->l.size()) { // a step of it: 1 MB
       i = o->l[o->k];
       const int64_t seg = segSize(size), end = std::min(size, (i + 1) * seg);
-      if (!o->fd) o->fd = std::make_unique<Fd>(::open(o->path.c_str(), O_RDONLY | O_CLOEXEC | O_NONBLOCK));
+      if (!o->fd) o->fd = std::make_unique<Fd>(file::open(o->path.c_str(), file::kRead));
       if (o->fd->fd < 0) error = fileError(errno, "open", o->path);
       else {
         if (o->pos < 0) o->pos = i * seg, o->sha.start();
         std::string b(size_t(std::min<int64_t>(1024 * 1024, end - o->pos)), 0);
         ssize_t n;
-        do n = ::pread(o->fd->fd, b.data(), b.size(), off_t(o->pos));
+        do n = file::pread(o->fd->fd, b.data(), b.size(), int64_t(o->pos));
         while (n < 0 && errno == EINTR);
         if (n <= 0) error = n ? fileError(errno, "read") : "the file shrank";
         else {
@@ -524,10 +521,10 @@ void Engine::target(const std::string &id, std::string path, const Json &rs) {
 // The file a receiver writes into, at its whole size (rs: it's made already).
 std::string Engine::openFile(File &f, const std::string &path, const Json &rs) {
   const bool resumes = rs.kind() == Json::Object;
-  const auto fd = std::make_shared<Fd>(::open(path.c_str(), O_RDWR | O_CLOEXEC | (resumes ? 0 : O_CREAT), 0644));
+  const auto fd = std::make_shared<Fd>(file::open(path.c_str(), file::kBoth | (resumes ? 0 : file::kCreate)));
   if (fd->fd < 0) return fileError(errno, "open", path);
-  struct stat s;
-  if (!resumes || (fstat(fd->fd, &s) == 0 && s.st_size != f.size)) if (ftruncate(fd->fd, off_t(f.size)) != 0) return fileError(errno, "ftruncate");
+  const auto s = file::info(fd->fd);
+  if (!resumes || (s.ok && s.size != f.size)) if (!file::size(fd->fd, f.size)) return fileError(errno, "ftruncate");
   f.fd = fd, f.path = path;
   f.rs(rs);
   if (!rs["log"].s().empty()) f.log = std::make_unique<SegLog>(loop_, rs["log"].s());
@@ -581,7 +578,7 @@ void Engine::write(const std::string &id, const FilePtr &f, const std::shared_pt
     if (w->segs) w->segs->add(*b, ended);
     else w->sha.add(*b);
     for (size_t at = 0; at < b->size() && err.empty();) {
-      const ssize_t n = ::pwrite(w->fd->fd, b->data() + at, b->size() - at, off_t(pos + int64_t(at)));
+      const ssize_t n = file::pwrite(w->fd->fd, b->data() + at, b->size() - at, pos + int64_t(at));
       if (n < 0 && errno == EINTR) continue;
       if (n <= 0) err = fileError(n ? errno : EIO, "write");
       else at += size_t(n);
@@ -617,7 +614,7 @@ void Engine::received(const std::string &id, const FilePtr &f) {
   if (is(pulls_, id, f)) pulls_.erase(id);
   f->log = nullptr;
   const int fd = std::exchange(f->fd->fd, -1); // nothing writes any more
-  if (::close(fd) != 0 && errno != EINTR) return say_.failed(id, false, false, fileError(errno, "close"));
+  if (file::close(fd) != 0 && errno != EINTR) return say_.failed(id, false, false, fileError(errno, "close"));
   flushCount(id, false);
   say_.done(id, false, f->hashes);
 }

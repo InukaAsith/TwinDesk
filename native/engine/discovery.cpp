@@ -2,14 +2,7 @@
 #include "discovery.h"
 #include "js.h"
 #include "routes.h"
-#include <arpa/inet.h>
-#include <cerrno>
-#include <fcntl.h>
-#include <ifaddrs.h>
-#include <net/if.h>
-#include <netinet/in.h>
-#include <sys/socket.h>
-#include <unistd.h>
+#include "netif.h"
 
 namespace td {
 namespace {
@@ -104,17 +97,10 @@ std::string Ifaces::text(uint32_t n) {
 }
 std::vector<Iface> Ifaces::list(bool cables) {
   std::vector<Iface> o;
-  ifaddrs *all = nullptr;
-  if (getifaddrs(&all) != 0) return o;
-  const std::unique_ptr<ifaddrs, void (*)(ifaddrs *)> held(all, freeifaddrs);
-  for (const ifaddrs *i = all; i; i = i->ifa_next) {
-    if (!i->ifa_addr || i->ifa_addr->sa_family != AF_INET || !i->ifa_netmask || (i->ifa_flags & IFF_LOOPBACK) || !(i->ifa_flags & IFF_UP) || !(i->ifa_flags & IFF_RUNNING)) continue;
-    sockaddr_in a, m;
-    memcpy(&a, i->ifa_addr, sizeof a), memcpy(&m, i->ifa_netmask, sizeof m);
-    const uint32_t ip = ntohl(a.sin_addr.s_addr), mask = ntohl(m.sin_addr.s_addr);
-    if (ip >> 16 == 0xa9fe && !cables) continue; // link-local: no DHCP answer, nobody to find
-    o.push_back({i->ifa_name, text(ip), text(mask), text(ip | ~mask)});
-  }
+  net::addresses([&](const net::Address &a) {
+    if (!a.running || (a.ip >> 16 == 0xa9fe && !cables)) return; // link-local: no DHCP answer, nobody to find
+    o.push_back({a.name, text(a.ip), text(a.mask), text(a.ip | ~a.mask)});
+  });
   return o;
 }
 std::string Ifaces::defaultOne(const std::string &routes) {
@@ -198,23 +184,22 @@ void Discovery::tick() {
 
 void Discovery::close(Sock &s) {
   if (s.fd < 0) return;
-  loop_.unwatch(s.fd), ::close(s.fd), s.fd = -1;
+  loop_.unwatch(s.fd), net::close(s.fd), s.fd = -1;
 }
 void Discovery::bind(bool standard) {
   Sock &s = standard ? standard_ : own_;
   s.retry = 0;
-  s.fd = socket(AF_INET, SOCK_DGRAM, 0);
-  if (s.fd < 0) return failed(standard, errno);
-  const int on = 1;
+  s.fd = net::socket(AF_INET, SOCK_DGRAM);
+  if (s.fd < 0) return failed(standard, net::error());
 #ifdef __APPLE__
-  setsockopt(s.fd, SOL_SOCKET, SO_REUSEPORT, &on, sizeof on);
+  net::set(s.fd, SOL_SOCKET, SO_REUSEPORT);
 #else
-  setsockopt(s.fd, SOL_SOCKET, SO_REUSEADDR, &on, sizeof on);
+  net::set(s.fd, SOL_SOCKET, SO_REUSEADDR);
 #endif
-  setsockopt(s.fd, SOL_SOCKET, SO_BROADCAST, &on, sizeof on);
-  fcntl(s.fd, F_SETFL, O_NONBLOCK), fcntl(s.fd, F_SETFD, FD_CLOEXEC);
+  net::set(s.fd, SOL_SOCKET, SO_BROADCAST);
+  net::nonblock(s.fd);
   const sockaddr_in a = to("0.0.0.0", standard ? o_.ports.standard : o_.ports.udp);
-  if (::bind(s.fd, reinterpret_cast<const sockaddr *>(&a), sizeof a) != 0) return failed(standard, errno);
+  if (::bind(s.fd, reinterpret_cast<const sockaddr *>(&a), sizeof a) != 0) return failed(standard, net::error());
   loop_.watch(s.fd, false, [this, standard](bool, bool) { read(standard); });
   if (standard) return;
   const std::weak_ptr<bool> w = alive_;
@@ -240,10 +225,10 @@ void Discovery::read(bool standard) {
     if (fd < 0) return;
     sockaddr_in a{};
     socklen_t len = sizeof a;
-    const ssize_t n = recvfrom(fd, b, sizeof b, 0, reinterpret_cast<sockaddr *>(&a), &len);
+    const ssize_t n = net::recvfrom(fd, b, sizeof b, reinterpret_cast<sockaddr *>(&a), &len);
     if (n < 0) {
-      if (errno == EAGAIN || errno == EWOULDBLOCK || errno == EINTR) return;
-      return failed(standard, errno);
+      if (net::again(net::error())) return;
+      return failed(standard, net::error());
     }
     took(std::string_view(b, size_t(n)), Ifaces::text(ntohl(a.sin_addr.s_addr)), ntohs(a.sin_port), standard);
     if (w.expired()) return;
@@ -448,11 +433,11 @@ void Discovery::send(const Json &m, const std::string &address, int port, bool s
   const std::string b = m.text();
   for (const int p : port ? std::vector<int>{port} : o_.ports.udpAll()) {
     const sockaddr_in a = to(address, p);
-    if (sendto(fd, b.data(), b.size(), 0, reinterpret_cast<const sockaddr *>(&a), sizeof a) >= 0) {
+    if (net::sendto(fd, b.data(), b.size(), reinterpret_cast<const sockaddr *>(&a), sizeof a) >= 0) {
       if (!localNetwork_ && address != kAll) localNetwork_ = true, loop_.post([this, w = std::weak_ptr<bool>(alive_)] { if (!w.expired()) change(); });
       continue;
     }
-    const int e = errno;
+    const int e = net::error();
     if (e == EAGAIN || e == EWOULDBLOCK || e == EINTR) continue; // the next one comes in 2 s
     // Nothing is connected yet: no way out for it, and no failure to tell of
     if (!o_.win && !o_.mac && address == kAll && noRoute(e) && o_.ifaces().empty()) continue;

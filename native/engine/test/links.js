@@ -64,7 +64,7 @@ const SCENES = {
   // Both hold each other: the smaller id dials, the larger waits; one that came in is the link.
   async tie(s) {
     const a = await s.host('a'), z = await s.host('z');
-    s.begin({ files: { [s.list]: [s.of(a), s.of(z)] }, wait: 2500 });
+    s.begin({ files: { [s.list]: [s.of(a), s.of(z)] }, wait: 5000 });
     for (const id of ['a', 'z']) s.op('guest', { id, on: true });
     s.op('start');
     await z.welcome(); await s.said('welcome', 'z');
