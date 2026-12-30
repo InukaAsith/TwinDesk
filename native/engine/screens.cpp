@@ -134,6 +134,7 @@ int Screens::start(const PcScreen::Start &o) {
     return sender_.start(opts);
   }
   const int s = sending_ = sender_.number();
+  size_ = {o.width, o.height}, fps_ = o.fps, told_ = 0;
   const std::string key = randomHex(32);
   sharer_ = std::make_unique<Child>(loop_, std::vector<std::string>{program_, "share"},
     [this, s, key, w = o.width, h = o.height](const Json &m) {
@@ -158,13 +159,31 @@ void Screens::sharerSaid(int s, const Json &m) {
     live_ = true;
     pcScreen_.sender(s, "live", "");
   } else if (m["say"].is("stats")) {
-    out_ = m;
-    pcScreen_.senderStats(s, m);
+    stats(s, m);
+    pcScreen_.senderStats(s, out_);
   } else if (m["say"].is("failed")) {
     const bool capture = m["why"].is("capture");
     if (!capture && !live_) noTds_ = true;
     const std::string error = capture ? "Capturing: " + m["error"].s() : m["error"].s();
     loop_.post([this, alive = alive_, s, error, over = capture && live_] { if (*alive) ended(s, over ? "ended" : "failed", error); });
+  }
+}
+
+// As the page shows them (tdsend.js), and in the log what a freeze or a poor picture came from.
+void Screens::stats(int s, const Json &m) {
+  const Json was = out_;
+  const auto more = [&](const char *k) { return m[k].num() - was[k].num(); };
+  out_ = m;
+  out_.set("session", s), out_.set("encoder", "TdStream"), out_.set("hw", m["hardware"]), out_.set("dropped", m["left"]), out_.set("mbps", std::round(m["mbps"].num() * 10) / 10), out_.set("rttMs", std::round(m["rtt"].num() * 10) / 10);
+  out_.set("fps", was ? more("encoded") : double(fps_)), out_.set("width", size_.first), out_.set("height", size_.second);
+  if (!on_.log) return;
+  char b[240];
+  if (!was) {
+    snprintf(b, sizeof b, "TdStream %d: %s in %s, %dx%d, %.1f ms a picture, %.1f ms there and back", s, m["codec"].s().c_str(), m["hardware"].yes() ? "hardware" : "software", size_.first, size_.second, m["encodeMs"].num(), m["rtt"].num());
+    on_.log(b);
+  } else if ((more("restarts") > 0 || more("paused") > 0) && ++told_ <= 200) {
+    snprintf(b, sizeof b, "TdStream %d: %.0f new starts, paused for %.0f ms, %.1f Mbps, %.1f%% lost, %.1f ms there and back", s, more("restarts"), more("paused"), m["mbps"].num(), m["loss"].num() * 100, m["rtt"].num());
+    on_.log(b);
   }
 }
 
@@ -198,7 +217,8 @@ Sender::Hooks Screens::senderHooks() {
   };
   h.stats = [this](int s, const Json &m) {
     out_ = m;
-    pcScreen_.senderStats(s, m);
+    out_.set("encoder", "tdRTC");
+    pcScreen_.senderStats(s, out_);
   };
   return h;
 }

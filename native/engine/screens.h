@@ -55,6 +55,7 @@ private:
   int start(const PcScreen::Start &o);
   void stop(int session, bool tell);
   void sharerSaid(int session, const Json &m);
+  void stats(int s, const Json &m);
   void ended(int session, const std::string &status, const std::string &error);
   void toWin(const Json &m);
   // viewer
@@ -77,6 +78,8 @@ private:
   bool live_ = false;
   bool noTds_ = false; // its packets don't get through here: WebRTC until the next session, or another way to it
   Json out_, in_; // the last stats
+  std::pair<int, int> size_; // TdStream's picture, its pictures a second, and lines about it in the log
+  int fps_ = 60, told_ = 0;
   Screen::Window window_;
   std::string title_;
   std::shared_ptr<bool> alive_ = std::make_shared<bool>(true);

@@ -192,8 +192,9 @@ private:
     Server::Hooks h;
     h.preauth = [this](const SessionPtr &c, const Json &m) { pairing_->message(c, m); };
     h.client = [this](const SessionPtr &c) {
+      invited_ = failed_ = Json();
       pairing_->rememberReturn(c), in_ = out_ = {}, in_.name = out_.name = c->name;
-      log("Connected: " + c->name + (c->tds ? ", with TdStream" : ", through WebRTC"));
+      log("Connected: " + c->name + (c->tds ? ", it has TdStream" : ", no TdStream there"));
       if (discovery_) discovery_->wantProbes = false;
       screens_->welcome(), push();
     };
@@ -300,6 +301,8 @@ private:
     o.set("modules", Json{{"off", settings_["modules"]["off"]}, {"atStart", settings_["modules"]["off"]}, {"restart", false}, {"restore", Json::List{}}});
     o.set("link", Json{{"state", c ? "connected" : "not_paired"}, {"rtt", c && c->rtt >= 0 ? Json(c->rtt) : Json()}, {"message", ""}, {"busy", ""}, {"macName", c ? c->name : ""}, {"address", c ? c->address : ""}, {"transport", c ? (c->ble ? "ble" : "ip") : ""}});
     o.set("pairing", req ? Json{{"phase", "request"}, {"role", "host"}, {"macName", req["name"]}, {"os", req["os"]}, {"code", req["code"].s()}, {"allowed", req["allowed"]}, {"wired", req["wired"]}, {"qr", req["qr"]}, {"address", ""}} : Json());
+    if (!req && failed_) o.set("pairing", failed_);
+    o.set("inviting", invited_ && !req && loop_.now() < invitedUntil_ && !(c && invited_["id"].is(c->deviceId)) ? Json{{"name", invited_["name"]}} : Json());
     o.set("paired", Json()), o.set("guests", guests);
     o.set("session", c ? Json{{"role", "host"}, {"id", c->deviceId}, {"name", c->name}, {"os", c->os.empty() ? "win" : c->os}} : Json());
     o.set("host", Json{{"on", hostError_.empty() && server_ && server_->port() > 0}, {"error", hostError_}});
@@ -473,13 +476,15 @@ private:
     if (name == "getState") return state();
     if (name == "win:isMaximized") return maximized_;
     if (name == "respondPair") pairing_->respond(a.yes());
-    else if (name == "cancelPair") pairing_->respond(false);
+    else if (name == "cancelPair") invited_ = failed_ = Json(), pairing_->respond(false), push();
+    else if (name == "pair" || name == "connectAddress") pair(a.s());
     else if (name == "forgetGuest") pairing_->forget(a.s()), push();
     else if (name == "disconnect") server_->release(), push();
     else if (name == "refreshFound") { if (discovery_) discovery_->refresh(); }
     else if (name == "connectGuest") {
       const Json d = discovery_ ? discovery_->get(a.s()) : Json();
-      if (d) pairing_->expect(a.s()), discovery_->invite(d["address"].s());
+      if (d && phone(d)) invite(d);
+      else if (d) pairing_->expect(a.s()), discovery_->invite(d["address"].s());
     } else if (name == "qrPair") return qrPair();
     else if (name == "setPcScreen") { if (change("pcScreen", a)) screens_->pcScreen().applyInput(), screens_->pcScreen().apply(); }
     else if (name == "setPcScreenMode") screens_->pcScreen().setMode(a.s()), push();
@@ -504,6 +509,29 @@ private:
       if (x == sections.end() || name != "setNet") missing(name);
     }
     return Json{{"$u", 1}};
+  }
+  static bool phone(const Json &d) { return d["os"].is("android") || d["os"].is("ios"); }
+  // Pair on a device in the list. A phone or tablet connects to us: it's asked to, and its request comes (main.js connectPhoneDev).
+  void pair(const std::string &to) {
+    Json d = discovery_ ? discovery_->get(to) : Json();
+    if (!d && discovery_) for (const Json &x : discovery_->list()) if (x["address"].is(to)) d = x;
+    if (d && phone(d)) return invite(d);
+    // As a guest of another computer: not in yet (link.cpp has it). It says so, not nothing.
+    failed_ = Json{{"phase", "failed"}, {"role", "guest"}, {"macName", d ? d["name"].s() : to}, {"address", d ? d["address"].s() : to}, {"id", d["id"].s()}, {"error", "This build can’t connect to another computer yet. Choose this one there instead."}};
+    push();
+  }
+  void invite(const Json &d) {
+    const std::string id = d["id"].s();
+    discovery_->clearInvite(id);
+    bool known = false;
+    const Json guests = pairing_->list();
+    for (const Json &g : guests.list()) known |= g["id"].is(id);
+    failed_ = Json();
+    if (known) pairing_->expect(id);
+    else invited_ = Json{{"id", id}, {"name", d["name"]}}, invitedUntil_ = loop_.now() + 60000, loop_.after(61000, [this] { push(); });
+    log("Asked " + d["name"].s() + " to connect");
+    discovery_->invite(d["address"].s());
+    push();
   }
   Json qrPair() {
     if (qr_.empty() || loop_.now() > qrUntil_) qr_ = randomHex(8), qrUntil_ = loop_.now() + 600000;
@@ -563,10 +591,10 @@ private:
   const bool hidden_;
   std::ofstream file_;
   std::string version_, hostError_, token_, go_, qr_, menu_;
-  Json base_, settings_, device_, sys_, bounds_;
+  Json base_, settings_, device_, sys_, bounds_, invited_, failed_;
   std::set<std::string> told_;
   int ids_ = 0, win_ = 0, tray_ = 0, pushing_ = 0, udp_ = 0;
-  int64_t qrUntil_ = 0, crashed_ = 0;
+  int64_t invitedUntil_ = 0, qrUntil_ = 0, crashed_ = 0;
   bool loaded_ = false, shown_ = false, maximized_ = false, minimized_ = false, again_ = false;
   RoleSwap in_, out_;
   std::unique_ptr<WindowPipe> window_;
