@@ -256,8 +256,8 @@ None of this runs in the app people have: the engine there is still JavaScript i
 
 | Id | Piece | Today's code | Needs | Taken by |
 |---|---|---|---|---|
-| `phones-adb` | Android phones through adb: finding and pairing, scrcpy, control, the phone's screen and apps in windows | `*/{adb,scrcpy,phone-bridge,phoneview,android-keys}.js`, `shared/{adb*,phoneinput,phonemodes}.js` | – | job 4 |
-| `phones-hub` | Calls, messages, photos, notifications of phones | `shared/{phonehub*,ancs*,callbridge,callring}.js`, `*/{notifs,callaudio}.js` | `phones-adb` | job 4 |
+| `phones-adb` | Android phones through adb: finding and pairing, scrcpy, control, the phone's screen and apps in windows | `*/{adb,scrcpy,phone-bridge,phoneview,android-keys}.js`, `shared/{adb*,phoneinput,phonemodes}.js` | – | `native-phones` |
+| `phones-hub` | Calls, messages, photos, notifications of phones | `shared/{phonehub*,ancs*,callbridge,callring}.js`, `*/{notifs,callaudio}.js` | `phones-adb` | `native-phones` |
 | `settings` | Settings, languages, and what the pages ask the engine | `*/{settings,ipc}.js`, `mac/store.js` | – | `native` |
 | `deck` | The deck: its keys, what they do, its pages on other devices | `shared/deck*.js` | – | |
 | `updates` | Looking for a new version, getting it, checking it, putting it in | in `shared` and each `main.js` | – | |
