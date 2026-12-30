@@ -7,10 +7,115 @@ Whoever finishes or starts a piece changes its row here in the same commit.
 
 Work branch: `native`. 3.6 is closed: nothing here goes to `main` or into a release yet.
 
+## Now: who does what
+
+Written 30 December 2026. Four sessions beside the main one. Everything from the earlier branches is in `native`: start from there.
+Were you told a number? That's your job. If not, take the first one whose row under *Open pieces* has no name in *Taken by*.
+
+| Job | Branch | In short |
+|---|---|---|
+| Main | `native` | Joins the engine to the window (`swap`), settings, the previews, Windows' failing engine tests, merges the others |
+| 1 | `native-kvm` | Mouse and keyboard crossing between computers |
+| 2 | `native-files` | Files, received files, and the clipboard's open parts |
+| 3 | `native-sound` | Sound, then tdRTC through a relay |
+| 4 | `native-phones` | Android phones: adb, scrcpy, control, their screen |
+
+**To begin**
+
+    git fetch origin && git checkout -B <branch> origin/native
+    git config user.name inukaasith && git config user.email inukaasith7@gmail.com
+
+`native-kvm` is there from before with nothing `native` lacks, so this only moves it forward. If it has commits `native` doesn't,
+somebody is on it: ask. Then read *Rules for working side by side*, *The mouse never waits*, *What "done" means* and `docs/native-shell.md`,
+put your branch in your row, push, begin. Your tool may add co-author or session lines, or want a branch named after itself: rule 2 goes first.
+
+**For all four**
+
+- **Classes, not programs.** Your piece is a class with `Hooks` for what it needs and says, as `screens.h` and `clip.h` are, and doesn't
+  know the app. Only main edits `engine.cpp`, `native/shell` and what joins pieces. Need something changed in another job's file? Write
+  what and why under your heading in *Handover*, and go on with a stand-in.
+- **Your files are new ones**, named in your job. In the shared ones (rule 3, `test/run.sh`, `tdstream.yml`) only add lines.
+- **Linux, Windows and the Mac**: the engine now builds on all three, so write for all three at once.
+- **Push finished steps, not every edit:** each push starts about 18 jobs, and GitHub runs few Macs at once. Run your own test here first.
+- **In this file** change only your row and your heading in *Handover*. Say what was tested, what wasn't, what's next.
+- **Handing over:** merge `origin/native` in, test again, push, and write "ready to merge" under your heading. Main merges it. Don't push
+  to `native` or `main`, don't open a pull request, don't release. Then go on with the next step of your job without waiting.
+- **No session has the devices.** The owner has one PC (Windows and Linux on it) and an Android tablet. What needs a real device is
+  written down as not tested, never as done.
+
+### Job 1: mouse and keyboard
+
+Rows: `kvm`. Files: `native/engine/{kvm,meshkvm,presets}.*`, `test/kvm.*`. Where it stopped: *Handover*, `kvm`.
+
+1. `shared/{key-presets,preset-input}.js`.
+2. `*/mesh/kvm.js` and `shared/kvm-edges.js`, then `*/kvm.js` for one device: classes that live on `Input`'s thread (`input.h`).
+3. Joined to the lane: `LaneMesh`'s answers, `Lane::helloField`, `accept`, `LanePool::offer`, `home`.
+4. Taking input and putting it in stays in today's helpers (`windows-helper`, `linux-helper`, `mac-helper`): speak to them through
+   `helper.h`, but never by way of the main thread.
+5. Movements, clicks and scrolls on lanes of their own, the keyboard first.
+
+Done when the same made-up steps give the same answers as today's, and `test/input.cpp`'s measure holds with the crossing in it: the main
+thread stopped for 300 ms, and moves, clicks and keys no later for it.
+
+### Job 2: files and clipboard
+
+Rows: `files-mesh`, `files-receive`, `clipboard`. Files: `native/engine/{filesmesh,receive,drop,fclip}.*`, their tests, and `files`, `http`,
+`fx2*`, `disk`, `clip*`, `board*`. Where it stopped: *Handover*, `files` and `clipboard`.
+
+1. `files-mesh`: `Files` for each session, `meshserver` handing over requests as `server` does.
+2. `files-receive`: `*/filerecv.js`, `mac/drop.js`, `shared/{partials,received,atomicfile}.js`.
+3. Sending: `*/filedrop.js`, `shared/filedrop-mesh.js`.
+4. The clipboard with a single device, then files copied and pasted: `*/fclip.js`, `shared/{fclip-mesh,pastefiles}.js`.
+5. The one stream's encryption off the main thread.
+6. `board_win.cpp` on a real Windows: in CI's `engine-windows`, "a picture that comes in pieces, a password manager's mark, nothing,
+   rubbish" fails in `test/board.js`. That one is yours, not main's.
+
+Names of files come from other devices: no path out of the folder, no reserved Windows name, nothing overwritten. Test those first.
+
+### Job 3: sound
+
+Rows: `sound`, then `rtc-turn`. Files: `native/screen/sound*` and each system's folder there, `native/engine/{sound,soundmesh}.*`,
+`native/tdrtc` for the relay.
+
+1. Capturing and playing on each system: PipeWire or PulseAudio (`linux/loopback.js`), WASAPI (`windows-helper/src/SoundCapture.cs`),
+   the Mac's (`mac/audio*.js` and its helper). In a program of its own, as `tdscreen` is, gone when nothing sounds. With Opus.
+2. Through TdStream: `tds_sound` and the `sound` callback are in `tdstream.h`, nothing calls them yet. In time with the picture; a lost
+   packet is filled in, the wait stays short. Then the Android viewer, which has no sound over TdStream.
+3. Through WebRTC for every older device: `audio.offer` and `audio.policy` as `*/sound.js` has them, over `tdrtc`.
+4. Several devices, which one sounds where: `shared/{sound-mesh,sound-route,sound-outs,sound-local}.js`.
+5. `rtc-turn`: a TURN client over TCP in `tdrtc`. A phone on the cable, Tailscale and one port have no other way.
+
+Done when a tone played into one side comes out of the other, measured (level, gaps, delay), over both ways, with loss, and against
+today's app in a real Electron, as `native/screen/test/today.js` does for the picture.
+
+### Job 4: Android phones
+
+Rows: `phones-adb`, then `phones-hub`. Files: `native/engine/{adb,scrcpy,phoneinput,phonebridge,phoneview}.*`, their tests.
+
+1. `*/adb.js` and `shared/{adbmdns,adbqr,adbrest,adbtrack}.js`: finding, pairing, connecting. Speak to the `adb` program as today.
+2. `*/scrcpy.js`: a session's three streams, its messages and its picture.
+3. `*/phone-bridge.js`, `shared/{phoneinput,phonemodes}.js`, `*/android-keys.js`. What moves the pointer goes on `Input`'s thread.
+   Compare your copy with `origin/main` first: `*/phone-bridge.js` may have two later fixes there. The C++ needs them too.
+4. `*/phoneview.js`: which windows there are, their sizes and states. The picture goes to `native/screen`'s viewer (`View`), a
+   program of its own, with minimise, maximise and close.
+5. `phones-hub`: `shared/{phonehub,phonehub-link,ancs*,callbridge,callring}.js`, `*/{notifs,callaudio}.js`.
+
+Tested against a stand-in `adb` and scrcpy server with the same made-up answers for the C++ and the JavaScript, broken and cut off ones too.
+
+### Main: joining it
+
+1. `swap`: the engine as the main program with the tray, the window started when it's opened and ended when it's closed. First with
+   pairing, one screen and the clipboard; each job's piece as it's ready.
+2. Settings and their messages to the pages.
+3. `engine-windows` red on GitHub: `test/server.js` "asleep", `test/links.js` "busy", `test/discovery.js` "ask", and now and then
+   `test/link.js`. Whether it's the C++, the test's timing or Windows isn't known yet.
+
+**Free, for whoever finishes first:** `shell-mac`, `keyring`, `deck`, `updates`. Claim it as in rule 1.
+
 ## Rules for working side by side
 
 1. **Claim first.** Put your branch name in the piece's row, push that, then begin. A row with a name in it is taken.
-2. **One branch for each piece**, from the newest work branch: `native-<piece id>`. Merge the work branch into yours before
+2. **One branch for each job**, from the newest work branch (*Now*, above): `native-<name>`. Merge the work branch into yours before
    you hand it over, and run the tests again then.
    **Every commit is by inukaasith**, author and committer, with no co-author, session or "generated with" lines. No AI
    tool is named in branches, files, commits or their authors; a branch a tool made for itself (`<tool>/…`) isn't pushed.
@@ -93,6 +198,10 @@ Nothing may hold up the pointer, clicks or keys: not files, the clipboard, a sha
 **In the preview on Windows,** this computer's screen goes out by `tdscreen` for every device: TdStream, or WebRTC (`tdrtc`, now on Windows
 too) where there's none. The page's own capture is left for what needs a relay (cable, Tailscale, one port). No sound with it yet.
 
+**Tried by the owner** on the PC with the tablet, in the preview before this one: all of it worked once Windows no longer held up the helper (a
+question it asks for downloaded files; the helper now goes on without the answer, `StartCursorGuard`), but the screen's sharing, which was the
+page's there. `tdscreen` between those two hasn't been tried yet.
+
 **To try, without Node:** `native/engine/engine.cpp`, the engine by itself: a device finds the computer, pairs, sees its screen through
 TdStream and controls it. The mouse and keys go through today's Windows helper. No window, clipboard, files, sound or Bluetooth in it.
 In the preview's folder as `TwinDesk 4 Engine.exe`; `test/engine.js` tries it on Linux.
@@ -111,10 +220,10 @@ None of this runs in the app people have: the engine there is still JavaScript i
 
 | Id | Piece | Today's code | Needs | Taken by |
 |---|---|---|---|---|
-| `sockets-win` | Loop, web, files and helper programs on Windows. **Written**, builds on a real Windows; done when CI's `engine-windows` passes | – | – | `native` |
-| `files-mesh` | Files over HTTPS with several devices: `Files` for each session, `meshserver` hands over requests as `server` does | `shared/meshfx.js` | – | |
-| `files-receive` | Who takes the files: Send files' receivers, and the half-received ones kept to go on with | `*/filerecv.js`, `mac/drop.js`, `shared/{partials,received,atomicfile}.js` | – | |
-| `rtc-turn` | tdRTC through a relay: a TURN client over TCP. A phone on the cable or Tailscale, and everything through one port, have no other way | Chromium's | `share-rtc` | |
+| `sockets-win` | Loop, web, files and helper programs on Windows. **Written**, builds and mostly passes on a real Windows; what fails there is under *Now* | – | – | `native` |
+| `files-mesh` | Files over HTTPS with several devices: `Files` for each session, `meshserver` hands over requests as `server` does | `shared/meshfx.js` | – | job 2 |
+| `files-receive` | Who takes the files: Send files' receivers, and the half-received ones kept to go on with | `*/filerecv.js`, `mac/drop.js`, `shared/{partials,received,atomicfile}.js` | – | job 2 |
+| `rtc-turn` | tdRTC through a relay: a TURN client over TCP. A phone on the cable or Tailscale, and everything through one port, have no other way | Chromium's | – | job 3 |
 | `ble-real` | Bluetooth between real devices through the C++ engine: a computer and a phone, two computers, on each system. Needs somebody with the devices | – | `swap` | |
 | `keyring` | The Linux keyring for `Safe::System::passwords` without the window (the lookup is in `native/shell/linux/system.cpp`, `secrets`). On the Mac the Keychain may ask once, as the program isn't the one that saved it | – | – | |
 
@@ -124,15 +233,15 @@ None of this runs in the app people have: the engine there is still JavaScript i
 |---|---|---|---|---|
 | `share-pick` | Choosing TdStream or WebRTC, and falling back by itself (now: TdStream where both have it) | new | – | |
 | `view-android` | **Written.** Left: a real device, sound, a zoomed-in part in full detail, touches on TdStream's own lane, the phone's own screen going out the same way | – | `sound` | `native` |
-| `sound` | Sound both ways with Opus, in time with the picture | `*/sound.js`, `shared/sound-mesh.js` | – | |
+| `sound` | Sound both ways with Opus, in time with the picture | `*/sound.js`, `shared/sound-mesh.js` | – | job 3 |
 | `speed` | Measured against others at the same settings: TdStream has to be the fastest. **Not shown yet** | – | – | |
 
 ### Input and clipboard
 
 | Id | Piece | Today's code | Needs | Taken by |
 |---|---|---|---|---|
-| `clipboard` | **Several devices done, on Linux and the Mac.** Windows' own clipboard (`board_win`) is written, its test on a real Windows is in `engine-windows`. Open: the one with a single device, files | `*/clip.js`, `*/fclip.js`, `shared/fclip-mesh.js` | – | |
-| `kvm` | Mouse and keyboard crossing between computers, on a thread of their own: *The mouse never waits*, above. **Begun**: what it stands on is done, the crossing itself (`kvm.js`) isn't | `*/kvm.js`, `*/mesh/kvm.js`, `shared/{preset-input,key-presets,kvm-edges}.js` | – | `native-kvm` |
+| `clipboard` | **Several devices done, on Linux and the Mac.** Windows' own clipboard (`board_win`) is written, its test on a real Windows is in `engine-windows`. Open: the one with a single device, files | `*/clip.js`, `*/fclip.js`, `shared/fclip-mesh.js` | – | job 2 |
+| `kvm` | Mouse and keyboard crossing between computers, on a thread of their own: *The mouse never waits*, above. **Begun**: what it stands on is done, the crossing itself (`kvm.js`) isn't | `*/kvm.js`, `*/mesh/kvm.js`, `shared/{preset-input,key-presets,kvm-edges}.js` | – | job 1 |
 
 ### Windows of the app
 
@@ -140,11 +249,21 @@ None of this runs in the app people have: the engine there is still JavaScript i
 |---|---|---|---|---|
 | `shell-mac` | The window and tray on the Mac: WKWebView | `native/shell/linux` is the pattern | – | |
 | `preview-win` | TwinDesk 4's preview: today's app under the native window with Node.js, beside an installed TwinDesk (`node windows/installer/build.js native`). For the first try with a real Android tablet | – | – | `native` |
-| `swap` | The engine is the main program; the window starts when opened and ends when closed | `docs/native-shell.md` | most of the above | |
+| `swap` | The engine is the main program; the window starts when opened and ends when closed | `docs/native-shell.md` | most of the above | `native` |
+
+### Phones and the rest
+
+| Id | Piece | Today's code | Needs | Taken by |
+|---|---|---|---|---|
+| `phones-adb` | Android phones through adb: finding and pairing, scrcpy, control, the phone's screen and apps in windows | `*/{adb,scrcpy,phone-bridge,phoneview,android-keys}.js`, `shared/{adb*,phoneinput,phonemodes}.js` | – | job 4 |
+| `phones-hub` | Calls, messages, photos, notifications of phones | `shared/{phonehub*,ancs*,callbridge,callring}.js`, `*/{notifs,callaudio}.js` | `phones-adb` | job 4 |
+| `settings` | Settings, languages, and what the pages ask the engine | `*/{settings,ipc}.js`, `mac/store.js` | – | `native` |
+| `deck` | The deck: its keys, what they do, its pages on other devices | `shared/deck*.js` | – | |
+| `updates` | Looking for a new version, getting it, checking it, putting it in | in `shared` and each `main.js` | – | |
 
 ### Later
 
-Files and folders · phones (mirroring, AirPlay, notifications, calls) · settings, updates, languages · Node deleted · the native
+Shared folders and drives · iPhones (AirPlay, the cable) · Node deleted · the native
 plugin API · window open under 100 MB, download about 15 MB · packages, on Linux beside the Electron one until it's as good.
 
 These get their own rows when the ones they stand on are done. Phones, input and hardware encoding need a real device before
