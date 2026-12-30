@@ -21,15 +21,19 @@ struct SettingsView: View {
             // Sections, as on Android (MainActivity.kt's GeneralPage): the list first, then the open one's cards.
             VStack(spacing: 16) {
                 if part.isEmpty { list } else {
-                    HStack {
-                        Button { withAnimation(.easeInOut(duration: 0.2)) { part = "" } } label: { Label(tr("Back"), systemImage: "chevron.left") }
-                            .buttonStyle(.borderless)
-                        Spacer()
-                    }
                     if part == "modules" { modulesPart } else { generalPart }
                 }
             }
             .id(part)
+        }
+        // In a section, Back goes to the list, then out.
+        .navigationBarBackButtonHidden(!part.isEmpty)
+        .toolbar {
+            if !part.isEmpty {
+                ToolbarItem(placement: .topBarLeading) {
+                    Button { withAnimation(.easeInOut(duration: 0.2)) { part = "" } } label: { Image(systemName: "chevron.left") }.accessibilityLabel(tr("Back"))
+                }
+            }
         }
         .onAppear {
             refreshNotifs()
