@@ -84,7 +84,11 @@ class TdPicture(ctx: Context, private val post: (JSONObject) -> Unit) {
 
     fun leave() {
         main.removeCallbacks(tick)
-        if (handle != 0L) TdNative.close(handle)
+        val h0 = handle
+        if (h0 != 0L) {
+            TdNative.surface(h0, null) // now: the next one may want it at once
+            kotlin.concurrent.thread(name = "tds-close") { TdNative.close(h0) } // the speaker may take seconds to let go
+        }
         handle = 0
         failed = null
         place(0.0, 0.0, 1.0)
