@@ -22,8 +22,8 @@ $cc out/e-*.o -o out/both-test -lssl -lcrypto
 fi
 ids= bad=0
 for which in tds rtc; do
-  node test/both.js $which out/both-test out/tdscreen $pixels & ids="$ids $!"
-  [ "$(uname)" != Darwin ] || wait $! || bad=1 # one screen there: ending one's capture interrupts the other's
+  if [ "$(uname)" = Darwin ]; then node test/both.js $which out/both-test out/tdscreen || bad=1 # one screen there: ending one's capture interrupts the other's
+  else node test/both.js $which out/both-test out/tdscreen $pixels & ids="$ids $!"; fi
 done
 # With today's app: ELECTRON=<path to electron>, on Linux.
 [ -z "$ELECTRON" ] || [ -z "$pixels" ] || { node test/today.js "$ELECTRON" out/both-test out/tdscreen $pixels & ids="$ids $!"; }

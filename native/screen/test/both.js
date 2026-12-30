@@ -75,7 +75,7 @@ async function pair(host, guest) {
 // from shares, to looks.
 // The capture's program is killed, a few times: it goes on by itself, with a picture.
 async function breaks(from, to) {
-  for (let k = 0; k < 3; k++) {
+  for (let k = 0; k < (process.env.KILLS || 3); k++) {
     cp.spawnSync('pkill', ['-KILL', '-P', String(from.p.pid), '-f', 'tdscreen share']);
     await to.view('nothing', (v) => v.watch.state === 'off');
     await to.view(`it again (${k})`, (v) => v.watch.state === 'on' && v.in && v.in.fps > 0).catch((e) => {
