@@ -7,6 +7,7 @@ const assert = require('assert');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
+const { EventEmitter } = require('events');
 const { isUsbLink } = require('../lantype.js');
 
 // A phone's hotspot over the cable, USB tethering, and what is not a cable to the device.
@@ -48,6 +49,20 @@ assert.ok(!sent[0][1].sdp.includes('192.168.1.4') && sent[0][1].sdp.includes('17
 assert.strictEqual(hub._onLink('d', cand('3f2a-11.local'), true), true);
 assert.strictEqual(hub._onLink('d', cand('fe80::1'), true), false);
 assert.strictEqual(hub._onLink('d', 'garbage', true), true);
+
+// A cable that has just come in is seen by the socket that arrives on it, whatever shared/ifaces.js kept.
+const realIfaces = os.networkInterfaces;
+const v4 = (address, netmask) => [{ family: 'IPv4', address, netmask, internal: false }];
+let nics = { wlan0: v4('192.168.1.4', '255.255.255.0') };
+os.networkInterfaces = () => nics;
+try {
+  require('../ifaces.js').interfaces();
+  nics = { ...nics, en77: v4('172.20.10.2', '255.255.255.240') };
+  const ws = Object.assign(new EventEmitter(), { readyState: 1, send() {} });
+  hub._socket(ws, { socket: { remoteAddress: '172.20.10.1', localAddress: '172.20.10.2' } });
+  ws.emit('close'); // its timers end
+  assert.strictEqual(ws.link, 'USB-C');
+} finally { os.networkInterfaces = realIfaces; }
 
 function candidateIp(m) { return m.candidate.candidate.split(' ')[4]; }
 fs.rmSync(dir, { recursive: true, force: true });
