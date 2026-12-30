@@ -54,10 +54,29 @@
       showBtn.classList.add('primary');
       const ring = D.ring(doIt);
       const lockBtn = D.button(t('Lock'), 'lock', () => doIt({ do: 'lock' }));
+      let usbFor = '';
+      let usbUntil = 0;
+      let usbTimer = null;
+      const setLabel = (b, text) => { const n = [...b.childNodes].find((x) => x.nodeType === 3); if (n) n.nodeValue = text; else b.append(text); };
+      const paintUsb = () => {
+        const busy = usbUntil > Date.now();
+        usbBtn.disabled = busy;
+        setLabel(usbBtn, busy ? t('Connecting…') : t('Use USB'));
+      };
+      const usbBtn = D.button(t('Use USB'), 'usb', () => {
+        const cur = UI.state && UI.state.phone && UI.state.phone.connected;
+        if (!cur || !cur.id || !api.connectUsb || usbUntil > Date.now()) return;
+        usbFor = cur.id;
+        usbUntil = Date.now() + 8000;
+        paintUsb();
+        clearTimeout(usbTimer);
+        usbTimer = setTimeout(() => { usbUntil = 0; usbTimer = null; if (!usbBtn.hidden) paintUsb(); }, 8000);
+        api.connectUsb(cur.id);
+      });
       const wifi = D.wifi();
       const hotspotBtn = D.button(t('Use hotspot'), 'hotspot', () => { api.netWifi('hotspot'); UI.go('connection'); });
       const discBtn = D.button(t('Disconnect'), 'disconnect', () => (api.disconnectPhone ? api.disconnectPhone() : api.disconnect()));
-      const hero = D.hero([showBtn, ring.btn, lockBtn, wifi.btn, hotspotBtn, discBtn], ring.note);
+      const hero = D.hero([showBtn, ring.btn, lockBtn, usbBtn, wifi.btn, hotspotBtn, discBtn], ring.note);
       const notConnected = UI.note('info', '');
       const media = D.media();
 
@@ -120,6 +139,10 @@
         showBtn.title = ready ? '' : t('Needs wireless debugging (Connection)');
         ring.update(ctl);
         lockBtn.hidden = !can('lock');
+        const canUsb = !!c && c.os === 'android' && !c.usb && !!c.cable && !!api.connectUsb;
+        if (!canUsb || c.id !== usbFor) { usbFor = c ? c.id : ''; usbUntil = 0; clearTimeout(usbTimer); usbTimer = null; }
+        usbBtn.hidden = !canUsb;
+        if (canUsb) paintUsb();
         const { on: wifiOn, ble, n } = wifi.update(s);
         hotspotBtn.hidden = wifiOn || n.state === 'hotspot' || !ble;
 

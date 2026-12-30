@@ -129,6 +129,13 @@ class Phone extends EventEmitter {
     this.emit('change');
   }
 
+  // Ask a connected Android phone on a USB cable to move its session onto the cable.
+  connectUsb(id) {
+    const c = this.server.current;
+    if (!c || c.os !== P.OS.ANDROID || !this.wired || (id && String(id) !== c.deviceId)) return false;
+    return this.wired.toCable(c.deviceId);
+  }
+
   // Let the phone go: it won't resume, and the computer reconnects by itself.
   // A dropped phone only inside the grace window has no socket to bye, so its return is revoked
   // here too; a hello whose welcome is still deferred is closed (releasePending).
@@ -178,7 +185,7 @@ class Phone extends EventEmitter {
     return {
       nearby: this.nearby(),
       returning: returning ? { id: returning.id, name: returning.name } : null, // it may come back by itself (Disconnect stops that)
-      connected: isPhone(c) ? { id: c.deviceId, name: c.name, os: c.os, rttMs: c.rttMs, usb: !!c.ice } : null,
+      connected: isPhone(c) ? { id: c.deviceId, name: c.name, os: c.os, rttMs: c.rttMs, usb: !!c.ice, cable: c.os === P.OS.ANDROID && !!(this.wired && this.wired.cableSerial(c.deviceId)) } : null,
       connecting: this.connecting ? { id: this.connecting.id, name: this.connecting.name } : null,
       message: this.message,
       held: !isPhone(c) && this.raw.phoneHolds(), // the phone dropped and may come back

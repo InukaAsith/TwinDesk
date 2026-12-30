@@ -100,6 +100,7 @@ class Wired extends EventEmitter {
   _noApp(serial) {
     const p = this.plugged.get(serial) || { nonce: '', linked: false };
     this.plugged.set(serial, { ...p, at: Date.now(), noApp: true });
+    if (!p.noApp) this.emit('change');
   }
 
   // The session with this phone is on Bluetooth or Wi-Fi while it's on a cable here: ask it onto
@@ -173,7 +174,9 @@ class Wired extends EventEmitter {
           continue;
         }
         if (p && (p.linked || Date.now() - p.at < RETRY_MS)) continue;
+        const fresh = !p;
         this.plugged.set(s, { nonce: p ? p.nonce : '', at: Date.now(), linked: false, noApp: !!(p && p.noApp) });
+        if (fresh) this.emit('change');
         await this._invite(s);
       }
     } finally {
