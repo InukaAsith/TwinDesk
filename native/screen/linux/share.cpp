@@ -1,0 +1,263 @@
+// TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
+// Linux's screen into TdStream. X11: MIT-SHM, woken by XDamage, the pointer from XFixes. Wayland: the
+// PipeWire stream the desktop's portal gave (ShareOptions::pipewireFd, pipewireNode). Then FFmpeg's encoders:
+// NVENC, VA-API, else x264. One thread, one picture at a time: always the newest.
+#include "../gate.h"
+#include "../picture.h"
+#include "../screen.h"
+#include "grab.h"
+#include <atomic>
+#include <chrono>
+#include <cstring>
+#include <mutex>
+#include <thread>
+extern "C" {
+#include <libavcodec/avcodec.h>
+#include <libavutil/hwcontext.h>
+#include <libavutil/opt.h>
+#include <libswscale/swscale.h>
+}
+
+namespace td {
+
+uint64_t clockUs() {
+  return uint64_t(std::chrono::duration_cast<std::chrono::microseconds>(std::chrono::steady_clock::now().time_since_epoch()).count());
+}
+
+namespace {
+
+// One of FFmpeg's encoders, set up to give a picture back at once.
+class Encoder {
+public:
+  ~Encoder() { close(); }
+
+  bool open(const char *name, int w, int h, int fps, int64_t bps) {
+    close();
+    const AVCodec *c = avcodec_find_encoder_by_name(name);
+    if (!c) return false;
+    name_ = name;
+    vaapi_ = strstr(name, "vaapi");
+    nvenc_ = strstr(name, "nvenc");
+    ctx_ = avcodec_alloc_context3(c);
+    ctx_->width = w, ctx_->height = h;
+    ctx_->time_base = {1, 1000000};
+    ctx_->framerate = {fps, 1};
+    ctx_->pix_fmt = vaapi_ ? AV_PIX_FMT_VAAPI : nvenc_ ? AV_PIX_FMT_BGR0 : AV_PIX_FMT_NV12;
+    ctx_->max_b_frames = 0;
+    ctx_->gop_size = 1 << 20; // key frames only when asked for
+    ctx_->flags |= AV_CODEC_FLAG_LOW_DELAY;
+    ctx_->color_range = AVCOL_RANGE_MPEG;
+    ctx_->colorspace = AVCOL_SPC_BT709, ctx_->color_primaries = AVCOL_PRI_BT709, ctx_->color_trc = AVCOL_TRC_BT709;
+    rates(bps, fps);
+    auto opt = [&](const char *k, const char *v) { av_opt_set(ctx_->priv_data, k, v, 0); };
+    if (nvenc_) {
+      opt("preset", "p2"), opt("tune", "ull"), opt("rc", "cbr"), opt("zerolatency", "1"), opt("delay", "0"), opt("forced-idr", "1");
+    } else if (vaapi_) {
+      opt("async_depth", "1"), opt("rc_mode", "CBR");
+      if (av_hwdevice_ctx_create(&device_, AV_HWDEVICE_TYPE_VAAPI, nullptr, nullptr, 0) < 0) return close(), false;
+      AVBufferRef *f = av_hwframe_ctx_alloc(device_);
+      auto *fc = reinterpret_cast<AVHWFramesContext *>(f->data);
+      fc->format = AV_PIX_FMT_VAAPI, fc->sw_format = AV_PIX_FMT_NV12, fc->width = w, fc->height = h, fc->initial_pool_size = 4;
+      if (av_hwframe_ctx_init(f) < 0) return av_buffer_unref(&f), close(), false;
+      ctx_->hw_frames_ctx = f;
+    } else {
+      opt("preset", "superfast"), opt("tune", "zerolatency"), opt("forced-idr", "1"), opt("sc_threshold", "0");
+    }
+    if (avcodec_open2(ctx_, c, nullptr) < 0) return close(), false;
+    in_ = av_frame_alloc();
+    in_->format = nvenc_ ? AV_PIX_FMT_BGR0 : AV_PIX_FMT_NV12;
+    in_->width = w, in_->height = h;
+    if (av_frame_get_buffer(in_, 0) < 0) return close(), false;
+    packet_ = av_packet_alloc();
+    bps_ = bps;
+    return true;
+  }
+
+  // BGRA in; false: the encoder is broken.
+  bool encode(const Shot &s, uint64_t at, bool key, int64_t bps, std::vector<uint8_t> &out, bool &isKey) {
+    if (bps > bps_ * 1.05 || bps < bps_ * 0.95) {
+      const int fps = ctx_->framerate.num;
+      const double by = double(bps) / double(bps_);
+      if (!vaapi_) {
+        rates(bps, fps); // x264 and NVENC follow while they run
+        bps_ = bps;
+      } else if ((by > 1.5 && at > opened_ + 1000000) || by < 0.7) {
+        const std::string n = name_; // VA-API takes a new rate only when opened, which is a key frame too
+        if (!open(n.c_str(), ctx_->width, ctx_->height, fps, bps)) return false;
+        opened_ = at;
+      }
+    }
+    if (av_frame_make_writable(in_) < 0) return false;
+    if (nvenc_ && s.w == in_->width && s.h == in_->height) {
+      for (int y = 0; y < s.h; y++) memcpy(in_->data[0] + y * in_->linesize[0], s.data + size_t(y) * s.stride, size_t(s.w) * 4);
+    } else {
+      sws_ = sws_getCachedContext(sws_, s.w, s.h, s.rgb ? AV_PIX_FMT_RGB0 : AV_PIX_FMT_BGR0, in_->width, in_->height, AVPixelFormat(in_->format), SWS_FAST_BILINEAR, nullptr, nullptr, nullptr);
+      if (!sws_) return false;
+      sws_setColorspaceDetails(sws_, sws_getCoefficients(SWS_CS_DEFAULT), 1, sws_getCoefficients(SWS_CS_ITU709), 0, 0, 1 << 16, 1 << 16);
+      const uint8_t *src[4] = {s.data};
+      const int stride[4] = {s.stride};
+      sws_scale(sws_, src, stride, 0, s.h, in_->data, in_->linesize);
+    }
+    AVFrame *f = in_, *hw = nullptr;
+    if (vaapi_) {
+      hw = av_frame_alloc();
+      if (av_hwframe_get_buffer(ctx_->hw_frames_ctx, hw, 0) < 0 || av_hwframe_transfer_data(hw, in_, 0) < 0) return av_frame_free(&hw), false;
+      f = hw;
+    }
+    pts_ = std::max(pts_ + 1, int64_t(at));
+    f->pts = pts_;
+    f->pict_type = key ? AV_PICTURE_TYPE_I : AV_PICTURE_TYPE_NONE;
+    const int sent = avcodec_send_frame(ctx_, f);
+    av_frame_free(&hw);
+    if (sent < 0) return false;
+    isKey = false;
+    for (;;) {
+      const int r = avcodec_receive_packet(ctx_, packet_);
+      if (r == AVERROR(EAGAIN)) return true;
+      if (r < 0) return false;
+      isKey |= packet_->flags & AV_PKT_FLAG_KEY;
+      out.insert(out.end(), packet_->data, packet_->data + packet_->size); // Annex B, parameter sets with each key frame
+      av_packet_unref(packet_);
+    }
+  }
+
+  const std::string &name() const { return name_; }
+  int width() const { return ctx_ ? ctx_->width : 0; }
+  int height() const { return ctx_ ? ctx_->height : 0; }
+
+  void close() {
+    av_packet_free(&packet_);
+    av_frame_free(&in_);
+    avcodec_free_context(&ctx_);
+    av_buffer_unref(&device_);
+    sws_freeContext(sws_);
+    sws_ = nullptr;
+  }
+
+private:
+  void rates(int64_t bps, int fps) {
+    ctx_->bit_rate = ctx_->rc_max_rate = bps;
+    ctx_->rc_buffer_size = int(std::min<int64_t>(bps * 2 / fps, INT32_MAX)); // no picture much larger than its share
+  }
+  std::string name_;
+  bool vaapi_ = false, nvenc_ = false;
+  int64_t bps_ = 0, pts_ = 0;
+  uint64_t opened_ = 0;
+  AVCodecContext *ctx_ = nullptr;
+  AVBufferRef *device_ = nullptr;
+  AVFrame *in_ = nullptr;
+  AVPacket *packet_ = nullptr;
+  SwsContext *sws_ = nullptr;
+};
+
+class LinuxShare final : public Share {
+public:
+  LinuxShare(tds *s, const ShareOptions &o) : gate_(s), opt_(o), thread_([this] { run(); }) {}
+  ~LinuxShare() override {
+    stop_ = true;
+    thread_.join();
+  }
+  ShareStats stats() const override {
+    std::lock_guard<std::mutex> l(m_);
+    return stats_;
+  }
+  std::string error() const override {
+    std::lock_guard<std::mutex> l(m_);
+    return error_;
+  }
+
+private:
+  void fail(const std::string &e) {
+    std::lock_guard<std::mutex> l(m_);
+    error_ = e;
+  }
+
+  bool openEncoder(int w, int h, int64_t bps) {
+    static const char *const names[] = {"hevc_nvenc", "hevc_vaapi", "h264_nvenc", "h264_vaapi", "libx264", "libopenh264"};
+    for (const char *n : names) {
+      const bool h265 = !strncmp(n, "hevc", 4);
+      if (h265 && !opt_.h265) continue;
+      if (!enc_.open(n, w, h, opt_.fps, bps)) continue;
+      std::lock_guard<std::mutex> l(m_);
+      stats_.codec = h265 ? H265 : H264;
+      stats_.hardware = strncmp(n, "lib", 3);
+      return true;
+    }
+    return false;
+  }
+
+  void run() {
+    av_log_set_level(AV_LOG_WARNING);
+    std::string why;
+    auto grab = opt_.pipewireNode ? Grab::pipewire(opt_, why) : Grab::x11(opt_, why);
+    if (!grab) return fail(why);
+    const auto gap = std::chrono::microseconds(1000000 / opt_.fps);
+    auto turn = std::chrono::steady_clock::now();
+    bool waiting = false; // a change that isn't sent yet
+    std::vector<uint8_t> out;
+    while (!stop_) {
+      std::this_thread::sleep_until(turn);
+      if (!waiting) {
+        if (!grab->changed(50)) {
+          if (!grab->error().empty()) return fail(grab->error());
+          continue;
+        }
+        waiting = true;
+        std::lock_guard<std::mutex> l(m_);
+        stats_.captured++;
+      }
+      size_t bytes = 0;
+      bool key = false;
+      if (!gate_.ask(bytes, key)) {
+        // Asked before the picture is taken, so what goes out when there's room is the screen as it is then.
+        std::this_thread::sleep_for(std::chrono::milliseconds(2));
+        std::lock_guard<std::mutex> l(m_);
+        stats_.left++;
+        continue;
+      }
+      turn = std::max(turn + gap, std::chrono::steady_clock::now() - gap);
+      Shot shot;
+      if (!grab->take(shot)) {
+        gate_.failed(key);
+        if (!grab->error().empty()) return fail(grab->error());
+        waiting = false;
+        continue;
+      }
+      const int w = (opt_.width ? opt_.width : shot.w) & ~1, h = (opt_.height ? opt_.height : shot.h) & ~1;
+      const int64_t bps = int64_t(bytes) * 8 * opt_.fps;
+      if ((enc_.width() != w || enc_.height() != h) && !openEncoder(w, h, bps)) return gate_.failed(key), fail("no video encoder");
+      const uint64_t began = clockUs();
+      out.clear();
+      putHead(out, 0, false, w, h);
+      bool isKey = false;
+      const bool ok = enc_.encode(shot, shot.at, key, bps, out, isKey);
+      grab->done(shot);
+      if (!ok) return gate_.failed(key), fail("the encoder stopped: " + enc_.name());
+      waiting = false;
+      if (out.size() <= kHead) {
+        gate_.failed(key);
+        continue;
+      }
+      std::lock_guard<std::mutex> l(m_);
+      out[0] = stats_.codec, out[1] = isKey;
+      stats_.encoded++;
+      stats_.encodeMs = double(clockUs() - began) / 1000;
+      gate_.push(shot.at, isKey, out.data(), out.size());
+    }
+  }
+
+  Gate gate_;
+  const ShareOptions opt_;
+  Encoder enc_;
+  mutable std::mutex m_;
+  ShareStats stats_;
+  std::string error_;
+  std::atomic<bool> stop_{false};
+  std::thread thread_; // last: it uses all of the above
+};
+
+} // namespace
+
+std::unique_ptr<Share> Share::start(tds *s, const ShareOptions &o) { return std::make_unique<LinuxShare>(s, o); }
+
+} // namespace td

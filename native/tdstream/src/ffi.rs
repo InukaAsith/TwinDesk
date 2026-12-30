@@ -294,6 +294,16 @@ pub unsafe extern "C" fn tds_push(s: *mut Tds, capture: u32, refs: u32, data: *c
 }
 
 #[no_mangle]
+pub unsafe extern "C" fn tds_key(s: *mut Tds) {
+    let s = &(*s).s;
+    let mut e = s.lock();
+    if let Side::Viewer(v, _) = &mut e.side {
+        v.forget();
+    }
+    s.flush(&mut e);
+}
+
+#[no_mangle]
 pub unsafe extern "C" fn tds_sound(s: *mut Tds, opus: *const u8, len: usize) {
     if opus.is_null() || len == 0 {
         return;
