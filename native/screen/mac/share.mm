@@ -24,6 +24,7 @@ class MacShare;
 
 @interface TDCapture : NSObject <SCStreamOutput, SCStreamDelegate>
 @property(nonatomic) td::MacShare *owner; // cleared on the capture queue before the owner goes
+@property(nonatomic) dispatch_queue_t queue;
 @end
 
 namespace td {
@@ -34,6 +35,7 @@ public:
     queue_ = dispatch_queue_create("org.twindesk.capture", dispatch_queue_attr_make_with_qos_class(DISPATCH_QUEUE_SERIAL, QOS_CLASS_USER_INTERACTIVE, 0));
     output_ = [TDCapture new];
     output_.owner = this;
+    output_.queue = queue_;
     begin();
   }
 
@@ -66,8 +68,12 @@ public:
     error_ = e;
   }
 
-  // On the capture queue.
-  void captured(CMSampleBufferRef sample) {
+  // On the capture queue. One that was given up (again()) has nothing to say.
+  void stopped(SCStream *stream, const std::string &e) {
+    if (stream == capture_) fail(e);
+  }
+  void captured(SCStream *stream, CMSampleBufferRef sample) {
+    if (stream != capture_) return;
     CFArrayRef all = CMSampleBufferGetSampleAttachmentsArray(sample, false);
     if (!all || !CFArrayGetCount(all)) return;
     NSDictionary *info = (__bridge NSDictionary *)CFArrayGetValueAtIndex(all, 0);
@@ -104,11 +110,33 @@ private:
   void begin() {
     MacShare *self = this;
     TDCapture *out = output_;
+    const uint64_t round = ++round_;
+    stage_ = "macOS didn’t list its screens";
+    // macOS may start a capture and then give nothing, without an error: seen after the program that had one before was
+    // killed. The first picture comes at once otherwise, of a still screen too.
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 3 * NSEC_PER_SEC), queue_, ^{ if (out.owner) self->again(round); });
     [SCShareableContent getShareableContentExcludingDesktopWindows:NO onScreenWindowsOnly:YES completionHandler:^(SCShareableContent *content, NSError *err) {
       dispatch_async(self->queue_, ^{
-        if (out.owner) self->open(content, err); // still here
+        if (out.owner && round == self->round_) self->open(content, err); // still here
       });
     }];
+  }
+
+  void again(uint64_t round) {
+    if (round != round_) return;
+    {
+      std::lock_guard<std::mutex> l(m_);
+      if (stats_.captured || !error_.empty()) {
+        if (!stats_.encoded) fprintf(stderr, "capture: %llu pictures, none encoded after 3 s\n", (unsigned long long)stats_.captured);
+        return;
+      }
+    }
+    fprintf(stderr, "capture: no picture after 3 s (%s), again\n", stage_);
+    if (capture_) [capture_ stopCaptureWithCompletionHandler:^(NSError *) {}];
+    capture_ = nil, config_ = nil;
+    closeEncoder();
+    bps_ = 0;
+    begin();
   }
 
   void open(SCShareableContent *content, NSError *err) {
@@ -117,8 +145,8 @@ private:
     SCDisplay *d = content.displays.firstObject;
     for (SCDisplay *x in content.displays) if (x.displayID == want) d = x;
     CGDisplayModeRef mode = CGDisplayCopyDisplayMode(d.displayID);
-    w_ = opt_.width ? opt_.width : mode ? (int)CGDisplayModeGetPixelWidth(mode) : (int)d.width;
-    h_ = opt_.height ? opt_.height : mode ? (int)CGDisplayModeGetPixelHeight(mode) : (int)d.height;
+    if (!w_) w_ = opt_.width ? opt_.width : mode ? (int)CGDisplayModeGetPixelWidth(mode) : (int)d.width;
+    if (!h_) h_ = opt_.height ? opt_.height : mode ? (int)CGDisplayModeGetPixelHeight(mode) : (int)d.height;
     if (mode) CGDisplayModeRelease(mode);
     w_ &= ~1, h_ &= ~1;
     SCStreamConfiguration *c = [SCStreamConfiguration new];
@@ -136,8 +164,14 @@ private:
     MacShare *self = this;
     TDCapture *out = output_;
     config_ = c;
+    const uint64_t round = round_;
+    stage_ = "the capture didn’t start";
     [capture_ startCaptureWithCompletionHandler:^(NSError *e2) {
-      if (e2) dispatch_async(self->queue_, ^{ if (out.owner) self->fail(e2.localizedDescription.UTF8String); });
+      dispatch_async(out.queue, ^{
+        if (!out.owner || round != self->round_) return;
+        if (e2) self->fail(e2.localizedDescription.UTF8String);
+        else self->stage_ = "the capture started, and gave nothing";
+      });
     }];
   }
 
@@ -290,7 +324,8 @@ private:
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 50 * NSEC_PER_MSEC), queue_, ^{ if (out.owner) self->watch(); });
   }
   void resize(int w, int h) {
-    if (!capture_ || !config_ || (w == w_ && h == h_)) return;
+    if (!capture_ || !config_) return void((w_ = w & ~1, h_ = h & ~1)); // open() takes it
+    if (w == w_ && h == h_) return;
     if (enc_) VTCompressionSessionCompleteFrames(enc_, kCMTimeInvalid);
     closeEncoder();
     drop();
@@ -316,6 +351,8 @@ private:
   uint64_t pts_ = 0, heldAt_ = 0, turn_ = 0;
   CVPixelBufferRef held_ = nullptr, last_ = nullptr;
   bool watching_ = false;
+  uint64_t round_ = 0;
+  const char *stage_ = "";
   SCStreamConfiguration *config_ = nil;
   std::atomic<int> encoding_{0};
   std::vector<uint8_t> buffer_;
@@ -339,9 +376,9 @@ std::unique_ptr<Share> Share::start(To s, const ShareOptions &o) { return std::m
 
 @implementation TDCapture
 - (void)stream:(SCStream *)stream didOutputSampleBuffer:(CMSampleBufferRef)sample ofType:(SCStreamOutputType)type {
-  if (self.owner && type == SCStreamOutputTypeScreen) self.owner->captured(sample);
+  if (self.owner && type == SCStreamOutputTypeScreen) self.owner->captured(stream, sample);
 }
 - (void)stream:(SCStream *)stream didStopWithError:(NSError *)error {
-  if (self.owner) self.owner->fail(error.localizedDescription.UTF8String);
+  dispatch_async(self.queue, ^{ if (self.owner) self.owner->stopped(stream, error.localizedDescription.UTF8String); });
 }
 @end
