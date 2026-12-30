@@ -48,6 +48,5 @@ private:
   bool playing_ = false;
 };
 
-int64_t soundClock(); // µs
 
 } // namespace td

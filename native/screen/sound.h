@@ -3,6 +3,7 @@
 // The systems' own parts: linux/sound.cpp, mac/, windows/.
 #pragma once
 #include <algorithm>
+#include <chrono>
 #include <cstddef>
 #include <cstdint>
 #include <deque>
@@ -18,6 +19,7 @@ struct OpusDecoder;
 
 namespace td {
 
+inline int64_t soundClock() { return std::chrono::duration_cast<std::chrono::microseconds>(std::chrono::steady_clock::now().time_since_epoch()).count(); } // µs
 constexpr int kSoundRate = 48000;
 
 // Floats in, packets out. On one thread.
