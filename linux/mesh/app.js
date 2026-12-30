@@ -169,15 +169,18 @@
     const trying = (l.state === 'connecting' || l.state === 'reconnecting') && M.trying(s); // one that is away is tried without saying so
     const dot = l.state === 'connected' ? 'good' : l.state === 'identity_changed' ? 'bad'
       : (s.pairing || trying) ? 'warn' : '';
-    $('peer-dot').className = 'dot ' + dot;
-    let text = t('Not paired');
-    if (l.state === 'connected') text = l.macName + (UI.via(s) !== 'Wi-Fi' ? ', ' + UI.via(s) : '') + (l.rtt != null ? ', ' + t('{value} ms', { value: l.rtt }) : '');
-    else if (s.pairing) text = t('Pairing…');
-    else if (trying) text = t('Reconnecting…');
-    else if (l.state === 'connecting' || l.state === 'reconnecting') text = t('Not connected');
-    else if (l.state === 'identity_changed') text = t('Identity changed');
-    $('peer-text').textContent = text;
-    if (UI.steadyPeer) UI.steadyPeer($('peer-dot'), $('peer-text')); // Connecting… holds a moment, no flicker (shared/ui-focus.js)
+    const pDot = $('peer-dot'), pText = $('peer-text');
+    if (pDot && pText) {
+      pDot.className = 'dot ' + dot;
+      let text = t('Not paired');
+      if (l.state === 'connected') text = l.macName + (UI.via(s) !== 'Wi-Fi' ? ', ' + UI.via(s) : '') + (l.rtt != null ? ', ' + t('{value} ms', { value: l.rtt }) : '');
+      else if (s.pairing) text = t('Pairing…');
+      else if (trying) text = t('Reconnecting…');
+      else if (l.state === 'connecting' || l.state === 'reconnecting') text = t('Not connected');
+      else if (l.state === 'identity_changed') text = t('Identity changed');
+      pText.textContent = text;
+      if (UI.steadyPeer) UI.steadyPeer(pDot, pText); // Connecting… holds a moment, no flicker (shared/ui-focus.js)
+    }
     if (UI.webDev && !UI.webDevOf(s)) UI.webDev = null; // forgotten meanwhile
     renderPhones(s);
     if (UI.focusSidebar) UI.focusSidebar(s); // one device at the top, the others nearby in a line (shared/ui-focus.js)
