@@ -14,7 +14,7 @@ const KEEP = new Set([
   'android', 'com.android.systemui', 'com.android.settings', 'com.android.phone', 'com.android.shell',
   'com.android.providers.settings', 'com.android.packageinstaller', 'com.google.android.packageinstaller',
   'com.android.permissioncontroller', 'com.google.android.permissioncontroller', 'com.android.server.telecom',
-  'com.twindesk.android', 'com.twindesk.android.full',
+  'com.twindesk.android', 'com.twindesk.android.full', 'com.twindesk.android.preview',
   // Google Play services and what runs with them, WebView (half the apps draw with it), the parts
   // Xiaomi, Samsung and others put in Android's place.
   'com.google.android.gms', 'com.google.android.gsf', 'com.google.android.webview', 'com.android.webview',

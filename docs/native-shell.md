@@ -40,7 +40,9 @@ On Windows (`native/shell/windows`):
     node windows/installer/build.js native       the preview: a folder with today's app, the shell and Node.js
 
 The preview (`preview.json` beside the app) has a name, settings folder and ports of its own (47810, 47811), and leaves the
-right-click menus and Send to of an installed TwinDesk alone. `native/shell/test/preview.ps1` starts it in CI.
+right-click menus and Send to of an installed TwinDesk alone. Android's is an app of its own too
+(`gradlew -Ppreview assembleFullDebug`, `com.twindesk.android.preview`), always signed with `android/preview.keystore`; `shared/androidapp.js`
+is what adb calls it. `native/shell/test/preview.ps1` starts it in CI.
 
 Not here yet on Linux: `desktopCapturer` and WebRTC in the pages (WebKitGTK has none: the native viewers replace it),
 `protocol.handle` (what plugins stream to their pages), global shortcuts, the tray's click, positions on Wayland, KWallet.

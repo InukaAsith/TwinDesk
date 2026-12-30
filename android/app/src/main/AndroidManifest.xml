@@ -75,7 +75,7 @@
     </queries>
 
     <application
-        android:label="TwinDesk"
+        android:label="${appLabel}"
         android:icon="@mipmap/ic_launcher"
         android:roundIcon="@mipmap/ic_launcher"
         android:theme="@style/Theme.TwinDesk"
@@ -222,7 +222,7 @@
         <activity
             android:name=".PluginActivity"
             android:exported="false"
-            android:label="TwinDesk"
+            android:label="${appLabel}"
             android:theme="@style/Theme.TwinDesk"
             android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|density|keyboard|keyboardHidden|navigation|uiMode"
             android:windowSoftInputMode="adjustResize"
