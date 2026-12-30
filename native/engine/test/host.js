@@ -12,7 +12,7 @@ Module._load = function (n, ...r) { return n === 'electron' ? { app: { getPath: 
 const say = (m) => process.stdout.write(`${JSON.stringify(m)}\n`);
 console.log = console.error;
 
-require(path.join(ROOT, 'shared/ports.js')).tcp = () => Number(port);
+Object.assign(require(path.join(ROOT, 'shared/ports.js')), { tcp: () => Number(port), one: () => !!process.env.ONE_PORT });
 for (const [f, k] of [['tailnet', 'mine'], ['lanaddrs', 'mine'], ['relay', 'welcome']]) require(path.join(ROOT, 'shared', `${f}.js`))[k] = () => undefined;
 const Quiet = require(path.join(ROOT, 'shared/quiet.js'));
 const home = path.join(ROOT, os === 'win' ? 'windows' : 'linux');
