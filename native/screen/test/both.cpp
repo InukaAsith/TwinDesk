@@ -50,6 +50,8 @@ int main(int, char **argv) {
       if (host) for (const Json &x : out(m)) server->sendToClient(x);
       else if (link) link->send(m);
     };
+    s.inputAllowed = [] { return true; };
+    s.input = [&](const Json &m, const ScreenRect &) { say(Json::List{"input", m}); };
     s.config = [&] { return cfg; };
     s.log = [&](const std::string &t) { say(Json::List{"log", t}); };
     s.change = [&] {
@@ -61,7 +63,7 @@ int main(int, char **argv) {
     if (host) {
       Server::Hooks h;
       h.preauth = [&](const SessionPtr &c, const Json &m) { pairing->message(c, m); };
-      h.client = [&](const SessionPtr &c) { pairing->rememberReturn(c), in = out = {}, in.name = out.name = c->name, say(Json::List{"connected"}), screens->welcome(); };
+      h.client = [&](const SessionPtr &c) { pairing->rememberReturn(c), android = c->os == "android", in = out = {}, in.name = out.name = c->name, say(Json::List{"connected"}), screens->welcome(); };
       h.closed = [&](const SessionPtr &c, bool) {
         pairing->closed(c);
         if (c->authed) screens->closed();

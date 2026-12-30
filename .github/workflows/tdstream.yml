@@ -4,7 +4,7 @@ name: Native
 on:
   workflow_dispatch:
   push:
-    paths: ['native/tdstream/**', 'native/screen/**', 'native/engine/**', 'native/shell/**', 'native/tdfast/**', 'shared/inputlane.js', 'shared/layout*.js', 'shared/keylayout.js', '*/mesh/layout-sync.js', 'shared/cursorlock.js', 'shared/jumpkeys.js', 'shared/crossing.js', 'shared/capsync.js', 'shared/kvm-moves.js', 'shared/silence.js', 'shared/cursor-portals.js', 'native/tdrtc/**', '.github/workflows/tdstream.yml']
+    paths: ['native/tdstream/**', 'native/screen/**', 'native/engine/**', 'native/shell/**', 'native/tdfast/**', 'shared/inputlane.js', 'shared/layout*.js', 'shared/keylayout.js', '*/mesh/layout-sync.js', 'shared/cursorlock.js', 'shared/jumpkeys.js', 'shared/crossing.js', 'shared/capsync.js', 'shared/kvm-moves.js', 'shared/silence.js', 'shared/cursor-portals.js', 'native/tdrtc/**', 'android/app/**', '.github/workflows/tdstream.yml']
 permissions:
   contents: read
 jobs:
@@ -224,6 +224,47 @@ jobs:
         run: |
           mkdir /tmp/el && (cd /tmp/el && npm init -y >/dev/null && npm i --silent electron@44 && { test -x node_modules/electron/dist/electron || node node_modules/electron/install.js; })
           ELECTRON=/tmp/el/node_modules/electron/dist/electron native/screen/test/run.sh
+  # The Android app's viewer on an emulated tablet, with the C++ engine sharing its screen.
+  android:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 21 }
+      - run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq libavcodec-dev libavutil-dev libswscale-dev libsdl2-dev libpipewire-0.3-dev libx11-dev libxext-dev libxdamage-dev libxfixes-dev libssl-dev xvfb >/dev/null
+      - name: The page over both pictures
+        run: |
+          mkdir /tmp/pw && cd /tmp/pw && npm init -y >/dev/null && npm i --silent playwright && npx playwright install --with-deps chromium >/dev/null
+          NODE_PATH=/tmp/pw/node_modules node "$GITHUB_WORKSPACE/android/app/src/test/js/under.js"
+      - name: Everything built side by side
+        run: |
+          native/screen/android/build-rust.sh
+          (native/screen/test/run.sh both) & a=$!
+          (cd android && ./gradlew --no-daemon -q assembleFullDebug assembleFullDebugAndroidTest) & b=$!
+          (yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" emulator platform-tools "system-images;android-34;google_apis;x86_64" >/dev/null) & c=$!
+          for id in $a $b $c; do wait $id || exit 1; done
+          ls -la android/app/build/outputs/apk/full/debug/
+          unzip -l android/app/build/outputs/apk/full/debug/app-full-debug.apk | grep '\.so$'
+      - name: The tablet
+        run: |
+          export PATH="$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH"
+          echo no | "$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager" create avd -n tab -k "system-images;android-34;google_apis;x86_64" -d pixel_tablet
+          (emulator -avd tab -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 4096 >/tmp/emulator.log 2>&1 &)
+          timeout 400 adb wait-for-device shell 'while [ -z "$(getprop sys.boot_completed)" ]; do sleep 1; done; settings put global hidden_api_policy 1'
+          adb install -g android/app/build/outputs/apk/full/debug/app-full-debug.apk
+          adb install -g android/app/build/outputs/apk/androidTest/full/debug/app-full-debug-androidTest.apk
+          node native/screen/test/android.js
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: android-seen, path: seen, if-no-files-found: ignore }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: TwinDesk-4-Preview-Android, path: android/app/build/outputs/apk/full/debug/app-full-debug.apk, if-no-files-found: ignore }
   windows:
     runs-on: windows-latest
     timeout-minutes: 15

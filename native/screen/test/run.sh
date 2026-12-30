@@ -1,7 +1,7 @@
 #!/bin/sh
 # One screen shared start to finish between two C++ engines on this computer (both.js), with the memory checkers on the
 # engines. Linux: on two virtual X11 screens (Xvfb), the picture read back. A Mac: on its own screen.
-# BUILT=1: only runs what is built.
+# BUILT=1: only runs what is built. `run.sh both`: only builds.
 set -e
 cd "$(dirname "$0")/.."
 eng="loop web turn quiet server pairing link upgrade lantype discovery child pcscreen screen screens sender http"
@@ -20,6 +20,7 @@ $cc -c test/both.cpp -o out/e-both.o & ids="$ids $!"
 for id in $ids; do wait "$id"; done
 $cc out/e-*.o -o out/both-test -lssl -lcrypto
 fi
+[ "$1" != both ] || exit 0
 ids= bad=0
 for which in tds rtc; do
   if [ "$(uname)" = Darwin ]; then node test/both.js $which out/both-test out/tdscreen || bad=1 # one screen there: ending one's capture interrupts the other's
