@@ -49,8 +49,27 @@ public:
   virtual bool frame(const uint8_t *data, size_t len, uint32_t captureUs) = 0;
   // After each picture is decoded: its capture stamp and size. On the decoder's thread.
   std::function<void(uint32_t captureUs, int w, int h)> decoded;
+  // No picture any more: an empty window, and the next frame has to be a key frame.
+  virtual void clear() {}
+  // What happens to the window, on any thread; what it is now is said at once. "shown" (it's there), "failed" (it can't
+  // be), "minimized", "restored", "closed" (its button; it stays until this is gone).
+  virtual void onWindow(std::function<void(const char *)>) {}
+  virtual void title(const std::string &) {}
+  virtual void front() {}
   // window false: only decodes (tests).
   static std::unique_ptr<View> make(bool window, const std::string &title);
 };
+
+// This computer's monitors, the main one first. id: ShareOptions::display on a Mac, else the part of the screen it is.
+struct Monitor {
+  std::string id, label;
+  double x = 0, y = 0, w = 0, h = 0, scale = 1, hz = 0; // as Electron's screen module counts them
+  bool internal = false;
+};
+std::vector<Monitor> monitors();
+
+// The program's main thread: fn for each line of stdin and `tick` ten times a second, until stdin ends or `end` says so.
+void prepareProgram(); // before any of the others
+void runProgram(std::function<void(const std::string &)> line, std::function<void()> tick, const std::function<bool()> &end);
 
 } // namespace td
