@@ -17,6 +17,32 @@ permissions:
   contents: write
 
 jobs:
+  # A look at mac/TwinDesk.icon as Apple's Icon Composer draws it, and that it compiles (test runs only).
+  icon:
+    if: inputs.tag == ''
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref || 'main' }}
+      - name: Draw and compile the icon
+        working-directory: mac
+        run: |
+          mkdir -p out car
+          xcodebuild -version
+          xcrun actool TwinDesk.icon --compile car --app-icon TwinDesk --output-partial-info-plist car/p.plist --platform macosx --target-device mac --minimum-deployment-target 26.0 --errors --warnings
+          ls -l car; test -f car/Assets.car
+          tool="$(xcode-select -p)/../Applications/Icon Composer.app/Contents/Executables/ictool"
+          for r in Default Dark ClearLight ClearDark TintedLight TintedDark; do
+            "$tool" TwinDesk.icon --export-image --output-file "out/$r.png" --platform macOS --rendition $r --width 512 --height 512 --scale 2 || echo "::warning::$r not drawn"
+          done
+          ls -l out
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: icon
+          path: mac/out
+
   build:
     runs-on: macos-latest
 

@@ -170,29 +170,6 @@ body.has-titlebar #sidebar:not(:has(#side-scroll)) {
   display: none;
 }
 
-.about-badges .mesh-pill,
-.about-badges .pro-pill,
-.about-badges .portable-pill {
-  display: inline-block;
-  margin-left: 0;
-  padding: 2px 7px;
-  border-radius: 999px;
-  font-size: 10px;
-  font-weight: 700;
-  letter-spacing: 0.5px;
-  line-height: 1.3;
-  color: #fff;
-  white-space: nowrap;
-}
-
-.about-badges .mesh-pill {
-  background: linear-gradient(#5e5ce6, #3634a3);
-}
-
-.about-badges .pro-pill {
-  background: linear-gradient(#ff9f0a, #d2691e);
-}
-
 /* RTL support */
 html[dir="rtl"] #titlebar {
   padding-left: 0;
