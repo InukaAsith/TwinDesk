@@ -31,6 +31,9 @@ Nothing may hold up the pointer, clicks or keys: not files, the clipboard, a sha
 - **In the engine it isn't so yet. Open, for `kvm`, before it's called done.** `LaneCalls::call` in `native/engine/lane.cpp` hands
   every move, click and key to the engine's main thread (`loop.post`). While that thread is busy, they wait. Seen in the code, not
   measured. Today's app doesn't have this: its helper is a program of its own.
+- **Movements, clicks and scrolls each go on a lane of their own**, so that movements stay the fastest. A click still lands where the
+  pointer was when it was made.
+- **The keyboard gets the priority** as well.
 - **What it has to be:** input on a thread of its own from end to end, on both computers: taking it from the system, the lane,
   clicks and keys in their order, putting it into the system. The main thread may wait for the input thread, never the other way.
   No disk, no big message and no lock held for long on it.
@@ -188,3 +191,34 @@ release tags for the old clients: `git fetch --tags`.
   the lane's thread has handed that move over. Seen in the code, not in a test; today's helpers have it too.
 - `*/mesh/kvm.js` never tells the helper's lane that it isn't driven any more (`LaneDriven.home`, which the one-device `kvm.js` calls), so
   a late move may still come after the pointer went home. The C++ `LaneMesh` has `home` for `kvm` to call.
+
+## Handover
+
+Each piece that stops halfway: what's there, what isn't, where to go on. One heading a piece.
+
+### clipboard
+
+Branch `native-clipboard`, with `native` merged in. The piece isn't finished; nothing of it is joined to the app yet.
+
+**Done**
+- `clip`, `cliprules`: the rules with several devices, for Linux, Windows and Mac: text, pictures, what waits for a device that's away, history.
+- `board_x11.cpp`: Linux's clipboard on X11 (xcb). `board_mac.mm`: the Mac's. `png`: pictures on Linux, over libpng. `board.h` is what they share.
+- `apart.h`: a system's clipboard on a thread of its own; on X11 pictures are opened, shrunk and written on yet another. While a received
+  picture is opened, `Clip` keeps what comes next waiting (`open()`, `later_`), so the order is the JavaScript's.
+
+**Tested**
+- `test/clip.js` (in `run.sh`): the same made-up conversations to it and to today's three files, also with things happening while a picture opens.
+- `test/board-linux.sh`, `test/board-mac.sh` (CI: `clipboard-linux`, `clipboard-mac`): against Electron's clipboard, and the Mac's against today's watcher.
+- A picture of about 12 MB there and back took 600 ms on Linux, and the engine's main thread was held 1.2 to 1.4 ms at most (ordinary build, three runs).
+
+**Not tested:** two real computers, a clipboard manager, Universal Clipboard from a real iPhone, Windows, Wayland.
+
+**Still on the engine's main thread:** the rules, and a picture's pieces of 256 KB: about 1.2 ms to pack one, 2.2 ms to take one, measured
+without the link's encryption, and two are packed in a row when the link is free. That's why input can't depend on that thread (`kvm`).
+
+**What comes next, in this order**
+1. `board_win.cpp`: Windows' clipboard, as `ClipWatch.cs` and Electron do it, behind `Apart`; a CI job on Windows like `clipboard-mac`.
+2. Wayland, as `linux/wlclip.js`: wl-clipboard, Klipper over D-Bus, X11 for pictures on KDE.
+3. The clipboard with a single device: `{linux,windows}/clip.js`, `mac/clipboard.js`.
+4. Files copied and pasted: `*/fclip.js`, `shared/fclip-mesh.js`, `shared/pastefiles.js`; over `files-https`.
+5. Joining it to the app comes with `swap`: `Clip` wants its `Hooks`, and `systemBoard()` for the board.
