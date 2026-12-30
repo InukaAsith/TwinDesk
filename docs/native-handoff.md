@@ -33,9 +33,10 @@ They have one PC, with Windows (preferred) and Linux on it, and an Android table
 
 ## Where main stands
 
-**The newest preview**, commit `a8348327`, with the mending of the freeze below: [Windows](https://github.com/InukaAsith/TwinDesk/actions/runs/52771943131/artifacts/18250057042),
-[Android](https://github.com/InukaAsith/TwinDesk/actions/runs/52771943131/artifacts/18251095592); both passed on GitHub. GitHub keeps builds for a limited time and wants a login; any push that touches
-`native/` makes new ones. Android's is an app of its own, `com.twindesk.android.preview`.
+**The previews** are the artifacts of the newest `Native` run on this branch: `TwinDesk-4-Preview` (Windows) and the Android one. **Don't hand out
+`a8348327`**: TdStream starts over up to 18 times a second there. The Windows folder holds two programs: `TwinDesk 4 Preview.exe`
+(Node behind it, everything works) and `TwinDesk 4 Native.exe` (**no Node**: `native/engine/app.cpp`, ports 47820/47821, its own settings folder). GitHub keeps
+builds for a limited time and wants a login.
 
 **Which way the picture goes:** Share screen, Statistics, *Encoder*: `TdStream`, `tdRTC` (our WebRTC), or another name: the web view's. A build
 before `77d20e0c` leaves it empty for tdRTC. In the log: `[tdstream] session N: there`, with `through WebRTC` for tdRTC; `[sender]` is the web view's.
@@ -45,13 +46,11 @@ before `77d20e0c` leaves it empty for tdRTC. In the log: `[tdstream] session N: 
 has it. Mended in `77d20e0c`, with `native/shell/test/preview-share.js` on GitHub's Windows for both modes. *Frames dropped* counted each try, not each
 picture: mended too.
 
-**TdStream there, with that preview:** it's used (`Hardware (TdStream)`, 39 pictures a second, 20.5 Mb/s, round trip 13 ms), but "we go
-smooth for a while then a sudden freeze then blur back to speed". Their log says nothing about the moment, so the cause there isn't
-proven. In the simulator a Wi-Fi that pauses for a moment does it: the viewer took packets that were only late for lost and had the
-sharer start over, with a key frame as small as any other picture, while pictures piled up in the line. Now the viewer knows a silence
-from a loss and asks up to three times when near, the sharer waits a pause out, a key frame gets twice the room, and a viewer that
-could wait forever for a picture no longer does (`a_pause_is_only_a_pause` in `native/tdstream/tests/lines.rs`). The log now says
-`the network paused for … ms, … new starts`. Half of it is the viewer's: **Android's app has to be replaced too.**
+**TdStream's freeze, then blur.** The owner's log showed it: 10 to 18 new starts a second with nothing lost. A viewer whose decoder needs a key
+frame (each start, and when Android's decoder has no room) asks for one; a picture that was in the encoder at that moment undid the wish, and
+the owner's card takes 10 to 37 ms a picture. `Sender::push` now leaves that picture out and the wish stands until it's answered
+(`a_start_over_is_heard` in `native/tdstream/tests/lines.rs`: from 98 new starts and 538 ms still to 18 and 100 ms). An earlier try, `a8348327`, treated
+pauses apart and made it worse; it's taken back. Not confirmed on the owner's devices yet. The log still says `new starts` and `the network paused`.
 
 **Settings are in C++** (`native/engine/settings`), the same as both JavaScript ones on 16,000 random files; nothing uses them yet, the swap will.
 `engine` failed once more in `test/link.js` (2 of 90: `addresses windows` link 16, `random 641693`, seed 641691), not explained.
@@ -62,9 +61,10 @@ could wait forever for a picture no longer does (`a_pause_is_only_a_pause` in `n
 1. Their results. When the screen fails: the log's `[tdstream]` lines say which way it took and why it ended.
 2. `settings` and `swap`, being written now:
    - `native/engine/settings.*`: `linux/settings.js` and `windows/settings.js` in C++; `test/settings.js` holds it against them. The Mac's `store.js` isn't in.
-   - Then the engine as the program people start. It starts `native/shell` when the window is opened, over the same three pipes the other way round, and
-     that process ends when the window is closed. It answers the pages as `node/electron.js` and `*/ipc.js` do. `getState` is `buildState` in `*/main.js`.
-     `native/engine/engine.cpp` is the start: `Server`, `Pairing`, `Discovery`, `Screens`, `RemoteInput` and `Helper` joined, no window. Linux first.
+   - The engine as the program behind the window: `native/engine/app.cpp` (`twindesk-engine`), Windows first (the owner tests there). For now the shell still
+     starts it, in Node's place (`<name> Engine.exe` beside it, or `--engine=`), over the same three pipes (`native/engine/window.h`). In: window and pages, tray, settings,
+     found devices, pairing, a device's session, the screen, mouse and keys. A call that isn't in is in the log once: `not without Node.js yet: …`;
+     its page shows the off state of `native/engine/page-state.json`. Next: `Link` (connecting out), clipboard, files, sound, Bluetooth, start with Windows, notifications.
    - Then the tray without the window toolkit, the clipboard, and each job's piece.
 3. Red on GitHub: `engine-windows` (`docs/native-progress.md`, *Main: joining it*); `engine`, "silence: 8 s for the one in use" as Windows' settings on
    Linux; `mac`, `tdloop … window`, nothing arrives; none of the three explained. `android` fails now and then because Google Play services freeze in the

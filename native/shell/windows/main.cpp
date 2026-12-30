@@ -100,10 +100,14 @@ static int start() {
   GetModuleFileNameW(nullptr, self, 32768);
   const std::string exe = narrow(self), here = exe.substr(0, exe.find_last_of('\\'));
   std::string app;
+  // TwinDesk without Node.js: "<this program's name> Engine.exe" beside it, or --engine= (native/engine/app.cpp).
+  std::string own = exe.substr(0, exe.size() - 4) + " Engine.exe";
+  if (!there(own)) own.clear();
   std::vector<std::string> rest;
   for (int k = 1; k < argc; k++) {
     const std::string a = narrow(argv[k]);
     if (a.rfind("--app=", 0) == 0) app = a.substr(6);
+    else if (a.rfind("--engine=", 0) == 0) own = a.substr(9);
     else rest.push_back(a);
   }
   LocalFree(argv);
@@ -133,12 +137,12 @@ static int start() {
     shell.hidden = CreateWindowExW(WS_EX_TOOLWINDOW, c.lpszClassName, L"", WS_POPUP, 0, 0, 0, 0, nullptr, nullptr, c.hInstance, nullptr);
     System system(shell);
     gSystem = &system;
-    std::vector<std::string> command{node, js + "\\start.js", app};
+    std::vector<std::string> command = own.empty() ? std::vector<std::string>{node, js + "\\start.js", app} : std::vector<std::string>{own, app};
     command.insert(command.end(), rest.begin(), rest.end());
     std::vector<std::string> env{"TWINDESK_SHELL=" + exe};
     if (packaged) env.push_back("TWINDESK_PACKAGED=1");
     Engine engine(command, env, [&shell](std::function<void()> f) { shell.post(std::move(f)); });
-    if (!engine.ok()) return fail("TwinDesk: " + node + " didn't start");
+    if (!engine.ok()) return fail("TwinDesk: " + command[0] + " didn't start");
     shell.engine = &engine;
     engine.on = [&](Json m) { shell.on(m); };
     engine.ended = [&](int s) { shell.windows.clear(), shell.code = s, PostQuitMessage(0); };
