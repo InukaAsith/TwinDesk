@@ -18,7 +18,7 @@ under *Open pieces* still say "job" and its number in *Taken by*: a branch's nam
 |---|---|---|
 | Main | `native` | Joins the engine to the window (`swap`), settings, the previews, Windows' failing engine tests, merges the others |
 | 1 | `native-kvm` | Mouse and keyboard crossing between computers |
-| 2 | `native-files` | Files, received files, and the clipboard's open parts |
+| 2 | `native-files` | Files, received files, what's dragged here, and the clipboard's open parts |
 | 3 | `native-sound` | Sound, then tdRTC through a relay |
 | 4 | `native-phones` | Android phones: adb, scrcpy, control, their screen |
 
@@ -180,6 +180,7 @@ Nothing may hold up the pointer, clicks or keys: not files, the clipboard, a sha
 | Sessions, the guest's side | `native/engine/link`, `routes.h`, `bleinput.h` | `link.js`, `mesh/link.js` (Linux, Windows), `pairlimit.js`, `tailnet.js`, `bleinput.js` | `test/link.js` |
 | The clipboard with several devices: text and pictures, what's queued, its history | `native/engine/{clip,cliprules}`, without the systems' own clipboards | `{linux,windows}/mesh/clip.js`, `mac/mesh/clipboard.js`, `shared/clip{image,queue,put,recent,sync}.js` | `test/clip.js` |
 | The clipboard with a single device: the same, and the copies made while it's away | `native/engine/clipone`, over the same rules | `{linux,windows}/clip.js`, `mac/clipboard.js` | `test/clipone.js` |
+| Files dragged here across the edge, Explorer's own copy of a paste, and Linux' file manager: the folder in front or under the pointer, files shown in it | `native/engine/{dragin,fm}` | `{windows,linux}/dragrecv.js`, `linux/fm.js` | `test/dragin.js` |
 | Files copied on one computer and pasted on another, with one device and with several: the shortcuts, offers, asking for them, where they go | `native/engine/fclip`, without the disk and the system's clipboard | `{linux,windows,mac}/fclip.js`, `shared/{fclip-mesh,pastefiles}.js` | `test/fclip.js` |
 | The input lane: offered in hello and welcome, driving, driven, a lane for each device | `native/engine/lane`, over `native/tdfast` | `shared/inputlane.js` | `test/lane.js` (`test/lane.sh` runs it alone) |
 | The layout: the grid, the monitor map, where the pointer crosses | `native/engine/layout` | `shared/layout.js`, `shared/layout-world.js` | `test/layout.js` |
@@ -586,6 +587,19 @@ now says when it happens). A PNG cut short is refused there too, as Electron doe
   turned into base64 on `Disk` threads; the Mac offers a hundred files at a time, so ten thousand don't hold up the loop.
   For the crossing: `prepareDrag(paths, then)` before, `begin(drag)` right after `kvm.take`, `cancelRelease()` when the pointer goes home; the Mac's
   are `startDrag`, `cancelDrag`, `forgetDrag`. `drag.end` and `drag.policy` go to `message()`. For the clipboard: `plan`, `sendBatch(…, "paste", id, …)`.
+- `dragin`: `windows/dragrecv.js` and `linux/dragrecv.js` as one class, `DragIn`, one for each device; the Mac's is still `mac/dragin.js`
+  (`Receive`'s `dragHold`, `dragPath`, `dragArrived` are where it goes). Files are written, hashed and put in their place on `Disk` threads.
+- `fm`: `linux/fm.js`, `FileManager`: `front`, `at` (under the pointer) and `show`, with today's Python script and `gdbus`, on threads.
+- **To join `dragin` and `fm` (main; nothing of it is in the app yet):**
+  - `DragIn::clean(disk, data + "/drag")` once at the start, before the first `DragIn`.
+  - Messages: `drag.start` to `start`, `drag.cancel` to `cancelled`. `file.offer` to it if `mine(m)`, else to `Receive`. `file.chunk`, `file.end`,
+    `file.cancel` and `Files::Hooks::chunk` to it if `has(id)`. `files_->receiver(either(has, dragIn.receiver(), receive.receiver()))`, and
+    `pressure` of both. All after `files_->incoming(m)`, as in `FileBox::message`.
+  - `KvmInput`'s hooks: `dragDrop` is `release`, `dragBack` is `expectHome` of that device's, `dragGone` is `home`. Those of `Kvm` alike.
+  - Windows' helper: events `dragState` and `dragDone` to `helperSaid`, its exit to `helperGone`; `under` asks it `folderAt`.
+    `FileClip::Hooks::startPaste` is `startPaste(the offer's id, the offer, dir)`, `pasted` goes to `FileClip::landed`. If it says false, `expect` as now.
+  - Linux: `under` is `FileManager::at`; `show` and `Receive::Hooks::show` are `FileManager::show`; `FileClip::Hooks::front` is
+    `FileManager::front`, which knows the folder too, so pastes go there. `x11`: the helper's backend is X11.
 - Other than today's, on purpose: Linux and the Mac do as Windows does where today's could lose a file: temp files with random names (two
   files of one name at once went into one temp file), and nothing is placed on a name that another file is on its way to.
 
@@ -601,6 +615,9 @@ now says when it happens). A PNG cut short is refused there too, as Electron doe
 - `test/receive.js` (there too): random conversations with today's receivers of the three systems and with `Receive`; after each step what
   was said, shown, listed and left on the disk is compared. Then storms of files with the same names, cancelled and cut anywhere, while
   others' files turn up: none written over, none half there, nothing left lying. The thread checker over it.
+- `test/dragin.js` (there too): random drags and pastes with today's two, the helper, the pointer and the file manager played: what was said to
+  the device and the helper, and what's on the disk, compared after each step; nothing written over, nothing left behind. `fm` against
+  `linux/fm.js` with a `python3` and a `gdbus` that only note what they're asked.
 - `test/outbox.js`, `test/sending.js` (there too): random scripts with today's outbox, queue and three senders: files, folders, drags,
   answers of every kind, cuts, pauses, moves in the list, files that change; what's said and shown is compared after each step. Main's outbox test
   is replaced by this one, as the class's functions differ.
@@ -608,9 +625,11 @@ now says when it happens). A PNG cut short is refused there too, as Electron doe
   pressed: about 12,000 files, none lost, each the same byte for byte. The thread checker over it and over the senders.
 - Other than today's, on purpose: Linux sends as Windows does (today's stops everything when a drag is cancelled); a file cancelled while
   the line is backed up lets the next one go at once; loose files keep together in the queue.
+- Other than today's, on purpose (`dragin`): on Linux a file that couldn't be written whole is said to have failed (today's puts what there is in
+  place), and one cancelled after it was put in its place counts as dropped.
 - As today's: an app closed in the middle of a small file leaves its `.macshare-part` in a subfolder, and forgets which small ones came.
 
-**Not tested:** two real computers, real Wi-Fi, a phone, how fast it is next to today's.
+**Not tested:** a drag into a real Explorer or file manager, two real computers, real Wi-Fi, a phone, how fast it is next to today's.
 
 **Off the main thread:** a file's connections are on a thread of their own (`Net` in `http.h`): reading, writing, encryption. `Disk`'s threads
 read and hash it, the ranges' engine is a thread too. Measured on one computer, 100 MB as one stream over HTTPS, ordinary build: the main
