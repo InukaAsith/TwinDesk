@@ -43,6 +43,7 @@ Work branch: `native`. 3.6 is closed: nothing here goes to `main` or into a rele
 | Finding devices | `native/engine/discovery` | `{linux,windows}/discovery.js`, `shared/{ifaces,ports}.js` | `test/discovery.js` |
 | Multi-device: a link for each computer, who dials whom, its files | `native/engine/links` | `{linux,windows}/mesh/{links,store}.js` | `test/links.js` |
 | Sessions, the guest's side | `native/engine/link`, `routes.h`, `bleinput.h` | `link.js`, `mesh/link.js` (Linux, Windows), `pairlimit.js`, `tailnet.js`, `bleinput.js` | `test/link.js` |
+| The input lane: offered in hello and welcome, driving, driven, a lane for each device | `native/engine/lane`, over `native/tdfast` | `shared/inputlane.js` | `test/lane.js` (`test/lane.sh` runs it alone) |
 | tdRTC: WebRTC of our own | `native/tdrtc` | Chromium's | `test/run.sh`: bad lines, and a real Chromium |
 | TdStream: the protocol | `native/tdstream` (Rust) | new | `cargo test`, `tests/real.sh` |
 | One screen shared, both ways, through TdStream | `native/engine/{pcscreen,screen,screens,child}`, `native/screen/tdscreen.cpp` | `pcscreen.js`, `screen.js` (Linux) | `test/pcscreen.js`; `native/screen/test/run.sh`: two engines, the picture read back |
@@ -87,8 +88,7 @@ None of this runs in the app people have: the engine there is still JavaScript i
 
 | Id | Piece | Today's code | Needs | Taken by |
 |---|---|---|---|---|
-| `kvm` | Mouse and keyboard crossing between computers | `*/kvm.js`, `*/mesh/kvm.js`, `shared/layout*.js` | – | |
-| `inputlane` | The fast lane for them (tdfast is there already) | `shared/inputlane.js` | – | |
+| `kvm` | Mouse and keyboard crossing between computers | `*/kvm.js`, `*/mesh/kvm.js`, `shared/layout*.js` | – | `native-kvm` |
 | `clipboard` | Text, pictures and files | `*/clip.js`, `*/mesh/clip.js`, `shared/clipimage.js` | – | |
 
 ### Windows of the app
@@ -128,7 +128,13 @@ release tags for the old clients: `git fetch --tags`.
 
 ## Not moved yet inside finished pieces
 
-- `link`: a host typed by name, not by number, isn't looked up yet. The input lane's part of hello and welcome comes with `inputlane`.
+- `link`: a host typed by name, not by number, isn't looked up yet.
+- `lane`: no mouse, keyboard or helper is joined to it: that's `kvm`, which gives `LaneMesh` its answers as `*/mesh/kvm.js` does,
+  and hands over `Lane::helloField`, `accept` and `LanePool::offer` where `test/lane.cpp` `session()` does. A Mac's lane doesn't follow
+  a session that moves to another address yet (`mac/mesh/link.js`: `mac-link`).
+  **Tested:** the same made-up packets and messages to it and to `inputlane.js`, lost, twice, reordered or broken: the same clicks, at the
+  same places; a lane that goes down and comes back; two devices; the C++ link and server agreeing on one; threads.
+  **Not tested:** two real computers, real Wi-Fi, Windows.
 - `server`: files on its port (`files-https`), the relay (`oneport`), several devices at once (`mesh-server`).
 - `share-one`: how far it is. **Tested** on Linux with X11 (virtual screens, x264): today's `pcscreen.js` and `screen.js` line for line
   with 1500 random scripts; two engines paired over a real session, both ways, the picture's colours read back from the
@@ -144,3 +150,9 @@ release tags for the old clients: `git fetch --tags`.
 
 - `discovery.js`: a phone whose beacon has no name gets none, and with a second device in the list sorting throws
   (`undefined.localeCompare`). The C++ one gives it an empty name.
+- `tdfast`, **mended**: on a Linux whose clock ticks 250 times a second, new pointer moves left every 8 ms, not every 2, as its thread's
+  sleep of 1 ms is rounded up. A move that's due now goes from the one that comes next: 2.4 ms measured. What's sent is the same.
+- `tdfast`: a move and a click that arrive on the lane and on the session in the same few microseconds: the click may count just before
+  the lane's thread has handed that move over. Seen in the code, not in a test; today's helpers have it too.
+- `*/mesh/kvm.js` never tells the helper's lane that it isn't driven any more (`LaneDriven.home`, which the one-device `kvm.js` calls), so
+  a late move may still come after the pointer went home. The C++ `LaneMesh` has `home` for `kvm` to call.
