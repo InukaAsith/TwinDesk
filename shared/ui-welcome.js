@@ -1,9 +1,9 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
 // The setup, in the main window, on a first start (shared/ui-tour.js starts it; Home's Get started too):
 //   0 all your devices (the intro, shared/ui-intro.js)   1 the language   2 the features of each kind of
-//   device (the pages' own scenes, shared/feature-art.js)   3 one device or several (Multi-device)
-//   4 connect one: the real pairing (the phone pairing QR code, Allow / Deny here, the Connection page)
-//   5 set up: Finish, or Show me around (shared/ui-tour.js).
+//   device (the pages' own scenes, shared/feature-art.js)   3 Flick and the plugin store   4 one device or several (Multi-device)
+//   5 connect one: the real pairing (the phone pairing QR code, Allow / Deny here, the Connection page)
+//   6 set up: Finish, or Show me around (shared/ui-tour.js).
 // A new language or Multi-device restarts TwinDesk: where it was is kept (localStorage) and it goes on
 // there. A page opened from it (the Connection page…) shows with a small Continue setup button.
 //   TwinWelcome.start()   TwinWelcome.resume() → true when it went on from a restart
@@ -129,7 +129,7 @@
   // The app's own list and flags (General › Language); Traditional Chinese has none.
   const { LANGS } = UI;
   const DOWNLOAD = 'https://github.com/InukaAsith/TwinDesk/releases/latest'; // every app's download, the same page for all
-  const STEPS = 5; // language, devices, how many, connect, done
+  const STEPS = 6; // language, devices, Flick and plugins, how many, connect, done
 
   // ---- small DOM kit ----
   const el = (tag, props = {}, kids = []) => {
@@ -222,12 +222,12 @@
     }
     const dots = el('div', { class: 'dots' }, st.step ? Array.from({ length: STEPS }, (_, i) => el('i', { class: i < st.step ? 'on' : '' })) : []);
     wrap.replaceChildren(el('div', { class: 'top' }, [dots]));
-    if (st.step > 1 && st.step < 5) wrap.append(btn(t('Back'), () => go(st.step - 1), 'back'));
-    if (st.step && st.step < 5) wrap.append(btn(t('Set up later'), () => close(false), 'later'));
+    if (st.step > 1 && st.step < STEPS) wrap.append(btn(t('Back'), () => go(st.step - 1), 'back'));
+    if (st.step && st.step < STEPS) wrap.append(btn(t('Set up later'), () => close(false), 'later'));
     const step = el('div', { class: 'step' });
     wrap.append(step);
     const next = (label = t('Continue'), to = st.step + 1) => btn(label, () => go(to), 'pri');
-    [intro, language, features, howMany, connect, done][st.step](step, next);
+    [intro, language, features, extras, howMany, connect, done][st.step](step, next);
   }
   // 0: all your devices.
   function intro() {
@@ -303,14 +303,30 @@
     restart();
   }
 
-  // 3: one device or several. Multi-device on or off restarts TwinDesk; the setup comes back at Connect.
+  // 3: Flick as it looks (flick-demo.webp, from its video: off the phone, then back), and what the plugin store adds, with the
+  // store's own icons (plugin-icon-….webp).
+  const HERE = document.currentScript.src.replace(/[^/]*$/, '');
+  // The store's own plugins by name (names stay as they are).
+  const PLUGINS = [['notchie', 'Notchie', 'Music, files and devices at the top of the screen'], ['ai-agents', 'AI agents', 'Agents that use this computer and your phone'],
+    ['command-palette', 'Command palette', 'Every device and action from the keyboard'], ['key-mapping', 'Key mapping', 'Phone games with the keyboard and mouse'], ['crossing-animations', 'Crossing animations', 'Styles for the pointer’s way across']];
+  function extras(step, next) {
+    step.append(el('h1', { text: t('Flick and plugins') }), el('p', { class: 'lead', text: t('Send files with a flick, and add what you like.') }));
+    const flick = el('div', { class: 'extra' }, [el('img', { class: 'fl', src: HERE + 'flick-demo.webp', alt: '' }), el('b', { text: t('Flick') }),
+      el('small', { text: t('Push a photo or file off the phone’s screen and it lands on this computer. Drag one over the screen edge here and it goes back.') })]);
+    const list = el('div', { class: 'pl' }, PLUGINS.map(([id, name, line]) => el('div', {}, [el('img', { src: `${HERE}plugin-icon-${id}.webp`, alt: '' }),
+      el('span', {}, [el('b', { text: name, 'data-literal': '' }), el('small', { text: t(line) })])])));
+    const store = el('div', { class: 'extra' }, [list, el('b', { text: t('Plugin store') }), el('small', { text: t('Add tools, pages, animations and themes at any time from Plugins & Modules.') })]);
+    step.append(el('div', { class: 'extras' }, [flick, store]), el('div', { class: 'go' }, [next()]));
+  }
+
+  // 4: one device or several. Multi-device on or off restarts TwinDesk; the setup comes back at Connect.
   function howMany(step) {
     step.append(el('h1', { text: t('How many devices will you use with this computer?') }),
       el('p', { class: 'lead', text: t('Two or more turns on Multi-device mode: every device connects to every other, and this computer lists them all. You can change it later.') }));
     const c = el('div', { class: 'choices' });
     const pick = async (many, b) => {
       st.many = many;
-      const after = st.later ? 5 : 4;
+      const after = st.later ? 6 : 5;
       if (many === st.multi) { go(after); return; }
       st.step = after;
       await save();
@@ -327,7 +343,7 @@
     if (st.many !== null && st.many !== st.multi) step.append(el('p', { class: 'note', text: t('Changing the mode restarts TwinDesk. Setup continues after it.') }));
   }
 
-  // 4: connect one, with the app's real pairing.
+  // 5: connect one, with the app's real pairing.
   function connect(step) {
     const k = KINDS.find((x) => x[0] === st.kind);
     const TITLE = { android: 'Connect your Android phone', ios: 'Connect your iPhone or iPad', computer: 'Connect your other computer', tv: 'Connect your Android TV', web: 'Connect a browser' };
@@ -393,9 +409,9 @@
     }
     const how = el('ol', { class: 'how' }, steps.map(([text, b]) => el('li', {}, [el('div', {}, [el('div', { text }), b || null])])));
     step.append(el('div', { class: 'conn' }, [left, el('div', {}, [how, ask, status])]));
-    const goOn = btn(t('Continue'), () => go(5), 'pri');
+    const goOn = btn(t('Continue'), () => go(6), 'pri');
     goOn.disabled = true;
-    const later = btn(t('I’ll add it later'), () => { st.later = true; go(5); }, 'big');
+    const later = btn(t('I’ll add it later'), () => { st.later = true; go(6); }, 'big');
     const other = btn(t('Connect something else'), () => go(2), 'big');
     step.append(el('div', { class: 'go' }, [later, other, goOn]));
 
@@ -425,7 +441,7 @@
     every(poll, 1000);
   }
 
-  // 5: set up.
+  // 6: set up.
   function done(step) {
     step.append(el('div', { class: 'ok', style: 'color:#fff', html: ICON('check', 44, 2.6) }), el('h1', { text: t('You’re set up') }));
     const line = st.later ? t('Add a device at any time from the Connection page.')
@@ -440,7 +456,7 @@
 
 
   document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape' && wrap && !wrap.hidden && st.step > 0 && st.step < 5) close(false);
+    if (e.key === 'Escape' && wrap && !wrap.hidden && st.step > 0 && st.step < STEPS) close(false);
   });
 
   function begin(from) {
@@ -458,7 +474,7 @@
       const s = load();
       if (!s || s.open !== true) return false;
       const k = ['android', 'ios', 'computer', 'tv', 'web'];
-      begin({ step: Math.max(1, Math.min(5, s.step | 0)), kind: k.includes(s.kind) ? s.kind : 'android', many: typeof s.many === 'boolean' ? s.many : null, later: s.later === true, wantsTour: s.wantsTour === true });
+      begin({ step: Math.max(1, Math.min(STEPS, s.step | 0)), kind: k.includes(s.kind) ? s.kind : 'android', many: typeof s.many === 'boolean' ? s.many : null, later: s.later === true, wantsTour: s.wantsTour === true });
       return true;
     },
   };
