@@ -9,7 +9,7 @@ for %%d in (out out\e out\t) do if not exist %%d mkdir %%d
 set "RUSTFLAGS=-C target-feature=+crt-static"
 cargo build --release --lib --manifest-path ..\tdfast\Cargo.toml || exit /b 1
 set "cc=cl /nologo /c /MP /std:c++17 /O2 /EHsc /MT /W3 /WX /utf-8 /DUNICODE /D_UNICODE /DNOMINMAX /DWIN32_LEAN_AND_MEAN /D_CRT_SECURE_NO_WARNINGS /D_CRT_NONSTDC_NO_WARNINGS /D_SILENCE_CXX17_CODECVT_HEADER_DEPRECATION_WARNING"
-set e=ble child_win clip clipone cliprules discovery disk fclip filebox files filesmesh fx2 fx2engine helper http identity input keys lane lantype layout layoutsync link links loop maclink meshpairing meshserver meshstore netlink outbox pairing pairsync partials pcscreen places portals presets quiet receive remoteinput safe screen screens sender sending server settings sound soundlocal soundmesh soundroute transfers turn upgrade web
+set e=adb ble child_win clip clipone cliprules discovery disk fclip filebox files filesmesh fx2 fx2engine helper http identity input keys kvm kvminput kvmmap kvmparts lane lantype layout layoutsync link links loop loopback maclink meshkvm meshpairing meshserver meshstore netlink outbox pairing pairsync partials pcscreen phoneinput places portals presets program quiet receive remoteinput safe scrcpy screen screens sender sending server settings sound soundlocal soundmesh soundroute transfers turn upgrade web
 set list=
 for %%f in (%e%) do if exist %%f.cpp set list=!list! %%f.cpp
 set list=!list! board_win.cpp png.cpp windows\png_win.cpp
