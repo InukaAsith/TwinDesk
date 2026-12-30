@@ -65,7 +65,9 @@ pub struct Sender {
     queued: usize,
     frame: u32,
     base_ref: u32,   // the frame the next one is drawn on
-    refreshed: Option<(u32, u64)>,
+    refreshed: Option<(u32, u64)>, // what the viewer had when it asked to start over, and when that was last answered
+    unanswered: bool, // … not answered yet
+    answer: u32, // the frame that does
     next_at: u64,
     out: BTreeMap<u64, Out>,
     pub rate: f64,
@@ -108,6 +110,8 @@ impl Sender {
             frame: 0,
             base_ref: 0,
             refreshed: None,
+            unanswered: false,
+            answer: 0,
             next_at: 0,
             out: BTreeMap::new(),
             cap: None,
@@ -174,6 +178,14 @@ impl Sender {
     pub fn push(&mut self, now: u64, capture: u64, refs: u32, data: &[u8]) -> u32 {
         self.frame += 1;
         let id = self.frame;
+        if refs != 0 && refs != self.base_ref {
+            // The viewer asked to start over while the encoder had this one in hand: it can't draw it, and the
+            // wish still stands.
+            return id;
+        }
+        if self.unanswered {
+            (self.unanswered, self.answer) = (false, id);
+        }
         let cut = Cut::of(data.len());
         let mut shards: Vec<Vec<u8>> = data.chunks(cut.size).map(|c| c.to_vec()).collect();
         shards.resize(cut.n, vec![]);
@@ -249,6 +261,9 @@ impl Sender {
             };
             let (pkt, seq) = self.seal.seal(VIDEO, &[&v.write(now as u32), &k.data[i]]);
             self.flying += size;
+            if let Some(r) = self.refreshed.as_mut().filter(|_| f == self.answer) {
+                r.1 = now;
+            }
             self.unheard.get_or_insert(now);
             self.out.insert(seq, Out { at: now, size, frame: f, resend, came: false, judged: false });
             // A timer that wakes late may catch up a millisecond, not more.
@@ -273,10 +288,12 @@ impl Sender {
         if f.refresh {
             // The viewer gave up on a frame: go on from the last one it has, now. Asked again within a round
             // trip is the same wish.
-            let same = self.refreshed.is_some_and(|(s, at)| s == f.shown && now < at + self.rtt + self.rtt / 2 + 15_000);
+            // The answer, a large frame, may still be in the encoder or on its way out: then it's the same wish too.
+            let same = self.refreshed.is_some_and(|(s, at)| s == f.shown && (self.unanswered || now < at + self.rtt + self.rtt / 2 + 15_000));
             if !same && f.shown <= self.frame {
                 self.refreshed = Some((f.shown, now));
                 self.restarts += 1;
+                self.unanswered = true;
                 self.queue.clear();
                 self.queued = 0;
                 self.base_ref = f.shown;
