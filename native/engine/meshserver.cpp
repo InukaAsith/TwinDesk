@@ -226,6 +226,7 @@ void MeshServer::send(const Ctx &x, const Json &m) {
   const Json &t = m["t"];
   if (ice.kind() != Json::Null && (t.is("rtc.offer") || (t.is("rtc2.offer") && !mac()) || t.is("audio.offer"))) n.set("ice", ice);
   if (on_.offer) n = on_.offer(c, n);
+  if (one_) n = one_->offer(std::move(n), *c->ws->ws, c->ble, c->ice.kind() != Json::Null);
   // Cursor › Mouse and keyboard over Bluetooth: the pointer and keys on that socket.
   const MeshSockPtr s = on_.route ? on_.route(c->ws, c->alt, n) : c->ws;
   quiet_.sent(s->quiet, n);
@@ -291,6 +292,7 @@ void MeshServer::authenticate(const Ctx &x, const Who &who, const Json &welcome)
   c->fx2 = !c->fx.empty() && c->fx2Wanted && on_.fx2Port ? on_.fx2Port() : 0; // its files engine's port
   Json w = welcome;
   w.set("resume", c->resumeKey);
+  if (one_) w.set("one", one_->welcome());
   if (on_.welcome) on_.welcome(w);
   if (il.kind() != Json::Null) w.set("il", il);
   if (!c->fx.empty()) w.set("fx", c->fx);

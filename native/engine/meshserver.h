@@ -4,6 +4,7 @@
 #pragma once
 #include "meshpairing.h"
 #include "quiet.h"
+#include "oneport.h"
 #include "web.h"
 
 namespace td {
@@ -58,6 +59,7 @@ public:
   MeshServer(Loop &loop, Quiet &quiet, const std::string &key, const std::string &cert, int port, std::string os, Hooks hooks);
   ~MeshServer() override;
 
+  void onePort() { one_ = std::make_unique<OnePort>(web_); } // everything through this port: before listen()
   void listen();
   void send(const Ctx &c, const Json &m) override;
   void fail(const Ctx &c, const std::string &code, const std::string &message) override;
@@ -104,6 +106,7 @@ private:
   const Hooks on_;
   const int wanted_;
   WebServer web_;
+  std::unique_ptr<OnePort> one_;
   std::vector<MeshSessionPtr> sessions_, clients_; // every one, in the order they came; the ones that are in
   std::set<MeshSockPtr> socks_; // every one until it has closed
   std::string primaryId_;

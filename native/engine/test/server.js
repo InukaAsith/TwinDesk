@@ -66,7 +66,7 @@ class Host {
 // A client that says exactly what it's told.
 class Raw {
   constructor(host, opt = {}) {
-    this.ws = new WebSocket(`wss://127.0.0.1:${host.port}`, { rejectUnauthorized: false, autoPong: true, ...opt });
+    this.ws = new WebSocket(`wss://${opt.at || '127.0.0.1'}:${host.port}`, { rejectUnauthorized: false, autoPong: true, ...opt });
     this.log = []; this.wakes = []; this.pong = opt.pong !== false;
     this.opened = new Promise((ok) => this.ws.on('open', ok));
     this.closed = new Promise((ok) => this.ws.on('close', (c, r) => { this.log.push(['closed', c, String(r)]); this.shut = true; ok(c); this.wake(); }));
