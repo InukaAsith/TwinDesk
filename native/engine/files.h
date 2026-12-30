@@ -91,7 +91,8 @@ public:
     std::function<std::string(int)> randomHex;
   };
 
-  Files(Loop &loop, Disk &disk, Hooks hooks, Ranges *ranges = nullptr);
+  // net: the thread the connections are on; our server's requests (request()) come over connections on it too.
+  Files(Loop &loop, Disk &disk, Net &net, Hooks hooks, Ranges *ranges = nullptr);
   ~Files();
   Files(const Files &) = delete;
   Files &operator=(const Files &) = delete;
@@ -172,6 +173,7 @@ private:
 
   Loop &loop_;
   Disk &disk_;
+  Net &net_;
   const Hooks on_;
   Ranges *const ranges_;
   HttpClient secure_, clear_;
