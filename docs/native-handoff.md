@@ -50,7 +50,7 @@ picture: mended too.
 frame (each start, and when Android's decoder has no room) asks for one; a picture that was in the encoder at that moment undid the wish, and
 the owner's card takes 10 to 37 ms a picture. `Sender::push` now leaves that picture out and the wish stands until it's answered
 (`a_start_over_is_heard` in `native/tdstream/tests/lines.rs`: from 98 new starts and 538 ms still to 18 and 100 ms). An earlier try, `a8348327`, treated
-pauses apart and made it worse; it's taken back. Not confirmed on the owner's devices yet. The log still says `new starts` and `the network paused`.
+pauses apart and made it worse; it's taken back. With the build of `9f9bbacf9` the owner found Native "extremely stable … crystal clear and so smooth" through TdStream (H.265 when the card has it), and Preview still bad, with H.264: `shared/tdsend.js` now asks for H.265 too. That H.264 is the cause isn't shown. The log still says `new starts` and `the network paused`.
 
 **Settings are in C++** (`native/engine/settings`), the same as both JavaScript ones on 16,000 random files; nothing uses them yet, the swap will.
 `engine` failed once more in `test/link.js` (2 of 90: `addresses windows` link 16, `random 641693`, seed 641691), not explained.
