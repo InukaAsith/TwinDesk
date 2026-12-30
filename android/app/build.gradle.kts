@@ -3,6 +3,9 @@ plugins {
     id("org.jetbrains.kotlin.plugin.compose")
 }
 
+// -Ppreview: TwinDesk 4's preview, an app of its own beside an installed TwinDesk (docs/native-shell.md).
+val preview = providers.gradleProperty("preview").isPresent
+
 android {
     namespace = "com.twindesk.android"
     compileSdk = 37
@@ -13,6 +16,11 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         versionCode = 30606
         versionName = "3.6.6"
+        manifestPlaceholders["appLabel"] = if (preview) "TwinDesk 4 Preview" else "TwinDesk"
+        if (preview) {
+            applicationIdSuffix = ".preview"
+            versionNameSuffix = "-preview"
+        }
     }
     // Two builds of the same app (same id and signature, so one installs over the other):
     //   standard — what people download: no notification access, SMS or Accessibility service, which
@@ -33,7 +41,7 @@ android {
             dimension = "dist"
             buildConfigField("boolean", "NOTIF_LISTENER", "true")
             buildConfigField("boolean", "ACCESSIBILITY", "true")
-            buildConfigField("boolean", "UPDATER", "true")
+            buildConfigField("boolean", "UPDATER", (!preview).toString()) // the preview isn't replaced by a release
         }
         create("fdroid") {
             dimension = "dist"
@@ -43,6 +51,7 @@ android {
         }
     }
     sourceSets {
+        if (preview) getByName("full").res.srcDir("src/preview/res") // shortcuts.xml names the app
         // Google's code scanner (src/gms) in the GitHub builds; without it in F-Droid's (src/fdroid).
         getByName("standard").kotlin.srcDir("src/gms/java")
         getByName("full").kotlin.srcDir("src/gms/java")
@@ -50,6 +59,13 @@ android {
         getByName("full").kotlin.srcDir("src/shizuku/java")
         getByName("standard").kotlin.srcDir("src/noshizuku/java")
         getByName("fdroid").kotlin.srcDir("src/noshizuku/java")
+    }
+    // The same key wherever it's built, so that one preview goes over the last. In the open on purpose: it signs nothing else.
+    if (preview) signingConfigs.getByName("debug") {
+        storeFile = rootProject.file("preview.keystore")
+        storePassword = "android"
+        keyAlias = "preview"
+        keyPassword = "android"
     }
     buildTypes {
         release {
