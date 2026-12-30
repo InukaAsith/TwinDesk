@@ -178,6 +178,7 @@ void Screens::stats(int s, const Json &m) {
   out_.set("fps", was ? more("encoded") : double(fps_)), out_.set("width", size_.first), out_.set("height", size_.second);
   if (!on_.log) return;
   char b[240];
+  if (!was) minute_ = {loop_.now(), m};
   if (!was) {
     snprintf(b, sizeof b, "TdStream %d: %s in %s, %dx%d, %.1f ms a picture, %.1f ms there and back", s, m["codec"].s().c_str(), m["hardware"].yes() ? "hardware" : "software", size_.first, size_.second, m["encodeMs"].num(), m["rtt"].num());
     on_.log(b);
@@ -185,6 +186,13 @@ void Screens::stats(int s, const Json &m) {
     snprintf(b, sizeof b, "TdStream %d: %.0f new starts, paused for %.0f ms, %.1f Mbps, %.1f%% lost, %.1f ms there and back", s, more("restarts"), more("paused"), m["mbps"].num(), m["loss"].num() * 100, m["rtt"].num());
     on_.log(b);
   }
+  // Once a minute how it goes, so that one that slows down by and by shows where.
+  const double gone = double(loop_.now() - minute_.first) / 1000;
+  if (gone < 60) return;
+  const auto each = [&](const char *k) { return (m[k].num() - minute_.second[k].num()) / gone; };
+  snprintf(b, sizeof b, "TdStream %d: the last minute %.0f of %.0f pictures a second sent, %.1f ms a picture, %.1f Mbps, %.1f%% lost, %.1f ms there and back", s, each("encoded"), each("captured"), m["encodeMs"].num(), m["mbps"].num(), m["loss"].num() * 100, m["rtt"].num());
+  on_.log(b);
+  minute_ = {loop_.now(), m};
 }
 
 // PcScreen decides what comes next: again in a while, or not.
