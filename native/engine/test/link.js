@@ -228,13 +228,13 @@ const SCENES = {
     s.op('seen', { v: { address: '127.0.0.3', port: h.port } });
     let n = await h.sock(); await h.got(n, 'hello'); say(n, { t: 'error', code: 'bad' }); // it won't: again in 5 s
     n = await h.sock(); await h.got(n, 'hello'); say(n, { t: 'clip', early: 1 }); say(n, 'x'); say(n, { t: 'welcome', resumed: true });
-    await s.event('transport');
+    await s.event('transport'); await s.until('told ip', (x) => x[1] === 'state' && x[2].transport === 'ip'); // with the next ping's answer
     for (const ws of [n, b]) { say(ws, { t: 'clip', from: ws === n ? 'the network' : 'Bluetooth' }); await s.until('it', (x) => x[1] === 'message'); }
     s.op('send', { m: { t: 'clip', a: 1 } }); s.op('send', { m: { t: 'k.mm', a: 2 } }); await h.got(n, 'k.mm');
     if (!(s.mesh && !s.win)) { s.op('bleInput'); s.op('send', { m: { t: 'clip', a: 3 } }); s.op('send', { m: { t: 'k.mm', a: 4 } }); await h.got(b, 'k.mm'); await h.got(n, 'clip'); await h.got(n, 'clip'); }
-    n.terminate(); await s.event('transport');
+    s.op('seen', { v: null }); await sleep(100);
+    n.terminate(); await s.event('transport'); await s.until('told ble', (x) => x[1] === 'state' && x[2].transport === 'ble'); // with the next ping's answer
     s.op('send', { m: { t: 'clip', a: 5 } }); await h.got(b, 'clip');
-    s.op('seen', { v: null });
     b.terminate(); await s.event('closed');
     s.op('ble', { near: true, port: 0 }); await sleep(1300);
     s.op('ble', { near: false }); await sleep(2200);
@@ -357,7 +357,7 @@ if (require.main === module) (async () => {
       const both = await Promise.all(two.map(async (s) => {
         const { kind } = s;
         let said;
-        try { await inTime(all || SCENES[n](s)); said = s.plain(); } catch (e) { throw new Error(`${kind}: ${e.message}`); } finally { if (s.p) await s.end().catch((e) => { s.late = e; }); }
+        try { await inTime(all || SCENES[n](s)); await sleep(300); /* the other ends hear the last of it */ said = s.plain(); } catch (e) { throw new Error(`${kind}: ${e.message}`); } finally { if (s.p) await s.end().catch((e) => { s.late = e; }); }
         if (s.late) throw new Error(`${kind}: ${s.late.message}`);
         return said;
       }));
