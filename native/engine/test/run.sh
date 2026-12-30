@@ -17,6 +17,7 @@ $cc out/loop.o out/web.o out/quiet.o out/link.o out/test-guest.o -o out/guest-te
 [ -n "$WS_MODULE" ] || [ -d out/node_modules/ws ] || npm install --silent --no-save --prefix out ws@8 >/dev/null
 
 seed=${1:-$(date +%s)}; ids= bad=
+sh test/lane.sh "$seed" & ids="$ids $!"
 node test/json.js out/json-test & ids="$ids $!"
 node test/server.js out/host-test & ids="$ids $!"
 node test/link.js out/guest-test $((seed % 1000000)) & ids="$ids $!"
