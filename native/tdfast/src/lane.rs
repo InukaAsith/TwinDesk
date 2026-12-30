@@ -1,7 +1,7 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
 // The input lane in the helper (docs/protocol.md): what shared/inputlane.js's InputLane, MoveTotals,
 // MoveApply and LaneDriven do for moves, with the same timings, so a native peer and a JS peer behave
-// alike. One thread: recv with a 1 ms timeout drives the throttle, the tail resends and the pings while
+// alike. One thread: a wait for a packet of at most 1 ms (wait.rs) drives the throttle, the tail resends and the pings while
 // this side drives or is active; otherwise it sleeps until its next deadline (a ping), at most WAIT_MAX,
 // and whatever needs it sooner (a session, driving) wakes it at once (wake()).
 // td_move runs on the event tap's thread: a short lock and a send, never a wait.
@@ -483,14 +483,15 @@ fn tune(s: socket2::Socket, is6: bool) -> UdpSocket {
 
 fn run(me: Shared, sock: Arc<UdpSocket>) {
     let mut buf = [0u8; 2048];
-    let mut cur = FAST;
+    let mut wait = crate::wait::Wait::new(&sock, FAST);
+    let mut most = FAST;
     loop {
-        let got = sock.recv_from(&mut buf);
+        let got = wait.packet(&sock, &mut buf, most);
         let next = with_lane(&me, |l, out| {
             if l.closed {
                 return None;
             }
-            if let Ok((n, from)) = got {
+            if let Some((n, from)) = got {
                 if n <= MAX_PACKET {
                     l.packet(&buf[..n], from, out);
                 }
@@ -499,10 +500,7 @@ fn run(me: Shared, sock: Arc<UdpSocket>) {
             l.tick(now, out);
             Some(l.wait(now))
         });
-        let next = match next { Some(n) => n, None => return }; // closed: the socket goes with this thread
-        if next != cur && sock.set_read_timeout(Some(next)).is_ok() {
-            cur = next;
-        }
+        most = match next { Some(n) => n, None => return }; // closed: the socket goes with this thread
     }
 }
 
@@ -799,9 +797,12 @@ pub fn counts() -> (u64, u64) { counts_lane(0) }
 mod tests {
     use super::*;
 
+    static ONE: Mutex<()> = Mutex::new(()); // one lane drives at a time
+
     // A fast mouse: the lane never sends new totals more often than every 2 ms, and doesn't wait for its thread either.
     #[test]
     fn moves_go_every_two_ms_whatever_the_tick() {
+        let _one = ONE.lock().unwrap_or_else(|e| e.into_inner());
         let peer = UdpSocket::bind("127.0.0.1:0").unwrap();
         peer.set_nonblocking(true).unwrap();
         let key = "ab".repeat(32);
@@ -832,6 +833,45 @@ mod tests {
         }
         close_lane(7);
         assert!((80..=201).contains(&news), "{news} of about 200");
+    }
+
+    // The last of a few quick moves waits for the lane's own thread: a millisecond or two, on Windows too.
+    #[test]
+    fn the_last_move_isnt_late() {
+        let _one = ONE.lock().unwrap_or_else(|e| e.into_inner());
+        let peer = UdpSocket::bind("127.0.0.1:0").unwrap();
+        peer.set_read_timeout(Some(Duration::from_secs(2))).unwrap();
+        let key = "cd".repeat(32);
+        bind_lane(8);
+        assert!(start_lane(8, "guest", &key, "127.0.0.1", peer.local_addr().unwrap().port()));
+        with(8, |l, _| {
+            let s = l.sess.as_mut().unwrap();
+            s.up = true;
+            s.last_pong = Some(Instant::now() + Duration::from_secs(5));
+        });
+        drive_reset_lane(8, 1);
+        let keys = derive_keys(&hex32(&key).unwrap(), "host");
+        let mut buf = [0u8; 2048];
+        let mut took: Vec<f64> = vec![];
+        for k in 1..=40 {
+            with(8, |l, _| l.sess.as_mut().unwrap().last_pong = Some(Instant::now()));
+            let begin = Instant::now();
+            move_by(1.0, 0.0);
+            move_by(1.0, 0.0);
+            loop {
+                let n = peer.recv(&mut buf).expect("the last move");
+                if let Some(m) = open(&keys.rx, &buf[..n]).filter(|p| p.0 == MOVE).and_then(|p| decode_move(&p.2)) {
+                    if m.cx == 2.0 * k as f64 {
+                        break;
+                    }
+                }
+            }
+            took.push(begin.elapsed().as_secs_f64() * 1000.0);
+            std::thread::sleep(Duration::from_millis(5));
+        }
+        close_lane(8);
+        took.sort_by(|a, b| a.total_cmp(b));
+        assert!(took[20] < 6.0, "{:.1} ms, most of the time", took[20]);
     }
 
     // Crossing over late in an idle second: a healthy lane stays up; one that is really gone still goes down.

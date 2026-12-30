@@ -1,5 +1,5 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
-// Pictures where the system has nothing for them (Linux), through libpng: opened, made smaller, written, as Electron's
+// Pictures on Linux, through libpng, and on Windows, through WIC (windows/png_win.cpp): opened, made smaller, written, as Electron's
 // nativeImage and shared/clipimage.js (pngOf, sigOf, the 40 high preview) have them. Any thread.
 #pragma once
 #include <memory>

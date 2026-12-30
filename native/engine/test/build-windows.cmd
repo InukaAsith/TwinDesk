@@ -11,14 +11,15 @@ set "cc=cl /nologo /c /MP /std:c++17 /O2 /EHsc /MT /W3 /WX /utf-8 /DUNICODE /D_U
 set e=ble child_win clip cliprules discovery disk files fx2 fx2engine helper http identity input keys lane lantype layout layoutsync link links loop maclink meshpairing meshserver meshstore netlink pairing pairsync pcscreen portals quiet safe screen sender server turn upgrade web
 set list=
 for %%f in (%e%) do if exist %%f.cpp set list=!list! %%f.cpp
+set list=!list! board_win.cpp png.cpp windows\png_win.cpp
 %cc% /I"%OPENSSL%\include" /Foout\e\ !list! || exit /b 1
 set list=
-for %%f in (binmode clip finder guest host input json keeper keys lane layout layoutsync meshhost meshpair mover netwifi pairing pairsync pcscreen radio safe sender solo turn) do set list=!list! test\%%f.cpp
+for %%f in (binmode board clip finder guest host input json keeper keys lane layout layoutsync meshhost meshpair mover netwifi pairing pairsync pcscreen radio safe sender solo turn) do set list=!list! test\%%f.cpp
 %cc% /I"%OPENSSL%\include" /Foout\t\ !list! || exit /b 1
 rc /nologo /fo out\engine.res windows\engine.rc || exit /b 1
 rem The engine as a library: each program takes what it needs.
 lib /nologo /out:out\engine.lib out\e\*.obj ..\tdfast\target\release\tdfast.lib || exit /b 1
-set "libs=/LIBPATH:"%OPENSSL%\lib\VC\x64\MT" libssl_static.lib libcrypto_static.lib ws2_32.lib iphlpapi.lib crypt32.lib bcrypt.lib gdi32.lib advapi32.lib user32.lib ntdll.lib userenv.lib winmm.lib qwave.lib synchronization.lib"
-for %%p in (json:json sender:sender safe:safe pairsync:pairsync clip:clip layout:layout keys:keys layoutsync:layoutsync pairing:pairing meshpair:meshpair lane:lane input:input guest:guest keeper:keeper solo:solo finder:finder radio:ble netwifi:netlink pcscreen:pcscreen turn:turn host:host meshhost:meshhost mover:mover) do for /f "tokens=1,2 delims=:" %%a in ("%%p") do (
+set "libs=/LIBPATH:"%OPENSSL%\lib\VC\x64\MT" libssl_static.lib libcrypto_static.lib ws2_32.lib iphlpapi.lib crypt32.lib bcrypt.lib gdi32.lib advapi32.lib user32.lib ntdll.lib userenv.lib winmm.lib qwave.lib synchronization.lib ole32.lib windowscodecs.lib"
+for %%p in (json:json board:board sender:sender safe:safe pairsync:pairsync clip:clip layout:layout keys:keys layoutsync:layoutsync pairing:pairing meshpair:meshpair lane:lane input:input guest:guest keeper:keeper solo:solo finder:finder radio:ble netwifi:netlink pcscreen:pcscreen turn:turn host:host meshhost:meshhost mover:mover) do for /f "tokens=1,2 delims=:" %%a in ("%%p") do (
   link /nologo /MANIFEST:NO /OUT:out\%%b-test.exe out\t\%%a.obj out\t\binmode.obj out\engine.res out\engine.lib %libs% || exit /b 1
 )

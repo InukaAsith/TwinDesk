@@ -35,7 +35,11 @@ jobs:
           dir /s /b "%ProgramFiles%\OpenSSL\lib\*.lib"
           native\engine\test\build-windows.cmd
       - shell: bash
-        run: native/engine/test/run-windows.sh
+        run: |
+          mkdir /tmp/el && cd /tmp/el && npm init -y >/dev/null && npm i --silent electron@44
+          test -e node_modules/electron/path.txt || node node_modules/electron/install.js
+          cd - >/dev/null
+          ELECTRON="$(cygpath -w /tmp/el/node_modules/electron/dist/electron.exe)" native/engine/test/run-windows.sh
   # The Windows shell: WebView2 windows, tray, notifications, dialogs, against what the app expects of Electron.
   shell-windows:
     runs-on: windows-2022 # as the releases: the helpers don't build with a newer Visual Studio
@@ -254,8 +258,11 @@ jobs:
         run: |
           export PATH="$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH"
           echo no | "$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager" create avd -n tab -k "system-images;android-34;google_apis;x86_64" -d pixel_tablet
+          # A small disk for it: the usual 7 GB doesn't fit beside the builds, and the emulator then never starts.
+          ini="$(find "${ANDROID_AVD_HOME:-$HOME}" "$HOME/.config" -path '*tab.avd/config.ini' 2>/dev/null | head -1)"
+          sed -i '/^disk.dataPartition.size/d' "$ini"; echo 'disk.dataPartition.size=3G' >> "$ini"; df -h / | tail -1
           (emulator -avd tab -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 4096 >/tmp/emulator.log 2>&1 &)
-          timeout 400 adb wait-for-device shell 'while [ -z "$(getprop sys.boot_completed)" ]; do sleep 1; done; settings put global hidden_api_policy 1'
+          timeout 300 adb wait-for-device shell 'while [ -z "$(getprop sys.boot_completed)" ]; do sleep 1; done; settings put global hidden_api_policy 1' || { tail -40 /tmp/emulator.log; adb devices; exit 1; }
           adb install -g android/app/build/outputs/apk/full/debug/app-full-debug.apk
           adb install -g android/app/build/outputs/apk/androidTest/full/debug/app-full-debug-androidTest.apk
           node native/screen/test/android.js

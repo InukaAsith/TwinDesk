@@ -147,6 +147,9 @@ void Loop::run() {
     }
     ~Fine() { drop(); }
   } fine;
+  // … for a program whose windows are hidden too (Windows 11 would forget).
+  PROCESS_POWER_THROTTLING_STATE asked{PROCESS_POWER_THROTTLING_CURRENT_VERSION, 4 /* IGNORE_TIMER_RESOLUTION */, 0};
+  SetProcessInformation(GetCurrentProcess(), ProcessPowerThrottling, &asked, sizeof asked);
 #endif
   std::vector<pollfd> fds;
   for (;;) {
