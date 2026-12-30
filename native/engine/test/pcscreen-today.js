@@ -1,5 +1,5 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
-// Today's pcscreen.js and screen.js behind sharer.cpp's words. node sharer.js <x11|wayland>, a script on stdin.
+// Today's pcscreen.js and screen.js behind pcscreen.cpp's words. node pcscreen-today.js <x11|wayland>, a script on stdin.
 'use strict';
 
 const { EventEmitter } = require('events');
@@ -43,8 +43,10 @@ const sizes = new Set(), on = screenApi.on;
 screenApi.on = function (n, fn) { return sc ? sizes.add(fn) : on.call(this, n, fn); };
 const power = new EventEmitter();
 class BrowserWindow extends EventEmitter {
+  // Its bounds are the window's own business (screen/linux/view.cpp): here it's as if maximized.
+  setAspectRatio() { say('shape', this.streamSize.width, this.streamSize.height); }
   constructor() { super(); this.webContents = Object.assign(new EventEmitter(), { send() {} }); this.shown = false; this.min = false; say('window', 'made'); }
-  loadFile() {} getBounds() { return {}; } getNormalBounds() { return {}; } isDestroyed() { return false; } isFullScreen() { return false; } isMaximized() { return false; }
+  loadFile() {} getBounds() { return {}; } getNormalBounds() { return {}; } isDestroyed() { return false; } isFullScreen() { return false; } isMaximized() { return true; }
   isVisible() { return this.shown; } isMinimized() { return this.min; } focus() {} setTitle(t) { say('title', t); }
   once(n, fn) { if (n === 'ready-to-show') this.first = fn; else super.once(n, fn); return this; }
   show() { this.shown = true; this.emit('show'); } hide() { this.shown = false; this.min = false; say('window', 'hidden'); this.emit('hide'); }
@@ -73,12 +75,12 @@ const link = Object.assign(new EventEmitter(), { id: 'x', status: { get state() 
 Object.defineProperties(link, { current: { get: () => ({ transport: e.transport, name: 'P' }) }, peerOs: { get: () => e.os } });
 const sender = Object.assign(new EventEmitter(), {
   n: 0,
-  start(o) { say('start', o.sourceId, o.audioLabel, o.width, o.height, o.fps, o.mbps, o.steady); return ++this.n; },
+  start(o) { say('start', o.sourceId, o.audioLabel, o.width, o.height, o.detailSource ? [o.detailSource.width, o.detailSource.height] : [0, 0], o.fps, o.mbps, o.steady); return ++this.n; },
   stop(s, tell) { say('stop', s, !!tell); },
 });
 const vdd = {
   get state() { return e.virtual; }, addMode(w, h) { say('addMode', w, h); return e.addMode; }, view: () => ({}),
-  setOn: (on) => later(on ? 'on' : 'off', () => (on ? e.monitor : null)), setMode: (m, w, h) => { say('size', m.name, w, h); return later('sized', () => 0); }, find: () => later('find', () => e.monitor),
+  get mon() { return e.monitor; }, setOn: (on) => later(on ? 'on' : 'off', () => (on ? e.monitor : null)), setMode: (m, w, h) => { say('size', m.name, w, h); return later('sized', () => 0); }, find: () => later('find', () => e.monitor),
 };
 const settings = { get pcScreen() { return e.config; }, get monitor() { return { pacing: e.config.steady ? 'steady' : 'fast', volume: 1 }; }, windows: {}, ui: { language: 'en' } };
 let pc, sc;
@@ -102,8 +104,10 @@ const ops = {
   place(o) { pc.monitorId = o.monitor; pc.place = o.place; },
   message: (o) => link.emit(o.m.t, o.m),
   sender: (o) => { const s = pc.sending ? pc.sending.session + (o.other || 0) : 0; sender.emit('state', s, { status: o.status, error: o.error }); },
+  stats: (o) => { if (pc.sending) sender.emit('stats', pc.sending.session + (o.other || 0), { fps: o.fps }); },
   watchWelcome() { e.connected = true; watch.emit('welcome'); }, watchClosed() { e.connected = false; watch.emit('closed'); }, watchMessage: (o) => watch.emit(o.m.t, o.m),
   open: () => sc.open(false), close: () => sc.close(), control: (o) => sc.control({ share: o.share, mode: o.mode }), policy: () => sc.policy(),
+  watchStats: (o) => { if (sc.win) electron.ipcMain.emit('monitor-stats', { sender: sc.win.webContents }, o.st); },
   minimize() { if (sc.win && sc.win.shown && !sc.win.min) { sc.win.min = true; sc.win.emit('minimize'); } }, restore() { if (sc.win && sc.win.min) sc.win.restore(); },
 };
 (async () => {
@@ -119,8 +123,8 @@ const ops = {
     await settle();
     if (!pc) continue;
     const v = pc.view(), w = sc.remote;
-    say('view', { mode: v.mode, busy: v.busy, mac: v.mac, status: v.status, error: v.error, name: v.name, width: v.width, height: v.height, extendPx: v.extendPx, sending: v.sending },
-      { state: sc.state.state, name: sc.state.name, width: sc.state.width, height: sc.state.height, audio: !!sc.state.audio, remote: w, startedByUs: sc.startedByUs, wantStart: sc.wantStart, input: sc.macInput });
+    say('view', { mode: v.mode, busy: v.busy, mac: v.mac, status: v.status, error: v.error, name: v.name, width: v.width, height: v.height, extendPx: v.extendPx, sending: v.sending, stats: v.stats, monitors: v.monitors },
+      { state: sc.state.state, name: sc.state.name, width: sc.state.width, height: sc.state.height, audio: !!sc.state.audio, stats: sc.state.stats || null, remote: w, startedByUs: sc.startedByUs, wantStart: sc.wantStart, input: sc.macInput });
   }
   process.stdout.write(`${out.join('\n')}\n`, () => process.exit(0));
 })();

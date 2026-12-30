@@ -30,7 +30,7 @@ int main(int, char **argv) {
     std::unique_ptr<Screens> screens;
     Json paired;
     bool has = true, there = false; // TdStream here; and there
-    Sharing::Config cfg;
+    PcScreen::Config cfg;
     std::string last;
 
     Screens::Hooks s;
@@ -113,12 +113,12 @@ int main(int, char **argv) {
         else if (op == "pair") link->startPairing({"127.0.0.1", "Host", "HOST", "", m["port"].i()});
         else if (op == "confirm") link->confirmCode();
         else if (op == "respond") pairing->respond(true);
-        else if (op == "open") screens->watching().open();
-        else if (op == "close") screens->watching().close();
-        else if (op == "mode") screens->sharing().setMode(m["mode"].s());
+        else if (op == "open") screens->screen().open();
+        else if (op == "close") screens->screen().close();
+        else if (op == "mode") screens->pcScreen().setMode(m["mode"].s());
         else if (op == "disconnect") link->disconnect();
         else if (op == "connect") link->connect();
-        else if (op == "config") cfg.maxHeight = m["maxHeight"].i(), screens->sharing().apply();
+        else if (op == "config") cfg.maxHeight = m["maxHeight"].i(), screens->pcScreen().apply();
         else if (op == "hear") screens->message(m["m"]); // as if the other side had said it
       }
     });

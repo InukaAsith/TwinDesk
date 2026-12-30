@@ -1,6 +1,6 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
 // The C++ Share screen against today's pcscreen.js and screen.js: the same script to both, what they ask for, send and
-// show has to be the same, line for line.   node engine/test/sharing.js <program> [seed] [scripts]
+// show has to be the same, line for line.   node engine/test/pcscreen.js <program> [seed] [scripts]
 'use strict';
 
 const cp = require('child_process');
@@ -38,7 +38,7 @@ const scripts = {
 };
 
 function run(js, sys, text) {
-  const r = js ? cp.spawnSync(process.execPath, [path.join(__dirname, 'sharer.js'), sys], { input: text, encoding: 'utf8', maxBuffer: 1 << 28 }) : cp.spawnSync(program, [sys], { input: text, encoding: 'utf8', maxBuffer: 1 << 28 });
+  const r = js ? cp.spawnSync(process.execPath, [path.join(__dirname, 'pcscreen-today.js'), sys], { input: text, encoding: 'utf8', maxBuffer: 1 << 28 }) : cp.spawnSync(program, [sys], { input: text, encoding: 'utf8', maxBuffer: 1 << 28 });
   if (r.status !== 0) throw new Error(`${js ? 'JavaScript' : 'C++'} ended with ${r.status} ${r.signal || ''}\n${r.stderr.slice(-3000)}`);
   return r.stdout.trimEnd().split('\n');
 }
@@ -63,17 +63,17 @@ function made(seed) {
   const side = () => pick(1280, 800, 1179, 2556, 300, 7681, 1000.5, null, 'x');
   const some = [
     () => set({ slow: yes(0.3) }), () => set({ transport: pick('ip', 'ip', 'ble') }), () => set({ sources: pick([S1, S2], [S1], [ANY], []) }), () => set({ sound: pick('loop', '!no') }),
-    () => set({ addMode: yes(), monitor: pick(VM, VM, null, { ...VM, x: 5 }) }), () => set({ virtual: pick(VIRTUAL, VIRTUAL, { installed: false, checked: true, kind: '' }, { ...VIRTUAL, kind: 'sway' }) }),
+    () => set({ addMode: yes(), monitor: pick(VM, VM, null, { ...VM, x: 5 }) }), () => set({ virtual: pick(VIRTUAL, VIRTUAL, { installed: false, checked: true, kind: '' }, { ...VIRTUAL, kind: 'sway' }, { ...VIRTUAL, on: true }) }),
     () => set({ displays: pick([D1], [D1, D2], [D1, D3], [D2, D1]) }), () => set({ allowed: yes(), extendFree: yes(0.8), os: pick('win', 'android', 'mac') }), () => set({ size: [pick(1920, 1080), 1080], apps: yes(0.2) }),
     () => config({ sound: yes(), fps: pick(0, 30, 60, 7), maxHeight: pick(0, 720, 1080), mbps: pick(20, 8.5) }), () => config({ remote: yes(0.8), input: yes(), steady: yes(), monitor: pick('', '2', '9') }), () => config({ extendSize: pick('mac', '1280x800', 'x', '12x') }),
     () => op('welcome'), () => op('welcome'), () => op('closed'), () => op('transport'), () => op('displays'), () => op('watchDisplays'), () => op('awake'), () => op('apply'), () => op('sizeExtend'), () => op('applyInput'), () => op('state'),
     ...Array(4).fill(() => mode(pick('off', 'mirror', 'extend', 'last', 'odd'))), ...Array(6).fill(() => op('answer')), ...Array(5).fill(() => op('pass', { ms: pick(10, 500, 1600, 2500, 9000, 31000) })),
     ...Array(4).fill(() => policy(yes(0.8), yes() ? { width: side(), height: side() } : {})), ...Array(3).fill(() => ctl({ ...(yes() ? { share: yes(0.7) } : {}), ...(yes() ? { mode: pick('extend', 'mirror', 'x') } : {}), ...(yes(0.2) ? { close: true } : {}) })),
     ...Array(4).fill(() => live), ...Array(3).fill(() => ended(pick('ended', 'failed'), pick('', 'Capturing: no', 'broke'))), () => op('sender', { status: 'live', error: '', other: 1 }), () => op('place', { monitor: pick('', '1', '2'), place: pick('', 'left') }),
-    () => msg({ t: 'in.move', x: r(), y: 0 }),
+    () => msg({ t: 'in.move', x: r(), y: 0 }), () => op('stats', { fps: pick(30, 60), ...(yes(0.2) ? { other: 1 } : {}) }),
     () => op('watchWelcome'), () => op('watchClosed'), () => op('open'), () => op('close'), () => op('minimize'), () => op('restore'), () => op('policy'), () => op('control', { share: pick(true, false, undefined), mode: pick('', 'mirror', 'extend') }),
     ...Array(3).fill(() => hear({ t: 'screen.state', on: yes(), mode: pick('mirror', 'off'), ...(yes(0.3) ? { remote: yes() } : {}), modes: pick([], ['mirror', 'extend']), ...(yes(0.3) ? { by: pick('me', 'other') } : {}), ...(yes(0.3) ? { place: 'left' } : {}) })),
-    () => hear({ t: 'stream.info', ...(yes() ? { name: 'N' } : {}), width: pick(800, 0), height: 600, audio: yes() }), () => hear({ t: 'stream.stop' }), () => hear({ t: 'stream.input', ...(yes(0.8) ? { on: yes() } : {}) }),
+    () => hear({ t: 'stream.info', ...(yes() ? { name: 'N' } : {}), width: pick(800, 0), height: 600, audio: yes() }), () => hear({ t: 'stream.stop' }), () => op('watchStats', { st: { width: pick(0, 800, 804, 600, 1920), height: pick(0, 600, 800, 1080), fps: r() } }), () => hear({ t: 'stream.input', ...(yes(0.8) ? { on: yes() } : {}) }),
   ];
   return [...base, set({ virtual: pick(VIRTUAL, { installed: false, checked: true, kind: '' }), monitor: VM, channel: pick(-1, -1, 0, 1), self: pick('', 'me'), multi: yes() }), op('welcome'), ...Array.from({ length: 150 }, () => some[Math.floor(r() * some.length)]())];
 }
@@ -82,4 +82,4 @@ let lines = 0;
 for (const sys of ['x11', 'wayland']) for (const [name, ops] of Object.entries(scripts)) lines += hold(name, sys, ops);
 for (let k = 0; k < Number(count) && bad < 3; k++) lines += hold(`seed ${Number(seed0) + k}`, k % 2 ? 'wayland' : 'x11', made(Number(seed0) + k));
 if (bad) process.exit(1);
-console.log(`sharing: ${Object.keys(scripts).length * 2} scripts and ${count} random ones from seed ${seed0}, ${lines} lines the same`);
+console.log(`pcscreen: ${Object.keys(scripts).length * 2} scripts and ${count} random ones from seed ${seed0}, ${lines} lines the same`);

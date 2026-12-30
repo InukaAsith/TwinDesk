@@ -1,5 +1,5 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
-// Share screen with one device, both ways, through TdStream (docs/tdstream.md): sharing.cpp and watching.cpp say what is
+// Share screen with one device, both ways, through TdStream (docs/tdstream.md): pcscreen.cpp and screen.cpp say what is
 // wanted, the program native/screen/tdscreen.cpp does it, and the session carries four messages between the two:
 //   tds.offer  sharer -> viewer  {session, port, key, width, height}  the sharer's UDP port; the key is new each time
 //   tds.answer viewer -> sharer  {session, port}
@@ -8,8 +8,8 @@
 // Only with a device whose hello or welcome said tds: 1.
 #pragma once
 #include "child.h"
-#include "sharing.h"
-#include "watching.h"
+#include "pcscreen.h"
+#include "screen.h"
 
 namespace td {
 
@@ -19,7 +19,7 @@ public:
     std::function<bool()> connected, tds; // tds: it has TdStream too
     std::function<std::string()> address, transport, peerOs, peerName;
     std::function<void(const Json &)> send;
-    std::function<Sharing::Config()> config;
+    std::function<PcScreen::Config()> config;
     std::function<void()> change;
     // These may be missing.
     std::function<bool()> inputAllowed;
@@ -34,20 +34,20 @@ public:
   // From the session (Server's or Link's hooks).
   void welcome();
   void closed();
-  void transport() { sharing_.apply(); }
+  void transport() { pcScreen_.apply(); }
   void message(const Json &m);
   static bool ours(const Json &m); // is it one for message()?
 
-  Sharing &sharing() { return sharing_; }
-  Watching &watching() { return watching_; }
+  PcScreen &pcScreen() { return pcScreen_; }
+  Screen &screen() { return screen_; }
   void findMonitors(); // and again when they may have changed
   Json view() const;
 
 private:
-  Sharing::Hooks sharingHooks();
-  Watching::Hooks watchingHooks();
+  PcScreen::Hooks pcScreenHooks();
+  Screen::Hooks screenHooks();
   // sharer
-  int start(const Sharing::Start &o);
+  int start(const PcScreen::Start &o);
   void stop(int session, bool tell);
   void sharerSaid(int session, const Json &m);
   void ended(int session, const std::string &status, const std::string &error);
@@ -66,11 +66,11 @@ private:
   int counter_ = 0, sending_ = 0, watched_ = 0; // the sessions, ours out and theirs in
   bool live_ = false;
   Json out_, in_; // the last stats
-  Watching::Window window_;
+  Screen::Window window_;
   std::string title_;
   std::shared_ptr<bool> alive_ = std::make_shared<bool>(true);
-  Sharing sharing_;
-  Watching watching_;
+  PcScreen pcScreen_;
+  Screen screen_;
 };
 
 } // namespace td
