@@ -264,9 +264,10 @@ jobs:
       - name: The tablet
         run: |
           export PATH="$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH"
+          export ANDROID_AVD_HOME="$HOME/.android/avd"; mkdir -p "$ANDROID_AVD_HOME" # avdmanager and the emulator each look somewhere else
           echo no | "$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager" create avd -n tab -k "system-images;android-34;google_apis;x86_64" -d pixel_tablet
           # A small disk for it: the usual 7 GB doesn't fit beside the builds, and the emulator then never starts.
-          ini="$(find "${ANDROID_AVD_HOME:-$HOME}" "$HOME/.config" -path '*tab.avd/config.ini' 2>/dev/null | head -1)"
+          ini="$ANDROID_AVD_HOME/tab.avd/config.ini"
           sed -i '/^disk.dataPartition.size/d' "$ini"; echo 'disk.dataPartition.size=3G' >> "$ini"; df -h / | tail -1
           (emulator -avd tab -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 4096 >/tmp/emulator.log 2>&1 &)
           timeout 300 adb wait-for-device shell 'while [ -z "$(getprop sys.boot_completed)" ]; do sleep 1; done; settings put global hidden_api_policy 1' || { tail -40 /tmp/emulator.log; adb devices; exit 1; }
