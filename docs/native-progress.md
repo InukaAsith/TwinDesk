@@ -406,7 +406,7 @@ release tags for the old clients: `git fetch --tags`.
 - **Written**: sound over TdStream in the Android viewer (`screen/android/sound.cpp`, AAudio; Opus built with the app). CI's `android` plays a
   tone on the computer and looks at how loud the tablet plays it. Not on a real phone. It doesn't ask for the audio focus, which the page did:
   music on the phone goes on beside it.
-- **Not there yet**: Not heard by anyone on real speakers.
+- Not heard by anyone on real speakers yet, on any system.
 - **For main**, the screen's sound: `Screens::Hooks::sound` and `soundOff` are `Loopback`'s acquire and release (Linux; elsewhere a label that
   isn't empty: Windows leaves out the program with that number, or for any other word the engine's own), `playing` is `{on, volume}`
   from `monitor.mute` and `monitor.volume`, and `applyAudio()` when those change. Without them all is as before.
