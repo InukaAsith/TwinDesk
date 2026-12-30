@@ -4,7 +4,7 @@ name: Native
 on:
   workflow_dispatch:
   push:
-    paths: ['native/tdstream/**', 'native/screen/**', 'native/engine/**', 'native/tdfast/**', 'shared/inputlane.js', 'shared/layout*.js', 'shared/keylayout.js', '*/mesh/layout-sync.js', 'shared/cursorlock.js', 'shared/jumpkeys.js', 'shared/crossing.js', 'shared/capsync.js', 'shared/kvm-moves.js', 'shared/silence.js', 'shared/cursor-portals.js', 'native/tdrtc/**', '.github/workflows/tdstream.yml']
+    paths: ['native/tdstream/**', 'native/screen/**', 'native/engine/**', 'native/tdfast/**', 'shared/inputlane.js', 'shared/layout*.js', 'shared/keylayout.js', 'shared/preset-input.js', 'shared/key-presets.js', 'shared/modmap.js', '*/mesh/layout-sync.js', 'shared/cursorlock.js', 'shared/jumpkeys.js', 'shared/crossing.js', 'shared/capsync.js', 'shared/kvm-moves.js', 'shared/silence.js', 'shared/cursor-portals.js', 'native/tdrtc/**', '.github/workflows/tdstream.yml']
 permissions:
   contents: read
 jobs:
@@ -45,8 +45,8 @@ jobs:
       # The layout and the keys there too.
       - run: |
           cd native/engine; mkdir -p out
-          for t in layout keys; do
-            clang++ -std=c++17 -O1 -Wall -Wextra -Werror -Wno-missing-field-initializers -fsanitize=address,undefined -fno-sanitize-recover=all layout.cpp keys.cpp portals.cpp test/$t.cpp -o out/$t-test
+          for t in layout keys presets; do
+            clang++ -std=c++17 -O1 -Wall -Wextra -Werror -Wno-missing-field-initializers -fsanitize=address,undefined -fno-sanitize-recover=all layout.cpp keys.cpp portals.cpp presets.cpp test/$t.cpp -o out/$t-test
             node test/$t.js out/$t-test
           done
           clang++ -std=c++17 -O1 -Wall -Wextra -Werror -Wno-missing-field-initializers -fsanitize=address,undefined -fno-sanitize-recover=all -I"$(brew --prefix openssl@3)/include" -L"$(brew --prefix openssl@3)/lib" layout.cpp layoutsync.cpp cliprules.cpp test/layoutsync.cpp -lcrypto -o out/layoutsync-test

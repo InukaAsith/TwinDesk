@@ -7,7 +7,7 @@ mkdir -p out
 cc="${CXX:-c++} -std=c++17 -O1 -g -Wall -Wextra -Werror -Wno-missing-field-initializers -fsanitize=address,undefined -fno-sanitize-recover=all"
 ids=
 # kvm's
-for f in layout layoutsync keys portals test/layout test/layoutsync test/keys; do $cc -c $f.cpp -o "out/$(echo $f | tr / -).o" & ids="$ids $!"; done
+for f in layout layoutsync keys portals presets test/layout test/layoutsync test/keys test/presets; do $cc -c $f.cpp -o "out/$(echo $f | tr / -).o" & ids="$ids $!"; done
 
 # everyone else's
 for f in loop web turn ble helper child netlink pcscreen screen test/pcscreen quiet server pairing link links meshstore meshpairing meshserver pairsync discovery clip cliprules test/clip test/keeper test/finder test/guest test/host test/pairing test/meshhost test/meshpair test/pairsync test/turn test/radio test/netwifi test/json; do $cc -c $f.cpp -o "out/$(echo $f | tr / -).o" & ids="$ids $!"; done
@@ -31,6 +31,7 @@ $cc out/pcscreen.o out/screen.o out/test-pcscreen.o -o out/pcscreen-test
 $cc out/layout.o out/test-layout.o -o out/layout-test
 $cc out/layout.o out/layoutsync.o out/cliprules.o out/test-layoutsync.o -o out/layoutsync-test -lcrypto
 $cc out/layout.o out/keys.o out/portals.o out/test-keys.o -o out/keys-test
+$cc out/presets.o out/test-presets.o -o out/presets-test
 
 [ -n "$WS_MODULE" ] || [ -d out/node_modules/ws ] || npm install --silent --no-save --prefix out ws@8 >/dev/null
 
@@ -42,7 +43,7 @@ part() { # runs what it's given at once, waits for all
 }
 # First what only thinks; then, not beside it, what looks at how long things take. A second argument runs one of the three.
 case "${2:-1}" in 1) part "node test/json.js out/json-test" "node test/pairsync.js out/pairsync-test 900 $n" "node test/clip.js out/clip-test 200 $n" "node test/clip.js out/clip-test 200 $((n + 200))" \
-  "node test/layout.js out/layout-test $n" "node test/keys.js out/keys-test $n" "node test/layoutsync.js out/layoutsync-test $n" \
+  "node test/layout.js out/layout-test $n" "node test/keys.js out/keys-test $n" "node test/presets.js out/presets-test $n" "node test/layoutsync.js out/layoutsync-test $n" \
   "node test/pairing.js out/pairing-test 450 $seed" "node test/pairing.js out/pairing-test 450 $((seed + 450))" \
   "node test/pairing.js out/meshpair-test 300 $seed mesh" "node test/pairing.js out/meshpair-test 300 $((seed + 300)) mesh";; esac
 case "${2:-2}" in 2) part "sh test/lane.sh $seed" "node test/link.js out/guest-test $n" "node test/links.js out/keeper-test $n" "node test/discovery.js out/finder-test $n" "node test/ble.js out/ble-test 300 $n" "node test/netlink.js out/netlink-test 5000 $n" "node test/pcscreen.js out/pcscreen-test $n";; esac
