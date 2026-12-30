@@ -399,8 +399,11 @@ release tags for the old clients: `git fetch --tags`.
 - **Done**: `rtc-turn`, a relay over TCP (`tdrtc/relay`): `Peer::ice` before `offer()` or `answer()`; `tdscreen` and `tdsound` take `ice` as
   today's windows do. `tdrtc/test/relay.js`: through today's `shared/turn.js` and the C++ one, and a real Chromium through today's. Not
   tried with a phone on a cable or Tailscale. The Android viewer still asks the page for these.
-- **Not there yet**: sound over TdStream in the Android viewer, `sound-local.js`, `mac/audio*.js`' own ways (muting the Mac,
-  the screen's sound instead of the other). Not heard by anyone on real speakers.
+- **Done**: the speakers' volume on the Audio page (`sound-local.js`) and "Mute while sending" on Windows and the Mac
+  (`syscapture.js`, `audiohub.js`): `engine/soundlocal`, `test/soundlocal.js`. It asks today's helpers, as today.
+- **For main**: `Sound::Hooks::{acquire,release,setMute}` are `Loopback`'s on Linux and `SoundLocal`'s elsewhere; `carried` on the Mac:
+  its sound goes with its screen now.
+- **Not there yet**: sound over TdStream in the Android viewer. Not heard by anyone on real speakers.
 - **For main**, the screen's sound: `Screens::Hooks::sound` and `soundOff` are `Loopback`'s acquire and release (Linux; elsewhere a label that
   isn't empty: Windows leaves out the program with that number, or for any other word the engine's own), `playing` is `{on, volume}`
   from `monitor.mute` and `monitor.volume`, and `applyAudio()` when those change. Without them all is as before.

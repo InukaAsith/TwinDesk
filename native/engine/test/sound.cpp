@@ -34,6 +34,7 @@ int main() {
       h.toWin = [&](const Json &m) { say({"win", m}); };
       h.soon = [&] { timer = true; };
       h.log = [&](const std::string &t) { say({"log", t}); };
+      h.carried = [&] { return e["carried"].yes(); };
       h.ice = [&] { return e["ice"]; };
       if (e["mesh"].yes()) {
         h.id = [&] { return e["id"].s(); };
