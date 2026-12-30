@@ -1,0 +1,18 @@
+#!/bin/sh
+# Files over HTTPS and in ranges, C++ against today's, with the memory checkers. A seed repeats the random parts.
+set -e
+cd "$(dirname "$0")/.."
+mkdir -p out/files
+cc="${CXX:-c++} -std=c++17 -O1 -g -Wall -Wextra -Werror -Wno-missing-field-initializers -fsanitize=address,undefined -fno-sanitize-recover=all"
+ids= o=
+for f in loop web disk http files fx2engine fx2 test/mover; do
+  o="$o out/files/$(basename $f).o"
+  $cc -c $f.cpp -o "out/files/$(basename $f).o" & ids="$ids $!"
+done
+for id in $ids; do wait "$id"; done
+$cc $o -o out/mover-test -lssl -lcrypto -lpthread
+
+seed=${1:-$(date +%s)}; ids= bad=
+for part in waits moves0 moves1 moves2; do node test/files.js out/mover-test $part $((seed % 1000000)) & ids="$ids $!"; done
+for id in $ids; do wait "$id" || bad=1; done
+exit ${bad:-0}

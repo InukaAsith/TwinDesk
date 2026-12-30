@@ -2,7 +2,7 @@
 // Files over HTTPS, as one stream and in ranges, C++ against today's: every scene is played by all four pairs of host
 // and guest (mover.cpp, mover.js), and all have to say the same as today's two do. A relay between them holds a
 // connection up or cuts it; raw requests and hosts that answer nonsense come at both.
-// node engine/test/files.js <program> [only this] [seed]
+// node engine/test/files.js <program> [only this; or waits, moves0, moves1, moves2: a part each] [seed]
 'use strict';
 
 const assert = require('assert');
@@ -82,7 +82,7 @@ class Peer {
   async ask(op, more = {}, word = op, ms) {
     const from = this.events.length;
     this.do(op, more);
-    return (await this.until((e) => e[0] === word, word, from, ms)).slice(1);
+    return (await this.until((e) => e[0] === word && (word !== 'accepted' || e[1] === more.id), word, from, ms)).slice(1);
   }
 
   async close() {
@@ -93,7 +93,8 @@ class Peer {
   }
 }
 
-// What goes through it can be held up or cut after so many bytes.
+// What goes through it can be held up or cut after so many bytes. (The system itself takes up to 10 MB of a connection
+// that's held up: what has to stop in the middle is 15 MB on each.)
 class Relay {
   constructor(port) {
     this.socks = new Set();
@@ -121,7 +122,7 @@ class Relay {
   close() { this.server.close(); this.drop(); }
 }
 
-const net1 = /socket hang up|ECONNRESET|EPIPE|the transfer stopped|aborted|write after end|^stalled$/;
+const net1 = /socket hang up|socket disconnected before secure|ECONNRESET|EPIPE|the transfer stopped|aborted|write after end|^stalled$/;
 const same = (m) => (typeof m === 'string' ? (net1.test(m) ? '<cut>' : m.replace(/'\/.*'/, '<path>').replace(/127\.0\.0\.1:\d+/, '<there>').replace(/^(getaddrinfo ENOTFOUND ble:x|EINVAL)$/, '<nowhere>')) : m);
 
 // ---- a host and a guest ----
@@ -291,15 +292,18 @@ const scenes = {
     for (const from of ['guest', 'host']) for (const by of [0, 1]) {
       const [a, b] = p.both(from), id = `${from}${by}`, at = [a.events.length, b.events.length];
       for (const r of [p.relay, p.relay2]) r.after(6 * MB);
-      await p.start(from, id, 24 * MB);
+      await p.start(from, id, 60 * MB);
       for (let k = 0; k < 2000 && !p.relay.held && !p.relay2.held; k++) await sleep(5);
       await sleep(100);
+      // Whoever stops it, the other hears of that and sees the connection go, in any order: only the sender's own
+      // word for its own cancel is certain.
       [a, b][by].do('cancel', { id });
-      [a, b][1 - by].do('message', { m: { t: 'file.cancel', id } });
-      await a.until((e) => e[0] === 'unsent' && e[1] === id, 'unsent', at[0]);
-      await [a, b][1 - by].until((e) => e[0] === 'deliver' && e[1].id === id, 'its cancel');
+      if (by) a.do('message', { m: { t: 'file.cancel', id } });
+      const e = await a.until((m) => m[0] === 'unsent' && m[1] === id, 'unsent', at[0]);
+      if (!by) { assert.strictEqual(e[2], 'Cancelled'); b.do('message', { m: { t: 'file.cancel', id } }); }
+      await [a, b][1 - by].until((m) => m[0] === 'deliver' && m[1].id === id, 'its cancel');
       for (const r of [p.relay, p.relay2]) r.free();
-      out.push(p.said(a, b, id, at));
+      out.push(p.said(a, b, id, at).map((l) => l.filter((m) => m[0] !== 'fail').map((m) => (m[0] === 'unsent' ? [m[0], m[1], m[3]] : m)).sort()));
       out.push(await p.send(from, `next${id}`, 9 * MB));
     }
     return out;
@@ -310,7 +314,7 @@ const scenes = {
     for (const from of ['guest', 'host']) for (const how of ['cut', 'reset']) {
       const [a, b] = p.both(from), id = `${from}${how}`, at = [a.events.length, b.events.length];
       for (const r of [p.relay, p.relay2]) r.after(6 * MB, how === 'cut');
-      await p.start(from, id, 24 * MB);
+      await p.start(from, id, 60 * MB);
       if (how === 'reset') {
         for (let k = 0; k < 2000 && !p.relay.held && !p.relay2.held; k++) await sleep(5);
         await sleep(100);
@@ -319,7 +323,7 @@ const scenes = {
       await a.until((e) => e[0] === 'unsent' && e[1] === id, 'unsent', at[0]);
       if (p.how.fx2 !== false) await b.until((e) => e[0] === 'fail' && e[1] === id, 'fail', at[1]);
       for (const r of [p.relay, p.relay2]) r.free();
-      out.push(p.said(a, b, id, at));
+      out.push(p.said(a, b, id, at).map((l) => l.map((m) => m.map((w) => (how === 'reset' && /disconnected$/.test(w) ? '<cut>' : w))))); // the one that's told second may see the line go first
       out.push(await p.send(from, `next${id}`, 9 * MB));
     }
     return out;
@@ -338,7 +342,7 @@ const scenes = {
   },
   // The part's log after a cut says no more than what's in it.
   async stopped(p) {
-    const out = [], size = 60 * MB, { seg } = plan(size), whole = fs.readFileSync(file(size));
+    const out = [], size = 100 * MB, { seg } = plan(size), whole = fs.readFileSync(file(size));
     for (const from of ['guest', 'host']) {
       const x = part(size, [], []), [a, b] = p.both(from), id = `s${from}`, at = [a.events.length, b.events.length];
       p.relay2.after(40 * MB, true);
@@ -349,7 +353,7 @@ const scenes = {
       out.push(p.said(a, b, id, at));
       await sleep(200);
       const now = fs.readFileSync(x.path), have = lines(x.log).filter((l) => /^\d/.test(l)).map((l) => Number(l.split(' ')[0])).sort((c, d) => c - d);
-      assert.ok(have.length > 0 && have.length < 15, `${have.length} segments`);
+      assert.ok(have.length > 0 && have.length < 25, `${have.length} segments`);
       for (const i of have) assert.ok(now.subarray(i * seg, (i + 1) * seg).equals(whole.subarray(i * seg, (i + 1) * seg)), `segment ${i}`);
       out.push(await p.send(from, `on${id}`, size, { accept: { path: x.path, rs: { seg, have: have.map((i) => [i, null]), log: x.log } }, rs: { key: 'k', have } }));
       for (const l of out[out.length - 1]) for (const e of l) if (e[0] === 'sent' || e[0] === 'adopt') e[2] = 0; // how much was left differs
@@ -362,7 +366,7 @@ const scenes = {
 async function stall(p, from) {
   const [a, b] = p.both(from);
   for (const r of [p.relay, p.relay2]) r.after(6 * MB);
-  await p.start(from, 'a', 40 * MB);
+  await p.start(from, 'a', 60 * MB);
   await a.until((e) => e[0] === 'unsent', 'unsent', 0, 45000);
   await sleep(1000);
   return p.said(a, b, 'a');
@@ -484,6 +488,8 @@ async function fakes(kind) {
 const KINDS = [['js', 'js'], ['js', 'cpp'], ['cpp', 'js'], ['cpp', 'cpp']];
 let bad = 0, good = 0;
 const strip = (x) => JSON.parse(JSON.stringify(x, (k, v) => (k === 'token' || k === 'detail' ? undefined : v)));
+const lane = /^moves(\d)$/.exec(only || '');
+const skip = (name) => only && only !== 'waits' && !lane && !name.includes(only);
 function compare(name, l, who) {
   const ref = strip(l[0]);
   for (let k = 1; k < l.length; k++) {
@@ -498,7 +504,7 @@ function compare(name, l, who) {
   }
 }
 async function scene(name, fn, how) {
-  if (only && !name.includes(only)) return;
+  if (skip(name)) return;
   const l = await Promise.all(KINDS.map(async (kinds) => {
     const p = new Pair(kinds, how);
     try {
@@ -523,7 +529,7 @@ async function storm(kinds, how) {
       await sleep(rnd(500));
       const from = rnd(2) ? 'host' : 'guest', id = `${round}.${k}`, size = [0, 1, 5000, 300000, 3 * MB, 12 * MB + 5][rnd(6)], [a, b] = p.both(from);
       l.push([a, b, id, size, await p.start(from, id, size, { late: !rnd(3), slow: rnd(3) ? 0 : 5 })]);
-      if (!rnd(4)) { await sleep(rnd(60)); const by = rnd(2); [a, b][by].do('cancel', { id }); if (rnd(2)) [a, b][1 - by].do('message', { m: { t: 'file.cancel', id } }); }
+      if (!rnd(4)) { await sleep(rnd(60)); const by = rnd(2); [a, b][by].do('cancel', { id }); await sleep(rnd(30)); [a, b][1 - by].do('message', { m: { t: 'file.cancel', id } }); }
       if (!rnd(6)) (rnd(2) ? p.relay : p.relay2).drop();
     }));
     if (round) { p.host.do('reset'); p.guest.do('reset'); }
@@ -545,18 +551,18 @@ async function storm(kinds, how) {
   await p.close();
 }
 async function storms(name, how) {
-  if (only && !name.includes(only)) return;
+  if (skip(name)) return;
   await Promise.all(KINDS.slice(1).map((kinds) => storm(kinds, how).then(() => good++, (e) => { bad++; console.log(`FAIL ${name} ${seed}, ${kinds}: ${e.stack}`); })));
 }
 async function twice(name, fn) {
-  if (only && !name.includes(only)) return;
+  if (skip(name)) return;
   compare(name, await Promise.all([fn('js'), fn('cpp')]), ['js', 'cpp']);
 }
 
 (async () => {
   const t0 = Date.now(), ways = { fx2: {}, fx: { fx2: false }, plain2: { plain: true }, plain: { plain: true, fx2: false } };
-  file(60 * MB); file(41 * MB + 11); file(40 * MB);
-  const late = Promise.all(['fx2', 'fx'].flatMap((w) => Object.entries(slow).map(([n, fn]) => scene(`${n} ${w}`, fn, { ...ways[w], relay: true }))));
+  file(60 * MB); file(100 * MB); file(41 * MB + 11);
+  const late = lane ? null : Promise.all(['fx2', 'fx'].flatMap((w) => Object.entries(slow).map(([n, fn]) => scene(`${n} ${w}`, fn, { ...ways[w], relay: true }))));
   const jobs = [];
   for (const [w, how] of Object.entries(ways)) for (const [n, fn] of Object.entries(scenes)) {
     if (['resume', 'stopped'].includes(n) && how.fx2 === false) continue;
@@ -566,7 +572,7 @@ async function twice(name, fn) {
   }
   jobs.push(() => twice('raw requests', rawAt), () => twice('fake hosts', fakes));
   jobs.push(() => storms('storm fx2', {}), () => storms('storm fx', { fx2: false }));
-  for (const j of jobs) await j();
+  if (only !== 'waits') for (const [k, j] of jobs.entries()) if (!lane || k % 3 === Number(lane[1])) await j();
   await late;
   console.log(`files: ${good} the same, ${bad} not (${Math.round((Date.now() - t0) / 1000)} s)`);
   process.exit(bad ? 1 : 0);

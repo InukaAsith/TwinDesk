@@ -20,6 +20,7 @@ const { Server } = require(path.join(home, 'server.js')), { Pairing } = require(
 const read = (f) => fs.readFileSync(path.join(dir, f), 'utf8');
 const tls = os === 'win' ? { pfx: fs.readFileSync(path.join(dir, 'id.pfx')), passphrase: 'x' } : { key: read('key.pem'), cert: read('cert.pem') };
 const server = new Server(tls);
+server.https.on('request', (q, r) => { r.writeHead(q.url === '/there' ? 200 : 404); r.end(); }); // as main.js does with the files
 server.fx2Port = () => 4242;
 server.fx2Wait = () => new Promise((ok) => setTimeout(ok, 60));
 const pairing = new Pairing(server, { id: 'HOST', name: 'Höst', fp: read('fp') });
