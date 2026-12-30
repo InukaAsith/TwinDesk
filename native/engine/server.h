@@ -56,6 +56,7 @@ public:
     std::function<Json(const SessionPtr &, const Json &)> offer;
     std::function<SockPtr(const SockPtr &, const SockPtr &, const Json &)> route; // mouse and keyboard over Bluetooth
     std::function<bool(const HttpServer::AskedPtr &)> request; // what isn't a WebSocket: files (files.h); false: 404
+    Net *net = nullptr; // … and the thread their connections go on
     std::function<std::string(int)> randomHex;
   };
 
