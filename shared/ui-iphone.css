@@ -12,7 +12,7 @@
 .im-page { display: flex; flex-direction: column; gap: 18px; }
 .im-choose[hidden], .im-page[hidden] { display: none; }
 .im-head { text-align: center; }
-.im-head > .btn { display: flex; width: fit-content; margin: 0 auto 0 0; }
+.im-head > .btn { display: flex; width: fit-content; margin-block: 0; margin-inline: 0 auto; }
 .im-head h2 { margin: 6px 0 6px; font-size: 21px; font-weight: 700; letter-spacing: -0.01em; }
 .im-head p { max-width: 460px; margin: 0 auto; font-size: 14px; line-height: 1.45; color: var(--muted); }
 .im-steps { display: grid; grid-template-columns: repeat(auto-fit, minmax(270px, 1fr)); gap: 14px; }
@@ -22,7 +22,7 @@
 .im-num { flex: none; display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: color-mix(in srgb, var(--text) 12%, transparent); font-size: 12.5px; font-weight: 700; }
 .im-step h3 { margin: 2px 0 4px; font-size: 14.5px; font-weight: 600; }
 .im-step p { margin: 0; font-size: 13px; line-height: 1.45; color: var(--muted); }
-.im-step-act { margin: 12px 0 0 36px; }
+.im-step-act { margin: 12px 0 0; margin-inline-start: 36px; }
 .im-btns { display: flex; justify-content: center; gap: 10px; }
 .btn.im-big.im-big { height: 44px; padding: 0 30px; border-radius: 999px; font-size: 15px; font-weight: 600; }
 .im-head > .btn.im-big { margin: 18px auto 0; align-items: center; }
@@ -34,7 +34,7 @@
 .card.hero > .im-slider { margin-top: 12px; text-align: center; }
 .card:not(.hero) > .im-slider { padding: 12px 16px; }
 .im-modes { display: inline-flex; gap: 2px; padding: 3px; border-radius: 999px; background: color-mix(in srgb, var(--text) 7%, transparent); }
-.im-mode { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 12px 0 10px; border: 0; border-radius: 999px; background: none; color: var(--muted); font: inherit; font-size: 13px; font-weight: 500; white-space: nowrap; cursor: pointer; transition: background 0.15s ease, color 0.15s ease; }
+.im-mode { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding-block: 0; padding-inline: 10px 12px; border: 0; border-radius: 999px; background: none; color: var(--muted); font: inherit; font-size: 13px; font-weight: 500; white-space: nowrap; cursor: pointer; transition: background 0.15s ease, color 0.15s ease; }
 .im-mode .line-ic { width: 16px; height: 16px; }
 .im-mode:hover { color: var(--text); }
 .im-mode.on { background: color-mix(in srgb, var(--text) 16%, transparent); color: var(--text); }
