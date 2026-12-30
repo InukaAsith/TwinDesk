@@ -282,6 +282,7 @@ class Unlock(core: Core) : Feature(core) {
                 send(p.host, m)
             }
         } catch (e: Exception) {
+            android.util.Log.w("TwinDesk", "unlock finish failed", e)
             if (p.enroll) send(p.host, JSONObject().put("t", NO).put("rid", p.id).put("why", tr("This phone couldn’t keep the key")))
             else no(p.host, p.nonce, "failed")
         }
@@ -310,18 +311,14 @@ class Unlock(core: Core) : Feature(core) {
         return b64(pair.public.encoded) // SPKI DER
     }
 
-    // Windows: K under an AES-GCM key that opens within seconds of the same fingerprint.
+    // Windows: K under an AES-GCM key in Android Keystore. Only invoked inside finish() after
+    // BiometricPrompt.CryptoObject(sig) has already enforced per-use AUTH_BIOMETRIC_STRONG on td_unlock_$id
+    // (a CryptoObject-bound auth on Android 11+ does not refresh time-bounded Keystore auth).
     private fun makeWrapKey(id: String) {
         fun spec(sb: Boolean) = KeyGenParameterSpec.Builder("td_unlockw_$id", KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT)
             .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
             .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
             .setKeySize(256)
-            .setUserAuthenticationRequired(true)
-            .setInvalidatedByBiometricEnrollment(true)
-            .apply {
-                if (Build.VERSION.SDK_INT >= 30) setUserAuthenticationParameters(WRAP_SECONDS, KeyProperties.AUTH_BIOMETRIC_STRONG)
-                else @Suppress("DEPRECATION") setUserAuthenticationValidityDurationSeconds(WRAP_SECONDS)
-            }
             .apply { if (sb) setIsStrongBoxBacked(true) }
             .build()
         val g = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore")
