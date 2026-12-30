@@ -16,22 +16,17 @@
 #include <unordered_map>
 #include <type_traits>
 #include <vector>
-#if defined(__APPLE__) || defined(TD_C_NUMBERS) // C++'s own numbers from text need macOS 26, and to text 13.3
-#define TD_OLD_NUMBERS
-#include <locale.h>
+
+// Before macOS 13.3 (to_chars) and 26 (from_chars) a Mac's C++ library has neither for doubles.
 #ifdef __APPLE__
+#define TD_NO_CHARCONV
 #include <xlocale.h>
 #endif
+#ifdef TD_NO_CHARCONV
+#include <clocale>
 #endif
 
 namespace td {
-
-#ifdef TD_OLD_NUMBERS
-struct CNumbers { // C's, with a point and no comma wherever people write one
-  locale_t was = uselocale([] { static const locale_t c = newlocale(LC_ALL_MASK, "C", locale_t(0)); return c; }());
-  ~CNumbers() { uselocale(was); }
-};
-#endif
 
 class Json {
 public:
@@ -93,20 +88,7 @@ public:
     if (!std::isfinite(d)) return std::isnan(d) ? "NaN" : d > 0 ? "Infinity" : "-Infinity";
     if (d == 0) return "0";
     char b[40]; // d.ddde±xx: the fewest digits that say it
-#ifdef TD_OLD_NUMBERS
-    const CNumbers c;
-    const auto same = [&] { return strtod(b, nullptr) == std::fabs(d); };
-    for (int n = 0; n < 17; n++) {
-      if (snprintf(b, sizeof b, "%.*e", n, std::fabs(d)), same()) break;
-      // A power of two has more room above it: the next number up may still be it, and is shorter.
-      char *p = strchr(b, 'e');
-      while (--p >= b && (*p == '9' || *p == '.')) if (*p == '9') *p = '0';
-      if (p >= b && (++*p, same())) break;
-    }
-    const std::string_view x(b);
-#else
-    const std::string_view x(b, size_t(std::to_chars(b, b + sizeof b, std::fabs(d), std::chars_format::scientific).ptr - b));
-#endif
+    const std::string_view x(b, shortest(b, sizeof b, std::fabs(d)));
     const size_t e = x.find('e');
     const int ten = atoi(std::string(x.substr(e + 1)).c_str());
     std::string s(1, x[0]);
@@ -144,6 +126,28 @@ private:
       return x >= 0 && (y < 0 || x < y);
     });
   }
+#ifdef TD_NO_CHARCONV
+  static locale_t plain() { // 1.5 whatever the computer's language is
+    static const locale_t l = newlocale(LC_ALL_MASK, "C", nullptr);
+    return l;
+  }
+  static size_t shortest(char *b, size_t n, double d) {
+    const locale_t was = uselocale(plain());
+    int k = 0;
+    for (int digits = 0; digits < 17; digits++) {
+      k = snprintf(b, n, "%.*e", digits, d);
+      if (strtod_l(b, nullptr, plain()) == d) break;
+      // A power of two has more room above it: the next number up may still be it, and is shorter.
+      char *p = strchr(b, 'e');
+      while (--p >= b && (*p == '9' || *p == '.')) if (*p == '9') *p = '0';
+      if (p >= b && (++*p, strtod_l(b, nullptr, plain()) == d)) break;
+    }
+    uselocale(was);
+    return size_t(k);
+  }
+#else
+  static size_t shortest(char *b, size_t n, double d) { return size_t(std::to_chars(b, b + n, d, std::chars_format::scientific).ptr - b); }
+#endif
   static const Json &none() {
     static const Json n;
     return n;
@@ -275,11 +279,10 @@ private:
         if (is("+-")) e++;
         if (!digits()) return false;
       }
-#ifdef TD_OLD_NUMBERS
-      const CNumbers c;
-      const double d = strtod(std::string(s.substr(at, e - at)).c_str(), nullptr);
-#else
       double d = 0;
+#ifdef TD_NO_CHARCONV
+      d = strtod_l(std::string(s.substr(at, e - at)).c_str(), nullptr, plain());
+#else
       const auto r = std::from_chars(s.data() + at, s.data() + e, d); // not strtod: that reads 1,5 where people write it so
       if (r.ec == std::errc::result_out_of_range) d = strtod(std::string(s.substr(at, e - at)).c_str(), nullptr);
 #endif
