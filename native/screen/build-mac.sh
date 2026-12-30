@@ -13,3 +13,9 @@ for main in "mac/loop.mm -o out/tdloop" "mac/program.mm tdscreen.cpp $rtc -o out
     -framework Cocoa -framework Metal -framework QuartzCore -framework CoreMedia -framework CoreVideo \
     -framework VideoToolbox -framework ScreenCaptureKit -framework Security
 done
+# The sound's program (test/soundreal.cpp tries its Mac part).
+u=$(brew --prefix opus)
+for main in "tdsound.cpp soundouts.cpp ${rtc#rtc.cpp } -o out/tdsound" "test/soundreal.cpp -o out/soundreal"; do
+  clang++ -std=c++17 -fobjc-arc -O2 -Wall -Wextra -Wno-unused-parameter -Wno-missing-field-initializers -I$o/include -I$u/include -I$u/include/opus \
+    mac/sound.mm sound.cpp $main $u/lib/libopus.a -framework Cocoa -framework CoreAudio -framework AudioToolbox -framework CoreMedia -framework ScreenCaptureKit
+done

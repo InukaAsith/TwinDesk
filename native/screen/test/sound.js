@@ -90,9 +90,11 @@ async function run() {
     const own = kind === 'today';
     const p = own ? start('xvfb-run', ['-a', electron, '--no-sandbox', __filename], { ...c.env, AUDIO: JSON.stringify(audio), ELECTRON_DISABLE_SECURITY_WARNINGS: '1' }) : start(tdsound, [], c.env, ['pipe', 'pipe', 'inherit']);
     const s = { state: {}, tell: (m) => p.stdin.write(`${JSON.stringify(m)}\n`), stop: () => p.stdin.end(), gone: new Promise((ok) => p.on('exit', ok)) };
+    if (!own) { const tell = s.tell; s.tell = (m) => tell({ ...m, id: 'x' }); s.tell({ t: 'open' }); }
     require('readline').createInterface({ input: p.stdout }).on('line', (l) => {
       if (own && !l.startsWith('@')) return;
       const m = JSON.parse(own ? l.slice(1) : l);
+      delete m.id;
       if (m.ready) { s.tell({ t: 'route', outs: audio.route || null, sync: 0, volume: 1, buffer: 0 }); if (audio.send) s.tell({ t: 'start-send', session: 1, label: 'TwinDesk-Sound' }); else hear({ t: 'audio.policy', accept: true }); }
       else if (m.view || m.info) s.state = m.view || m;
       else hear(m);

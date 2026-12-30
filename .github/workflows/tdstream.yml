@@ -212,7 +212,9 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
-      - run: brew install --quiet openssl@3 || true; native/screen/build-mac.sh
+      - run: brew install --quiet openssl@3 opus || true; native/screen/build-mac.sh
+      - name: This Mac's speakers and its sound
+        run: perl -e 'alarm 40; exec @ARGV' native/screen/out/soundreal
       - name: This Mac's screen through TdStream
         run: |
           sysctl -n machdep.cpu.brand_string; sw_vers -productVersion
@@ -298,6 +300,9 @@ jobs:
         run: |
           for /f "usebackq delims=" %%i in (`"%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe" -latest -property installationPath`) do call "%%i\VC\Auxiliary\Build\vcvarsall.bat" x64
           native\screen\build-windows.cmd
+      - name: This computer's speakers and its sound
+        shell: bash
+        run: timeout 40 native/screen/out/soundreal.exe
       - name: This computer's screen through TdStream
         shell: bash
         run: |
