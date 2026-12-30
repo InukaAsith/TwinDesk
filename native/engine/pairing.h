@@ -21,6 +21,7 @@ struct Client {
   std::function<bool()> canRevokeReturn;
   bool fxWanted = false, fx2Wanted = false, fxPlainWanted = false;
   Json ilWanted;
+  bool mesh = false; // it speaks the mesh (docs/mesh.md): it gets the roster
   bool tds = false; // it has TdStream (screens.h)
 };
 using Ctx = std::shared_ptr<Client>;
