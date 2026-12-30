@@ -28,7 +28,8 @@ Module._load = function (name, ...a) {
   };
 };
 os.homedir = () => '/home';
-cp.execFile = (file, args, o, fn) => fn(null, /selection/.test(args[1]) ? w.state.selected.map((p) => `${p}/\n`).join('') : `${w.state.front.folder}\n`); // Finder
+const { execFile } = cp;
+cp.execFile = (file, args, o, fn) => (!w || !/osascript$/.test(file) ? execFile(file, args, o, fn) : fn(null, /selection/.test(args[1]) ? w.state.selected.map((p) => `${p}/\n`).join('') : `${w.state.front.folder}\n`)); // Finder
 const received = require(path.join(ROOT, 'shared/received.js'));
 received.receivedDir = () => '/home/Received';
 require(path.join(ROOT, 'shared/web/webhub.js'));
