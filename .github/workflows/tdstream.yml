@@ -93,7 +93,7 @@ jobs:
       - name: Shared start to finish between two engines
         run: |
           o=$(brew --prefix openssl@3)
-          CXX="clang++ -I$o/include -L$o/lib -Wno-unused-command-line-argument" native/screen/test/run.sh
+          CXX="clang++ -I$o/include -L$o/lib -Wno-unused-command-line-argument" KILLS=40 native/screen/test/run.sh
   linux:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
