@@ -38,6 +38,7 @@ function render(locale) {
     themeRow: () => Object.assign(el('row'), { render() {} }),
     accentRow: () => Object.assign(el('row'), { render() {} }),
     logoRow: () => Object.assign(el('row'), { render() {} }),
+    brandRow: () => Object.assign(el('row'), { render() {} }),
     sections: (cards) => {
       assert.ok(cards.every(Boolean), 'section navigation needs a card for every entry');
       return Object.assign(el('sections', {}, cards), { spy() {} });

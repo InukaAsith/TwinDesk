@@ -52,6 +52,7 @@ try {
   const s = q.get('look');
   const skin = JSON.parse(q.get('skins') || '[]').find((x) => x.id === s);
   document.documentElement.classList.toggle('glass', !skin && s !== 'simple');
+  document.documentElement.dataset.brand = q.get('brand') || '';
   document.documentElement.classList.toggle('solid', !skin && s !== 'simple' && q.get('backdrop') === 'solid');
   if (skin) SkinLook.set(skin, q.get('themeAccent'));
   if ((!skin || skin.base) && /^#[0-9a-f]{6}$/i.test(q.get('accent') || '')) document.documentElement.style.setProperty('--accent', q.get('accent')); // the accent from the first frame too, not once the state is here
