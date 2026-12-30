@@ -13,7 +13,7 @@
   let pill = null;
   UI.portablePill = (s) => {
     const p = s && s.portable;
-    const name = document.querySelector('.app-name');
+    const name = document.querySelector('.app-name .app-pills');
     if (!name) return;
     if (!p) { if (pill) pill.hidden = true; return; }
     if (!pill) {
