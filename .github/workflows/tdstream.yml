@@ -1,0 +1,37 @@
+name: TdStream
+# native/tdstream and native/screen: the protocol's tests, C++ over real sockets, and on a Mac the screen
+# captured, encoded, sent and decoded again.
+on:
+  workflow_dispatch:
+  push:
+    paths: ['native/tdstream/**', 'native/screen/**', '.github/workflows/tdstream.yml']
+permissions:
+  contents: read
+jobs:
+  protocol:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - run: cargo test --release --manifest-path native/tdstream/Cargo.toml
+      - if: runner.os != 'Windows'
+        run: |
+          c++ -std=c++17 -Wall -Wextra native/screen/test/picture.cpp -o /tmp/picture && /tmp/picture
+          native/tdstream/tests/real.sh
+  mac:
+    runs-on: macos-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - run: native/screen/build-mac.sh
+      - name: This Mac's screen through TdStream
+        run: |
+          sysctl -n machdep.cpu.brand_string; sw_vers -productVersion
+          for how in "8 60 h265" "8 60 h264" "8 60 h265 window"; do
+            echo "== $how"; perl -e 'alarm 40; exec @ARGV' native/screen/out/tdloop $how || bad=1
+          done
+          exit ${bad:-0}

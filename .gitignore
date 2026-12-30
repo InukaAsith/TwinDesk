@@ -44,3 +44,4 @@ shared/icon/first/
 shared/icon/classic/
 __pycache__/
 native/tdstream/target/
+native/screen/out/
