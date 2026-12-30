@@ -33,6 +33,8 @@ pub struct Stats {
     rtt_ms: f64,
     loss: f64,
     heard_ms: u64,
+    restarts: u64,
+    paused_ms: u64,
 }
 
 enum Side {
@@ -344,8 +346,8 @@ pub unsafe extern "C" fn tds_get_stats(s: *const Tds) -> Stats {
     let e = s.lock();
     let heard_ms = e.heard.map_or(u64::MAX, |h| s.now().saturating_sub(h) / 1000);
     match &e.side {
-        Side::Sharer(x, _) => Stats { rate: x.rate, rtt_ms: x.rtt as f64 / 1000.0, loss: x.loss, heard_ms },
-        _ => Stats { rate: 0.0, rtt_ms: 0.0, loss: 0.0, heard_ms },
+        Side::Sharer(x, _) => Stats { rate: x.rate, rtt_ms: x.rtt as f64 / 1000.0, loss: x.loss, heard_ms, restarts: x.restarts, paused_ms: x.paused / 1000 },
+        _ => Stats { rate: 0.0, rtt_ms: 0.0, loss: 0.0, heard_ms, restarts: 0, paused_ms: 0 },
     }
 }
 

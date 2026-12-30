@@ -34,7 +34,7 @@ They have one PC, with Windows (preferred) and Linux on it, and an Android table
 ## Where main stands
 
 **The newest preview**, commit `77d20e0c`: [Windows](https://github.com/InukaAsith/TwinDesk/actions/runs/52767427927/artifacts/18247558576).
-Android's didn't change: the owner has it (build 52761566518). GitHub keeps builds for a limited time and wants a login; any push that touches
+Older than the mending below; so is the owner's Android app (build 52761566518). GitHub keeps builds for a limited time and wants a login; any push that touches
 `native/` makes new ones. Android's is an app of its own, `com.twindesk.android.preview`.
 
 **Which way the picture goes:** Share screen, Statistics, *Encoder*: `TdStream`, `tdRTC` (our WebRTC), or another name: the web view's. A build
@@ -45,7 +45,15 @@ before `77d20e0c` leaves it empty for tdRTC. In the log: `[tdstream] session N: 
 has it. Mended in `77d20e0c`, with `native/shell/test/preview-share.js` on GitHub's Windows for both modes. *Frames dropped* counted each try, not each
 picture: mended too.
 
-**Waiting for the owner:** TdStream on the PC and tablet with that preview, against tdRTC's numbers above.
+**TdStream there, with that preview:** it's used (`Hardware (TdStream)`, 39 pictures a second, 20.5 Mb/s, round trip 13 ms), but "we go
+smooth for a while then a sudden freeze then blur back to speed". Their log says nothing about the moment, so the cause there isn't
+proven. In the simulator a Wi-Fi that pauses for a moment does it: the viewer took packets that were only late for lost and had the
+sharer start over, with a key frame as small as any other picture, while pictures piled up in the line. Now the viewer knows a silence
+from a loss and asks up to three times when near, the sharer waits a pause out, a key frame gets twice the room, and a viewer that
+could wait forever for a picture no longer does (`a_pause_is_only_a_pause` in `native/tdstream/tests/lines.rs`). The log now says
+`the network paused for … ms, … new starts`. Half of it is the viewer's: **Android's app has to be replaced too.**
+
+**Waiting for the owner:** whether the freeze is gone with both new builds; if not, those log lines.
 
 **Next, in this order**
 1. Their results. When the screen fails: the log's `[tdstream]` lines say which way it took and why it ended.
