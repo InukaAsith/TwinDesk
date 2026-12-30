@@ -1,0 +1,61 @@
+// TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
+// This computer's screen (Xvfb, in four colours) shared by the C++ engine with the Android app on an emulator:
+// TdPictureTest.kt pairs, looks and taps, this reads what the engine did. After run.sh both, and with both APKs installed.
+// node native/screen/test/android.js       what the tablet showed goes into seen/
+'use strict';
+const assert = require('assert');
+const cp = require('child_process');
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const out = path.join(__dirname, '../out');
+const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'tdandroid-'));
+const started = [];
+const run = (cmd, args, o) => { const p = cp.spawn(cmd, args, o); started.push(p); return p; };
+process.on('exit', () => { for (const p of started) p.kill('SIGKILL'); fs.rmSync(dir, { recursive: true, force: true }); });
+const adb = (...a) => cp.spawnSync('adb', a, { encoding: 'utf8', maxBuffer: 1 << 28 }).stdout;
+
+(async () => {
+  const x = run('Xvfb', ['-displayfd', '3', '-screen', '0', '1920x1080x24', '-nolisten', 'tcp'], { stdio: ['ignore', 'ignore', 'ignore', 'pipe'] });
+  const env = { ...process.env, DISPLAY: ':' + await new Promise((ok) => x.stdio[3].once('data', (d) => ok(String(d).trim()))) };
+  run(path.join(out, 'pixels'), ['paint', '900'], { env, stdio: 'ignore' });
+  cp.execFileSync('openssl', ['req', '-x509', '-newkey', 'ec', '-pkeyopt', 'ec_paramgen_curve:prime256v1', '-nodes', '-keyout', `${dir}/key.pem`, '-out', `${dir}/cert.pem`, '-days', '3', '-subj', '/CN=t'], { stdio: 'ignore' });
+  fs.writeFileSync(`${dir}/fp`, new (require('crypto').X509Certificate)(fs.readFileSync(`${dir}/cert.pem`)).fingerprint256.replace(/:/g, '').toLowerCase());
+
+  const host = run(path.join(out, 'both-test'), ['host', dir, path.join(out, 'tdscreen')], { env });
+  const said = [];
+  let err = '', port;
+  host.stderr.on('data', (d) => { err += d; });
+  const listening = new Promise((ok) => require('readline').createInterface({ input: host.stdout }).on('line', (l) => {
+    const m = JSON.parse(l);
+    said.push(m);
+    if (m[0] === 'listening') ok(m[1]);
+    if (m[0] === 'request' && m[1]) host.stdin.write('{"op":"respond"}\n');
+  }));
+  port = await listening;
+
+  adb('logcat', '-c');
+  const t = run('adb', ['shell', 'am', 'instrument', '-w', '-e', 'port', String(port), 'com.twindesk.android.test/androidx.test.runner.AndroidJUnitRunner']);
+  let test = '';
+  t.stdout.on('data', (d) => { test += d; });
+  await Promise.race([new Promise((ok) => t.on('close', ok)), new Promise((ok) => setTimeout(ok, 240000))]);
+  fs.mkdirSync('seen', { recursive: true });
+  adb('pull', '/sdcard/Android/data/com.twindesk.android/files/.', 'seen');
+  fs.writeFileSync('seen/logcat.txt', adb('logcat', '-d'));
+  fs.writeFileSync('seen/engine.txt', said.map((m) => JSON.stringify(m)).join('\n') + '\n' + err);
+  console.log(test.trim());
+  console.log(adb('logcat', '-d', '-s', 'TdTest').trim());
+
+  const sent = (type) => said.filter((m) => m[0] === 'sent' && m[1].t === type).length;
+  const views = said.filter((m) => m[0] === 'view' && m[1].out && m[1].out.encoded).map((m) => m[1].out);
+  if (views.length) { const v = views[views.length - 1]; console.log(`the engine: ${v.codec}, encoded in ${Number(v.encodeMs).toFixed(1)} ms, round trip ${Number(v.rtt).toFixed(1)} ms, ${v.encoded} pictures, ${said.filter((m) => m[0] === 'log').map((m) => m[1]).join(' | ')}`); }
+  try {
+    assert.match(test, /OK \(1 test\)/);
+    assert.ok(sent('tds.offer') >= 1, 'TdStream was never offered');
+    assert.strictEqual(sent('rtc2.offer'), 0, 'it went through WebRTC');
+    const taps = said.filter((m) => m[0] === 'input' && m[1].t === 'in.md').map((m) => m[1]);
+    assert.ok(taps.some((m) => Math.abs(m.x - 0.25) < 0.01 && Math.abs(m.y - 0.75) < 0.01), `the tap: ${JSON.stringify(said.filter((m) => m[0] === 'input').slice(-5))}`);
+    console.log('ok   the tablet shows the computer’s screen through TdStream, and its tap lands');
+  } catch (e) { console.error('FAIL', e.message); console.error(said.slice(-25).map((m) => JSON.stringify(m)).join('\n')); console.error(err.slice(-3000)); process.exit(1); }
+  process.exit(0);
+})().catch((e) => { console.error(e); process.exit(1); });
