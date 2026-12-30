@@ -1,6 +1,6 @@
 #!/bin/sh
-# The engine's C++ pieces against the JavaScript they're rewrites of, with the memory checkers. Takes half a minute.
-# A seed as the argument repeats those pairing conversations.
+# The engine's C++ pieces against the JavaScript they're rewrites of, with the memory checkers. Takes three minutes.
+# A seed as the argument repeats those conversations.
 set -e
 cd "$(dirname "$0")/.."
 mkdir -p out
@@ -19,19 +19,16 @@ $cc out/loop.o out/discovery.o out/test-finder.o -o out/finder-test
 $cc out/loop.o out/web.o out/quiet.o out/link.o out/test-guest.o -o out/guest-test -lssl -lcrypto
 [ -n "$WS_MODULE" ] || [ -d out/node_modules/ws ] || npm install --silent --no-save --prefix out ws@8 >/dev/null
 
-seed=${1:-$(date +%s)}; ids= bad=
-sh test/lane.sh "$seed" & ids="$ids $!"
-node test/json.js out/json-test & ids="$ids $!"
-node test/server.js out/host-test & ids="$ids $!"
-node test/link.js out/guest-test $((seed % 1000000)) & ids="$ids $!"
-node test/links.js out/keeper-test $((seed % 1000000)) & ids="$ids $!"
-node test/discovery.js out/finder-test $((seed % 1000000)) & ids="$ids $!"
-for k in 0 1; do node test/clip.js out/clip-test 200 $((seed % 1000000 + k * 200)) & ids="$ids $!"; done
-for k in 0 1 2; do node test/pairing.js out/pairing-test 300 $((seed + k * 300)) & ids="$ids $!"; done
-for id in $ids; do wait "$id" || bad=1; done
-# The ones with several devices after those: both look at how long things take.
-ids=
-node test/meshserver.js out/meshhost-test "" $((seed % 1000000)) & ids="$ids $!"
-for k in 0 1; do node test/pairing.js out/meshpair-test 300 $((seed + k * 300)) mesh & ids="$ids $!"; done
-for id in $ids; do wait "$id" || bad=1; done
+seed=${1:-$(date +%s)}; n=$((seed % 1000000)); bad=
+part() { # runs what it's given at once, waits for all
+  ids=
+  for c in "$@"; do sh -c "$c" & ids="$ids $!"; done
+  for id in $ids; do wait "$id" || bad=1; done
+}
+# First what only thinks; then, not beside it, what looks at how long things take. A second argument runs one of the three.
+case "${2:-1}" in 1) part "node test/json.js out/json-test" "node test/clip.js out/clip-test 200 $n" "node test/clip.js out/clip-test 200 $((n + 200))" \
+  "node test/pairing.js out/pairing-test 450 $seed" "node test/pairing.js out/pairing-test 450 $((seed + 450))" \
+  "node test/pairing.js out/meshpair-test 300 $seed mesh" "node test/pairing.js out/meshpair-test 300 $((seed + 300)) mesh";; esac
+case "${2:-2}" in 2) part "sh test/lane.sh $seed" "node test/link.js out/guest-test $n" "node test/links.js out/keeper-test $n" "node test/discovery.js out/finder-test $n";; esac
+case "${2:-3}" in 3) part "node test/server.js out/host-test" "node test/meshserver.js out/meshhost-test '' $n";; esac
 exit ${bad:-0}
