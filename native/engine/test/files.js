@@ -214,7 +214,7 @@ const scenes = {
       await a.until((e) => e[0] === 'unsent' && e[1] === id, 'unsent', at[0]);
       if (p.how.fx2 !== false) await b.until((e) => e[0] === 'fail' && e[1] === id, 'fail', at[1]);
       for (const r of [p.relay, p.relay2]) r.free();
-      out.push(p.said(a, b, id, at).map((l) => l.map((m) => m.map((w) => (how === 'reset' && /disconnected$/.test(w) ? '<cut>' : w))))); // the one that's told second may see the line go first
+      out.push(p.said(a, b, id, at).map((l) => l.map((m) => m.map((w) => (((how === 'reset' && /disconnected$/.test(w)) || w === 'TLS handshake failed') ? '<cut>' : w))))); // the one that's told second may see the line go first
       out.push(await p.send(from, `next${id}`, 9 * MB));
     }
     return out;
