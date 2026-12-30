@@ -13,6 +13,10 @@ for id in $ids; do wait "$id"; done
 $cc $o -o out/mover-test -lssl -lcrypto -lpthread
 
 seed=${1:-$(date +%s)}; ids= bad=
-for part in waits moves0 moves1 moves2; do node test/files.js out/mover-test $part $((seed % 1000000)) & ids="$ids $!"; done
+cpus=$(getconf _NPROCESSORS_ONLN)
+for part in waits moves0 moves1 moves2; do
+  node test/files.js out/mover-test $part $((seed % 1000000)) & ids="$ids $!"
+  [ "$cpus" -ge 4 ] || [ $part = waits ] || { for id in $ids; do wait "$id" || bad=1; done; ids=; } # a small one: one after the other
+done
 for id in $ids; do wait "$id" || bad=1; done
 exit ${bad:-0}

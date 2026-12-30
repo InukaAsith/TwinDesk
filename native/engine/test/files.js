@@ -65,7 +65,7 @@ class Peer {
   do(op, more = {}) { this.p.stdin.write(`${JSON.stringify({ op, ...more })}\n`); }
 
   // The first thing said from `from` on that fits.
-  until(fits, what, from = 0, ms = 20000) {
+  until(fits, what, from = 0, ms = 90000) {
     return new Promise((ok, no) => {
       const over = (fn, v) => { clearTimeout(t); this.waits.splice(this.waits.indexOf(look), 1); fn(v); };
       const look = () => {
@@ -385,7 +385,7 @@ const slow = {
 
 // ---- raw requests at a host ----
 
-function raw(port, plain, text, ms = 400) {
+function raw(port, plain, text, ms = 800) {
   return new Promise((ok) => {
     let b = Buffer.alloc(0), done = false;
     const s = plain ? net.connect(port, '127.0.0.1') : tls.connect({ port, host: '127.0.0.1', rejectUnauthorized: false });
@@ -452,6 +452,9 @@ async function rawAt(kind) {
 // ---- hosts that answer nonsense ----
 
 async function fakes(kind) {
+  return (await Promise.all([0, 1, 2].map((k) => fake(kind, k)))).flat();
+}
+async function fake(kind, part) {
   const out = [];
   const answers = {
     good: 'HTTP/1.1 200 OK\r\nContent-Length: 5\r\n\r\nhello', chunked: 'HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n5\r\nhello\r\n0\r\n\r\n', rest: 'HTTP/1.1 200 OK\r\n\r\nhello|end',
@@ -467,15 +470,16 @@ async function fakes(kind) {
   const { port } = server.address();
   const g = new Peer(kind, []);
   await g.until((e) => e[0] === 'port', 'port');
-  for (const [name, t] of Object.entries(answers)) for (const fx2 of [false, true]) {
+  for (const [name, t] of Object.entries(answers).filter((_, k) => k % 3 === part)) for (const fx2 of [false, true]) {
     text = t;
     await g.ask('session', { s: { host: false, token: TOKEN, transport: 'ip', address: '127.0.0.1', port, fp: FP, fx2: true, fx2Port: port } });
     const id = `${name}${fx2 ? 2 : ''}`, at = g.events.length + 1;
-    await g.ask('accept', { id, path: `${base}/${kind}-f`, size: 5 }, 'accepted');
+    await g.ask('accept', { id, path: `${base}/${kind}-f${part}`, size: 5 }, 'accepted');
     g.do('message', { m: { t: 'file.pull', id, ...(fx2 ? { fx2: 1, size: 5 } : {}) } });
-    await sleep(fx2 && name === 'good' ? 300 : 120);
+    await sleep(700); // what comes has come: nothing says so
     g.do('message', { m: { t: 'file.end', id, sha256: sha('hello'), fx2: [sha('hello')] } });
-    await sleep(80);
+    await g.until((e) => ['adopt', 'fail', 'end', 'untarget', 'deliver', 'send'].includes(e[0]), 'its end', at);
+    await sleep(150);
     out.push([id, g.events.slice(at).map((e) => e.map(same))]);
   }
   server.close();
