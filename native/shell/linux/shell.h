@@ -4,6 +4,7 @@
 #pragma once
 #include "../engine.h"
 #include <gtk/gtk.h>
+#include <map>
 #include <memory>
 #include <webkit2/webkit2.h>
 

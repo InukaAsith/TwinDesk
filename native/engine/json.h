@@ -1,14 +1,14 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
-// JSON, as the shell and the engine (node/wire.js) say things to each other. A value owns what's in it.
+// JSON as JavaScript has it: an object keeps the order its keys came in, numbers print the same. A value owns what's in it.
 #pragma once
 #include <algorithm>
 #include <cctype>
+#include <charconv>
 #include <cmath>
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
 #include <initializer_list>
-#include <map>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -20,7 +20,7 @@ class Json {
 public:
   enum Kind { Null, Bool, Number, String, Array, Object };
   using List = std::vector<Json>;
-  using Map = std::map<std::string, Json, std::less<>>;
+  using Map = std::vector<std::pair<std::string, Json>>;
 
   Json() = default;
   Json(bool b) : kind_(Bool), num_(b) {}
@@ -31,7 +31,7 @@ public:
   Json(const char *s) : kind_(String), str_(s) {}
   Json(std::string s) : kind_(String), str_(std::move(s)) {}
   Json(List l) : kind_(Array), list_(std::move(l)) {}
-  Json(std::initializer_list<std::pair<const std::string, Json>> m) : kind_(Object), map_(m.begin(), m.end()) {}
+  Json(std::initializer_list<std::pair<std::string, Json>> m) : kind_(Object), map_(m.begin(), m.end()) {}
 
   Kind kind() const { return kind_; }
   explicit operator bool() const { return kind_ == String ? !str_.empty() : kind_ == Bool || kind_ == Number ? num_ != 0 : kind_ != Null; }
@@ -45,17 +45,38 @@ public:
   const List &list() const { return list_; }
   const Map &map() const { return map_; }
   const Json &operator[](std::string_view k) const {
-    const auto x = map_.find(k);
-    return x == map_.end() ? none() : x->second;
+    for (const auto &x : map_) if (x.first == k) return x.second;
+    return none();
   }
   const Json &at(size_t n) const { return n < list_.size() ? list_[n] : none(); }
-  void set(const std::string &k, Json v) { kind_ = Object, map_[k] = std::move(v); }
+  bool has(std::string_view k) const { return std::any_of(map_.begin(), map_.end(), [&](const auto &x) { return x.first == k; }); }
+  void set(std::string k, Json v) {
+    kind_ = Object;
+    for (auto &x : map_) if (x.first == k) return void(x.second = std::move(v));
+    map_.emplace_back(std::move(k), std::move(v));
+  }
+  List &items() { return list_; }
+  bool is(std::string_view s) const { return kind_ == String && str_ == s; }
+  bool is(int n) const { return kind_ == Number && num_ == n; }
+  bool yes() const { return kind_ == Bool && num_ != 0; } // === true
   void push(Json v) { kind_ = Array, list_.push_back(std::move(v)); }
 
-  std::string text() const {
+  // indent: as JSON.stringify(v, null, indent)
+  std::string text(int indent = 0) const {
     std::string o;
-    write(o);
+    write(o, indent, 1);
     return o;
+  }
+
+  static std::string number(double d) { // String(d)
+    if (!std::isfinite(d)) return std::isnan(d) ? "NaN" : d > 0 ? "Infinity" : "-Infinity";
+    if (d == 0) return "0";
+    const double a = std::fabs(d);
+    char b[400];
+    std::string s(b, size_t(std::to_chars(b, b + sizeof b, d, a >= 1e21 || a < 1e-6 ? std::chars_format::scientific : std::chars_format::fixed).ptr - b));
+    const size_t e = s.find('e');
+    if (e != std::string::npos && s[e + 2] == '0') s.erase(e + 2, 1); // e+05: one digit is enough
+    return s;
   }
 
   static bool parse(std::string_view s, Json &out) {
@@ -75,6 +96,7 @@ private:
     o += '"';
     for (const char c : s) {
       if (c == '"' || c == '\\') o += '\\', o += c;
+      else if (const char *e = c == '\n' ? "\\n" : c == '\r' ? "\\r" : c == '\t' ? "\\t" : c == '\b' ? "\\b" : c == '\f' ? "\\f" : nullptr) o += e;
       else if (uint8_t(c) < 32) {
         char b[8];
         snprintf(b, sizeof b, "\\u%04x", c);
@@ -83,27 +105,26 @@ private:
     }
     o += '"';
   }
-  void write(std::string &o) const {
+  void write(std::string &o, int indent, int depth) const {
+    const auto line = [&](int d) {
+      if (indent) o += '\n', o.append(size_t(indent * d), ' ');
+    };
     switch (kind_) {
     case Null: o += "null"; break;
     case Bool: o += num_ != 0 ? "true" : "false"; break;
-    case Number: {
-      char b[32];
-      if (!std::isfinite(num_)) o += "null";
-      else snprintf(b, sizeof b, num_ == std::floor(num_) && std::fabs(num_) < 1e15 ? "%.0f" : "%.17g", num_), o += b;
-      break;
-    }
+    case Number: o += std::isfinite(num_) ? number(num_) : "null"; break;
     case String: quote(o, str_); break;
-    case Array: {
+    case Array:
       o += '[';
-      for (size_t n = 0; n < list_.size(); n++) o += n ? "," : "", list_[n].write(o);
+      for (size_t n = 0; n < list_.size(); n++) o += n ? "," : "", line(depth), list_[n].write(o, indent, depth + 1);
+      if (!list_.empty()) line(depth - 1);
       o += ']';
       break;
-    }
     case Object: {
       o += '{';
       bool first = true;
-      for (const auto &[k, v] : map_) o += first ? "" : ",", first = false, quote(o, k), o += ':', v.write(o);
+      for (const auto &[k, v] : map_) o += first ? "" : ",", first = false, line(depth), quote(o, k), o += indent ? ": " : ":", v.write(o, indent, depth + 1);
+      if (!map_.empty()) line(depth - 1);
       o += '}';
     }
     }
@@ -151,7 +172,7 @@ private:
           if (at >= s.size() || s[at++] != ':') return false;
           Json v;
           if (!value(v, depth + 1)) return false;
-          o.map_[std::move(k)] = std::move(v);
+          o.set(std::move(k), std::move(v));
           space();
           if (at >= s.size()) return false;
           if (s[at] == '}') return at++, true;
