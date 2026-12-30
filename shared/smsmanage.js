@@ -12,11 +12,16 @@ function command(a, thread) {
   const both = (f) => `${f('sms')} && ${f('mms')}`;
   let does;
   if (a === 'read') does = both((s) => `content update --uri content://${s} --bind read:i:1 --bind seen:i:1 --where "${where} AND read=0"`);
-  // Unread is said of the newest one that came in, as the texting apps do.
+  // Unread is said of the newest one that came in, as the texting apps do: the newest text and the
+  // newest picture message compared by date (a text's date is milliseconds, a picture's seconds),
+  // not whichever kind happens to exist.
   else if (a === 'unread') {
-    does = `id=$(content query --uri content://sms/inbox --projection _id --where "${where}" --sort "date DESC" | sed -n '1s/.*_id=\\([0-9]*\\).*/\\1/p'); `
-      + `if [ -n "$id" ]; then content update --uri content://sms/$id --bind read:i:0; `
-      + `else id=$(content query --uri content://mms/inbox --projection _id --where "${where}" --sort "date DESC" | sed -n '1s/.*_id=\\([0-9]*\\).*/\\1/p'); [ -n "$id" ] && content update --uri content://mms/$id --bind read:i:0; fi`;
+    const newest = (s, v) => `${v}r=$(content query --uri content://${s}/inbox --where "${where}" --sort "date DESC" | sed -n '1p'); `
+      + `${v}id=$(printf '%s' "$${v}r" | tr ',' '\n' | sed -n 's/^Row: [0-9]* _id=\\([0-9]*\\)$/\\1/p' | head -1); `
+      + `${v}d=$(printf '%s' "$${v}r" | tr ',' '\n' | sed -n 's/^ date=\\([0-9]*\\)$/\\1/p' | head -1); `;
+    does = newest('sms', 's') + newest('mms', 'm')
+      + `if [ -n "$mid" ] && { [ -z "$sid" ] || [ $(( \${md:-0} * 1000 )) -gt \${sd:-0} ]; }; then content update --uri content://mms/$mid --bind read:i:0; `
+      + `elif [ -n "$sid" ]; then content update --uri content://sms/$sid --bind read:i:0; fi`;
   } else if (a === 'delete') does = both((s) => `content delete --uri content://${s} --where "${where}"`);
   else return null;
   // Done is what the phone's store says after, not that the command ran.

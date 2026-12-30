@@ -6,6 +6,7 @@
 
 const assert = require('assert');
 const net = require('net');
+const { spawnSync } = require('child_process');
 const { EventEmitter } = require('events');
 const { PassThrough } = require('stream');
 const { CallSound, WHY } = require('../callsound.js');
@@ -146,6 +147,29 @@ async function texts() {
   assert.deepStrictEqual(await run({ code: 0, out: '', err: '' }), { ok: true });
   assert.strictEqual((await run({ code: 0, out: 'Error while accessing provider:sms', err: '' })).ok, false);
   assert.strictEqual((await Sms.manage(null, null, 'read', '42')).ok, false);
+  // Marking unread picks the newest that came in across texts and picture messages (a text's
+  // date is milliseconds, a picture's seconds): the line itself, run in sh with a stand-in
+  // `content` that answers rows and notes what it was asked to update.
+  if (process.platform !== 'win32') {
+    const marked = (smsRow, mmsRow) => {
+      const stub = 'appops() { [ "$1" = get ] && echo "WRITE_SMS: allow"; }; '
+        + 'content() { case "$*" in '
+        + '"query --uri content://sms/inbox"*) printf "%s\\n" "$SMS_ROW";; '
+        + '"query --uri content://mms/inbox"*) printf "%s\\n" "$MMS_ROW";; '
+        + '"query"*) echo "Row: 0 _id=1";; '
+        + '"update"*) echo "UPDATE $3";; esac; }; ';
+      const r = spawnSync('sh', ['-c', stub + Sms.command('unread', '42')],
+        { env: { ...process.env, SMS_ROW: smsRow, MMS_ROW: mmsRow }, encoding: 'utf8' });
+      assert.strictEqual(r.status, 0, r.stdout + r.stderr);
+      return /UPDATE (\S+)/.exec(r.stdout)[1];
+    };
+    const sms = (id, date) => `Row: 0 _id=${id}, thread_id=42, date=${date}, read=1, body=hi`;
+    const mms = (id, date) => `Row: 0 _id=${id}, thread_id=42, date=${date}, read=1`;
+    assert.strictEqual(marked(sms(7, 1700000000000), mms(9, 1700000100)), 'content://mms/9', 'the newer picture message');
+    assert.strictEqual(marked(sms(7, 1700000200000), mms(9, 1700000100)), 'content://sms/7', 'the newer text');
+    assert.strictEqual(marked('', mms(9, 1700000100)), 'content://mms/9', 'only a picture message');
+    assert.strictEqual(marked(sms(7, 1700000000000), ''), 'content://sms/7', 'only a text');
+  }
 }
 
 (async () => { route(); await texts(); await sound(); console.log('callsound: sound both ways, stopping, refusals, which way it goes, and texts on the phone passed'); process.exit(0); })().catch((e) => { console.error(e); process.exit(1); });
