@@ -8,6 +8,7 @@
 #include <condition_variable>
 #include <deque>
 #include <functional>
+#include <map>
 #include <mutex>
 #include <stdexcept>
 #include <thread>
@@ -61,13 +62,21 @@ public:
       for (std::string s; frame(kIn, s);) {
         Json m;
         if (!Json::parse(s, m)) break;
-        loop.post([this, alive, m = std::move(m)] { if (*alive) on_(m); });
+        loop.post([this, alive, m = std::move(m)] {
+          if (!*alive) return;
+          if (m["r"].kind() != Json::Number) return on_(m);
+          if (auto x = calls_.extract(m["r"].i())) x.mapped()(m["err"] ? Json() : m["v"]);
+        });
       }
       loop.post([this, alive] { if (*alive) gone_(); });
     }).detach();
   }
 
   void send(const char *op, Json a = Json{}) { queue(op, std::move(a), false); }
+  void call(const char *op, Json a, std::function<void(const Json &)> then) { // what takes a while; null: it couldn't
+    a.set("i", ++call_), calls_[call_] = std::move(then);
+    queue(op, std::move(a), false);
+  }
   Json ask(const char *op, Json a = Json{}) { // waits: only while starting
     queue(op, std::move(a), true);
     std::string s;
@@ -144,6 +153,8 @@ private:
   std::condition_variable more_;
   std::deque<std::string> queue_;
   bool stop_ = false;
+  std::map<int, std::function<void(const Json &)>> calls_;
+  int call_ = 0;
   std::thread writer_;
   std::shared_ptr<bool> alive_ = std::make_shared<bool>(true);
 };
