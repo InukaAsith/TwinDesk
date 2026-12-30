@@ -16,14 +16,14 @@
 const fs = require('fs');
 const path = require('path');
 const { execFileSync } = require('child_process');
-const builder = require('electron-builder');
+const builder = process.argv.includes('native') ? null : require('electron-builder');
 const { fetchAdb } = require('../scripts/fetch-adb');
 
 const WIN = path.join(__dirname, '..');
 const ROOT = path.join(WIN, '..');
 const STAGE = path.join(WIN, 'dist', 'stage');
 const pkg = require(path.join(WIN, 'package.json'));
-const electronVersion = require(path.join(WIN, 'node_modules', 'electron', 'package.json')).version;
+const electronVersion = process.argv.includes('native') ? '' : require(path.join(WIN, 'node_modules', 'electron', 'package.json')).version;
 
 // The Full KVM build (docs/full-kvm.md, TWINDESK_EDITION=full-kvm): windows/fullkvm and shared/fullkvm
 // (the service, its agent and the tab); the normal installers have none of it, and the
@@ -31,9 +31,12 @@ const electronVersion = require(path.join(WIN, 'node_modules', 'electron', 'pack
 const FULL_KVM = process.env.TWINDESK_EDITION === 'full-kvm';
 const SKIP = new Set(['node_modules', 'dist', 'installer', 'docker', 'test', 'package-lock.json', ...(FULL_KVM ? ['service', 'build.cmd'] : ['fullkvm'])]); // tests (mesh/test) stay out of the package
 const STORE = process.argv.includes('store');
-const PORTABLE = process.argv.includes('portable');
+const PORTABLE = process.argv.includes('portable') || process.argv.includes('native'); // native: no packages to install either
 if (PORTABLE && (FULL_KVM || STORE)) throw new Error('TwinDesk Portable is the normal build only (no Full KVM, no Store)');
-const ARGS = process.argv.slice(2).filter((a) => a !== 'store' && a !== 'portable');
+// `native`: TwinDesk 4's preview, a folder: this app under the native shell (native/shell/build-windows.cmd) and Node.js in
+// place of Electron, with settings and ports of its own. x64 only.
+const NATIVE = process.argv.includes('native');
+const ARGS = process.argv.slice(2).filter((a) => a !== 'store' && a !== 'portable' && a !== 'native');
 const ARCHS = ARGS.length ? ARGS : ['x64'];
 // Partner Center › TwinDesk › Product identity.
 const STORE_ID = { identityName: 'InukaAsith.TwinDesk', publisher: 'CN=C369DC02-ED00-44E8-B6A6-C553635C0E0D', publisherDisplayName: 'Inuka Asith' };
@@ -175,8 +178,9 @@ async function main() {
     license: pkg.license, author: 'inukaasith', main: 'windows/main.js', dependencies: pkg.dependencies,
   }, null, 2));
 
-  if (PORTABLE) require('./portable-launcher').install(); // never deletes a running TwinDesk's files
+  if (PORTABLE && !NATIVE) require('./portable-launcher').install(); // never deletes a running TwinDesk's files
   for (const p of ['windows/app.html', 'windows/mesh/app.html']) require('../../tools/join-scripts').join(STAGE, p); // a window reads a few files, not a hundred
+  if (NATIVE) return packNative();
   const packed = await require('../../tools/make-apppack').make(STAGE);
   console.log(`app.pack: ${packed.count} modules`); // a start reads one file, not hundreds (shared/apppack.js)
 
@@ -297,6 +301,18 @@ async function pack(arch) {
 
 // TwinDesk Portable: electron-builder's portable .exe, which unpacks the app each run (as the user:
 // Run as administrator gives it its full level, windows/portable.js).
+function packNative() {
+  const out = path.join(WIN, 'dist', 'TwinDesk 4 Preview'), shell = path.join(ROOT, 'native', 'shell');
+  fs.rmSync(out, { recursive: true, force: true });
+  fs.mkdirSync(out, { recursive: true });
+  fs.renameSync(STAGE, path.join(out, 'app'));
+  for (const d of ['node', 'page']) copy(path.join(shell, d), path.join(out, 'app', 'native', 'shell', d));
+  fs.copyFileSync(path.join(shell, 'out', 'twindesk-shell.exe'), path.join(out, 'TwinDesk 4 Preview.exe'));
+  fs.copyFileSync(process.execPath, path.join(out, 'node.exe'));
+  fs.writeFileSync(path.join(out, 'app', 'preview.json'), JSON.stringify({ name: 'TwinDesk 4 Preview', settings: { app: { tcpPort: 47810, udpPort: 47811, menu: { on: false } } } }, null, 2));
+  console.log('Done: ' + out);
+}
+
 async function packPortable(arch) {
   const name = 'TwinDesk-Portable-' + pkg.version + (arch === 'x64' ? '' : '-' + arch) + '.exe';
   console.log('Packaging TwinDesk Portable for ' + arch + '…');

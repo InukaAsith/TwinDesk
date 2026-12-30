@@ -54,11 +54,13 @@ public:
   HRESULT STDMETHODCALLTYPE get_AdditionalBrowserArguments(LPWSTR *v) override {
     // As Electron has them: a page of ours that isn't seen goes on, sound starts by itself, and file: pages read their folder.
     return give(v, L"--disable-background-timer-throttling --disable-renderer-backgrounding --disable-backgrounding-occluded-windows "
-                   L"--autoplay-policy=no-user-gesture-required --allow-file-access-from-files --disable-features=msSmartScreenProtection,CalculateNativeWinOcclusion,msWebOOUI,msPdfOOUI "
+                   L"--autoplay-policy=no-user-gesture-required --allow-file-access-from-files --disable-features=msSmartScreenProtection,CalculateNativeWinOcclusion,msWebOOUI,msPdfOOUI,GetDisplayMediaRequiresUserActivation,WebRtcHideLocalIpsWithMdns "
+                   // A page of ours that captures the screen has the person's word already, in TwinDesk; plugins' get no capture (made()).
+                   L"--auto-select-desktop-capture-source=\"Entire screen\" --force-fieldtrials=WebRTC-ForceSendPlayoutDelay/min_ms:0,max_ms:0/WebRTC-FlexFEC-03/Enabled/WebRTC-FlexFEC-03-Advertised/Enabled/ "
                    L"--disable-background-networking --disable-component-update --no-first-run");
   }
   HRESULT STDMETHODCALLTYPE put_AdditionalBrowserArguments(LPCWSTR) override { return S_OK; }
-  HRESULT STDMETHODCALLTYPE get_Language(LPWSTR *v) override { return *v = nullptr, S_OK; }
+  HRESULT STDMETHODCALLTYPE get_Language(LPWSTR *v) override { return give(v, L"en-US"); } // the browser's own words, which the source above is one of
   HRESULT STDMETHODCALLTYPE put_Language(LPCWSTR) override { return S_OK; }
   HRESULT STDMETHODCALLTYPE get_TargetCompatibleBrowserVersion(LPWSTR *v) override { return give(v, L"100.0.1185.39"); }
   HRESULT STDMETHODCALLTYPE put_TargetCompatibleBrowserVersion(LPCWSTR) override { return S_OK; }
@@ -638,6 +640,8 @@ void Window::made(ICoreWebView2Controller *c) {
     // Our own pages, as in Electron; a plugin's (a session of its own) gets none.
     a->put_State(plugin_ ? COREWEBVIEW2_PERMISSION_STATE_DENY : COREWEBVIEW2_PERMISSION_STATE_ALLOW);
   }).Get(), &t);
+  if (ComPtr<ICoreWebView2_27> x; plugin_ && SUCCEEDED(web_.As(&x)))
+    x->add_ScreenCaptureStarting(call<ICoreWebView2ScreenCaptureStartingEventHandler, ICoreWebView2 *, ICoreWebView2ScreenCaptureStartingEventArgs *>([](ICoreWebView2 *, ICoreWebView2ScreenCaptureStartingEventArgs *a) { a->put_Cancel(TRUE); }).Get(), &t);
   web_->add_DocumentTitleChanged(call<ICoreWebView2DocumentTitleChangedEventHandler, ICoreWebView2 *, IUnknown *>([this](ICoreWebView2 *w, IUnknown *) {
     Text x;
     w->get_DocumentTitle(&x);

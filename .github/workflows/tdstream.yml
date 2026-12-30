@@ -39,7 +39,7 @@ jobs:
   # The Windows shell: WebView2 windows, tray, notifications, dialogs, against what the app expects of Electron.
   shell-windows:
     runs-on: windows-latest
-    timeout-minutes: 15
+    timeout-minutes: 25
     steps:
       - run: git config --global core.autocrlf false
       - uses: actions/checkout@v4
@@ -54,6 +54,20 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: shell-windows, path: native/shell/out/twindesk-shell.exe, if-no-files-found: ignore }
+      # TwinDesk itself in it: the preview, a folder that runs beside an installed TwinDesk.
+      - shell: cmd
+        run: |
+          for /f "usebackq delims=" %%i in (`"%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe" -latest -property installationPath`) do call "%%i\VC\Auxiliary\Build\vcvarsall.bat" x64
+          cd windows
+          call npm install --omit=dev --no-audit --no-fund
+          node installer\build.js native
+      - shell: pwsh
+        run: native/shell/test/preview.ps1
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: preview-seen, path: seen, if-no-files-found: ignore }
+      - uses: actions/upload-artifact@v4
+        with: { name: TwinDesk-4-Preview, path: windows/dist/TwinDesk 4 Preview, include-hidden-files: true }
   # Linux's own clipboard on X11 and Wayland, against Electron's and wlclip.js.
   clipboard-linux:
     runs-on: ubuntu-24.04

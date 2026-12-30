@@ -126,6 +126,25 @@ const tests = {
     parent.destroy();
     assert.ok(child.isDestroyed());
   },
+  async 'the screen in a page'() {
+    if (process.platform !== 'win32') return;
+    const w = make();
+    await w.loadFile(path.join(__dirname, 'page.html'));
+    const [s] = await require('electron').desktopCapturer.getSources({ types: ['screen'] });
+    const d = screen.getPrimaryDisplay();
+    assert.strictEqual(s.display_id, String(d.id));
+    const got = await Promise.race([sleep(15000).then(() => 'nothing'), w.webContents.executeJavaScript(`(async () => {
+      const m = await navigator.mediaDevices.getUserMedia({ audio: false, video: { mandatory: { chromeMediaSource: 'desktop', chromeMediaSourceId: ${JSON.stringify(s.id)}, maxWidth: 8000, maxHeight: 8000, maxFrameRate: 60 } } });
+      const v = document.createElement('video');
+      v.muted = true; v.srcObject = m;
+      await v.play();
+      const r = [v.videoWidth, v.videoHeight, m.getVideoTracks()[0].getSettings().displaySurface];
+      m.getTracks().forEach((t) => t.stop());
+      return r;
+    })()`)]);
+    assert.deepStrictEqual(got, [Math.round(d.size.width * d.scaleFactor), Math.round(d.size.height * d.scaleFactor), 'monitor']);
+    w.destroy();
+  },
   async 'the clipboard'() {
     clipboard.writeText('héllo\n"x"');
     assert.strictEqual(clipboard.readText(), 'héllo\n"x"');
