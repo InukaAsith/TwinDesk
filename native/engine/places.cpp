@@ -235,7 +235,7 @@ Stat look(const std::string &p) {
   o.file = !link && !o.folder;
   o.size = int64_t(uint64_t(x.nFileSizeHigh) << 32 | x.nFileSizeLow);
   o.links = x.nNumberOfLinks, o.dev = x.dwVolumeSerialNumber;
-  o.mtime = int64_t((uint64_t(x.ftLastWriteTime.dwHighDateTime) << 32 | x.ftLastWriteTime.dwLowDateTime) / 10000) - 11644473600000;
+  o.mtime = int64_t(((uint64_t(x.ftLastWriteTime.dwHighDateTime) << 32 | x.ftLastWriteTime.dwLowDateTime) + 5000) / 10000) - 11644473600000;
   const uint64_t id = uint64_t(x.nFileIndexHigh) << 32 | x.nFileIndexLow;
   if (id) o.id = std::to_string(id);
 #else
@@ -244,9 +244,9 @@ Stat look(const std::string &p) {
   o.there = true, o.file = S_ISREG(s.st_mode), o.folder = S_ISDIR(s.st_mode);
   o.size = int64_t(s.st_size), o.blocks = int64_t(s.st_blocks), o.links = uint64_t(s.st_nlink), o.dev = uint64_t(s.st_dev);
 #ifdef __APPLE__
-  o.mtime = int64_t(s.st_mtimespec.tv_sec) * 1000 + s.st_mtimespec.tv_nsec / 1000000;
+  o.mtime = int64_t(s.st_mtimespec.tv_sec) * 1000 + (s.st_mtimespec.tv_nsec + 500000) / 1000000;
 #else
-  o.mtime = int64_t(s.st_mtim.tv_sec) * 1000 + s.st_mtim.tv_nsec / 1000000;
+  o.mtime = int64_t(s.st_mtim.tv_sec) * 1000 + (s.st_mtim.tv_nsec + 500000) / 1000000;
 #endif
   if (s.st_ino) o.id = std::to_string(uint64_t(s.st_ino));
 #endif
@@ -385,16 +385,20 @@ std::string inBatch(const std::string &d, const std::vector<std::string> &rest, 
   return p;
 }
 
-int sweep(const std::string &d, bool plainPart, int64_t now, const std::set<std::string> &keep, int64_t olderMs) {
-  const auto ends = [](const std::string &s, const std::string &e) { return s.size() >= e.size() && !s.compare(s.size() - e.size(), e.size(), e); };
+std::vector<std::string> names(const std::string &d) {
   std::error_code e;
   std::vector<std::string> l;
   for (std::filesystem::directory_iterator x(os(d), e), end; !e && x != end; x.increment(e)) {
     const auto name = x->path().filename().u8string();
     l.emplace_back(name.begin(), name.end());
   }
+  return l;
+}
+
+int sweep(const std::string &d, bool plainPart, int64_t now, const std::set<std::string> &keep, int64_t olderMs) {
+  const auto ends = [](const std::string &s, const std::string &e) { return s.size() >= e.size() && !s.compare(s.size() - e.size(), e.size(), e); };
   int n = 0;
-  for (const auto &name : l) {
+  for (const auto &name : names(d)) {
     if (!ends(name, ".macshare-part") && !(plainPart && ends(name, ".part"))) continue;
     const std::string p = join(d, name);
     const Stat s = look(p);

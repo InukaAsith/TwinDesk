@@ -44,6 +44,7 @@ struct Stat { // of what's there itself, not of what a link points to
   int error = 0;
 };
 Stat look(const std::string &p);
+std::vector<std::string> names(const std::string &dir); // what's in it, in no order; none: it can't be read
 bool isFolder(const std::string &p); // a link to one too
 bool taken(const std::string &p); // anything is there
 bool plain(const std::string &p); // a file of ours: no link, and no other name of it

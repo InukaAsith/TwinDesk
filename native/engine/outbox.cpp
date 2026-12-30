@@ -37,12 +37,6 @@ struct Outbox::Writer {
 
 namespace {
 
-std::string uuid() {
-  std::string h = randomHex(16);
-  h[12] = '4', h[16] = "89ab"[h[16] % 4];
-  return h.substr(0, 8) + "-" + h.substr(8, 4) + "-" + h.substr(12, 4) + "-" + h.substr(16, 4) + "-" + h.substr(20);
-}
-
 Json json(const Outbox::Entry &e) {
   Json o{{"id", e.id}, {"state", e.state}, {"name", e.name}, {"peer", e.peer}, {"peerName", e.peerName}, {"at", e.at}, {"order", e.order}, {"doneFiles", e.doneFiles}, {"doneBytes", e.doneBytes}};
   if (e.files) o.set("files", e.files), o.set("bytes", e.bytes);
@@ -77,6 +71,12 @@ std::optional<Outbox::Entry> entry(const Json &j) {
 std::string named(const std::vector<Outbox::File> &l) { return l.size() == 1 ? Outbox::nameOf({l[0].path}) : ""; }
 
 } // namespace
+
+std::string Outbox::uuid() {
+  std::string h = randomHex(16);
+  h[12] = '4', h[16] = "89ab"[h[16] % 4];
+  return h.substr(0, 8) + "-" + h.substr(8, 4) + "-" + h.substr(12, 4) + "-" + h.substr(16, 4) + "-" + h.substr(20);
+}
 
 std::string Outbox::nameOf(const std::vector<std::string> &paths) {
   if (paths.size() != 1) return "";
