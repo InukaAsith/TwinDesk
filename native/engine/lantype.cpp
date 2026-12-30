@@ -82,7 +82,7 @@ Ports portsOf(const std::string &text) {
     end = std::min(text.find('\n', at), text.size());
     const std::string line = text.substr(at, end - at);
     if (line.rfind("Hardware Port:", 0) == 0) {
-      if (const std::string p = trim(line.substr(14)); !p.empty()) port = p;
+      if (line.size() > 14) port = trim(line.substr(14));
     } else if (line.rfind("Device:", 0) == 0 && !port.empty()) {
       const std::string d = trim(line.substr(7));
       if (!d.empty()) o[d.substr(0, d.find_first_of(" \t"))] = port;

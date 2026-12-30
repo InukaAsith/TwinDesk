@@ -127,7 +127,7 @@ const SCENES = {
     c.say(dev('gone')); c.say({ ...dev('asks'), t: 'invite' }); await r.read(); await r.ask('list');
     const since = r.said.length, more = setInterval(() => w.say(dev('both')), 1500);
     try {
-      await r.until('the end', () => r.said.slice(since).some((e) => e[0] === 'change' && e[1].length === 1 && (r.sys === 'linux' || e[1][0].routes.length === 1)), 15000);
+      await r.until('the end', () => r.said.slice(since).some((e) => e[0] === 'change' && e[1].length === 1 && (r.sys !== 'windows' || e[1][0].routes.length === 1)), 15000);
     } finally { clearInterval(more); }
     const beats = b.all.filter((m) => m.includes('"beacon"')).length, probes = b.all.filter((m) => m.includes('"probe"')).length;
     assert(beats >= 5 && beats <= 9 && probes === 2, `${beats} beacons, ${probes} probes`);
@@ -153,6 +153,17 @@ const SCENES = {
     await r.until('its word', () => r.said.some((x) => x[0] === 'change'));
     await new Promise((ok) => s.close(ok));
     await r.on();
+  },
+  // Which network an address is on and what it runs through, on all three systems.
+  async lan(r, any) {
+    const pick = (l) => l[Math.floor(any() * l.length)];
+    const names = ['en0', 'en1', 'bridge0', 'eth0', 'wlan0', 'lo', 'enp3s0', 'usb0', 'Ethernet 2', 'Wi-Fi', 'vEthernet (WLAN)', 'LAN', 'Lancer', 'WLAN', '以太网', '无线', 'Thunderbolt Bridge', 'Беспроводная сеть', 'Подключение по локальной сети', 'x'];
+    const kinds = ['Wi-Fi', 'AirPort', 'Ethernet', 'Thunderbolt Bridge', 'Thunderbolt Ethernet Slot 1', 'USB 10/100/1000 LAN', 'iPhone USB', 'Bluetooth PAN', 'Ethernet Bridge', 'Thunderbolt(TM) Networking', 'Intel(R) Wi-Fi 6', 'Realtek PCIe GbE', '802.11ac', ''];
+    for (let k = 0; k < 250; k++) {
+      const l = [...new Set(Array.from({ length: Math.floor(any() * 5) }, () => pick(names)))].map((n) => [n, pick(['10.0.1.2', '10.0.2.2', '169.254.3.4', '192.168.1.5']), pick([M24, '255.255.0.0', '255.0.0.0', '0.0.0.0'])]);
+      const ports = Array.from({ length: 6 }, () => `Hardware Port: ${pick(kinds)}\nDevice: ${pick(names.slice(0, 6))}${pick(['', ' x'])}\nEthernet Address: 00:11\n`).join(pick(['\n', '']));
+      await r.ask('lan', { l, ports, a: pick(['10.0.1.9', '::ffff:10.0.2.9', '169.254.3.9', '127.0.0.1', '192.168.1.1', '8.8.8.8', '', 'name', '10.0.1.256']), names: Object.fromEntries(l.map(([n]) => [n, pick(kinds)])) });
+    }
   },
   pure: Object.assign(async (r, any) => {
     const pick = (l) => l[Math.floor(any() * l.length)];
@@ -191,7 +202,7 @@ async function anything(r, any) {
 (async () => {
   let bad = 0, done = 0, said = 0;
   const all = [];
-  for (const sys of ['linux', 'windows']) {
+  for (const sys of ['linux', 'windows', 'mac']) {
     for (const [n, f] of Object.entries(SCENES)) all.push([n, sys, f, f.set || (n === 'talk' ? { gateways: ' 0.0.0.0 0.0.0.0 127.0.0.77 1', rc: true } : {}), Number(seed0)]);
     for (let k = 0; k < 8; k++) all.push([`random ${Number(seed0) + k}`, sys, anything, {}, Number(seed0) + k]);
   }

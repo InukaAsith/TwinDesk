@@ -30,6 +30,7 @@ std::string limitMessage(const std::string &phase, const std::string &name, cons
 std::string versionMessage(const Json &m, const std::string &name); // which side to update, "": unknown
 std::string macError(const std::string &code); // the Mac's words for a refusal
 } // namespace pairwords
+Json oneIceOf(const Json &one, const LinkSock &s); // WebRTC through the host's one port (shared/oneport.js), or null
 
 class Link {
 public:

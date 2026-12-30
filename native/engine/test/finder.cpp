@@ -2,6 +2,7 @@
 // The C++ discovery for discovery.js, a line at a time. finder.js: today's, behind the same words.
 #include "../discovery.h"
 #include "../js.h"
+#include "../lantype.h"
 #include <fcntl.h>
 #include <iostream>
 #include <unistd.h>
@@ -31,6 +32,8 @@ int main(int, char **argv) { // linux|windows, {udp, standard, ifaces, gateways,
     o.id = "me", o.name = "Mé", o.fp = "ab", o.port = 47800, o.win = std::string(argv[1]) == "windows", o.reclaim = set["rc"].yes();
     o.ports.udp = set["udp"].i(), o.ports.standard = set["standard"].i();
     o.ifaces = [&] { return ifaces; };
+    o.mac = std::string(argv[1]) == "mac";
+    if (o.mac) o.rank = [](const std::string &a, const std::vector<Iface> &) { const int n = int(Ifaces::number(a) >> 8 & 255); return n == 1 ? 3 : n == 2 || n == 3 ? 2 : 1; };
     if (o.win) o.gateways = [&] { return Ifaces::gateways(set["gateways"].s()); };
     o.log = [&](const std::string &s) { say(Json::List{"log", s}); };
     Discovery d(loop, o);
@@ -52,8 +55,8 @@ int main(int, char **argv) { // linux|windows, {udp, standard, ifaces, gateways,
         if (op == "start") d.start();
         else if (op == "stop") d.stop(), say(Json::List{"stopped"});
         else if (op == "list") say(Json::List{"list", d.list(), d.status()});
-        else if (op == "get") say(Json::List{"get", still(d.get(a)), d.near(a)});
-        else if (op == "clear") d.clearInvite(a);
+        else if (op == "get") say(Json::List{"get", still(d.get(a)), o.mac ? Json() : d.near(a)});
+        else if (op == "clear") o.mac ? void() : d.clearInvite(a);
         else if (op == "probe") d.probe(a);
         else if (op == "invite") d.invite(a, m["auto"].yes());
         else if (op == "refresh") d.refresh();
@@ -61,7 +64,17 @@ int main(int, char **argv) { // linux|windows, {udp, standard, ifaces, gateways,
         else if (op == "ifaces") ifaces = ifacesOf(m["l"]);
         else if (op == "near") near = m["l"].list();
         else if (op == "self") d.self(a, m["port"].i());
-        else if (op == "quiet") d.wantProbes = false;
+        else if (op == "lan") {
+          const auto l = ifacesOf(m["l"]);
+          const auto mac = lantype::portsOf(m["ports"].s());
+          lantype::Ports names;
+          for (const auto &[k, v] : m["names"].map()) names[k] = v.s();
+          Json x = Json::List{"lan", lantype::ifaceFor(a, l)};
+          for (const Iface &i : l) x.push(lantype::kindOf(i.name, "mac", mac));
+          x.push(lantype::rankOf(a, l, "linux", names)), x.push(lantype::rankOf(a, l, "win", names)), x.push(lantype::rankOf(a, l, "mac", mac));
+          for (const Iface &i : l) x.push(lantype::kindOf(i.name, "win", names));
+          say(x);
+        } else if (op == "quiet") d.wantProbes = false;
         else if (op == "pure") {
           const auto l = ifacesOf(m["l"]);
           const auto p = ports::of(m["app"]);
