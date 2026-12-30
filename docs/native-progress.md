@@ -186,6 +186,7 @@ Nothing may hold up the pointer, clicks or keys: not files, the clipboard, a sha
 | The layout: the grid, the monitor map, where the pointer crosses | `native/engine/layout` | `shared/layout.js`, `shared/layout-world.js` | `test/layout.js` |
 | The one map of the mesh: kept, edited, sent to the others, with every device's monitors | `native/engine/layoutsync` | `{linux,windows,mac}/mesh/layout-sync.js`, `normalizeDisplays` of `shared/screen-mesh.js` | `test/layoutsync.js` |
 | What `kvm` stands on: keys across layouts, the lock and jump keys, Caps Lock, summed moves, portals | `native/engine/keys`, `moves.h`, `portals` | `shared/{keylayout,cursorlock,jumpkeys,crossing,capsync,kvm-moves,silence,cursor-portals}.js` | `test/keys.js` |
+| Android phones, the first part: finding `adb`, pairing (code and QR), connecting, commands, the phones on the network and by cable; programs run on a thread | `native/engine/{adb,program}` | `{linux,windows,mac}/adb.js`, `shared/{adbtrack,adbmdns,adbqr}.js` | `test/adb.js` |
 | tdRTC: WebRTC of our own | `native/tdrtc` | Chromium's | `test/run.sh`: bad lines, and a real Chromium |
 | TdStream: the protocol | `native/tdstream` (Rust) | new | `cargo test`, `tests/real.sh` |
 | One screen shared, both ways, through TdStream | `native/engine/{pcscreen,screen,screens,child}`, `native/screen/tdscreen.cpp` | `pcscreen.js`, `screen.js` (Linux) | `test/pcscreen.js`; `native/screen/test/run.sh`: two engines, the picture read back |
@@ -292,6 +293,8 @@ release tags for the old clients: `git fetch --tags`.
 - The list of devices is sorted by a small table of ours (Latin letters with their accents, signs, digits), not by ICU.
 - A name cut at its limit isn't cut through the middle of an emoji.
 - Clipboard on Wayland: where wl-clipboard can't be used, and on GNOME, it's X11's (Xwayland), not Electron's. Not tried on a real GNOME.
+- `adb`: a length from its server that's half rubbish (`00zz`) ends the feed; today's reads 0. No port over 65535 is taken from it. At most 256
+  announced services are remembered. On Windows it's looked for on a thread; commands asked for meanwhile wait.
 - Files: the ranges' engine is a thread, not a process of its own, so there's no crash to come back from. One whose size changed
   since it was offered ends at once ("the file changed", "the file shrank"): today's sends too much, or stands still for half a minute.
   No byte for 30 s ends a connection while it's being made too. A range with too few bytes is hung up on, not left waiting.
@@ -393,6 +396,16 @@ release tags for the old clients: `git fetch --tags`.
   real computers, H.265.
 
 Each piece that stops halfway: what's there, what isn't, where to go on. One heading a piece.
+
+### phones
+
+Branch `native-phones`.
+
+- **Done:** `adb`, `program` (a program run once or for long, its output, a time limit; Node's `execFile` and `spawn`).
+- **Tested** (`test/adb.js`, in `run.sh` and `engine-mac`): against today's three `adb.js` with a stand-in for `adb`: 9,354 answers a run. The network
+  search once with a made-up phone over real multicast on Linux.
+- **Not tested:** a real phone, Windows (built there, its test needs `sh`), the Mac's Bonjour part with a phone.
+- **Next:** `*/scrcpy.js`. `shared/adbrest.js` (letting go of adb while nothing uses it) goes with `phone-bridge.js`, whose fields it reads.
 
 ### clipboard
 

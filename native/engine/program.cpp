@@ -1,0 +1,345 @@
+// TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
+#include "program.h"
+#include "js.h"
+#include <atomic>
+#include <chrono>
+#include <mutex>
+#include <thread>
+#ifdef _WIN32
+#include "windows/text.h"
+#else
+#include <cerrno>
+#include <csignal>
+#include <cstring>
+#include <fcntl.h>
+#include <poll.h>
+#include <spawn.h>
+#include <sys/socket.h>
+#include <sys/wait.h>
+#include <unistd.h>
+extern char **environ;
+#endif
+
+namespace td {
+
+using Steady = std::chrono::steady_clock;
+
+struct Program::State {
+  std::mutex lock;
+  Loop *loop; // null: nobody waits for it any more
+  Options o;
+  Done done;
+  std::string name; // the command as text, for errors
+  bool ended = false, over = false; // told to end; it has
+#ifdef _WIN32
+  HANDLE process = nullptr;
+#else
+  pid_t pid = -1;
+  int wake[2] = {-1, -1};
+#endif
+
+  void tell(std::function<void(State &)> fn, const std::shared_ptr<State> &me) {
+    std::lock_guard<std::mutex> l(lock);
+    if (loop) loop->post([me, fn = std::move(fn)] {
+      if (me->loop) fn(*me); // only the loop's own thread takes it away
+    });
+  }
+  void end() { // under lock
+    if (over || std::exchange(ended, true)) return;
+#ifdef _WIN32
+    if (process) TerminateProcess(process, 1);
+#else
+    if (pid > 0) ::kill(pid, SIGTERM);
+    if (wake[1] >= 0) (void)!::write(wake[1], "x", 1);
+#endif
+  }
+  // What came of one of the two; false: too much.
+  bool took(const std::shared_ptr<State> &me, bool isErr, std::string &all, std::string piece) {
+    const auto &fn = isErr ? o.err : o.out;
+    if (fn) return tell([isErr, piece = std::move(piece)](State &s) { (isErr ? s.o.err : s.o.out)(piece); }, me), true;
+    all += piece;
+    if (all.size() <= o.most) return true;
+    all.resize(o.most);
+    return false;
+  }
+  void finish(const std::shared_ptr<State> &me, Result r, const std::string &why) {
+    if (r.err.empty() && r.code != 0) r.err = why.empty() ? "Command failed: " + name + "\n" : why;
+    r.out = js::utf8(r.out), r.err = js::utf8(r.err);
+    tell([r = std::move(r)](State &s) {
+      const auto done = std::exchange(s.done, nullptr);
+      if (done) done(r);
+    }, me);
+  }
+};
+
+#ifdef _WIN32
+
+namespace {
+void shut(HANDLE &h) {
+  if (h) CloseHandle(h);
+  h = nullptr;
+}
+HANDLE job() { // what we start ends with us, but not what that starts: adb's server stays for the others who use it
+  static const HANDLE j = [] {
+    const HANDLE j = CreateJobObjectW(nullptr, nullptr);
+    JOBOBJECT_EXTENDED_LIMIT_INFORMATION l{};
+    l.BasicLimitInformation.LimitFlags = JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE | JOB_OBJECT_LIMIT_SILENT_BREAKAWAY_OK;
+    if (j) SetInformationJobObject(j, JobObjectExtendedLimitInformation, &l, sizeof l);
+    return j;
+  }();
+  return j;
+}
+std::wstring line(const std::vector<std::string> &command) {
+  std::wstring text;
+  for (const auto &a : command) quote(text, wide(a));
+  return text;
+}
+
+void work(const std::shared_ptr<Program::State> &s, const std::vector<std::string> &command) {
+  HANDLE in = nullptr, inOurs = nullptr, pipe[2] = {}, ours[2] = {}, process = nullptr;
+  SECURITY_ATTRIBUTES mine{sizeof mine, nullptr, TRUE};
+  bool ok = CreatePipe(&in, &inOurs, &mine, 0) && CreatePipe(&ours[0], &pipe[0], &mine, 0) && CreatePipe(&ours[1], &pipe[1], &mine, 0);
+  DWORD why = ok ? 0 : GetLastError();
+  if (ok) {
+    for (const HANDLE h : {inOurs, ours[0], ours[1]}) SetHandleInformation(h, HANDLE_FLAG_INHERIT, 0);
+    HANDLE give[3] = {in, pipe[0], pipe[1]};
+    SIZE_T size = 0;
+    InitializeProcThreadAttributeList(nullptr, 1, 0, &size);
+    std::vector<char> room(size);
+    STARTUPINFOEXW si{};
+    si.StartupInfo.cb = sizeof si, si.StartupInfo.dwFlags = STARTF_USESTDHANDLES;
+    si.StartupInfo.hStdInput = in, si.StartupInfo.hStdOutput = pipe[0], si.StartupInfo.hStdError = pipe[1];
+    si.lpAttributeList = reinterpret_cast<LPPROC_THREAD_ATTRIBUTE_LIST>(room.data());
+    ok = InitializeProcThreadAttributeList(si.lpAttributeList, 1, 0, &size);
+    if (ok) {
+      ok = UpdateProcThreadAttribute(si.lpAttributeList, 0, PROC_THREAD_ATTRIBUTE_HANDLE_LIST, give, sizeof give, nullptr, nullptr);
+      auto text = line(command);
+      PROCESS_INFORMATION p{};
+      ok = ok && CreateProcessW(nullptr, text.data(), nullptr, nullptr, TRUE, CREATE_NO_WINDOW | CREATE_SUSPENDED | EXTENDED_STARTUPINFO_PRESENT, nullptr, nullptr, &si.StartupInfo, &p);
+      if (!ok) why = GetLastError();
+      DeleteProcThreadAttributeList(si.lpAttributeList);
+      if (ok) {
+        if (job()) AssignProcessToJobObject(job(), p.hProcess);
+        std::lock_guard<std::mutex> l(s->lock);
+        process = s->process = p.hProcess;
+        ResumeThread(p.hThread);
+        CloseHandle(p.hThread);
+        if (s->ended) TerminateProcess(process, 1);
+      }
+    }
+  }
+  shut(in), shut(pipe[0]), shut(pipe[1]);
+  Program::Result r;
+  if (!ok) {
+    shut(inOurs), shut(ours[0]), shut(ours[1]);
+    return s->finish(s, r, "spawn " + command[0] + (why == ERROR_FILE_NOT_FOUND || why == ERROR_PATH_NOT_FOUND ? " ENOENT" : " UNKNOWN"));
+  }
+  std::atomic<bool> much[2] = {{false}, {false}};
+  std::thread writes([&] {
+    const std::string b = s->o.input.value_or("");
+    for (size_t at = 0; at < b.size();) {
+      DWORD n = 0;
+      if (!WriteFile(inOurs, b.data() + at, DWORD(std::min<size_t>(b.size() - at, 1 << 20)), &n, nullptr) || !n) break;
+      at += n;
+    }
+    shut(inOurs);
+  });
+  const auto reads = [&](int k, std::string &all) {
+    char b[16384];
+    DWORD n = 0;
+    while (ReadFile(ours[k], b, sizeof b, &n, nullptr) && n) if (!s->took(s, k == 1, all, std::string(b, n))) {
+      much[k] = true;
+      std::lock_guard<std::mutex> l(s->lock);
+      s->end();
+    }
+  };
+  std::thread first([&] { reads(0, r.out); }), second([&] { reads(1, r.err); });
+  const bool late = WaitForSingleObject(process, s->o.ms ? DWORD(s->o.ms) : INFINITE) == WAIT_TIMEOUT;
+  if (late) {
+    std::lock_guard<std::mutex> l(s->lock);
+    s->end();
+  }
+  WaitForSingleObject(process, INFINITE);
+  bool ended;
+  {
+    std::lock_guard<std::mutex> l(s->lock);
+    ended = s->ended;
+  }
+  // Something it started may hold on to its pipes: once it was ended that isn't waited for.
+  if (ended) for (auto *t : {&writes, &first, &second}) for (int k = 0; k < 50 && WaitForSingleObject(HANDLE(t->native_handle()), 10) == WAIT_TIMEOUT; k++) CancelSynchronousIo(HANDLE(t->native_handle()));
+  writes.join(), first.join(), second.join();
+  DWORD code = 0;
+  GetExitCodeProcess(process, &code);
+  {
+    std::lock_guard<std::mutex> l(s->lock);
+    s->over = true, s->process = nullptr;
+  }
+  shut(ours[0]), shut(ours[1]), shut(process);
+  r.code = ended ? -1 : int(code);
+  s->finish(s, std::move(r), much[0] ? "stdout maxBuffer length exceeded" : much[1] ? "stderr maxBuffer length exceeded" : "");
+}
+} // namespace
+
+bool Program::alone(const std::vector<std::string> &command) {
+  auto text = line(command);
+  STARTUPINFOW si{};
+  si.cb = sizeof si;
+  PROCESS_INFORMATION p{};
+  if (!CreateProcessW(nullptr, text.data(), nullptr, nullptr, FALSE, CREATE_NO_WINDOW | CREATE_NEW_PROCESS_GROUP, nullptr, nullptr, &si, &p)) return false;
+  CloseHandle(p.hThread), CloseHandle(p.hProcess);
+  return true;
+}
+
+#else
+
+namespace {
+void shut(int &fd) {
+  if (fd >= 0) ::close(fd);
+  fd = -1;
+}
+bool pipes(int p[2]) {
+  if (::pipe(p) != 0) return false;
+  fcntl(p[0], F_SETFD, FD_CLOEXEC), fcntl(p[1], F_SETFD, FD_CLOEXEC);
+  return true;
+}
+int start(const std::vector<std::string> &command, int in, int out, int err, pid_t &pid, bool apart) { // 0, or why not
+  posix_spawn_file_actions_t to;
+  posix_spawnattr_t how;
+  posix_spawn_file_actions_init(&to), posix_spawnattr_init(&how);
+  int fd = 0;
+  for (const int from : {in, out, err}) {
+    if (from < 0) posix_spawn_file_actions_addopen(&to, fd, "/dev/null", fd ? O_WRONLY : O_RDONLY, 0);
+    else posix_spawn_file_actions_adddup2(&to, from, fd);
+    fd++;
+  }
+  sigset_t pipe, none;
+  sigemptyset(&pipe), sigemptyset(&none), sigaddset(&pipe, SIGPIPE);
+  posix_spawnattr_setsigdefault(&how, &pipe), posix_spawnattr_setsigmask(&how, &none); // the loop ignores it; it mustn't
+  posix_spawnattr_setpgroup(&how, 0);
+  posix_spawnattr_setflags(&how, short(POSIX_SPAWN_SETSIGDEF | POSIX_SPAWN_SETSIGMASK | (apart ? POSIX_SPAWN_SETPGROUP : 0)));
+  std::vector<char *> argv;
+  for (const auto &a : command) argv.push_back(const_cast<char *>(a.c_str()));
+  argv.push_back(nullptr);
+  const int e = posix_spawnp(&pid, argv[0], &to, &how, argv.data(), environ);
+  posix_spawn_file_actions_destroy(&to), posix_spawnattr_destroy(&how);
+  return e;
+}
+
+void work(const std::shared_ptr<Program::State> &s, const std::vector<std::string> &command) {
+  int in[2] = {-1, -1}, out[2] = {-1, -1}, err[2] = {-1, -1};
+  const bool said = s->o.input.has_value();
+  int why = 0;
+  pid_t pid = -1;
+  // A socket for its stdin: writing to one that has ended is an error there, not a signal here.
+  if (!pipes(out) || !pipes(err) || (said && socketpair(AF_UNIX, SOCK_STREAM, 0, in) != 0)) why = errno;
+  for (const int fd : in) if (fd >= 0) fcntl(fd, F_SETFD, FD_CLOEXEC);
+#ifdef SO_NOSIGPIPE
+  const int yes = 1;
+  if (said) setsockopt(in[0], SOL_SOCKET, SO_NOSIGPIPE, &yes, sizeof yes);
+#endif
+  if (!why) why = start(command, in[1], out[1], err[1], pid, false);
+  shut(in[1]), shut(out[1]), shut(err[1]);
+  Program::Result r;
+  if (why) {
+    shut(in[0]), shut(out[0]), shut(err[0]);
+    return s->finish(s, r, "spawn " + command[0] + (why == ENOENT ? " ENOENT" : why == EACCES ? " EACCES" : " UNKNOWN"));
+  }
+  int wake;
+  {
+    std::lock_guard<std::mutex> l(s->lock);
+    s->pid = pid, wake = s->wake[0];
+    if (s->ended) ::kill(pid, SIGTERM);
+  }
+  for (const int fd : {in[0], out[0], err[0]}) if (fd >= 0) fcntl(fd, F_SETFL, O_NONBLOCK);
+  const auto until = Steady::now() + std::chrono::milliseconds(s->o.ms);
+  const std::string give = s->o.input.value_or("");
+  size_t given = 0;
+  const char *much = nullptr;
+  bool ended = false, exited = false;
+  int status = 0;
+  const auto stop = [&] {
+    std::lock_guard<std::mutex> l(s->lock);
+    s->end();
+    ended = true;
+  };
+  while (!ended && (out[0] >= 0 || err[0] >= 0)) {
+    if (in[0] >= 0 && given == give.size()) shut(in[0]);
+    pollfd p[4] = {{out[0], POLLIN, 0}, {err[0], POLLIN, 0}, {in[0], POLLOUT, 0}, {wake, POLLIN, 0}};
+    const auto left = std::chrono::duration_cast<std::chrono::milliseconds>(until - Steady::now()).count();
+    if (s->o.ms && left <= 0) { stop(); break; }
+    if (::poll(p, 4, s->o.ms ? int(left) + 1 : -1) < 0) continue;
+    if (p[3].revents) { ended = true; break; }
+    if (p[2].revents) {
+#ifdef MSG_NOSIGNAL
+      const ssize_t n = ::send(in[0], give.data() + given, give.size() - given, MSG_NOSIGNAL);
+#else
+      const ssize_t n = ::send(in[0], give.data() + given, give.size() - given, 0);
+#endif
+      if (n > 0) given += size_t(n);
+      else if (errno != EAGAIN && errno != EINTR) shut(in[0]);
+    }
+    for (int k = 0; k < 2; k++) if (p[k].revents) {
+      int &fd = k ? err[0] : out[0];
+      char b[16384];
+      const ssize_t n = ::read(fd, b, sizeof b);
+      if (n > 0 && !s->took(s, k == 1, k ? r.err : r.out, std::string(b, size_t(n)))) {
+        much = k ? "stderr maxBuffer length exceeded" : "stdout maxBuffer length exceeded";
+        stop();
+        break;
+      }
+      if (n == 0 || (n < 0 && errno != EAGAIN && errno != EINTR)) shut(fd);
+    }
+  }
+  shut(in[0]), shut(out[0]), shut(err[0]);
+  // It may go on with both closed: until its time is up, or it's told to end.
+  while (!exited) {
+    const pid_t w = ::waitpid(pid, &status, WNOHANG);
+    if (w == pid || (w < 0 && errno != EINTR)) { exited = true; break; }
+    if (!ended && s->o.ms && Steady::now() >= until) stop();
+    pollfd p{ended ? -1 : wake, POLLIN, 0};
+    if (::poll(&p, 1, 5) > 0) ended = true;
+  }
+  {
+    std::lock_guard<std::mutex> l(s->lock);
+    s->over = true, s->pid = -1;
+    shut(s->wake[0]), shut(s->wake[1]);
+  }
+  r.code = !much && WIFEXITED(status) ? WEXITSTATUS(status) : -1;
+  s->finish(s, std::move(r), much ? much : "");
+}
+} // namespace
+
+bool Program::alone(const std::vector<std::string> &command) {
+  pid_t pid = -1;
+  if (start(command, -1, -1, -1, pid, true) != 0) return false;
+  std::thread([pid] { int s; while (::waitpid(pid, &s, 0) < 0 && errno == EINTR) {} }).detach();
+  return true;
+}
+
+#endif
+
+namespace {
+std::shared_ptr<Program::State> go(Loop &loop, const std::vector<std::string> &command, Program::Options o, Program::Done done) {
+  auto s = std::make_shared<Program::State>();
+  s->loop = &loop, s->o = std::move(o), s->done = std::move(done);
+  for (const auto &a : command) s->name += (s->name.empty() ? "" : " ") + a;
+#ifndef _WIN32
+  if (!pipes(s->wake)) s->wake[0] = s->wake[1] = -1;
+#endif
+  std::thread([s, command] { work(s, command); }).detach();
+  return s;
+}
+} // namespace
+
+Program::Program(Loop &loop, const std::vector<std::string> &command, Options o, Done done) : s_(go(loop, command, std::move(o), std::move(done))) {}
+Program::~Program() {
+  std::lock_guard<std::mutex> l(s_->lock);
+  s_->loop = nullptr;
+  s_->end();
+}
+void Program::end() {
+  std::lock_guard<std::mutex> l(s_->lock);
+  s_->end();
+}
+
+} // namespace td
