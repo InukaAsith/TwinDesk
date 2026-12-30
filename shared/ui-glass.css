@@ -73,11 +73,8 @@
 .glass body::before { content: ""; position: fixed; inset: 0; z-index: -1; background: var(--backdrop); pointer-events: none; }
 .glass #content { background: transparent; }
 .glass #sidebar { background: linear-gradient(180deg, var(--sheen), transparent 30%), var(--frost); border-right: 1px solid var(--line); box-shadow: inset -1px 0 0 var(--lit); }
-/* A page in sections pins its title: a blur of what's under it (the iPad's bar), so it melts into the
-   gradient and frosts the cards passing beneath. The one blur in Glass, the size of the title strip. */
-.glass .page:has(.sections) .page-head { background: transparent; -webkit-backdrop-filter: blur(24px); backdrop-filter: blur(24px); }
-/* The update banner sticks too (updater.css): what scrolls under it is blurred, as under the head, not read through it (#470). */
-.glass .updater-banner { -webkit-backdrop-filter: blur(24px); backdrop-filter: blur(24px); }
+/* The update banner sticks too (updater.css): what scrolls under it isn't read through it (#470). */
+.glass .updater-banner { background-color: var(--base); }
 
 /* ---------- surfaces ---------- */
 .glass .card, .glass .dir-card { border-color: transparent; background: linear-gradient(180deg, var(--sheen), transparent 40%), var(--card); box-shadow: var(--card-shadow); }

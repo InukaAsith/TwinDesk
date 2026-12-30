@@ -32,77 +32,48 @@ body.has-titlebar {
   border-bottom: 1px solid var(--line);
 }
 
-#titlebar .identity {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 0;
-  min-width: 0;
-  flex: 1;
-  -webkit-app-region: drag;
+/* TwinDesk's mark, name and pills head the sidebar. As the list scrolls they go up with it, become small and stay in the
+   bar (on the Mac, beside the window's buttons); back at the top they are in the sidebar again. One element, moved only by
+   transform and opacity along the list's own scroll (scroll-timeline): no script, listener or second copy, and the
+   compositor does it. Nothing to scroll: it stays in the sidebar. --bx, --by: its place in the bar (the mark's middle). */
+body { timeline-scope: --side; }
+#side-scroll { scroll-timeline: --side block; }
+#side-scroll::before { content: ''; flex: none; height: 78px; } /* its place at the top of the list */
+#sidebar { position: relative; }
+.identity { --d: 1; --bx: 12px; --by: 19px; --y: 48px; position: absolute; inset-inline-start: 14px; top: var(--y); width: 196px; height: 60px; padding: 0; margin: 0;
+  display: block; z-index: 5; pointer-events: none; }
+html[dir="rtl"] .identity { --d: -1; padding: 0; }
+.identity :is(.app-mark, .app-word, .app-pills) { transform-origin: 0 0; }
+html[dir="rtl"] .identity :is(.app-mark, .app-word, .app-pills) { transform-origin: 100% 0; }
+.identity .app-mark { width: 60px; height: 60px; }
+.identity .who { --ny: 9px; position: absolute; inset-inline-start: 74px; top: 0; width: 122px; display: block; }
+.identity .who:has(.app-pills > :not([hidden])) { --ny: 0px; }
+.identity .app-name, .identity .app-name:has(> *) { position: absolute; inset-inline-start: 0; top: var(--ny); display: block; width: max-content; height: 22px; font-size: 18px; line-height: 22px; white-space: nowrap; }
+.identity .app-word { display: block; }
+.identity .app-pills { position: absolute; inset-inline-start: 0; top: 24px; width: 100%; display: flex; gap: 5px; } /* as wide as the name: 100% of itself is the name's end */
+.identity .app-pills > * { flex: none; margin: 0; }
+.identity .peer { position: absolute; inset-inline-start: 0; top: calc(var(--ny) + 25px); max-width: 122px; }
+.identity .who:has(.app-pills > :not([hidden])) .peer { top: 44px; }
+.identity :is(.app-mark, .app-word, .app-pills, .peer) { animation: linear both; animation-timeline: --side; animation-range: 0px 78px; }
+.identity .app-mark { animation-name: brand-mark; }
+.identity .app-word { animation-name: brand-word; }
+.identity .app-pills { animation-name: brand-pills; }
+.identity .peer { animation-name: brand-peer; }
+@keyframes brand-mark { to { transform: translate(calc((var(--bx) - 14px) * var(--d)), calc(var(--by) - var(--y) - 10px)) scale(.3333); } }
+@keyframes brand-word { to { transform: translate(calc((var(--bx) - 60px) * var(--d)), calc(var(--by) - var(--y) - var(--ny) - 8px)) scale(.7222); } }
+@keyframes brand-pills { /* first out to the name's end, still under it, then up beside it */
+  60% { transform: translate(calc((var(--bx) - 54px + 72.22%) * var(--d)), calc((var(--by) - var(--y) - var(--ny)) * .6 - 8px)) scale(.94); }
+  to { transform: translate(calc((var(--bx) - 54px + 72.22%) * var(--d)), calc(var(--by) - var(--y) - var(--ny) - 31.5px)) scale(.9); }
 }
-
-#titlebar .identity * {
-  -webkit-app-region: drag;
-}
-
-#titlebar .app-mark {
-  width: 20px;
-  height: 20px;
-  flex: none;
-}
-
-#titlebar .who {
-  display: flex;
-  flex-direction: row;
-  align-items: center;
-  gap: 10px;
-  min-width: 0;
-  flex: 1;
-}
-
-#titlebar .app-name {
-  font-size: 13px;
-  font-weight: 700;
-  line-height: 1.2;
-  letter-spacing: -0.1px;
-  display: inline-flex;
-  align-items: center;
-  flex-wrap: nowrap;
-  gap: 5px;
-  white-space: nowrap;
-  flex: none;
-}
-
-#titlebar .app-name .mesh-pill,
-#titlebar .app-name .pro-pill,
-#titlebar .app-name .portable-pill {
-  margin-left: 0;
-  vertical-align: middle;
-  font-size: 9.5px;
-  padding: 1px 6px;
-}
-
-#titlebar .peer {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 12px;
-  color: var(--muted);
-  min-width: 0;
-  max-width: 320px;
-  padding-left: 10px;
-  border-left: 1px solid var(--line);
-}
-
-#titlebar #peer-text {
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  min-width: 0;
-}
+@keyframes brand-peer { 45%, to { opacity: 0; } to { transform: translateY(-78px); } }
+/* The Mac: no bar of its own, so beside the red, yellow and green. */
+body:not(.has-titlebar) .identity { --bx: 80px; --by: 20px; --y: 50px; }
+html[dir="rtl"] body:not(.has-titlebar) .identity { --bx: 14px; }
+/* First setup has no sidebar: in the bar from the start. */
+body.setup .identity :is(.app-mark, .app-word, .app-pills, .peer) { animation-timeline: auto; animation-duration: 1s; animation-delay: -1s; animation-play-state: paused; }
 
 .titlebar-controls {
+  margin-inline-start: auto;
   display: flex;
   align-items: stretch;
   height: 100%;
@@ -161,7 +132,7 @@ body.has-titlebar {
   color: #fff;
 }
 
-/* Reclaim top space in sidebar now that .identity lives in #titlebar; keep 10px inside the scroll area */
+/* The list starts under the bar; its 10px of room scroll with it. */
 body.has-titlebar #sidebar {
   padding-top: 0;
 }
@@ -169,10 +140,6 @@ body.has-titlebar #sidebar {
 body.has-titlebar #side-scroll,
 body.has-titlebar #sidebar:not(:has(#side-scroll)) {
   padding-top: 10px;
-}
-
-body.has-titlebar #phones {
-  margin-top: 0;
 }
 
 /* About hero badges */
@@ -212,27 +179,10 @@ body.has-titlebar #phones {
   background: linear-gradient(#ff9f0a, #d2691e);
 }
 
-.about-peer {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  margin-top: 4px;
-  font-size: 12px;
-  color: var(--muted);
-}
-
 /* RTL support */
 html[dir="rtl"] #titlebar {
   padding-left: 0;
   padding-right: 12px;
-}
-
-html[dir="rtl"] #titlebar .peer {
-  padding-left: 0;
-  padding-right: 10px;
-  border-left: 0;
-  border-right: 1px solid var(--line);
 }
 
 /* Unified overlay-style scrollbars for sidebar & main content (no top/bottom arrows) */
@@ -309,12 +259,19 @@ html[dir="rtl"] #titlebar .peer {
 }
 
 .glass .page .page-head {
-  background: transparent;
-  -webkit-backdrop-filter: blur(24px);
-  backdrop-filter: blur(24px);
+  background: transparent; /* no blur: it would be made anew at every frame of a scroll */
+  animation: head-over linear both;
+  animation-timeline: --page;
+  animation-range: 0px 14px;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
 }
 
+#content { scroll-timeline: --page block; }
+@keyframes head-over { to { background: var(--base); } }
+
 html.solid.glass:not(.skin) .page .page-head {
+  animation: none;
   background: var(--sheet);
   -webkit-backdrop-filter: none;
   backdrop-filter: none;

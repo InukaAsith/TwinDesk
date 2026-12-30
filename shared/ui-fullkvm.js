@@ -33,7 +33,7 @@
   // TwinDesk Professional (this build): a PRO pill beside the name, as Multi-device's MESH (.pro-pill in the stylesheets).
   if (api) {
     if (document.body && document.body.dataset) document.body.dataset.pro = '1';
-    for (const sel of ['.app-name', '.about-badges']) {
+    for (const sel of ['.app-name .app-pills', '.about-badges']) {
       const target = document.querySelector && document.querySelector(sel);
       if (target && !target.querySelector('.pro-pill')) {
         const pill = document.createElement('span');
