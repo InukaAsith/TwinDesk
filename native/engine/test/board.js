@@ -9,7 +9,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { started } = require('./board-started.js');
-const mac = process.platform === 'darwin';
+const mac = process.platform === 'darwin', win = process.platform === 'win32';
 const [program, watcher] = process.argv.slice(2);
 const wait = (ms) => new Promise((ok) => setTimeout(ok, ms));
 
@@ -110,12 +110,14 @@ const wait = (ms) => new Promise((ok) => setTimeout(ok, ms));
     const back = (await ours.ask('picture')).picture;
     assert.ok(back.size > 3e6, `${back.size} bytes`);
     assert.strictEqual((await app.ask('apart', { a: png, b: back.png })).apart, 0);
-    const b64 = (x) => Buffer.from(x).toString('base64'), hint = 'electron application/osclipboard;format="x-kde-passwordManagerHint"';
-    for (const types of [{ 'text/plain': b64('x') }, { 'text/plain': b64('x'), [hint]: b64('secret') }, { 'text/plain': b64('x'), [hint]: b64('other') }, { 'text/html': b64('<b>x</b>') }]) {
+    const b64 = (x) => Buffer.from(x).toString('base64'), raw = (f) => `electron application/osclipboard;format="${f}"`, hint = raw('x-kde-passwordManagerHint'), off = Buffer.alloc(4).toString('base64');
+    const marks = win ? [[{ [raw('ExcludeClipboardContentFromMonitorProcessing')]: b64('x') }, true], [{ [raw('Clipboard Viewer Ignore')]: b64('x') }, true], [{ [raw('CanIncludeInClipboardHistory')]: off }, true], [{ [raw('CanIncludeInClipboardHistory')]: Buffer.from([1, 0, 0, 0]).toString('base64') }, false]]
+      : [[{ [hint]: b64('secret') }, true], [{ [hint]: b64('other') }, false]];
+    for (const [types, secret] of [[{ 'text/plain': b64('x') }, false], ...marks.map(([m, is]) => [{ 'text/plain': b64('x'), ...m }, is]), [{ 'text/html': b64('<b>x</b>') }, false]]) {
       await app.ask('copy', { types });
       const { concealed } = await app.ask('concealed');
       assert.deepStrictEqual([await ours.ask('info'), (await ours.ask('text')).text, (await ours.ask('picture')).picture], [{ concealed, remote: false }, (await app.ask('text')).text, null], JSON.stringify(types));
-      assert.strictEqual(concealed, types[hint] === b64('secret'));
+      assert.strictEqual(concealed, secret);
     }
     for (const x of ['not a picture', Buffer.from(png, 'base64').subarray(0, 5000)]) assert.strictEqual((await ours.ask('put picture', { png: b64(x) })).ok, false);
     // What a file says beside its pixels (where a photo was taken) stays here.
@@ -125,7 +127,14 @@ const wait = (ms) => new Promise((ok) => setTimeout(ok, ms));
     assert.ok((await ours.ask('put picture', { png: said.toString('base64') })).ok);
     assert.ok(!Buffer.from((await ours.ask('picture')).picture.png, 'base64').includes('secret'));
   });
-  if (!mac) await scene('the program that copied is gone, or never answers', async () => {
+  if (win) await scene('copies are told of once each, and nothing when not watched', async () => {
+    await ours.ask('watch', { on: true }); await wait(300);
+    for (const t of ['a', 'b', 'c']) { await app.ask('put', { text: t }); await wait(300); }
+    await app.ask('put picture', { png: (await app.ask('made', { w: 90, h: 60 })).png }); await wait(500);
+    await ours.ask('watch', { on: false }); await app.ask('put', { text: 'd' }); await wait(300);
+    assert.deepStrictEqual(ours.copies.map((c) => c.initial), [true, false, false, false, false]);
+  });
+  if (!mac && !win) await scene('the program that copied is gone, or never answers', async () => {
     await app.ask('put', { text: 'x' });
     app.end(); await wait(1000);
     assert.deepStrictEqual([(await ours.ask('text')).text, (await ours.ask('picture')).picture], ['', null]);

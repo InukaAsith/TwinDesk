@@ -1,6 +1,9 @@
 /* TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE. */
 html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; background: #000; touch-action: none; user-select: none; -webkit-user-select: none; }
 #video { position: fixed; inset: 0; width: 100%; height: 100%; object-fit: contain; background: #000; }
+/* The picture is the app's own, under the page (viewer.js under). */
+html.under, .under body { background: transparent; }
+.under #video { visibility: hidden; }
 /* Local trackpad feedback stays distinct from the pointer in the video. */
 #pointer-cue {
   position: fixed;

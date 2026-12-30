@@ -733,8 +733,9 @@ class Link extends EventEmitter {
     this.ws = null;
     this.authed = false;
     this.resumeKey = '';
-    // Back off a failed alternate candidate so the next reconnect tries other fresh addresses or last authenticated endpoint.
-    if (!wasAuthed && ws && this.mode === 'session' && this.pairing && (ws.address !== this.pairing.address || ws.port !== this.pairing.port)) {
+    // Back off an address that failed, the stored one too (the host may have another now): the next
+    // attempt is at another one, or at the stored one again when there's none.
+    if (!wasAuthed && ws && this.mode === 'session' && this.pairing) {
       this._markCooldown(`${ws.address}:${ws.port}`);
     }
     if (wasAuthed && this.ilLane) this.ilLane.stop();

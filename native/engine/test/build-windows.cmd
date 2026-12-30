@@ -1,0 +1,28 @@
+@echo off
+rem The engine's pieces and their test programs with Microsoft's compiler, into out\. In a Visual Studio x64 prompt, with cargo
+rem and OpenSSL in %OPENSSL% (else where its installer puts it). `build-windows.cmd engine`: only out\engine.exe (engine.cpp).
+setlocal enabledelayedexpansion
+cd /d "%~dp0\.."
+if not defined OPENSSL set "OPENSSL=%ProgramFiles%\OpenSSL"
+for %%d in (out out\e out\t) do if not exist %%d mkdir %%d
+set "RUSTFLAGS=-C target-feature=+crt-static"
+cargo build --release --lib --manifest-path ..\tdfast\Cargo.toml || exit /b 1
+set "cc=cl /nologo /c /MP /std:c++17 /O2 /EHsc /MT /W3 /WX /utf-8 /DUNICODE /D_UNICODE /DNOMINMAX /DWIN32_LEAN_AND_MEAN /D_CRT_SECURE_NO_WARNINGS /D_CRT_NONSTDC_NO_WARNINGS /D_SILENCE_CXX17_CODECVT_HEADER_DEPRECATION_WARNING"
+set e=ble child_win clip clipone cliprules fclip discovery disk files fx2 fx2engine helper http identity input keys lane lantype layout layoutsync link links loop maclink meshpairing meshserver meshstore netlink pairing pairsync pcscreen portals quiet remoteinput safe screen screens sender server turn upgrade web
+set list=
+for %%f in (%e%) do if exist %%f.cpp set list=!list! %%f.cpp
+set list=!list! board_win.cpp png.cpp windows\png_win.cpp
+%cc% /I"%OPENSSL%\include" /Foout\e\ !list! || exit /b 1
+rc /nologo /fo out\engine.res windows\engine.rc || exit /b 1
+rem The engine as a library: each program takes what it needs.
+lib /nologo /out:out\engine.lib out\e\*.obj ..\tdfast\target\release\tdfast.lib || exit /b 1
+set "libs=/LIBPATH:"%OPENSSL%\lib\VC\x64\MT" libssl_static.lib libcrypto_static.lib ws2_32.lib iphlpapi.lib crypt32.lib bcrypt.lib gdi32.lib advapi32.lib user32.lib ntdll.lib userenv.lib winmm.lib qwave.lib synchronization.lib ole32.lib windowscodecs.lib"
+%cc% /I"%OPENSSL%\include" /Foout\engine.obj engine.cpp || exit /b 1
+link /nologo /MANIFEST:NO /OUT:out\engine.exe out\engine.obj out\engine.res out\engine.lib %libs% || exit /b 1
+if "%1"=="engine" exit /b 0
+set list=
+for %%f in (binmode board clip clipone fclip finder guest host input json keeper keys lane layout layoutsync meshhost meshpair mover netwifi pairing pairsync pcscreen radio remoteinput safe sender solo turn) do set list=!list! test\%%f.cpp
+%cc% /I"%OPENSSL%\include" /Foout\t\ !list! || exit /b 1
+for %%p in (json:json remoteinput:remoteinput board:board sender:sender safe:safe pairsync:pairsync clip:clip clipone:clipone fclip:fclip layout:layout keys:keys layoutsync:layoutsync pairing:pairing meshpair:meshpair lane:lane input:input guest:guest keeper:keeper solo:solo finder:finder radio:ble netwifi:netlink pcscreen:pcscreen turn:turn host:host meshhost:meshhost mover:mover) do for /f "tokens=1,2 delims=:" %%a in ("%%p") do (
+  link /nologo /MANIFEST:NO /OUT:out\%%b-test.exe out\t\%%a.obj out\t\binmode.obj out\engine.res out\engine.lib %libs% || exit /b 1
+)

@@ -224,4 +224,7 @@ pub extern "C" fn td_lane_fence_apply(id: u32, route: u32, mn: u32, cx: f64, cy:
 }
 
 #[no_mangle]
+pub extern "C" fn td_lane_settle(id: u32) { lane::settle_lane(id); }
+
+#[no_mangle]
 pub extern "C" fn td_lane_done(id: u32, es: u32) { lane::done_lane(id, es); }

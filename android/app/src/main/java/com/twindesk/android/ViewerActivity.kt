@@ -64,6 +64,7 @@ import kotlinx.coroutines.delay
 
 class ViewerActivity : ComponentActivity() {
     private var host: WebHost? = null
+    private var picture: TdPicture? = null
     private var started by mutableStateOf(false)
     private var attached = false
     private var viewport: Pair<Int, Int>? = null
@@ -89,9 +90,14 @@ class ViewerActivity : ComponentActivity() {
                 core.screen.videoMetrics(it, data.optInt("generation"), data.optInt("session"), data.optInt("w"), data.optInt("h"),
                     data.optInt("fps", -1), data.optInt("kbps", -1), data.optLong("dropped", -1))
             }
+            if (ev == "place" && data != null) picture?.place(data.optDouble("x"), data.optDouble("y"), data.optDouble("zoom", 1.0))
             if (ev == "playing" && data != null) core.screen.playing(data.optInt("w"), data.optInt("h"))
         }
         host = h
+        if (TdNative.there) {
+            h.view.setBackgroundColor(android.graphics.Color.TRANSPARENT) // the page is black itself until a picture is under it
+            picture = TdPicture(this) { h.post(it) }.also { core.screen.picture = it }
+        }
         h.view.addOnLayoutChangeListener { _, left, top, right, bottom, oldLeft, oldTop, oldRight, oldBottom ->
             if (right - left != oldRight - oldLeft || bottom - top != oldBottom - oldTop) {
                 h.view.removeCallbacks(resize)
@@ -99,7 +105,7 @@ class ViewerActivity : ComponentActivity() {
             }
         }
         val rail = MirrorRail(this).headless() // Auto-rotate and Screenshot, in the bar below
-        setContent { Theme { Viewer(core, h, started, rail) { finish() } } }
+        setContent { Theme { Viewer(core, h, picture, started, rail) { finish() } } }
         Fold.stand(this, lower = false)
     }
 
@@ -136,6 +142,11 @@ class ViewerActivity : ComponentActivity() {
     }
 
     override fun onDestroy() {
+        picture?.let { p ->
+            p.leave()
+            Core.get(this).screen.let { if (it.picture === p) it.picture = null }
+        }
+        picture = null
         host?.destroy()
         host = null
         super.onDestroy()
@@ -144,7 +155,7 @@ class ViewerActivity : ComponentActivity() {
 
 @OptIn(ExperimentalLayoutApi::class)
 @androidx.compose.runtime.Composable
-private fun Viewer(core: Core, host: WebHost, started: Boolean, rail: MirrorRail, close: () -> Unit) {
+private fun Viewer(core: Core, host: WebHost, picture: TdPicture?, started: Boolean, rail: MirrorRail, close: () -> Unit) {
     val v by core.version.collectAsState()
     @Suppress("UNUSED_EXPRESSION") v
     var bar by remember { mutableStateOf(true) }
@@ -210,6 +221,7 @@ private fun Viewer(core: Core, host: WebHost, started: Boolean, rail: MirrorRail
     }
 
     Box(Modifier.fillMaxSize().background(Color.Black).windowInsetsPadding(WindowInsets.displayCutout)) {
+        if (picture != null) AndroidView(factory = { picture.view.also { (it.parent as? android.view.ViewGroup)?.removeView(it) } }, modifier = Modifier.fillMaxSize())
         AndroidView(factory = { host.view.also { (it.parent as? android.view.ViewGroup)?.removeView(it) } }, modifier = Modifier.fillMaxSize())
         if (pad != null) key(pad) { AndroidView(factory = { pad.view }, modifier = Modifier.fillMaxSize()) }
         // A small handle at the top: tap for the bar (the rest of the screen is the Mac's).

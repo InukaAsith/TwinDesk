@@ -4,4 +4,5 @@
 pub mod ffi;
 pub mod lane;
 mod qos;
+mod wait;
 pub mod wire;

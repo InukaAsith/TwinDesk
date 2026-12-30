@@ -19,8 +19,8 @@ void close(int &fd) {
 }
 } // namespace
 
-Child::Child(Loop &loop, const std::vector<std::string> &command, std::function<void(const Json &)> said, std::function<void()> gone)
-    : loop_(loop), said_(std::move(said)), gone_(std::move(gone)) {
+Child::Child(Loop &loop, const std::vector<std::string> &command, std::function<void(const Json &)> said, std::function<void()> gone, size_t line)
+    : loop_(loop), line_(line), said_(std::move(said)), gone_(std::move(gone)) {
   int in[2] = {-1, -1}, out[2] = {-1, -1};
   // A socket for its stdin: writing to one that has ended is an error there, not a signal here.
   if (socketpair(AF_UNIX, SOCK_STREAM, 0, in) == 0 && pipe(out) == 0) {
@@ -89,20 +89,23 @@ void Child::writable() {
 }
 
 void Child::readable() {
-  const auto alive = alive_;
   char b[16384];
   const ssize_t n = read(out_, b, sizeof b);
   if (n < 0 && (errno == EAGAIN || errno == EINTR)) return;
   if (n <= 0) return end();
   got_.append(b, size_t(n));
+  took();
+}
+void Child::took() {
+  const auto alive = alive_;
   for (size_t e; (e = got_.find('\n')) != std::string::npos;) {
     Json m;
-    const bool ok = e < kLine && Json::parse(std::string_view(got_).substr(0, e), m) && m.kind() == Json::Object;
+    const bool ok = e < line_ && Json::parse(std::string_view(got_).substr(0, e), m) && m.kind() == Json::Object;
     got_.erase(0, e + 1);
     if (ok) said_(m);
     if (!*alive) return;
   }
-  if (got_.size() > kLine) end();
+  if (got_.size() > line_) end();
 }
 
 void Child::end() {

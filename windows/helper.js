@@ -12,6 +12,7 @@ const path = require('path');
 const EXE = path.join(__dirname, '..', 'windows-helper', 'bin', 'macshare-winhelper.exe');
 const RESTART_MS = 1000;
 const REQUEST_MS = 3000;
+const MUTE_MS = 10000;
 
 class Helper extends EventEmitter {
   constructor() {
@@ -60,6 +61,9 @@ class Helper extends EventEmitter {
     }
     this.proc = proc;
     this.buf = '';
+    clearTimeout(this.mute);
+    this.mute = setTimeout(() => this.proc === proc && console.warn('[helper] started, and says nothing: the mouse, keyboard, drags and Bluetooth wait for it'), MUTE_MS);
+    if (this.mute.unref) this.mute.unref();
     proc.stdout.setEncoding('utf8');
     proc.stdout.on('data', (d) => this._data(d));
     proc.stderr.on('data', (d) => console.warn('[helper]', String(d).trim()));
@@ -68,6 +72,7 @@ class Helper extends EventEmitter {
     proc.on('exit', (code) => {
       if (this.proc !== proc) return;
       this.proc = null;
+      clearTimeout(this.mute);
       for (const p of this.pending.values()) p.reject(new Error('helper exited'));
       this.pending.clear();
       this.emit('exit', code);
@@ -100,6 +105,7 @@ class Helper extends EventEmitter {
       let msg;
       try { msg = JSON.parse(line); } catch (_) { continue; }
       if (msg.event === 'ready') {
+        clearTimeout(this.mute);
         this.error = '';
         this.emit('ready', msg);
       } else if (msg.event) {

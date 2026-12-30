@@ -48,6 +48,8 @@ private:
     std::function<void()> fn;
   };
   static int64_t steady();
+  void wake(); // from any thread
+  void slept();
   void timers();
   void posted();
 

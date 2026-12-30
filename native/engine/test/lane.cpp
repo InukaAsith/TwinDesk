@@ -5,10 +5,9 @@
 #include "../lane.h"
 #include "../link.h"
 #include "../server.h"
-#include <fcntl.h>
+#include "lines.h"
 #include <fstream>
 #include <iostream>
-#include <unistd.h>
 
 using namespace td;
 
@@ -37,44 +36,34 @@ static int words(Loop &loop) {
     lanes[id]->onUp = [id] { say(Json::List{"up", id}); };
     lanes[id]->onDown = [id] { say(Json::List{"down", id}); };
   };
-  std::string in;
-  fcntl(0, F_SETFL, O_NONBLOCK);
-  loop.watch(0, false, [&](bool, bool) {
-    char b[65536];
-    const ssize_t n = read(0, b, sizeof b);
-    if (n == 0) return loop.stop();
-    if (n > 0) in.append(b, size_t(n));
-    for (size_t e; (e = in.find('\n')) != std::string::npos; in.erase(0, e + 1)) {
-      Json m;
-      Json::parse(in.substr(0, e), m);
-      const std::string &op = m["op"].s(), &id = m["id"].s();
-      const uint32_t r = uint32_t(m["route"].num());
-      if (op == "new") lanes[id] = std::make_shared<Lane>(loop), ears(id);
-      else if (op == "hello") say(Json::List{"hello", lanes[id]->helloField()});
-      else if (op == "offer") {
-        Json f;
-        if (const LanePtr l = pool.offer(m["il"], m["ip"].s(), f)) lanes[id] = l, ears(id), mesh.attach(id);
-        say(Json::List{"offer", f});
-      } else if (op == "accept") say(Json::List{"accept", lanes[id]->accept(m["il"], m["ip"].s())}), mesh.attach(id);
-      else if (op == "stop") lanes[id]->stop();
-      else if (op == "close") lanes[id]->stop(), mesh.forget(id), lanes.erase(id);
-      else if (op == "tcp") Lane::tcpOnly(m["on"].yes());
-      else if (op == "ble") ble = m["on"].yes();
-      else if (op == "take") partner = id, route = r, speed = m["speed"].num(1), mesh.take(id, r);
-      else if (op == "home") mesh.home(partner), route = 0, partner.clear();
-      else if (op == "hold") mesh.hold(partner, m["on"].yes());
-      else if (op == "wire") say(Json::List{"wired", mesh.wire(m["m"], id)});
-      else if (op == "drive") partner = id, mesh.drive.reset(r);
-      else if (op == "idle") mesh.drive.idle(), partner.clear();
-      else if (op == "move") {
-        if (!mesh.drive.move(m["dx"].num(), m["dy"].num(), wss)) say(Json::List{"plain"});
-      } else if (op == "event") mesh.drive.event(m["m"], wss);
-      else if (op == "active") mesh.active(m["on"].yes());
-      else if (op == "sync") say(Json::List{"sync", m["n"], mesh.rtt() >= 0, mesh.drive.quiet()});
-    }
+  lines(loop, [&](const std::string &line) {
+    Json m;
+    Json::parse(line, m);
+    const std::string &op = m["op"].s(), &id = m["id"].s();
+    const uint32_t r = uint32_t(m["route"].num());
+    if (op == "new") lanes[id] = std::make_shared<Lane>(loop), ears(id);
+    else if (op == "hello") say(Json::List{"hello", lanes[id]->helloField()});
+    else if (op == "offer") {
+      Json f;
+      if (const LanePtr l = pool.offer(m["il"], m["ip"].s(), f)) lanes[id] = l, ears(id), mesh.attach(id);
+      say(Json::List{"offer", f});
+    } else if (op == "accept") say(Json::List{"accept", lanes[id]->accept(m["il"], m["ip"].s())}), mesh.attach(id);
+    else if (op == "stop") lanes[id]->stop();
+    else if (op == "close") lanes[id]->stop(), mesh.forget(id), lanes.erase(id);
+    else if (op == "tcp") Lane::tcpOnly(m["on"].yes());
+    else if (op == "ble") ble = m["on"].yes();
+    else if (op == "take") partner = id, route = r, speed = m["speed"].num(1), mesh.take(id, r);
+    else if (op == "home") mesh.home(partner), route = 0, partner.clear();
+    else if (op == "hold") mesh.hold(partner, m["on"].yes());
+    else if (op == "wire") say(Json::List{"wired", mesh.wire(m["m"], id)});
+    else if (op == "drive") partner = id, mesh.drive.reset(r);
+    else if (op == "idle") mesh.drive.idle(), partner.clear();
+    else if (op == "move") {
+      if (!mesh.drive.move(m["dx"].num(), m["dy"].num(), wss)) say(Json::List{"plain"});
+    } else if (op == "event") mesh.drive.event(m["m"], wss);
+    else if (op == "active") mesh.active(m["on"].yes());
+    else if (op == "sync") say(Json::List{"sync", m["n"], mesh.rtt() >= 0, mesh.drive.quiet()});
   });
-  loop.run();
-  loop.unwatch(0);
   return 0;
 }
 

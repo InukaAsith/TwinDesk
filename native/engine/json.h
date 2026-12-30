@@ -12,9 +12,9 @@
 #include <initializer_list>
 #include <string>
 #include <string_view>
+#include <type_traits>
 #include <utility>
 #include <unordered_map>
-#include <type_traits>
 #include <vector>
 
 // Before macOS 13.3 (to_chars) and 26 (from_chars) a Mac's C++ library has neither for doubles.
@@ -38,10 +38,8 @@ public:
   Json(bool b) : kind_(Bool), num_(b) {}
   Json(double d) : kind_(Number), num_(d) {}
   Json(int d) : kind_(Number), num_(d) {}
-  Json(int64_t d) : kind_(Number), num_(double(d)) {}
-  Json(uint64_t d) : kind_(Number), num_(double(d)) {}
-  // The whole numbers that are none of these: size_t is another type than uint64_t on a Mac.
-  template <class T, class = std::enable_if_t<std::is_integral_v<T> && !std::is_same_v<T, char>>> Json(T d) : kind_(Number), num_(double(d)) {}
+  // Whole numbers of every kind: size_t is another type than uint64_t on a Mac.
+  template <class T, std::enable_if_t<std::is_integral_v<T> && !std::is_same_v<T, char>, int> = 0> Json(T d) : kind_(Number), num_(double(d)) {}
   Json(const char *s) : kind_(String), str_(s) {}
   Json(std::string s) : kind_(String), str_(std::move(s)) {}
   Json(List l) : kind_(Array), list_(std::move(l)) {}

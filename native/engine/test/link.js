@@ -24,6 +24,9 @@ const cert = (n) => {
   return { key: fs.readFileSync(`${base}/${n}.key`), cert: c, fp: new crypto.X509Certificate(c).fingerprint256.replace(/:/g, '').toLowerCase() };
 };
 const MINE = cert('mine'), OTHER = cert('other');
+// This computer's own network, for the Mac's: made up as one we're on, with another address of ours.
+const LAN = Object.values(os.networkInterfaces()).flat().find((i) => i.family === 'IPv4' && !i.internal);
+if (LAN) process.env.IFACES = JSON.stringify({ en0: [{ family: 'IPv4', address: LAN.address.replace(/\d+$/, (n) => (n === '250' ? '249' : '250')), netmask: LAN.netmask, internal: false }] });
 const TOKEN = 'a1'.repeat(32);
 
 // A computer to connect to. It says only what the scene tells it, and notes what it hears.
@@ -112,7 +115,7 @@ class Scene {
     const names = new Map(this.hosts.map((h) => [h.port, h.name]));
     const by = {};
     for (const [who, ...x] of this.log) {
-      (by[who] = by[who] || []).push(JSON.parse(JSON.stringify(x, (k, v) => (typeof v === 'string' ? (/^[0-9a-f]{32,}$/.test(v) && v !== TOKEN && v !== MINE.fp ? '<hex>' : k === 'code' && /^\d{6}$/.test(v) ? '<code>' : v.replace(/:(\d{4,5})\b/g, (a, p) => (names.has(+p) ? `:${names.get(+p)}` : a))) : k === 'port' && names.has(v) ? names.get(v) : k === 'ts' ? 0 : v))));
+      (by[who] = by[who] || []).push(JSON.parse(JSON.stringify(x, (k, v) => (typeof v === 'string' ? (/^[0-9a-f]{32,}$/.test(v) && v !== TOKEN && v !== MINE.fp ? '<hex>' : k === 'code' && /^\d{6}$/.test(v) ? '<code>' : v.replace(/:(\d{4,5})\b/g, (a, p) => (names.has(+p) ? `:${names.get(+p)}` : a))) : k === 'port' && names.has(v) ? names.get(v) : k === 'ts' ? 0 : k === 'lastSeen' && v > 1e12 ? 'now' : v))));
     }
     return by;
   }
@@ -169,7 +172,7 @@ const SCENES = {
     }
     ws = await go({ macName: '' }); await h.got(ws, 'pair.start'); say(ws, { t: 'error', code: 'pair_refused' }); await s.phase('failed');
     s.op('pair', { address: '127.0.0.1', port: 1 }); await s.phase('failed');
-    s.op('pair', { address: 'ble:x', id: 'x', macName: 'Phone' }); await s.phase('failed');
+    if (s.sys !== 'mac') { s.op('pair', { address: 'ble:x', id: 'x', macName: 'Phone' }); await s.phase('failed'); }
     s.op('cancel'); await s.until('the end', (x) => x[1] === 'state' && !x[3]);
   },
   async refusals(s) {
@@ -182,7 +185,7 @@ const SCENES = {
     }
     for (const e of [{ code: 'replaced' }, { code: 'released' }, { code: 'released', message: 'It let go' }, { code: 'asleep', message: 'x' }]) {
       const ws = await h.welcome(); await s.event('welcome'); say(ws, { t: 'error', ...e }); ws.close(1008); await s.event('closed');
-      if (e.code === 'asleep' && s.win) continue; // unknown there: it comes again by itself
+      if (e.code === 'asleep' && (s.win || s.sys === 'mac')) continue; // unknown there: it comes again by itself
       await s.state('stopped'); await sleep(60); s.op('connect');
     }
     const ws = await h.sock(); await h.got(ws, 'hello'); say(ws, { t: 'error', code: 'bad_token' }); await s.state('not_paired');
@@ -222,6 +225,7 @@ const SCENES = {
     await sleep(100);
   },
   async bluetooth(s) {
+    if (s.sys === 'mac') return s.begin(); // the Mac is never the one that dials over it
     const h = await s.host();
     s.begin(s.stored(h, { address: '127.0.0.4', port: 1 })); s.op('ble', { near: true, port: h.port }); s.op('start');
     const b = await h.welcome(); await s.event('welcome');
@@ -238,6 +242,39 @@ const SCENES = {
     b.terminate(); await s.event('closed');
     s.op('ble', { near: true, port: 0 }); await sleep(1300);
     s.op('ble', { near: false }); await sleep(2200);
+  },
+  // The Mac moves a session to a better network by itself: the last number of the address says how good.
+  async better(s) {
+    if (s.sys !== 'mac') return s.begin();
+    const h = await s.host('host', MINE, '127.0.0.9'), g = await s.host('second', MINE, '127.0.0.30', h.port), x = await s.host('other', OTHER, '127.0.0.40', h.port), y = await s.host('third', MINE, '127.0.0.50', h.port);
+    const at = (...l) => ({ address: `127.0.0.${l[0]}`, port: h.port, addrs: l.map((n) => ({ address: `127.0.0.${n}`, port: h.port })) });
+    s.begin(s.stored(h, { address: '127.0.0.9' })); s.op('start');
+    const a = await h.welcome({ lan: ['127.0.0.2', '10.0.0.1', '0.0.0.0', 5, '203.0.113.9', 'x'], lanPort: h.port }); await s.event('welcome');
+    s.op('seen', { v: at(9, 30), better: true }); // the cable went in
+    let b = await g.sock(); assert.strictEqual((await g.got(b, 'hello')).resume, 'r1'); say(b, { t: 'clip', early: 1 }); say(b, 'x'); say(b, { t: 'welcome' }); say(b, { t: 'welcome', resumed: true });
+    await s.event('transport'); say(b, { t: 'clip', n: 1 }); await s.until('it', (l) => l[1] === 'message');
+    s.op('send', { m: { t: 'clip', a: 1 } }); await g.got(b, 'clip');
+    s.op('seen', { v: at(30, 40), better: true }); await x.sock(); await sleep(300); // someone else's
+    s.op('seen', { v: at(30, 40, 50), better: true });
+    const c = await y.sock(); await y.got(c, 'hello'); say(c, { t: 'error', code: 'bad_message' }); // it won't; again a little later
+    const d = await y.sock(); await y.got(d, 'hello'); // says nothing: again later
+    const e = await y.sock(); await y.got(e, 'hello'); s.op('busy', { on: true, partner: true }); await sleep(100); say(e, { t: 'welcome', resumed: true }); await sleep(300); // the mouse is on it: not now
+    s.op('busy', { on: true });
+    b.close(1001); await s.event('closed'); // the best of them
+    const f = await y.welcome({ lan: [] }); await s.event('welcome');
+    y.close(); await s.event('closed');
+    b = await g.welcome(); await s.event('welcome');
+    void a; void f;
+  },
+  // Its own list of addresses, when discovery sees nothing: what the host said (this computer's own network).
+  async told(s) {
+    if (s.sys !== 'mac' || !LAN) return s.begin();
+    const h = await s.host('host', MINE, '0.0.0.0');
+    s.begin(s.stored(h)); s.op('start');
+    const a = await h.sock(); await h.got(a, 'hello'); say(a, { t: 'welcome', resume: 'r', lan: [LAN.address, LAN.address], lanPort: h.port });
+    await s.event('welcome');
+    const b = await h.sock(); await h.got(b, 'hello'); say(b, { t: 'welcome', resumed: true }); await s.event('transport');
+    b.close(1001); await s.event('closed'); await h.welcome({ lan: 5 }); await s.event('welcome');
   },
   async silence(s) {
     const h = await s.host();
@@ -320,8 +357,11 @@ async function random(both, seed) {
     }
   }
   await settle();
+  // One that's still dialling is cut off somewhere on its way: how far that connection came is chance.
+  const cut = both.some((s, k) => dialling(s, hosts[k])) ? Math.min(...hosts.map((h) => h.socks.length)) : Infinity;
   for (const s of both) { s.op('destroy'); s.op('disconnect'); }
-  await sleep(80);
+  await sleep(380);
+  for (const s of both) s.log = s.log.filter(([who]) => !(/^host\d+$/.test(who) && Number(who.slice(4)) >= cut));
 }
 
 // The first place where they differ, in each voice.
@@ -338,11 +378,11 @@ const sorted = (v) => (Array.isArray(v) ? v.map(sorted) : v && typeof v === 'obj
 
 const inTime = (p, ms = 70000) => { let t; return Promise.race([p, new Promise((_, no) => { t = setTimeout(() => no(new Error('it never ended')), ms); })]).finally(() => clearTimeout(t)); };
 const T0 = Date.now();
-const LONG = ['pairingFails', 'bluetooth', 'silence', 'refusals', 'quiet'];
+const LONG = ['better', 'pairingFails', 'bluetooth', 'silence', 'refusals', 'quiet'];
 module.exports = { inTime, Scene, Host, say, sleep, sorted, differ, base, MINE, OTHER, TOKEN, program, seed0, only };
 if (require.main === module) (async () => {
   const jobs = [];
-  for (const sys of ['linux', 'windows']) for (const mesh of [false, true]) {
+  for (const [sys, mesh] of [['linux', false], ['linux', true], ['windows', false], ['windows', true], ['mac', true]]) {
     for (const n of Object.keys(SCENES)) jobs.push([n, sys, mesh, 0]);
     for (let k = 0; k < 6; k++) jobs.push(['random', sys, mesh, Number(seed0) + k]);
   }

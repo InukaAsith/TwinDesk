@@ -241,7 +241,7 @@ html[dir="rtl"] #titlebar {
   padding-right: 28px;
 }
 
-/* Pin all page headers to the top consistently */
+/* Every page's title stays at the top; Home's is a welcome, and goes with the page */
 .page .page-head {
   position: sticky;
   top: 0;
@@ -249,21 +249,28 @@ html[dir="rtl"] #titlebar {
   background: var(--content);
 }
 
-.glass .page .page-head {
-  background: transparent; /* no blur: it would be made anew at every frame of a scroll */
+#page-home .page-head { position: static; background: none; }
+
+/* On glass, what passes under the title is blurred. The blur is a layer of its own, there only once the page is scrolled. */
+.glass .page .page-head { background: none; }
+
+.glass .page:not(#page-home) .page-head::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  -webkit-backdrop-filter: blur(24px);
+  backdrop-filter: blur(24px);
+  opacity: 0;
   animation: head-over linear both;
   animation-timeline: --page;
   animation-range: 0px 14px;
-  -webkit-backdrop-filter: none;
-  backdrop-filter: none;
 }
 
 #content { scroll-timeline: --page block; }
-@keyframes head-over { to { background: var(--base); } }
+@keyframes head-over { to { opacity: 1; } }
 
-html.solid.glass:not(.skin) .page .page-head {
-  animation: none;
-  background: var(--sheet);
-  -webkit-backdrop-filter: none;
-  backdrop-filter: none;
-}
+html.solid.glass:not(.skin) .page:not(#page-home) .page-head::before { content: none; }
+
+html.solid.glass:not(.skin) .page:not(#page-home) .page-head { background: var(--sheet); }

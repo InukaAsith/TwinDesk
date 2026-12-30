@@ -17,6 +17,7 @@ let w = null; // the world that's on
 const list = (text) => text.trim().split('\r\n').map((u) => decodeURIComponent(new URL(u).pathname));
 const Module = require('module'), load = Module._load;
 Module._load = function (name, ...a) {
+  if (name === 'path') return path.posix; // on Windows too: the world's files are the same everywhere
   if (name === 'ws') return {}; // webhub.js wants it; only its freeName is used here
   if (name !== 'electron') return load.call(this, name, ...a);
   return {
