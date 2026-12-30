@@ -368,7 +368,7 @@ async function stall(p, from) {
   for (const r of [p.relay, p.relay2]) r.after(6 * MB);
   await p.start(from, 'a', 60 * MB);
   await a.until((e) => e[0] === 'unsent', 'unsent', 0, 45000);
-  await sleep(1000);
+  if (p.how.fx2 !== false) await b.until((e) => e[0] === 'fail', 'fail', 0, 15000); // its half minute began later
   return p.said(a, b, 'a');
 }
 
@@ -522,6 +522,8 @@ async function storm(kinds, how) {
   const rnd = (n) => { x = (Math.imul(x, 1103515245) + 12345) >>> 0; return (x >>> 8) % n; };
   const p = new Pair(kinds, { ...how, relay: true });
   await p.open();
+  // As the apps do: the receiver says it failed, the sender stops. (By itself a host may wait 10 minutes for ranges nobody asks for.)
+  for (const [a, b] of [[p.host, p.guest], [p.guest, p.host]]) { const was = a.onEvent; a.onEvent = (e) => { was(e); if (e[0] === 'fail') b.do('cancel', { id: e[1] }); }; }
   let came = 0;
   for (let round = 0; round < 3; round++) {
     const l = [];
