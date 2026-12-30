@@ -392,8 +392,15 @@ release tags for the old clients: `git fetch --tags`.
   between two PulseAudio servers, with today's app in a real Electron: no gaps, 58 ms late, where today's app is 156 ms late.
 - **Done on Linux**: `loopback.js`, what makes the `TwinDesk-Sound` source (`engine/loopback`, `loopback_linux`: `Loopback::system`).
   `test/loopback.js`: random scripts against today's, and a real PulseAudio. `pids` has to have the engine's and `tdsound`'s.
-- **Not joined, not there yet**: the Mac's and Windows' speakers and capture
-  (`SoundSystem` in `screen/sound.h`), sound over TdStream, relays. Not heard by anyone on real speakers.
+- **Done on Linux**: this computer's sound with its screen (`screen/screensound`, in `tdscreen`): TdStream's own lane, and a track beside the
+  picture through WebRTC. `both.js`: a tone in one PulseAudio comes out of the other's, 51 to 56 ms late, muted when it should be.
+- **Written, not heard anywhere yet**: the Mac's (`mac/sound.mm`) and Windows' (`windows/sound.cpp`) speakers and capture.
+  `soundreal` tries them on GitHub's machines.
+- **Not there yet**: sound over TdStream in the Android viewer, relays, `sound-local.js`, `mac/audio*.js`' own ways (muting the Mac,
+  the screen's sound instead of the other). Not heard by anyone on real speakers.
+- **For main**, the screen's sound: `Screens::Hooks::sound` and `soundOff` are `Loopback`'s acquire and release (Linux; elsewhere a label that
+  isn't empty: Windows leaves out the program with that number, or for any other word the engine's own), `playing` is `{on, volume}`
+  from `monitor.mute` and `monitor.volume`, and `applyAudio()` when those change. Without them all is as before.
 - **For main**: one `tdsound` for all devices, as `Child`; each line has the device's `id`. `Sound::Hooks::open` says `{t:'open', id}` to it (and
   starts it if it isn't there), `toWin` says its words with the `id` put in, what it says goes to the `fromWin` of its `id`, `close` says
   `{t:'close', id}`; the last one closed: end it. If it ends by itself: `gone()` of each. It has to be one: a Mac can leave out of the

@@ -10,8 +10,9 @@ const os = require('os');
 const path = require('path');
 const ROOT = path.join(__dirname, '../../..');
 const RATE = 48000;
+const sleep = (ms) => new Promise((ok) => setTimeout(ok, ms));
 
-if (process.versions.electron) app(); else run().then((bad) => process.exit(bad ? 1 : 0), (e) => { console.error(e); process.exit(1); });
+if (process.versions.electron) app(); else if (require.main === module) run().then((bad) => process.exit(bad ? 1 : 0), (e) => { console.error(e); process.exit(1); });
 
 // ---- today's app ----
 
@@ -34,9 +35,7 @@ function app() {
 
 // ---- the test ----
 
-async function run() {
-  const [tdsound, electron] = process.argv.slice(2).map((p) => path.resolve(p));
-  const sleep = (ms) => new Promise((ok) => setTimeout(ok, ms));
+function tools() {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'tdsound-')), started = [];
   const start = (cmd, args, env = {}, stdio = ['pipe', 'pipe', 'ignore']) => { const c = cp.spawn(cmd, args, { stdio, env: { ...process.env, ...env } }); c.on('error', (e) => { throw e; }); if (c.stdin) c.stdin.on('error', () => {}); started.push(c); return c; };
   process.on('exit', () => { for (const c of started) c.kill('SIGKILL'); fs.rmSync(tmp, { recursive: true, force: true }); });
@@ -44,9 +43,9 @@ async function run() {
   async function computer(name) { // a sound server with speakers that keep time and are heard by nobody
     const socket = path.join(tmp, name), env = { PULSE_SERVER: `unix:${socket}`, PULSE_RUNTIME_PATH: path.join(tmp, `${name}-run`), HOME: tmp };
     start('pulseaudio', ['-n', '--daemonize=no', '--exit-idle-time=-1', '--use-pid-file=no', '--disable-shm=yes', '-L', `module-native-protocol-unix socket=${socket} auth-anonymous=1`,
-      '-L', 'module-null-sink sink_name=spk rate=48000 sink_properties=device.description=Speakers', '-L', 'module-null-sink sink_name=hdmi rate=48000 sink_properties=device.description=HDMI'], env, 'ignore');
+      '-L', 'module-null-sink sink_name=spk rate=48000 sink_properties=device.description=Speakers', '-L', 'module-null-sink sink_name=hdmi rate=48000 sink_properties=device.description=HDMI'], env, ['ignore', 'ignore', fs.openSync(path.join(tmp, `${name}.log`), 'w')]);
     const pactl = (...a) => cp.execFileSync('pactl', a, { env: { ...process.env, ...env }, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
-    for (let k = 0; ; k++) { try { pactl('set-default-sink', 'spk'); break; } catch (e) { if (k > 50) throw e; await sleep(100); } }
+    for (let k = 0; ; k++) { try { pactl('set-default-sink', 'spk'); break; } catch (e) { if (k > 100) throw new Error(`no PulseAudio: ${fs.readFileSync(path.join(tmp, `${name}.log`), 'utf8').slice(-1500)}`); await sleep(100); } }
     return { env, pactl };
   }
   // What a source gives, with when it came: the parts of `ms` ms are measured later.
@@ -85,6 +84,13 @@ async function run() {
     for (let k = 0; k + 240 <= n; k += 24) if (pitch(k, 3000, 1) > 0.05) { marks.push(clock + k / 48); right = Math.max(right, pitch(k + 2400 < n - 240 ? k + 2400 : k, 440, 1)); k += 40000; }
     return { level: usual, off: levels.filter((l) => Math.abs(l - usual) > usual / 3).length / levels.length, marks: marks.slice(1), secs: n / RATE, mono: right > 0.05 }; // the first may be half of one
   }
+  return { start, computer, record, tone, measure };
+}
+module.exports = tools;
+
+async function run() {
+  const [tdsound, electron] = process.argv.slice(2).map((p) => path.resolve(p));
+  const { start, computer, record, tone, measure } = tools();
 
   function side(kind, c, audio, hear) {
     const own = kind === 'today';

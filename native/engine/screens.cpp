@@ -85,6 +85,7 @@ void Screens::message(const Json &m, const void *ws) {
   if (t.is("stream.stop")) viewerGone();
   sender_.message(m, ws);
   pcScreen_.message(m);
+  if (t.is("stream.info")) audio_ = m["audio"].yes(), applyAudio();
   screen_.message(m, on_.peerName());
 }
 
@@ -106,8 +107,11 @@ PcScreen::Hooks Screens::pcScreenHooks() {
     for (const auto &d : displays_) all.push_back({d.id, d.label, d.id});
     fn(all);
   };
-  h.sound = [](std::function<void(std::string, std::string)> fn) { fn("", ""); }; // the piece `sound`
-  h.soundOff = [] {};
+  h.sound = [this](std::function<void(std::string, std::string)> fn) {
+    if (on_.sound) on_.sound(fn);
+    else fn("", "");
+  };
+  h.soundOff = [this] { if (on_.soundOff) on_.soundOff(); };
   h.change = [this] {
     pcScreen_.sendState();
     if (on_.change) on_.change();
@@ -135,9 +139,10 @@ int Screens::start(const PcScreen::Start &o) {
   }
   const int s = sending_ = sender_.number();
   const std::string key = randomHex(32);
+  const bool audio = !o.audioLabel.empty();
   sharer_ = std::make_unique<Child>(loop_, std::vector<std::string>{program_, "share"},
-    [this, s, key, w = o.width, h = o.height](const Json &m) {
-      if (m["say"].is("ready") && port(m)) return on_.send({{"t", "tds.offer"}, {"session", s}, {"port", m["port"]}, {"key", key}, {"width", w}, {"height", h}});
+    [this, s, key, audio, w = o.width, h = o.height](const Json &m) {
+      if (m["say"].is("ready") && port(m)) return on_.send({{"t", "tds.offer"}, {"session", s}, {"port", m["port"]}, {"key", key}, {"width", w}, {"height", h}, {"audio", audio}});
       sharerSaid(s, m);
     },
     [this, s, alive = alive_] { // it ended by itself: the capture broke
@@ -145,6 +150,7 @@ int Screens::start(const PcScreen::Start &o) {
     });
   Json m{{"op", "share"}, {"key", key}, {"width", o.width}, {"height", o.height}, {"fps", o.fps}, {"mbps", o.mbps}, {"h265", true},
     {"x", o.rect.x}, {"y", o.rect.y}, {"w", o.rect.w}, {"h", o.rect.h}};
+  if (audio) m.set("audioLabel", o.audioLabel);
 #ifdef __APPLE__
   m.set("display", strtod(o.sourceId.c_str(), nullptr));
 #endif
@@ -245,6 +251,13 @@ void Screens::sayTitle() {
   if (viewer_) viewer_->say({{"op", "title"}, {"title", title_}});
 }
 
+// Screen sound: played only when the other side shares it with the screen; local volume.
+void Screens::applyAudio() {
+  if (!viewer_) return;
+  const Json p = on_.playing ? on_.playing() : Json{{"on", true}, {"volume", 1}};
+  viewer_->say({{"op", "audio"}, {"on", audio_ && p["on"].yes()}, {"volume", p["volume"]}});
+}
+
 void Screens::openWindow() {
   if (viewer_) return viewer_->say({{"op", "front"}});
   viewer_ = std::make_unique<Child>(loop_, std::vector<std::string>{program_, "view"}, [this](const Json &m) { viewerSaid(m); }, [this, alive = alive_] {
@@ -253,6 +266,7 @@ void Screens::openWindow() {
   window_ = {true, false, false}; // shown when it says so
   title_ = on_.peerName().empty() ? "TwinDesk" : on_.peerName();
   sayTitle();
+  applyAudio();
 }
 
 void Screens::viewerSaid(const Json &m) {
@@ -275,7 +289,7 @@ void Screens::viewerSaid(const Json &m) {
   }
   if (!watched_ || !m["session"].is(watched_)) return; // of one before
   if (say.is("ready") && port(m)) on_.send({{"t", "tds.answer"}, {"session", watched_}, {"port", m["port"]}});
-  else if (say.is("showing")) screen_.onInfo("Shared screen", m["width"].i(), m["height"].i(), on_.peerName());
+  else if (say.is("showing")) screen_.message(Json{{"t", "stream.info"}, {"name", "Shared screen"}, {"width", m["width"]}, {"height", m["height"]}, {"audio", audio_}}, on_.peerName());
   else if (say.is("stats")) {
     in_ = m;
     screen_.stats(m);
@@ -290,7 +304,8 @@ void Screens::viewerSaid(const Json &m) {
 void Screens::offer(const Json &m) {
   if (!session(m) || !port(m) || !isHex(m["key"].s(), 64)) return;
   if (!viewer_) return on_.send({{"t", "tds.leave"}, {"session", m["session"]}}); // closed meanwhile
-  watched_ = m["session"].i(), watching_ = in_ = Json();
+  watched_ = m["session"].i(), watching_ = in_ = Json(), audio_ = m["audio"].yes();
+  applyAudio();
   viewer_->say({{"op", "join"}, {"session", watched_}, {"key", m["key"]}, {"ip", on_.address()}, {"port", m["port"]}});
 }
 

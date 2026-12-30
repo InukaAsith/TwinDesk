@@ -37,7 +37,7 @@ encoding, decoding and drawing.
 
 | Message | Direction | |
 |---|---|---|
-| `tds.offer {session, port, key, width, height}` | sharer to viewer | its UDP port; `key`: 32 random bytes as hex, new each time |
+| `tds.offer {session, port, key, width, height, audio?}` | sharer to viewer | its UDP port; `key`: 32 random bytes as hex, new each time |
 | `tds.answer {session, port}` | viewer to sharer | the viewer's port. Both send to the other, so it's enough if one side's firewall lets the other in |
 | `tds.stop {session}` | sharer to viewer | |
 | `tds.leave {session, why?}` | viewer to sharer | the line didn't come up in 6 s, was silent for 5 s, or the window closed |
