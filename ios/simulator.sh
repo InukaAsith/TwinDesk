@@ -27,7 +27,8 @@ for name in "$@"; do
   sleep 2; shoot "$d" "$f-home"
   # The pages as they look: -td.page and -td.section, read in the simulator only (RootView, SettingsView).
   for p in connection clipboard notifications general general/general general/appearance general/connections; do
-    sim 20 terminate "$d" $ID; sim 60 launch "$d" $ID -intro.v 3.6 -td.page "${p%%/*}" $(case $p in */*) echo "-td.section ${p##*/}";; esac) >/dev/null; sleep 4; shoot "$d" "$f-${p/\//-}"
+    part=""; [ "${p##*/}" = "$p" ] || part="${p##*/}"
+    sim 20 terminate "$d" $ID; sim 60 launch "$d" $ID -intro.v 3.6 -td.page "${p%%/*}" -td.section "$part" >/dev/null; sleep 4; shoot "$d" "$f-$(echo "$p" | tr / -)"
   done
   sim 40 shutdown "$d"
 done
