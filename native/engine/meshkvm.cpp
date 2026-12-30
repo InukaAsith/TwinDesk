@@ -9,7 +9,7 @@ constexpr int kTakeMs = 1000, kSilenceMs = 2000, kSilenceBleMs = 6000, kMoveBleM
               kToggleGapMs = 300, kRequestMs = 3000, kPortalVersion = 3;
 constexpr double kBleBacklog = 512, kIpBacklog = 64 * 1024;
 const char *const kOffBle = "Cursor sharing is off over Bluetooth";
-const char *const kOs[] = {"mac", "win", "linux"}, *const kMode[] = {"home", "driving", "driven"};
+const char *const kMode[] = {"home", "driving", "driven"};
 
 bool no(const Json &v) { return v.kind() == Json::Bool && !v; } // === false
 double number(const Json &v) { // Number(v) || 0
