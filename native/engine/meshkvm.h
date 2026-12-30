@@ -5,6 +5,7 @@
 // engine/test/kvm.js holds it against the three.
 #pragma once
 #include "keys.h"
+#include "kvmparts.h"
 #include "lane.h"
 #include "layoutsync.h"
 #include "moves.h"
@@ -230,7 +231,6 @@ private:
   void injectEv(const Json &ev);
   void laneMove(double dx, double dy, const std::string &from);
   void gesture(const Json &m, const std::string &from);
-  void combo(const std::vector<const char *> &codes);
   bool canRelay(const std::string &to) const;
   void relayTo(const std::string &to, Side side, double offset, bool viaTake = false);
   void relayBack(std::optional<double> offset);
@@ -263,7 +263,7 @@ private:
   std::optional<Sub> sub_;
   bool keyboardOnly_ = false, locked_ = false, dragPending_ = false, drivenMouse_ = false, flags_ = false;
   int64_t lockAt_ = 0;
-  int accept_ = 0, keepalive_ = 0, silence_ = 0, pinch_ = 0;
+  int accept_ = 0, keepalive_ = 0, silence_ = 0;
   std::optional<Drag> dragOut_;
   std::vector<std::string> dragPaths_;
   std::map<std::string, bool> dragPolicy_;
@@ -271,8 +271,6 @@ private:
   std::optional<std::string> sidesKey_, dragKey_;
   Json tapError_;
   Side leftBy_ = NoSide, returnSide_ = NoSide, viaSide_ = NoSide;
-  double zoom_ = 0;
-  bool pinching_ = false;
   std::optional<WheelScale> wheel_;
   bool wheelLines_ = false;
 
@@ -290,6 +288,7 @@ private:
   LockKey lockKey_;
   JumpKeys jumps_;
   CapsSync caps_;
+  kvmpart::Gestures gestures_;
 };
 
 } // namespace td
