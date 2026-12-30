@@ -157,7 +157,7 @@ function loadSettings() {
   out.rezume = require('../shared/rezume.js').normalize(s.rezume);
   out.modules = require('../shared/modules.js').normalize(s.modules); // General › Modules
   out.ui.language = require('../shared/i18n.js').savedLanguage(out.ui.language);
-  { const Look = require('../shared/look.js'); out.ui.style = Look.style(out.ui.style); out.ui.theme = Look.theme(out.ui.theme); out.ui.accent = Look.accent(out.ui.accent); out.ui.themeAccent = Look.themeAccent(out.ui.themeAccent); out.ui.backdrop = Look.backdrop(out.ui.backdrop); out.ui.logo = Look.logo(out.ui.logo); }
+  { const Look = require('../shared/look.js'); out.ui.style = Look.style(out.ui.style); out.ui.theme = Look.theme(out.ui.theme); out.ui.accent = Look.accent(out.ui.accent); out.ui.themeAccent = Look.themeAccent(out.ui.themeAccent); out.ui.backdrop = Look.backdrop(out.ui.backdrop); out.ui.logo = Look.logo(out.ui.logo); out.ui.brand = Look.brand(out.ui.brand); }
   if (s.ui && s.ui.setupSkipped && s.ui.setupDone === undefined) out.ui.setupDone = true;
   if ((s.rev || 0) < 7) { // Clipboard instant by default
     out.clipboard.mode = 'instant';

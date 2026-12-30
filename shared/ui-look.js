@@ -105,6 +105,9 @@
     'at-bar': () => screen(16, 5, 64, 41, r('line', 18, 37, 60, 7, 1) + r('win', 36, 38.5, 4, 4, 1) + r('acc', 43, 37.5, 6, 6, 1.5) + r('win', 52, 38.5, 4, 4, 1)),
     'at-tray': () => screen(16, 5, 64, 41, r('line', 18, 37, 60, 7, 1) + r('win', 58, 38.5, 4, 4, 2) + r('win', 64, 38.5, 4, 4, 2) + r('acc', 70, 37.5, 6, 6, 3)),
     'at-menubar': () => screen(16, 5, 64, 41, r('line', 18, 7, 60, 6, 1) + r('win', 60, 8, 4, 4, 2) + r('acc', 67, 7, 6, 6, 3)),
+    // The logo and name: heading the sidebar, or small in the title bar
+    'brand-side': () => r('win', 12, 8, 72, 44, 4) + r('scr', 12, 14, 24, 38, 4) + r('acc', 16, 18, 7, 7, 2) + r('line', 25, 20, 8, 3, 1.5) + [30, 36, 42].map((y) => r('line', 16, y, 16, 3, 1.5)).join('') + r('line', 42, 21, 34, 3, 1.5) + r('line', 42, 28, 34, 3, 1.5) + r('line', 42, 35, 22, 3, 1.5),
+    'brand-bar': () => r('win', 12, 8, 72, 44, 4) + r('scr', 12, 16, 24, 36, 4) + r('acc', 15, 10, 4.5, 4.5, 1.3) + r('line', 21.5, 11, 12, 2.5, 1.2) + [21, 27, 33, 39].map((y) => r('line', 16, y, 16, 3, 1.5)).join('') + r('line', 42, 21, 34, 3, 1.5) + r('line', 42, 28, 34, 3, 1.5) + r('line', 42, 35, 22, 3, 1.5),
     'at-page': () => r('win', 12, 8, 72, 44, 4) + r('scr', 12, 8, 20, 44, 4) + r('line', 16, 15, 12, 3, 1.5) + r('line', 16, 22, 12, 3, 1.5) + r('acc', 38, 14, 40, 12, 3) + r('line', 38, 31, 40, 3, 1.5) + r('line', 38, 38, 26, 3, 1.5),
     'ctl-top': () => phone(strip(35.5, 6, 25, 7)),
     'ctl-side': () => phone(r('acc', 66, 10, 9, 40, 3) + dots(70.5, 22, 0, 8)),
@@ -226,6 +229,7 @@
   UI.look = (look) => {
     if (look && look.style) {
       [document.documentElement.dataset.logo, document.documentElement.dataset.logoTone = ''] = (look.logo || '').split('-');
+      document.documentElement.dataset.brand = look.brand || '';
       document.documentElement.classList.toggle('glass', look.skin ? look.skin.base === 'glass' : look.style !== 'simple');
       document.documentElement.classList.toggle('solid', !look.skin && look.style !== 'simple' && look.backdrop === 'solid');
       SkinLook.set(look.skin, look.themeAccent);
@@ -284,20 +288,28 @@
     return row;
   };
 
-  // TwinDesk's own icon: four looks of it, each dark or light as this window is, or always one of them.
+  // TwinDesk's own icon: five looks of it, each dark or light as this window is, or always one of them.
   UI.logoRow = (onChange) => {
-    let look = 'glass', tone = '';
-    const pick = () => onChange(tone ? look + '-' + tone : look === 'glass' ? '' : look);
+    let look = 'own', tone = '';
+    const pick = () => onChange(tone ? look + '-' + tone : look === 'own' ? '' : look);
     const shade = UI.segmented([{ value: '', label: t('Automatic') }, { value: 'dark', label: t('Dark') }, { value: 'light', label: t('Light') }], (v) => { tone = v; pick(); });
-    const looks = UI.pictures([['glass', 'Liquid Glass'], ['flat', t('Flat')], ['first', '3.6.4'], ['classic', t('Classic')]]
+    const looks = UI.pictures([['own', t('Default')], ['glass', 'Liquid Glass'], ['flat', t('Flat')], ['first', '3.6.4'], ['classic', t('Classic')]]
       .map(([value, label]) => ({ value, label, image: UI.el('span', { class: 'logo-pic' }, [UI.el('i', { class: 'logo-' + value })]) })), (v) => { look = v; pick(); }, t('Logo'));
     const row = UI.row(t('Logo'), '', [shade.el, looks.el]);
     row.classList.add('logo-row');
     row.render = (v) => {
-      [look, tone = ''] = (v || 'glass').split('-');
+      [look, tone = ''] = (v || 'own').split('-');
       looks.set(look);
       shade.set(tone);
     };
+    return row;
+  };
+
+  // Where the logo and the name are.
+  UI.brandRow = (onChange) => {
+    const pics = UI.pictures([{ value: '', label: t('Sidebar'), pic: 'brand-side' }, { value: 'bar', label: t('Title bar'), pic: 'brand-bar' }], onChange, t('Logo and name'));
+    const row = UI.row(t('Logo and name'), t('In the sidebar, they go up into the title bar as you scroll'), [pics.el]);
+    row.render = (v) => pics.set(v || '');
     return row;
   };
 
