@@ -17,9 +17,15 @@ TwinDesk without Electron, and then without Node.js. The pages stay as they are.
 - **Memory** is owned by objects that free it. The address, leak and undefined-behaviour checkers run on it, and a leak
   of ours fails the build.
 
+- **In the background only the engine runs.** The engine is the main program: connections, input, the tray. The window
+  (web view and all) is a program of its own that the engine starts when it's opened and that ends when it's closed,
+  not hidden. Nothing in the engine may load the web view or the window toolkit, not even for the tray or a menu.
+  Screen, sound, camera and files load when used and are let go after.
+
 ## The shell (native/shell)
 
-The program people start. It has the windows (the system's web view in each), the tray, menus, clipboard,
+Today the shell is the program people start; it changes places with the engine (above) as the engine moves to C++.
+It has the windows (the system's web view in each), the tray, menus, clipboard,
 notifications, dialogs. The engine runs beside it and says what to do over three pipes (`engine.h`, `node/wire.js`);
 `node/electron.js` answers its `require('electron')`, and `page/bridge.js` is what a preload gets in the page.
 
