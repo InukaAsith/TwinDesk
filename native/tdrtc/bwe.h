@@ -29,7 +29,9 @@ public:
     if (l.empty()) return;
     rtt_ = rttMs;
     lossOf(l, now);
+    for (const Ack &a : l) sentRate(a);
     for (const Ack &a : l) if (a.arrived >= 0) rate(a);
+    standing(l, now);
     for (const Ack &a : l) if (a.arrived >= 0) arrival(a, now);
   }
 
@@ -49,6 +51,19 @@ private:
     if (dt > 0) received_ = 8e6 * double(sum_) / double(std::max<int64_t>(dt, 100000)); // a burst after silence isn't a rate
   }
 
+  // Ours: what of the last 150 ms arrived, for a line that has just become slower: half a second still has the old speed in it.
+  double lately() const {
+    int64_t n = 0, from = got_.empty() ? 0 : got_.back().arrived;
+    for (auto x = got_.rbegin(); x != got_.rend() && got_.back().arrived - x->arrived <= 150000; ++x) n += x->size, from = x->arrived;
+    return got_.empty() || got_.back().arrived - from < 50000 ? received_ : std::min(received_, 8e6 * double(n) / double(got_.back().arrived - from));
+  }
+  void sentRate(const Ack &a) { // what left us over the last half second, come or not
+    if (!left_.empty() && a.sent <= left_.back().first) return;
+    left_.emplace_back(a.sent, a.size), leftSum_ += a.size;
+    while (left_.back().first - left_.front().first > 500000) leftSum_ -= left_.front().second, left_.pop_front();
+    sending_ = 8e6 * double(leftSum_) / double(std::max<int64_t>(left_.back().first - left_.front().first, 100000));
+  }
+
   // arrival_group_accumulator.go: packets sent within 5 ms belong together.
   void arrival(const Ack &a, int64_t now) {
     if (!group_.sent) return void(group_ = a);
@@ -57,6 +72,19 @@ private:
     if (apart <= 5000 || (came <= 5000 && came - apart < 0)) return void(group_.arrived = a.arrived);
     if (last_.sent) delay(double((group_.arrived - last_.arrived) - (group_.sent - last_.sent)) / 1000, now);
     last_ = group_, group_ = a;
+  }
+
+  // Ours: a queue that is full doesn't grow, so nothing above sees it; it shows as much later than the soonest of the last 10-20 s.
+  void standing(const std::vector<Ack> &l, int64_t now) {
+    int64_t least = INT64_MAX;
+    for (const Ack &a : l) if (a.arrived >= 0) least = std::min(least, a.arrived - a.sent);
+    if (least == INT64_MAX) return;
+    if (now - soonAt_ > 10000000) soonWas_ = soonAt_ ? soon_ : INT64_MAX, soon_ = INT64_MAX, soonAt_ = now;
+    soon_ = std::min(soon_, least);
+    late_ = least - std::min(soon_, soonWas_);
+    if (late_ < 80000) slowSince_ = 0;
+    else if (!slowSince_) slowSince_ = now;
+    else if (now - slowSince_ > 100000 && now - downBy_ > 400000) control(Over, now);
   }
 
   void delay(double ms, int64_t now) {
@@ -85,6 +113,7 @@ private:
       if (!(over_ > 10 && ++overs_ > 1 && t > lastT_)) use = Normal;
     } else over_ = 0, overs_ = 0;
     lastT_ = t;
+    if (use == Over && late_ < 8000) use = Normal; // ours: later and later, but nothing waits anywhere: a hiccup
     control(use, now);
   }
 
@@ -93,14 +122,17 @@ private:
     state_ = use == Over ? Decrease : use == Under ? Hold : state_ == Decrease ? Hold : Increase;
     const double since = changedAt_ ? double(now - changedAt_) / 1000 : 0;
     if (state_ == Hold) return;
+    if (state_ == Decrease && now - downBy_ < int64_t(100 + rtt_) * 1000) return; // the last step hasn't shown yet
     changedAt_ = now;
     if (state_ == Decrease) {
-      const bool still = received_ < target_ / 2; // we weren't using the line: it isn't what we sent that filled it
-      target_ = std::clamp(0.85 * (still ? target_ : received_), double(least_), double(most_));
+      const double got = lately();
+      const bool still = sending_ < target_ / 2 && got > sending_ * 0.8; // we weren't using the line: it isn't what we sent that filled it
+      downBy_ = now;
+      target_ = std::clamp(0.85 * (still ? target_ : std::min(got, target_)), double(least_), double(most_));
       if (!still) {
-        if (average_ == 0) average_ = received_;
+        if (average_ == 0 || std::fabs(got - average_) > average_ / 2) average_ = got, variance_ = 0; // another line now
         else {
-          const double x = received_ - average_;
+          const double x = got - average_;
           average_ += 0.95 * x, variance_ = 0.05 * (variance_ + 0.95 * x * x);
         }
       }
@@ -109,31 +141,38 @@ private:
     }
     double next;
     const double near = 3 * std::sqrt(variance_);
-    if (average_ > 0 && received_ > average_ - near && received_ < average_ + near) { // close to where it was too much: carefully
+    const bool calm = now - downBy_ > 4000000; // no trouble for a while: the line may have become faster
+    if (!calm && average_ > 0 && received_ > average_ - near && received_ < average_ + near) { // close to where it was too much: carefully
       const double frame = target_ / 30, packet = frame / std::ceil(frame / (1200 * 8));
       next = target_ + std::max(1000.0, 0.5 * std::min(since / (100 + rtt_), 1.0) * packet);
-    } else next = target_ * std::pow(eager_ ? 2.0 : 1.08, std::min(since / 1000, 1.0)); // until the first trouble: quickly
+    } else next = target_ * std::pow(eager_ ? 2.0 : calm ? 1.3 : 1.08, std::min(since / 1000, 1.0)); // until the first trouble: quickly
     // Never far past what has been seen to work, but what was allowed stays.
     target_ = std::clamp(std::max(target_, std::min(next, 1.5 * received_)), double(least_), double(most_));
   }
 
   // loss_based_bwe.go
   void lossOf(const std::vector<Ack> &l, int64_t now) {
-    const double lost = double(std::count_if(l.begin(), l.end(), [](const Ack &a) { return a.arrived < 0; })) / double(l.size());
+    // Ours: only what left after the last step down says anything about the speed now.
+    for (const Ack &a : l) if (a.sent > std::max(downAt_, downBy_)) all_++, gone_ += a.arrived < 0;
+    if (all_ < 40 && (all_ < 10 || now - lossAt_ < 500000)) return; // a few say nothing
+    const double lost = double(gone_) / all_;
+    all_ = gone_ = 0;
     averageLoss_ = lost + std::exp(-double(now - lossAt_) / 1000 / 200) * (averageLoss_ - lost);
     lossAt_ = now;
     if (std::max(averageLoss_, lost) < 0.02 && now - upAt_ > 200000) upAt_ = now, loss_ = std::min(loss_ * 1.05, double(most_));
-    else if (std::min(averageLoss_, lost) > 0.1 && now - downAt_ > 200000) downAt_ = now, loss_ = std::max(std::min(loss_, target_) * (1 - 0.5 * std::min(averageLoss_, lost)), double(least_));
+    else if (std::min(averageLoss_, lost) > 0.1 && now - downAt_ > 200000) downAt_ = now, eager_ = false, loss_ = std::max({std::min(loss_, target_) * (1 - 0.5 * std::min(averageLoss_, lost)), std::min(0.85 * lately(), loss_), double(least_)}), target_ = std::min(target_, loss_);
   }
 
   int least_, most_;
   double target_, loss_, received_ = 0, averageLoss_ = 0;
   int rtt_ = 0;
   std::deque<Ack> got_;
-  int64_t sum_ = 0, lossAt_ = 0, upAt_ = 0, downAt_ = 0, thresholdAt_ = 0, usedAt_ = 0, changedAt_ = 0;
+  std::deque<std::pair<int64_t, int>> left_;
+  double sending_ = 0;
+  int64_t sum_ = 0, leftSum_ = 0, downBy_ = 0, soon_ = INT64_MAX, soonWas_ = INT64_MAX, soonAt_ = 0, slowSince_ = 0, late_ = 0, lossAt_ = 0, upAt_ = 0, downAt_ = 0, thresholdAt_ = 0, usedAt_ = 0, changedAt_ = 0;
   Ack group_, last_;
   double estimate_ = 0, noise_ = 0, error_ = 0.1, threshold_ = 12.5, over_ = 0, lastT_ = 0, average_ = 0, variance_ = 0;
-  int deltas_ = 0, overs_ = 0;
+  int all_ = 0, gone_ = 0, deltas_ = 0, overs_ = 0;
   State state_ = Increase;
   bool eager_ = true;
 };

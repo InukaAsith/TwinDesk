@@ -54,12 +54,16 @@ private:
   };
   int64_t whole(uint16_t seq); // counted on past 65535
   void drain();
+  void jump(int64_t n);
   bool open(const Packet &p, Bytes &out, bool &key); // a body into Annex B
   void lost(int64_t upTo);
 
   const Codec codec_;
   std::map<int64_t, Packet> waiting_;
   std::map<int64_t, Hole> holes_;
+  void filled(const Hole &h, int64_t now);
+  int rtt_ = 0;
+  double late_ = 0; // ms a packet may come after the ones behind it on this line: not lost yet
   int64_t top_ = -1, next_ = -1; // the newest, and the first that hasn't been used
   bool needKey_ = true, begun_ = false, config_ = false; // config_: this picture brought its settings
 };

@@ -508,6 +508,12 @@ bool Peer::send(int track, View frame, int64_t at) {
   if (state_ != Connected || !out_ || track < 0 || size_t(track) >= tracks_.size()) return false;
   Track &t = tracks_[size_t(track)];
   if (!t.sends || t.codec == Codec::None) return false;
+  if (t.needsKey && !isKey(t.codec, frame)) return false;
+  if (t.video && isKey(t.codec, frame)) { // nothing before it is needed any more: not sent again either
+    t.sent.clear();
+    for (auto x = queue_.begin(); x != queue_.end();) x = x->again && x->track == track ? (queued_ -= x->packet.size(), queue_.erase(x)) : std::next(x);
+  }
+  t.needsKey = false;
   const uint32_t time = t.start + uint32_t(uint64_t(at) * (t.video ? 9 : 48) / (t.video ? 100 : 1000));
   t.lastTime = time, t.lastMicros = micros();
   const auto bodies = packetize(t.codec, frame, kBody);
@@ -521,17 +527,35 @@ bool Peer::send(int track, View frame, int64_t at) {
     if (!ext.empty()) put16(b, 0xbede), put16(b, unsigned(ext.size() / 4)), b += ext;
     b += bodies[k];
     queued_ += b.size();
-    if (t.video) queue_.push_back({std::move(b), track, false});
-    else queued_ -= b.size(), put({std::move(b), track, false}); // sound doesn't wait behind pictures
+    if (t.video) queue_.push_back({std::move(b), track, false, k == 0});
+    else queued_ -= b.size(), put({std::move(b), track, false, false}); // sound doesn't wait behind pictures
   }
   pump();
+  if (waiting() > 500) drop();
   return !bodies.empty();
+}
+
+double Peer::pace() const { return std::max(2.5 * bwe_.target(), 4e6) / 8e6; }
+int Peer::waiting() const { return int(double(queued_) / pace() / 1000); }
+
+// The line became too slow for what's waiting: it would only be old when it came. The picture that has begun still goes whole.
+void Peer::drop() {
+  auto x = std::find_if(queue_.begin(), queue_.end(), [](const Queued &q) { return q.first; });
+  std::vector<bool> hit(tracks_.size());
+  std::deque<Queued> keep(std::make_move_iterator(queue_.begin()), std::make_move_iterator(x));
+  for (; x != queue_.end(); ++x) {
+    if (x->again) { keep.push_back(std::move(*x)); continue; }
+    queued_ -= x->packet.size(), hit[size_t(x->track)] = true;
+    tracks_[size_t(x->track)].seq--; // never sent: the numbers are used again
+  }
+  queue_ = std::move(keep);
+  for (size_t k = 0; k < hit.size(); k++) if (hit[k]) tracks_[k].needsKey = true, later([this, k] { if (onKey) onKey(int(k)); });
 }
 
 // Out at two and a half times what the line is thought to take: a picture leaves soon without flooding a small queue.
 void Peer::pump() {
   const int64_t now = micros();
-  const double rate = std::max(2.5 * bwe_.target(), 4e6) / 8e6; // bytes a µs
+  const double rate = pace();
   credit_ = std::min(credit_ + double(now - pumped_) * rate, std::max(rate * 4000, 12000.0));
   pumped_ = now;
   while (!queue_.empty() && credit_ > 0) {
@@ -562,7 +586,7 @@ void Peer::put(Queued &&q) {
     if (!out_->protect(b)) return;
     if (t.nack) {
       t.sent.erase(uint16_t(seq - kKept));
-      t.sent[seq] = b;
+      t.sent[seq] = {b, micros()};
     }
     t.packets++, t.bytes += uint32_t(size);
     stats_.sentPackets++;
@@ -637,9 +661,11 @@ void Peer::onRtcp(Bytes &&b) {
   };
   in.nack = [&](uint32_t ssrc, uint16_t seq) {
     const int k = mine(ssrc);
-    if (k < 0 || queue_.size() > 4096) return;
+    if (k < 0 || waiting() > 40 /* the rest is asked for again, or a new start comes */) return;
     const auto x = tracks_[size_t(k)].sent.find(seq);
-    if (x != tracks_[size_t(k)].sent.end()) queued_ += x->second.size(), queue_.push_front({x->second, k, true});
+    if (x == tracks_[size_t(k)].sent.end() || heard_ - x->second.at < stats_.rttMs * 750) return; // on its way already
+    x->second.at = heard_, queued_ += x->second.packet.size();
+    queue_.push_front({x->second.packet, k, true, false});
   };
   in.key = [&](uint32_t ssrc) {
     const int k = mine(ssrc);
