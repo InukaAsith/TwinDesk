@@ -126,6 +126,7 @@ COLORREF colour(const std::string &s, BYTE *alpha = nullptr) { // #rrggbb, #rgb,
 std::string before(const std::string &s, char c) { return s.substr(0, s.find(c)); }
 
 constexpr wchar_t kClass[] = L"TwinDeskWindow";
+constexpr UINT_PTR kAgain = 1;
 
 } // namespace
 
@@ -315,6 +316,10 @@ LRESULT Window::said(UINT m, WPARAM a, LPARAM b) {
   case WM_MOUSEACTIVATE:
     if (GetWindowLongPtrW(win_, GWL_EXSTYLE) & WS_EX_NOACTIVATE) return MA_NOACTIVATE;
     break;
+  case WM_TIMER:
+    if (a != kAgain) break;
+    KillTimer(win_, kAgain);
+    return gBrowser.Reset(), make(), 0;
   case WM_CLOSE: return shell_.event({{"e", "close"}, {"id", id_}}), 0; // the engine closes it, or not
   case WM_NCDESTROY: {
     const HWND w = win_;
@@ -540,21 +545,30 @@ void Window::make() {
     const auto then = call<ICoreWebView2CreateCoreWebView2ControllerCompletedHandler, HRESULT, ICoreWebView2Controller *>([this, alive](HRESULT r, ICoreWebView2Controller *c) {
       const auto a = alive.lock();
       if (!a || !*a) return void(c ? c->Close() : S_OK);
-      if (!c) return void(fprintf(stderr, "[shell] a page didn't start (%08lx)\n", static_cast<unsigned long>(r)));
-      made(c);
+      if (c) return tries_ = 0, made(c);
+      again(r);
     });
-    // Pages are files and TwinDesk's own state is the engine's: nothing of theirs stays on disk. A partition: Electron's sessions.
+    // Electron's sessions: the app's own pages keep what they remember, and so does a persist: one; others forget it all.
     ComPtr<ICoreWebView2Environment10> e;
     ComPtr<ICoreWebView2ControllerOptions> o;
     if (SUCCEEDED(gBrowser.As(&e)) && SUCCEEDED(e->CreateCoreWebView2ControllerOptions(&o))) {
       std::string name = made_["partition"].s().substr(0, 60);
+      o->put_IsInPrivateModeEnabled(!name.empty() && name.rfind("persist:", 0) != 0);
       for (char &x : name) if (!isalnum(static_cast<unsigned char>(x)) && x != '-') x = '_';
       if (!name.empty()) o->put_ProfileName(wide(name).c_str());
-      o->put_IsInPrivateModeEnabled(TRUE);
       if (SUCCEEDED(e->CreateCoreWebView2ControllerWithOptions(win_, o.Get(), then.Get()))) return;
     }
-    gBrowser->CreateCoreWebView2Controller(win_, then.Get());
+    const HRESULT r = gBrowser->CreateCoreWebView2Controller(win_, then.Get());
+    if (FAILED(r)) again(r);
   });
+}
+
+// The browser ends when its last page has gone, and may just have been doing so: another one, soon.
+void Window::again(HRESULT why) {
+  if (!win_) return; // its parent took it along
+  fprintf(stderr, "[shell] a page didn't start (%08lx)\n", static_cast<unsigned long>(why));
+  if (++tries_ > 6) return none_ = true, ready();
+  SetTimer(win_, kAgain, UINT(40 * tries_), nullptr);
 }
 
 void Window::made(ICoreWebView2Controller *c) {
