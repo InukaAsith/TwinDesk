@@ -16,6 +16,7 @@ public:
   struct Options {
     int ms = 0; // ended after this long; 0: never
     std::optional<std::string> input; // else its stdin is empty
+    bool hold = false; // its stdin stays open after that, until it ends
     size_t most = 8 * 1024 * 1024; // of each of the two
     std::function<void(const std::string &)> out, err; // each piece as it comes, instead of in the result
   };

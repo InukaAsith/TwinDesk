@@ -142,6 +142,7 @@ void work(const std::shared_ptr<Program::State> &s, const std::vector<std::strin
       if (!WriteFile(inOurs, b.data() + at, DWORD(std::min<size_t>(b.size() - at, 1 << 20)), &n, nullptr) || !n) break;
       at += n;
     }
+    if (s->o.hold) WaitForSingleObject(process, INFINITE);
     shut(inOurs);
   });
   const auto reads = [&](int k, std::string &all) {
@@ -227,7 +228,7 @@ int start(const std::vector<std::string> &command, int in, int out, int err, pid
 
 void work(const std::shared_ptr<Program::State> &s, const std::vector<std::string> &command) {
   int in[2] = {-1, -1}, out[2] = {-1, -1}, err[2] = {-1, -1};
-  const bool said = s->o.input.has_value();
+  const bool said = s->o.input.has_value() || s->o.hold;
   int why = 0;
   pid_t pid = -1;
   // A socket for its stdin: writing to one that has ended is an error there, not a signal here.
@@ -263,8 +264,8 @@ void work(const std::shared_ptr<Program::State> &s, const std::vector<std::strin
     ended = true;
   };
   while (!ended && (out[0] >= 0 || err[0] >= 0)) {
-    if (in[0] >= 0 && given == give.size()) shut(in[0]);
-    pollfd p[4] = {{out[0], POLLIN, 0}, {err[0], POLLIN, 0}, {in[0], POLLOUT, 0}, {wake, POLLIN, 0}};
+    if (in[0] >= 0 && given == give.size() && !s->o.hold) shut(in[0]);
+    pollfd p[4] = {{out[0], POLLIN, 0}, {err[0], POLLIN, 0}, {given < give.size() ? in[0] : -1, POLLOUT, 0}, {wake, POLLIN, 0}};
     const auto left = std::chrono::duration_cast<std::chrono::milliseconds>(until - Steady::now()).count();
     if (s->o.ms && left <= 0) { stop(); break; }
     if (::poll(p, 4, s->o.ms ? int(left) + 1 : -1) < 0) continue;
