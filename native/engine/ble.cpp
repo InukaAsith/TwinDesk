@@ -63,7 +63,7 @@ Pipe::Ptr Pipe::dial(Loop &loop, Helper &helper, const std::string &dev, const c
   const auto p = std::make_shared<Pipe>(loop, helper, dev, cmd, net::socket(AF_INET, SOCK_STREAM), std::move(closed));
   if (p->fd_ >= 0) net::nonblock(p->fd_);
   const sockaddr_in a = home(port);
-  if (p->fd_ < 0 || (connect(p->fd_, reinterpret_cast<const sockaddr *>(&a), sizeof a) != 0 && !net::pending(net::error()))) {
+  if (p->fd_ < 0 || (net::connect(p->fd_, reinterpret_cast<const sockaddr *>(&a), sizeof a) != 0 && !net::pending(net::error()))) {
     loop.post([p] { p->end(); }); // not inside the call
     return p;
   }

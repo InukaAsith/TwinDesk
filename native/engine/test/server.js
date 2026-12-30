@@ -113,7 +113,7 @@ function links() { // [name, folder]
       fs.mkdirSync(at, { recursive: true });
       const dirs = ['shared', 'linux', 'windows'].filter((d) => cp.spawnSync('git', ['-C', ROOT, 'cat-file', '-e', `${t}:${d}/`]).status === 0 || d !== 'linux');
       const tar = cp.spawnSync('git', ['-C', ROOT, 'archive', t, ...dirs.filter((d) => cp.execFileSync('git', ['-C', ROOT, 'ls-tree', t, d]).length)], { maxBuffer: 1 << 30 });
-      cp.execFileSync('tar', ['x', '-C', at], { input: tar.stdout });
+      cp.execFileSync('tar', ['x'], { cwd: at, input: tar.stdout });
     }
     if (fs.existsSync(path.join(at, sys, 'link.js'))) out.push([`${sys} ${t || 'now'}`, path.join(at, sys)]);
   }

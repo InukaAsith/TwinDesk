@@ -98,6 +98,17 @@ inline int failed(int fd) { // why a connection didn't come up; 0: it did
 inline void half(int fd) { ::shutdown(SOCKET(fd), SD_SEND); }
 inline void rebind(int) {} // SO_REUSEADDR lets another program take the port here; without it a new start finds it free all the same
 inline bool pending(int e) { return e == EAGAIN || e == EINPROGRESS; } // connect() goes on
+// A port of this computer nobody has says so at once: Windows asks it again for two seconds (libuv does the same).
+inline int connect(int fd, const sockaddr *a, socklen_t len) {
+  const auto *v4 = reinterpret_cast<const sockaddr_in *>(a);
+  const auto *v6 = reinterpret_cast<const sockaddr_in6 *>(a);
+  if (a->sa_family == AF_INET ? (ntohl(v4->sin_addr.s_addr) >> 24) == 127 : a->sa_family == AF_INET6 && IN6_IS_ADDR_LOOPBACK(&v6->sin6_addr)) {
+    struct { USHORT rtt; UCHAR retries; } p{0xffff, 0xfe}; // TCP_INITIAL_RTO_PARAMETERS: the usual time, no retries
+    DWORD n = 0;
+    WSAIoctl(SOCKET(fd), _WSAIOW(IOC_VENDOR, 17) /* SIO_TCP_INITIAL_RTO */, &p, sizeof p, nullptr, 0, &n, nullptr, nullptr);
+  }
+  return ::connect(SOCKET(fd), a, len);
+}
 
 #else
 
@@ -107,6 +118,7 @@ inline void clear() { errno = 0; }
 inline void close(int fd) { ::close(fd); }
 inline void nonblock(int fd) { ::fcntl(fd, F_SETFL, ::fcntl(fd, F_GETFL) | O_NONBLOCK), ::fcntl(fd, F_SETFD, FD_CLOEXEC); }
 inline int socket(int family, int type) { return ::socket(family, type, 0); }
+inline int connect(int fd, const sockaddr *a, socklen_t len) { return ::connect(fd, a, len); }
 inline int accept(int fd) { return ::accept(fd, nullptr, nullptr); }
 inline ssize_t recv(int fd, void *b, size_t n, int flags = 0) { return ::recv(fd, b, n, flags); }
 inline ssize_t send(int fd, const void *b, size_t n) { return ::send(fd, b, n, 0); }
