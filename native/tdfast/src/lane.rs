@@ -636,12 +636,10 @@ pub fn move_by(dx: f64, dy: f64) -> Option<(bool, Move)> {
                 return Some((false, m));
             }
             s.mv = Some(m);
-            let mut flush_now = false;
-            if s.move_due.is_none() {
-                match s.move_at {
-                    Some(at) if now.duration_since(at) < MOVE_GAP => s.move_due = Some(at + MOVE_GAP),
-                    _ => flush_now = true,
-                }
+            // Due already: from here, not when the lane's thread wakes. Its 1 ms is 4 to 8 on a Linux with a 250 Hz tick.
+            let flush_now = s.move_at.map_or(true, |at| now.duration_since(at) >= MOVE_GAP);
+            if !flush_now && s.move_due.is_none() {
+                s.move_due = s.move_at.map(|at| at + MOVE_GAP);
             }
             (true, m, flush_now)
         };
@@ -787,6 +785,41 @@ pub fn counts() -> (u64, u64) { counts_lane(0) }
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    // A fast mouse: the lane never sends new totals more often than every 2 ms, and doesn't wait for its thread either.
+    #[test]
+    fn moves_go_every_two_ms_whatever_the_tick() {
+        let peer = UdpSocket::bind("127.0.0.1:0").unwrap();
+        peer.set_nonblocking(true).unwrap();
+        let key = "ab".repeat(32);
+        bind_lane(7);
+        assert!(start_lane(7, "guest", &key, "127.0.0.1", peer.local_addr().unwrap().port()));
+        with(7, |l, _| {
+            let s = l.sess.as_mut().unwrap();
+            s.up = true;
+            s.last_pong = Some(Instant::now());
+        });
+        drive_reset_lane(7, 1);
+        let keys = derive_keys(&hex32(&key).unwrap(), "host");
+        let (begin, mut next, mut news, mut last) = (Instant::now(), Instant::now(), 0, 0);
+        let mut buf = [0u8; 2048];
+        while begin.elapsed() < Duration::from_millis(400) {
+            if Instant::now() >= next {
+                next += Duration::from_micros(500);
+                move_by(1.0, 0.0);
+            }
+            while let Ok(n) = peer.recv(&mut buf) {
+                if let Some(m) = open(&keys.rx, &buf[..n]).filter(|p| p.0 == MOVE).and_then(|p| decode_move(&p.2)) {
+                    if m.mn > last {
+                        last = m.mn;
+                        news += 1;
+                    }
+                }
+            }
+        }
+        close_lane(7);
+        assert!((80..=201).contains(&news), "{news} of about 200");
+    }
 
     // Crossing over late in an idle second: a healthy lane stays up; one that is really gone still goes down.
     #[test]
