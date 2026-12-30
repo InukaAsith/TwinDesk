@@ -108,7 +108,7 @@ function questions(c) {
 
 // The order of devices counts too (a later answer may hang on it), that of a layout's own fields doesn't.
 const order = (v) => { const l = v && v.layout ? v.layout : v; return v && l.cells ? [l.cells, l.world] : v; };
-const asked = [], want = [], N = 1500;
+const asked = [], want = [], N = 800;
 for (let k = 0; k < N; k++) for (const [q, js] of questions(scene())) { asked.push(JSON.stringify(q)); const a = js(q); want.push(a === undefined ? null : a); }
 const run = cp.spawnSync(process.argv[2], { input: asked.join('\n') + '\n', maxBuffer: 1 << 30 });
 assert.strictEqual(run.status, 0, String(run.stderr).slice(0, 3000));

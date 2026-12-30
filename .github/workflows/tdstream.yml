@@ -4,7 +4,7 @@ name: Native
 on:
   workflow_dispatch:
   push:
-    paths: ['native/tdstream/**', 'native/screen/**', 'native/engine/**', 'native/tdfast/**', 'shared/inputlane.js', 'native/tdrtc/**', '.github/workflows/tdstream.yml']
+    paths: ['native/tdstream/**', 'native/screen/**', 'native/engine/**', 'native/tdfast/**', 'shared/inputlane.js', 'shared/layout*.js', 'shared/keylayout.js', 'shared/cursorlock.js', 'shared/jumpkeys.js', 'shared/crossing.js', 'shared/capsync.js', 'shared/kvm-moves.js', 'shared/silence.js', 'shared/cursor-portals.js', 'native/tdrtc/**', '.github/workflows/tdstream.yml']
 permissions:
   contents: read
 jobs:
@@ -30,6 +30,13 @@ jobs:
       - run: |
           o=$(brew --prefix openssl@3)
           CXX="clang++ -I$o/include -L$o/lib -Wno-unused-command-line-argument" native/engine/test/lane.sh
+      # The layout and the keys there too.
+      - run: |
+          cd native/engine; mkdir -p out
+          for t in layout keys; do
+            clang++ -std=c++17 -O1 -Wall -Wextra -Werror -Wno-missing-field-initializers -fsanitize=address,undefined -fno-sanitize-recover=all layout.cpp keys.cpp portals.cpp test/$t.cpp -o out/$t-test
+            node test/$t.js out/$t-test
+          done
   # Our own WebRTC: known answers, bad lines, and there and back through a real Chromium.
   tdrtc:
     strategy:
