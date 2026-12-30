@@ -213,7 +213,7 @@ assert.strictEqual(parseRoles({ ...ROLES, sms: [null, null], dialer: [null, null
     const cmds = [], said = [];
     let scrcpy = null;
     await startApp({ log: ['New display: 1x1/1 (id=9)'], startApp: (x) => { scrcpy = x; } }, {
-      adb: { shell: async (_s, c) => { cmds.push(c); return { out: '', err: '', ...answers(c) }; } }, serial: 'x', maker, app, fail: (x) => said.push(x),
+      adb: { shell: async (_s, c) => { if (!c.startsWith('dumpsys ')) cmds.push(c); return { out: '', err: '', ...answers(c) }; } }, serial: 'x', maker, app, fail: (x) => said.push(x),
     });
     assert.strictEqual(scrcpy, null, 'scrcpy opens user 0’s');
     return { cmds, said };

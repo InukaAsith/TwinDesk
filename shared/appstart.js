@@ -8,6 +8,8 @@
 // --user: scrcpy would start user 0's. When it can't, fail(text) says why and nothing else opens.
 'use strict';
 
+const { lockState, openPad } = require('./devadb.js');
+
 const FREEFORM_MAKERS = /xiaomi|redmi|poco/i;
 const PKG = /^[A-Za-z][\w]*(\.[A-Za-z_][\w]*)+$/;
 
@@ -29,6 +31,15 @@ function component(out, pkg) {
 // session: scrcpy Session (log, startApp); adb + serial: the phone's; maker: phone.info.maker.
 async function startApp(session, { adb, serial, maker, app, live = () => !session.closed, fail = () => {} }) {
   if (!live()) return;
+  // A swipe-only lock screen (no PIN/password) still blocks an app window's virtual display until dismissed (#894).
+  if (adb && serial) {
+    const st = await lockState(adb, serial);
+    if (!live()) return;
+    if (st && st.locked && !st.secure) {
+      await openPad(adb, serial);
+      if (!live()) return;
+    }
+  }
   if (/@\d+$/.test(app || '')) return startUserApp(session, { adb, serial, maker, app, live, fail });
   const id = displayIdOf(session.log);
   if (id === null || !adb || !serial || !FREEFORM_MAKERS.test(maker || '') || !PKG.test(app || '')) return session.startApp(app);

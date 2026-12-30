@@ -26,5 +26,21 @@ const a = require('../appstart.js');
   started = null;
   await a.startApp(s, { adb, serial: 'x', maker: 'Xiaomi', app: 'com.p.q; reboot' });
   assert.strictEqual(started, 'com.p.q; reboot', 'never a shell command from an odd name');
+
+  // Swipe-only lock screen is dismissed before launching the app (#894); secure lock and unlocked are untouched.
+  for (const [locked, secure, expectDismiss] of [[true, false, true], [true, true, false], [false, false, false]]) {
+    const ran = [];
+    started = null;
+    const lockAdb = { shell: async (_s, c) => {
+      ran.push(c);
+      if (c.startsWith('dumpsys')) return { code: 0, out: `      showing=${locked}\n      secure=${secure}\n` };
+      if (c.startsWith('getprop')) return { code: 0, out: '34\n' };
+      return { code: 0, out: '' };
+    } };
+    await a.startApp(s, { adb: lockAdb, serial: 'x', maker: 'samsung', app: 'com.x.y' });
+    assert.strictEqual(ran.includes('wm dismiss-keyguard'), expectDismiss, `locked=${locked} secure=${secure}`);
+    assert.strictEqual(started, 'com.x.y');
+  }
+
   console.log('appstart: ok');
 })().catch((e) => { console.error(e); process.exit(1); });
