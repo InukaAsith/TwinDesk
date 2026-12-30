@@ -20,10 +20,12 @@ $cc -c test/both.cpp -o out/e-both.o & ids="$ids $!"
 for id in $ids; do wait "$id"; done
 $cc out/e-*.o -o out/both-test -lssl -lcrypto
 fi
-ids=
-for which in tds rtc; do node test/both.js $which out/both-test out/tdscreen $pixels & ids="$ids $!"; done
+ids= bad=0
+for which in tds rtc; do
+  node test/both.js $which out/both-test out/tdscreen $pixels & ids="$ids $!"
+  [ "$(uname)" != Darwin ] || wait $! || bad=1 # one screen there: ending one's capture interrupts the other's
+done
 # With today's app: ELECTRON=<path to electron>, on Linux.
 [ -z "$ELECTRON" ] || [ -z "$pixels" ] || { node test/today.js "$ELECTRON" out/both-test out/tdscreen $pixels & ids="$ids $!"; }
-bad=0
 for id in $ids; do wait "$id" || bad=1; done
 exit $bad
