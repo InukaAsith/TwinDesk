@@ -55,7 +55,9 @@ public:
   void set(std::string k, Json v) {
     kind_ = Object;
     for (auto &x : map_) if (x.first == k) return void(x.second = std::move(v));
+    const bool number = index(k) >= 0;
     map_.emplace_back(std::move(k), std::move(v));
+    if (number) numbersFirst(map_);
   }
   List &items() { return list_; }
   bool is(std::string_view s) const { return kind_ == String && str_ == s; }
@@ -95,6 +97,23 @@ public:
   }
 
 private:
+  // JavaScript has names that are whole numbers first, by size: "0", "7", "12"; then the others as they came.
+  static int64_t index(const std::string &k) {
+    if (k.empty() || k.size() > 10 || (k[0] == '0' && k.size() > 1)) return -1;
+    int64_t n = 0;
+    for (const char c : k) {
+      if (c < '0' || c > '9') return -1;
+      n = n * 10 + (c - '0');
+    }
+    return n < 4294967295 ? n : -1;
+  }
+  static void numbersFirst(Map &m) {
+    if (std::none_of(m.begin(), m.end(), [](const auto &x) { return index(x.first) >= 0; })) return;
+    std::stable_sort(m.begin(), m.end(), [](const auto &a, const auto &b) {
+      const int64_t x = index(a.first), y = index(b.first);
+      return x >= 0 && (y < 0 || x < y);
+    });
+  }
   static const Json &none() {
     static const Json n;
     return n;
@@ -188,7 +207,7 @@ private:
           o.map_.emplace_back(std::move(k), std::move(v));
           space();
           if (at >= s.size()) return false;
-          if (s[at] == '}') return at++, once(o.map_), true;
+          if (s[at] == '}') return at++, once(o.map_), numbersFirst(o.map_), true;
           if (s[at++] != ',') return false;
         }
       }

@@ -311,7 +311,7 @@ async function random(both, seed) {
     const ws = hosts.map((h) => h.socks[h.socks.length - 1]), live = ws.every((w) => w && w.readyState === 1);
     const tell = (m) => ws.forEach((w) => say(w, m));
     switch (live ? r(12) : 11) {
-      case 0: { const c = any([1000, 1001, 1008]); ws.forEach((w) => w.close(c)); break; }
+      case 0: { const c = any([1000, 1001, 1008]); await Promise.race([sleep(3000), Promise.all(ws.map((w) => new Promise((ok) => { w.on('close', ok); w.close(c); })))]); break; }
       case 1: tell({ t: 'pair.nonce', nonce: any(['ab'.repeat(16), 'cd'.repeat(64), any(odd)]) }); break;
       case 2: tell({ t: 'pair.ok', token: TOKEN, macId: 'HOST', macName: any(['Höst', 'B']) }); break;
       case 3: tell({ t: 'welcome', macName: 'Höst' }); break;
