@@ -8,6 +8,7 @@
 #include "../picture.h"
 #include "../screen.h"
 #include <mutex>
+#include <simd/simd.h>
 
 static NSString *const kShader = @R"(
 #include <metal_stdlib>

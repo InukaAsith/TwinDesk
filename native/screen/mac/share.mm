@@ -73,7 +73,7 @@ public:
     const uint64_t at = shown ? std::min(machUs(shown), now) : now;
     size_t bytes = 0;
     uint32_t refs = 0;
-    const bool room = encoding_.load() < 2 && tds_next(stream_, &bytes, &refs);
+    const bool room = encoding_.load() < 2 && ask(bytes, refs);
     {
       std::lock_guard<std::mutex> l(m_);
       stats_.captured++;
@@ -85,14 +85,21 @@ public:
       return;
     }
     drop();
-    encode(px, at, bytes, refs);
+    encode(px, at, bytes);
   }
 
 private:
+  // lost_: the viewer goes on from an older frame than the last one sent.
+  bool ask(size_t &bytes, uint32_t &refs) {
+    std::lock_guard<std::mutex> p(push_);
+    if (!tds_next(stream_, &bytes, &refs)) return false;
+    lost_ = refs != last_.load();
+    return true;
+  }
+
   struct Job {
-    MacShare *self;
+    bool key; // asked for
     uint64_t at, began;
-    uint32_t refs;
   };
 
   void begin() {
@@ -174,7 +181,7 @@ private:
     enc_ = nullptr;
   }
 
-  void encode(CVPixelBufferRef px, uint64_t at, size_t bytes, uint32_t refs) {
+  void encode(CVPixelBufferRef px, uint64_t at, size_t bytes) {
     // The size for one frame, as bits a second; told only when it really changed.
     const double bps = double(bytes) * 8 * opt_.fps;
     if (bps > bps_ * 1.05 || bps < bps_ * 0.95) {
@@ -182,25 +189,26 @@ private:
       VTSessionSetProperty(enc_, kVTCompressionPropertyKey_AverageBitRate, (__bridge CFTypeRef)@((long long)bps));
     }
     // The viewer lost its way, or has nothing yet: a key frame. Otherwise it's drawn on the one before.
-    const bool key = refs == 0 || refs != last_.load() || encoding_.load() > 0 ? needsKey(refs) : false;
+    // One at a time: until the one asked for is out, the next pictures are drawn on it anyway.
+    const bool key = !keyComing_.load() && (lost_ || (!last_.load() && !encoding_.load()));
+    if (key) keyComing_ = true;
     NSDictionary *opt = key ? @{(id)kVTEncodeFrameOptionKey_ForceKeyFrame: @YES} : nil;
     encoding_++;
-    auto *job = new Job{this, at, clockUs(), refs};
+    auto *job = new Job{key, at, clockUs()};
     // Stamps must rise, and two captures can carry one display time.
     pts_ = std::max(pts_ + 1, at);
     if (VTCompressionSessionEncodeFrame(enc_, px, CMTimeMake((int64_t)pts_, 1000000), kCMTimeInvalid, (__bridge CFDictionaryRef)opt, job, nullptr) != noErr) {
       encoding_--;
+      if (key) keyComing_ = false;
       delete job;
     }
   }
-
-  // With one frame still in the encoder, refs (the last one pushed) is one behind: not a loss.
-  bool needsKey(uint32_t refs) const { return refs == 0 ? last_.load() != 0 || encoding_.load() == 0 : refs != last_.load(); }
 
   static void encoded(void *ctx, void *ref, OSStatus status, VTEncodeInfoFlags flags, CMSampleBufferRef sample) {
     auto *self = static_cast<MacShare *>(ctx);
     std::unique_ptr<Job> job(static_cast<Job *>(ref));
     if (status == noErr && sample && !(flags & kVTEncodeInfo_FrameDropped)) self->push(*job, sample);
+    if (job->key) self->keyComing_ = false;
     self->encoding_--;
   }
 
@@ -236,6 +244,8 @@ private:
       memcpy(&out[i], start, 4);
       i += 4 + n;
     }
+    // last_ moves with the push, for the capture queue to compare with what tds_next says.
+    std::lock_guard<std::mutex> p(push_);
     const uint32_t id = tds_push(stream_, uint32_t(job.at), key ? 0 : last_.load(), out.data(), out.size());
     if (id) last_ = id;
     std::lock_guard<std::mutex> l(m_);
@@ -258,10 +268,10 @@ private:
     if (!held_ || turn != turn_) return;
     size_t bytes = 0;
     uint32_t refs = 0;
-    if (encoding_.load() < 2 && tds_next(stream_, &bytes, &refs)) {
+    if (encoding_.load() < 2 && ask(bytes, refs)) {
       CVPixelBufferRef px = held_;
       held_ = nullptr;
-      encode(px, heldAt_, bytes, refs);
+      encode(px, heldAt_, bytes);
       CVPixelBufferRelease(px);
       return;
     }
@@ -282,13 +292,16 @@ private:
   VTCompressionSessionRef enc_ = nullptr;
   uint8_t codec_ = 0;
   int w_ = 0, h_ = 0;
+  bool lost_ = false;
   double bps_ = 0;
   uint64_t pts_ = 0, heldAt_ = 0, turn_ = 0;
   CVPixelBufferRef held_ = nullptr;
   std::atomic<int> encoding_{0};
   std::atomic<uint32_t> last_{0};
+  std::atomic<bool> keyComing_{false};
   std::vector<uint8_t> buffer_;
   mutable std::mutex m_;
+  std::mutex push_;
   ShareStats stats_;
   std::string error_;
 };
