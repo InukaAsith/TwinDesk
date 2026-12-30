@@ -79,7 +79,7 @@ html[dir="rtl"] .identity :is(.app-mark, .app-word, .app-pills) { transform-orig
 }
 @media (prefers-reduced-motion: reduce) { .identity *, #titlebar::before, #titlebar::after { transition: none !important; } }
 /* The Mac: no bar of its own, so beside the red, yellow and green. */
-body:not(.has-titlebar) .identity { --bx: 78px; --by: 20px; --in: 4px; --y: 50px; }
+body:not(.has-titlebar) .identity { --bx: 82px; --by: 18px; --in: 4px; --y: 50px; }
 html[dir="rtl"] body:not(.has-titlebar) .identity { --bx: 14px; }
 @media (display-mode: fullscreen) { body:not(.has-titlebar) .identity { --bx: 14px; } } /* they are gone there */
 /* General > Appearance > Logo and name: Title bar; and first setup, which has no sidebar: in the bar from the start. */
