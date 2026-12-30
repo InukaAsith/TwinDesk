@@ -53,9 +53,8 @@ jobs:
         shell: cmd
         run: |
           for /f "usebackq delims=" %%i in (`"%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe" -latest -property installationPath`) do call "%%i\VC\Auxiliary\Build\vcvarsall.bat" x64
-          cd native\engine && mkdir out
-          for /r "%ProgramFiles%\OpenSSL\lib" %%l in (libcrypto.lib) do if exist "%%l" echo %%l
-          cl /nologo /std:c++17 /utf-8 /EHsc /O1 /MD /I "%ProgramFiles%\OpenSSL\include" safe.cpp identity.cpp test\safe.cpp /Fe:out\safe-test.exe /Fo:out\ /link /LIBPATH:"%ProgramFiles%\OpenSSL\lib\VC\x64\MD" /LIBPATH:"%ProgramFiles%\OpenSSL\lib" libcrypto.lib crypt32.lib
+          cd native\engine && mkdir out && copy test\safe.cpp test\safe-main.cpp
+          cl /nologo /std:c++17 /utf-8 /EHsc /O1 /MD /I "%ProgramFiles%\OpenSSL\include" safe.cpp identity.cpp test\safe-main.cpp /Fe:out\safe-test.exe /Fo:out\ /link /LIBPATH:"%ProgramFiles%\OpenSSL\lib\VC\x64\MD" /LIBPATH:"%ProgramFiles%\OpenSSL\lib" libcrypto.lib crypt32.lib
       - shell: bash
         run: native/engine/test/safe-real.sh "$PWD/native/engine/out/safe-test${{ runner.os == 'Windows' && '.exe' || '' }}"
   # The input lane, on a Mac too (on Linux it's in run.sh).
