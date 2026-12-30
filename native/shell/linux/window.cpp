@@ -84,6 +84,7 @@ Window::Window(Shell &s, const Json &o) : shell_(s), id_(o["id"].i()), token_(o[
   webkit_settings_set_enable_developer_extras(how.get(), g_getenv("TWINDESK_SHELL_LOG") != nullptr);
   webkit_settings_set_enable_back_forward_navigation_gestures(how.get(), FALSE);
   webkit_settings_set_enable_smooth_scrolling(how.get(), TRUE);
+  webkit_settings_set_javascript_can_open_windows_automatically(how.get(), TRUE); // asked of the engine, never opened here
   webkit_settings_set_enable_page_cache(how.get(), FALSE);
   // No graphics chip: layers would be drawn by the processor, each kept in memory (twice what Electron takes).
   static const bool gpu = [] {
@@ -109,13 +110,18 @@ Window::Window(Shell &s, const Json &o) : shell_(s), id_(o["id"].i()), token_(o[
     auto *w = static_cast<Window *>(p);
     if (e == WEBKIT_LOAD_STARTED) w->load("start");
     else if (e == WEBKIT_LOAD_COMMITTED) w->load("commit");
-    else if (e == WEBKIT_LOAD_FINISHED) w->own_ = false, w->load("done");
+    else if (e == WEBKIT_LOAD_FINISHED) w->load("done");
   }, this);
   connect(web_, "load-failed", [](WebKitWebView *, WebKitLoadEvent, char *, GError *e, gpointer p) -> gboolean {
     if (!g_error_matches(e, WEBKIT_POLICY_ERROR, WEBKIT_POLICY_ERROR_FRAME_LOAD_INTERRUPTED_BY_POLICY_CHANGE)) static_cast<Window *>(p)->load("fail", e->message);
     return TRUE;
   }, this);
   connect(web_, "decide-policy", [](WebKitWebView *, WebKitPolicyDecision *d, WebKitPolicyDecisionType t, gpointer p) { return static_cast<Window *>(p)->decide(d, t); }, this);
+  connect(web_, "create", [](WebKitWebView *, WebKitNavigationAction *a, gpointer p) -> GtkWidget * {
+    auto *w = static_cast<Window *>(p);
+    w->shell_.event({{"e", "popup"}, {"id", w->id_}, {"url", webkit_uri_request_get_uri(webkit_navigation_action_get_request(a))}});
+    return nullptr;
+  }, this);
   connect(web_, "context-menu", [](WebKitWebView *, WebKitContextMenu *, GdkEvent *, WebKitHitTestResult *, gpointer) -> gboolean { return TRUE; }, this); // Electron shows none
   connect(web_, "permission-request", [](WebKitWebView *, WebKitPermissionRequest *r, gpointer p) -> gboolean {
     // Our own pages, as in Electron; a plugin's (a session of its own) gets none.
@@ -221,11 +227,10 @@ gboolean Window::decide(WebKitPolicyDecision *d, WebKitPolicyDecisionType t) {
   const char *uri = webkit_uri_request_get_uri(webkit_navigation_action_get_request(a));
   if (t == WEBKIT_POLICY_DECISION_TYPE_NEW_WINDOW_ACTION) shell_.event({{"e", "popup"}, {"id", id_}, {"url", uri}});
   else {
-    const char *frame = webkit_navigation_action_get_frame_name(a);
-    // The engine's own load, a reload, a place in the same page, a frame in it: go on.
+    // The engine's own load, what it leads to, a reload, a place in the same page: go on.
     const char *now = webkit_web_view_get_uri(web_);
     const std::string_view here(now ? now : ""), there(uri);
-    if (own_ || webkit_navigation_action_get_navigation_type(a) == WEBKIT_NAVIGATION_TYPE_RELOAD || here.substr(0, here.find('#')) == there.substr(0, there.find('#')) || (frame && *frame) || !webkit_navigation_action_is_user_gesture(a)) return FALSE;
+    if (own_ || webkit_navigation_action_is_redirect(a) || webkit_navigation_action_get_navigation_type(a) == WEBKIT_NAVIGATION_TYPE_RELOAD || here.substr(0, here.find('#')) == there.substr(0, there.find('#'))) return own_ = false, FALSE;
     shell_.event({{"e", "leave"}, {"id", id_}, {"url", uri}});
   }
   webkit_policy_decision_ignore(d);

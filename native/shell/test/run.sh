@@ -6,13 +6,18 @@ if [ "$ASAN" ]; then
   B=twindesk-shell-asan
   CXXFLAGS="-O1 -g -fsanitize=address,undefined -fno-omit-frame-pointer" OUT=$B ./build-linux.sh || exit 1
   # GTK, fontconfig and the graphics driver keep things to the end; ours are all in td::
-  export ASAN_OPTIONS=detect_leaks=1 LSAN_OPTIONS="suppressions=$PWD/test/leaks.txt:print_suppressions=0" UBSAN_OPTIONS=halt_on_error=1 G_SLICE=always-malloc
+  export ASAN_OPTIONS=detect_leaks=1:exitcode=23 LSAN_OPTIONS="suppressions=$PWD/test/leaks.txt:print_suppressions=0" UBSAN_OPTIONS=halt_on_error=1 G_SLICE=always-malloc
 fi
 H=$(mktemp -d)
 HOME=$H XDG_CONFIG_HOME=$H/.config XDG_CACHE_HOME=$H/.cache XDG_RUNTIME_DIR=$H GDK_BACKEND=x11 \
   timeout ${LIMIT:-100} xvfb-run -a -s '-screen 0 1280x800x24' dbus-run-session -- out/$B --app=test "$@" >$H/log 2>&1
 R=$?
 # The desktop's own services say much here.
-grep -vE 'dbus-daemon|portal|dbind|DRI3|libEGL|max threads|^$' $H/log | head -${LINES_:-90}
+sed '/ERROR: LeakSanitizer/,$d' $H/log | grep -vE 'dbus-daemon|portal|dbind|DRI3|libEGL|max threads|^$' | head -${LINES_:-90}
+# Leaks: GTK, fontconfig and the drivers keep things to the end; one with a line of ours in it fails this.
+if [ "$ASAN" ]; then
+  awk -v RS= '/leak of/ && /linux\/(window|system)\.cpp|engine\.h|json\.h/ || /ERROR: AddressSanitizer|runtime error/' $H/log > $H/ours
+  if [ -s $H/ours ]; then echo "ours:"; head -60 $H/ours; R=1; elif [ $R = 23 ]; then echo "no leaks of ours"; R=0; fi
+fi
 rm -rf "$H"
 exit $R

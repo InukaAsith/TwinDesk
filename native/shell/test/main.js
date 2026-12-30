@@ -87,6 +87,10 @@ const tests = {
     await w.webContents.executeJavaScript('window.open("https://example.com/") === null');
     await until(() => opened.length, 'the window it asked for');
     assert.deepStrictEqual(opened, ['https://example.com/']);
+    w.webContents.executeJavaScript('void (location.href = "https://example.com/there")').catch(() => {});
+    await until(() => left.length, 'the page it went to');
+    assert.deepStrictEqual(left, ['https://example.com/there']);
+    assert.match(await w.webContents.executeJavaScript('location.href'), /^file:.*page\.html$/);
     w.destroy();
   },
   async 'a window'() {
