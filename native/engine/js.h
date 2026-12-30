@@ -23,6 +23,14 @@ inline std::string str(const Json &v) { // String(v)
   for (size_t k = 0; k < v.list().size(); k++) o += (k ? "," : "") + (v.at(k).kind() == Json::Null ? "" : str(v.at(k)));
   return o;
 }
+// a < b for texts: by UTF-16 units, where the letters beyond the first 65,536 come before U+E000.
+inline bool before(const std::string &a, const std::string &b) {
+  const auto n = size_t(std::mismatch(a.begin(), a.begin() + ptrdiff_t(std::min(a.size(), b.size())), b.begin()).first - a.begin());
+  if (n == a.size() || n == b.size()) return a.size() < b.size();
+  const uint8_t x = uint8_t(a[n]), y = uint8_t(b[n]);
+  const auto rank = [](uint8_t c) { return c >= 0xf0 ? 0xed00 + c : c << 8; };
+  return rank(x) < rank(y);
+}
 inline bool truthy(const Json &v) { return v.kind() == Json::Array || v.kind() == Json::Object || bool(v); }
 
 // buf.toString('utf8'): each broken part of a letter becomes U+FFFD.
