@@ -80,6 +80,7 @@ private:
   Json out_, in_; // the last stats
   std::pair<int, int> size_; // TdStream's picture, its pictures a second, and lines about it in the log
   int fps_ = 60, told_ = 0;
+  std::pair<int64_t, Json> minute_; // its numbers a minute ago
   Screen::Window window_;
   std::string title_;
   std::shared_ptr<bool> alive_ = std::make_shared<bool>(true);
