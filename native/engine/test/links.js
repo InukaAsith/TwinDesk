@@ -148,7 +148,7 @@ if (require.main === module) (async () => {
         const s = new Keeper(kind, sys, true);
         let x = seed * 2654435761 >>> 0 || 1, plain;
         const r = (m) => { x ^= x << 13; x >>>= 0; x ^= x >>> 17; x ^= x << 5; x >>>= 0; return x % m; };
-        try { await inTime(SCENES[name](s, r)); plain = s.plain(); } catch (e) { throw new Error(`${kind}: ${e.message}`); } finally { if (s.p) await s.end().catch((e) => { s.late = e; }); }
+        try { await inTime(SCENES[name](s, r)); await sleep(300); /* the other ends hear the last of it */ plain = s.plain(); } catch (e) { throw new Error(`${kind}: ${e.message}`); } finally { if (s.p) await s.end().catch((e) => { s.late = e; }); }
         if (s.late) throw new Error(`${kind}: ${s.late.message}`);
         return plain;
       }));
