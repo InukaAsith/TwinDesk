@@ -32,10 +32,10 @@ body.has-titlebar {
   border-bottom: 1px solid var(--line);
 }
 
-/* TwinDesk's mark, name and pills head the sidebar. As the list scrolls they go up with it, become small and stay in the
-   bar (on the Mac, beside the window's buttons); back at the top they are in the sidebar again. One element, moved only by
-   transform and opacity along the list's own scroll (scroll-timeline): no script, listener or second copy, and the
-   compositor does it. Nothing to scroll: it stays in the sidebar. --bx, --by: its place in the bar (the mark's middle). */
+/* TwinDesk's mark, name and pills head the sidebar. Once the list has scrolled a little they glide up, small, into the bar
+   (on the Mac, beside the window's buttons), and back when it's at the top again: always at one of the two, never between.
+   One element, no script or listener: the list's own scroll (scroll-timeline) turns --up to 1, and transform and opacity
+   make the way. Nothing to scroll: it stays in the sidebar. --bx, --by: its place in the bar (the mark's middle). */
 body { timeline-scope: --side; }
 #side-scroll { scroll-timeline: --side block; }
 #side-scroll::before { content: ''; flex: none; height: 78px; } /* its place at the top of the list */
@@ -54,25 +54,26 @@ html[dir="rtl"] .identity :is(.app-mark, .app-word, .app-pills) { transform-orig
 .identity .app-pills > * { flex: none; margin: 0; }
 .identity .peer { position: absolute; inset-inline-start: 0; top: calc(var(--ny) + 25px); max-width: 122px; }
 .identity .who:has(.app-pills > :not([hidden])) .peer { top: 44px; }
-.identity :is(.app-mark, .app-word, .app-pills, .peer) { animation: linear both; animation-timeline: --side; animation-range: 0px 78px; }
-.identity .app-mark { animation-name: brand-mark; }
-.identity .app-word { animation-name: brand-word; }
-.identity .app-pills { animation-name: brand-pills; }
-.identity .peer { animation-name: brand-peer; }
-@keyframes brand-mark { to { transform: translate(calc((var(--bx) - 14px) * var(--d)), calc(var(--by) - var(--y) - 10px)) scale(.3333); } }
-@keyframes brand-word { to { transform: translate(calc((var(--bx) - 60px - var(--in)) * var(--d)), calc(var(--by) - var(--y) - var(--ny) - 8px)) scale(.7222); } }
-@keyframes brand-pills { /* first out to the name's end, still under it, then up beside it */
-  60% { transform: translate(calc((var(--bx) - 54px - var(--in) * 1.5 + 72.22%) * var(--d)), calc((var(--by) - var(--y) - var(--ny)) * .6 - 8px)) scale(.94); }
-  to { transform: translate(calc((var(--bx) - 54px - var(--in) * 1.5 + 72.22%) * var(--d)), calc(var(--by) - var(--y) - var(--ny) - 31.5px)) scale(.9); }
+.identity { --up: 0; animation: brand-up linear both; animation-timeline: --side; animation-range: 0px 28px; } /* turns halfway: 14px, before the list reaches it */
+@keyframes brand-up { from { --up: 0; } to { --up: 1; } }
+.identity :is(.app-mark, .app-word) { transition: transform .26s cubic-bezier(.3, .7, .2, 1); }
+.identity .app-pills { transition: translate .12s ease-out .14s, transform .26s cubic-bezier(.3, .7, .2, 1); } /* back: down first, then under the name */
+.identity .peer { transition: opacity .16s ease-out .1s; }
+@container style(--up: 1) {
+  .identity .app-mark { transform: translate(calc((var(--bx) - 14px) * var(--d)), calc(var(--by) - var(--y) - 10px)) scale(.3333); }
+  .identity .app-word { transform: translate(calc((var(--bx) - 60px - var(--in)) * var(--d)), calc(var(--by) - var(--y) - var(--ny) - 8px)) scale(.7222); }
+  .identity .app-pills { translate: calc((var(--bx) - 54px - var(--in) * 1.5 + 72.22%) * var(--d)) 0; transform: translateY(calc(var(--by) - var(--y) - var(--ny) - 31.5px)) scale(.9);
+    transition: translate .12s ease-out, transform .26s cubic-bezier(.3, .7, .2, 1); } /* out from under the name first, then up */
+  .identity .peer { opacity: 0; transition: opacity .08s; }
 }
-@keyframes brand-peer { 45%, to { opacity: 0; } to { transform: translateY(-78px); } }
+@media (prefers-reduced-motion: reduce) { .identity * { transition: none !important; } }
 /* The Mac: no bar of its own, so beside the red, yellow and green. */
 body:not(.has-titlebar) .identity { --bx: 78px; --by: 20px; --in: 4px; --y: 50px; }
 html[dir="rtl"] body:not(.has-titlebar) .identity { --bx: 14px; }
 @media (display-mode: fullscreen) { body:not(.has-titlebar) .identity { --bx: 14px; } } /* they are gone there */
 /* General > Appearance > Logo and name: Title bar; and first setup, which has no sidebar: in the bar from the start. */
 html[data-brand="bar"] #side-scroll::before { height: 0; }
-:is(html[data-brand="bar"], body.setup) .identity :is(.app-mark, .app-word, .app-pills, .peer) { animation-timeline: auto; animation-duration: 1s; animation-delay: -1s; animation-play-state: paused; }
+:is(html[data-brand="bar"], body.setup) .identity { --up: 1; animation: none; }
 
 .titlebar-controls {
   margin-inline-start: auto;
