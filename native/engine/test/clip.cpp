@@ -85,7 +85,7 @@ struct World final : Clock, Board {
     });
   }
   void decode(Bytes png, std::function<void(Look)> fn) override {
-    if (slow) opening = [this, png, fn] { fn(made(*png)); }; // it's opened only once more has happened
+    if (slow) opening = [png, fn] { fn(made(*png)); }; // it's opened only once more has happened
     else fn(made(*png));
   }
   static Look made(const std::string &png) {
