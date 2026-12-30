@@ -222,6 +222,11 @@ private:
     s.ice = [this] { return !guest() && link_ ? link_->oneIce() : Json(); };
     s.inputAllowed = [this] { return settings_["pcScreen"]["input"].yes(); };
     s.input = [this](const Json &m, const ScreenRect &r) { input_->handle(m, input_->screen(r.x, r.y, r.w, r.h)); };
+    s.mayTouch = [this] {
+      const Json m = kvm_ ? kvm_->seen().view["mode"] : Json();
+      return !m || m.is("home");
+    };
+    s.focus = [this](bool in) { if (clip_) in ? clip_->sendIfChanged("focus") : clip_->request(); };
     s.inputRelease = [this] { if (input_) input_->release(); };
     s.config = [this] { return screenConfig(); };
     s.log = [this](const std::string &x) { log(x); };
@@ -438,7 +443,7 @@ private:
     h.save = [this](const std::string &section, const Json &v) { settings_.set(section, v), save(), push(); };
     h.releaseInput = [this] { input_->release(); };
     h.numbers = [this](const std::string &) { missing("identifyDisplays"); };
-    h.change = [this](const KvmInput::Seen &) { push(); };
+    h.change = [this](const KvmInput::Seen &) { screens_->input(), push(); };
     o.fileKeys = [this, k = fileKeys_](const Json &ev) {
       const bool down = ev["t"].is("k.kd");
       if (!down && !ev["t"].is("k.ku")) return false;
