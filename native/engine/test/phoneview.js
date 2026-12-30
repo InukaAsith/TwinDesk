@@ -119,6 +119,7 @@ Module._load = function (id, parent, ...rest) {
     const b = path.basename(id);
     if (b === 'scrcpy') return { ...real[path.basename(path.dirname(from))], Session: Scrcpy };
     if (fake[b]) return fake[b]();
+    if (b === 'path' && !/windows.phoneview\.js$/.test(from)) return path.posix; // as on its own system
     inside = true;
   }
   if (id === 'electron') return electron;
