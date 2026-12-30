@@ -24,7 +24,7 @@ class TdSend {
     this.page = false; // nor can the program at all: the page
     for (const ev of ['welcome', 'transport']) link.on(ev, () => { this.off = this.page = false; });
     link.on('tds.answer', (m) => {
-      const r = this.runs.get(m.session), c = link.current;
+      const r = this.runs.get(m.session), c = this._to();
       if (r && !r.rtc && c && Number.isInteger(m.port) && m.port > 0 && m.port < 65536) this._say(r, { op: 'peer', ip: TdSend.ip(c), port: m.port });
     });
     link.on('tds.leave', (m) => {
@@ -37,9 +37,12 @@ class TdSend {
 
   static ip(c) { return String(c.address || '').replace(/^::ffff:/, ''); }
 
+  // The device: `reach` on a link of one of several (windows/mesh/hub.js scoped).
+  _to() { return this.link.current || this.link.reach || null; }
+
   // opts as Sender.start's, with relay (WebRTC has to go through one) and codec. False: not this way.
   start(session, opts) {
-    const c = this.link.current;
+    const c = this._to();
     if (this.page || !c || c.transport === 'ble' || !opts.rect || !opts.offer || opts.offer.kind !== 'screen') return false;
     const rtc = this.off || !c.tds;
     if (rtc && opts.relay) return false;
@@ -93,7 +96,7 @@ class TdSend {
     } else if (typeof m.status === 'string') {
       if (m.status === 'live' && !r.live) r.live = true, console.log(`[tdstream] session ${session}: there, through WebRTC`);
       this.on.state(session, { status: m.status, error: '' });
-    } else if (!m.t) this.on.stats(session, m);
+    } else if (!m.t) this.on.stats(session, { ...m, encoder: 'tdRTC' }); // which one it is, on Share screen
   }
 
   _say(r, m) { r.proc.stdin.write(JSON.stringify(m) + '\n'); }
@@ -109,7 +112,7 @@ class TdSend {
       r.encoded = m.encoded;
       if (!r.told) console.log(`[tdstream] session ${session}: ${m.codec} ${m.hardware ? 'in hardware' : 'in software'}, ${Number(m.encodeMs).toFixed(1)} ms a picture, ${Number(m.rtt).toFixed(1)} ms there and back`);
       r.told = true;
-      this.on.stats(session, { session, codec: m.codec, encoder: 'TdStream' + (m.hardware ? '' : ' (software)'), fps, mbps: Math.round(m.mbps * 10) / 10, rtt: m.rtt, loss: m.loss, width: o.width, height: o.height });
+      this.on.stats(session, { session, codec: m.codec, encoder: 'TdStream', hw: !!m.hardware, dropped: m.left, fps, mbps: Math.round(m.mbps * 10) / 10, rttMs: Math.round(m.rtt * 10) / 10, loss: m.loss, width: o.width, height: o.height });
     } else if (m.say === 'failed') {
       if (!r.live) this.off = true; // no way for it, or no encoder here: today's way
       this._failed(session, (m.why === 'capture' ? 'Capturing: ' : '') + m.error);

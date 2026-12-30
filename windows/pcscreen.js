@@ -74,7 +74,7 @@ class PcScreen {
       this.stats = st;
       // The hardware encoder stalled (#133): the software one (OpenH264) from the next start.
       if (!this.stall || this.stall.session !== session) this.stall = Object.assign(new StallWatch(), { session });
-      if (this.stall.feed(st) && encoder.fallBack('stalled')) {
+      if (!/^(TdStream|tdRTC)$/.test(st.encoder) && this.stall.feed(st) && encoder.fallBack('stalled')) {
         console.warn(`[pcscreen] the hardware encoder (${st.encoder || '?'}) stalled: software encoding (OpenH264) after a restart`);
         this.status.error = 'The hardware encoder stopped sending. Restart TwinDesk to use the software encoder (General › Advanced)';
       }
