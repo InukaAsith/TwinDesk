@@ -86,5 +86,44 @@ inline int compare(const std::string &a, const std::string &b) {
   return x.big == y.big ? 0 : x.big < y.big ? -1 : 1;
 }
 
+// How long JavaScript says a text is: in UTF-16 units.
+inline size_t length(std::string_view s) {
+  size_t n = 0;
+  for (const char c : s) n += (uint8_t(c) & 0xc0) != 0x80, n += uint8_t(c) >= 0xf0;
+  return n;
+}
+
+inline std::string base64(std::string_view b) {
+  static const char l[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+  std::string o;
+  o.reserve((b.size() + 2) / 3 * 4);
+  for (size_t k = 0; k < b.size(); k += 3) {
+    const size_t n = std::min<size_t>(3, b.size() - k);
+    const uint32_t v = uint32_t(uint8_t(b[k])) << 16 | (n > 1 ? uint32_t(uint8_t(b[k + 1])) << 8 : 0) | (n > 2 ? uint8_t(b[k + 2]) : 0);
+    o += l[v >> 18], o += l[v >> 12 & 63], o += n > 1 ? l[v >> 6 & 63] : '=', o += n > 2 ? l[v & 63] : '=';
+  }
+  return o;
+}
+// Buffer.from(s, 'base64'): what isn't a letter of it is passed over, = ends it, - and _ are taken too.
+inline std::string unbase64(std::string_view s) {
+  std::string o;
+  o.reserve(s.size() / 4 * 3 + 2);
+  uint32_t v = 0;
+  int bits = 0;
+  for (const char c : s) {
+    int d;
+    if (c >= 'A' && c <= 'Z') d = c - 'A';
+    else if (c >= 'a' && c <= 'z') d = c - 'a' + 26;
+    else if (c >= '0' && c <= '9') d = c - '0' + 52;
+    else if (c == '+' || c == '-') d = 62;
+    else if (c == '/' || c == '_') d = 63;
+    else if (c == '=') break;
+    else continue;
+    v = v << 6 | uint32_t(d), bits += 6;
+    if (bits >= 8) bits -= 8, o += char(v >> bits & 255);
+  }
+  return o;
+}
+
 } // namespace js
 } // namespace td
