@@ -24,6 +24,7 @@ public:
     XFixesQueryVersion(d_, &major, &minor);
     damage_ = XDamageCreate(d_, root_, XDamageReportNonEmpty);
     cursor_ = o.cursor;
+    XSelectInput(d_, root_, StructureNotifyMask);
     x_ = o.x, y_ = o.y;
     if (cursor_) XFixesSelectCursorInput(d_, root_, XFixesDisplayCursorNotifyMask);
     return resize(o.w, o.h) || (why = "no shared memory with X11", false);
@@ -40,6 +41,7 @@ public:
       while (XPending(d_)) {
         XEvent e;
         XNextEvent(d_, &e);
+        if (e.type == ConfigureNotify && e.xconfigure.window == root_ && (e.xconfigure.width != rw_ || e.xconfigure.height != rh_)) return error_ = "the screen changed size", false;
         yes |= e.type == damaged_ + XDamageNotify || e.type == fixes_ + XFixesCursorNotify;
       }
       yes |= moved();
@@ -69,6 +71,7 @@ private:
   bool resize(int w, int h) {
     XWindowAttributes a;
     XGetWindowAttributes(d_, root_, &a);
+    rw_ = a.width, rh_ = a.height;
     x_ = std::clamp(x_, 0, a.width - 2), y_ = std::clamp(y_, 0, a.height - 2);
     w = std::min(w ? w : a.width, a.width - x_), h = std::min(h ? h : a.height, a.height - y_);
     image_ = XShmCreateImage(d_, a.visual, a.depth, ZPixmap, nullptr, &shm_, w, h);
@@ -119,7 +122,7 @@ private:
   Display *d_ = nullptr;
   Window root_ = 0;
   Damage damage_ = 0;
-  int damaged_ = 0, fixes_ = 0, x_ = 0, y_ = 0, px_ = -1, py_ = -1;
+  int damaged_ = 0, fixes_ = 0, x_ = 0, y_ = 0, px_ = -1, py_ = -1, rw_ = 0, rh_ = 0;
   bool cursor_ = true, first_ = true, attached_ = false;
   XImage *image_ = nullptr;
   XShmSegmentInfo shm_{};

@@ -26,6 +26,23 @@ fragment float4 frag(V v [[stage_in]], texture2d<float> y [[texture(0)]], textur
 }
 )";
 
+// What the window says about itself.
+@interface TDWindow : NSObject <NSWindowDelegate>
+@property(nonatomic, copy) void (^told)(const char *);
+@end
+@implementation TDWindow
+- (BOOL)windowShouldClose:(NSWindow *)w {
+  if (self.told) self.told("closed");
+  return NO;
+}
+- (void)windowDidMiniaturize:(NSNotification *)n {
+  if (self.told) self.told("minimized");
+}
+- (void)windowDidDeminiaturize:(NSNotification *)n {
+  if (self.told) self.told("restored");
+}
+@end
+
 namespace td {
 
 class MacView final : public View {
@@ -67,7 +84,41 @@ public:
     std::lock_guard<std::mutex> l(m_);
     closeDecoder();
     if (cache_) CFRelease(cache_);
+    window_.delegate = nil;
     [window_ orderOut:nil];
+  }
+
+  void clear() override {
+    std::lock_guard<std::mutex> l(m_);
+    closeDecoder();
+    sets_.clear();
+    if (!pipeline_ || !layer_.drawableSize.width) return;
+    @autoreleasepool {
+      if (id<CAMetalDrawable> to = [layer_ nextDrawable]) { // black
+        MTLRenderPassDescriptor *pass = [MTLRenderPassDescriptor renderPassDescriptor];
+        pass.colorAttachments[0].texture = to.texture;
+        pass.colorAttachments[0].loadAction = MTLLoadActionClear;
+        pass.colorAttachments[0].clearColor = MTLClearColorMake(0, 0, 0, 1);
+        pass.colorAttachments[0].storeAction = MTLStoreActionStore;
+        id<MTLCommandBuffer> b = [commands_ commandBuffer];
+        [[b renderCommandEncoderWithDescriptor:pass] endEncoding];
+        [b presentDrawable:to];
+        [b commit];
+      }
+    }
+  }
+  // These three on the main thread, as AppKit wants.
+  void onWindow(std::function<void(const char *)> fn) override {
+    if (!window_) return fn("failed");
+    delegate_ = [TDWindow new];
+    delegate_.told = ^(const char *what) { fn(what); };
+    window_.delegate = delegate_;
+    fn("shown");
+  }
+  void title(const std::string &t) override { window_.title = @(t.c_str()) ?: @"TwinDesk"; }
+  void front() override {
+    [window_ deminiaturize:nil];
+    [window_ makeKeyAndOrderFront:nil];
   }
 
   bool frame(const uint8_t *data, size_t len, uint32_t at) override {
@@ -187,6 +238,7 @@ private:
   CVMetalTextureCacheRef cache_ = nullptr;
   CAMetalLayer *layer_ = nil;
   NSWindow *window_ = nil;
+  TDWindow *delegate_ = nil;
 };
 
 std::unique_ptr<View> View::make(bool window, const std::string &title) { return std::make_unique<MacView>(window, title); }

@@ -1,0 +1,112 @@
+// TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
+// This computer's real clipboard through the C++ (board_mac.mm) and through what today's app uses: Electron's, and the
+// Mac helper's watcher. What one puts on it the other has to read the same, and both have to tell of the same copies.
+// It writes over what's on the clipboard. ELECTRON=<path to electron> node board.js <program> <board-watch>
+'use strict';
+
+const assert = require('assert');
+const cp = require('child_process');
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const [program, watcher] = process.argv.slice(2);
+const wait = (ms) => new Promise((ok) => setTimeout(ok, ms));
+
+function started(what, args) {
+  const p = cp.spawn(what, args, { stdio: ['pipe', 'pipe', 'inherit'] });
+  const waiting = [], copies = [];
+  const got = (m) => { if (m.copied || m.event) copies.push({ concealed: !!m.concealed, remote: !!m.remote, initial: !!m.initial }); else if (waiting.length) waiting.shift()(m); };
+  require('readline').createInterface({ input: p.stdout }).on('line', (l) => { let m; try { m = JSON.parse(l); } catch (_) { return; } got(m); });
+  p.on('exit', (c) => { while (waiting.length) waiting.shift()({ error: `${path.basename(what)} ended (${c})` }); });
+  const answer = (op) => new Promise((ok, no) => {
+    const t = setTimeout(() => no(new Error(`${path.basename(what)}: no answer to ${op}`)), 30000);
+    waiting.push((m) => { clearTimeout(t); if (m.error) no(new Error(m.error)); else ok(m); });
+  });
+  return { copies, first: () => answer('start'), ask: (op, m = {}) => { const a = answer(op); p.stdin.write(`${JSON.stringify({ op, ...m })}\n`); return a; }, end: () => p.stdin.end() };
+}
+
+(async () => {
+  const ours = started(program, []), app = started(process.env.ELECTRON, [path.join(__dirname, 'board-electron.js')]), other = started(watcher, []);
+  await app.first();
+  let bad = 0;
+  const scene = async (name, fn) => {
+    const t = Date.now();
+    try { await fn(); console.log(`ok   ${name}  ${Date.now() - t} ms`); } catch (e) { bad++; console.log(`FAIL ${name}\n     ${String(e.message).slice(0, 1500).replace(/\n/g, '\n     ')}`); }
+  };
+  const brief = (p) => p && { w: p.w, h: p.h, look: p.look };
+
+  await scene('text, both ways', async () => {
+    for (const t of ['one', 'Grüße 💻 — 你好 العربية', 'a\nb\r\nc\td', ' spaces ', 'e\u0301 é', '\u0000x', 'z'.repeat(256 * 1024), '💻'.repeat(5000)]) {
+      await ours.ask('put', { text: t });
+      const theirs = (await app.ask('text')).text;
+      await app.ask('put', { text: t });
+      assert.deepStrictEqual([theirs === t, (await ours.ask('text')).text === t], [(await app.ask('text')).text === t, true], JSON.stringify(t.slice(0, 20)));
+    }
+  });
+  await scene('a picture, both ways, is the same one', async () => {
+    for (const o of [{ w: 300, h: 200 }, { w: 1, h: 1 }, { w: 641, h: 33, alpha: true }, { w: 1920, h: 1080 }]) {
+      const { png } = await app.ask('made', o), size = `${o.w}x${o.h}`;
+      const put = await ours.ask('put picture', { png });
+      assert.ok(put.ok, size);
+      assert.match(put.thumb, /^data:image\/png;base64,./);
+      const mine = (await ours.ask('picture')).picture, theirs = (await app.ask('picture')).picture;
+      assert.deepStrictEqual(brief(mine), brief(put.picture), `${size}: read back, it looks another`);
+      assert.deepStrictEqual([theirs.w, theirs.h], [o.w, o.h]);
+      const far = (await app.ask('apart', { a: png, b: theirs.png })).apart;
+      assert.ok(far <= 3, `${size}: Electron reads ours ${far} off`);
+      await app.ask('put picture', { png });
+      const back = (await ours.ask('picture')).picture;
+      assert.deepStrictEqual(brief(back), brief(put.picture), `${size}: from Electron, it looks another`);
+      const off = (await app.ask('apart', { a: png, b: back.png })).apart;
+      assert.ok(off <= 3, `${size}: we read Electron's ${off} off`);
+    }
+  });
+  await scene('two pictures don’t look the same', async () => {
+    const looks = new Set();
+    for (const o of [{ w: 300, h: 200 }, { w: 300, h: 200, alpha: true }, { w: 300, h: 201 }]) looks.add((await ours.ask('put picture', { png: (await app.ask('made', o)).png })).picture.look);
+    assert.strictEqual(looks.size, 3);
+  });
+  await scene('a picture over 10 MB is made smaller', async () => {
+    const { png } = await app.ask('made', { w: 2600, h: 1700, noise: true });
+    await app.ask('put picture', { png });
+    const a = (await ours.ask('picture')).picture, b = (await app.ask('picture')).picture;
+    assert.ok(a.size > 0 && a.size <= 10 * 1024 * 1024, `${a.size} bytes`);
+    assert.ok(Math.abs(a.w - b.w) <= b.w * 0.1 && Math.abs(a.h - b.h) <= b.h * 0.1, `${a.w}x${a.h}, Electron's ${b.w}x${b.h}`);
+  });
+  await scene('as other programs copy: TIFF, an image, text with a picture, files, rubbish, nothing', async () => {
+    const { png } = await app.ask('made', { w: 120, h: 80 }), b64 = (s) => Buffer.from(s).toString('base64');
+    const file = path.join(os.tmpdir(), `board ${process.pid}.txt`);
+    fs.writeFileSync(file, 'x');
+    for (const [op, m] of [['tiff', { png }], ['image', { png }], ['copy', { types: { 'public.utf8-plain-text': b64('cell'), 'public.png': png } }], ['files', { files: [file] }],
+      ['copy', { types: { 'public.png': b64('not a picture') } }], ['copy', { types: { 'public.png': png.slice(0, 400) } }], ['copy', { types: {} }], ['copy', { types: { 'public.html': b64('<b>x</b>') } }]]) {
+      await other.ask(op, m);
+      const all = async (who) => { const p = (await who.ask('picture')).picture; return { text: (await who.ask('text')).text, picture: p && [p.w, p.h] }; };
+      assert.deepStrictEqual(await all(ours), await all(app), `${op} ${Object.keys(m.types || m)}`);
+    }
+    fs.unlinkSync(file);
+  });
+  await scene('copies are told of as today, with a password manager’s marks', async () => {
+    const x = Buffer.from('x').toString('base64'), text = { 'public.utf8-plain-text': x };
+    await ours.ask('watch', { on: true }); await other.ask('watch', { on: true });
+    await wait(700);
+    for (const types of [text, { ...text, 'org.nspasteboard.ConcealedType': x }, { ...text, 'org.nspasteboard.TransientType': x }, text, { ...text, 'com.agilebits.onepassword': x }, { ...text, 'org.nspasteboard.AutoGeneratedType': x }, { ...text, 'com.apple.is-remote-clipboard': x }]) {
+      await other.ask('copy', { types });
+      await wait(1100);
+      const { concealed, remote } = await other.ask('info');
+      assert.deepStrictEqual(await ours.ask('info'), { concealed, remote });
+    }
+    await ours.ask('watch', { on: false }); await other.ask('watch', { on: false });
+    await other.ask('copy', { types: text });
+    await wait(700);
+    assert.deepStrictEqual(ours.copies, other.copies);
+    assert.strictEqual(ours.copies.length, 8, 'told of each once, and of what was there first');
+    assert.ok(ours.copies[0].initial && !ours.copies[1].initial && ours.copies[2].concealed && ours.copies[7].remote);
+  });
+  await scene('a text read off the main thread', async () => {
+    await app.ask('put', { text: 'far away' });
+    assert.deepStrictEqual(await ours.ask('remote'), { text: 'far away' });
+  });
+  for (const x of [ours, app, other]) x.end();
+  if (!bad) console.log('all the same');
+  process.exit(bad ? 1 : 0);
+})().catch((e) => { console.error(e); process.exit(1); });
