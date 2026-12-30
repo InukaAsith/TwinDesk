@@ -71,3 +71,16 @@ test('a computer already named with the number keeps its own script', () => {
   const bodies = scriptBodies(files);
   for (const id of ['aaa', 'bbb', 'ccc']) assert.ok(bodies.some((b) => b.includes('--send-to=' + id)), id);
 });
+
+test('a % in the launcher path is escaped, the %F field code is not', () => {
+  process.env.APPIMAGE = '/opt/100%F/TwinDesk.AppImage';
+  try {
+    sync([{ id: 'aaa', name: 'MacBook Pro' }]);
+    const dolphin = fs.readFileSync(path.join(process.env.XDG_DATA_HOME, 'kio', 'servicemenus', 'twindesk-send.desktop'), 'utf8');
+    const execs = [...dolphin.matchAll(/^Exec=(.*)$/gm)].map((m) => m[1]);
+    assert.ok(execs.length && execs.every((e) => e.startsWith('/opt/100%%F/TwinDesk.AppImage ')), execs.join(' | '));
+    assert.ok(execs.some((e) => e.endsWith(' %F')), execs.join(' | '));
+    const nemo = fs.readFileSync(path.join(process.env.XDG_DATA_HOME, 'nemo', 'actions', 'twindesk-send.nemo_action'), 'utf8');
+    assert.ok(nemo.includes('Exec=/opt/100%%F/TwinDesk.AppImage '), nemo);
+  } finally { delete process.env.APPIMAGE; }
+});

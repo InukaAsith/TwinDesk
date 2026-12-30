@@ -43,7 +43,9 @@ function launcher() {
 }
 
 const sh = (s) => "'" + String(s).replace(/'/g, "'\\''") + "'";
-const desk = (s) => (/[\s"'\\$`]/.test(s) ? '"' + String(s).replace(/["\\$`]/g, '\\$&') + '"' : s); // a desktop entry's Exec
+// A desktop entry's Exec: quoted when it needs it, and a literal % is %% (a lone % is a field code,
+// so a path like /opt/100%F/... would hand the file manager's files to the wrong argument).
+const desk = (s) => (/[\s"'\\$`]/.test(s) ? '"' + String(s).replace(/["\\$`]/g, '\\$&') + '"' : String(s)).replace(/%/g, '%%');
 const xml = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
 // Nautilus and Caja pass the selection in an environment variable (full paths, one a line), else
