@@ -26,6 +26,13 @@ const ops = {
   picture: async () => ({ picture: about(await readClipImage(clipboard, nativeImage)) }),
   made: async (m) => ({ png: made(m).toPNG().toString('base64') }),
   'put picture': async (m) => { const b = Buffer.from(m.png, 'base64'); await writeClipImage(clipboard, nativeImage.createFromBuffer(b), b); return { ok: true }; },
+  // Items as other programs mark them; `types`: name → base64.
+  copy: async (m) => {
+    const { ClipboardItem } = require('electron');
+    await clipboard.write([new ClipboardItem(Object.fromEntries(Object.entries(m.types).map(([k, v]) => [k, new Blob([Buffer.from(v, 'base64')], { type: k })])))]);
+    return { ok: true };
+  },
+  concealed: async () => ({ concealed: await require(path.join(__dirname, '../../../shared/eclip.js')).isConcealed(clipboard) }),
   // How far two pictures are apart: the most one colour differs by.
   apart: async (m) => {
     const [a, b] = [m.a, m.b].map((x) => nativeImage.createFromBuffer(Buffer.from(x, 'base64'))), [p, q] = [a.toBitmap(), b.toBitmap()];
