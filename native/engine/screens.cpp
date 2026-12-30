@@ -256,10 +256,11 @@ void Screens::toWin(const Json &m) {
 Screen::Hooks Screens::screenHooks() {
   Screen::Hooks h;
   h.connected = on_.connected, h.send = on_.send;
-  h.change = [this] { if (on_.change) on_.change(); };
+  h.change = [this] { input(); if (on_.change) on_.change(); };
   h.window = [this] { return window_; };
   h.open = [this] { openWindow(); };
   h.hide = [this] { // the program goes with its window
+    letGo(), touch_ = false;
     if (watched_) on_.send({{"t", "tds.leave"}, {"session", watched_}});
     watched_ = 0, watching_ = in_ = Json();
     viewer_.reset();
@@ -292,9 +293,37 @@ void Screens::openWindow() {
     loop_.post([this, alive, was = viewer_.get()] { if (*alive && viewer_ && viewer_.get() == was) screen_.windowClosed(); });
   });
   window_ = {true, false, false}; // shown when it says so
+  touch_ = false;
   title_ = on_.peerName().empty() ? "TwinDesk" : on_.peerName();
   sayTitle();
   applyAudio();
+}
+
+// Our mouse and keys over the shown screen (windows/screen.js): while it's on, the other side takes them, and they aren't crossing.
+void Screens::input() {
+  const Json v = screen_.view();
+  const bool on = viewer_ && v["state"].is("on") && v["input"].yes() && (!on_.mayTouch || on_.mayTouch());
+  if (on == touch_) return;
+  touch_ = on;
+  if (!on) letGo();
+  if (viewer_) viewer_->say({{"op", "input"}, {"on", on}});
+}
+void Screens::touched(const Json &m) {
+  if (!touch_) return; // it was on its way
+  const std::string &t = m["t"].s();
+  if (t == "in.kd") keys_.insert(m["code"].s());
+  else if (t == "in.ku") keys_.erase(m["code"].s());
+  else if (t == "in.md") buttons_.insert(m["b"].i());
+  else if (t == "in.mu") buttons_.erase(m["b"].i());
+  if (m["x"].kind() == Json::Number) at_ = {m["x"].num(), m["y"].num()};
+  on_.send(m);
+}
+void Screens::letGo() {
+  if (on_.connected()) {
+    for (const auto &c : keys_) on_.send({{"t", "in.ku"}, {"code", c}});
+    for (const int b : buttons_) on_.send({{"t", "in.mu"}, {"x", at_.first}, {"y", at_.second}, {"b", b}});
+  }
+  keys_.clear(), buttons_.clear();
 }
 
 void Screens::viewerSaid(const Json &m) {
@@ -305,6 +334,11 @@ void Screens::viewerSaid(const Json &m) {
     window_.shown = true, window_.minimized = m["what"].is("minimized");
     return screen_.windowChanged();
   }
+  if (say.is("focus")) {
+    if (on_.focus && screen_.view()["state"].is("on")) on_.focus(m["on"].yes());
+    return;
+  }
+  if (m["t"].s().rfind("in.", 0) == 0) return touched(m);
   if (watching_.kind() == Json::Number && m["session"].kind() == Json::Number && m["session"].num() == watching_.num()) {
     if (m["t"].is("rtc.answer") || m["t"].is("rtc.ice")) return on_.send(m);
     if (say.is("line") && on_.log) on_.log("WebRTC from there " + watching_.text() + " " + m["state"].s() + (m["error"] ? ": " + m["error"].s() : ""));

@@ -4,8 +4,8 @@
 //   tdscreen monitors   {"monitors":[…]} and ends
 //   tdscreen share      told {op:'share', session, key, display|x,y,w,h, width, height, fps, mbps, h265, strict, audioLabel?} and {op:'peer', ip, port};
 //                       says ready (its port), live, stats, and failed {why: 'capture'|'line'}
-//   tdscreen view       a window; told {op:'join', session, key, ip, port}, leave, title, front, audio {on, volume}; says ready, showing,
-//                       stats, window, and failed
+//   tdscreen view       a window; told {op:'join', session, key, ip, port}, leave, title, front, audio {on, volume}, input {on}; says ready,
+//                       showing, stats, window, focus {on}, failed, and in.* (the mouse and keys over it) while input is on
 // Through WebRTC (rtc.cpp) both speak as today's windows do: share is told start, rtc2.answer, rtc2.ice, rtc.detail and
 // says rtc2.offer, rtc2.ice, {status} and stats; view is told rtc.offer, rtc.ice, stream.stop and says rtc.answer, rtc.ice.
 #include "../engine/json.h"
@@ -117,6 +117,17 @@ public:
       say({{"say", "window"}, {"what", what}});
       if (!strcmp(what, "failed")) over_ = true;
     });
+    view_->onHand([](const Hand &h) { // as today's window says it
+      switch (h.what) {
+        case Hand::Move: return say({{"t", "in.mm"}, {"x", h.x}, {"y", h.y}});
+        case Hand::Down: return say({{"t", "in.md"}, {"x", h.x}, {"y", h.y}, {"b", h.button}});
+        case Hand::Up: return say({{"t", "in.mu"}, {"x", h.x}, {"y", h.y}, {"b", h.button}});
+        case Hand::Wheel: return say({{"t", "in.wh"}, {"dx", h.x}, {"dy", h.y}});
+        case Hand::KeyDown: return say({{"t", "in.kd"}, {"code", h.code}});
+        case Hand::KeyUp: return say({{"t", "in.ku"}, {"code", h.code}});
+        case Hand::Focus: case Hand::Blur: return say({{"say", "focus"}, {"on", h.what == Hand::Focus}});
+      }
+    });
     view_->decoded = [this](uint32_t, int w, int h) {
       bool first;
       {
@@ -143,6 +154,7 @@ public:
     else if (op.is("leave")) leave(), view_->clear();
     else if (op.is("title")) view_->title(m["title"].s());
     else if (op.is("front")) view_->front();
+    else if (op.is("input")) view_->input(m["on"].yes());
     else if (op.is("audio")) sound_.volume(m["on"].yes(), m["volume"].num(1));
   }
   void tick() {

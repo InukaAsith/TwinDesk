@@ -12,6 +12,7 @@
 #include "pcscreen.h"
 #include "screen.h"
 #include "sender.h"
+#include <set>
 
 namespace td {
 
@@ -29,6 +30,8 @@ public:
     std::function<bool()> inputAllowed;
     std::function<void(const Json &, const ScreenRect &)> input;
     std::function<void()> inputRelease;
+    std::function<bool()> mayTouch; // our mouse and keys over a shown screen go there: not while they cross
+    std::function<void(bool)> focus; // a shown screen's window has the keys, or no longer
     std::function<void(const std::string &)> log;
     std::function<void(std::function<void(std::string label, std::string error)>)> sound; // this computer's, to go with the screen: Loopback's
     std::function<void()> soundOff;
@@ -47,6 +50,7 @@ public:
 
   PcScreen &pcScreen() { return pcScreen_; }
   Screen &screen() { return screen_; }
+  void input(); // `mayTouch` may have changed
   void applyAudio(); // `playing` has changed
   void findMonitors(); // and again when they may have changed
   Json view() const;
@@ -64,6 +68,8 @@ private:
   void toWin(const Json &m);
   // viewer
   void openWindow();
+  void touched(const Json &m);
+  void letGo();
   void viewerSaid(const Json &m);
   void offer(const Json &m);
   void relay(const Json &m);
@@ -87,6 +93,10 @@ private:
   std::pair<int64_t, Json> minute_; // its numbers a minute ago
   Screen::Window window_;
   std::string title_;
+  bool touch_ = false; // its window sends our mouse and keys
+  std::set<std::string> keys_; // held there, as the next
+  std::set<int> buttons_;
+  std::pair<double, double> at_{0.5, 0.5};
   std::shared_ptr<bool> alive_ = std::make_shared<bool>(true);
   Sender sender_;
   PcScreen pcScreen_;

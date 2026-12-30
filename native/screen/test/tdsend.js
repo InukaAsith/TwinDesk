@@ -16,6 +16,38 @@ const sleep = (ms) => new Promise((ok) => setTimeout(ok, ms));
 const until = async (what, fn, ms = 25000) => { for (const end = Date.now() + ms; !fn(); await sleep(20)) if (Date.now() > end) throw new Error(`never ${what}`); };
 const lines = (p, fn) => require('readline').createInterface({ input: p.stdout }).on('line', (l) => fn(JSON.parse(l)));
 
+// Moves to the middle of the window, a right click, one step of the wheel down, and the key A.
+function onX() {
+  const run = (...a) => cp.execFileSync('xdotool', a, { encoding: 'utf8' }).trim(), id = run('search', '--name', '^TwinDesk$').split('\n').pop();
+  const [, w, h] = /Geometry: (\d+)x(\d+)/.exec(run('getwindowgeometry', id));
+  run('windowfocus', '--sync', id, 'mousemove', '--window', id, String((w >> 1) - 9), String(h >> 1), 'sleep', '0.1', 'mousemove', '--window', id, String(w >> 1), String(h >> 1), 'sleep', '0.1', 'click', '3', 'click', '5', 'key', 'a');
+}
+onX.there = () => cp.spawnSync('xdotool', ['version']).status === 0 || (console.log('     no xdotool here: the mouse and keys over it are not tried'), false);
+function onWindows() {
+  const code = `Add-Type @"
+using System; using System.Runtime.InteropServices;
+public static class U {
+  [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern IntPtr FindWindowW(string c, string t);
+  [DllImport("user32.dll")] public static extern bool PostMessageW(IntPtr w, uint m, IntPtr a, IntPtr b);
+  [DllImport("user32.dll")] public static extern bool GetClientRect(IntPtr w, int[] r);
+  [DllImport("user32.dll")] public static extern bool ClientToScreen(IntPtr w, int[] p);
+  static IntPtr At(int x, int y) { return (IntPtr)(((y & 0xffff) << 16) | (x & 0xffff)); }
+  public static void Go() {
+    IntPtr w = FindWindowW("TwinDeskStream", null); int[] r = new int[4];
+    if (w == IntPtr.Zero || !GetClientRect(w, r)) throw new Exception("no window");
+    int x = r[2] / 2, y = r[3] / 2; int[] p = { x, y }; ClientToScreen(w, p);
+    PostMessageW(w, 0x200, IntPtr.Zero, At(x - 9, y)); PostMessageW(w, 0x200, IntPtr.Zero, At(x, y));
+    PostMessageW(w, 0x204, (IntPtr)2, At(x, y)); PostMessageW(w, 0x205, IntPtr.Zero, At(x, y));
+    PostMessageW(w, 0x20a, (IntPtr)(-120 << 16), At(p[0], p[1]));
+    PostMessageW(w, 0x100, (IntPtr)0x41, (IntPtr)0x1e0001); PostMessageW(w, 0x101, (IntPtr)0x41, (IntPtr)0x1e0001);
+  }
+}
+"@
+[U]::Go()`;
+  cp.execFileSync('powershell', ['-NoProfile', '-Command', '-'], { input: code + '\n', stdio: ['pipe', 'inherit', 'inherit'] });
+}
+onWindows.there = () => true;
+
 (async () => {
   const mon = await new Promise((ok) => lines(cp.spawn(program, ['monitors'], { stdio: ['pipe', 'pipe', 'inherit'] }), (m) => ok(m.monitors)));
   console.log('monitors:', JSON.stringify(mon));
@@ -55,8 +87,29 @@ const lines = (p, fn) => require('readline').createInterface({ input: p.stdout }
   assert.strictEqual(said.filter((s) => s[1] === 'failed').length, 0, JSON.stringify(said));
   assert.ok(t.start(3, opts)); // again at once
   await until('showing again', () => seen.some((m) => m.say === 'showing' && m.session === 3));
-  t.stop(3, true);
   console.log('ok   stopped, and shared again');
+
+  // The mouse and keys over the picture: said while they're wanted, and let go of when they aren't.
+  const hands = () => seen.filter((m) => m.t && m.t.startsWith('in.')), tell = (m) => view.stdin.write(JSON.stringify(m) + '\n');
+  const does = process.platform === 'win32' ? onWindows : onX;
+  if (does.there()) {
+    tell({ op: 'input', on: true }), tell({ op: 'front' });
+    await sleep(500);
+    does('use');
+    await until('the wheel and a key', () => hands().some((m) => m.t === 'in.wh') && hands().some((m) => m.t === 'in.ku'));
+    const l = hands(), one = (t) => l.find((m) => m.t === t), near = (v) => Math.abs(v - 0.5) < 0.03;
+    const down = one('in.md'), up = one('in.mu');
+    assert.ok(down.b === 1 && near(down.x) && near(down.y) && up.b === 1 && l.indexOf(up) > l.indexOf(down), JSON.stringify(l));
+    assert.ok(one('in.mm') && one('in.wh').dy === 100 && one('in.kd').code === 'KeyA' && one('in.ku').code === 'KeyA', JSON.stringify(l));
+    tell({ op: 'input', on: false });
+    await sleep(300);
+    const n = hands().length;
+    does('use');
+    await sleep(500);
+    assert.strictEqual(hands().length, n, 'it still says them');
+    console.log(`ok   the mouse and keys over it: ${l.map((m) => m.t.slice(3) + (m.code || '')).join(' ')}`);
+  }
+  t.stop(3, true);
 
   link.off('sent', join); // nobody answers: its firewall, say
   assert.ok(t.start(4, opts));
