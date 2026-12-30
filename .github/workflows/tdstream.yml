@@ -90,6 +90,10 @@ jobs:
         if: ${{ !cancelled() && steps.packed.outcome == 'success' }}
         shell: bash
         run: WS_MODULE="$PWD/windows/node_modules/ws" node native/shell/test/preview-share.js "windows/dist/TwinDesk 4 Preview" native/screen/out/tdscreen.exe
+      - name: Text and pictures copied, without Node.js
+        if: ${{ !cancelled() && steps.packed.outcome == 'success' }}
+        shell: bash
+        run: WS_MODULE="$PWD/windows/node_modules/ws" node native/shell/test/native-clip.js "windows/dist/TwinDesk 4 Preview/TwinDesk 4 Native.exe"
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: preview-seen, path: seen, if-no-files-found: ignore }
