@@ -10,8 +10,11 @@ Work branch: `native`. 3.6 is closed: nothing here goes to `main` or into a rele
 ## Rules for working side by side
 
 1. **Claim first.** Put your branch name in the piece's row, push that, then begin. A row with a name in it is taken.
-2. **One branch for each piece**, from the newest work branch: `native-<piece id>`. No AI tool is named in branches, files, commits or their authors. Merge the work branch into yours before
+2. **One branch for each piece**, from the newest work branch: `native-<piece id>`. Merge the work branch into yours before
    you hand it over, and run the tests again then.
+   **Every commit is by inukaasith**, author and committer, with no co-author, session or "generated with" lines. No AI
+   tool is named in branches, files, commits or their authors; a branch a tool made for itself (`<tool>/…`) isn't pushed.
+   Before the first commit: `git config user.name inukaasith && git config user.email inukaasith7@gmail.com`
 3. **Stay in your own files.** The shared ones, `loop`, `json.h`, `web`, `crypto.h`, `store.h`, `test/run.sh` and
    `.github/workflows/tdstream.yml`, may be added to, not reshaped: others stand on them.
 4. **Don't change the JavaScript.** It still runs the app, and it's what the C++ is held against. If it has a bug, write it
@@ -45,9 +48,11 @@ Work branch: `native`. 3.6 is closed: nothing here goes to `main` or into a rele
 | The input lane: offered in hello and welcome, driving, driven, a lane for each device | `native/engine/lane`, over `native/tdfast` | `shared/inputlane.js` | `test/lane.js` (`test/lane.sh` runs it alone) |
 | tdRTC: WebRTC of our own | `native/tdrtc` | Chromium's | `test/run.sh`: bad lines, and a real Chromium |
 | TdStream: the protocol | `native/tdstream` (Rust) | new | `cargo test`, `tests/real.sh` |
+| One screen shared, both ways, through TdStream | `native/engine/{pcscreen,screen,screens,child}`, `native/screen/tdscreen.cpp` | `pcscreen.js`, `screen.js` (Linux) | `test/pcscreen.js`; `native/screen/test/run.sh`: two engines, the picture read back |
 | The window on Linux | `native/shell` | Electron | `test/run.sh` |
 
-**Written, not joined to the app:** capture, encoding, decoding and viewing in `native/screen/{mac,linux,windows}`. Not tried on
+**Written, not joined to the app:** capture, encoding, decoding and viewing in `native/screen/windows` (Linux's and the Mac's run in
+`tdscreen`, a program of its own, gone when nothing is shared or watched). Not tried on
 real NVIDIA, AMD or Intel encoders, nor on Wayland.
 
 None of this runs in the app people have: the engine there is still JavaScript in Electron.
@@ -75,12 +80,11 @@ None of this runs in the app people have: the engine there is still JavaScript i
 
 | Id | Piece | Today's code | Needs | Taken by |
 |---|---|---|---|---|
-| `share-one` | One screen shared start to finish in native, on Linux: capture → TdStream → viewer | `linux/{screen,pcscreen,sender}.js` | – | |
-| `share-rtc` | The same through tdRTC, for older versions, phones and browsers | the same | `share-one` | |
+| `share-rtc` | A screen through tdRTC, for older versions, phones and browsers: `Screens::start` says "has no TdStream" where it goes | `linux/{sender,sender-renderer,screen}.js` | – | |
 | `share-pick` | Choosing TdStream or WebRTC, and falling back by itself | new | `share-rtc` | |
 | `view-android` | Android's viewer: TdStream in the app (the Rust library through the NDK), the phone's own decoder (MediaCodec) onto a SurfaceView, touch and sound back. WebRTC in the page stays for older computers. The phone's own screen goes out the same way | `android/…/PeerScreen.kt` draws like this already (H.264 over HTTPS), `assets/web/viewer.js` is WebRTC | `share-one` | |
 | `sound` | Sound both ways with Opus, in time with the picture | `*/sound.js`, `shared/sound-mesh.js` | – | |
-| `speed` | Measured against others at the same settings: TdStream has to be the fastest. **Not shown yet** | – | `share-one` | |
+| `speed` | Measured against others at the same settings: TdStream has to be the fastest. **Not shown yet** | – | – | |
 
 ### Input and clipboard
 
@@ -108,6 +112,7 @@ they count as done; so does the Mac, whose CI machine has no Bluetooth, trackpad
 ## How to test
 
     native/engine/test/run.sh [seed]     the engine; a seed repeats the random parts
+    native/screen/test/run.sh            a screen from one engine to another, start to finish
     native/tdrtc/test/run.sh             tdRTC; ELECTRON=<path to electron> for the one with Chromium
     native/shell/test/run.sh             the window on Linux; ASAN=1 with the checkers
     cargo test --release --manifest-path native/tdstream/Cargo.toml
@@ -138,6 +143,15 @@ release tags for the old clients: `git fetch --tags`.
   **Tested:** the same made-up packets and messages to it and to `inputlane.js`, lost, twice, reordered or broken: the same clicks, at the
   same places; a lane that goes down and comes back; two devices; the C++ link and server agreeing on one; threads.
   **Not tested:** two real computers, real Wi-Fi, Windows.
+- `share-one`: how far it is. **Tested** on Linux with X11 (virtual screens, x264): today's `pcscreen.js` and `screen.js` line for line
+  with 1500 random scripts; two engines paired over a real session, both ways, the picture's colours read back from the
+  viewer's window; another size, stop and start, the capture killed, the connection gone and back, quitting in the middle, an
+  older device. **Not tested**: two real computers, hardware encoders, a real window manager, minimizing by hand. The Mac's
+  part is built and tried by CI only. Below: what isn't there yet.
+- `share-one`: Wayland's picker (the portal over D-Bus; `pcscreen` has its side of it, `pipewire.cpp` takes the stream), the virtual
+  monitor for Extend (`vdd.js`; until then Extend is Mirror, as where a desktop can't add one), sound (`sound`), pointer and
+  keys from the viewer's window (`kvm`), its bar, full screen and Playback › Steady, several streams of multi-device, Windows.
+- `share-one`: a monitor's id is its name on Linux, Electron's number before: a chosen monitor has to be found again by `swap`.
 
 ## Found on the way
 
