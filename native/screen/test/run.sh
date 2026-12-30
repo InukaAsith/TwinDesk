@@ -4,7 +4,7 @@
 # BUILT=1: only runs what is built.
 set -e
 cd "$(dirname "$0")/.."
-eng="loop web turn quiet server pairing link upgrade lantype discovery child pcscreen screen screens sender"
+eng="loop web turn quiet server pairing link upgrade lantype discovery child pcscreen screen screens sender http"
 cc="${CXX:-c++} -std=c++17 -O1 -g -Wall -Wextra -Werror -Wno-missing-field-initializers -fsanitize=address,undefined -fno-sanitize-recover=all"
 pixels=
 [ "$(uname)" = Darwin ] || pixels=out/pixels

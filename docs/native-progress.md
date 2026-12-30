@@ -62,6 +62,7 @@ Nothing may hold up the pointer, clicks or keys: not files, the clipboard, a sha
 | HTTPS and WebSockets | `native/engine/web` | `ws`, `https` | `test/server.js` |
 | Pairing, the host's side | `native/engine/pairing` | `hostpair.js`, `pairfail.js`, `reclaim.js` | `test/pairing.js` |
 | Sessions, the host's side | `native/engine/server` | `server.js` (one device) | `test/server.js`, with `link.js` of 5 old releases |
+| Files over HTTPS on the session's port, and in parallel ranges that go on where they stopped (fx2) | `native/engine/{files,fx2,fx2engine,http,disk}` | `shared/{fastfile,fx2,fx2-engine}.js` | `test/files.js`, on Linux and macOS |
 | Quiet links | `native/engine/quiet` | `shared/quiet.js` | in the two around it |
 | Finding devices | `native/engine/discovery` | `{linux,windows}/discovery.js`, `shared/{ifaces,ports}.js` | `test/discovery.js` |
 | Multi-device: a link for each computer, who dials whom, its files | `native/engine/links` | `{linux,windows}/mesh/{links,store}.js` | `test/links.js` |
@@ -101,6 +102,9 @@ None of this runs in the app people have: the engine there is still JavaScript i
 |---|---|---|---|---|
 | `sockets-win` | Loop and web on Windows: `WSAPoll`, Winsock | – | – | |
 | `files-https` | Files over HTTPS on the session's port | `shared/fastfile.js` | – | |
+| `identity` | Making and keeping the certificate, on each system | `*/identity.js` | – | |
+| `files-mesh` | Files over HTTPS with several devices: `Files` for each session, `meshserver` hands over requests as `server` does | `shared/meshfx.js` | – | |
+| `files-receive` | Who takes the files: Send files' receivers, and the half-received ones kept to go on with | `*/filerecv.js`, `mac/drop.js`, `shared/{partials,received,atomicfile}.js` | – | |
 | `rtc-turn` | tdRTC through a relay: a TURN client over TCP. A phone on the cable or Tailscale, and everything through one port, have no other way | Chromium's | `share-rtc` | |
 | `ble-real` | Bluetooth between real devices through the C++ engine: a computer and a phone, two computers, on each system. Needs somebody with the devices | – | `swap` | |
 | `keyring` | The Linux keyring for `Safe::System::passwords` without the window (the lookup is in `native/shell/linux/system.cpp`, `secrets`). On the Mac the Keychain may ask once, as the program isn't the one that saved it | – | – | |
@@ -142,6 +146,7 @@ they count as done; so does the Mac, whose CI machine has no Bluetooth, trackpad
     native/engine/test/run.sh [seed]     the engine; a seed repeats the random parts
     native/screen/test/run.sh            a screen from one engine to another, start to finish; ELECTRON=<path>: and with today's app
     native/engine/test/board-{linux,mac}.sh   the system's own clipboard; ELECTRON=<path to electron>
+    native/engine/test/files.sh [seed]   of those, only the files over HTTPS
     native/screen/test/run.sh            a screen from one engine to another, start to finish
     native/tdrtc/test/run.sh             tdRTC; ELECTRON=<path to electron> for the one with Chromium
     native/shell/test/run.sh             the window on Linux; ASAN=1 with the checkers
@@ -158,6 +163,10 @@ release tags for the old clients: `git fetch --tags`.
 - The list of devices is sorted by a small table of ours (Latin letters with their accents, signs, digits), not by ICU.
 - A name cut at its limit isn't cut through the middle of an emoji.
 - Clipboard on Wayland: where wl-clipboard can't be used, and on GNOME, it's X11's (Xwayland), not Electron's. Not tried on a real GNOME.
+- Files: the ranges' engine is a thread, not a process of its own, so there's no crash to come back from. One whose size changed
+  since it was offered ends at once ("the file changed", "the file shrank"): today's sends too much, or stands still for half a minute.
+  No byte for 30 s ends a connection while it's being made too. A range with too few bytes is hung up on, not left waiting.
+  A 200 that comes before everything was sent isn't taken for "done". A request without an HTTP version is refused.
 - Clipboard: a stamp whose device isn't text, or is over 128 letters, or whose number, hops or list aren't what they should
   be, isn't taken; at most 500 devices' copies are remembered; a number written as text isn't taken for one.
 - Several devices, Linux: one whose welcome still waits for the files engine as the computer falls asleep is refused, as on the
@@ -166,6 +175,8 @@ release tags for the old clients: `git fetch --tags`.
 ## Not moved yet inside finished pieces
 
 - `server`: files on its port (`files-https`), the relay (`oneport`). `mesh/session.js`, which hands each device's messages out, comes with `swap`.
+- `clip`: the systems' own clipboards, the one with a single device (`*/clip.js`), and files (`*/fclip.js`, `shared/fclip-mesh.js`).
+- `server`: files with several devices (`files-mesh`). `mesh/session.js`, which hands each device's messages out, comes with `swap`.
 - `link`: a host typed by name, not by number, isn't looked up yet.
 - `lane`: no mouse, keyboard or helper is joined to it: that's `kvm`, which gives `LaneMesh` its answers as `*/mesh/kvm.js` does,
   and hands over `Lane::helloField`, `accept` and `LanePool::offer` where `test/lane.cpp` `session()` does. A Mac's lane doesn't follow
@@ -185,6 +196,8 @@ release tags for the old clients: `git fetch --tags`.
   **Not tested:** a real mouse or keyboard, two real computers. Export and import of portals stay in the window's page.
   On a Mac the layout and the keys are tested too; `layoutsync` not yet: it uses `cliprules.cpp`, which compiles there once
   `native-clipboard`'s change to `json.h` is in.
+- `files`: `receiverHook`, `streamPressure` and `streamReady` of `fastfile.js` come with `files-receive`. `Server::Hooks` has a place for the
+  files (`request`, `welcome`, `fx2Port`, `fx2Wait`), and `link` for its part of hello; the app that joins them comes with `swap`.
 - `share-one`: how far it is. **Tested** on Linux with X11 (virtual screens, x264): today's `pcscreen.js` and `screen.js` line for line
   with 1500 random scripts; two engines paired over a real session, both ways, the picture's colours read back from the
   viewer's window; another size, stop and start, the capture killed, the connection gone and back, quitting in the middle, an
@@ -219,6 +232,9 @@ release tags for the old clients: `git fetch --tags`.
   the lane's thread has handed that move over. Seen in the code, not in a test; today's helpers have it too.
 - `*/mesh/kvm.js` never tells the helper's lane that it isn't driven any more (`LaneDriven.home`, which the one-device `kvm.js` calls), so
   a late move may still come after the pointer went home. The C++ `LaneMesh` has `home` for `kvm` to call.
+- `fx2-engine.js`: a host whose guest went after some of a file's ranges, before it asked for the rest, notices nothing for 10 minutes
+  (no connection is open to break). The receiver's `file.done {again}` ends it, but only for a file that can go on where it stopped
+  (`filedrop.js`). The C++ one waits as long.
 - `linux/settings.js` `pairSync()`: with one device, the switches fill its limit of 10 and the shared values (Playback, gestures,
   Bluetooth…) come 11th, so they're lost at every start. Windows allows 20, and also keeps `rezume`, `res`, `syncPads` and `ble`.
   For whoever does the settings: Windows' way on both.
@@ -296,3 +312,33 @@ without the link's encryption, and two are packed in a row when the link is free
 - **Next:** `preset-input` and `key-presets`, then `*/mesh/kvm.js` as a class that lives on `Input`'s thread: its settings, the layout and the
   session's messages come in through `post`, what it sends or saves goes out through `tell`. `test/keys.js` is the pattern: one
   hand-moved clock and the same made-up steps to both.
+
+## Handover
+
+Each piece: what's there, what isn't, where to go on. One heading a piece.
+
+### files
+
+Branch `native-files-https`, with `native` merged in. Finished as listed under *Done*; nothing of it is joined to the app yet.
+
+**Done**
+- `http`: HTTP/1.1 as server and client, on the session's port (`Server::Hooks::request`) and unencrypted on one of its own.
+- `files`: `fastfile.js`, one stream a file. `fx2`, `fx2engine`: ranges in parallel that go on where they stopped. `disk`: files read and
+  written on threads.
+
+**Tested**
+- `test/files.sh` (in `run.sh`; on macOS the CI job `engine-mac`): C++ and today's JavaScript in all four pairs of host and guest: sizes,
+  many at once, missing and changed files, wrong tokens, refused, cancelled, cut, stalled, gone on with, broken requests and
+  answers, random storms. The thread checker over the ranges: storm, sizes and going on.
+
+**Not tested:** two real computers, real Wi-Fi, a phone, Windows, how fast it is next to today's.
+
+**Still on the engine's main thread** (seen in the code, not measured): a file that goes as one stream over HTTPS is encrypted
+and decrypted there, as in today's app. It's read and hashed on `Disk`'s threads, and the ranges' engine is a thread. *The mouse never
+waits* wants big work off the main thread, so it's open.
+
+**What comes next, in this order**
+1. The one stream's encryption off the main thread. The connection comes in on the session's port, so `web` would hand it to
+   another loop, as the relay does (`oneport.h`).
+2. `files-mesh`, then `files-receive`.
+3. Windows, after `sockets-win`.
