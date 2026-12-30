@@ -111,7 +111,7 @@ Tested against a stand-in `adb` and scrcpy server with the same made-up answers 
 3. `engine-windows` red on GitHub: `test/server.js` "asleep", `test/links.js` "busy", `test/discovery.js` "ask", and now and then
    `test/link.js`. Whether it's the C++, the test's timing or Windows isn't known yet.
 
-**Free, for whoever finishes first:** `shell-mac`, `keyring`, `deck`, `updates`. Claim it as in rule 1.
+**Free, for whoever finishes first:** `shell-mac`, `keyring`, `updates`. Claim it as in rule 1.
 
 ## Rules for working side by side
 
@@ -266,7 +266,7 @@ None of this runs in the app people have: the engine there is still JavaScript i
 | `phones-adb` | Android phones through adb: finding and pairing, scrcpy, control, the phone's screen and apps in windows | `*/{adb,scrcpy,phone-bridge,phoneview,android-keys}.js`, `shared/{adb*,phoneinput,phonemodes}.js` | – | `native-phones` |
 | `phones-hub` | Calls, messages, photos, notifications of phones | `shared/{phonehub*,ancs*,callbridge,callring}.js`, `*/{notifs,callaudio}.js` | `phones-adb` | `native-phones` |
 | `settings` | Settings, languages, and what the pages ask the engine | `*/{settings,ipc}.js`, `mac/store.js` | – | `native` |
-| `deck` | The deck: its keys, what they do, its pages on other devices | `shared/deck*.js` | – | |
+| `deck` | The deck: its keys, what they do, its pages on other devices | `shared/deck*.js` | – | `native-deck` |
 | `updates` | Looking for a new version, getting it, checking it, putting it in | in `shared` and each `main.js` | – | |
 
 ### Later
