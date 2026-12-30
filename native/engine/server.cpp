@@ -103,7 +103,7 @@ void Server::resume(const SessionPtr &tmp, const Json &m) {
 
 void Server::message(const SockPtr &s, std::string &&data, bool binary) {
   const SessionPtr c = s->ctx.lock();
-  if (!c) return;
+  if (!c || (mac() && s->detached)) return;
   c->lastRx = s->lastRx = loop_.now();
   Json m;
   // Nobody we don't know yet has much to say: a hello is a few hundred bytes.
@@ -140,7 +140,7 @@ void Server::message(const SockPtr &s, std::string &&data, bool binary) {
     return c->ws->ws->close();
   }
   if (t.is("pong")) {
-    if (m["ts"].kind() == Json::Number && s == c->ws) { // the session's socket only, not the fallback's
+    if (m["ts"].kind() == Json::Number && (mac() || s == c->ws)) { // the session's socket only, not the fallback's
       c->rtt = int(std::clamp(double(loop_.now()) - m["ts"].num(), 0.0, 1e9));
       if (on_.rtt) on_.rtt(c);
     }
@@ -196,7 +196,7 @@ void Server::send(const Ctx &x, const Json &m) {
   // A phone on the USB cable (or over Tailscale): its WebRTC goes through the relay too (wired.js / tailturn.js).
   const Json &ice = c->ice.kind() == Json::Null ? c->tailIce : c->ice;
   const Json &t = m["t"];
-  if (ice.kind() != Json::Null && (t.is("rtc.offer") || t.is("rtc2.offer") || t.is("audio.offer"))) n.set("ice", ice);
+  if (ice.kind() != Json::Null && (t.is("rtc.offer") || (t.is("rtc2.offer") && !mac()) || t.is("audio.offer"))) n.set("ice", ice);
   if (on_.offer) n = on_.offer(c, n);
   if (one_) n = one_->offer(std::move(n), *c->ws->ws, c->ble, c->ice.kind() != Json::Null);
   // Cursor › Mouse and keyboard over Bluetooth: the pointer and keys on that socket.
@@ -229,6 +229,7 @@ void Server::close(const Ctx &x) { of(x)->ws->ws->close(); }
 // Not ok: this socket is refused and the session already held stays.
 void Server::authenticate(const Ctx &x, const Who &who, const Json &welcome, std::function<Refusal()> gate) {
   const SessionPtr c = of(x);
+  if (mac() && asleep_) return fail(c, "asleep", "Asleep"); // it fell asleep while this one waited
   c->pendingId = who.deviceId, c->pendingOs = who.os;
   if (gate) c->gate = std::move(gate);
   const auto released = [&] { fail(c, "released", "The " + word_ + " disconnected"); };
@@ -334,6 +335,23 @@ void Server::release() {
 // The computer is going to sleep: the session ends with `asleep`, and until it wakes for real hellos are refused.
 std::string Server::sleep(bool on) {
   asleep_ = on;
+  if (mac()) {
+    if (!on) return "";
+    const SessionPtr guest = of(current);
+    const auto l = sessions_;
+    for (const auto &c : l) {
+      if (c != guest && (c->authed || !c->fx2Waited)) continue; // or one still waiting for its welcome
+      const SockPtr s = c->ws, alt = c->alt;
+      c->released = true; // no phone grace, and the phone may still come back by itself later
+      if (!c->expectedClose) fail(c, "asleep", "Asleep");
+      // It ends here even if the guest never answers the close.
+      if (std::find(sessions_.begin(), sessions_.end(), c) != sessions_.end()) socketClosed(s, 0);
+      s->detached = true;
+      for (const SockPtr &x : {s, alt}) if (x) loop_.after(1000, [w = std::weak_ptr<WebSocket>(x->ws)] { if (const auto ws = w.lock()) ws->terminate(); });
+    }
+    endPhoneGrace();
+    return guest ? guest->deviceId : "";
+  }
   const SessionPtr c = on ? of(current) : nullptr;
   if (!c) return "";
   c->released = true; // no phone grace: it's told why
