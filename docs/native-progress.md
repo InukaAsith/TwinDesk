@@ -164,3 +164,6 @@ release tags for the old clients: `git fetch --tags`.
   the lane's thread has handed that move over. Seen in the code, not in a test; today's helpers have it too.
 - `*/mesh/kvm.js` never tells the helper's lane that it isn't driven any more (`LaneDriven.home`, which the one-device `kvm.js` calls), so
   a late move may still come after the pointer went home. The C++ `LaneMesh` has `home` for `kvm` to call.
+- `fx2-engine.js`: a host whose guest went after some of a file's ranges, before it asked for the rest, notices nothing for 10 minutes
+  (no connection is open to break). The receiver's `file.done {again}` ends it, but only for a file that can go on where it stopped
+  (`filedrop.js`). The C++ one waits as long.
