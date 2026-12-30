@@ -26,10 +26,14 @@ function clean(v) {
 
 function cleanList(list) {
   const out = {};
+  const seen = new Set();
   if (!list || typeof list !== 'object') return out;
   for (const [id, v] of Object.entries(list)) {
     const n = clean(v);
-    if (ID.test(id) && n) out[id] = n;
+    // Two computers never share an alias (set() refuses a taken one), so a list that arrives with
+    // one twice keeps the first and drops the rest instead of pointing ssh at both.
+    const alias = n && SshConfig.aliasFor(n, id);
+    if (ID.test(id) && n && !seen.has(alias)) { seen.add(alias); out[id] = n; }
     if (Object.keys(out).length >= MAX) break;
   }
   return out;
@@ -105,4 +109,4 @@ class TermNames {
   }
 }
 
-module.exports = { termNames: (o) => new TermNames(o), TermNames, clean, T };
+module.exports = { termNames: (o) => new TermNames(o), TermNames, clean, cleanList, T };
