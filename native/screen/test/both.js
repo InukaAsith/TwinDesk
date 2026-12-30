@@ -16,11 +16,12 @@ const sleep = (ms) => new Promise((ok) => setTimeout(ok, ms));
 const started = [];
 process.on('exit', () => { for (const p of started) p.kill('SIGKILL'); });
 
+const all = [];
 class Computer {
   constructor(role, dir, display) {
     this.name = role; this.display = display; this.said = []; this.at = 0; this.err = '';
     this.p = cp.spawn(program, [role, dir, tdscreen], { env: { ...process.env, ...(display ? { DISPLAY: display } : {}) } });
-    started.push(this.p);
+    started.push(this.p); all.push(this);
     this.p.stderr.on('data', (d) => { this.err += d; });
     this.gone = new Promise((ok) => this.p.on('close', (code, signal) => ok(signal || code)));
     require('readline').createInterface({ input: this.p.stdout }).on('line', (l) => this.said.push(JSON.parse(l)));
@@ -161,6 +162,7 @@ async function share(from, to, title) {
     await sleep(2500);
     const left = cp.spawnSync('pgrep', ['-f', `^${tdscreen}`], { encoding: 'utf8' }).stdout.trim();
     assert.strictEqual(left, '', 'a tdscreen is left');
+    for (const c of all) for (const l of c.err.split('\n')) if (/^capture: /.test(l)) console.log(`${c.name}: ${l}`);
     console.log(`${which}: both ways well`);
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
   process.exit(0);
