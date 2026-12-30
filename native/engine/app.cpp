@@ -3,6 +3,8 @@
 // today's pages; they get the same state (main.js buildState) and call the same names (ipc.js). What a page asks for that
 // isn't here yet is written to the log once, and shown as it is when it's off (page-state.json).
 //   twindesk-engine <app folder> [--user-data-dir=<folder>] [--hidden]
+#include "board.h"
+#include "clipone.h"
 #include "crypto.h"
 #include "discovery.h"
 #include "helper.h"
@@ -189,6 +191,33 @@ private:
     s.log = [this](const std::string &x) { log(x); };
     s.change = [this] { push(); };
 
+    // The clipboard with the one device. Another program may be slow with it: Board has a thread of its own.
+    board_ = systemBoard(loop_, [this](const Clip::Copy &c) { if (clip_ && !(kWin && c.initial)) clip_->copied(c); }, [this](std::string x) { log(x); });
+    ClipOne::Hooks b;
+    b.settings = [this]() -> const Json & { return settings_["clipboard"]; };
+    b.files = [this]() -> const Json & { return settings_["files"]; };
+    b.connected = [this] { return bool(now()); };
+    b.send = [this](const Json &m) {
+      if (!now()) return false;
+      for (const Json &x : out_(m)) server_->sendToClient(x);
+      return true;
+    };
+    b.backlog = [this] { return now() ? int64_t(now()->ws->ws->buffered()) : 0; };
+    b.ble = [this] { return now() && now()->ble; };
+    b.name = [this] { return now() ? now()->name : ""; };
+    b.front = [this](std::function<void(std::string)> fn) {
+      helper_->request("frontActivity", Json{std::initializer_list<std::pair<std::string, Json>>{}}, [fn](const std::string &e, const Json &m) {
+        const std::string &x = m["exe"].s();
+        fn(e.empty() ? x.substr(x.find_last_of("\\/") + 1) : "");
+      }, 1500);
+    };
+    b.change = [this] { push(); };
+    b.popup = [](const Json &) {}; // the little notice on the screen comes with its window
+    b.log = [this](const std::string &x) { log(x); };
+    clip_ = std::make_unique<ClipOne>(loop_, *board_, kWin ? ClipOne::Windows : ClipOne::Linux, b);
+    if (kWin) board_->watch(true), clip_->watching(true);
+    clip_->apply();
+
     Server::Hooks h;
     h.preauth = [this](const SessionPtr &c, const Json &m) { pairing_->message(c, m); };
     h.client = [this](const SessionPtr &c) {
@@ -196,18 +225,24 @@ private:
       pairing_->rememberReturn(c), in_ = out_ = {}, in_.name = out_.name = c->name;
       log("Connected: " + c->name + (c->tds ? ", it has TdStream" : ", no TdStream there"));
       if (discovery_) discovery_->wantProbes = false;
-      screens_->welcome(), push();
+      screens_->welcome(), clip_->welcome(), push();
     };
     h.closed = [this](const SessionPtr &c, bool) {
       pairing_->closed(c);
       if (c->authed) {
         log("Disconnected: " + c->name);
         if (discovery_) discovery_->wantProbes = true;
-        input_->release(), screens_->closed();
+        input_->release(), screens_->closed(), clip_->closed();
       }
       push();
     };
-    h.message = [this](const Json &m, const SessionPtr &, const SockPtr &sock) { for (const Json &x : in_(m)) if (Screens::ours(x)) screens_->message(x, sock.get()); };
+    h.message = [this](const Json &m, const SessionPtr &, const SockPtr &sock) { 
+      for (const Json &x : in_(m)) {
+        const std::string &t = x["t"].s();
+        if (Screens::ours(x)) screens_->message(x, sock.get());
+        else if (t == "clip" || t.rfind("clip.", 0) == 0) clip_->message(x);
+      }
+    };
     h.transport = [this](const SessionPtr &) { screens_->transport(), push(); };
     h.rtt = [this](const SessionPtr &) { push(); };
     h.welcome = [](const SessionPtr &c, Json &w) { if (c->tds) w.set("tds", 1); };
@@ -247,7 +282,7 @@ private:
   void stop() {
     if (input_) input_->release();
     if (helper_) helper_->stop();
-    screens_.reset(), discovery_.reset();
+    clip_.reset(), board_.reset(), screens_.reset(), discovery_.reset();
     if (server_) server_->current = nullptr;
     pairing_.reset(), server_.reset(), input_.reset(), helper_.reset(), quiet_.reset();
   }
@@ -319,6 +354,7 @@ private:
     o.set("addresses", addresses());
     o.set("look", look()), o.set("ui", settings_["ui"]), o.set("version", version_), o.set("about", about());
     o.set("ports", Json{{"tcp", server_ ? server_->port() : 0}, {"udp", udp_}, {"one", false}});
+    if (clip_) o.set("clipboard", over(o["clipboard"], clip_->view()));
     o.set("startup", false), o.set("deck", Json());
     if (screens_) {
       const Json v = screens_->view();
@@ -497,12 +533,20 @@ private:
       if (change("ui", Json{{"language", a}})) again_ = true, loop_.stop();
     } else if (name == "relaunch") again_ = true, loop_.stop();
     else if (name == "setTab") change("ui", Json{{"tab", a}});
+    else if (name == "setClipboard") { if (change("clipboard", a)) clip_->apply(); }
+    else if (name == "copyHistory") clip_->copyHistory(size_t(std::max(0, a.i())));
+    else if (name == "clearHistory") clip_->clearHistory();
+    else if (name == "pinHistory") clip_->pinHistory(size_t(std::max(0, a["index"].i())), a["on"].yes());
+    else if (name == "copyText" || name == "copyLiteral") {
+      const std::string &t = a.s();
+      if (!t.empty() && t.size() <= (name == "copyText" ? 1000u : 262144u)) board_->putText(t, [](bool) {});
+    }
     else if (name == "phoneAssets") return Json{{"wallpaper", ""}, {"apps", Json::List{}}};
     else if (name == "wallpaper") return "";
     else if (name == "openLink") link(a.s());
     else {
       // The switch moves and is kept; what it switches comes with its part.
-      static const std::map<std::string, const char *> sections{{"setKvm", "kvm"}, {"setKeys", "keys"}, {"setApp", "app"}, {"setClipboard", "clipboard"}, {"setAudio", "audio"}, {"setFiles", "files"}, {"setNotifs", "notifs"},
+      static const std::map<std::string, const char *> sections{{"setKvm", "kvm"}, {"setKeys", "keys"}, {"setApp", "app"}, {"setAudio", "audio"}, {"setFiles", "files"}, {"setNotifs", "notifs"},
         {"setNet", "net"}, {"setUpdates", "updates"}, {"setMount", "mount"}, {"setPhone", "phone"}, {"setPcApps", "pcApps"}, {"setMacApps", "macApps"}, {"setTerminal", "terminal"}, {"setReZume", "rezume"}, {"setAncs", "ancs"}};
       const auto x = sections.find(name);
       if (x != sections.end()) change(x->second, a);
@@ -604,6 +648,8 @@ private:
   std::unique_ptr<Server> server_;
   std::unique_ptr<Pairing> pairing_;
   std::unique_ptr<Screens> screens_;
+  std::unique_ptr<Board> board_;
+  std::unique_ptr<ClipOne> clip_;
   std::unique_ptr<Discovery> discovery_;
 };
 
