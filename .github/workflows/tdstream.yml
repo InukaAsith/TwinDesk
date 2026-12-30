@@ -264,7 +264,7 @@ jobs:
         run: |
           native/screen/android/build-rust.sh
           (native/screen/test/run.sh both) & a=$!
-          (cd android && ./gradlew --no-daemon -q assembleFullDebug assembleFullDebugAndroidTest) & b=$!
+          (cd android && ./gradlew --no-daemon -q -Ppreview assembleFullDebug assembleFullDebugAndroidTest) & b=$!
           (yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" emulator platform-tools "system-images;android-34;google_apis;x86_64" >/dev/null) & c=$!
           for id in $a $b $c; do wait $id || exit 1; done
           ls -la android/app/build/outputs/apk/full/debug/
@@ -281,7 +281,7 @@ jobs:
           timeout 300 adb wait-for-device shell 'while [ -z "$(getprop sys.boot_completed)" ]; do sleep 1; done; settings put global hidden_api_policy 1; settings put secure immersive_mode_confirmations confirmed' || { tail -40 /tmp/emulator.log; adb devices; exit 1; }
           adb install -g android/app/build/outputs/apk/full/debug/app-full-debug.apk
           adb install -g android/app/build/outputs/apk/androidTest/full/debug/app-full-debug-androidTest.apk
-          adb shell pm revoke com.twindesk.android android.permission.WRITE_SECURE_SETTINGS || true # else the app turns wireless debugging on, and Android asks over the picture
+          adb shell pm revoke com.twindesk.android.preview android.permission.WRITE_SECURE_SETTINGS || true # else the app turns wireless debugging on, and Android asks over the picture
           node native/screen/test/android.js
       - uses: actions/upload-artifact@v4
         if: always()
