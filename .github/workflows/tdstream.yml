@@ -18,6 +18,18 @@ jobs:
       # The clients of old releases, to connect with.
       - run: for t in v2.0.0 v2.5.3 v3.0.0 v3.4.2 v3.6.5; do git fetch -q --depth 1 origin "refs/tags/$t:refs/tags/$t"; done
       - run: native/engine/test/run.sh
+  # The Mac's own clipboard, against Electron's and the watcher the app has today.
+  clipboard-mac:
+    runs-on: macos-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          o=$(brew --prefix openssl@3)
+          mkdir /tmp/el && cd /tmp/el && npm init -y >/dev/null && npm i --silent electron@44
+          test -e node_modules/electron/path.txt || node node_modules/electron/install.js
+          cd - >/dev/null
+          CXX="clang++ -I$o/include -L$o/lib -Wno-unused-command-line-argument" ELECTRON=/tmp/el/node_modules/.bin/electron native/engine/test/board-mac.sh
   # Our own WebRTC: known answers, bad lines, and there and back through a real Chromium.
   tdrtc:
     strategy:
