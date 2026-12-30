@@ -41,6 +41,8 @@ Work branch: `native`. 3.6 is closed: nothing here goes to `main` or into a rele
 | Multi-device: a link for each computer, who dials whom, its files | `native/engine/links` | `{linux,windows}/mesh/{links,store}.js` | `test/links.js` |
 | Sessions, the guest's side | `native/engine/link`, `routes.h`, `bleinput.h` | `link.js`, `mesh/link.js` (Linux, Windows), `pairlimit.js`, `tailnet.js`, `bleinput.js` | `test/link.js` |
 | The input lane: offered in hello and welcome, driving, driven, a lane for each device | `native/engine/lane`, over `native/tdfast` | `shared/inputlane.js` | `test/lane.js` (`test/lane.sh` runs it alone) |
+| The layout: the grid, the monitor map, where the pointer crosses | `native/engine/layout` | `shared/layout.js`, `shared/layout-world.js` | `test/layout.js` |
+| What `kvm` stands on: keys across layouts, the lock and jump keys, Caps Lock, summed moves, portals | `native/engine/keys`, `moves.h`, `portals` | `shared/{keylayout,cursorlock,jumpkeys,crossing,capsync,kvm-moves,silence,cursor-portals}.js` | `test/keys.js` |
 | tdRTC: WebRTC of our own | `native/tdrtc` | Chromium's | `test/run.sh`: bad lines, and a real Chromium |
 | TdStream: the protocol | `native/tdstream` (Rust) | new | `cargo test`, `tests/real.sh` |
 | The window on Linux | `native/shell` | Electron | `test/run.sh` |
@@ -84,7 +86,7 @@ None of this runs in the app people have: the engine there is still JavaScript i
 
 | Id | Piece | Today's code | Needs | Taken by |
 |---|---|---|---|---|
-| `kvm` | Mouse and keyboard crossing between computers | `*/kvm.js`, `*/mesh/kvm.js`, `shared/layout*.js` | – | `native-kvm` |
+| `kvm` | Mouse and keyboard crossing between computers. **Begun**: what it stands on is done, the crossing itself (`kvm.js`) isn't | `*/kvm.js`, `*/mesh/{kvm,layout-sync}.js`, `shared/{preset-input,key-presets,kvm-edges}.js` | `mesh-server` for several devices | `native-kvm` |
 | `clipboard` | Text, pictures and files | `*/clip.js`, `*/mesh/clip.js`, `shared/clipimage.js` | – | |
 
 ### Windows of the app
@@ -130,6 +132,10 @@ release tags for the old clients: `git fetch --tags`.
   **Tested:** the same made-up packets and messages to it and to `inputlane.js`, lost, twice, reordered or broken: the same clicks, at the
   same places; a lane that goes down and comes back; two devices; the C++ link and server agreeing on one; threads.
   **Not tested:** two real computers, real Wi-Fi, Windows.
+- `kvm`: still to come are the layout kept and sent between devices (`mesh/layout-sync.js`), key presets, and `kvm.js` itself, for one
+  device and for several, on the three systems. Nothing of it moves a real mouse yet.
+  **Tested:** made-up maps, keyboards, portals and times to the C++ and the JavaScript: the same answers, in the same order.
+  **Not tested:** a real mouse or keyboard, two real computers. Export and import of portals stay in the window's page.
 - `server`: files on its port (`files-https`), the relay (`oneport`), several devices at once (`mesh-server`).
 
 ## Found on the way
