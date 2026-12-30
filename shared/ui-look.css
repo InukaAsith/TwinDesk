@@ -839,6 +839,7 @@ html:not(.skin) .page-head > .search-pill { margin-block: 0; align-self: center;
 }
 
 /* General › Appearance › Logo (UI.look, UI.logoRow): its look, and dark or light where it's not as the window is. */
+:is(html[data-logo="own"] :is(.app-mark, .about-icon), .logo-own) { background: url(logo-own.webp) center / contain no-repeat; }
 :is(html[data-logo="glass"] :is(.app-mark, .about-icon), .logo-glass) { background: url(logo-glass.webp) center / contain no-repeat; }
 :is(html[data-logo="flat"] :is(.app-mark, .about-icon), .logo-flat) { background: url(logo-flat.webp) center / contain no-repeat; }
 :is(html[data-logo="first"] :is(.app-mark, .about-icon), .logo-first) { background: url(logo-first-light.webp) center / contain no-repeat; }
@@ -849,7 +850,9 @@ html:not(.skin) .page-head > .search-pill { margin-block: 0; align-self: center;
 }
 html[data-logo-tone="dark"] :is([data-logo="first"] :is(.app-mark, .about-icon), .logo-first) { background-image: url(logo-first.webp); }
 html[data-logo-tone="dark"] :is([data-logo="classic"] :is(.app-mark, .about-icon), .logo-classic) { background-image: url(logo-classic.webp); }
-/* Liquid Glass and Flat have no box, but always dark or always light. */
+/* The default, Liquid Glass and Flat have no box, but always dark or always light. */
+html[data-logo-tone="dark"] :is([data-logo="own"] :is(.app-mark, .about-icon), .logo-own) { background-image: url(logo-own-dark.webp); }
+html[data-logo-tone="light"] :is([data-logo="own"] :is(.app-mark, .about-icon), .logo-own) { background-image: url(logo-own-light.webp); }
 html[data-logo-tone="dark"] :is([data-logo="glass"] :is(.app-mark, .about-icon), .logo-glass) { background-image: url(logo-glass-dark.webp); }
 html[data-logo-tone="light"] :is([data-logo="glass"] :is(.app-mark, .about-icon), .logo-glass) { background-image: url(logo-glass-light.webp); }
 html[data-logo-tone="dark"] :is([data-logo="flat"] :is(.app-mark, .about-icon), .logo-flat) { background-image: url(logo-flat-dark.webp); }

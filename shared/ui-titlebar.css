@@ -40,7 +40,7 @@ body { timeline-scope: --side; }
 #side-scroll { scroll-timeline: --side block; }
 #side-scroll::before { content: ''; flex: none; height: 78px; } /* its place at the top of the list */
 #sidebar { position: relative; }
-.identity { --d: 1; --bx: 12px; --by: 19px; --y: 48px; position: absolute; inset-inline-start: 14px; top: var(--y); width: 196px; height: 60px; padding: 0; margin: 0;
+.identity { --d: 1; --in: 0px; /* closer together */ --bx: 12px; --by: 19px; --y: 48px; position: absolute; inset-inline-start: 14px; top: var(--y); width: 196px; height: 60px; padding: 0; margin: 0;
   display: block; z-index: 5; pointer-events: none; }
 html[dir="rtl"] .identity { --d: -1; padding: 0; }
 .identity :is(.app-mark, .app-word, .app-pills) { transform-origin: 0 0; }
@@ -60,17 +60,19 @@ html[dir="rtl"] .identity :is(.app-mark, .app-word, .app-pills) { transform-orig
 .identity .app-pills { animation-name: brand-pills; }
 .identity .peer { animation-name: brand-peer; }
 @keyframes brand-mark { to { transform: translate(calc((var(--bx) - 14px) * var(--d)), calc(var(--by) - var(--y) - 10px)) scale(.3333); } }
-@keyframes brand-word { to { transform: translate(calc((var(--bx) - 60px) * var(--d)), calc(var(--by) - var(--y) - var(--ny) - 8px)) scale(.7222); } }
+@keyframes brand-word { to { transform: translate(calc((var(--bx) - 60px - var(--in)) * var(--d)), calc(var(--by) - var(--y) - var(--ny) - 8px)) scale(.7222); } }
 @keyframes brand-pills { /* first out to the name's end, still under it, then up beside it */
-  60% { transform: translate(calc((var(--bx) - 54px + 72.22%) * var(--d)), calc((var(--by) - var(--y) - var(--ny)) * .6 - 8px)) scale(.94); }
-  to { transform: translate(calc((var(--bx) - 54px + 72.22%) * var(--d)), calc(var(--by) - var(--y) - var(--ny) - 31.5px)) scale(.9); }
+  60% { transform: translate(calc((var(--bx) - 54px - var(--in) * 1.5 + 72.22%) * var(--d)), calc((var(--by) - var(--y) - var(--ny)) * .6 - 8px)) scale(.94); }
+  to { transform: translate(calc((var(--bx) - 54px - var(--in) * 1.5 + 72.22%) * var(--d)), calc(var(--by) - var(--y) - var(--ny) - 31.5px)) scale(.9); }
 }
 @keyframes brand-peer { 45%, to { opacity: 0; } to { transform: translateY(-78px); } }
 /* The Mac: no bar of its own, so beside the red, yellow and green. */
-body:not(.has-titlebar) .identity { --bx: 80px; --by: 20px; --y: 50px; }
+body:not(.has-titlebar) .identity { --bx: 78px; --by: 20px; --in: 4px; --y: 50px; }
 html[dir="rtl"] body:not(.has-titlebar) .identity { --bx: 14px; }
-/* First setup has no sidebar: in the bar from the start. */
-body.setup .identity :is(.app-mark, .app-word, .app-pills, .peer) { animation-timeline: auto; animation-duration: 1s; animation-delay: -1s; animation-play-state: paused; }
+@media (display-mode: fullscreen) { body:not(.has-titlebar) .identity { --bx: 14px; } } /* they are gone there */
+/* General > Appearance > Logo and name: Title bar; and first setup, which has no sidebar: in the bar from the start. */
+html[data-brand="bar"] #side-scroll::before { height: 0; }
+:is(html[data-brand="bar"], body.setup) .identity :is(.app-mark, .app-word, .app-pills, .peer) { animation-timeline: auto; animation-duration: 1s; animation-delay: -1s; animation-play-state: paused; }
 
 .titlebar-controls {
   margin-inline-start: auto;

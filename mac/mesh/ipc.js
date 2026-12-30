@@ -925,6 +925,7 @@ function setupIpc(ctx) {
       if (typeof o.themeAccent === 'string') settings.ui.themeAccent = Look.themeAccent(o.themeAccent);
       if (typeof o.backdrop === 'string') settings.ui.backdrop = Look.backdrop(o.backdrop);
       if (typeof o.logo === 'string') settings.ui.logo = Look.logo(o.logo);
+      if (typeof o.brand === 'string') settings.ui.brand = Look.brand(o.brand);
       store.saveSettings(settings);
       if (ctx.onLook) ctx.onLook();
       ctx.pushState();
