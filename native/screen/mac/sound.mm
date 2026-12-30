@@ -177,7 +177,6 @@ NSArray *ours(SCShareableContent *content, pid_t parent, std::set<pid_t> &ids) {
   NSMutableArray *l = [NSMutableArray new];
   for (SCRunningApplication *a in content.applications)
     if (family(a.processID, parent) || (me.length && ([a.bundleIdentifier isEqualToString:me] || [a.bundleIdentifier hasPrefix:[me stringByAppendingString:@"."]]))) [l addObject:a], ids.insert(a.processID);
-  if (getenv("TDSOUND_LOG")) for (const pid_t p : ids) fprintf(stderr, "left out: %d of %d apps\n", int(p), int(content.applications.count));
   return l;
 }
 // Those that start later are left out too: looked for every two seconds.
@@ -299,13 +298,13 @@ private:
 
 } // namespace
 
-void SoundSystem::known(int way) {
+void SoundSystem::known() {
   static NSWindow *window;
   @autoreleasepool {
     [NSApplication sharedApplication];
     [NSApp setActivationPolicy:NSApplicationActivationPolicyAccessory];
     [NSApp finishLaunching];
-    if (way < 2 || window) return;
+    if (window) return;
     window = [[NSWindow alloc] initWithContentRect:NSMakeRect(0, 0, 1, 1) styleMask:NSWindowStyleMaskBorderless backing:NSBackingStoreBuffered defer:NO];
     window.alphaValue = 0, window.ignoresMouseEvents = YES, window.releasedWhenClosed = NO;
     [window orderBack:nil];

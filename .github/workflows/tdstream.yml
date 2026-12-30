@@ -218,7 +218,7 @@ jobs:
       - uses: actions/checkout@v4
       - run: brew install --quiet openssl@3 opus || true; native/screen/build-mac.sh
       - name: This Mac's speakers and its sound
-        run: perl -e 'alarm 70; exec @ARGV' env TDSOUND_LOG=1 native/screen/out/soundreal
+        run: perl -e 'alarm 70; exec @ARGV' native/screen/out/soundreal
       - name: This Mac's screen through TdStream
         run: |
           sysctl -n machdep.cpu.brand_string; sw_vers -productVersion
