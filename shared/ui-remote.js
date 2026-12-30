@@ -61,7 +61,7 @@ UI.tab({
   order: 29,
   title: tr('Gamepad'),
   icon: 'pad',
-  color: 'linear-gradient(#bf5af2, #8944ab)',
+  color: 'linear-gradient(#ffc78a, #f0924a)',
   desc: tr('Use the phone as this computer’s gamepad.'),
   for: ['android', 'ios'],
   badge: (s) => (s.remote && s.remote.allow && s.remote.pad && s.remote.pad.live ? 'on' : ''),

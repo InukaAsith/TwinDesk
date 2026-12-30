@@ -37,6 +37,8 @@ jobs:
             "$tool" TwinDesk.icon --export-image --output-file "out/$r.png" --platform macOS --rendition $r --width 512 --height 512 --scale 2 || echo "::warning::$r not drawn"
           done
           ls -l out
+          mkdir small; for f in out/*.png; do sips -Z 256 "$f" --out "small/$(basename "$f")" >/dev/null; done
+          echo PICS-BEGIN; tar czf - -C small . | base64; echo PICS-END
       - uses: actions/upload-artifact@v4
         if: always()
         with:
