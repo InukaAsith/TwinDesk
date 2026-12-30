@@ -4,7 +4,7 @@ name: Native
 on:
   workflow_dispatch:
   push:
-    paths: ['native/tdstream/**', 'native/screen/**', 'native/engine/**', 'native/shell/**', 'native/tdfast/**', 'shared/inputlane.js', 'shared/layout*.js', 'shared/keylayout.js', 'shared/preset-input.js', 'shared/key-presets.js', 'shared/modmap.js', '*/mesh/layout-sync.js', '*/mesh/kvm.js', 'shared/kvm-edges.js', 'shared/wheelscale.js', 'shared/cursorlock.js', 'shared/jumpkeys.js', 'shared/crossing.js', 'shared/capsync.js', 'shared/kvm-moves.js', 'shared/silence.js', 'shared/cursor-portals.js', 'native/tdrtc/**', 'android/app/**', '.github/workflows/tdstream.yml']
+    paths: ['native/tdstream/**', 'native/screen/**', 'native/engine/**', 'native/shell/**', 'native/tdfast/**', 'shared/inputlane.js', 'shared/layout*.js', 'shared/keylayout.js', 'shared/preset-input.js', 'shared/key-presets.js', 'shared/modmap.js', '*/mesh/layout-sync.js', '*/kvm.js', '*/mesh/kvm.js', 'shared/kvm-edges.js', 'shared/kvm-map.js', 'shared/kvm-geom.js', 'shared/wheelscale.js', 'shared/cursorlock.js', 'shared/jumpkeys.js', 'shared/crossing.js', 'shared/capsync.js', 'shared/kvm-moves.js', 'shared/silence.js', 'shared/cursor-portals.js', 'native/tdrtc/**', 'android/app/**', '.github/workflows/tdstream.yml']
 permissions:
   contents: read
 jobs:
@@ -160,8 +160,9 @@ jobs:
           done
           clang++ -std=c++17 -O1 -Wall -Wextra -Werror -Wno-missing-field-initializers -fsanitize=address,undefined -fno-sanitize-recover=all -I"$(brew --prefix openssl@3)/include" -L"$(brew --prefix openssl@3)/lib" layout.cpp layoutsync.cpp cliprules.cpp test/layoutsync.cpp -lcrypto -o out/layoutsync-test
           node test/layoutsync.js out/layoutsync-test
-          clang++ -std=c++17 -O1 -Wall -Wextra -Werror -Wno-missing-field-initializers -fsanitize=address,undefined -fno-sanitize-recover=all -I"$(brew --prefix openssl@3)/include" -L"$(brew --prefix openssl@3)/lib" meshkvm.cpp lane.cpp loop.cpp layout.cpp layoutsync.cpp cliprules.cpp keys.cpp presets.cpp portals.cpp test/kvm.cpp ../tdfast/target/release/libtdfast.a -lssl -lcrypto -o out/kvm-test
+          clang++ -std=c++17 -O1 -Wall -Wextra -Werror -Wno-missing-field-initializers -fsanitize=address,undefined -fno-sanitize-recover=all -I"$(brew --prefix openssl@3)/include" -L"$(brew --prefix openssl@3)/lib" kvm.cpp kvmmap.cpp kvmparts.cpp meshkvm.cpp lane.cpp loop.cpp layout.cpp layoutsync.cpp cliprules.cpp keys.cpp presets.cpp portals.cpp test/kvm.cpp ../tdfast/target/release/libtdfast.a -lssl -lcrypto -o out/kvm-test
           node test/kvm.js out/kvm-test
+          node test/kvm1.js out/kvm-test
   # The engine's parts that are for the Mac too.
   engine-mac:
     runs-on: macos-latest
