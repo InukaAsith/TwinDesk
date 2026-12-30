@@ -118,12 +118,15 @@ public:
 
   void wake() { mdns_.start(); } // a phone is linked
   bool available();
+  bool looking() const { return looking_; } // it isn't known yet whether there is one
   const std::string &bin() const { return bin_; }
   const std::string &server() const { return server_; }
   AdbTrack &track() { return track_; }
   bool exists(const std::string &p) const { return o_.exists(p); }
   std::weak_ptr<bool> alive() const { return alive_; }
 
+  // Around every command, those of its own too: calls the last one itself, now or later (AdbUse).
+  void watch(std::function<void(const adb::Args &, Done, std::function<void(Done)>)> fn) { watch_ = std::move(fn); }
   // Answers never come inside the call.
   void run(adb::Args args, Done done, int ms = 15000, std::optional<std::string> input = {});
   std::unique_ptr<Program> spawn(adb::Args args, Program::Options o, Done done); // one that goes on (scrcpy's server)
@@ -140,6 +143,7 @@ public:
 
 private:
   void look();
+  void go(adb::Args args, Done done, int ms, std::optional<std::string> input);
   void lan(adb::Args args, int ms, Done done);
   void bonjour(std::function<void(std::vector<adb::Service>)> done);
   void program(adb::Args command, Program::Options o, Done done);
@@ -148,6 +152,7 @@ private:
   std::string bin_, server_;
   AdbTrack track_;
   AdbMdns mdns_;
+  std::function<void(const adb::Args &, Done, std::function<void(Done)>)> watch_;
   bool looking_ = false, restarted_ = false;
   int64_t looked_ = 0;
   int next_ = 0;
