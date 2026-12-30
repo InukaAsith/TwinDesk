@@ -87,6 +87,7 @@ pub struct Sender {
     burst: f64,      // packets lost in a row, on average
     run: (u64, f64), // the last lost packet, and how many in a row
     flying: usize,   // bytes sent and not heard of
+    easy: u32,       // trains in a row that came as quickly as they left
     line: f64,       // what the last train says the line carries
 }
 
@@ -124,13 +125,14 @@ impl Sender {
             burst: 1.0,
             run: (0, 0.0),
             flying: 0,
+            easy: 0,
             line: 0.0,
         }
     }
 
     fn pace(&self) -> f64 {
         let most = self.cap.map_or(f64::MAX, |c| c * 1.25).max(self.rate * 1.2);
-        let gain = if self.cap.is_none() && self.rtt_least < 6_000 && self.judged > 300 { NEAR } else { GAIN };
+        let gain = if self.cap.is_none() && self.rtt_least < 6_000 && self.loss < 0.01 && self.judged > 300 { NEAR } else { GAIN };
         (self.rate * gain).min(most)
     }
 
@@ -401,6 +403,7 @@ impl Sender {
             let bits = t.bytes as f64 * 8.0 * 1e6;
             self.line = bits / came;
             if came > sent * 1.1 + 200.0 {
+                self.easy = 0;
                 self.caps.push_back(bits / came);
                 if self.caps.len() > 5 {
                     self.caps.pop_front();
@@ -412,6 +415,10 @@ impl Sender {
                 // It came as quickly as it left: the line has room for at least that.
                 self.cap = Some(c.max(bits / sent * 1.05));
                 self.caps.clear();
+                self.easy += 1;
+                if self.easy >= 8 {
+                    self.cap = None; // every one of them: what held it before is over
+                }
             }
         }
     }
