@@ -23,6 +23,7 @@ int main(int, char **argv) { // folder, os, port
     std::unique_ptr<Pairing> pairing;
     std::unique_ptr<Server> server;
     bool fx = false;
+    Net net;
     Server::Hooks h;
     h.preauth = [&](const SessionPtr &c, const Json &m) { pairing->message(c, m); };
     h.client = [&](const SessionPtr &c) { pairing->rememberReturn(c), say(Json::List{"client", c->name, c->os, c->deviceId}); };
@@ -38,6 +39,7 @@ int main(int, char **argv) { // folder, os, port
     h.fx2Port = [] { return 4242; };
     h.fx2Wait = [&](int, std::function<void()> done) { return loop.after(600, std::move(done)), true; };
     h.request = [&](const HttpServer::AskedPtr &a) { return a->request.path == "/there" && (a->answer(200), true); };
+    h.net = &net;
     h.randomHex = randomHex;
     server = std::make_unique<Server>(loop, quiet, file(dir + "/key.pem"), file(dir + "/cert.pem"), atoi(argv[3]), word, h);
     Pairing::Hooks p;
