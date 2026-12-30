@@ -1,5 +1,5 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
-// This computer's own clipboard, for clip.h. One file for each system: board_mac.mm.
+// This computer's own clipboard, for clip.h. One file for each system: board_mac.mm, board_x11.cpp.
 #pragma once
 #include "clip.h"
 #include "loop.h"

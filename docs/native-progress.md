@@ -107,6 +107,7 @@ they count as done; so does the Mac, whose CI machine has no Bluetooth, trackpad
 ## How to test
 
     native/engine/test/run.sh [seed]     the engine; a seed repeats the random parts
+    native/engine/test/board-{linux,mac}.sh   the system's own clipboard; ELECTRON=<path to electron>
     native/tdrtc/test/run.sh             tdRTC; ELECTRON=<path to electron> for the one with Chromium
     native/shell/test/run.sh             the window on Linux; ASAN=1 with the checkers
     cargo test --release --manifest-path native/tdstream/Cargo.toml
@@ -127,7 +128,9 @@ release tags for the old clients: `git fetch --tags`.
 ## Not moved yet inside finished pieces
 
 - `link`: a host typed by name, not by number, isn't looked up yet. The input lane's part of hello and welcome comes with `inputlane`.
-- `clip`: the systems' own clipboards, the one with a single device (`*/clip.js`), and files (`*/fclip.js`, `shared/fclip-mesh.js`).
+- `board_x11`: nothing opens a PNG on Linux yet, so there are no previews, a picture over 10 MB isn't made smaller, and one that
+  another program wrote anew isn't known as the same. It goes on as it was copied, with what its file says beside the pixels.
+- `clip`: Wayland's and Windows' own clipboards, the one with a single device (`*/clip.js`), and files (`*/fclip.js`, `shared/fclip-mesh.js`).
 - `server`: files on its port (`files-https`), the relay (`oneport`), several devices at once (`mesh-server`).
 
 ## Found on the way
