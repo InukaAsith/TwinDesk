@@ -90,7 +90,7 @@ function LAYER(host, data, run) {
 }
 
 // A button in the window's title bar, as its own look there (Linux and the Mac have no .ctl of their own).
-const BUTTON_CSS = `.td-plugin-ctl { -webkit-app-region: no-drag; width: 26px; height: 24px; border: 0; border-radius: 6px; background: none; display: grid; place-items: center; padding: 0; flex: none; }
+const BUTTON_CSS = `.td-plugin-ctl { -webkit-app-region: no-drag; --app-region: no-drag; width: 26px; height: 24px; border: 0; border-radius: 6px; background: none; display: grid; place-items: center; padding: 0; flex: none; }
 .td-plugin-ctl:hover { background: var(--hover); }
 .td-plugin-ctl svg { width: 15px; height: 15px; fill: none; stroke: var(--text); stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }`;
 function BUTTON(layer) {

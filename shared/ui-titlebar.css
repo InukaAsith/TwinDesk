@@ -20,7 +20,7 @@ body.has-titlebar {
   gap: 12px;
   padding-left: 12px;
   background: var(--sidebar);
-  -webkit-app-region: drag;
+  -webkit-app-region: drag; --app-region: drag;
   user-select: none;
   position: relative;
   z-index: 20;
@@ -92,11 +92,11 @@ html[data-brand="bar"] #side-scroll::before { height: 0; }
   align-items: stretch;
   height: 100%;
   flex: none;
-  -webkit-app-region: no-drag;
+  -webkit-app-region: no-drag; --app-region: no-drag;
 }
 
 .titlebar-controls * {
-  -webkit-app-region: no-drag;
+  -webkit-app-region: no-drag; --app-region: no-drag;
 }
 
 .tb-btn {

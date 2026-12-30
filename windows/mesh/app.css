@@ -39,7 +39,7 @@ button, input, select { font: inherit; color: inherit; }
    The scroll area reaches the sidebar's edges (negative margin) so its thin scrollbar sits at the edge. */
 #side-scroll {
   flex: 1 1 0; min-height: 0; margin: 0 -10px; padding: 0 10px 12px; overflow-x: hidden; overflow-y: auto;
-  overscroll-behavior: contain; -webkit-app-region: no-drag; scrollbar-width: thin; scrollbar-color: transparent transparent;
+  overscroll-behavior: contain; -webkit-app-region: no-drag; --app-region: no-drag; scrollbar-width: thin; scrollbar-color: transparent transparent;
 }
 #side-scroll:hover { scrollbar-color: var(--idle) transparent; }
 .identity { flex: none; }

@@ -3,7 +3,7 @@
 .td-tray {
   position: absolute; left: 0; right: 0; bottom: 0; z-index: 20; max-height: min(62%, 460px); overflow-y: auto; box-sizing: border-box; padding: 8px 12px 12px;
   background: var(--bar, #1c1c1e); color: var(--text, #f5f5f7); border-top: 1px solid rgba(255, 255, 255, 0.12); border-radius: 12px 12px 0 0; box-shadow: 0 -10px 30px rgba(0, 0, 0, 0.4);
-  font-size: 12px; user-select: none; -webkit-app-region: no-drag;
+  font-size: 12px; user-select: none; -webkit-app-region: no-drag; --app-region: no-drag;
 }
 body.rail .td-tray { right: 44px; }
 body[data-controls="side"] .td-tray { right: 44px; }

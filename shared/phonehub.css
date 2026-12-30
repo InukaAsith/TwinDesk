@@ -180,7 +180,7 @@ html .cl-dial .btn.cl-call.cl-call:not(.link), html .cl-dial .btn.cl-call.cl-cal
 .hub-grid .hub-empty { grid-column: 1 / -1; }
 .hub-viewer {
   position: fixed; inset: 0; z-index: 20; background: rgba(0, 0, 0, 0.88); display: flex; flex-direction: column;
-  -webkit-app-region: no-drag;
+  -webkit-app-region: no-drag; --app-region: no-drag;
 }
 .hub-viewer[hidden] { display: none; }
 .hub-viewer-stage { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; gap: 12px; padding: 16px; }
@@ -245,7 +245,7 @@ body.callpop {
   --good: #30b94d; --bad: #e5373a; --accent: #0a84ff; --control: #f2f2f5;
   margin: 0; height: 100vh; overflow: hidden; background: var(--card); color: var(--text);
   font: 13px -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, Ubuntu, sans-serif;
-  -webkit-user-select: none; user-select: none; -webkit-app-region: drag;
+  -webkit-user-select: none; user-select: none; -webkit-app-region: drag; --app-region: drag;
 }
 @media (prefers-color-scheme: dark) {
   body.callpop { --text: #f5f5f7; --muted: #98989d; --card: #2a2a2c; --line: rgba(255, 255, 255, 0.08); --track-off: rgba(255, 255, 255, 0.14); --control: #3a3a3c; }
@@ -255,10 +255,10 @@ body.callpop {
   width: 48px; height: 48px; border-radius: 50%; flex: none; display: grid; place-items: center;
   background: var(--track-off) center / cover no-repeat; color: var(--muted); font-size: 20px; font-weight: 600;
 }
-.cp-text { flex: 1; min-width: 0; -webkit-app-region: no-drag; cursor: default; }
+.cp-text { flex: 1; min-width: 0; -webkit-app-region: no-drag; --app-region: no-drag; cursor: default; }
 .cp-who { font-weight: 600; font-size: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .cp-sub { color: var(--muted); margin-top: 2px; font-variant-numeric: tabular-nums; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.cp-buttons { display: flex; gap: 8px; flex: none; -webkit-app-region: no-drag; }
+.cp-buttons { display: flex; gap: 8px; flex: none; -webkit-app-region: no-drag; --app-region: no-drag; }
 .cp-btn {
   width: 40px; height: 40px; border-radius: 50%; border: 0; display: grid; place-items: center; cursor: default;
   background: var(--control); color: var(--text);
@@ -271,7 +271,7 @@ body.callpop {
 .cp-btn:active { filter: brightness(0.9); }
 .cp-x {
   position: absolute; top: 3px; right: 6px; border: 0; background: none; color: var(--muted); font-size: 15px; line-height: 1;
-  padding: 2px 4px; cursor: default; -webkit-app-region: no-drag; opacity: 0; transition: opacity 0.15s;
+  padding: 2px 4px; cursor: default; -webkit-app-region: no-drag; --app-region: no-drag; opacity: 0; transition: opacity 0.15s;
 }
 .cp:hover .cp-x { opacity: 1; }
 body.callpop.missed .cp-sub { color: var(--bad); }

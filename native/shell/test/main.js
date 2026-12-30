@@ -1,0 +1,224 @@
+// TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
+// The native shell's own test, an app that runs in it: twindesk-shell --app=native/shell/test (run.sh).
+// Everything electron.js answers, as Electron does. --many=N opens N windows and looks at the memory.
+'use strict';
+
+const assert = require('assert');
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const { app, BrowserWindow, clipboard, ipcMain, Menu, nativeImage, nativeTheme, Notification, powerMonitor, safeStorage, screen, session, Tray, utilityProcess } = require('electron');
+
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const once = (o, ev, ms = 8000) => new Promise((ok, no) => { const t = setTimeout(() => no(new Error(`no ${ev}`)), ms); o.once(ev, (...a) => { clearTimeout(t); ok(a); }); });
+const until = async (fn, what, ms = 8000) => { for (const end = Date.now() + ms; Date.now() < end; await sleep(20)) if (await fn()) return; throw new Error('never: ' + what); };
+const said = [];
+ipcMain.on('say', (e, ...a) => said.push([e.sender.id, ...a]));
+ipcMain.handle('ask', (e, v) => { assert.strictEqual(e.senderFrame, e.sender.mainFrame); return v; });
+ipcMain.handle('throws', () => { throw new TypeError('no such thing'); });
+const make = (o = {}) => new BrowserWindow({ width: 400, height: 300, show: false, ...o, webPreferences: { preload: path.join(__dirname, 'preload.js'), ...o.webPreferences } });
+
+const tests = {
+  async 'the app'() {
+    assert.strictEqual(app.name, 'ShellTest');
+    assert.strictEqual(app.getVersion(), '1.2.3');
+    assert.strictEqual(app.getAppPath(), __dirname);
+    assert.strictEqual(process.argv[1], __dirname);
+    assert.ok(app.isReady() && app.commandLine.hasSwitch('many') !== undefined);
+    assert.ok(app.getPath('userData').endsWith('ShellTest'));
+    const m = app.getAppMetrics();
+    assert.ok(m.some((x) => x.pid === process.pid) && m.length >= 2);
+    assert.ok(powerMonitor.getSystemIdleTime() >= 0);
+    assert.strictEqual(typeof nativeTheme.shouldUseDarkColors, 'boolean');
+  },
+  async 'displays'() {
+    const [d] = screen.getAllDisplays(), p = screen.getPrimaryDisplay();
+    assert.ok(d.bounds.width > 300 && d.workArea.height > 200 && d.scaleFactor >= 1 && Number.isInteger(d.id));
+    assert.strictEqual(screen.getDisplayNearestPoint({ x: -500, y: -500 }).id, p.id);
+    assert.strictEqual(screen.getDisplayMatching(p.bounds).id, p.id);
+    const c = screen.getCursorScreenPoint();
+    assert.ok(Number.isInteger(c.x) && Number.isInteger(c.y));
+  },
+  async 'a page and its messages'() {
+    const w = make();
+    said.length = 0;
+    const seen = [];
+    for (const ev of ['did-start-loading', 'did-navigate', 'did-finish-load']) w.webContents.on(ev, () => seen.push(ev));
+    assert.ok(w.webContents.isLoading() === false);
+    const p = w.loadFile(path.join(__dirname, 'page.html'), { query: { a: 'é&b' } });
+    assert.ok(w.webContents.isLoading());
+    await p;
+    assert.deepStrictEqual(seen, ['did-start-loading', 'did-navigate', 'did-finish-load']);
+    await until(() => said.length, 'the page said it is here');
+    await sleep(100);
+    assert.deepStrictEqual(said, [[w.id, 'here', '?a=%C3%A9%26b']]); // and nothing forged
+    const js = (c) => w.webContents.executeJavaScript(c);
+    assert.strictEqual(await js('1 + 1'), 2);
+    assert.strictEqual(await js('var q = 5; q * 2;'), 10); // statements
+    assert.strictEqual(await js('undefined'), undefined);
+    await assert.rejects(js('nothing.here'));
+    assert.deepStrictEqual(await js('api.ask({a: [1, null, "ü\\u2028\\"\\\\"], b: {c: true}, n: 1.5}).then(String.raw ? (v) => [v.a[2], v.b.c, v.n, v.a[1]] : 0)'), ['ü\u2028"\\', true, 1.5, null]);
+    assert.deepStrictEqual(await js('api.ask(new Uint8Array([0, 1, 254, 255])).then((v) => [v instanceof Uint8Array, ...v])'), [true, 0, 1, 254, 255]);
+    assert.match(await js('api.nobody().catch((e) => e.message)'), /Error invoking remote method 'nobody': Error: No handler registered/);
+    assert.match(await js('api.throws().catch((e) => e.message)'), /TypeError: no such thing/);
+    w.webContents.send('hear', 'a', { b: Buffer.from([7, 8]) }, undefined, NaN);
+    await until(() => js('heard.length'), 'it heard');
+    assert.deepStrictEqual(await js('[heard.length, heard[0][0], heard[0][1].b instanceof Uint8Array, heard[0][1].b[1], heard[0][2] === undefined, heard[0][3] !== heard[0][3]]'), [1, 'a', true, 8, true, true]);
+    // Much, in order.
+    for (let i = 0; i < 2000; i++) w.webContents.send('hear', i);
+    await until(async () => await js('heard.length') === 2001, 'all heard');
+    assert.strictEqual(await js('heard.slice(1).every((x, i) => x[0] === i)'), true);
+    const big = Buffer.alloc(3e6, 5);
+    w.webContents.send('hear', big);
+    await until(async () => await js('heard.length') === 2002, 'a large one');
+    assert.strictEqual(await js('heard[2001][0].length'), 3e6);
+    const key = await w.webContents.insertCSS('body { color: rgb(1, 2, 3) !important }');
+    await until(async () => await js('getComputedStyle(document.body).color') === 'rgb(1, 2, 3)', 'the style');
+    await w.webContents.removeInsertedCSS(key);
+    await until(async () => await js('getComputedStyle(document.body).color') !== 'rgb(1, 2, 3)', 'the style gone');
+    w.destroy();
+  },
+  async 'no way out of a page'() {
+    const w = make();
+    await w.loadFile(path.join(__dirname, 'page.html'));
+    const opened = [], left = [];
+    w.webContents.setWindowOpenHandler((d) => { opened.push(d.url); return { action: 'deny' }; });
+    w.webContents.on('will-navigate', (e, url) => { left.push(url); e.preventDefault(); });
+    await w.webContents.executeJavaScript('window.open("https://example.com/") === null');
+    await until(() => opened.length, 'the window it asked for');
+    assert.deepStrictEqual(opened, ['https://example.com/']);
+    w.destroy();
+  },
+  async 'a window'() {
+    const w = make({ frame: false, title: 'One' });
+    const seen = [];
+    for (const ev of ['show', 'hide', 'resize', 'move', 'closed', 'maximize']) w.on(ev, () => seen.push(ev));
+    assert.ok(!w.isVisible() && BrowserWindow.fromId(w.id) === w && BrowserWindow.fromWebContents(w.webContents) === w);
+    w.setBounds({ x: 50, y: 60, width: 500, height: 320 });
+    assert.deepStrictEqual(w.getBounds(), { x: 50, y: 60, width: 500, height: 320 });
+    w.showInactive();
+    assert.ok(w.isVisible());
+    await once(w, 'show');
+    await sleep(300);
+    assert.deepStrictEqual(w.getBounds(), { x: 50, y: 60, width: 500, height: 320 });
+    assert.deepStrictEqual(w.getContentSize(), [500, 320]);
+    await w.loadFile(path.join(__dirname, 'page.html'));
+    await until(async () => (await w.webContents.executeJavaScript('[innerWidth, innerHeight]')).join() === '500,320', 'the page fills it');
+    w.setBounds({ width: 450 });
+    await until(async () => await w.webContents.executeJavaScript('innerWidth') === 450, 'the page follows');
+    w.setResizable(false);
+    w.setSize(300, 200);
+    await until(async () => await w.webContents.executeJavaScript('innerWidth') === 300, 'one that can’t be resized, by us');
+    w.setAlwaysOnTop(true, 'screen-saver'); w.setIgnoreMouseEvents(true); w.setShape([{ x: 0, y: 0, width: 50, height: 50 }]); w.setShape([]); w.setOpacity(0.5); w.setSkipTaskbar(true);
+    if (process.platform === 'linux') assert.ok(w.getNativeWindowHandle().readUInt32LE(0) > 0);
+    w.once('close', (e) => e.preventDefault());
+    w.close();
+    assert.ok(!w.isDestroyed());
+    w.hide();
+    await once(w, 'hide');
+    w.close();
+    assert.ok(w.isDestroyed() && seen.includes('closed') && !BrowserWindow.getAllWindows().includes(w));
+    const parent = make(), child = make({ parent });
+    parent.destroy();
+    assert.ok(child.isDestroyed());
+  },
+  async 'the clipboard'() {
+    clipboard.writeText('héllo\n"x"');
+    assert.strictEqual(clipboard.readText(), 'héllo\n"x"');
+    assert.ok(clipboard.availableFormats().includes('text/plain'));
+    const image = nativeImage.createFromBitmap(Buffer.alloc(6 * 4 * 4, Buffer.from([10, 20, 200, 255])), { width: 6, height: 4 });
+    clipboard.write({ text: 't', html: '<b>t</b>', image });
+    assert.deepStrictEqual([clipboard.readText(), clipboard.readHTML().includes('<b>t</b>'), clipboard.readImage().getSize()], ['t', true, { width: 6, height: 4 }]);
+    clipboard.writeBuffer('x-special/test', Buffer.from([1, 0, 2]));
+    assert.deepStrictEqual([...clipboard.readBuffer('x-special/test')], [1, 0, 2]);
+    clipboard.clear();
+    assert.strictEqual(clipboard.readText(), '');
+  },
+  async 'pictures'() {
+    const i = nativeImage.createFromBitmap(Buffer.alloc(8 * 6 * 4, Buffer.from([10, 20, 200, 255])), { width: 8, height: 6 });
+    assert.deepStrictEqual(i.getSize(), { width: 8, height: 6 });
+    const p = nativeImage.createFromBuffer(i.toPNG());
+    assert.deepStrictEqual([...p.toBitmap().subarray(0, 4)], [10, 20, 200, 255]);
+    assert.deepStrictEqual(p.resize({ width: 4 }).getSize(), { width: 4, height: 3 });
+    assert.deepStrictEqual(nativeImage.createFromBuffer(p.crop({ x: 1, y: 1, width: 3, height: 2 }).toPNG()).getSize(), { width: 3, height: 2 });
+    assert.ok(p.toJPEG(80).length > 100 && nativeImage.createFromPath('/nope.png').isEmpty() && nativeImage.createEmpty().isEmpty());
+    assert.deepStrictEqual(nativeImage.createFromDataURL(p.toDataURL()).getSize(), { width: 8, height: 6 });
+    const f = path.join(os.tmpdir(), `shelltest-${process.pid}.png`);
+    fs.writeFileSync(f, p.toPNG());
+    assert.ok(!(await nativeImage.createThumbnailFromPath(f, { width: 4, height: 4 })).isEmpty());
+    fs.unlinkSync(f);
+  },
+  async 'the tray and menus'() {
+    let t;
+    const icon = nativeImage.createFromBitmap(Buffer.alloc(16 * 16 * 4, 200), { width: 16, height: 16 });
+    try { t = new Tray(icon); } catch (e) { return void assert.match(e.message, /tray/); }
+    const clicks = [];
+    const menu = Menu.buildFromTemplate([{ label: 'A_1 & b', click: () => clicks.push('a') }, { type: 'separator' }, { label: 'C', type: 'checkbox', checked: true, click: (i) => clicks.push(i.checked) }, { label: 'S', submenu: [{ label: 'x', type: 'radio' }, { label: 'y', type: 'radio', checked: true }] }]);
+    for (let i = 0; i < 20; i++) { t.setContextMenu(menu); t.setToolTip('tip ' + i); t.setImage(icon); }
+    menu._click(menu.items[2].commandId);
+    assert.deepStrictEqual(clicks, [false]);
+    const w = make({ show: true });
+    await sleep(200);
+    const closed = new Promise((r) => menu.popup({ window: w, x: 5, y: 5, callback: r }));
+    await sleep(300);
+    menu.closePopup();
+    await closed;
+    w.destroy();
+    t.destroy();
+    assert.ok(t.isDestroyed());
+  },
+  async 'a notification'() {
+    const n = new Notification({ title: 'T <b>', body: 'B & c' });
+    n.show();
+    await Promise.race([once(n, 'show'), once(n, 'failed')]); // no notification service here: it says so
+    n.close();
+  },
+  async 'secrets'() {
+    // Electron's own, without a keyring: Chromium's fixed key.
+    const crypto = require('crypto');
+    const c = crypto.createCipheriv('aes-128-cbc', crypto.pbkdf2Sync('peanuts', 'saltysalt', 1, 16, 'sha1'), Buffer.alloc(16, ' '));
+    if (process.platform === 'linux') assert.strictEqual(safeStorage.decryptString(Buffer.concat([Buffer.from('v10'), c.update('pässword'), c.final()])), 'pässword');
+    if (safeStorage.isEncryptionAvailable()) assert.strictEqual(safeStorage.decryptString(safeStorage.encryptString('sécret')), 'sécret');
+    assert.throws(() => safeStorage.decryptString(Buffer.from('nonsense')));
+  },
+  async 'a process of ours'() {
+    const f = path.join(os.tmpdir(), `shelltest-${process.pid}.js`);
+    fs.writeFileSync(f, 'process.parentPort.on("message", (e) => process.parentPort.postMessage({ got: e.data }));');
+    const c = utilityProcess.fork(f, [], { serviceName: 'x' });
+    await once(c, 'spawn');
+    c.postMessage({ a: Buffer.from([1, 2]) });
+    const [m] = await once(c, 'message');
+    assert.deepStrictEqual([...m.got.a], [1, 2]);
+    c.kill();
+    await once(c, 'exit');
+    fs.unlinkSync(f);
+    assert.strictEqual(typeof await session.defaultSession.resolveProxy('https://example.com'), 'string');
+  },
+};
+
+// Windows opened and closed: neither process may keep any of them.
+async function many(n) {
+  const mb = () => { const m = app.getAppMetrics(); return { all: Math.round(m.reduce((a, x) => a + x.memory.workingSetSize, 0) / 1024), procs: m.length, shell: Math.round(m.find((x) => x.type === 'GPU').memory.workingSetSize / 1024) }; };
+  const cycle = async () => { const w = make({ show: true }); await w.loadFile(path.join(__dirname, 'page.html')); w.webContents.send('hear', Buffer.alloc(2e5)); await w.webContents.executeJavaScript('1'); w.destroy(); };
+  for (let i = 0; i < 10; i++) await cycle();
+  await sleep(1500);
+  const a = mb();
+  for (let i = 0; i < n; i++) await cycle();
+  await sleep(1500);
+  const b = mb();
+  console.log(`${n} windows: the shell ${a.shell} -> ${b.shell} MB, ${a.procs} -> ${b.procs} processes`);
+  assert.ok(b.procs <= a.procs + 1, 'web processes stay');
+  if (!process.env.ASAN_OPTIONS) assert.ok(b.shell - a.shell < 6 + n / 20, 'the shell grows');
+}
+
+app.on('window-all-closed', () => {}); // the tests decide
+app.whenReady().then(async () => {
+  let bad = 0;
+  if (!app.requestSingleInstanceLock()) throw new Error('another runs');
+  for (const [name, fn] of Object.entries(tests)) {
+    try { await fn(); console.log('ok  ', name); } catch (e) { bad++; console.log('FAIL', name, '\n', e.stack); for (const w of BrowserWindow.getAllWindows()) w.destroy(); }
+  }
+  try { await many(Number(app.commandLine.getSwitchValue('many')) || 20); } catch (e) { bad++; console.log('FAIL many', e.message); }
+  console.log(bad ? `${bad} failed` : 'all ok');
+  app.exit(bad ? 1 : 0);
+}).catch((e) => { console.log(e); app.exit(2); });
