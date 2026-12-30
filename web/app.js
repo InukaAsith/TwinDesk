@@ -2814,10 +2814,10 @@
         body.replaceChildren(
           warn,
           el('div', { class: 'sc-grid' }, [
-            sc('clipboard', PAGE.clipboard.c, tr('Copy from computer'), tr('Copy from computer'), tr('Copies {name}’s clipboard to this {device}', { name: pcName(), device: ME.kind }), tr('Tip: assign it to Back Tap in Settings › Accessibility › Touch › Back Tap.'), U('/api/clip')),
-            sc('up', PAGE.files.c, tr('Send clipboard'), tr('Send clipboard'), tr('Copies this {device}’s clipboard to {name}', { device: ME.kind, name: pcName() }), tr('Tip: assign it to a triple Back Tap.'), U('/api/clip')),
-            sc('share', PAGE.drop.c, tr('Send to computer'), tr('Send to computer'), tr('Sends photos and files from the share sheet'), tr('Files are saved to {name}’s Downloads folder.', { name: pcName() }), U('/api/up')),
-            sc('link', PAGE.send.c, tr('Send to Drop'), tr('Send to Drop'), tr('Sends links and text from the share sheet'), '', U('/api/drop')),
+            sc('clipboard', PAGE.clipboard.c, 'Copy from computer', tr('Copy from computer'), tr('Copies {name}’s clipboard to this {device}', { name: pcName(), device: ME.kind }), tr('Tip: assign it to Back Tap in Settings › Accessibility › Touch › Back Tap.'), U('/api/clip')),
+            sc('up', PAGE.files.c, 'Send clipboard', tr('Send clipboard'), tr('Copies this {device}’s clipboard to {name}', { device: ME.kind, name: pcName() }), tr('Tip: assign it to a triple Back Tap.'), U('/api/clip')),
+            sc('share', PAGE.drop.c, 'Send to computer', tr('Send to computer'), tr('Sends photos and files from the share sheet'), tr('Files are saved to {name}’s Downloads folder.', { name: pcName() }), U('/api/up')),
+            sc('link', PAGE.send.c, 'Send to Drop', tr('Send to Drop'), tr('Sends links and text from the share sheet'), '', U('/api/drop')),
           ]),
           card(tr('How it works'), [el('ol', { class: 'steps' }, [
             el('li', { html: tr('Tap <b>Add to Shortcuts</b>. TwinDesk copies a link for this device.') }),
