@@ -126,8 +126,9 @@ Safe::System Safe::here(const std::string &app, const std::filesystem::path &) {
   System s{Kind::Mac, {}, {}, {}, {}};
   s.passwords = [app](bool make) {
     const auto text = [](const std::string &t) { return CFStringCreateWithBytes(nullptr, reinterpret_cast<const UInt8 *>(t.data()), CFIndex(t.size()), kCFStringEncodingUTF8, false); };
-    const CFStringRef service = text(app + " Safe Storage"), account = text(app);
-    const auto read = [&](std::string &to) {
+    // Electron's name for it. Older ones had the app's own, which newer ones rename.
+    const CFStringRef service = text(app + " Safe Storage"), account = text(app + " Key"), old = text(app);
+    const auto read = [&](CFStringRef account, std::string &to) {
       const void *k[] = {kSecClass, kSecAttrService, kSecAttrAccount, kSecReturnData}, *v[] = {kSecClassGenericPassword, service, account, kCFBooleanTrue};
       const CFDictionaryRef q = CFDictionaryCreate(nullptr, k, v, 4, &kCFTypeDictionaryKeyCallBacks, &kCFTypeDictionaryValueCallBacks);
       CFTypeRef d = nullptr;
@@ -138,7 +139,7 @@ Safe::System Safe::here(const std::string &app, const std::filesystem::path &) {
       return e;
     };
     std::string pass;
-    if (read(pass) == errSecItemNotFound && make) { // only when there is none: not when the person said no
+    if (read(account, pass) == errSecItemNotFound && read(old, pass) == errSecItemNotFound && make) { // only when there is none: not when the person said no
       std::string r(16, 0);
       if (RAND_bytes(raw(r), 16) == 1) {
         const std::string p = js::base64(r);
@@ -149,7 +150,7 @@ Safe::System Safe::here(const std::string &app, const std::filesystem::path &) {
         CFRelease(q), CFRelease(d);
       }
     }
-    CFRelease(service), CFRelease(account);
+    CFRelease(service), CFRelease(account), CFRelease(old);
     return pass.empty() ? std::vector<std::string>{} : std::vector<std::string>{pass};
   };
   return s;
