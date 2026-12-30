@@ -4,7 +4,7 @@ name: Native
 on:
   workflow_dispatch:
   push:
-    paths: ['native/tdstream/**', 'native/screen/**', 'native/engine/**', 'native/shell/**', 'native/tdfast/**', 'shared/inputlane.js', 'shared/layout*.js', 'shared/keylayout.js', '*/mesh/layout-sync.js', 'shared/cursorlock.js', 'shared/jumpkeys.js', 'shared/crossing.js', 'shared/capsync.js', 'shared/kvm-moves.js', 'shared/silence.js', 'shared/cursor-portals.js', 'native/tdrtc/**', 'android/app/**', '.github/workflows/tdstream.yml']
+    paths: ['native/tdstream/**', 'native/screen/**', 'native/engine/**', 'native/shell/**', 'native/tdfast/**', 'shared/inputlane.js', 'shared/layout*.js', 'shared/keylayout.js', '*/mesh/layout-sync.js', 'shared/cursorlock.js', 'shared/jumpkeys.js', 'shared/crossing.js', 'shared/capsync.js', 'shared/kvm-moves.js', 'shared/silence.js', 'shared/cursor-portals.js', 'native/tdrtc/**', 'shared/tdsend.js', 'windows/sender.js', 'windows/peer.js', 'windows/pcscreen.js', 'windows/mesh/hub.js', 'android/app/**', '.github/workflows/tdstream.yml']
 permissions:
   contents: read
 jobs:
@@ -82,6 +82,10 @@ jobs:
         if: ${{ !cancelled() && steps.packed.outcome == 'success' }}
         shell: pwsh
         run: native/shell/test/preview.ps1
+      - name: A tablet gets the preview's screen
+        if: ${{ !cancelled() && steps.packed.outcome == 'success' }}
+        shell: bash
+        run: WS_MODULE="$PWD/windows/node_modules/ws" node native/shell/test/preview-share.js "windows/dist/TwinDesk 4 Preview" native/screen/out/tdscreen.exe
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: preview-seen, path: seen, if-no-files-found: ignore }

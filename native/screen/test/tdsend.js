@@ -48,6 +48,8 @@ const lines = (p, fn) => require('readline').createInterface({ input: p.stdout }
   await until('live, with numbers', () => said.some((s) => s[0] === 2 && s[1] === 'live') && stats.length > 1);
   console.log(`ok   the picture, ${got.width}x${got.height}, ${took} ms after it was asked for: ${JSON.stringify(stats[stats.length - 1][1])}`);
 
+  const last = stats[stats.length - 1][1];
+  assert.ok(last.encoder === 'TdStream' && typeof last.hw === 'boolean' && last.rttMs >= 0 && last.dropped <= 60 * stats.length, JSON.stringify(last)); // pictures that never went, not each time one was tried
   assert.ok(t.stop(2, true) && !t.stop(2, true));
   assert.deepStrictEqual(sent[sent.length - 1], { t: 'tds.stop', session: 2 });
   assert.strictEqual(said.filter((s) => s[1] === 'failed').length, 0, JSON.stringify(said));
