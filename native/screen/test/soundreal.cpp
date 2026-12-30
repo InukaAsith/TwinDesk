@@ -32,6 +32,7 @@ struct Tone {
 } // namespace
 
 int main(int argc, char **argv) {
+  if (argc > 2) SoundSystem::known(atoi(argv[2]));
   auto system = SoundSystem::make([] {});
   if (argc > 1) { // the second copy
     Tone t{atof(argv[1])};
@@ -46,12 +47,12 @@ int main(int argc, char **argv) {
   Tone own{1000};
   auto s = system->play("", [&](float *b, size_t n, int64_t a) { own(b, n, a); });
   // The other program: first one that isn't TwinDesk's, then as if it were (all this one started is left out), and started later.
-  std::vector<float> heard[2];
+  std::vector<float> heard[3];
   std::string failed;
   std::mutex lock;
-  for (int round = 0; round < 2; round++) {
+  for (int round = 0; round < 3; round++) {
     const auto play = [&] {
-      const std::string c = std::string("\"") + argv[0] + "\" 2000";
+      const std::string c = std::string("\"") + argv[0] + "\" 2000" + (round ? " " + std::to_string(round) : "");
 #ifdef _WIN32
       ::system(("\"" + c + "\"").c_str());
 #else
@@ -76,7 +77,7 @@ int main(int argc, char **argv) {
       if (round) sleep(300), other = std::thread(play), sleep(2500); // until it's noticed
       if (round) {
         std::lock_guard<std::mutex> g(lock);
-        heard[1].clear();
+        heard[round].clear();
       }
       sleep(round ? 1800 : 3500);
     }
@@ -91,9 +92,9 @@ int main(int argc, char **argv) {
     for (size_t k = from; k < n; k++) re += double(heard[k * 2]) * std::cos(6.283185307179586 * hz * double(k) / kSoundRate), im += double(heard[k * 2]) * std::sin(6.283185307179586 * hz * double(k) / kSoundRate);
     return n > from ? 2 * std::sqrt(re * re + im * im) / double(n - from) : 0;
   };
-  const double theirs = level(heard[0], 2000), mine = level(heard[0], 1000), family = level(heard[1], 2000);
-  printf("captured %.2f s in 3.5 s; another program's tone %.4f, our own %.4f, one of ours that started later %.4f (%.2f s) of 0.05%s%s\n", double(heard[0].size()) / 2 / kSoundRate, theirs, mine, family,
-         double(heard[1].size()) / 2 / kSoundRate, failed.empty() ? "" : "; ", failed.c_str());
-  if (theirs > 0.04 && (mine > 0.001 || family > 0.001)) printf("FAIL: TwinDesk's own sound is in it\n"), bad = 1;
+  const double theirs = level(heard[0], 2000), mine = level(heard[0], 1000), family = level(heard[1], 2000), hidden = level(heard[2], 2000);
+  printf("captured %.2f s in 3.5 s; another program's tone %.4f, our own %.4f, one of ours that started later: as an app %.4f, with a window %.4f (%.2f s) of 0.05%s%s\n", double(heard[0].size()) / 2 / kSoundRate, theirs, mine, family, hidden,
+         double(heard[2].size()) / 2 / kSoundRate, failed.empty() ? "" : "; ", failed.c_str());
+  if (theirs > 0.04 && (mine > 0.001 || hidden > 0.001)) printf("FAIL: TwinDesk's own sound is in it\n"), bad = 1;
   return bad;
 }
