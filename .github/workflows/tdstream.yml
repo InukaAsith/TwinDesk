@@ -38,7 +38,7 @@ jobs:
         run: native/engine/test/run-windows.sh
   # The Windows shell: WebView2 windows, tray, notifications, dialogs, against what the app expects of Electron.
   shell-windows:
-    runs-on: windows-latest
+    runs-on: windows-2022 # as the releases: the helpers don't build with a newer Visual Studio
     timeout-minutes: 25
     steps:
       - run: git config --global core.autocrlf false
