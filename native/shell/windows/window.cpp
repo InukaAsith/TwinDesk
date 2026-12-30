@@ -52,12 +52,14 @@ public:
   ULONG STDMETHODCALLTYPE AddRef() override { return 1; } // a static one
   ULONG STDMETHODCALLTYPE Release() override { return 1; }
   HRESULT STDMETHODCALLTYPE get_AdditionalBrowserArguments(LPWSTR *v) override {
+    // The browser's name for a monitor: "Entire screen" where there's one, else they're numbered.
+    const std::wstring screen = GetSystemMetrics(SM_CMONITORS) > 1 ? L"Screen 1" : L"Entire screen";
     // As Electron has them: a page of ours that isn't seen goes on, sound starts by itself, and file: pages read their folder.
-    return give(v, L"--disable-background-timer-throttling --disable-renderer-backgrounding --disable-backgrounding-occluded-windows "
+    return give(v, (L"--disable-background-timer-throttling --disable-renderer-backgrounding --disable-backgrounding-occluded-windows "
                    L"--autoplay-policy=no-user-gesture-required --allow-file-access-from-files --disable-features=msSmartScreenProtection,CalculateNativeWinOcclusion,msWebOOUI,msPdfOOUI,GetDisplayMediaRequiresUserActivation,WebRtcHideLocalIpsWithMdns "
                    // A page of ours that captures the screen has the person's word already, in TwinDesk; plugins' get no capture (made()).
-                   L"--auto-select-desktop-capture-source=\"Entire screen\" --force-fieldtrials=WebRTC-ForceSendPlayoutDelay/min_ms:0,max_ms:0/WebRTC-FlexFEC-03/Enabled/WebRTC-FlexFEC-03-Advertised/Enabled/ "
-                   L"--disable-background-networking --disable-component-update --no-first-run");
+                   L"--auto-select-desktop-capture-source=\"" + screen + L"\" --force-fieldtrials=WebRTC-ForceSendPlayoutDelay/min_ms:0,max_ms:0/WebRTC-FlexFEC-03/Enabled/WebRTC-FlexFEC-03-Advertised/Enabled/ "
+                   L"--disable-background-networking --disable-component-update --no-first-run").c_str());
   }
   HRESULT STDMETHODCALLTYPE put_AdditionalBrowserArguments(LPCWSTR) override { return S_OK; }
   HRESULT STDMETHODCALLTYPE get_Language(LPWSTR *v) override { return give(v, L"en-US"); } // the browser's own words, which the source above is one of

@@ -1,7 +1,8 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
-// This computer's screen through TdStream (docs/tdstream.md), sent by native/screen's tdscreen, to a device whose hello
-// said tds: 1. For TwinDesk 4's preview, where the engine is still this one: without
-// the program there's none of this. When its packets don't get through, the session goes on with WebRTC (sender.js). The picture only: no sound yet.
+// This computer's screen, sent by native/screen's tdscreen: through TdStream (docs/tdstream.md) to a device whose hello
+// said tds: 1, through WebRTC to every other, and when TdStream's packets don't get there. For TwinDesk 4's preview, where
+// the engine is still this one. Without the program, through a relay (a phone on the cable, Tailscale, one port), or when
+// the program can't, the page does it (sender.js). The picture only: no sound yet.
 'use strict';
 
 const { spawn } = require('child_process');
@@ -19,15 +20,16 @@ class TdSend {
     this.link = link;
     this.on = on;
     this.runs = new Map(); // session → {proc, live}
-    this.off = false; // its packets don't get through here: WebRTC until the next session, or another way to it
-    for (const ev of ['welcome', 'transport']) link.on(ev, () => { this.off = false; });
+    this.off = false; // TdStream's packets don't get through here: WebRTC until the next session, or another way to it
+    this.page = false; // nor can the program at all: the page
+    for (const ev of ['welcome', 'transport']) link.on(ev, () => { this.off = this.page = false; });
     link.on('tds.answer', (m) => {
       const r = this.runs.get(m.session), c = link.current;
-      if (r && c && Number.isInteger(m.port) && m.port > 0 && m.port < 65536) this._say(r, { op: 'peer', ip: TdSend.ip(c), port: m.port });
+      if (r && !r.rtc && c && Number.isInteger(m.port) && m.port > 0 && m.port < 65536) this._say(r, { op: 'peer', ip: TdSend.ip(c), port: m.port });
     });
     link.on('tds.leave', (m) => {
       const r = this.runs.get(m.session);
-      if (!r) return;
+      if (!r || r.rtc) return;
       if (!r.live && m.why) this.off = true;
       this._failed(m.session, 'The other device doesn’t get the picture' + (typeof m.why === 'string' ? ': ' + m.why.slice(0, 200) : ''));
     });
@@ -35,25 +37,30 @@ class TdSend {
 
   static ip(c) { return String(c.address || '').replace(/^::ffff:/, ''); }
 
-  // opts as Sender.start's. False: not this way.
+  // opts as Sender.start's, with relay (WebRTC has to go through one) and codec. False: not this way.
   start(session, opts) {
     const c = this.link.current;
-    if (this.off || !c || !c.tds || c.transport === 'ble' || !opts.rect || !opts.offer || opts.offer.kind !== 'screen') return false;
-    const key = crypto.randomBytes(32).toString('hex'), r = { proc: spawn(PROGRAM, ['share'], { stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true }), live: false };
+    if (this.page || !c || c.transport === 'ble' || !opts.rect || !opts.offer || opts.offer.kind !== 'screen') return false;
+    const rtc = this.off || !c.tds;
+    if (rtc && opts.relay) return false;
+    const key = crypto.randomBytes(32).toString('hex'), r = { proc: spawn(PROGRAM, ['share'], { stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true }), live: false, rtc };
     this.runs.set(session, r);
     const { proc } = r, over = (e) => { if (this.runs.get(session) === r) this._failed(session, 'Capturing: ' + e); };
     proc.stdin.on('error', () => {});
-    proc.on('error', (e) => { this.off = true; over(e.message); });
-    proc.on('exit', (code) => over(`tdscreen ended (${code})`));
+    proc.on('error', (e) => { this.page = true; over(e.message); });
+    proc.on('exit', (code) => { if (rtc && !r.live) this.page = true; over(`tdscreen ended (${code})`); });
     proc.stderr.on('data', (d) => console.warn('[tdstream]', String(d).trim().slice(0, 300)));
     require('readline').createInterface({ input: proc.stdout }).on('line', (l) => {
       let m;
       try { m = JSON.parse(l); } catch (_) { return; }
-      if (this.runs.get(session) === r) this._said(session, r, m, { key, width: opts.width, height: opts.height, fps: opts.fps || 60 });
+      if (this.runs.get(session) !== r) return;
+      if (rtc) this._heard(session, r, m);
+      else this._said(session, r, m, { key, width: opts.width, height: opts.height, fps: opts.fps || 60 });
     });
-    const b = opts.rect;
-    this._say(r, { op: 'share', key, width: opts.width, height: opts.height, fps: opts.fps || 60, mbps: opts.mbps, h265: true, x: b.x, y: b.y, w: b.width, h: b.height });
-    console.log(`[tdstream] session ${session} to ${c.name || 'the other device'}: ${opts.width}x${opts.height}, ${opts.fps || 60} fps, up to ${opts.mbps} Mbps`);
+    const b = opts.rect, at = { x: b.x, y: b.y, w: b.width, h: b.height }, what = { width: opts.width, height: opts.height, fps: opts.fps || 60, mbps: opts.mbps };
+    if (rtc) this._say(r, { t: 'start', session, ...what, rect: at, codec: opts.codec === 'h264' ? 'h264' : 'h265', steady: !!opts.steady, detailSource: opts.detailSource || null, offer: opts.offer });
+    else this._say(r, { op: 'share', key, ...what, h265: opts.codec !== 'h264', ...at });
+    console.log(`[tdstream] session ${session} to ${c.name || 'the other device'}${rtc ? ' through WebRTC' : ''}: ${opts.width}x${opts.height}, ${opts.fps || 60} fps, up to ${opts.mbps} Mbps`);
     return true;
   }
 
@@ -65,8 +72,28 @@ class TdSend {
     r.proc.stdin.end(); // it lets go of the screen by itself
     const t = setTimeout(() => r.proc.kill(), 2000);
     r.proc.once('exit', () => clearTimeout(t));
-    if (tell && this.link.status.state === 'connected') this.link.send({ t: 'tds.stop', session });
+    if (tell && this.link.status.state === 'connected') this.link.send({ t: r.rtc ? 'rtc2.stop' : 'tds.stop', session });
     return true;
+  }
+
+  // rtc2.answer, rtc2.ice and rtc.detail for one of ours. False: it isn't.
+  tell(m) {
+    const r = this.runs.get(m.session);
+    if (!r) return false;
+    if (r.rtc) this._say(r, m);
+    return true;
+  }
+
+  // Through WebRTC it speaks as sender-renderer.js does.
+  _heard(session, r, m) {
+    if (m.t === 'rtc2.offer' || m.t === 'rtc2.ice') this.link.send(m);
+    else if (m.status === 'failed' || m.status === 'ended') {
+      if (!r.live) this.page = true;
+      this._failed(session, m.error || 'No way to the other device', m.status);
+    } else if (typeof m.status === 'string') {
+      if (m.status === 'live' && !r.live) r.live = true, console.log(`[tdstream] session ${session}: there, through WebRTC`);
+      this.on.state(session, { status: m.status, error: '' });
+    } else if (!m.t) this.on.stats(session, m);
   }
 
   _say(r, m) { r.proc.stdin.write(JSON.stringify(m) + '\n'); }
@@ -89,11 +116,11 @@ class TdSend {
     }
   }
 
-  _failed(session, error) {
+  _failed(session, error, status = 'failed') {
     const r = this.runs.get(session);
     if (!r) return;
-    console.warn(`[tdstream] session ${session} ended: ${error}${this.off ? '; WebRTC from here on' : ''}`);
-    this.on.state(session, { status: 'failed', error }); // pcscreen.js stops it and starts again in a while
+    console.warn(`[tdstream] session ${session} ended: ${error}${this.page ? '; the page from here on' : this.off ? '; WebRTC from here on' : ''}`);
+    this.on.state(session, { status, error }); // pcscreen.js stops it and starts again in a while
   }
 }
 

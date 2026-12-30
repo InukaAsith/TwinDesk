@@ -1,6 +1,6 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
 // The engine by itself, to be tried before the window is joined to it: a device finds this computer, pairs with it, sees its
-// screen (TdStream only) and controls it. No Node, no window: what happens is written here and in engine.log.
+// screen and controls it. No Node, no window: what happens is written here and in engine.log.
 //   engine [data=<folder>] [screen=<tdscreen>] [helper=<helper>] [tcp=47820] [udp=47821] [name=<name>]
 // Enter, or y: a device that asks may pair. n: it may not. q: the end.
 #include "crypto.h"
@@ -116,7 +116,7 @@ int main(int argc, char **argv) try {
     h.preauth = [&](const SessionPtr &c, const Json &m) { pairing->message(c, m); };
     h.client = [&](const SessionPtr &c) {
       pairing->rememberReturn(c), in = out = {}, in.name = out.name = c->name;
-      log("Connected: " + c->name + (c->tds ? ", with TdStream" : ", without TdStream: this program can't show it the screen"));
+      log("Connected: " + c->name + (c->tds ? ", with TdStream" : ", through WebRTC"));
       if (discovery) discovery->wantProbes = false;
       screens->welcome();
     };
