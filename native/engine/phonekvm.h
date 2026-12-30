@@ -7,6 +7,7 @@
 // for that one. Hooks are called on Input's thread too: whoever joins them hands on what's the main thread's.
 #pragma once
 #include "phoneinput.h"
+#include "phonekeys.h"
 #include <memory>
 #include <optional>
 #include <set>
@@ -116,11 +117,6 @@ private:
   struct Lock {
     bool locked, secure;
   };
-  struct Uhid { // a hardware keyboard of ours on the phone
-    bool made = false;
-    int mods = 0;
-    std::vector<int> keys; // held, oldest first
-  };
   template <class F> auto safe(F f) {
     return [alive = std::weak_ptr<bool>(alive_), f = std::move(f)](auto &&...a) { if (!alive.expired()) f(std::forward<decltype(a)>(a)...); };
   }
@@ -144,7 +140,6 @@ private:
   void key(const Json &m);
   bool enter(const std::string &code);
   bool uhid(bool on, const std::string &code, bool down);
-  std::string report() const;
   std::string typed(const std::string &code, bool down, const Json &ch);
   void gesture(const Json &m);
 
@@ -169,7 +164,7 @@ private:
   int crossings_ = 0;
   android::KeyState keys_;
   KvmPinch pinch_;
-  Uhid uhid_;
+  phonekeys::HidKeyboard hid_;
   bool enterEaten_ = false, entered_ = false;
   std::set<std::string> swallowed_;              // the Mac's: their releases go too
   std::map<std::string, std::string> pressed_;   // the key it went as

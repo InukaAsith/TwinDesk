@@ -196,6 +196,7 @@ Nothing may hold up the pointer, clicks or keys: not files, the clipboard, a sha
 | The way to a phone: finding it on Wi-Fi, on the cable and in TCP mode, pairing with its code, setting it up, its one control session, letting go of `adb` while nothing uses it, where its sound comes from, the full app onto it, its copies in the background | `native/engine/phonebridge` | `{linux,windows,mac}/{,mesh/}phone-bridge.js` but for the driving, `shared/{adbrest,listenerfix,clippoll}.js` | `test/phonebridge.js` |
 | A phone's screen without wireless debugging, as it sends it itself (not yet handed its requests by the server) | `native/engine/nativescreen` | `shared/nativescreen.js` | `test/phoneapps.js` |
 | A phone's apps in windows, what's under them: whose app it is (work profile, clone), its display's size, turning with it, starting it | `native/engine/phoneapps` | `shared/{phoneusers,appsize,appturn,appstart}.js` | `test/phoneapps.js` |
+| A phone's windows: its screen, its apps, its camera, an iPhone's by cable or through another computer, sound and microphone; their sizes, buttons, keys, swipes, the lock screen, and on the Mac the phone's own screen left dark (not joined yet: *Handover*) | `native/engine/{phoneview,phoneshow,apppanel,phonelock,phonekeys}` | `{linux,windows,mac}/phoneview.js`, `mac/app-panel.js`, `shared/{devadb,phonetype,phonechat,uhidkbd}.js` | `test/phoneview.js` |
 | This computer's mouse and keyboard on a phone, for all six versions, with the PIN pad and typing as a hardware keyboard. The app still uses `phonedrive` (one device, Windows' way): see *Handover*, `phones` | `native/engine/phonekvm` | the driving half of `{linux,windows,mac}/{,mesh/}phone-bridge.js`, `shared/{phonewake,phonechat,phonetype,uhidkbd,pinch}.js` | `test/phonekvm.js` |
 | tdRTC: WebRTC of our own | `native/tdrtc` | Chromium's | `test/run.sh`: bad lines, and a real Chromium |
 | TdStream: the protocol | `native/tdstream` (Rust) | new | `cargo test`, `tests/real.sh` |
@@ -314,6 +315,8 @@ release tags for the old clients: `git fetch --tags`.
   on Linux and Windows, not only "closed". An option that isn't one plain word isn't put into the phone's command line.
 - `phonebridge`: while `adb` is still being looked for it waits, instead of saying that it's missing. With several devices, a phone that leaves
   while it's looked for ends that look quietly (*Found on the way*).
+- `phoneview`: H.264 made out of HEVC on Linux for a window that can't show it isn't there: the native viewer shows HEVC itself. Pictures
+  and sound go from the session to the window, not through this.
 - `phonekvm`: coming home from a phone whose screen's size is no longer known just comes home; today's throws there.
 - Files: the ranges' engine is a thread, not a process of its own, so there's no crash to come back from. One whose size changed
   since it was offered ends at once ("the file changed", "the file shrank"): today's sends too much, or stands still for half a minute.
@@ -499,11 +502,20 @@ Branch `native-phones`, with `native` merged in. **Ready to merge:** everything 
   out: the PIN pad, the lock check, typing as a hardware keyboard, Touch ID's bar. To switch: `PhoneKvm` in place of `PhoneDrive` in `crossing()`,
   `handle` for `message`, `know` for `phone` and `settings`, `up` and `drop` for `control`. Then `phonedrive.*` can go. Yours to decide.
 - **To join `phonebridge`:** `Calls` from `PhoneBridge::of(adb)`; `Hand::know` posted to `PhoneKvm::know`; `Hand::session` makes a control-only `Scrcpy` on input's
-  loop, and its end comes back with `ended`. No `Hooks::views`: the windows aren't there yet, and sound stays off.
+  loop, and its end comes back with `ended`. `Hooks::views` is `phoneview` below.
 - **Done, under the phone's windows:** `nativescreen` and `phoneapps` (the table above). To join `nativescreen`: a POST on `NativeScreens::kPath` whose header names one goes
   to its `stream`, `feed` and `end`; without one it's a 403.
-- **Next:** `phoneview.js` itself (which windows there are, what their buttons and keys do; the picture in `native/screen`'s viewer), then `phones-hub`. Fetching the full app (`shared/androidfull.js`) is a
-  hook (`Hooks::apk`), not written.
+- **Done:** `phoneview`, on the main thread: which windows there are and all they do, but their picture. `test/phoneview.js` (in `run.sh`, `run-windows.sh`
+  and `engine-mac`) holds it against the three `phoneview.js` with the real `app-panel`, `devadb`, `appstart`, `appturn`, `phonetype`, `phonechat` and
+  `uhidkbd` under them. Windows and sessions are made up. `phonekvm` takes its keys from `phonekeys` now, and `Scrcpy::options` reads the JavaScript's options.
+- **To join `phoneview`:** `Hooks::window` makes a `PhoneWindow` on `native/screen`'s viewer, and what happens to that goes to `window(id, "shown" | "loaded" | "focus" |
+  "blur" | "moved" | "resize" | "resized" | "minimize" | "restore" | "show" | "close" | "closed")`; false: it stays open (the camera's, which only hides). What it says goes to
+  `said`, files let go over it to `dropped`. `Hooks::show` makes a `ScrcpyShow` or a `NativeShow` (`phoneshow.h`) by `Want::kind`, with `ShowTo` for the viewer's thread; an
+  iPhone's (`usb`, `relay`) isn't written yet. `PhoneBridge`'s views are `sound`, `netSound`, `mic`, `netMic`, `anyAdb`; its changes go to `bridged`, the phone's messages
+  to `message`. `Hooks::wifi` is `viaWifi` in `main.js`.
+- **Left to the windows themselves:** saving and recording the picture (`mirror-save`, `mirror-rail`), the tray of files (`phonetray`), icons and names in the taskbar and
+  Dock, a plugin's turned window (`size` in `phoneview.js`).
+- **Next:** `phones-hub`. Fetching the full app (`shared/androidfull.js`) is a hook (`Hooks::apk`), not written.
 - **Not tested:** a real phone, a real scrcpy server, a television, Xiaomi's refusals, a real Mac or Windows with `adb`.
 
 ### clipboard

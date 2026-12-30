@@ -278,7 +278,11 @@ void startUser(std::shared_ptr<Start> s) {
 } // namespace
 
 void start(Start with) {
-  const auto s = std::make_shared<Start>(std::move(with));
+  struct Run : Start { // over when nothing of it is left
+    explicit Run(Start s) : Start(std::move(s)) {}
+    ~Run() { if (done) done(); }
+  };
+  const std::shared_ptr<Start> s = std::make_shared<Run>(std::move(with));
   if (!s->live()) return;
   const size_t at = s->app.rfind('@');
   if (at != std::string::npos && at + 1 < s->app.size() && std::all_of(s->app.begin() + long(at) + 1, s->app.end(), digit)) return startUser(s);

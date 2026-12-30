@@ -25,6 +25,7 @@ public:
     int cameraFps = 0;
     bool cameraHighSpeed = false, cameraTorch = false;
   };
+  static Options options(const Json &m); // the JavaScript's, by the same names
   struct Why { // in words, and as the pages' texts have it; key "": only words
     std::string text, key;
     Json vars;
@@ -53,6 +54,7 @@ public:
   bool opus() const { return opus_; } // its sound comes as Opus
   uint32_t width() const { return width_; }
   uint32_t height() const { return height_; }
+  bool pictured() const { return videoStarted_; } // its first picture came
   const std::string &id() const { return scid_; }
   const std::vector<std::string> &lines() const { return said_; } // its server's last 50
 
@@ -62,7 +64,8 @@ public:
   bool fingers() const override { return true; }
   void finger(int action, int64_t which, double x, double y, double w, double h) override { touch(action, which, x, y, w, h); }
   void scroll(double x, double y, double w, double h, double hs, double vs, int buttons = 0) override;
-  void key(int action, double keycode, double meta = 0, const std::string &text = "") override;
+  void key(int action, double keycode, double meta = 0, const std::string & = "") override { press(action, keycode, meta, 0); }
+  void press(int action, double keycode, double meta, int repeat); // repeat: it's held
   void text(const std::string &s) override;
   void uhidCreate(int id, int vendor, int product, const std::string &name, const std::string &descriptor) override;
   void uhidInput(int id, const std::string &report) override;
