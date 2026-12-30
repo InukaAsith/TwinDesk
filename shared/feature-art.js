@@ -550,7 +550,7 @@
     media: ['Phone photos', 'See your phone’s photos and videos and copy them here.'],
     pfiles: ['Phone files', 'Browse the phone’s storage and copy files to and from it, no cable needed.'],
     camera: ['Camera sharing', 'The other device’s camera here: see its picture, or pick it as a camera in any app.'],
-    remote: ['Phone as a remote', 'Use the phone as this computer’s touchpad, keyboard or gamepad.'],
+    remote: ['Phone as a remote', 'Use the phone as this computer’s touchpad and keyboard.'],
     rezume: ['ReZume', 'Like Handoff on Apple devices: go on here with the page, document or phone app you were using on the other device, and the other way round.'],
   };
 

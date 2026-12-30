@@ -278,22 +278,32 @@ def place(out):
     banner(os.path.join(root, *tv, 'drawable-xhdpi', 'banner.png'))
     layer(os.path.join(root, *tv, 'drawable-nodpi', 'ic_launcher_fg.png'), 216, 'mark-tile.png')
     ios = os.path.join(root, 'ios', 'TwinDesk', 'Assets.xcassets')
-    for logo, d in LOOKS:  # the phones' pickers: General > App icon
-        end = '' if logo == 'own' else '_' + logo
+    for logo in (*(l for l, _ in LOOKS), 'classic-light'):  # the phones' pickers: General > App icon
+        light = logo.endswith('-light'); look = logo.split('-')[0]; end = '' if logo == 'own' else '_' + logo.replace('-', '_'); name = ''.join(p.capitalize() for p in logo.split('-'))
         if logo in ('own', 'glass', 'flat'): layer(os.path.join(root, *res, 'drawable-nodpi', f'ic_launcher_fg{end}.png'), 432, {'own': 'mark-tile.png', 'glass': 'mark-glass-tile.png', 'flat': 'mark-flat.png'}[logo])
-        else: icon(True, logo).resize((432, 432), Image.LANCZOS).crop((0, 0, 432, 432)).save(os.path.join(root, *res, 'drawable-nodpi', f'ic_launcher_fg{end}.png'), optimize=True)
-        square = icon(True, '' if logo == 'own' else logo).resize((1024, 1024), Image.LANCZOS).convert('RGB')  # iOS rounds it itself
-        app = 'AppIcon' + ('' if logo == 'own' else logo.capitalize())
+        else: whole(icon(not light, look)).save(os.path.join(root, *res, 'drawable-nodpi', f'ic_launcher_fg{end}.png'), optimize=True)
+        square = icon(not light, '' if logo == 'own' else look).resize((1024, 1024), Image.LANCZOS).convert('RGB')  # iOS rounds it itself
+        app = 'AppIcon' + ('' if logo == 'own' else name)
         write(os.path.join(ios, app + '.appiconset'), square, 'icon-1024.png', '"idiom" : "universal", "platform" : "ios", "size" : "1024x1024"')
-        write(os.path.join(ios, 'Icon' + ('Own' if logo == 'own' else logo.capitalize()) + '.imageset'), square.resize((240, 240), Image.LANCZOS), 'icon.png', '"idiom" : "universal"')
+        write(os.path.join(ios, 'Icon' + name + '.imageset'), square.resize((240, 240), Image.LANCZOS), 'icon.png', '"idiom" : "universal"')
     art['mark'].save(os.path.join(ios, 'Mark.imageset', 'mark.png'), optimize=True)
 
 
 def layer(path, n, name):
-    """A launcher's front layer, 108 dp: the mark in the 66 that always show."""
-    fg = Image.new('RGBA', (n, n), (0, 0, 0, 0)); w = round(n * (0.52 if name == 'mark-flat.png' else 0.66))
+    """A launcher's front layer, 108 dp: the mark in the 66 that always show, with room around it in a round one."""
+    fg = Image.new('RGBA', (n, n), (0, 0, 0, 0)); w = round(n * (0.44 if name == 'mark-flat.png' else 0.563))
     fg.alpha_composite(mark(w, name), ((n - w) // 2,) * 2)
     fg.save(path, optimize=True)
+
+
+def whole(im, n=432, w=244):
+    """A tile as a launcher's front layer: in the part every shape shows, its edges carried on to the 108 dp."""
+    im = im.convert('RGB').resize((w, w), Image.LANCZOS); o = (n - w) // 2; out = Image.new('RGB', (n, n))
+    for x, y, box, size in ((0, 0, (0, 0, 1, 1), (o, o)), (o + w, 0, (w - 1, 0, w, 1), (o, o)), (0, o + w, (0, w - 1, 1, w), (o, o)), (o + w, o + w, (w - 1, w - 1, w, w), (o, o)),
+                            (o, 0, (0, 0, w, 1), (w, o)), (o, o + w, (0, w - 1, w, w), (w, o)), (0, o, (0, 0, 1, w), (o, w)), (o + w, o, (w - 1, 0, w, w), (o, w))):
+        out.paste(im.crop(box).resize(size), (x, y))
+    out.paste(im, (o, o))
+    return out
 
 
 def write(dir, im, name, what):

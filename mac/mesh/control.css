@@ -224,7 +224,7 @@ select { padding: 3px 24px 3px 8px; border-radius: 6px; border: 1px solid var(--
 /* Computers in the device list (shared/sidebar-model.js): an OS icon in place of a phone wallpaper. */
 .phone-wall.computer-wall { width: 26px; height: 26px; background: none; box-shadow: none; }
 .phone-tile.computer .os-ico { margin: 0; }
-.phone-tile.selected:not(.active) { box-shadow: inset 0 0 0 1.5px var(--accent); }
+.phone-tile.selected:not(.active) { background: var(--nav-hover); }
 .phone-tile.active .os-ico { border-color: #fff; }
 .phone-tile.active .os-ico.mac::after, .phone-tile.active .os-ico.phone::after { background: #fff; }
 .phone-tile.active .os-ico.pc::after { border-bottom-color: #fff; }

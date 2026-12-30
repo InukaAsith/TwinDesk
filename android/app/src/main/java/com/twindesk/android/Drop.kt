@@ -267,7 +267,7 @@ class Drop(core: Core) : Feature(core) {
         val ctx = core.ctx
         val n = Notify.nm(ctx)
         if (n.getNotificationChannel(CH) == null) n.createNotificationChannel(NotificationChannel(CH, tr("Drop"), NotificationManager.IMPORTANCE_HIGH).apply { description = tr("Messages from your other devices") })
-        val open = PendingIntent.getActivity(ctx, NOTE_ID, Intent(ctx, MainActivity::class.java).putExtra("tab", "Drop")
+        val open = PendingIntent.getActivity(ctx, NOTE_ID, Intent(ctx, HomeActivity::class.java).putExtra("tab", "Drop")
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         val count = unread()
         runCatching {

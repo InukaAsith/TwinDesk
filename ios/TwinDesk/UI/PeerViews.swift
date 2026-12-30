@@ -64,9 +64,9 @@ struct PeerPairAsk: View {
     }
 }
 
-// ---- at the bottom of Connection: phones nearby, paired, the one connected ----
+// ---- on Connection: at the top, a phone pairing, asking or connected ----
 
-struct PhonesSection: View {
+struct PhonesNow: View {
     @EnvironmentObject var core: Core
     private var peer: Peer { core.peer }
 
@@ -78,7 +78,6 @@ struct PhonesSection: View {
             if let a = peer.asked { askedCard(a) }
             if peer.connected { sessionCard }
             if !peer.batches.isEmpty { PeerTransfers() }
-            phonesCard
         }
     }
 
@@ -129,8 +128,40 @@ struct PhonesSection: View {
                      hint: tr("Pages now apply to {name}. Unsupported ones are hidden.", ["name": peer.peerName])) { EmptyView() }
         }
     }
+}
 
-    // One card: the switch, then the phones found (nearby first, then paired ones that aren't).
+// A phone found nearby, in Nearby beside the computers: Pair or Connect, Forget.
+struct PhoneRow: View {
+    @EnvironmentObject var core: Core
+    let f: Found
+    var divider = true
+    var body: some View {
+        let _ = core.tick
+        let peer = core.peer
+        let paired = peer.isPaired(f.id)
+        DenseRow(symbol: f.os == "ios" ? "iphone" : "iphone.gen2", title: f.name,
+                 hint: peer.waitingFor == f.id ? tr("Asking it to host…") : paired ? (f.port > 0 ? tr("Paired · Ready") : tr("Paired · Nearby")) : (f.port > 0 ? tr("Ready to pair") : tr("Nearby · it asks its owner first")),
+                 divider: divider) {
+            if peer.waitingFor == f.id { Button(tr("Cancel")) { peer.cancelWait() }.secondaryButton() }
+            else {
+                if paired { Button(tr("Forget")) { peer.forget(f.id) }.secondaryButton() }
+                Button(paired ? tr("Connect") : tr("Pair")) { peer.connect(f) }.primaryButton().disabled(peer.linkState == "connecting")
+            }
+        }
+    }
+}
+
+// At the bottom of Connection: the switch, the paired phones that aren't nearby, hosting.
+struct PhonesSection: View {
+    @EnvironmentObject var core: Core
+    private var peer: Peer { core.peer }
+
+    var body: some View {
+        let _ = core.tick
+        phonesCard
+    }
+
+    // One card: the switch, then the paired phones that aren't nearby (Nearby has the others).
     private var phonesCard: some View {
         DenseCard(title: tr("Phones, tablets and TVs")) {
             if peer.on { Button { core.discovery.refresh() } label: { Image(systemName: "arrow.clockwise") }.buttonStyle(.borderless).accessibilityLabel(tr("Look again")) }
@@ -142,24 +173,8 @@ struct PhonesSection: View {
                     DenseRow(title: peer.waitingFor.isEmpty ? peer.message : tr("Waiting for it to allow this {device}…", ["device": Device.word]), hintColor: TDColor.warn) { EmptyView() }
                 }
                 let near = peer.nearby()
-                let paired = Set(peer.paired().map { $0.id })
-                ForEach(near) { f in
-                    let here = peer.connected && peer.peerId == f.id
-                    DenseRow(symbol: f.os == "ios" ? "iphone" : "iphone.gen2", title: f.name,
-                             hint: here ? tr("Connected") : peer.waitingFor == f.id ? tr("Asking it to host…") : paired.contains(f.id) ? (f.port > 0 ? tr("Paired · Ready") : tr("Paired · Nearby")) : (f.port > 0 ? tr("Ready to pair") : tr("Nearby · it asks its owner first"))) {
-                        if here { Pill(text: tr("Connected")) }
-                        else if peer.waitingFor == f.id { Button(tr("Cancel")) { peer.cancelWait() }.secondaryButton() }
-                        else {
-                            if paired.contains(f.id) { Button(tr("Forget")) { peer.forget(f.id) }.secondaryButton() }
-                            Button(paired.contains(f.id) ? tr("Connect") : tr("Pair")) { peer.connect(f) }.primaryButton().disabled(peer.linkState == "connecting")
-                        }
-                    }
-                }
                 ForEach(peer.paired().filter { h in !near.contains { $0.id == h.id } }) { h in
                     DenseRow(symbol: "iphone", title: h.name, hint: tr("Paired · Not nearby")) { Button(tr("Forget")) { peer.forget(h.id) }.secondaryButton() }
-                }
-                if near.isEmpty && peer.paired().isEmpty {
-                    DenseRow(title: tr("Looking for phones…"), hint: tr("Open TwinDesk on the other phone, on the same Wi-Fi (or one’s hotspot).")) { ProgressView() }
                 }
                 DenseRow(title: tr("Host for other phones"), hint: peer.hostPort > 0 ? tr("They connect without asking · port {hostPort}", ["hostPort": peer.hostPort]) : tr("Paired phones connect without asking first")) {
                     Toggle("", isOn: Binding(get: { _ = core.tick; return peer.hostOn }, set: { peer.setHostOn($0) })).labelsHidden()
@@ -172,7 +187,7 @@ struct PhonesSection: View {
     }
 
     private func bind(_ k: String) -> Binding<Bool> {
-        Binding(get: { _ = core.tick; return core.store.flag(k, k != "peer.on") }, set: { peer.set(k, $0) })
+        Binding(get: { _ = core.tick; return core.store.flag(k, true) }, set: { peer.set(k, $0) })
     }
 }
 
@@ -341,7 +356,7 @@ struct PeerPageView: View {
     }
 
     private func bind(_ k: String) -> Binding<Bool> {
-        Binding(get: { _ = core.tick; return core.store.flag(k, k != "peer.on") }, set: { peer.set(k, $0) })
+        Binding(get: { _ = core.tick; return core.store.flag(k, true) }, set: { peer.set(k, $0) })
     }
 }
 

@@ -81,8 +81,9 @@ private fun PButton(label: String, primary: Boolean = false, color: Color? = nul
 
 // ---- the Android page ----
 
+// At the top of Connection: a phone pairing, asking or connected.
 @Composable
-fun AndroidSection(core: Core, v: Int) {
+fun PhonesNow(core: Core, v: Int) {
     @Suppress("UNUSED_EXPRESSION") v
     val peer = core.peer
     val ctx = LocalContext.current
@@ -118,8 +119,33 @@ fun AndroidSection(core: Core, v: Int) {
             MacRow(tr("Pages"), tr("Pages now apply to {name}. Unsupported ones are hidden.", "name" to name))
         }
     }
+}
 
-    // One card: the switch, then the phones found (nearby first, then paired ones that aren't).
+// A phone found nearby: Pair or Connect, Forget.
+@Composable
+fun PhoneRow(core: Core, f: Found, first: Boolean = false) {
+    val peer = core.peer
+    val isPaired = peer.isPaired(f.id)
+    val here = peer.connected && peer.peerId == f.id
+    val hint = when {
+        here -> tr("Connected")
+        peer.waitingFor == f.id -> tr("Requesting connection…")
+        f.port > 0 -> if (isPaired) tr("Paired · Ready") else tr("Ready to pair")
+        else -> if (isPaired) tr("Paired · Nearby") else tr("Nearby · Requires approval on that device")
+    }
+    MacRow(f.name, if (f.tv) tr("TV, {state}", "state" to hint) else hint, first, icon = if (f.tv) Ico.remote else Ico.phone) {
+        if (isPaired && !here) PButton(tr("Forget"), color = pal.muted) { peer.forget(f.id) }
+        if (peer.waitingFor == f.id) PButton(tr("Cancel")) { peer.cancelWait() }
+        else if (!here) PButton(if (isPaired) tr("Connect") else tr("Pair"), true) { peer.connect(f) }
+    }
+}
+
+// At the bottom of Connection: the switch and the paired phones. The ones nearby are in Nearby at the top; while a
+// computer is connected there is no Nearby, so here (nearHere).
+@Composable
+fun AndroidSection(core: Core, v: Int, nearHere: Boolean) {
+    @Suppress("UNUSED_EXPRESSION") v
+    val peer = core.peer
     val paired = peer.paired()
     val near = peer.nearby()
     var looking by remember { mutableStateOf(false) }
@@ -132,25 +158,11 @@ fun AndroidSection(core: Core, v: Int) {
     }) {
         @Suppress("UNUSED_EXPRESSION") v // capture the revision in this remembered content
         SwitchRow(tr("Connect with other phones and TVs"), if (peer.on) tr("Discoverable by nearby phones, tablets and TVs") else tr("Off: hidden from other devices"), peer.on, first = true, icon = Ico.phone) { peer.setOn(it) }
-        if (peer.on) for (f in near) {
-            val isPaired = peer.isPaired(f.id)
-            val here = peer.connected && peer.peerId == f.id
-            val hint = when {
-                here -> tr("Connected")
-                peer.waitingFor == f.id -> tr("Requesting connection…")
-                f.port > 0 -> if (isPaired) tr("Paired · Ready") else tr("Ready to pair")
-                else -> if (isPaired) tr("Paired · Nearby") else tr("Nearby · Requires approval on that device")
-            }
-            MacRow(f.name, if (f.tv) tr("TV, {state}", "state" to hint) else hint, icon = if (f.tv) Ico.remote else Ico.phone) {
-                if (isPaired && !here) PButton(tr("Forget"), color = pal.muted) { peer.forget(f.id) }
-                if (peer.waitingFor == f.id) PButton(tr("Cancel")) { peer.cancelWait() }
-                else if (!here) PButton(if (isPaired) tr("Connect") else tr("Pair"), true) { peer.connect(f) }
-            }
-        }
+        if (peer.on && nearHere) for (f in near) PhoneRow(core, f)
         if (peer.on) for (h in paired.filter { h -> near.none { it.id == h.id } }) {
             MacRow(h.name, tr("Paired · Not nearby"), icon = Ico.phone) { PButton(tr("Forget"), color = pal.muted) { peer.forget(h.id) } }
         }
-        if (peer.on && near.isEmpty() && paired.isEmpty()) MacRow(tr("Looking for phones…"), tr("Open TwinDesk on the other phone, on this network."))
+        if (peer.on && nearHere && near.isEmpty() && paired.isEmpty()) MacRow(tr("Looking for phones…"), tr("Open TwinDesk on the other phone, on this network."))
     }
 }
 

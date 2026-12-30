@@ -473,13 +473,14 @@ struct ConnectionView: View {
         PageScroll(title: tr("Connection")) {
             Columns {
                 Hero()
+                PhonesNow()
                 nearbyCard
                 pairedCard
             } right: {
                 addressCard
                 usbCard
             }
-            // Phones and tablets (Peer), at the bottom as on Android.
+            // Phones and tablets (Peer): the switch and the paired ones, at the bottom as on Android.
             PhonesSection()
         }
         .refreshable { core.discovery.refresh() }
@@ -515,8 +516,9 @@ struct ConnectionView: View {
                          hint: core.discovery.error, hintColor: TDColor.warn, divider: false) { EmptyView() }
             }
             let viaBle = bleOnly
-            if list.isEmpty && viaBle.isEmpty {
-                DenseRow(title: tr("Looking for computers…"), hint: tr("Open TwinDesk on the computer, on the same Wi-Fi."), divider: !core.discovery.error.isEmpty) {
+            let phones = core.peer.on ? core.peer.nearby().filter { !(core.peer.connected && core.peer.peerId == $0.id) } : []
+            if list.isEmpty && viaBle.isEmpty && phones.isEmpty {
+                DenseRow(title: tr("Looking for devices…"), hint: tr("Open TwinDesk on the other device, on the same Wi-Fi."), divider: !core.discovery.error.isEmpty) {
                     ProgressView()
                 }
             }
@@ -531,6 +533,11 @@ struct ConnectionView: View {
                     if going { ProgressView() } else { Button(tr("Pair")) { core.pairBle(b.id) }.primaryButton() }
                 }
                 .transition(.opacity.combined(with: .move(edge: .top)))
+            }
+            // Phones and tablets beside the computers.
+            ForEach(Array(phones.enumerated()), id: \.element.id) { i, f in
+                PhoneRow(f: f, divider: !(list.isEmpty && viaBle.isEmpty && i == 0 && core.discovery.error.isEmpty))
+                    .transition(.opacity.combined(with: .move(edge: .top)))
             }
         }
     }

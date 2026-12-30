@@ -24,7 +24,7 @@
     { id: 'apps', label: 'Apps', pages: ['apps'] },
     { id: 'cursor', label: 'Cursor', pages: ['cursor'] },
     { id: 'keyboard', label: 'Keyboard', pages: ['keyboard'] },
-    { id: 'remote', label: 'Remote', pages: ['remote'] },
+    { id: 'remote', label: 'Remote', pages: ['remote', 'gamepad'] },
     { id: 'activity', label: 'Activity', pages: ['activity'] },
     { id: 'clipboard', label: 'Clipboard', pages: ['clipboard'] },
     { id: 'notifications', label: 'Notifications', pages: ['notifications'] },

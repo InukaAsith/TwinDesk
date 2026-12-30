@@ -43,7 +43,7 @@ class QrActivity : Activity() {
             val ok = core.connectQr(id, addrs, port, nonce, name)
             runOnUiThread {
                 Toast.makeText(this, if (ok) tr("Pairing with {name}. Allow it there.", "name" to (name.ifEmpty { tr("your computer") })) else tr("Can’t reach {name}. Check the network.", "name" to (name.ifEmpty { tr("the computer") })), Toast.LENGTH_LONG).show()
-                startActivity(Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT))
+                startActivity(Intent(this, HomeActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT))
                 finish()
             }
         }
