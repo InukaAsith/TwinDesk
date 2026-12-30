@@ -47,7 +47,7 @@ class Host {
       ws.on('close', (code) => this.scene.note([`${this.name}${n}`, 'closed', code]));
       for (const w of (this.wakes || []).splice(0)) w();
     });
-    await new Promise((ok) => this.https.listen(port, address, ok));
+    await new Promise((ok, no) => { this.https.once('error', no); this.https.listen(port, address, ok); });
     this.port = this.https.address().port;
     return this;
   }
@@ -194,7 +194,7 @@ const SCENES = {
     for (let k = 0; k < 2; k++) { const ws = await h.welcome(); await s.event('welcome'); ws.close(1001); await s.event('closed'); }
     s.op('seen', { v: null });
     await h.welcome(); await s.event('welcome');
-    s.op('disconnect'); await s.state('stopped');
+    s.op('disconnect'); await s.state('stopped'); await sleep(200);
     const y = await s.host('third', OTHER, '127.0.0.8', h.port).catch(() => null);
     if (y) y.close();
     h.close(); await sleep(100);
@@ -288,14 +288,30 @@ async function random(both, seed) {
   const types = ['welcome', 'welcome', 'error', 'error', 'pair.nonce', 'pair.ok', 'pair.cancel', 'ping', 'pong', 'idle', 'clip', 'rtc.offer', 'k.mm', 'other'];
   const fields = { welcome: ['macName', 'os', 'resume', 'tail', 'one', 'resumed'], error: ['message'], 'pair.ok': ['token', 'macId', 'macName', 'os'], ping: ['ts'], pong: ['ts'], idle: ['on'], clip: ['text'] };
   const codes = ['busy', 'busy', 'replaced', 'released', 'bad_token', 'version_mismatch', 'pair_refused', 'asleep', 'strange'];
-  const settle = async () => { for (const end = Date.now() + 2500; ;) { await sleep(12); const a = both.map((s) => s.log.length); await sleep(25); if (((Date.now() > end - 2250 || hosts.every((h) => [...h.live].length === h.socks.filter((w) => w.readyState < 3).length)) && a[0] === a[1] && a[0] === both[0].log.length && a[1] === both[1].log.length) || Date.now() > end) return; } };
+  // Both have said as much, and neither is in the middle of dialling: that ends with a hello, a pair.start or a refusal.
+  const dialling = (s, h) => {
+    const x = s.log.filter((l) => l[0] === 'link' && l[1] === 'state').pop();
+    if (x && x[3] && x[3].phase === 'connecting') return true;
+    const w = h.socks[h.socks.length - 1];
+    return (x ? x[2].state === 'connecting' : old > 0) && !(w && w.readyState === 1 && w.log.length);
+  };
+  const settle = async () => {
+    const began = Date.now(), same = () => both[0].log.length === both[1].log.length;
+    for (;;) {
+      const n = both.map((s) => s.log.length);
+      await sleep(60);
+      const past = Date.now() - began, still = both.every((s, k) => s.log.length === n[k]);
+      if (same() && still && (past > 2500 || !both.some((s, k) => dialling(s, hosts[k]))) && (past > 250 || hosts.every((h) => [...h.live].length === h.socks.filter((w) => w.readyState < 3).length))) return true;
+      if (past > 6000) return false;
+    }
+  };
   await sleep(150);
   for (let k = 0; k < 40; k++) {
-    await settle();
+    if (!await settle()) break; // one said more than the other: shown below
     const ws = hosts.map((h) => h.socks[h.socks.length - 1]), live = ws.every((w) => w && w.readyState === 1);
     const tell = (m) => ws.forEach((w) => say(w, m));
     switch (live ? r(12) : 11) {
-      case 0: { const c = any([1000, 1001, 1008]); ws.forEach((w) => w.close(c)); break; }
+      case 0: { const c = any([1000, 1001, 1008]); await Promise.race([sleep(3000), Promise.all(ws.map((w) => new Promise((ok) => { w.on('close', ok); w.close(c); })))]); break; }
       case 1: tell({ t: 'pair.nonce', nonce: any(['ab'.repeat(16), 'cd'.repeat(64), any(odd)]) }); break;
       case 2: tell({ t: 'pair.ok', token: TOKEN, macId: 'HOST', macName: any(['Höst', 'B']) }); break;
       case 3: tell({ t: 'welcome', macName: 'Höst' }); break;
@@ -320,9 +336,11 @@ function differ(a, b) {
 }
 const sorted = (v) => (Array.isArray(v) ? v.map(sorted) : v && typeof v === 'object' ? Object.fromEntries(Object.keys(v).sort().map((k) => [k, sorted(v[k])])) : v);
 
+const inTime = (p, ms = 70000) => { let t; return Promise.race([p, new Promise((_, no) => { t = setTimeout(() => no(new Error('it never ended')), ms); })]).finally(() => clearTimeout(t)); };
 const T0 = Date.now();
 const LONG = ['pairingFails', 'bluetooth', 'silence', 'refusals', 'quiet'];
-(async () => {
+module.exports = { inTime, Scene, Host, say, sleep, sorted, differ, base, MINE, OTHER, TOKEN, program, seed0, only };
+if (require.main === module) (async () => {
   const jobs = [];
   for (const sys of ['linux', 'windows']) for (const mesh of [false, true]) {
     for (const n of Object.keys(SCENES)) jobs.push([n, sys, mesh, 0]);
@@ -339,7 +357,7 @@ const LONG = ['pairingFails', 'bluetooth', 'silence', 'refusals', 'quiet'];
       const both = await Promise.all(two.map(async (s) => {
         const { kind } = s;
         let said;
-        try { await (all || SCENES[n](s)); said = s.plain(); } catch (e) { throw new Error(`${kind}: ${e.message}`); } finally { if (s.p) await s.end().catch((e) => { s.late = e; }); }
+        try { await inTime(all || SCENES[n](s)); said = s.plain(); } catch (e) { throw new Error(`${kind}: ${e.message}`); } finally { if (s.p) await s.end().catch((e) => { s.late = e; }); }
         if (s.late) throw new Error(`${kind}: ${s.late.message}`);
         return said;
       }));
