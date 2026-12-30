@@ -457,7 +457,9 @@ Each piece: what's there, what isn't, where to go on. One heading a piece.
 
 ### files
 
-Branch `native-files`, merged into `native` up to `106992f66`. `inbox.{h,cpp}` joins it to the app for one device: what comes in. Sending is open.
+Branch `native-files`, merged into `native` up to `106992f66`. `filebox.{h,cpp}` joins it to the app for one device.
+Main wrote the sending: `sending` (`*/filedrop.js`, batches; what's dragged across the edge waits for `kvm.js`) and `outbox`
+(`shared/outbox.js`, held against it by `test/outbox.js`). Open: `shared/filedrop-mesh.js`, sending to several devices at once.
 Open too: `filesmesh.js` on Windows, "leaves, one stream, hub and devices" fails in `engine-windows` (run 52769910806); not looked at.
 
 **Done**

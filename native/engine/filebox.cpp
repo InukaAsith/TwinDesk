@@ -1,5 +1,5 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
-#include "inbox.h"
+#include "filebox.h"
 #include "crypto.h"
 #include <algorithm>
 #include <chrono>
@@ -23,8 +23,8 @@ Json names(const std::vector<std::string> &l) {
 }
 } // namespace
 
-Inbox::Inbox(Loop &loop, const std::string &data, std::string downloads, const std::string &key, const std::string &cert, Hooks hooks)
-    : loop_(loop), downloads_(std::move(downloads)), on_(std::move(hooks)), disk_(loop), fx2_(Fx2::off() ? nullptr : std::make_unique<Fx2>(loop)),
+FileBox::FileBox(Loop &loop, const std::string &data, std::string downloads, const std::string &key, const std::string &cert, Hooks hooks)
+    : loop_(loop), downloads_(std::move(downloads)), on_(std::move(hooks)), outbox_(loop, &disk_, places::join(data, "outbox.json"), waits()), disk_(loop), fx2_(Fx2::off() ? nullptr : std::make_unique<Fx2>(loop)),
       partials_(loop, places::join(data, "partials.json"), Partials::Hooks{clockNow, [](const std::string &d) { return places::room(d); }}),
       tx_(loop, Transfers::Hooks{[this] { on_.change(); }, {}}), shared_(loop, disk_, partials_, tx_) {
   if (fx2_) fx2_->listen(key, cert);
@@ -67,57 +67,99 @@ Inbox::Inbox(Loop &loop, const std::string &data, std::string downloads, const s
   files_ = std::make_unique<Files>(loop, disk_, net, f, fx2_.get());
   files_->receiver(receive_->receiver());
   files_->pressure([this](const std::string &id, std::function<void()> go) { return receive_->pressure(id, std::move(go)); });
+
+  Sending::Hooks s;
+  s.send = on_.send, s.ble = on_.ble, s.backlog = on_.backlog, s.changed = on_.change, s.log = on_.log;
+  s.peer = [this] { return who(); };
+  sending_ = std::make_unique<Sending>(loop, disk_, *files_, tx_, outbox_, s);
 }
 
-Inbox::~Inbox() {
+Outbox::Hooks FileBox::waits() {
+  Outbox::Hooks o;
+  o.now = clockNow;
+  o.hours = [this] { return on_.settings()["outboxHours"].num(24); };
+  o.peer = [this] { return who(); };
+  o.go = [this](const Outbox::Entry &e) { sending_->go(e); };
+  o.changed = [this] { on_.change(); };
+  o.id = [] { return randomHex(16); };
+  return o;
+}
+std::optional<Outbox::Who> FileBox::who() const {
+  const Receive::Peer p = on_.peer();
+  if (p.id.empty()) return {};
+  return Outbox::Who{p.id, p.name};
+}
+
+FileBox::~FileBox() {
   loop_.cancel(awake_);
-  files_.reset(), receive_.reset();
+  sending_.reset(), files_.reset(), receive_.reset();
 }
 
-void Inbox::move() {
+void FileBox::move() {
   if (!awake_) on_.busy(true);
   loop_.cancel(awake_);
   awake_ = loop_.after(kAwakeMs, [this] { awake_ = 0, on_.busy(false); });
 }
 
-void Inbox::connected() {
+void FileBox::connected() {
   if (fx2_) fx2_->need("host", true);
-  files_->reset();
+  files_->reset(), sending_->connected();
 }
-void Inbox::closed() {
+void FileBox::closed() {
   if (fx2_) fx2_->need("host", false);
-  files_->reset(), receive_->closed();
+  sending_->closed(), files_->reset(), receive_->closed();
 }
 
-bool Inbox::message(const Json &m) {
+bool FileBox::message(const Json &m) {
   const std::string &t = m["t"].s();
+  if (t == "files.done" || t == "files.ctl") return sending_->message(m), true;
   if (t.rfind("file.", 0) != 0) return false;
   if (files_->incoming(m)) return true;
   if (t == "file.offer") receive_->offer(m);
   else if (t == "file.chunk") receive_->chunk(m);
   else if (t == "file.end") receive_->end(m);
-  else if (t == "file.cancel") receive_->cancel(m);
-  else return false;
+  else if (t == "file.cancel") receive_->cancel(m), sending_->message(m);
+  else sending_->message(m);
   return true;
 }
 
-std::string Inbox::folder() { return received_.folder(on_.settings()["receivedFolder"].s(), downloads_, clockNow()); }
+std::string FileBox::folder() { return received_.folder(on_.settings()["receivedFolder"].s(), downloads_, clockNow()); }
 
-Json Inbox::view() {
+Json FileBox::view() {
   Json::List recent;
   for (const auto &r : receive_->recent()) recent.push_back(Receive::shown(r));
-  return Json{{"transfers", transfers()}, {"recent", recent}, {"received", folder()}, {"incoming", receive_->view()}};
+  Json o = sending_->view();
+  o.set("transfers", transfers()), o.set("recent", recent), o.set("received", folder()), o.set("incoming", receive_->view());
+  return o;
 }
 
-Json Inbox::transfers() {
+Json FileBox::transfers() {
   Json::List o;
   const auto row = [&o](Json j, Json::List can) { j.set("can", std::move(can)), o.push_back(std::move(j)); };
-  for (const auto &t : tx_.live()) {
-    if (t.kind == "backup") continue;
-    Json j{{"id", inId(t.peer, t.root)}, {"dir", t.dir}, {"name", t.name}, {"peerName", t.peerName}, {"state", "active"}, {"error", ""}, {"at", double(t.at)}, {"files", t.files}, {"bytes", t.bytes}};
+  const auto all = outbox_.all();
+  std::set<std::string> known;
+  for (size_t i = 0; i < all.size(); i++) {
+    const Outbox::Entry &e = *all[i];
+    Json j{{"id", "o:" + e.id}, {"dir", "out"}, {"name", e.name}, {"peerName", e.peerName}, {"state", e.state}, {"error", e.error}, {"at", double(e.at)},
+      {"files", e.counted && e.files ? e.files : e.doneFiles + double(e.planned ? e.list.size() : e.paths.size())}, {"bytes", e.bytes}, {"moved", e.doneBytes}, {"filesDone", e.doneFiles}, {"speed", 0}, {"left", Json()}, {"now", Json::List{}}};
+    if (!e.batch.empty()) {
+      known.insert(e.batch);
+      const Json p = tx_.progress(e.batch);
+      for (const auto &[k, v] : p.map()) j.set(k, v);
+    }
+    Json::List can{"cancel"};
+    if (e.state == "active") can.push_back("pause"), can.push_back("stop");
+    else can.push_back(e.state == "waiting" ? "pause" : "resume");
+    if (i > 0) can.push_back("up"), can.push_back("top");
+    if (i + 1 < all.size()) can.push_back("down");
+    row(std::move(j), std::move(can));
+  }
+  for (const auto &t : tx_.live()) { // a paste, and what comes in
+    if (t.kind == "backup" || known.count(t.key)) continue;
+    Json j{{"id", t.dir == "in" ? inId(t.peer, t.root) : "b:" + t.key}, {"dir", t.dir}, {"name", t.name}, {"peerName", t.peerName}, {"state", "active"}, {"error", ""}, {"at", double(t.at)}, {"files", t.files}, {"bytes", t.bytes}};
     const Json p = tx_.progress(t.key);
     for (const auto &[k, v] : p.map()) j.set(k, v);
-    row(j, t.ctl ? Json::List{"pause", "stop", "cancel"} : Json::List{"cancel"});
+    row(j, t.dir == "in" && t.ctl ? Json::List{"pause", "stop", "cancel"} : Json::List{"cancel"});
   }
   for (const auto &b : partials_.batches()) {
     if (b->live || b->name.empty()) continue;
@@ -131,7 +173,7 @@ Json Inbox::transfers() {
   return o;
 }
 
-void Inbox::act(const std::string &op, const Json &id) {
+void FileBox::act(const std::string &op, const Json &id) {
   if (op == "pauseAll" || op == "resumeAll" || op == "cancelAll") {
     const std::string one = op.substr(0, op.size() - 3);
     const Json all = transfers();
@@ -141,6 +183,22 @@ void Inbox::act(const std::string &op, const Json &id) {
   }
   if (op == "clear") return tx_.finished.clear(), tx_.changed();
   const std::string &s = id.s();
+  if (s.rfind("o:", 0) == 0) {
+    const Outbox::Entry *e = outbox_.get(s.substr(2));
+    if (!e) return;
+    const std::string id = e->id, batch = e->batch, cont = e->cont, peer = e->peer;
+    const bool active = e->state == "active";
+    if (op == "up" || op == "down" || op == "top") return outbox_.move(id, op) ? sending_->reorder() : void();
+    if (op == "pause" || op == "stop") active ? sending_->pause(batch, op == "stop" ? "stopped" : "paused") : outbox_.hold(id);
+    else if (op == "resume") outbox_.resume(id);
+    else if (op == "cancel") {
+      if (active) return void(sending_->cancelBatch(batch));
+      outbox_.remove(id);
+      if (!cont.empty()) sending_->abandon(peer, cont); // what's there of it goes over there too
+    }
+    return;
+  }
+  if (s.rfind("b:", 0) == 0) return op == "cancel" ? void(sending_->cancelBatch(s.substr(2))) : void();
   if (s.rfind("i:", 0) == 0) {
     Json at;
     if (!Json::parse(s.substr(2), at)) return;
