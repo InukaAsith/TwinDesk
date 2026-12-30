@@ -53,5 +53,16 @@ h2.setOn(false, 7);
 assert.ok(!fs.existsSync(h2.file) && !fs.existsSync(h2.keyFile));
 
 assert.deepStrictEqual(merge([{ id: 'x', at: 2 }], [{ id: 'x', at: 2 }, { id: 'y', at: 1 }], 10).map((x) => x.id), ['x', 'y']);
+// Turning on when safe storage refuses once: the retry must make the keys, not
+// see itself already on and silently keep nothing.
+{
+  let refusals = 1;
+  const flaky = { ...wrap, encrypt: (b) => { if (refusals-- > 0) throw new Error('safe storage unavailable'); return wrap.encrypt(b); } };
+  const h4 = new HistKeep({ dir, name: 'retry', wrap: flaky });
+  assert.throws(() => h4.setOn(true, 7), /safe storage/);
+  h4.setOn(true, 7); // safe storage back: this retry makes the key pair
+  h4.add([{ at: now, text: 'kept after retry' }]);
+  assert.deepStrictEqual(h4.unlock().map((x) => x.text), ['kept after retry']);
+}
 fs.rmSync(dir, { recursive: true, force: true });
 console.log('histkeep: ok');
