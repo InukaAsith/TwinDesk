@@ -60,6 +60,7 @@ Nothing may hold up the pointer, clicks or keys: not files, the clipboard, a sha
 | The host's side with several devices: a session each, the primary one, moving between networks, pairing, vouching for a device, and their files | `native/engine/{meshserver,meshpairing,meshstore}` | `{linux,windows,mac}/mesh/server.js`, `{linux,windows}/mesh/hostpair.js`, `mac/mesh/{pairing,store}.js` | `test/{meshserver,pairing}.js` |
 | The two-way switches of each pair, with one device and with several, and asking before a shell | `native/engine/pairsync` | `{linux,windows,mac}/pairsync.js`, `shared/{pairsync-mesh,consent}.js` | `test/pairsync.js` |
 | Everything through one port, on the host's side, and the relay (TURN) it, a cable and Tailscale use, on a thread of its own | `native/engine/{turn,oneport.h}` | `shared/{turn,oneport}.js` | `test/{turn,oneport}.js` |
+| Sessions through Bluetooth: the pipes, who's near, when it runs, and the helper programs (the radio stays in them, they're native) | `native/engine/{ble,helper}` | `shared/{blepipe,blepolicy}.js`, `{linux,windows}/helper.js` | `test/ble.js` |
 | Sessions, the guest's side | `native/engine/link`, `routes.h`, `bleinput.h` | `link.js`, `mesh/link.js` (Linux, Windows), `pairlimit.js`, `tailnet.js`, `bleinput.js` | `test/link.js` |
 | The clipboard with several devices: text and pictures, what's queued, its history | `native/engine/{clip,cliprules}`, without the systems' own clipboards | `{linux,windows}/mesh/clip.js`, `mac/mesh/clipboard.js`, `shared/clip{image,queue,put,recent,sync}.js` | `test/clip.js` |
 | The input lane: offered in hello and welcome, driving, driven, a lane for each device | `native/engine/lane`, over `native/tdfast` | `shared/inputlane.js` | `test/lane.js` (`test/lane.sh` runs it alone) |
@@ -87,7 +88,7 @@ None of this runs in the app people have: the engine there is still JavaScript i
 | `identity` | Making and keeping the certificate, on each system | `*/identity.js` | – | |
 | `files-https` | Files over HTTPS on the session's port | `shared/fastfile.js` | – | |
 | `rtc-turn` | tdRTC through a relay: a TURN client over TCP. A phone on the cable or Tailscale, and everything through one port, have no other way | Chromium's | `share-rtc` | |
-| `ble` | Sessions through Bluetooth, on every system: the pipes, who's near, and the helper programs that already do the radio (native today) | `shared/blepipe.js`, `*/helper.js`, `shared/blepolicy.js` | – | `native` |
+| `ble-real` | Bluetooth between real devices through the C++ engine: a computer and a phone, two computers, on each system. Needs somebody with the devices | – | `swap` | |
 | `netlink` | Wi-Fi made for a session on Bluetooth | `shared/netlink.js`, `linux/wifi.js` | – | |
 
 ### Screens and sound
@@ -186,3 +187,6 @@ release tags for the old clients: `git fetch --tags`.
   For whoever does the settings: Windows' way on both.
 - `mac/mesh/main.js`: with several devices, `ble` and `res` from another device go to `setSharingOpts`, not to where they're read
   (`setKvm`, `setStreamMaxHeight`): the switch doesn't move, and `sharing` gets a value nobody reads. For `swap`: as `mac/main.js` does.
+- `shared/blepipe.js` `BleGuest.open()`: the same host asked for twice within 15 s: the first one's time running out ends the second too,
+  though it may be open already. The C++ one tells the first at once that it was asked for again.
+- Bluetooth is made up in `test/ble.js` (a helper that isn't one, real connections on this computer). No radio was tried.
