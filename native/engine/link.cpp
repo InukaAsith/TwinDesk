@@ -519,11 +519,11 @@ void Link::onPairOk(const Json &m) {
   sayHello();
 }
 
-Json Link::oneIce() const {
-  if (!authed_ || one_["u"].kind() != Json::String || one_["p"].kind() != Json::String || !ws_ || ws_->ble) return Json();
-  const std::string &a = ws_->address;
-  if (a.empty() || !ws_->port) return Json();
-  const Json server{{"urls", "turn:" + (a.find(':') != std::string::npos ? "[" + a + "]" : a) + ":" + std::to_string(ws_->port) + "?transport=tcp"}, {"username", cut(one_["u"].s(), 64)}, {"credential", cut(one_["p"].s(), 128)}};
+Json Link::oneIce() const { return authed_ && ws_ ? oneIceOf(one_, *ws_) : Json(); }
+Json oneIceOf(const Json &one, const LinkSock &s) {
+  if (one["u"].kind() != Json::String || one["p"].kind() != Json::String || s.ble || s.address.empty() || !s.port) return Json();
+  const std::string &a = s.address;
+  const Json server{{"urls", "turn:" + (a.find(':') != std::string::npos ? "[" + a + "]" : a) + ":" + std::to_string(s.port) + "?transport=tcp"}, {"username", cut(one["u"].s(), 64)}, {"credential", cut(one["p"].s(), 128)}};
   return Json{{"iceServers", Json::List{server}}, {"iceTransportPolicy", "relay"}};
 }
 
