@@ -140,8 +140,8 @@ private:
   std::vector<Pair> pairs_;
   std::vector<Candidate> early_;
   std::map<Bytes, Asked> asked_;
-  size_t chosen_ = size_t(-1), turn_ = 0;
-  int64_t heard_ = 0, began_ = 0, consent_ = 0;
+  size_t chosen_ = size_t(-1);
+  int64_t heard_ = 0, began_ = 0;
   int check_ = 0, beat_ = 0, pump_ = 0, dtlsTimer_ = 0;
   std::unique_ptr<SSL_CTX, SslFree> ctx_;
   std::unique_ptr<SSL, SslFree> ssl_;

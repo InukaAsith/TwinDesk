@@ -1,0 +1,126 @@
+# TwinDesk 4: progress and open pieces
+
+Where the move to native stands, and what can be worked on side by side. Read `docs/native-shell.md` (the rules) first.
+Whoever finishes or starts a piece changes its row here in the same commit.
+
+Work branch: `claude/upbeat-lamport-o5iih8`. 3.6 is closed: nothing here goes to `main` or into a release yet.
+
+## Rules for working side by side
+
+1. **Claim first.** Put your branch name in the piece's row, push that, then begin. A row with a name in it is taken.
+2. **One branch for each piece**, from the newest work branch: `native/<piece id>`. Merge the work branch into yours before
+   you hand it over, and run the tests again then.
+3. **Stay in your own files.** The shared ones, `loop`, `json.h`, `web`, `crypto.h`, `store.h`, `test/run.sh` and
+   `.github/workflows/tdstream.yml`, may be added to, not reshaped: others stand on them.
+4. **Don't change the JavaScript.** It still runs the app, and it's what the C++ is held against. If it has a bug, write it
+   under *Found on the way* and do as it does.
+5. **C++17, no new libraries** without asking; only tdfast and tdstream are Rust. Code taken from others has to be MIT or
+   BSD, with its notice in a `THIRD_PARTY.md` beside it.
+6. **Every pull of the network, a file or another program is checked** for length and kind before it's used.
+
+## What "done" means
+
+- The C++ and today's JavaScript get the same input, scripted and random, and what they say, save and send is the same.
+  `native/engine/test/link.js` is the pattern: `guest.js` and `guest.cpp` are both sides behind the same words.
+- It runs under the address, leak and undefined-behaviour checkers without a word, and builds with `-Wall -Wextra -Werror`.
+- It's in `run.sh` and in CI. A test finishes in about a minute and is never switched off to get green.
+- What it does differently on purpose is listed under *Different on purpose*.
+
+## Done
+
+| Piece | Now in | Was | Test |
+|---|---|---|---|
+| Loop, JSON, settings files, crypto | `native/engine/{loop,json,store,crypto}` | Node, `store.js` | `test/json.js` |
+| HTTPS and WebSockets | `native/engine/web` | `ws`, `https` | `test/server.js` |
+| Pairing, the host's side | `native/engine/pairing` | `hostpair.js`, `pairfail.js`, `reclaim.js` | `test/pairing.js` |
+| Sessions, the host's side | `native/engine/server` | `server.js` (one device) | `test/server.js`, with `link.js` of 5 old releases |
+| Quiet links | `native/engine/quiet` | `shared/quiet.js` | in the two around it |
+| Sessions, the guest's side | `native/engine/link`, `routes.h`, `bleinput.h` | `link.js`, `mesh/link.js` (Linux, Windows), `pairlimit.js`, `tailnet.js`, `bleinput.js` | `test/link.js` |
+| tdRTC: WebRTC of our own | `native/tdrtc` | Chromium's | `test/run.sh`: bad lines, and a real Chromium |
+| TdStream: the protocol | `native/tdstream` (Rust) | new | `cargo test`, `tests/real.sh` |
+| The window on Linux | `native/shell` | Electron | `test/run.sh` |
+
+**Written, not joined to the app:** capture, encoding, decoding and viewing in `native/screen/{mac,linux,windows}`. Not tried on
+real NVIDIA, AMD or Intel encoders, nor on Wayland.
+
+None of this runs in the app people have: the engine there is still JavaScript in Electron.
+
+## Open pieces
+
+*Needs* is what has to be finished first. Those with a dash can start now, side by side.
+
+### Connections
+
+| Id | Piece | Today's code | Needs | Taken by |
+|---|---|---|---|---|
+| `discovery` | Finding computers nearby: beacons, probes, invites | `{linux,windows,mac}/discovery.js`, `shared/ifaces.js`, `ports.js` | – | `claude/upbeat-lamport-o5iih8` |
+| `mesh-links` | Multi-device: one link for each host, who dials whom | `*/mesh/links.js`, `mesh/server.js`, `mesh/hostpair.js`, `mesh/session.js` | – | `claude/upbeat-lamport-o5iih8` |
+| `mac-link` | The Mac's own server, pairing and link | `mac/{server,pairing,link}.js`, `mac/mesh/link.js` | – | |
+| `sockets-win` | Loop and web on Windows: `WSAPoll`, Winsock | – | – | |
+| `identity` | Making and keeping the certificate, on each system | `*/identity.js` | – | |
+| `files-https` | Files over HTTPS on the session's port | `shared/fastfile.js` | – | |
+| `oneport` | Everything through one port: the relay, and tdRTC's TURN client | `shared/{oneport,turn}.js` | – | |
+| `pairsync` | Paired devices kept the same everywhere | `*/pairsync.js`, `shared/pairsync-mesh.js` | `mesh-links` | |
+| `ble-linux` | Sessions through Bluetooth: BlueZ over D-Bus | `shared/blepipe.js`, `linux/` helper | – | |
+| `ble-win` | The same on Windows (WinRT) | `shared/blepipe.js`, `windows/` helper | `sockets-win` | |
+| `ble-mac` | The same on the Mac (CoreBluetooth) | `shared/blepipe.js`, `mac/` helper | – | |
+| `netlink` | Wi-Fi made for a session on Bluetooth | `shared/netlink.js`, `linux/wifi.js` | – | |
+
+### Screens and sound
+
+| Id | Piece | Today's code | Needs | Taken by |
+|---|---|---|---|---|
+| `share-one` | One screen shared start to finish in native, on Linux: capture → TdStream → viewer | `linux/{screen,pcscreen,sender}.js` | – | |
+| `share-rtc` | The same through tdRTC, for older versions, phones and browsers | the same | `share-one` | |
+| `share-pick` | Choosing TdStream or WebRTC, and falling back by itself | new | `share-rtc` | |
+| `sound` | Sound both ways with Opus, in time with the picture | `*/sound.js`, `shared/sound-mesh.js` | – | |
+| `speed` | Measured against others at the same settings: TdStream has to be the fastest. **Not shown yet** | – | `share-one` | |
+
+### Input and clipboard
+
+| Id | Piece | Today's code | Needs | Taken by |
+|---|---|---|---|---|
+| `kvm` | Mouse and keyboard crossing between computers | `*/kvm.js`, `*/mesh/kvm.js`, `shared/layout*.js` | – | |
+| `inputlane` | The fast lane for them (tdfast is there already) | `shared/inputlane.js` | – | |
+| `clipboard` | Text, pictures and files | `*/clip.js`, `*/mesh/clip.js`, `shared/clipimage.js` | – | |
+
+### Windows of the app
+
+| Id | Piece | Today's code | Needs | Taken by |
+|---|---|---|---|---|
+| `shell-mac` | The window and tray on the Mac: WKWebView | `native/shell/linux` is the pattern | – | |
+| `shell-win` | The same on Windows: WebView2 | the same | – | |
+| `swap` | The engine is the main program; the window starts when opened and ends when closed | `docs/native-shell.md` | most of the above | |
+
+### Later
+
+Files and folders · phones (mirroring, AirPlay, notifications, calls) · settings, updates, languages · Node deleted · the native
+plugin API · window open under 100 MB, download about 15 MB · packages, on Linux beside the Electron one until it's as good.
+
+These get their own rows when the ones they stand on are done. Phones, input and hardware encoding need a real device before
+they count as done; so does the Mac, whose CI machine has no Bluetooth, trackpad or second monitor.
+
+## How to test
+
+    native/engine/test/run.sh [seed]     the engine; a seed repeats the random parts
+    native/tdrtc/test/run.sh             tdRTC; ELECTRON=<path to electron> for the one with Chromium
+    native/shell/test/run.sh             the window on Linux; ASAN=1 with the checkers
+    cargo test --release --manifest-path native/tdstream/Cargo.toml
+
+`native/engine/test/run.sh` gets `ws` from npm the first time (`WS_MODULE=<folder>` to use one that's there). It needs the
+release tags for the old clients: `git fetch --tags`.
+
+## Different on purpose
+
+- Messages before pairing or hello may be 256 KB at most, not 16 MB.
+- A route has to be a real IPv4 address (`127.0.0.300` was taken before).
+- A name cut at its limit isn't cut through the middle of an emoji.
+
+## Not moved yet inside finished pieces
+
+- `link`: a host typed by name, not by number, isn't looked up yet. The input lane's part of hello and welcome comes with `inputlane`.
+- `server`: files on its port (`files-https`), the relay (`oneport`), several devices at once (`mesh-links`).
+
+## Found on the way
+
+*(Bugs in today's code seen while moving it. Nothing yet.)*

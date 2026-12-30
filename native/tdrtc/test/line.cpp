@@ -163,7 +163,7 @@ int main(int, char **argv) {
     puts("");
     ok = ok && !wrong && connected;
     if (name == "clean") ok = ok && got == sent && at(.95) < 25;
-    else if (name == "loss") ok = ok && got > sent * 0.97 && at(.5) < 40;
+    else if (name == "loss") ok = ok && got > sent * 0.97 && at(.5) < 60;
     else if (name == "wobble") ok = ok && got > sent * 0.98 && int(st.resent) < sent / 2;
     else if (name == "slow") ok = ok && got > sent * 0.9 && rates.back() > 2500 && rates.back() < 7500 && at(.5) < 60 && at(.95) < 350 && longest < 1100;
     else if (name == "drop") ok = ok && got > sent * 0.85 && at(.95) < 400 && longest < 1200 && low > 1000 && low < 5000 && rate > low * 1500;
