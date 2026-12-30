@@ -35,6 +35,7 @@ Work branch: `native`. 3.6 is closed: nothing here goes to `main` or into a rele
 | Pairing, the host's side | `native/engine/pairing` | `hostpair.js`, `pairfail.js`, `reclaim.js` | `test/pairing.js` |
 | Sessions, the host's side | `native/engine/server` | `server.js` (one device) | `test/server.js`, with `link.js` of 5 old releases |
 | Quiet links | `native/engine/quiet` | `shared/quiet.js` | in the two around it |
+| Finding devices | `native/engine/discovery` | `{linux,windows}/discovery.js`, `shared/{ifaces,ports}.js` | `test/discovery.js` |
 | Sessions, the guest's side | `native/engine/link`, `routes.h`, `bleinput.h` | `link.js`, `mesh/link.js` (Linux, Windows), `pairlimit.js`, `tailnet.js`, `bleinput.js` | `test/link.js` |
 | tdRTC: WebRTC of our own | `native/tdrtc` | Chromium's | `test/run.sh`: bad lines, and a real Chromium |
 | TdStream: the protocol | `native/tdstream` (Rust) | new | `cargo test`, `tests/real.sh` |
@@ -53,9 +54,8 @@ None of this runs in the app people have: the engine there is still JavaScript i
 
 | Id | Piece | Today's code | Needs | Taken by |
 |---|---|---|---|---|
-| `discovery` | Finding computers nearby: beacons, probes, invites | `{linux,windows,mac}/discovery.js`, `shared/ifaces.js`, `ports.js` | – | `native` |
 | `mesh-links` | Multi-device: one link for each host, who dials whom | `*/mesh/links.js`, `mesh/server.js`, `mesh/hostpair.js`, `mesh/session.js` | – | `native` |
-| `mac-link` | The Mac's own server, pairing and link | `mac/{server,pairing,link}.js`, `mac/mesh/link.js` | – | |
+| `mac-link` | The Mac's own server, pairing, link and discovery | `mac/{server,pairing,link,discovery}.js`, `mac/mesh/link.js` | – | |
 | `sockets-win` | Loop and web on Windows: `WSAPoll`, Winsock | – | – | |
 | `identity` | Making and keeping the certificate, on each system | `*/identity.js` | – | |
 | `files-https` | Files over HTTPS on the session's port | `shared/fastfile.js` | – | |
@@ -114,6 +114,8 @@ release tags for the old clients: `git fetch --tags`.
 
 - Messages before pairing or hello may be 256 KB at most, not 16 MB.
 - A route has to be a real IPv4 address (`127.0.0.300` was taken before).
+- 1,000 devices found at most: a flood of made-up ones ends there.
+- The list of devices is sorted by a small table of ours (Latin letters with their accents, signs, digits), not by ICU.
 - A name cut at its limit isn't cut through the middle of an emoji.
 
 ## Not moved yet inside finished pieces
@@ -123,4 +125,5 @@ release tags for the old clients: `git fetch --tags`.
 
 ## Found on the way
 
-*(Bugs in today's code seen while moving it. Nothing yet.)*
+- `discovery.js`: a phone whose beacon has no name gets none, and with a second device in the list sorting throws
+  (`undefined.localeCompare`). The C++ one gives it an empty name.

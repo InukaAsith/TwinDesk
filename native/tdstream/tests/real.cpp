@@ -54,6 +54,7 @@ int main() {
   std::vector<uint8_t> frame(1 << 20);
   uint32_t made = 0, left = 0, sounds = 0, clicks = 0;
   auto at = Clock::now();
+  double stood = 0; // the longest this program was held up: a shared machine does that, and the viewer skips ahead then
   for (uint32_t i = 1; i <= 480; i++) {
     size_t n; uint32_t refs;
     if (tds_next(a, &n, &refs)) {
@@ -67,6 +68,7 @@ int main() {
     tds_state(b, (uint8_t *)&i, 4);
     if (i % 12 == 0) { uint32_t t = us(); clicks += tds_message(b, (uint8_t *)&t, 4); }
     std::this_thread::sleep_until(at += std::chrono::microseconds(8333));
+    stood = std::max(stood, std::chrono::duration<double, std::milli>(Clock::now() - at).count());
   }
   std::this_thread::sleep_for(std::chrono::milliseconds(200));
   auto st = tds_get_stats(a);
@@ -74,5 +76,7 @@ int main() {
   printf("frames %zu of %u (%u left out), ms: half %.2f, 99%% %.2f, worst %.2f\nclicks %zu of %u, ms: half %.2f, 99%% %.2f\nsound %u of %u, pointer at %u, wrong %u\n%.1f Mb/s, round trip %.2f ms, lost %.3f%%\n",
     viewer.frames.size(), made, left, part(viewer.frames, .5), part(viewer.frames, .99), part(viewer.frames, 1), sharer.clicks.size(), clicks,
     part(sharer.clicks, .5), part(sharer.clicks, .99), viewer.sounds, sounds, sharer.state, viewer.bad + sharer.bad, st.rate / 1e6, st.rtt_ms, st.loss * 100);
-  return !(viewer.frames.size() == made && made > 360 && /* a busy computer leaves some out, and loses none */ sharer.clicks.size() == clicks && viewer.sounds == sounds && sharer.state == 480 && !viewer.bad && !sharer.bad);
+  printf("stood still %.1f ms at most\n", stood);
+  const bool ok = viewer.frames.size() == made && made > 360 && /* a busy computer leaves some out, and loses none */ sharer.clicks.size() == clicks && viewer.sounds == sounds && sharer.state == 480 && !viewer.bad && !sharer.bad;
+  return ok ? 0 : stood > 15 ? 3 : 1;
 }
