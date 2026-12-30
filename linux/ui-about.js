@@ -29,11 +29,22 @@ UI.tab({
       });
       return card;
     };
-    const nameEl = el('div', { class: 'about-name', text: 'TwinDesk', attrs: { 'data-literal': '' } });
+    const nameText = el('span', { text: 'TwinDesk' });
+    const nameEl = el('div', { class: 'about-name', attrs: { 'data-literal': '' } }, [nameText]);
+    const badgesEl = el('div', { class: 'about-badges' });
+    const ds = document.body && document.body.dataset;
+    const qs = (s) => (typeof document !== 'undefined' && document.querySelector ? document.querySelector(s) : null);
+    if ((ds && ds.mesh === '1') || qs('.app-name .mesh-pill')) {
+      badgesEl.append(el('span', { class: 'mesh-pill', text: 'MESH', attrs: { title: I18n.t('Multi-device is on: Mesh mode') } }));
+    }
+    if ((ds && ds.pro === '1') || qs('.app-name .pro-pill')) {
+      badgesEl.append(el('span', { class: 'pro-pill', text: 'PRO', attrs: { title: I18n.t('TwinDesk Professional (free): Login & UAC, Phone unlock and mesh managers') } }));
+    }
     const verEl = el('div', { class: 'about-ver', attrs: { 'data-literal': '' } });
     const hero = el('div', { class: 'card about-hero keep-on' }, [
       el('div', { class: 'about-icon', attrs: { role: 'img', 'aria-label': I18n.t('TwinDesk icon') } }),
       nameEl,
+      badgesEl,
       verEl,
       el('div', { class: 'about-tag', text: I18n.t('All your computers and phones as one desk') }),
       el('div', { class: 'about-tag', text: I18n.t('by inukaasith') }),
@@ -84,7 +95,7 @@ UI.tab({
     return (s) => {
       if (editions) editions.render(s);
       const a = s.about || { app: {}, pc: {} };
-      nameEl.textContent = a.app.name || 'TwinDesk';
+      nameText.textContent = a.app.name || 'TwinDesk';
       verEl.textContent = I18n.t('Version {version}', { version: a.app.version || s.version || '' });
       thanksRow.setHint(a.app.thanks || '');
       thanksRow.hidden = !a.app.thanks;
