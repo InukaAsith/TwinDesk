@@ -378,11 +378,46 @@ static void abs_to(double x, double y) {
   lastY = y;
 }
 
+// `moveTo` puts the pointer where a viewer points (the phone's screen view, also as a touchpad, or a
+// window of this screen on another computer). Its positions stop at the picture's edge, so a finger
+// that goes on pushing there sends the same edge position again and again, and the push was lost
+// (#988). A moveTo that stays on the desktop's outer edge, with little movement along it, is taken as
+// a push against that edge: EDGE_NUDGE px less what it moved along the edge, so a slide along the
+// edge doesn't push. About eight of them in a row reach GNOME's 100 px.
+#define EDGE_NUDGE 12
+
+static void edge_push_at(int ox, int oy, int nx, int ny) {
+  static const int sides[] = { SIDE_LEFT, SIDE_RIGHT, SIDE_TOP, SIDE_BOTTOM };
+  int rx = 0, ry = 0;
+  for (int i = 0; i < 4; i++) {
+    int s = sides[i];
+    if (!screens_on_outer_edge(nx, ny, s) || !screens_on_outer_edge(ox, oy, s)) continue;
+    int vertical = s == SIDE_LEFT || s == SIDE_RIGHT;
+    int along = abs(vertical ? ny - oy : nx - ox);
+    int n = EDGE_NUDGE - along;
+    if (n <= 0) continue;
+    if (vertical) rx = s == SIDE_LEFT ? -n : n;
+    else ry = s == SIDE_TOP ? -n : n;
+  }
+  if ((!rx && !ry) || urel < 0) return;
+  if (rx) uemit(urel, EV_REL, REL_X, rx);
+  if (ry) uemit(urel, EV_REL, REL_Y, ry);
+  usyn(urel);
+}
+
 void wl_move_to(int x, int y) {
   int cx, cy;
   screens_clamp(x, y, (int)px, (int)py, &cx, &cy);
   px = cx; py = cy;
   abs_to(px, py);
+}
+
+// The `moveTo` command (a viewer pointing): as wl_move_to, with the push at the edge. Placing the
+// pointer for a crossing, a pen or a finger stays wl_move_to.
+void wl_point_to(int x, int y) {
+  int ox = (int)px, oy = (int)py;
+  wl_move_to(x, y);
+  edge_push_at(ox, oy, (int)px, (int)py);
 }
 
 static void feed_return(double dx, double dy);
