@@ -33,8 +33,16 @@ body {
 button, input, select { font: inherit; color: inherit; }
 
 /* ---------- sidebar ---------- */
-#sidebar { width: 220px; flex: none; padding: 16px 10px 12px; overflow-y: auto; border-right: 1px solid var(--line); }
-.identity { display: flex; align-items: center; gap: 14px; padding: 6px 8px 20px 4px; }
+#sidebar { width: 220px; flex: none; padding: 16px 10px 0; overflow: hidden; display: flex; flex-direction: column; height: 100%; min-height: 0; border-right: 1px solid var(--line); }
+/* The header stays put; the device tiles and the sections below it are ONE scroll area (flex: 1 with
+   min-height: 0 so it can shrink below its content; no ancestor clips it: #sidebar itself does not scroll).
+   The scroll area reaches the sidebar's edges (negative margin) so its thin scrollbar sits at the edge. */
+#side-scroll {
+  flex: 1 1 0; min-height: 0; margin: 0 -10px; padding: 0 10px 12px; overflow-x: hidden; overflow-y: auto;
+  overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: transparent transparent;
+}
+#side-scroll:hover { scrollbar-color: var(--idle) transparent; }
+.identity { flex: none; display: flex; align-items: center; gap: 14px; padding: 6px 8px 12px 4px; }
 .app-mark { /* the TwinDesk icon (shared/icon/mark.png) */
   width: 60px; height: 60px; flex: none;
   /* the whole icon, rendered from the 1024 px master at the exact size for each display scale */
@@ -50,9 +58,8 @@ button, input, select { font: inherit; color: inherit; }
 .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--idle); flex: none; }
 .dot.good { background: var(--good); } .dot.warn { background: var(--warn); } .dot.bad { background: var(--bad); }
 
-#phones { display: flex; flex-direction: column; gap: 6px; margin: -8px 0 12px; }
+#phones { display: flex; flex-direction: column; gap: 6px; margin: 0 0 12px; }
 #phones:empty { display: none; }
-#focus-slot { margin-top: -8px; } /* the away device, where the tile is (shared/ui-focus.js) */
 .phone-tile {
   display: flex; align-items: center; gap: 10px; width: 100%; padding: 6px 8px; border: 0; border-radius: 9px;
   background: var(--nav-hover); text-align: left; cursor: default; outline: none;
