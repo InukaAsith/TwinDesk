@@ -28,7 +28,8 @@ fn a_start_over_is_heard() {
     for ms in [0.0, 10.0, 14.0] {
         for seed in 1..=4 {
             let (net, fps, max) = sim::slow_card(ms);
-            let r = sim::run(&net, Config { fps, start: 8e6, min: 5e5, max }, 20.0, seed);
+            let r = sim::run_as(&net, Config { fps, start: 8e6, min: 5e5, max }, 20.0, seed, true);
+            println!("as it was {ms} ms {seed}: {:?}", sim::run(&net, Config { fps, start: 8e6, min: 5e5, max }, 20.0, seed));
             println!("{ms} ms {seed}: {r:?}");
             // 13 times its decoder can't go on, and now and then a loss: it was up to 98 of them and 538 ms.
             assert!(r.restarts <= 22 && r.keys <= 22 && r.gap < 150.0 && r.fps > 55.0, "{ms} ms: {r:?}");

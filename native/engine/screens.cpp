@@ -144,7 +144,7 @@ int Screens::start(const PcScreen::Start &o) {
     [this, s, alive = alive_] { // it ended by itself: the capture broke
       loop_.post([this, s, alive] { if (*alive) ended(s, live_ ? "ended" : "failed", "Capturing: it stopped"); });
     });
-  Json m{{"op", "share"}, {"key", key}, {"width", o.width}, {"height", o.height}, {"fps", o.fps}, {"mbps", o.mbps}, {"h265", true},
+  Json m{{"op", "share"}, {"key", key}, {"width", o.width}, {"height", o.height}, {"fps", o.fps}, {"mbps", o.mbps}, {"h265", true}, {"strict", true},
     {"x", o.rect.x}, {"y", o.rect.y}, {"w", o.rect.w}, {"h", o.rect.h}};
 #ifdef __APPLE__
   m.set("display", strtod(o.sourceId.c_str(), nullptr));

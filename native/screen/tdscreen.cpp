@@ -2,7 +2,7 @@
 // The program the engine starts for a screen (engine/screens.cpp), so that capture, codecs and the window are only in
 // memory while they're used. It says and is told one JSON object a line; it ends when its stdin does.
 //   tdscreen monitors   {"monitors":[…]} and ends
-//   tdscreen share      told {op:'share', session, key, display|x,y,w,h, width, height, fps, mbps, h265} and {op:'peer', ip, port};
+//   tdscreen share      told {op:'share', session, key, display|x,y,w,h, width, height, fps, mbps, h265, strict} and {op:'peer', ip, port};
 //                       says ready (its port), live, stats, and failed {why: 'capture'|'line'}
 //   tdscreen view       a window; told {op:'join', session, key, ip, port}, leave, title, front; says ready, showing,
 //                       stats, window, and failed
@@ -80,8 +80,10 @@ private:
     o.width = m["width"].i(), o.height = m["height"].i(), o.fps = std::clamp(m["fps"].i(60), 1, 240), o.h265 = m["h265"].yes();
     const double most = std::clamp(m["mbps"].num(20), 1.0, 500.0) * 1e6;
     if (!keyOf(m, key) || !(tds_ = tds_open(1, key, 0, o.fps, most, 1e6, most, tds_callbacks{}))) return fail("line", "no socket");
+    To to(tds_);
+    if (m["strict"].yes()) to.strict = true, tds_strict(tds_); // TwinDesk without Node.js
     line_ = {};
-    share_ = Share::start(tds_, o);
+    share_ = Share::start(to, o);
     say({{"say", "ready"}, {"port", int(tds_port(tds_))}});
   }
   void fail(const char *why, const std::string &error) {

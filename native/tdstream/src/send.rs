@@ -66,6 +66,9 @@ pub struct Sender {
     frame: u32,
     base_ref: u32,   // the frame the next one is drawn on
     refreshed: Option<(u32, u64)>, // what the viewer had when it asked to start over, and when that was last answered
+    /// Each wish to start over is answered, by a key frame. Off, one that comes while the encoder is busy is mostly lost:
+    /// the viewer often mends itself meanwhile, but one whose decoder needs a key frame stands still for longer.
+    pub strict: bool,
     unanswered: bool, // … not answered yet
     answer: u32, // the frame that does
     next_at: u64,
@@ -110,6 +113,7 @@ impl Sender {
             frame: 0,
             base_ref: 0,
             refreshed: None,
+            strict: false,
             unanswered: false,
             answer: 0,
             next_at: 0,
@@ -178,7 +182,7 @@ impl Sender {
     pub fn push(&mut self, now: u64, capture: u64, refs: u32, data: &[u8]) -> u32 {
         self.frame += 1;
         let id = self.frame;
-        if refs != 0 && refs != self.base_ref {
+        if self.strict && refs != 0 && refs != self.base_ref {
             // The viewer asked to start over while the encoder had this one in hand: it can't draw it, and the
             // wish still stands.
             return id;
@@ -261,7 +265,7 @@ impl Sender {
             };
             let (pkt, seq) = self.seal.seal(VIDEO, &[&v.write(now as u32), &k.data[i]]);
             self.flying += size;
-            if let Some(r) = self.refreshed.as_mut().filter(|_| f == self.answer) {
+            if let Some(r) = self.refreshed.as_mut().filter(|_| self.strict && f == self.answer) {
                 r.1 = now;
             }
             self.unheard.get_or_insert(now);
@@ -289,7 +293,7 @@ impl Sender {
             // The viewer gave up on a frame: go on from the last one it has, now. Asked again within a round
             // trip is the same wish.
             // The answer, a large frame, may still be in the encoder or on its way out: then it's the same wish too.
-            let same = self.refreshed.is_some_and(|(s, at)| s == f.shown && (self.unanswered || now < at + self.rtt + self.rtt / 2 + 15_000));
+            let same = self.refreshed.is_some_and(|(s, at)| s == f.shown && ((self.strict && self.unanswered) || now < at + self.rtt + self.rtt / 2 + 15_000));
             if !same && f.shown <= self.frame {
                 self.refreshed = Some((f.shown, now));
                 self.restarts += 1;
