@@ -36,6 +36,7 @@ Work branch: `native`. 3.6 is closed: nothing here goes to `main` or into a rele
 | Sessions, the host's side | `native/engine/server` | `server.js` (one device) | `test/server.js`, with `link.js` of 5 old releases |
 | Quiet links | `native/engine/quiet` | `shared/quiet.js` | in the two around it |
 | Finding devices | `native/engine/discovery` | `{linux,windows}/discovery.js`, `shared/{ifaces,ports}.js` | `test/discovery.js` |
+| Multi-device: a link for each computer, who dials whom, its files | `native/engine/links` | `{linux,windows}/mesh/{links,store}.js` | `test/links.js` |
 | Sessions, the guest's side | `native/engine/link`, `routes.h`, `bleinput.h` | `link.js`, `mesh/link.js` (Linux, Windows), `pairlimit.js`, `tailnet.js`, `bleinput.js` | `test/link.js` |
 | tdRTC: WebRTC of our own | `native/tdrtc` | Chromium's | `test/run.sh`: bad lines, and a real Chromium |
 | TdStream: the protocol | `native/tdstream` (Rust) | new | `cargo test`, `tests/real.sh` |
@@ -54,13 +55,13 @@ None of this runs in the app people have: the engine there is still JavaScript i
 
 | Id | Piece | Today's code | Needs | Taken by |
 |---|---|---|---|---|
-| `mesh-links` | Multi-device: one link for each host, who dials whom | `*/mesh/links.js`, `mesh/server.js`, `mesh/hostpair.js`, `mesh/session.js` | – | `native` |
+| `mesh-server` | Multi-device, the host's side: many devices at once, and one session for each | `*/mesh/{server,hostpair,session}.js` | – | `native` |
 | `mac-link` | The Mac's own server, pairing, link and discovery | `mac/{server,pairing,link,discovery}.js`, `mac/mesh/link.js` | – | |
 | `sockets-win` | Loop and web on Windows: `WSAPoll`, Winsock | – | – | |
 | `identity` | Making and keeping the certificate, on each system | `*/identity.js` | – | |
 | `files-https` | Files over HTTPS on the session's port | `shared/fastfile.js` | – | |
 | `oneport` | Everything through one port: the relay, and tdRTC's TURN client | `shared/{oneport,turn}.js` | – | |
-| `pairsync` | Paired devices kept the same everywhere | `*/pairsync.js`, `shared/pairsync-mesh.js` | `mesh-links` | |
+| `pairsync` | Paired devices kept the same everywhere | `*/pairsync.js`, `shared/pairsync-mesh.js` | `mesh-server` | |
 | `ble-linux` | Sessions through Bluetooth: BlueZ over D-Bus | `shared/blepipe.js`, `linux/` helper | – | |
 | `ble-win` | The same on Windows (WinRT) | `shared/blepipe.js`, `windows/` helper | `sockets-win` | |
 | `ble-mac` | The same on the Mac (CoreBluetooth) | `shared/blepipe.js`, `mac/` helper | – | |
@@ -121,7 +122,7 @@ release tags for the old clients: `git fetch --tags`.
 ## Not moved yet inside finished pieces
 
 - `link`: a host typed by name, not by number, isn't looked up yet. The input lane's part of hello and welcome comes with `inputlane`.
-- `server`: files on its port (`files-https`), the relay (`oneport`), several devices at once (`mesh-links`).
+- `server`: files on its port (`files-https`), the relay (`oneport`), several devices at once (`mesh-server`).
 
 ## Found on the way
 
