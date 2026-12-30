@@ -263,10 +263,9 @@ void FileClip::paste() {
   if (!linked()) return home(Json{{"key", "Not connected"}});
   if (!inc) return home(Json{{"key", "Nothing copied on {name}"}, {"vars", Json{{"name", h_.name()}}}});
   if (sys_ != Mac && (pasting_ || pending_)) return;
-  const auto mine = std::make_shared<Pasting>(Pasting{inc->id, {}});
-  if (sys_ == Linux) pasting_ = mine;
+  if (sys_ == Linux) pasting_ = std::make_shared<Pasting>(Pasting{inc->id, {}});
   if (sys_ == Windows) pending_ = ++pends_;
-  h_.front(safe([this, inc, mine, turn = pending_](const Front &f) {
+  h_.front(safe([this, inc, turn = pending_](const Front &f) {
     if (sys_ == Windows) {
       if (pending_ != turn) return;
       pending_ = 0;
@@ -274,8 +273,8 @@ void FileClip::paste() {
     }
     const bool app = !f.app.empty() && !f.ours;
     // An app in front (not the file manager, the desktop or TwinDesk itself): the files go into it.
-    const auto into = [this, inc, f, mine] {
-      if (sys_ == Linux && pasting_ != mine) return; // gone meanwhile
+    const auto into = [this, inc, f] {
+      if (sys_ == Linux && !pasting_) return; // gone meanwhile
       h_.pasteDir(safe([this, inc, f](const std::string &d) {
         folder(d, [this, inc, f](const std::string &d) {
           if (sys_ != Windows && d.empty()) return pasteNow(inc, "", {});
