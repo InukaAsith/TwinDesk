@@ -93,7 +93,7 @@ class TdSend {
     } else if (typeof m.status === 'string') {
       if (m.status === 'live' && !r.live) r.live = true, console.log(`[tdstream] session ${session}: there, through WebRTC`);
       this.on.state(session, { status: m.status, error: '' });
-    } else if (!m.t) this.on.stats(session, m);
+    } else if (!m.t) this.on.stats(session, { ...m, encoder: 'tdRTC' }); // which one it is, on Share screen
   }
 
   _say(r, m) { r.proc.stdin.write(JSON.stringify(m) + '\n'); }
@@ -109,7 +109,7 @@ class TdSend {
       r.encoded = m.encoded;
       if (!r.told) console.log(`[tdstream] session ${session}: ${m.codec} ${m.hardware ? 'in hardware' : 'in software'}, ${Number(m.encodeMs).toFixed(1)} ms a picture, ${Number(m.rtt).toFixed(1)} ms there and back`);
       r.told = true;
-      this.on.stats(session, { session, codec: m.codec, encoder: 'TdStream' + (m.hardware ? '' : ' (software)'), fps, mbps: Math.round(m.mbps * 10) / 10, rtt: m.rtt, loss: m.loss, width: o.width, height: o.height });
+      this.on.stats(session, { session, codec: m.codec, encoder: 'TdStream', hw: !!m.hardware, fps, mbps: Math.round(m.mbps * 10) / 10, rttMs: Math.round(m.rtt * 10) / 10, loss: m.loss, width: o.width, height: o.height });
     } else if (m.say === 'failed') {
       if (!r.live) this.off = true; // no way for it, or no encoder here: today's way
       this._failed(session, (m.why === 'capture' ? 'Capturing: ' : '') + m.error);
