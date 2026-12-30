@@ -106,5 +106,28 @@ const { ClipQueue, MeshClipQueue, itemsOf } = require('../clipqueue.js');
   check = async () => false;
   await m2._look();
   assert.strictEqual(m2.size, 2, 'the next look queues it');
+  // Leave out these apps: a copy from a left-out program is not queued either.
+  let text3 = 'before';
+  let leftOut = true;
+  const clip3 = {
+    cfg: { enabled: true, send: true, receive: true, maxKB: 256 },
+    bus: { connectedIds: () => ['A'], send: () => true },
+    lastSync: { received: null }, onChange() {},
+    _readText: async () => text3, _remember() {}, clipboard: { writeText() {} },
+  };
+  const m3 = new MeshClipQueue(clip3, {
+    skipped: async () => leftOut,
+    activePair: (id) => pairs.get(id), knownPair: (id, pair) => pairs.get(id) === pair,
+  });
+  m3.destroy();
+  m3.welcome('A'); m3.welcome('B'); // B away
+  await m3._look(); // baseline
+  text3 = 'from a left out app';
+  await m3._look();
+  assert.strictEqual(m3.size, 0, 'a left-out copy is never queued');
+  leftOut = false;
+  text3 = 'from an ordinary app';
+  await m3._look();
+  assert.strictEqual(m3.size, 1, 'an ordinary copy still queues');
   console.log('clipqueue: ok');
 })().catch((e) => { console.error(e); process.exit(1); });
