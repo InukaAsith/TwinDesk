@@ -152,6 +152,7 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
       - run: cargo test --release --manifest-path native/tdfast/Cargo.toml
+      - run: node native/engine/test/ports.js
       - run: |
           o=$(brew --prefix openssl@3)
           CXX="clang++ -I$o/include -L$o/lib -Wno-unused-command-line-argument" native/engine/test/lane.sh
