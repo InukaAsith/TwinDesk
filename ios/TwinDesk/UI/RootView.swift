@@ -217,7 +217,12 @@ struct RootView: View {
                 IntroView { ui.intro = false; if Intro.done(core) { ui.news = true } }
             }
             .sheet(isPresented: $ui.news) { WhatsNewSheet() }
-            .onAppear { if Intro.due(core) { ui.intro = true } }
+            .onAppear {
+                if Intro.due(core) { ui.intro = true }
+                #if targetEnvironment(simulator)
+                if let p = UserDefaults.standard.string(forKey: "td.page").flatMap(Page.init) { ui.open(p) } // simulator.sh's pictures
+                #endif
+            }
             .sheet(isPresented: Binding(get: { ui.history != nil }, set: { if !$0 { ui.history = nil } })) {
                 NavigationStack { HistoryView(what: ui.history ?? "clip") }.environmentObject(core).environmentObject(ui)
             }
