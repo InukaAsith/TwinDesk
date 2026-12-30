@@ -197,7 +197,9 @@ void PairSync::adopt(const Json &vals) {
   for (const auto &[k, v] : vals["values"].map()) {
     const PairValue *d = find(all, k);
     if (!d || (!o_.mac && !d->allows(v)) || same(now["values"][k], v)) continue;
-    now.ref("values").set(k, v);
+    Json next = kEmpty; // in the switches' order, also one that had no value until now
+    for (const auto &x : all) if (const Json &t = x.name == k ? v : now["values"][x.name]; t.kind() != Json::Null) next.set(x.name, t);
+    now.set("values", next);
     if (o_.mac) {
       Json *to = &o_.settings();
       for (const auto &p : d->path) to = &to->ref(p);
