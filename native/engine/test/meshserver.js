@@ -132,7 +132,8 @@ function rng(seed) { let a = seed >>> 0; return () => { a = (a + 0x6d2b79f5) | 0
 for (let k = 0; k < 6; k++) TESTS[`random ${seed0 + k}`] = async (host, say, sys) => {
   const r = rng(seed0 + k), one = (l) => l[Math.floor(r() * l.length)], who = [A, B, P, I], tokens = {}, now = {}, resume = {}, every = [];
   for (const w of who) { host.op('grant', { who: w }); tokens[w.id] = (await host.on('grant'))[1].token; }
-  const settle = async () => { for (let was = '', same = 0; same < 3;) { await sleep(25); const is = [host.log.length, ...every.map((c) => c.log.length)].join(); same = is === was ? same + 1 : 0; was = is; } };
+  // Still for a while, and the host has answered since: a slow computer only takes longer.
+  const settle = async () => { for (let was = '', same = 0; same < 3;) { await sleep(25); await status(host); const is = [host.log.filter((y) => y[0] !== 'status').length, ...every.map((c) => c.log.length)].join(); same = is === was ? same + 1 : 0; was = is; } };
   // What was heard in a step, here and there. What several do at once comes in any order.
   const at = new Map(), more = (k, l) => { const n = at.get(k) || 0; at.set(k, l.length); return l.slice(n); };
   const news = () => [more(host, host.log).filter((y) => y[0] !== 'status' && y[0] !== 'listening').map((y) => JSON.stringify(plain(y))).sort(), ...every.map((c, k) => [k, more(c, c.log)]).filter((y) => y[1].length)];
