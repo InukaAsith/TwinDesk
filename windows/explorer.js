@@ -48,6 +48,7 @@ class Explorer {
   // The menu in the registry (again at every start: the app may have moved), or taken out of it
   // (on false: Windows 11's first-level menu has it).
   install(on = true) {
+    if (process.env.TWINDESK_PREVIEW) return; // beside an installed TwinDesk, whose entries these are (native/shell/node/start.js)
     this.classic = on;
     const has = on ? MenuItems.names(this.items ? this.items() : MenuItems.clean()) : [];
     const exe = launcher(); // the Store's MSIX: its alias (storepkg.js); the icon is this exe's

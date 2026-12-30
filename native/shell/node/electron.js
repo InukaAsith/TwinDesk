@@ -436,7 +436,7 @@ Object.assign(app, {
   hide() { wire.send('app.hide', {}); }, show() { wire.send('app.show', {}); },
   getAppMetrics: () => metrics(),
   getGPUFeatureStatus: () => ({}), getGPUInfo: async () => ({}), disableHardwareAcceleration() {}, disableDomainBlockingFor3DAPIs() {},
-  setAppUserModelId: (id) => wire.send('app.id', { id }), setBadgeCount: (n) => { wire.send('app.badge', { n }); return true; }, getBadgeCount: () => 0,
+  setAppUserModelId: (id) => wire.send('app.id', { id: process.env.TWINDESK_PREVIEW ? id + '.preview' : id }), setBadgeCount: (n) => { wire.send('app.badge', { n }); return true; }, getBadgeCount: () => 0,
   setAsDefaultProtocolClient: () => false, isDefaultProtocolClient: () => false, removeAsDefaultProtocolClient: () => false,
   setLoginItemSettings: (o) => wire.send('app.login', { on: !!o.openAtLogin, ...login(o) }), getLoginItemSettings: (o) => ({ openAtLogin: false, ...(LINUX ? null : wire.ask('app.logins', login(o))) }),
   setActivationPolicy: (p) => wire.send('app.policy', { p }), setAccessibilitySupportEnabled() {}, setJumpList() {}, setUserTasks() {}, setAboutPanelOptions() {},
@@ -663,7 +663,11 @@ const globalShortcut = {
   registerAll: (l, fn) => l.forEach((a) => globalShortcut.register(a, fn)), isRegistered: (a) => hot.has(a),
   unregister: (a) => { if (hot.delete(a)) wire.send('key.off', { a }); }, unregisterAll: () => { for (const a of [...hot.keys()]) globalShortcut.unregister(a); },
 };
-const desktopCapturer = { getSources: async () => { notYet('desktopCapturer.getSources'); return []; } };
+// Windows: the monitors by name, for page/bridge.js's capture; no pictures of them, no windows.
+const desktopCapturer = { getSources: async ({ types = [] } = {}) => {
+  if (!WIN || types.includes('window')) notYet('desktopCapturer.getSources');
+  return WIN && types.includes('screen') ? sys.displays.map((d, i) => ({ id: `screen:${i}:0`, name: `Screen ${i + 1}`, display_id: String(d.id), thumbnail: nativeImage.createEmpty(), appIcon: null })) : [];
+} };
 const net = { fetch: (...a) => fetch(...a), isOnline: () => Object.values(os.networkInterfaces()).flat().some((i) => i && !i.internal), get online() { return net.isOnline(); } };
 
 const sessions = new Map();

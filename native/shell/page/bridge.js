@@ -160,6 +160,18 @@
     e.stopImmediatePropagation();
   }, true);
 
+  // Electron's way to capture a monitor, on Windows: the browser's own, which the shell lets start by itself (window.cpp).
+  const media = navigator.mediaDevices;
+  if (ENV.platform === 'win32' && media && media.getDisplayMedia) {
+    const own = media.getUserMedia.bind(media), display = media.getDisplayMedia.bind(media);
+    media.getUserMedia = (c) => {
+      const v = c && c.video && c.video.mandatory;
+      if (!v || v.chromeMediaSource !== 'desktop') return own(c);
+      const most = (n) => (n ? { max: n } : undefined);
+      return display({ video: { width: most(v.maxWidth), height: most(v.maxHeight), frameRate: most(v.maxFrameRate), displaySurface: 'monitor' }, audio: c.audio ? { echoCancellation: false, noiseSuppression: false, autoGainControl: false, channelCount: 2 } : false, systemAudio: c.audio ? 'include' : 'exclude' });
+    };
+  }
+
   // ---- what goes wrong in the page ----
   const line = (a) => { let s = ''; for (const x of a) { try { s += (s ? ' ' : '') + (typeof x === 'string' ? x : x instanceof Error ? x.stack && x.stack.includes(x.message) ? x.stack : `${x.name}: ${x.message}\n${x.stack || ''}` : stringify(x)); } catch { s += ' [object]'; } } return s.slice(0, 4000); };
   const LEVELS = { debug: 0, log: 1, info: 1, warn: 2, error: 3 };
@@ -174,7 +186,7 @@
   addEventListener('unhandledrejection', (e) => post('log', 3, 'Uncaught (in promise) ' + line([e.reason])));
 
   for (const preload of preloads) {
-    const need = (m) => { if (m === 'electron') return { contextBridge, ipcRenderer, webUtils, webFrame: {} }; throw new Error(`module not found: ${m}`); };
+    const need = (m) => { if (m === 'electron') return { contextBridge, ipcRenderer, webUtils, webFrame: {}, sharedTexture: { setSharedTextureReceiver() {} } }; throw new Error(`module not found: ${m}`); };
     try { preload(need, { platform: ENV.platform, arch: ENV.arch, versions: {}, env: {}, argv: [], type: 'renderer' }, {}, { exports: {} }); } catch (e) { post('log', 3, 'preload: ' + line([e])); }
   }
 })
