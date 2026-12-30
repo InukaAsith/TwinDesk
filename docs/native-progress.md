@@ -64,6 +64,8 @@ Nothing may hold up the pointer, clicks or keys: not files, the clipboard, a sha
 | Everything through one port, on the host's side, and the relay (TURN) it, a cable and Tailscale use, on a thread of its own | `native/engine/{turn,oneport.h}` | `shared/{turn,oneport}.js` | `test/{turn,oneport}.js` |
 | Sessions through Bluetooth: the pipes, who's near, when it runs, and the helper programs (the radio stays in them, they're native) | `native/engine/{ble,helper}` | `shared/{blepipe,blepolicy}.js`, `{linux,windows}/helper.js` | `test/ble.js` |
 | Wi-Fi made for a session on Bluetooth: who hosts, swapping, files that wait, Network fallback | `native/engine/netlink` | `shared/netlink.js` | `test/netlink.js` |
+| … its Linux radio, through NetworkManager. The Windows one (`windows/wifi.js`) and the Mac's joining go with their systems | `native/engine/wifi` | `linux/wifi.js` | `test/wifi.js` |
+| The computer's certificate on all three systems, and what the system seals (passwords, tokens), as Electron wrote it | `native/engine/{identity,safe}` | `*/identity.js`, Electron's `safeStorage`, `shared/seal.js` | `test/safe.js`, `test/safe-real.js` on GitHub's Mac and Windows |
 | Sessions, the guest's side | `native/engine/link`, `routes.h`, `bleinput.h` | `link.js`, `mesh/link.js` (Linux, Windows), `pairlimit.js`, `tailnet.js`, `bleinput.js` | `test/link.js` |
 | The clipboard with several devices: text and pictures, what's queued, its history | `native/engine/{clip,cliprules}`, without the systems' own clipboards | `{linux,windows}/mesh/clip.js`, `mac/mesh/clipboard.js`, `shared/clip{image,queue,put,recent,sync}.js` | `test/clip.js` |
 | The input lane: offered in hello and welcome, driving, driven, a lane for each device | `native/engine/lane`, over `native/tdfast` | `shared/inputlane.js` | `test/lane.js` (`test/lane.sh` runs it alone) |
@@ -92,11 +94,10 @@ None of this runs in the app people have: the engine there is still JavaScript i
 |---|---|---|---|---|
 | `mac-link` | The Mac's own server, pairing, link and discovery | `mac/{server,pairing,link,discovery}.js`, `mac/mesh/link.js` | – | |
 | `sockets-win` | Loop and web on Windows: `WSAPoll`, Winsock | – | – | |
-| `identity` | Making and keeping the certificate, on each system | `*/identity.js` | – | |
 | `files-https` | Files over HTTPS on the session's port | `shared/fastfile.js` | – | |
 | `rtc-turn` | tdRTC through a relay: a TURN client over TCP. A phone on the cable or Tailscale, and everything through one port, have no other way | Chromium's | `share-rtc` | |
 | `ble-real` | Bluetooth between real devices through the C++ engine: a computer and a phone, two computers, on each system. Needs somebody with the devices | – | `swap` | |
-| `wifi-linux` | The Linux radio for Wi-Fi made for a session (NetworkManager). Taken by `native` | `linux/wifi.js` | – | |
+| `keyring` | The Linux keyring for `Safe::System::passwords` without the window (the lookup is in `native/shell/linux/system.cpp`, `secrets`). On the Mac the Keychain may ask once, as the program isn't the one that saved it | – | – | |
 
 ### Screens and sound
 
@@ -205,6 +206,7 @@ release tags for the old clients: `git fetch --tags`.
 - `shared/blepipe.js` `BleGuest.open()`: the same host asked for twice within 15 s: the first one's time running out ends the second too,
   though it may be open already. The C++ one tells the first at once that it was asked for again.
 - Bluetooth is made up in `test/ble.js` (a helper that isn't one, real connections on this computer). No radio was tried.
+- Wi-Fi in `test/wifi.js` is made up too: an `nmcli` that's a script. No adapter was tried.
 
 ## Handover
 

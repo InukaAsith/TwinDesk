@@ -30,6 +30,33 @@ jobs:
           test -e node_modules/electron/path.txt || node node_modules/electron/install.js
           cd - >/dev/null
           CXX="clang++ -I$o/include -L$o/lib -Wno-unused-command-line-argument" ELECTRON=/tmp/el/node_modules/.bin/electron native/engine/test/board-mac.sh
+  # What Electron sealed with the Keychain or DPAPI opens in the engine, and back; the certificate too.
+  safe:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - shell: bash
+        run: |
+          mkdir /tmp/el && cd /tmp/el && npm init -y >/dev/null && npm i --silent electron@44
+          test -e node_modules/electron/path.txt || node node_modules/electron/install.js
+          echo "ELECTRON=$PWD/node_modules/electron/dist/$(cat node_modules/electron/path.txt)" >> "$GITHUB_ENV"
+      - if: runner.os == 'macOS'
+        run: |
+          o=$(brew --prefix openssl@3); mkdir -p native/engine/out; cd native/engine
+          clang++ -std=c++17 -O1 -Wall -Wextra -Werror -Wno-missing-field-initializers -I$o/include -L$o/lib safe.cpp identity.cpp test/safe.cpp -o out/safe-test -lcrypto -framework Security -framework CoreFoundation
+      - if: runner.os == 'Windows'
+        shell: cmd
+        run: |
+          for /f "usebackq delims=" %%i in (`"%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe" -latest -property installationPath`) do call "%%i\VC\Auxiliary\Build\vcvarsall.bat" x64
+          cd native\engine && mkdir out && copy test\safe.cpp test\safe-main.cpp
+          cl /nologo /std:c++17 /utf-8 /EHsc /O1 /MD /I "%ProgramFiles%\OpenSSL\include" safe.cpp identity.cpp test\safe-main.cpp /Fe:out\safe-test.exe /Fo:out\ /link /LIBPATH:"%ProgramFiles%\OpenSSL\lib\VC\x64\MD" /LIBPATH:"%ProgramFiles%\OpenSSL\lib" libcrypto.lib crypt32.lib
+      - shell: bash
+        run: native/engine/test/safe-real.sh "$PWD/native/engine/out/safe-test${{ runner.os == 'Windows' && '.exe' || '' }}"
   # The input lane, on a Mac too (on Linux it's in run.sh).
   lane-mac:
     runs-on: macos-latest
