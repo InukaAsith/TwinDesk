@@ -391,10 +391,13 @@ release tags for the old clients: `git fetch --tags`.
   with every older device. `screen/test/sound.cpp`: a simulated line (loss, stops, clocks that drift). `screen/test/sound.js`: a real tone
   between two PulseAudio servers, with today's app in a real Electron: no gaps, 58 ms late, where today's app is 156 ms late.
 - **Done on Linux**: `loopback.js`, what makes the `TwinDesk-Sound` source (`engine/loopback`, `loopback_linux`: `Loopback::system`).
-  `test/loopback.js`: random scripts against today's, and a real PulseAudio. `pids` has to have the engine's and each `tdsound`'s.
+  `test/loopback.js`: random scripts against today's, and a real PulseAudio. `pids` has to have the engine's and `tdsound`'s.
 - **Not joined, not there yet**: the Mac's and Windows' speakers and capture
   (`SoundSystem` in `screen/sound.h`), sound over TdStream, relays. Not heard by anyone on real speakers.
-- **For main**: `Sound::Hooks::open` starts `tdsound` and gives its lines to `fromWin`, `toWin` writes lines to it, `close` ends its stdin.
+- **For main**: one `tdsound` for all devices, as `Child`; each line has the device's `id`. `Sound::Hooks::open` says `{t:'open', id}` to it (and
+  starts it if it isn't there), `toWin` says its words with the `id` put in, what it says goes to the `fromWin` of its `id`, `close` says
+  `{t:'close', id}`; the last one closed: end it. If it ends by itself: `gone()` of each. It has to be one: a Mac can leave out of the
+  capture what this program plays, but not what a second one beside it plays.
 
 ### share-rtc
 

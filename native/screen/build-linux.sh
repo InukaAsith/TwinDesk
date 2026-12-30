@@ -11,7 +11,7 @@ S="opus libpulse openssl"
 cc="${CXX:-c++} -std=c++17 -O2 -Wall -Wextra -Wno-missing-field-initializers $CXXFLAGS -I../tdstream/include $(pkg-config --cflags $P | sed 's/-I/-isystem /g')"
 ids=
 $cc -c linux/sound.cpp -o out/pulse.o & ids="$ids $!"
-for f in linux/share linux/x11 linux/pipewire linux/view linux/program linux/loop tdscreen rtc sound soundouts tdsound; do $cc -c $f.cpp -o "out/$(basename $f).o" & ids="$ids $!"; done
+for f in linux/share linux/x11 linux/pipewire linux/view linux/program linux/loop tdscreen rtc sound soundouts tdsound test/soundreal; do $cc -c $f.cpp -o "out/$(basename $f).o" & ids="$ids $!"; done
 for f in tdrtc/peer tdrtc/sdp tdrtc/rtp tdrtc/srtp tdrtc/stun engine/loop; do $cc -c ../$f.cpp -o "out/rtc-$(basename $f).o" & ids="$ids $!"; done
 for id in $ids; do wait "$id"; done
 cd out
@@ -19,3 +19,4 @@ for main in "loop.o -o tdloop" "program.o tdscreen.o rtc.o rtc-peer.o rtc-sdp.o 
   $cc share.o x11.o pipewire.o view.o ${main%% -o*} ../../tdstream/target/release/libtdstream.a -o ${main##*-o } $(pkg-config --libs $P) -lpthread -ldl -lm
 done
 ${CXX:-c++} tdsound.o sound.o soundouts.o pulse.o rtc-*.o -o tdsound $CXXFLAGS $(pkg-config --libs $S) -lpthread
+${CXX:-c++} soundreal.o sound.o pulse.o -o soundreal $CXXFLAGS $(pkg-config --libs $S) -lpthread

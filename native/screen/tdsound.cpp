@@ -1,11 +1,13 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
-// The program the engine starts for sound with one device (engine/sound.cpp), as today's hidden window is
-// (linux/sound-renderer.js) and with the same words, one JSON object a line. It ends when its stdin does.
-//   told  audio.offer, audio.answer, audio.ice, audio.stop, start-send {session, label, ice}, stop-send, stop-all, volume, route
+// The program the engine starts for sound (engine/sound.cpp): what today's hidden window is for each device
+// (linux/sound-renderer.js) and with the same words, one JSON object a line, each with the `id` of the device it's about.
+// One program for them all: it captures once, and what it plays itself stays out of that. It ends when its stdin does.
+//   told  open, close (this device's), audio.offer, audio.answer, audio.ice, audio.stop, start-send {session, label, ice}, stop-send, stop-all, volume, route
 //   says  {ready}, audio.offer, audio.answer, audio.ice, {receiving, sending, error, info: {outs, lat}}
 #include "../tdrtc/peer.h"
 #include "soundouts.h"
 #include <iostream>
+#include <mutex>
 #include <thread>
 
 using namespace td;
@@ -14,16 +16,72 @@ namespace {
 
 constexpr int kFrame = 20; // ms in a packet, as Chromium's
 
-void say(const Json &m) { std::cout << m.text() << std::endl; } // on the loop only
 rtc::Peer::Limits limits() { return {400000, 200000, 1000000}; }
 
-class Program {
+// This computer's sound, captured once for all who send it.
+class Capture {
 public:
-  explicit Program(Loop &loop) : loop_(loop), system_(SoundSystem::make([this] { loop_.post([this] { outs_.relist(), report(); }); })), outs_(*system_) {}
+  using Got = SoundSystem::Got;
+  using Failed = std::function<void(const std::string &why)>;
+  Capture(Loop &loop, SoundSystem &system) : loop_(loop), system_(system) {}
 
-  void line(const std::string &text) {
-    Json m;
-    if (!Json::parse(text, m)) return;
+  bool add(const void *who, const std::string &what, Got got, Failed failed) {
+    {
+      std::lock_guard<std::mutex> l(lock_);
+      users_[who] = {std::move(got), std::move(failed)};
+    }
+    if (stream_ && !stream_->dead()) return true;
+    stream_.reset();
+    const int n = ++number_;
+    stream_ = system_.capture(what, [this](const float *b, size_t frames) {
+      std::lock_guard<std::mutex> l(lock_);
+      for (const auto &x : users_) x.second.got(b, frames);
+    }, [this, n](const std::string &why) {
+      loop_.post([this, n, why] {
+        if (n != number_) return;
+        std::map<const void *, User> l;
+        {
+          std::lock_guard<std::mutex> l2(lock_);
+          l.swap(users_);
+        }
+        stream_.reset();
+        for (const auto &x : l) x.second.failed(why);
+      });
+    });
+    return bool(stream_); // false: why comes
+  }
+  void remove(const void *who) {
+    bool last;
+    {
+      std::lock_guard<std::mutex> l(lock_);
+      last = users_.erase(who) && users_.empty();
+    }
+    if (last) number_++, stream_.reset();
+  }
+
+private:
+  struct User {
+    Got got;
+    Failed failed;
+  };
+  Loop &loop_;
+  SoundSystem &system_;
+  std::mutex lock_; // of users_
+  std::map<const void *, User> users_;
+  int number_ = 0;
+  std::unique_ptr<SoundStream> stream_; // last: its thread uses the above
+};
+
+// The sound with one device.
+class Device {
+public:
+  Device(Loop &loop, SoundSystem &system, Capture &capture, std::string id) : loop_(loop), capture_(capture), id_(std::move(id)), outs_(system) {
+    say(Json{{"ready", true}});
+  }
+  ~Device() { *alive_ = false, close(recv_), outs_.stop(), close(send_); }
+
+  void speakers() { outs_.relist(), report(); } // which there are has changed
+  void told(const Json &m) {
     const Json &t = m["t"];
     if (t.is("audio.offer")) offer(m);
     else if (t.is("audio.answer")) answer(m);
@@ -35,7 +93,6 @@ public:
     else if (t.is("volume")) outs_.volume(m["volume"]);
     else if (t.is("route")) outs_.route(m);
   }
-  void end() { closeRecv(), stopSend(); }
 
 private:
   struct Side {
@@ -45,16 +102,19 @@ private:
     int64_t time = -1; // receiving: the last packet's, counted on past 32 bits
     int timer = 0;
     std::unique_ptr<SoundEncoder> enc; // sending
-    std::unique_ptr<SoundStream> capture; // last: its thread uses the above
   };
   using SidePtr = std::shared_ptr<Side>;
 
+  void say(Json m) { // on the loop only
+    m.set("id", id_);
+    std::cout << m.text() << std::endl;
+  }
   void report() { say(Json{{"receiving", recv_ && recv_->on}, {"sending", send_ && send_->on}, {"error", error_}, {"info", outs_.info()}}); }
 
   SidePtr make(const Json &m, const char *dir) {
     auto s = std::make_shared<Side>();
     s->session = m["session"], s->peer = rtc::Peer::make(loop_, limits());
-    s->peer->onCandidate = [session = s->session, dir](const std::string &c, const std::string &mid, int index) {
+    s->peer->onCandidate = [this, session = s->session, dir](const std::string &c, const std::string &mid, int index) {
       say(Json{{"t", "audio.ice"}, {"dir", dir}, {"session", session}, {"candidate", Json{{"candidate", c}, {"sdpMid", mid}, {"sdpMLineIndex", index}}}});
     };
     return s;
@@ -62,7 +122,7 @@ private:
   void close(SidePtr &s) {
     if (!s) return;
     if (s->timer) loop_.cancel(s->timer);
-    s->capture.reset();
+    if (s->enc) capture_.remove(s.get());
     s->peer->close();
     s.reset();
   }
@@ -118,15 +178,13 @@ private:
         if (const auto s = weak.lock(); s && s->on) s->peer->send(0, d, time * 125 / 6);
       });
     });
-    s->capture = system_->capture(m["label"].s(), [e = s->enc.get()](const float *b, size_t n) { e->push(b, n, soundClock()); }, [this, weak](const std::string &why) {
-      loop_.post([this, weak, why] {
-        if (const auto s = weak.lock(); !s || s != send_) return;
-        stopSend();
-        error_ = "Sending this computer’s sound: " + why;
-        report();
-      });
+    const bool captured = capture_.add(s, m["label"].s(), [e = s->enc.get()](const float *b, size_t n) { e->push(b, n, soundClock()); }, [this, s, alive = alive_](const std::string &why) {
+      if (!*alive || send_.get() != s) return;
+      stopSend();
+      error_ = "Sending this computer’s sound: " + why;
+      report();
     });
-    if (!s->capture) return; // why comes
+    if (!captured) return;
     s->peer->add(false, true, {rtc::Codec::Opus});
     s->peer->onState = [this, s](rtc::Peer::State x) {
       if (send_.get() == s) s->on = x == rtc::Peer::Connected, report();
@@ -135,7 +193,7 @@ private:
     error_.clear();
   }
   void answer(const Json &m) {
-    if (!send_ || !send_->capture || m["session"].text() != send_->session.text()) return;
+    if (!send_ || m["session"].text() != send_->session.text()) return;
     if (!send_->peer->accept(m["sdp"].s())) error_ = "Sending this computer’s sound: the answer can’t be used", report();
   }
   void stopSend() {
@@ -149,10 +207,30 @@ private:
   }
 
   Loop &loop_;
-  std::unique_ptr<SoundSystem> system_;
+  Capture &capture_;
+  const std::string id_;
   SoundOuts outs_;
   SidePtr recv_, send_;
   std::string error_;
+  std::shared_ptr<bool> alive_ = std::make_shared<bool>(true);
+};
+
+struct Program {
+  Loop &loop;
+  std::map<std::string, std::unique_ptr<Device>> devices;
+  std::unique_ptr<SoundSystem> system = SoundSystem::make([this] { loop.post([this] { for (const auto &d : devices) d.second->speakers(); }); });
+  Capture capture{loop, *system};
+  explicit Program(Loop &l) : loop(l) {}
+  ~Program() { devices.clear(); }
+
+  void line(const std::string &text) {
+    Json m;
+    if (!Json::parse(text, m)) return;
+    const std::string id = m["id"].s();
+    if (m["t"].is("open") && !devices.count(id)) devices[id] = std::make_unique<Device>(loop, *system, capture, id);
+    else if (m["t"].is("close")) devices.erase(id);
+    else if (const auto d = devices.find(id); d != devices.end()) d->second->told(m);
+  }
 };
 
 } // namespace
@@ -164,10 +242,8 @@ int main() {
     for (std::string l; std::getline(std::cin, l);) loop.post([&, l] { p->line(l); });
     loop.stop();
   });
-  loop.post([] { say(Json{{"ready", true}}); });
   loop.run();
   in.join();
-  p->end();
   p.reset();
   return 0;
 }
