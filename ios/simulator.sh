@@ -30,7 +30,7 @@ for name in "$@"; do
     part=""; [ "${p##*/}" = "$p" ] || part="${p##*/}"
     sim 20 terminate "$d" $ID; sim 60 launch "$d" $ID -intro.v 3.6 -td.page "${p%%/*}" -td.section "$part" > /tmp/pid; sleep 9; shoot "$d" "$f-$(echo "$p" | tr / -)"
     n=$(grep -oE "[0-9]+$" /tmp/pid); ps -o %cpu=,etime= -p "$n" || echo "$p: gone"
-    case $p in connection|general) sample "$n" 2 2>/dev/null | grep -A45 "Call graph" | cut -c1-200;; esac
+    case $p in connection|general) within 30 sample "$n" 2 2>/dev/null | grep -A45 "Call graph" | cut -c1-200;; esac
   done
   sim 40 shutdown "$d"
 done
