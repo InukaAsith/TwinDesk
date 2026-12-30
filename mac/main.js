@@ -129,6 +129,7 @@ let drop = null; // Drop: one conversation with every device (shared/drop-host.j
 let plugins = null; // the plugins: {open, query()}
 let padShare = null; // controller sharing with the other computer (shared/pad-share.js)
 let unlocker = null; // Biometric unlock from this Mac (shared/unlock-client.js)
+let macUnlock = null; // This Mac unlocked with a phone (unlock.js): only in a build that carries its service
 let phoneHub = null; // Calls, Messages and Photos (loadHub); svc.hub is the Mac's sound capture (audiohub.js)
 let flick = null; // the animation of files over an edge (shared/flick.js)
 let fileShelf = null; // File Shelf: its windows (shared/file-shelf.js FileShelves)
@@ -301,6 +302,7 @@ function pushState() {
     state.pads = padShare ? padShare.view() : null; // the Controller page (shared/pad-share.js)
     state.drop = drop ? drop.state() : null; // Drop (shared/drop-host.js): the page asks for the room when rev changes
     state.unlocker = unlocker ? unlocker.state() : null; // Unlock other computers (shared/unlock-client.js), on Overview
+    state.macUnlock = macUnlock ? macUnlock.state() : null; // unlock.js
     if (svc) state.notifs = { ...settings.notifs, ...svc.notifs.view };
     if (svc && svc.ancs) state.ancs = svc.ancs.view(); // iPhone notifications/calls/now-playing/battery over Bluetooth
     state.history = svc && svc.history ? svc.history.view() : null; // Keep history (shared/histkeeper.js)
@@ -962,6 +964,15 @@ app.whenReady().then(() => {
     signer: require('../shared/unlock-client.js').macSigner(svc.helper), settings: () => settings, save: () => store.saveSettings(settings), push: pushState,
     name: (pid) => (pid ? ((peer.current && (peer.current.name || peer.current.deviceName)) || '') : id.macName),
   });
+  // The other direction (unlock.js, docs/mac-unlock.md): a phone unlocks this Mac. Off until turned on.
+  macUnlock = require('./unlock.js').macUnlock({
+    link: { on: (ev, fn) => (ev === 'welcome' ? peer.on('client', fn) : ev === 'closed' ? peer.on('closed', fn) : peer.on('t:' + ev, fn)), send: (m) => peer.sendToClient(m), get current() { return peer.current; } },
+    helper: svc.helper, settings: () => settings, save: () => store.saveSettings(settings), push: pushState, name: () => id.macName,
+  });
+  if (macUnlock) {
+    require('electron').ipcMain.handle('macUnlock', (_e, op, arg) => macUnlock.call(String(op), arg));
+    app.on('will-quit', () => macUnlock.stop());
+  }
   // Shared folders (shared/folders-host.js): the File Sharing card, and the sheet Finder's Share folder opens.
   folders = require('../shared/folders-host.js').foldersHost({
     settings: () => settings, save: () => store.saveSettings(settings), push: pushState, getDrive: () => svc.getDrive(), loadDrive: () => svc.loadDrive(),

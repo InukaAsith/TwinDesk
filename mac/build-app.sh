@@ -230,13 +230,21 @@ else
   OPTIONS=""
 fi
 APP=dist/TwinDesk.app
+# Unlocking this Mac with a phone (docs/mac-unlock.md, unlock.js): only when asked for, until it has been tried on
+# real Macs. Its two programs are signed by their own build, whose checksums the installer looks at: not again below.
+if [ "$TWINDESK_MAC_UNLOCK" = 1 ]; then
+  SIGN_ID="$ID" SIGN_KEYCHAIN="${KC:-}" SIGN_OPTS="$OPTIONS" "$ROOT/mac-helper/unlock/build.sh"
+  mkdir -p "$APP/Contents/Resources/app/shared/fullkvm"
+  cp "$ROOT/shared/fullkvm/unlock-host.js" "$ROOT/shared/fullkvm/unlock.js" "$APP/Contents/Resources/app/shared/fullkvm/"
+  cp -R "$ROOT/mac-helper/.build/unlock" "$APP/Contents/Resources/app/mac-helper/.build/"
+fi
 if [ -n "$MAC_IDENTITY" ]; then
   # Hardened runtime (for notarization): every piece of code signed on its own, inside out, with
   # the entitlements: Electron's helper apps need JIT, and macOS gives the microphone, camera and
   # location only to code that has them (the helpers too). --deep would sign the nested code with
   # none. Each Mach-O file first (deepest first: adb, the helpers, Electron's libraries), then
   # the frameworks and helper apps as bundles, the share extension, the app.
-  find "$APP/Contents" -type f ! -path "$APP/Contents/MacOS/*" ! -path "$APPEX/*" ! -path "$SYSEXT/*" | while IFS= read -r f; do
+  find "$APP/Contents" -type f ! -path "$APP/Contents/MacOS/*" ! -path "$APPEX/*" ! -path "$SYSEXT/*" ! -path "*/mac-helper/.build/unlock/*" | while IFS= read -r f; do
     file -b "$f" | grep -q 'Mach-O' && printf '%s\t%s\n' "$(printf '%s' "$f" | tr -cd / | wc -c)" "$f"
   done | sort -rn | cut -f2- | while IFS= read -r f; do
     # A library gets none: entitlements belong to executables (a dylib's are meaningless, and

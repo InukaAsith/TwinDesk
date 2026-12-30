@@ -93,6 +93,23 @@ final class Injector {
     IOPMAssertionDeclareUserActivity("TwinDesk remote input" as CFString, kIOPMUserActiveLocal, &activityID)
   }
 
+  // UnlockStart.swift. A few small moves, not Escape, which closes the password box; only at the lock screen.
+  func wakeLockScreen() {
+    lastActivity = 0
+    declareActivity()
+    guard UnlockStart.locked(), AXIsProcessTrusted(), let at = CGEvent(source: nil)?.location else { return }
+    for dx in [3.0, 0.0] {
+      post(CGEvent(mouseEventSource: source, mouseType: .mouseMoved, mouseCursorPosition: CGPoint(x: at.x + dx, y: at.y), mouseButton: .left))
+    }
+  }
+  func pressToUnlock() -> Bool {
+    UnlockStart.press(locked: UnlockStart.locked, key: { k, down in
+      let e = CGEvent(keyboardEventSource: source, virtualKey: CGKeyCode(k), keyDown: down)
+      e?.flags = [] // whatever the other computer's keyboard still holds
+      post(e)
+    }, pause: { usleep(30_000) })
+  }
+
   private func cgButton(_ b: Int) -> CGMouseButton {
     switch b { case 0: return .left; case 1: return .right; default: return .center }
   }

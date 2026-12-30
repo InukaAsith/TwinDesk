@@ -1,0 +1,31 @@
+name: Test the Mac unlock on a real lock screen
+# By hand only (docs/mac-unlock.md): it installs the unlock service on GitHub's throwaway Macs and tries to break it.
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  unit:
+    runs-on: macos-26
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: mac-helper/unlock/build.sh test && node mac-helper/unlock/test/unit.js
+      - run: node mac-helper/unlock/test/app.js
+      - run: node mac-helper/unlock/test/setup.js
+  lockscreen:
+    strategy:
+      fail-fast: false
+      max-parallel: 4 # GitHub gives a waiting Mac job up after a while: ask for few at a time
+      matrix:
+        os: [macos-15, macos-26, xcode-27]
+        part: ['yes', tries, late, broken, layout, install]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: mac-helper/unlock/test/lockscreen.sh ${{ matrix.part }}
