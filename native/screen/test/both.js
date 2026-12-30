@@ -143,6 +143,21 @@ async function share(from, to, title) {
       await guest.view('nothing', (v) => v.watch.state === 'off' && v.window);
       await until('gone', () => host.children().length === 0);
       guest.op('connect');
+      await guest.view('it again', (v) => v.watch.state === 'on' && v.in && v.in.fps > 0);
+      // A network that lets none of its packets through: WebRTC by itself, until they meet again.
+      host.op('mode', { mode: 'off' });
+      await guest.view('nothing', (v) => v.watch.state === 'off');
+      host.at = host.said.length; // offers of before
+      host.op('mode', { mode: 'mirror' });
+      const { session } = await host.sent('tds.offer');
+      host.op('hear', { m: { t: 'tds.leave', session, why: 'the line didn’t come up' } });
+      await host.sent('rtc2.offer');
+      await guest.view('it through WebRTC', (v) => v.watch.state === 'on' && v.in && v.in.fps > 0);
+      if (pixels) await until('the right picture through WebRTC', () => right(b, 'Host'));
+      guest.op('disconnect');
+      await guest.view('nothing', (v) => v.watch.state === 'off');
+      guest.op('connect');
+      await host.sent('tds.offer');
       await guest.view('it again', (v) => v.watch.state === 'on');
       // Quit in the middle: nothing is left behind.
       await Promise.all([host.end(), guest.end()]);
