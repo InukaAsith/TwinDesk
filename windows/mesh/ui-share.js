@@ -222,7 +222,7 @@ UI.tab({
       customSize.set(p.extendPx);
       streamSize.options([...streamSizes, { value: 'extend', label: t('Follow Size ({width} × {height})', { width: p.extendPx[0], height: p.extendPx[1] }) }]);
       streamSize.set(p.maxHeight);
-      captureRow.render(p.capture);
+      captureRow.render(p.capture, p.own);
       quality.set(p.mbps);
       frameRate.set(p.fps || 0);
       paceRow.render(s);

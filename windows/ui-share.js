@@ -114,7 +114,7 @@ UI.tab({
       frameRate.set(p.fps || 0);
       paceRow.render(s);
       codecRow.render(p.codec);
-      captureRow.render(p.capture);
+      captureRow.render(p.capture, p.own);
       sound.set(p.sound);
       input.set(p.input);
       remote.set(p.remote);
