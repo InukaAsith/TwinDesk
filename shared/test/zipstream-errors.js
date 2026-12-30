@@ -34,17 +34,21 @@ test('a subfolder read failure does not silently omit its contents', async (t) =
   await assert.rejects(listFolder(root), { code: 'EACCES' });
 });
 
-test('a file stat failure does not produce an apparently complete archive', async (t) => {
+test('a file that vanished mid walk is skipped and the rest still archives', async (t) => {
   const root = temporary(t);
   const file = path.join(root, 'photo.txt');
   fs.writeFileSync(file, 'fixture');
+  fs.writeFileSync(path.join(root, 'keep.txt'), 'kept');
   const original = fs.promises.lstat;
   const stat = mock.method(fs.promises, 'lstat', async function (item, ...args) {
     if (item === file) throw Object.assign(new Error('fixture file disappeared'), { code: 'ENOENT' });
     return original.call(this, item, ...args);
   });
   t.after(() => stat.mock.restore());
-  await assert.rejects(async () => { for await (const _chunk of zipFolder(root)) { /* drain */ } }, { code: 'ENOENT' });
+  assert.deepEqual((await listFolder(root)).map((e) => e.rel), ['keep.txt']);
+  const chunks = [];
+  for await (const chunk of zipFolder(root)) chunks.push(chunk);
+  assert.ok(Buffer.concat(chunks).includes('keep.txt'));
 });
 
 test('QR folder download reports its existing read error instead of succeeding with an empty ZIP', async (t) => {

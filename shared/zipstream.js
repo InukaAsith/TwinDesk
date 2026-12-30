@@ -2,7 +2,8 @@
 // A folder as one ZIP file, written as it streams (Share by QR code, shared/qrshare.js): stored, not
 // compressed (photos and videos don't shrink, and the phone's browser starts saving at once), names in
 // UTF-8, ZIP64 where a file or the archive passes 4 GB. Links are skipped, never followed. A file that
-// changes size or goes while it's read ends the stream with an error: the download fails and is started
+// goes before it is listed is skipped; one that changes size or goes while it's read ends the stream
+// with an error: the download fails and is started
 // again, rather than a ZIP that holds half a file.
 //   for await (const chunk of zipFolder(dir)) res.write(chunk);   // or Readable.from(zipFolder(dir))
 //   listFolder(dir) → [{rel, abs, size, mtime, dir}]
@@ -41,13 +42,18 @@ function dosTime(d) {
 async function listFolder(dir) {
   const out = [];
   async function walk(abs, rel) {
-    const ents = await fsp.readdir(abs, { withFileTypes: true });
+    let ents;
+    try { ents = await fsp.readdir(abs, { withFileTypes: true }); }
+    catch (e) { if (rel && e && e.code === 'ENOENT') return; throw e; } // a subfolder that just went
+
     ents.sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
     for (const e of ents) {
       if (out.length >= MAX_ENTRIES) throw new Error('too many files');
       const a = path.join(abs, e.name);
       const r = rel ? `${rel}/${e.name}` : e.name;
-      const st = await fsp.lstat(a);
+      let st;
+      try { st = await fsp.lstat(a); }
+      catch (e) { if (e && e.code === 'ENOENT') continue; throw e; } // vanished since the listing
       if (st.isSymbolicLink()) continue;
       if (st.isDirectory()) { out.push({ rel: r, abs: a, size: 0, mtime: st.mtime, dir: true }); await walk(a, r); }
       else if (st.isFile()) out.push({ rel: r, abs: a, size: st.size, mtime: st.mtime, dir: false });
