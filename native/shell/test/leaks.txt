@@ -1,0 +1,7 @@
+leak:libfontconfig
+leak:libgallium
+leak:libGLX
+leak:libEGL
+leak:libdbusmenu
+leak:libpango
+leak:libLLVM

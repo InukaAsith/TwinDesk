@@ -85,6 +85,13 @@ Window::Window(Shell &s, const Json &o) : shell_(s), id_(o["id"].i()), token_(o[
   webkit_settings_set_enable_back_forward_navigation_gestures(how.get(), FALSE);
   webkit_settings_set_enable_smooth_scrolling(how.get(), TRUE);
   webkit_settings_set_enable_page_cache(how.get(), FALSE);
+  // No graphics chip: layers would be drawn by the processor, each kept in memory (twice what Electron takes).
+  static const bool gpu = [] {
+    const std::unique_ptr<GDir, decltype(&g_dir_close)> d(g_dir_open("/dev/dri", 0, nullptr), g_dir_close);
+    while (const char *n = d ? g_dir_read_name(d.get()) : nullptr) if (g_str_has_prefix(n, "renderD")) return true;
+    return false;
+  }();
+  webkit_settings_set_hardware_acceleration_policy(how.get(), gpu ? WEBKIT_HARDWARE_ACCELERATION_POLICY_ALWAYS : WEBKIT_HARDWARE_ACCELERATION_POLICY_NEVER);
   webkit_settings_set_media_playback_requires_user_gesture(how.get(), !o["autoplay"]);
   WebKitWebsitePolicies *play = webkit_website_policies_new_with_policies("autoplay", o["autoplay"] ? WEBKIT_AUTOPLAY_ALLOW : WEBKIT_AUTOPLAY_ALLOW_WITHOUT_SOUND, nullptr);
   web_ = WEBKIT_WEB_VIEW(g_object_new(WEBKIT_TYPE_WEB_VIEW, "web-context", context(o["partition"].s()), "user-content-manager", content.get(), "settings", how.get(), "website-policies", play, nullptr));

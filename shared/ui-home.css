@@ -57,7 +57,7 @@ html[dir="rtl"] .hg-when{padding:8px 14px 8px 52px}
 .hg-menu hr{border:0;border-top:1px solid color-mix(in srgb,currentColor 15%,transparent);margin:4px 2px}
 
 /* The intro */
-.ti{position:fixed;inset:0;z-index:9000;background:#07090f;color:#f5f5f7;display:flex;flex-direction:column;align-items:center;justify-content:center;overflow:hidden;font:14px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif;-webkit-user-select:none;user-select:none;-webkit-app-region:no-drag}
+.ti{position:fixed;inset:0;z-index:9000;background:#07090f;color:#f5f5f7;display:flex;flex-direction:column;align-items:center;justify-content:center;overflow:hidden;font:14px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif;-webkit-user-select:none;user-select:none;-webkit-app-region:no-drag; --app-region:no-drag}
 .ti svg.ti-scene{width:min(720px,90vw);height:auto;max-height:56vh;display:block}
 .ti-icon{position:absolute;left:50%;top:50%;width:104px;height:104px;margin:-52px 0 0 -52px;opacity:0}
 .ti-icon img,.ti-icon svg{width:100%;height:100%;display:block}
@@ -76,11 +76,11 @@ html[dir="rtl"] .hg-when{padding:8px 14px 8px 52px}
 
 /* The setup */
 .tw{position:fixed;inset:0;z-index:8000;color:#f5f5f7;font:14px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif;-webkit-user-select:none;user-select:none;background:#0a0d16;
-  --text:#f5f5f7;--content:#0b0e18;--card:#161a26;--line:rgba(255,255,255,.1);--muted:#a9b2c8;--shadow:none;--accent:#0a84ff;-webkit-app-region:no-drag}
+  --text:#f5f5f7;--content:#0b0e18;--card:#161a26;--line:rgba(255,255,255,.1);--muted:#a9b2c8;--shadow:none;--accent:#0a84ff;-webkit-app-region:no-drag; --app-region:no-drag}
 .tw[hidden]{display:none}
-.tw .top{position:absolute;top:0;left:0;right:0;height:52px;display:flex;align-items:center;justify-content:center;-webkit-app-region:drag}
+.tw .top{position:absolute;top:0;left:0;right:0;height:52px;display:flex;align-items:center;justify-content:center;-webkit-app-region:drag; --app-region:drag}
 .tw .dots{display:flex;gap:6px}.tw .dots i{width:22px;height:4px;border-radius:2px;background:rgba(255,255,255,.16)}.tw .dots i.on{background:#0a84ff}
-.tw .later,.tw .back{position:absolute;top:12px;-webkit-app-region:no-drag;z-index:2}.tw .later{right:14px}.tw .back{left:14px}.mac-shell .tw .back{left:84px}
+.tw .later,.tw .back{position:absolute;top:12px;-webkit-app-region:no-drag; --app-region:no-drag;z-index:2}.tw .later{right:14px}.tw .back{left:14px}.mac-shell .tw .back{left:84px}
 .tw .step{position:absolute;inset:52px 0 0;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:6px 40px 28px;overflow:auto;animation:tw-in .35s cubic-bezier(.2,.8,.2,1)}
 @keyframes tw-in{from{opacity:0;transform:translateX(24px)}}
 .tw h1{font-size:28px;margin:0 0 6px;text-align:center;letter-spacing:-.01em;color:#f5f5f7}.tw .lead{color:#a9b2c8;margin:0 0 20px;text-align:center;max-width:600px}

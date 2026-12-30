@@ -3,7 +3,7 @@
 html, body { margin: 0; height: 100%; background: #000; color: var(--text); font: 13px "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif; overflow: hidden; user-select: none; }
 #bar {
   height: 32px; display: flex; align-items: center; justify-content: space-between; padding: 0 146px 0 10px; /* Windows' own minimize, maximize and close sit on the right */
-  background: var(--bar); -webkit-app-region: drag; box-sizing: border-box;
+  background: var(--bar); -webkit-app-region: drag; --app-region: drag; box-sizing: border-box;
 }
 #title { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 /* How the picture comes: the USB cable or Wi-Fi. */
@@ -11,7 +11,7 @@ html, body { margin: 0; height: 100%; background: #000; color: var(--text); font
 #via.usb { background: rgba(48, 209, 88, 0.22); color: #30d158; }
 .tools { display: flex; gap: 2px; flex: none; }
 .ctl {
-  -webkit-app-region: no-drag; width: 26px; height: 24px; border: 0; border-radius: 6px; background: none; display: grid; place-items: center; padding: 0;
+  -webkit-app-region: no-drag; --app-region: no-drag; width: 26px; height: 24px; border: 0; border-radius: 6px; background: none; display: grid; place-items: center; padding: 0;
 }
 .ctl:hover { background: var(--hover); }
 .ctl.on { background: rgba(10, 132, 255, 0.4); }

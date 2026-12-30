@@ -27,15 +27,15 @@ body {
   font: 13px/1.4 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", sans-serif;
   -webkit-font-smoothing: antialiased; user-select: none;
 }
-button, input, select { font: inherit; color: inherit; -webkit-app-region: no-drag; }
+button, input, select { font: inherit; color: inherit; -webkit-app-region: no-drag; --app-region: no-drag; }
 
 /* ---------- sidebar ---------- */
 /* The top padding and header stay put (clear of the window's traffic lights and draggable); the device
    tiles and sections below scroll inside #side-scroll, which is no-drag so the wheel scrolls it. */
-#sidebar { width: 220px; flex: none; padding: 46px 10px 0; overflow: hidden; display: flex; flex-direction: column; height: 100%; min-height: 0; -webkit-app-region: drag; }
+#sidebar { width: 220px; flex: none; padding: 46px 10px 0; overflow: hidden; display: flex; flex-direction: column; height: 100%; min-height: 0; -webkit-app-region: drag; --app-region: drag; }
 #side-scroll {
   flex: 1 1 0; min-height: 0; margin: 0 -10px; padding: 0 10px 12px; overflow-x: hidden; overflow-y: auto;
-  overscroll-behavior: contain; -webkit-app-region: no-drag;
+  overscroll-behavior: contain; -webkit-app-region: no-drag; --app-region: no-drag;
 }
 .identity { flex: none; display: flex; align-items: center; gap: 14px; padding: 6px 8px 12px 4px; }
 .app-mark { /* the TwinDesk icon (shared/icon/mark.png), as on Windows */
@@ -97,10 +97,10 @@ button, input, select { font: inherit; color: inherit; -webkit-app-region: no-dr
 
 /* ---------- content ---------- */
 #content { flex: 1; min-width: 0; background: var(--content); overflow-y: auto; position: relative; }
-.drag-strip { position: sticky; top: 0; height: 12px; -webkit-app-region: drag; z-index: 3; }
+.drag-strip { position: sticky; top: 0; height: 12px; -webkit-app-region: drag; --app-region: drag; z-index: 3; }
 #pages { padding: 0 28px 28px; max-width: 980px; }
 .page[hidden] { display: none; }
-.page-head { display: flex; align-items: flex-start; gap: 16px; padding: 18px 0 16px; -webkit-app-region: drag; }
+.page-head { display: flex; align-items: flex-start; gap: 16px; padding: 18px 0 16px; -webkit-app-region: drag; --app-region: drag; }
 .page-head .titles { flex: 1; }
 .page-head h1 { font-size: 22px; font-weight: 700; margin: 0 0 2px; letter-spacing: -0.2px; }
 .page-head p { margin: 0; color: var(--muted); max-width: 520px; }
