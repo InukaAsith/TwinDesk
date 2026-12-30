@@ -366,11 +366,16 @@ function pairSync(v) {
   for (const [id, feats] of Object.entries(v).slice(0, 20)) {
     if (!feats || typeof feats !== 'object') continue;
     out[id] = {};
-    for (const [f, d] of Object.entries(feats).slice(0, 10)) {
+    // 10 features and values: the cap must leave room for values, which pairsync.js writes last.
+    for (const [f, d] of Object.entries(feats).slice(0, 20)) {
       if (f === 'values') {
         out[id].values = {};
         if (d && ['fast', 'smooth', 'steady'].includes(d.pace)) out[id].values.pace = d.pace;
+        if (d && typeof d.rezume === 'boolean') out[id].values.rezume = d.rezume;
+        if (d && [0, 1080, 1440, 2160].includes(d.res)) out[id].values.res = d.res; // with a phone
         if (d && typeof d.gestures === 'boolean') out[id].values.gestures = d.gestures;
+        if (d && typeof d.syncPads === 'boolean') out[id].values.syncPads = d.syncPads;
+        if (d && typeof d.ble === 'boolean') out[id].values.ble = d.ble;
         if (d && typeof d.keyboard === 'boolean') out[id].values.keyboard = d.keyboard; // with a phone
         if (d && typeof d.reverseScroll === 'boolean') out[id].values.reverseScroll = d.reverseScroll;
         if (d && Number.isFinite(d.speed)) out[id].values.speed = Math.min(3, Math.max(0.25, d.speed));
