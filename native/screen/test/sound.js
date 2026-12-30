@@ -41,7 +41,7 @@ function tools() {
   process.on('exit', () => { for (const c of started) c.kill('SIGKILL'); fs.rmSync(tmp, { recursive: true, force: true }); });
 
   async function computer(name) { // a sound server with speakers that keep time and are heard by nobody
-    const socket = path.join(tmp, name), env = { PULSE_SERVER: `unix:${socket}`, PULSE_RUNTIME_PATH: path.join(tmp, `${name}-run`), HOME: tmp };
+    const socket = path.join(tmp, name), env = { PULSE_SERVER: `unix:${socket}`, DBUS_SESSION_BUS_ADDRESS: 'unix:path=/none', PULSE_RUNTIME_PATH: path.join(tmp, `${name}-run`), HOME: tmp };
     start('pulseaudio', ['-n', '--daemonize=no', '--exit-idle-time=-1', '--use-pid-file=no', '--disable-shm=yes', '-L', `module-native-protocol-unix socket=${socket} auth-anonymous=1`,
       '-L', 'module-null-sink sink_name=spk rate=48000 sink_properties=device.description=Speakers', '-L', 'module-null-sink sink_name=hdmi rate=48000 sink_properties=device.description=HDMI'], env, ['ignore', 'ignore', fs.openSync(path.join(tmp, `${name}.log`), 'w')]);
     const pactl = (...a) => cp.execFileSync('pactl', a, { env: { ...process.env, ...env }, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();

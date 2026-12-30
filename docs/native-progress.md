@@ -394,9 +394,12 @@ release tags for the old clients: `git fetch --tags`.
   `test/loopback.js`: random scripts against today's, and a real PulseAudio. `pids` has to have the engine's and `tdsound`'s.
 - **Done on Linux**: this computer's sound with its screen (`screen/screensound`, in `tdscreen`): TdStream's own lane, and a track beside the
   picture through WebRTC. `both.js`: a tone in one PulseAudio comes out of the other's, 51 to 56 ms late, muted when it should be.
-- **Written, not heard anywhere yet**: the Mac's (`mac/sound.mm`) and Windows' (`windows/sound.cpp`) speakers and capture.
+- **Written, builds**, not heard anywhere yet: the Mac's (`mac/sound.mm`) and Windows' (`windows/sound.cpp`) speakers and capture.
   `soundreal` tries them on GitHub's machines.
-- **Not there yet**: sound over TdStream in the Android viewer, relays, `sound-local.js`, `mac/audio*.js`' own ways (muting the Mac,
+- **Done**: `rtc-turn`, a relay over TCP (`tdrtc/relay`): `Peer::ice` before `offer()` or `answer()`; `tdscreen` and `tdsound` take `ice` as
+  today's windows do. `tdrtc/test/relay.js`: through today's `shared/turn.js` and the C++ one, and a real Chromium through today's. Not
+  tried with a phone on a cable or Tailscale. The Android viewer still asks the page for these.
+- **Not there yet**: sound over TdStream in the Android viewer, `sound-local.js`, `mac/audio*.js`' own ways (muting the Mac,
   the screen's sound instead of the other). Not heard by anyone on real speakers.
 - **For main**, the screen's sound: `Screens::Hooks::sound` and `soundOff` are `Loopback`'s acquire and release (Linux; elsewhere a label that
   isn't empty: Windows leaves out the program with that number, or for any other word the engine's own), `playing` is `{on, volume}`

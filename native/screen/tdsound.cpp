@@ -114,6 +114,7 @@ private:
   SidePtr make(const Json &m, const char *dir) {
     auto s = std::make_shared<Side>();
     s->session = m["session"], s->peer = rtc::Peer::make(loop_, limits());
+    s->peer->ice = rtc::Ice::parse(m["ice"]);
     s->peer->onCandidate = [this, session = s->session, dir](const std::string &c, const std::string &mid, int index) {
       say(Json{{"t", "audio.ice"}, {"dir", dir}, {"session", session}, {"candidate", Json{{"candidate", c}, {"sdpMid", mid}, {"sdpMLineIndex", index}}}});
     };

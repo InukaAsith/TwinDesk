@@ -97,7 +97,8 @@ std::shared_ptr<Peer> Peer::make(Loop &loop, Limits limits) { return std::shared
 Peer::Peer(Loop &loop, Limits l) : loop_(loop), ufrag_(randomHex(4)), pwd_(randomHex(16)), cname_(randomHex(8)), id_(random64() >> 2), tie_(random64()), me_(random32() | 1), bwe_(l.start, l.least, l.most) {}
 Peer::~Peer() {
   for (const int t : {check_, beat_, pump_, dtlsTimer_}) loop_.cancel(t);
-  for (const Sock &s : socks_) loop_.unwatch(s.fd), net::close(s.fd);
+  for (const auto &r : relays_) r->close();
+  for (const Sock &s : socks_) if (!s.relay) loop_.unwatch(s.fd), net::close(s.fd);
 }
 
 void Peer::later(std::function<void()> fn) {
@@ -216,6 +217,8 @@ bool Peer::remote(const Description &d) {
   auto l = d.candidates;
   l.insert(l.end(), early_.begin(), early_.end());
   early_.clear();
+  theirs_ = l;
+  if (theirs_.size() > 64) theirs_.resize(64);
   for (const Candidate &c : l) for (size_t s = 0; s < socks_.size(); s++) pair(s, Address::parse(c.ip, c.port), c.priority);
   if (socks_.empty()) early_ = l; // answer(): the sockets come next
   began_ = micros();
@@ -231,6 +234,7 @@ void Peer::candidate(const std::string &c) {
     if (early_.size() < 64) early_.push_back(x);
     return;
   }
+  if (theirs_.size() < 64) theirs_.push_back(x);
   for (size_t s = 0; s < socks_.size(); s++) pair(s, Address::parse(x.ip, x.port), x.priority);
 }
 
@@ -239,6 +243,15 @@ void Peer::candidate(const std::string &c) {
 void Peer::gather() {
   if (gathered_) return;
   gathered_ = true;
+  for (const Ice::Server &s : ice.relays) {
+    const auto r = Relay::make(loop_, s);
+    r->onReady = [me = weak_from_this(), w = std::weak_ptr<Relay>(r)](const Address &at) {
+      const auto p = me.lock();
+      if (p) if (const auto r = w.lock()) p->relayed(r, at);
+    };
+    if (r->start()) relays_.push_back(r);
+  }
+  if (ice.only) return;
   std::vector<std::pair<Address, uint32_t>> l;
   uint32_t pref = 65535;
   const auto here = addresses();
@@ -263,16 +276,36 @@ void Peer::gather() {
     getsockname(fd, reinterpret_cast<sockaddr *>(&s), &n);
     const uint32_t priority = 126u << 24 | pref << 8 | 255;
     const size_t k = socks_.size();
-    socks_.push_back({fd, Address::of(s), priority});
+    socks_.push_back({fd, Address::of(s), priority, nullptr});
     loop_.watch(fd, false, [me = weak_from_this(), k](bool, bool) { if (const auto p = me.lock()) p->incoming(k); });
-    const std::string c = "candidate:" + std::to_string(stun::crc32(a.ip)) + " 1 udp " + std::to_string(priority) + " " + a.text() + " " + std::to_string(socks_[k].at.port) + " typ host generation 0 ufrag " + ufrag_;
-    for (size_t m = 0; m < lines_.size(); m++) if (!lines_[m].off) {
-      later([this, c, mid = lines_[m].mid, m] { if (onCandidate) onCandidate(c, mid, int(m)); });
-      break; // one line carries all
-    }
+    told(k, "host", {});
   }
   for (const Candidate &c : early_) if (described_) for (size_t s = 0; s < socks_.size(); s++) pair(s, Address::parse(c.ip, c.port), c.priority);
   if (described_) early_.clear();
+}
+
+void Peer::told(size_t k, const char *type, const Address &base) {
+  const Address &a = socks_[k].at;
+  std::string c = "candidate:" + std::to_string(stun::crc32(a.ip + type[0])) + " 1 udp " + std::to_string(socks_[k].priority) + " " + a.text() + " " + std::to_string(a.port) + " typ " + type;
+  if (!base.ip.empty()) c += " raddr " + base.text() + " rport " + std::to_string(base.port);
+  c += " generation 0 ufrag " + ufrag_;
+  for (size_t m = 0; m < lines_.size(); m++) if (!lines_[m].off) {
+    later([this, c, mid = lines_[m].mid, m] { if (onCandidate) onCandidate(c, mid, int(m)); });
+    break; // one line carries all
+  }
+}
+
+// A relay has a place for us: one more way, the last to be taken.
+void Peer::relayed(const std::shared_ptr<Relay> &r, const Address &at) {
+  if (state_ == Closed) return;
+  const size_t k = socks_.size();
+  socks_.push_back({-1, at, uint32_t(65535 - k) << 8 | 255, r});
+  r->onPacket = [me = weak_from_this(), k](const Address &from, View b) {
+    const auto p = me.lock();
+    if (p && p->state_ != Closed) p->packet(k, from, b);
+  };
+  told(k, "relay", Address{Bytes(4, 0), 9});
+  if (described_) for (const Candidate &c : theirs_) pair(k, Address::parse(c.ip, c.port), c.priority);
 }
 
 size_t Peer::pair(size_t s, const Address &a, uint32_t priority) {
@@ -298,9 +331,7 @@ void Peer::ask(size_t k, bool use) {
   while (asked_.size() > 512) asked_.erase(asked_.begin());
   asked_[m.id] = {k, now, m.useCandidate};
   const Bytes b = stun::build(m, theirPwd_);
-  sockaddr_storage s;
-  const socklen_t n = p.remote.to(s);
-  net::sendto(socks_[p.sock].fd, b.data(), b.size(), reinterpret_cast<sockaddr *>(&s), n);
+  out(p.sock, p.remote, b);
 }
 
 // Every 20 ms the next pair is tried, until one works; then only that one is, once a second.
@@ -346,9 +377,7 @@ void Peer::onStun(size_t s, const Address &from, View b) {
       else controlling_ = !controlling_;
     }
     const Bytes o = stun::build(r, pwd_);
-    sockaddr_storage to;
-    const socklen_t n = from.to(to);
-    net::sendto(socks_[s].fd, o.data(), o.size(), reinterpret_cast<sockaddr *>(&to), n);
+    out(s, from, o);
     if (r.error) return;
     const size_t k = pair(s, from, m.priority);
     if (k == kNone || !described_) return;
@@ -394,28 +423,36 @@ void Peer::incoming(size_t s) {
       return;
     }
     if (got < 2) continue;
-    const View v(b, size_t(got));
-    const uint8_t first = uint8_t(b[0]);
-    if (stun::is(v)) { onStun(s, Address::of(a), v); continue; }
-    if (chosen_ == kNone || pairs_[chosen_].sock != s || !(pairs_[chosen_].remote == Address::of(a))) {
-      const Address from = Address::of(a); // it may already use another pair we know works
-      if (std::none_of(pairs_.begin(), pairs_.end(), [&](const Pair &p) { return p.sock == s && p.answered && p.remote == from; })) continue;
-    }
-    if (first >= 20 && first < 64) dtls(v);
-    else if (first >= 128 && first < 192 && in_) {
-      const int type = uint8_t(b[1]);
-      if (type >= 192 && type < 224) onRtcp(Bytes(v));
-      else onRtp(Bytes(v));
-    }
+    packet(s, Address::of(a), View(b, size_t(got)));
+  }
+}
+
+void Peer::packet(size_t s, const Address &from, View v) {
+  if (v.size() < 2) return;
+  const uint8_t first = uint8_t(v[0]);
+  if (stun::is(v)) return onStun(s, from, v);
+  if (chosen_ == kNone || pairs_[chosen_].sock != s || !(pairs_[chosen_].remote == from)) { // it may already use another pair we know works
+    if (std::none_of(pairs_.begin(), pairs_.end(), [&](const Pair &p) { return p.sock == s && p.answered && p.remote == from; })) return;
+  }
+  if (first >= 20 && first < 64) dtls(v);
+  else if (first >= 128 && first < 192 && in_) {
+    const int type = uint8_t(v[1]);
+    if (type >= 192 && type < 224) onRtcp(Bytes(v));
+    else onRtp(Bytes(v));
   }
 }
 
 void Peer::raw(View b) {
   if (chosen_ == kNone) return;
   const Pair &p = pairs_[chosen_];
+  out(p.sock, p.remote, b);
+}
+
+void Peer::out(size_t k, const Address &to, View b) {
+  if (socks_[k].relay) return socks_[k].relay->send(to, b);
   sockaddr_storage s;
-  const socklen_t n = p.remote.to(s);
-  net::sendto(socks_[p.sock].fd, b.data(), b.size(), reinterpret_cast<sockaddr *>(&s), n);
+  const socklen_t n = to.to(s);
+  net::sendto(socks_[k].fd, b.data(), b.size(), reinterpret_cast<sockaddr *>(&s), n);
 }
 
 // ---- DTLS ----
@@ -519,8 +556,9 @@ void Peer::close() {
   if (ssl_ && shook_) SSL_shutdown(ssl_.get());
   state_ = Closed;
   for (int *t : {&check_, &beat_, &pump_, &dtlsTimer_}) loop_.cancel(*t), *t = 0;
-  for (const Sock &s : socks_) loop_.unwatch(s.fd), net::close(s.fd);
-  socks_.clear(), queue_.clear(), queued_ = 0;
+  for (const auto &r : relays_) r->close();
+  for (const Sock &s : socks_) if (!s.relay) loop_.unwatch(s.fd), net::close(s.fd);
+  relays_.clear(), socks_.clear(), queue_.clear(), queued_ = 0;
   onCandidate = nullptr, onState = nullptr, onFrame = nullptr, onKey = nullptr, onRate = nullptr;
 }
 
