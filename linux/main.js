@@ -208,6 +208,7 @@ let kdeMoves = null;
 let peerApps = null;
 let pendingMacApp = null; // {id, until}: opened once the Mac connects (2 min)
 let wired = null; // wired.js, with the phone
+let tailTurn = null; // shared/tailturn.js, WebRTC relay bound only to Tailscale IPv4
 let hostServer = null; // server.js, once the certificate exists
 let proximityLock = null;
 let phoneState = null; // each phone's Do Not Disturb, near or away (shared/phonestate.js)
@@ -750,6 +751,11 @@ function startPhone(server, pairing) {
   phone.bridge.on('save', saveSettings);
   // A phone on a USB cable: pairing, the session, screen and sound through it (no Wi-Fi needed).
   wired = new Wired({ adb: phone.bridge.adb, raw: server, peer: pl, getId: () => device.id, getName: () => device.name });
+  tailTurn = new (require('../shared/tailturn.js').TailTurn)({
+    enabled: () => !(settings && settings.net && settings.net.tailscale === false),
+  });
+  server.tailTurnWait = (ctx) => tailTurn.waitFor(ctx);
+  server.tailIceFor = (ctx) => tailTurn.iceFor(ctx);
   pairing.isWired = (nonce) => wired.knows(nonce) || qrKnows(nonce); // the cable, or Connection's QR code (Allow only)
   pairing.isQr = qrKnows;
   pairing.consumeQr = () => { qrPair = null; }; // a QR pairing that went through: the link is single-use
@@ -2033,6 +2039,7 @@ app.on('before-quit', () => {
   if (rezume) rezume.shutdown();
   if (rezumeAct) rezumeAct.stop();
   if (wired) wired.stop();
+  if (tailTurn) tailTurn.stop();
   if (phoneDrive) phoneDrive.shutdown();
   if (phone) phone.bridge.adb.killServer();
   if (hub && hub.audio) hub.audio.stop(); // the phone's calls go back to it

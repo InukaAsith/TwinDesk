@@ -1030,6 +1030,11 @@ app.whenReady().then(() => {
   svc.phone.bridge.on('save', () => store.saveSettings(settings));
   // A phone on a USB cable: pairing, the session, screen and sound through it (no Wi-Fi needed).
   svc.wired = new Wired({ adb: svc.phone.bridge.adb, raw: server, peer, getId: () => id.macId, getName: () => id.macName });
+  svc.tailTurn = new (require('../shared/tailturn.js').TailTurn)({
+    enabled: () => !(settings && settings.net && settings.net.tailscale === false),
+  });
+  server.tailTurnWait = (ctx) => svc.tailTurn.waitFor(ctx);
+  server.tailIceFor = (ctx) => svc.tailTurn.iceFor(ctx);
   // Touch ID unlocks the phone (shared/phonekey.js): off until turned on.
   svc.phone.bridge.finger = new (require('../shared/phonekey.js').PhoneKey)({
     server: peer, signer: require('../shared/unlock-client.js').macSigner(svc.helper), settings: () => settings, save: () => store.saveSettings(settings), selfId: id.macId,
@@ -1924,6 +1929,7 @@ app.on('before-quit', () => {
   if (phoneHub && phoneHub.phoneNet) phoneHub.phoneNet.close(); // this computer's proxy as it was (shared/phonenet.js)
   if (callwin) callwin.close();
   if (svc && svc.wired) svc.wired.stop();
+  if (svc && svc.tailTurn) svc.tailTurn.stop();
   if (svc) svc.shutdown(); // KVM home first, so the helper releases input
   if (discovery) discovery.stop();
   if (link) link.stop();
