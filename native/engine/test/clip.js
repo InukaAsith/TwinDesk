@@ -1,69 +1,18 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
 // The C++ clipboard against today's Multi-device one of Linux, Windows and the Mac: the same copies, messages and
 // answers at the same made-up times, and what each sends, writes, lists and logs has to be the same, step by step.
-// The clipboard answers late, fails, or drops what's written when it's told to.
 // node clip.js <program> [conversations] [seed]
 'use strict';
 
-const assert = require('assert');
-const cp = require('child_process');
-const crypto = require('crypto');
-const Module = require('module');
 const path = require('path');
-const { EventEmitter } = require('events');
-const [program, runs = '400', seed0 = String(Date.now() % 1e6)] = process.argv.slice(2);
-const ROOT = path.join(__dirname, '../../..');
-const random = (n) => () => { n = (n + 0x6d2b79f5) | 0; let t = Math.imul(n ^ (n >>> 15), 1 | n); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 2 ** 32; };
-const sha = (b) => crypto.createHash('sha256').update(b).digest('hex');
-const real = { print: console.log, immediate: setImmediate };
-const settle = async () => { for (let k = 0; k < 3; k++) await new Promise((ok) => real.immediate(ok)); };
-process.on('unhandledRejection', () => {}); // a clipboard that couldn't be read
-
-// ---- the made-up world the JavaScript ones run in ----
-
-let w = null;
-Date.now = () => (w ? w.time : 0);
-const timer = (fn, ms, every) => { const t = { id: ++w.next, at: w.time + (ms || 0), ms, fn, every, unref() {} }; w.timers.push(t); return t; };
-global.setTimeout = (fn, ms) => timer(fn, ms, false);
-global.setInterval = (fn, ms) => timer(fn, ms, true);
-global.clearTimeout = global.clearInterval = (t) => { if (t && w) w.timers = w.timers.filter((x) => x !== t); };
-console.log = (...a) => (w ? w.say(['log', a.join(' ')]) : real.print(...a));
-console.error = (...a) => /clipboard not sent: busy/.test(a.join(' ')) || w.say(['log', a.join(' ').replace(/ picture not copied:.*/, ' picture not copied')]);
-
-const picture = (png, look, huge) => ({
-  look, isEmpty: () => false, getSize: () => ({ width: png.readUInt32BE(16), height: png.readUInt32BE(20) }),
-  toPNG: () => (huge ? Buffer.alloc(10 * 1024 * 1024 + 1) : png),
-  resize: () => picture(png, look, huge), toDataURL: () => `data:${look}`, toBitmap: () => Buffer.from([...look].map((c) => parseInt(c, 16) << 4)),
-});
-const none = { isEmpty: () => true };
-const nativeImage = { createEmpty: () => none, createFromBuffer: (b) => (b.toString('latin1', 24, 27) === 'BAD' ? none : picture(b, sha(b))) };
-const load = Module._load;
-Module._load = function (name, ...a) { return name === 'electron' ? { nativeImage, clipboard: null } : load.call(this, name, ...a); };
-const Otp = require(path.join(ROOT, 'shared/otp.js'));
-Otp.isQuiet = (t) => !!w.quiet && t === w.quiet;
+const { ROOT, EventEmitter, World, compare, png, PART } = require('./clipworld.js');
 const { Mesh } = require(path.join(ROOT, 'shared/mesh.js'));
 const CLIP = { linux: require(path.join(ROOT, 'linux/mesh/clip.js')), windows: require(path.join(ROOT, 'windows/mesh/clip.js')), mac: require(path.join(ROOT, 'mac/mesh/clipboard.js')).Clip };
 
-class World {
-  constructor(o) {
-    Object.assign(this, { sys: o.sys, set: { ...o.set }, state: o, said: [], time: 1700000000000, next: 0, timers: [], hold: false, lands: true, anew: false, asked: [], on: { text: '', picture: null, formats: [], concealed: false, remote: false }, sockets: {}, old: {}, handlers: {}, quiet: '' });
-  }
-  say(m) { this.said.push(m); }
-  ask(what, fn) { return this.hold ? new Promise((ok, no) => this.asked.push({ what, go: (good) => { if (!good) return no(new Error('busy')); return ok(fn()); } })) : Promise.resolve(fn()); }
-  begin(watched) {
+class Many extends World {
+  begin({ watched }) {
+    Object.assign(this, { sockets: {}, handlers: {} });
     const mesh = this.mesh = new Mesh({ selfId: 'me' });
-    const board = {
-      readText: () => this.ask('text', () => this.on.text),
-      writeText: (t) => this.ask('put', () => { this.say(['put', t]); if (this.lands) this.on = { text: t, picture: null, formats: ['text/plain'] }; }),
-      availableFormats: () => this.on.formats,
-      readBuffer: (f) => Buffer.alloc(this.on.concealed && f === 'ExcludeClipboardContentFromMonitorProcessing' ? 1 : 0),
-      readImage: () => this.ask('picture', () => this.on.picture || none),
-      writeImage: (i) => this.ask('put', () => { this.say(['put picture', i.look]); this.on = { text: '', picture: this.anew ? picture(i.toPNG(), sha(i.look)) : i, formats: ['image/png'] }; }),
-    };
-    const helper = Object.assign(new EventEmitter(), {
-      running: true, send: (n, a) => this.say(['watch', a.on]),
-      request: (n) => (n === 'clipboardText' ? this.ask('text', () => ({ text: this.on.text })) : Promise.resolve({ concealed: !!this.on.concealed, remote: !!this.on.remote })),
-    });
     const sess = (id) => (this.sockets[id] ? { bufferedAmount: this.state.backlog[id] || 0, transport: this.state.ble[id] ? 'ble' : 'lan', outbound: () => this.sockets[id] } : null);
     const popup = (kind, p) => this.say(['popup', p]);
     const o = {
@@ -71,74 +20,36 @@ class World {
         on: (t, fn) => { this.handlers[t] = fn; }, onPeer: (e, fn) => { this.handlers[`peer ${e}`] = fn; },
         send: (id, m) => this.send(id, m), connectedIds: () => mesh.peers().map((p) => p.id), selectedId: () => (mesh.peers()[0] || {}).id || null,
       },
-      mesh, clipboard: board, session: sess, onChange: () => this.say(['change']), popup: (k, t) => popup(k, t),
+      mesh, clipboard: this.board, session: sess, onChange: () => this.say(['change']), popup: (k, t) => popup(k, t),
       getSettings: () => (this.sys === 'mac' ? { clipboard: this.set } : this.set),
       consent: this.state.pairs ? { get: (id, f, dir) => { const p = (this.state.pairs[id] || {})[dir]; return typeof p === 'boolean' ? p : !!this.set[dir === 'out' ? 'send' : 'receive']; } } : null,
-      frontExe: async () => this.state.front, helper, activePair: (id) => this.state.pairing[id], knownPair: (id, p) => this.state.pairing[id] === p,
+      frontExe: async () => this.state.front, helper: this.helper, activePair: (id) => this.state.pairing[id], knownPair: (id, p) => this.state.pairing[id] === p,
     };
     const c = this.clip = new CLIP[this.sys](o);
     if (this.sys === 'mac') { c.on('change', o.onChange); c.on('popup', popup); }
-    if (this.sys === 'windows') { this.helper = new EventEmitter(); c.useHelper(this.helper); c.watched = !!watched; }
+    if (this.sys === 'windows') { c.useHelper(this.helper); c.watched = !!watched; }
   }
   send(id, m) {
     const ok = !!this.mesh.get(id) && !this.state.deaf[id];
     this.say([ok ? 'send' : 'not sent', id, JSON.parse(JSON.stringify(m))]);
     return ok;
   }
-  async pass(ms) {
-    for (const end = this.time + ms; ;) {
-      const t = this.timers.filter((x) => x.at <= end).sort((a, b) => a.at - b.at || a.id - b.id)[0];
-      if (!t) { this.time = end; return; }
-      this.time = t.at;
-      if (t.every) { t.at += t.ms; t.id = ++this.next; } else this.timers = this.timers.filter((x) => x !== t);
-      t.fn();
-      await settle();
-    }
+  tell(m) {
+    if (this.sys === 'mac') this.clip.onLocalCopy({ concealed: !!m.concealed, remote: !!m.remote, initial: !!m.initial });
+    else this.helper.emit('event', 'clipboard');
   }
-  async op(m) {
-    for (const x of m.op === 'meanwhile' ? m.ops : [m]) await this.act(x);
-    this.say(['view', this.clip.view, this.asked.map((x) => x.what).join(' ')]);
-  }
-  async act(m) {
-    const c = this.clip, id = m.id;
+  own(m) {
+    const id = m.id;
     switch (m.op) {
       case 'here': this.mesh.addPeer({ id, name: m.name, os: 'win', mesh: m.mesh, send: (x) => this.send(id, x) }); this.sockets[id] = {}; ++this.next; this.handlers['peer welcome'](id, {}); break;
       case 'gone': this.mesh.removePeer(id); delete this.sockets[id]; this.handlers['peer closed'](id); break;
       case 'forgotten': if (this.handlers['peer forgotten']) this.handlers['peer forgotten'](id); break;
       case 'got': if (this.handlers[m.m.t]) this.handlers[m.m.t](m.m, id, m.old ? {} : this.sockets[id]); break;
-      case 'pass': await this.pass(m.ms); break;
-      case 'set': Object.assign(this.set, m.set); if (m.apply) c.applySettings(); break;
-      case 'state': Object.assign(this.state, m.state); break;
-      case 'board': Object.assign(this, { hold: !!m.hold, lands: !m.lost, anew: !!m.anew }); break;
-      case 'answer': for (let n = m.n; n-- && this.asked.length;) { const a = this.asked.shift(); a.go(!m.fails || a.what === 'picture'); await settle(); } break;
-      case 'copy': {
-        const b = m.png && Buffer.from(m.png, 'base64');
-        this.on = { text: m.text || '', picture: b ? picture(b, sha(b), m.huge) : null, formats: m.formats, concealed: !!m.concealed, remote: !!m.remote };
-        if (!m.tell) break;
-        if (this.sys === 'mac') c.onLocalCopy({ concealed: !!m.concealed, remote: !!m.remote, initial: !!m.initial });
-        else if (this.sys === 'windows') this.helper.emit('event', 'clipboard');
-        break;
-      }
-      case 'quiet': this.quiet = m.text; break;
-      case 'switch': c.sendIfChanged(m.why); break;
-      case 'request': c.request(); break;
-      case 'again': c.copyHistory(m.n); break;
-      case 'clear': c.clearHistory(); break;
-      case 'pin': c.pinHistory(m.n, m.on); break;
     }
-    await settle();
   }
 }
 
 // ---- conversations ----
-
-const png = (n, bytes, dims = [1 + (n % 50), 1 + (n % 30)], word = 'ok ') => {
-  const b = Buffer.alloc(Math.max(28, bytes), n & 255);
-  Buffer.from('89504e470d0a1a0a0000000d49484452', 'hex').copy(b);
-  b.writeUInt32BE(dims[0], 16); b.writeUInt32BE(dims[1], 20); b.write(word, 24, 'latin1');
-  return b;
-};
-const PART = 256 * 1024;
 
 function* talk(any, world) {
   const chance = (p) => any() < p, pick = (l) => l[Math.floor(any() * l.length)], n = (k) => Math.floor(any() * k);
@@ -148,7 +59,7 @@ function* talk(any, world) {
   const here = () => world.mesh.peers().map((p) => p.id);
   const arrive = (id) => ({ op: 'here', id, name: id === 'c' ? '' : `PC ${id}`, mesh: id !== 'd' });
   const copy = () => {
-    const o = { op: 'copy', tell: chance(0.85), concealed: chance(0.12), remote: world.sys === 'mac' && chance(0.12), initial: chance(0.08) };
+    const o = { op: 'copy', tell: chance(0.85) && world.sys !== 'linux', concealed: chance(0.12), remote: world.sys === 'mac' && chance(0.12), initial: chance(0.08) };
     if (chance(0.62)) return { ...o, text: text(), formats: ['text/plain', 'text/html'].slice(0, 1 + n(2)) };
     if (chance(0.1)) return { ...o, text: '', formats: [] };
     return { ...o, png: png(n(6), chance(0.15) ? PART * (1 + n(2)) + n(3) : 60).toString('base64'), huge: chance(0.04), formats: chance(0.8) ? ['image/png'] : ['text/html', 'image/png'] };
@@ -222,37 +133,4 @@ const begin = (any, sys) => {
     set: { enabled: true, send: true, receive: true, images: chance(0.85), mode: chance(0.6) ? 'instant' : 'switch', historySize: 5, maxKB: 256, skipConcealed: chance(0.8), queueLatest: chance(0.4), queue: true } };
 };
 
-(async () => {
-  const lines = [], want = [], from = [];
-  for (let k = 0; k < Number(runs); k++) {
-    const seed = Number(seed0) + k, sys = ['linux', 'windows', 'mac'][k % 3], any = random(seed), b = begin(any, sys);
-    w = new World(JSON.parse(JSON.stringify(b)));
-    w.begin(b.watched);
-    const put = (m) => { lines.push(JSON.stringify(m)); want.push(JSON.stringify(w.said.splice(0))); from.push(`seed ${seed} ${sys}`); };
-    put(b);
-    for (const m of talk(any, w)) { const o = JSON.parse(JSON.stringify(m)); await w.op(o); put(o); }
-    lines.push('{"op":"end"}'); want.push('[]'); from.push('end');
-  }
-  w = null;
-  const c = cp.spawnSync(program, { input: `${lines.join('\n')}\n`, maxBuffer: 1 << 30 });
-  const got = c.stdout.toString().split('\n');
-  // A picture's id is made up by each: told by which one it is. And half an emoji isn't kept by the C++ one.
-  const same = () => { const ids = new Map(); return (s) => s.replace(/"id":"([0-9a-f]{16})"/g, (_, x) => { if (!ids.has(x)) ids.set(x, ids.size); return `"id":${ids.get(x)}`; }); };
-  let a = same(), b = same(), things = 0;
-  for (let k = 0; k < want.length; k++) {
-    if (from[k] === 'end') { a = same(); b = same(); }
-    const x = a(want[k]).replace(/\\ud83d(?=")/g, ''), y = b(got[k] || 'nothing');
-    if (x !== y) {
-      const tidy = (v) => v.replace(/([\w+/])\1{30,}/g, '$1..'), [p, q] = [tidy(x), tidy(y)];
-      let at = 0;
-      while (p[at] === q[at] && at < p.length) at++;
-      const was = lines.slice(Math.max(0, k - 12), k + 1).filter((_, i, all) => from[k - all.length + 1 + i] === from[k]);
-      real.print(`${from[k]}, step ${k}:\n${was.map((v) => `  ${tidy(v).slice(0, 300)}`).join('\n')}\n js  ${p.slice(Math.max(0, at - 200), at + 300)}\n cpp ${q.slice(Math.max(0, at - 200), at + 300)}\n${String(c.stderr).slice(0, 3000)}`);
-      process.exit(1);
-    }
-    things += JSON.parse(x).length;
-  }
-  assert.strictEqual(c.status, 0, String(c.stderr).slice(0, 3000));
-  real.print(`clip: ${runs} conversations, ${want.length} steps, ${things} things said, the same with both (seed ${seed0})`);
-  process.exit(0);
-})().catch((e) => { real.print(e); process.exit(1); });
+compare({ World: Many, begin, talk, what: 'clip' });

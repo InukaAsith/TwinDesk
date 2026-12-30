@@ -4,6 +4,7 @@
 #pragma once
 #include "loop.h"
 #include <algorithm>
+#include <atomic>
 #include <chrono>
 #include <cmath>
 #include <limits>
@@ -39,7 +40,7 @@ public:
   }
   void drop() { clear(), has_ = false, since_ = 0; }
 
-  static inline uint64_t count = 0; // of all of them, for the log
+  static inline std::atomic<uint64_t> count{0}; // of all of them, on any thread, for the log
 
 private:
   void schedule(int ms) {
@@ -90,6 +91,30 @@ private:
   std::function<double()> now_;
   double at_ = 0;
   std::optional<double> rx_;
+};
+
+// Another computer's wheel here, faster or slower (shared/wheelscale.js). What's injected is whole; the rest waits for the next.
+class WheelScale {
+public:
+  std::pair<double, double> scale(double dx, double dy, double speed) {
+    const double f = std::isfinite(speed) ? std::max(0.25, std::min(4.0, speed)) : 1;
+    const double x = step(rx_, dx, f);
+    return {x, step(ry_, dy, f)};
+  }
+
+private:
+  static double sign(double v) { return v > 0 ? 1 : v < 0 ? -1 : 0; }
+  static double step(double &rest, double d, double f) {
+    if (d == 0 || std::isnan(d)) return 0;
+    const double sum = rest + d * f;
+    if (!std::isfinite(d * f) || !std::isfinite(sum)) return 0;
+    double o = std::trunc(sum);
+    if (f == 1) o = d == std::trunc(d) && std::fabs(rest) == 0.5 ? d : o + (std::fabs(std::fmod(sum, 1)) > 0.5 ? sign(sum) : 0);
+    if (sign(o) != sign(d)) o = 0; // never against the way it turned
+    rest = sum - o;
+    return o == 0 ? 0 : o;
+  }
+  double rx_ = 0, ry_ = 0;
 };
 
 } // namespace td

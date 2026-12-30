@@ -16,11 +16,12 @@ const sleep = (ms) => new Promise((ok) => setTimeout(ok, ms));
 const started = [];
 process.on('exit', () => { for (const p of started) p.kill('SIGKILL'); });
 
+const heard = pixels ? require('./sound.js')() : null; // Linux: each with a PulseAudio of its own
 const all = [];
 class Computer {
-  constructor(role, dir, display) {
+  constructor(role, dir, display, env = {}) {
     this.name = role; this.display = display; this.said = []; this.at = 0; this.err = '';
-    this.p = cp.spawn(program, [role, dir, tdscreen], { env: { ...process.env, ...(display ? { DISPLAY: display } : {}) } });
+    this.p = cp.spawn(program, [role, dir, tdscreen], { env: { ...process.env, ...(display ? { DISPLAY: display } : {}), ...env } });
     started.push(this.p); all.push(this);
     this.p.stderr.on('data', (d) => { this.err += d; });
     this.gone = new Promise((ok) => this.p.on('close', (code, signal) => ok(signal || code)));
@@ -119,6 +120,35 @@ async function share(from, to, title) {
   from.op('mode', { mode: 'off' });
 }
 
+// This computer's sound with its screen: a tone in the sharer's PulseAudio comes out of the viewer's, only when it's asked for.
+async function sound(from, to, a, b) {
+  const { record, tone, measure } = heard;
+  a.pactl('load-module', 'module-null-sink', 'sink_name=twindesk_cap', 'rate=48000');
+  a.pactl('load-module', 'module-remap-source', 'master=twindesk_cap.monitor', 'source_name=twindesk_sound', 'source_properties=device.description=TwinDesk-Sound');
+  a.pactl('set-default-sink', 'twindesk_cap');
+  from.op('config', { sound: 'TwinDesk-Sound' }); // a new stream, now with it
+  await to.view('it with sound', (v) => v.watch.state === 'on' && v.watch.audio && v.in && v.in.fps > 0);
+  const t = tone(a.env);
+  await sleep(1500);
+  const out = record(a.env, 'twindesk_cap.monitor'), got = record(b.env, 'spk.monitor');
+  await sleep(6000);
+  out.stop(); got.stop();
+  const [x, y] = [out, got].map(measure), late = y.marks.map((m) => m - x.marks.filter((n) => n < m).pop()).filter((v) => v >= 0).sort((p, q) => p - q);
+  console.log(`${which}: the sound with the screen: level ${y.level.toFixed(3)} of ${x.level.toFixed(3)}, off ${(y.off * 100).toFixed(2)}% (as played ${(x.off * 100).toFixed(2)}%), late ${Math.round(late[late.length >> 1])} ms`);
+  assert(Math.abs(y.level - x.level) < 0.03 && y.off <= x.off + 0.03 && !y.mono && late.length > 2 && late[late.length >> 1] < 200, 'the sound isn’t what was played');
+  to.op('config', { mute: true });
+  await sleep(500);
+  const none = record(b.env, 'spk.monitor');
+  await sleep(1000);
+  none.stop();
+  assert(measure(none).level < 0.001, 'muted, and still heard');
+  to.op('config', { mute: false });
+  from.op('config', { sound: '' });
+  await to.view('it without', (v) => v.watch.state === 'on' && !v.watch.audio && v.in && v.in.fps > 0);
+  await until('nothing plays', () => (b.pactl('list', 'short', 'sink-inputs') === '' ? true : b.pactl('list', 'short', 'sink-inputs')));
+  t.stop();
+}
+
 (async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'tdboth-'));
   fs.symlinkSync(tdscreenAt, tdscreen = path.join(dir, 'tdscreen'));
@@ -128,8 +158,9 @@ async function share(from, to, title) {
     fs.writeFileSync(`${dir}/fp`, new (require('crypto').X509Certificate)(fs.readFileSync(`${dir}/cert.pem`)).fingerprint256.replace(/:/g, '').toLowerCase());
     const a = pixels ? await screenOf('1280x720') : '', b = pixels ? await screenOf('1280x720') : '';
     if (pixels) for (const d of [a, b]) started.push(cp.spawn(pixels, ['paint', '600'], { env: { ...process.env, DISPLAY: d } }));
+    const [pa, pb] = heard ? await Promise.all([heard.computer('a'), heard.computer('b')]) : [{}, {}];
     if (which === 'tds') {
-      const host = new Computer('host', dir, a), guest = new Computer('guest', '-', b);
+      const host = new Computer('host', dir, a, pa.env), guest = new Computer('guest', '-', b, pb.env);
       await pair(host, guest);
       await share(host, guest, 'Host');
       await share(guest, host, 'Guest');
@@ -137,6 +168,7 @@ async function share(from, to, title) {
       // The capture breaks: it goes on by itself.
       guest.op('open');
       await guest.view('a picture', (v) => v.watch.state === 'on' && v.in && v.in.fps > 0);
+      if (heard) await sound(host, guest, pa, pb);
       await breaks(host, guest);
       // The connection ends, and is there again: so is the picture.
       guest.op('disconnect');
@@ -163,13 +195,14 @@ async function share(from, to, title) {
       await Promise.all([host.end(), guest.end()]);
     } else {
       // One without TdStream: nothing of it is offered, it goes through WebRTC.
-      const old = new Computer('guest', '-', b), host2 = new Computer('host', dir, a);
+      const old = new Computer('guest', '-', b, pb.env), host2 = new Computer('host', dir, a, pa.env);
       old.op('has', { on: false });
       await pair(host2, old);
       await share(host2, old, 'Host');
       await share(old, host2, 'Guest');
       old.op('open');
       await old.view('a picture', (v) => v.watch.state === 'on' && v.in && v.in.fps > 0);
+      if (heard) await sound(host2, old, pa, pb);
       await breaks(host2, old);
       for (const c of [host2, old]) assert(!c.said.some((m) => m[0] === 'sent' && /^tds\./.test(m[1].t)));
       await Promise.all([host2.end(), old.end()]);

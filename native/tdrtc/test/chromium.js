@@ -1,14 +1,14 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
-// tdRTC with a real Chromium: electron test/chromium.js <mirror> [seconds]. A picture that says the time and a tone go to
+// tdRTC with a real Chromium: electron test/chromium.js <mirror> [seconds] [relay: only through today's shared/turn.js]. A picture that says the time and a tone go to
 // mirror.cpp and come back; the page checks every picture and measures how old it is.
 'use strict';
 const { app, BrowserWindow, ipcMain } = require('electron');
 const cp = require('child_process');
-const [program, seconds = '8'] = process.argv.slice(2).filter((a) => !a.startsWith('-') && !/chromium\.js$/.test(a));
+const [program, seconds = '8', relay] = process.argv.slice(2).filter((a) => !a.startsWith('-') && !/chromium\.js$/.test(a));
 app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required');
 app.commandLine.appendSwitch('disable-renderer-backgrounding');
 
-function page(seconds) {
+function page(seconds, ice) {
   const { ipcRenderer } = require('electron');
   const W = 1280, H = 720, N = 20, CELL = 64;
   const c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d');
@@ -22,7 +22,7 @@ function page(seconds) {
   draw(); setInterval(draw, 1000 / 30);
   const ctx = new AudioContext({ sampleRate: 48000 }), osc = ctx.createOscillator(), dest = ctx.createMediaStreamDestination();
   osc.frequency.value = 1000; osc.connect(dest); osc.start();
-  const a = new RTCPeerConnection(), b = new RTCPeerConnection();
+  const a = new RTCPeerConnection(ice), b = new RTCPeerConnection(ice);
   const mine = c.captureStream(30).getVideoTracks()[0]; mine.contentHint = 'motion';
   const tr = a.addTransceiver(mine, { direction: 'sendonly' }); a.addTransceiver(dest.stream.getAudioTracks()[0], { direction: 'sendonly' });
   tr.setCodecPreferences(RTCRtpSender.getCapabilities('video').codecs.filter((x) => /h264/i.test(x.mimeType)).concat(RTCRtpSender.getCapabilities('video').codecs.filter((x) => !/h264/i.test(x.mimeType))));
@@ -65,7 +65,17 @@ function page(seconds) {
 }
 
 app.whenReady().then(async () => {
-  const c = cp.spawn(program, ['loopback'], { stdio: ['pipe', 'pipe', 'inherit'] });
+  let ice = { iceServers: [] };
+  if (relay) {
+    const s = require('net').createServer().listen(0, '127.0.0.1');
+    await new Promise((ok) => s.once('listening', ok));
+    const { port } = s.address();
+    await new Promise((ok) => s.close(ok));
+    const turn = new (require('../../../shared/turn.js').TurnThread)({ port });
+    await turn.start();
+    ice = turn.ice();
+  }
+  const c = cp.spawn(program, ['loopback', JSON.stringify(ice)], { stdio: ['pipe', 'pipe', 'inherit'] });
   const w = new BrowserWindow({ width: 900, height: 600, webPreferences: { nodeIntegration: true, contextIsolation: false, backgroundThrottling: false } });
   await w.loadURL('data:text/html,<body>');
   w.webContents.on('console-message', (e) => console.log('page:', e.message));
@@ -80,5 +90,5 @@ app.whenReady().then(async () => {
     console.log(good ? 'ok: pictures and sound through tdRTC and back' : `FAIL (it ended with ${code})`);
     app.exit(good ? 0 : 1);
   });
-  await w.webContents.executeJavaScript(`(${page})(${seconds})`);
+  await w.webContents.executeJavaScript(`(${page})(${seconds}, ${JSON.stringify(ice)})`);
 });

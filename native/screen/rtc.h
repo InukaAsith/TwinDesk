@@ -7,6 +7,7 @@
 #include "../engine/screencodec.h"
 #include "../tdrtc/peer.h"
 #include "screen.h"
+#include "screensound.h"
 #include <atomic>
 #include <mutex>
 #include <thread>
@@ -62,13 +63,14 @@ private:
   int w_, h_, ticks_ = 0;
   struct { uint64_t bytes = 0, encoded = 0, at = 0; } last_;
   RtcThread line_;
+  std::unique_ptr<ScreenSoundOut> sound_;
   std::unique_ptr<Share> share_; // last: its threads use all of the above
 };
 
 // The viewer: answers an offer; its pictures go to `view`.
 class RtcViewer {
 public:
-  RtcViewer(View &view, const Json &offer, bool steady, Say say); // {t:'rtc.offer', session, sdp}
+  RtcViewer(View &view, ScreenSoundIn &sound, const Json &offer, bool steady, Say say); // {t:'rtc.offer', session, sdp}
   ~RtcViewer() { line_.end(); }
   void ice(const Json &m);
   void stats(int width, int height); // says them, once a second
@@ -76,6 +78,7 @@ public:
 private:
   const Say say_;
   const Json session_;
+  int64_t soundTime_ = -1; // the last packet's, counted on past 32 bits
   int pictures_ = 0, refused_ = 0; // on its thread, as the rest
   struct { uint64_t bytes = 0, at = 0; } last_;
   RtcThread line_;

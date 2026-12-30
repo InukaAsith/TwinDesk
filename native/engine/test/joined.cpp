@@ -61,15 +61,15 @@ struct Device {
     o.paired = [them] { return them; };
     o.send = [this](const std::string &d, const Outbox::Entry &e, std::function<bool()> wanted, std::function<void(Outbox::Went)> done) { senders->hand(d, e, std::move(wanted), std::move(done)); };
     box = std::make_unique<Outbox>(loop, *disk, places::join(dir, "outbox.json"), o);
-    fast = Sender::fast(*files);
-    Sender::Hooks s;
+    fast = FileSender::fast(*files);
+    FileSender::Hooks s;
     s.send = [this](const Json &m) { return send(m); };
     s.connected = [this] { return session.has_value(); };
     s.peer = peer;
     s.fast = [this] { return &fast; };
     s.behind = [] { return rnd(20) == 0; };
-    s.batch = [this](const Sender::Progress &p) { if (p.done) over++; };
-    senders = std::make_unique<Senders>(Senders::Hooks{[] { return "x"; }, {}});
+    s.batch = [this](const FileSender::Progress &p) { if (p.done) over++; };
+    senders = std::make_unique<FileSenders>(FileSenders::Hooks{[] { return "x"; }, {}});
     if (os == Receive::Os::Mac) senders->add("x", std::make_unique<FileSend>(loop, *disk, *tx, *box, "", s));
     else senders->add("x", std::make_unique<FileDrop>(loop, *disk, *tx, *box, "", s));
     shared = std::make_unique<Receive::Shared>(loop, *disk, *partials, *tx);
@@ -106,7 +106,6 @@ struct Device {
   }
   bool send(const Json &m) {
     if (!session) return false;
-    if (getenv("SAY") && !m["t"].is("file.chunk") && !m["t"].s().rfind("file", 0)) std::cerr << (host ? "  h " : "  g ") << m.text().substr(0, 330) << std::endl;
     Device *o = other;
     loop.post([o, m, r = o->run] { if (o->session && o->run == r && !o->files->incoming(m)) o->got(m); });
     return true;
@@ -130,7 +129,7 @@ struct Device {
   Device *other = nullptr;
   std::optional<FilesSession> session;
   int run = 0, over = 0, anew = 0, asked = 0; // asked: picked, and not on the list yet
-  Sender::Fast fast;
+  FileSender::Fast fast;
   std::unique_ptr<Disk> disk;
   std::unique_ptr<Net> net;
   std::unique_ptr<Fx2> fx2;
@@ -140,7 +139,7 @@ struct Device {
   std::unique_ptr<Partials> partials;
   std::unique_ptr<Transfers> tx;
   std::unique_ptr<Outbox> box;
-  std::unique_ptr<Senders> senders;
+  std::unique_ptr<FileSenders> senders;
   std::unique_ptr<Receive::Shared> shared;
   std::unique_ptr<Receive> recv;
   std::unique_ptr<TransferQueue> queue;

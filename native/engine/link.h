@@ -73,6 +73,7 @@ public:
   // By type, after welcome. 'welcome', 'closed' and 'transport' are its own.
   void on(const std::string &type, std::function<void(const Json &)> fn) { handlers_[type].push_back(std::move(fn)); }
   void onState(std::function<void()> fn) { stateFns_.push_back(std::move(fn)); }
+  std::function<void()> heard; // the session's socket brought something, a piece of a big message too
   std::function<void(const Json &, const LinkSockPtr &)> onAny; // instead of the handlers
 
   bool send(const Json &m);
@@ -97,6 +98,7 @@ public:
 
   bool authed() const { return authed_; }
   bool ble() const { return bleNow_; } // the session's socket
+  LinkSockPtr socket() const { return ws_; }
   bool hasSocket() const { return bool(ws_); }
   const Json &pairing() const { return pairing_; }
   void changePairing(const std::function<void(Json &)> &fn) { fn(pairing_), o_.save(pairing_); }

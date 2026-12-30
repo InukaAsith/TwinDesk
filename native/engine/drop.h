@@ -1,6 +1,6 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
 // Who sends the files: Send files, pastes the other side asked for, and what's dragged there. FileDrop is Windows' and Linux'
-// (*/filedrop.js), FileSend the Mac's (mac/filesend.js): one for each device, one Outbox and one Transfers for all. Senders is
+// (*/filedrop.js), FileSend the Mac's (mac/filesend.js): one for each device, one Outbox and one Transfers for all. FileSenders is
 // all of them as one (shared/filedrop-mesh.js, mac/mesh/sendset.js). The bytes go as fast files (files.h), or as file.chunk
 // messages. Files and folders are looked at, read and hashed on Disk's threads.
 // engine/test/sending.js holds them against today's.
@@ -12,7 +12,7 @@
 
 namespace td {
 
-class Sender {
+class FileSender {
 public:
   // What paths come to, folders walked. Links are passed over.
   struct Plan {
@@ -66,10 +66,10 @@ public:
   };
 
   // device: what outbox knows it by, "" with a single one. disk, tx and outbox outlive this.
-  Sender(Loop &loop, Disk &disk, Transfers &tx, Outbox &outbox, std::string device, Hooks hooks) : loop_(loop), disk_(disk), tx_(tx), outbox_(outbox), device_(std::move(device)), on_(std::move(hooks)) {}
-  virtual ~Sender() = default;
-  Sender(const Sender &) = delete;
-  Sender &operator=(const Sender &) = delete;
+  FileSender(Loop &loop, Disk &disk, Transfers &tx, Outbox &outbox, std::string device, Hooks hooks) : loop_(loop), disk_(disk), tx_(tx), outbox_(outbox), device_(std::move(device)), on_(std::move(hooks)) {}
+  virtual ~FileSender() = default;
+  FileSender(const FileSender &) = delete;
+  FileSender &operator=(const FileSender &) = delete;
 
   // ---- from the device
   virtual void message(const Json &m) = 0; // file.accept, .refuse, .done, .cancel, files.done, files.ctl, drag.end, drag.policy
@@ -146,18 +146,18 @@ private:
 };
 
 // Windows and Linux. A file is offered once there's room for it, and counts until the other side has it.
-class FileDrop final : public Sender {
+class FileDrop final : public FileSender {
 public:
   struct Drag {
     std::string id; // "": nothing can go
     Plan plan;
   };
-  using Sender::Sender;
+  using FileSender::FileSender;
   ~FileDrop() override;
 
   void message(const Json &m) override;
   void closed() override;
-  using Sender::plan;
+  using FileSender::plan;
   Plan plan(const std::vector<std::string> &paths) const override { return planOf(paths); }
   static Plan planOf(const std::vector<std::string> &paths);
   bool cancelBatch(const std::string &batch) override;
@@ -175,6 +175,7 @@ public:
 
   Json last; // the newest result, for the page
   const std::deque<Json> &sent() const { return sent_; } // the finished ones, newest first
+  void clear() { sent_.clear(), last = Json(); }
 
 private:
   struct File;
@@ -253,7 +254,7 @@ private:
 };
 
 // The Mac. Every file of a batch is offered at once; a few go at a time.
-class FileSend final : public Sender {
+class FileSend final : public FileSender {
 public:
   using Recent = std::shared_ptr<std::deque<Json>>; // {name, size, at, ok, where or error}, newest first
   FileSend(Loop &loop, Disk &disk, Transfers &tx, Outbox &outbox, std::string device, Hooks hooks, Recent recent = {});
@@ -262,7 +263,7 @@ public:
   void message(const Json &m) override;
   void opened(); // a session starts: before connected()
   void closed() override; // and there's no other
-  using Sender::plan;
+  using FileSender::plan;
   Plan plan(const std::vector<std::string> &paths) const override { return planOf(paths); }
   static Plan planOf(const std::vector<std::string> &paths);
   bool cancelBatch(const std::string &batch) override;
@@ -338,18 +339,18 @@ private:
 };
 
 // Several devices.
-class Senders {
+class FileSenders {
 public:
   struct Hooks {
     std::function<std::string()> selected; // "": none
     std::function<std::string()> partner; // the device the pointer is with, while we drive it
   };
-  explicit Senders(Hooks hooks) : on_(std::move(hooks)) {}
-  Sender &add(const std::string &device, std::unique_ptr<Sender> s); // kept when the device goes
-  Sender *find(const std::string &device) const;
-  Sender *selected() const { return find(on_.selected ? on_.selected() : ""); }
-  Sender *partner() const;
-  std::vector<Sender *> all() const;
+  explicit FileSenders(Hooks hooks) : on_(std::move(hooks)) {}
+  FileSender &add(const std::string &device, std::unique_ptr<FileSender> s); // kept when the device goes
+  FileSender *find(const std::string &device) const;
+  FileSender *selected() const { return find(on_.selected ? on_.selected() : ""); }
+  FileSender *partner() const;
+  std::vector<FileSender *> all() const;
   template <class T> std::vector<T *> each() const {
     std::vector<T *> l;
     for (auto *s : all()) if (auto *t = dynamic_cast<T *>(s)) l.push_back(t);
@@ -366,7 +367,7 @@ public:
 
 private:
   const Hooks on_;
-  std::vector<std::pair<std::string, std::unique_ptr<Sender>>> all_;
+  std::vector<std::pair<std::string, std::unique_ptr<FileSender>>> all_;
 };
 
 } // namespace td

@@ -17,6 +17,7 @@ else
 fi
 ids=
 for f in $eng; do $cc -c ../engine/$f.cpp -o "out/e-$f.o" & ids="$ids $!"; done
+[ -z "$pixels" ] || $cc $(pkg-config --cflags opus) sound.cpp test/sound.cpp -o out/sound-test $(pkg-config --libs opus) & ids="$ids $!"
 $cc -c test/both.cpp -o out/e-both.o & ids="$ids $!"
 [ -z "$pixels" ] || for f in $alone; do $cc -c ../engine/$f.cpp -o "out/a-$f.o" & ids="$ids $!"; done
 for id in $ids; do wait "$id"; done
@@ -33,4 +34,6 @@ done
 # With today's app: ELECTRON=<path to electron>, on Linux.
 [ -z "$ELECTRON" ] || [ -z "$pixels" ] || { node test/today.js "$ELECTRON" out/both-test out/tdscreen $pixels & ids="$ids $!"; }
 for id in $ids; do wait "$id" || bad=1; done
+# Sound, on Linux: when nothing else runs, as it looks at how late things are.
+[ -z "$pixels" ] || { out/sound-test && node test/sound.js out/tdsound $ELECTRON; } || bad=1
 exit $bad
