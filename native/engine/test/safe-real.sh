@@ -11,7 +11,10 @@ if [ "$(uname)" = Darwin ]; then # a password any program may read, or macOS ask
   sed 's/^\["\(.*\)"\]$/{"op":"open","v":"\1"}/' "$work/fresh" | "$1" system Fresh "$work/a" | grep -q '^\["eA=="\]$'
   security add-generic-password -a TwinDesk -s "TwinDesk Safe Storage" -w "$(openssl rand -base64 16)" -A "$work/t.keychain"
 fi
-"$ELECTRON" "$(at "$PWD/safe-real.js")" "$(at "$1")" "$(at "$work/a")" 1
+"$ELECTRON" "$(at "$PWD/safe-real.js")" "$(at "$1")" "$(at "$work/a")" 1 || {
+  [ "$(uname)" != Darwin ] || security dump-keychain "$work/t.keychain" | grep -E '"(svce|acct)"' # the names there, no passwords
+  exit 1
+}
 printf '%s\n' '{"op":"seal","v":"eA=="}' '{"op":"pfx","dir":"'"$(at "$work/b")"'"}' | "$1" system TwinDesk "$(at "$work/b")" | tr -d '\r' > "$work/said"
 printf '[["x","%s"]]' "$(sed -n '1s/^\["\(.*\)"\]$/\1/p' "$work/said")" > "$work/b/sealed.json"
 sed -n '2s/.*"fp":"\([0-9a-f]*\)".*/\1/p' "$work/said" | tr -d '\n' > "$work/b/fp"
