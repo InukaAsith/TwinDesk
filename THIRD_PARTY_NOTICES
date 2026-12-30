@@ -166,6 +166,14 @@ License: BSD-3-Clause — Copyright (C) 2001-2023 Xiph.Org, Skype Limited, Octas
 Inside TwinDesk 4's tdsound and tdscreen for the Mac and Windows, and the Android app, for sound; the Linux packages use the system's.
 
 
+Ada
+---
+Source:  https://github.com/ada-url/ada (2.9.2, one file: native/ada)
+License: MIT (or Apache-2.0) — Copyright 2023 Yagiz Nizipli and Daniel Lemire
+
+Reads web addresses in TwinDesk 4's engine, as in Node.js.
+
+
 Downloaded at run time (not included in this repository)
 --------------------------------------------------------
 Virtual Display Driver — https://github.com/VirtualDrivers/Virtual-Display-Driver — MIT.
