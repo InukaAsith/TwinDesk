@@ -28,7 +28,7 @@
 //
 //   const u = unlockHost({ helper, hub | link, name(), on?() (Full KVM › Biometric unlock, off by default), asks?() (on),
 //     phones?() (Allow phones, off), computers?() (Allow computers, off), may?(id, cls) (mesh manager: may it unlock),
-//     wrap?, enroll?({user, key, pub, kind, name, secret, k?, wrapped?}), remove?(key), push? })
+//     words? (another platform's wording for a message here), wrap?, enroll?({user, key, pub, kind, name, secret, k?, wrapped?}), remove?(key), push? })
 //   u.state() → { on, keys, phones, locked, busy, error } ; u.add(phoneId, secret?) ; u.drop(key) ; await u.refresh()
 'use strict';
 
@@ -46,6 +46,7 @@ const str = (v, n = 200) => (typeof v === 'string' ? v.slice(0, n) : '');
 
 function unlockHost(o) {
   const helper = o.helper;
+  const say = (words) => (o.words && o.words[words]) || words; // the Mac names its own service (mac/unlock.js)
   const enabled = () => (o.on ? !!o.on() : true);
   const asks = () => (o.asks ? !!o.asks() : false); // Ask the phone when the lock screen opens (off: only its Unlock asks)
   const allows = (cls) => (cls === 'computer' ? (o.computers ? !!o.computers() : false) : (o.phones ? !!o.phones() : false));
@@ -169,7 +170,7 @@ function unlockHost(o) {
       case 'unlock.want': {
         if (!allowed(from)) return sendTo(from, { t: 'unlock.done', ok: false, why: 'Not allowed to unlock this computer' });
         if (!fits(from, str(m.key, 64))) return sendTo(from, { t: 'unlock.done', ok: false, why: 'Add it again on this computer' });
-        if (!s) return sendTo(from, { t: 'unlock.done', ok: false, why: 'Full KVM isn’t running on this computer' });
+        if (!s) return sendTo(from, { t: 'unlock.done', ok: false, why: say('Full KVM isn’t running on this computer') });
         if (!local(from)) return sendTo(from, { t: 'unlock.done', ok: false, why: OFF_NET });
         try {
           const r = await s.request('unlockChallenge', { key: str(m.key, 64) }, 5000);
@@ -180,7 +181,7 @@ function unlockHost(o) {
       }
       case 'unlock.sign': {
         const nonce = str(m.nonce, 80);
-        if (!s) return sendTo(from, { t: 'unlock.done', nonce, ok: false, why: 'Full KVM isn’t running on this computer' });
+        if (!s) return sendTo(from, { t: 'unlock.done', nonce, ok: false, why: say('Full KVM isn’t running on this computer') });
         if (!allowed(from) || !fits(from, str(m.key, 64))) { s.send('unlockNo', { nonce }); return sendTo(from, { t: 'unlock.done', nonce, ok: false, why: 'Not allowed to unlock this computer' }); }
         if (!local(from)) return sendTo(from, { t: 'unlock.done', nonce, ok: false, why: OFF_NET });
         try {
@@ -269,8 +270,8 @@ function unlockHost(o) {
   async function add(phone, secret) {
     if (!o.enroll) throw new Error('Not here');
     if (busy) throw new Error('Busy');
-    if (!enabled()) throw new Error('Turn on Biometric unlock first');
-    if (!svc()) throw new Error('Turn on Full KVM first');
+    if (!enabled()) throw new Error(say('Turn on Biometric unlock first'));
+    if (!svc()) throw new Error(say('Turn on Full KVM first'));
     if (!allowed(phone)) throw new Error('That device isn’t connected, or isn’t allowed to unlock this computer');
     if (!local(phone)) throw new Error(OFF_NET);
     const rid = crypto.randomBytes(8).toString('hex');

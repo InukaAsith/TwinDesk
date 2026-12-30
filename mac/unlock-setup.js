@@ -61,6 +61,7 @@ class UnlockSetup {
   // This build carries the service (mac/build-app.sh, TWINDESK_MAC_UNLOCK=1).
   available() { return fs.existsSync(path.join(this.dir, 'files.sha256')); }
   installed() { return fs.existsSync(this.tool); }
+  left() { return fs.existsSync(this.undo); } // an undo that stopped half way leaves it (setup.sh)
 
   _sums() {
     const rows = fs.readFileSync(path.join(this.dir, 'files.sha256'), 'utf8').trim().split('\n').map((l) => l.split(/\s+/));

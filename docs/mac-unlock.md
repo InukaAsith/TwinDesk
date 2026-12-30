@@ -1,8 +1,8 @@
 # Unlocking a Mac with a phone
 
-Status: step 2. The root service, the lock screen add-on (`mac-helper/unlock/`), and the Mac app's side (`mac/unlock.js`)
-are here, with install, uninstall and undo. It has no settings page, only a build made with `TWINDESK_MAC_UNLOCK=1` carries
-it, and there everything is off until turned on. One-to-one only, not Multi-device. The app's side and the installer have
+Status: step 4. The root service, the lock screen add-on (`mac-helper/unlock/`), and the Mac app's side (`mac/unlock.js`)
+are here, with install, uninstall and undo, and a settings page (`mac/ui-macunlock.js`, Phone unlock). Only a build made
+with `TWINDESK_MAC_UNLOCK=1` carries the service and shows the page, and there everything is off until turned on. One-to-one only, not Multi-device. The app's side and the installer have
 only run against stand-ins, and nothing here has run on a Mac with System Integrity Protection on.
 
 It follows Linux's Biometric unlock ([full-kvm.md](full-kvm.md#biometric-unlock)): the phone signs a one-time code
@@ -62,7 +62,8 @@ the service again. Only root can do that.
 ## Starting the attempt
 
 macOS runs the add-on only when somebody tries to unlock, so the phone's yes alone opens nothing. The app's helper wakes
-the screen and presses 1 and Return, as TwinDesk's keyboard sharing presses keys (`CGEventPost`), which needs Accessibility.
+the screen and presses 1 and Return, as TwinDesk's keyboard sharing presses keys (`CGEventPost`), which needs Accessibility (System Settings › Privacy &
+Security; macOS 27.3 calls the list System & App Protection Override).
 Never the password: TwinDesk doesn't know it. It presses only while the service still has a yes waiting, twice at most, and
 looks whether the screen is locked right before each key. That makes it very unlikely, not impossible, that a key lands in
 an app: the Mac can be unlocked in the moment between the look and the key. It would be a 1 or a Return. If macOS asked and the add-on's yes

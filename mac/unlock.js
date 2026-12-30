@@ -7,7 +7,7 @@
 //
 // macOS asks for the phone's yes only when somebody tries to unlock. So after the yes the helper wakes the screen and
 // starts an attempt itself (UnlockStart.swift), and only while the service still has a yes waiting. If the helper
-// may not (no Accessibility), the person has the same few seconds to press a key and Return. The phone hears
+// may not (no Accessibility; on macOS 27.3, System & App Protection Override), the person has the same few seconds to press a key and Return. The phone hears
 // "unlocked" when the Mac is, not when the service said yes.
 'use strict';
 
@@ -19,9 +19,15 @@ const AGAIN_MS = 3000; // macOS took no attempt from the first keys: once more
 const WAIT_MS = 9500; // the service's 8 s, and the second the unlocking takes
 const LOOK_MS = 200;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+// unlock-host.js is shared with Windows and Linux, where these name their Full KVM service.
+const MAC_WORDS = {
+  'Full KVM isn’t running on this computer': 'Phone unlock isn’t running on this Mac',
+  'Turn on Full KVM first': 'Phone unlock isn’t running on this Mac',
+  'Turn on Biometric unlock first': 'Turn on Phone unlock first',
+};
 
 // What unlock-host.js sees as the service: `unlockSign` also makes the attempt, and answers when the Mac is unlocked.
-function withAttempt(svc, helper, t = {}) {
+function withAttempt(svc, helper, t = {}, done = () => {}) {
   const wakeMs = t.wake ?? WAKE_MS, againMs = t.again ?? AGAIN_MS, waitMs = t.wait ?? WAIT_MS;
   let running = false;
 
@@ -44,7 +50,7 @@ function withAttempt(svc, helper, t = {}) {
       await sleep(LOOK_MS);
     }
     throw new Error(refused
-      ? 'TwinDesk may not press keys on this Mac (Accessibility). Tap Unlock again, then press any letter and Return on the Mac'
+      ? 'TwinDesk may not press keys on this Mac: allow it in Privacy & Security (Accessibility, or System & App Protection Override). Tap Unlock again, then press any letter and Return on the Mac'
       : 'The Mac didn’t take it. Tap Unlock again, then press any letter and Return on the Mac');
   }
 
@@ -60,7 +66,12 @@ function withAttempt(svc, helper, t = {}) {
         const woke = Date.now();
         Promise.resolve(helper.request('unlockWake', {})).catch(() => {}); // while the service checks: it takes a moment
         const r = await svc.request(cmd, args, ms);
-        return r.how === 'next' ? await attempt(woke) : r;
+        const got = r.how === 'next' ? await attempt(woke) : r;
+        done('');
+        return got;
+      } catch (e) {
+        done(e.message);
+        throw e;
       } finally { running = false; }
     },
   };
@@ -75,11 +86,12 @@ function macUnlock({ link, helper, settings, save, push, name, setup = new Unloc
     return s.phoneUnlock;
   };
   const is = (k) => set()[k] === true;
-  let busy = '', error = '';
+  let busy = '', error = '', failed = ''; // failed: why the last unlock didn't open the Mac
 
   const change = async (cmd, args, prompt) => setup.approve((await svc.request(cmd, args)).code, prompt);
   const host = unlockHost({
-    helper: { svc: withAttempt(svc, helper, times) },
+    helper: { svc: withAttempt(svc, helper, times, (why) => { failed = why; push(); }) },
+    words: MAC_WORDS,
     link,
     name,
     push,
@@ -95,10 +107,11 @@ function macUnlock({ link, helper, settings, save, push, name, setup = new Unloc
   const apply = () => { if (is('on')) svc.start(); else svc.stop(); };
   const state = () => {
     const h = host.state();
-    return { ...h, busy: busy || h.busy, error: error || h.error, installed: setup.installed() };
+    return { ...h, busy: busy || h.busy, error: error || h.error, failed, installed: setup.installed(), left: !!(setup.left && setup.left()) };
   };
   async function turn(key, on) {
     set()[key] = on === true;
+    failed = '';
     save();
     apply();
     await host.changed();

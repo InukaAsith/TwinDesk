@@ -96,6 +96,8 @@
 
   const register = UI.tab;
   UI.tab = function (def) {
+    // keep: a page about this computer, shown or not by its own rule alone, whatever is connected (mac/ui-macunlock.js).
+    if (def.keep) return register.call(UI, def);
     const mine = def.hidden;
     // In Explore's preview a device page shows as it would with the device (its own rule waits for one).
     const own = mine && ((s) => (previewing(s) && !ALWAYS.includes(UI.baseOf(def)) ? false : mine(s)));

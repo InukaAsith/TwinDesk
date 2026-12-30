@@ -273,6 +273,7 @@ test('no Accessibility: the person presses the keys, and it opens', { press: asy
 test('no Accessibility and nobody there: the phone is told, not “unlocked”', { press: async () => { throw new Error('Accessibility'); } }, async (a) => {
   await a.ready(); a.lock(); const r = await a.phone.unlock();
   assert.strictEqual(r.ok, false); assert.match(r.why, /Accessibility/); assert.ok(a.locked);
+  assert.match(a.u.state().failed, /Accessibility/); // the page says: not working, use your password
 });
 test('the first keys come to nothing: once more, never a third time', { press: async () => ({ pressed: true }) }, async (a) => {
   await a.ready(); a.lock(); assert.strictEqual((await a.phone.unlock()).ok, false);
