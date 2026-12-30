@@ -288,10 +288,26 @@ async function random(both, seed) {
   const types = ['welcome', 'welcome', 'error', 'error', 'pair.nonce', 'pair.ok', 'pair.cancel', 'ping', 'pong', 'idle', 'clip', 'rtc.offer', 'k.mm', 'other'];
   const fields = { welcome: ['macName', 'os', 'resume', 'tail', 'one', 'resumed'], error: ['message'], 'pair.ok': ['token', 'macId', 'macName', 'os'], ping: ['ts'], pong: ['ts'], idle: ['on'], clip: ['text'] };
   const codes = ['busy', 'busy', 'replaced', 'released', 'bad_token', 'version_mismatch', 'pair_refused', 'asleep', 'strange'];
-  const settle = async () => { for (const end = Date.now() + 2500; ;) { await sleep(12); const a = both.map((s) => s.log.length); await sleep(25); if (((Date.now() > end - 2250 || hosts.every((h) => [...h.live].length === h.socks.filter((w) => w.readyState < 3).length)) && a[0] === a[1] && a[0] === both[0].log.length && a[1] === both[1].log.length) || Date.now() > end) return; } };
+  // Both have said as much, and neither is in the middle of dialling: that ends with a hello, a pair.start or a refusal.
+  const dialling = (s, h) => {
+    const x = s.log.filter((l) => l[0] === 'link' && l[1] === 'state').pop();
+    if (x && x[3] && x[3].phase === 'connecting') return true;
+    const w = h.socks[h.socks.length - 1];
+    return (x ? x[2].state === 'connecting' : old > 0) && !(w && w.readyState === 1 && w.log.length);
+  };
+  const settle = async () => {
+    const began = Date.now(), same = () => both[0].log.length === both[1].log.length;
+    for (;;) {
+      const n = both.map((s) => s.log.length);
+      await sleep(60);
+      const past = Date.now() - began, still = both.every((s, k) => s.log.length === n[k]);
+      if (same() && still && (past > 2500 || !both.some((s, k) => dialling(s, hosts[k]))) && (past > 250 || hosts.every((h) => [...h.live].length === h.socks.filter((w) => w.readyState < 3).length))) return true;
+      if (past > 6000) return false;
+    }
+  };
   await sleep(150);
   for (let k = 0; k < 40; k++) {
-    await settle();
+    if (!await settle()) break; // one said more than the other: shown below
     const ws = hosts.map((h) => h.socks[h.socks.length - 1]), live = ws.every((w) => w && w.readyState === 1);
     const tell = (m) => ws.forEach((w) => say(w, m));
     switch (live ? r(12) : 11) {

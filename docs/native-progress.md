@@ -3,6 +3,8 @@
 Where the move to native stands, and what can be worked on side by side. Read `docs/native-shell.md` (the rules) first.
 Whoever finishes or starts a piece changes its row here in the same commit.
 
+**4.0 ships without Node.js and without Electron.** What still needs them keeps 4.0 from going out.
+
 Work branch: `native`. 3.6 is closed: nothing here goes to `main` or into a release yet.
 
 ## Rules for working side by side
