@@ -94,6 +94,7 @@ void Sound::fromWin(const Json &m) {
 // Send / Play for the device the sound is with. With several devices the Audio page's switches are the selected device's pair;
 // each device's sound goes by its own (#245).
 bool Sound::on(const char *key) {
+  if (on_.carried && !strcmp(key, "send") && on_.carried()) return false;
   if (on_.sends && !strcmp(key, "send")) return on_.sends();
   const std::string device = on_.current()["deviceId"].s();
   if (on_.consent && on_.current().kind() != Json::Null) return on_.consent(device, !strcmp(key, "send") ? "out" : "in");

@@ -31,6 +31,7 @@ public:
     std::function<std::string()> id; // several devices: the one this Sound is for
     std::function<bool(const std::string &device, const char *dir)> consent; // … and its own pair of switches
     std::function<bool()> sends; // … whether this one's sound goes to it (soundmesh.h), instead of the Send switch
+    std::function<bool()> carried; // the Mac: its sound goes with its screen now, so not here too; apply() when that changes
     std::function<Json()> ice; // a phone on the USB cable (or over Tailscale): WebRTC through its relay
     std::function<void(const std::string &)> log;
   };

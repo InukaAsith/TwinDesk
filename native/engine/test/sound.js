@@ -38,6 +38,8 @@ async function today(script) {
         const mesh = e.mesh;
         s = new Sound({ link, settings: { audio: cfg }, save: () => say('save', cfg), onChange: () => s && say('change'),
           meshHub: mesh ? { consent: { get: (d, svc, dir) => e.consent[`${d}/${dir}`] === true }, setAudioSticky() {} } : null });
+        const on = s._on.bind(s);
+        s._on = (key) => !(key === 'send' && e.carried) && on(key); // mac/audio.js: evaluate()'s screenCarries
         s._ice = () => e.ice || null;
         s._create = function () {
           say('open');
@@ -76,7 +78,7 @@ function script(seed) {
   const speakers = () => (yes(0.05) ? pick('x', {}, null) : list(speaker, yes(0.1) ? 20 : 3));
   const routes = () => (yes(0.2) ? pick(null, 'x', []) : Object.fromEntries(list(() => [pick('dev1', 'dev2', '7', '12', 'x'.repeat(201)), outs()], 4)));
   const cfg = () => ({ send: yes(0.8), receive: yes(0.8), ...(yes(0.9) ? { volume: pick(1, 0.8, 0.333, 0) } : {}), ...(yes() ? { buffer: pick(0, 100, 250, 7) } : {}), muteLocal: yes(0.2), sync: yes(0.3), ...(yes() ? { routes: routes() } : {}) });
-  const env = () => ({ connected: yes(0.85), current: yes(0.85) ? { deviceId: pick('dev1', 'dev1', 'dev2', '7', 'dev1-long-😀-name'), name: pick('Host', 'Höst', '') } : null, ice: pick(null, null, { iceServers: [] }), consent: { 'dev1/out': yes(0.8), 'dev1/in': yes(0.8), 'dev2/out': yes() } });
+  const env = () => ({ connected: yes(0.85), carried: yes(0.1), current: yes(0.85) ? { deviceId: pick('dev1', 'dev1', 'dev2', '7', 'dev1-long-😀-name'), name: pick('Host', 'Höst', '') } : null, ice: pick(null, null, { iceServers: [] }), consent: { 'dev1/out': yes(0.8), 'dev1/in': yes(0.8), 'dev2/out': yes() } });
   const dir = () => pick('m2w', 'm2w', 'w2m', 'w2m', 'x'), session = () => pick(1, 1, 2, 3, 4, '1', null);
   const msg = (t, m) => ({ op: 'message', m: { t, ...m } });
   const state = () => ({ op: 'out', m: { receiving: yes(), sending: yes(), error: pick('', '', 'why', null), ...(yes(0.7) ? { info: { outs: speakers(), lat: pick(0, 20, 22, 40, 41.6, -5, 'x') } } : {}) } });
