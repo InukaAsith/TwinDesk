@@ -200,7 +200,7 @@ Nothing may hold up the pointer, clicks or keys: not files, the clipboard, a sha
 | The window on Windows: WebView2, all that Linux's has, global shortcuts, screen capture in a page | `native/shell/windows` | Electron | `test/run-windows.sh`, in CI |
 
 | What a viewer does on the screen, for the helper: pointer, stylus, fingers, wheel, keys | `native/engine/remoteinput` | `windows/remote-input.js` | `test/remoteinput.js` |
-| The Android viewer: TdStream onto a SurfaceView; WebRTC in the page for older computers and when TdStream finds no way. No sound over TdStream yet | `android/`, `native/tdstream` through the NDK | the page | CI's `android` (an emulator); no real device yet |
+| The Android viewer: TdStream onto a SurfaceView; WebRTC in the page for older computers and when TdStream finds no way | `android/`, `native/tdstream` through the NDK | the page | CI's `android` (an emulator); no real device yet |
 
 **In the preview on Windows,** this computer's screen goes out by `tdscreen` for every device: TdStream, or WebRTC (`tdrtc`, now on Windows
 too) where there's none. The page's own capture is left for what needs a relay (cable, Tailscale, one port). No sound with it yet.
@@ -230,7 +230,7 @@ None of this runs in the app people have: the engine there is still JavaScript i
 | `sockets-win` | Loop, web, files and helper programs on Windows. **Written**, builds and mostly passes on a real Windows; what fails there is under *Now* | – | – | `native` |
 | `files-mesh` | Files over HTTPS with several devices: `Files` for each session, `meshserver` hands over requests as `server` does | `shared/meshfx.js` | – | `native-files` |
 | `files-receive` | Who takes the files: Send files' receivers, and the half-received ones kept to go on with | `*/filerecv.js`, `mac/drop.js`, `shared/{partials,received,atomicfile}.js` | – | `native-files` |
-| `rtc-turn` | tdRTC through a relay: a TURN client over TCP. A phone on the cable or Tailscale, and everything through one port, have no other way | Chromium's | – | job 3 |
+| `rtc-turn` | tdRTC through a relay: a TURN client over TCP. A phone on the cable or Tailscale, and everything through one port, have no other way | Chromium's | – | `native-sound` |
 | `ble-real` | Bluetooth between real devices through the C++ engine: a computer and a phone, two computers, on each system. Needs somebody with the devices | – | `swap` | |
 | `keyring` | The Linux keyring for `Safe::System::passwords` without the window (the lookup is in `native/shell/linux/system.cpp`, `secrets`). On the Mac the Keychain may ask once, as the program isn't the one that saved it | – | – | |
 
@@ -240,7 +240,7 @@ None of this runs in the app people have: the engine there is still JavaScript i
 |---|---|---|---|---|
 | `share-pick` | Choosing TdStream or WebRTC, and falling back by itself (now: TdStream where both have it) | new | – | |
 | `view-android` | **Written.** Left: a real device, sound, a zoomed-in part in full detail, touches on TdStream's own lane, the phone's own screen going out the same way | – | `sound` | `native` |
-| `sound` | Sound both ways with Opus, in time with the picture | `*/sound.js`, `shared/sound-mesh.js` | – | job 3 |
+| `sound` | Sound both ways with Opus, in time with the picture | `*/sound.js`, `shared/sound-mesh.js` | – | `native-sound` |
 | `speed` | Measured against others at the same settings: TdStream has to be the fastest. **Not shown yet** | – | – | |
 
 ### Input and clipboard
@@ -308,6 +308,11 @@ release tags for the old clients: `git fetch --tags`.
   be, isn't taken; at most 500 devices' copies are remembered; a number written as text isn't taken for one.
 - Several devices, Linux: one whose welcome still waits for the files engine as the computer falls asleep is refused, as on the
   Mac; today it's let in. An id over 128 letters can't be vouched for. The round trip is the session's own socket's everywhere.
+- Sound: a saved route has Chromium's own names for the speakers (64 digits), which nobody else can tell apart: such a one plays on the
+  default speaker at its volume, instead of nowhere.
+- `loopback`: the last release while it still loads, and an acquire while it still unloads, wait for it to be done. Today's leaves its
+  modules behind there. `pactl` is asked in English: today's finds no app's stream where the computer's language is another.
+- Sound that comes is played in stereo. Today's window plays it in mono (*Found on the way*).
 
 ## Not moved yet inside finished pieces
 
@@ -381,8 +386,44 @@ release tags for the old clients: `git fetch --tags`.
 - Bluetooth is made up in `test/ble.js` (a helper that isn't one, real connections on this computer). No radio was tried.
 - Wi-Fi in `test/wifi.js` is made up too: an `nmcli` that's a script. No adapter was tried.
 - The Mac with several devices kept dialling a computer's old address after it got another one on the same network, for good. An address that fails now waits its turn, in `mac/mesh/link.js` and in `native/engine/link`.
+- Sound from another device is mono in today's app: both channels come out as their middle, on a sender and a receiver of today's alike
+  (`node native/screen/test/sound.js tdsound electron`). Likely, not proven: Chromium decodes Opus in stereo only if the answer it makes
+  itself says `stereo=1`, and `*/sound-renderer.js` and `mac/audio-rtc.js` change only the one that comes.
 
 ## Handover
+
+### sound
+
+- **Done**, on `native-sound`, one to one with today's: who sends to whom and when, the speakers' routes, one device and several
+  (`engine/{sound,soundroute,soundmesh}`; `test/{sound,soundmesh}.js`: random scripts against `linux/sound.js` and `shared/sound-*.js`).
+- **Done on Linux**: the sound's program, `native/screen/tdsound`. It has the words of today's hidden window, through WebRTC, so it speaks
+  with every older device. `screen/test/sound.cpp`: a simulated line (loss, stops, clocks that drift). `screen/test/sound.js`: a real tone
+  between two PulseAudio servers, with today's app in a real Electron: no gaps, 58 ms late, where today's app is 156 ms late.
+- **Done on Linux**: `loopback.js`, what makes the `TwinDesk-Sound` source (`engine/loopback`, `loopback_linux`: `Loopback::system`).
+  `test/loopback.js`: random scripts against today's, and a real PulseAudio. `pids` has to have the engine's and `tdsound`'s.
+- **Done on Linux**: this computer's sound with its screen (`screen/screensound`, in `tdscreen`): TdStream's own lane, and a track beside the
+  picture through WebRTC. `both.js`: a tone in one PulseAudio comes out of the other's, 51 to 56 ms late, muted when it should be.
+- **Done on the Mac**, on GitHub's (its speaker is a virtual one): the speakers and the capture (`mac/sound.mm`, `test/soundreal.cpp`):
+  another program's tone comes in at its level, nothing of our own does, also not from a program of ours that starts later. A Mac can leave
+  out only apps with a window, so what plays sound calls `SoundSystem::known()` first: a window nobody sees.
+- **Written, builds and runs on Windows** (`windows/sound.cpp`), but GitHub's Windows has no speakers, so nothing was heard there.
+- **Done**: `rtc-turn`, a relay over TCP (`tdrtc/relay`): `Peer::ice` before `offer()` or `answer()`; `tdscreen` and `tdsound` take `ice` as
+  today's windows do. `tdrtc/test/relay.js`: through today's `shared/turn.js` and the C++ one, and a real Chromium through today's. Not
+  tried with a phone on a cable or Tailscale. The Android viewer still asks the page for these.
+- **Done**: the speakers' volume on the Audio page (`sound-local.js`) and "Mute while sending" on Windows and the Mac
+  (`syscapture.js`, `audiohub.js`): `engine/soundlocal`, `test/soundlocal.js`. It asks today's helpers, as today.
+- **For main**: `Sound::Hooks::{acquire,release,setMute}` are `Loopback`'s on Linux and `SoundLocal`'s elsewhere; `carried` on the Mac:
+  its sound goes with its screen now.
+- **Written**: sound over TdStream in the Android viewer (`screen/android/sound.cpp`, AAudio; Opus built with the app). CI's `android` plays a
+  tone on the computer and looks at how loud the tablet plays it. Not on a real phone. It doesn't ask for the audio focus, which the page did:
+  music on the phone goes on beside it.
+- Not heard by anyone on real speakers yet, on any system.
+- **For main**, the screen's sound: `Screens::Hooks::sound` and `soundOff` are `Loopback`'s acquire and release (Linux; elsewhere a label that
+  isn't empty: Windows leaves out the program with that number, or for any other word the engine's own), `playing` is `{on, volume}`
+  from `monitor.mute` and `monitor.volume`, and `applyAudio()` when those change. Without them all is as before.
+- **For main**: one `tdsound` for all devices, as `Child`; each line has the device's `id`. `Sound::Hooks::open` says `{t:'open', id}` to it (and
+  starts it if it isn't there), `toWin` says its words with the `id` put in, what it says goes to the `fromWin` of its `id`, `close` says
+  `{t:'close', id}`; the last one closed: end it. If it ends by itself: `gone()` of each.
 
 ### share-rtc
 

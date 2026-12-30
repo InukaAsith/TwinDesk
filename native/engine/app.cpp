@@ -11,11 +11,14 @@
 #include "identity.h"
 #include "filebox.h"
 #include "js.h"
+#include "loopback.h"
 #include "remoteinput.h"
 #include "role.h"
 #include "screens.h"
 #include "server.h"
 #include "settings.h"
+#include "sound.h"
+#include "soundlocal.h"
 #include "window.h"
 #include <ctime>
 #include <fstream>
@@ -31,10 +34,10 @@ namespace {
 
 #ifdef _WIN32
 constexpr bool kWin = true;
-const char *const kOs = "win", *const kWord = "PC", *const kName = "TwinDesk 4 Native";
+const char *const kExe = ".exe", *const kOs = "win", *const kWord = "PC", *const kName = "TwinDesk 4 Native";
 #else
 constexpr bool kWin = false;
-const char *const kOs = "linux", *const kWord = "computer", *const kName = "TwinDesk 4 Native";
+const char *const kExe = "", *const kOs = "linux", *const kWord = "computer", *const kName = "TwinDesk 4 Native";
 #endif
 constexpr int kTcp = 47820, kUdp = 47821; // its own, beside a TwinDesk that's installed
 
@@ -192,6 +195,8 @@ private:
     s.config = [this] { return screenConfig(); };
     s.log = [this](const std::string &x) { log(x); };
     s.change = [this] { push(); };
+    s.playing = [this] { return Json{{"on", !settings_["monitor"]["mute"].yes()}, {"volume", settings_["monitor"]["volume"]}}; };
+    sounds((program.parent_path() / (std::string("tdsound") + kExe)).u8string(), s);
 
     // The clipboard with the one device. Another program may be slow with it: Board has a thread of its own.
     board_ = systemBoard(loop_, [this](const Clip::Copy &c) { if (clip_ && !(kWin && c.initial)) clip_->copied(c); }, [this](std::string x) { log(x); });
@@ -257,14 +262,14 @@ private:
       pairing_->rememberReturn(c), in_ = out_ = {}, in_.name = out_.name = c->name;
       log("Connected: " + c->name + (c->tds ? ", it has TdStream" : ", no TdStream there"));
       if (discovery_) discovery_->wantProbes = false;
-      screens_->welcome(), clip_->welcome(), box_->connected(), push();
+      screens_->welcome(), clip_->welcome(), sound_->welcome(), box_->connected(), push();
     };
     h.closed = [this](const SessionPtr &c, bool) {
       pairing_->closed(c);
       if (c->authed) {
         log("Disconnected: " + c->name);
         if (discovery_) discovery_->wantProbes = true;
-        input_->release(), screens_->closed(), clip_->closed(), box_->closed();
+        input_->release(), screens_->closed(), clip_->closed(), sound_->closed(c->name), box_->closed();
       }
       push();
     };
@@ -273,6 +278,7 @@ private:
         const std::string &t = x["t"].s();
         if (box_->message(x)) continue;
         if (Screens::ours(x)) screens_->message(x, sock.get());
+        else if (t.rfind("audio.", 0) == 0) sound_->message(x);
         else if (t == "clip" || t.rfind("clip.", 0) == 0) clip_->message(x);
       }
     };
@@ -300,6 +306,76 @@ private:
     helper_->start();
     server_->listen();
   }
+  // Sound both ways, and this computer's with its screen. One program captures and plays it, there while it's needed.
+  void sounds(const std::string &program, Screens::Hooks &s) {
+    SoundLocal::Hooks l;
+#ifdef _WIN32
+    l.request = [this](const char *cmd, Json a, int ms, std::function<void(bool, const Json &)> done) {
+      helper_->request(cmd, std::move(a), [done](const std::string &e, const Json &m) { if (done) done(e.empty(), m); }, ms);
+    };
+    l.send = [this](const char *cmd, Json a) { helper_->send(cmd, std::move(a)); };
+#else
+    const Loopback::Hooks lh = Loopback::system(loop_, ours, [this](const std::string &x) { log(x); });
+    loopback_ = std::make_unique<Loopback>(lh);
+    l.pactl = lh.pactl;
+#endif
+    l.later = [this](std::function<void()> f) { loop_.post(std::move(f)); };
+    local_ = std::make_unique<SoundLocal>(l);
+
+    Sound::Hooks o;
+#ifdef _WIN32
+    o.acquire = [this](Sound::Captured done) { local_->acquire(std::move(done)); };
+    o.release = [this] { local_->release(); };
+    o.setMute = [this](bool on) { local_->setMute(on); };
+    s.sound = [](std::function<void(std::string, std::string)> fn) { fn("own", ""); }; // all but what we play ourselves
+#else
+    o.acquire = [this](Sound::Captured done) { loopback_->acquire(std::move(done)); };
+    o.release = [this] { loopback_->release(); };
+    o.setMute = [this](bool on) { loopback_->setMute(on); };
+    s.sound = [this](std::function<void(std::string, std::string)> fn) {
+      loopback_->acquire([fn](bool ok, const std::string &x) { ok ? fn(x, "") : fn("", x); });
+    };
+    s.soundOff = [this] { loopback_->release(); };
+#endif
+    o.connected = [this] { return bool(now()); };
+    o.send = [this](const Json &m) { if (now()) for (const Json &x : out_(m)) server_->sendToClient(x); };
+    o.current = [this] { return now() ? Json{{"deviceId", now()->deviceId}, {"name", now()->name}} : Json(); };
+    o.cfg = [this]() -> Json & { return audio_; };
+    o.save = [this] { change("audio", Json(audio_)); };
+    o.change = [this] { push(); };
+    o.open = [this, program] {
+      tdsound_ = std::make_unique<Child>(loop_, std::vector<std::string>{program}, [this](const Json &m) { sound_->fromWin(m); }, [this] { tdsound_.reset(), sound_->gone(); });
+      tdsound_->say(Json{{"t", "open"}, {"id", ""}});
+    };
+    o.close = [this] { tdsound_.reset(); };
+    o.toWin = [this](const Json &m) {
+      if (!tdsound_) return;
+      Json x = m;
+      x.set("id", ""), tdsound_->say(x);
+    };
+    o.soon = [this] { loop_.cancel(idle_), idle_ = loop_.after(30000, [this] { idle_ = 0, sound_->idle(); }); };
+    o.log = [this](const std::string &x) { log(x); };
+    audio_ = settings_["audio"];
+    sound_ = std::make_unique<Sound>(o);
+  }
+#ifndef _WIN32
+  // The window's program, this one and all they started: what those play isn't the computer's sound.
+  static std::set<int> ours() {
+    std::set<int> l;
+    std::vector<int> more{int(getppid()) > 1 ? int(getppid()) : int(getpid())};
+    while (!more.empty()) {
+      const int p = more.back();
+      more.pop_back();
+      if (!l.insert(p).second) continue;
+      std::error_code e;
+      for (fs::directory_iterator x("/proc/" + std::to_string(p) + "/task", e), end; !e && x != end; x.increment(e)) {
+        std::ifstream f(x->path() / "children");
+        for (int c; f >> c;) more.push_back(c);
+      }
+    }
+    return l;
+  }
+#endif
   void listening(const std::string &fp) {
     hostError_.clear();
     log("Ready, port " + std::to_string(server_->port()));
@@ -314,8 +390,11 @@ private:
   }
   void stop() {
     if (input_) input_->release();
+    screens_.reset(), sound_.reset(), tdsound_.reset();
+    if (loopback_) loopback_->shutdown();
+    if (local_) local_->shutdown(); // through the helper
     if (helper_) helper_->stop();
-    clip_.reset(), board_.reset(), screens_.reset(), discovery_.reset();
+    clip_.reset(), board_.reset(), loopback_.reset(), local_.reset(), discovery_.reset();
     if (server_) server_->current = nullptr;
     pairing_.reset(), server_.reset(), box_.reset(), input_.reset(), helper_.reset(), quiet_.reset();
   }
@@ -388,6 +467,7 @@ private:
     o.set("look", look()), o.set("ui", settings_["ui"]), o.set("version", version_), o.set("about", about());
     o.set("ports", Json{{"tcp", server_ ? server_->port() : 0}, {"udp", udp_}, {"one", false}});
     if (clip_) o.set("clipboard", over(o["clipboard"], clip_->view()));
+    if (sound_) o.set("audio", over(o["audio"], sound_->view()));
     if (box_) o.set("files", over(o["files"], box_->view()));
     o.set("startup", false), o.set("deck", Json());
     if (screens_) {
@@ -508,6 +588,8 @@ private:
     const std::string &kind = m.at(0).s();
     if (kind == "invoke") {
       Json back{{"r", m.at(3)}};
+      if (m.at(1).is("soundVolume")) // the helper's to say
+        return local_->volume(plain(m.at(2).at(0)), [this, back](const Json &v) mutable { back.set("v", v), win_ ? in(back) : void(); });
       try {
         back.set("v", call(m.at(1).s(), m.at(2)));
       } catch (const std::exception &e) {
@@ -558,7 +640,11 @@ private:
     } else if (name == "qrPair") return qrPair();
     else if (name == "setPcScreen") { if (change("pcScreen", a)) screens_->pcScreen().applyInput(), screens_->pcScreen().apply(); }
     else if (name == "setPcScreenMode") screens_->pcScreen().setMode(a.s()), push();
-    else if (name == "setMonitor") { if (change("monitor", a)) screens_->pcScreen().apply(); }
+    else if (name == "setMonitor") { if (change("monitor", a)) screens_->applyAudio(), screens_->pcScreen().apply(); }
+    else if (name == "setAudio") { if (change("audio", a)) audio_ = settings_["audio"], sound_->apply(); }
+    else if (name == "soundRoute") {
+      if (!a["id"].s().empty() && (a["outs"].kind() == Json::Array || !a["outs"])) sound_->setRoute(a["dir"].is("in") ? "in" : "out", a["outs"]), push();
+    }
     else if (name == "setLook") {
       Json p{std::initializer_list<std::pair<std::string, Json>>{}};
       for (const char *k : {"style", "theme", "accent", "themeAccent", "backdrop", "tray", "logo", "brand"}) if (a[k].kind() == Json::String) p.set(k, a[k]);
@@ -592,10 +678,11 @@ private:
         [this](const Json &l) { if (!l.at(0).s().empty()) change("files", Json{{"receivedFolder", l.at(0)}}); });
     else if (name == "phoneAssets") return Json{{"wallpaper", ""}, {"apps", Json::List{}}};
     else if (name == "wallpaper") return "";
+    else if (name == "soundSpeakers") {} // the web view's names for them, which only it knows: tdsound lists its own
     else if (name == "openLink") link(a.s());
     else {
       // The switch moves and is kept; what it switches comes with its part.
-      static const std::map<std::string, const char *> sections{{"setKvm", "kvm"}, {"setKeys", "keys"}, {"setApp", "app"}, {"setAudio", "audio"}, {"setFiles", "files"}, {"setNotifs", "notifs"},
+      static const std::map<std::string, const char *> sections{{"setKvm", "kvm"}, {"setKeys", "keys"}, {"setApp", "app"}, {"setFiles", "files"}, {"setNotifs", "notifs"},
         {"setNet", "net"}, {"setUpdates", "updates"}, {"setMount", "mount"}, {"setPhone", "phone"}, {"setPcApps", "pcApps"}, {"setMacApps", "macApps"}, {"setTerminal", "terminal"}, {"setReZume", "rezume"}, {"setAncs", "ancs"}};
       const auto x = sections.find(name);
       if (x != sections.end()) change(x->second, a);
@@ -706,6 +793,12 @@ private:
   std::unique_ptr<Screens> screens_;
   std::unique_ptr<Board> board_;
   std::unique_ptr<ClipOne> clip_;
+  Json audio_; // settings.audio, as Sound writes in it
+  std::unique_ptr<Loopback> loopback_; // Linux
+  std::unique_ptr<SoundLocal> local_;
+  std::unique_ptr<Sound> sound_;
+  std::unique_ptr<Child> tdsound_;
+  int idle_ = 0;
   std::unique_ptr<Discovery> discovery_;
 };
 

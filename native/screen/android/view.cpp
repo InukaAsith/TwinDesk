@@ -2,6 +2,7 @@
 // A computer's screen on Android: TdStream -> the phone's own decoder -> a Surface, with no Java on the way.
 // android/…/TdPicture.kt opens, asks and closes; ../picture.h is what a frame holds.
 #include "../picture.h"
+#include "../screensound.h"
 #include "tdstream.h"
 #include <android/native_window_jni.h>
 #include <media/NdkMediaCodec.h>
@@ -34,12 +35,23 @@ public:
       v->refused++;
       if (tds *t = v->rx_) tds_key(t);
     };
+    cb.sound = [](void *c, uint32_t n, const uint8_t *d, size_t len) {
+      auto *v = static_cast<AndroidView *>(c);
+      v->sounds++;
+      if (v->loud_) v->sound_.push(int64_t(n) * kScreenSoundMs * kSoundRate / 1000, d, len);
+    };
     tds_ = tds_open(0, key, 0, 0, 0, 0, 0, cb);
     rx_ = tds_;
     return tds_ && tds_peer(tds_, ip, port);
   }
   uint16_t port() const { return tds_port(tds_); }
   tds_stats line() const { return tds_get_stats(tds_); }
+
+  // The page's Sound: not even the speaker is opened while it's off.
+  void sound(bool on) {
+    loud_ = on;
+    if (!on) sound_.end();
+  }
 
   // Where to draw; null while there's none (the app is away). Its own one is held until this returns.
   void surface(ANativeWindow *w) {
@@ -53,8 +65,10 @@ public:
     if (w && tds_) tds_key(tds_);
   }
 
+  uint32_t loudest() { return uint32_t(sound_.peak() * 1000); }
+
   std::atomic<uint32_t> size{0}; // of the newest picture shown: width << 16 | height
-  std::atomic<uint64_t> pictures{0}, refused{0}, bytes{0};
+  std::atomic<uint64_t> pictures{0}, refused{0}, bytes{0}, sounds{0};
 
 private:
   // On TdStream's thread. False: a key frame is needed.
@@ -142,6 +156,8 @@ private:
     }
   }
 
+  ScreenSoundIn sound_;
+  std::atomic<bool> loud_{false};
   tds *tds_ = nullptr;
   std::atomic<tds *> rx_{nullptr};
   std::mutex m_;
@@ -173,12 +189,13 @@ extern "C" JNIEXPORT jlong JNICALL Java_com_twindesk_android_TdNative_open(JNIEn
 }
 extern "C" JNIEXPORT jint JNICALL Java_com_twindesk_android_TdNative_port(JNIEnv *, jobject, jlong h) { return td::of(h)->port(); }
 extern "C" JNIEXPORT void JNICALL Java_com_twindesk_android_TdNative_surface(JNIEnv *env, jobject, jlong h, jobject s) { td::of(h)->surface(s ? ANativeWindow_fromSurface(env, s) : nullptr); }
-// heard (ms ago, -1: never), width, height, pictures, refused, bytes
+extern "C" JNIEXPORT void JNICALL Java_com_twindesk_android_TdNative_sound(JNIEnv *, jobject, jlong h, jboolean on) { td::of(h)->sound(on); }
+// heard (ms ago, -1: never), width, height, pictures, refused, bytes, packets of sound, how loud it was played since the last time (0 to 1000)
 extern "C" JNIEXPORT void JNICALL Java_com_twindesk_android_TdNative_stats(JNIEnv *env, jobject, jlong h, jlongArray out) {
-  const auto *v = td::of(h);
+  auto *v = td::of(h);
   const uint64_t heard = v->line().heard_ms;
   const uint32_t s = v->size;
-  const jlong x[6] = {heard == UINT64_MAX ? -1 : jlong(heard), jlong(s >> 16), jlong(s & 0xffff), jlong(v->pictures), jlong(v->refused), jlong(v->bytes)};
-  env->SetLongArrayRegion(out, 0, 6, x);
+  const jlong x[8] = {heard == UINT64_MAX ? -1 : jlong(heard), jlong(s >> 16), jlong(s & 0xffff), jlong(v->pictures), jlong(v->refused), jlong(v->bytes), jlong(v->sounds), jlong(v->loudest())};
+  env->SetLongArrayRegion(out, 0, 8, x);
 }
 extern "C" JNIEXPORT void JNICALL Java_com_twindesk_android_TdNative_close(JNIEnv *, jobject, jlong h) { delete td::of(h); }

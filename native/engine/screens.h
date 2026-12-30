@@ -30,6 +30,9 @@ public:
     std::function<void(const Json &, const ScreenRect &)> input;
     std::function<void()> inputRelease;
     std::function<void(const std::string &)> log;
+    std::function<void(std::function<void(std::string label, std::string error)>)> sound; // this computer's, to go with the screen: Loopback's
+    std::function<void()> soundOff;
+    std::function<Json()> playing; // {on, volume}: Receive screen's own (monitor.mute, monitor.volume)
   };
 
   Screens(Loop &loop, std::string program, Hooks hooks); // program: where tdscreen is
@@ -44,6 +47,7 @@ public:
 
   PcScreen &pcScreen() { return pcScreen_; }
   Screen &screen() { return screen_; }
+  void applyAudio(); // `playing` has changed
   void findMonitors(); // and again when they may have changed
   Json view() const;
 
@@ -75,7 +79,7 @@ private:
   Json watching_; // WebRTC's in: its session
   ScreenRect rect_;
   std::map<int, std::unique_ptr<Child>> windows_; // what sends through WebRTC, by session
-  bool live_ = false;
+  bool live_ = false, audio_ = false; // audio_: the screen that comes has sound
   bool noTds_ = false; // its packets don't get through here: WebRTC until the next session, or another way to it
   Json out_, in_; // the last stats
   std::pair<int, int> size_; // TdStream's picture, its pictures a second, and lines about it in the log
