@@ -69,6 +69,7 @@
 
   // A dropped or chosen file's path: the shell sends the paths just before the page gets the files.
   let dropped = [];
+  const due = [];
   const known = new WeakMap();
   const webUtils = {
     getPathForFile: (f) => {
@@ -80,6 +81,34 @@
       return known.get(f);
     },
   };
+
+  // Windows' web view gives a file's path to the shell alone, and only later: the page gets its event when the paths are here.
+  if (box.postMessageWithAdditionalObjects) {
+    const give = box.postMessageWithAdditionalObjects.bind(box);
+    const files = (list, then) => { due.push(then); give(T + '["files"]', list); };
+    const again = new WeakSet();
+    addEventListener('drop', (e) => {
+      const d = e.dataTransfer;
+      if (again.has(e) || !d || !d.files.length) return;
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      const list = [...d.files], copy = new DataTransfer(), at = e.composedPath()[0];
+      for (const t of d.types) if (t !== 'Files') copy.setData(t, d.getData(t));
+      for (const f of list) copy.items.add(f);
+      const { clientX, clientY, screenX, screenY, ctrlKey, shiftKey, altKey, metaKey } = e;
+      const next = new DragEvent('drop', { bubbles: true, cancelable: true, composed: true, dataTransfer: copy, clientX, clientY, screenX, screenY, ctrlKey, shiftKey, altKey, metaKey });
+      again.add(next);
+      files(list, () => at.dispatchEvent(next));
+    }, true);
+    for (const type of ['input', 'change']) addEventListener(type, (e) => {
+      const at = e.composedPath()[0];
+      if (again.has(e) || !(at instanceof HTMLInputElement) || at.type !== 'file' || !at.files.length) return;
+      e.stopImmediatePropagation();
+      const next = new Event(type, { bubbles: true });
+      again.add(next);
+      files([...at.files], () => at.dispatchEvent(next));
+    }, true);
+  }
 
   defineProperty(window, '__td', { value: (t, m) => {
     if (t !== T) return;
@@ -97,7 +126,7 @@
       if (!w) return;
       if (m.e !== undefined) w.no(new Error(`Error invoking remote method '${w.ch}': ${m.e}`));
       else w.ok(dec(m.v));
-    } else if (m.p) dropped = m.p;
+    } else if (m.p) { dropped = m.p; const then = due.shift(); if (then) then(); }
   } });
 
   // ---- the window's edges and title bar, where the page draws them ----

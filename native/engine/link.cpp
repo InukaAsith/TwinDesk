@@ -104,7 +104,7 @@ bool Link::send(const Json &m) {
 
 // Mouse and keyboard over Bluetooth just went on: a session on the network alone starts again through it, to have both.
 bool Link::bleAgain() {
-  if (destroyed_ || !authed_ || bleNow_ || alt_ || !pairing_ || !ble_ || !ble_->near(pairing_["macId"].s())) return false;
+  if (destroyed_ || !authed_ || bleNow_ || alt_ || !pairing_ || !ble_ || !ble_->nigh(pairing_["macId"].s())) return false;
   if (mesh_ && (loop_.now() - bleAgainAt_ < kBleAgain || loop_.now() - bleFailAt_ < kBleAgain)) return false; // tried, or its pipe failed, a little while ago
   bleAgainAt_ = loop_.now();
   connectAs(SessionMode);
@@ -275,17 +275,17 @@ void Link::connectAs(Mode mode) {
   }
   dialAt_.clear(), dialPort_ = 0, fromSeen_ = false;
   const int seq = ++seq_;
-  const bool near = ble_ && !hostId.empty() && ble_->near(hostId);
+  const bool nigh = ble_ && !hostId.empty() && ble_->nigh(hostId);
   const int64_t now = loop_.now();
   // Mouse and keyboard over Bluetooth: through it first even on the same network, so the session keeps it beside.
   const bool first = o_.route && (!mesh_ || now - bleFailAt_ > kBleAgain); // multi-device: its pipe failed: the network a while
-  const bool viaBle = isBle(address) || (session && near && (!o_.resolve || !o_.resolve(hostId) || (w1() && now < networkRetryAt_) || first));
+  const bool viaBle = isBle(address) || (session && nigh && (!o_.resolve || !o_.resolve(hostId) || (w1() && now < networkRetryAt_) || first));
   if (!viaBle) {
     open(address, port, false);
     if (ws_) ws_->fromSeen = fromSeen;
     return;
   }
-  if (!near) {
+  if (!nigh) {
     lastError_ = "{Name} isn’t nearby";
     return session ? reconnectLater() : pairFailed("{Name} isn’t nearby any more.");
   }

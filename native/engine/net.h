@@ -15,9 +15,7 @@
 #include <winsock2.h>
 #include <ws2tcpip.h>
 #include <mstcpip.h>
-#undef near // words windows.h takes for itself
-#undef far
-#undef ERROR
+#undef ERROR // a word windows.h takes for itself
 #ifdef _MSC_VER
 #include <BaseTsd.h>
 using ssize_t = SSIZE_T;

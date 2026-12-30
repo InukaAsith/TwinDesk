@@ -4,7 +4,7 @@ name: Native
 on:
   workflow_dispatch:
   push:
-    paths: ['native/tdstream/**', 'native/screen/**', 'native/engine/**', 'native/tdfast/**', 'shared/inputlane.js', 'shared/layout*.js', 'shared/keylayout.js', '*/mesh/layout-sync.js', 'shared/cursorlock.js', 'shared/jumpkeys.js', 'shared/crossing.js', 'shared/capsync.js', 'shared/kvm-moves.js', 'shared/silence.js', 'shared/cursor-portals.js', 'native/tdrtc/**', '.github/workflows/tdstream.yml']
+    paths: ['native/tdstream/**', 'native/screen/**', 'native/engine/**', 'native/shell/**', 'native/tdfast/**', 'shared/inputlane.js', 'shared/layout*.js', 'shared/keylayout.js', '*/mesh/layout-sync.js', 'shared/cursorlock.js', 'shared/jumpkeys.js', 'shared/crossing.js', 'shared/capsync.js', 'shared/kvm-moves.js', 'shared/silence.js', 'shared/cursor-portals.js', 'native/tdrtc/**', '.github/workflows/tdstream.yml']
 permissions:
   contents: read
 jobs:
@@ -36,6 +36,24 @@ jobs:
           native\engine\test\build-windows.cmd
       - shell: bash
         run: native/engine/test/run-windows.sh
+  # The Windows shell: WebView2 windows, tray, notifications, dialogs, against what the app expects of Electron.
+  shell-windows:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - run: git config --global core.autocrlf false
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - shell: cmd
+        run: |
+          for /f "usebackq delims=" %%i in (`"%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe" -latest -property installationPath`) do call "%%i\VC\Auxiliary\Build\vcvarsall.bat" x64
+          native\shell\build-windows.cmd
+      - shell: bash
+        run: native/shell/test/run-windows.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: shell-windows, path: native/shell/out/twindesk-shell.exe, if-no-files-found: ignore }
   # Linux's own clipboard on X11 and Wayland, against Electron's and wlclip.js.
   clipboard-linux:
     runs-on: ubuntu-24.04

@@ -47,7 +47,7 @@ public:
     std::function<std::vector<std::string>()> gateways; // Windows: a phone's hotspot may not pass broadcasts on
     std::function<void(const std::string &)> log;
   };
-  struct Extra { // Bluetooth: devices near but not on this network
+  struct Extra { // Bluetooth: devices nigh but not on this network
     std::function<Json::List()> list;
     std::function<void(const std::string &id, bool person)> invite;
     std::function<void(const std::string &id)> clearInvite;
@@ -62,7 +62,7 @@ public:
   void stop();
   Json::List list() const;
   Json get(const std::string &id) const; // null when it isn't there
-  Json near(const std::string &id) const; // seen over Bluetooth only
+  Json nigh(const std::string &id) const; // seen over Bluetooth only
   void clearInvite(const std::string &id);
   void probe(const std::string &address = "");
   void invite(const std::string &address, bool byItself = false);
