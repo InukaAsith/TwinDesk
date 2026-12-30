@@ -49,31 +49,19 @@ jobs:
       - name: Build the standard and full APKs
         working-directory: android
         run: |
-          ./gradlew --no-daemon assembleStandardRelease assembleFullRelease # fdroid: F-Droid builds it
+          ./gradlew --no-daemon assembleStandardRelease # fdroid: F-Droid builds it
           v=$(grep -m1 versionName app/build.gradle.kts | sed 's/.*"\(.*\)".*/\1/')
           mkdir -p dist
           cp app/build/outputs/apk/standard/release/app-standard-release.apk "dist/TwinDesk-$v.apk"
-          cp app/build/outputs/apk/full/release/app-full-release.apk "dist/TwinDesk-$v-full.apk"
 
       # TwinDesk TV (android-tv/, Android TV 7.0 and later): its own small app, built from the phone app's protocol and pages.
-      - name: Build the TV APK
-        working-directory: android-tv
-        run: |
-          ./gradlew --no-daemon assembleRelease
-          v=$(grep -m1 versionName app/build.gradle.kts | sed 's/.*"\(.*\)".*/\1/')
-          cp app/build/outputs/apk/release/app-release.apk "../android/dist/TwinDesk-TV-$v.apk"
-
-      - name: Upload APKs
-        uses: actions/upload-artifact@v4
+      - run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules; sudo udevadm trigger --name-match=kvm; pip install --break-system-packages pillow
+      - uses: reactivecircus/android-emulator-runner@v2
         with:
-          name: twindesk-android
-          path: android/dist/TwinDesk-*.apk
-
-      # Straight onto the release, no download and re-upload.
-      - name: Upload to the release
-        if: inputs.tag != ''
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          gh release view "${{ inputs.tag }}" >/dev/null 2>&1 || gh release create "${{ inputs.tag }}" --draft --target main --title "${{ inputs.tag }}" --notes "" || true
-          gh release upload "${{ inputs.tag }}" android/dist/TwinDesk-*.apk --clobber
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_7
+          script: bash android/ci-look.sh "$(ls android/dist/TwinDesk-*.apk)"
