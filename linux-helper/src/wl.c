@@ -419,12 +419,40 @@ static int may_cross(int s, double outward) {
   return 1;
 }
 
+// The part of a move that went past the desktop's outer edge, to the relative device too (#988).
+// The desktop's edge features feel a push only from relative motion: GNOME's hot corner and the
+// Ubuntu Dock / Dash to Dock (shown on a push at the screen's edge) are pressure barriers, and an
+// absolute pointer's move only lands on the edge, so they never opened from the other device or
+// the phone's touchpad. The pointer is on that edge already (abs_to put it there), so a push moves
+// nothing, as with a real mouse; the barrier counts it. Fractions are kept for the next move.
+static double edgeRestX, edgeRestY;
+
+static void edge_push(double dx, double dy, int ix, int iy, int cx, int cy) {
+  double ex = 0, ey = 0;
+  if (cx != ix && screens_on_outer_edge(cx, cy, dx < 0 ? SIDE_LEFT : SIDE_RIGHT)) ex = dx;
+  if (cy != iy && screens_on_outer_edge(cx, cy, dy < 0 ? SIDE_TOP : SIDE_BOTTOM)) ey = dy;
+  if (!ex) edgeRestX = 0;
+  if (!ey) edgeRestY = 0;
+  if ((!ex && !ey) || urel < 0) return;
+  edgeRestX += ex;
+  edgeRestY += ey;
+  int rx = (int)edgeRestX, ry = (int)edgeRestY;
+  if (!rx && !ry) return;
+  edgeRestX -= rx;
+  edgeRestY -= ry;
+  if (rx) uemit(urel, EV_REL, REL_X, rx);
+  if (ry) uemit(urel, EV_REL, REL_Y, ry);
+  usyn(urel);
+}
+
 static void inj_move(double dx, double dy) {
   int ix = (int)lround(px + dx), iy = (int)lround(py + dy), cx, cy;
-  if (!portals_walk_stop((int)px, (int)py, ix, iy, &cx, &cy)) screens_walk(ix, iy, (int)px, (int)py, &retSide, retArmed && !portals_returning() ? 1 : 0, &cx, &cy);
+  int portal = portals_walk_stop((int)px, (int)py, ix, iy, &cx, &cy);
+  if (!portal) screens_walk(ix, iy, (int)px, (int)py, &retSide, retArmed && !portals_returning() ? 1 : 0, &cx, &cy);
   px = (cx == ix) ? px + dx : cx;
   py = (cy == iy) ? py + dy : cy;
   abs_to(px, py);
+  if (!portal) edge_push(dx, dy, ix, iy, cx, cy);
   lastMoveAt = now_ms();
   feed_return(dx, dy);
 }
