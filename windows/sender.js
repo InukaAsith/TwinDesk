@@ -11,6 +11,7 @@ const OnePort = require('../shared/oneport.js');
 const ScreenCodec = require('../shared/screencodec.js');
 const Idle = require('../shared/idlewindow.js');
 const NativeScreen = require('./native-screen');
+const TdSend = require('../shared/tdsend.js');
 const { interfaces, isIPv4, sameNet } = require('./discovery');
 
 const T = P.T;
@@ -30,6 +31,7 @@ class Sender extends EventEmitter {
     this.detailOwners = new Map();
     this.nativeFailed = false;
 
+    this.tds = TdSend.there() ? new TdSend(link, { live: (s) => this.live.has(s), state: (s, x) => this.emit('state', s, x), stats: (s, x) => this.emit('stats', s, x) }) : null; // TwinDesk 4's preview
     // `win: 'send'` is the other computer's own window sender talking to our viewer (peerapps.js).
     const ours = (m) => this.live.has(m.session) && m.win !== 'send';
     link.on(T.RTC2_ANSWER, (m) => ours(m) && typeof m.sdp === 'string' && this._toWin(m));
@@ -105,6 +107,7 @@ class Sender extends EventEmitter {
     this.live.add(session);
     Idle.cancel(this);
     this.options.set(session, opts);
+    if (this.tds && this.tds.start(session, opts)) return session; // through TdStream
     const owner = this.link.peerOs === P.OS.ANDROID && opts.offer?.kind === 'screen' && this.link.outbound?.();
     if (owner) this.detailOwners.set(session, owner);
     if (opts.offer && opts.offer.kind === 'window') this.windows.add(session);
@@ -135,6 +138,7 @@ class Sender extends EventEmitter {
   stop(session, tellMac = true) {
     if (!this.live.delete(session)) return;
     this.options.delete(session);
+    if (this.tds && this.tds.stop(session, tellMac)) return;
     this.detailOwners.delete(session);
     if (this.paths) this.paths.delete(session);
     const native = this.native.get(session);

@@ -52,12 +52,15 @@ jobs:
       - shell: cmd
         run: |
           for /f "usebackq delims=" %%i in (`"%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe" -latest -property installationPath`) do call "%%i\VC\Auxiliary\Build\vcvarsall.bat" x64
-          native\shell\build-windows.cmd
+          call native\shell\build-windows.cmd || exit /b 1
+          native\screen\build-windows.cmd
       - shell: bash
         run: native/shell/test/run-windows.sh
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: shell-windows, path: native/shell/out/twindesk-shell.exe, if-no-files-found: ignore }
+      - name: Today's app offers its screen through TdStream
+        run: node native/screen/test/tdsend.js native/screen/out/tdscreen.exe
       # TwinDesk itself in it: the preview, a folder that runs beside an installed TwinDesk.
       - shell: cmd
         run: |

@@ -610,6 +610,7 @@ class Hub extends EventEmitter {
         return {
           deviceId: s.id, name: s.displayName(), os: s.peerOs, role: s.role, transport: s.transport,
           address: hosting ? s.ctx.address : (s.link && s.link.pairing ? s.link.pairing.address : ''),
+          tds: hosting && !!s.ctx.tds,
           rttMs: s.status.rtt, lastRx: s.lastRx, ws: hosting ? s.ctx.ws : (s.link ? s.link.ws : null),
         };
       },
