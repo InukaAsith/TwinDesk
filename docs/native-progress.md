@@ -23,6 +23,21 @@ Work branch: `native`. 3.6 is closed: nothing here goes to `main` or into a rele
    BSD, with its notice in a `THIRD_PARTY.md` beside it.
 6. **Every pull of the network, a file or another program is checked** for length and kind before it's used.
 
+## The mouse never waits
+
+Nothing may hold up the pointer, clicks or keys: not files, the clipboard, a shared screen, sound, a slow disk or a busy engine.
+
+- **On the network** input has a lane of its own: its own socket and thread, marked urgent (`native/tdfast`). That's so today.
+- **In the engine it isn't so yet. Open, for `kvm`, before it's called done.** `LaneCalls::call` in `native/engine/lane.cpp` hands
+  every move, click and key to the engine's main thread (`loop.post`). While that thread is busy, they wait. Seen in the code, not
+  measured. Today's app doesn't have this: its helper is a program of its own.
+- **What it has to be:** input on a thread of its own from end to end, on both computers: taking it from the system, the lane,
+  clicks and keys in their order, putting it into the system. The main thread may wait for the input thread, never the other way.
+  No disk, no big message and no lock held for long on it.
+- **The test:** freeze the main thread for 300 ms at a time while the mouse moves and clicks. The moves and clicks have to arrive as
+  fast as without it, in the same order, each once. It has to fail with the code as it is now.
+- **Every other piece:** big work (pictures, files, encoding) goes on a thread of its own, not on the main one, and never on input's.
+
 ## What "done" means
 
 - The C++ and today's JavaScript get the same input, scripted and random, and what they say, save and send is the same.
@@ -91,7 +106,7 @@ None of this runs in the app people have: the engine there is still JavaScript i
 | Id | Piece | Today's code | Needs | Taken by |
 |---|---|---|---|---|
 | `clipboard` | Text, pictures and files | `*/clip.js`, `*/mesh/clip.js`, `shared/clipimage.js` | – | `native-clipboard` |
-| `kvm` | Mouse and keyboard crossing between computers | `*/kvm.js`, `*/mesh/kvm.js`, `shared/layout*.js` | – | `native-kvm` |
+| `kvm` | Mouse and keyboard crossing between computers, on a thread of their own: *The mouse never waits*, above | `*/kvm.js`, `*/mesh/kvm.js`, `shared/layout*.js` | – | `native-kvm` |
 
 ### Windows of the app
 
