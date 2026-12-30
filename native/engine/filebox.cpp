@@ -103,11 +103,12 @@ void FileBox::move() {
 }
 
 void FileBox::connected() {
-  if (fx2_) fx2_->need("host", true);
+  const auto s = on_.session();
+  if (fx2_) fx2_->need(s && !s->host ? "guest" : "host", true);
   files_->reset(), sending_->connected();
 }
 void FileBox::closed() {
-  if (fx2_) fx2_->need("host", false);
+  if (fx2_) fx2_->need("host", false), fx2_->need("guest", false);
   sending_->closed(), files_->reset(), receive_->closed();
 }
 

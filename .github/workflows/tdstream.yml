@@ -114,6 +114,10 @@ jobs:
         if: ${{ !cancelled() && steps.packed.outcome == 'success' }}
         shell: bash
         run: WS_MODULE="$PWD/windows/node_modules/ws" node native/shell/test/native-fclip.js "windows/dist/TwinDesk 4 Preview/TwinDesk 4 Native.exe"
+      - name: Going to another computer, without Node.js
+        if: ${{ !cancelled() && steps.packed.outcome == 'success' }}
+        shell: bash
+        run: WS_MODULE="$PWD/windows/node_modules/ws" node native/shell/test/native-guest.js "windows/dist/TwinDesk 4 Preview/TwinDesk 4 Native.exe"
       - name: Every page, and Start with Windows, without Node.js
         if: ${{ !cancelled() && steps.packed.outcome == 'success' }}
         shell: bash
