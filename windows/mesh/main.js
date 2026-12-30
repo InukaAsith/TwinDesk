@@ -1851,7 +1851,7 @@ function buildState() {
     updates: updates ? updates.view : null,
     firewall: fw,
     audio: { ...settings.audio, ...sound.view(), mic: mic ? mic.view() : null, own: ownSound ? ownSound.view() : null },
-    pcScreen: { ...pcScreen.view(), virtuals: (settings.pcScreen.virtuals || []).map((v) => ({ ...v, displayId: virtualDisplayId(v.slot) })), vddInstalled: !!vdd.state.installed },
+    pcScreen: { ...pcScreen.view(), own: require('../../shared/tdsend.js').there(), virtuals: (settings.pcScreen.virtuals || []).map((v) => ({ ...v, displayId: virtualDisplayId(v.slot) })), vddInstalled: !!vdd.state.installed },
     pcApps: pcApps.view(),
     macApps: settings.macApps,
     terminal: { ...settings.terminal, ...terminal.view(), installedKey: undefined, installedKeys: undefined, server: sshd.view() },

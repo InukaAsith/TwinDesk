@@ -33,9 +33,10 @@ They have one PC, with Windows (preferred) and Linux on it, and an Android table
 
 ## Where main stands
 
-**The newest preview**, commit `f2adfbc6c`: [the build](https://github.com/InukaAsith/TwinDesk/actions/runs/52757469048), at the bottom of the
+**The newest preview**, commit `83e858a03`: [the build](https://github.com/InukaAsith/TwinDesk/actions/runs/52761566518), at the bottom of the
 page: `TwinDesk-4-Preview` (Windows) and `TwinDesk-4-Preview-Android`. GitHub keeps builds for a limited time and wants a login; any push that
-touches `native/` makes new ones. The app for Android is signed with a debug key: it may not install over the normal one.
+touches `native/` makes new ones. Android's is an app of its own, `com.twindesk.android.preview`: the owner's tablet refused the one before,
+which had the ordinary app's name, even with that app uninstalled. The computer's preview sets up the preview app by adb, not the ordinary one.
 
 **Waiting for the owner:** the test on the PC and tablet. The table is under *The test* below. What they said about the preview before it: once
 its files were unblocked, all worked but the screen's sharing, which went through the web view there. This one has `tdscreen` instead, and a
