@@ -54,6 +54,7 @@ public:
   uint32_t width() const { return width_; }
   uint32_t height() const { return height_; }
   const std::string &id() const { return scid_; }
+  const std::vector<std::string> &lines() const { return said_; } // its server's last 50
 
   // ---- what it's told ----
   void touch(int action, int64_t pointer, double x, double y, double w, double h, double pressure = 1, int actionButton = 0, int buttons = 0) override; // -1: the mouse
