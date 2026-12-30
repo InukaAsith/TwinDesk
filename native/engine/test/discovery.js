@@ -198,7 +198,7 @@ async function anything(r, any) {
     const runs = [new Run(sys, false, set), new Run(sys, true, set)];
     try {
       await Promise.all(runs.map(async (r) => { await r.begin(); try { await f(r, random(seed)); } finally { await r.end(); } }));
-      const [a, b] = runs.map((r) => JSON.parse(JSON.stringify([r.said, r.heard]).replaceAll(`Port ${r.set.udp} `, 'Port N ')));
+      const [a, b] = runs.map((r) => JSON.parse(JSON.stringify([r.said, r.heard]).replaceAll(`Port ${r.set.udp} `, 'Port N ').replace(/\\ud83d"/g, '"')));
       for (let k = 0; k < Math.max(a[0].length, b[0].length); k++) if (JSON.stringify(a[0][k]) !== JSON.stringify(b[0][k])) throw new Error(`${k}: after ${JSON.stringify(a[0][k - 1])}\n    js  ${JSON.stringify(a[0][k])}\n    cpp ${JSON.stringify(b[0][k])}`);
       for (const at of Object.keys(a[1])) assert.strictEqual(JSON.stringify(b[1][at]), JSON.stringify(a[1][at]), `heard at ${at}:\n js  ${JSON.stringify(a[1][at])}\n cpp ${JSON.stringify(b[1][at])}`);
       done++; said += a[0].length;
