@@ -410,10 +410,12 @@ const UI = {
       { value: 'wgc', label: I18n.t('Windows Graphics Capture') },
     ], (v) => set(v));
     const row = UI.row(I18n.t('Capture'), '', [sel]);
-    row.render = (v) => {
+    row.render = (v, own) => {
       v = ['auto', 'dda', 'wgc'].includes(v) ? v : 'chromium';
       sel.set(v);
-      row.setHint(v === 'chromium' ? I18n.t('As before: the pointer may show smaller than on this screen')
+      // TwinDesk 4's preview (shared/tdsend.js): not for the whole screen, which it captures itself.
+      if (own) row.setHint('For app windows, the USB cable and Tailscale. The whole screen is captured by TwinDesk itself');
+      else row.setHint(v === 'chromium' ? I18n.t('As before: the pointer may show smaller than on this screen')
         : v === 'dda' ? I18n.t('The pointer at its real size, no border. Over Remote Desktop it shows no pointer')
           : v === 'wgc' ? I18n.t('The pointer at its real size; Windows 10 draws a yellow border around the screen')
             : I18n.t('Desktop Duplication on Windows 10, Windows Graphics Capture on Windows 11'));
