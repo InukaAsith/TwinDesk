@@ -21,8 +21,10 @@ class Keeper extends Scene {
     this.exit = new Promise((ok) => this.p.on('exit', (c, s) => { this.gone = s || c; ok(this.gone); }));
     require('readline').createInterface({ input: this.p.stdout }).on('line', (l) => this.note(['link', ...JSON.parse(l)]));
   }
+  get mac() { return this.sys === 'mac'; }
+  get list() { return this.mac ? 'hosts.json' : 'pairings.json'; }
   put(files) { for (const [f, v] of Object.entries(files)) fs.writeFileSync(path.join(this.dir, f), typeof v === 'string' ? v : JSON.stringify(v)); }
-  keep() { this.note(['files', ...fs.readdirSync(this.dir).sort().map((f) => { const t = fs.readFileSync(path.join(this.dir, f), 'utf8'); try { return [f, JSON.parse(t)]; } catch (_) { return [f, t]; } })]); }
+  keep() { this.note(['files', ...fs.readdirSync(this.dir).sort().map((f) => { const t = fs.readFileSync(path.join(this.dir, f), 'utf8'); try { return [f, JSON.parse(t, (k, v) => (k === 'lastSeen' && v > 1e12 ? 'now' : v))]; } catch (_) { return [f, t]; } })]); }
   async ask(op, more) { const at = this.log.length; this.op(op, more); this.at = at; return this.until(op, (x) => x[1] === ({ pair: 'pairing' }[op] || op)); }
   said(t, id) { return this.until(`${t} ${id}`, (x) => x[1] === t && (id === undefined || x[2] === id || (x[2] && x[2].macId === id))); }
   of(h, more) { return this.stored(h, { macId: h.name, macName: `Host ${h.name}`, ...more }); }
@@ -52,7 +54,7 @@ const SCENES = {
   },
   async again(s) { // paired anew: the old link goes
     const a = await s.host('a'), b = await s.host('b');
-    s.begin({ files: { 'pairings.json': [s.of(a), s.of(b)] } }); s.op('start');
+    s.begin({ files: { [s.list]: [s.of(a), s.of(b)] } }); s.op('start');
     await a.welcome({ macId: 'a', macName: 'Host a' }); await s.said('welcome', 'a'); await b.welcome({ macId: 'b', macName: 'New b' }); await s.said('welcome', 'b');
     await s.pair(a); await s.ask('list'); s.keep();
     s.op('forget', { id: 'a' }); await s.said('remove', 'a'); s.op('forget', { id: 'a' }); await s.ask('list');
@@ -62,7 +64,7 @@ const SCENES = {
   // Both hold each other: the smaller id dials, the larger waits; one that came in is the link.
   async tie(s) {
     const a = await s.host('a'), z = await s.host('z');
-    s.begin({ files: { 'pairings.json': [s.of(a), s.of(z)] }, wait: 2500 });
+    s.begin({ files: { [s.list]: [s.of(a), s.of(z)] }, wait: 2500 });
     for (const id of ['a', 'z']) s.op('guest', { id, on: true });
     s.op('start');
     await z.welcome(); await s.said('welcome', 'z');
@@ -78,6 +80,7 @@ const SCENES = {
     await sleep(200); // the other ends hear it
   },
   async grants(s) {
+    if (s.mac) return SCENES.macGrants(s);
     const a = await s.host('a', MINE, '127.0.0.3'), b = await s.host('b', MINE, '127.0.0.2');
     s.begin(); await s.ask('grant', { g: { macId: 'early', addrs: ['127.0.0.1'], port: 1, fp: 'aa', token: 't' } });
     s.op('forget', { id: 'early' }); s.op('start');
@@ -91,16 +94,32 @@ const SCENES = {
     for (const x of [null, 5, {}, { macId: 'm' }, { ...g, macId: 'm' }, { ...g, macId: 'c', addrs: 'x' }, { ...g, macId: 'c', addrs: [] }, { ...g, macId: 'c', port: '5' }, { ...g, macId: 'c', port: 1.5 }, { ...g, macId: 'c', token: 5 }, { ...g, macId: 'c', fp: null }, { ...g, macId: '' }]) await s.ask('grant', { g: x });
     s.op('close');
   },
+  async macGrants(s) { // one address, and what the pages show
+    if (!s.mac) return s.begin();
+    const a = await s.host('a', MINE, '127.0.0.3'), b = await s.host('b', MINE, '127.0.0.20');
+    s.begin(); await s.ask('view'); s.op('start');
+    const g = { macId: 'a', macName: 'é'.repeat(70), os: 'linux', port: a.port, fp: MINE.fp.toUpperCase().replace(/(..)(?!$)/g, '$1:'), token: TOKEN, address: '127.0.0.3' };
+    await s.ask('grant', { g });
+    const w = await a.welcome({ macName: 'A' }); await s.said('welcome', 'a'); s.keep(); await s.ask('view');
+    await s.ask('grant', { g }); await s.ask('grant', { g: { ...g, token: 'b2'.repeat(32) } }); s.keep();
+    await s.ask('grant', { g: { ...g, macId: 'b', port: 1, address: '127.0.0.2' } }); await s.until('refused', (x) => x[1] === 'change' && x[3] === 'reconnecting');
+    s.op('seen', { id: 'b', v: { address: '127.0.0.20', port: b.port } }); s.op('poke all');
+    await b.welcome(); await s.said('welcome', 'b'); await s.ask('view');
+    const c = await s.host('better', MINE, '127.0.0.30', a.port); s.op('seen', { id: 'a', v: { address: '127.0.0.30', port: a.port } }); s.op('better');
+    const n = await c.sock(); await c.got(n, 'hello'); say(n, { t: 'welcome', resumed: true }); await sleep(400); s.keep(); void w;
+    for (const x of [null, 5, {}, { macId: 'm' }, { ...g, macId: 'm' }, { ...g, macId: 'c', address: '' }, { ...g, macId: 'c', port: '5' }, { ...g, macId: 'c', port: 1.5 }, { ...g, macId: 'c', token: 5 }, { ...g, macId: 'c', fp: null }, { ...g, macId: '' }]) await s.ask('grant', { g: x });
+    s.op('close');
+  },
   async ten(s) {
     const b = await s.host('b');
     s.begin();
-    for (let k = 0; k < 11; k++) await s.ask('grant', { g: { macId: `n${k}`, macName: k % 2 ? '' : ['q', 1], os: 'odd', port: 1, fp: 12, token: 't', addrs: ['127.0.0.1'] } });
+    for (let k = 0; k < 11; k++) await s.ask('grant', { g: { macId: `n${k}`, macName: k % 2 ? '' : ['q', 1], os: 'odd', port: 1, fp: 12, token: 't', addrs: ['127.0.0.1'], address: '127.0.0.1' } });
     await s.ask('pair', { address: '127.0.0.1', port: b.port }); // ten is the most
     await s.ask('list'); s.keep(); s.op('close');
   },
   async busy(s) { // the only one is busy; of two, the ones told so
     const a = await s.host('a'), b = await s.host('b');
-    s.begin({ files: { 'pairings.json': [s.of(a), s.of(b)] } }); s.op('start');
+    s.begin({ files: { [s.list]: [s.of(a), s.of(b)] } }); s.op('start');
     const x = await a.welcome(), y = await b.welcome(); await s.said('welcome', 'a'); await s.said('welcome', 'b');
     const count = async (what) => { const was = [x, y].map((w) => w.pings.length); await sleep(3300); s.note([what, ...[x, y].map((w, k) => (w.pings.length - was[k] > 1 ? 'often' : 'seldom'))]); };
     await count('both idle'); s.op('busy', { id: 'a', on: true }); await count('one busy');
@@ -108,6 +127,7 @@ const SCENES = {
     s.op('busy', { id: 'a', on: false }); await count('told idle');
   },
   async bluetooth(s) {
+    if (s.mac) return s.begin(); // it never dials over it
     const a = await s.host('a'), b = await s.host('b');
     s.begin({ files: { 'pairings.json': [s.of(a, { address: 'ble:a' }), s.of(b), s.of(b, { macId: 'c', ble: true, address: '127.0.0.9', port: 1 })] } });
     await s.ask('list'); s.op('ble', { id: 'a', port: a.port }); s.op('start');
@@ -120,7 +140,7 @@ const SCENES = {
   async files(s, r) {
     const any = (l) => l[r(l.length)];
     const token = () => any(['t1', 't2', 't3', '', 5, undefined]);
-    const host = () => any([() => ({ macId: any(['a', 'b', 'c', '', 5]), macName: 'N', address: any(['1.2.3.4', '1.2.3.4', '']), port: any([1, 1, 1.5, '1', null]), fp: any(['aa', 'aa', '']), token: token(), extra: 1 }), () => ({ macId: any(['a', 'b', 'c', 'd']), macName: 'N', address: '1.2.3.4', port: 1, fp: 'aa', token: any(['t1', 't2', 't3', '']) }), () => any([null, 5, 'x', [], {}])])();
+    const host = () => any([() => ({ macId: any(['a', 'b', 'c', '', 5]), macName: 'N', address: any(['1.2.3.4', '1.2.3.4', '']), port: any([1, 1, 1.5, '1', null]), fp: any(['aa', 'aa', '']), token: token(), extra: 1, ...(s.mac && r(3) === 0 ? { macId: undefined, id: any(['a', 'b', 'e']), name: any(['Old', '']), macName: undefined, lastSeen: any([5, 0, undefined]), os: any(['win', undefined]) } : {}) }), () => ({ macId: any(['a', 'b', 'c', 'd']), macName: 'N', address: '1.2.3.4', port: 1, fp: 'aa', token: any(['t1', 't2', 't3', '']) }), () => any([null, 5, 'x', [], {}])])();
     const guest = () => any([() => ({ id: any(['g1', 'g2', 'g3']), name: 'G', tokenHash: any(['h1', 'h2', 'h3', 'h4']) }), () => any([null, 5, {}, { id: 'x' }])])();
     const list = (f) => Array.from({ length: r(4) }, f);
     s.begin();
@@ -128,7 +148,7 @@ const SCENES = {
       for (const f of fs.readdirSync(s.dir)) fs.unlinkSync(path.join(s.dir, f));
       const files = {};
       if (r(3)) files['pairing.json'] = any([host(), host(), host(), '{broken']);
-      if (r(3)) files['pairings.json'] = any([list(host), list(host), Array.from({ length: 13 }, (_, i) => ({ macId: `h${i}`, address: 'x', port: 1, fp: 'a', token: 't' })), {}, 'no']);
+      if (r(3)) files[s.list] = any([list(host), list(host), Array.from({ length: 13 }, (_, i) => ({ macId: `h${i}`, address: 'x', port: 1, fp: 'a', token: 't' })), s.mac ? 'no' : {} /* today's Mac app falls over on one that's no list */, 'no']);
       if (r(3)) files['paired.json'] = list(guest);
       if (r(2)) files['paired-mesh.json'] = any([list(guest), {}, 5]);
       if (r(2)) files['multi.json'] = any([{ on: true, imported: { hosts: list(token), guests: ['h1'] }, more: 1 }, { on: true }, { imported: { hosts: 5, guests: Array.from({ length: 50 }, (_, i) => `h${i + 3}`) } }]);
@@ -140,7 +160,7 @@ const SCENES = {
 
 if (require.main === module) (async () => {
   const T0 = Date.now(), jobs = [];
-  for (const sys of ['linux', 'windows']) for (const name of Object.keys(SCENES)) for (let k = 0; k < (name === 'files' ? 3 : 1); k++) if (!only || name === only) jobs.push([name, sys, Number(seed0) + k]);
+  for (const sys of ['linux', 'windows', 'mac']) for (const name of Object.keys(SCENES)) for (let k = 0; k < (name === 'files' ? 3 : 1); k++) if (!only || name === only) jobs.push([name, sys, Number(seed0) + k]);
   let bad = 0, said = 0;
   await Promise.all(jobs.map(async ([name, sys, seed]) => {
     try {

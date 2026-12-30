@@ -13,14 +13,17 @@ const say = (m) => process.stdout.write(`${JSON.stringify(m)}\n`);
 console.log = () => {};
 require(path.join(ROOT, 'shared/inputlane.js')).linkLane = () => null;
 require(path.join(ROOT, 'shared/tailnet.js')).pick = (o) => o.address;
+if (sys === 'mac') require(path.join(ROOT, 'mac/store.js')).init(dir);
 const store = require(path.join(ROOT, sys, 'mesh/store.js'));
 const { LinkManager } = require(path.join(ROOT, sys, 'mesh/links.js'));
 const guests = new Set(), here = new Map(), seen = {}, last = {};
 let k, near = '', pipe = 0;
+const rank = (a) => (a.startsWith('127.0.0.') ? Number(a.split('.')[3]) : 0);
 const idOf = (l) => (l.pairing ? l.pairing.macId : null);
 function fresh() {
   if (k) { k.removeAllListeners(); k.close(); }
   k = new LinkManager({ device: { id: set.id, name: 'Mé' }, hostPairing: { list: () => [...guests].map((id) => ({ id })) }, resolveAddress: (id) => seen[id] || null, inboundWaitMs: set.wait });
+  if (sys === 'mac') { const make = k._newLink; k._newLink = function (e) { const l = make.call(k, e); l.rankAddress = rank; l.getIfaces = () => ({}); return l; }; for (const l of k.links.values()) { l.rankAddress = rank; l.getIfaces = () => ({}); } }
   k.bindServer(Object.assign(new EventEmitter(), { clients: here }));
   k.on('add', (l) => say(['add', l.pairing]));
   k.on('remove', (id) => say(['remove', id]));
@@ -50,7 +53,10 @@ require('readline').createInterface({ input: process.stdin }).on('line', (line) 
     case 'guest': o.on ? guests.add(id) : guests.delete(id); return;
     case 'here': o.on ? here.set(id, { deviceId: id }) : here.delete(id); return;
     case 'seen': seen[id] = o.v; return;
-    case 'ble': near = id; pipe = o.port || 0; return k.setBle({ get: (x) => (near && x === near ? {} : null), open: () => (pipe ? Promise.resolve(pipe) : Promise.reject(new Error('the pipe broke'))), lastDown: 0 });
+    case 'ble': if (!k.setBle) return; near = id; pipe = o.port || 0; return k.setBle({ get: (x) => (near && x === near ? {} : null), open: () => (pipe ? Promise.resolve(pipe) : Promise.reject(new Error('the pipe broke'))), lastDown: 0 });
+    case 'poke all': return k.poke();
+    case 'better': return k.checkBetterAddresses();
+    case 'view': { const v = k.view(); delete v.status.rtt; return say(['view', v]); }
     case 'bleInput': return k.setBleInput && k.setBleInput(o.on ? require(path.join(ROOT, 'shared/bleinput.js')) : null);
     case 'connect': return l && l.connect();
     case 'disconnect': return l && l.disconnect();
