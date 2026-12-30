@@ -24,7 +24,7 @@ class TdSend {
     this.page = false; // nor can the program at all: the page
     for (const ev of ['welcome', 'transport']) link.on(ev, () => { this.off = this.page = false; });
     link.on('tds.answer', (m) => {
-      const r = this.runs.get(m.session), c = link.current;
+      const r = this.runs.get(m.session), c = this._to();
       if (r && !r.rtc && c && Number.isInteger(m.port) && m.port > 0 && m.port < 65536) this._say(r, { op: 'peer', ip: TdSend.ip(c), port: m.port });
     });
     link.on('tds.leave', (m) => {
@@ -37,9 +37,12 @@ class TdSend {
 
   static ip(c) { return String(c.address || '').replace(/^::ffff:/, ''); }
 
+  // The device: `reach` on a link of one of several (windows/mesh/hub.js scoped).
+  _to() { return this.link.current || this.link.reach || null; }
+
   // opts as Sender.start's, with relay (WebRTC has to go through one) and codec. False: not this way.
   start(session, opts) {
-    const c = this.link.current;
+    const c = this._to();
     if (this.page || !c || c.transport === 'ble' || !opts.rect || !opts.offer || opts.offer.kind !== 'screen') return false;
     const rtc = this.off || !c.tds;
     if (rtc && opts.relay) return false;
