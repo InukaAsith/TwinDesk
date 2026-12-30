@@ -15,15 +15,15 @@ int main() {
   Json::List sent, said;
   std::unique_ptr<Transfers> tx;
   std::unique_ptr<Outbox> box;
-  std::unique_ptr<Senders> all;
+  std::unique_ptr<FileSenders> all;
   std::unique_ptr<TransferQueue> queue;
-  Sender *s = nullptr;
+  FileSender *s = nullptr;
   FileDrop *pc = nullptr;
   FileSend *mac = nullptr;
   bool up = false;
   std::map<std::string, std::pair<Files::Bytes, Files::Done>> going; // fast files
   std::map<std::string, FileDrop::Drag> drags;
-  Sender::Fast fast;
+  FileSender::Fast fast;
   fast.usable = [&] { return set["fast"].yes(); };
   fast.resumable = [&] { return set["resume"].yes(); };
   fast.parallelFor = [&](int64_t size) { return !set["fast"].yes() ? 1 : size < 1024 * 1024 ? 5 : 2; };
@@ -57,15 +57,15 @@ int main() {
     o.hours = [&] { return set["hours"].num(24); };
     o.send = [&](const std::string &d, const Outbox::Entry &e, std::function<bool()> wanted, std::function<void(Outbox::Went)> done) { all->hand(d, e, std::move(wanted), std::move(done)); };
     box = std::make_unique<Outbox>(loop, disk, "", o);
-    all = std::make_unique<Senders>(Senders::Hooks{[] { return "PC"; }, {}});
-    Sender::Hooks h;
+    all = std::make_unique<FileSenders>(FileSenders::Hooks{[] { return "PC"; }, {}});
+    FileSender::Hooks h;
     h.send = [&](const Json &m) { return up && say(m); };
     h.connected = [&] { return up; };
     h.peer = [&] { return up ? Outbox::Peer{"PC", "Pé"} : Outbox::Peer(); };
     h.fast = [&] { return &fast; };
     h.behind = [&] { return set["behind"].yes(); };
     h.allowed = [&] { return set["allowed"].yes(); };
-    h.batch = [&](const Sender::Progress &b) { if (b.done) said.push_back(Json::List{"batch", b.name, b.kind, b.files, b.bytes, b.items, b.flick, b.ok}); };
+    h.batch = [&](const FileSender::Progress &b) { if (b.done) said.push_back(Json::List{"batch", b.name, b.kind, b.files, b.bytes, b.items, b.flick, b.ok}); };
     h.dragEnded = [&](const std::string &d) { said.push_back(Json::List{"drag", d}); };
     if (os == "mac") all->add("PC", std::make_unique<FileSend>(loop, disk, *tx, *box, "", h));
     else all->add("PC", std::make_unique<FileDrop>(loop, disk, *tx, *box, "", h));
@@ -78,7 +78,7 @@ int main() {
     q.connected = [](const std::string &) { return false; };
     queue = std::make_unique<TransferQueue>(*tx, *box, nullptr, q);
   };
-  const auto items = [](const Sender::Plan &p) {
+  const auto items = [](const FileSender::Plan &p) {
     Json::List i, d, l;
     for (const auto &x : p.items) i.push_back(Json::List{x.name, x.dir, x.size});
     for (const auto &x : p.dirs) d.push_back(x);
@@ -96,7 +96,7 @@ int main() {
     if (op == "closed") return up = false, s->closed(), Json();
     if (op == "message") return s->message(o["m"]), Json();
     if (op == "plan") return o["mac"].yes() ? items(FileSend::planOf(paths)) : items(FileDrop::planOf(paths));
-    if (op == "batch") return s->sendBatch(paths, o["kind"].s(), id, [&](const Sender::Sent &x) { said.push_back(Json::List{"sent", x.name, x.files, x.bytes, x.items.size()}); }), Json();
+    if (op == "batch") return s->sendBatch(paths, o["kind"].s(), id, [&](const FileSender::Sent &x) { said.push_back(Json::List{"sent", x.name, x.files, x.bytes, x.items.size()}); }), Json();
     if (op == "send") return s->send(paths, [&](const std::string &how) { said.push_back(Json::List{"send", how}); }), Json();
     if (op == "drop") return pc->drop(paths, o["at"], o["release"].yes()), Json();
     if (op == "drag") {

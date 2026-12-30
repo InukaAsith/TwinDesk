@@ -26,7 +26,8 @@ object TdNative {
     external fun open(key: ByteArray, ip: String, port: Int): Long // 0: it can't
     external fun port(h: Long): Int
     external fun surface(h: Long, s: Surface?)
-    external fun stats(h: Long, out: LongArray) // ms since the other side was heard (-1: never), width, height, pictures, refused, bytes
+    external fun stats(h: Long, out: LongArray) // ms since the other side was heard (-1: never), width, height, pictures, refused, bytes, packets of sound, how loud it was since (0..1000)
+    external fun sound(h: Long, on: Boolean) // the sound that comes with it
     external fun close(h: Long)
 }
 
@@ -47,8 +48,14 @@ class TdPicture(ctx: Context, private val post: (JSONObject) -> Unit) {
     private var up = false
     private var w = 0
     private var h = 0
-    private val said = LongArray(6)
+    private val said = LongArray(8)
     private var statsAt = 0L
+    private var loudest = 0L
+    var loud = 0L // how loud the sound with it was lately, 0..1000
+        private set
+    // Is it heard? The page's: the setting, and does the computer send any.
+    var sound = false
+        set(on) { field = on; if (handle != 0L) TdNative.sound(handle, on) }
     private val tick = Runnable { look() }
 
     init {
@@ -64,6 +71,7 @@ class TdPicture(ctx: Context, private val post: (JSONObject) -> Unit) {
         leave()
         handle = TdNative.open(key, ip, port)
         if (handle == 0L) return 0
+        TdNative.sound(handle, sound)
         this.session = session
         this.failed = failed
         since = SystemClock.elapsedRealtime()
@@ -76,7 +84,11 @@ class TdPicture(ctx: Context, private val post: (JSONObject) -> Unit) {
 
     fun leave() {
         main.removeCallbacks(tick)
-        if (handle != 0L) TdNative.close(handle)
+        val h0 = handle
+        if (h0 != 0L) {
+            TdNative.surface(h0, null) // now: the next one may want it at once
+            kotlin.concurrent.thread(name = "tds-close") { TdNative.close(h0) } // the speaker may take seconds to let go
+        }
         handle = 0
         failed = null
         place(0.0, 0.0, 1.0)
@@ -95,6 +107,7 @@ class TdPicture(ctx: Context, private val post: (JSONObject) -> Unit) {
     private fun look() {
         if (handle == 0L) return
         TdNative.stats(handle, said)
+        if (said[7] > loudest) loudest = said[7]
         val now = SystemClock.elapsedRealtime()
         if (said[0] in 0..999) up = true
         if (if (up) said[0] > 5000 else now - since > 6000) {
@@ -111,6 +124,7 @@ class TdPicture(ctx: Context, private val post: (JSONObject) -> Unit) {
         }
         if (w > 0 && now - statsAt >= 1000) {
             statsAt = now
+            loud = loudest; loudest = 0
             post(msg("tds.stats", "session" to session, "at" to now, "pictures" to said[3], "refused" to said[4], "bytes" to said[5]))
         }
         main.postDelayed(tick, if (w > 0) 250 else 50)

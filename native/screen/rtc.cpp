@@ -41,6 +41,7 @@ RtcSender::RtcSender(const Json &m, Say say)
   const Json &d = m["detailSource"], &r = m["rect"];
   sizes_ = screencodec::detailSizes(d["width"].num(), d["height"].num(), width_, height_);
   auto &p = *line_.peer;
+  p.ice = rtc::Ice::parse(m["ice"]);
   p.showAtOnce = !m["steady"].yes(); // Playback › Steady: no "show it now" on the frames
   p.add(true, true, {codec_ == "h265" ? rtc::Codec::H265 : rtc::Codec::H264});
   p.onCandidate = [this](const std::string &c, const std::string &mid, int index) { say_(candidate("rtc2.ice", session_, c, mid, index)); };
@@ -51,6 +52,16 @@ RtcSender::RtcSender(const Json &m, Say say)
   p.onKey = [this](int) { needKey_ = true; };
   p.onRate = [this](int bits) { rate_ = bits; };
 
+  if (m["audioLabel"]) { // this computer's sound; without it if it can't be captured
+    sound_ = std::make_unique<ScreenSoundOut>(m["audioLabel"].s(), [this](int64_t time, const uint8_t *d, size_t n) {
+      line_.loop.post([this, time, b = rtc::Bytes(reinterpret_cast<const char *>(d), n)] {
+        if (live_) line_.peer->send(1, b, time * 125 / 6);
+      });
+    });
+    if (sound_->on()) p.add(false, true, {rtc::Codec::Opus});
+    else sound_.reset();
+  }
+
   ShareOptions o;
   o.display = uint32_t(strtoul(m["sourceId"].c(), nullptr, 10)); // a Mac's
   o.x = r["x"].i(), o.y = r["y"].i(), o.w = r["w"].i(), o.h = r["h"].i();
@@ -58,7 +69,7 @@ RtcSender::RtcSender(const Json &m, Say say)
   share_ = Share::start(this, o);
 
   Json offer = m["offer"];
-  offer.set("t", "rtc2.offer"), offer.set("session", session_), offer.set("sdp", p.offer()), offer.set("kind", m["offer"]["kind"]);
+  offer.set("t", "rtc2.offer"), offer.set("session", session_), offer.set("sdp", p.offer()), offer.set("kind", sound_ && m["offer"]["kind"].is("screen") ? Json("screen+audio") : m["offer"]["kind"]);
   if (!sizes_.empty()) {
     Json all = Json::List{};
     for (const auto &s : sizes_) all.push(Json{{"width", s.width}, {"height", s.height}});
@@ -70,7 +81,7 @@ RtcSender::RtcSender(const Json &m, Say say)
 }
 
 RtcSender::~RtcSender() {
-  share_.reset();
+  sound_.reset(), share_.reset();
   line_.end();
 }
 
@@ -143,13 +154,19 @@ uint32_t RtcSender::push(uint64_t at, bool key, const uint8_t *data, size_t len)
 
 // ---- the viewer ----
 
-RtcViewer::RtcViewer(View &view, const Json &m, bool steady, Say say) : say_(std::move(say)), session_(m["session"]), line_(rtc::Peer::Limits{}) {
+RtcViewer::RtcViewer(View &view, ScreenSoundIn &sound, const Json &m, bool steady, Say say) : say_(std::move(say)), session_(m["session"]), line_(rtc::Peer::Limits{}) {
   auto &p = *line_.peer;
+  p.ice = rtc::Ice::parse(m["ice"]);
   p.showAtOnce = !steady;
   p.add(true, false, {rtc::Codec::H265, rtc::Codec::H264}); // the sender decides
+  p.add(false, false, {rtc::Codec::Opus}); // where the sharer has sound with it
   p.onCandidate = [this](const std::string &c, const std::string &mid, int index) { say_(candidate("rtc.ice", session_, c, mid, index)); };
   p.onState = [this](rtc::Peer::State s) { say_(Json{{"say", "line"}, {"session", session_}, {"state", name(s)}}); };
-  p.onFrame = [this, &view](int, rtc::Assembler::Frame &&f) {
+  p.onFrame = [this, &view, &sound](int track, rtc::Assembler::Frame &&f) {
+    if (track == 1) {
+      soundTime_ = soundTime_ < 0 ? int64_t(f.time) + (int64_t(1) << 32) : soundTime_ + int32_t(f.time - uint32_t(soundTime_));
+      return sound.push(soundTime_, reinterpret_cast<const uint8_t *>(f.data.data()), f.data.size());
+    }
     std::vector<uint8_t> b;
     b.reserve(kHead + f.data.size());
     putHead(b, line_.peer->codec(0) == rtc::Codec::H265 ? H265 : H264, f.key, 1, 1); // its size is in the picture itself

@@ -5,16 +5,19 @@ cd "$(dirname "$0")/.."
 mkdir -p out/files
 cc="${CXX:-c++} -std=c++17 -O1 -g -Wall -Wextra -Werror -Wno-missing-field-initializers -fsanitize=address,undefined -fno-sanitize-recover=all"
 ids= o=
-for f in loop web disk http files fx2engine fx2 filesmesh places partials transfers receive outbox test/mover test/meshmover test/keeping test/receiving test/queueing; do
-  case $f in filesmesh | places | partials | transfers | receive | outbox | test/*) ;; *) o="$o out/files/$f.o";; esac
-  $cc -c $f.cpp -o "out/files/$(basename $f).o" & ids="$ids $!"
+for f in loop web disk http files fx2engine fx2 filesmesh places partials transfers receive outbox drop identity safe test/queueing test/sending test/joined test/mover test/meshmover test/keeping test/receiving; do
+  case $f in filesmesh | places | partials | transfers | receive | outbox | drop | identity | safe | test/*) ;; *) o="$o out/files/$f.o";; esac
+  $cc -c $f.cpp -o "out/files/$(echo $f | tr / -).o" & ids="$ids $!"
 done
 for id in $ids; do wait "$id"; done
-$cc $o out/files/mover.o -o out/mover-test -lssl -lcrypto -lpthread
-$cc $o out/files/filesmesh.o out/files/meshmover.o -o out/meshmover-test -lssl -lcrypto -lpthread
-$cc $o out/files/places.o out/files/partials.o out/files/keeping.o -o out/keeping-test -lssl -lcrypto -lpthread
-$cc $o out/files/places.o out/files/partials.o out/files/transfers.o out/files/receive.o out/files/receiving.o -o out/receiving-test -lssl -lcrypto -lpthread
-$cc $o out/files/places.o out/files/partials.o out/files/transfers.o out/files/outbox.o out/files/queueing.o -o out/outbox-test -lssl -lcrypto -lpthread
+$cc $o out/files/test-mover.o -o out/mover-test -lssl -lcrypto -lpthread
+$cc $o out/files/filesmesh.o out/files/test-meshmover.o -o out/meshmover-test -lssl -lcrypto -lpthread
+$cc $o out/files/places.o out/files/partials.o out/files/test-keeping.o -o out/keeping-test -lssl -lcrypto -lpthread
+$cc $o out/files/places.o out/files/partials.o out/files/transfers.o out/files/receive.o out/files/test-receiving.o -o out/receiving-test -lssl -lcrypto -lpthread
+send="$o out/files/places.o out/files/partials.o out/files/transfers.o out/files/outbox.o"
+$cc $send out/files/test-queueing.o -o out/outbox-test -lssl -lcrypto -lpthread
+$cc $send out/files/drop.o out/files/test-sending.o -o out/sending-test -lssl -lcrypto -lpthread
+$cc $send out/files/drop.o out/files/receive.o out/files/identity.o out/files/safe.o out/files/test-joined.o -o out/joined-test -lssl -lcrypto -lpthread
 
 seed=${1:-$(date +%s)}; ids= bad=
 cpus=$(getconf _NPROCESSORS_ONLN)
@@ -30,5 +33,9 @@ done
 node test/keeping.js out/keeping-test 100 $((seed % 1000000)) & ids="$ids $!" # names, half-received files
 node test/receive.js out/receiving-test 30 $((seed % 1000000)) & ids="$ids $!" # who takes them
 node test/outbox.js out/outbox-test 200 $((seed % 1000000)) & ids="$ids $!" # what waits to go
+for id in $ids; do wait "$id" || bad=1; done; ids=
+node test/sending.js out/sending-test 15 $((seed % 1000000)) & ids="$ids $!" # who sends them
+rm -rf out/joined && mkdir out/joined
+out/joined-test out/joined 10 $((seed % 1000000)) 2> out/joined.log & ids="$ids $!" # files whole, from C++ to C++
 for id in $ids; do wait "$id" || bad=1; done
 exit ${bad:-0}

@@ -150,6 +150,7 @@ public:
     }
     fn(l);
   }
+  void files(std::function<void(bool)> fn) override { fn(IsClipboardFormatAvailable(CF_HDROP) != 0); }
   void info(std::function<void(Info)> fn) override { fn(now()); }
 
   void picture(std::function<void(Look)> fn) override {

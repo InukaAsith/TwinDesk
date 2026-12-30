@@ -15,6 +15,9 @@ DispatchQueue.global().async {
       switch m["op"] as? String {
       case "watch": watch.set(on: m["on"] as? Bool ?? false)
       case "info": emit(PasteboardWatch.info())
+      case "fileSource": // as mac-helper's main.swift
+        let urls = pb.readObjects(forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true]) as? [URL] ?? []
+        return emit(["files": urls.map { $0.path }])
       case "copy":
         pb.clearContents()
         for (type, data) in m["types"] as? [String: String] ?? [:] { pb.setData(Data(base64Encoded: data)!, forType: .init(type)) }

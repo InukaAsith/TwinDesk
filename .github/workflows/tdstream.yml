@@ -4,7 +4,7 @@ name: Native
 on:
   workflow_dispatch:
   push:
-    paths: ['native/tdstream/**', 'native/screen/**', 'native/engine/**', 'native/shell/**', 'native/tdfast/**', 'shared/inputlane.js', 'shared/layout*.js', 'shared/keylayout.js', '*/mesh/layout-sync.js', 'shared/cursorlock.js', 'shared/jumpkeys.js', 'shared/crossing.js', 'shared/capsync.js', 'shared/kvm-moves.js', 'shared/silence.js', 'shared/cursor-portals.js', 'native/tdrtc/**', 'shared/tdsend.js', 'windows/sender.js', 'windows/peer.js', 'windows/pcscreen.js', 'windows/mesh/hub.js', 'android/app/**', '.github/workflows/tdstream.yml']
+    paths: ['native/tdstream/**', 'native/screen/**', 'native/engine/**', 'native/shell/**', 'native/tdfast/**', 'shared/inputlane.js', 'shared/layout*.js', 'shared/keylayout.js', '*/mesh/layout-sync.js', 'shared/cursorlock.js', 'shared/jumpkeys.js', 'shared/crossing.js', 'shared/capsync.js', 'shared/kvm-moves.js', 'shared/silence.js', 'shared/cursor-portals.js', 'native/tdrtc/**', 'shared/tdsend.js', 'windows/sender.js', 'windows/peer.js', 'windows/pcscreen.js', 'windows/mesh/hub.js', 'linux/settings.js', 'windows/settings.js', 'shared/preset-input.js', 'shared/key-presets.js', 'shared/modmap.js', '*/mesh/kvm.js', 'shared/kvm-edges.js', 'shared/wheelscale.js', 'android/app/**', '.github/workflows/tdstream.yml', '*/kvm.js', 'shared/kvm-map.js', 'shared/kvm-geom.js']
 permissions:
   contents: read
 jobs:
@@ -82,10 +82,46 @@ jobs:
         if: ${{ !cancelled() && steps.packed.outcome == 'success' }}
         shell: pwsh
         run: native/shell/test/preview.ps1
+      - name: The same without Node.js
+        if: ${{ !cancelled() && steps.packed.outcome == 'success' }}
+        shell: pwsh
+        run: native/shell/test/preview.ps1 -name 'TwinDesk 4 Native' -port 47820 -ready 'Mouse and keys. ready' -seenIn seen\native
       - name: A tablet gets the preview's screen
         if: ${{ !cancelled() && steps.packed.outcome == 'success' }}
         shell: bash
         run: WS_MODULE="$PWD/windows/node_modules/ws" node native/shell/test/preview-share.js "windows/dist/TwinDesk 4 Preview" native/screen/out/tdscreen.exe
+      - name: Text and pictures copied, without Node.js
+        if: ${{ !cancelled() && steps.packed.outcome == 'success' }}
+        shell: bash
+        run: WS_MODULE="$PWD/windows/node_modules/ws" node native/shell/test/native-clip.js "windows/dist/TwinDesk 4 Preview/TwinDesk 4 Native.exe"
+      - name: Files that come in, without Node.js
+        if: ${{ !cancelled() && steps.packed.outcome == 'success' }}
+        shell: bash
+        run: WS_MODULE="$PWD/windows/node_modules/ws" node native/shell/test/native-files.js "windows/dist/TwinDesk 4 Preview/TwinDesk 4 Native.exe"
+      - name: Files that go out, without Node.js
+        if: ${{ !cancelled() && steps.packed.outcome == 'success' }}
+        shell: bash
+        run: WS_MODULE="$PWD/windows/node_modules/ws" node native/shell/test/native-send.js "windows/dist/TwinDesk 4 Preview/TwinDesk 4 Native.exe"
+      - name: Sound, without Node.js
+        if: ${{ !cancelled() && steps.packed.outcome == 'success' }}
+        shell: bash
+        run: WS_MODULE="$PWD/windows/node_modules/ws" node native/shell/test/native-sound.js native/screen/out "windows/dist/TwinDesk 4 Preview/TwinDesk 4 Native.exe"
+      - name: The mouse and keys on a tablet, without Node.js
+        if: ${{ !cancelled() && steps.packed.outcome == 'success' }}
+        shell: bash
+        run: WS_MODULE="$PWD/windows/node_modules/ws" node native/shell/test/native-drive.js "windows/dist/TwinDesk 4 Preview/TwinDesk 4 Native.exe"
+      - name: Files copied and pasted with the shortcuts, without Node.js
+        if: ${{ !cancelled() && steps.packed.outcome == 'success' }}
+        shell: bash
+        run: WS_MODULE="$PWD/windows/node_modules/ws" node native/shell/test/native-fclip.js "windows/dist/TwinDesk 4 Preview/TwinDesk 4 Native.exe"
+      - name: Going to another computer, without Node.js
+        if: ${{ !cancelled() && steps.packed.outcome == 'success' }}
+        shell: bash
+        run: WS_MODULE="$PWD/windows/node_modules/ws" node native/shell/test/native-guest.js "windows/dist/TwinDesk 4 Preview/TwinDesk 4 Native.exe"
+      - name: Every page, and Start with Windows, without Node.js
+        if: ${{ !cancelled() && steps.packed.outcome == 'success' }}
+        shell: bash
+        run: WS_MODULE="$PWD/windows/node_modules/ws" node native/shell/test/native-pages.js "windows/dist/TwinDesk 4 Preview/TwinDesk 4 Native.exe" seen/pages
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: preview-seen, path: seen, if-no-files-found: ignore }
@@ -152,18 +188,39 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
       - run: cargo test --release --manifest-path native/tdfast/Cargo.toml
+      - run: node native/engine/test/ports.js
       - run: |
           o=$(brew --prefix openssl@3)
           CXX="clang++ -I$o/include -L$o/lib -Wno-unused-command-line-argument" native/engine/test/lane.sh
       # The layout and the keys there too.
       - run: |
           cd native/engine; mkdir -p out
-          for t in layout keys; do
-            clang++ -std=c++17 -O1 -Wall -Wextra -Werror -Wno-missing-field-initializers -fsanitize=address,undefined -fno-sanitize-recover=all layout.cpp keys.cpp portals.cpp test/$t.cpp -o out/$t-test
+          for t in layout keys presets; do
+            clang++ -std=c++17 -O1 -Wall -Wextra -Werror -Wno-missing-field-initializers -fsanitize=address,undefined -fno-sanitize-recover=all layout.cpp keys.cpp portals.cpp presets.cpp test/$t.cpp -o out/$t-test
             node test/$t.js out/$t-test
           done
           clang++ -std=c++17 -O1 -Wall -Wextra -Werror -Wno-missing-field-initializers -fsanitize=address,undefined -fno-sanitize-recover=all -I"$(brew --prefix openssl@3)/include" -L"$(brew --prefix openssl@3)/lib" layout.cpp layoutsync.cpp cliprules.cpp test/layoutsync.cpp -lcrypto -o out/layoutsync-test
           node test/layoutsync.js out/layoutsync-test
+          clang++ -std=c++17 -O1 -Wall -Wextra -Werror -Wno-missing-field-initializers -fsanitize=address,undefined -fno-sanitize-recover=all -I"$(brew --prefix openssl@3)/include" -L"$(brew --prefix openssl@3)/lib" kvm.cpp kvmmap.cpp kvmparts.cpp meshkvm.cpp lane.cpp loop.cpp layout.cpp layoutsync.cpp cliprules.cpp keys.cpp presets.cpp portals.cpp test/kvm.cpp ../tdfast/target/release/libtdfast.a -lssl -lcrypto -o out/kvm-test
+          node test/kvm.js out/kvm-test
+          node test/kvm1.js out/kvm-test
+          clang++ -std=c++17 -O1 -Wall -Wextra -Werror -Wno-missing-field-initializers -fsanitize=address,undefined -fno-sanitize-recover=all -I"$(brew --prefix openssl@3)/include" -L"$(brew --prefix openssl@3)/lib" kvm.cpp kvmmap.cpp kvmparts.cpp meshkvm.cpp lane.cpp loop.cpp layout.cpp layoutsync.cpp cliprules.cpp keys.cpp presets.cpp portals.cpp input.cpp kvminput.cpp helper.cpp child.cpp test/kvminput.cpp ../tdfast/target/release/libtdfast.a -lssl -lcrypto -o out/kvminput-test
+          out/kvminput-test
+  # The crossing with today's Linux helpers and a pointer that's really there.
+  kvm-real:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q xvfb xdotool xinput libx11-dev libxi-dev libxtst-dev libxrandr-dev libxfixes-dev libglib2.0-dev libgtk-3-dev libssl-dev
+          sh linux-helper/build.sh
+          cargo build --release --manifest-path native/tdfast/Cargo.toml
+      - run: |
+          cd native/engine; mkdir -p out
+          c++ -std=c++17 -O1 -g -Wall -Wextra -Werror -Wno-missing-field-initializers -fsanitize=address,undefined -fno-sanitize-recover=all kvm.cpp kvmmap.cpp kvmparts.cpp meshkvm.cpp lane.cpp loop.cpp layout.cpp layoutsync.cpp cliprules.cpp keys.cpp presets.cpp portals.cpp input.cpp kvminput.cpp helper.cpp child.cpp test/kvminput.cpp ../tdfast/target/release/libtdfast.a -lssl -lcrypto -lpthread -lm -o out/kvminput-test
+          sh test/kvmreal.sh
   # The engine's parts that are for the Mac too.
   engine-mac:
     runs-on: macos-latest
@@ -176,6 +233,10 @@ jobs:
           o=$(brew --prefix openssl@3)
           export CXX="clang++ -I$o/include -L$o/lib -Wno-unused-command-line-argument"
           PATH="$o/bin:$PATH" native/engine/test/files.sh
+          cd native/engine && $CXX -std=c++17 -O1 -g -Wall -Wextra -Werror -Wno-missing-field-initializers -fsanitize=address,undefined -fno-sanitize-recover=all loop.cpp program.cpp adb.cpp test/adb.cpp -o out/adb-test -lcrypto
+          node test/adb.js out/adb-test $(($(date +%s) % 1000000))
+          $CXX -std=c++17 -O1 -g -Wall -Wextra -Werror -Wno-missing-field-initializers -fsanitize=address,undefined -fno-sanitize-recover=all loop.cpp web.cpp program.cpp adb.cpp phoneinput.cpp scrcpy.cpp test/scrcpy.cpp -o out/scrcpy-test -lssl -lcrypto
+          node test/scrcpy.js out/scrcpy-test 80 $(($(date +%s) % 1000000))
   # Our own WebRTC: known answers, bad lines, and there and back through a real Chromium.
   tdrtc:
     strategy:
@@ -210,13 +271,16 @@ jobs:
       - if: runner.os != 'Windows'
         run: |
           c++ -std=c++17 -Wall -Wextra native/screen/test/picture.cpp -o /tmp/picture && /tmp/picture
+          c++ -std=c++17 -Wall -Wextra native/screen/test/hands.cpp -o /tmp/hands && /tmp/hands
           native/tdstream/tests/real.sh
   mac:
     runs-on: macos-latest
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
-      - run: brew install --quiet openssl@3 || true; native/screen/build-mac.sh
+      - run: brew install --quiet openssl@3 opus || true; native/screen/build-mac.sh
+      - name: This Mac's speakers and its sound
+        run: perl -e 'alarm 70; exec @ARGV' native/screen/out/soundreal
       - name: This Mac's screen through TdStream
         run: |
           sysctl -n machdep.cpu.brand_string; sw_vers -productVersion
@@ -235,7 +299,7 @@ jobs:
       - uses: actions/checkout@v4
       - run: |
           sudo apt-get update -qq
-          sudo apt-get install -y -qq libavcodec-dev libavutil-dev libswscale-dev libsdl2-dev libpipewire-0.3-dev libx11-dev libxext-dev libxdamage-dev libxfixes-dev libssl-dev xvfb >/dev/null
+          sudo apt-get install -y -qq libavcodec-dev libavutil-dev libswscale-dev libsdl2-dev libpipewire-0.3-dev libx11-dev libxext-dev libxdamage-dev libxfixes-dev libssl-dev xvfb libopus-dev libpulse-dev pulseaudio pulseaudio-utils >/dev/null
       - run: native/screen/build-linux.sh
       - name: A virtual screen through TdStream
         run: |
@@ -259,7 +323,7 @@ jobs:
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
           sudo apt-get update -qq
-          sudo apt-get install -y -qq libavcodec-dev libavutil-dev libswscale-dev libsdl2-dev libpipewire-0.3-dev libx11-dev libxext-dev libxdamage-dev libxfixes-dev libssl-dev xvfb ffmpeg >/dev/null
+          sudo apt-get install -y -qq libavcodec-dev libavutil-dev libswscale-dev libsdl2-dev libpipewire-0.3-dev libx11-dev libxext-dev libxdamage-dev libxfixes-dev libssl-dev xvfb ffmpeg libopus-dev libpulse-dev pulseaudio pulseaudio-utils >/dev/null
       - name: The page over both pictures
         run: |
           mkdir /tmp/pw && cd /tmp/pw && npm init -y >/dev/null && npm i --silent playwright && npx playwright install --with-deps chromium >/dev/null
@@ -302,6 +366,9 @@ jobs:
         run: |
           for /f "usebackq delims=" %%i in (`"%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe" -latest -property installationPath`) do call "%%i\VC\Auxiliary\Build\vcvarsall.bat" x64
           native\screen\build-windows.cmd
+      - name: This computer's speakers and its sound
+        shell: bash
+        run: timeout 70 native/screen/out/soundreal.exe
       - name: This computer's screen through TdStream
         shell: bash
         run: |

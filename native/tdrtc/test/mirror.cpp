@@ -10,12 +10,13 @@
 using namespace td;
 using namespace td::rtc;
 
-int main(int n, char **) {
+int main(int n, char **argv) { // loopback [RTCConfiguration]
   Loop loop;
   {
     const auto say = [](Json m) { std::cout << m.text() << std::endl; };
     std::shared_ptr<Peer> in = Peer::make(loop, {}), out = Peer::make(loop, {8000000, 500000, 20000000});
     in->loopback = out->loopback = n > 1;
+    if (Json ice; n > 2 && Json::parse(argv[2], ice)) in->ice = out->ice = Ice::parse(ice);
     const std::vector<Codec> video{Codec::H265, Codec::H264}, sound{Codec::Opus};
     in->add(true, false, video), in->add(false, false, sound);
     const int64_t start = loop.now();

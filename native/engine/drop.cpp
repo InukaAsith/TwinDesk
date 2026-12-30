@@ -42,48 +42,48 @@ std::vector<std::string> sorted(const std::string &dir) {
   return l;
 }
 std::string first(const std::string &rel) { return rel.substr(0, rel.find('/')); }
-Json itemsJson(const std::vector<Sender::Plan::Item> &l) {
+Json itemsJson(const std::vector<FileSender::Plan::Item> &l) {
   Json::List o;
   for (const auto &x : l) o.push_back(Json{{"name", x.name}, {"dir", x.dir}, {"size", x.size}});
   return o;
 }
-Json dragStart(const std::string &drag, const Sender::Plan &p) {
+Json dragStart(const std::string &drag, const FileSender::Plan &p) {
   Json::List dirs, list;
   for (const auto &d : p.dirs) dirs.push_back(d);
   for (const auto &f : p.list) list.push_back(Json{{"rel", f.rel}, {"size", f.size}});
   return Json{{"t", "drag.start"}, {"drag", drag}, {"items", itemsJson(p.items)}, {"dirs", std::move(dirs)}, {"list", std::move(list)}, {"files", p.list.size()}, {"bytes", p.bytes}};
 }
-bool resumable(const Sender::Fast *f) { return f && f->resumable && f->resumable(); }
+bool resumable(const FileSender::Fast *f) { return f && f->resumable && f->resumable(); }
 
 } // namespace
 
 // ---- both ----
 
-Sender::Fast Sender::fast(Files &f) {
+FileSender::Fast FileSender::fast(Files &f) {
   return {[&f] { return f.usable(); }, [&f] { return f.resumable(); }, [&f](int64_t size) { return f.parallelFor(size); },
       [&f](const std::string &id, const std::string &path, int64_t size, Files::Bytes bytes, Files::Done done, const Json &rs) { f.send(id, path, size, std::move(bytes), std::move(done), rs); },
       [&f](const std::string &id) { f.cancel(id); }, [&f](const std::string &id) { return f.endFields(id); }};
 }
-Sender::BatchPtr Sender::find(const std::string &batch) const {
+FileSender::BatchPtr FileSender::find(const std::string &batch) const {
   for (const auto &b : batches_) if (b->id == batch) return b;
   return nullptr;
 }
-Sender::BatchPtr Sender::take(const std::string &batch) {
+FileSender::BatchPtr FileSender::take(const std::string &batch) {
   const auto b = find(batch);
   if (b) batches_.erase(std::find(batches_.begin(), batches_.end(), b));
   return b;
 }
-Sender::Progress Sender::progress(const Batch &b, bool done, bool ok) const { return {b.id, b.name, b.kind, b.error, b.items, b.files, b.bytes, b.sent, b.flick, done, ok}; }
-void Sender::fileCancel(const std::string &id, const Batch *b, const Json &how) {
+FileSender::Progress FileSender::progress(const Batch &b, bool done, bool ok) const { return {b.id, b.name, b.kind, b.error, b.items, b.files, b.bytes, b.sent, b.flick, done, ok}; }
+void FileSender::fileCancel(const std::string &id, const Batch *b, const Json &how) {
   Json m{{"t", "file.cancel"}, {"id", id}};
   if (b) m.set("batch", b->id), m.set("root", b->root());
   on_.send(with(std::move(m), how));
 }
-void Sender::abandon(const std::string &root) {
+void FileSender::abandon(const std::string &root) {
   if (on_.connected()) on_.send(Json{{"t", "file.cancel"}, {"id", randomHex(8)}, {"batch", root}, {"root", root}, {"end", true}});
 }
 
-void Sender::plan(std::vector<std::string> paths, std::function<void(const Plan &)> then) {
+void FileSender::plan(std::vector<std::string> paths, std::function<void(const Plan &)> then) {
   // Not this->plan() on the thread: we may be gone by then.
   const bool pc = dynamic_cast<FileDrop *>(this) != nullptr;
   disk_.run([alive = std::weak_ptr<bool>(alive_), pc, paths = std::move(paths), then = std::move(then)]() -> std::function<void()> {
@@ -91,7 +91,7 @@ void Sender::plan(std::vector<std::string> paths, std::function<void(const Plan 
     return [alive, p, then] { if (!alive.expired()) then(*p); };
   });
 }
-void Sender::sendBatch(std::vector<std::string> paths, const std::string &kind, std::string batch, std::function<void(const Sent &)> then) {
+void FileSender::sendBatch(std::vector<std::string> paths, const std::string &kind, std::string batch, std::function<void(const Sent &)> then) {
   if (batch.empty()) batch = Outbox::uuid();
   if (!on_.connected() || has(batch) || !planning_.insert(batch).second) return then ? then({}) : void();
   plan(std::move(paths), [this, kind, batch, then = std::move(then), session = session_](const Plan &p) {
@@ -104,7 +104,7 @@ void Sender::sendBatch(std::vector<std::string> paths, const std::string &kind, 
     if (then) then(s);
   });
 }
-void Sender::hand(const Outbox::Entry &e, std::function<bool()> wanted, std::function<void(Outbox::Went)> done) {
+void FileSender::hand(const Outbox::Entry &e, std::function<bool()> wanted, std::function<void(Outbox::Went)> done) {
   if (!on_.connected()) return done(Outbox::Went::No);
   const auto go = [this, e, wanted = std::move(wanted), done = std::move(done), session = session_](Outbox::Files l, bool gone, const std::string &name, int items) {
     if (!wanted()) return done(Outbox::Went::Changed);
@@ -131,7 +131,7 @@ void Sender::hand(const Outbox::Entry &e, std::function<bool()> wanted, std::fun
     return [alive, go, l, any, n, items = int(tops.size())] { if (!alive.expired()) go(l, !any, n, items); };
   });
 }
-Sender::Sent Sender::queue(Outbox::Files list, const std::string &kind, const std::string &batch, const std::string &name, int items, const std::string &cont, const std::string &from) {
+FileSender::Sent FileSender::queue(Outbox::Files list, const std::string &kind, const std::string &batch, const std::string &name, int items, const std::string &cont, const std::string &from) {
   const auto b = std::make_shared<Batch>();
   b->id = batch, b->kind = kind, b->name = name, b->items = items, b->cont = cont, b->files = double(list->size()), b->list = list, b->at = loop_.now();
   b->flick = !batch.compare(0, 6, "flick-");
@@ -151,12 +151,12 @@ Sender::Sent Sender::queue(Outbox::Files list, const std::string &kind, const st
 }
 
 // What of a batch hadn't arrived, into the outbox.
-bool Sender::keepRest(const Batch &b, const std::string &why, const std::string &error) {
+bool FileSender::keepRest(const Batch &b, const std::string &why, const std::string &error) {
   std::vector<Outbox::File> rest;
   for (const auto &f : *b.list) if (!b.arrived.count(f.rel)) rest.push_back(f);
   return !outbox_.keep(std::move(rest), why, b.root(), b.name, peer(), b.id, error).empty();
 }
-bool Sender::pause(const std::string &batch, const std::string &why) {
+bool FileSender::pause(const std::string &batch, const std::string &why) {
   const auto b = find(batch);
   if (!b || b->kind != "send") return false;
   keepRest(*b, why);
@@ -165,13 +165,13 @@ bool Sender::pause(const std::string &batch, const std::string &why) {
   if (on_.changed) on_.changed();
   return true;
 }
-void Sender::over(const std::string &batch, const std::string &state, const std::string &error) {
+void FileSender::over(const std::string &batch, const std::string &state, const std::string &error) {
   outbox_.ended(batch);
   if (state == "cancelled") tx_.stop(batch);
   else tx_.finish(batch, state, error);
 }
 // The other side's buttons on what we send it.
-void Sender::ctl(const Json &m) {
+void FileSender::ctl(const Json &m) {
   if (m["root"].kind() != Json::String) return;
   const std::string root = m["root"].s(), op = m["op"].s();
   for (const auto &b : batches_) {
@@ -192,7 +192,7 @@ void Sender::ctl(const Json &m) {
   }
 }
 
-void Sender::look(const std::string &path, std::function<void(const Outbox::File &)> then) {
+void FileSender::look(const std::string &path, std::function<void(const Outbox::File &)> then) {
   disk_.run([alive = std::weak_ptr<bool>(alive_), path, then = std::move(then)]() -> std::function<void()> {
     const auto s = places::look(path);
     const Outbox::File f{path, "", s.file ? double(s.size) : -1, s.file ? s.mtime : -1};
@@ -200,7 +200,7 @@ void Sender::look(const std::string &path, std::function<void(const Outbox::File
   });
 }
 
-struct Sender::Chunks {
+struct FileSender::Chunks {
   std::string id;
   int waitMs = 0;
   bool strict = false;
@@ -223,12 +223,12 @@ struct Sender::Chunks {
   };
   std::shared_ptr<Source> source;
 };
-void Sender::chunks(const std::string &id, const std::string &path, int waitMs, bool strict, std::function<bool()> go, std::function<void(double)> sent, std::function<void(const std::string *, const std::string &)> done) {
+void FileSender::chunks(const std::string &id, const std::string &path, int waitMs, bool strict, std::function<bool()> go, std::function<void(double)> sent, std::function<void(const std::string *, const std::string &)> done) {
   const auto c = std::make_shared<Chunks>();
   c->id = id, c->waitMs = waitMs, c->strict = strict, c->go = std::move(go), c->sent = std::move(sent), c->done = std::move(done), c->source = std::make_shared<Chunks::Source>(path);
   chunks(c);
 }
-void Sender::chunks(const std::shared_ptr<Chunks> &c) {
+void FileSender::chunks(const std::shared_ptr<Chunks> &c) {
   disk_.run([this, alive = std::weak_ptr<bool>(alive_), c, src = c->source]() -> std::function<void()> {
     struct Got {
       std::deque<std::pair<double, std::string>> l;
@@ -267,7 +267,7 @@ void Sender::chunks(const std::shared_ptr<Chunks> &c) {
   });
 }
 // Waits while the socket is backed up, so the mouse and the keys never wait behind a big file.
-void Sender::feed(const std::shared_ptr<Chunks> &c) {
+void FileSender::feed(const std::shared_ptr<Chunks> &c) {
   while (!c->ready.empty()) {
     if (!c->go()) return;
     if (on_.behind && on_.behind()) return void(loop_.after(c->waitMs, [this, alive = std::weak_ptr<bool>(alive_), c] { if (!alive.expired()) feed(c); }));
@@ -290,7 +290,7 @@ FileDrop::~FileDrop() {
 }
 double FileDrop::most() const { return kMaxBytes; }
 
-Sender::Plan FileDrop::planOf(const std::vector<std::string> &paths) {
+FileSender::Plan FileDrop::planOf(const std::vector<std::string> &paths) {
   Plan p;
   const std::function<void(const std::string &, const std::string &)> walk = [&](const std::string &abs, const std::string &rel) {
     const auto s = places::look(abs);
@@ -547,7 +547,7 @@ void FileDrop::accepted(const JobPtr &j, const Json &offered, const Json &a) {
     });
   }, f->rs);
 }
-std::optional<Sender::Error> FileDrop::check(const File &f) const {
+std::optional<FileSender::Error> FileDrop::check(const File &f) const {
   if (std::none_of(active_.begin(), active_.end(), [&](const FilePtr &x) { return x.get() == &f; }) || f.cancelled) return local("Cancelled");
   if (!f.error.empty()) return Error{f.error};
   if (!on_.connected()) return local("{Name} disconnected");
@@ -811,7 +811,7 @@ std::string segment(const std::string &n) {
 constexpr int kDeepest = 32;
 } // namespace
 
-Sender::Plan FileSend::planOf(const std::vector<std::string> &paths) {
+FileSender::Plan FileSend::planOf(const std::vector<std::string> &paths) {
   Plan p;
   // How big, or -1: not taken.
   const std::function<double(const std::string &, const std::string &, int)> walk = [&](const std::string &abs, const std::string &rel, int depth) -> double {
@@ -843,7 +843,7 @@ Sender::Plan FileSend::planOf(const std::vector<std::string> &paths) {
   return p;
 }
 
-FileSend::FileSend(Loop &loop, Disk &disk, Transfers &tx, Outbox &outbox, std::string device, Hooks hooks, Recent recent) : Sender(loop, disk, tx, outbox, std::move(device), std::move(hooks)), recent_(recent ? std::move(recent) : std::make_shared<std::deque<Json>>()) {}
+FileSend::FileSend(Loop &loop, Disk &disk, Transfers &tx, Outbox &outbox, std::string device, Hooks hooks, Recent recent) : FileSender(loop, disk, tx, outbox, std::move(device), std::move(hooks)), recent_(recent ? std::move(recent) : std::make_shared<std::deque<Json>>()) {}
 FileSend::~FileSend() { loop_.cancel(changeTimer_); }
 
 FileSend::FilePtr FileSend::find(const std::string &id) const {
@@ -873,7 +873,7 @@ void FileSend::sendPolicy() { on_.send(Json{{"t", "drag.policy"}, {"accept", !on
 void FileSend::message(const Json &m) {
   const std::string &t = m["t"].s();
   const auto f = find(m["id"].s());
-  const auto b = f && !f->batch.empty() ? Sender::find(f->batch) : nullptr;
+  const auto b = f && !f->batch.empty() ? FileSender::find(f->batch) : nullptr;
   if (t == "file.accept") {
     if (f && f->state == State::Offered) f->state = State::Accepted, accepted(f, m);
     next();
@@ -956,7 +956,7 @@ void FileSend::offer(const FilePtr &f) {
   f->state = State::Offered;
   Json o{{"t", "file.offer"}, {"id", f->id}, {"name", f->name}, {"size", f->size}, {"rel", f->rel}, {"index", f->index}, {"count", f->count}};
   if (!f->drag.empty()) return o.set("drop", "drag"), o.set("drag", f->drag), void(on_.send(o));
-  const auto b = Sender::find(f->batch);
+  const auto b = FileSender::find(f->batch);
   o.set("drop", b->kind), o.set("batch", b->id), o.set("count", b->files), o.set("bytes", b->bytes); // the batch's, for the receiver's progress
   if (!b->cont.empty()) o.set("cont", b->cont);
   f->tid.clear();
@@ -971,7 +971,7 @@ void FileSend::offer(const FilePtr &f) {
 }
 // The other side takes it; with rs it says what it has of it already.
 void FileSend::accepted(const FilePtr &f, const Json &m) {
-  const auto b = f->batch.empty() ? nullptr : Sender::find(f->batch);
+  const auto b = f->batch.empty() ? nullptr : FileSender::find(f->batch);
   if (b && !f->tid.empty() && js::truthy(m["rs"])) {
     tx_.file(f->batch, f->id, f->name, f->size);
     if (js::truthy(m["rs"]["done"])) return arrived(f, b), finish(f, true, ""); // it came whole before we were cut off
@@ -1021,7 +1021,7 @@ void FileSend::again(const FilePtr &f, const std::string &why, bool tell) {
   f->best = std::max({f->best, 0.0, f->sent});
   f->tries++;
   fprintf(stderr, "[files] %s: %s: %s\n", f->name.c_str(), why.c_str(), f->tries < kTries ? "going on with it" : "given up");
-  const auto b = Sender::find(f->batch);
+  const auto b = FileSender::find(f->batch);
   if (!b) return;
   if (f->tries >= kTries) {
     b->error = why;
@@ -1029,9 +1029,9 @@ void FileSend::again(const FilePtr &f, const std::string &why, bool tell) {
     return;
   }
   loop_.after(250 << f->tries, [this, alive = std::weak_ptr<bool>(alive_), f, b] {
-    if (alive.expired() || Sender::find(f->batch) != b) return;
+    if (alive.expired() || FileSender::find(f->batch) != b) return;
     look(f->path, [this, f, b](const Outbox::File &now) {
-      if (Sender::find(f->batch) != b) return;
+      if (FileSender::find(f->batch) != b) return;
       if (now.size >= 0) b->bytes += now.size - f->size, f->size = now.size; // gone: sending it says so
       f->mtime = now.mtime;
       add(f);
@@ -1162,7 +1162,7 @@ void FileSend::forget(const std::string &batch) {
   changed();
 }
 bool FileSend::cancelBatch(const std::string &batch) {
-  const auto b = Sender::find(batch);
+  const auto b = FileSender::find(batch);
   if (!b) return false;
   endBatch(b, Json{{"end", true}});
   batches_.push_back(b); // for its line in Recent
@@ -1173,7 +1173,7 @@ void FileSend::cancel() {
   for (const auto &b : std::vector<BatchPtr>(batches_)) cancelBatch(b->id);
 }
 void FileSend::batchDone(const std::string &batch, bool ok, bool cancelled, const Json &where) {
-  const auto b = Sender::find(batch);
+  const auto b = FileSender::find(batch);
   if (!b) return;
   // In the queue: over, or (Send files) what didn't arrive waits for Retry.
   const std::string error = b->error.empty() ? "Not everything arrived" : b->error;
@@ -1247,37 +1247,37 @@ Json FileSend::view() const {
 
 // ---- several devices ----
 
-Sender &Senders::add(const std::string &device, std::unique_ptr<Sender> s) {
+FileSender &FileSenders::add(const std::string &device, std::unique_ptr<FileSender> s) {
   all_.emplace_back(device, std::move(s));
   return *all_.back().second;
 }
-Sender *Senders::find(const std::string &device) const {
+FileSender *FileSenders::find(const std::string &device) const {
   for (const auto &[id, s] : all_) if (id == device) return s.get();
   return nullptr;
 }
-Sender *Senders::partner() const {
+FileSender *FileSenders::partner() const {
   auto *s = find(on_.partner ? on_.partner() : "");
   return s ? s : selected();
 }
-std::vector<Sender *> Senders::all() const {
-  std::vector<Sender *> l;
+std::vector<FileSender *> FileSenders::all() const {
+  std::vector<FileSender *> l;
   for (const auto &[id, s] : all_) l.push_back(s.get());
   return l;
 }
-void Senders::hand(const std::string &device, const Outbox::Entry &e, std::function<bool()> wanted, std::function<void(Outbox::Went)> done) {
+void FileSenders::hand(const std::string &device, const Outbox::Entry &e, std::function<bool()> wanted, std::function<void(Outbox::Went)> done) {
   auto *s = device.empty() ? selected() : find(device);
   if (s) s->hand(e, std::move(wanted), std::move(done));
   else done(Outbox::Went::No);
 }
-bool Senders::pause(const std::string &batch, const std::string &why) {
+bool FileSenders::pause(const std::string &batch, const std::string &why) {
   for (auto *s : all()) if (s->has(batch)) return s->pause(batch, why);
   return false;
 }
-bool Senders::cancelBatch(const std::string &batch) {
+bool FileSenders::cancelBatch(const std::string &batch) {
   for (auto *s : all()) if (s->has(batch)) return s->cancelBatch(batch);
   return false;
 }
-Json Senders::view(Outbox &outbox) const {
+Json FileSenders::view(Outbox &outbox) const {
   const Json wait = outbox.view();
   if (const auto l = each<FileSend>(); !l.empty()) {
     Json::List sending, out;

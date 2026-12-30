@@ -52,6 +52,7 @@ public:
     std::function<bool(int ms, std::function<void()> done)> fx2Wait;
     std::function<bool(const SessionPtr &, const std::string &os, std::function<void()> done)> tailWait;
     std::function<Json(const SessionPtr &)> iceFor, tailIceFor, ilOffer;
+    std::function<void()> heard; // the one in use said something, a piece of a big message too
     std::function<void(const SessionPtr &, Json &)> welcome; // onePort and unencrypted files: more fields
     std::function<Json(const SessionPtr &, const Json &)> offer;
     std::function<SockPtr(const SockPtr &, const SockPtr &, const Json &)> route; // mouse and keyboard over Bluetooth

@@ -25,6 +25,19 @@ pub struct Net {
     pub loss: f64,
     pub burst: f64, // packets lost in a row, on average (1: each by itself)
     pub buffer: f64, // ms the line queues before it drops
+    pub pause: (f64, f64), // every so many ms, nothing passes for so many: a device looks for other networks
+    pub encode: f64, // ms the encoder takes for a picture; the viewer may ask to start over meanwhile
+    pub trips: f64, // ms between moments the viewer's decoder can't go on: only a key frame helps it
+    pub card: bool, // a graphics card's encoder: it draws on its last picture or on none (gate.h), and a key frame is large
+}
+
+impl Net {
+    /// Is the line paused at t (µs)? Until when.
+    fn paused(&self, t: f64) -> Option<f64> {
+        let (every, long) = (self.pause.0 * 1000.0, self.pause.1 * 1000.0);
+        let at = if every > 0.0 { t % every } else { 0.0 };
+        (every > 0.0 && at >= every - long).then(|| t - at + every)
+    }
 }
 
 struct Line {
@@ -39,9 +52,12 @@ struct Line {
 impl Line {
     fn send(&mut self, now: u64, p: Vec<u8>, r: &mut Rng) {
         let cap = if self.back { 1e8 } else { (self.net.cap)(now as f64 / 1e6) };
-        let start = self.busy.max(now as f64);
+        let mut start = self.busy.max(now as f64);
         if start - now as f64 > self.net.buffer * 1000.0 && !self.back {
             return;
+        }
+        if let Some(end) = self.net.paused(start) {
+            start = end;
         }
         self.busy = start + (p.len() + 28) as f64 * 8.0 / cap * 1e6;
         // Good and bad spells (Gilbert): the average loss as given.
@@ -78,14 +94,21 @@ pub struct Report {
     pub click50: f64, // ms from a click at the viewer to the computer
     pub click99: f64,
     pub sound_lost: f64, // part of the sound that never came
+    pub blur: f64,       // ms a pause goes on as a poor picture, on average: under half the speed from before it
+    pub restarts: u64,   // times the viewer asked to start over and was heard
+    pub keys: usize,     // key frames after the first: each a moment of poorer picture
 }
 
 /// `seconds` of a screen that changes all the time. Each frame's bytes are checked on arrival.
 pub fn run(net: &Net, cfg: Config, seconds: f64, seed: u64) -> Report {
+    run_as(net, cfg, seconds, seed, false)
+}
+pub fn run_as(net: &Net, cfg: Config, seconds: f64, seed: u64, strict: bool) -> Report {
     let key = [3u8; 32];
     let mut r = Rng(seed * 2 + 1);
     let fps = cfg.fps;
     let mut s = Sender::new(&key, cfg);
+    s.strict = strict;
     let mut v = Receiver::new(&key);
     let line = |back| Line { net: net.clone(), busy: 0.0, last: 0.0, bad: false, q: VecDeque::new(), back };
     let (mut there, mut home) = (line(false), line(true));
@@ -101,20 +124,28 @@ pub fn run(net: &Net, cfg: Config, seconds: f64, seed: u64) -> Report {
     let (mut play, mut hear) = (SoundOut::new(&key), SoundIn::new(&key));
     let (mut clicks, mut clicked, mut sounds, mut heard) = (vec![], vec![], 0u32, 0u32);
     let mut moved = (0u32, 0u32);
+    let (mut keys, mut last, mut inside) = (0, 0, None); // gate.h's last_; the picture in the encoder
+    let (mut good, mut poor, mut pauses, mut was) = (0.0f64, 0u64, 0u64, false);
     let body = |id: u32, n: usize| -> Vec<u8> { (0..n).map(|i| (i as u32).wrapping_mul(31).wrapping_add(id * 7) as u8).collect() };
     let mut now = 0u64;
     while now < end {
-        if now as f64 >= next {
-            next += 1e6 / fps;
+        if now as f64 >= next && inside.is_none() {
+            next = (next + 1e6 / fps).max(now as f64 - 1e6 / fps);
             captured += 1;
             if let Some(ask) = s.next(now) {
+                let key = net.card && ask.refs != last;
+                keys += key as usize;
                 // Encoders miss the size they're given by some; a key frame is larger.
-                let n = (ask.bytes as f64 * (0.7 + 0.6 * r.f()) * if ask.refs == 0 { 2.0 } else { 1.0 }) as usize;
-                let id = sent as u32 + 1;
-                assert_eq!(s.push(now, now, ask.refs, &body(id, n.max(1))), id);
-                when.push(now);
-                sent += 1;
+                let n = (ask.bytes as f64 * (0.7 + 0.6 * r.f()) * if ask.refs > 0 && !key { 1.0 } else if net.card { 4.0 } else { 2.0 }) as usize;
+                inside = Some((now + (net.encode * 1000.0) as u64, now, if key { 0 } else { ask.refs }, n.max(1)));
             }
+        }
+        if let Some((_, at, refs, n)) = inside.filter(|x| x.0 <= now) {
+            last = sent as u32 + 1;
+            assert_eq!(s.push(now, at, refs, &body(last, n)), last);
+            when.push(at);
+            sent += 1;
+            inside = None;
         }
         while let Some(p) = s.poll(now) {
             wire += p.len() + 28;
@@ -153,6 +184,9 @@ pub fn run(net: &Net, cfg: Config, seconds: f64, seed: u64) -> Report {
                 last_shown = now;
             }
         }
+        if net.trips > 0.0 && now % (net.trips * 1000.0) as u64 == 0 && now > 0 {
+            v.forget();
+        }
         if let Some(p) = v.poll(now + OFF) {
             home.send(now, p, &mut r);
         }
@@ -172,6 +206,12 @@ pub fn run(net: &Net, cfg: Config, seconds: f64, seed: u64) -> Report {
                 }
             }
         }
+        let pause = net.paused(now as f64).is_some();
+        if pause && !was {
+            (good, pauses) = (s.rate, pauses + 1);
+        }
+        poor += (pauses > 0 && s.rate < good / 2.0) as u64 * 50;
+        was = pause;
         now += 50;
     }
     gap = gap.max(end - last_shown);
@@ -196,11 +236,24 @@ pub fn run(net: &Net, cfg: Config, seconds: f64, seed: u64) -> Report {
         click50: c(0.5),
         click99: c(0.99),
         sound_lost: 1.0 - heard as f64 / sounds as f64,
+        blur: poor as f64 / 1000.0 / pauses.max(1) as f64,
+        restarts: s.restarts,
+        keys,
     }
 }
 
 const fn n(name: &'static str, cap: fn(f64) -> f64, rtt: f64, jitter: f64, loss: f64, burst: f64) -> Net {
-    Net { name, cap, rtt, jitter, loss, burst, buffer: 300.0 }
+    Net { name, cap, rtt, jitter, loss, burst, buffer: 300.0, pause: (0.0, 0.0), encode: 0.0, trips: 0.0, card: false }
+}
+
+/// Wi-Fi whose device looks for other networks every few seconds: (the network, frames a second, most bits a second).
+pub const fn paused(ms: f64, card: bool) -> (Net, f64, f64) {
+    (Net { pause: (4_000.0, ms), buffer: 500.0, card, ..n("Wi-Fi that pauses", |_| 1.2e8, 5.0, 2.0, 0.002, 2.0) }, 60.0, 30e6)
+}
+
+/// A graphics card that takes most of a picture's time, on Wi-Fi as good as a tablet's.
+pub const fn slow_card(ms: f64) -> (Net, f64, f64) {
+    (Net { encode: ms, trips: 1_500.0, card: true, ..n("Wi-Fi, a slow encoder", |_| 1.2e8, 8.0, 4.0, 0.004, 3.0) }, 60.0, 30e6)
 }
 
 /// The lines it's measured on: (the network, frames a second, most bits a second).

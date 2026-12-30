@@ -161,7 +161,7 @@ class Partials {
   _landed(key, e) {
     try {
       const st = fs.lstatSync(e.final, { bigint: true });
-      if (!e.ino || !st.isFile() || String(st.ino) !== e.ino) return '';
+      if (!e.ino || !st.isFile() || String(st.ino) !== e.ino || Number(st.size) !== e.size) return ''; // the size too: a number is given again once its file has gone
     } catch (_) { return ''; }
     try { if (fs.existsSync(e.part)) fs.unlinkSync(e.part); } catch (_) { /* its other name: swept later */ }
     this._done(key, e, e.final);
