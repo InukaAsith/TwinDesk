@@ -5,10 +5,9 @@ set -e
 cd "$(dirname "$0")/.."
 mkdir -p out
 cc="${CXX:-c++} -std=c++17 -O1 -g -Wall -Wextra -Werror -Wno-missing-field-initializers -fsanitize=address,undefined -fno-sanitize-recover=all"
-ids=
-for f in loop web http turn ble helper child netlink wifi safe identity pcscreen screen test/pcscreen quiet server pairing link upgrade lantype maclink links meshstore meshpairing meshserver pairsync discovery clip cliprules test/clip test/keeper test/finder test/guest test/solo test/host test/pairing test/meshhost test/meshpair test/pairsync test/turn test/radio test/netwifi test/nmwifi test/safe test/json sender test/sender; do $cc -c $f.cpp -o "out/$(echo $f | tr / -).o" & ids="$ids $!"; done
-for f in layout layoutsync keys portals test/layout test/layoutsync test/keys; do $cc -c $f.cpp -o "out/$(echo $f | tr / -).o" & ids="$ids $!"; done
-for id in $ids; do wait "$id"; done
+# As many at a time as there are processors: all at once takes more memory than there is.
+printf '%s\n' loop web http turn ble helper child netlink wifi safe identity pcscreen screen test/pcscreen quiet server pairing link upgrade lantype maclink links meshstore meshpairing meshserver pairsync discovery clip cliprules test/clip test/keeper test/finder test/guest test/solo test/host test/pairing test/meshhost test/meshpair test/pairsync test/turn test/radio test/netwifi test/nmwifi test/safe test/json sender test/sender layout layoutsync keys portals test/layout test/layoutsync test/keys |
+  xargs -P "$(getconf _NPROCESSORS_ONLN)" -I{} sh -c '$0 -c {}.cpp -o "out/$(echo {} | tr / -).o"' "$cc"
 $cc out/loop.o out/web.o out/http.o out/turn.o out/quiet.o out/server.o out/pairing.o out/test-host.o -o out/host-test -lssl -lcrypto
 $cc out/loop.o out/pairing.o out/test-pairing.o -o out/pairing-test -lcrypto
 $cc out/loop.o out/web.o out/turn.o out/quiet.o out/meshserver.o out/meshpairing.o out/meshstore.o out/pairing.o out/test-meshhost.o -o out/meshhost-test -lssl -lcrypto
