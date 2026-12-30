@@ -475,7 +475,7 @@ Each piece that stops halfway: what's there, what isn't, where to go on. One hea
 
 ### phones
 
-Branch `native-phones`.
+Branch `native-phones`, with `native` merged in. **Ready to merge:** everything under *Done* stands by itself; nothing of it is joined to the app yet.
 
 - **Done:** `adb`, `program` (a program run once or for long, its output, a time limit; Node's `execFile` and `spawn`).
 - **Tested** (`test/adb.js`, in `run.sh` and `engine-mac`): against today's three `adb.js` with a stand-in for `adb`: 9,354 answers a run. The network
