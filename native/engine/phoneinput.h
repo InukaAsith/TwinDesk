@@ -39,6 +39,9 @@ public:
   virtual void key(int action, double keycode, double meta = 0, const std::string &text = "") = 0;
   virtual void backOrScreenOn(int action) = 0;
   virtual void stop() = 0;
+  virtual bool fingers() const { return false; } // finger() works: held between two calls
+  virtual void finger(int /*action*/, int64_t /*which*/, double /*x*/, double /*y*/, double /*w*/, double /*h*/) {}
+  virtual void pinch(double /*x*/, double /*y*/, double /*from*/, double /*to*/, bool /*vertical*/) {} // a whole one, without fingers()
   void tap(int keycode, int meta = 0) { key(android::Down, keycode, meta), key(android::Up, keycode, meta); }
 };
 
@@ -49,7 +52,7 @@ public:
   ~PhoneInput() override { stop(); }
   void mouse(int action, double x, double y, double w, double h, int actionButton, int buttons) override;
   void scroll(double x, double y, double w, double h, double hs, double vs, int buttons = 0) override;
-  void pinch(double x, double y, double from, double to, bool vertical);
+  void pinch(double x, double y, double from, double to, bool vertical) override;
   void key(int action, double keycode, double meta = 0, const std::string &text = "") override;
   void system(const std::string &name); // back | home | recents | prevApp | notifications | quickSettings
   void backOrScreenOn(int action) override { if (action == android::Down) tap(android::Back); }

@@ -52,7 +52,7 @@ public:
     std::function<void(const std::string &section, const Json &v)> save; // settings: kvm, layout, layoutDisplays
     std::function<void(const std::string &id)> select;
     std::function<void(const std::string &id, bool on)> busy;
-    std::function<void(const Json &m, const std::string &id)> phone;
+    std::function<void(const Json &m, const std::string &id)> phone; // without Options::phone
     // Files that cross with the pointer: kvm.take or kvm.home said how many paths; what can't be read is found out here.
     std::function<void(const MeshKvm::Drag &, const std::vector<std::string> &paths, const std::string &to)> begin;
     std::function<void(const std::string &id)> unsent, dragBack, forgetDrag;
@@ -82,6 +82,10 @@ public:
     bool dockSwipes = true, gestureKeys = false; // the Mac's
     State state;
     Helper::Options helper;  // its functions run on input's thread
+    // What drives a phone (phonedrive.h), made and let go of on input's thread. What it returns takes the place of Hooks::phone;
+    // `back`: what it answers for the phone, which the crossing gets after what's running now.
+    using Bridge = std::function<void(const Json &m, const std::string &id)>;
+    std::function<Bridge(Loop &loop, Bridge back)> phone;
     std::function<bool(const Json &ev)> fileKeys; // on input's thread, at once: copy and paste of files, among the keys while driving
   };
   KvmInput(Loop &main, Options o, Hooks h);
@@ -112,6 +116,7 @@ public:
   // Anything else of it, on input's thread, waited for: a person's click, never something that comes often.
   void mesh(const std::function<void(MeshKvm &, LayoutSync &)> &fn);
   void one(const std::function<void(Kvm &)> &fn);
+  void post(std::function<void()> fn) { input_.post(std::move(fn)); } // for what Options::phone made; not waited for
   // The input helper for others: what a viewer presses here goes by the same way.
   void helper(const std::string &cmd, Json args = kNone);
   void request(const std::string &cmd, Json args, Helper::Reply done, int ms = Helper::kRequestMs); // done: on the main thread

@@ -19,6 +19,7 @@ struct KvmInput::There {
   std::unique_ptr<LayoutSync> layout; // the crossing's go before it
   std::unique_ptr<MeshKvm> mesh;
   std::unique_ptr<Kvm> one;
+  Options::Bridge bridge; // the crossing's go before it
   std::shared_ptr<bool> here = std::make_shared<bool>(true); // what's left for later here finds nobody
 
   // fn(hooks, seen) on the main thread.
@@ -45,6 +46,9 @@ struct KvmInput::There {
     help.onEvent.push_back([this](const std::string &name, const Json &m) {
       mesh ? mesh->helperEvent(name, m) : one->helperEvent(name, m);
       if (name != "ev" && name != "local") tell([name, m](Hooks &h, Seen &) { if (h.event) h.event(name, m); });
+    });
+    if (o.phone) bridge = o.phone(input.loop(), [this](const Json &m, const std::string &id) {
+      input.post([this, m, id, alive = std::weak_ptr<bool>(here)] { if (!alive.expired()) mesh ? mesh->message(m, id) : one->message(m); });
     });
     o.several ? several() : single();
     changed();
@@ -122,7 +126,8 @@ struct KvmInput::There {
     h.inject = [this](double x, double y) { help.send("inject", Json{{"ev", Json{{"t", "k.mm"}, {"dx", x}, {"dy", y}}}}); };
     h.phoneOf = [this](const std::string &id) { return device(id).phone; };
     h.phoneReady = [this](const std::string &id) { return device(id).phoneReady; };
-    h.phone = told(&Hooks::phone);
+    if (bridge) h.phone = [this](const Json &m, const std::string &id) { bridge(m, id); };
+    else h.phone = told(&Hooks::phone);
     h.prepare = [this](const std::vector<std::string> &paths, const std::string &to) -> std::optional<MeshKvm::Drag> {
       if (paths.empty()) return std::nullopt;
       MeshKvm::Drag d;

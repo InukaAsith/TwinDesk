@@ -477,7 +477,8 @@ Branch `native-phones`.
   phone's input are a `PhoneHand`, so the bridge needn't know which it has.
 - **Tested** (`test/scrcpy.js`, in `run.sh` and `engine-mac`): every session once with today's class and once with ours against the same made-up
   phone: commands, frames, every byte sent, errors, how it ended. No real phone and no real scrcpy server yet.
-- **Next:** `phone-bridge.js`, then `phoneview.js`. `shared/adbrest.js` (letting go of adb while nothing uses it) goes with `phone-bridge.js`, whose fields it reads.
+- **Main has written** the driving half of `phone-bridge.js` (`native/engine/phonedrive.*`: the crossing's input on a phone, pinch, letters by what they type, Enter in chat apps), against today's with `test/phonedrive.js`. Leave that file to main.
+- **Next for this job:** the other half, `phonebridge.*`: finding, pairing and setting up the phone's adb (`_step` to `_startControl`) and `_sound`; its control session goes to `PhoneDrive::control` on input's thread. The PIN pad (`phonewake.js` with adb) and typing as a hardware keyboard (`uhidkbd.js`) go with it. Then `phoneview.js`. `shared/adbrest.js` (letting go of adb while nothing uses it) goes with `phone-bridge.js`, whose fields it reads.
 
 ### clipboard
 

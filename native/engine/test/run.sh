@@ -7,7 +7,7 @@ mkdir -p out
 cc="${CXX:-c++} -std=c++17 -O1 -g -Wall -Wextra -Werror -Wno-missing-field-initializers -fsanitize=address,undefined -fno-sanitize-recover=all"
 # As many at a time as there are processors: all at once takes more memory than there is.
 cargo build --quiet --release --manifest-path ../tdfast/Cargo.toml # the lane's lines, for kvm-test
-printf '%s\n' settings test/settings kvm kvmmap kvmparts meshkvm lane test/kvm input kvminput test/kvminput presets test/presets loop web http turn ble helper child netlink wifi safe identity pcscreen screen test/pcscreen soundroute sound soundmesh soundlocal test/soundlocal loopback loopback_linux test/sound test/soundmesh test/loopback quiet server pairing link upgrade lantype maclink links meshstore meshpairing meshserver pairsync discovery clip clipone cliprules fclip test/clip test/clipone test/fclip test/keeper test/finder test/guest test/solo test/host test/pairing test/meshhost test/meshpair test/pairsync test/turn test/radio test/netwifi test/nmwifi test/safe test/json sender test/sender layout layoutsync keys portals test/layout test/layoutsync test/keys program adb test/adb phoneinput scrcpy test/scrcpy |
+printf '%s\n' settings test/settings kvm kvmmap kvmparts meshkvm lane test/kvm input kvminput test/kvminput phonedrive test/phonedrive presets test/presets loop web http turn ble helper child netlink wifi safe identity pcscreen screen test/pcscreen soundroute sound soundmesh soundlocal test/soundlocal loopback loopback_linux test/sound test/soundmesh test/loopback quiet server pairing link upgrade lantype maclink links meshstore meshpairing meshserver pairsync discovery clip clipone cliprules fclip test/clip test/clipone test/fclip test/keeper test/finder test/guest test/solo test/host test/pairing test/meshhost test/meshpair test/pairsync test/turn test/radio test/netwifi test/nmwifi test/safe test/json sender test/sender layout layoutsync keys portals test/layout test/layoutsync test/keys program adb test/adb phoneinput scrcpy test/scrcpy |
   xargs -P "$(getconf _NPROCESSORS_ONLN)" -I{} sh -c '$0 -c {}.cpp -o "out/$(echo {} | tr / -).o"' "$cc"
 $cc out/loop.o out/web.o out/http.o out/turn.o out/quiet.o out/server.o out/pairing.o out/test-host.o -o out/host-test -lssl -lcrypto
 $cc out/loop.o out/pairing.o out/test-pairing.o -o out/pairing-test -lcrypto
@@ -43,6 +43,7 @@ $cc out/kvm.o out/kvmmap.o out/kvmparts.o out/meshkvm.o out/lane.o out/loop.o ou
 $cc out/kvm.o out/kvmmap.o out/kvmparts.o out/meshkvm.o out/lane.o out/loop.o out/layout.o out/layoutsync.o out/cliprules.o out/keys.o out/presets.o out/portals.o out/input.o out/kvminput.o out/helper.o out/child.o out/test-kvminput.o ../tdfast/target/release/libtdfast.a -o out/kvminput-test -lssl -lcrypto -lpthread -lm
 $cc out/loop.o out/program.o out/adb.o out/test-adb.o -o out/adb-test -lcrypto -pthread
 $cc out/loop.o out/web.o out/program.o out/adb.o out/phoneinput.o out/scrcpy.o out/test-scrcpy.o -o out/scrcpy-test -lssl -lcrypto -pthread
+$cc out/loop.o out/phoneinput.o out/phonedrive.o out/test-phonedrive.o -o out/phonedrive-test -pthread
 [ -n "$WS_MODULE" ] || [ -d out/node_modules/ws ] || npm install --silent --no-save --prefix out ws@8 >/dev/null
 
 seed=${1:-$(date +%s)}; n=$((seed % 1000000)); bad=
@@ -58,6 +59,6 @@ case "${2:-1}" in 1) part "node test/json.js out/json-test" "node test/sender.js
   "node test/pairing.js out/meshpair-test 300 $seed mesh" "node test/pairing.js out/meshpair-test 300 $((seed + 300)) mesh";; esac
 case "${2:-2}" in 2) out/kvminput-test || bad=1; part "node test/link.js out/guest-test $n" "node test/discovery.js out/finder-test $n" # by a real clock, with many at once: not beside the others
   part "node test/loopback.js out/loopback-test $n" "sh test/lane.sh $seed" "node test/links.js out/keeper-test $n" "node test/maclink.js out/solo-test $n" "node test/ble.js out/ble-test 300 $n" "node test/netlink.js out/netlink-test 5000 $n" "node test/pcscreen.js out/pcscreen-test $n";; esac
-case "${2:-3}" in 3) part "node test/turn.js out/turn-test 200 $n" "node test/wifi.js out/wifi-test 60 $n" "node test/adb.js out/adb-test $n" "node test/scrcpy.js out/scrcpy-test 80 $n" "node test/oneport.js out/host-test" "node test/oneport.js out/meshhost-test '' mesh" "node test/server.js out/host-test" "node test/meshserver.js out/meshhost-test '' $n";; esac
+case "${2:-3}" in 3) part "node test/turn.js out/turn-test 200 $n" "node test/wifi.js out/wifi-test 60 $n" "node test/adb.js out/adb-test $n" "node test/scrcpy.js out/scrcpy-test 80 $n" "node test/phonedrive.js out/phonedrive-test $n" "node test/oneport.js out/host-test" "node test/oneport.js out/meshhost-test '' mesh" "node test/server.js out/host-test" "node test/meshserver.js out/meshhost-test '' $n";; esac
 case "${2:-4}" in 4) test/files.sh "$seed" || bad=1;; esac
 exit ${bad:-0}
