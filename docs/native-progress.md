@@ -446,13 +446,22 @@ Branch `native-files`, with `native` merged in. Finished as listed under *Done*;
 - `http`: HTTP/1.1 as server and client, on the session's port (`Server::Hooks::request`) and unencrypted on one of its own.
 - `files`: `fastfile.js`, one stream a file. `fx2`, `fx2engine`: ranges in parallel that go on where they stopped. `disk`: files read and
   written on threads. The app makes one `Net` for `Files` and for `Server::Hooks::net`.
+- `filesmesh`: `shared/meshfx.js` and `meshfx2.js`, files with several devices at once. A `FilesMesh` has a `Files` for each device, and
+  one ranges engine for all (`Fx2(loop, 30000, true)`; `fx2.listen(key, cert)`, the server's). To join it: `session(device, hooks, token)`
+  with each session, `changed(up)` when it comes up, goes, or another connection takes its place; `way(device or the selected one)` is
+  what the features send with (`link.fx`). `MeshServer::Hooks`: `request`, `secure` → `warm()`, `fx2Port` → `port()`, `fx2Wait` →
+  `wait()`, `net`. A guest's hello says `fx: 1`, and `fx2: 1` if `hello()`. `Server` has no `secure` yet: `*/peer.js` starts its
+  engine then too.
 
 **Tested**
 - `test/files.sh` (in `run.sh`; on macOS the CI job `engine-mac`): C++ and today's JavaScript in all four pairs of host and guest: sizes,
   many at once, missing and changed files, wrong tokens, refused, cancelled, cut, stalled, gone on with, broken requests and
   answers, random storms. The thread checker over both ways: storm, sizes, cut, cancelled, going on.
 
-**Not tested:** two real computers, real Wi-Fi, a phone, Windows, how fast it is next to today's.
+- `test/filesmesh.js` (in `files.sh` and on Windows): one computer with three devices, C++ and JavaScript as either: the same file id to
+  all at once, one that leaves in the middle, cancelled, one device's token on another's files.
+
+**Not tested:** two real computers, real Wi-Fi, a phone, how fast it is next to today's.
 
 **Off the main thread:** a file's connections are on a thread of their own (`Net` in `http.h`): reading, writing, encryption. `Disk`'s threads
 read and hash it, the ranges' engine is a thread too. Measured on one computer, 100 MB as one stream over HTTPS, ordinary build: the main
@@ -461,4 +470,4 @@ receiver, 64 KB at a time). `load` in `test/files.js` fails if it comes back. **
 to the session's port, as that port is `web`'s; once for each connection, not for each file.
 
 **What comes next, in this order**
-1. `files-mesh`, then `files-receive`.
+1. `files-receive`.

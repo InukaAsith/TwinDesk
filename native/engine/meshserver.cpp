@@ -21,6 +21,11 @@ template <class T> bool erase(std::vector<T> &l, const T &x) {
 MeshServer::MeshServer(Loop &loop, Quiet &quiet, const std::string &key, const std::string &cert, int port, std::string os, Hooks hooks)
     : loop_(loop), quiet_(quiet), os_(std::move(os)), on_(std::move(hooks)), wanted_(port), web_(loop, key, cert, size_t(kMax)) {
   web_.onSocket = [this](std::shared_ptr<WebSocket> ws) { connection(std::move(ws)); };
+  web_.onSecure = on_.secure;
+  if (on_.request) {
+    http_ = std::make_unique<HttpServer>(loop, 5000, on_.request, on_.net); // Node's time for the next request
+    web_.onHttp = [this](Handed &&h) { http_->adopt(std::move(h)); };
+  }
   unquiet_ = quiet_.onChange([this] { if (tick_) liveness(); }); // a hold reaches the other end at once
 }
 

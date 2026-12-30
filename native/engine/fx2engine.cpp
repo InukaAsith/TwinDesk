@@ -202,7 +202,7 @@ struct Engine::Old { // the segments that went before and have to be read again
   Sha sha;
 };
 
-Engine::Engine(Loop &loop, Says says) : loop_(loop), say_(std::move(says)), disk_(loop), secure_(loop, true, kMost), clear_(loop, false, kMost) {}
+Engine::Engine(Loop &loop, Says says, bool mesh) : loop_(loop), say_(std::move(says)), mesh_(mesh), disk_(loop), secure_(loop, true, kMost), clear_(loop, false, kMost) {}
 Engine::~Engine() {
   reset();
   alive_.reset();
@@ -243,7 +243,7 @@ void Engine::plain(bool on) {
 
 // Not at once: the serve it comes for may still wait in the loop, behind it.
 bool Engine::request(const HttpServer::AskedPtr &a, bool plain) {
-  if (a->request.path.compare(0, kPath.size(), kPath) != 0) return false;
+  if (a->request.path.compare(0, kPath.size(), kPath) != 0) return mesh_ && (a->answer(403), true);
   a->pause(true);
   loop_.post([this, alive = std::weak_ptr<bool>(alive_), a, plain] {
     if (!alive.lock() || a->gone()) return;
@@ -256,10 +256,17 @@ void Engine::answer(const HttpServer::AskedPtr &a, bool plain) {
   const Request &q = a->request;
   const std::string *theirs = q.header(kHeader);
   const auto &l = plain ? plainTokens_ : tokens_;
-  if (!theirs || std::none_of(l.begin(), l.end(), [&](const std::string &t) { return uri::same(*theirs, t); })) return a->answer(403);
+  std::string key; // mesh: whose file it is
+  if (!theirs || std::none_of(l.begin(), l.end(), [&](const std::string &t) {
+        const size_t eq = mesh_ ? t.find('=') : 0;
+        if (!uri::same(*theirs, mesh_ ? t.substr(eq + 1) : t)) return false;
+        if (mesh_) key = t.substr(0, eq) + '~';
+        return true;
+      })) return a->answer(403);
   const std::string url = q.path.substr(0, q.path.find('#'));
   const size_t mark = std::min(url.find('?'), url.size());
-  const std::string id = uri::decode(url.substr(kPath.size(), mark - kPath.size()));
+  std::string id = uri::decode(url.substr(kPath.size(), mark - kPath.size()));
+  if (mesh_ && (!id.empty() || mark == kPath.size())) id = key + id;
   const auto query = uri::query(mark < url.size() ? url.substr(mark + 1) : "");
   bool good = !id.empty() && js::cut(id, 100) == id;
   const auto number = [&](const char *k) -> int64_t { // Number(…): none is 0
@@ -624,7 +631,7 @@ void Engine::received(const std::string &id, const FilePtr &f) {
 HttpClient::CallPtr Engine::ask(const To &to, const char *method, const std::string &id, const Range &r, int64_t size) {
   std::vector<std::pair<std::string, std::string>> h{{kHeader, to.token}};
   if (!strcmp(method, "PUT")) h.emplace_back("content-type", "application/octet-stream"), h.emplace_back("content-length", std::to_string(r.len));
-  const std::string path = kPath + uri::encode(id) + "?i=" + std::to_string(r.i) + "&off=" + std::to_string(r.off) + "&len=" + std::to_string(r.len) + "&total=" + std::to_string(size) + (r.seg ? "&seg=" + std::to_string(r.seg) : "");
+  const std::string path = kPath + uri::encode(mesh_ ? id.substr(id.find('~') + 1) : id) + "?i=" + std::to_string(r.i) + "&off=" + std::to_string(r.off) + "&len=" + std::to_string(r.len) + "&total=" + std::to_string(size) + (r.seg ? "&seg=" + std::to_string(r.seg) : "");
   const auto call = (to.plain ? clear_ : secure_).request(to.host, to.port, to.fp, method, path, h);
   call->idle(kIdleMs);
   return call;
@@ -779,6 +786,11 @@ bool Engine::stop(const std::string &id, bool send, bool recv) {
 void Engine::cancel(const std::string &id) {
   stop(id, true, true);
   counts_.erase({id, true}), counts_.erase({id, false});
+}
+void Engine::resetKey(const std::string &key) {
+  const std::string pre = key + '~';
+  for (Map *m : {&serving_, &outgoing_, &incoming_, &pulls_})
+    for (auto x = m->lower_bound(pre); x != m->end() && !x->first.compare(0, pre.size(), pre); x = m->lower_bound(pre)) cancel(std::string(x->first));
 }
 void Engine::reset() {
   for (Map *m : {&serving_, &outgoing_, &incoming_, &pulls_}) while (!m->empty()) cancel(std::string(m->begin()->first));

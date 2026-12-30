@@ -76,7 +76,7 @@ void Fx2::start() {
     });
   };
   Running *const r = engine_.get();
-  r->engine = std::make_unique<fx2::Engine>(r->loop, std::move(s));
+  r->engine = std::make_unique<fx2::Engine>(r->loop, std::move(s), mesh_);
   r->thread = std::thread([r] {
     r->loop.run();
     r->engine = nullptr; // on its own thread, as everything of it
@@ -183,6 +183,12 @@ void Fx2::reset() {
   const FileError e{"the other computer disconnected"};
   while (!jobs_.empty()) settle(Key(jobs_.begin()->first), &e, {});
   post([](fx2::Engine &x) { x.reset(); });
+}
+void Fx2::resetKey(const std::string &key) {
+  const std::string pre = key + '~';
+  const FileError e{"the other device disconnected"};
+  for (auto x = jobs_.lower_bound({pre, false}); x != jobs_.end() && !x->first.first.compare(0, pre.size(), pre); x = jobs_.lower_bound({pre, false})) settle(Key(x->first), &e, {});
+  post([key](fx2::Engine &x) { x.resetKey(key); });
 }
 void Fx2::close() {
   if (closed_) return;
