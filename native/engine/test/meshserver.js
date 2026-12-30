@@ -53,7 +53,7 @@ const TESTS = {
     const n = await raw(host, { t: 'hello', ...CLIENT, ...A, resume: a.welcome.resume }); say(await n.got('welcome')); say(await host.on('transport'));
     host.op('send', { id: 'a', m: { t: 'after' } }); say(await n.got('after')); host.op('send', { id: 'b', m: { t: 'after' } }); say(await b.got('after'));
     a.send({ t: 'from old' }); say(await host.on('message'));
-    const no = await raw(host, { t: 'hello', ...CLIENT, ...B, resume: a.welcome.resume }); await no.closed;
+    const no = await raw(host, { t: 'hello', ...CLIENT, ...B, resume: a.welcome.resume }); await no.closed; await host.on('closed');
     n.ws.terminate(); say(await host.on('transport')); host.op('send', { id: 'a', m: { t: 'back' } }); say(await a.got('back'));
     const o = await raw(host, { t: 'hello', ...CLIENT, ...A, resume: a.welcome.resume }); await o.got('welcome'); await host.on('transport');
     const q = await raw(host, { t: 'hello', ...CLIENT, ...A, resume: a.welcome.resume }); await q.got('welcome'); await o.closed; say(await host.on('transport'));
