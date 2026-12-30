@@ -23,7 +23,7 @@ if (os === 'mac') require(path.join(home, 'store.js')).init(dir);
 const server = new Server(tls);
 server.https.on('request', (q, r) => { r.writeHead(q.url === '/there' ? 200 : 404); r.end(); }); // as main.js does with the files
 server.fx2Port = () => 4242;
-server.fx2Wait = () => new Promise((ok) => setTimeout(ok, 60));
+server.fx2Wait = () => new Promise((ok) => setTimeout(ok, 600));
 const pairing = new Pairing(server, { id: 'HOST', name: 'Höst', macId: 'HOST', macName: 'Höst', fp: read('fp') });
 pairing.on('request', () => say(['request', pairing.pendingView()]));
 server.on('client', (c) => say(['client', c.name, c.os, c.deviceId]));

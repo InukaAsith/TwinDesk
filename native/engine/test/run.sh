@@ -17,6 +17,7 @@ $cc out/loop.o out/turn.o out/test-turn.o -o out/turn-test -lcrypto
 $cc out/loop.o out/ble.o out/helper.o out/child.o out/test-radio.o -o out/ble-test -lcrypto
 $cc out/loop.o out/netlink.o out/test-netwifi.o -o out/netlink-test -lcrypto
 $cc out/loop.o out/wifi.o out/test-nmwifi.o -o out/wifi-test -pthread
+$cc remoteinput.cpp test/remoteinput.cpp -o out/remoteinput-test
 $cc out/safe.o out/identity.o out/test-safe.o -o out/safe-test -lcrypto
 $cc out/test-json.o -o out/json-test
 $cc out/loop.o out/web.o out/quiet.o out/link.o out/upgrade.o out/lantype.o out/discovery.o out/links.o out/meshstore.o out/test-keeper.o -o out/keeper-test -lssl -lcrypto

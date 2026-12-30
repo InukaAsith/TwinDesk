@@ -309,6 +309,8 @@ function packNative() {
   for (const d of ['node', 'page']) copy(path.join(shell, d), path.join(out, 'app', 'native', 'shell', d));
   fs.copyFileSync(path.join(shell, 'out', 'twindesk-shell.exe'), path.join(out, 'TwinDesk 4 Preview.exe'));
   copy(path.join(ROOT, 'native', 'screen', 'out', 'tdscreen.exe'), path.join(out, 'app', 'native', 'screen', 'out', 'tdscreen.exe')); // shared/tdsend.js
+  const engine = path.join(ROOT, 'native', 'engine', 'out', 'engine.exe');
+  if (fs.existsSync(engine)) fs.copyFileSync(engine, path.join(out, 'TwinDesk 4 Engine.exe')); // the C++ engine by itself (native/engine/engine.cpp)
   fs.copyFileSync(process.execPath, path.join(out, 'node.exe'));
   fs.writeFileSync(path.join(out, 'app', 'preview.json'), JSON.stringify({ name: 'TwinDesk 4 Preview', settings: { app: { tcpPort: 47810, udpPort: 47811, menu: { on: false } } } }, null, 2));
   console.log('Done: ' + out);
