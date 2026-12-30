@@ -4,6 +4,7 @@
 #include "../board.h"
 #include "../crypto.h"
 #include "../js.h"
+#include <chrono>
 #include <iostream>
 #include <unistd.h>
 
@@ -39,9 +40,32 @@ int main() {
     else if (op == "picture") board->picture([&](const Board::Look &p) { say(one("picture", look(p, true))); });
     else if (op == "put") board->putText(m["text"].s(), ok);
     else if (op == "put picture") {
-      const Board::Look p = board->decode(js::unbase64(m["png"].s()));
-      if (!p) return ok(false);
-      board->putPicture(p, [&](bool good) { say(Json{{"ok", good}, {"picture", look(p, false)}, {"thumb", board->thumb(*p)}}); });
+      board->decode(std::make_shared<const std::string>(js::unbase64(m["png"].s())), [&](const Board::Look &p) {
+        if (!p) return ok(false);
+        board->putPicture(p, [&, p](bool good) { say(Json{{"ok", good}, {"picture", look(p, false)}, {"thumb", p->thumb}}); });
+      });
+    } else if (op == "held") { // the longest this thread is kept from anything else while a big picture comes and goes
+      const auto last = std::make_shared<std::chrono::steady_clock::time_point>(), start = std::make_shared<std::chrono::steady_clock::time_point>();
+      const auto most = std::make_shared<double>(0);
+      const auto done = std::make_shared<bool>(false);
+      const auto tick = std::make_shared<std::function<void()>>();
+      const auto ms = [](auto d) { return std::chrono::duration<double, std::milli>(d).count(); };
+      auto png = std::make_shared<const std::string>(js::unbase64(m["png"].s()));
+      *start = *last = std::chrono::steady_clock::now();
+      *tick = [&, last, most, done, tick, ms] {
+        const auto now = std::chrono::steady_clock::now();
+        *most = std::max(*most, ms(now - *last)), *last = now;
+        if (!*done) loop.after(1, *tick);
+      };
+      loop.after(1, *tick);
+      board->decode(std::move(png), [&, most, done, start, ms, tick](const Board::Look &p) {
+        board->putPicture(p, [&, most, done, start, ms, tick](bool) {
+          board->picture([&, most, done, start, ms, tick](const Board::Look &) {
+            *done = true, (*tick)(), *tick = nullptr;
+            say(Json{{"most", *most}, {"took", ms(std::chrono::steady_clock::now() - *start)}});
+          });
+        });
+      });
     } else if (op == "watch") board->watch(m["on"].yes()), ok(true);
   };
   std::string in;
