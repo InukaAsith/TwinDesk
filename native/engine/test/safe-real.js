@@ -28,6 +28,7 @@ app.whenReady().then(async () => {
   assert(safeStorage.isEncryptionAvailable());
   const theirs = TEXTS.map((t) => b64(safeStorage.encryptString(t)));
   if (win) for (let k = 0; !/encrypted_key/.test(fs.existsSync(path.join(dir, 'Local State')) ? fs.readFileSync(path.join(dir, 'Local State'), 'utf8') : ''); k++) { assert(k < 300, 'no key in Local State'); await new Promise((ok) => setTimeout(ok, 200)); }
+  console.log(`Electron seals "a" as ${theirs[0]}`);
   assert.deepStrictEqual(engine(theirs.map((v) => ({ op: 'open', v }))), TEXTS.map(b64), 'theirs opens here');
   engine(TEXTS.map((t) => ({ op: 'seal', v: b64(t) }))).forEach((v, k) => assert.strictEqual(safeStorage.decryptString(Buffer.from(v, 'base64')), TEXTS[k], 'ours opens there'));
   if (win && turn === '1') { // the certificate as today's app makes it
