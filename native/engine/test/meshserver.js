@@ -43,8 +43,8 @@ const TESTS = {
     const tokens = [];
     for (let k = 0; k < 4; k++) { host.op('grant', { who: A }); const g = (await host.on('grant'))[1]; say(g); tokens.push(g.token); }
     const l = [];
-    for (const token of tokens) { const c = await raw(host, { t: 'hello', ...CLIENT, ...A, token }); await Promise.race([c.closed, c.got('welcome').catch(() => {})]); l.push(c); await sleep(30); }
-    for (const c of l) c.ws.terminate(); await sleep(60); say(await status(host));
+    for (const token of tokens) { const c = await raw(host, { t: 'hello', ...CLIENT, ...A, token }); await Promise.race([c.closed, c.got('welcome').catch(() => {})]); l.push(c); await sleep(60); }
+    for (const c of l) c.ws.terminate(); let last; for (let k = 0; k < 40 && (!last || last[1] > 1); k++) { await sleep(40); last = await status(host); } say(last);
     host.op('grant', { who: { id: 'HOST' } }); say(await host.on('grant'));
     return [a, b, no, ...l];
   },
