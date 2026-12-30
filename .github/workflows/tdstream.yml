@@ -50,3 +50,19 @@ jobs:
             echo "== $how"; timeout 40 xvfb-run -a -s "-screen 0 1920x1080x24" native/screen/out/tdloop $how || bad=1
           done
           exit ${bad:-0}
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - shell: cmd
+        run: |
+          for /f "usebackq delims=" %%i in (`"%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe" -latest -property installationPath`) do call "%%i\VC\Auxiliary\Build\vcvarsall.bat" x64
+          native\screen\build-windows.cmd
+      - name: This computer's screen through TdStream
+        shell: bash
+        run: |
+          for how in "6 60 h265" "6 60 h264 window"; do
+            echo "== $how"; timeout 40 native/screen/out/tdloop.exe $how || bad=1
+          done
+          exit ${bad:-0}

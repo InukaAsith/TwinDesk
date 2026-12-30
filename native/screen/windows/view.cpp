@@ -1,0 +1,346 @@
+// TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
+// TdStream -> Media Foundation's decoder (on the GPU where it can) -> Direct3D 11. Each picture is on the
+// screen as soon as it's decoded: a flip swap chain, no waiting for the refresh.
+#include "../picture.h"
+#include "../screen.h"
+#include "win.h"
+#include <atomic>
+#include <codecapi.h>
+#include <d3dcompiler.h>
+#include <dxgi1_5.h>
+#include <future>
+#include <icodecapi.h>
+#include <mferror.h>
+#include <mfidl.h>
+#include <mftransform.h>
+#include <mutex>
+#include <thread>
+
+namespace td {
+namespace {
+
+const char kShader[] = R"(
+cbuffer C : register(b0) { float4 fit; };
+struct V { float4 at : SV_Position; float2 uv : TEXCOORD; };
+V vert(uint i : SV_VertexID) {
+  float2 p = float2(i & 1, i >> 1);
+  V v; v.at = float4((p * 2 - 1) * fit.xy * float2(1, -1), 0, 1); v.uv = p * fit.zw; return v;
+}
+Texture2D<float> y : register(t0); Texture2D<float2> c : register(t1); SamplerState s : register(s0);
+float4 frag(V v) : SV_Target {
+  float l = (y.Sample(s, v.uv) - 16.0 / 255) * 255 / 219;
+  float2 u = (c.Sample(s, v.uv) - 128.0 / 255) * 255 / 224;
+  return float4(l + 1.5748 * u.y, l - 0.1873 * u.x - 0.4681 * u.y, l + 1.8556 * u.x, 1); // BT.709
+}
+)";
+
+class WinView final : public View {
+public:
+  WinView(bool window, const std::string &title) {
+    media_ = std::thread([this] { // Media Foundation stays up as long as this view
+      const Media m;
+      started_.set_value(m.ok);
+      quit_.get_future().wait();
+    });
+    ok_ = started_.get_future().get() && makeDevice(nullptr, device_, context_);
+    if (ok_ && window) {
+      std::promise<HWND> made;
+      auto got = made.get_future();
+      pump_ = std::thread([this, title, &made] { pump(title, made); });
+      win_ = got.get();
+      if (win_) canDraw_ = drawing();
+    }
+  }
+  ~WinView() override {
+    {
+      std::lock_guard<std::mutex> l(m_);
+      t_.Reset(), chain_.Reset(), target_.Reset();
+    }
+    if (pump_.joinable()) {
+      if (win_) PostMessageW(win_, WM_APP, 0, 0);
+      pump_.join();
+    }
+    quit_.set_value();
+    media_.join();
+  }
+
+  bool frame(const uint8_t *data, size_t len, uint32_t at) override {
+    Picture p;
+    if (!ok_ || !read(data, len, p)) return false;
+    std::lock_guard<std::mutex> l(m_);
+    if (p.key && (!t_ || p.codec != codec_ || p.w != w_ || p.h != h_) && !open(p)) return false;
+    if (!t_) return false;
+    ComPtr<IMFSample> in;
+    ComPtr<IMFMediaBuffer> b;
+    BYTE *to = nullptr;
+    if (FAILED(MFCreateSample(&in)) || FAILED(MFCreateMemoryBuffer(DWORD(p.len), &b)) || FAILED(b->Lock(&to, nullptr, nullptr))) return false;
+    memcpy(to, p.data, p.len);
+    b->Unlock();
+    b->SetCurrentLength(DWORD(p.len));
+    in->AddBuffer(b.Get());
+    in->SetSampleTime(LONGLONG(at) * 10); // the stamp, back with the picture
+    HRESULT hr = t_->ProcessInput(0, in.Get(), 0);
+    if (hr == MF_E_NOTACCEPTING) {
+      if (!output()) return t_.Reset(), false;
+      hr = t_->ProcessInput(0, in.Get(), 0);
+    }
+    if (FAILED(hr) || !output()) return t_.Reset(), false; // from the next key frame
+    return true;
+  }
+
+private:
+  bool open(const Picture &p) {
+    t_.Reset();
+    const MFT_REGISTER_TYPE_INFO in{MFMediaType_Video, p.codec == H265 ? MFVideoFormat_HEVC : MFVideoFormat_H264};
+    IMFActivate **all = nullptr;
+    UINT32 n = 0;
+    if (FAILED(MFTEnumEx(MFT_CATEGORY_VIDEO_DECODER, MFT_ENUM_FLAG_SYNCMFT | MFT_ENUM_FLAG_SORTANDFILTER, &in, nullptr, &all, &n))) return false;
+    for (UINT32 i = 0; i < n; i++) {
+      if (!t_ && SUCCEEDED(all[i]->ActivateObject(IID_PPV_ARGS(&t_))) && !setUp(p)) t_.Reset();
+      all[i]->Release();
+    }
+    CoTaskMemFree(all);
+    codec_ = p.codec, w_ = p.w, h_ = p.h;
+    return !!t_;
+  }
+
+  bool setUp(const Picture &p) {
+    ComPtr<IMFAttributes> a;
+    UINT32 aware = 0;
+    if (SUCCEEDED(t_->GetAttributes(&a)) && a) {
+      a->GetUINT32(MF_SA_D3D11_AWARE, &aware);
+      a->SetUINT32(CODECAPI_AVLowLatencyMode, TRUE);
+      a->SetUINT32(MF_LOW_LATENCY, TRUE);
+    }
+    if (aware) {
+      UINT token;
+      if (!manager_ && (FAILED(MFCreateDXGIDeviceManager(&token, &manager_)) || FAILED(manager_->ResetDevice(device_.Get(), token)))) manager_.Reset();
+      if (manager_) t_->ProcessMessage(MFT_MESSAGE_SET_D3D_MANAGER, ULONG_PTR(manager_.Get())); // refused: it decodes in memory
+    }
+    ComPtr<IMFMediaType> i;
+    MFCreateMediaType(&i);
+    i->SetGUID(MF_MT_MAJOR_TYPE, MFMediaType_Video);
+    i->SetGUID(MF_MT_SUBTYPE, p.codec == H265 ? MFVideoFormat_HEVC : MFVideoFormat_H264);
+    i->SetUINT32(MF_MT_INTERLACE_MODE, MFVideoInterlace_Progressive);
+    MFSetAttributeSize(i.Get(), MF_MT_FRAME_SIZE, p.w, p.h);
+    if (FAILED(t_->SetInputType(0, i.Get(), 0)) || !outputType()) return false;
+    t_->ProcessMessage(MFT_MESSAGE_NOTIFY_BEGIN_STREAMING, 0);
+    t_->ProcessMessage(MFT_MESSAGE_NOTIFY_START_OF_STREAM, 0);
+    return true;
+  }
+
+  bool outputType() {
+    ComPtr<IMFMediaType> t;
+    for (DWORD k = 0; SUCCEEDED(t_->GetOutputAvailableType(0, k, t.ReleaseAndGetAddressOf())); k++) {
+      GUID g;
+      if (FAILED(t->GetGUID(MF_MT_SUBTYPE, &g)) || g != MFVideoFormat_NV12) continue;
+      UINT32 w = 0, h = 0, stride = 0;
+      MFGetAttributeSize(t.Get(), MF_MT_FRAME_SIZE, &w, &h);
+      if (FAILED(t->GetUINT32(MF_MT_DEFAULT_STRIDE, &stride))) stride = w;
+      ow_ = w, oh_ = h, stride_ = INT32(stride);
+      return SUCCEEDED(t_->SetOutputType(0, t.Get(), 0));
+    }
+    return false;
+  }
+
+  bool output() {
+    for (int changes = 0;;) {
+      MFT_OUTPUT_STREAM_INFO info{};
+      t_->GetOutputStreamInfo(0, &info);
+      MFT_OUTPUT_DATA_BUFFER o{};
+      ComPtr<IMFSample> own;
+      if (!(info.dwFlags & (MFT_OUTPUT_STREAM_PROVIDES_SAMPLES | MFT_OUTPUT_STREAM_CAN_PROVIDE_SAMPLES))) {
+        ComPtr<IMFMediaBuffer> b;
+        if (FAILED(MFCreateSample(&own)) || FAILED(MFCreateMemoryBuffer(std::max<DWORD>(info.cbSize, 1024), &b))) return false;
+        own->AddBuffer(b.Get());
+        o.pSample = own.Get();
+      }
+      DWORD status;
+      const HRESULT hr = t_->ProcessOutput(0, 1, &o, &status);
+      if (o.pEvents) o.pEvents->Release();
+      if (hr == MF_E_TRANSFORM_NEED_MORE_INPUT) return true;
+      if (hr == MF_E_TRANSFORM_STREAM_CHANGE) {
+        if (++changes > 4 || !outputType()) return false;
+        continue;
+      }
+      if (FAILED(hr) || !o.pSample) return false;
+      ComPtr<IMFSample> s;
+      if (own) s = own;
+      else s.Attach(o.pSample);
+      ComPtr<IMFMediaBuffer> b;
+      if (SUCCEEDED(s->GetBufferByIndex(0, &b)) && canDraw_) draw(b.Get());
+      LONGLONG at = 0;
+      s->GetSampleTime(&at);
+      if (decoded) decoded(uint32_t(at / 10), w_, h_);
+    }
+  }
+
+  // ---- the window ----
+
+  bool drawing() {
+    ComPtr<ID3DBlob> v, f, err;
+    if (FAILED(D3DCompile(kShader, sizeof kShader - 1, nullptr, nullptr, nullptr, "vert", "vs_4_0", 0, 0, &v, &err))) return false;
+    if (FAILED(D3DCompile(kShader, sizeof kShader - 1, nullptr, nullptr, nullptr, "frag", "ps_4_0", 0, 0, &f, &err))) return false;
+    device_->CreateVertexShader(v->GetBufferPointer(), v->GetBufferSize(), nullptr, &vert_);
+    device_->CreatePixelShader(f->GetBufferPointer(), f->GetBufferSize(), nullptr, &frag_);
+    D3D11_SAMPLER_DESC s{};
+    s.Filter = D3D11_FILTER_MIN_MAG_MIP_LINEAR, s.AddressU = s.AddressV = s.AddressW = D3D11_TEXTURE_ADDRESS_CLAMP, s.MaxLOD = D3D11_FLOAT32_MAX;
+    device_->CreateSamplerState(&s, &sampler_);
+    const D3D11_BUFFER_DESC c{16, D3D11_USAGE_DEFAULT, D3D11_BIND_CONSTANT_BUFFER, 0, 0, 0};
+    device_->CreateBuffer(&c, nullptr, &fit_);
+    ComPtr<IDXGIDevice> d;
+    ComPtr<IDXGIAdapter> a;
+    ComPtr<IDXGIFactory2> factory;
+    if (FAILED(device_.As(&d)) || FAILED(d->GetAdapter(&a)) || FAILED(a->GetParent(IID_PPV_ARGS(&factory)))) return false;
+    ComPtr<IDXGIFactory5> five;
+    BOOL tear = FALSE;
+    if (SUCCEEDED(factory.As(&five))) five->CheckFeatureSupport(DXGI_FEATURE_PRESENT_ALLOW_TEARING, &tear, sizeof tear);
+    tear_ = tear;
+    DXGI_SWAP_CHAIN_DESC1 x{};
+    x.Format = DXGI_FORMAT_B8G8R8A8_UNORM, x.SampleDesc.Count = 1, x.BufferUsage = DXGI_USAGE_RENDER_TARGET_OUTPUT, x.BufferCount = 2;
+    x.SwapEffect = DXGI_SWAP_EFFECT_FLIP_DISCARD, x.Scaling = DXGI_SCALING_STRETCH;
+    x.Flags = tear ? DXGI_SWAP_CHAIN_FLAG_ALLOW_TEARING : 0;
+    if (FAILED(factory->CreateSwapChainForHwnd(device_.Get(), win_, &x, nullptr, nullptr, &chain_))) return false;
+    factory->MakeWindowAssociation(win_, DXGI_MWA_NO_ALT_ENTER);
+    return vert_ && frag_ && sampler_ && fit_;
+  }
+
+  bool textures(UINT w, UINT h) {
+    if (y_ && tw_ == w && th_ == h) return true;
+    y_.Reset(), c_.Reset(), nv_.Reset(), yv_.Reset(), cv_.Reset();
+    tw_ = w, th_ = h;
+    D3D11_TEXTURE2D_DESC t{};
+    t.Width = w, t.Height = h, t.MipLevels = t.ArraySize = 1, t.SampleDesc.Count = 1, t.BindFlags = D3D11_BIND_SHADER_RESOURCE;
+    t.Format = DXGI_FORMAT_R8_UNORM;
+    if (FAILED(device_->CreateTexture2D(&t, nullptr, &y_))) return false;
+    t.Width = w / 2, t.Height = h / 2, t.Format = DXGI_FORMAT_R8G8_UNORM;
+    return SUCCEEDED(device_->CreateTexture2D(&t, nullptr, &c_)) && SUCCEEDED(device_->CreateShaderResourceView(y_.Get(), nullptr, &yv_)) && SUCCEEDED(device_->CreateShaderResourceView(c_.Get(), nullptr, &cv_));
+  }
+
+  bool fromGpu(IMFDXGIBuffer *g) {
+    ComPtr<ID3D11Texture2D> from;
+    UINT slice = 0;
+    if (FAILED(g->GetResource(IID_PPV_ARGS(&from)))) return false;
+    g->GetSubresourceIndex(&slice);
+    D3D11_TEXTURE2D_DESC d;
+    from->GetDesc(&d);
+    if (!nv_ || nw_ != d.Width || nh_ != d.Height) {
+      nv_.Reset(), nyv_.Reset(), ncv_.Reset();
+      d.ArraySize = d.MipLevels = 1, d.BindFlags = D3D11_BIND_SHADER_RESOURCE, d.MiscFlags = 0, d.CPUAccessFlags = 0, d.Usage = D3D11_USAGE_DEFAULT;
+      if (FAILED(device_->CreateTexture2D(&d, nullptr, &nv_))) return false;
+      D3D11_SHADER_RESOURCE_VIEW_DESC v{};
+      v.ViewDimension = D3D11_SRV_DIMENSION_TEXTURE2D, v.Texture2D.MipLevels = 1, v.Format = DXGI_FORMAT_R8_UNORM;
+      if (FAILED(device_->CreateShaderResourceView(nv_.Get(), &v, &nyv_))) return false;
+      v.Format = DXGI_FORMAT_R8G8_UNORM;
+      if (FAILED(device_->CreateShaderResourceView(nv_.Get(), &v, &ncv_))) return false;
+      nw_ = d.Width, nh_ = d.Height;
+    }
+    context_->CopySubresourceRegion(nv_.Get(), 0, 0, 0, 0, from.Get(), slice, nullptr);
+    show(nyv_.Get(), ncv_.Get(), float(w_) / float(nw_), float(h_) / float(nh_));
+    return true;
+  }
+
+  void draw(IMFMediaBuffer *b) {
+    ComPtr<IMFDXGIBuffer> g;
+    if (SUCCEEDED(b->QueryInterface(IID_PPV_ARGS(&g))) && fromGpu(g.Get())) return;
+    BYTE *d = nullptr;
+    DWORD n = 0;
+    LONG pitch = stride_;
+    ComPtr<IMF2DBuffer> two;
+    const bool flat = FAILED(b->QueryInterface(IID_PPV_ARGS(&two))) || FAILED(two->Lock2D(&d, &pitch));
+    if (flat && FAILED(b->Lock(&d, nullptr, &n))) return;
+    if (pitch >= LONG(ow_) && (!flat || uint64_t(n) >= uint64_t(pitch) * oh_ * 3 / 2) && textures(ow_ & ~1u, oh_ & ~1u)) {
+      context_->UpdateSubresource(y_.Get(), 0, nullptr, d, UINT(pitch), 0);
+      context_->UpdateSubresource(c_.Get(), 0, nullptr, d + size_t(pitch) * oh_, UINT(pitch), 0);
+      show(yv_.Get(), cv_.Get(), float(w_) / float(ow_), float(h_) / float(oh_));
+    }
+    if (flat) b->Unlock();
+    else two->Unlock2D();
+  }
+
+  void show(ID3D11ShaderResourceView *y, ID3D11ShaderResourceView *c, float u, float v) {
+    RECT r{};
+    GetClientRect(win_, &r);
+    const UINT w = UINT(r.right), h = UINT(r.bottom);
+    if (!w || !h) return; // minimised
+    if (!target_ || w != cw_ || h != ch_) {
+      target_.Reset();
+      context_->ClearState();
+      chain_->ResizeBuffers(0, w, h, DXGI_FORMAT_UNKNOWN, tear_ ? DXGI_SWAP_CHAIN_FLAG_ALLOW_TEARING : 0);
+      ComPtr<ID3D11Texture2D> back;
+      if (FAILED(chain_->GetBuffer(0, IID_PPV_ARGS(&back))) || FAILED(device_->CreateRenderTargetView(back.Get(), nullptr, &target_))) return;
+      cw_ = w, ch_ = h;
+    }
+    const float by = std::min(float(w) / w_, float(h) / h_);
+    const float fit[4] = {w_ * by / w, h_ * by / h, std::min(u, 1.0f), std::min(v, 1.0f)};
+    context_->UpdateSubresource(fit_.Get(), 0, nullptr, fit, 0, 0);
+    const D3D11_VIEWPORT port{0, 0, float(w), float(h), 0, 1};
+    const float black[4] = {0, 0, 0, 1};
+    context_->ClearRenderTargetView(target_.Get(), black);
+    context_->OMSetRenderTargets(1, target_.GetAddressOf(), nullptr);
+    context_->RSSetViewports(1, &port);
+    context_->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLESTRIP);
+    context_->VSSetShader(vert_.Get(), nullptr, 0);
+    context_->VSSetConstantBuffers(0, 1, fit_.GetAddressOf());
+    context_->PSSetShader(frag_.Get(), nullptr, 0);
+    ID3D11ShaderResourceView *views[2] = {y, c};
+    context_->PSSetShaderResources(0, 2, views);
+    context_->PSSetSamplers(0, 1, sampler_.GetAddressOf());
+    context_->Draw(4, 0);
+    ID3D11ShaderResourceView *none[2] = {};
+    context_->PSSetShaderResources(0, 2, none);
+    chain_->Present(0, tear_ ? DXGI_PRESENT_ALLOW_TEARING : 0);
+  }
+
+  void pump(const std::string &title, std::promise<HWND> &made) {
+    WNDCLASSW c{};
+    c.lpfnWndProc = [](HWND w, UINT m, WPARAM a, LPARAM b) -> LRESULT {
+      if (m == WM_CLOSE) return ShowWindow(w, SW_HIDE), 0; // whoever made the view ends it
+      if (m == WM_APP) return DestroyWindow(w), 0;
+      if (m == WM_DESTROY) return PostQuitMessage(0), 0;
+      if (m == WM_ERASEBKGND) return 1;
+      return DefWindowProcW(w, m, a, b);
+    };
+    c.hInstance = GetModuleHandleW(nullptr);
+    c.lpszClassName = L"TwinDeskStream";
+    c.hCursor = LoadCursorW(nullptr, MAKEINTRESOURCEW(32512)); // the arrow
+    RegisterClassW(&c);
+    std::wstring name(title.size() + 1, 0);
+    name.resize(size_t(std::max(0, MultiByteToWideChar(CP_UTF8, 0, title.c_str(), int(title.size()), &name[0], int(name.size())))));
+    HWND w = CreateWindowExW(0, c.lpszClassName, name.c_str(), WS_OVERLAPPEDWINDOW | WS_VISIBLE, CW_USEDEFAULT, CW_USEDEFAULT, 960, 640, nullptr, nullptr, c.hInstance, nullptr);
+    made.set_value(w);
+    if (!w) return;
+    MSG m;
+    while (GetMessageW(&m, nullptr, 0, 0) > 0) TranslateMessage(&m), DispatchMessageW(&m);
+  }
+
+  std::mutex m_;
+  bool ok_ = false, canDraw_ = false, tear_ = false;
+  std::promise<bool> started_;
+  std::promise<void> quit_;
+  std::thread media_, pump_;
+  HWND win_ = nullptr;
+  ComPtr<ID3D11Device> device_;
+  ComPtr<ID3D11DeviceContext> context_;
+  ComPtr<IMFTransform> t_;
+  ComPtr<IMFDXGIDeviceManager> manager_;
+  uint8_t codec_ = 0;
+  int w_ = 0, h_ = 0;
+  UINT32 ow_ = 0, oh_ = 0;
+  LONG stride_ = 0;
+  ComPtr<IDXGISwapChain1> chain_;
+  ComPtr<ID3D11RenderTargetView> target_;
+  ComPtr<ID3D11VertexShader> vert_;
+  ComPtr<ID3D11PixelShader> frag_;
+  ComPtr<ID3D11SamplerState> sampler_;
+  ComPtr<ID3D11Buffer> fit_;
+  ComPtr<ID3D11Texture2D> y_, c_, nv_;
+  ComPtr<ID3D11ShaderResourceView> yv_, cv_, nyv_, ncv_;
+  UINT tw_ = 0, th_ = 0, nw_ = 0, nh_ = 0, cw_ = 0, ch_ = 0;
+};
+
+} // namespace
+
+std::unique_ptr<View> View::make(bool window, const std::string &title) { return std::make_unique<WinView>(window, title); }
+
+} // namespace td
