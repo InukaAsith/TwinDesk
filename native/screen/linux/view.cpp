@@ -9,6 +9,7 @@
 #include <deque>
 #include <mutex>
 #include <thread>
+#include <utility>
 extern "C" {
 #include <libavcodec/avcodec.h>
 #include <libavutil/hwcontext.h>
@@ -37,6 +38,31 @@ public:
     in_.push_back({std::move(b), p.len, p.codec, at});
     wake_.notify_one();
     return !broken_.exchange(false);
+  }
+
+  void clear() override {
+    std::lock_guard<std::mutex> l(m_);
+    in_.clear();
+    need_ = clear_ = true;
+    wake_.notify_one();
+  }
+  void onWindow(std::function<void(const char *)> fn) override {
+    std::string was;
+    {
+      std::lock_guard<std::mutex> l(m_);
+      told_ = fn, was = state_;
+    }
+    if (!was.empty()) fn(was.c_str());
+  }
+  void title(const std::string &t) override {
+    std::lock_guard<std::mutex> l(m_);
+    title_ = t, retitle_ = true;
+    wake_.notify_one();
+  }
+  void front() override {
+    std::lock_guard<std::mutex> l(m_);
+    front_ = true;
+    wake_.notify_one();
   }
 
 private:
@@ -70,22 +96,32 @@ private:
   }
 
   void run() {
-    if (window_) openWindow();
+    if (window_) openWindow(), tell(win_ ? "shown" : "failed");
     AVPacket *pkt = av_packet_alloc();
     AVFrame *f = av_frame_alloc(), *soft = av_frame_alloc();
     while (!stop_) {
       In in;
-      bool more = false;
+      bool more = false, clear = false, front = false;
+      std::string title;
       {
         std::unique_lock<std::mutex> l(m_);
-        wake_.wait_for(l, std::chrono::milliseconds(window_ ? 10 : 100), [&] { return stop_ || !in_.empty(); });
+        wake_.wait_for(l, std::chrono::milliseconds(window_ ? 10 : 100), [&] { return stop_ || clear_ || retitle_ || front_ || !in_.empty(); });
         if (!in_.empty()) in = std::move(in_.front()), in_.pop_front();
         more = !in_.empty();
+        std::swap(clear, clear_), std::swap(front, front_);
+        if (std::exchange(retitle_, false)) title = title_;
       }
       events();
+      if (win_ && !title.empty()) SDL_SetWindowTitle(win_, title.c_str());
+      if (win_ && front) SDL_RestoreWindow(win_), SDL_RaiseWindow(win_);
+      if (clear) {
+        avcodec_free_context(&ctx_);
+        if (texture_) SDL_DestroyTexture(texture_), texture_ = nullptr;
+        present();
+      }
       if (!in.len) continue;
       pkt->data = in.data.data(), pkt->size = int(in.len), pkt->pts = in.at;
-      int rr=0; if (!open(in.codec) || (rr=avcodec_send_packet(ctx_, pkt)) < 0) { fprintf(stderr,"DBG %d len %zu first %02x %02x %02x %02x %02x\n", rr, in.len, in.data[0],in.data[1],in.data[2],in.data[3],in.data[4]);
+      if (!open(in.codec) || avcodec_send_packet(ctx_, pkt) < 0) {
         std::lock_guard<std::mutex> l(m_);
         need_ = broken_ = true; // the next frame() says so
         continue;
@@ -120,13 +156,42 @@ private:
     renderer_ = SDL_CreateRenderer(win_, -1, SDL_RENDERER_ACCELERATED);
     if (!renderer_) renderer_ = SDL_CreateRenderer(win_, -1, SDL_RENDERER_SOFTWARE);
     SDL_SetYUVConversionMode(SDL_YUV_CONVERSION_BT709);
+    present();
   }
 
   void events() {
     if (!win_) return;
     SDL_Event e;
-    while (SDL_PollEvent(&e))
-      if (e.type == SDL_WINDOWEVENT && e.window.event == SDL_WINDOWEVENT_EXPOSED) present();
+    while (SDL_PollEvent(&e)) {
+      if (e.type != SDL_WINDOWEVENT) continue;
+      if (e.window.event == SDL_WINDOWEVENT_EXPOSED) present();
+      else if (e.window.event == SDL_WINDOWEVENT_CLOSE) tell("closed");
+      else if (e.window.event == SDL_WINDOWEVENT_MINIMIZED) tell("minimized");
+      else if (e.window.event == SDL_WINDOWEVENT_RESTORED) tell("restored");
+    }
+  }
+  void tell(const char *what) {
+    std::function<void(const char *)> fn;
+    {
+      std::lock_guard<std::mutex> l(m_);
+      fn = told_, state_ = what;
+    }
+    if (fn) fn(what);
+  }
+
+  // The window takes the picture's shape, in the room it has: a portrait screen isn't a small one between black bars.
+  void shape(int w, int h) {
+    if (SDL_GetWindowFlags(win_) & (SDL_WINDOW_FULLSCREEN | SDL_WINDOW_MAXIMIZED)) return;
+    int x = 0, y = 0, ww = 0, wh = 0;
+    SDL_GetWindowPosition(win_, &x, &y), SDL_GetWindowSize(win_, &ww, &wh);
+    SDL_Rect area;
+    if (SDL_GetDisplayUsableBounds(std::max(0, SDL_GetWindowDisplayIndex(win_)), &area) < 0) return;
+    const double a = double(w) / h, side = std::max(ww, wh);
+    double nw = a >= 1 ? side : side * a, nh = a >= 1 ? side / a : side;
+    const double k = std::min({1.0, area.w / nw, area.h / nh});
+    const int iw = std::max(64, int(nw * k + 0.5)), ih = std::max(64, int(nh * k + 0.5));
+    SDL_SetWindowSize(win_, iw, ih);
+    SDL_SetWindowPosition(win_, std::max(area.x, std::min(x, area.x + area.w - iw)), std::max(area.y, std::min(y, area.y + area.h - ih)));
   }
 
   void draw(const AVFrame *f) {
@@ -135,6 +200,8 @@ private:
     if (f->format != AV_PIX_FMT_NV12 && f->format != AV_PIX_FMT_YUV420P && f->format != AV_PIX_FMT_YUVJ420P) return;
     if (!texture_ || tw_ != f->width || th_ != f->height || tf_ != format) {
       if (texture_) SDL_DestroyTexture(texture_);
+      // Not for each size: a busy stream may be scaled down and back.
+      if (!tw_ || !th_ || std::abs(double(tw_) / th_ - double(f->width) / f->height) > 0.02 * tw_ / th_) shape(f->width, f->height);
       texture_ = SDL_CreateTexture(renderer_, format, SDL_TEXTUREACCESS_STREAMING, f->width, f->height);
       tw_ = f->width, th_ = f->height, tf_ = format;
     }
@@ -145,20 +212,24 @@ private:
   }
 
   void present() {
-    if (!renderer_ || !texture_) return;
+    if (!renderer_) return;
+    SDL_SetRenderDrawColor(renderer_, 0, 0, 0, 255);
+    SDL_RenderClear(renderer_);
+    if (!texture_) return SDL_RenderPresent(renderer_);
     int w = 0, h = 0;
     SDL_GetRendererOutputSize(renderer_, &w, &h);
     const double by = std::min(double(w) / tw_, double(h) / th_);
     SDL_Rect at{0, 0, int(tw_ * by + 0.5), int(th_ * by + 0.5)};
     at.x = (w - at.w) / 2, at.y = (h - at.h) / 2;
-    SDL_SetRenderDrawColor(renderer_, 0, 0, 0, 255);
-    SDL_RenderClear(renderer_);
     SDL_RenderCopy(renderer_, texture_, nullptr, &at);
     SDL_RenderPresent(renderer_);
   }
 
   const bool window_;
-  const std::string title_;
+  std::string title_; // under m_ once the thread runs, as those after it
+  bool clear_ = false, retitle_ = false, front_ = false;
+  std::function<void(const char *)> told_;
+  std::string state_;
   std::mutex m_;
   std::condition_variable wake_;
   std::deque<In> in_;
