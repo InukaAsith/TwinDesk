@@ -2,6 +2,7 @@
 #include "files.h"
 #include "crypto.h"
 #include "js.h"
+#include "uri.h"
 #include <cerrno>
 #include <fcntl.h>
 #include <openssl/evp.h>
@@ -17,31 +18,8 @@ constexpr size_t kMost = 16 + 2; // connections to one computer
 constexpr size_t kRead = 256 * 1024, kAhead = 512 * 1024; // from disk at a time; waiting to go, at most
 constexpr size_t kChunk = 512 * 1024; // bytes handed to the receiver at a time
 constexpr int kPullMs = 10000, kIdleMs = 30000, kRetry2Ms = 60000;
-constexpr size_t kThreads = 4;
 const char *const kStopped = "the transfer stopped", *const kGone = "the other computer disconnected";
 
-std::string encode(const std::string &s) { // encodeURIComponent
-  std::string o;
-  for (const char c : s) {
-    if ((c >= '0' && c <= '9') || (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || (c && strchr("-_.!~*'()", c))) o += c;
-    else o += '%', o += "0123456789ABCDEF"[uint8_t(c) >> 4], o += "0123456789ABCDEF"[uint8_t(c) & 15];
-  }
-  return o;
-}
-std::string decode(const std::string &s) { // decodeURIComponent; "": it can't be
-  std::string o;
-  for (size_t k = 0; k < s.size(); k++) {
-    if (s[k] != '%') {
-      o += s[k];
-      continue;
-    }
-    const std::string b = k + 3 <= s.size() ? unhex(s.substr(k + 1, 2)) : "";
-    if (b.empty()) return "";
-    o += b, k += 2;
-  }
-  return js::utf8(o) == o ? o : "";
-}
-bool same(const std::string &a, const std::string &b) { return a.size() == b.size() && CRYPTO_memcmp(a.data(), b.data(), a.size()) == 0; }
 bool okPort(const Json &p) { return p.kind() == Json::Number && p.num() > 0 && p.num() < 65536 && p.num() == std::floor(p.num()); }
 
 // An id as a message has it. One that isn't text is none of ours: a zero can't be in ours.
@@ -55,46 +33,8 @@ double number(const Json &m, const char *k) { // Number(m[k])
   Json n;
   return v.s().empty() ? 0 : Json::parse(v.s(), n) && n.kind() == Json::Number ? n.num() : NAN;
 }
-std::string sysError(int e, const std::string &path) { // as Node says it
-  const char *n = e == ENOENT ? "ENOENT: no such file or directory" : e == EACCES ? "EACCES: permission denied" : e == EISDIR ? "EISDIR: illegal operation on a directory" : e == EIO ? "EIO: i/o error" : nullptr;
-  return (n ? std::string(n) : std::string(strerror(e))) + ", '" + path + "'";
-}
 
 } // namespace
-
-// ---- the disk ----
-
-Disk::~Disk() {
-  {
-    std::lock_guard<std::mutex> g(lock_);
-    over_ = true;
-    jobs_.clear();
-  }
-  wake_.notify_all();
-  for (auto &t : threads_) t.join();
-}
-void Disk::run(std::function<std::function<void()>()> job) {
-  std::lock_guard<std::mutex> g(lock_);
-  jobs_.push_back(std::move(job));
-  if (jobs_.size() > free_ && threads_.size() < kThreads) threads_.emplace_back([this] { work(); }); // started when there's work
-  wake_.notify_one();
-}
-void Disk::work() {
-  std::unique_lock<std::mutex> g(lock_);
-  for (;;) {
-    free_++;
-    wake_.wait(g, [this] { return over_ || !jobs_.empty(); });
-    free_--;
-    if (over_) return;
-    {
-      auto job = std::move(jobs_.front());
-      jobs_.pop_front();
-      g.unlock();
-      loop_.post(job());
-    }
-    g.lock();
-  }
-}
 
 // ---- what's going on ----
 
@@ -115,15 +55,15 @@ struct Files::Source {
     if (fd < 0) {
       fd = ::open(path.c_str(), O_RDONLY | O_CLOEXEC | O_NONBLOCK); // a pipe with nobody at its other end doesn't hold us
       struct stat s;
-      if (fd < 0 || fstat(fd, &s) != 0) return g.error = sysError(errno, path), g;
-      if (!S_ISREG(s.st_mode)) return g.error = S_ISDIR(s.st_mode) ? sysError(EISDIR, path) : "not a file, '" + path + "'", g;
+      if (fd < 0 || fstat(fd, &s) != 0) return g.error = fileError(errno, "open", path), g;
+      if (!S_ISREG(s.st_mode)) return g.error = S_ISDIR(s.st_mode) ? fileError(EISDIR, "read") : "not a file, '" + path + "'", g;
     }
     g.data.resize(size_t(std::min<int64_t>(size - at, int64_t(kRead)) + 1)); // one more: is there more than was offered?
     size_t have = 0;
     while (have < g.data.size()) {
       const ssize_t n = ::read(fd, g.data.data() + have, g.data.size() - have);
       if (n < 0 && errno == EINTR) continue;
-      if (n < 0) return g.error = sysError(errno, path), g.data.clear(), g;
+      if (n < 0) return g.error = fileError(errno, "read"), g.data.clear(), g;
       if (n == 0) break;
       have += size_t(n);
     }
@@ -406,7 +346,7 @@ void Files::fail(const std::string &id, FileError e) {
 void Files::put(const FilesSession &s, const std::string &id, const std::string &path, int64_t size, Bytes bytes, Done done) {
   const Way way = to(s);
   const auto w = std::make_shared<Out>();
-  const auto call = (way.plain ? clear_ : secure_).request(s.address, way.port, s.fp, "PUT", kPath + encode(id),
+  const auto call = (way.plain ? clear_ : secure_).request(s.address, way.port, s.fp, "PUT", kPath + uri::encode(id),
                                                           {{kHeader, way.token}, {"content-type", "application/octet-stream"}, {"content-length", std::to_string(size)}});
   w->put = true, w->bytes = std::move(bytes), w->done = std::move(done), w->stream = call, w->source = std::make_shared<Source>(path, size);
   outgoing_[id] = w;
@@ -491,8 +431,8 @@ bool Files::request(const HttpServer::AskedPtr &a, bool plain) {
   const auto s = on_.session();
   const std::string token = !s || !s->host ? "" : !plain ? s->token : plainOn_ ? s->plainToken : "";
   const std::string *theirs = q.header(kHeader);
-  if (token.empty() || !theirs || !same(*theirs, token)) return a->answer(403), true;
-  const std::string id = decode(q.path.substr(kPath.size()));
+  if (token.empty() || !theirs || !uri::same(*theirs, token)) return a->answer(403), true;
+  const std::string id = uri::decode(q.path.substr(kPath.size()));
   if (id.empty() || js::cut(id, 100) != id) a->answer(400);
   else if (q.method == "GET") serve(id, a);
   else if (q.method == "PUT") {
@@ -509,7 +449,7 @@ void Files::pull(const std::string &id) {
   if (!s || s->host || s->token.empty()) return failed();
   const InPtr r = track(id, nullptr);
   const Way way = to(*s);
-  const auto call = (way.plain ? clear_ : secure_).request(s->address, way.port, s->fp, "GET", kPath + encode(id), {{kHeader, way.token}});
+  const auto call = (way.plain ? clear_ : secure_).request(s->address, way.port, s->fp, "GET", kPath + uri::encode(id), {{kHeader, way.token}});
   r->stream = call;
   const std::weak_ptr<In> weak = r;
   const auto ours = [this, id, weak] {

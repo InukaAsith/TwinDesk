@@ -5,37 +5,15 @@
 // before a byte went: that file and the rest of the session's go as file.chunk.
 // engine/test/files.js holds it against today's, each as the host and as the guest.
 #pragma once
+#include "disk.h"
 #include "http.h"
 #include "json.h"
-#include <condition_variable>
-#include <thread>
 
 namespace td {
 
 struct FileError {
   std::string message;
   bool early = false; // nothing went: send it the old way
-};
-
-// A few threads for the disk, so a slow one doesn't hold up the pointer.
-class Disk {
-public:
-  explicit Disk(Loop &loop) : loop_(loop) {}
-  ~Disk(); // waits for what's being read
-  Disk(const Disk &) = delete;
-  Disk &operator=(const Disk &) = delete;
-  // job runs on one of them; what it returns, on the loop.
-  void run(std::function<std::function<void()>()> job);
-
-private:
-  void work();
-  Loop &loop_;
-  std::mutex lock_;
-  std::condition_variable wake_;
-  std::deque<std::function<std::function<void()>()>> jobs_;
-  std::vector<std::thread> threads_;
-  size_t free_ = 0;
-  bool over_ = false;
 };
 
 // Unencrypted file transfers as the host offered them.
@@ -55,8 +33,7 @@ struct FilesSession {
   PlainWay plain;
 };
 
-// Fast files v2 (shared/fx2.js): big files in parallel ranges, going on where they stopped. Not moved yet; this is
-// what Files needs of it.
+// Fast files v2 (fx2.h): big files in parallel ranges, going on where they stopped. This is what Files needs of it.
 class Ranges {
 public:
   using Bytes = std::function<void(int64_t)>;
