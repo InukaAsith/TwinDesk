@@ -126,11 +126,12 @@ class Messages(private val hub: Hub, private val core: Core) {
             while (c.moveToNext()) addrs[c.getString(0)] = c.getString(1) ?: ""
         }
         val out = ArrayList<JSONObject>()
-        cr.query(Uri.parse("content://mms-sms/conversations?simple=true"), arrayOf("_id", "date", "recipient_ids", "snippet", "read"), null, null, "date DESC")?.use { c ->
+        cr.query(Uri.parse("content://mms-sms/conversations?simple=true"), arrayOf("_id", "date", "recipient_ids", "snippet", "snippet_cs", "read"), null, null, "date DESC")?.use { c ->
             while (c.moveToNext() && out.size < n) {
                 val list = (c.getString(2) ?: "").split(' ').mapNotNull { addrs[it]?.takeIf { a -> a.isNotBlank() } }
                 if (list.isEmpty()) continue
-                out.add(thread(c.getLong(0), list, c.getString(3) ?: "", c.getLong(1), c.getInt(4) == 0))
+                val cs = if (c.isNull(4)) 0 else c.getInt(4)
+                out.add(thread(c.getLong(0), list, decodeSnippet(c.getString(3) ?: "", cs), c.getLong(1), c.getInt(5) == 0))
             }
         } ?: return null
         return out
@@ -365,5 +366,34 @@ class Messages(private val hub: Hub, private val core: Core) {
         private const val MMS_SENT = "com.twindesk.android.MMS_SENT"
         private val SMS_COLS = arrayOf("_id", "address", "body", "date", "type", "thread_id")
         private val MMS_COLS = arrayOf("_id", "date", "msg_box", "thread_id")
+
+        // MMS snippets in Android's threads table store raw bytes as Latin-1 with an IANA MIBenum
+        // charset in `snippet_cs` (e.g. 106 = UTF-8). Decode back when all chars fit in Latin-1.
+        internal fun decodeSnippet(raw: String, charset: Int): String {
+            if (raw.isEmpty() || charset == 0 || charset == 4) return raw
+            if (raw.any { it.code > 0xFF }) return raw
+            val name = when (charset) {
+                3 -> "US-ASCII"
+                5 -> "ISO-8859-2"
+                6 -> "ISO-8859-3"
+                7 -> "ISO-8859-4"
+                8 -> "ISO-8859-5"
+                9 -> "ISO-8859-6"
+                10 -> "ISO-8859-7"
+                11 -> "ISO-8859-8"
+                12 -> "ISO-8859-9"
+                17 -> "Shift_JIS"
+                38 -> "EUC-KR"
+                106 -> "UTF-8"
+                113 -> "GBK"
+                1000, 1015 -> "UTF-16"
+                2025 -> "GB2312"
+                2026 -> "Big5"
+                else -> return raw
+            }
+            return runCatching {
+                String(raw.toByteArray(Charsets.ISO_8859_1), java.nio.charset.Charset.forName(name))
+            }.getOrDefault(raw)
+        }
     }
 }
