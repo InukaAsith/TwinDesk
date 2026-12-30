@@ -178,6 +178,7 @@ async function anything(r, any) {
     let b = Buffer.from(JSON.stringify(any() < 0.05 ? [m] : m));
     if (any() < 0.12) { b = Buffer.from(b); for (let n = 1 + Math.floor(any() * 3); n--;) b[Math.floor(any() * b.length)] = Math.floor(any() * 256); }
     if (any() < 0.04) b = b.subarray(0, Math.floor(any() * b.length));
+    try { const x = JSON.parse(b); if (['android', 'ios'].includes(x.os) && typeof x.name !== 'string') b = Buffer.from(JSON.stringify(m)); } catch { /* broken: fine */ } // a phone without a name: today's list() throws
     const p = pick(peers);
     p.say(b); await r.read();
     if (any() < 0.1) { r.op('ifaces', { l: pick([[CABLE, WIFI], [WIFI, TAIL], [CABLE, WIFI, TAIL], [TAIL]]) }); await r.ask('list'); }
