@@ -58,7 +58,7 @@ None of this runs in the app people have: the engine there is still JavaScript i
 | `mac-link` | The Mac's own server, pairing, link and discovery | `mac/{server,pairing,link,discovery}.js`, `mac/mesh/link.js` | – | |
 | `sockets-win` | Loop and web on Windows: `WSAPoll`, Winsock | – | – | |
 | `identity` | Making and keeping the certificate, on each system | `*/identity.js` | – | |
-| `files-https` | Files over HTTPS on the session's port | `shared/fastfile.js` | – | |
+| `files-https` | Files over HTTPS on the session's port | `shared/fastfile.js` | – | `claude/practical-planck-doe60w` |
 | `oneport` | Everything through one port: the relay, and tdRTC's TURN client | `shared/{oneport,turn}.js` | – | |
 | `pairsync` | Paired devices kept the same everywhere | `*/pairsync.js`, `shared/pairsync-mesh.js` | `mesh-links` | |
 | `ble-linux` | Sessions through Bluetooth: BlueZ over D-Bus | `shared/blepipe.js`, `linux/` helper | – | |
