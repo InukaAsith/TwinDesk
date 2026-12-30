@@ -86,6 +86,7 @@ int main(int, char **argv) {
   const std::string name = argv[1];
   Loop loop;
   bool ok = true;
+  int stood = 0; // the longest this whole program was held up: a shared machine does that, and then the times say nothing
   {
     Line line(loop);
     int seconds = 6;
@@ -111,7 +112,7 @@ int main(int, char **argv) {
     std::vector<int64_t> when;
     std::vector<int> ages, rates;
     int n = 0, got = 0, sounds = 0, sent = 0, last = -1, keysAsked = 0, rate = 0, low = 0, states = 0, longest = 0, skipped = 0;
-    int64_t lastAt = 0, connected = 0;
+    int64_t lastAt = 0, connected = 0, due = 0;
     bool key = true, stop = false;
     std::string story;
     const int64_t t0 = us();
@@ -135,6 +136,8 @@ int main(int, char **argv) {
     };
     std::function<void()> tick = [&] {
       if (stop) return;
+      if (due) stood = std::max(stood, int((us() - due) / 1000));
+      due = us() + 16000;
       loop.after(16, tick);
       const double t = double(us() - t0) / 1e6;
       if (name == "drop") line.bits = t > 5 && t < 11 ? 4e6 : 30e6;
@@ -158,7 +161,7 @@ int main(int, char **argv) {
     std::sort(ages.begin(), ages.end());
     const auto at = [&](double p) { return ages.empty() ? -1 : ages[size_t(double(ages.size() - 1) * p)]; };
     const auto st = a->stats();
-    printf("%s: connected in %d ms, %d of %d pictures (%d not made), %d sounds, %d wrong; age %d/%d/%d ms, longest wait %d ms, %d new starts, %d sent again, rtt %d, states %s\n   Kbit/s: ", name.c_str(), int((connected - t0) / 1000), got, sent, skipped, sounds, wrong, at(.5), at(.95), at(1), longest, keysAsked, int(st.resent), st.rttMs, story.c_str());
+    printf("%s: connected in %d ms, %d of %d pictures (%d not made), %d sounds, %d wrong; age %d/%d/%d ms, longest wait %d ms, %d new starts, %d sent again, rtt %d, states %s, stood still %d ms\n   Kbit/s: ", name.c_str(), int((connected - t0) / 1000), got, sent, skipped, sounds, wrong, at(.5), at(.95), at(1), longest, keysAsked, int(st.resent), st.rttMs, story.c_str(), stood);
     for (const int r : rates) printf("%d ", r);
     puts("");
     ok = ok && !wrong && connected;
@@ -171,5 +174,5 @@ int main(int, char **argv) {
     a->close(), b->close();
   }
   puts(ok ? "ok" : "FAIL");
-  return !ok;
+  return ok ? 0 : stood > 50 ? 3 : 1;
 }
