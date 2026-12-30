@@ -27,6 +27,7 @@ public:
     double mbps = 20;
     int fps = 0, maxHeight = 0;
     bool sound = false, remote = true, input = true, steady = false;
+    std::string codec; // h264 or h265: sender.cpp's
   };
   struct Source { std::string id, name, displayId; };
   struct Start { // what sender.js gets

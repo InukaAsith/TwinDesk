@@ -30,7 +30,7 @@ namespace td {
 
 class MacShare final : public Share {
 public:
-  MacShare(tds *s, const ShareOptions &o) : gate_(s), opt_(o) {
+  MacShare(To s, const ShareOptions &o) : gate_(s), opt_(o) {
     queue_ = dispatch_queue_create("org.twindesk.capture", dispatch_queue_attr_make_with_qos_class(DISPATCH_QUEUE_SERIAL, QOS_CLASS_USER_INTERACTIVE, 0));
     output_ = [TDCapture new];
     output_.owner = this;
@@ -55,6 +55,11 @@ public:
   std::string error() const override {
     std::lock_guard<std::mutex> l(m_);
     return error_;
+  }
+  void size(int w, int h) override {
+    MacShare *self = this;
+    TDCapture *out = output_;
+    dispatch_async(queue_, ^{ if (out.owner) self->resize(w, h); });
   }
   void fail(const std::string &e) {
     std::lock_guard<std::mutex> l(m_);
@@ -87,6 +92,7 @@ public:
     }
     drop();
     encode(px, at, bytes, key);
+    keep(px);
   }
 
 private:
@@ -129,6 +135,7 @@ private:
     if (![capture_ addStreamOutput:output_ type:SCStreamOutputTypeScreen sampleHandlerQueue:queue_ error:&e]) return fail(e.localizedDescription.UTF8String);
     MacShare *self = this;
     TDCapture *out = output_;
+    config_ = c;
     [capture_ startCaptureWithCompletionHandler:^(NSError *e2) {
       if (e2) dispatch_async(self->queue_, ^{ if (out.owner) self->fail(e2.localizedDescription.UTF8String); });
     }];
@@ -167,6 +174,8 @@ private:
 
   void closeEncoder() {
     drop();
+    if (last_) CVPixelBufferRelease(last_);
+    last_ = nullptr;
     if (!enc_) return;
     VTCompressionSessionCompleteFrames(enc_, kCMTimeInvalid);
     VTCompressionSessionInvalidate(enc_);
@@ -258,12 +267,37 @@ private:
       CVPixelBufferRef px = held_;
       held_ = nullptr;
       encode(px, heldAt_, bytes, key);
+      keep(px);
       CVPixelBufferRelease(px);
       return;
     }
     MacShare *self = this;
     TDCapture *out = output_;
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 4 * NSEC_PER_MSEC), queue_, ^{ if (out.owner) self->retry(turn); });
+  }
+  // The last picture sent, for a key frame that's wanted while the screen stands still.
+  void keep(CVPixelBufferRef px) {
+    if (!gate_.asked()) return;
+    CVPixelBufferRetain(px);
+    if (last_) CVPixelBufferRelease(last_);
+    last_ = px;
+    if (!watching_) watching_ = true, watch();
+  }
+  void watch() {
+    if (gate_.asks() && !held_ && last_) hold(last_, clockUs());
+    MacShare *self = this;
+    TDCapture *out = output_;
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 50 * NSEC_PER_MSEC), queue_, ^{ if (out.owner) self->watch(); });
+  }
+  void resize(int w, int h) {
+    if (!capture_ || !config_ || (w == w_ && h == h_)) return;
+    if (enc_) VTCompressionSessionCompleteFrames(enc_, kCMTimeInvalid);
+    closeEncoder();
+    drop();
+    w_ = w & ~1, h_ = h & ~1;
+    if (!openEncoder(opt_.h265) && !(opt_.h265 && openEncoder(false))) return fail("no video encoder");
+    config_.width = w_, config_.height = h_;
+    [capture_ updateConfiguration:config_ completionHandler:^(NSError *) {}];
   }
   void drop() {
     if (held_) CVPixelBufferRelease(held_);
@@ -280,7 +314,9 @@ private:
   int w_ = 0, h_ = 0;
   double bps_ = 0;
   uint64_t pts_ = 0, heldAt_ = 0, turn_ = 0;
-  CVPixelBufferRef held_ = nullptr;
+  CVPixelBufferRef held_ = nullptr, last_ = nullptr;
+  bool watching_ = false;
+  SCStreamConfiguration *config_ = nil;
   std::atomic<int> encoding_{0};
   std::vector<uint8_t> buffer_;
   mutable std::mutex m_;
@@ -288,7 +324,16 @@ private:
   std::string error_;
 };
 
-std::unique_ptr<Share> Share::start(tds *s, const ShareOptions &o) { return std::make_unique<MacShare>(s, o); }
+bool Share::h265() {
+  VTCompressionSessionRef e = nullptr;
+  NSDictionary *spec = @{(id)kVTVideoEncoderSpecification_RequireHardwareAcceleratedVideoEncoder: @YES};
+  if (VTCompressionSessionCreate(nullptr, 1280, 720, kCMVideoCodecType_HEVC, (__bridge CFDictionaryRef)spec, nullptr, nullptr, nullptr, nullptr, &e) != noErr || !e) return false;
+  VTCompressionSessionInvalidate(e);
+  CFRelease(e);
+  return true;
+}
+
+std::unique_ptr<Share> Share::start(To s, const ShareOptions &o) { return std::make_unique<MacShare>(s, o); }
 
 } // namespace td
 
