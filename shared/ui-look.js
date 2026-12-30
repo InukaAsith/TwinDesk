@@ -105,6 +105,9 @@
     'at-bar': () => screen(16, 5, 64, 41, r('line', 18, 37, 60, 7, 1) + r('win', 36, 38.5, 4, 4, 1) + r('acc', 43, 37.5, 6, 6, 1.5) + r('win', 52, 38.5, 4, 4, 1)),
     'at-tray': () => screen(16, 5, 64, 41, r('line', 18, 37, 60, 7, 1) + r('win', 58, 38.5, 4, 4, 2) + r('win', 64, 38.5, 4, 4, 2) + r('acc', 70, 37.5, 6, 6, 3)),
     'at-menubar': () => screen(16, 5, 64, 41, r('line', 18, 7, 60, 6, 1) + r('win', 60, 8, 4, 4, 2) + r('acc', 67, 7, 6, 6, 3)),
+    // The logo and name: heading the sidebar, or small in the title bar
+    'brand-side': () => r('win', 12, 8, 72, 44, 4) + r('scr', 12, 14, 24, 38, 4) + r('acc', 16, 18, 7, 7, 2) + r('line', 25, 20, 8, 3, 1.5) + [30, 36, 42].map((y) => r('line', 16, y, 16, 3, 1.5)).join('') + r('line', 42, 21, 34, 3, 1.5) + r('line', 42, 28, 34, 3, 1.5) + r('line', 42, 35, 22, 3, 1.5),
+    'brand-bar': () => r('win', 12, 8, 72, 44, 4) + r('scr', 12, 16, 24, 36, 4) + r('acc', 15, 10, 4.5, 4.5, 1.3) + r('line', 21.5, 11, 12, 2.5, 1.2) + [21, 27, 33, 39].map((y) => r('line', 16, y, 16, 3, 1.5)).join('') + r('line', 42, 21, 34, 3, 1.5) + r('line', 42, 28, 34, 3, 1.5) + r('line', 42, 35, 22, 3, 1.5),
     'at-page': () => r('win', 12, 8, 72, 44, 4) + r('scr', 12, 8, 20, 44, 4) + r('line', 16, 15, 12, 3, 1.5) + r('line', 16, 22, 12, 3, 1.5) + r('acc', 38, 14, 40, 12, 3) + r('line', 38, 31, 40, 3, 1.5) + r('line', 38, 38, 26, 3, 1.5),
     'ctl-top': () => phone(strip(35.5, 6, 25, 7)),
     'ctl-side': () => phone(r('acc', 66, 10, 9, 40, 3) + dots(70.5, 22, 0, 8)),
@@ -226,6 +229,7 @@
   UI.look = (look) => {
     if (look && look.style) {
       [document.documentElement.dataset.logo, document.documentElement.dataset.logoTone = ''] = (look.logo || '').split('-');
+      document.documentElement.dataset.brand = look.brand || '';
       document.documentElement.classList.toggle('glass', look.skin ? look.skin.base === 'glass' : look.style !== 'simple');
       document.documentElement.classList.toggle('solid', !look.skin && look.style !== 'simple' && look.backdrop === 'solid');
       SkinLook.set(look.skin, look.themeAccent);
@@ -284,20 +288,28 @@
     return row;
   };
 
-  // TwinDesk's own icon: four looks of it, each dark or light as this window is, or always one of them.
+  // TwinDesk's own icon: five looks of it, each dark or light as this window is, or always one of them.
   UI.logoRow = (onChange) => {
-    let look = 'glass', tone = '';
-    const pick = () => onChange(tone ? look + '-' + tone : look === 'glass' ? '' : look);
+    let look = 'own', tone = '';
+    const pick = () => onChange(tone ? look + '-' + tone : look === 'own' ? '' : look);
     const shade = UI.segmented([{ value: '', label: t('Automatic') }, { value: 'dark', label: t('Dark') }, { value: 'light', label: t('Light') }], (v) => { tone = v; pick(); });
-    const looks = UI.pictures([['glass', 'Liquid Glass'], ['flat', t('Flat')], ['first', '3.6.4'], ['classic', t('Classic')]]
-      .map(([value, label]) => ({ value, label, image: UI.el('span', { class: 'logo-pic' }, [UI.el('i', { class: 'logo-' + value })]) })), (v) => { look = v; pick(); }, t('Logo'));
+    const looks = UI.pictures([['own', t('Default')], ['glass', 'Liquid Glass'], ['flat', t('Flat')], ['first', '3.6.4'], ['classic', t('Classic')], ['classic-light', t('Classic Light')]]
+      .map(([value, label]) => ({ value, label, image: UI.el('span', { class: 'logo-pic' }, [UI.el('i', { class: 'logo-' + value })]) })), (v) => { if ((look + '-' + tone) === 'classic-light') tone = ''; [look, tone = tone] = v.split('-'); pick(); }, t('Logo'));
     const row = UI.row(t('Logo'), '', [shade.el, looks.el]);
     row.classList.add('logo-row');
     row.render = (v) => {
-      [look, tone = ''] = (v || 'glass').split('-');
-      looks.set(look);
+      [look, tone = ''] = (v || 'own').split('-');
+      looks.set(v === 'classic-light' ? v : look);
       shade.set(tone);
     };
+    return row;
+  };
+
+  // Where the logo and the name are.
+  UI.brandRow = (onChange) => {
+    const pics = UI.pictures([{ value: '', label: t('Sidebar'), pic: 'brand-side' }, { value: 'bar', label: t('Title bar'), pic: 'brand-bar' }], onChange, t('Logo and name'));
+    const row = UI.row(t('Logo and name'), t('In the sidebar, they go up into the title bar as you scroll'), [pics.el]);
+    row.render = (v) => pics.set(v || '');
     return row;
   };
 
@@ -612,23 +624,21 @@
     wrap.reveal = (x) => open(typeof x === 'string' ? cards[titles.indexOf(I18n.t(x))] : cards.find((c) => c.contains(x)));
     wrap.spy = () => {};
     show();
-    pullOn(wrap, wrap.querySelector('.sec-body'), (dir) => {
+    pullOn(wrap, (dir) => {
       const l = cards.filter((c) => !c.hidden);
       return l[l.findIndex((c) => !c.classList.contains('sec-off')) + dir];
     }, open);
     return wrap;
   }
 
-  // Scrolling on at the end of a section: it holds back a little, then the next one opens (up: the one before, at its
-  // end). near(dir) → that section, if there is one. Listened to only while the sections are on the screen.
-  const PULL = 220; // px of wheel at the end: two or three notches
-  const FLING = 700; // in the same scroll that came to the end, so a trackpad's run-out stops there
-  const PAUSE = 180; // ms without a wheel event: that scroll is over
-  function pullOn(wrap, body, near, open) {
-    const calm = window.matchMedia('(prefers-reduced-motion: reduce)');
-    let pull = 0, last = 0, moved = false, hold = 0, timer = null;
-    const lean = (y, ms) => { if (calm.matches) return; body.style.transition = ms ? `transform ${ms}ms ease-out` : 'none'; body.style.transform = y ? `translateY(${y}px)` : ''; };
-    const rest = () => { clearTimeout(timer); timer = null; if (pull) { pull = 0; lean(0, 160); } };
+  // Scrolling on at the end of a section opens the next one (up: the one before, at its end). near(dir) → that section,
+  // if there is one. The listener is passive: it only looks on, so the page never waits for it. Listened to only while the
+  // sections are on the screen.
+  const ON = 90; // px of wheel at the end: the next notch
+  const RUN = 300; // in the same scroll that came to the end, so a trackpad's run-out stops there
+  const PAUSE = 120; // ms without a wheel event: that scroll is over
+  function pullOn(wrap, near, open) {
+    let pull = 0, last = 0, moved = false, opened = false;
     const inner = (e, box, dir) => { // a list or field under the pointer that scrolls by itself
       for (let x = e.target; x && x !== box; x = x.parentElement) {
         if (x.scrollHeight > x.clientHeight + 1 && /auto|scroll/.test(getComputedStyle(x).overflowY) && (dir > 0 ? x.scrollTop + x.clientHeight < x.scrollHeight - 1 : x.scrollTop > 0)) return true;
@@ -638,45 +648,30 @@
     function wheel(e) {
       const box = e.currentTarget;
       if (e.ctrlKey || e.shiftKey || !e.deltaY || Math.abs(e.deltaX) > Math.abs(e.deltaY)) return;
-      const now = e.timeStamp, fresh = now - last > PAUSE;
+      const now = e.timeStamp;
+      if (now - last > PAUSE) { moved = opened = false; pull = 0; }
       last = now;
-      if (hold) { // just opened: what is left of the scroll that opened it doesn't run on
-        if (!fresh && now < hold) { e.preventDefault(); return; }
-        hold = 0;
-        moved = false;
-      }
-      if (fresh) { moved = false; rest(); }
+      if (opened) return; // one scroll opens one section; what is left of it scrolls that one
       const dir = e.deltaY > 0 ? 1 : -1;
       const end = dir > 0 ? box.scrollTop + box.clientHeight >= box.scrollHeight - 2 : box.scrollTop <= 0;
-      if (!end || inner(e, box, dir)) { moved = true; rest(); return; }
+      if (!end || inner(e, box, dir)) { moved = true; pull = 0; return; }
       const c = near(dir);
-      if (!c) { rest(); return; }
+      if (!c) return;
       if (pull * dir < 0) pull = 0;
       pull += e.deltaY * (e.deltaMode === 1 ? 33 : 1);
-      const most = moved ? FLING : PULL;
-      if (Math.abs(pull) < most) {
-        lean(Math.round(-dir * 26 * (1 - Math.exp((-2 * Math.abs(pull)) / most))), 90);
-        clearTimeout(timer);
-        timer = setTimeout(rest, 260);
-        return;
-      }
-      e.preventDefault();
-      clearTimeout(timer);
+      if (Math.abs(pull) < (moved ? RUN : ON)) return;
       pull = 0;
-      hold = now + 600;
+      opened = true;
       open(c);
       if (dir < 0) box.scrollTop = box.scrollHeight;
-      lean(dir * 26, 0);
-      body.getBoundingClientRect();
-      lean(0, 180);
     }
     let on = null;
     new IntersectionObserver((l) => {
       const box = l[l.length - 1].isIntersecting ? document.getElementById('content') : null;
       if (box === on) return;
-      if (on) { on.removeEventListener('wheel', wheel); rest(); }
+      if (on) { on.removeEventListener('wheel', wheel); pull = 0; }
       on = box;
-      if (on) on.addEventListener('wheel', wheel, { passive: false });
+      if (on) on.addEventListener('wheel', wheel, { passive: true });
     }).observe(wrap);
   }
 

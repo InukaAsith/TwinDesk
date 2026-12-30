@@ -94,6 +94,19 @@ EOF
 
 APP="dist/TwinDesk-darwin-$ARCH/TwinDesk.app"
 cp -R locales/zh-Hans.lproj locales/zh-Hant.lproj locales/ru.lproj locales/tr.lproj locales/pt-BR.lproj locales/de.lproj locales/es.lproj locales/he.lproj locales/pl.lproj locales/pa.lproj locales/it.lproj locales/uk.lproj locales/fr.lproj locales/ar.lproj locales/fa.lproj "$APP/Contents/Resources/"
+# macOS 26 and later: the same icon in layers, its pointer in the system's own Liquid Glass (mac/TwinDesk.icon, needs Xcode 26).
+# Without it, and on older macOS, the drawn one above.
+rm -rf dist/icon && mkdir -p dist/icon
+if xcrun actool TwinDesk.icon --compile dist/icon --app-icon TwinDesk --output-partial-info-plist dist/icon/partial.plist \
+  --platform macosx --target-device mac --minimum-deployment-target 26.0 --errors --warnings > dist/icon/log.txt 2>&1 && [ -f dist/icon/Assets.car ]; then
+  cp dist/icon/Assets.car "$APP/Contents/Resources/Assets.car"
+  /usr/libexec/PlistBuddy -c "Delete :CFBundleIconName" "$APP/Contents/Info.plist" 2>/dev/null || true
+  /usr/libexec/PlistBuddy -c "Add :CFBundleIconName string TwinDesk" "$APP/Contents/Info.plist"
+  echo "Icon: Liquid Glass (Assets.car)"
+else
+  echo "::warning::Icon: no Liquid Glass one (actool)"; cat dist/icon/log.txt
+fi
+rm -rf dist/icon
 rm -rf dist/TwinDesk.app && mv "$APP" dist/ && rm -rf "dist/TwinDesk-darwin-$ARCH" "$STAGE" dist/extra.plist
 # The Share menu extension (mac-helper/Sources/macshare-share), sandboxed as macOS requires.
 APPEX=dist/TwinDesk.app/Contents/PlugIns/MacShareShare.appex

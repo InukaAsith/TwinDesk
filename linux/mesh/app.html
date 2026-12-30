@@ -30,17 +30,26 @@
   <link rel="stylesheet" href="../shared/ui-sound-mix.css">
   <script src="../shared/look-early.js"></script>
   <link rel="stylesheet" href="../shared/ui-key-presets.css">
+  <link rel="stylesheet" href="../shared/ui-titlebar.css">
 </head>
-<body>
+<body class="has-titlebar">
   <div id="boot" aria-hidden="true"><div class="boot-mark"></div><b>TwinDesk</b><small></small><em></em></div>
-  <nav id="sidebar" aria-label="Sections" data-i18n-label="Sections">
+  <header id="titlebar">
     <div class="identity">
       <div class="app-mark" aria-hidden="true"></div>
       <div class="who">
-        <div class="app-name">TwinDesk<span class="mesh-pill" title="Multi-device is on: Mesh mode" data-i18n-title="Multi-device is on: Mesh mode">MESH</span></div>
+        <div class="app-name"><span class="app-word">TwinDesk</span><span class="app-pills"><span class="mesh-pill" title="Multi-device is on: Mesh mode" data-i18n-title="Multi-device is on: Mesh mode">MESH</span></span></div>
         <div class="peer"><span id="peer-dot" class="dot"></span><span id="peer-text" data-i18n>Not paired</span></div>
       </div>
     </div>
+    <div class="titlebar-controls">
+      <button id="tb-min" class="tb-btn" type="button" aria-label="Minimize" data-i18n-label="Minimize" title="Minimize" data-i18n-title="Minimize"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2 6h8"/></svg></button>
+      <button id="tb-max" class="tb-btn" type="button" aria-label="Maximize" data-i18n-label="Maximize" title="Maximize" data-i18n-title="Maximize"><svg viewBox="0 0 12 12" aria-hidden="true"><rect x="1.5" y="1.5" width="9" height="9" rx="1"/></svg></button>
+      <button id="tb-close" class="tb-btn tb-close" type="button" aria-label="Close" data-i18n-label="Close" title="Close" data-i18n-title="Close"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 2.5l7 7M9.5 2.5l-7 7"/></svg></button>
+    </div>
+  </header>
+  <div id="app-shell">
+  <nav id="sidebar" aria-label="Sections" data-i18n-label="Sections">
     <div id="side-scroll">
       <div id="phones"></div>
       <div id="webdevs"></div>
@@ -62,8 +71,10 @@
     </section>
     <div id="pages"></div>
   </main>
+  </div>
 
   <script src="../shared/boot.js"></script>
+  <script src="../shared/ui-titlebar.js"></script>
   <script src="../shared/lang/en.js"></script>
   <script src="../shared/lang/pick.js"></script>
   <script src="../shared/i18n.js"></script>

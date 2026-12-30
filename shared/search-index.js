@@ -75,7 +75,7 @@ const ENTRIES = [
   { t: 'Use the phone as a touchpad', page: 'remote', dir: 'p2c', k: 'phone as mouse, trackpad, touchpad, remote control, pointer, air mouse' },
   { t: 'Air mouse', page: 'remote', dir: 'p2c', k: 'gyro, point phone, motion, wave, laser, pointer' },
   { t: 'Present slides', page: 'remote', dir: 'p2c', k: 'presentation, slides, powerpoint, keynote, clicker, laser pointer, next slide' },
-  { t: 'Gamepad', page: 'remote', dir: 'p2c', k: 'game controller, joystick, play games, xbox' },
+  { t: 'Gamepad', page: 'gamepad', dir: 'p2c', k: 'game controller, joystick, play games, xbox' },
   { t: 'Deck: buttons on the phone for the computer', page: 'deck', dir: 'p2c', k: 'stream deck, macro, shortcuts, buttons, tiles, launcher, hotkeys' },
   { t: 'Open the Deck', page: 'deck', on: 'android ios', k: 'deck full screen, stream deck, buttons' },
   { t: 'Snap windows from the phone', page: 'deck', dir: 'p2c', k: 'window layout, tile windows, arrange windows, split screen, snap' },

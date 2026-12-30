@@ -142,7 +142,7 @@ static void dispatch(const char *line) {
     } else if (!strcmp(cmd, "watchRelease")) {
       wl_watch_release(!jbool(c, "off", 0));
     } else if (!strcmp(cmd, "moveTo")) {
-      wl_move_to((int)jnum(c, "x", 0), (int)jnum(c, "y", 0));
+      wl_point_to((int)jnum(c, "x", 0), (int)jnum(c, "y", 0));
     } else if (!strcmp(cmd, "flickSides")) { // X11 only (drop.c)
     } else if (!strcmp(cmd, "dragStrip")) { // Full KVM: the service's helper wants the strip; we have the X display (wlstrip.c)
       if (jbool(c, "on", 0) && wlstrip_available()) wlstrip_show((int)jnum(c, "x", 0), (int)jnum(c, "y", 0), (int)jnum(c, "w", 2), (int)jnum(c, "h", 2), side_of(jstr(c, "side", NULL)), jbool(c, "back", 0), 1);

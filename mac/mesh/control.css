@@ -224,7 +224,7 @@ select { padding: 3px 24px 3px 8px; border-radius: 6px; border: 1px solid var(--
 /* Computers in the device list (shared/sidebar-model.js): an OS icon in place of a phone wallpaper. */
 .phone-wall.computer-wall { width: 26px; height: 26px; background: none; box-shadow: none; }
 .phone-tile.computer .os-ico { margin: 0; }
-.phone-tile.selected:not(.active) { box-shadow: inset 0 0 0 1.5px var(--accent); }
+.phone-tile.selected:not(.active) { background: var(--nav-hover); }
 .phone-tile.active .os-ico { border-color: #fff; }
 .phone-tile.active .os-ico.mac::after, .phone-tile.active .os-ico.phone::after { background: #fff; }
 .phone-tile.active .os-ico.pc::after { border-bottom-color: #fff; }
@@ -232,12 +232,12 @@ select { padding: 3px 24px 3px 8px; border-radius: 6px; border: 1px solid var(--
 .phone-tile.via .pill { flex: none; max-width: 40%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .phone-tile[aria-disabled="true"] { cursor: default; }
 .phone-tile[aria-disabled="true"]:hover { background: var(--nav-hover); }
-.dev-tag { margin-left: 10px; font-size: 12px; font-weight: 500; vertical-align: middle; }
+.dev-tag { margin-inline-start: 10px; font-size: 12px; font-weight: 500; vertical-align: middle; }
 
 /* A device that is only paired (offline): a small x on hover forgets it (and its twin pairings). */
 .phone-tile { position: relative; }
 .tile-x {
-  position: absolute; top: 4px; right: 4px; width: 18px; height: 18px; padding: 0; border: 0; border-radius: 50%;
+  position: absolute; top: 4px; inset-inline-end: 4px; width: 18px; height: 18px; padding: 0; border: 0; border-radius: 50%;
   display: none; place-items: center; font-size: 13px; line-height: 1; background: rgba(0, 0, 0, 0.12); color: inherit; cursor: default;
 }
 .phone-tile:hover .tile-x, .phone-tile:focus-within .tile-x { display: grid; }
@@ -307,7 +307,7 @@ select { padding: 3px 24px 3px 8px; border-radius: 6px; border: 1px solid var(--
 @media (prefers-color-scheme: dark) {
 }
 /* The sidebar's Show more: offline devices folded away (shared/sidebar-model.js fold) */
-.phones-more { display: block; width: 100%; margin: 2px 0 6px; padding: 6px 10px; border: 0; border-radius: 8px; background: transparent; color: var(--accent, #0a84ff); font: inherit; font-size: 12px; text-align: left; cursor: pointer; }
+.phones-more { display: block; width: 100%; margin: 2px 0 6px; padding: 6px 10px; border: 0; border-radius: 8px; background: transparent; color: var(--accent, #0a84ff); font: inherit; font-size: 12px; text-align: start; cursor: pointer; }
 .phones-more:hover { background: rgba(127, 127, 127, 0.12); }
 /* Mesh managers (shared/ui-meshmgr.js) and TwinDesk Professional's pill (shared/ui-fullkvm.js) */
 .mgr-gray .text { opacity: 0.55; }

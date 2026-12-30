@@ -75,7 +75,7 @@ function picked(preference, language, blocked = false) {
   const written = [];
   vm.runInNewContext(pick, {
     localStorage: { getItem() { if (blocked) throw new Error('Storage blocked'); return preference; } },
-    navigator: { languages: [language], language: 'en-US' },
+    navigator: { languages: Array.isArray(language) ? language : [language], language: 'en-US' },
     document: { write: (html) => written.push(html) },
   });
   return written;
@@ -118,6 +118,12 @@ for (const language of ['pa-PK', 'pa-Arab', 'pa-Arab-PK', 'pa-Deva', 'pa-Deva-IN
   assert.deepStrictEqual(picked('', language), [], `${language} stays English`);
 }
 assert.deepStrictEqual(picked('pa', 'pa-PK'), ['<script src="/lang/pa.js"></script>'], 'picked Punjabi still applies');
+// The browser's preference list in order: an unsupported first language must not
+// hide a supported second one, and English listed first still wins.
+assert.deepStrictEqual(picked('', ['ca-ES', 'es-ES']), ['<script src="/lang/es.js"></script>'], 'second preference used');
+assert.deepStrictEqual(picked('', ['ja', 'de-DE']), ['<script src="/lang/de.js"></script>']);
+assert.deepStrictEqual(picked('', ['ja', 'en', 'de']), [], 'English before German: English');
+assert.deepStrictEqual(picked('', ['pa-PK', 'fr']), ['<script src="/lang/fr.js"></script>'], 'excluded Punjabi does not block French');
 const html = fs.readFileSync(path.join(WEB, 'index.html'), 'utf8');
 assert.ok(html.indexOf('/lang/pick.js') > 0 && html.indexOf('/lang/pick.js') < html.indexOf('/app.js'), 'the language comes before the page');
 assert.ok(fs.existsSync(path.join(WEB, 'lang/flags.woff2')), 'flags for Windows and Linux');

@@ -31,14 +31,17 @@
   const KIND = { fingerprint: 'Fingerprint', face: 'Face ID', touch: 'Touch ID', mac: 'Touch ID on a Mac', hello: 'Windows Hello' };
 
   // TwinDesk Professional (this build): a PRO pill beside the name, as Multi-device's MESH (.pro-pill in the stylesheets).
-  if (api && !document.querySelector('.pro-pill')) {
-    const name = document.querySelector('.app-name');
-    if (name) {
-      const pill = document.createElement('span');
-      pill.className = 'pro-pill';
-      pill.textContent = 'PRO';
-      pill.title = t('TwinDesk Professional (free): Login & UAC, Phone unlock and mesh managers');
-      name.append(pill);
+  if (api) {
+    if (document.body && document.body.dataset) document.body.dataset.pro = '1';
+    for (const sel of ['.app-name .app-pills', '.about-badges']) {
+      const target = document.querySelector && document.querySelector(sel);
+      if (target && !target.querySelector('.pro-pill')) {
+        const pill = document.createElement('span');
+        pill.className = 'pro-pill';
+        pill.textContent = 'PRO';
+        pill.title = t('TwinDesk Professional (free): Login & UAC, Phone unlock and mesh managers');
+        target.append(pill);
+      }
     }
   }
 

@@ -610,7 +610,6 @@ private fun computerCards(core: Core, v: Int, host: Host, tabs: List<HomeTab>, w
             else MacCard { HeroBody(core, v, core.store.deviceName, host, core.link, accent) }
         },
         DeckCard("computer", name, dev, present = core.dev.computer != null) { ComputerCard(core, name) },
-        DeckCard("unlock", tr("Biometric unlock"), dev) { UnlockCard(core, name) },
         DeckCard("mesh", tr("Computers"), dev) { MeshCard(core, v) },
         DeckCard("tiles", tr("Shortcuts"), dev, fits = false) { TilesCard(core) },
     )
@@ -784,6 +783,9 @@ private fun MeCard(core: Core, v: Int) {
     @Suppress("UNUSED_EXPRESSION") v
     val ip = remember(v) { core.adb.address() }
     val ble = core.bleOn && core.ble.allowed()
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    val asker = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.RequestMultiplePermissions()) { core.changed() }
+    val ask: (Array<String>) -> Unit = { asker.launch(it) }
     val dark = pal.text.luminance() > 0.5f
     val tint = lerp(pal.accent, Color(0xFF5E5CE6), 0.4f).copy(alpha = if (dark) 0.5f else 0.85f)
     if (LocalCompact.current) return HomeCard(onClick = { open("Connection") }) {
@@ -792,9 +794,10 @@ private fun MeCard(core: Core, v: Int) {
                 Icon(Ico.phone, null, tint = Color.White, modifier = Modifier.size(22.dp))
             }
             Text(core.store.deviceName, color = pal.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 10.dp))
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(if (ble) Ico.bluetooth else Ico.link, null, tint = pal.accent, modifier = Modifier.size(13.dp))
-                Text(if (ble) tr("On any network nearby") else tr("On this network"), color = pal.muted, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 4.dp))
+            for ((ic, label, on) in listOf(Triple(Ico.phone, tr("Phones"), core.peer.on), Triple(Ico.bluetooth, tr("Bluetooth"), core.bleOn))) Row(Modifier.padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                Icon(ic, null, tint = pal.accent, modifier = Modifier.size(14.dp))
+                Text(label, color = pal.muted, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).padding(start = 5.dp))
+                MacSwitch(on, { if (ic === Ico.phone) core.peer.setOn(it) else setBle(core, ctx, it, ask) })
             }
         }
     }
@@ -807,17 +810,18 @@ private fun MeCard(core: Core, v: Int) {
                 Text(listOf(android.os.Build.MODEL, ip).filter { it.isNotEmpty() }.joinToString(" · "), color = pal.muted, fontSize = 12.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
-        // Where it can be found: a tap opens Connection (Bluetooth is there).
-        Box(Modifier.padding(start = 70.dp, end = 20.dp).fillMaxWidth().height(0.5.dp).background(pal.line))
-        Row(Modifier.fillMaxWidth().clickable { open("Connection") }.padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.padding(end = 14.dp)) { Tile(if (ble) Ico.bluetooth else Ico.link, emptyList(), 38) }
-            Column(Modifier.weight(1f)) {
-                Text(tr("Discoverable"), color = pal.muted, fontSize = 12.sp)
-                Text(if (ble) tr("On any network nearby") else tr("On this network"), color = pal.text, fontSize = 15.sp)
-            }
-            Text("›", color = pal.faint, fontSize = 20.sp)
-        }
+        // Who can find it: other phones, and devices off this network over Bluetooth.
+        MacRow(tr("Connect with phones"), if (core.peer.on) tr("Phones, tablets and TVs nearby can find this one") else tr("Off: hidden from other devices"), icon = Ico.phone) { MacSwitch(core.peer.on, { core.peer.setOn(it) }) }
+        MacRow(tr("Discoverable over Bluetooth"), if (ble) tr("On any network nearby") else if (core.bleOn) tr("Allow Nearby devices permission in General") else tr("On this network"), icon = Ico.bluetooth) { MacSwitch(ble, { setBle(core, ctx, it, ask) }) }
     }
+}
+
+// Bluetooth on asks for Nearby devices where Android hasn't been asked yet.
+private fun setBle(core: Core, ctx: android.content.Context, on: Boolean, ask: (Array<String>) -> Unit) {
+    core.store.setFlag("ble", on)
+    core.changed()
+    val need = (Ble.permissions() + BleServe.permissions()).distinct().filter { ctx.checkSelfPermission(it) != android.content.pm.PackageManager.PERMISSION_GRANTED }
+    if (on && need.isNotEmpty()) ask(need.toTypedArray())
 }
 
 // Devices: nearby (paired ones nearby, then new computers), paired (all), found (new computers only).

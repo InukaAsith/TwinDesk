@@ -186,14 +186,14 @@ html:not(.skin) .phone-tile .phone-wall.computer-wall { width: 26px; height: 46p
 .dr-sign { flex: none; width: 22px; height: 22px; border-radius: 50%; display: flex; align-items: center; justify-content: center; color: #fff; background: var(--good); }
 .dr-sign .line-ic { width: 14px; height: 14px; stroke-width: 2.4; }
 /* A device's facts: the pages' kind of icon, the value, and what it is over it; storage with how full it is. */
-html:not(.skin) .dv-facts { grid-template-columns: minmax(0, 1fr); gap: 12px; min-width: 190px; border-left: 0; padding-left: 26px; }
+html:not(.skin) .dv-facts { grid-template-columns: minmax(0, 1fr); gap: 12px; min-width: 190px; border-inline-start: 0; padding-inline-start: 26px; }
 html:not(.skin) .dv-fact { display: grid; grid-template-columns: 42px minmax(0, 1fr); column-gap: 12px; align-items: center; }
 html:not(.skin) .dv-fact dt { display: contents; font-size: 11.5px; }
 html:not(.skin) .dv-fact dt .line-ic { display: none; }
 html:not(.skin) .dv-fact-ic.gi.gi.gi { display: block; grid-row: 1 / 3; width: 42px; height: 42px; border-radius: 14px;
   background: var(--gi) center / 27px 27px no-repeat, linear-gradient(light-dark(#ffffff, rgba(255, 255, 255, 0.13)), light-dark(#f1f2f5, rgba(255, 255, 255, 0.05))) !important;
   box-shadow: 0 1px 2px light-dark(rgba(20, 24, 40, 0.12), rgba(0, 0, 0, 0.28)), 0 0 0 0.5px light-dark(rgba(20, 24, 40, 0.08), transparent); }
-html:not(.skin) .dv-fact dd { grid-column: 2; text-align: left; font-size: 13px; font-weight: 600; line-height: 1.3; overflow-wrap: anywhere; }
+html:not(.skin) .dv-fact dd { grid-column: 2; text-align: start; font-size: 13px; font-weight: 600; line-height: 1.3; overflow-wrap: anywhere; }
 html:not(.skin) .dv-share { display: block; height: 4px; margin-top: 5px; border-radius: 2px; overflow: hidden; background: color-mix(in srgb, var(--text) 12%, transparent); }
 html:not(.skin) .dv-share i { display: block; height: 100%; border-radius: 2px; background: linear-gradient(90deg, #f0803c, #ffc46b); }
 /* Five or more: a line each with a very small icon, so the card stays as low as the device's picture. */
@@ -260,8 +260,8 @@ html:not(.skin) .search-item.on { background: color-mix(in srgb, var(--accent) 2
 html:not(.skin) .search-first::before { inset-inline: 14px; }
 html:not(.skin) .search-ic { display: block; flex: none; width: 26px; height: 26px; }
 html:not(.skin) .search-ic:not(.gi) { display: grid; place-items: center; background: none !important; }
-html:not(.skin) .search-bottom { min-height: 48px; padding: 8px 20px 8px 14px; border-top-color: color-mix(in srgb, var(--text) 7%, transparent); }
-html:not(.skin) .search-kinds button { padding: 4px 11px 4px 5px; border-radius: 999px; }
+html:not(.skin) .search-bottom { min-height: 48px; padding-block: 8px; padding-inline: 14px 20px; border-top-color: color-mix(in srgb, var(--text) 7%, transparent); }
+html:not(.skin) .search-kinds button { padding-block: 4px; padding-inline: 5px 11px; border-radius: 999px; }
 html:not(.skin) .search-kinds button.on { background: color-mix(in srgb, var(--accent) 20%, transparent); }
 html:not(.skin) .search-kinds kbd { border: 0; border-radius: 999px; box-shadow: none; }
 /* A state in a word (On, Ready): a calm colour that can be read on its tint */
@@ -307,7 +307,7 @@ html:not(.skin) .dr-row[data-level=bad] .dr-sign { background: oklch(0.75 0.13 2
 .sm-mainpick select, .sm-mainpick .select { flex: 1; min-width: 0; }
 .sm-tile-wrap { position: relative; display: flex; flex-direction: column; }
 .sm-tile-wrap .sm-tile { flex: 1; }
-.sm-tile-x { position: absolute; top: 6px; right: 6px; width: 22px; height: 22px; border-radius: 50%; border: 0; background: rgba(127, 127, 127, 0.3); color: inherit; font: inherit; line-height: 1; cursor: pointer; }
+.sm-tile-x { position: absolute; top: 6px; inset-inline-end: 6px; width: 22px; height: 22px; border-radius: 50%; border: 0; background: rgba(127, 127, 127, 0.3); color: inherit; font: inherit; line-height: 1; cursor: pointer; }
 .sm-tile-x:hover { background: var(--danger, #ff453a); color: #fff; }
 .sm-tile:disabled { opacity: 0.55; cursor: default; }
 .sm-main { flex: 3 1 420px; min-width: 0; display: flex; flex-direction: column; gap: 10px; }
@@ -392,9 +392,9 @@ html:not(.skin) .dr-row[data-level=bad] .dr-sign { background: oklch(0.75 0.13 2
 .nf-head { display: flex; align-items: baseline; gap: 6px; font-size: 12px; color: var(--muted, #888); min-width: 0; }
 .nf-app { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .nf-dev { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
-.nf-dev:not(:empty)::before { content: '\00b7'; margin-right: 6px; }
+.nf-dev:not(:empty)::before { content: '\00b7'; margin-inline-end: 6px; }
 .nf-count { font-size: 11px; font-weight: 600; padding: 0 6px; border-radius: 9px; background: rgba(127,127,127,.22); }
-.nf-time { margin-left: auto; padding-left: 8px; white-space: nowrap; flex-shrink: 0; }
+.nf-time { margin-inline-start: auto; padding-inline-start: 8px; white-space: nowrap; flex-shrink: 0; }
 .nf-title { font-weight: 600; overflow-wrap: anywhere; }
 .nf-body { color: var(--muted, #888); overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
 .nf-ico-dir { display: flex; align-items: center; justify-content: center; background: rgba(127,127,127,.16); color: var(--accent); }
@@ -427,7 +427,7 @@ html:not(.skin) .dr-row[data-level=bad] .dr-sign { background: oklch(0.75 0.13 2
 .gear-top { display: flex; align-items: center; gap: 12px; padding-right: 14px; }
 .gear-rows { flex: 1; min-width: 0; }
 .gear-host { position: relative; }
-.phone-hero.gear-host > .gear-btn { position: absolute; top: 12px; right: 12px; }
+.phone-hero.gear-host > .gear-btn { position: absolute; top: 12px; inset-inline-end: 12px; }
 .msg-pills > .gear-btn { width: 34px; height: 34px; padding: 6px; }
 .msg-pills > .gear-btn svg { width: 22px; height: 22px; }
 .feed-stack { display: flex; flex-direction: column; }
@@ -575,12 +575,11 @@ html:not(.skin) .focus-go.main:hover { background: color-mix(in srgb, var(--acce
 
 /* The sidebar's names on one line; New in quiet words, there and everywhere */
 .nav-item .label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-/* MESH and PRO beside the name: the logo's two windows, blue and purple, as tinted glass */
+/* MESH and PRO beside the name: the logo's two windows, blue and purple, no outline */
 html:not(.skin) :is(.mesh-pill, .pro-pill) {
-  --pill: 245; padding: 2px 8px; font-weight: 650; letter-spacing: 0.4px;
+  --pill: 245; padding: 2px 8px; border-radius: 999px; font-size: 10px; font-weight: 650; letter-spacing: 0.4px; box-shadow: none;
   color: light-dark(oklch(0.46 0.14 var(--pill)), oklch(0.86 0.08 var(--pill)));
-  background: linear-gradient(light-dark(oklch(0.72 0.13 var(--pill) / 0.2), oklch(0.78 0.12 var(--pill) / 0.26)), light-dark(oklch(0.62 0.16 var(--pill) / 0.3), oklch(0.66 0.16 var(--pill) / 0.22)));
-  box-shadow: inset 0 0 0 1px light-dark(oklch(0.6 0.15 var(--pill) / 0.22), oklch(0.85 0.1 var(--pill) / 0.2)), inset 0 1px 0 light-dark(rgb(255 255 255 / 0.65), rgb(255 255 255 / 0.12));
+  background: light-dark(oklch(0.66 0.15 var(--pill) / 0.24), oklch(0.72 0.14 var(--pill) / 0.26));
 }
 html:not(.skin) .pro-pill { --pill: 305; }
 /* on a line of their own they start where the name does */
@@ -683,13 +682,13 @@ html.solid.glass:not(.skin) :is(.dr-list, .dr-test) { background: var(--plate); 
 /* The sidebar: what is chosen is a soft tint of the accent, no lit rim; the connected device a plate of its own with its
    screen on, and the nearby line under it one of the same kind. */
 html:not(.skin) :is(.nav-item.active, .phone-tile.active) { background: color-mix(in srgb, var(--accent) 20%, transparent); box-shadow: none; color: var(--text); }
-html:not(.skin) .phone-tile { gap: 13px; padding: 10px 14px 10px 12px; border: 0; border-radius: 20px; background: color-mix(in srgb, var(--text) 6%, transparent); box-shadow: none; }
-html:not(.skin) .phone-tile:hover:not(.active) { background: color-mix(in srgb, var(--text) 9%, transparent); }
+html:not(.skin) .phone-tile { gap: 13px; padding: 10px 14px 10px 12px; border: 0; border-radius: 14px; background: none; box-shadow: none; } /* a row as the pages below it; filled: the one shown */
+html:not(.skin) .phone-tile:is(.selected, :hover):not(.active) { background: color-mix(in srgb, var(--text) 8%, transparent); }
 html:not(.skin) .phone-tile .phone-name { font-size: 14px; }
 html:not(.skin) .phone-tile .phone-sub { margin-top: 1px; font-size: 11.5px; color: var(--muted); }
 html:not(.skin) .phone-tile .phone-wall:not(.computer-wall) { width: 27px; height: 50px; border-radius: 8px; border: 2px solid color-mix(in srgb, var(--text) 26%, #1c1c20); box-shadow: none; }
 html:not(.skin) .phone-tile.connected .phone-wall:not(.computer-wall):not([style*="url"]):not(:has(img)) { background: radial-gradient(90% 50% at 20% 8%, #7fc9ee, transparent 75%), radial-gradient(90% 60% at 100% 55%, #9478d8, transparent 75%), radial-gradient(90% 50% at 20% 100%, #e08aa6, transparent 75%), #4c66bd; background-origin: border-box; }
-html:not(.skin) .focus-more { gap: 6px; padding: 5px 5px 5px 14px; border: 0; border-radius: 999px; background: color-mix(in srgb, var(--text) 4%, transparent); box-shadow: none; }
+html:not(.skin) .focus-more { gap: 6px; padding-block: 5px; padding-inline: 14px 5px; border: 0; border-radius: 999px; background: color-mix(in srgb, var(--text) 4%, transparent); box-shadow: none; }
 html:not(.skin) .nav-item { border-radius: 14px; }
 /* Light: the backdrop's colour comes through the cards; what's on them is clearer glass, not grey */
 @media (prefers-color-scheme: light) {
@@ -839,6 +838,7 @@ html:not(.skin) .page-head > .search-pill { margin-block: 0; align-self: center;
 }
 
 /* General › Appearance › Logo (UI.look, UI.logoRow): its look, and dark or light where it's not as the window is. */
+:is(html[data-logo="own"] :is(.app-mark, .about-icon), .logo-own) { background: url(logo-own.webp) center / contain no-repeat; }
 :is(html[data-logo="glass"] :is(.app-mark, .about-icon), .logo-glass) { background: url(logo-glass.webp) center / contain no-repeat; }
 :is(html[data-logo="flat"] :is(.app-mark, .about-icon), .logo-flat) { background: url(logo-flat.webp) center / contain no-repeat; }
 :is(html[data-logo="first"] :is(.app-mark, .about-icon), .logo-first) { background: url(logo-first-light.webp) center / contain no-repeat; }
@@ -849,11 +849,15 @@ html:not(.skin) .page-head > .search-pill { margin-block: 0; align-self: center;
 }
 html[data-logo-tone="dark"] :is([data-logo="first"] :is(.app-mark, .about-icon), .logo-first) { background-image: url(logo-first.webp); }
 html[data-logo-tone="dark"] :is([data-logo="classic"] :is(.app-mark, .about-icon), .logo-classic) { background-image: url(logo-classic.webp); }
-/* Liquid Glass and Flat have no box, but always dark or always light. */
+/* The default, Liquid Glass and Flat have no box, but always dark or always light. */
+html[data-logo-tone="dark"] :is([data-logo="own"] :is(.app-mark, .about-icon), .logo-own) { background-image: url(logo-own-dark.webp); }
+html[data-logo-tone="light"] :is([data-logo="own"] :is(.app-mark, .about-icon), .logo-own) { background-image: url(logo-own-light.webp); }
 html[data-logo-tone="dark"] :is([data-logo="glass"] :is(.app-mark, .about-icon), .logo-glass) { background-image: url(logo-glass-dark.webp); }
 html[data-logo-tone="light"] :is([data-logo="glass"] :is(.app-mark, .about-icon), .logo-glass) { background-image: url(logo-glass-light.webp); }
 html[data-logo-tone="dark"] :is([data-logo="flat"] :is(.app-mark, .about-icon), .logo-flat) { background-image: url(logo-flat-dark.webp); }
 html[data-logo-tone="light"] :is([data-logo="flat"] :is(.app-mark, .about-icon), .logo-flat) { background-image: url(logo-flat-light.webp); }
+.logo-classic-light { background: url(logo-classic-light.webp) center / contain no-repeat; }
+.pick:has(+ .pick .logo-classic-light) .logo-classic { background-image: url(logo-classic.webp) !important; } /* beside Classic Light: the dark one */
 .pick > .logo-pic { display: flex; align-items: center; justify-content: center; background: color-mix(in srgb, var(--text) 5%, transparent); }
 .logo-pic i { width: 56px; height: 56px; }
 .logo-row > .controls { flex-wrap: wrap; justify-content: flex-start; row-gap: 12px; }

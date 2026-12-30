@@ -1975,6 +1975,7 @@ function statusLine(s) {
 function windowIcon() { return Look.logoFile(path.join(__dirname, '..', 'assets'), settings.ui.logo) || path.join(__dirname, '..', 'assets', 'window.ico'); }
 function applyLogo() { if (mainWin && !mainWin.isDestroyed()) mainWin.setIcon(windowIcon()); }
 
+let mainCrashed = 0; // when the main window's page last crashed
 function createMainWindow(tab) {
   if (quitting) return;
   startupSeen = null; // General › Start at login as it is now (getStartup)
@@ -1988,6 +1989,9 @@ function createMainWindow(tab) {
     minHeight: 480,
     title: 'TwinDesk',
     icon: windowIcon(),
+    frame: false,
+    titleBarStyle: 'hidden',
+    autoHideMenuBar: true,
     backgroundColor: Look.ground(settings.ui, nativeTheme.shouldUseDarkColors),
     show: false,
     webPreferences: {
@@ -1997,11 +2001,22 @@ function createMainWindow(tab) {
       sandbox: true,
     },
   });
-  mainWin.loadFile(path.join(__dirname, 'app.html'), { query: { language: i18n.locale, line: i18n.t('All your computers and phones as one workspace'), by: `${i18n.t('by inukaasith')}\nv${app.getVersion()}`, look: Look.style(settings.ui.style), backdrop: Look.backdrop(settings.ui.backdrop), accent: Look.view(settings.ui, systemPreferences).color, off: modulesAtStart.join(','), ...(plugins && plugins.query()) } });
+  if (typeof require === 'function') require('../../shared/titlebar-main.js').attach(mainWin, require('electron'));
+  mainWin.loadFile(path.join(__dirname, 'app.html'), { query: { language: i18n.locale, line: i18n.t('All your computers and phones as one workspace'), by: `${i18n.t('by inukaasith')}\nv${app.getVersion()}`, look: Look.style(settings.ui.style), backdrop: Look.backdrop(settings.ui.backdrop), brand: Look.brand(settings.ui.brand), accent: Look.view(settings.ui, systemPreferences).color, off: modulesAtStart.join(','), ...(plugins && plugins.query()) } });
   const win = mainWin;
   if (tab) win.webContents.once('did-finish-load', () => { if (!win.isDestroyed()) win.webContents.send('go', tab); });
   win.on('close', () => saveBounds());
   win.on('closed', () => { if (mainWin === win) mainWin = null; });
+  // Its page crashed: the window would stay, dead, and be the one shown whenever it's asked for (#949). It goes, and
+  // if it was in view a new one takes its place, once a minute at most: a page that keeps crashing waits to be asked for.
+  win.webContents.once('render-process-gone', () => setImmediate(() => { // not from within its own event
+    if (quitting || win.isDestroyed()) return;
+    const again = win.isVisible() && !win.isMinimized() && Date.now() - mainCrashed > 60000;
+    mainCrashed = Date.now();
+    if (mainWin === win) saveBounds(); // destroy() skips 'close'
+    win.destroy();
+    if (again && !mainWin) createMainWindow();
+  }));
   // As soon as its page is there, before the page's scripts have run: the first thing it paints is TwinDesk's icon
   // (shared/boot.css), over which the rest loads.
   let shown = false;

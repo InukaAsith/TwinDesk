@@ -227,6 +227,7 @@ let sshd = null;
 let kvm = null;
 let lockKey = null; // the cursor lock key at home (shared/cursorlock.js)
 let wired = null; // wired.js, with the phone
+let tailTurn = null; // shared/tailturn.js, WebRTC relay bound only to Tailscale IPv4
 let hostServer = null; // server.js, once the certificate exists
 let proximityLock = null;
 let phoneState = null; // each phone's Do Not Disturb, near or away (shared/phonestate.js)
@@ -761,6 +762,11 @@ function startPhone(server, pairing) {
   });
   // A phone on a USB cable: pairing, the session, screen and sound through it (no Wi-Fi needed).
   wired = new Wired({ adb: phone.bridge.adb, raw: server, peer: pl, getId: () => device.id, getName: () => device.name });
+  tailTurn = new (require('../shared/tailturn.js').TailTurn)({
+    enabled: () => !(settings && settings.net && settings.net.tailscale === false),
+  });
+  server.tailTurnWait = (ctx) => tailTurn.waitFor(ctx);
+  server.tailIceFor = (ctx) => tailTurn.iceFor(ctx);
   pairing.isWired = (nonce) => wired.knows(nonce) || qrKnows(nonce); // the cable, or Connection's QR code (Allow only)
   pairing.isQr = qrKnows;
   pairing.consumeQr = () => { qrPair = null; }; // a QR pairing that went through: the link is single-use
@@ -1820,6 +1826,7 @@ function statusLine(s) {
 function windowIcon() { return Look.logoFile(path.join(__dirname, 'assets'), settings.ui.logo) || path.join(__dirname, 'assets', 'window.ico'); }
 function applyLogo() { if (mainWin && !mainWin.isDestroyed()) mainWin.setIcon(windowIcon()); }
 
+let mainCrashed = 0; // when the main window's page last crashed
 function createMainWindow(tab) {
   startupSeen = null; // General › Start at login as it is now (getStartup)
   const b = settings.windows.main || {};
@@ -1832,6 +1839,9 @@ function createMainWindow(tab) {
     minHeight: 480,
     title: 'TwinDesk',
     icon: windowIcon(),
+    frame: false,
+    titleBarStyle: 'hidden',
+    autoHideMenuBar: true,
     backgroundColor: Look.ground(settings.ui, nativeTheme.shouldUseDarkColors),
     show: false,
     webPreferences: {
@@ -1841,11 +1851,22 @@ function createMainWindow(tab) {
       sandbox: true,
     },
   });
-  mainWin.loadFile(path.join(__dirname, 'app.html'), { query: { language: i18n.locale, line: i18n.t('All your computers and phones as one workspace'), by: `${i18n.t('by inukaasith')}\nv${app.getVersion()}`, look: Look.style(settings.ui.style), backdrop: Look.backdrop(settings.ui.backdrop), accent: Look.view(settings.ui, systemPreferences).color, off: Mods.offQuery({ off: modulesAtStart }), ...(plugins && plugins.query()) } });
+  if (typeof require === 'function') require('../shared/titlebar-main.js').attach(mainWin, require('electron'));
+  mainWin.loadFile(path.join(__dirname, 'app.html'), { query: { language: i18n.locale, line: i18n.t('All your computers and phones as one workspace'), by: `${i18n.t('by inukaasith')}\nv${app.getVersion()}`, look: Look.style(settings.ui.style), backdrop: Look.backdrop(settings.ui.backdrop), brand: Look.brand(settings.ui.brand), accent: Look.view(settings.ui, systemPreferences).color, off: Mods.offQuery({ off: modulesAtStart }), ...(plugins && plugins.query()) } });
   const win = mainWin;
   if (tab) win.webContents.once('did-finish-load', () => { if (!win.isDestroyed()) win.webContents.send('go', tab); });
   win.on('close', () => saveBounds());
   win.on('closed', () => { if (mainWin === win) mainWin = null; });
+  // Its page crashed: the window would stay, dead, and be the one shown whenever it's asked for (#949). It goes, and
+  // if it was in view a new one takes its place, once a minute at most: a page that keeps crashing waits to be asked for.
+  win.webContents.once('render-process-gone', () => setImmediate(() => { // not from within its own event
+    if (quitting || win.isDestroyed()) return;
+    const again = win.isVisible() && !win.isMinimized() && Date.now() - mainCrashed > 60000;
+    mainCrashed = Date.now();
+    if (mainWin === win) saveBounds(); // destroy() skips 'close'
+    win.destroy();
+    if (again && !mainWin) createMainWindow();
+  }));
   // As soon as its page is there, before the page's scripts have run: the first thing it paints is TwinDesk's icon
   // (shared/boot.css), over which the rest loads.
   let shown = false;
@@ -2037,6 +2058,7 @@ app.on('before-quit', () => {
   if (rezumeShelf) rezumeShelf.shutdown();
   if (rezume) rezume.shutdown();
   if (wired) wired.stop();
+  if (tailTurn) tailTurn.stop();
   if (devctl) devctl.stop();
   if (chats) chats.stop();
   if (phoneDrive) phoneDrive.shutdown();

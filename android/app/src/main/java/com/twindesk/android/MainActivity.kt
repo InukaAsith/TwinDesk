@@ -88,7 +88,10 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-class MainActivity : ComponentActivity() {
+// The activity itself (AndroidManifest.xml): .MainActivity is its launcher name (AppIcon.kt).
+class HomeActivity : MainActivity()
+
+open class MainActivity : ComponentActivity() {
     private var resumed = mutableStateOf(0)
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -729,6 +732,9 @@ private fun OverviewPage(core: Core, v: Int, connection: Boolean) {
     } else MacCard { HeroBody(core, v, me, host, link, heroAccent) }
 
 
+    // A phone pairing, asking or connected (PeerUi.kt).
+    if (connection) PhonesNow(core, v)
+
     // Android blocks TwinDesk from the network (#411): say so and how to allow it, wherever it shows.
     if (core.discovery.lanBlocked) LanBlockedNote()
 
@@ -790,7 +796,10 @@ private fun OverviewPage(core: Core, v: Int, connection: Boolean) {
             MacRow(f.name, "${if (f.os == "mac") "Mac" else if (f.os == "linux") "Linux" else "PC"} · ${if (f.address.startsWith("ble:") || f.address.startsWith("blp:")) tr("Bluetooth") else f.address}", first, icon = Ico.display) { Secondary(tr("Pair")) { core.pair(f) } }
             first = false
         }
-        if (first) MacRow(tr("Looking for computers…"), if (core.bleOn && core.ble.allowed()) tr("Open TwinDesk on a computer on this network or in Bluetooth range") else tr("Open TwinDesk on a computer on this network"), true)
+        // Phones, tablets and TVs beside the computers.
+        val phones = if (core.peer.on) core.peer.nearby().filter { !(core.peer.connected && core.peer.peerId == it.id) } else emptyList()
+        for (f in phones) PhoneRow(core, f)
+        if (phones.isEmpty() && hosts.none { core.isNear(it.id) } && core.nearby().none { f -> hosts.none { it.id == f.id } }) MacRow(tr("Looking for devices…"), if (core.bleOn && core.ble.allowed()) tr("Open TwinDesk on the other device, on this network or in Bluetooth range") else tr("Open TwinDesk on the other device, on this network"))
         BleSwitch(core, tr("Allow Nearby devices permission in General"), icon = Ico.bluetooth)
         var addr by remember { mutableStateOf("") }
         Box(Modifier.padding(start = 16.dp).fillMaxWidth().height(1.dp).background(pal.line))
@@ -806,7 +815,7 @@ private fun OverviewPage(core: Core, v: Int, connection: Boolean) {
     }
 
     // Connect with Android (PeerUi.kt): another phone, beside the computer, at the bottom.
-    if (connection) AndroidSection(core, v)
+    if (connection) AndroidSection(core, v, nearHere = host != null)
 }
 
 // Discovery.lanBlocked: Android refuses TwinDesk's packets to the network. On Android 17 that is local
@@ -2243,7 +2252,7 @@ private fun GeneralPage(core: Core, v: Int) {
     if (tab == "security") {
         BankCard(core, v) // banking apps: debugging off and TwinDesk closes (BankGuard.kt)
     }
-    if (tab == "appearance") AppearanceCard()
+    if (tab == "appearance") { AppearanceCard(); AppIconCard() }
     if (tab == "language") LanguageCard(core)
     if (tab == "general") {
         MacCard(tr("This device")) {

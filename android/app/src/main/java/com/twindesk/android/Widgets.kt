@@ -124,7 +124,7 @@ class Widgets(private val core: Core) {
             return PendingIntent.getBroadcast(ctx, 0, i.setClass(ctx, WidgetReceiver::class.java), flags)
         }
         fun open(ctx: Context, widget: Int, tab: String): PendingIntent = PendingIntent.getActivity(ctx, 0,
-            Intent(ctx, MainActivity::class.java).setData(Uri.parse("twindesk-widget://$widget/open/$tab")).putExtra("tab", tab)
+            Intent(ctx, HomeActivity::class.java).setData(Uri.parse("twindesk-widget://$widget/open/$tab")).putExtra("tab", tab)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
     }
 

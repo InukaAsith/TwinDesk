@@ -13,6 +13,30 @@ Everyone who sent code, reported a problem or tested is thanked under their vers
 
 ## Released
 
+## 3.6.6
+
+- **A title bar of TwinDesk's own** on Windows and Linux (#990 by [@anonysoul](https://github.com/anonysoul)). The logo and name head the sidebar, and glide up into the
+  bar once you scroll. General › Appearance › Logo and name keeps them in the title bar instead.
+- **A new, flat logo.** No box around it on the Windows taskbar and in Start. On Macs with Liquid Glass its pointer is of real glass. 3.6.5's
+  Liquid Glass, Flat, 3.6.4's, Classic and Classic Light are there to pick, and now **on Android and iPhone too** (General › Appearance › App icon).
+- **Android's icon** follows the launcher's shape, with room around the logo, a dark and a light ground, and themed icons.
+- **Scrolling is direct:** a page no longer holds the scroll back between its sections.
+- **Phones find each other from the start:** Connect with phones is on, unless you turned it off. Home has its switch, and one for Discoverable over Bluetooth.
+- **Connection on phones** shows phones, tablets and TVs beside the computers, in Nearby.
+- **iPhone: General in sections,** as on Android, and Clipboard and Notifications with a line each for Share and Receive.
+- **The first start** has a page for Flick, as it looks, and the plugin store.
+- **Gamepad has a page of its own** on the computer, with a phone connected.
+- **Tailscale:** a phone's screen and sound connect to Macs, Linux and one-to-one Windows through a relay on the computer (#980 by [@hardiksethi22](https://github.com/hardiksethi22)).
+- **Biometric unlock with Windows** works again from Android and iPhone, and Home no longer shows a card for it twice (#947 by [@anonysoul](https://github.com/anonysoul)).
+  On Android, the key that wraps the unlock message no longer asks for a fingerprint itself; the key that signs still does, each time.
+- **Fixes** by [@r1shabhsharma05](https://github.com/r1shabhsharma05): the computers' quiet check (#966), keep history after a failed key (#970), no copy from a left-out app (#964),
+  the Send to shortcut (#965), the Mac's network defaults (#973), saved pair settings (#976), files pasted in the same moment (#978), the laser after its window closes (#979),
+  shortcut names and languages on the web page (#971, #972), and the invited phone when another connects (#977).
+- **Fixes** by [@Furqan136](https://github.com/Furqan136): a window whose page crashed is replaced (#983), the input lane stays up as the pointer crosses (#982), the network
+  adapters are looked up less often (#974), the portable launcher leaves a running TwinDesk's files alone (#960), and a test on Windows (#975).
+- **Linux on Wayland:** a push at the screen's edge from another device opens the dock and the hot corner (#989 by [@Alamgir-Office](https://github.com/Alamgir-Office)).
+- **Sidebar tidied,** right-to-left included (#948 by [@hardiksethi22](https://github.com/hardiksethi22)), and Turkish capitals (#984 by [@mehmedyusufo](https://github.com/mehmedyusufo)).
+
 ## 3.6.5
 
 - **The window opens in every language again:** 3.6.4's computer apps froze on the start screen in any language but English.

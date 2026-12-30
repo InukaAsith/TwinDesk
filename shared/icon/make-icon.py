@@ -2,7 +2,7 @@
 # Usage: python make-icon.py [out_dir]  → TeinDesk app icons, light and dark (needs Pillow); without out_dir, also
 # every app's own copy of them (place()).
 # The mark: a blue macOS window in front of a violet Windows window, and one cursor where they overlap, on a
-# near-black tile (dark) or a pale one (light). Four looks (General > Appearance > Logo): coloured glass
+# near-black tile (dark) or a pale one (light). Five looks (General > Appearance > Logo): TwinDesk's own, glass/
 # and flat/ (make-mark.js), in the apps and on the taskbar without a tile; first/, the first glass one, of 3.6.4, on its tile; classic/, before them: frosted windows on a blue-violet tile or a black one.
 import base64
 import importlib.util
@@ -104,14 +104,14 @@ def mark(n, name='mark.png'):
     return Image.open(os.path.join(os.path.dirname(os.path.abspath(__file__)), name)).convert('RGBA').resize((n, n), Image.LANCZOS)
 
 
-def icon(dark=False, look='glass', wide=0.74):
+def icon(dark=False, look='', wide=0.74):
     if look == 'flat':
         im = tile(dark); n = round(S * wide)
         im.alpha_composite(mark(n, 'mark-flat.png'), ((S - n) // 2,) * 2)
         return im
-    if look == 'glass':  # `wide`: the mark's part of the tile
+    if look in ('', 'glass'):  # `wide`: the mark's part of the tile
         im = tile(dark); n = round(S * wide * 21 / 16.8); e = max(0, (n - S) // 2)  # mark-tile.png: the same mark, room around it for its shadow
-        im.alpha_composite(mark(n, 'mark-tile.png').crop((e, e, n - e, n - e)), (max(0, (S - n) // 2),) * 2)
+        im.alpha_composite(mark(n, 'mark-glass-tile.png' if look else 'mark-tile.png').crop((e, e, n - e, n - e)), (max(0, (S - n) // 2),) * 2)
         return im
     if look == 'first':
         im = tile(dark)
@@ -196,7 +196,7 @@ def make(out, look):
         full, mac = framed(art, True), framed(art, False)
         full.save(os.path.join(out, f'{name}.png'))
         mac.save(os.path.join(out, f'{name}-mac.png'))
-        if look != 'glass': continue
+        if look: continue
         full.save(os.path.join(out, f'{name}.ico'),
                   sizes=[(16, 16), (24, 24), (32, 32), (48, 48), (64, 64), (128, 128), (256, 256)])
         mac.save(os.path.join(out, f'{name}.icns'))
@@ -209,24 +209,23 @@ def ico(path, ims): ims[-1].save(path, sizes=[i.size for i in ims], append_image
 
 def windows_icons(root):
     """window.ico, the taskbar's: the mark without a box, the smallest sizes the tray's (make-tray.py), drawn for each of them.
-    icon.ico, the program's own: that at the sizes of a pinned taskbar button, and on its box at Start's and the desktop's."""
+    icon.ico, the program's own (a pinned taskbar button, Start, the desktop): the same, without a box."""
     spec = importlib.util.spec_from_file_location('tray', os.path.join(os.path.dirname(os.path.abspath(__file__)), 'make-tray.py'))
     tray = importlib.util.module_from_spec(spec); spec.loader.exec_module(tray)
     small = {n: tray.fluent(n) if n < 24 else mark(n) for n in (16, 20, 24, 30, 32, 36, 40, 48, 64, 96, 256)}
     ico(os.path.join(root, 'windows', 'assets', 'window.ico'), list(small.values()))
-    box = framed(icon(True, wide=0.8), True)
-    ico(os.path.join(root, 'windows', 'installer', 'icon.ico'), [small[n] if n in (16, 20, 24, 30, 36) else box.resize((n, n), Image.LANCZOS) for n in (16, 20, 24, 30, 32, 36, 40, 48, 64, 96, 128, 256)])
+    ico(os.path.join(root, 'windows', 'installer', 'icon.ico'), list(small.values()))
 
 
-LOOKS = (('glass', ''), ('flat', 'flat/'), ('first', 'first/'), ('classic', 'classic/'))
+LOOKS = (('own', ''), ('glass', 'glass/'), ('flat', 'flat/'), ('first', 'first/'), ('classic', 'classic/'))
 
 
 def place(out):
     """Each app's own sizes, from the 1024 px masters."""
     root = os.path.join(out, '..', '..')
     art = {n: Image.open(os.path.join(out, *n.split('/')) + '.png').convert('RGBA') for n in (
-        'mark', 'mark-flat', 'teindesk', 'teindesk-dark', 'teindesk-mac', 'teindesk-dark-mac',
-        *(f'{look}/teindesk{x}' for look in ('flat', 'first', 'classic') for x in ('', '-dark', '-mac', '-dark-mac')))}
+        'mark', 'mark-glass', 'mark-flat', 'teindesk', 'teindesk-dark', 'teindesk-mac', 'teindesk-dark-mac',
+        *(f'{look}/teindesk{x}' for look in ('glass', 'flat', 'first', 'classic') for x in ('', '-dark', '-mac', '-dark-mac')))}
 
     def put(name, n, *path, **kw):
         art[name].resize((n, n), Image.LANCZOS).save(os.path.join(root, *path), **kw)
@@ -237,32 +236,33 @@ def place(out):
         # The window's (the Dock's) with another logo picked: General > Appearance > Logo (shared/look.js).
         m = '-mac' if app == 'mac' else ''
         for logo, d in LOOKS:
-            if logo in ('glass', 'flat') and not m:  # without a box (glass: window.ico, icon.png); Dark and Light: on that one
-                if logo == 'flat': put('mark-flat', 256, app, 'assets', 'logo-flat.png', optimize=True)
+            if logo in ('own', 'glass', 'flat') and not m:  # without a box (own: window.ico, icon.png); Dark and Light: on that one
+                if logo != 'own': put('mark-' + logo, 256, app, 'assets', f'logo-{logo}.png', optimize=True)
                 for x, t in (('-dark', 'teindesk-dark'), ('-light', 'teindesk')): put(d + t, 256, app, 'assets', f'logo-{logo}{x}.png', optimize=True)
                 continue
             put(d + 'teindesk-dark' + m, 512 if m else 256, app, 'assets', f'logo-{logo}.png', optimize=True)
             put(d + 'teindesk' + m, 512 if m else 256, app, 'assets', f'logo-{logo}-light.png', optimize=True)
-    put('mark', 288, 'shared', 'logo-glass.webp', quality=92, method=6)
+    put('mark', 288, 'shared', 'logo-own.webp', quality=92, method=6)
+    put('mark-glass', 288, 'shared', 'logo-glass.webp', quality=92, method=6)
     put('mark-flat', 288, 'shared', 'logo-flat.webp', quality=92, method=6)
-    for logo, d in LOOKS[:2]:
+    for logo, d in LOOKS[:3]:
         for x, t in (('-dark', 'teindesk-dark'), ('-light', 'teindesk')): put(d + t, 288, 'shared', f'logo-{logo}{x}.webp', quality=92, method=6)
-    for logo, d in LOOKS[2:]:
+    for logo, d in LOOKS[3:]:
         put(d + 'teindesk-dark', 288, 'shared', f'logo-{logo}.webp', quality=92, method=6)  # the pages'
         put(d + 'teindesk', 288, 'shared', f'logo-{logo}-light.webp', quality=92, method=6)
-    boot = io.BytesIO(); art['mark-flat'].resize((236, 236), Image.LANCZOS).save(boot, 'webp', quality=88, method=6)
-    css = os.path.join(root, 'shared', 'boot.css')  # the start screen: the flat one
+    boot = io.BytesIO(); art['mark'].resize((236, 236), Image.LANCZOS).save(boot, 'webp', quality=88, method=6)
+    css = os.path.join(root, 'shared', 'boot.css')  # the start screen
     with open(css, encoding='utf-8') as f: text = f.read()
     with open(css, 'w', encoding='utf-8', newline='\n') as f: f.write(re.sub(r'(data:image/webp;base64,)[^"]*', lambda m: m[1] + base64.b64encode(boot.getvalue()).decode(), text))
     put('mark', 512, 'linux', 'assets', 'icon.png')
     put('mark', 256, 'windows', 'assets', 'icon.png')
-    put('teindesk-dark', 512, 'windows', 'installer', 'icon.png')
+    put('mark', 512, 'windows', 'installer', 'icon.png')
     windows_icons(root)
     put('mark', 256, '.github', 'assets', 'icon.png')
     put('mark', 512, 'web', 'icon.png')
     put('teindesk-dark', 180, 'web', 'touch-icon.png')
-    # Microsoft Store tiles: the icon on its plate.
-    plate = (30, 30, 34, 255)
+    # Microsoft Store tiles: the icon, on nothing.
+    plate = (0, 0, 0, 0)
     for name, w, h, n in (('Square150x150Logo', 150, 150, 150), ('Square44x44Logo', 44, 44, 44), ('StoreLogo', 50, 50, 50), ('Wide310x150Logo', 310, 150, 120)):
         t = Image.new('RGBA', (w, h), plate)
         t.alpha_composite(art['mark'].resize((n, n), Image.LANCZOS), ((w - n) // 2, (h - n) // 2))
@@ -271,17 +271,46 @@ def place(out):
     res = ('android', 'app', 'src', 'main', 'res')
     for d, n in (('mdpi', 48), ('hdpi', 72), ('xhdpi', 96), ('xxhdpi', 144), ('xxxhdpi', 192)):
         put('teindesk-dark', n, *res, f'mipmap-{d}', 'ic_launcher.png')
-    put('mark-flat', 512, *res, 'drawable-nodpi', 'twindesk_logo.png')
+    put('mark', 512, *res, 'drawable-nodpi', 'twindesk_logo.png')
     tv = ('android-tv', 'app', 'src', 'main', 'res')
     put('mark', 240, *tv, 'drawable-nodpi', 'twindesk_logo.png')
     put('teindesk-dark', 96, *tv, 'mipmap-xhdpi', 'ic_launcher.png')
     banner(os.path.join(root, *tv, 'drawable-xhdpi', 'banner.png'))
-    for r, n in ((res, 432), (tv, 216)):  # the launcher's front layer, 108 dp: the mark in the 66 that always show
-        fg = Image.new('RGBA', (n, n), (0, 0, 0, 0)); w = round(n * 0.66)
-        fg.alpha_composite(mark(w, 'mark-tile.png'), ((n - w) // 2,) * 2)
-        fg.save(os.path.join(root, *r, 'drawable-nodpi', 'ic_launcher_fg.png'), optimize=True)
-    square = icon(True).resize((1024, 1024), Image.LANCZOS)  # iOS rounds it itself
-    square.convert('RGB').save(os.path.join(root, 'ios', 'TwinDesk', 'Assets.xcassets', 'AppIcon.appiconset', 'icon-1024.png'))
+    layer(os.path.join(root, *tv, 'drawable-nodpi', 'ic_launcher_fg.png'), 216, 'mark-tile.png')
+    ios = os.path.join(root, 'ios', 'TwinDesk', 'Assets.xcassets')
+    for logo in (*(l for l, _ in LOOKS), 'classic-light'):  # the phones' pickers: General > App icon
+        light = logo.endswith('-light'); look = logo.split('-')[0]; end = '' if logo == 'own' else '_' + logo.replace('-', '_'); name = ''.join(p.capitalize() for p in logo.split('-'))
+        if logo in ('own', 'glass', 'flat'): layer(os.path.join(root, *res, 'drawable-nodpi', f'ic_launcher_fg{end}.png'), 432, {'own': 'mark-tile.png', 'glass': 'mark-glass-tile.png', 'flat': 'mark-flat.png'}[logo])
+        else: whole(icon(not light, look)).save(os.path.join(root, *res, 'drawable-nodpi', f'ic_launcher_fg{end}.png'), optimize=True)
+        square = icon(not light, '' if logo == 'own' else look).resize((1024, 1024), Image.LANCZOS).convert('RGB')  # iOS rounds it itself
+        app = 'AppIcon' + ('' if logo == 'own' else name)
+        write(os.path.join(ios, app + '.appiconset'), square, 'icon-1024.png', '"idiom" : "universal", "platform" : "ios", "size" : "1024x1024"')
+        write(os.path.join(ios, 'Icon' + name + '.imageset'), square.resize((240, 240), Image.LANCZOS), 'icon.png', '"idiom" : "universal"')
+    art['mark'].save(os.path.join(ios, 'Mark.imageset', 'mark.png'), optimize=True)
+
+
+def layer(path, n, name):
+    """A launcher's front layer, 108 dp: the mark in the 66 that always show, with room around it in a round one."""
+    fg = Image.new('RGBA', (n, n), (0, 0, 0, 0)); w = round(n * (0.44 if name == 'mark-flat.png' else 0.563))
+    fg.alpha_composite(mark(w, name), ((n - w) // 2,) * 2)
+    fg.save(path, optimize=True)
+
+
+def whole(im, n=432, w=244):
+    """A tile as a launcher's front layer: in the part every shape shows, its edges carried on to the 108 dp."""
+    im = im.convert('RGB').resize((w, w), Image.LANCZOS); o = (n - w) // 2; out = Image.new('RGB', (n, n))
+    for x, y, box, size in ((0, 0, (0, 0, 1, 1), (o, o)), (o + w, 0, (w - 1, 0, w, 1), (o, o)), (0, o + w, (0, w - 1, 1, w), (o, o)), (o + w, o + w, (w - 1, w - 1, w, w), (o, o)),
+                            (o, 0, (0, 0, w, 1), (w, o)), (o, o + w, (0, w - 1, w, w), (w, o)), (0, o, (0, 0, 1, w), (o, w)), (o + w, o, (w - 1, 0, w, w), (o, w))):
+        out.paste(im.crop(box).resize(size), (x, y))
+    out.paste(im, (o, o))
+    return out
+
+
+def write(dir, im, name, what):
+    os.makedirs(dir, exist_ok=True)
+    im.save(os.path.join(dir, name), optimize=True)
+    with open(os.path.join(dir, 'Contents.json'), 'w', newline='\n') as f:
+        f.write('{\n  "images" : [ { "filename" : "%s", %s } ],\n  "info" : { "author" : "xcode", "version" : 1 }\n}\n' % (name, what))
 
 
 def banner(path):
@@ -293,8 +322,8 @@ def banner(path):
 
 
 if __name__ == '__main__':
-    make(out, 'glass')
-    for look in ('flat', 'first', 'classic'): make(os.path.join(out, look), look)
+    make(out, '')
+    for look in ('glass', 'flat', 'first', 'classic'): make(os.path.join(out, look), look)
     if len(sys.argv) < 2:
         place(out)
     print('wrote', out)

@@ -21,7 +21,7 @@ const SETTINGS_URLS = {
   extensions: 'x-apple.systempreferences:com.apple.ExtensionsPreferences?Sharing',
   displays: 'x-apple.systempreferences:com.apple.Displays-Settings.extension',
 };
-const TABS = ['home', 'explore', 'drop', 'biounlock', 'fullkvm', 'meshmgr', 'phone', 'overview', 'connection', 'mirror', 'papps', 'calls', 'messages', 'media', 'pfiles', 'share', 'receive', 'cursor', 'keyboard', 'activity', 'clipboard', 'notifications', 'files', 'mount', 'terminal', 'audio', 'camera', 'controller', 'remote', 'deck', 'rezume', 'apps', 'multi', 'debug', 'web', 'airplay', 'iossign', 'general', 'about'];
+const TABS = ['home', 'explore', 'drop', 'biounlock', 'fullkvm', 'meshmgr', 'phone', 'overview', 'connection', 'mirror', 'papps', 'calls', 'messages', 'media', 'pfiles', 'share', 'receive', 'cursor', 'keyboard', 'activity', 'clipboard', 'notifications', 'files', 'mount', 'terminal', 'audio', 'camera', 'controller', 'remote', 'gamepad', 'deck', 'rezume', 'apps', 'multi', 'debug', 'web', 'airplay', 'iossign', 'general', 'about'];
 
 const bool = (v) => !!v;
 const Ports = require('../../shared/ports.js');
@@ -925,6 +925,7 @@ function setupIpc(ctx) {
       if (typeof o.themeAccent === 'string') settings.ui.themeAccent = Look.themeAccent(o.themeAccent);
       if (typeof o.backdrop === 'string') settings.ui.backdrop = Look.backdrop(o.backdrop);
       if (typeof o.logo === 'string') settings.ui.logo = Look.logo(o.logo);
+      if (typeof o.brand === 'string') settings.ui.brand = Look.brand(o.brand);
       store.saveSettings(settings);
       if (ctx.onLook) ctx.onLook();
       ctx.pushState();

@@ -1,6 +1,6 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
 // The Clipboard and Notifications pages, laid out as on the computers (shared/ui-feed.js) and Android
-// (Feed.kt): at the top, two switches in a line, Share (this device's to the other) and Receive (the
+// (Feed.kt): at the top, two switches, Share (this device's to the other) and Receive (the
 // other's here), and the gear; below, what came and went, newest first, with Copy and Open. The gear
 // opens the page's settings, with Back.
 import SwiftUI
@@ -50,16 +50,22 @@ struct FeedPage<Notes: View, Settings: View>: View {
                 settings()
             } else {
                 notes()
-                // The top: Share and Receive in a line, and the gear.
-                HStack(spacing: 12) {
-                    ctl(share, shareOn).disabled(!shareEnabled).opacity(shareEnabled ? 1 : 0.5)
-                    Divider().frame(height: 36)
-                    ctl(receive, receiveOn)
+                // The top: Share, Receive and the gear, a line each (a phone is too narrow for the two side by side).
+                VStack(spacing: 12) {
+                    ctl("arrow.up", share, shareOn).disabled(!shareEnabled).opacity(shareEnabled ? 1 : 0.5)
+                    Divider()
+                    ctl("arrow.down", receive, receiveOn)
+                    Divider()
                     Button { withAnimation(.easeInOut(duration: 0.2)) { open = true } } label: {
-                        Image(systemName: "gearshape").font(.system(size: 22)).foregroundStyle(TDColor.text)
-                            .frame(width: 40, height: 40).contentShape(Rectangle())
+                        HStack(spacing: 14) {
+                            Image(systemName: "gearshape").font(.system(size: 17, weight: .medium)).frame(width: 26)
+                            Text(tr("Settings")).font(.subheadline.weight(.semibold))
+                            Spacer()
+                            Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary)
+                        }
+                        .foregroundStyle(TDColor.text).frame(minHeight: 32).contentShape(Rectangle())
                     }
-                    .buttonStyle(.borderless).accessibilityLabel(tr("Settings"))
+                    .buttonStyle(.plain)
                 }
                 .glassCard(22)
                 // What came and went: readable while sharing is off.
@@ -79,11 +85,14 @@ struct FeedPage<Notes: View, Settings: View>: View {
         }
     }
 
-    private func ctl(_ label: (String, String), _ on: Binding<Bool>) -> some View {
+    private func ctl(_ symbol: String, _ label: (String, String), _ on: Binding<Bool>) -> some View {
         Toggle(isOn: on) {
-            VStack(alignment: .leading, spacing: 1) {
-                Text(label.0).font(.subheadline.weight(.semibold))
-                Text(label.1).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+            HStack(spacing: 14) {
+                Image(systemName: symbol).font(.system(size: 17, weight: .medium)).foregroundStyle(TDColor.text).frame(width: 26)
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(label.0).font(.subheadline.weight(.semibold)).lineLimit(1)
+                    Text(label.1).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                }
             }
         }
         .frame(maxWidth: .infinity)

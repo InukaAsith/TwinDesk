@@ -21,10 +21,9 @@ function pasteDir() {
       if (Date.now() - fs.statSync(p).mtimeMs > KEEP_MS) fs.rmSync(p, { recursive: true, force: true });
     }
   } catch (_) { /* none yet */ }
-  const dir = path.join(root, String(Date.now()));
   try {
-    fs.mkdirSync(dir, { recursive: true });
-    return dir;
+    fs.mkdirSync(root, { recursive: true });
+    return fs.mkdtempSync(path.join(root, 'paste-')); // two pastes in one millisecond get a folder each
   } catch (_) {
     return '';
   }

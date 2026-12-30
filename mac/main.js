@@ -560,7 +560,7 @@ function changeLanguage() {
 // The Dock's icon: General › Appearance › Logo; else the bundle's (a dev run shows Electron's otherwise).
 let dockLogo = '';
 function applyLogo() {
-  const file = Look.logoFile(path.join(__dirname, 'assets'), settings.ui.logo) || (app.isPackaged && !dockLogo ? '' : path.join(__dirname, 'assets', 'logo-glass.png'));
+  const file = Look.logoFile(path.join(__dirname, 'assets'), settings.ui.logo) || (app.isPackaged && !dockLogo ? '' : path.join(__dirname, 'assets', 'logo-own.png'));
   if (file === dockLogo || !app.dock) return;
   dockLogo = file;
   try { app.dock.setIcon(file); } catch (e) { console.warn('[logo]', e.message); }
@@ -594,7 +594,7 @@ function createWindow() {
   win.webContents.on('console-message', (e) => {
     if (e.level === 'warning' || e.level === 'error') console.log(`[window] ${e.level}: ${e.message}`);
   });
-  win.loadFile(path.join(__dirname, 'control.html'), { query: { language: i18n.locale, line: i18n.t('All your computers and phones as one workspace'), by: `${i18n.t('by inukaasith')}\nv${app.getVersion()}`, look: Look.style(settings.ui.style), backdrop: Look.backdrop(settings.ui.backdrop), accent: Look.view(settings.ui, systemPreferences).color, off: Mods.offQuery({ off: modulesAtStart }), ...(plugins && plugins.query()) } });
+  win.loadFile(path.join(__dirname, 'control.html'), { query: { language: i18n.locale, line: i18n.t('All your computers and phones as one workspace'), by: `${i18n.t('by inukaasith')}\nv${app.getVersion()}`, look: Look.style(settings.ui.style), backdrop: Look.backdrop(settings.ui.backdrop), brand: Look.brand(settings.ui.brand), accent: Look.view(settings.ui, systemPreferences).color, off: Mods.offQuery({ off: modulesAtStart }), ...(plugins && plugins.query()) } });
   // As soon as its page is there, before the page's scripts have run: the first thing it paints is TwinDesk's icon (shared/boot.css).
   let shown = false;
   const first = () => { if (!shown) { shown = true; showWindow(); } };
@@ -1041,6 +1041,11 @@ app.whenReady().then(() => {
   svc.phone.bridge.on('save', () => store.saveSettings(settings));
   // A phone on a USB cable: pairing, the session, screen and sound through it (no Wi-Fi needed).
   svc.wired = new Wired({ adb: svc.phone.bridge.adb, raw: server, peer, getId: () => id.macId, getName: () => id.macName });
+  svc.tailTurn = new (require('../shared/tailturn.js').TailTurn)({
+    enabled: () => !(settings && settings.net && settings.net.tailscale === false),
+  });
+  server.tailTurnWait = (ctx) => svc.tailTurn.waitFor(ctx);
+  server.tailIceFor = (ctx) => svc.tailTurn.iceFor(ctx);
   // Touch ID unlocks the phone (shared/phonekey.js): off until turned on.
   svc.phone.bridge.finger = new (require('../shared/phonekey.js').PhoneKey)({
     server: peer, signer: require('../shared/unlock-client.js').macSigner(svc.helper), settings: () => settings, save: () => store.saveSettings(settings), selfId: id.macId,
@@ -1935,6 +1940,7 @@ app.on('before-quit', () => {
   if (phoneHub && phoneHub.phoneNet) phoneHub.phoneNet.close(); // this computer's proxy as it was (shared/phonenet.js)
   if (callwin) callwin.close();
   if (svc && svc.wired) svc.wired.stop();
+  if (svc && svc.tailTurn) svc.tailTurn.stop();
   if (svc) svc.shutdown(); // KVM home first, so the helper releases input
   if (discovery) discovery.stop();
   if (link) link.stop();

@@ -628,7 +628,7 @@ function changeLanguage() {
 // The Dock's icon: General › Appearance › Logo; else the bundle's (a dev run shows Electron's otherwise).
 let dockLogo = '';
 function applyLogo() {
-  const file = Look.logoFile(path.join(__dirname, '..', 'assets'), settings.ui.logo) || (app.isPackaged && !dockLogo ? '' : path.join(__dirname, '..', 'assets', 'logo-glass.png'));
+  const file = Look.logoFile(path.join(__dirname, '..', 'assets'), settings.ui.logo) || (app.isPackaged && !dockLogo ? '' : path.join(__dirname, '..', 'assets', 'logo-own.png'));
   if (file === dockLogo || !app.dock) return;
   dockLogo = file;
   try { app.dock.setIcon(file); } catch (e) { console.warn('[logo]', e.message); }
@@ -663,7 +663,7 @@ function createWindow() {
   win.webContents.on('console-message', (e) => {
     if (e.level === 'warning' || e.level === 'error') console.log(`[window] ${e.level}: ${e.message}`);
   });
-  win.loadFile(path.join(__dirname, 'control.html'), { query: { language: i18n.locale, line: i18n.t('All your computers and phones as one workspace'), by: `${i18n.t('by inukaasith')}\nv${app.getVersion()}`, look: Look.style(settings.ui.style), backdrop: Look.backdrop(settings.ui.backdrop), accent: Look.view(settings.ui, systemPreferences).color, off: modulesAtStart.join(','), ...(plugins && plugins.query()) } });
+  win.loadFile(path.join(__dirname, 'control.html'), { query: { language: i18n.locale, line: i18n.t('All your computers and phones as one workspace'), by: `${i18n.t('by inukaasith')}\nv${app.getVersion()}`, look: Look.style(settings.ui.style), backdrop: Look.backdrop(settings.ui.backdrop), brand: Look.brand(settings.ui.brand), accent: Look.view(settings.ui, systemPreferences).color, off: modulesAtStart.join(','), ...(plugins && plugins.query()) } });
   // As soon as its page is there, before the page's scripts have run: the first thing it paints is TwinDesk's icon (shared/boot.css).
   let shown = false;
   const first = () => { if (!shown) { shown = true; showWindow(); } };
@@ -1091,6 +1091,11 @@ app.whenReady().then(() => {
   svc.phoneDir = phoneDir;
   svc.wired = new Wired({ adb, raw: server, peer: phoneDir, getId: () => id.macId, getName: () => id.macName,
     hasPhone: () => pairing.list().some((x) => P.isPhoneOs(x.os)) });
+  svc.tailTurn = new (require('../../shared/tailturn.js').TailTurn)({
+    enabled: () => !(settings && settings.net && settings.net.tailscale === false),
+  });
+  server.tailTurnWait = (ctx) => svc.tailTurn.waitFor(ctx);
+  server.tailIceFor = (ctx) => svc.tailTurn.iceFor(ctx);
   pairing.isWired = (nonce) => svc.wired.knows(nonce) || qrKnows(nonce); // the cable, or Connection's QR code (Allow only)
   pairing.isQr = qrKnows;
   pairing.consumeQr = () => { qrPair = null; }; // a QR pairing that went through: the link is single-use
@@ -2016,6 +2021,7 @@ app.on('before-quit', () => {
   if (svc && svc.phone) svc.phone.shutdown();
   if (svc && svc.phoneDrive) svc.phoneDrive.shutdown();
   if (svc && svc.wired) svc.wired.stop();
+  if (svc && svc.tailTurn) svc.tailTurn.stop();
   if (svc) svc.shutdown(); // KVM home first, so the helper releases input
   if (discovery) discovery.stop();
   if (links) links.close();

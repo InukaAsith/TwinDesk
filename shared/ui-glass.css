@@ -73,11 +73,8 @@
 .glass body::before { content: ""; position: fixed; inset: 0; z-index: -1; background: var(--backdrop); pointer-events: none; }
 .glass #content { background: transparent; }
 .glass #sidebar { background: linear-gradient(180deg, var(--sheen), transparent 30%), var(--frost); border-right: 1px solid var(--line); box-shadow: inset -1px 0 0 var(--lit); }
-/* A page in sections pins its title: a blur of what's under it (the iPad's bar), so it melts into the
-   gradient and frosts the cards passing beneath. The one blur in Glass, the size of the title strip. */
-.glass .page:has(.sections) .page-head { background: transparent; -webkit-backdrop-filter: blur(24px); backdrop-filter: blur(24px); }
-/* The update banner sticks too (updater.css): what scrolls under it is blurred, as under the head, not read through it (#470). */
-.glass .updater-banner { -webkit-backdrop-filter: blur(24px); backdrop-filter: blur(24px); }
+/* The update banner sticks too (updater.css): what scrolls under it isn't read through it (#470). */
+.glass .updater-banner { background-color: var(--base); }
 
 /* ---------- surfaces ---------- */
 .glass .card, .glass .dir-card { border-color: transparent; background: linear-gradient(180deg, var(--sheen), transparent 40%), var(--card); box-shadow: var(--card-shadow); }
@@ -123,7 +120,7 @@
 /* ---------- RTL layout (Hebrew) ---------- */
 html[dir="rtl"] #sidebar { border-right: 0; border-left: 1px solid var(--line); }
 html[dir="rtl"].glass #sidebar { border-right: 0; border-left: 1px solid var(--line); box-shadow: inset 1px 0 0 var(--lit); }
-html[dir="rtl"] .identity { padding: 6px 4px 20px 8px; }
+html[dir="rtl"] .identity { padding-left: 8px; padding-right: 4px; }
 html[dir="rtl"] .app-name,
 html[dir="rtl"] .phone-tile,
 html[dir="rtl"] .nav-item,
@@ -143,7 +140,6 @@ html[dir="rtl"] .slider output,
 html[dir="rtl"] .npop-pct,
 html[dir="rtl"] .smx-pct,
 html[dir="rtl"] .smx-sync-label { text-align: left; }
-html[dir="rtl"] .row + .row::before { left: 0; right: 14px; }
 html[dir="rtl"] .app-name .mesh-pill,
 html[dir="rtl"] .app-name .pro-pill,
 html[dir="rtl"] .pill,
@@ -180,7 +176,6 @@ html[dir="rtl"] .mgr-sub-row { padding-left: 14px; padding-right: 32px; }
 html[dir="rtl"] .row.route-row { padding-left: 14px; padding-right: 44px; }
 html[dir="rtl"] .smx-outs { padding-left: 0; padding-right: 30px; }
 html[dir="rtl"] .smx-self .smx-outs { padding-right: 0; }
-html[dir="rtl"] .shelf-steps { padding-left: 0; padding-right: 18px; }
 html[dir="rtl"] .tour-steps,
 html[dir="rtl"] .web-steps { padding-left: 0; padding-right: 20px; }
 html[dir="rtl"] .mono,

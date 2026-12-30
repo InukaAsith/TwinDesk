@@ -12,26 +12,71 @@ import UserNotifications
 struct SettingsView: View {
     @EnvironmentObject var core: Core
     @State private var name = Store.shared.deviceName
-    @State private var part = "general"
+    @State private var part = "" // the open section; "": the list
     @State private var notifs: UNAuthorizationStatus = .notDetermined
     @AppStorage("appearance") private var appearance = Appearance.system.rawValue
 
     var body: some View {
-        PageScroll(title: tr("General")) {
-            // One column on every screen: settings read top to bottom, as the computers' General.
+        PageScroll(title: sections.first { $0.id == part }?.title ?? tr("General")) {
+            // Sections, as on Android (MainActivity.kt's GeneralPage): the list first, then the open one's cards.
             VStack(spacing: 16) {
-                Picker(tr("General"), selection: $part) {
-                    Text(tr("General")).tag("general")
-                    Text(tr("Modules")).tag("modules")
+                if part.isEmpty { list } else {
+                    if part == "modules" { modulesPart } else { generalPart }
                 }
-                .pickerStyle(.segmented)
-                .labelsHidden()
-                if part == "modules" { modulesPart } else { generalPart }
+            }
+            .id(part)
+        }
+        // In a section, Back goes to the list, then out.
+        .navigationBarBackButtonHidden(!part.isEmpty)
+        .toolbar {
+            if !part.isEmpty {
+                ToolbarItem(placement: .topBarLeading) {
+                    Button { withAnimation(.easeInOut(duration: 0.2)) { part = "" } } label: { Image(systemName: "chevron.left") }.accessibilityLabel(tr("Back"))
+                }
             }
         }
-        .onAppear { refreshNotifs() }
+        .onAppear {
+            refreshNotifs()
+            #if targetEnvironment(simulator)
+            if let p = UserDefaults.standard.string(forKey: "td.section") { part = p } // simulator.sh's pictures
+            #endif
+        }
         .onDisappear { if name != core.store.deviceName { core.rename(name) } }
         .onReceive(NotificationCenter.default.publisher(for: UIApplication.didBecomeActiveNotification)) { _ in refreshNotifs(); core.changed() }
+    }
+
+    private struct Part: Identifiable { let id: String; let title: String; let detail: String; let symbol: String; let color: Color }
+    private var sections: [Part] {
+        [Part(id: "general", title: tr("General"), detail: tr("Device name, page order"), symbol: "gearshape.fill", color: .gray),
+         Part(id: "modules", title: tr("Modules"), detail: tr("Turn pages off, show plugins as tabs"), symbol: "square.grid.2x2.fill", color: .purple),
+         Part(id: "connections", title: tr("Connections"), detail: tr("Background, network and Bluetooth"), symbol: "link", color: .blue),
+         Part(id: "sync", title: tr("Sync"), detail: tr("What goes to and from the computer"), symbol: "arrow.triangle.2.circlepath", color: .teal),
+         Part(id: "permissions", title: tr("Permissions"), detail: tr("What TwinDesk may use on this {device}", ["device": Device.word]), symbol: "checkmark.shield.fill", color: .green),
+         Part(id: "appearance", title: tr("Appearance"), detail: tr("Theme, accent colour and app icon"), symbol: "paintbrush.fill", color: .indigo),
+         Part(id: "language", title: tr("Language"), detail: tr("The language TwinDesk uses"), symbol: "globe", color: .mint)]
+    }
+
+    private var list: some View {
+        VStack(spacing: 0) {
+            ForEach(Array(sections.enumerated()), id: \.element.id) { i, s in
+                if i > 0 { Divider().padding(.leading, 48) }
+                Button { withAnimation(.easeInOut(duration: 0.2)) { part = s.id } } label: {
+                    HStack(spacing: 14) {
+                        Image(systemName: s.symbol).font(.system(size: 16, weight: .semibold)).foregroundStyle(.white)
+                            .frame(width: 34, height: 34).background(s.color.gradient, in: RoundedRectangle(cornerRadius: 9, style: .continuous))
+                        VStack(alignment: .leading, spacing: 1) {
+                            Text(s.title).font(.body.weight(.semibold)).foregroundStyle(TDColor.text)
+                            Text(s.detail).font(.caption).foregroundStyle(.secondary).multilineTextAlignment(.leading)
+                        }
+                        Spacer(minLength: 8)
+                        Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary)
+                    }
+                    .padding(.vertical, 10).contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+            }
+        }
+        .glassCard()
     }
 
     private func sync(_ f: String, _ d: String) -> Binding<Bool> {
@@ -91,8 +136,37 @@ struct SettingsView: View {
     }
 
     @ViewBuilder private var generalPart: some View {
+        switch part {
+        case "connections": connectionsPart
+        case "sync": syncPart
+        case "permissions": permissionsPart
+        case "appearance": appearancePart
+        case "language": languagePart
+        default: namePart
+        }
+    }
+
+    @ViewBuilder private var namePart: some View {
+        SectionTitle(text: tr("Device name"))
+        VStack(alignment: .leading, spacing: 8) {
+            TextField(tr("Name"), text: $name).font(.title3.weight(.semibold))
+                .onSubmit { core.rename(name) }
+            Text(tr("How other devices see this one")).font(.caption).foregroundStyle(.secondary)
+        }
+        .glassCard()
+
+        // Arrange (SearchView.swift): which pages are tabs, and the order.
+        SectionTitle(text: tr("Page order"))
+        VStack(alignment: .leading, spacing: 8) {
+            Button(tr("Arrange the pages")) { AppUI.shared.arranging = true }
+                .secondaryButton().frame(maxWidth: .infinity, alignment: .leading)
+            Text(tr("Which are in the bottom bar, and in what order. Or Edit on More")).font(.caption).foregroundStyle(.secondary)
+        }
+        .glassCard()
+    }
+
+    @ViewBuilder private var permissionsPart: some View {
         // What TwinDesk may use, first: what's missing is the first thing seen.
-        SectionTitle(text: tr("Permissions"))
         VStack(spacing: 0) {
             perm("bell.fill", Page.notifications.color, tr("Notifications"), tr("Notifications, clipboard and file alerts from the computer"), notifState) { askNotifications() }
             Divider().padding(.leading, 46)
@@ -113,8 +187,9 @@ struct SettingsView: View {
             .secondaryButton().frame(maxWidth: .infinity, alignment: .leading)
         Text(tr("Apps can’t check Local Network access. If no computer appears, check Settings › TwinDesk › Local Network. Set Paste from Other Apps to Allow so iOS doesn’t ask each time the clipboard is sent."))
             .font(.caption).foregroundStyle(.secondary)
+    }
 
-        SectionTitle(text: tr("Appearance"))
+    @ViewBuilder private var appearancePart: some View {
         VStack(alignment: .leading, spacing: 10) {
             Picker(tr("Appearance"), selection: $appearance) {
                 ForEach(Appearance.allCases) { a in Text(a.title).tag(a.rawValue) }
@@ -128,26 +203,14 @@ struct SettingsView: View {
         }
         .glassCard()
 
-        // Arrange (SearchView.swift): which pages are tabs, and the order.
-        SectionTitle(text: tr("Page order"))
-        VStack(alignment: .leading, spacing: 8) {
-            Button(tr("Arrange the pages")) { AppUI.shared.arranging = true }
-                .secondaryButton().frame(maxWidth: .infinity, alignment: .leading)
-            Text(tr("Which are in the bottom bar, and in what order. Or Edit on More")).font(.caption).foregroundStyle(.secondary)
-        }
-        .glassCard()
+        AppIconPicker()
+    }
 
-        SectionTitle(text: tr("Language"))
+    @ViewBuilder private var languagePart: some View {
         LanguagePicker()
+    }
 
-        SectionTitle(text: tr("Device name"))
-        VStack(alignment: .leading, spacing: 8) {
-            TextField(tr("Name"), text: $name).font(.title3.weight(.semibold))
-                .onSubmit { core.rename(name) }
-            Text(tr("How other devices see this one")).font(.caption).foregroundStyle(.secondary)
-        }
-        .glassCard()
-
+    @ViewBuilder private var syncPart: some View {
         SectionTitle(text: tr("Synced with {name}", ["name": core.host?.name ?? core.hosts.first?.name ?? tr("the computer")]))
         VStack(alignment: .leading, spacing: 12) {
             ToggleRow(title: tr("Send clipboard"), detail: tr("Copies on this {device} are available on the computer", ["device": Device.word]), on: sync("clipboard", "out"))
@@ -177,7 +240,9 @@ struct SettingsView: View {
         }
         .disabled(!core.connected)
         .glassCard()
+    }
 
+    @ViewBuilder private var connectionsPart: some View {
         SectionTitle(text: tr("Background"))
         VStack(alignment: .leading, spacing: 12) {
             ToggleRow(title: tr("Stay connected"), detail: tr("Keeps the connection in the background"), on: bg("bg.on"))
@@ -344,5 +409,38 @@ private struct LanguagePicker: View {
             Text(tr("The language TwinDesk uses on this {device}", ["device": Device.word])).font(.caption).foregroundStyle(.secondary).padding(.top, 6)
         }
         .glassCard()
+    }
+}
+
+// Appearance: which icon the Home Screen shows (Assets: AppIcon and its alternates, made by shared/icon/make-icon.py).
+struct AppIconPicker: View {
+    @State private var on = UIApplication.shared.alternateIconName ?? ""
+    private var all: [(String, String, String)] {
+        [("", "IconOwn", tr("Default")), ("AppIconGlass", "IconGlass", "Liquid Glass"), ("AppIconFlat", "IconFlat", tr("Flat")),
+         ("AppIconFirst", "IconFirst", "3.6.4"), ("AppIconClassic", "IconClassic", tr("Classic")), ("AppIconClassicLight", "IconClassicLight", tr("Classic Light"))]
+    }
+    var body: some View {
+        if UIApplication.shared.supportsAlternateIcons {
+            SectionTitle(text: tr("App icon"))
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 88), spacing: 12)], spacing: 16) {
+                ForEach(all, id: \.0) { name, picture, label in
+                    Button {
+                        UIApplication.shared.setAlternateIconName(name.isEmpty ? nil : name) { e in
+                            DispatchQueue.main.async { if e == nil { on = name } }
+                        }
+                    } label: {
+                        VStack(spacing: 6) {
+                            Image(picture).resizable().frame(width: 62, height: 62)
+                                .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+                                .padding(4)
+                                .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(on == name ? TDColor.accent : .clear, lineWidth: 2.5))
+                            Text(label).font(.caption.weight(on == name ? .semibold : .regular)).foregroundStyle(on == name ? TDColor.text : .secondary).lineLimit(1)
+                        }
+                    }
+                    .buttonStyle(.plain).accessibilityAddTraits(on == name ? .isSelected : [])
+                }
+            }
+            .glassCard()
+        }
     }
 }

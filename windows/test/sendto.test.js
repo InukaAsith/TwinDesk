@@ -12,6 +12,7 @@ const path = require('node:path');
 const Module = require('node:module');
 
 let appData;
+let refuse = false; // Windows refuses the shortcut write
 const written = new Map(); // shortcut file -> its arguments, as Explorer would keep them
 const load = Module._load;
 Module._load = function (id, ...args) {
@@ -19,7 +20,7 @@ Module._load = function (id, ...args) {
     return {
       app: { getPath: () => appData, isPackaged: true, getAppPath: () => appData },
       shell: {
-        writeShortcutLink: (file, _op, opts) => { written.set(file, opts.args); fs.writeFileSync(file, opts.args); return true; },
+        writeShortcutLink: (file, _op, opts) => { if (refuse) return false; written.set(file, opts.args); fs.writeFileSync(file, opts.args); return true; },
         readShortcutLink: (file) => ({ args: fs.readFileSync(file, 'utf8') }),
       },
     };
@@ -34,6 +35,7 @@ function fixture(t, opts = {}) {
   const dir = path.join(appData, 'Microsoft', 'Windows', 'SendTo');
   fs.mkdirSync(dir, { recursive: true });
   written.clear();
+  refuse = false;
   t.after(() => fs.rmSync(appData, { recursive: true, force: true }));
   const sendTo = new SendTo({ link: { on() {} }, peerName: () => '', popup() {}, ...opts });
   return { dir, sendTo };
@@ -106,4 +108,15 @@ test('queued batches wait for their own device in Multi-device', (t) => {
   assert.deepEqual(sent, [['aaa', [forA]]]); // bbb's batch stays queued
   welcome('bbb');
   assert.deepEqual(sent, [['aaa', [forA]], ['bbb', [forB]]]);
+});
+
+test('a refused shortcut write is retried on the next sync, not remembered as done', (t) => {
+  const { dir, sendTo } = fixture(t);
+  refuse = true;
+  sendTo.sync([{ id: 'aaa', name: 'MacBook Pro' }]);
+  assert.equal(fs.readdirSync(dir).length, 0, 'nothing written while Windows refuses');
+  refuse = false;
+  sendTo.sync([{ id: 'aaa', name: 'MacBook Pro' }]); // same peers: must retry, not skip
+  const files = fs.readdirSync(dir);
+  assert.equal(files.length, 2, 'the computer and Share by QR code, written on the retry');
 });

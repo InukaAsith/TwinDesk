@@ -14,6 +14,7 @@ const cut = (source, name) => {
   return source.slice(a, source.indexOf('\n}\n', a) + 3);
 };
 const made = [];
+let clock = 1e6;
 class Window extends EventEmitter {
   constructor() {
     super();
@@ -24,10 +25,11 @@ class Window extends EventEmitter {
   loadFile() {} setVibrancy() {} focus() {} restore() {}
   isDestroyed() { return this.gone; }
   isVisible() { return this.shown; }
-  isMinimized() { return false; }
+  isMinimized() { return !!this.minimized; }
   getNormalBounds() { return { x: 1, y: 2, width: 900, height: 700 }; }
   show() { this.shown = true; this.emit('show'); }
   ready() { this.emit('ready-to-show'); this.loading = false; this.webContents.emit('did-finish-load'); }
+  destroy() { this.gone = true; this.shown = false; this.emit('closed'); } // no 'close'
   close() { // as Electron: a close handler may refuse
     let kept = false;
     this.emit('close', { preventDefault() { kept = true; } });
@@ -48,7 +50,7 @@ for (const [mode, open, names] of [
   const ctx = vm.createContext({
     BrowserWindow: Window, path, __dirname, console, nativeTheme: {}, i18n: { locale: 'en', t: (s) => s }, systemPreferences: null, windowIcon: () => '', Look: require('../look.js'), settings: { windows: {}, ui: {} },
     Mods: { offQuery: () => '' }, plugins: null, modulesAtStart: [], startupSeen: null, mainWin: null, win: null, quitting: false, saveSettings() {}, refreshPermissions() {}, refreshUniversalControl() {},
-    app: { dock, focus() {}, getVersion: () => '1.0.0' }, TABS: ['files'], setTimeout, svc: {}, sendBatch: [], sendTimer: null,
+    app: { dock, focus() {}, getVersion: () => '1.0.0' }, TABS: ['files'], setTimeout, setImmediate: (f) => f(), Date: { now: () => clock }, mainCrashed: 0, svc: {}, sendBatch: [], sendTimer: null,
   });
   vm.runInContext([...names, open, 'goTab', 'showUpdateWindow', 'whenLoaded', ...(mode === 'mac/mesh' ? ['askSend'] : [])].map((n) => cut(source, n)).join('\n'), ctx);
   const run = (code) => vm.runInContext(code, ctx);
@@ -89,6 +91,27 @@ for (const [mode, open, names] of [
   const old = last(); old.close(); // an old window's end doesn't lose the new one
   run(`${open}()`); old.emit('closed');
   assert.strictEqual(run(v), last(), `${mode}: the new window stays`);
+  if (!mac) { // its page crashes: never left there dead (#949)
+    const crash = () => last().webContents.emit('render-process-gone', {}, { reason: 'crashed' });
+    let c = made.length;
+    const dead = last(); dead.ready(); run('settings.windows.main = null'); crash();
+    assert(dead.gone, `${mode}: the dead window goes`);
+    assert.strictEqual(made.length, c + 1, `${mode}: a new one in its place`);
+    assert.strictEqual(run(v), last());
+    assert.strictEqual(run('settings.windows.main.width'), 900, `${mode}: where it was`);
+    clock += 30000; last().ready(); crash();
+    assert.strictEqual(made.length, c + 1, `${mode}: crashing again at once, it isn't made over and over`);
+    assert.strictEqual(run(v), null);
+    run(`${open}()`); last().ready();
+    assert.strictEqual(made.length, c + 2, `${mode}: asked for, it is`);
+    clock += 61000; last().minimized = true; crash();
+    assert.strictEqual(made.length, c + 2, `${mode}: minimized, it doesn't come up by itself`);
+    assert.strictEqual(run(v), null);
+    run(`${open}()`); last().ready();
+    clock += 61000; c = made.length;
+    run('quitting = true'); crash(); run('quitting = false');
+    assert.strictEqual(made.length, c, `${mode}: not while quitting`);
+  }
   const n = made.length;
   last().close(); run(`quitting = true; ${open}()`);
   if (mode !== 'windows') assert.strictEqual(made.length, n, `${mode}: no new window while quitting`);
