@@ -10,7 +10,7 @@ set(RUST_x86_64 x86_64-linux-android)
 set(TDS ${CMAKE_CURRENT_SOURCE_DIR}/../../tdstream)
 set(OPUS_BUILD_SHARED_LIBRARY OFF CACHE BOOL "" FORCE)
 add_subdirectory(out/opus opus EXCLUDE_FROM_ALL) # build-rust.sh got it
-add_library(tdview SHARED view.cpp sound.cpp ../sound.cpp ../soundouts.cpp ../screensound.cpp)
+add_library(tdview SHARED view.cpp sound.cpp ../sound.cpp ../screensound.cpp)
 target_include_directories(tdview PRIVATE ${TDS}/include)
 target_compile_options(tdview PRIVATE -O2 -Wall -Wextra -Werror -fvisibility=hidden)
 target_link_options(tdview PRIVATE -Wl,--gc-sections -Wl,--exclude-libs,ALL -Wl,-z,max-page-size=16384)
