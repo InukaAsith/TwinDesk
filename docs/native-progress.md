@@ -400,7 +400,8 @@ Each piece that stops halfway: what's there, what isn't, where to go on. One hea
 
 ### clipboard
 
-Branch `native-clipboard`, with `native` merged in. The piece isn't finished; nothing of it is joined to the app yet.
+Branch `native-clipboard`, with `native` merged in. **Ready to merge:** everything under *Done*: it stands by itself, nothing of it is joined to
+the app yet. Copied files on the disk and the system's clipboard (*What comes next*, 1) follow on the same branch.
 
 **Done**
 - `clip`, `cliprules`: the rules with several devices, for Linux, Windows and Mac: text, pictures, what waits for a device that's away, history.
