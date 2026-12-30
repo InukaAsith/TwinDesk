@@ -1,0 +1,207 @@
+// TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
+// The program the engine starts for a screen (engine/screens.cpp), so that capture, codecs and the window are only in
+// memory while they're used. It says and is told one JSON object a line; it ends when its stdin does.
+//   tdscreen monitors   {"monitors":[…]} and ends
+//   tdscreen share      told {op:'share', session, key, display|x,y,w,h, width, height, fps, mbps, h265} and {op:'peer', ip, port};
+//                       says ready (its port), live, stats, and failed {why: 'capture'|'line'}
+//   tdscreen view       a window; told {op:'join', session, key, ip, port}, leave, title, front; says ready, showing,
+//                       stats, window, and failed
+#include "../engine/json.h"
+#include "screen.h"
+#include <atomic>
+#include <iostream>
+#include <mutex>
+
+using namespace td;
+
+namespace {
+
+constexpr uint64_t kComeUp = 6000, kSilent = 5000; // ms: for the line to come up, and without a word on it
+
+std::mutex g_out;
+void say(const Json &m) {
+  std::lock_guard<std::mutex> l(g_out);
+  std::cout << m.text() << std::endl;
+}
+
+bool keyOf(const Json &m, uint8_t (&key)[32]) {
+  const std::string &s = m["key"].s();
+  if (s.size() != 64 || s.find_first_not_of("0123456789abcdef") != std::string::npos) return false;
+  for (size_t k = 0; k < 32; k++) key[k] = uint8_t(strtoul(s.substr(k * 2, 2).c_str(), nullptr, 16));
+  return true;
+}
+
+// The line: up, and still there?
+struct Line {
+  uint64_t since = clockUs();
+  bool up = false;
+  bool dead(const tds_stats &st) {
+    if (st.heard_ms < 1000) up = true;
+    return up ? st.heard_ms > kSilent : clockUs() - since > kComeUp * 1000;
+  }
+};
+
+class Sharer {
+public:
+  ~Sharer() { stop(); }
+  bool over() const { return over_; }
+
+  void line(const std::string &text) {
+    Json m;
+    if (!Json::parse(text, m)) return;
+    if (m["op"].is("share") && !tds_) share(m);
+    else if (m["op"].is("peer") && tds_ && !tds_peer(tds_, m["ip"].c(), uint16_t(m["port"].i()))) fail("line", "not an address");
+  }
+  void tick() {
+    if (!tds_ || over_) return;
+    const auto line = tds_get_stats(tds_);
+    const auto st = share_->stats();
+    const std::string err = share_->error();
+    if (!err.empty()) return fail("capture", err);
+    if (line_.dead(line)) return fail("line", line_.up ? "the other side has gone" : "the line didn’t come up");
+    if (!live_ && line_.up && st.encoded) live_ = true, say({{"say", "live"}});
+    if (live_ && ++ticks_ % 10 == 0)
+      say({{"say", "stats"}, {"captured", st.captured}, {"encoded", st.encoded}, {"left", st.left}, {"encodeMs", st.encodeMs}, {"hardware", st.hardware}, {"codec", st.codec == 2 ? "H.265" : "H.264"},
+        {"mbps", line.rate / 1e6}, {"rtt", line.rtt_ms}, {"loss", line.loss}});
+  }
+
+private:
+  void share(const Json &m) {
+    uint8_t key[32];
+    ShareOptions o;
+    o.display = uint32_t(m["display"].num());
+    o.x = m["x"].i(), o.y = m["y"].i(), o.w = m["w"].i(), o.h = m["h"].i();
+    o.width = m["width"].i(), o.height = m["height"].i(), o.fps = std::clamp(m["fps"].i(60), 1, 240), o.h265 = m["h265"].yes();
+    const double most = std::clamp(m["mbps"].num(20), 1.0, 500.0) * 1e6;
+    if (!keyOf(m, key) || !(tds_ = tds_open(1, key, 0, o.fps, most, 1e6, most, tds_callbacks{}))) return fail("line", "no socket");
+    line_ = {};
+    share_ = Share::start(tds_, o);
+    say({{"say", "ready"}, {"port", int(tds_port(tds_))}});
+  }
+  void fail(const char *why, const std::string &error) {
+    over_ = true;
+    say({{"say", "failed"}, {"why", why}, {"error", error}});
+  }
+  void stop() {
+    share_.reset();
+    if (tds_) tds_close(tds_);
+    tds_ = nullptr;
+  }
+
+  tds *tds_ = nullptr;
+  std::unique_ptr<Share> share_;
+  Line line_;
+  bool live_ = false, over_ = false;
+  int ticks_ = 0;
+};
+
+class Viewer {
+public:
+  Viewer() : view_(View::make(true, "TwinDesk")) {
+    view_->onWindow([this](const char *what) {
+      say({{"say", "window"}, {"what", what}});
+      if (!strcmp(what, "failed")) over_ = true;
+    });
+    view_->decoded = [this](uint32_t, int w, int h) {
+      bool first;
+      {
+        std::lock_guard<std::mutex> l(m_);
+        pictures_++;
+        first = !waiting_ ? false : w_ != w || h_ != h;
+        if (first) w_ = w, h_ = h;
+      }
+      if (first) say({{"say", "showing"}, {"session", session_.load()}, {"width", w}, {"height", h}});
+    };
+  }
+  ~Viewer() { leave(); }
+  bool over() const { return over_; }
+
+  void line(const std::string &text) {
+    Json m;
+    if (!Json::parse(text, m)) return;
+    const Json &op = m["op"];
+    if (op.is("join")) join(m);
+    else if (op.is("leave")) leave(), view_->clear();
+    else if (op.is("title")) view_->title(m["title"].s());
+    else if (op.is("front")) view_->front();
+  }
+  void tick() {
+    if (!tds_) return;
+    const auto line = tds_get_stats(tds_);
+    if (line_.dead(line)) {
+      say({{"say", "failed"}, {"session", session_.load()}, {"error", line_.up ? "the other side has gone" : "the line didn’t come up"}});
+      leave(), view_->clear();
+      return;
+    }
+    if (++ticks_ % 10) return;
+    std::lock_guard<std::mutex> l(m_);
+    if (waiting_ && w_) say({{"say", "stats"}, {"session", session_.load()}, {"fps", pictures_}, {"refused", refused_}, {"width", w_}, {"height", h_}});
+    pictures_ = 0;
+  }
+
+private:
+  void join(const Json &m) {
+    leave(), view_->clear();
+    uint8_t key[32];
+    session_ = m["session"].i();
+    tds_callbacks cb{};
+    cb.ctx = this;
+    cb.frame = [](void *c, uint32_t, uint32_t, uint32_t at, const uint8_t *d, size_t n) {
+      auto *v = static_cast<Viewer *>(c);
+      if (v->view_->frame(d, n, at)) return;
+      if (tds *t = v->rx_) tds_key(t);
+      std::lock_guard<std::mutex> l(v->m_);
+      v->refused_++;
+    };
+    {
+      std::lock_guard<std::mutex> l(m_);
+      waiting_ = true, w_ = h_ = pictures_ = refused_ = 0;
+    }
+    if (!keyOf(m, key) || !(tds_ = tds_open(0, key, 0, 0, 0, 0, 0, cb)) || (rx_ = tds_, !tds_peer(tds_, m["ip"].c(), uint16_t(m["port"].i())))) {
+      leave();
+      return say({{"say", "failed"}, {"session", session_.load()}, {"error", "no socket"}});
+    }
+    line_ = {};
+    say({{"say", "ready"}, {"session", session_.load()}, {"port", int(tds_port(tds_))}});
+  }
+  void leave() {
+    if (tds_) tds_close(tds_); // after it no callback runs
+    tds_ = nullptr, rx_ = nullptr;
+    std::lock_guard<std::mutex> l(m_);
+    waiting_ = false;
+  }
+
+  tds *tds_ = nullptr;
+  std::atomic<tds *> rx_{nullptr};
+  std::atomic<int> session_{0};
+  std::atomic<bool> over_{false};
+  Line line_;
+  int ticks_ = 0;
+  std::mutex m_;
+  bool waiting_ = false; // in a session: its pictures count
+  int w_ = 0, h_ = 0, pictures_ = 0, refused_ = 0;
+  std::unique_ptr<View> view_; // last: its thread uses all of the above
+};
+
+} // namespace
+
+int main(int argc, char **argv) {
+  const std::string what = argc > 1 ? argv[1] : "";
+  prepareProgram();
+  if (what == "monitors") {
+    Json all = Json::List{};
+    bool first = true;
+    for (const auto &m : monitors()) all.push({{"id", m.id}, {"label", m.label}, {"x", m.x}, {"y", m.y}, {"w", m.w}, {"h", m.h}, {"scale", m.scale}, {"hz", m.hz}, {"internal", m.internal}, {"primary", std::exchange(first, false)}});
+    say({{"say", "monitors"}, {"monitors", all}});
+  } else if (what == "share") {
+    Sharer s;
+    runProgram([&](const std::string &l) { s.line(l); }, [&] { s.tick(); }, [&] { return s.over(); });
+  } else if (what == "view") {
+    Viewer v;
+    runProgram([&](const std::string &l) { v.line(l); }, [&] { v.tick(); }, [&] { return v.over(); });
+  } else {
+    std::cerr << "tdscreen monitors | share | view\n";
+    return 2;
+  }
+  return 0;
+}
