@@ -170,6 +170,7 @@ void Lane::done(uint32_t es) { td_lane_done(id_, es), drain(); }
 void Lane::fenced(const Totals &t) {
   double dx = 0, dy = 0;
   const bool more = td_lane_fence_apply(id_, t.route, t.mn, t.cx, t.cy, &dx, &dy) == 1;
+  td_lane_settle(id_);
   drain(); // came before it
   const auto fn = onMove;
   if (more && fn) fn(dx, dy);

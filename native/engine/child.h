@@ -4,12 +4,19 @@
 #pragma once
 #include "json.h"
 #include "loop.h"
+#ifndef _WIN32
 #include <sys/types.h>
+#endif
 
 namespace td {
 
 class Child {
 public:
+#ifdef _WIN32
+  using Pid = unsigned long;
+#else
+  using Pid = pid_t;
+#endif
   // said: each line. gone: once, after the last line, however it ended; the Child may be deleted in it.
   Child(Loop &loop, const std::vector<std::string> &command, std::function<void(const Json &)> said, std::function<void()> gone, size_t line = 64 * 1024); // line: a longer one ends it
   ~Child(); // ends it
@@ -17,22 +24,30 @@ public:
   Child &operator=(const Child &) = delete;
 
   void say(const Json &m);
-  pid_t pid() const { return pid_; }
+  Pid pid() const { return pid_; }
 
 private:
+#ifdef _WIN32
+  struct Pipes; // child_win.cpp: each has a thread, as Windows can't wait for one beside sockets
+#else
   static void reap(Loop &loop, pid_t pid, int tries);
   void readable();
   void writable();
+#endif
+  void took(); // whole lines in got_
   void end();
 
   Loop &loop_;
   const size_t line_;
   std::function<void(const Json &)> said_;
   std::function<void()> gone_;
-  pid_t pid_ = -1;
+  Pid pid_ = Pid(-1);
   int in_ = -1, out_ = -1;
   std::string got_, rest_;
   std::shared_ptr<bool> alive_ = std::make_shared<bool>(true);
+#ifdef _WIN32
+  std::shared_ptr<Pipes> pipes_;
+#endif
 };
 
 } // namespace td

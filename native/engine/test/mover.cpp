@@ -3,10 +3,9 @@
 // says what happened. mover.js is the JavaScript one behind the same words. mover <folder with key.pem, cert.pem> [no fx2]
 #include "../crypto.h"
 #include "../fx2.h"
-#include <fcntl.h>
+#include "lines.h"
 #include <fstream>
 #include <iostream>
-#include <unistd.h>
 
 using namespace td;
 
@@ -137,18 +136,9 @@ int main(int argc, char **argv) {
         say({"state", d, fx.usable(), fx.usable2(), fx.resumable(), fx.parallel(), fx.parallelFor(100), fx.parallelFor(1 << 20)});
       }
     };
-    std::string in;
-    fcntl(0, F_SETFL, O_NONBLOCK);
-    loop.watch(0, false, [&](bool, bool) {
-      char b[65536];
-      const ssize_t n = read(0, b, sizeof b);
-      if (n == 0) return loop.stop();
-      if (n > 0) in.append(b, size_t(n));
-      for (size_t e; (e = in.find('\n')) != std::string::npos; in.erase(0, e + 1)) {
-        Json o;
-        if (Json::parse(std::string_view(in).substr(0, e), o)) op(o);
-      }
+    lines(loop, [&](const std::string &line) {
+      Json o;
+      if (Json::parse(line, o)) op(o);
     });
-    loop.run();
   }
 }

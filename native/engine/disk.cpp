@@ -46,9 +46,12 @@ std::string fileError(int e, const char *call, const std::string &path) {
   } known[] = {
       {ENOENT, "ENOENT: no such file or directory"}, {EACCES, "EACCES: permission denied"}, {EPERM, "EPERM: operation not permitted"},
       {EISDIR, "EISDIR: illegal operation on a directory"}, {ENOTDIR, "ENOTDIR: not a directory"}, {ENOSPC, "ENOSPC: no space left on device"},
-      {EDQUOT, "EDQUOT: disk quota exceeded"}, {EIO, "EIO: i/o error"}, {EROFS, "EROFS: read-only file system"}, {EFBIG, "EFBIG: file too large"},
+      {EIO, "EIO: i/o error"}, {EROFS, "EROFS: read-only file system"}, {EFBIG, "EFBIG: file too large"},
       {EMFILE, "EMFILE: too many open files"}, {ENFILE, "ENFILE: file table overflow"}, {ENXIO, "ENXIO: no such device or address"},
       {ELOOP, "ELOOP: too many symbolic links encountered"}, {EINVAL, "EINVAL: invalid argument"}, {EBADF, "EBADF: bad file descriptor"},
+#ifndef _WIN32
+      {EDQUOT, "EDQUOT: disk quota exceeded"},
+#endif
       {ETXTBSY, "ETXTBSY: text file is busy"}, {ENAMETOOLONG, "ENAMETOOLONG: name too long"},
   };
   std::string o = "EUNKNOWN: " + std::string(strerror(e));

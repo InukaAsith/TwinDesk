@@ -18,6 +18,24 @@ jobs:
       # The clients of old releases, to connect with.
       - run: for t in v2.0.0 v2.5.3 v3.0.0 v3.4.2 v3.6.5; do git fetch -q --depth 1 origin "refs/tags/$t:refs/tags/$t"; done
       - run: native/engine/test/run.sh
+  # The same pieces on Windows, against today's app there.
+  engine-windows:
+    runs-on: windows-latest
+    timeout-minutes: 25
+    steps:
+      - run: git config --global core.autocrlf false
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - shell: bash
+        run: for t in v2.0.0 v2.5.3 v3.0.0 v3.4.2 v3.6.5; do git fetch -q --depth 1 origin "refs/tags/$t:refs/tags/$t"; done
+      - shell: cmd
+        run: |
+          for /f "usebackq delims=" %%i in (`"%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe" -latest -property installationPath`) do call "%%i\VC\Auxiliary\Build\vcvarsall.bat" x64
+          dir /s /b "%ProgramFiles%\OpenSSL\lib\*.lib"
+          native\engine\test\build-windows.cmd
+      - shell: bash
+        run: native/engine/test/run-windows.sh
   # Linux's own clipboard on X11 and Wayland, against Electron's and wlclip.js.
   clipboard-linux:
     runs-on: ubuntu-24.04

@@ -3,6 +3,8 @@
 #include <future>
 #ifdef __APPLE__
 #include <pthread/qos.h>
+#elif defined(_WIN32)
+#include "net.h"
 #elif defined(__linux__)
 #include <sys/resource.h>
 #include <sys/syscall.h>
@@ -15,6 +17,8 @@ namespace {
 void urgent() { // where the system lets us; without it, a thread like the others
 #ifdef __APPLE__
   pthread_set_qos_class_self_np(QOS_CLASS_USER_INTERACTIVE, 0);
+#elif defined(_WIN32)
+  SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_HIGHEST);
 #elif defined(__linux__)
   (void)setpriority(PRIO_PROCESS, id_t(syscall(SYS_gettid)), -10);
 #endif
