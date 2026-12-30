@@ -1,0 +1,151 @@
+// TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
+// In every page of the native shell, before anything of the page's: what a preload script gets from
+// require('electron') (contextBridge, ipcRenderer, webUtils), over the system web view's message handler.
+// node/electron.js puts the preload in, and a secret (T) without which the shell drops a message: a page
+// that finds the handler by itself can send nothing. Nothing here hands T out.
+(function (T, ENV, preloads) {
+  'use strict';
+  const box = window.webkit ? window.webkit.messageHandlers.td : window.chrome.webview;
+  const raw = box.postMessage.bind(box);
+  const stringify = JSON.stringify;
+  const { isArray } = Array;
+  const { keys, defineProperty, create } = Object;
+  const btoa1 = window.btoa.bind(window);
+  const atob1 = window.atob.bind(window);
+  const log = console.error.bind(console);
+
+  // Bytes go as base64 (node/values.js, the other end).
+  const b64 = (u8) => { let s = ''; for (let i = 0; i < u8.length; i += 32768) s += String.fromCharCode.apply(null, u8.subarray(i, i + 32768)); return btoa1(s); };
+  const un64 = (s) => { const d = atob1(s); const u = new Uint8Array(d.length); for (let i = 0; i < d.length; i++) u[i] = d.charCodeAt(i); return u; };
+  function enc(v, depth) {
+    if (v === undefined) return { $u: 1 };
+    if (v === null || typeof v === 'string' || typeof v === 'boolean') return v;
+    if (typeof v === 'number') return Number.isFinite(v) ? v : { $n: String(v) };
+    if (typeof v === 'bigint') return { $i: String(v) };
+    if (typeof v !== 'object') throw new Error('An object could not be cloned.');
+    if (depth > 60) throw new Error('An object could not be cloned.');
+    if (v instanceof ArrayBuffer) return { $b: b64(new Uint8Array(v)), a: 1 };
+    if (ArrayBuffer.isView(v)) return { $b: b64(new Uint8Array(v.buffer, v.byteOffset, v.byteLength)) };
+    if (v instanceof Date) return { $d: v.getTime() };
+    if (isArray(v)) { const out = []; for (let i = 0; i < v.length; i++) out[i] = enc(v[i], depth + 1); return out; }
+    const out = {};
+    for (const k of keys(v)) if (v[k] !== undefined) out[k] = enc(v[k], depth + 1);
+    return out;
+  }
+  function dec(v) {
+    if (v === null || typeof v !== 'object') return v;
+    if (isArray(v)) { for (let i = 0; i < v.length; i++) v[i] = dec(v[i]); return v; }
+    if (typeof v.$b === 'string') { const u = un64(v.$b); return v.a ? u.buffer : u; }
+    if (v.$u === 1) return undefined;
+    if (typeof v.$n === 'string') return Number(v.$n);
+    if (typeof v.$d === 'number') return new Date(v.$d);
+    if (typeof v.$i === 'string') return BigInt(v.$i);
+    for (const k of keys(v)) v[k] = dec(v[k]);
+    return v;
+  }
+  const post = (...m) => raw(T + stringify(m));
+
+  let seq = 0;
+  const waiting = create(null);
+  const heard = create(null);
+  const event = { sender: null };
+  const add = (ch, fn, once) => { (heard[ch] = heard[ch] || []).push({ fn, once }); return ipcRenderer; };
+  const ipcRenderer = {
+    send: (ch, ...a) => post('send', ch, enc(a, 0)),
+    invoke: (ch, ...a) => new Promise((ok, no) => {
+      const id = ++seq;
+      const m = enc(a, 0);
+      waiting[id] = { ok, no, ch };
+      post('invoke', ch, m, id);
+    }),
+    on: (ch, fn) => add(ch, fn, false),
+    once: (ch, fn) => add(ch, fn, true),
+    removeListener: (ch, fn) => { heard[ch] = (heard[ch] || []).filter((x) => x.fn !== fn); return ipcRenderer; },
+    removeAllListeners: (ch) => { delete heard[ch]; return ipcRenderer; },
+  };
+  ipcRenderer.addListener = ipcRenderer.on;
+  ipcRenderer.off = ipcRenderer.removeListener;
+  const contextBridge = { exposeInMainWorld: (name, api) => defineProperty(window, name, { value: api, enumerable: true, configurable: false, writable: false }) };
+
+  // A dropped or chosen file's path: the shell sends the paths just before the page gets the files.
+  let dropped = [];
+  const known = new WeakMap();
+  const webUtils = {
+    getPathForFile: (f) => {
+      if (!(f instanceof File)) throw new TypeError('not a File');
+      if (!known.has(f)) {
+        const i = dropped.findIndex((p) => p.slice(Math.max(p.lastIndexOf('/'), p.lastIndexOf('\\')) + 1) === f.name);
+        known.set(f, i < 0 ? '' : dropped.splice(i, 1)[0]);
+      }
+      return known.get(f);
+    },
+  };
+
+  defineProperty(window, '__td', { value: (t, m) => {
+    if (t !== T) return;
+    if (m.c !== undefined) {
+      const l = heard[m.c];
+      if (!l) return;
+      const a = dec(m.a);
+      for (const x of l.slice()) {
+        if (x.once) ipcRenderer.removeListener(m.c, x.fn);
+        try { x.fn(event, ...a); } catch (e) { log(e); }
+      }
+    } else if (m.r !== undefined) {
+      const w = waiting[m.r];
+      delete waiting[m.r];
+      if (!w) return;
+      if (m.e !== undefined) w.no(new Error(`Error invoking remote method '${w.ch}': ${m.e}`));
+      else w.ok(dec(m.v));
+    } else if (m.p) dropped = m.p;
+  } });
+
+  // ---- the window's edges and title bar, where the page draws them ----
+  // The web view knows no -webkit-app-region: the style sheets say --app-region beside it.
+  const region = (e) => e.target instanceof Element && getComputedStyle(e.target).getPropertyValue('--app-region').trim() === 'drag';
+  const EDGE = 6;
+  const edge = (e) => {
+    if (!ENV.edges || ENV.max) return '';
+    const v = e.clientY < EDGE ? 'n' : e.clientY >= innerHeight - EDGE ? 's' : '';
+    return v + (e.clientX < EDGE ? 'w' : e.clientX >= innerWidth - EDGE ? 'e' : '');
+  };
+  if (ENV.edges) {
+    const root = document.documentElement ? document.documentElement.style : null;
+    let was = '';
+    addEventListener('mousemove', (e) => {
+      const at = e.buttons ? was : edge(e);
+      if (at === was) return;
+      was = at;
+      const s = root || document.documentElement.style;
+      if (at) s.setProperty('cursor', at + '-resize', 'important');
+      else s.removeProperty('cursor');
+    }, { capture: true, passive: true });
+  }
+  addEventListener('mousedown', (e) => {
+    if (e.button !== 0) return;
+    const at = edge(e);
+    if (at) post('size', at);
+    else if (!region(e)) return;
+    else post(e.detail === 2 ? 'zoom' : 'move');
+    e.preventDefault();
+    e.stopImmediatePropagation();
+  }, true);
+
+  // ---- what goes wrong in the page ----
+  const line = (a) => { let s = ''; for (const x of a) { try { s += (s ? ' ' : '') + (typeof x === 'string' ? x : x instanceof Error ? x.stack && x.stack.includes(x.message) ? x.stack : `${x.name}: ${x.message}\n${x.stack || ''}` : stringify(x)); } catch { s += ' [object]'; } } return s.slice(0, 4000); };
+  const LEVELS = { debug: 0, log: 1, info: 1, warn: 2, error: 3 };
+  for (const k of keys(LEVELS)) {
+    const own = console[k].bind(console);
+    console[k] = (...a) => { own(...a); if (ENV.log || LEVELS[k] > 1) post('log', LEVELS[k], line(a)); };
+  }
+  addEventListener('error', (e) => {
+    if (e.message) post('log', 3, `Uncaught ${e.message} (${e.filename || ''}:${e.lineno || 0})`);
+    else if (e.target && e.target !== window) post('log', 3, `Not loaded: ${e.target.src || e.target.href || e.target.tagName}`);
+  }, true);
+  addEventListener('unhandledrejection', (e) => post('log', 3, 'Uncaught (in promise) ' + line([e.reason])));
+
+  for (const preload of preloads) {
+    const need = (m) => { if (m === 'electron') return { contextBridge, ipcRenderer, webUtils, webFrame: {} }; throw new Error(`module not found: ${m}`); };
+    try { preload(need, { platform: ENV.platform, arch: ENV.arch, versions: {}, env: {}, argv: [], type: 'renderer' }, {}, { exports: {} }); } catch (e) { post('log', 3, 'preload: ' + line([e])); }
+  }
+})
