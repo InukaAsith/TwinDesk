@@ -145,6 +145,16 @@ const tests = {
     assert.deepStrictEqual(got, [Math.round(d.size.width * d.scaleFactor), Math.round(d.size.height * d.scaleFactor), 'monitor']);
     w.destroy();
   },
+  async 'what a page remembers'() {
+    const open = async (partition) => { const w = make({ webPreferences: partition ? { partition } : {} }); await w.loadFile(path.join(__dirname, 'page.html')); return w; };
+    const ask = async (code, partition) => { const w = await open(partition); const v = await w.webContents.executeJavaScript(code); await sleep(300); w.destroy(); await sleep(1500); return v; };
+    await ask('localStorage.setItem("kept", "yes")');
+    assert.strictEqual(await ask('localStorage.getItem("kept")', 'plugin-x'), null);
+    assert.strictEqual(await ask('localStorage.getItem("kept")'), 'yes');
+    const w = await open(); // one page closing as another starts
+    w.destroy();
+    for (let i = 0; i < 5; i++) { await sleep(60 * i); (await open()).destroy(); }
+  },
   async 'the clipboard'() {
     clipboard.writeText('héllo\n"x"');
     assert.strictEqual(clipboard.readText(), 'héllo\n"x"');

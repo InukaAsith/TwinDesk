@@ -39,6 +39,7 @@ private:
   // The page. The web view takes a moment to be there: what's asked of it before waits.
   void make();
   void made(ICoreWebView2Controller *c);
+  void again(HRESULT why);
   void ready();
   void web(std::function<void()> fn);
   void message(const std::string &s);
@@ -59,6 +60,7 @@ private:
   bool ready_ = false, none_ = false; // none: this computer has no WebView2
   bool transparent_ = false, framed_ = true, thick_ = true, resizable_ = true, shown_ = false, hid_ = false, plugin_ = false, throttle_ = true;
   bool own_ = false, through_ = false, skip_ = false, max_ = false, min_ = false, full_ = false, focused_ = false, placing_ = false;
+  int tries_ = 0;
   std::string url_; // what the engine loads
   UINT64 nav_ = 0; // the load that counts
   Rect at_;
