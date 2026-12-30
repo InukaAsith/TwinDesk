@@ -12,6 +12,7 @@
 #include <initializer_list>
 #include <string>
 #include <string_view>
+#include <type_traits>
 #include <utility>
 #include <unordered_map>
 #include <vector>
@@ -37,8 +38,7 @@ public:
   Json(bool b) : kind_(Bool), num_(b) {}
   Json(double d) : kind_(Number), num_(d) {}
   Json(int d) : kind_(Number), num_(d) {}
-  Json(int64_t d) : kind_(Number), num_(double(d)) {}
-  Json(uint64_t d) : kind_(Number), num_(double(d)) {}
+  template <class T, std::enable_if_t<std::is_integral_v<T>, int> = 0> Json(T d) : kind_(Number), num_(double(d)) {} // a Mac's size_t is neither int64_t nor uint64_t
   Json(const char *s) : kind_(String), str_(s) {}
   Json(std::string s) : kind_(String), str_(std::move(s)) {}
   Json(List l) : kind_(Array), list_(std::move(l)) {}
