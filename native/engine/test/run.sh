@@ -6,23 +6,30 @@ cd "$(dirname "$0")/.."
 mkdir -p out
 cc="${CXX:-c++} -std=c++17 -O1 -g -Wall -Wextra -Werror -Wno-missing-field-initializers -fsanitize=address,undefined -fno-sanitize-recover=all"
 ids=
-for f in loop web pcscreen screen test/pcscreen quiet server pairing link links meshstore meshpairing meshserver pairsync discovery clip cliprules test/clip test/keeper test/finder test/guest test/host test/pairing test/meshhost test/meshpair test/pairsync test/json; do $cc -c $f.cpp -o "out/$(echo $f | tr / -).o" & ids="$ids $!"; done
+# kvm's
 for f in layout layoutsync keys portals test/layout test/layoutsync test/keys; do $cc -c $f.cpp -o "out/$(echo $f | tr / -).o" & ids="$ids $!"; done
+
+# everyone else's
+for f in loop web turn pcscreen screen test/pcscreen quiet server pairing link links meshstore meshpairing meshserver pairsync discovery clip cliprules test/clip test/keeper test/finder test/guest test/host test/pairing test/meshhost test/meshpair test/pairsync test/turn test/json; do $cc -c $f.cpp -o "out/$(echo $f | tr / -).o" & ids="$ids $!"; done
 for id in $ids; do wait "$id"; done
-$cc out/layout.o out/test-layout.o -o out/layout-test
-$cc out/layout.o out/layoutsync.o out/cliprules.o out/test-layoutsync.o -o out/layoutsync-test -lcrypto
-$cc out/layout.o out/keys.o out/portals.o out/test-keys.o -o out/keys-test
-$cc out/loop.o out/web.o out/quiet.o out/server.o out/pairing.o out/test-host.o -o out/host-test -lssl -lcrypto
+$cc out/loop.o out/web.o out/turn.o out/quiet.o out/server.o out/pairing.o out/test-host.o -o out/host-test -lssl -lcrypto
 $cc out/loop.o out/pairing.o out/test-pairing.o -o out/pairing-test -lcrypto
-$cc out/loop.o out/web.o out/quiet.o out/meshserver.o out/meshpairing.o out/meshstore.o out/pairing.o out/test-meshhost.o -o out/meshhost-test -lssl -lcrypto
+$cc out/loop.o out/web.o out/turn.o out/quiet.o out/meshserver.o out/meshpairing.o out/meshstore.o out/pairing.o out/test-meshhost.o -o out/meshhost-test -lssl -lcrypto
 $cc out/loop.o out/meshpairing.o out/meshstore.o out/pairing.o out/test-meshpair.o -o out/meshpair-test -lcrypto
 $cc out/pairsync.o out/test-pairsync.o -o out/pairsync-test
+$cc out/loop.o out/turn.o out/test-turn.o -o out/turn-test -lcrypto
 $cc out/test-json.o -o out/json-test
 $cc out/loop.o out/web.o out/quiet.o out/link.o out/links.o out/meshstore.o out/test-keeper.o -o out/keeper-test -lssl -lcrypto
 $cc out/clip.o out/cliprules.o out/test-clip.o -o out/clip-test -lcrypto
 $cc out/loop.o out/discovery.o out/test-finder.o -o out/finder-test
 $cc out/loop.o out/web.o out/quiet.o out/link.o out/test-guest.o -o out/guest-test -lssl -lcrypto
 $cc out/pcscreen.o out/screen.o out/test-pcscreen.o -o out/pcscreen-test
+
+# kvm's
+$cc out/layout.o out/test-layout.o -o out/layout-test
+$cc out/layout.o out/layoutsync.o out/cliprules.o out/test-layoutsync.o -o out/layoutsync-test -lcrypto
+$cc out/layout.o out/keys.o out/portals.o out/test-keys.o -o out/keys-test
+
 [ -n "$WS_MODULE" ] || [ -d out/node_modules/ws ] || npm install --silent --no-save --prefix out ws@8 >/dev/null
 
 seed=${1:-$(date +%s)}; n=$((seed % 1000000)); bad=
@@ -37,5 +44,5 @@ case "${2:-1}" in 1) part "node test/json.js out/json-test" "node test/pairsync.
   "node test/pairing.js out/pairing-test 450 $seed" "node test/pairing.js out/pairing-test 450 $((seed + 450))" \
   "node test/pairing.js out/meshpair-test 300 $seed mesh" "node test/pairing.js out/meshpair-test 300 $((seed + 300)) mesh";; esac
 case "${2:-2}" in 2) part "sh test/lane.sh $seed" "node test/link.js out/guest-test $n" "node test/links.js out/keeper-test $n" "node test/discovery.js out/finder-test $n" "node test/pcscreen.js out/pcscreen-test $n";; esac
-case "${2:-3}" in 3) part "node test/server.js out/host-test" "node test/meshserver.js out/meshhost-test '' $n";; esac
+case "${2:-3}" in 3) part "node test/turn.js out/turn-test 200 $n" "node test/oneport.js out/host-test" "node test/oneport.js out/meshhost-test '' mesh" "node test/server.js out/host-test" "node test/meshserver.js out/meshhost-test '' $n";; esac
 exit ${bad:-0}
