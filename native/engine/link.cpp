@@ -1,5 +1,6 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
 #include "link.h"
+#include "js.h"
 #include "crypto.h"
 #include "routes.h"
 
@@ -16,24 +17,7 @@ std::string osOf(const Json &o) {
   return "mac"; // a host without `os` is an older Mac
 }
 std::string at(const std::string &address, int port) { return address + ":" + std::to_string(port); }
-std::string cut(const std::string &s, size_t units) { // slice(0, units), as JavaScript counts
-  size_t k = 0;
-  for (size_t n = 0; k < s.size(); n++) {
-    const uint8_t c = uint8_t(s[k]);
-    const size_t len = c < 0x80 ? 1 : c < 0xe0 ? 2 : c < 0xf0 ? 3 : 4;
-    if (len == 4 && ++n > units) break;
-    if (n >= units) break;
-    k += len;
-  }
-  return s.substr(0, k);
-}
-std::string str(const Json &v) { // String(v)
-  if (v.kind() != Json::Array) return v.kind() == Json::String ? v.s() : v.kind() == Json::Object ? "[object Object]" : v.text();
-  std::string o;
-  for (size_t k = 0; k < v.list().size(); k++) o += (k ? "," : "") + (v.at(k).kind() == Json::Null ? "" : str(v.at(k)));
-  return o;
-}
-bool truthy(const Json &v) { return v.kind() == Json::Array || v.kind() == Json::Object || bool(v); }
+using js::cut, js::str, js::truthy;
 bool either(const std::string &s, std::initializer_list<const char *> l) {
   return std::any_of(l.begin(), l.end(), [&](const char *x) { return s == x; });
 }
