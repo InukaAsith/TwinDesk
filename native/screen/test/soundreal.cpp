@@ -9,6 +9,11 @@
 #include <cstdlib>
 #include <cstring>
 #include <thread>
+#ifdef _WIN32
+#include <windows.h>
+#else
+#include <unistd.h>
+#endif
 
 using namespace td;
 
@@ -40,44 +45,55 @@ int main(int argc, char **argv) {
   int bad = 0;
   Tone own{1000};
   auto s = system->play("", [&](float *b, size_t n, int64_t a) { own(b, n, a); });
-  std::thread other([&] {
-    const std::string c = std::string("\"") + argv[0] + "\" 2000";
-#ifdef _WIN32
-    ::system(("\"" + c + "\"").c_str());
-#else
-    if (::system(c.c_str())) printf("the second copy failed\n");
-#endif
-  });
-  sleep(500);
-  std::mutex lock;
-  std::vector<float> heard;
+  // The other program: first one that isn't TwinDesk's, then as if it were (all this one started is left out), and started later.
+  std::vector<float> heard[2];
   std::string failed;
-  {
-    // Not the family of this one: Windows leaves out a process and all it started, a Mac this very process.
+  std::mutex lock;
+  for (int round = 0; round < 2; round++) {
+    const auto play = [&] {
+      const std::string c = std::string("\"") + argv[0] + "\" 2000";
 #ifdef _WIN32
-    const char *without = "4";
+      ::system(("\"" + c + "\"").c_str());
 #else
-    const char *without = "1";
+      if (::system(c.c_str())) printf("the second copy failed\n");
 #endif
-    const auto c = system->capture(without, [&](const float *b, size_t n) {
-      std::lock_guard<std::mutex> g(lock);
-      if (heard.size() < size_t(kSoundRate) * 20) heard.insert(heard.end(), b, b + n * 2);
-    }, [&](const std::string &why) {
-      std::lock_guard<std::mutex> g(lock);
-      failed = why;
-    });
-    sleep(3500);
+    };
+    std::thread other;
+    if (!round) other = std::thread(play), sleep(500);
+#ifdef _WIN32
+    const std::string without = round ? std::to_string(GetCurrentProcessId()) : "4";
+#else
+    const std::string without = std::to_string(round ? getpid() : 99999999);
+#endif
+    {
+      const auto c = system->capture(without, [&](const float *b, size_t n) {
+        std::lock_guard<std::mutex> g(lock);
+        if (heard[round].size() < size_t(kSoundRate) * 20) heard[round].insert(heard[round].end(), b, b + n * 2);
+      }, [&](const std::string &why) {
+        std::lock_guard<std::mutex> g(lock);
+        failed = why;
+      });
+      if (round) sleep(300), other = std::thread(play), sleep(2500); // until it's noticed
+      if (round) {
+        std::lock_guard<std::mutex> g(lock);
+        heard[1].clear();
+      }
+      sleep(round ? 1800 : 3500);
+    }
+    other.join();
   }
-  other.join();
   printf("played %.2f s in 4.0 s or more, sounds %.1f ms after it's asked for\n", double(own.asked) / kSoundRate, double(own.after) / 1000);
   if (!l.empty() && own.asked < uint64_t(kSoundRate) * 3) printf("FAIL: the speaker doesn't ask for sound\n"), bad = 1;
   s.reset();
-  const auto level = [&](double hz) {
+  const auto level = [&](const std::vector<float> &heard, double hz) {
     double re = 0, im = 0;
     const size_t n = heard.size() / 2, from = n / 3;
     for (size_t k = from; k < n; k++) re += double(heard[k * 2]) * std::cos(6.283185307179586 * hz * double(k) / kSoundRate), im += double(heard[k * 2]) * std::sin(6.283185307179586 * hz * double(k) / kSoundRate);
     return n > from ? 2 * std::sqrt(re * re + im * im) / double(n - from) : 0;
   };
-  printf("captured %.2f s in 3.5 s; the other's tone %.4f, our own %.4f of 0.05%s%s\n", double(heard.size()) / 2 / kSoundRate, level(2000), level(1000), failed.empty() ? "" : "; ", failed.c_str());
+  const double theirs = level(heard[0], 2000), mine = level(heard[0], 1000), family = level(heard[1], 2000);
+  printf("captured %.2f s in 3.5 s; another program's tone %.4f, our own %.4f, one of ours that started later %.4f (%.2f s) of 0.05%s%s\n", double(heard[0].size()) / 2 / kSoundRate, theirs, mine, family,
+         double(heard[1].size()) / 2 / kSoundRate, failed.empty() ? "" : "; ", failed.c_str());
+  if (theirs > 0.04 && (mine > 0.001 || family > 0.001)) printf("FAIL: TwinDesk's own sound is in it\n"), bad = 1;
   return bad;
 }

@@ -7,6 +7,8 @@
 #import <ScreenCaptureKit/ScreenCaptureKit.h>
 #include "../sound.h"
 #include <atomic>
+#include <libproc.h>
+#include <set>
 #include <mach/mach_time.h>
 #include <unistd.h>
 
@@ -118,6 +120,8 @@ public:
   std::function<void(const std::string &)> failed;
   SCStream *stream = nil;
   TDSoundOut *out = nil;
+  pid_t parent = 0;
+  std::set<pid_t> without; // TwinDesk's programs left out now
   bool ended = false;
   std::atomic<bool> dead{false};
 
@@ -156,6 +160,50 @@ public:
 };
 
 namespace {
+
+// Of that program's family: itself, what it started, and what those did.
+bool family(pid_t p, pid_t head) {
+  for (int k = 0; k < 8 && p > 1; k++) {
+    if (p == head) return true;
+    proc_bsdinfo i{};
+    if (proc_pidinfo(p, PROC_PIDTBSDINFO, 0, &i, sizeof i) != int(sizeof i)) return false;
+    p = pid_t(i.pbi_ppid);
+  }
+  return false;
+}
+// TwinDesk's own programs, which play the other devices' sound: sharing sound both ways would send that straight back.
+NSArray *ours(SCShareableContent *content, pid_t parent, std::set<pid_t> &ids) {
+  NSString *me = [NSRunningApplication runningApplicationWithProcessIdentifier:parent].bundleIdentifier;
+  NSMutableArray *l = [NSMutableArray new];
+  for (SCRunningApplication *a in content.applications)
+    if (family(a.processID, parent) || (me.length && ([a.bundleIdentifier isEqualToString:me] || [a.bundleIdentifier hasPrefix:[me stringByAppendingString:@"."]]))) [l addObject:a], ids.insert(a.processID);
+  return l;
+}
+// Those that start later are left out too: looked for every two seconds.
+void again(std::weak_ptr<ScreenSound> w) {
+  dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 2 * NSEC_PER_SEC), dispatch_get_global_queue(QOS_CLASS_UTILITY, 0), ^{
+    if (const auto s = w.lock(); !s || s->dead) return;
+    [SCShareableContent getShareableContentExcludingDesktopWindows:NO onScreenWindowsOnly:NO completionHandler:^(SCShareableContent *content, NSError *) {
+      const auto s = w.lock();
+      if (!s || s->dead) return;
+      SCStream *stream = nil;
+      SCContentFilter *f = nil;
+      {
+        std::lock_guard<std::mutex> l(s->lock);
+        if (s->ended) return;
+        std::set<pid_t> ids;
+        NSArray *a = ours(content, s->parent, ids);
+        SCDisplay *display = content.displays.firstObject;
+        if (display && ids != s->without) {
+          s->without = ids, stream = s->stream;
+          f = [[SCContentFilter alloc] initWithDisplay:display excludingApplications:a exceptingWindows:@[]];
+        }
+      }
+      if (f) [stream updateContentFilter:f completionHandler:^(NSError *) {}];
+      again(w);
+    }];
+  });
+}
 
 NSString *said(NSError *e) { return e.localizedDescription ?: @"Screen Recording?"; }
 
@@ -211,26 +259,23 @@ public:
     return u;
   }
 
-  // TwinDesk's own stays out: this program, and the app it belongs to.
+  // TwinDesk's own stays out: this program, the app it belongs to, and all that one started.
   std::unique_ptr<SoundStream> capture(const std::string &app, Got got, std::function<void(const std::string &)> failed) override {
     const auto s = std::make_shared<ScreenSound>();
-    s->got = std::move(got), s->failed = std::move(failed);
+    s->got = std::move(got), s->failed = std::move(failed), s->parent = app.empty() || !atoi(app.c_str()) ? getppid() : pid_t(atoi(app.c_str()));
     [SCShareableContent getShareableContentExcludingDesktopWindows:NO onScreenWindowsOnly:NO completionHandler:^(SCShareableContent *content, NSError *error) {
       SCDisplay *display = content.displays.firstObject;
       if (!display) return s->fail(std::string("no display to capture audio from: ") + said(error).UTF8String);
       SCStreamConfiguration *c = [SCStreamConfiguration new];
       c.capturesAudio = YES, c.excludesCurrentProcessAudio = YES, c.sampleRate = kSoundRate, c.channelCount = 2;
       c.width = c.height = 2, c.minimumFrameInterval = CMTimeMake(1, 1); // it always captures the picture too: tiny and slow
-      const pid_t parent = app.empty() ? getppid() : pid_t(atoi(app.c_str()));
-      NSString *me = [NSRunningApplication runningApplicationWithProcessIdentifier:parent].bundleIdentifier;
-      NSMutableArray *ours = [NSMutableArray new];
-      for (SCRunningApplication *a in content.applications)
-        if (a.processID == parent || (me && ([a.bundleIdentifier isEqualToString:me] || [a.bundleIdentifier hasPrefix:[me stringByAppendingString:@"."]]))) [ours addObject:a];
-      SCContentFilter *f = [[SCContentFilter alloc] initWithDisplay:display excludingApplications:ours exceptingWindows:@[]];
+      std::set<pid_t> ids;
+      SCContentFilter *f = [[SCContentFilter alloc] initWithDisplay:display excludingApplications:ours(content, s->parent, ids) exceptingWindows:@[]];
       SCStream *stream;
       {
         std::lock_guard<std::mutex> l(s->lock);
         if (s->ended) return;
+        s->without = ids;
         s->out = [TDSoundOut new];
         s->out->to = s;
         stream = s->stream = [[SCStream alloc] initWithFilter:f configuration:c delegate:s->out];
@@ -239,7 +284,8 @@ public:
       if (![stream addStreamOutput:s->out type:SCStreamOutputTypeAudio sampleHandlerQueue:dispatch_queue_create("twindesk.sound.in", DISPATCH_QUEUE_SERIAL) error:&bad])
         return s->fail(std::string("audio output: ") + said(bad).UTF8String);
       [stream startCaptureWithCompletionHandler:^(NSError *e) {
-        if (e) s->fail(std::string("audio capture: ") + said(e).UTF8String);
+        if (e) return s->fail(std::string("audio capture: ") + said(e).UTF8String);
+        again(s);
       }];
     }];
     return std::make_unique<ScreenStream>(s);
