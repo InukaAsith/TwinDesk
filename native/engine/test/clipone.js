@@ -9,8 +9,12 @@ const { ROOT, EventEmitter, World, compare, png, PART } = require('./clipworld.j
 delete process.env.WAYLAND_DISPLAY; process.env.XDG_SESSION_TYPE = 'x11'; // linux/wlclip.js: Electron's clipboard, which is the world's
 const CLIP = { linux: require(path.join(ROOT, 'linux/clip.js')), windows: require(path.join(ROOT, 'windows/clip.js')), mac: require(path.join(ROOT, 'mac/clipboard.js')).Clipboard };
 
+let sys = 'linux'; // the one that's played: they look at it
+Object.defineProperty(process, 'platform', { get: () => ({ mac: 'darwin', windows: 'win32' }[sys] || 'linux') });
+
 class One extends World {
   begin() {
+    sys = this.sys;
     this.ctx = null; this.sessions = 0;
     const popup = (kind, p) => this.say(['popup', p]);
     if (this.sys === 'mac') {
