@@ -2,6 +2,10 @@
 #include "portals.h"
 #include <set>
 
+#ifdef __clang__ // JavaScript rounds after every step: a multiplication and an addition in one (Apple's processors) end in another digit
+#pragma STDC FP_CONTRACT OFF
+#endif
+
 namespace td {
 namespace portals {
 namespace {
