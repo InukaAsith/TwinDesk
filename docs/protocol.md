@@ -144,6 +144,10 @@ vectors are in `shared/test/inputlane-vectors.json`, and `native/tdfast` is test
   and a **fence** (the `route`, `mn` and totals of the moves before it). It goes on the lane and on
   the session. The receiver applies whichever copy comes first, drops the duplicate, and holds back
   any gap until it's filled. The session copy always comes.
+- **Lanes of their own (`ka`), from the C++ engine.** A key or a scroll may carry `ka`, the number of the last key or click before it on
+  this crossing: it waits for that one only, so a lost scroll holds up neither keys nor the scrolls after it. Clicks, gestures, and
+  Shift, Ctrl, Alt, Meta, Fn and Caps Lock carry none and wait for everything before them. A MOVE then names the last click instead of the
+  last event, so keys and scrolls never hold the pointer up. An app that doesn't know `ka` ignores it and keeps the strict order.
 - **A click never overtakes a move, and a move never overtakes a click.** A MOVE whose `es` is newer
   than the last event applied waits for that event. An event first applies its fence, so the click
   lands exactly where the pointer was.
