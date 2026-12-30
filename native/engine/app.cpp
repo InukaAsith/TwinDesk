@@ -701,7 +701,7 @@ private:
     if (sound_) o.set("audio", over(o["audio"], sound_->view()));
     if (box_) o.set("files", over(o["files"], box_->view()));
     if (fclip_) o.ref("files").set("clip", fclip_->view());
-    o.set("startup", false), o.set("deck", Json());
+    o.set("startup", startup_), o.set("deck", Json());
     if (screens_) {
       const Json v = screens_->view();
       Json p = over(over(settings_["pcScreen"], base_["pcScreen"]), v["share"]);
@@ -732,6 +732,22 @@ private:
     });
   }
 
+  // General › Start with Windows. Asked for again when the window opens: Task Manager can turn it off.
+  static Json login() { return Json{{"path", self()}, {"args", Json::List{"--hidden"}}}; }
+  void startup() {
+    if (kWin && !self().empty()) window_->call("app.logins", login(), [this](const Json &v) {
+      const bool on = v["openAtLogin"].yes();
+      if (on != startup_) startup_ = on, push();
+    });
+  }
+  void startup(bool on) {
+    if (!kWin) return missing("setStartup");
+    if (self().empty()) return;
+    Json a = login();
+    a.set("on", on);
+    window_->send("app.login", a), startup();
+  }
+
   // ---- the window ----
 
   void in(const Json &m) { window_->send("win.js", Json{{"id", win_}, {"code", "window.__td&&__td(" + Json(token_).text() + "," + m.text() + ")"}}); }
@@ -745,6 +761,7 @@ private:
       if (!tab.empty()) loaded_ ? page("go", tab) : void(go_ = tab);
       return;
     }
+    startup();
     win_ = ++ids_, loaded_ = shown_ = minimized_ = maximized_ = false, go_ = tab, token_ = randomHex(24);
     const Json &b = settings_["windows"]["main"], &area = sys_["displays"].at(0)["workArea"];
     const int w = b["width"].i(900), h = b["height"].i(680);
@@ -924,6 +941,7 @@ private:
       for (const char *k : {"linked", "shared", "locked"}) if (a[k].kind() == Json::Bool) kvm_->one([&, on = a[k].yes()](Kvm &x) { *k == 'l' && k[1] == 'i' ? x.setLinked(on) : *k == 's' ? x.setShared(on) : x.setLocked(on); });
       input("kvm", a);
     } else if (name == "setKeys") input("keys", a);
+    else if (name == "setStartup") startup(a.yes());
     else if (name == "setFiles") input("files", a);
     else if (name == "setPhone") {
       if (change("phone", a)) driven();
@@ -1037,7 +1055,7 @@ private:
   std::set<std::string> told_;
   int ids_ = 0, win_ = 0, tray_ = 0, pushing_ = 0, udp_ = 0;
   int64_t invitedUntil_ = 0, qrUntil_ = 0, crashed_ = 0;
-  bool loaded_ = false, shown_ = false, maximized_ = false, minimized_ = false, again_ = false;
+  bool loaded_ = false, shown_ = false, maximized_ = false, minimized_ = false, again_ = false, startup_ = false;
   RoleSwap in_, out_;
   std::unique_ptr<WindowPipe> window_;
   std::unique_ptr<Quiet> quiet_;
