@@ -313,8 +313,8 @@ public:
   }
 
   void start() override {
-    line_->near = std::static_pointer_cast<Far>(shared_from_this());
-    far([](const std::shared_ptr<Line> &line) {
+    line_->mine = std::static_pointer_cast<Far>(shared_from_this());
+    there([](const std::shared_ptr<Line> &line) {
       Wire &w = *line->wire;
       const std::weak_ptr<Line> me = line;
       w.onOpen = [me] {
@@ -340,7 +340,7 @@ public:
   void write(std::string b) override {
     if (over_ || ending_ || b.empty()) return;
     waiting_ += b.size();
-    far([b = std::move(b)](const std::shared_ptr<Line> &l) mutable {
+    there([b = std::move(b)](const std::shared_ptr<Line> &l) mutable {
       l->written += b.size();
       l->wire->write(std::move(b));
       l->drained();
@@ -350,18 +350,18 @@ public:
   void pause(bool on) override {
     if (paused_ == on || over_) return;
     paused_ = on;
-    far([on](const std::shared_ptr<Line> &l) { l->held = on, l->pause(); });
+    there([on](const std::shared_ptr<Line> &l) { l->held = on, l->pause(); });
     if (!on) home_.post([me = weak_from_this()] { if (const auto s = me.lock()) static_cast<Far &>(*s).told(); });
   }
   void idle(int ms) override {
     if (over_) return;
     idle_ = ms;
-    far([ms](const std::shared_ptr<Line> &l) { l->wire->idle(ms); });
+    there([ms](const std::shared_ptr<Line> &l) { l->wire->idle(ms); });
   }
   void end() override {
     if (ending_ || over_) return;
     ending_ = true, paused_ = false;
-    far([](const std::shared_ptr<Line> &l) { l->held = false, l->wire->end(); });
+    there([](const std::shared_ptr<Line> &l) { l->held = false, l->wire->end(); });
   }
   void destroy() override {
     if (over_) return;
@@ -369,7 +369,7 @@ public:
     home_.cancel(late_);
     late_ = 0;
     in_.clear();
-    far([](const std::shared_ptr<Line> &l) { l->wire->destroy(); });
+    there([](const std::shared_ptr<Line> &l) { l->wire->destroy(); });
   }
   std::string fingerprint() const override { return fp_; }
 
@@ -382,7 +382,7 @@ private:
   };
   struct Line { // the far end; but for the box, only on its thread
     Loop *home = nullptr;
-    std::weak_ptr<Far> near;
+    std::weak_ptr<Far> mine;
     std::shared_ptr<Wire> wire;
     size_t written = 0, unread = 0; // written: not told yet that it's gone
     bool held = false;
@@ -403,11 +403,11 @@ private:
         if (box.posted) return;
         box.posted = true;
       }
-      home->post([n = near] { if (const auto s = n.lock()) s->look(); });
+      home->post([n = mine] { if (const auto s = n.lock()) s->look(); });
     }
   };
 
-  template <class F> void far(F &&fn) {
+  template <class F> void there(F &&fn) {
     net_->post([line = line_, fn = std::make_shared<std::decay_t<F>>(std::forward<F>(fn))] { (*fn)(line); });
   }
 
@@ -452,7 +452,7 @@ private:
     if (over_) return;
     in_ = all.substr(at);
     if (at) {
-      far([at](const std::shared_ptr<Line> &l) { l->unread -= at, l->pause(); });
+      there([at](const std::shared_ptr<Line> &l) { l->unread -= at, l->pause(); });
     }
     if (!closed_) return;
     if (!in_.empty() && why_ != "stalled") {
