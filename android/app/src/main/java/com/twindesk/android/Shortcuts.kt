@@ -19,7 +19,7 @@ class Shortcuts(core: Core) : Feature(core) {
                 .setIcon(IconCompat.createWithResource(core.ctx, R.mipmap.ic_launcher))
                 .setCategories(setOf(category))
                 .setLongLived(true)
-                .setIntent(Intent(core.ctx, MainActivity::class.java).setAction(Intent.ACTION_VIEW))
+                .setIntent(Intent(core.ctx, HomeActivity::class.java).setAction(Intent.ACTION_VIEW))
                 .build()
             ShortcutManagerCompat.removeAllDynamicShortcuts(core.ctx)
             ShortcutManagerCompat.pushDynamicShortcut(core.ctx, s)

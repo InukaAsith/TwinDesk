@@ -293,13 +293,13 @@
     let look = 'own', tone = '';
     const pick = () => onChange(tone ? look + '-' + tone : look === 'own' ? '' : look);
     const shade = UI.segmented([{ value: '', label: t('Automatic') }, { value: 'dark', label: t('Dark') }, { value: 'light', label: t('Light') }], (v) => { tone = v; pick(); });
-    const looks = UI.pictures([['own', t('Default')], ['glass', 'Liquid Glass'], ['flat', t('Flat')], ['first', '3.6.4'], ['classic', t('Classic')]]
-      .map(([value, label]) => ({ value, label, image: UI.el('span', { class: 'logo-pic' }, [UI.el('i', { class: 'logo-' + value })]) })), (v) => { look = v; pick(); }, t('Logo'));
+    const looks = UI.pictures([['own', t('Default')], ['glass', 'Liquid Glass'], ['flat', t('Flat')], ['first', '3.6.4'], ['classic', t('Classic')], ['classic-light', t('Classic Light')]]
+      .map(([value, label]) => ({ value, label, image: UI.el('span', { class: 'logo-pic' }, [UI.el('i', { class: 'logo-' + value })]) })), (v) => { if ((look + '-' + tone) === 'classic-light') tone = ''; [look, tone = tone] = v.split('-'); pick(); }, t('Logo'));
     const row = UI.row(t('Logo'), '', [shade.el, looks.el]);
     row.classList.add('logo-row');
     row.render = (v) => {
       [look, tone = ''] = (v || 'own').split('-');
-      looks.set(look);
+      looks.set(v === 'classic-light' ? v : look);
       shade.set(tone);
     };
     return row;

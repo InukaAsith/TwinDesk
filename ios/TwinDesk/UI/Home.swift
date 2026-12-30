@@ -692,10 +692,17 @@ struct MeCard: View {
                 }
             }
             if compact { Text(core.store.deviceName).font(.subheadline.weight(.semibold)).lineLimit(1) }
-            Button { ui.open(.connection) } label: {
-                DenseRow(symbol: core.store.flag("ble", true) ? "dot.radiowaves.left.and.right" : "wifi", color: TDColor.accent, title: tr("Discoverable"),
-                         hint: core.store.flag("ble", true) ? tr("On any network nearby") : tr("On this network")) { Image(systemName: "chevron.right").foregroundStyle(.tertiary) }
-            }.buttonStyle(.plain)
+            // Who can find it: other phones, and devices off this network over Bluetooth.
+            let phones = Binding(get: { _ = core.tick; return core.peer.on }, set: { core.peer.set("peer.on", $0) })
+            let ble = Binding(get: { _ = core.tick; return core.ble.on }, set: { core.ble.setOn($0) })
+            if compact {
+                Toggle(isOn: phones) { Text(tr("Phones")).font(.caption).lineLimit(1) }
+                Toggle(isOn: ble) { Text(tr("Bluetooth")).font(.caption).lineLimit(1) }
+            } else {
+                ToggleRow(symbol: "iphone.radiowaves.left.and.right", title: tr("Connect with phones"), detail: core.peer.on ? tr("Phones, tablets and TVs nearby can find this one") : tr("Off: hidden from other devices"), on: phones)
+                Divider()
+                ToggleRow(symbol: "dot.radiowaves.left.and.right", title: tr("Discoverable over Bluetooth"), detail: core.ble.on ? tr("On any network nearby") : tr("On this network"), on: ble)
+            }
         }
     }
 }

@@ -17,7 +17,6 @@ enum SearchIndex {
         Entry(en: "Use the phone as a touchpad", title: { tr("Use the phone as a touchpad") }, k: "phone as mouse, trackpad, touchpad, remote control, pointer, air mouse", page: "remote", dir: "p2c"),
         Entry(en: "Air mouse", title: { tr("Air mouse") }, k: "gyro, point phone, motion, wave, laser, pointer", page: "remote", dir: "p2c"),
         Entry(en: "Present slides", title: { tr("Present slides") }, k: "presentation, slides, powerpoint, keynote, clicker, laser pointer, next slide", page: "remote", dir: "p2c"),
-        Entry(en: "Gamepad", title: { tr("Gamepad") }, k: "game controller, joystick, play games, xbox", page: "remote", dir: "p2c"),
         Entry(en: "Deck: buttons on the phone for the computer", title: { tr("Deck: buttons on the phone for the computer") }, k: "stream deck, macro, shortcuts, buttons, tiles, launcher, hotkeys", page: "deck", dir: "p2c"),
         Entry(en: "Open the Deck", title: { tr("Open the Deck") }, k: "deck full screen, stream deck, buttons", page: "deck", dir: ""),
         Entry(en: "Snap windows from the phone", title: { tr("Snap windows from the phone") }, k: "window layout, tile windows, arrange windows, split screen, snap", page: "deck", dir: "p2c"),

@@ -49,7 +49,7 @@
   };
   // Away: the pages that are only the device itself (its screen, its apps, its photos, its terminal…) go;
   // the rest stay, with what's kept here (history, queues, settings).
-  const AWAY_HIDE = ['papps', 'apps', 'remote', 'camera', 'controller', 'terminal', 'mount', 'mirror', 'ios-mirror', 'pfiles', 'phone', 'biounlock'];
+  const AWAY_HIDE = ['papps', 'apps', 'remote', 'gamepad', 'camera', 'controller', 'terminal', 'mount', 'mirror', 'ios-mirror', 'pfiles', 'phone', 'biounlock'];
   UI.AWAY_HIDE = AWAY_HIDE;
   // With nothing connected the sidebar has only these: Home, Connection, Explore, what works on its own
   // (File Sharing's shelf and Send, Audio's own speakers, Multi-device, TwinDesk Web, TwinDesk iPhone), General and About.

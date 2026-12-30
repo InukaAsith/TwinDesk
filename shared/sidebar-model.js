@@ -8,7 +8,7 @@
 (function (root) {
   // Sections that only make sense for one kind of device. Ids of all three apps (the Mac calls
   // Receive screen 'receive' and Share screen 'share', the PC and Linux 'mac-pc' and 'pc-mac').
-  const PHONE_ONLY = ['calls', 'messages', 'media', 'pfiles', 'mount', 'phone', 'remote', 'mirror', 'papps'];
+  const PHONE_ONLY = ['calls', 'messages', 'media', 'pfiles', 'mount', 'phone', 'remote', 'gamepad', 'mirror', 'papps'];
   const COMPUTER_ONLY = ['mac-pc', 'receive', 'apps', 'terminal'];
   // Global sections: the same whichever device is selected.
   // Overview is the selected device's own page (shared/ui-device-*.js); Connection is everyone's.

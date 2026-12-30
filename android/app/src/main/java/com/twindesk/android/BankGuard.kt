@@ -259,7 +259,7 @@ class BankGuard(private val core: Core) {
             Notification.Builder(ctx, CH).setSmallIcon(R.drawable.ic_stat)
                 .setContentTitle(tr("TwinDesk is fully closed"))
                 .setContentText(text).setStyle(Notification.BigTextStyle().bigText(body))
-                .setContentIntent(PendingIntent.getActivity(ctx, 19, Intent(ctx, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), PendingIntent.FLAG_IMMUTABLE))
+                .setContentIntent(PendingIntent.getActivity(ctx, 19, Intent(ctx, HomeActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), PendingIntent.FLAG_IMMUTABLE))
                 .setAutoCancel(true).build(),
         )
     }

@@ -131,7 +131,7 @@ class PcMedia(core: Core) : Feature(core) {
         val act = { icon: Int, label: String, a: String, req: Int ->
             Notification.Action.Builder(android.graphics.drawable.Icon.createWithResource(core.ctx, icon), label, Notify.action(core.ctx, ActionReceiver.PC_MEDIA, req, a)).build()
         }
-        val open = PendingIntent.getActivity(core.ctx, 20, Intent(core.ctx, MainActivity::class.java).putExtra("tab", "Media").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+        val open = PendingIntent.getActivity(core.ctx, 20, Intent(core.ctx, HomeActivity::class.java).putExtra("tab", "Media").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         val b = Notification.Builder(core.ctx, CH)
             .setSmallIcon(R.drawable.ic_stat)
             .setContentTitle(n.title)

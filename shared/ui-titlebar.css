@@ -20,7 +20,6 @@ body.has-titlebar {
   gap: 12px;
   padding-left: 12px;
   background: var(--sidebar);
-  border-bottom: 1px solid var(--line);
   -webkit-app-region: drag;
   user-select: none;
   position: relative;
@@ -29,8 +28,20 @@ body.has-titlebar {
 
 .glass #titlebar {
   background: linear-gradient(180deg, var(--sheen), transparent 60%), var(--frost);
-  border-bottom: 1px solid var(--line);
 }
+
+/* The lines: the page's top edge always. The logo in the sidebar: the sidebar's own line goes on up to the window's edge.
+   In the bar: that part draws back and the horizontal one runs on across the sidebar. (--up: below, with the logo) */
+body.has-titlebar #content { border-top: 1px solid var(--line); }
+#titlebar::before, #titlebar::after { content: ''; position: absolute; background: var(--line); pointer-events: none; transition: transform .26s cubic-bezier(.3, .7, .2, 1); }
+#titlebar::before { inset-inline-start: 0; bottom: -1px; width: 219px; height: 1px; transform: scaleX(0); transform-origin: 100% 0; }
+#titlebar::after { inset-inline-start: 219px; top: 0; width: 1px; height: 100%; transform-origin: 0 100%; }
+html[dir="rtl"] #titlebar::before { transform-origin: 0 0; }
+@container style(--up: 1) {
+  #titlebar::before { transform: none; }
+  #titlebar::after { transform: scaleY(0); }
+}
+body.setup #titlebar::before { display: none; }
 
 /* TwinDesk's mark, name and pills head the sidebar. Once the list has scrolled a little they glide up, small, into the bar
    (on the Mac, beside the window's buttons), and back when it's at the top again: always at one of the two, never between.
@@ -54,7 +65,7 @@ html[dir="rtl"] .identity :is(.app-mark, .app-word, .app-pills) { transform-orig
 .identity .app-pills > * { flex: none; margin: 0; }
 .identity .peer { position: absolute; inset-inline-start: 0; top: calc(var(--ny) + 25px); max-width: 122px; }
 .identity .who:has(.app-pills > :not([hidden])) .peer { top: 44px; }
-.identity { --up: 0; animation: brand-up linear both; animation-timeline: --side; animation-range: 0px 28px; } /* turns halfway: 14px, before the list reaches it */
+#titlebar, .identity { --up: 0; animation: brand-up linear both; animation-timeline: --side; animation-range: 0px 28px; } /* turns halfway: 14px, before the list reaches it */
 @keyframes brand-up { from { --up: 0; } to { --up: 1; } }
 .identity :is(.app-mark, .app-word) { transition: transform .26s cubic-bezier(.3, .7, .2, 1); }
 .identity .app-pills { transition: translate .12s ease-out .14s, transform .26s cubic-bezier(.3, .7, .2, 1); } /* back: down first, then under the name */
@@ -66,14 +77,14 @@ html[dir="rtl"] .identity :is(.app-mark, .app-word, .app-pills) { transform-orig
     transition: translate .12s ease-out, transform .26s cubic-bezier(.3, .7, .2, 1); } /* out from under the name first, then up */
   .identity .peer { opacity: 0; transition: opacity .08s; }
 }
-@media (prefers-reduced-motion: reduce) { .identity * { transition: none !important; } }
+@media (prefers-reduced-motion: reduce) { .identity *, #titlebar::before, #titlebar::after { transition: none !important; } }
 /* The Mac: no bar of its own, so beside the red, yellow and green. */
 body:not(.has-titlebar) .identity { --bx: 78px; --by: 20px; --in: 4px; --y: 50px; }
 html[dir="rtl"] body:not(.has-titlebar) .identity { --bx: 14px; }
 @media (display-mode: fullscreen) { body:not(.has-titlebar) .identity { --bx: 14px; } } /* they are gone there */
 /* General > Appearance > Logo and name: Title bar; and first setup, which has no sidebar: in the bar from the start. */
 html[data-brand="bar"] #side-scroll::before { height: 0; }
-:is(html[data-brand="bar"], body.setup) .identity { --up: 1; animation: none; }
+:is(html[data-brand="bar"], body.setup) :is(#titlebar, .identity) { --up: 1; animation: none; }
 
 .titlebar-controls {
   margin-inline-start: auto;

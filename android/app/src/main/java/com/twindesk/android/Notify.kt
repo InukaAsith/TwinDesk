@@ -78,7 +78,7 @@ object Notify {
     }
 
     fun openApp(ctx: Context): PendingIntent = PendingIntent.getActivity(
-        ctx, 0, Intent(ctx, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP),
+        ctx, 0, Intent(ctx, HomeActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP),
         PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
     )
 
@@ -209,7 +209,7 @@ object Notify {
     // The computer's mouse wants this phone without wireless debugging: the Accessibility switch.
     // supported: this build has the Accessibility service (the full one); else the app, which says how to get it.
     fun input(ctx: Context, name: String, supported: Boolean) {
-        val to = if (supported) Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS) else Intent(ctx, MainActivity::class.java)
+        val to = if (supported) Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS) else Intent(ctx, HomeActivity::class.java)
         val open = PendingIntent.getActivity(ctx, 10, to.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         val text = if (supported) tr("Input without wireless debugging: turn on TwinDesk in Accessibility.", "name" to name)
@@ -310,7 +310,7 @@ object Notify {
     // The computer rang this phone (Overview › Ring there): Stop here, or swipe it away.
     fun ringing(ctx: Context, name: String) = runCatching {
         val stop = action(ctx, ActionReceiver.RING_STOP, 15)
-        val open = PendingIntent.getActivity(ctx, 15, Intent(ctx, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+        val open = PendingIntent.getActivity(ctx, 15, Intent(ctx, HomeActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         nm(ctx).notify(ID_RING, Notification.Builder(ctx, CH_INVITE)
             .setSmallIcon(R.drawable.ic_stat)
@@ -350,7 +350,7 @@ object Notify {
     // or to download it in the browser when the release has no APK for this build.
     fun update(ctx: Context, latest: String, current: String) {
         val inPlace = Core.get(ctx).updates.download != null
-        val tap = if (inPlace) Intent(ctx, MainActivity::class.java).putExtra("tab", "About").putExtra("update", true).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+        val tap = if (inPlace) Intent(ctx, HomeActivity::class.java).putExtra("tab", "About").putExtra("update", true).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
             else Intent(Intent.ACTION_VIEW, Uri.parse(Core.get(ctx).updates.url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         val open = PendingIntent.getActivity(ctx, 50, tap, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         nm(ctx).notify(
