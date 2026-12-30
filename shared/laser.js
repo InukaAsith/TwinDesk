@@ -26,7 +26,9 @@ class Laser {
 
   _show() {
     const { BrowserWindow, screen } = require('electron');
-    if (this.timer) return;
+    if (this.timer && this.win && !this.win.isDestroyed()) return;
+    clearInterval(this.timer); // its window went away under it: start again, not nothing
+    this.timer = null;
     const at = screen.getCursorScreenPoint();
     const d = screen.getDisplayNearestPoint(at);
     if (!this.win || this.win.isDestroyed()) {
@@ -50,7 +52,11 @@ class Laser {
 
   _tick() {
     const w = this.win;
-    if (!w || w.isDestroyed()) return;
+    if (!w || w.isDestroyed()) { // closed under us: no dot to move, and no timer left running
+      clearInterval(this.timer);
+      this.timer = null;
+      return;
+    }
     const { screen } = require('electron');
     const p = screen.getCursorScreenPoint();
     const d = screen.getDisplayNearestPoint(p);
