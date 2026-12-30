@@ -47,7 +47,7 @@ class Host {
       ws.on('close', (code) => this.scene.note([`${this.name}${n}`, 'closed', code]));
       for (const w of (this.wakes || []).splice(0)) w();
     });
-    await new Promise((ok) => this.https.listen(port, address, ok));
+    await new Promise((ok, no) => { this.https.once('error', no); this.https.listen(port, address, ok); });
     this.port = this.https.address().port;
     return this;
   }
@@ -194,7 +194,7 @@ const SCENES = {
     for (let k = 0; k < 2; k++) { const ws = await h.welcome(); await s.event('welcome'); ws.close(1001); await s.event('closed'); }
     s.op('seen', { v: null });
     await h.welcome(); await s.event('welcome');
-    s.op('disconnect'); await s.state('stopped');
+    s.op('disconnect'); await s.state('stopped'); await sleep(200);
     const y = await s.host('third', OTHER, '127.0.0.8', h.port).catch(() => null);
     if (y) y.close();
     h.close(); await sleep(100);
@@ -320,9 +320,11 @@ function differ(a, b) {
 }
 const sorted = (v) => (Array.isArray(v) ? v.map(sorted) : v && typeof v === 'object' ? Object.fromEntries(Object.keys(v).sort().map((k) => [k, sorted(v[k])])) : v);
 
+const inTime = (p, ms = 70000) => { let t; return Promise.race([p, new Promise((_, no) => { t = setTimeout(() => no(new Error('it never ended')), ms); })]).finally(() => clearTimeout(t)); };
 const T0 = Date.now();
 const LONG = ['pairingFails', 'bluetooth', 'silence', 'refusals', 'quiet'];
-(async () => {
+module.exports = { inTime, Scene, Host, say, sleep, sorted, differ, base, MINE, OTHER, TOKEN, program, seed0, only };
+if (require.main === module) (async () => {
   const jobs = [];
   for (const sys of ['linux', 'windows']) for (const mesh of [false, true]) {
     for (const n of Object.keys(SCENES)) jobs.push([n, sys, mesh, 0]);
@@ -339,7 +341,7 @@ const LONG = ['pairingFails', 'bluetooth', 'silence', 'refusals', 'quiet'];
       const both = await Promise.all(two.map(async (s) => {
         const { kind } = s;
         let said;
-        try { await (all || SCENES[n](s)); said = s.plain(); } catch (e) { throw new Error(`${kind}: ${e.message}`); } finally { if (s.p) await s.end().catch((e) => { s.late = e; }); }
+        try { await inTime(all || SCENES[n](s)); said = s.plain(); } catch (e) { throw new Error(`${kind}: ${e.message}`); } finally { if (s.p) await s.end().catch((e) => { s.late = e; }); }
         if (s.late) throw new Error(`${kind}: ${s.late.message}`);
         return said;
       }));
