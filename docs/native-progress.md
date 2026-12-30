@@ -200,5 +200,8 @@ release tags for the old clients: `git fetch --tags`.
   window are in `tdscreen`, a program of its own.
 - **`tdrtc`'s timed tests** (`clean`, `loss`, `drop`) failed now and then on GitHub's Linux, every picture a little late; 30 of 30 pass
   elsewhere. They now run three at a time, away from the others. That a crowded machine was the cause is likely, not proven.
+- **On a Mac** a capture sometimes starts and gives nothing, without an error, after the program that had one was killed: 1 or 2 times in
+  80. It's started again after 3 seconds (`again()` in `mac/share.mm`). Seen happening and mending itself on GitHub's Mac
+  (`KILLS=40 native/screen/test/run.sh`); the usual run kills it three times.
 - **Next:** `share-pick` (falling back to WebRTC by itself), then `sound`; relays with `oneport`. By hand: a phone, a browser, two
   real computers, H.265.
