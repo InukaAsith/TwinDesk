@@ -44,12 +44,16 @@ class PhoneSet extends EventEmitter {
 
   // A phone said hello: it gets its stack (the first phone takes the one that was waiting).
   _client(ctx) {
-    if (!isPhone(ctx) || this.byId.has(ctx.deviceId)) return this._doneConnecting('');
+    if (!isPhone(ctx)) return;
+    // Only the invited phone ends the wait: another phone connecting by itself must not cancel
+    // the invite (its timer is what says the invited phone didn't answer).
+    if (this.connecting && this.connecting.id === ctx.deviceId) this._doneConnecting('');
+    else if (!this.connecting) this._doneConnecting('');
+    if (this.byId.has(ctx.deviceId)) return;
     const unit = this.first.link.id === null ? this.first : this._create();
     unit.link.bind(ctx.deviceId);
     unit.id = ctx.deviceId;
     this.byId.set(ctx.deviceId, unit);
-    this._doneConnecting('');
   }
 
   unit(id) {
