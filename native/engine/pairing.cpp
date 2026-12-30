@@ -293,6 +293,7 @@ void Pairing::accept(const Ctx &c, const Json &m, const Entry &entry, std::funct
   c->fx2Wanted = m["fx2"].is(1) && !one; // fast files v2 (shared/fx2.js)
   c->fxPlainWanted = m["fxPlain"].is(1) && !one; // unencrypted file transfers allowed (shared/fastfile.js plainOffer)
   c->ilWanted = m["il"].kind() == Json::Object || m["il"].kind() == Json::Array ? m["il"] : Json(); // the input lane (shared/inputlane.js)
+  c->tds = m["tds"].is(1);
   Json w{{"t", "welcome"}, {"v", kProtocol}, {"macId", host_.id}, {"macName", host_.name}, {"os", host_.os}};
   if (on_.welcome) on_.welcome(w);
   w.set("rc", 1); // a paired Android may come back by itself (shared/reclaim.js)

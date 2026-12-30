@@ -10,8 +10,11 @@ Work branch: `native`. 3.6 is closed: nothing here goes to `main` or into a rele
 ## Rules for working side by side
 
 1. **Claim first.** Put your branch name in the piece's row, push that, then begin. A row with a name in it is taken.
-2. **One branch for each piece**, from the newest work branch: `native-<piece id>`. No AI tool is named in branches, files, commits or their authors. Merge the work branch into yours before
+2. **One branch for each piece**, from the newest work branch: `native-<piece id>`. Merge the work branch into yours before
    you hand it over, and run the tests again then.
+   **Every commit is by inukaasith**, author and committer, with no co-author, session or "generated with" lines. No AI
+   tool is named in branches, files, commits or their authors; a branch a tool made for itself (`<tool>/…`) isn't pushed.
+   Before the first commit: `git config user.name inukaasith && git config user.email inukaasith7@gmail.com`
 3. **Stay in your own files.** The shared ones, `loop`, `json.h`, `web`, `crypto.h`, `store.h`, `test/run.sh` and
    `.github/workflows/tdstream.yml`, may be added to, not reshaped: others stand on them.
 4. **Don't change the JavaScript.** It still runs the app, and it's what the C++ is held against. If it has a bug, write it
@@ -39,15 +42,19 @@ Work branch: `native`. 3.6 is closed: nothing here goes to `main` or into a rele
 | Quiet links | `native/engine/quiet` | `shared/quiet.js` | in the two around it |
 | Finding devices | `native/engine/discovery` | `{linux,windows}/discovery.js`, `shared/{ifaces,ports}.js` | `test/discovery.js` |
 | Multi-device: a link for each computer, who dials whom, its files | `native/engine/links` | `{linux,windows}/mesh/{links,store}.js` | `test/links.js` |
+| The host's side with several devices: a session each, the primary one, moving between networks, pairing, vouching for a device, and their files | `native/engine/{meshserver,meshpairing,meshstore}` | `{linux,windows,mac}/mesh/server.js`, `{linux,windows}/mesh/hostpair.js`, `mac/mesh/{pairing,store}.js` | `test/{meshserver,pairing}.js` |
 | Sessions, the guest's side | `native/engine/link`, `routes.h`, `bleinput.h` | `link.js`, `mesh/link.js` (Linux, Windows), `pairlimit.js`, `tailnet.js`, `bleinput.js` | `test/link.js` |
+| The clipboard with several devices: text and pictures, what's queued, its history | `native/engine/{clip,cliprules}`, without the systems' own clipboards | `{linux,windows}/mesh/clip.js`, `mac/mesh/clipboard.js`, `shared/clip{image,queue,put,recent,sync}.js` | `test/clip.js` |
 | The input lane: offered in hello and welcome, driving, driven, a lane for each device | `native/engine/lane`, over `native/tdfast` | `shared/inputlane.js` | `test/lane.js` (`test/lane.sh` runs it alone) |
 | The layout: the grid, the monitor map, where the pointer crosses | `native/engine/layout` | `shared/layout.js`, `shared/layout-world.js` | `test/layout.js` |
 | What `kvm` stands on: keys across layouts, the lock and jump keys, Caps Lock, summed moves, portals | `native/engine/keys`, `moves.h`, `portals` | `shared/{keylayout,cursorlock,jumpkeys,crossing,capsync,kvm-moves,silence,cursor-portals}.js` | `test/keys.js` |
 | tdRTC: WebRTC of our own | `native/tdrtc` | Chromium's | `test/run.sh`: bad lines, and a real Chromium |
 | TdStream: the protocol | `native/tdstream` (Rust) | new | `cargo test`, `tests/real.sh` |
+| One screen shared, both ways, through TdStream | `native/engine/{pcscreen,screen,screens,child}`, `native/screen/tdscreen.cpp` | `pcscreen.js`, `screen.js` (Linux) | `test/pcscreen.js`; `native/screen/test/run.sh`: two engines, the picture read back |
 | The window on Linux | `native/shell` | Electron | `test/run.sh` |
 
-**Written, not joined to the app:** capture, encoding, decoding and viewing in `native/screen/{mac,linux,windows}`. Not tried on
+**Written, not joined to the app:** capture, encoding, decoding and viewing in `native/screen/windows` (Linux's and the Mac's run in
+`tdscreen`, a program of its own, gone when nothing is shared or watched). Not tried on
 real NVIDIA, AMD or Intel encoders, nor on Wayland.
 
 None of this runs in the app people have: the engine there is still JavaScript in Electron.
@@ -60,7 +67,6 @@ None of this runs in the app people have: the engine there is still JavaScript i
 
 | Id | Piece | Today's code | Needs | Taken by |
 |---|---|---|---|---|
-| `mesh-server` | Multi-device, the host's side: many devices at once, and one session for each | `*/mesh/{server,hostpair,session}.js` | – | `native` |
 | `mac-link` | The Mac's own server, pairing, link and discovery | `mac/{server,pairing,link,discovery}.js`, `mac/mesh/link.js` | – | |
 | `sockets-win` | Loop and web on Windows: `WSAPoll`, Winsock | – | – | |
 | `identity` | Making and keeping the certificate, on each system | `*/identity.js` | – | |
@@ -76,18 +82,18 @@ None of this runs in the app people have: the engine there is still JavaScript i
 
 | Id | Piece | Today's code | Needs | Taken by |
 |---|---|---|---|---|
-| `share-one` | One screen shared start to finish in native, on Linux: capture → TdStream → viewer | `linux/{screen,pcscreen,sender}.js` | – | |
-| `share-rtc` | The same through tdRTC, for older versions, phones and browsers | the same | `share-one` | |
+| `share-rtc` | A screen through tdRTC, for older versions, phones and browsers: `Screens::start` says "has no TdStream" where it goes | `linux/{sender,sender-renderer,screen}.js` | – | |
 | `share-pick` | Choosing TdStream or WebRTC, and falling back by itself | new | `share-rtc` | |
+| `view-android` | Android's viewer: TdStream in the app (the Rust library through the NDK), the phone's own decoder (MediaCodec) onto a SurfaceView, touch and sound back. WebRTC in the page stays for older computers. The phone's own screen goes out the same way | `android/…/PeerScreen.kt` draws like this already (H.264 over HTTPS), `assets/web/viewer.js` is WebRTC | `share-one` | |
 | `sound` | Sound both ways with Opus, in time with the picture | `*/sound.js`, `shared/sound-mesh.js` | – | |
-| `speed` | Measured against others at the same settings: TdStream has to be the fastest. **Not shown yet** | – | `share-one` | |
+| `speed` | Measured against others at the same settings: TdStream has to be the fastest. **Not shown yet** | – | – | |
 
 ### Input and clipboard
 
 | Id | Piece | Today's code | Needs | Taken by |
 |---|---|---|---|---|
-| `kvm` | Mouse and keyboard crossing between computers. **Begun**: what it stands on is done, the crossing itself (`kvm.js`) isn't | `*/kvm.js`, `*/mesh/{kvm,layout-sync}.js`, `shared/{preset-input,key-presets,kvm-edges}.js` | `mesh-server` for several devices | `native-kvm` |
-| `clipboard` | Text, pictures and files | `*/clip.js`, `*/mesh/clip.js`, `shared/clipimage.js` | – | |
+| `clipboard` | Text, pictures and files | `*/clip.js`, `*/mesh/clip.js`, `shared/clipimage.js` | – | `native-clipboard` |
+| `kvm` | Mouse and keyboard crossing between computers. **Begun**: what it stands on is done, the crossing itself (`kvm.js`) isn't | `*/kvm.js`, `*/mesh/{kvm,layout-sync}.js`, `shared/{preset-input,key-presets,kvm-edges}.js` | – | `native-kvm` |
 
 ### Windows of the app
 
@@ -108,6 +114,7 @@ they count as done; so does the Mac, whose CI machine has no Bluetooth, trackpad
 ## How to test
 
     native/engine/test/run.sh [seed]     the engine; a seed repeats the random parts
+    native/screen/test/run.sh            a screen from one engine to another, start to finish
     native/tdrtc/test/run.sh             tdRTC; ELECTRON=<path to electron> for the one with Chromium
     native/shell/test/run.sh             the window on Linux; ASAN=1 with the checkers
     cargo test --release --manifest-path native/tdstream/Cargo.toml
@@ -122,9 +129,15 @@ release tags for the old clients: `git fetch --tags`.
 - 1,000 devices found at most: a flood of made-up ones ends there.
 - The list of devices is sorted by a small table of ours (Latin letters with their accents, signs, digits), not by ICU.
 - A name cut at its limit isn't cut through the middle of an emoji.
+- Clipboard: a stamp whose device isn't text, or is over 128 letters, or whose number, hops or list aren't what they should
+  be, isn't taken; at most 500 devices' copies are remembered; a number written as text isn't taken for one.
+- Several devices, Linux: one whose welcome still waits for the files engine as the computer falls asleep is refused, as on the
+  Mac; today it's let in. An id over 128 letters can't be vouched for. The round trip is the session's own socket's everywhere.
 
 ## Not moved yet inside finished pieces
 
+- `clip`: the systems' own clipboards, the one with a single device (`*/clip.js`), and files (`*/fclip.js`, `shared/fclip-mesh.js`).
+- `server`: files on its port (`files-https`), the relay (`oneport`). `mesh/session.js`, which hands each device's messages out, comes with `swap`.
 - `link`: a host typed by name, not by number, isn't looked up yet.
 - `lane`: no mouse, keyboard or helper is joined to it: that's `kvm`, which gives `LaneMesh` its answers as `*/mesh/kvm.js` does,
   and hands over `Lane::helloField`, `accept` and `LanePool::offer` where `test/lane.cpp` `session()` does. A Mac's lane doesn't follow
@@ -136,12 +149,24 @@ release tags for the old clients: `git fetch --tags`.
   device and for several, on the three systems. Nothing of it moves a real mouse yet.
   **Tested:** made-up maps, keyboards, portals and times to the C++ and the JavaScript: the same answers, in the same order.
   **Not tested:** a real mouse or keyboard, two real computers. Export and import of portals stay in the window's page.
-- `server`: files on its port (`files-https`), the relay (`oneport`), several devices at once (`mesh-server`).
+- `share-one`: how far it is. **Tested** on Linux with X11 (virtual screens, x264): today's `pcscreen.js` and `screen.js` line for line
+  with 1500 random scripts; two engines paired over a real session, both ways, the picture's colours read back from the
+  viewer's window; another size, stop and start, the capture killed, the connection gone and back, quitting in the middle, an
+  older device. **Not tested**: two real computers, hardware encoders, a real window manager, minimizing by hand. The Mac's
+  part is built and tried by CI only. Below: what isn't there yet.
+- `share-one`: Wayland's picker (the portal over D-Bus; `pcscreen` has its side of it, `pipewire.cpp` takes the stream), the virtual
+  monitor for Extend (`vdd.js`; until then Extend is Mirror, as where a desktop can't add one), sound (`sound`), pointer and
+  keys from the viewer's window (`kvm`), its bar, full screen and Playback › Steady, several streams of multi-device, Windows.
+- `share-one`: a monitor's id is its name on Linux, Electron's number before: a chosen monitor has to be found again by `swap`.
 
 ## Found on the way
 
 - `discovery.js`: a phone whose beacon has no name gets none, and with a second device in the list sorting throws
   (`undefined.localeCompare`). The C++ one gives it an empty name.
+- `linux/mesh/clip.js`: on Wayland `availableFormats()` is a promise, so a picture that isn't sent never logs that it stays here.
+- `shared/mesh.js`: the clipboard remembers any number of devices a peer makes up. The C++ one stops at 500.
+- `mac/mesh/clipboard.js`: `destroy()` leaves the timer for what waits running.
+- `{linux,windows}/mesh/clip.js`: a removed device's waiting copies are kept until the app ends; the Mac drops them.
 - `tdfast`, **mended**: on a Linux whose clock ticks 250 times a second, new pointer moves left every 8 ms, not every 2, as its thread's
   sleep of 1 ms is rounded up. A move that's due now goes from the one that comes next: 2.4 ms measured. What's sent is the same.
 - `tdfast`: a move and a click that arrive on the lane and on the session in the same few microseconds: the click may count just before
