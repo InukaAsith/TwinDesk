@@ -16,7 +16,7 @@ static std::string file(const std::string &p) {
 }
 
 int main(int, char **argv) { // folder, os, port
-  const std::string dir = argv[1], os = argv[2], word = os == "win" ? "PC" : "computer";
+  const std::string dir = argv[1], os = argv[2], word = os == "win" ? "PC" : os == "mac" ? "Mac" : "computer";
   const auto say = [](Json m) { std::cout << m.text() << std::endl; };
   Loop loop;
   {

@@ -194,11 +194,14 @@ const TESTS = {
     host.op('status'); say((await host.on('status')).slice(2));
     return [c, d, e];
   },
-  async 'asleep'(host, say) {
+  async 'asleep'(host, say, sys) {
     const c = await pair(host); await hello(host, c); host.op('sleep', { on: true }); say(await host.on('slept')); await c.closed;
     const d = new Raw(host); await d.opened; d.send({ t: 'hello', ...CLIENT, token: c.token }); await d.closed;
     host.op('sleep', { on: false }); const e = await again(host, c.token);
-    return [c, d, e];
+    // Asleep while a welcome still waits for the files engine.
+    host.op('fx', { on: true }); const f = new Raw(host); await f.opened; f.send({ t: 'hello', ...CLIENT, token: c.token, fx: 1, fx2: 1 }); await sleep(20); host.op('sleep', { on: true }); say(await host.on('slept')); if (sys === 'mac') await f.closed; await sleep(150);
+    host.op('sleep', { on: false }); host.op('status'); say(await host.on('status'));
+    return [c, d, e, f];
   },
   async 'silence ends it, answers and bytes keep it'(host, say) {
     const c = await pair(host); await hello(host, c); c.ws.terminate(); await host.on('closed'); await host.on('closed').catch(() => {});
@@ -323,4 +326,4 @@ async function all(list, tests = TESTS) {
 }
 module.exports = { plain, Host, Raw, CLIENT, pair, hello, again, until, sleep, all, only, TESTS };
 
-if (require.main === module) all(Object.keys(TESTS).filter((n) => !only || n.includes(only)).flatMap((n) => (n.startsWith('link.js') || n === 'asleep' ? ['linux'] : ['linux', 'win']).map((sys) => [n, sys])));
+if (require.main === module) all(Object.keys(TESTS).filter((n) => !only || n.includes(only)).flatMap((n) => (n.startsWith('link.js') ? ['linux'] : n === 'asleep' ? ['linux', 'mac'] : ['linux', 'win', 'mac']).map((sys) => [n, sys])));
