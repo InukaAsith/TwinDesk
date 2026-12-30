@@ -25,6 +25,10 @@ for name in "$@"; do
     if kill -0 "$p" 2>/dev/null; then echo "$name: start $i runs"; else echo "::error::$name: start $i: gone"; bad=1; fi
   done
   sleep 2; shoot "$d" "$f-home"
+  # The pages as they look: -td.page and -td.section, read in the simulator only (RootView, SettingsView).
+  for p in connection clipboard notifications general general/general general/appearance general/connections; do
+    sim 20 terminate "$d" $ID; sim 60 launch "$d" $ID -intro.v 3.6 -td.page "${p%%/*}" $(case $p in */*) echo "-td.section ${p##*/}";; esac) >/dev/null; sleep 4; shoot "$d" "$f-${p/\//-}"
+  done
   sim 40 shutdown "$d"
 done
 cp ~/Library/Logs/DiagnosticReports/TwinDesk*.ips shots/ 2>/dev/null && bad=1
