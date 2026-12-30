@@ -436,11 +436,12 @@ fn with<R>(id: u32, f: impl FnOnce(&mut Lane, &mut Vec<Out>) -> R) -> R {
     }
 }
 
-// The lane's socket: dual-stack where it can be, IPv4 otherwise. On Windows, an IPv6-only socket and
-// an IPv4 one on the same port instead, as qWAVE (qos.rs) can't put a dual-stack socket's IPv4 in a flow.
+// The lane's socket: dual-stack where it can be, IPv4 otherwise. On Windows and the Mac, an IPv6-only socket and an IPv4 one on
+// the same port instead: qWAVE (qos.rs) can't put a dual-stack socket's IPv4 in a flow, and macOS gives a dual-stack socket a
+// port that another program has on IPv4, which then gets the lane's packets (test/ports.js: 51 of 900).
 fn make_socket() -> Option<(UdpSocket, bool, Option<UdpSocket>)> {
     use socket2::{Domain, Protocol, Socket, Type};
-    #[cfg(windows)]
+    #[cfg(any(windows, target_os = "macos"))]
     for _ in 0..8 {
         let v6 = match Socket::new(Domain::IPV6, Type::DGRAM, Some(Protocol::UDP)) { Ok(s) => s, Err(_) => break };
         if v6.set_only_v6(true).is_err() || v6.bind(&SocketAddr::new(IpAddr::V6(Ipv6Addr::UNSPECIFIED), 0).into()).is_err() {
@@ -836,6 +837,20 @@ mod tests {
     }
 
     // The last of a few quick moves waits for the lane's own thread: a millisecond or two, on Windows too.
+    #[test]
+    fn a_lanes_port_is_its_own_on_ipv4_too() {
+        let held: Vec<UdpSocket> = (0..900).filter_map(|_| UdpSocket::bind("0.0.0.0:0").ok()).collect();
+        let theirs: std::collections::HashSet<u16> = held.iter().map(|s| s.local_addr().unwrap().port()).collect();
+        for _ in 0..200 {
+            let (s, _, s4) = make_socket().expect("a socket");
+            let port = s.local_addr().unwrap().port();
+            assert!(!theirs.contains(&port), "{port} is someone else's on IPv4");
+            if let Some(s4) = s4 {
+                assert_eq!(s4.local_addr().unwrap().port(), port);
+            }
+        }
+    }
+
     #[test]
     fn the_last_move_isnt_late() {
         let _one = ONE.lock().unwrap_or_else(|e| e.into_inner());
