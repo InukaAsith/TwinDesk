@@ -36,7 +36,7 @@ int main(int, char **argv) { // folder, os, port
     h.listenError = [&](const std::string &e) { say(Json::List{"listenError", e}); };
     h.fxOn = [&] { return fx; };
     h.fx2Port = [] { return 4242; };
-    h.fx2Wait = [&](int, std::function<void()> done) { return loop.after(60, std::move(done)), true; };
+    h.fx2Wait = [&](int, std::function<void()> done) { return loop.after(600, std::move(done)), true; };
     h.request = [&](const HttpServer::AskedPtr &a) { return a->request.path == "/there" && (a->answer(200), true); };
     h.randomHex = randomHex;
     server = std::make_unique<Server>(loop, quiet, file(dir + "/key.pem"), file(dir + "/cert.pem"), atoi(argv[3]), word, h);

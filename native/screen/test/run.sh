@@ -5,6 +5,7 @@
 set -e
 cd "$(dirname "$0")/.."
 eng="loop web turn quiet server pairing link upgrade lantype discovery child pcscreen screen screens sender http"
+alone="engine remoteinput helper safe identity" # … and what engine.cpp, the engine by itself, needs more
 cc="${CXX:-c++} -std=c++17 -O1 -g -Wall -Wextra -Werror -Wno-missing-field-initializers -fsanitize=address,undefined -fno-sanitize-recover=all"
 pixels=
 [ "$(uname)" = Darwin ] || pixels=out/pixels
@@ -17,8 +18,10 @@ fi
 ids=
 for f in $eng; do $cc -c ../engine/$f.cpp -o "out/e-$f.o" & ids="$ids $!"; done
 $cc -c test/both.cpp -o out/e-both.o & ids="$ids $!"
+[ -z "$pixels" ] || for f in $alone; do $cc -c ../engine/$f.cpp -o "out/a-$f.o" & ids="$ids $!"; done
 for id in $ids; do wait "$id"; done
 $cc out/e-*.o -o out/both-test -lssl -lcrypto
+[ -z "$pixels" ] || $cc $(ls out/e-*.o | grep -v e-both) out/a-*.o -o out/engine-app -lssl -lcrypto
 fi
 [ "$1" != both ] || exit 0
 ids= bad=0
@@ -26,6 +29,7 @@ for which in tds rtc; do
   if [ "$(uname)" = Darwin ]; then node test/both.js $which out/both-test out/tdscreen || bad=1 # one screen there: ending one's capture interrupts the other's
   else node test/both.js $which out/both-test out/tdscreen $pixels & ids="$ids $!"; fi
 done
+[ -z "$pixels" ] || { xvfb-run -a -s "-screen 0 1280x720x24" node ../engine/test/engine.js out/engine-app out/both-test out/tdscreen & ids="$ids $!"; }
 # With today's app: ELECTRON=<path to electron>, on Linux.
 [ -z "$ELECTRON" ] || [ -z "$pixels" ] || { node test/today.js "$ELECTRON" out/both-test out/tdscreen $pixels & ids="$ids $!"; }
 for id in $ids; do wait "$id" || bad=1; done
