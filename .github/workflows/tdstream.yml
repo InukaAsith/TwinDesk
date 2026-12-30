@@ -4,7 +4,7 @@ name: Native
 on:
   workflow_dispatch:
   push:
-    paths: ['native/tdstream/**', 'native/screen/**', 'native/engine/**', 'native/tdrtc/**', '.github/workflows/tdstream.yml']
+    paths: ['native/tdstream/**', 'native/screen/**', 'native/engine/**', 'native/tdfast/**', 'shared/inputlane.js', 'native/tdrtc/**', '.github/workflows/tdstream.yml']
 permissions:
   contents: read
 jobs:
@@ -30,6 +30,18 @@ jobs:
           test -e node_modules/electron/path.txt || node node_modules/electron/install.js
           cd - >/dev/null
           CXX="clang++ -I$o/include -L$o/lib -Wno-unused-command-line-argument" ELECTRON=/tmp/el/node_modules/.bin/electron native/engine/test/board-mac.sh
+  # The input lane, on a Mac too (on Linux it's in run.sh).
+  lane-mac:
+    runs-on: macos-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: cargo test --release --manifest-path native/tdfast/Cargo.toml
+      - run: |
+          o=$(brew --prefix openssl@3)
+          CXX="clang++ -I$o/include -L$o/lib -Wno-unused-command-line-argument" native/engine/test/lane.sh
   # Our own WebRTC: known answers, bad lines, and there and back through a real Chromium.
   tdrtc:
     strategy:
