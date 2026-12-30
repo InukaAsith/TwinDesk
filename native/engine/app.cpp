@@ -9,7 +9,7 @@
 #include "discovery.h"
 #include "helper.h"
 #include "identity.h"
-#include "inbox.h"
+#include "filebox.h"
 #include "js.h"
 #include "remoteinput.h"
 #include "role.h"
@@ -220,7 +220,7 @@ private:
     if (kWin) board_->watch(true), clip_->watching(true);
     clip_->apply();
 
-    Inbox::Hooks f;
+    FileBox::Hooks f;
     f.session = [this]() -> std::optional<FilesSession> {
       const SessionPtr c = now();
       if (!c || c->fx.empty()) return {};
@@ -230,7 +230,7 @@ private:
     };
     f.send = b.send;
     f.peer = [this] { return now() ? Receive::Peer{now()->deviceId, now()->name} : Receive::Peer{}; };
-    f.settings = b.files;
+    f.settings = b.files, f.ble = b.ble, f.backlog = b.backlog;
     f.change = [this] { push(); };
     f.busy = [this](bool on) {
       quiet_->hold("files", on);
@@ -243,35 +243,35 @@ private:
     };
     f.log = [this](const std::string &x) { log(x); };
     if (downloads_.empty()) downloads_ = data_.u8string();
-    inbox_ = std::make_unique<Inbox>(loop_, data_.u8string(), downloads_, me.keyPem, me.certPem, f);
+    box_ = std::make_unique<FileBox>(loop_, data_.u8string(), downloads_, me.keyPem, me.certPem, f);
 
     Server::Hooks h;
-    h.net = &inbox_->net;
+    h.net = &box_->net;
     h.fxOn = [] { return true; };
-    h.request = [this](const HttpServer::AskedPtr &a) { return inbox_->request(a); };
-    h.fx2Port = [this] { return inbox_->fx2Port(); };
-    h.fx2Wait = [this](int ms, std::function<void()> done) { return inbox_->fx2Wait(ms, std::move(done)); };
+    h.request = [this](const HttpServer::AskedPtr &a) { return box_->request(a); };
+    h.fx2Port = [this] { return box_->fx2Port(); };
+    h.fx2Wait = [this](int ms, std::function<void()> done) { return box_->fx2Wait(ms, std::move(done)); };
     h.preauth = [this](const SessionPtr &c, const Json &m) { pairing_->message(c, m); };
     h.client = [this](const SessionPtr &c) {
       invited_ = failed_ = Json();
       pairing_->rememberReturn(c), in_ = out_ = {}, in_.name = out_.name = c->name;
       log("Connected: " + c->name + (c->tds ? ", it has TdStream" : ", no TdStream there"));
       if (discovery_) discovery_->wantProbes = false;
-      screens_->welcome(), clip_->welcome(), inbox_->connected(), push();
+      screens_->welcome(), clip_->welcome(), box_->connected(), push();
     };
     h.closed = [this](const SessionPtr &c, bool) {
       pairing_->closed(c);
       if (c->authed) {
         log("Disconnected: " + c->name);
         if (discovery_) discovery_->wantProbes = true;
-        input_->release(), screens_->closed(), clip_->closed(), inbox_->closed();
+        input_->release(), screens_->closed(), clip_->closed(), box_->closed();
       }
       push();
     };
     h.message = [this](const Json &m, const SessionPtr &, const SockPtr &sock) { 
       for (const Json &x : in_(m)) {
         const std::string &t = x["t"].s();
-        if (inbox_->message(x)) continue;
+        if (box_->message(x)) continue;
         if (Screens::ours(x)) screens_->message(x, sock.get());
         else if (t == "clip" || t.rfind("clip.", 0) == 0) clip_->message(x);
       }
@@ -317,7 +317,7 @@ private:
     if (helper_) helper_->stop();
     clip_.reset(), board_.reset(), screens_.reset(), discovery_.reset();
     if (server_) server_->current = nullptr;
-    pairing_.reset(), server_.reset(), inbox_.reset(), input_.reset(), helper_.reset(), quiet_.reset();
+    pairing_.reset(), server_.reset(), box_.reset(), input_.reset(), helper_.reset(), quiet_.reset();
   }
 
   PcScreen::Config screenConfig() const {
@@ -388,7 +388,7 @@ private:
     o.set("look", look()), o.set("ui", settings_["ui"]), o.set("version", version_), o.set("about", about());
     o.set("ports", Json{{"tcp", server_ ? server_->port() : 0}, {"udp", udp_}, {"one", false}});
     if (clip_) o.set("clipboard", over(o["clipboard"], clip_->view()));
-    if (inbox_) o.set("files", over(o["files"], inbox_->view()));
+    if (box_) o.set("files", over(o["files"], box_->view()));
     o.set("startup", false), o.set("deck", Json());
     if (screens_) {
       const Json v = screens_->view();
@@ -575,13 +575,20 @@ private:
       const std::string &t = a.s();
       if (!t.empty() && t.size() <= (name == "copyText" ? 1000u : 262144u)) board_->putText(t, [](bool) {});
     }
-    else if (name == "transfer") inbox_->act(a["op"].s(), a["id"]);
-    else if (name == "revealDrop") inbox_->reveal(a.kind() == Json::Number ? a.i() : -1);
-    else if (name == "clearFiles") inbox_->clearRecent();
-    else if (name == "openReceivedFolder") window_->send("open", Json{{"path", inbox_->folder()}});
+    else if (name == "transfer") box_->act(a["op"].s(), a["id"]);
+    else if (name == "revealDrop") box_->reveal(a.kind() == Json::Number ? a.i() : -1);
+    else if (name == "clearFiles") box_->clearRecent();
+    else if (name == "sendFiles") sendFiles(a);
+    else if (name == "chooseSendFiles")
+      window_->call("dialog", Json{{"kind", "open"}, {"win", win_}, {"title", "Send files"}, {"at", ""}, {"button", "Send"}, {"props", Json::List{"openFile", "multiSelections"}}, {"filters", Json::List{}}}, [this](const Json &l) { sendFiles(l); });
+    else if (name == "cancelDrop") box_->sending().cancel();
+    else if (name == "pauseSend") box_->sending().pause(a.s());
+    else if (name == "resumeSend") box_->outbox().resume(a.s());
+    else if (name == "forgetSend") box_->outbox().remove(a.s());
+    else if (name == "openReceivedFolder") window_->send("open", Json{{"path", box_->folder()}});
     else if (name == "resetReceivedFolder") change("files", Json{{"receivedFolder", ""}});
     else if (name == "chooseReceivedFolder")
-      window_->call("dialog", Json{{"kind", "open"}, {"win", win_}, {"title", "Folder for received files"}, {"at", inbox_->folder()}, {"button", "Use this folder"}, {"props", Json::List{"openDirectory", "createDirectory"}}, {"filters", Json::List{}}},
+      window_->call("dialog", Json{{"kind", "open"}, {"win", win_}, {"title", "Folder for received files"}, {"at", box_->folder()}, {"button", "Use this folder"}, {"props", Json::List{"openDirectory", "createDirectory"}}, {"filters", Json::List{}}},
         [this](const Json &l) { if (!l.at(0).s().empty()) change("files", Json{{"receivedFolder", l.at(0)}}); });
     else if (name == "phoneAssets") return Json{{"wallpaper", ""}, {"apps", Json::List{}}};
     else if (name == "wallpaper") return "";
@@ -595,6 +602,11 @@ private:
       if (x == sections.end() || name != "setNet") missing(name);
     }
     return Json{{"$u", 1}};
+  }
+  void sendFiles(const Json &l) {
+    std::vector<std::string> paths;
+    for (const Json &p : l.list()) if (p.kind() == Json::String && places::absolute(p.s()) && paths.size() < 1000) paths.push_back(p.s());
+    if (!paths.empty()) box_->sending().send(paths);
   }
   static bool phone(const Json &d) { return d["os"].is("android") || d["os"].is("ios"); }
   // Pair on a device in the list. A phone or tablet connects to us: it's asked to, and its request comes (main.js connectPhoneDev).
@@ -686,7 +698,7 @@ private:
   RoleSwap in_, out_;
   std::unique_ptr<WindowPipe> window_;
   std::unique_ptr<Quiet> quiet_;
-  std::unique_ptr<Inbox> inbox_; // the server's connections are on its thread
+  std::unique_ptr<FileBox> box_; // the server's connections are on its thread
   std::unique_ptr<Helper> helper_;
   std::unique_ptr<RemoteInput> input_;
   std::unique_ptr<Server> server_;

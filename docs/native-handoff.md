@@ -63,8 +63,8 @@ pauses apart and made it worse; it's taken back. The owner on `9f9bbacf9`: Nativ
    - `native/engine/settings.*`: `linux/settings.js` and `windows/settings.js` in C++; `test/settings.js` holds it against them. The Mac's `store.js` isn't in.
    - The engine as the program behind the window: `native/engine/app.cpp` (`twindesk-engine`), Windows first (the owner tests there). For now the shell still
      starts it, in Node's place (`<name> Engine.exe` beside it, or `--engine=`), over the same three pipes (`native/engine/window.h`). In: window and pages, tray, settings,
-     found devices, pairing, a device's session, the screen, mouse and keys, the clipboard (text and pictures: `ClipOne`, `systemBoard`; `native/shell/test/native-clip.js`), files that come in (`inbox`: `Files`, `Fx2`, `Receive`, the Files page's list; `native/shell/test/native-files.js`). A call that isn't in is in the log once: `not without Node.js yet: …`;
-     its page shows the off state of `native/engine/page-state.json`. Next: files that go out (`filedrop.js`, `outbox.js`: not rewritten yet; `WindowPipe::call` has the file dialog), copied ones (`fclip`), `Link` (connecting out), sound, Bluetooth, start with Windows, notifications.
+     found devices, pairing, a device's session, the screen, mouse and keys, the clipboard (text and pictures: `ClipOne`, `systemBoard`; `native/shell/test/native-clip.js`), files both ways (`filebox` joins `Files`, `Fx2`, `Receive`, `Sending`, `Outbox` and the Files page's list; `native/shell/test/native-{files,send}.js`). A call that isn't in is in the log once: `not without Node.js yet: …`;
+     its page shows the off state of `native/engine/page-state.json`. Next: copied files (`fclip`), `Link` (connecting out), sound, Bluetooth, start with Windows, notifications.
    - Then the tray without the window toolkit, and each job's piece.
 3. Red on GitHub: `engine-windows` (`docs/native-progress.md`, *Main: joining it*); `engine`, "silence: 8 s for the one in use" as Windows' settings on
    Linux; `mac`, `tdloop … window`, nothing arrives; none of the three explained. `android` fails now and then because Google Play services freeze in the
