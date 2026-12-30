@@ -48,6 +48,7 @@ public:
   void go(const Outbox::Entry &e); // one that waited
   bool pause(const std::string &batch, const std::string &why = "paused"); // "stopped"
   bool cancelBatch(const std::string &batch);
+  bool going(const std::string &batch) const { return find(batch) != nullptr; }
   void cancel(); // everything
   void abandon(const std::string &peer, const std::string &root); // what waited was removed: what's there of it goes too
   void reorder(); // the outbox's order changed

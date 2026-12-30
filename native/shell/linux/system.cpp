@@ -1,5 +1,6 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
 #include "window.h"
+#include <unistd.h>
 #include <algorithm>
 #include <X11/extensions/scrnsaver.h>
 #include <gdk/gdkx.h>
@@ -638,6 +639,7 @@ bool System::on(const std::string &op, const Json &m, Json &out, bool &answered)
     shell.name = m["name"].s();
     g_set_application_name(shell.name.c_str());
     out = d.theme();
+    out.set("pid", int(getpid()));
     out.set("displays", d.displays());
     d.shown = out["displays"].text();
     const char *const *l = g_get_language_names();

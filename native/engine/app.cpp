@@ -7,6 +7,7 @@
 #include "clipone.h"
 #include "crypto.h"
 #include "discovery.h"
+#include "fclip.h"
 #include "helper.h"
 #include "identity.h"
 #include "filebox.h"
@@ -14,6 +15,7 @@
 #include "kvminput.h"
 #include "layoutsync.h"
 #include "loopback.h"
+#include "pastefiles.h"
 #include "phonedrive.h"
 #include "remoteinput.h"
 #include "role.h"
@@ -22,10 +24,12 @@
 #include "settings.h"
 #include "sound.h"
 #include "soundlocal.h"
+#include "uri.h"
 #include "window.h"
 #include <ctime>
 #include <fstream>
 #include <iostream>
+#include <sstream>
 #ifdef _WIN32
 #include "windows/text.h"
 #endif
@@ -120,6 +124,7 @@ public:
     if (!window_->ask("lock", Json{{"name", data_.u8string()}, {"argv", Json::List{}}, {"cwd", ""}, {"data", Json()}})) return bye(0);
     window_->send("theme", Json{{"v", settings_["ui"]["theme"].s()}});
     downloads_ = window_->ask("folder", Json{{"name", "downloads"}}).s();
+    desktop_ = window_->ask("folder", Json{{"name", "desktop"}}).s();
     window_->listen();
     log("TwinDesk " + version_ + " without Node.js, " + systemName() + ". Its things: " + data_.u8string());
     const Quit end{*this}; // in this order, whatever happens
@@ -251,8 +256,10 @@ private:
       helper_->request(cmd, a ? std::move(a) : Json{std::initializer_list<std::pair<std::string, Json>>{}}, [then](const std::string &e, const Json &m) { if (then) then(e.empty() ? m : Json()); });
     };
     f.log = [this](const std::string &x) { log(x); };
+    f.pasted = [this](const Receive::Ended &e) { fclip_->landed({e.batch, e.ok, double(e.files), double(e.count), e.placed}); };
     if (downloads_.empty()) downloads_ = data_.u8string();
     box_ = std::make_unique<FileBox>(loop_, data_.u8string(), downloads_, me.keyPem, me.certPem, f);
+    copied();
 
     Server::Hooks h;
     h.net = &box_->net;
@@ -267,7 +274,7 @@ private:
       pairing_->rememberReturn(c), in_ = out_ = {}, in_.name = out_.name = c->name;
       log("Connected: " + c->name + (c->tds ? ", it has TdStream" : ", no TdStream there"));
       if (discovery_) discovery_->wantProbes = false;
-      screens_->welcome(), clip_->welcome(), sound_->welcome(), box_->connected(), push();
+      screens_->welcome(), clip_->welcome(), sound_->welcome(), box_->connected(), refused_.clear(), fclip_->connected(true), push();
     };
     h.closed = [this](const SessionPtr &c, bool) {
       pairing_->closed(c);
@@ -275,7 +282,7 @@ private:
         log("Disconnected: " + c->name);
         kvm_->down(c->deviceId), phone_ = {}, driven();
         if (discovery_) discovery_->wantProbes = true;
-        input_->release(), screens_->closed(), clip_->closed(), sound_->closed(c->name), box_->closed();
+        input_->release(), screens_->closed(), clip_->closed(), sound_->closed(c->name), box_->closed(), fclip_->closed(c->deviceId), fclip_->connected(false);
       }
       push();
     };
@@ -287,6 +294,7 @@ private:
         else if (t.rfind("audio.", 0) == 0) sound_->message(x);
         else if (t.rfind("kvm.", 0) == 0 || t.rfind("k.", 0) == 0 || t == "drag.policy") kvm_->message(x, now()->deviceId);
         else if (t == "clip" || t.rfind("clip.", 0) == 0) clip_->message(x);
+        else if (t.rfind("fclip.", 0) == 0) fclip_->message(now()->deviceId, x);
         else if (isPhone()) phoneSaid(x);
       }
     };
@@ -330,6 +338,7 @@ private:
     o.os = kWin ? MeshKvm::Win : MeshKvm::Linux, o.several = false, o.self = device_["id"].s();
     o.settings = Json{{"kvm", settings_["kvm"]}, {"keys", settings_["keys"]}, {"files", settings_["files"]}};
     o.displays = monitors();
+    fileKeys_->set(settings_["files"]);
     ho.log = [this](const std::string &s) { loop_.post([this, s] { log(s); }); };
     o.helper = ho;
     o.phone = [this, cfg = driveSettings()](Loop &loop, KvmInput::Options::Bridge back) -> KvmInput::Options::Bridge {
@@ -344,9 +353,104 @@ private:
     h.releaseInput = [this] { input_->release(); };
     h.numbers = [this](const std::string &) { missing("identifyDisplays"); };
     h.change = [this](const KvmInput::Seen &) { push(); };
+    o.fileKeys = [this, k = fileKeys_](const Json &ev) {
+      const bool down = ev["t"].is("k.kd");
+      if (!down && !ev["t"].is("k.ku")) return false;
+      const FileKeys::Hit hit = k->key(ev["code"].s(), down);
+      if (hit == FileKeys::Copy || hit == FileKeys::Paste) loop_.post([this, hit] { if (fclip_) fclip_->sendKey(hit == FileKeys::Copy); });
+      return hit != FileKeys::Pass;
+    };
+    o.fileKeysReset = [k = fileKeys_] { k->reset(); };
+    h.event = [this](const std::string &name, const Json &m) { // Linux: the helper watches the shortcuts at home
+      if (!kWin && name == "shortcut" && fclip_ && (m["action"].is("copy") || m["action"].is("paste"))) fclip_->shortcut(m["action"].is("copy"));
+    };
     h.helper = [this](bool on, const std::string &why) { log(on ? "The crossing: ready" : "The crossing stopped: " + why), push(); };
     h.log = [this](const std::string &x) { log(x); };
     kvm_ = std::make_unique<KvmInput>(loop_, std::move(o), std::move(h));
+  }
+  // Files copied here and pasted there, and the other way round, with two shortcuts (fclip.js).
+  void copied() {
+    FileClip::Hooks h;
+    h.settings = [this]() -> const Json & { return settings_["files"]; };
+    h.peers = [this] { return now() ? std::vector<std::string>{now()->deviceId} : std::vector<std::string>{}; };
+    h.send = [this](const std::string &, const Json &m) { return now() ? tell(m), true : false; };
+    h.name = [this] { return now() ? now()->name : "the other device"; };
+    h.drive = [this]() -> std::optional<FileClip::Drive> {
+      const KvmInput::Seen &s = kvm_->seen();
+      return FileClip::Drive{s.mode == MeshKvm::Driving, s.mode == MeshKvm::Driven, isPhone() || settings_["kvm"]["keyboard"].yes(), s.partner};
+    };
+    h.helper = [this] { return helper_->error().empty(); };
+    const auto ask = [this](const char *cmd, Json a, std::function<void(bool, const Json &)> fn) {
+      helper_->request(cmd, std::move(a), [fn = std::move(fn)](const std::string &e, const Json &m) { fn(e.empty(), m); });
+    };
+    const Json none{std::initializer_list<std::pair<std::string, Json>>{}};
+    h.front = [this, ask, none](std::function<void(FileClip::Front)> fn) {
+      ask(kWin ? "frontFolder" : "activeWindow", none, [this, fn](bool, const Json &m) {
+        FileClip::Front f;
+        if (kWin) f.folder = m["path"].s(), f.app = m["app"] ? "app" : "", f.title = m["title"].s(), f.window = m["hwnd"].num(), f.ours = m["pid"].is(sys_["pid"].i());
+        else { // which folder it shows and pasting into an app aren't here yet: files go where received ones do
+          const std::string name = lower(m["cls"].s() + " " + m["app"].s());
+          for (const char *x : {"nautilus", "nemo", "caja", "thunar", "pcmanfm", "dolphin", "files"}) f.manager |= name.find(x) != std::string::npos;
+          f.desktop = m["desktop"].yes();
+        }
+        fn(f);
+      });
+    };
+    h.source = [ask, none](std::function<void(FileClip::Source)> fn) {
+      ask(kWin ? "fileSource" : "clipFiles", none, [fn](bool, const Json &m) {
+        FileClip::Source s;
+        for (const Json &x : m["selection"].list()) s.selected.push_back(x.s());
+        for (const Json &x : m["files"].list()) s.copied.push_back(x.s());
+        if (!kWin) s.copied = urisIn(m["text"].s());
+        fn(s);
+      });
+    };
+    h.press = [this](const std::string &code, bool down) { helper_->send("inject", Json{{"ev", Json{{"t", down ? "k.kd" : "k.ku"}, {"code", code}}}}); };
+    h.putFiles = [](const FileClip::Paths &, std::function<void(bool)> fn) { fn(false); };
+    h.pasteFiles = [ask](const FileClip::Paths &l, double window, std::function<void(bool)> fn) {
+      Json paths = Json::List{};
+      for (const std::string &p : l) paths.push(p);
+      ask("pasteFiles", Json{{"paths", paths}, {"hwnd", window}}, [fn](bool ok, const Json &) { fn(ok); });
+    };
+    // Whether Windows gives us a key comes a moment later: one it refused is tried no more until the settings or the session change.
+    h.grab = [this](const std::string &a, const char *action) {
+      if (refused_.count(a)) return false;
+      grabbed_[a] = action;
+      window_->call("key", Json{{"a", a}}, [this, a](const Json &ok) {
+        if (ok.yes() || !grabbed_.count(a) || !fclip_) return;
+        refused_.insert(a), fclip_->apply();
+      });
+      return true;
+    };
+    h.release = [this](const std::string &a) { grabbed_.erase(a), window_->send("key.off", Json{{"a", a}}); };
+    h.there = [this](const FileClip::Paths &l, std::function<void(FileClip::Paths)> fn) { pastefiles::there(box_->disk(), l, std::move(fn)); };
+    h.plan = [this](const FileClip::Paths &l, std::function<void(FileClip::Plan)> fn) { pastefiles::plan(box_->disk(), l, std::move(fn)); };
+    h.pasteDir = [this](std::function<void(std::string)> fn) { pastefiles::folder(box_->disk(), std::move(fn)); };
+    h.copyInto = [this](const FileClip::Paths &l, const std::string &dir, std::function<void()> fn) { pastefiles::copyInto(box_->disk(), l, dir, std::move(fn)); };
+    h.desktop = [this] { return desktop_; };
+    h.received = [this] { return box_->folder(); };
+    h.sending = [this](const std::string &, const std::string &b) { return box_->sending().going(b); };
+    h.sendBatch = [this](const std::string &, const FileClip::Paths &l, const std::string &b, std::function<void(bool)> fn) { box_->sending().batch(l, "paste", b, std::move(fn)); };
+    h.expect = [this](const std::string &, const FileClip::Batch &b) {
+      Receive::Expect e;
+      e.dir = b.dir, e.bytes = b.bytes, e.quiet = b.into;
+      box_->receive().expect(b.id, e);
+    };
+    h.uuid = [] { return randomHex(16); };
+    h.change = [this] { push(); };
+    h.popup = [this](const char *kind, const Json &m) { *kind == 'd' ? log(pastefiles::words(m)) : notice(m); }; // 'driven': it's on its way
+    fclip_ = std::make_unique<FileClip>(loop_, kWin ? FileClip::Windows : FileClip::Linux, false, h);
+  }
+  static std::vector<std::string> urisIn(const std::string &text) { // fclip.js filesIn
+    std::vector<std::string> o;
+    std::istringstream in(text);
+    for (std::string l; o.size() < 1000 && std::getline(in, l);) {
+      while (!l.empty() && uint8_t(l.back()) <= ' ') l.pop_back();
+      if (l.rfind("file://", 0) != 0) continue;
+      const size_t at = l.find('/', 7);
+      if (at != std::string::npos) o.push_back(uri::decode(l.substr(at)));
+    }
+    return o;
   }
   void tell(const Json &m) { if (now()) for (const Json &x : out_(m)) server_->sendToClient(x); }
   Json monitors() const {
@@ -419,8 +523,10 @@ private:
         {"windows", Json::List{}}, {"sound", Json{{"net", false}, {"on", false}, {"waiting", false}, {"error", ""}}}, {"install", Json()}, {"driving", false}}}};
   }
   void notice(const Json &m) { // the little notice on the screen comes with its window: until then a notification
-    log(m["key"].s());
-    window_->send("note", Json{{"id", ++ids_}, {"title", "TwinDesk"}, {"body", m["key"]}, {"silent", true}});
+    const std::string text = pastefiles::words(m);
+    log(text);
+    if (settings_["app"].has("hud") && !settings_["app"]["hud"].yes()) return; // General › Show a popup
+    window_->send("note", Json{{"id", ++ids_}, {"title", "TwinDesk"}, {"body", text}, {"silent", true}});
   }
 
   // Sound both ways, and this computer's with its screen. One program captures and plays it, there while it's needed.
@@ -516,7 +622,7 @@ private:
     if (loopback_) loopback_->shutdown();
     if (local_) local_->shutdown(); // through the helper
     if (helper_) helper_->stop();
-    clip_.reset(), board_.reset(), loopback_.reset(), local_.reset(), discovery_.reset();
+    fclip_.reset(), clip_.reset(), board_.reset(), loopback_.reset(), local_.reset(), discovery_.reset();
     lane_ = nullptr;
     if (kvm_) kvm_->post([d = std::move(drive_)]() mutable { d = nullptr; });
     kvm_.reset();
@@ -594,6 +700,7 @@ private:
     if (clip_) o.set("clipboard", over(o["clipboard"], clip_->view()));
     if (sound_) o.set("audio", over(o["audio"], sound_->view()));
     if (box_) o.set("files", over(o["files"], box_->view()));
+    if (fclip_) o.ref("files").set("clip", fclip_->view());
     o.set("startup", false), o.set("deck", Json());
     if (screens_) {
       const Json v = screens_->view();
@@ -684,6 +791,7 @@ private:
     if (e == "second" || e == "activate") return open();
     if (e == "tray") return m["item"] ? clicked(m["item"].i()) : open();
     if (e == "theme") return sys_.set("dark", m["dark"]), sys_.set("accent", m["accent"]), push();
+    if (e == "key") return grabbed_.count(m["a"].s()) ? fclip_->shortcut(grabbed_[m["a"].s()] == "copy") : void();
     if (e == "displays") return sys_.set("displays", m["list"]), kvm_->displays(monitors()), screens_->findMonitors(), push();
     if (!win_ || m["id"].i() != win_) return;
     if (e == "page") {
@@ -754,6 +862,7 @@ private:
     Json p{std::initializer_list<std::pair<std::string, Json>>{}};
     for (const auto &[k, v] : partial.map()) if (settings_[section].has(k)) p.set(k, settings_[section][k]);
     kvm_->change(section, p), driven();
+    if (section == std::string("files")) kvm_->post([k = fileKeys_, f = settings_["files"]] { k->set(f); }), refused_.clear(), fclip_->apply();
   }
   static Json plain(const Json &v) { return v["$u"].is(1) ? Json() : v; } // undefined
 
@@ -923,7 +1032,7 @@ private:
   const Store store_;
   const bool hidden_;
   std::ofstream file_;
-  std::string downloads_, version_, hostError_, token_, go_, qr_, menu_;
+  std::string downloads_, desktop_, version_, hostError_, token_, go_, qr_, menu_;
   Json base_, settings_, device_, sys_, bounds_, invited_, failed_;
   std::set<std::string> told_;
   int ids_ = 0, win_ = 0, tray_ = 0, pushing_ = 0, udp_ = 0;
@@ -947,6 +1056,10 @@ private:
   std::unique_ptr<Screens> screens_;
   std::unique_ptr<Board> board_;
   std::unique_ptr<ClipOne> clip_;
+  std::unique_ptr<FileClip> fclip_;
+  std::shared_ptr<FileKeys> fileKeys_ = std::make_shared<FileKeys>(false); // input's thread's, once that runs
+  std::map<std::string, std::string> grabbed_; // shortcuts Windows gives us, and what each does
+  std::set<std::string> refused_;
   Json audio_; // settings.audio, as Sound writes in it
   std::unique_ptr<Loopback> loopback_; // Linux
   std::unique_ptr<SoundLocal> local_;
