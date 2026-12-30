@@ -105,7 +105,17 @@ pub extern "C" fn td_move(dx: f64, dy: f64, route: *mut u32, mn: *mut u32, cx: *
 /// A click, key, wheel or gesture while driving: its es (0: no lane) and its fence.
 #[no_mangle]
 pub extern "C" fn td_fence(route: *mut u32, mn: *mut u32, cx: *mut f64, cy: *mut f64) -> u32 {
-    match lane::fence() {
+    fence_out(lane::fence(), route, mn, cx, cy)
+}
+
+/// td_fence, for an event the moves after it don't wait for.
+#[no_mangle]
+pub extern "C" fn td_fence_free(route: *mut u32, mn: *mut u32, cx: *mut f64, cy: *mut f64) -> u32 {
+    fence_out(lane::fence_free(), route, mn, cx, cy)
+}
+
+fn fence_out(fence: Option<(u32, crate::wire::Move)>, route: *mut u32, mn: *mut u32, cx: *mut f64, cy: *mut f64) -> u32 {
+    match fence {
         None => 0,
         Some((es, m)) => {
             unsafe {

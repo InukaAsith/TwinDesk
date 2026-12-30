@@ -1,6 +1,7 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
 // The mouse never waits: two computers' input in one program, moves and clicks from one to the other every millisecond,
-// while the main thread stops for 300 ms at a time. They have to arrive as fast as when it doesn't, each once, in order.
+// while the main thread stops for 300 ms at a time. They have to arrive as fast as when it doesn't, each once, in order,
+// a click where the pointer was; it may be further on when a key comes.
 // The same with input on the main thread, as it was: there it has to be seen waiting, or this test sees nothing.
 #include "../input.h"
 #include <algorithm>
@@ -44,7 +45,7 @@ static Result run(bool own, bool freeze) {
   };
   const auto click = [&](const Json &m) {
     n++;
-    if (!m["n"].is(n) || x != n * kEvery) return finish("click " + m["n"].text() + " as number " + std::to_string(n) + ", the pointer at " + std::to_string(x));
+    if (!m["n"].is(n) || (m["t"].is("k.md") ? x != n * kEvery : x < n * kEvery)) return finish("click " + m["n"].text() + " as number " + std::to_string(n) + ", the pointer at " + std::to_string(x));
     clicks.push_back(ms() - clicked[size_t(n)]);
     at(0);
   };
