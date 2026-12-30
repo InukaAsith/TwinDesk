@@ -21,53 +21,6 @@ bool known(const Json &os) {
 
 } // namespace
 
-// ---- the files
-
-Json::List MeshStore::imported(const char *kind) const { return s_.read("multi.json", Json())["imported"][kind].list(); }
-void MeshStore::remember(const char *kind, const Json &key) const {
-  Json m = s_.read("multi.json", Json()), im = object({{"hosts", imported("hosts")}, {"guests", imported("guests")}});
-  Json::List l = im[kind].list();
-  l.push_back(key);
-  if (l.size() > 50) l.erase(l.begin(), l.end() - 50);
-  im.set(kind, l);
-  if (m.kind() != Json::Object) m = object({});
-  m.set("imported", im);
-  s_.write("multi.json", m);
-}
-Json MeshStore::hosts(Json other) const {
-  Json list = s_.read(kFile, Json());
-  const Json old = s_.read("pairing.json", Json());
-  if (old["token"].kind() == Json::String && old["token"]) {
-    const auto im = imported("hosts");
-    if (std::none_of(im.begin(), im.end(), [&](const Json &x) { return x.is(old["token"].s()); })) {
-      Json::List l = list.list();
-      if (std::none_of(l.begin(), l.end(), [&](const Json &e) { return js::truthy(e) && e["macId"].text() == old["macId"].text(); })) l.push_back(old);
-      list = l;
-      s_.write(kFile, list);
-      remember("hosts", old["token"]);
-    }
-  }
-  return list.kind() == Json::Array ? list : other;
-}
-Json MeshStore::guests(Json other) const {
-  const Json mine = s_.read("paired-mesh.json", Json());
-  Json::List l = mine.list();
-  const auto seen = imported("guests");
-  bool changed = false;
-  const Json one = s_.read("paired.json", Json());
-  for (const Json &e : one.list()) {
-    if (e["tokenHash"].kind() != Json::String || std::any_of(seen.begin(), seen.end(), [&](const Json &x) { return x.is(e["tokenHash"].s()); })) continue;
-    if (std::none_of(l.begin(), l.end(), [&](const Json &x) { return js::truthy(x) && x["id"].text() == e["id"].text(); })) l.push_back(e);
-    remember("guests", e["tokenHash"]);
-    changed = true;
-  }
-  if (changed) s_.write("paired-mesh.json", l);
-  return mine.kind() == Json::Array || changed ? Json(l) : other;
-}
-Json MeshStore::read(const std::string &name, Json other) const {
-  return name == kFile ? hosts(std::move(other)) : name == "paired.json" ? guests(std::move(other)) : s_.read(name, std::move(other));
-}
-
 // ---- the links
 
 Links::Links(Loop &loop, Quiet &quiet, MeshStore store, Options o, Events on) : loop_(loop), quiet_(quiet), store_(std::move(store)), o_(std::move(o)), on_(std::move(on)) {

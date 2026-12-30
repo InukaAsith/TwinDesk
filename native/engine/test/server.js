@@ -34,14 +34,15 @@ const FP = new crypto.X509Certificate(fs.readFileSync(`${ident}/cert.pem`)).fing
 fs.writeFileSync(`${ident}/fp`, FP);
 
 // Random things, times and ports out of what was said.
-const plain = (m) => JSON.parse(JSON.stringify(m, (k, v) => (typeof v === 'string' && /^[0-9a-f]{32,}$/.test(v) ? '<hex>' : k === 'ts' ? 0 : k === 'code' && /^\d{6}$/.test(v) ? '<code>' : v)));
+const plain = (m) => JSON.parse(JSON.stringify(m, (k, v) => (typeof v === 'string' && /^[0-9a-f]{32,}$/.test(v) ? '<hex>' : k === 'ts' ? 0 : k === 'lanPort' && v ? '<port>' : k === 'code' && /^\d{6}$/.test(v) ? '<code>' : v)));
 
 class Host {
+  static js = 'host.js';
   constructor(kind, name, sys) {
     const dir = path.join(base, `${name.replace(/\W/g, '_')}-${kind}`);
     fs.cpSync(ident, dir, { recursive: true });
     this.dir = dir; this.log = []; this.wakes = []; this.err = ''; this.gone = null;
-    const args = kind === 'js' ? [process.execPath, [path.join(__dirname, 'host.js'), dir, sys, '0']] : [program, [dir, sys, '0']];
+    const args = kind === 'js' ? [process.execPath, [path.join(__dirname, Host.js), dir, sys, '0']] : [program, [dir, sys, '0']];
     this.p = cp.spawn(...args, { stdio: 'pipe' });
     this.p.stdin.on('error', () => {});
     this.p.stderr.on('data', (d) => { this.err += d; });
@@ -281,12 +282,12 @@ for (const [name, dir] of links()) TESTS[`link.js: ${name}`] = async (host, say)
   return [];
 };
 
-async function both(name, sys) {
+async function both(name, sys, tests = TESTS) {
   const out = await Promise.all(['js', 'cpp'].map(async (kind) => {
     const host = new Host(kind, `${name}-${sys}`, sys), said = [];
     try {
       host.port = (await host.on('listening'))[1];
-      const clients = await TESTS[name](host, (m) => said.push(plain(m)));
+      const clients = await tests[name](host, (m) => said.push(plain(m)), sys);
       await sleep(80);
       const l = clients.map((c) => plain(c.log));
       for (const c of clients) c.ws.terminate();
@@ -321,13 +322,15 @@ async function rubbish() {
   return n;
 }
 
-(async () => {
+async function all(list, tests = TESTS) {
   let bad = 0;
-  const list = Object.keys(TESTS).filter((n) => !only || n.includes(only)).flatMap((n) => (n.startsWith('link.js') || n === 'asleep' ? ['linux'] : ['linux', 'win']).map((sys) => [n, sys]));
   const one = async (n, fn) => { const t = Date.now(); try { const x = await fn(); log(`ok   ${n}${x ? ` (${x} tries)` : ''}  ${Date.now() - t} ms`); } catch (e) { bad++; log(`FAIL ${n}\n${String(e.message).slice(0, 3500)}`); } };
-  const jobs = [...list.map(([n, sys]) => () => one(`${n} [${sys}]`, () => both(n, sys))), ...(only && only !== 'rubbish' ? [] : [() => one('rubbish', rubbish)])];
+  const jobs = [...list.map(([n, sys]) => () => one(`${n} [${sys}]`, () => both(n, sys, tests))), ...(only && only !== 'rubbish' ? [] : [() => one('rubbish', rubbish)])];
   await Promise.all(Array.from({ length: 6 }, async () => { while (jobs.length) await jobs.shift()(); }));
   fs.rmSync(base, { recursive: true, force: true });
   log(bad ? `${bad} failed` : 'all the same');
   process.exit(bad ? 1 : 0);
-})();
+}
+module.exports = { plain, Host, Raw, CLIENT, pair, hello, again, until, sleep, all, only, TESTS };
+
+if (require.main === module) all(Object.keys(TESTS).filter((n) => !only || n.includes(only)).flatMap((n) => (n.startsWith('link.js') || n === 'asleep' ? ['linux'] : ['linux', 'win']).map((sys) => [n, sys])));

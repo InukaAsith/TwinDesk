@@ -23,6 +23,21 @@ Work branch: `native`. 3.6 is closed: nothing here goes to `main` or into a rele
    BSD, with its notice in a `THIRD_PARTY.md` beside it.
 6. **Every pull of the network, a file or another program is checked** for length and kind before it's used.
 
+## The mouse never waits
+
+Nothing may hold up the pointer, clicks or keys: not files, the clipboard, a shared screen, sound, a slow disk or a busy engine.
+
+- **On the network** input has a lane of its own: its own socket and thread, marked urgent (`native/tdfast`). That's so today.
+- **In the engine it isn't so yet. Open, for `kvm`, before it's called done.** `LaneCalls::call` in `native/engine/lane.cpp` hands
+  every move, click and key to the engine's main thread (`loop.post`). While that thread is busy, they wait. Seen in the code, not
+  measured. Today's app doesn't have this: its helper is a program of its own.
+- **What it has to be:** input on a thread of its own from end to end, on both computers: taking it from the system, the lane,
+  clicks and keys in their order, putting it into the system. The main thread may wait for the input thread, never the other way.
+  No disk, no big message and no lock held for long on it.
+- **The test:** freeze the main thread for 300 ms at a time while the mouse moves and clicks. The moves and clicks have to arrive as
+  fast as without it, in the same order, each once. It has to fail with the code as it is now.
+- **Every other piece:** big work (pictures, files, encoding) goes on a thread of its own, not on the main one, and never on input's.
+
 ## What "done" means
 
 - The C++ and today's JavaScript get the same input, scripted and random, and what they say, save and send is the same.
@@ -43,7 +58,9 @@ Work branch: `native`. 3.6 is closed: nothing here goes to `main` or into a rele
 | Quiet links | `native/engine/quiet` | `shared/quiet.js` | in the two around it |
 | Finding devices | `native/engine/discovery` | `{linux,windows}/discovery.js`, `shared/{ifaces,ports}.js` | `test/discovery.js` |
 | Multi-device: a link for each computer, who dials whom, its files | `native/engine/links` | `{linux,windows}/mesh/{links,store}.js` | `test/links.js` |
+| The host's side with several devices: a session each, the primary one, moving between networks, pairing, vouching for a device, and their files | `native/engine/{meshserver,meshpairing,meshstore}` | `{linux,windows,mac}/mesh/server.js`, `{linux,windows}/mesh/hostpair.js`, `mac/mesh/{pairing,store}.js` | `test/{meshserver,pairing}.js` |
 | Sessions, the guest's side | `native/engine/link`, `routes.h`, `bleinput.h` | `link.js`, `mesh/link.js` (Linux, Windows), `pairlimit.js`, `tailnet.js`, `bleinput.js` | `test/link.js` |
+| The clipboard with several devices: text and pictures, what's queued, its history | `native/engine/{clip,cliprules}`, without the systems' own clipboards | `{linux,windows}/mesh/clip.js`, `mac/mesh/clipboard.js`, `shared/clip{image,queue,put,recent,sync}.js` | `test/clip.js` |
 | The input lane: offered in hello and welcome, driving, driven, a lane for each device | `native/engine/lane`, over `native/tdfast` | `shared/inputlane.js` | `test/lane.js` (`test/lane.sh` runs it alone) |
 | tdRTC: WebRTC of our own | `native/tdrtc` | Chromium's | `test/run.sh`: bad lines, and a real Chromium |
 | TdStream: the protocol | `native/tdstream` (Rust) | new | `cargo test`, `tests/real.sh` |
@@ -64,13 +81,13 @@ None of this runs in the app people have: the engine there is still JavaScript i
 
 | Id | Piece | Today's code | Needs | Taken by |
 |---|---|---|---|---|
-| `mesh-server` | Multi-device, the host's side: many devices at once, and one session for each | `*/mesh/{server,hostpair,session}.js` | – | `native` |
 | `mac-link` | The Mac's own server, pairing, link and discovery | `mac/{server,pairing,link,discovery}.js`, `mac/mesh/link.js` | – | |
 | `sockets-win` | Loop and web on Windows: `WSAPoll`, Winsock | – | – | |
 | `identity` | Making and keeping the certificate, on each system | `*/identity.js` | – | |
+| `files-mesh` | Files over HTTPS with several devices: `Files` for each session, `meshserver` hands over requests as `server` does | `shared/meshfx.js` | – | |
 | `files-receive` | Who takes the files: Send files' receivers, and the half-received ones kept to go on with | `*/filerecv.js`, `mac/drop.js`, `shared/{partials,received,atomicfile}.js` | – | |
 | `oneport` | Everything through one port: the relay, and tdRTC's TURN client | `shared/{oneport,turn}.js` | – | |
-| `pairsync` | Paired devices kept the same everywhere | `*/pairsync.js`, `shared/pairsync-mesh.js` | `mesh-server` | |
+| `pairsync` | Paired devices kept the same everywhere | `*/pairsync.js`, `shared/pairsync-mesh.js` | – | `native` |
 | `ble-linux` | Sessions through Bluetooth: BlueZ over D-Bus | `shared/blepipe.js`, `linux/` helper | – | |
 | `ble-win` | The same on Windows (WinRT) | `shared/blepipe.js`, `windows/` helper | `sockets-win` | |
 | `ble-mac` | The same on the Mac (CoreBluetooth) | `shared/blepipe.js`, `mac/` helper | – | |
@@ -82,6 +99,7 @@ None of this runs in the app people have: the engine there is still JavaScript i
 |---|---|---|---|---|
 | `share-rtc` | A screen through tdRTC, for older versions, phones and browsers: `Screens::start` says "has no TdStream" where it goes | `linux/{sender,sender-renderer,screen}.js` | – | |
 | `share-pick` | Choosing TdStream or WebRTC, and falling back by itself | new | `share-rtc` | |
+| `view-android` | Android's viewer: TdStream in the app (the Rust library through the NDK), the phone's own decoder (MediaCodec) onto a SurfaceView, touch and sound back. WebRTC in the page stays for older computers. The phone's own screen goes out the same way | `android/…/PeerScreen.kt` draws like this already (H.264 over HTTPS), `assets/web/viewer.js` is WebRTC | `share-one` | |
 | `sound` | Sound both ways with Opus, in time with the picture | `*/sound.js`, `shared/sound-mesh.js` | – | |
 | `speed` | Measured against others at the same settings: TdStream has to be the fastest. **Not shown yet** | – | – | |
 
@@ -89,8 +107,8 @@ None of this runs in the app people have: the engine there is still JavaScript i
 
 | Id | Piece | Today's code | Needs | Taken by |
 |---|---|---|---|---|
-| `kvm` | Mouse and keyboard crossing between computers | `*/kvm.js`, `*/mesh/kvm.js`, `shared/layout*.js` | – | `native-kvm` |
-| `clipboard` | Text, pictures and files | `*/clip.js`, `*/mesh/clip.js`, `shared/clipimage.js` | – | |
+| `clipboard` | Text, pictures and files | `*/clip.js`, `*/mesh/clip.js`, `shared/clipimage.js` | – | `native-clipboard` |
+| `kvm` | Mouse and keyboard crossing between computers, on a thread of their own: *The mouse never waits*, above | `*/kvm.js`, `*/mesh/kvm.js`, `shared/layout*.js` | – | `native-kvm` |
 
 ### Windows of the app
 
@@ -131,9 +149,15 @@ release tags for the old clients: `git fetch --tags`.
   since it was offered ends at once ("the file changed", "the file shrank"): today's sends too much, or stands still for half a minute.
   No byte for 30 s ends a connection while it's being made too. A range with too few bytes is hung up on, not left waiting.
   A 200 that comes before everything was sent isn't taken for "done". A request without an HTTP version is refused.
+- Clipboard: a stamp whose device isn't text, or is over 128 letters, or whose number, hops or list aren't what they should
+  be, isn't taken; at most 500 devices' copies are remembered; a number written as text isn't taken for one.
+- Several devices, Linux: one whose welcome still waits for the files engine as the computer falls asleep is refused, as on the
+  Mac; today it's let in. An id over 128 letters can't be vouched for. The round trip is the session's own socket's everywhere.
 
 ## Not moved yet inside finished pieces
 
+- `clip`: the systems' own clipboards, the one with a single device (`*/clip.js`), and files (`*/fclip.js`, `shared/fclip-mesh.js`).
+- `server`: the relay (`oneport`). `mesh/session.js`, which hands each device's messages out, comes with `swap`.
 - `link`: a host typed by name, not by number, isn't looked up yet.
 - `lane`: no mouse, keyboard or helper is joined to it: that's `kvm`, which gives `LaneMesh` its answers as `*/mesh/kvm.js` does,
   and hands over `Lane::helloField`, `accept` and `LanePool::offer` where `test/lane.cpp` `session()` does. A Mac's lane doesn't follow
@@ -143,7 +167,6 @@ release tags for the old clients: `git fetch --tags`.
   **Not tested:** two real computers, real Wi-Fi, Windows.
 - `files`: `receiverHook`, `streamPressure` and `streamReady` of `fastfile.js` come with `files-receive`. `Server::Hooks` has a place for the
   files (`request`, `welcome`, `fx2Port`, `fx2Wait`), and `link` for its part of hello; the app that joins them comes with `swap`.
-- `server`: the relay (`oneport`), several devices at once (`mesh-server`).
 - `share-one`: how far it is. **Tested** on Linux with X11 (virtual screens, x264): today's `pcscreen.js` and `screen.js` line for line
   with 1500 random scripts; two engines paired over a real session, both ways, the picture's colours read back from the
   viewer's window; another size, stop and start, the capture killed, the connection gone and back, quitting in the middle, an
@@ -158,6 +181,10 @@ release tags for the old clients: `git fetch --tags`.
 
 - `discovery.js`: a phone whose beacon has no name gets none, and with a second device in the list sorting throws
   (`undefined.localeCompare`). The C++ one gives it an empty name.
+- `linux/mesh/clip.js`: on Wayland `availableFormats()` is a promise, so a picture that isn't sent never logs that it stays here.
+- `shared/mesh.js`: the clipboard remembers any number of devices a peer makes up. The C++ one stops at 500.
+- `mac/mesh/clipboard.js`: `destroy()` leaves the timer for what waits running.
+- `{linux,windows}/mesh/clip.js`: a removed device's waiting copies are kept until the app ends; the Mac drops them.
 - `tdfast`, **mended**: on a Linux whose clock ticks 250 times a second, new pointer moves left every 8 ms, not every 2, as its thread's
   sleep of 1 ms is rounded up. A move that's due now goes from the one that comes next: 2.4 ms measured. What's sent is the same.
 - `tdfast`: a move and a click that arrive on the lane and on the session in the same few microseconds: the click may count just before
