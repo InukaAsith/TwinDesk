@@ -33,8 +33,8 @@ They have one PC, with Windows (preferred) and Linux on it, and an Android table
 
 ## Where main stands
 
-**The newest preview**, commit `77d20e0c`: [Windows](https://github.com/InukaAsith/TwinDesk/actions/runs/52767427927/artifacts/18247558576).
-Older than the mending below; so is the owner's Android app (build 52761566518). GitHub keeps builds for a limited time and wants a login; any push that touches
+**The newest preview**, commit `a8348327`, with the mending of the freeze below: [Windows](https://github.com/InukaAsith/TwinDesk/actions/runs/52771943131/artifacts/18250057042),
+[Android](https://github.com/InukaAsith/TwinDesk/actions/runs/52771943131/artifacts/18251095592); both passed on GitHub. GitHub keeps builds for a limited time and wants a login; any push that touches
 `native/` makes new ones. Android's is an app of its own, `com.twindesk.android.preview`.
 
 **Which way the picture goes:** Share screen, Statistics, *Encoder*: `TdStream`, `tdRTC` (our WebRTC), or another name: the web view's. A build
@@ -52,6 +52,9 @@ sharer start over, with a key frame as small as any other picture, while picture
 from a loss and asks up to three times when near, the sharer waits a pause out, a key frame gets twice the room, and a viewer that
 could wait forever for a picture no longer does (`a_pause_is_only_a_pause` in `native/tdstream/tests/lines.rs`). The log now says
 `the network paused for … ms, … new starts`. Half of it is the viewer's: **Android's app has to be replaced too.**
+
+**Settings are in C++** (`native/engine/settings`), the same as both JavaScript ones on 16,000 random files; nothing uses them yet, the swap will.
+`engine` failed once more in `test/link.js` (2 of 90: `addresses windows` link 16, `random 641693`, seed 641691), not explained.
 
 **Waiting for the owner:** whether the freeze is gone with both new builds; if not, those log lines.
 
