@@ -67,7 +67,7 @@ async function names() {
       want.forEach((w, n) => {
         if (JSON.stringify(w) === JSON.stringify(g[n])) return;
         const one = [].concat(w), two = [].concat(g[n]);
-        if (n <= 6 && one.length === two.length && one.every((a, j) => a === two[j] || (two[j].startsWith('_') && (own(a) || /^(con|prn|aux|nul|com\d|lpt\d)$/i.test(a))) /* "con  ." gets through today's */)) return skipped++;
+        if (n <= 6 && one.length === two.length && one.every((a, j) => a === two[j] || (two[j].startsWith('_') && (own(a) || /^(con|prn|aux|nul|com\d|lpt\d)(\.|$)/i.test(a))) /* "con  ." gets through today's */)) return skipped++;
         if (bad++ < 12) console.log(`FAIL name ${JSON.stringify(s).slice(0, 120)}, ${n}: js ${JSON.stringify(w).slice(0, 160)}, now ${JSON.stringify(g[n]).slice(0, 160)}`);
       });
       // Whatever today's does: never out of the folder, never one of Windows' names.

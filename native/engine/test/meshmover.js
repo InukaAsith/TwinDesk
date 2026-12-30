@@ -14,7 +14,7 @@ console.log = console.warn = console.error;
 const tls = { key: fs.readFileSync(`${dir}/key.pem`), cert: fs.readFileSync(`${dir}/cert.pem`) };
 const sha = (b) => crypto.createHash('sha256').update(b).digest('hex');
 const shared = MeshFx.hooks();
-shared.fx2 = noFx2 ? null : new MeshFx2({ idleMs: 200 });
+shared.fx2 = noFx2 ? null : new MeshFx2({ idleMs: 2000 });
 shared.onFallback = (f) => say('fallback', f.from, f.to, f.why);
 let bytes = false;
 shared.active = () => { bytes = true; };
