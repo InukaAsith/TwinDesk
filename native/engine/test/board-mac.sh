@@ -1,0 +1,16 @@
+#!/bin/sh
+# On a Mac: board_mac.mm against Electron's clipboard and today's watcher, on the real pasteboard (what's on it is lost).
+# ELECTRON=<path to electron>; CXX with the way to OpenSSL.
+set -e
+cd "$(dirname "$0")/.."
+export MACOSX_DEPLOYMENT_TARGET=13.0
+mkdir -p out
+cc="${CXX:-clang++} -std=c++17 -O1 -g -Wall -Wextra -Werror -Wno-missing-field-initializers -fsanitize=address,undefined -fno-sanitize-recover=all"
+ids=
+for f in loop clip cliprules test/board; do $cc -c $f.cpp -o "out/$(echo $f | tr / -).o" & ids="$ids $!"; done
+$cc -fobjc-arc -c board_mac.mm -o out/board.o & ids="$ids $!"
+cp test/board-watch.swift out/main.swift
+swiftc -O out/main.swift ../../mac-helper/Sources/macshare-helper/Pasteboard.swift -o out/board-watch & ids="$ids $!"
+for id in $ids; do wait "$id"; done
+$cc out/loop.o out/clip.o out/cliprules.o out/board.o out/test-board.o -o out/board-test -lcrypto -framework Cocoa
+node test/board.js out/board-test out/board-watch
