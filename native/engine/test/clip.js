@@ -96,6 +96,10 @@ class World {
     }
   }
   async op(m) {
+    for (const x of m.op === 'meanwhile' ? m.ops : [m]) await this.act(x);
+    this.say(['view', this.clip.view, this.asked.map((x) => x.what).join(' ')]);
+  }
+  async act(m) {
     const c = this.clip, id = m.id;
     switch (m.op) {
       case 'here': this.mesh.addPeer({ id, name: m.name, os: 'win', mesh: m.mesh, send: (x) => this.send(id, x) }); this.sockets[id] = {}; ++this.next; this.handlers['peer welcome'](id, {}); break;
@@ -123,7 +127,6 @@ class World {
       case 'pin': c.pinHistory(m.n, m.on); break;
     }
     await settle();
-    this.say(['view', c.view, this.asked.map((x) => x.what).join(' ')]);
   }
 }
 
@@ -180,7 +183,14 @@ function* talk(any, world) {
   for (const id of here()) yield { op: 'got', id, m: { t: 'clip.policy', accept: true, images: chance(0.8), queue: true } };
   for (let k = 0; k < 55; k++) {
     const on = here(), id = on.length ? pick(on) : null, r = any();
-    if (half && here().includes(half.id) && chance(0.7)) yield partIn();
+    if (half && here().includes(half.id) && chance(0.7)) {
+      // A picture takes a while to open: more comes meanwhile. (No copy here: it's on the clipboard before the picture with both,
+      // as nothing stops another program, which this world can't show.)
+      const ops = [partIn()], x = pick(on);
+      while (chance(0.6)) ops.push(pick([() => ({ op: 'switch', why: pick(['switch', 'request']) }), () => ({ op: 'got', id: x, m: { t: 'clip', text: text(), ...stamp() } }), () => ({ op: 'got', id: x, m: { t: 'clip.policy', accept: true, images: chance(0.7), queue: true } }),
+        () => ({ op: 'pin', n: n(4), on: chance(0.5) }), () => ({ op: 'clear' }), () => ({ op: 'again', n: n(4) }), () => ({ op: 'got', id: x, m: { t: 'clip.request' } })])());
+      yield ops.length > 1 ? { op: 'meanwhile', ops } : ops[0];
+    }
     else if (r < 0.2) { yield copy(); if (chance(0.5)) yield { op: 'switch', why: pick(['switch', 'request', 'instant']) }; }
     else if (r < 0.34) yield { op: 'pass', ms: pick([1, 15, 60, 400, 500, 501, 1200, 2000, 4100, 61000]) };
     else if (r < 0.46 && id) yield { op: 'got', id, m: { t: 'clip', text: chance(0.04) ? pick([null, 5, undefined]) : chance(0.15) ? world.clip.lastSync.sent || 'one' : text(), ...(chance(0.8) ? stamp() : {}) } };

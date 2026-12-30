@@ -614,6 +614,10 @@ class Core private constructor(val ctx: Context) : Link.Events {
                 screen.onOffer(m, route)
                 return@post
             }
+            if (t == "tds.offer") {
+                screen.onTdsOffer(m, route)
+                return@post
+            }
             if (t == "near.lock") { nearSlot.lock(m.optBoolean("on"))?.onMessage(t, m); return@post }
             if (nearSlot.asks { it.refuses(t, m) || it.onMessage(t, m) }) return@post // away from the computer (Near.kt)
             for (f in features) {

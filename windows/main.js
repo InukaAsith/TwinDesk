@@ -256,7 +256,7 @@ function loadDevice() {
     d = { id: crypto.randomUUID() };
     store.write('device.json', d);
   }
-  return { id: d.id, name: os.hostname() };
+  return { id: d.id, name: os.hostname() + (process.env.TWINDESK_PREVIEW ? ' (4.0 preview)' : '') };
 }
 
 function start() {

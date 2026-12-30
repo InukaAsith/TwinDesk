@@ -110,7 +110,7 @@ async function helper() {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'tdhelper-')), f = path.join(dir, 'h');
   fs.writeFileSync(f, `#!${process.execPath}\nconst say = (m) => process.stdout.write(JSON.stringify(m) + '\\n'); process.stdout.write('rubbish\\n'); say({ event: 'ready' });
 require('readline').createInterface({ input: process.stdin }).on('line', (l) => { const m = JSON.parse(l); if (m.cmd === 'add') say({ id: m.id, ok: true, n: m.n + 1 }); if (m.cmd === 'no') say({ id: m.id, ok: false, error: 'refused' }); if (m.cmd === 'event') say({ event: 'big', big: 'x'.repeat(3e6) }); if (m.cmd === 'die') process.stdout.write('\\n', () => process.exit(3)); }).on('close', () => process.exit(0));`, { mode: 0o755 });
-  const c = cp.spawnSync(program, ['helper', f], { timeout: 20000 });
+  const c = cp.spawnSync(program, ['helper', f, ...(process.platform === 'win32' ? [process.execPath] : [])], { timeout: 20000 });
   fs.rmSync(dir, { recursive: true });
   assert.strictEqual(c.status, 0, String(c.stderr).slice(0, 3000));
   const l = String(c.stdout).trim().split('\n').map((x) => JSON.parse(x)), has = (x) => assert(l.some((y) => JSON.stringify(y) === JSON.stringify(x)), `${JSON.stringify(x)} in ${JSON.stringify(l)}`);

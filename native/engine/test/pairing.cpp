@@ -49,7 +49,7 @@ struct World final : Clock, PairServer {
     h.consumeQr = [this] { say(Json::List{"consumeQr"}); };
     h.onePort = [this] { return one; };
     h.randomHex = [this](int n) { return sha256Hex(std::to_string(++randoms)).substr(0, size_t(n) * 2); };
-    p = std::make_unique<Pairing>(*this, *this, Store(dir), Pairing::Host{"HOST", "Höst", std::string(64, 'a'), os, os == "win" ? "PC" : "computer"}, h);
+    p = std::make_unique<Pairing>(*this, *this, Store(dir), Pairing::Host{"HOST", "Höst", std::string(64, 'a'), os, os == "win" ? "PC" : os == "mac" ? "Mac" : "computer"}, h);
   }
 };
 

@@ -536,6 +536,7 @@ class Link(
         // as a socket move and refuses it. A plain phone hello would take whatever session it holds.
         raw(msg(Proto.T.HELLO, "v" to Proto.VERSION, "id" to store.deviceId, "name" to store.deviceName, "os" to Proto.OS, "token" to h.token, "fx" to 1, "fxPlain" to 1).apply {
             if (!wired) put("fx2", 1)
+            if (!wired && !ble && TdNative.there) put("tds", 1) // TdPicture.kt
             if (reclaimHello) { put("rc", 1); put("resume", "0") }
         })
         helloSent = true

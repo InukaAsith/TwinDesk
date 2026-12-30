@@ -3,10 +3,9 @@
 // says what happened. meshhost.js is the JavaScript one behind the same words.
 #include "../crypto.h"
 #include "../meshserver.h"
-#include <fcntl.h>
+#include "lines.h"
 #include <iostream>
 #include <sstream>
-#include <unistd.h>
 
 using namespace td;
 
@@ -48,42 +47,32 @@ int main(int, char **argv) { // folder, os, port
     if (getenv("ONE_PORT")) server->onePort();
     server->listen();
 
-    std::string in;
-    fcntl(0, F_SETFL, O_NONBLOCK);
-    loop.watch(0, false, [&](bool, bool) {
-      char b[65536];
-      const ssize_t n = read(0, b, sizeof b);
-      if (n == 0) return loop.stop();
-      if (n > 0) in.append(b, size_t(n));
-      for (size_t e; (e = in.find('\n')) != std::string::npos; in.erase(0, e + 1)) {
-        Json o;
-        Json::parse(in.substr(0, e), o);
-        const std::string &op = o["op"].s();
-        const std::string &id = o["id"].s();
-        if (op == "respond") pairing->respond(o["allow"].yes());
-        else if (op == "forget") pairing->forget(id);
-        else if (op == "grant") say(Json::List{"grant", pairing->grantFor(o["who"])});
-        else if (op == "release") server->release(id.empty() ? server->primary() : server->find(id));
-        else if (op == "releasePhone") server->releasePhone(id);
-        else if (op == "primary") server->setPrimary(id);
-        else if (op == "busy") server->setBusy(id, o["on"].yes());
-        else if (op == "sleep") {
-          Json l = Json::List{};
-          for (const auto &x : server->sleep(o["on"].yes())) l.push(x);
-          say(Json::List{"slept", l});
-        } else if (op == "hold") quiet.hold(o["key"].s(), o["on"].yes());
-        else if (op == "send") server->send(id.empty() ? server->primary() : server->find(id), o["m"]);
-        else if (op == "fx") fx = o["on"].yes();
-        else if (op == "ble") server->blePorts[o["port"].i()] = 0;
-        else if (op == "status") {
-          Json l = Json::List{};
-          for (const auto &c : server->clients()) l.push(c->deviceId);
-          say(Json::List{"status", int(server->sockets()), l, server->primary() ? server->primary()->deviceId : ""});
-        }
+    lines(loop, [&](const std::string &line) {
+      Json o;
+      Json::parse(line, o);
+      const std::string &op = o["op"].s();
+      const std::string &id = o["id"].s();
+      if (op == "respond") pairing->respond(o["allow"].yes());
+      else if (op == "forget") pairing->forget(id);
+      else if (op == "grant") say(Json::List{"grant", pairing->grantFor(o["who"])});
+      else if (op == "release") server->release(id.empty() ? server->primary() : server->find(id));
+      else if (op == "releasePhone") server->releasePhone(id);
+      else if (op == "primary") server->setPrimary(id);
+      else if (op == "busy") server->setBusy(id, o["on"].yes());
+      else if (op == "sleep") {
+        Json l = Json::List{};
+        for (const auto &x : server->sleep(o["on"].yes())) l.push(x);
+        say(Json::List{"slept", l});
+      } else if (op == "hold") quiet.hold(o["key"].s(), o["on"].yes());
+      else if (op == "send") server->send(id.empty() ? server->primary() : server->find(id), o["m"]);
+      else if (op == "fx") fx = o["on"].yes();
+      else if (op == "ble") server->blePorts[o["port"].i()] = 0;
+      else if (op == "status") {
+        Json l = Json::List{};
+        for (const auto &c : server->clients()) l.push(c->deviceId);
+        say(Json::List{"status", int(server->sockets()), l, server->primary() ? server->primary()->deviceId : ""});
       }
     });
-    loop.run();
-    loop.unwatch(0);
   }
   return 0;
 }

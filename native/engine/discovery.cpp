@@ -2,18 +2,12 @@
 #include "discovery.h"
 #include "js.h"
 #include "routes.h"
-#include <arpa/inet.h>
-#include <cerrno>
-#include <fcntl.h>
-#include <ifaddrs.h>
-#include <net/if.h>
-#include <netinet/in.h>
-#include <sys/socket.h>
-#include <unistd.h>
+#include "netif.h"
 
 namespace td {
 namespace {
 
+constexpr size_t kMostAddresses = 16;
 constexpr int kBeacon = 2000, kProbe = 10000, kProbeReply = 1500, kAgain = 500, kStale = 10000, kRetry = 5000;
 const char *const kAll = "255.255.255.255";
 
@@ -101,19 +95,12 @@ std::string Ifaces::text(uint32_t n) {
   for (int s = 24; s >= 0; s -= 8) o += (s < 24 ? "." : "") + std::to_string(n >> s & 255);
   return o;
 }
-std::vector<Iface> Ifaces::list() {
+std::vector<Iface> Ifaces::list(bool cables) {
   std::vector<Iface> o;
-  ifaddrs *all = nullptr;
-  if (getifaddrs(&all) != 0) return o;
-  const std::unique_ptr<ifaddrs, void (*)(ifaddrs *)> held(all, freeifaddrs);
-  for (const ifaddrs *i = all; i; i = i->ifa_next) {
-    if (!i->ifa_addr || i->ifa_addr->sa_family != AF_INET || !i->ifa_netmask || (i->ifa_flags & IFF_LOOPBACK) || !(i->ifa_flags & IFF_UP) || !(i->ifa_flags & IFF_RUNNING)) continue;
-    sockaddr_in a, m;
-    memcpy(&a, i->ifa_addr, sizeof a), memcpy(&m, i->ifa_netmask, sizeof m);
-    const uint32_t ip = ntohl(a.sin_addr.s_addr), mask = ntohl(m.sin_addr.s_addr);
-    if (ip >> 16 == 0xa9fe) continue; // link-local: no DHCP answer, nobody to find
-    o.push_back({i->ifa_name, text(ip), text(mask), text(ip | ~mask)});
-  }
+  net::addresses([&](const net::Address &a) {
+    if (!a.running || (a.ip >> 16 == 0xa9fe && !cables)) return; // link-local: no DHCP answer, nobody to find
+    o.push_back({a.name, text(a.ip), text(a.mask), text(a.ip | ~a.mask)});
+  });
   return o;
 }
 std::string Ifaces::defaultOne(const std::string &routes) {
@@ -184,7 +171,7 @@ void Discovery::stop() {
   alive_ = std::make_shared<bool>(true); // what still waits is told nothing
   for (Sock *s : {&own_, &standard_}) loop_.cancel(s->retry), s->retry = 0, close(*s);
   loop_.cancel(timer_), timer_ = 0;
-  waiters_.clear();
+  waiters_.clear(), asked_.clear();
 }
 // One timer for all three: the beacon, the stale ones gone, every fifth time a probe.
 void Discovery::tick() {
@@ -197,23 +184,22 @@ void Discovery::tick() {
 
 void Discovery::close(Sock &s) {
   if (s.fd < 0) return;
-  loop_.unwatch(s.fd), ::close(s.fd), s.fd = -1;
+  loop_.unwatch(s.fd), net::close(s.fd), s.fd = -1;
 }
 void Discovery::bind(bool standard) {
   Sock &s = standard ? standard_ : own_;
   s.retry = 0;
-  s.fd = socket(AF_INET, SOCK_DGRAM, 0);
-  if (s.fd < 0) return failed(standard, errno);
-  const int on = 1;
+  s.fd = net::socket(AF_INET, SOCK_DGRAM);
+  if (s.fd < 0) return failed(standard, net::error());
 #ifdef __APPLE__
-  setsockopt(s.fd, SOL_SOCKET, SO_REUSEPORT, &on, sizeof on);
+  net::set(s.fd, SOL_SOCKET, SO_REUSEPORT);
 #else
-  setsockopt(s.fd, SOL_SOCKET, SO_REUSEADDR, &on, sizeof on);
+  net::set(s.fd, SOL_SOCKET, SO_REUSEADDR);
 #endif
-  setsockopt(s.fd, SOL_SOCKET, SO_BROADCAST, &on, sizeof on);
-  fcntl(s.fd, F_SETFL, O_NONBLOCK), fcntl(s.fd, F_SETFD, FD_CLOEXEC);
+  net::set(s.fd, SOL_SOCKET, SO_BROADCAST);
+  net::nonblock(s.fd);
   const sockaddr_in a = to("0.0.0.0", standard ? o_.ports.standard : o_.ports.udp);
-  if (::bind(s.fd, reinterpret_cast<const sockaddr *>(&a), sizeof a) != 0) return failed(standard, errno);
+  if (::bind(s.fd, reinterpret_cast<const sockaddr *>(&a), sizeof a) != 0) return failed(standard, net::error());
   loop_.watch(s.fd, false, [this, standard](bool, bool) { read(standard); });
   if (standard) return;
   const std::weak_ptr<bool> w = alive_;
@@ -239,10 +225,10 @@ void Discovery::read(bool standard) {
     if (fd < 0) return;
     sockaddr_in a{};
     socklen_t len = sizeof a;
-    const ssize_t n = recvfrom(fd, b, sizeof b, 0, reinterpret_cast<sockaddr *>(&a), &len);
+    const ssize_t n = net::recvfrom(fd, b, sizeof b, reinterpret_cast<sockaddr *>(&a), &len);
     if (n < 0) {
-      if (errno == EAGAIN || errno == EWOULDBLOCK || errno == EINTR) return;
-      return failed(standard, errno);
+      if (net::again(net::error())) return;
+      return failed(standard, net::error());
     }
     took(std::string_view(b, size_t(n)), Ifaces::text(ntohl(a.sin_addr.s_addr)), ntohs(a.sin_port), standard);
     if (w.expired()) return;
@@ -263,7 +249,43 @@ Json::List Discovery::routesOf(const Device &d) const {
 Json Discovery::full(const Device &d) const {
   Json o{{"id", d.id}, {"name", d.name}, {"os", d.os}, {"address", d.address}, {"port", d.port}, {"fp", d.fp}, {"lastSeen", d.seen}, {"invited", d.invited}, {"free", d.free}, {"tv", d.tv}};
   if (o_.win) o.set("routes", routesOf(d));
+  if (o_.mac) {
+    o.set("dialPort", d.dialPort);
+    Json l = Json::List{};
+    for (const Device &a : d.addrs) l.push({{"address", a.address}, {"port", a.port}});
+    if (!d.addrs.empty()) o.set("addrs", l);
+  }
   return o;
+}
+Json Discovery::status() const {
+  Json o{{"on", on_}, {"error", error_}};
+  if (o_.mac) o.set("localNetwork", localNetwork_);
+  return o;
+}
+// Mac: the address on the best network; among equals the one in use stays, else the latest.
+const Discovery::Device *Discovery::best(const Device &d, const std::string &current) const {
+  const auto l = o_.ifaces();
+  const Device *best = nullptr;
+  int top = 0;
+  for (const Device &a : d.addrs) {
+    const int r = o_.rank ? o_.rank(a.address, l) : 0;
+    if (!best || r > top) best = &a, top = r;
+    else if (r == top && ((!current.empty() && a.address == current) || ((current.empty() || best->address != current) && a.seen > best->seen))) best = &a;
+  }
+  return best;
+}
+bool Discovery::choose(Device &d, const std::string &current) {
+  const Device *b = best(d, current);
+  if (!b || (b->address == d.address && b->port == d.port)) return false;
+  Device x = *b;
+  x.seen = d.seen, x.invited = d.invited, x.addrs = std::move(d.addrs);
+  d = std::move(x);
+  return true;
+}
+void Discovery::rerank() {
+  bool changed = false;
+  for (Device &d : found_) if (d.addrs.size() > 1) changed |= choose(d, d.address);
+  if (changed) change();
 }
 Json::List Discovery::list() const { // on the network first; Bluetooth adds the ones it alone sees
   Json::List o;
@@ -272,7 +294,12 @@ Json::List Discovery::list() const { // on the network first; Bluetooth adds the
     if (o_.win) x.set("routes", routesOf(d));
     o.push_back(std::move(x));
   }
+  const size_t ours = o.size();
   for (const Extra &x : extras) for (Json d : x.list()) {
+    if (o_.mac) {
+      if (std::none_of(o.begin(), o.begin() + ptrdiff_t(ours), [&](const Json &y) { return y["id"].s() == d["id"].s(); })) d.set("invited", false), o.push_back(std::move(d));
+      continue;
+    }
     if (d["id"].is(o_.id) || std::any_of(o.begin(), o.end(), [&](const Json &y) { return y["id"].s() == d["id"].s(); })) continue;
     const bool invited = js::truthy(d["invited"]);
     d.set("invited", invited);
@@ -283,9 +310,9 @@ Json::List Discovery::list() const { // on the network first; Bluetooth adds the
 }
 Json Discovery::get(const std::string &id) const {
   const Device *d = find(id);
-  return d ? full(*d) : Json();
+  return d ? full(*d) : o_.mac ? nigh(id) : Json();
 }
-Json Discovery::near(const std::string &id) const {
+Json Discovery::nigh(const std::string &id) const {
   if (!find(id)) for (const Extra &x : extras) for (const Json &d : x.list()) if (d["id"].is(id)) return d;
   return Json();
 }
@@ -314,7 +341,8 @@ void Discovery::prune() {
       d.routes.erase(std::remove_if(d.routes.begin(), d.routes.end(), [&](const Route &r) { return now - r.seen > kStale; }), d.routes.end());
       changed |= d.routes.size() != was;
     }
-    if (o_.win ? d.routes.empty() : now - d.seen > kStale) {
+    if (o_.mac) d.addrs.erase(std::remove_if(d.addrs.begin(), d.addrs.end(), [&](const Device &a) { return now - a.seen > kStale; }), d.addrs.end());
+    if (o_.mac ? d.addrs.empty() : o_.win ? d.routes.empty() : now - d.seen > kStale) {
       found_.erase(found_.begin() + ptrdiff_t(k)), changed = true;
       continue;
     }
@@ -322,6 +350,7 @@ void Discovery::prune() {
       const std::string best = routesOf(d)[0]["address"].s();
       if (best != d.address) d.address = best, changed = true;
     }
+    if (o_.mac) changed |= choose(d, std::any_of(d.addrs.begin(), d.addrs.end(), [&](const Device &a) { return a.address == d.address; }) ? d.address : "");
     k++;
   }
   if (changed) change();
@@ -343,7 +372,7 @@ std::vector<std::string> Discovery::targets() const {
   return o;
 }
 Json Discovery::beaconOf() const {
-  Json o{{"t", "beacon"}, {"v", 1}, {"id", o_.id}, {"name", o_.name}, {"port", o_.port}, {"fp", o_.fp}, {"os", o_.win ? "win" : "linux"}, {"role", "host"}};
+  Json o{{"t", "beacon"}, {"v", 1}, {"id", o_.id}, {"name", o_.name}, {"port", o_.port}, {"fp", o_.fp}, {"os", o_.win ? "win" : o_.mac ? "mac" : "linux"}, {"role", "host"}};
   if (o_.reclaim) o.set("rc", 1); // a paired Android may come back by itself
   return o;
 }
@@ -361,7 +390,7 @@ void Discovery::invite(const std::string &address, bool byItself) {
     for (const Extra &x : extras) if (x.invite) for (const Json &d : x.list()) if (d["address"].is(address)) return x.invite(d["id"].s(), !byItself);
     return;
   }
-  Json m{{"t", "invite"}, {"v", 1}, {"id", o_.id}, {"name", o_.name}, {"os", o_.win ? "win" : "linux"}, {"port", o_.port}, {"fp", o_.fp}};
+  Json m{{"t", "invite"}, {"v", 1}, {"id", o_.id}, {"name", o_.name}, {"os", o_.win ? "win" : o_.mac ? "mac" : "linux"}, {"port", o_.port}, {"fp", o_.fp}};
   if (byItself) m.set("auto", 1); // a phone in a session ignores it
   send(m, address);
 }
@@ -369,6 +398,24 @@ void Discovery::ask(const std::string &address, std::function<void(const Json &)
   if (!isIPv4(address)) return done(Json());
   const std::weak_ptr<bool> w = alive_;
   auto answered = std::make_shared<bool>(false);
+  if (o_.mac) {
+    const auto me = std::make_shared<std::function<void(const Json &)>>(std::move(done));
+    const auto end = [w, answered, me](const Json &d) {
+      if (w.expired() || *answered) return;
+      *answered = true;
+      (*me)(d);
+    };
+    asked_.emplace_back(address, end);
+    loop_.after(kProbeReply, [this, w, answered, end, address] {
+      if (w.expired() || *answered) return;
+      const auto x = std::find_if(asked_.begin(), asked_.end(), [&](const auto &y) { return y.first == address; }); // the oldest one's time is up first
+      if (x != asked_.end()) asked_.erase(x);
+      end(Json());
+    });
+    probe(address);
+    loop_.after(kAgain, [this, w, address] { if (!w.expired() && std::any_of(asked_.begin(), asked_.end(), [&](const auto &y) { return y.first == address; })) probe(address); });
+    return;
+  }
   const auto end = [this, w, address, answered, done = std::move(done)](const Json &d) {
     if (w.expired() || *answered) return;
     *answered = true;
@@ -386,12 +433,20 @@ void Discovery::send(const Json &m, const std::string &address, int port, bool s
   const std::string b = m.text();
   for (const int p : port ? std::vector<int>{port} : o_.ports.udpAll()) {
     const sockaddr_in a = to(address, p);
-    if (sendto(fd, b.data(), b.size(), 0, reinterpret_cast<const sockaddr *>(&a), sizeof a) >= 0) continue;
-    const int e = errno;
+    if (net::sendto(fd, b.data(), b.size(), reinterpret_cast<const sockaddr *>(&a), sizeof a) >= 0) {
+      if (!localNetwork_ && address != kAll) localNetwork_ = true, loop_.post([this, w = std::weak_ptr<bool>(alive_)] { if (!w.expired()) change(); });
+      continue;
+    }
+    const int e = net::error();
     if (e == EAGAIN || e == EWOULDBLOCK || e == EINTR) continue; // the next one comes in 2 s
     // Nothing is connected yet: no way out for it, and no failure to tell of
-    if (!o_.win && address == kAll && noRoute(e) && o_.ifaces().empty()) continue;
+    if (!o_.win && !o_.mac && address == kAll && noRoute(e) && o_.ifaces().empty()) continue;
     if (told_.insert(address + ":" + code(e)).second && o_.log) o_.log("[discovery] send to " + address + " failed: " + code(e));
+    // Mac: only a broadcast tells that the system doesn't let us: one address may just have gone.
+    if (o_.mac && localNetwork_ && (e == EHOSTUNREACH || e == EPERM || e == EACCES || e == ENETUNREACH)) {
+      const auto l = targets();
+      if (std::find(l.begin(), l.end(), address) != l.end()) localNetwork_ = false, loop_.post([this, w = std::weak_ptr<bool>(alive_)] { if (!w.expired()) change(); });
+    }
   }
 }
 
@@ -410,12 +465,31 @@ void Discovery::took(std::string_view text, const std::string &from, int port, b
   d.id = id, d.os = osOf(m["os"]);
   const double p = m["port"].kind() == Json::Number ? m["port"].num() : 0;
   d.port = p > 0 && p < 65536 && p == std::floor(p) ? int(p) : ports::kTcp;
-  d.name = m["name"].s().empty() ? nameOf(d.os) : js::cut(m["name"].s(), 100);
+  d.name = m["name"].s().empty() ? o_.mac ? d.os == "mac" ? "Mac" : "PC" : nameOf(d.os) : js::cut(m["name"].s(), 100);
   d.fp.clear();
   if (js::truthy(m["fp"])) for (const char c : js::str(m["fp"])) if (c != ':') d.fp += c >= 'A' && c <= 'Z' ? char(c + 32) : c;
   d.seen = now, d.invited = d.invited || invite, d.free = m["free"].is(1), d.tv = m["tv"].is(1);
   d.address = from;
   bool added = false;
+  Json answer;
+  if (o_.mac) {
+    const double q = d.os == "android" && m["dp"].kind() == Json::Number ? m["dp"].num() : 0;
+    d.dialPort = q > 0 && q < 65536 && q == std::floor(q) ? int(q) : 0;
+    auto l = std::move(d.addrs);
+    d.addrs.clear();
+    answer = full(d); // who asked this address hears what it said, not a better address
+    l.erase(std::remove_if(l.begin(), l.end(), [&](const Device &a) { return now - a.seen > kStale; }), l.end());
+    const auto x = std::find_if(l.begin(), l.end(), [&](const Device &a) { return a.address == from; });
+    if (x != l.end()) *x = d;
+    else {
+      if (l.size() >= kMostAddresses) l.erase(std::min_element(l.begin(), l.end(), [](const Device &a, const Device &b) { return a.seen < b.seen; }));
+      l.push_back(d);
+    }
+    d.addrs = std::move(l);
+    Device x2 = *best(d, old ? old->address : "");
+    x2.seen = now, x2.invited = d.invited, x2.addrs = std::move(d.addrs);
+    d = std::move(x2);
+  }
   if (o_.win) { // every network it's seen on; the best of them is its address
     auto r = std::find_if(d.routes.begin(), d.routes.end(), [&](const Route &x) { return x.address == from; });
     if (r == d.routes.end()) added = true, d.routes.push_back({from, "", "", 0}), r = d.routes.end() - 1;
@@ -423,7 +497,7 @@ void Discovery::took(std::string_view text, const std::string &from, int port, b
     for (const Iface &i : o_.ifaces()) if (sameNet(i, from)) { r->via = i.name, r->local = i.address; break; }
     d.address = routesOf(d)[0]["address"].s();
   }
-  const bool changed = !old || added || old->name != d.name || old->address != d.address || old->os != d.os || old->invited != d.invited;
+  const bool changed = !old || added || old->name != d.name || old->address != d.address || old->os != d.os || old->invited != d.invited || (o_.mac && (old->port != d.port || old->dialPort != d.dialPort));
   if (old) *old = d;
   else if (found_.size() < kMost) found_.push_back(d);
   else return;
@@ -431,9 +505,15 @@ void Discovery::took(std::string_view text, const std::string &from, int port, b
   const std::weak_ptr<bool> w = alive_;
   const auto x = waiters_.find(from);
   const auto done = x == waiters_.end() ? nullptr : x->second; // it takes itself out
+  std::vector<std::function<void(const Json &)>> all;
+  for (size_t k = 0; k < asked_.size();) {
+    if (asked_[k].first != from) k++;
+    else all.push_back(std::move(asked_[k].second)), asked_.erase(asked_.begin() + ptrdiff_t(k));
+  }
   if (invite && !w.expired() && onInvite) onInvite(full(d));
   if (changed && !w.expired()) change();
   if (done && !w.expired()) done(full(d));
+  for (const auto &fn : all) if (!w.expired()) fn(answer);
 }
 
 } // namespace td

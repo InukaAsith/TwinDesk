@@ -9,7 +9,7 @@ if [ "$(uname)" = Darwin ]; then # a password any program may read, or macOS ask
   security list-keychains -d user -s "$work/t.keychain"; security default-keychain -d user -s "$work/t.keychain"
   echo '{"op":"seal","v":"eA=="}' | "$1" system Fresh "$work/a" > "$work/fresh" # one made here opens in the next run
   sed 's/^\["\(.*\)"\]$/{"op":"open","v":"\1"}/' "$work/fresh" | "$1" system Fresh "$work/a" | grep -q '^\["eA=="\]$'
-  security add-generic-password -a TwinDesk -s "TwinDesk Safe Storage" -w "$(openssl rand -base64 16)" -A "$work/t.keychain"
+  security add-generic-password -a "TwinDesk Key" -s "TwinDesk Safe Storage" -w "$(openssl rand -base64 16)" -A "$work/t.keychain"
 fi
 "$ELECTRON" "$(at "$PWD/safe-real.js")" "$(at "$1")" "$(at "$work/a")" 1 || {
   [ "$(uname)" != Darwin ] || security dump-keychain "$work/t.keychain" | grep -E '"(svce|acct)"' # the names there, no passwords

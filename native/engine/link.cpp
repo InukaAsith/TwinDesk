@@ -29,7 +29,20 @@ std::string pairError(const std::string &code) {
   if (code == "version_mismatch") return "{Name} runs a different TwinDesk version. Update both apps.";
   return "";
 }
+// windows: the addresses to dial, in order: the chosen route, the host's other networks best first, the saved one.
+std::vector<std::string> routesOf(const Json &seen, const std::string &prefer, const std::string &saved) {
+  std::vector<std::string> l{prefer}, out;
+  if (seen["routes"].kind() == Json::Array) for (const Json &r : routes::order(seen["routes"].list(), prefer)) l.push_back(r["address"].s());
+  else l.push_back(seen["address"].s());
+  l.push_back(saved);
+  for (const auto &a : l) if (!a.empty() && !isBle(a) && std::find(out.begin(), out.end(), a) == out.end()) out.push_back(a);
+  return out;
+}
+
+} // namespace
+
 // shared/pairlimit.js
+namespace pairwords {
 int limitOf(const std::string &phase) { return phase == "connecting" ? 8000 : phase == "starting" ? 15000 : phase == "waiting" ? 60000 : 0; }
 std::string limitMessage(const std::string &phase, const std::string &name, const std::string &address) {
   if (phase == "connecting" && isBle(address)) return "Can’t reach " + name + " over Bluetooth. Is TwinDesk open there, and close by?";
@@ -50,27 +63,24 @@ std::string versionMessage(const Json &m, const std::string &name) { // "… spe
   }
   return "";
 }
-
-// windows: the addresses to dial, in order: the chosen route, the host's other networks best first, the saved one.
-std::vector<std::string> routesOf(const Json &seen, const std::string &prefer, const std::string &saved) {
-  std::vector<std::string> l{prefer}, out;
-  if (seen["routes"].kind() == Json::Array) for (const Json &r : routes::order(seen["routes"].list(), prefer)) l.push_back(r["address"].s());
-  else l.push_back(seen["address"].s());
-  l.push_back(saved);
-  for (const auto &a : l) if (!a.empty() && !isBle(a) && std::find(out.begin(), out.end(), a) == out.end()) out.push_back(a);
-  return out;
+std::string macError(const std::string &code) {
+  if (code == "pair_refused") return "Pairing was refused.";
+  if (code == "pair_timeout") return "Pairing timed out.";
+  if (code == "busy") return "That computer is busy with another device.";
+  if (code == "version_mismatch") return "That computer runs a different TwinDesk version. Update both.";
+  return "";
 }
+} // namespace pairwords
+using namespace pairwords;
 
-} // namespace
-
-Link::Link(Loop &loop, Quiet &quiet, Options o) : loop_(loop), quiet_(quiet), o_(std::move(o)), win_(o_.win), mesh_(o_.mesh) {
+Link::Link(Loop &loop, Quiet &quiet, Options o) : loop_(loop), quiet_(quiet), o_(std::move(o)), win_(o_.win), mac_(o_.mac), mesh_(o_.mesh) {
   pairing_ = o_.load();
   status_.state = pairing_ ? "connecting" : "not_paired";
 }
 Link::~Link() {
   *alive_ = false;
   if (unquiet_) quiet_.offChange(unquiet_);
-  for (const int t : {reconnect_, helloTimer_, ping_, limit_}) loop_.cancel(t);
+  for (const int t : {reconnect_, helloTimer_, ping_, limit_, pendingTimer_, retryTimer_}) loop_.cancel(t);
   for (const auto &s : socks_) if (s->ws) s->ws->terminate();
 }
 
@@ -94,7 +104,7 @@ bool Link::send(const Json &m) {
 
 // Mouse and keyboard over Bluetooth just went on: a session on the network alone starts again through it, to have both.
 bool Link::bleAgain() {
-  if (destroyed_ || !authed_ || bleNow_ || alt_ || !pairing_ || !ble_ || !ble_->near(pairing_["macId"].s())) return false;
+  if (destroyed_ || !authed_ || bleNow_ || alt_ || !pairing_ || !ble_ || !ble_->nigh(pairing_["macId"].s())) return false;
   if (mesh_ && (loop_.now() - bleAgainAt_ < kBleAgain || loop_.now() - bleFailAt_ < kBleAgain)) return false; // tried, or its pipe failed, a little while ago
   bleAgainAt_ = loop_.now();
   connectAs(SessionMode);
@@ -103,10 +113,12 @@ bool Link::bleAgain() {
 
 Json Link::snapshot() const {
   const Json &p = pairing_;
-  Json link{{"state", status_.state}, {"rtt", status_.rtt < 0 ? Json() : Json(status_.rtt)}, {"message", status_.message}, {"busy", authed_ ? "" : busyBy_}, {"macName", p["macName"].s()}, {"address", p["address"].s()}, {"transport", !authed_ ? "" : bleNow_ ? "ble" : "ip"}};
+  Json link{{"state", status_.state}, {"rtt", status_.rtt < 0 ? Json() : Json(status_.rtt)}, {"message", status_.message}, {"busy", authed_ ? "" : busyBy_}, {"macName", p["macName"].s()}, {"address", p["address"].s()}};
+  if (!mac_) link.set("transport", !authed_ ? "" : bleNow_ ? "ble" : "ip");
   Json pair, paired;
   if (pair_) {
-    pair = Json{{"phase", pair_->phase}, {"address", pair_->address}, {"port", pair_->port}, {"macName", pair_->macName}, {"id", pair_->id}};
+    pair = Json{{"phase", pair_->phase}, {"address", pair_->address}, {"port", pair_->port}, {"macName", pair_->macName}};
+    if (!mac_) pair.set("id", pair_->id);
     if (win_) pair.set("route", pair_->route);
     pair.set("code", pair_->code), pair.set("error", pair_->error);
   }
@@ -137,6 +149,7 @@ void Link::setRoute(const std::string &address) {
 
 void Link::startPairing(const Target &t) {
   stop(reconnect_);
+  if (mac_) cancelPending();
   pair_ = std::make_shared<PairState>();
   pair_->phase = "connecting", pair_->address = t.address, pair_->port = t.port ? t.port : kPort, pair_->macName = t.macName.empty() ? t.address : t.macName, pair_->id = t.id, pair_->route = t.route;
   connectAs(PairMode);
@@ -170,10 +183,12 @@ void Link::connect(bool takeover) {
   takeover_ = takeover;
   attempt_ = 0;
   if (w1()) networkRetryAt_ = 0;
+  bad_.clear(), cool_.clear();
   connectAs(SessionMode);
 }
 void Link::forget() {
   stopped_ = nullptr;
+  lan_.clear(), bad_.clear(), cool_.clear();
   stop(reconnect_);
   closeSocket();
   o_.clear();
@@ -188,6 +203,7 @@ void Link::yieldSession() {
     return reconnectLater();
   }
   if (destroyed_) return;
+  if (mac_) cancelPending();
   if (authed_) {
     closeSocket();
     return reconnectLater();
@@ -214,9 +230,20 @@ void Link::poke() {
 
 void Link::connectAs(Mode mode) {
   if (destroyed_) return;
+  const bool session = mode == SessionMode;
+  if (mac_) {
+    const Candidate to = session ? dialTarget() : Candidate{pair_->address, "", pair_->port};
+    stop(reconnect_);
+    if (session && o_.blocked && o_.blocked()) return reconnectLater(); // wait our turn: before anything here ends
+    closeSocket();
+    mode_ = mode;
+    nw_.clear(), nm_.clear();
+    open(to.address, to.port, false);
+    ws_->fromSeen = to.fromSeen;
+    return;
+  }
   closeSocket();
   stop(reconnect_);
-  const bool session = mode == SessionMode;
   if (session && o_.blocked && o_.blocked()) return reconnectLater(); // hosting: try again later
   if (w1() && session && !pairingActive()) pair_ = nullptr;
   mode_ = mode;
@@ -248,17 +275,17 @@ void Link::connectAs(Mode mode) {
   }
   dialAt_.clear(), dialPort_ = 0, fromSeen_ = false;
   const int seq = ++seq_;
-  const bool near = ble_ && !hostId.empty() && ble_->near(hostId);
+  const bool nigh = ble_ && !hostId.empty() && ble_->nigh(hostId);
   const int64_t now = loop_.now();
   // Mouse and keyboard over Bluetooth: through it first even on the same network, so the session keeps it beside.
   const bool first = o_.route && (!mesh_ || now - bleFailAt_ > kBleAgain); // multi-device: its pipe failed: the network a while
-  const bool viaBle = isBle(address) || (session && near && (!o_.resolve || !o_.resolve(hostId) || (w1() && now < networkRetryAt_) || first));
+  const bool viaBle = isBle(address) || (session && nigh && (!o_.resolve || !o_.resolve(hostId) || (w1() && now < networkRetryAt_) || first));
   if (!viaBle) {
     open(address, port, false);
     if (ws_) ws_->fromSeen = fromSeen;
     return;
   }
-  if (!near) {
+  if (!nigh) {
     lastError_ = "{Name} isn’t nearby";
     return session ? reconnectLater() : pairFailed("{Name} isn’t nearby any more.");
   }
@@ -288,9 +315,10 @@ LinkSockPtr Link::socket(const std::string &address, int port, bool ble) {
     if (!s) return;
     s->fp = s->ws->fingerprint(), s->opened = true;
     if (s == ws_) onOpen(s->fp);
+    else if (s == pending_ && mac_) upgradeOpened(s);
     else if (s == pending_) {
       if (s->fp != pairing_["fp"].s()) return drop(s);
-      s->ws->send(Json{{"t", "hello"}, {"v", 1}, {"id", o_.id}, {"name", o_.name}, {"os", win_ ? "win" : "linux"}, {"resume", resumeKey_}}.text());
+      s->ws->send(Json{{"t", "hello"}, {"v", 1}, {"id", o_.id}, {"name", o_.name}, {"os", os()}, {"resume", resumeKey_}}.text());
     }
   };
   s->ws->onMessage = [this, me](std::string &&text, bool binary) {
@@ -325,6 +353,7 @@ bool Link::nextRoute(const LinkSockPtr &s) {
 }
 
 void Link::socketClosed(const LinkSockPtr &s) {
+  if (s == pending_ && mac_) return pendingFailed();
   if (s == pending_) {
     pending_ = nullptr;
     resumeAt_ = loop_.now() + kResumeRetry;
@@ -367,6 +396,7 @@ void Link::tryResume() {
 }
 
 void Link::onPending(const std::string &text) {
+  if (mac_) return upgradeSaid(text);
   Json m;
   const auto s = pending_;
   if (!Json::parse(text, m)) return;
@@ -401,7 +431,7 @@ void Link::onOpen(const std::string &fp) {
   lastError_.clear();
   if (mode_ == PairMode) {
     nw_ = randomHex(16);
-    raw(Json{{"t", "pair.start"}, {"v", 1}, {"id", o_.id}, {"name", o_.name}, {"os", win_ ? "win" : "linux"}, {"commit", commitOf(nw_)}});
+    raw(Json{{"t", "pair.start"}, {"v", 1}, {"id", o_.id}, {"name", o_.name}, {"os", os()}, {"commit", commitOf(nw_)}});
     if (pair_) pair_->phase = "starting";
     return changed();
   }
@@ -415,16 +445,17 @@ void Link::onOpen(const std::string &fp) {
     if (s->ble || s->address != pairing_["address"].s() || s->port != pairing_["port"].i()) {
       // Not where the host was: whatever told us it was there (a beacon) was wrong. Not that one again.
       badAt_.insert(at(s->address, s->port));
+      if (mac_) markBad(at(s->address, s->port)), markCooldown(at(s->address, s->port));
       lastError_ = "Another device answered at " + s->address;
       return reconnectLater();
     }
-    return setStatus("identity_changed", "This Mac looks different now. Forget it and pair again.");
+    return setStatus("identity_changed", mac_ ? pairing_["macName"].s() + " looks different now. Forget it and pair again." : "This Mac looks different now. Forget it and pair again.");
   }
   sayHello();
 }
 
 void Link::sayHello() {
-  Json m{{"t", "hello"}, {"v", 1}, {"id", o_.id}, {"name", o_.name}, {"os", win_ ? "win" : "linux"}, {"token", pairing_["token"]}};
+  Json m{{"t", "hello"}, {"v", 1}, {"id", o_.id}, {"name", o_.name}, {"os", os()}, {"token", pairing_["token"]}};
   if (mesh_) m.set("mesh", 1);
   m.set("fx", 1);
   if (o_.hello) o_.hello(m, bleNow_);
@@ -432,7 +463,7 @@ void Link::sayHello() {
   raw(m);
   stop(helloTimer_);
   helloTimer_ = after(bleNow_ ? kBle : kHello, [this] {
-    lastError_ = "No welcome from {name}";
+    lastError_ = say("No answer", "No welcome from {name}");
     if (ws_) drop(ws_);
   });
 }
@@ -444,7 +475,7 @@ void Link::onMessage(const std::string &text, const LinkSockPtr &s) {
   const std::string t = m["t"].s();
   if (t == "pair.nonce") return onNonce(m);
   if (t == "pair.ok") return onPairOk(m);
-  if (t == "pair.cancel") return pairFailed("Pairing was cancelled on {name}.");
+  if (t == "pair.cancel") return pairFailed(say("Pairing was cancelled on the other computer.", "Pairing was cancelled on {name}."));
   if (t == "welcome") return onWelcome(m);
   if (t == "error") return onError(m);
   if (t == "ping") {
@@ -467,7 +498,8 @@ void Link::onMessage(const std::string &text, const LinkSockPtr &s) {
 void Link::onNonce(const Json &m) {
   if (mode_ != PairMode || !pair_ || nw_.empty() || !nm_.empty()) return;
   const std::string &n = m["nonce"].s();
-  if (n.size() < 32 || n.size() > 128 || n.size() % 2 || !isHex(n, n.size())) return pairFailed("{Name} sent a bad pairing message.");
+  if (n.size() < 32 || n.size() > 128 || n.size() % 2 || !isHex(n, n.size())) return pairFailed(say("The other computer sent a bad pairing message.", "{Name} sent a bad pairing message."));
+  if (mac_ && truthy(m["os"]) && !m["os"].is("mac")) return pairFailed("That computer isn’t a Mac. Pair from TwinDesk on it instead.");
   nm_ = n;
   raw(Json{{"t", "pair.reveal"}, {"nonce", nw_}});
   pair_->code = sasCode(seenFp_, nw_, nm_);
@@ -477,8 +509,8 @@ void Link::onNonce(const Json &m) {
 
 void Link::onPairOk(const Json &m) {
   if (mode_ != PairMode || !pair_ || pair_->phase != "waiting") return;
-  if (m["token"].s().empty() || m["macId"].kind() != Json::String) return pairFailed("{Name} sent a bad pairing message.");
-  pairing_ = Json{{"macId", m["macId"]}, {"macName", m["macName"].s().empty() ? pair_->macName : m["macName"].s()}, {"address", pair_->address}, {"port", pair_->port}, {"fp", seenFp_}, {"token", m["token"]}, {"os", osOf(m["os"])}};
+  if (m["token"].s().empty() || m["macId"].kind() != Json::String) return pairFailed(say("The other computer sent a bad pairing message.", "{Name} sent a bad pairing message."));
+  pairing_ = Json{{"macId", m["macId"]}, {"macName", m["macName"].s().empty() ? pair_->macName : mac_ ? cut(m["macName"].s(), 64) : m["macName"].s()}, {"address", pair_->address}, {"port", pair_->port}, {"fp", seenFp_}, {"token", m["token"]}, {"os", osOf(m["os"])}};
   if (win_ && !pair_->route.empty()) pairing_.set("route", pair_->route);
   o_.save(pairing_);
   pair_ = nullptr;
@@ -487,11 +519,11 @@ void Link::onPairOk(const Json &m) {
   sayHello();
 }
 
-Json Link::oneIce() const {
-  if (!authed_ || one_["u"].kind() != Json::String || one_["p"].kind() != Json::String || !ws_ || ws_->ble) return Json();
-  const std::string &a = ws_->address;
-  if (a.empty() || !ws_->port) return Json();
-  const Json server{{"urls", "turn:" + (a.find(':') != std::string::npos ? "[" + a + "]" : a) + ":" + std::to_string(ws_->port) + "?transport=tcp"}, {"username", cut(one_["u"].s(), 64)}, {"credential", cut(one_["p"].s(), 128)}};
+Json Link::oneIce() const { return authed_ && ws_ ? oneIceOf(one_, *ws_) : Json(); }
+Json oneIceOf(const Json &one, const LinkSock &s) {
+  if (one["u"].kind() != Json::String || one["p"].kind() != Json::String || s.ble || s.address.empty() || !s.port) return Json();
+  const std::string &a = s.address;
+  const Json server{{"urls", "turn:" + (a.find(':') != std::string::npos ? "[" + a + "]" : a) + ":" + std::to_string(s.port) + "?transport=tcp"}, {"username", cut(one["u"].s(), 64)}, {"credential", cut(one["p"].s(), 128)}};
   return Json{{"iceServers", Json::List{server}}, {"iceTransportPolicy", "relay"}};
 }
 
@@ -510,7 +542,7 @@ void Link::onWelcome(const Json &m) {
   const auto here = [&] { return pairing_["address"].is(ws_->address) && pairing_["port"].is(ws_->port); };
   const bool moved = w1() && !bleNow_ && !here();
   if ((!name.empty() && !pairing_["macName"].is(name)) || !pairing_["os"].is(os) || moved) {
-    if (!name.empty()) pairing_.set("macName", name);
+    if (!name.empty()) pairing_.set("macName", mac_ ? cut(name, 64) : name);
     pairing_.set("os", os);
     if (moved) pairing_.set("address", ws_->address), pairing_.set("port", ws_->port);
     o_.save(pairing_);
@@ -529,11 +561,19 @@ void Link::onWelcome(const Json &m) {
   takeover_ = false;
   busyBy_.clear();
   badAt_.clear();
+  if (mac_) {
+    const std::string key = at(ws_->address, ws_->port);
+    upgradeRetries_ = 0;
+    bad_.erase(std::remove(bad_.begin(), bad_.end(), key), bad_.end());
+    cool_.erase(std::remove_if(cool_.begin(), cool_.end(), [&](const auto &x) { return x.first == key; }), cool_.end());
+    peerLan(m);
+  }
   if (win_ && mesh_ && bleNow_ && !pairing_["ble"]) pairing_.set("ble", true), o_.save(pairing_); // reached that way: looked for that way
   const bool fromSeen = win_ ? dialSeen_ && !bleNow_ && dialSeen_["address"].is(ws_->address) && dialSeen_["port"].is(ws_->port) : ws_->fromSeen;
   if (fromSeen && !here()) pairing_.set("address", ws_->address), pairing_.set("port", ws_->port), o_.save(pairing_); // the host is here now: proven
   setStatus("connected", "");
   emit("welcome", m);
+  if (mac_) upgradeIfBetter(); // a better network is known already
 }
 
 // Each socket on its own: a quiet fallback goes, the session lives on. Multi-device: a busy link pings every second
@@ -547,22 +587,22 @@ void Link::beat() {
     int64_t rx = std::max(s->lastRx, s->ble && ble_ && ble_->lastDown ? ble_->lastDown() : 0); // a big message's bytes count too
     const auto ping = [&] { s->lastPing = s->lastTx = now, s->ws->send(Json{{"t", "ping"}, {"ts", now}}.text()); };
     const auto gone = [&] {
-      if (s == ws_) lastError_ = "{Name} stopped answering";
+      if (s == ws_) lastError_ = say("Stopped answering", "{Name} stopped answering");
       drop(s);
     };
     if (!s->ble && s->open()) { // quiet links: not through Bluetooth
       const auto q = quiet_.tick(s->quiet, now, rx, [&](const Json &m) { put(s, m); }, mesh_ && o_.partner && o_.partner());
       if (q.quiet) {
         if (q.dead) gone();
-        else if (q.ping) ping();
+        else if (q.ping) ping(), upgradeIfBetter();
         continue;
       }
       rx = q.rx;
     }
     if (now - rx > (s->ble ? kBle : busy ? kTimeout : kIdleTimeout)) gone();
-    else if (s->open() && (!mesh_ || (busy ? now - s->lastPing >= kPing : now - s->lastTx >= kIdlePing))) ping();
+    else if (s->open() && (!mesh_ || (busy ? now - (mac_ ? s->lastTx : s->lastPing) >= kPing : now - s->lastTx >= kIdlePing))) ping(), upgradeIfBetter();
   }
-  tryResume();
+  if (!mac_) tryResume();
 }
 
 void Link::onError(const Json &m) {
@@ -570,19 +610,20 @@ void Link::onError(const Json &m) {
   if (mode_ == PairMode) {
     const std::string name = pair_ && !pair_->macName.empty() ? pair_->macName : mesh_ ? "The other computer" : "{Name}";
     std::string why = code == "version_mismatch" ? versionMessage(m, name) : "";
-    if (why.empty()) why = pairError(code);
+    if (why.empty()) why = mac_ ? macError(code) : pairError(code);
     return pairFailed(why.empty() ? "Pairing failed (" + code + ")." : why);
   }
   if (code == "bad_token") {
+    const std::string name = pairing_ ? pairing_["macName"].s() : "the other computer";
     forget();
-    return setStatus("not_paired", "Your Mac forgot {me}. Pair again.");
+    return setStatus("not_paired", mac_ ? name + " forgot this Mac. Pair again." : "Your Mac forgot {me}. Pair again.");
   }
   const auto said = [&](const char *other) { return cut(truthy(m["message"]) ? str(m["message"]) : other, 120); };
-  if (code == "version_mismatch") lastError_ = pairError(code);
-  else if (code == "asleep" && !win_) stopped_ = std::make_shared<Stopped>(Stopped{code, "{Name} is asleep"}); // it invites us when it wakes
-  else if (code == "replaced" || code == "released") stopped_ = std::make_shared<Stopped>(Stopped{code, said(code == "released" ? "{Name} disconnected" : "Another device took over")});
+  if (code == "version_mismatch" && !mac_) lastError_ = pairError(code);
+  else if (code == "asleep" && !win_ && !mac_) stopped_ = std::make_shared<Stopped>(Stopped{code, "{Name} is asleep"}); // it invites us when it wakes
+  else if (code == "replaced" || code == "released") stopped_ = std::make_shared<Stopped>(Stopped{code, said(code == "released" ? say("Disconnected", "{Name} disconnected") : "Another device took over")});
   else if (code == "busy") lastError_ = busyBy_ = said("In use by another device");
-  else lastError_ = "{Name} closed the link (" + code + ")";
+  else lastError_ = say("Closed (", "{Name} closed the link (") + code + ")";
   // The host closes the socket after an error; onClose reconnects.
 }
 
@@ -596,6 +637,12 @@ void Link::pairFailed(const std::string &error) {
 
 void Link::onClose() {
   const bool was = authed_;
+  if (mac_) {
+    session_++;
+    cancelPending();
+    // One that failed waits, the stored one too (the host may have another now): the next attempt is elsewhere.
+    if (!was && ws_ && mode_ == SessionMode && pairing_) markCooldown(at(ws_->address, ws_->port));
+  }
   clearSocketTimers();
   ws_ = nullptr;
   dropOthers();
@@ -604,6 +651,7 @@ void Link::onClose() {
   if (mode_ == PairMode) {
     if (pairingActive()) {
       const bool nobody = either(lastError_, {"ECONNREFUSED", "ETIMEDOUT", "EHOSTUNREACH", "ENETUNREACH"});
+      if (mac_) return pairFailed(pair_->phase != "connecting" ? "The connection closed." : "Couldn’t connect to " + pair_->address + (lastError_.empty() ? "" : " (" + lastError_ + ")") + ".");
       pairFailed(pair_->phase != "connecting" ? "The connection to {name} closed." : nobody ? "No TwinDesk at " + pair_->address + "." : "Could not connect to " + pair_->address + (lastError_.empty() ? "" : " (" + lastError_ + ")") + ".");
     }
     return;
@@ -638,6 +686,7 @@ void Link::reconnectLater() {
   reconnect_ = after(delay, [this] {
     reconnect_ = 0;
     if (!pairing_ || pairs()) return;
+    if (mac_) return connectAs(SessionMode);
     const Json s = seen();
     const std::string &here = pairing_["address"].s();
     const bool moved = !win_ && s && (!s["address"].is(here) || !s["port"].is(pairing_["port"].i()));
@@ -660,6 +709,7 @@ void Link::dropOthers() {
 }
 void Link::closeSocket() {
   const auto s = std::move(ws_);
+  if (mac_) session_++, cancelPending();
   clearSocketTimers();
   seq_++;
   ws_ = nullptr;
@@ -671,7 +721,7 @@ void Link::closeSocket() {
   if (s->open()) s->ws->close();
   else drop(s);
 }
-void Link::clearSocketTimers() { stop(ping_), stop(helloTimer_); }
+void Link::clearSocketTimers() { stop(ping_), stop(helloTimer_), stop(pendingTimer_), stop(retryTimer_); }
 
 void Link::put(const LinkSockPtr &s, const Json &m) {
   if (!s->open()) return;

@@ -62,11 +62,13 @@ public:
   int w = 0, h = 0;
   std::string how;
 
-  bool open(uint32_t display, bool cursor) {
+  bool open(const ShareOptions &want) {
+    const uint32_t display = want.display;
+    const bool cursor = want.cursor;
     cursor_ = cursor;
     ComPtr<IDXGIFactory1> factory;
     if (FAILED(CreateDXGIFactory1(IID_PPV_ARGS(&factory)))) return false;
-    // display: 1 for the first output, 2 for the next …; 0: the main one.
+    // The one at x, y (in pixels), else display: 1 for the first output, 2 for the next …; 0: the main one.
     ComPtr<IDXGIAdapter1> adapter, on;
     uint32_t n = 0;
     for (UINT i = 0; !out_ && factory->EnumAdapters1(i, &adapter) != DXGI_ERROR_NOT_FOUND; i++) {
@@ -75,14 +77,15 @@ public:
         DXGI_OUTPUT_DESC d;
         if (FAILED(o->GetDesc(&d)) || !d.AttachedToDesktop) continue;
         n++;
-        if (display ? n == display : !d.DesktopCoordinates.left && !d.DesktopCoordinates.top) {
+        if (want.w > 0 ? d.DesktopCoordinates.left == want.x && d.DesktopCoordinates.top == want.y : display ? n == display : !d.DesktopCoordinates.left && !d.DesktopCoordinates.top) {
           o.As(&out_), on = adapter, rect_ = d.DesktopCoordinates;
           turned_ = d.Rotation > DXGI_MODE_ROTATION_IDENTITY;
           break;
         }
       }
     }
-    if (!out_) rect_ = {0, 0, GetSystemMetrics(SM_CXSCREEN), GetSystemMetrics(SM_CYSCREEN)};
+    if (!out_ && want.w > 0) rect_ = {want.x, want.y, want.x + want.w, want.y + want.h};
+    else if (!out_) rect_ = {0, 0, GetSystemMetrics(SM_CXSCREEN), GetSystemMetrics(SM_CYSCREEN)};
     if (!makeDevice(on.Get(), device, context)) return false;
     w = (rect_.right - rect_.left) & ~1, h = (rect_.bottom - rect_.top) & ~1;
     if (w < 2 || h < 2) return false;
@@ -524,7 +527,7 @@ private:
 
 class WinShare final : public Share {
 public:
-  WinShare(tds *s, const ShareOptions &o) : gate_(s), opt_(o), thread_([this] { run(); }) {}
+  WinShare(To s, const ShareOptions &o) : gate_(s), opt_(o), thread_([this] { run(); }) {}
   ~WinShare() override {
     stop_ = true;
     thread_.join();
@@ -563,7 +566,7 @@ private:
     const Media media;
     if (!media.ok) return fail("no Media Foundation (Windows N needs the Media Feature Pack)");
     Screen s;
-    if (!s.open(opt_.display, opt_.cursor)) return fail("no screen to capture");
+    if (!s.open(opt_)) return fail("no screen to capture");
     Encoder e;
     bool opened = false, waiting = false;
     int broken = 0;
@@ -631,6 +634,16 @@ private:
 
 } // namespace
 
-std::unique_ptr<Share> Share::start(tds *s, const ShareOptions &o) { return std::make_unique<WinShare>(s, o); }
+bool Share::h265() {
+  const MFT_REGISTER_TYPE_INFO in{MFMediaType_Video, MFVideoFormat_NV12}, out{MFMediaType_Video, MFVideoFormat_HEVC};
+  IMFActivate **all = nullptr;
+  UINT32 n = 0;
+  if (FAILED(MFTEnumEx(MFT_CATEGORY_VIDEO_ENCODER, MFT_ENUM_FLAG_HARDWARE | MFT_ENUM_FLAG_SORTANDFILTER, &in, &out, &all, &n))) return false;
+  for (UINT32 i = 0; i < n; i++) all[i]->Release();
+  CoTaskMemFree(all);
+  return n > 0;
+}
+
+std::unique_ptr<Share> Share::start(To s, const ShareOptions &o) { return std::make_unique<WinShare>(s, o); }
 
 } // namespace td

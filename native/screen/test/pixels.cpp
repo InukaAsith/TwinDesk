@@ -11,12 +11,24 @@
 #include <string>
 #include <unistd.h>
 
+static std::string title(Display *d, Window w) {
+  for (const Atom a : {XInternAtom(d, "_NET_WM_NAME", False), Atom(XA_WM_NAME)}) {
+    Atom type;
+    int bits;
+    unsigned long n = 0, left;
+    unsigned char *v = nullptr;
+    if (XGetWindowProperty(d, w, a, 0, 256, False, AnyPropertyType, &type, &bits, &n, &left, &v) != Success || !v) continue;
+    const std::string s(reinterpret_cast<char *>(v), bits == 8 ? n : 0);
+    XFree(v);
+    if (!s.empty()) return s;
+  }
+  return "";
+}
+
 static Window find(Display *d, Window at, const std::string &name) {
-  char *n = nullptr;
   XWindowAttributes a;
-  if (XFetchName(d, at, &n) && n) {
-    const bool yes = std::string(n).compare(0, name.size(), name) == 0 && XGetWindowAttributes(d, at, &a) && a.map_state == IsViewable;
-    XFree(n);
+  if (const std::string n = title(d, at); !n.empty()) {
+    const bool yes = n.compare(0, name.size(), name) == 0 && XGetWindowAttributes(d, at, &a) && a.map_state == IsViewable;
     if (yes) return at;
   }
   Window r, p, *all = nullptr, out = 0;

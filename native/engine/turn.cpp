@@ -3,18 +3,10 @@
 #include "crypto.h"
 #include "routes.h"
 #include "web.h"
-#include <arpa/inet.h>
-#include <cerrno>
-#include <fcntl.h>
+#include "netif.h"
 #include <future>
-#include <ifaddrs.h>
-#include <net/if.h>
-#include <netinet/in.h>
-#include <netinet/tcp.h>
 #include <openssl/evp.h>
 #include <openssl/hmac.h>
-#include <sys/socket.h>
-#include <unistd.h>
 #include <unordered_map>
 
 namespace td {
@@ -50,7 +42,6 @@ std::string sha1(const std::string &key, std::string_view a, std::string_view b 
   HMAC(EVP_sha1(), key.data(), int(key.size()), reinterpret_cast<const unsigned char *>(all.data()), all.size(), reinterpret_cast<unsigned char *>(o.data()), &n);
   return o;
 }
-void nonblocking(int fd) { fcntl(fd, F_SETFL, fcntl(fd, F_GETFL) | O_NONBLOCK), fcntl(fd, F_SETFD, FD_CLOEXEC); }
 
 } // namespace
 
@@ -81,29 +72,29 @@ Turn::Turn(Loop &loop, Options o) : loop_(loop), o_(std::move(o)), behind_(o_.sh
   key_.assign(reinterpret_cast<char *>(h), n);
 }
 Turn::~Turn() {
-  if (fd_ >= 0) loop_.unwatch(fd_), ::close(fd_);
+  if (fd_ >= 0) loop_.unwatch(fd_), net::close(fd_);
   while (!conns_.empty()) gone(*conns_.begin());
 }
 
 bool Turn::listen(int port) {
-  const int fd = socket(AF_INET, SOCK_STREAM, 0), on = 1;
+  const int fd = net::socket(AF_INET, SOCK_STREAM);
   sockaddr_in a{};
   a.sin_family = AF_INET, a.sin_port = htons(uint16_t(port)), a.sin_addr.s_addr = htonl(host_);
   socklen_t n = sizeof a;
-  if (fd >= 0) setsockopt(fd, SOL_SOCKET, SO_REUSEADDR, &on, sizeof on);
+  if (fd >= 0) net::rebind(fd);
   if (fd < 0 || bind(fd, reinterpret_cast<sockaddr *>(&a), n) != 0 || ::listen(fd, 64) != 0 || getsockname(fd, reinterpret_cast<sockaddr *>(&a), &n) != 0) {
-    error_ = strerror(errno);
-    if (fd >= 0) ::close(fd);
+    error_ = strerror(net::error());
+    if (fd >= 0) net::close(fd);
     return false;
   }
-  nonblocking(fd);
+  net::nonblock(fd);
   fd_ = fd, port_ = ntohs(a.sin_port);
   loop_.watch(fd, false, [this](bool, bool) { accept(); });
   return true;
 }
 void Turn::accept() {
   for (int k = 0; k < 16; k++) {
-    const int fd = ::accept(fd_, nullptr, nullptr);
+    const int fd = net::accept(fd_);
     if (fd < 0) return;
     take(fd);
   }
@@ -118,10 +109,9 @@ void Turn::take(int fd) {
     if (o_.shared) return true;
     return tailnet::is(o_.host) ? ip == host_ || (ip & 0xffc00000) == 0x64400000 : ip == INADDR_LOOPBACK;
   };
-  if (!v4 || conns_.size() >= (o_.shared ? kShared : kConns) || !fine()) return void(::close(fd));
-  nonblocking(fd);
-  const int on = 1;
-  setsockopt(fd, IPPROTO_TCP, TCP_NODELAY, &on, sizeof on);
+  if (!v4 || conns_.size() >= (o_.shared ? kShared : kConns) || !fine()) return void(net::close(fd));
+  net::nonblock(fd);
+  net::set(fd, IPPROTO_TCP, TCP_NODELAY);
   const auto c = std::make_shared<Conn>();
   c->fd = fd, c->from = ip, c->fromPort = ntohs(from.sin_port), c->host = o_.shared ? ntohl(to.sin_addr.s_addr) : host_;
   conns_.insert(c);
@@ -141,8 +131,8 @@ void Turn::gone(const ConnPtr &p) {
   if (!conns_.erase(c)) return;
   loop_.cancel(c->timer);
   c->dead = true;
-  if (c->udp >= 0) loop_.unwatch(c->udp), ::close(c->udp);
-  loop_.unwatch(c->fd), ::close(c->fd);
+  if (c->udp >= 0) loop_.unwatch(c->udp), net::close(c->udp);
+  loop_.unwatch(c->fd), net::close(c->fd);
 }
 
 void Turn::leave(Conn &c) {
@@ -151,8 +141,8 @@ void Turn::leave(Conn &c) {
 
 void Turn::read(const ConnPtr &c) {
   char b[65536];
-  const ssize_t n = recv(c->fd, b, sizeof b, 0);
-  if (n < 0 && (errno == EAGAIN || errno == EINTR)) return;
+  const ssize_t n = net::recv(c->fd, b, sizeof b);
+  if (n < 0 && net::again(net::error())) return;
   if (n <= 0) return void(c->dead = true);
   if (c->ending) return; // it said goodbye
   c->in.append(b, size_t(n));
@@ -205,13 +195,13 @@ bool Turn::stun(Conn &c, std::string_view raw) {
       sockaddr_in a{};
       a.sin_family = AF_INET, a.sin_addr.s_addr = htonl(c.host);
       socklen_t n = sizeof a;
-      const int fd = socket(AF_INET, SOCK_DGRAM, 0), room = 1 << 20; // a whole picture may come at once
+      const int fd = net::socket(AF_INET, SOCK_DGRAM), room = 1 << 20; // a whole picture may come at once
       if (fd < 0 || bind(fd, reinterpret_cast<sockaddr *>(&a), n) != 0 || getsockname(fd, reinterpret_cast<sockaddr *>(&a), &n) != 0) {
-        if (fd >= 0) ::close(fd);
+        if (fd >= 0) net::close(fd);
         return error(c, m, 508, "Insufficient Capacity"), true;
       }
-      nonblocking(fd);
-      setsockopt(fd, SOL_SOCKET, SO_RCVBUF, &room, sizeof room);
+      net::nonblock(fd);
+      net::set(fd, SOL_SOCKET, SO_RCVBUF, room);
       c.udp = fd, c.relayPort = ntohs(a.sin_port);
       loop_.cancel(c.timer);
       c.timer = 0;
@@ -276,15 +266,15 @@ void Turn::write(Conn &c, std::string_view b) {
 }
 void Turn::flush(Conn &c) {
   while (c.waiting() && !c.dead) {
-    const ssize_t n = send(c.fd, c.out.data() + c.sent, c.waiting(), 0);
-    if (n < 0 && errno == EINTR) continue;
-    if (n < 0 && errno == EAGAIN) break;
+    const ssize_t n = net::send(c.fd, c.out.data() + c.sent, c.waiting());
+    if (n < 0 && net::error() == EINTR) continue;
+    if (n < 0 && net::again(net::error())) break;
     if (n <= 0) return void(c.dead = true);
     c.sent += size_t(n);
   }
   if (!c.waiting()) c.out.clear(), c.sent = 0;
   else if (c.sent > c.out.size() / 2) c.out.erase(0, c.sent), c.sent = 0;
-  if (c.ending && !c.waiting()) shutdown(c.fd, SHUT_WR);
+  if (c.ending && !c.waiting()) net::half(c.fd);
   loop_.want(c.fd, true, c.waiting() > 0);
 }
 
@@ -294,7 +284,7 @@ bool Turn::relay(Conn &c, uint64_t peer, std::string_view b) {
   if (!(peer & 0xffff)) return false;
   sockaddr_in a{};
   a.sin_family = AF_INET, a.sin_port = htons(uint16_t(peer & 0xffff)), a.sin_addr.s_addr = htonl(uint32_t(peer >> 16));
-  sendto(c.udp, b.data(), b.size(), 0, reinterpret_cast<sockaddr *>(&a), sizeof a);
+  net::sendto(c.udp, b.data(), b.size(), reinterpret_cast<sockaddr *>(&a), sizeof a);
   return true;
 }
 
@@ -303,9 +293,9 @@ void Turn::fromPeers(Conn &c) {
   for (int k = 0; k < 64 && !c.dead; k++) {
     sockaddr_in a{};
     socklen_t len = sizeof a;
-    const ssize_t n = recvfrom(c.udp, b, sizeof b, 0, reinterpret_cast<sockaddr *>(&a), &len);
+    const ssize_t n = net::recvfrom(c.udp, b, sizeof b, reinterpret_cast<sockaddr *>(&a), &len);
     if (n < 0) {
-      if (errno == EINTR || errno == ECONNREFUSED) continue; // someone it was sent to isn't there any more
+      if (const int e = net::error(); e == EINTR || e == ECONNREFUSED) continue; // someone it was sent to isn't there any more
       break;
     }
     if (c.waiting() > behind_ || c.ending) continue; // lost, as on a network
@@ -330,11 +320,7 @@ bool Turn::allowed(uint32_t ip) {
   const int64_t now = loop_.now();
   if (own_.empty() || now - ownAt_ > 5000 || now < ownAt_) {
     ownAt_ = now, own_.clear();
-    ifaddrs *l = nullptr;
-    if (getifaddrs(&l) == 0) {
-      for (const ifaddrs *x = l; x; x = x->ifa_next) if (x->ifa_addr && x->ifa_addr->sa_family == AF_INET && (x->ifa_flags & IFF_UP) && !(x->ifa_flags & IFF_LOOPBACK)) own_.insert(ntohl(reinterpret_cast<const sockaddr_in *>(x->ifa_addr)->sin_addr.s_addr));
-      freeifaddrs(l);
-    }
+    net::addresses([this](const net::Address &a) { own_.insert(a.ip); });
   }
   return own_.count(ip) > 0;
 }

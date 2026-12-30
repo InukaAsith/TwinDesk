@@ -1,7 +1,8 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
-// The host's side of a session: linux/server.js and windows/server.js. Sockets, who holds the session, liveness, and
+// The host's side of a session: linux/server.js, windows/server.js and mac/server.js. Sockets, who holds the session, liveness, and
 // moving a session between Bluetooth and the network. engine/test/server.js holds it against them.
 #pragma once
+#include "http.h"
 #include "pairing.h"
 #include "quiet.h"
 #include "oneport.h"
@@ -54,6 +55,7 @@ public:
     std::function<void(const SessionPtr &, Json &)> welcome; // onePort and unencrypted files: more fields
     std::function<Json(const SessionPtr &, const Json &)> offer;
     std::function<SockPtr(const SockPtr &, const SockPtr &, const Json &)> route; // mouse and keyboard over Bluetooth
+    std::function<bool(const HttpServer::AskedPtr &)> request; // what isn't a WebSocket: files (files.h); false: 404
     std::function<std::string(int)> randomHex;
   };
 
@@ -80,6 +82,7 @@ public:
   std::map<int, int64_t> blePorts;
 
 private:
+  bool mac() const { return word_ == "Mac"; }
   static SessionPtr of(const Ctx &c) { return std::static_pointer_cast<Session>(c); }
   static void raw(const SockPtr &s, const Json &m) { s->ws->send(m.text()); }
   void connection(std::shared_ptr<WebSocket> ws);
@@ -98,6 +101,7 @@ private:
   const Hooks on_;
   const int wanted_;
   WebServer web_;
+  std::unique_ptr<HttpServer> http_; // on its port too
   std::unique_ptr<OnePort> one_;
   std::vector<SessionPtr> sessions_; // in the order they came
   std::set<SockPtr> socks_; // every one until it has closed: what a socket calls knows its Sock only while it's here

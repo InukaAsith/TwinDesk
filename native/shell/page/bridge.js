@@ -69,6 +69,7 @@
 
   // A dropped or chosen file's path: the shell sends the paths just before the page gets the files.
   let dropped = [];
+  const due = [];
   const known = new WeakMap();
   const webUtils = {
     getPathForFile: (f) => {
@@ -80,6 +81,34 @@
       return known.get(f);
     },
   };
+
+  // Windows' web view gives a file's path to the shell alone, and only later: the page gets its event when the paths are here.
+  if (box.postMessageWithAdditionalObjects) {
+    const give = box.postMessageWithAdditionalObjects.bind(box);
+    const files = (list, then) => { due.push(then); give(T + '["files"]', list); };
+    const again = new WeakSet();
+    addEventListener('drop', (e) => {
+      const d = e.dataTransfer;
+      if (again.has(e) || !d || !d.files.length) return;
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      const list = [...d.files], copy = new DataTransfer(), at = e.composedPath()[0];
+      for (const t of d.types) if (t !== 'Files') copy.setData(t, d.getData(t));
+      for (const f of list) copy.items.add(f);
+      const { clientX, clientY, screenX, screenY, ctrlKey, shiftKey, altKey, metaKey } = e;
+      const next = new DragEvent('drop', { bubbles: true, cancelable: true, composed: true, dataTransfer: copy, clientX, clientY, screenX, screenY, ctrlKey, shiftKey, altKey, metaKey });
+      again.add(next);
+      files(list, () => at.dispatchEvent(next));
+    }, true);
+    for (const type of ['input', 'change']) addEventListener(type, (e) => {
+      const at = e.composedPath()[0];
+      if (again.has(e) || !(at instanceof HTMLInputElement) || at.type !== 'file' || !at.files.length) return;
+      e.stopImmediatePropagation();
+      const next = new Event(type, { bubbles: true });
+      again.add(next);
+      files([...at.files], () => at.dispatchEvent(next));
+    }, true);
+  }
 
   defineProperty(window, '__td', { value: (t, m) => {
     if (t !== T) return;
@@ -97,7 +126,8 @@
       if (!w) return;
       if (m.e !== undefined) w.no(new Error(`Error invoking remote method '${w.ch}': ${m.e}`));
       else w.ok(dec(m.v));
-    } else if (m.p) dropped = m.p;
+    } else if (m.w) bar(m.w);
+    else if (m.p) { dropped = m.p; const then = due.shift(); if (then) then(); }
   } });
 
   // ---- the window's edges and title bar, where the page draws them ----
@@ -131,6 +161,68 @@
     e.stopImmediatePropagation();
   }, true);
 
+  // Windows' minimize, maximize and close over a title bar the page draws (titleBarOverlay).
+  let look = ENV.bar, paint = null;
+  function bar(m) {
+    if (!look) return;
+    look = { ...look, ...m };
+    if (paint) paint();
+  }
+  if (look) {
+    const host = document.createElement('div'), root = host.attachShadow({ mode: 'closed' }), sheet = new CSSStyleSheet(), box = document.createElement('div');
+    sheet.replaceSync(`:host { all: initial; position: fixed; top: 0; right: 0; z-index: 2147483647; --app-region: no-drag; }
+      div { display: flex; height: var(--h); background: var(--b); color: var(--s); }
+      div[hidden] { display: none; }
+      button { all: unset; width: 46px; display: grid; place-items: center; cursor: default; }
+      button:hover { background: color-mix(in srgb, currentColor 12%, transparent); }
+      button:active { background: color-mix(in srgb, currentColor 7%, transparent); }
+      button.close:hover { background: #c42b1c; color: #fff; }
+      svg { width: 10px; height: 10px; fill: none; stroke: currentColor; stroke-width: 1; }`);
+    root.adoptedStyleSheets = [sheet];
+    const SVG = 'http://www.w3.org/2000/svg';
+    const button = (kind, name, d) => {
+      const b = document.createElement('button'), svg = document.createElementNS(SVG, 'svg'), path = document.createElementNS(SVG, 'path');
+      svg.setAttribute('viewBox', '0 0 10 10');
+      path.setAttribute('d', d);
+      svg.append(path);
+      b.append(svg);
+      b.className = kind;
+      b.setAttribute('role', 'button');
+      b.setAttribute('aria-label', name);
+      b.addEventListener('mousedown', (e) => e.preventDefault()); // what has the keyboard keeps it
+      b.addEventListener('click', (e) => { if (e.isTrusted) post(kind); });
+      box.append(b);
+      return path;
+    };
+    if (look.min) button('min', 'Minimize', 'M0 5.5h10');
+    const zoom = look.max && button('zoom', 'Maximize', '');
+    button('close', 'Close', 'M0 0l10 10M10 0L0 10');
+    root.append(box);
+    paint = () => {
+      host.style.setProperty('--h', look.height + 'px');
+      host.style.setProperty('--b', look.color);
+      host.style.setProperty('--s', look.symbol);
+      box.hidden = !!look.full;
+      if (zoom) zoom.setAttribute('d', look.on ? 'M2.5 2.5v-2h7v7h-2M.5 2.5h7v7h-7z' : 'M.5.5h9v9h-9z');
+    };
+    paint();
+    const put = () => document.documentElement.append(host);
+    if (document.documentElement) put();
+    addEventListener('DOMContentLoaded', put);
+  }
+
+  // Electron's way to capture a monitor, on Windows: the browser's own, which the shell lets start by itself (window.cpp).
+  const media = navigator.mediaDevices;
+  if (ENV.platform === 'win32' && media && media.getDisplayMedia) {
+    const own = media.getUserMedia.bind(media), display = media.getDisplayMedia.bind(media);
+    media.getUserMedia = (c) => {
+      const v = c && c.video && c.video.mandatory;
+      if (!v || v.chromeMediaSource !== 'desktop') return own(c);
+      const most = (n) => (n ? { max: n } : undefined);
+      return display({ video: { width: most(v.maxWidth), height: most(v.maxHeight), frameRate: most(v.maxFrameRate), displaySurface: 'monitor' }, audio: c.audio ? { echoCancellation: false, noiseSuppression: false, autoGainControl: false, channelCount: 2 } : false, systemAudio: c.audio ? 'include' : 'exclude' });
+    };
+  }
+
   // ---- what goes wrong in the page ----
   const line = (a) => { let s = ''; for (const x of a) { try { s += (s ? ' ' : '') + (typeof x === 'string' ? x : x instanceof Error ? x.stack && x.stack.includes(x.message) ? x.stack : `${x.name}: ${x.message}\n${x.stack || ''}` : stringify(x)); } catch { s += ' [object]'; } } return s.slice(0, 4000); };
   const LEVELS = { debug: 0, log: 1, info: 1, warn: 2, error: 3 };
@@ -145,7 +237,7 @@
   addEventListener('unhandledrejection', (e) => post('log', 3, 'Uncaught (in promise) ' + line([e.reason])));
 
   for (const preload of preloads) {
-    const need = (m) => { if (m === 'electron') return { contextBridge, ipcRenderer, webUtils, webFrame: {} }; throw new Error(`module not found: ${m}`); };
+    const need = (m) => { if (m === 'electron') return { contextBridge, ipcRenderer, webUtils, webFrame: {}, sharedTexture: { setSharedTextureReceiver() {} } }; throw new Error(`module not found: ${m}`); };
     try { preload(need, { platform: ENV.platform, arch: ENV.arch, versions: {}, env: {}, argv: [], type: 'renderer' }, {}, { exports: {} }); } catch (e) { post('log', 3, 'preload: ' + line([e])); }
   }
 })
