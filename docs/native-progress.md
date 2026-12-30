@@ -58,6 +58,8 @@ Nothing may hold up the pointer, clicks or keys: not files, the clipboard, a sha
 | Finding devices | `native/engine/discovery` | `{linux,windows}/discovery.js`, `shared/{ifaces,ports}.js` | `test/discovery.js` |
 | Multi-device: a link for each computer, who dials whom, its files | `native/engine/links` | `{linux,windows}/mesh/{links,store}.js` | `test/links.js` |
 | The host's side with several devices: a session each, the primary one, moving between networks, pairing, vouching for a device, and their files | `native/engine/{meshserver,meshpairing,meshstore}` | `{linux,windows,mac}/mesh/server.js`, `{linux,windows}/mesh/hostpair.js`, `mac/mesh/{pairing,store}.js` | `test/{meshserver,pairing}.js` |
+| The two-way switches of each pair, with one device and with several, and asking before a shell | `native/engine/pairsync` | `{linux,windows,mac}/pairsync.js`, `shared/{pairsync-mesh,consent}.js` | `test/pairsync.js` |
+| Everything through one port, on the host's side, and the relay (TURN) it, a cable and Tailscale use, on a thread of its own | `native/engine/{turn,oneport.h}` | `shared/{turn,oneport}.js` | `test/{turn,oneport}.js` |
 | Sessions, the guest's side | `native/engine/link`, `routes.h`, `bleinput.h` | `link.js`, `mesh/link.js` (Linux, Windows), `pairlimit.js`, `tailnet.js`, `bleinput.js` | `test/link.js` |
 | The clipboard with several devices: text and pictures, what's queued, its history | `native/engine/{clip,cliprules}`, without the systems' own clipboards | `{linux,windows}/mesh/clip.js`, `mac/mesh/clipboard.js`, `shared/clip{image,queue,put,recent,sync}.js` | `test/clip.js` |
 | The input lane: offered in hello and welcome, driving, driven, a lane for each device | `native/engine/lane`, over `native/tdfast` | `shared/inputlane.js` | `test/lane.js` (`test/lane.sh` runs it alone) |
@@ -85,11 +87,8 @@ None of this runs in the app people have: the engine there is still JavaScript i
 | `sockets-win` | Loop and web on Windows: `WSAPoll`, Winsock | – | – | |
 | `identity` | Making and keeping the certificate, on each system | `*/identity.js` | – | |
 | `files-https` | Files over HTTPS on the session's port | `shared/fastfile.js` | – | |
-| `oneport` | Everything through one port: the relay, and tdRTC's TURN client | `shared/{oneport,turn}.js` | – | |
-| `pairsync` | Paired devices kept the same everywhere | `*/pairsync.js`, `shared/pairsync-mesh.js` | – | `native` |
-| `ble-linux` | Sessions through Bluetooth: BlueZ over D-Bus | `shared/blepipe.js`, `linux/` helper | – | |
-| `ble-win` | The same on Windows (WinRT) | `shared/blepipe.js`, `windows/` helper | `sockets-win` | |
-| `ble-mac` | The same on the Mac (CoreBluetooth) | `shared/blepipe.js`, `mac/` helper | – | |
+| `rtc-turn` | tdRTC through a relay: a TURN client over TCP. A phone on the cable or Tailscale, and everything through one port, have no other way | Chromium's | `share-rtc` | |
+| `ble` | Sessions through Bluetooth, on every system: the pipes, who's near, and the helper programs that already do the radio (native today) | `shared/blepipe.js`, `*/helper.js`, `shared/blepolicy.js` | – | `native` |
 | `netlink` | Wi-Fi made for a session on Bluetooth | `shared/netlink.js`, `linux/wifi.js` | – | |
 
 ### Screens and sound
@@ -189,6 +188,11 @@ release tags for the old clients: `git fetch --tags`.
   the lane's thread has handed that move over. Seen in the code, not in a test; today's helpers have it too.
 - `*/mesh/kvm.js` never tells the helper's lane that it isn't driven any more (`LaneDriven.home`, which the one-device `kvm.js` calls), so
   a late move may still come after the pointer went home. The C++ `LaneMesh` has `home` for `kvm` to call.
+- `linux/settings.js` `pairSync()`: with one device, the switches fill its limit of 10 and the shared values (Playback, gestures,
+  Bluetooth…) come 11th, so they're lost at every start. Windows allows 20, and also keeps `rezume`, `res`, `syncPads` and `ble`.
+  For whoever does the settings: Windows' way on both.
+- `mac/mesh/main.js`: with several devices, `ble` and `res` from another device go to `setSharingOpts`, not to where they're read
+  (`setKvm`, `setStreamMaxHeight`): the switch doesn't move, and `sharing` gets a value nobody reads. For `swap`: as `mac/main.js` does.
 
 ## Handover
 
@@ -203,5 +207,7 @@ release tags for the old clients: `git fetch --tags`.
 - **On a Mac** a capture sometimes starts and gives nothing, without an error, after the program that had one was killed: 1 or 2 times in
   80. It's started again after 3 seconds (`again()` in `mac/share.mm`). Seen happening and mending itself on GitHub's Mac
   (`KILLS=40 native/screen/test/run.sh`); the usual run kills it three times.
+- **Seen, not looked into:** `test/meshserver.js` fails now and then as today's Mac one (`random 622752` on GitHub, `forgotten; vouched
+  for; the last two tokens` here); the same seeds pass when run again.
 - **Next:** `share-pick` (falling back to WebRTC by itself), then `sound`; relays with `oneport`. By hand: a phone, a browser, two
   real computers, H.265.

@@ -129,16 +129,20 @@ public:
 
   std::function<void(std::shared_ptr<WebSocket>)> onSocket;
   std::function<void()> onSecure; // someone's TLS is up
+  std::function<void(int fd)> onRelay; // a connection that starts with 0 or 1 is its owner's (oneport.h); without: none is looked at
 
 private:
   friend class WebSocket;
   void accept();
+  void first(int fd); // what it says first is here
+  void secure(int fd);
   Loop &loop_;
   const size_t max_;
   SslCtx ctx_;
   int fd_ = -1, port_ = 0, pause_ = 0;
   std::string error_;
   std::set<std::shared_ptr<WebSocket>> waiting_; // not open yet
+  std::map<int, int> silent_; // said nothing yet: its timer
 };
 
 } // namespace td

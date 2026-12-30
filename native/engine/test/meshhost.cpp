@@ -45,6 +45,7 @@ int main(int, char **argv) { // folder, os, port
     p.randomHex = randomHex;
     p.welcome = [&](Json &w, const std::string &) { w.set("lanPort", server->port()); };
     pairing = std::make_unique<MeshPairing>(*server, loop, MeshStore(Store(dir), os == "mac"), MeshPairing::Host{"HOST", "Höst", file(dir + "/fp"), os}, p);
+    if (getenv("ONE_PORT")) server->onePort();
     server->listen();
 
     std::string in;
