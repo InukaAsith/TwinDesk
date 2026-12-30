@@ -56,6 +56,7 @@ std::string resize(const std::string &p, int64_t size);
 std::string add(const std::string &p, const std::string &text); // at its end; only one that's there
 std::string write(const std::string &p, const std::string &text); // whole or not at all (atomicfile.js)
 std::string remove(const std::string &p);
+std::string over(const std::string &tmp, const std::string &dest); // moves it over one of ours, even while that's being read
 std::string place(const std::string &tmp, const std::string &dest); // moves it there, a copy if that's another disk: may take long. Never over something
 int64_t room(const std::string &dir); // bytes free; -1: can't say
 
