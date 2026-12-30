@@ -38,10 +38,7 @@ public:
     if (to_.w ? !to_.w->next(bytes, refs) : !tds_next(to_.s, &bytes, &refs)) return false;
     // While the key frame asked for is still in the encoder, the next pictures are drawn on it anyway.
     key = !coming_ && (!last_ || refs != last_);
-    if (key) {
-      coming_ = true;
-      if (to_.s) bytes *= 2; // a whole picture in the room of a changed one looks poor
-    }
+    if (key) coming_ = true;
     return true;
   }
   void failed(bool key) {
