@@ -142,7 +142,7 @@ class Audio extends EventEmitter {
         this.sending = { session, status: `error: ${this.hub.error}` };
         return this.emit('change');
       }
-      this._toWin('send-start', { session, ice: (this.server.current && this.server.current.ice) || OnePort.of(this.server) });
+      this._toWin('send-start', { session, ice: (this.server.current && (this.server.current.ice || this.server.current.tailIce)) || OnePort.of(this.server) });
     } else if (!want && this.sending) {
       this._stopSend(true);
     }
@@ -183,7 +183,7 @@ class Audio extends EventEmitter {
     if (!this._on('receive')) return;
     this.receiving = { session: m.session, status: 'connecting' };
     await this._ensureWin();
-    this._toWin('recv', { session: m.session, sdp: m.sdp, ice: (this.server.current && this.server.current.ice) || OnePort.of(this.server) });
+    this._toWin('recv', { session: m.session, sdp: m.sdp, ice: (this.server.current && (this.server.current.ice || this.server.current.tailIce)) || OnePort.of(this.server) });
     this._syncAudioSticky();
     this.emit('change');
   }

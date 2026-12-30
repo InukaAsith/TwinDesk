@@ -3,6 +3,8 @@
 // it relays to this computer alone. The cable's relay (127.0.0.1) stays as it was. Run: node shared/test/tailturn.js
 'use strict';
 const assert = require('assert');
+const fs = require('fs');
+const path = require('path');
 const { Turn } = require('../turn.js');
 const Tailnet = require('../tailnet.js');
 const { TailTurn, TAIL_TURN_PORT } = require('../tailturn.js');
@@ -29,4 +31,24 @@ try {
   on = false; assert.ok(!r.eligible(phone), 'Tailscale switched off'); on = true;
   Tailnet.mine = () => []; assert.ok(!r.eligible(phone), 'no Tailscale here');
 } finally { Tailnet.mine = mine; }
+
+// Every desktop host wires TailTurn into its server, shutdown path, and media senders.
+const ROOT = path.join(__dirname, '..', '..');
+for (const f of ['mac/server.js', 'mac/mesh/server.js', 'windows/server.js', 'windows/mesh/server.js', 'linux/server.js', 'linux/mesh/server.js']) {
+  const s = fs.readFileSync(path.join(ROOT, f), 'utf8');
+  assert.match(s, /const ice = ctx\.ice \|\| ctx\.tailIce;/, `${f} sends tailIce`);
+  assert.match(s, /this\.tailTurnWait/, `${f} waits for TailTurn`);
+  assert.match(s, /ctx\.tailIce = !ctx\.ice && this\.tailIceFor \? this\.tailIceFor\(ctx\) : null;/, `${f} sets tailIce`);
+}
+for (const f of ['mac/main.js', 'mac/mesh/main.js', 'windows/main.js', 'windows/mesh/main.js', 'linux/main.js', 'linux/mesh/main.js']) {
+  const s = fs.readFileSync(path.join(ROOT, f), 'utf8');
+  assert.match(s, /shared\/tailturn\.js'\)\.TailTurn/, `${f} creates TailTurn`);
+  assert.match(s, /server\.tailTurnWait = \(ctx\) => .*\.waitFor\(ctx\);/, `${f} wires tailTurnWait`);
+  assert.match(s, /server\.tailIceFor = \(ctx\) => .*\.iceFor\(ctx\);/, `${f} wires tailIceFor`);
+  assert.match(s, /tailTurn\)\.stop\(\)|tailTurn\.stop\(\)/, `${f} stops TailTurn on quit`);
+}
+for (const f of ['mac/stream.js', 'mac/mesh/stream.js', 'mac/audio.js', 'linux/sender.js', 'linux/sound.js', 'windows/sender.js', 'windows/sound.js']) {
+  const s = fs.readFileSync(path.join(ROOT, f), 'utf8');
+  assert.match(s, /\.ice \|\| .*\.tailIce/, `${f} uses tailIce`);
+}
 console.log('tailturn: ok');
