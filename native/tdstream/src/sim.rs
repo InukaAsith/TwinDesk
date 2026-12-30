@@ -101,10 +101,14 @@ pub struct Report {
 
 /// `seconds` of a screen that changes all the time. Each frame's bytes are checked on arrival.
 pub fn run(net: &Net, cfg: Config, seconds: f64, seed: u64) -> Report {
+    run_as(net, cfg, seconds, seed, false)
+}
+pub fn run_as(net: &Net, cfg: Config, seconds: f64, seed: u64, strict: bool) -> Report {
     let key = [3u8; 32];
     let mut r = Rng(seed * 2 + 1);
     let fps = cfg.fps;
     let mut s = Sender::new(&key, cfg);
+    s.strict = strict;
     let mut v = Receiver::new(&key);
     let line = |back| Line { net: net.clone(), busy: 0.0, last: 0.0, bad: false, q: VecDeque::new(), back };
     let (mut there, mut home) = (line(false), line(true));

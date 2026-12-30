@@ -61,9 +61,8 @@ class TdSend {
       else this._said(session, r, m, { key, width: opts.width, height: opts.height, fps: opts.fps || 60 });
     });
     const b = opts.rect, at = { x: b.x, y: b.y, w: b.width, h: b.height }, what = { width: opts.width, height: opts.height, fps: opts.fps || 60, mbps: opts.mbps };
-    // TdStream takes H.265 when the graphics card has it, as native/engine/screens.cpp: the codec picked is WebRTC's.
     if (rtc) this._say(r, { t: 'start', session, ...what, rect: at, codec: opts.codec === 'h264' ? 'h264' : 'h265', steady: !!opts.steady, detailSource: opts.detailSource || null, offer: opts.offer });
-    else this._say(r, { op: 'share', key, ...what, h265: true, ...at });
+    else this._say(r, { op: 'share', key, ...what, h265: opts.codec !== 'h264', ...at });
     console.log(`[tdstream] session ${session} to ${c.name || 'the other device'}${rtc ? ' through WebRTC' : ''}: ${opts.width}x${opts.height}, ${opts.fps || 60} fps, up to ${opts.mbps} Mbps`);
     return true;
   }
