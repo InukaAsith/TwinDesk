@@ -93,6 +93,8 @@
       close() { if (under === mine) { under = null; document.documentElement.classList.remove('under'); } },
     };
     session = msg.session;
+    streamAudio = msg.audio === true;
+    applyAudio();
     viewGestures = supportsViewGestures();
     viewerGeneration = msg.viewerGeneration || 0;
     videoOwner = { pc, stream: mine.stream, generation: viewerGeneration, session };
@@ -302,6 +304,7 @@
 
   function applyAudio() {
     audio.muted = !sound || !streamAudio;
+    if (typeof TD.sound === 'function') TD.sound(!!under && !audio.muted); // the app plays what comes through TdStream
     if (audio.srcObject && !audio.muted) audio.play().catch(() => {});
   }
 

@@ -18,8 +18,8 @@ Server::Server(Loop &loop, Quiet &quiet, const std::string &key, const std::stri
     : loop_(loop), quiet_(quiet), word_(std::move(word)), on_(std::move(hooks)), wanted_(port), web_(loop, key, cert, size_t(kMax)) {
   web_.onSocket = [this](std::shared_ptr<WebSocket> ws) { connection(std::move(ws)); };
   if (on_.request) {
-    http_ = std::make_unique<HttpServer>(loop, 5000, on_.request); // Node's time for the next request
-    web_.onHttp = [this](Handed &&h) { http_->adopt(std::make_shared<Wire>(loop_, std::move(h.ssl), h.fd, true), std::move(h.bytes)); };
+    http_ = std::make_unique<HttpServer>(loop, 5000, on_.request, on_.net); // Node's time for the next request
+    web_.onHttp = [this](Handed &&h) { http_->adopt(std::move(h)); };
   }
   unquiet_ = quiet_.onChange([this] { if (tick_) liveness(); }); // a hold reaches the other end at once
 }
@@ -60,7 +60,9 @@ void Server::connection(std::shared_ptr<WebSocket> ws) {
   socks_.insert(s);
   const std::weak_ptr<Sock> me = s;
   s->ws->onMessage = [this, me](std::string &&m, bool binary) { if (const auto s = me.lock()) message(s, std::move(m), binary); };
-  s->ws->onData = [this, me] { if (const auto s = me.lock()) s->lastBytes = loop_.now(); }; // pieces of a big message: heard (#904)
+  s->ws->onData = [this, me] { 
+    if (const auto s = me.lock()) s->lastBytes = loop_.now(), s->ctx.lock() == current && on_.heard ? on_.heard() : void();
+  }; // pieces of a big message: heard (#904)
   s->ws->onClose = [this, me](int code, const std::string &) {
     const auto s = me.lock();
     if (s) socks_.erase(s), socketClosed(s, code);
@@ -109,6 +111,7 @@ void Server::message(const SockPtr &s, std::string &&data, bool binary) {
   const SessionPtr c = s->ctx.lock();
   if (!c || (mac() && s->detached)) return;
   c->lastRx = s->lastRx = loop_.now();
+  if (c == current && on_.heard) on_.heard();
   Json m;
   // Nobody we don't know yet has much to say: a hello is a few hundred bytes.
   if (binary || (!c->authed && data.size() > kStranger) || !Json::parse(data, m) || m["t"].kind() != Json::String) return fail(c, "bad_message", "Expected a JSON object with a \"t\" field");

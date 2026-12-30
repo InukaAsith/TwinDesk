@@ -764,6 +764,7 @@ bool System::on(const std::string &op, const Json &m, Json &out, bool &answered)
   if (op == "hello") {
     shell.name = m["name"].s();
     out = d.theme();
+    out.set("pid", int(GetCurrentProcessId()));
     out.set("displays", d.displays());
     d.shown = out["displays"].text();
     Json l = Json::List{};

@@ -137,7 +137,7 @@ PhoneBridge::~PhoneBridge() {
 }
 
 bool PhoneBridge::tvAdb() const {
-  return o_.os == PhoneDrive::Windows && o_.several && phone_()["tvAdb"].yes() && phonemodes::inputPicked(phone_()) == phonemodes::ByAdb && phonemodes::caps(info_).count("tv");
+  return o_.os == PhoneKvm::Windows && o_.several && phone_()["tvAdb"].yes() && phonemodes::inputPicked(phone_()) == phonemodes::ByAdb && phonemodes::caps(info_).count("tv");
 }
 // ReZume on, taking the phone's apps into windows here.
 bool PhoneBridge::rezumeApps() const {
@@ -177,7 +177,7 @@ Json PhoneBridge::view() {
          {"via", serial_.empty() ? Json() : Json(via())}, {"input", input == "auto" ? (ready() ? "adb" : "phone") : input}, {"inputMode", input},
          {"mirror", mode(mirrorVia())}, {"mirrorMode", mode(phonemodes::picked(phone_(), "mirror"))}, {"nativeMirror", phonemodes::caps(info_).count("mirror.native") > 0},
          {"soundVia", mode(soundVia())}, {"soundMode", mode(phonemodes::picked(phone_(), "soundVia"))}, {"need", need()}};
-  if (o_.os != PhoneDrive::Linux) r.set("finger", h_.finger ? h_.finger().second : Json());
+  if (o_.os != PhoneKvm::Linux) r.set("finger", h_.finger ? h_.finger().second : Json());
   r.set("control", control_ > 0), r.set("driving", driving_);
   r.set("install", install_), r.set("fullApk", true), r.set("appInstall", appInstall_), r.set("windows", v.list);
   r.set("sound", Json{{"net", net_.asked}, {"on", net_.on}, {"waiting", net_.waiting}, {"error", net_.error}});
@@ -215,7 +215,7 @@ void PhoneBridge::waitSerial(int ms, std::function<void(const std::string &)> do
 
 void PhoneBridge::tell() {
   const Views v = seen();
-  PhoneDrive::State k;
+  PhoneKvm::State k;
   k.state = state_, k.serial = serial_, k.name = now_ ? now_->name : "", k.display = info_["display"], k.phone = phone_(), k.kvm = s_["kvm"];
   k.swap = mac() && !no(s_["keys"]["swapCtrlCmd"]);
   k.phoneInput = phoneInput_, k.typesThere = typesThere_, k.blocked = blocked_, k.resting = resting_, k.tv = phonemodes::caps(info_).count("tv");
@@ -476,7 +476,7 @@ void PhoneBridge::polled(int epoch) {
 void PhoneBridge::step(StepPtr s) {
   const auto end = [&](const char *state, const std::string &message) { set(state, message), s->fin(nullptr); };
   if (!adb_.available()) {
-    return end("missing", o_.os != PhoneDrive::Linux ? "adb or the scrcpy server is missing from this build." : adb_.exists() ? "The scrcpy server is missing from this build."
+    return end("missing", o_.os != PhoneKvm::Linux ? "adb or the scrcpy server is missing from this build." : adb_.exists() ? "The scrcpy server is missing from this build."
                           : "adb is missing: install it (sudo apt install adb, or android-tools), then Try Again.");
   }
   if (tvAdb()) return tv(s);
@@ -538,7 +538,7 @@ void PhoneBridge::tvPort(StepPtr s, size_t k) {
 }
 
 void PhoneBridge::found(StepPtr s, const std::string &serial) {
-  if (o_.os == PhoneDrive::Windows && o_.several && !s->adb) { // the television's
+  if (o_.os == PhoneKvm::Windows && o_.several && !s->adb) { // the television's
     if (!(visits_ == s->visit) || !tvAdb()) return s->fin(nullptr);
     if (serial.empty()) return set("connecting", "Waiting for an authorized ADB connection to the TV…"), s->fin(nullptr);
     serial_ = serial;
@@ -576,7 +576,7 @@ void PhoneBridge::tcp(StepPtr s) {
     find(at, [=](const std::string &there) {
       if (!live(s->epoch)) return s->fin(nullptr);
       if (there.empty()) return not_();
-      if (o_.os == PhoneDrive::Windows) lastPort_[at] = kTcp, misses_ = 0;
+      if (o_.os == PhoneKvm::Windows) lastPort_[at] = kTcp, misses_ = 0;
       kick(), s->fin(nullptr);
     });
   }));
@@ -585,7 +585,7 @@ void PhoneBridge::tcp(StepPtr s) {
 void PhoneBridge::wireless(StepPtr s) {
   const Json &a = s->adb;
   const std::optional<Peer> c = visits_ == s->seen ? now_ : s->peer;
-  const bool wifi = js::truthy(a["wifi"]), can = js::truthy(a["canEnable"]), win = o_.os == PhoneDrive::Windows;
+  const bool wifi = js::truthy(a["wifi"]), can = js::truthy(a["canEnable"]), win = o_.os == PhoneKvm::Windows;
   const bool link = starts(s->address, "192.168.49.") || starts(s->address, "192.168.137.") || (win && starts(s->address, "192.168.43."));
   const bool direct = no(a["net"]) || (win && js::truthy(a["hotspot"])) || (!wifi && link);
   if (!wifi || direct) {
@@ -648,7 +648,7 @@ void PhoneBridge::missed(StepPtr s) {
     canPair_ = misses_ >= 5;
     set("connecting", canPair_ ? "Can’t reach the phone’s wireless debugging. Check it’s on (same Wi-Fi), or pair again if it was reset." : "Looking for the phone’s wireless debugging…");
   } else {
-    const std::string us = mac() ? "this Mac" : o_.os == PhoneDrive::Windows ? "this PC" : "this computer";
+    const std::string us = mac() ? "this Mac" : o_.os == PhoneKvm::Windows ? "this PC" : "this computer";
     set("needsPair", s->unpaired ? "Pair " + us + " with the phone once: on the phone, Wireless debugging › Pair device with pairing code."
                      : pairing_ ? "Type the code the phone shows."
                                 : "On the phone: Settings › Developer options › Wireless debugging › Pair device with pairing code.");
@@ -668,7 +668,7 @@ void PhoneBridge::find(const std::string &address, std::function<void(const std:
     if (got.empty() && !address.empty()) got = first([&](const std::string &s) { return starts(s, address + ":"); });
     if (got.empty() && !address.empty()) got = first([&](const std::string &s) { return names(s, address); });
     // Reached through another address (a relay, another computer's tethering): its wireless debugging is still at its own Wi-Fi one.
-    if (got.empty() && o_.os == PhoneDrive::Linux && !own.empty() && own != address) got = first([&](const std::string &s) { return starts(s, own + ":"); });
+    if (got.empty() && o_.os == PhoneKvm::Linux && !own.empty() && own != address) got = first([&](const std::string &s) { return starts(s, own + ":"); });
     if (got.empty() && !o_.serial.empty()) got = first([&](const std::string &s) { return s == o_.serial; });
     if (!got.empty()) return then(got);
     // Plugged in with a cable: the same phone if its Wi-Fi address is the one on the link.

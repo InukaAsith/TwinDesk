@@ -296,6 +296,13 @@ pub unsafe extern "C" fn tds_push(s: *mut Tds, capture: u32, refs: u32, data: *c
 }
 
 #[no_mangle]
+pub unsafe extern "C" fn tds_strict(s: *mut Tds) {
+    if let Side::Sharer(x, _) = &mut (*s).s.lock().side {
+        x.strict = true;
+    }
+}
+
+#[no_mangle]
 pub unsafe extern "C" fn tds_key(s: *mut Tds) {
     let s = &(*s).s;
     let mut e = s.lock();

@@ -152,7 +152,7 @@ Module._load = function (name, parent, ...a) {
 
   // What `adb mdns services` says.
   const listed = (text, sys) => text.split(/\r?\n/).map((l) => (sys === 'windows' ? /^(.+?)\s+_adb-tls-(pairing|connect)\._tcp\.?\s+([\d.]+):(\d+)/ : /^(\S+)\s+_adb-tls-(pairing|connect)\._tcp\.?\s+([\d.]+):(\d+)/).exec(l.trim()))
-    .filter(Boolean).map((m) => ({ name: m[1], type: m[2], address: m[3], port: Number(m[4]) }));
+    .filter(Boolean).map((m) => ({ name: m[1], type: m[2], address: m[3], port: Number(m[4]) })).filter((x) => x.port < 65536); // no such port: phone-bridge.js leaves it out later
   for (const sys of ['linux', 'windows']) assert(fs.readFileSync(path.join(ROOT, sys, 'adb.js'), 'utf8').includes(sys === 'windows' ? '/^(.+?)\\s+_adb-tls-(pairing|connect)\\._tcp\\.?\\s+([\\d.]+):(\\d+)/' : '/^(\\S+)\\s+_adb-tls-(pairing|connect)\\._tcp\\.?\\s+([\\d.]+):(\\d+)/'), 'adb.js reads its list another way now');
   for (let k = 0; k < 3000; k++) {
     const sys = pick(['linux', 'windows']);

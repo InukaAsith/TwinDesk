@@ -65,6 +65,12 @@ public:
     wake_.notify_one();
   }
 
+  void onHand(std::function<void(const Hand &)> fn) override {
+    std::lock_guard<std::mutex> l(m_);
+    hand_ = fn;
+  }
+  void input(bool on) override { hands_.on(on); }
+
 private:
   struct In {
     std::vector<uint8_t> data;
@@ -150,7 +156,17 @@ private:
     SDL_SetHint(SDL_HINT_RENDER_SCALE_QUALITY, "1");
     SDL_SetHint(SDL_HINT_VIDEO_X11_NET_WM_BYPASS_COMPOSITOR, "0");
     SDL_SetHint(SDL_HINT_NO_SIGNAL_HANDLERS, "1");
+    SDL_SetHint(SDL_HINT_MOUSE_FOCUS_CLICKTHROUGH, "1"); // the click that gives it the focus counts
     if (SDL_InitSubSystem(SDL_INIT_VIDEO) < 0) return;
+    SDL_StopTextInput(); // an input method would keep keys
+    hands_.say = [this](const Hand &h) {
+      std::function<void(const Hand &)> fn;
+      {
+        std::lock_guard<std::mutex> l(m_);
+        fn = hand_;
+      }
+      if (fn) fn(h);
+    };
     std::string title;
     {
       std::lock_guard<std::mutex> l(m_);
@@ -168,11 +184,48 @@ private:
     if (!win_) return;
     SDL_Event e;
     while (SDL_PollEvent(&e)) {
-      if (e.type != SDL_WINDOWEVENT) continue;
+      if (e.type != SDL_WINDOWEVENT) {
+        hand(e);
+        continue;
+      }
       if (e.window.event == SDL_WINDOWEVENT_EXPOSED) present();
       else if (e.window.event == SDL_WINDOWEVENT_CLOSE) tell("closed");
       else if (e.window.event == SDL_WINDOWEVENT_MINIMIZED) tell("minimized");
       else if (e.window.event == SDL_WINDOWEVENT_RESTORED) tell("restored");
+      else if (e.window.event == SDL_WINDOWEVENT_FOCUS_GAINED) hands_.focus(true);
+      else if (e.window.event == SDL_WINDOWEVENT_FOCUS_LOST) hands_.focus(false);
+    }
+    hands_.flush();
+    int x = 0, y = 0;
+    SDL_GetMouseState(&x, &y);
+    if (const bool hide = hands_.over(x, y, box()); hide != hidden_) hidden_ = hide, SDL_ShowCursor(hide ? SDL_DISABLE : SDL_ENABLE);
+  }
+  Hands::Box box() const {
+    int w = 0, h = 0;
+    SDL_GetWindowSize(win_, &w, &h);
+    return {double(w), double(h), double(tw_), double(th_)};
+  }
+  void hand(const SDL_Event &e) {
+    if (e.type == SDL_MOUSEMOTION) hands_.move(e.motion.x, e.motion.y, box());
+    else if (e.type == SDL_MOUSEBUTTONDOWN || e.type == SDL_MOUSEBUTTONUP) {
+      const int b = e.button.button == SDL_BUTTON_LEFT ? 0 : e.button.button == SDL_BUTTON_RIGHT ? 1 : e.button.button == SDL_BUTTON_MIDDLE ? 2 : e.button.button == SDL_BUTTON_X1 ? 3 : e.button.button == SDL_BUTTON_X2 ? 4 : -1;
+      if (b < 0) return;
+      hands_.button(b, e.type == SDL_MOUSEBUTTONDOWN, e.button.x, e.button.y, box());
+      SDL_CaptureMouse(hands_.holds() ? SDL_TRUE : SDL_FALSE); // a drag goes on outside the window
+    } else if (e.type == SDL_MOUSEWHEEL) {
+#if SDL_VERSION_ATLEAST(2, 0, 18)
+      const double dx = e.wheel.preciseX, dy = e.wheel.preciseY;
+#else
+      const double dx = e.wheel.x, dy = e.wheel.y;
+#endif
+      int x = 0, y = 0;
+      SDL_GetMouseState(&x, &y);
+      hands_.wheel(dx * 100, -dy * 100, x, y, box());
+    } else if (e.type == SDL_KEYDOWN || e.type == SDL_KEYUP) {
+      const int k = e.key.keysym.scancode;
+      if (k == SDL_SCANCODE_F9) return; // today's window has its numbers there
+      if (k != SDL_SCANCODE_F11) return (void)hands_.key(keyOfUsage(k), e.type == SDL_KEYDOWN);
+      if (e.type == SDL_KEYDOWN && !e.key.repeat) SDL_SetWindowFullscreen(win_, SDL_GetWindowFlags(win_) & SDL_WINDOW_FULLSCREEN_DESKTOP ? 0 : SDL_WINDOW_FULLSCREEN_DESKTOP);
     }
   }
   void tell(const char *what) {
@@ -234,6 +287,7 @@ private:
   std::string title_; // under m_ once the thread runs, as those after it
   bool clear_ = false, retitle_ = false, front_ = false;
   std::function<void(const char *)> told_;
+  std::function<void(const Hand &)> hand_;
   std::string state_;
   std::mutex m_;
   std::condition_variable wake_;
@@ -243,6 +297,8 @@ private:
   AVCodecContext *ctx_ = nullptr;
   AVBufferRef *device_ = nullptr;
   uint8_t codec_ = 0;
+  Hands hands_;
+  bool hidden_ = false; // our own pointer, over the picture
   SDL_Window *win_ = nullptr;
   SDL_Renderer *renderer_ = nullptr;
   SDL_Texture *texture_ = nullptr;

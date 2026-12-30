@@ -6,26 +6,44 @@
 #include "web.h"
 #include <deque>
 #include <optional>
+#include <thread>
 
 namespace td {
+
+// A thread for connections with a lot on them: reading, writing and encryption are there, not on the engine's main one,
+// so that a big file never holds up the pointer (docs/native-progress.md, "The mouse never waits").
+class Net {
+public:
+  Net() : thread_([l = loop_] { l->run(); }) {}
+  ~Net() { loop_->stop(), thread_.join(); }
+  Net(const Net &) = delete;
+  Net &operator=(const Net &) = delete;
+  const std::shared_ptr<Loop> &loop() const { return loop_; }
+
+private:
+  const std::shared_ptr<Loop> loop_ = std::make_shared<Loop>(); // a connection that's left over keeps it
+  std::thread thread_;
+};
 
 // One connection's bytes. Who holds it keeps it; the loop doesn't.
 class Wire : public std::enable_shared_from_this<Wire> {
 public:
-  static std::shared_ptr<Wire> dial(Loop &loop, const std::string &address, int port, bool tls); // check error first
+  // With a net, what's here is only its near end: the connection itself is on that thread. The same calls, all on `loop`.
+  static std::shared_ptr<Wire> dial(Loop &loop, Net *net, const std::string &address, int port, bool tls); // check error first
+  static std::shared_ptr<Wire> take(Loop &loop, Net *net, std::unique_ptr<SSL, SslFree> ssl, int fd); // one that's open
   Wire(Loop &loop, std::unique_ptr<SSL, SslFree> ssl, int fd, bool open);
-  ~Wire();
+  virtual ~Wire();
   Wire(const Wire &) = delete;
   Wire &operator=(const Wire &) = delete;
 
-  void start();
-  void write(std::string b);
-  size_t waiting() const { return waiting_; } // written, not with the system yet
-  void pause(bool on);
-  void idle(int ms); // nothing either way this long: it's over ("stalled"); 0: never
-  void end(); // once everything written is out
-  void destroy(); // now; says nothing more
-  std::string fingerprint() const;
+  virtual void start();
+  virtual void write(std::string b);
+  virtual size_t waiting() const { return waiting_; } // written, not with the system yet
+  virtual void pause(bool on);
+  virtual void idle(int ms); // nothing either way this long: it's over ("stalled"); 0: never
+  virtual void end(); // once everything written is out
+  virtual void destroy(); // now; says nothing more
+  virtual std::string fingerprint() const;
   std::string error; // dial: why it can't
 
   // None is called from inside a call to this object. onClose is the last one; why: "" when they ended it.
@@ -34,6 +52,8 @@ public:
   std::function<void(const std::string &why)> onClose;
 
 private:
+  class Far;
+  static std::shared_ptr<Wire> apart(Loop &loop, Net *net, std::shared_ptr<Wire> wire);
   void ready();
   void readSome();
   void flush();
@@ -120,13 +140,13 @@ public:
   };
   using AskedPtr = std::shared_ptr<Asked>;
 
-  // take: false: not one of ours (404).
-  HttpServer(Loop &loop, int keepMs, std::function<bool(const AskedPtr &)> take) : loop_(loop), keepMs_(keepMs), take_(std::move(take)) {}
+  // take: false: not one of ours (404). net: the thread its connections are on; without, the loop.
+  HttpServer(Loop &loop, int keepMs, std::function<bool(const AskedPtr &)> take, Net *net = nullptr) : loop_(loop), net_(net), keepMs_(keepMs), take_(std::move(take)) {}
   ~HttpServer();
   HttpServer(const HttpServer &) = delete;
   HttpServer &operator=(const HttpServer &) = delete;
 
-  void adopt(std::shared_ptr<Wire> wire, std::string bytes); // a connection, and what came on it already
+  void adopt(Handed &&h) { adopt(Wire::take(loop_, net_, std::move(h.ssl), h.fd), std::move(h.bytes)); }
   bool listen(int port); // plain HTTP on every address; false: error()
   int port() const { return port_; }
   const std::string &error() const { return error_; }
@@ -144,6 +164,7 @@ private:
     bool ended = false, busy = false, begun = false, last = false; // ended: now's body is in; begun: some of the next head is; last: no next one
   };
   using ConnPtr = std::shared_ptr<Conn>;
+  void adopt(std::shared_ptr<Wire> wire, std::string bytes); // a connection, and what came on it already
   void accept();
   void feed(const ConnPtr &c, std::string_view b);
   void work(const ConnPtr &c, std::string_view b);
@@ -156,6 +177,7 @@ private:
   void drop(const ConnPtr &c, const std::string &why);
 
   Loop &loop_;
+  Net *const net_;
   const int keepMs_;
   const std::function<bool(const AskedPtr &)> take_;
   std::set<ConnPtr> conns_;
@@ -185,7 +207,7 @@ public:
   };
   using CallPtr = std::shared_ptr<Call>;
 
-  HttpClient(Loop &loop, bool tls, size_t most) : loop_(loop), tls_(tls), most_(most) {}
+  HttpClient(Loop &loop, bool tls, size_t most, Net *net = nullptr) : loop_(loop), net_(net), tls_(tls), most_(most) {} // net: as HttpServer's
   ~HttpClient();
   HttpClient(const HttpClient &) = delete;
   HttpClient &operator=(const HttpClient &) = delete;
@@ -214,6 +236,7 @@ private:
   void drop(const ConnPtr &c, const std::string &why);
 
   Loop &loop_;
+  Net *const net_;
   const bool tls_;
   const size_t most_;
   std::vector<ConnPtr> conns_;

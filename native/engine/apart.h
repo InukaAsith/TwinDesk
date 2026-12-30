@@ -42,6 +42,7 @@ public:
   void text(std::function<void(std::optional<std::string>)> fn) override { ask(&Board::text, back(std::move(fn))); }
   void remoteText(std::function<void(std::optional<std::string>)> fn) override { ask(&Board::remoteText, back(std::move(fn))); }
   void formats(std::function<void(std::vector<std::string>)> fn) override { ask(&Board::formats, back(std::move(fn))); }
+  void files(std::function<void(bool)> fn) override { ask(&Board::files, back(std::move(fn))); }
   void info(std::function<void(Info)> fn) override { ask(&Board::info, back(std::move(fn))); }
   void picture(std::function<void(Look)> fn) override { ask(&Board::picture, back(std::move(fn))); }
   void putText(const std::string &s, std::function<void(bool)> fn) override { ask(&Board::putText, s, back(std::move(fn))); }

@@ -1,73 +1,8 @@
 // TwinDesk — Copyright (C) 2026 inukaasith, Erdoğan Yeşil. GPL-3.0, see LICENSE.
 #include "meshkvm.h"
-#include <algorithm>
 
 namespace td {
-namespace {
-
-constexpr int kTakeMs = 1000, kSilenceMs = 2000, kSilenceBleMs = 6000, kMoveBleMs = 16, kMoveMaxMs = 16, kDwellMs = 150, kKeepaliveMs = 500, kDeadmanMs = 1500, kDoubleTapMs = 400,
-              kToggleGapMs = 300, kRequestMs = 3000, kPortalVersion = 3;
-constexpr double kBleBacklog = 512, kIpBacklog = 64 * 1024;
-const char *const kOffBle = "Cursor sharing is off over Bluetooth";
-const char *const kOs[] = {"mac", "win", "linux"}, *const kMode[] = {"home", "driving", "driven"};
-
-bool no(const Json &v) { return v.kind() == Json::Bool && !v; } // === false
-double number(const Json &v) { // Number(v) || 0
-  if (v.kind() == Json::String) {
-    char *end = nullptr;
-    const double d = strtod(v.c(), &end);
-    return v.s().empty() || *end || !std::isfinite(d) ? 0 : d;
-  }
-  return std::isfinite(v.num()) ? v.num() : 0;
-}
-double finite(const Json &v) { return v.kind() == Json::Number && std::isfinite(v.num()) ? v.num() : 0; }
-bool isNumber(const Json &v) { return v.kind() == Json::Number; }
-bool isInt(const Json &v) { return isNumber(v) && std::isfinite(v.num()) && v.num() == std::floor(v.num()); }
-std::string said(const Json &m, const char *key) { return m.has(key) ? js::str(m[key]) : "undefined"; } // for the log
-std::string word(bool b) { return b ? "true" : "false"; }
-Json name(Side s) { return s == NoSide ? Json() : Json(kSides[s]); }
-std::string text(Side s) { return s == NoSide ? "null" : kSides[s]; }
-Json names(const std::vector<Side> &l) {
-  Json o = Json::List{};
-  for (const Side s : l) o.push(kSides[s]);
-  return o;
-}
-std::string joined(const Json &l) {
-  std::string o;
-  for (const Json &x : l.list()) o += (o.empty() ? "" : ",") + x.s();
-  return o;
-}
-std::vector<std::string> strings(const Json &l) {
-  std::vector<std::string> o;
-  for (const Json &x : l.list()) if (x.kind() == Json::String) o.push_back(x.s());
-  return o;
-}
-Json list(const std::vector<std::string> &l) {
-  Json o = Json::List{};
-  for (const std::string &x : l) o.push(x);
-  return o;
-}
-Json message(const char *t) { return Json{{"t", t}}; }
-Json onOff(bool on) { return Json{{"on", on}}; }
-Json placed(const Json &side, Json offset) { return Json{{"side", side}, {"offset", std::move(offset)}}; }
-void add(Json &to, const Json &from) { // ...from
-  for (const auto &[key, v] : from.map()) to.set(key, v);
-}
-void copy(Json &to, const Json &from, const char *key) { // a field that isn't there stays so
-  if (from.has(key)) to.set(key, from[key]);
-}
-bool isKey(const Json &m) { return m["t"].is("k.kd") || m["t"].is("k.ku"); }
-bool isInput(const Json &m) { return isKey(m) || m["t"].is("k.mm") || m["t"].is("k.md") || m["t"].is("k.mu") || m["t"].is("k.wh"); }
-std::string six(double v) { // toFixed(6) of 0 to 1: halves go up, where printf has them go to the even one
-  char b[24];
-  const double n = v * 128; // the only halves there are: odd 128ths
-  if (n == std::floor(n) && std::fmod(n, 2) == 1) v = (std::floor(v * 1e6) + 1) / 1e6;
-  snprintf(b, sizeof b, "%.6f", v);
-  for (char &c : b) if (c == ',') c = '.'; // where people write it so
-  return b;
-}
-
-} // namespace
+using namespace kvmpart;
 
 HelperCalls MeshKvm::calls() {
   return {[this](const std::string &cmd, Json args, std::function<void(bool, const Json &)> done) { h_.request(cmd, std::move(args), kRequestMs, std::move(done)); },
@@ -91,11 +26,12 @@ MeshKvm::MeshKvm(Clock &clock, LayoutSync &layout, Options o, Hooks h)
               [this](const Json &m, const std::string &id) { m["t"].is("k.ge") ? gesture(m, id) : mac_ ? inputMac(m, id) : input(m, id); }, [this] { return k()["speed"].num(1); }}),
       keys_(clock, calls(), [this] { return win_ && s_["keys"]["typeTheirs"].yes(); }), presets_(PresetInput::Os(o_.os), [this](const Json &m) { injectEv(m); }, [this] { keys_.refresh(); }),
       lockKey_([this] { return s_["keys"]["lockKeys"].s(); }), jumps_([this] { return k()["jumps"]; }, [this](const std::string &id) { jumpTo(id); }),
-      caps_(clock, calls(), CapsSync::Os(o_.os), o_.soon) {
+      caps_(clock, calls(), CapsSync::Os(o_.os), o_.soon),
+      gestures_(clock, {int(o_.os), o_.dockSwipes, o_.gestureKeys, false, h_.helper, h_.missionControl, h_.launcher}) {
   if (mac_) every(silence_, 250, [this] { silenceCheck(); });
 }
 MeshKvm::~MeshKvm() {
-  for (const int t : {accept_, keepalive_, silence_, pinch_}) clock_.cancel(t);
+  for (const int t : {accept_, keepalive_, silence_}) clock_.cancel(t);
 }
 void MeshKvm::every(int &timer, int ms, std::function<void()> fn) {
   timer = clock_.after(ms, [this, &timer, ms, fn] {
@@ -200,7 +136,7 @@ void MeshKvm::forget(const std::string &id) {
 void MeshKvm::selected(const std::string &id) {
   selected_ = id;
   const Json by = k()["linkedBy"];
-  if (!id.empty() && by.has(id) && by[id].num() != linked()) { // the switch shows its pair; the pointer stays where it is
+  if (!id.empty() && by.has(id) && by[id].num() != double(linked())) { // the switch shows its pair; the pointer stays where it is
     set("linked", by[id]);
     save();
     h_.change();
@@ -1059,7 +995,7 @@ void MeshKvm::armReturn() {
     const auto from = portals::desktopOffset(here, portalReturn_, portalReturn_["from"].num()), to = portals::desktopOffset(here, portalReturn_, portalReturn_["to"].num());
     if ((mac_ || end) && from && to) {
       returnSide_ = sideOf(side);
-      const std::string zones = six(*from) + "-" + six(*to);
+      const std::string zones = fixed(*from, 6) + "-" + fixed(*to, 6);
       if (!mac_) return h_.helper("armReturn", Json{{"on", true}, {"side", side}, {"sides", Json::List{side}}, {"sideList", side}, {"zones", zones}, {"portal", end}, {"resistancePx", k()["resistancePx"]}});
       Json sides = Json::List{side}, all = Json::List{};
       for (const Way &w : ways_) {
@@ -1246,59 +1182,8 @@ void MeshKvm::endRelay() {
 
 // ---- gestures of its trackpad ----
 
-void MeshKvm::combo(const std::vector<const char *> &codes) { // as they are: no Ctrl and Command swap for these
-  for (const char *c : codes) h_.helper("inject", Json{{"ev", Json{{"t", "k.kd"}, {"code", c}}}});
-  for (auto c = codes.rbegin(); c != codes.rend(); ++c) h_.helper("inject", Json{{"ev", Json{{"t", "k.ku"}, {"code", *c}}}});
-}
 void MeshKvm::gesture(const Json &m, const std::string &from) {
-  if (mode_ != Driven || from != partner_ || no(k()["gestures"]) || m["g"].kind() != Json::String) return;
-  const std::string &g = m["g"].s();
-  const Json &phase = m["phase"];
-  const auto pinch = [this](double v, const char *p) { h_.helper("gesture", Json{{"kind", "zoom"}, {"v", v}, {"phase", p}}); };
-  if (mac_ && !o_.gestureKeys && g == "dock" && o_.dockSwipes) { // real swipes: macOS moves Spaces with the fingers
-    const int motion = isInt(m["motion"]) ? m["motion"].i() : 0;
-    if (motion < 1 || motion > 4) return;
-    const bool good = phase.is("begin") || phase.is("change") || phase.is("end") || phase.is("cancel");
-    return h_.helper("gesture", Json{{"kind", "dock"}, {"motion", motion == 4 ? 3 : motion}, {"v", finite(m["v"])}, {"exit", finite(m["exit"])}, {"phase", good ? phase : Json("change")}});
-  }
-  if (mac_ && !o_.gestureKeys && g == "zoom") { // one from a PC may have no phases: begun here, and ended when the steps stop
-    if (!pinching_ || phase.is("begin")) pinching_ = true, pinch(0, "begin");
-    if (!phase.is("begin")) pinch(finite(m["v"]), "change");
-    clock_.cancel(pinch_), pinch_ = 0;
-    const auto end = [this, pinch] { pinch_ = 0, pinching_ = false, pinch(0, "end"); };
-    if (phase.is("end")) end();
-    else pinch_ = clock_.after(250, end);
-    return;
-  }
-  if (g == "dock") { // a system swipe acts once, at its end, on what it meant
-    if (phase.is("end") && m["mean"].kind() == Json::String && !m["mean"].is("dock")) gesture(Json{{"g", m["mean"]}}, from);
-    return;
-  }
-  if (g == "zoom") { // for every 0.15 of it one step
-    if (phase.is("begin")) zoom_ = 0;
-    zoom_ += finite(m["v"]);
-    int notches = 0; // the wheel up makes it bigger
-    for (; zoom_ >= 0.15; zoom_ -= 0.15) mac_ ? combo({"MetaLeft", "Equal"}) : void(notches--);
-    for (; zoom_ <= -0.15; zoom_ += 0.15) mac_ ? combo({"MetaLeft", "Minus"}) : void(notches++);
-    if (!notches) return;
-    const auto inject = [this](Json ev) { h_.helper("inject", Json{{"ev", std::move(ev)}}); };
-    inject(Json{{"t", "k.kd"}, {"code", "ControlLeft"}});
-    inject(Json{{"t", "k.wh"}, {"dx", 0}, {"dy", notches}, {"mode", "line"}});
-    return inject(Json{{"t", "k.ku"}, {"code", "ControlLeft"}});
-  }
-  const auto click = [this](int b) { for (const char *t : {"k.md", "k.mu"}) h_.helper("inject", Json{{"ev", Json{{"t", t}, {"b", b}}}}); };
-  if (g == "smartZoom") return combo({mac_ ? "MetaLeft" : "ControlLeft", "Digit0"});
-  if (g == "back") return mac_ ? combo({"MetaLeft", "BracketLeft"}) : click(3);
-  if (g == "forward") return mac_ ? combo({"MetaLeft", "BracketRight"}) : click(4);
-  if (g == "overview") return mac_ ? h_.missionControl("") : win_ ? combo({"MetaLeft", "Tab"}) : combo({"MetaLeft"});
-  if (g == "appWindows" || g == "desktop") return mac_ ? h_.missionControl(g == "desktop" ? "1" : "2") : combo({"MetaLeft", "KeyD"});
-  if (g == "spaceLeft" || g == "spaceRight") {
-    const char *arrow = g == "spaceLeft" ? "ArrowLeft" : "ArrowRight";
-    return mac_ ? combo({"ControlLeft", arrow}) : combo({"ControlLeft", win_ ? "MetaLeft" : "AltLeft", arrow});
-  }
-  if (g != "launcher") return; // turning means nothing everywhere
-  if (!mac_) return win_ ? combo({"MetaLeft"}) : combo({"MetaLeft", "KeyA"});
-  h_.launcher([this, a = std::weak_ptr<int>(alive_)] { if (a.lock()) combo({"MetaLeft", "Space"}); });
+  if (mode_ == Driven && from == partner_ && !no(k()["gestures"]) && m["g"].kind() == Json::String) gestures_.on(m);
 }
 
 // ---- home again ----
