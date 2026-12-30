@@ -11,7 +11,7 @@ namespace td {
 class Child {
 public:
   // said: each line. gone: once, after the last line, however it ended; the Child may be deleted in it.
-  Child(Loop &loop, const std::vector<std::string> &command, std::function<void(const Json &)> said, std::function<void()> gone);
+  Child(Loop &loop, const std::vector<std::string> &command, std::function<void(const Json &)> said, std::function<void()> gone, size_t line = 64 * 1024); // line: a longer one ends it
   ~Child(); // ends it
   Child(const Child &) = delete;
   Child &operator=(const Child &) = delete;
@@ -20,13 +20,13 @@ public:
   pid_t pid() const { return pid_; }
 
 private:
-  static constexpr size_t kLine = 64 * 1024;
   static void reap(Loop &loop, pid_t pid, int tries);
   void readable();
   void writable();
   void end();
 
   Loop &loop_;
+  const size_t line_;
   std::function<void(const Json &)> said_;
   std::function<void()> gone_;
   pid_t pid_ = -1;
