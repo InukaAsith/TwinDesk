@@ -95,6 +95,7 @@ void NativeScreen::stop() {
     if (c && phone(c->os)) h_.send(Json{{"t", "phone.mirror.want"}, {"on", false}, {"key", secret_}});
   }
   close({"stopped", "", Json()});
+  if (done_) clock_.after(0, [done = std::exchange(done_, nullptr)] {}); // never answered then; it may be all that keeps this
 }
 
 void NativeScreen::close(const Scrcpy::Why &w) {

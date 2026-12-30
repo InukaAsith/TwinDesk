@@ -127,7 +127,7 @@ std::optional<KvmPinch::Screen> PhoneKvm::display() const {
 
 void PhoneKvm::set(PhoneControl *c) {
   pinch_.gone();
-  uhid_ = {};
+  hid_ = {};
   control_ = c, controls_++;
 }
 
@@ -359,21 +359,17 @@ void PhoneKvm::key(const Json &m) {
 // Enter in a chat app sends (shared/phonechat.js). True: that's done.
 bool PhoneKvm::enter(const std::string &) {
   if (no(s_.phone["enterSends"])) return false;
-  static const std::map<std::string, bool> chats{{"com.whatsapp", false}, {"com.whatsapp.w4b", false}, {"com.instagram.android", true}, {"com.instagram.lite", true},
-      {"org.telegram.messenger", false}, {"org.telegram.messenger.web", false}, {"org.telegram.plus", false}, {"com.facebook.orca", false}, {"com.facebook.mlite", false}}; // true: Instagram
-  std::string app = s_.app;
-  for (char &c : app) if (c >= 'A' && c <= 'Z') c = char(c + 32);
-  const auto chat = chats.find(app);
+  const std::string &app = s_.app, chat = phonekeys::chatOf(app);
   // Every other app: only with the phone's Accessibility, which finds the field and its button.
-  if (chat == chats.end() && (!yes(s_.phone["enterAll"]) || !s_.a11y || app.empty())) return false;
+  if (chat.empty() && (!yes(s_.phone["enterAll"]) || !s_.a11y || app.empty())) return false;
   if (keys_.shift()) {
     if (!byControl()) return false; // a key there, which makes the new line itself
     control_->text("\n");
     return true;
   }
-  if (chat == chats.end()) return h_.send(Json{{"t", "phone.send"}, {"all", true}}), true;
+  if (chat.empty()) return h_.send(Json{{"t", "phone.send"}, {"all", true}}), true;
   if (s_.a11y) return h_.send(Json{{"t", "phone.send"}}), true;
-  if (!chat->second) return false;
+  if (chat != "instagram") return false;
   hand()->tap(61); // Tab, then Enter on the button
   const PhoneHand *was = hand();
   clock_.after(40, safe([this, was, n = controls_] { if (hand() == was && (was == &input_ || n == controls_)) hand()->tap(66); }));
@@ -393,58 +389,8 @@ std::string PhoneKvm::typed(const std::string &code, bool down, const Json &ch) 
   return pressed_[code] = up >= 'A' && up <= 'Z' && ((c[0] >= 'A' && c[0] <= 'Z') || (c[0] >= 'a' && c[0] <= 'z')) ? std::string("Key") + up : code;
 }
 
-std::string PhoneKvm::report() const {
-  std::string r(8, 0);
-  r[0] = char(uhid_.mods);
-  const size_t n = uhid_.keys.size(), from = n > 6 ? n - 6 : 0;
-  for (size_t k = from; k < n; k++) r[2 + k - from] = char(uhid_.keys[k]);
-  return r;
-}
-
 // True: it went as a hardware keyboard's.
-bool PhoneKvm::uhid(bool on, const std::string &code, bool down) {
-  static const std::map<std::string, int> usages = [] {
-    std::map<std::string, int> m{
-        {"Enter", 0x28}, {"Escape", 0x29}, {"Backspace", 0x2a}, {"Tab", 0x2b}, {"Space", 0x2c}, {"Minus", 0x2d}, {"Equal", 0x2e},
-        {"BracketLeft", 0x2f}, {"BracketRight", 0x30}, {"Backslash", 0x31}, {"Semicolon", 0x33}, {"Quote", 0x34}, {"Backquote", 0x35},
-        {"Comma", 0x36}, {"Period", 0x37}, {"Slash", 0x38}, {"CapsLock", 0x39}, {"PrintScreen", 0x46}, {"ScrollLock", 0x47}, {"Pause", 0x48},
-        {"Insert", 0x49}, {"Home", 0x4a}, {"PageUp", 0x4b}, {"Delete", 0x4c}, {"End", 0x4d}, {"PageDown", 0x4e},
-        {"ArrowRight", 0x4f}, {"ArrowLeft", 0x50}, {"ArrowDown", 0x51}, {"ArrowUp", 0x52}, {"NumLock", 0x53},
-        {"NumpadDivide", 0x54}, {"NumpadMultiply", 0x55}, {"NumpadSubtract", 0x56}, {"NumpadAdd", 0x57}, {"NumpadEnter", 0x58},
-        {"NumpadDecimal", 0x63}, {"IntlBackslash", 0x64}, {"ContextMenu", 0x65}, {"NumpadEqual", 0x67},
-        {"AudioVolumeMute", 0x7f}, {"AudioVolumeUp", 0x80}, {"AudioVolumeDown", 0x81}, {"NumpadComma", 0x85},
-        {"IntlRo", 0x87}, {"KanaMode", 0x88}, {"IntlYen", 0x89}, {"Convert", 0x8a}, {"NonConvert", 0x8b}, {"Lang1", 0x90}, {"Lang2", 0x91},
-        {"Digit0", 0x27}, {"Numpad0", 0x62}};
-    for (int i = 0; i < 26; i++) m[std::string("Key") + char('A' + i)] = 0x04 + i;
-    for (int i = 1; i <= 9; i++) m["Digit" + std::to_string(i)] = 0x1e + i - 1, m["Numpad" + std::to_string(i)] = 0x59 + i - 1;
-    for (int i = 1; i <= 24; i++) m["F" + std::to_string(i)] = i <= 12 ? 0x3a + i - 1 : 0x68 + i - 13;
-    return m;
-  }();
-  static const std::map<std::string, int> mods{{"ControlLeft", 1}, {"ShiftLeft", 2}, {"AltLeft", 4}, {"MetaLeft", 8}, {"ControlRight", 16}, {"ShiftRight", 32}, {"AltRight", 64}, {"MetaRight", 128}};
-  static const std::string descriptor("\x05\x01\x09\x06\xa1\x01"                                                                         // Generic Desktop, Keyboard, Application
-                                      "\x05\x07\x19\xe0\x29\xe7\x15\x00\x25\x01\x75\x01\x95\x08\x81\x02"                                  // 8 modifier bits
-                                      "\x75\x08\x95\x01\x81\x01"                                                                          // a byte that means nothing
-                                      "\x05\x08\x19\x01\x29\x05\x75\x01\x95\x05\x91\x02\x75\x03\x95\x01\x91\x01"                          // 5 lights
-                                      "\x05\x07\x15\x00\x26\xff\x00\x19\x00\x2a\xff\x00\x75\x08\x95\x06\x81\x00\xc0", 65); // 6 keys
-  if (!byControl()) return false;
-  if (!on) {
-    if (uhid_.made && (uhid_.mods || !uhid_.keys.empty())) uhid_.mods = 0, uhid_.keys.clear(), control_->uhidInput(1, report()); // the setting went off
-    return false;
-  }
-  const auto mod = mods.find(code);
-  const auto usage = usages.find(code);
-  if (mod == mods.end() && usage == usages.end()) return false; // a key such a keyboard doesn't have
-  if (!std::exchange(uhid_.made, true)) control_->uhidCreate(1, 0, 0, "TwinDesk keyboard", descriptor);
-  const std::string before = report();
-  if (mod != mods.end()) uhid_.mods = down ? uhid_.mods | mod->second : uhid_.mods & ~mod->second;
-  else {
-    const auto at = std::find(uhid_.keys.begin(), uhid_.keys.end(), usage->second);
-    if (down && at == uhid_.keys.end()) uhid_.keys.push_back(usage->second);
-    if (!down && at != uhid_.keys.end()) uhid_.keys.erase(at);
-  }
-  if (report() != before) control_->uhidInput(1, report()); // a repeat: Android repeats it itself
-  return true;
-}
+bool PhoneKvm::uhid(bool on, const std::string &code, bool down) { return byControl() && hid_.key(*control_, on, code, down); }
 
 void PhoneKvm::gesture(const Json &m) {
   std::string g = m["g"].s();

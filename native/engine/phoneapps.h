@@ -52,6 +52,7 @@ struct Start {
   std::function<void(const std::string &line, int ms, Adb::Done)> shell; // none: no adb
   std::function<bool()> live;
   std::function<void(const std::string &key)> fail;
+  std::function<void()> done; // over, however it went; not when it's still asked on
 };
 void start(Start s);
 
