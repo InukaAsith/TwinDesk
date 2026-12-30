@@ -31,7 +31,12 @@ struct SettingsView: View {
             }
             .id(part)
         }
-        .onAppear { refreshNotifs() }
+        .onAppear {
+            refreshNotifs()
+            #if targetEnvironment(simulator)
+            if let p = UserDefaults.standard.string(forKey: "td.section") { part = p } // simulator.sh's pictures
+            #endif
+        }
         .onDisappear { if name != core.store.deviceName { core.rename(name) } }
         .onReceive(NotificationCenter.default.publisher(for: UIApplication.didBecomeActiveNotification)) { _ in refreshNotifs(); core.changed() }
     }
