@@ -240,7 +240,7 @@ std::shared_ptr<WebSocket> WebSocket::dial(Loop &loop, const std::string &addres
   s->address = address, s->remotePort = port;
   if (fd < 0) return s->error = n ? code(net::error()) : "EINVAL", s->gone(s->error), s;
   nonblocking(fd);
-  if (connect(fd, reinterpret_cast<sockaddr *>(&a), n) != 0 && !net::pending(net::error())) return s->gone(code(net::error())), s;
+  if (net::connect(fd, reinterpret_cast<sockaddr *>(&a), n) != 0 && !net::pending(net::error())) return s->gone(code(net::error())), s;
   s->connecting_ = true;
   s->timer_ = loop.after(handshakeMs, [me = s->weak_from_this()] { if (const auto s = me.lock()) s->gone("Opening handshake has timed out"); });
   s->start();

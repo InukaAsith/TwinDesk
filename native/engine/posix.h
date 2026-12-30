@@ -41,7 +41,7 @@ inline ssize_t write(int fd, const void *b, size_t n) { return ::_write(fd, b, u
 inline bool went(BOOL ok) {
   if (ok) return true;
   const DWORD e = GetLastError();
-  errno = e == ERROR_DISK_FULL || e == ERROR_HANDLE_DISK_FULL ? ENOSPC : e == ERROR_ACCESS_DENIED ? EACCES : EIO;
+  errno = e == ERROR_DISK_FULL || e == ERROR_HANDLE_DISK_FULL ? ENOSPC : e == ERROR_ACCESS_DENIED ? EACCES : e == ERROR_INVALID_FUNCTION ? EISDIR : EIO; // EISDIR: a folder's reading
   return false;
 }
 inline ssize_t pread(int fd, void *b, size_t n, int64_t at) {

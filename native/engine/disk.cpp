@@ -57,7 +57,11 @@ std::string fileError(int e, const char *call, const std::string &path) {
   std::string o = "EUNKNOWN: " + std::string(strerror(e));
   for (const auto &k : known) if (k.code == e) o = k.text;
   o += std::string(", ") + call;
-  return path.empty() ? o : o + " '" + path + "'";
+  std::string at = path;
+#ifdef _WIN32
+  for (char &c : at) if (c == '/') c = '\\';
+#endif
+  return path.empty() ? o : o + " '" + at + "'";
 }
 
 } // namespace td

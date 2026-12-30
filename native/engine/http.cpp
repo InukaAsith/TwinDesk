@@ -120,7 +120,7 @@ std::shared_ptr<Wire> Wire::dial(Loop &loop, const std::string &address, int por
   w->connecting_ = true;
   if (fd < 0) w->error = n && port > 0 && port < 65536 ? netError(e) : "EINVAL";
   else if (tls && !w->ssl_) w->error = "no TLS";
-  else if (connect(fd, reinterpret_cast<sockaddr *>(&a), n) != 0 && !net::pending(net::error())) w->error = netError(net::error());
+  else if (net::connect(fd, reinterpret_cast<sockaddr *>(&a), n) != 0 && !net::pending(net::error())) w->error = netError(net::error());
   return w;
 }
 
