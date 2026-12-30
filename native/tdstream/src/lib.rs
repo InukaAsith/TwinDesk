@@ -1,8 +1,9 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
-// TdStream: TwinDesk's own protocol for screens (docs/tdstream.md). No sockets and no clock in here:
-// the caller gives the time and the packets, so the same code runs in the helpers and in the simulated
-// network of the tests.
+// TdStream: TwinDesk's own protocol for screens (docs/tdstream.md). No sockets and no clock in the
+// protocol: the caller gives the time and the packets, so the same code runs in the apps and in the
+// simulated network of the tests. ffi.rs puts it on a real socket, for C++ (include/tdstream.h).
 pub mod fec;
+pub mod ffi;
 pub mod lane;
 pub mod recv;
 pub mod send;

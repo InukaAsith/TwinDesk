@@ -13,6 +13,7 @@ crate-type = ["staticlib", "rlib"]
 aes-gcm = "0.10"
 hkdf = "0.12"
 sha2 = "0.10"
+socket2 = "0.5"
 
 [profile.release]
 opt-level = 3

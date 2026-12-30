@@ -12,6 +12,7 @@ const KEEP: u64 = 1_500_000; // µs a sent frame is kept, to send parts of it ag
 const QUEUE: i64 = 8_000; // µs of waiting in the line that means it's full
 const CALM: i64 = 4_000;
 const GAIN: f64 = 2.5; // a frame leaves this much faster than the rate: done in under half its time
+const NEAR: f64 = 8.0; // … and on a short line that has never been full: there's nothing to be gentle with
 const WIRE: usize = 28; // IP and UDP around a packet
 
 #[derive(Clone, Debug)]
@@ -129,7 +130,8 @@ impl Sender {
 
     fn pace(&self) -> f64 {
         let most = self.cap.map_or(f64::MAX, |c| c * 1.25).max(self.rate * 1.2);
-        (self.rate * GAIN).min(most)
+        let gain = if self.cap.is_none() && self.rtt_least < 6_000 && self.judged > 300 { NEAR } else { GAIN };
+        (self.rate * gain).min(most)
     }
 
     fn interval(&self) -> f64 {
@@ -205,6 +207,15 @@ impl Sender {
         }
         self.base_ref = id;
         id
+    }
+
+    /// Packets are waiting for their turn.
+    pub fn busy(&self) -> bool {
+        !self.queue.is_empty()
+    }
+
+    pub fn last(&self) -> u32 {
+        self.frame
     }
 
     /// The next packet to send, if it's time for one.

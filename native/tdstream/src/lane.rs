@@ -39,6 +39,8 @@ pub struct Input {
     early: BTreeMap<u32, Vec<u8>>,
     seen: u32,
     held: Option<(u32, Vec<u8>)>,
+    /// Packets from the other side that were really its own.
+    pub heard: u64,
 }
 
 impl Input {
@@ -61,7 +63,13 @@ impl Input {
             early: BTreeMap::new(),
             seen: 0,
             held: None,
+            heard: 0,
         }
+    }
+
+    /// Say something with the next poll, even with nothing to say: opens the way, and keeps it open.
+    pub fn ping(&mut self) {
+        self.now = true;
     }
 
     /// The newest totals. False: too long.
@@ -125,6 +133,7 @@ impl Input {
             return out;
         }
         let Some((_, _, b)) = self.open.open(pkt) else { return out };
+        self.heard += 1;
         let u32_ = |i: usize| b.get(i..i + 4).map(|x| u32::from_le_bytes(x.try_into().expect("four")));
         let (Some(ack), Some(n), Some(after), Some(&len)) = (u32_(0), u32_(4), u32_(8), b.get(12)) else { return out };
         while self.wait.front().is_some_and(|w| w.0 <= ack) {
