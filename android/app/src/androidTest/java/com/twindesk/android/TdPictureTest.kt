@@ -37,8 +37,20 @@ class TdPictureTest {
         Log.i("TdTest", what)
     }
 
+    // A slow emulator may answer takeScreenshot with nothing: then as `adb exec-out screencap` does it.
+    private fun taken(): Bitmap {
+        for (k in 1..5) {
+            test.uiAutomation.takeScreenshot()?.let { return it }
+            android.os.ParcelFileDescriptor.AutoCloseInputStream(test.uiAutomation.executeShellCommand("screencap -p")).use { it.readBytes() }
+                .let { android.graphics.BitmapFactory.decodeByteArray(it, 0, it.size) }?.let { return it }
+            Log.i("TdTest", "no picture of the screen, try $k")
+            Thread.sleep(1000)
+        }
+        throw AssertionError("no picture of the screen")
+    }
+
     private fun shot(name: String): Bitmap {
-        val b = test.uiAutomation.takeScreenshot().copy(Bitmap.Config.ARGB_8888, false)
+        val b = taken().copy(Bitmap.Config.ARGB_8888, false)
         File(ctx.getExternalFilesDir(null), "$name.png").outputStream().use { b.compress(Bitmap.CompressFormat.PNG, 100, it) }
         return b
     }
