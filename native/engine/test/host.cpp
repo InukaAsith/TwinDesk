@@ -48,6 +48,7 @@ int main(int, char **argv) { // folder, os, port
     p.randomHex = randomHex;
     p.welcome = [&](Json &w) { w.set("lanPort", atoi(argv[3])), w.set("relay", Json()); };
     pairing = std::make_unique<Pairing>(*server, loop, Store(dir), Pairing::Host{"HOST", "Höst", file(dir + "/fp"), os, word}, p);
+    if (getenv("ONE_PORT")) server->onePort();
     server->listen();
 
     std::string in;

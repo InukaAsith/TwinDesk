@@ -22,6 +22,7 @@ namespace {
 
 constexpr size_t kHead = 16 * 1024; // Node's limit for an HTTP head
 constexpr int kHeadMs = 60000, kCloseMs = 30000;
+constexpr int kFirstMs = 15000; // on one port for everything: a connection that says nothing
 constexpr size_t kPieces = 128 * 1024; // ws's maxFragments
 constexpr size_t kTurn = 1 << 20; // bytes from one connection before the others get their turn
 const char *const kGuid = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11";
@@ -511,6 +512,7 @@ WebServer::WebServer(Loop &loop, const std::string &keyPem, const std::string &c
 WebServer::~WebServer() {
   close();
   onSocket = nullptr, onSecure = nullptr;
+  for (const auto &[fd, timer] : silent_) loop_.cancel(timer), loop_.unwatch(fd), ::close(fd);
   const auto l = std::move(waiting_);
   waiting_.clear();
   for (const auto &s : l) s->web_ = nullptr, s->terminate();
@@ -543,9 +545,7 @@ void WebServer::close() {
 
 void WebServer::accept() {
   for (int k = 0; k < 64; k++) {
-    sockaddr_storage a{};
-    socklen_t n = sizeof a;
-    const int fd = ::accept(fd_, reinterpret_cast<sockaddr *>(&a), &n);
+    const int fd = ::accept(fd_, nullptr, nullptr);
     if (fd < 0) {
       if (errno == EMFILE || errno == ENFILE || errno == ENOBUFS || errno == ENOMEM) { // no room now: not asked again at once
         loop_.want(fd_, false, false);
@@ -554,13 +554,33 @@ void WebServer::accept() {
       return;
     }
     nonblocking(fd);
-    const auto s = std::make_shared<WebSocket>(loop_, ctx_, fd, true, max_);
-    std::tie(s->address, s->remotePort) = name(a);
-    s->web_ = this;
-    waiting_.insert(s);
-    s->timer_ = loop_.after(kHeadMs, [me = s->weak_from_this()] { if (const auto s = me.lock()) s->gone("ETIMEDOUT"); });
-    s->start();
+    if (!onRelay) {
+      secure(fd);
+      continue;
+    }
+    silent_[fd] = loop_.after(kFirstMs, [this, fd] { silent_.erase(fd), loop_.unwatch(fd), ::close(fd); });
+    loop_.watch(fd, false, [this, fd](bool, bool) { first(fd); });
   }
+}
+void WebServer::first(int fd) {
+  uint8_t b = 0;
+  const ssize_t n = recv(fd, &b, 1, MSG_PEEK);
+  if (n < 0 && (errno == EAGAIN || errno == EINTR)) return;
+  loop_.cancel(silent_[fd]);
+  silent_.erase(fd), loop_.unwatch(fd);
+  if (n <= 0 || (b < 2 && !onRelay)) ::close(fd);
+  else if (b < 2) onRelay(fd);
+  else secure(fd);
+}
+void WebServer::secure(int fd) {
+  const auto s = std::make_shared<WebSocket>(loop_, ctx_, fd, true, max_);
+  sockaddr_storage a{};
+  socklen_t n = sizeof a;
+  if (getpeername(fd, reinterpret_cast<sockaddr *>(&a), &n) == 0) std::tie(s->address, s->remotePort) = name(a);
+  s->web_ = this;
+  waiting_.insert(s);
+  s->timer_ = loop_.after(kHeadMs, [me = s->weak_from_this()] { if (const auto s = me.lock()) s->gone("ETIMEDOUT"); });
+  s->start();
 }
 
 } // namespace td
