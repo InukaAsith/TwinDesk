@@ -22,6 +22,7 @@ public:
     std::function<void(bool)> busy; // bytes move: the computer stays awake, and the session is asked after more often
     std::function<void(const std::string &)> reveal, open; // in the file manager; as a double click does
     std::function<void(const char *cmd, Json args, std::function<void(const Json &)>)> helper; // null: it couldn't
+    std::function<void(const Receive::Ended &)> pasted; // a batch we asked for with a paste is over
     std::function<void(const std::string &)> log;
   };
   // data: our folder. downloads: the system's.
@@ -46,6 +47,8 @@ public:
   void reveal(int recent) { receive_->reveal(recent); }
   void clearRecent() { receive_->clearRecent(), sending_->clear(), on_.change(); }
   Sending &sending() { return *sending_; }
+  Receive &receive() { return *receive_; }
+  Disk &disk() { return disk_; }
   Outbox &outbox() { return outbox_; }
 
 private:

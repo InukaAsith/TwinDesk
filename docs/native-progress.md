@@ -334,7 +334,7 @@ release tags for the old clients: `git fetch --tags`.
   **Tested:** the same made-up packets and messages to it and to `inputlane.js`, lost, twice, reordered or broken: the same clicks, at the
   same places; a lane that goes down and comes back; two devices; the C++ link and server agreeing on one; threads.
   **Not tested:** two real computers, real Wi-Fi, Windows.
-- `clip`: copied files on the disk and on the system's clipboard; the rules for them are done (`fclip`).
+- `clip`: copied files are in the app (`pastefiles.*`, `copied()` in `app.cpp`). Open: Explorer's own copy window for a paste, and on Linux the folder in front and pasting into an app.
   **How far:** the rules for one device and for several are done; Linux's clipboards on X11 (`board_x11`) and Wayland (`board_wl`) and the Mac's (`board_mac.mm`) are there.
   **Tested:** the same copies, messages and slow, failing or lost clipboards to it and to today's six: the same messages, writes, lists
   and logs. X11's against Electron's on a virtual screen; the Mac's against Electron's and the helper's watcher on a real pasteboard, in CI.

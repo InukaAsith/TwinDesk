@@ -87,6 +87,7 @@ public:
     using Bridge = std::function<void(const Json &m, const std::string &id)>;
     std::function<Bridge(Loop &loop, Bridge back)> phone;
     std::function<bool(const Json &ev)> fileKeys; // on input's thread, at once: copy and paste of files, among the keys while driving
+    std::function<void()> fileKeysReset; // there too; else Hooks::fileKeysReset is told
   };
   KvmInput(Loop &main, Options o, Hooks h);
   ~KvmInput(); // nothing more is told; shutdown first

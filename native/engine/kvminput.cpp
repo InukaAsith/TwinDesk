@@ -146,7 +146,9 @@ struct KvmInput::There {
     h.dragCancel = told(&Hooks::dragCancel), h.dragDrop = told(&Hooks::dragDrop), h.dragGone = told(&Hooks::dragGone);
     h.blocked = [this](const std::string &side) { return state.blocked.count(side) > 0; };
     if (o.fileKeys) h.fileKeys = o.fileKeys;
-    h.fileKeysReset = told(&Hooks::fileKeysReset), h.clipboard = told(&Hooks::clipboard), h.moveWindow = told(&Hooks::moveWindow);
+    if (o.fileKeysReset) h.fileKeysReset = o.fileKeysReset;
+    else h.fileKeysReset = told(&Hooks::fileKeysReset);
+    h.clipboard = told(&Hooks::clipboard), h.moveWindow = told(&Hooks::moveWindow);
     h.flick = told(&Hooks::flick), h.strip = told(&Hooks::strip), h.flash = told(&Hooks::flash), h.releaseInput = told(&Hooks::releaseInput);
     h.accel = [this] { return state.accel; };
     h.missionControl = told(&Hooks::missionControl);

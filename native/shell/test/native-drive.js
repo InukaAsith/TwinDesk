@@ -21,12 +21,13 @@ const middle = () => does(['mousemove', '600', '400'], '[void][W.U]::SetCursorPo
 const button = (down) => does([down ? 'mousedown' : 'mouseup', '1'], `[W.U]::mouse_event(${down ? 2 : 4},0,0,0,[UIntPtr]::Zero)`);
 const wheel = () => does(['click', '5'], '[W.U]::mouse_event(0x800,0,0,-120,[UIntPtr]::Zero)');
 const key = (down) => does([down ? 'keydown' : 'keyup', 'a'], `[W.U]::keybd_event(65,30,${down ? 0 : 2},[UIntPtr]::Zero)`);
+const pasteKeys = () => does(['key', 'ctrl+alt+v'], '17,18,86|%{[W.U]::keybd_event($_,0,0,[UIntPtr]::Zero);sleep -m 30};86,18,17|%{[W.U]::keybd_event($_,0,2,[UIntPtr]::Zero);sleep -m 30}');
 
 (async () => {
   const home = fs.mkdtempSync(path.join(os.tmpdir(), 'tddrive-')), data = path.join(home, 'TwinDesk 4 Native'), now = Date.now();
   fs.mkdirSync(data);
   fs.writeFileSync(path.join(data, 'paired.json'), JSON.stringify([{ id: ID, name: 'Tab', os: 'android', tokenHash: crypto.createHash('sha256').update(TOKEN).digest('hex'), pairedAt: now, lastSeen: now }]));
-  fs.writeFileSync(path.join(data, 'settings.json'), JSON.stringify({ rev: 99, app: { tcpPort: 47820, udpPort: 47821 }, clipboard: { enabled: false }, kvm: { pcSide: 'left', mouse: true, keyboard: true, driveOther: true, linked: true, resistancePx: 40 } }));
+  fs.writeFileSync(path.join(data, 'settings.json'), JSON.stringify({ rev: 99, app: { tcpPort: 47820, udpPort: 47821 }, clipboard: { enabled: false }, files: { shortcuts: true, copyKeys: 'Control+Alt+C', pasteKeys: 'Control+Alt+V' }, kvm: { pcSide: 'left', mouse: true, keyboard: true, driveOther: true, linked: true, resistancePx: 40 } }));
   const [exe, ...args] = process.argv.slice(2);
   await middle();
   const p = cp.spawn(exe, args, { env: { ...process.env, APPDATA: home, XDG_CONFIG_HOME: home, TWINDESK_SHELL_QUIET: '1', MACSHARE_HELPER_TEST_XTEST: '1' }, stdio: ['ignore', 'pipe', 'pipe'] });
@@ -58,6 +59,7 @@ const key = (down) => does([down ? 'keydown' : 'keyup', 'a'], `[W.U]::keybd_even
     await step('a click', async () => { const n = heard.length; await button(true); await until('down', () => at(n, input('d'))); await button(false); await until('up', () => at(n, input('u'))); });
     await step('the wheel', async () => { const n = heard.length; await wheel(); const m = await until('there', () => at(n, input('s'))); if (!(m.v < 0)) throw new Error('v ' + m.v); });
     await step('a key', async () => { const n = heard.length; await key(true); await until('down', () => at(n, (m) => input('k')(m) && m.k === 29 && m.d === 1)); await key(false); await until('up', () => at(n, (m) => input('k')(m) && m.k === 29 && m.d === 0)); });
+    await step('the shortcut for copied files is the tablet’s now', async () => { const n = heard.length; await pasteKeys(); await until('there', () => at(n, (m) => m.t === 'fclip.key' && m.action === 'paste')); await sleep(200); if (at(n, (m) => input('k')(m) && m.k === 50)) throw new Error('the V went too'); });
     await step('home over the same edge', async () => { const n = heard.length; for (let k = 0; k < 200 && !at(n, (m) => m.t === 'phone.pointer' && !m.on); k++) await move(-40, 0), await sleep(8); await until('home', () => at(n, (m) => m.t === 'phone.pointer' && !m.on)); });
     await step('at home nothing goes there', async () => { await sleep(300); const n = heard.length; await move(-20, 0); await button(true); await button(false); await sleep(300); const m = at(n, (x) => /^phone\.(in|pointer)$/.test(x.t)); if (m) throw new Error(JSON.stringify(m)); });
     await step('quitting while it’s there brings it home', async () => {

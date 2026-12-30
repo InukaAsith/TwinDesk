@@ -39,6 +39,7 @@ FileBox::FileBox(Loop &loop, const std::string &data, std::string downloads, con
   r.changed = r.recent = [this] { on_.change(); };
   r.batch = [this](const Receive::Ended &e) {
     on_.log("[files] " + std::to_string(e.files) + " of " + std::to_string(e.count) + " came" + (e.ok ? "" : ", not all"));
+    if (e.kind == "paste" && on_.pasted) on_.pasted(e);
   };
   r.show = [this](const std::vector<std::string> &l, bool pasted) {
     if (l.empty()) return;
