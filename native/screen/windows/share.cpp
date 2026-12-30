@@ -577,17 +577,16 @@ private:
       std::this_thread::sleep_until(turn);
       // Also while one waits: what goes out when there's room is the screen as it is then.
       if (s.changed(waiting ? 1 : 50)) {
-        waiting = true;
         std::lock_guard<std::mutex> l(m_);
         stats_.captured++;
+        stats_.left += waiting; // the one before it never went
+        waiting = true;
       }
       if (!waiting) continue;
       size_t bytes = 0;
       bool key = false;
       if (!gate_.ask(bytes, key)) {
         std::this_thread::sleep_for(std::chrono::milliseconds(1));
-        std::lock_guard<std::mutex> l(m_);
-        stats_.left++;
         continue;
       }
       turn = std::max(turn + gap, std::chrono::steady_clock::now() - gap);

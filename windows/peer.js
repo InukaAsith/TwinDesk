@@ -182,7 +182,7 @@ class Peer {
   get current() {
     if (this.hosting) {
       const c = this.server.current;
-      return { deviceId: c.deviceId, name: c.name || '', os: c.os || P.OS.WIN, role: 'guest', transport: c.transport === 'ble' ? 'ble' : 'ip', address: c.address };
+      return { deviceId: c.deviceId, name: c.name || '', os: c.os || P.OS.WIN, role: 'guest', transport: c.transport === 'ble' ? 'ble' : 'ip', address: c.address, tds: !!c.tds };
     }
     if (!this.link.authed) return null;
     const p = this.link.snapshot().paired;
