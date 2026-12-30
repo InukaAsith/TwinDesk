@@ -38,7 +38,8 @@ public:
   Json(bool b) : kind_(Bool), num_(b) {}
   Json(double d) : kind_(Number), num_(d) {}
   Json(int d) : kind_(Number), num_(d) {}
-  template <class T, std::enable_if_t<std::is_integral_v<T>, int> = 0> Json(T d) : kind_(Number), num_(double(d)) {} // a Mac's size_t is neither int64_t nor uint64_t
+  // Whole numbers of every kind: size_t is another type than uint64_t on a Mac.
+  template <class T, std::enable_if_t<std::is_integral_v<T> && !std::is_same_v<T, char>, int> = 0> Json(T d) : kind_(Number), num_(double(d)) {}
   Json(const char *s) : kind_(String), str_(s) {}
   Json(std::string s) : kind_(String), str_(std::move(s)) {}
   Json(List l) : kind_(Array), list_(std::move(l)) {}
@@ -140,6 +141,10 @@ private:
     for (int digits = 0; digits < 17; digits++) {
       k = snprintf(b, n, "%.*e", digits, d);
       if (strtod_l(b, nullptr, plain()) == d) break;
+      // A power of two has more room above it: the next number up may still be it, and is shorter.
+      char *p = strchr(b, 'e');
+      while (--p >= b && (*p == '9' || *p == '.')) if (*p == '9') *p = '0';
+      if (p >= b && (++*p, strtod_l(b, nullptr, plain()) == d)) break;
     }
     uselocale(was);
     return size_t(k);
