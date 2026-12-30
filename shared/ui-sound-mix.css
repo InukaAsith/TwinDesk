@@ -44,7 +44,7 @@
 .smx-gear { flex: none; width: 26px; height: 26px; padding: 3px; border: 0; border-radius: 7px; background: transparent; color: var(--muted, #888); cursor: pointer; }
 .smx-gear:hover, .smx-gear.on { background: rgba(127, 127, 127, 0.16); color: inherit; }
 .smx-gear svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; }
-.smx-sync { display: grid; grid-template-columns: minmax(120px, 1fr) minmax(160px, 1.6fr) 56px; align-items: center; gap: 12px; padding: 2px 0 6px 26px; }
+.smx-sync { display: grid; grid-template-columns: minmax(120px, 1fr) minmax(160px, 1.6fr) 56px; align-items: center; gap: 12px; padding: 2px 0 6px; padding-inline-start: 26px; }
 .smx-sync[hidden] { display: none; }
 .smx-sync .smx-range { grid-column: 2; }
 .smx-sync-label { color: var(--muted, #888); font-size: 12px; text-align: right; }
