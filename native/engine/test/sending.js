@@ -137,12 +137,13 @@ class Names {
 
   text(s) { return s.replace(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f-]{22}|\b[0-9a-f]{16}\b/g, (u) => JSON.stringify(this.files.get(u) || (this.batches.has(u) ? this.batches.get(u) : '?')).slice(1, -1)); }
 }
-function shown(st, names, name) {
+function shown(st, names, name, changed) {
   names.read(st.sent);
   const s = JSON.parse(names.text(JSON.stringify(st)), (k, v) => (k === 'at' || k === 'speed' || k === 'left' && v === null ? undefined : v));
   const by = {};
   for (const m of s.sent) { // files go side by side: each one's in order
     if (m.rs && m.t === 'file.offer') m.rs = m.rs.m;
+    if (changed && m.t === 'file.offer') delete m.bytes; // the batch's: ours looks at several files at once, so an offer may have the new sum sooner
     if (m.t === 'fx' && !m.rs) delete m.rs;
     const k = (m.id && m.id !== '?' ? m.id : `${m.batch || ''}`) || m.t;
     (by[k] = by[k] || []).push(m);
@@ -166,11 +167,12 @@ function shown(st, names, name) {
 let bad = 0, steps = 0;
 async function same(t, names, what, name) {
   let a, b, e, before = '';
-  for (const end = Date.now() + 15000; ;) {
-    a = shown(t.state(), names.js, name); b = shown(await ask('state'), names.cpp, name);
+  for (let end = Date.now() + 15000, most = end + 60000; ;) {
+    a = shown(t.state(), names.js, name, t.changed); b = shown(await ask('state'), names.cpp, name, t.changed);
     // Not while a file goes in chunks, and twice the same.
     const goes = !t.set.behind && Object.values(a.sent).some((l) => l[l.length - 1].t === 'file.chunk'), at = JSON.stringify(a);
     try { assert.deepStrictEqual(b, a); if (!goes && at === before) return a; e = new Error('it never ends'); } catch (er) { e = er; }
+    if (at !== before) end = Math.min(Date.now() + 15000, most); // 40 MB in chunks take a small computer longer
     before = at;
     if (Date.now() > end) break;
     await sleep(before.length > 1e5 ? 40 : 8);
@@ -287,7 +289,7 @@ async function script(k, name) {
       what = `${act}`;
       if (act === 'all') { if (rnd(2) || name === 'linux') continue; await both('cancel'); } else { const i = l ? rnd(l) : -1; what += ` ${i}`; await both('act', { what: act, n: i }); }
     } else if (op === 29) {
-      if (rnd(2) && up) { if (older()) continue; what = 'closed'; up = false; await both('closed'); for (const id of files.keys()) files.set(id, 'over'); } else { const f = pick(['a.txt', 'b.bin', 'big1', 'Photos/1.jpg']); what = `${f} changes`; if (/big/.test(f)) { const d = new Date(1e12 + rnd(1e6) * 1000); fs.utimesSync(path.join(F, f), d, d); } else fs.writeFileSync(path.join(F, f), crypto.randomBytes(rnd(90000))); }
+      if (rnd(2) && up) { if (older()) continue; what = 'closed'; up = false; await both('closed'); for (const id of files.keys()) files.set(id, 'over'); } else { const f = pick(['a.txt', 'b.bin', 'big1', 'Photos/1.jpg']); what = `${f} changes`; t.changed = true; if (/big/.test(f)) { const d = new Date(1e12 + rnd(1e6) * 1000); fs.utimesSync(path.join(F, f), d, d); } else fs.writeFileSync(path.join(F, f), crypto.randomBytes(rnd(90000))); }
     } else continue;
     did.push(what);
     steps++;

@@ -324,8 +324,13 @@ std::string place(const std::string &tmp, const std::string &dest) {
   int e = 0;
   // Moved only if nothing is there, in one go: not even something that came this moment is written over.
 #ifdef _WIN32
-  if (MoveFileExW(wide(tmp).c_str(), wide(dest).c_str(), 0)) return "";
-  e = failed();
+  // Held by a virus scanner or the indexer for a moment (windows/store.js): again, 0.3 s in all. On a disk thread.
+  for (DWORD ms = 10;; ms *= 2) {
+    if (MoveFileExW(wide(tmp).c_str(), wide(dest).c_str(), 0)) return "";
+    e = failed();
+    if ((e != EBUSY && e != EPERM) || ms > 160 || taken(dest)) break;
+    Sleep(ms);
+  }
 #elif defined(__APPLE__)
   if (renamex_np(tmp.c_str(), dest.c_str(), RENAME_EXCL) == 0) return "";
   e = errno;

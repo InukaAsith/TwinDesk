@@ -14,6 +14,7 @@ struct Bitmap {
 using Ptr = std::shared_ptr<const Bitmap>;
 
 Ptr open(const std::string &file); // null: no picture, a broken one, or too many pixels (clip::fits)
+bool whole(const std::string &file); // down to its end mark (open looks)
 Ptr sized(const Bitmap &b, unsigned w, unsigned h);
 std::string write(const Bitmap &b, bool quick = false); // the pixels and nothing else; quick: a bigger file, sooner
 std::string look(const Bitmap &b);

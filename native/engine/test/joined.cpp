@@ -77,7 +77,7 @@ struct Device {
     r.send = [this](const Json &m) { send(m); };
     r.accepts = [] { return true; };
     r.folder = [this] { return places::join(dir, "in"); };
-    r.peer = [this, peer] { return Receive::Peer{peer().id, peer().name}; };
+    r.peer = [peer] { return Receive::Peer{peer().id, peer().name}; };
     r.connected = [this] { return session.has_value(); };
     recv = std::make_unique<Receive>(*shared, places::join(dir, os == Receive::Os::Mac ? "macshare-incoming" : "incoming"), r, os, places::join(dir, "home"));
     files->pressure([this](const std::string &id, std::function<void()> go) { return recv->pressure(id, std::move(go)); });
