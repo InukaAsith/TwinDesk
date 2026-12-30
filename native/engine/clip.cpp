@@ -13,14 +13,6 @@ constexpr int kLanding[] = {0, 60, 150, 300, 500}; // clipput.js: before each lo
 
 std::string count(const std::string &text) { return std::to_string(js::length(text)); }
 std::string kb(size_t bytes) { return Json::number(std::floor(double(bytes) / 1024 + 0.5)); }
-bool isPicture(const std::vector<std::string> &formats) {
-  return std::any_of(formats.begin(), formats.end(), [](const std::string &f) { return f.rfind("image/", 0) == 0; });
-}
-std::string joined(const std::vector<std::string> &l, const char *by) {
-  std::string o;
-  for (size_t k = 0; k < l.size(); k++) o += (k ? by : "") + l[k];
-  return o;
-}
 std::string with(std::string s, const std::string &what, const std::string &by) {
   const size_t at = s.find(what);
   return at == std::string::npos ? s : s.replace(at, what.size(), by);
@@ -33,7 +25,7 @@ Item text(const char *dir, const std::string &s, const std::string &from = "") {
 } // namespace
 
 Clip::Clip(Clock &c, Board &b, Sys sys, std::string self, Hooks h)
-    : clock_(c), board_(b), sys_(sys), self_(self), h_(std::move(h)), pool_(self, c.now(), [this] {
+    : ClipBase(c, b, sys, h.log), self_(self), h_(std::move(h)), pool_(self, c.now(), [this] {
         std::vector<clip::PoolPeer> o;
         for (const Peer &p : h_.peers()) o.push_back({p.id, p.mesh, [this, id = p.id](const Json &m) { return accepts(id) && h_.send(id, m); }});
         return o;
@@ -196,8 +188,8 @@ void Clip::look() {
     };
     if (!t.empty()) return go(false);
     board_.formats(safe([this, copied, go](const std::vector<std::string> &l) {
-      const std::string f = joined(l, ",");
-      const bool picture = isPicture(l) && (copied || f != formats_ || (!targets().empty() && !watched_ && ++ticks_ % kPicturePolls == 0));
+      const std::string f = clip::joined(l, ",");
+      const bool picture = clip::anyPicture(l) && (copied || f != formats_ || (!targets().empty() && !watched_ && ++ticks_ % kPicturePolls == 0));
       formats_ = f;
       go(picture);
     }));
@@ -250,7 +242,7 @@ void Clip::publish(const std::string &why, const std::string &t) {
   const clip::Stamp stamp = latest_.copied(); // when; the pool adds where
   std::vector<std::string> to = pool_.publish(Json{{"t", "clip"}, {"text", t}, {"ts", stamp.ts}});
   for (std::string &id : to) id = name(id);
-  log("text copied here (" + count(t) + " characters, " + why + "): " + (to.empty() ? "nobody took it" : "to " + joined(to, ", ")));
+  log("text copied here (" + count(t) + " characters, " + why + "): " + (to.empty() ? "nobody took it" : "to " + clip::joined(to, ", ")));
   if (to.empty()) return;
   sent_ = t;
   remember(text("out", t));
@@ -352,7 +344,7 @@ void Clip::took(const std::string &t, const std::string &from) {
 }
 
 // clipput.js: on GNOME's Wayland a write from the background may not land, without a word (#462).
-void Clip::put(const std::string &t, std::function<void(std::string)> landed) {
+void ClipBase::put(const std::string &t, std::function<void(std::string)> landed) {
   const uint64_t turn = putting_ = ++puts_;
   seen_ = t;
   board_.text(safe([this, turn, t, landed = std::move(landed)](const Text &before) {
@@ -361,7 +353,7 @@ void Clip::put(const std::string &t, std::function<void(std::string)> landed) {
     board_.putText(t, safe([this, turn, t, before, landed](bool) { putCheck(turn, t, before, 0, landed); }));
   }));
 }
-void Clip::putCheck(uint64_t turn, const std::string &t, const Text &before, size_t n, std::function<void(std::string)> landed) {
+void ClipBase::putCheck(uint64_t turn, const std::string &t, const Text &before, size_t n, std::function<void(std::string)> landed) {
   auto look = safe([this, turn, t, before, n, landed = std::move(landed)] {
     if (putting_ != turn) return landed(t); // a newer one took over
     board_.text(safe([this, turn, t, before, n, landed](const Text &now) {
@@ -477,7 +469,7 @@ std::string Clip::whyNone() {
   if (!pictures()) return "Pictures is off here";
   std::vector<std::string> l;
   for (const std::string &id : ids()) if (accepts(id)) l.push_back(name(id) + ": " + whyNot(id));
-  return l.empty() ? "sending the clipboard is off here" : joined(l, "; ");
+  return l.empty() ? "sending the clipboard is off here" : clip::joined(l, "; ");
 }
 void Clip::dropPictures() {
   kept_.clear();
@@ -491,7 +483,7 @@ Item Clip::item(Board::Bytes png, const Board::Picture &p, double w, double h, b
 
 void Clip::offer(bool concealed, std::function<void(std::string)> done) {
   if (targets().empty()) return board_.formats(safe([this, done = std::move(done)](const std::vector<std::string> &l) {
-    if (isPicture(l)) {
+    if (clip::anyPicture(l)) {
       const std::string why = whyNone();
       if (why != kept_) kept_ = why, log("a picture copied here stays here: " + why); // once
     }
@@ -519,7 +511,7 @@ void Clip::sendPicture(const Board::Look &p, std::function<void(std::string)> do
     std::vector<std::string> l, no;
     for (size_t k = 0; k < all->to.size(); k++) l.push_back(name(all->to[k]) + (all->went[k] ? " sent" : " not sent (a newer copy, or it left)"));
     for (const std::string &id : all->others) no.push_back(name(id) + " (" + whyNot(id) + ")");
-    log("picture " + Json::number(p->w) + "x" + Json::number(p->h) + ", " + kb(p->png.size()) + " KB: " + joined(l, ", ") + (no.empty() ? "" : "; not to " + joined(no, ", ")));
+    log("picture " + Json::number(p->w) + "x" + Json::number(p->h) + ", " + kb(p->png.size()) + " KB: " + clip::joined(l, ", ") + (no.empty() ? "" : "; not to " + clip::joined(no, ", ")));
     kept_.clear();
     if (std::find(all->went.begin(), all->went.end(), true) == all->went.end()) return done("");
     Item i = item(Board::Bytes(p, &p->png), *p, p->w, p->h, false);
@@ -538,7 +530,7 @@ void Clip::offered(const std::string &r) {
   else if (!r.empty()) skip(r);
 }
 
-void Clip::open(Board::Bytes png, std::function<void(const Board::Look &)> fn) {
+void ClipBase::open(Board::Bytes png, std::function<void(const Board::Look &)> fn) {
   busy_ = true;
   board_.decode(std::move(png), [this, w = std::weak_ptr<int>(alive_), fn = std::move(fn)](const Board::Look &p) {
     if (!w.lock()) return;

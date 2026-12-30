@@ -79,6 +79,7 @@ const wait = (ms) => new Promise((ok) => setTimeout(ok, ms));
       await other.ask(op, m);
       const all = async (who) => { const p = (await who.ask('picture')).picture; return { text: (await who.ask('text')).text, picture: p && [p.w, p.h] }; };
       assert.deepStrictEqual(await all(ours), await all(app), `${op} ${Object.keys(m.types || m)}`);
+      assert.deepStrictEqual(await ours.ask('files'), { files: (await other.ask('fileSource')).files.length > 0 }, op);
     }
     fs.unlinkSync(file);
   });

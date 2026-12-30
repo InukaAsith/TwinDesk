@@ -16,6 +16,8 @@ constexpr size_t kMaxText = 256 * 1024, kMaxPicture = 10 * 1024 * 1024, kPart = 
 constexpr double kSkew = 10 * 60 * 1000;
 
 inline bool allowed(const Json &text) { return text.kind() == Json::String && text.s().size() <= kMaxText; } // clipAllowed
+bool anyPicture(const std::vector<std::string> &formats);
+std::string joined(const std::vector<std::string> &l, const char *by);
 bool isPng(std::string_view b);
 struct Size {
   double w = 0, h = 0;

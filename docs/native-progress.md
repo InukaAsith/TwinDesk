@@ -182,6 +182,8 @@ Nothing may hold up the pointer, clicks or keys: not files, the clipboard, a sha
 | The Mac's own: its link with one device, its discovery (several addresses for a device, the best network first), a session moving to a better network by itself, which network an address is on | `native/engine/{maclink,upgrade,lantype}`, and in `server`, `pairing`, `link`, `links`, `discovery` | `mac/{server,pairing,link,discovery}.js`, `mac/mesh/{link,links}.js`, `shared/lantype.js` | `test/{maclink,link,links,server,pairing,discovery}.js` |
 | Sessions, the guest's side | `native/engine/link`, `routes.h`, `bleinput.h` | `link.js`, `mesh/link.js` (Linux, Windows), `pairlimit.js`, `tailnet.js`, `bleinput.js` | `test/link.js` |
 | The clipboard with several devices: text and pictures, what's queued, its history | `native/engine/{clip,cliprules}`, without the systems' own clipboards | `{linux,windows}/mesh/clip.js`, `mac/mesh/clipboard.js`, `shared/clip{image,queue,put,recent,sync}.js` | `test/clip.js` |
+| The clipboard with a single device: the same, and the copies made while it's away | `native/engine/clipone`, over the same rules | `{linux,windows}/clip.js`, `mac/clipboard.js` | `test/clipone.js` |
+| Files copied on one computer and pasted on another, with one device and with several: the shortcuts, offers, asking for them, where they go | `native/engine/fclip`, without the disk and the system's clipboard | `{linux,windows,mac}/fclip.js`, `shared/{fclip-mesh,pastefiles}.js` | `test/fclip.js` |
 | The input lane: offered in hello and welcome, driving, driven, a lane for each device | `native/engine/lane`, over `native/tdfast` | `shared/inputlane.js` | `test/lane.js` (`test/lane.sh` runs it alone) |
 | The layout: the grid, the monitor map, where the pointer crosses | `native/engine/layout` | `shared/layout.js`, `shared/layout-world.js` | `test/layout.js` |
 | Settings: what a file may hold, and a change to it | `native/engine/settings` | `linux/settings.js`, `windows/settings.js`, but folder names aren't put in NFC yet | `test/settings.js` (runs on Linux for both systems' files; not in `run-windows.sh` yet) |
@@ -245,7 +247,7 @@ None of this runs in the app people have: the engine there is still JavaScript i
 
 | Id | Piece | Today's code | Needs | Taken by |
 |---|---|---|---|---|
-| `clipboard` | **Several devices done, on Linux and the Mac.** Windows' own clipboard (`board_win`) is written, its test on a real Windows is in `engine-windows`. Open: the one with a single device, files | `*/clip.js`, `*/fclip.js`, `shared/fclip-mesh.js` | – | job 2 |
+| `clipboard` | **Several devices done, on Linux and the Mac.** Windows' own clipboard (`board_win`) is written, its test on a real Windows is in `engine-windows`. The one with a single device and the rules for copied files are done too. Open: those files on the disk and on the system's clipboard | `*/clip.js`, `*/fclip.js`, `shared/fclip-mesh.js` | – | job 2; the copied files: `native-clipboard` |
 | `kvm` | Mouse and keyboard crossing between computers, on a thread of their own: *The mouse never waits*, above. **Begun**: what it stands on and the crossing between several computers are done, joined to nothing yet; the one-device `kvm.js` isn't | `*/kvm.js`, `*/mesh/kvm.js`, `shared/kvm-edges.js` | – | `native-kvm` |
 
 ### Windows of the app
@@ -300,6 +302,8 @@ release tags for the old clients: `git fetch --tags`.
   since it was offered ends at once ("the file changed", "the file shrank"): today's sends too much, or stands still for half a minute.
   No byte for 30 s ends a connection while it's being made too. A range with too few bytes is hung up on, not left waiting.
   A 200 that comes before everything was sent isn't taken for "done". A request without an HTTP version is refused.
+- Copied files, on Linux with several devices: an offer without a list of names is left alone. Today's, broken off halfway, sends the next paste to
+  that device instead of the one the files are on. A paste that's no longer wanted doesn't make an empty folder first.
 - Clipboard: a stamp whose device isn't text, or is over 128 letters, or whose number, hops or list aren't what they should
   be, isn't taken; at most 500 devices' copies are remembered; a number written as text isn't taken for one.
 - Several devices, Linux: one whose welcome still waits for the files engine as the computer falls asleep is refused, as on the
@@ -315,9 +319,9 @@ release tags for the old clients: `git fetch --tags`.
   **Tested:** the same made-up packets and messages to it and to `inputlane.js`, lost, twice, reordered or broken: the same clicks, at the
   same places; a lane that goes down and comes back; two devices; the C++ link and server agreeing on one; threads.
   **Not tested:** two real computers, real Wi-Fi, Windows.
-- `clip`: Windows' own clipboard, the one with a single device (`*/clip.js`), and files (`*/fclip.js`, `shared/fclip-mesh.js`).
-  **How far:** the rules for several devices are done; Linux's clipboards on X11 (`board_x11`) and Wayland (`board_wl`) and the Mac's (`board_mac.mm`) are there.
-  **Tested:** the same copies, messages and slow, failing or lost clipboards to it and to today's three: the same messages, writes, lists
+- `clip`: copied files on the disk and on the system's clipboard; the rules for them are done (`fclip`).
+  **How far:** the rules for one device and for several are done; Linux's clipboards on X11 (`board_x11`) and Wayland (`board_wl`) and the Mac's (`board_mac.mm`) are there.
+  **Tested:** the same copies, messages and slow, failing or lost clipboards to it and to today's six: the same messages, writes, lists
   and logs. X11's against Electron's on a virtual screen; the Mac's against Electron's and the helper's watcher on a real pasteboard, in CI.
   A clipboard works on its own thread (`apart.h`): with a picture of 12 MB coming and going the engine's isn't held (`test/board.js` measures it).
   **Not tested:** two real computers, a clipboard manager, Universal Clipboard from a real iPhone, Windows, a real KDE.
@@ -401,10 +405,13 @@ Each piece that stops halfway: what's there, what isn't, where to go on. One hea
 
 ### clipboard
 
-Branch `native-clipboard`, with `native` merged in. The piece isn't finished; nothing of it is joined to the app yet.
+Branch `native-clipboard`, with `native` merged in. **Ready to merge:** everything under *Done*: it stands by itself, nothing of it is joined to
+the app yet. Copied files on the disk and the system's clipboard (*What comes next*, 1) follow on the same branch.
 
 **Done**
 - `clip`, `cliprules`: the rules with several devices, for Linux, Windows and Mac: text, pictures, what waits for a device that's away, history.
+- `clipone`: the same with a single device, for all three; what it has in common with `clip` is `ClipBase` in `clip.h`.
+- `fclip`: files copied and pasted, one class for the three systems, with one device and with several (`mesh`).
 - `board_wl.cpp`: Linux's on Wayland, chosen as `linux/wlclip.js` does: wl-clipboard; on KDE Klipper for texts, X11 for pictures; else X11.
 - `board_x11.cpp`: Linux's clipboard on X11 (xcb). `board_mac.mm`: the Mac's. `png`: pictures on Linux, over libpng. `board.h` is what they share.
 - `apart.h`: a system's clipboard on a thread of its own; on X11 pictures are opened, shrunk and written on yet another. While a received
@@ -412,6 +419,9 @@ Branch `native-clipboard`, with `native` merged in. The piece isn't finished; no
 
 **Tested**
 - `test/clip.js` (in `run.sh`): the same made-up conversations to it and to today's three files, also with things happening while a picture opens.
+  `test/clipone.js`: that for a single device; its 250 conversations reach every line of `clipone.cpp` but one (another Apple device's copy is replaced
+  by one made here while its text is fetched). Both run in `test/clipworld.{js,h}`.
+  `test/fclip.js`: that for copied files, against all six of today's; its 250 conversations reach every line of `fclip.cpp` but one.
 - `test/board-linux.sh`, `test/board-mac.sh` (CI: `clipboard-linux`, `clipboard-mac`): against Electron's clipboard, the Mac's against today's
   watcher, Wayland's against `wlclip.js` on a real compositor (sway), and as on KDE with a stand-in for Klipper.
 - A picture of about 12 MB there and back took 600 ms on Linux, and the engine's main thread was held 1.2 to 1.4 ms at most (ordinary build, three runs).
@@ -421,14 +431,12 @@ Branch `native-clipboard`, with `native` merged in. The piece isn't finished; no
 **Still on the engine's main thread:** the rules, and a picture's pieces of 256 KB: about 1.2 ms to pack one, 2.2 ms to take one, measured
 without the link's encryption, and two are packed in a row when the link is free. That's why input can't depend on that thread (`kvm`).
 
-**For `native`:** its `clipboard-mac` job fails (`size_t` and `from_chars` in `json.h`); mended on this branch, so merging it is enough.
-
 **What comes next, in this order**
-1. The clipboard with a single device: `{linux,windows}/clip.js`, `mac/clipboard.js`.
-2. Files copied and pasted: `*/fclip.js`, `shared/fclip-mesh.js`, `shared/pastefiles.js`; over `files-https`.
-3. `board_win.cpp`: Windows' clipboard, as `ClipWatch.cs` and Electron do it, behind `Apart`; a CI job like `clipboard-mac`. It needs
-   `sockets-win` first: the loop has no Windows version.
-4. Joining it to the app comes with `swap`: `Clip` wants its `Hooks`, and `systemBoard()` for the board.
+1. `fclip` to the disk and the system's clipboard: `Board::files` has to give the paths and take them (`toClipboard`), and what `pasteInto`
+   and "TwinDesk Paste" do on the disk goes on a thread. What it wants from `files-receive` and the sender is in `FileClip::Hooks`:
+   `plan`, `sendBatch`, `expect`, `startPaste`.
+2. Joining it to the app comes with `swap`: `Clip`, `ClipOne` and `FileClip` want their `Hooks`, and `systemBoard()` for the board. `FileKeys` (the
+   copy and paste shortcuts while driving) stands by itself, for `kvm` to ask on `Input`'s thread.
 
 ### kvm
 
