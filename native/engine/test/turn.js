@@ -33,12 +33,20 @@ const keyOf = (p) => crypto.createHash('md5').update(`td:twindesk:${p}`).digest(
 
 class Client {
   constructor(port, key, at) {
-    Object.assign(this, { key, said: [], buf: Buffer.alloc(0), closed: false, wakes: [] });
+    Object.assign(this, { key, said: [], buf: Buffer.alloc(0), closed: false, left: Buffer.alloc(0), wakes: [] });
     this.sock = net.connect({ port, host: at, allowHalfOpen: false });
     this.sock.setNoDelay(true);
     this.sock.on('data', (d) => { this.buf = Buffer.concat([this.buf, d]); this.read(); });
     this.sock.on('error', () => {});
     this.gone = new Promise((ok) => this.sock.on('close', () => { this.closed = true; ok(); this.wake(); }));
+  }
+  // Says it, and whether the server has all of it as whole messages: with a broken length before it, it's still waiting for the rest.
+  write(b) {
+    this.sock.write(b);
+    let l = this.left = Buffer.concat([this.left, b]);
+    while (l.length >= 4) { const n = l.readUInt16BE(2), total = l[0] >> 6 === 1 ? (4 + n + 3) & ~3 : 20 + n; if (l[0] >> 6 > 1) return true; if (l.length < total) break; l = l.subarray(total); }
+    this.left = l;
+    return !l.length;
   }
   wake() { for (const w of this.wakes.splice(0)) w(); }
   read() {
@@ -67,7 +75,7 @@ class Client {
     }
     this.wake();
   }
-  async until(fn, ms = 1500) { for (const end = Date.now() + ms; !fn() && !this.closed && Date.now() < end;) await Promise.race([new Promise((ok) => this.wakes.push(ok)), sleep(50)]); }
+  async until(fn, ms = 5000) { for (const end = Date.now() + ms; !fn() && !this.closed && Date.now() < end;) await Promise.race([new Promise((ok) => this.wakes.push(ok)), sleep(50)]); }
 }
 
 // mulberry32, so both servers hear the same
@@ -81,14 +89,17 @@ async function script(srv, seed) {
   await new Promise((ok) => end.bind(0, srv.at, ok));
   let sync = 0;
   // The answer to a question asked last says all before it was read.
-  const settle = async (x) => { if (x.closed) return; const id = Buffer.alloc(12); id.writeUInt32BE(0xfeedface); id.writeUInt32BE(++sync, 8); x.sock.write(stun(1, [], null, id)); await x.until(() => x.said.some((m) => m[2] === id.toString('hex'))); };
+  const settle = async (x) => { if (x.closed) return; const id = Buffer.alloc(12); id.writeUInt32BE(0xfeedface); id.writeUInt32BE(++sync, 8); if (!x.write(stun(1, [], null, id))) return sleep(20); await x.until(() => x.said.some((m) => m[2] === id.toString('hex'))); };
   const good = r() < 0.6;
-  if (good) for (const x of c) { x.sock.write(stun(3, [udp, user], key, bytes(12))); await x.until(() => x.relay); }
+  if (good) for (const x of c) { x.write(stun(3, [udp, user], key, bytes(12))); await x.until(() => x.relay); }
   for (let n = 0; n < 14; n++) {
     const x = pick(c), other = c[1 - c.indexOf(x)];
     if (x.closed) continue;
-    const port = pick([end.address().port, other.relay || 9, other.relay || 9, 0]) || (r() < 0.2 ? 0 : 9), to = r() < 0.85 ? addr(srv.at, port) : r() < 0.5 ? addr(pick(['192.0.2.7', '10.9.8.7', '127.0.0.1', '0.0.0.0']), port || 5) : bytes(int(12));
-    const k = r() < 0.92 ? key : r() < 0.5 ? null : bytes(16), chan = r() < 0.9 ? 0x4000 + int(4) : int(65536), id = bytes(12), data = bytes(pick([0, 1, 5, 1200, 40]));
+    // Broken, or after something broken: a message may be read from its middle, so every byte is the same for both servers
+    // (their ports and passwords aren't).
+    const broken = r() < 0.12, same = broken || x.left.length > 0;
+    const port = same ? 9 : pick([end.address().port, other.relay || 9, other.relay || 9, 0]) || (r() < 0.2 ? 0 : 9), to = r() < 0.85 ? addr(srv.at, port) : r() < 0.5 ? addr(pick(['192.0.2.7', '10.9.8.7', '127.0.0.1', '0.0.0.0']), port || 5) : bytes(int(12));
+    const k = same ? keyOf('nobody') : r() < 0.92 ? key : r() < 0.5 ? null : bytes(16), chan = r() < 0.9 ? 0x4000 + int(4) : int(65536), id = bytes(12), data = bytes(pick([0, 1, 5, 1200, 40]));
     let m = pick([
       () => stun(1, [], null, id),
       () => stun(3, [r() < 0.8 ? udp : attr(0x19, Buffer.from([6, 0, 0, 0])), user], k, id),
@@ -100,16 +111,18 @@ async function script(srv, seed) {
       () => Buffer.concat([u16(chan), u16(data.length), data, Buffer.alloc((4 - data.length % 4) % 4)]),
       () => Buffer.concat([u16(chan), u16(data.length), data, Buffer.alloc((4 - data.length % 4) % 4)]),
       () => stun(int(0x4000), [user, attr(int(0x40), bytes(int(20)))], k, id),
-      () => (r() < 0.3 ? stun(4, [user, attr(0xd, u32(0))], key, id) : stun(8, [attr(0x12, to), user, user], k, id)),
+      () => (r() < 0.3 ? stun(4, [user, attr(0xd, u32(0))], same ? k : key, id) : stun(8, [attr(0x12, to), user, user], k, id)),
     ])();
-    if (r() < 0.12) { m = Buffer.from(m); for (let q = 0; q < 1 + int(3); q++) if (m.length > 4) m[4 + int(m.length - 4)] = int(256); }
+    const m0 = m;
+    if (broken) { m = Buffer.from(m); for (let q = 0; q < 1 + int(3); q++) if (m.length > 4) m[4 + int(m.length - 4)] ^= 1 + int(255); }
     if (r() < 0.03) { m = Buffer.from(m); m[0] = 0x80 | int(128); }
-    if (r() < 0.3 && m.length) { const at = int(m.length); x.sock.write(m.subarray(0, at)); await sleep(1); if (!x.sock.destroyed) x.sock.write(m.subarray(at)); } else x.sock.write(m);
+    if (r() < 0.3 && m.length) { const at = int(m.length); x.write(m.subarray(0, at)); await sleep(1); if (!x.sock.destroyed) x.write(m.subarray(at)); } else x.write(m);
+    // Node makes a relay's socket a moment later, and loses what comes for it before that: its answer first.
+    if (m.length >= 20 && m.readUInt16BE(0) === 3 && m.equals(m0) && !x.left.length) await x.until(() => x.said.some((y) => y[2] === id.toString('hex')));
     await settle(x); await settle(other); await sleep(3); await settle(other);
   }
-  const before = heard.length;
-  for (const x of c) if (x.relay && !x.closed) end.send('to the relay', x.relay, srv.at);
-  if (before >= 0) await sleep(8);
+  const last = Buffer.from('to the relay'), hex = last.toString('hex');
+  for (const x of c) if (x.relay && !x.closed) { await new Promise((ok) => end.send(last, x.relay, srv.at, ok)); await x.until(() => JSON.stringify(x.said).includes(hex)); }
   for (const x of c) await settle(x);
   // Our own questions aside. Node makes a relay's socket a moment later: that one answer may come after the next question's.
   const late = (all) => { const l = all.filter((m) => !/^feedface/.test(m[2])); return [...l.filter((m) => m[1] !== '103'), ...l.filter((m) => m[1] === '103')]; };

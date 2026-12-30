@@ -10,8 +10,8 @@
 namespace td {
 namespace {
 
-constexpr size_t kMostLan = 8, kMostBad = 64, kMax = 16 * 1024 * 1024;
-constexpr int kRetries = 6, kPort = 47800;
+constexpr size_t kMostLan = 8, kMostBad = 64;
+constexpr int kRetries = 6;
 
 std::string at(const std::string &address, int port) { return address + ":" + std::to_string(port); }
 bool good(const Json &p) { return p.kind() == Json::Number && p.num() == double(p.i()) && p.i() > 0 && p.i() < 65536; }
