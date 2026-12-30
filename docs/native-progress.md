@@ -28,14 +28,16 @@ Work branch: `native`. 3.6 is closed: nothing here goes to `main` or into a rele
 Nothing may hold up the pointer, clicks or keys: not files, the clipboard, a shared screen, sound, a slow disk or a busy engine.
 
 - **On the network** input has a lane of its own: its own socket and thread, marked urgent (`native/tdfast`). That's so today.
-- **In the engine it isn't so yet. Open, for `kvm`, before it's called done.** `LaneCalls::call` in `native/engine/lane.cpp` hands
-  every move, click and key to the engine's main thread (`loop.post`). While that thread is busy, they wait. Seen in the code, not
-  measured. Today's app doesn't have this: its helper is a program of its own.
+- **In the engine there is a thread for it now**, `Input` in `native/engine/input.h`: its lanes live there, the main thread may wait for it
+  (`ask`), and it only leaves things for the main one (`tell`). **Still open, for `kvm`, before it's called done:** taking input from the
+  system and putting it into the system aren't written, so they aren't on it yet; and `Server` and `Link` have to get their lanes from it
+  (`Input::lane`, inside `ask`) when `swap` joins them.
 - **What it has to be:** input on a thread of its own from end to end, on both computers: taking it from the system, the lane,
   clicks and keys in their order, putting it into the system. The main thread may wait for the input thread, never the other way.
   No disk, no big message and no lock held for long on it.
-- **The test:** freeze the main thread for 300 ms at a time while the mouse moves and clicks. The moves and clicks have to arrive as
-  fast as without it, in the same order, each once. It has to fail with the code as it is now.
+- **The test**, `test/input.cpp`: the main thread stops for 300 ms at a time while the mouse moves and clicks a thousand times a second.
+  Through one computer, 95 of 100 took less than: moves 2.2 ms and clicks and keys 0.4 ms, the same as without the stops, in order, each
+  once. On the main thread, as it was: 288 and 285 ms, which the test has to see too.
 - **Every other piece:** big work (pictures, files, encoding) goes on a thread of its own, not on the main one, and never on input's.
 
 ## What "done" means
@@ -60,6 +62,8 @@ Nothing may hold up the pointer, clicks or keys: not files, the clipboard, a sha
 | The host's side with several devices: a session each, the primary one, moving between networks, pairing, vouching for a device, and their files | `native/engine/{meshserver,meshpairing,meshstore}` | `{linux,windows,mac}/mesh/server.js`, `{linux,windows}/mesh/hostpair.js`, `mac/mesh/{pairing,store}.js` | `test/{meshserver,pairing}.js` |
 | The two-way switches of each pair, with one device and with several, and asking before a shell | `native/engine/pairsync` | `{linux,windows,mac}/pairsync.js`, `shared/{pairsync-mesh,consent}.js` | `test/pairsync.js` |
 | Everything through one port, on the host's side, and the relay (TURN) it, a cable and Tailscale use, on a thread of its own | `native/engine/{turn,oneport.h}` | `shared/{turn,oneport}.js` | `test/{turn,oneport}.js` |
+| Sessions through Bluetooth: the pipes, who's near, when it runs, and the helper programs (the radio stays in them, they're native) | `native/engine/{ble,helper}` | `shared/{blepipe,blepolicy}.js`, `{linux,windows}/helper.js` | `test/ble.js` |
+| Wi-Fi made for a session on Bluetooth: who hosts, swapping, files that wait, Network fallback | `native/engine/netlink` | `shared/netlink.js` | `test/netlink.js` |
 | Sessions, the guest's side | `native/engine/link`, `routes.h`, `bleinput.h` | `link.js`, `mesh/link.js` (Linux, Windows), `pairlimit.js`, `tailnet.js`, `bleinput.js` | `test/link.js` |
 | The clipboard with several devices: text and pictures, what's queued, its history | `native/engine/{clip,cliprules}`, without the systems' own clipboards | `{linux,windows}/mesh/clip.js`, `mac/mesh/clipboard.js`, `shared/clip{image,queue,put,recent,sync}.js` | `test/clip.js` |
 | The input lane: offered in hello and welcome, driving, driven, a lane for each device | `native/engine/lane`, over `native/tdfast` | `shared/inputlane.js` | `test/lane.js` (`test/lane.sh` runs it alone) |
@@ -90,8 +94,8 @@ None of this runs in the app people have: the engine there is still JavaScript i
 | `identity` | Making and keeping the certificate, on each system | `*/identity.js` | – | |
 | `files-https` | Files over HTTPS on the session's port | `shared/fastfile.js` | – | |
 | `rtc-turn` | tdRTC through a relay: a TURN client over TCP. A phone on the cable or Tailscale, and everything through one port, have no other way | Chromium's | `share-rtc` | |
-| `ble` | Sessions through Bluetooth, on every system: the pipes, who's near, and the helper programs that already do the radio (native today) | `shared/blepipe.js`, `*/helper.js`, `shared/blepolicy.js` | – | `native` |
-| `netlink` | Wi-Fi made for a session on Bluetooth | `shared/netlink.js`, `linux/wifi.js` | – | |
+| `ble-real` | Bluetooth between real devices through the C++ engine: a computer and a phone, two computers, on each system. Needs somebody with the devices | – | `swap` | |
+| `wifi-linux` | The Linux radio for Wi-Fi made for a session (NetworkManager). Taken by `native` | `linux/wifi.js` | – | |
 
 ### Screens and sound
 
@@ -160,7 +164,7 @@ release tags for the old clients: `git fetch --tags`.
   **Tested:** the same made-up packets and messages to it and to `inputlane.js`, lost, twice, reordered or broken: the same clicks, at the
   same places; a lane that goes down and comes back; two devices; the C++ link and server agreeing on one; threads.
   **Not tested:** two real computers, real Wi-Fi, Windows.
-- `kvm`: input on a thread of its own (*The mouse never waits*) isn't there yet. Also still to come are key presets and `kvm.js` itself, for one
+- `kvm`: input's own thread is there (*The mouse never waits*), nothing is joined to it yet. Still to come are key presets and `kvm.js` itself, for one
   device and for several, on the three systems. Nothing of it moves a real mouse yet.
   **Tested:** made-up maps, edits, messages from other devices, keyboards, portals and times to the C++ and the JavaScript: the same answers, in the same order.
   **Not tested:** a real mouse or keyboard, two real computers. Export and import of portals stay in the window's page.
@@ -195,3 +199,19 @@ release tags for the old clients: `git fetch --tags`.
   For whoever does the settings: Windows' way on both.
 - `mac/mesh/main.js`: with several devices, `ble` and `res` from another device go to `setSharingOpts`, not to where they're read
   (`setKvm`, `setStreamMaxHeight`): the switch doesn't move, and `sharing` gets a value nobody reads. For `swap`: as `mac/main.js` does.
+- `shared/blepipe.js` `BleGuest.open()`: the same host asked for twice within 15 s: the first one's time running out ends the second too,
+  though it may be open already. The C++ one tells the first at once that it was asked for again.
+- Bluetooth is made up in `test/ble.js` (a helper that isn't one, real connections on this computer). No radio was tried.
+
+## Handover
+
+### kvm
+
+- **Done**, all on `native-kvm`: `layout`, `layoutsync`, `keys`, `moves.h`, `portals`, `input`. The lane (`lane`) is in `native`.
+- **Not done:** `shared/{preset-input,key-presets}.js`; `linux/kvm.js` (one device) and `*/mesh/kvm.js` (several), the crossing itself;
+  the system's side on each computer (taking and putting input), which today is in the helpers; movements, clicks and scrolls on lanes
+  of their own with the keyboard first: today one socket carries them all, a click with the place the pointer was at.
+- **Tested:** see `kvm` under *Not moved yet inside finished pieces*. **Not tested:** a real mouse, two real computers, Wi-Fi, Windows; `layoutsync` on a Mac.
+- **Next:** `preset-input` and `key-presets`, then `*/mesh/kvm.js` as a class that lives on `Input`'s thread: its settings, the layout and the
+  session's messages come in through `post`, what it sends or saves goes out through `tell`. `test/keys.js` is the pattern: one
+  hand-moved clock and the same made-up steps to both.
