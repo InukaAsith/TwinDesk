@@ -57,7 +57,6 @@ struct OverviewView: View {
             DeckCard(id: "pcnotifs", title: tr("Notifications"), group: dev, w: half, view: AnyView(PcNotifsCard())),
             DeckCard(id: "media", title: tr("Now playing"), group: dev, w: half, present: core.media.now != nil,
                      view: AnyView(Group { if let n = core.media.now { NowPlayingCard(now: n) } })),
-            DeckCard(id: "unlock", title: tr("Biometric unlock"), group: dev, w: half, view: AnyView(UnlockCard())),
             DeckCard(id: "mesh", title: tr("Computers"), group: dev, w: half, present: core.mesh.devices.count >= 2, view: AnyView(MeshCard())),
             DeckCard(id: "expiry", title: tr("App refresh"), group: dev, present: expiring, view: AnyView(ExpiryCard())),
         ] + homeSettingsCards(core) + homePageCards(core, ui, wide: Device.isPad)
