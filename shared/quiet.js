@@ -139,8 +139,8 @@ function tickInner(ws, now, rx, raw, busy = false) {
     if (now - rx > QUIET_TIMEOUT_MS) return { quiet, dead: true, ping: false, rx };
     if (ws.quietProbe) {
       if (rx >= ws.quietProbe) { ws.quietProbe = 0; ws.quietProbed = false; } // answered: alive
-      else if (!ws.quietProbed) { ws.quietProbed = true; ws.quietPing = now; return { quiet, dead: false, ping: true, rx }; }
-      else if (now - ws.quietProbe > PROBE_MS) return { quiet, dead: true, ping: false, rx };
+      else if (!ws.quietProbed) { ws.quietProbed = true; ws.quietPing = now; ws.quietProbe = now; return { quiet, dead: false, ping: true, rx }; } // the deadline counts from the ping, not the message that asked for it
+      else if (now - ws.quietPing >= PROBE_MS) return { quiet, dead: true, ping: false, rx };
       else return { quiet, dead: false, ping: false, rx };
     }
     const ping = now - Math.max(ws.quietPing || 0, ws.quietSince) >= QUIET_PING_MS;

@@ -165,6 +165,29 @@ try {
     Q.hold('files', false);
   }
 
+  // A delayed tick: the probe deadline counts from the ping it sends, not from the
+  // message that asked for it, so a busy main process does not kill a live link.
+  Q._reset();
+  Q.use(() => false); Q.setKeep(false); // an earlier block left a throwing keep getter
+  {
+    const ws = sock();
+    run(ws, clock);
+    Q.seen(ws, { t: 'idle', on: true });
+    clock += Q.ACTIVE_MS;
+    const heard = clock;
+    assert.equal(run(ws, heard).quiet, true);
+    clock += 1; // the copy is sent after the last thing heard
+    Q.sent(ws, { t: 'clip.text', text: 'x' });
+    clock += Q.PROBE_MS + 1; // no tick ran for over PROBE_MS
+    let r = run(ws, heard);
+    assert.equal(r.ping, true, 'the probe ping goes out on the delayed tick');
+    clock += 1000;
+    r = run(ws, heard);
+    assert.equal(r.dead, false, 'the peer still has its PROBE_MS to answer the ping');
+    clock += Q.PROBE_MS;
+    assert.equal(run(ws, heard).dead, true, 'no answer within PROBE_MS of the ping: closed');
+  }
+
   console.log('quiet: ok');
 } finally {
   Date.now = realNow;
