@@ -293,7 +293,7 @@ struct System::Data {
     }
     const auto was = numbers.find(id);
     GVariant *args = g_variant_new("(susssasa{sv}i)", shell.name.c_str(), was == numbers.end() ? 0 : was->second, "twindesk", m["title"].c(), text(g_markup_escape_text(m["body"].c(), -1)).c_str(), &actions, &hints, m["stay"] ? 0 : -1);
-    g_dbus_connection_call(bus.get(), "org.freedesktop.Notifications", "/org/freedesktop/Notifications", "org.freedesktop.Notifications", "Notify", args, G_VARIANT_TYPE("(u)"), G_DBUS_CALL_FLAGS_NONE, -1, nullptr, Reply::done,
+    g_dbus_connection_call(bus.get(), "org.freedesktop.Notifications", "/org/freedesktop/Notifications", "org.freedesktop.Notifications", "Notify", args, G_VARIANT_TYPE("(u)"), G_DBUS_CALL_FLAGS_NONE, 5000, nullptr, Reply::done,
                            new Reply{&shell, id, [this, id](GObject *o, GAsyncResult *r) {
                              Fail e;
                              const Var v(g_dbus_connection_call_finish(G_DBUS_CONNECTION(o), r, &e.e));
