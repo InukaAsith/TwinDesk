@@ -31,9 +31,12 @@ function startAdbQr({ adb, onPaired, onEnd }) {
     busy = true;
     try {
       const s = (await adb.mdns()).find((x) => x.type === 'pairing' && x.name === name);
-      if (s) {
+      if (s && !stopped) {
         const r = await adb.pair(s.address, s.port, pass);
-        if (r.ok) { end('paired'); if (onPaired) onPaired(s); } else end('failed: ' + (r.text.split('\n').pop() || 'no answer'));
+        // Stopped, or out of time, while pairing: the answer is nobody's any more, so no onPaired.
+        if (stopped) { /* already ended */ }
+        else if (Date.now() - started > LIMIT_MS) end('timeout');
+        else if (r.ok) { end('paired'); if (onPaired) onPaired(s); } else end('failed: ' + (r.text.split('\n').pop() || 'no answer'));
       }
     } catch (e) { /* the next look */ }
     busy = false;
