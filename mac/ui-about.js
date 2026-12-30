@@ -42,16 +42,11 @@ UI.tab({
       badgesEl.append(el('span', { class: 'pro-pill', text: 'PRO', attrs: { title: t('TwinDesk Professional (free): Login & UAC, Phone unlock and mesh managers') } }));
     }
     const verEl = el('div', { class: 'about-ver', attrs: { 'data-literal': '' } });
-    const peerEl = el('div', { class: 'about-peer' }, [
-      el('span', { id: 'peer-dot', class: 'dot' }),
-      el('span', { id: 'peer-text', text: t('Not connected') }),
-    ]);
     const hero = el('div', { class: 'card about-hero keep-on' }, [
       el('div', { class: 'about-icon', attrs: { role: 'img', 'aria-label': t('TwinDesk icon') } }),
       nameEl,
       badgesEl,
       verEl,
-      peerEl,
       el('div', { class: 'about-tag', text: t('All your computers and phones as one desk') }),
       el('div', { class: 'about-tag', text: t('by inukaasith') }),
     ]);
