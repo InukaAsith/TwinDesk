@@ -327,7 +327,7 @@ private:
 
 } // namespace
 
-void SoundSystem::known(int) {}
+void SoundSystem::known() {}
 std::unique_ptr<SoundSystem> SoundSystem::make(std::function<void()> changed) { return std::make_unique<Wasapi>(std::move(changed)); }
 
 } // namespace td

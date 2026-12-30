@@ -237,6 +237,7 @@ struct Program {
 } // namespace
 
 int main() {
+  SoundSystem::known();
   Loop loop;
   auto p = std::make_unique<Program>(loop);
   std::thread in([&] {

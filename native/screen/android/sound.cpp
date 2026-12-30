@@ -65,7 +65,7 @@ public:
 
 } // namespace
 
-void SoundSystem::known(int) {}
+void SoundSystem::known() {}
 std::unique_ptr<SoundSystem> SoundSystem::make(std::function<void()>) { return std::make_unique<Android>(); }
 
 } // namespace td

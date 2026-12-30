@@ -394,8 +394,10 @@ release tags for the old clients: `git fetch --tags`.
   `test/loopback.js`: random scripts against today's, and a real PulseAudio. `pids` has to have the engine's and `tdsound`'s.
 - **Done on Linux**: this computer's sound with its screen (`screen/screensound`, in `tdscreen`): TdStream's own lane, and a track beside the
   picture through WebRTC. `both.js`: a tone in one PulseAudio comes out of the other's, 51 to 56 ms late, muted when it should be.
-- **Written, builds**, not heard anywhere yet: the Mac's (`mac/sound.mm`) and Windows' (`windows/sound.cpp`) speakers and capture.
-  `soundreal` tries them on GitHub's machines.
+- **Done on the Mac**, on GitHub's (its speaker is a virtual one): the speakers and the capture (`mac/sound.mm`, `test/soundreal.cpp`):
+  another program's tone comes in at its level, nothing of our own does, also not from a program of ours that starts later. A Mac can leave
+  out only apps with a window, so what plays sound calls `SoundSystem::known()` first: a window nobody sees.
+- **Written, builds and runs on Windows** (`windows/sound.cpp`), but GitHub's Windows has no speakers, so nothing was heard there.
 - **Done**: `rtc-turn`, a relay over TCP (`tdrtc/relay`): `Peer::ice` before `offer()` or `answer()`; `tdscreen` and `tdsound` take `ice` as
   today's windows do. `tdrtc/test/relay.js`: through today's `shared/turn.js` and the C++ one, and a real Chromium through today's. Not
   tried with a phone on a cable or Tailscale. The Android viewer still asks the page for these.
@@ -412,8 +414,7 @@ release tags for the old clients: `git fetch --tags`.
   from `monitor.mute` and `monitor.volume`, and `applyAudio()` when those change. Without them all is as before.
 - **For main**: one `tdsound` for all devices, as `Child`; each line has the device's `id`. `Sound::Hooks::open` says `{t:'open', id}` to it (and
   starts it if it isn't there), `toWin` says its words with the `id` put in, what it says goes to the `fromWin` of its `id`, `close` says
-  `{t:'close', id}`; the last one closed: end it. If it ends by itself: `gone()` of each. It has to be one: a Mac can leave out of the
-  capture what this program plays, but not what a second one beside it plays.
+  `{t:'close', id}`; the last one closed: end it. If it ends by itself: `gone()` of each.
 
 ### share-rtc
 

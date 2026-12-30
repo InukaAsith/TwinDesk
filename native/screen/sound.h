@@ -110,9 +110,9 @@ public:
   // program whose sound is left out). Its failing comes through `failed`, on any thread.
   using Got = std::function<void(const float *stereo, size_t frames)>;
   virtual std::unique_ptr<SoundStream> capture(const std::string &what, Got got, std::function<void(const std::string &why)> failed) = 0;
-  // First, on the main thread, in a program that plays what others may have to leave out: a Mac can leave out only what it knows
-  // as an app (without a Dock icon). way: 1 an app, 2 with a window nobody sees.
-  static void known(int way = 2);
+  // First, on the main thread, in a program that plays what others may have to leave out: a Mac can leave out only an app
+  // with a window. This makes it one: a window nobody sees, no Dock icon.
+  static void known();
   // changed: the speakers did; on any thread.
   static std::unique_ptr<SoundSystem> make(std::function<void()> changed);
 };
