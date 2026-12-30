@@ -157,6 +157,17 @@ function findNode(name) {
   for (let i = 0; i < 6; i++) send('inject', { ev: { t: 'k.mm', dx: -2.5, dy: 0 } }); // along the edge
   await sleep(200);
   ok('no push along the edge', relSeen.length === 0, JSON.stringify(relSeen));
+  // A viewer's moveTo stops at the picture's edge: the same edge point again is a push; a slide is not.
+  relSeen.length = 0;
+  await req('moveTo', { x: 960, y: 1079 });
+  for (let i = 0; i < 8; i++) await req('moveTo', { x: 960, y: 1079 });
+  await sleep(150);
+  const byMoveTo = relSeen.filter(([c, v]) => c === 1 && v > 0).reduce((a, [, v]) => a + v, 0);
+  ok('moveTo on the edge again pushes', byMoveTo >= 90, JSON.stringify(relSeen));
+  relSeen.length = 0;
+  for (let x = 400; x <= 1400; x += 40) await req('moveTo', { x, y: 1079 });
+  await sleep(150);
+  ok('moveTo sliding along the edge: no push', relSeen.length === 0, JSON.stringify(relSeen));
   if (rr) rr.destroy();
 
   // 6. dead-man
