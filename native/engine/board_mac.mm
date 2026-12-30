@@ -85,6 +85,11 @@ public:
     }
     fn(l);
   }
+  void files(std::function<void(bool)> fn) override {
+    bool some = false;
+    @autoreleasepool { some = [NSPasteboard.generalPasteboard readObjectsForClasses:@[ NSURL.class ] options:@{NSPasteboardURLReadingFileURLsOnlyKey : @YES}].count; }
+    fn(some);
+  }
   void info(std::function<void(Info)> fn) override {
     Info i;
     @autoreleasepool { i = now(); }

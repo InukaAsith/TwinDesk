@@ -45,3 +45,4 @@ shared/icon/classic/
 __pycache__/
 native/tdstream/target/
 native/screen/out/
+native/screen/android/out/

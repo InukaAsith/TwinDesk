@@ -61,6 +61,7 @@ bool isVirtual(const std::string &n) {
 // ---- ports
 
 int ports::clean(const Json &v, bool tcp) {
+  if (v.kind() == Json::Array) return v.list().size() == 1 ? clean(v.list()[0], tcp) : 0; // Number([8080]) is 8080
   double d = v.num(0);
   if (v.kind() == Json::String) {
     const auto w = words(v.s());

@@ -52,6 +52,7 @@ std::string fileError(int e, const char *call, const std::string &path) {
 #ifndef _WIN32
       {EDQUOT, "EDQUOT: disk quota exceeded"},
 #endif
+      {EEXIST, "EEXIST: file already exists"}, {EBUSY, "EBUSY: resource busy or locked"}, {EXDEV, "EXDEV: cross-device link not permitted"},
       {ETXTBSY, "ETXTBSY: text file is busy"}, {ENAMETOOLONG, "ENAMETOOLONG: name too long"},
   };
   std::string o = "EUNKNOWN: " + std::string(strerror(e));

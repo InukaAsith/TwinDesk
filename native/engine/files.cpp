@@ -114,7 +114,8 @@ struct Files::In2 {
   bool rs = false;
 };
 
-Files::Files(Loop &loop, Disk &disk, Hooks hooks, Ranges *ranges) : loop_(loop), disk_(disk), on_(std::move(hooks)), ranges_(ranges), secure_(loop, true, kMost), clear_(loop, false, kMost) {
+Files::Files(Loop &loop, Disk &disk, Net &net, Hooks hooks, Ranges *ranges)
+    : loop_(loop), disk_(disk), net_(net), on_(std::move(hooks)), ranges_(ranges), secure_(loop, true, kMost, &net), clear_(loop, false, kMost, &net) {
   if (!ranges_) return;
   ranges_->want = [this](const std::string &id, int64_t size, bool rs, std::function<void(Ranges::Target)> reply) { target(id, size, rs, std::move(reply)); };
   ranges_->doneRecv = [this](const std::string &id, const std::vector<std::string> &hashes) { got2(id, hashes); };
@@ -184,7 +185,7 @@ void Files::setPlain(bool on) {
   if (on == plainOn_) return;
   plainOn_ = on;
   if (on) {
-    if (!plain_) plain_ = std::make_unique<HttpServer>(loop_, 60000, [this](const HttpServer::AskedPtr &a) { return request(a, true); });
+    if (!plain_) plain_ = std::make_unique<HttpServer>(loop_, 60000, [this](const HttpServer::AskedPtr &a) { return request(a, true); }, &net_);
     if (!plain_->listen(0)) fprintf(stderr, "[fx] plain server: %s\n", plain_->error().c_str());
   } else {
     plain_->close(); // what it's in the middle of goes on

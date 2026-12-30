@@ -112,6 +112,10 @@ class TdSend {
       r.encoded = m.encoded;
       if (!r.told) console.log(`[tdstream] session ${session}: ${m.codec} ${m.hardware ? 'in hardware' : 'in software'}, ${Number(m.encodeMs).toFixed(1)} ms a picture, ${Number(m.rtt).toFixed(1)} ms there and back`);
       r.told = true;
+      // What a freeze or a poor picture came from, for the log.
+      const paused = (m.paused || 0) - (r.paused || 0), restarts = (m.restarts || 0) - (r.restarts || 0);
+      r.paused = m.paused || 0; r.restarts = m.restarts || 0;
+      if ((paused > 0 || restarts > 0) && (r.said = (r.said || 0) + 1) <= 200) console.log(`[tdstream] session ${session}: ${paused > 0 ? `the network paused for ${paused} ms, ` : ''}${restarts} new starts, ${Number(m.mbps).toFixed(1)} Mbps, ${(m.loss * 100).toFixed(1)}% lost, ${Number(m.rtt).toFixed(1)} ms there and back`);
       this.on.stats(session, { session, codec: m.codec, encoder: 'TdStream', hw: !!m.hardware, dropped: m.left, fps, mbps: Math.round(m.mbps * 10) / 10, rttMs: Math.round(m.rtt * 10) / 10, loss: m.loss, width: o.width, height: o.height });
     } else if (m.say === 'failed') {
       if (!r.live) this.off = true; // no way for it, or no encoder here: today's way
