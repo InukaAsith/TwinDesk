@@ -34,11 +34,16 @@ Nothing may hold up the pointer, clicks or keys: not files, the clipboard, a sha
 - **Movements, clicks and scrolls each go on a lane of their own**, so that movements stay the fastest. A click still lands where the
   pointer was when it was made.
 - **The keyboard gets the priority** as well.
+- **In the engine there is a thread for it now**, `Input` in `native/engine/input.h`: its lanes live there, the main thread may wait for it
+  (`ask`), and it only leaves things for the main one (`tell`). **Still open, for `kvm`, before it's called done:** taking input from the
+  system and putting it into the system aren't written, so they aren't on it yet; and `Server` and `Link` have to get their lanes from it
+  (`Input::lane`, inside `ask`) when `swap` joins them.
 - **What it has to be:** input on a thread of its own from end to end, on both computers: taking it from the system, the lane,
   clicks and keys in their order, putting it into the system. The main thread may wait for the input thread, never the other way.
   No disk, no big message and no lock held for long on it.
-- **The test:** freeze the main thread for 300 ms at a time while the mouse moves and clicks. The moves and clicks have to arrive as
-  fast as without it, in the same order, each once. It has to fail with the code as it is now.
+- **The test**, `test/input.cpp`: the main thread stops for 300 ms at a time while the mouse moves and clicks a thousand times a second.
+  Through one computer, 95 of 100 took less than: moves 2.2 ms and clicks and keys 0.4 ms, the same as without the stops, in order, each
+  once. On the main thread, as it was: 288 and 285 ms, which the test has to see too.
 - **Every other piece:** big work (pictures, files, encoding) goes on a thread of its own, not on the main one, and never on input's.
 
 ## What "done" means
@@ -71,6 +76,9 @@ Nothing may hold up the pointer, clicks or keys: not files, the clipboard, a sha
 | Sessions, the guest's side | `native/engine/link`, `routes.h`, `bleinput.h` | `link.js`, `mesh/link.js` (Linux, Windows), `pairlimit.js`, `tailnet.js`, `bleinput.js` | `test/link.js` |
 | The clipboard with several devices: text and pictures, what's queued, its history | `native/engine/{clip,cliprules}`, without the systems' own clipboards | `{linux,windows}/mesh/clip.js`, `mac/mesh/clipboard.js`, `shared/clip{image,queue,put,recent,sync}.js` | `test/clip.js` |
 | The input lane: offered in hello and welcome, driving, driven, a lane for each device | `native/engine/lane`, over `native/tdfast` | `shared/inputlane.js` | `test/lane.js` (`test/lane.sh` runs it alone) |
+| The layout: the grid, the monitor map, where the pointer crosses | `native/engine/layout` | `shared/layout.js`, `shared/layout-world.js` | `test/layout.js` |
+| The one map of the mesh: kept, edited, sent to the others, with every device's monitors | `native/engine/layoutsync` | `{linux,windows,mac}/mesh/layout-sync.js`, `normalizeDisplays` of `shared/screen-mesh.js` | `test/layoutsync.js` |
+| What `kvm` stands on: keys across layouts, the lock and jump keys, Caps Lock, summed moves, portals | `native/engine/keys`, `moves.h`, `portals` | `shared/{keylayout,cursorlock,jumpkeys,crossing,capsync,kvm-moves,silence,cursor-portals}.js` | `test/keys.js` |
 | tdRTC: WebRTC of our own | `native/tdrtc` | Chromium's | `test/run.sh`: bad lines, and a real Chromium |
 | TdStream: the protocol | `native/tdstream` (Rust) | new | `cargo test`, `tests/real.sh` |
 | One screen shared, both ways, through TdStream | `native/engine/{pcscreen,screen,screens,child}`, `native/screen/tdscreen.cpp` | `pcscreen.js`, `screen.js` (Linux) | `test/pcscreen.js`; `native/screen/test/run.sh`: two engines, the picture read back |
@@ -111,7 +119,7 @@ None of this runs in the app people have: the engine there is still JavaScript i
 | Id | Piece | Today's code | Needs | Taken by |
 |---|---|---|---|---|
 | `clipboard` | Text, pictures and files | `*/clip.js`, `*/mesh/clip.js`, `shared/clipimage.js` | – | `native-clipboard` |
-| `kvm` | Mouse and keyboard crossing between computers, on a thread of their own: *The mouse never waits*, above | `*/kvm.js`, `*/mesh/kvm.js`, `shared/layout*.js` | – | `native-kvm` |
+| `kvm` | Mouse and keyboard crossing between computers, on a thread of their own: *The mouse never waits*, above. **Begun**: what it stands on is done, the crossing itself (`kvm.js`) isn't | `*/kvm.js`, `*/mesh/kvm.js`, `shared/{preset-input,key-presets,kvm-edges}.js` | – | `native-kvm` |
 
 ### Windows of the app
 
@@ -171,6 +179,12 @@ release tags for the old clients: `git fetch --tags`.
   and logs. X11's against Electron's on a virtual screen; the Mac's against Electron's and the helper's watcher on a real pasteboard, in CI.
   A clipboard works on its own thread (`apart.h`): with a picture of 12 MB coming and going the engine's isn't held (`test/board.js` measures it).
   **Not tested:** two real computers, a clipboard manager, Universal Clipboard from a real iPhone, Windows, a real KDE.
+- `kvm`: input's own thread is there (*The mouse never waits*), nothing is joined to it yet. Still to come are key presets and `kvm.js` itself, for one
+  device and for several, on the three systems. Nothing of it moves a real mouse yet.
+  **Tested:** made-up maps, edits, messages from other devices, keyboards, portals and times to the C++ and the JavaScript: the same answers, in the same order.
+  **Not tested:** a real mouse or keyboard, two real computers. Export and import of portals stay in the window's page.
+  On a Mac the layout and the keys are tested too; `layoutsync` not yet: it uses `cliprules.cpp`, which compiles there once
+  `native-clipboard`'s change to `json.h` is in.
 - `share-one`: how far it is. **Tested** on Linux with X11 (virtual screens, x264): today's `pcscreen.js` and `screen.js` line for line
   with 1500 random scripts; two engines paired over a real session, both ways, the picture's colours read back from the
   viewer's window; another size, stop and start, the capture killed, the connection gone and back, quitting in the middle, an
@@ -269,3 +283,16 @@ without the link's encryption, and two are packed in a row when the link is free
 3. `board_win.cpp`: Windows' clipboard, as `ClipWatch.cs` and Electron do it, behind `Apart`; a CI job like `clipboard-mac`. It needs
    `sockets-win` first: the loop has no Windows version.
 4. Joining it to the app comes with `swap`: `Clip` wants its `Hooks`, and `systemBoard()` for the board.
+
+## Handover
+
+### kvm
+
+- **Done**, all on `native-kvm`: `layout`, `layoutsync`, `keys`, `moves.h`, `portals`, `input`. The lane (`lane`) is in `native`.
+- **Not done:** `shared/{preset-input,key-presets}.js`; `linux/kvm.js` (one device) and `*/mesh/kvm.js` (several), the crossing itself;
+  the system's side on each computer (taking and putting input), which today is in the helpers; movements, clicks and scrolls on lanes
+  of their own with the keyboard first: today one socket carries them all, a click with the place the pointer was at.
+- **Tested:** see `kvm` under *Not moved yet inside finished pieces*. **Not tested:** a real mouse, two real computers, Wi-Fi, Windows; `layoutsync` on a Mac.
+- **Next:** `preset-input` and `key-presets`, then `*/mesh/kvm.js` as a class that lives on `Input`'s thread: its settings, the layout and the
+  session's messages come in through `post`, what it sends or saves goes out through `tell`. `test/keys.js` is the pattern: one
+  hand-moved clock and the same made-up steps to both.

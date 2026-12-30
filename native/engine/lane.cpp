@@ -351,7 +351,7 @@ double LaneMesh::rtt() const {
 // ---- the host's ----
 
 void LanePool::refill() {
-  if (!Lane::off() && !spare_) spare_ = std::make_shared<Lane>(loop_);
+  if (!Lane::off() && !spare_) spare_ = make_();
 }
 LanePtr LanePool::offer(const Json &il, const std::string &ip, Json &field) {
   refill();
