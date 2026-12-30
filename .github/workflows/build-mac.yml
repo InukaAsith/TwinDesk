@@ -17,36 +17,6 @@ permissions:
   contents: write
 
 jobs:
-  # A look at mac/TwinDesk.icon as Apple's Icon Composer draws it, and that it compiles (test runs only).
-  icon:
-    if: inputs.tag == ''
-    runs-on: macos-26
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          ref: ${{ inputs.ref || 'main' }}
-      - name: Draw and compile the icon
-        working-directory: mac
-        run: |
-          mkdir -p out car
-          xcodebuild -version
-          xcrun actool TwinDesk.icon --compile car --app-icon TwinDesk --output-partial-info-plist car/p.plist --platform macosx --target-device mac --minimum-deployment-target 26.0 --errors --warnings
-          ls -l car; test -f car/Assets.car
-          tool="$(xcode-select -p)/../Applications/Icon Composer.app/Contents/Executables/ictool"
-          for r in Default Dark ClearLight ClearDark TintedLight TintedDark; do
-            "$tool" TwinDesk.icon --export-image --output-file "out/$r.png" --platform macOS --rendition $r --width 512 --height 512 --scale 2 || echo "::warning::$r not drawn"
-          done
-          ls -l out
-          # The window's own top left, photographed: the traffic lights beside where the logo goes (mac/ci-lights.js, test only).
-          (cd "$RUNNER_TEMP" && mkdir -p l && cd l && npm init -y >/dev/null && npm i electron@$(node -p "require('$GITHUB_WORKSPACE/mac/package.json').devDependencies.electron.replace(/[^0-9.]/g,'')") >/dev/null 2>&1; ./node_modules/.bin/electron "$GITHUB_WORKSPACE/mac/ci-lights.js" "$GITHUB_WORKSPACE" & P=$!; sleep 25; screencapture -x "$GITHUB_WORKSPACE/mac/out/lights.png"; kill $P; sw_vers) < /dev/null > "$RUNNER_TEMP/l.txt" 2>&1 || true; cat "$RUNNER_TEMP/l.txt"
-          mkdir small; for f in out/*.png; do s=256; case "$f" in *lights*) s=1600;; *) continue;; esac; sips -s format jpeg -s formatOptions 75 -Z $s "$f" --out "small/$(basename "$f" .png).jpg" >/dev/null; done
-          echo PICS-BEGIN; tar czf - -C small . | base64 | fold -w 160; echo PICS-END
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: icon
-          path: mac/out
-
   build:
     runs-on: macos-latest
 
