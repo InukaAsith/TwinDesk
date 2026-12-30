@@ -64,7 +64,9 @@ jobs:
         run: node native/screen/test/tdsend.js native/screen/out/tdscreen.exe
       - name: The engine by itself starts
         shell: bash
-        run: (sleep 6; echo q) | native/engine/out/engine.exe screen="$(cygpath -w $PWD/native/screen/out/tdscreen.exe)" helper="$(cygpath -w $PWD/windows-helper/bin/macshare-winhelper.exe)" | tee /dev/stderr | grep -q Ready
+        run: |
+          (sleep 6; echo q) | native/engine/out/engine.exe screen="$(cygpath -w $PWD/native/screen/out/tdscreen.exe)" helper="$(cygpath -w $PWD/windows-helper/bin/macshare-winhelper.exe)" > started.txt 2>&1 || true
+          cat started.txt; grep -q Ready started.txt
       # TwinDesk itself in it: the preview, a folder that runs beside an installed TwinDesk.
       - shell: cmd
         run: |
