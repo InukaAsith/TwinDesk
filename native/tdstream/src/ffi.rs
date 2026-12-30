@@ -106,6 +106,7 @@ impl Shared {
     }
 
     fn read(&self) {
+        urgent();
         let mut buf = [0u8; MAX_PACKET + 1];
         while !self.stop.load(Ordering::Acquire) {
             let (n, from) = match self.sock.recv_from(&mut buf) {
@@ -156,6 +157,7 @@ impl Shared {
     }
 
     fn time(&self) {
+        urgent();
         while !self.stop.load(Ordering::Acquire) {
             let mut e = self.lock();
             if self.flush(&mut e) {
@@ -199,6 +201,18 @@ pub unsafe extern "C" fn tds_open(sharer: i32, key: *const u8, port: u16, fps: f
         return null;
     }
     t
+}
+
+/// This thread is what someone waits for: macOS lets the timers of other threads run late.
+fn urgent() {
+    #[cfg(any(target_os = "macos", target_os = "ios"))]
+    {
+        extern "C" {
+            fn pthread_set_qos_class_self_np(class: u32, relative: i32) -> i32;
+        }
+        // SAFETY: a plain call about this thread; 0x21 is QOS_CLASS_USER_INTERACTIVE.
+        unsafe { pthread_set_qos_class_self_np(0x21, 0) };
+    }
 }
 
 fn bind(port: u16) -> std::io::Result<UdpSocket> {

@@ -60,18 +60,14 @@ pub fn mul_add(dst: &mut [u8], src: &[u8], c: u8) {
         lo[i as usize] = mul(c, i);
         hi[i as usize] = mul(c, i << 4);
     }
-    #[allow(unused_mut)]
-    let mut done = 0;
     #[cfg(target_arch = "x86_64")]
-    if std::is_x86_feature_detected!("avx2") {
-        // SAFETY: AVX2 was just checked; it stays inside n bytes.
-        done = unsafe { avx2(dst, src, &lo, &hi) };
-    }
+    // SAFETY: AVX2 was just checked; it stays inside n bytes.
+    let done = if std::is_x86_feature_detected!("avx2") { unsafe { avx2(dst, src, &lo, &hi) } } else { 0 };
     #[cfg(target_arch = "aarch64")]
-    {
-        // SAFETY: every aarch64 has NEON; it stays inside n bytes.
-        done = unsafe { neon(dst, src, &lo, &hi) };
-    }
+    // SAFETY: every aarch64 has NEON; it stays inside n bytes.
+    let done = unsafe { neon(dst, src, &lo, &hi) };
+    #[cfg(not(any(target_arch = "x86_64", target_arch = "aarch64")))]
+    let done = 0;
     for i in done..n {
         dst[i] ^= lo[(src[i] & 15) as usize] ^ hi[(src[i] >> 4) as usize];
     }
