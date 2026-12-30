@@ -55,7 +55,7 @@ bool Kvm::linked() const { return !no(k()["linked"]); }
 bool Kvm::paused() const { return no(k()["ble"]) && onBle(); }
 void Kvm::restoreLinked() { // cursor sharing is remembered for each pair
   const Json by = k()["linkedBy"];
-  if (by.has(peer_.id) && by[peer_.id].num() != linked()) setLinked(by[peer_.id].yes(), false, false);
+  if (by.has(peer_.id) && by[peer_.id].num() != double(linked())) setLinked(by[peer_.id].yes(), false, false);
 }
 void Kvm::up(Peer p) {
   if (mac_ && mode_ == Driven) drivenHome("");
@@ -334,7 +334,7 @@ void Kvm::checkPortals() {
   if (mac_) map_.version = 0;
   h_.request("portalCapabilities", kNone, 1000, [this, n, a = std::weak_ptr<int>(alive_)](bool ok, const Json &r) {
     if (!a.lock() || (mac_ && n != helperChecks_)) return;
-    map_.version = ok && r["version"].is(kPortals) ? kPortals : 0;
+    map_.version = ok && r["version"].is(int(kPortals)) ? kPortals : 0;
     if (!ok && !mac_) return;
     sendDisplays();
     config();

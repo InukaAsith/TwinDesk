@@ -106,6 +106,10 @@ jobs:
         if: ${{ !cancelled() && steps.packed.outcome == 'success' }}
         shell: bash
         run: WS_MODULE="$PWD/windows/node_modules/ws" node native/shell/test/native-sound.js native/screen/out "windows/dist/TwinDesk 4 Preview/TwinDesk 4 Native.exe"
+      - name: The mouse and keys on a tablet, without Node.js
+        if: ${{ !cancelled() && steps.packed.outcome == 'success' }}
+        shell: bash
+        run: WS_MODULE="$PWD/windows/node_modules/ws" node native/shell/test/native-drive.js "windows/dist/TwinDesk 4 Preview/TwinDesk 4 Native.exe"
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: preview-seen, path: seen, if-no-files-found: ignore }
