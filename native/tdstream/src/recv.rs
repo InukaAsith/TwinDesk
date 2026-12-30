@@ -46,6 +46,7 @@ pub struct Receiver {
     parts: BTreeMap<u32, Part>,
     gone: BTreeMap<u32, (u64, bool)>, // frames of which nothing came: when that showed, asked for
     shown: VecDeque<u32>,
+    past: u32, // the last frame shown before forget()
     newest: u32,
     log: BTreeMap<u64, u64>,
     reported: [u64; 2], // the highest packet number of the last two reports: each arrival goes in two
@@ -65,6 +66,7 @@ impl Receiver {
             parts: BTreeMap::new(),
             gone: BTreeMap::new(),
             shown: VecDeque::new(),
+            past: 0,
             newest: 0,
             log: BTreeMap::new(),
             reported: [0; 2],
@@ -80,6 +82,11 @@ impl Receiver {
         self.shown.back().copied().unwrap_or(0)
     }
 
+    /// Frames up to here are over.
+    fn over(&self) -> u32 {
+        self.last_shown().max(self.past)
+    }
+
     /// Can the decoder draw this one now?
     fn drawable(&self, refs: u32) -> bool {
         refs == 0 || self.shown.contains(&refs)
@@ -93,7 +100,7 @@ impl Receiver {
         let Some((v, cut, shard)) = Video::read(&body) else { return };
         self.log.insert(seq, now);
         self.rtt = v.rtt as u64 * 64;
-        let shown = self.last_shown();
+        let shown = self.over();
         if v.frame <= shown || (shown > 0 && v.frame > shown + FRAMES) {
             return;
         }
@@ -163,6 +170,15 @@ impl Receiver {
             self.gone = self.gone.split_off(&(id + 1));
             self.refresh = false;
         }
+    }
+
+    /// The decoder can't go on from what it has: only a key frame helps.
+    pub fn forget(&mut self) {
+        self.past = self.over();
+        self.shown.clear();
+        self.out.clear();
+        self.refresh = true;
+        self.fresh = true;
     }
 
     pub fn frame(&mut self) -> Option<Frame> {

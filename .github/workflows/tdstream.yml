@@ -35,3 +35,18 @@ jobs:
             echo "== $how"; perl -e 'alarm 40; exec @ARGV' native/screen/out/tdloop $how || bad=1
           done
           exit ${bad:-0}
+  linux:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq libavcodec-dev libavutil-dev libswscale-dev libsdl2-dev libpipewire-0.3-dev libx11-dev libxext-dev libxdamage-dev libxfixes-dev xvfb >/dev/null
+      - run: native/screen/build-linux.sh
+      - name: A virtual screen through TdStream
+        run: |
+          for how in "6 60 h264" "6 60 h264 window"; do
+            echo "== $how"; timeout 40 xvfb-run -a -s "-screen 0 1920x1080x24" native/screen/out/tdloop $how || bad=1
+          done
+          exit ${bad:-0}

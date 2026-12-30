@@ -7,6 +7,7 @@
 #include <functional>
 #include <memory>
 #include <string>
+#include <vector>
 
 namespace td {
 
@@ -19,6 +20,10 @@ struct ShareOptions {
   int fps = 60;
   bool h265 = true; // where it's in hardware; else H.264
   bool cursor = true;
+  // Linux. X11: the part of the screen (0 wide: all of it). Wayland: the portal's stream (fd -1: PipeWire's own).
+  int x = 0, y = 0, w = 0, h = 0;
+  int pipewireFd = -1;
+  uint32_t pipewireNode = 0;
 };
 
 struct ShareStats {
@@ -44,7 +49,7 @@ public:
   virtual bool frame(const uint8_t *data, size_t len, uint32_t captureUs) = 0;
   // After each picture is decoded: its capture stamp and size. On the decoder's thread.
   std::function<void(uint32_t captureUs, int w, int h)> decoded;
-  // Hides the window's picture without a window if window is false (tests).
+  // window false: only decodes (tests).
   static std::unique_ptr<View> make(bool window, const std::string &title);
 };
 

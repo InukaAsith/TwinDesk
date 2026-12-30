@@ -38,6 +38,8 @@ int32_t tds_peer(tds *s, const char *ip, uint16_t port);
 int32_t tds_next(tds *s, size_t *bytes, uint32_t *refs);
 /* The frame's id (1, 2, 3 …); refs as tds_next said, or 0 if the encoder made a key frame. 0: refused. */
 uint32_t tds_push(tds *s, uint32_t capture_us, uint32_t refs, const uint8_t *data, size_t len);
+/* viewer: the decoder lost its way: forget every frame so far, the next one has to be a key frame */
+void tds_key(tds *s);
 void tds_sound(tds *s, const uint8_t *opus, size_t len);
 
 /* both: 0 if too long (128 and 900 bytes) or the other side is gone: send it over the session */
