@@ -3,7 +3,8 @@
 'use strict';
 
 const path = require('path');
-const { app, clipboard, nativeImage } = require('electron');
+const { app, clipboard: electrons, nativeImage } = require('electron');
+const clipboard = process.platform === 'linux' ? require(path.join(__dirname, '../../../linux/wlclip.js')).clipboard() : electrons; // as the app chooses it
 const { readClipImage, writeClipImage, pngOf, sigOf } = require(path.join(__dirname, '../../../shared/clipimage.js'));
 const about = (img) => {
   if (img.isEmpty()) return null;
@@ -22,10 +23,18 @@ const made = ({ w, h, noise, alpha }) => { // the same each time
 };
 const ops = {
   text: async () => ({ text: String((await clipboard.readText()) || '') }),
+  'x text': async () => ({ text: String((await electrons.readText()) || '') }),
   put: async (m) => { await clipboard.writeText(m.text); return { ok: true }; },
   picture: async () => ({ picture: about(await readClipImage(clipboard, nativeImage)) }),
   made: async (m) => ({ png: made(m).toPNG().toString('base64') }),
   'put picture': async (m) => { const b = Buffer.from(m.png, 'base64'); await writeClipImage(clipboard, nativeImage.createFromBuffer(b), b); return { ok: true }; },
+  // Items as other programs mark them; `types`: name → base64.
+  copy: async (m) => {
+    const { ClipboardItem } = require('electron');
+    await clipboard.write([new ClipboardItem(Object.fromEntries(Object.entries(m.types).map(([k, v]) => [k, new Blob([Buffer.from(v, 'base64')], { type: k })])))]);
+    return { ok: true };
+  },
+  concealed: async () => ({ concealed: await require(path.join(__dirname, '../../../shared/eclip.js')).isConcealed(clipboard) }),
   // How far two pictures are apart: the most one colour differs by.
   apart: async (m) => {
     const [a, b] = [m.a, m.b].map((x) => nativeImage.createFromBuffer(Buffer.from(x, 'base64'))), [p, q] = [a.toBitmap(), b.toBitmap()];
