@@ -16,14 +16,16 @@ int main(int, char **argv) { // linux|windows, the folder, {id, wait}
   {
     Quiet quiet(loop);
     const Store files(argv[2]);
-    const MeshStore store(files);
+    const bool mac = std::string(argv[1]) == "mac";
+    const MeshStore store(files, mac);
     std::set<std::string> guests, here;
     std::map<std::string, Json> seen;
     std::map<std::string, std::string> last;
     std::string near;
     int pipe = 0;
     Links::Options o;
-    o.id = set["id"].s(), o.name = "Mé", o.win = std::string(argv[1]) == "windows", o.inboundWait = set["wait"].i();
+    o.id = set["id"].s(), o.name = "Mé", o.win = std::string(argv[1]) == "windows", o.inboundWait = set["wait"].i(), o.mac = mac;
+    if (mac) o.rank = [](const std::string &a, const std::vector<Iface> &) { return a.rfind("127.0.0.", 0) == 0 ? atoi(a.c_str() + 8) : 0; };
     o.guest = [&](const std::string &id) { return guests.count(id) > 0; };
     o.here = [&](const std::string &id) { return here.count(id) > 0; };
     o.resolve = [&](const std::string &id) { return seen[id]; };
@@ -63,7 +65,10 @@ int main(int, char **argv) { // linux|windows, the folder, {id, wait}
         else if (op == "confirm") k->confirmCode();
         else if (op == "cancel") k->cancelPair();
         else if (op == "forget") k->forget(id);
-        else if (op == "grant") say(Json::List{"grant", k->addGrant(m["g"])});
+        else if (op == "grant") {
+          const std::string x = k->addGrant(m["g"]);
+          say(Json::List{"grant", mac ? Json(x == "added") : Json(x)});
+        }
         else if (op == "busy") k->setBusy(id, m["on"].kind() == Json::Bool ? std::optional<bool>(m["on"].yes()) : std::nullopt);
         else if (op == "in") k->inboundConnected(id);
         else if (op == "out") k->inboundDisconnected(id);
@@ -84,6 +89,13 @@ int main(int, char **argv) { // linux|windows, the folder, {id, wait}
         else if (op == "disconnect" && l) l->disconnect();
         else if (op == "poke" && l) l->poke();
         else if (op == "send" && l) say(Json::List{"sent", l->send(m["m"])});
+        else if (op == "poke all") k->poke();
+        else if (op == "better") k->checkBetterAddresses();
+        else if (op == "view") {
+          Json v = k->view();
+          v["status"].has("rtt") ? v.set("status", Json{{"state", v["status"]["state"]}, {"message", v["status"]["message"]}}) : void();
+          say(Json::List{"view", v});
+        }
         else if (op == "guests") say(Json::List{"guests", store.read("paired.json", "none")});
         else if (op == "list") {
           Json x = Json::List{};

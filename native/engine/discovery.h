@@ -27,7 +27,7 @@ struct Iface {
 struct Ifaces {
   static uint32_t number(const std::string &ip);
   static std::string text(uint32_t n);
-  static std::vector<Iface> list(); // IPv4, neither this computer's own nor without a DHCP answer
+  static std::vector<Iface> list(bool cables = false); // IPv4, not this computer's own; cables: also those without a DHCP answer
   static std::string defaultOne(const std::string &routes); // /proc/net/route as text -> the interface to the internet, or ""
   static const char *kind(const std::string &name);
   static std::vector<std::string> rank(const std::vector<Iface> &l, const std::string &peer, const std::string &prefer, const std::string &def);
@@ -42,7 +42,7 @@ public:
     int port = ports::kTcp;
     ports::Set ports;
     bool win = false, reclaim = false;
-    std::function<std::vector<Iface>()> ifaces = Ifaces::list;
+    std::function<std::vector<Iface>()> ifaces = [] { return Ifaces::list(); };
     std::function<std::vector<std::string>()> gateways; // Windows: a phone's hotspot may not pass broadcasts on
     std::function<void(const std::string &)> log;
   };

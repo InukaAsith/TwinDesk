@@ -101,7 +101,7 @@ std::string Ifaces::text(uint32_t n) {
   for (int s = 24; s >= 0; s -= 8) o += (s < 24 ? "." : "") + std::to_string(n >> s & 255);
   return o;
 }
-std::vector<Iface> Ifaces::list() {
+std::vector<Iface> Ifaces::list(bool cables) {
   std::vector<Iface> o;
   ifaddrs *all = nullptr;
   if (getifaddrs(&all) != 0) return o;
@@ -111,7 +111,7 @@ std::vector<Iface> Ifaces::list() {
     sockaddr_in a, m;
     memcpy(&a, i->ifa_addr, sizeof a), memcpy(&m, i->ifa_netmask, sizeof m);
     const uint32_t ip = ntohl(a.sin_addr.s_addr), mask = ntohl(m.sin_addr.s_addr);
-    if (ip >> 16 == 0xa9fe) continue; // link-local: no DHCP answer, nobody to find
+    if (ip >> 16 == 0xa9fe && !cables) continue; // link-local: no DHCP answer, nobody to find
     o.push_back({i->ifa_name, text(ip), text(mask), text(ip | ~mask)});
   }
   return o;

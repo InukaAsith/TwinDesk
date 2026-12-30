@@ -20,7 +20,16 @@ int main(int, char **argv) { // linux|windows, mesh|one, the pairing
     int pipe = 0;
     std::string last;
     Link::Options o;
-    o.id = "me", o.name = "Mé", o.win = std::string(argv[1]) == "windows", o.mesh = std::string(argv[2]) == "mesh";
+    o.id = "me", o.name = "Mé", o.win = std::string(argv[1]) == "windows", o.mesh = std::string(argv[2]) == "mesh", o.mac = std::string(argv[1]) == "mac";
+    if (o.mac) {
+      o.rank = [](const std::string &a, const std::vector<Iface> &) { return a.rfind("127.0.0.", 0) == 0 ? atoi(a.c_str() + 8) : a.rfind("127.", 0) == 0 || a.find('.') == std::string::npos ? 0 : 200; };
+      Json l;
+      Json::parse(getenv("IFACES") ? getenv("IFACES") : "{}", l);
+      std::vector<Iface> have;
+      for (const auto &[name, x] : l.map()) for (const Json &i : x.list()) have.push_back({name, i["address"].s(), i["netmask"].s(), ""});
+      o.ifaces = [have] { return have; };
+      o.upgradeCooldown = 3500, o.upgradeTimeout = 1200;
+    }
     o.load = [&] { return pairing; };
     o.save = [&](const Json &p) { say(Json::List{"save", p}); };
     o.clear = [&] { say(Json::List{"clear"}); };
@@ -67,7 +76,7 @@ int main(int, char **argv) { // linux|windows, mesh|one, the pairing
         else if (op == "destroy") o.mesh ? link.destroy() : void();
         else if (op == "route") link.setRoute(m["address"].s());
         else if (op == "send") say(Json::List{"sent", link.send(m["m"])});
-        else if (op == "seen") seen = m["v"];
+        else if (op == "seen") seen = m["v"], m["better"].yes() ? void(link.upgradeIfBetter()) : void();
         else if (op == "blocked") blocked = m["on"].yes();
         else if (op == "busy") busy = m["on"].yes(), partner = m["partner"].yes();
         else if (op == "tailnet") tail = m["on"].yes();
