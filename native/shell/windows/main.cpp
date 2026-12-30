@@ -8,12 +8,12 @@ namespace td {
 
 constexpr UINT kPosted = WM_APP + 1;
 
-Window *Shell::window(const Json &id) const {
-  const auto x = windows.find(id.i());
+Window *Shell::window(const Json &which) const {
+  const auto x = windows.find(which.i());
   return x == windows.end() ? nullptr : x->second.get();
 }
-HWND Shell::hwnd(const Json &id) const {
-  const Window *w = window(id);
+HWND Shell::hwnd(const Json &which) const {
+  const Window *w = window(which);
   return w ? w->hwnd() : nullptr;
 }
 void Shell::post(std::function<void()> fn) const {

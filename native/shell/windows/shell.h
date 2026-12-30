@@ -61,8 +61,8 @@ public:
   void on(const Json &m);
   void event(Json m) { engine->event(std::move(m)); }
   void post(std::function<void()> fn) const; // from any thread
-  Window *window(const Json &id) const;
-  HWND hwnd(const Json &id) const;
+  Window *window(const Json &which) const;
+  HWND hwnd(const Json &which) const;
   bool dark() const;
   int code = 0;
 

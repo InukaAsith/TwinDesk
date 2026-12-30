@@ -55,7 +55,7 @@ private:
   HWND win_ = nullptr;
   ComPtr<ICoreWebView2Controller> ctl_;
   ComPtr<ICoreWebView2> web_;
-  std::vector<std::function<void()>> waiting_;
+  std::vector<std::function<void()>> waiting_, refuse_;
   bool ready_ = false, none_ = false; // none: this computer has no WebView2
   bool transparent_ = false, framed_ = true, thick_ = true, resizable_ = true, shown_ = false, hid_ = false, plugin_ = false, throttle_ = true;
   bool own_ = false, through_ = false, skip_ = false, max_ = false, min_ = false, full_ = false, focused_ = false, placing_ = false;
