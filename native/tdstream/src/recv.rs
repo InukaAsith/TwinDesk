@@ -9,9 +9,6 @@ use std::collections::{BTreeMap, VecDeque};
 const KEEP: usize = 16; // frames the decoder may still draw on top of
 const FRAMES: u32 = 400; // frames ahead of the shown one that are kept
 const REORDER: u64 = 1_500; // µs a packet may be overtaken by
-const ASKS: u8 = 3; // times a lost packet is asked for: starting over costs a key frame, and that one looks poor. Once from far away
-const SILENT: u64 = 40_000; // µs without a packet: the line pauses, or there's nothing to send. More than between two pictures
-const GIVE_UP: u64 = 1_000_000; // µs a frame is waited for through a silence: the sender keeps it not much longer
 const REPORT: u64 = 5_000; // µs between reports, at most this often without a reason
 
 struct Block {
@@ -31,7 +28,6 @@ struct Part {
     last: u64,
     packets: u32,
     asked: Option<u64>,
-    asks: u8,
     whole: bool,
 }
 
@@ -48,7 +44,7 @@ pub struct Receiver {
     seal: Seal,
     open: Open,
     parts: BTreeMap<u32, Part>,
-    gone: BTreeMap<u32, (u64, u8)>, // frames of which nothing came: when that showed or was asked for, how often
+    gone: BTreeMap<u32, (u64, bool)>, // frames of which nothing came: when that showed, asked for
     shown: VecDeque<u32>,
     past: u32, // the last frame shown before forget()
     newest: u32,
@@ -56,8 +52,6 @@ pub struct Receiver {
     reported: [u64; 2], // the highest packet number of the last two reports: each arrival goes in two
     out: VecDeque<Frame>,
     rtt: u64,
-    heard: u64,   // when a packet came last
-    resumed: u64, // … and the first one after a silence: a line that paused has lost nothing yet
     refresh: bool,
     fresh: bool, // something worth reporting at once
     last_report: u64,
@@ -78,8 +72,6 @@ impl Receiver {
             reported: [0; 2],
             out: VecDeque::new(),
             rtt: 20_000,
-            heard: 0,
-            resumed: 0,
             refresh: false,
             fresh: false,
             last_report: 0,
@@ -107,10 +99,6 @@ impl Receiver {
         let Some((VIDEO, seq, body)) = self.open.open(pkt) else { return };
         let Some((v, cut, shard)) = Video::read(&body) else { return };
         self.log.insert(seq, now);
-        if now > self.heard + SILENT {
-            self.resumed = now;
-        }
-        self.heard = now;
         self.rtt = v.rtt as u64 * 64;
         let shown = self.over();
         if v.frame <= shown || (shown > 0 && v.frame > shown + FRAMES) {
@@ -118,7 +106,7 @@ impl Receiver {
         }
         for f in self.newest.max(shown) + 1..v.frame {
             if self.gone.len() < FRAMES as usize {
-                self.gone.insert(f, (now, 0));
+                self.gone.insert(f, (now, false));
             }
         }
         self.newest = self.newest.max(v.frame);
@@ -133,7 +121,6 @@ impl Receiver {
             last: now,
             packets: 0,
             asked: None,
-            asks: 0,
             whole: false,
         });
         if p.cut != cut || p.whole {
@@ -183,13 +170,6 @@ impl Receiver {
             self.gone = self.gone.split_off(&(id + 1));
             self.refresh = false;
         }
-        // The next one is drawn on a frame we no longer have: the sender started over from there, while later ones
-        // still came. It never fits, nor does anything after it.
-        let over = self.over();
-        if self.parts.values().next().is_some_and(|p| p.v.refs != 0 && p.v.refs <= over && !self.drawable(p.v.refs)) {
-            self.refresh = true;
-            self.fresh = true;
-        }
     }
 
     /// The decoder can't go on from what it has: only a key frame helps.
@@ -212,20 +192,15 @@ impl Receiver {
         let again = self.rtt + self.rtt / 4 + 8_000;
         // From the newest frame that can be drawn once whole: older ones aren't needed any more.
         let from = self.parts.iter().rev().find(|(_, p)| self.drawable(p.v.refs)).map(|(&id, _)| id);
-        // Nothing at all comes: what's asked for can't have come either. That isn't late.
-        let silent = now > self.heard + SILENT;
-        let since = self.resumed;
-        let overdue = |at: u64| if silent { now > at + GIVE_UP } else { now > at.max(since) + again };
-        let asks = if self.rtt > 25_000 { 1 } else { ASKS };
         let mut late = false;
         if from.is_none() || self.refresh {
-            late |= self.gone.values().any(|&(at, times)| times >= asks && overdue(at));
+            late |= self.gone.values().any(|&(at, asked)| asked && now > at + again);
         }
         for (&f, g) in self.gone.iter_mut() {
-            if (g.1 > 0 && now < g.0 + again) || now < g.0 + REORDER || self.refresh || from.is_some_and(|x| f < x) {
+            if g.1 || now < g.0 + REORDER || self.refresh || from.is_some_and(|x| f < x) {
                 continue;
             }
-            *g = (now, g.1.saturating_add(1));
+            *g = (now, true);
             out.push(Nack { frame: f, block: ALL, shards: vec![] });
         }
         let newest = self.newest;
@@ -239,9 +214,7 @@ impl Receiver {
             let ended = (newest > f && now > p.last + REORDER) || now > p.last + (3 * gap).max(5_000);
             if let Some(at) = p.asked {
                 if now > at + again {
-                    // Its first ask counts, not the last: through a silence it's asked for again and again.
-                    late |= overdue(if silent { p.first } else { at }) && (silent || p.asks + 1 >= asks) || now > p.first + GIVE_UP;
-                    p.asks = p.asks.saturating_add(!silent as u8);
+                    late = true;
                     p.asked = Some(now); // and ask for the rest once more, meanwhile
                     p.blocks.iter_mut().for_each(|b| b.asked.iter_mut().for_each(|a| *a = 0));
                 } else if !ended {

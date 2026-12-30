@@ -6,6 +6,7 @@
 #pragma once
 #include "../engine/loop.h"
 #include "bwe.h"
+#include "relay.h"
 #include "sdp.h"
 #include "srtp.h"
 #include "stun.h"
@@ -38,6 +39,7 @@ public:
   // Tracks, in order; before offer() or answer(). codecs: the ones to use, best first.
   int add(bool video, bool sends, std::vector<Codec> codecs);
   bool showAtOnce = true; // pictures say "show me now" (Playback › Steady: false)
+  Ice ice; // before offer() or answer(): relays, and whether only those
   bool loopback = false; // also 127.0.0.1: a test on one machine
   std::string offer();
   std::string answer(const std::string &offer); // "": can't
@@ -79,6 +81,7 @@ private:
     int fd = -1;
     Address at;
     uint32_t priority = 0;
+    std::shared_ptr<Relay> relay; // through it: no socket of its own
   };
   struct Pair {
     size_t sock = 0;
@@ -99,6 +102,10 @@ private:
   void later(std::function<void()> fn); // on the loop, if this is still here
   void say(State s);
   void gather();
+  void relayed(const std::shared_ptr<Relay> &r, const Address &at);
+  void told(size_t sock, const char *type, const Address &base); // our candidate, to the other side
+  void out(size_t sock, const Address &to, View b);
+  void packet(size_t sock, const Address &from, View b);
   Description describe() const;
   bool remote(const Description &d);
   // ICE
@@ -138,7 +145,8 @@ private:
   std::vector<Media> lines_; // the description's, ours
   std::vector<Sock> socks_;
   std::vector<Pair> pairs_;
-  std::vector<Candidate> early_;
+  std::vector<std::shared_ptr<Relay>> relays_;
+  std::vector<Candidate> early_, theirs_; // theirs_: for a way of ours that comes later
   std::map<Bytes, Asked> asked_;
   size_t chosen_ = size_t(-1);
   int64_t heard_ = 0, began_ = 0;

@@ -4,6 +4,7 @@
 #pragma once
 #include "loop.h"
 #include <algorithm>
+#include <atomic>
 #include <chrono>
 #include <cmath>
 #include <limits>
@@ -39,7 +40,7 @@ public:
   }
   void drop() { clear(), has_ = false, since_ = 0; }
 
-  static inline uint64_t count = 0; // of all of them, for the log
+  static inline std::atomic<uint64_t> count{0}; // of all of them, on any thread, for the log
 
 private:
   void schedule(int ms) {

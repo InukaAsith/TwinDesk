@@ -4,6 +4,8 @@
 #include "../picture.h"
 #include "../screen.h"
 #include "win.h"
+#include <imm.h>
+#include <windowsx.h>
 #include <atomic>
 #include <codecapi.h>
 #include <d3dcompiler.h>
@@ -16,6 +18,8 @@
 #include <mutex>
 #include <thread>
 #include <utility>
+
+#pragma comment(lib, "imm32.lib")
 
 namespace td {
 namespace {
@@ -121,6 +125,12 @@ public:
     if (win_) PostMessageW(win_, kFront, 0, 0);
   }
 
+  void onHand(std::function<void(const Hand &)> fn) override {
+    std::lock_guard<std::mutex> l(tell_);
+    hand_ = fn;
+  }
+  void input(bool on) override { hands_.on(on); }
+
 private:
   enum : UINT { kEnd = WM_APP, kTitle, kFront, kShape };
 
@@ -141,7 +151,7 @@ private:
 
   // The window takes the picture's shape, in the room it has: a portrait screen isn't a small one between black bars.
   static void shape(HWND win, int w, int h) {
-    if (IsZoomed(win) || IsIconic(win)) return;
+    if (IsZoomed(win) || IsIconic(win) || !(GetWindowLongPtrW(win, GWL_STYLE) & WS_CAPTION)) return;
     RECT out{}, in{};
     MONITORINFO m{};
     m.cbSize = sizeof m;
@@ -156,8 +166,80 @@ private:
     SetWindowPos(win, nullptr, x, y, iw, ih, SWP_NOZORDER | SWP_NOACTIVATE);
   }
 
+  // ---- the mouse and keys over it, on the window's thread ----
+
+  Hands::Box box(HWND w) const {
+    RECT r{};
+    GetClientRect(w, &r);
+    const uint64_t p = picture_;
+    return {double(r.right), double(r.bottom), double(p >> 32), double(uint32_t(p))};
+  }
+  void full(HWND w) {
+    const LONG_PTR style = GetWindowLongPtrW(w, GWL_STYLE);
+    if (!(style & WS_CAPTION)) {
+      SetWindowLongPtrW(w, GWL_STYLE, style | WS_OVERLAPPEDWINDOW);
+      SetWindowPlacement(w, &before_);
+      SetWindowPos(w, nullptr, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_FRAMECHANGED);
+      return;
+    }
+    MONITORINFO m{};
+    m.cbSize = sizeof m, before_.length = sizeof before_;
+    if (!GetWindowPlacement(w, &before_) || !GetMonitorInfoW(MonitorFromWindow(w, MONITOR_DEFAULTTONEAREST), &m)) return;
+    SetWindowLongPtrW(w, GWL_STYLE, style & ~LONG_PTR(WS_OVERLAPPEDWINDOW));
+    SetWindowPos(w, HWND_TOP, m.rcMonitor.left, m.rcMonitor.top, m.rcMonitor.right - m.rcMonitor.left, m.rcMonitor.bottom - m.rcMonitor.top, SWP_FRAMECHANGED);
+  }
+  bool key(HWND w, WPARAM vk, LPARAM b, bool down) {
+    if (vk == VK_F9) return true; // today's window has its numbers there
+    if (vk == VK_F11) {
+      if (down && !(b & (1 << 30))) full(w);
+      return true;
+    }
+    int scan = int(b >> 16 & 0xff);
+    bool e0 = (b >> 24 & 1) != 0;
+    if (!scan) { // typed by a program
+      const UINT s = MapVirtualKeyW(UINT(vk), MAPVK_VK_TO_VSC_EX);
+      scan = int(s & 0x7f), e0 = (s & 0xff00) == 0xe000;
+    }
+    return hands_.key(keyOfScan(scan, e0), down);
+  }
+  void pressed(HWND w, int which, bool down, LPARAM b) {
+    hands_.button(which, down, GET_X_LPARAM(b), GET_Y_LPARAM(b), box(w));
+    if (hands_.holds()) SetCapture(w); // a drag goes on outside the window
+    else if (GetCapture() == w) ReleaseCapture();
+  }
+  void rolled(HWND w, WPARAM a, LPARAM b, bool across) {
+    POINT p{GET_X_LPARAM(b), GET_Y_LPARAM(b)};
+    ScreenToClient(w, &p);
+    const double by = GET_WHEEL_DELTA_WPARAM(a) * 100.0 / WHEEL_DELTA;
+    hands_.wheel(across ? by : 0, across ? 0 : -by, p.x, p.y, box(w));
+  }
+  void went(HWND w, LPARAM b) { // a mouse may say it a thousand times a second
+    hands_.move(GET_X_LPARAM(b), GET_Y_LPARAM(b), box(w));
+    if (!hands_.waiting()) return;
+    const ULONGLONG now = GetTickCount64();
+    if (now - went_ >= 8) went_ = now, hands_.flush();
+    else SetTimer(w, 1, USER_TIMER_MINIMUM, nullptr);
+  }
+
   LRESULT heard(HWND w, UINT m, WPARAM a, LPARAM b) {
     switch (m) {
+      case WM_MOUSEMOVE: return went(w, b), 0;
+      case WM_TIMER: return KillTimer(w, 1), went_ = GetTickCount64(), hands_.flush(), 0;
+      case WM_LBUTTONDOWN: case WM_LBUTTONUP: return pressed(w, 0, m == WM_LBUTTONDOWN, b), 0;
+      case WM_RBUTTONDOWN: case WM_RBUTTONUP: return pressed(w, 1, m == WM_RBUTTONDOWN, b), 0;
+      case WM_MBUTTONDOWN: case WM_MBUTTONUP: return pressed(w, 2, m == WM_MBUTTONDOWN, b), 0;
+      case WM_XBUTTONDOWN: case WM_XBUTTONUP: return pressed(w, GET_XBUTTON_WPARAM(a) == XBUTTON1 ? 3 : 4, m == WM_XBUTTONDOWN, b), TRUE;
+      case WM_MOUSEWHEEL: case WM_MOUSEHWHEEL: return rolled(w, a, b, m == WM_MOUSEHWHEEL), 0;
+      case WM_KEYDOWN: case WM_SYSKEYDOWN: if (key(w, a, b, true)) return 0; break;
+      case WM_KEYUP: case WM_SYSKEYUP: if (key(w, a, b, false)) return 0; break;
+      case WM_SYSCHAR: if (hands_.on()) return 0; break; // else it rings, or opens the window's menu
+      case WM_SETFOCUS: return hands_.focus(true), 0;
+      case WM_KILLFOCUS: return hands_.focus(false), 0;
+      case WM_SETCURSOR: {
+        POINT p{};
+        if (LOWORD(b) != HTCLIENT || !GetCursorPos(&p) || !ScreenToClient(w, &p) || !hands_.over(p.x, p.y, box(w))) break;
+        return SetCursor(nullptr), TRUE;
+      }
       case WM_CLOSE: return ShowWindow(w, SW_HIDE), tell("closed"), 0; // whoever made the view ends it
       case WM_SIZE:
         if (a == SIZE_MINIMIZED) small_ = true, tell("minimized");
@@ -196,7 +278,7 @@ private:
   void sized(int w, int h) {
     if (w == w_ && h == h_) return;
     if (win_ && (!w_ || !h_ || std::abs(double(w_) / h_ - double(w) / h) > 0.02 * w_ / h_)) PostMessageW(win_, kShape, WPARAM(w), LPARAM(h));
-    w_ = w, h_ = h;
+    w_ = w, h_ = h, picture_ = uint64_t(uint32_t(w)) << 32 | uint32_t(h);
   }
 
   bool setUp(const Picture &p) {
@@ -392,6 +474,14 @@ private:
   }
 
   void pump(const std::string &title, std::promise<HWND> &made) {
+    hands_.say = [this](const Hand &h) {
+      std::function<void(const Hand &)> fn;
+      {
+        std::lock_guard<std::mutex> l(tell_);
+        fn = hand_;
+      }
+      if (fn) fn(h);
+    };
     WNDCLASSW c{};
     c.lpfnWndProc = [](HWND w, UINT m, WPARAM a, LPARAM b) -> LRESULT {
       if (m == WM_NCCREATE) SetWindowLongPtrW(w, GWLP_USERDATA, LONG_PTR(reinterpret_cast<CREATESTRUCTW *>(b)->lpCreateParams));
@@ -403,6 +493,7 @@ private:
     c.hCursor = LoadCursorW(nullptr, MAKEINTRESOURCEW(32512)); // the arrow
     RegisterClassW(&c);
     HWND w = CreateWindowExW(0, c.lpszClassName, wide(title).c_str(), WS_OVERLAPPEDWINDOW | WS_VISIBLE, CW_USEDEFAULT, CW_USEDEFAULT, 960, 640, nullptr, nullptr, c.hInstance, this);
+    if (w) ImmAssociateContext(w, nullptr); // an input method would keep keys
     made.set_value(w);
     if (!w) return;
     MSG m;
@@ -412,6 +503,11 @@ private:
   std::mutex m_, tell_;
   std::function<void(const char *)> told_; // under tell_, as what's next
   const char *state_ = nullptr;
+  std::function<void(const Hand &)> hand_;
+  Hands hands_;
+  std::atomic<uint64_t> picture_{0}; // w_ and h_, for the window's thread
+  ULONGLONG went_ = 0; // that thread's, as the next
+  WINDOWPLACEMENT before_{};
   bool small_ = false; // the window's thread
   bool ok_ = false, canDraw_ = false, tear_ = false;
   std::promise<bool> started_;

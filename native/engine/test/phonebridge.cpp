@@ -19,10 +19,11 @@ int main() {
   std::unique_ptr<AdbUse> use;
   std::unique_ptr<PhoneBridge> b;
   Json around, known; // around: how things are outside
-  PhoneDrive::State state;
+  PhoneKvm::State state;
   bool driving = false, stays = false;
   std::function<void(double)> progress;
   std::function<void(const std::string &, const std::string &)> apk;
+  std::function<void(const adb::Args &, int, Adb::Done)> run;
   std::string line;
   for (; std::getline(std::cin, line);) {
     Json m;
@@ -50,7 +51,7 @@ int main() {
         say("run", Json::List{l, ms});
         asked.push_back([done](const Json &r) { if (done) done({r["code"].i(), r["out"].s(), r["err"].s()}); });
       };
-      c.run = [&, raw](const adb::Args &args, int ms, Adb::Done done) { use->around(args, done, [=](Adb::Done d) { raw(args, ms, d); }); };
+      c.run = run = [&, raw](const adb::Args &args, int ms, Adb::Done done) { use->around(args, done, [=](Adb::Done d) { raw(args, ms, d); }); };
       c.devices = [&](std::function<void(std::vector<adb::Device>)> done) {
         say("devices");
         asked.push_back([done](const Json &r) {
@@ -110,14 +111,14 @@ int main() {
       h.netMicAudio = [](const Json &v) { say("netMicAudio", v); };
       h.screenState = [](const Json &v) { say("screen", v); };
       PhoneBridge::Hand hand;
-      hand.know = [&](const PhoneDrive::State &s) { state = s; };
+      hand.know = [&](const PhoneKvm::State &s) { state = s; };
       hand.session = [](int n, const std::string &serial) { say("session", Json::List{n, serial}); };
       hand.use = [](int, bool back) { say("use", back); };
       hand.stop = [&](int n, bool lost) { say("stop", n), ends |= lost && !stays; };
       hand.leave = [&] { if (std::exchange(driving, false)) say("leave"), ends = true; };
       hand.clipboard = [](int n) { say("clipboard", n); };
       PhoneBridge::Options o;
-      o.os = mac ? PhoneDrive::Mac : a.is("windows") ? PhoneDrive::Windows : PhoneDrive::Linux;
+      o.os = mac ? PhoneKvm::Mac : a.is("windows") ? PhoneKvm::Windows : PhoneKvm::Linux;
       o.several = several, o.settings = m["settings"], o.known = m["known"];
       state = {};
       b = std::make_unique<PhoneBridge>(clock, c, *use, o, h, hand);
@@ -151,6 +152,11 @@ int main() {
     if (what == "apk") std::exchange(apk, nullptr)(a.s(), x.s());
     if (what == "hold") b->relayHold(a.yes());
     if (what == "nudge") b->nudge();
+    if (what == "use") {
+      adb::Args args;
+      for (const Json &s : a.list()) args.push_back(s.s());
+      run(args, 15000, nullptr);
+    }
     if (what == "wait") b->waitSerial(a.i(), [](const std::string &s) { say("serial", s); });
     if (ends) b->driving(driving = false);
     const auto &s = state;

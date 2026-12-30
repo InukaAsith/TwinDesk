@@ -103,11 +103,13 @@ function make(dir, several) {
   b.on('change', () => say('change'));
   b.on('save', () => say('save', o.settings.phone));
   b.on('popup', (where, m) => say('popup', [where, m]));
-  // The pointer's half is phonedrive.js's.
+  // The pointer's half is phonekvm.js's.
   b._kvmEnd = (tell) => { b.kvm = null; if (!tell) say('leave'); };
   b._goHome = b._hover = () => {};
   b.rest.woke = () => { say('use', b.rest.back); b.rest.back = false; };
   b.known = new Set(chance(0.4) ? ['p'] : []);
+  if ((o.quiet = chance(0.12))) o.settings.phone = { input: 'phone', inputPicked: true, adbHold: false };
+  else if ((o.lost = chance(0.08))) { b.known.add('p'); o.settings.phone = { input: 'adb', inputPicked: true }; }
   return b;
 }
 // The single-device ones make an Adb of their own.
@@ -139,7 +141,7 @@ const audio = () => maybe(maybe(maybe({}, 'receive', [true, false], 0.6), 'micRe
 const info = () => ({ display: pick([null, { w: 1080, h: 2400, dpi: 420 }]), caps: pick([[], ['mirror.native'], ['tv'], ['tv', 'mirror.native']]), unbound: chance(0.3) });
 const adbState = () => ({ devOptions: chance(0.8), wifi: chance(0.8), canEnable: chance(0.4), address: pick([IP, IP, OWN, '', `::ffff:${OWN}`]), port: pick([0, 37001, 41234]), net: chance(0.93), ...(chance(0.05) ? { hotspot: true } : {}) });
 const address = () => { const c = o.server.current; return pick([c && c.address ? c.address.replace(/^::ffff:/, '') : IP, IP, IP, OWN]); };
-const SERIALS = () => [`${address()}:${pick([5555, 37001, 41234])}`, `${address()}:5555`, `adb-X (${address()})._adb-tls-connect._tcp`, `${IP}5:5555`, 'USB123', 'USB123', 'emulator-5554'];
+const SERIALS = () => [`${address()}:${pick([5555, 37001, 41234])}`, `${address()}:5555`, `adb-X (${address()})._adb-tls-connect._tcp`, `${IP}5:5555`, `adb-Y (1${IP})._adb-tls-connect._tcp`, 'USB123', 'USB123', 'emulator-5554'];
 const ports = () => Array.from({ length: int(0, 3) }, () => ({ type: pick(['connect', 'connect', 'pairing']), address: address(), port: pick([37001, 40000, 41234, 0]) }));
 function answer(w) {
   const bad = chance(0.12), text = () => pick(['failed to connect', 'failed to authenticate', 'error: unauthorized', '', 'No route to host', 'x\nlast words']);
@@ -164,6 +166,15 @@ function message() {
 }
 function step() {
   const { b, several, waits } = o, k = r(), here = o.server.current;
+  if (o.lost && here && k < 0.985) { // on, but never found: looked for ever more seldom
+    if (!o.phone.adb) return ['adb', { devOptions: true, wifi: true, canEnable: false, address: '', port: 37001, net: true }];
+    if (waits.length) return ['answer', waits[0].kind === 'run' ? { code: 0, out: '', err: '' } : { list: [], ok: false, text: 'failed to connect' }];
+    return ['pass', pick([3000, 3000, 3000, 1500])];
+  }
+  if (o.quiet && b.state === 'ready' && k < 0.97) { // nothing but a window that uses adb now and then: it's let go of in between
+    if (waits.length) return ['answer', { code: 0, out: '', err: '', list: [], ok: true, text: '' }];
+    return k < 0.3 && b.serial ? ['use', ['-s', b.serial, 'forward', ...(chance(0.5) ? ['tcp:0', 'localabstract:x'] : ['--remove', 'tcp:5'])]] : ['pass', pick([3000, 10000, 61000])];
+  }
   if (!here && k < 0.5) return ['client', peerOf(several ? 'p' : pick(['p', 'p', 'p', 'q', 'i', 'm']))];
   if (o.starting && k < 0.5) return ['started', chance(0.88) ? null : pick(['stopped', 'the server said no'])];
   if (waits.length && k < 0.72) return ['answer', answer(waits[0])];
@@ -185,7 +196,8 @@ function step() {
   if (x < 0.82 && o.apk) return chance(0.4) ? ['progress', r()] : ['apk', '/x/full.apk', chance(0.15) ? 'GitHub didn’t answer (500)' : ''];
   if (x < 0.84 && several) return ['hold', chance(0.5)];
   if (x < 0.86) return ['nudge'];
-  if (x < 0.88 && b.waitSerial) return ['wait', pick([2000, 60000])];
+  if (x < 0.875 && b.serial) return ['use', ['-s', b.serial, ...pick([['forward', 'tcp:0', 'localabstract:x'], ['forward', '--remove', 'tcp:5'], ['forward', '--list'], ['shell', 'ls']])]]; // a window's
+  if (x < 0.89 && b.waitSerial) return ['wait', pick([2000, 60000])];
   if (x < 0.91 && here) return ['transport', { ...here, transport: pick(['wifi', 'ble', 'usb']) }];
   if (several) return !b.polling && here && x < 0.95 ? ['closed', null] : here ? ['pass', 3000] : ['client', peerOf('p')]; // theirs goes wrong when its phone leaves during a look
   return x < 0.96 ? ['client', peerOf(pick(['p', 'p', 'p', 'q', 'q', 'i', 'm']))] : ['closed', chance(0.7) ? null : here];
@@ -246,6 +258,7 @@ const tidy = (l) => [...l.filter((e) => !LAST.includes(e[0])), ...LAST.flatMap((
       if (what === 'apk') { const { done, fail } = o.apk; o.apk = null; if (x) fail(new Error(x)); else done(a); }
       if (what === 'hold') b.relayHold(a);
       if (what === 'nudge') b.rest.nudge();
+      if (what === 'use') b.adb.run(a);
       if (what === 'wait') b.waitSerial(a).then((v) => say('serial', v || ''));
       await settle();
       if (oops.length) throw oops[0];

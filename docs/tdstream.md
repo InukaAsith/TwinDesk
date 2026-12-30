@@ -19,14 +19,12 @@ One UDP socket, each lane with its own AES-256-GCM keys and packet numbers:
 
 | Lane | Direction | A lost packet |
 |---|---|---|
-| Picture | sharer to viewer | rebuilt from repair packets (Reed-Solomon), else asked for (three times when near, once from far away), else the next frame is drawn on top of the last one shown |
+| Picture | sharer to viewer | rebuilt from repair packets (Reed-Solomon), else asked for once, else the next frame is drawn on top of the last one shown |
 | Report | viewer to sharer | the next one repeats it |
 | Input: pointer, scrolling, clicks, keys, cursor shape | both | totals heal by themselves; clicks and keys go three times, count once, in order |
 | Sound | sharer to viewer | each packet carries the two before it |
 
 - Pictures never queue. The encoder is asked for a frame when the line is free, at the size it carries now.
-- A line that pauses (Wi-Fi looking for other networks) has lost nothing yet: the viewer starts nobody over for it, and the sharer sends
-  one picture in 100 ms until it hears something again.
 - A queue building up in the network lowers the rate at once. Lost packets alone don't: they get more repairs.
 - No clock and no sockets in the core, so the tests run a minute of sharing in a moment.
 
@@ -39,7 +37,7 @@ encoding, decoding and drawing.
 
 | Message | Direction | |
 |---|---|---|
-| `tds.offer {session, port, key, width, height}` | sharer to viewer | its UDP port; `key`: 32 random bytes as hex, new each time |
+| `tds.offer {session, port, key, width, height, audio?}` | sharer to viewer | its UDP port; `key`: 32 random bytes as hex, new each time |
 | `tds.answer {session, port}` | viewer to sharer | the viewer's port. Both send to the other, so it's enough if one side's firewall lets the other in |
 | `tds.stop {session}` | sharer to viewer | |
 | `tds.leave {session, why?}` | viewer to sharer | the line didn't come up in 6 s, was silent for 5 s, or the window closed |

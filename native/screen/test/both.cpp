@@ -33,7 +33,8 @@ int main(int, char **argv) {
     Json paired;
     bool has = true, there = false; // TdStream here; and there
     PcScreen::Config cfg;
-    std::string last;
+    std::string last, sound; // sound: the source that goes with the screen
+    bool mute = false;
     RoleSwap in, out; // linux/peer.js: the one that hosts
 
     Screens::Hooks s;
@@ -53,6 +54,8 @@ int main(int, char **argv) {
     s.inputAllowed = [] { return true; };
     s.input = [&](const Json &m, const ScreenRect &) { say(Json::List{"input", m}); };
     s.config = [&] { return cfg; };
+    s.sound = [&](auto fn) { fn(sound, ""); };
+    s.playing = [&] { return Json{{"on", !mute}, {"volume", 1}}; };
     s.log = [&](const std::string &t) { say(Json::List{"log", t}); };
     s.change = [&] {
       if (!screens) return;
@@ -131,6 +134,8 @@ int main(int, char **argv) {
         else if (op == "config") {
           if (m.has("maxHeight")) cfg.maxHeight = m["maxHeight"].i();
           if (m.has("codec")) cfg.codec = m["codec"].s();
+          if (m.has("sound")) sound = m["sound"].s(), cfg.sound = !sound.empty();
+          if (m.has("mute")) mute = m["mute"].yes(), screens->applyAudio();
           if (m.has("steady")) cfg.steady = m["steady"].yes();
           screens->pcScreen().apply();
         }

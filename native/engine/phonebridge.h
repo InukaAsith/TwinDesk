@@ -1,6 +1,6 @@
 // TwinDesk — Copyright (C) 2026 inukaasith, Erdoğan Yeşil. GPL-3.0, see LICENSE.
 // The way to an Android phone through adb, by itself: {linux,windows,mac}/{,mesh/}phone-bridge.js but for the mouse and keyboard
-// (phonedrive.h), with shared/{adbrest,listenerfix,clippoll}.js. It finds the phone, connects, pairs with its code, sets it up, keeps one
+// (phonekvm.h), with shared/{adbrest,listenerfix,clippoll}.js. It finds the phone, connects, pairs with its code, sets it up, keeps one
 // control session, lets go of adb while nothing uses it, says where its sound comes from, and puts the full app on it.
 // One for the phone here with a single device; one for each phone with several (`several`).
 //
@@ -8,7 +8,7 @@
 // asked for and never waited for.
 #pragma once
 #include "adb.h"
-#include "phonedrive.h"
+#include "phonekvm.h"
 
 namespace td {
 
@@ -43,7 +43,7 @@ private:
 
 class PhoneBridge {
 public:
-  using Os = PhoneDrive::Os;
+  using Os = PhoneKvm::Os;
   struct Peer {
     std::string id, name, os, address, transport;
     int session = 0; // another number for each it makes
@@ -69,12 +69,12 @@ public:
     std::string active;       // the app in front
   };
   struct Hand { // on Input's thread
-    std::function<void(const PhoneDrive::State &)> know;
+    std::function<void(const PhoneKvm::State &)> know;
     // AdbUse::begin when it starts and end when it ended, whoever ended it: the phone isn't let go of under it.
     std::function<void(int n, const std::string &serial)> session; // starts a control-only one: started(n) or failed later, then ended(n) and copied(n)
-    std::function<void(int n, bool back)> use;  // PhoneDrive::up with it
-    std::function<void(int n, bool lost)> stop; // ends it; in use, it's PhoneDrive::lost or drop. ended(n) isn't told
-    std::function<void()> leave;                // PhoneDrive::end(false), and what PhoneInput still had
+    std::function<void(int n, bool back)> use;  // PhoneKvm::up with it
+    std::function<void(int n, bool lost)> stop; // ends it; in use, it's PhoneKvm::lost or drop. ended(n) isn't told
+    std::function<void()> leave;                // PhoneKvm::end(false), and what PhoneInput still had
     std::function<void(int n)> clipboard;       // asks for it
   };
   struct Hooks {
@@ -99,7 +99,7 @@ public:
     std::function<void(const Json &)> netAudio, netMicAudio, screenState;
   };
   struct Options {
-    Os os = PhoneDrive::Linux;
+    Os os = PhoneKvm::Linux;
     bool several = false;
     Json settings;           // phone, audio, rezume, kvm, keys
     Json known = Json::List{}; // as saveKnown last had it
@@ -176,7 +176,7 @@ private:
     };
   }
   const Json &phone_() const { return s_["phone"]; }
-  bool mac() const { return o_.os == PhoneDrive::Mac; }
+  bool mac() const { return o_.os == PhoneKvm::Mac; }
   bool alone() const { return mac() && !o_.several; } // the Mac's with a single device is careful in its own way
   bool here() const { return now_ && now_->os == "android"; }
   bool current(const Peer &p) const { return p.os == "android" && (!alone() || (now_ && p.session == now_->session && !bound_.empty() && p.id == bound_)); }
@@ -274,7 +274,7 @@ private:
   int clipTimer_ = 0;
   std::string lastClip_;
 
-  std::string told_; // PhoneDrive's state, in words
+  std::string told_; // PhoneKvm's state, in words
   std::map<std::string, std::string> logged_;
   struct Waiting {
     int id;

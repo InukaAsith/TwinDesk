@@ -325,6 +325,7 @@ LinkSockPtr Link::socket(const std::string &address, int port, bool ble) {
     const auto s = me.lock();
     if (!s || binary) return;
     s->lastRx = loop_.now();
+    if (heard && authed_ && s == ws_) heard();
     if (s == ws_ || s == alt_) onMessage(text, s);
     else if (s == pending_) onPending(text);
   };

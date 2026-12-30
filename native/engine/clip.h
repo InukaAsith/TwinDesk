@@ -33,12 +33,57 @@ struct Board {
   virtual void decode(Bytes png, std::function<void(Look)> fn) = 0; // null: not a picture. Its size was checked before
   // The Mac's: tells of copies while on (Clip::copied); a text from another Apple device takes seconds and may not come.
   virtual void watch(bool) {}
+  virtual void files(std::function<void(bool)> fn) { fn(false); } // files were copied: their names on it aren't the copy
   virtual void remoteText(std::function<void(std::optional<std::string>)> fn) { fn({}); }
 };
 
-class Clip {
+// What the clipboard with several devices and the one with a single device (clipone.h) both do.
+class ClipBase {
 public:
   enum Sys { Linux, Windows, Mac };
+  struct Copy { // the Mac's word on a copy
+    bool concealed = false, remote = false, initial = false;
+  };
+
+protected:
+  using Text = std::optional<std::string>;
+  ClipBase(Clock &c, Board &b, Sys sys, std::function<void(const std::string &)> log) : clock_(c), board_(b), sys_(sys), log_(std::move(log)) {}
+  ~ClipBase() = default;
+  ClipBase(const ClipBase &) = delete;
+  ClipBase &operator=(const ClipBase &) = delete;
+
+  template <class F> auto safe(F f) { // nothing of ours runs once we're gone
+    return [this, w = std::weak_ptr<int>(alive_), f = std::move(f)](auto &&...a) mutable {
+      if (!w.lock()) return;
+      if (busy_) later_.push_back([f, l = std::make_tuple(std::decay_t<decltype(a)>(a)...)]() mutable { std::apply(f, l); });
+      else f(std::forward<decltype(a)>(a)...);
+    };
+  }
+  // A picture is opened on another thread. Until it is, nothing of the clipboard goes on, as in the JavaScript, whose one
+  // thread opens it: what comes meanwhile waits its turn. The rest of the engine doesn't wait.
+  void open(Board::Bytes png, std::function<void(const Board::Look &)> fn);
+  void log(const std::string &s) const { if (log_) log_("[clip] " + s); }
+  void put(const std::string &text, std::function<void(std::string)> landed); // Linux: says what's on it afterwards
+
+  Clock &clock_;
+  Board &board_;
+  const Sys sys_;
+  std::shared_ptr<int> alive_ = std::make_shared<int>(0);
+  Text seen_; // by the instant mode's look
+  uint64_t putting_ = 0;
+  bool busy_ = false; // open()
+  std::deque<std::function<void()>> later_;
+
+private:
+  void putCheck(uint64_t turn, const std::string &text, const Text &before, size_t n, std::function<void(std::string)> landed);
+  std::function<void(const std::string &)> log_;
+  uint64_t puts_ = 0;
+  bool putWarned_ = false;
+};
+
+class Clip : private ClipBase {
+public:
+  using ClipBase::Sys, ClipBase::Copy, ClipBase::Linux, ClipBase::Windows, ClipBase::Mac;
   struct Peer {
     std::string id, name;
     bool mesh = true;
@@ -60,14 +105,8 @@ public:
     std::function<void(const Json &what)> popup; // {key, vars}
     std::function<void(const std::string &)> log;
   };
-  struct Copy { // the Mac's word on a copy
-    bool concealed = false, remote = false, initial = false;
-  };
-
   Clip(Clock &c, Board &b, Sys sys, std::string self, Hooks h);
   ~Clip();
-  Clip(const Clip &) = delete;
-  Clip &operator=(const Clip &) = delete;
 
   // From the links.
   void message(const std::string &from, const Json &m, const void *socket = nullptr); // clip, clip.*
@@ -99,18 +138,6 @@ private:
     uint64_t epoch = 0, paste = 0;
     int timer = 0;
   };
-  using Text = std::optional<std::string>;
-  template <class F> auto safe(F f) { // nothing of ours runs once we're gone
-    return [this, w = std::weak_ptr<int>(alive_), f = std::move(f)](auto &&...a) mutable {
-      if (!w.lock()) return;
-      if (busy_) later_.push_back([f, l = std::make_tuple(std::decay_t<decltype(a)>(a)...)]() mutable { std::apply(f, l); });
-      else f(std::forward<decltype(a)>(a)...);
-    };
-  }
-  // A picture is opened on another thread. Until it is, nothing of the clipboard goes on, as in the JavaScript, whose one
-  // thread opens it: what comes meanwhile waits its turn. The rest of the engine doesn't wait.
-  void open(Board::Bytes png, std::function<void(const Board::Look &)> fn);
-
   const Json &cfg() const { return h_.settings(); }
   std::vector<std::string> ids() const;
   bool here(const std::string &id) const;
@@ -125,7 +152,6 @@ private:
   bool anyAccepts() const;
   void sendPolicy(const std::string &id);
   void changed() { if (h_.change) h_.change(); }
-  void log(const std::string &s) const { if (h_.log) h_.log("[clip] " + s); }
   void skip(const std::string &why);
   void remember(clip::Item i, std::optional<double> at = {});
   void read(std::function<void(std::string)> fn); // not called if it can't be read
@@ -138,8 +164,6 @@ private:
   void took(const std::string &text, const std::string &from);
   void consider(const std::string &why, const std::string &text, bool concealed);
   void publish(const std::string &why, const std::string &text);
-  void put(const std::string &text, std::function<void(std::string)> landed); // Linux: says what's on it afterwards
-  void putCheck(uint64_t turn, const std::string &text, const Text &before, size_t n, std::function<void(std::string)> landed);
 
   // The Mac's order of reads and writes: a clip that comes in goes before a copy being read.
   void macSend(const std::string &why);
@@ -172,12 +196,8 @@ private:
   void awayPolicy(const std::string &id, const Json &m);
   void awayGot(const std::string &from, const Json &m);
 
-  Clock &clock_;
-  Board &board_;
-  const Sys sys_;
   const std::string self_;
   Hooks h_;
-  std::shared_ptr<int> alive_ = std::make_shared<int>(0);
   clip::Pool pool_;
   clip::Latest latest_;
   clip::Recent recent_;
@@ -187,13 +207,9 @@ private:
   std::string skip_; // why the last one stayed
 
   int poll_ = 0;
-  Text seen_;
   std::string formats_;
   bool watched_ = false, copied_ = false;
   int ticks_ = 0;
-
-  uint64_t putting_ = 0, puts_ = 0;
-  bool putWarned_ = false;
 
   std::string pictureSent_, pictureReceived_; // their looks
   std::string kept_; // why the last picture stayed here
@@ -202,9 +218,6 @@ private:
   uint64_t readSequence_ = 0, receiveSequence_ = 0, applied_ = 0;
   int reads_ = 0, receiving_ = 0;
   std::string pending_;
-
-  bool busy_ = false; // open()
-  std::deque<std::function<void()>> later_;
 };
 
 } // namespace td

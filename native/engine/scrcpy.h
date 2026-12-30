@@ -58,6 +58,8 @@ public:
   // ---- what it's told ----
   void touch(int action, int64_t pointer, double x, double y, double w, double h, double pressure = 1, int actionButton = 0, int buttons = 0) override; // -1: the mouse
   void mouse(int action, double x, double y, double w, double h, int actionButton, int buttons) override { touch(action, -1, x, y, w, h, buttons ? 1 : 0, actionButton, buttons); }
+  bool fingers() const override { return true; }
+  void finger(int action, int64_t which, double x, double y, double w, double h) override { touch(action, which, x, y, w, h); }
   void scroll(double x, double y, double w, double h, double hs, double vs, int buttons = 0) override;
   void key(int action, double keycode, double meta = 0, const std::string &text = "") override;
   void text(const std::string &s) override;

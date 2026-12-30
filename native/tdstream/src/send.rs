@@ -65,7 +65,12 @@ pub struct Sender {
     queued: usize,
     frame: u32,
     base_ref: u32,   // the frame the next one is drawn on
-    refreshed: Option<(u32, u64)>,
+    refreshed: Option<(u32, u64)>, // what the viewer had when it asked to start over, and when that was last answered
+    /// Each wish to start over is answered, by a key frame. Off, one that comes while the encoder is busy is mostly lost:
+    /// the viewer often mends itself meanwhile, but one whose decoder needs a key frame stands still for longer.
+    pub strict: bool,
+    unanswered: bool, // … not answered yet
+    answer: u32, // the frame that does
     next_at: u64,
     out: BTreeMap<u64, Out>,
     pub rate: f64,
@@ -81,10 +86,10 @@ pub struct Sender {
     loss_long: f64, // over ten times as many packets: a calm moment doesn't end the repairs
     judged: u64,
     hold: u64,
+    raised: u64,
+    heard: u64,
     pub restarts: u64, // times the viewer had to start over
     pub paused: u64,   // µs the line carried nothing, in all
-    asked: u64, // the last picture sent into a silence
-    raised: u64,
     unheard: Option<u64>, // the first packet since the viewer last said something
     pub overhead: f64,
     burst: f64,      // packets lost in a row, on average
@@ -108,6 +113,9 @@ impl Sender {
             frame: 0,
             base_ref: 0,
             refreshed: None,
+            strict: false,
+            unanswered: false,
+            answer: 0,
             next_at: 0,
             out: BTreeMap::new(),
             cap: None,
@@ -122,10 +130,10 @@ impl Sender {
             loss_long: 0.0,
             judged: 0,
             hold: 0,
+            raised: 0,
+            heard: 0,
             restarts: 0,
             paused: 0,
-            asked: 0,
-            raised: 0,
             unheard: None,
             overhead: 0.0,
             burst: 1.0,
@@ -154,15 +162,7 @@ impl Sender {
             return None;
         }
         // Not a word of these in all that time: they're lost, not on their way.
-        let long = self.rtt + self.rtt / 2 + 60_000;
-        let old = now.saturating_sub(long);
-        // Nor of anything else: the line pauses. More pictures would only queue in it; now and then one, to ask.
-        if self.judged > 0 && self.unheard.is_some_and(|at| at < old) {
-            if now < self.asked + 100_000 {
-                return None;
-            }
-            self.asked = now;
-        }
+        let old = now.saturating_sub(self.rtt + self.rtt / 2 + 60_000);
         for o in self.out.values_mut().take_while(|o| o.at < old).filter(|o| !o.judged) {
             o.judged = true;
             self.flying = self.flying.saturating_sub(o.size);
@@ -182,6 +182,14 @@ impl Sender {
     pub fn push(&mut self, now: u64, capture: u64, refs: u32, data: &[u8]) -> u32 {
         self.frame += 1;
         let id = self.frame;
+        if self.strict && refs != 0 && refs != self.base_ref {
+            // The viewer asked to start over while the encoder had this one in hand: it can't draw it, and the
+            // wish still stands.
+            return id;
+        }
+        if self.unanswered {
+            (self.unanswered, self.answer) = (false, id);
+        }
         let cut = Cut::of(data.len());
         let mut shards: Vec<Vec<u8>> = data.chunks(cut.size).map(|c| c.to_vec()).collect();
         shards.resize(cut.n, vec![]);
@@ -257,6 +265,9 @@ impl Sender {
             };
             let (pkt, seq) = self.seal.seal(VIDEO, &[&v.write(now as u32), &k.data[i]]);
             self.flying += size;
+            if let Some(r) = self.refreshed.as_mut().filter(|_| self.strict && f == self.answer) {
+                r.1 = now;
+            }
             self.unheard.get_or_insert(now);
             self.out.insert(seq, Out { at: now, size, frame: f, resend, came: false, judged: false });
             // A timer that wakes late may catch up a millisecond, not more.
@@ -273,6 +284,7 @@ impl Sender {
         }
         let Some((FEEDBACK, _, body)) = self.open.open(pkt) else { return };
         let Some(f) = Feedback::read(&body) else { return };
+        self.heard = now;
         if let Some(at) = self.unheard.take().filter(|at| at + self.rtt + self.rtt / 2 + 60_000 < now) {
             self.paused += now - at;
         }
@@ -280,10 +292,12 @@ impl Sender {
         if f.refresh {
             // The viewer gave up on a frame: go on from the last one it has, now. Asked again within a round
             // trip is the same wish.
-            let same = self.refreshed.is_some_and(|(s, at)| s == f.shown && now < at + self.rtt + self.rtt / 2 + 15_000);
+            // The answer, a large frame, may still be in the encoder or on its way out: then it's the same wish too.
+            let same = self.refreshed.is_some_and(|(s, at)| s == f.shown && ((self.strict && self.unanswered) || now < at + self.rtt + self.rtt / 2 + 15_000));
             if !same && f.shown <= self.frame {
                 self.refreshed = Some((f.shown, now));
                 self.restarts += 1;
+                self.unanswered = true;
                 self.queue.clear();
                 self.queued = 0;
                 self.base_ref = f.shown;

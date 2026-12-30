@@ -2,6 +2,7 @@
 // The host's side with several devices at once (docs/mesh.md): {linux,windows,mac}/mesh/server.js. Each device has a
 // session of its own; one of them is the primary. engine/test/meshserver.js holds it against them.
 #pragma once
+#include "http.h"
 #include "meshpairing.h"
 #include "quiet.h"
 #include "oneport.h"
@@ -54,6 +55,9 @@ public:
     std::function<Json(const MeshSessionPtr &, const Json &)> offer;
     std::function<MeshSockPtr(const MeshSockPtr &, const MeshSockPtr &, const Json &)> route; // mouse and keyboard over Bluetooth
     std::function<std::string(int)> randomHex;
+    std::function<bool(const HttpServer::AskedPtr &)> request; // what isn't a WebSocket: files (filesmesh.h); false: 404
+    std::function<void()> secure; // someone's TLS is up: a hello may be about to come
+    Net *net = nullptr; // the thread those connections are on
   };
 
   MeshServer(Loop &loop, Quiet &quiet, const std::string &key, const std::string &cert, int port, std::string os, Hooks hooks);
@@ -106,6 +110,7 @@ private:
   const Hooks on_;
   const int wanted_;
   WebServer web_;
+  std::unique_ptr<HttpServer> http_; // on its port too
   std::unique_ptr<OnePort> one_;
   std::vector<MeshSessionPtr> sessions_, clients_; // every one, in the order they came; the ones that are in
   std::set<MeshSockPtr> socks_; // every one until it has closed
