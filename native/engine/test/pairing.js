@@ -1,6 +1,6 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
 // The C++ pairing against the JavaScript one it's a rewrite of: the same made-up conversations to both,
-// every answer, event and saved file compared. node engine/test/pairing.js <program> [conversations] [seed]
+// every answer, event and saved file compared. node engine/test/pairing.js <program> [conversations] [seed] [mesh]
 'use strict';
 
 const assert = require('assert');
@@ -11,7 +11,7 @@ const path = require('path');
 const Module = require('module');
 const { EventEmitter } = require('events');
 const ROOT = path.join(__dirname, '../../..');
-const [program, count = '300', seed0 = String(process.pid)] = process.argv.slice(2);
+const [program, count = '300', seed0 = String(process.pid), mesh = ''] = process.argv.slice(2);
 console.log = ((log) => (m, ...a) => { if (!/^\[pairing\]/.test(m)) log(m, ...a); })(console.log);
 
 let dir = '';
@@ -26,7 +26,7 @@ class World {
   constructor(d, sys) {
     this.dir = d; this.sys = sys; this.time = 1700000000000; this.randoms = 0; this.timers = []; this.seq = 0; this.clients = new Map(); this.waiting = []; this.log = [];
     this.busy = this.keep = this.one = false;
-    this.Pairing = require(path.join(ROOT, sys === 'win' ? 'windows' : 'linux', 'hostpair.js')).Pairing;
+    this.Pairing = require(path.join(ROOT, { win: 'windows', mac: 'mac' }[sys] || 'linux', mesh, sys === 'mac' ? 'pairing.js' : 'hostpair.js')).Pairing;
     this.start();
   }
   say(m) { this.log.push(JSON.stringify(m)); }
@@ -34,6 +34,7 @@ class World {
   inside(fn) {
     const keep = [Date.now, global.setTimeout, global.clearTimeout, P.randomHex, Ports.one];
     dir = this.dir;
+    if (this.sys === 'mac') require(path.join(ROOT, 'mac/store.js')).init(this.dir);
     Date.now = () => this.time;
     global.setTimeout = (f, ms) => { this.timers.push({ id: ++this.seq, at: this.time + ms, f }); return this.seq; };
     global.clearTimeout = (id) => { this.timers = this.timers.filter((t) => t.id !== id); };
@@ -50,7 +51,7 @@ class World {
         authenticate: (c, who, welcome, gate) => this.waiting.push({ c, who, welcome: JSON.parse(JSON.stringify(welcome, (k, v) => (k === 'relay' && v === null ? undefined : v))), gate }),
         endPhoneGrace: () => { this.say(['endPhoneGrace']); s.phoneGrace = null; }, phoneHolds: () => !!(s.current && s.current.authed && P.isPhoneOs(s.current.os)) || !!(s.phoneGrace && this.time < s.phoneGrace.until),
       });
-      const p = this.p = new this.Pairing(s, { id: 'HOST', name: 'Höst', fp: 'a'.repeat(64) }, { busy: () => this.busy, yieldTo: () => { this.say(['yieldTo']); this.busy = false; }, keep: () => this.keep });
+      const p = this.p = new this.Pairing(s, { id: 'HOST', name: 'Höst', macId: 'HOST', macName: 'Höst', fp: 'a'.repeat(64) }, mesh ? {} : { busy: () => this.busy, yieldTo: () => { this.say(['yieldTo']); this.busy = false; }, keep: () => this.keep });
       p.isWired = (v) => v === 'cable'; p.isQr = (v) => v === 'qr'; p.consumeQr = () => this.say(['consumeQr']);
       p.on('change', () => this.say(['change'])); p.on('request', () => this.say(['request']));
     });
@@ -63,6 +64,8 @@ class World {
       else if (o.op === 'closed') { if (s.current === c) s.current = null; s.emit('closed', c); }
       else if (o.op === 'respond') this.p.respond(o.allow);
       else if (o.op === 'forget') this.p.forget(o.id);
+      else if (o.op === 'grant') this.say(['grant', this.p.grantFor(structuredClone(o.who))]);
+      else if (mesh && ['clearReturn', 'expect', 'grace'].includes(o.op)) { /* not with several */ }
       else if (o.op === 'clearReturn') this.say(this.p.clearReturn(o.id));
       else if (o.op === 'expect') this.p.expect(o.id);
       else if (o.op === 'set') Object.assign(this, { busy: o.busy, keep: o.keep, one: o.one });
@@ -73,14 +76,14 @@ class World {
         for (const x of this.waiting.splice(0)) {
           const r = x.gate ? x.gate() : { ok: true };
           if (!r.ok) { s.fail(x.c, r.code, r.message); continue; }
-          if (s.current && s.current !== x.c) s.current.authed = false;
+          if (!mesh && s.current && s.current !== x.c) s.current.authed = false;
           Object.assign(x.c, x.who, { authed: true });
           s.current = x.c;
-          this.say(['in', this.number(x.c), x.who.deviceId, x.who.name, x.who.os, x.welcome, x.c.fxWanted, x.c.fx2Wanted, x.c.fxPlainWanted, x.c.ilWanted, !!x.c.automaticReturn, x.c.canRevokeReturn(), x.c.returnBase ? this.number(x.c.returnBase) : -1]);
+          this.say(['in', this.number(x.c), x.who.deviceId, x.who.name, x.who.os, x.welcome, x.c.fxWanted, x.c.fx2Wanted, ...(mesh ? [] : [x.c.fxPlainWanted]), x.c.ilWanted, ...(mesh ? [!!x.c.mesh] : [!!x.c.automaticReturn, x.c.canRevokeReturn(), x.c.returnBase ? this.number(x.c.returnBase) : -1])]);
           s.emit('client', x.c);
         }
       }
-      this.say({ list: this.p.list(), pending: this.p.pendingView(), back: this.p.returnPhone || '', timers: this.timers.length });
+      this.say({ list: this.p.list(), pending: this.p.pendingView(), ...(mesh ? {} : { back: this.p.returnPhone || '' }), timers: this.timers.length });
     });
     return this.log.splice(0).join('\n');
   }
@@ -121,6 +124,7 @@ function next(r, st) {
   if (k < 0.89) return { op: 'tick', ms: one(r, [10, 1000, 31000, 61000, 700000]) };
   if (k < 0.92) return { op: 'set', busy: r() < 0.25, keep: r() < 0.3, one: r() < 0.2 };
   if (k < 0.94) return { op: 'grace', id: one(r, ['phone', 'A', '']), ms: 30000 };
+  if (mesh && k < 0.96) return { op: 'grant', who: r() < 0.1 ? one(r, [{}, { id: 5 }, { id: 'HOST' }, { id: '' }, { id: 'x', name: 7, os: 'beos' }]) : JSON.parse(JSON.stringify({ id: r() < 0.3 ? `g${Math.floor(r() * 14)}` : id, name: one(r, ['Known', undefined, 'n💻'.repeat(40)]), os: sys })) };
   if (k < 0.96) return { op: 'expect', id };
   if (k < 0.97) return { op: 'forget', id };
   if (k < 0.98) return { op: 'clearReturn', id: one(r, [id, '']) };
@@ -128,9 +132,9 @@ function next(r, st) {
 }
 
 async function conversation(seed) {
-  const r = rng(seed), sys = seed % 2 ? 'linux' : 'win', base = fs.mkdtempSync(path.join(os.tmpdir(), 'tdpair-'));
+  const r = rng(seed), sys = mesh ? ['linux', 'win', 'mac'][seed % 3] : seed % 2 ? 'linux' : 'win', base = fs.mkdtempSync(path.join(os.tmpdir(), 'tdpair-'));
   const [a, b] = ['js', 'cpp'].map((d) => { fs.mkdirSync(path.join(base, d)); return path.join(base, d); });
-  if (seed % 7 === 0) for (const d of [a, b]) fs.writeFileSync(path.join(d, 'paired.json'), JSON.stringify([{ id: 'phone', name: 'Old', os: 'android', tokenHash: P.sha256Hex('old'), pairedAt: 5, lastSeen: 6, later: { kept: [1.25] } }, { id: 'A', name: 'No os', tokenHash: P.sha256Hex('none') }], null, 2));
+  if (seed % 7 === 0) for (const d of [a, b]) fs.writeFileSync(path.join(d, 'paired.json'), JSON.stringify([{ id: 'phone', name: 'Old', os: 'android', tokenHash: P.sha256Hex('old'), ...(mesh ? { oldHashes: [P.sha256Hex('older'), 5, P.sha256Hex('oldest')] } : {}), pairedAt: 5, lastSeen: 6, later: { kept: [1.25] } }, { id: 'A', name: 'No os', tokenHash: P.sha256Hex('none') }], null, 2));
   const c = cp.spawn(program, [b, sys], { stdio: ['pipe', 'pipe', 'inherit'] });
   c.stdin.on('error', () => {});
   let text = '', wake = null, gone = null;
@@ -142,7 +146,7 @@ async function conversation(seed) {
     for (let k = 0; k < 160; k++) {
       const o = next(r, st);
       ops.push(o);
-      if (o.op === 'msg' && (!w.clients.has(o.c) || !['preauth', 'reclaim'].includes(unauthRoute(o.m, { reclaim: true })))) continue; // server.js's gate
+      if (o.op === 'msg' && (!w.clients.has(o.c) || !['preauth', 'reclaim'].includes(unauthRoute(o.m, { reclaim: !mesh })))) continue; // server.js's gate
       const want = w.op(o);
       c.stdin.write(JSON.stringify(o) + '\n');
       while (!/(^|\n)\.\n$/.test(text) && gone === null) await new Promise((ok) => { wake = ok; });
@@ -151,9 +155,10 @@ async function conversation(seed) {
       for (const l of want.split('\n')) {
         const x = JSON.parse(l);
         if (Array.isArray(x)) { const w = x[0] === 'send' ? x[2].t : x[0]; counts[w] = (counts[w] || 0) + 1; }
+        if (x[0] === 'grant' && x[1] && r() < 0.6) st.tokens.set(o.who.id, x[1].token); // or it got lost on its way
         if (x[0] === 'send' && x[2].t === 'pair.ok') for (const e of w.p.paired) if (P.tokenMatches(x[2].token, e.tokenHash)) st.tokens.set(e.id, x[2].token);
       }
-      for (const f of ['paired.json', 'phone-return.json']) assert.strictEqual(read(b, f), read(a, f), `seed ${seed}, op ${k}: ${f}`);
+      for (const f of mesh ? ['paired-mesh.json', 'multi.json', 'paired.json'] : ['paired.json', 'phone-return.json']) assert.strictEqual(read(b, f), read(a, f), `seed ${seed}, op ${k}: ${f}`);
     }
   } finally { c.stdin.end(); fs.rmSync(base, { recursive: true, force: true }); }
   if (gone === null) await new Promise((ok) => c.on('exit', (code) => { gone = code; ok(); }));
@@ -165,5 +170,5 @@ const read = (d, f) => { try { return fs.readFileSync(path.join(d, f), 'utf8'); 
 (async () => {
   const total = {}, first = Number(seed0), n = Number(count);
   for (let k = 0; k < n; k += 8) for (const x of await Promise.all(Array.from({ length: Math.min(8, n - k) }, (_, j) => conversation(first + k + j)))) for (const [a, b] of Object.entries(x)) total[a] = (total[a] || 0) + b;
-  console.log(`${n} conversations the same (seed ${first}):`, JSON.stringify(total));
+  console.log(`${n} conversations the same${mesh ? ', several devices' : ''} (seed ${first}):`, JSON.stringify(total));
 })().catch((e) => { console.error(e.message.slice(0, 5000)); process.exit(1); });

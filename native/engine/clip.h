@@ -4,6 +4,8 @@
 // What a system does its own way is asked by `sys`, as the three files differ.
 #pragma once
 #include "cliprules.h"
+#include <deque>
+#include <tuple>
 
 namespace td {
 
@@ -14,6 +16,7 @@ struct Board {
     std::string png; // made smaller if it was over clip::kMaxPicture; empty: couldn't be
     double w = 0, h = 0;
     std::string look; // the same picture read back, written anew by another program, has the same
+    std::string thumb; // a data: URL, 40 high
   };
   using Look = std::shared_ptr<const Picture>;
   struct Info {
@@ -26,8 +29,8 @@ struct Board {
   virtual void picture(std::function<void(Look)> fn) = 0; // null: none
   virtual void putText(const std::string &s, std::function<void(bool)> fn) = 0;
   virtual void putPicture(Look p, std::function<void(bool)> fn) = 0;
-  virtual Look decode(const std::string &png) = 0; // null: not a picture. Its size was checked before
-  virtual std::string thumb(const Picture &p) = 0; // a data: URL, 40 high; empty: none
+  using Bytes = std::shared_ptr<const std::string>; // megabytes: handed on, not copied
+  virtual void decode(Bytes png, std::function<void(Look)> fn) = 0; // null: not a picture. Its size was checked before
   // The Mac's: tells of copies while on (Clip::copied); a text from another Apple device takes seconds and may not come.
   virtual void watch(bool) {}
   virtual void remoteText(std::function<void(std::optional<std::string>)> fn) { fn({}); }
@@ -98,8 +101,15 @@ private:
   };
   using Text = std::optional<std::string>;
   template <class F> auto safe(F f) { // nothing of ours runs once we're gone
-    return [w = std::weak_ptr<int>(alive_), f = std::move(f)](auto &&...a) mutable { if (w.lock()) f(std::forward<decltype(a)>(a)...); };
+    return [this, w = std::weak_ptr<int>(alive_), f = std::move(f)](auto &&...a) mutable {
+      if (!w.lock()) return;
+      if (busy_) later_.push_back([f, l = std::make_tuple(std::decay_t<decltype(a)>(a)...)]() mutable { std::apply(f, l); });
+      else f(std::forward<decltype(a)>(a)...);
+    };
   }
+  // A picture is opened on another thread. Until it is, nothing of the clipboard goes on, as in the JavaScript, whose one
+  // thread opens it: what comes meanwhile waits its turn. The rest of the engine doesn't wait.
+  void open(Board::Bytes png, std::function<void(const Board::Look &)> fn);
 
   const Json &cfg() const { return h_.settings(); }
   std::vector<std::string> ids() const;
@@ -152,7 +162,8 @@ private:
   void sendPicture(const Board::Look &p, std::function<void(std::string)> done);
   void offered(const std::string &r);
   void gotPicture(const std::string &from, std::optional<clip::Received> r);
-  clip::Item item(const Board::Picture &p, bool shot);
+  void openedPicture(const std::string &from, const std::string &what, const std::shared_ptr<const clip::Received> &r, const Board::Look &p);
+  static clip::Item item(Board::Bytes png, const Board::Picture &p, double w, double h, bool shot);
 
   bool queues() const;
   std::vector<std::pair<std::string, std::string>> awayNow() const;
@@ -191,6 +202,9 @@ private:
   uint64_t readSequence_ = 0, receiveSequence_ = 0, applied_ = 0;
   int reads_ = 0, receiving_ = 0;
   std::string pending_;
+
+  bool busy_ = false; // open()
+  std::deque<std::function<void()>> later_;
 };
 
 } // namespace td

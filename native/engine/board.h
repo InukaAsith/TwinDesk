@@ -6,8 +6,8 @@
 
 namespace td {
 
-// copied: another program put something on it, told while the clipboard is watched. Both on the loop's thread, which
-// has to be the main one on a Mac.
+// copied: another program put something on it, told while the clipboard is watched. It works on a thread of its own
+// (apart.h); it's asked, and answers, on the loop's.
 std::unique_ptr<Board> systemBoard(Loop &loop, std::function<void(const Clip::Copy &)> copied);
 
 } // namespace td

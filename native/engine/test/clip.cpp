@@ -33,6 +33,8 @@ struct World final : Clock, Board {
   On on;
   bool hold = false, lands = true, anew = false;
   std::deque<Asked> asked;
+  bool slow = false;
+  std::function<void()> opening;
   std::vector<Clip::Peer> peers;
   std::map<std::string, intptr_t> sockets;
   std::string quiet;
@@ -77,21 +79,25 @@ struct World final : Clock, Board {
     ask("put", [this, p, fn](bool ok) {
       if (ok) {
         say({"put picture", p->look});
-        on = {"", anew ? std::make_shared<const Picture>(Picture{p->png, p->w, p->h, sha256Hex(p->look)}) : p, {"image/png"}, {}};
+        on = {"", anew ? std::make_shared<const Picture>(Picture{p->png, p->w, p->h, sha256Hex(p->look), "data:" + sha256Hex(p->look)}) : p, {"image/png"}, {}};
       }
       fn(ok);
     });
   }
-  Look decode(const std::string &png) override {
+  void decode(Bytes png, std::function<void(Look)> fn) override {
+    if (slow) opening = [this, png, fn] { fn(made(*png)); }; // it's opened only once more has happened
+    else fn(made(*png));
+  }
+  static Look made(const std::string &png) {
     const auto s = clip::pngSize(png);
     if (!s || png.substr(24, 3) == "BAD") return nullptr;
-    return std::make_shared<const Picture>(Picture{png, s->w, s->h, sha256Hex(png)});
+    return std::make_shared<const Picture>(Picture{png, s->w, s->h, sha256Hex(png), "data:" + sha256Hex(png)});
   }
-  std::string thumb(const Picture &p) override { return "data:" + p.look; }
   void watch(bool on) override { say({"watch", on}); }
 
   void begin(const Json &m) {
     clip.reset();
+    opening = nullptr, slow = false;
     timers.clear(), asked.clear(), peers.clear(), sockets.clear(), quiet.clear();
     time = 1700000000000, next = 0, hold = anew = false, lands = true, on = {};
     state = m, set = m["set"];
@@ -126,6 +132,17 @@ struct World final : Clock, Board {
   }
 
   void op(const Json &m) {
+    if (m["op"].is("meanwhile")) { // things that happen while a picture is being opened
+      slow = true;
+      for (const Json &x : m["ops"].list()) act(x);
+      while (opening) std::exchange(opening, nullptr)();
+      slow = false;
+    } else act(m);
+    std::string l;
+    for (const Asked &a : asked) l += (l.empty() ? "" : " ") + a.what;
+    if (clip && !m["op"].is("begin")) say({"view", clip->view(), l});
+  }
+  void act(const Json &m) {
     const std::string &op = m["op"].s(), &id = m["id"].s();
     if (op == "begin") return begin(m);
     if (op == "here") {
@@ -154,8 +171,8 @@ struct World final : Clock, Board {
       on = {m["text"].s(), nullptr, {}, {m["concealed"].yes(), m["remote"].yes()}};
       if (m["png"].kind() == Json::String) {
         const std::string png = js::unbase64(m["png"].s());
-        on.picture = decode(png);
-        if (m["huge"].yes()) on.picture = std::make_shared<const Picture>(Picture{"", on.picture->w, on.picture->h, on.picture->look});
+        on.picture = made(png);
+        if (m["huge"].yes()) on.picture = std::make_shared<const Picture>(Picture{"", on.picture->w, on.picture->h, on.picture->look, on.picture->thumb});
       }
       for (const Json &f : m["formats"].list()) on.formats.push_back(f.s());
       if (m["tell"].yes() && !state["sys"].is("linux")) clip->copied(Clip::Copy{on.info.concealed, on.info.remote, m["initial"].yes()});
@@ -166,9 +183,6 @@ struct World final : Clock, Board {
     else if (op == "clear") clip->clearHistory();
     else if (op == "pin") clip->pinHistory(size_t(m["n"].i()), m["on"].yes());
     else if (op == "end") clip.reset(), pass(10000);
-    std::string l;
-    for (const Asked &a : asked) l += (l.empty() ? "" : " ") + a.what;
-    if (clip) say({"view", clip->view(), l});
   }
 };
 

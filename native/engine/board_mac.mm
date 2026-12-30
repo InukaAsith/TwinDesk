@@ -1,7 +1,7 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
 // The Mac's clipboard: NSPasteboard, watched as Pasteboard.swift does (its counter, four times a second), and pictures
 // as Electron and shared/clipimage.js have them (pngOf, sigOf, the 40 high preview).
-#include "board.h"
+#include "apart.h"
 #include "crypto.h"
 #include "js.h"
 #import <Cocoa/Cocoa.h>
@@ -60,8 +60,10 @@ std::string look(CGImageRef i) { // sigOf
   return std::to_string(CGImageGetWidth(i)) + "x" + std::to_string(CGImageGetHeight(i)) + ":" + sha256Hex(q).substr(0, 16);
 }
 
-Board::Look made(CGImageRef i, std::string bytes, const std::string &how) {
-  return std::make_shared<const Board::Picture>(Board::Picture{std::move(bytes), double(CGImageGetWidth(i)), double(CGImageGetHeight(i)), how});
+std::string little(CGImageRef i) {
+  const double w = double(CGImageGetWidth(i)), h = double(CGImageGetHeight(i));
+  const Image s = sized(i, size_t(std::max(1.0, std::floor(40 * w / h))), 40);
+  return s ? "data:image/png;base64," + js::base64(png(s)) : "";
 }
 
 class MacBoard final : public Board {
@@ -97,7 +99,7 @@ public:
       NSPasteboardType t = [b availableTypeFromArray:@[ NSPasteboardTypePNG, NSPasteboardTypeTIFF ]];
       Image i = t ? opened([b dataForType:t]) : Image();
       if (i) {
-        const std::string how = look(i);
+        const std::string how = look(i), thumb = little(i);
         std::string s = png(i);
         for (int n = 0; s.size() > clip::kMaxPicture && n < 5; n++) { // pngOf
           const double k = std::sqrt(double(clip::kMaxPicture) / double(s.size())) * 0.9, w = double(CGImageGetWidth(i)), h = double(CGImageGetHeight(i));
@@ -106,7 +108,7 @@ public:
           if (!less) break;
           i = std::move(less), s = png(i);
         }
-        p = made(i, s.size() > clip::kMaxPicture ? "" : std::move(s), how);
+        p = std::make_shared<const Picture>(Picture{s.size() > clip::kMaxPicture ? "" : std::move(s), double(CGImageGetWidth(i)), double(CGImageGetHeight(i)), how, thumb});
       }
       look_ = p, looked_ = count;
     }
@@ -130,19 +132,13 @@ public:
     }
     fn(ok);
   }
-  Look decode(const std::string &s) override {
+  void decode(Bytes s, std::function<void(Look)> fn) override {
+    Look p;
     @autoreleasepool {
-      const Image i = opened([NSData dataWithBytes:s.data() length:s.size()]);
-      return i ? made(i, png(i), look(i)) : nullptr;
+      const Image i = opened([NSData dataWithBytes:s->data() length:s->size()]);
+      if (i) p = std::make_shared<const Picture>(Picture{png(i), double(CGImageGetWidth(i)), double(CGImageGetHeight(i)), look(i), little(i)});
     }
-  }
-  std::string thumb(const Picture &p) override {
-    @autoreleasepool {
-      const Image i = opened([NSData dataWithBytes:p.png.data() length:p.png.size()]);
-      if (!i) return "";
-      const Image s = sized(i, size_t(std::max(1.0, std::floor(40 * p.w / p.h))), 40);
-      return s ? "data:image/png;base64," + js::base64(png(s)) : "";
-    }
+    fn(p);
   }
 
   void watch(bool on) override {
@@ -150,7 +146,7 @@ public:
     last_ = seen_ = -1, first_ = true;
     if (on) tick_ = loop_.after(1, [this] { check(); });
   }
-  // Read off this thread: another Apple device has to send it first (#364).
+  // Read off this thread too: another Apple device has to send it first (#364).
   void remoteText(std::function<void(std::optional<std::string>)> fn) override {
     const auto once = std::make_shared<std::function<void(std::optional<std::string>)>>(std::move(fn));
     const auto answer = [once](std::optional<std::string> t) {
@@ -207,6 +203,8 @@ private:
 
 } // namespace
 
-std::unique_ptr<Board> systemBoard(Loop &loop, std::function<void(const Clip::Copy &)> copied) { return std::make_unique<MacBoard>(loop, std::move(copied)); }
+std::unique_ptr<Board> systemBoard(Loop &loop, std::function<void(const Clip::Copy &)> copied) {
+  return std::make_unique<Apart>(loop, std::move(copied), [](Loop &l, const Apart::Copied &told) { return std::make_unique<MacBoard>(l, told); });
+}
 
 } // namespace td

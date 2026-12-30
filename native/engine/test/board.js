@@ -74,6 +74,11 @@ function started(what, args) {
     assert.ok(a.size > 0 && a.size <= 10 * 1024 * 1024, `${a.size} bytes`);
     assert.ok(Math.abs(a.w - b.w) <= b.w * 0.1 && Math.abs(a.h - b.h) <= b.h * 0.1, `${a.w}x${a.h}, Electron's ${b.w}x${b.h}`);
   });
+  await scene('a big picture holds up nothing else of the engine', async () => {
+    const { most, took } = await ours.ask('held', { png: (await app.ask('made', { w: 2600, h: 1700, noise: true })).png });
+    console.log(`     ${Math.round(took)} ms for the picture, ${most.toFixed(1)} ms the longest the engine's thread was held`);
+    assert.ok(took > 200 && most < 50, `held for ${most} ms of ${took}`);
+  });
   if (mac) await scene('as other programs copy: TIFF, an image, text with a picture, files, rubbish, nothing', async () => {
     const { png } = await app.ask('made', { w: 120, h: 80 }), b64 = (s) => Buffer.from(s).toString('base64');
     const file = path.join(os.tmpdir(), `board ${process.pid}.txt`);
