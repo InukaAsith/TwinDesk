@@ -43,7 +43,7 @@ public:
   // Another size from the next picture on (a phone that zooms in).
   virtual void size(int, int) {}
   static std::unique_ptr<Share> start(To to, const ShareOptions &);
-  static bool h265(); // is there an encoder in hardware for it? (Not on Windows yet.)
+  static bool h265(); // is there an encoder in hardware for it?
 };
 
 class View {

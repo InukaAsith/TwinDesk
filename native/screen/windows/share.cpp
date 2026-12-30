@@ -634,6 +634,16 @@ private:
 
 } // namespace
 
+bool Share::h265() {
+  const MFT_REGISTER_TYPE_INFO in{MFMediaType_Video, MFVideoFormat_NV12}, out{MFMediaType_Video, MFVideoFormat_HEVC};
+  IMFActivate **all = nullptr;
+  UINT32 n = 0;
+  if (FAILED(MFTEnumEx(MFT_CATEGORY_VIDEO_ENCODER, MFT_ENUM_FLAG_HARDWARE | MFT_ENUM_FLAG_SORTANDFILTER, &in, &out, &all, &n))) return false;
+  for (UINT32 i = 0; i < n; i++) all[i]->Release();
+  CoTaskMemFree(all);
+  return n > 0;
+}
+
 std::unique_ptr<Share> Share::start(To s, const ShareOptions &o) { return std::make_unique<WinShare>(s, o); }
 
 } // namespace td
