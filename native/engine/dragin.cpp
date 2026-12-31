@@ -7,6 +7,9 @@
 #include <algorithm>
 #include <filesystem>
 #include <openssl/evp.h>
+#ifdef _WIN32
+#include "windows/text.h"
+#endif
 
 namespace td {
 namespace {

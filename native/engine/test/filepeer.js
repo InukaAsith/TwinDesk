@@ -9,7 +9,9 @@ const fs = require('fs');
 const net = require('net');
 const os = require('os');
 const path = require('path');
-const base = fs.mkdtempSync(path.join(os.tmpdir(), 'tdfiles-'));
+// In memory where there's room: a disk that others keep busy makes a transfer look stalled, today's as much as ours.
+const roomy = (d) => { try { const s = fs.statfsSync(d); return s.bavail * s.bsize > 3 * 1024 ** 3; } catch (_) { return false; } };
+const base = fs.mkdtempSync(path.join(process.platform === 'linux' && roomy('/dev/shm') ? '/dev/shm' : os.tmpdir(), 'tdfiles-'));
 const MB = 1 << 20;
 const sleep = (ms) => new Promise((ok) => setTimeout(ok, ms));
 const sha = (b) => crypto.createHash('sha256').update(b).digest('hex');
