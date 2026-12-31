@@ -407,8 +407,10 @@ PhoneNet::PhoneNet(Clock &clock, Loop *loop, std::unique_ptr<SysProxy> proxy, Ho
   std::ifstream f(std::filesystem::u8path(h_.file), std::ios::binary);
   std::stringstream s;
   s << f.rdbuf();
+  const bool there = f.is_open();
+  f.close(); // Windows can't remove an open one
   Json saved;
-  if (!f.is_open() || !Json::parse(s.str(), saved)) return;
+  if (!there || !Json::parse(s.str(), saved)) return;
   h_.log("putting back the system proxy as it was before the last run");
   queue({false, saved, true, nullptr});
 }

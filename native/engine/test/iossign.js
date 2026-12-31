@@ -91,7 +91,8 @@ function step() {
     ...(run ? [...Array(14).fill(() => ['ev', helperSays(run.req)]), () => ['over']] : []),
   ])();
 }
-const norm = (x, dir) => JSON.parse(JSON.stringify(x).split(JSON.stringify(dir).slice(1, -1)).join('<cache>'));
+const { swap: swapped } = require('./paths.js');
+const norm = (x, dir) => JSON.parse(swapped(JSON.stringify(x), dir, '<cache>'));
 // A page or an iPhone told twice in a row learns nothing: the last sign.info counts, wherever it stands. The hand's killed or not: a program that has said its last word.
 function tidy(l, late) {
   const info = l.filter((x) => x[0] === 'send' && x[1].t === 'sign.info'), sw = info.some((x) => x[1].switched), last = info.length ? { ...info[info.length - 1][1], switched: sw } : null;

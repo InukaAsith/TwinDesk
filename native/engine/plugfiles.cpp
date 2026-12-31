@@ -916,7 +916,8 @@ const std::map<std::string, Op> &ops() {
       {"alive", [](A &a) { // a process
 #ifdef _WIN32
          const HANDLE h = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, DWORD(a[0].i()));
-         if (!h) return bad(GetLastError() == ERROR_ACCESS_DENIED ? EPERM : ESRCH, "kill");
+         if (!h && GetLastError() == ERROR_ACCESS_DENIED) return wrong("EPERM", "kill EPERM");
+         if (!h) return wrong("ESRCH", "kill ESRCH");
          DWORD code = 0;
          const bool on = GetExitCodeProcess(h, &code) && code == STILL_ACTIVE;
          CloseHandle(h);

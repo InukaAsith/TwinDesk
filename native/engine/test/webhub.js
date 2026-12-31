@@ -142,7 +142,7 @@ class Side {
   // What's never the same, by when it first came: ids, keys; and times.
   same(v) {
     const dir = this.dir;
-    const text = (s) => s.replace(/(app\.twindesk\.web\.(ca\.)?)[0-9a-f]{12}/g, '$1<x>').split(dir).join('<dir>').replace(/[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}|(?<=\/pp\/)[\w-]{24}|(?<=[?&]t=)[0-9a-f]{40}/g, (m) => { if (!this.ids.has(m)) this.ids.set(m, `<${this.ids.size}>`); return this.ids.get(m); }).replace(/\d{4}-\d\d-\d\d-\d\d-\d\d-\d\d/g, '<date>').replace(/(files|plugin|drop|notifs)-\d{13}/g, '$1-<t>');
+    const text = (s) => s.replace(/(app\.twindesk\.web\.(ca\.)?)[0-9a-f]{12}/g, '$1<x>').split(dir).join('<dir>').replace(/<dir>[^\s"']*/g, (p) => p.replace(/\\/g, '/')).replace(/[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}|(?<=\/pp\/)[\w-]{24}|(?<=[?&]t=)[0-9a-f]{40}/g, (m) => { if (!this.ids.has(m)) this.ids.set(m, `<${this.ids.size}>`); return this.ids.get(m); }).replace(/\d{4}-\d\d-\d\d-\d\d-\d\d-\d\d/g, '<date>').replace(/(files|plugin|drop|notifs)-\d{13}/g, '$1-<t>');
     const go = (x, k) => (k === 'saved' || k === 'got' ? `<${k}>` : typeof x === 'string' ? (k === 'fid' || k === 'key' || k === 'token' || k === 'code' || k === 'n' || k === 'vapid' || k === 'qr' || k === 'short' ? `<${k}>` : text(x)) : typeof x === 'number' ? (x > 1.6e12 ? '<t>' : x) : Array.isArray(x) ? x.map((y) => go(y)) : x && typeof x === 'object' ? Object.fromEntries(Object.entries(x).map(([a, b]) => [text(a), go(b, a)])) : x);
     return go(v === undefined ? null : JSON.parse(JSON.stringify(v)));
   }

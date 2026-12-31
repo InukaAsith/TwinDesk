@@ -267,6 +267,7 @@ async function mesh() {
 }
 
 const tree = (d) => { try { return fs.readdirSync(d, { withFileTypes: true }).map((e) => (e.isDirectory() ? [e.name, tree(path.join(d, e.name))] : [e.name, e.name === '.ready' ? '' : fs.readFileSync(path.join(d, e.name)).toString('base64').slice(-200)])); } catch (_) { return null; } };
+const { swap: swapped } = require('./paths.js');
 // Apple's image: the two each have a folder of their own, and what's in them after is the same.
 async function ddi() {
   const a = path.join(dirs, `a${scene}`), b = path.join(dirs, `b${scene}`), at = 1.75e12;
@@ -275,7 +276,7 @@ async function ddi() {
   if (chance(0.2)) for (const d of [a, b]) { fs.mkdirSync(d); fs.writeFileSync(path.join(d, 'BuildManifest.plist'), 'x'); if (chance(0.5) || d === b) fs.rmSync(path.join(d, '.ready'), { force: true }); }
   env = { sessions: [{ id: 'mac-1', os: 'mac', connected: true, ble: false }, { id: 'mac-2', os: 'mac', connected: chance(0.6), ble: chance(0.2) }, { id: 'winny', os: 'win', connected: true, ble: false }], apps: [], phones: [], deaf: false };
   // Each names its own folder: the C++ gets b where the other gets a.
-  const ask = cpp.ask, swap = (x) => JSON.parse(JSON.stringify(x).split(b).join(a));
+  const ask = cpp.ask, swap = (x) => JSON.parse(swapped(JSON.stringify(x), b, a));
   cpp.ask = async (m) => swap(await ask({ ...m, step: m.step[0] === 'new' ? ['new', { ...m.step[1], dir: b }] : m.step }));
   await step('new', { at, dir: a, xcode, ddi: true });
   const same = () => { const x = JSON.stringify([tree(a), tree(`${a}.part-mirror`)]), y = JSON.stringify([tree(b), tree(`${b}.part-mirror`)]); if (x !== y) { log(`FAIL iosmesh: the image's folder, scene ${scene}, step ${steps}, seed ${seed}\n  js  ${x.slice(0, 900)}\n  c++ ${y.slice(0, 900)}\n${trail.map((s) => `    ${JSON.stringify(s).slice(0, 200)}`).join('\n')}`); process.exit(1); } };

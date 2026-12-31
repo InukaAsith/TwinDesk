@@ -494,7 +494,14 @@ void Plugins::install(const std::string &id, Answer r) {
     get(e["url"].s(), kMaxPackage, 10 * 60 * 1000, [this, e, r](bool ok, std::string b) {
       if (!ok) return r(no(b));
       const auto zip = std::make_shared<std::string>(std::move(b));
-      place("store", [zip, e](const std::string &tmp) { return isDownload(*zip, e) ? unzip(*zip, tmp) : "The download doesn’t match the plugin store"; }, e, r);
+      const std::weak_ptr<bool> there = alive_;
+      disk_.run([this, there, zip, e, r]() -> std::function<void()> {
+        const bool good = isDownload(*zip, e); // before there's a folder for it
+        return [=] {
+          if (there.expired()) return;
+          good ? place("store", [zip](const std::string &tmp) { return unzip(*zip, tmp); }, e, r) : r(no("The download doesn’t match the plugin store"));
+        };
+      });
     });
   };
   list_.kind() == Json::Null ? refresh(go) : go();

@@ -174,7 +174,7 @@ async function photos(all) {
         const f = files.find((q) => q[1] === m.batch), it = [...library.values()].flat().find((i) => i.id === m.id);
         files = files.filter((q) => q !== f);
         if (!f || !it || chance(0.15)) { const a = { t: 'media.backup', batch: m.batch, ok: pick([false, false, false, 0]), gone: pick([!it, !it, 1, undefined]) }; take(await step(['answer', a], () => js.onAnswer(a))); continue; }
-        const size = Number(it.size) > 0 && !chance(0.1) ? Number(it.size) : 1, name = typeof it.name === 'string' && /^[\w .é]+$/.test(it.name) && /\w/.test(it.name) && Buffer.byteLength(it.name) < 200 ? it.name.trim() : `made ${n}.jpg`;
+        const size = Number(it.size) > 0 && !chance(0.1) ? Number(it.size) : 1, name = typeof it.name === 'string' && /^[\w .é]+$/.test(it.name) && /\w/.test(it.name) && !/\.\s*$/.test(it.name) && Buffer.byteLength(it.name) < 200 ? it.name.trim() : `made ${n}.jpg`;
         const rel = path.join(f[2].replace(/^@\/?/, ''), chance(0.1) ? `new ${name}` : name), none = chance(0.05), ok = !chance(0.05);
         if (!none) both((d) => fs.writeFileSync(path.join(d, rel), 'x'.repeat(size)));
         const l = none ? [] : [`@/${rel.replace(/\\/g, '/')}`];

@@ -4,6 +4,7 @@
 // their mistakes and lies, this one unlocking others, and phones that come and go while it may lock.
 // node unlocks.js <program> [seed] [scripts]
 'use strict';
+if (!process.getuid) process.getuid = () => 0; // Windows, for the others' scripts
 const crypto = require('crypto'), fs = require('fs'), os = require('os'), path = require('path'), { EventEmitter } = require('events');
 const seed = Number(process.argv[3]) || 1, count = Number(process.argv[4]) || 900;
 const T = require('./pretend.js')(seed), { r, int, pick, many, w, say, quiet } = T;
