@@ -53,11 +53,36 @@ class Headers {
   [Symbol.iterator]() { return this.entries(); }
 }
 class ReadableStream {
-  constructor(src = {}) { this._q = []; this._w = []; this._done = false; this.locked = false; this._src = src; const c = { enqueue: (v) => { const w = this._w.shift(); if (w) w[0]({ value: v, done: false }); else this._q.push(v); }, close: () => { this._done = true; for (const w of this._w.splice(0)) w[0]({ value: undefined, done: true }); }, error: (e) => { this._bad = e; for (const w of this._w.splice(0)) w[1](e); } }; this._c = c; if (src.start) src.start(c); }
-  _next() { if (this._q.length) return Promise.resolve({ value: this._q.shift(), done: false }); if (this._bad) return Promise.reject(this._bad); if (this._done) return Promise.resolve({ value: undefined, done: true }); return new Promise((ok, no) => { this._w.push([ok, no]); if (this._src.pull) Promise.resolve(this._src.pull(this._c)).catch((e) => this._c.error(e)); }); }
-  cancel(r) { this._q = []; this._done = true; if (this._src.cancel) this._src.cancel(r); return Promise.resolve(); }
+  constructor(src = {}, o = {}) {
+    this._q = []; this._w = []; this._done = false; this._pulls = false; this.locked = false; this._src = src || {}; this._most = o && o.highWaterMark !== undefined ? Number(o.highWaterMark) : 1;
+    const over = (n) => { if (this._done || this._bad) throw Object.assign(new TypeError(`Invalid state: ${n}`), { code: 'ERR_INVALID_STATE' }); }, self = this;
+    this._c = {
+      get desiredSize() { return self._bad ? null : self._done ? 0 : self._most - self._q.length; },
+      enqueue: (v) => { over('Controller is already closed'); const w = this._w.shift(); if (w) w[0]({ value: v, done: false }); else this._q.push(v); this._pull(); },
+      close: () => { over('Controller is already closed'); this._done = true; for (const w of this._w.splice(0)) w[0]({ value: undefined, done: true }); },
+      error: (e) => { if (this._done || this._bad) return; this._bad = [e]; this._q = []; for (const w of this._w.splice(0)) w[1](e); },
+    };
+    const began = this._src.start ? this._src.start(this._c) : undefined;
+    Promise.resolve(began).then(() => { this._ready = true; this._pull(); }, (e) => this._c.error(e));
+  }
+  // Asked for more while someone waits or there's room, once at a time.
+  _pull() {
+    if (!this._src.pull || !this._ready || this._done || this._bad || !(this._w.length || this._q.length < this._most)) return;
+    if (this._pulls) { this._again = true; return; }
+    this._pulls = true;
+    let r;
+    try { r = Promise.resolve(this._src.pull(this._c)); } catch (e) { r = Promise.reject(e); }
+    r.then(() => { this._pulls = false; if (this._again) { this._again = false; this._pull(); } }, (e) => this._c.error(e));
+  }
+  _next() {
+    if (this._q.length) { const value = this._q.shift(); this._pull(); return Promise.resolve({ value, done: false }); }
+    if (this._bad) return Promise.reject(this._bad[0]);
+    if (this._done) return Promise.resolve({ value: undefined, done: true });
+    return new Promise((ok, no) => { this._w.push([ok, no]); this._pull(); });
+  }
+  cancel(r) { if (this._done || this._bad) return this._bad ? Promise.reject(this._bad[0]) : Promise.resolve(); this._q = []; this._done = true; for (const w of this._w.splice(0)) w[0]({ value: undefined, done: true }); return Promise.resolve(this._src.cancel ? this._src.cancel(r) : undefined).then(() => undefined); }
   getReader() { if (this.locked) throw new TypeError('ReadableStream is locked'); this.locked = true; return { read: () => this._next(), cancel: (r) => this.cancel(r), releaseLock: () => { this.locked = false; }, closed: new Promise(() => {}) }; }
-  [Symbol.asyncIterator]() { return { next: () => this._next(), return: async (v) => { await this.cancel(); return { value: v, done: true }; }, [Symbol.asyncIterator]() { return this; } }; }
+  [Symbol.asyncIterator]() { return { next: () => this._next(), return: async (v) => { await this.cancel().catch(() => {}); return { value: v, done: true }; }, [Symbol.asyncIterator]() { return this; } }; }
 }
 class Blob { constructor(l = [], o = {}) { this._b = Buffer.concat(l.map((x) => (x instanceof Blob ? x._b : typeof x === 'string' ? Buffer.from(x) : Buffer.from(plain(x))))); this.size = this._b.length; this.type = o.type || ''; } async text() { return this._b.toString(); } async arrayBuffer() { return Uint8Array.from(this._b).buffer; } async bytes() { return Uint8Array.from(this._b); } slice(a, b, type) { return new Blob([this._b.subarray(a, b)], { type }); } }
 const body = (b) => {
@@ -66,12 +91,13 @@ const body = (b) => {
   if (b instanceof require('url').URLSearchParams) return [Buffer.from(b.toString()), 'application/x-www-form-urlencoded;charset=UTF-8'];
   if (b instanceof Blob) return [b._b, b.type];
   if (ArrayBuffer.isView(b) || b instanceof ArrayBuffer) return [Buffer.from(plain(b)), ''];
+  if (b instanceof ReadableStream) return [null, '', b];
   return [Buffer.from(String(b)), 'text/plain;charset=UTF-8'];
 };
 class Response {
-  constructor(b, o = {}) { const [d, type] = body(b); Object.defineProperty(this, '_b', { value: d, writable: true }); this.status = o.status ?? 200; this.statusText = o.statusText ?? ''; this.headers = new Headers(o.headers); this.ok = this.status > 199 && this.status < 300; this.redirected = false; this.url = ''; this.type = 'default'; this.bodyUsed = false; if (type && !this.headers.has('content-type')) this.headers.set('content-type', type); }
-  get body() { if (!this._b) return null; if (!this._s) { const b = this._b; this._s = new ReadableStream({ start: (c) => { for (let k = 0; k < b.length; k += 65536) c.enqueue(Uint8Array.from(b.subarray(k, k + 65536))); c.close(); } }); } return this._s; }
-  async _take() { if (this.bodyUsed) throw new TypeError('Body is unusable: Body has already been read'); this.bodyUsed = true; return this._b || Buffer.alloc(0); }
+  constructor(b, o = {}) { const [d, type, s] = body(b); Object.defineProperty(this, '_b', { value: d, writable: true }); Object.defineProperty(this, '_s', { value: s || null, writable: true }); this.status = o.status ?? 200; this.statusText = o.statusText ?? ''; this.headers = new Headers(o.headers); this.ok = this.status > 199 && this.status < 300; this.redirected = false; this.url = ''; this.type = 'default'; this.bodyUsed = false; if (type && !this.headers.has('content-type')) this.headers.set('content-type', type); }
+  get body() { if (!this._b && !this._s) return null; if (!this._s) { const b = this._b; this._s = new ReadableStream({ start: (c) => { for (let k = 0; k < b.length; k += 65536) c.enqueue(Uint8Array.from(b.subarray(k, k + 65536))); c.close(); } }); } return this._s; }
+  async _take() { if (this.bodyUsed) throw new TypeError('Body is unusable: Body has already been read'); this.bodyUsed = true; if (this._b || !this._s) return this._b || Buffer.alloc(0); const l = []; for await (const c of this._s) { if (!(c instanceof Uint8Array)) throw new TypeError('Received non-Uint8Array chunk'); l.push(c); } return Buffer.concat(l); }
   async text() { return new TextDecoder().decode(await this._take()); }
   async json() { return JSON.parse(await this.text()); }
   async arrayBuffer() { return Uint8Array.from(await this._take()).buffer; }
