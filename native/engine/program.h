@@ -28,6 +28,7 @@ public:
   Program(const Program &) = delete;
   Program &operator=(const Program &) = delete;
   void end(); // done still comes
+  void letGo(); // hold: its stdin closes now, and it may end by itself
 
   static bool alone(const std::vector<std::string> &command); // started and forgotten: it outlives us
 

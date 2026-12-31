@@ -120,7 +120,7 @@ void PluginHost::msg(const Json &m, const std::string &from) {
     if (asked) h_.send(from, Json{{"t", "plugin"}, {"p", p}, {"r", q}, {k, x}});
   };
   const auto l = live(p);
-  if (!l || !isOp(m["op"].s())) return answer("e", "not on there");
+  if (!l || !l->takes.count(m["op"].s())) return answer("e", "not on there");
   if (!mayUse(p, from)) return refuse(*l, from), answer("e", "not allowed");
   ask(l, Json{{"t", "peer"}, {"op", m["op"]}, {"d", m["d"]}, {"from", from}}, [this, answer, p, from, w = std::weak_ptr<Live>(l)](bool ok, const Json &v) {
     const auto l = w.lock();
@@ -267,6 +267,7 @@ void PluginHost::heard(const LivePtr &l, const Json &m) {
   }
   if (t == "failed") return fail(l, m["e"].s(), m["why"].s());
   if (t == "op") return l->ops.insert(m["op"].s()), void();
+  if (t == "takes") return l->takes.insert(m["op"].s()), void();
   if (t == "draws") return l->draws.insert(m["k"].s()), h_.push(id);
   if (t == "changed") return h_.push(id);
   if (t == "save") return h_.saveSettings(id, settings(l->m, m["v"])), h_.push(id);

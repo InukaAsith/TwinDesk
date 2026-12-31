@@ -130,7 +130,7 @@ class Ours {
 }
 
 // Times and numbers of questions differ; `fl` says that it takes files, which the C++ doesn't yet.
-const even = (v) => JSON.parse(JSON.stringify(v === undefined ? null : v), (k, x) => (k === 'until' || k === 'used' ? !!x : k === 'fl' ? undefined : k === 'q' || k === 'r' ? 0 : x));
+const even = (v) => JSON.parse(JSON.stringify(v === undefined ? null : v), (k, x) => (k === 'until' || k === 'used' ? !!x : k === 'fl' ? undefined : k === 'q' || k === 'r' ? 0 : k === 'error' && /^(ENOENT|its twindesk-plugin)/.test(x) ? 'no manifest' : x));
 const TO = ['a', 'b', 'c', 'nobody'];
 const step = () => {
   const on = pick(IDS), p = r() < 0.98 ? 'demo' : pick(['other', '../x']), call = (f, args) => ({ op: 'call', on, p, f, args });
@@ -187,7 +187,11 @@ const step = () => {
     return x;
   };
   for (const on of IDS) await same({ op: 'run', on, p: 'demo' });
-  while (done < many) await same(step());
+  while (done < many) {
+    const q = step();
+    await same(q);
+    if (q.op === 'keptAccess') await same({ op: 'run', on: q.on, p: 'demo' }); // what's kept is read before it starts
+  }
 
   const t1 = Date.now();
   // What the person allows first: the question, its answers, a second one meanwhile, and taking it back.

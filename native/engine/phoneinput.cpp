@@ -51,8 +51,15 @@ int KeyState::meta() const {
   for (const auto &c : held_) m |= android::meta(c);
   return m;
 }
+bool KeyState::shift() const {
+  return std::any_of(held_.begin(), held_.end(), [](const std::string &c) { return c == "ShiftLeft" || c == "ShiftRight"; });
+}
 KeyState::Event KeyState::event(const std::string &code, bool down) {
-  if (android::meta(code)) down ? void(held_.insert(code)) : void(held_.erase(code));
+  if (android::meta(code)) {
+    const auto at = std::find(held_.begin(), held_.end(), code);
+    if (!down && at != held_.end()) held_.erase(at);
+    if (down && at == held_.end()) held_.push_back(code);
+  }
   const int k = android::keycode(code);
   // Numpad digits type digits only with Num Lock in the meta state; without it Android takes them for arrows and Home/End.
   return k ? Event{k, meta() | (code.compare(0, 6, "Numpad") == 0 ? 0x200000 : 0)} : Event{0, 0};

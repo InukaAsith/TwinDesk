@@ -26,6 +26,8 @@ void td_active(int32_t on);
 void td_drive_reset(uint32_t route);
 int32_t td_move(double dx, double dy, uint32_t *route, uint32_t *mn, double *cx, double *cy);
 uint32_t td_fence(uint32_t *route, uint32_t *mn, double *cx, double *cy);
+/* The same, for an event the moves after it don't wait for (a key, a scroll). */
+uint32_t td_fence_free(uint32_t *route, uint32_t *mn, double *cx, double *cy);
 void td_send_event(const uint8_t *json, size_t len, uint32_t es);
 /* driven */
 void td_driven(uint32_t route, double speed);

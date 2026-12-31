@@ -1,0 +1,77 @@
+// TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
+// Two of TwinDesk without Node.js on one computer: one connects to the other, they pair with a code, each shows the other its
+// screen, a click there arrives, the clipboard's and the Deck's words are there; let go of, connected again, forgotten.
+//   node native/engine/test/app-pair.js [twindesk-engine]   on Linux: needs Xvfb, ffplay (something that moves), native/screen and the helper built
+'use strict';
+const cp = require('child_process'), fs = require('fs'), os = require('os'), path = require('path');
+const { Win, until, sleep } = require('./app-window.js');
+const ROOT = path.join(__dirname, '../../..'), WINDOWS = process.platform === 'win32';
+const exe = process.argv[2] || path.join(ROOT, 'native/engine/out/twindesk-engine' + (WINDOWS ? '.exe' : '')), app = path.join(ROOT, WINDOWS ? 'windows' : 'linux');
+const home = fs.mkdtempSync(path.join(os.tmpdir(), 'tdpair-')), screens = [];
+let bad = 0;
+const step = async (what, fn) => { const at = Date.now(); try { const x = await fn(); console.log(`ok   ${what}, ${x || Date.now() - at + ' ms'}`); return true; } catch (e) { bad++; console.log(`FAIL ${what}: ${e.message}`); return false; } };
+const start = (name, port, display) => {
+  const data = path.join(home, name), env = { TWINDESK_SHELL_QUIET: '1' };
+  fs.mkdirSync(data);
+  fs.writeFileSync(path.join(data, 'settings.json'), JSON.stringify({ rev: 99, app: { tcpPort: port, udpPort: port + 1 }, updates: { auto: false }, clipboard: { enabled: true, mode: 'instant' }, pcScreen: { codec: 'h264' } }));
+  if (!WINDOWS) { screens.push(cp.spawn('Xvfb', [display, '-screen', '0', '1280x800x24', '-nolisten', 'tcp'], { stdio: 'ignore' })); env.DISPLAY = display; env.GDK_BACKEND = 'x11'; env.WAYLAND_DISPLAY = ''; env.XDG_SESSION_TYPE = 'x11'; }
+  return () => new Win(exe, app, data, env);
+};
+
+(async () => {
+  const makeA = start('a', 47860, ':91'), makeB = start('b', 47870, ':92');
+  await sleep(1500);
+  const a = makeA(), b = makeB();
+  const say = () => { for (const [n, w] of [['A', a], ['B', b]]) console.log(`---- ${n}\n` + w.log.split('\n').slice(-45).join('\n')); };
+  setTimeout(() => { console.log('FAIL it took too long'); say(); process.exit(2); }, 110000).unref();
+  try {
+    await Promise.all([a.up(), b.up()]);
+    console.log('ok   both are up');
+    await step('they pair, each showing the same code', async () => {
+      b.call('connectAddress', '127.0.0.1:47860');
+      const ask = await until('a request', () => a.state.pairing && a.state.pairing.phase === 'request' && a.state.pairing);
+      const code = await until('the code there', () => b.state.pairing && b.state.pairing.code);
+      if (!ask.code || code !== ask.code) throw new Error(`"${ask.code}" here, "${code}" there`);
+      await b.call('confirmCode'); await a.call('respondPair', true);
+      await until('connected', () => a.state.session && b.state.session);
+      if (a.state.session.role !== 'host' || b.state.session.role !== 'guest') throw new Error(JSON.stringify([a.state.session, b.state.session]));
+    });
+    for (const s of ['a', 'b']) if (!WINDOWS) screens.push(cp.spawn('ffplay', ['-loglevel', 'quiet', '-an', '-f', 'lavfi', 'testsrc=size=640x480:rate=60'], { stdio: 'ignore', env: { ...process.env, SDL_VIDEODRIVER: 'x11', DISPLAY: s === 'a' ? ':91' : ':92' } }).on('error', () => {}));
+    for (const [from, to, n] of [[a, b, 'the one connected to'], [b, a, 'the one that connects']])
+      await step(`the screen of ${n}`, async () => {
+        await from.call('setPcScreenMode', 'mirror');
+        await until('a picture: ' + JSON.stringify([from.state.pcScreen, to.state.stream]).slice(0, 700), () => to.state.stream.state === 'on' && to.state.stream.width > 0 && to.state.stream.stats, 25000);
+        await sleep(3000);
+        const seen = to.state.stream;
+        if (!WINDOWS && !(seen.stats.fps > 5)) throw new Error('it stands still: ' + JSON.stringify([seen.stats, from.state.pcScreen.stats]));
+        await from.call('setPcScreenMode', 'off');
+        await until('gone', () => to.state.stream.state === 'off');
+        return `${seen.width}x${seen.height}, ${seen.stats.fps} pictures a second`;
+      });
+    await step('let go of, and connected again', async () => {
+      await b.call('disconnect'); await until('gone', () => !a.state.session && !b.state.session);
+      await b.call('connectAgain'); await until('back', () => a.state.session && b.state.session);
+    });
+    await step('forgotten here: gone there', async () => { await b.call('forget'); await until('gone', () => !a.state.session && !b.state.session && !b.state.paired); });
+    await step('the Deck’s page', async () => {
+      if (!a.state.deck || !a.state.deck.on) throw new Error('its state: ' + JSON.stringify(a.state.deck));
+      const apps = await a.call('deckApps'), st = await a.call('deckState', false), obs = await a.call('deckObs'), hub = await a.call('deckGitHub', undefined);
+      if (!Array.isArray(apps) || typeof st !== 'object' || !obs.port || hub.hasToken !== false) throw new Error(JSON.stringify([apps, st, obs, hub]));
+      const r = await a.call('deckRun', { k: 'url', url: 'example.com' });
+      if (!r.ok || !a.opened.includes('https://example.com/')) throw new Error(JSON.stringify([r, a.opened]));
+      await a.call('deckOn', false); await until('off', () => a.state.deck.on === false);
+      return `${apps.length} apps`;
+    });
+    await step('looking for a new version', async () => {
+      if (a.state.updates.current !== a.state.version || a.state.updates.canInstall) throw new Error(JSON.stringify(a.state.updates));
+      await a.call('checkUpdates'); await until('an answer', () => !a.state.updates.checking && (a.state.updates.checkedAt || a.state.updates.error));
+      return a.state.updates.error || `the latest is ${a.state.updates.latest}`;
+    });
+    await step('they quit', async () => { const c = await Promise.all([a.quit(), b.quit()]); if (c.some((x) => x !== 0)) throw new Error(JSON.stringify(c)); });
+  } catch (e) { bad++; console.log('FAIL', e.message); }
+  if (bad) say();
+  for (const w of [a, b]) if (w.code === null) w.p.kill('SIGKILL');
+  for (const s of screens) s.kill();
+  fs.rmSync(home, { recursive: true, force: true });
+  process.exit(bad ? 1 : 0);
+})();

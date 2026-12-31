@@ -15,4 +15,6 @@ $cc out/lane/loop.o out/lane/lane.o out/lane/input.o out/lane/test-input.o ../td
 out/input-test
 rm out/lane/test-input.o
 $cc out/lane/*.o ../tdfast/target/release/libtdfast.a -o out/lane-test -lssl -lcrypto -lpthread -lm
+$cc out/lane/lane.o out/lane/loop.o test/laneorder.cpp ../tdfast/target/release/libtdfast.a -o out/laneorder-test -lssl -lcrypto -lpthread -lm
+out/laneorder-test $1
 exec node test/lane.js out/lane-test "$1"

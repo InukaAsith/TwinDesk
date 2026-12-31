@@ -10,6 +10,7 @@ const cp = require('child_process');
 const path = require('path');
 const { app, BrowserWindow, clipboard, ipcMain, Menu, nativeImage, nativeTheme, Notification, powerMonitor, safeStorage, screen, session, Tray, utilityProcess } = require('electron');
 
+const MAC = process.platform === 'darwin';
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const once = (o, ev, ms = 8000) => new Promise((ok, no) => { const t = setTimeout(() => no(new Error(`no ${ev}`)), ms); o.once(ev, (...a) => { clearTimeout(t); ok(a); }); });
 const until = async (fn, what, ms = 8000) => { for (const end = Date.now() + ms; Date.now() < end; await sleep(20)) if (await fn()) return; throw new Error('never: ' + what); };
@@ -128,6 +129,7 @@ const tests = {
     assert.ok(child.isDestroyed());
   },
   async 'a title bar the page draws has the system’s buttons'() {
+    if (MAC) return; // it has its own three
     const w = make({ titleBarStyle: 'hidden', titleBarOverlay: { color: '#102030', symbolColor: '#ffffff', height: 32 }, show: true });
     await w.loadFile(path.join(__dirname, 'page.html'));
     const js = (c) => w.webContents.executeJavaScript(c);
@@ -247,7 +249,7 @@ const tests = {
   async 'a notification'() {
     const n = new Notification({ title: 'T <b>', body: 'B & c' });
     n.show();
-    await Promise.race([once(n, 'show'), once(n, 'failed')]); // no notification service here: it says so
+    await Promise.race([once(n, 'show'), once(n, 'failed'), ...(MAC ? [sleep(3000)] : [])]); // a Mac asks the person first; no notification service here: it says so
     n.close();
   },
   async 'secrets'() {
@@ -257,6 +259,79 @@ const tests = {
     if (process.platform === 'linux') assert.strictEqual(safeStorage.decryptString(Buffer.concat([Buffer.from('v10'), c.update('pässword'), c.final()])), 'pässword');
     if (safeStorage.isEncryptionAvailable()) assert.strictEqual(safeStorage.decryptString(safeStorage.encryptString('sécret')), 'sécret');
     assert.throws(() => safeStorage.decryptString(Buffer.from('nonsense')));
+  },
+  async 'the Mac’s windows'() {
+    if (!MAC) return;
+    const run = (f, ...a) => cp.execFileSync(f, a, { encoding: 'utf8' });
+    // Full of colours and glass, buttons over the page, shapes kept.
+    const w = make({ width: 640, height: 480, titleBarStyle: 'hiddenInset', vibrancy: 'sidebar', visualEffectState: 'active', backgroundColor: '#00000000', show: true });
+    await w.loadFile(path.join(__dirname, 'page.html'));
+    assert.deepStrictEqual(w.getContentSize(), [640, 480]);
+    w.setVibrancy(null); w.setVibrancy('popover');
+    assert.match(w.getMediaSourceId(), /^window:[1-9]\d*:0$/);
+    w.setContentProtection(true);
+    assert.ok(w.isContentProtected());
+    w.setContentProtection(false);
+    w.setAspectRatio(1.5, { width: 0, height: 30 });
+    w.maximize();
+    await until(() => w.isMaximized(), 'maximized');
+    assert.strictEqual(w.getBounds().width, screen.getPrimaryDisplay().workArea.width);
+    w.unmaximize();
+    await until(() => !w.isMaximized() && w.getBounds().width === 640, 'as before');
+    w.minimize();
+    await until(() => w.isMinimized(), 'minimized');
+    w.restore();
+    await until(() => !w.isMinimized(), 'back');
+    w.setFullScreen(true);
+    await until(() => w.isFullScreen(), 'full', 15000);
+    await until(async () => await w.webContents.executeJavaScript('innerWidth') === screen.getPrimaryDisplay().bounds.width, 'the page is as wide');
+    w.setFullScreen(false);
+    await until(() => !w.isFullScreen() && w.getBounds().width === 640, 'no longer', 15000);
+    if (process.env.SHOTS) run('screencapture', '-x', path.join(process.env.SHOTS, 'window.png'));
+    // Keys: first ours, then the page's.
+    w.focus();
+    await until(() => w.isFocused(), 'the keyboard');
+    const keys = [];
+    let mine = true;
+    w.webContents.on('before-input-event', (e, i) => { keys.push([i.type, i.code, i.key, i.shift]); if (mine) e.preventDefault(); });
+    const js = (c) => w.webContents.executeJavaScript(c);
+    await js('window.typed = []; addEventListener("keydown", (e) => typed.push(e.code)); 0');
+    let types = true;
+    const type = (t) => { try { run('osascript', '-e', `tell application "System Events" to keystroke "${t}"`); } catch (e) { types = false; console.log('     (no keys can be made here: ' + String(e.stderr || e.message).trim().slice(0, 90) + ')'); } };
+    type('a');
+    if (types) {
+      await until(() => keys.some((k) => k[0] === 'keyUp' && k[1] === 'KeyA'), 'the key');
+      assert.deepStrictEqual(keys.filter((k) => k[1] === 'KeyA'), [['keyDown', 'KeyA', 'a', false], ['keyUp', 'KeyA', 'a', false]]);
+      await sleep(100);
+      assert.deepStrictEqual(await js('typed'), []);
+      mine = false;
+      type('b');
+      await until(async () => (await js('typed')).includes('KeyB'), 'the page has it');
+    }
+    w.destroy();
+    const { globalShortcut, systemPreferences, powerSaveBlocker, shell: desk } = require('electron');
+    assert.ok(globalShortcut.register('Control+Alt+Shift+F13', () => {}) && !globalShortcut.register('Nonsense+X', () => {}));
+    globalShortcut.unregisterAll();
+    assert.match(systemPreferences.getAccentColor(), /^[0-9a-f]{8}$/);
+    assert.match(systemPreferences.getMediaAccessStatus('screen'), /^(granted|denied)$/);
+    assert.strictEqual(typeof systemPreferences.isTrustedAccessibilityClient(false), 'boolean');
+    const b = powerSaveBlocker.start('prevent-display-sleep');
+    await sleep(100);
+    assert.match(run('pmset', '-g', 'assertions'), /TwinDesk is in use/);
+    powerSaveBlocker.stop(b);
+    await until(() => !/TwinDesk is in use/.test(run('pmset', '-g', 'assertions')), 'may sleep');
+    const f = path.join(os.tmpdir(), `shelltest-${process.pid} gone.txt`);
+    fs.writeFileSync(f, 'x');
+    await desk.trashItem(f);
+    assert.ok(!fs.existsSync(f));
+    assert.match(await desk.openPath('/no/such/thing'), /./);
+    assert.ok(!(await app.getFileIcon('/Applications')).isEmpty());
+    // The menu bar, as TwinDesk has it.
+    Menu.setApplicationMenu(Menu.buildFromTemplate([{ label: 'ShellTest', submenu: [{ label: 'Settings…', accelerator: 'CmdOrCtrl+,', click: () => {} }, { role: 'hide' }, { role: 'hideOthers' }, { role: 'copy', visible: false, acceleratorWorksWhenHidden: true }] }, { role: 'windowMenu' }]));
+    for (const name of ['trayTemplate.png']) { const t = new Tray(nativeImage.createFromPath(path.join(__dirname, '../../../mac/assets', name))); t.setTitle(' ↓12%', { fontType: 'monospacedDigit' }); await sleep(200); assert.ok(t.getBounds().width > 10); if (process.env.SHOTS) run('screencapture', '-x', path.join(process.env.SHOTS, 'tray.png')); t.destroy(); }
+    app.dock.hide();
+    assert.ok(!app.dock.isVisible());
+    await app.dock.show();
   },
   async 'a process of ours'() {
     const f = path.join(os.tmpdir(), `shelltest-${process.pid}.js`);
