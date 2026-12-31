@@ -112,15 +112,17 @@ int main(int argc, char **argv) {
     });
   };
   struct Stream : PcMedia::Stream {
-    ~Stream() override { say(Json::List{"stream", "killed"}); }
+    bool over = false;
+    ~Stream() override { if (!over) say(Json::List{"stream", "killed"}); }
     void write(const S &t) override { say(Json::List{"stream", t}); }
   };
   std::function<void(const S &)> line;
   std::function<void()> streamGone;
   mh.stream = [&](const std::vector<S> &c, std::function<void(const S &)> l, std::function<void()> g) {
     say(Json::List{"stream", "begun", c[0]});
-    line = l, streamGone = g;
-    return std::make_unique<Stream>();
+    auto s = std::make_unique<Stream>();
+    line = l, streamGone = [g, p = s.get()] { p->over = true, g(); };
+    return s;
   };
   mh.helper = [&](std::function<void(bool, const Json &)> done) { loop.post([&, done] { done(bool(playing), Json{{"playing", playing}}); }); };
   mh.key = [](const S &c) { say(Json::List{"key", c}); };
@@ -223,7 +225,7 @@ int main(int argc, char **argv) {
         else if (op == "m.position") media->position([](const Json &p) { say(Json::List{"position", p}); });
         else if (op == "m.seek") media->seek(js::number(x));
         else if (op == "m.line") { if (line) line(x.s()); }
-        else if (op == "m.gone") { if (streamGone) streamGone(); }
+        else if (op == "m.gone") { if (streamGone) std::exchange(streamGone, nullptr)(); }
         else if (op == "m.playing") playing = x;
         else if (op == "sync") say(Json::List{"sync"});
       });
