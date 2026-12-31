@@ -131,7 +131,7 @@ async function step(l, fn) {
 }
 
 const NAMES = ['Pixel', 'Pixel', 'pixel', 'Ann’s  phone', 'a/b:c*?', 'con', '..', '. .', 'x'.repeat(130), '😀'.repeat(90), 'Ünï\u0007 é.', '', ' lead ', 'COM1', '日本語'.repeat(40)];
-const FILES = ['IMG_1.jpg', 'IMG_1.jpg', 'IMG_2.jpg', 'VID 3.mp4', 'a/b.png', 'con.jpg', 'NUL', '..', '', ' x ', 'é.heic', 'tail.', `${'n'.repeat(300)}.jpg`, 'b.tar.gz', 5, null, '日'.repeat(100) + '.png'];
+const FILES = ['IMG_1.jpg', 'IMG_1.jpg', 'IMG_2.jpg', 'VID 3.mp4', 'a/b.png', 'con.jpg', 'NUL', '..', '', ' x ', 'é.heic', 'tail.', `${'n'.repeat(300)}.jpg`, 'b.tar.gz', 5, null, '日'.repeat(100) + '.png'].filter((n) => process.platform !== 'win32' || n !== 'NUL'); // no file there: Windows' own
 const os_ = () => pick(['android', 'android', 'android', 'ios']);
 const peers = () => [1, 2, 3].map((n) => ({ id: `ph${n}`, name: pick(NAMES), os: kind === 'photos' ? os_() : n === 3 ? os_() : 'android' }));
 const both = (fn) => { for (const d of dirs) try { fn(d); } catch (_) { /* not there */ } };

@@ -470,12 +470,16 @@ CallLines callProgram(Loop &loop, const std::string &program) {
 const char *const CallAudioWindows::kLimit = "Through this PC’s wired or built-in speakers and microphone only. Windows keeps calls on the phone while a Bluetooth headset is connected to this PC, so no app can bring them to the headset";
 
 std::function<void(bool, std::function<void(const Json &)>)> CallAudioWindows::registers(Loop &loop, const std::string &scripts, const std::string &msix, const std::string &root) {
+  return [f = packages(loop, scripts, "TwinDesk.Calls", "1.0.1.0", msix, root)](bool force, std::function<void(const Json &)> done) { f(force, false, std::move(done)); }; // the version as in windows-helper/calls/AppxManifest.xml
+}
+CallAudioWindows::Packages CallAudioWindows::packages(Loop &loop, const std::string &scripts, const std::string &name, const std::string &version, const std::string &msix, const std::string &root) {
   const auto going = std::make_shared<std::unique_ptr<Program>>(); // one at a time: a newer one ends the last
-  return [&loop, scripts, msix, root, going](bool force, std::function<void(const Json &)> done) {
+  return [&loop, scripts, name, version, msix, root, going](bool force, bool remove, std::function<void(const Json &)> done) {
     const char *const windows = std::getenv("SystemRoot");
     std::vector<std::string> c{std::string(windows ? windows : "C:\\Windows") + "\\System32\\WindowsPowerShell\\v1.0\\powershell.exe", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass",
-      "-File", scripts + "\\calls-register.ps1", "-Name", "TwinDesk.Calls", "-Version", "1.0.1.0", "-Msix", msix, "-Root", root}; // the version as in windows-helper/calls/AppxManifest.xml
+      "-File", scripts + "\\calls-register.ps1", "-Name", name, "-Version", version, "-Msix", msix, "-Root", root};
     if (force) c.push_back("-Force");
+    if (remove) c.push_back("-Remove");
 #ifdef _WIN32
     _putenv_s("PSModulePath", ""); // from a PowerShell 7 terminal, Windows' own would load the wrong modules
 #endif

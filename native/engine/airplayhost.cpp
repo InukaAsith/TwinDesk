@@ -101,7 +101,7 @@ Receiver::Hooks AirPlayHost::heard(const std::shared_ptr<Feed> &feed) {
   });
   h.progress = mine([this](double p, double d) { if (now_) now_->position = p, now_->duration = d, now_->at = clock_.now(), h_.pushState(); });
   h.remote = mine([this](const Remote &r) { remote_ = r; });
-  h.flush = [f, on = mine([this] { if (now_) setPlaying(false); })] { f->last = 0, on(); };
+  h.flush = [f, on = mine([this] { if (now_) setPlaying(false); })] { if (f->music) f->last = 0, on(); };
   h.end = [f, on = mine([this] { session_.reset(), remote_.reset(), now_.reset(), untick(), close(), h_.pushState(); })] { f->config = Json(), f->mode = Json(), f->music = false, on(); };
   h.change = [f, on = mine([this](const Json &v) { view_ = v, h_.pushState(); })] { if (f->rx) on(f->rx->view()); };
   h.log = [this, here = here_](const std::string &s) { l_.here([this, here, s] { if (*here) h_.log(s); }); };
@@ -119,13 +119,14 @@ void AirPlayHost::start() {
   const Opts opts = h_.opts();
   turn_++, view_ = Json();
   feed_ = std::make_shared<Feed>();
-  feed_->sound = opts.sound;
+  feed_->sound = opts.sound, feed_->last = music_;
   l_.there([f = feed_, o, music = opts.music, make = l_.make, h = heard(feed_)] { f->rx = make(o, h), f->rx->allowMusic(music), f->rx->start(); });
 }
 void AirPlayHost::stop() {
   close();
   now_.reset(), session_.reset(), remote_.reset(), untick();
   turn_++, view_ = Json();
+  if (feed_) music_ = feed_->last;
   if (const auto f = std::exchange(feed_, nullptr)) l_.there([f] { f->tell = nullptr, f->rx->stop(), f->rx.reset(); });
   h_.pushState();
 }

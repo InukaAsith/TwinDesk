@@ -120,6 +120,9 @@ public:
   };
   // package, the real one. scripts: windows/scripts; msix: the package; root: where TwinDesk is, its helper in it.
   static std::function<void(bool, std::function<void(const Json &)>)> registers(Loop &loop, const std::string &scripts, const std::string &msix, const std::string &root);
+  // The same for any package of ours: force, or remove.
+  using Packages = std::function<void(bool force, bool remove, std::function<void(const Json &)>)>;
+  static Packages packages(Loop &loop, const std::string &scripts, const std::string &name, const std::string &version, const std::string &msix, const std::string &root);
   static const char *const kLimit; // said under Calls' switch: what no app can change
   // no: Windows said it, kept by the app: not asked again until it restarts.
   CallAudioWindows(Clock &c, PhoneHub::AudioHooks h, Hooks sys, std::string &no);

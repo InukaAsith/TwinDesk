@@ -813,7 +813,7 @@ public:
 
 void dragFiles(const std::vector<std::string> &files, const Picture &p, POINT at) {
   std::vector<PIDLIST_ABSOLUTE> items;
-  for (const std::string &f : files) if (PIDLIST_ABSOLUTE p = nullptr; SUCCEEDED(SHParseDisplayName(wide(f).c_str(), nullptr, &p, 0, nullptr))) items.push_back(p);
+  for (const std::string &f : files) if (PIDLIST_ABSOLUTE one = nullptr; SUCCEEDED(SHParseDisplayName(wide(f).c_str(), nullptr, &one, 0, nullptr))) items.push_back(one);
   ComPtr<IShellItemArray> l;
   ComPtr<IDataObject> d;
   if (!items.empty() && SUCCEEDED(SHCreateShellItemArrayFromIDLists(UINT(items.size()), const_cast<PCIDLIST_ABSOLUTE *>(items.data()), &l)) && SUCCEEDED(l->BindToHandler(nullptr, BHID_DataObject, IID_PPV_ARGS(&d)))) {
@@ -828,7 +828,7 @@ void dragFiles(const std::vector<std::string> &files, const Picture &p, POINT at
     ReleaseCapture();
     DoDragDrop(d.Get(), &source, DROPEFFECT_COPY | DROPEFFECT_LINK, &did);
   }
-  for (const auto p : items) CoTaskMemFree(p);
+  for (const auto x : items) CoTaskMemFree(x);
 }
 
 void Window::drag(const Json &m) {

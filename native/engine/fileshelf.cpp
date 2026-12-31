@@ -309,13 +309,13 @@ struct FileShelves::Shelf : std::enable_shared_from_this<FileShelves::Shelf> {
   }
   void copyTo(const std::string &which, bool move) {
     env->h.ask("dialog", Json{{"kind", "open"}, {"win", id}, {"title", t(move ? "Move to" : "Copy to")}, {"at", ""}, {"button", ""}, {"props", Json::List{"openDirectory", "createDirectory"}}, {"filters", Json::List{}}},
-      [self = weak_from_this(), which, move](const Json &l) {
+      [self = weak_from_this(), which, moves = move](const Json &l) {
         const auto s = self.lock();
         const std::string dir = l.at(0).s();
         if (!s || s->gone || dir.empty()) return;
         const Item *const i = s->item(which);
         if (!i) return;
-        s->paths({which}, [dir, move, held = i->held](Shelf &s, const Paths &l) { if (!l.empty()) s.put(l[0], dir, move, held); });
+        s->paths({which}, [dir, moves, held = i->held](Shelf &to, const Paths &got) { if (!got.empty()) to.put(got[0], dir, moves, held); });
       });
   }
   void put(const std::string &from, const std::string &dir, bool move, bool own) {

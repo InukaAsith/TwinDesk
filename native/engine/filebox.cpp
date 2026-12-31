@@ -58,6 +58,7 @@ FileBox::Unit &FileBox::unit(const std::string &to) {
   r.send = [&u](const Json &m) { u.of.send(m); };
   r.accepts = [this, &u] { return on_.allowed ? on_.allowed(u.id, false) : on_.settings()["acceptFromMac"].yes(); };
   r.folder = [this] { return folder(); };
+  if (on_.relayDir) r.relayDir = [this, &u](const std::string &to, const std::string &batch) { return on_.relayDir(u.id, to, batch); };
   r.peer = u.of.peer;
   r.connected = [&u] { return u.of.session().has_value() || !u.of.peer().id.empty(); };
   r.changed = r.recent = [this] { on_.change(); };

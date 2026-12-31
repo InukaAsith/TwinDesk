@@ -29,6 +29,7 @@ public:
     std::function<void(const std::string &)> reveal, open; // in the file manager; as a double click does
     std::function<void(const char *cmd, Json args, std::function<void(const Json &)>)> helper; // null: it couldn't
     std::function<void(const std::string &id, const Receive::Ended &)> came; // a batch is over
+    std::function<std::string(const std::string &id, const std::string &to, const std::string &batch)> relayDir; // a phone's for another device: its folder, "" takes it here
     std::function<void(const std::string &id, const Receive::Progress &)> coming; // … moves
     std::function<void(const std::string &id, const FileSender::Progress &)> going; // … and when it's over
     bool flickOff = false; // General › Modules › Flick is off, for this run
@@ -65,6 +66,7 @@ public:
   bool message(const Json &m, const std::string &id = {}); // true: it was about files
 
   std::string folder(); // where they go now
+  void redirect(const std::string &dir, int64_t until) { received_.redirect(dir, until); } // there for a while: Explorer's Import from phone
   Json view(); // over the state's files
   void act(const std::string &op, const Json &id) { queue_.act(op, id.s()); } // a button of the list
   void reveal(int recent);

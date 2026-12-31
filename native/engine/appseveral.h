@@ -42,8 +42,8 @@ public:
     std::function<void(const std::string &id, const std::string &name)> down;
     std::function<void(const std::string &id)> selected, transport;
     std::function<void(const std::string &id, const Json &m, const void *socket)> message;
-    std::function<void(const MeshSessionPtr &)> came, moved; // a session at our server
-    std::function<void(const MeshSessionPtr &, bool unexpected)> left;
+    std::function<void(const MeshSessionPtr &)> came = [](const MeshSessionPtr &) {}, moved = [](const MeshSessionPtr &) {}; // a session at our server
+    std::function<void(const MeshSessionPtr &, bool unexpected)> left = [](const MeshSessionPtr &, bool) {};
     std::function<void(const std::string &id)> forget;
   };
   AppSeveral(Loop &loop, Quiet &quiet, const Store &store, Options o, Hooks h);
