@@ -88,6 +88,14 @@ bool PeerApps::message(const Json &m) {
       offer.set("pacing", p.empty() ? "fast" : p);
     }
     tell(*w, std::move(offer));
+  } else if (t.is("tds.offer")) { // an app's window through TdStream (screens.h); ip: whoever hands it in says it
+    if (!m["kind"].is("window")) return false;
+    const auto port = m["port"].num();
+    if (!active_ || !accepting() || !wid(m) || !session(m["session"]) || !(port >= 1 && port <= 65535)) return true;
+    auto w = find(number(m["wid"]));
+    if (!w) return h_.send(Json{{"t", "tds.leave"}, {"session", m["session"]}}), true;
+    w->session = m["session"];
+    tell(*w, Json{{"t", "offer"}, {"session", w->session}, {"n", m["n"]}, {"key", m["key"]}, {"ip", m["ip"]}, {"port", m["port"]}});
   } else if (t.is("rtc2.ice") || t.is("rtc2.stop")) {
     if ((mac() ? m["win"].is("view") : !m["win"].is("send")) || !session(m["session"])) return false;
     for (auto &w : wins_)

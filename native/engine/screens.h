@@ -5,6 +5,8 @@
 //   tds.answer viewer -> sharer  {session, port}
 //   tds.stop   sharer -> viewer  {session}
 //   tds.leave  viewer -> sharer  {session, why?}   the line didn't come up, or broke
+// An app's window goes the same way, with kind: 'window' and wid in the offer, to who said tds: 1 in papp.policy; its end is
+// rtc2.stop, as WebRTC's is. When TdStream finds no way it's WebRTC in the same session.
 // Only with a device whose hello or welcome said tds: 1. Older TwinDesks, phones and browsers get WebRTC: sender.cpp out, and
 // rtc.* in for the window, as today.
 #pragma once
@@ -63,7 +65,8 @@ public:
   Json view() const;
 
   // This computer's apps on the other one (appwindows.h): a window's stream, or a menu's over it.
-  int window(const Json &opts) { return sender_.start(opts); } // as Sender::start
+  int window(const Json &opts); // as Sender::start
+  void windowsTds(bool on) { windowsTds_ = on; } // it shows them through TdStream too
   void windowInset(int session, const Json &inset) { sender_.inset(session, inset); }
   void windowGeometry(int session, const Json &info) { sender_.windowGeometry(session, info); }
   void windowStop(int session, bool tell = true) { sender_.stop(session, tell); }
@@ -81,7 +84,10 @@ private:
   void sharerSaid(int session, const Json &m);
   void stats(int s, const Json &m);
   void ended(int session, const std::string &status, const std::string &error, bool otherWay = false); // otherWay: at once again, through WebRTC
-  bool noWay(); // its line failed: true when it's WebRTC from now on
+  void windowSaid(int session, const Json &m);
+  void windowAgain(int session, const std::string &why); // its line failed: another try, or WebRTC
+  Json windowStart(int session, const Json &opts);
+  bool noWay(bool live); // its line failed: true when it's WebRTC from now on
   void toWin(const Json &m);
   bool app(int session) const;
   // viewer
@@ -107,10 +113,15 @@ private:
     std::shared_ptr<Child> child; // a menu's is its window's
     bool app = false; // a window, not the screen
     int number = 0;
+    Json opts; // through TdStream: what it was started with
+    std::string key;
+    int n = 0; // which try of it: one before can still be heard of
+    bool live = false;
   };
-  int children_ = 0;
-  std::map<int, Sending> windows_; // what sends through WebRTC, by session
+  int children_ = 0, tries_ = 0;
+  std::map<int, Sending> windows_; // what sends through WebRTC, and apps' windows either way, by session
   bool live_ = false, audio_ = false; // audio_: the screen that comes has sound
+  bool windowsTds_ = false;
   bool noTds_ = false; // its packets don't get through here: WebRTC until the next session, or another way to it
   int64_t broke_ = 0; // when its line broke last, after it had come up
   Json out_, in_; // the last stats

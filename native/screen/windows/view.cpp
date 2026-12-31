@@ -16,10 +16,13 @@
 #include <mfidl.h>
 #include <mftransform.h>
 #include <mutex>
+#include <propsys.h>
+#include <shellapi.h>
 #include <thread>
 #include <utility>
 
 #pragma comment(lib, "imm32.lib")
+#pragma comment(lib, "shell32.lib")
 
 namespace td {
 namespace {
@@ -41,7 +44,7 @@ float4 frag(V v) : SV_Target {
 
 class WinView final : public View {
 public:
-  WinView(bool window, const std::string &title, bool hidden) : away_(hidden) {
+  WinView(bool window, const std::string &title, bool hidden, Kind kind) : away_(hidden || kind != Screen), kind_(kind) {
     media_ = std::thread([this] { // Media Foundation stays up as long as this view
       const Media m;
       started_.set_value(m.ok);
@@ -137,8 +140,81 @@ public:
   }
   void input(bool on) override { hands_.on(on); }
 
+  void place(int x, int y, int w, int h, bool first) override {
+    if (win_) SendNotifyMessageW(win_, kPlace, first, LPARAM(new RECT{x, y, w, h}));
+  }
+  void most(int w, int h) override {
+    if (win_) PostMessageW(win_, kMost, WPARAM(w), LPARAM(h));
+  }
+  void icon(int w, int h, const std::string &bgra, const std::string &app) override {
+    if (win_) SendNotifyMessageW(win_, kIcon, 0, LPARAM(new Icon{w, h, bgra, wide(app)}));
+  }
+  void onPlace(std::function<void(const Place &)> fn) override {
+    std::lock_guard<std::mutex> l(tell_);
+    placed_ = fn;
+  }
+
 private:
-  enum : UINT { kEnd = WM_APP, kTitle, kFront, kShape, kFull, kTop };
+  enum : UINT { kEnd = WM_APP, kTitle, kFront, kShape, kFull, kTop, kPlace, kMost, kIcon };
+  struct Icon {
+    int w, h;
+    std::string bgra;
+    std::wstring app;
+  };
+
+  // ---- an app's window, on its thread ----
+
+  // From its inside to all of it.
+  static SIZE around(HWND w, int iw, int ih) {
+    RECT r{0, 0, iw, ih};
+    AdjustWindowRectExForDpi(&r, DWORD(GetWindowLongPtrW(w, GWL_STYLE)), FALSE, DWORD(GetWindowLongPtrW(w, GWL_EXSTYLE)), GetDpiForWindow(w));
+    return {r.right - r.left, r.bottom - r.top};
+  }
+  void put(HWND w, const RECT &r, bool first) {
+    if (first) SetWindowPos(w, nullptr, r.left, r.top, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE); // its monitor's DPI first
+    const SIZE s = around(w, r.right, r.bottom);
+    SetWindowPos(w, kind_ == Menu ? HWND_TOPMOST : nullptr, r.left, r.top, s.cx, s.cy, (first || kind_ == Menu ? 0 : SWP_NOMOVE) | (kind_ == Menu ? 0 : SWP_NOZORDER) | SWP_NOACTIVATE);
+    if (!first) return;
+    ShowWindow(w, kind_ == Menu ? SW_SHOWNOACTIVATE : SW_SHOW);
+    if (kind_ == App) SetForegroundWindow(w);
+    there_ = true, where(w, false);
+  }
+  void where(HWND w, bool last) {
+    if (kind_ == Screen || !there_) return;
+    RECT in{}, out{};
+    POINT p{};
+    GetClientRect(w, &in), GetWindowRect(w, &out), ClientToScreen(w, &p);
+    Place at;
+    at.min = IsIconic(w), at.last = last, at.window = uint64_t(reinterpret_cast<uintptr_t>(w));
+    at.x = p.x, at.y = p.y, at.w = in.right, at.h = in.bottom;
+    at.left = p.x - out.left, at.top = p.y - out.top, at.right = out.right - p.x - in.right, at.bottom = out.bottom - p.y - in.bottom;
+    std::function<void(const Place &)> fn;
+    {
+      std::lock_guard<std::mutex> l(tell_);
+      fn = placed_;
+    }
+    if (fn) fn(at);
+  }
+  // A taskbar button of its own for each app, with the app's icon.
+  void dress(HWND w, const Icon &i) {
+    ComPtr<IPropertyStore> s;
+    if (!i.app.empty() && SUCCEEDED(SHGetPropertyStoreForWindow(w, IID_PPV_ARGS(&s)))) {
+      const PROPERTYKEY id{{0x9f4c2855, 0x9f79, 0x4b39, {0xa8, 0xd0, 0xe1, 0xd4, 0x2d, 0xe1, 0xd5, 0xf3}}, 5}; // AppUserModel.ID
+      PROPVARIANT v{};
+      v.vt = VT_LPWSTR, v.pwszVal = const_cast<wchar_t *>(i.app.c_str());
+      s->SetValue(id, v), s->Commit();
+    }
+    if (i.w < 1 || i.h < 1 || i.w > 256 || i.h > 256 || i.bgra.size() != size_t(i.w) * i.h * 4) return;
+    const std::string mask(size_t((i.w + 15) / 16 * 2) * i.h, 0);
+    ICONINFO n{};
+    n.fIcon = TRUE;
+    n.hbmColor = CreateBitmap(i.w, i.h, 1, 32, i.bgra.data()), n.hbmMask = CreateBitmap(i.w, i.h, 1, 1, mask.data());
+    const HICON made = CreateIconIndirect(&n);
+    DeleteObject(n.hbmColor), DeleteObject(n.hbmMask);
+    if (!made) return;
+    SendMessageW(w, WM_SETICON, ICON_BIG, LPARAM(made)), SendMessageW(w, WM_SETICON, ICON_SMALL, LPARAM(made));
+    if (const HICON was = std::exchange(icon_, made)) DestroyIcon(was);
+  }
 
   static std::wstring wide(const std::string &t) {
     std::wstring name(t.size() + 1, 0);
@@ -156,7 +232,8 @@ private:
   }
 
   // The window takes the picture's shape, in the room it has: a portrait screen isn't a small one between black bars.
-  static void shape(HWND win, int w, int h) {
+  void shape(HWND win, int w, int h) const {
+    if (kind_ != Screen) return;
     if (IsZoomed(win) || IsIconic(win) || !(GetWindowLongPtrW(win, GWL_STYLE) & WS_CAPTION)) return;
     RECT out{}, in{};
     MONITORINFO m{};
@@ -195,8 +272,8 @@ private:
     SetWindowPos(w, HWND_TOP, m.rcMonitor.left, m.rcMonitor.top, m.rcMonitor.right - m.rcMonitor.left, m.rcMonitor.bottom - m.rcMonitor.top, SWP_FRAMECHANGED);
   }
   bool key(HWND w, WPARAM vk, LPARAM b, bool down) {
-    if (vk == VK_F9) return true; // today's window has its numbers there
-    if (vk == VK_F11) {
+    if (vk == VK_F9 && kind_ == Screen) return true; // today's window has its numbers there
+    if (vk == VK_F11 && kind_ == Screen) {
       if (down && !(b & (1 << 30))) full(w);
       return true;
     }
@@ -239,17 +316,51 @@ private:
       case WM_KEYDOWN: case WM_SYSKEYDOWN: if (key(w, a, b, true)) return 0; break;
       case WM_KEYUP: case WM_SYSKEYUP: if (key(w, a, b, false)) return 0; break;
       case WM_SYSCHAR: if (hands_.on()) return 0; break; // else it rings, or opens the window's menu
-      case WM_SETFOCUS: return hands_.focus(true), 0;
-      case WM_KILLFOCUS: return hands_.focus(false), 0;
+      case WM_SETFOCUS: return kind_ == Menu ? void() : hands_.focus(true), 0;
+      case WM_KILLFOCUS: return kind_ == Menu ? void() : hands_.focus(false), 0;
+      case WM_MOUSEACTIVATE: if (kind_ == Menu) return MA_NOACTIVATE; break;
+      case WM_GETMINMAXINFO:
+        if (kind_ == App && mostW_ > 0 && mostH_ > 0) {
+          const SIZE s = around(w, mostW_, mostH_);
+          MINMAXINFO &i = *reinterpret_cast<MINMAXINFO *>(b);
+          i.ptMaxTrackSize = {s.cx, s.cy}, i.ptMaxSize = {std::min(i.ptMaxSize.x, s.cx), std::min(i.ptMaxSize.y, s.cy)};
+        }
+        return 0;
+      case WM_ENTERSIZEMOVE: {
+        RECT r{};
+        GetClientRect(w, &r), held_ = {r.right, r.bottom};
+        return 0;
+      }
+      case WM_EXITSIZEMOVE: {
+        RECT r{};
+        GetClientRect(w, &r);
+        if (r.right != held_.cx || r.bottom != held_.cy) where(w, true);
+        return 0;
+      }
+      case WM_MOVE: return where(w, false), 0;
+      case WM_DPICHANGED: {
+        const RECT &r = *reinterpret_cast<RECT *>(b);
+        return SetWindowPos(w, nullptr, r.left, r.top, r.right - r.left, r.bottom - r.top, SWP_NOZORDER | SWP_NOACTIVATE), 0;
+      }
+      case kPlace: {
+        const std::unique_ptr<RECT> r(reinterpret_cast<RECT *>(b));
+        return put(w, *r, a != 0), 0;
+      }
+      case kMost: return mostW_ = int(a), mostH_ = int(b), 0;
+      case kIcon: {
+        const std::unique_ptr<Icon> i(reinterpret_cast<Icon *>(b));
+        return dress(w, *i), 0;
+      }
       case WM_SETCURSOR: {
         POINT p{};
-        if (LOWORD(b) != HTCLIENT || !GetCursorPos(&p) || !ScreenToClient(w, &p) || !hands_.over(p.x, p.y, box(w))) break;
+        if (kind_ != Screen || LOWORD(b) != HTCLIENT || !GetCursorPos(&p) || !ScreenToClient(w, &p) || !hands_.over(p.x, p.y, box(w))) break;
         return SetCursor(nullptr), TRUE;
       }
-      case WM_CLOSE: return ShowWindow(w, SW_HIDE), tell("closed"), 0; // whoever made the view ends it
+      case WM_CLOSE: return kind_ == Screen ? void(ShowWindow(w, SW_HIDE)) : void(), tell("closed"), 0; // whoever made the view ends it
       case WM_SIZE:
         if (a == SIZE_MINIMIZED) small_ = true, tell("minimized");
         else if (std::exchange(small_, false)) tell("restored");
+        where(w, false);
         return 0;
       case kEnd: return DestroyWindow(w), 0;
       case kTitle: {
@@ -516,7 +627,7 @@ private:
     c.lpszClassName = L"TwinDeskStream";
     c.hCursor = LoadCursorW(nullptr, MAKEINTRESOURCEW(32512)); // the arrow
     RegisterClassW(&c);
-    HWND w = CreateWindowExW(0, c.lpszClassName, wide(title).c_str(), WS_OVERLAPPEDWINDOW | (away_ ? 0 : WS_VISIBLE), CW_USEDEFAULT, CW_USEDEFAULT, 960, 640, nullptr, nullptr, c.hInstance, this);
+    HWND w = CreateWindowExW(kind_ == Menu ? WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE : 0, c.lpszClassName, wide(title).c_str(), (kind_ == Menu ? WS_POPUP : WS_OVERLAPPEDWINDOW) | (away_ ? 0 : WS_VISIBLE), CW_USEDEFAULT, CW_USEDEFAULT, 960, 640, nullptr, nullptr, c.hInstance, this);
     if (w) ImmAssociateContext(w, nullptr); // an input method would keep keys
     made.set_value(w);
     if (!w) return;
@@ -525,15 +636,20 @@ private:
   }
 
   const bool away_;
+  const Kind kind_;
   std::mutex m_, tell_;
   std::function<void(const char *)> told_; // under tell_, as what's next
   const char *state_ = nullptr;
   std::function<void(const Hand &)> hand_;
+  std::function<void(const Place &)> placed_;
   Hands hands_;
   std::atomic<uint64_t> picture_{0}; // w_ and h_, for the window's thread
   ULONGLONG went_ = 0; // that thread's, as the next
   WINDOWPLACEMENT before_{};
-  bool small_ = false; // the window's thread
+  bool small_ = false, there_ = false; // the window's thread, as the next
+  int mostW_ = 0, mostH_ = 0;
+  SIZE held_{};
+  HICON icon_ = nullptr;
   bool ok_ = false, canDraw_ = false, tear_ = false;
   std::promise<bool> started_;
   std::promise<void> quit_;
@@ -561,6 +677,6 @@ private:
 
 } // namespace
 
-std::unique_ptr<View> View::make(bool window, const std::string &title, bool hidden) { return std::make_unique<WinView>(window, title, hidden); }
+std::unique_ptr<View> View::make(bool window, const std::string &title, bool hidden, Kind kind) { return std::make_unique<WinView>(window, title, hidden, kind); }
 
 } // namespace td

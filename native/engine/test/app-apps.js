@@ -81,7 +81,7 @@ const place = (wid) => Object.fromEntries(xdo('getwindowgeometry', '--shell', wi
       await until('told', () => windows().length === 0 && pc().open === 0 && pc().streaming === 0); await told('its picture ended', (m) => m.t === 'rtc2.stop');
     });
     // Move windows: grabbed with the move key, over the edge the other computer is at.
-    const side = () => 'right'; // the settings say so
+    const side = () => (several && [...w.log.matchAll(/watching sides: (left|right|top|bottom)=/g)].map((m) => m[1]).pop()) || 'right'; // the settings say so, and with several the map, by the devices' ids
     let own = 0;
     const grab = async () => {
       const p = place(own), out = { left: [0, 400], right: [1279, 400], top: [640, 0], bottom: [640, 799] }[side()] || [1279, 400];

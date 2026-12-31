@@ -68,6 +68,7 @@ public:
   void setMesh(const Json &p);
   Json debug() const; // settings.mesh.debug, whole
   void setDebug(const Json &d);
+  const Json &own(const char *key) const { return own_[key]; } // Multi-device's settings
   void keep(const char *key, Json v); // "kvm": its edges alone
 
 private:

@@ -1,7 +1,9 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
-// Each appview (pcview on a Mac) answers only its own sender.
 #include "apppeerapps.h"
+#include "crypto.h"
 #include "js.h"
+#include "macapps.h"
+#include "png.h"
 
 namespace td {
 namespace {
@@ -30,7 +32,8 @@ AppPeerApps::Unit *AppPeerApps::ensure(const S &id) {
   h.allowed = [this, id] { return p_.may ? p_.may(id, "apps", false) : bool(p_.settings()[h_.os == "mac" ? "papps" : "macApps"]["on"]); };
   h.moves = [this] { return bool(p_.settings()[h_.os == "mac" ? "apps" : "pcApps"]["moveWindows"]); };
   h.pacing = [this] { return p_.settings()["monitor"]["pacing"].s(); };
-  h.send = [this, id](const Json &m) {
+  h.send = [this, id](Json m) {
+    if (m["t"].is("papp.policy")) m.set("tds", 1); // its windows may come through TdStream
     if (p_.to) return p_.to(id, m);
     if (!p_.peer()) return false;
     p_.tell(m);
@@ -50,7 +53,12 @@ void AppPeerApps::closed(const S &id) {
 }
 bool AppPeerApps::message(const Json &m, const S &from) {
   auto u = unit(from);
-  return u && u->apps->message(m);
+  if (!u) return false;
+  if (!m["t"].is("tds.offer")) return u->apps->message(m);
+  if (!m["kind"].is("window")) return false;
+  Json x = m;
+  x.set("ip", h_.address(from));
+  return u->apps->message(x);
 }
 void AppPeerApps::apply() {
   for (auto &u : units_) u.apps->apply();
@@ -66,16 +74,23 @@ bool AppPeerApps::focused() const {
     if (u.apps->focused()) return true;
   return false;
 }
-bool AppPeerApps::returnFocused() {
-  for (auto &u : units_)
-    if (u.apps->returnFocused()) return true;
-  return false;
+bool AppPeerApps::returnFocused(const S &id) {
+  auto u = unit(id);
+  return u && u->apps->returnFocused();
 }
-bool AppPeerApps::returnWindow(int page) {
+bool AppPeerApps::returnWindow(double window) {
   for (auto &u : units_)
     for (auto &x : u.windows)
-      if (x.second.page->id == page) return u.apps->returnWindow(x.first);
+      if (window && x.second.system == window && u.apps->returnWindow(x.first)) return true;
   return false;
+}
+int AppPeerApps::open() const {
+  int n = 0;
+  for (auto &u : units_) n += int(std::count_if(u.windows.begin(), u.windows.end(), [](auto &x) { return !x.second.info["popup"]; }));
+  return n;
+}
+void AppPeerApps::launch(const Json &app) {
+  if (auto u = unit(h_.selected())) u->apps->launch(app);
 }
 bool AppPeerApps::call(const S &name, const Json &args, Done done) {
   if (name == "ownApps") {
@@ -118,146 +133,168 @@ Json AppPeerApps::view() const {
     out.set("open", count);
   return out;
 }
-Json AppPeerApps::area(const Json &at) const {
-  Json primary{{"x", 0}, {"y", 0}, {"width", 1280}, {"height", 720}};
+// ---- a window ----
+
+// Its places are the system's pixels (the viewer's), the desktop's are points.
+Json AppPeerApps::display(const Json &at, bool pixels) const {
+  const Json *main = nullptr;
   for (auto &d : p_.system()["displays"].list()) {
-    auto &b = d["bounds"];
-    if (at && at["x"].num() >= b["x"].num() && at["x"].num() < b["x"].num() + b["width"].num() && at["y"].num() >= b["y"].num() &&
-        at["y"].num() < b["y"].num() + b["height"].num())
-      return d["workArea"];
-    if (d["primary"]) primary = d["workArea"];
+    auto &b = d[pixels ? "native" : "bounds"];
+    if (at && at["x"].num() >= b["x"].num() && at["x"].num() < b["x"].num() + b["width"].num() && at["y"].num() >= b["y"].num() && at["y"].num() < b["y"].num() + b["height"].num()) return d;
+    if (!main || d["primary"]) main = &d;
   }
-  return primary;
+  return main ? *main : Json{{"scaleFactor", 1}, {"workArea", Json{{"x", 0}, {"y", 0}, {"width", 1280}, {"height", 720}}}};
 }
+// Never larger than the other one's work area (pixel for pixel, nothing scaled up) nor this monitor's.
 void AppPeerApps::limit(Window &w) {
-  auto at = w.page->at();
-  auto wa = area(Json{{"x", at.x + at.w / 2.}, {"y", at.y + at.h / 2.}});
-  auto maximum = [&](const char *k, const char *dim, int least) {
-    auto n = wa[dim].num();
-    if (w.info[k]) n = std::min(n, std::floor(w.info[k].num() / w.info["scale"].num()));
-    return std::max(least, point(n + w.inset[dim].num()));
+  if (!w.child || w.info["popup"] || !w.at) return;
+  auto d = display(Json{{"x", w.at["x"].num() + w.at["w"].num() / 2}, {"y", w.at["y"].num() + w.at["h"].num() / 2}}, true);
+  const double k = d["scaleFactor"].num(1);
+  auto most = [&](const char *of, const char *dim, int least, double frame) {
+    auto n = d["workArea"][dim].num();
+    if (w.info[of]) n = std::min(n, std::floor(w.info[of].num() / w.info["scale"].num()));
+    return point(std::max(double(least) - frame / k, n) * k);
   };
-  w.page->set("maxSize", Json::List{maximum("maxW", "width", 200), maximum("maxH", "height", 150)});
+  w.child->say({{"op", "most"}, {"w", most("maxW", "width", 200, w.at["left"].num() + w.at["right"].num())}, {"h", most("maxH", "height", 150, w.at["top"].num() + w.at["bottom"].num())}});
+}
+// The app's icon on its window: the taskbar shows it.
+void AppPeerApps::dress(Unit &u, Window &w) {
+  if (!w.child || w.info["popup"]) return;
+  const S &app = w.info["id"].s();
+  S icon;
+  if (u.apps) {
+    const auto v = u.apps->view();
+    for (auto &a : v[h_.os == "mac" ? "apps" : "list"].list()) if (a["id"].is(app) && a["icon"].s().size() > 22) icon = a["icon"].s().substr(22);
+  }
+  if (icon == w.icon && app == w.app) return;
+  w.app = app, w.icon = icon;
+  Json m{{"op", "icon"}, {"app", "org.macshare.pcapp." + MacApps::key(app)}};
+  auto b = icon.empty() ? nullptr : png::open(js::unbase64(icon));
+  if (b && (b->w > 64 || b->h > 64)) b = png::sized(*b, 64, 64);
+  if (b) m.set("w", double(b->w)), m.set("h", double(b->h)), m.set("px", js::base64(b->px));
+  w.child->say(m);
 }
 void AppPeerApps::window(Unit &u, Id id, const S &op, const Json &m) {
-  bool mac = h_.os == "mac";
-  S channel = mac ? "pcview" : "appview";
-  auto &windows = u.windows;
-  if (op == "close") {
-    windows.erase(id);
-    return;
-  }
-  if (op != "open" && !windows.count(id)) return;
-  auto &w = windows[id];
-  if (op == "tell") return w.page->tell(channel.c_str(), m);
-  if (op == "focus") {
-    if (w.minimized) w.page->set("min", false);
-    w.page->show(true);
-    w.page->focus();
-    return;
-  }
-  w.info = m["info"];
+  if (op == "close") return void(u.windows.erase(id));
+  if (op != "open" && !u.windows.count(id)) return;
+  auto &w = u.windows[id];
+  if (op == "tell") return tell(w, m);
+  if (op == "focus") return w.child ? w.child->say({{"op", "front"}}) : void();
+  w.info = m["info"], w.title = m["title"];
   const auto &i = w.info;
-  bool popup = i["popup"].yes();
-  auto scale = i["scale"].num();
-  Pages::Box box{0, 0, point(i["w"].num() / scale), point(i["h"].num() / scale)};
-  int parent = 0;
-  if (popup) {
-    auto owner = windows.find(i["owner"].num());
-    if (owner == windows.end() || !owner->second.page) return;
-    auto &o = owner->second;
-    parent = o.page->id;
-    box.x = point(o.page->at().x + o.inset["x"].num() + i["x"].num() / scale);
-    box.y = point(o.page->at().y + o.inset["y"].num() + i["y"].num() / scale);
-  }
-  if (op == "update") {
-    if (popup) return w.page->place(box);
-    w.page->set("title", m["title"]);
-    limit(w);
-    if (m["resize"]) {
-      auto b = w.page->at();
-      b.w = point(double(box.w) + w.inset["width"].num());
-      b.h = point(double(box.h) + w.inset["height"].num());
-      w.page->place(b);
-    }
+  if (op == "open") {
+    w.number = ++number_;
+    // One that's moved here comes in with the pointer: on its monitor, the title bar under it.
+    if (!i["moved"] || i["popup"]) return open(u, id, w, Json());
+    h_.pointer([this, life = std::weak_ptr<bool>(alive_), &u, id, n = w.number](const Json &at) {
+      if (life.expired()) return;
+      const auto x = u.windows.find(id);
+      if (x != u.windows.end() && x->second.number == n && !x->second.child) open(u, id, x->second, at);
+    });
     return;
   }
-  if (!popup) {
-    auto at = i["moved"] ? h_.pointer() : Json();
-    auto wa = area(at);
-    auto place = [&](const char *axis, const char *dim, double offset, int &size) {
-      auto start = wa[axis].num(), span = wa[dim].num();
-      size = std::min(size, point(span - (!mac && S(axis) == "y" ? 40 : 0)));
-      return point(start +
-                   (at ? std::max(0., std::min(span - size, at[axis].num() - start - (offset ? offset : size / 2.))) : (span - size) / 2.));
-    };
-    box.x = place("x", "width", 0, box.w);
-    box.y = place("y", "height", 16, box.h);
+  if (!w.child) return;
+  const double scale = i["scale"].num();
+  if (i["popup"]) {
+    const auto o = u.windows.find(i["owner"].num());
+    if (o == u.windows.end() || !o->second.at) return;
+    const double k = display(o->second.at, true)["scaleFactor"].num(1) / scale;
+    w.child->say({{"op", "place"}, {"x", point(o->second.at["x"].num() + i["x"].num() * k)}, {"y", point(o->second.at["y"].num() + i["y"].num() * k)}, {"w", point(i["w"].num() * k)}, {"h", point(i["h"].num() * k)}});
+    return;
   }
-  Pages::Want want;
-  want.page = p_.app / (channel + ".html");
-  want.preload = p_.app / ("preload-" + channel + ".js");
-  want.query = {{"language", h_.language()}, {"title", m["title"].s()}, {"titleKey", m["titleKey"].s()}};
-  want.title = m["title"].s();
-  want.at = box;
-  want.background = "#000000";
-  want.autoplay = true;
-  want.frame = want.inside = want.focusable = want.taskbar = want.resizable = want.maximizable = want.minimizable = !popup;
-  if (!mac && !popup) {
-    auto v = u.apps->view();
-    for (auto &a : v["list"].list())
-      if (a["id"].is(i["id"].s()) && a["icon"].s().size() > 22) want.icon = a["icon"].s().substr(22);
-  }
-  Pages::Heard heard;
-  auto life = std::weak_ptr<bool>(alive_);
-  heard.closing = [life, &u, id] { return life.expired() || u.apps->close(id); };
-  heard.said = [life, &u, id, channel](const S &c, const Json &args) {
-    if (life.expired()) return;
-    if (c == channel + ":ready")
-      u.apps->ready(id);
-    else if (c == channel + ":out")
-      u.apps->out(id, args.at(0));
-    else if (c == "viewer-close")
-      u.apps->close(id);
-  };
-  heard.happened = [this, life, &u, id](const S &e, const Json &v) {
-    if (!life.expired()) event(u, id, e, v);
-  };
-  w.page = p_.pages.open(want, std::move(heard));
-  if (popup)
-    w.page->set("parent", parent);
-  else {
-    limit(w);
-    w.page->set("keys", true);
+  w.child->say({{"op", "title"}, {"title", w.title}});
+  dress(u, w);
+  limit(w);
+  if (m["resize"] && w.at) {
+    const double k = display(w.at, true)["scaleFactor"].num(1) / scale;
+    w.child->say({{"op", "place"}, {"w", point(i["w"].num() * k)}, {"h", point(i["h"].num() * k)}});
   }
 }
-void AppPeerApps::event(Unit &u, Id id, const S &e, const Json &v) {
-  auto it = u.windows.find(id);
-  if (it == u.windows.end()) return;
-  auto &w = it->second;
-  if (e == "closed") {
-    u.windows.erase(it);
-    u.apps->gone(id);
+void AppPeerApps::open(Unit &u, Id id, Window &w, const Json &at) {
+  const auto &i = w.info;
+  const bool popup = i["popup"].yes();
+  const double scale = i["scale"].num();
+  Json box{{"op", "place"}, {"first", true}};
+  if (popup) {
+    const auto o = u.windows.find(i["owner"].num());
+    if (o == u.windows.end() || !o->second.at) return;
+    const double k = display(o->second.at, true)["scaleFactor"].num(1) / scale;
+    box.set("x", point(o->second.at["x"].num() + i["x"].num() * k)), box.set("y", point(o->second.at["y"].num() + i["y"].num() * k));
+    box.set("w", point(i["w"].num() * k)), box.set("h", point(i["h"].num() * k));
+  } else {
+    const auto d = display(at, false);
+    const double k = d["scaleFactor"].num(1);
+    const auto place = [&](const char *axis, const char *dim, const char *side, double offset, double less) {
+      const double start = d["workArea"][axis].num(), span = d["workArea"][dim].num(), size = std::min(double(point(i[side].num() / scale)), span - less);
+      const double from = at ? std::max(start, std::min(start + span - size, at[axis].num() - (offset ? offset : size / 2))) : start + (span - size) / 2;
+      box.set(axis, point((d["native"] ? d["native"][axis].num() : d["bounds"][axis].num()) + (from - d["bounds"][axis].num()) * k)), box.set(side, point(size * k));
+    };
+    place("x", "width", "w", 0, 0), place("y", "height", "h", 16, h_.os == "mac" ? 0 : 40);
+  }
+  const auto from = [this, life = std::weak_ptr<bool>(alive_), &u, id, n = w.number](const Json &m) {
+    p_.loop.post([this, life, &u, id, n, m] { // it may end the window, and with it who says this
+      const auto x = life.expired() ? u.windows.end() : u.windows.find(id);
+      if (!life.expired() && x != u.windows.end() && x->second.number == n) said(u, id, m);
+    });
+  };
+  w.child = std::make_unique<Child>(p_.loop, std::vector<S>{h_.program, "view", popup ? "menu" : "app"}, from, [from] { from(Json{{"say", "gone"}}); });
+  w.child->say({{"op", "title"}, {"title", w.title}});
+  dress(u, w);
+  w.child->say(box);
+  u.apps->ready(id);
+}
+// What today's page is told.
+void AppPeerApps::tell(Window &w, const Json &m) {
+  if (!w.child) return;
+  const auto &t = m["t"];
+  if (t.is("offer")) {
+    w.session = m["session"], w.n = m["n"], w.line = ++number_;
+    if (m["key"]) w.child->say({{"op", "join"}, {"session", w.line}, {"key", m["key"]}, {"ip", m["ip"]}, {"port", m["port"]}});
+    else w.child->say({{"t", "rtc.offer"}, {"session", w.line}, {"sdp", m["sdp"]}, {"ice", m["ice"]}, {"steady", m["pacing"].is("steady")}});
+  } else if (t.is("rtc2.ice")) {
+    Json x = m;
+    x.set("t", "rtc.ice"), x.set("session", w.line);
+    w.child->say(x);
+  } else if (t.is("stop")) {
+    w.session = Json();
+    w.child->say({{"t", "stream.stop"}});
+  }
+}
+void AppPeerApps::said(Unit &u, Id id, const Json &m) {
+  auto &w = u.windows[id];
+  const auto &say = m["say"], &t = m["t"];
+  if (say.is("gone") || (say.is("window") && m["what"].is("failed"))) {
+    u.windows.erase(id);
+    return u.apps->gone(id);
+  }
+  if (say.is("window") && m["what"].is("closed")) {
+    if (!u.apps->close(id)) return; // it's closed over there, and goes with that
+    u.windows.erase(id);
+    return u.apps->gone(id);
+  }
+  if (say.is("focus")) return u.apps->focus(id, m["on"].yes());
+  if (say.is("place")) {
+    const Json was = std::exchange(w.at, m);
+    w.system = std::strtod(m["window"].s().c_str(), nullptr);
+    if (w.info["popup"]) return;
+    if (!was) for (auto &[n, x] : u.windows) if (x.info["popup"] && x.info["owner"].num() == id && !x.child) open(u, n, x, Json()); // its menus waited for it
+    if (!was || was["left"].num() != m["left"].num() || was["top"].num() != m["top"].num()) limit(w);
+    if (m["min"] || (!m["last"] && was && was["w"].num() == m["w"].num() && was["h"].num() == m["h"].num())) return;
+    const double k = display(m, true)["scaleFactor"].num(1);
+    if (was || m["last"]) u.apps->resize(id, m["w"].num() / k, m["h"].num() / k, m["last"].yes());
     return;
   }
-  if (e == "load" && v["at"].is("done")) w.page->show(!w.info["popup"]);
-  if (e == "input") {
-    u.apps->key(id, v);
-    p_.window.send("win.key", Json{{"id", w.page->id}, {"n", v["n"]}, {"go", false}});
+  if (t.is("in.kd") || t.is("in.ku")) return u.apps->key(id, Json{{"type", t.is("in.kd") ? "keyDown" : "keyUp"}, {"code", m["code"]}});
+  if (t.s().rfind("in.", 0) == 0) return u.apps->out(id, m);
+  if (!w.session || !m["session"].is(w.line)) return; // of one before
+  if (t.is("rtc.answer") || t.is("rtc.ice")) {
+    Json x = m;
+    x.set("t", t.is("rtc.answer") ? "rtc2.answer" : "rtc2.ice"), x.set("session", w.session);
+    u.apps->out(id, x);
+  } else if (say.is("ready")) u.apps->send(Json{{"t", "tds.answer"}, {"session", w.session}, {"n", w.n}, {"port", m["port"]}});
+  else if (say.is("failed")) {
+    if (p_.log) p_.log("A window from " + h_.name(u.id) + ", TdStream " + w.session.text() + ": " + m["error"].s());
+    u.apps->send(Json{{"t", "tds.leave"}, {"session", w.session}, {"n", w.n}, {"why", m["error"]}});
   }
-  if (e == "state" && !v["min"] && !w.info["popup"]) {
-    if (w.focused != v["focused"].yes()) u.apps->focus(id, w.focused = v["focused"].yes());
-    w.inset = v["inset"];
-    auto b = w.page->at();
-    int width = b.w - w.inset["width"].i(), height = b.h - w.inset["height"].i();
-    if (!w.width)
-      limit(w);
-    else if (width != w.width || height != w.height)
-      u.apps->resize(id, width, height, false);
-    w.width = width;
-    w.height = height;
-  }
-  if (e == "state") w.minimized = v["min"].yes();
-  if (e == "resized") u.apps->resize(id, w.width, w.height, true);
 }
 } // namespace td

@@ -83,6 +83,8 @@ public:
   std::unique_ptr<Program> screenshot(Program::Options o, Adb::Done done); // its screen, while it's ready
   std::unique_ptr<PhoneHub::Sound> sound(std::function<void()> change, std::function<std::string()> serial); // a call's, heard and spoken here, on the phone that's named. Gone before this is
   Json qr() const { return qrState_; }
+  PhoneBridge *bridge() const { return bridge_.get(); } // for the parts that go through wireless debugging themselves
+  Adb *adb() const { return adb_; }
   Json assets() const { return Json{{"wallpaper", wallpaper_}, {"apps", apps_}}; }
   void closeAway() { views_->closeAway(); }
   void openRelay(const Json &relay) { if (h_.relay) views_->openRelay(relay); } // another computer's phone: {host, id, os, name}

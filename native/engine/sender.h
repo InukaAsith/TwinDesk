@@ -32,7 +32,7 @@ public:
   void fromWin(const Json &m); // rtc2.offer, rtc2.ice; {state} and {stats} with their session
 
   // opts: {sourceId, width, height, follow?, inset?, mbps, fps?, audio?, offer: {kind, wid?}} → session number
-  int start(Json opts, int session = 0); // session: this one, whose TdStream came to nothing
+  int start(Json opts, int session = 0, bool begin = true); // session: this one, whose TdStream came to nothing. begin false: it's begun elsewhere (TdStream)
   void inset(int session, const Json &inset);
   void windowGeometry(int session, const Json &info); // KDE's: how its menus lie over it
   void stop(int session, bool tell = true);

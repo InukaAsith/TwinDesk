@@ -28,6 +28,7 @@ public:
   void acceptReZume(bool);
   void apply();
   void refresh();
+  bool send(const Json &m) { return active_ && h_.send(m); }
   void launch(const Json &id);
   void ready(Id);
   void out(Id, Json);

@@ -4,6 +4,8 @@
 #include "../picture.h"
 #include "../screen.h"
 #include <SDL.h>
+#include <SDL_syswm.h>
+#include <array>
 #include <atomic>
 #include <condition_variable>
 #include <deque>
@@ -20,7 +22,7 @@ namespace {
 
 class LinuxView final : public View {
 public:
-  LinuxView(bool window, const std::string &title, bool hidden) : window_(window), away_(hidden), title_(title), thread_([this] { run(); }) {}
+  LinuxView(bool window, const std::string &title, bool hidden, Kind kind) : window_(window), away_(hidden), kind_(kind), title_(title), thread_([this] { run(); }) {}
   ~LinuxView() override {
     stop_ = true;
     wake_.notify_one();
@@ -82,7 +84,33 @@ public:
   }
   void input(bool on) override { hands_.on(on); }
 
+  void place(int x, int y, int w, int h, bool first) override {
+    std::lock_guard<std::mutex> l(m_);
+    const bool was = want_.first; // it may not have come up yet
+    want_ = {x, y, w, h, first || was, true};
+    wake_.notify_one();
+  }
+  void most(int w, int h) override {
+    std::lock_guard<std::mutex> l(m_);
+    mostW_ = w, mostH_ = h, limit_ = true;
+    wake_.notify_one();
+  }
+  void icon(int w, int h, const std::string &bgra, const std::string &) override {
+    if (w < 1 || h < 1 || w > 256 || h > 256 || bgra.size() != size_t(w) * h * 4) return;
+    std::lock_guard<std::mutex> l(m_);
+    icon_ = bgra, iconW_ = w, iconH_ = h;
+    wake_.notify_one();
+  }
+  void onPlace(std::function<void(const Place &)> fn) override {
+    std::lock_guard<std::mutex> l(m_);
+    placed_ = fn;
+  }
+
 private:
+  struct Want {
+    int x = 0, y = 0, w = 0, h = 0;
+    bool first = false, new_ = false;
+  };
   struct In {
     std::vector<uint8_t> data;
     size_t len = 0;
@@ -113,22 +141,35 @@ private:
   }
 
   void run() {
-    if (window_) openWindow(), tell(win_ ? "shown" : "failed");
+    if (window_ && kind_ == Screen) openWindow(), tell(win_ ? "shown" : "failed");
     AVPacket *pkt = av_packet_alloc();
     AVFrame *f = av_frame_alloc(), *soft = av_frame_alloc();
     while (!stop_) {
       In in;
       bool more = false, clear = false, front = false;
-      std::string title;
-      int full = -1, top = -1;
+      std::string title, icon;
+      int full = -1, top = -1, mostW = 0, mostH = 0;
+      Want want;
+      bool limit = false;
+      int iconW = 0, iconH = 0;
       {
         std::unique_lock<std::mutex> l(m_);
-        wake_.wait_for(l, std::chrono::milliseconds(window_ ? 10 : 100), [&] { return stop_ || clear_ || retitle_ || front_ || full_ >= 0 || top_ >= 0 || !in_.empty(); });
+        wake_.wait_for(l, std::chrono::milliseconds(window_ ? 10 : 100), [&] { return stop_ || clear_ || retitle_ || front_ || full_ >= 0 || top_ >= 0 || want_.new_ || limit_ || !icon_.empty() || !in_.empty(); });
         if (!in_.empty()) in = std::move(in_.front()), in_.pop_front();
         more = !in_.empty();
         std::swap(clear, clear_), std::swap(front, front_), std::swap(full, full_), std::swap(top, top_);
         if (std::exchange(retitle_, false)) title = title_;
+        std::swap(want, want_), std::swap(icon, icon_), std::swap(limit, limit_), mostW = mostW_, mostH = mostH_, iconW = iconW_, iconH = iconH_;
       }
+      if (want.new_ && !win_) {
+        if (want.first && !std::exchange(opened_, true)) openWindow(&want), tell(win_ ? "shown" : "failed");
+      } else if (want.new_) {
+        if (kind_ == Menu) SDL_SetWindowPosition(win_, want.x, want.y);
+        SDL_SetWindowSize(win_, want.w, want.h);
+      }
+      if (win_ && limit) SDL_SetWindowMaximumSize(win_, std::max(1, mostW), std::max(1, mostH));
+      if (win_ && !icon.empty())
+        if (SDL_Surface *s = SDL_CreateRGBSurfaceWithFormatFrom(icon.data(), iconW, iconH, 32, iconW * 4, SDL_PIXELFORMAT_ARGB8888)) SDL_SetWindowIcon(win_, s), SDL_FreeSurface(s);
       events();
       if (win_ && !title.empty()) SDL_SetWindowTitle(win_, title.c_str());
       if (win_ && front) SDL_ShowWindow(win_), SDL_RestoreWindow(win_), SDL_RaiseWindow(win_);
@@ -177,7 +218,13 @@ private:
     pixels(p);
   }
 
-  void openWindow() {
+  void openWindow(const Want *at = nullptr) {
+    if (at) {
+      // Where it goes can only be said in X11, which Wayland's desktops have too.
+      const char *x = getenv("DISPLAY");
+      if (x && *x) setenv("SDL_VIDEODRIVER", "x11", 1);
+      if (kind_ == Menu) SDL_SetHint(SDL_HINT_WINDOW_NO_ACTIVATION_WHEN_SHOWN, "1");
+    }
     SDL_SetHint(SDL_HINT_RENDER_SCALE_QUALITY, "1");
     SDL_SetHint(SDL_HINT_VIDEO_X11_NET_WM_BYPASS_COMPOSITOR, "0");
     SDL_SetHint(SDL_HINT_NO_SIGNAL_HANDLERS, "1");
@@ -197,7 +244,10 @@ private:
       std::lock_guard<std::mutex> l(m_);
       title = title_;
     }
-    win_ = SDL_CreateWindow(title.c_str(), SDL_WINDOWPOS_UNDEFINED, SDL_WINDOWPOS_UNDEFINED, 960, 600, SDL_WINDOW_RESIZABLE | SDL_WINDOW_ALLOW_HIGHDPI | (away_ ? SDL_WINDOW_HIDDEN : 0));
+    if (!at) win_ = SDL_CreateWindow(title.c_str(), SDL_WINDOWPOS_UNDEFINED, SDL_WINDOWPOS_UNDEFINED, 960, 600, SDL_WINDOW_RESIZABLE | SDL_WINDOW_ALLOW_HIGHDPI | (away_ ? SDL_WINDOW_HIDDEN : 0));
+    if (at)
+      win_ = SDL_CreateWindow(title.c_str(), at->x, at->y, std::max(1, at->w), std::max(1, at->h),
+        SDL_WINDOW_ALLOW_HIGHDPI | (kind_ == Menu ? SDL_WINDOW_BORDERLESS | SDL_WINDOW_SKIP_TASKBAR | SDL_WINDOW_ALWAYS_ON_TOP | SDL_WINDOW_POPUP_MENU : SDL_WINDOW_RESIZABLE));
     if (!win_) return SDL_QuitSubSystem(SDL_INIT_VIDEO);
     renderer_ = SDL_CreateRenderer(win_, -1, SDL_RENDERER_ACCELERATED);
     if (!renderer_) renderer_ = SDL_CreateRenderer(win_, -1, SDL_RENDERER_SOFTWARE);
@@ -217,13 +267,14 @@ private:
       else if (e.window.event == SDL_WINDOWEVENT_CLOSE) tell("closed");
       else if (e.window.event == SDL_WINDOWEVENT_MINIMIZED) tell("minimized");
       else if (e.window.event == SDL_WINDOWEVENT_RESTORED) tell("restored");
-      else if (e.window.event == SDL_WINDOWEVENT_FOCUS_GAINED) hands_.focus(true);
-      else if (e.window.event == SDL_WINDOWEVENT_FOCUS_LOST) hands_.focus(false);
+      else if (kind_ != Menu && e.window.event == SDL_WINDOWEVENT_FOCUS_GAINED) hands_.focus(true);
+      else if (kind_ != Menu && e.window.event == SDL_WINDOWEVENT_FOCUS_LOST) hands_.focus(false);
     }
+    if (kind_ != Screen) where();
     hands_.flush();
     int x = 0, y = 0;
     SDL_GetMouseState(&x, &y);
-    if (const bool hide = hands_.over(x, y, box()); hide != hidden_) hidden_ = hide, SDL_ShowCursor(hide ? SDL_DISABLE : SDL_ENABLE);
+    if (const bool hide = kind_ == Screen && hands_.over(x, y, box()); hide != hidden_) hidden_ = hide, SDL_ShowCursor(hide ? SDL_DISABLE : SDL_ENABLE);
   }
   Hands::Box box() const {
     int w = 0, h = 0;
@@ -248,8 +299,8 @@ private:
       hands_.wheel(dx * 100, -dy * 100, x, y, box());
     } else if (e.type == SDL_KEYDOWN || e.type == SDL_KEYUP) {
       const int k = e.key.keysym.scancode;
-      if (k == SDL_SCANCODE_F9) return; // today's window has its numbers there
-      if (k != SDL_SCANCODE_F11) return (void)hands_.key(keyOfUsage(k), e.type == SDL_KEYDOWN);
+      if (k == SDL_SCANCODE_F9 && kind_ == Screen) return; // today's window has its numbers there
+      if (k != SDL_SCANCODE_F11 || kind_ != Screen) return (void)hands_.key(keyOfUsage(k), e.type == SDL_KEYDOWN);
       if (e.type == SDL_KEYDOWN && !e.key.repeat) SDL_SetWindowFullscreen(win_, SDL_GetWindowFlags(win_) & SDL_WINDOW_FULLSCREEN_DESKTOP ? 0 : SDL_WINDOW_FULLSCREEN_DESKTOP);
     }
   }
@@ -262,8 +313,28 @@ private:
     if (fn) fn(what);
   }
 
+  // Said when it's another than before.
+  void where() {
+    Place p;
+    SDL_GetWindowPosition(win_, &p.x, &p.y), SDL_GetWindowSize(win_, &p.w, &p.h);
+    SDL_GetWindowBordersSize(win_, &p.top, &p.left, &p.bottom, &p.right);
+    p.min = SDL_GetWindowFlags(win_) & SDL_WINDOW_MINIMIZED;
+    SDL_SysWMinfo i;
+    SDL_VERSION(&i.version);
+    if (SDL_GetWindowWMInfo(win_, &i) && i.subsystem == SDL_SYSWM_X11) p.window = i.info.x11.window;
+    const std::array<uint64_t, 10> now{uint64_t(p.x), uint64_t(p.y), uint64_t(p.w), uint64_t(p.h), uint64_t(p.left), uint64_t(p.top), uint64_t(p.right), uint64_t(p.bottom), uint64_t(p.min), p.window};
+    if (now == where_) return;
+    std::function<void(const Place &)> fn;
+    {
+      std::lock_guard<std::mutex> l(m_);
+      fn = placed_;
+    }
+    if (fn) where_ = now, fn(p);
+  }
+
   // The window takes the picture's shape, in the room it has: a portrait screen isn't a small one between black bars.
   void shape(int w, int h) {
+    if (kind_ != Screen) return;
     if (SDL_GetWindowFlags(win_) & (SDL_WINDOW_FULLSCREEN | SDL_WINDOW_MAXIMIZED)) return;
     int x = 0, y = 0, ww = 0, wh = 0;
     SDL_GetWindowPosition(win_, &x, &y), SDL_GetWindowSize(win_, &ww, &wh);
@@ -309,9 +380,15 @@ private:
   }
 
   const bool window_, away_;
+  const Kind kind_;
   std::string title_; // under m_ once the thread runs, as those after it
   bool clear_ = false, retitle_ = false, front_ = false;
   int full_ = -1, top_ = -1; // -1: as it is
+  Want want_;
+  int mostW_ = 0, mostH_ = 0, iconW_ = 0, iconH_ = 0;
+  bool limit_ = false;
+  std::string icon_;
+  std::function<void(const Place &)> placed_;
   std::function<void(const char *)> told_;
   std::function<void(const Hand &)> hand_;
   std::string state_;
@@ -324,6 +401,8 @@ private:
   AVBufferRef *device_ = nullptr;
   uint8_t codec_ = 0;
   Hands hands_;
+  bool opened_ = false; // the thread's, as the next
+  std::array<uint64_t, 10> where_{};
   bool hidden_ = false; // our own pointer, over the picture
   SDL_Window *win_ = nullptr;
   SDL_Renderer *renderer_ = nullptr;
@@ -335,6 +414,6 @@ private:
 
 } // namespace
 
-std::unique_ptr<View> View::make(bool window, const std::string &title, bool hidden) { return std::make_unique<LinuxView>(window, title, hidden); }
+std::unique_ptr<View> View::make(bool window, const std::string &title, bool hidden, Kind kind) { return std::make_unique<LinuxView>(window, title, hidden, kind); }
 
 } // namespace td
