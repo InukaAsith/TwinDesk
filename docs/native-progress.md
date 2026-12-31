@@ -38,7 +38,10 @@ put your branch in your row, push, begin. Your tool may add co-author or session
   what and why under your heading in *Handover*, and go on with a stand-in.
 - **Your files are new ones**, named in your job. In the shared ones (rule 3, `test/run.sh`, `tdstream.yml`) only add lines.
 - **Linux, Windows and the Mac**: the engine now builds on all three, so write for all three at once.
-- **Push finished steps, not every edit:** each push starts about 18 jobs, and GitHub runs few Macs at once. Run your own test here first.
+- **Push constantly** (the owner's word, 31 December: finished pieces sat unpushed for hours, and two were written again by somebody else). Commit and push to your
+  own branch after every piece or step that builds, **before** a long test run, and before you stop for any reason. Say in the commit or under *Handover* what isn't
+  tested yet: pushed doesn't mean ready to merge. Each push starts about 18 jobs on GitHub, which runs few Macs at once: put `[skip ci]` in the message of a push that's
+  only to keep the work safe, and leave it out when a step is done. Before you write something, `git fetch` and look on the others' branches whether it's there.
 - **In this file** change only your row and your heading in *Handover*. Say what was tested, what wasn't, what's next.
 - **Handing over:** merge `origin/native` in, test again, push, and write "ready to merge" under your heading. Main merges it. Don't push
   to `native` or `main`, don't open a pull request, don't release. Then go on with the next step of your job without waiting.
