@@ -12,6 +12,7 @@ const { EventEmitter } = require('events');
 const ROOT = path.join(__dirname, '../../..');
 const random = (n) => () => { n = (n + 0x6d2b79f5) | 0; let t = Math.imul(n ^ (n >>> 15), 1 | n); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 2 ** 32; };
 const sha = (b) => crypto.createHash('sha256').update(b).digest('hex');
+const { merge } = require(path.join(ROOT, 'shared/histkeep.js'));
 const real = { print: console.log, immediate: setImmediate };
 const settle = async () => { for (let k = 0; k < 3; k++) await new Promise((ok) => real.immediate(ok)); };
 process.on('unhandledRejection', () => {}); // a clipboard that couldn't be read
@@ -59,6 +60,13 @@ class World {
   }
   say(m) { this.said.push(m); }
   ask(what, fn) { return this.hold ? new Promise((ok, no) => this.asked.push({ what, go: (good) => { if (!good) return no(new Error('busy')); return ok(fn()); } })) : Promise.resolve(fn()); }
+  // As shared/histkeeper.js sits on it: what it's told of each copy, and of Clear.
+  kept() {
+    if (!this.clip._remember) return; // the files' clipboard has no history
+    const c = this.clip, add = c._remember.bind(c), clear = c.clearHistory.bind(c);
+    c._remember = (...a) => { add(...a); const h = c.history[0]; if (h) this.say(['remembered', h.image ? null : { dir: h.dir, at: h.at, text: h.text, size: h.size, pinned: !!h.pinned }]); };
+    c.clearHistory = () => { this.say(['cleared']); clear(); };
+  }
   async pass(ms) {
     for (const end = this.time + ms; ;) {
       const t = this.timers.filter((x) => x.at <= end).sort((a, b) => a.at - b.at || a.id - b.id)[0];
@@ -92,6 +100,7 @@ class World {
       case 'request': c.request(); break;
       case 'again': c.copyHistory(m.n); break;
       case 'clear': c.clearHistory(); break;
+      case 'kept': c.history = merge(c.history, m.items, m.max); break;
       case 'pin': c.pinHistory(m.n, m.on); break;
       default: this.own(m);
     }
@@ -116,6 +125,7 @@ async function compare({ World, begin, talk, what }) {
     const seed = Number(seed0) + k, sys = ['linux', 'windows', 'mac'][k % 3], any = random(seed), b = begin(any, sys);
     w = new World(JSON.parse(JSON.stringify(b)));
     w.begin(b);
+    w.kept();
     const put = (m) => { lines.push(JSON.stringify(m)); want.push(JSON.stringify(w.said.splice(0))); from.push(`seed ${seed} ${sys}`); };
     put(b);
     for (const m of talk(any, w)) { const o = JSON.parse(JSON.stringify(m)); await w.op(o); put(o); }

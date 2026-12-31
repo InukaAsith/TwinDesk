@@ -60,6 +60,7 @@ private:
   bool ready_ = false, none_ = false; // none: this computer has no WebView2
   bool transparent_ = false, framed_ = true, thick_ = true, resizable_ = true, shown_ = false, hid_ = false, plugin_ = false, throttle_ = true;
   bool own_ = false, through_ = false, skip_ = false, max_ = false, min_ = false, full_ = false, focused_ = false, placing_ = false;
+  RECT drag_{}; // where it was when its frame was taken
   int tries_ = 0;
   std::string url_; // what the engine loads
   UINT64 nav_ = 0; // the load that counts

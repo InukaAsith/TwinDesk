@@ -103,6 +103,7 @@ struct KvmInput::There {
       seen.layout = m;
       if (h.change) h.change(seen);
     });
+    changed(); // which device is over which side
   }
 
   template <class H> void hooks(H &h) {
@@ -131,7 +132,7 @@ struct KvmInput::There {
     h.prepare = [this](const std::vector<std::string> &paths, const std::string &to) -> std::optional<MeshKvm::Drag> {
       if (paths.empty()) return std::nullopt;
       MeshKvm::Drag d;
-      d.id = "k" + std::to_string(++drags), d.count = int(paths.size());
+      d.id = std::to_string(input.loop().now()) + "-" + std::to_string(++drags), d.count = int(paths.size());
       prepared = {paths, to};
       return d;
     };

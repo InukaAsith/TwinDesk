@@ -97,7 +97,7 @@ public:
   void closed();
   void message(const Json &m); // deck.*; the others are passed over
   void switched(); // the page's switch
-  bool near() const;
+  bool nigh() const; // `near` is a word of Windows'
   const Json &surface() const { return surface_; } // {name} of the device with a Deck, or null
   static bool ours(const std::string &t) { return t.compare(0, 5, "deck.") == 0; }
 

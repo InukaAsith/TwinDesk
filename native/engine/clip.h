@@ -29,6 +29,7 @@ struct Board {
   virtual void picture(std::function<void(Look)> fn) = 0; // null: none
   virtual void putText(const std::string &s, std::function<void(bool)> fn) = 0;
   virtual void putPicture(Look p, std::function<void(bool)> fn) = 0;
+  virtual void putFiles(const std::string &, std::function<void(bool)> fn) { fn(false); } // files, as a text/uri-list: Linux's
   using Bytes = std::shared_ptr<const std::string>; // megabytes: handed on, not copied
   virtual void decode(Bytes png, std::function<void(Look)> fn) = 0; // null: not a picture. Its size was checked before
   // The Mac's: tells of copies while on (Clip::copied); a text from another Apple device takes seconds and may not come.
@@ -104,6 +105,9 @@ public:
     std::function<void()> change;
     std::function<void(const Json &what)> popup; // {key, vars}
     std::function<void(const std::string &)> log;
+    // Keep history (history.h); both may be missing. After each copy the newest of Recent is said again, whether it's new or not.
+    std::function<void(const clip::Item &)> remembered;
+    std::function<void()> cleared;
   };
   Clip(Clock &c, Board &b, Sys sys, std::string self, Hooks h);
   ~Clip();
@@ -122,6 +126,8 @@ public:
   void copyHistory(size_t n);
   void clearHistory();
   void pinHistory(size_t n, bool on);
+  std::vector<clip::Item> recent() const { return recent_.all(); }
+  void recent(std::function<std::vector<clip::Item>(std::vector<clip::Item>)> change); // with the kept ones back
   Json view() const;
 
 private:
