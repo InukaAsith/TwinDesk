@@ -694,11 +694,12 @@ Each piece that stops halfway: what's there, what isn't, where to go on. One hea
 
 ### phones
 
-**Where it stands (31 December 2026).** Written there, **but never pushed**: no branch on GitHub has them (looked at on 31 December), so nobody can join them until whoever wrote them pushes: `phonebackup`, `vcard`, `phoneout`, `phonetray`, `tether`, `phonenet`, `sockets`, `foldershare`,
-`shareserver`, `mounter`, `mirrorsave`, `androidfull`, `usbadb`, `phonemount`. Their rows under *Done* mean written and held against today's code on Linux, not joined to the app. The branch's
-suite is running again with the newest `native` in it; push follows, then GitHub's word on Windows and the Mac. Claimed, not begun: `cameras`, `iphone-cable`, `airplay`, `iphone-apps`.
+**Where it stands (31 December 2026).** **On GitHub now**, on `native-phones` (`7038af5b`, with `native` of `6e94eb55` in it): `phonebackup`, `vcard`, `phoneout`, `phonetray`, `tether`,
+`tetherrelay`, `phonenet`, `weburl`, `sockets`, `foldershare`, `shareserver`, `mounter`, `usbadb`, `phonemount`, `mirrorsave`, `androidfull`. Written and held against today's code on Linux; not joined to the app.
+**Written twice:** `appandroid.cpp` has its own screenshots, recordings and full app from GitHub, made while `mirrorsave` and `androidfull` weren't pushed. The app uses main's; what `mirrorsave` has
+besides is the disk on a thread of its own. Main decides which stays. **In progress:** `cameras`. After it `iphone-cable`, `airplay`, `iphone-apps`.
 
-Branch `native-phones`, with `native` merged in. What's in `native` already stands by itself; the newer pieces are **ready to merge** once the suite and GitHub have passed.
+Branch `native-phones`, with `native` merged in. What's in `native` already stands by itself; the newer pieces are **ready to merge** once GitHub has passed on Windows and the Mac. Part 1 of the suite passed on Linux (seed 412345) before `6e94eb55` was merged in, and is running again with it.
 
 - **Done:** `adb`, `program` (a program run once or for long, its output, a time limit; Node's `execFile` and `spawn`).
 - **Tested** (`test/adb.js`, in `run.sh` and `engine-mac`): against today's three `adb.js` with a stand-in for `adb`: 9,354 answers a run. The network
