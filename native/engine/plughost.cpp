@@ -182,8 +182,17 @@ void PluginHost::tellPhones(const std::string &only) {
     if (h_.send(d.id, m)) told_[d.id] = key;
   }
 }
+PluginHost::PhoneFile PluginHost::phoneFile(const std::string &id, const std::string &dev, const std::string &name) const {
+  const auto e = live_.find(id);
+  if (e == live_.end() || !mayUse(id, dev)) return {};
+  const auto all = here(true);
+  if (std::none_of(all.begin(), all.end(), [&](const Device &d) { return d.id == dev && phoneLike(d.os); })) return {};
+  const Json &p = e->second->pages[e->second->pages.has("page") ? "page" : "scene"];
+  for (const Json &f : p["files"].list()) if (f.list().size() && f.list()[0].is(name.c_str())) return {h_.dir + "/" + id + "/" + name, p["html"].is(name.c_str())};
+  return {};
+}
 void PluginHost::phoneMsg(const Json &m, const std::string &from) {
-  if (m["p"].kind() != Json::String) return;
+  if (!paged_ || m["p"].kind() != Json::String) return;
   const auto all = here(true);
   if (std::none_of(all.begin(), all.end(), [&](const Device &d) { return d.id == from && phoneLike(d.os); })) return;
   if (const auto l = live(m["p"].s()); l && l->phones) return l->child->say(Json{{"t", "page"}, {"m", m}, {"from", from}});
@@ -271,7 +280,8 @@ void PluginHost::run(const std::string &id, std::function<void(const std::string
   m.set("system", Json{{"os", h_.system}, {"arch", h_.arch}, {"mesh", h_.mesh}, {"version", h_.version}, {"api", kApi}});
   m.set("settings", settings(c.m, h_.settings(id))), m.set("secrets", secrets.kind() == Json::Object ? secrets : object());
   l->phones = js::truthy(c.m["phone"]);
-  m.set("devices", devices(*l)), m.set("everyone", everyone()), m.set("no", refusedOf(id)), m.set("gives", std::move(gives));
+  if (l->phones) paged_ = true, m.set("everyone", everyone());
+  m.set("devices", devices(*l)), m.set("no", refusedOf(id)), m.set("gives", std::move(gives));
   l->child->say(m);
   ends(l);
   for (const auto &x : asking(l->m)) guardEnds(l, x);
@@ -412,7 +422,8 @@ void PluginHost::app(const LivePtr &l, const Json &m, const Reply &r) {
   if (what == "file" || what == "page") {
     const std::string &to = m["to"].s();
     Json x = m["m"];
-    if (x.kind() != Json::Object || !on) return;
+    const bool last = x["f"].is("no") || x["f"].is("halt") || x["k"].is("unask"); // as it ends, the others hear so
+    if (x.kind() != Json::Object || (!on && !last)) return;
     if (what == "file" && has(*l, "peer") && x["f"].kind() == Json::String) x.set("t", "plugin"), x.set("p", id), h_.send(to, x);
     if (what == "page" && l->phones && !x["k"].is("pages") && (mayUse(id, to) || x["k"].is("a") || x["k"].is("unask"))) {
       x.set("t", "plugin.ph");
@@ -429,7 +440,7 @@ void PluginHost::app(const LivePtr &l, const Json &m, const Reply &r) {
     }
     if (!on || (x.kind() != Json::Object && !l->phones)) return;
     const bool first = !l->phones;
-    l->pages = std::move(x), l->phones = true;
+    l->pages = std::move(x), l->phones = paged_ = true;
     if (first) tell(l, false);
     return tellPhones();
   }
