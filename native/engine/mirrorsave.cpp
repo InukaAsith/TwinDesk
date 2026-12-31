@@ -2,6 +2,7 @@
 #include "mirrorsave.h"
 #include "disk.h"
 #include "imgsize.h"
+#include "js.h"
 #include "jspath.h"
 #include "places.h"
 #include <cerrno>
@@ -88,7 +89,7 @@ void MirrorSave::shot(std::string png) {
     std::string file;
     std::ofstream out;
     std::string e = start(base, name, "png", file, out);
-    if (e.empty()) e = add(out, *b);
+    if (e.empty()) e = td::add(out, *b);
     return safe([this, e, file] { e.empty() ? popup("Screenshot copied, and saved in {folder}", where(file)) : popup("Screenshot copied (not saved: {error})", Json{{"error", e}}); });
   });
 }
@@ -102,14 +103,24 @@ void MirrorSave::begin(int window, const std::string &id, bool webm) {
     return safe([this, e] { e.empty() ? popup("Recording…") : popup("Couldn’t record: {error}", Json{{"error", e}}); });
   });
 }
-void MirrorSave::part(int window, const std::string &id, std::string bytes) {
+void MirrorSave::shot64(std::string png) {
+  if (png.size() > kMost / 3 * 4 + 4) return;
+  disk_.run([this, png = std::move(png)] {
+    const auto b = std::make_shared<std::string>(js::unbase64(png));
+    return safe([this, b] { shot(std::move(*b)); });
+  });
+}
+void MirrorSave::part(int window, const std::string &id, std::string bytes) { add(window, id, std::move(bytes), false); }
+void MirrorSave::add(int window, const std::string &id, std::string bytes, bool text) {
   const auto r = recs_.find(window);
-  if (r == recs_.end() || r->second->id != id || bytes.size() > kMost) return;
-  disk_.run([this, r = r->second, b = std::move(bytes)]() -> std::function<void()> {
+  if (r == recs_.end() || r->second->id != id || bytes.size() > (text ? kMost / 3 * 4 + 4 : kMost)) return;
+  disk_.run([this, r = r->second, text, b = std::move(bytes)]() -> std::function<void()> {
     if (!r->open) return nullptr;
-    const std::string e = add(r->out, b);
+    const std::string bytes = text ? js::unbase64(b) : std::string();
+    const std::string &its = text ? bytes : b;
+    const std::string e = td::add(r->out, its);
     if (!e.empty()) return r->close(*this, e);
-    r->bytes += b.size();
+    r->bytes += its.size();
     return nullptr;
   });
 }

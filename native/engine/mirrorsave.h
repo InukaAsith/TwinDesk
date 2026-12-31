@@ -25,12 +25,16 @@ public:
   void shot(std::string png);
   void begin(int window, const std::string &id, bool webm);
   void part(int window, const std::string &id, std::string bytes);
+  // As the page sends them, in base64: read on the disk's thread.
+  void shot64(std::string png);
+  void part64(int window, const std::string &id, std::string bytes) { add(window, id, std::move(bytes), true); }
   void end(int window, const std::string &id);
   void closed(int window) { over(window); } // what it recorded so far is kept
 
 private:
   struct Rec;
   void over(int window);
+  void add(int window, const std::string &id, std::string bytes, bool text);
   void popup(const std::string &text, Json vars = {}) {
     if (h_.popup) h_.popup(text, vars);
   }

@@ -459,6 +459,7 @@ void Scrcpy::said(const std::string &piece) {
     if (l.empty()) continue;
     said_.push_back(l);
     if (said_.size() > 50) said_.erase(said_.begin());
+    if (h_.line) h_.line(l);
     if (loud(l)) log(l);
   }
 }
