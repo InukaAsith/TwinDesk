@@ -565,7 +565,7 @@ void AppWindows::sync(Json list) {
   sent_ = key, windows_ = std::move(list);
   for (auto f = failed_.begin(); f != failed_.end();) f = window(*f) ? std::next(f) : failed_.erase(f);
   KdeMoves *const k = kde();
-  const bool want = accepts_ && (windows() ? current(generation_) : k || on_.allowed() || rezumes());
+  const bool want = accepts_ && (windows() ? current(generation_) : k || on_.allowed() || rezumes() || !moved_.empty()); // moved: 4.0 mends linux/pcapps.js here, which gave it no picture unless apps are shared too
   const auto offered = [&](const Json &x) { return !k || (js::truthy(x["popup"]) ? !k->popup(this, wid(x)).empty() && !k->uuid(this, n(x, "owner")).empty() : js::truthy(x["moved"]) && !k->uuid(this, wid(x)).empty()); };
   for (const auto &[w, session] : std::vector(streams_)) {
     const Json *x = window(w);

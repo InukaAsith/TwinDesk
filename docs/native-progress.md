@@ -222,7 +222,7 @@ Nothing may hold up the pointer, clicks or keys: not files, the clipboard, a sha
 | TdStream: the protocol | `native/tdstream` (Rust) | new | `cargo test`, `tests/real.sh` |
 | One screen shared, both ways, through TdStream | `native/engine/{pcscreen,screen,screens,child}`, `native/screen/tdscreen.cpp` | `pcscreen.js`, `screen.js` (Linux) | `test/pcscreen.js`; `native/screen/test/run.sh`: two engines, the picture read back |
 | A screen through WebRTC, both ways: older versions, phones, browsers | `native/engine/{sender,role}`, `native/screen/rtc` | `sender.js`, `sender-renderer.js`, `monitor.js` (rtc), `swapRole` | `test/sender.js`; `native/screen/test/today.js`: with today's app in a real Electron |
-| KDE's own moving of windows on Wayland: dragged to the edge, on at the other computer, and back; the part in KWin and what installs it stay as they are (not joined: it needs `peer-apps` first) | `native/engine/kdemoves*` | `linux/kde/{moves,component,geometry}.js` | `test/kde.js` |
+| KDE's own moving of windows on Wayland: dragged to the edge, on at the other computer, and back; the part in KWin and what installs it stay as they are (joined in `apppcapps`, for the Full KVM edition as today; never tried on a real KDE) | `native/engine/kdemoves*` | `linux/kde/{moves,component,geometry}.js` | `test/kde.js` |
 | One window's picture on Linux, X11 and KDE on Wayland, with its menus, through WebRTC (not joined: `peer-apps`) | `native/screen/kdeframes`, `native/screen/linux/{kde,x11}` | `linux/sender.js` with a window, `linux/kde/{frames,layers}.js` | `native/screen/test/{windows,kdeframes}.js` |
 | The screen on Wayland: the desktop's own picker, asked once until sharing is stopped, and its monitors as Wayland has them | `native/screen/linux/{portal,portalask,outputs,pipewire}`, `native/engine/screens` | Electron's | `native/screen/test/portal.js`: a real PipeWire and compositor (Weston), a stand-in for the desktop's portal |
 | Extend's virtual monitor on Linux: GNOME, Sway, X11, NVIDIA's driver. Joined | `native/engine/vdd_linux` | `linux/vdd.js` | `test/vdd.js`; `test/vdd-sway.sh`: a real Sway; `test/app-extend.js`: in the app |
@@ -321,7 +321,7 @@ finishes one *ready to merge*, in its row and in the same push.
 | 2. Another computer's apps here | `{linux,windows}/peerapps.js`, `shared/papps-mesh.js`; the capture of one window in `native/screen` | `native-rest` |
 | 3. ReZume | `shared/{rezume,rezume-solo,rezume-shelf,rzlive,rzpick,mediapos}.js` | `native-rest` |
 | 4. File Shelf, Share by QR code, folders from the file manager's menu | `shared/{file-shelf,shelf-watch,qrshare,qrshare-host,zipstream,foldermenu,files-relay}.js` | `native-rest` |
-| 5. Flick | `shared/{flick,flick-window,flick-edge,flick-live,flick-land}.js` | `native-rest` |
+| 5. Flick | `shared/{flick,flick-window,flick-edge,flick-live,flick-land}.js` | `native-rest`. The owner, 31 December: every animation has to really play (the edge's light, the picture that leaves, the landing there, both ways, each style): try them in the window, not only by numbers |
 | 6. Sound that's left | `shared/{own-sound,sound-outs,speakers-last,btaudio,callsound-*,callring,callpause}.js` | `native-rest` |
 | 7. What plays, waking, sleeping | `shared/{pcnow,ownmedia,nowplaying,sleepwake,keepawake,autophone,phonelinks}.js`, `*/wake.js` | `native-rest` |
 | 8. Screens that are left | `shared/{pcscreen-set,screen-viewers,screen-place,screen-ch,sysapps,dialphone,mesh-shadow,hideshare}.js`, `mac/dragin.js` | `native-rest` |
@@ -492,7 +492,8 @@ a phone's calls, messages, photos and files (`appphone`; what it leaves out is i
 an Android phone through `adb`: its screen, apps, camera, mouse and keys on it (`appandroid`; what it leaves out is in `native-handoff.md`),
 the log in today's files and words (`applog`), the watchdog that starts a stuck TwinDesk again (`watchdog`), the two-way switches (`apppairs`), Overview's controls of the other device (`DevCtl`, `DevLocal`, `Perf`), the Local API (`appapi`),
 the link's line in the log (`LinkStats`, with `TWINDESK_LINK_STATS=1`), and with several devices each pair's own switches, the matrix, Debug and the other devices' logs (`appdebug`).
-**Merged, tested by itself, not in the app:** `appwindows`, `macspaces`, `displayshots`, `front` (one window can't be captured yet, and `peerapps.js` isn't ported);
+**Joined (31 December):** `appwindows` and `kdemoves` on Linux and Windows as `apppcapps`: this computer's apps on another one, and Move windows (`test/app-apps.js`, one device and several: real windows, a made-up computer). On Windows only compiled, and windows have a picture there once `native-rest`'s capture is merged. Mended on the owner's word: on Linux a moved window now has a picture with *Share my apps* off too (`linux/pcapps.js:397` forgets moved windows). `AppPcApps::Hooks` `returnWindow` and `returnFocused` wait for `apppeerapps`; `MacApps` for the Mac.
+**Merged, tested by itself, not in the app:** `macspaces`, `displayshots`, `front`;
 `plugmodel`, `plugstore`; the Mac (`app.cpp` is Windows' and Linux'). How to join each is under *Handover*.
 
 ## Not moved yet inside finished pieces
