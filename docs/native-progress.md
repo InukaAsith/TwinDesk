@@ -1093,7 +1093,8 @@ clipboards again, with a history on them.
 - **Tested** (`test/webhub.js`, in `run.sh`, `run-windows.sh` and the Mac's job): today's and this one as real servers, the same pages, uploads and window at each: 265 steps and 120 random ones the same on
   Linux; pushes opened and their signatures checked by JS; each starts from the other's files; clean with the sanitizers, threads too. **Not tested yet:** Windows, the Mac, a real phone or browser, a USB-C link, ports 80 and 443 (`twindesk.local`).
 - **Not written yet:** the screen, camera, microphone and sound (`webcap`, `webrecv`, `pcmedia`), the window's actions (`webwire.js`).
-- **For main:** `http.{h,cpp}` and `web.h` have `native-phones`' in them: merge that first. `WebHub` takes `Hooks`, a `Capture` and a `Receiver`; nothing is joined to `app.cpp`.
+- **Joined** (`appweb`, `test/app-web.js`): the server, pairing, the Drop, clipboard, files, alerts, the Deck and the Remote page (on the controllers' thread), and what the TwinDesk Web pages here ask.
+  Not joined, as it isn't written: the screen, camera, microphone and sound; and still to join: apps, plugins' pages, media keys, the shared folder, AirPlay.
 
 **For main:**
 

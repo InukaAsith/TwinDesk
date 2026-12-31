@@ -26,6 +26,7 @@ public:
   bool waits(const std::string &name, const Json &a, const std::function<void(const Json &)> &answer); // what the page asks
   Json view() const { return all_->view(); }
   Notifs &all() { return *all_; }
+  std::function<void(const Json &)> web; // TwinDesk Web, once it wants them
 
 private:
   void show(int id, const Json &n); // the system's own, through the shell

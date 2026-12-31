@@ -361,7 +361,8 @@ void PcScreen::sendState() {
   const Config cfg = on_.config();
   Json list = Json::List{};
   for (const auto &m : modes()) list.push(m);
-  Json m{{"t", "screen.state"}, {"on", mode_ != "off"}, {"mode", mode_}, {"remote", cfg.remote}, {"input", cfg.input && on_.inputAllowed()}, {"modes", list}, {"touch", true}};
+  Json m{{"t", "screen.state"}, {"on", mode_ != "off"}, {"mode", mode_}, {"remote", cfg.remote}, {"input", cfg.input && on_.inputAllowed()}, {"modes", list}};
+  if (on_.touch) m.set("touch", true);
   if (!place_.empty() && mode_ != "off") m.set("place", place_);
   const std::string key = m.text();
   if (key == stateKey_) return;

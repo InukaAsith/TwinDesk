@@ -17,6 +17,7 @@
 #include "appnotifs.h"
 #include "apppairs.h"
 #include "appremote.h"
+#include "appweb.h"
 #include "appphone.h"
 #include "chats.h"
 #include "history.h"
@@ -381,6 +382,7 @@ private:
     nearby(me.fp);
     iphone();
     controls();
+    webPages();
     switches();
     measure();
     helper_->start(), kvm_->start();
@@ -1238,6 +1240,35 @@ private:
     h.ask = [this](const char *cmd, Json a, std::function<void(const Json &)> then) { kvm_->request(cmd, std::move(a), [then = std::move(then)](const std::string &e, const Json &m) { then(e.empty() ? m : Json()); }); };
     remote_ = std::make_unique<AppRemote>(part(), std::move(h));
   }
+  // TwinDesk Web: this computer as a page for phones and browsers without the app.
+  void webPages() {
+#ifdef _WIN32
+    static constexpr const char *kOs = "win";
+#elif defined(__APPLE__)
+    static constexpr const char *kOs = "mac";
+#else
+    static constexpr const char *kOs = "linux";
+#endif
+    AppWeb::Hooks h;
+    h.self = [this] { return Json{{"id", device_["id"]}, {"name", device_["name"]}, {"os", kOs}, {"version", version_}}; };
+    h.folder = [this] { return box_->folder(); };
+    h.readClip = [this](std::function<void(const std::string *)> fn) {
+      if (!board_) return fn(nullptr);
+      board_->text([fn = std::move(fn)](std::optional<std::string> t) { fn(t ? &*t : nullptr); });
+    };
+    h.writeClip = [this](const std::string &t) { if (board_) board_->putText(t, [](bool) {}); };
+    h.picture = [this](const std::string &b) {
+      if (board_) board_->decode(std::make_shared<const std::string>(b), [this](Board::Look l) { if (l && board_) board_->putPicture(std::move(l), [](bool) {}); });
+    };
+    h.paste = [this](const std::vector<std::string> &l) { if (fclip_) fclip_->offerLocal(l); };
+    h.wantNotifs = [this](bool on) { if (notifs_) notifs_->all().want(on); };
+    h.window = [this] { return win_; };
+    h.decks = [this] { return deckHere_ ? &deckHere_->decks : nullptr; };
+    h.local = ours_.get(), h.remote = remote_.get(), h.disk = &box_->disk(), h.net = &box_->net;
+    web_ = std::make_unique<AppWeb>(part(), std::move(h));
+    if (notifs_) notifs_->web = [this](const Json &n) { if (web_) web_->notif(n); };
+    web_->start();
+  }
   // The Deck (deck.js startDeck): the buttons a phone shows, which run here. Off with its module, until the next start.
   void decks() {
     for (const Json &m : settings_["modules"]["off"].list()) if (m.is("deck")) return;
@@ -1676,6 +1707,7 @@ private:
   void stop() {
     if (input_) input_->release();
     appSystem_.reset();
+    web_.reset();
     if (remote_) remote_->stop();
     if (kvm_) { // the pointer comes home first, and the other device hears of it
       const int late = loop_.after(1500, [this] { loop_.stop(); });
@@ -1834,6 +1866,7 @@ private:
     o.ref("kvmState").set("helper", bad);
     if (appSystem_) appSystem_->state(o);
     if (remote_) remote_->state(o);
+    if (web_) o.set("web", web_->view());
     return o;
   }
   static Json desktop() {
@@ -1928,7 +1961,7 @@ private:
     if (e == "second" || e == "activate") return open();
     if (e == "tray") return void(appSystem_ && appSystem_->event(m));
     if (e == "theme") return sys_.set("dark", m["dark"]), sys_.set("accent", m["accent"]), appSystem_ ? appSystem_->themed() : void(), push();
-    if (e == "note" && notifs_ && notifs_->noted(m)) return;
+    if (e == "note" && ((notifs_ && notifs_->noted(m)) || (web_ && web_->noted(m)))) return;
     if (e == "note" && ringNote_ && m["id"].i() == ringNote_) return m["what"].is("click") || m["what"].is("action") ? ours_->stopRinging() : void();
     if (e == "note") return updateNote_ && m["id"].i() == updateNote_ && m["what"].is("click") ? updates_->showModal() : void();
     if (e == "key") return grabbed_.count(m["a"].s()) ? fclip_->shortcut(grabbed_[m["a"].s()] == "copy") : void();
@@ -2032,7 +2065,7 @@ private:
     const auto or_ = [&](Json other) { return [answer, other = std::move(other)](const std::string &why, const Json &v) { answer(why.empty() ? v : other); }; };
     Decks *d = deckHere_ ? &deckHere_->decks : nullptr;
     if (name == "notifReply" && a["chat"]) return answer(chats_ && chats_->reply(js::str(a["chat"]), a["text"], a["image"], a["remove"].is(true))), true;
-    if (notifs_ && notifs_->waits(name, a, answer)) return true;
+    if ((notifs_ && notifs_->waits(name, a, answer)) || (web_ && web_->waits(name, a, answer))) return true;
     if ((iphone_ && iphone_->waits(name, a, answer)) || (hub_ && hub_->waits(name, answer)) || droid().waits(name, answer)) return true;
     if (name == "soundVolume") local_->volume(a, answer); // the helper's to say
     else if (name == "deckApps") d ? d->apps(or_(Json::List{})) : answer(Json::List{});
@@ -2141,7 +2174,7 @@ private:
       input("kvm", a);
       if (a.has("keyboard")) remote_->keyboard();
     } else if (name == "setKeys") input("keys", a);
-    else if (appSystem_->call(name, a) || remote_->call(name, a)) {}
+    else if (appSystem_->call(name, a) || remote_->call(name, a) || web_->call(name, a)) {}
     else if (name == "skipSetup") change("setup", Json{{"skipped", state()["setup"]["missing"]}, {"done", true}});
     else if (name == "setFiles") input("files", a);
     else if (name == "setPhone") {
@@ -2406,6 +2439,7 @@ private:
   std::unique_ptr<AppHud> hud_;
   std::unique_ptr<AppSystem> appSystem_;
   std::unique_ptr<AppRemote> remote_;
+  std::unique_ptr<AppWeb> web_;
   std::unique_ptr<Quiet> quiet_;
   std::unique_ptr<FileBox> box_; // the server's connections are on its thread
   std::unique_ptr<Helper> helper_;
