@@ -108,6 +108,7 @@ async function compare(cpp) {
     ['pick','B',true], ['act','B','wake'], ['closed','B'], ['act','B','wake'], ['act','B','restart'],
     ['welcome','B'], ['msg','P',{t:'mesh.ask'}], ['msg','P',{t:'mesh.do',rid:'a'}],
     ['msg','B',{t:'mesh.dev',batt:{level:52}}], ['advance',90000], ['tick',{level:0}], ['advance',1], ['tick',{level:100}]]) await step(x);
+  await step(["act","B","lock"]); // same millisecond and random suffix as the next one
   const rid = (await step(['act','B','lock'])).find(e => e[0] === 'send')[2].rid;
   await step(['msg','C',{t:'mgr.res', rid, ok:true}]);
   await step(['advance',7999]); await step(['advance',1]);
