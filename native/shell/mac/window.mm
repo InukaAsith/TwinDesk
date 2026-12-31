@@ -139,6 +139,8 @@ TD_WINDOW
 namespace td {
 namespace {
 
+using Any = id; // in Window, id is its number
+
 NSColor *colour(const std::string &s) { // #rgb, #rrggbb, or Electron's #aarrggbb
   std::string h = s.empty() || s[0] != '#' ? "ffffff" : s.substr(1);
   if (h.size() == 3) h = {h[0], h[0], h[1], h[1], h[2], h[2]};
@@ -354,7 +356,7 @@ void Window::eval(const Json &m) {
                   arguments:nil
                     inFrame:nil
              inContentWorld:world
-          completionHandler:^(id v, NSError *e) {
+          completionHandler:^(Any v, NSError *e) {
             if (!e) {
               if (shell.engine) shell.engine->result(ask, [v isKindOfClass:NSString.class] ? Json(str(v)) : Json());
               return;
@@ -362,7 +364,7 @@ void Window::eval(const Json &m) {
             NSString *said = e.userInfo[@"WKJavaScriptExceptionMessage"];
             if (![said containsString:@"SyntaxError"]) return failed(e);
             // Not one expression: some statements then.
-            [web evaluateJavaScript:code inFrame:nil inContentWorld:world completionHandler:^(id r, NSError *e2) {
+            [web evaluateJavaScript:code inFrame:nil inContentWorld:world completionHandler:^(Any r, NSError *e2) {
               if (e2 && e2.code != WKErrorJavaScriptResultTypeIsUnsupported) return failed(e2);
               NSData *d = r && !e2 ? [NSJSONSerialization dataWithJSONObject:r options:NSJSONWritingFragmentsAllowed error:nil] : nil;
               if (shell.engine) shell.engine->result(ask, std::string(static_cast<const char *>(d.bytes), d.length));
@@ -450,8 +452,8 @@ void Window::on(const std::string &op, const Json &m, Json &out) {
   else if (op == "win.tools") {
     const SEL inspector = sel_registerName("_inspector"), show = sel_registerName("show");
     if (![web_ respondsToSelector:inspector]) return;
-    id i = reinterpret_cast<id (*)(id, SEL)>(objc_msgSend)(web_, inspector);
-    if ([i respondsToSelector:show]) reinterpret_cast<void (*)(id, SEL)>(objc_msgSend)(i, show);
+    Any i = reinterpret_cast<Any (*)(Any, SEL)>(objc_msgSend)(web_, inspector);
+    if ([i respondsToSelector:show]) reinterpret_cast<void (*)(Any, SEL)>(objc_msgSend)(i, show);
   } else if (op == "win.show") show(bool(m["on"]), bool(m["focus"]));
   else if (op == "win.focus") {
     [NSApp activateIgnoringOtherApps:YES];
