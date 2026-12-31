@@ -27,7 +27,7 @@ const at = (w) => (WINDOWS ? w.state.session : w.state.peerSession); // Linux's 
   // A's desktop session: what's shown there goes to B. (B has none: its own would be the same one's.)
   const bus = !WINDOWS && cp.spawnSync('dbus-daemon', ['--session', '--fork', '--print-address=1', '--print-pid=1'], { encoding: 'utf8' });
   const [address, busPid] = bus ? (bus.stdout || '').trim().split('\n') : [];
-  const a = makeA(address ? { DBUS_SESSION_BUS_ADDRESS: address } : {}), b = makeB({ DBUS_SESSION_BUS_ADDRESS: 'unix:path=/nowhere' });
+  const a = makeA(address ? { DBUS_SESSION_BUS_ADDRESS: address } : {}), image = path.join(home, 'My.AppImage'); fs.writeFileSync(image, ''); const b = makeB({ DBUS_SESSION_BUS_ADDRESS: 'unix:path=/nowhere', APPIMAGE: image });
   const say = () => { for (const [n, w] of [['A', a], ['B', b]]) console.log(`---- ${n}\n` + w.log.split('\n').slice(-45).join('\n')); };
   setTimeout(() => { console.log('FAIL it took too long'); say(); process.exit(2); }, 110000).unref();
   try {
@@ -104,6 +104,7 @@ const at = (w) => (WINDOWS ? w.state.session : w.state.peerSession); // Linux's 
     });
     await step('looking for a new version', async () => {
       if (a.state.updates.current !== a.state.version || a.state.updates.canInstall) throw new Error(JSON.stringify(a.state.updates));
+      if (!WINDOWS && !b.state.updates.canInstall) throw new Error('an AppImage: ' + JSON.stringify(b.state.updates));
       await a.call('checkUpdates'); await until('an answer', () => !a.state.updates.checking && (a.state.updates.checkedAt || a.state.updates.error));
       return a.state.updates.error || `the latest is ${a.state.updates.latest}`;
     });
