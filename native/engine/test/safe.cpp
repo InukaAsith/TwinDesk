@@ -1,6 +1,6 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
 // engine/safe.cpp and identity.cpp for safe.js: one thing asked per line, one answer. `system <app> <settings>`: this
-// computer's own way (a Mac, Windows) instead of made-up ones.
+// computer's own way (a Mac, Windows, Linux) instead of made-up ones.
 #include "../identity.h"
 #include "../js.h"
 #include <iostream>
@@ -11,11 +11,7 @@ using namespace td;
 int main(int argc, char **argv) {
   std::unique_ptr<Safe> safe;
   Json world;
-#if defined(__APPLE__) || defined(_WIN32)
   if (argc > 3) safe = std::make_unique<Safe>(Safe::here(argv[2], std::filesystem::u8path(argv[3])));
-#else
-  (void)argc, (void)argv;
-#endif
   for (std::string line; std::getline(std::cin, line);) {
     Json m, o;
     Json::parse(line, m);
