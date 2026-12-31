@@ -33,8 +33,8 @@ public:
   std::vector<std::function<void()>> onReady, onExit;
 
 protected:
-  void ready();
-  void event(const std::string &name, const Json &m);
+  virtual void ready(); // fullkvmhelper.h is in between
+  virtual void event(const std::string &name, const Json &m);
 
 private:
   struct Pending {
