@@ -1,6 +1,11 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
 #include "kvminput.h"
 #include <tuple>
+#ifdef __linux__
+#include "desktopinput.h"
+#include <fstream>
+#include <iterator>
+#endif
 
 namespace td {
 
@@ -14,13 +19,18 @@ struct KvmInput::There {
   std::map<std::string, std::shared_ptr<Line>> lines;
   int drags = 0;
   bool changing = false;
-  Helper help;
+  std::shared_ptr<bool> here = std::make_shared<bool>(true); // what's left for later here finds nobody
+  const std::unique_ptr<Helper> own;
+  Helper &help = *own;
+#ifdef __linux__
+  InputMethods methods; // the crossing's go before it
+  Json accel = kNone;
+#endif
   LanePool pool;
   std::unique_ptr<LayoutSync> layout; // the crossing's go before it
   std::unique_ptr<MeshKvm> mesh;
   std::unique_ptr<Kvm> one;
   Options::Bridge bridge; // the crossing's go before it
-  std::shared_ptr<bool> here = std::make_shared<bool>(true); // what's left for later here finds nobody
 
   // fn(hooks, seen) on the main thread.
   template <class F> void tell(F fn) {
@@ -34,7 +44,11 @@ struct KvmInput::There {
   }
 
   There(KvmInput &k, Options opts)
-      : out(k), input(k.input_), o(std::move(opts)), state(o.state), settings(o.settings), displays(o.displays), help(input.loop(), o.helper), pool([this] { return input.lane(); }) {
+      : out(k), input(k.input_), o(std::move(opts)), state(o.state), settings(o.settings), displays(o.displays), own(o.makeHelper ? o.makeHelper(input.loop(), o.helper) : std::make_unique<Helper>(input.loop(), o.helper)),
+#ifdef __linux__
+        methods(input.loop(), accel::programs(input.loop(), here)),
+#endif
+        pool([this] { return input.lane(); }) {
     help.onReady.push_back([this] {
       tell([](Hooks &h, Seen &) { if (h.helper) h.helper(true, ""); });
       mesh ? mesh->helperReady() : one->helperReady();
@@ -124,6 +138,18 @@ struct KvmInput::There {
       }, ms);
     };
     h.helper = [this](const std::string &cmd, Json args) { help.send(cmd, std::move(args)); };
+#ifdef __linux__
+    if (o.os == MeshKvm::Linux) { // the input methods here are Fcitx 5's or IBus's, which the helper doesn't see
+      const HelperCalls c = methods.wrap({[ask = h.request](const std::string &cmd, Json args, std::function<void(bool, const Json &)> done) { ask(cmd, std::move(args), Helper::kRequestMs, std::move(done)); }, h.helper});
+      h.request = [ask = h.request, c](const std::string &cmd, Json args, int ms, std::function<void(bool, const Json &)> done) {
+        cmd == "keyLayout" ? c.request(cmd, std::move(args), std::move(done)) : ask(cmd, std::move(args), ms, std::move(done));
+      };
+      h.helper = c.send;
+    }
+    h.accel = [this] { return state.accel.map().empty() ? accel : state.accel; };
+#else
+    h.accel = [this] { return state.accel; };
+#endif
     h.inject = [this](double x, double y) { help.send("inject", Json{{"ev", Json{{"t", "k.mm"}, {"dx", x}, {"dy", y}}}}); };
     h.phoneOf = [this](const std::string &id) { return device(id).phone; };
     h.phoneReady = [this](const std::string &id) { return device(id).phoneReady; };
@@ -151,7 +177,6 @@ struct KvmInput::There {
     else h.fileKeysReset = told(&Hooks::fileKeysReset);
     h.clipboard = told(&Hooks::clipboard), h.moveWindow = told(&Hooks::moveWindow);
     h.flick = told(&Hooks::flick), h.strip = told(&Hooks::strip), h.flash = told(&Hooks::flash), h.releaseInput = told(&Hooks::releaseInput);
-    h.accel = [this] { return state.accel; };
     h.missionControl = told(&Hooks::missionControl);
     h.launcher = [this](std::function<void()> none) {
       // `none` is of this thread: from the main one it's sent back to it, and finds nobody once this is gone.
@@ -240,8 +265,23 @@ struct KvmInput::There {
 
 KvmInput::KvmInput(Loop &main, Options o, Hooks h) : h_(std::move(h)), input_(main) {
   input_.ask([&] { there_ = std::make_unique<There>(*this, std::move(o)); });
+#ifdef __linux__
+  const auto told = [this](const Json &m) {
+    input_.post([t = there_.get(), m] { t->accel = m, t->mesh ? t->mesh->config() : t->one->config(); });
+  };
+  const auto env = [](const char *name) { const char *v = getenv(name); return std::string(v ? v : ""); };
+  accel_ = std::make_unique<PointerAccel>(main, env, accel::programs(main, alive_), [](const std::string &path) -> std::optional<std::string> {
+    std::ifstream f(path, std::ios::binary);
+    if (!f) return {};
+    return std::string((std::istreambuf_iterator<char>(f)), {});
+  }, told);
+  input_.ask([&] { there_->accel = accel_->get(); });
+#endif
 }
 KvmInput::~KvmInput() {
+#ifdef __linux__
+  accel_.reset();
+#endif
   input_.ask([&] {
     there_->help.stop();
     there_->here = nullptr;

@@ -2,6 +2,7 @@
 // The C++ discovery for discovery.js, a line at a time. finder.js: today's, behind the same words.
 #include "../discovery.h"
 #include "../js.h"
+#include "../lanaddrs.h"
 #include "../lantype.h"
 #include "lines.h"
 #include <iostream>
@@ -65,6 +66,10 @@ int main(int, char **argv) { // linux|windows, {udp, standard, ifaces, gateways,
         for (const Iface &i : l) x.push(lantype::kindOf(i.name, "mac", mac));
         x.push(lantype::rankOf(a, l, "linux", names)), x.push(lantype::rankOf(a, l, "win", names)), x.push(lantype::rankOf(a, l, "mac", mac));
         for (const Iface &i : l) x.push(lantype::kindOf(i.name, "win", names));
+        std::vector<std::string> own;
+        for (const Json &i : m["own"].list()) own.push_back(i.at(1).s());
+        const auto mine = ifacesOf(m["own"]);
+        x.push(lanaddrs::mine(mine)), x.push(lanaddrs::mine(mine, true, "mac", mac)), x.push(lanaddrs::tail(own));
         say(x);
       } else if (op == "quiet") d.wantProbes = false;
       else if (op == "pure") {

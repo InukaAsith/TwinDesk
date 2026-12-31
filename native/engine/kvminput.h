@@ -32,7 +32,7 @@ public:
     std::set<std::string> blocked;      // the sides a phone's window in front reaches
     bool dragSides = false, arming = false; // the Mac's
     MeshKvm::Drag carried;              // the other device's drag that's here; id empty: none
-    Json accel = kNone;                 // Linux's: the desktop's mouse acceleration
+    Json accel = kNone;                 // Linux's: the desktop's mouse acceleration, when it's not the one read here (desktopinput.h)
     bool flickOff = false;
     Json phones = kNone;                // { id: displays } of the phones connected here
   };
@@ -82,6 +82,7 @@ public:
     bool dockSwipes = true, gestureKeys = false; // the Mac's
     State state;
     Helper::Options helper;  // its functions run on input's thread
+    std::function<std::unique_ptr<Helper>(Loop &loop, Helper::Options o)> makeHelper; // on input's thread; none: a Helper. Full KVM: a FullKvmHelper
     // What drives a phone (appandroid.cpp's Hand), made and let go of on input's thread. What it returns takes the place of Hooks::phone;
     // `back`: what it answers for the phone, which the crossing gets after what's running now.
     using Bridge = std::function<void(const Json &m, const std::string &id)>;
@@ -133,6 +134,9 @@ private:
   std::shared_ptr<bool> alive_ = std::make_shared<bool>(true); // the main thread's: what's told late finds nobody
   Input input_;
   std::unique_ptr<There> there_;
+#ifdef __linux__
+  std::unique_ptr<class PointerAccel> accel_; // the main thread's: it reads files
+#endif
 };
 
 } // namespace td

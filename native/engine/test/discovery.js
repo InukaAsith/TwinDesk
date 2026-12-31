@@ -162,7 +162,10 @@ const SCENES = {
     for (let k = 0; k < 250; k++) {
       const l = [...new Set(Array.from({ length: Math.floor(any() * 5) }, () => pick(names)))].map((n) => [n, pick(['10.0.1.2', '10.0.2.2', '169.254.3.4', '192.168.1.5']), pick([M24, '255.255.0.0', '255.0.0.0', '0.0.0.0'])]);
       const ports = Array.from({ length: 6 }, () => `Hardware Port: ${pick(kinds)}\nDevice: ${pick(names.slice(0, 6))}${pick(['', ' x'])}\nEthernet Address: 00:11\n`).join(pick(['\n', '']));
-      await r.ask('lan', { l, ports, a: pick(['10.0.1.9', '::ffff:10.0.2.9', '169.254.3.9', '127.0.0.1', '192.168.1.1', '8.8.8.8', '', 'name', '10.0.1.256']), names: Object.fromEntries(l.map(([n]) => [n, pick(kinds)])) });
+      const own = Array.from({ length: Math.floor(any() * 9) }, () => [pick([...names, 'docker0', 'br-1a', 'BR-x', 'xbr-1', 'veth12', 'myveth', 'vEthernet (WSL)', 'virbr0', 'VMnet8', 'VirtualBox Host-Only', 'Tailscale', 'ztabc', 'utun3', 'tun0', 'tap0', 'wifitap', 'Hyper-V']), pick(['10.0.1.2', '10.9.8.7', '172.15.0.1', '172.16.0.1', '172.31.255.1', '172.32.0.1', '192.168.1.5', '192.169.1.5', '169.254.0.5', '169.254.1.0', '169.254.254.255', '169.254.255.1', '8.8.8.8', '100.64.0.1', '100.63.0.1', '100.127.9.9', '100.128.0.1', 'fd7a:115c:a1e0::1', 'fd7a:115c:a1e0::2', 'fd7b::1']), M24]);
+      const first = own.map((x) => x[0]);
+      own.sort((a, b) => first.indexOf(a[0]) - first.indexOf(b[0])); // the system tells them adapter by adapter
+      await r.ask('lan', { l, ports, own, a: pick(['10.0.1.9', '::ffff:10.0.2.9', '169.254.3.9', '127.0.0.1', '192.168.1.1', '8.8.8.8', '', 'name', '10.0.1.256']), names: Object.fromEntries(l.map(([n]) => [n, pick(kinds)])) });
     }
   },
   pure: Object.assign(async (r, any) => {
