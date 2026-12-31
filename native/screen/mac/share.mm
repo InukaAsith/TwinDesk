@@ -7,6 +7,7 @@
 #include "../gate.h"
 #include "../picture.h"
 #include "../screen.h"
+#include "../windowcapture.h"
 #include <atomic>
 #include <mach/mach_time.h>
 #include <mutex>
@@ -78,6 +79,20 @@ public:
     if (!all || !CFArrayGetCount(all)) return;
     NSDictionary *info = (__bridge NSDictionary *)CFArrayGetValueAtIndex(all, 0);
     if ([info[SCStreamFrameInfoStatus] integerValue] != SCFrameStatusComplete) return; // nothing changed
+    if (opt_.window) {
+      // ScreenCaptureKit scales into the configured frame. Recover the window's own pixels.
+      CGRect rect{};
+      NSDictionary *bounds = info[SCStreamFrameInfoContentRect];
+      const double scale = [info[SCStreamFrameInfoScaleFactor] doubleValue];
+      const double by = [info[SCStreamFrameInfoContentScale] doubleValue];
+      if (bounds && scale > 0 && by > 0 && CGRectMakeWithDictionaryRepresentation((__bridge CFDictionaryRef)bounds, &rect)) {
+        const auto size = windowcapture::fit(rect.size.width * scale / by, rect.size.height * scale / by, opt_.width, opt_.height, opt_.h265);
+        if (size.first && (size.first != w_ || size.second != h_)) {
+          resize(size.first, size.second);
+          return;
+        }
+      }
+    }
     CVPixelBufferRef px = CMSampleBufferGetImageBuffer(sample);
     if (!px) return;
     const uint64_t shown = [info[SCStreamFrameInfoDisplayTime] unsignedLongLongValue];
@@ -116,7 +131,7 @@ private:
     // killed. The first picture comes at once otherwise, of a still screen too.
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 3 * NSEC_PER_SEC), queue_, ^{ if (out.owner) self->again(round); });
     [SCShareableContent getShareableContentExcludingDesktopWindows:NO onScreenWindowsOnly:YES completionHandler:^(SCShareableContent *content, NSError *err) {
-      dispatch_async(self->queue_, ^{
+      dispatch_async(out.queue, ^{
         if (out.owner && round == self->round_) self->open(content, err); // still here
       });
     }];
@@ -149,7 +164,22 @@ private:
     if (!h_) h_ = opt_.height ? opt_.height : mode ? (int)CGDisplayModeGetPixelHeight(mode) : (int)d.height;
     if (mode) CGDisplayModeRelease(mode);
     w_ &= ~1, h_ &= ~1;
+    SCContentFilter *filter = nil;
+    if (opt_.window) {
+      SCWindow *chosen = nil;
+      for (SCWindow *window in content.windows) if (window.windowID == opt_.window) { chosen = window; break; }
+      if (!chosen) return fail("the window isn’t there");
+      filter = [[SCContentFilter alloc] initWithDesktopIndependentWindow:chosen];
+      CGFloat scale = 1;
+      if (@available(macOS 14.0, *)) scale = filter.pointPixelScale;
+      const auto size = windowcapture::fit(chosen.frame.size.width * scale, chosen.frame.size.height * scale, opt_.width, opt_.height, opt_.h265);
+      if (!size.first) return fail("the window has no size");
+      w_ = size.first, h_ = size.second;
+    } else filter = [[SCContentFilter alloc] initWithDisplay:d excludingWindows:@[]];
     SCStreamConfiguration *c = [SCStreamConfiguration new];
+    if (@available(macOS 14.0, *)) {
+      if (opt_.window) c.ignoreShadowsSingleWindow = YES;
+    }
     c.width = w_;
     c.height = h_;
     c.minimumFrameInterval = CMTimeMake(1, opt_.fps);
@@ -158,7 +188,7 @@ private:
     c.colorMatrix = kCGDisplayStreamYCbCrMatrix_ITU_R_709_2;
     c.showsCursor = opt_.cursor;
     if (!openEncoder(opt_.h265) && !(opt_.h265 && openEncoder(false))) return fail("no video encoder");
-    capture_ = [[SCStream alloc] initWithFilter:[[SCContentFilter alloc] initWithDisplay:d excludingWindows:@[]] configuration:c delegate:output_];
+    capture_ = [[SCStream alloc] initWithFilter:filter configuration:c delegate:output_];
     NSError *e = nil;
     if (![capture_ addStreamOutput:output_ type:SCStreamOutputTypeScreen sampleHandlerQueue:queue_ error:&e]) return fail(e.localizedDescription.UTF8String);
     MacShare *self = this;
@@ -201,6 +231,7 @@ private:
     VTSessionCopyProperty(enc_, kVTCompressionPropertyKey_UsingHardwareAcceleratedVideoEncoder, nullptr, &hw);
     std::lock_guard<std::mutex> l(m_);
     codec_ = stats_.codec = h265 ? H265 : H264;
+    if (opt_.window) stats_.width = w_, stats_.height = h_;
     stats_.hardware = hw && CFBooleanGetValue(hw);
     if (hw) CFRelease(hw);
     return VTCompressionSessionPrepareToEncodeFrames(enc_) == noErr;
