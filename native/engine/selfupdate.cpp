@@ -187,7 +187,7 @@ void SelfUpdate::download(const Json &d, std::function<void(double)> progress, s
     Fetch::Ask ask;
     ask.url = js::str(d["url"]), ask.headers = {{"User-Agent", "TwinDesk"}}, ask.file = file + ".part", ask.plain = s_.plain;
     const auto size = d["size"].num() > 0 ? uint64_t(d["size"].num()) : 0;
-    fetch_ = std::make_unique<Fetch>(*away_->loop, ask, [progress](uint64_t got, uint64_t all) { progress(std::min(1.0, double(got) / double(all))); }, [this, d, file, size, progress, done](const Fetch::Answer &a) {
+    fetch_ = std::make_unique<Fetch>(*away_->loop, ask, [progress](uint64_t got, uint64_t all) { progress(std::min(1.0, double(got) / double(all))); }, [d, file, size, progress, done](const Fetch::Answer &a) {
       const std::string want = digestOf(d);
       std::string error = a.error;
       if (a.status && (a.status < 200 || a.status > 299)) error = "The download failed (" + std::to_string(a.status) + ")";
