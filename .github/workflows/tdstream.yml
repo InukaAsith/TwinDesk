@@ -300,6 +300,10 @@ jobs:
           node test/wired.js out/wired-test 200 $(($(date +%s) % 1000000))
           $CXX -std=c++17 -O1 -g -Wall -Wextra -Werror -Wno-missing-field-initializers -fsanitize=address,undefined -fno-sanitize-recover=all iosusb.cpp phonerelay.cpp androidrelay.cpp iosmesh.cpp phonekeys.cpp nativescreen.cpp phoneinput.cpp http.cpp web.cpp loop.cpp places.cpp program.cpp disk.cpp test/iosmesh.cpp -o out/iosmesh-test -lssl -lcrypto
           node test/iosmesh.js out/iosmesh-test 100 $(($(date +%s) % 1000000))
+          $CXX -std=c++17 -O1 -g -Wall -Wextra -Werror -Wno-missing-field-initializers -fsanitize=address,undefined -fno-sanitize-recover=all airplay.cpp airplaynet.cpp airplaykeys.cpp playfair.cpp sockets.cpp http.cpp web.cpp loop.cpp test/airplay.cpp -o out/airplay-test -lssl -lcrypto
+          node test/airplay.js out/airplay-test 40 $(($(date +%s) % 1000000))
+          $CXX -std=c++17 -O1 -g -Wall -Wextra -Werror -Wno-missing-field-initializers -fsanitize=address,undefined -fno-sanitize-recover=all airplayhost.cpp airplay.cpp airplaynet.cpp airplaykeys.cpp playfair.cpp sockets.cpp http.cpp web.cpp loop.cpp test/airplayhost.cpp -o out/airplayhost-test -lssl -lcrypto
+          node test/airplayhost.js out/airplayhost-test 100 $(($(date +%s) % 1000000))
           $CXX -std=c++17 -Wall -Wextra -Werror -Wno-missing-field-initializers -c phoneshow.cpp -o out/phoneshow.o
       # The Deck, whatever the steps before said.
       - if: ${{ !cancelled() }}

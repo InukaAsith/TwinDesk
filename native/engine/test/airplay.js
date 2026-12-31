@@ -28,11 +28,12 @@ function plain(v, room) {
   if (v === null || v === undefined) return null;
   if (typeof v === 'bigint') return { big: String(v) };
   if (typeof v === 'number') return Number.isInteger(v) && !v.isReal ? v : { n: String(v) };
+  if (typeof v === 'string') return Buffer.from(v).toString(); // half a letter: ours writes what any text of bytes has for one
   if (typeof v !== 'object') return v;
   if (Buffer.isBuffer(v)) return { data: hex(v) };
   if (v instanceof Date) return { date: String(v.getTime()) };
   if (Array.isArray(v)) return v.map((x) => plain(x, room));
-  return { dict: Object.keys(v).map((k) => [k, plain(v[k], room)]) };
+  return { dict: Object.keys(v).map((k) => [plain(k, { n: 1 }), plain(v[k], room)]) };
 }
 const text = () => pick(['', 'a', 'name', 'Zoë', '日本', '😀 x', 'x'.repeat(rnd(40)), 'streams', 'é'.repeat(20)]);
 function value(d) {
