@@ -326,7 +326,8 @@ finishes one *ready to merge*, in its row and in the same push.
 | 7. What plays, waking, sleeping | `shared/{pcnow,ownmedia,nowplaying,sleepwake,keepawake,autophone,phonelinks}.js`, `*/wake.js` | `native-rest` |
 | 8. Screens that are left | `shared/{pcscreen-set,screen-viewers,screen-place,screen-ch,sysapps,dialphone,mesh-shadow,hideshare}.js`, `mac/dragin.js` | `native-rest` |
 | Phone near and away, battery, disconnect and task alerts | `shared/{phonestate,near,battery-alerts,disconnect-alerts,task-alerts}.js` | main: **written** (`alerts`, `phonestate`; `test/alerts.js`), being joined |
-| Joining everything to the app (`app.cpp`, `app*.cpp`) | | main, on `native-stitch` |
+| 9. What finished pieces still leave out | *Not moved yet inside finished pieces*, below; `linux/{iphonebt,liveprogress}.js`, `shared/phonetray.js` | `native-rest` |
+| Joining everything in `app.cpp` (each part brings its own new `app<part>.{h,cpp}`, as `apptools` is) | | main, on `native-stitch` |
 
 ### Not in a row until now
 
