@@ -34,13 +34,15 @@ They have one PC, with Windows (preferred) and Linux on it, and an Android table
 
 ## Where main stands
 
-**31 December: all nine branches are merged** on `claude/serene-ride-dp3jzw`, which goes to `native` on the owner's word. What clashed: `jstext.h` was written twice
+**The main agent's branch is `native-stitch`; no branch carries an AI tool's name.**
+
+**31 December: all nine branches are merged** on `native-stitch`, which goes to `native` on the owner's word. What clashed: `jstext.h` was written twice
 (now one, with what both had) and the lists in `run.sh` and `build-windows.cmd`. Sending files is job 2's `drop` and `outbox`; main's `sending` is gone.
 New since: the Deck, updates and the keyring in `app.cpp`; asked to end by the system, the window on Linux and the Mac quits properly;
 `test/app-pair.js` (on Linux: paired by code, 1280x800 at about 60 pictures a second each way, let go of and back, forgotten).
 **The owner's word, 31 December:** main joins to the app what is written; what isn't written yet comes from others.
 
-**Joined since**, on `claude/serene-ride-dp3jzw` only (`native` is at `c6edb8a3`): notifications (`appnotifs`, `74177171`); files dragged over the edge, the file manager in front on Linux,
+**Joined since**, on `native-stitch` only (`native` is at `c6edb8a3`): notifications (`appnotifs`, `74177171`); files dragged over the edge, the file manager in front on Linux,
 the notice on the screen and the glow at the edge (`apphud`, `filebox`, `dragging()` in `app.cpp`, `9df3e34f`), with `test/app-drag.js`: two apps on two virtual screens. Quitting while
 connected as a guest crashed; mended. Not tried: a drag on Windows or Wayland, a real device. Windows' compiler has `near` and `far` as words of its own: not as names (`x86_64-w64-mingw32-g++ -fsyntax-only` finds that here).
 

@@ -279,7 +279,7 @@ None of this runs in the app people have: the engine there is still JavaScript i
 |---|---|---|---|---|
 | `share-pick` | Choosing TdStream or WebRTC, and falling back by itself | new | – | done: `native-share-pick` |
 | `view-android` | **Written.** Left: a real device, sound, a zoomed-in part in full detail, touches on TdStream's own lane, the phone's own screen going out the same way | – | `sound` | `native` |
-| `view-ios` | **Written.** Left: a real device, a line that goes to Wi-Fi and back, the hardware decoder's own quirks | – | `view-android` | `claude/serene-ride-dp3jzw` |
+| `view-ios` | **Written.** Left: a real device, a line that goes to Wi-Fi and back, the hardware decoder's own quirks | – | `view-android` | `native-stitch` |
 | `sound` | Sound both ways with Opus, in time with the picture | `*/sound.js`, `shared/sound-mesh.js` | – | `native-sound` |
 | `speed` | Measured against others at the same settings: TdStream has to be the fastest. **Not shown yet** | – | – | |
 
