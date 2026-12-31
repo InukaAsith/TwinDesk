@@ -20,7 +20,8 @@ struct Ack { // a packet we sent, and when it came there (µs of its clock; -1: 
 class Bwe {
 public:
   Bwe(int start, int least, int most) : least_(least), most_(most), target_(start), loss_(most) {}
-  int target() const { return int(std::min(target_, loss_)); }
+  // Ours: a full queue has to drain too, or every new start loses pieces in it: slower while it does.
+  int target() const { return int(std::max(std::min(target_, loss_) * (drains_ ? 0.6 : 1), double(least_))); }
   int received() const { return int(received_); }
   double averageLoss() const { return averageLoss_; }
   void limits(int least, int most) { least_ = least, most_ = most, target_ = std::clamp<double>(target_, least, most), loss_ = std::clamp<double>(loss_, least, most); }
@@ -82,6 +83,7 @@ private:
     if (now - soonAt_ > 10000000) soonWas_ = soonAt_ ? soon_ : INT64_MAX, soon_ = INT64_MAX, soonAt_ = now;
     soon_ = std::min(soon_, least);
     late_ = least - std::min(soon_, soonWas_);
+    if (late_ < 30000 || now - downBy_ > 1000000) drains_ = false; // not for longer: the way itself may have become longer
     if (late_ < 80000) slowSince_ = 0;
     else if (!slowSince_) slowSince_ = now;
     else if (now - slowSince_ > 100000 && now - downBy_ > 400000) control(Over, now);
@@ -127,7 +129,7 @@ private:
     if (state_ == Decrease) {
       const double got = lately();
       const bool still = sending_ < target_ / 2 && got > sending_ * 0.8; // we weren't using the line: it isn't what we sent that filled it
-      downBy_ = now;
+      downBy_ = now, drains_ = late_ > 80000 && !still;
       target_ = std::clamp(0.85 * (still ? target_ : std::min(got, target_)), double(least_), double(most_));
       if (!still) {
         if (average_ == 0 || std::fabs(got - average_) > average_ / 2) average_ = got, variance_ = 0; // another line now
@@ -174,7 +176,7 @@ private:
   double estimate_ = 0, noise_ = 0, error_ = 0.1, threshold_ = 12.5, over_ = 0, lastT_ = 0, average_ = 0, variance_ = 0;
   int all_ = 0, gone_ = 0, deltas_ = 0, overs_ = 0;
   State state_ = Increase;
-  bool eager_ = true;
+  bool eager_ = true, drains_ = false;
 };
 
 } // namespace td::rtc

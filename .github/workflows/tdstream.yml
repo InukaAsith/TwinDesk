@@ -4,7 +4,7 @@ name: Native
 on:
   workflow_dispatch:
   push:
-    paths: ['native/tdstream/**', 'native/screen/**', 'native/engine/**', 'native/shell/**', 'native/tdfast/**', 'shared/inputlane.js', 'shared/layout*.js', 'shared/keylayout.js', '*/mesh/layout-sync.js', 'shared/cursorlock.js', 'shared/jumpkeys.js', 'shared/crossing.js', 'shared/capsync.js', 'shared/kvm-moves.js', 'shared/silence.js', 'shared/cursor-portals.js', 'native/tdrtc/**', 'shared/tdsend.js', 'windows/sender.js', 'windows/peer.js', 'windows/pcscreen.js', 'windows/mesh/hub.js', 'linux/settings.js', 'windows/settings.js', 'shared/preset-input.js', 'shared/key-presets.js', 'shared/modmap.js', '*/mesh/kvm.js', 'shared/kvm-edges.js', 'shared/wheelscale.js', 'android/app/**', '.github/workflows/tdstream.yml', '*/kvm.js', 'shared/kvm-map.js', 'shared/kvm-geom.js']
+    paths: ['native/tdstream/**', 'native/screen/**', 'native/engine/**', 'native/shell/**', 'native/tdfast/**', 'shared/inputlane.js', 'shared/layout*.js', 'shared/keylayout.js', 'shared/deck*.js', 'shared/obs.js', 'linux/desktopapps.js', '*/pcapps.js', '*/activity.js', '*/movewin.js', 'shared/mesh-movewin.js', 'shared/apps-offer.js', 'shared/mac-spaces.js', 'shared/display-preview.js', 'shared/browsertabs.js', 'shared/docfind.js', 'mac/appsend.js', 'mac/space-switch.js', 'mac/display-shots.js', 'native/ada/**', '*/mesh/layout-sync.js', 'shared/cursorlock.js', 'shared/jumpkeys.js', 'shared/crossing.js', 'shared/capsync.js', 'shared/kvm-moves.js', 'shared/silence.js', 'shared/cursor-portals.js', 'native/tdrtc/**', 'shared/tdsend.js', 'windows/sender.js', 'windows/peer.js', 'windows/pcscreen.js', 'windows/mesh/hub.js', 'shared/updates.js', 'shared/selfupdate.js', 'linux/settings.js', 'windows/settings.js', 'shared/preset-input.js', 'shared/key-presets.js', 'shared/modmap.js', '*/mesh/kvm.js', 'shared/kvm-edges.js', 'shared/wheelscale.js', 'android/app/**', '.github/workflows/tdstream.yml', '*/kvm.js', 'shared/kvm-map.js', 'shared/kvm-geom.js']
 permissions:
   contents: read
 jobs:
@@ -17,6 +17,7 @@ jobs:
         with: { node-version: 22 }
       # The clients of old releases, to connect with.
       - run: for t in v2.0.0 v2.5.3 v3.0.0 v3.4.2 v3.6.5; do git fetch -q --depth 1 origin "refs/tags/$t:refs/tags/$t"; done
+      - run: sudo apt-get update -q && sudo apt-get install -y -q libpng-dev librsvg2-2 >/dev/null
       - run: native/engine/test/run.sh
   # The same pieces on Windows, against today's app there.
   engine-windows:
@@ -152,12 +153,12 @@ jobs:
           test -e node_modules/electron/path.txt || node node_modules/electron/install.js
           cd - >/dev/null
           CXX="clang++ -I$o/include -L$o/lib -Wno-unused-command-line-argument" ELECTRON=/tmp/el/node_modules/.bin/electron native/engine/test/board-mac.sh
-  # What Electron sealed with the Keychain or DPAPI opens in the engine, and back; the certificate too.
+  # What Electron sealed with the keyring, KDE's wallet, the Keychain or DPAPI opens in the engine, and back; the certificate too.
   safe:
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-latest, windows-latest]
+        os: [macos-latest, windows-latest, ubuntu-latest]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 15
     steps:
@@ -177,7 +178,14 @@ jobs:
           for /f "usebackq delims=" %%i in (`"%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe" -latest -property installationPath`) do call "%%i\VC\Auxiliary\Build\vcvarsall.bat" x64
           cd native\engine && mkdir out && copy test\safe.cpp test\safe-main.cpp
           cl /nologo /std:c++17 /utf-8 /EHsc /O1 /MD /I "%ProgramFiles%\OpenSSL\include" safe.cpp identity.cpp test\safe-main.cpp /Fe:out\safe-test.exe /Fo:out\ /link /LIBPATH:"%ProgramFiles%\OpenSSL\lib\VC\x64\MD" /LIBPATH:"%ProgramFiles%\OpenSSL\lib" libcrypto.lib crypt32.lib
-      - shell: bash
+      - if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update -q; sudo apt-get install -y -q gnome-keyring libsecret-tools libsecret-1-0 dbus-daemon xvfb python3-gi libglib2.0-bin
+          mkdir -p native/engine/out; cd native/engine
+          c++ -std=c++17 -O1 -g -Wall -Wextra -Werror -Wno-missing-field-initializers -fsanitize=address,undefined -fno-sanitize-recover=all safe.cpp keyring.cpp identity.cpp test/safe.cpp -o out/safe-test -lcrypto -ldl
+          test/safe-linux.sh out/safe-test
+      - if: runner.os != 'Linux'
+        shell: bash
         run: native/engine/test/safe-real.sh "$PWD/native/engine/out/safe-test${{ runner.os == 'Windows' && '.exe' || '' }}"
   # The input lane, on a Mac too (on Linux it's in run.sh).
   lane-mac:
@@ -237,6 +245,51 @@ jobs:
           node test/adb.js out/adb-test $(($(date +%s) % 1000000))
           $CXX -std=c++17 -O1 -g -Wall -Wextra -Werror -Wno-missing-field-initializers -fsanitize=address,undefined -fno-sanitize-recover=all loop.cpp web.cpp program.cpp adb.cpp phoneinput.cpp scrcpy.cpp test/scrcpy.cpp -o out/scrcpy-test -lssl -lcrypto
           node test/scrcpy.js out/scrcpy-test 80 $(($(date +%s) % 1000000))
+      # Updates: against today's, then a signed app really swapped for the next one, and one that doesn't start taken back.
+      - run: |
+          o=$(brew --prefix openssl@3); cd native/engine
+          clang++ -I$o/include -L$o/lib -std=c++17 -O1 -g -Wall -Wextra -Werror -Wno-missing-field-initializers -fsanitize=address,undefined -fno-sanitize-recover=all -fobjc-arc fetch.cpp fetch_mac.mm updates.cpp selfupdate.cpp loop.cpp program.cpp disk.cpp test/updates.cpp -o out/updates-test -lcrypto -framework Foundation
+          node test/updates.js out/updates-test $(($(date +%s) % 1000000))
+          test/updates-real.sh
+          $CXX -std=c++17 -O1 -g -Wall -Wextra -Werror -Wno-missing-field-initializers -fsanitize=address,undefined -fno-sanitize-recover=all phonekvm.cpp phonekeys.cpp phoneinput.cpp test/phonekvm.cpp -o out/phonekvm-test
+          node test/phonekvm.js out/phonekvm-test 600 $(($(date +%s) % 1000000))
+          $CXX -std=c++17 -O1 -g -Wall -Wextra -Werror -Wno-missing-field-initializers -fsanitize=address,undefined -fno-sanitize-recover=all loop.cpp program.cpp adb.cpp phoneinput.cpp phonebridge.cpp test/phonebridge.cpp -o out/phonebridge-test -lcrypto
+          node test/phonebridge.js out/phonebridge-test 180 $(($(date +%s) % 1000000))
+          $CXX -std=c++17 -O1 -g -Wall -Wextra -Werror -Wno-missing-field-initializers -fsanitize=address,undefined -fno-sanitize-recover=all loop.cpp phoneinput.cpp nativescreen.cpp phoneapps.cpp test/phoneapps.cpp -o out/phoneapps-test -lcrypto
+          node test/phoneapps.js out/phoneapps-test 150 $(($(date +%s) % 1000000))
+          $CXX -std=c++17 -O1 -g -Wall -Wextra -Werror -Wno-missing-field-initializers -fsanitize=address,undefined -fno-sanitize-recover=all loop.cpp phoneinput.cpp phonekeys.cpp phonelock.cpp apppanel.cpp phoneapps.cpp phoneview.cpp test/phoneview.cpp -o out/phoneview-test -lcrypto
+          node test/phoneview.js out/phoneview-test 90 $(($(date +%s) % 1000000))
+          $CXX -std=c++17 -O1 -g -Wall -Wextra -Werror -Wno-missing-field-initializers -fsanitize=address,undefined -fno-sanitize-recover=all loop.cpp phonehub.cpp test/phonehub.cpp -o out/phonehub-test -lcrypto
+          node test/phonehub.js out/phonehub-test 150 $(($(date +%s) % 1000000))
+          $CXX -std=c++17 -O1 -g -Wall -Wextra -Werror -Wno-missing-field-initializers -fsanitize=address,undefined -fno-sanitize-recover=all loop.cpp ancs.cpp ancspeople.cpp ancscall.cpp test/ancs.cpp -o out/ancs-test
+          node test/ancs.js out/ancs-test 100 $(($(date +%s) % 1000000))
+          $CXX -std=c++17 -O1 -g -Wall -Wextra -Werror -Wno-missing-field-initializers -fsanitize=address,undefined -fno-sanitize-recover=all loop.cpp program.cpp cliprules.cpp notifrules.cpp notifpop.cpp notifs.cpp notifylinux.cpp test/notifs.cpp -o out/notifs-test -lcrypto
+          node test/notifs.js out/notifs-test 63 $(($(date +%s) % 1000000))
+          $CXX -std=c++17 -O1 -g -Wall -Wextra -Werror -Wno-missing-field-initializers -fsanitize=address,undefined -fno-sanitize-recover=all loop.cpp web.cpp http.cpp child.cpp program.cpp adb.cpp callaudio.cpp callsound.cpp test/callaudio.cpp -o out/callaudio-test -lssl -lcrypto
+          node test/callaudio.js out/callaudio-test 160 $(($(date +%s) % 1000000))
+          $CXX -std=c++17 -Wall -Wextra -Werror -Wno-missing-field-initializers -c phoneshow.cpp -o out/phoneshow.o
+      # The Deck, whatever the steps before said.
+      - if: ${{ !cancelled() }}
+        run: |
+          o=$(brew --prefix openssl@3)
+          CXX="clang++ -I$o/include -L$o/lib -Wno-unused-command-line-argument"
+          cd native/engine && mkdir -p out
+          $CXX -std=c++17 -O1 -w -c ../ada/ada.cpp -o out/ada.o
+          D="$CXX -std=c++17 -O1 -g -Wall -Wextra -Werror -Wno-missing-field-initializers -fsanitize=address,undefined -fno-sanitize-recover=all"; n=$(($(date +%s) % 1000000))
+          for f in deckmodel deck decksys deckagents deckhost obs https deckhere http web program places disk loop; do $D -c $f.cpp -o out/$f.o & done; wait
+          for t in deckmodel deck decksys deckagents obs deckhere; do $D test/$t.cpp out/deckmodel.o out/deck.o out/decksys.o out/deckagents.o out/deckhost.o out/obs.o out/https.o out/deckhere.o out/http.o out/web.o out/program.o out/places.o out/disk.o out/loop.o out/ada.o -framework Security -framework CoreFoundation -lssl -lcrypto -o out/$t-test || exit 1; done
+          npm install --silent --no-save --prefix out ws@8 >/dev/null
+          node test/deckmodel.js out/deckmodel-test $n && node test/deck.js out/deck-test $n 100 && node test/decksys.js out/decksys-test $n && node test/deckagents.js out/deckagents-test $n && node test/obs.js out/obs-test $n && out/deckhere-test
+      # Desktops, opened and moved windows, what's in front.
+      - if: ${{ !cancelled() }}
+        run: |
+          o=$(brew --prefix openssl@3)
+          D="clang++ -I$o/include -L$o/lib -Wno-unused-command-line-argument -std=c++17 -O1 -g -Wall -Wextra -Werror -Wno-missing-field-initializers -fsanitize=address,undefined -fno-sanitize-recover=all"; n=$(($(date +%s) % 1000000))
+          cd native/engine && mkdir -p out/w
+          clang++ -std=c++17 -O1 -w -c ../ada/ada.cpp -o out/w/ada.o
+          for f in macspaces displayshots appwindows front child deckhost program presets places disk loop; do $D -c $f.cpp -o out/w/$f.o & done; wait
+          for t in spaces appwindows front; do $D test/$t.cpp out/w/*.o -framework Security -framework CoreFoundation -lssl -lcrypto -o out/$t-test || exit 1; done
+          node test/spaces.js out/spaces-test $n && node test/appwindows.js out/appwindows-test $n && node test/front.js out/front-test $n
   # Our own WebRTC: known answers, bad lines, and there and back through a real Chromium.
   tdrtc:
     strategy:
@@ -311,6 +364,19 @@ jobs:
         run: |
           mkdir /tmp/el && (cd /tmp/el && npm init -y >/dev/null && npm i --silent electron@44 && { test -x node_modules/electron/dist/electron || node node_modules/electron/install.js; })
           ELECTRON=/tmp/el/node_modules/electron/dist/electron native/screen/test/run.sh
+  # TwinDesk without Node.js, two of them: paired with a code, each shows the other its screen.
+  app-linux:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq libavcodec-dev libavutil-dev libswscale-dev libsdl2-dev libpipewire-0.3-dev libx11-dev libxext-dev libxdamage-dev libxfixes-dev libxi-dev libxtst-dev libxrandr-dev libglib2.0-dev libgtk-3-dev libxcb-xfixes0-dev libpng-dev libssl-dev xvfb ffmpeg libopus-dev libpulse-dev >/dev/null
+      - run: native/screen/build-linux.sh && native/engine/build-linux.sh && sh linux-helper/build.sh
+      - run: node native/engine/test/app-pair.js
   # The Android app's viewer on an emulated tablet, with the C++ engine sharing its screen.
   android:
     runs-on: ubuntu-24.04

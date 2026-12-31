@@ -4,7 +4,7 @@
 // person allows first, its settings and what it draws. engine/test/plughost.js holds it against today's.
 //
 // A JSON object a line. To the script: start (its manifest and what ctx says at once), is (some of that changed), settings, call,
-// peer, draw, state, a (an answer), click, revoked, stop. From it: on, failed, op, draws, changed, save, secret, send, ask, do, a, log.
+// peer, draw, state, a (an answer), click, revoked, stop. From it: on, failed, op, takes, draws, changed, save, secret, send, ask, do, a, log.
 #pragma once
 #include "child.h"
 #include "plugmodel.h"
@@ -86,7 +86,7 @@ private:
     Json m;
     std::unique_ptr<Child> child;
     std::function<void(const std::string &)> started;
-    std::set<std::string> ops, draws, refused;
+    std::set<std::string> ops, takes, draws, refused;
     std::map<double, Reply> waits; // what its script will answer
     std::map<std::string, Guard> guards;
     int ends = 0;

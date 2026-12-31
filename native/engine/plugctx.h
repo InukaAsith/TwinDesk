@@ -150,7 +150,7 @@ inline const char *const kCtx = R"js((native) => {
           if (gone() || !has(to)) return reject(new Error('not on there'));
           ask({ t: 'ask', to, op, d: check(op, d), ms: Math.min(120000, Math.max(500, Number(ms) || 10000)) }).then(resolve, reject);
         }),
-        on: (op, fn) => { if (OP.test(op) && typeof fn === 'function') l.peerOps.set(op, fn); },
+        on: (op, fn) => { if (OP.test(op) && typeof fn === 'function') { l.peerOps.set(op, fn); tell({ t: 'takes', op }); } },
         onChange: (fn) => l.onPeers.push(fn),
         // Whether that computer may use it here, and when that ends: let go of what it was doing.
         allowed: (dev) => typeof dev === 'string' && !here.no.includes(dev),

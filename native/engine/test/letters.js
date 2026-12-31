@@ -29,6 +29,7 @@ struct Whole { // into more than one
   const char *to;
 };
 ${table('Range', 'kLetters', ranges(/^[\p{L}\p{M}\u200c\u200d]$/u).map((x) => `{${x.map(hex)}}`))}
+${table('Range', 'kAlone', ranges(/^\p{L}$/u).map((x) => `{${x.map(hex)}}`))}
 ${table('Range', 'kLatin', ranges(/^\p{Script=Latin}$/u).map((x) => `{${x.map(hex)}}`))}
 ${table('Change', 'kUpper', up.map((x) => `{${x.map(hex)}}`))}
 ${table('Change', 'kLower', low.map((x) => `{${x.map(hex)}}`))}

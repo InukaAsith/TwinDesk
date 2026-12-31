@@ -6,8 +6,10 @@
 #include "board.h"
 #include "clipone.h"
 #include "crypto.h"
+#include "deckhere.h"
 #include "discovery.h"
 #include "fclip.h"
+#include "fetch.h"
 #include "helper.h"
 #include "identity.h"
 #include "filebox.h"
@@ -25,6 +27,7 @@
 #include "settings.h"
 #include "sound.h"
 #include "soundlocal.h"
+#include "updates.h"
 #include "uri.h"
 #include "window.h"
 #include <ctime>
@@ -190,8 +193,7 @@ private:
 
   void start() {
 #ifdef _WIN32
-    Safe safe(Safe::here("TwinDesk", data_));
-    const Identity me = Identity::load(data_, safe);
+    const Identity me = Identity::load(data_, safe());
     const fs::path program = app_ / ".." / "native" / "screen" / "out" / "tdscreen.exe", helper = app_ / ".." / "windows-helper" / "bin" / "macshare-winhelper.exe";
 #else
     const Identity me = Identity::load(data_);
@@ -337,6 +339,8 @@ private:
     pairing_ = std::make_unique<Pairing>(*server_, loop_, store_, Pairing::Host{device_["id"].s(), device_["name"].s(), me.fp, kOs, kWord}, p);
     screens_ = std::make_unique<Screens>(loop_, fs::weakly_canonical(program).u8string(), s);
     out();
+    decks();
+    looksForNew();
     helper_->start(), kvm_->start();
     server_->listen();
     link_->start();
@@ -348,11 +352,13 @@ private:
     log("Connected: " + c.name + (c.tds ? ", it has TdStream" : ", no TdStream there"));
     if (discovery_) discovery_->wantProbes = false;
     screens_->welcome(), clip_->welcome(), sound_->welcome(), box_->connected(), refused_.clear(), fclip_->connected(true), push();
+    if (deck_ && guest()) deck_->client(); // those that come to us; a computer we go to has a Deck of its own
   }
   void closed(const std::string &id, const std::string &name) {
     log("Disconnected: " + name);
     kvm_->down(id), phone_ = {}, driven();
     if (discovery_) discovery_->wantProbes = true;
+    if (deck_) deck_->closed();
     input_->release(), screens_->closed(), clip_->closed(), sound_->closed(name), box_->closed(), fclip_->closed(id), fclip_->connected(false);
     push();
   }
@@ -365,6 +371,7 @@ private:
     else if (t.rfind("kvm.", 0) == 0 || t.rfind("k.", 0) == 0 || t == "drag.policy") kvm_->message(x, from->deviceId);
     else if (t == "clip" || t.rfind("clip.", 0) == 0) clip_->message(x);
     else if (t.rfind("fclip.", 0) == 0) fclip_->message(from->deviceId, x);
+    else if (deck_ && from->host && Deck::ours(t)) deck_->message(x);
     else if (isPhone()) phoneSaid(x);
     else missing(t);
   }
@@ -532,6 +539,80 @@ private:
     h.popup = [this](const char *kind, const Json &m) { *kind == 'd' ? log(pastefiles::words(m)) : notice(m); }; // 'driven': it's on its way
     fclip_ = std::make_unique<FileClip>(loop_, kWin ? FileClip::Windows : FileClip::Linux, false, h);
   }
+  // The Deck (deck.js startDeck): the buttons a phone shows, which run here. Off with its module, until the next start.
+  void decks() {
+    for (const Json &m : settings_["modules"]["off"].list()) if (m.is("deck")) return;
+    DeckHere::Hooks h;
+    h.get = [this](const char *key) { return settings_[key]; };
+    h.set = [this](const char *key, Json v) { settings_.set(key, std::move(v)), save(); };
+    h.send = [this](const char *cmd, Json a) { return helper_->error().empty() && helper_->send(cmd, std::move(a)); };
+    h.request = [this](const char *cmd, Json a, int ms, DeckHere::Reply done) { helper_->request(cmd, std::move(a), std::move(done), ms); };
+    h.clipboard = [this](std::function<void(const std::string &)> fn) { board_->text([fn = std::move(fn)](std::optional<std::string> t) { fn(t.value_or("")); }); };
+    h.changed = [this] { push(); };
+    h.displays = [this] { return areas(); };
+    h.open = [this](const std::string &to, bool url, DeckHere::Reply done) {
+      window_->call("open", Json{{url ? "url" : "path", to}}, [done = std::move(done)](const Json &ok) { done(ok.yes() ? "" : "It couldn’t be opened", Json()); });
+    };
+    h.seal = [this](const std::string &x) { return safe().keep(x); };
+    h.unseal = [this](const std::string &x) { return safe().unkeep(x); };
+    deckHere_ = std::make_unique<DeckHere>(loop_, std::move(h));
+    deck_ = deckHere_->decks.add({[this](Json m) { tell(m); }, [this] {
+      const auto c = now();
+      return c && c->host ? Json{{"os", c->os}, {"name", c->name}, {"transport", c->ble ? "ble" : "ip"}} : Json();
+    }});
+  }
+  // Where windows can be on each monitor, without the taskbar, as the helper counts: in pixels.
+  Json areas() const {
+    Json l = Json::List{};
+    int n = 0;
+    for (const Json &d : sys_["displays"].list()) {
+      const Json &w = d["workArea"], &b = d["bounds"], &px = d["native"];
+      const double k = d["scaleFactor"].num(1);
+      const auto at = [&](const char *c) { return std::round(kWin ? px[c].num() + (w[c].num() - b[c].num()) * k : w[c].num() * k); };
+      const std::string &name = d["label"].s();
+      n++;
+      l.push(Json{{"id", js::str(d["id"])}, {"name", name.empty() ? "Display " + std::to_string(n) : name}, {"main", d["primary"].yes()}, {"x", at("x")}, {"y", at("y")}, {"w", std::round(w["width"].num() * k)}, {"h", std::round(w["height"].num() * k)}});
+    }
+    return l;
+  }
+  // Asked for when something sealed is first needed: on Linux the keyring may ask the person, and we wait, as today.
+  Safe &safe() {
+    if (!safe_) safe_ = std::make_unique<Safe>(Safe::here("TwinDesk", data_));
+    return *safe_;
+  }
+
+  // New versions (updates.js). This one isn't installed: Update opens the download, nothing is put in by itself.
+  void looksForNew() {
+    Updates::Options o;
+    o.current = version_, o.platform = kOs, o.arch = "x64", o.prefer = kWin ? "portable" : "appimage";
+    Updates::Hooks h;
+    h.settings = [this]() -> Json & { return settings_; };
+    h.save = [this] { save(); };
+    h.changed = [this] { push(); };
+    h.ask = [this](const std::string &url, const std::vector<std::pair<std::string, std::string>> &headers, int ms, std::function<void(const Updates::Answer &)> done) {
+      Fetch::Ask a;
+      a.url = url, a.headers = headers, a.ms = ms;
+      asking_ = std::make_unique<Fetch>(loop_, std::move(a), nullptr, [done = std::move(done)](const Fetch::Answer &x) { done({x.status, x.body, x.error}); });
+    };
+    h.notify = [this](const std::string &title, const std::string &body) {
+      updateNote_ = ++ids_;
+      window_->send("note", Json{{"id", updateNote_}, {"title", title}, {"body", body}, {"silent", false}});
+    };
+    h.t = [](const std::string &key, const Json &vars) { // in English, as all that isn't the page's
+      std::string o = key;
+      for (const auto &[k, v] : vars.map()) {
+        const std::string in = "{" + k + "}", to = js::str(v);
+        for (size_t at = 0; (at = o.find(in, at)) != std::string::npos; at += to.size()) o.replace(at, in.size(), to);
+      }
+      return o;
+    };
+    h.openUrl = [this](const std::string &url) { window_->send("open", Json{{"url", url}}); };
+    h.showModal = [this] { open(), loaded_ ? page("show-update", Json()) : void(showUpdate_ = true); };
+    h.busy = [this] { return bool(now()); };
+    updates_ = std::make_unique<Updates>(loop_, std::move(o), std::move(h), nullptr);
+    updates_->start();
+  }
+
   static std::vector<std::string> urisIn(const std::string &text) { // fclip.js filesIn
     std::vector<std::string> o;
     std::istringstream in(text);
@@ -719,6 +800,8 @@ private:
       kvm_->shutdown([this] { loop_.stop(); });
       loop_.run(), loop_.cancel(late);
     }
+    updates_.reset(), asking_.reset();
+    deck_.reset(), deckHere_.reset();
     screens_.reset(), sound_.reset(), tdsound_.reset();
     if (loopback_) loopback_->shutdown();
     if (local_) local_->shutdown(); // through the helper
@@ -806,7 +889,8 @@ private:
     if (sound_) o.set("audio", over(o["audio"], sound_->view()));
     if (box_) o.set("files", over(o["files"], box_->view()));
     if (fclip_) o.ref("files").set("clip", fclip_->view());
-    o.set("startup", startup_), o.set("deck", Json());
+    o.set("startup", startup_), o.set("deck", deckHere_ ? deckHere_->decks.view() : Json());
+    if (updates_) o.set("updates", updates_->view());
     if (screens_) {
       const Json v = screens_->view();
       Json p = over(over(settings_["pcScreen"], base_["pcScreen"]), v["share"]);
@@ -916,6 +1000,7 @@ private:
     if (e == "second" || e == "activate") return open();
     if (e == "tray") return m["item"] ? clicked(m["item"].i()) : open();
     if (e == "theme") return sys_.set("dark", m["dark"]), sys_.set("accent", m["accent"]), push();
+    if (e == "note") return updateNote_ && m["id"].i() == updateNote_ && m["what"].is("click") ? updates_->showModal() : void();
     if (e == "key") return grabbed_.count(m["a"].s()) ? fclip_->shortcut(grabbed_[m["a"].s()] == "copy") : void();
     if (e == "displays") return sys_.set("displays", m["list"]), kvm_->displays(monitors()), screens_->findMonitors(), push();
     if (!win_ || m["id"].i() != win_) return;
@@ -928,6 +1013,7 @@ private:
       else if (m["at"].is("done")) {
         loaded_ = true, show(), push();
         if (!go_.empty()) page("go", go_), go_.clear();
+        if (std::exchange(showUpdate_, false)) page("show-update", Json());
       }
     } else if (e == "close") close();
     else if (e == "state") {
@@ -948,9 +1034,9 @@ private:
     const std::string &kind = m.at(0).s();
     if (kind == "invoke") {
       Json back{{"r", m.at(3)}};
-      if (m.at(1).is("soundVolume")) // the helper's to say
-        return local_->volume(plain(m.at(2).at(0)), [this, back](const Json &v) mutable { back.set("v", v), win_ ? in(back) : void(); });
+      const auto later = [this, back, w = win_](const Json &v) mutable { if (win_ == w) back.set("v", v), in(back); };
       try {
+        if (waits(m.at(1).s(), plain(m.at(2).at(0)), later)) return;
         back.set("v", call(m.at(1).s(), m.at(2)));
       } catch (const std::exception &e) {
         log(m.at(1).s() + ": " + e.what()), back.set("e", std::string("Error: ") + e.what());
@@ -991,6 +1077,25 @@ private:
   }
   static Json plain(const Json &v) { return v["$u"].is(1) ? Json() : v; } // undefined
 
+  // What isn't known at once. false: not one of these.
+  bool waits(const std::string &name, const Json &a, std::function<void(const Json &)> answer) {
+    const Json none{std::initializer_list<std::pair<std::string, Json>>{}};
+    const auto or_ = [&](Json other) { return [answer, other = std::move(other)](const std::string &why, const Json &v) { answer(why.empty() ? v : other); }; };
+    Decks *d = deckHere_ ? &deckHere_->decks : nullptr;
+    if (name == "soundVolume") local_->volume(a, answer); // the helper's to say
+    else if (name == "deckApps") d ? d->apps(or_(Json::List{})) : answer(Json::List{});
+    else if (name == "deckState") d ? d->state(a.yes(), a.is("mix"), or_(none)) : answer(none);
+    else if (name == "deckSetObs") d && a.kind() == Json::Object ? d->setObs(a, or_(Json{{"on", false}})) : answer(Json{{"on", false}});
+    else if (name == "deckRun") {
+      if (!d || a.kind() != Json::Object) return answer(Json{{"ok", false}}), true;
+      d->exec(a, [answer](const std::string &why, const Json &) { answer(why.empty() ? Json{{"ok", true}} : Json{{"ok", false}, {"why", why}}); });
+    } else if (name == "deckPick") { // a file, a folder or a script for a tile
+      const bool script = a["kind"].is("script");
+      const Json what = a["kind"].is("folder") ? Json(Json::List{"openDirectory"}) : a["kind"].is("any") ? Json(Json::List{"openFile", "openDirectory"}) : Json(Json::List{"openFile"});
+      window_->call("dialog", Json{{"kind", "open"}, {"win", win_}, {"title", script ? "Choose a script" : ""}, {"at", ""}, {"button", script ? "Choose" : ""}, {"props", what}, {"filters", Json::List{}}}, [answer](const Json &l) { answer(l.at(0).s()); });
+    } else return false;
+    return true;
+  }
   Json call(const std::string &name, const Json &args) {
     const Json a = plain(args.at(0));
     if (name == "getState") return state();
@@ -1072,10 +1177,34 @@ private:
     else if (name == "wallpaper") return "";
     else if (name == "soundSpeakers") {} // the web view's names for them, which only it knows: tdsound lists its own
     else if (name == "openLink") link(a.s());
+    else if (name.rfind("deck", 0) == 0 && deckHere_) {
+      Decks &d = deckHere_->decks;
+      if (name == "deckOn") d.turn(a.yes());
+      else if (name == "deckSave") { if (a.kind() == Json::Object) d.save(a); }
+      else if (name == "deckTry") { if (a.kind() == Json::Object) d.exec(a, [](const std::string &, const Json &) {}); }
+      else if (name == "deckObs") return d.obsConfig();
+      else if (name == "deckGitHub") {
+        const Json &v = args.at(0); // null takes it out, nothing only asks
+        return Json{{"hasToken", d.gitHub(v["$u"].is(1) || args.list().empty() || (v.kind() != Json::Null && v.kind() != Json::String) ? nullptr : &v)}};
+      } else missing(name);
+    }
+    else if (name == "checkUpdates") updates_->check(true);
+    else if (name == "openUpdate") updates_->open();
+    else if (name == "skipUpdate") updates_->skip(a.s());
+    else if (name == "unskipUpdate") updates_->unskip();
+    else if (name == "setUpdates") {
+      Json p{std::initializer_list<std::pair<std::string, Json>>{}};
+      for (const char *k : {"auto", "remind", "install"}) if (a[k].kind() == Json::Bool) p.set(k, a[k]);
+      if (a["skipped"].kind() == Json::String) p.set("skipped", a["skipped"]);
+      if (change("updates", p)) {
+        if (p.has("install")) updates_->setInstall(p["install"].yes());
+        updates_->start();
+      }
+    }
     else {
       // The switch moves and is kept; what it switches comes with its part.
       static const std::map<std::string, const char *> sections{{"setApp", "app"}, {"setNotifs", "notifs"},
-        {"setNet", "net"}, {"setUpdates", "updates"}, {"setMount", "mount"}, {"setPcApps", "pcApps"}, {"setMacApps", "macApps"}, {"setTerminal", "terminal"}, {"setReZume", "rezume"}, {"setAncs", "ancs"}};
+        {"setNet", "net"}, {"setMount", "mount"}, {"setPcApps", "pcApps"}, {"setMacApps", "macApps"}, {"setTerminal", "terminal"}, {"setReZume", "rezume"}, {"setAncs", "ancs"}};
       const auto x = sections.find(name);
       if (x != sections.end()) change(x->second, a);
       if (x == sections.end() || name != "setNet") missing(name);
@@ -1238,6 +1367,13 @@ private:
   std::unique_ptr<Child> tdsound_;
   int idle_ = 0;
   std::unique_ptr<Discovery> discovery_;
+  std::unique_ptr<Safe> safe_;
+  std::unique_ptr<DeckHere> deckHere_;
+  std::unique_ptr<Deck> deck_; // the session's
+  std::unique_ptr<Updates> updates_;
+  std::unique_ptr<Fetch> asking_; // for it: one at a time
+  int updateNote_ = 0;
+  bool showUpdate_ = false;
 };
 
 int start(const std::vector<std::string> &args) {

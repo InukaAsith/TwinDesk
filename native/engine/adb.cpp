@@ -500,6 +500,12 @@ void Adb::program(Args command, Program::Options o, Done done) {
 void Adb::run(Args args, Done done, int ms, std::optional<std::string> input) {
   if (looking_) return waiting_.push_back([this, args = std::move(args), done = std::move(done), ms, input = std::move(input)] { run(args, done, ms, input); });
   if (bin_.empty()) return loop_.post([alive = alive_, done = std::move(done)] { if (*alive && done) done({-1, "", "adb is missing"}); });
+  if (!watch_) return go(std::move(args), std::move(done), ms, std::move(input));
+  const Args with = args;
+  watch_(with, std::move(done), [this, args = std::move(args), ms, input = std::move(input)](Done d) { go(args, std::move(d), ms, input); });
+}
+
+void Adb::go(Args args, Done done, int ms, std::optional<std::string> input) {
   args.insert(args.begin(), bin_);
   Program::Options o;
   o.ms = ms, o.input = std::move(input);
