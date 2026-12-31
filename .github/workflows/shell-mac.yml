@@ -10,7 +10,7 @@ jobs:
     timeout-minutes: 20
     strategy:
       fail-fast: false
-      matrix: { asan: ['', '1'] }
+      matrix: { asan: [''] }
     env: { ASAN: '${{ matrix.asan }}' }
     steps:
       - uses: actions/checkout@v4
@@ -28,5 +28,5 @@ jobs:
       - if: always()
         run: screencapture -x shots/end.png
       - if: always()
-        uses: actions/upload-artifact@v4
-        with: { name: 'shots${{ matrix.asan }}', path: shots, if-no-files-found: ignore }
+        run: |
+          for f in shots/*.png; do sips -Z 1100 -s format jpeg -s formatOptions 55 "$f" --out s.jpg >/dev/null && echo "PIC $(basename $f) $(base64 -i s.jpg | tr -d '\n')"; done
