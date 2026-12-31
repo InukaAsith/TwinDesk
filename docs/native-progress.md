@@ -250,7 +250,7 @@ None of this runs in the app people have: the engine there is still JavaScript i
 
 | Id | Piece | Today's code | Needs | Taken by |
 |---|---|---|---|---|
-| `share-pick` | Choosing TdStream or WebRTC, and falling back by itself (now: TdStream where both have it) | new | – | |
+| `share-pick` | Choosing TdStream or WebRTC, and falling back by itself | new | – | done: `native-share-pick` |
 | `view-android` | **Written.** Left: a real device, sound, a zoomed-in part in full detail, touches on TdStream's own lane, the phone's own screen going out the same way | – | `sound` | `native` |
 | `sound` | Sound both ways with Opus, in time with the picture | `*/sound.js`, `shared/sound-mesh.js` | – | `native-sound` |
 | `speed` | Measured against others at the same settings: TdStream has to be the fastest. **Not shown yet** | – | – | |
@@ -266,7 +266,7 @@ None of this runs in the app people have: the engine there is still JavaScript i
 
 | Id | Piece | Today's code | Needs | Taken by |
 |---|---|---|---|---|
-| `shell-mac` | The window and tray on the Mac: WKWebView | `native/shell/linux` is the pattern | – | `native-shell-mac` |
+| `shell-mac` | The window and tray on the Mac: WKWebView. **Done and merged**; what isn't tried is under *Handover* | `native/shell/linux` is the pattern | – | `native-shell-mac` |
 | `preview-win` | TwinDesk 4's preview: today's app under the native window with Node.js, beside an installed TwinDesk (`node windows/installer/build.js native`). For the first try with a real Android tablet | – | – | `native` |
 | `swap` | The engine is the main program; the window starts when opened and ends when closed | `docs/native-shell.md` | most of the above | `native` |
 
@@ -299,8 +299,8 @@ JavaScript and aren't counted. Claim one as in rule 1.
 | `windows-apps` | Moving windows between computers, Mac Spaces, what runs, monitors' own apps and bars (2600) | `*/{movewin,activity,monitor-*}.js`, `shared/{movewin,mac-spaces}.js`, `mac/{space-switch,display-shots}.js` and `*/pcapps.js`, `mac/appsend.js`, `shared/{browsertabs,docfind}.js` | – | `native-windows-apps`: all but KDE's own moving on Wayland, see *Handover* |
 | `send-to` | Send to, File Shelf, a QR code to share, Rezume, Explorer's menu (2500) | `*/sendto.js`, `windows/{explorer,shellmenu}.js`, `shared/{file-shelf,qrshare*,rezume-*,pad-share}.js` | `files-receive` | |
 | `alerts` | Pop-ups, what's shown over the screen, battery and other alerts, Flick (2500) | `*/hud.js`, `shared/{notifpop,callpop,*-alerts,flick-*}.js` | – | |
-| `history` | Chats, history, search, the timeline (1500) | `shared/{chats,histkeep,histkeeper,timeline,search-index}.js` | – | |
-| `debug` | The Debug tab, logs, a device's log on another (2600) | `shared/{debuglocal,meshdebug,devctl,applog,peerlogs,watchdog}.js` | – | |
+| `history` | Chats, history, search, the timeline (1500) | `shared/{chats,histkeep,histkeeper,timeline,search-index}.js` | – | done: `native-history`. The timeline and the search box run in the page and stay as they are |
+| `debug` | The Debug tab, logs, a device's log on another (2600) | `shared/{debuglocal,meshdebug,devctl,applog,peerlogs,watchdog}.js` | – | `native-debug`: about four fifths written. Left: `devctl` (the other device's controls on Overview) with `appinfo`, `perf`, `devadb`, and `devlocal` of `iphone-apps`, which is its other half |
 | `system-bits` | The tray's menu, starting at login, the firewall, gamepads, KDE's own parts (about 2000) | `shared/traymenu.js`, `*/{autostart,login,firewall,gamepad}.js`, `linux/kde/*` | – | |
 
 ### Later
@@ -442,6 +442,8 @@ over the edge and Linux's file manager (`dragin`, `fm`), the notice on the scree
 
 ## Found on the way
 
+- `test/ble.js` (as a host, seed 86) and `test/meshserver.js` ("silence", Linux) failed once each beside other work and passed when run again by
+  themselves: they come and go. For their owners.
 - `{linux,windows}/settings.js` leave out `deckGitHub`: the Deck's GitHub token is forgotten at the next start. The C++ ones do the same.
 - `discovery.js`: a phone whose beacon has no name gets none, and with a second device in the list sorting throws
   (`undefined.localeCompare`). The C++ one gives it an empty name.
@@ -579,6 +581,19 @@ over the edge and Linux's file manager (`dragin`, `fm`), the notice on the scree
   does on Wayland what today's does without KDE's component.
 - **Not tried on a real computer:** real windows, a real Mac's desktops, real browsers' profiles, a real accessibility bus. What the helper and the
   tools are asked is the same as today's.
+
+### share-pick
+
+**Ready to merge** (`native-share-pick`, on top of `native-history`). In `screens` and `pcscreen`:
+
+- **TdStream finds no way:** WebRTC starts at once, where it waited two seconds before, as after a broken capture.
+- **Its line breaks after it came up:** another try; the second time within a minute it's WebRTC, until the next session or another way to the device
+  (cable, Wi-Fi).
+- **Chosen:** `PcScreen::Config::webrtc`. A change starts the picture anew by itself.
+- **For main:** the setting (`pcScreen.webrtc`, say) into `config()` in `app.cpp`, and a row for it on Share screen: today's page has none.
+
+**Tested** on Linux with virtual screens (`native/screen/test/run.sh`, all of it): no way, two breaks, chosen and back, the picture's colours after each.
+**Not tested:** a real firewall, two real computers, a Mac and Windows with this change.
 
 ### share-rtc
 
@@ -857,9 +872,70 @@ to the session's port, as that port is `web`'s; once for each connection, not fo
 **What comes next, in this order**
 1. Joining several devices and what's dragged to the app (main).
 
+### shell-mac
+
+**Ready to merge** (`native-shell-mac`; the code is merged already, this adds the words). `native/shell/mac`: how it's put together, how to
+build it and what isn't there yet is in `docs/native-shell.md`.
+
+- **Changed in the shell's shared parts** (`native/shell/node`), all behind the Mac: keys the engine sees first, vibrancy, the menu bar's
+  picture by its file, menus' hidden shortcuts, `app.dock` that knows whether it's shown, `safeStorage` with the Keychain's password. For all three:
+  a click in a menu that was replaced while it was open still counts.
+- **Tested** on GitHub's Mac, also with the address and undefined-behaviour checkers: everything the Linux shell's test has; glass, the three buttons over the page,
+  full screen, minimized, the shape kept, keys held and let through, the Bin, stay awake, the menu bar; 20 windows opened and closed with the
+  memory as before. Today's whole Mac app starts under it, a stand-in device connects, it quits.
+- **Not tested:** a person's hand on it. A notification really shown and answered (GitHub's Mac has nobody to allow it), dragging files in
+  and out, the colours of the menu bar's picture, two monitors, Spaces, sleep, the lock screen, another program's full screen under ours, macOS 12 to 14.
+- **For main:** `mac/build-app.sh` still packs Electron. A `TwinDesk.app` with this needs the program and `node` in `Contents/MacOS`, today's
+  `Contents/Resources/app` with `native/shell/{node,page}` in it, and the usage strings `build-app.sh` gives Electron (`dist/extra.plist`).
+
+### history
+
+**Ready to merge** (`native-history`, on top of `native-shell-mac`). It reads and writes the files of today's app; nothing has to be moved over.
+
+- `history.*`: the sealing, the files and the question to the keychain are on a thread of its own, started only when Keep history is on. Today the whole
+  app stands still while the keychain asks.
+- `chats.*`: the conversations are written off the main thread (`Hooks::away`, for example through `Disk`).
+- **The timeline and the search box aren't in C++ and needn't be:** `timeline.js` and `match()` of `search-index.js` are used by the page alone.
+  Only the list of pages, which plugins ask for, is in the engine: `searchindex::forApp`. After a change to `search-index.js`:
+  `node native/engine/test/searchindex.js --write`; the test says so when it was forgotten.
+- **In the clipboard** (`clip`, `clipone`) three small things came to it: `Hooks::remembered`, `Hooks::cleared` and `recent()`.
+
+**For main:** one `HistoryKeeper(data, HistKeep::wrap(safe), hooks)`, with a `Safe` of its own, as it's asked on another thread. `ClipOne`'s `remembered`
+and `cleared` go to it, `Notifs`' `fresh` and `cleared` too; `clips`/`putClips` are `recent()`, `notifs`/`putNotifs` are `Notifs::history`. The page's
+`history` is `act`, its answer comes in `done`; `state.history` is `view()`. `Chats(loop, solo, data, hooks)`: `chat.*` to `message`, `state.chats` is `view()`,
+`stop()` at quit. Several devices: `welcome` also for those connected already.
+
+**Tested** (in `run.sh`, with the checkers): both against today's classes, thousands of made-up steps, each going on with the files the other wrote:
+broken lines, a keychain that says no, quitting right after a copy, older days dropped, 130 conversations at once, pictures sent and answered. Both
+clipboards again, with a history on them.
+**Not tested:** a real phone's chats; the real keychain's question (its sealing is `keyring`'s test).
+
+### debug
+
+`applog`, `peerlogs`, `meshdebug`, `watchdog`, `debuglocal`, `debugdesk`: written (`native-debug`, with `native-share-pick`,
+`native-history`, `native-shell-mac` and `native` of 31 December in it). **Not ready to merge as a whole yet.**
+**Next step:** `devctl`, `devctl-mesh`, `appinfo`, `perf`, `devadb` and `devlocal`: read, nothing of them written. After that `web-host`, then `terminals`; neither is claimed yet.
+
+**For main:**
+
+- `Watchdog::cameFrom()` first of all, before the lock that keeps one TwinDesk running. Then `AppLog(data / "logs", …)` in place of `file_` in `app.cpp`,
+  `started()`, `cameFrom()`'s answer said, and `Watchdog(loop, log, {command})`. A crash of our own: `AppLog::crash`.
+- One `DebugLocal`: `away` is `Disk::run`; `updateKind`, `updateFits`, `install` are `SelfUpdate`'s (`quitMs` into its `System`); `part()` for each of
+  `device`, `sessions`, `peers`, `quiet`, `kvm`, `graph`, `fullkvm` (`debug-start.js` says what's in them). `shot` gives a display's PNG: Windows, the Mac and
+  X11 (Wayland's tools are in it).
+- One `DebugDesk`: `dbg.*` and `phone.dbg.res` go to `message`; the page's `debug` is `view()`, its questions `ask()`, its switches `next()`, kept
+  through `debugging::normalize`; `LocalApi`'s `debug` hook is `api()` (reply with what it says). A verbose log that was on: `AppLog::verbose` at the start.
+- `PeerLogs`: `log.get` and `log.data` to `message`.
+
+**Tested on Linux** (with the checkers; the lines are in `run.sh`): each against today's classes in thousands of made-up steps, the files to the byte.
+Diagnostics with stand-ins for the system's programs that say anything, fail, are missing or are killed; updates sent in pieces, spoilt, sent twice, started
+over and installed. A program that really hangs: said, started again twice, the third time only ended.
+**Not tested:** Windows and the Mac: CI builds and tests these pieces there (`engine-windows`, `debug-mac`), with `history` and `chats`, but no run has got to its
+end yet. The whole of `run.sh` since `native` was merged in. Two real computers; a Windows computer's own programs and scripts; a picture of the screen.
+
 ### keyring
 
-**Ready to merge** (`native-keyring`, from `native`). `keyring.cpp`: `Safe::here("TwinDesk", settings)` is there on Linux too, with the same name as on the
+**Merged.** `keyring.cpp`: `Safe::here("TwinDesk", settings)` is there on Linux too, with the same name as on the
 others. KDE 5 and 6: KWallet; elsewhere the Secret Service, both through the system's libraries when they're there, else nothing is sealed, as today.
 
 **For main:** `app.cpp` and `engine.cpp` can drop their `#ifdef` around `Safe`; link `keyring.o` and `-ldl`. It may wait for the person to unlock the
@@ -868,6 +944,8 @@ instead: that repairs the preview on KDE.
 
 **Tested:** `test/safe-linux.sh`, also in CI (`safe`): with a real Electron 44, each first in turn, on GNOME's keyring and on KDE 5's and 6's wallet: what one
 seals the other opens. A locked keyring, a person who says no, no session bus, the bus gone, a preview's old password on KDE. Six mistakes planted, all seen.
+**Open:** in CI `test/safe-linux.sh` failed in 2 of the last 3 runs, always on KDE 5 at "the preview's" (what a preview's window kept in the Secret Service
+opens again), and passed in the third. Whether that's the test or `keyring.cpp` isn't known yet.
 **Not tested:** a real KDE: its wallet is a stand-in that answers what Electron asks (`test/kwalletd.py`). A person at the unlock question.
 
 ### updates
