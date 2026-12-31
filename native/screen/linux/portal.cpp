@@ -84,7 +84,7 @@ public:
   }
 
   // A stream of the screen the person picks, or without asking when `token` still holds. Another token comes back.
-  bool open(std::string &token, Stream &to, std::string &why) {
+  bool open(std::string &token, Stream &to, std::string &why, bool window) {
     const uint32_t version = property("version"), cursors = property("AvailableCursorModes");
     if (lost_) return why = "This desktop has no screen picker (its portal)", false;
     GVariantBuilder o;
@@ -96,7 +96,7 @@ public:
     g_variant_unref(r);
     if (!g_variant_is_object_path(to.session.c_str())) return to = {}, why = "The desktop’s screen picker didn’t open", false;
     begin(o);
-    g_variant_builder_add(&o, "{sv}", "types", g_variant_new_uint32(1)); // monitors, a virtual one with them
+    g_variant_builder_add(&o, "{sv}", "types", g_variant_new_uint32(window ? 2 : 1));
     g_variant_builder_add(&o, "{sv}", "multiple", g_variant_new_boolean(FALSE));
     if (cursors & 2) g_variant_builder_add(&o, "{sv}", "cursor_mode", g_variant_new_uint32(2)); // in the picture
     if (version >= 4) {
@@ -112,8 +112,17 @@ public:
     if (!r) return fail(to);
     token = text(r, "restore_token"); // each is good once
     GVariant *streams = g_variant_lookup_value(r, "streams", G_VARIANT_TYPE("a(ua{sv})"));
-    const bool any = streams && g_variant_n_children(streams) > 0;
-    if (any) g_variant_get_child(streams, 0, "(ua{sv})", &to.node, nullptr);
+    bool any = streams && g_variant_n_children(streams) > 0;
+    if (any) {
+      GVariant *details = nullptr;
+      g_variant_get_child(streams, 0, "(u@a{sv})", &to.node, &details);
+      // A restored session must still be a single window. Never take a monitor in its place.
+      if (window) {
+        guint32 type = 0;
+        any = g_variant_n_children(streams) == 1 && g_variant_lookup(details, "source_type", "u", &type) && type == 2;
+      }
+      g_variant_unref(details);
+    }
     if (streams) g_variant_unref(streams);
     g_variant_unref(r);
     return any || (why = "No screen was picked", fail(to));
@@ -223,6 +232,7 @@ private:
 };
 
 struct Pick {
+  bool window = false;
   std::mutex m; // one capture of it at a time asks: each token is good once
   std::string token;
   std::mutex held;
@@ -255,21 +265,22 @@ public:
     if (bus()) g_dbus_connection_flush_sync(bus(), nullptr, nullptr);
   }
 
-  void pick(int n) {
-    run([this, n] {
+  void pick(int n, bool window) {
+    run([this, n, window] {
       const auto p = std::make_shared<Pick>();
+      p->window = window;
       Stream s;
       std::string why = "This desktop has no screen picker (no session bus)";
-      const bool ok = bus() && socket_ >= 0 && Asking([] { return g_over.load(); }).open(p->token, s, why);
+      const bool ok = bus() && socket_ >= 0 && Asking([] { return g_over.load(); }).open(p->token, s, why, p->window);
       if (!ok) return say({{"say", "picked"}, {"n", n}, {"why", why}});
       std::string id;
       {
         std::lock_guard<std::mutex> l(m_);
-        picks_[id = "portal:" + std::to_string(++last_)] = p;
+        picks_[id = (window ? "portal:window:" : "portal:") + std::to_string(++last_)] = p;
       }
       std::unique_lock<std::mutex> l(p->held);
       p->first = s;
-      say({{"say", "picked"}, {"n", n}, {"at", at_}, {"id", id}, {"name", "Screen"}});
+      say({{"say", "picked"}, {"n", n}, {"at", at_}, {"id", id}, {"name", window ? "Window" : "Screen"}});
       for (int k = 0; k < kKeep / 100 && !g_over && !p->first.session.empty(); k++) p->took.wait_for(l, std::chrono::milliseconds(100));
       close(std::exchange(p->first, {}));
     });
@@ -336,7 +347,7 @@ private:
         s = std::exchange(p->first, {});
       }
       p->took.notify_all();
-      if (s.session.empty()) Asking([fd] { return g_over || hungUp(fd, 0); }).open(p->token, s, why);
+      if (s.session.empty()) Asking([fd] { return g_over || hungUp(fd, 0); }).open(p->token, s, why, p->window);
     }
     if (s.session.empty()) return answer(fd, -1, 0, why);
     Ended ended(s);
@@ -396,7 +407,7 @@ int runPortal() {
   Portal p;
   runProgram([&](const std::string &l) {
     Json m;
-    if (Json::parse(l, m) && m["op"].is("pick")) p.pick(m["n"].i());
+    if (Json::parse(l, m) && m["op"].is("pick")) p.pick(m["n"].i(), m["window"].yes());
   }, [] {}, [] { return false; });
   return 0;
 }

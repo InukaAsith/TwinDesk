@@ -166,6 +166,14 @@ const COLOURS = [[0xc0, 0x20, 0x20], [0x20, 0xa0, 0x40], [0x20, 0x40, 0xc0], [0x
     const net = require('net'), ask = (text) => new Promise((ok) => { let got = ''; const s = net.connect(`\0${p.at}`, () => s.write(text)); s.on('data', (d) => { got += d; }); s.on('close', () => ok(got)); s.on('error', (e) => ok(String(e))); });
     assert.strictEqual(await ask('portal:99\n'), '{"error":"it has to be picked again"}\n');
     assert(/^(|Error: read ECONNRESET)$/.test(await ask('x'.repeat(100))));
+    alone.op('pick', { n: 9, window: true });
+    const win = await alone.hear('a single window', (r) => r.n === 9);
+    assert(/^portal:window:\d+$/.test(win.id) && win.at && win.name === 'Window', JSON.stringify(win));
+    portal.tell('wrong');
+    await portal.hear('wrong source mode', (x) => x[0] === 'wrong');
+    alone.op('pick', { n: 10, window: true });
+    const refused = await alone.hear('a monitor refused', (r) => r.n === 10);
+    assert(!refused.id && refused.why, JSON.stringify(refused));
     portal.p.kill();
     await portal.gone;
     alone.op('pick', { n: 8 });
