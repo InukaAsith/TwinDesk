@@ -99,17 +99,17 @@ int main(int argc, char **argv) {
   if (argc > 1) return real(argv[1]);
   Hand clock;
   std::unique_ptr<AirPlayHost> a;
-  Far *far = nullptr;
+  Far *rx = nullptr;
   std::string line;
   while (std::getline(std::cin, line)) {
     Json m;
     if (!Json::parse(line, m)) continue;
     const Json &op = m.at(0), &x = m.at(1);
     if (op.is("new")) {
-      a.reset(), said = Json::List{}, wins = 0, far = nullptr, clock.at = 1000000;
+      a.reset(), said = Json::List{}, wins = 0, rx = nullptr, clock.at = 1000000;
       AirPlayHost::Lanes l;
       l.there = l.here = [](std::function<void()> fn) { fn(); };
-      l.make = [&](Receiver::Options o, Receiver::Hooks h) { auto f = std::make_unique<Far>(std::move(o), std::move(h)); far = f.get(); return f; };
+      l.make = [&](Receiver::Options o, Receiver::Hooks h) { auto f = std::make_unique<Far>(std::move(o), std::move(h)); rx = f.get(); return f; };
       a = std::make_unique<AirPlayHost>(clock, "/x", hooks(), std::move(l));
       continue;
     }
@@ -117,10 +117,10 @@ int main(int argc, char **argv) {
     else if (op.is("pass")) clock.pass(x.i());
     else if (op.is("rx")) {
       const Json &e = x.at(0);
-      const Receiver::Hooks &h = far->h;
+      const Receiver::Hooks &h = rx->h;
       if (e.is("session")) {
-        if (far->info) far->over();
-        far->info = Info{x.at(1).s(), x.at(2).s(), "iPhone", x.at(3).s(), 5, x.at(4).yes()}, h.session(*far->info), h.change();
+        if (rx->info) rx->over();
+        rx->info = Info{x.at(1).s(), x.at(2).s(), "iPhone", x.at(3).s(), 5, x.at(4).yes()}, h.session(*rx->info), h.change();
       } else if (e.is("config")) h.config(unhex(x.at(1).s()), "avc1.x", x.at(2).i(), x.at(3).i());
       else if (e.is("frame")) h.frame(unhex(x.at(1).s()), x.at(2).yes());
       else if (e.is("audio")) h.audio(x.at(1).i(), 352, unhex(x.at(2).s()), x.at(3).i());
@@ -129,8 +129,8 @@ int main(int argc, char **argv) {
       else if (e.is("art")) h.art(unhex(x.at(1).s()), "image/jpeg");
       else if (e.is("progress")) h.progress(x.at(1).num(), x.at(2).num());
       else if (e.is("flush")) h.flush();
-      else if (e.is("remote")) h.remote({far->info->ip, "ID", "R"});
-      else if (e.is("over")) { if (far->info) far->over(); }
+      else if (e.is("remote")) h.remote({rx->info->ip, "ID", "R"});
+      else if (e.is("over")) { if (rx->info) rx->over(); }
     } else step(*a, m);
     out(a->view());
   }

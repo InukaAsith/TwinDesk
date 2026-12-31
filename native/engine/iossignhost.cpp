@@ -136,7 +136,7 @@ IosSignHost::IosSignHost(Loop &loop, const fs::path &settings, const fs::path &s
   if (!seedFile.empty() && !Json::parse(readAll(seedFile), seed)) seed = Json();
 
   IosSign::Hooks o;
-  o.current = h_.current, o.send = h_.send, o.near = h_.near, o.invite = h_.invite, o.usbSerials = h_.usbSerials, o.changed = h_.changed, o.log = h_.log;
+  o.current = h_.current, o.send = h_.send, o.nearby = h_.nearby, o.invite = h_.invite, o.usbSerials = h_.usbSerials, o.changed = h_.changed, o.log = h_.log;
   o.cfg = [this]() -> const Json & { return cfg_; };
   o.setCfg = [this, cfgFile](const Json &patch) {
     for (const auto &[k, v] : patch.map()) v.kind() == Json::Null ? cfg_.erase(k) : cfg_.set(k, v);

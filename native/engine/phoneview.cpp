@@ -159,11 +159,11 @@ bool PhoneViews::blocksEdge(const std::string &side) const {
     // On Wayland a window doesn't know where it is (always 0, 0): it can't be said to reach the side.
     if (os_ == Linux && wayland_ && !b.x && !b.y) return false;
     const auto d = h_.display(b);
-    constexpr int near = 3;
-    if (side == "left") return b.x <= d.x + near;
-    if (side == "right") return b.x + b.w >= d.x + d.w - near;
-    if (side == "top") return b.y <= d.y + near;
-    return side == "bottom" && b.y + b.h >= d.y + d.h - near;
+    constexpr int edge = 3;
+    if (side == "left") return b.x <= d.x + edge;
+    if (side == "right") return b.x + b.w >= d.x + d.w - edge;
+    if (side == "top") return b.y <= d.y + edge;
+    return side == "bottom" && b.y + b.h >= d.y + d.h - edge;
   }) != nullptr;
 }
 
