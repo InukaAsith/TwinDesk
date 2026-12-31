@@ -394,6 +394,9 @@ release tags for the old clients: `git fetch --tags`.
 - `linux/x11clip.js` (KDE on Wayland): **pictures from another computer stop arriving.** Once something else was copied it connects to X
   anew, but goes on counting its requests (`seq`), so no answer is ever matched: 3 s of waiting, then Electron's clipboard, which KDE
   drops from the background. Seen on a real X server; with `seq` back at 0 on connecting it works. The C++ one doesn't have it.
+- `shared/drive-host.js` `setFolder()`, `setFolderPath()`: **choosing another folder for Drive deletes its files on the other devices** (to
+  their trash). The new folder is in the settings before the old engine stops, so the old index is saved as the new folder's, and what
+  isn't there counts as deleted. Seen with two engines. The folder has to be the one the engine started with.
 - `linux/mesh/clip.js`: on Wayland `availableFormats()` is a promise, so a picture that isn't sent never logs that it stays here.
 - `shared/mesh.js`: the clipboard remembers any number of devices a peer makes up. The C++ one stops at 500.
 - `mac/mesh/clipboard.js`: `destroy()` leaves the timer for what waits running.
