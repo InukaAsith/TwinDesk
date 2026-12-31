@@ -292,6 +292,15 @@ LRESULT Window::said(UINT m, WPARAM a, LPARAM b) {
       return TRUE;
     }
     break;
+  case WM_ENTERSIZEMOVE:
+    GetWindowRect(win_, &drag_);
+    break;
+  case WM_EXITSIZEMOVE: { // let go of: a window that keeps a shape settles now
+    RECT r;
+    GetWindowRect(win_, &r);
+    if (r.right - r.left != drag_.right - drag_.left || r.bottom - r.top != drag_.bottom - drag_.top) shell_.event({{"e", "resized"}, {"id", id_}});
+    break;
+  }
   case WM_SIZE:
     min_ = a == SIZE_MINIMIZED, max_ = a == SIZE_MAXIMIZED;
     fit(), visible();
