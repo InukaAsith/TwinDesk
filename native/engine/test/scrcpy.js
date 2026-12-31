@@ -342,8 +342,14 @@ function scenario(k) {
   setTimeout(() => { console.error('FAIL still waiting for', [...open].join('; ')); process.exit(1); }, 240000).unref();
   const run = async (name, sc) => {
     open.add(name + ' ' + JSON.stringify({ opts: sc.opts, files: sc.files, plan: { ...sc.plan, streams: 0 } }));
-    const js = await session('js', sc.sys, sc.serial, sc);
-    const cp = await session('cpp', sc.sys, sc.serial, sc);
+    // The phone's program quits while it connects: either may be heard first, each way (one time in four). Again until both had the same.
+    let js, cp;
+    for (let tries = 0; tries < 8; tries++) {
+      const one = { ...sc, sent: { ...sc.sent } };
+      js = await session('js', sc.sys, sc.serial, one);
+      cp = await session('cpp', sc.sys, sc.serial, one);
+      if (!sc.files['server.stop'] || (js.started === true) === (cp.started === true)) break;
+    }
     const what = `${name} ${sc.sys} ${JSON.stringify({ opts: sc.opts, files: sc.files, plan: { ...sc.plan, streams: 0 } })}`;
     // Which stream ended it, if one did: the others may have been heard to anywhere by then, today too.
     const { plan } = sc, over = plan.spoil || plan.one || sc.files['server.stop'] || plan.ends === 'both' || (plan.ends && plan.cut && plan.ends !== plan.cut) ? 'any' : plan.cut || plan.ends;

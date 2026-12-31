@@ -42,7 +42,8 @@ child.on('close', (c, sig) => { fs.rmSync(top, { recursive: true, force: true })
 const line = () => (lines.length ? Promise.resolve(lines.shift()) : new Promise((w) => wakes.push(w)));
 
 const sorted = (x) => (Array.isArray(x) ? x.map(sorted) : x && typeof x === 'object' ? Object.fromEntries(Object.keys(x).sort().map((k) => [k, sorted(x[k])])) : x);
-const plain = (v) => JSON.stringify(sorted(v)).replace(/connected in \d+ ms/g, 'connected in N ms');
+const plain = (v) => JSON.stringify(sorted(v)).replace(/connected in \d+ ms/g, 'connected in N ms')
+  .replace(/\\n *\d+ +\d+ \S+ +[\d:-]+ +\d+ [^"\\]*-test[^"\\]*/g, ''); // the other tests' programs, which come and go
 const made = (b) => { let t = ''; for (let k = 0; t.length < b.n; k++) t += crypto.createHash('sha256').update(b.of + k).digest('hex'); return Buffer.from(t.slice(0, b.n)); };
 let env, L, said, kind, install, PATH, count = 0, su, last;
 const tree = (d) => { try { return fs.readdirSync(path.join(d, 'mesh-update')).sort().map((f) => { const b = fs.readFileSync(path.join(d, 'mesh-update', f)); return `${f} ${b.length} ${crypto.createHash('sha256').update(b).digest('hex')}`; }).join('\n'); } catch (_) { return ''; } };

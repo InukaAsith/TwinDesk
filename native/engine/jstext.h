@@ -122,11 +122,11 @@ inline double real(std::string_view s, size_t *used = nullptr) {
   if (used) *used = k;
   return minus ? -v : v;
 }
-inline double number(const Json &v) { // Number(v) || 0, of numbers and plain texts
+inline double number(const Json &v) { // Number(v) || 0 (a list is the text it makes: [0.3] is 0.3)
   double d = 0;
   if (v.kind() == Json::Number || v.kind() == Json::Bool) d = v.num();
-  else if (v.kind() == Json::String) {
-    const std::string s = trim(v.s());
+  else if (v.kind() == Json::String || v.kind() == Json::Array) {
+    const std::string s = trim(v.kind() == Json::Array ? str(v) : v.s());
     size_t used = 0;
     d = real(s, &used);
     if (used != s.size()) d = 0;

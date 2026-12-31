@@ -124,7 +124,7 @@ class TdPictureTest {
         test.uiAutomation.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_HOME)
         until("away") { !core.screen.viewing }
         ctx.startActivity(Intent(ctx, ViewerActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT))
-        until("back") { core.screen.viewing && core.screen.videoPlaying }
+        until("back", why = { "looking ${core.screen.viewing}, playing ${core.screen.videoPlaying}, connected ${core.connected}, ${core.screen.state}" }) { core.screen.viewing && core.screen.videoPlaying }
         until("the right colours again", 15000, { wrong(b) }) { b = shot("back"); wrong(b).isEmpty() }
         test.runOnMainSync { activity.finish() }
         until("closed") { !core.screen.viewing }
