@@ -1035,14 +1035,14 @@ std::string zip(std::string_view b) {
     prev[k & 32767] = head[h], head[h] = int64_t(k);
   };
   for (size_t k = 0; k < b.size();) {
-    size_t len = 0, far = 0;
+    size_t len = 0, back = 0;
     if (k + 3 <= b.size()) {
       int64_t c = head[hash(k)];
       for (int tries = 0; tries < 32 && c >= 0 && k - size_t(c) <= 32768; tries++) {
         size_t n = 0;
         const size_t most = std::min<size_t>(258, b.size() - k);
         while (n < most && b[size_t(c) + n] == b[k + n]) n++;
-        if (n > len) len = n, far = k - size_t(c);
+        if (n > len) len = n, back = k - size_t(c);
         if (n == most) break;
         const int64_t p = prev[size_t(c) & 32767];
         if (p >= c) break;
@@ -1055,9 +1055,9 @@ std::string zip(std::string_view b) {
     }
     size_t l = 28, d = 29;
     while (base[l] > len) l--;
-    while (dists[d] > far) d--;
+    while (dists[d] > back) d--;
     symbol(uint32_t(257 + l)), put(uint32_t(len - base[l]), more[l]);
-    code(uint32_t(d), 5), put(uint32_t(far - dists[d]), d < 2 ? 0 : int(d / 2) - 1);
+    code(uint32_t(d), 5), put(uint32_t(back - dists[d]), d < 2 ? 0 : int(d / 2) - 1);
     for (size_t n = 0; n < len; n++) keep(k++);
   }
   symbol(256);
