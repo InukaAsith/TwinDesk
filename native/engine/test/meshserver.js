@@ -102,7 +102,7 @@ const TESTS = {
     await b.closed; assert(gone.b > 7.4 && gone.b < 10.5, `the primary one: ${gone.b} s`); const pings = live.pings || 0; assert(pings <= 3, `${pings} pings to an idle one`);
     host.op('busy', { id: 'ph', on: true }); await until('more pings', () => live.pings >= pings + 3, 4600);
     await a.closed; assert(gone.a > 14 && gone.a < 18.5, `the other: ${gone.a} s`); // no longer the primary's 8 s from when b went: silent since it came
-    assert(!live.shut); say(await status(host));
+    assert(!live.shut); await sleep(200); /* it hears of that later than we do */ say(await status(host));
     return [];
   },
   async 'both ends idle: quiet, but not the one in use'(host) {
