@@ -8,7 +8,7 @@ what the owner decided, where main stands, what comes next. The pieces and jobs 
 
 TwinDesk 4.0 is today's app moved to native code: no Electron, no Node.js. The pages stay the same HTML, CSS and JavaScript, shown by the
 system's web view. The engine becomes C++ (`native/engine`), with the network's most exposed parts in Rust (`native/tdstream`,
-`native/tdfast`). By a rough count about 70% is written and about 45% works in the app without Node.js (`native/engine/app.cpp`).
+`native/tdfast`). By a rough count about 70% is written and about half works in the app without Node.js (`native/engine/app.cpp`).
 
 - Work branch: `native`. `main` has 3.6.6, finished and **not released**.
 - There's a **preview** people can run: today's app and Node.js under the native window, with native screen capture and TdStream.
@@ -41,19 +41,16 @@ New since: the Deck, updates and the keyring in `app.cpp`; asked to end by the s
 
 **Joined since**, on `claude/serene-ride-dp3jzw` only (`native` is at `c6edb8a3`): notifications (`appnotifs`, `74177171`); files dragged over the edge, the file manager in front on Linux,
 the notice on the screen and the glow at the edge (`apphud`, `filebox`, `dragging()` in `app.cpp`, `9df3e34f`), with `test/app-drag.js`: two apps on two virtual screens. Quitting while
-connected as a guest crashed; mended. Not tried: a drag on Windows or Wayland, a real device. The Windows build of `9df3e34f` hasn't been seen green yet.
+connected as a guest crashed; mended. Not tried: a drag on Windows or Wayland, a real device. Windows' compiler has `near` and `far` as words of its own: not as names (`x86_64-w64-mingw32-g++ -fsyntax-only` finds that here).
 
-**In the middle of: Bluetooth and its Wi-Fi.** `wifi` was Linux's only, so `wifiwin.*` is `windows/wifi.js` in C++ (`test/wifiwin.js` holds it against today's; the helper and `netsh` are made up).
-**Nothing of Bluetooth is in the app yet.** To do, as `setupNet()`, `applyBle()`, `applyNet()` and `waitWifi()` in both `main.js`:
-- A piece `appnear.{h,cpp}` on `AppPart`: `BleHost`, `BleGuest`, `BlePhones`, `NetLink`, and `Wifi` or `WifiWin` (its `netsh` through `Program`, `here()` for the addresses).
-- In `app.cpp`: Bluetooth's three in `discovery_->extras` (host, guest, phones, in that order), `link_->useBle`, `server_->blePorts`, `phoneFree` pokes the link; `tell()` goes through `holdOut`,
-  every message through `onMessage`, session begun, moved and over; `bleRoute` for the server's `route` and `link_->useRoute`; `Files::Hooks::active` to `touch("files")`.
-- Sharing and watching a screen wait for Wi-Fi while the session is on Bluetooth; *dropped* ends sharing. `state.net` is `page-state.json`'s now. Names a page calls: `netWifi`, `netCancel`,
-  `netJoinHotspot`, `wifiSetup`, `openBluetoothSettings`, and `setNet` has to act at once.
-- `keepWifi` is asked from `Wifi`'s threads: not from `settings_`. The setting `net.relay` (`shared/relay.js`) and `proximitylock` aren't ported.
-- A test: two apps with a stand-in for the helper that carries one's `ble.*` to the other.
+**Bluetooth and its Wi-Fi are in**: `appnear.{h,cpp}` holds `BleHost`, `BleGuest`, `BlePhones`, `NetLink` and the Wi-Fi (`Wifi` on Linux; `WifiWin`, which is `windows/wifi.js` in C++,
+`test/wifiwin.js`). `test/app-near.js`: two apps on networks that can't reach each other, a made-up radio between them (`test/app-radio.js`): paired, text and a file through it, a screen that
+waits for Wi-Fi, onto a network that appears and back. Not tried: a real radio, a made Wi-Fi network between two apps, Windows. Not ported: `net.relay` (`shared/relay.js`), `proximitylock`.
+Left for the iPhone's part: `AppNear::iphone()` has its address, `phones` says when it changes; on Windows `phones_->look(ancs.addr, steady)` in the tick (`windows/main.js` `setupNet`).
 
-**Then**, in this order: the iPhone over Bluetooth (`ancs*`; needs a call window), calls, messages and photos (`phonehub`, `callaudio`, `callsound`), Android phones (`phonekvm` for `phonedrive`,
+**The Mac's window is being done by somebody else** (the owner, 31 December).
+
+**Next**, in this order: the iPhone over Bluetooth (`ancs*`; needs a call window), calls, messages and photos (`phonehub`, `callaudio`, `callsound`), Android phones (`phonekvm` for `phonedrive`,
 `phonebridge`, `phoneview` with a window of its own; a click on a notification opens the phone's app), several devices (`meshserver`, `links`, `meshkvm`, `filesmesh`, `soundmesh`, `clip`), `plugmodel`,
 `plugstore`, `localapi`, the Mac's app. **App windows are more than joining:** `tdscreen` can't capture one window, and `peerapps.js` (424 lines) isn't ported.
 What's in and what isn't: `docs/native-progress.md`, *Joined to the app, and not*.

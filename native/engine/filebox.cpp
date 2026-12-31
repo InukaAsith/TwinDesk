@@ -83,6 +83,7 @@ FileBox::FileBox(Loop &loop, const std::string &data, std::string downloads, con
   f.deliver = [this](const Json &m) { message(m); };
   f.send = on_.send;
   f.awake = [this] { move(); };
+  f.active = on_.active;
   f.fallback = [this](const std::string &from, const std::string &to, const std::string &why) { on_.log("[files] " + from + " → " + to + ": " + why); };
   f.randomHex = randomHex;
   files_ = std::make_unique<Files>(loop, disk_, net, f, fx2_.get());

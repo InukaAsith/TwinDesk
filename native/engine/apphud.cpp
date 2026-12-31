@@ -53,12 +53,12 @@ void AppHud::at(std::function<void(double, double, const Json &)> fn) {
     if (there.expired()) return;
     const double x = c["x"].num(), y = c["y"].num();
     const Json *best = nullptr;
-    double near = 0;
+    double least = 0;
     for (const Json &d : p_.system()["displays"].list()) {
       const Json &b = d["bounds"];
       const double dx = std::max({b["x"].num() - x, 0.0, x - b["x"].num() - b["width"].num() + 1}), dy = std::max({b["y"].num() - y, 0.0, y - b["y"].num() - b["height"].num() + 1});
       const double n = dx * dx + dy * dy;
-      if (!best || n < near) best = &d, near = n;
+      if (!best || n < least) best = &d, least = n;
     }
     if (best) fn(x, y, *best);
   });
