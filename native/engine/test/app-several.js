@@ -54,9 +54,10 @@ const id = (w) => w.state.device.id, peer = (w, of) => w.state.peers.find((p) =>
       is(!no || a.state.mesh.connectedIds.length === 2, a.state.mesh);
     });
     await step('what one copies is there on both others', async () => {
+      const text = 'for all of them ' + Date.now();
       const x = cp.spawn('xclip', ['-selection', 'clipboard', '-i'], { env: { ...process.env, DISPLAY: b.display }, stdio: ['pipe', 'ignore', 'ignore'] });
-      x.on('error', () => {}); x.stdin.on('error', () => {}); x.stdin.end('for all of them');
-      const has = (w) => cp.spawnSync('xclip', ['-selection', 'clipboard', '-o'], { env: { ...process.env, DISPLAY: w.display }, encoding: 'utf8', timeout: 2000 }).stdout === 'for all of them';
+      x.on('error', () => {}); x.stdin.on('error', () => {}); x.stdin.end(text);
+      const has = (w) => cp.spawnSync('xclip', ['-selection', 'clipboard', '-o'], { env: { ...process.env, DISPLAY: w.display }, encoding: 'utf8', timeout: 2000 }).stdout === text;
       await until('on A', () => has(a)); await until('on C', () => has(c));
     });
     await step('files: to one, to the other, to both; each says from whom', async () => {
