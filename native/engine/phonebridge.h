@@ -19,7 +19,7 @@ public:
   AdbUse(Clock &clock, std::function<void(const std::string &address, int port, Adb::Answer)> connect, std::function<void(const std::string &serial, Adb::Done)> disconnect)
       : clock_(clock), connect_(std::move(connect)), disconnect_(std::move(disconnect)) {}
   void around(const adb::Args &args, Adb::Done done, std::function<void(Adb::Done)> go);
-  void back(const std::string &serial, std::function<void()> then);
+  void back(const std::string &serial, std::function<void()> then, bool command = false); // commands go on first
   bool out(const std::string &serial) { return by_[serial].out; }
   bool idle(const std::string &serial, int64_t ms);
   void rest(const std::string &serial, std::function<void()> then);
@@ -32,7 +32,7 @@ private:
     int busy = 0, forwards = 0;
     int64_t last = 0;
     bool out = false, coming = false;
-    std::vector<std::function<void()>> waiting;
+    std::vector<std::function<void()>> commands, waiting;
   };
   Clock &clock_;
   const std::function<void(const std::string &, int, Adb::Answer)> connect_;
