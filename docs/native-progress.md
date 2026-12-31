@@ -11,6 +11,7 @@ Work branch: `native`. 3.6 is closed: nothing here goes to `main` or into a rele
 ## Now: who does what
 
 **The owner's word to every agent, 31 December, afternoon:** "we need this batch working and rest of the features ready before the next limit hit". So: what you have now working and pushed first, then the rest of your features.
+Also: "keep up with main first and work": merge `origin/native` into your branch and read what main wrote before you go on.
 And: "all must be out of main thread": pictures, sound, files and encoding go on threads of their own.
 
 Written 30 December 2026; on 31 December every job's branch was merged (`docs/native-handoff.md`). Four sessions beside the main one. Everything from the earlier branches is in `native`: start from there.
