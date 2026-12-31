@@ -322,10 +322,10 @@ JavaScript and aren't counted. Claim one as in rule 1.
 | `iphone-cable` | An iPhone on the cable: its network, screen, links (1500) | `shared/{iosnet,ios-links,ios-mesh,ios-cable,rzlive,tetherrelay,usbadb}.js` | `phones-hub` | `native-phones`: written, tested on Linux |
 | `iphone-apps` | Signing and putting apps on phones (2300) | `shared/{iossign,iossign-host,devlocal,ios-ddi,apkinstall}.js` | `iphone-cable` | `native-phones`: written, tested on Linux |
 | `plugins` | Plugins, and the interface for other apps (6200): the host, the store and the Local API are written (the host on the branch); what the store's plugins use of the computer and of TwinDesk isn't yet | `shared/plugin*.js`, `shared/{localapi,layout-api,mesh-control-api}.js` | `swap` | `native-files` |
-| `web-host` | The browser version's server (1800) | `shared/web/*.js` | – | |
+| `web-host` | The browser version's server (1800) | `shared/web/*.js` | – | `native-web-host`: written and tested on Linux, waiting for Windows' and the Mac's checks |
 | `unlock` | Unlocking and locking: from a phone, by nearness, Linux' login screen (2400) | `shared/fullkvm/*`, `linux/fullkvm/service.js`, `shared/{unlock-client,proximity-lock*,locksync}.js` | – | `native-unlock`: the checks, both sides, nearness and Lock together are written and tested; the service and its link written, not tested; the managers, the question's window and the machine node to come |
 | `cameras` | The virtual camera, a camera shared, photos from a phone (1600) | `*/vcam.js`, `shared/{vcam*,cam-multi,camshare,camera-*,phonephoto}.js` | `phones-adb` | `native-phones` |
-| `terminals` | Terminals and SSH (1500) | `*/{terminal,sshd}.js`, `mac/ssh-client.js`, `shared/term-*.js` | – | |
+| `terminals` | Terminals and SSH (1500) | `*/{terminal,sshd}.js`, `mac/ssh-client.js`, `shared/term-*.js` | – | session 3, `native-web-host` |
 | `windows-apps` | Moving windows between computers, Mac Spaces, what runs, monitors' own apps and bars (2600) | `*/{movewin,activity,monitor-*}.js`, `shared/{movewin,mac-spaces}.js`, `mac/{space-switch,display-shots}.js` and `*/pcapps.js`, `mac/appsend.js`, `shared/{browsertabs,docfind}.js` | – | `native-windows-apps`; KDE's own moving on Wayland: `native-wayland`, written |
 | `send-to` | Send to, File Shelf, a QR code to share, Rezume, Explorer's menu (2500) | `*/sendto.js`, `windows/{explorer,shellmenu}.js`, `shared/{file-shelf,qrshare*,rezume-*,pad-share}.js` | `files-receive` | |
 | `alerts` | Pop-ups, what's shown over the screen, battery and other alerts, Flick (2500) | `*/hud.js`, `shared/{notifpop,callpop,*-alerts,flick-*}.js` | – | |
@@ -451,6 +451,8 @@ release tags for the old clients: `git fetch --tags`.
 - `firewall`: whether the Portable runs as administrator is asked of Windows itself, not by running `fltmc`. A download that fails always says why in a sentence.
 - `paddriver`: what the pad's own program says on its error output isn't in the log.
 - `apppairs`: a two-way switch flipped here just as one of the other side's arrives is still told; today's takes it for told and it's lost.
+- `web-host`: a new camera, microphone or screen from the same device goes on; today's forgets whose it is and drops the rest of its addresses. The screen isn't sent larger than asked, in even numbers.
+  Pictures come and go in programs of their own, not hidden windows.
 - `web-host`: listens on IPv4 only, as everything it's reached by is one (its names, the QR code, the page's addresses). Files of one name that come at the
   same moment each get a name of their own. Devices, chats and files are read and written off the main thread.
 - `phones`: with several devices `adb` is started only for a linked Android phone. Phones on their cable but not through it are looked for among all connected phones. A phone's window that's shut lets go of the picture it asked for
@@ -585,6 +587,7 @@ the link's line in the log (`LinkStats`, with `TWINDESK_LINK_STATS=1`), and with
 
 - `updates`: when the copy out of a Mac's disk image fails, today's app leaves the half-copied, hidden `.TwinDesk-update-….app` in Applications.
 - `updates`: a release taken back while its file is on the way is still installed (`shared/updates.js`). The C++ does the same.
+- `shared/web/webrecv.js`: an offer from the device that has it already ends with `dev` empty (the window's `off` for the old one comes after), so its later ICE candidates and its stop are ignored.
 - `shared/web/webhub.js`: files of one name sent at once are written over each other, and all but one are answered with an error (`freeName` looks before any is there).
 - `shared/iossign.js`: with a copy of the session kept by an older version (no `keptFacts` yet), Refresh all writes down that there is none before it has read the vault, and the saved session is gone from the page. `iossign.cpp` reads first.
 - `shared/ios-cable.js`: when the helper can't start for another computer's session, the viewer there is never told.
@@ -1082,16 +1085,7 @@ clipboards again, with a history on them.
 ### debug
 
 **Ready to merge** (`native-debug`, with `native` of 31 December, `6e94eb55`, in it): all of the row is written. `applog` and `watchdog` are in the app already.
-**Next:** the rest of `web-host`, then `terminals`.
-
-### `web-host` (session 3, branch `native-web-host`)
-
-- **Done:** the server: `webhub` (with `webhttp`: pairing, devices, the Drop, clipboard, files, alerts, what each device may do, plugins' pages, the Deck's, Remote's and apps' messages),
-  `webserver` (HTTP, HTTPS and WebSockets, on `Net`'s thread), `webcert`, `webpush`, `mdnshost`. Its files are today's, so either app goes on with the other's devices.
-- **Tested** (`test/webhub.js`, in `run.sh`, `run-windows.sh` and the Mac's job): today's and this one as real servers, the same pages, uploads and window at each: 265 steps and 120 random ones the same on
-  Linux; pushes opened and their signatures checked by JS; each starts from the other's files; clean with the sanitizers, threads too. **Not tested yet:** Windows, the Mac, a real phone or browser, a USB-C link, ports 80 and 443 (`twindesk.local`).
-- **Not written yet:** the screen, camera, microphone and sound (`webcap`, `webrecv`, `pcmedia`), the window's actions (`webwire.js`).
-- **For main:** `http.{h,cpp}` and `web.h` have `native-phones`' in them: merge that first. `WebHub` takes `Hooks`, a `Capture` and a `Receiver`; nothing is joined to `app.cpp`.
+**Next:** `terminals`.
 
 **For main:**
 
@@ -1118,6 +1112,26 @@ What `test/debugdesk.js` differed in with 40 rounds, seed 77, was its stand-in f
 failing; 24 mistakes planted, all seen. Programs really started, a ringing really stopped with its player.
 **Not tested:** Windows and the Mac: CI builds and tests these pieces there (`engine-windows`, `debug-mac`), with `history` and `chats`, and Overview's controls (the Mac only), but no run
 with today's `native` in it has got to its end yet. A real ring, lock, Bluetooth or volume on any system. Two real computers; a Windows computer's own programs and scripts; a picture of the screen.
+
+### web-host
+
+**Written, all of it** (`native-web-host`, on top of `native-phones`' `http`, `web.h` and `program`: merge that first). `WebHost` is `webwire.js`: it makes the server (`webhub`,
+`webhttp`, `webserver`, `webcert`, `webpush`, `mdnshost`), what's sent (`webcap`), what's received (`webrecv`), what plays (`pcmedia`, `mpris`) and does the window's `web*` calls.
+Its files are today's, so either app goes on with the other's devices.
+
+- Pictures and sound are in programs of their own: `tdscreen share` sends the screen, `tdscreen view hidden` shows a device's, **`tdscreen camera`** (new) takes its camera, turns and mirrors it, and puts
+  it as 1280 × 720 NV12 into shared memory (`camring.h`) for the virtual camera, with small JPEGs for the Camera tab; `tdsound` has the sound alone and the microphone.
+
+**Tested on Linux:** `test/webhub.js`: 265 steps and 120 random ones, today's server and this one the same, with their files. `test/webhost.js`: the window's clicks, screen, sound, camera, microphone, players and the
+Mac's Now playing stream, 320 steps the same (WebRTC and the system's programs made up). **`test/webreal.js`: the real page in Chromium with the real programs**: the camera's pictures arrive, the microphone
+plays in the virtual cable, this sound is heard there at its loudness, its screen shows here and this one there at about 50 pictures a second. It needs Playwright, so it isn't in `run.sh`.
+**Not tested:** `tdscreen`'s new parts on Windows and the Mac beyond what CI builds, a real phone, Safari, Firefox, a USB-C link, ports 80 and 443 (`twindesk.local`), Wayland (the desktop asks which screen).
+**Missing:** a browser that can't send H.264 (some Linux Firefox) is told so for its camera and screen; today's takes VP8 as well. That needs libvpx in `tdscreen`.
+
+**For main:** one `WebHost(loop, disk, net, places, hooks)`, `begin()` once all is joined, `shutdown()` at quit. `state.web` is `view()`; the page's `web…` calls go to `act` (its answer comes in `done`; false: not one of them).
+`run` is `webPrograms(loop, tdscreen, tdsound)`, `media` is `PcMedia::real(loop, os, dylib)` with `key` (and Windows' `helper`: `deckMedia`) set, `sound` and `soundOff` are `Loopback`'s, `t` is `Words`,
+`displays` what `Screens` has, `helper` takes the viewer's mouse and keys (`home`: this computer's pointer is here). `camFrame` and `camPreview` are `VirtualCam::frame` and its preview, `receiver().camera()` its `tell`.
+Notifications go to `hub().notif`. The buses `hub().remote`, `deck()`, `setApps()` and `setPlugins()` are the Remote page's, the Deck's, the apps' and the plugins'. `extend`, `share`, `airplay` stay empty until they're there.
 
 ### keyring
 
