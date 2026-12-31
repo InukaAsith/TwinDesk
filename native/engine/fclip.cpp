@@ -274,8 +274,8 @@ void FileClip::paste() {
     const bool app = !f.app.empty() && !f.ours;
     // An app in front (not the file manager, the desktop or TwinDesk itself): the files go into it.
     const auto into = [this, inc, f] {
-      if (sys_ == Linux && !pasting_) return; // gone meanwhile
       h_.pasteDir(safe([this, inc, f](const std::string &d) {
+        if (sys_ == Linux && !d.empty() && !pasting_) return; // gone meanwhile
         folder(d, [this, inc, f](const std::string &d) {
           if (sys_ != Windows && d.empty()) return pasteNow(inc, "", {});
           pasteNow(inc, d, Into{f.window, f.title});
