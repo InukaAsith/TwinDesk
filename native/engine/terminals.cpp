@@ -151,7 +151,10 @@ bool answers(int port, int ms) { // something, on this computer
   bool ok = ::connect(s, reinterpret_cast<sockaddr *>(&a), sizeof a) == 0;
   if (!ok && WSAGetLastError() == WSAEWOULDBLOCK) {
     fd_set up, bad;
-    FD_ZERO(&up), FD_ZERO(&bad), FD_SET(s, &up), FD_SET(s, &bad);
+    FD_ZERO(&up);
+    FD_ZERO(&bad);
+    FD_SET(s, &up);
+    FD_SET(s, &bad);
     timeval t{ms / 1000, ms % 1000 * 1000};
     ok = ::select(0, nullptr, &up, &bad, &t) > 0 && FD_ISSET(s, &up);
   }
