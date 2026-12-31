@@ -174,7 +174,8 @@ Nothing may hold up the pointer, clicks or keys: not files, the clipboard, a sha
 | Everything through one port, on the host's side, and the relay (TURN) it, a cable and Tailscale use, on a thread of its own | `native/engine/{turn,oneport.h}` | `shared/{turn,oneport}.js` | `test/{turn,oneport}.js` |
 | Sessions through Bluetooth: the pipes, who's near, when it runs, and the helper programs (the radio stays in them, they're native) | `native/engine/{ble,helper}` | `shared/{blepipe,blepolicy}.js`, `{linux,windows}/helper.js` | `test/ble.js` |
 | Wi-Fi made for a session on Bluetooth: who hosts, swapping, files that wait, Network fallback | `native/engine/netlink` | `shared/netlink.js` | `test/netlink.js` |
-| … its Linux radio, through NetworkManager. The Windows one (`windows/wifi.js`) and the Mac's joining go with their systems | `native/engine/wifi` | `linux/wifi.js` | `test/wifi.js` |
+| … its Linux radio, through NetworkManager. The Mac's joining goes with its system | `native/engine/wifi` | `linux/wifi.js` | `test/wifi.js` |
+| A Windows PC's Wi-Fi for that: hosting with Wi-Fi Direct, joining with `netsh`, Location switched off, Wi-Fi that was off | `native/engine/wifiwin` | `windows/wifi.js` | `test/wifiwin.js` |
 | The computer's certificate on all three systems, and what the system seals (passwords, tokens), as Electron wrote it | `native/engine/{identity,safe}` | `*/identity.js`, Electron's `safeStorage`, `shared/seal.js` | `test/safe.js`, `test/safe-real.js` on GitHub's Mac and Windows |
 | The Mac's own: its link with one device, its discovery (several addresses for a device, the best network first), a session moving to a better network by itself, which network an address is on | `native/engine/{maclink,upgrade,lantype}`, and in `server`, `pairing`, `link`, `links`, `discovery` | `mac/{server,pairing,link,discovery}.js`, `mac/mesh/{link,links}.js`, `shared/lantype.js` | `test/{maclink,link,links,server,pairing,discovery}.js` |
 | Sessions, the guest's side | `native/engine/link`, `routes.h`, `bleinput.h` | `link.js`, `mesh/link.js` (Linux, Windows), `pairlimit.js`, `tailnet.js`, `bleinput.js` | `test/link.js` |
@@ -392,9 +393,11 @@ release tags for the old clients: `git fetch --tags`.
 ## Joined to the app, and not
 
 `native/engine/app.cpp`, one device at a time. **In:** window, tray, settings, pairing both ways, the screen both ways, mouse and keys, clipboard, files,
-sound, the Deck, looking for new versions (Update opens the download; `SelfUpdate` waits for 4.0's installer), Linux's keyring.
-**Merged, tested by itself, not in the app:** `phonebridge`, `phonekvm`, `phoneview`, `phoneapps`, `nativescreen`, `phonehub`, `ancs*`, `notif*`, `callaudio`,
-`callsound`; `appwindows`, `macspaces`, `displayshots`, `front`; `dragin`, `fm`; `plugmodel`, `plugstore`, `localapi`; `ble`, `netlink`, `wifi`; several devices
+sound, the Deck, looking for new versions (Update opens the download; `SelfUpdate` waits for 4.0's installer), Linux's keyring, notifications (`appnotifs`), files dragged
+over the edge and Linux's file manager (`dragin`, `fm`), the notice on the screen and the glow at the edge (`apphud`).
+**Merged, tested by itself, not in the app:** `phonebridge`, `phonekvm`, `phoneview`, `phoneapps`, `nativescreen`, `phonehub`, `ancs*`, `callaudio`,
+`callsound`; `appwindows`, `macspaces`, `displayshots`, `front` (one window can't be captured yet, and `peerapps.js` isn't ported);
+`plugmodel`, `plugstore`, `localapi`; `ble`, `netlink`, `wifi`, `wifiwin` (next: *In the middle of* in `docs/native-handoff.md`); several devices
 (`meshserver`, `links`, `meshkvm`, `filesmesh`, `soundmesh`, `clip`); the Mac (`app.cpp` is Windows' and Linux'). How to join each is under *Handover*.
 
 ## Not moved yet inside finished pieces
@@ -407,7 +410,7 @@ sound, the Deck, looking for new versions (Update opens the download; `SelfUpdat
   **Tested:** the same made-up packets and messages to it and to `inputlane.js`, lost, twice, reordered or broken: the same clicks, at the
   same places; a lane that goes down and comes back; two devices; the C++ link and server agreeing on one; threads.
   **Not tested:** two real computers, real Wi-Fi, Windows.
-- `clip`: copied files are in the app (`pastefiles.*`, `copied()` in `app.cpp`). Open: Explorer's own copy window for a paste, and on Linux the folder in front and pasting into an app.
+- `clip`: copied files are in the app (`pastefiles.*`, `copied()` in `app.cpp`). Explorer's own copy window for a paste isn't tried on Windows.
   **How far:** the rules for one device and for several are done; Linux's clipboards on X11 (`board_x11`) and Wayland (`board_wl`) and the Mac's (`board_mac.mm`) are there.
   **Tested:** the same copies, messages and slow, failing or lost clipboards to it and to today's six: the same messages, writes, lists
   and logs. X11's against Electron's on a virtual screen; the Mac's against Electron's and the helper's watcher on a real pasteboard, in CI.
