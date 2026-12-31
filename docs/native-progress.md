@@ -654,7 +654,7 @@ Windows' and the Mac's compilers take it. GitHub's machines were still queued wh
 
 ### system-bits
 
-**Written and merged on `native-stitch`, not joined to `app.cpp` yet.** Its tests pass on Linux and the Mac; Windows' two weren't linked there before (`build-windows.cmd`) and are now. Each class says at its top what it's given.
+**Merged on `native-stitch`. Joined to the app (`appsystem`, `test/app-system.js`):** the tray and what a click does, the media icon, starting at login (an entry of its own beside an installed TwinDesk's), the firewall, Linux's input access (both copies of the helper), Setup and Skip, the window's language as the system's. In the tray still without a hand: File Shelf, ReZume, bringing windows back; Windows' Setup doesn't ask for the virtual display's driver yet. **Not joined:** controllers, the phone as a remote, the laser.
 
 - **The tray** (`tray`, `words`): `tray::menu` and `menuBar` (the Mac) make today's menu out of the app's state; a click comes back as `do: [what, args…]`, whose
   names are at the top of `tray.h`. `words` are the app's own texts in the person's language.
