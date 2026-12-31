@@ -287,7 +287,7 @@ void DevLocal::act(const Json &c, std::function<void()> done) {
     return only({"gsettings", "set", "org.gnome.desktop.notifications", "show-banners", on ? "false" : "true"}, done);
   }
   if (what != "volume") return done();
-  const double l = clamp(js::number(c["level"]));
+  const double l = clamp(js::number(c["level"].kind() == Json::Array ? Json(js::str(c["level"])) : c["level"]));
   const std::string percent = Json::number(rounded(l * 100));
   if (win_) return script(std::string(kWinVol) + "\n[TdVol]::Set(" + kvmpart::fixed(l, 3) + ")", 15000);
   if (mac_) return only({"osascript", "-e", "set volume output volume " + percent}, done);

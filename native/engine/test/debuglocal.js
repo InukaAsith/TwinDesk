@@ -51,7 +51,8 @@ async function same(m, fn) {
   count++, last = m, said = [];
   child.stdin.write(JSON.stringify({ ...m, kind, install, path: PATH }) + '\n');
   const theirs = line();
-  const W = plain(JSON.parse(JSON.stringify(await fn()))), H = plain(JSON.parse(await theirs));
+  const soon = (s) => s.replace(/"uptime":\d+/g, (x) => (Number(x.slice(9)) < 5 ? '"uptime":0' : x)); // asked one after the other: a second may pass between
+  const W = soon(plain(JSON.parse(JSON.stringify(await fn())))), H = soon(plain(JSON.parse(await theirs)));
   const fail = (a, b) => { let k = 0; while (a[k] === b[k] && k < a.length) k++; print(`FAIL debuglocal (${env && env.platform}), seed ${seed}, step ${count}: ${JSON.stringify(m).slice(0, 600)}\n js  ${a.slice(Math.max(0, k - 200), k + 300)}\n cpp ${b.slice(Math.max(0, k - 200), k + 300)}`); process.exit(1); };
   // How long it has run, in whole seconds: one may be over the half already.
   const secs = (s) => [...s.matchAll(/"uptime":(\d+)/g)].map((x) => +x[1]), bare = (s) => s.replace(/"uptime":\d+/g, '"uptime":0'), w = secs(W), h = secs(H);
