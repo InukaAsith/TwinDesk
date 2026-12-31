@@ -7,6 +7,7 @@
 #include "appiphone.h"
 #include "appnear.h"
 #include "appnotifs.h"
+#include "appphone.h"
 #include "board.h"
 #include "clipone.h"
 #include "crypto.h"
@@ -392,7 +393,17 @@ private:
     };
     i.openUrl = [this](const std::string &url) { window_->send("open", Json{{"url", url}}); };
     callwin_ = std::make_unique<AppCallWin>(part());
-    iphone_ = std::make_unique<AppIphone>(part(), *callwin_, i);
+    iphone_ = std::make_unique<AppIphone>(part(), *callwin_, noCalls_, i);
+    AppPhone::Hooks h; // … and one with our app
+    h.page = [this](const Json &m) { page("hub", m); };
+    h.window = [this] { return win_; };
+    h.asked = [this] { box_->receive().askedSends(); };
+    h.files = [this](const std::vector<std::string> &l, const std::string &batch, std::function<void(bool)> then) {
+      box_->sending().sendBatch(l, "send", batch, [then = std::move(then)](const FileSender::Sent &x) { then(!x.batch.empty()); });
+    };
+    h.bluetooth = [this] { near_->call("openBluetoothSettings", Json()); };
+    h.taken = [this] { return iphone_->ringing(); };
+    hub_ = std::make_unique<AppPhone>(part(), *board_, *callwin_, noCalls_, h);
     near_->phones = [this] { iphone_->nigh(); };
     near_->apple = [this] { return iphone_->linked(); };
   }
@@ -402,7 +413,7 @@ private:
     phone_ = {}, linkUp(c);
     log("Connected: " + c.name + (c.tds ? ", it has TdStream" : ", no TdStream there"));
     if (discovery_) discovery_->wantProbes = false;
-    screens_->welcome(), clip_->welcome(), sound_->welcome(), box_->connected(), refused_.clear(), fclip_->connected(true), notifs_->welcome(c.deviceId), hud_->session(true), near_->welcome(), iphone_->welcome(), push();
+    screens_->welcome(), clip_->welcome(), sound_->welcome(), box_->connected(), refused_.clear(), fclip_->connected(true), notifs_->welcome(c.deviceId), hud_->session(true), near_->welcome(), iphone_->welcome(), hub_->welcome(), push();
     if (deck_ && guest()) deck_->client(); // those that come to us; a computer we go to has a Deck of its own
   }
   void closed(const std::string &id, const std::string &name) {
@@ -416,6 +427,7 @@ private:
     if (hud_) hud_->session(false);
     if (near_) near_->closed();
     if (iphone_) iphone_->closed();
+    if (hub_) hub_->closed();
     push();
   }
   void message(const Json &x, const void *sock) {
@@ -433,6 +445,7 @@ private:
     else if (t.rfind("fclip.", 0) == 0) fclip_->message(from->deviceId, x);
     else if (deck_ && from->host && Deck::ours(t)) deck_->message(x);
     else if (AppNotifs::ours(t)) notifs_->message(from->deviceId, x);
+    else if (hub_->message(x)) return;
     else if (isPhone()) phoneSaid(x);
     else if (t.rfind("net.", 0) != 0) missing(t);
   }
@@ -949,7 +962,7 @@ private:
     deck_.reset(), deckHere_.reset();
     screens_.reset(), sound_.reset(), tdsound_.reset();
     if (near_) near_->phones = nullptr, near_->apple = nullptr;
-    iphone_.reset(), callwin_.reset(), near_.reset(), bleLine_ = nullptr;
+    hub_.reset(), iphone_.reset(), callwin_.reset(), near_.reset(), bleLine_ = nullptr;
     if (loopback_) loopback_->shutdown();
     if (local_) local_->shutdown(); // through the helper
     if (helper_) helper_->stop();
@@ -1038,6 +1051,7 @@ private:
     if (fclip_) o.ref("files").set("clip", fclip_->view());
     if (near_) o.set("net", over(o["net"], near_->view()));
     if (iphone_) o.set("ancs", iphone_->view()), o.set("phoneMedia", iphone_->plays(Json()));
+    if (hub_) o.set("hub", hub_->view());
     if (notifs_) o.set("notifs", over(settings_["notifs"], notifs_->view()));
     o.set("startup", startup_), o.set("deck", deckHere_ ? deckHere_->decks.view() : Json());
     if (updates_) o.set("updates", updates_->view());
@@ -1239,7 +1253,7 @@ private:
     const auto or_ = [&](Json other) { return [answer, other = std::move(other)](const std::string &why, const Json &v) { answer(why.empty() ? v : other); }; };
     Decks *d = deckHere_ ? &deckHere_->decks : nullptr;
     if (notifs_ && notifs_->waits(name, a, answer)) return true;
-    if (iphone_ && iphone_->waits(name, a, answer)) return true;
+    if ((iphone_ && iphone_->waits(name, a, answer)) || (hub_ && hub_->waits(name, answer))) return true;
     if (name == "soundVolume") local_->volume(a, answer); // the helper's to say
     else if (name == "deckApps") d ? d->apps(or_(Json::List{})) : answer(Json::List{});
     else if (name == "deckState") d ? d->state(a.yes(), a.is("mix"), or_(none)) : answer(none);
@@ -1261,6 +1275,7 @@ private:
     if (near_->call(name, a) || iphone_->call(name, a)) return Json{{"$u", 1}};
     if (name == "setNet") { if (change("net", a)) near_->settings(); }
     else if (name == "setAncs") { if (change("ancs", Ancs::merge(settings_["ancs"], a))) iphone_->settings(); }
+    else if (name == "hub") hub_->act(a);
     else if (name == "phoneMedia") { if (!iphone_->media(a["a"].s())) missing(name); }
     else if (name == "respondPair") pairing_->respond(a.yes());
     else if (name == "cancelPair") invited_ = Json(), pairing_->pendingView() ? pairing_->respond(false) : link_->cancelPair(), push();
@@ -1551,6 +1566,8 @@ private:
   std::unique_ptr<AppNear> near_;
   std::unique_ptr<AppCallWin> callwin_; // a phone's call
   std::unique_ptr<AppIphone> iphone_;
+  std::unique_ptr<AppPhone> hub_; // a phone's calls, messages, photos and files
+  std::string noCalls_; // Windows said it: no calls here, until TwinDesk starts again
   std::shared_ptr<KvmInput::Line> bleLine_; // Bluetooth's pipe
   std::unique_ptr<Updates> updates_;
   std::unique_ptr<Fetch> asking_; // for it: one at a time

@@ -19,7 +19,7 @@ public:
     std::function<std::vector<AncsApp::Paired>()> paired;
     std::function<void(const std::string &)> openUrl;
   };
-  AppIphone(AppPart part, AppCallWin &window, Hooks h);
+  AppIphone(AppPart part, AppCallWin &window, std::string &no, Hooks h); // no: appcallaudio.h's
   ~AppIphone();
   AppIphone(const AppIphone &) = delete;
   AppIphone &operator=(const AppIphone &) = delete;
@@ -43,12 +43,11 @@ private:
   const Json &own() const { return p_.settings()["ancs"]; }
   void keep(const char *key, const Json &v);
   std::string address() const;
-  std::unique_ptr<AncsCalls::Audio> audio(PhoneHub::AudioHooks h);
   const AppPart p_;
   AppCallWin &window_;
+  std::string &no_;
   const Hooks h_;
   Json s_; // settings.ancs: the pieces hold on to it
-  std::string no_; // Windows said it: no calls here
   std::unique_ptr<Ancs> ancs_;
   std::unique_ptr<AncsBook> book_;
   std::unique_ptr<AncsText> text_;
