@@ -56,7 +56,10 @@ struct Sink : Fd, std::enable_shared_from_this<Sink> {
         me->busy = false, me->failed = me->failed || !ok;
         const auto x = me->from.lock();
         if (me->failed && !last && x) x->destroy(), me->ended = true;
-        if (last) return me->done(!me->failed);
+        if (last) {
+          const auto done = std::exchange(me->done, nullptr); // it may hold the request, which holds us
+          return done(!me->failed);
+        }
         if (me->paused && x && me->buf.size() < kBehind) me->paused = false, x->pause(false);
         if (me->ended || me->buf.size() >= kChunk) me->go();
       };
@@ -106,7 +109,7 @@ void DriveLink::start() {
 }
 void DriveLink::hello() {
   said_ = true;
-  sayHello();
+  sayHello(true); // again: a link of theirs that was there already (another folder chosen here) sends its index, which says hello for it
   if (they_) sendIndex();
 }
 void DriveLink::sayHello(bool again) {
@@ -129,8 +132,15 @@ void DriveLink::message(const Json &m) {
     if (holding_) return; // we say hello once the link stayed up
     if (!said_) start();
     else if (first || js::truthy(m["again"])) sendIndex();
-  } else if (!they_) return;
-  else if (t.is("drive.index") || t.is("drive.update")) {
+    else sayHello(), sendIndex(); // today's, new there while ours stayed: it waits for one
+    return;
+  }
+  if (!they_) { // its hello came before we shared this folder: what follows says as much
+    if (!t.is("drive.index") || !said_ || holding_) return;
+    they_ = true;
+    sendIndex();
+  }
+  if (t.is("drive.index") || t.is("drive.update")) {
     const bool update = t.is("drive.update");
     if (!update) {
       if (!inIndex_) broken_ = false; // a new index covers what didn't come before
