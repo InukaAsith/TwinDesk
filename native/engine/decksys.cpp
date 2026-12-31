@@ -371,7 +371,7 @@ void DeckSystem::bt(Reply done) {
     return [fn = std::move(fn), alive = std::weak_ptr<bool>(alive_)](const std::string &why, const Json &v) { if (!alive.expired()) fn(why.empty() ? v.s() : ""); };
   };
   run({"bluetoothctl", "show"}, may([this, may, done](const std::string &show) {
-    const auto with = [this, may, done, show](const std::string &list) {
+    const auto with = [this, done, show](const std::string &list) {
       const auto found = std::make_shared<Json::List>();
       for (const std::string &raw : lines(list)) {
         const std::string l = trim(raw), head = places::lower(l.substr(0, 6));
