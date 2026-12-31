@@ -8,6 +8,8 @@ const { Win, until, sleep } = require('./app-window.js');
 const ROOT = path.join(__dirname, '../../..'), exe = process.argv[2] || path.join(ROOT, 'native/engine/out/twindesk-engine'), app = path.join(ROOT, 'linux');
 const home = fs.mkdtempSync(path.join(os.tmpdir(), 'tdpairs-')), screens = [];
 let bad = 0;
+const player = path.join(home, 'bin'); // a player that plays nothing, till it's stopped
+fs.mkdirSync(player); for (const p of ['pw-play', 'paplay']) fs.writeFileSync(path.join(player, p), '#!/bin/sh\nexec sleep 30\n', { mode: 0o755 });
 const step = async (what, fn) => { const at = Date.now(); try { const x = await fn(); console.log(`ok   ${what}, ${x || Date.now() - at + ' ms'}`); } catch (e) { bad++; console.log(`FAIL ${what}: ${e.message}`); } };
 const is = (ok, what) => { if (!ok) throw new Error(typeof what === 'string' ? what : JSON.stringify(what)); };
 const start = (name, port, display) => {
@@ -16,7 +18,7 @@ const start = (name, port, display) => {
   fs.writeFileSync(path.join(data, 'settings.json'), JSON.stringify({ rev: 99, app: { tcpPort: port, udpPort: port + 1 }, updates: { auto: false }, files: { receivedFolder: down, dropToMac: true, acceptFromMac: true }, clipboard: { enabled: true, mode: 'instant', keepHistory: false }, notifs: { send: true, receive: true }, kvm: { mouse: true, keyboard: true, driveOther: true, beDriven: true, linked: true, resistancePx: 0, speed: 1 } }));
   fs.writeFileSync(path.join(data, 'multi.json'), JSON.stringify({ on: true }));
   screens.push(cp.spawn('Xvfb', [display, '-screen', '0', '1280x800x24', '-nolisten', 'tcp'], { stdio: 'ignore' }));
-  return () => Object.assign(new Win(exe, app, data, { TWINDESK_SHELL_QUIET: '1', DISPLAY: display, GDK_BACKEND: 'x11', WAYLAND_DISPLAY: '', XDG_SESSION_TYPE: 'x11', DBUS_SESSION_BUS_ADDRESS: 'unix:path=/nowhere', MACSHARE_HELPER_TEST_XTEST: name === 'a' ? '1' : '0' }), { down, data, display });
+  return () => Object.assign(new Win(exe, app, data, { TWINDESK_SHELL_QUIET: '1', PATH: player + ':' + process.env.PATH, DISPLAY: display, GDK_BACKEND: 'x11', WAYLAND_DISPLAY: '', XDG_SESSION_TYPE: 'x11', DBUS_SESSION_BUS_ADDRESS: 'unix:path=/nowhere', MACSHARE_HELPER_TEST_XTEST: name === 'a' ? '1' : '0' }), { down, data, display });
 };
 const id = (w) => w.state.device.id, peer = (w, of) => w.state.peers.find((p) => p.id === id(of)) || {}, on = (w, ...l) => w.state.peers && l.every((x) => peer(w, x).connected);
 const cell = (w, f, from, to) => ((w.state.matrix || {}).cells || {})[f]?.find((c) => c.from === id(from) && c.to === id(to)) || {};
@@ -86,6 +88,14 @@ const cell = (w, f, from, to) => ((w.state.matrix || {}).cells || {})[f]?.find((
       await until('it can be: ' + JSON.stringify(cell(a, 'notifs', b, c)), () => cell(a, 'notifs', b, c).edit, 8000);
       await a.call('setCell', id(b), id(c), 'notifs', false);
       await until('off everywhere', () => [a, b, c].every((w) => cell(w, 'notifs', b, c).on === false && cell(w, 'notifs', a, c).on === true), 8000);
+    });
+    await step('Overview’s controls: the selected one rings, not the other; stopped from here', async () => {
+      await pick(a, b); await until('it says', () => a.state.peerCtl && a.state.peerCtl.can);
+      await a.call('deviceDo', { do: 'ring' }); await until('ringing', () => a.state.peerCtl.ringing && b.notes.some((x) => x.title === 'Ringing'));
+      is(!c.notes.some((x) => x.title === 'Ringing'), 'C rings too');
+      await pick(a, c); await until('C doesn’t', () => a.state.peerCtl && a.state.peerCtl.ringing === false);
+      await pick(a, b); await until('B still does', () => a.state.peerCtl.ringing === true);
+      await a.call('deviceDo', { do: 'ringStop' }); await until('stopped', () => a.state.peerCtl.ringing === false);
     });
     await step('Debug: only who’s let in, and a command only while any is allowed', async () => {
       const ask = (op, args) => a.call('debugAsk', id(b), op, args || {});

@@ -4,6 +4,8 @@
 // isn't here yet is written to the log once, and shown as it is when it's off (page-state.json).
 //   twindesk-engine <app folder> [--user-data-dir=<folder>] [--hidden]
 #include "appseveral.h"
+#include "devlocal.h"
+#include "perf.h"
 #include "apphud.h"
 #include "appandroid.h"
 #include "appapi.h"
@@ -369,6 +371,7 @@ private:
     kept();
     nearby(me.fp);
     iphone();
+    controls();
     switches();
     helper_->start(), kvm_->start();
     if (mesh_) return mesh_->start();
@@ -643,7 +646,7 @@ private:
       if (!d) d = deckFor(id);
       d->client();
     }
-    pairs_->welcome(id);
+    ctlAll_->welcome(id), pairs_->welcome(id);
     push();
   }
   void gone(const std::string &id, const std::string &name) {
@@ -658,6 +661,7 @@ private:
     if (Sound *x = soundAll_->of(id)) x->closed(name);
     soundAll_->removed(), box_->closed(id), fclip_->closed(id), fclip_->connected(any);
     if (notifs_) notifs_->closed(id);
+    if (ctlAll_) ctlAll_->closed(id);
     if (hud_) hud_->session(any);
     if (discovery_) discovery_->wantProbes = !any;
     push();
@@ -667,6 +671,7 @@ private:
     const auto c = who(id);
     log("[mesh] selected: " + (c ? c->name : "none"));
     if (pairs_) pairs_->show(id);
+    if (ctlAll_) ctlAll_->look();
     kvm_->mesh([&](MeshKvm &k, LayoutSync &) { k.selected(id); });
     hubMoves();
     if (near_) near_->closed(); // Wi-Fi made when it's needed goes with the one that's selected
@@ -839,12 +844,13 @@ private:
     linkUp(c), droid().welcome(c);
     log("Connected: " + c.name + (c.tds ? ", it has TdStream" : ", no TdStream there"));
     if (discovery_) discovery_->wantProbes = false;
-    screens().welcome(), clip_->welcome(), sound_->welcome(), box_->connected(), refused_.clear(), fclip_->connected(true), notifs_->welcome(c.deviceId), hud_->session(true), near_->welcome(), iphone_->welcome(c), hub_->welcome(), chats_->welcome(c.deviceId), pairs_->welcome(c.deviceId), push();
+    screens().welcome(), clip_->welcome(), sound_->welcome(), box_->connected(), refused_.clear(), fclip_->connected(true), notifs_->welcome(c.deviceId), hud_->session(true), near_->welcome(), iphone_->welcome(c), hub_->welcome(), chats_->welcome(c.deviceId), ctl_->welcome(), pairs_->welcome(c.deviceId), push();
     if (deck_ && guest()) deck_->client(); // those that come to us; a computer we go to has a Deck of its own
   }
   void closed(const std::string &id, const std::string &name) {
     log("Disconnected: " + name);
     if (!kvm_) return; // we're ending: the rest is gone already
+    if (ctl_) ctl_->closed();
     if (pairs_) pairs_->closed();
     kvm_->down(id), droid().closed();
     if (discovery_) discovery_->wantProbes = true;
@@ -865,6 +871,7 @@ private:
     const bool picked = !several_ || id == mesh_->hub().selectedId(), phones = from && (!several_ || phoneOs(from->os)), hubs = phones && (!several_ || id == hubPhone_);
     if (from && debug_) debug_->bus(id, x);
     if (from && ((debug_ && debug_->message(x, id)) || (pairs_ && pairs_->message(x, id)))) return;
+    if (t == "dev.do" || t == "dev.state" || t == "perf.ask") return ctl_ ? ctl_->message(x) : from && ctlAll_ ? ctlAll_->message(id, x) : void();
     if (from && picked) near_->message(x);
     if (AppAndroid *const a = phones ? droidOf(id) : nullptr; a && a->message(x)) return;
     if (phones && iphone_->message(x, from->deviceId)) return;
@@ -1203,6 +1210,68 @@ private:
     return *safe_;
   }
 
+  static std::string words(const std::string &key, const Json &vars) { // in English, as all that isn't the page's
+    std::string o = key;
+    for (const auto &[k, v] : vars.map()) {
+      const std::string in = "{" + k + "}", to = js::str(v);
+      for (size_t at = 0; (at = o.find(in, at)) != std::string::npos; at += to.size()) o.replace(at, in.size(), to);
+    }
+    return o;
+  }
+  // Overview's controls of the other device, and this computer's for it.
+  void controls() {
+    DevLocal::System s = DevLocal::here(loop_);
+    s.note = [this](const Json &n) {
+      if (const int was = std::exchange(ringNote_, 0)) window_->send("note.close", Json{{"id", was}});
+      if (!n) return;
+      ringNote_ = ++ids_;
+      window_->send("note", Json{{"id", ringNote_}, {"title", n["title"]}, {"body", n["body"]}, {"silent", true}, {"urgency", "critical"}, {"stay", true}, {"actions", n["actions"]}});
+    };
+    ours_ = std::make_unique<DevLocal>(loop_, std::move(s));
+    const auto peer = [this](const std::string &id) -> std::optional<DevCtl::Peer> {
+      const auto c = who(id);
+      return c ? std::optional(DevCtl::Peer{c->deviceId, c->name, c->os}) : std::nullopt;
+    };
+    const auto adb = [this](const std::string &id) -> DevCtl::Shell {
+      AppAndroid *const a = droidOf(id);
+      if (!a || a->ready().empty()) return {};
+      return [this, id](const std::string &line, int ms, std::function<void(bool)> done) {
+        AppAndroid *const x = droidOf(id);
+        x ? x->shell(line, ms, [done = std::move(done)](const Adb::Result &r) { done(r.code == 0); }) : done(false);
+      };
+    };
+    const auto watching = [this] { return win_ && shown_ && !minimized_; };
+    const auto busy = [this](std::function<void(Json)> done) {
+      if (!perf_) perf_ = std::make_unique<Perf>(loop_, Perf::here([this](std::function<std::function<void()>()> job) { box_->disk().run(std::move(job)); }, nullptr, [this] { return ours_->batteryKnown(); }));
+      perf_->get(std::move(done));
+    };
+    const auto outdated = [this](const DevCtl::Outdated &o) { // the other one runs an older TwinDesk: said once
+      const std::string name = o.name.empty() ? "The other device" : o.name;
+      std::string all;
+      for (const Json &k : o.missing) for (const auto &[id, text] : appinfo::features()) if (k.is(id.c_str())) all += (all.empty() ? "" : ", ") + text;
+      window_->send("note", Json{{"id", ++ids_}, {"title", words(o.version.empty() ? "{name} has an older TwinDesk" : "{name} has an older TwinDesk ({version})", Json{{"name", name}, {"version", o.version}})},
+        {"body", o.missing.empty() ? "Update it there: some features need the same version on both" : words("Update it there for: {features}", Json{{"features", all}})}, {"silent", false}});
+    };
+    if (several_) {
+      DevCtlSet::Hooks h;
+      h.selected = [this] { return mesh_->hub().selectedId(); };
+      h.send = [this](const std::string &id, const Json &m) { to(id, m); };
+      h.peer = peer, h.version = version_, h.watching = watching, h.adb = adb, h.perf = busy, h.changed = [this] { push(); }, h.outdated = outdated;
+      ctlAll_ = std::make_unique<DevCtlSet>(loop_, *ours_, std::move(h));
+    } else {
+      DevCtl::Hooks h;
+      h.send = [this](const Json &m) { to("", m); };
+      h.peer = [peer] { return peer(""); };
+      h.version = version_, h.watching = watching, h.adb = [adb] { return adb(""); }, h.perf = busy, h.changed = [this] { push(); }, h.outdated = outdated;
+      ctl_ = std::make_unique<DevCtl>(loop_, ours_.get(), std::move(h));
+    }
+  }
+  template <class F> void ctls(F fn) { if (ctl_) fn(*ctl_); if (ctlAll_) fn(*ctlAll_); }
+  Json ctlView(bool phone) const { // the other one's, when that's what it is
+    const auto c = several_ ? who(mesh_->hub().selectedId()) : now();
+    if (phoneOs(c ? c->os : several_ ? known(mesh_->hub().selectedId())["os"].s() : "") != phone) return {};
+    return ctlAll_ ? ctlAll_->view() : ctl_ ? ctl_->view() : Json();
+  }
   // New versions (updates.js). This one isn't installed: Update opens the download, nothing is put in by itself.
   void looksForNew() {
     Updates::Options o;
@@ -1220,14 +1289,7 @@ private:
       updateNote_ = ++ids_;
       window_->send("note", Json{{"id", updateNote_}, {"title", title}, {"body", body}, {"silent", false}});
     };
-    h.t = [](const std::string &key, const Json &vars) { // in English, as all that isn't the page's
-      std::string o = key;
-      for (const auto &[k, v] : vars.map()) {
-        const std::string in = "{" + k + "}", to = js::str(v);
-        for (size_t at = 0; (at = o.find(in, at)) != std::string::npos; at += to.size()) o.replace(at, in.size(), to);
-      }
-      return o;
-    };
+    h.t = words;
     h.openUrl = [this](const std::string &url) { window_->send("open", Json{{"url", url}}); };
     h.showModal = [this] { open(), loaded_ ? page("show-update", Json()) : void(showUpdate_ = true); };
     h.busy = [this] { return !ids().empty(); };
@@ -1361,8 +1423,9 @@ private:
       if (!phone(d) || g == ours.list().end() || who(d["id"].s())) continue;
       tiles.push(Json{{"id", d["id"]}, {"name", d["name"].s().empty() ? (*g)["name"] : d["name"]}, {"os", d["os"]}, {"address", d["address"]}, {"free", d["free"]}, {"connected", false}, {"tv", d["tv"].yes()}});
     }
+    const Json v = ctlView(true);
     return droid().view(Json{{"nearby", tiles}, {"connected", c ? Json{{"id", c->deviceId}, {"name", c->name}, {"os", c->os}, {"rttMs", c->rtt >= 0 ? Json(c->rtt) : Json()}, {"usb", false}} : Json()},
-      {"connecting", connecting_}, {"message", phoneSays_}, {"activeId", c ? Json(c->deviceId) : Json()}, {"phones", all}, {"settings", settings_["phone"]}, {"ctl", Json()}, {"qs", Json()}, {"top", Json::List{}}});
+      {"connecting", connecting_}, {"message", phoneSays_}, {"activeId", c ? Json(c->deviceId) : Json()}, {"phones", all}, {"settings", settings_["phone"]}, {"ctl", v}, {"qs", v["qs"]}, {"top", v["top"] ? v["top"] : Json(Json::List{})}});
   }
   Json phoneView() const {
     if (several_) return phonesView();
@@ -1377,8 +1440,9 @@ private:
       const Json d = (c && p["id"].is(c->deviceId)) || !discovery_ ? Json() : discovery_->get(p["id"].s());
       if (d) tiles.push(Json{{"id", d["id"]}, {"name", d["name"].s().empty() ? p["name"] : d["name"]}, {"os", d["os"]}, {"address", d["address"]}, {"free", d["free"]}, {"connected", false}, {"tv", d["tv"].yes()}});
     }
+    const Json v = ctlView(true);
     return droid().view(Json{{"nearby", tiles}, {"returning", back}, {"connected", me}, {"connecting", Json()}, {"message", ""}, {"held", !c && server_ && server_->phoneHolds()}, {"settings", settings_["phone"]},
-      {"ctl", Json()}, {"qs", Json()}, {"top", Json::List{}}});
+      {"ctl", v}, {"qs", v["qs"]}, {"top", v["top"] ? v["top"] : Json(Json::List{})}});
   }
 
   // Sound both ways, and this computer's with its screen. One program captures and plays it, there while it's needed.
@@ -1514,6 +1578,7 @@ private:
     if (chats_) chats_->stop();
     chats_.reset(), history_.reset(), historySafe_.reset(); // what's still to be written is
     api_.reset(), debug_.reset(), pairs_.reset();
+    ctl_.reset(), ctlAll_.reset(), perf_.reset(), ours_.reset();
     updates_.reset(), asking_.reset(), notifs_.reset();
     loop_.cancel(lineTimer_), lines_.clear();
     decks_.clear(), deck_.reset(), deckHere_.reset();
@@ -1632,7 +1697,7 @@ private:
       w.set("watching", const_cast<Screens *>(screens)->screen().watching());
       o.set("stream", w);
     }
-    o.set("phone", phoneView()), o.set("adbQr", Json());
+    o.set("phone", phoneView()), o.set("adbQr", Json()), o.set("peerCtl", ctlView(false));
     for (const auto &x : phones_) if (const Json q = x->android->qr()) o.set("adbQr", q);
     if (kvm_ && kvm_->seen().view.kind() == Json::Object) {
       o.set("kvmState", over(o["kvmState"], kvm_->seen().view)), o.set("input", kvm_->seen().view["mode"]);
@@ -1747,7 +1812,7 @@ private:
     if (!win_) return;
     save();
     window_->send("win.gone", Json{{"id", win_}});
-    win_ = 0, loaded_ = false;
+    win_ = 0, loaded_ = front_ = false;
   }
 
   void said(const Json &m) {
@@ -1758,6 +1823,7 @@ private:
     if (e == "tray") return m["item"] ? clicked(m["item"].i()) : open();
     if (e == "theme") return sys_.set("dark", m["dark"]), sys_.set("accent", m["accent"]), push();
     if (e == "note" && notifs_ && notifs_->noted(m)) return;
+    if (e == "note" && ringNote_ && m["id"].i() == ringNote_) return m["what"].is("click") || m["what"].is("action") ? ours_->stopRinging() : void();
     if (e == "note") return updateNote_ && m["id"].i() == updateNote_ && m["what"].is("click") ? updates_->showModal() : void();
     if (e == "key") return grabbed_.count(m["a"].s()) ? fclip_->shortcut(grabbed_[m["a"].s()] == "copy") : void();
     if (e == "displays") return sys_.set("displays", m["list"]), kvm_->displays(monitors()), eachScreens([](Screens &x) { x.findMonitors(); }), push();
@@ -1779,6 +1845,8 @@ private:
       const bool was = maximized_;
       maximized_ = m["max"].yes(), minimized_ = m["min"].yes();
       if (!maximized_ && !minimized_ && !m["full"].yes()) bounds_ = m["bounds"];
+      if (m["focused"].yes() && !std::exchange(front_, m["focused"].yes())) ctls([](auto &c) { c.look(); }); // back on screen: a fresh state of the other side
+      front_ = m["focused"].yes();
       if (was != maximized_) in(Json{{"w", Json{{"on", maximized_}, {"full", m["full"].yes()}}}}), page("win:maximized", maximized_);
     } else if (e == "leave" || e == "popup") window_->send("open", Json{{"url", m["url"]}});
     else if (e == "crashed") {
@@ -1992,6 +2060,7 @@ private:
     else if (name == "checkUpdates") updates_->check(true);
     else if (name == "openUpdate") updates_->open();
     else if (name == "skipUpdate") updates_->skip(a.s());
+    else if (name == "deviceDo") { if (a.kind() == Json::Object && !a.has("$u")) ctls([&](auto &c) { c.act(a); }); }
     else if (name == "unskipUpdate") updates_->unskip();
     else if (name == "setUpdates") {
       Json p{std::initializer_list<std::pair<std::string, Json>>{}};
@@ -2267,6 +2336,12 @@ private:
   std::unique_ptr<AppPhone> hub_; // a phone's calls, messages, photos and files
   std::string noCalls_; // Windows said it: no calls here, until TwinDesk starts again
   std::shared_ptr<KvmInput::Line> bleLine_; // Bluetooth's pipe
+  std::unique_ptr<DevLocal> ours_; // Overview's controls: this computer's, and the other's
+  std::unique_ptr<DevCtl> ctl_;
+  std::unique_ptr<DevCtlSet> ctlAll_; // several
+  std::unique_ptr<Perf> perf_; // from the first ask
+  int ringNote_ = 0;
+  bool front_ = false;
   std::unique_ptr<AppPairs> pairs_;
   std::map<std::string, int> heard_; // several: the sound of each one's pair, as it was applied
   std::unique_ptr<AppDebug> debug_; // several
