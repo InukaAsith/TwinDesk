@@ -204,6 +204,7 @@ public:
   }
   void putText(const std::string &s, std::function<void(bool)> fn) override { copy("text/plain;charset=utf-8", s, fn); }
   void putPicture(Look p, std::function<void(bool)> fn) override { p && !p->png.empty() ? copy("image/png", p->png, fn) : fn(false); }
+  void putFiles(const std::string &s, std::function<void(bool)> fn) override { copy("text/uri-list", s, fn); }
   void decode(Bytes png, std::function<void(Look)> fn) override { opener_.open(std::move(png), false, fn); }
 
 private:
@@ -255,6 +256,7 @@ public:
   void info(std::function<void(Info)> fn) override { x_->info(std::move(fn)); }
   void picture(std::function<void(Look)> fn) override { x_->picture(std::move(fn)); }
   void putPicture(Look p, std::function<void(bool)> fn) override { x_->putPicture(std::move(p), std::move(fn)); }
+  void putFiles(const std::string &s, std::function<void(bool)> fn) override { x_->putFiles(s, std::move(fn)); }
   void decode(Bytes png, std::function<void(Look)> fn) override { x_->decode(std::move(png), std::move(fn)); }
 
 private:
@@ -291,6 +293,7 @@ public:
   void picture(std::function<void(Look)> fn) override { to([=] { to_->picture(fn); }); }
   void putText(const std::string &s, std::function<void(bool)> fn) override { to([=] { to_->putText(s, fn); }); }
   void putPicture(Look p, std::function<void(bool)> fn) override { to([=] { to_->putPicture(p, fn); }); }
+  void putFiles(const std::string &s, std::function<void(bool)> fn) override { to([=] { to_->putFiles(s, fn); }); }
   void decode(Bytes png, std::function<void(Look)> fn) override { to([=] { to_->decode(png, fn); }); }
 
 private:

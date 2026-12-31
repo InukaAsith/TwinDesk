@@ -114,6 +114,7 @@ public:
   std::string radio() const; // for General
   const std::string &state() const { return state_; }
   Json list() const; // the guests near
+  bool computer() const; // one of them is a computer, or has a pipe
   bool invite(const std::string &id, bool user = false); // user: a person pressed Connect
   ble::Fire onChange;
   std::vector<std::function<void(const std::string &state)>> onState;
@@ -235,6 +236,7 @@ public:
   Json list() const;
   bool invite(const std::string &id);
   bool linked(const std::string &id);
+  bool linking() const { return !links_.list.empty(); } // to any, or on its way
   void stop();
   void trim(); // nobody's looking: links without a pipe go
   bool autoLink = true; // false: only listed, linked on Pair or Connect

@@ -23,7 +23,7 @@ Kvm::Kvm(Clock &clock, Options o, Hooks h)
                      [this] { return lanes_.drive.quiet() ? 0 : movesBle() ? h_.bleQueued() : bridged() || !connected_ ? 0 : h_.queued(peer_.id); },
                      [this] { return movesBle() ? kBleBacklog : kIpBacklog; }, [this] { return movesBle() ? INFINITY : kMoveMaxMs; }}),
       injectMoves_(clock, {[this](double x, double y) { if (mode_ == Driven) h_.inject(x, y); }, o_.later, nullptr, nullptr, nullptr, nullptr}),
-      lanes_({[this](const std::string &) { return connected_ && !peer_.ble && !bridged() && peer_.lane && peer_.lane->started() ? peer_.lane : LanePtr(); },
+      lanes_({[this](const std::string &) { return connected_ && !peer_.ble && !overBle_ && !bridged() && peer_.lane && peer_.lane->started() ? peer_.lane : LanePtr(); },
               [this](const std::string &) { return peer_.lane; }, [] { return std::string(kSelf); }, [this] { return uint32_t(peerRoute_); },
               [this](double x, double y, const std::string &) { if (mode_ == Driven) injectMoves_.add(x, y); }, // our own speed is in it already
               [this](const Json &m, const std::string &) { m["t"].is("k.ge") ? gesture(m) : mac_ ? inputMac(m) : input(m); }, [this] { return k()["speed"].num(1); }}),
