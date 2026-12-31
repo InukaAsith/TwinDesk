@@ -1329,3 +1329,11 @@ window, including on restore. The picker still needs a call from Screens and App
 The ID and scaling checks passed locally, as did the picker with a D-Bus stand-in and PipeWire, including a monitor
 returned in place of a window. MinGW checked the Windows capture and covered-window test. The hosted Mac and Windows
 tests exercise the platform APIs. Not tested on a real device. The two app launcher comparisons passed 1,000 scenes.
+
+**3. ReZume partner.** Make AppRzSolo at mesh start, even before loading ReZume. Supply session(id) with
+{name, os} from hub.sessions including offline display names, welcome and closed for ReZume, and receive(m)
+returning false while unloaded. Forward welcome and closed after the connected list changes, then rz.partner
+and other rz messages through message(m, from). The unloaded policy reply is automatic. Use link.id(), peer()
+and send(m) for the selected link, link.choose(id) for rezumeWith and merge view() into state.rezume. The choice
+lives in settings.rezume.with. Destroy with the hub. Five seeds matched shared/rezume-solo.js over 48,000 steps
+including competing choices and reconnects. Not tested on a real device.
