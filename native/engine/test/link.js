@@ -110,6 +110,11 @@ class Scene {
     for (const h of this.hosts) h.close();
     assert.strictEqual(c, 0, `it ended with ${c}: ${this.err.slice(-3000)}`);
   }
+  // The other ends hear the last of it: until nothing more is said for a moment (a slow computer takes longer to close a socket).
+  async still() {
+    const quiet = process.platform === 'win32' ? 1200 : 300;
+    for (let n = -1, end = Date.now() + 6000; n !== this.log.length && Date.now() < end;) { n = this.log.length; await sleep(quiet); }
+  }
   // What was said: by the link in order, by each socket in order; ports by name, random things out.
   plain() {
     const names = new Map(this.hosts.map((h) => [h.port, h.name]));
@@ -397,7 +402,7 @@ if (require.main === module) (async () => {
       const both = await Promise.all(two.map(async (s) => {
         const { kind } = s;
         let said;
-        try { await inTime(all || SCENES[n](s)); await sleep(300); /* the other ends hear the last of it */ said = s.plain(); } catch (e) { throw new Error(`${kind}: ${e.message}`); } finally { if (s.p) await s.end().catch((e) => { s.late = e; }); }
+        try { await inTime(all || SCENES[n](s)); await s.still(); said = s.plain(); } catch (e) { throw new Error(`${kind}: ${e.message}`); } finally { if (s.p) await s.end().catch((e) => { s.late = e; }); }
         if (s.late) throw new Error(`${kind}: ${s.late.message}`);
         return said;
       }));
