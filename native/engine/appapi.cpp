@@ -1,7 +1,12 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
 #include "appapi.h"
+#include "program.h"
+#include <filesystem>
+#include <fstream>
 
 namespace td {
+
+namespace fs = std::filesystem;
 
 AppApi::AppApi(const AppPart &part, Hooks h) : p_(part), h_(std::move(h)), file_((p_.data / "local-api.json").u8string()) {
   const bool several = bool(p_.peers);
@@ -36,6 +41,7 @@ AppApi::AppApi(const AppPart &part, Hooks h) : p_(part), h_(std::move(h)), file_
     const auto c = p_.peer();
     r(true, Json{{"connected", bool(c)}, {"device", c ? c->name : ""}});
   };
+  a.taskAlerts = h_.tasks;
   if (several) a.send = [](const std::vector<std::string> &, const Reply &r) { r(true, Json()); }; // the window's Send files; not here yet
   else a.send = [this](const std::vector<std::string> &paths, const Reply &r) { h_.send(paths, [r](const std::string &went) { r(true, went.empty() ? Json() : Json(went)); }); };
   if (several) {
@@ -58,9 +64,44 @@ Ids AppApi::ids() const {
   for (const Json &p : all.list()) l.push_back(p["id"].s());
   return l;
 }
+// bin/twindesk-notify: runs shared/twindesk-notify.js with this program, so a terminal needs no Node.js.
+std::string AppApi::launcher() const {
+  try {
+    const fs::path bin = p_.data / "bin", script = bin / "twindesk-notify.js";
+    const std::string self = Program::self();
+    if (self.empty()) return "";
+    fs::create_directories(bin);
+    const auto put = [](const fs::path &at, const std::string &text) {
+      std::ofstream f(at, std::ios::binary | std::ios::trunc);
+      f << text;
+      f.close();
+      if (!f) throw std::runtime_error("couldn't write " + at.u8string());
+    };
+    std::ifstream f(p_.app / ".." / "shared" / "twindesk-notify.js", std::ios::binary);
+    if (!f) throw std::runtime_error("no twindesk-notify.js");
+    put(script, std::string(std::istreambuf_iterator<char>(f), {}));
+#ifdef _WIN32
+    const fs::path at = bin / "twindesk-notify.cmd";
+    put(at, "@echo off\r\nsetlocal\r\nset ELECTRON_RUN_AS_NODE=1\r\n\"" + self + "\" \"%~dp0twindesk-notify.js\" %*\r\n");
+#else
+    const fs::path at = bin / "twindesk-notify";
+    const auto quoted = [](const std::string &s) {
+      std::string o = "'";
+      for (const char c : s) c == '\'' ? o += "'\\''" : o += c;
+      return o + "'";
+    };
+    put(at, "#!/bin/sh\nELECTRON_RUN_AS_NODE=1 exec " + quoted(self) + " " + quoted(script.u8string()) + " \"$@\"\n");
+    fs::permissions(at, fs::perms(0755));
+#endif
+    return at.u8string();
+  } catch (const std::exception &e) {
+    p_.log(std::string("[api] launcher: ") + e.what());
+    return "";
+  }
+}
 void AppApi::apply() {
   const bool on = p_.settings()["app"]["localApi"].yes();
-  if (on != api_->on()) on ? void(api_->start()) : api_->stop();
+  if (on != api_->on()) on ? void((api_->start(), notify_ = launcher())) : api_->stop();
   p_.push();
 }
 

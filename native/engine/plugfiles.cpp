@@ -933,6 +933,7 @@ const std::map<std::string, Op> &ops() {
          if (h) CloseHandle(h);
          return e == 0 ? fine() : wrong(e == EPERM ? "EPERM" : "ESRCH", e == EPERM ? "kill EPERM" : "kill ESRCH");
 #else
+         if (a[0].i() == getpid() && a.size() > 2 && !a[2].n) ::signal(int(a[1].i()), SIG_DFL); // nobody listens for it: it ends us
          return ::kill(pid_t(a[0].i()), int(a[1].i())) == 0 ? fine() : errno == EPERM ? wrong("EPERM", "kill EPERM") : wrong("ESRCH", "kill ESRCH");
 #endif
        }},

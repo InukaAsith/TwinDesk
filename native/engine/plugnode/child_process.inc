@@ -10,7 +10,8 @@ class ChildProcess extends EE {
     if (!this._id || this.exitCode !== null || this.signalCode !== null) return false;
     this._want = typeof s === 'number' ? NAMES[s] : s;
     this.killed = true;
-    sys.of(this._id, 'kill', this._want === 'SIGKILL');
+    const n = os.constants.signals[this._want];
+    if (process.platform !== 'win32' && this.pid && n && this._want !== 'SIGTERM' && this._want !== 'SIGKILL') { try { sys.job('kill', [this.pid, n]); } catch { return false; } } else sys.of(this._id, 'kill', this._want === 'SIGKILL');
     return true;
   }
   ref() { if (this._id) sys.of(this._id, 'ref', true); }
@@ -49,7 +50,7 @@ function spawn(file, args, o) {
   p.stdin = io[0] === 'pipe' ? new Writable({ write(b, e, cb) { if (p._id) sys.of(p._id, 'write', b); cb(ended ? Object.assign(new Error('write EPIPE'), { code: 'EPIPE', syscall: 'write' }) : null); }, final(cb) { if (p._id) sys.of(p._id, 'end'); cb(); }, destroy(e, cb) { if (p._id) sys.of(p._id, 'end'); cb(e); } }) : null;
   p.stdio = [p.stdin, p.stdout, p.stderr];
   let timer = null;
-  p._id = sys.spawn(JSON.stringify({ ...q, hold: io[0] === 'pipe' }), (what, a, signal, started, why) => {
+  p._id = sys.spawn(JSON.stringify({ ...q, hold: io[0] === 'pipe', ours: [0, 1, 2].map((k) => process._own && (io[k] === 'inherit' || io[k] === k)) }), (what, a, signal, started, why) => {
     if (what === 'up') { p.pid = a; p.emit('spawn'); return; }
     if (what === 'out') { pass(p.stdout, 1, a); return; }
     if (what === 'err') { pass(p.stderr, 2, a); return; }

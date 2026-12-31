@@ -82,6 +82,7 @@ public:
   void clearBusy(const std::string &id) { busy_.erase(id); }
   void release(MeshSessionPtr c); // Disconnect on purpose: it doesn't come back by itself
   void releasePhone(const std::string &id = ""); // "": the primary one if it's a phone (Mac: every phone)
+  bool arriving(const std::string &id) const; // it has shown its token, and isn't in yet
   std::vector<std::string> sleep(bool on); // the ones to invite back on waking
   const std::vector<MeshSessionPtr> &clients() const { return clients_; } // in the order they came in
   int port() const { return web_.port(); }

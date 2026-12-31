@@ -339,6 +339,10 @@ void Server::release() {
   endPhoneGrace();
 }
 
+bool Server::arriving(const std::string &id) const {
+  return std::any_of(sessions_.begin(), sessions_.end(), [&](const SessionPtr &c) { return !c->authed && c->pendingId == id && !c->expectedClose && !c->released && c->ws->ws->open(); });
+}
+
 // The computer is going to sleep: the session ends with `asleep`, and until it wakes for real hellos are refused.
 std::string Server::sleep(bool on) {
   asleep_ = on;
