@@ -41,6 +41,7 @@ public:
   void up(Peer p);
   void down();
   void transport(bool ble);
+  void inputOver(bool ble) { overBle_ = ble; } // Mouse and keyboard over Bluetooth, beside a session on the network: no lane
   void settings(Json s);
   void config();
   void displays(Json mine); // ours changed: the last of a burst counts
@@ -91,6 +92,7 @@ private:
   bool onBle() const { return connected_ && peer_.ble; }
   bool isPhone() const { return peer_.os == "android" || peer_.os == "ios"; }
   bool bridged() const { return connected_ && h_.phoneOf(peer_.id); }
+  bool overBle_ = false;
   bool movesBle() const { return onBle() && !bridged(); }
   std::string them(std::string text);
   Side side() const; // of ours, that faces the other computer

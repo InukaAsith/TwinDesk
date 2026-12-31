@@ -66,7 +66,7 @@ void Helper::event(const std::string &name, const Json &m) {
   for (const auto &fn : l) fn(name, m);
 }
 void Helper::said(const Json &m) {
-  if (m["event"].is("ready")) return error_.clear(), fails_ = 0, up_ = true, ready();
+  if (m["event"].is("ready")) return error_.clear(), fails_ = 0, up_ = true, composited_ = m["composited"].yes(), ready();
   if (m["event"].kind() == Json::String && !m["event"].s().empty()) return event(m["event"].s(), m);
   const auto x = m["id"].kind() == Json::Number ? pending_.find(m["id"].i()) : pending_.end();
   if (x == pending_.end()) return;

@@ -214,6 +214,9 @@ Json BleHost::list() const {
   for (const auto &[dev, g] : guests_.list) o.push(entry({dev, g.id, g.name, g.os}, false));
   return o;
 }
+bool BleHost::computer() const {
+  return !pipes_.list.empty() || std::any_of(guests_.list.begin(), guests_.list.end(), [](const auto &x) { return x.second.os != "android" && x.second.os != "ios"; });
+}
 bool BleHost::invite(const std::string &id, bool user) {
   for (const auto &[dev, g] : guests_.list) if (g.id == id) {
     Json m{{"op", "invite"}};

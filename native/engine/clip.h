@@ -29,6 +29,7 @@ struct Board {
   virtual void picture(std::function<void(Look)> fn) = 0; // null: none
   virtual void putText(const std::string &s, std::function<void(bool)> fn) = 0;
   virtual void putPicture(Look p, std::function<void(bool)> fn) = 0;
+  virtual void putFiles(const std::string &, std::function<void(bool)> fn) { fn(false); } // files, as a text/uri-list: Linux's
   using Bytes = std::shared_ptr<const std::string>; // megabytes: handed on, not copied
   virtual void decode(Bytes png, std::function<void(Look)> fn) = 0; // null: not a picture. Its size was checked before
   // The Mac's: tells of copies while on (Clip::copied); a text from another Apple device takes seconds and may not come.
