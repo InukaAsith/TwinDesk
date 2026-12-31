@@ -19,7 +19,10 @@ struct Hand {
 
 class Hands {
 public:
-  struct Box { double w = 0, h = 0, pw = 0, ph = 0; }; // the window's inside, and the picture
+  struct Box { // the window's inside, and the picture
+    double w = 0, h = 0, pw = 0, ph = 0;
+    double cx = 0, cy = 0, cw = 0, ch = 0; // or only this part of the picture (0 to 1), pw × ph large: outside it the rest goes on
+  };
   std::function<void(const Hand &)> say; // set before the first
 
   bool on() const {
@@ -95,6 +98,7 @@ private:
     if (b.w <= 0 || b.h <= 0 || b.pw <= 0 || b.ph <= 0) return false;
     const double by = std::min(b.w / b.pw, b.h / b.ph), w = b.pw * by, h = b.ph * by;
     const double u = (px - (b.w - w) / 2) / w, v = (py - (b.h - h) / 2) / h;
+    if (b.cw > 0) return x = std::min(1.0, std::max(0.0, b.cx + u * b.cw)), y = std::min(1.0, std::max(0.0, b.cy + v * b.ch)), true;
     if (!outside && (u < 0 || u > 1 || v < 0 || v > 1)) return false;
     x = std::min(1.0, std::max(0.0, u)), y = std::min(1.0, std::max(0.0, v));
     return true;

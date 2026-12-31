@@ -43,6 +43,8 @@ public:
     std::function<std::string()> kdeCapture; // KdeMoves::binary
     std::function<void(PcScreen::Hooks &)> extend; // this system's virtual monitor, one for all devices: Vdd::join
     std::function<void(const std::string &)> popup; // Wayland: what to choose in the desktop's picker
+    std::function<bool()> apps; // a Mac's app windows are open here, or opening
+    std::function<void(const Json &)> cut; // what the viewer says of one: `made`, `closed`
     std::function<Json()> playing; // {on, volume}: Receive screen's own (monitor.mute, monitor.volume)
   };
 
@@ -63,6 +65,12 @@ public:
   void applyAudio(); // `playing` has changed
   void findMonitors(std::function<void()> then = nullptr); // and again when they may have changed
   Json view() const;
+
+  // A Mac's apps, cut out of its screen (appmacapps.h): app.windows' list, with titles. The viewer is there for them though it isn't seen.
+  void cuts(const Json &list);
+  void dress(const Json &m) { if (viewer_ && m) viewer_->say(m); }
+  void ensureHidden();
+  void appsChanged(); // `apps` may have
 
   // This computer's apps on the other one (appwindows.h): a window's stream, or a menu's over it.
   int window(const Json &opts); // as Sender::start
@@ -91,7 +99,8 @@ private:
   void toWin(const Json &m);
   bool app(int session) const;
   // viewer
-  void openWindow();
+  void openWindow(bool quiet = false);
+  void endViewer();
   void touched(const Json &m);
   void letGo();
   void viewerSaid(const Json &m);
@@ -107,6 +116,8 @@ private:
   std::unique_ptr<Child> finder_, sharer_, viewer_;
   std::vector<std::function<void()>> found_, foundNext_; // who waits for the monitors as they are now
   int sending_ = 0, watched_ = 0; // TdStream's sessions, ours out and theirs in
+  Json cuts_ = Json::List{};
+  bool quiet_ = false; // the viewer is there for the apps alone
   Json watching_; // WebRTC's in: its session
   ScreenRect rect_;
   struct Sending {

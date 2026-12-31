@@ -323,7 +323,7 @@ finishes one *ready to merge*, in its row and in the same push.
 | 2. Another computer's apps here | `{linux,windows}/peerapps.js`, `shared/papps-mesh.js`; the capture of one window in `native/screen` | **joined** (`apppeerapps`; `test/app-peerapps.js`) |
 | 3. ReZume | `shared/{rezume,rezume-solo,rezume-shelf,rzlive,rzpick,mediapos}.js` | `native-rest` started |
 | 4. File Shelf | `shared/{file-shelf,shelf-watch}.js` | **joined**: `fileshelf`, `appshelf`; its window is the shell's own on each system (`native/shell/shelf.h`, `{linux,windows}/shelf.cpp`, `mac/shelf.mm`). `test/fileshelf.js`, `test/app-shelf.js` |
-| 4b. Share by QR code, the file managers' menus, what a copy was started with, a phone's files for another computer | `shared/{qrshare,qrshare-host,zipstream,foldermenu,files-relay,phonelinks,menuitems}.js`, `{linux,windows}/sendto.js`, `windows/{explorer,shellmenu}.js` | **joined**: `zipstream`, `qrshare`, `filemenu`, `apphand`. `test/{qrshare,filemenu,app-hand}.js`. Left: `--mac-app=` (with `AppMacApps`), a plugin's `--plugin=` command (with its shortcuts), the Mac's Finder |
+| 4b. Share by QR code, the file managers' menus, what a copy was started with, a phone's files for another computer | `shared/{qrshare,qrshare-host,zipstream,foldermenu,files-relay,phonelinks,menuitems}.js`, `{linux,windows}/sendto.js`, `windows/{explorer,shellmenu}.js` | **joined**: `zipstream`, `qrshare`, `filemenu`, `apphand`. `test/{qrshare,filemenu,app-hand}.js`. Left: a plugin's `--plugin=` command (with its shortcuts), the Mac's Finder |
 | 5. Flick | `shared/{flick,flick-window,flick-edge,flick-live,flick-land}.js` | **joined** (`appflick`; `test/app-flick.js`, `real` draws it); `flick-live.js` is the Mac's, still to come |
 | 6. Sound that's left | `shared/{own-sound,sound-outs,speakers-last,btaudio,callsound-*,callring,callpause}.js` | `native-rest` |
 | 7. What plays, waking, sleeping | `shared/{pcnow,ownmedia,nowplaying,sleepwake,keepawake,autophone,phonelinks}.js`, `*/wake.js` | `native-rest`. The owner: added without breaking what works, and all of it has to work |
@@ -1315,15 +1315,10 @@ With the release tags fetched, test/server.js passed with both Linux and Windows
 3.4.2 and 3.6.5 on a Linux host. test/meshmgr.js also pairs the native manager with 3.4.2 and 3.6.5 in both directions.
 The viewer comparisons passed 40,000 steps in 1,000 scenes on Linux under ASan and UBSan. MinGW syntax passed.
 
-**2. Mac apps on Linux and Windows** (`macapps`, `appmacapps`). One AppMacApps per Monitor 2 link. Supply Disk,
-windows, the applications or TwinDesk Apps directory, the installed launcher (the Store alias for MSIX), peerName,
-incoming apps permission, send, monitor (send app-windows), popup (away), text, watch (recompute screen policy) and
-ensureHidden. Give it apps.result, app.launched and app.windows on that link. When the peer is a Mac route listApps,
-launchApp, pinApp and state.apps here. Forward placeholder events to event before main window handling. Resend on
-Monitor 2 load. The shell's window.open host needs to accept only app- followed by digits and give dress the created
-page, stream, display and inset. Call closed on link loss and destroy before Disk and WindowPipe. Include both sources
-in the build. Desktop files, shortcut properties, timeouts and window geometry are compared with both apps.js modules.
-The real menu, Start, taskbar identity, maximize centring and Monitor 2 child windows have not been tried.
+**2. Mac apps on Linux and Windows** (`macapps`, `appmacapps`). **Joined** (`test/app-macapps.js`, one and several devices). One
+AppMacApps per Mac. Its apps are cut out of its shared screen by the viewer itself (`tdscreen view`: `cuts`, `dress`), so they come through
+whatever Share screen does, TdStream or WebRTC; the viewer is there without its own window while an app is open and ends with the last one.
+`--mac-app=` opens now or when the Mac comes within two minutes. Not tried: Windows' windows, taskbar and Start in reality, a real Mac.
 
 **2. Single-window capture.** Keep the existing XComposite and KWin grabs. Give the WebRTC sender a window offer
 and the local sourceId window:<number>:0. Windows uses PrintWindow on its capture thread and reopens the encoder on

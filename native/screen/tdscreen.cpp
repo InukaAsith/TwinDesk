@@ -10,6 +10,8 @@
 //   tdscreen view hidden   the same, the window not there before `front`; told full {on} and top {on} too
 //   tdscreen view app   another computer's app, or `view menu`, a menu of one: there once told {op:'place', first, x, y, w, h}; told most, icon
 //                       too, and says place (screen.h)
+//                       A Mac's apps cut out of its screen: told {op:'cuts', list: [{wid, x, y, w, h, title}]}, {op:'dress', wid, width, height, aspect,
+//                       w, h, px, app, start, name, ico}, hide; says cut {wid, what: made|closed, x, y, pixels} (where it is) and app.focus {wid}
 //   tdscreen camera     a web device's camera: told rtc.offer, rtc.ice, stream.stop and {op:'camera', vcam, rotate, mirror};
 //                       says rtc.answer, rtc.ice, line {state}, preview {jpeg} (base64, 12 a second) and, while vcam is
 //                       on, ring {name} once and frame {n} up to 30 a second: where in it the picture is (camring.h, camout.h)
@@ -241,6 +243,10 @@ public:
         case Hand::Focus: case Hand::Blur: return say({{"say", "focus"}, {"on", h.what == Hand::Focus}});
       }
     });
+    view_->onCut([](int64_t wid, const char *what, const View::Room &r) {
+      if (!strcmp(what, "focus")) return say({{"t", "app.focus"}, {"wid", double(wid)}});
+      say({{"say", "cut"}, {"wid", double(wid)}, {"what", what}, {"x", r.x}, {"y", r.y}, {"pixels", r.pixels}});
+    });
     view_->decoded = [this](uint32_t, int w, int h) {
       bool first;
       {
@@ -273,6 +279,16 @@ public:
     else if (op.is("place")) view_->place(m["x"].i(), m["y"].i(), m["w"].i(), m["h"].i(), m["first"].yes());
     else if (op.is("most")) view_->most(m["w"].i(), m["h"].i());
     else if (op.is("icon")) view_->icon(m["w"].i(), m["h"].i(), js::unbase64(m["px"].s()), m["app"].s());
+    else if (op.is("hide")) view_->hide();
+    else if (op.is("cuts")) {
+      std::vector<View::Cut> l;
+      for (const Json &c : m["list"].list()) l.push_back({int64_t(c["wid"].num()), c["x"].num(), c["y"].num(), c["w"].num(), c["h"].num(), c["title"].s()});
+      view_->cuts(l);
+    } else if (op.is("dress")) {
+      const auto wid = int64_t(m["wid"].num());
+      view_->look(wid, {m["w"].i(), m["h"].i(), js::unbase64(m["px"].s()), m["app"].s(), m["start"].s(), m["name"].s(), m["ico"].s()});
+      view_->dress(wid, m["width"].num(), m["height"].num(), m["aspect"].num());
+    }
     else if (op.is("audio")) sound_.volume(m["on"].yes(), m["volume"].num(1));
   }
   void tick() {

@@ -1,5 +1,5 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
-// One Monitor 2 link, even in Multi-device. The page crops the shared stream.
+// One for each Mac: its apps' windows are cut out of its shared screen (Screens::cuts), whose viewer needn't be seen for it.
 #pragma once
 #include "apppart.h"
 #include "disk.h"
@@ -12,7 +12,8 @@ public:
   struct Hooks {
     Disk &disk;
     bool windows;
-    S menu, launcher;
+    S menu;
+    std::vector<S> launcher; // what starts us, and with what
     std::function<S()> peerName;
     std::function<bool()> allowed;
     std::function<bool(const Json &)> send;
@@ -29,8 +30,10 @@ public:
   void resend() { apps_->resend(); }
   bool opening() const { return apps_->opening(); }
   Json view() const { return apps_->view(); }
+  bool any() const { return apps_->opening() || apps_->view()["open"].num() > 0; } // the screen is wanted for them
   bool event(const Json &);
-  bool dress(const S &frame, Pages::Page &, const Json &stream, const Json &display, const Json &inset);
+  // For the window that came up (screens.h): how large it is, there, and its icon. None: its app closed meanwhile.
+  Json dress(const Json &made, const Json &stream);
 
 private:
   AppPart p_;
