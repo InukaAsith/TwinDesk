@@ -592,7 +592,7 @@ void Link::beat() {
       drop(s);
     };
     if (!s->ble && s->open()) { // quiet links: not through Bluetooth
-      const auto q = quiet_.tick(s->quiet, now, rx, [&](const Json &m) { put(s, m); }, mesh_ && o_.partner && o_.partner());
+      const auto q = quiet_.tick(s->quiet, now, rx, [&](const Json &m) { put(s, m); }, mesh_ && o_.partner && o_.partner(), {s->address, s->lastTx, s->ws->buffered()});
       if (q.quiet) {
         if (q.dead) gone();
         else if (q.ping) ping(), upgradeIfBetter();

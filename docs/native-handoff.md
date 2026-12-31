@@ -8,11 +8,12 @@ what the owner decided, where main stands, what comes next. The pieces and jobs 
 
 TwinDesk 4.0 is today's app moved to native code: no Electron, no Node.js. The pages stay the same HTML, CSS and JavaScript, shown by the
 system's web view. The engine becomes C++ (`native/engine`), with the network's most exposed parts in Rust (`native/tdstream`,
-`native/tdfast`). By a rough count about 70% is written and a little under half (47%) works in the app without Node.js (`native/engine/app.cpp`).
+`native/tdfast`). Of the engine's code that's on main's branch about 91% works in the app without Node.js (`native/engine/app.cpp`);
+what's on other branches or not written yet isn't in that count.
 
 - Work branch: `native`. `main` has 3.6.6, finished and **not released**.
 - There's a **preview** people can run: today's app and Node.js under the native window, with native screen capture and TdStream.
-- There's **the app without Node.js** (`TwinDesk 4 Native.exe`, on Linux `twindesk-engine` under `native/shell`): one device at a time, Windows and Linux.
+- There's **the app without Node.js** (`TwinDesk 4 Native.exe`, on Linux `twindesk-engine` under `native/shell`): one device or several, Windows and Linux.
 - Every job's branch as of 31 December is merged: sound, kvm, keyring, updates, phones, files, deck, windows-apps, shell-mac.
 
 ## What the owner decided
@@ -60,7 +61,7 @@ what plays for a call (`callpause`), the phone in the tray (`phonetray`): about 
 **Chats, Keep history and going over to WebRTC by itself are merged and in** (`kept()` in `app.cpp`; `test/app-phone.js`). Not tried: a real keyring (there's none in the test), a phone's real chats.
 Choosing WebRTC by hand (`pcScreen.webrtc`) is read but has no row on Share screen and isn't kept by `settings.cpp` yet.
 
-**Debug** (`native-debug`) is merged as far as it's written: its log and watchdog are in, the rest comes with several devices. **On another branch**: plugins (`native-files`), not ready. **Written but not pushed** (their notes say so, the branches are hours behind): the phones' other
+**Debug** (`native-debug`) is merged and in. **On other branches**, not ready: plugins (`native-files`) and, on `native-phones`, the phones' other
 parts (`foldershare`, `tether`, `phonenet`, `phoneout`, `phonetray`, the backups, `phonemount`: they go into `PhoneHub`'s hooks in `appphone.cpp`) and Wayland.
 
 **An Android phone through wireless debugging or the cable is in**: `appandroid.{h,cpp}` holds `Adb`, `AdbUse`, `PhoneBridge`, `PhoneViews`, `NativeScreens`, `AdbQr` and, on input's thread, `PhoneKvm` with
@@ -76,8 +77,11 @@ A call's sound over the connection is in too (`AppAndroid::sound`; `test/app-and
 
 **What's finished and could be joined is joined** (31 December). Several devices at once are joined too: row `several` in `native-progress.md` has what's left of them.
 
-**Next**: the Debug tab and what's left of several devices, the phones' extras (`foldershare` and the others), `plugmodel`,
-`plugstore`, `localapi`, the Mac's app. **App windows are more than joining:** `tdscreen` can't capture one window, and `peerapps.js` (424 lines) isn't ported.
+**Joined after that** (31 December, `apppairs`, `appdebug`, `appapi`, `controls()` and `looksForNew()` in `app.cpp`): the two-way switches, each pair's own with several devices, and the matrix; Debug and the other
+devices' logs; the Local API; Overview's controls; updates put in by themselves; the link's line. `test/app-pairs.js` has three of the app. Not tried: any of it on real devices or Windows, a real update.
+
+**Next**: the phones' extras (`native-phones`), plugins (`native-files`) and TwinDesk Web (`native-web-host`) when their branches say they're ready; what's left of several devices; the Mac's app.
+**App windows wait** for the row `peer-apps`: free, nobody has it. The rest that's written and not joined: `front` (ReZume isn't ported), `macspaces`, `maclink` and `displayshots` (the Mac's).
 What's in and what isn't: `docs/native-progress.md`, *Joined to the app, and not*.
 
 **The previews** are the artifacts of the newest `Native` run on this branch: `TwinDesk-4-Preview` (Windows) and the Android one. **Don't hand out

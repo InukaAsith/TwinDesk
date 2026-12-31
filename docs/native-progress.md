@@ -233,6 +233,9 @@ Nothing may hold up the pointer, clicks or keys: not files, the clipboard, a sha
 | The main thread stuck: said, started again | `native/engine/watchdog` | `shared/watchdog.js` | `test/debug.js`, `test/watchdog.cpp` |
 | This computer's debug tools: status, diagnostics, commands, pictures, an update that's sent | `native/engine/debuglocal` | `shared/debuglocal.js` | `test/debuglocal.js` |
 | The Debug tab, phones in it, an update sent to another device, the Local API's debug | `native/engine/debugdesk` | `shared/{debug-start,debug-settings,phone-debug}.js` | `test/debugdesk.js` |
+| The other device's controls on Overview, and this computer's for it, with one device or several; which TwinDesk the other one has | `native/engine/devctl` | `shared/{devctl,devctl-mesh,appinfo}.js`, `viaAdb` of `shared/devadb.js` | `test/devctl.js` |
+| This computer rung, locked, asleep, its Bluetooth, Do not disturb, volume and battery; restarted or shut down by a mesh manager | `native/engine/devlocal` | `shared/devlocal.js` | `test/devctl.js` |
+| How busy this computer is, for a phone's widget | `native/engine/perf` | `shared/perf.js` | `test/devctl.js` |
 
 | What a viewer does on the screen, for the helper: pointer, stylus, fingers, wheel, keys | `native/engine/remoteinput` | `windows/remote-input.js` | `test/remoteinput.js` |
 | The Android viewer: TdStream onto a SurfaceView; WebRTC in the page for older computers and when TdStream finds no way | `android/`, `native/tdstream` through the NDK | the page | CI's `android` (an emulator); no real device yet |
@@ -324,8 +327,8 @@ JavaScript and aren't counted. Claim one as in rule 1.
 | `alerts` | Pop-ups, what's shown over the screen, battery and other alerts, Flick (2500) | `*/hud.js`, `shared/{notifpop,callpop,*-alerts,flick-*}.js` | – | |
 | `history` | Chats, history, search, the timeline (1500) | `shared/{chats,histkeep,histkeeper,timeline,search-index}.js` | – | done: `native-history`. The timeline and the search box run in the page and stay as they are |
 | `debug` | The Debug tab, logs, a device's log on another (2600) | `shared/{debuglocal,meshdebug,devctl,applog,peerlogs,watchdog}.js` | – | done: `native-debug`, with `devlocal` of `iphone-apps`, its other half |
-| `debug` | The Debug tab, logs, a device's log on another (2600) | `shared/{debuglocal,meshdebug,devctl,applog,peerlogs,watchdog}.js` | – | done: `native-debug`, with `devlocal` of `iphone-apps`, its other half |
-| `several` | Several devices at once in the app: what ties the finished pieces together (about 4,700). **`hub` is done** (a session for each device whoever dialled, who's linked to whom, the selected one, introducing two that aren't linked: `hub.js`, `session.js`, `autojoin.js` and the registry of `mesh.js`; `test/hub.js` runs whole computers, C++ and today's in every mix). **Joined** (`appseveral`, `app.cpp`; `test/app-several.js`: three of the app on one computer): General › Multi-device switches it, `mesh/app.html` is its window, and the helper for several sides runs. Each device at once: pairing and introducing, the clipboard, files (now, or once it's back), copied files, screens both ways, sound, notifications, the deck, the map and the pointer over each side. Every phone has its screen, apps, wireless debugging, pointer and chats of its own at the same time (`test/app-phones.js`); the pages show the selected one, else the one that connected last; calls, messages, photos and files are that one's, and stay with a phone while it has a call (`phonehub-link.js`). Wi-Fi made when it's needed goes with the selected device. Left: `mesh-mgr`, `mesh-edges` (the matrix), `mesh-graph`, sharing a phone's screen through another computer, the Debug tab, what each may do with the others (`pairsync`) | `*/mesh/{hub,session,autojoin,main,ipc}.js`, `shared/{mesh,mesh-mgr,mesh-graph,mesh-edges}.js` | – | main: begun |
+| `several` | Several devices at once in the app: what ties the finished pieces together (about 4,700). **`hub` is done** (a session for each device whoever dialled, who's linked to whom, the selected one, introducing two that aren't linked: `hub.js`, `session.js`, `autojoin.js` and the registry of `mesh.js`; `test/hub.js` runs whole computers, C++ and today's in every mix). **Joined** (`appseveral`, `app.cpp`; `test/app-several.js`: three of the app on one computer): General › Multi-device switches it, `mesh/app.html` is its window, and the helper for several sides runs. Each device at once: pairing and introducing, the clipboard, files (now, or once it's back), copied files, screens both ways, sound, notifications, the deck, the map and the pointer over each side. Every phone has its screen, apps, wireless debugging, pointer and chats of its own at the same time (`test/app-phones.js`); the pages show the selected one, else the one that connected last; calls, messages, photos and files are that one's, and stay with a phone while it has a call (`phonehub-link.js`). Wi-Fi made when it's needed goes with the selected device. What each may do with the others (`apppairs`: a switch off for one stays on for the rest), the matrix (`meshedges`), Debug with the others' logs (`appdebug`): `test/app-pairs.js`. Left: `mesh-mgr`, `mesh-graph`, `mesh-view`, `pad-share` (sharing a phone's screen through another computer), `term-names` | `*/mesh/{hub,session,autojoin,main,ipc}.js`, `shared/{mesh,mesh-mgr,mesh-graph,mesh-edges}.js` | – | main: begun |
+| `peer-apps` | **Free.** The other computer's app windows here (424), and in `native/screen` the capture of one window, each system's. This computer's side is written (`appwindows`); neither shows anything without this. A window here is `appview.html`, as `AppPage` makes the phones' | `{linux,windows}/peerapps.js`, `shared/papps-mesh.js`, the window part of `sender.js` | – | |
 | `system-bits` | The tray's menu, starting at login, the firewall, gamepads, KDE's own parts (about 2000) | `shared/traymenu.js`, `*/{autostart,login,firewall,gamepad}.js`, `linux/kde/*` | – | `native-system-bits`: ready to merge (`tray`, `words`, `startlogin`, `firewall`, `inputaccess_linux`, `pads`, `paddriver`, `phoneremote`, `applaser`) |
 
 ### Later
@@ -443,18 +446,19 @@ release tags for the old clients: `git fetch --tags`.
   file, so its quotes stay as they are. Without systemd, a line of the system's log with no time stays, as today's comment says it should.
 - `firewall`: whether the Portable runs as administrator is asked of Windows itself, not by running `fltmc`. A download that fails always says why in a sentence.
 - `paddriver`: what the pad's own program says on its error output isn't in the log.
+- `apppairs`: a two-way switch flipped here just as one of the other side's arrives is still told; today's takes it for told and it's lost.
 
 ## Joined to the app, and not
 
 `native/engine/app.cpp`, one device at a time. **In:** window, tray, settings, pairing both ways, the screen both ways, mouse and keys, clipboard, files,
-sound, the Deck, looking for new versions (Update opens the download; `SelfUpdate` waits for 4.0's installer), Linux's keyring, notifications (`appnotifs`), files dragged
+sound, the Deck, new versions (put in by itself for an AppImage, a package and Windows' installer; a copy in a folder only opens the download), Linux's keyring, notifications (`appnotifs`), files dragged
 over the edge and Linux's file manager (`dragin`, `fm`), the notice on the screen and the glow at the edge (`apphud`), Bluetooth and its Wi-Fi (`appnear`), an iPhone with no app on it and the call window (`appiphone`, `appcallwin`),
 a phone's calls, messages, photos and files (`appphone`; what it leaves out is in `native-handoff.md`), a phone's chats and Keep history (`chats`, `history`),
 an Android phone through `adb`: its screen, apps, camera, mouse and keys on it (`appandroid`; what it leaves out is in `native-handoff.md`),
-the log in today's files and words (`applog`), and the watchdog that starts a stuck TwinDesk again (`watchdog`).
-**Merged, tested by itself, not in the app:** the Debug tab and the other devices' logs (`debuglocal`, `debugdesk`, `meshdebug`, `peerlogs`): they come with several devices, as today; `LinkStats`; `appwindows`, `macspaces`, `displayshots`, `front` (one window can't be captured yet, and `peerapps.js` isn't ported);
-`plugmodel`, `plugstore`, `localapi`; several devices
-(`meshserver`, `links`, `meshkvm`, `filesmesh`, `soundmesh`, `clip`); the Mac (`app.cpp` is Windows' and Linux'). How to join each is under *Handover*.
+the log in today's files and words (`applog`), the watchdog that starts a stuck TwinDesk again (`watchdog`), the two-way switches (`apppairs`), Overview's controls of the other device (`DevCtl`, `DevLocal`, `Perf`), the Local API (`appapi`),
+the link's line in the log (`LinkStats`, with `TWINDESK_LINK_STATS=1`), and with several devices each pair's own switches, the matrix, Debug and the other devices' logs (`appdebug`).
+**Merged, tested by itself, not in the app:** `appwindows`, `macspaces`, `displayshots`, `front` (one window can't be captured yet, and `peerapps.js` isn't ported);
+`plugmodel`, `plugstore`; the Mac (`app.cpp` is Windows' and Linux'). How to join each is under *Handover*.
 
 ## Not moved yet inside finished pieces
 
@@ -498,6 +502,9 @@ the log in today's files and words (`applog`), and the watchdog that starts a st
 
 ## Found on the way
 
+- `devlocal.js`: a ringing that ends by itself leaves its two-minute timer, which can cut the next one short (the C++ one clears it). Stopped after two minutes, the other device isn't told until
+  the next state; the C++ one does the same.
+- `test/front.js` (seed 77, `detect`) and `test/obs.js` (seed 78) failed once each in a whole `run.sh` and passed when run again by themselves: they come and go. For their owners.
 - `test/ble.js` (as a host, seed 86) and `test/meshserver.js` ("silence", Linux) failed once each beside other work and passed when run again by
   themselves: they come and go. For their owners.
 - `foldershare.js`: a phone that comes back while its folder is still being unmounted (up to 15 s after it went) is told where this computer's folder is, and then that server is

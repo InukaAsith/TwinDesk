@@ -37,6 +37,7 @@ struct AppPart {
   // Several devices at once; missing: one at a time.
   std::function<std::vector<AppPeer>()> peers;            // the connected ones
   std::function<bool(const std::string &id, const Json &)> to;
+  std::function<bool(const std::string &id, const char *feature, bool out)> may; // that one's pair (apppairs.h)
 };
 
 } // namespace td

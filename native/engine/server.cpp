@@ -182,7 +182,7 @@ void Server::liveness() {
       int64_t rx = std::max({s->lastRx, s->lastBytes, b == blePorts.end() ? 0 : b->second}); // bytes of a big message still arriving count too
       // Quiet links (shared/quiet.js): both ends idle, a ping every few minutes. Not through Bluetooth.
       if (!s->ble && s->ws->open()) {
-        const auto q = quiet_.tick(s->quiet, now, rx, [&](const Json &m) { raw(s, m); });
+        const auto q = quiet_.tick(s->quiet, now, rx, [&](const Json &m) { raw(s, m); }, false, {s->address, 0, s->ws->buffered()});
         if (q.quiet) {
           if (q.dead) s->ws->terminate();
           else if (q.ping) raw(s, Json{{"t", "ping"}, {"ts", now}});

@@ -100,6 +100,7 @@ AppNotifs::AppNotifs(AppPart part, Board &board, std::function<void(const Json &
     return c ? std::vector<Notifs::Peer>{{c->deviceId, c->name, false}} : std::vector<Notifs::Peer>{};
   };
   h.send = [this](const std::string &id, const Json &m) { return p_.to ? p_.to(id, m) : p_.peer() ? p_.tell(m), true : false; };
+  if (p_.may) h.consent = [this](const std::string &id, bool out) { return p_.may(id, "notifs", out); };
   h.self = [this] { return p_.settings()["app"]["name"].s(); };
   h.session = [](const std::string &id) { return id; };
   h.supported = [] { return true; };
