@@ -28,7 +28,9 @@ const wait = (ms) => new Promise((ok) => setTimeout(ok, ms));
       await ours.ask('put', { text: t });
       const theirs = (await app.ask('text')).text;
       await app.ask('put', { text: t });
-      assert.deepStrictEqual([theirs === t, (await ours.ask('text')).text === t], [(await app.ask('text')).text === t, true], JSON.stringify(t.slice(0, 20)));
+      const own = (await app.ask('text')).text;
+      // Windows' text ends at a NUL, for Electron too: there ours reads what Electron does.
+      assert.deepStrictEqual([theirs === t, (await ours.ask('text')).text === (win ? own : t)], [own === t, true], JSON.stringify(t.slice(0, 20)));
     }
   });
   await scene('a picture, both ways, is the same one', async () => {

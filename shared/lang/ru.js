@@ -2533,6 +2533,7 @@
   "Keep a folder the same on your devices": "Одна и та же папка на всех ваших устройствах",
   "Show in {app}": "Показать в {app}",
   "TwinDesk Drive in your home folder": "TwinDesk Drive в домашней папке",
+  "Files that aren’t in the new folder will be deleted on your other devices too (moved to their trash). Change the folder?": "Файлы, которых нет в новой папке, будут удалены и на других ваших устройствах (перемещены в их корзину). Сменить папку?",
   "One folder, the same on every device that turns this on. Each keeps its own copy, so it works offline.": "Одна папка, одинаковая на каждом устройстве, где это включено. У каждого своя копия, поэтому всё работает и без сети.",
   "Couldn’t use the folder: {error}": "Не удалось использовать папку: {error}",
   "Looking for changes…": "Поиск изменений…",

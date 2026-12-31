@@ -520,8 +520,8 @@ private:
     h.copyInto = [this](const FileClip::Paths &l, const std::string &dir, std::function<void()> fn) { pastefiles::copyInto(box_->disk(), l, dir, std::move(fn)); };
     h.desktop = [this] { return desktop_; };
     h.received = [this] { return box_->folder(); };
-    h.sending = [this](const std::string &, const std::string &b) { return box_->sending().going(b); };
-    h.sendBatch = [this](const std::string &, const FileClip::Paths &l, const std::string &b, std::function<void(bool)> fn) { box_->sending().batch(l, "paste", b, std::move(fn)); };
+    h.sending = [this](const std::string &, const std::string &b) { return box_->sending().has(b); };
+    h.sendBatch = [this](const std::string &, const FileClip::Paths &l, const std::string &b, std::function<void(bool)> fn) { box_->sending().sendBatch(l, "paste", b, [fn = std::move(fn)](const FileSender::Sent &s) { fn(!s.batch.empty()); }); };
     h.expect = [this](const std::string &, const FileClip::Batch &b) {
       Receive::Expect e;
       e.dir = b.dir, e.bytes = b.bytes, e.quiet = b.into;

@@ -18,7 +18,7 @@ under *Open pieces* still say "job" and its number in *Taken by*: a branch's nam
 |---|---|---|
 | Main | `native` | Joins the engine to the window (`swap`), settings, the previews, Windows' failing engine tests, merges the others |
 | 1 | `native-kvm` | Mouse and keyboard crossing between computers |
-| 2 | `native-files` | Files, received files, and the clipboard's open parts |
+| 2 | `native-files` | Files, received files, what's dragged here, and the clipboard's open parts |
 | 3 | `native-sound` | Sound, then tdRTC through a relay |
 | 4 | `native-phones` | Android phones: adb, scrcpy, control, their screen |
 
@@ -180,6 +180,7 @@ Nothing may hold up the pointer, clicks or keys: not files, the clipboard, a sha
 | Sessions, the guest's side | `native/engine/link`, `routes.h`, `bleinput.h` | `link.js`, `mesh/link.js` (Linux, Windows), `pairlimit.js`, `tailnet.js`, `bleinput.js` | `test/link.js` |
 | The clipboard with several devices: text and pictures, what's queued, its history | `native/engine/{clip,cliprules}`, without the systems' own clipboards | `{linux,windows}/mesh/clip.js`, `mac/mesh/clipboard.js`, `shared/clip{image,queue,put,recent,sync}.js` | `test/clip.js` |
 | The clipboard with a single device: the same, and the copies made while it's away | `native/engine/clipone`, over the same rules | `{linux,windows}/clip.js`, `mac/clipboard.js` | `test/clipone.js` |
+| Files dragged here across the edge, Explorer's own copy of a paste, and Linux' file manager: the folder in front or under the pointer, files shown in it | `native/engine/{dragin,fm}` | `{windows,linux}/dragrecv.js`, `linux/fm.js` | `test/dragin.js` |
 | Files copied on one computer and pasted on another, with one device and with several: the shortcuts, offers, asking for them, where they go | `native/engine/fclip`, without the disk and the system's clipboard | `{linux,windows,mac}/fclip.js`, `shared/{fclip-mesh,pastefiles}.js` | `test/fclip.js` |
 | The input lane: offered in hello and welcome, driving, driven, a lane for each device | `native/engine/lane`, over `native/tdfast` | `shared/inputlane.js` | `test/lane.js` (`test/lane.sh` runs it alone) |
 | The layout: the grid, the monitor map, where the pointer crosses | `native/engine/layout` | `shared/layout.js`, `shared/layout-world.js` | `test/layout.js` |
@@ -278,10 +279,32 @@ None of this runs in the app people have: the engine there is still JavaScript i
 | `deck` | The deck: its keys, what they do, its pages on other devices | `shared/deck*.js` | – | |
 | `updates` | Looking for a new version, getting it, checking it, putting it in. **Written** for all three systems; `swap` joins it (*Handover*) | `shared/{updates,selfupdate}.js` | – | `native-updates` |
 
+### Not in a row until now
+
+Found by looking for files of today's app that neither this file nor `native/` names; the sizes are lines of JavaScript, roughly. Pages and languages stay
+JavaScript and aren't counted. Claim one as in rule 1.
+
+| Id | Piece | Today's code | Needs | Taken by |
+|---|---|---|---|---|
+| `folders` | Shared folders and drives: SMB on each system, a device's drives here, folders offered to others (2200) | `*/smb.js`, `shared/{smb-mesh,drive-link,drive-host,folders-host,foldermenu}.js`, `mac/mesh/smbset.js` | – | `native-files` |
+| `airplay` | AirPlay: an iPhone's screen and sound here (800) | `shared/airplay/*` | `phones-hub` | |
+| `iphone-cable` | An iPhone on the cable: its network, screen, links (1500) | `shared/{iosnet,ios-links,ios-mesh,ios-cable,rzlive,tetherrelay,usbadb}.js` | `phones-hub` | |
+| `iphone-apps` | Signing and putting apps on phones (2300) | `shared/{iossign,iossign-host,devlocal,ios-ddi,apkinstall}.js` | `iphone-cable` | |
+| `plugins` | Plugins, and the interface for other apps (6200) | `shared/plugin*.js`, `shared/{localapi,layout-api,mesh-control-api}.js` | `swap` | |
+| `web-host` | The browser version's server (1800) | `shared/web/*.js` | – | |
+| `unlock` | Unlocking and locking: from a phone, by nearness, Linux' login screen (2400) | `shared/fullkvm/*`, `linux/fullkvm/service.js`, `shared/{unlock-client,proximity-lock*,locksync}.js` | – | |
+| `cameras` | The virtual camera, a camera shared, photos from a phone (1600) | `*/vcam.js`, `shared/{vcam*,cam-multi,camshare,camera-*,phonephoto}.js` | `phones-adb` | |
+| `terminals` | Terminals and SSH (1500) | `*/{terminal,sshd}.js`, `mac/ssh-client.js`, `shared/term-*.js` | – | |
+| `windows-apps` | Moving windows between computers, Mac Spaces, what runs, monitors' own apps and bars (2600) | `*/{movewin,activity,monitor-*}.js`, `shared/{movewin,mac-spaces}.js`, `mac/{space-switch,display-shots}.js` and `*/pcapps.js`, `mac/appsend.js`, `shared/{browsertabs,docfind}.js` | – | `native-windows-apps` |
+| `send-to` | Send to, File Shelf, a QR code to share, Rezume, Explorer's menu (2500) | `*/sendto.js`, `windows/{explorer,shellmenu}.js`, `shared/{file-shelf,qrshare*,rezume-*,pad-share}.js` | `files-receive` | |
+| `alerts` | Pop-ups, what's shown over the screen, battery and other alerts, Flick (2500) | `*/hud.js`, `shared/{notifpop,callpop,*-alerts,flick-*}.js` | – | |
+| `history` | Chats, history, search, the timeline (1500) | `shared/{chats,histkeep,histkeeper,timeline,search-index}.js` | – | |
+| `debug` | The Debug tab, logs, a device's log on another (2600) | `shared/{debuglocal,meshdebug,devctl,applog,peerlogs,watchdog}.js` | – | |
+| `system-bits` | The tray's menu, starting at login, the firewall, gamepads, KDE's own parts (about 2000) | `shared/traymenu.js`, `*/{autostart,login,firewall,gamepad}.js`, `linux/kde/*` | – | |
+
 ### Later
 
-Shared folders and drives · iPhones (AirPlay, the cable) · Node deleted · the native
-plugin API · window open under 100 MB, download about 15 MB · packages, on Linux beside the Electron one until it's as good.
+Node deleted · window open under 100 MB, download about 15 MB · packages, on Linux beside the Electron one until it's as good.
 
 These get their own rows when the ones they stand on are done. Phones, input and hardware encoding need a real device before
 they count as done; so does the Mac, whose CI machine has no Bluetooth, trackpad or second monitor.
@@ -404,6 +427,9 @@ release tags for the old clients: `git fetch --tags`.
 - `linux/x11clip.js` (KDE on Wayland): **pictures from another computer stop arriving.** Once something else was copied it connects to X
   anew, but goes on counting its requests (`seq`), so no answer is ever matched: 3 s of waiting, then Electron's clipboard, which KDE
   drops from the background. Seen on a real X server; with `seq` back at 0 on connecting it works. The C++ one doesn't have it.
+- `shared/drive-host.js` `setFolder()`, `setFolderPath()`: **choosing another folder for Drive deletes its files on the other devices** (to
+  their trash). The new folder is in the settings before the old engine stops, so the old index is saved as the new folder's, and what
+  isn't there counts as deleted. Seen with two engines. The folder has to be the one the engine started with.
 - `linux/mesh/clip.js`: on Wayland `availableFormats()` is a promise, so a picture that isn't sent never logs that it stays here.
 - `shared/mesh.js`: the clipboard remembers any number of devices a peer makes up. The C++ one stops at 500.
 - `mac/mesh/clipboard.js`: `destroy()` leaves the timer for what waits running.
@@ -646,10 +672,18 @@ Each piece: what's there, what isn't, where to go on. One heading a piece.
 
 ### files
 
-Branch `native-files`, merged into `native` up to `106992f66`. `filebox.{h,cpp}` joins it to the app for one device.
-Main wrote the sending: `sending` (`*/filedrop.js`, batches; what's dragged across the edge waits for `kvm.js`) and `outbox`
-(`shared/outbox.js`, held against it by `test/outbox.js`). Open: `shared/filedrop-mesh.js`, sending to several devices at once.
-Open too: `filesmesh.js` on Windows, "leaves, one stream, hub and devices" fails in `engine-windows` (run 52769910806); not looked at.
+Branch `native-files`, merged into `native` up to `106992f66`; `origin/native` is merged into it up to `d68a3209`.
+
+**For main, at the merge:** sending was written twice, on `native` (`sending`, `outbox`) and here (`drop`, `outbox`) at the same time. The
+branch has one of each: `drop.*` and this `outbox.*`; `sending.*` and `test/outbox.cpp` are gone. Why these: they have the Mac's
+sender, what's dragged, and several devices, and each is held against today's step by step. To make that work the branch changes files that are yours,
+and only as far as needed: `filebox.*` (its own list of transfers is `TransferQueue` now, `outbox.h`), two lines of `app.cpp`, one of
+`pastefiles.cpp`. `outbox.json` is the same file. `native/shell/test/native-send.js` is unchanged and tries it through the app, on
+GitHub's Windows only.
+"leaves, one stream, hub and devices" of `filesmesh.js` failed once on Windows (run 52769910806); in the two runs looked at since, not again.
+Better than today's on Windows: a half-received file that a virus scanner or the indexer has open for a moment is moved and removed a moment
+later, as `store.js` does for the settings; today's leaves it lying (run 52829903937 had one left; that this was why is a guess, the log
+now says when it happens). A PNG cut short is refused there too, as Electron does.
 
 **Done**
 - `http`: HTTP/1.1 as server and client, on the session's port (`Server::Hooks::request`) and unencrypted on one of its own.
@@ -670,7 +704,27 @@ Open too: `filesmesh.js` on Windows, "leaves, one stream, hub and devices" fails
   is in its `Hooks` (the message to the device, the folder, the window under the pointer, Explorer or Finder, the clipboard, Flick).
   For the clipboard: `expect(batch, {dir, bytes, quiet, on})` before a paste's files are asked for. Bytes are written, hashed and moved to
   their place on `Disk` threads.
-- `transfers`: what's going and what's been, of `shared/transfers.js`. Its queue comes with sending.
+- `transfers`: what's going and what's been, of `shared/transfers.js`. Its queue, the Files page's list, is `TransferQueue` in `outbox.h`.
+- `outbox`: `shared/outbox.js` and `MeshOutbox`: one list, each entry for its own device. The same `outbox.json` and `.arrived`.
+- `drop`: who sends. `FileDrop` is `windows/filedrop.js` and `linux/filedrop.js`, `FileSend` is `mac/filesend.js`; one for each device, with one
+  `Outbox` and one `Transfers` for all. `FileSenders` is all of them as one (`shared/filedrop-mesh.js`, `mac/mesh/sendset.js`), and hands each
+  entry of the outbox to its device's. Fast files come in as `fast(Files)`, so `FilesMesh::way` fits too. Files are looked at, read, hashed and
+  turned into base64 on `Disk` threads; the Mac offers a hundred files at a time, so ten thousand don't hold up the loop.
+  For the crossing: `prepareDrag(paths, then)` before, `begin(drag)` right after `kvm.take`, `cancelRelease()` when the pointer goes home; the Mac's
+  are `startDrag`, `cancelDrag`, `forgetDrag`. `drag.end` and `drag.policy` go to `message()`. For the clipboard: `plan`, `sendBatch(…, "paste", id, …)`.
+- `dragin`: `windows/dragrecv.js` and `linux/dragrecv.js` as one class, `DragIn`, one for each device; the Mac's is still `mac/dragin.js`
+  (`Receive`'s `dragHold`, `dragPath`, `dragArrived` are where it goes). Files are written, hashed and put in their place on `Disk` threads.
+- `fm`: `linux/fm.js`, `FileManager`: `front`, `at` (under the pointer) and `show`, with today's Python script and `gdbus`, on threads.
+- **To join `dragin` and `fm` (main; nothing of it is in the app yet):**
+  - `DragIn::clean(disk, data + "/drag")` once at the start, before the first `DragIn`.
+  - Messages: `drag.start` to `start`, `drag.cancel` to `cancelled`. `file.offer` to it if `mine(m)`, else to `Receive`. `file.chunk`, `file.end`,
+    `file.cancel` and `Files::Hooks::chunk` to it if `has(id)`. `files_->receiver(either(has, dragIn.receiver(), receive.receiver()))`, and
+    `pressure` of both. All after `files_->incoming(m)`, as in `FileBox::message`.
+  - `KvmInput`'s hooks: `dragDrop` is `release`, `dragBack` is `expectHome` of that device's, `dragGone` is `home`. Those of `Kvm` alike.
+  - Windows' helper: events `dragState` and `dragDone` to `helperSaid`, its exit to `helperGone`; `under` asks it `folderAt`.
+    `FileClip::Hooks::startPaste` is `startPaste(the offer's id, the offer, dir)`, `pasted` goes to `FileClip::landed`. If it says false, `expect` as now.
+  - Linux: `under` is `FileManager::at`; `show` and `Receive::Hooks::show` are `FileManager::show`; `FileClip::Hooks::front` is
+    `FileManager::front`, which knows the folder too, so pastes go there. `x11`: the helper's backend is X11.
 - Other than today's, on purpose: Linux and the Mac do as Windows does where today's could lose a file: temp files with random names (two
   files of one name at once went into one temp file), and nothing is placed on a name that another file is on its way to.
 
@@ -686,8 +740,21 @@ Open too: `filesmesh.js` on Windows, "leaves, one stream, hub and devices" fails
 - `test/receive.js` (there too): random conversations with today's receivers of the three systems and with `Receive`; after each step what
   was said, shown, listed and left on the disk is compared. Then storms of files with the same names, cancelled and cut anywhere, while
   others' files turn up: none written over, none half there, nothing left lying. The thread checker over it.
+- `test/dragin.js` (there too): random drags and pastes with today's two, the helper, the pointer and the file manager played: what was said to
+  the device and the helper, and what's on the disk, compared after each step; nothing written over, nothing left behind. `fm` against
+  `linux/fm.js` with a `python3` and a `gdbus` that only note what they're asked.
+- `test/outbox.js`, `test/sending.js` (there too): random scripts with today's outbox, queue and three senders: files, folders, drags,
+  answers of every kind, cuts, pauses, moves in the list, files that change; what's said and shown is compared after each step. Main's outbox test
+  is replaced by this one, as the class's functions differ.
+- `test/joined.cpp` (there too): two devices in C++ with real connections, both sending at once, the link cut, either app started anew, buttons
+  pressed: about 12,000 files, none lost, each the same byte for byte. The thread checker over it and over the senders.
+- Other than today's, on purpose: Linux sends as Windows does (today's stops everything when a drag is cancelled); a file cancelled while
+  the line is backed up lets the next one go at once; loose files keep together in the queue.
+- Other than today's, on purpose (`dragin`): on Linux a file that couldn't be written whole is said to have failed (today's puts what there is in
+  place), and one cancelled after it was put in its place counts as dropped.
+- As today's: an app closed in the middle of a small file leaves its `.macshare-part` in a subfolder, and forgets which small ones came.
 
-**Not tested:** two real computers, real Wi-Fi, a phone, how fast it is next to today's.
+**Not tested:** a drag into a real Explorer or file manager, two real computers, real Wi-Fi, a phone, how fast it is next to today's.
 
 **Off the main thread:** a file's connections are on a thread of their own (`Net` in `http.h`): reading, writing, encryption. `Disk`'s threads
 read and hash it, the ranges' engine is a thread too. Measured on one computer, 100 MB as one stream over HTTPS, ordinary build: the main
@@ -696,9 +763,7 @@ receiver, 64 KB at a time). `load` in `test/files.js` fails if it comes back. **
 to the session's port, as that port is `web`'s; once for each connection, not for each file.
 
 **What comes next, in this order**
-1. Sending: `*/filedrop.js`, `shared/filedrop-mesh.js`, `shared/outbox.js` and the queue of `shared/transfers.js`, as `drop.*`.
-2. `test/board.js` on Windows: "text, both ways" and "a picture that comes in pieces …" fail there.
-3. Joining all of it to the app (main).
+1. Joining several devices and what's dragged to the app (main).
 
 ### keyring
 

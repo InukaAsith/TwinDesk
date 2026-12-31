@@ -109,6 +109,7 @@ int main(int argc, char **argv) {
         say({what, s});
       } else if (what == "select") selected = s;
       else if (what == "wait") {
+        all.warm(); // as a connection that comes in does: it stays a while longer
         if (!all.wait(1500, [&] { say({"wait", all.port()}); })) say({"wait", all.port()});
       } else if (what == "hello") say({"hello", all.hello()});
       else if (what == "read") say({"read", FilesMesh::token(o["w"]), FilesMesh::fx2Port(o["w"])});

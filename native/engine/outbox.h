@@ -1,103 +1,145 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
-// Files that wait to go, and the queue of what's sent: shared/outbox.js (what waits, and for how long, is written there). The
-// list is the same outbox.json with its .arrived beside it, so either app goes on with the other's. What an entry's paths are
-// is looked up away from the loop, so flush() asks for each (Hooks::go), and began() takes it from the list.
-// engine/test/outbox.js holds it against today's.
+// Files waiting to go, and the queue of what's sent: shared/outbox.js (what's kept, and for how long, is written there), with
+// MeshOutbox of shared/filedrop-mesh.js: one list, each entry for its own device. Below it the Files page's list of everything
+// on its way: TransferQueue of shared/transfers.js. The files are today's, so either app goes on with the other's.
+// Files are looked at and the list is written on Disk's threads. engine/test/outbox.js holds it against today's.
 #pragma once
 #include "disk.h"
-#include "json.h"
-#include <map>
+#include "partials.h"
+#include "transfers.h"
+#include <list>
 #include <optional>
-#include <set>
 
 namespace td {
 
 class Outbox {
 public:
-  struct Who {
-    std::string id, name;
-  };
-  struct Item {
+  struct File {
     std::string path, rel;
     double size = 0;
+    int64_t mtime = -1; // ms, when it was looked at; -1: not known. Not kept
+  };
+  using Files = std::shared_ptr<const std::vector<File>>;
+  using Paths = std::shared_ptr<const std::vector<std::string>>;
+  struct Peer {
+    std::string id, name;
   };
   struct Entry {
-    std::string id, state, name, cont, peer, peerName, error, batch; // state: "waiting", "paused", "stopped", "failed", "active"
-    bool planned = false; // list says which files; else paths what was sent
-    std::vector<Item> list;
-    std::vector<std::string> paths;
-    double files = 0, bytes = 0, doneFiles = 0, doneBytes = 0, order = 0;
-    int64_t at = 0;
-    bool counted = false, asked = false; // asked: go() has it
+    std::string id, state, name, cont, peer, peerName, error; // state: "waiting", "paused", "stopped", "failed", "active"
+    std::string batch; // active: what it goes as
+    Files list; // planned already, or
+    Paths paths; // as they were chosen
+    double doneFiles = 0, doneBytes = 0, files = 0, bytes = 0, order = 0; // files, bytes: of the whole Send, 0: not known
+    double at = 0;
+    size_t count() const { return list ? list->size() : paths ? paths->size() : 0; }
   };
+  enum class Went {
+    Yes, // began() was called
+    No, // the sender can't now
+    Gone, // none of its files is there any more
+    Changed, // it was paused or removed meanwhile
+  };
+  // device: "" for the one connected (the selected one, with several).
   struct Hooks {
-    std::function<int64_t()> now; // the clock's ms
-    std::function<double()> hours; // settings.files.outboxHours
-    std::function<std::optional<Who>()> peer; // the one connected
-    std::function<std::optional<Who>()> paired; // before any has connected; may be missing
-    std::function<void(const Entry &)> go; // it can go now: began(…, its id), left() or gone()
+    std::function<double()> hours; // Files › Keep files to send
+    std::function<Peer(const std::string &device)> peer; // {}: not connected
+    std::function<Peer()> paired; // for before any has connected since; may be missing
+    std::function<std::vector<std::string>()> devices; // the connected ones, the selected one first; missing: the only one
+    // Hands an entry to that device's sender. e without an id: Send files just now. wanted(): it's still to go.
+    std::function<void(const std::string &device, const Entry &e, std::function<bool()> wanted, std::function<void(Went)> done)> send;
     std::function<void()> changed;
-    std::function<std::string()> id;
+    std::function<int64_t()> now; // missing: the clock's
   };
 
-  // file: "": in memory only. disk: missing: written at once (tests).
-  Outbox(Clock &clock, Disk *disk, std::string file, Hooks hooks);
-  ~Outbox(); // what was to be written is
+  Outbox(Loop &loop, Disk &disk, std::string file, Hooks hooks); // "": in memory only
+  ~Outbox();
   Outbox(const Outbox &) = delete;
   Outbox &operator=(const Outbox &) = delete;
+  void flushArrivals(); // and all that's to be written is, when this comes back
 
-  void connected(); // a device: it's remembered, and what waits for it goes
-  bool wait(const std::vector<std::string> &paths); // for the device last connected; false: not kept
-  void flush();
-  void left(const std::string &id) { if (Entry *e = waiting(id)) e->asked = false; } // it can't go now
-  void gone(const std::string &id) { remove(id); } // none of its files is there any more
-
-  // A Send files batch starts to go. from: the entry it was, which keeps its place; false: it doesn't wait any more.
-  bool began(const std::string &batch, std::vector<Item> list, const std::string &cont, const std::string &name, const std::optional<Who> &peer, const std::string &from = {});
-  const Entry *going(const std::string &batch) const;
+  void connected(const std::string &device = {});
+  // Files › Send files. "sent", "queued", or "": nothing to keep.
+  void add(std::vector<std::string> paths, const std::string &device, std::function<void(const std::string &)> then = {});
+  // A batch that didn't finish. why: "paused", "stopped", "cut", "failed". peer: {} for the one connected. "": nothing kept.
+  std::string keep(std::vector<File> list, const std::string &why, const std::string &cont, const std::string &name, const Peer &peer, const std::string &batch, const std::string &error = {});
+  // One starts to go; from: the entry it was.
+  const Entry &began(const std::string &batch, Files list, const std::string &cont, const std::string &name, const Peer &peer, const std::string &from = {});
   void arrived(const std::string &batch, const std::string &rel);
   void ended(const std::string &batch); // all there, or cancelled
-  // A batch that didn't finish; list: what didn't arrive. why: "paused", "stopped", "cut", "failed". → true: it's kept
-  bool keep(const std::string &batch, const std::vector<Item> &list, std::string why, const std::string &cont, std::string error = {});
 
   const Entry *get(const std::string &id) const;
-  std::vector<const Entry *> all() const; // as they go
-  double rank(const std::string &batch) const { const Entry *e = going(batch); return e ? e->order : 0; }
+  std::vector<const Entry *> all() const; // in the order they go
+  double rank(const std::string &batch) const;
   bool move(const std::string &id, const std::string &how); // "up", "down", "top"
   bool hold(const std::string &id);
   bool resume(const std::string &id);
   void remove(const std::string &id);
-  Json view(); // the older list of the page
-  const std::optional<Who> &last() const { return last_; }
-  void save(); // now
+  void flush(const std::string &device = {});
+  Json view();
+  const Peer &last() const { return last_; }
+
+  static std::string uuid(); // crypto.randomUUID()
+  static std::string nameOf(const std::vector<std::string> &paths);
 
 private:
-  Entry *waiting(const std::string &id);
-  int64_t keepMs() const;
+  struct Writer;
+  double now() const { return double(on_.now ? on_.now() : loop_.now()); }
+  double keepMs() const;
   void load();
-  bool prune();
+  void cutShort(Entry e, const std::map<std::string, std::set<std::string>> &got);
+  static void count(Entry &e, double files, double bytes) { e.doneFiles += files, e.doneBytes += bytes; }
   void sort();
-  void push(Entry e);
+  void save();
+  bool prune();
   void changed();
+  Peer paired() const;
+  void push(Entry e);
+  std::string stopped(Entry e, const std::vector<File> &list, std::string why, const std::string &cont, std::string error);
+  Entry *find(const std::string &id);
+  void step(const std::string &device, const std::string &peer, double after);
   void write();
-  std::string text() const;
-  static void count(Entry &e, const std::vector<Item> &list);
-  void append();
-  void clearArrivals();
+  void clear();
 
-  Clock &clock_;
-  Disk *const disk_;
-  const std::string file_, arrivals_;
+  Loop &loop_;
+  Disk &disk_;
+  const std::string file_;
   const Hooks on_;
-  std::vector<Entry> entries_;
-  std::vector<Entry> going_; // the first to start first
-  std::optional<Who> last_;
+  std::list<Entry> entries_; // by order
+  std::list<Entry> going_;
   double order_ = 0;
-  bool writing_ = false, again_ = false; // a write is on its way; another one after it
-  std::string lines_; // arrivals not written yet
-  int timer_ = 0;
+  Peer last_;
+  std::map<std::string, bool> flushing_; // by peer; true: once more
+  std::string lines_; // of .arrived, to be written
   bool any_ = false;
+  int timer_ = 0;
+  std::shared_ptr<Writer> writer_;
   std::shared_ptr<bool> alive_ = std::make_shared<bool>(true);
+};
+
+class TransferQueue {
+public:
+  struct Hooks {
+    // The senders.
+    std::function<void(const std::string &batch, const std::string &why)> pause; // "paused", "stopped"
+    std::function<void(const std::string &batch)> cancel;
+    std::function<void()> reorder;
+    std::function<void(const std::string &peer, const std::string &root)> abandon;
+    // The receivers, by the device whose files they take.
+    std::function<bool(const std::string &from)> connected;
+    std::function<void(const std::string &from, const std::string &root, const std::string &op)> ctl;
+    std::function<void(const std::string &from, const std::string &root)> cancelIn;
+    std::function<void(const std::string &path)> show, open;
+  };
+  TransferQueue(Transfers &tx, Outbox &outbox, Partials *partials, Hooks hooks) : tx_(tx), outbox_(outbox), partials_(partials), on_(std::move(hooks)) {}
+  Json view() const;
+  void act(const std::string &op, const std::string &id = {}); // the page's buttons
+
+private:
+  void each(const std::string &op);
+  Transfers &tx_;
+  Outbox &outbox_;
+  Partials *const partials_;
+  const Hooks on_;
 };
 
 } // namespace td

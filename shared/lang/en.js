@@ -2534,6 +2534,7 @@
   "Keep a folder the same on your devices": "Keep a folder the same on your devices",
   "Show in {app}": "Show in {app}",
   "TwinDesk Drive in your home folder": "TwinDesk Drive in your home folder",
+  "Files that aren’t in the new folder will be deleted on your other devices too (moved to their trash). Change the folder?": "Files that aren’t in the new folder will be deleted on your other devices too (moved to their trash). Change the folder?",
   "One folder, the same on every device that turns this on. Each keeps its own copy, so it works offline.": "One folder, the same on every device that turns this on. Each keeps its own copy, so it works offline.",
   "Couldn’t use the folder: {error}": "Couldn’t use the folder: {error}",
   "Looking for changes…": "Looking for changes…",

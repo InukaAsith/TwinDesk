@@ -3,7 +3,7 @@
 #include "crypto.h"
 #include "js.h"
 #include "places.h"
-#include "sending.h"
+#include "drop.h"
 #include <chrono>
 #include <filesystem>
 
@@ -29,7 +29,7 @@ void there(Disk &d, const FileClip::Paths &l, std::function<void(FileClip::Paths
 
 void plan(Disk &d, const FileClip::Paths &l, std::function<void(FileClip::Plan)> fn) {
   run<FileClip::Plan>(d, [l] {
-    const Sending::Plan p = Sending::plan(l);
+    const FileSender::Plan p = FileDrop::planOf(l);
     Json::List items, list, dirs;
     for (const auto &x : p.items) items.push_back(Json{{"name", x.name}, {"dir", x.dir}, {"size", x.size}});
     for (const auto &x : p.list) list.push_back(Json{{"rel", x.rel}, {"size", x.size}});
