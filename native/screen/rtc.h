@@ -34,9 +34,9 @@ private:
 // The sharer.
 class RtcSender final : public Way {
 public:
-  RtcSender(const Json &start, Say say); // {t:'start', session, …} as sender.js gives it, and rect: what to capture
+  RtcSender(const Json &start, Say say, std::shared_ptr<Grab> grab = nullptr); // {t:'start', session, …} as sender.js gives it, and rect: what to capture
   ~RtcSender() override;
-  void message(const Json &m); // rtc2.answer, rtc2.ice, rtc.detail
+  void message(const Json &m); // rtc2.answer, rtc2.ice, rtc.detail, inset
   void tick(); // ten times a second
   bool over() const { return over_; }
 
@@ -52,6 +52,8 @@ private:
   const int session_;
   const double mbps_;
   const int fps_, width_, height_;
+  const bool window_; // an app's, not a screen
+  const bool cut_; // … whose border is cut off here
   const std::string codec_;
   std::vector<screencodec::Size> sizes_;
   std::atomic<bool> live_{false}, needKey_{true}, over_{false};

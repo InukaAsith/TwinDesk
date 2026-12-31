@@ -1,6 +1,8 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
 #include "screens.h"
 #include "crypto.h"
+#include <cstdlib>
+#include <cstring>
 
 namespace td {
 
@@ -10,21 +12,70 @@ bool port(const Json &m) { return whole(m["port"], 1, 65535); }
 bool session(const Json &m) { return whole(m["session"], 1, 1e9); }
 } // namespace
 
+// Wayland: `tdscreen portal` (native/screen/linux/portal.h) asks which screen to share. What was picked is known by it for
+// as long as it runs: until TwinDesk quits, for every device, as linux/pcscreen.js keeps `picked`.
+struct Screens::Portal : std::enable_shared_from_this<Screens::Portal> {
+  using Sources = std::function<void(std::vector<PcScreen::Source>)>;
+  Loop &loop;
+  const std::string program;
+  const std::shared_ptr<PcScreen::Picked> picked = std::make_shared<PcScreen::Picked>();
+  std::unique_ptr<Child> child;
+  std::string at;
+  std::map<int, Sources> asked;
+  int last = 0;
+  Portal(Loop &l, std::string p) : loop(l), program(std::move(p)) {}
+
+  static std::shared_ptr<Portal> here(Loop &loop, const std::string &program) {
+    static std::weak_ptr<Portal> one;
+    const char *kind = getenv("XDG_SESSION_TYPE");
+    if (!kind || strcmp(kind, "wayland")) return nullptr;
+    auto p = one.lock();
+    if (!p || &p->loop != &loop) one = p = std::make_shared<Portal>(loop, program);
+    return p;
+  }
+
+  void pick(Sources fn) {
+    if (!child) child = std::make_unique<Child>(loop, std::vector<std::string>{program, "portal"}, [this](const Json &m) {
+      const auto a = asked.find(m["n"].i());
+      if (!m["say"].is("picked") || a == asked.end()) return;
+      const Sources fn = std::move(a->second);
+      asked.erase(a);
+      if (m["id"].s().empty()) return fn({});
+      at = m["at"].s();
+      fn({{m["id"].s(), m["name"].s(), ""}});
+    }, [this] {
+      loop.post([me = weak_from_this()] { // not inside the Child's own call
+        const auto p = me.lock();
+        if (!p) return;
+        p->child.reset(), p->picked->clear(); // what was picked was its
+        for (auto &[n, fn] : std::exchange(p->asked, {})) fn({});
+      });
+    });
+    asked[++last] = std::move(fn);
+    child->say({{"op", "pick"}, {"n", last}});
+  }
+};
+
 Screens::Screens(Loop &loop, std::string program, Hooks hooks)
-    : loop_(loop), program_(std::move(program)), on_(std::move(hooks)), sender_(senderHooks()),
+    : loop_(loop), program_(std::move(program)), on_(std::move(hooks)), portal_(Portal::here(loop, program_)), sender_(senderHooks()),
 #ifdef __APPLE__
       pcScreen_(loop, pcScreenHooks(), std::make_shared<PcScreen::Picked>(), false),
 #else
-      pcScreen_(loop, pcScreenHooks(), std::make_shared<PcScreen::Picked>(), false), // Wayland needs the portal first
+      pcScreen_(loop, pcScreenHooks(), portal_ ? portal_->picked : std::make_shared<PcScreen::Picked>(), portal_ != nullptr),
 #endif
       screen_(screenHooks()) {
   findMonitors();
 }
 
+void Screens::source(Json &m, const std::string &id) const {
+  if (portal_ && id.compare(0, 7, "portal:") == 0) m.set("sourceId", id), m.set("portal", portal_->at);
+}
+
 Screens::~Screens() { *alive_ = false; }
 
-void Screens::findMonitors() {
-  if (finder_) return;
+void Screens::findMonitors(std::function<void()> then) {
+  if (finder_) return then ? foundNext_.push_back(std::move(then)) : void(); // it may have looked before what changed
+  if (then) found_.push_back(std::move(then));
   finder_ = std::make_unique<Child>(loop_, std::vector<std::string>{program_, "monitors"}, [this](const Json &m) {
     if (!m["say"].is("monitors")) return;
     displays_.clear();
@@ -41,6 +92,8 @@ void Screens::findMonitors() {
       finder_.reset();
       pcScreen_.displaysChanged();
       screen_.policy(); // it tells our size
+      for (const auto &f : std::exchange(found_, {})) if (*alive) f();
+      if (*alive && !finder_ && !foundNext_.empty()) found_ = std::exchange(foundNext_, {}), findMonitors();
     });
   });
 }
@@ -102,6 +155,7 @@ PcScreen::Hooks Screens::pcScreenHooks() {
   h.input = [this](const Json &m, const ScreenRect &r) { if (on_.input) on_.input(m, r); };
   h.displays = [this] { return displays_; };
   h.sources = [this](std::function<void(std::vector<PcScreen::Source>)> fn) {
+    if (portal_) return portal_->pick(fn);
     std::vector<PcScreen::Source> all;
     for (const auto &d : displays_) all.push_back({d.id, d.label, d.id});
     fn(all);
@@ -123,6 +177,18 @@ PcScreen::Hooks Screens::pcScreenHooks() {
   h.virtualOn = [](bool, std::function<void(std::optional<PcScreen::Monitor>)> fn) { fn({}); };
   h.virtualFind = [](std::function<void(std::optional<PcScreen::Monitor>)> fn) { fn({}); };
   h.virtualSize = [](const PcScreen::Monitor &, int, int, std::function<void()> fn) { fn(); };
+  if (on_.popup) h.popup = on_.popup;
+  if (!on_.extend) return h;
+  on_.extend(h);
+  // Our list of the monitors comes from a program: looked at again before anyone goes by it.
+  h.virtualOn = [this, was = h.virtualOn](bool on, std::function<void(std::optional<PcScreen::Monitor>)> fn) {
+    was(on, [this, alive = alive_, fn](std::optional<PcScreen::Monitor> m) {
+      if (*alive) findMonitors([fn, m] { fn(m); });
+    });
+  };
+  h.virtualSize = [this, was = h.virtualSize](const PcScreen::Monitor &m, int w, int ht, std::function<void()> fn) {
+    was(m, w, ht, [this, alive = alive_, fn] { if (*alive) findMonitors(fn); });
+  };
   return h;
 }
 
@@ -151,6 +217,7 @@ int Screens::start(const PcScreen::Start &o) {
   Json m{{"op", "share"}, {"key", key}, {"width", o.width}, {"height", o.height}, {"fps", o.fps}, {"mbps", o.mbps}, {"h265", true}, {"strict", true},
     {"x", o.rect.x}, {"y", o.rect.y}, {"w", o.rect.w}, {"h", o.rect.h}};
   if (audio) m.set("audioLabel", o.audioLabel);
+  source(m, o.sourceId);
 #ifdef __APPLE__
   m.set("display", strtod(o.sourceId.c_str(), nullptr));
 #endif
@@ -214,6 +281,7 @@ void Screens::ended(int s, const std::string &status, const std::string &error, 
   if (s != sending_) return;
   if (on_.log) on_.log("TdStream " + std::to_string(s) + " " + status + ": " + error);
   if (error.compare(0, 10, "Capturing:") == 0) findMonitors(); // the screen may have another size now
+  if (otherWay && !live_) return pcScreen_.otherWay(s); // WebRTC now
   pcScreen_.sender(s, status, error);
   if (otherWay) pcScreen_.apply(); // nothing to wait for
 }
@@ -234,11 +302,13 @@ Sender::Hooks Screens::senderHooks() {
   h.codec = [this] { return on_.config().codec; };
   h.toWin = [this](const Json &m) { toWin(m); };
   h.state = [this](int s, const std::string &status, const std::string &error) {
+    if (app(s)) return on_.windowState ? on_.windowState(s, status, error) : void();
     if (on_.log) on_.log("WebRTC " + std::to_string(s) + " " + status + (error.empty() ? "" : ": " + error));
     if (error.compare(0, 10, "Capturing:") == 0 || status == "ended") findMonitors();
     pcScreen_.sender(s, status, error);
   };
   h.stats = [this](int s, const Json &m) {
+    if (app(s)) return on_.windowStats ? on_.windowStats(s, m) : void();
     out_ = m;
     out_.set("encoder", "tdRTC");
     pcScreen_.senderStats(s, out_);
@@ -248,16 +318,34 @@ Sender::Hooks Screens::senderHooks() {
 
 void Screens::toWin(const Json &m) {
   const int s = m["session"].i();
-  if (m["t"].is("stop")) return void(windows_.erase(s));
+  if (m["t"].is("stop")) {
+    const auto w = windows_.find(s);
+    if (w == windows_.end()) return;
+    if (w->second.child.use_count() > 1) w->second.child->say(m); // others of its app go on in it
+    return void(windows_.erase(w));
+  }
   if (m["t"].is("start")) {
     // What it says comes a turn later: it may end the session, and with it the Child that is speaking.
     const auto from = [this, alive = alive_](const Json &x) { loop_.post([this, alive, x] { if (*alive) sender_.fromWin(x); }); };
-    windows_[s] = std::make_unique<Child>(loop_, std::vector<std::string>{program_, "share"}, from, [from, s] { from(Json{{"session", s}, {"status", "ended"}, {"error", "Capturing: it stopped"}}); });
     Json x = m;
-    x.set("rect", Json{{"x", rect_.x}, {"y", rect_.y}, {"w", rect_.w}, {"h", rect_.h}});
-    return windows_[s]->say(x);
+    source(x, m["sourceId"].s());
+    const bool app = m["offer"]["kind"].is("window");
+    if (const auto over = windows_.find(m["kdeParent"].i()); m["kdeWindow"] && over != windows_.end()) windows_[s] = over->second;
+    else {
+      const auto n = std::make_shared<int>(0); // which one ended: every session in it did
+      windows_[s] = {std::make_shared<Child>(loop_, std::vector<std::string>{program_, "share"}, from, [this, from, n] {
+        for (const auto &[k, w] : windows_) if (w.number == *n) from(Json{{"session", k}, {"status", "ended"}, {"error", "Capturing: it stopped"}});
+      }), app, *n = ++children_};
+    }
+    if (m["kdeWindow"]) x.set("kdeCapture", on_.kdeCapture ? on_.kdeCapture() : "");
+    if (!app) x.set("rect", Json{{"x", rect_.x}, {"y", rect_.y}, {"w", rect_.w}, {"h", rect_.h}});
+    return windows_[s].child->say(x);
   }
-  if (const auto w = windows_.find(s); w != windows_.end()) w->second->say(m);
+  if (const auto w = windows_.find(s); w != windows_.end()) w->second.child->say(m);
+}
+bool Screens::app(int s) const {
+  const auto w = windows_.find(s);
+  return w != windows_.end() && w->second.app;
 }
 
 // ---- the viewer ----

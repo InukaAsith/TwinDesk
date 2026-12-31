@@ -2,15 +2,21 @@
 // tdscreen's main thread and the monitors, on Linux.
 #include "../screen.h"
 #include <SDL.h>
+#include <cstdlib>
+#include <cstring>
 #include <poll.h>
 #include <unistd.h>
 
 namespace td {
 
+std::vector<Monitor> waylandMonitors(); // outputs.cpp
+
 void prepareProgram() {}
 
 std::vector<Monitor> monitors() {
   std::vector<Monitor> out;
+  const char *kind = getenv("XDG_SESSION_TYPE");
+  if (kind && !strcmp(kind, "wayland") && !(out = waylandMonitors()).empty()) return out;
   SDL_SetHint(SDL_HINT_NO_SIGNAL_HANDLERS, "1");
   if (SDL_InitSubSystem(SDL_INIT_VIDEO) < 0) return out;
   for (int k = 0; k < SDL_GetNumVideoDisplays(); k++) { // the main one first

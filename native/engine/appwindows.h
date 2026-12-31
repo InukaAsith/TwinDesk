@@ -62,6 +62,8 @@ struct Moved { // where it was
   int timer = 0;
 };
 
+class KdeMoves;
+
 // Windows and Linux.
 class AppWindows {
 public:
@@ -85,6 +87,10 @@ public:
     // RemoteInput's: move and raise (none: not raised) are for this window; force: a moved one
     std::function<void(const Json &m, std::function<void(double, double)> move, std::function<void()> raise, bool force)> input;
     std::function<void()> release, changed;
+    // KDE's own moving on Wayland (kdemoves.h), which outlives this; what it needs of a device.
+    KdeMoves *kde = nullptr;
+    std::function<std::string()> device;                         // its id
+    std::function<void(int session, const Json &info)> geometry; // of what's captured: WindowSender's
   };
   AppWindows(Clock &clock, System system, bool wayland, Hooks hooks);
   ~AppWindows();
@@ -95,7 +101,7 @@ public:
   bool message(const Json &m); // papp.*, papps.list and in.* with a wid; whether it was one of ours
   void shown();       // the helper: a window came or went
   void helperReady(); // … it's there (again)
-  void state(int session, const std::string &status);
+  void state(int session, const std::string &status, const std::string &error = {});
   void accept(bool yes) { accepts_ = yes; } // MeshMoves
   void apply(); // a setting changed
   void own(Done done); // all apps, also the hidden
@@ -106,20 +112,27 @@ public:
   void unadopt(const std::string &app = {});
   void shutdown();
   Json view() const;
-  size_t moved() const { return moved_.size(); }
+  size_t moved() const;
 
 private:
+  friend class KdeMoves;
   using A = std::shared_ptr<Followed>;
   using M = std::shared_ptr<Moved>;
   bool windows() const { return system_ == Windows; }
   bool rezumes() const;
   bool current(int64_t generation) const;
   Json setting(const char *k) const { return on_.settings()["pcApps"][k]; }
+  KdeMoves *kde() const; // while it does the moving
+  bool movable() const; // a window may go there: KdeMoves'
+  std::string device() const { return on_.device ? on_.device() : ""; }
+  void geometry(Id wid, const Json &info);
+  void letGo() { on_.release(); }
   void moveKey();
   A followed(const std::string &id) const;
   void follow(A a);
   void drop(const std::string &id);
   M movedOne(Id wid) const;
+  bool movedHere(Id wid) const; // KDE's too
   const Json *window(Id wid) const;
   bool popup(Id wid) const;
   bool unfollow(Id wid);

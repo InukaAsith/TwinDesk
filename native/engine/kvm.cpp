@@ -251,6 +251,12 @@ std::optional<Json> Kvm::flickTo(const std::string &at, double offset) const {
   if (s == NoSide || s != side() || !flicks()) return {};
   return Json{{"to", ""}, {"toSide", kSides[opposite(s)]}, {"toAt", map_.toPeer(arrange(), offset)}};
 }
+std::optional<WindowTo> Kvm::windowTo(const std::string &at, double offset) const {
+  const Side s = sideOf(at);
+  if (!(offset >= 0 && offset <= 1) || mode_ != Home || locked_ || !k()["mouse"] || h_.blocked("") || k()["portalsOn"]) return {};
+  if (s == NoSide || s != side() || !canDrive() || !map_.crosses(arrange(), offset)) return {};
+  return WindowTo{peer_.id, map_.toPeer(arrange(), offset), map_.theirs};
+}
 void Kvm::config() {
   if (mac_) return configMac();
   const Json &v = k(), &f = s_["files"], &keys = s_["keys"];

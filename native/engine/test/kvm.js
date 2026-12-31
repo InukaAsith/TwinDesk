@@ -5,6 +5,7 @@
 const { EventEmitter } = require('events');
 const b = require('./kvmbench.js');
 const { P, say, int, pick, some, often, r, SIDES, DEVS, IDS, screens, end, rules, settingsOf, inputEv, offset, drag, answers, good, then } = b;
+const { destination } = require('../../../linux/kde/moves.js'); // KDE's own moving
 const KVM = { linux: require('../../../linux/mesh/kvm.js'), windows: require('../../../windows/mesh/kvm.js'), mac: require('../../../mac/mesh/kvm.js').Kvm };
 const SYNC = Object.fromEntries(['linux', 'windows', 'mac'].map((o) => [o, require(`../../../${o}/mesh/layout-sync.js`)]));
 const has = (what, id) => (b.env[what] || []).includes(id);
@@ -14,6 +15,7 @@ function nextStep(o) {
   const k = o.kvm, up = o.hub.bus.connectedIds(), at = k.partner, route = often(0.95, k.route, k.route - 1), n = r();
   const someone = () => often(0.8, at || pick(up.length ? up : IDS), pick(IDS));
   if (n < 0.1) return answers();
+  if (o.os === 'linux' && n > 0.99) return ['windowTo', often(0.8, pick(k._watchedSides().length ? k._watchedSides() : SIDES), pick(SIDES)), offset()];
   if (n < 0.14) return ['pass', pick([1, 20, 60, 150, 260, 1001, 2300])];
   if (n < 0.19) return ['turn'];
   if (n < 0.23) { const away = IDS.filter((id) => !up.includes(id)); if (away.length) { const id = pick(away); return ['up', { id, name: DEVS[id][0], os: DEVS[id][1], ble: r() < 0.15, mesh: r() < 0.8, dialled: r() < 0.4 }]; } }
@@ -121,6 +123,7 @@ function make(o) {
     },
     locked: (on) => kvm.setLocked(on), toggle: () => kvm.toggleLock(), portals: (v, id) => say('set', kvm.setPortals(v, id)), jump: (id, to) => say('jump', kvm.jumpTo(id, to)), home: () => kvm.home(),
     view: () => { const v = mac ? kvm.view : kvm.view(); delete v.helper; say('view', v, mac ? true : kvm.peerDrags); },
+    windowTo: (side, offset) => { const pc = destination(kvm, { unit: (to) => to }, { side, offset }), at = pc && layoutSync.cross(side, offset); say('windowTo', pc ? { to: pc, offset: at.offset, displays: layoutSync.displays[pc] || [] } : null); },
     flickTo: (side, at) => say('flickTo', kvm.flickTo(side, at)), displays: (v) => { b.env.mine = v; layoutSync.displaysChanged(); }, place: (id, x, y) => layoutSync.place(id, x, y),
     dragDone: (id) => kvm.fileSend.emit('dragEnd', id), forget: (id) => { kvm.forgetDevice(id); hub.sessions.delete(id); }, shutdown: () => kvm.shutdown() };
 }

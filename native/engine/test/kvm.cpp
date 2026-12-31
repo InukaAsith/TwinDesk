@@ -146,6 +146,10 @@ int main() {
     if (what == "jump") say({"jump", one->jumpTo(a.s(), b)});
     if (what == "home") one->home();
     if (what == "view") say({"view", one->view(), one->peerDrags()});
+    if (what == "windowTo") {
+      const auto f = one->windowTo(a.s(), b.num(-1));
+      say({"windowTo", f ? Json{{"to", f->to}, {"offset", f->offset ? Json(*f->offset) : Json()}, {"displays", f->displays}} : Json()});
+    }
     if (what == "flickTo") {
       const auto f = one->flickTo(a.s(), b.num());
       say({"flickTo", f ? *f : Json()});
@@ -233,6 +237,10 @@ int main() {
       if (what == "jump") say({"jump", kvm->jumpTo(a.s(), b)});
       if (what == "home") kvm->home();
       if (what == "view") say({"view", kvm->view(), kvm->peerDrags()});
+      if (what == "windowTo") {
+        const auto f = kvm->windowTo(a.s(), b.num(-1));
+        say({"windowTo", f ? Json{{"to", f->to}, {"offset", f->offset ? Json(*f->offset) : Json()}, {"displays", f->displays}} : Json()});
+      }
       if (what == "flickTo") {
         const auto f = kvm->flickTo(a.s(), b.num());
         say({"flickTo", f ? *f : Json()});

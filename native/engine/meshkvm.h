@@ -134,6 +134,7 @@ public:
   double laneRtt() const { return lanes_.rtt(); } // -1: no lane up
   LanePtr laneOf(const std::string &id) const { const Peer *p = peer(id); return p ? p->lane : nullptr; } // null: none
   std::optional<Json> flickTo(const std::string &side, double at) const;
+  std::optional<WindowTo> windowTo(const std::string &side, double offset) const; // Linux's
   Json view();
   PresetInput &presets() { return presets_; } // Keyboard › Key presets records a shortcut with it
 

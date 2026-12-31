@@ -101,4 +101,11 @@ private:
 };
 
 } // namespace kvmpart
+
+// KDE's own moving on Wayland (kdemoves.h): where a window dropped on that edge goes.
+struct WindowTo {
+  std::string to; // the device's id
+  std::optional<double> offset; // over there
+  Json displays; // its
+};
 } // namespace td

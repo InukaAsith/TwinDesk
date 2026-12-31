@@ -34,9 +34,10 @@ void RtcThread::end() {
 
 // ---- the sharer ----
 
-RtcSender::RtcSender(const Json &m, Say say)
+RtcSender::RtcSender(const Json &m, Say say, std::shared_ptr<Grab> grab)
     : say_(std::move(say)), session_(m["session"].i()), mbps_(megabits(m)), fps_(std::clamp(m["fps"].i(60), 1, 240)), width_(std::clamp(m["width"].i(), 0, 16384)),
-      height_(std::clamp(m["height"].i(), 0, 16384)), codec_(m["codec"].is("h265") && Share::h265() ? "h265" : "h264"), // without an H.265 encoder here it's H.264
+      height_(std::clamp(m["height"].i(), 0, 16384)), window_(m["offer"]["kind"].is("window")), cut_(window_ && !grab),
+      codec_(m["codec"].is("h265") && !m["kdeParent"] && Share::h265() ? "h265" : "h264"), // without an H.265 encoder here it's H.264
       rate_(int(mbps_ * 1e6 * 0.6)), w_(width_), h_(height_), line_(limits(mbps_)) {
   const Json &d = m["detailSource"], &r = m["rect"];
   sizes_ = screencodec::detailSizes(d["width"].num(), d["height"].num(), width_, height_);
@@ -66,7 +67,15 @@ RtcSender::RtcSender(const Json &m, Say say)
   o.display = uint32_t(strtoul(m["sourceId"].c(), nullptr, 10)); // a Mac's
   o.x = r["x"].i(), o.y = r["y"].i(), o.w = r["w"].i(), o.h = r["h"].i();
   o.width = width_, o.height = height_, o.fps = fps_, o.h265 = codec_ == "h265";
+  o.portal = m["portal"].s(), o.picked = m["sourceId"].s(); // Wayland's
+  if (window_) { // "window:<its number>:0"; KDE's comes as it is, with no largest size
+    const std::string id = m["sourceId"].s();
+    o.follow = true;
+    if (grab) o.grab = std::move(grab), o.width = o.height = 0;
+    else o.window = id.compare(0, 7, "window:") == 0 ? strtoull(id.c_str() + 7, nullptr, 10) : 0;
+  }
   share_ = Share::start(this, o);
+  if (m["inset"].list().size() == 4) message(Json{{"t", "inset"}, {"inset", m["inset"]}});
 
   Json offer = m["offer"];
   offer.set("t", "rtc2.offer"), offer.set("session", session_), offer.set("sdp", p.offer()), offer.set("kind", sound_ && m["offer"]["kind"].is("screen") ? Json("screen+audio") : m["offer"]["kind"]);
@@ -97,6 +106,9 @@ void RtcSender::message(const Json &m) {
     });
   } else if (t.is("rtc2.ice")) {
     line_.loop.post([this, c = m["candidate"]["candidate"].s()] { line_.peer->candidate(c); });
+  } else if (t.is("inset")) {
+    const auto side = [&](size_t k) { return std::clamp(m["inset"].at(k).i(), 0, 16384); };
+    if (cut_) share_->inset(side(0), side(1), side(2), side(3));
   } else if (t.is("rtc.detail") && m["height"].kind() == Json::Number) {
     const double h = m["height"].num();
     if (h == 0) return w_ = width_, h_ = height_, share_->size(w_, h_);
@@ -110,7 +122,7 @@ void RtcSender::tick() {
   const std::string err = share_->error();
   if (!err.empty()) {
     over_ = true;
-    return wasLive_ ? report("ended", "The captured monitor went away") : report("failed", "Capturing: " + err);
+    return wasLive_ ? report("ended", window_ ? "The captured window went away" : "The captured monitor went away") : report("failed", "Capturing: " + err);
   }
   if (++ticks_ % 10 == 0) stats();
 }
@@ -118,7 +130,7 @@ void RtcSender::tick() {
 // Once a second, as on the Mac: picture, fps, bitrate (and what the network allows), encoder.
 void RtcSender::stats() {
   const auto s = share_->stats();
-  line_.loop.post([this, s, w = w_, h = h_] {
+  line_.loop.post([this, s, w = s.width ? s.width : w_, h = s.height ? s.height : h_] {
     const auto l = line_.peer->stats();
     const uint64_t now = clockUs();
     const double secs = last_.at ? double(now - last_.at) / 1e6 : 0;

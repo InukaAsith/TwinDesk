@@ -82,12 +82,15 @@ public:
   void closed();
   void message(const Json &m); // screen.ctl, screen.policy, in.*
   void sender(int session, const std::string &status, const std::string &error);
+  void otherWay(int session); // it failed before the picture got through, and starts again another way
   void senderStats(int session, const Json &st);
   void displaysChanged() { apply(); } // the way there changed too
   void awake(); // unlocked, or back from sleep
 
   void setMode(std::string mode); // off, mirror, extend, last
   void sizeExtend();
+  void giveUp() { mode_ = "off"; } // its device left: the virtual display goes to another one as it is
+  bool busy() const { return busy_; }
   void apply();
   void sendState();
   void applyInput();
