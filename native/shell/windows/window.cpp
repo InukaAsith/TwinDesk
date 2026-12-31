@@ -4,6 +4,7 @@
 #include <algorithm>
 #include <cmath>
 #include <dwmapi.h>
+#include <propsys.h>
 #include <shlobj.h>
 #include <shobjidl.h>
 #include <windowsx.h>
@@ -488,6 +489,19 @@ void Window::set(const std::string &k, const Json &v) {
     if (big_) DestroyIcon(big_);
     if (small_) DestroyIcon(small_);
     big_ = big, small_ = little;
+  } else if (k == "details") { // a button of its own in the taskbar: {id, start, name, ico}
+    ComPtr<IPropertyStore> p;
+    if (FAILED(SHGetPropertyStoreForWindow(win_, IID_PPV_ARGS(&p)))) return;
+    // AppUserModel's RelaunchCommand, RelaunchIconResource, RelaunchDisplayNameResource and, the last, its ID
+    const std::pair<DWORD, std::wstring> all[] = {{2, wide(v["start"].s())}, {3, v["ico"].s().empty() ? L"" : wide(v["ico"].s()) + L",0"}, {4, wide(v["name"].s())}, {5, wide(v["id"].s())}};
+    for (const auto &[n, text] : all) {
+      if (text.empty()) continue;
+      const PROPERTYKEY of{{0x9f4c2855, 0x9f79, 0x4b39, {0xa8, 0xd0, 0xe1, 0xd4, 0x2d, 0xe1, 0xd5, 0xf3}}, n};
+      PROPVARIANT x{};
+      x.vt = VT_LPWSTR, x.pwszVal = const_cast<wchar_t *>(text.c_str());
+      p->SetValue(of, x);
+    }
+    p->Commit();
   } else if (k == "progress" || k == "overlay") {
     ComPtr<ITaskbarList3> t;
     if (FAILED(CoCreateInstance(CLSID_TaskbarList, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&t))) || FAILED(t->HrInit())) return;

@@ -20,4 +20,12 @@ std::string write(const Bitmap &b, bool quick = false); // the pixels and nothin
 std::string look(const Bitmap &b);
 std::string thumb(const Bitmap &b); // a data: URL
 
+// A Windows icon's file around a PNG of 64×64.
+inline std::string ico(const std::string &png) {
+  std::string head(22, 0);
+  head[2] = head[4] = 1, head[6] = head[7] = 64, head[10] = 1, head[12] = 32, head[18] = 22;
+  for (int k = 0; k < 4; k++) head[size_t(14 + k)] = char(png.size() >> (8 * k) & 255);
+  return head + png;
+}
+
 } // namespace td::png

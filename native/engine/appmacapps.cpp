@@ -34,17 +34,7 @@ S iconFile(const S &dir, const Json &app, bool win) {
   if (!bitmap) return {};
   auto png = png::write(*bitmap);
   if (png.empty()) return {};
-  if (win) {
-    S head(22, 0);
-    head[2] = 1;
-    head[4] = 1;
-    head[6] = head[7] = 64;
-    head[10] = 1;
-    head[12] = 32;
-    head[18] = 22;
-    for (int i = 0; i < 4; i++) head[14 + i] = char((png.size() >> (8 * i)) & 255);
-    png = head + png;
-  }
+  if (win) png = png::ico(png);
   return places::create(path, png).empty() ? path : "";
 }
 Json link(const Json &a, const S &peer, const std::vector<S> &start, const S &icon) {
@@ -120,6 +110,7 @@ void AppMacApps::placeholder(const S &id, const S &name, const Json &a) {
   p_.window.send("win.load", Json{{"id", n}, {"url", "data:text/html;charset=utf-8," + pagePercent(body, "-_.!~*'()")}});
   p_.window.send("win.set", Json{{"id", n}, {"k", "progress"}, {"v", 2}});
   p_.window.send("win.set", Json{{"id", n}, {"k", "min"}, {"v", true}});
+  p_.window.send("win.show", Json{{"id", n}, {"on", true}, {"focus", false}}); // only its button shows
 }
 bool AppMacApps::event(const Json &v) {
   for (auto &x : placeholders_)
