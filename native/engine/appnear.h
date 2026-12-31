@@ -28,6 +28,7 @@ public:
     std::function<void(const Json &)> send;                   // to the session, at once
     std::function<void(const Json &text)> popup;
     std::function<bool()> watching, sharing;                  // a screen of the other device's, ours
+    std::function<bool()> folders;        // a network folder is, or is on its way
     std::function<void()> policy, stopSharing;
     std::function<void(bool)> inputOver;                      // the mouse and keys go through Bluetooth beside the network
     std::function<bool()> cable;                              // the phone is asked onto its USB cable here instead. false: it's on none
@@ -67,6 +68,9 @@ public:
   Json view() const; // over the settings
   // An iPhone linked over Bluetooth: its address for Apple's own link (ancs.h), "": none.
   std::string iphone() const;
+  Json linkedPhones() const { return host_->list(); } // over Bluetooth
+  void letGo(const std::string &why) { net_->release(why); }
+  void invite(const std::string &id); // one of those: its app is woken
   Json iphones() const; // those near: [{id, name, linked}]
   std::function<std::string()> apple; // the one on that link: the app there is kept linked too (Windows). "": none
   std::function<void()> phones; // one came or went

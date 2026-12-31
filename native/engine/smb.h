@@ -55,6 +55,9 @@ public:
   void unshare();
   void checkShare(std::function<void()> then = {});
   std::string folder() const;
+  std::optional<std::pair<std::string, std::string>> access() const { // ours: user and password, while it's shared
+    return on() && creds_ && !creds_->password.empty() ? std::make_optional(std::make_pair(creds_->user, creds_->password)) : std::nullopt;
+  }
   std::string password(); // Mac, for TwinDesk Web's page: what's known now
 
   // Theirs.

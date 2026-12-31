@@ -37,6 +37,8 @@ public:
   bool may(const std::string &id, const char *feature, bool out) const; // does it get that from us, do we take it from there
   bool set(const std::string &id, const std::string &feature, const std::string &dir, bool on); // false: there's no such switch
   void setCell(const Json &from, const Json &to, const Json &feature, const Json &on);
+  Json asks() const { return many_ ? many_->asks() : Json(); } // who asks for something here
+  void answer(const std::string &id, const char *feature, bool yes) { if (many_) many_->answer(id, feature, yes); }
   Json matrix() const { return edges_ ? edges_->view() : Json(); }
 
 private:
