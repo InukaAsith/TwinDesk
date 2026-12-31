@@ -20,7 +20,7 @@ namespace {
 
 class LinuxView final : public View {
 public:
-  LinuxView(bool window, const std::string &title) : window_(window), title_(title), thread_([this] { run(); }) {}
+  LinuxView(bool window, const std::string &title, bool hidden) : window_(window), away_(hidden), title_(title), thread_([this] { run(); }) {}
   ~LinuxView() override {
     stop_ = true;
     wake_.notify_one();
@@ -62,6 +62,17 @@ public:
   void front() override {
     std::lock_guard<std::mutex> l(m_);
     front_ = true;
+    wake_.notify_one();
+  }
+
+  void full(bool on) override {
+    std::lock_guard<std::mutex> l(m_);
+    full_ = on;
+    wake_.notify_one();
+  }
+  void top(bool on) override {
+    std::lock_guard<std::mutex> l(m_);
+    top_ = on;
     wake_.notify_one();
   }
 
@@ -109,17 +120,20 @@ private:
       In in;
       bool more = false, clear = false, front = false;
       std::string title;
+      int full = -1, top = -1;
       {
         std::unique_lock<std::mutex> l(m_);
-        wake_.wait_for(l, std::chrono::milliseconds(window_ ? 10 : 100), [&] { return stop_ || clear_ || retitle_ || front_ || !in_.empty(); });
+        wake_.wait_for(l, std::chrono::milliseconds(window_ ? 10 : 100), [&] { return stop_ || clear_ || retitle_ || front_ || full_ >= 0 || top_ >= 0 || !in_.empty(); });
         if (!in_.empty()) in = std::move(in_.front()), in_.pop_front();
         more = !in_.empty();
-        std::swap(clear, clear_), std::swap(front, front_);
+        std::swap(clear, clear_), std::swap(front, front_), std::swap(full, full_), std::swap(top, top_);
         if (std::exchange(retitle_, false)) title = title_;
       }
       events();
       if (win_ && !title.empty()) SDL_SetWindowTitle(win_, title.c_str());
-      if (win_ && front) SDL_RestoreWindow(win_), SDL_RaiseWindow(win_);
+      if (win_ && front) SDL_ShowWindow(win_), SDL_RestoreWindow(win_), SDL_RaiseWindow(win_);
+      if (win_ && top >= 0) SDL_SetWindowAlwaysOnTop(win_, top ? SDL_TRUE : SDL_FALSE);
+      if (win_ && full >= 0) SDL_SetWindowFullscreen(win_, full ? SDL_WINDOW_FULLSCREEN_DESKTOP : 0);
       if (clear) {
         avcodec_free_context(&ctx_);
         if (texture_) SDL_DestroyTexture(texture_), texture_ = nullptr;
@@ -141,6 +155,7 @@ private:
           show = soft;
         }
         if (!more) draw(show); // a newer one is here already
+        if (pixels) hand(show);
         if (decoded) decoded(uint32_t(f->pts), f->width, f->height);
       }
     }
@@ -150,6 +165,16 @@ private:
     if (texture_) SDL_DestroyTexture(texture_);
     if (renderer_) SDL_DestroyRenderer(renderer_);
     if (win_) SDL_DestroyWindow(win_), SDL_QuitSubSystem(SDL_INIT_VIDEO);
+  }
+
+  void hand(const AVFrame *f) {
+    const bool nv = f->format == AV_PIX_FMT_NV12;
+    if (!nv && f->format != AV_PIX_FMT_YUV420P && f->format != AV_PIX_FMT_YUVJ420P) return;
+    Pixels p;
+    p.y = f->data[0], p.u = f->data[1], p.v = nv ? f->data[1] + 1 : f->data[2];
+    p.yStride = f->linesize[0], p.cStride = f->linesize[1], p.cStep = nv ? 2 : 1, p.w = f->width, p.h = f->height;
+    p.bt709 = f->colorspace == AVCOL_SPC_BT709;
+    pixels(p);
   }
 
   void openWindow() {
@@ -172,7 +197,7 @@ private:
       std::lock_guard<std::mutex> l(m_);
       title = title_;
     }
-    win_ = SDL_CreateWindow(title.c_str(), SDL_WINDOWPOS_UNDEFINED, SDL_WINDOWPOS_UNDEFINED, 960, 600, SDL_WINDOW_RESIZABLE | SDL_WINDOW_ALLOW_HIGHDPI);
+    win_ = SDL_CreateWindow(title.c_str(), SDL_WINDOWPOS_UNDEFINED, SDL_WINDOWPOS_UNDEFINED, 960, 600, SDL_WINDOW_RESIZABLE | SDL_WINDOW_ALLOW_HIGHDPI | (away_ ? SDL_WINDOW_HIDDEN : 0));
     if (!win_) return SDL_QuitSubSystem(SDL_INIT_VIDEO);
     renderer_ = SDL_CreateRenderer(win_, -1, SDL_RENDERER_ACCELERATED);
     if (!renderer_) renderer_ = SDL_CreateRenderer(win_, -1, SDL_RENDERER_SOFTWARE);
@@ -283,9 +308,10 @@ private:
     SDL_RenderPresent(renderer_);
   }
 
-  const bool window_;
+  const bool window_, away_;
   std::string title_; // under m_ once the thread runs, as those after it
   bool clear_ = false, retitle_ = false, front_ = false;
+  int full_ = -1, top_ = -1; // -1: as it is
   std::function<void(const char *)> told_;
   std::function<void(const Hand &)> hand_;
   std::string state_;
@@ -309,6 +335,6 @@ private:
 
 } // namespace
 
-std::unique_ptr<View> View::make(bool window, const std::string &title) { return std::make_unique<LinuxView>(window, title); }
+std::unique_ptr<View> View::make(bool window, const std::string &title, bool hidden) { return std::make_unique<LinuxView>(window, title, hidden); }
 
 } // namespace td

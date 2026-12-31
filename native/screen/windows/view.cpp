@@ -41,7 +41,7 @@ float4 frag(V v) : SV_Target {
 
 class WinView final : public View {
 public:
-  WinView(bool window, const std::string &title) {
+  WinView(bool window, const std::string &title, bool hidden) : away_(hidden) {
     media_ = std::thread([this] { // Media Foundation stays up as long as this view
       const Media m;
       started_.set_value(m.ok);
@@ -124,6 +124,12 @@ public:
   void front() override {
     if (win_) PostMessageW(win_, kFront, 0, 0);
   }
+  void full(bool on) override {
+    if (win_) PostMessageW(win_, kFull, on, 0);
+  }
+  void top(bool on) override {
+    if (win_) PostMessageW(win_, kTop, on, 0);
+  }
 
   void onHand(std::function<void(const Hand &)> fn) override {
     std::lock_guard<std::mutex> l(tell_);
@@ -132,7 +138,7 @@ public:
   void input(bool on) override { hands_.on(on); }
 
 private:
-  enum : UINT { kEnd = WM_APP, kTitle, kFront, kShape };
+  enum : UINT { kEnd = WM_APP, kTitle, kFront, kShape, kFull, kTop };
 
   static std::wstring wide(const std::string &t) {
     std::wstring name(t.size() + 1, 0);
@@ -251,6 +257,8 @@ private:
         return SetWindowTextW(w, t->c_str()), 0;
       }
       case kFront: return ShowWindow(w, IsIconic(w) ? SW_RESTORE : SW_SHOW), SetForegroundWindow(w), 0;
+      case kFull: return (GetWindowLongPtrW(w, GWL_STYLE) & WS_CAPTION ? a != 0 : a == 0) ? full(w) : void(), 0;
+      case kTop: return SetWindowPos(w, a ? HWND_TOPMOST : HWND_NOTOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE), 0;
       case kShape: return shape(w, int(a), int(b)), 0;
       case WM_DESTROY: return PostQuitMessage(0), 0;
       case WM_ERASEBKGND: return 1;
@@ -289,7 +297,7 @@ private:
       a->SetUINT32(CODECAPI_AVLowLatencyMode, TRUE);
       a->SetUINT32(MF_LOW_LATENCY, TRUE);
     }
-    if (aware) {
+    if (aware && !pixels) { // for those it decodes in memory
       UINT token;
       if (!manager_ && (FAILED(MFCreateDXGIDeviceManager(&token, &manager_)) || FAILED(manager_->ResetDevice(device_.Get(), token)))) manager_.Reset();
       if (manager_) t_->ProcessMessage(MFT_MESSAGE_SET_D3D_MANAGER, ULONG_PTR(manager_.Get())); // refused: it decodes in memory
@@ -349,7 +357,7 @@ private:
       else s.Attach(o.pSample);
       if (own_ && seenW_ > 0 && seenH_ > 0) sized(seenW_, seenH_);
       ComPtr<IMFMediaBuffer> b;
-      if (SUCCEEDED(s->GetBufferByIndex(0, &b)) && canDraw_) draw(b.Get());
+      if (SUCCEEDED(s->GetBufferByIndex(0, &b)) && (canDraw_ || pixels)) canDraw_ ? draw(b.Get()) : hand(b.Get());
       LONGLONG at = 0;
       s->GetSampleTime(&at);
       if (decoded) decoded(uint32_t(at / 10), w_, h_);
@@ -419,6 +427,22 @@ private:
     context_->CopySubresourceRegion(nv_.Get(), 0, 0, 0, 0, from.Get(), slice, nullptr);
     show(nyv_.Get(), ncv_.Get(), float(w_) / float(nw_), float(h_) / float(nh_));
     return true;
+  }
+
+  void hand(IMFMediaBuffer *b) {
+    BYTE *d = nullptr;
+    DWORD n = 0;
+    LONG pitch = stride_;
+    ComPtr<IMF2DBuffer> two;
+    const bool flat = FAILED(b->QueryInterface(IID_PPV_ARGS(&two))) || FAILED(two->Lock2D(&d, &pitch));
+    if (flat && FAILED(b->Lock(&d, nullptr, &n))) return;
+    if (pitch >= LONG(ow_) && (!flat || uint64_t(n) >= uint64_t(pitch) * oh_ * 3 / 2)) {
+      Pixels p;
+      p.y = d, p.u = d + size_t(pitch) * oh_, p.v = p.u + 1, p.yStride = p.cStride = int(pitch), p.cStep = 2, p.w = std::min(w_, int(ow_)), p.h = std::min(h_, int(oh_));
+      pixels(p);
+    }
+    if (flat) b->Unlock();
+    else two->Unlock2D();
   }
 
   void draw(IMFMediaBuffer *b) {
@@ -492,7 +516,7 @@ private:
     c.lpszClassName = L"TwinDeskStream";
     c.hCursor = LoadCursorW(nullptr, MAKEINTRESOURCEW(32512)); // the arrow
     RegisterClassW(&c);
-    HWND w = CreateWindowExW(0, c.lpszClassName, wide(title).c_str(), WS_OVERLAPPEDWINDOW | WS_VISIBLE, CW_USEDEFAULT, CW_USEDEFAULT, 960, 640, nullptr, nullptr, c.hInstance, this);
+    HWND w = CreateWindowExW(0, c.lpszClassName, wide(title).c_str(), WS_OVERLAPPEDWINDOW | (away_ ? 0 : WS_VISIBLE), CW_USEDEFAULT, CW_USEDEFAULT, 960, 640, nullptr, nullptr, c.hInstance, this);
     if (w) ImmAssociateContext(w, nullptr); // an input method would keep keys
     made.set_value(w);
     if (!w) return;
@@ -500,6 +524,7 @@ private:
     while (GetMessageW(&m, nullptr, 0, 0) > 0) TranslateMessage(&m), DispatchMessageW(&m);
   }
 
+  const bool away_;
   std::mutex m_, tell_;
   std::function<void(const char *)> told_; // under tell_, as what's next
   const char *state_ = nullptr;
@@ -536,6 +561,6 @@ private:
 
 } // namespace
 
-std::unique_ptr<View> View::make(bool window, const std::string &title) { return std::make_unique<WinView>(window, title); }
+std::unique_ptr<View> View::make(bool window, const std::string &title, bool hidden) { return std::make_unique<WinView>(window, title, hidden); }
 
 } // namespace td
