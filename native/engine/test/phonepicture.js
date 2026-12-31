@@ -82,12 +82,13 @@ const film = () => { // units, some with nothing in them, some with rubbish
   try {
     const none = spawnSync(bin, [__filename], { env: { ...process.env, PATH: dir }, encoding: 'utf8' });
     assert.deepStrictEqual(none.stdout.trim().split('\n').map((l) => JSON.parse(l)), [{ why: 'missing' }]);
-    const made = spawnSync('ffmpeg', ['-loglevel', 'error', '-f', 'lavfi', '-i', 'testsrc=size=320x240:rate=30', '-frames:v', '40', '-c:v', 'libx265', '-x265-params', 'log-level=none:bframes=0', '-f', 'hevc', f], { encoding: 'utf8' });
-    if (!made.error && made.status === 0) {
-      const js = [], t = new (class extends HevcToH264 {})({ bin: spawnSync('sh', ['-c', 'command -v ffmpeg'], { encoding: 'utf8' }).stdout.trim() });
+    const made = spawnSync('ffmpeg', ['-loglevel', 'error', '-f', 'lavfi', '-i', 'testsrc2=size=640x480:rate=30,noise=alls=20:allf=t', '-frames:v', '60', '-c:v', 'libx265', '-x265-params', 'log-level=none:bframes=0', '-f', 'hevc', f], { encoding: 'utf8' });
+    if (!made.error && made.status === 0) { // ffmpeg looks at the first 64 KB before it begins
+      assert(fs.statSync(f).size > 200000);
+      const js = [], t = new (class extends HevcToH264 {})({ bin: process.platform === 'win32' ? 'ffmpeg.exe' : spawnSync('sh', ['-c', 'command -v ffmpeg'], { encoding: 'utf8' }).stdout.trim() });
       t.on('video', (p) => js.push(['out', p.config, p.key, p.pts, p.data.toString('hex')]));
       t.push({ key: true, data: fs.readFileSync(f) });
-      for (let was = -1; was !== js.length || !js.length;) { was = js.length; await new Promise((ok) => setTimeout(ok, 1500)); }
+      for (let was = -1, n = 0; (was !== js.length || !js.length) && n < 12; n++) { was = js.length; await new Promise((ok) => setTimeout(ok, 1500)); }
       t.close();
       const c = spawnSync(bin, [f], { encoding: 'utf8', maxBuffer: 1 << 28 }).stdout.trim().split('\n').map((l) => JSON.parse(l));
       assert.deepStrictEqual(c.pop(), { why: '' });
