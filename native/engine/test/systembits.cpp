@@ -3,6 +3,7 @@
 #include "../firewall.h"
 #include "../inputaccess_linux.h"
 #include "../js.h"
+#include "../paddriver.h"
 #include "../places.h"
 #include "../startlogin.h"
 #include "world.h"
@@ -37,7 +38,34 @@ void env(const Json &v) {
 }
 } // namespace
 
+#ifdef __linux__
+// The driver with a program of our own for twindesk-pad: what it gets on its stdin, and that it's gone when it's let go.
+int feed(const std::string &writer) {
+  Loop loop;
+  Firewall::Ran ran;
+  const auto d = pads::uinput(loop, writer, [&](const std::vector<std::string> &c, int, std::function<void(const Firewall::Ran &)> done) { ran.code = c[0] == "pkexec" ? 126 : 0, loop.post([done, &ran] { done(ran); }); }, "/dev/null");
+  std::unique_ptr<pads::Driver::Feed> f;
+  std::string said;
+  bool broke = false;
+  d->check([&](const std::string &, const Json &r) {
+    said += r.text();
+    d->install([&](const std::string &why) {
+      said += why;
+      f = d->feed("ds4", true, [&](bool) { broke = true; });
+      f->write(pads::motion(Json{{"b", 1}})), f->write(pads::motion(Json()));
+      loop.after(300, [&] { f.reset(), loop.after(300, [&] { loop.stop(); }); });
+    });
+  });
+  loop.run();
+  std::cout << Json(Json::List{said, broke}).text() << "\n";
+  return 0;
+}
+#endif
+
 int main(int argc, char **argv) {
+#ifdef __linux__
+  if (argc > 2 && std::string(argv[1]) == "feed") return feed(argv[2]);
+#endif
   const std::string root = argc > 1 ? argv[1] : "";
   std::unique_ptr<Firewall> f;
   Json kept;

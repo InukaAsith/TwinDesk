@@ -14,7 +14,7 @@ const { hasConnection, trayIconFile } = require(path.join(root, 'windows/tray-st
 // ---- today's ----
 const need = (p) => (p.endsWith('/ancsmanager.js') ? { merge: (was, v) => { say('ancs', v); return was; } } : require(path.join(shared, path.basename(p))));
 function cut(file, os) {
-  const all = fs.readFileSync(path.join(root, file), 'utf8');
+  const all = fs.readFileSync(path.join(root, file), 'utf8').replace(/\r/g, '');
   const fn = (name, must = true) => {
     const at = all.indexOf(`\nfunction ${name}(`);
     if (at < 0) { assert(!must, file + ': ' + name); return ''; }
