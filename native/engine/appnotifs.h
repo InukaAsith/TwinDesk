@@ -13,8 +13,8 @@ namespace td {
 
 class AppNotifs {
 public:
-  // click: {app, appName}, a phone's notification opened.
-  AppNotifs(AppPart part, Board &board, std::function<void(const Json &)> click);
+  // click: {app, appName}, a phone's notification opened. fresh, cleared: Notifs', for Keep history.
+  AppNotifs(AppPart part, Board &board, std::function<void(const Json &)> click, std::function<void(const Json &)> fresh, std::function<void()> cleared);
   ~AppNotifs();
   static bool ours(const std::string &t) { return t == "notif" || t.rfind("notif.", 0) == 0; }
   void message(const std::string &from, const Json &m) { all_->message(from, m); }

@@ -183,6 +183,8 @@ int main(int argc, char **argv) {
     run.insert(run.end(), rest.begin(), rest.end());
     std::vector<std::string> env{"TWINDESK_SHELL=" + exe};
     if (packaged) env.push_back("TWINDESK_PACKAGED=1");
+    else env.push_back("TWINDESK_SHELL_APP=" + app); // what we were started with, for when it starts us again
+    if (!own.empty()) env.push_back("TWINDESK_SHELL_ENGINE=" + own);
     {
       Engine engine(run, env, Shell::post);
       if (!engine.ok()) return fprintf(stderr, "TwinDesk: %s didn't start\n", node.c_str()), 1;

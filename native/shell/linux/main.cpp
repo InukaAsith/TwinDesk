@@ -88,6 +88,8 @@ int main(int argc, char **argv) {
     run.insert(run.end(), rest.begin(), rest.end());
     std::vector<std::string> env{"TWINDESK_SHELL=" + exe};
     if (packaged) env.push_back("TWINDESK_PACKAGED=1");
+    else env.push_back("TWINDESK_SHELL_APP=" + app); // what we were started with, for when it starts us again
+    if (!own.empty()) env.push_back("TWINDESK_SHELL_ENGINE=" + own);
     Engine engine(run, env, [](std::function<void()> f) {
       g_idle_add_full(G_PRIORITY_DEFAULT, [](gpointer p) -> gboolean { return (*static_cast<std::function<void()> *>(p))(), G_SOURCE_REMOVE; }, new std::function<void()>(std::move(f)), [](gpointer p) { delete static_cast<std::function<void()> *>(p); });
     });

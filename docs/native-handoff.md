@@ -8,7 +8,7 @@ what the owner decided, where main stands, what comes next. The pieces and jobs 
 
 TwinDesk 4.0 is today's app moved to native code: no Electron, no Node.js. The pages stay the same HTML, CSS and JavaScript, shown by the
 system's web view. The engine becomes C++ (`native/engine`), with the network's most exposed parts in Rust (`native/tdstream`,
-`native/tdfast`). By a rough count about 70% is written and a little over half works in the app without Node.js (`native/engine/app.cpp`).
+`native/tdfast`). By a rough count about 70% is written and a little under half (47%) works in the app without Node.js (`native/engine/app.cpp`).
 
 - Work branch: `native`. `main` has 3.6.6, finished and **not released**.
 - There's a **preview** people can run: today's app and Node.js under the native window, with native screen capture and TdStream.
@@ -51,10 +51,32 @@ waits for Wi-Fi, onto a network that appears and back. Not tried: a real radio, 
 and the call window `appcallwin.{h,cpp}`, which `phonehub` takes too (`AppCallWin::From`; not while `AppIphone::ringing()`). `test/app-iphone.js` has an iPhone made up byte for byte.
 Not tried: a real iPhone, a call's sound, Windows. Not ported: Linux' *Set up* for its messages and contacts (`linux/iphonebt.js`, 133 lines; the page's `iphoneBt`).
 
-**The Mac's window is being done by somebody else** (the owner, 31 December).
+**A phone's calls, messages, photos and files are in**: `appphone.{h,cpp}` holds `PhoneHub`; the calls' sound over Bluetooth is `appcallaudio.{h,cpp}`, the iPhone's too. `test/app-phone.js` has a
+made-up Android phone. Not tried: a real phone, a call's sound, Windows. Its parts that need the phone's own piece (adb) or aren't ported stay out: shared folders (`foldershare`), internet over USB (`tether`, `phonenet`), items dragged out and videos played (`phoneout`), the backup of photos and contacts, pausing
+what plays for a call (`callpause`), the phone in the tray (`phonetray`): about 2700 lines of today's.
 
-**Next**, in this order: calls, messages and photos (`phonehub`, `callaudio`, `callsound`), Android phones (`phonekvm` for `phonedrive`,
-`phonebridge`, `phoneview` with a window of its own; a click on a notification opens the phone's app), several devices (`meshserver`, `links`, `meshkvm`, `filesmesh`, `soundmesh`, `clip`), `plugmodel`,
+**The Mac's window is done and merged, by somebody else**.
+
+**Chats, Keep history and going over to WebRTC by itself are merged and in** (`kept()` in `app.cpp`; `test/app-phone.js`). Not tried: a real keyring (there's none in the test), a phone's real chats.
+Choosing WebRTC by hand (`pcScreen.webrtc`) is read but has no row on Share screen and isn't kept by `settings.cpp` yet.
+
+**Debug** (`native-debug`) is merged as far as it's written: its log and watchdog are in, the rest comes with several devices. **On another branch**: plugins (`native-files`), not ready. **Written but not pushed** (their notes say so, the branches are hours behind): the phones' other
+parts (`foldershare`, `tether`, `phonenet`, `phoneout`, `phonetray`, the backups, `phonemount`: they go into `PhoneHub`'s hooks in `appphone.cpp`) and Wayland.
+
+**An Android phone through wireless debugging or the cable is in**: `appandroid.{h,cpp}` holds `Adb`, `AdbUse`, `PhoneBridge`, `PhoneViews`, `NativeScreens`, `AdbQr` and, on input's thread, `PhoneKvm` with
+`Scrcpy` sessions of its own (`Hand`; `phonedrive.*` is gone). Finding, pairing (code, QR) and setting it up, its screen, apps and camera in windows, clicks and keys there, the pointer over the edge
+onto it, its copies here, a notification opening its app, its screen without wireless debugging, screenshots and recordings, apps and the full TwinDesk put on it. Its windows are today's `phoneview.html`,
+which decodes in the web view (WebCodecs): **on Linux the package has to depend on `gstreamer1.0-libav` (or plugins that decode H.264)**, else a phone's window stays empty.
+`test/app-android.js` has a made-up `adb` and phone (`fakephone.js`), `native/shell/test/native-android.js` a real H.264 picture in the real window (both Linux). Not tried: a real phone, sound, Windows.
+Not in: the tray of its files (`phonetray`), Manage on its Apps page and work profiles (`phoneApps`, `users`, `sysApps`), an iPhone's screen by cable or AirPlay, the Mount page (`phonemount`), Windows Hello's
+finger for its lock (`wired.js`), Open by itself (`autoPhone`), its camera as this computer's.
+Mended on the way: quitting took the line to the window away before the parts were stopped (`run()` in `app.cpp`); with a phone's window open the engine hung and kept its port.
+
+A call's sound over the connection is in too (`AppAndroid::sound`; `test/app-android.js` with a made-up helper; not tried: a real call, a real microphone).
+
+**What's finished and could be joined is joined** (31 December). Several devices at once are joined too: row `several` in `native-progress.md` has what's left of them.
+
+**Next**: the Debug tab and what's left of several devices, the phones' extras (`foldershare` and the others), `plugmodel`,
 `plugstore`, `localapi`, the Mac's app. **App windows are more than joining:** `tdscreen` can't capture one window, and `peerapps.js` (424 lines) isn't ported.
 What's in and what isn't: `docs/native-progress.md`, *Joined to the app, and not*.
 
@@ -89,7 +111,7 @@ pauses apart and made it worse; it's taken back. The owner on `9f9bbacf9`: Nativ
    - The engine as the program behind the window: `native/engine/app.cpp` (`twindesk-engine`), Windows first (the owner tests there). For now the shell still
      starts it, in Node's place (`<name> Engine.exe` beside it, or `--engine=`), over the same three pipes (`native/engine/window.h`). In: window and pages, tray, settings,
      found devices, pairing, a device's session, the screen, mouse and keys, the clipboard (text and pictures: `ClipOne`, `systemBoard`; `native/shell/test/native-clip.js`), files both ways (`filebox` joins `Files`, `Fx2`, `Receive`, `Sending`, `Outbox` and the Files page's list; `native/shell/test/native-{files,send}.js`), sound (job 3's, merged up to `f516917f4`: `sounds()` in `app.cpp`; `native/shell/test/native-sound.js`; not in: extra speakers of this device, microphone). A call that isn't in is in the log once: `not without Node.js yet: …`;
-     its page shows the off state of `native/engine/page-state.json`. The PC's mouse and keyboard over the edge onto an Android device: `crossing()` in `app.cpp` (`KvmInput`, one device, on input's thread with its own helper) and `phonedrive.*`, which turns it into what TwinDesk on the tablet presses and types (its Accessibility service has to be on; `native/shell/test/native-drive.js`). Files copied and pasted with the two shortcuts: `copied()` in `app.cpp` (`FileClip`, `pastefiles.*` for the disk; `native/shell/test/native-fclip.js`); on Windows a paste goes through Explorer's own copy window, on Linux into the folder or app in front (`fm`). Not in: the way through wireless debugging (`Scrcpy` is there, `PhoneDrive::control` takes it), Identify's numbers, the lock key at home. Connecting out to another computer: `out()` in `app.cpp` (`Link`); `now()` is the one session whichever side opened it, `tell()` sends to it; pair, connect by address, the code, forget, connect again, disconnect, and showing the other computer's screen (`native/shell/test/native-guest.js` against a stand-in; two of these apps on one Linux machine paired by code, one showed the other's screen through TdStream and clicked, scrolled and typed in it, by hand). The mouse and keys over a shown screen: `native/screen/hands.h` in the window, `Screens::input()` in the engine; F11 fills the monitor. Not in: the pen, the numbers on F9, dropping files on it, the Mac's window. Not tried: two real computers, today's app as the host, sound as the guest. Start with Windows is in (`startup()`); `native/shell/test/native-pages.js` opens every page on Windows and names what a page asks for that is missing.
+     its page shows the off state of `native/engine/page-state.json`. The PC's mouse and keyboard over the edge onto an Android device: `crossing()` in `app.cpp` (`KvmInput`, one device, on input's thread with its own helper) and `phonekvm` (`Hand` in `appandroid.cpp`), which turns it into what TwinDesk on the tablet presses and types (its Accessibility service has to be on; `native/shell/test/native-drive.js`). Files copied and pasted with the two shortcuts: `copied()` in `app.cpp` (`FileClip`, `pastefiles.*` for the disk; `native/shell/test/native-fclip.js`); on Windows a paste goes through Explorer's own copy window, on Linux into the folder or app in front (`fm`). Not in: Identify's numbers, the lock key at home. Connecting out to another computer: `out()` in `app.cpp` (`Link`); `now()` is the one session whichever side opened it, `tell()` sends to it; pair, connect by address, the code, forget, connect again, disconnect, and showing the other computer's screen (`native/shell/test/native-guest.js` against a stand-in; two of these apps on one Linux machine paired by code, one showed the other's screen through TdStream and clicked, scrolled and typed in it, by hand). The mouse and keys over a shown screen: `native/screen/hands.h` in the window, `Screens::input()` in the engine; F11 fills the monitor. Not in: the pen, the numbers on F9, dropping files on it, the Mac's window. Not tried: two real computers, today's app as the host, sound as the guest. Start with Windows is in (`startup()`); `native/shell/test/native-pages.js` opens every page on Windows and names what a page asks for that is missing.
    - Then the tray without the window toolkit, and each job's piece.
 3. Red on GitHub: `engine-windows` (`docs/native-progress.md`, *Main: joining it*); `engine`, "silence: 8 s for the one in use" as Windows' settings on
    Linux; `mac`, `tdloop … window`, nothing arrives; none of the three explained. `android` fails now and then because Google Play services freeze in the

@@ -43,6 +43,7 @@ public:
   struct Hooks {
     std::function<double()> hours; // Files › Keep files to send
     std::function<Peer(const std::string &device)> peer; // {}: not connected
+    std::function<Peer(const std::string &device)> away; // several devices: a paired one that isn't connected now
     std::function<Peer()> paired; // for before any has connected since; may be missing
     std::function<std::vector<std::string>()> devices; // the connected ones, the selected one first; missing: the only one
     // Hands an entry to that device's sender. e without an id: Send files just now. wanted(): it's still to go.

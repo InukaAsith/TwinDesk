@@ -40,6 +40,8 @@ struct World final : ClipWorld {
     h.front = [this](std::function<void(std::string)> fn) { fn(state["front"].s()); };
     h.change = [this] { say({"change"}); };
     h.popup = [this](const Json &x) { say({"popup", x}); };
+    h.remembered = [this](const clip::Item &i) { say({"remembered", i.picture ? Json() : Json{{"dir", i.dir}, {"at", i.at}, {"text", i.text}, {"size", i.size}, {"pinned", i.pinned}}}); };
+    h.cleared = [this] { say({"cleared"}); };
     h.log = [this](const std::string &x) { say({"log", x}); };
     clip = std::make_unique<Clip>(*this, *this, sys, "me", h);
     if (sys == Clip::Windows) clip->watching(m["watched"].yes());

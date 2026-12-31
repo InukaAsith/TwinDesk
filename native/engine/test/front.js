@@ -100,7 +100,7 @@ const docs = path.join(home, 'docs'), pics = path.join(home, 'pics'), wdir = 'C:
 let tick = 1700000000;
 const write = (f, s) => { fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, s); touch(f); };
 const touch = (f) => { tick += pick([1, 1, 7]); fs.utimesSync(f, tick, tick); };
-const drop = (f) => fs.rmSync(f, { recursive: true, force: true });
+const drop = (f) => fs.rmSync(f, { recursive: true, force: true, maxRetries: 20, retryDelay: 100 });
 const real = () => path.join(pick([docs, pics]), pick(NAMES));
 const url = (p) => (path.sep === '\\' ? 'file:///' : 'file://') + p.split(path.sep).map(encodeURIComponent).join('/').replace('%3A', ':');
 const link = () => pick(['https://a.com/x', 'https://b.org/?q=1&r', url(real()), 'about:blank', '']);

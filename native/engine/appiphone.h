@@ -19,14 +19,14 @@ public:
     std::function<std::vector<AncsApp::Paired>()> paired;
     std::function<void(const std::string &)> openUrl;
   };
-  AppIphone(AppPart part, AppCallWin &window, Hooks h);
+  AppIphone(AppPart part, AppCallWin &window, std::string &no, Hooks h); // no: appcallaudio.h's
   ~AppIphone();
   AppIphone(const AppIphone &) = delete;
   AppIphone &operator=(const AppIphone &) = delete;
 
-  void welcome(); // the session
-  void closed();
-  bool message(const Json &m); // true: it was its app's
+  void welcome(const AppPeer &c); // a session
+  void closed(const std::string &id);
+  bool message(const Json &m, const std::string &id); // true: it was its app's
 
   void nigh(); // one came or went
   void settings();
@@ -43,19 +43,20 @@ private:
   const Json &own() const { return p_.settings()["ancs"]; }
   void keep(const char *key, const Json &v);
   std::string address() const;
-  std::unique_ptr<AncsCalls::Audio> audio(PhoneHub::AudioHooks h);
   const AppPart p_;
   AppCallWin &window_;
+  std::string &no_;
   const Hooks h_;
   Json s_; // settings.ancs: the pieces hold on to it
-  std::string no_; // Windows said it: no calls here
   std::unique_ptr<Ancs> ancs_;
   std::unique_ptr<AncsBook> book_;
   std::unique_ptr<AncsText> text_;
   std::unique_ptr<AncsCalls> calls_;
   std::unique_ptr<AncsApp> app_;
   std::thread reads_; // a book of contacts: thousands of cards take a moment
-  AncsApp::Peer peer_; // the iPhone in the session
+  void tell(const std::string &id, const Json &m) { p_.to ? void(p_.to(id, m)) : p_.tell(m); }
+  std::map<std::string, AncsApp::Peer> peers_; // the iPhones in a session
+  int session_ = 0;
   std::shared_ptr<bool> alive_ = std::make_shared<bool>(true);
 };
 
