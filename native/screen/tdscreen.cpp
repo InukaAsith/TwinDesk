@@ -7,10 +7,18 @@
 //   tdscreen view       a window; told {op:'join', session, key, ip, port}, leave, title, front, audio {on, volume}, input {on}; says ready,
 //                       showing, stats, window, focus {on}, failed, and in.* (the mouse and keys over it) while input is on
 //   tdscreen portal     Wayland's screen picker, for as long as a screen is picked (linux/portal.h)
+//   tdscreen view hidden   the same, the window not there before `front`; told full {on} and top {on} too
+//   tdscreen camera     a web device's camera: told rtc.offer, rtc.ice, stream.stop and {op:'camera', vcam, rotate, mirror};
+//                       says rtc.answer, rtc.ice, line {state}, preview {jpeg} (base64, 12 a second) and, while vcam is
+//                       on, ring {name} once and frame {n} up to 30 a second: where in it the picture is (camring.h, camout.h)
 // Through WebRTC (rtc.cpp) both speak as today's windows do: share is told start, rtc2.answer, rtc2.ice, rtc.detail and
 // says rtc2.offer, rtc2.ice, {status} and stats, for one session; a KDE window's and its menus' are all in the window's program,
 // which is told geometry and stop too. view is told rtc.offer, rtc.ice, stream.stop and says rtc.answer, rtc.ice.
+#include "../engine/camring.h"
+#include "../engine/crypto.h"
+#include "../engine/js.h"
 #include "../engine/json.h"
+#include "camout.h"
 #include "rtc.h"
 #include "screen.h"
 #include "screensound.h"
@@ -153,7 +161,7 @@ private:
 
 class Viewer {
 public:
-  Viewer() : view_(View::make(true, "TwinDesk")) {
+  explicit Viewer(bool hidden) : view_(View::make(true, "TwinDesk", hidden)) {
     view_->onWindow([this](const char *what) {
       say({{"say", "window"}, {"what", what}});
       if (!strcmp(what, "failed")) over_ = true;
@@ -195,6 +203,8 @@ public:
     else if (op.is("leave")) leave(), view_->clear();
     else if (op.is("title")) view_->title(m["title"].s());
     else if (op.is("front")) view_->front();
+    else if (op.is("full")) view_->full(m["on"].yes());
+    else if (op.is("top")) view_->top(m["on"].yes());
     else if (op.is("input")) view_->input(m["on"].yes());
     else if (op.is("audio")) sound_.volume(m["on"].yes(), m["volume"].num(1));
   }
@@ -277,6 +287,71 @@ private:
   std::unique_ptr<View> view_; // last: its thread uses all of the above
 };
 
+// A web device's camera: shared/web/webrecv-renderer.js with vcam-feed.js.
+class Camera {
+public:
+  Camera() : view_(View::make(false, "")) {
+    view_->pixels = [this](const Pixels &p) { picture(p); };
+  }
+  ~Camera() { watching_.reset(); }
+  void line(const std::string &text) {
+    Json m;
+    if (!Json::parse(text, m)) return;
+    const Json &t = m["t"];
+    if (t.is("rtc.offer")) {
+      watching_.reset(), view_->clear();
+      session_ = m["session"];
+      watching_ = std::make_unique<RtcViewer>(*view_, none_, m, false, say);
+    } else if (t.is("rtc.ice")) {
+      if (watching_ && m["session"].text() == session_.text()) watching_->ice(m);
+    } else if (t.is("stream.stop")) watching_.reset(), view_->clear();
+    else if (m["op"].is("camera")) {
+      std::lock_guard<std::mutex> l(m_);
+      vcam_ = m["vcam"].yes(), mirror_ = m["mirror"].yes();
+      const int r = m["rotate"].i();
+      rotate_ = r == 90 || r == 180 || r == 270 ? r : 0;
+    }
+  }
+
+private:
+  void picture(const Pixels &p) { // on the decoder's thread
+    if (p.w < 2 || p.h < 2) return;
+    bool vcam, mirror;
+    int rotate;
+    {
+      std::lock_guard<std::mutex> l(m_);
+      vcam = vcam_, mirror = mirror_, rotate = rotate_;
+    }
+    const uint64_t now = clockUs();
+    if (vcam && now - frame_ >= 1000000 / 30 - 3000) {
+      frame_ = now;
+      if (!ring_ && !tried_) {
+        const std::string name = "td-cam-" + randomHex(8);
+        tried_ = true, ring_ = CamRing::open(name, true);
+        if (ring_) say({{"say", "ring"}, {"name", name}});
+      }
+      if (ring_) {
+        at_ = (at_ + 1) % CamRing::kPlaces;
+        camout::frame(p, rotate, mirror, ring_->place(at_));
+        say({{"say", "frame"}, {"n", at_}});
+      }
+    }
+    if (now - preview_ >= 80000) preview_ = now, say({{"say", "preview"}, {"jpeg", js::base64(camout::preview(p, rotate, mirror))}});
+  }
+
+  std::mutex m_;
+  bool vcam_ = false, mirror_ = false;
+  int rotate_ = 0;
+  uint64_t frame_ = 0, preview_ = 0; // the decoder's, as the next
+  bool tried_ = false;
+  int at_ = 0;
+  std::unique_ptr<CamRing> ring_;
+  Json session_;
+  ScreenSoundIn none_;
+  std::unique_ptr<View> view_; // its thread uses all of the above
+  std::unique_ptr<RtcViewer> watching_; // last: it speaks to the view
+};
+
 } // namespace
 
 int main(int argc, char **argv) {
@@ -291,14 +366,17 @@ int main(int argc, char **argv) {
     Sharer s;
     runProgram([&](const std::string &l) { s.line(l); }, [&] { s.tick(); }, [&] { return s.over(); });
   } else if (what == "view") {
-    Viewer v;
+    Viewer v(argc > 2 && !strcmp(argv[2], "hidden"));
     runProgram([&](const std::string &l) { v.line(l); }, [&] { v.tick(); }, [&] { return v.over(); });
 #ifdef __linux__
   } else if (what == "portal") {
     return runPortal();
 #endif
+  } else if (what == "camera") {
+    Camera c;
+    runProgram([&](const std::string &l) { c.line(l); }, [] {}, [] { return false; });
   } else {
-    std::cerr << "tdscreen monitors | share | view\n";
+    std::cerr << "tdscreen monitors | share | view | camera\n";
     return 2;
   }
   return 0;

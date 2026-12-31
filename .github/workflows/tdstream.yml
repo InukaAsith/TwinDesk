@@ -326,11 +326,11 @@ jobs:
           o=$(brew --prefix openssl@3)
           cd native/engine && mkdir -p out
           W="clang++ -I$o/include -std=c++17 -O1 -g -Wall -Wextra -Werror -Wno-missing-field-initializers -fsanitize=address,undefined -fno-sanitize-recover=all"
-          w="webhub webhttp webserver webcert webpush mdnshost https http web loop lantype discovery places disk"
-          for f in $w test/webhub; do $W -c $f.cpp -o out/w-$(basename $f)$([ $f = test/webhub ] && echo -test).o & done; wait
-          $W out/w-*.o -L$o/lib -framework Security -framework CoreFoundation -lssl -lcrypto -o out/webhub-test
+          w="webhub webhttp webserver webcert webpush mdnshost https http web loop lantype discovery places disk webhost webcap webrecv pcmedia mpris program child pcscreen remoteinput"
+          for f in $w; do $W -c $f.cpp -o out/w-$f.o & done; wait
+          for t in webhub webhost; do $W test/$t.cpp out/w-*.o -L$o/lib -framework Security -framework CoreFoundation -lssl -lcrypto -o out/$t-test & done; wait
           npm install --silent --no-save --prefix out ws@8 >/dev/null
-          node test/webhub.js out/webhub-test 120 $(($(date +%s) % 1000000))
+          node test/webhost.js out/webhost-test && node test/webhub.js out/webhub-test 120 $(($(date +%s) % 1000000))
       # Desktops, opened and moved windows, what's in front.
       - if: ${{ !cancelled() }}
         run: |

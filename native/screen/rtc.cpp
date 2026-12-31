@@ -170,7 +170,8 @@ RtcViewer::RtcViewer(View &view, ScreenSoundIn &sound, const Json &m, bool stead
   auto &p = *line_.peer;
   p.ice = rtc::Ice::parse(m["ice"]);
   p.showAtOnce = !steady;
-  p.add(true, false, {rtc::Codec::H265, rtc::Codec::H264}); // the sender decides
+  if (m["codecs"].is("h264")) p.add(true, false, {rtc::Codec::H264}); // a browser offers whatever it can, and H.265 isn't decoded everywhere
+  else p.add(true, false, {rtc::Codec::H265, rtc::Codec::H264}); // the sender decides
   p.add(false, false, {rtc::Codec::Opus}); // where the sharer has sound with it
   p.onCandidate = [this](const std::string &c, const std::string &mid, int index) { say_(candidate("rtc.ice", session_, c, mid, index)); };
   p.onState = [this](rtc::Peer::State s) { say_(Json{{"say", "line"}, {"session", session_}, {"state", name(s)}}); };

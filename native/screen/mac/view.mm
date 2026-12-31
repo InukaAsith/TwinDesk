@@ -47,7 +47,7 @@ namespace td {
 
 class MacView final : public View {
 public:
-  MacView(bool window, const std::string &title) {
+  MacView(bool window, const std::string &title, bool hidden) {
     if (!window) return;
     device_ = MTLCreateSystemDefaultDevice();
     if (!device_) return;
@@ -77,7 +77,7 @@ public:
     window_.collectionBehavior = NSWindowCollectionBehaviorFullScreenPrimary;
     window_.contentView.layer = layer_;
     window_.contentView.wantsLayer = YES;
-    [window_ makeKeyAndOrderFront:nil];
+    if (!hidden) [window_ makeKeyAndOrderFront:nil];
   }
 
   ~MacView() override {
@@ -120,6 +120,10 @@ public:
     [window_ deminiaturize:nil];
     [window_ makeKeyAndOrderFront:nil];
   }
+  void full(bool on) override {
+    if (window_ && on != ((window_.styleMask & NSWindowStyleMaskFullScreen) != 0)) [window_ toggleFullScreen:nil];
+  }
+  void top(bool on) override { window_.level = on ? NSFloatingWindowLevel : NSNormalWindowLevel; }
 
   bool frame(const uint8_t *data, size_t len, uint32_t at) override {
     Picture p;
@@ -191,7 +195,21 @@ private:
     auto *self = static_cast<MacView *>(ctx);
     if (status != noErr || !img) return;
     if (self->pipeline_) self->draw(img);
+    if (self->pixels) self->hand(img);
     if (self->decoded) self->decoded(uint32_t(uintptr_t(ref)), (int)CVPixelBufferGetWidth(img), (int)CVPixelBufferGetHeight(img));
+  }
+
+  void hand(CVPixelBufferRef px) {
+    if (CVPixelBufferLockBaseAddress(px, kCVPixelBufferLock_ReadOnly) != kCVReturnSuccess) return;
+    Pixels p;
+    p.y = (const uint8_t *)CVPixelBufferGetBaseAddressOfPlane(px, 0), p.u = (const uint8_t *)CVPixelBufferGetBaseAddressOfPlane(px, 1), p.v = p.u + 1;
+    p.yStride = (int)CVPixelBufferGetBytesPerRowOfPlane(px, 0), p.cStride = (int)CVPixelBufferGetBytesPerRowOfPlane(px, 1), p.cStep = 2;
+    p.w = (int)CVPixelBufferGetWidth(px), p.h = (int)CVPixelBufferGetHeight(px);
+    CFTypeRef m = CVBufferCopyAttachment(px, kCVImageBufferYCbCrMatrixKey, nullptr);
+    p.bt709 = m && CFEqual(m, kCVImageBufferYCbCrMatrix_ITU_R_709_2);
+    if (m) CFRelease(m);
+    pixels(p);
+    CVPixelBufferUnlockBaseAddress(px, kCVPixelBufferLock_ReadOnly);
   }
 
   void draw(CVPixelBufferRef px) {
@@ -241,6 +259,6 @@ private:
   TDWindow *delegate_ = nil;
 };
 
-std::unique_ptr<View> View::make(bool window, const std::string &title) { return std::make_unique<MacView>(window, title); }
+std::unique_ptr<View> View::make(bool window, const std::string &title, bool hidden) { return std::make_unique<MacView>(window, title, hidden); }
 
 } // namespace td
