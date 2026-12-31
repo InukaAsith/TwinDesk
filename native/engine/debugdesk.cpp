@@ -396,7 +396,7 @@ void DebugDesk::send(const J &j) {
       j->said.set("sha256", sha), j->said.set("sent", 0), say(j, "sending");
       const double P = double(MeshDebug::kPiece);
       // The first piece alone (it starts the file there), then kWindow at a time, the last one alone (it checks the whole file).
-      piece(j, 0, 0, [this, j, P] {
+      piece(j, 0, [this, j, P] {
         j->said.set("sent", std::min(P, j->size)), j->said.set("at", double(clock_.now())), j->at = P;
         const auto next = std::make_shared<std::function<void()>>();
         *next = [this, j, P, w = std::weak_ptr<std::function<void()>>(next)] {
@@ -406,10 +406,10 @@ void DebugDesk::send(const J &j) {
           for (; j->at < last && l.size() < size_t(kWindow); j->at += P) l.push_back(j->at);
           if (l.empty()) {
             const auto end = [this, j] { j->said.set("sent", j->size), j->in = nullptr, install(j); };
-            return last > 0 ? piece(j, last, 0, end) : end();
+            return last > 0 ? piece(j, last, end) : end();
           }
           const auto left = std::make_shared<size_t>(l.size());
-          for (const double at : l) piece(j, at, 0, [this, j, P, left, again, to = l.back()] {
+          for (const double at : l) piece(j, at, [this, j, P, left, again, to = l.back()] {
             if (--*left) return;
             j->said.set("sent", std::min(j->size, to + P)), j->said.set("at", double(clock_.now()));
             (*again)();
@@ -421,9 +421,9 @@ void DebugDesk::send(const J &j) {
   });
 }
 
-void DebugDesk::piece(const J &j, double at, int tries, std::function<void()> then) {
+void DebugDesk::piece(const J &j, double at, std::function<void()> then) {
   if (!j->in) return; // given up
-  on_.away([this, alive = alive_, j, in = j->in, at, tries, then = std::move(then)]() -> std::function<void()> {
+  on_.away([this, alive = alive_, j, in = j->in, at, then = std::move(then)]() -> std::function<void()> {
     const auto b = std::make_shared<std::string>(size_t(std::min(double(MeshDebug::kPiece), j->size - at)), 0);
     {
       const std::lock_guard<std::mutex> l(*j->lock);
@@ -433,14 +433,19 @@ void DebugDesk::piece(const J &j, double at, int tries, std::function<void()> th
     return [=] {
       if (!*alive || !j->in) return;
       if (b->empty() && j->size > 0) return failed(j, "it couldn’t be read");
-      mesh_->ask(j->id, "put", Json{{"name", j->name}, {"size", j->size}, {"sha256", j->sha}, {"at", at}}, [=](const DebugAnswer &a) {
-        if (!*alive || !j->in) return;
-        if (a.error.empty()) return then();
-        if (tries >= 2 || (a.error != "timeout" && a.error != "unreachable")) return failed(j, a.error);
-        clock_.after(2000, [=] { if (*alive) piece(j, at, tries + 1, then); });
-      }, b.get());
+      send(j, at, 0, b, then);
     };
   });
+}
+
+// Tried again though another piece failed meanwhile, as today.
+void DebugDesk::send(const J &j, double at, int tries, std::shared_ptr<std::string> b, std::function<void()> then) {
+  mesh_->ask(j->id, "put", Json{{"name", j->name}, {"size", j->size}, {"sha256", j->sha}, {"at", at}}, [=, alive = alive_](const DebugAnswer &a) {
+    if (!*alive) return;
+    if (a.error.empty()) return j->in ? then() : void();
+    if (tries >= 2 || (a.error != "timeout" && a.error != "unreachable")) return j->in ? failed(j, a.error) : void();
+    clock_.after(2000, [=] { if (*alive) send(j, at, tries + 1, b, then); });
+  }, b.get());
 }
 
 void DebugDesk::install(const J &j) {

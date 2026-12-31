@@ -83,7 +83,8 @@ private:
   void say(const J &j, const char *state);
   void failed(const J &j, const std::string &error);
   void send(const J &j);
-  void piece(const J &j, double at, int tries, std::function<void()> then);
+  void piece(const J &j, double at, std::function<void()> then);
+  void send(const J &j, double at, int tries, std::shared_ptr<std::string> b, std::function<void()> then);
   void install(const J &j);
   void back(const J &j);
 
