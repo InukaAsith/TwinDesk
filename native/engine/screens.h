@@ -35,6 +35,10 @@ public:
     std::function<void(const std::string &)> log;
     std::function<void(std::function<void(std::string label, std::string error)>)> sound; // this computer's, to go with the screen: Loopback's
     std::function<void()> soundOff;
+    // Of a window's stream (window(), below), as Sender's.
+    std::function<void(int session, const std::string &status, const std::string &error)> windowState;
+    std::function<void(int session, const Json &)> windowStats;
+    std::function<std::string()> kdeCapture; // KdeMoves::binary
     std::function<Json()> playing; // {on, volume}: Receive screen's own (monitor.mute, monitor.volume)
   };
 
@@ -55,6 +59,13 @@ public:
   void findMonitors(); // and again when they may have changed
   Json view() const;
 
+  // This computer's apps on the other one (appwindows.h): a window's stream, or a menu's over it.
+  int window(const Json &opts) { return sender_.start(opts); } // as Sender::start
+  void windowInset(int session, const Json &inset) { sender_.inset(session, inset); }
+  void windowGeometry(int session, const Json &info) { sender_.windowGeometry(session, info); }
+  void windowStop(int session, bool tell = true) { sender_.stop(session, tell); }
+  bool windowLive(int session) const { return sender_.live(session); }
+
 private:
   PcScreen::Hooks pcScreenHooks();
   Sender::Hooks senderHooks();
@@ -66,6 +77,7 @@ private:
   void stats(int s, const Json &m);
   void ended(int session, const std::string &status, const std::string &error);
   void toWin(const Json &m);
+  bool app(int session) const;
   // viewer
   void openWindow();
   void touched(const Json &m);
@@ -84,7 +96,13 @@ private:
   int sending_ = 0, watched_ = 0; // TdStream's sessions, ours out and theirs in
   Json watching_; // WebRTC's in: its session
   ScreenRect rect_;
-  std::map<int, std::unique_ptr<Child>> windows_; // what sends through WebRTC, by session
+  struct Sending {
+    std::shared_ptr<Child> child; // a menu's is its window's
+    bool app = false; // a window, not the screen
+    int number = 0;
+  };
+  int children_ = 0;
+  std::map<int, Sending> windows_; // what sends through WebRTC, by session
   bool live_ = false, audio_ = false; // audio_: the screen that comes has sound
   bool noTds_ = false; // its packets don't get through here: WebRTC until the next session, or another way to it
   Json out_, in_; // the last stats

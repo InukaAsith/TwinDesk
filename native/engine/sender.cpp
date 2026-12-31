@@ -63,6 +63,10 @@ void Sender::inset(int session, const Json &inset) {
   if (live(session)) on_.toWin(Json{{"t", "inset"}, {"session", session}, {"inset", inset}});
 }
 
+void Sender::windowGeometry(int session, const Json &info) {
+  if (live(session)) on_.toWin(Json{{"t", "geometry"}, {"session", session}, {"info", info}});
+}
+
 void Sender::stop(int session, bool tell) {
   if (!live_.erase(session)) return;
   detailOwners_.erase(session);

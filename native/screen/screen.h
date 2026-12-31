@@ -16,6 +16,8 @@ namespace td {
 // µs on the clock the stamps use.
 uint64_t clockUs();
 
+class Grab; // Linux' (linux/grab.h)
+
 struct ShareOptions {
   uint32_t display = 0; // the system's id; 0: the main one
   int width = 0, height = 0; // 0: as the display is
@@ -26,6 +28,11 @@ struct ShareOptions {
   int x = 0, y = 0, w = 0, h = 0;
   int pipewireFd = -1;
   uint32_t pipewireNode = 0;
+  // An app's window instead: by the system's number for it, or pictures from elsewhere (KDE's: linux/kde.h). As large as the
+  // window is, up to width × height, and it follows it.
+  uint64_t window = 0;
+  std::shared_ptr<Grab> grab;
+  bool follow = false;
 };
 
 struct ShareStats {
@@ -33,6 +40,7 @@ struct ShareStats {
   double encodeMs = 0;                           // the last one
   bool hardware = false;
   uint8_t codec = 0;
+  int width = 0, height = 0; // a window's, which has its own
 };
 
 class Share {
@@ -43,6 +51,8 @@ public:
   virtual std::string error() const = 0;
   // Another size from the next picture on (a phone that zooms in).
   virtual void size(int, int) {}
+  // An app window's invisible border (GTK's shadow), cut off from the next picture on.
+  virtual void inset(int /*left*/, int /*right*/, int /*top*/, int /*bottom*/) {}
   static std::unique_ptr<Share> start(To to, const ShareOptions &);
   static bool h265(); // is there an encoder in hardware for it?
 };

@@ -54,6 +54,10 @@ int main(int, char **argv) {
     s.inputAllowed = [] { return true; };
     s.input = [&](const Json &m, const ScreenRect &) { say(Json::List{"input", m}); };
     s.config = [&] { return cfg; };
+    s.windowState = [&](int n, const std::string &status, const std::string &error) { say(Json::List{"window", Json{{"session", n}, {"status", status}, {"error", error}}}); };
+    s.windowStats = [&](int, const Json &m) { say(Json::List{"window", m}); };
+    std::string kdeCapture;
+    s.kdeCapture = [&] { return kdeCapture; };
     s.sound = [&](auto fn) { fn(sound, ""); };
     s.playing = [&] { return Json{{"on", !mute}, {"volume", 1}}; };
     s.log = [&](const std::string &t) { say(Json::List{"log", t}); };
@@ -139,6 +143,10 @@ int main(int, char **argv) {
           if (m.has("steady")) cfg.steady = m["steady"].yes();
           screens->pcScreen().apply();
         }
+        else if (op == "window") kdeCapture = m["o"]["kdeCapture"].s(), say(Json::List{"started", screens->window(m["o"])});
+        else if (op == "geometry") screens->windowGeometry(m["session"].i(), m["info"]);
+        else if (op == "inset") screens->windowInset(m["session"].i(), m["inset"]);
+        else if (op == "stop") screens->windowStop(m["session"].i());
         else if (op == "hear") screens->message(m["m"], &android); // as if the other side had said it
       }
     });
