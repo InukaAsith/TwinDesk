@@ -8,7 +8,6 @@ namespace td {
 
 namespace {
 constexpr int kStart = 120000; // how long Start on the phone may take
-constexpr size_t kFrame = 8u << 20;
 constexpr int kNotification = 83; // the keycode
 
 double num(const Json &v) {
@@ -16,33 +15,26 @@ double num(const Json &v) {
   return d > 0 && d < 100000 ? std::floor(d + 0.5) : 0;
 }
 bool phone(const std::string &os) { return os == "android" || os == "ios"; }
-uint64_t big(const std::string &b, size_t at, int n) {
-  uint64_t v = 0;
-  for (int k = 0; k < n; k++) v = v << 8 | uint8_t(b[at + k]);
-  return v;
-}
 } // namespace
 
-NativeScreen *NativeScreens::find(const std::string &secret) const {
-  for (NativeScreen *s : live_) if (s->secret() == secret && !s->closed()) return s;
+Mirrored *NativeScreens::find(const std::string &secret) const {
+  for (Mirrored *s : live_) if (s->secret_ == secret && !s->closed_) return s;
   return nullptr;
 }
 void NativeScreens::state(const Json &m) { // the one it's for, or the newest
-  NativeScreen *s = m["key"].kind() == Json::String ? find(m["key"].s()) : nullptr;
+  Mirrored *s = m["key"].kind() == Json::String ? find(m["key"].s()) : nullptr;
   if (!s && !live_.empty()) s = live_.back();
   if (s) s->state(m);
 }
 void NativeScreens::closeAll(const std::string &why) {
-  for (NativeScreen *s : std::list<NativeScreen *>(live_))
-    if (std::find(live_.begin(), live_.end(), s) != live_.end()) s->close({why, "", Json()});
+  for (Mirrored *s : std::list<Mirrored *>(live_))
+    if (std::find(live_.begin(), live_.end(), s) != live_.end()) s->shut({why, "", Json()});
 }
 
 NativeScreen::NativeScreen(Clock &clock, NativeScreens &all, Options o, Hooks h, std::string secret)
-    : clock_(clock), all_(all), o_(o), h_(std::move(h)), secret_(std::move(secret)), input_(clock, [this](const Json &m) { h_.send(m); }) {}
+    : Mirrored(all, std::move(secret)), clock_(clock), o_(o), h_(std::move(h)), input_(clock, [this](const Json &m) { h_.send(m); }) {}
 NativeScreen::~NativeScreen() {
-  all_.live_.remove(this);
   if (timer_) clock_.cancel(timer_);
-  if (drop_) drop_();
 }
 
 void NativeScreen::start(std::function<void(const Scrcpy::Why *)> done) {
@@ -53,7 +45,7 @@ void NativeScreen::start(std::function<void(const Scrcpy::Why *)> done) {
   const std::optional<Peer> c = h_.peer();
   if (!c || !phone(c->os)) return refuse("the connection closed");
   if (c->ble) return refuse("Screens need Wi-Fi: the phone is connected through Bluetooth");
-  all_.live_.push_back(this);
+  live();
   Json m{{"t", "phone.mirror.want"}, {"on", true}, {"key", secret_}, {"maxSize", o_.maxSize}, {"bitrate", o_.videoBitRate ? o_.videoBitRate : 8000000}, {"fps", o_.maxFps ? o_.maxFps : 60}};
   if (c->os == "ios" && h_.airplay) {
     const auto [name, off] = h_.airplay();
@@ -69,7 +61,7 @@ void NativeScreen::fail(const std::string &key) {
   const Scrcpy::Why w{key, key, Json()};
   const auto done = std::exchange(done_, nullptr);
   const std::weak_ptr<bool> alive = alive_;
-  close(w);
+  shut(w);
   if (done && !alive.expired()) done(&w);
 }
 
@@ -86,7 +78,7 @@ void NativeScreen::state(const Json &m) {
     on_ = true;
     if (timer_) clock_.cancel(std::exchange(timer_, 0));
     if (const auto done = std::exchange(done_, nullptr)) done(nullptr);
-  } else if (on_) close({"stopped", "", Json()});
+  } else if (on_) shut({"stopped", "", Json()});
 }
 
 void NativeScreen::stop() {
@@ -94,58 +86,40 @@ void NativeScreen::stop() {
     const auto c = h_.peer();
     if (c && phone(c->os)) h_.send(Json{{"t", "phone.mirror.want"}, {"on", false}, {"key", secret_}});
   }
-  close({"stopped", "", Json()});
+  shut({"stopped", "", Json()});
   if (done_) clock_.after(0, [done = std::exchange(done_, nullptr)] {}); // never answered then; it may be all that keeps this
 }
 
-void NativeScreen::close(const Scrcpy::Why &w) {
+void NativeScreen::shut(const Scrcpy::Why &w) {
   if (std::exchange(closed_, true)) return;
-  all_.live_.remove(this);
   if (timer_) clock_.cancel(std::exchange(timer_, 0));
-  stream_ = 0;
-  if (const auto drop = std::exchange(drop_, nullptr)) drop();
+  over();
   h_.closed(w);
 }
 
 // ---- the picture: scrcpy's packets ----
 
-int NativeScreen::stream(std::function<void()> drop) {
+int Mirrored::stream(std::function<void()> drop) {
   if (const auto old = std::exchange(drop_, std::move(drop))) old();
-  buf_.clear(), head_ = false;
+  in_.clear();
   return stream_ = ++streams_;
 }
 
-bool NativeScreen::feed(int stream, std::string_view b) {
-  const std::weak_ptr<bool> alive = alive_;
+bool Mirrored::feed(int stream, std::string_view b) {
   if (closed_ || stream != stream_) return false;
-  size_t at = 0; // a frame's bytes are copied once: straight to where they stay
-  const auto fill = [&](size_t n) {
-    const size_t k = std::min(n - buf_.size(), b.size() - at);
-    buf_.append(b.substr(at, k)), at += k;
-    return buf_.size() == n;
-  };
-  for (;;) {
-    if (!head_) {
-      if (!fill(12)) return true;
-      const std::string h = std::exchange(buf_, {});
-      if (uint8_t(h[0]) & 0x80) {
-        const uint32_t w = uint32_t(big(h, 4, 4)), t = uint32_t(big(h, 8, 4));
-        if (w && t && w < 16384 && t < 16384) width_ = w, height_ = t, h_.size(w, t);
-      } else {
-        want_ = big(h, 8, 4), flags_ = big(h, 0, 8);
-        if (want_ > kFrame) return stream_ = 0, drop_ = nullptr, false;
-        head_ = true;
-      }
-    } else {
-      if (!fill(want_)) return true;
-      head_ = false;
-      Scrcpy::Frame f;
-      f.config = flags_ >> 62 & 1, f.key = flags_ >> 61 & 1, f.pts = int64_t(flags_ & ((uint64_t(1) << 61) - 1)), f.data = std::exchange(buf_, {});
-      h_.video(std::move(f));
-    }
-    if (alive.expired() || closed_ || stream != stream_) return false;
-  }
+  const std::weak_ptr<bool> here = here_;
+  const auto on = [&] { return !here.expired() && !closed_ && stream == stream_; };
+  const auto fed = in_.feed(b, [&](uint32_t w, uint32_t h) { return sized(w, h), on(); }, [&](Scrcpy::Frame &&f) { return framed(std::move(f)), on(); });
+  if (fed == Packets::Rubbish) stream_ = 0, drop_ = nullptr;
+  return fed == Packets::More;
 }
+
+void Mirrored::over() {
+  all_.live_.remove(this);
+  stream_ = 0;
+  if (const auto drop = std::exchange(drop_, nullptr)) drop();
+}
+Mirrored::~Mirrored() { over(); }
 
 // ---- input ----
 

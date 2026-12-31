@@ -620,18 +620,18 @@ bool AppAndroid::asked(const HttpServer::AskedPtr &a) const {
 bool AppAndroid::request(const HttpServer::AskedPtr &a) {
   if (a->request.path != NativeScreens::kPath) return false;
   const std::string *key = a->request.header(NativeScreens::kHeader);
-  NativeScreen *const s = a->request.method == "POST" && key ? natives_.find(*key) : nullptr;
+  Mirrored *const s = a->request.method == "POST" && key ? natives_.find(*key) : nullptr;
   if (!s) return a->answer(403), true;
   a->idle(60000);
   const std::weak_ptr<HttpServer::Asked> weak = a;
   const int n = s->stream([weak] { if (const auto x = weak.lock()) x->destroy(); });
   // Looked for again each time: its window may have closed.
   a->onData = [this, weak, n, k = *key](std::string_view b) {
-    NativeScreen *const s = natives_.find(k);
+    Mirrored *const s = natives_.find(k);
     if (s && s->feed(n, b)) return;
     if (const auto x = weak.lock()) x->destroy();
   };
-  const auto end = [this, n, k = *key] { if (NativeScreen *const s = natives_.find(k)) s->end(n); };
+  const auto end = [this, n, k = *key] { if (Mirrored *const s = natives_.find(k)) s->end(n); };
   a->onEnd = [weak, end] {
     end();
     if (const auto x = weak.lock()) x->answer(200);
