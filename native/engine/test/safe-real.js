@@ -1,5 +1,5 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
-// safe.cpp and identity.cpp with this system's own Keychain or DPAPI, against a real Electron: run by Electron on a Mac or
+// safe.cpp and identity.cpp with this system's own keyring, Keychain or DPAPI, against a real Electron: run by Electron on Linux, a Mac or
 // Windows, `electron safe-real.js <safe-test> <folder> <1|2>`. 1: Electron is there first. 2: the engine was.
 'use strict';
 const { app, safeStorage } = require('electron');
