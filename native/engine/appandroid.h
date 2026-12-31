@@ -3,9 +3,10 @@
 // (phoneview.h, today's page in the shell's window), the mouse and keyboard on it (phonekvm.h, on input's thread), its screen without
 // wireless debugging (nativescreen.h), and what it says of itself. An iPhone's screen and microphone go through it too.
 #pragma once
+#include "androidfull.h"
 #include "apppart.h"
-#include "fetch.h"
 #include "http.h"
+#include "mirrorsave.h"
 #include "phonebridge.h"
 #include "phonehub.h"
 #include "phoneshow.h"
@@ -35,6 +36,8 @@ public:
     std::unique_ptr<Adb> adb;
     std::unique_ptr<AdbUse> use;
     std::vector<std::pair<std::weak_ptr<bool>, std::function<void()>>> found; // it's known now whether it's there
+    std::shared_ptr<bool> alive = std::make_shared<bool>(true);
+    std::unique_ptr<ShowThread> shows; // the last: it ends first
   };
   AppAndroid(AppPart part, Hooks h, std::shared_ptr<Shared> shared);
   ~AppAndroid(); // letGo() first
@@ -72,25 +75,17 @@ public:
 private:
   struct Hand;
   struct Window;
-  struct Recording {
-    std::FILE *file;
-    std::string path, id;
-    uint64_t bytes;
-  };
   PhoneBridge::Peer peer(const AppPeer &p) const { return {p.deviceId, p.name, p.os, p.address, p.ble ? "ble" : "ip", session_}; }
   void info(const Json &m);
   void reset();
   void sessionOver(int n); // a control session is: its phone may rest
   void changed();
   std::shared_ptr<PhoneShow> show(int id, const PhoneViews::Want &w, PhoneViews::ShowHooks h);
-  void apk(std::function<void(double)> progress, std::function<void(const std::string &, const std::string &)> done);
   void install(const Json &paths);
   void installNext();
   void qrCode(bool on);
   bool rail(int id, const Json &m);
-  void record(int id, const Json &m);
-  void recorded(int id, const std::string &error = "");
-  std::string folder(const char *name) const; // Pictures or Videos › TwinDesk
+  MirrorSave &keeps();
   void popup(const char *kind, const Json &text) { h_.popup(kind, text); }
 
   const AppPart p_;
@@ -104,7 +99,6 @@ private:
   std::unique_ptr<AdbQr> code_;
   Json qrState_;
   std::map<int, Window *> windows_;
-  std::map<int, Recording> records_;
   std::shared_ptr<Hand> hand_; // input's thread's
   std::map<int, std::string> using_; // the control sessions' phones
   PhoneKvm::State state_;
@@ -113,7 +107,8 @@ private:
   Json info_, state0_, apps_ = Json::List{}, profiles_ = Json::List{}; // state0_: adb.state
   std::string wallpaper_, of_;
   int assets_ = 0;
-  std::unique_ptr<Fetch> asking_, fetching_;
+  std::unique_ptr<AndroidFull> full_;
+  std::unique_ptr<MirrorSave> keeps_; // with the first picture
   struct {
     std::vector<std::string> left, failed;
     std::string why, first;

@@ -261,6 +261,7 @@ jobs:
       - run: |
           o=$(brew --prefix openssl@3); cd native/engine
           export CXX="clang++ -I$o/include -L$o/lib -Wno-unused-command-line-argument"
+          mkdir -p out
           clang++ -I$o/include -L$o/lib -std=c++17 -O1 -g -Wall -Wextra -Werror -Wno-missing-field-initializers -fsanitize=address,undefined -fno-sanitize-recover=all -fobjc-arc fetch.cpp fetch_mac.mm updates.cpp selfupdate.cpp loop.cpp program.cpp disk.cpp test/updates.cpp -o out/updates-test -lcrypto -framework Foundation
           node test/updates.js out/updates-test $(($(date +%s) % 1000000))
           test/updates-real.sh
@@ -280,6 +281,26 @@ jobs:
           node test/notifs.js out/notifs-test 63 $(($(date +%s) % 1000000))
           $CXX -std=c++17 -O1 -g -Wall -Wextra -Werror -Wno-missing-field-initializers -fsanitize=address,undefined -fno-sanitize-recover=all loop.cpp web.cpp http.cpp child.cpp program.cpp adb.cpp callaudio.cpp callsound.cpp test/callaudio.cpp -o out/callaudio-test -lssl -lcrypto
           node test/callaudio.js out/callaudio-test 160 $(($(date +%s) % 1000000))
+          $CXX -std=c++17 -O1 -g -Wall -Wextra -Werror -Wno-missing-field-initializers -fsanitize=address,undefined -fno-sanitize-recover=all loop.cpp disk.cpp places.cpp phonebackup.cpp vcard.cpp test/phonebackup.cpp -o out/phonebackup-test -lcrypto
+          node test/phonebackup.js out/phonebackup-test 120 $(($(date +%s) % 1000000))
+          $CXX -std=c++17 -O1 -g -Wall -Wextra -Werror -Wno-missing-field-initializers -fsanitize=address,undefined -fno-sanitize-recover=all loop.cpp places.cpp disk.cpp phonehub.cpp phoneout.cpp phonetray.cpp test/phoneout.cpp -o out/phoneout-test -lcrypto
+          node test/phoneout.js out/phoneout-test 120 $(($(date +%s) % 1000000))
+          $CXX -std=c++17 -O1 -g -Wall -Wextra -Werror -Wno-missing-field-initializers -fsanitize=address,undefined -fno-sanitize-recover=all loop.cpp web.cpp http.cpp phonehub.cpp sockets.cpp tetherrelay.cpp tether.cpp test/tether.cpp -o out/tether-test -lssl -lcrypto
+          node test/tether.js out/tether-test 80 $(($(date +%s) % 1000000))
+          $CXX -std=c++17 -O1 -g -Wall -Wextra -Werror -Wno-missing-field-initializers -fsanitize=address,undefined -fno-sanitize-recover=all loop.cpp web.cpp http.cpp program.cpp phonehub.cpp sockets.cpp weburl.cpp phonenet.cpp test/phonenet.cpp -o out/phonenet-test -lssl -lcrypto
+          node test/phonenet.js out/phonenet-test 100 $(($(date +%s) % 1000000))
+          $CXX -std=c++17 -O1 -g -Wall -Wextra -Werror -Wno-missing-field-initializers -fsanitize=address,undefined -fno-sanitize-recover=all loop.cpp web.cpp http.cpp program.cpp adb.cpp places.cpp disk.cpp weburl.cpp phonehub.cpp shareserver.cpp mounter.cpp foldershare.cpp test/foldershare.cpp -o out/foldershare-test -lssl -lcrypto
+          node test/foldershare.js out/foldershare-test 100 $(($(date +%s) % 1000000))
+          $CXX -std=c++17 -O1 -g -Wall -Wextra -Werror -Wno-missing-field-initializers -fsanitize=address,undefined -fno-sanitize-recover=all -fobjc-arc loop.cpp places.cpp disk.cpp fetch.cpp fetch_mac.mm mirrorsave.cpp androidfull.cpp test/phonesave.cpp -o out/phonesave-test -lcrypto -framework Foundation
+          node test/phonesave.js out/phonesave-test 60 $(($(date +%s) % 1000000))
+          $CXX -std=c++17 -O1 -g -Wall -Wextra -Werror -Wno-missing-field-initializers -fsanitize=address,undefined -fno-sanitize-recover=all loop.cpp web.cpp http.cpp program.cpp adb.cpp places.cpp disk.cpp weburl.cpp mounter.cpp usbadb.cpp phonemount.cpp test/phonemount.cpp -o out/phonemount-test -lssl -lcrypto
+          node test/phonemount.js out/phonemount-test 100 $(($(date +%s) % 1000000))
+          $CXX -std=c++17 -O1 -g -Wall -Wextra -Werror -Wno-missing-field-initializers -fsanitize=address,undefined -fno-sanitize-recover=all loop.cpp program.cpp places.cpp disk.cpp vcam.cpp camdriver.cpp camshare.cpp phonephoto.cpp test/cameras.cpp -o out/cameras-test -lcrypto
+          node test/cameras.js out/cameras-test 300 $(($(date +%s) % 1000000))
+          $CXX -std=c++17 -O1 -g -Wall -Wextra -Werror -Wno-missing-field-initializers -fsanitize=address,undefined -fno-sanitize-recover=all loop.cpp web.cpp places.cpp disk.cpp sockets.cpp iosnet.cpp wired.cpp test/wired.cpp -o out/wired-test -lssl -lcrypto
+          node test/wired.js out/wired-test 200 $(($(date +%s) % 1000000))
+          $CXX -std=c++17 -O1 -g -Wall -Wextra -Werror -Wno-missing-field-initializers -fsanitize=address,undefined -fno-sanitize-recover=all iosusb.cpp phonerelay.cpp androidrelay.cpp iosmesh.cpp phonekeys.cpp nativescreen.cpp phoneinput.cpp http.cpp web.cpp loop.cpp places.cpp program.cpp disk.cpp test/iosmesh.cpp -o out/iosmesh-test -lssl -lcrypto
+          node test/iosmesh.js out/iosmesh-test 100 $(($(date +%s) % 1000000))
           $CXX -std=c++17 -Wall -Wextra -Werror -Wno-missing-field-initializers -c phoneshow.cpp -o out/phoneshow.o
       # The Deck, whatever the steps before said.
       - if: ${{ !cancelled() }}

@@ -63,7 +63,7 @@ std::string HidKeyboard::report() const {
   return r;
 }
 
-bool HidKeyboard::key(PhoneControl &to, bool on, const std::string &code, bool down) {
+int usage(const std::string &code) {
   static const std::map<std::string, int> usages = [] {
     std::map<std::string, int> m{
         {"Enter", 0x28}, {"Escape", 0x29}, {"Backspace", 0x2a}, {"Tab", 0x2b}, {"Space", 0x2c}, {"Minus", 0x2d}, {"Equal", 0x2e},
@@ -81,6 +81,11 @@ bool HidKeyboard::key(PhoneControl &to, bool on, const std::string &code, bool d
     for (int i = 1; i <= 24; i++) m["F" + std::to_string(i)] = i <= 12 ? 0x3a + i - 1 : 0x68 + i - 13;
     return m;
   }();
+  const auto at = usages.find(code);
+  return at == usages.end() ? 0 : at->second;
+}
+
+bool HidKeyboard::key(PhoneControl &to, bool on, const std::string &code, bool down) {
   static const std::map<std::string, int> mods{{"ControlLeft", 1}, {"ShiftLeft", 2}, {"AltLeft", 4}, {"MetaLeft", 8}, {"ControlRight", 16}, {"ShiftRight", 32}, {"AltRight", 64}, {"MetaRight", 128}};
   static const std::string descriptor("\x05\x01\x09\x06\xa1\x01"                                                                         // Generic Desktop, Keyboard, Application
                                       "\x05\x07\x19\xe0\x29\xe7\x15\x00\x25\x01\x75\x01\x95\x08\x81\x02"                                  // 8 modifier bits
@@ -92,14 +97,14 @@ bool HidKeyboard::key(PhoneControl &to, bool on, const std::string &code, bool d
     return false;
   }
   const auto mod = mods.find(code);
-  const auto usage = usages.find(code);
-  if (mod == mods.end() && usage == usages.end()) return false; // a key such a keyboard doesn't have
+  const int its = usage(code);
+  if (mod == mods.end() && !its) return false; // a key such a keyboard doesn't have
   if (!std::exchange(made_, true)) to.uhidCreate(1, 0, 0, "TwinDesk keyboard", descriptor);
   const std::string before = report();
   if (mod != mods.end()) mods_ = down ? mods_ | mod->second : mods_ & ~mod->second;
   else {
-    const auto at = std::find(keys_.begin(), keys_.end(), usage->second);
-    if (down && at == keys_.end()) keys_.push_back(usage->second);
+    const auto at = std::find(keys_.begin(), keys_.end(), its);
+    if (down && at == keys_.end()) keys_.push_back(its);
     if (!down && at != keys_.end()) keys_.erase(at);
   }
   if (report() != before) to.uhidInput(1, report()); // a repeat: Android repeats it itself

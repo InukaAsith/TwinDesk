@@ -5,6 +5,7 @@
 #pragma once
 #include "web.h"
 #include <deque>
+#include <future>
 #include <optional>
 #include <thread>
 
@@ -24,6 +25,15 @@ private:
   const std::shared_ptr<Loop> loop_ = std::make_shared<Loop>(); // a connection that's left over keeps it
   std::thread thread_;
 };
+// Runs fn on that thread, after all that was asked of it, and waits for it: what lives there ends there.
+inline void finish(Net &net, std::function<void()> fn) {
+  std::promise<void> done;
+  net.loop()->post([&] { fn(), done.set_value(); });
+  done.get_future().wait();
+}
+
+SslCtx tlsServer(const std::string &keyPem, const std::string &certPem); // for a server of its own; null: they can't be used
+std::string addressOf(int fd); // who is at the other end
 
 // One connection's bytes. Who holds it keeps it; the loop doesn't.
 class Wire : public std::enable_shared_from_this<Wire> {
@@ -126,8 +136,10 @@ public:
   class Asked final : public Exchange { // what someone asks us
   public:
     Request request;
+    std::string from; // the address, where Handed had it
     void head(int status, uint64_t length, const std::string &lines = {}); // goes with the first bytes, or finish(). lines: headers in Content-Type's place, each with its \r\n
     void answer(int status); // with nothing in it
+    void start(int status, const std::string &lines); // as another server gave it: lines says how long it is, and what's written is as it has to be
     std::function<void()> onSent; // all of ours is with the system
 
   private:
@@ -146,8 +158,9 @@ public:
   HttpServer(const HttpServer &) = delete;
   HttpServer &operator=(const HttpServer &) = delete;
 
-  void adopt(Handed &&h) { adopt(Wire::take(loop_, net_, std::move(h.ssl), h.fd), std::move(h.bytes)); }
+  void adopt(Handed &&h) { adopt(Wire::take(loop_, net_, std::move(h.ssl), h.fd), std::move(h.bytes), std::move(h.from)); }
   bool listen(int port, bool here = false); // plain HTTP on every address, here: on 127.0.0.1 alone; false: error()
+  std::function<void(int fd)> onAccept; // takes each new connection, and hands it to adopt() or closes it
   int port() const { return port_; }
   const std::string &error() const { return error_; }
   void close(); // no new connections, and the ones nothing goes on over end
@@ -158,13 +171,14 @@ private:
     HttpServer *home; // while it's one of its connections
     std::shared_ptr<Wire> wire;
     std::string in; // came, not read yet
+    std::string from;
     AskedPtr now;
     Body body;
     int timer = 0;
     bool ended = false, busy = false, begun = false, last = false; // ended: now's body is in; begun: some of the next head is; last: no next one
   };
   using ConnPtr = std::shared_ptr<Conn>;
-  void adopt(std::shared_ptr<Wire> wire, std::string bytes); // a connection, and what came on it already
+  void adopt(std::shared_ptr<Wire> wire, std::string bytes, std::string from); // a connection, and what came on it already
   void accept();
   void feed(const ConnPtr &c, std::string_view b);
   void work(const ConnPtr &c, std::string_view b);
@@ -195,6 +209,7 @@ public:
     std::function<void()> onReady; // on a connection, and it's theirs: write() or finish() now
     std::function<void(int status)> onAnswer;
     bool answered() const { return answered_; }
+    Request answer; // its headers, once it's there
 
   private:
     friend class HttpClient;
@@ -203,7 +218,7 @@ public:
     std::weak_ptr<Conn> conn_;
     std::string key_, address_, fp_;
     int port_ = 0;
-    bool answered_ = false;
+    bool answered_ = false, bare_ = false; // bare_: asked with HEAD, so no body comes
   };
   using CallPtr = std::shared_ptr<Call>;
 

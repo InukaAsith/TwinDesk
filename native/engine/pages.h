@@ -55,6 +55,12 @@ public:
     Page(const Page &) = delete;
     Page &operator=(const Page &) = delete;
     void tell(const char *channel, const Json &v) { in(Json{{"c", channel}, {"a", Json::List{v}}}); }
+    // tell() for any thread, as long as the pipe to the window is there. What comes after its page is closed goes nowhere.
+    std::function<void(const char *channel, const Json &v)> teller() const {
+      return [&w = all_.window_, id = id, token = Json(token_).text()](const char *channel, const Json &v) {
+        w.send("win.js", Json{{"code", "window.__td&&__td(" + token + "," + Json{{"c", channel}, {"a", Json::List{v}}}.text() + ")"}, {"id", id}});
+      };
+    }
     void run(const std::string &code) { op("win.js", Json{{"code", code}}); }
     void set(const char *k, Json v) { op("win.set", Json{{"k", k}, {"v", std::move(v)}}); }
     void place(const Box &b) {

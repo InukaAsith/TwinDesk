@@ -75,6 +75,7 @@ public:
     virtual void started() = 0;
     virtual void stopped() = 0;
     virtual void offer(const Json &) {} // the shared folders'
+    virtual void message(const Json &) {} // tether.state, tether.set; phonenet.state
   };
   class Backup { // of photos, of contacts
   public:
@@ -151,6 +152,7 @@ public:
   void untap(int id) { taps_.erase(id); }
 
   Json view() const;
+  const Json &state() const { return state_; } // what the phone says it can; null: not yet
   const Json &call() const { return call_; }
   bool quietCall() const; // the phone's Do Not Disturb keeps it silent, and this computer follows that
   static std::optional<std::string> phonePath(const Json &v); // in the phone's shared storage: no way out of it

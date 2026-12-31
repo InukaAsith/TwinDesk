@@ -5,7 +5,6 @@
 #include "places.h"
 #include <cmath>
 #include <cstring>
-#include <ctime>
 #ifndef _WIN32
 #include <unistd.h>
 #endif
@@ -29,7 +28,6 @@ constexpr auto kSys = adb::Linux;
 constexpr auto kOs = PhoneKvm::Linux;
 constexpr auto kViews = PhoneViews::Linux;
 #endif
-constexpr size_t kMostPart = 64u << 20;
 
 std::string env(const char *n) {
   const char *s = std::getenv(n);
@@ -209,7 +207,12 @@ struct AppAndroid::Window final : PhoneWindow {
   std::unique_ptr<Pages::Page> page;
   Box at{0, 0, 0, 0}, in{0, 0, 0, 0}; // in: how much its frame takes, on each side
   bool min = false, seen = false, foc = false, max = false, fil = false, pin = false, loaded = false, known = false;
-  std::vector<std::pair<const char *, Json>> early; // its picture and sound, before its page is there
+  struct Stream { // its picture and sound, on the thread for them
+    std::function<void(const char *, const Json &)> tell; // none: its page isn't there yet
+    std::vector<std::pair<const char *, Json>> early;
+    void operator()(const char *what, Json m) { tell ? tell(what, m) : void(early.size() < 2000 ? early.emplace_back(what, std::move(m)) : early.back()); }
+  };
+  const std::shared_ptr<Stream> stream = std::make_shared<Stream>();
   std::shared_ptr<bool> alive = std::make_shared<bool>(true);
 
   Window(AppAndroid &a, int n) : app(a), id(n) {}
@@ -218,11 +221,13 @@ struct AppAndroid::Window final : PhoneWindow {
   void happened(const char *what) {
     app.p_.loop.post([a = &app, w = std::weak_ptr<bool>(alive), id = id, what] { if (!w.expired()) a->views_->window(id, what); });
   }
-  void stream(const char *what, Json m) { loaded ? page->tell(what, m) : void(early.size() < 2000 ? early.emplace_back(what, std::move(m)) : early.back()); }
   void event(const std::string &what, const Json &m) {
     if (what == "load" && m["at"].is("done") && !loaded) {
       loaded = true;
-      for (const auto &[c, x] : std::exchange(early, {})) page->tell(c, x);
+      app.shared_->shows->post([s = stream, tell = page->teller()] {
+        s->tell = tell;
+        for (const auto &[c, x] : std::exchange(s->early, {})) tell(c, x);
+      });
       happened("shown"), happened("loaded");
     } else if (what == "log" && m.at(1).num() >= 2) app.p_.log("[phone] window: " + js::cut(m.at(2).s(), 300));
     else if (what == "state") state(m);
@@ -278,6 +283,7 @@ struct AppAndroid::Window final : PhoneWindow {
 
 AppAndroid::Shared::Shared(Loop &loop, const fs::path &app, std::function<void(const std::string &)> log) {
   Adb::Options a;
+  const auto a_log = log;
   a.where = places_(app), a.exists = there, a.log = std::move(log);
   a.found = [this] {
     const auto l = found;
@@ -287,8 +293,26 @@ AppAndroid::Shared::Shared(Loop &loop, const fs::path &app, std::function<void(c
   use = std::make_unique<AdbUse>(loop, [this](const std::string &x, int port, Adb::Answer done) { adb->connect(x, port, std::move(done)); },
                                  [this](const std::string &serial, Adb::Done done) { adb->disconnect(serial, std::move(done)); });
   adb->watch([this](const adb::Args &x, Adb::Done done, std::function<void(Adb::Done)> go) { use->around(x, std::move(done), std::move(go)); });
+  // The pictures' and sound's thread has one too, whose commands count here as this one's do.
+  shows = std::make_unique<ShowThread>(loop, [this, &loop, app, log = a_log](Loop &its) {
+    Adb::Options o;
+    o.where = places_(app), o.exists = there;
+    o.log = [&loop, log, w = std::weak_ptr<bool>(alive)](const std::string &s) { loop.post([log, w, s] { if (!w.expired()) log(s); }); };
+    auto a = std::make_unique<Adb>(its, std::move(o));
+    a->watch([this, &loop, &its, w = std::weak_ptr<bool>(alive)](const adb::Args &x, Adb::Done done, std::function<void(Adb::Done)> go) {
+      loop.post([this, &loop, &its, w, x, done = std::move(done), go = std::move(go)] {
+        if (w.expired()) return;
+        use->around(x, [&its, w, done](const Adb::Result &r) { if (!w.expired() && done) its.post([done, r] { done(r); }); },
+                    [&its, &loop, w, go](Adb::Done back) {
+                      its.post([&loop, w, go, back = std::move(back)] { go([&loop, w, back](const Adb::Result &r) { loop.post([w, back, r] { if (!w.expired()) back(r); }); }); });
+                    });
+      });
+    });
+    return a;
+  });
 }
 AppAndroid::Shared::~Shared() {
+  shows.reset();
   if (!adb->bin().empty()) adb->killServer(); // ours only
 }
 
@@ -360,7 +384,7 @@ AppAndroid::AppAndroid(AppPart part, Hooks h, std::shared_ptr<Shared> shared) : 
   v.tap = [](int, int) {}, v.power = [](int, bool) {}; // the Mac's
   v.rail = [this](int id, const Json &m) { return rail(id, m); };
   v.ours = [](int, const std::string &) { return false; };
-  v.gone = [this](int id) { recorded(id); };
+  v.gone = [this](int id) { if (keeps_) keeps_->closed(id); };
   v.files = [this](const std::vector<std::string> &l) -> std::string {
     if (l.empty()) return "";
     h_.files(l);
@@ -397,7 +421,8 @@ AppAndroid::AppAndroid(AppPart part, Hooks h, std::shared_ptr<Shared> shared) : 
   b.connect = h_.connect;
   b.wired = [](const std::string &) { return std::string(); };
   b.finger = [] { return std::make_pair(false, Json()); };
-  b.apk = [this](std::function<void(double)> progress, std::function<void(const std::string &, const std::string &)> done) { apk(std::move(progress), std::move(done)); };
+  full_ = std::make_unique<AndroidFull>(&p_.loop, AndroidFull::Where{(p_.app / "vendor" / "twindesk-android-full.apk").u8string(), (p_.app / ".." / "android" / "dist").u8string(), h_.version, (p_.data / "android").u8string()});
+  b.apk = [this](std::function<void(double)> progress, std::function<void(const std::string &, const std::string &)> done) { full_->file(std::move(progress), std::move(done)); };
   b.log = p_.log;
   b.views = [this] {
     PhoneBridge::Views r;
@@ -437,11 +462,10 @@ AppAndroid::AppAndroid(AppPart part, Hooks h, std::shared_ptr<Shared> shared) : 
 }
 
 AppAndroid::~AppAndroid() {
-  while (!records_.empty()) recorded(records_.begin()->first);
   views_->quit();
   code_.reset(), natives_.closeAll();
   *alive_ = false, alive_.reset();
-  asking_.reset(), fetching_.reset();
+  full_.reset(), keeps_.reset(); // what it recorded so far is kept
   const auto b = std::move(bridge_);
   views_.reset();
 }
@@ -496,14 +520,16 @@ std::unique_ptr<PhoneHub::Sound> AppAndroid::sound(std::function<void()> change,
 }
 
 std::shared_ptr<PhoneShow> AppAndroid::show(int id, const PhoneViews::Want &w, PhoneViews::ShowHooks h) {
-  const auto to = [this, id, alive = std::weak_ptr<bool>(alive_)](const char *what, Json m) {
-    if (alive.expired()) return;
-    if (const auto x = windows_.find(id); x != windows_.end()) x->second->stream(what, std::move(m));
+  // What's below with `to` runs on the pictures' thread.
+  const auto x = windows_.find(id);
+  const auto to = [its = std::weak_ptr<Window::Stream>(x == windows_.end() ? nullptr : x->second->stream)](const char *what, Json m) {
+    if (const auto s = its.lock()) (*s)(what, std::move(m));
   };
-  ShowTo t;
-  t.log = p_.log;
-  t.video = [to](Scrcpy::Frame &&f) { to("phoneview:video", Json{{"config", f.config}, {"key", f.key}, {"pts", double(f.pts)}, {"data", bytes(f.data)}}); };
+  const auto picture = [to](Scrcpy::Frame &&f) { to("phoneview:video", Json{{"config", f.config}, {"key", f.key}, {"pts", double(f.pts)}, {"data", bytes(f.data)}}); };
   if (w.kind == "native") {
+    ShowTo t;
+    t.log = p_.log;
+    t.video = [picture, &on = *shared_->shows](Scrcpy::Frame &&f) { on.post([picture, f = std::make_shared<Scrcpy::Frame>(std::move(f))] { picture(std::move(*f)); }); };
     NativeScreen::Hooks n;
     n.peer = [this]() -> std::optional<NativeScreen::Peer> {
       const auto p = p_.peer();
@@ -512,15 +538,17 @@ std::shared_ptr<PhoneShow> AppAndroid::show(int id, const PhoneViews::Want &w, P
     n.send = p_.tell;
     return std::make_shared<NativeShow>(p_.loop, natives_, w, std::move(h), std::move(t), std::move(n));
   }
-  const auto its = std::make_shared<std::weak_ptr<ScrcpyShow>>();
-  t.audio = [to, its](Scrcpy::Frame &&f) {
-    if (f.config) return;
-    const auto s = its->lock();
-    s && s->opus() ? to("phoneview:netaudio", Json{{"codec", "opus"}, {"p", Json::List{js::base64(f.data)}}}) : to("phoneview:audio", bytes(f.data));
+  const auto make = [to, picture, &loop = p_.loop, log = p_.log, w = std::weak_ptr<bool>(alive_)](std::function<bool()> opus) {
+    ShowTo t;
+    t.log = [&loop, log, w](const std::string &s) { loop.post([log, w, s] { if (!w.expired()) log(s); }); };
+    t.video = picture;
+    t.audio = [to, opus = std::move(opus)](Scrcpy::Frame &&f) {
+      if (f.config) return;
+      opus() ? to("phoneview:netaudio", Json{{"codec", "opus"}, {"p", Json::List{js::base64(f.data)}}}) : to("phoneview:audio", bytes(f.data));
+    };
+    return t;
   };
-  const auto s = std::make_shared<ScrcpyShow>(p_.loop, *adb_, w, std::move(h), std::move(t), relays(*adb_, p_.app));
-  *its = s;
-  return s;
+  return std::make_shared<AwayShow>(*shared_->shows, w, std::move(h), make, relays(*adb_, p_.app));
 }
 
 void AppAndroid::changed() {
@@ -630,18 +658,18 @@ bool AppAndroid::asked(const HttpServer::AskedPtr &a) const {
 bool AppAndroid::request(const HttpServer::AskedPtr &a) {
   if (a->request.path != NativeScreens::kPath) return false;
   const std::string *key = a->request.header(NativeScreens::kHeader);
-  NativeScreen *const s = a->request.method == "POST" && key ? natives_.find(*key) : nullptr;
+  Mirrored *const s = a->request.method == "POST" && key ? natives_.find(*key) : nullptr;
   if (!s) return a->answer(403), true;
   a->idle(60000);
   const std::weak_ptr<HttpServer::Asked> weak = a;
   const int n = s->stream([weak] { if (const auto x = weak.lock()) x->destroy(); });
   // Looked for again each time: its window may have closed.
   a->onData = [this, weak, n, k = *key](std::string_view b) {
-    NativeScreen *const s = natives_.find(k);
+    Mirrored *const s = natives_.find(k);
     if (s && s->feed(n, b)) return;
     if (const auto x = weak.lock()) x->destroy();
   };
-  const auto end = [this, n, k = *key] { if (NativeScreen *const s = natives_.find(k)) s->end(n); };
+  const auto end = [this, n, k = *key] { if (Mirrored *const s = natives_.find(k)) s->end(n); };
   a->onEnd = [weak, end] {
     end();
     if (const auto x = weak.lock()) x->answer(200);
@@ -719,49 +747,6 @@ void AppAndroid::qrCode(bool on) {
 
 // ---- apps put on it ----
 
-// TwinDesk with notification access: a copy beside the app, one kept from before, or this version's from its release, checked against
-// what GitHub says of it (shared/androidfull.js).
-void AppAndroid::apk(std::function<void(double)> progress, std::function<void(const std::string &, const std::string &)> done) {
-  const fs::path own = p_.app / "vendor" / "twindesk-android-full.apk", dist = p_.app / ".." / "android" / "dist";
-  if (there(own.u8string())) return done(own.u8string(), "");
-  std::error_code e;
-  std::string best;
-  for (const auto &f : fs::directory_iterator(dist, e)) {
-    const std::string n = f.path().filename().u8string();
-    if (n.size() > 9 && n.compare(n.size() - 9, 9, "-full.apk") == 0) best = std::max(best, f.path().u8string());
-  }
-  if (!best.empty()) return done(best, "");
-  if (h_.version.empty()) return done("", "this build of TwinDesk doesn’t know its version");
-  const std::string name = "TwinDesk-" + h_.version + "-full.apk";
-  const fs::path folder = p_.data / "android", file = folder / name;
-  if (there(file.u8string())) return done(file.u8string(), "");
-  Fetch::Ask a;
-  a.url = "https://api.github.com/repos/InukaAsith/TwinDesk/releases/tags/v" + h_.version, a.headers = {{"User-Agent", "TwinDesk"}, {"Accept", "application/vnd.github+json"}}, a.ms = 30000;
-  asking_ = std::make_unique<Fetch>(p_.loop, a, nullptr, [this, name, folder, file, progress = std::move(progress), done = std::move(done)](const Fetch::Answer &r) {
-    if (r.status == 404) return done("", "TwinDesk " + h_.version + " isn’t released on GitHub yet");
-    if (!r.ok()) return done("", "GitHub didn’t answer (" + (r.status ? std::to_string(r.status) : r.error) + ")");
-    Json rel, its;
-    Json::parse(r.body, rel);
-    for (const Json &x : rel["assets"].list()) if (x["name"].is(name)) its = x;
-    if (!its) return done("", "the " + h_.version + " release has no " + name);
-    std::error_code e;
-    fs::create_directories(folder, e);
-    for (const auto &f : fs::directory_iterator(folder, e)) if (std::error_code x; f.path().extension() == ".apk") fs::remove(f.path(), x);
-    Fetch::Ask b;
-    b.url = its["browser_download_url"].s(), b.headers = {{"User-Agent", "TwinDesk"}}, b.file = (folder / (name + ".part")).u8string();
-    const std::string digest = its["digest"].s(), want = starts(digest, "sha256:") ? digest.substr(7) : "";
-    const double size = its["size"].num();
-    fetching_ = std::make_unique<Fetch>(p_.loop, b, [progress](uint64_t got, uint64_t length) { if (length) progress(double(got) / double(length)); }, [=](const Fetch::Answer &r) {
-      const fs::path part = fs::u8path(b.file);
-      std::error_code e;
-      if (!r.ok()) return fs::remove(part, e), done("", "the download failed (" + (r.error.empty() ? std::to_string(r.status) : r.error) + ")");
-      if (want.empty() ? size > 0 && double(r.got) != size : r.sha256 != want) return fs::remove(part, e), done("", "the download didn’t match the release’s file");
-      fs::rename(part, file, e);
-      done(e ? "" : file.u8string(), e ? e.message() : "");
-    }, uint64_t(std::max(0.0, size)));
-  });
-}
-
 // Install Apps (shared/apkinstall.js): .apk files from here, one after another.
 void AppAndroid::install(const Json &paths) {
   if (apks_.on) return;
@@ -817,71 +802,31 @@ void AppAndroid::installNext() {
   }, 300000);
 }
 
-// ---- a window's picture kept (shared/mirror-save.js) ----
+// ---- a window's picture kept (mirrorsave.h) ----
 
-std::string AppAndroid::folder(const char *name) const {
-  std::string base = p_.window.ask("folder", Json{{"name", name}}).s();
-  if (base.empty()) base = env(kWin ? "USERPROFILE" : "HOME");
-  const fs::path d = fs::u8path(base) / "TwinDesk";
-  std::error_code e;
-  fs::create_directories(d, e);
-  return d.u8string();
-}
-static std::string fresh(const std::string &folder, const std::string &ext) {
-  char at[40];
-  const std::time_t now = std::time(nullptr);
-  std::strftime(at, sizeof at, "Phone %Y-%m-%d %H.%M.%S", std::localtime(&now));
-  for (int i = 1;; i++) {
-    const fs::path p = fs::u8path(folder) / (std::string(at) + (i == 1 ? "" : " " + std::to_string(i)) + "." + ext);
-    std::error_code e;
-    if (!fs::exists(p, e)) return p.u8string();
+MirrorSave &AppAndroid::keeps() {
+  if (!keeps_) {
+    MirrorSave::Hooks h;
+    const auto folder = [this](const char *name) {
+      const std::string s = p_.window.ask("folder", Json{{"name", name}}).s();
+      return s.empty() ? env(kWin ? "USERPROFILE" : "HOME") : s;
+    };
+    h.popup = [this](const std::string &text, const Json &vars) { popup("away", vars ? Json{{"key", text}, {"vars", vars}} : Json{{"key", text}}); };
+    h.copy = [this](std::shared_ptr<const std::string> png) { h_.picture(*png); };
+    h.reveal = [this](const std::string &file) { p_.window.send("reveal", Json{{"path", file}}); };
+    h.pictures = folder("pictures"), h.videos = folder("videos");
+    keeps_ = std::make_unique<MirrorSave>(&p_.loop, std::move(h));
   }
+  return *keeps_;
 }
-static Json where(const std::string &file) { return Json{{"folder", fs::u8path(file).parent_path().parent_path().filename().u8string() + " › TwinDesk"}}; }
-
 bool AppAndroid::rail(int id, const Json &m) {
-  if (m["t"].is("rec")) return record(id, m), true;
-  if (!m["t"].is("shot") || !m["save"].yes()) return false;
-  const std::string png = js::unbase64(m["png"]["$b"].s());
-  if (png.size() < 64 || png.size() > kMostPart || png.compare(0, 4, "\x89PNG") != 0) return true;
-  h_.picture(png);
-  const std::string file = fresh(folder("pictures"), "png");
-  if (std::ofstream(fs::u8path(file), std::ios::binary) << png << std::flush) popup("away", Json{{"key", "Screenshot copied, and saved in {folder}"}, {"vars", where(file)}});
-  else popup("away", Json{{"key", "Screenshot copied (not saved: {error})"}, {"vars", Json{{"error", std::strerror(errno)}}}});
+  if (m["t"].is("shot") && m["save"].yes()) return keeps().shot64(m["png"]["$b"].s()), true;
+  if (!m["t"].is("rec")) return false;
+  const std::string which = js::str(m["id"]);
+  if (m["begin"].yes()) return keeps().begin(id, which, m["ext"].is("webm")), true;
+  if (const std::string &b = m["part"]["$b"].s(); !b.empty()) keeps().part64(id, which, b);
+  if (m["end"].yes()) keeps().end(id, which);
   return true;
-}
-void AppAndroid::record(int id, const Json &m) {
-  if (m["begin"].yes()) {
-    recorded(id);
-    const std::string file = fresh(folder("videos"), m["ext"].is("webm") ? "webm" : "mp4");
-#ifdef _WIN32
-    std::FILE *const f = _wfopen(fs::u8path(file).c_str(), L"wb");
-#else
-    std::FILE *const f = std::fopen(file.c_str(), "wb");
-#endif
-    if (!f) return popup("away", Json{{"key", "Couldn’t record: {error}"}, {"vars", Json{{"error", std::strerror(errno)}}}});
-    records_[id] = {f, file, js::str(m["id"]), 0};
-    return popup("away", Json{{"key", "Recording…"}});
-  }
-  const auto r = records_.find(id);
-  if (r == records_.end() || r->second.id != js::str(m["id"])) return;
-  if (const std::string b = js::unbase64(m["part"]["$b"].s()); !b.empty() && b.size() <= kMostPart) {
-    if (std::fwrite(b.data(), 1, b.size(), r->second.file) != b.size()) return recorded(id, std::strerror(errno));
-    r->second.bytes += b.size();
-  }
-  if (m["end"].yes()) recorded(id);
-}
-void AppAndroid::recorded(int id, const std::string &error) {
-  const auto x = records_.find(id);
-  if (x == records_.end()) return;
-  const Recording r = x->second;
-  records_.erase(x);
-  std::fclose(r.file);
-  std::error_code e;
-  if (!r.bytes) return fs::remove(fs::u8path(r.path), e), void();
-  if (error.empty()) popup("away", Json{{"key", "Recording saved in {folder}"}, {"vars", where(r.path)}});
-  else popup("away", Json{{"key", "Recording stopped: {error}"}, {"vars", Json{{"error", error}}}});
-  p_.window.send("reveal", Json{{"path", r.path}});
 }
 
 } // namespace td
