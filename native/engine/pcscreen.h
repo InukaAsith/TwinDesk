@@ -66,6 +66,7 @@ public:
     std::function<void(bool on, std::function<void(std::optional<Monitor>)>)> virtualOn;
     std::function<void(const Monitor &, int w, int h, std::function<void()>)> virtualSize;
     std::function<void(std::function<void(std::optional<Monitor>)>)> virtualFind;
+    bool touch = true; // fingers go in as fingers (in.tc); a Mac can't
     // These may be missing.
     std::function<void(const std::string &)> popup, log;
     std::function<void()> needDriver;

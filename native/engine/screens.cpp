@@ -149,6 +149,9 @@ Json Screens::view() const {
 
 PcScreen::Hooks Screens::pcScreenHooks() {
   PcScreen::Hooks h;
+#ifdef __APPLE__
+  h.touch = false;
+#endif
   h.connected = on_.connected, h.transport = on_.transport, h.peerOs = on_.peerOs, h.send = on_.send, h.config = on_.config, h.log = on_.log;
   h.inputAllowed = [this] { return !on_.inputAllowed || on_.inputAllowed(); };
   h.inputRelease = [this] { if (on_.inputRelease) on_.inputRelease(); };

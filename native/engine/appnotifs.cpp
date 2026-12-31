@@ -106,7 +106,7 @@ AppNotifs::AppNotifs(AppPart part, Board &board, std::function<void(const Json &
   h.supported = [] { return true; };
   h.copy = copy_;
   h.click = [this](const Json &m) { click_(m); };
-  h.web = [](const Json &) {};
+  h.web = [this](const Json &n) { if (web) web(n); };
   h.change = [this] { p_.push(); };
 #ifdef __linux__
   watch_ = std::make_unique<NotifyWatch>(p_.loop, NotifyWatch::Hooks{notifyPrograms(p_.loop), [this](bool on) { all_->readable(on); }, [this](const Json &m) { all_->local(m); }});

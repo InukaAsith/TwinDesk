@@ -34,6 +34,13 @@ public:
   bool call(const std::string &name, const Json &a);
   void keyboard(); // its switch: voice typing goes by it
   void allowed();  // remote.allow was set by a pair's switch
+  // The Remote page of a web device (webhub.h), one at a time; its switches are settings.web.control and pad.
+  void web(std::function<void(const Json &)> tell); // to it, on the main thread
+  void webMessage(const Json &m);
+  void webClosed();
+  void webSettings();
+  void webPad(bool on);
+  Json webView() const { return webView_; } // null: none yet
   void stop();
 
 private:
@@ -49,7 +56,8 @@ private:
   std::unique_ptr<Core> core_;     // its thread's
   std::map<std::string, uint32_t> lanes_;
   std::string known_;
-  Json view_;
+  Json view_, webView_;
+  std::function<void(const Json &)> webTell_;
   std::unique_ptr<Input> thread_;  // the first to go
 };
 

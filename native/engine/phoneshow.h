@@ -117,7 +117,7 @@ private:
     std::vector<std::function<void()>> held;
   };
   void there(std::function<void(ScrcpyShow &)> fn) {
-    if (!me_->closed) on_.post([far = far_, fn = std::move(fn)] { if (far->s) fn(*far->s); });
+    if (!me_->closed) on_.post([there = far_, fn = std::move(fn)] { if (there->s) fn(*there->s); });
   }
 
   void ended();

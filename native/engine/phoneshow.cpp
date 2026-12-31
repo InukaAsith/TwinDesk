@@ -58,11 +58,11 @@ Adb &ShowThread::adb() {
 
 AwayShow::AwayShow(ShowThread &on, const PhoneViews::Want &want, PhoneViews::ShowHooks h, std::function<ShowTo(std::function<bool()>)> to, std::vector<std::string> relays) : on_(on) {
   me_->h = std::move(h);
-  on.post([&on, want, to = std::move(to), relays = std::move(relays), far = far_, near = std::weak_ptr<Near>(me_)] {
-    const auto up = [&main = on.main(), near](std::function<void(Near &)> fn) {
-      main.post([near, fn = std::move(fn)] { if (const auto n = near.lock()) fn(*n); });
+  on.post([&on, want, to = std::move(to), relays = std::move(relays), away = far_, close = std::weak_ptr<Near>(me_)] {
+    const auto up = [&main = on.main(), close](std::function<void(Near &)> fn) {
+      main.post([close, fn = std::move(fn)] { if (const auto n = close.lock()) fn(*n); });
     };
-    const std::weak_ptr<Far> its = far;
+    const std::weak_ptr<Far> its = away;
     ShowTo t = to([its] { const auto f = its.lock(); return f && f->s && f->s->opus(); });
     t.line = [up](const std::string &l) {
       up([l](Near &n) {
@@ -78,10 +78,10 @@ AwayShow::AwayShow(ShowThread &on, const PhoneViews::Want &want, PhoneViews::Sho
       a->held.push_back([out, f = std::make_shared<Scrcpy::Frame>(std::move(f))] { out(std::move(*f)); });
     };
     PhoneViews::ShowHooks s;
-    s.size = [&on, its, near](uint32_t w, uint32_t t) {
+    s.size = [&on, its, close](uint32_t w, uint32_t t) {
       if (const auto a = its.lock()) a->sizes++;
-      on.main().post([&on, its, near, w, t] {
-        const auto n = near.lock();
+      on.main().post([&on, its, close, w, t] {
+        const auto n = close.lock();
         if (!n) return;
         if (!n->closed && n->h.size) n->h.size(w, t);
         on.post([its] {
@@ -92,20 +92,20 @@ AwayShow::AwayShow(ShowThread &on, const PhoneViews::Want &want, PhoneViews::Sho
     };
     s.closed = [up](const Scrcpy::Why &w) { up([w](Near &n) { if (!std::exchange(n.closed, true) && n.h.closed) n.h.closed(w); }); };
     s.noOpus = [up] { up([](Near &n) { if (!n.closed && n.h.noOpus) n.h.noOpus(); }); };
-    far->s = std::make_unique<ScrcpyShow>(on.loop(), on.adb(), want, std::move(s), std::move(t), relays);
-    up([id = far->s->id()](Near &n) { n.id = id; });
+    away->s = std::make_unique<ScrcpyShow>(on.loop(), on.adb(), want, std::move(s), std::move(t), relays);
+    up([id = away->s->id()](Near &n) { n.id = id; });
   });
 }
 AwayShow::~AwayShow() {
-  on_.post([far = far_] { far->s.reset(); });
+  on_.post([away = far_] { away->s.reset(); });
 }
 void AwayShow::start(std::function<void(const Scrcpy::Why *)> done) {
   me_->done = std::move(done);
   if (me_->closed) return ended();
-  on_.post([&main = on_.main(), far = far_, near = std::weak_ptr<Near>(me_)] {
-    far->s->start([&main, near](const Scrcpy::Why *e) {
-      main.post([near, why = e ? std::make_optional(*e) : std::nullopt] {
-        const auto n = near.lock();
+  on_.post([&main = on_.main(), away = far_, close = std::weak_ptr<Near>(me_)] {
+    away->s->start([&main, close](const Scrcpy::Why *e) {
+      main.post([close, why = e ? std::make_optional(*e) : std::nullopt] {
+        const auto n = close.lock();
         if (const auto fn = n ? std::exchange(n->done, nullptr) : nullptr) fn(why ? &*why : nullptr);
       });
     });
@@ -113,7 +113,7 @@ void AwayShow::start(std::function<void(const Scrcpy::Why *)> done) {
 }
 void AwayShow::stop() {
   if (std::exchange(me_->closed, true)) return;
-  on_.post([far = far_] { if (far->s) far->s->stop(); });
+  on_.post([away = far_] { if (away->s) away->s->stop(); });
   if (me_->done) ended();
   if (const auto fn = me_->h.closed) fn(Scrcpy::Why{"stopped", "stopped", Json({})});
 }

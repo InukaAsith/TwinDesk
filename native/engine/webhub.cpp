@@ -1040,7 +1040,7 @@ Json WebHub::links() {
 }
 // Each computer once, this one first. The address is the one on the asker's network when there is one.
 Json WebHub::peers(const S &asker) {
-  const auto near = [&](const std::vector<S> &ips) {
+  const auto nigh = [&](const std::vector<S> &ips) {
     if (isIPv4(asker)) for (const S &ip : ips) if (isIPv4(ip) && (Ifaces::number(ip) ^ Ifaces::number(asker)) >> 8 == 0) return ip;
     return ips.empty() ? S() : ips[0];
   };
@@ -1048,11 +1048,11 @@ Json WebHub::peers(const S &asker) {
   for (const Iface &i : webnet::ipv4s()) mine.push_back(i.address);
   const Json me = on_.self();
   Json o = Json::List{};
-  o.push(Json{{"id", me["id"]}, {"name", me["name"]}, {"os", me["os"]}, {"host", host()}, {"port", port()}, {"ip", near(mine)}, {"self", true}, {"short", mdns_ && mdns_->aliasHeld()}});
+  o.push(Json{{"id", me["id"]}, {"name", me["name"]}, {"os", me["os"]}, {"host", host()}, {"port", port()}, {"ip", nigh(mine)}, {"self", true}, {"short", mdns_ && mdns_->aliasHeld()}});
   if (mdns_) for (const auto &x : mdns_->others()) {
     const Json::List &l = o.list();
     if (!x.port || std::any_of(l.begin(), l.end(), [&](const Json &y) { return y["host"].is(x.host) || (!x.id.empty() && y["id"].is(x.id)); })) continue;
-    o.push(Json{{"id", x.id}, {"name", x.name.empty() ? x.host : x.name}, {"os", x.os}, {"host", x.host}, {"port", x.port}, {"ip", near(x.ips)}, {"self", false}, {"short", x.shorter}});
+    o.push(Json{{"id", x.id}, {"name", x.name.empty() ? x.host : x.name}, {"os", x.os}, {"host", x.host}, {"port", x.port}, {"ip", nigh(x.ips)}, {"self", false}, {"short", x.shorter}});
   }
   return o;
 }

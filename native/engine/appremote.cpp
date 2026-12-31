@@ -57,6 +57,9 @@ struct AppRemote::Core {
   std::string shown;
   std::unique_ptr<PadShare> pads;
   std::unique_ptr<PhoneRemotes> phones;
+  std::unique_ptr<PhoneRemote> web;
+  Json webSettings, webShown;
+  bool webHere = false;
 
   Core(AppRemote &r, Loop &l, Json s) : a(r), out(r.out_), loop(l), settings(std::move(s)) {
     PadShare::Hooks h;
@@ -126,24 +129,49 @@ struct AppRemote::Core {
     out->tell([r = &a, o = std::move(o)] { r->view_ = o, r->p_.push(); });
   }
 
-  std::unique_ptr<PhoneRemote> make(const std::string &u) {
+  // What phones and web devices have in common.
+  PhoneRemote::Hooks hand() {
     PhoneRemote::Hooks h;
-    h.phone = [this, u] { return bool(phone(u)); };
-    h.tell = [this, u](const Json &m) { if (const Dev *c = phone(u)) send(c->id, m); };
     h.helper = [this](const char *what, const Json &m) { a.h_.input(what, m ? m : none()); };
     h.layout = [this](std::function<void(const Json &)> done) {
       out->tell([r = &a, done = std::move(done)] {
         r->h_.ask("keyLayout", none(), [r, done](const Json &m) { r->on([done, m](Core &) { done(m); }); });
       });
     };
-    h.settings = [this]() -> const Json & { return settings; };
-    h.put = [this](const Json &v) { put("remote", v); };
     h.save = [] {};
-    h.change = [this] { change(); };
     h.home = [this] { return home; };
     h.laser = [this](bool on) { out->tell([r = &a, on] { r->laser_.set(on); }); };
     h.load = [this] { return load(); };
+    return h;
+  }
+  std::unique_ptr<PhoneRemote> make(const std::string &u) {
+    PhoneRemote::Hooks h = hand();
+    h.phone = [this, u] { return bool(phone(u)); };
+    h.tell = [this, u](const Json &m) { if (const Dev *c = phone(u)) send(c->id, m); };
+    h.settings = [this]() -> const Json & { return settings; };
+    h.put = [this](const Json &v) { put("remote", v); };
+    h.change = [this] { change(); };
     return std::make_unique<PhoneRemote>(loop, std::move(h));
+  }
+  void makeWeb() {
+    PhoneRemote::Hooks h = hand();
+    h.phone = [this] { return webHere; };
+    h.tell = [this](const Json &m) { out->tell([r = &a, m] { if (r->webTell_) r->webTell_(m); }); };
+    h.settings = [this]() -> const Json & { return webSettings; };
+    h.put = [this](const Json &v) {
+      webSettings.ref("remote") = v;
+      out->tell([r = &a, v] { r->p_.keep("web", Json{{"control", !v["allow"].is(false)}, {"pad", v["pad"].is(true)}}); });
+    };
+    h.change = [this] { webChange(); };
+    web = std::make_unique<PhoneRemote>(loop, std::move(h));
+    webChange();
+  }
+  void webChange() {
+    if (!web) return;
+    Json v = web->view();
+    if (v.text() == webShown.text()) return;
+    webShown = v;
+    out->tell([r = &a, v = std::move(v)] { r->webView_ = v, r->p_.push(); });
   }
 
   void remote(const Json &o) { // setRemote
@@ -178,7 +206,7 @@ void AppRemote::stop() {
   if (out_->over) return;
   p_.window.first(nullptr);
   for (const auto &[id, l] : lanes_) Lane::pads(l, nullptr);
-  thread_->ask([this] { core_->pads->stop(), core_->phones = nullptr, core_->pads = nullptr, core_ = nullptr; });
+  thread_->ask([this] { core_->pads->stop(), core_->web = nullptr, core_->phones = nullptr, core_->pads = nullptr, core_ = nullptr; });
   out_->go(); // the others hear that it's over
   out_->over = true;
   laser_.set(false);
@@ -231,7 +259,32 @@ bool AppRemote::message(const Json &m, const AppPeer &from) {
 void AppRemote::home() {
   if (out_->over) return;
   know();
-  on([](Core &c) { c.phones->refresh(); });
+  on([](Core &c) {
+    c.phones->refresh();
+    if (c.web) c.web->refresh();
+  });
+}
+
+void AppRemote::web(std::function<void(const Json &)> tell) {
+  webTell_ = std::move(tell);
+  webSettings();
+  on([](Core &c) { if (!c.web) c.makeWeb(); });
+}
+void AppRemote::webSettings() {
+  const Json &w = p_.settings()["web"];
+  on([v = Json{{"allow", !w["control"].is(false)}, {"pad", w["pad"].is(true)}}](Core &c) {
+    c.webSettings.ref("remote") = v;
+    if (c.web) c.web->refresh(), c.webChange();
+  });
+}
+void AppRemote::webMessage(const Json &m) {
+  on([m](Core &c) { if (c.web) c.webHere = true, c.web->took(m["t"].s(), m); });
+}
+void AppRemote::webClosed() {
+  on([](Core &c) { if (c.web) c.webHere = false, c.web->closed(); });
+}
+void AppRemote::webPad(bool on_) {
+  on([on_](Core &c) { if (c.web) c.web->pad(on_), c.webChange(); });
 }
 void AppRemote::keyboard() {
   on([v = p_.settings()["kvm"]["keyboard"]](Core &c) {
