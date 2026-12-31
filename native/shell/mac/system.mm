@@ -12,6 +12,7 @@
 #import <UserNotifications/UserNotifications.h>
 #include <dlfcn.h>
 #include <libproc.h>
+#include <mach/mach_time.h>
 #include <sys/file.h>
 #include <sys/un.h>
 
@@ -714,14 +715,14 @@ struct System::Data {
       NSString *f = ns(m["file"].s());
       i = [[NSImage alloc] initWithContentsOfFile:f];
       NSString *two = [[f.stringByDeletingPathExtension stringByAppendingString:@"@2x"] stringByAppendingPathExtension:f.pathExtension];
-      if (NSBitmapImageRep *r = i ? [NSBitmapImageRep imageRepWithContentsOfFile:two] : nil) r.size = i.size, [i addRepresentation:r];
+      if (NSImageRep *r = i ? [NSBitmapImageRep imageRepWithContentsOfFile:two] : nil) r.size = i.size, [i addRepresentation:r];
     } else i = picture(m["icon"].s());
     if (const Image two = decoded(un64(m["icon2"].s())); i && two) {
       NSBitmapImageRep *r = [[NSBitmapImageRep alloc] initWithCGImage:two.v];
       r.size = i.size;
       [i addRepresentation:r];
     }
-    i.template = bool(m["template"]);
+    [i setTemplate:bool(m["template"])];
     t.item.button.image = i;
     if (i) t.item.button.imagePosition = t.item.button.title.length ? NSImageLeft : NSImageOnly;
     (void)id;
@@ -874,7 +875,7 @@ bool System::on(const std::string &op, const Json &m, Json &out, bool &answered)
     if (d.popup == x) d.popup = nil;
     // The one chosen is said just after the menu has gone.
     const Json id = m["i"];
-    Shell::post([s, id, got, pick] { if (s->engine) s->engine->result(id, *got); });
+    Shell::post([s, id, got] { if (s->engine) s->engine->result(id, *got); });
   } else if (op == "menu.close") [d.popup cancelTracking];
   else if (op == "app.menu") {
     if (m["items"].list().empty()) NSApp.mainMenu = nil;
