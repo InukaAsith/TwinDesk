@@ -57,7 +57,7 @@ async function run() {
   assert.strictEqual(r.status, 0, r.stderr || String(r.error));
   const lines = r.stdout.trim().split('\n');
   assert.strictEqual(lines.length, cases.length);
-  cases.forEach(([, expected], i) => assert.deepStrictEqual(JSON.parse(lines[i]), expected));
+  cases.forEach(([, expected], i) => assert.strictEqual(lines[i], JSON.stringify(expected)));
   console.log('Document chooser: ' + count + ' scenes the same, seed ' + seed);
 }
 run().catch(e => { console.error(e); process.exitCode = 1; });
