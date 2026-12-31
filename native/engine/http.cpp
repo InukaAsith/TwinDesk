@@ -87,6 +87,7 @@ const char *text(int status) {
   case 404: return "Not Found";
   case 405: return "Method Not Allowed";
   case 409: return "Conflict";
+  case 410: return "Gone";
   case 411: return "Length Required";
   case 412: return "Precondition Failed";
   case 413: return "Payload Too Large";
@@ -94,6 +95,7 @@ const char *text(int status) {
   case 416: return "Range Not Satisfiable";
   case 421: return "Misdirected Request";
   case 423: return "Locked";
+  case 429: return "Too Many Requests";
   case 431: return "Request Header Fields Too Large";
   case 500: return "Internal Server Error";
   case 501: return "Not Implemented";
