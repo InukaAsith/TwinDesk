@@ -932,12 +932,16 @@ GitHub, run 52910494931 (`21ab6a63`): `engine-windows`, `engine-mac` and `safe` 
 - A script has: `peer`, `devices`, `notify`, `open`, `files`, `clipboard`, settings, secrets, pages, cards, timers, its own files with `require('./…')`.
   Not yet: peer files and streams, phone pages, and the rest of `plugin-services.js` (actions, control, window, screen, input…); a plugin that needs
   one of those is refused, with that reason. So none of the store's 13 plugins runs whole yet.
-- **Begun, never run, in no build yet** (`plugsys` doesn't compile until `Worker` is in `plugrun`): what the plugins ask of Node, as our own modules inside the engine: `fs`, `path`, `os`, `crypto`, `http(s)`, `net`, `tls`,
-  `dgram`, `zlib`, `child_process`, `worker_threads`, `stream`, `fetch` and the like (`plugfiles`, `plugsys`, `plugwatch`, and the modules in JavaScript in `plugnode/`). `Program`,
-  `Fetch` and `Wire` get a few additions for it. Then `ELECTRON_RUN_AS_NODE=1` with a file runs that file, as the AI bridge and the command line do.
-  Those three are built and tried on Linux only (`updates.js`, `adb.js`, `scrcpy.js`, `files.js` sizes). `updates.js` fails about once in ten under load with
-  40 bytes of OpenSSL's that the leak checker finds, with the code before this too.
-- **Next:** build those in and run the plugins' own tests in our engine, held against Node; then the rest of `plugin-services.js`; then the row `folders`.
+- What the plugins ask of Node is there, as our own modules inside the engine: `fs`, `path`, `os`, `crypto`, `http(s)`, `net`, `tls`, `dgram`, `zlib`,
+  `child_process`, `worker_threads` (each on a thread of its own), `stream`, `fetch`, `Intl` and the like: `plugfiles`, `plugsys`, `plugwatch` in C++,
+  the rest in JavaScript in `plugnode/*.inc`. `Program`, `Fetch` and `Wire` got a few additions for it. A script may read any file, as today.
+  **For main:** `ELECTRON_RUN_AS_NODE=1` → `return td::plug::runFile(args)` first in `main()`: runs that file (or `-e code`), as the AI bridge and the command line do.
+  Missing, and no store plugin asks for it: TLS to the internet by hand (`fetch` and `https` go through the system's), `pbkdf2`, `scrypt`, `hkdf`, ciphers,
+  `fs.opendir`; dates in other languages come out the English way.
+- Tested on Linux: `test/plugnode.js`, the same script in Node and in ours, 302 results the same, with the memory checkers too. The plugins' own 45 test files run in
+  ours; those that pass in Node pass, but for one time limit of `command-palette` (95% of its searches under 10 ms in Node, about 12 ms in ours) and the last check of
+  `twindesk-cli/test/offline.js` (starts the test program itself as TwinDesk). It compiles for Windows; it hasn't run there or on a Mac yet.
+- **Next:** the rest of `plugin-services.js`; then the row `folders`.
 - Tested: `test/plugins.sh` (in `files.sh`, and on Windows): the same random steps with today's, on three computers at once for `plughost`; scripts
   that hang, fail or fill memory. Not tested: in the app, on real computers.
 
