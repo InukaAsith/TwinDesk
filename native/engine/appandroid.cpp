@@ -457,7 +457,7 @@ AppAndroid::AppAndroid(AppPart part, Hooks h, std::shared_ptr<Shared> shared) : 
   };
   b.forget = [this] { reset(); };
   b.connect = h_.connect;
-  b.wired = [](const std::string &) { return std::string(); };
+  b.wired = [this](const std::string &id) { return h_.wired ? h_.wired(id) : ""; };
   b.finger = [] { return std::make_pair(false, Json()); };
   full_ = std::make_unique<AndroidFull>(&p_.loop, AndroidFull::Where{(p_.app / "vendor" / "twindesk-android-full.apk").u8string(), (p_.app / ".." / "android" / "dist").u8string(), h_.version, (p_.data / "android").u8string()});
   b.apk = [this](std::function<void(double)> progress, std::function<void(const std::string &, const std::string &)> done) { full_->file(std::move(progress), std::move(done)); };
@@ -607,6 +607,18 @@ std::shared_ptr<PhoneShow> AppAndroid::show(int id, const PhoneViews::Want &w, P
   return std::make_shared<AwayShow>(*shared_->shows, w, std::move(h), make, relays(*adb_, p_.app));
 }
 
+std::shared_ptr<PhoneShow> AppAndroid::relayed(PhoneViews::ShowHooks h, ShowTo to) {
+  PhoneViews::Want w;
+  w.kind = "adb", w.serial = ready(), w.options = views_->options("screen", Json{{"audio", false}});
+  const auto make = [&loop = p_.loop, to = std::make_shared<ShowTo>(std::move(to))](std::function<bool()>) {
+    ShowTo t;
+    t.log = [&loop, to](const std::string &s) { loop.post([to, s] { if (to->log) to->log(s); }); };
+    t.video = [&loop, to](Scrcpy::Frame &&f) { loop.post([to, f = std::make_shared<Scrcpy::Frame>(std::move(f))] { to->video(std::move(*f)); }); };
+    return t;
+  };
+  return std::make_shared<AwayShow>(*shared_->shows, w, std::move(h), make, relays(*adb_, p_.app));
+}
+
 void AppAndroid::changed() {
   if (!bridge_) return;
   views_->bridged(), p_.push();
@@ -711,21 +723,22 @@ bool AppAndroid::asked(const HttpServer::AskedPtr &a) const {
   return a->request.path == NativeScreens::kPath && key && natives_.find(*key);
 }
 // The phone's own capture: a POST that goes on as long as its picture does.
-bool AppAndroid::request(const HttpServer::AskedPtr &a) {
+bool AppAndroid::request(const HttpServer::AskedPtr &a) { return pictures(natives_, a, alive_); }
+bool AppAndroid::pictures(NativeScreens &all, const HttpServer::AskedPtr &a, const std::shared_ptr<bool> &alive) {
   if (a->request.path != NativeScreens::kPath) return false;
   const std::string *key = a->request.header(NativeScreens::kHeader);
-  Mirrored *const s = a->request.method == "POST" && key ? natives_.find(*key) : nullptr;
+  Mirrored *const s = a->request.method == "POST" && key ? all.find(*key) : nullptr;
   if (!s) return a->answer(403), true;
   a->idle(60000);
   const std::weak_ptr<HttpServer::Asked> weak = a;
   const int n = s->stream([weak] { if (const auto x = weak.lock()) x->destroy(); });
   // Looked for again each time: its window may have closed.
-  a->onData = [this, weak, n, k = *key](std::string_view b) {
-    Mirrored *const s = natives_.find(k);
+  a->onData = [&all, here = std::weak_ptr<bool>(alive), weak, n, k = *key](std::string_view b) {
+    Mirrored *const s = here.expired() ? nullptr : all.find(k);
     if (s && s->feed(n, b)) return;
     if (const auto x = weak.lock()) x->destroy();
   };
-  const auto end = [this, n, k = *key] { if (Mirrored *const s = natives_.find(k)) s->end(n); };
+  const auto end = [&all, here = std::weak_ptr<bool>(alive), n, k = *key] { if (Mirrored *const s = here.expired() ? nullptr : all.find(k)) s->end(n); };
   a->onEnd = [weak, end] {
     end();
     if (const auto x = weak.lock()) x->answer(200);

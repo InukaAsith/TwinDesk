@@ -30,6 +30,7 @@ public:
     std::function<void()> drivable;                        // … and drivable()
     std::function<void(std::function<void()>)> input;      // on input's thread; dropped when that's over
     std::function<bool()> vcam;                            // the virtual camera is ready
+    std::function<std::string(const std::string &id)> wired; // its serial on the USB cable its session goes through, or ""
     std::string version;
     // Several devices (iosmesh.h, androidrelay.h). May be missing.
     std::function<Json(const std::string &phone)> cable; // whose cable a phone is on: {relay: {host, id, os}} or {udid, control}
@@ -66,6 +67,7 @@ public:
   void vcam(); // it's ready, or not any more
   void chose(const Json &partial, bool shown = true); // … by the phone's own pages; shown: it's this one they're about
   bool request(const HttpServer::AskedPtr &a); // a phone's own screen comes this way
+  static bool pictures(NativeScreens &all, const HttpServer::AskedPtr &a, const std::shared_ptr<bool> &alive); // … or another computer's phone's; alive: `all` is
   bool asked(const HttpServer::AskedPtr &a) const; // … and it's this one's
 
   bool call(const std::string &name, const Json &args); // what the page asks for
@@ -84,6 +86,10 @@ public:
   void openRelay(const Json &relay) { if (h_.relay) views_->openRelay(relay); } // another computer's phone: {host, id, os, name}
   bool openCable(const std::string &phone, const std::string &name) { return views_->openCable(phone, name); }
   std::shared_ptr<SharedShow> usbSession(const std::string &udid) const { return std::dynamic_pointer_cast<SharedShow>(views_->usbSession(udid)); } // IosMesh's borrow
+  // AndroidRelay's: its screen for another computer. Its pictures come on the main thread.
+  void hold(bool on) { if (bridge_) bridge_->relayHold(on); }
+  std::string why() const { return bridge_ ? bridge_->setupView()["message"].s() : ""; }
+  std::shared_ptr<PhoneShow> relayed(PhoneViews::ShowHooks h, ShowTo to);
   std::set<std::string> blocked() const; // the sides a phone's window in front reaches: the pointer stays
 
 private:

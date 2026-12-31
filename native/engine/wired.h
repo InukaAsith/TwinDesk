@@ -65,6 +65,11 @@ public:
   bool toCable(const std::string &id); // it's on Bluetooth or Wi-Fi: asked onto its cable. false: none
   bool connect(const std::string &id);
   bool wired() const; // one is
+  std::vector<std::string> known() const { // the phones known to be on a cable here
+    std::vector<std::string> l;
+    for (const auto &x : byDevice_) l.push_back(x.first);
+    return l;
+  }
   void relay() { relay([] {}); } // for an iPhone too
 
 private:

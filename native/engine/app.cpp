@@ -9,6 +9,7 @@
 #include "perf.h"
 #include "apphud.h"
 #include "appandroid.h"
+#include "appcable.h"
 #include "appcam.h"
 #include "phonephoto.h"
 #include "appapi.h"
@@ -385,6 +386,7 @@ private:
     kept();
     nearby(me.fp);
     iphone();
+    cables();
     controls();
     webPages();
     plugs();
@@ -396,6 +398,70 @@ private:
     if (mesh_) return mesh_->start();
     server_->listen();
     link_->start();
+  }
+  // Phones on a USB cable, and with several devices their screens on any of the computers.
+  template <class S> static Wired::Phone onCable(const S &c) {
+    Wired::Phone p;
+    p.id = c.deviceId, p.name = c.name, p.os = c.os, p.address = c.address, p.ble = c.ble, p.ice = c.ice.kind() != Json::Null, p.session = &c;
+    return p;
+  }
+  bool throughCable(const std::string &id) const { // its session is
+    if (const auto c = guest()) return c->deviceId == id && c->ice.kind() != Json::Null;
+    if (mesh_) for (const auto &c : mesh_->server().clients()) if (c->deviceId == id) return c->ice.kind() != Json::Null;
+    return false;
+  }
+  void cables() {
+    AppCable::Hooks h;
+    h.id = device_["id"].s(), h.name = [this] { return device_["name"].s(); }, h.folder = data_.u8string();
+    h.ports = [this] { return IosNet::Ports{port(), several_ ? 0 : box_->fx2Port()}; };
+    h.phones = [this] {
+      std::vector<Wired::Phone> l;
+      if (const auto c = guest(); c && phoneOs(c->os)) l.push_back(onCable(*c));
+      if (mesh_) for (const auto &c : mesh_->server().clients()) if (phoneOs(c->os)) l.push_back(onCable(*c));
+      return l;
+    };
+    h.give = [this](const void *session, const Json &ice) {
+      if (const auto c = guest(); c && c.get() == session) c->ice = ice;
+      if (mesh_) for (const auto &c : mesh_->server().clients()) if (c.get() == session) c->ice = ice;
+    };
+    h.change = [this] { push(); };
+    h.log = [this](const std::string &x) { log(x); };
+    if (several_) {
+      h.paired = [this] {
+        const Json l = guests();
+        return std::any_of(l.list().begin(), l.list().end(), phone);
+      };
+      h.send = [this](const std::string &id, const Json &m) { return to(id, m); };
+      h.peers = [this] { return all(); };
+      h.peer = [this](const std::string &id) { return who(id); };
+      h.nameOf = [this](const std::string &id) {
+        const Json l = mesh_->hub().peers(true);
+        for (const Json &p : l.list()) if (p["id"].is(id)) return p["name"].s();
+        return std::string();
+      };
+      h.androids = [this] {
+        std::vector<AndroidRelay::Phone> l;
+        for (const auto &x : phones_) {
+          const auto c = x->id.empty() ? std::nullopt : who(x->id);
+          if (!c || !c->android()) continue;
+          AndroidRelay::Phone p;
+          p.id = x->id, p.name = c->name;
+          p.hold = [this, id = x->id](bool on) { if (AppAndroid *const a = droidOf(id)) a->hold(on); };
+          p.ready = [this, id = x->id] { AppAndroid *const a = droidOf(id); return a && !a->ready().empty(); };
+          p.why = [this, id = x->id] { AppAndroid *const a = droidOf(id); return a ? a->why() : ""; };
+          p.open = [this, id = x->id](PhoneViews::ShowHooks sh, ShowTo t) { return droidOf(id)->relayed(std::move(sh), std::move(t)); };
+          l.push_back(std::move(p));
+        }
+        return l;
+      };
+      h.borrow = [this](const std::string &udid) -> std::shared_ptr<SharedShow> {
+        for (const auto &x : phones_) if (auto s = x->android->usbSession(udid)) return s;
+        return nullptr;
+      };
+      h.links = settings_["iosLinks"];
+      h.save = [this](const Json &l) { settings_.set("iosLinks", l), save(); };
+    }
+    cable_ = std::make_unique<AppCable>(loop_, &box_->net, adb_, std::move(h));
   }
   // The two-way switches, Debug and the Local API: what they reach is all there by now.
   void switches() {
@@ -469,10 +535,11 @@ private:
     Server::Hooks h;
     h.net = &box_->net;
     h.fxOn = [] { return true; };
-    h.request = [this](const HttpServer::AskedPtr &a) { return phoneAsked(a) || (drive_ && drive_->request(a)) || box_->request(a); };
+    h.request = [this](const HttpServer::AskedPtr &a) { return (cable_ && cable_->request(a)) || phoneAsked(a) || (drive_ && drive_->request(a)) || box_->request(a); };
     h.fx2Port = [this] { return box_->fx2Port(); };
     h.fx2Wait = [this](int ms, std::function<void()> done) { return box_->fx2Wait(ms, std::move(done)); };
     h.preauth = [this](const SessionPtr &c, const Json &m) { pairing_->message(c, m); };
+    h.iceFor = [this](const SessionPtr &c) { return cable_ ? cable_->iceFor(onCable(*c)) : Json(); };
     h.client = [this](const SessionPtr &c) {
       pairing_->rememberReturn(c), in_ = out_ = {}, in_.name = out_.name = c->name;
       if (laneOf_ != c->deviceId) lane_ = nullptr;
@@ -509,7 +576,8 @@ private:
     p.busy = [this] { return link_ && link_->authed(); };
     p.keep = [this] { return settings_["net"]["keepDevice"].yes(); };
     p.yieldTo = [this] { link_->yieldSession(); };
-    p.isWired = p.isQr = [this](const Json &n) { return !qr_.empty() && n.is(qr_) && loop_.now() < qrUntil_; };
+    p.isQr = [this](const Json &n) { return !qr_.empty() && n.is(qr_) && loop_.now() < qrUntil_; };
+    p.isWired = [this, qr = p.isQr](const Json &n) { return (cable_ && cable_->knows(n)) || qr(n); };
     p.consumeQr = [this] { qr_.clear(); };
     p.randomHex = randomHex;
     p.welcome = [this](Json &w) { w.set("lan", addresses()), w.set("lanPort", server_->port()); };
@@ -688,6 +756,8 @@ private:
     h.request = [this] { open("connection"), push(); };
     h.requestDone = [this] { qr_.clear(); };
     h.qr = [this](const Json &n) { return !qr_.empty() && n.is(qr_) && loop_.now() < qrUntil_; };
+    h.cable = [this](const Json &n) { return cable_ && cable_->knows(n); };
+    h.iceFor = [this](const MeshSessionPtr &c) { return cable_ ? cable_->iceFor(onCable(*c)) : Json(); };
     h.log = [this](const std::string &x) { log(x); };
     h.listenError = [this](const std::string &e) { hostError_ = e, log("Can't listen: " + e), push(); };
     h.listening = [this, fp = me.fp] { listening(fp); };
@@ -698,7 +768,7 @@ private:
       return l;
     };
     h.net = &box_->net;
-    h.http = [this](const HttpServer::AskedPtr &a) { return phoneAsked(a) || (drive_ && drive_->request(a)) || box_->request(a); };
+    h.http = [this](const HttpServer::AskedPtr &a) { return (cable_ && cable_->request(a)) || phoneAsked(a) || (drive_ && drive_->request(a)) || box_->request(a); };
     h.fx2Port = [this] { return box_->fx2Port(); };
     h.fx2Wait = [this](int ms, std::function<void()> done) { return box_->fx2Wait(ms, std::move(done)); };
     h.fx2 = [this] { return box_->warm(); };
@@ -739,6 +809,7 @@ private:
     if (plug_) plug_->up(id);
     if (drive_) drive_->up(id);
     if (cam_) cam_->welcome(id);
+    if (cable_) cable_->welcome(id);
     push();
   }
   void gone(const std::string &id, const std::string &name) {
@@ -751,6 +822,7 @@ private:
       if (plug_) plug_->down(id);
       if (drive_) drive_->down(id);
       if (cam_) cam_->closed(id);
+      if (cable_) cable_->closed(id);
       infos_.erase(id);
       if (photo_ && !canPhoto()) photo_->ended();
     }
@@ -829,6 +901,15 @@ private:
   // A paired phone's tile: it's asked, and has a while to come.
   void connectPhone(const std::string &id) {
     if (who(id)) return;
+    if (cable_ && (several_ || !isPhone()) && cable_->connect(id)) {
+      std::string name = "The phone";
+      const Json l = guests();
+      for (const Json &p : l.list()) if (p["id"].is(id) && !p["name"].s().empty()) name = p["name"].s();
+      loop_.cancel(connectTimer_);
+      connecting_ = Json{{"id", id}, {"name", name}}, phoneSays_.clear();
+      connectTimer_ = loop_.after(8000, [this, name] { connected(name + " didn’t answer. Open TwinDesk on it."); });
+      return push();
+    }
     const Json d = discovery_ ? discovery_->get(id) : Json();
     if (!d || !phone(d)) return phoneSays_ = "That phone isn’t nearby any more.", push();
     loop_.cancel(connectTimer_);
@@ -900,6 +981,10 @@ private:
     e.bleAgain = [this] {
       if (several_) mesh_->hub().links().bleAgain();
       else link_->bleAgain();
+    };
+    n.cable = [this] {
+      const auto c = now();
+      return c && c->android() && cable_ && cable_->toCable(c->deviceId);
     };
     near_ = std::make_unique<AppNear>(part(), e, n);
     if (discovery_) near_->found(*discovery_);
@@ -988,6 +1073,7 @@ private:
     const bool picked = !several_ || id == mesh_->hub().selectedId(), phones = from && (!several_ || phoneOs(from->os)), hubs = phones && (!several_ || id == hubPhone_);
     if (from && debug_) debug_->bus(id, x);
     if (from && ((debug_ && debug_->message(x, id)) || (pairs_ && pairs_->message(x, id)))) return;
+    if (from && cable_ && cable_->message(x, *from)) return;
     if (t == "dev.do" || t == "dev.state" || t == "perf.ask") return ctl_ ? ctl_->message(x) : from && ctlAll_ ? ctlAll_->message(id, x) : void();
     if (from && plug_ && plug_->message(x, from->deviceId)) return;
     if (from && drive_ && (t.rfind("drive.", 0) == 0 || t == "phone.info")) {
@@ -1751,40 +1837,56 @@ private:
     h.drivable = [this] { if (several_ && mesh_ && kvm_) known(); };
     h.input = [this](std::function<void()> fn) { if (kvm_) kvm_->post(std::move(fn)); };
     h.vcam = [this] { return cam_ && cam_->ready(); };
+    h.wired = [this](const std::string &id) { return cable_ ? cable_->serialOf(id) : ""; };
+    if (several_) {
+      h.cable = [this](const std::string &id) { return cable_ ? cable_->cableFor(id) : Json(); };
+      h.usbScreen = [this](const std::string &udid) { if (cable_) cable_->usbScreen(udid); };
+      h.relay = [this](const Json &m, PhoneViews::ShowHooks sh, ShowTo t) { return cable_->relay(m, std::move(sh), std::move(t)); };
+    }
     h.version = version_;
     if (!adb_) adb_ = std::make_shared<AppAndroid::Shared>(loop_, app_, [this](const std::string &x) { log(x); });
     me->android = std::make_unique<AppAndroid>(std::move(p), std::move(h), adb_);
     return *me;
+  }
+  static bool in(const Json &tiles, const Json &id) {
+    return std::any_of(tiles.list().begin(), tiles.list().end(), [&](const Json &x) { return x["id"].is(id.s()); });
+  }
+  // On the cable, it connected through it before: no Wi-Fi needed to show it.
+  void onCables(Json &tiles, const Json &ours) const {
+    for (const std::string &id : cable_ ? cable_->known() : std::vector<std::string>{})
+      for (const Json &p : ours.list()) if (p["id"].is(id) && phone(p) && !in(tiles, id)) tiles.push(Json{{"id", id}, {"name", p["name"]}, {"os", p["os"]}, {"connected", false}, {"usb", true}});
   }
   // Several: every phone there is, and the ones that are near.
   Json phonesView() const {
     const auto c = isPhone() ? phoneNow() : std::nullopt;
     Json tiles = Json::List{}, all = Json::List{};
     for (const auto &x : phones_) if (const auto p = x->id.empty() ? std::nullopt : who(x->id)) {
-      tiles.push(Json{{"id", x->id}, {"name", p->name}, {"os", p->os}, {"connected", true}, {"usb", false}});
-      all.push(x->android->brief(Json{{"id", x->id}, {"name", p->name}, {"usb", false}, {"rttMs", p->rtt >= 0 ? Json(p->rtt) : Json()}}));
+      tiles.push(Json{{"id", x->id}, {"name", p->name}, {"os", p->os}, {"connected", true}, {"usb", throughCable(x->id)}});
+      all.push(x->android->brief(Json{{"id", x->id}, {"name", p->name}, {"usb", throughCable(x->id)}, {"rttMs", p->rtt >= 0 ? Json(p->rtt) : Json()}}));
     }
+    onCables(tiles, guests());
     const Json ours = guests(), found = discovery_ ? discovery_->list() : std::vector<Json>{};
     for (const Json &d : found.list()) {
       const auto g = std::find_if(ours.list().begin(), ours.list().end(), [&](const Json &x) { return x["id"].is(d["id"].s()); });
-      if (!phone(d) || g == ours.list().end() || who(d["id"].s())) continue;
+      if (!phone(d) || g == ours.list().end() || who(d["id"].s()) || in(tiles, d["id"])) continue;
       tiles.push(Json{{"id", d["id"]}, {"name", d["name"].s().empty() ? (*g)["name"] : d["name"]}, {"os", d["os"]}, {"address", d["address"]}, {"free", d["free"]}, {"connected", false}, {"tv", d["tv"].yes()}});
     }
     const Json v = ctlView(true);
-    return droid().view(Json{{"nearby", tiles}, {"connected", c ? Json{{"id", c->deviceId}, {"name", c->name}, {"os", c->os}, {"rttMs", c->rtt >= 0 ? Json(c->rtt) : Json()}, {"usb", false}} : Json()},
+    return droid().view(Json{{"nearby", tiles}, {"connected", c ? Json{{"id", c->deviceId}, {"name", c->name}, {"os", c->os}, {"rttMs", c->rtt >= 0 ? Json(c->rtt) : Json()}, {"usb", throughCable(c->deviceId)}} : Json()},
       {"connecting", connecting_}, {"message", phoneSays_}, {"activeId", c ? Json(c->deviceId) : Json()}, {"phones", all}, {"settings", settings_["phone"]}, {"ctl", v}, {"qs", v["qs"]}, {"top", v["top"] ? v["top"] : Json(Json::List{})}});
   }
   Json phoneView() const {
     if (several_) return phonesView();
     const auto c = isPhone() ? phoneNow() : std::nullopt;
-    const Json me = c ? Json{{"id", c->deviceId}, {"name", c->name}, {"os", c->os}, {"rttMs", c->rtt >= 0 ? Json(c->rtt) : Json()}, {"usb", false}} : Json();
+    const Json me = c ? Json{{"id", c->deviceId}, {"name", c->name}, {"os", c->os}, {"rttMs", c->rtt >= 0 ? Json(c->rtt) : Json()}, {"usb", throughCable(c->deviceId)}} : Json();
     Json tiles = Json::List{}, back;
-    if (me) tiles.push(Json{{"id", me["id"]}, {"name", me["name"]}, {"os", me["os"]}, {"connected", true}, {"usb", false}});
+    if (me) tiles.push(Json{{"id", me["id"]}, {"name", me["name"]}, {"os", me["os"]}, {"connected", true}, {"usb", me["usb"]}});
     const Json ours = guests();
+    onCables(tiles, ours);
     for (const Json &p : ours.list()) {
       if (!phone(p)) continue;
       if (!c && pairing_ && !pairing_->returnPhone().empty() && p["id"].is(pairing_->returnPhone())) back = Json{{"id", p["id"]}, {"name", p["name"]}};
-      const Json d = (c && p["id"].is(c->deviceId)) || !discovery_ ? Json() : discovery_->get(p["id"].s());
+      const Json d = in(tiles, p["id"]) || !discovery_ ? Json() : discovery_->get(p["id"].s());
       if (d) tiles.push(Json{{"id", d["id"]}, {"name", d["name"].s().empty() ? p["name"] : d["name"]}, {"os", d["os"]}, {"address", d["address"]}, {"free", d["free"]}, {"connected", false}, {"tv", d["tv"].yes()}});
     }
     const Json v = ctlView(true);
@@ -1916,14 +2018,16 @@ private:
     push();
   }
   void stop() {
+    stopping_ = true; // the loop goes on for what follows: nothing for the page, nothing from it
+    loop_.cancel(std::exchange(pushing_, 0));
     if (input_) input_->release();
-    appSystem_.reset();
-    if (plug_) { // their scripts undo what they did
+    if (plug_) { // their scripts undo what they did, with all of the app still here
       const int late = loop_.after(2500, [this] { loop_.stop(); });
       plug_->quit([this] { loop_.stop(); });
       loop_.run(), loop_.cancel(late);
       plug_.reset();
     }
+    appSystem_.reset();
     web_.reset(), drive_.reset(), photo_.reset();
     if (cam_) cam_->stop();
     if (remote_) remote_->stop();
@@ -1947,6 +2051,7 @@ private:
     ctl_.reset(), ctlAll_.reset(), perf_.reset(), ours_.reset();
     updates_.reset(), asking_.reset(), notifs_.reset();
     loop_.cancel(lineTimer_), lines_.clear();
+    cable_.reset(); // before the windows and the connections it uses
     decks_.clear(), deck_.reset(), deckHere_.reset();
     screens_.clear();
 #ifdef __linux__
@@ -2114,7 +2219,7 @@ private:
     for (const std::string &id : mesh_->hub().connectedIds()) l.push(id);
     Json m = mesh_->mesh();
     m.set("selectedId", mesh_->hub().selectedId().empty() ? Json() : Json(mesh_->hub().selectedId())), m.set("connectedIds", l), m.set("pcBle", kWin);
-    o.set("mesh", m), o.set("iosScreens", Json::List{});
+    o.set("mesh", m), o.set("iosScreens", cable_ ? cable_->screens() : Json(Json::List{}));
     o.set("matrix", pairs_ ? pairs_->matrix() : Json()), o.set("debug", debug_ ? debug_->view() : Json());
     for (const char *k : {"pads", "mgr", "termMesh"}) if (!o[k]) o.set(k, Json());
   }
@@ -2124,10 +2229,11 @@ private:
   }
   // Many things may change at once: one state for all of them.
   void push() {
-    if (pushing_ || !window_) return;
+    if (pushing_ || !window_ || stopping_) return;
     pushing_ = loop_.after(40, [this] {
       pushing_ = 0;
       if (mesh_ && kvm_) known(); // one known through another may have come or gone
+      if (cable_) cable_->look();
       const Json now = state();
       if (appSystem_) appSystem_->show(now);
       if (loaded_) page("state", now);
@@ -2193,6 +2299,7 @@ private:
 
   void said(const Json &m) {
     const std::string &e = m["e"].s();
+    if (stopping_) return void(pages_ && pages_->event(m)); // a second "quit" too: what's being waited for has its own limit
     if (e == "quit") return loop_.stop();
     if (e == "second" && notifs_ && notifs_->link(m["argv"])) return; // from one of Windows' notifications
     if (e == "second" || e == "activate") return open();
@@ -2500,6 +2607,7 @@ private:
       if (id.empty()) return;
       kvm_->mesh([&](MeshKvm &k, LayoutSync &) { k.forget(id); });
       hub.forget(id);
+      if (cable_) cable_->removed(id);
     };
     const bool named = a.kind() == Json::String && !a.s().empty() && a.s().size() <= 64;
     if (name == "respondPair") hub.respond(a.yes());
@@ -2513,6 +2621,12 @@ private:
       if (const LinkPtr l = hub.links().get(hub.selectedId())) l->setRoute(a.s());
     } else if (name == "disconnectPhone") { if (isPhone()) mesh_->server().releasePhone(active()); }
     else if (name == "connectPhone") connectPhone(a.s());
+    else if (name == "iosScreen" && named) { // a phone's screen through a cable, or the computer it's connected to
+      const Json l = cable_ ? cable_->screens() : Json(Json::List{});
+      std::string shown = "iPhone";
+      for (const Json &p : l.list()) if (p["id"].is(a.s())) shown = p["name"].s();
+      phones_.front()->android->openCable(a.s(), shown);
+    }
     else if (name == "phoneRetry" && named && droidOf(a.s())) droidOf(a.s())->call(name, Json::List{});
     else if (name == "setMesh") mesh_->setMesh(a), hub.joinAgain();
     else if (name == "setConsent") { if (named && b.kind() == Json::String && args.at(3).kind() == Json::Bool) pairs_->set(a.s(), b.s(), args.at(2).s(), args.at(3).yes()); }
@@ -2676,7 +2790,7 @@ private:
   std::set<std::string> told_;
   int ids_ = 0, win_ = 0, pushing_ = 0, udp_ = 0;
   int64_t invitedUntil_ = 0, qrUntil_ = 0, crashed_ = 0;
-  bool loaded_ = false, shown_ = false, maximized_ = false, minimized_ = false, again_ = false;
+  bool loaded_ = false, shown_ = false, maximized_ = false, minimized_ = false, again_ = false, stopping_ = false;
   RoleSwap in_, out_;
   std::unique_ptr<WindowPipe> window_;
   std::unique_ptr<Pages> pages_;
@@ -2751,6 +2865,7 @@ private:
   int64_t dropSaid_ = -100000; // when "Drop {file} …" was shown
   // A phone's screen, apps and wireless debugging, and the mouse on it. One at a time: one, for whoever comes.
   std::shared_ptr<AppAndroid::Shared> adb_;
+  std::unique_ptr<AppCable> cable_;
   std::vector<std::unique_ptr<OnePhone>> phones_;
   std::map<std::string, int> came_; // the connected phones, by when
   int coming_ = 0, connectTimer_ = 0;

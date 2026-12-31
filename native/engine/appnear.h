@@ -30,6 +30,7 @@ public:
     std::function<bool()> watching, sharing;                  // a screen of the other device's, ours
     std::function<void()> policy, stopSharing;
     std::function<void(bool)> inputOver;                      // the mouse and keys go through Bluetooth beside the network
+    std::function<bool()> cable;                              // the phone is asked onto its USB cable here instead. false: it's on none
     std::function<std::string(const std::string &)> seal, unseal; // the hotspot's password, as Electron wrote it
   };
   // The connections it goes with, one device's (server.h, link.h) or several (meshserver.h, links.h).
