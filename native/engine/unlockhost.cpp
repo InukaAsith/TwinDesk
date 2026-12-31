@@ -25,7 +25,7 @@ bool UnlockHost::lets(const Peer &p) const {
   if (!p.phone && h_.several && h_.may) return h_.may(p.id, "computer");
   return allows(p) && (!h_.may || h_.may(p.id, p.phone ? "phone" : "computer"));
 }
-bool UnlockHost::near(const std::string &id) const {
+bool UnlockHost::nigh(const std::string &id) const {
   for (const Peer &p : h_.peers()) if (p.id == id) return p.ble || unlock::local(p.address, h_.relay);
   return false;
 }
@@ -64,7 +64,7 @@ void UnlockHost::tell(const std::string &id) {
     if (h_.may && !h_.may(id, p.phone ? "phone" : "computer")) return off(k, "Not a mesh manager allowed to unlock");
     break;
   }
-  const bool s = svc(), close = near(id);
+  const bool s = svc(), close = nigh(id);
   Json m{{"t", "unlock.state"}, {"on", s && close}, {"set", bool(k)}, {"locked", locked_}, {"name", h_.name()}};
   if (k) m.set("key", (*k)["id"]);
   if (s && !close) m.set("off", kOffNet);
@@ -80,14 +80,14 @@ void UnlockHost::refresh(std::function<void()> then) {
       locked_ = js::truthy(r["locked"]), seat_ = r["seat"] ? r["seat"].s() : "none";
     }
     Json reach = Json::List{};
-    for (const auto &[id, k] : held_) if (!k.empty() && allowed(id) && near(id) && fits(id, k)) reach.push(k);
+    for (const auto &[id, k] : held_) if (!k.empty() && allowed(id) && nigh(id) && fits(id, k)) reach.push(k);
     h_.tell("unlockReach", Json{{"keys", reach}, {"ask", h_.asks()}}); // ask off: the lock screen waits for the phone's own Unlock
     settle(true, then);
   });
 }
 void UnlockHost::settle(bool on, std::function<void()> then) {
   Json all = Json::List{};
-  for (const auto &[id, k] : held_) all.push(Json::List{id, k, near(id), allowed(id)});
+  for (const auto &[id, k] : held_) all.push(Json::List{id, k, nigh(id), allowed(id)});
   const std::string now = Json(Json::List{on, keys_, locked_, seat_, all}).text();
   if (now != last_) {
     last_ = now;
@@ -127,7 +127,7 @@ void UnlockHost::took(const std::string &t, const Json &m, const std::string &fr
     if (!allowed(from)) return refused(from, Json(), kNotAllowed);
     if (!fits(from, key)) return refused(from, Json(), "Add it again on this computer");
     if (!svc()) return refused(from, Json(), kNoService);
-    if (!near(from)) return refused(from, Json(), kOffNet);
+    if (!nigh(from)) return refused(from, Json(), kOffNet);
     return h_.ask("unlockChallenge", Json{{"key", key}}, 5000, [this, from, alive = alive_](const std::string &why, const Json &r) {
       if (!*alive) return;
       if (!why.empty()) return refused(from, Json(), why);
@@ -139,7 +139,7 @@ void UnlockHost::took(const std::string &t, const Json &m, const std::string &fr
   if (t == "unlock.sign") {
     if (!svc()) return refused(from, nonce, kNoService);
     if (!allowed(from) || !fits(from, key)) return h_.tell("unlockNo", Json{{"nonce", nonce}}), refused(from, nonce, kNotAllowed);
-    if (!near(from)) return refused(from, nonce, kOffNet);
+    if (!nigh(from)) return refused(from, nonce, kOffNet);
     Json sign{{"nonce", nonce}, {"key", key}, {"sig", str(m["sig"], 800)}};
     if (m["k"].kind() == Json::String) sign.set("k", str(m["k"], 64));
     return h_.ask("unlockSign", sign, 8000, [this, from, nonce, alive = alive_](const std::string &why, const Json &r) {
@@ -181,7 +181,7 @@ void UnlockHost::service(const std::string &event, const Json &m) {
     if (h_.on()) for (const Peer &p : h_.peers()) if (lets(p)) {
       const std::string *k = held(p.id);
       const auto &keys = m["keys"].list();
-      if (!k || std::none_of(keys.begin(), keys.end(), [&](const Json &x) { return x.is(*k); }) || !near(p.id) || !fits(p.id, *k)) continue;
+      if (!k || std::none_of(keys.begin(), keys.end(), [&](const Json &x) { return x.is(*k); }) || !nigh(p.id) || !fits(p.id, *k)) continue;
       Json ask{{"t", "unlock.ask"}, {"nonce", m["nonce"]}, {"user", m["user"]}, {"name", h_.name()}, {"why", m["why"] ? m["why"] : Json("lock")}};
       if (js::truthy(m["wrapped"][*k])) ask.set("wrapped", m["wrapped"][*k]); // Windows
       h_.send(p.id, ask), asked++;
@@ -195,14 +195,14 @@ void UnlockHost::service(const std::string &event, const Json &m) {
 Json UnlockHost::state() const {
   Json keys = Json::List{}, phones = Json::List{};
   for (Json k : keys_.list()) k.set("here", std::any_of(held_.begin(), held_.end(), [&](const auto &x) { return k["id"].is(x.second); })), keys.push(k);
-  for (const Peer &p : h_.peers()) if (lets(p)) phones.push(Json{{"id", p.id}, {"name", p.name}, {"os", p.os}, {"cls", p.phone ? "phone" : "computer"}, {"set", bool(keyOf(p.id))}, {"local", near(p.id)}});
+  for (const Peer &p : h_.peers()) if (lets(p)) phones.push(Json{{"id", p.id}, {"name", p.name}, {"os", p.os}, {"cls", p.phone ? "phone" : "computer"}, {"set", bool(keyOf(p.id))}, {"local", nigh(p.id)}});
   return Json{{"enabled", h_.on()}, {"asks", h_.asks()}, {"allowPhones", h_.phones()}, {"allowComputers", h_.computers()}, {"mesh", h_.several && h_.may}, {"on", svc()}, {"enroll", bool(h_.enroll)}, {"keys", keys},
               {"phones", phones}, {"computers", bool(h_.may) || h_.computers()}, {"locked", locked_}, {"busy", busy_}, {"error", error_}};
 }
 
 // Add phone: it makes a key, confirms and signs our nonce with it; then the service gets it, as an administrator.
 void UnlockHost::add(const std::string &phone, const std::string &secret, std::function<void(const std::string &, const Json &)> done) {
-  const char *why = !h_.enroll ? "Not here" : !busy_.empty() ? "Busy" : !h_.on() ? "Turn on Biometric unlock first" : !svc() ? "Turn on Full KVM first" : !allowed(phone) ? "That device isn’t connected, or isn’t allowed to unlock this computer" : !near(phone) ? kOffNet : nullptr;
+  const char *why = !h_.enroll ? "Not here" : !busy_.empty() ? "Busy" : !h_.on() ? "Turn on Biometric unlock first" : !svc() ? "Turn on Full KVM first" : !allowed(phone) ? "That device isn’t connected, or isn’t allowed to unlock this computer" : !nigh(phone) ? kOffNet : nullptr;
   if (why) return done(why, Json());
   auto a = std::make_unique<Adding>();
   a->rid = toHex(h_.random(8)), a->nonce = unlock::base64url(h_.random(32)), a->phone = phone, a->user = h_.user(), a->secret = secret, a->done = std::move(done);
