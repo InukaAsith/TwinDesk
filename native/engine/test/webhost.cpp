@@ -155,7 +155,7 @@ int main(int argc, char **argv) {
     int frames = 0, previews = 0;
     if (real) {
       h.run = webPrograms(loop, argv[6], argv[7]);
-      h.camFrame = [&](S f) { if (++frames % 10 == 1) say(Json::List{"frame", f.size(), int(uint8_t(f[1280 * 360 + 640])), int(uint8_t(f[1280 * 720 + 1280 * 180 + 640]))}); };
+      h.camFrame = [&](S f) { loop.post([&, f = std::move(f)] { if (++frames % 10 == 1) say(Json::List{"frame", f.size(), int(uint8_t(f[1280 * 360 + 640])), int(uint8_t(f[1280 * 720 + 1280 * 180 + 640]))}); }); };
       h.camPreview = [&](const S &j) { if (++previews % 5 == 1) say(Json::List{"preview", j.size(), j.compare(0, 2, "\xff\xd8") == 0}); };
       if (argc > 8) h.sound = [&](std::function<void(S, S)> fn) { loop.post([&, fn] { fn(argv[8], ""); }); };
     } else {

@@ -22,6 +22,7 @@ public:
     std::function<int()> page;                       // our window, 0: it isn't open
     std::function<std::function<void(const std::string &channel, const std::string &args)>()> teller; // to its page, from any thread
     std::function<void()> phones;                    // the virtual camera is ready, or not any more: each phone's Camera page says so
+    std::function<void(const Json &)> web;           // a web device's camera page: {vcam, rotate, mirror}
     std::function<void()> closePhones;               // the phones' cameras close
     std::function<std::string(const std::string &key, const Json &vars)> t; // in the person's language
   };
@@ -31,7 +32,11 @@ public:
   AppCam &operator=(const AppCam &) = delete;
 
   void load();   // where the switch is on
-  void loadVcam(); // the virtual camera by itself: a web device's camera
+  void loadVcam();
+  // A web device's camera, with or without the switch.
+  void web();                          // it needs the virtual camera
+  void webFrame(std::string nv12);     // any thread
+  void webPreview(std::string jpeg);
   void welcome(const std::string &id);
   void closed(const std::string &id);
   bool message(const std::string &from, const Json &m); // cam.*
@@ -52,6 +57,7 @@ private:
   void set(bool on);
   void gone(int id);
   void on(std::function<void(Core &)> fn);
+  void picture(std::string b, bool frame);
   template <class F> void main(F fn) { p_.loop.post([alive = std::weak_ptr<bool>(alive_), fn = std::move(fn)] { if (!alive.expired()) fn(); }); }
   template <class F> auto share(F fn) { return multi_ ? fn(*multi_) : fn(*one_); }
 

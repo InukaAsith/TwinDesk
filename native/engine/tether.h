@@ -31,14 +31,14 @@ public:
 
 private:
   struct Line { // one from the phone
-    std::shared_ptr<Sock> sock;
+    std::shared_ptr<TcpSock> sock;
     std::string buf, ours;
     int step = 0, timer = 0; // step 2: packets
     std::unique_ptr<Relay> relay;
     std::unique_ptr<Packets> packets;
   };
   using L = std::shared_ptr<Line>;
-  void accept(std::shared_ptr<Sock> s);
+  void accept(std::shared_ptr<TcpSock> s);
   void refuse(const L &l, const char *why);
   void hello(const L &l, std::string_view d);
   void feed(const L &l, std::string_view d);

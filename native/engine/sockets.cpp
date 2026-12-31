@@ -17,7 +17,7 @@ sockaddr_in to(const std::string &ip, int port, bool &ok) {
   return a;
 }
 
-class Tcp final : public Sock, public std::enable_shared_from_this<Tcp> {
+class Tcp final : public TcpSock, public std::enable_shared_from_this<Tcp> {
 public:
   Tcp(Loop &loop, int fd, bool open) : loop_(loop), fd_(fd), open_(open) {}
   ~Tcp() override { Tcp::destroy(); }
@@ -156,7 +156,7 @@ struct Listening final : Sockets::Listener {
 };
 } // namespace
 
-std::shared_ptr<Sock> LoopSockets::tcp(const std::string &ip, int port) {
+std::shared_ptr<TcpSock> LoopSockets::tcp(const std::string &ip, int port) {
   bool ok;
   const sockaddr_in a = to(ip, port, ok);
   const int fd = ok ? net::socket(AF_INET, SOCK_STREAM) : -1;
@@ -171,7 +171,7 @@ std::shared_ptr<Sock> LoopSockets::tcp(const std::string &ip, int port) {
   return s;
 }
 
-std::shared_ptr<Sock> LoopSockets::local(const std::string &path) {
+std::shared_ptr<TcpSock> LoopSockets::local(const std::string &path) {
   int fd = -1;
   std::string error = "ENOENT";
 #ifndef _WIN32
@@ -201,7 +201,7 @@ std::shared_ptr<Datagrams> LoopSockets::udp() {
   return std::make_shared<Udp>(loop_, fd);
 }
 
-std::unique_ptr<Sockets::Listener> LoopSockets::listen(int port, std::function<void(std::shared_ptr<Sock>)> fn, std::string &error) {
+std::unique_ptr<Sockets::Listener> LoopSockets::listen(int port, std::function<void(std::shared_ptr<TcpSock>)> fn, std::string &error) {
   const int fd = net::socket(AF_INET, SOCK_STREAM);
   sockaddr_in a{};
   a.sin_family = AF_INET, a.sin_port = htons(uint16_t(port)), a.sin_addr.s_addr = htonl(INADDR_LOOPBACK);

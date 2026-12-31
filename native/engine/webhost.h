@@ -55,7 +55,7 @@ public:
     std::function<Json()> remote; // the Remote page's view
     std::function<void(bool)> remotePad;
     std::function<void()> vcam; // the virtual camera is needed
-    std::function<void(std::string)> camFrame; // VirtualCam::frame
+    std::function<void(std::string)> camFrame; // VirtualCam::frame, on a thread of its own
     std::function<void(const std::string &)> camPreview;
     std::optional<Extend> extend;
     std::optional<Share> share;

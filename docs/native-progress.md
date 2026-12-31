@@ -320,11 +320,11 @@ JavaScript and aren't counted. Claim one as in rule 1.
 | Id | Piece | Today's code | Needs | Taken by |
 |---|---|---|---|---|
 | `folders` | Shared folders and drives: SMB on each system, a device's drives here, folders offered to others (2200) | `*/smb.js`, `shared/{smb-mesh,drive-link,drive-host,folders-host,foldermenu}.js`, `mac/mesh/smbset.js` | – | `native-files` |
-| `airplay` | AirPlay: an iPhone's screen and sound here (800) | `shared/airplay/*` | `phones-hub` | `native-phones`: written, tested on Linux |
+| `airplay` | AirPlay: an iPhone's screen and sound here (800) | `shared/airplay/*` | `phones-hub` | `native-phones`: written, tested on Linux; joined on `native-stitch` |
 | `iphone-cable` | An iPhone on the cable: its network, screen, links (1500) | `shared/{iosnet,ios-links,ios-mesh,ios-cable,rzlive,tetherrelay,usbadb}.js` | `phones-hub` | `native-phones`: written, tested on Linux |
 | `iphone-apps` | Signing and putting apps on phones (2300) | `shared/{iossign,iossign-host,devlocal,ios-ddi,apkinstall}.js` | `iphone-cable` | `native-phones`: written, tested on Linux |
 | `plugins` | Plugins, and the interface for other apps (6200): the host, the store and the Local API are written (the host on the branch); what the store's plugins use of the computer and of TwinDesk isn't yet | `shared/plugin*.js`, `shared/{localapi,layout-api,mesh-control-api}.js` | `swap` | `native-files` |
-| `web-host` | The browser version's server (1800) | `shared/web/*.js` | – | `native-web-host`: written and tested on Linux, waiting for Windows' and the Mac's checks |
+| `web-host` | The browser version's server (1800) | `shared/web/*.js` | – | `native-web-host`: written, tested on Linux; joined on `native-stitch` |
 | `unlock` | Unlocking and locking: from a phone, by nearness, Linux' login screen (2400) | `shared/fullkvm/*`, `linux/fullkvm/service.js`, `shared/{unlock-client,proximity-lock*,locksync}.js` | – | `native-unlock`: **written, tested on Linux**, see *Handover* |
 | `cameras` | The virtual camera, a camera shared, photos from a phone (1600) | `*/vcam.js`, `shared/{vcam*,cam-multi,camshare,camera-*,phonephoto}.js` | `phones-adb` | `native-phones` |
 | `terminals` | Terminals and SSH (1500) | `*/{terminal,sshd}.js`, `mac/ssh-client.js`, `shared/term-*.js` | – | session 3, `native-web-host` |
@@ -1135,8 +1135,12 @@ clipboards again, with a history on them.
 ### Merged on `native-stitch` since, and what's joined
 
 - `drive`, `drivelink`, `drivehost` (`folders`): **joined** (`app.cpp` `drives()`, `test/app-pair.js`): TwinDesk Drive and Shared folders between computers, one device or several. A phone's browsing of them (`foldershare`) and the file manager's *Share folder* menu aren't.
-- `vcam`, `camdriver`, `camshare`, `phonephoto`: **joined** (`appcam.{h,cpp}`, `test/app-pair.js`): the Camera page with one device or several, the virtual camera, photos and scans from a phone. The pictures are unpacked and written to the driver on a thread of their own. Not tried with a real camera or driver, nor on Windows or a Mac. A web device's camera waits for `webrecv`.
-- `airplay*`, `iossign*`, `unlock*`, `fullkvm*`, `svclink`, `locksync`, `proximitylock`, `machine`: merged, **not joined**. `machine.cpp` is a program of its own: `build-linux.sh` leaves it out of the app and nothing builds it yet.
+- `vcam`, `camdriver`, `camshare`, `phonephoto`: **joined** (`appcam.{h,cpp}`, `test/app-pair.js`): the Camera page with one device or several, the virtual camera, photos and scans from a phone. The pictures are unpacked and written to the driver on a thread of their own. Not tried with a real camera or driver, nor on Windows or a Mac.
+- `webhost`, `webcap`, `webrecv`, `pcmedia`, `mpris` (`web-host`): **joined** (`appweb.{h,cpp}`): this computer's screen and sound on a web device, its pointer, keys and fingers here, its camera on the Camera page and in the virtual camera, its microphone and screen here, Now playing, and a screen of its own on Linux. `test/app-webreal.js` runs the app with the real page in Chromium: 60 pictures a second, 440 Hz heard as 441, and the main thread answers within 9 ms meanwhile. A camera's frames go from the thread that takes them out of shared memory straight to the virtual camera's.
+  Not yet: this computer's apps there (`peer-apps`), the shared folder (SMB), Drop's flick, a screen of its own on Windows and the Mac (their virtual displays aren't in the native app yet).
+- `airplay*` (`airplay`): **joined** (`appairplay.{h,cpp}`), Windows and Linux; the Mac has its own receiver. The same test sends it an iPhone's mirroring: the window gets its codec, shape and every picture, from the receiver's own thread. Not tried with a real iPhone or iPad.
+- `sockets.h`'s `Sock` is `TcpSock` now: `server.h` has a `Sock` too, and one app with both would have mixed them up without a word.
+- `iossign*`, `unlock*`, `fullkvm*`, `svclink`, `locksync`, `proximitylock`, `machine`: merged, **not joined**. `machine.cpp` is a program of its own: `build-linux.sh` leaves it out of the app and nothing builds it yet.
 
 
 **For main:**

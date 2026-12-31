@@ -260,7 +260,7 @@ int srvPort(std::string_view b, const std::string &id) {
 
 struct Dacp::Ask {
   std::shared_ptr<Datagrams> udp;
-  std::shared_ptr<Sock> tcp;
+  std::shared_ptr<TcpSock> tcp;
   std::function<void(int)> found;
   std::function<void(bool)> done;
   std::string in;

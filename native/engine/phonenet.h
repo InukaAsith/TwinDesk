@@ -40,7 +40,7 @@ public:
 
 private:
   struct Line { // a program's connection and the phone's
-    std::shared_ptr<Sock> here, there;
+    std::shared_ptr<TcpSock> here, there;
     std::string in, answer; // answer: the phone's, so far
     enum { First, Http, Socks, SocksAsk, Dial, Through, Bye } step = First;
     std::string host, nonce;
@@ -51,7 +51,7 @@ private:
     std::function<void(const std::string &why)> down;
   };
   using L = std::shared_ptr<Line>;
-  void accept(std::shared_ptr<Sock> s);
+  void accept(std::shared_ptr<TcpSock> s);
   void came(const L &l, std::string_view d);
   void http(const L &l);
   void socks(const L &l);

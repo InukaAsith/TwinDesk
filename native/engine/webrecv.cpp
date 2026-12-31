@@ -23,9 +23,8 @@ bool cable(const S &name) {
 
 // 1.4 MB thirty times a second: copied beside the loop. The newest only, when that's slower than they come.
 struct WebRecv::Frames {
-  Frames(Loop &loop, std::unique_ptr<CamRing> r, std::function<void(S)> f) : loop_(loop), ring_(std::move(r)), out_(std::move(f)), thread_([this] { run(); }) {}
+  Frames(std::unique_ptr<CamRing> r, std::function<void(S)> f) : ring_(std::move(r)), out_(std::move(f)), thread_([this] { run(); }) {}
   ~Frames() {
-    *alive_ = false;
     {
       std::lock_guard<std::mutex> l(m_);
       over_ = true;
@@ -52,14 +51,12 @@ private:
         if (over_) return;
         n = std::exchange(n_, -1);
       }
-      auto b = std::make_shared<S>(reinterpret_cast<const char *>(ring_->place(n)), CamRing::kFrame);
-      loop_.post([alive = alive_, this, b] { if (*alive) out_(std::move(*b)); });
+      S b(reinterpret_cast<const char *>(ring_->place(n)), CamRing::kFrame);
+      out_(std::move(b));
     }
   }
-  Loop &loop_;
   const std::unique_ptr<CamRing> ring_;
   const std::function<void(S)> out_;
-  std::shared_ptr<bool> alive_ = std::make_shared<bool>(true);
   std::mutex m_;
   std::condition_variable wake_;
   int n_ = -1;
@@ -135,7 +132,7 @@ void WebRecv::said(const S &kind, const Json &m) {
   const Json &t = m["t"], &say = m["say"];
   if (say.is("ring")) {
     frames_.reset();
-    if (auto r = CamRing::open(m["name"].s(), false); r && on_.frame) frames_ = std::make_unique<Frames>(loop_, std::move(r), on_.frame);
+    if (auto r = CamRing::open(m["name"].s(), false); r && on_.frame) frames_ = std::make_unique<Frames>(std::move(r), on_.frame);
     return;
   }
   if (say.is("frame")) return frames_ ? frames_->take(m["n"].i(-1)) : void();

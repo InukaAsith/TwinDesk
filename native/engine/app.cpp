@@ -569,6 +569,42 @@ private:
     }
     return true;
   }
+  // The same for a web device, in its shape, while Share screen isn't using it.
+  WebHost::Extend webExtend() {
+    WebHost::Extend x;
+    x.can = [this] {
+      const Json v = vdd_->view();
+      return v["installed"].yes() && (webExtends_ || (!v["on"].yes() && std::none_of(screens_.begin(), screens_.end(), [](auto &s) { return s.second->pcScreen().mode() == "extend"; })));
+    };
+    x.display = [this](const Json &dev, std::function<void(WebCap::Display)> done) {
+      const bool has = dev["w"].num() > 0 && dev["h"].num() > 0;
+      double w = has ? dev["w"].num() / 2 : 1920, h = has ? dev["h"].num() / 2 : 1080;
+      const double k = std::max(1.0, 720 / std::min(w, h));
+      const int iw = int(std::round(w * k / 2)) * 2, ih = int(std::round(h * k / 2)) * 2;
+      webExtends_ = true;
+      vdd_->addMode(iw, ih);
+      vdd_->setOn(true, [this, iw, ih, done](bool, std::optional<PcScreen::Monitor> mon) {
+        if (!mon || mon->name.empty()) return webExtends_ = false, done({});
+        vdd_->setMode(iw, ih, [this, done, was = *mon](std::optional<PcScreen::Monitor> n) {
+          const PcScreen::Monitor now = n ? *n : was;
+          screens().findMonitors([this, done, now] {
+            const char *type = getenv("XDG_SESSION_TYPE");
+            const bool wl = type && std::string_view(type) == "wayland";
+            for (const ScreenDisplay &d : screens().displays()) {
+              const ScreenRect r = PcScreen::screenRect(d, wl);
+              if (r.x == now.x && r.y == now.y) return done(d);
+            }
+            if (!wl) return done({});
+            ScreenDisplay d;
+            d.id = now.name, d.x = now.x, d.y = now.y, d.w = now.w, d.h = now.h, d.scale = 1;
+            done(d);
+          });
+        });
+      });
+    };
+    x.release = [this] { if (std::exchange(webExtends_, false)) vdd_->setOn(false, [](bool, std::optional<PcScreen::Monitor>) {}); };
+    return x;
+  }
   void virtualMonitor() {
     Vdd::Hooks h = Vdd::real(loop_);
     h.change = [this] { push(); };
@@ -1282,6 +1318,7 @@ private:
   }
   void cameras() {
     AppCam::Hooks h;
+    h.web = [this](const Json &m) { if (web_) web_->camera(m); };
     h.several = several_;
     h.popup = [this](const char *kind, const Json &text) { if (hud_) hud_->show(kind, text); };
     h.ice = [this] { return !guest() && link_ ? link_->oneIce() : Json(); };
@@ -1339,6 +1376,28 @@ private:
     h.window = [this] { return win_; };
     h.decks = [this] { return deckHere_ ? &deckHere_->decks : nullptr; };
     h.local = ours_.get(), h.remote = remote_.get(), h.disk = &box_->disk(), h.net = &box_->net;
+    h.t = [this](const std::string &key, const Json &vars) { return appSystem_ ? appSystem_->words()(key, vars) : Words()(key, vars); };
+    h.displays = [this] {
+      auto l = screens().displays();
+      if (l.empty() && !std::exchange(webAsked_, true)) loop_.post([this] { screens().findMonitors([this] { push(); }); });
+      return l;
+    };
+    h.sound = playsToo_, h.soundOff = playsNoMore_;
+    h.mute = [this](bool on) {
+      settings_.ref("audio").set("muteLocal", on), save();
+      audio_ = settings_["audio"], sounds([](auto &x) { x.apply(); });
+      push();
+    };
+    h.input = [this](const std::string &c, const Json &a) { kvm_->helper(c, a); };
+    h.home = [this] {
+      const Json m = kvm_ ? kvm_->seen().view["mode"] : Json();
+      return !m || m.is("home");
+    };
+    h.cam = [this] { return cam_.get(); };
+    h.tdscreen = screenProgram_, h.tdsound = soundProgram_;
+#ifdef __linux__
+    if (vdd_) h.extend = webExtend();
+#endif
     web_ = std::make_unique<AppWeb>(part(), std::move(h));
     if (notifs_) notifs_->web = [this](const Json &n) { if (web_) web_->notif(n); };
     web_->start();
@@ -2654,10 +2713,12 @@ private:
   Peer there_; // what its welcome said
   LanePtr dialled_; // in our hello
   std::string screenProgram_, soundProgram_;
+  bool webAsked_ = false; // which monitors there are, for TwinDesk Web
   std::function<void(std::function<void(std::string, std::string)>)> playsToo_; // this computer's sound, for its screen
   std::function<void()> playsNoMore_;
 #ifdef __linux__
   std::unique_ptr<Vdd> vdd_; // Extend's
+  bool webExtends_ = false;  // it's a web device's
 #endif
   std::map<std::string, std::unique_ptr<Screens>> screens_; // by device; one at a time: ""
   std::unique_ptr<Board> board_;
