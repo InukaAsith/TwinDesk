@@ -42,6 +42,13 @@ Object.assign(process.env, { ProgramFiles: 'C:\\Program Files', ProgramW6432: 'C
 delete process.env.XDG_SESSION_TYPE;
 const list = () => { if (typeof x.list === 'string') throw new Error(x.list); return x.list; };
 let back = T.stand({ electron, './remote-input': input(Real.linux), './pcscreen': { fps: () => 60 }, './desktopapps': { list: () => J(list()), icon: async (a) => 'icon:' + a.id, launch(a) { say('launch', a.id); if (x.on.fails) throw new Error('No such program'); return x.on.started; } } });
+// Mended in the new one (the owner's word): on Linux a moved window has a picture also when apps aren't shared, as on Windows and the Mac.
+const plain = require.extensions['.js'];
+require.extensions['.js'] = (m, f) => {
+  if (!/linux[\\/]pcapps\.js$/.test(f)) return plain(m, f);
+  const was = 'this.allowed || this.rezumes) ? new Set(offered', s = fs.readFileSync(f, 'utf8');
+  assert(s.includes(was)); m._compile(s.replace(was, 'this.allowed || this.rezumes || this.moved.size > 0) ? new Set(offered'), f);
+};
 const Linux = require(ROOT + 'linux/pcapps.js');
 process.env.XDG_SESSION_TYPE = 'wayland'; delete require.cache[require.resolve(ROOT + 'linux/pcapps.js')];
 const Wayland = require(ROOT + 'linux/pcapps.js');
