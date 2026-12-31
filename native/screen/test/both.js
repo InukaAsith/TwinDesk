@@ -182,8 +182,10 @@ async function sound(from, to, a, b) {
       host.at = host.said.length; // offers of before
       host.op('mode', { mode: 'mirror' });
       const { session } = await host.sent('tds.offer');
+      const from = Date.now();
       host.op('hear', { m: { t: 'tds.leave', session, why: 'the line didn’t come up' } });
       await host.sent('rtc2.offer');
+      assert(Date.now() - from < 1900, `WebRTC only after ${Date.now() - from} ms`); // not after the wait for a broken capture
       await guest.view('it through WebRTC', (v) => v.watch.state === 'on' && v.in && v.in.fps > 0);
       if (pixels) await until('the right picture through WebRTC', () => right(b, 'Host'));
       guest.op('disconnect');
@@ -191,6 +193,25 @@ async function sound(from, to, a, b) {
       guest.op('connect');
       await host.sent('tds.offer');
       await guest.view('it again', (v) => v.watch.state === 'on');
+      // Chosen: WebRTC, while it's shared, and TdStream again.
+      host.op('config', { webrtc: true });
+      await host.sent('rtc2.offer');
+      await guest.view('it through WebRTC, as chosen', (v) => v.watch.state === 'on' && v.in && v.in.fps > 0);
+      host.op('config', { webrtc: false });
+      await host.sent('tds.offer');
+      // A line that breaks after it came up gets another try; twice in a minute, and it's WebRTC.
+      const breaking = async (next) => {
+        await host.view('live', (v) => v.share.status === 'live');
+        await guest.view('a picture', (v) => v.watch.state === 'on' && v.in && v.in.fps > 0);
+        const id = host.said.filter((m) => m[0] === 'sent' && m[1].t === 'tds.offer').pop()[1].session;
+        host.at = host.said.length;
+        host.op('hear', { m: { t: 'tds.leave', session: id, why: 'the other side has gone' } });
+        await host.sent(next);
+      };
+      await breaking('tds.offer');
+      await breaking('rtc2.offer');
+      await guest.view('it through WebRTC', (v) => v.watch.state === 'on' && v.in && v.in.fps > 0);
+      if (pixels) await until('the right picture after breaks', () => right(b, 'Host'));
       // Quit in the middle: nothing is left behind.
       await Promise.all([host.end(), guest.end()]);
     } else {

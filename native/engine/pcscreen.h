@@ -27,6 +27,7 @@ public:
     double mbps = 20;
     int fps = 0, maxHeight = 0;
     bool sound = false, remote = true, input = true, steady = false;
+    bool webrtc = false; // through WebRTC also where both have TdStream (screens.cpp)
     std::string codec; // h264 or h265: sender.cpp's
   };
   struct Source { std::string id, name, displayId; };
