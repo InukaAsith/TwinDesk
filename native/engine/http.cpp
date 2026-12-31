@@ -299,6 +299,16 @@ std::string Wire::fingerprint() const {
   return c && X509_digest(c.get(), EVP_sha256(), h, &n) ? toHex({reinterpret_cast<char *>(h), n}) : "";
 }
 
+std::string Wire::certificate() const {
+  if (!ssl_) return "";
+  std::unique_ptr<X509, decltype(&X509_free)> c(SSL_get1_peer_certificate(ssl_.get()), X509_free);
+  unsigned char *b = nullptr;
+  const int n = c ? i2d_X509(c.get(), &b) : 0;
+  std::string o(n > 0 ? reinterpret_cast<char *>(b) : "", n > 0 ? size_t(n) : 0);
+  OPENSSL_free(b);
+  return o;
+}
+
 // ---- one that's on another thread ----
 
 // The near end. What the far one says is gathered in a box and told here in one go, in the order it was: open, written

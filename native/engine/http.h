@@ -44,6 +44,8 @@ public:
   virtual void end(); // once everything written is out
   virtual void destroy(); // now; says nothing more
   virtual std::string fingerprint() const;
+  std::string certificate() const; // theirs, whole (DER); "": none, or it's on another thread
+  int fd() const { return fd_; }
   std::string error; // dial: why it can't
 
   // None is called from inside a call to this object. onClose is the last one; why: "" when they ended it.
