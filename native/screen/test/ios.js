@@ -69,7 +69,7 @@ async function look(device, size, address) {
   } catch (e) {
     console.error(`FAIL ${device.name}: ${e.message}`);
     console.error(test.split('\n').filter((l) => /error|failed|Failing|t = /.test(l)).slice(-40).join('\n'));
-    console.error(said.filter((m) => m[0] !== 'view').slice(-25).map((m) => JSON.stringify(m)).join('\n')); console.error(err.slice(-3000)); console.error(log.split('\n').slice(-30).join('\n'));
+    console.error(said.filter((m) => m[0] !== 'view').slice(-25).map((m) => JSON.stringify(m)).join('\n')); console.error(err.slice(-3000)); console.error(log.split('\n').slice(-45).join('\n'));
     return false;
   } finally { sim('shutdown', device.udid); }
 }
