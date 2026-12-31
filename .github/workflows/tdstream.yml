@@ -404,6 +404,11 @@ jobs:
       - run: brew install --quiet openssl@3 opus || true; native/screen/build-mac.sh
       - name: This Mac's speakers and its sound
         run: perl -e 'alarm 70; exec @ARGV' native/screen/out/soundreal
+      - name: One window through ScreenCaptureKit
+        run: |
+          cd native/screen
+          clang++ -std=c++17 -fobjc-arc -O2 -Wall -Wextra -Wno-unused-parameter -Wno-missing-field-initializers -I../tdstream/include mac/share.mm test/window-mac.mm ../tdstream/target/release/libtdstream.a -o out/window-test -framework Cocoa -framework CoreMedia -framework CoreVideo -framework VideoToolbox -framework ScreenCaptureKit -framework Security
+          perl -e 'alarm 45; exec @ARGV' out/window-test
       - name: This Mac's screen through TdStream
         run: |
           sysctl -n machdep.cpu.brand_string; sw_vers -productVersion
@@ -508,6 +513,13 @@ jobs:
         run: |
           for /f "usebackq delims=" %%i in (`"%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe" -latest -property installationPath`) do call "%%i\VC\Auxiliary\Build\vcvarsall.bat" x64
           native\screen\build-windows.cmd
+      - name: One covered Windows window
+        shell: cmd
+        run: |
+          for /f "usebackq delims=" %%i in (`"%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe" -latest -property installationPath`) do call "%%i\VC\Auxiliary\Build\vcvarsall.bat" x64
+          cd native\screen
+          cl /nologo /std:c++17 /O2 /EHsc /MT /W3 /utf-8 /DUNICODE /D_UNICODE /DWIN32_LEAN_AND_MEAN /DNOMINMAX /I..\tdstream\include test\window-win.cpp /Feout\window-test.exe /link ..\tdstream\target\release\tdstream.lib d3d11.lib dxgi.lib dxguid.lib d3dcompiler.lib mfplat.lib mf.lib mfuuid.lib strmiids.lib ole32.lib oleaut32.lib user32.lib gdi32.lib winmm.lib ws2_32.lib ntdll.lib userenv.lib bcrypt.lib advapi32.lib synchronization.lib || exit /b 1
+          out\window-test.exe
       - name: This computer's speakers and its sound
         shell: bash
         run: timeout 70 native/screen/out/soundreal.exe

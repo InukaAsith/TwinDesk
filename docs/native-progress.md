@@ -1316,3 +1316,13 @@ Monitor 2 load. The shell's window.open host needs to accept only app- followed 
 page, stream, display and inset. Call closed on link loss and destroy before Disk and WindowPipe. Include both sources
 in the build. Desktop files, shortcut properties, timeouts and window geometry are compared with both apps.js modules.
 The real menu, Start, taskbar identity, maximize centring and Monitor 2 child windows have not been tried.
+
+**2. Single-window capture.** Keep the existing XComposite and KWin grabs. Give the WebRTC sender a window offer
+and the local sourceId window:<number>:0. Windows uses PrintWindow on its capture thread and reopens the encoder on
+size changes. ScreenCaptureKit uses a desktop-independent SCWindow filter. A malformed or missing ID cannot choose
+the whole monitor. For a portal window send tdscreen portal {op:"pick", n, window:true}. Keep its at and the returned
+portal:window: ID together and supply those to the window sender as portal and sourceId. The desktop must return one
+window, including on restore. The picker still needs a call from Screens and AppWindows for non-KDE Wayland.
+The ID and scaling checks passed locally, as did the picker with a D-Bus stand-in and PipeWire, including a monitor
+returned in place of a window. MinGW checked the Windows capture and covered-window test. The hosted Mac and Windows
+tests exercise the platform APIs. Not tested on a real device. The two app launcher comparisons passed 1,000 scenes.
