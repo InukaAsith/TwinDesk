@@ -311,8 +311,8 @@ struct System::Data {
   explicit Data(Shell &s) : shell(s) {}
 
   void event(Json m) { if (shell.engine) shell.event(std::move(m)); }
-  // Work that may take a while, off the main thread; its answer goes from there.
-  void away(const Json &id, std::function<Json(std::string &why)> f) {
+  // Work that may take a while, off the main thread; its answer goes from there. (A block keeps a copy of a value, not of a reference.)
+  void away(const Json id, std::function<Json(std::string &why)> f) {
     Shell *s = &shell;
     dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
       @autoreleasepool {
