@@ -1337,3 +1337,12 @@ and other rz messages through message(m, from). The unloaded policy reply is aut
 and send(m) for the selected link, link.choose(id) for rezumeWith and merge view() into state.rezume. The choice
 lives in settings.rezume.with. Destroy with the hub. Five seeds matched shared/rezume-solo.js over 48,000 steps
 including competing choices and reconnects. Not tested on a real device.
+
+**3. Video and document chooser.** Construct AppMediaPos with os win, linux or mac and PcMedia::real's run.
+Use media.position(app, done) for MediaPos::isVideo(url), then atTime(url, seconds) before sending. Link ada,
+Mpris and the helper. Pass the cursor display work area and dark theme to AppRzPick. Call chooser.pick(offer,
+ways, peer, language, done) for multiple ways. Keep shared/rzpick.html and preload-rzpick.js. Only that page can
+ask or answer. Call chooser.finish() on shutdown and guard the posted answer with the receiver's lifetime.
+Five seeds matched 5,000 position and URL scenes and 1,000 chooser scenes including stale replies and blur.
+Media session, browser permissions, real focus changes and Mac popover vibrancy and all-spaces behaviour remain
+unverified. The last two Mac properties need shell support. Not tested on a real device.
