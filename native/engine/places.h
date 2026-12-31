@@ -42,9 +42,16 @@ struct Stat { // of what's there itself, not of what a link points to
   uint64_t links = 0, dev = 0;
   std::string id; // which file it is on the disk, whatever its name; "": not known
   int error = 0;
+  int64_t whole = 0; // mtime cut to whole ms, as Math.floor(st.mtimeMs)
 };
 Stat look(const std::string &p);
 std::vector<std::string> names(const std::string &dir); // what's in it, in no order; none: it can't be read
+struct Entry {
+  std::string name;
+  bool file = false, folder = false; // neither: a link, or something else
+};
+int entries(const std::string &dir, std::vector<Entry> &out); // the same, with what each is: 0, or errno
+int touch(const std::string &p, double ms); // when it was last written: 0, or errno
 bool isFolder(const std::string &p); // a link to one too
 bool taken(const std::string &p); // anything is there
 bool plain(const std::string &p); // a file of ours: no link, and no other name of it
@@ -56,6 +63,7 @@ std::string resize(const std::string &p, int64_t size);
 std::string add(const std::string &p, const std::string &text); // at its end; only one that's there
 std::string write(const std::string &p, const std::string &text); // whole or not at all (atomicfile.js)
 std::string remove(const std::string &p);
+bool removeFolder(const std::string &p); // an empty one
 std::string over(const std::string &tmp, const std::string &dest); // moves it over one of ours, even while that's being read
 inline constexpr const char *kTaken = "already there: "; // what place says then, with its name
 std::string place(const std::string &tmp, const std::string &dest); // moves it there, a copy if that's another disk: may take long. Never over something
