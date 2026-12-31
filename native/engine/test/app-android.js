@@ -66,7 +66,7 @@ const step = async (what, fn) => { const at = Date.now(); try { const x = await 
       await until('a key', () => s.got.length > k);
     });
     await step('a picture of it is saved', async () => {
-      const png = Buffer.alloc(200); Buffer.from('89504e470d0a1a0a', 'hex').copy(png);
+      const png = Buffer.alloc(200); Buffer.from('89504e470d0a1a0a0000000d49484452000000020000000208060000', 'hex').copy(png);
       win.say('phoneview:in', { t: 'shot', save: true, png: { $b: png.toString('base64') } });
       await until('the file', () => fs.existsSync(path.join(data, 'TwinDesk')) && fs.readdirSync(path.join(data, 'TwinDesk')).some((f) => /^Phone .*\.png$/.test(f)));
       win.say('phoneview:in', { t: 'rec', begin: true, id: 'r', ext: 'webm' }); win.say('phoneview:in', { t: 'rec', id: 'r', part: { $b: 'AAAA' } }); win.say('phoneview:in', { t: 'rec', id: 'r', end: true });
