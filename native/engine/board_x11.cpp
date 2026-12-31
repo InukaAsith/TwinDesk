@@ -12,6 +12,7 @@ namespace {
 
 constexpr int kWait = 1000; // ms for each piece from another program, as Chromium waits
 constexpr size_t kMost = 64 * 1024 * 1024; // of anything read
+constexpr const char *kFiles = "text/uri-list";
 constexpr const char *kTexts[] = {"text/plain;charset=utf-8", "UTF8_STRING", "text/plain", "TEXT", "STRING"};
 
 template <class T> using Reply = std::unique_ptr<T, decltype(&free)>;
@@ -29,7 +30,7 @@ public:
   ~X11Board() override { shut(); }
 
   void text(std::function<void(std::optional<std::string>)> fn) override {
-    if (mine()) return fn(png_ ? "" : text_);
+    if (mine()) return fn(png_ || files_ ? "" : text_);
     targets([this, fn](const std::vector<xcb_atom_t> &l) {
       for (const char *t : kTexts) if (has(l, t)) return get(atom(t), [fn, latin = !strcmp(t, "STRING")](std::string s) {
         while (!s.empty() && !s.back()) s.pop_back(); // some end it with a zero
@@ -39,7 +40,7 @@ public:
     });
   }
   void formats(std::function<void(std::vector<std::string>)> fn) override {
-    if (mine()) return fn({png_ ? "image/png" : "text/plain"});
+    if (mine()) return fn({png_ ? "image/png" : files_ ? kFiles : "text/plain"});
     targets([this, fn](const std::vector<xcb_atom_t> &l) {
       std::vector<std::string> names;
       for (const xcb_atom_t a : l) names.push_back(name(a));
@@ -67,6 +68,7 @@ public:
 
   void putText(const std::string &s, std::function<void(bool)> fn) override { own(s, nullptr, fn); }
   void putPicture(Look p, std::function<void(bool)> fn) override { p && !p->png.empty() ? own("", p, fn) : fn(false); }
+  void putFiles(const std::string &s, std::function<void(bool)> fn) override { own(s, nullptr, fn, true); }
   void decode(Bytes file, std::function<void(Look)> fn) override { opener_.open(std::move(file), false, fn); }
 
 private:
@@ -216,9 +218,9 @@ private:
 
   // ---- being asked ----
 
-  void own(const std::string &s, Look p, const std::function<void(bool)> &fn) {
+  void own(const std::string &s, Look p, const std::function<void(bool)> &fn, bool files = false) {
     if (!open()) return fn(false);
-    text_ = s, png_ = std::move(p);
+    files_ = files, text_ = s, png_ = std::move(p);
     xcb_set_selection_owner(x_, win_, clipboard_, XCB_CURRENT_TIME);
     owner_ = mineStill(), flush();
     fn(owner_);
@@ -234,12 +236,14 @@ private:
       if (e.target == targets_) {
         std::vector<xcb_atom_t> l = {targets_, stamp_};
         if (png_) l.push_back(atom("image/png"));
+        else if (files_) l.push_back(atom(kFiles));
         else for (const char *t : kTexts) l.push_back(atom(t));
         ok = put(XCB_ATOM_ATOM, 32, l.size(), l.data());
       } else if (e.target == stamp_) {
         const uint32_t t = 0;
         ok = put(XCB_ATOM_INTEGER, 32, 1, &t);
       } else if (png_) ok = e.target == atom("image/png") && put(e.target, 8, png_->png.size(), png_->png.data());
+      else if (files_) ok = e.target == atom(kFiles) && put(e.target, 8, text_.size(), text_.data());
       else for (const char *t : kTexts) if (!ok && e.target == atom(t)) ok = put(e.target == atom("TEXT") ? atom("UTF8_STRING") : e.target, 8, text_.size(), text_.data());
     }
     char b[32] = {}; // an event is always 32 bytes
@@ -259,7 +263,7 @@ private:
   int fd_ = -1, late_ = 0, soon_ = 0;
   std::deque<Ask> asks_;
   std::string got_, text_;
-  bool pieces_ = false, owner_ = false;
+  bool pieces_ = false, owner_ = false, files_ = false; // files_: the text is a list of them
   Look png_; // what we hold: this, or the text
   Opener opener_;
 };

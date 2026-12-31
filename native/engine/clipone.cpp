@@ -241,6 +241,7 @@ void ClipOne::remember(Item i, std::optional<double> at) {
   (i.dir == "in" ? sent_ : received_).reset();
   i.at = at.value_or(double(clock_.now()));
   recent_.add(std::move(i), cfg());
+  if (h_.remembered && !recent_.all().empty()) h_.remembered(recent_.all().front());
 }
 void ClipOne::remember(const char *dir, const std::string &text, std::optional<double> at) {
   Item i;
@@ -467,8 +468,13 @@ void ClipOne::copyHistory(size_t n) { // back on the clipboard: it then goes out
 }
 void ClipOne::clearHistory() {
   if (busy_) return later_.push_back([this] { clearHistory(); });
+  if (h_.cleared) h_.cleared();
   recent_.clear();
   changed();
+}
+void ClipOne::recent(std::function<std::vector<clip::Item>(std::vector<clip::Item>)> change) {
+  if (busy_) return later_.push_back([this, change] { recent(change); });
+  recent_.put(change(recent_.all()));
 }
 void ClipOne::pinHistory(size_t n, bool on) {
   if (busy_) return later_.push_back([this, n, on] { pinHistory(n, on); });

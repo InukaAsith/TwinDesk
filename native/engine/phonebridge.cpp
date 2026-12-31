@@ -914,6 +914,7 @@ void PhoneBridge::install() {
   if (serial_.empty() || !here()) return installed("failed", first, Json{{"key", first}});
   const Peer c = *now_;
   const std::string serial = serial_;
+  const int epoch = epoch_; // from before the download: another phone may come meanwhile
   installed("installing", "Downloading the Android app…");
   h_.apk(safe([this](double part) {
            install_ = Json{{"state", "installing"}, {"message", "Downloading the Android app… " + std::to_string(int(std::floor(part * 100 + 0.5))) + "%"}};
@@ -925,12 +926,11 @@ void PhoneBridge::install() {
           return installed("failed", "Couldn’t install (" + error + ")", Json{{"key", "Couldn’t install ({error})"}, {"vars", Json{{"error", error}}}});
         }
         if (serial_ != serial) return installed("failed", first, Json{{"key", first}}); // the phone went meanwhile
-        installing(serial, c, path);
+        installing(epoch, serial, c, path);
       }));
 }
 
-void PhoneBridge::installing(const std::string &serial, const Peer &c, const std::string &apk) {
-  const int epoch = epoch_;
+void PhoneBridge::installing(int epoch, const std::string &serial, const Peer &c, const std::string &apk) {
   const auto other = [=] { return alone() && (!live(epoch) || serial_ != serial); };
   installed("installing", "Installing on " + c.name + "…");
   adb_.run({"-s", serial, "install", "-r", apk}, 180000, safe([=](const Adb::Result &r) {

@@ -83,7 +83,8 @@ LinkPtr Links::make(Json entry) {
     if (a && *a && l) fn(l);
   };
   Link::Options o;
-  o.id = o_.id, o.name = o_.name, o.win = o_.win, o.mac = o_.mac, o.mesh = true, o.rank = o_.rank, o.tailnet = o_.tailnet, o.hello = o_.hello;
+  o.id = o_.id, o.name = o_.name, o.win = o_.win, o.mac = o_.mac, o.mesh = true, o.rank = o_.rank, o.tailnet = o_.tailnet;
+  if (o_.hello) o.hello = [this, with](Json &m, bool ble) { with([&](const LinkPtr &l) { o_.hello(idOf(l), m, ble); }); };
   o.load = [entry] { return entry; };
   o.save = [this, with](const Json &p) { with([&](const LinkPtr &l) { save(l, p); }); };
   o.clear = [this, with] { with([&](const LinkPtr &l) { drop(l); }); };

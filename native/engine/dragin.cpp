@@ -175,6 +175,7 @@ DragIn::FilePtr DragIn::find(const std::string &id) const {
   return x == cur_->byId.end() ? nullptr : x->second;
 }
 bool DragIn::has(const std::string &id) const { return bool(find(id)); }
+std::string DragIn::held() const { return cur_->drag; }
 bool DragIn::dragging() const { return cur_ && cur_->state == Drag::Dragging; }
 
 // ---- a drag begins ----

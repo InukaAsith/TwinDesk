@@ -47,6 +47,7 @@ public:
   void picture(std::function<void(Look)> fn) override { ask(&Board::picture, back(std::move(fn))); }
   void putText(const std::string &s, std::function<void(bool)> fn) override { ask(&Board::putText, s, back(std::move(fn))); }
   void putPicture(Look p, std::function<void(bool)> fn) override { ask(&Board::putPicture, std::move(p), back(std::move(fn))); }
+  void putFiles(const std::string &s, std::function<void(bool)> fn) override { ask(&Board::putFiles, s, back(std::move(fn))); }
   void decode(Bytes png, std::function<void(Look)> fn) override { ask(&Board::decode, std::move(png), back(std::move(fn))); }
   void watch(bool on) override { ask(&Board::watch, on); }
 

@@ -28,9 +28,15 @@ nothing='[null]
 [ "$(printf '%s\n' '{"op":"seal","v":"eA=="}' '{"op":"available"}' | DBUS_SESSION_BUS_ADDRESS=unix:path=$HOME/none ask)" = "$nothing" ] || fail "sealed without a bus"
 [ "$(printf '%s\n' '{"op":"seal","v":"eA=="}' '{"op":"available"}' | ask)" = "$nothing" ] || fail "sealed with a locked keyring"
 
-printf x | gnome-keyring-daemon --replace --unlock --components=secrets >/dev/null 2>&1
-# It takes the name over from the locked one a moment later: until then that one answers.
-for _ in $(seq 20); do echo up | timeout 2 secret-tool store --label=up test up 2>/dev/null && [ "$(timeout 2 secret-tool lookup test up)" = up ] && break; sleep 0.2; done
+# The locked one is ended first: --replace only asks it to go, and one that's still starting doesn't hear that and keeps the name.
+up=
+for _ in $(seq 8); do
+  old=$(gdbus call --session --dest org.freedesktop.DBus --object-path / --method org.freedesktop.DBus.GetConnectionUnixProcessID org.freedesktop.secrets 2>/dev/null | tr -dc '0-9 ' | awk '{print $NF}') || true
+  [ -z "$old" ] || kill "$old" 2>/dev/null || true
+  printf x | gnome-keyring-daemon --replace --unlock --components=secrets >"$HOME/keyring" 2>&1 || true
+  for _ in $(seq 10); do echo up | timeout 2 secret-tool store --label=up test up 2>>"$HOME/keyring" && [ "$(timeout 2 secret-tool lookup test up)" = up ] && up=1 && break 2; sleep 0.1; done
+done
+[ -n "$up" ] || fail "the test's own keyring didn't open: $(tail -5 "$HOME/keyring")"
 secret-tool clear test up || true
 if [ $d != GNOME ]; then
   export XDG_CURRENT_DESKTOP=ubuntu:KDE KDE_SESSION_VERSION=${d#KDE}
