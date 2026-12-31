@@ -62,6 +62,8 @@ public:
   bool drivable() const { return drivable_; } // the mouse can go there now
   std::string ready() const; // its serial while wireless debugging or the cable reaches it, or ""
   void shell(const std::string &line, int ms, Adb::Done done); // through that
+  Json told() const; // for Debug: {info, bridge: {state, message}}
+  std::unique_ptr<Program> screenshot(Program::Options o, Adb::Done done); // its screen, while it's ready
   std::unique_ptr<PhoneHub::Sound> sound(std::function<void()> change, std::function<std::string()> serial); // a call's, heard and spoken here, on the phone that's named. Gone before this is
   Json qr() const { return qrState_; }
   Json assets() const { return Json{{"wallpaper", wallpaper_}, {"apps", apps_}}; }

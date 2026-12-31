@@ -1,6 +1,7 @@
 // TwinDesk — Copyright (C) 2026 inukaasith, Erdoğan Yeşil. GPL-3.0, see LICENSE.
 #include "appseveral.h"
 #include "crypto.h"
+#include "debugdesk.h"
 #include "filesmesh.h"
 
 namespace td {
@@ -110,6 +111,11 @@ void AppSeveral::setMesh(const Json &p) {
   for (const char *k : {"autoJoin", "shareLogs", "collectLogs"}) if (p[k].kind() == Json::Bool) m.set(k, p[k]);
   if (p["autoJoin"].kind() == Json::Bool) p["autoJoin"].yes() ? m.erase("chosen") : m.set("chosen", true);
   own_.set("mesh", m), save();
+}
+Json AppSeveral::debug() const { return debugging::normalize(own_["mesh"]["debug"]); }
+void AppSeveral::setDebug(const Json &d) {
+  Json m = own_["mesh"].kind() == Json::Object ? own_["mesh"] : Json{{"autoJoin", true}};
+  m.set("debug", debugging::normalize(d)), own_.set("mesh", m), save();
 }
 void AppSeveral::keep(const char *key, Json v) {
   if (own_[key].text() == v.text()) return;
