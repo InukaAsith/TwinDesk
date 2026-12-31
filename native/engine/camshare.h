@@ -24,7 +24,7 @@ public:
     std::function<void(const char *kind, const std::string &text, const Json &vars)> popup;
     std::function<void(std::function<void(bool)>)> ask; // the Mac's question whether the camera may be used; missing: nobody asks
     // A window with today's page. Its number comes back in out(), closing(), closed().
-    std::function<int(bool sends, bool show)> window; // show: as soon as it can be
+    std::function<int(bool sends, bool show, const std::string &name)> window; // show: as soon as it can be; name: whose camera
     std::function<void(int window, const Json &)> in; // cam:in
     std::function<void(int window)> show, hide, close;
     std::function<bool(int window)> visible;

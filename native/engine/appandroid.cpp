@@ -316,6 +316,8 @@ AppAndroid::Shared::~Shared() {
   if (!adb->bin().empty()) adb->killServer(); // ours only
 }
 
+void AppAndroid::vcam() { bridge_->views(); }
+
 AppAndroid::AppAndroid(AppPart part, Hooks h, std::shared_ptr<Shared> shared) : p_(std::move(part)), h_(std::move(h)), shared_(std::move(shared)), adb_(shared_->adb.get()), use_(shared_->use.get()) {
   shared_->found.emplace_back(alive_, [this] { if (bridge_) bridge_->looked(), changed(); });
 
@@ -391,7 +393,7 @@ AppAndroid::AppAndroid(AppPart part, Hooks h, std::shared_ptr<Shared> shared) : 
     return l.size() == 1 ? fs::u8path(l[0]).filename().u8string() : std::to_string(l.size()) + " items";
   };
   v.wifi = h_.wifi;
-  v.vcam = [] { return false; };
+  v.vcam = h_.vcam;
   v.log = p_.log;
   Json s = p_.settings();
   views_ = std::make_unique<PhoneViews>(p_.loop, kViews, s, v, !env("WAYLAND_DISPLAY").empty() || env("XDG_SESSION_TYPE") == "wayland");

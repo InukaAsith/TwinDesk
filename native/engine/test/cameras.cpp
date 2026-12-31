@@ -60,7 +60,7 @@ CamShare::Hooks common() {
   CamShare::Hooks h;
   h.save = [] { say({"save", cfg}); }, h.change = [] { say({"change"}); };
   h.popup = [](const char *kind, const std::string &text, const Json &vars) { say({"popup", kind, text, vars}); };
-  h.window = [](bool sends, bool show) { return say({"window", ++windows, sends ? "send" : "view", show}), shown[windows] = show, windows; };
+  h.window = [](bool sends, bool show, const std::string &) { return say({"window", ++windows, sends ? "send" : "view", show}), shown[windows] = show, windows; };
   h.in = [](int w, const Json &m) { say({"in", w, m}); };
   h.show = [](int w) { say({"show", w}), shown[w] = true; }, h.hide = [](int w) { say({"hide", w}), shown[w] = false; }, h.close = [](int w) { say({"close", w}); };
   h.visible = [](int w) { return shown[w]; };

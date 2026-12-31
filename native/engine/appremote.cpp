@@ -188,7 +188,7 @@ AppRemote::AppRemote(AppPart part, Hooks h) : p_(std::move(part)), h_(std::move(
   thread_->ask([&] { core_ = std::make_unique<Core>(*this, thread_->loop(), std::move(mine)); });
   on([](Core &c) { c.change(); });
   // The window's program says a controller's state; it's taken on the thread that reads it there.
-  p_.window.first([this](const Json &m) {
+  p_.window.first("pads", [this](const Json &m) {
     static const std::string kHead = "[\"send\",\"padState\",";
     if (!m["e"].is("page") || m["m"].s().compare(0, kHead.size(), kHead)) return false;
     Json a;
@@ -204,7 +204,7 @@ void AppRemote::on(std::function<void(Core &)> fn) { // from any thread, while t
 
 void AppRemote::stop() {
   if (out_->over) return;
-  p_.window.first(nullptr);
+  p_.window.first("pads", nullptr);
   for (const auto &[id, l] : lanes_) Lane::pads(l, nullptr);
   thread_->ask([this] { core_->pads->stop(), core_->web = nullptr, core_->phones = nullptr, core_->pads = nullptr, core_ = nullptr; });
   out_->go(); // the others hear that it's over

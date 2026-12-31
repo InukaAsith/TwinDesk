@@ -224,7 +224,7 @@ jobs:
           clang++ -std=c++17 -O1 -Wall -Wextra -Werror -Wno-missing-field-initializers -fsanitize=address,undefined -fno-sanitize-recover=all -I"$(brew --prefix openssl@3)/include" -L"$(brew --prefix openssl@3)/lib" kvm.cpp kvmmap.cpp kvmparts.cpp meshkvm.cpp lane.cpp loop.cpp layout.cpp layoutsync.cpp cliprules.cpp keys.cpp presets.cpp portals.cpp test/kvm.cpp ../tdfast/target/release/libtdfast.a -lssl -lcrypto -o out/kvm-test
           node test/kvm.js out/kvm-test
           node test/kvm1.js out/kvm-test
-          clang++ -std=c++17 -O1 -Wall -Wextra -Werror -Wno-missing-field-initializers -fsanitize=address,undefined -fno-sanitize-recover=all -I"$(brew --prefix openssl@3)/include" -L"$(brew --prefix openssl@3)/lib" kvm.cpp kvmmap.cpp kvmparts.cpp meshkvm.cpp lane.cpp loop.cpp layout.cpp layoutsync.cpp cliprules.cpp keys.cpp presets.cpp portals.cpp input.cpp kvminput.cpp helper.cpp child.cpp test/kvminput.cpp ../tdfast/target/release/libtdfast.a -lssl -lcrypto -o out/kvminput-test
+          clang++ -std=c++17 -O1 -Wall -Wextra -Werror -Wno-missing-field-initializers -fsanitize=address,undefined -fno-sanitize-recover=all -I"$(brew --prefix openssl@3)/include" -L"$(brew --prefix openssl@3)/lib" kvm.cpp kvmmap.cpp kvmparts.cpp meshkvm.cpp lane.cpp loop.cpp layout.cpp layoutsync.cpp cliprules.cpp keys.cpp presets.cpp portals.cpp input.cpp kvminput.cpp helper.cpp child.cpp desktopinput.cpp program.cpp test/kvminput.cpp ../tdfast/target/release/libtdfast.a -lssl -lcrypto -o out/kvminput-test
           out/kvminput-test
   # The crossing with today's Linux helpers and a pointer that's really there.
   kvm-real:
@@ -239,7 +239,7 @@ jobs:
           cargo build --release --manifest-path native/tdfast/Cargo.toml
       - run: |
           cd native/engine; mkdir -p out
-          c++ -std=c++17 -O1 -g -Wall -Wextra -Werror -Wno-missing-field-initializers -fsanitize=address,undefined -fno-sanitize-recover=all kvm.cpp kvmmap.cpp kvmparts.cpp meshkvm.cpp lane.cpp loop.cpp layout.cpp layoutsync.cpp cliprules.cpp keys.cpp presets.cpp portals.cpp input.cpp kvminput.cpp helper.cpp child.cpp test/kvminput.cpp ../tdfast/target/release/libtdfast.a -lssl -lcrypto -lpthread -lm -o out/kvminput-test
+          c++ -std=c++17 -O1 -g -Wall -Wextra -Werror -Wno-missing-field-initializers -fsanitize=address,undefined -fno-sanitize-recover=all kvm.cpp kvmmap.cpp kvmparts.cpp meshkvm.cpp lane.cpp loop.cpp layout.cpp layoutsync.cpp cliprules.cpp keys.cpp presets.cpp portals.cpp input.cpp kvminput.cpp helper.cpp child.cpp desktopinput.cpp program.cpp test/kvminput.cpp ../tdfast/target/release/libtdfast.a -lssl -lcrypto -lpthread -lm -o out/kvminput-test
           sh test/kvmreal.sh
   # The engine's parts that are for the Mac too.
   engine-mac:

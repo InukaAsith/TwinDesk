@@ -115,6 +115,11 @@ public:
     return p;
   }
 
+  bool tell(int id, const char *channel, const Json &v) { // false: there's no such one
+    const auto x = pages_.find(id);
+    return x != pages_.end() && (x->second->tell(channel, v), true);
+  }
+
   // What the shell says happened: true, it was in one of these.
   bool event(const Json &m) {
     const auto x = pages_.find(m["id"].i());

@@ -9,6 +9,8 @@
 #include "perf.h"
 #include "apphud.h"
 #include "appandroid.h"
+#include "appcam.h"
+#include "phonephoto.h"
 #include "appapi.h"
 #include "appdebug.h"
 #include "applog.h"
@@ -362,7 +364,13 @@ private:
       helper_->request(cmd, a ? std::move(a) : Json{std::initializer_list<std::pair<std::string, Json>>{}}, [then](const std::string &e, const Json &m) { if (then) then(e.empty() ? m : Json()); });
     };
     f.log = [this](const std::string &x) { log(x); };
-    f.pasted = [this](const Receive::Ended &e) { fclip_->landed({e.batch, e.ok, double(e.files), double(e.count), e.placed}); };
+    f.came = [this](const std::string &id, const Receive::Ended &e) {
+      if (!e.to.empty()) return; // a phone's batch for another device: passed on
+      if (e.kind == "send" && photo_ && photo_->arrived(e.placed)) return; // a photo is copied; a scan's PDF stays in the received files
+      if (e.kind == "paste") return fclip_->landed({e.batch, e.ok, double(e.files), double(e.count), e.placed});
+      const auto c = who(id);
+      if (e.files && hud_) hud_->show("driven", Json{{"key", e.files == 1 ? "Received {count} file from {name}" : "Received {count} files from {name}"}, {"vars", Json{{"count", e.files}, {"name", c ? c->name : "the other computer"}}}});
+    };
     dragging(f);
     if (downloads_.empty()) downloads_ = data_.u8string();
     box_ = std::make_unique<FileBox>(loop_, data_.u8string(), downloads_, me.keyPem, me.certPem, f);
@@ -381,6 +389,7 @@ private:
     webPages();
     plugs();
     drives();
+    cameras();
     switches();
     measure();
     helper_->start(), kvm_->start();
@@ -693,6 +702,7 @@ private:
     ctlAll_->welcome(id), pairs_->welcome(id), remote_->welcome(c, padLane);
     if (plug_) plug_->up(id);
     if (drive_) drive_->up(id);
+    if (cam_) cam_->welcome(id);
     push();
   }
   void gone(const std::string &id, const std::string &name) {
@@ -704,6 +714,9 @@ private:
       phoneGone(id), remote_->closed(id);
       if (plug_) plug_->down(id);
       if (drive_) drive_->down(id);
+      if (cam_) cam_->closed(id);
+      infos_.erase(id);
+      if (photo_ && !canPhoto()) photo_->ended();
     }
     if (const auto d = decks_.find(id); d != decks_.end() && d->second) d->second->closed();
     if (inputFrom_ == id || !any) input_->release();
@@ -906,6 +919,7 @@ private:
     remote_->welcome(c, padLane_);
     if (plug_) plug_->up(c.deviceId);
     if (drive_) drive_->up(c.deviceId);
+    if (cam_) cam_->welcome(c.deviceId);
     if (deck_ && guest()) deck_->client(); // those that come to us; a computer we go to has a Deck of its own
   }
   void closed(const std::string &id, const std::string &name) {
@@ -926,6 +940,9 @@ private:
     if (remote_) remote_->closed(id);
     if (plug_) plug_->down(id);
     if (drive_) drive_->down(id);
+    if (cam_) cam_->closed(id);
+    infos_.erase(id);
+    if (photo_) photo_->ended();
     push();
   }
   void message(const Json &x, const void *sock, const std::string &id = "") {
@@ -941,6 +958,9 @@ private:
       drive_->message(from->deviceId, x);
       if (t[0] == 'd') return;
     }
+    if (from && t == "phone.info") infos_[from->deviceId] = x;
+    if (from && t == "cam.capture") return x["on"].is(false) && photo_ ? photo_->ended() : void();
+    if (from && cam_ && cam_->message(from->deviceId, x)) return;
     if (from && picked) near_->message(x);
     if (AppAndroid *const a = phones ? droidOf(id) : nullptr; a && a->message(x)) return;
     if (phones && iphone_->message(x, from->deviceId)) return;
@@ -1253,6 +1273,46 @@ private:
     h.input = [this](const std::string &cmd, Json a) { kvm_->helper(cmd, std::move(a)); };
     h.ask = [this](const char *cmd, Json a, std::function<void(const Json &)> then) { kvm_->request(cmd, std::move(a), [then = std::move(then)](const std::string &e, const Json &m) { then(e.empty() ? m : Json()); }); };
     remote_ = std::make_unique<AppRemote>(part(), std::move(h));
+  }
+  // Camera: the computers' cameras, the virtual one, and photos and scans from a phone.
+  bool canPhoto() const {
+    const auto c = who(active());
+    const auto i = c ? infos_.find(c->deviceId) : infos_.end();
+    return c && PhonePhoto::can(c->os, i == infos_.end() ? Json() : i->second);
+  }
+  void cameras() {
+    AppCam::Hooks h;
+    h.several = several_;
+    h.popup = [this](const char *kind, const Json &text) { if (hud_) hud_->show(kind, text); };
+    h.ice = [this] { return !guest() && link_ ? link_->oneIce() : Json(); };
+    h.known = [this](const std::string &id) { return known(id); };
+    h.page = [this] { return loaded_ ? win_ : 0; };
+    h.teller = [this] {
+      return [w = window_.get(), id = win_, token = Json(token_).text()](const std::string &channel, const std::string &args) {
+        w->send("win.js", Json{{"id", id}, {"code", "window.__td&&__td(" + token + ",{\"c\":\"" + channel + "\",\"a\":" + args + "})"}});
+      };
+    };
+    h.phones = [this] { for (const auto &x : phones_) if (x->android) x->android->vcam(); };
+    h.closePhones = [this] { for (const auto &x : phones_) if (x->android) x->android->call("phoneCamera", Json::List{false}); };
+    h.t = [this](const std::string &key, const Json &vars) { return appSystem_ ? appSystem_->words()(key, vars) : Words()(key, vars); };
+    cam_ = std::make_unique<AppCam>(part(), std::move(h));
+    PhonePhoto::Hooks p;
+    p.send = [this](const Json &m) { several_ ? void(to(active(), m)) : tell(m); };
+    p.phone = [this] { return canPhoto(); };
+    p.popup = [this](const std::string &text, const Json &vars) { if (hud_) hud_->show("driven", Json{{"key", text}, {"vars", vars}}); };
+    p.copy = [this](const std::string &file, std::function<void(const std::string &)> done) {
+      box_->disk().run([this, file, done = std::move(done)]() -> std::function<void()> {
+        auto b = std::make_shared<const std::string>(places::read(file));
+        return [this, b, done] {
+          if (!board_) return;
+          board_->decode(b, [this, done](Board::Look l) {
+            if (!l) return done("not a picture this computer reads");
+            if (board_) board_->putPicture(std::move(l), [done](bool ok) { done(ok ? "" : "The clipboard didn’t take it"); });
+          });
+        };
+      });
+    };
+    photo_ = std::make_unique<PhonePhoto>(loop_, std::move(p));
   }
   // TwinDesk Web: this computer as a page for phones and browsers without the app.
   void webPages() {
@@ -1631,6 +1691,7 @@ private:
     };
     h.drivable = [this] { if (several_ && mesh_ && kvm_) known(); };
     h.input = [this](std::function<void()> fn) { if (kvm_) kvm_->post(std::move(fn)); };
+    h.vcam = [this] { return cam_ && cam_->ready(); };
     h.version = version_;
     if (!adb_) adb_ = std::make_shared<AppAndroid::Shared>(loop_, app_, [this](const std::string &x) { log(x); });
     me->android = std::make_unique<AppAndroid>(std::move(p), std::move(h), adb_);
@@ -1804,7 +1865,8 @@ private:
       loop_.run(), loop_.cancel(late);
       plug_.reset();
     }
-    web_.reset(), drive_.reset();
+    web_.reset(), drive_.reset(), photo_.reset();
+    if (cam_) cam_->stop();
     if (remote_) remote_->stop();
     if (kvm_) { // the pointer comes home first, and the other device hears of it
       const int late = loop_.after(1500, [this] { loop_.stop(); });
@@ -1819,7 +1881,7 @@ private:
       loop_.run(), loop_.cancel(late);
     }
 #endif
-    remote_.reset();
+    remote_.reset(), cam_.reset();
     if (chats_) chats_->stop();
     chats_.reset(), history_.reset(), historySafe_.reset(); // what's still to be written is
     stats_.reset(), api_.reset(), debug_.reset(), pairs_.reset();
@@ -1976,6 +2038,7 @@ private:
     if (appSystem_) appSystem_->state(o);
     if (remote_) remote_->state(o);
     if (web_) o.set("web", web_->view());
+    if (cam_) cam_->state(o);
     if (drive_) o.set("drive", drive_->view()), o.set("folders", drive_->foldersView());
     return o;
   }
@@ -2066,6 +2129,7 @@ private:
     save();
     window_->send("win.gone", Json{{"id", win_}});
     win_ = 0, loaded_ = front_ = false;
+    if (cam_) cam_->window();
   }
 
   void said(const Json &m) {
@@ -2090,6 +2154,7 @@ private:
       else if (m["at"].is("fail")) log("The page didn't load: " + m["url"].s() + " " + m["why"].s());
       else if (m["at"].is("done")) {
         loaded_ = true, show(), push();
+        if (cam_) cam_->window();
         if (!go_.empty()) page("go", go_), go_.clear();
         if (std::exchange(showUpdate_, false)) page("show-update", Json());
       }
@@ -2289,7 +2354,8 @@ private:
       input("kvm", a);
       if (a.has("keyboard")) remote_->keyboard();
     } else if (name == "setKeys") input("keys", a);
-    else if (appSystem_->call(name, a) || remote_->call(name, a) || web_->call(name, a) || (drive_ && drive_->action(name, a))) {}
+    else if (appSystem_->call(name, a) || remote_->call(name, a) || web_->call(name, a) || (drive_ && drive_->action(name, a)) || (cam_ && cam_->call(name, a))) {}
+    else if (name == "takePhoto" || name == "scanDocument") return photo_ && (name == "takePhoto" ? photo_->take() : photo_->scan());
     else if (name == "setDrive") drive_->setOn(a.is(true)), push();
     else if (name == "pickDriveFolder") pickFolder([this](const std::string &p) { if (!p.empty() && drive_) drive_->setFolder(p), push(); });
     else if (name == "resetDriveFolder") drive_->setFolder(""), push();
@@ -2560,6 +2626,9 @@ private:
   std::unique_ptr<AppRemote> remote_;
   std::unique_ptr<AppWeb> web_;
   std::unique_ptr<AppPlugins> plug_;
+  std::unique_ptr<AppCam> cam_;
+  std::unique_ptr<PhonePhoto> photo_;
+  std::map<std::string, Json> infos_; // each phone's phone.info
   std::unique_ptr<DriveHost> drive_; // File Sharing's Drive and shared folders
   Json skins_ = Json::List{}; // the themes plugins brought
   std::unique_ptr<Quiet> quiet_;
