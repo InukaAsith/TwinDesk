@@ -9,6 +9,7 @@ part() { # at once; what each said comes whole, and any that isn't the same fail
   for c in "$@"; do k=$((k + 1)); (bash -c "$c" > "out/said$k.txt" 2>&1; r=$?; echo "== $c: $r"; [ $r = 0 ] || grep -aE -A4 "^FAIL|Error" "out/said$k.txt" | cut -c1-600 | head -40; tail -c 3000 "out/said$k.txt"; exit $r) & ids="$ids $!"; done
   for id in $ids; do wait "$id" || bad=1; done
 }
+part "node test/meshmgr.js out/meshmgr-test.exe 200 $n"
 part "out/input-test.exe"
 part "printf 'q\n' | out/engine.exe data=out/tried tcp=0 udp=47941 | grep Ready"
 part "cargo test --release --manifest-path ../tdfast/Cargo.toml"
