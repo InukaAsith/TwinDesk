@@ -146,6 +146,7 @@ public:
   bool openCable(const std::string &phone, const std::string &name); // false: it isn't on one
   void screenAct(const std::string &key); // rotate, screenPower
   void close(int id);
+  void closeAway(); // the phone went: its screen, apps and camera (phonestate.h), not one through a cable or of another computer
   void closeAll();
   void quit() { quitting_ = true; } // a camera's window closes now too
 

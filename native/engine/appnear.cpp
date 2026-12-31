@@ -115,10 +115,10 @@ AppNear::AppNear(AppPart part, Ends ends, Hooks h) : p_(std::move(part)), ends_(
   n.band5 = [this] { return wifi_->band5(); };
 #endif
   n.host.start = [this](const std::string &ssid, const std::string &pass, NetLink::Done done) { wifi_->host(ssid, pass, std::move(done)); };
-  n.host.stop = [this] { wifi_->unhost(); };
+  n.host.stop = [this] { h_.wifiDown(), wifi_->unhost(); };
   n.join.can = [this] { return wifi_->can(); };
   n.join.start = [this](const std::string &ssid, const std::string &pass, NetLink::Done done) { wifi_->join(ssid, pass, std::move(done)); };
-  n.join.stop = [this] { wifi_->leave(); };
+  n.join.stop = [this] { h_.wifiDown(), wifi_->leave(); };
   // Connect with hotspot: the phone switches its own on, and this computer joins it (its name and password are asked for once).
   n.cable = h_.cable;
   n.hotspot = [](const std::string &why, const std::string &os) { return os == "android" && why == "hotspot"; };
@@ -257,6 +257,7 @@ void AppNear::quieter() {
 void AppNear::quiet(bool off) {
   if (off != off_) {
     off_ = off;
+    if (off) h_.bluetoothOff();
     p_.log(off ? "[ble] off: the session is on the same Wi-Fi" : "[ble] on again");
     p_.push();
   }

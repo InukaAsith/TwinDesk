@@ -325,7 +325,7 @@ finishes one *ready to merge*, in its row and in the same push.
 | 6. Sound that's left | `shared/{own-sound,sound-outs,speakers-last,btaudio,callsound-*,callring,callpause}.js` | `native-rest` |
 | 7. What plays, waking, sleeping | `shared/{pcnow,ownmedia,nowplaying,sleepwake,keepawake,autophone,phonelinks}.js`, `*/wake.js` | `native-rest` |
 | 8. Screens that are left | `shared/{pcscreen-set,screen-viewers,screen-place,screen-ch,sysapps,dialphone,mesh-shadow,hideshare}.js`, `mac/dragin.js` | `native-rest` |
-| Phone near and away, battery, disconnect and task alerts | `shared/{phonestate,near,battery-alerts,disconnect-alerts,task-alerts}.js` | main: **written** (`alerts`, `phonestate`; `test/alerts.js`), being joined |
+| Phone near and away, battery, disconnect and task alerts | `shared/{phonestate,near,battery-alerts,disconnect-alerts,task-alerts}.js` | main: **joined** with the lock and Lock together (`appguard`; `test/app-guard.js`, with one device and several) |
 | 9. What finished pieces still leave out | *Not moved yet inside finished pieces*, below; `linux/{iphonebt,liveprogress}.js`, `shared/phonetray.js` | `native-rest` |
 | Joining everything in `app.cpp` (each part brings its own new `app<part>.{h,cpp}`, as `apptools` is) | | main, on `native-stitch` |
 
@@ -1178,7 +1178,8 @@ clipboards again, with a history on them.
 - `sockets.h`'s `Sock` is `TcpSock` now: `server.h` has a `Sock` too, and one app with both would have mixed them up without a word.
 - `wired`, `turn` for a cable, `iosnet`, `iosusb`, `iosmesh`, `phonerelay`, `androidrelay`, `usbadb` (`iphone-cable`): **joined** (`appcable.{h,cpp}`, `test/app-cable.js`): an Android phone on a USB cable is asked onto it and its whole session goes through it, an iPhone's too (usbmuxd); with several devices a phone's screen shows on any of the computers, through the one that has it, and the sidebar lists them. The test makes both phones, `usbmuxd`, `ios-control` and the other computer up; no real cable yet. `cableSerial` and `serialOf` for Internet over USB and Mount are there (`AppCable`). The Mac's `usbWatch` doesn't reach `UsbAdb::answered` and `event` yet. The encoded pictures that go through a computer pass its main thread on their way (never decoded there).
 - `smb`, `terminals`, `iossign*`: **joined** (`apptools.{h,cpp}`, `test/app-tools.js`, with one device and with several): a folder shared here and connected there, also through TwinDesk Web's page and a phone's Files app; the terminal over SSH both ways, each pair asked first with several devices, nicknames; TwinDesk iPhone's signing, with the iPhone in the session (the first of several is held until it leaves). Not on the main thread: files, the keyring, the system's tools and the signing helper. The test makes `pkexec`, `gio`, `ssh-keygen` and the terminal up: not tried with real ones, nor the signing with Apple, nor on Windows or a Mac.
-- `unlock*`, `fullkvm*`, `svclink`, `locksync`, `proximitylock`, `machine`: merged, **not joined**. `machine.cpp` is a program of its own: `build-linux.sh` leaves it out of the app and nothing builds it yet.
+- `locksync`, `proximitylock`, `applockprompt`, `alerts`, `phonestate`, `unlockclient`: **joined** in `appguard` (sessions at our server, the shell's `power` events, `setProximityLock`, `unlocker`). `unlockclient` with several devices waits for the mesh managers (`AppGuard::Hooks::unlocks`). Tested on Linux with a made-up session and phone; Windows' lock and Hello by nobody.
+- `unlockhost`, `fullkvm*`, `svclink`, `machine`: merged, **not joined**. `machine.cpp` is a program of its own: `build-linux.sh` leaves it out of the app and nothing builds it yet.
 
 
 **For main:**

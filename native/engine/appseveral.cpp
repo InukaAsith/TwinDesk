@@ -40,10 +40,11 @@ AppSeveral::AppSeveral(Loop &loop, Quiet &quiet, const Store &store, Options o, 
   MeshServer::Hooks s;
   s.net = on_.net, s.request = on_.http, s.fx2Port = on_.fx2Port, s.fx2Wait = on_.fx2Wait, s.route = on_.route, s.iceFor = on_.iceFor, s.randomHex = randomHex;
   s.preauth = [this](const MeshSessionPtr &c, const Json &m) { pairing_->message(c, m); };
-  s.client = [this](const MeshSessionPtr &c) { hub_->client(c); };
-  s.closed = [this](const MeshSessionPtr &c, bool) { pairing_->closed(c), hub_->closed(c); };
+  s.client = [this](const MeshSessionPtr &c) { hub_->client(c), on_.came(c); };
+  s.closed = [this](const MeshSessionPtr &c, bool unexpected) { pairing_->closed(c), hub_->closed(c), on_.left(c, unexpected); };
+  s.forget = on_.forget;
   s.parted = [this](const MeshSessionPtr &c) { hub_->parted(c); };
-  s.transport = [this](const MeshSessionPtr &c) { hub_->transport(c); };
+  s.transport = [this](const MeshSessionPtr &c) { hub_->transport(c), on_.moved(c); };
   s.message = [this](const Json &m, const MeshSessionPtr &c, const MeshSockPtr &x) { hub_->message(m, c, x); };
   s.rtt = [this](const MeshSessionPtr &) { on_.change(); };
   s.ilOffer = [this](const MeshSessionPtr &c) {

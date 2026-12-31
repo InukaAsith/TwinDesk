@@ -76,6 +76,7 @@ public:
   void endPhoneGrace() override;
   void release(); // Disconnect on purpose
   void releasePending(const std::string &id);
+  bool arriving(const std::string &id) const; // it has shown its token, and isn't in yet
   std::string sleep(bool on); // the guest to invite back on waking
   int port() const { return web_.port(); }
   size_t sockets() const { return sessions_.size(); }

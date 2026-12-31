@@ -82,6 +82,9 @@ const PARTS = {
     out(await run('console.log(process.argv.slice(1).join("|")); console.error("e"); process.exitCode = 3'));
     out(await run('process.stdin.on("data", (d) => process.stdout.write(String(d).toUpperCase())); process.stdin.on("end", () => console.log("end"))', {}, 'abc'));
     out((await run('console.log(process.cwd(), process.env.QQ)', { cwd: tmp, env: { QQ: 'é' } }))[0].replace(fs.realpathSync(tmp), 'T'), (await run('setInterval(() => {}, 1000)', { kill: 1 })).slice(2));
+    // Our own stdout, handed on; and one that ends itself by the signal it heard (Windows has none).
+    out(await new Promise((d) => c.spawn(me, ['-e', 'console.log("on the same one", process.stdin === undefined)'], { stdio: 'inherit' }).on('close', (n, s) => d([n, s]))));
+    out(process.platform === 'win32' || (await run('const f = () => { process.removeListener("SIGINT", f); process.kill(process.pid, "SIGINT"); }; process.on("SIGINT", f); setInterval(() => {}, 1000); process.kill(process.pid, "SIGINT")')).slice(2));
     out(await new Promise((d) => c.spawn(path.join(tmp, 'none')).on('error', (e) => d([e.code, e.syscall.replace(tmp, 'T')]))));
     out(await util.promisify(c.execFile)(me, ['-e', 'console.log(1)']), await util.promisify(c.execFile)(me, ['-e', 'process.exit(4)']).catch((e) => [e.code, e.killed]));
     out(c.execFileSync(me, ['-e', 'process.stdin.pipe(process.stdout)'], { input: 'in', encoding: 'utf8' }), c.spawnSync(me, ['-e', 'process.exit(5)']).status, c.spawnSync(path.join(tmp, 'none')).error.code);

@@ -2,12 +2,8 @@
 #include "appplug.h"
 #include "js.h"
 #include "plugget.h"
+#include "program.h"
 #include "webhub.h"
-#ifdef __APPLE__
-#include <mach-o/dyld.h>
-#elif !defined(_WIN32)
-#include <unistd.h>
-#endif
 
 namespace fs = std::filesystem;
 
@@ -21,21 +17,6 @@ constexpr size_t kMostAsks = 5;
 const Json &none() {
   static const Json o{std::initializer_list<std::pair<std::string, Json>>{}};
   return o;
-}
-std::string self() { // this program's file
-#ifdef _WIN32
-  std::wstring w(32768, 0);
-  w.resize(GetModuleFileNameW(nullptr, w.data(), DWORD(w.size())));
-  return fs::path(w).u8string();
-#elif defined(__APPLE__)
-  std::string s(4096, 0);
-  uint32_t n = uint32_t(s.size());
-  return _NSGetExecutablePath(s.data(), &n) == 0 ? fs::weakly_canonical(s.c_str()).u8string() : "";
-#else
-  std::string s(4096, 0);
-  const ssize_t n = readlink("/proc/self/exe", s.data(), s.size());
-  return s.substr(0, n > 0 ? size_t(n) : 0);
-#endif
 }
 bool web(const std::string &s) {
   std::string l = s.substr(0, 8);
@@ -63,7 +44,7 @@ AppPlugins::AppPlugins(AppPart part, Hooks h) : p_(std::move(part)), h_(std::mov
   o.host.arch = "x64";
 #endif
   o.host.version = h_.version, o.host.mesh = h_.mesh;
-  o.host.command = {self(), "plugin"};
+  o.host.command = {Program::self(), "plugin"};
   o.host.devices = [this] {
     std::vector<plug::PluginHost::Device> l;
     const auto add = [&](const AppPeer &x) { l.push_back({x.deviceId, x.name, x.os, x.ble, false}); };

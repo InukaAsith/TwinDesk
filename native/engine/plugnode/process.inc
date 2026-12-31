@@ -11,7 +11,7 @@ process.env = new Proxy(env, {
   defineProperty: (o, k, d) => { touched = true; o[named(k)] = String(d.value); return true; },
 });
 const nil = { value: undefined, enumerable: false, writable: true, configurable: true };
-Object.defineProperties(process, { _c: { ...nil, value: C }, _worker: { ...nil, value: null }, _touched: { get: () => touched } });
+Object.defineProperties(process, { _c: { ...nil, value: C }, _worker: { ...nil, value: null }, _own: { ...nil, value: conf.kind === 'file' }, _touched: { get: () => touched } });
 Object.assign(process, {
   platform: C.os, arch: C.arch, pid: C.pid, ppid: 0, title: 'TwinDesk', argv: [C.exe, ...conf.argv], argv0: C.exe, execArgv: [], execPath: C.exe, exitCode: undefined, version: 'v22.0.0',
   versions: { node: '22.0.0' }, release: { name: 'node' }, features: {}, config: { variables: {} },
@@ -25,13 +25,13 @@ Object.assign(process, {
   kill: (pid, s = 'SIGTERM') => {
     const n = typeof s === 'number' ? s : require('os').constants.signals[s];
     if (n === undefined) throw Object.assign(new TypeError(`Unknown signal: ${s}`), { code: 'ERR_UNKNOWN_SIGNAL' });
-    try { sys.job(n ? 'kill' : 'alive', n ? [pid, n] : [pid]); } catch (e) { throw Object.assign(e, { syscall: 'kill' }); }
+    try { sys.job(n ? 'kill' : 'alive', n ? [pid, n, pid === process.pid && process.listenerCount(typeof s === 'number' ? { 1: 'SIGHUP', 2: 'SIGINT', 15: 'SIGTERM' }[s] : s) ? 1 : 0] : [pid]); } catch (e) { throw Object.assign(e, { syscall: 'kill' }); }
     return true;
   },
 });
 if (!win) Object.assign(process, { getuid: () => C.uid, geteuid: () => C.uid, getgid: () => C.uid, getegid: () => C.uid });
 const SIGNALS = new Set(['SIGINT', 'SIGTERM', 'SIGHUP', 'SIGBREAK']);
-process.on('newListener', (n) => { if (conf.kind === 'file' && SIGNALS.has(n)) native.signals((s) => { const k = { 1: 'SIGHUP', 2: 'SIGINT', 15: 'SIGTERM', 21: 'SIGBREAK' }[s]; if (!process.emit(k, k, s)) process.exit(128 + s); }); });
+process.on('newListener', (n) => { if (conf.kind === 'file' && SIGNALS.has(n)) native.signals((s) => { const k = { 1: 'SIGHUP', 2: 'SIGINT', 15: 'SIGTERM', 21: 'SIGBREAK' }[s]; if (process.emit(k, k, s)) return; if (win) process.exit(128 + s); process.kill(process.pid, k); }); });
 const out = (n) => {
   const { Writable } = require('stream');
   const s = new Writable({ write(b, e, cb) { native.out(n, b); cb(); }, autoDestroy: false });

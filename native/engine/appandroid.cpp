@@ -401,7 +401,7 @@ AppAndroid::AppAndroid(AppPart part, Hooks h, std::shared_ptr<Shared> shared) : 
     h_.files(l);
     return l.size() == 1 ? fs::u8path(l[0]).filename().u8string() : std::to_string(l.size()) + " items";
   };
-  v.wifi = h_.wifi;
+  v.wifi = h_.wifi, v.gate = h_.gate;
   if (h_.relay) v.cable = h_.cable;
   v.usbScreen = h_.usbScreen;
   if (kOs == PhoneKvm::Mac)
