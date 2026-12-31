@@ -30,6 +30,7 @@ const PARTS = {
     const r = new Readable({ encoding: 'utf8', read() {} }); r.push(Buffer.from([0xc3])); r.push(Buffer.from([0xa9, 65])); r.push(null);
     let t = ''; r.on('data', (c) => { t += c; }); await new Promise((d) => r.on('end', d)); out(t);
     const seen = []; p0(Readable.from([1, 2, 3]), new Transform({ objectMode: true, transform(c, e, cb) { cb(null, { c }); }, flush(cb) { this.push({ end: 1 }); cb(); } }), new Writable({ objectMode: true, write(c, e, cb) { seen.push(c); cb(); } }), (e) => out(e, seen));
+    const now = [], th = new PassThrough(); th.on('data', (c) => now.push(String(c))); await new Promise((d) => setTimeout(d, 5)); for (const k of 'abc') th.write(k, () => now.push(`${k} went`)); now.push('after'); th.end(() => now.push('ended')); await new Promise((d) => th.on('close', d)); out(now);
     await new Promise((d) => setTimeout(d, 20)); assert.ok(1);
   },
   async files({ out, fs, path, tmp }) {
@@ -52,6 +53,7 @@ const PARTS = {
     const ask = (p, o = {}, body) => new Promise((ok, no) => { const q = http.request({ host: '127.0.0.1', port, path: p, ...o }, (r) => { const b = []; r.on('data', (c) => b.push(c)); r.on('end', () => ok([r.statusCode, r.headers['x-a'], Buffer.concat(b).length, r.statusMessage])); r.on('error', no); }); q.on('error', no); if (o.timeout) q.on('timeout', () => q.destroy(new Error('timed out'))); q.end(body); });
     for (const a of [{}, { agent }, { agent: false }]) { out(await ask('/ok', a)); out(await ask('/big', a)); out(await ask('/no', { ...a, method: 'POST', headers: { 'x-t': 'e' } }, 'x'.repeat(200000))); out(await Promise.all(Array.from({ length: 12 }, (_, k) => ask(`/ok?${k}`, { ...a, method: 'PUT' }, Buffer.alloc(k * 9999))))); }
     out(await ask('/slow', { timeout: 60 }).catch((e) => e.message));
+    for (const x of ['/ok', '/big']) { const l = []; await new Promise((d) => { const q = http.get(`${u}${x}`, { agent }, (a) => { l.push('answer'); a.on('end', () => l.push('end')); a.on('close', () => l.push('answer closed')); a.resume(); }); for (const k of ['finish', 'close', 'socket']) q.on(k, () => l.push(k)); q.on('close', () => setTimeout(d, 5)); }); out(l); }
     let r = await fetch(`${u}/ok`, { headers: { 'X-T': 'q' } }); out(r.status, r.ok, r.headers.get('x-a'), await r.json()); r = await fetch(`${u}/go`); out(r.url.replace(u, ''), r.redirected, (await r.text()).length);
     r = await fetch(`${u}/no`, { method: 'POST', body: new URLSearchParams({ a: 'b c' }) }); out(r.status, await r.json()); r = await fetch(`${u}/big`); let n = 0; for await (const c of r.body) n += c.length; out(n, r.headers.get('content-type'));
     out(await fetch(`${u}/slow`, { signal: AbortSignal.timeout(50) }).catch((e) => e.name)); out(await fetch('http://127.0.0.1:1/').catch((e) => [e.name, e.message, e.cause && e.cause.code])); out(got.length);
@@ -76,7 +78,7 @@ const PARTS = {
     out(await new Promise((d) => c.spawn(path.join(tmp, 'none')).on('error', (e) => d([e.code, e.syscall.replace(tmp, 'T')]))));
     out(await util.promisify(c.execFile)(me, ['-e', 'console.log(1)']), await util.promisify(c.execFile)(me, ['-e', 'process.exit(4)']).catch((e) => [e.code, e.killed]));
     out(c.execFileSync(me, ['-e', 'process.stdin.pipe(process.stdout)'], { input: 'in', encoding: 'utf8' }), c.spawnSync(me, ['-e', 'process.exit(5)']).status, c.spawnSync(path.join(tmp, 'none')).error.code);
-    out((await util.promisify(c.exec)('echo hi')).stdout.trim());
+    out((await util.promisify(c.exec)('echo hi')).stdout.trim(), process.kill(process.pid, 0), (() => { try { return process.kill(2 ** 22 + 5, 0); } catch (e) { return [e.code, e.syscall, e.message]; } })());
     out((await run('process.on("exit", (c) => console.log("bye", c)); setTimeout(() => process.exit(2), 5)')).slice(0, 3), (await run('Promise.reject(new Error("lost"))')).slice(2), (await run('null.x')).slice(2), (await run('process.on("uncaughtException", (e) => console.log("got", e.message)); setTimeout(() => console.log("on"), 5); throw new Error("m")')).slice(0, 3));
   },
   async numbers({ out }) {

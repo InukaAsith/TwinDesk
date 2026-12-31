@@ -181,7 +181,7 @@ const readGet = {
 )js" R"js(
 const writable = {
   _writeInit(o = {}) {
-    this._w = { buf: [], len: 0, writing: false, ending: false, finished: false, finaling: false, need: false, corked: 0, obj: !!(o.objectMode || o.writableObjectMode), strings: o.decodeStrings === false, enc: 'utf8' };
+    this._w = { buf: [], len: 0, writing: false, ending: false, finished: false, finaling: false, need: false, told: 0, corked: 0, obj: !!(o.objectMode || o.writableObjectMode), strings: o.decodeStrings === false, enc: 'utf8' };
     this._w.hwm = o.writableHighWaterMark ?? o.highWaterMark ?? (this._w.obj ? 16 : HWM);
     for (const k of ['write', 'writev', 'final']) if (typeof o[k] === 'function') this[`_${k}`] = o[k];
   },
@@ -215,15 +215,16 @@ const writable = {
     const cb = (e) => {
       if (over) return;
       over = true;
+      if (!e) { w.writing = false; for (const x of many) w.len -= x.n; } // the next one can go at once
       const go = () => {
-        w.writing = false;
-        for (const x of many) w.len -= x.n;
-        if (e) { for (const x of many) if (x.cb) x.cb(e); this.destroy(e); return; }
+        if (e) { w.writing = false; for (const x of many) { w.len -= x.n; if (x.cb) x.cb(e); } this.destroy(e); return; }
         for (const x of many) if (x.cb) x.cb(null);
         if (this._s.destroyed) return;
         if (w.need && !w.len && !w.ending) { w.need = false; this.emit('drain'); }
+        w.told--;
         this._next();
       };
+      w.told++;
       if (sync) tick(go); else go();
     };
     try { if (many.length > 1) this._writev(many.map((x) => ({ chunk: x.c, encoding: x.e })), cb); else this._write(many[0].c, many[0].e, cb); } catch (e) { cb(e); }
@@ -231,7 +232,7 @@ const writable = {
   },
   _last() {
     const w = this._w;
-    if (w.finaling || w.writing) return;
+    if (w.finaling || w.writing || w.told > 0) return; // after what each write was told
     w.finaling = true;
     const done = (e) => {
       if (e) { this.destroy(e); return; }

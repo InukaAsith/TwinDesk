@@ -315,7 +315,8 @@ class ClientRequest extends OutgoingMessage {
     this._let();
     s.removeAllListeners('timeout');
     if (this._keepIt) this.agent._done(s); else { s.on('error', () => {}); s.destroySoon(); }
-    this.destroy();
+    const m = this.res, over = () => this.destroy(); // its own end is after the answer's
+    if (m && !m.destroyed && !m._r.endEmitted) { m.once('end', over); m.once('close', over); } else over();
   }
   _ended2() { /* refused before it had it all: whoever asked decides */ }
   _auto2() {}
