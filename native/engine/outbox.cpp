@@ -191,6 +191,7 @@ void Outbox::add(std::vector<std::string> paths, const std::string &device, std:
     const auto say = [&](const char *s) { if (then) then(s); };
     if (went == Went::Yes) return say("sent");
     Peer to = on_.peer(device);
+    if (to.id.empty() && on_.away && !device.empty()) to = on_.away(device);
     if (to.id.empty()) to = !last_.id.empty() ? last_ : paired();
     if (to.id.empty() || keepMs() <= 0 || e.paths->empty()) return say("");
     e.id = uuid(), e.state = "waiting", e.name = nameOf(*e.paths), e.peer = to.id, e.peerName = to.name, e.at = now();

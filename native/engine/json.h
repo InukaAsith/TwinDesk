@@ -78,6 +78,7 @@ public:
   void erase(std::string_view k) { map_.erase(std::remove_if(map_.begin(), map_.end(), [&](const auto &x) { return x.first == k; }), map_.end()); }
   bool is(std::string_view s) const { return kind_ == String && str_ == s; }
   bool is(int n) const { return kind_ == Number && num_ == n; }
+  template <class T, std::enable_if_t<std::is_same_v<T, bool>, int> = 0> bool is(T b) const { return kind_ == Bool && yes() == b; } // only a real bool: a text would become one
   bool yes() const { return kind_ == Bool && num_ != 0; } // === true
   void push(Json v) { kind_ = Array, list_.push_back(std::move(v)); }
 

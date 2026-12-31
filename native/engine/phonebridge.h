@@ -227,7 +227,7 @@ private:
   void restStop() { resting_ = back_ = false, usedAt_ = clock_.now(), turn_ = 0; }
 
   void installed(const char *state, const std::string &message, Json words = Json());
-  void installing(const std::string &serial, const Peer &c, const std::string &apk);
+  void installing(int epoch, const std::string &serial, const Peer &c, const std::string &apk);
   void unbound(); // its notification access is on but not running
   void clipped(const std::string &text);
   void clipPoll();

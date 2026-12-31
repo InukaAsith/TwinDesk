@@ -30,11 +30,11 @@ Discovery::Extra extra(std::function<Json()> list) {
 }
 } // namespace
 
-AppNear::AppNear(AppPart part, Server &server, Link &link, Hooks h) : p_(std::move(part)), server_(server), link_(link), h_(std::move(h)) {
+AppNear::AppNear(AppPart part, Ends ends, Hooks h) : p_(std::move(part)), ends_(std::move(ends)), h_(std::move(h)) {
   const std::string name = js::cut(h_.name, 40);
   const auto log = [this](const std::string &s) { p_.log(s); };
-  const ble::At at{[this] { return server_.port(); }, &server_.blePorts};
-  const auto info = [this, name] { return Json{{"id", h_.id}, {"name", name}, {"os", kOs}, {"port", server_.port()}, {"fp", h_.fp}}; };
+  const ble::At at{ends_.port, ends_.blePorts};
+  const auto info = [this, name] { return Json{{"id", h_.id}, {"name", name}, {"os", kOs}, {"port", ends_.port()}, {"fp", h_.fp}}; };
 
   BleHost::Options o;
   o.at = at, o.info = info, o.log = log;
@@ -67,7 +67,7 @@ AppNear::AppNear(AppPart part, Server &server, Link &link, Hooks h) : p_(std::mo
   to->nigh = [g = guest_](const std::string &id) { return bool(g->get(id)); };
   to->open = [g = guest_](const std::string &id, std::function<void(int, const std::string &)> done) { g->open(id, [done](const std::string &error, int port) { done(port, error); }); };
   to->lastDown = [g = guest_] { return g->lastDown; };
-  link_.useBle(to);
+  ends_.useBle(to);
 
   BlePhones::Options f;
   f.at = at, f.hello = info, f.log = log;
@@ -150,7 +150,7 @@ AppNear::AppNear(AppPart part, Server &server, Link &link, Hooks h) : p_(std::mo
 }
 AppNear::~AppNear() {
   for (const int t : timers_) p_.loop.cancel(t);
-  link_.useBle(nullptr);
+  ends_.useBle(nullptr);
   alive_.reset(), net_.reset(), wifi_.reset();
 }
 
@@ -219,6 +219,10 @@ SockPtr AppNear::route(const SockPtr &a, const SockPtr &b, const Json &m) {
   return over(a, b, m, up);
 }
 
+MeshSockPtr AppNear::route(const MeshSockPtr &a, const MeshSockPtr &b, const Json &m) {
+  return over(a, b, m, [](const MeshSockPtr &s) { return s && s->ws->open(); });
+}
+
 // ---- when Bluetooth runs ----
 
 bool AppNear::iosNear() const { return iosNow() || anyIos(host_->list()) || anyIos(phones_->list()); }
@@ -260,8 +264,8 @@ void AppNear::quiet(bool off) {
 void AppNear::apply() {
   const auto fn = on("bleInput") ? decltype(Link::Options::route)([this](const LinkSockPtr &a, const LinkSockPtr &b, const Json &m) { return over(a, b, m, [](const LinkSockPtr &s) { return s && s->open(); }); }) : nullptr;
   if (routed_ != bool(fn)) {
-    routed_ = bool(fn), link_.useRoute(fn);
-    if (fn && !server_.current) link_.bleAgain();
+    routed_ = bool(fn), ends_.useRoute(fn);
+    if (fn && !ends_.hosting()) ends_.bleAgain();
     if (!fn && std::exchange(input_, false)) h_.inputOver(false);
   }
   quieter();
