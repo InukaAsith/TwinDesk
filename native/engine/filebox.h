@@ -69,6 +69,7 @@ public:
   void act(const std::string &op, const Json &id) { queue_.act(op, id.s()); } // a button of the list
   void reveal(int recent);
   void clearRecent();
+  std::vector<std::string> arrived(); // Files › Recent, newest first: the first 40 that came well
   FileDrop &sending(const std::string &id = {}) { return *unit(id).sending; }
   Receive &receive(const std::string &id = {}) { return *unit(id).receive; }
   void pause(const std::string &batch) { each([&](Unit &u) { u.sending->pause(batch); }); }

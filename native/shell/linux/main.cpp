@@ -1,5 +1,6 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
 // twindesk-shell [--app=<folder>] [arguments]: the windows here, the app's engine in a process beside it.
+#include "shelfwindow.h"
 #include "window.h"
 #include <csignal>
 #include <gdk/gdkx.h>
@@ -12,6 +13,7 @@ Window *Shell::window(const Json &id) const {
   return x == windows.end() ? nullptr : x->second.get();
 }
 GtkWindow *Shell::gtk(const Json &id) const {
+  if (const auto s = shelves.find(id.i()); s != shelves.end()) return s->second->gtk();
   Window *w = window(id);
   return w ? w->gtk() : nullptr;
 }
@@ -34,15 +36,19 @@ void Shell::on(const Json &m) {
       w->on(op, m, out);
       answered = op == "win.eval";
     } else if (m["i"]) answered = true, engine->failed(m["i"], "the window is gone");
+  } else if (op == "shelf.new") shelves[m["id"].i()] = std::make_shared<ShelfWindow>(*this, m);
+  else if (op == "shelf.gone") shelves.erase(m["id"].i());
+  else if (op.rfind("shelf.", 0) == 0) {
+    if (const auto s = shelves.find(m["id"].i()); s != shelves.end()) s->second->on(op, m);
   } else if (op == "bye") {
     code = m["code"].i(), again = m["again"];
-    windows.clear(); // gone at once; the engine ends by itself
+    shelves.clear(), windows.clear(); // gone at once; the engine ends by itself
   } else if (!gSystem->on(op, m, out, answered) && g_getenv("TWINDESK_SHELL_LOG")) g_printerr("[shell] not here: %s\n", op.c_str());
   if (!answered) answer(m, std::move(out));
 }
 
 void Shell::finish(int status) {
-  windows.clear();
+  shelves.clear(), windows.clear();
   if (WIFEXITED(status)) code = WEXITSTATUS(status);
   else code = 1, g_printerr("[shell] the engine stopped (signal %d)\n", WTERMSIG(status));
   gtk_main_quit();

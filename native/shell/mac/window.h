@@ -65,7 +65,6 @@ private:
   double aspect_ = 0, aspectW_ = 0, aspectH_ = 0;
   bool wide_ = false, sizing_ = false; // a resize under way, by the width
   double minW_, minH_, maxW_, maxH_;
-  double between_ = 0; // from one of the three buttons to the next
   std::string last_; // the state the engine knows
   int keyN_ = 0;
   std::map<int, NSEvent *> held_; // keys the engine is asked about

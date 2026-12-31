@@ -50,6 +50,7 @@ HICON icon(const Picture &p, int size);  // the caller destroys it
 HBITMAP bitmap(const Picture &p, int size); // for a menu; the caller deletes it
 
 class Window;
+class ShelfWindow;
 
 class Shell {
 public:
@@ -67,6 +68,7 @@ public:
   int code = 0;
 
   std::map<int, std::unique_ptr<Window>> windows;
+  std::map<int, std::shared_ptr<ShelfWindow>> shelves; // File Shelf
   Json again; // start this once the engine has ended
 
 private:

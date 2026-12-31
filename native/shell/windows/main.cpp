@@ -1,5 +1,6 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
 // twindesk-shell [--app=<folder>] [arguments]: the windows here, the app's engine in a process beside it.
+#include "shelfwindow.h"
 #include "window.h"
 #include <shellapi.h>
 #include <shlobj.h>
@@ -13,6 +14,7 @@ Window *Shell::window(const Json &which) const {
   return x == windows.end() ? nullptr : x->second.get();
 }
 HWND Shell::hwnd(const Json &which) const {
+  if (const auto s = shelves.find(which.i()); s != shelves.end()) return s->second->hwnd();
   const Window *w = window(which);
   return w ? w->hwnd() : nullptr;
 }
@@ -49,9 +51,17 @@ void Shell::on(const Json &m) {
       w->on(op, m, out);
       answered = op == "win.eval";
     } else if (m["i"]) answered = true, engine->failed(m["i"], "the window is gone");
+  } else if (op == "shelf.new") shelves[m["id"].i()] = std::make_shared<ShelfWindow>(*this, m);
+  else if (op == "shelf.gone") {
+    if (const auto x = shelves.find(m["id"].i()); x != shelves.end()) {
+      const auto s = std::move(x->second);
+      shelves.erase(x);
+    }
+  } else if (op.rfind("shelf.", 0) == 0) {
+    if (const auto x = shelves.find(m["id"].i()); x != shelves.end()) std::shared_ptr<ShelfWindow>(x->second)->on(op, m);
   } else if (op == "bye") {
     code = m["code"].i(), again = m["again"];
-    windows.clear(); // gone at once; the engine ends by itself
+    shelves.clear(), windows.clear(); // gone at once; the engine ends by itself
   } else if (!gSystem || (!gSystem->on(op, m, out, answered) && gLog)) fprintf(stderr, "[shell] not here: %s\n", op.c_str());
   if (!answered) answer(m, std::move(out));
 }
@@ -145,7 +155,7 @@ static int start() {
     if (!engine.ok()) return fail("TwinDesk: " + command[0] + " didn't start");
     shell.engine = &engine;
     engine.on = [&](Json m) { shell.on(m); };
-    engine.ended = [&](int s) { shell.windows.clear(), shell.code = s, PostQuitMessage(0); };
+    engine.ended = [&](int s) { shell.shelves.clear(), shell.windows.clear(), shell.code = s, PostQuitMessage(0); };
     MSG m;
     while (GetMessageW(&m, nullptr, 0, 0) > 0) TranslateMessage(&m), DispatchMessageW(&m);
     code = shell.code, again = shell.again;

@@ -271,6 +271,7 @@ void AppPlugins::theirs() {
   a.on("state", [this](const Json &x) { return h_.state()[x["k"].s().c_str()]; });
   a.on("action", [this](const std::string &, const Json &x, const Reply &r) { h_.call(x["n"].s(), x["a"], r); });
   a.on("goTab", [this](const Json &x) { return h_.go(x["id"].s()), Json(); });
+  a.on("shelf", [this](const Json &x) { return h_.shelf(x), Json(); });
   a.on("plugins", [this](const Json &) { return plugins_->switches(); });
   a.on("setPlugin", [this](const Json &x) { return plugins_->setOn(x["id"].s(), x["on"].yes()); });
   a.on("tellDevice", [this](const Json &x) {

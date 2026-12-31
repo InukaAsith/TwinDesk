@@ -1,4 +1,5 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
+#include "shelfwindow.h"
 #include "window.h"
 #include <algorithm>
 #include <cmath>
@@ -810,16 +811,16 @@ public:
 };
 } // namespace
 
-void Window::drag(const Json &m) {
+void dragFiles(const std::vector<std::string> &files, const Picture &p, POINT at) {
   std::vector<PIDLIST_ABSOLUTE> items;
-  for (const Json &f : m["files"].list()) if (PIDLIST_ABSOLUTE p = nullptr; SUCCEEDED(SHParseDisplayName(wide(f.s()).c_str(), nullptr, &p, 0, nullptr))) items.push_back(p);
+  for (const std::string &f : files) if (PIDLIST_ABSOLUTE p = nullptr; SUCCEEDED(SHParseDisplayName(wide(f).c_str(), nullptr, &p, 0, nullptr))) items.push_back(p);
   ComPtr<IShellItemArray> l;
   ComPtr<IDataObject> d;
   if (!items.empty() && SUCCEEDED(SHCreateShellItemArrayFromIDLists(UINT(items.size()), const_cast<PCIDLIST_ABSOLUTE *>(items.data()), &l)) && SUCCEEDED(l->BindToHandler(nullptr, BHID_DataObject, IID_PPV_ARGS(&d)))) {
-    if (const Picture p = picture(un64(m["icon"].s()))) {
+    if (p) {
       ComPtr<IDragSourceHelper> h;
       const HBITMAP b = bitmap(p, 0);
-      SHDRAGIMAGE i{{p.w, p.h}, {p.w / 2, p.h / 2}, b, CLR_NONE};
+      SHDRAGIMAGE i{{p.w, p.h}, at, b, CLR_NONE};
       if (FAILED(CoCreateInstance(CLSID_DragDropHelper, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&h))) || FAILED(h->InitializeFromBitmap(&i, d.Get()))) DeleteObject(b);
     }
     Source source;
@@ -828,6 +829,13 @@ void Window::drag(const Json &m) {
     DoDragDrop(d.Get(), &source, DROPEFFECT_COPY | DROPEFFECT_LINK, &did);
   }
   for (const auto p : items) CoTaskMemFree(p);
+}
+
+void Window::drag(const Json &m) {
+  std::vector<std::string> l;
+  for (const Json &f : m["files"].list()) l.push_back(f.s());
+  const Picture p = picture(un64(m["icon"].s()));
+  dragFiles(l, p, {p.w / 2, p.h / 2});
 }
 
 } // namespace td

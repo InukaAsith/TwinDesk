@@ -333,6 +333,32 @@ const tests = {
     assert.ok(!app.dock.isVisible());
     await app.dock.show();
   },
+  // File Shelf is the shell's own window, not a page: light and dark, with files, and gone. On GitHub what it looks like goes into the log.
+  async 'File Shelf'() {
+    const wire = require('../node/wire.js'), a = screen.getPrimaryDisplay().workArea, id = 9001, bounds = { x: a.x + 40, y: a.y + 40, width: 280, height: 360 };
+    const words = { title: 'File Shelf', recent: 'Recently received', back: 'Back to the shelf', empty: 'Drop files here to keep them at hand', emptyRecent: 'Nothing received', hint: 'Drag them out, or right-click for Copy and Move', all: 'All 3', share: 'Share', shareHint: 'Hold on a device for more, or let go to send to its Downloads', downloads: 'Downloads', portal: 'Portal', devicesBack: 'Back', noDevices: 'No device connected', reveal: 'Show', close: 'Close', clear: 'Clear', remove: 'Remove from the shelf' };
+    const items = [{ id: 'a', name: 'Grüße & 漢字 with a name that is much too long.pdf', kind: 'file', size: 123456, extension: 'PDF' }, { id: 'b', name: 'Holiday', kind: 'folder', size: null, detail: 'Folder', extension: '' }, { id: 'c', name: 'notes', kind: 'file', size: 12, extension: '' }];
+    const state = (l, dark, view = 'shelf') => wire.send('shelf.state', { id, state: { view, items: l, devices: [{ id: 'pc', name: 'The other one', os: 'win', portal: false }], os: 'linux', s: words, dark } });
+    const seen = (what) => {
+      if (!process.env.CI) return;
+      const f = path.join(os.tmpdir(), `shelf-${what}.png`), k = screen.getPrimaryDisplay().scaleFactor, r = [bounds.x - 10, bounds.y - 10, 300, 380 + 30].map((x) => Math.round(x * (MAC ? 1 : k)));
+      if (MAC) cp.spawnSync('screencapture', ['-x', '-R', r.join(), f]);
+      else if (process.platform === 'win32') cp.spawnSync('powershell', ['-NoProfile', '-Command', `Add-Type -AssemblyName System.Drawing; $i = New-Object System.Drawing.Bitmap ${r[2]}, ${r[3]}; [System.Drawing.Graphics]::FromImage($i).CopyFromScreen(${r[0]}, ${r[1]}, 0, 0, $i.Size); $i.Save('${f}')`]);
+      else cp.spawnSync('import', ['-window', 'root', '-crop', `${r[2]}x${r[3]}+${r[0]}+${r[1]}`, f]);
+      try { console.log(`SEEN shelf-${what} ${fs.readFileSync(f).toString('base64')}`); } catch (e) { console.log('not seen:', e.message); }
+    };
+    wire.send('shelf.new', { id, bounds, title: words.title, focus: true, dark: false });
+    state([], false); await sleep(700); seen('empty');
+    state(items, false); await sleep(400); seen('light');
+    state(items, true); await sleep(400); seen('dark');
+    wire.send('shelf.drag', { id, files: [__filename], icon: '' }); // the button isn't down: nothing
+    wire.send('shelf.show', { id, focus: true });
+    state(items.slice(1), true, 'recent'); await sleep(200);
+    const menu = wire.call('menu', { win: id, items: [{ id: 1, type: 'normal', label: 'Copy', enabled: true }] });
+    await sleep(500); wire.send('menu.close', {}); assert.strictEqual(await menu, 0);
+    wire.send('shelf.gone', { id }); state(items, true); await sleep(200);
+    assert.ok(screen.getAllDisplays().length); // it still answers
+  },
   async 'a process of ours'() {
     const f = path.join(os.tmpdir(), `shelltest-${process.pid}.js`);
     fs.writeFileSync(f, 'process.parentPort.on("message", (e) => process.parentPort.postMessage({ got: e.data }));');
@@ -368,6 +394,7 @@ app.whenReady().then(async () => {
   let bad = 0;
   if (!app.requestSingleInstanceLock()) throw new Error('another runs');
   for (const [name, fn] of Object.entries(tests)) {
+    if (process.env.ONLY && !name.includes(process.env.ONLY)) continue;
     try { await fn(); console.log('ok  ', name); } catch (e) { bad++; console.log('FAIL', name, '\n', e.stack); for (const w of BrowserWindow.getAllWindows()) w.destroy(); }
   }
   try { await many(Number(app.commandLine.getSwitchValue('many')) || 20); } catch (e) { bad++; console.log('FAIL many', e.message); }

@@ -1,5 +1,6 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
 // twindesk-shell [--app=<folder>] [arguments]: the windows here, the app's engine in a process beside it.
+#include "shelfwindow.h"
 #include "window.h"
 #include <csignal>
 #include <mach-o/dyld.h>
@@ -11,6 +12,7 @@ Window *Shell::window(const Json &id) const {
   return x == windows.end() ? nullptr : x->second.get();
 }
 NSWindow *Shell::nswindow(const Json &id) const {
+  if (const auto s = shelves.find(id.i()); s != shelves.end()) return s->second->ns();
   Window *w = window(id);
   return w && w->ns().visible ? w->ns() : nil;
 }
@@ -73,15 +75,19 @@ void Shell::on(const Json &m) {
       answered = op == "win.eval";
       w->on(op, m, out);
     } else if (m["i"]) answered = true, engine->failed(m["i"], "the window is gone");
+  } else if (op == "shelf.new") shelves[m["id"].i()] = std::make_shared<ShelfWindow>(*this, m);
+  else if (op == "shelf.gone") shelves.erase(m["id"].i());
+  else if (op.rfind("shelf.", 0) == 0) {
+    if (const auto x = shelves.find(m["id"].i()); x != shelves.end()) std::shared_ptr<ShelfWindow>(x->second)->on(op, m);
   } else if (op == "bye") {
     code = m["code"].i(), again = m["again"];
-    windows.clear(); // gone at once; the engine ends by itself
+    shelves.clear(), windows.clear(); // gone at once; the engine ends by itself
   } else if (!gSystem->on(op, m, out, answered) && getenv("TWINDESK_SHELL_LOG")) fprintf(stderr, "[shell] not here: %s\n", op.c_str());
   if (!answered) answer(m, std::move(out));
 }
 
 void Shell::finish(int status) {
-  windows.clear();
+  shelves.clear(), windows.clear();
   if (WIFEXITED(status)) code = WEXITSTATUS(status);
   else code = 1, fprintf(stderr, "[shell] the engine stopped (signal %d)\n", WTERMSIG(status));
   if (gEnding) [NSApp replyToApplicationShouldTerminate:YES]; // the Mac is shutting down: this doesn't come back
@@ -205,7 +211,7 @@ int main(int argc, char **argv) {
       for (dispatch_source_t d in asked) dispatch_source_cancel(d);
       code = shell.code, again = shell.again;
       gSystem = nullptr, gShell = nullptr;
-      shell.windows.clear();
+      shell.shelves.clear(), shell.windows.clear();
     }
     shell.engine = nullptr;
     [NSProcessInfo.processInfo endActivity:busy];

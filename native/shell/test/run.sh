@@ -16,7 +16,7 @@ R=$?
 sed '/ERROR: LeakSanitizer/,$d' $H/log | grep -vE 'dbus-daemon|portal|dbind|DRI3|libEGL|max threads|^$' | head -${LINES_:-90}
 # Leaks: GTK, fontconfig and the drivers keep things to the end; one with a line of ours in it fails this.
 if [ "$ASAN" ]; then
-  awk -v RS= '/leak of/ && /linux\/(window|system)\.cpp|engine\.h|json\.h/ || /ERROR: AddressSanitizer|runtime error/' $H/log > $H/ours
+  awk -v RS= '/leak of/ && /linux\/(window|system|shelf)\.cpp|engine\.h|json\.h/ || /ERROR: AddressSanitizer|runtime error/' $H/log > $H/ours
   if [ -s $H/ours ]; then echo "ours:"; head -60 $H/ours; R=1; elif [ $R = 23 ]; then echo "no leaks of ours"; R=0; fi
 fi
 # Asked to end, as at a logout: the app hears of it and quits by itself.
