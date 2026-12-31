@@ -59,7 +59,7 @@ std::string cleanRel(const Json &rel) {
 bool holdable(const std::string &rel, bool windows) {
   if (!windows) return true;
   for (const auto &p : parts(rel)) {
-    if (p.empty() || p.back() == '.' || p.back() == ' ') return false;
+    if (!p.empty() && (p.back() == '.' || p.back() == ' ')) return false;
     for (const char c : p) if (uint8_t(c) < 32 || strchr("<>:\"|?*", c)) return false;
     const std::string b = low(p.substr(0, p.find('.')));
     if (b == "con" || b == "prn" || b == "aux" || b == "nul" || (b.size() == 4 && (starts(b, "com") || starts(b, "lpt")) && b[3] >= '0' && b[3] <= '9')) return false;
@@ -209,12 +209,13 @@ void Drive::watch() {
   });
   const auto tick = std::make_shared<std::function<void()>>();
   *tick = [this, t = std::weak_ptr<std::function<void()>>(tick)] {
-    doScan();
+    if (h_.watch) doScan();
     if (const auto f = t.lock()) its_->after(kScan, [f] { (*f)(); });
   };
   its_->after(kScan, [tick] { (*tick)(); });
 }
 void Drive::again(int ms) {
+  if (!h_.watch) return;
   its_->cancel(retry_);
   retry_ = its_->after(ms, [this] { doScan(); });
 }
@@ -492,11 +493,11 @@ void Drive::prune(std::string dir) { // folders a deletion emptied go too
   }
 }
 bool Drive::keepAsConflict(const std::string &rel) {
-  if (!within(rel)) return true;
+  if (!within(rel) || !places::look(abs(rel)).there) return true; // gone already: kept when somebody else's version came first
   std::string name = conflictName(rel, h_.name, now());
   for (int i = 2; places::taken(abs(name)); i++) name = conflictName(rel, h_.name + " " + std::to_string(i), now());
   const std::string from = abs(rel);
-  if (places::look(from).there && !places::place(from, abs(name)).empty()) return false;
+  if (!places::place(from, abs(name)).empty()) return false;
   {
     std::lock_guard<std::mutex> g(lock_);
     status_.conflicts++;
