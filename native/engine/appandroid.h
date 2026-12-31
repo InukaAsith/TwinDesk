@@ -6,9 +6,11 @@
 #include "androidfull.h"
 #include "apppart.h"
 #include "http.h"
+#include "iosusb.h"
 #include "mirrorsave.h"
 #include "phonebridge.h"
 #include "phonehub.h"
+#include "phonepicture.h"
 #include "phoneshow.h"
 #include <atomic>
 
@@ -29,6 +31,10 @@ public:
     std::function<void(std::function<void()>)> input;      // on input's thread; dropped when that's over
     std::function<bool()> vcam;                            // the virtual camera is ready
     std::string version;
+    // Several devices (iosmesh.h, androidrelay.h). May be missing.
+    std::function<Json(const std::string &phone)> cable; // whose cable a phone is on: {relay: {host, id, os}} or {udid, control}
+    std::function<void(const std::string &udid)> usbScreen; // its window opens here: there's one stream for each
+    std::function<std::shared_ptr<PhoneShow>(const Json &relay, PhoneViews::ShowHooks, ShowTo)> relay; // a RelayScreen, always. Its pictures are handed on from the main thread
   };
   // Adb is one for every phone.
   struct Shared {
@@ -38,6 +44,9 @@ public:
     std::unique_ptr<AdbUse> use;
     std::vector<std::pair<std::weak_ptr<bool>, std::function<void()>>> found; // it's known now whether it's there
     std::shared_ptr<bool> alive = std::make_shared<bool>(true);
+    IosUsb &iphones(); // on our cables; made when first asked for
+    std::function<std::unique_ptr<IosUsb>()> cables;
+    std::unique_ptr<IosUsb> usb;
     std::unique_ptr<ShowThread> shows; // the last: it ends first
   };
   AppAndroid(AppPart part, Hooks h, std::shared_ptr<Shared> shared);
@@ -72,6 +81,9 @@ public:
   std::unique_ptr<PhoneHub::Sound> sound(std::function<void()> change, std::function<std::string()> serial); // a call's, heard and spoken here, on the phone that's named. Gone before this is
   Json qr() const { return qrState_; }
   Json assets() const { return Json{{"wallpaper", wallpaper_}, {"apps", apps_}}; }
+  void openRelay(const Json &relay) { if (h_.relay) views_->openRelay(relay); } // another computer's phone: {host, id, os, name}
+  bool openCable(const std::string &phone, const std::string &name) { return views_->openCable(phone, name); }
+  std::shared_ptr<SharedShow> usbSession(const std::string &udid) const { return std::dynamic_pointer_cast<SharedShow>(views_->usbSession(udid)); } // IosMesh's borrow
   std::set<std::string> blocked() const; // the sides a phone's window in front reaches: the pointer stays
 
 private:

@@ -96,6 +96,7 @@ private:
   void copied(const P &p);
   void remove(const P &p, size_t at);
   void trash(const P &p, std::vector<std::string> keys);
+  void clean(const P &p, std::vector<std::string> keys, const std::string &file, bool same);
   void idle(const P &p);
   void finish();
 

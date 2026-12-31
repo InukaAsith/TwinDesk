@@ -26,7 +26,7 @@ public:
   struct Hooks {
     std::function<Json()> current; // the session: {os, id, name}, or null
     std::function<void(const Json &)> send; // to it
-    std::function<Json()> nigh = [] { return Json(Json::List{}); }; // [{id, name, os}]: linked over Bluetooth
+    std::function<Json()> nearby = [] { return Json(Json::List{}); }; // [{id, name, os}]: linked over Bluetooth
     std::function<void(const std::string &id)> invite; // may be missing
     std::function<std::vector<std::string>()> usbSerials = [] { return std::vector<std::string>(); };
     std::function<const Json &()> cfg;
@@ -135,7 +135,7 @@ private:
   void installSaved();
   void refreshKept(bool update = false);
   void refresh();
-  void refreshAll();
+  void refreshAll(bool read = false);
   void revive(const Json &o);
   Json expired(const std::string &udid) const;
   void sayExpired();
@@ -168,7 +168,7 @@ public:
   struct Hooks {
     std::function<Json()> current;
     std::function<void(const Json &)> send;
-    std::function<Json()> nigh = [] { return Json(Json::List{}); };
+    std::function<Json()> nearby = [] { return Json(Json::List{}); };
     std::function<void(const std::string &id)> invite;
     std::function<std::vector<std::string>()> usbSerials = [] { return std::vector<std::string>(); };
     std::function<void()> changed;

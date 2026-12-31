@@ -93,6 +93,8 @@ class Native extends Show { constructor(server, opts) { super('native', opts); }
 class Usb extends Show { constructor(opts) { super('usb', opts); } setClipboard(t, paste) { this.to('setClipboard', t, paste); } keyCode(c, d) { this.to('keyCode', c, d); } }
 class Relay extends Show { constructor(relay) { super('relay', {}, { relay, os: relay.os || 'ios' }); } keyCode(c, d) { this.to('keyCode', c, d); } }
 
+class Hevc extends EventEmitter { constructor() { super(); say('h264'); turned.push(this); } push() {} close() { this.gone = true; } }
+const turned = [];
 const shells = [], serials = [], fingers = [], lists = [];
 const adb = { shell: (serial, l, o) => { say('shell', serial, l, (o || {}).timeout); return new Promise((ok) => shells.push({ l, ok })); } };
 const electron = {
@@ -105,7 +107,7 @@ const real = Object.assign({}, ...['linux', 'windows', 'mac'].map((o) => ({ [o]:
 const words = { create: () => ({ locale: 'en', t: (x, v) => `<${x}${v && v.name ? `|${v.name}` : ''}>` }), resolveLanguage: () => 'en' };
 const fake = {
   electron: () => electron,
-  'viewer-close.js': () => ({}), 'i18n.js': () => words, 'hevc-h264.js': () => ({}), 'imgsize.js': () => ({ PIXELS: {}, fromDataURL: () => null }), 'clipimage.js': () => ({}), storepkg: () => ({ launcher: () => 'x' }),
+  'viewer-close.js': () => ({}), 'i18n.js': () => words, 'hevc-h264.js': () => ({ HevcToH264: Hevc }), 'imgsize.js': () => ({ PIXELS: {}, fromDataURL: () => null }), 'clipimage.js': () => ({}), storepkg: () => ({ launcher: () => 'x' }),
   'nativescreen.js': () => ({ NativeScreen: Native }), 'iosusb.js': () => ({ IosUsbScreen: Usb, list: () => { say('iphones'); return new Promise((ok) => lists.push(ok)); } }),
   dockstub: () => ({ DockStub: class { menu() {} stop() {} }, addToDock() {} }),
   'mirror-save.js': () => ({ MirrorSave: class { handle(id, m) { if (!m || m.t !== 'rail') return false; say('rail', id - base[os], m); return true; } closed(id) { say('gone', id - base[os]); } } }),
@@ -204,6 +206,7 @@ function sayOf(w) {
   if (x < 0.76) return { t: 'toggle', what: pick(['enterSends', 'arrowSwipe', 'autoRotate', 'other']) };
   if (x < 0.79) return { t: pick(['pin', 'full', 'panel', 'sidePanel']) };
   if (x < 0.82) return pick([{ t: 'tray', a: 'open' }, { t: 'tray', a: 'list' }, { t: 'rail', x: 1 }]);
+  if (x < 0.835) return { t: 'h264' };
   if (x < 0.84) return { t: 'resetVideo' };
   if (x < 0.95) return pick([{ t: 'cameraTorch', on: chance(0.5) }, { t: 'cameraZoomIn' }, { t: 'cameraZoomOut' }, { t: 'cameraSwitch' }, { t: 'camera', what: pick(['torch', 'zoomIn', 'zoomOut', 'flip', 'x']) }]);
   const frame = w.appFrame;
@@ -228,7 +231,7 @@ function answerTo(l) {
 
 async function play(o) {
   os = o;
-  timers = []; wins.length = shows.length = shells.length = serials.length = fingers.length = lists.length = 0;
+  timers = []; wins.length = shows.length = shells.length = serials.length = fingers.length = lists.length = turned.length = 0;
   electron.ipcMain.removeAllListeners();
   const has = { gate: chance(0.3), noAdb: chance(0.4), cable: chance(0.6), usbScreen: chance(0.7), wayland: chance(0.3) };
   process.env.XDG_SESSION_TYPE = has.wayland ? 'wayland' : 'x11';
@@ -335,6 +338,7 @@ async function play(o) {
     else if (x < 0.3) await call(pick(['netAudio', 'netMicAudio']), { codec: pick(['pcm', 'opus', 5]), p: pick([['a', 5, 'b'], 'x', Array(25).fill('z')]) });
     else if (x < 0.34) await message(pick([{ t: 'phone.activeApp', pkg: pick([...KEYS, 5, 'x'.repeat(300)]) }, { t: 'phone.awake', unlocked: chance(0.6), waiting: chance(0.5) }, { t: 'phone.camera', open: pick([true, false]), facing: pick(['front', undefined]) }, { t: 'phone.mirror', open: pick([true, false, undefined]) }]));
     else if (x < 0.345) await call('closeAll');
+    else if (x < 0.36 && turned.some((h) => !h.gone)) { const h = pick(turned.filter((y) => !y.gone)), why = pick(['missing', 'ffmpeg ended (1)']); await step(['turned', turned.indexOf(h), why], () => { h.gone = true; h.emit('closed', why); }); }
     else if (x < 0.42) await step(['pass', pick([5, 10, 45, 130, 310, 600, 1200, 2500, 70000])], () => {});
     else if (!w) continue;
     else if (x < 0.43) await step(['close', w.n], () => views.close(id(w.n)));
