@@ -9,9 +9,11 @@ const ROOT = path.join(__dirname, '../../..'), WINDOWS = process.platform === 'w
 const exe = process.argv[2] || path.join(ROOT, 'native/engine/out/twindesk-engine' + (WINDOWS ? '.exe' : '')), app = path.join(ROOT, WINDOWS ? 'windows' : 'linux');
 const home = fs.mkdtempSync(path.join(os.tmpdir(), 'tdpair-')), screens = [];
 let bad = 0;
+const player = path.join(home, 'bin'); // a player that plays nothing, till it's stopped
+fs.mkdirSync(player); for (const p of ['pw-play', 'paplay']) fs.writeFileSync(path.join(player, p), '#!/bin/sh\nexec sleep 30\n', { mode: 0o755 });
 const step = async (what, fn) => { const at = Date.now(); try { const x = await fn(); console.log(`ok   ${what}, ${x || Date.now() - at + ' ms'}`); return true; } catch (e) { bad++; console.log(`FAIL ${what}: ${e.message}`); return false; } };
 const start = (name, port, display) => {
-  const data = path.join(home, name), env = { TWINDESK_SHELL_QUIET: '1' };
+  const data = path.join(home, name), env = { TWINDESK_SHELL_QUIET: '1', ...(WINDOWS ? {} : { PATH: player + ':' + process.env.PATH }) };
   fs.mkdirSync(data);
   fs.writeFileSync(path.join(data, 'settings.json'), JSON.stringify({ rev: 99, app: { tcpPort: port, udpPort: port + 1 }, updates: { auto: false }, clipboard: { enabled: true, mode: 'instant' }, pcScreen: { codec: 'h264' } }));
   if (!WINDOWS) { screens.push(cp.spawn('Xvfb', [display, '-screen', '0', '1280x800x24', '-nolisten', 'tcp'], { stdio: 'ignore' })); env.DISPLAY = display; env.GDK_BACKEND = 'x11'; env.WAYLAND_DISPLAY = ''; env.XDG_SESSION_TYPE = 'x11'; }
@@ -46,6 +48,16 @@ const at = (w) => (WINDOWS ? w.state.session : w.state.peerSession); // Linux's 
       await b.call('setClipboard', { receive: true }); await a.call('setFiles', { dropToMac: true });
       await until('as before', () => a.state.clipboard.send && b.state.files.acceptFromMac);
       if (b.state.clipboard.send !== true || a.state.pairSync !== undefined) throw new Error(JSON.stringify([b.state.clipboard, a.state.pairSync]));
+    });
+    await step('Overview’s controls: what the other can do; it rings there until Stop there', async () => {
+      const c = await until('it says: ' + JSON.stringify(b.state.peerCtl), () => b.state.peerCtl && a.state.peerCtl && b.state.peerCtl);
+      if (!c.can || !c.appCheck || c.appCheck.older || c.appCheck.missing.length || b.state.phone.ctl) throw new Error(JSON.stringify(c));
+      if (WINDOWS) return;
+      await b.call('deviceDo', { do: 'ring' });
+      const n = await until('its notification', () => a.notes.find((x) => x.title === 'Ringing'));
+      await until('ringing, seen here', () => b.state.peerCtl.ringing === true);
+      a.event({ e: 'note', id: n.id, what: 'action', index: 0 });
+      await until('stopped, seen here', () => b.state.peerCtl.ringing === false);
     });
     for (const s of ['a', 'b']) if (!WINDOWS) screens.push(cp.spawn('ffplay', ['-loglevel', 'quiet', '-an', '-f', 'lavfi', 'testsrc=size=640x480:rate=60'], { stdio: 'ignore', env: { ...process.env, SDL_VIDEODRIVER: 'x11', DISPLAY: s === 'a' ? ':91' : ':92' } }).on('error', () => {}));
     for (const [from, to, n] of [[a, b, 'the one connected to'], [b, a, 'the one that connects']])
