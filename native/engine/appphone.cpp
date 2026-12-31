@@ -2,10 +2,16 @@
 #include "appphone.h"
 #include "appcallaudio.h"
 #include "cliprules.h"
+#include "foldershare.h"
 #include "js.h"
 #include "outbox.h"
+#include "phonebackup.h"
+#include "phonenet.h"
+#include "phoneout.h"
 #include "program.h"
+#include "tether.h"
 #include <algorithm>
+#include <cmath>
 #include <cstring>
 #include <ctime>
 #include <fstream>
@@ -21,7 +27,7 @@ const char *const kLimit = CallAudioWindows::kLimit;
 constexpr bool kWin = false;
 constexpr const char *kLimit = "";
 #endif
-constexpr const char *kOurs[] = {"hub.", "call.", "contacts", "sms.", "media.", "fs."};
+constexpr const char *kOurs[] = {"hub.", "call.", "contacts", "sms.", "media.", "fs.", "share.", "tether.", "phonenet."};
 constexpr double kPhoto = 120e6; // pixels: 108 MP cameras
 
 // Beside the file first, so what was there stays until this one is whole; ours alone to read.
@@ -109,9 +115,145 @@ AppPhone::AppPhone(AppPart part, Board &board, AppCallWin &window, std::string &
     });
   };
   if (kWin) o.share = [this](const std::string &file, const std::string &title) { p_.helper.send("share", Json{{"paths", Json::List{file}}, {"title", title}}); };
+  o.out = [this] { return out(); };
+  o.backup = [this] { return photos(); }, o.contacts = [this] { return contacts(); };
+  o.backupOn = [f = file("photo-backup.json")] { return PhotoBackup::on(f); };
+  o.contactsOn = [f = file("contacts-backup.json")] { return ContactsBackup::on(f); };
   hub_ = std::make_unique<PhoneHub>(p_.loop, s_, std::move(o), kLimit);
+  if (fs::exists(p_.data / "phonenet-proxy.json", e)) parts(); // the system's proxy is still ours: it's put back
 }
-AppPhone::~AppPhone() { alive_.reset(); }
+AppPhone::~AppPhone() {
+  alive_.reset();
+  hub_.reset(); // its parts end with it, and still ask the rest
+}
+
+// ---- its parts ----
+
+void AppPhone::parts() {
+  if (std::exchange(parts_, true)) return;
+  const auto peer = [this] { return here_; };
+  const auto ble = [this] { return this->ble(); };
+  const auto address = [this] { const auto c = p_.peer(); return c ? c->address : std::string(); };
+  const auto change = [this] { changed(); };
+  const auto keep = [this](const char *k) { return [this, k](bool on) { s_.set(k, on), p_.keep("hub", s_); }; };
+  FolderShare::Hooks f;
+  f.peer = peer, f.ble = ble, f.address = address, f.change = change, f.send = p_.tell, f.log = p_.log;
+  f.settings = p_.settings;
+  f.set = [this](const Json &v) { for (const auto &[k, x] : v.map()) s_.set(k, x); p_.keep("hub", s_); };
+  f.adb = h_.run, f.cable = h_.serial, f.wifi = h_.wifi;
+  f.choose = [this](std::function<void(const std::string &)> then) { folder(std::move(then)); };
+  f.tls = [this] { return std::pair{h_.key, h_.cert}; };
+  const char *const home = std::getenv(kWin ? "USERPROFILE" : "HOME");
+  f.home = home ? home : "", f.fallback = (fs::u8path(f.home) / "MacShare").u8string(), f.computer = h_.computer;
+  Tether::Hooks t;
+  t.peer = peer, t.change = change, t.send = p_.tell, t.log = p_.log;
+  t.on = [this] { return s_["tether"].yes(); }, t.set = keep("tether");
+  t.cable = h_.cable, t.adb = h_.run;
+  PhoneNet::Hooks n;
+  n.peer = peer, n.ble = ble, n.address = address, n.change = change, n.send = p_.tell, n.log = p_.log;
+  n.on = [this] { return s_["phoneNet"].yes(); }, n.set = keep("phoneNet");
+  n.file = file("phonenet-proxy.json");
+  std::unique_ptr<SysProxy> proxy;
+  if (kWin) proxy = SysProxy::windows([this](const std::string &cmd, Json args, std::function<void(const std::string &, const Json &)> done) { p_.helper.request(cmd, std::move(args), std::move(done), 8000); });
+  else {
+    const char *const desk = std::getenv("XDG_CURRENT_DESKTOP");
+    proxy = SysProxy::gnome(&p_.loop, desk ? desk : "");
+  }
+  hub_->parts(std::make_unique<FolderShare>(p_.loop, &p_.loop, systemMounter(p_.loop), std::move(f)), std::make_unique<Tether>(p_.loop, &p_.loop, std::move(t)),
+              std::make_unique<PhoneNet>(p_.loop, &p_.loop, std::move(proxy), std::move(n)));
+}
+
+void AppPhone::act(const Json &r) {
+  if (r["do"].is("out") && r["a"].is("up")) ups_++;
+  if (r["do"].is("share") || r["do"].is("tether") || r["do"].is("phonenet")) parts();
+  hub_->act(r);
+}
+
+void AppPhone::folder(std::function<void(const std::string &)> then) {
+  p_.window.call("dialog", Json{{"kind", "open"}, {"win", h_.window()}, {"title", ""}, {"at", ""}, {"button", ""}, {"props", Json::List{"openDirectory", "createDirectory"}}, {"filters", Json::List{}}},
+    [then = std::move(then), alive = std::weak_ptr<bool>(alive_)](const Json &l) { if (alive.lock()) then(l.at(0).s()); });
+}
+
+std::unique_ptr<PhoneHub::Backup> AppPhone::photos() {
+  PhotoBackup::Hooks b;
+  b.peer = [this] { return here_; }, b.ble = [this] { return ble(); };
+  b.can = [this] { return s_["media"].yes() && hub_->state()["media"]["backup"].yes(); };
+  b.send = p_.tell, b.policy = [this] { hub_->policy(); }, b.change = [this] { changed(); };
+  b.uuid = Outbox::uuid, b.log = p_.log, b.busy = h_.busy;
+  b.expect = [this](const std::string &batch, const std::string &dir, std::function<void(bool, const std::vector<std::string> &)> done) { expect(batch, dir, std::move(done)); };
+  b.trash = [this](const std::string &f, std::function<void(const std::string &)> done) {
+    p_.window.call("trash", Json{{"path", f}}, [done = std::move(done), alive = std::weak_ptr<bool>(alive_)](const Json &ok) { if (alive.lock()) done(ok.yes() ? "" : "It couldn’t go to the Trash"); });
+  };
+  b.choose = [this](std::function<void(const std::string &)> then) { folder(std::move(then)); };
+  b.reveal = [this](const std::string &dir) { p_.window.send("open", Json{{"path", dir}}); };
+  b.file = file("photo-backup.json"), b.pictures = p_.window.ask("folder", Json{{"name", "pictures"}}).s();
+  return std::make_unique<PhotoBackup>(p_.loop, &p_.loop, std::move(b));
+}
+
+std::unique_ptr<PhoneHub::Backup> AppPhone::contacts() {
+  ContactsBackup::Hooks b;
+  b.peer = [this] { return here_; }, b.ble = [this] { return ble(); };
+  b.state = [this] { return hub_->state()["contacts"]; };
+  b.send = p_.tell, b.change = [this] { changed(); }, b.ref = [] { return randomHex(8); }, b.log = p_.log;
+  b.choose = [this](std::function<void(const std::string &)> then) { folder(std::move(then)); };
+  b.reveal = [this](const std::string &f) { p_.window.send("reveal", Json{{"path", f}}); };
+  b.file = file("contacts-backup.json"), b.documents = p_.window.ask("folder", Json{{"name", "documents"}}).s();
+  return std::make_unique<ContactsBackup>(p_.loop, &p_.loop, std::move(b));
+}
+
+// Into a folder of ours, whatever else comes, and nothing is said of them.
+void AppPhone::expect(const std::string &batch, const std::string &dir, std::function<void(bool, const std::vector<std::string> &)> done) {
+  Receive::Expect e;
+  e.dir = dir, e.quiet = e.backup = true;
+  e.on = [done = std::move(done)](const Receive::Ended &x) { done(x.ok, x.placed); };
+  h_.expect(batch, e);
+}
+
+// Dragged off Photos or Phone Files, and videos played there.
+std::unique_ptr<PhoneHub::Out> AppPhone::out() {
+  PhoneOut::Hooks o;
+  o.peer = [this] { return here_; }, o.ble = [this] { return ble(); };
+  o.on = [this](const char *what) { return s_[what].yes(); };
+  o.state = [this] { return hub_ ? hub_->state() : Json(); };
+  o.send = p_.tell, o.uuid = Outbox::uuid;
+  o.expect = [this](const std::string &batch, const std::string &dir, std::function<void(bool, const std::vector<std::string> &)> done) { expect(batch, dir, std::move(done)); };
+  o.progress = h_.progress, o.stopBatch = h_.stopBatch;
+  std::error_code e;
+  o.root = (fs::temp_directory_path(e) / "TwinDesk Pages").u8string(); // its name is known to ui-pfiles.js too
+  o.data = h_.page;
+  o.drag = [this](const std::vector<std::string> &files, const std::string &thumb) { drag(files, thumb); };
+  o.open = [this](const std::string &f) { p_.window.send("open", Json{{"path", f}}); };
+  o.tap = [this](std::function<bool(const Json &)> fn) { return hub_->tap(std::move(fn)); };
+  return std::make_unique<PhoneOut>(p_.loop, &p_.loop, std::move(o));
+}
+
+// With the item's own small picture, else the plain one: 64 wide.
+void AppPhone::drag(const std::vector<std::string> &files, const std::string &thumb) {
+  Json from;
+  std::pair<int, int> size{0, 0};
+  const auto look = [&size](std::string_view b) { size = pictureSize(b).value_or(std::pair{0, 0}); };
+  for (const char *k : {"jpeg", "png", "webp"}) {
+    const std::string head = "data:image/" + std::string(k) + ";base64,";
+    if (thumb.size() >= 4000000 || thumb.rfind(head, 0) != 0) continue;
+    const std::string b = thumb.substr(head.size());
+    from = Json{{"data", b}}, look(js::unbase64(b));
+  }
+  if (size.first < 1 || size.second < 1 || double(size.first) * size.second > kPhoto) {
+    const fs::path plain = p_.app / "assets" / "sidebar-icon@2x.png";
+    char b[64] = "";
+    std::ifstream(plain, std::ios::binary).read(b, sizeof b);
+    from = Json{{"path", plain.u8string()}}, look(std::string_view(b, sizeof b));
+  }
+  Json::List ops;
+  if (size.first > 0) ops.push_back(Json{{"resize", Json::List{64, std::max(1, int(std::lround(64.0 * size.second / size.first)))}}});
+  from.set("ops", std::move(ops));
+  from.set("out", "png");
+  Json list = Json::List{};
+  for (const auto &f : files) list.push(f);
+  p_.window.call("image", from, [this, list, up = ups_, alive = std::weak_ptr<bool>(alive_)](const Json &png) {
+    if (alive.lock() && up == ups_) p_.window.send("win.drag", Json{{"id", h_.window()}, {"files", list}, {"icon", png.s()}});
+  });
+}
 
 std::optional<PhoneHub::Peer> AppPhone::peer() const { return here_; }
 
@@ -119,7 +261,7 @@ void AppPhone::welcome() {
   const auto c = p_.peer();
   if (!c) return;
   const PhoneHub::Peer p{c->deviceId, c->name, c->os, ++session_};
-  if (p.phone()) here_ = p, hub_->client(p);
+  if (p.phone()) here_ = p, parts(), hub_->client(p);
 }
 void AppPhone::closed() {
   if (const auto was = std::exchange(here_, std::nullopt)) hub_->closed(*was);

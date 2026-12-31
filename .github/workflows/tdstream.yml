@@ -454,7 +454,7 @@ jobs:
       - run: node native/engine/test/app-pair.js && node native/engine/test/app-iphone.js && sudo apt-get install -y -qq xdotool xclip >/dev/null && node native/engine/test/app-drag.js && node native/engine/test/app-web.js && node native/engine/test/app-plugins.js && node native/engine/test/app-phone.js && node native/engine/test/app-android.js
       # Multi-device: three computers, two phones at once, and a phone's features as with one device.
       - run: node native/engine/test/app-extend.js && node native/engine/test/app-system.js
-      - run: node native/engine/test/app-several.js && node native/engine/test/app-pairs.js && node native/engine/test/app-phones.js && node native/engine/test/app-cable.js && node native/engine/test/app-tools.js && node native/engine/test/app-tools.js several && node native/engine/test/app-guard.js && node native/engine/test/app-guard.js several && SEVERAL=1 node native/engine/test/app-phone.js && SEVERAL=1 node native/engine/test/app-android.js
+      - run: node native/engine/test/app-several.js && node native/engine/test/app-pairs.js && node native/engine/test/app-phones.js && node native/engine/test/app-cable.js && node native/engine/test/app-tools.js && node native/engine/test/app-tools.js several && node native/engine/test/app-guard.js && node native/engine/test/app-guard.js several && node native/engine/test/app-drive.js && node native/engine/test/app-drive.js several && SEVERAL=1 node native/engine/test/app-phone.js && SEVERAL=1 node native/engine/test/app-android.js
       # … and over Bluetooth, on networks of their own.
       - run: sudo "$(which node)" native/engine/test/app-near.js
   # The Android app's viewer on an emulated tablet, with the C++ engine sharing its screen.

@@ -218,6 +218,13 @@ std::vector<FileBox::Unit *> FileBox::pointer() {
   each([&](Unit &u) { l.push_back(&u); });
   return l;
 }
+Json FileBox::progress(const std::string &batch) {
+  for (auto &u : units_) if (Json p = u->receive->progress(batch); p.kind() != Json::Null) return p;
+  return {};
+}
+bool FileBox::busy() {
+  return std::any_of(units_.begin(), units_.end(), [](const auto &u) { return u->receive->busy(); });
+}
 void FileBox::release() {
   for (Unit *u : pointer()) u->receive->release(), u->drag->release();
 }

@@ -72,6 +72,7 @@ public:
   // An iPhone linked over Bluetooth: its address for Apple's own link (ancs.h), "": none.
   std::string iphone() const;
   Json linkedPhones() const { return host_->list(); } // over Bluetooth
+  void need(const std::string &why, std::function<void(bool)> done) { net_->need(why, 0, std::move(done)); } // no popup
   void letGo(const std::string &why) { net_->release(why); }
   void invite(const std::string &id); // one of those: its app is woken
   Json iphones() const; // those near: [{id, name, linked}]

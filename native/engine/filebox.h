@@ -71,6 +71,11 @@ public:
   void pause(const std::string &batch) { each([&](Unit &u) { u.sending->pause(batch); }); }
   void cancel() { each([](Unit &u) { u.sending->cancel(); }); }
   bool startPaste(const Json &offer, const std::string &id = {}) { return unit(id).drag->startPaste(offer["batch"].s(), offer, offer["dir"].s()); } // Explorer copies it
+  // Files we asked for, into a folder of their own and without a word (a backup's): whichever device sends them.
+  void expect(const std::string &batch, const Receive::Expect &e) { each([&](Unit &u) { u.receive->expect(batch, e); }); }
+  Json progress(const std::string &batch);
+  void stopBatch(const std::string &batch) { each([&](Unit &u) { u.receive->stopBatch(batch); }); }
+  bool busy(); // files of the person's own are coming
   Disk &disk() { return disk_; }
   Outbox &outbox() { return outbox_; }
 
