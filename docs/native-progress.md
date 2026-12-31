@@ -295,7 +295,7 @@ JavaScript and aren't counted. Claim one as in rule 1.
 | `unlock` | Unlocking and locking: from a phone, by nearness, Linux' login screen (2400) | `shared/fullkvm/*`, `linux/fullkvm/service.js`, `shared/{unlock-client,proximity-lock*,locksync}.js` | – | |
 | `cameras` | The virtual camera, a camera shared, photos from a phone (1600) | `*/vcam.js`, `shared/{vcam*,cam-multi,camshare,camera-*,phonephoto}.js` | `phones-adb` | |
 | `terminals` | Terminals and SSH (1500) | `*/{terminal,sshd}.js`, `mac/ssh-client.js`, `shared/term-*.js` | – | |
-| `windows-apps` | Moving windows between computers, Mac Spaces, what runs, monitors' own apps and bars (2600) | `*/{movewin,activity,monitor-*}.js`, `shared/{movewin,mac-spaces}.js`, `mac/{space-switch,display-shots}.js` and `*/pcapps.js`, `mac/appsend.js`, `shared/{browsertabs,docfind}.js` | – | `native-windows-apps` |
+| `windows-apps` | Moving windows between computers, Mac Spaces, what runs, monitors' own apps and bars (2600) | `*/{movewin,activity,monitor-*}.js`, `shared/{movewin,mac-spaces}.js`, `mac/{space-switch,display-shots}.js` and `*/pcapps.js`, `mac/appsend.js`, `shared/{browsertabs,docfind}.js` | – | `native-windows-apps`: all but KDE's own moving on Wayland, see *Handover* |
 | `send-to` | Send to, File Shelf, a QR code to share, Rezume, Explorer's menu (2500) | `*/sendto.js`, `windows/{explorer,shellmenu}.js`, `shared/{file-shelf,qrshare*,rezume-*,pad-share}.js` | `files-receive` | |
 | `alerts` | Pop-ups, what's shown over the screen, battery and other alerts, Flick (2500) | `*/hud.js`, `shared/{notifpop,callpop,*-alerts,flick-*}.js` | – | |
 | `history` | Chats, history, search, the timeline (1500) | `shared/{chats,histkeep,histkeeper,timeline,search-index}.js` | – | |
@@ -375,6 +375,10 @@ release tags for the old clients: `git fetch --tags`.
 - The Deck: "Send clipboard" with no device says "Not on this computer", and a window placed with no display "No display"; today's show
   JavaScript's own error there.
 - The Deck on Linux: SVG icons are drawn by librsvg when it's there (every GTK desktop has it), not by a hidden window; without it that app has no icon.
+- A Mac's desktops: while one is being moved, whether who asked is still there is looked at every 5 ms, not at every turn of the program.
+- The Mac's opened windows are looked at in one round, every so often; today each look asked for while one is out starts another round
+  beside it, for as long as an app is open (`mac/appsend.js`, `_poll`).
+- What's in front, the Mac and Windows: an app's icon comes from the helper or the system's tool as today, on Windows at 32 px from the helper.
 
 - `keyring`: on a desktop Electron doesn't know (sway, Hyprland …) it seals nothing and passwords are kept plain. Ours uses the keyring when there's
   one, as the native window already does. Going back to 3.6 there, passwords saved by 4 have to be typed again.
@@ -539,6 +543,28 @@ release tags for the old clients: `git fetch --tags`.
   taskbar, in the helper's numbers: Windows and X11 in pixels. `DeckHere` has to end before the loop, which has to be there 10 s after the last question to GitHub.
 - **Not tried on a real computer:** a real OBS, a Mac's desktops, a real screen's brightness, Bluetooth. What is asked of the helper and the tools
   is the same as today's; what they do with it is their own code, unchanged.
+
+### windows-apps
+
+- On `native-windows-apps`, one to one with today's, with `native-deck` merged in (`js::when` moved from `deckagents` to `jstext.h`).
+- `macspaces`: a Mac's desktops for a viewer: `SpaceSwitch` (`screen.space`), `SpaceLook` and `DesktopRefresh` (`screen.desktops`), the catalog of
+  `screen.state`, and the gates that say whose message may move one (`streamInputGate`; several devices: `meshSource`, `meshGate`).
+- `displayshots`: the small picture of each desktop, `DisplayShots`: `watch`, `cancel`, `kick`.
+- `appwindows`: this computer's apps on the other one and moved windows. `AppWindows` is Linux and Windows (`*/pcapps.js`), `MacApps` the Mac
+  (`mac/appsend.js`), both with `movewin.js` and `apps-offer.js` inside: `message()` for each `papp.*` and `in.*` with a `wid`, `welcome` or
+  `client`, `closed`, `apply`, `own`, `moveOut`, `bringBack`, `adopt`, `unadopt`, `view`, `shutdown`. `startApps` reads Windows' Start menu
+  list. `MeshMoves` picks the device a window goes to.
+- `front`: what's in front, for ReZume (`*/activity.js`, `browsertabs.js`, `docfind.js`): `Front::detect`, `appIcon`, `stop`. Files are read on
+  `Disk`'s threads.
+- **For main:** joining it to `app.cpp`: the hooks are at the top of each class. `AppWindows`' `list`, `icon`, `launch` are `desktopapps` on Linux;
+  on Windows `scripts/pcapps-list.ps1` through `startApps`, the helper's `icons`, and explorer.exe with `shell:AppsFolder\…`. `start` is a window's
+  stream (`share`), with the options today's gives. **The Linux package has to depend on `libsqlite3-0`**: a Chromium browser's
+  history is read with it when it's there (Windows and the Mac have their own). `Front` has to end before the loop.
+- `monitor-{apps,bar,drop,input}.js` are the viewer window's own page: they stay JavaScript.
+- **Not moved:** KDE's own moving on Wayland (`linux/kde/`, `kdeMoves` in `linux/pcapps.js`): it goes with KDE's frames. Until then `AppWindows`
+  does on Wayland what today's does without KDE's component.
+- **Not tried on a real computer:** real windows, a real Mac's desktops, real browsers' profiles, a real accessibility bus. What the helper and the
+  tools are asked is the same as today's.
 
 ### share-rtc
 
