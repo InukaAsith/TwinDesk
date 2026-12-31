@@ -18,6 +18,8 @@ class PluginHost {
 public:
   struct Device {
     std::string id, name, os;
+    bool ble = false; // over Bluetooth
+    bool web = false; // TwinDesk Web's: for plugins' pages on phones alone
   };
   struct Hooks {
     std::string system, arch, version;
@@ -37,6 +39,10 @@ public:
     // TwinDesk's own question → once, hour, always, deny. Returns what takes it back.
     std::function<std::function<void()>(const std::string &id, const std::string &name, const std::string &cap, const std::string &why, bool all, std::function<void(const std::string &)>)> ask;
     std::function<void(const std::string &id)> stopped = [](const std::string &) {}; // its windows go
+    // What a script asks of the app through today's code (plugapp.h). It may wait for the answer (now): give it inside the call, for whatever is known then.
+    std::function<void(const std::string &id, const std::string &what, const Json &args, const Reply &)> app = [](const std::string &, const std::string &, const Json &, const Reply &r) { r(false, "Not in this app"); };
+    std::function<void(const std::string &name, bool on)> watch = [](const std::string &, bool) {}; // someone listens for it: event(name)
+    std::function<void(const std::string &id)> ended = [](const std::string &) {}; // its program is gone, after what it still undid
     std::function<void(const std::string &id)> push = [](const std::string &) {}; // something of it changed; "": of any
     std::function<void(const std::string &)> log = [](const std::string &) {};
   };
@@ -48,7 +54,11 @@ public:
   // From the session or the mesh.
   void up(const std::string &id);
   void down(const std::string &id);
-  void message(const Json &m, const std::string &from); // t: plugin.hi, plugin
+  void message(const Json &m, const std::string &from); // t: plugin.hi, plugin, plugin.ph, and any that wants() names
+  bool wants(const std::string &type) const { return watched_.count("msg:" + type); } // a script listens for messages of that type
+  void event(const std::string &name, const Json &v, const std::string &id = ""); // v: a list, what its listeners get; id: that plugin's alone
+  // Bytes for its own pages (shared/plugin-stream.js): {what} → {n, size, type} or null; {n, at, len} → base64; {off: n}.
+  void stream(const std::string &id, const Json &ask, const Reply &r);
 
   void run(const std::string &id, std::function<void(const std::string &error)> started = nullptr); // started: "" once its script ran
   void stop(const std::string &id, std::function<void()> gone = nullptr); // gone: its program has ended, so its folder is free
@@ -90,10 +100,13 @@ private:
     std::map<double, Reply> waits; // what its script will answer
     std::map<std::string, Guard> guards;
     int ends = 0;
+    std::set<std::string> watches;
+    Json pages; // {page} or {scene}: what it has for phones
+    bool phones = false;
   };
   using LivePtr = std::shared_ptr<Live>;
   struct Ending {
-    std::unique_ptr<Child> child;
+    LivePtr live;
     std::vector<std::function<void()>> gone;
     int timer = 0;
   };
@@ -111,8 +124,15 @@ private:
   void sayHi(const std::string &to = "");
   void msg(const Json &m, const std::string &from);
   void changed();
+  void app(const LivePtr &l, const Json &m, const Reply &r);
+  void watch(const LivePtr &l, const std::string &name, bool on);
+  void over(const LivePtr &l); // nothing of it is left
+  void phoneMsg(const Json &m, const std::string &from);
+  void tellPhones(const std::string &only = "");
+  std::vector<Device> here(bool web = false) const;
   void tell(const LivePtr &l, bool peers); // its devices, and who isn't allowed
   Json devices(const Live &l) const;
+  Json everyone() const;
   Json refusedOf(const std::string &id) const;
   bool mayUse(const std::string &id, const std::string &dev) const;
   void refuse(Live &l, const std::string &from);
@@ -133,6 +153,10 @@ private:
   std::map<std::string, Json> peers_; // device → {plugin: version}
   std::map<std::string, std::shared_ptr<Ending>> ending_; // programs that still end
   std::map<double, Asked> asks_;
+  std::set<std::string> takers_; // the devices whose TwinDesk takes files for plugins
+  std::map<std::string, std::set<std::string>> watched_; // what's listened for → by whom
+  std::map<std::string, std::set<std::string>> held_; // phone → who has it send its calls and messages here
+  std::map<std::string, std::string> told_; // phone → what it was told is there for it
   double seq_ = 0;
   std::string said_ = "{}";
   const std::shared_ptr<bool> alive_ = std::make_shared<bool>(true);

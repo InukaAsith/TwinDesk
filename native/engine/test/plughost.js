@@ -80,7 +80,7 @@ class Today {
       const hub = { peers: () => ids().map((x) => ({ id: x, name: x.toUpperCase(), os: 'win' })), bus: { connectedIds: ids, on: (t, fn) => c.types.set(t, fn), onPeer: (e, fn) => c.peerFns[e].push(fn),
         send: (to, m) => { if (!met(id, to)) return false; const t = JSON.stringify(m); this.sent.push([id, to, JSON.parse(t)]); setImmediate(() => { if (met(id, to)) this.all[to].types.get(m.t)(JSON.parse(t), id); }); return true; } } };
       c.host = new PluginHost({ system: 'win', version: '3.5.0', dir: path.join(root, id, 'plugins'), dataDir: path.join(root, id, 'data'), log: () => {},
-        services: { name: () => id, id: () => id, language: () => 'en', notify: (title, body, click) => { c.asked.push(['notify', title, body]); if (click) setImmediate(click); }, open: async (t) => { c.asked.push(['open', t]); return ''; }, openPage() {}, pick: async (o) => (o.folders ? ['/folder'] : ['/file']), received: () => '/in',
+        services: { v2: (cap) => (cap === 'screen' ? {} : null), name: () => id, id: () => id, language: () => 'en', notify: (title, body, click) => { c.asked.push(['notify', title, body]); if (click) setImmediate(click); }, open: async (t) => { c.asked.push(['open', t]); return ''; }, openPage() {}, pick: async (o) => (o.folders ? ['/folder'] : ['/file']), received: () => '/in',
           clipboard: { read: async () => 'copied', write: (t) => c.asked.push(['clip', t]) },
           ask: (p, name, cap, { why, all, signal }) => new Promise((res) => { c.asked.push(['ask', p, name, cap, why, all]); c.answer = res; signal.addEventListener('abort', () => { c.asked.push(['withdrawn']); res('deny'); }); }) },
         store: { settings: (p) => c.settings[p], saveSettings: (p, v) => { c.settings[p] = plain(v); }, access: (p) => c.access[p], saveAccess: (p, v) => { c.access[p] = plain(v); }, grants: (p) => c.grants[p], saveGrants: (p, v) => { c.grants[p] = plain(v); }, secret: (p, k) => (c.secrets[p] || {})[k] || '', saveSecret: (p, k, v) => { (c.secrets[p] ||= {})[k] = v; } } });
@@ -129,8 +129,8 @@ class Ours {
   do(q) { return new Promise((d) => { const n = ++this.n; this.waits.set(n, d); this.c.stdin.write(JSON.stringify({ n, ...q }) + '\n'); }); }
 }
 
-// Times and numbers of questions differ; `fl` says that it takes files, which the C++ doesn't yet.
-const even = (v) => JSON.parse(JSON.stringify(v === undefined ? null : v), (k, x) => (k === 'until' || k === 'used' ? !!x : k === 'fl' ? undefined : k === 'q' || k === 'r' ? 0 : k === 'error' && /^(ENOENT|its twindesk-plugin)/.test(x) ? 'no manifest' : x));
+// Times and numbers of questions differ.
+const even = (v) => JSON.parse(JSON.stringify(v === undefined ? null : v), (k, x) => (k === 'until' || k === 'used' ? !!x : k === 'q' || k === 'r' ? 0 : k === 'error' && /^(ENOENT|its twindesk-plugin)/.test(x) ? 'no manifest' : x));
 const TO = ['a', 'b', 'c', 'nobody'];
 const step = () => {
   const on = pick(IDS), p = r() < 0.98 ? 'demo' : pick(['other', '../x']), call = (f, args) => ({ op: 'call', on, p, f, args });

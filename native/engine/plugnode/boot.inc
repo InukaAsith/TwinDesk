@@ -154,6 +154,23 @@ vm: () => { // a page's scripts tried without a page: what's in the object is th
     process.argv[1] = at;
     load(to, null, true);
   };
-  return { require: (from) => requirer(from, null), process, own, failed, idle, end, start, heard: (v) => { if (own.port && own.port.listenerCount('message')) own.port.emit('message', v); else held.push(v); } };
+  // Today's own code behind the plugins (app.h), and plugnode/host.inc, which gives it the app.
+  const ours = new Map();
+  let host = null;
+  const theirs = (name) => {
+    const had = ours.get(name);
+    if (had) return had.exports;
+    const m = { exports: {} }, at = `/twindesk/shared/${name}.js`, path = inner('path').posix;
+    ours.set(name, m);
+    native.app(name).call(m.exports, m.exports, (n) => {
+      const o = host && Object.hasOwn(host.own, n) ? host.own[n] : null;
+      if (o) { const k = `=${n}`; if (!ours.has(k)) ours.set(k, { exports: o() }); return ours.get(k).exports; }
+      if (n.startsWith('.')) return theirs(path.relative('/twindesk/shared', path.join(path.dirname(at), n)).replace(/\.js$/, ''));
+      return builtin(n);
+    }, m, at, path.dirname(at));
+    return m.exports;
+  };
+  const app = (io) => (host = theirs('host')({ ...io, app: theirs }));
+  return { app, require: (from) => requirer(from, null), process, own, failed, idle, end, start, heard: (v) => { if (own.port && own.port.listenerCount('message')) own.port.emit('message', v); else held.push(v); } };
 }
 )js"
