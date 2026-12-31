@@ -56,6 +56,10 @@ public:
   void fenced(const Totals &t); // as far as this, now
   void done(uint32_t es); // that event is through: a move that waited for it goes
 
+  // A shared controller's states go past all of this, from and to a thread of their own: both may be called on any thread, by the lane's id.
+  static void pads(uint32_t id, std::function<void(uint32_t n, std::string state)> on); // called on tdfast's thread; null: no more
+  static bool pad(uint32_t id, uint32_t n, const std::string &state); // 12 bytes; false: the lane isn't up
+
   std::function<void()> onStart, onUp, onDown;
   std::function<void(double, double)> onMove; // speed applied, each once, in order with the events
   std::function<void(const Json &)> onEvent; // with its es

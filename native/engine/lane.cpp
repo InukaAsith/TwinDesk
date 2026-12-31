@@ -42,12 +42,14 @@ int portOf(const Json &il) { // Number(il.port)
 std::mutex lock;
 std::map<uintptr_t, std::shared_ptr<LaneCalls>> live;
 uintptr_t lastCall = 0;
+std::map<uint32_t, std::function<void(uint32_t, std::string)>> padsOf; // by the lane's id
 
 } // namespace
 
 struct LaneCalls {
   Loop &loop;
   Lane *lane; // the loop's thread only; null once the session has ended
+  uint32_t id; // the lane's
   uintptr_t n = 0;
   // Under `lock`: moves add up until the loop gets to them.
   double dx = 0, dy = 0;
@@ -70,6 +72,8 @@ struct LaneCalls {
         const auto fn = me->lane->onEvent;
         if (fn) fn(m);
       });
+    } else if (kind == TD_PAD && json) {
+      if (const auto p = padsOf.find(me->id); p != padsOf.end()) p->second(uint32_t(dx), std::string(reinterpret_cast<const char *>(json), len));
     } else if (kind == TD_UP || kind == TD_DOWN) {
       me->loop.post([me, up = kind == TD_UP, dx] { if (me->lane) me->lane->went(up, dx); });
     }
@@ -91,6 +95,7 @@ Lane::~Lane() {
   onDown = nullptr;
   stop();
   td_lane_close(id_);
+  pads(id_, nullptr);
 }
 
 Json Lane::helloField() const { return off() || !port_ ? Json() : Json{{"v", 1}, {"port", port_}}; }
@@ -111,7 +116,7 @@ bool Lane::accept(const Json &il, const std::string &ip) {
 }
 
 bool Lane::start(bool host, const std::string &key, const std::string &ip, int port) {
-  const auto c = std::make_shared<LaneCalls>(LaneCalls{loop_, this});
+  const auto c = std::make_shared<LaneCalls>(LaneCalls{loop_, this, id_});
   {
     std::lock_guard<std::mutex> g(lock);
     live[c->n = ++lastCall] = c;
@@ -169,6 +174,13 @@ Lane::Went Lane::move(double dx, double dy, Totals &t) {
 }
 uint32_t Lane::fence(Totals &t, bool waits) { return driving_ ? (waits ? td_fence : td_fence_free)(&t.route, &t.mn, &t.cx, &t.cy) : 0; }
 void Lane::event(const std::string &json, uint32_t es) { td_lane_send_event(id_, reinterpret_cast<const uint8_t *>(json.data()), json.size(), es); }
+
+void Lane::pads(uint32_t id, std::function<void(uint32_t, std::string)> on) {
+  std::lock_guard<std::mutex> g(lock);
+  if (on) padsOf[id] = std::move(on);
+  else padsOf.erase(id);
+}
+bool Lane::pad(uint32_t id, uint32_t n, const std::string &b) { return td_lane_send_pad(id, n, reinterpret_cast<const uint8_t *>(b.data()), b.size()); }
 
 // What these let go comes back through call(), on this thread: it's taken before anything after it.
 void Lane::driven(uint32_t route, double speed) { drain(), td_lane_driven(id_, route, speed), drain(); }

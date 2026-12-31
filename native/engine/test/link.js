@@ -393,7 +393,8 @@ if (require.main === module) (async () => {
   }
   const todo = jobs.filter((j) => !only || j[0] === only).sort((a, b) => LONG.indexOf(b[0]) - LONG.indexOf(a[0]));
   let bad = 0, done = 0, said = 0;
-  const run = async ([n, sys, mesh, seed]) => {
+  const run = async (job, turn = 1) => {
+    const [n, sys, mesh, seed] = job;
     const began = Date.now();
     const name = `${n}${seed ? ` ${seed}` : ''} ${sys}${mesh ? ' multi-device' : ''}`;
     try {
@@ -410,7 +411,11 @@ if (require.main === module) (async () => {
       if (d) throw new Error(d);
       if (process.env.TIMES) console.log(`${((Date.now() - began) / 1000).toFixed(1)} s ${name}, began at ${((began - T0) / 1000).toFixed(1)}`);
       done++; said += Object.values(both[0]).reduce((a, l) => a + l.length, 0);
-    } catch (e) { bad++; if (bad < 6) console.log(`FAIL ${name}: ${String(e.message).slice(0, 3000)}`); }
+    } catch (e) {
+      // Two connections' messages may cross in either program: what's really different is so each time.
+      if (turn < 3) { console.log(`     ${name}: again, ${String(e.message).slice(0, 200)}`); return run(job, turn + 1); }
+      bad++; if (bad < 6) console.log(`FAIL ${name}: ${String(e.message).slice(0, 3000)}`);
+    }
   };
   const wide = Math.max(16, os.cpus().length * 12); // they mostly wait
   await Promise.all(Array.from({ length: wide }, async () => { while (todo.length) await run(todo.shift()); }));

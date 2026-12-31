@@ -129,6 +129,7 @@ const SCENES = {
     try {
       await r.until('the end', () => r.said.slice(since).some((e) => e[0] === 'change' && e[1].length === 1 && (r.sys !== 'windows' || e[1][0].routes.length === 1)), 15000);
     } finally { clearInterval(more); }
+    await new Promise((d) => setTimeout(d, 200)); // the last beat's probe comes after what it lets go of
     const beats = b.all.filter((m) => m.includes('"beacon"')).length, probes = b.all.filter((m) => m.includes('"probe"')).length;
     assert(beats >= 5 && beats <= 9 && probes === 2, `${beats} beacons, ${probes} probes`);
   },

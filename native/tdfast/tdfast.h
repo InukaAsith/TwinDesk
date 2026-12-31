@@ -12,6 +12,7 @@
 #define TD_EVENT 2 /* json, len: an event from the lane, {"es":N,...} */
 #define TD_UP 3    /* dx: the RTT in ms */
 #define TD_DOWN 4
+#define TD_PAD 5   /* dx: its number; json, len: a shared controller's state, 12 bytes */
 
 typedef void (*td_callback)(void *ctx, int32_t kind, double dx, double dy, const uint8_t *json, size_t len);
 
@@ -49,5 +50,6 @@ void td_lane_hold(uint32_t id, int32_t on);
 int32_t td_lane_fence_apply(uint32_t id, uint32_t route, uint32_t mn, double cx, double cy, double *dx, double *dy);
 void td_lane_settle(uint32_t id); // moves on their way to the callback have got there: after a fence, before its event
 void td_lane_done(uint32_t id, uint32_t es);
+int32_t td_lane_send_pad(uint32_t id, uint32_t n, const uint8_t *state, size_t len); // 0: the lane isn't up
 
 #endif

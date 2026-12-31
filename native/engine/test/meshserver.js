@@ -88,7 +88,7 @@ const TESTS = {
     const a = await enter(host, A), p = await pair(host, P), q = await pair(host, I);
     await hello(host, p, P);
     host.op('fx', { on: true });
-    const w = sys === 'mac' ? await raw(host, { t: 'hello', ...CLIENT, ...I, token: q.token, fx: 1, fx2: 1 }) : null; await sleep(25);
+    const w = sys === 'mac' ? await raw(host, { t: 'hello', ...CLIENT, ...I, token: q.token, fx: 1, fx2: 1 }) : null; await sleep(200); /* its welcome is there */
     host.op('sleep', { on: true }); say(await host.on('slept')); await Promise.all([a.closed, p.closed, w && w.closed]); await sleep(100); say(await status(host));
     const d = await raw(host, { t: 'hello', ...CLIENT, ...A, token: a.token }); await d.closed;
     host.op('sleep', { on: false }); say(await host.on('slept')); const e = await again(host, a.token, A);
