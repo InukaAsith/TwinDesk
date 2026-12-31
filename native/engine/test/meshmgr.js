@@ -32,7 +32,7 @@ global.setTimeout = (fn, ms) => {
 };
 global.clearTimeout = t => { world.timers = world.timers.filter(x => x !== t); };
 
-function original() {
+function original(Manager = MeshMgr, View = MeshView) {
   let w, m, v, settings, links, handlers, peers;
   const event = (...args) => w.events.push(structuredClone(args));
   function start(o) {
@@ -44,8 +44,8 @@ function original() {
     };
     const mesh = { peers: () => links.map(id => ({ id, mesh: true, send: msg => bus.send(id, msg) })) };
     const common = { bus, mesh, selfId: o.self, name: () => o.self, os: o.os, isPhone: id => id === 'P', devices: () => o.devices };
-    v = new MeshView({ ...common, battery: () => w.battery });
-    m = new MeshMgr({ ...common, settings: () => settings, save: () => event('save', settings.mgr),
+    v = new View({ ...common, battery: () => w.battery });
+    m = new Manager({ ...common, settings: () => settings, save: () => event('save', settings.mgr),
       pro: o.pro, canManage: o.manage, onChange: () => event('change'), wakes: () => ['B', 'bad!'],
       wake: id => { event('wake', id); return id === 'B'; }, local: { can: () => o.can, do: a => event('power', a) } });
   }
@@ -150,12 +150,33 @@ async function pair(a,b) {
   await play('B',['revoke','A']);
   assert.deepEqual(await play('A',['act','B','lock']),[['change'],['result',{ok:false,why:'revoked'}]]);
 }
+// Older clients that already speak mgr.*. Keep their Pool and protocol with them.
+async function releases(a, b) {
+  const cp = require('node:child_process'), fs = require('node:fs'), path = require('node:path');
+  const root = path.resolve(__dirname, '../../..');
+  for (const tag of ['v3.4.2', 'v3.6.5']) {
+    if (cp.spawnSync('git', ['cat-file','-e',tag+':shared/mesh-mgr.js'], {cwd:root}).status) {
+      print('Release sources unavailable: ' + tag);
+      continue;
+    }
+    const dir = fs.mkdtempSync(path.join(require('node:os').tmpdir(),'td-mgr-'));
+    try {
+      for (const file of ['mesh-mgr.js', 'mesh-view.js', 'mesh.js', 'protocol.js'])
+        fs.writeFileSync(path.join(dir,file),cp.execFileSync('git',['show',tag+':shared/'+file],{cwd:root}));
+      const old = () => original(require(path.join(dir,'mesh-mgr.js')).MeshMgr, require(path.join(dir,'mesh-view.js')).MeshView);
+      await pair(a,old());
+      await pair(old(),b);
+      print('Both manager directions passed with ' + tag);
+    } finally { fs.rmSync(dir,{recursive:true,force:true}); }
+  }
+}
 (async () => {
   const a=native(), b=native();
   try {
     await compare(a);
     for (const left of [a,original()]) for (const right of [b,original()]) await pair(left,right);
     print('Mesh managers: all four pairings passed');
+    await releases(a,b);
   } finally {
     children.forEach(c=>c.child.stdin.end());
     for (const c of children) assert.equal(await c.exit,0);
