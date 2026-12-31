@@ -287,7 +287,7 @@ jobs:
           D="clang++ -I$o/include -L$o/lib -Wno-unused-command-line-argument -std=c++17 -O1 -g -Wall -Wextra -Werror -Wno-missing-field-initializers -fsanitize=address,undefined -fno-sanitize-recover=all"; n=$(($(date +%s) % 1000000))
           cd native/engine && mkdir -p out/w
           clang++ -std=c++17 -O1 -w -c ../ada/ada.cpp -o out/w/ada.o
-          for f in macspaces displayshots appwindows front child deckhost program presets places disk loop; do $D -c $f.cpp -o out/w/$f.o & done; wait
+          for f in macspaces displayshots appwindows kdemoves front child deckhost program presets places disk loop; do $D -c $f.cpp -o out/w/$f.o & done; wait
           for t in spaces appwindows front; do $D test/$t.cpp out/w/*.o -framework Security -framework CoreFoundation -lssl -lcrypto -o out/$t-test || exit 1; done
           node test/spaces.js out/spaces-test $n && node test/appwindows.js out/appwindows-test $n && node test/front.js out/front-test $n
   # Our own WebRTC: known answers, bad lines, and there and back through a real Chromium.
