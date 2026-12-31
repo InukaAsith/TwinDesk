@@ -1,5 +1,6 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
 #include "appandroid.h"
+#include "callaudio.h"
 #include "js.h"
 #include "places.h"
 #include <cmath>
@@ -423,6 +424,47 @@ AppAndroid::~AppAndroid() {
   asking_.reset(), fetching_.reset();
   const auto b = std::move(bridge_);
   views_.reset();
+}
+
+// ---- a call's sound over the connection ----
+
+std::string AppAndroid::ready() const { return bridge_->ready() ? bridge_->serial() : ""; }
+void AppAndroid::shell(const std::string &line, int ms, Adb::Done done) {
+  const std::string to = ready();
+  to.empty() ? done(Adb::Result{}) : adb_->shell(to, line, std::move(done), ms);
+}
+
+std::unique_ptr<PhoneHub::Sound> AppAndroid::sound(std::function<void()> change) {
+  CallSound::Hooks h;
+  CallSound::phone(h, p_.loop, *adb_, [this](const std::string &s) { use_->begin(s); }, [this](const std::string &s) { use_->end(s); });
+  h.adb = [this] { return !adb_->bin().empty(); };
+  h.serial = [this] { return ready(); };
+  h.jar = [this] {
+    return CallSound::jar(adb_->server(), {(p_.app / "vendor").u8string(), (p_.app / ".." / "mac" / "vendor").u8string()}, [](const std::string &f) { std::error_code e; return fs::exists(fs::u8path(f), e); });
+  };
+  h.log = [log = p_.log](const std::string &s) { log("[callsound] " + s); };
+  h.window = [this](CallSound::Ear ear) -> std::unique_ptr<CallSound::Window> {
+    struct Speaker final : CallSound::Window {
+      std::unique_ptr<Pages::Page> page;
+      void mute(bool on) override { page->tell("callsound", Json{{"mute", on}}); }
+      void play(std::string_view pcm) override { page->tell("callsound", Json{{"pcm", bytes(std::string(pcm))}}); }
+    };
+    Pages::Want o; // hidden: it only carries sound
+    o.page = p_.app / ".." / "shared" / "callsound.html", o.preload = p_.app / ".." / "shared" / "preload-callsound.js";
+    o.at = {0, 0, 200, 100}, o.taskbar = false, o.autoplay = true;
+    Pages::Heard x;
+    x.said = [ear](const std::string &channel, const Json &v) {
+      const Json &m = v.at(0);
+      if (channel == "callsound:mic") {
+        if (const std::string b = js::unbase64(m["$b"].s()); !b.empty() && b.size() <= 8192) ear.sound(b);
+      } else if (channel == "callsound:state" && m.kind() == Json::Object) js::truthy(m["error"]) ? ear.failed(js::cut(js::str(m["error"]), 200)) : ear.ready();
+    };
+    x.happened = [ear](const std::string &what, const Json &) { if (what == "closed") ear.failed("its window went"); };
+    auto w = std::make_unique<Speaker>();
+    w->page = p_.pages.open(o, std::move(x));
+    return w;
+  };
+  return std::make_unique<CallSound>(p_.loop, std::move(h), std::move(change));
 }
 
 std::shared_ptr<PhoneShow> AppAndroid::show(int id, const PhoneViews::Want &w, PhoneViews::ShowHooks h) {

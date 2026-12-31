@@ -52,8 +52,7 @@ and the call window `appcallwin.{h,cpp}`, which `phonehub` takes too (`AppCallWi
 Not tried: a real iPhone, a call's sound, Windows. Not ported: Linux' *Set up* for its messages and contacts (`linux/iphonebt.js`, 133 lines; the page's `iphoneBt`).
 
 **A phone's calls, messages, photos and files are in**: `appphone.{h,cpp}` holds `PhoneHub`; the calls' sound over Bluetooth is `appcallaudio.{h,cpp}`, the iPhone's too. `test/app-phone.js` has a
-made-up Android phone. Not tried: a real phone, a call's sound, Windows. Its parts that need the phone's own piece (adb) or aren't ported stay out: a call's sound over TwinDesk's connection
-(`callsound`, written), shared folders (`foldershare`), internet over USB (`tether`, `phonenet`), items dragged out and videos played (`phoneout`), the backup of photos and contacts, pausing
+made-up Android phone. Not tried: a real phone, a call's sound, Windows. Its parts that need the phone's own piece (adb) or aren't ported stay out: shared folders (`foldershare`), internet over USB (`tether`, `phonenet`), items dragged out and videos played (`phoneout`), the backup of photos and contacts, pausing
 what plays for a call (`callpause`), the phone in the tray (`phonetray`): about 2700 lines of today's.
 
 **The Mac's window is done and merged, by somebody else**.
@@ -73,7 +72,9 @@ Not in: the tray of its files (`phonetray`), Manage on its Apps page and work pr
 finger for its lock (`wired.js`), Open by itself (`autoPhone`), its camera as this computer's.
 Mended on the way: quitting took the line to the window away before the parts were stopped (`run()` in `app.cpp`); with a phone's window open the engine hung and kept its port.
 
-**Next**, in this order: a call's sound over the connection (`callsound`, into `PhoneHub`), several devices (`meshserver`, `links`, `meshkvm`, `filesmesh`, `soundmesh`, `clip`), `plugmodel`,
+A call's sound over the connection is in too (`AppAndroid::sound`; `test/app-android.js` with a made-up helper; not tried: a real call, a real microphone).
+
+**Next**: several devices (`meshserver`, `links`, `meshkvm`, `filesmesh`, `soundmesh`, `clip`), `plugmodel`,
 `plugstore`, `localapi`, the Mac's app. **App windows are more than joining:** `tdscreen` can't capture one window, and `peerapps.js` (424 lines) isn't ported.
 What's in and what isn't: `docs/native-progress.md`, *Joined to the app, and not*.
 

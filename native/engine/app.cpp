@@ -446,6 +446,9 @@ private:
     };
     h.bluetooth = [this] { near_->call("openBluetoothSettings", Json()); };
     h.taken = [this] { return iphone_->ringing(); };
+    h.adb = [this] { return android_ && !android_->ready().empty(); };
+    h.shell = [this](const std::string &line, int ms, Adb::Done done) { android_->shell(line, ms, std::move(done)); };
+    h.sound = [this](std::function<void()> change) { return android_->sound(std::move(change)); };
     hub_ = std::make_unique<AppPhone>(part(), *board_, *callwin_, noCalls_, h);
     near_->phones = [this] { iphone_->nigh(); };
     near_->apple = [this] { return iphone_->linked(); };

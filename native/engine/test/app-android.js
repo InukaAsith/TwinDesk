@@ -131,6 +131,19 @@ const step = async (what, fn) => { const at = Date.now(); try { const x = await 
       const l = await w.call('phoneListCameras'); if (l.length !== 1 || l[0].facing !== 'back') throw new Error(JSON.stringify(l));
       await w.call('adbQr', true); await until('it', () => /^WIFI:T:ADB;S:twindesk-/.test((w.state.adbQr || {}).text)); await w.call('adbQr', false); await until('gone', () => !w.state.adbQr);
     });
+    await step('a call’s sound here, through the connection, and back to the phone', async () => {
+      send({ t: 'hub.state', calls: { perm: 'ok' }, messages: { perm: 'ok' }, media: { perm: 'ok' }, files: { perm: 'ok' } }); await until('its calls', () => w.state.hub.supported);
+      await w.call('hub', { do: 'set', what: 'calls', on: true }); await w.call('hub', { do: 'opt', callVia: 'link' }); send({ t: 'call.state', state: 'offhook', number: '+1555', name: 'Eve', dir: 'in' }); await until('a call', () => w.state.hub.call);
+      await w.call('hub', { do: 'audio', a: 'here' });
+      const v = await until('its hidden window: ' + JSON.stringify(w.state.hub), () => [...w.small.values()].find((q) => /callsound\.html/.test(q.url)));
+      if (v.did.some((d) => d.op === 'win.show')) throw new Error('it’s shown');
+      v.say('callsound:state', { on: true });
+      const c = await until('the helper', () => phone.calls.find((q) => q.up)); await until('it on', () => w.state.hub.link && w.state.hub.link.state === 'on').catch((e) => { throw new Error(e.message + JSON.stringify(w.state.hub)); });
+      c.sock.write(Buffer.alloc(640, 5)); await until('their voices', () => v.said.some((m) => m.c === 'callsound' && m.a[0].pcm && Buffer.from(m.a[0].pcm.$b, 'base64')[3] === 5));
+      v.say('callsound:mic', { $b: Buffer.alloc(320, 9).toString('base64') }); await until('the microphone', () => c.got.length === 320 && c.got[7] === 9);
+      await w.call('hub', { do: 'chat', a: 'find' }); await until('who’s in a chat: ' + JSON.stringify(w.state.hub.link), () => ((w.state.hub.link.chats || {}).items || []).some((q) => q.name === 'Chat now'));
+      send({ t: 'call.state', state: 'idle' }); await until('all over', () => c.over && v.gone);
+    });
     await step('its connection breaks: it’s made again', async () => {
       const c = phone.control(); c.end(); await until('another', () => phone.control() && phone.control() !== c && bridge().state === 'ready', 15000);
     });
