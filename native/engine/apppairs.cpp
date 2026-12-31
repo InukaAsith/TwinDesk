@@ -78,7 +78,8 @@ void AppPairs::check() {
 }
 bool AppPairs::message(const Json &m, const std::string &from) {
   const std::string &t = m["t"].s();
-  if (t == "pair.sync") return one_ ? one_->message(m) : many_->heard(m, from), true;
+  // What was switched here a moment ago goes first: taken in with theirs, it'd pass for told (today's loses it).
+  if (t == "pair.sync") return one_ ? (one_->check(), one_->message(m)) : (many_->check(), many_->heard(m, from)), true;
   return edges_ && MeshEdges::ours(t) && (edges_->message(m, from), h_.push(), true);
 }
 
