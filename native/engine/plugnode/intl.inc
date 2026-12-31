@@ -76,7 +76,7 @@ class DateTimeFormat {
     const word = o.month === 'long' || o.month === 'short', y = o.year === '2-digit' ? two(d.getUTCFullYear() % 100) : d.getUTCFullYear(), n = (v, h) => (h === '2-digit' ? two(v) : v);
     const month = word ? (o.month === 'long' ? MONTHS[d.getUTCMonth()] : MONTHS[d.getUTCMonth()].slice(0, 3)) : n(d.getUTCMonth() + 1, o.month === undefined ? '' : o.month === '2-digit' || !this.us ? '2-digit' : '');
     const date = o.year || o.month || o.day;
-    if (o.weekday) { put('weekday', o.weekday === 'long' ? DAYS[d.getUTCDay()] : DAYS[d.getUTCDay()].slice(0, 3)); if (date) lit(', '); }
+    if (o.weekday) { put('weekday', o.weekday === 'long' ? DAYS[d.getUTCDay()] : DAYS[d.getUTCDay()].slice(0, 3)); if (date) lit(this.us || !word || o.year ? ', ' : ' '); }
     const order = this.us ? ['month', 'day', 'year'] : ['day', 'month', 'year'];
     let first = true;
     for (const k of order) { if (!o[k]) continue; if (!first) lit(word ? (this.us && k === 'year' && o.day ? ', ' : ' ') : '/'); first = false; put(k, k === 'month' ? month : k === 'year' ? y : n(d.getUTCDate(), !word && !this.us ? '2-digit' : o.day)); }
@@ -86,7 +86,7 @@ class DateTimeFormat {
       if (o.hour) put('hour', this.h12 ? n(h % 12 || 12, o.hour) : two(h));
       if (o.minute) { if (o.hour) lit(':'); put('minute', o.hour || o.second || o.minute === '2-digit' ? two(d.getUTCMinutes()) : d.getUTCMinutes()); }
       if (o.second) { if (o.hour || o.minute) lit(':'); put('second', o.minute || o.second === '2-digit' ? two(d.getUTCSeconds()) : d.getUTCSeconds()); }
-      if (o.hour && this.h12) { lit(this.us ? '\u202f' : ' '); put('dayPeriod', this.us ? (h < 12 ? 'AM' : 'PM') : h < 12 ? 'am' : 'pm'); }
+      if (o.hour && this.h12) { lit(' '); put('dayPeriod', this.us ? (h < 12 ? 'AM' : 'PM') : h < 12 ? 'am' : 'pm'); }
     }
     return out;
   }
@@ -110,7 +110,8 @@ class NumberFormat {
 }
 const LANGS = { ar: 'Arabic', bn: 'Bangla', bg: 'Bulgarian', ca: 'Catalan', zh: 'Chinese', hr: 'Croatian', cs: 'Czech', da: 'Danish', nl: 'Dutch', en: 'English', et: 'Estonian', fil: 'Filipino', fi: 'Finnish', fr: 'French', de: 'German', el: 'Greek', gu: 'Gujarati', he: 'Hebrew', hi: 'Hindi', hu: 'Hungarian', id: 'Indonesian', ga: 'Irish', it: 'Italian', ja: 'Japanese', kn: 'Kannada', ko: 'Korean', lv: 'Latvian', lt: 'Lithuanian', ms: 'Malay', ml: 'Malayalam', mr: 'Marathi', nb: 'Norwegian Bokmål', no: 'Norwegian', fa: 'Persian', pl: 'Polish', pt: 'Portuguese', pa: 'Punjabi', ro: 'Romanian', ru: 'Russian', sr: 'Serbian', si: 'Sinhala', sk: 'Slovak', sl: 'Slovenian', es: 'Spanish', sw: 'Swahili', sv: 'Swedish', ta: 'Tamil', te: 'Telugu', th: 'Thai', tr: 'Turkish', uk: 'Ukrainian', ur: 'Urdu', vi: 'Vietnamese', cy: 'Welsh' };
 class DisplayNames { constructor(l, o) { this.o = o; } of(c) { return this.o.type === 'language' ? LANGS[String(c).toLowerCase().split(/[-_]/)[0]] || c : c; } }
-class Collator { constructor(l, o = {}) { this.o = o; this.compare = (a, b) => { const f = (s) => (o.sensitivity === 'base' ? String(s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase() : o.sensitivity === 'accent' ? String(s).toLowerCase() : String(s)); a = f(a); b = f(b); if (o.numeric) { const x = a.match(/\d+|\D+/g) || [], y = b.match(/\d+|\D+/g) || []; for (let k = 0; k < Math.min(x.length, y.length); k++) { const n = /^\d/.test(x[k]) && /^\d/.test(y[k]) ? Number(x[k]) - Number(y[k]) : local.call(x[k], y[k]); if (n) return n < 0 ? -1 : 1; } return Math.sign(x.length - y.length); } return local.call(a, b); }; } resolvedOptions() { return { locale: 'en-US' }; } }
+const base = (s) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+class Collator { constructor(l, o = {}) { this.o = o; this.compare = (a, b) => { const f = (s) => (o.sensitivity === 'base' ? String(s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase() : o.sensitivity === 'accent' ? String(s).toLowerCase() : String(s)); a = f(a); b = f(b); if (o.numeric) { const x = a.match(/\d+|\D+/g) || [], y = b.match(/\d+|\D+/g) || []; for (let k = 0; k < Math.min(x.length, y.length); k++) { const n = /^\d/.test(x[k]) && /^\d/.test(y[k]) ? Number(x[k]) - Number(y[k]) : local.call(base(x[k]), base(y[k])); if (n) return n < 0 ? -1 : 1; } if (x.length !== y.length) return x.length < y.length ? -1 : 1; } return local.call(a, b); }; } resolvedOptions() { return { locale: 'en-US' }; } }
 // a.localeCompare(b): letters whatever their accents and case, then accents, then small before big; signs before digits before letters
 const CLASS = (c) => (/\p{L}/u.test(c) ? 3 : /\p{N}/u.test(c) ? 2 : /\s/.test(c) ? 0 : 1);
 const SIGNS = '_-,;:!?.\'"()[]{}@*/\\&#%`^+<=>|~$';

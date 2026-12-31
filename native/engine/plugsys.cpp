@@ -326,6 +326,7 @@ struct Sys::State {
       const auto t = x.lock();
       if (t && t->full && t->wire->waiting() < kFull / 2) t->full = false, tell(id, "drain");
     };
+    w.onHalf = [this, id] { tell(id, "half"); };
     w.onClose = [this, id](const std::string &why) { tell(id, "close", {str(why)}), drop(id); };
   }
   JSValue dial(JSValueConst *a) { // {host (an address), port, tls, path}, fn('open' | 'data' b | 'drain' | 'close' why)
@@ -515,6 +516,12 @@ struct Sys::State {
       } else if (what == "waiting") return JS_NewFloat64(c, double(t->wire->waiting()));
       else if (what == "pause") t->wire->pause(JS_ToBool(c, a[2]) > 0);
       else if (what == "end") t->wire->end();
+      else if (what == "linger") { // nobody listens any more, but what's written still goes
+        if (!t->wire->waiting()) return drop(int(num(a[0]))), JS_UNDEFINED;
+        t->wire->onHalf = nullptr, t->wire->onData = nullptr, t->ref = false;
+        JS_FreeValue(c, t->fn), t->fn = JS_UNDEFINED;
+        t->wire->pause(false), t->wire->idle(10000), t->wire->end();
+      }
       else if (what == "certificate") return bytes(t->wire->certificate());
     }
     if (t->program) {

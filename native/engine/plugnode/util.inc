@@ -23,7 +23,8 @@ function inspect(v, o = {}, depth = 0, seen = []) {
   let list, open = '{', shut = '}', head = name && name !== 'Object' ? `${name} ` : name ? '' : '[Object: null prototype] ';
   if (Array.isArray(v) || (ArrayBuffer.isView(v) && !(v instanceof DataView))) {
     open = '['; shut = ']'; head = Array.isArray(v) ? '' : `${name}(${v.length}) `;
-    list = Array.from(v).slice(0, 100).map(go);
+    list = [];
+    for (let k = 0, none = 0; k < v.length && list.length < 100; k++) { if (k in v) { list.push(go(v[k])); continue; } none++; if (k + 1 === v.length || k + 1 in v) { list.push(`<${none} empty item${none > 1 ? 's' : ''}>`); none = 0; } }
     if (v.length > 100) list.push(`... ${v.length - 100} more item${v.length > 101 ? 's' : ''}`);
     if (Array.isArray(v)) for (const k of Object.keys(v)) if (!/^\d+$/.test(k)) list.push(`${key(k)}: ${go(v[k])}`);
   } else if (v instanceof Map) { head = `Map(${v.size}) `; list = [...v].map(([a, b]) => `${go(a)} => ${go(b)}`); } else if (v instanceof Set) { head = `Set(${v.size}) `; list = [...v].map(go); } else {

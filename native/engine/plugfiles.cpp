@@ -903,6 +903,15 @@ const std::map<std::string, Op> &ops() {
          return done(::chdir(a[0].s.c_str()) ? errno : 0, "chdir", a[0].s);
 #endif
        }},
+      {"zone", [](A &a) { // the clock's, from now on; "": the computer's
+#ifdef _WIN32
+         _putenv_s("TZ", a[0].s.c_str()), _tzset();
+#else
+         a[0].s.empty() ? unsetenv("TZ") : setenv("TZ", a[0].s.c_str(), 1);
+         tzset();
+#endif
+         return fine();
+       }},
       {"alive", [](A &a) { // a process
 #ifdef _WIN32
          const HANDLE h = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, DWORD(a[0].i()));

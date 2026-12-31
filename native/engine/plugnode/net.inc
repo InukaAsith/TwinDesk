@@ -18,12 +18,14 @@ class Socket extends Duplex {
     super({ allowHalfOpen: !!o.allowHalfOpen, signal: o.signal, highWaterMark: 65536 });
     this.id = 0; this.connecting = false; this.pending = true; this.bytesRead = 0; this.bytesWritten = 0; this._ms = 0; this._t = null; this._refd = true; this.server = null; this._held = null; this._paused = false;
   }
+  _closeArgs() { return [!!this.errored]; }
   _take(id) { this.id = id; this.pending = false; this._addr(); sys.of(id, 'fn', (...a) => this._said(...a)); }
   _addr() { const t = sys.of(this.id, 'there'), h = sys.of(this.id, 'here'); if (t) { this.remoteAddress = t.address; this.remotePort = t.port; this.remoteFamily = t.family; } if (h) { this.localAddress = h.address; this.localPort = h.port; this.localFamily = h.family; this._here = h; } }
   _said(what, v) {
     if (what === 'open') { this.connecting = false; this.pending = false; this._addr(); this._busy(); this._opened(); return; }
     if (what === 'data') { this._busy(); this.bytesRead += v.length; if (!this.push(wrap(v)) && !this._paused) { this._paused = true; sys.of(this.id, 'pause', true); } return; }
     if (what === 'drain') { this._busy(); if (this._held) { const h = this._held; this._held = null; h(); } return; }
+    if (what === 'half') { this._busy(); this.push(null); return; }
     // closed
     this.id = 0;
     const bad = v && v !== 'stalled' ? v : '';
@@ -65,8 +67,8 @@ class Socket extends Duplex {
   _read() { if (this._paused && this.id) { this._paused = false; sys.of(this.id, 'pause', false); } }
   _write(b, e, cb) { if (!this.id) { cb(fail('write', 'EPIPE')); return; } this._busy(); this.bytesWritten += b.length; if (sys.of(this.id, 'write', b)) this._held = cb; else cb(); }
   _writev(l, cb) { this._write(l.length === 1 ? l[0].chunk : Buffer.concat(l.map((x) => x.chunk)), '', cb); }
-  _final(cb) { if (this.id) { if (this._r.ended || !this.allowHalfOpen) sys.of(this.id, 'end'); else sys.of(this.id, 'end'); } cb(); }
-  _destroy(e, cb) { clearTimeout(this._t); this._t = null; const h = this._held; this._held = null; this.connecting = false; if (this.id) { const id = this.id; this.id = 0; if (!e && this._w.finished && !this._r.ended) { sys.of(id, 'fn', () => {}); sys.of(id, 'ref', false); } else sys.of(id, 'drop'); } if (h) h(e || fail('write', 'ECANCELED')); cb(e); }
+  _final(cb) { if (this.id) { sys.of(this.id, 'end'); } cb(); }
+  _destroy(e, cb) { clearTimeout(this._t); this._t = null; const h = this._held; this._held = null; this.connecting = false; if (this.id) { const id = this.id; this.id = 0; if (!e && this._w.finished && !this._r.ended) sys.of(id, 'linger'); else sys.of(id, 'drop'); } if (h) h(e || fail('write', 'ECANCELED')); cb(e); }
   destroySoon() { if (this.writable) this.end(); if (this.writableFinished) this.destroy(); else this.once('finish', () => this.destroy()); }
   resetAndDestroy() { return this.destroy(); }
   _busy() { if (this._ms) { clearTimeout(this._t); this._t = setTimeout(() => this.emit('timeout'), this._ms); this._t.unref(); } }
