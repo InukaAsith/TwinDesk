@@ -443,6 +443,8 @@ release tags for the old clients: `git fetch --tags`.
 - `watchdog`: what's said about a stuck TwinDesk has its own memory and the computer's, not Electron's list of processes.
 - `debuglocal`: a command sent from another device that waits for something typed ends at once; today's runs into its time limit. On Windows it's run from a
   file, so its quotes stay as they are. Without systemd, a line of the system's log with no time stays, as today's comment says it should.
+- `web-host`: listens on IPv4 only, as everything it's reached by is one (its names, the QR code, the page's addresses). Files of one name that come at the
+  same moment each get a name of their own. Devices, chats and files are read and written off the main thread.
 
 ## Joined to the app, and not
 
@@ -569,6 +571,7 @@ the log in today's files and words (`applog`), and the watchdog that starts a st
 
 - `updates`: when the copy out of a Mac's disk image fails, today's app leaves the half-copied, hidden `.TwinDesk-update-….app` in Applications.
 - `updates`: a release taken back while its file is on the way is still installed (`shared/updates.js`). The C++ does the same.
+- `shared/web/webhub.js`: files of one name sent at once are written over each other, and all but one are answered with an error (`freeName` looks before any is there).
 
 ## Handover
 
@@ -1026,7 +1029,16 @@ clipboards again, with a history on them.
 ### debug
 
 **Ready to merge** (`native-debug`, with `native` of 31 December, `6e94eb55`, in it): all of the row is written. `applog` and `watchdog` are in the app already.
-**Next:** `web-host`, then `terminals`.
+**Next:** the rest of `web-host`, then `terminals`.
+
+### `web-host` (session 3, branch `native-web-host`)
+
+- **Done:** the server: `webhub` (with `webhttp`: pairing, devices, the Drop, clipboard, files, alerts, what each device may do, plugins' pages, the Deck's, Remote's and apps' messages),
+  `webserver` (HTTP, HTTPS and WebSockets, on `Net`'s thread), `webcert`, `webpush`, `mdnshost`. Its files are today's, so either app goes on with the other's devices.
+- **Tested** (`test/webhub.js`, in `run.sh`, `run-windows.sh` and the Mac's job): today's and this one as real servers, the same pages, uploads and window at each: 265 steps and 120 random ones the same on
+  Linux; pushes opened and their signatures checked by JS; each starts from the other's files; clean with the sanitizers, threads too. **Not tested yet:** Windows, the Mac, a real phone or browser, a USB-C link, ports 80 and 443 (`twindesk.local`).
+- **Not written yet:** the screen, camera, microphone and sound (`webcap`, `webrecv`, `pcmedia`), the window's actions (`webwire.js`).
+- **For main:** `http.{h,cpp}` and `web.h` have `native-phones`' in them: merge that first. `WebHub` takes `Hooks`, a `Capture` and a `Receiver`; nothing is joined to `app.cpp`.
 
 **For main:**
 
