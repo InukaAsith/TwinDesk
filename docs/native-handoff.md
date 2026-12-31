@@ -61,7 +61,7 @@ what plays for a call (`callpause`), the phone in the tray (`phonetray`): about 
 **Chats, Keep history and going over to WebRTC by itself are merged and in** (`kept()` in `app.cpp`; `test/app-phone.js`). Not tried: a real keyring (there's none in the test), a phone's real chats.
 Choosing WebRTC by hand (`pcScreen.webrtc`) is read but has no row on Share screen and isn't kept by `settings.cpp` yet.
 
-**Written on other branches** (31 December): Debug (`native-debug`) and plugins (`native-files`): not ready. **Written but not pushed** (their notes say so, the branches are hours behind): the phones' other
+**Debug** (`native-debug`) is merged as far as it's written: its log and watchdog are in, the rest comes with several devices. **On another branch**: plugins (`native-files`), not ready. **Written but not pushed** (their notes say so, the branches are hours behind): the phones' other
 parts (`foldershare`, `tether`, `phonenet`, `phoneout`, `phonetray`, the backups, `phonemount`: they go into `PhoneHub`'s hooks in `appphone.cpp`) and Wayland.
 
 **An Android phone through wireless debugging or the cable is in**: `appandroid.{h,cpp}` holds `Adb`, `AdbUse`, `PhoneBridge`, `PhoneViews`, `NativeScreens`, `AdbQr` and, on input's thread, `PhoneKvm` with
