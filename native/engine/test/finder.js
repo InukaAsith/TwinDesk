@@ -7,6 +7,15 @@ const path = require('path');
 const cp = require('child_process');
 const [sys, given] = process.argv.slice(2);
 const set = JSON.parse(given), ROOT = path.join(__dirname, '../../..');
+// shared/lanaddrs.js's and shared/tailnet.js's.
+function own(l) {
+  const f = {}, was = os.networkInterfaces, T = require.resolve(ROOT + '/shared/tailnet.js'), A = require(ROOT + '/shared/lanaddrs.js');
+  for (const [n, address] of l) (f[n] = f[n] || []).push({ family: address.includes(':') ? 'IPv6' : 'IPv4', internal: false, address });
+  os.networkInterfaces = () => f, delete require.cache[T];
+  const tail = require(T).mine();
+  os.networkInterfaces = was, delete require.cache[T];
+  return [A.mine(f), A.mine(f, { preferDirect: true, platform: 'darwin' }), tail];
+}
 const say = (m) => process.stdout.write(`${JSON.stringify(m)}\n`);
 const mac = sys === 'mac', rank = (a) => ({ 1: 3, 2: 2, 3: 2 }[a.split('.')[2]] || 1);
 console.error = (...a) => say(['log', a.join(' ')]);
@@ -47,7 +56,7 @@ require('readline').createInterface({ input: process.stdin }).on('line', (l) => 
       const f = {};
       for (const [n, address, netmask] of o.l) (f[n] = f[n] || []).push({ family: 'IPv4', internal: false, address, netmask });
       ports = o.ports; Lan.refreshPorts(); Lan.kindOf('x', 'darwin');
-      return say(['lan', Lan.ifaceFor(o.a, f), ...o.l.map(([n]) => Lan.kindOf(n, 'darwin')), ...['linux', 'win32'].map((p) => Lan.rankOf(o.a, { ifaces: f, platform: p, ports: o.names })), Lan.rankOf(o.a, { ifaces: f, platform: 'darwin' }), ...o.l.map(([n]) => Lan.kindOf(n, 'win32', o.names))]);
+      return say(['lan', Lan.ifaceFor(o.a, f), ...o.l.map(([n]) => Lan.kindOf(n, 'darwin')), ...['linux', 'win32'].map((p) => Lan.rankOf(o.a, { ifaces: f, platform: p, ports: o.names })), Lan.rankOf(o.a, { ifaces: f, platform: 'darwin' }), ...o.l.map(([n]) => Lan.kindOf(n, 'win32', o.names)), ...own(o.own)]);
     }
     case 'quiet': d.wantProbes = false; return;
     case 'pure': {

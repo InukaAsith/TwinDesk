@@ -16,6 +16,7 @@ public:
     std::string id, name, key, cert, fp;
     int port = 0;
     bool win = false;
+    bool bare = false; // the machine node (machine.cpp): no screens, nobody is introduced, and what's paired is only read
   };
   struct Hooks {
     std::function<void()> change, request, requestDone; // the pages; a code to compare; a QR code's pairing went through
