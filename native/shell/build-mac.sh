@@ -7,7 +7,7 @@ export MACOSX_DEPLOYMENT_TARGET=12.0
 A="out/TwinDesk Shell.app/Contents"
 rm -rf "out/TwinDesk Shell.app" out/mac-*.o
 mkdir -p "$A/MacOS"
-F="-std=c++17 -fobjc-arc -O2 -Wall -Wextra -Werror -Wno-unused-parameter -Wno-missing-field-initializers $CXXFLAGS"
+F="-std=c++17 -fobjc-arc -O2 -Wall -Wextra -Werror -Wno-unused-parameter -Wno-missing-field-initializers -ferror-limit=0 $CXXFLAGS"
 [ "$ASAN" ] && F="$F -O1 -g -fno-omit-frame-pointer -fsanitize=address,undefined -fno-sanitize-recover=undefined"
 for f in window system main; do clang++ $F -c mac/$f.mm -o out/mac-$f.o & done
 wait # one that failed left no .o: the next line stops
