@@ -8,7 +8,7 @@ what the owner decided, where main stands, what comes next. The pieces and jobs 
 
 TwinDesk 4.0 is today's app moved to native code: no Electron, no Node.js. The pages stay the same HTML, CSS and JavaScript, shown by the
 system's web view. The engine becomes C++ (`native/engine`), with the network's most exposed parts in Rust (`native/tdstream`,
-`native/tdfast`). By a rough count about 70% is written and a little over half works in the app without Node.js (`native/engine/app.cpp`).
+`native/tdfast`). By a rough count about 70% is written and a little under half (47%) works in the app without Node.js (`native/engine/app.cpp`).
 
 - Work branch: `native`. `main` has 3.6.6, finished and **not released**.
 - There's a **preview** people can run: today's app and Node.js under the native window, with native screen capture and TdStream.
@@ -51,9 +51,14 @@ waits for Wi-Fi, onto a network that appears and back. Not tried: a real radio, 
 and the call window `appcallwin.{h,cpp}`, which `phonehub` takes too (`AppCallWin::From`; not while `AppIphone::ringing()`). `test/app-iphone.js` has an iPhone made up byte for byte.
 Not tried: a real iPhone, a call's sound, Windows. Not ported: Linux' *Set up* for its messages and contacts (`linux/iphonebt.js`, 133 lines; the page's `iphoneBt`).
 
+**A phone's calls, messages, photos and files are in**: `appphone.{h,cpp}` holds `PhoneHub`; the calls' sound over Bluetooth is `appcallaudio.{h,cpp}`, the iPhone's too. `test/app-phone.js` has a
+made-up Android phone. Not tried: a real phone, a call's sound, Windows. Its parts that need the phone's own piece (adb) or aren't ported stay out: a call's sound over TwinDesk's connection
+(`callsound`, written), shared folders (`foldershare`), internet over USB (`tether`, `phonenet`), items dragged out and videos played (`phoneout`), the backup of photos and contacts, pausing
+what plays for a call (`callpause`), the phone in the tray (`phonetray`): about 2700 lines of today's.
+
 **The Mac's window is being done by somebody else** (the owner, 31 December).
 
-**Next**, in this order: calls, messages and photos (`phonehub`, `callaudio`, `callsound`), Android phones (`phonekvm` for `phonedrive`,
+**Next**, in this order: Android phones (`callsound`, `phonekvm` for `phonedrive`,
 `phonebridge`, `phoneview` with a window of its own; a click on a notification opens the phone's app), several devices (`meshserver`, `links`, `meshkvm`, `filesmesh`, `soundmesh`, `clip`), `plugmodel`,
 `plugstore`, `localapi`, the Mac's app. **App windows are more than joining:** `tdscreen` can't capture one window, and `peerapps.js` (424 lines) isn't ported.
 What's in and what isn't: `docs/native-progress.md`, *Joined to the app, and not*.
