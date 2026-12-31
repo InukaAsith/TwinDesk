@@ -13,6 +13,8 @@ using Ports = std::map<std::string, std::string>; // Mac: the interface -> its p
 std::string ifaceFor(const std::string &address, const std::vector<Iface> &l); // on the same network, "" for none
 const char *kindOf(const std::string &iface, const std::string &os, const Ports &p); // "Thunderbolt", "Wi-Fi", "Ethernet" or ""
 int rankOf(const std::string &address, const std::vector<Iface> &l, const std::string &os, const Ports &p);
+// A cable straight to the other device (TwinDesk Web): a phone that shares its connection over USB, or Thunderbolt. Not a USB Ethernet adapter.
+bool usbLink(const std::string &iface, const std::string &address, const std::string &os, const Ports &p);
 Ports portsOf(const std::string &text); // what the Mac's networksetup -listallhardwareports says
 
 } // namespace td::lantype

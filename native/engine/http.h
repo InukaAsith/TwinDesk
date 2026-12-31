@@ -144,6 +144,7 @@ public:
     void head(int status, uint64_t length, const std::string &lines = {}); // goes with the first bytes, or finish(). lines: headers in Content-Type's place, each with its \r\n
     void answer(int status); // with nothing in it
     void start(int status, const std::string &lines); // as another server gave it: lines says how long it is, and what's written is as it has to be
+    std::shared_ptr<Wire> leave(); // the connection itself, no more the server's: for a WebSocket. Inside take(), of a request without a body
     std::function<void()> onSent; // all of ours is with the system
 
   private:
