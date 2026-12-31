@@ -101,6 +101,27 @@ public:
   virtual void most(int /*w*/, int /*h*/) {} // no larger than this inside
   virtual void icon(int /*w*/, int /*h*/, const std::string & /*bgra*/, const std::string & /*app*/) {} // app: what groups it on a taskbar
   virtual void onPlace(std::function<void(const Place &)>) {}
+  // Apps cut out of the shown screen (a Mac's on Windows and Linux): a window for each, there as long as its number is in the list. It's
+  // made hidden and says "made" where it came up; dress() then shows it. Its mouse and keys are onHand's,
+  // placed in the whole picture, while input(true). "closed": by its button; it's gone.
+  struct Cut {
+    int64_t wid = 0;
+    double x = 0, y = 0, w = 0, h = 0; // of the picture, 0 to 1
+    std::string title;
+  };
+  struct Room { // a point in the middle of it, in the system's pixels or (Wayland) points
+    double x = 0, y = 0;
+    bool pixels = true;
+  };
+  virtual void cuts(const std::vector<Cut> &) {}
+  virtual void dress(int64_t /*wid*/, double /*w*/, double /*h*/, double /*aspect*/) {} // its inside, counted so, and no larger
+  struct Look { // app: what groups it on a taskbar; Windows: what starts it from there, its name and its .ico
+    int w = 0, h = 0;
+    std::string bgra, app, start, name, ico;
+  };
+  virtual void look(int64_t /*wid*/, const Look &) {}
+  virtual void onCut(std::function<void(int64_t wid, const char *what, const Room &)>) {} // "made", "focus", "closed"
+  virtual void hide() {} // until front()
   static std::unique_ptr<View> make(bool window, const std::string &title, bool hidden = false, Kind kind = Screen);
 };
 

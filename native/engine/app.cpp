@@ -16,6 +16,7 @@
 #include "appguard.h"
 #include "apppcapps.h"
 #include "appmeshmgr.h"
+#include "appmacapps.h"
 #include "apppeerapps.h"
 #include "appsysapps.h"
 #include "appcable.h"
@@ -270,7 +271,7 @@ private:
     h.window = [this] { return win_; };
     h.share = [this](const std::string &dir) { if (drive_) drive_->ask(dir); };
     h.link = [this](const Json &argv) { return notifs_ && notifs_->link(argv); };
-    h.macApp = [this](const std::string &) { missing("--mac-app"); };
+    h.macApp = [this](const std::string &id) { openMacApp(id); };
     h.phoneApp = [this](const std::string &pkg) {
       const auto c = phoneNow();
       if (!c || !c->android() || (droid().ready().empty() && !c->ble)) return false;
@@ -619,6 +620,61 @@ private:
     pcApps_ = std::make_unique<AppPcApps>(part(), std::move(h));
 #endif
   }
+  // A Mac's apps here, cut out of its screen.
+  AppMacApps *macAppsOf(const std::string &id) {
+    const auto c = several_ ? who(id) : now();
+    if (kOs == std::string("mac") || !c || c->os != "mac") return nullptr;
+    const std::string key = several_ ? c->deviceId : "";
+    auto &x = macApps_[key];
+    if (x) return x.get();
+    if (!macDisk_) macDisk_ = std::make_unique<Disk>(loop_);
+    std::vector<std::string> start{self()};
+    std::string menu;
+#ifdef _WIN32
+    menu = places::join(places::join(places::join(places::join(data_.parent_path().u8string(), "Microsoft"), "Windows"), "Start Menu"), "Programs");
+    menu = places::join(menu, "TwinDesk Apps");
+    if (const char *exe = getenv("PORTABLE_EXECUTABLE_FILE"); exe && *exe) start = {exe};
+#else
+    const char *data = getenv("XDG_DATA_HOME"), *home = getenv("HOME");
+    menu = (data && *data ? std::string(data) : std::string(home ? home : "") + "/.local/share") + "/applications";
+    start = startlogin::command(self());
+    start.pop_back(); // --hidden
+#endif
+    if (start[0] == self()) for (const Json &a : selfArgs()) start.push_back(a.s());
+    AppMacApps::Hooks h{*macDisk_, kWin, menu, start, {}, {}, {}, {}, {}, {}, {}, {}};
+    h.peerName = [this, key] { const auto p = several_ ? who(key) : now(); return p ? p->name : known(key)["name"].s(); };
+    h.allowed = [this, key] { return several_ ? may(key, "apps", false) : settings_["macApps"]["on"].yes(); };
+    h.send = [this, key](const Json &m) {
+      if (several_ ? !who(key) : !now()) return false;
+      return several_ ? to(key, m) : (tell(m), true);
+    };
+    h.monitor = [this, key](const Json &list) {
+      Json l = Json::List{};
+      for (Json w : list.list()) {
+        if (w["title"].s().empty()) w.set("title", appSystem_->words()("Mac app", Json()));
+        l.push(w);
+      }
+      screensOf(key).cuts(l);
+    };
+    h.popup = [this](const Json &text) { if (hud_) hud_->show("away", text); };
+    h.text = [this](const std::string &k, const Json &vars) { return appSystem_->words()(k, vars); };
+    h.watch = [this, key] { screensOf(key).appsChanged(); };
+    h.ensureHidden = [this, key] { screensOf(key).ensureHidden(); };
+    return (x = std::make_unique<AppMacApps>(part(), std::move(h))).get();
+  }
+  // From a Mac app's launcher: open it now, or when a Mac comes within two minutes.
+  void openMacApp(const std::string &id) {
+    if (AppMacApps *const a = macAppsOf(several_ ? mesh_->hub().selectedId() : "")) return void(a->call("launchApp", Json(Json::List{id}), [](const Json &) {}));
+    pendingMacApp_ = {id, loop_.now() + 2 * 60 * 1000};
+    const auto c = now();
+    if (hud_) hud_->show("home", Json{{"key", "Opening it when {name} connects…"}, {"vars", Json{{"name", c ? c->name : thePeer(link_ ? link_->snapshot()["paired"] : Json(), guests())["name"].s()}}}});
+  }
+  void macCame(const std::string &id) {
+    AppMacApps *const a = pendingMacApp_.first.empty() ? nullptr : macAppsOf(id);
+    if (!a && several_) return;
+    const auto [app, until] = std::exchange(pendingMacApp_, {});
+    if (a && loop_.now() < until) a->call("launchApp", Json(Json::List{app}), [](const Json &) {});
+  }
   // The other ones' apps here, and an Android phone's own apps (Connection).
   void peerApps() {
     AppPeerApps::Hooks h;
@@ -842,6 +898,12 @@ private:
     };
     s.windowState = [this, id](int session, const std::string &status, const std::string &error) { if (pcApps_) pcApps_->windowState(id, session, status, error); };
     s.kdeCapture = [this] { return pcApps_ ? pcApps_->kdeCapture() : ""; };
+    s.apps = [this, id] { const auto x = macApps_.find(several_ ? id : ""); return x != macApps_.end() && x->second && x->second->any(); };
+    s.cut = [this, id](const Json &m) {
+      const auto x = macApps_.find(several_ ? id : "");
+      if (m["what"].is("closed")) return void(to(id, Json{{"t", "app.close"}, {"wid", m["wid"]}}));
+      if (x != macApps_.end() && x->second && m["what"].is("made")) screensOf(id).dress(x->second->dress(m, screensOf(id).screen().view()));
+    };
     s.playing = [this] { return Json{{"on", !settings_["monitor"]["mute"].yes()}, {"volume", settings_["monitor"]["volume"]}}; };
     s.sound = playsToo_, s.soundOff = playsNoMore_;
 #ifdef __linux__
@@ -1049,6 +1111,7 @@ private:
     if (guard_) guard_->welcome(c);
     if (pcApps_) pcApps_->welcome(id);
     if (peerApps_) peerApps_->welcome(id, c.os);
+    macCame(id);
     if (managers_) managers_->welcome(id);
     push();
   }
@@ -1066,6 +1129,7 @@ private:
       if (tools_) tools_->closed(id);
       if (guard_) guard_->closed(id);
       if (peerApps_) peerApps_->closed(id);
+      if (const auto a = macApps_.find(id); a != macApps_.end() && a->second) a->second->closed();
       if (flick_) flick_->flick().closed(id);
       if (moving_) moving_->closed(id, name);
       if (managers_) managers_->closed(id);
@@ -1309,6 +1373,7 @@ private:
     if (guard_) guard_->welcome(c);
     if (pcApps_) pcApps_->welcome("");
     if (peerApps_) peerApps_->welcome("", c.os);
+    macCame("");
     if (!c.host) pairing_->clearReturn(""); // a guest of another computer now: a phone doesn't come back by itself
     if (deck_ && guest()) deck_->client(); // those that come to us; a computer we go to has a Deck of its own
   }
@@ -1322,6 +1387,7 @@ private:
     if (deck_) deck_->closed();
     if (pcApps_) pcApps_->closed("");
     if (peerApps_) peerApps_->closed("");
+    if (const auto a = macApps_.find(""); a != macApps_.end() && a->second) a->second->closed();
     if (flick_) flick_->flick().closed("");
     if (moving_) moving_->closed(id, name);
     input_->release(), screens().closed(), clip_->closed(), sound_->closed(name), box_->closed(), fclip_->closed(id), fclip_->connected(false);
@@ -1352,6 +1418,8 @@ private:
     if (from && tools_ && tools_->message(x, from->deviceId)) return;
     if (from && guard_ && guard_->message(x, *from, sock)) return;
     if (from && t == "papp.policy") screensOf(id).windowsTds(x["tds"].is(1));
+    if (from && (t == "apps.result" || t.rfind("app.", 0) == 0))
+      if (AppMacApps *const a = macAppsOf(id); a && a->message(x)) return;
     if (from && peerApps_ && peerApps_->message(x, several_ ? id : "")) return;
     if (from && pcApps_ && pcApps_->message(x, several_ ? id : "")) return;
     if (from && managers_ && (t.rfind("mgr.", 0) == 0 || t.rfind("mesh.", 0) == 0) && managers_->message(x, id)) return;
@@ -2408,6 +2476,7 @@ private:
     hand_.reset(), web_.reset(), drive_.reset(), photo_.reset();
     if (cam_) cam_->stop();
     if (remote_) remote_->stop();
+    macApps_.clear(), macDisk_.reset();
     peerApps_.reset(), managers_.reset(), sysApps_.reset();
     if (pcApps_) pcApps_->shutdown(); // moved windows come back while the helper's there
     if (kvm_) { // the pointer comes home first, and the other device hears of it
@@ -2596,6 +2665,8 @@ private:
     if (guard_) guard_->state(o);
     if (pcApps_) o.set("pcApps", pcApps_->view());
     if (const auto c = now(); peerApps_ && !(c && c->os == "mac")) o.set("apps", peerApps_->view());
+    else if (const auto a = macApps_.find(several_ && c ? c->deviceId : ""); a != macApps_.end() && a->second) o.set("apps", a->second->view());
+    else if (peerApps_) o.set("apps", Json{{"list", Json::List{}}, {"loading", false}, {"message", ""}, {"open", 0}});
     if (managers_) o.set("mgr", managers_->view());
     if (drive_) o.set("drive", drive_->view()), o.set("folders", drive_->foldersView());
     return o;
@@ -2720,6 +2791,7 @@ private:
     if (e == "note") return updateNote_ && m["id"].i() == updateNote_ && m["what"].is("click") ? updates_->showModal() : void();
     if (e == "key") return grabbed_.count(m["a"].s()) ? fclip_->shortcut(grabbed_[m["a"].s()] == "copy") : void();
     if (e == "displays") return sys_.set("displays", m["list"]), kvm_->displays(monitors()), eachScreens([](Screens &x) { x.findMonitors(); }), push();
+    for (const auto &[id, a] : macApps_) if (a && a->event(m)) return;
     if (pages_ && pages_->event(m)) return;
     if (e == "shelf") return void(shelf_ && shelf_->event(m));
     if (!win_ || m["id"].i() != win_) return;
@@ -2835,6 +2907,7 @@ private:
     if (pcApps_ && pcApps_->waits(name, a, answer)) return true;
     if (managers_ && managers_->call(name, args, answer)) return true;
     if (sysApps_ && sysApps_->call(name, args, answer)) return true;
+    if (AppMacApps *const m = name == "listApps" || name == "launchApp" || name == "pinApp" ? macAppsOf(several_ ? mesh_->hub().selectedId() : "") : nullptr) return m->call(name, args, answer);
     if (name == "launchApp" && peerApps_ && near_) return near_->wifi("apps", [this, a] { if (peerApps_) peerApps_->launch(a); }), answer(Json()), true;
     if (peerApps_ && peerApps_->call(name, args, answer)) return true;
     if (name == "wallpaper") return paper_ ? paper_->get([answer](const std::string &b) { answer(b.empty() ? "" : "data:image/jpeg;base64," + b); }) : answer(""), true;
@@ -3339,6 +3412,9 @@ private:
   std::unique_ptr<AppTools> tools_;
   std::unique_ptr<AppGuard> guard_;
   std::unique_ptr<AppPcApps> pcApps_;
+  std::unique_ptr<Disk> macDisk_;
+  std::map<std::string, std::unique_ptr<AppMacApps>> macApps_; // by device; "": the one there is
+  std::pair<std::string, int64_t> pendingMacApp_; // and until when
   std::unique_ptr<AppPeerApps> peerApps_;
   std::unique_ptr<AppMeshMgr> managers_; // several
   std::unique_ptr<AppSysApps> sysApps_;

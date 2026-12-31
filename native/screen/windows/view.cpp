@@ -8,6 +8,7 @@
 #include <windowsx.h>
 #include <atomic>
 #include <codecapi.h>
+#include <condition_variable>
 #include <d3dcompiler.h>
 #include <dxgi1_5.h>
 #include <future>
@@ -28,11 +29,11 @@ namespace td {
 namespace {
 
 const char kShader[] = R"(
-cbuffer C : register(b0) { float4 fit; };
+cbuffer C : register(b0) { float4 fit; float4 from; };
 struct V { float4 at : SV_Position; float2 uv : TEXCOORD; };
 V vert(uint i : SV_VertexID) {
   float2 p = float2(i & 1, i >> 1);
-  V v; v.at = float4((p * 2 - 1) * fit.xy * float2(1, -1), 0, 1); v.uv = p * fit.zw; return v;
+  V v; v.at = float4((p * 2 - 1) * fit.xy * float2(1, -1), 0, 1); v.uv = from.xy + p * fit.zw; return v;
 }
 Texture2D<float> y : register(t0); Texture2D<float2> c : register(t1); SamplerState s : register(s0);
 float4 frag(V v) : SV_Target {
@@ -45,10 +46,22 @@ float4 frag(V v) : SV_Target {
 class WinView final : public View {
 public:
   WinView(bool window, const std::string &title, bool hidden, Kind kind) : away_(hidden || kind != Screen), kind_(kind) {
-    media_ = std::thread([this] { // Media Foundation stays up as long as this view
+    media_ = std::thread([this] { // Media Foundation stays up as long as this view; cut-out windows are drawn again here
       const Media m;
       started_.set_value(m.ok);
-      quit_.get_future().wait();
+      for (std::unique_lock<std::mutex> l(pm_);;) {
+        again_.wait(l, [this] { return over_ || redraw_ || !dead_.empty(); });
+        if (over_) return;
+        const auto dead = std::exchange(dead_, {});
+        redraw_ = false;
+        l.unlock();
+        {
+          std::lock_guard<std::mutex> d(m_);
+          for (const auto &p : dead) p->target.Reset(), p->chain.Reset();
+          showParts();
+        }
+        l.lock();
+      }
     });
     ok_ = started_.get_future().get() && makeDevice(nullptr, device_, context_);
     if (ok_ && window) {
@@ -64,12 +77,19 @@ public:
     {
       std::lock_guard<std::mutex> l(m_);
       t_.Reset(), chain_.Reset(), target_.Reset();
+      std::lock_guard<std::mutex> p(pm_);
+      for (const auto &x : parts_) x->target.Reset(), x->chain.Reset();
+      closing_ = true;
     }
     if (pump_.joinable()) {
       if (win_) PostMessageW(win_, kEnd, 0, 0);
       pump_.join();
     }
-    quit_.set_value();
+    {
+      std::lock_guard<std::mutex> l(pm_);
+      over_ = true;
+    }
+    again_.notify_one();
     media_.join();
   }
 
@@ -105,7 +125,9 @@ public:
   void clear() override {
     std::lock_guard<std::mutex> l(m_);
     t_.Reset();
+    lastY_.Reset(), lastC_.Reset();
     if (!canDraw_) return;
+    showParts();
     context_->ClearState();
     if (!target_) return;
     const float black[4] = {0, 0, 0, 1};
@@ -138,7 +160,11 @@ public:
     std::lock_guard<std::mutex> l(tell_);
     hand_ = fn;
   }
-  void input(bool on) override { hands_.on(on); }
+  void input(bool on) override {
+    hands_.on(on);
+    std::lock_guard<std::mutex> l(pm_);
+    for (const auto &p : parts_) p->hands.on(on);
+  }
 
   void place(int x, int y, int w, int h, bool first) override {
     if (win_) SendNotifyMessageW(win_, kPlace, first, LPARAM(new RECT{x, y, w, h}));
@@ -153,14 +179,211 @@ public:
     std::lock_guard<std::mutex> l(tell_);
     placed_ = fn;
   }
+  void cuts(const std::vector<Cut> &l) override {
+    if (win_ && canDraw_) SendNotifyMessageW(win_, kCuts, 0, LPARAM(new std::vector<Cut>(l)));
+  }
+  void dress(int64_t wid, double w, double h, double aspect) override {
+    if (win_) SendNotifyMessageW(win_, kDress, 0, LPARAM(new Dress{wid, w, h, aspect}));
+  }
+  void look(int64_t wid, const Look &l) override {
+    if (win_) SendNotifyMessageW(win_, kLook, 0, LPARAM(new std::pair<int64_t, Look>(wid, l)));
+  }
+  void onCut(std::function<void(int64_t, const char *, const Room &)> fn) override {
+    std::lock_guard<std::mutex> l(tell_);
+    cutSaid_ = fn;
+  }
+  void hide() override {
+    if (win_) PostMessageW(win_, kHide, 0, 0);
+  }
 
 private:
-  enum : UINT { kEnd = WM_APP, kTitle, kFront, kShape, kFull, kTop, kPlace, kMost, kIcon };
+  enum : UINT { kEnd = WM_APP, kTitle, kFront, kShape, kFull, kTop, kPlace, kMost, kIcon, kCuts, kDress, kLook, kHide };
   struct Icon {
     int w, h;
     std::string bgra;
     std::wstring app;
   };
+  struct Dress { int64_t wid; double w, h, aspect; };
+
+  // ---- apps cut out of the picture: their windows are the window's thread's, what's drawn in them is under m_ ----
+
+  struct Part {
+    WinView *view = nullptr;
+    HWND win = nullptr;
+    Cut c; // under pm_, as the list; the thread's own reading needs none
+    Hands hands;
+    int mostW = 0, mostH = 0;
+    double aspect = 0;
+    HICON icon = nullptr;
+    ULONGLONG went = 0;
+    ComPtr<IDXGISwapChain1> chain;
+    ComPtr<ID3D11RenderTargetView> target;
+    UINT w = 0, h = 0;
+  };
+  using PartPtr = std::shared_ptr<Part>;
+  void say(int64_t wid, const char *what, const Room &r = {}) {
+    std::function<void(int64_t, const char *, const Room &)> fn;
+    {
+      std::lock_guard<std::mutex> l(tell_);
+      fn = cutSaid_;
+    }
+    if (fn) fn(wid, what, r);
+  }
+  PartPtr part(int64_t wid) const { // on the window's thread, which alone changes the list
+    for (const auto &p : parts_) if (p->c.wid == wid) return p;
+    return nullptr;
+  }
+  void drawAgain() {
+    {
+      std::lock_guard<std::mutex> l(pm_);
+      redraw_ = true;
+    }
+    again_.notify_one();
+  }
+  void drop(const PartPtr &p) {
+    {
+      std::lock_guard<std::mutex> l(pm_);
+      parts_.erase(std::remove(parts_.begin(), parts_.end(), p), parts_.end());
+      dead_.push_back(p);
+    }
+    again_.notify_one();
+    SetWindowLongPtrW(p->win, GWLP_USERDATA, 0);
+    DestroyWindow(p->win);
+    if (p->icon) DestroyIcon(p->icon);
+  }
+  void cut(const std::vector<Cut> &l) {
+    for (const auto &p : std::vector<PartPtr>(parts_))
+      if (std::none_of(l.begin(), l.end(), [&](const Cut &c) { return c.wid == p->c.wid; })) drop(p);
+    for (const Cut &c : l) {
+      if (const PartPtr p = part(c.wid)) {
+        if (p->c.title != c.title) SetWindowTextW(p->win, wide(c.title).c_str());
+        std::lock_guard<std::mutex> g(pm_);
+        p->c = c;
+        continue;
+      }
+      static const ATOM made = [] {
+        WNDCLASSW k{};
+        k.lpfnWndProc = [](HWND w, UINT m, WPARAM a, LPARAM b) -> LRESULT {
+          if (m == WM_NCCREATE) SetWindowLongPtrW(w, GWLP_USERDATA, LONG_PTR(reinterpret_cast<CREATESTRUCTW *>(b)->lpCreateParams));
+          if (const auto p = reinterpret_cast<Part *>(GetWindowLongPtrW(w, GWLP_USERDATA))) return p->view->cutHeard(*p, w, m, a, b);
+          return DefWindowProcW(w, m, a, b);
+        };
+        k.hInstance = GetModuleHandleW(nullptr), k.lpszClassName = L"TwinDeskApp";
+        k.hCursor = LoadCursorW(nullptr, MAKEINTRESOURCEW(32512)), k.hbrBackground = HBRUSH(GetStockObject(BLACK_BRUSH));
+        return RegisterClassW(&k);
+      }();
+      if (!made) return;
+      const PartPtr p = std::make_shared<Part>();
+      p->view = this, p->c = c;
+      p->hands.on(hands_.on());
+      p->hands.say = [this, wid = c.wid](const Hand &h) {
+        if (h.what == Hand::Blur) return;
+        if (h.what == Hand::Focus) return say(wid, "focus");
+        if (hands_.say) hands_.say(h);
+      };
+      p->win = CreateWindowExW(0, L"TwinDeskApp", wide(c.title).c_str(), WS_OVERLAPPEDWINDOW, CW_USEDEFAULT, CW_USEDEFAULT, 800, 600, nullptr, nullptr, GetModuleHandleW(nullptr), p.get());
+      if (!p->win) continue;
+      ImmAssociateContext(p->win, nullptr);
+      {
+        std::lock_guard<std::mutex> g(pm_);
+        parts_.push_back(p);
+      }
+      RECT r{};
+      GetWindowRect(p->win, &r);
+      Room at;
+      at.x = (double(r.left) + r.right) / 2, at.y = (double(r.top) + r.bottom) / 2;
+      say(c.wid, "made", at);
+    }
+    drawAgain();
+  }
+  void dressed(const Dress &d) {
+    const PartPtr p = part(d.wid);
+    if (!p) return;
+    p->mostW = std::max(1, int(d.w + 0.5)), p->mostH = std::max(1, int(d.h + 0.5)), p->aspect = d.aspect;
+    const SIZE s = around(p->win, p->mostW, p->mostH);
+    SetWindowPos(p->win, nullptr, 0, 0, s.cx, s.cy, SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE);
+    ShowWindow(p->win, SW_SHOW), SetForegroundWindow(p->win);
+    drawAgain();
+  }
+  void looks(const std::pair<int64_t, Look> &x) {
+    const PartPtr p = part(x.first);
+    if (!p) return;
+    const Look &l = x.second;
+    wear(p->win, {l.w, l.h, l.bgra, wide(l.app)}, p->icon);
+    ComPtr<IPropertyStore> s;
+    if (l.start.empty() || FAILED(SHGetPropertyStoreForWindow(p->win, IID_PPV_ARGS(&s)))) return;
+    const std::wstring words[] = {wide(l.start), l.ico.empty() ? L"" : wide(l.ico) + L",0", wide(l.name)}; // AppUserModel's RelaunchCommand, …IconResource, …DisplayNameResource
+    for (DWORD k = 0; k < 3; k++) {
+      if (words[k].empty()) continue;
+      const PROPERTYKEY id{{0x9f4c2855, 0x9f79, 0x4b39, {0xa8, 0xd0, 0xe1, 0xd4, 0x2d, 0xe1, 0xd5, 0xf3}}, k + 2};
+      PROPVARIANT v{};
+      v.vt = VT_LPWSTR, v.pwszVal = const_cast<wchar_t *>(words[k].c_str());
+      s->SetValue(id, v);
+    }
+    s->Commit();
+  }
+  // The largest it may be, in the middle: never full screen, never past the picture's own pixels.
+  static void largest(const Part &p) {
+    MONITORINFO m{};
+    m.cbSize = sizeof m;
+    if (!p.mostW || !GetMonitorInfoW(MonitorFromWindow(p.win, MONITOR_DEFAULTTONEAREST), &m)) return;
+    const SIZE s = around(p.win, p.mostW, p.mostH);
+    const RECT &a = m.rcWork;
+    SetWindowPos(p.win, nullptr, a.left + (a.right - a.left - s.cx) / 2, a.top + (a.bottom - a.top - s.cy) / 2, s.cx, s.cy, SWP_NOZORDER | SWP_NOACTIVATE);
+  }
+  Hands::Box box(const Part &p) const {
+    RECT r{};
+    GetClientRect(p.win, &r);
+    const uint64_t s = picture_;
+    return {double(r.right), double(r.bottom), p.c.w * std::max(1.0, double(s >> 32)), p.c.h * std::max(1.0, double(uint32_t(s))), p.c.x, p.c.y, p.c.w, p.c.h};
+  }
+  LRESULT cutHeard(Part &p, HWND w, UINT m, WPARAM a, LPARAM b) {
+    LRESULT done = 0;
+    if (p.win && hand(w, m, a, b, p.hands, p.win ? box(p) : Hands::Box{}, p.went, false, done)) return done;
+    switch (m) {
+      case WM_SETCURSOR:
+        if (LOWORD(b) != HTCLIENT || !p.hands.on()) break;
+        return SetCursor(nullptr), TRUE; // the picture has a pointer of its own
+      case WM_SETFOCUS: return p.hands.focus(true), 0;
+      case WM_KILLFOCUS: return p.hands.focus(false), 0;
+      case WM_GETMINMAXINFO:
+        if (p.mostW > 0) {
+          const SIZE s = around(w, p.mostW, p.mostH);
+          reinterpret_cast<MINMAXINFO *>(b)->ptMaxTrackSize = {s.cx, s.cy};
+        }
+        return 0;
+      case WM_SYSCOMMAND:
+        if ((a & 0xfff0) != SC_MAXIMIZE) break;
+        return largest(p), 0;
+      case WM_SIZING: { // its shape stays
+        if (p.aspect <= 0) break;
+        RECT &r = *reinterpret_cast<RECT *>(b);
+        const SIZE edge = around(w, 0, 0);
+        const double iw = double(r.right) - r.left - edge.cx, ih = double(r.bottom) - r.top - edge.cy;
+        const bool tall = a == WMSZ_TOP || a == WMSZ_BOTTOM;
+        const int cx = int((tall ? ih * p.aspect : iw) + 0.5) + edge.cx, cy = int((tall ? ih : iw / p.aspect) + 0.5) + edge.cy;
+        if (a == WMSZ_LEFT || a == WMSZ_TOPLEFT || a == WMSZ_BOTTOMLEFT) r.left = r.right - cx;
+        else r.right = r.left + cx;
+        if (a == WMSZ_TOP || a == WMSZ_TOPLEFT || a == WMSZ_TOPRIGHT) r.top = r.bottom - cy;
+        else r.bottom = r.top + cy;
+        return TRUE;
+      }
+      case WM_SIZE:
+        if (a != SIZE_MINIMIZED) drawAgain();
+        return 0;
+      case WM_DPICHANGED: {
+        const RECT &r = *reinterpret_cast<RECT *>(b);
+        return SetWindowPos(w, nullptr, r.left, r.top, r.right - r.left, r.bottom - r.top, SWP_NOZORDER | SWP_NOACTIVATE), 0;
+      }
+      case WM_CLOSE: {
+        const int64_t wid = p.c.wid;
+        p.hands.focus(false);
+        if (const PartPtr me = part(wid)) drop(me);
+        return say(wid, "closed"), 0;
+      }
+    }
+    return DefWindowProcW(w, m, a, b);
+  }
 
   // ---- an app's window, on its thread ----
 
@@ -196,7 +419,7 @@ private:
     if (fn) fn(at);
   }
   // A taskbar button of its own for each app, with the app's icon.
-  void dress(HWND w, const Icon &i) {
+  static void wear(HWND w, const Icon &i, HICON &held) {
     ComPtr<IPropertyStore> s;
     if (!i.app.empty() && SUCCEEDED(SHGetPropertyStoreForWindow(w, IID_PPV_ARGS(&s)))) {
       const PROPERTYKEY id{{0x9f4c2855, 0x9f79, 0x4b39, {0xa8, 0xd0, 0xe1, 0xd4, 0x2d, 0xe1, 0xd5, 0xf3}}, 5}; // AppUserModel.ID
@@ -213,7 +436,7 @@ private:
     DeleteObject(n.hbmColor), DeleteObject(n.hbmMask);
     if (!made) return;
     SendMessageW(w, WM_SETICON, ICON_BIG, LPARAM(made)), SendMessageW(w, WM_SETICON, ICON_SMALL, LPARAM(made));
-    if (const HICON was = std::exchange(icon_, made)) DestroyIcon(was);
+    if (const HICON was = std::exchange(held, made)) DestroyIcon(was);
   }
 
   static std::wstring wide(const std::string &t) {
@@ -271,9 +494,9 @@ private:
     SetWindowLongPtrW(w, GWL_STYLE, style & ~LONG_PTR(WS_OVERLAPPEDWINDOW));
     SetWindowPos(w, HWND_TOP, m.rcMonitor.left, m.rcMonitor.top, m.rcMonitor.right - m.rcMonitor.left, m.rcMonitor.bottom - m.rcMonitor.top, SWP_FRAMECHANGED);
   }
-  bool key(HWND w, WPARAM vk, LPARAM b, bool down) {
-    if (vk == VK_F9 && kind_ == Screen) return true; // today's window has its numbers there
-    if (vk == VK_F11 && kind_ == Screen) {
+  bool key(HWND w, WPARAM vk, LPARAM b, bool down, Hands &hands, bool screen) {
+    if (vk == VK_F9 && screen) return true; // today's window has its numbers there
+    if (vk == VK_F11 && screen) {
       if (down && !(b & (1 << 30))) full(w);
       return true;
     }
@@ -283,39 +506,49 @@ private:
       const UINT s = MapVirtualKeyW(UINT(vk), MAPVK_VK_TO_VSC_EX);
       scan = int(s & 0x7f), e0 = (s & 0xff00) == 0xe000;
     }
-    return hands_.key(keyOfScan(scan, e0), down);
+    return hands.key(keyOfScan(scan, e0), down);
   }
-  void pressed(HWND w, int which, bool down, LPARAM b) {
-    hands_.button(which, down, GET_X_LPARAM(b), GET_Y_LPARAM(b), box(w));
-    if (hands_.holds()) SetCapture(w); // a drag goes on outside the window
+  static void pressed(HWND w, int which, bool down, LPARAM b, Hands &hands, const Hands::Box &in) {
+    hands.button(which, down, GET_X_LPARAM(b), GET_Y_LPARAM(b), in);
+    if (hands.holds()) SetCapture(w); // a drag goes on outside the window
     else if (GetCapture() == w) ReleaseCapture();
   }
-  void rolled(HWND w, WPARAM a, LPARAM b, bool across) {
+  static void rolled(HWND w, WPARAM a, LPARAM b, bool across, Hands &hands, const Hands::Box &in) {
     POINT p{GET_X_LPARAM(b), GET_Y_LPARAM(b)};
     ScreenToClient(w, &p);
     const double by = GET_WHEEL_DELTA_WPARAM(a) * 100.0 / WHEEL_DELTA;
-    hands_.wheel(across ? by : 0, across ? 0 : -by, p.x, p.y, box(w));
+    hands.wheel(across ? by : 0, across ? 0 : -by, p.x, p.y, in);
   }
-  void went(HWND w, LPARAM b) { // a mouse may say it a thousand times a second
-    hands_.move(GET_X_LPARAM(b), GET_Y_LPARAM(b), box(w));
-    if (!hands_.waiting()) return;
+  static void went(HWND w, LPARAM b, Hands &hands, const Hands::Box &in, ULONGLONG &last) { // a mouse may say it a thousand times a second
+    hands.move(GET_X_LPARAM(b), GET_Y_LPARAM(b), in);
+    if (!hands.waiting()) return;
     const ULONGLONG now = GetTickCount64();
-    if (now - went_ >= 8) went_ = now, hands_.flush();
+    if (now - last >= 8) last = now, hands.flush();
     else SetTimer(w, 1, USER_TIMER_MINIMUM, nullptr);
   }
 
-  LRESULT heard(HWND w, UINT m, WPARAM a, LPARAM b) {
+  // The mouse and keys over one of our windows; false: something else.
+  bool hand(HWND w, UINT m, WPARAM a, LPARAM b, Hands &hands, const Hands::Box &in, ULONGLONG &last, bool screen, LRESULT &done) {
+    done = 0;
     switch (m) {
-      case WM_MOUSEMOVE: return went(w, b), 0;
-      case WM_TIMER: return KillTimer(w, 1), went_ = GetTickCount64(), hands_.flush(), 0;
-      case WM_LBUTTONDOWN: case WM_LBUTTONUP: return pressed(w, 0, m == WM_LBUTTONDOWN, b), 0;
-      case WM_RBUTTONDOWN: case WM_RBUTTONUP: return pressed(w, 1, m == WM_RBUTTONDOWN, b), 0;
-      case WM_MBUTTONDOWN: case WM_MBUTTONUP: return pressed(w, 2, m == WM_MBUTTONDOWN, b), 0;
-      case WM_XBUTTONDOWN: case WM_XBUTTONUP: return pressed(w, GET_XBUTTON_WPARAM(a) == XBUTTON1 ? 3 : 4, m == WM_XBUTTONDOWN, b), TRUE;
-      case WM_MOUSEWHEEL: case WM_MOUSEHWHEEL: return rolled(w, a, b, m == WM_MOUSEHWHEEL), 0;
-      case WM_KEYDOWN: case WM_SYSKEYDOWN: if (key(w, a, b, true)) return 0; break;
-      case WM_KEYUP: case WM_SYSKEYUP: if (key(w, a, b, false)) return 0; break;
-      case WM_SYSCHAR: if (hands_.on()) return 0; break; // else it rings, or opens the window's menu
+      case WM_MOUSEMOVE: return went(w, b, hands, in, last), true;
+      case WM_TIMER: return KillTimer(w, 1), last = GetTickCount64(), hands.flush(), true;
+      case WM_LBUTTONDOWN: case WM_LBUTTONUP: return pressed(w, 0, m == WM_LBUTTONDOWN, b, hands, in), true;
+      case WM_RBUTTONDOWN: case WM_RBUTTONUP: return pressed(w, 1, m == WM_RBUTTONDOWN, b, hands, in), true;
+      case WM_MBUTTONDOWN: case WM_MBUTTONUP: return pressed(w, 2, m == WM_MBUTTONDOWN, b, hands, in), true;
+      case WM_XBUTTONDOWN: case WM_XBUTTONUP: return pressed(w, GET_XBUTTON_WPARAM(a) == XBUTTON1 ? 3 : 4, m == WM_XBUTTONDOWN, b, hands, in), done = TRUE, true;
+      case WM_MOUSEWHEEL: case WM_MOUSEHWHEEL: return rolled(w, a, b, m == WM_MOUSEHWHEEL, hands, in), true;
+      case WM_KEYDOWN: case WM_SYSKEYDOWN: return key(w, a, b, true, hands, screen);
+      case WM_KEYUP: case WM_SYSKEYUP: return key(w, a, b, false, hands, screen);
+      case WM_SYSCHAR: return hands.on(); // else it rings, or opens the window's menu
+    }
+    return false;
+  }
+
+  LRESULT heard(HWND w, UINT m, WPARAM a, LPARAM b) {
+    LRESULT done = 0;
+    if (hand(w, m, a, b, hands_, box(w), went_, kind_ == Screen, done)) return done;
+    switch (m) {
       case WM_SETFOCUS: return kind_ == Menu ? void() : hands_.focus(true), 0;
       case WM_KILLFOCUS: return kind_ == Menu ? void() : hands_.focus(false), 0;
       case WM_MOUSEACTIVATE: if (kind_ == Menu) return MA_NOACTIVATE; break;
@@ -349,8 +582,21 @@ private:
       case kMost: return mostW_ = int(a), mostH_ = int(b), 0;
       case kIcon: {
         const std::unique_ptr<Icon> i(reinterpret_cast<Icon *>(b));
-        return dress(w, *i), 0;
+        return wear(w, *i, icon_), 0;
       }
+      case kCuts: {
+        const std::unique_ptr<std::vector<Cut>> l(reinterpret_cast<std::vector<Cut> *>(b));
+        return cut(*l), 0;
+      }
+      case kDress: {
+        const std::unique_ptr<Dress> d(reinterpret_cast<Dress *>(b));
+        return dressed(*d), 0;
+      }
+      case kLook: {
+        const std::unique_ptr<std::pair<int64_t, Look>> l(reinterpret_cast<std::pair<int64_t, Look> *>(b));
+        return looks(*l), 0;
+      }
+      case kHide: return GetWindowLongPtrW(w, GWL_STYLE) & WS_CAPTION ? void() : full(w), ShowWindow(w, SW_HIDE), 0;
       case WM_SETCURSOR: {
         POINT p{};
         if (kind_ != Screen || LOWORD(b) != HTCLIENT || !GetCursorPos(&p) || !ScreenToClient(w, &p) || !hands_.over(p.x, p.y, box(w))) break;
@@ -362,7 +608,10 @@ private:
         else if (std::exchange(small_, false)) tell("restored");
         where(w, false);
         return 0;
-      case kEnd: return DestroyWindow(w), 0;
+      case kEnd: {
+        for (const auto &p : std::vector<PartPtr>(parts_)) drop(p);
+        return DestroyWindow(w), 0;
+      }
       case kTitle: {
         const std::unique_ptr<std::wstring> t(reinterpret_cast<std::wstring *>(b));
         return SetWindowTextW(w, t->c_str()), 0;
@@ -486,8 +735,11 @@ private:
     D3D11_SAMPLER_DESC s{};
     s.Filter = D3D11_FILTER_MIN_MAG_MIP_LINEAR, s.AddressU = s.AddressV = s.AddressW = D3D11_TEXTURE_ADDRESS_CLAMP, s.MaxLOD = D3D11_FLOAT32_MAX;
     device_->CreateSamplerState(&s, &sampler_);
-    const D3D11_BUFFER_DESC c{16, D3D11_USAGE_DEFAULT, D3D11_BIND_CONSTANT_BUFFER, 0, 0, 0};
+    const D3D11_BUFFER_DESC c{32, D3D11_USAGE_DEFAULT, D3D11_BIND_CONSTANT_BUFFER, 0, 0, 0};
     device_->CreateBuffer(&c, nullptr, &fit_);
+    return chainOf(win_, chain_) && vert_ && frag_ && sampler_ && fit_;
+  }
+  bool chainOf(HWND w, ComPtr<IDXGISwapChain1> &to) {
     ComPtr<IDXGIDevice> d;
     ComPtr<IDXGIAdapter> a;
     ComPtr<IDXGIFactory2> factory;
@@ -500,9 +752,9 @@ private:
     x.Format = DXGI_FORMAT_B8G8R8A8_UNORM, x.SampleDesc.Count = 1, x.BufferUsage = DXGI_USAGE_RENDER_TARGET_OUTPUT, x.BufferCount = 2;
     x.SwapEffect = DXGI_SWAP_EFFECT_FLIP_DISCARD, x.Scaling = DXGI_SCALING_STRETCH;
     x.Flags = tear ? DXGI_SWAP_CHAIN_FLAG_ALLOW_TEARING : 0;
-    if (FAILED(factory->CreateSwapChainForHwnd(device_.Get(), win_, &x, nullptr, nullptr, &chain_))) return false;
-    factory->MakeWindowAssociation(win_, DXGI_MWA_NO_ALT_ENTER);
-    return vert_ && frag_ && sampler_ && fit_;
+    if (FAILED(factory->CreateSwapChainForHwnd(device_.Get(), w, &x, nullptr, nullptr, &to))) return false;
+    factory->MakeWindowAssociation(w, DXGI_MWA_NO_ALT_ENTER);
+    return true;
   }
 
   bool textures(UINT w, UINT h) {
@@ -575,37 +827,54 @@ private:
   }
 
   void show(ID3D11ShaderResourceView *y, ID3D11ShaderResourceView *c, float u, float v) {
+    lastY_ = y, lastC_ = c, lastU_ = std::min(u, 1.0f), lastV_ = std::min(v, 1.0f);
+    draw(win_, chain_, target_, cw_, ch_, Cut{0, 0, 0, 1, 1, {}});
+    showParts();
+  }
+  void showParts() { // under m_
+    if (!canDraw_) return;
+    std::vector<std::pair<PartPtr, Cut>> l;
+    {
+      std::lock_guard<std::mutex> g(pm_);
+      if (closing_) return;
+      for (const auto &p : parts_) l.push_back({p, p->c});
+    }
+    for (const auto &[p, cut] : l) if (p->chain || chainOf(p->win, p->chain)) draw(p->win, p->chain, p->target, p->w, p->h, cut);
+  }
+  // The picture, or the part of it that `part` is, as large as it goes into a window.
+  void draw(HWND win, ComPtr<IDXGISwapChain1> &chain, ComPtr<ID3D11RenderTargetView> &target, UINT &cw, UINT &ch, const Cut &part) {
     RECT r{};
-    GetClientRect(win_, &r);
+    GetClientRect(win, &r);
     const UINT w = UINT(r.right), h = UINT(r.bottom);
     if (!w || !h) return; // minimised
-    if (!target_ || w != cw_ || h != ch_) {
-      target_.Reset();
+    if (!target || w != cw || h != ch) {
+      target.Reset();
       context_->ClearState();
-      chain_->ResizeBuffers(0, w, h, DXGI_FORMAT_UNKNOWN, tear_ ? DXGI_SWAP_CHAIN_FLAG_ALLOW_TEARING : 0);
+      chain->ResizeBuffers(0, w, h, DXGI_FORMAT_UNKNOWN, tear_ ? DXGI_SWAP_CHAIN_FLAG_ALLOW_TEARING : 0);
       ComPtr<ID3D11Texture2D> back;
-      if (FAILED(chain_->GetBuffer(0, IID_PPV_ARGS(&back))) || FAILED(device_->CreateRenderTargetView(back.Get(), nullptr, &target_))) return;
-      cw_ = w, ch_ = h;
+      if (FAILED(chain->GetBuffer(0, IID_PPV_ARGS(&back))) || FAILED(device_->CreateRenderTargetView(back.Get(), nullptr, &target))) return;
+      cw = w, ch = h;
     }
-    const float by = std::min(float(w) / w_, float(h) / h_);
-    const float fit[4] = {w_ * by / w, h_ * by / h, std::min(u, 1.0f), std::min(v, 1.0f)};
+    const float black[4] = {0, 0, 0, 1};
+    context_->ClearRenderTargetView(target.Get(), black);
+    if (!lastY_ || w_ < 1 || h_ < 1) return void(chain->Present(0, tear_ ? DXGI_PRESENT_ALLOW_TEARING : 0));
+    const float pw = float(w_ * part.w), ph = float(h_ * part.h), by = std::min(float(w) / pw, float(h) / ph);
+    const float fit[8] = {pw * by / w, ph * by / h, lastU_ * float(part.w), lastV_ * float(part.h), lastU_ * float(part.x), lastV_ * float(part.y), 0, 0};
     context_->UpdateSubresource(fit_.Get(), 0, nullptr, fit, 0, 0);
     const D3D11_VIEWPORT port{0, 0, float(w), float(h), 0, 1};
-    const float black[4] = {0, 0, 0, 1};
-    context_->ClearRenderTargetView(target_.Get(), black);
-    context_->OMSetRenderTargets(1, target_.GetAddressOf(), nullptr);
+    context_->OMSetRenderTargets(1, target.GetAddressOf(), nullptr);
     context_->RSSetViewports(1, &port);
     context_->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLESTRIP);
     context_->VSSetShader(vert_.Get(), nullptr, 0);
     context_->VSSetConstantBuffers(0, 1, fit_.GetAddressOf());
     context_->PSSetShader(frag_.Get(), nullptr, 0);
-    ID3D11ShaderResourceView *views[2] = {y, c};
+    ID3D11ShaderResourceView *views[2] = {lastY_.Get(), lastC_.Get()};
     context_->PSSetShaderResources(0, 2, views);
     context_->PSSetSamplers(0, 1, sampler_.GetAddressOf());
     context_->Draw(4, 0);
     ID3D11ShaderResourceView *none[2] = {};
     context_->PSSetShaderResources(0, 2, none);
-    chain_->Present(0, tear_ ? DXGI_PRESENT_ALLOW_TEARING : 0);
+    chain->Present(0, tear_ ? DXGI_PRESENT_ALLOW_TEARING : 0);
   }
 
   void pump(const std::string &title, std::promise<HWND> &made) {
@@ -652,7 +921,13 @@ private:
   HICON icon_ = nullptr;
   bool ok_ = false, canDraw_ = false, tear_ = false;
   std::promise<bool> started_;
-  std::promise<void> quit_;
+  std::mutex pm_; // held for moments, and never while m_ is waited for; the window's thread takes only this one
+  std::condition_variable again_;
+  bool over_ = false, redraw_ = false, closing_ = false;
+  std::vector<PartPtr> parts_, dead_; // dead_: what was drawn there is still to go
+  std::function<void(int64_t, const char *, const Room &)> cutSaid_; // under tell_
+  ComPtr<ID3D11ShaderResourceView> lastY_, lastC_; // the picture shown now
+  float lastU_ = 1, lastV_ = 1;
   std::thread media_, pump_;
   HWND win_ = nullptr;
   ComPtr<ID3D11Device> device_;

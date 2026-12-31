@@ -1,5 +1,6 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
 #include "screens.h"
+#include <utility>
 #include "crypto.h"
 #include "screencodec.h"
 #include <cstdlib>
@@ -424,13 +425,11 @@ Screen::Hooks Screens::screenHooks() {
   h.change = [this] { input(); if (on_.change) on_.change(); };
   h.window = [this] { return window_; };
   h.open = [this] { openWindow(); };
-  h.hide = [this] { // the program goes with its window
-    letGo(), touch_ = false;
-    if (watched_) on_.send({{"t", "tds.leave"}, {"session", watched_}});
-    watched_ = 0, watching_ = in_ = Json();
-    viewer_.reset();
-    window_ = {};
-    screen_.stop(on_.peerName());
+  h.apps = [this] { return on_.apps && on_.apps(); };
+  h.hide = [this] { // the program goes with its window, if no app there needs it
+    if (!viewer_ || !on_.apps || !on_.apps()) return endViewer();
+    viewer_->say({{"op", "hide"}});
+    quiet_ = true, window_ = {true, false, false};
     screen_.windowChanged();
   };
   h.title = [this](const std::string &t) { title_ = t, sayTitle(); };
@@ -439,6 +438,28 @@ Screen::Hooks Screens::screenHooks() {
     return std::make_pair(0, 0);
   };
   return h;
+}
+
+void Screens::endViewer() {
+  letGo(), touch_ = false;
+  if (watched_) on_.send({{"t", "tds.leave"}, {"session", watched_}});
+  watched_ = 0, watching_ = in_ = Json();
+  viewer_.reset();
+  window_ = {}, quiet_ = false;
+  screen_.stop(on_.peerName());
+  screen_.windowChanged();
+}
+
+void Screens::cuts(const Json &list) {
+  cuts_ = list;
+  if (viewer_) viewer_->say({{"op", "cuts"}, {"list", cuts_}});
+}
+void Screens::ensureHidden() {
+  if (!viewer_) openWindow(true);
+}
+void Screens::appsChanged() {
+  if (quiet_ && !(on_.apps && on_.apps())) return loop_.post([this, alive = alive_] { if (*alive && quiet_ && !(on_.apps && on_.apps())) endViewer(); });
+  screen_.windowChanged();
 }
 
 void Screens::sayTitle() {
@@ -452,9 +473,16 @@ void Screens::applyAudio() {
   viewer_->say({{"op", "audio"}, {"on", audio_ && p["on"].yes()}, {"volume", p["volume"]}});
 }
 
-void Screens::openWindow() {
-  if (viewer_) return viewer_->say({{"op", "front"}});
-  viewer_ = std::make_unique<Child>(loop_, std::vector<std::string>{program_, "view"}, [this](const Json &m) { viewerSaid(m); }, [this, alive = alive_] {
+void Screens::openWindow(bool quiet) {
+  if (viewer_) {
+    viewer_->say({{"op", "front"}});
+    if (std::exchange(quiet_, false)) window_ = {true, true, false}, screen_.windowChanged();
+    return;
+  }
+  quiet_ = quiet;
+  std::vector<std::string> view{program_, "view"};
+  if (quiet) view.push_back("hidden");
+  viewer_ = std::make_unique<Child>(loop_, view, [this](const Json &m) { viewerSaid(m); }, [this, alive = alive_] {
     loop_.post([this, alive, was = viewer_.get()] { if (*alive && viewer_ && viewer_.get() == was) screen_.windowClosed(); });
   });
   window_ = {true, false, false}; // shown when it says so
@@ -462,6 +490,7 @@ void Screens::openWindow() {
   title_ = on_.peerName().empty() ? "TwinDesk" : on_.peerName();
   sayTitle();
   applyAudio();
+  if (!cuts_.list().empty()) cuts(Json(cuts_));
 }
 
 // Our mouse and keys over the shown screen (windows/screen.js): while it's on, the other side takes them, and they aren't crossing.
@@ -496,6 +525,7 @@ void Screens::viewerSaid(const Json &m) {
   if (say.is("window")) {
     if (m["what"].is("closed")) return loop_.post([this, alive = alive_, was = viewer_.get()] { if (*alive && viewer_ && viewer_.get() == was) screen_.windowClosed(); });
     if (m["what"].is("failed")) return; // the program ends too
+    if (quiet_) return;
     window_.shown = true, window_.minimized = m["what"].is("minimized");
     return screen_.windowChanged();
   }
@@ -503,6 +533,8 @@ void Screens::viewerSaid(const Json &m) {
     if (on_.focus && screen_.view()["state"].is("on")) on_.focus(m["on"].yes());
     return;
   }
+  if (say.is("cut")) return on_.cut ? on_.cut(m) : void();
+  if (m["t"].is("app.focus")) return on_.send(m);
   if (m["t"].s().rfind("in.", 0) == 0) return touched(m);
   if (watching_.kind() == Json::Number && m["session"].kind() == Json::Number && m["session"].num() == watching_.num()) {
     if (m["t"].is("rtc.answer") || m["t"].is("rtc.ice")) return on_.send(m);

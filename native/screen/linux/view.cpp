@@ -5,10 +5,13 @@
 #include "../screen.h"
 #include <SDL.h>
 #include <SDL_syswm.h>
+#include <X11/Xutil.h>
 #include <array>
 #include <atomic>
+#include <cmath>
 #include <condition_variable>
 #include <deque>
+#include <list>
 #include <mutex>
 #include <thread>
 #include <utility>
@@ -82,7 +85,10 @@ public:
     std::lock_guard<std::mutex> l(m_);
     hand_ = fn;
   }
-  void input(bool on) override { hands_.on(on); }
+  void input(bool on) override {
+    hands_.on(on);
+    later([this, on] { for (auto &p : parts_) p->hands.on(on); });
+  }
 
   void place(int x, int y, int w, int h, bool first) override {
     std::lock_guard<std::mutex> l(m_);
@@ -105,8 +111,176 @@ public:
     std::lock_guard<std::mutex> l(m_);
     placed_ = fn;
   }
+  void cuts(const std::vector<Cut> &l) override { later([this, l] { cut(l); }); }
+  void dress(int64_t wid, double w, double h, double aspect) override { later([this, wid, w, h, aspect] { if (Part *p = part(wid)) dressed(*p, w, h, aspect); }); }
+  void look(int64_t wid, const Look &l) override {
+    if (l.w < 1 || l.h < 1 || l.w > 256 || l.h > 256 || l.bgra.size() != size_t(l.w) * l.h * 4) return;
+    later([this, wid, l = Look(l)]() mutable { if (Part *p = part(wid)) drawn(p->win, l.bgra, l.w, l.h); });
+  }
+  void onCut(std::function<void(int64_t, const char *, const Room &)> fn) override {
+    std::lock_guard<std::mutex> l(m_);
+    cutSaid_ = fn;
+  }
+  void hide() override { later([this] { if (win_) SDL_SetWindowFullscreen(win_, 0), SDL_HideWindow(win_); }); }
 
 private:
+  // One app cut out of the picture: its window, all on the thread.
+  struct Part {
+    Cut c;
+    SDL_Window *win = nullptr;
+    SDL_Renderer *renderer = nullptr;
+    SDL_Texture *texture = nullptr;
+    SDL_Rect from{}; // the texture's part of the picture, whole pairs of pixels
+    Uint32 format = 0;
+    Hands hands;
+    bool hidden = false;
+    int mostW = 0, mostH = 0;
+    ~Part() {
+      if (texture) SDL_DestroyTexture(texture);
+      if (renderer) SDL_DestroyRenderer(renderer);
+      if (win) SDL_DestroyWindow(win);
+    }
+  };
+  void later(std::function<void()> fn) {
+    std::lock_guard<std::mutex> l(m_);
+    do_.push_back(std::move(fn));
+    wake_.notify_one();
+  }
+  Part *part(int64_t wid) {
+    for (auto &p : parts_) if (p->c.wid == wid) return p.get();
+    return nullptr;
+  }
+  static void drawn(SDL_Window *w, std::string &px, int iw, int ih) {
+    if (SDL_Surface *s = SDL_CreateRGBSurfaceWithFormatFrom(px.data(), iw, ih, 32, iw * 4, SDL_PIXELFORMAT_ARGB8888)) SDL_SetWindowIcon(w, s), SDL_FreeSurface(s);
+  }
+  void say(int64_t wid, const char *what, const Room &r = {}) {
+    std::function<void(int64_t, const char *, const Room &)> fn;
+    {
+      std::lock_guard<std::mutex> l(m_);
+      fn = cutSaid_;
+    }
+    if (fn) fn(wid, what, r);
+  }
+  static bool points() { // its sizes are points; X11's are pixels
+    const char *d = SDL_GetCurrentVideoDriver();
+    return d && !strcmp(d, "wayland");
+  }
+  static Room room(SDL_Window *w) {
+    Room r;
+    int x = 0, y = 0, iw = 0, ih = 0;
+    SDL_GetWindowPosition(w, &x, &y), SDL_GetWindowSize(w, &iw, &ih);
+    r.x = x + iw / 2, r.y = y + ih / 2, r.pixels = !points();
+    return r;
+  }
+  void cut(const std::vector<Cut> &l) {
+    if (!win_) return;
+    parts_.remove_if([&](auto &p) { return std::none_of(l.begin(), l.end(), [&](const Cut &c) { return c.wid == p->c.wid; }); });
+    for (const Cut &c : l) {
+      if (Part *p = part(c.wid)) {
+        if (p->c.title != c.title) SDL_SetWindowTitle(p->win, c.title.c_str());
+        p->c = c;
+        upload(*p), show(*p);
+        continue;
+      }
+      auto p = std::make_unique<Part>();
+      p->c = c;
+      p->win = SDL_CreateWindow(c.title.c_str(), SDL_WINDOWPOS_UNDEFINED, SDL_WINDOWPOS_UNDEFINED, 800, 600, SDL_WINDOW_RESIZABLE | SDL_WINDOW_ALLOW_HIGHDPI | SDL_WINDOW_HIDDEN);
+      if (!p->win) continue;
+      p->renderer = SDL_CreateRenderer(p->win, -1, SDL_RENDERER_ACCELERATED);
+      if (!p->renderer) p->renderer = SDL_CreateRenderer(p->win, -1, SDL_RENDERER_SOFTWARE);
+      p->hands.on(hands_.on());
+      p->hands.say = [this, wid = c.wid](const Hand &h) {
+        if (h.what == Hand::Blur) return;
+        if (h.what == Hand::Focus) return say(wid, "focus");
+        if (hands_.say) hands_.say(h);
+      };
+      const Room r = room(p->win);
+      upload(*p);
+      parts_.push_back(std::move(p));
+      say(c.wid, "made", r);
+    }
+  }
+  void dressed(Part &p, double w, double h, double aspect) {
+    p.mostW = std::max(1, int(w + 0.5)), p.mostH = std::max(1, int(h + 0.5));
+    SDL_SetWindowSize(p.win, p.mostW, p.mostH);
+    SDL_SetWindowMaximumSize(p.win, p.mostW, p.mostH);
+    SDL_SysWMinfo i;
+    SDL_VERSION(&i.version);
+    if (SDL_GetWindowWMInfo(p.win, &i) && i.subsystem == SDL_SYSWM_X11 && aspect > 0) { // its shape stays
+      XSizeHints s{};
+      long got = 0;
+      XGetWMNormalHints(i.info.x11.display, i.info.x11.window, &s, &got);
+      s.flags |= PAspect;
+      s.min_aspect.x = s.max_aspect.x = int(aspect * 10000 + 0.5), s.min_aspect.y = s.max_aspect.y = 10000;
+      XSetWMNormalHints(i.info.x11.display, i.info.x11.window, &s);
+    }
+    SDL_ShowWindow(p.win), SDL_RaiseWindow(p.win);
+    show(p);
+  }
+  // The largest it may be, in the middle: never full screen, never past the picture's own pixels.
+  void largest(Part &p) {
+    SDL_RestoreWindow(p.win);
+    if (!p.mostW) return;
+    SDL_Rect a;
+    if (SDL_GetDisplayUsableBounds(std::max(0, SDL_GetWindowDisplayIndex(p.win)), &a) < 0) return;
+    int top = 0, left = 0, bottom = 0, right = 0;
+    SDL_GetWindowBordersSize(p.win, &top, &left, &bottom, &right);
+    SDL_SetWindowSize(p.win, p.mostW, p.mostH);
+    SDL_SetWindowPosition(p.win, a.x + (a.w - p.mostW - left - right) / 2 + left, a.y + (a.h - p.mostH - top - bottom) / 2 + top);
+  }
+  Hands::Box box(const Part &p) const {
+    int w = 0, h = 0;
+    SDL_GetWindowSize(p.win, &w, &h);
+    return {double(w), double(h), p.c.w * std::max(1, tw_), p.c.h * std::max(1, th_), p.c.x, p.c.y, p.c.w, p.c.h};
+  }
+  void upload(Part &p) {
+    const AVFrame *f = last_;
+    if (!p.renderer || !f || !f->width) return;
+    const bool nv = f->format == AV_PIX_FMT_NV12;
+    const Uint32 format = nv ? SDL_PIXELFORMAT_NV12 : SDL_PIXELFORMAT_IYUV;
+    const int x = std::clamp(int(p.c.x * f->width), 0, f->width - 2) & ~1, y = std::clamp(int(p.c.y * f->height), 0, f->height - 2) & ~1;
+    SDL_Rect r{x, y, std::min((int(std::ceil((p.c.x + p.c.w) * f->width)) - x + 1) & ~1, (f->width - x) & ~1), std::min((int(std::ceil((p.c.y + p.c.h) * f->height)) - y + 1) & ~1, (f->height - y) & ~1)};
+    r.w = std::max(2, r.w), r.h = std::max(2, r.h);
+    if (!p.texture || p.from.w != r.w || p.from.h != r.h || p.format != format) {
+      if (p.texture) SDL_DestroyTexture(p.texture);
+      p.texture = SDL_CreateTexture(p.renderer, format, SDL_TEXTUREACCESS_STREAMING, r.w, r.h), p.format = format;
+    }
+    p.from = r;
+    if (!p.texture) return;
+    const uint8_t *l = f->data[0] + ptrdiff_t(y) * f->linesize[0] + x;
+    if (nv) SDL_UpdateNVTexture(p.texture, nullptr, l, f->linesize[0], f->data[1] + ptrdiff_t(y / 2) * f->linesize[1] + x, f->linesize[1]);
+    else SDL_UpdateYUVTexture(p.texture, nullptr, l, f->linesize[0], f->data[1] + ptrdiff_t(y / 2) * f->linesize[1] + x / 2, f->linesize[1], f->data[2] + ptrdiff_t(y / 2) * f->linesize[2] + x / 2, f->linesize[2]);
+  }
+  void show(Part &p) {
+    if (!p.renderer) return;
+    SDL_SetRenderDrawColor(p.renderer, 0, 0, 0, 255);
+    SDL_RenderClear(p.renderer);
+    if (p.texture && last_ && last_->width) {
+      int w = 0, h = 0;
+      SDL_GetRendererOutputSize(p.renderer, &w, &h);
+      const double pw = p.c.w * last_->width, ph = p.c.h * last_->height, by = std::min(w / pw, h / ph);
+      const SDL_Rect in{int(p.c.x * last_->width + 0.5) - p.from.x, int(p.c.y * last_->height + 0.5) - p.from.y, std::max(1, int(pw + 0.5)), std::max(1, int(ph + 0.5))};
+      SDL_Rect at{0, 0, int(pw * by + 0.5), int(ph * by + 0.5)};
+      at.x = (w - at.w) / 2, at.y = (h - at.h) / 2;
+      SDL_RenderCopy(p.renderer, p.texture, &in, &at);
+    }
+    SDL_RenderPresent(p.renderer);
+  }
+  Part *of(Uint32 id) {
+    for (auto &p : parts_) if (SDL_GetWindowID(p->win) == id) return p.get();
+    return nullptr;
+  }
+  static Uint32 whose(const SDL_Event &e) {
+    switch (e.type) {
+      case SDL_WINDOWEVENT: return e.window.windowID;
+      case SDL_MOUSEMOTION: return e.motion.windowID;
+      case SDL_MOUSEBUTTONDOWN: case SDL_MOUSEBUTTONUP: return e.button.windowID;
+      case SDL_MOUSEWHEEL: return e.wheel.windowID;
+      case SDL_KEYDOWN: case SDL_KEYUP: return e.key.windowID;
+    }
+    return 0;
+  }
+
   struct Want {
     int x = 0, y = 0, w = 0, h = 0;
     bool first = false, new_ = false;
@@ -144,6 +318,7 @@ private:
     if (window_ && kind_ == Screen) openWindow(), tell(win_ ? "shown" : "failed");
     AVPacket *pkt = av_packet_alloc();
     AVFrame *f = av_frame_alloc(), *soft = av_frame_alloc();
+    last_ = av_frame_alloc();
     while (!stop_) {
       In in;
       bool more = false, clear = false, front = false;
@@ -152,11 +327,13 @@ private:
       Want want;
       bool limit = false;
       int iconW = 0, iconH = 0;
+      std::vector<std::function<void()>> todo;
       {
         std::unique_lock<std::mutex> l(m_);
-        wake_.wait_for(l, std::chrono::milliseconds(window_ ? 10 : 100), [&] { return stop_ || clear_ || retitle_ || front_ || full_ >= 0 || top_ >= 0 || want_.new_ || limit_ || !icon_.empty() || !in_.empty(); });
+        wake_.wait_for(l, std::chrono::milliseconds(window_ ? 10 : 100), [&] { return stop_ || clear_ || retitle_ || front_ || full_ >= 0 || top_ >= 0 || !do_.empty() || want_.new_ || limit_ || !icon_.empty() || !in_.empty(); });
         if (!in_.empty()) in = std::move(in_.front()), in_.pop_front();
         more = !in_.empty();
+        std::swap(todo, do_);
         std::swap(clear, clear_), std::swap(front, front_), std::swap(full, full_), std::swap(top, top_);
         if (std::exchange(retitle_, false)) title = title_;
         std::swap(want, want_), std::swap(icon, icon_), std::swap(limit, limit_), mostW = mostW_, mostH = mostH_, iconW = iconW_, iconH = iconH_;
@@ -168,8 +345,8 @@ private:
         SDL_SetWindowSize(win_, want.w, want.h);
       }
       if (win_ && limit) SDL_SetWindowMaximumSize(win_, std::max(1, mostW), std::max(1, mostH));
-      if (win_ && !icon.empty())
-        if (SDL_Surface *s = SDL_CreateRGBSurfaceWithFormatFrom(icon.data(), iconW, iconH, 32, iconW * 4, SDL_PIXELFORMAT_ARGB8888)) SDL_SetWindowIcon(win_, s), SDL_FreeSurface(s);
+      if (win_ && !icon.empty()) drawn(win_, icon, iconW, iconH);
+      for (const auto &fn : todo) fn();
       events();
       if (win_ && !title.empty()) SDL_SetWindowTitle(win_, title.c_str());
       if (win_ && front) SDL_ShowWindow(win_), SDL_RestoreWindow(win_), SDL_RaiseWindow(win_);
@@ -178,6 +355,8 @@ private:
       if (clear) {
         avcodec_free_context(&ctx_);
         if (texture_) SDL_DestroyTexture(texture_), texture_ = nullptr;
+        av_frame_unref(last_);
+        for (auto &p : parts_) show(*p);
         present();
       }
       if (!in.len) continue;
@@ -195,14 +374,19 @@ private:
           if (av_hwframe_transfer_data(soft, f, 0) < 0) continue;
           show = soft;
         }
-        if (!more) draw(show); // a newer one is here already
+        if (!more) { // a newer one is here already
+          draw(show);
+          if (win_) av_frame_unref(last_), av_frame_ref(last_, show);
+          for (auto &p : parts_) upload(*p), this->show(*p);
+        }
         if (pixels) hand(show);
         if (decoded) decoded(uint32_t(f->pts), f->width, f->height);
       }
     }
-    av_frame_free(&f), av_frame_free(&soft), av_packet_free(&pkt);
+    av_frame_free(&f), av_frame_free(&soft), av_frame_free(&last_), av_packet_free(&pkt);
     avcodec_free_context(&ctx_);
     av_buffer_unref(&device_);
+    parts_.clear();
     if (texture_) SDL_DestroyTexture(texture_);
     if (renderer_) SDL_DestroyRenderer(renderer_);
     if (win_) SDL_DestroyWindow(win_), SDL_QuitSubSystem(SDL_INIT_VIDEO);
@@ -259,8 +443,13 @@ private:
     if (!win_) return;
     SDL_Event e;
     while (SDL_PollEvent(&e)) {
+      if (Part *p = parts_.empty() ? nullptr : of(whose(e))) {
+        const int64_t wid = p->c.wid;
+        if (!happened(*p, e)) parts_.remove_if([&](auto &x) { return x.get() == p; }), say(wid, "closed");
+        continue;
+      }
       if (e.type != SDL_WINDOWEVENT) {
-        hand(e);
+        hand(e, hands_, box());
         continue;
       }
       if (e.window.event == SDL_WINDOWEVENT_EXPOSED) present();
@@ -272,8 +461,13 @@ private:
     }
     if (kind_ != Screen) where();
     hands_.flush();
+    for (auto &p : parts_) p->hands.flush();
     int x = 0, y = 0;
     SDL_GetMouseState(&x, &y);
+    if (SDL_Window *over = parts_.empty() ? nullptr : SDL_GetMouseFocus(); over && over != win_) { // the picture has a pointer of its own
+      if (hands_.on() != hidden_) hidden_ = !hidden_, SDL_ShowCursor(hidden_ ? SDL_DISABLE : SDL_ENABLE);
+      return;
+    }
     if (const bool hide = kind_ == Screen && hands_.over(x, y, box()); hide != hidden_) hidden_ = hide, SDL_ShowCursor(hide ? SDL_DISABLE : SDL_ENABLE);
   }
   Hands::Box box() const {
@@ -281,13 +475,25 @@ private:
     SDL_GetWindowSize(win_, &w, &h);
     return {double(w), double(h), double(tw_), double(th_)};
   }
-  void hand(const SDL_Event &e) {
-    if (e.type == SDL_MOUSEMOTION) hands_.move(e.motion.x, e.motion.y, box());
+  bool happened(Part &p, const SDL_Event &e) { // false: closed
+    if (e.type != SDL_WINDOWEVENT) return hand(e, p.hands, box(p)), true;
+    switch (e.window.event) {
+      case SDL_WINDOWEVENT_CLOSE: return p.hands.focus(false), false;
+      case SDL_WINDOWEVENT_EXPOSED: case SDL_WINDOWEVENT_SIZE_CHANGED: show(p); break;
+      case SDL_WINDOWEVENT_MAXIMIZED: largest(p); break;
+      case SDL_WINDOWEVENT_FOCUS_GAINED: p.hands.focus(true); break;
+      case SDL_WINDOWEVENT_FOCUS_LOST: p.hands.focus(false); break;
+    }
+    return true;
+  }
+  void hand(const SDL_Event &e, Hands &hands, const Hands::Box &in) {
+    const bool screen = kind_ == Screen && &hands == &hands_;
+    if (e.type == SDL_MOUSEMOTION) hands.move(e.motion.x, e.motion.y, in);
     else if (e.type == SDL_MOUSEBUTTONDOWN || e.type == SDL_MOUSEBUTTONUP) {
       const int b = e.button.button == SDL_BUTTON_LEFT ? 0 : e.button.button == SDL_BUTTON_RIGHT ? 1 : e.button.button == SDL_BUTTON_MIDDLE ? 2 : e.button.button == SDL_BUTTON_X1 ? 3 : e.button.button == SDL_BUTTON_X2 ? 4 : -1;
       if (b < 0) return;
-      hands_.button(b, e.type == SDL_MOUSEBUTTONDOWN, e.button.x, e.button.y, box());
-      SDL_CaptureMouse(hands_.holds() ? SDL_TRUE : SDL_FALSE); // a drag goes on outside the window
+      hands.button(b, e.type == SDL_MOUSEBUTTONDOWN, e.button.x, e.button.y, in);
+      SDL_CaptureMouse(hands.holds() ? SDL_TRUE : SDL_FALSE); // a drag goes on outside the window
     } else if (e.type == SDL_MOUSEWHEEL) {
 #if SDL_VERSION_ATLEAST(2, 0, 18)
       const double dx = e.wheel.preciseX, dy = e.wheel.preciseY;
@@ -296,11 +502,11 @@ private:
 #endif
       int x = 0, y = 0;
       SDL_GetMouseState(&x, &y);
-      hands_.wheel(dx * 100, -dy * 100, x, y, box());
+      hands.wheel(dx * 100, -dy * 100, x, y, in);
     } else if (e.type == SDL_KEYDOWN || e.type == SDL_KEYUP) {
       const int k = e.key.keysym.scancode;
-      if (k == SDL_SCANCODE_F9 && kind_ == Screen) return; // today's window has its numbers there
-      if (k != SDL_SCANCODE_F11 || kind_ != Screen) return (void)hands_.key(keyOfUsage(k), e.type == SDL_KEYDOWN);
+      if (k == SDL_SCANCODE_F9 && screen) return; // today's window has its numbers there
+      if (k != SDL_SCANCODE_F11 || !screen) return (void)hands.key(keyOfUsage(k), e.type == SDL_KEYDOWN);
       if (e.type == SDL_KEYDOWN && !e.key.repeat) SDL_SetWindowFullscreen(win_, SDL_GetWindowFlags(win_) & SDL_WINDOW_FULLSCREEN_DESKTOP ? 0 : SDL_WINDOW_FULLSCREEN_DESKTOP);
     }
   }
@@ -401,7 +607,11 @@ private:
   AVBufferRef *device_ = nullptr;
   uint8_t codec_ = 0;
   Hands hands_;
-  bool opened_ = false; // the thread's, as the next
+  std::vector<std::function<void()>> do_; // under m_, as the next
+  std::function<void(int64_t, const char *, const Room &)> cutSaid_;
+  std::list<std::unique_ptr<Part>> parts_; // the thread's, as those after it
+  AVFrame *last_ = nullptr; // the picture shown now
+  bool opened_ = false;
   std::array<uint64_t, 10> where_{};
   bool hidden_ = false; // our own pointer, over the picture
   SDL_Window *win_ = nullptr;

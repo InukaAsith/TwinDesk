@@ -15,16 +15,19 @@ S iconData(const Json &a) {
   if (v.size() <= 22 || v.size() > 16 * 1024 * 1024) return {};
   return v.substr(22);
 }
+S iconPath(const S &dir, const S &app, bool win) {
+  S id = app;
+  for (char &c : id)
+    if (!(c >= 'A' && c <= 'Z') && !(c >= 'a' && c <= 'z') && !(c >= '0' && c <= '9') && c != '_' && c != '.' && c != '-') c = '_';
+  return places::join(dir, win ? id + ".ico" : "mac-" + MacApps::key(app) + ".png");
+}
 S iconFile(const S &dir, const Json &app, bool win) {
   auto data = js::unbase64(iconData(app));
   auto size = clip::pngSize(data);
   if (!size || size->w * size->h > 1024 * 1024) return {};
   auto image = png::open(data);
   if (!image || !places::folder(dir).empty()) return {};
-  S id = app["id"].s();
-  for (char &c : id)
-    if (!(c >= 'A' && c <= 'Z') && !(c >= 'a' && c <= 'z') && !(c >= '0' && c <= '9') && c != '_' && c != '.' && c != '-') c = '_';
-  auto path = places::join(dir, win ? id + ".ico" : "mac-" + MacApps::key(app["id"].s()) + ".png");
+  auto path = iconPath(dir, app["id"].s(), win);
   if (places::plain(path)) return path;
   auto pixels = win ? 64 : 128;
   auto bitmap = png::sized(*image, pixels, pixels);
@@ -43,6 +46,13 @@ S iconFile(const S &dir, const Json &app, bool win) {
     png = head + png;
   }
   return places::create(path, png).empty() ? path : "";
+}
+Json link(const Json &a, const S &peer, const std::vector<S> &start, const S &icon) {
+  Json o = MacApps::shortcut(a, peer, start.at(0), icon);
+  S args;
+  for (size_t k = 1; k < start.size(); k++) args += '"' + start[k] + "\" ";
+  o.set("args", args + o["args"].s());
+  return o;
 }
 }
 AppMacApps::AppMacApps(AppPart p, Hooks h) : p_(std::move(p)), h_(std::move(h)) {
@@ -121,7 +131,8 @@ bool AppMacApps::event(const Json &v) {
 }
 void AppMacApps::write(const Json &a, std::function<void(S)> done) {
   const bool win = h_.windows;
-  auto menu = h_.menu, peer = h_.peerName(), target = h_.launcher, dir = (p_.data / "app-icons").u8string();
+  const auto target = h_.launcher;
+  auto menu = h_.menu, peer = h_.peerName(), dir = (p_.data / "app-icons").u8string();
   auto life = std::weak_ptr<bool>(alive_);
   h_.disk.run([this, life, a, win, menu, peer, target, dir, done]() -> std::function<void()> {
     auto &id = a["id"].s();
@@ -129,12 +140,12 @@ void AppMacApps::write(const Json &a, std::function<void(S)> done) {
       return [done] { done("Invalid app ID"); };
     auto icon = iconFile(dir, a, win);
     auto error = places::folder(menu);
-    if (!win && error.empty()) error = places::write(desktopFile(menu, id), MacApps::desktop(a, peer, {target}, icon));
+    if (!win && error.empty()) error = places::write(desktopFile(menu, id), MacApps::desktop(a, peer, target, icon));
     if (!win || !error.empty()) return [done, error] { done(error); };
     auto path = places::join(menu, MacApps::linkName(a["name"].s()));
-    Json link{{"path", path}, {"op", places::taken(path) ? "replace" : "create"}, {"o", MacApps::shortcut(a, peer, target, icon)}};
-    return [this, life, link, done] {
-      if (!life.expired()) p_.window.call("link", link, [done](const Json &ok) { done(ok ? "" : "Windows refused the shortcut"); });
+    Json made{{"path", path}, {"op", places::taken(path) ? "replace" : "create"}, {"o", link(a, peer, target, icon)}};
+    return [this, life, made, done] {
+      if (!life.expired()) p_.window.call("link", made, [done](const Json &ok) { done(ok ? "" : "Windows refused the shortcut"); });
     };
   });
 }
@@ -171,7 +182,8 @@ void AppMacApps::readLinks(const S &id, std::shared_ptr<std::vector<S>> files, s
   p_.window.call("link", Json{{"op", "read"}, {"path", places::join(h_.menu, f)}},
                  [this, life = std::weak_ptr<bool>(alive_), files, f, id, done](const Json &l) {
                    if (life.expired()) return;
-                   auto &args = l["args"].s();
+                   auto args = l["args"].s();
+                   if (!args.empty() && args.back() == '"') args.pop_back(); // an app's number with a space in it
                    auto end = "--mac-app=" + id;
                    if (args.size() >= end.size() && args.compare(args.size() - end.size(), end.size(), end) == 0) {
                      auto n = f.size();
@@ -181,19 +193,31 @@ void AppMacApps::readLinks(const S &id, std::shared_ptr<std::vector<S>> files, s
                    readLinks(id, files, done);
                  });
 }
-bool AppMacApps::dress(const S &frame, Pages::Page &page, const Json &stream, const Json &display, const Json &inset) {
-  if (frame.rfind("app-", 0) != 0 || frame.size() <= 4 || frame.size() > 24 || frame.find_first_not_of("0123456789", 4) != S::npos) return false;
-  auto d = apps_->dress(std::strtod(frame.c_str() + 4, nullptr), stream, display["scaleFactor"].num(1), display["workArea"]);
-  if (!d) return false;
-  page.set("title", d["title"]);
-  page.set("aspect", d["aspect"]);
-  auto b = page.at();
-  b.w = d["width"].i() + inset["width"].i();
-  b.h = d["height"].i() + inset["height"].i();
-  page.place(b);
-  page.set("maxSize", Json::List{b.w, b.h});
-  auto icon = iconData(d["app"]);
-  if (!icon.empty()) page.set("icon", icon);
-  return true;
+Json AppMacApps::dress(const Json &made, const Json &stream) {
+  const Json *at = nullptr;
+  const bool pixels = made["pixels"].yes();
+  for (auto &d : p_.system()["displays"].list()) {
+    auto &b = d[pixels ? "native" : "bounds"];
+    const double x = made["x"].num() - b["x"].num(), y = made["y"].num() - b["y"].num();
+    if (x >= 0 && y >= 0 && x < b["width"].num() && y < b["height"].num()) {
+      at = &d;
+      break;
+    }
+    if (!at || d["primary"]) at = &d;
+  }
+  const Json display = at ? *at : Json{{"scaleFactor", 1}, {"workArea", Json{{"width", 1280}, {"height", 720}}}};
+  const double scale = display["scaleFactor"].num(1), by = pixels ? scale : 1;
+  auto d = apps_->dress(made["wid"].num(), stream, scale, display["workArea"]);
+  if (!d) return {};
+  Json m{{"op", "dress"}, {"wid", made["wid"]}, {"width", d["width"].num() * by}, {"height", d["height"].num() * by}, {"aspect", d["aspect"]}, {"app", "org.macshare.macapp." + MacApps::key(d["app"]["id"].s())}};
+  const auto icon = iconData(d["app"]);
+  auto b = icon.empty() ? nullptr : png::open(js::unbase64(icon));
+  if (b && (b->w > 64 || b->h > 64)) b = png::sized(*b, 64, 64);
+  if (b) m.set("w", double(b->w)), m.set("h", double(b->h)), m.set("px", js::base64(b->px));
+  if (h_.windows) { // pinned to the taskbar, it opens itself
+    const auto o = link(d["app"], h_.peerName(), h_.launcher, icon.empty() ? "" : iconPath((p_.data / "app-icons").u8string(), d["app"]["id"].s(), true));
+    m.set("start", "\"" + o["target"].s() + "\" " + o["args"].s()), m.set("name", d["app"]["name"].s().empty() ? "Mac app" : d["app"]["name"].s()), m.set("ico", o["icon"].s());
+  }
+  return m;
 }
 } // namespace td
