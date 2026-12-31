@@ -28,6 +28,7 @@ FileBox::FileBox(Loop &loop, const std::string &data, std::string downloads, con
       tx_(loop, Transfers::Hooks{[this] { on_.change(); }, {}}), outbox_(loop, disk_, places::join(data, "outbox.json"), waits()), queue_(tx_, outbox_, &partials_, buttons()), shared_(loop, disk_, partials_, tx_),
       incoming_(places::join(data, "incoming")), drags_(places::join(data, "drag")) {
   if (fx2_) fx2_->listen(key, cert);
+  shared_.flickOff = on_.flickOff;
   shared_.clean(incoming_, folder());
   DragIn::clean(disk_, drags_);
   if (!on_.devices) {
@@ -64,6 +65,7 @@ FileBox::Unit &FileBox::unit(const std::string &to) {
     on_.log("[files] " + std::to_string(e.files) + " of " + std::to_string(e.count) + " came" + (e.ok ? "" : ", not all"));
     if (on_.came) on_.came(u.id, e);
   };
+  if (on_.coming) r.batchProgress = [this, &u](const Receive::Progress &x) { on_.coming(u.id, x); };
   r.show = [this](const std::vector<std::string> &l, bool pasted) {
     if (l.empty()) return;
     if (on_.show) on_.show(l);
@@ -118,6 +120,7 @@ FileBox::Unit &FileBox::unit(const std::string &to) {
   s.peer = [&u] { return u.who(); };
   s.fast = [&u] { return &u.fast; };
   s.behind = [&u] { return u.of.backlog() > 1024 * 1024; };
+  if (on_.going) s.batch = [this, &u](const FileSender::Progress &x) { on_.going(u.id, x); };
   s.allowed = [this, &u] { return on_.allowed ? on_.allowed(u.id, true) : on_.settings()["dropToMac"].yes(); };
   s.awake = [this] { move(); };
   u.sending = std::make_unique<FileDrop>(loop_, disk_, tx_, outbox_, id, s);

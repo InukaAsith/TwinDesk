@@ -476,7 +476,7 @@ void Receive::moved(const FilePtr &f, int64_t n) {
     s_.tx.add(key(f->batch), f->id, double(n));
     if (!mac()) {
       b->got += double(n);
-      if (on_.batchProgress) on_.batchProgress({f->batch, b->kind, b->got, b->total, b->count, b->done, b->at});
+      if (on_.batchProgress) on_.batchProgress({f->batch, b->kind, b->got, b->total, b->count, b->done, b->at, b->flick});
     }
   }
   if (mac() && f->got - f->shown >= 4 * 1024 * 1024) f->shown = f->got, changed();

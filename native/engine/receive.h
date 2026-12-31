@@ -95,6 +95,7 @@ public:
     double got = 0, total = 0; // total 0: not known
     int count = 0, done = 0;
     int64_t at = 0;
+    bool flick = false;
   };
 
   // Any may be missing but send, accepts, folder and peer.

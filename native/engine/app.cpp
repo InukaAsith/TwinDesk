@@ -8,7 +8,9 @@
 #include "apptools.h"
 #include "devlocal.h"
 #include "perf.h"
+#include "appflick.h"
 #include "apphud.h"
+#include "appprogress.h"
 #include "appandroid.h"
 #include "appguard.h"
 #include "apppcapps.h"
@@ -280,6 +282,8 @@ private:
     input_ = std::make_unique<RemoteInput>(RemoteInput::Hooks{[this] { return !settings_["pcScreen"].has("input") || settings_["pcScreen"]["input"].yes(); },
       [this] { const auto c = who(inputFrom_); return c && c->os == "mac" && settings_["keys"]["swapCtrlCmd"].yes(); }, [this](const std::string &c, const Json &a) { kvm_->helper(c, a); }});
     pages_ = std::make_unique<Pages>(*window_, app_, [this] { return ++ids_; });
+    known_.flickOff = off("edgeflick");
+    if (kWin) window_->send("app.id", Json{{"id", installed() ? std::string("org.macshare.windows") : self()}}); // whose the notifications are
     addPhone();
     crossing(ho);
 
@@ -340,6 +344,7 @@ private:
       b.name = [this] { return now() ? now()->name : ""; };
       clip_ = std::make_unique<ClipOne>(loop_, *board_, kWin ? ClipOne::Windows : ClipOne::Linux, b);
     }
+    flicks();
     clips([this](auto &x) {
       if (kWin) board_->watch(true), x.watching(true);
       x.apply();
@@ -375,11 +380,15 @@ private:
     f.log = [this](const std::string &x) { log(x); };
     f.came = [this](const std::string &id, const Receive::Ended &e) {
       if (!e.to.empty()) return; // a phone's batch for another device: passed on
+      moving_->came(id, e);
       if (e.kind == "send" && photo_ && photo_->arrived(e.placed)) return; // a photo is copied; a scan's PDF stays in the received files
       if (e.kind == "paste") return fclip_->landed({e.batch, e.ok, double(e.files), double(e.count), e.placed});
       const auto c = who(id);
       if (e.files && hud_) hud_->show("driven", Json{{"key", e.files == 1 ? "Received {count} file from {name}" : "Received {count} files from {name}"}, {"vars", Json{{"count", e.files}, {"name", c ? c->name : "the other computer"}}}});
     };
+    f.coming = [this](const std::string &id, const Receive::Progress &b) { moving_->coming(id, b); };
+    f.going = [this](const std::string &id, const FileSender::Progress &b) { moving_->going(id, b); };
+    f.flickOff = off("edgeflick");
     dragging(f);
     if (downloads_.empty()) downloads_ = data_.u8string();
     box_ = std::make_unique<FileBox>(loop_, data_.u8string(), downloads_, me.keyPem, me.certPem, f);
@@ -992,6 +1001,8 @@ private:
       if (tools_) tools_->closed(id);
       if (guard_) guard_->closed(id);
       if (peerApps_) peerApps_->closed(id);
+      if (flick_) flick_->flick().closed(id);
+      if (moving_) moving_->closed(id, name);
       if (managers_) managers_->closed(id);
       infos_.erase(id);
       if (photo_ && !canPhoto()) photo_->ended();
@@ -1246,6 +1257,8 @@ private:
     if (deck_) deck_->closed();
     if (pcApps_) pcApps_->closed("");
     if (peerApps_) peerApps_->closed("");
+    if (flick_) flick_->flick().closed("");
+    if (moving_) moving_->closed(id, name);
     input_->release(), screens().closed(), clip_->closed(), sound_->closed(name), box_->closed(), fclip_->closed(id), fclip_->connected(false);
     if (notifs_) notifs_->closed(id);
     if (hud_) hud_->session(false);
@@ -1278,6 +1291,7 @@ private:
     if (from && pcApps_ && pcApps_->message(x, several_ ? id : "")) return;
     if (from && managers_ && (t.rfind("mgr.", 0) == 0 || t.rfind("mesh.", 0) == 0) && managers_->message(x, id)) return;
     if (t == "dev.do" || t == "dev.state" || t == "perf.ask") return ctl_ ? ctl_->message(x) : from && ctlAll_ ? ctlAll_->message(id, x) : void();
+    if (from && t == "flick") return flick_ ? flick_->flick().message(x, several_ ? id : "") : void();
     if (from && plug_ && plug_->message(x, from->deviceId)) return;
     if (from && drive_ && (t.rfind("drive.", 0) == 0 || t == "phone.info")) {
       drive_->message(from->deviceId, x);
@@ -1431,6 +1445,18 @@ private:
     h.dragDrop = [this] { box_->release(); };
     h.clipboard = [this] { clips([](auto &c) { c.sendIfChanged("switch"); }); };
     h.flash = [this](Side side, bool leaving) { hud_->flash(side, leaving); };
+    h.flick = [this](const Json &e) { if (flick_) flick_->flick().cross(e); };
+    h.strip = [this](const Json &m) {
+      if (!flick_) return;
+      const auto find = [this](const std::string &side, double at) -> std::optional<Flick::Where> {
+        std::optional<Json> r;
+        if (several_) kvm_->mesh([&](MeshKvm &k, LayoutSync &) { r = k.flickTo(side, at); });
+        else kvm_->one([&](Kvm &k) { r = k.flickTo(side, at); });
+        if (!r) return {};
+        return Flick::Where{(*r)["to"].s(), (*r)["toSide"].s(), (*r)["toAt"].num(0.5)};
+      };
+      flick_->flick().strip(m, find, [this](const Flick::Paths &l, const std::string &to) { box_->sending(to).sendBatch(l, "send", "flick-" + Outbox::uuid(), [this, l, to](const FileSender::Sent &x) { if (x.batch.empty() && box_) box_->sending(to).send(l); }); });
+    };
     h.linked = [this](bool on, bool here, bool ble) { // the hotkey twice, the tray, the page, or the other side
       const auto c = now();
       std::string key = settings_["keys"]["hotkey"].s();
@@ -1462,6 +1488,30 @@ private:
     h.helper = [this](bool on, const std::string &why) { if (!on && box_) box_->helperGone(); if (on && pcApps_) pcApps_->helperReady(); log(on ? "The crossing: ready" : "The crossing stopped: " + why), push(); };
     h.log = [this](const std::string &x) { log(x); };
     kvm_ = std::make_unique<KvmInput>(loop_, std::move(o), std::move(h));
+  }
+  // A module that's off, for this run.
+  bool off(const char *module) const {
+    const Json &l = settings_["modules"]["off"];
+    return std::any_of(l.list().begin(), l.list().end(), [&](const Json &x) { return x.is(module); });
+  }
+  // The animation of files over an edge, and how far files are that move.
+  void flicks() {
+    paper_ = std::make_unique<Wallpaper>(loop_, *window_);
+    AppProgress::Hooks m;
+    m.popup = [this](const char *kind, const Json &x) { hud_->show(kind, x); };
+    m.t = [this](const std::string &key, const Json &vars) { return appSystem_ ? appSystem_->words()(key, vars) : Words()(key, vars); };
+    m.name = [this](const std::string &id) { const auto c = who(id); return c ? c->name : std::string("the other computer"); };
+    m.icon = (app_ / "assets" / "icon.png").u8string();
+    m.aumid = installed() ? "org.macshare.windows" : self();
+    moving_ = std::make_unique<AppProgress>(part(), std::move(m));
+    if (off("edgeflick")) return; // General › Modules: nothing is drawn, and files flicked here are refused
+    AppFlick::Hooks h;
+    h.dragging = [this] { return box_ && !box_->dragged().empty(); };
+    h.language = [this] { return appSystem_ ? appSystem_->words().language() : std::string("en"); };
+    h.accent = [] { return std::string(); };
+    h.layer = helperAt(app_ / ".." / "linux-helper" / "bin", "twindesk-flick", "").u8string();
+    h.several = several_, h.paper = paper_.get();
+    flick_ = std::make_unique<AppFlick>(part(), std::move(h));
   }
   // Files dragged over the edge, and what Linux's file manager shows.
   void dragging(FileBox::Hooks &f) {
@@ -1694,6 +1744,7 @@ private:
     if (vdd_) h.extend = webExtend();
 #endif
     h.share = WebHost::Share{[this] { return tools_ ? tools_->share() : Json(); }, [this](bool on) { if (tools_) tools_->share(on); }, [this](const std::string &dir) { if (tools_) tools_->choose(dir); }};
+    h.flick = [this]() -> Flick * { return flick_ ? &flick_->flick() : nullptr; };
     h.smb = [this](const std::string &host) { return tools_ ? tools_->access(host) : Json(); };
     web_ = std::make_unique<AppWeb>(part(), std::move(h));
     if (notifs_) notifs_->web = [this](const Json &n) { if (web_) web_->notif(n); };
@@ -2306,6 +2357,7 @@ private:
     lane_ = nullptr;
     for (const auto &x : phones_) x->android->letGo();
     hands_.reset(), handBack_ = nullptr;
+    flick_.reset(), moving_.reset(), paper_.reset();
     kvm_.reset(), phones_.clear(), adb_.reset(), hud_.reset();
     mesh_.reset();
     if (link_) link_->destroy();
@@ -2679,6 +2731,7 @@ private:
     if (sysApps_ && sysApps_->call(name, args, answer)) return true;
     if (name == "launchApp" && peerApps_ && near_) return near_->wifi("apps", [this, a] { if (peerApps_) peerApps_->launch(a); }), answer(Json()), true;
     if (peerApps_ && peerApps_->call(name, args, answer)) return true;
+    if (name == "wallpaper") return paper_ ? paper_->get([answer](const std::string &b) { answer(b.empty() ? "" : "data:image/jpeg;base64," + b); }) : answer(""), true;
     if (name == "soundVolume") local_->volume(a, answer); // the helper's to say
     else if (name == "deckApps") d ? d->apps(or_(Json::List{})) : answer(Json::List{});
     else if (name == "deckState") d ? d->state(a.yes(), a.is("mix"), or_(none)) : answer(none);
@@ -2781,6 +2834,7 @@ private:
     else if (name == "resumeSend") box_->outbox().resume(a.s());
     else if (name == "forgetSend") box_->outbox().remove(a.s());
     else if (name == "openReceivedFolder") window_->send("open", Json{{"path", box_->folder()}});
+    else if (name == "flickPreview") return flick_ ? flick_->flick().preview(a.is(true), plain(args.at(1)).is(true)) : std::string();
     else if (name == "resetReceivedFolder") change("files", Json{{"receivedFolder", ""}});
     else if (name == "chooseReceivedFolder")
       window_->call("dialog", Json{{"kind", "open"}, {"win", win_}, {"title", "Folder for received files"}, {"at", box_->folder()}, {"button", "Use this folder"}, {"props", Json::List{"openDirectory", "createDirectory"}}, {"filters", Json::List{}}},
@@ -2814,7 +2868,6 @@ private:
     else if (name == "moveKvm") kvm_->one([&](Kvm &x) { x.moveTo(a["side"].s(), a["along"]); });
     else if (name == "setPortals") crossing([&](auto &x) { x.setPortals(a["rules"], a["peer"].s()); });
     else if (name == "identifyDisplays") kvm_->one([](Kvm &x) { x.identify(); });
-    else if (name == "wallpaper") return "";
     else if (name == "soundSpeakers") {} // the web view's names for them, which only it knows: tdsound lists its own
     else if (name == "openLink") link(a.s());
     else if (name.rfind("deck", 0) == 0 && deckHere_) {
@@ -3090,6 +3143,9 @@ private:
   std::unique_ptr<WindowPipe> window_;
   std::unique_ptr<Pages> pages_;
   std::unique_ptr<AppHud> hud_;
+  std::unique_ptr<Wallpaper> paper_;
+  std::unique_ptr<AppProgress> moving_;
+  std::unique_ptr<AppFlick> flick_;
   std::unique_ptr<AppSystem> appSystem_;
   std::unique_ptr<AppRemote> remote_;
   std::unique_ptr<AppWeb> web_;

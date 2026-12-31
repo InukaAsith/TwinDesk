@@ -655,10 +655,15 @@ bool System::on(const std::string &op, const Json &m, Json &out, bool &answered)
   else if (op == "image") out = d.image(m);
   else if (op == "thumb" || op == "icon") {
     Json x{{"path", m["path"]}, {"out", "png"}};
-    if (op == "thumb") {
-      const Ref<GdkPixbuf> p(gdk_pixbuf_new_from_file_at_scale(m["path"].c(), m["w"].i(), m["h"].i(), TRUE, nullptr));
-      const std::string b = p ? png(p.get()) : "";
-      if (p) return out = to64(b.data(), b.size()), true;
+    if (op == "thumb") { // a big picture takes a while: away from here
+      answered = true;
+      std::thread([&shell, i = m["i"], path = m["path"].s(), w = m["w"].i(), h = m["h"].i()] {
+        const Ref<GdkPixbuf> p(gdk_pixbuf_new_from_file_at_scale(path.c_str(), w, h, TRUE, nullptr));
+        const std::string b = p ? png(p.get()) : "", o = to64(b.data(), b.size());
+        g_idle_add_full(G_PRIORITY_DEFAULT, [](gpointer p) -> gboolean { return (*static_cast<std::function<void()> *>(p))(), G_SOURCE_REMOVE; },
+          new std::function<void()>([&shell, i, o] { o.empty() ? shell.engine->failed(i, "no picture") : shell.engine->result(i, o); }), [](gpointer p) { delete static_cast<std::function<void()> *>(p); });
+      }).detach();
+      return true;
     } else {
       const Ref<GFile> f(g_file_new_for_path(m["path"].c()));
       const Ref<GFileInfo> i(g_file_query_info(f.get(), "standard::icon", G_FILE_QUERY_INFO_NONE, nullptr, nullptr));

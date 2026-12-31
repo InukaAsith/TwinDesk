@@ -2,12 +2,13 @@
 // TwinDesk Web in TwinDesk without Node.js (linux/web.js, windows/web.js, main.js's part on the Mac): WebHost (webhost.h) with this computer's
 // pieces: its screen, sound and players, the virtual camera, the Remote page, the Deck, notifications and AirPlay's receiver. Its connections are on
 // Net's thread, its files on Disk's, pictures and sound in programs of their own. Not yet: this computer's apps there,
-// Drop's flick, and a screen of its own on Windows and the Mac.
+// and a screen of its own on Windows and the Mac.
 #pragma once
 #include "appairplay.h"
 #include "appcam.h"
 #include "appremote.h"
 #include "deck.h"
+#include "flick.h"
 #include "webhost.h"
 
 namespace td {
@@ -36,6 +37,7 @@ public:
     std::function<AppCam *()> cam;
     std::optional<WebHost::Extend> extend;
     std::optional<WebHost::Share> share;  // the shared folder
+    std::function<Flick *()> flick;       // null: it's off
     std::function<Json(const std::string &host)> smb; // for a phone's Files app
     std::string tdscreen, tdsound;
     DevLocal *local = nullptr;
