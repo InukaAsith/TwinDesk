@@ -849,9 +849,9 @@ const std::map<std::string, Op> &ops() {
            }
            return o;
          }();
-         if (a.size() > 1 && a[1].there) c = ~uint32_t(a[1].i());
+         if (a.size() > 1 && a[1].there) c = 0xffffffffu ^ uint32_t(a[1].i());
          for (const char x : a[0].s) c = t[(c ^ uint8_t(x)) & 255] ^ c >> 8;
-         return value(double(~c));
+         return value(double(c ^ 0xffffffffu));
        }},
       // addresses and the computer
       {"url", [](A &a) {
