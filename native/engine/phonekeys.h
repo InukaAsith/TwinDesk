@@ -24,6 +24,8 @@ private:
   std::map<std::string, std::string> down_; // the code pressed for it, "": it was typed as text
 };
 
+int usage(const std::string &code); // of a KeyboardEvent.code on HID's keyboard page; 0: none, or a modifier
+
 // A hardware keyboard of ours on the phone, whose own layout then types.
 class HidKeyboard {
 public:

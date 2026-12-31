@@ -167,9 +167,9 @@ bool PhoneViews::blocksEdge(const std::string &side) const {
   }) != nullptr;
 }
 
-PhoneShow *PhoneViews::usbSession(const std::string &udid) const {
+std::shared_ptr<PhoneShow> PhoneViews::usbSession(const std::string &udid) const {
   const V v = find([&](const View &v) { return v.usb == udid && v.show && !v.show->closed(); });
-  return v ? v->show.get() : nullptr;
+  return v ? v->show : nullptr;
 }
 
 void PhoneViews::front(View &v) {

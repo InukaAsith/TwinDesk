@@ -178,7 +178,7 @@ public:
   bool anyAdb() const; // one goes through adb: it isn't let go of
   const std::string &activeApp() const { return active_; }
   bool a11y() const { return a11y_; }
-  PhoneShow *usbSession(const std::string &udid) const; // so a second stream isn't opened
+  std::shared_ptr<PhoneShow> usbSession(const std::string &udid) const; // so a second stream isn't opened
 
 private:
   struct View {
