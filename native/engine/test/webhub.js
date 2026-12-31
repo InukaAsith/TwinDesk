@@ -60,7 +60,7 @@ if (process.argv[2] === 'js') { // ---- today's, as test/webhub.cpp ----
         b.emit = function (t, ...a) { if (t.startsWith('t:')) say('apps', a[0]); return e.call(this, t, ...a); };
       }
     },
-    appsSend: (x) => hub.appsBus.send(x), appsShutdown: () => hub.appsBus.shutdown(), pluginSend: (x, y) => say('sent', pn.send(x, y)), roots: () => {},
+    appsSend: (x) => hub.appsBus.send(x), appsShutdown: () => hub.appsBus.shutdown(), pluginSend: (x, y) => say('sent', pn.send(x, y)), roots: () => {}, sync: () => say('sync'),
   };
   require('readline').createInterface({ input: process.stdin }).on('line', (l) => { const [op, ...a] = JSON.parse(l); ops[op](...a); }).on('close', () => process.exit(0));
   return;
@@ -108,7 +108,7 @@ const pushServer = https.createServer({ key: fs.readFileSync(certKey), cert: fs.
 const files = { web: path.join(repo, 'web'), td: path.join(repo, 'android/app/src/main/assets/web'), shared: path.join(repo, 'shared') };
 class Side {
   constructor(name, dir) {
-    this.name = name, this.dir = dir, this.log = [], this.pages = {}, this.ids = new Map(), this.said = [], this.err = '';
+    this.chain = Promise.resolve(), this.name = name, this.dir = dir, this.log = [], this.pages = {}, this.ids = new Map(), this.said = [], this.err = '';
     for (const d of ['web', 'received', 'page/a b', 'mine']) fs.mkdirSync(path.join(dir, d), { recursive: true });
     fs.writeFileSync(path.join(dir, 'page/a b/index.html'), '<!doctype html><HTML><Head lang="x"><title>é</title></head>hi');
     fs.writeFileSync(path.join(dir, 'page/bare.html'), '<p>no head');
@@ -131,17 +131,27 @@ class Side {
     this.child.on('exit', (c) => { if (!this.ending) { console.error(`FAIL ${this.name} ended (${c}) in ${phase}:\n${this.err.slice(-3000)}`); process.exit(1); } });
     this.op('roots', cert), this.op('self', { id: 'ab12cd34-ef', name: 'Désk', os: 'linux', version: '9.9' }), this.op('cfg', { on: true, port: PORT });
   }
-  op(...a) { this.child.stdin.write(JSON.stringify(a) + '\n'); }
-  ask(...a) { return new Promise((ok) => { this.wait = [a[0], ok]; this.op(...a); }); }
-  async end() { this.ending = true; const gone = new Promise((ok) => this.child.once('exit', ok)); this.child.stdin.end(); const c = await gone; if (c !== 0) { console.error(`FAIL ${this.name} ended with ${c}:\n${this.err.slice(-3000)}`); process.exit(1); } }
+  // Commands and each page's messages go in on ways of their own: one waits till the last on another has arrived.
+  raw(...a) { this.child.stdin.write(JSON.stringify(a) + '\n'); }
+  answer(...a) { return new Promise((ok) => { this.wait = [a[0], ok]; this.raw(...a); }); }
+  arrived(p) { return p === 'op' ? this.answer('sync') : p.ws.readyState === 1 && new Promise((ok) => { const done = () => { p.ws.off('pong', done), p.ws.off('close', done), ok(); }; p.ws.on('pong', done), p.ws.on('close', done), p.ws.ping(); }); }
+  turn(way, fn) { return (this.chain = this.chain.then(async () => { if (this.last && this.last !== way) await this.arrived(this.last); this.last = way; return fn(); })); }
+  op(...a) { this.turn('op', () => this.raw(...a)); }
+  ask(...a) { return this.turn('op', () => this.answer(...a)); }
+  async end() { await this.chain; this.ending = true; const gone = new Promise((ok) => this.child.once('exit', ok)); this.child.stdin.end(); const c = await gone; if (c !== 0) { console.error(`FAIL ${this.name} ended with ${c}:\n${this.err.slice(-3000)}`); process.exit(1); } }
   // What's never the same, by when it first came: ids, keys; and times.
   same(v) {
     const dir = this.dir;
     const text = (s) => s.replace(/(app\.twindesk\.web\.(ca\.)?)[0-9a-f]{12}/g, '$1<x>').split(dir).join('<dir>').replace(/[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}|(?<=\/pp\/)[\w-]{24}|(?<=[?&]t=)[0-9a-f]{40}/g, (m) => { if (!this.ids.has(m)) this.ids.set(m, `<${this.ids.size}>`); return this.ids.get(m); }).replace(/\d{4}-\d\d-\d\d-\d\d-\d\d-\d\d/g, '<date>').replace(/(files|plugin|drop|notifs)-\d{13}/g, '$1-<t>');
-    const go = (x, k) => (typeof x === 'string' ? (k === 'fid' || k === 'key' || k === 'token' || k === 'code' || k === 'n' || k === 'vapid' || k === 'qr' || k === 'short' ? `<${k}>` : text(x)) : typeof x === 'number' ? (x > 1.6e12 ? '<t>' : x) : Array.isArray(x) ? x.map((y) => go(y)) : x && typeof x === 'object' ? Object.fromEntries(Object.entries(x).map(([a, b]) => [text(a), go(b, a)])) : x);
+    const go = (x, k) => (k === 'saved' || k === 'got' ? `<${k}>` : typeof x === 'string' ? (k === 'fid' || k === 'key' || k === 'token' || k === 'code' || k === 'n' || k === 'vapid' || k === 'qr' || k === 'short' ? `<${k}>` : text(x)) : typeof x === 'number' ? (x > 1.6e12 ? '<t>' : x) : Array.isArray(x) ? x.map((y) => go(y)) : x && typeof x === 'object' ? Object.fromEntries(Object.entries(x).map(([a, b]) => [text(a), go(b, a)])) : x);
     return go(v === undefined ? null : JSON.parse(JSON.stringify(v)));
   }
-  async settle(ms = 45) { // nothing more comes
+  async there() { // all it was told has reached it, and what it said to that the pages
+    await this.ask('sync');
+    await Promise.all(Object.values(this.pages).map((p) => this.arrived(p)));
+  }
+  async settle(ms = 35) { // nothing more comes
+    await this.there(), await this.there();
     for (const end = Date.now() + 4000; Date.now() < end;) { await sleep(15); if (Date.now() - (this.at || 0) > ms) break; }
   }
   async note(what, extra) { // what all of it heard since the last time
@@ -150,7 +160,8 @@ class Side {
     for (const [k, p] of Object.entries(this.pages)) if (p.got.length) { const l = p.got.splice(0), own = (m) => m.t === 'dev.state'; pages[k] = [...l.filter((m) => !own(m)), ...l.filter(own)]; } // it's asked for, and comes when it comes
     this.log.push(this.same({ what, said: this.said.splice(0), pages, extra, pushes: pushes.splice(0).sort((a, b) => a[9].badge - b[9].badge) }));
   }
-  open(name, o = {}) {
+  async open(name, o = {}) {
+    await this.there();
     return new Promise((ok) => {
       const ws = new WS(`${o.secure ? 'wss' : 'ws'}://127.0.0.1:${PORT + (o.secure ? 0 : 1)}/ws`, { rejectUnauthorized: false, headers: o.headers || {}, perMessageDeflate: false }), p = this.pages[name] = { ws, got: [], nonce: '' };
       ws.on('message', (d) => { this.at = Date.now(); const m = JSON.parse(String(d)); p.got.push(m); if (m.t === 'nonce') { p.nonce = m.n; ok(p); } if (m.token) Object.assign(p, { id: m.id, token: m.token }), vapid = m.pc.vapid; if (m.key) p.key = m.key; });
@@ -158,7 +169,7 @@ class Side {
       ws.on('error', (e) => { p.got.push(['error', e.message.replace(/\d+$/, '')]); ok(p); });
     });
   }
-  say(name, ...l) { for (const m of l) if (this.pages[name].ws.readyState === 1) this.pages[name].ws.send(typeof m === 'string' ? m : JSON.stringify(m)); this.at = Date.now(); }
+  say(name, ...l) { const p = this.pages[name]; this.turn(p, () => { for (const m of l) if (p.ws.readyState === 1) p.ws.send(typeof m === 'string' ? m : JSON.stringify(m)); this.at = Date.now(); }); }
   async pair(name, o = {}) {
     await this.open(name, o);
     const v = await this.ask('view');
@@ -169,7 +180,8 @@ class Side {
     p.key = f.key, p.id = f.id, p.token = f.token;
     this.say(name, { t: 'hello', id: f.id, proof: crypto.createHmac('sha256', hash).update(p.nonce).digest('hex'), name: o.name });
   }
-  http(p, o = {}) {
+  async http(p, o = {}) {
+    await this.ask('sync');
     return new Promise((ok) => {
       const r = (o.secure ? https : http).request({ host: '127.0.0.1', port: PORT + (o.secure ? 0 : 1), path: p, method: o.method || 'GET', headers: o.headers || {}, rejectUnauthorized: false, agent: false }, (res) => {
         const l = [];
@@ -196,7 +208,7 @@ class Side {
     const o = {};
     const walk = (d) => { for (const f of fs.readdirSync(d).sort()) { const p = path.join(d, f), s = fs.statSync(p); if (s.isDirectory()) walk(p); else o[path.relative(this.dir, p)] = f.endsWith('.json') && !/vapid|push/.test(f) ? JSON.parse(fs.readFileSync(p, 'utf8')) : /^(web)\//.test(path.relative(this.dir, p)) && !/drop\//.test(p) ? (s.mode & 0o777).toString(8) : crypto.createHash('sha256').update(fs.readFileSync(p)).digest('hex'); } };
     walk(this.dir);
-    const hide = (x) => { if (Array.isArray(x)) x.forEach(hide); else if (x && typeof x === 'object') { if (x.keyHash) x.keyHash = '<hash>'; Object.values(x).forEach(hide); } };
+    const hide = (x) => { if (Array.isArray(x)) x.forEach(hide); else if (x && typeof x === 'object') { if (x.keyHash) x.keyHash = '<hash>'; delete x.saved, delete x.got; Object.values(x).forEach(hide); } };
     hide(o);
     return Object.fromEntries(Object.entries(this.same(o)).sort((a, b) => (a[0] < b[0] ? -1 : 1)));
   }
@@ -271,7 +283,9 @@ async function script(s) {
   s.op('files', id, [s.dir + '/mine/a é.txt', s.dir + '/mine', s.dir + '/none'], false), s.op('files', id, [s.dir + '/mine/film.mp4', s.dir + '/mine/empty.bin'], true);
   await s.settle(80); await s.note('sent');
   const items = (await s.ask('view')).devices.find((d) => d.id === id).chat, fid = (n) => items.find((x) => x.file && x.file.name === n).file.fid;
-  const quiet = async () => { await s.settle(130); for (const p of Object.values(s.pages)) p.got = p.got.filter((m) => m.t !== 'chat.state' || m.saved); }; // not how it goes: how often that's told is time's
+  // How it goes is time's, and today's now and then doesn't hear that a small one has arrived: this one always must.
+  let arrived = 0;
+  const quiet = async () => { await s.settle(60); for (const p of Object.values(s.pages)) p.got = p.got.filter((m) => { if (m.saved && p === s.pages.phone) arrived++; return m.t !== 'chat.state'; }); };
   for (const n of ['a é.txt', 'film.mp4', 'empty.bin']) for (const o of [{}, { method: 'HEAD' }, { headers: { range: 'bytes=2-5' } }, { headers: { range: 'bytes=-4' } }, { headers: { range: 'bytes=3-' } }, { headers: { range: 'bytes=99999999-' } }, { headers: { range: 'bytes=5-2' } }, { headers: { range: 'bytes=0-1,3-4' } }, { headers: { range: 'bytes=-' } }, { headers: { range: 'bytes=0-999999999999' }, method: 'HEAD' }]) {
     const a = await s.get(`/api/f/${fid(n)}?t=${tok}${o.headers ? '&view=1' : ''}`, o);
     await quiet();
@@ -281,6 +295,7 @@ async function script(s) {
   const three = [(await s.get(`/api/f/${fid('a é.txt')}?t=${s.pages.pad.token}`)).body, await s.get(`/api/f/${fid('a é.txt')}?t=${tok}x`), await s.get(`/api/f/${fid('a é.txt')}?view=1`, { headers: { 'x-twindesk-token': tok }, secure: true })];
   await quiet();
   await s.note('downloads', three);
+  assert.ok(s.name === 'js' ? arrived <= 3 : arrived === 3, `${arrived} of 3 downloads arrived`);
 
   // uploads
   const up = async (what, q, o = {}) => { const a = await s.get(`/api/up?t=${tok}&${q}`, { method: 'POST', body: 'some text', ...o }); await s.settle(70); await s.note('up ' + what, a); };
