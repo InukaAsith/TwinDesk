@@ -265,7 +265,7 @@ None of this runs in the app people have: the engine there is still JavaScript i
 
 | Id | Piece | Today's code | Needs | Taken by |
 |---|---|---|---|---|
-| `shell-mac` | The window and tray on the Mac: WKWebView | `native/shell/linux` is the pattern | – | `native-shell-mac` |
+| `shell-mac` | The window and tray on the Mac: WKWebView. **Done and merged**; what isn't tried is under *Handover* | `native/shell/linux` is the pattern | – | `native-shell-mac` |
 | `preview-win` | TwinDesk 4's preview: today's app under the native window with Node.js, beside an installed TwinDesk (`node windows/installer/build.js native`). For the first try with a real Android tablet | – | – | `native` |
 | `swap` | The engine is the main program; the window starts when opened and ends when closed | `docs/native-shell.md` | most of the above | `native` |
 
@@ -824,6 +824,22 @@ to the session's port, as that port is `web`'s; once for each connection, not fo
 
 **What comes next, in this order**
 1. Joining several devices and what's dragged to the app (main).
+
+### shell-mac
+
+**Ready to merge** (`native-shell-mac`; the code is merged already, this adds the words). `native/shell/mac`: how it's put together, how to
+build it and what isn't there yet is in `docs/native-shell.md`.
+
+- **Changed in the shell's shared parts** (`native/shell/node`), all behind the Mac: keys the engine sees first, vibrancy, the menu bar's
+  picture by its file, menus' hidden shortcuts, `app.dock` that knows whether it's shown, `safeStorage` with the Keychain's password. For all three:
+  a click in a menu that was replaced while it was open still counts.
+- **Tested** on GitHub's Mac, also with the address and undefined-behaviour checkers: everything the Linux shell's test has; glass, the three buttons over the page,
+  full screen, minimized, the shape kept, keys held and let through, the Bin, stay awake, the menu bar; 20 windows opened and closed with the
+  memory as before. Today's whole Mac app starts under it, a stand-in device connects, it quits.
+- **Not tested:** a person's hand on it. A notification really shown and answered (GitHub's Mac has nobody to allow it), dragging files in
+  and out, the colours of the menu bar's picture, two monitors, Spaces, sleep, the lock screen, another program's full screen under ours, macOS 12 to 14.
+- **For main:** `mac/build-app.sh` still packs Electron. A `TwinDesk.app` with this needs the program and `node` in `Contents/MacOS`, today's
+  `Contents/Resources/app` with `native/shell/{node,page}` in it, and the usage strings `build-app.sh` gives Electron (`dist/extra.plist`).
 
 ### keyring
 
