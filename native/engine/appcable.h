@@ -45,6 +45,7 @@ public:
   void look(); // our name, our ports or the phones may be others now
   Json iceFor(const Wired::Phone &p) { return wired_->iceFor(p); }
   bool knows(const Json &nonce) const { return wired_->knows(nonce); }
+  void present(UsbAdb::Done done) { usb_.present(std::move(done)); } // a phone with USB debugging is on the cable
   std::string serialOf(const std::string &id) const { return wired_->serialOf(id); }
   std::string cableSerial(const std::string &id) const { return wired_->cableSerial(id); }
   bool toCable(const std::string &id) { return wired_->toCable(id); }

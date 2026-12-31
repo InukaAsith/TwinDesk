@@ -4,6 +4,7 @@
 #include "appcallwin.h"
 #include "board.h"
 #include "phonehub.h"
+#include "receive.h"
 
 namespace td {
 
@@ -20,6 +21,15 @@ public:
     std::function<bool()> adb;                // the phone is reached with it now
     std::function<void(const std::string &line, int ms, Adb::Done)> shell;
     std::function<std::unique_ptr<PhoneHub::Sound>(std::function<void()> change)> sound; // a call's, over TwinDesk's connection
+    // Shared folders, Internet over USB, the phone's internet here, the backups, and what's dragged off the pages.
+    std::function<void(adb::Args, int ms, Adb::Done)> run;
+    std::function<std::string(const std::string &id)> serial, cable; // on USB: the one its session goes through; whichever way that goes
+    std::function<void(bool on, std::function<void(bool ok)>)> wifi; // through Bluetooth, Wi-Fi for the folder, or not any more
+    std::string key, cert, computer;          // the session server's; this computer's own name
+    std::function<void(const std::string &batch, const Receive::Expect &)> expect;
+    std::function<Json(const std::string &batch)> progress;
+    std::function<void(const std::string &batch)> stopBatch;
+    std::function<bool()> busy;               // files of the person's own are coming
   };
   AppPhone(AppPart part, Board &board, AppCallWin &window, std::string &no, Hooks h);
   ~AppPhone();
@@ -31,13 +41,22 @@ public:
   static bool ours(const std::string &t);
   void message(const Json &m); // one of those
 
-  void act(const Json &r) { hub_->act(r); } // what the pages ask
+  void act(const Json &r); // what the pages ask
   bool waits(const std::string &name, const std::function<void(const Json &)> &answer);
   Json view() const { return hub_->view(); }
   bool busy() const { return hub_ && hub_->call().kind() == Json::Object; } // with a call
 
 private:
   void copy(const std::string &bytes);
+  void changed() { if (hub_) hub_->changed(); }
+  void parts(); // made with the first phone
+  void folder(std::function<void(const std::string &)> then); // the person picks one; "": none
+  std::unique_ptr<PhoneHub::Out> out();
+  std::unique_ptr<PhoneHub::Backup> photos(), contacts();
+  void expect(const std::string &batch, const std::string &dir, std::function<void(bool ok, const std::vector<std::string> &placed)> done);
+  void drag(const std::vector<std::string> &files, const std::string &thumb);
+  std::string file(const char *name) const { return (p_.data / name).u8string(); }
+  bool ble() const { const auto c = p_.peer(); return c && c->ble; }
   void popup();
   std::optional<PhoneHub::Peer> peer() const;
   const AppPart p_;
@@ -46,7 +65,8 @@ private:
   std::string &no_;
   const Hooks h_;
   Json s_; // settings.hub: the hub changes it in place
-  int session_ = 0;
+  int session_ = 0, ups_ = 0; // ups_: the button came up over a drag
+  bool parts_ = false;
   std::optional<PhoneHub::Peer> here_;
   std::unique_ptr<PhoneHub> hub_;
   std::shared_ptr<bool> alive_ = std::make_shared<bool>(true);

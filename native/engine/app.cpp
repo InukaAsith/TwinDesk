@@ -13,6 +13,7 @@
 #include "appguard.h"
 #include "appcable.h"
 #include "appcam.h"
+#include "phonemount.h"
 #include "phonephoto.h"
 #include "appapi.h"
 #include "appdebug.h"
@@ -387,11 +388,12 @@ private:
       [this] { if (history_) history_->cleared(HistoryKeeper::Notifs); });
     kept();
     nearby(me.fp);
-    iphone();
+    iphone(me);
     cables();
     controls();
     guard();
     tools();
+    mounts();
     webPages();
     plugs();
     drives();
@@ -1091,7 +1093,7 @@ private:
     bleLine_ = kvm_->line("");
   }
   // An iPhone with no app on it: Apple's own link over Bluetooth.
-  void iphone() {
+  void iphone(const Identity &me) {
     AppIphone::Hooks i;
     i.name = device_["name"].s();
     i.notif = [this](const Json &m, const std::string &from) { notifs_->all().phone(m, from); };
@@ -1124,6 +1126,18 @@ private:
     h.sound = [this](std::function<void()> change) {
       return phones_.front()->android->sound(std::move(change), [this] { AppAndroid *const a = hubDroid(); return a ? a->ready() : ""; });
     };
+    h.run = [this](adb::Args args, int ms, Adb::Done done) { adb_->adb->run(std::move(args), std::move(done), ms); };
+    h.serial = [this](const std::string &id) { return cable_ ? cable_->serialOf(id) : ""; };
+    h.cable = [this](const std::string &id) { return cable_ ? cable_->cableSerial(id) : ""; };
+    h.wifi = [this](bool on, std::function<void(bool)> done) {
+      if (on) return near_->need("folder", std::move(done));
+      near_->letGo("folder"), done(true);
+    };
+    h.key = me.keyPem, h.cert = me.certPem, h.computer = hostName();
+    h.expect = [this](const std::string &batch, const Receive::Expect &e) { box_->expect(batch, e); };
+    h.progress = [this](const std::string &batch) { return box_->progress(batch); };
+    h.stopBatch = [this](const std::string &batch) { box_->stopBatch(batch); };
+    h.busy = [this] { return box_->busy(); };
     AppPart p = part();
     if (several_) p.peer = [this] { return who(hubPhone_); }, p.tell = [this](const Json &m) { to(hubPhone_, m); };
     hub_ = std::make_unique<AppPhone>(p, *board_, *callwin_, noCalls_, h);
@@ -1606,6 +1620,26 @@ private:
     x.host = c->host, x.token = c->fx, x.transport = c->ble ? "ble" : "ip", x.address = c->address, x.fx2 = c->fx2 > 0;
     if (!c->host) x.port = c->port, x.fx2Port = c->fx2, x.fp = c->fp;
     return x;
+  }
+  // Mount: the active phone's storage as a drive here (phonedrive.js).
+  void mounts() {
+    PhoneMount::Hooks h;
+    h.adbHere = [this] { return adb_->adb->available(); };
+    h.linked = [this] { return isPhone(); };
+    h.present = [this](std::function<void(bool)> done) { cable_ ? cable_->present(std::move(done)) : done(false); };
+    h.adb = [this](adb::Args args, int ms, Adb::Done done) { adb_->adb->run(std::move(args), std::move(done), ms); };
+    h.bin = [this] { return adb_->adb->bin(); };
+    h.wifi = [this] { return droid().ready(); };
+    h.name = [this] { const auto c = phoneNow(); return c && phoneOs(c->os) ? c->name : ""; };
+    h.use = [this](const std::string &serial, bool on) { on ? adb_->use->begin(serial) : adb_->use->end(serial); };
+    h.change = [this] { push(); };
+    h.log = [this](const std::string &x) { log(x); };
+#ifdef __APPLE__
+    const adb::Sys sys = adb::Mac;
+#else
+    const adb::Sys sys = kWin ? adb::Windows : adb::Linux;
+#endif
+    mount_ = std::make_unique<PhoneMount>(loop_, &loop_, sys, systemMounter(loop_), std::move(h));
   }
   // File Sharing › TwinDesk Drive and Shared folders (drive-host.js, folders-host.js): each folder's work is on a thread of its own.
   void drives() {
@@ -2165,6 +2199,7 @@ private:
     ctl_.reset(), ctlAll_.reset(), perf_.reset(), ours_.reset();
     updates_.reset(), asking_.reset(), notifs_.reset();
     loop_.cancel(lineTimer_), lines_.clear();
+    mount_.reset(); // nothing's left on a drive whose server went
     tools_.reset(), cable_.reset(); // before the windows and the connections it uses
     decks_.clear(), deck_.reset(), deckHere_.reset();
     screens_.clear();
@@ -2284,6 +2319,7 @@ private:
     if (near_) o.set("net", over(o["net"], near_->view()));
     if (iphone_) o.set("ancs", iphone_->view()), o.set("phoneMedia", iphone_->plays(Json()));
     if (hub_) o.set("hub", hub_->view());
+    if (mount_) o.set("mount", over(mount_->view(), Json{{"on", settings_["mount"]["on"]}}));
     if (history_) o.set("history", history_->view()), o.set("chats", chats_->view());
     if (notifs_) o.set("notifs", over(settings_["notifs"], notifs_->view()));
     o.set("deck", deckHere_ ? deckHere_->decks.view() : Json());
@@ -2563,6 +2599,12 @@ private:
     if (name == "setNet") { if (change("net", a)) near_->settings(); }
     else if (name == "setAncs") { if (change("ancs", Ancs::merge(settings_["ancs"], a))) iphone_->settings(); }
     else if (name == "hub") hub_->act(a);
+    else if (name == "phoneMount") { if (settings_["mount"]["on"].yes()) mount_->mount(); }
+    else if (name == "phoneUnmount") mount_->unmount();
+    else if (name == "setMount") { // off: unmounts, and its server goes
+      change("mount", a);
+      if (!settings_["mount"]["on"].yes()) mount_->stop();
+    }
     else if (name == "history") { if (a.kind() == Json::Object) history_->act(a); }
     else if (name == "setChats") change("ui", Json{{"chats", a.yes()}}), chats_->sync();
     else if (name == "phoneMedia") { if (!iphone_->media(a["a"].s())) missing(name); }
@@ -2701,7 +2743,7 @@ private:
     }
     else {
       // The switch moves and is kept; what it switches comes with its part.
-      static const std::map<std::string, const char *> sections{{"setApp", "app"}, {"setMount", "mount"}, {"setPcApps", "pcApps"}, {"setMacApps", "macApps"}, {"setReZume", "rezume"}, {"setCamera", "camera"}};
+      static const std::map<std::string, const char *> sections{{"setApp", "app"}, {"setPcApps", "pcApps"}, {"setMacApps", "macApps"}, {"setReZume", "rezume"}, {"setCamera", "camera"}};
       const auto x = sections.find(name);
       if (x != sections.end()) {
         Json p = a;
@@ -3011,6 +3053,7 @@ private:
   // A phone's screen, apps and wireless debugging, and the mouse on it. One at a time: one, for whoever comes.
   std::shared_ptr<AppAndroid::Shared> adb_;
   std::unique_ptr<AppCable> cable_;
+  std::unique_ptr<PhoneMount> mount_;
   std::unique_ptr<AppTools> tools_;
   std::unique_ptr<AppGuard> guard_;
   std::vector<std::unique_ptr<OnePhone>> phones_;

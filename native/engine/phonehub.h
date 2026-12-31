@@ -132,6 +132,7 @@ public:
 
   void parts(std::unique_ptr<Part> share, std::unique_ptr<Part> tether, std::unique_ptr<Part> net) { share_ = std::move(share), tether_ = std::move(tether), net_ = std::move(net); }
   void changed() { h_.change(); } // a part's view
+  void policy(); // what's on here, for the phone
 
   void client(const Peer &p) { if (p.phone()) started(); }
   void closed(const Peer &p) { if (p.phone()) stopped(); }
@@ -164,7 +165,6 @@ private:
   std::optional<Peer> phone() const;
   bool on(const char *what) const;
   void stopped();
-  void policy();
   void askMissing();
   void state(const Json &m);
   void ask(const Json &m);
