@@ -5,7 +5,7 @@
 const cp = require('child_process');
 const PNG = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
 const sleep = (ms) => new Promise((ok) => setTimeout(ok, ms));
-async function until(what, fn, ms = 20000) { for (const end = Date.now() + ms; ; await sleep(25)) { const x = await fn(); if (x) return x; if (Date.now() > end) throw new Error('never ' + what); } }
+async function until(what, fn, ms = 20000) { for (const end = Date.now() + ms; ; await sleep(25)) { const x = await fn(); if (x) return x; if (Date.now() > end) throw new Error('never ' + (typeof what === 'function' ? what() : what)); } }
 
 class Win {
   constructor(exe, app, data, env = {}, screen = { width: 1280, height: 800 }) {
