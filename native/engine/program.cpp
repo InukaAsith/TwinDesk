@@ -33,6 +33,8 @@ struct Program::State {
   bool ended = false, over = false; // told to end; it has
 #ifdef _WIN32
   HANDLE process = nullptr;
+  const HANDLE loose = CreateEventW(nullptr, TRUE, FALSE, nullptr); // hold no longer
+  ~State() { CloseHandle(loose); }
 #else
   pid_t pid = -1;
   int wake[2] = {-1, -1};
@@ -142,7 +144,8 @@ void work(const std::shared_ptr<Program::State> &s, const std::vector<std::strin
       if (!WriteFile(inOurs, b.data() + at, DWORD(std::min<size_t>(b.size() - at, 1 << 20)), &n, nullptr) || !n) break;
       at += n;
     }
-    if (s->o.hold) WaitForSingleObject(process, INFINITE);
+    const HANDLE either[2] = {process, s->loose};
+    if (s->o.hold) WaitForMultipleObjects(2, either, FALSE, INFINITE);
     shut(inOurs);
   });
   const auto reads = [&](int k, std::string &all) {
@@ -256,20 +259,25 @@ void work(const std::shared_ptr<Program::State> &s, const std::vector<std::strin
   const std::string give = s->o.input.value_or("");
   size_t given = 0;
   const char *much = nullptr;
-  bool ended = false, exited = false;
+  bool ended = false, exited = false, hold = s->o.hold;
   int status = 0;
   const auto stop = [&] {
     std::lock_guard<std::mutex> l(s->lock);
     s->end();
     ended = true;
   };
+  const auto woken = [&] { // told to end, or only that its stdin closes
+    char c = 0;
+    if (::read(wake, &c, 1) == 1 && c == 'l') hold = false;
+    else ended = true;
+  };
   while (!ended && (out[0] >= 0 || err[0] >= 0)) {
-    if (in[0] >= 0 && given == give.size() && !s->o.hold) shut(in[0]);
+    if (in[0] >= 0 && given == give.size() && !hold) shut(in[0]);
     pollfd p[4] = {{out[0], POLLIN, 0}, {err[0], POLLIN, 0}, {given < give.size() ? in[0] : -1, POLLOUT, 0}, {wake, POLLIN, 0}};
     const auto left = std::chrono::duration_cast<std::chrono::milliseconds>(until - Steady::now()).count();
     if (s->o.ms && left <= 0) { stop(); break; }
     if (::poll(p, 4, s->o.ms ? int(left) + 1 : -1) < 0) continue;
-    if (p[3].revents) { ended = true; break; }
+    if (p[3].revents) { woken(); continue; }
     if (p[2].revents) {
 #ifdef MSG_NOSIGNAL
       const ssize_t n = ::send(in[0], give.data() + given, give.size() - given, MSG_NOSIGNAL);
@@ -291,15 +299,17 @@ void work(const std::shared_ptr<Program::State> &s, const std::vector<std::strin
       if (n == 0 || (n < 0 && errno != EAGAIN && errno != EINTR)) shut(fd);
     }
   }
-  shut(in[0]), shut(out[0]), shut(err[0]);
+  shut(out[0]), shut(err[0]);
   // It may go on with both closed: until its time is up, or it's told to end.
   while (!exited) {
+    if (!hold || ended) shut(in[0]);
     const pid_t w = ::waitpid(pid, &status, WNOHANG);
     if (w == pid || (w < 0 && errno != EINTR)) { exited = true; break; }
     if (!ended && s->o.ms && Steady::now() >= until) stop();
     pollfd p{ended ? -1 : wake, POLLIN, 0};
-    if (::poll(&p, 1, 5) > 0) ended = true;
+    if (::poll(&p, 1, 5) > 0) woken();
   }
+  shut(in[0]);
   {
     std::lock_guard<std::mutex> l(s->lock);
     s->over = true, s->pid = -1;
@@ -341,6 +351,16 @@ Program::~Program() {
 void Program::end() {
   std::lock_guard<std::mutex> l(s_->lock);
   s_->end();
+}
+
+void Program::letGo() {
+  std::lock_guard<std::mutex> l(s_->lock);
+  if (s_->over || s_->ended) return;
+#ifdef _WIN32
+  SetEvent(s_->loose);
+#else
+  if (s_->wake[1] >= 0) (void)!::write(s_->wake[1], "l", 1);
+#endif
 }
 
 } // namespace td

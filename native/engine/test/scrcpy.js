@@ -346,7 +346,7 @@ function scenario(k) {
     const cp = await session('cpp', sc.sys, sc.serial, sc);
     const what = `${name} ${sc.sys} ${JSON.stringify({ opts: sc.opts, files: sc.files, plan: { ...sc.plan, streams: 0 } })}`;
     // Which stream ended it, if one did: the others may have been heard to anywhere by then, today too.
-    const { plan } = sc, over = plan.spoil || plan.one || sc.files['server.stop'] || (plan.ends && plan.cut && plan.ends !== plan.cut) ? 'any' : plan.cut || plan.ends;
+    const { plan } = sc, over = plan.spoil || plan.one || sc.files['server.stop'] || plan.ends === 'both' || (plan.ends && plan.cut && plan.ends !== plan.cut) ? 'any' : plan.cut || plan.ends;
     for (const k of ['video', 'audio', 'control', 'log']) if (over && over !== k) for (const [a, b] of [[js, cp]]) { const m = Math.min(a.said[k].length, b.said[k].length); a.said[k].length = m, b.said[k].length = m; }
     // Spoiled while it still starts, today's never notices, and waits until it's stopped.
     if (plan.spoil) assert.strictEqual(cp.said.closed[0].key, 'the connection closed', what), js.said.closed = cp.said.closed = 0;

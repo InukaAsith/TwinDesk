@@ -293,6 +293,22 @@ std::string directHost(const std::string &serial) {
 bool plain(const std::string &s) { return s.find_first_not_of("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_./:-+,=") == std::string::npos; }
 } // namespace
 
+Scrcpy::Options Scrcpy::options(const Json &m) {
+  Scrcpy::Options o;
+  const auto text = [&](const char *k) { return m.has(k) ? std::optional<std::string>(m[k].s()) : std::nullopt; };
+  if (m.has("video")) o.video = m["video"].yes();
+  if (m.has("control")) o.control = m["control"].yes();
+  o.audio = m["audio"].yes(), o.opus = m["opus"].yes(), o.flex = m["flex"].yes(), o.clipboardAutosync = m["clipboardAutosync"].yes();
+  o.stayAwake = m["stayAwake"].yes(), o.keepActive = m["keepActive"].yes(), o.direct = m["direct"].yes(), o.lowLatency = m["lowLatency"].yes();
+  o.cameraHighSpeed = m["cameraHighSpeed"].yes(), o.cameraTorch = m["cameraTorch"].yes(), o.powerOn = !m.has("powerOn") || m["powerOn"].yes();
+  o.maxSize = m["maxSize"].i(), o.videoBitRate = m["videoBitRate"].i(), o.cameraFps = m["cameraFps"].i(), o.maxFps = m["maxFps"].num();
+  o.newDisplay = text("newDisplay"), o.cameraId = text("cameraId");
+  if (m.has("displayId")) o.displayId = m["displayId"].i();
+  o.audioSource = m["audioSource"].s(), o.videoSource = m["videoSource"].s(), o.cameraFacing = m["cameraFacing"].s();
+  o.cameraSize = m["cameraSize"].s(), o.cameraAspectRatio = m["cameraAspectRatio"].s();
+  return o;
+}
+
 Scrcpy::Scrcpy(Loop &loop, Adb &adb, std::string serial, Options o, Hooks h) : loop_(loop), adb_(adb), serial_(std::move(serial)), scid_(newId()), o_(std::move(o)), h_(std::move(h)) {}
 Scrcpy::~Scrcpy() {
   alive_.reset();
@@ -658,9 +674,9 @@ void Scrcpy::scroll(double x, double y, double w, double h, double hs, double vs
   u32(b, uint32_t(whole(x))), u32(b, uint32_t(whole(y))), u16(b, low(w)), u16(b, low(h)), u16(b, fixed(hs)), u16(b, fixed(vs)), u32(b, uint32_t(buttons));
   send(std::move(b));
 }
-void Scrcpy::key(int action, double keycode, double meta, const std::string &) {
+void Scrcpy::press(int action, double keycode, double meta, int repeat) {
   std::string b{char(0), char(action)};
-  u32(b, uint32_t(whole(keycode))), u32(b, 0), u32(b, uint32_t(whole(meta)));
+  u32(b, uint32_t(whole(keycode))), u32(b, uint32_t(repeat)), u32(b, uint32_t(whole(meta)));
   send(std::move(b));
 }
 void Scrcpy::text(const std::string &s) {

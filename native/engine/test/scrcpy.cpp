@@ -19,22 +19,6 @@ bool file(const std::string &p) {
 double num(const Json &x) { return x.kind() == Json::String ? std::strtod(x.c(), nullptr) : x.num(); } // "NaN", "Infinity"
 Json of(const Scrcpy::Why &w) { return Json{{"why", w.text}, {"key", w.key}, {"vars", w.vars}}; }
 
-Scrcpy::Options options(const Json &m) {
-  Scrcpy::Options o;
-  const auto text = [&](const char *k) { return m.has(k) ? std::optional<std::string>(m[k].s()) : std::nullopt; };
-  if (m.has("video")) o.video = m["video"].yes();
-  if (m.has("control")) o.control = m["control"].yes();
-  o.audio = m["audio"].yes(), o.opus = m["opus"].yes(), o.flex = m["flex"].yes(), o.clipboardAutosync = m["clipboardAutosync"].yes();
-  o.stayAwake = m["stayAwake"].yes(), o.keepActive = m["keepActive"].yes(), o.direct = m["direct"].yes(), o.lowLatency = m["lowLatency"].yes();
-  o.cameraHighSpeed = m["cameraHighSpeed"].yes(), o.cameraTorch = m["cameraTorch"].yes(), o.powerOn = !m.has("powerOn") || m["powerOn"].yes();
-  o.maxSize = m["maxSize"].i(), o.videoBitRate = m["videoBitRate"].i(), o.cameraFps = m["cameraFps"].i(), o.maxFps = m["maxFps"].num();
-  o.newDisplay = text("newDisplay"), o.cameraId = text("cameraId");
-  if (m.has("displayId")) o.displayId = m["displayId"].i();
-  o.audioSource = m["audioSource"].s(), o.videoSource = m["videoSource"].s(), o.cameraFacing = m["cameraFacing"].s();
-  o.cameraSize = m["cameraSize"].s(), o.cameraAspectRatio = m["cameraAspectRatio"].s();
-  return o;
-}
-
 void tell(Scrcpy &s, const std::string &what, const Json &a) {
   const auto d = [&](size_t k) { return num(a.at(k)); };
   const auto i = [&](size_t k) { return a.at(k).i(); };
@@ -119,7 +103,7 @@ int main() {
       h.closed = [ev](const Scrcpy::Why &w) { ev("closed", of(w)); };
       h.log = [ev](const std::string &s) { ev("log", s); };
       h.relays = {dir + "/vendor/twindesk-relay.jar"};
-      sessions[n] = std::make_unique<Scrcpy>(loop, *adbs.at(dir), m["serial"].s(), options(m["opts"]), h);
+      sessions[n] = std::make_unique<Scrcpy>(loop, *adbs.at(dir), m["serial"].s(), Scrcpy::options(m["opts"]), h);
       ev("id", sessions[n]->id());
     } else if (op == "start") sessions.at(n)->start([say](const Scrcpy::Why *e) { say(e ? of(*e) : Json(true)); });
     else if (op == "tell") {

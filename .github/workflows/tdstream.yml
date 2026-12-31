@@ -250,6 +250,23 @@ jobs:
           clang++ -I$o/include -L$o/lib -std=c++17 -O1 -g -Wall -Wextra -Werror -Wno-missing-field-initializers -fsanitize=address,undefined -fno-sanitize-recover=all -fobjc-arc fetch.cpp fetch_mac.mm updates.cpp selfupdate.cpp loop.cpp program.cpp disk.cpp test/updates.cpp -o out/updates-test -lcrypto -framework Foundation
           node test/updates.js out/updates-test $(($(date +%s) % 1000000))
           test/updates-real.sh
+          $CXX -std=c++17 -O1 -g -Wall -Wextra -Werror -Wno-missing-field-initializers -fsanitize=address,undefined -fno-sanitize-recover=all phonekvm.cpp phonekeys.cpp phoneinput.cpp test/phonekvm.cpp -o out/phonekvm-test
+          node test/phonekvm.js out/phonekvm-test 600 $(($(date +%s) % 1000000))
+          $CXX -std=c++17 -O1 -g -Wall -Wextra -Werror -Wno-missing-field-initializers -fsanitize=address,undefined -fno-sanitize-recover=all loop.cpp program.cpp adb.cpp phoneinput.cpp phonebridge.cpp test/phonebridge.cpp -o out/phonebridge-test -lcrypto
+          node test/phonebridge.js out/phonebridge-test 180 $(($(date +%s) % 1000000))
+          $CXX -std=c++17 -O1 -g -Wall -Wextra -Werror -Wno-missing-field-initializers -fsanitize=address,undefined -fno-sanitize-recover=all loop.cpp phoneinput.cpp nativescreen.cpp phoneapps.cpp test/phoneapps.cpp -o out/phoneapps-test -lcrypto
+          node test/phoneapps.js out/phoneapps-test 150 $(($(date +%s) % 1000000))
+          $CXX -std=c++17 -O1 -g -Wall -Wextra -Werror -Wno-missing-field-initializers -fsanitize=address,undefined -fno-sanitize-recover=all loop.cpp phoneinput.cpp phonekeys.cpp phonelock.cpp apppanel.cpp phoneapps.cpp phoneview.cpp test/phoneview.cpp -o out/phoneview-test -lcrypto
+          node test/phoneview.js out/phoneview-test 90 $(($(date +%s) % 1000000))
+          $CXX -std=c++17 -O1 -g -Wall -Wextra -Werror -Wno-missing-field-initializers -fsanitize=address,undefined -fno-sanitize-recover=all loop.cpp phonehub.cpp test/phonehub.cpp -o out/phonehub-test -lcrypto
+          node test/phonehub.js out/phonehub-test 150 $(($(date +%s) % 1000000))
+          $CXX -std=c++17 -O1 -g -Wall -Wextra -Werror -Wno-missing-field-initializers -fsanitize=address,undefined -fno-sanitize-recover=all loop.cpp ancs.cpp ancspeople.cpp ancscall.cpp test/ancs.cpp -o out/ancs-test
+          node test/ancs.js out/ancs-test 100 $(($(date +%s) % 1000000))
+          $CXX -std=c++17 -O1 -g -Wall -Wextra -Werror -Wno-missing-field-initializers -fsanitize=address,undefined -fno-sanitize-recover=all loop.cpp program.cpp cliprules.cpp notifrules.cpp notifpop.cpp notifs.cpp notifylinux.cpp test/notifs.cpp -o out/notifs-test -lcrypto
+          node test/notifs.js out/notifs-test 63 $(($(date +%s) % 1000000))
+          $CXX -std=c++17 -O1 -g -Wall -Wextra -Werror -Wno-missing-field-initializers -fsanitize=address,undefined -fno-sanitize-recover=all loop.cpp web.cpp http.cpp child.cpp program.cpp adb.cpp callaudio.cpp callsound.cpp test/callaudio.cpp -o out/callaudio-test -lssl -lcrypto
+          node test/callaudio.js out/callaudio-test 160 $(($(date +%s) % 1000000))
+          $CXX -std=c++17 -Wall -Wextra -Werror -Wno-missing-field-initializers -c phoneshow.cpp -o out/phoneshow.o
   # Our own WebRTC: known answers, bad lines, and there and back through a real Chromium.
   tdrtc:
     strategy:
