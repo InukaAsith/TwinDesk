@@ -456,6 +456,8 @@ release tags for the old clients: `git fetch --tags`.
 
 ### deck
 
+**Ready to merge.** The newest `native` is in it; its tests pass on Linux, Windows and a Mac.
+
 - **All of the computer's side**, on `native-deck`, one to one with today's. For the app it is one class, `engine/deckhere.h` (`DeckHere`): it takes
   the settings, the helper, the clipboard, the displays, how a website or a file is opened, and `Safe`'s `keep` and `unkeep`. `decks.add()` for
   each device that connects gives a `Deck`: `client()`, `closed()`, `message()` for each `deck.*`, `near` and `surface`. `decks.view()`, `save`,
