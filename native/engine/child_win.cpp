@@ -124,11 +124,11 @@ Child::~Child() {
   pipes_->more.notify_all();
 }
 
-void Child::say(const Json &m) {
+void Child::write(const std::string &bytes) {
   if (!pipes_) return;
   std::lock_guard<std::mutex> l(pipes_->lock);
   if (pipes_->over) return;
-  pipes_->rest += m.text() + "\n";
+  pipes_->rest += bytes;
   pipes_->more.notify_all();
 }
 
