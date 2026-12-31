@@ -134,7 +134,11 @@ if (process.argv[2] === 'js') { // ---- today's, as test/webhost.cpp ----
   const web = { reveal: (p) => say('reveal', base(p)) };
   const state = (k, s) => { const c = conns[k]; if (!c) return; c.connectionState = s; if (s === 'connected' && c.ontrack) for (const kind of k === 'mic' ? ['audio'] : k === 'cam' ? [] : ['video']) c.ontrack({ track: { kind } }); c.onconnectionstatechange(); };
   const ops = {
-    cfg: (x) => { cfg = x; }, screens: (x) => { screens = x; }, begin: () => { host = make(); }, end: () => { host.shutdown(); say('ended'); },
+    cfg: (x) => { cfg = x; }, screens: (x) => { screens = x; }, begin: () => { // what plays here: as on Linux
+      const p = Object.getOwnPropertyDescriptor(process, 'platform');
+      Object.defineProperty(process, 'platform', { value: 'linux', configurable: true });
+      host = make(), Object.defineProperty(process, 'platform', p);
+    }, end: () => { host.shutdown(); say('ended'); },
     act: async (n, a) => { if (!host.actions[n]) return say('did', 'unknown'); const r = await host.actions[n](a); say('did', r === undefined ? null : r); }, view: () => say('view', host.view()),
     pick: (x) => { pick = x; }, programs: (x) => Object.assign(programs, x), canExtend: (x) => { canExtend = x; }, failSound: (x) => { failSound = x; }, state,
     ice: (k, c) => conns[k] && conns[k].onicecandidate({ candidate: { toJSON: () => c } }), capEnded: () => ipcMain.emit('webcap:state', { sender: windows[0].webContents }, { session: host.capture.session, status: 'error: capture ended' }),
