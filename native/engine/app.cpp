@@ -3,6 +3,7 @@
 // today's pages; they get the same state (main.js buildState) and call the same names (ipc.js). What a page asks for that
 // isn't here yet is written to the log once, and shown as it is when it's off (page-state.json).
 //   twindesk-engine <app folder> [--user-data-dir=<folder>] [--hidden]
+#include "appnotifs.h"
 #include "board.h"
 #include "clipone.h"
 #include "crypto.h"
@@ -56,15 +57,6 @@ std::string slurp(const fs::path &p) {
   std::ifstream f(p, std::ios::binary);
   if (!f) throw std::runtime_error("missing: " + p.u8string());
   return {std::istreambuf_iterator<char>(f), {}};
-}
-std::string percent(const std::string &s, const char *plain) {
-  std::string o;
-  char b[4];
-  for (const char c : s) {
-    if (isalnum(uint8_t(c)) || strchr(plain, c)) o += c;
-    else snprintf(b, sizeof b, "%%%02X", uint8_t(c)), o += b;
-  }
-  return o;
 }
 std::string lower(std::string s) {
   std::transform(s.begin(), s.end(), s.begin(), [](uint8_t c) { return char(tolower(c)); });
@@ -169,12 +161,7 @@ private:
 
   // ---- the engine: this computer is the one others come to ----
 
-  // The one session, whichever side opened it (peer.js): a device that connected to us, or a computer we connected to.
-  struct Peer {
-    std::string deviceId, name, os, address, fx, fp;
-    bool host = false, ble = false, tds = false; // host: it came to us
-    int rtt = -1, fx2 = 0, port = 0;
-  };
+  using Peer = AppPeer;
   SessionPtr guest() const { return server_ && server_->current && server_->current->authed ? std::static_pointer_cast<Session>(server_->current) : nullptr; }
   std::optional<Peer> now() const {
     if (const SessionPtr c = guest()) return Peer{c->deviceId, c->name, c->os.empty() ? "win" : c->os, c->address, c->fx, "", true, c->ble, c->tds, c->rtt, c->fx2, 0};
@@ -236,6 +223,7 @@ private:
     s.playing = [this] { return Json{{"on", !settings_["monitor"]["mute"].yes()}, {"volume", settings_["monitor"]["volume"]}}; };
     sounds((program.parent_path() / (std::string("tdsound") + kExe)).u8string(), s);
 
+    pages_ = std::make_unique<Pages>(*window_, app_, [this] { return ++ids_; });
     // The clipboard with the one device. Another program may be slow with it: Board has a thread of its own.
     board_ = systemBoard(loop_, [this](const Clip::Copy &c) { if (clip_ && !(kWin && c.initial)) clip_->copied(c); }, [this](std::string x) { log(x); });
     ClipOne::Hooks b;
@@ -257,6 +245,7 @@ private:
       }, 1500);
     };
     b.change = [this] { push(); };
+    b.quiet = [this](const std::string &t) { return notifs_ && notifs_->quiet(t); };
     b.popup = [](const Json &) {}; // the little notice on the screen comes with its window
     b.log = [this](const std::string &x) { log(x); };
     clip_ = std::make_unique<ClipOne>(loop_, *board_, kWin ? ClipOne::Windows : ClipOne::Linux, b);
@@ -341,9 +330,20 @@ private:
     out();
     decks();
     looksForNew();
+    notifs_ = std::make_unique<AppNotifs>(part(), *board_, [this](const Json &) { missing("openNotifiedApp"); });
     helper_->start(), kvm_->start();
     server_->listen();
     link_->start();
+  }
+  AppPart part() {
+    AppPart p{loop_, *window_, *pages_, *helper_, app_, data_, [this] { return ++ids_; }, [this]() -> const Json & { return settings_; }, {}, [this] { push(); }, [this](const std::string &x) { log(x); }, [this] { return now(); }, [this](const Json &m) { tell(m); },
+      [this]() -> const Json & { return sys_; }, [this](const std::string &tab) { open(tab); }};
+    p.keep = [this](const char *section, const Json &v) {
+      Json &x = settings_.ref(section);
+      for (const auto &[k, y] : v.map()) x.set(k, y);
+      save(), push();
+    };
+    return p;
   }
   // What a session is to the rest of it, whichever side opened it.
   void welcome(const Peer &c) {
@@ -351,7 +351,7 @@ private:
     phone_ = {}, linkUp(c);
     log("Connected: " + c.name + (c.tds ? ", it has TdStream" : ", no TdStream there"));
     if (discovery_) discovery_->wantProbes = false;
-    screens_->welcome(), clip_->welcome(), sound_->welcome(), box_->connected(), refused_.clear(), fclip_->connected(true), push();
+    screens_->welcome(), clip_->welcome(), sound_->welcome(), box_->connected(), refused_.clear(), fclip_->connected(true), notifs_->welcome(c.deviceId), push();
     if (deck_ && guest()) deck_->client(); // those that come to us; a computer we go to has a Deck of its own
   }
   void closed(const std::string &id, const std::string &name) {
@@ -360,6 +360,7 @@ private:
     if (discovery_) discovery_->wantProbes = true;
     if (deck_) deck_->closed();
     input_->release(), screens_->closed(), clip_->closed(), sound_->closed(name), box_->closed(), fclip_->closed(id), fclip_->connected(false);
+    if (notifs_) notifs_->closed(id);
     push();
   }
   void message(const Json &x, const void *sock) {
@@ -372,6 +373,7 @@ private:
     else if (t == "clip" || t.rfind("clip.", 0) == 0) clip_->message(x);
     else if (t.rfind("fclip.", 0) == 0) fclip_->message(from->deviceId, x);
     else if (deck_ && from->host && Deck::ours(t)) deck_->message(x);
+    else if (AppNotifs::ours(t)) notifs_->message(from->deviceId, x);
     else if (isPhone()) phoneSaid(x);
     else missing(t);
   }
@@ -800,7 +802,7 @@ private:
       kvm_->shutdown([this] { loop_.stop(); });
       loop_.run(), loop_.cancel(late);
     }
-    updates_.reset(), asking_.reset();
+    updates_.reset(), asking_.reset(), notifs_.reset();
     deck_.reset(), deckHere_.reset();
     screens_.reset(), sound_.reset(), tdsound_.reset();
     if (loopback_) loopback_->shutdown();
@@ -889,6 +891,7 @@ private:
     if (sound_) o.set("audio", over(o["audio"], sound_->view()));
     if (box_) o.set("files", over(o["files"], box_->view()));
     if (fclip_) o.ref("files").set("clip", fclip_->view());
+    if (notifs_) o.set("notifs", over(settings_["notifs"], notifs_->view()));
     o.set("startup", startup_), o.set("deck", deckHere_ ? deckHere_->decks.view() : Json());
     if (updates_) o.set("updates", updates_->view());
     if (screens_) {
@@ -966,15 +969,13 @@ private:
       {"maximizable", true}, {"contentSize", false}, {"min", Json::List{720, 480}}, {"max", Json::List{0, 0}}, {"type", ""}, {"shadow", true}, {"parent", 0}, {"modal", false}, {"icon", picture(kIcon)}, {"partition", ""}, {"autoplay", false},
       {"throttle", true}, {"token", token_}, {"script", bridge + "(" + Json(token_).text() + "," + env.text() + ",[function(require,process,exports,module){" + slurp(app_ / "preload-app.js") + "\n}]);"}});
     const Json l = look();
-    std::string q;
-    const auto add = [&](const char *k, const std::string &v) { q += (q.empty() ? "?" : "&") + std::string(k) + "=" + percent(v, "-_.*"); };
+    std::vector<std::pair<std::string, std::string>> q;
+    const auto add = [&](const char *k, const std::string &v) { q.push_back({k, v}); };
     const std::string &lang = settings_["ui"]["language"].s();
     add("language", lang.empty() ? "en" : lang), add("line", "All your computers and phones as one workspace"), add("by", "by inukaasith\nv" + version_);
     for (const char *k : {"style", "backdrop", "brand"}) add(k[0] == 's' ? "look" : k, l[k].s());
     add("accent", l["color"].s());
-    std::string file = fs::weakly_canonical(app_ / "app.html").u8string();
-    std::replace(file.begin(), file.end(), '\\', '/');
-    window_->send("win.load", Json{{"id", win_}, {"url", (kWin ? "file:///" : "file://") + percent(file, "/:-_.~!$&'()*+,;=@") + q}});
+    window_->send("win.load", Json{{"id", win_}, {"url", pageUrl(app_ / "app.html", q)}});
   }
   // As a PNG, whatever it is. Waits for the window: asked for while starting, kept after.
   const std::string &picture(const std::string &name) {
@@ -997,12 +998,15 @@ private:
   void said(const Json &m) {
     const std::string &e = m["e"].s();
     if (e == "quit") return loop_.stop();
+    if (e == "second" && notifs_ && notifs_->link(m["argv"])) return; // from one of Windows' notifications
     if (e == "second" || e == "activate") return open();
     if (e == "tray") return m["item"] ? clicked(m["item"].i()) : open();
     if (e == "theme") return sys_.set("dark", m["dark"]), sys_.set("accent", m["accent"]), push();
+    if (e == "note" && notifs_ && notifs_->noted(m)) return;
     if (e == "note") return updateNote_ && m["id"].i() == updateNote_ && m["what"].is("click") ? updates_->showModal() : void();
     if (e == "key") return grabbed_.count(m["a"].s()) ? fclip_->shortcut(grabbed_[m["a"].s()] == "copy") : void();
     if (e == "displays") return sys_.set("displays", m["list"]), kvm_->displays(monitors()), screens_->findMonitors(), push();
+    if (pages_ && pages_->event(m)) return;
     if (!win_ || m["id"].i() != win_) return;
     if (e == "page") {
       Json a;
@@ -1082,6 +1086,7 @@ private:
     const Json none{std::initializer_list<std::pair<std::string, Json>>{}};
     const auto or_ = [&](Json other) { return [answer, other = std::move(other)](const std::string &why, const Json &v) { answer(why.empty() ? v : other); }; };
     Decks *d = deckHere_ ? &deckHere_->decks : nullptr;
+    if (notifs_ && notifs_->waits(name, a, answer)) return true;
     if (name == "soundVolume") local_->volume(a, answer); // the helper's to say
     else if (name == "deckApps") d ? d->apps(or_(Json::List{})) : answer(Json::List{});
     else if (name == "deckState") d ? d->state(a.yes(), a.is("mix"), or_(none)) : answer(none);
@@ -1188,6 +1193,11 @@ private:
         return Json{{"hasToken", d.gitHub(v["$u"].is(1) || args.list().empty() || (v.kind() != Json::Null && v.kind() != Json::String) ? nullptr : &v)}};
       } else missing(name);
     }
+    else if (name == "setNotifs") {
+      Json p = notif::clean(a, settings_["notifs"]);
+      for (const char *k : {"send", "receive", "hideText", "batteryAlerts", "disconnectAlerts"}) if (a[k].kind() == Json::Bool) p.set(k, a[k]);
+      if (change("notifs", p)) notifs_->all().applySettings();
+    }
     else if (name == "checkUpdates") updates_->check(true);
     else if (name == "openUpdate") updates_->open();
     else if (name == "skipUpdate") updates_->skip(a.s());
@@ -1203,7 +1213,7 @@ private:
     }
     else {
       // The switch moves and is kept; what it switches comes with its part.
-      static const std::map<std::string, const char *> sections{{"setApp", "app"}, {"setNotifs", "notifs"},
+      static const std::map<std::string, const char *> sections{{"setApp", "app"},
         {"setNet", "net"}, {"setMount", "mount"}, {"setPcApps", "pcApps"}, {"setMacApps", "macApps"}, {"setTerminal", "terminal"}, {"setReZume", "rezume"}, {"setAncs", "ancs"}};
       const auto x = sections.find(name);
       if (x != sections.end()) change(x->second, a);
@@ -1277,7 +1287,7 @@ private:
     if (!server_->port() || l.list().empty()) return Json{{"url", ""}, {"why", l.list().empty() ? "No network" : "Starting…"}};
     std::string at;
     for (size_t k = 0; k < l.list().size() && k < 4; k++) at += (k ? "," : "") + l.at(k).s();
-    return Json{{"url", "twindesk://pair?id=" + percent(device_["id"].s(), "-_.*") + "&n=" + percent(device_["name"].s(), "-_.*") + "&a=" + percent(at, "-_.*") + "&p=" + std::to_string(server_->port()) + "&k=" + qr_}, {"until", qrUntil_}};
+    return Json{{"url", "twindesk://pair?id=" + pagePercent(device_["id"].s(), "-_.*") + "&n=" + pagePercent(device_["name"].s(), "-_.*") + "&a=" + pagePercent(at, "-_.*") + "&p=" + std::to_string(server_->port()) + "&k=" + qr_}, {"until", qrUntil_}};
   }
   void link(const std::string &k) { // about.js LINKS
     static const std::map<std::string, std::string> links{{"portfolio", "https://inukaasith.com"}, {"github", "https://github.com/InukaAsith/TwinDesk"}, {"releases", "https://github.com/InukaAsith/TwinDesk/releases"},
@@ -1337,6 +1347,7 @@ private:
   bool loaded_ = false, shown_ = false, maximized_ = false, minimized_ = false, again_ = false, startup_ = false;
   RoleSwap in_, out_;
   std::unique_ptr<WindowPipe> window_;
+  std::unique_ptr<Pages> pages_;
   std::unique_ptr<Quiet> quiet_;
   std::unique_ptr<FileBox> box_; // the server's connections are on its thread
   std::unique_ptr<Helper> helper_;
@@ -1370,6 +1381,7 @@ private:
   std::unique_ptr<Safe> safe_;
   std::unique_ptr<DeckHere> deckHere_;
   std::unique_ptr<Deck> deck_; // the session's
+  std::unique_ptr<AppNotifs> notifs_;
   std::unique_ptr<Updates> updates_;
   std::unique_ptr<Fetch> asking_; // for it: one at a time
   int updateNote_ = 0;
