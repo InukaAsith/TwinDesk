@@ -237,6 +237,12 @@ std::string AppNear::iphone() const {
   for (const Json &d : l.list()) if (d["os"].is("ios") && phones_->linked(d["id"].s())) return d["address"].s().substr(4); // ble:
   return "";
 }
+Json AppNear::iphones() const {
+  Json o = Json::List{};
+  const Json l = phones_->list();
+  for (const Json &d : l.list()) if (d["os"].is("ios")) o.push(Json{{"id", d["id"]}, {"name", d["name"].s().empty() ? "iPhone" : d["name"].s()}, {"linked", phones_->linked(d["id"].s())}});
+  return o;
+}
 void AppNear::quieter() {
   const auto c = p_.peer();
   quiet(wifiQuiet_.check(p_.loop.now(), !iosNear() && on("bleWifiOff") && !on("bleInput"), c ? c->address : "", c && c->ble, net_->onGroup()));
@@ -291,6 +297,9 @@ void AppNear::settings() {
 void AppNear::tick() {
   if (!h_.watching()) net_->release("screen");
   if (!h_.sharing()) net_->release("share");
+#ifdef _WIN32
+  if (const std::string a = apple ? apple() : ""; !a.empty() && on("ble") && (iosNow() || p_.settings()["ancs"]["mode"].is("hybrid")) && !anyIos(host_->list())) phones_->look(a, on("bleSteady"));
+#endif
   apply(), inviteIos();
   if (!kWin && p_.loop.now() - looked_ >= kLook) look();
 }

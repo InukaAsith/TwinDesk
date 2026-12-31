@@ -55,6 +55,8 @@ public:
   Json view() const; // over the settings
   // An iPhone linked over Bluetooth: its address for Apple's own link (ancs.h), "": none.
   std::string iphone() const;
+  Json iphones() const; // those near: [{id, name, linked}]
+  std::function<std::string()> apple; // the one on that link: the app there is kept linked too (Windows). "": none
   std::function<void()> phones; // one came or went
 
 private:
