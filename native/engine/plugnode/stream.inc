@@ -1,4 +1,4 @@
-const EE = require('events');
+R"js(const EE = require('events');
 const { Buffer } = require('buffer');
 const tick = process.nextTick;
 const err = (code, m) => Object.assign(new Error(m), { code });
@@ -340,3 +340,4 @@ function pipeline(...a) {
 }
 const promises = { pipeline: (...a) => new Promise((ok, no) => pipeline(...a, (e) => (e ? no(e) : ok()))), finished: (s, o = {}) => new Promise((ok, no) => finished(s, o, (e) => (e ? no(e) : ok()))) };
 module.exports = Object.assign(Stream, { Stream, Readable, Writable, Duplex, Transform, PassThrough, pipeline, finished, promises, addAbortSignal: (sig, s) => { if (sig.aborted) s.destroy(sig.reason); else sig.addEventListener('abort', () => s.destroy(sig.reason), { once: true }); return s; } });
+)js"

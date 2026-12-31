@@ -18,6 +18,8 @@ public:
   Sys(const Sys &) = delete;
   Sys &operator=(const Sys &) = delete;
   void give(JSValueConst to);
+  std::string pack(JSValueConst v) const; // a copy another script can have, of a program's own; "": it can't be
+  JSValue unpack(const std::string &b) const;
   int busy() const; // what's going on that a script waits for
 
   struct State;

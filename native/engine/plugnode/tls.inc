@@ -1,4 +1,4 @@
-const net = require('net');
+R"js(const net = require('net');
 const { Buffer } = require('buffer');
 class TLSSocket extends net.Socket {
   constructor(o) { super(o); this.encrypted = true; this.authorized = false; this._tls = true; this._event = 'secureConnect'; }
@@ -20,3 +20,4 @@ class Server extends net.Server {
   _meet(s) { this.emit('connection', s); this.emit('secureConnection', s); }
 }
 module.exports = { TLSSocket, connect, Server, createServer: (o, fn) => new Server(o, fn), rootCertificates: [], DEFAULT_MIN_VERSION: 'TLSv1.2', DEFAULT_MAX_VERSION: 'TLSv1.3' };
+)js"

@@ -1,4 +1,4 @@
-const C = process._c;
+R"js(const C = process._c;
 const win = process.platform === 'win32';
 module.exports = {
   EOL: win ? '\r\n' : '\n', devNull: win ? '\\\\.\\nul' : '/dev/null',
@@ -13,3 +13,4 @@ module.exports = {
   userInfo: () => ({ username: C.user, homedir: C.home, uid: C.uid, gid: C.uid, shell: win ? null : process.env.SHELL || '/bin/sh' }),
   setPriority: (pid, n) => { if (n === undefined) n = pid; else if (pid && pid !== process.pid) return; sys.job('calm', [n]); }, getPriority: () => 0,
 };
+)js"

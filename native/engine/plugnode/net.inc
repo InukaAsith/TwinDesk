@@ -1,4 +1,4 @@
-const EE = require('events');
+R"js(const EE = require('events');
 const { Duplex } = require('stream');
 const { wrap, Buffer } = require('buffer');
 const isIPv4 = (s) => /^(?:(?:25[0-5]|2[0-4]\d|1?\d?\d)(?:\.(?!$)|$)){4}$/.test(String(s)) && !/(^|\.)0\d/.test(String(s));
@@ -134,3 +134,4 @@ class Server extends EE {
 }
 const connect = (...a) => { const [o] = args(a); return new Socket(o).connect(...a); };
 module.exports = { Socket, Stream: Socket, Server, createServer: (o, fn) => new Server(o, fn), connect, createConnection: connect, isIP, isIPv4, isIPv6, find };
+)js"

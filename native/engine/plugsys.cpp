@@ -66,7 +66,10 @@ struct Sys::State {
   JSValue str(std::string_view s) const { return JS_NewStringLen(c, s.data(), s.size()); }
   JSValue bytes(std::string b) const {
     auto *keep = new std::string(std::move(b));
-    return JS_NewUint8Array(c, reinterpret_cast<uint8_t *>(keep->data()), keep->size(), [](JSRuntime *, void *o, void *) { delete static_cast<std::string *>(o); }, keep, false);
+    return JS_NewUint8Array(c, reinterpret_cast<uint8_t *>(keep->data()), keep->size(), [](JSRuntime *, void *o, void *, size_t n) -> void * {
+      if (!n) delete static_cast<std::string *>(o); // it never grows
+      return nullptr;
+    }, keep, false);
   }
   JSValue json(const Json &v) const {
     if (v.kind() == Json::String) return str(js::utf8(v.s()));
@@ -150,6 +153,7 @@ struct Sys::State {
 #ifdef _WIN32
     if (!t->file.empty()) DeleteFileW(wide(t->file).c_str());
 #endif
+    if (t->worker) t->worker->end();
     JS_FreeValue(c, t->fn), t->fn = JS_UNDEFINED;
     loop.post([t] {}); // it may be one of its own calls we're in
   }
@@ -569,9 +573,11 @@ struct Sys::State {
     return v;
   }
   JSValue worker(JSValueConst *a) { // file, data, fn('message' v | 'error' why | 'exit' code)
+    const std::string given = pack(a[1]);
+    if (given.empty()) return fail("DATA_CLONE_ERR", "It could not be cloned.");
     auto t = std::make_shared<Thing>();
     const int id = add(t, a[2]);
-    t->worker = Worker::start(loop, text(a[0]), pack(a[1]), [this, id](const char *what, const std::string &b) {
+    t->worker = Worker::start(loop, text(a[0]), given, [this, id](const char *what, const std::string &b) {
       const std::string w = what;
       tell(id, what, {w == "message" ? unpack(b) : w == "exit" ? JS_NewInt32(c, atoi(b.c_str())) : str(b)});
       if (w == "exit") drop(id);
@@ -583,6 +589,8 @@ struct Sys::State {
 Sys::Sys(Loop &loop, JSContext *c, Call call) : s_(std::make_unique<State>(loop, c, std::move(call))) { JS_SetRuntimeOpaque(JS_GetRuntime(c), s_.get()); }
 Sys::~Sys() = default;
 
+std::string Sys::pack(JSValueConst v) const { return s_->pack(v); }
+JSValue Sys::unpack(const std::string &b) const { return s_->unpack(b); }
 int Sys::busy() const {
   int n = int(s_->jobs.size());
   for (const auto &x : s_->things) n += x.second->ref;

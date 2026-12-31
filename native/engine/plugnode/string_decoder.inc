@@ -1,4 +1,4 @@
-const { Buffer } = require('buffer');
+R"js(const { Buffer } = require('buffer');
 class StringDecoder {
   constructor(e = 'utf8') { this.encoding = String(e).toLowerCase().replace('utf-8', 'utf8'); this.left = Buffer.alloc(0); }
   write(b) {
@@ -14,3 +14,4 @@ class StringDecoder {
   end(b) { const s = b ? this.write(b) : '', l = this.left; this.left = Buffer.alloc(0); return s + (l.length ? l.toString(this.encoding) : ''); }
 }
 module.exports = { StringDecoder };
+)js"

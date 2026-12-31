@@ -1,35 +1,19 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
-// What a plugin's script sees, in the script engine: ctx, require() of its own files, timers, console. Called by plugrun.cpp with
-// what's native; hear() takes the host's lines (plughost.h has both sides' messages).
+// What a plugin's script gets from TwinDesk, in the script engine: ctx. Called by plugrun.cpp with what's native and with
+// plugnode/boot.inc's, which has require(), timers, console and the names Node's scripts know; hear() takes the host's lines (plughost.h has both sides' messages).
 #pragma once
 
 namespace td::plug {
 
-inline const char *const kCtx = R"js((native) => {
+inline const char *const kCtx = R"js((native, node) => {
   'use strict';
-  const { say, after, cancel, load, save, bytes, folder, log, exit } = native;
+  const { say, save, bytes, folder, log } = native;
+  const exit = () => { try { node.own.leave(); } finally { native.exit(); } };
   const OP = /^[a-zA-Z][\w.-]{0,63}$/, MAX_MSG = 256 * 1024;
   const errText = (e) => String((e && e.message) || e || 'failed').slice(0, 300);
   const tell = (m) => say(JSON.stringify(m));
-  const told = (e) => (e && e.stack ? `${e}\n${e.stack}` : String(e));
 
-  // ---- what every script has ----
-  const timers = new Map();
-  let ids = 0;
-  const wait = (fn, ms, again, args) => {
-    const id = ++ids;
-    const go = () => { if (again) timers.set(id, after(go, ms)); else timers.delete(id); fn(...args); };
-    ms = Math.min(2147483647, Math.max(again ? 1 : 0, Number(ms) || 0));
-    timers.set(id, after(go, ms));
-    return id;
-  };
-  const unwait = (id) => { if (timers.has(id)) { cancel(timers.get(id)); timers.delete(id); } };
-  globalThis.setTimeout = (fn, ms, ...a) => wait(fn, ms, false, a);
-  globalThis.setInterval = (fn, ms, ...a) => wait(fn, ms, true, a);
-  globalThis.clearTimeout = globalThis.clearInterval = unwait;
-  const show = (x) => { if (typeof x === 'string') return x; if (x instanceof Error) return told(x); try { return JSON.stringify(x) ?? String(x); } catch (_) { return String(x); } };
-  const out = (...a) => log(a.map(show).join(' '));
-  globalThis.console = { log: out, info: out, warn: out, error: out, debug: out };
+  const { say: out, told } = node.own;
 
   // ---- the plugin ----
   let here = null; // {id, m, dir, data, system, name, me, language, received, settings, secrets, devices, no}
@@ -47,27 +31,6 @@ inline const char *const kCtx = R"js((native) => {
     } catch (e) { log(told(e)); return undefined; }
   };
 
-  // Its own files: require('./lib/x.js'). There's no Node here, so there are no others.
-  const loaded = new Map();
-  const at = (from, name) => {
-    const parts = from.split('/').slice(0, -1);
-    for (const p of name.split('/')) if (p === '..') { if (!parts.length) throw new Error(`${name}: outside the plugin`); parts.pop(); } else if (p && p !== '.') parts.push(p);
-    return parts.join('/');
-  };
-  function get(file) {
-    if (loaded.has(file)) return loaded.get(file).exports;
-    const module = { exports: {} };
-    loaded.set(file, module);
-    try {
-      if (file.endsWith('.json')) module.exports = JSON.parse(load(file, false));
-      else load(file, true).call(module.exports, module.exports, (name) => {
-        if (typeof name !== 'string' || !name.startsWith('.')) throw new Error(`there’s no “${name}” for plugins`);
-        const to = at(file, name);
-        return get(/\.(js|json)$/.test(to) ? to : to + '.js');
-      }, module);
-    } catch (e) { loaded.delete(file); throw e; }
-    return module.exports;
-  }
 )js" R"js(
   function context(l) {
     const { m, id } = here;
@@ -75,9 +38,9 @@ inline const char *const kCtx = R"js((native) => {
     const can = (c) => m.needs.includes(c) || m.wants.includes(c);
     const timer = (min, once) => (ms, fn) => {
       if (gone()) return () => {};
-      const t = wait(() => { if (once) l.timers.delete(t); safe(fn); }, Math.max(min, Number(ms) || 0), !once, []);
+      const t = (once ? setTimeout : setInterval)(() => { if (once) l.timers.delete(t); safe(fn); }, Math.max(min, Number(ms) || 0));
       l.timers.add(t);
-      return () => { unwait(t); l.timers.delete(t); };
+      return () => { clearTimeout(t); l.timers.delete(t); };
     };
     const own = m.contributes || {};
     // What it draws in TwinDesk's window: only the places its manifest names.
@@ -177,7 +140,7 @@ inline const char *const kCtx = R"js((native) => {
       if (live === l) l.stops.push(() => x.dispose()); else safe(() => x.dispose());
     };
     try {
-      const mod = get(here.m.main);
+      const main = node.require('/')('path').join(here.dir, here.m.main), mod = node.require(main)(main);
       if (!mod || typeof mod.activate !== 'function') throw new Error(`${here.m.main} doesn’t export activate(ctx)`);
       const ret = mod.activate(context(l));
       if (ret && typeof ret.then === 'function') l.starting = ret.then((x) => { keep(x); if (live === l) tell({ t: 'changed' }); }, (e) => { if (live === l) tell({ t: 'failed', e: errText(e), why: told(e) }); });
@@ -191,10 +154,10 @@ inline const char *const kCtx = R"js((native) => {
     const l = live;
     if (!l) return exit();
     live = null;
-    for (const t of l.timers) unwait(t);
+    for (const t of l.timers) clearTimeout(t);
     const ends = l.stops.reverse().map((fn) => safe(fn));
-    after(exit, 2000);
-    Promise.allSettled([l.starting, ...ends]).then(() => after(exit, 0));
+    setTimeout(exit, 2000);
+    Promise.allSettled([l.starting, ...ends]).then(() => setTimeout(exit, 0));
   }
 
   const HEAR = {

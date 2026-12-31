@@ -1,11 +1,11 @@
-const once = (em, name) => new Promise((ok, no) => {
+R"js(const once = (em, name) => new Promise((ok, no) => {
   const bad = (e) => { em.removeListener(name, good); no(e); };
   const good = (...a) => { em.removeListener('error', bad); ok(a); };
   em.once(name, good);
   if (name !== 'error') em.once('error', bad);
 });
-function EventEmitter() { if (!this._on || !Object.hasOwn(this, '_on')) this._on = new Map(); }
-const map = (em) => { if (!Object.hasOwn(em, '_on')) Object.defineProperty(em, '_on', { value: new Map(), writable: true, configurable: true }); return em._on; };
+function EventEmitter() { map(this); }
+const map = (em) => { if (!Object.hasOwn(em, '_tdOn')) Object.defineProperty(em, '_tdOn', { value: new Map(), writable: true, configurable: true }); return em._tdOn; };
 const add = (em, name, fn, first) => {
   if (typeof fn !== 'function') throw Object.assign(new TypeError('The "listener" argument must be of type function'), { code: 'ERR_INVALID_ARG_TYPE' });
   const m = map(em);
@@ -28,8 +28,8 @@ Object.assign(EventEmitter.prototype, {
     while (k >= 0 && l[k] !== f && l[k].listener !== f) k--;
     if (k < 0) return this;
     const rest = l.filter((_, i) => i !== k);
-    if (rest.length) this._on.set(n, rest); else this._on.delete(n);
-    if (this._on.has('removeListener')) this.emit('removeListener', n, f);
+    if (rest.length) this._tdOn.set(n, rest); else this._tdOn.delete(n);
+    if (this._tdOn.has('removeListener')) this.emit('removeListener', n, f);
     return this;
   },
   off(n, f) { return this.removeListener(n, f); },
@@ -51,10 +51,11 @@ Object.assign(EventEmitter.prototype, {
   setMaxListeners() { return this; },
   getMaxListeners() { return 10; },
 });
-Object.defineProperty(EventEmitter.prototype, '_on', { value: undefined, writable: true, configurable: true });
+Object.defineProperty(EventEmitter.prototype, '_tdOn', { value: undefined, writable: true, configurable: true });
 EventEmitter.EventEmitter = EventEmitter;
 EventEmitter.once = once;
 EventEmitter.defaultMaxListeners = 10;
 EventEmitter.setMaxListeners = () => {};
 EventEmitter.listenerCount = (em, n) => em.listenerCount(n);
 module.exports = EventEmitter;
+)js"

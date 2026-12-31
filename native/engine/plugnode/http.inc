@@ -1,4 +1,4 @@
-const EE = require('events');
+R"js(const EE = require('events');
 const net = require('net');
 const { Buffer } = require('buffer');
 const { Readable, Writable } = require('stream');
@@ -331,3 +331,4 @@ class ClientRequest extends OutgoingMessage {
 const request = (tls) => (u, o, cb) => new ClientRequest(u, o, cb, tls);
 const get = (tls) => (u, o, cb) => { const r = request(tls)(u, o, cb); r.end(); return r; };
 module.exports = { STATUS_CODES, METHODS, IncomingMessage, OutgoingMessage, ServerResponse, ClientRequest, Agent, Server, serve, make: { request, get }, createServer: (o, fn) => new Server(o, fn), request: request(false), get: get(false), globalAgent: new Agent({ keepAlive: true, timeout: 5000 }), maxHeaderSize: 16384, validateHeaderName: () => {}, validateHeaderValue: () => {} };
+)js"

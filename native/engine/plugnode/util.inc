@@ -1,4 +1,4 @@
-const isPlain = (v) => v && typeof v === 'object';
+R"js(const isPlain = (v) => v && typeof v === 'object';
 const key = (k) => (/^[A-Za-z_$][\w$]*$/.test(k) ? k : quote(k));
 const quote = (s) => { const q = !s.includes("'") ? "'" : !s.includes('"') ? '"' : !s.includes('`') ? '`' : "'"; return q + s.replace(/\\/g, '\\\\').replace(/\n/g, '\\n').replace(/\r/g, '\\r').replace(/\t/g, '\\t').replace(q === "'" && s.includes("'") ? /'/g : /(?!)/g, "\\'") + q; };
 function inspect(v, o = {}, depth = 0, seen = []) {
@@ -87,3 +87,4 @@ module.exports = {
   toUSVString: (s) => s.toWellFormed(), isArray: Array.isArray,
   get TextEncoder() { return globalThis.TextEncoder; }, get TextDecoder() { return globalThis.TextDecoder; },
 };
+)js"

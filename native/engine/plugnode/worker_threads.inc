@@ -1,4 +1,4 @@
-const EE = require('events');
+R"js(const EE = require('events');
 const me = process._worker;
 class Worker extends EE {
   constructor(file, o = {}) {
@@ -19,3 +19,4 @@ class Worker extends EE {
 }
 Worker.next = 1;
 module.exports = { Worker, isMainThread: !me, threadId: me ? 1 : 0, parentPort: me ? me.port : null, workerData: me ? me.data : null, resourceLimits: {}, SHARE_ENV: Symbol('SHARE_ENV') };
+)js"
