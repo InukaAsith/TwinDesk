@@ -199,6 +199,8 @@ Nothing may hold up the pointer, clicks or keys: not files, the clipboard, a sha
 | A phone's windows: its screen, its apps, its camera, an iPhone's by cable or through another computer, sound and microphone; their sizes, buttons, keys, swipes, the lock screen, and on the Mac the phone's own screen left dark (not joined yet: *Handover*) | `native/engine/{phoneview,phoneshow,apppanel,phonelock,phonekeys}` | `{linux,windows,mac}/phoneview.js`, `mac/app-panel.js`, `shared/{devadb,phonetype,phonechat,uhidkbd}.js` | `test/phoneview.js` |
 | Calls, Messages, Photos and Files of a phone: what each page asks and gets, a call and where its sound goes, which of several phones it's for, texts marked or deleted, the backup of texts and calls (not joined yet: *Handover*) | `native/engine/phonehub` | `shared/{phonehub,phonehub-link,textbackup,smsmanage}.js` | `test/phonehub.js` |
 | An iPhone with no app on it, over Bluetooth: its notifications, calls (who, Answer, End, its sound here or there), what it plays, its battery, contacts and past calls, answering its texts, pairing it, and what the TwinDesk app there is told (not joined yet: *Handover*) | `native/engine/{ancs,ancspeople,ancscall}` | `shared/{ancs,ancsfeed,ancslog,ancsmanager,ancsapp,ancsbook,ancstext,ancscall}.js` | `test/ancs.js` |
+| Notifications between devices, both ways, with one device and with several: what's sent and shown, quiet hours, apps kept quiet, codes copied, answers and buttons, progress, the cards and capsules of our own, and Linux' own side of it (not joined yet: *Handover*) | `native/engine/{notifs,notifpop,notifrules,notifylinux}` | `{linux,windows,mac}/{,mesh/}notifs.js`, `shared/{notifacts,notifrules,notifpop,notif-guard,notificon,otp,linuxnotify,imgsize}.js` | `test/notifs.js` |
+| A phone's calls heard and spoken here: over Bluetooth on Linux (BlueZ, PipeWire), Windows and the Mac (`macshare-calls`), over TwinDesk's own connection, and an iPhone's through the microphone and speaker picked (not joined yet: *Handover*) | `native/engine/{callaudio,callsound}` | `{linux,windows,mac}/callaudio.js`, `shared/{callsound,callbridge}.js` | `test/callaudio.js` |
 | This computer's mouse and keyboard on a phone, for all six versions, with the PIN pad and typing as a hardware keyboard. The app still uses `phonedrive` (one device, Windows' way): see *Handover*, `phones` | `native/engine/phonekvm` | the driving half of `{linux,windows,mac}/{,mesh/}phone-bridge.js`, `shared/{phonewake,phonechat,phonetype,uhidkbd,pinch}.js` | `test/phonekvm.js` |
 | tdRTC: WebRTC of our own | `native/tdrtc` | Chromium's | `test/run.sh`: bad lines, and a real Chromium |
 | TdStream: the protocol | `native/tdstream` (Rust) | new | `cargo test`, `tests/real.sh` |
@@ -322,6 +324,12 @@ release tags for the old clients: `git fetch --tags`.
 - `phonehub`: a request that no answer comes to fails after 30 s as today, but ends quietly when the app does.
 - `ancscall`: Here or Phone pressed with a microphone picked, while an iPhone rings and there's no hands-free: nothing more happens; today's throws there.
 - `ancspeople`: the iPhone's contacts are read on another thread.
+- `notifs`: an icon that isn't a text is left out. A text that's cut never ends in half a letter. A pool's stamp that's malformed is refused.
+  A notification shown is let go of a minute later, as today, but at most 200 are remembered.
+- `callaudio`, `callsound`: a paired phone without a name doesn't stop the Mac's. A call's sound stopped while its helper starts doesn't ask for its port any more.
+  `macshare-calls` that lets go is ended after 2 s, not 1.5.
+- `notifylinux`: whether `notify-send` can show buttons is asked off the loop, once, with the first that has any. `dbus-monitor` that ends is started again after
+  5 s only if it had run a minute, otherwise when something changes; both programs end with us.
 - `phonekvm`: coming home from a phone whose screen's size is no longer known just comes home; today's throws there.
 - Files: the ranges' engine is a thread, not a process of its own, so there's no crash to come back from. One whose size changed
   since it was offered ends at once ("the file changed", "the file shrank"): today's sends too much, or stands still for half a minute.
@@ -531,7 +539,21 @@ Branch `native-phones`, with `native` merged in. **Ready to merge:** everything 
 - **To join `ancs`:** `Ancs::Hooks::helper` is the Bluetooth helper's `send(cmd, args)`; what it says goes to `event`, its start to `up`, its end to `exit`: `ancs`
   hands them on to `AncsBook` and `AncsText`. `call` goes to `AncsCalls::ring`, `change` to `AncsCalls::apply`, `AncsApp::tell` and the page, as in `main.js`.
   `AncsBook::Hooks::work` runs a job on a thread and then the second on the loop. The Mac makes `AncsCalls` without `audio` and neither contacts nor texts.
-- **Next:** the rest of `phones-hub`: `notifs`, `callaudio`, `callsound`, `callring`, `callbridge`. Fetching the full app (`shared/androidfull.js`) is a hook (`Hooks::apk`), not written.
+- **Done:** `notifs` (one class for all six), `notifpop`, `notifrules`, `notifylinux`, on the main thread. `test/notifs.js` holds them against today's files; the two
+  Linux programs are tried as scripts too. The system's notifications and the windows are made up.
+- **To join `notifs`:** `Hooks::note` shows a system notification and says whether its buttons hold it open; what's done to it goes to `noted`. On Linux that's `NotifyButtons` (its
+  `plain` is one without buttons), and `watch` goes to `NotifyWatch::want`, whose `said` goes to `local` and `readable` to `readable`. On Windows and the Mac `watch` is the helper's.
+  A note without `icon` gets TwinDesk's own. `Codes::quiet` is the clipboard's `quiet`: a code we copied isn't sent on. `NotifPop` needs a `PopWindow` for `notifpop.html`; what
+  its page says goes to `said`, its closing to `closed`. `Ancs::Hooks::notif` goes to `phone`. `fresh`, `cleared` and `history` are for the history kept on disk
+  (`shared/historykeeper.js`, `histkeep.js`), which nobody has ported.
+- **Done:** `callaudio` (`CallAudioLinux`, `CallAudioWindows`, `CallAudioMac`) and `callsound` (`CallSound`, `CallBridge`), on the main thread, their programs on threads.
+  `test/callaudio.js` holds them against today's files, with answers in any order; the programs under them are tried for real too.
+- **To join `callaudio`:** these are what `PhoneHub::Hooks::audio`, `sound` and `AncsCalls::Hooks::audio`, `bridge` make. Linux: `CallAudioLinux::programs(loop)`, for an iPhone
+  with `picks`. Windows: `callProgram(loop, macshare-calls.exe)`, `CallAudioWindows::registers`, `guard` and `picks` for an iPhone, one `no` for both, and none in the Store's
+  version. `CallSound::phone` fills in what goes through `adb`; its `begin` and `end` are `AdbUse`'s. Still to make: the two hidden windows, `CallSound::Window` (`callsound.html`: it plays
+  and gives the microphone, 16-bit sound both ways) and `CallBridge::Window` (`callbridge.html`). `callring.js` belongs to the call window's page and stays as it is.
+- `Program::letGo` (new): a program whose stdin was held open has it closed.
+- **Next:** what's left of `phones-hub`'s neighbours: `foldershare`, `tether`, `phonenet`, `phoneout`, the backups of photos and contacts, `phonetray`. Fetching the full app (`shared/androidfull.js`) is a hook (`Hooks::apk`), not written.
 - **Not tested:** a real phone, a real scrcpy server, a television, Xiaomi's refusals, a real Mac or Windows with `adb`.
 
 ### clipboard
