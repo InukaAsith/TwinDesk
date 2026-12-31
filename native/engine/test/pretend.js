@@ -32,6 +32,11 @@ module.exports = function pretend(seed) {
       Date.now = () => w.clock;
       global.setTimeout = (f, ms) => { const id = w.next++; w.timers.push({ at: w.clock + Math.max(ms || 0, 1), id, f }); return { id, unref() {} }; };
       global.clearTimeout = (t) => { if (t) w.timers = w.timers.filter((x) => x.id !== t.id); };
+      global.setInterval = (f, ms) => { // the next one is set before this one's work
+        const h = { unref() {} }, again = () => { h.id = w.next++; w.timers.push({ at: w.clock + ms, id: h.id, f: () => { again(); f(); } }); };
+        return again(), h;
+      };
+      global.clearInterval = global.clearTimeout;
     },
     stand(names) { // modules that stand in for others
       const load = Module._load;
