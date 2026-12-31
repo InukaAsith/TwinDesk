@@ -270,6 +270,7 @@ struct Sys::State {
     Program::Options o;
     o.cwd = q["cwd"].s(), o.env = std::move(env), o.hold = bool(q["hold"]);
     if (!o.hold) o.input = "";
+    for (int k = 0; k < 3; k++) o.ours[k] = q["ours"].at(size_t(k)).yes();
     o.up = [this, id](int64_t pid) { tell(id, "up", {JS_NewInt64(c, pid)}); };
     o.out = [this, id](const std::string &b) { tell(id, "out", {bytes(b)}); };
     o.err = [this, id](const std::string &b) { tell(id, "err", {bytes(b)}); };

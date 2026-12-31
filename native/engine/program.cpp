@@ -4,6 +4,7 @@
 #include <algorithm>
 #include <atomic>
 #include <chrono>
+#include <filesystem>
 #include <mutex>
 #include <thread>
 #ifdef _WIN32
@@ -19,6 +20,9 @@
 #include <sys/wait.h>
 #include <unistd.h>
 extern char **environ;
+#endif
+#ifdef __APPLE__
+#include <mach-o/dyld.h>
 #endif
 
 namespace td {
@@ -141,11 +145,21 @@ void work(const std::shared_ptr<Program::State> &s, const std::vector<std::strin
   HANDLE in = nullptr, inOurs = nullptr, pipe[2] = {}, ours[2] = {}, process = nullptr;
   SECURITY_ATTRIBUTES mine{sizeof mine, nullptr, TRUE};
   Program::Result r;
-  bool ok = CreatePipe(&in, &inOurs, &mine, 0) && CreatePipe(&ours[0], &pipe[0], &mine, 0) && CreatePipe(&ours[1], &pipe[1], &mine, 0);
+  const bool *const same = s->o.ours;
+  const auto own = [](DWORD which, HANDLE &h) { // our own, for it to have
+    const HANDLE x = GetStdHandle(which);
+    if (!x || x == INVALID_HANDLE_VALUE || !DuplicateHandle(GetCurrentProcess(), x, GetCurrentProcess(), &h, 0, TRUE, DUPLICATE_SAME_ACCESS)) h = nullptr;
+    return true;
+  };
+  bool ok = (same[0] ? own(STD_INPUT_HANDLE, in) : CreatePipe(&in, &inOurs, &mine, 0)) && (same[1] ? own(STD_OUTPUT_HANDLE, pipe[0]) : CreatePipe(&ours[0], &pipe[0], &mine, 0)) &&
+    (same[2] ? own(STD_ERROR_HANDLE, pipe[1]) : CreatePipe(&ours[1], &pipe[1], &mine, 0));
   DWORD why = ok ? 0 : GetLastError();
   if (ok) {
-    for (const HANDLE h : {inOurs, ours[0], ours[1]}) SetHandleInformation(h, HANDLE_FLAG_INHERIT, 0);
-    HANDLE give[3] = {in, pipe[0], pipe[1]};
+    for (const HANDLE h : {inOurs, ours[0], ours[1]}) if (h) SetHandleInformation(h, HANDLE_FLAG_INHERIT, 0);
+    HANDLE give[3] = {};
+    size_t gives = 0;
+    for (const HANDLE h : {in, pipe[0], pipe[1]}) if (h) give[gives++] = h;
+    const DWORD window = same[0] || same[1] || same[2] ? 0 : CREATE_NO_WINDOW; // in our console, if it's to have it
     SIZE_T size = 0;
     InitializeProcThreadAttributeList(nullptr, 1, 0, &size);
     std::vector<char> room(size);
@@ -155,11 +169,11 @@ void work(const std::shared_ptr<Program::State> &s, const std::vector<std::strin
     si.lpAttributeList = reinterpret_cast<LPPROC_THREAD_ATTRIBUTE_LIST>(room.data());
     ok = InitializeProcThreadAttributeList(si.lpAttributeList, 1, 0, &size);
     if (ok) {
-      ok = UpdateProcThreadAttribute(si.lpAttributeList, 0, PROC_THREAD_ATTRIBUTE_HANDLE_LIST, give, sizeof give, nullptr, nullptr);
+      ok = UpdateProcThreadAttribute(si.lpAttributeList, 0, PROC_THREAD_ATTRIBUTE_HANDLE_LIST, give, gives * sizeof *give, nullptr, nullptr);
       auto text = line(command), env = block(s->o.env.value_or(std::vector<std::string>{}));
       const auto cwd = wide(s->o.cwd);
       PROCESS_INFORMATION p{};
-      ok = ok && CreateProcessW(nullptr, text.data(), nullptr, nullptr, TRUE, CREATE_NO_WINDOW | CREATE_SUSPENDED | EXTENDED_STARTUPINFO_PRESENT | CREATE_UNICODE_ENVIRONMENT, s->o.env ? env.data() : nullptr, cwd.empty() ? nullptr : cwd.c_str(), &si.StartupInfo, &p);
+      ok = ok && CreateProcessW(nullptr, text.data(), nullptr, nullptr, TRUE, window | CREATE_SUSPENDED | EXTENDED_STARTUPINFO_PRESENT | CREATE_UNICODE_ENVIRONMENT, s->o.env ? env.data() : nullptr, cwd.empty() ? nullptr : cwd.c_str(), &si.StartupInfo, &p);
       if (!ok) why = GetLastError();
       DeleteProcThreadAttributeList(si.lpAttributeList);
       if (ok) {
@@ -181,6 +195,7 @@ void work(const std::shared_ptr<Program::State> &s, const std::vector<std::strin
   if (s->o.up) s->tell([pid = int64_t(GetProcessId(process))](Program::State &s) { s.o.up(pid); }, s);
   std::atomic<bool> much[2] = {{false}, {false}};
   std::thread writes([&] {
+    if (!inOurs) return;
     const auto give = [&](const std::string &b, bool counted) {
       for (size_t at = 0; at < b.size();) {
         DWORD n = 0;
@@ -210,6 +225,7 @@ void work(const std::shared_ptr<Program::State> &s, const std::vector<std::strin
     shut(inOurs);
   });
   const auto reads = [&](int k, std::string &all) {
+    if (!ours[k]) return;
     char b[16384];
     DWORD n = 0;
     const auto may = [&] { // flow: not while there's no room
@@ -278,13 +294,15 @@ bool pipes(int p[2]) {
   fcntl(p[0], F_SETFD, FD_CLOEXEC), fcntl(p[1], F_SETFD, FD_CLOEXEC);
   return true;
 }
+constexpr int kOurs = -2;
 int start(const std::vector<std::string> &command, int in, int out, int err, pid_t &pid, bool apart, const std::string &cwd, const std::optional<std::vector<std::string>> &env) { // 0, or why not
   posix_spawn_file_actions_t to;
   posix_spawnattr_t how;
   posix_spawn_file_actions_init(&to), posix_spawnattr_init(&how);
   int fd = 0;
   for (const int from : {in, out, err}) {
-    if (from < 0) posix_spawn_file_actions_addopen(&to, fd, "/dev/null", fd ? O_WRONLY : O_RDONLY, 0);
+    if (from == kOurs) {} // it has it as it is
+    else if (from < 0) posix_spawn_file_actions_addopen(&to, fd, "/dev/null", fd ? O_WRONLY : O_RDONLY, 0);
     else posix_spawn_file_actions_adddup2(&to, from, fd);
     fd++;
   }
@@ -316,17 +334,18 @@ int start(const std::vector<std::string> &command, int in, int out, int err, pid
 
 void work(const std::shared_ptr<Program::State> &s, const std::vector<std::string> &command) {
   int in[2] = {-1, -1}, out[2] = {-1, -1}, err[2] = {-1, -1};
-  const bool said = s->o.input.has_value() || s->o.hold;
+  const bool *const same = s->o.ours;
+  const bool said = !same[0] && (s->o.input.has_value() || s->o.hold);
   int why = 0;
   pid_t pid = -1;
   // A socket for its stdin: writing to one that has ended is an error there, not a signal here.
-  if (!pipes(out) || !pipes(err) || (said && socketpair(AF_UNIX, SOCK_STREAM, 0, in) != 0)) why = errno;
+  if ((!same[1] && !pipes(out)) || (!same[2] && !pipes(err)) || (said && socketpair(AF_UNIX, SOCK_STREAM, 0, in) != 0)) why = errno;
   for (const int fd : in) if (fd >= 0) fcntl(fd, F_SETFD, FD_CLOEXEC);
 #ifdef SO_NOSIGPIPE
   const int yes = 1;
   if (said) setsockopt(in[0], SOL_SOCKET, SO_NOSIGPIPE, &yes, sizeof yes);
 #endif
-  if (!why) why = start(command, in[1], out[1], err[1], pid, false, s->o.cwd, s->o.env);
+  if (!why) why = start(command, same[0] ? kOurs : in[1], same[1] ? kOurs : out[1], same[2] ? kOurs : err[1], pid, false, s->o.cwd, s->o.env);
   shut(in[1]), shut(out[1]), shut(err[1]);
   Program::Result r;
   if (why) {
@@ -484,6 +503,21 @@ void Program::kill() {
 #endif
 }
 
+std::string Program::self() {
+#ifdef _WIN32
+  std::wstring w(32768, 0);
+  w.resize(GetModuleFileNameW(nullptr, w.data(), DWORD(w.size())));
+  return narrow(w);
+#elif defined(__APPLE__)
+  std::string s(4096, 0);
+  uint32_t n = uint32_t(s.size());
+  return _NSGetExecutablePath(s.data(), &n) == 0 ? std::filesystem::weakly_canonical(s.c_str()).u8string() : "";
+#else
+  std::string s(4096, 0);
+  const ssize_t n = readlink("/proc/self/exe", s.data(), s.size());
+  return s.substr(0, n > 0 ? size_t(n) : 0);
+#endif
+}
 bool Program::alone(const std::vector<std::string> &command) { return aloneIn(command, {}, std::nullopt); }
 
 } // namespace td

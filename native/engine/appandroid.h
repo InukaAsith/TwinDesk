@@ -25,6 +25,7 @@ public:
     std::function<void(const std::string &png)> picture;   // onto the clipboard
     std::function<void(const std::vector<std::string> &)> files; // to the phone
     std::function<void(const std::string &id)> connect;    // asks it to come back
+    std::function<bool()> gate; // false: its windows stay closed, it isn't near
     std::function<void(std::function<void()>)> wifi;       // Wi-Fi first, on Bluetooth
     std::function<void()> focus;                           // blocked() may be another
     std::function<void()> drivable;                        // … and drivable()
@@ -83,6 +84,7 @@ public:
   std::unique_ptr<PhoneHub::Sound> sound(std::function<void()> change, std::function<std::string()> serial); // a call's, heard and spoken here, on the phone that's named. Gone before this is
   Json qr() const { return qrState_; }
   Json assets() const { return Json{{"wallpaper", wallpaper_}, {"apps", apps_}}; }
+  void closeAway() { views_->closeAway(); }
   void openRelay(const Json &relay) { if (h_.relay) views_->openRelay(relay); } // another computer's phone: {host, id, os, name}
   bool openCable(const std::string &phone, const std::string &name) { return views_->openCable(phone, name); }
   std::shared_ptr<SharedShow> usbSession(const std::string &udid) const { return std::dynamic_pointer_cast<SharedShow>(views_->usbSession(udid)); } // IosMesh's borrow

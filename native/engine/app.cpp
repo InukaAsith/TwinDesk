@@ -10,6 +10,7 @@
 #include "perf.h"
 #include "apphud.h"
 #include "appandroid.h"
+#include "appguard.h"
 #include "appcable.h"
 #include "appcam.h"
 #include "phonephoto.h"
@@ -389,6 +390,7 @@ private:
     iphone();
     cables();
     controls();
+    guard();
     tools();
     webPages();
     plugs();
@@ -464,6 +466,56 @@ private:
       h.save = [this](const Json &l) { settings_.set("iosLinks", l), save(); };
     }
     cable_ = std::make_unique<AppCable>(loop_, &box_->net, adb_, std::move(h));
+  }
+  // Who's there and who went: the lock, near and away, and the alerts.
+  template <class S> static AppGuard::Seat seat(const S &c) {
+    return {c->deviceId, c->name, c->os, c->address, c->ble, c->authed, c->expectedClose || c->released, c};
+  }
+  template <class F> void sessions(F fn) const { // those at our server
+    if (mesh_) for (const auto &c : mesh_->server().clients()) fn(c);
+    else if (const SessionPtr c = server_ ? guest() : nullptr) fn(c);
+  }
+  void guard() {
+    AppGuard::Hooks h;
+    h.name = device_["name"].s(), h.several = several_, h.unlocks = !several_; // several: only for a mesh manager, which isn't here yet
+    h.seats = [this] {
+      std::vector<AppGuard::Seat> l;
+      sessions([&](const auto &c) { l.push_back(seat(c)); });
+      return l;
+    };
+    h.peers = [this] { return all(); };
+    h.paired = [this](const std::string &id, const std::string &os) {
+      const Json l = several_ ? mesh_->pairing().list() : pairing_->list();
+      return std::any_of(l.list().begin(), l.list().end(), [&](const Json &x) { return x["id"].is(id) && x["os"].is(os); });
+    };
+    h.arriving = [this](const std::string &id) { return several_ ? mesh_->server().arriving(id) : server_->arriving(id); };
+    h.released = [this](const std::shared_ptr<const void> &x) {
+      return several_ ? std::static_pointer_cast<const MeshSession>(x)->released : std::static_pointer_cast<const Session>(x)->released;
+    };
+    h.live = [this](const std::string &id, const void *socket) {
+      bool is = false;
+      sessions([&](const auto &c) {
+        if (c->deviceId != id || !c->authed || c->released) return;
+        for (const auto &s : {c->ws, c->alt}) is |= s && s.get() == socket && s->ws->open();
+      });
+      return is;
+    };
+    h.occupied = [this](bool ble) {
+      if (!several_ && link_ && link_->authed()) return true;
+      const std::string net = near_ ? near_->net().state() : "";
+      return net == "asking" || net == "joining" || net == "hotspot" || (ble && near_ && (near_->resting() || near_->net().linked()));
+    };
+    h.send = [this](const std::string &id, const Json &m) { return to(id, m); };
+    h.info = [this](const std::string &id) { const auto x = infos_.find(id); return x == infos_.end() ? Json() : x->second; };
+    h.known = [this](const std::string &id) {
+      const auto c = who(id);
+      return c ? c->name : known(id)["name"].s();
+    };
+    h.words = [this] { return appSystem_ ? appSystem_->words() : Words(); };
+    h.dark = [this] { return sys_["dark"].yes(); };
+    h.popup = [this](const char *kind, const Json &text) { if (hud_) hud_->show(kind, text); };
+    h.closeViews = [this](const std::string &id) { if (AppAndroid *const a = droidOf(id)) a->closeAway(); };
+    guard_ = std::make_unique<AppGuard>(part(), *ours_, std::move(h));
   }
   // The network folders, the terminals and TwinDesk iPhone's signing.
   void tools() {
@@ -544,6 +596,7 @@ private:
     a.set = [this](const std::string &section, const Json &x) { turn(section, x); };
     a.sound = [this] { soundAll_->apply(); };
     a.send = [this](const std::vector<std::string> &l, std::function<void(const std::string &)> then) { box_->outbox().add(l, "", std::move(then)); };
+    a.tasks = [this](const std::string &what, const Json &body) { return guard_ ? guard_->tasks(what, body) : Json(); };
     a.clipboard = [this](const std::string &t) { board_->putText(t, [](bool) {}); };
     api_ = std::make_unique<AppApi>(part(), std::move(a));
     api_->apply();
@@ -576,16 +629,19 @@ private:
       pairing_->rememberReturn(c), in_ = out_ = {}, in_.name = out_.name = c->name;
       if (laneOf_ != c->deviceId) lane_ = nullptr;
       welcome(*now());
+      if (guard_ && now()) guard_->came(seat(c));
     };
-    h.closed = [this](const SessionPtr &c, bool) {
+    h.closed = [this](const SessionPtr &c, bool unexpected) {
       pairing_->closed(c);
       if (c->authed) closed(c->deviceId, c->name);
+      if (guard_) guard_->left(seat(c), unexpected);
       push();
     };
     h.message = [this](const Json &m, const SessionPtr &, const SockPtr &sock) {
       for (const Json &x : in_(m)) message(x, sock.get());
     };
-    h.transport = [this](const SessionPtr &) { moved(); };
+    h.transport = [this](const SessionPtr &) { if (guard_) guard_->moved(); moved(); };
+    h.forget = [this](const std::string &id) { if (guard_) guard_->forgot(id); };
     h.heard = [this] { heard(); };
     h.ilOffer = [this](const SessionPtr &c) {
       Json field;
@@ -596,7 +652,7 @@ private:
     h.phoneFree = [this] { link_->poke(), push(); };
     h.rtt = [this](const SessionPtr &) { push(); };
     h.welcome = [](const SessionPtr &c, Json &w) { if (c->tds) w.set("tds", 1); };
-    h.noreclaim = [this](const std::string &id) { pairing_->clearReturn(id); };
+    h.noreclaim = [this](const std::string &id) { pairing_->clearReturn(id); if (guard_) guard_->noReturn(id); };
     h.listenError = [this](const std::string &e) { hostError_ = e, log("Can't listen: " + e), push(); };
     h.listening = [this, fp = me.fp] { listening(fp); };
     h.randomHex = randomHex;
@@ -784,6 +840,10 @@ private:
     AppSeveral::Options o;
     o.id = device_["id"].s(), o.name = device_["name"].s(), o.key = me.keyPem, o.cert = me.certPem, o.fp = me.fp, o.port = tcp, o.win = kWin;
     AppSeveral::Hooks h;
+    h.came = [this](const MeshSessionPtr &c) { if (guard_) guard_->came(seat(c)); };
+    h.left = [this](const MeshSessionPtr &c, bool unexpected) { if (guard_) guard_->left(seat(c), unexpected); };
+    h.moved = [this](const MeshSessionPtr &) { if (guard_) guard_->moved(); };
+    h.forget = [this](const std::string &id) { if (guard_) guard_->forgot(id); };
     h.change = [this] { push(); };
     h.request = [this] { open("connection"), push(); };
     h.requestDone = [this] { qr_.clear(); };
@@ -843,6 +903,7 @@ private:
     if (cam_) cam_->welcome(id);
     if (cable_) cable_->welcome(id);
     if (tools_) tools_->welcome(id);
+    if (guard_) guard_->welcome(c);
     push();
   }
   void gone(const std::string &id, const std::string &name) {
@@ -857,6 +918,7 @@ private:
       if (cam_) cam_->closed(id);
       if (cable_) cable_->closed(id);
       if (tools_) tools_->closed(id);
+      if (guard_) guard_->closed(id);
       infos_.erase(id);
       if (photo_ && !canPhoto()) photo_->ended();
     }
@@ -1000,6 +1062,8 @@ private:
     n.shown = [this] { return win_ && shown_ && !minimized_; };
     n.send = [this](const Json &m) { put(m); };
     n.popup = [this](const Json &m) { hud_->show("home", m); };
+    n.bluetoothOff = [this] { if (guard_) guard_->bluetoothOff(); };
+    n.wifiDown = [this] { if (guard_) guard_->wifiDown(); };
     n.watching = [this] { return screens().screen().watching(); };
     n.folders = [this] { return tools_ && tools_->foldersHold(); };
     n.sharing = [this] { return !screens().view()["share"]["mode"].is("off"); };
@@ -1078,6 +1142,8 @@ private:
     if (drive_) drive_->up(c.deviceId);
     if (cam_) cam_->welcome(c.deviceId);
     if (tools_) tools_->welcome(c.deviceId);
+    if (guard_) guard_->welcome(c);
+    if (!c.host) pairing_->clearReturn(""); // a guest of another computer now: a phone doesn't come back by itself
     if (deck_ && guest()) deck_->client(); // those that come to us; a computer we go to has a Deck of its own
   }
   void closed(const std::string &id, const std::string &name) {
@@ -1100,6 +1166,7 @@ private:
     if (drive_) drive_->down(id);
     if (cam_) cam_->closed(id);
     if (tools_) tools_->closed(id);
+    if (guard_) guard_->closed(id);
     infos_.erase(id);
     if (photo_) photo_->ended();
     push();
@@ -1113,6 +1180,7 @@ private:
     if (from && ((debug_ && debug_->message(x, id)) || (pairs_ && pairs_->message(x, id)))) return;
     if (from && cable_ && cable_->message(x, *from)) return;
     if (from && tools_ && tools_->message(x, from->deviceId)) return;
+    if (from && guard_ && guard_->message(x, *from, sock)) return;
     if (t == "dev.do" || t == "dev.state" || t == "perf.ask") return ctl_ ? ctl_->message(x) : from && ctlAll_ ? ctlAll_->message(id, x) : void();
     if (from && plug_ && plug_->message(x, from->deviceId)) return;
     if (from && drive_ && (t.rfind("drive.", 0) == 0 || t == "phone.info")) {
@@ -1885,6 +1953,10 @@ private:
       h.usbScreen = [this](const std::string &udid) { if (cable_) cable_->usbScreen(udid); };
       h.relay = [this](const Json &m, PhoneViews::ShowHooks sh, ShowTo t) { return cable_->relay(m, std::move(sh), std::move(t)); };
     }
+    h.gate = [this, me] {
+      const std::string id = several_ ? me->id : now() ? now()->deviceId : "";
+      return !guard_ || guard_->gate(id);
+    };
     h.version = version_;
     if (!adb_) adb_ = std::make_shared<AppAndroid::Shared>(loop_, app_, [this](const std::string &x) { log(x); });
     me->android = std::make_unique<AppAndroid>(std::move(p), std::move(h), adb_);
@@ -2089,7 +2161,7 @@ private:
     remote_.reset(), cam_.reset();
     if (chats_) chats_->stop();
     chats_.reset(), history_.reset(), historySafe_.reset(); // what's still to be written is
-    stats_.reset(), api_.reset(), debug_.reset(), pairs_.reset();
+    stats_.reset(), api_.reset(), guard_.reset(), debug_.reset(), pairs_.reset();
     ctl_.reset(), ctlAll_.reset(), perf_.reset(), ours_.reset();
     updates_.reset(), asking_.reset(), notifs_.reset();
     loop_.cancel(lineTimer_), lines_.clear();
@@ -2251,6 +2323,7 @@ private:
       o.ref("files").set("smb", tools_->smb()), o.set("terminal", over(t, tools_->terminals())), o.set("iosSign", tools_->signing());
       if (several_) o.set("termMesh", tools_->mesh());
     }
+    if (guard_) guard_->state(o);
     if (drive_) o.set("drive", drive_->view()), o.set("folders", drive_->foldersView());
     return o;
   }
@@ -2353,7 +2426,8 @@ private:
     if (e == "second" || e == "activate") return open();
     if (e == "tray") return void(appSystem_ && appSystem_->event(m));
     if (e == "theme") return sys_.set("dark", m["dark"]), sys_.set("accent", m["accent"]), appSystem_ ? appSystem_->themed() : void(), push();
-    if (e == "note" && ((notifs_ && notifs_->noted(m)) || (web_ && web_->noted(m)) || (plug_ && plug_->noted(m)) || (tools_ && tools_->noted(m)))) return;
+    if (e == "note" && ((notifs_ && notifs_->noted(m)) || (web_ && web_->noted(m)) || (plug_ && plug_->noted(m)) || (tools_ && tools_->noted(m)) || (guard_ && guard_->noted(m)))) return;
+    if (e == "power") return guard_ ? guard_->power(m["what"].s()) : void();
     if (e == "note" && ringNote_ && m["id"].i() == ringNote_) return m["what"].is("click") || m["what"].is("action") ? ours_->stopRinging() : void();
     if (e == "note") return updateNote_ && m["id"].i() == updateNote_ && m["what"].is("click") ? updates_->showModal() : void();
     if (e == "key") return grabbed_.count(m["a"].s()) ? fclip_->shortcut(grabbed_[m["a"].s()] == "copy") : void();
@@ -2425,6 +2499,7 @@ private:
     if (!settings::apply(settings_, section, partial, kWin)) return false;
     for (const auto &x : phones_) x->android->settings();
     save(), push();
+    if (guard_) guard_->changed(section);
     return true;
   }
   // A setting of the crossing's: checked and kept here, and it stands on it at once.
@@ -2481,6 +2556,8 @@ private:
     if (name == "getState") return state();
     if (name == "win:isMaximized") return maximized_;
     if (name == "setMulti") return AppSeveral::on(store_) != a.yes() ? AppSeveral::turn(store_, a.yes()), again_ = true, loop_.stop(), Json(true) : Json(false);
+    if (guard_ && before(name, a)) guard_->reset();
+    if (Json r; guard_ && guard_->call(name, args, r)) return r;
     if (Json r = Json{{"$u", 1}}; several_ && severalCall(name, args, r)) return r;
     if (near_->call(name, a) || iphone_->call(name, a)) return Json{{"$u", 1}};
     if (name == "setNet") { if (change("net", a)) near_->settings(); }
@@ -2626,7 +2703,11 @@ private:
       // The switch moves and is kept; what it switches comes with its part.
       static const std::map<std::string, const char *> sections{{"setApp", "app"}, {"setMount", "mount"}, {"setPcApps", "pcApps"}, {"setMacApps", "macApps"}, {"setReZume", "rezume"}, {"setCamera", "camera"}};
       const auto x = sections.find(name);
-      if (x != sections.end()) change(x->second, a);
+      if (x != sections.end()) {
+        Json p = a;
+        if (name == "setApp" && p.kind() == Json::Object) p.erase("proximityLock"); // it has a call of its own
+        change(x->second, p);
+      }
       if (name == "setApp") api_->apply();
       missing(name);
     }
@@ -2639,6 +2720,14 @@ private:
     int n = 0; // now, or when the device is back
     if (several_) for (const Json &id : to.list()) if (n < 10 && known(id.s())) box_->outbox().add(paths, id.s()), n++;
     if (!n) box_->outbox().add(paths, several_ ? mesh_->hub().selectedId() : "");
+  }
+  // A call that ends what a phone came through: nothing waits to lock for it. True: whatever was seen of it doesn't count any more either.
+  bool before(const std::string &name, const Json &a) {
+    static const std::set<std::string> ends{"forget", "disconnect", "connectPhone", "disconnectPhone"};
+    if (ends.count(name)) guard_->cancel();
+    if (name == "forgetGuest" || name == "forgetPeer") guard_->removed(js::cut(a.s(), 64));
+    else if (name == "forget" && several_) guard_->removed(mesh_->hub().selectedId());
+    return name == "netCancel" || (name == "netWifi" && !js::truthy(a)) || (name == "setNet" && a["ble"].is(false) && !settings_["net"]["ble"].is(false));
   }
   bool phoneCall(const std::string &name, const Json &args) {
     AppAndroid &a = droid();
@@ -2749,6 +2838,7 @@ private:
     push();
   }
   void invite(const Json &d) {
+    if (guard_) guard_->cancel();
     const std::string id = d["id"].s();
     discovery_->clearInvite(id);
     bool known = false;
@@ -2817,7 +2907,7 @@ private:
     else if (w == "receive") a.yes() ? screens().screen().open() : screens().screen().close();
     else if (w == "look") discovery_ ? discovery_->probe() : void();
     else if (w == "connect") connect();
-    else if (w == "disconnect") disconnect();
+    else if (w == "disconnect") guard_->cancel(), disconnect();
     else if (w == "select") call("setActivePeer", Json(Json::List{a}));
     else if (w == "pair") pair(a["id"].s(), ""), open();
     else if (w == "phone") call("connectPhone", Json(Json::List{a["id"]}));
@@ -2922,6 +3012,7 @@ private:
   std::shared_ptr<AppAndroid::Shared> adb_;
   std::unique_ptr<AppCable> cable_;
   std::unique_ptr<AppTools> tools_;
+  std::unique_ptr<AppGuard> guard_;
   std::vector<std::unique_ptr<OnePhone>> phones_;
   std::map<std::string, int> came_; // the connected phones, by when
   int coming_ = 0, connectTimer_ = 0;
