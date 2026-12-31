@@ -20,8 +20,8 @@ public:
   Helper(const Helper &) = delete;
   Helper &operator=(const Helper &) = delete;
 
-  void start();
-  void stop(); // it lets go of everything and ends
+  virtual void start(); // machine.cpp has the service's in its place
+  virtual void stop(); // it lets go of everything and ends
   virtual bool running() const { return bool(child_); }
   virtual bool send(const std::string &cmd, Json args = Json());
   virtual void request(const std::string &cmd, Json args, Reply done, int ms = kRequestMs); // done: never inside the call
@@ -33,8 +33,8 @@ public:
   std::vector<std::function<void()>> onReady, onExit;
 
 protected:
-  void ready();
-  void event(const std::string &name, const Json &m);
+  virtual void ready(); // fullkvmhelper.h is in between
+  virtual void event(const std::string &name, const Json &m);
 
 private:
   struct Pending {
