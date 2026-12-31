@@ -4,7 +4,7 @@ name: Native
 on:
   workflow_dispatch:
   push:
-    paths: ['native/tdstream/**', 'native/screen/**', 'native/engine/**', 'native/shell/**', 'native/tdfast/**', 'shared/inputlane.js', 'shared/layout*.js', 'shared/keylayout.js', '*/mesh/layout-sync.js', 'shared/cursorlock.js', 'shared/jumpkeys.js', 'shared/crossing.js', 'shared/capsync.js', 'shared/kvm-moves.js', 'shared/silence.js', 'shared/cursor-portals.js', 'native/tdrtc/**', 'shared/tdsend.js', 'windows/sender.js', 'windows/peer.js', 'windows/pcscreen.js', 'windows/mesh/hub.js', 'linux/settings.js', 'windows/settings.js', 'shared/preset-input.js', 'shared/key-presets.js', 'shared/modmap.js', '*/mesh/kvm.js', 'shared/kvm-edges.js', 'shared/wheelscale.js', 'android/app/**', '.github/workflows/tdstream.yml', '*/kvm.js', 'shared/kvm-map.js', 'shared/kvm-geom.js']
+    paths: ['native/tdstream/**', 'native/screen/**', 'native/engine/**', 'native/shell/**', '!native/shell/**', 'native/tdfast/**', 'shared/inputlane.js', 'shared/layout*.js', 'shared/keylayout.js', '*/mesh/layout-sync.js', 'shared/cursorlock.js', 'shared/jumpkeys.js', 'shared/crossing.js', 'shared/capsync.js', 'shared/kvm-moves.js', 'shared/silence.js', 'shared/cursor-portals.js', 'native/tdrtc/**', 'shared/tdsend.js', 'windows/sender.js', 'windows/peer.js', 'windows/pcscreen.js', 'windows/mesh/hub.js', 'linux/settings.js', 'windows/settings.js', 'shared/preset-input.js', 'shared/key-presets.js', 'shared/modmap.js', '*/mesh/kvm.js', 'shared/kvm-edges.js', 'shared/wheelscale.js', 'android/app/**', '.github/workflows/tdstream.yml', '*/kvm.js', 'shared/kvm-map.js', 'shared/kvm-geom.js']
 permissions:
   contents: read
 jobs:
