@@ -58325,8 +58325,15 @@ static double set_date_fields(JSContext *ctx, double fields[minimum_length(7)],
 
     /* adjust for local time and clip */
     if (is_local) {
-        int64_t ti = tv < INT64_MIN ? INT64_MIN : tv >= 0x1p63 ? INT64_MAX : (int64_t)tv;
-        tv += getTimezoneOffset(ctx->rt, ti) * 60000;
+        int64_t ti = tv < -9e15 ? -9000000000000000 : tv > 9e15 ? 9000000000000000 : (int64_t)tv;
+        /* TwinDesk: the clock's own offset at that local time, near a change of it too:
+           an hour that doesn't exist counts as before the change, one there is twice is the first */
+        int before = getTimezoneOffset(ctx->rt, ti - 86400000);
+        int after = getTimezoneOffset(ctx->rt, ti + 86400000);
+        if (before != after && getTimezoneOffset(ctx->rt, ti + before * 60000LL) != before &&
+            getTimezoneOffset(ctx->rt, ti + after * 60000LL) == after)
+            before = after;
+        tv += before * 60000;
     }
     d = time_clip(tv);
 out:
