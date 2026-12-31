@@ -1,0 +1,16 @@
+#!/bin/sh
+# TwinDesk without Node.js on Linux (app.cpp): out/twindesk-engine, which the window starts instead of Node:
+#   native/shell/out/twindesk-shell --engine=native/engine/out/twindesk-engine --app=linux
+# Needs OpenSSL, xcb with xfixes, and libpng (the -dev packages), and cargo.
+set -e
+cd "$(dirname "$0")"
+mkdir -p out/app
+cargo build --quiet --release --manifest-path ../tdfast/Cargo.toml
+F="-std=c++17 -O2 -Wall -Wextra -Wno-missing-field-initializers $CXXFLAGS"
+# All of the engine but the programs of their own and the other systems' parts; the linker leaves out what isn't used.
+rm -f out/app/*.o
+for f in *.cpp; do
+  case $f in engine.cpp | *_win.cpp | *_mac.cpp) ;; *) echo "${f%.cpp}";; esac
+done | xargs -P "$(getconf _NPROCESSORS_ONLN)" -I{} ${CXX:-c++} $F -ffunction-sections -fdata-sections -c {}.cpp -o out/app/{}.o
+${CXX:-c++} $F -w -c ../ada/ada.cpp -o out/app/ada.o
+${CXX:-c++} $CXXFLAGS -Wl,--gc-sections out/app/*.o ../tdfast/target/release/libtdfast.a -o out/twindesk-engine -lssl -lcrypto -lpng $(pkg-config --libs xcb xcb-xfixes) -ldl -lpthread -lm
