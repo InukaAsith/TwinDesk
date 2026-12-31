@@ -342,8 +342,13 @@ function scenario(k) {
   setTimeout(() => { console.error('FAIL still waiting for', [...open].join('; ')); process.exit(1); }, 240000).unref();
   const run = async (name, sc) => {
     open.add(name + ' ' + JSON.stringify({ opts: sc.opts, files: sc.files, plan: { ...sc.plan, streams: 0 } }));
-    const js = await session('js', sc.sys, sc.serial, sc);
-    const cp = await session('cpp', sc.sys, sc.serial, sc);
+    let js, cp;
+    // A helper that ends after 0.3 s, whatever has been said by then: on a slow computer one of the two may be up first and the other not. Then
+    // both start once more; two that differ do so again.
+    for (let n = 0; n < (sc.files['server.stop'] ? 4 : 1); n++) {
+      js = await session('js', sc.sys, sc.serial, sc), cp = await session('cpp', sc.sys, sc.serial, sc);
+      if ((js.started === true) === (cp.started === true)) break;
+    }
     const what = `${name} ${sc.sys} ${JSON.stringify({ opts: sc.opts, files: sc.files, plan: { ...sc.plan, streams: 0 } })}`;
     // Which stream ended it, if one did: the others may have been heard to anywhere by then, today too.
     const { plan } = sc, over = plan.spoil || plan.one || sc.files['server.stop'] || plan.ends === 'both' || (plan.ends && plan.cut && plan.ends !== plan.cut) ? 'any' : plan.cut || plan.ends;

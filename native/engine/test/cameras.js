@@ -56,7 +56,7 @@ process.env.SystemRoot = 'C:\\Windows'; process.env.ProgramData = 'C:\\ProgramDa
 let root = '', sys = 'linux';
 const APP = { linux: `${fwd(ROOT)}/linux-helper/bin`, windows: `${fwd(ROOT)}/windows-helper/bin` };
 // Where today's looks, in the folder made for a scene.
-const place = (p) => { p = fwd(p); for (const [a, b] of [[APP.linux, '/tools'], [APP.windows, '/tools'], ['C:/ProgramData', ''], [fwd(os.homedir()), '/home'], ['/sys', '/sys'], ['/Applications', '/Applications'], [contents(), '/Contents']]) if (p.startsWith(a)) return root + b + p.slice(a.length); return p; };
+const place = (p) => { p = fwd(p); for (const [a, b] of [[APP.linux, '/tools'], [APP.windows, '/tools'], ['C:/ProgramData', ''], [fwd(os.homedir()), '/home'], ['/sys', '/sys'], ['/Applications', '/Applications'], [contents(), '/Contents']].sort((x, y) => y[0].length - x[0].length)) if (p.startsWith(a)) return root + b + p.slice(a.length); return p; };
 const contents = () => fwd(path.join(ROOT, '../..')); // from mac/
 const fakeFs = { existsSync: (p) => realFs.existsSync(place(p)), readdirSync: (p) => realFs.readdirSync(place(p)), readFileSync: (p, o) => realFs.readFileSync(place(p), o), unlinkSync: (p) => realFs.unlinkSync(place(p)) };
 const inScene = (x) => JSON.parse(JSON.stringify(x).replace(/\\\\/g, '/').split(`${fwd(ROOT)}/windows/scripts`).join('@scripts').split(APP.linux).join('@tools').split(APP.windows).join('@tools').split(contents()).join('@contents').split('C:/Windows').join('@win').split(root).join('@'));

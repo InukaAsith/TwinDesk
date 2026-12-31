@@ -318,9 +318,9 @@ JavaScript and aren't counted. Claim one as in rule 1.
 | Id | Piece | Today's code | Needs | Taken by |
 |---|---|---|---|---|
 | `folders` | Shared folders and drives: SMB on each system, a device's drives here, folders offered to others (2200) | `*/smb.js`, `shared/{smb-mesh,drive-link,drive-host,folders-host,foldermenu}.js`, `mac/mesh/smbset.js` | – | `native-files` |
-| `airplay` | AirPlay: an iPhone's screen and sound here (800) | `shared/airplay/*` | `phones-hub` | `native-phones` |
-| `iphone-cable` | An iPhone on the cable: its network, screen, links (1500) | `shared/{iosnet,ios-links,ios-mesh,ios-cable,rzlive,tetherrelay,usbadb}.js` | `phones-hub` | `native-phones` |
-| `iphone-apps` | Signing and putting apps on phones (2300) | `shared/{iossign,iossign-host,devlocal,ios-ddi,apkinstall}.js` | `iphone-cable` | `native-phones` |
+| `airplay` | AirPlay: an iPhone's screen and sound here (800) | `shared/airplay/*` | `phones-hub` | `native-phones`: written, tested on Linux |
+| `iphone-cable` | An iPhone on the cable: its network, screen, links (1500) | `shared/{iosnet,ios-links,ios-mesh,ios-cable,rzlive,tetherrelay,usbadb}.js` | `phones-hub` | `native-phones`: written, tested on Linux |
+| `iphone-apps` | Signing and putting apps on phones (2300) | `shared/{iossign,iossign-host,devlocal,ios-ddi,apkinstall}.js` | `iphone-cable` | `native-phones`: written, tested on Linux |
 | `plugins` | Plugins, and the interface for other apps (6200): the host, the store and the Local API are written (the host on the branch); what the store's plugins use of the computer and of TwinDesk isn't yet | `shared/plugin*.js`, `shared/{localapi,layout-api,mesh-control-api}.js` | `swap` | `native-files` |
 | `web-host` | The browser version's server (1800) | `shared/web/*.js` | – | |
 | `unlock` | Unlocking and locking: from a phone, by nearness, Linux' login screen (2400) | `shared/fullkvm/*`, `linux/fullkvm/service.js`, `shared/{unlock-client,proximity-lock*,locksync}.js` | – | `native-unlock`: the checks, both sides, nearness and Lock together are written and tested; the service and its link written, not tested; the managers, the question's window and the machine node to come |
@@ -453,6 +453,12 @@ release tags for the old clients: `git fetch --tags`.
 - `apppairs`: a two-way switch flipped here just as one of the other side's arrives is still told; today's takes it for told and it's lost.
 - `web-host`: listens on IPv4 only, as everything it's reached by is one (its names, the QR code, the page's addresses). Files of one name that come at the
   same moment each get a name of their own. Devices, chats and files are read and written off the main thread.
+- `phones`: with several devices `adb` is started only for a linked Android phone. Phones on their cable but not through it are looked for among all connected phones. A phone's window that's shut lets go of the picture it asked for
+  (today's leaves it open and shows it to nobody). After `adb` has rested, one look at the phones, not two at once. Another computer is told when the helper for an iPhone's cable can't start (`ios-cable.js` says nothing).
+- `airplay`: a property list whose names aren't texts is refused; an identity file without its key is made anew; a mirror's second connection starts its counter anew; at most 64 connections, and 64 answers to one network question; a
+  length must be plain digits; what follows a close in the same bytes is dropped; a title cut in the middle of an emoji loses it whole.
+- `iossign`: the keyring is asked without waiting for it, so "Keep a copy" shows up a moment after the switch, and an automatic refresh that needs the copy starts then. An IPA being kept is under its name only when it's whole. A copy
+  from before its dates were written down that has run out isn't offered as a saved session. A sign-in server's address with `/.` or odd signs in it is refused.
 
 ## Joined to the app, and not
 
@@ -580,6 +586,8 @@ the link's line in the log (`LinkStats`, with `TWINDESK_LINK_STATS=1`), and with
 - `updates`: when the copy out of a Mac's disk image fails, today's app leaves the half-copied, hidden `.TwinDesk-update-….app` in Applications.
 - `updates`: a release taken back while its file is on the way is still installed (`shared/updates.js`). The C++ does the same.
 - `shared/web/webhub.js`: files of one name sent at once are written over each other, and all but one are answered with an error (`freeName` looks before any is there).
+- `shared/iossign.js`: with a copy of the session kept by an older version (no `keptFacts` yet), Refresh all writes down that there is none before it has read the vault, and the saved session is gone from the page. `iossign.cpp` reads first.
+- `shared/ios-cable.js`: when the helper can't start for another computer's session, the viewer there is never told.
 
 ## Handover
 
@@ -740,8 +748,17 @@ besides is the disk on a thread of its own. Main decides which stays. The owner'
   the page takes have one thread for all phones; screenshots and recordings are read on the disk's. `test/app-android.js`: all of it passes on Linux. Still on the main one: the bytes of a screen the phone sends itself, and a call's sound.
 - **`cameras` is written, for main to join:** `vcam.h` (`VirtualCam`), `camdriver.h`, `camshare.h` (`CamShare`, `CamMulti`), `phonephoto.h`; `test/cameras.js`, Linux only so far, no real camera. A frame is 1.4 MB, 30 a second: the page's
   message with it must not be decoded on the main thread.
-- **`iphone-cable`:** `wired`, `iosnet` written and tested; `iosusb`, `phonerelay`, `androidrelay`, `iosmesh` written, their test isn't finished. `rzlive.js` in that row is ReZume's: not done here.
-- **Next:** that test, then `airplay`, then `iphone-apps` (`devlocal` is on `native-debug`).
+- **`iphone-cable` is written and tested** on Linux: `wired`, `iosnet`, and `iosusb`, `phonerelay`, `androidrelay`, `iosmesh` (`test/iosmesh.js`). `rzlive.js` in that row is ReZume's: not done here. **To join it** as `main.js` does:
+  `makeRelay`, `cableFor` (the iPhone's first, then Android's), `onUsbScreen`, `iosnet`'s change → `Wired::relay`, `ScreenHost.request` on the session's server.
+- **`airplay` is written and tested** on Linux: `playfair` (the key unlocking, UxPlay's C, compiled in: no wasm), `airplaykeys`, `airplaynet`, `airplay` (`airplay::Receiver`), `airplayhost` (`AirPlayHost`). `test/airplay.js` plays the
+  same senders over real connections to both; `test/airplayhost.js` holds the window, music and switches against `viewer.js`, then runs it with its thread. No real iPhone yet. **To join it:** one `AirPlayHost(loop, settings, hooks)`; `Window::teller()` is the
+  page's own pipe, for any thread: **pictures and sound go to it from the receiver's thread and never pass the main one.** Bytes in a message are `{"$b": base64}`; `preload-viewer.js` makes them a `Uint8Array`. The page, its decoder and `alac.js` stay as
+  they are. `state.web.airplay` is `view()`; `web`'s `airplay` actions are `set`, `end`, `ctl`, `options`.
+- **`iphone-apps` is written and tested** on Linux: `iossign` (`IosSign`), `iossignhost` (`IosSignHost`: settings, the vault, the dialogs). `test/iossign.js`: random iPhones, pages, helper answers and settings to both, then the host with a helper that runs. No
+  real Apple ID or iPhone. `apkinstall` is in `appandroid`, `devlocal` was session 3's. **To join it:** `sign.*` messages go to `sign().message`, a session's start and end to `welcome` and `closed`, the page's actions to `act` and `pickIpa`, `view()` is what
+  it shows. The vault (it may ask to unlock the keyring) has a thread of its own, big files are copied on the disk's.
+- **Windows:** `far` and `near` are taken by its headers: don't call anything that.
+- **Next:** an iPhone's screen in `phoneview` (`Want::kind` `usb`, `relay`), and what GitHub finds on Windows and the Mac.
 
 Branch `native-phones`, with `native` merged in. What's in `native` already stands by itself; the newer pieces are **ready to merge** once GitHub has passed on Windows and the Mac. Part 1 of the suite passed on Linux (seed 412345) before `6e94eb55` was merged in, and is running again with it.
 
@@ -825,7 +842,6 @@ Branch `native-phones`, with `native` merged in. What's in `native` already stan
   Mac since the pieces were merged (`native` has mended that by itself meanwhile).
 - `http.h`: `tlsServer`, `HttpServer::onAccept`, `Asked::start`, `HEAD` in `HttpClient`. `Program`: `write`, `pause` and `flow`, for a program that's given or says more than fits in memory.
 - `Program::letGo` (new): a program whose stdin was held open has it closed.
-- **Next** (`native-phones`): `cameras`, then `iphone-cable`, `airplay`, `iphone-apps`; and `*/wired.js`.
 - **Not tested:** a real phone, a real scrcpy server, a television, Xiaomi's refusals, a real Mac or Windows with `adb`.
 
 ### clipboard
