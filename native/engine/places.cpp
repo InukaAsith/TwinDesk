@@ -4,6 +4,7 @@
 #include "disk.h"
 #include "posix.h"
 #include <algorithm>
+#include <cmath>
 #include <cstring>
 #include <filesystem>
 #include <fstream>
@@ -236,6 +237,7 @@ Stat look(const std::string &p) {
   o.size = int64_t(uint64_t(x.nFileSizeHigh) << 32 | x.nFileSizeLow);
   o.links = x.nNumberOfLinks, o.dev = x.dwVolumeSerialNumber;
   o.mtime = int64_t(((uint64_t(x.ftLastWriteTime.dwHighDateTime) << 32 | x.ftLastWriteTime.dwLowDateTime) + 5000) / 10000) - 11644473600000;
+  o.whole = int64_t((uint64_t(x.ftLastWriteTime.dwHighDateTime) << 32 | x.ftLastWriteTime.dwLowDateTime) / 10000) - 11644473600000;
   const uint64_t id = uint64_t(x.nFileIndexHigh) << 32 | x.nFileIndexLow;
   if (id) o.id = std::to_string(id);
 #else
@@ -244,9 +246,9 @@ Stat look(const std::string &p) {
   o.there = true, o.file = S_ISREG(s.st_mode), o.folder = S_ISDIR(s.st_mode);
   o.size = int64_t(s.st_size), o.blocks = int64_t(s.st_blocks), o.links = uint64_t(s.st_nlink), o.dev = uint64_t(s.st_dev);
 #ifdef __APPLE__
-  o.mtime = int64_t(s.st_mtimespec.tv_sec) * 1000 + (s.st_mtimespec.tv_nsec + 500000) / 1000000;
+  o.mtime = int64_t(s.st_mtimespec.tv_sec) * 1000 + (s.st_mtimespec.tv_nsec + 500000) / 1000000, o.whole = int64_t(s.st_mtimespec.tv_sec) * 1000 + s.st_mtimespec.tv_nsec / 1000000;
 #else
-  o.mtime = int64_t(s.st_mtim.tv_sec) * 1000 + (s.st_mtim.tv_nsec + 500000) / 1000000;
+  o.mtime = int64_t(s.st_mtim.tv_sec) * 1000 + (s.st_mtim.tv_nsec + 500000) / 1000000, o.whole = int64_t(s.st_mtim.tv_sec) * 1000 + s.st_mtim.tv_nsec / 1000000;
 #endif
   if (s.st_ino) o.id = std::to_string(uint64_t(s.st_ino));
 #endif
@@ -306,6 +308,13 @@ std::string remove(const std::string &p) {
   if (::unlink(p.c_str()) != 0) return fileError(errno, "unlink", p);
 #endif
   return "";
+}
+bool removeFolder(const std::string &p) {
+#ifdef _WIN32
+  return RemoveDirectoryW(wide(p).c_str()) != 0;
+#else
+  return ::rmdir(p.c_str()) == 0;
+#endif
 }
 std::string write(const std::string &p, const std::string &text) {
   const std::string tmp = p + "." + randomHex(4) + ".tmp";
@@ -429,6 +438,40 @@ std::vector<std::string> names(const std::string &d) {
     l.emplace_back(name.begin(), name.end());
   }
   return l;
+}
+
+int entries(const std::string &d, std::vector<Entry> &out) {
+  std::error_code e;
+  for (std::filesystem::directory_iterator x(os(d), e), end; !e && x != end; x.increment(e)) {
+    const auto name = x->path().filename().u8string();
+    Entry i{std::string(name.begin(), name.end())};
+#ifdef _WIN32
+    const Stat s = look(join(d, i.name)); // a mount is a folder to the library, not to us
+    i.file = s.file, i.folder = s.folder;
+#else
+    std::error_code no;
+    const auto t = x->symlink_status(no).type();
+    i.file = t == std::filesystem::file_type::regular, i.folder = t == std::filesystem::file_type::directory;
+#endif
+    out.push_back(std::move(i));
+  }
+  return e ? e.default_error_condition().value() : 0;
+}
+int touch(const std::string &p, double ms) {
+#ifdef _WIN32
+  const HANDLE h = CreateFileW(wide(p).c_str(), FILE_WRITE_ATTRIBUTES, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr, OPEN_EXISTING, FILE_FLAG_BACKUP_SEMANTICS, nullptr);
+  if (h == INVALID_HANDLE_VALUE) return failed();
+  const uint64_t n = uint64_t((ms + 11644473600000.0) * 10000);
+  const FILETIME t{DWORD(n), DWORD(n >> 32)};
+  const int e = SetFileTime(h, nullptr, &t, &t) ? 0 : failed();
+  CloseHandle(h);
+  return e;
+#else
+  const double s = std::floor(ms / 1000);
+  const timespec t{time_t(s), long(ms - s * 1000) * 1000000};
+  const timespec both[2] = {t, t};
+  return ::utimensat(AT_FDCWD, p.c_str(), both, 0) ? errno : 0;
+#endif
 }
 
 int sweep(const std::string &d, bool plainPart, int64_t now, const std::set<std::string> &keep, int64_t olderMs) {
