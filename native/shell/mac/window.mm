@@ -151,7 +151,7 @@ NSColor *colour(const std::string &s) { // #rgb, #rrggbb, or Electron's #aarrggb
 // What a page remembers, by partition: Electron's sessions. Kept for as long as we run.
 WKWebsiteDataStore *store(const std::string &partition, const Shell &shell) {
   static std::map<std::string, WKWebsiteDataStore *> all;
-  WKWebsiteDataStore *&s = all[partition];
+  __strong WKWebsiteDataStore *&s = all[partition];
   if (s) return s;
   // The app's own pages keep it, and so does a persist: one; others forget it all.
   if (!partition.empty() && partition.rfind("persist:", 0) != 0) return s = WKWebsiteDataStore.nonPersistentDataStore;
@@ -340,14 +340,14 @@ void Window::files(NSArray<NSURL *> *l) {
 }
 
 void Window::eval(const Json &m) {
-  const Json id = m["i"];
+  const Json ask = m["i"];
   Shell &shell = shell_;
   NSString *code = td::ns(m["code"].s());
   WKContentWorld *world = WKContentWorld.pageWorld;
   if (const std::string &w = m["world"].s(); !w.empty()) world = [WKContentWorld worldWithName:td::ns(w)];
   void (^failed)(NSError *) = ^(NSError *e) {
     NSString *said = e.userInfo[@"WKJavaScriptExceptionMessage"];
-    if (shell.engine) shell.engine->failed(id, str(said ? said : e.localizedDescription));
+    if (shell.engine) shell.engine->failed(ask, str(said ? said : e.localizedDescription));
   };
   WKWebView *web = web_;
   [web_ callAsyncJavaScript:[NSString stringWithFormat:@"const r = await (%@\n); return r === undefined ? '' : JSON.stringify(r);", code]
@@ -356,7 +356,7 @@ void Window::eval(const Json &m) {
              inContentWorld:world
           completionHandler:^(id v, NSError *e) {
             if (!e) {
-              if (shell.engine) shell.engine->result(id, [v isKindOfClass:NSString.class] ? Json(str(v)) : Json());
+              if (shell.engine) shell.engine->result(ask, [v isKindOfClass:NSString.class] ? Json(str(v)) : Json());
               return;
             }
             NSString *said = e.userInfo[@"WKJavaScriptExceptionMessage"];
@@ -365,7 +365,7 @@ void Window::eval(const Json &m) {
             [web evaluateJavaScript:code inFrame:nil inContentWorld:world completionHandler:^(id r, NSError *e2) {
               if (e2 && e2.code != WKErrorJavaScriptResultTypeIsUnsupported) return failed(e2);
               NSData *d = r && !e2 ? [NSJSONSerialization dataWithJSONObject:r options:NSJSONWritingFragmentsAllowed error:nil] : nil;
-              if (shell.engine) shell.engine->result(id, std::string(static_cast<const char *>(d.bytes), d.length));
+              if (shell.engine) shell.engine->result(ask, std::string(static_cast<const char *>(d.bytes), d.length));
             }];
           }];
 }
