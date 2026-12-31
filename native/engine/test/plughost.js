@@ -213,8 +213,9 @@ const step = () => {
   assert.match(await bad('syntax error here'), /expect|syntax/i);
   assert.match(await bad('exports.x = 1'), /doesn’t export activate/);
   assert.strictEqual(await bad("exports.activate = () => { throw new Error('no'); }"), 'no');
-  assert.match(await bad("require('fs')"), /there’s no “fs” for plugins/);
-  assert.match(await bad("require('../../../a/plugins/demo/main.js')"), /outside the plugin/);
+  assert.match(await bad("require('nothing')"), /Cannot find module 'nothing'/);
+  assert.match(await bad("require('electron')"), /Cannot find module 'electron'/);
+  assert.strictEqual(await bad("exports.activate = () => { throw new Error(typeof require('fs').readFileSync + require('path').basename(__filename)); }"), 'functionmain.js');
   assert.match(await bad(CODE, { needs: ['computer'] }), /doesn’t have for plugins yet/);
   assert.match(await bad(CODE, { engines: { twindesk: '>=9' } }), /Requires TwinDesk 9/);
   assert.strictEqual(await bad("exports.activate = async () => { throw new Error('later'); }"), '');

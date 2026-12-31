@@ -24,5 +24,6 @@ node test/plugmodel.js out/plugmodel-test "$seed" & ids="$ids $!"
 node test/localapi.js out/localapi-test "$seed" & ids="$ids $!"
 node test/plughost.js out/plughost-test "$seed" 400 & ids="$ids $!"
 node test/plugins.js out/plugins-test "$seed" 150 & ids="$ids $!"
+for part in files streams web sockets numbers words threads programs; do node test/plugnode.js out/plugins-test "$part" & ids="$ids $!"; done
 for id in $ids; do wait "$id" || bad=1; done
 exit ${bad:-0}
