@@ -12,6 +12,8 @@ public:
   struct Result {
     int code = -1; // -1 too when it couldn't be started, was ended, or said too much
     std::string out, err; // err: when it said nothing there but failed, why in words
+    int signal = 0; // what ended it, where there are signals
+    bool started = false;
   };
   struct Options {
     int ms = 0; // ended after this long; 0: never
@@ -19,6 +21,9 @@ public:
     bool hold = false; // its stdin stays open after that, until it ends
     size_t most = 8 * 1024 * 1024; // of each of the two
     std::function<void(const std::string &)> out, err; // each piece as it comes, instead of in the result
+    std::string cwd; // "": ours
+    std::optional<std::vector<std::string>> env; // "NAME=value", instead of ours
+    std::function<void(int64_t)> up; // it runs: its pid
   };
   using Done = std::function<void(const Result &)>;
 
@@ -28,9 +33,12 @@ public:
   Program(const Program &) = delete;
   Program &operator=(const Program &) = delete;
   void end(); // done still comes
-  void letGo(); // hold: its stdin closes now, and it may end by itself
+  void letGo(); // hold: its stdin closes now, once all of it is written, and it may end by itself
+  void write(std::string b); // hold: more for its stdin
+  void kill(); // end(), and no waiting for one that won't
 
   static bool alone(const std::vector<std::string> &command); // started and forgotten: it outlives us
+  static bool aloneIn(const std::vector<std::string> &command, const std::string &cwd, const std::optional<std::vector<std::string>> &env);
 
   struct State;
 
