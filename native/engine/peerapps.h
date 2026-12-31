@@ -51,6 +51,7 @@ private:
     std::vector<std::string> held;
     int timer = 0;
     int64_t sizedAt = 0;
+    double width = 0, height = 0;
     Id id() const { return info["wid"].num(); }
   };
   Clock &clock_;

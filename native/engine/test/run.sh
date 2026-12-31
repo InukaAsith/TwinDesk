@@ -7,6 +7,8 @@ mkdir -p out
 cc="${CXX:-c++} -std=c++17 -O1 -g -Wall -Wextra -Werror -Wno-missing-field-initializers -fsanitize=address,undefined -fno-sanitize-recover=all"
 # As many at a time as there are processors: all at once takes more memory than there is.
 cargo build --quiet --release --manifest-path ../tdfast/Cargo.toml # the lane's lines, for kvm-test
+printf '%s\n' peerapps apppeerapps test/peerapps |
+  xargs -P "$(getconf _NPROCESSORS_ONLN)" -I{} sh -c '$0 -c {}.cpp -o "out/$(echo {} | tr / -).o"' "$cc"
 printf '%s\n' sysapps appsysapps test/sysapps |
   xargs -P "$(getconf _NPROCESSORS_ONLN)" -I{} sh -c '$0 -c {}.cpp -o "out/$(echo {} | tr / -).o"' "$cc"
 printf '%s\n' meshmgr appmeshmgr test/meshmgr |
@@ -99,6 +101,7 @@ $cc out/airplay.o out/airplaynet.o out/airplaykeys.o out/playfair.o out/sockets.
 $cc out/airplayhost.o out/airplay.o out/airplaynet.o out/airplaykeys.o out/playfair.o out/sockets.o out/http.o out/web.o out/loop.o out/test-airplayhost.o -o out/airplayhost-test -lssl -lcrypto -pthread
 $cc out/iossign.o out/iossignhost.o out/updates.o out/child.o out/disk.o out/places.o out/safe.o out/keyring.o out/fetch.o out/fetch_curl.o out/program.o out/loop.o out/test-iossign.o -o out/iossign-test -lssl -lcrypto -pthread -ldl
 $cc out/desktopinput.o out/program.o out/loop.o out/test-desktopinput.o -o out/desktopinput-test -lcrypto -pthread
+$cc out/peerapps.o out/test-peerapps.o -o out/peerapps-test -lcrypto
 $cc out/sysapps.o out/test-sysapps.o -o out/sysapps-test -lcrypto
 $cc out/meshmgr.o out/cliprules.o out/test-meshmgr.o -o out/meshmgr-test -lcrypto
 $cc out/alerts.o out/phonestate.o out/test-alerts.o -o out/alerts-test -lcrypto
@@ -117,6 +120,7 @@ part() { # runs what it's given at once, waits for all
   for c in "$@"; do sh -c "$c" & ids="$ids $!"; done
   for id in $ids; do wait "$id" || bad=1; done
 }
+case "${2:-1}" in 1) part "node test/peerapps.js out/peerapps-test 200 $n";; esac
 case "${2:-1}" in 1) part "node test/sysapps.js out/sysapps-test 500 $n";; esac
 case "${2:-1}" in 1) part "node test/meshmgr.js out/meshmgr-test 200 $n";; esac
 # First what only thinks; then, not beside it, what looks at how long things take. A second argument runs one of the four.

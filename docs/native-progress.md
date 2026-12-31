@@ -1289,3 +1289,15 @@ Adb, in either mode. Route sysApps to call. It reads the current ready bridge on
 events or settings. Destroy it before the phone services. Register both sources in the app build. Test against shared/sysapps.js
 with scripted adb replies, including protected packages, bad names, no connection and completion after teardown. No real
 phone or package changes tested.
+The system app tests passed 3,045 scenes with the same five seeds under ASan and UBSan. MinGW syntax passed.
+
+**2. Peer app viewers** (`peerapps`, `apppeerapps`). Give AppPeerApps the active ID, name by ID, protocol OS, language,
+pointer coordinates, Words text, HUD popup, AppWindows ownApps and Mac dock hooks. Each connection calls welcome(id, os),
+then message(m, id) for papps.result, papp.launched, papp.windows and rtc2 (pass unclaimed ones to the other viewers),
+then closed(id). Apply on settings or consent changes. Call acceptReZume on a take, driven on KVM changes and returnWindow
+with the shell page ID after resolving the native handle. Route listApps, launchApp, ownApps and pinApp (a Mac peer on
+Windows/Linux still needs Monitor 2), or listPcApps, openPcApp and keepPcAppInDock on the Mac. State is apps, or papps on
+the Mac. Destroy before Pages. Include both sources in the app build. The shell still needs before-input events on Windows
+and Linux, a final resized event on Windows and Mac, and mapping the system window handle to a page ID. Desktop grouping,
+Dock stubs, capturing a window and Monitor 2 launchers are separate work. Viewer tests use today's three JS modules with
+stand-in windows, network, Dock and clock. Page hosting, real windows and devices have not been tried.
