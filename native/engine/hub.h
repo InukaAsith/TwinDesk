@@ -73,6 +73,7 @@ public:
   void message(const Json &m, const MeshSessionPtr &c, const MeshSockPtr &s);
   void hostState(bool on, const std::string &error) { on_ = on, error_ = error, changed(); }
 
+  void joinAgain() { schedule(); } // Join every device automatically was switched
   Links &links() { return *links_; }
   void start() { links_->start(); }
   std::vector<SessionPtr> sessions() const { return sessions_; } // every device seen, in the order they came

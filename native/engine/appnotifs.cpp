@@ -91,10 +91,15 @@ AppNotifs::AppNotifs(AppPart part, Board &board, std::function<void(const Json &
   h.settings = [this]() -> const Json & { return p_.settings()["notifs"]; };
   h.save = [this](const Json &x) { p_.keep("notifs", x); };
   h.peers = [this] {
+    if (p_.peers) {
+      std::vector<Notifs::Peer> l;
+      for (const AppPeer &x : p_.peers()) l.push_back({x.deviceId, x.name, false});
+      return l;
+    }
     const auto c = p_.peer();
     return c ? std::vector<Notifs::Peer>{{c->deviceId, c->name, false}} : std::vector<Notifs::Peer>{};
   };
-  h.send = [this](const std::string &, const Json &m) { return p_.peer() ? p_.tell(m), true : false; };
+  h.send = [this](const std::string &id, const Json &m) { return p_.to ? p_.to(id, m) : p_.peer() ? p_.tell(m), true : false; };
   h.self = [this] { return p_.settings()["app"]["name"].s(); };
   h.session = [](const std::string &id) { return id; };
   h.supported = [] { return true; };
@@ -121,7 +126,7 @@ AppNotifs::AppNotifs(AppPart part, Board &board, std::function<void(const Json &
   p_.helper.onReady.push_back([this, alive = std::weak_ptr<bool>(alive_)] { if (alive.lock()) all_->watchAgain(); });
   p_.helper.onEvent.push_back([this, alive = std::weak_ptr<bool>(alive_)](const std::string &name, const Json &m) { if (alive.lock() && name == "notif") all_->local(m); });
 #endif
-  all_ = std::make_unique<Notifs>(p_.loop, kOs, true, "", std::move(h), pop_.get(), codes_);
+  all_ = std::make_unique<Notifs>(p_.loop, kOs, !p_.peers, "", std::move(h), pop_.get(), codes_);
 }
 AppNotifs::~AppNotifs() {
   pop_->closeAll();
