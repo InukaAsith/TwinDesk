@@ -1266,3 +1266,17 @@ programs, the same as today's; six mistakes planted, all seen; the memory and th
 AppImage replaced; on GitHub's Mac a signed app swapped for the next one and one that doesn't start taken back; on its Windows an
 installer started.
 **Not tested:** Windows' question to the person and the real installer, a real .deb with its password, proxies of a real network, GNOME's setting.
+
+### rest
+
+**1. Mesh managers** (`meshmgr`, `appmeshmgr`). Make AppMeshMgr after the hub and DevLocal, before attaching the unlock host.
+Give it AppPart with peers (direct sessions), to, settings, keep, push and log, and Hooks with self, protocol os, fullKvm,
+local, name, peers (including indirect), mesh (direct mesh IDs), wake and Full KVM's unlockChanged. With one device leave
+AppPart.peers empty. Give it welcome and closed after updating the session list. Pass mgr.dev, mgr.offer, mgr.cmd,
+mgr.res, mesh.dev, mesh.ask and mesh.do to message with the authenticated session ID. Never forward offers or commands.
+Call tick before each state push, put view() in state.mgr, give setMgr to call, and call apply after replacing settings.
+Only computers passing mayUnlock(id) may use the computer unlock path. Keep the phone path separate. Use canManage()
+for the Windows unlock client. Destroy before the hub and DevLocal. The layout API already uses LayoutApi and AppPairs
+in appapi.cpp, including both cursor directions. Add meshmgr.cpp and appmeshmgr.cpp to the app build when joining.
+The check uses both original modules and all four combinations of two scripted computers. Physical power, wake, biometric
+unlock and integration with the running app were not tested on a real device.
