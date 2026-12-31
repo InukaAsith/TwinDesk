@@ -56,7 +56,11 @@ made-up Android phone. Not tried: a real phone, a call's sound, Windows. Its par
 (`callsound`, written), shared folders (`foldershare`), internet over USB (`tether`, `phonenet`), items dragged out and videos played (`phoneout`), the backup of photos and contacts, pausing
 what plays for a call (`callpause`), the phone in the tray (`phonetray`): about 2700 lines of today's.
 
-**The Mac's window is being done by somebody else** (the owner, 31 December).
+**The Mac's window is done and merged, by somebody else**.
+
+**Written on other branches, to be merged and joined** (31 December): chats and history (`native-history`), choosing WebRTC and falling back to it (`native-share-pick`, which has history in it): both say ready.
+Debug (`native-debug`) and plugins (`native-files`): not ready. **Written but not pushed** (their notes say so, the branches are hours behind): the phones' other parts (`foldershare`, `tether`, `phonenet`, `phoneout`,
+`phonetray`, the backups, `phonemount`: they go into `PhoneHub`'s hooks in `appphone.cpp`) and Wayland.
 
 **Next**, in this order: Android phones (`callsound`, `phonekvm` for `phonedrive`,
 `phonebridge`, `phoneview` with a window of its own; a click on a notification opens the phone's app), several devices (`meshserver`, `links`, `meshkvm`, `filesmesh`, `soundmesh`, `clip`), `plugmodel`,
