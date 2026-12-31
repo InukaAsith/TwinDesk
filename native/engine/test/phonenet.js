@@ -149,7 +149,7 @@ async function forReal() {
   const hub = { settings: { phoneNet: true }, save() {}, server, phone: { name: 'P', address: '127.0.0.1', transport: 'ip' } };
   const p = new PhoneNet(hub, { log: () => {} });
   p.started();
-  server.emit('t:phonenet.state', { can: true, state: 'on', port: phones[0].port, addrs: ['127.0.0.2', '127.0.0.1'] }, hub.phone);
+  server.emit('t:phonenet.state', { can: true, state: 'on', port: phones[0].port, addrs: process.platform === 'darwin' ? ['127.0.0.1'] : ['127.0.0.2', '127.0.0.1'] }, hub.phone);
   while (!p.server) await new Promise((ok) => setTimeout(ok, 5));
   const unix = process.platform !== 'win32' && process.platform !== 'darwin';
   const child = cp.spawn(bin, [String(phones[1].port), ...(unix ? [dir] : [])], { stdio: ['pipe', 'pipe', 'ignore'], env: { ...process.env, PATH: `${dir}${path.delimiter}${process.env.PATH}` } });

@@ -13,13 +13,14 @@ const [program, only] = process.argv.slice(2);
 const TOKENS = { A: 'a1'.repeat(16), B: 'b2'.repeat(16), C: 'c3'.repeat(16) };
 const same = (m) => (typeof m === 'string' && /socket hang up|socket disconnected before secure|ECONNRESET|EPIPE|the transfer stopped|aborted|write after end|^stalled$/.test(m) ? '<cut>' : m);
 
+const slower = []; // which went by a slower way, and why: said when something's not the same
 class Star {
   constructor([hub, others], fx2) {
     const make = (kind) => new Peer(kind, fx2 ? [] : ['no'], program, 'meshmover.js');
     Object.assign(this, { fx2, name: `${hub}-${others}-${fx2}`, hub: make(hub), A: make(others), B: make(others), C: make(others), relays: [] });
     // The hub's session with a device has its name; theirs with the hub is H.
-    this.hub.onEvent = (e) => { if (this[e[1]] && (e[0] === 'send' || e[0] === 'sent')) this[e[1]].do('message', { s: 'H', m: e[e.length - 1] }); };
-    for (const d of 'ABC') this[d].onEvent = (e) => { if (e[1] === 'H' && (e[0] === 'send' || e[0] === 'sent')) this.hub.do('message', { s: d, m: e[e.length - 1] }); };
+    this.hub.onEvent = (e) => { if (e[0] === 'fallback') slower.push(`${this.name} hub: ${e.slice(1).join(' ')}`); if (this[e[1]] && (e[0] === 'send' || e[0] === 'sent')) this[e[1]].do('message', { s: 'H', m: e[e.length - 1] }); };
+    for (const d of 'ABC') this[d].onEvent = (e) => { if (e[0] === 'fallback') slower.push(`${this.name} ${d}: ${e.slice(1).join(' ')}`); if (e[1] === 'H' && (e[0] === 'send' || e[0] === 'sent')) this.hub.do('message', { s: d, m: e[e.length - 1] }); };
   }
 
   async open() {
@@ -190,7 +191,7 @@ const scenes = {
     const l = [];
     for (let k = 0; k < 4; k += 2) l.push(...await Promise.all(KINDS.slice(k, k + 2).map(play))); // two at a time: each is four programs
     for (const [k, x] of l.entries()) {
-      try { assert.ok(typeof x !== 'string', x); assert.deepStrictEqual(x, l[0]); good++; } catch (e) { bad++; console.log(`FAIL ${n}${fx2 ? '' : ', one stream'}, hub and devices ${KINDS[k]}: ${String(e.message).slice(0, 2500)}`); }
+      try { assert.ok(typeof x !== 'string', x); assert.deepStrictEqual(x, l[0]); good++; } catch (e) { bad++; console.log(`FAIL ${n}${fx2 ? '' : ', one stream'}, hub and devices ${KINDS[k]}: ${String(e.message).slice(0, 2500)}\n${slower.join('\n')}`); }
     }
     if (process.env.TIMES) console.log(`${n} ${fx2}: ${Date.now() - t1} ms`);
   }

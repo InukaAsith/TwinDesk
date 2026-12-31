@@ -22,7 +22,7 @@ Ptr open(const std::string &file) {
   ComPtr<IWICBitmapFrameDecode> p;
   ComPtr<IWICFormatConverter> c;
   UINT w = 0, h = 0;
-  if (!f || !clip::fits(file) || FAILED(f->CreateStream(&s)) || FAILED(s->InitializeFromMemory(reinterpret_cast<BYTE *>(const_cast<char *>(file.data())), DWORD(file.size())))) return nullptr;
+  if (!f || !clip::fits(file) || !whole(file) || FAILED(f->CreateStream(&s)) || FAILED(s->InitializeFromMemory(reinterpret_cast<BYTE *>(const_cast<char *>(file.data())), DWORD(file.size())))) return nullptr;
   if (FAILED(f->CreateDecoderFromStream(s.Get(), nullptr, WICDecodeMetadataCacheOnDemand, &d)) || FAILED(d->GetFrame(0, &p)) || FAILED(p->GetSize(&w, &h)) || !w || !h) return nullptr;
   if (FAILED(f->CreateFormatConverter(&c)) || FAILED(c->Initialize(p.Get(), GUID_WICPixelFormat32bppBGRA, WICBitmapDitherTypeNone, nullptr, 0, WICBitmapPaletteTypeCustom))) return nullptr;
   const auto b = std::make_shared<Bitmap>(Bitmap{w, h, std::string(size_t(w) * h * 4, 0)});

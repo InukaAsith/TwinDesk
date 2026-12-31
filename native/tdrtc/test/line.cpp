@@ -93,7 +93,7 @@ int main(int, char **argv) {
     if (name == "loss") line.lose = 0.03, line.delay = 10000;
     else if (name == "wobble") line.wobble = 12000;
     else if (name == "slow") line.bits = 6e6, line.delay = 10000, seconds = 14;
-    else if (name == "drop") line.bits = 30e6, seconds = 16;
+    else if (name == "drop") line.bits = 30e6, seconds = 19; // fast again at 11, and it stays careful for 4 s after the last trouble
     else if (name == "gone") seconds = 14;
     auto a = Peer::make(loop, {8000000, 500000, 20000000}), b = Peer::make(loop, {});
     const int v = a->add(true, true, {Codec::H265, Codec::H264}), s = a->add(false, true, {Codec::Opus});

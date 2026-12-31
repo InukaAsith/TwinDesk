@@ -10,7 +10,6 @@ namespace {
 constexpr int kAwakeMs = 60000; // after the last byte (shared/awake.js)
 
 int64_t clockNow() { return std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::system_clock::now().time_since_epoch()).count(); }
-std::string inId(const std::string &from, const std::string &root) { return "i:" + Json(Json::List{from, root}).text(); }
 Json paths(const std::vector<std::string> &l) {
   Json::List o;
   for (const auto &p : l) o.push_back(p);
@@ -24,9 +23,9 @@ Json names(const std::vector<std::string> &l) {
 } // namespace
 
 FileBox::FileBox(Loop &loop, const std::string &data, std::string downloads, const std::string &key, const std::string &cert, Hooks hooks)
-    : loop_(loop), downloads_(std::move(downloads)), on_(std::move(hooks)), outbox_(loop, &disk_, places::join(data, "outbox.json"), waits()), disk_(loop), fx2_(Fx2::off() ? nullptr : std::make_unique<Fx2>(loop)),
+    : loop_(loop), downloads_(std::move(downloads)), on_(std::move(hooks)), disk_(loop), fx2_(Fx2::off() ? nullptr : std::make_unique<Fx2>(loop)),
       partials_(loop, places::join(data, "partials.json"), Partials::Hooks{clockNow, [](const std::string &d) { return places::room(d); }}),
-      tx_(loop, Transfers::Hooks{[this] { on_.change(); }, {}}), shared_(loop, disk_, partials_, tx_) {
+      tx_(loop, Transfers::Hooks{[this] { on_.change(); }, {}}), outbox_(loop, disk_, places::join(data, "outbox.json"), waits()), queue_(tx_, outbox_, &partials_, buttons()), shared_(loop, disk_, partials_, tx_) {
   if (fx2_) fx2_->listen(key, cert);
   const std::string incoming = places::join(data, "incoming");
 
@@ -69,26 +68,41 @@ FileBox::FileBox(Loop &loop, const std::string &data, std::string downloads, con
   files_->receiver(receive_->receiver());
   files_->pressure([this](const std::string &id, std::function<void()> go) { return receive_->pressure(id, std::move(go)); });
 
-  Sending::Hooks s;
-  s.send = on_.send, s.ble = on_.ble, s.backlog = on_.backlog, s.changed = on_.change, s.log = on_.log;
+  fast_ = FileSender::fast(*files_);
+  FileSender::Hooks s;
+  s.send = on_.send, s.slow = on_.ble, s.changed = on_.change;
+  s.connected = [this] { return !on_.peer().id.empty(); };
   s.peer = [this] { return who(); };
-  sending_ = std::make_unique<Sending>(loop, disk_, *files_, tx_, outbox_, s);
+  s.fast = [this] { return &fast_; };
+  s.behind = [this] { return on_.backlog() > 1024 * 1024; };
+  s.allowed = [this] { return on_.settings()["dropToMac"].yes(); };
+  s.awake = [this] { move(); };
+  sending_ = std::make_unique<FileDrop>(loop, disk_, tx_, outbox_, "", s);
 }
 
 Outbox::Hooks FileBox::waits() {
   Outbox::Hooks o;
-  o.now = clockNow;
   o.hours = [this] { return on_.settings()["outboxHours"].num(24); };
-  o.peer = [this] { return who(); };
-  o.go = [this](const Outbox::Entry &e) { sending_->go(e); };
+  o.peer = [this](const std::string &) { return who(); };
+  o.send = [this](const std::string &, const Outbox::Entry &e, std::function<bool()> wanted, std::function<void(Outbox::Went)> done) { sending_->hand(e, std::move(wanted), std::move(done)); };
   o.changed = [this] { on_.change(); };
-  o.id = [] { return randomHex(16); };
   return o;
 }
-std::optional<Outbox::Who> FileBox::who() const {
+TransferQueue::Hooks FileBox::buttons() {
+  TransferQueue::Hooks q;
+  q.pause = [this](const std::string &b, const std::string &why) { sending_->pause(b, why); };
+  q.cancel = [this](const std::string &b) { sending_->cancelBatch(b); };
+  q.reorder = [this] { sending_->reorder(); };
+  q.abandon = [this](const std::string &peer, const std::string &root) { if (peer == who().id) sending_->abandon(root); };
+  q.connected = [this](const std::string &from) { return receive_->from() == from && receive_->connected(); };
+  q.ctl = [this](const std::string &from, const std::string &root, const std::string &op) { if (receive_->from() == from) receive_->ctl(root, op); };
+  q.cancelIn = [this](const std::string &from, const std::string &root) { if (receive_->from() == from) receive_->cancelIn(root); };
+  q.show = on_.reveal, q.open = on_.open;
+  return q;
+}
+Outbox::Peer FileBox::who() const {
   const Receive::Peer p = on_.peer();
-  if (p.id.empty()) return {};
-  return Outbox::Who{p.id, p.name};
+  return {p.id, p.name};
 }
 
 FileBox::~FileBox() {
@@ -131,93 +145,8 @@ Json FileBox::view() {
   Json::List recent;
   for (const auto &r : receive_->recent()) recent.push_back(Receive::shown(r));
   Json o = sending_->view();
-  o.set("transfers", transfers()), o.set("recent", recent), o.set("received", folder()), o.set("incoming", receive_->view());
+  o.set("transfers", queue_.view()), o.set("recent", recent), o.set("received", folder()), o.set("incoming", receive_->view());
   return o;
-}
-
-Json FileBox::transfers() {
-  Json::List o;
-  const auto row = [&o](Json j, Json::List can) { j.set("can", std::move(can)), o.push_back(std::move(j)); };
-  const auto all = outbox_.all();
-  std::set<std::string> known;
-  for (size_t i = 0; i < all.size(); i++) {
-    const Outbox::Entry &e = *all[i];
-    Json j{{"id", "o:" + e.id}, {"dir", "out"}, {"name", e.name}, {"peerName", e.peerName}, {"state", e.state}, {"error", e.error}, {"at", double(e.at)},
-      {"files", e.counted && e.files ? e.files : e.doneFiles + double(e.planned ? e.list.size() : e.paths.size())}, {"bytes", e.bytes}, {"moved", e.doneBytes}, {"filesDone", e.doneFiles}, {"speed", 0}, {"left", Json()}, {"now", Json::List{}}};
-    if (!e.batch.empty()) {
-      known.insert(e.batch);
-      const Json p = tx_.progress(e.batch);
-      for (const auto &[k, v] : p.map()) j.set(k, v);
-    }
-    Json::List can{"cancel"};
-    if (e.state == "active") can.push_back("pause"), can.push_back("stop");
-    else can.push_back(e.state == "waiting" ? "pause" : "resume");
-    if (i > 0) can.push_back("up"), can.push_back("top");
-    if (i + 1 < all.size()) can.push_back("down");
-    row(std::move(j), std::move(can));
-  }
-  for (const auto &t : tx_.live()) { // a paste, and what comes in
-    if (t.kind == "backup" || known.count(t.key)) continue;
-    Json j{{"id", t.dir == "in" ? inId(t.peer, t.root) : "b:" + t.key}, {"dir", t.dir}, {"name", t.name}, {"peerName", t.peerName}, {"state", "active"}, {"error", ""}, {"at", double(t.at)}, {"files", t.files}, {"bytes", t.bytes}};
-    const Json p = tx_.progress(t.key);
-    for (const auto &[k, v] : p.map()) j.set(k, v);
-    row(j, t.dir == "in" && t.ctl ? Json::List{"pause", "stop", "cancel"} : Json::List{"cancel"});
-  }
-  for (const auto &b : partials_.batches()) {
-    if (b->live || b->name.empty()) continue;
-    const bool there = b->ctl && receive_->from() == b->from && receive_->connected();
-    row(Json{{"id", inId(b->from, b->root)}, {"dir", "in"}, {"name", b->name}, {"peerName", b->peerName}, {"state", b->state.empty() ? "waiting" : b->state}, {"error", b->error}, {"at", double(b->at)},
-      {"files", b->files}, {"bytes", b->bytes}, {"moved", b->moved}, {"filesDone", b->filesDone}, {"speed", 0}, {"left", Json()}, {"now", Json::List{}}}, there ? Json::List{"cancel", "resume"} : Json::List{"cancel"});
-  }
-  for (const auto &f : tx_.finished)
-    row(Json{{"id", f.id}, {"dir", f.dir}, {"name", f.name}, {"peer", f.peer}, {"peerName", f.peerName}, {"state", f.state}, {"error", f.error}, {"at", double(f.at)}, {"files", f.files}, {"bytes", f.bytes},
-      {"moved", f.moved}, {"filesDone", f.filesDone}, {"speed", 0}, {"left", Json()}, {"now", Json::List{}}}, f.path.empty() ? Json::List{"remove"} : Json::List{"remove", "open", "show"});
-  return o;
-}
-
-void FileBox::act(const std::string &op, const Json &id) {
-  if (op == "pauseAll" || op == "resumeAll" || op == "cancelAll") {
-    const std::string one = op.substr(0, op.size() - 3);
-    const Json all = transfers();
-    for (const Json &x : all.list())
-      for (const Json &c : x["can"].list()) if (c.is(one)) act(one, x["id"]);
-    return;
-  }
-  if (op == "clear") return tx_.finished.clear(), tx_.changed();
-  const std::string &s = id.s();
-  if (s.rfind("o:", 0) == 0) {
-    const Outbox::Entry *e = outbox_.get(s.substr(2));
-    if (!e) return;
-    const std::string id = e->id, batch = e->batch, cont = e->cont, peer = e->peer;
-    const bool active = e->state == "active";
-    if (op == "up" || op == "down" || op == "top") return outbox_.move(id, op) ? sending_->reorder() : void();
-    if (op == "pause" || op == "stop") active ? sending_->pause(batch, op == "stop" ? "stopped" : "paused") : outbox_.hold(id);
-    else if (op == "resume") outbox_.resume(id);
-    else if (op == "cancel") {
-      if (active) return void(sending_->cancelBatch(batch));
-      outbox_.remove(id);
-      if (!cont.empty()) sending_->abandon(peer, cont); // what's there of it goes over there too
-    }
-    return;
-  }
-  if (s.rfind("b:", 0) == 0) return op == "cancel" ? void(sending_->cancelBatch(s.substr(2))) : void();
-  if (s.rfind("i:", 0) == 0) {
-    Json at;
-    if (!Json::parse(s.substr(2), at)) return;
-    const std::string from = at.at(0).s(), root = at.at(1).s();
-    const bool theirs = receive_->from() == from;
-    if (op == "cancel") {
-      if (theirs) receive_->cancelIn(root);
-      partials_.forget(from, root), tx_.changed();
-    } else if (theirs && (op == "pause" || op == "resume" || op == "stop")) receive_->ctl(root, op);
-    return;
-  }
-  const auto f = std::find_if(tx_.finished.begin(), tx_.finished.end(), [&](const auto &x) { return x.id == s; });
-  if (f == tx_.finished.end()) return;
-  const std::string path = f->path;
-  if (op == "remove") tx_.finished.erase(f), tx_.changed();
-  else if (op == "show" && !path.empty()) on_.reveal(path);
-  else if (op == "open" && !path.empty()) on_.open(path);
 }
 
 } // namespace td

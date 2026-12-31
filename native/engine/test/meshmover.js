@@ -79,7 +79,7 @@ require('readline').createInterface({ input: process.stdin }).on('line', async (
     if (s.fx2v) s.fx2v.need(!!(s.link || s.ctx));
     say(o.op, o.s);
   } else if (o.op === 'select') selected = o.s;
-  else if (o.op === 'wait') { const w = server.fx2Wait ? server.fx2Wait(1500) : null; if (w) await w; say('wait', server.fx2Port ? server.fx2Port() : 0); }
+  else if (o.op === 'wait') { if (shared.fx2) shared.fx2.warm(); const w = server.fx2Wait ? server.fx2Wait(1500) : null; if (w) await w; say('wait', server.fx2Port ? server.fx2Port() : 0); }
   else if (o.op === 'hello') { const link = {}; MeshFx.attachLink(shared, link); say('hello', !!link.fx2Hello()); }
   else if (o.op === 'read') say('read', MeshFx.token(o.w), MeshFx.fx2Port(o.w));
   else if (o.op === 'running') say('running', !!shared.fx2 && shared.fx2.fx2.state !== 'stopped');

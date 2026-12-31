@@ -56,7 +56,9 @@ class NativeImage {
     const l = Math.max(0, Math.round(x)), t = Math.max(0, Math.round(y)), w = Math.min(s.width - l, Math.round(width)), h = Math.min(s.height - t, Math.round(height));
     return w > 0 && h > 0 ? new NativeImage(this._src, [...this._ops, { crop: [l, t, w, h] }], { width: w, height: h }) : new NativeImage(null);
   }
-  addRepresentation() {}
+  addRepresentation({ scaleFactor, width, height, buffer, dataURL } = {}) { // the Mac's menu bar: a sharper one
+    if (scaleFactor === 2) this._two = dataURL ? nativeImage.createFromDataURL(dataURL) : nativeImage.createFromBuffer(buffer, { width, height });
+  }
   setTemplateImage(on) { this.isMacTemplateImage = !!on; }
   isTemplateImage() { return !!this.isMacTemplateImage; }
 }
@@ -97,6 +99,7 @@ class WebContents extends EventEmitter {
     this.ipc = new IpcMain();
     const self = this;
     this.mainFrame = { get url() { return self._url; }, parent: null, processId: 0, routingId: 1, send: (...a) => self.send(...a) };
+    if (MAC) this.on('newListener', (ev) => { if (ev === 'before-input-event' && !this._keys) { this._keys = true; win._set('keys', true); } }); // the shell holds each key until this has seen it
     this.navigationHistory = { canGoBack: () => false, canGoForward: () => false };
   }
   isDestroyed() { return this._win.isDestroyed(); }
@@ -164,6 +167,7 @@ class BrowserWindow extends EventEmitter {
     this.webContents = new WebContents(this, p);
     windows.set(this.id, this);
     // Its own title bar and edges: a window without the system's frame that can be resized.
+    if (MAC) { this._s.protect = false; this._look = { vibrancy: o.vibrancy || '', effect: o.visualEffectState || '', movable: this._s.movable, closable: this._s.closable, fullscreenable: this._s.fullscreenable && this._s.resizable, firstMouse: !!o.acceptFirstMouse, larger: !!o.enableLargerThanScreen, round: o.roundedCorners !== false }; }
     const frameless = o.frame === false || (o.titleBarStyle === 'hidden' && !MAC);
     const env = { platform: process.platform, arch: process.arch, edges: frameless && !o.transparent && this._s.resizable && LINUX, log: VERBOSE, bar: this._bar(o) };
     const preloads = [...this.webContents.session._preloads.values(), ...(p.preload ? [p.preload] : [])].map((f) => `function(require,process,exports,module){${fs.readFileSync(f, 'utf8')}\n}`);
@@ -171,7 +175,7 @@ class BrowserWindow extends EventEmitter {
       id: this.id, ...this._s.bounds, title: this._s.title, frame: !frameless, titleBarStyle: o.titleBarStyle || '', transparent: !!o.transparent, background: o.transparent ? '' : o.backgroundColor || '#ffffff',
       top: this._s.top, skipTaskbar: !!o.skipTaskbar, focusable: this._s.focusable, resizable: this._s.resizable, minimizable: this._s.minimizable, maximizable: this._s.maximizable, contentSize: !!o.useContentSize,
       min: this._s.minSize, max: this._s.maxSize, type: o.type || '', shadow: o.hasShadow !== false, parent: this._parent ? this._parent.id : 0, modal: !!o.modal, icon: png64(o.icon),
-      partition: this.webContents.session._name || '', autoplay: p.autoplayPolicy === 'no-user-gesture-required', throttle: p.backgroundThrottling !== false,
+      ...this._look, partition: this.webContents.session._name || '', autoplay: p.autoplayPolicy === 'no-user-gesture-required', throttle: p.backgroundThrottling !== false,
       token: this.webContents.token, script: `${BRIDGE.trimEnd()}(${JSON.stringify(this.webContents.token)},${JSON.stringify(env)},[${preloads}]);`,
     });
     if (this._s.opacity !== 1) this.setOpacity(this._s.opacity);
@@ -267,10 +271,10 @@ class BrowserWindow extends EventEmitter {
   setMinimumSize(w, h) { this._s.minSize = [w, h]; this._set('minSize', [w, h]); }
   getMinimumSize() { return [...this._s.minSize]; }
   setMaximumSize(w, h) { this._s.maxSize = [w, h]; this._set('maxSize', [w, h]); }
-  setAspectRatio(r) { this._set('aspect', r); }
+  setAspectRatio(r, extra) { this._set('aspect', MAC ? { r, width: (extra && extra.width) || 0, height: (extra && extra.height) || 0 } : r); }
   setResizable(on) { this._s.resizable = !!on; this._set('resizable', !!on); }
   isResizable() { return this._s.resizable; }
-  setMovable(on) { this._s.movable = !!on; }
+  setMovable(on) { this._s.movable = !!on; if (MAC) this._set('movable', !!on); }
   setMinimizable(on) { this._s.minimizable = !!on; }
   setMaximizable(on) { this._s.maximizable = !!on; }
   isMaximizable() { return this._s.maximizable; }
@@ -285,14 +289,20 @@ class BrowserWindow extends EventEmitter {
   setSkipTaskbar(on) { this._set('skipTaskbar', !!on); }
   setFocusable(on) { this._s.focusable = !!on; this._set('focusable', !!on); }
   isFocusable() { return this._s.focusable; }
-  setVisibleOnAllWorkspaces(on, o) { this._set('everywhere', { on: !!on, full: !!(o && o.visibleOnFullScreen) }); }
+  setVisibleOnAllWorkspaces(on, o) {
+    if (MAC && !(o && o.skipTransformProcessType)) app.dock[o && o.visibleOnFullScreen ? 'hide' : 'show'](); // as Electron: only an app without a Dock icon goes over full-screen ones
+    this._set('everywhere', { on: !!on, full: !!(o && o.visibleOnFullScreen) });
+  }
   setIgnoreMouseEvents(on, o) { this._set('through', { on: !!on, forward: !!(o && o.forward) }); }
   setShape(rects) { this._set('shape', rects); }
   setOpacity(v) { this._s.opacity = v; this._set('opacity', v); }
   getOpacity() { return this._s.opacity; }
   setBackgroundColor(c) { this._set('background', String(c)); }
   setHasShadow(on) { this._set('shadow', !!on); }
-  setContentProtection(on) { this._set('protect', !!on); }
+  setContentProtection(on) { this._s.protect = !!on; this._set('protect', !!on); }
+  isContentProtected() { return !!this._s.protect; }
+  setVibrancy(v) { this._set('vibrancy', v || ''); }
+  getMediaSourceId() { return MAC ? `window:${(!this._dead && wire.ask('win.handle', { id: this.id })) || 0}:0` : ''; }
   setProgressBar(v) { this._set('progress', v); }
   setOverlayIcon(i, text) { this._set('overlay', { icon: png64(i), text: text || '' }); }
   flashFrame(on) { this._set('flash', !!on); }
@@ -440,17 +450,21 @@ Object.assign(app, {
     wire.send('bye', { code, again });
     process.exit(code);
   },
-  focus: () => { const w = [...windows.values()].find((x) => x.isVisible()); if (w) w.focus(); },
+  focus: (o) => { if (MAC) return void wire.send('app.focus', { steal: !!(o && o.steal) }); const w = [...windows.values()].find((x) => x.isVisible()); if (w) w.focus(); },
   hide() { wire.send('app.hide', {}); }, show() { wire.send('app.show', {}); },
   getAppMetrics: () => metrics(),
   getGPUFeatureStatus: () => ({}), getGPUInfo: async () => ({}), disableHardwareAcceleration() {}, disableDomainBlockingFor3DAPIs() {},
   setAppUserModelId: (id) => wire.send('app.id', { id: process.env.TWINDESK_PREVIEW ? id + '.preview' : id }), setBadgeCount: (n) => { wire.send('app.badge', { n }); return true; }, getBadgeCount: () => 0,
-  setAsDefaultProtocolClient: () => false, isDefaultProtocolClient: () => false, removeAsDefaultProtocolClient: () => false,
+  setAsDefaultProtocolClient: (s) => MAC && !!wire.ask('app.scheme', { s, set: 1 }), isDefaultProtocolClient: (s) => MAC && !!wire.ask('app.scheme', { s }), removeAsDefaultProtocolClient: () => false,
   setLoginItemSettings: (o) => wire.send('app.login', { on: !!o.openAtLogin, ...login(o) }), getLoginItemSettings: (o) => ({ openAtLogin: false, ...(LINUX ? null : wire.ask('app.logins', login(o))) }),
   setActivationPolicy: (p) => wire.send('app.policy', { p }), setAccessibilitySupportEnabled() {}, setJumpList() {}, setUserTasks() {}, setAboutPanelOptions() {},
   addRecentDocument() {}, getFileIcon: async (p) => new NativeImage({ data: await wire.call('icon', { path: p }) }),
 });
-if (MAC) app.dock = { hide: () => app.setActivationPolicy('accessory'), show: async () => app.setActivationPolicy('regular'), isVisible: () => true, setIcon: (i) => wire.send('app.icon', { icon: png64(i) }), setMenu() {}, setBadge: (t) => wire.send('app.badge', { text: String(t) }), bounce: () => 0, cancelBounce() {} };
+if (MAC) {
+  let shown = true;
+  const dock = (on) => { shown = on; app.setActivationPolicy(on ? 'regular' : 'accessory'); };
+  app.dock = { hide: () => dock(false), show: async () => dock(true), isVisible: () => shown, setIcon: (i) => wire.send('app.icon', { icon: png64(i) }), setMenu() {}, setBadge: (t) => wire.send('app.badge', { text: String(t) }), bounce: () => 0, cancelBounce() {} };
+}
 
 // Its processes: this one, the shell, and the shell's web views.
 function metrics() {
@@ -526,13 +540,15 @@ const clipboard = {
 
 // ---- menus and the tray ----
 
-const LABELS = { quit: 'Quit', copy: 'Copy', cut: 'Cut', paste: 'Paste', pasteAndMatchStyle: 'Paste and Match Style', selectAll: 'Select All', undo: 'Undo', redo: 'Redo', close: 'Close Window', minimize: 'Minimize', delete: 'Delete', hide: 'Hide', about: 'About', togglefullscreen: 'Toggle Full Screen' };
+const LABELS = { quit: 'Quit', copy: 'Copy', cut: 'Cut', paste: 'Paste', pasteAndMatchStyle: 'Paste and Match Style', selectAll: 'Select All', undo: 'Undo', redo: 'Redo', close: 'Close Window', minimize: 'Minimize', delete: 'Delete', hide: 'Hide', about: 'About', togglefullscreen: 'Toggle Full Screen', hideOthers: 'Hide Others', unhide: 'Show All', zoom: 'Zoom', front: 'Bring All to Front', windowMenu: 'Window' };
+const SUBMENUS = { windowMenu: [{ role: 'minimize' }, { role: 'zoom' }, { type: 'separator' }, { role: 'front' }] }; // the Mac's
 let itemIds = 0;
 class MenuItem {
   constructor(o) {
     Object.assign(this, { label: '', enabled: true, visible: true, checked: false, ...o });
     this.type = o.type || (o.submenu ? 'submenu' : 'normal');
-    if (!this.label && o.role) this.label = LABELS[o.role] || o.role;
+    if (!this.label && o.role) this.label = (LABELS[o.role] || o.role) + (MAC && ['quit', 'hide', 'about'].includes(o.role) ? ' ' + app.name : '');
+    if (MAC && !o.submenu && SUBMENUS[o.role]) { o = { ...o, submenu: SUBMENUS[o.role] }; this.type = 'submenu'; }
     this.commandId = ++itemIds;
     if (o.submenu) this.submenu = o.submenu instanceof Menu ? o.submenu : Menu.buildFromTemplate(o.submenu);
   }
@@ -540,12 +556,12 @@ class MenuItem {
 class Menu extends EventEmitter {
   constructor() { super(); this.items = []; }
   static buildFromTemplate(t) { const m = new Menu(); for (const i of t) m.append(i instanceof MenuItem ? i : new MenuItem(i)); return m; }
-  static setApplicationMenu(m) { appMenu = m; if (MAC) wire.send('app.menu', { items: m ? m._wire() : [] }); }
+  static setApplicationMenu(m) { if (MAC && appMenu) oldAppMenus = [appMenu, ...oldAppMenus].slice(0, OLD); appMenu = m; if (MAC) wire.send('app.menu', { items: m ? m._wire(true) : [] }); }
   static getApplicationMenu() { return appMenu; }
   append(i) { this.items.push(i); }
   insert(at, i) { this.items.splice(at, 0, i); }
   getMenuItemById(id) { for (const i of this.items) { if (i.id === id) return i; const s = i.submenu && i.submenu.getMenuItemById(id); if (s) return s; } return null; }
-  _wire() { return this.items.filter((i) => i.visible !== false).map((i) => ({ id: i.commandId, type: i.type, label: i.label, enabled: i.enabled !== false, checked: !!i.checked, role: i.role || '', key: i.accelerator || '', hint: i.sublabel || '', icon: png64(i.icon), items: i.submenu ? i.submenu._wire() : undefined })); }
+  _wire(keys) { return this.items.filter((i) => i.visible !== false || (keys && i.acceleratorWorksWhenHidden !== false)).map((i) => ({ ...(i.visible === false ? { hidden: 1 } : null), id: i.commandId, type: i.type, label: i.label, enabled: i.enabled !== false, checked: !!i.checked, role: i.role || '', key: i.accelerator || '', hint: i.sublabel || '', icon: png64(i.icon), items: i.submenu ? i.submenu._wire(keys) : undefined })); }
   _click(id, win) {
     for (const i of this.items) {
       if (i.commandId === id) {
@@ -573,7 +589,8 @@ class Menu extends EventEmitter {
   }
   closePopup() { wire.send('menu.close', {}); }
 }
-let appMenu = null, open = null;
+let appMenu = null, open = null, oldAppMenus = [];
+const OLD = 20; // menus put in place of one that may be open: a click in that one still counts
 function role(r, win) {
   if (r === 'quit') app.quit();
   else if (r === 'close' && win) win.close();
@@ -581,19 +598,26 @@ function role(r, win) {
   else if (win) wire.send('win.edit', { id: win.id, what: r });
 }
 const trays = new Map();
+// The Mac's menu bar tints a "…Template" picture and takes the @2x beside it, so it gets the file.
+function trayIcon(image) {
+  if (!MAC) return { icon: png64(image) };
+  const i = asImage(image), file = !i._ops.length && i._src && i._src.path;
+  return { ...(file ? { file } : { icon: png64(i), icon2: png64(i._two) }), template: i.isMacTemplateImage === undefined ? /Template(@\dx)?\.\w+$/.test(file || '') : i.isMacTemplateImage };
+}
 class Tray extends EventEmitter {
   constructor(image) {
     super();
     this.id = ++ids;
-    if (!wire.ask('tray.new', { id: this.id, icon: png64(image) })) throw new Error('no tray on this desktop');
+    this._old = [];
+    if (!wire.ask('tray.new', { id: this.id, ...trayIcon(image) })) throw new Error('no tray on this desktop');
     trays.set(this.id, this);
   }
-  setImage(i) { wire.send('tray.icon', { id: this.id, icon: png64(i) }); }
+  setImage(i) { wire.send('tray.icon', { id: this.id, ...trayIcon(i) }); }
   setPressedImage() {}
   setToolTip(t) { wire.send('tray.tip', { id: this.id, text: String(t) }); }
-  setTitle(t) { wire.send('tray.title', { id: this.id, text: String(t) }); }
+  setTitle(t, o) { wire.send('tray.title', { id: this.id, text: String(t), mono: !!(o && o.fontType === 'monospacedDigit') }); }
   setIgnoreDoubleClickEvents() {}
-  setContextMenu(m) { this._menu = m; wire.send('tray.menu', { id: this.id, items: m ? m._wire() : [] }); }
+  setContextMenu(m) { if (this._menu) this._old = [this._menu, ...this._old].slice(0, OLD); this._menu = m; wire.send('tray.menu', { id: this.id, items: m ? m._wire() : [] }); }
   popUpContextMenu(m) { (m || this._menu || new Menu()).popup({}); }
   displayBalloon({ title, content }) { new Notification({ title, body: content }).show(); }
   getBounds() { return wire.ask('tray.bounds', { id: this.id }) || { x: 0, y: 0, width: 0, height: 0 }; }
@@ -660,10 +684,11 @@ Object.assign(powerMonitor, {
   isOnBatteryPower: () => !!wire.ask('battery', {}), getCurrentThermalState: () => 'unknown',
 });
 const powerSaveBlocker = (() => { const on = new Set(); let n = 0; return { start: (type) => { on.add(++n); wire.send('awake', { id: n, type }); return n; }, stop: (id) => { if (on.delete(id)) wire.send('awake', { id, off: 1 }); }, isStarted: (id) => on.has(id) }; })();
+const told = []; // the Mac's notifications by name: the look's
 const systemPreferences = Object.assign(new EventEmitter(), {
   getAccentColor: () => { if (!sys.accent) throw new Error('none'); return sys.accent; }, getMediaAccessStatus: (k) => (LINUX ? 'granted' : wire.ask('access', { k })), askForMediaAccess: (k) => (LINUX ? Promise.resolve(true) : wire.call('access.ask', { k })),
   isTrustedAccessibilityClient: (ask) => (MAC ? !!wire.ask('trusted', { ask: !!ask }) : true), getUserDefault: (k, t) => wire.ask('default', { k, t }), getColor: () => '#000000', getAnimationSettings: () => ({ shouldRenderRichAnimation: true, scrollAnimationsEnabledBySystem: true, prefersReducedMotion: !!sys.still }),
-  subscribeNotification: () => 0, subscribeWorkspaceNotification: () => 0, unsubscribeNotification() {}, unsubscribeWorkspaceNotification() {},
+  subscribeNotification: (name, fn) => { if (MAC) told.push({ name, fn, id: told.length + 1 }); return told.length; }, subscribeWorkspaceNotification: () => 0, unsubscribeNotification(id) { const x = told.find((y) => y.id === id); if (x) x.fn = null; }, unsubscribeWorkspaceNotification() {},
 });
 const hot = new Map();
 const globalShortcut = {
@@ -750,8 +775,15 @@ function onEvent(m) {
     case 'title': if (win) { const e = preventable(); win.emit('page-title-updated', e, m.title, true); if (!e.defaultPrevented) win.setTitle(m.title); } return;
     case 'crashed': if (win) { const d = { reason: m.why || 'crashed', exitCode: 1 }; win.webContents.emit('render-process-gone', {}, d); app.emit('render-process-gone', {}, win.webContents, d); } return;
     case 'stuck': if (win) win.emit(m.on ? 'unresponsive' : 'responsive'); return;
-    case 'tray': { const t = trays.get(m.id); if (!t) return; if (m.item) { if (t._menu) t._menu._click(m.item); } else t.emit(m.what || 'click', {}, m.bounds || {}, m.at || {}); return; }
-    case 'menu': if (appMenu) appMenu._click(m.item); return;
+    case 'tray': { const t = trays.get(m.id); if (!t) return; if (m.item) [t._menu, ...t._old].some((x) => x && x._click(m.item)); else t.emit(m.what || 'click', {}, m.bounds || {}, m.at || {}); return; }
+    case 'menu': [appMenu, ...oldAppMenus].some((x) => x && x._click(m.item)); return;
+    case 'resized': if (win) win.emit('resized'); return;
+    case 'input': { // a key, held until this has said whether the page (and the menus) get it
+      const e = preventable();
+      const { e: _e, id: _id, n, ...input } = m;
+      try { if (win) win.webContents.emit('before-input-event', e, { ...input, modifiers: ['shift', 'control', 'alt', 'meta'].filter((k) => m[k]) }); } finally { if (win && !win._dead) wire.send('win.key', { id: m.id, n, go: !e.defaultPrevented }); }
+      return;
+    }
     case 'note': {
       const n = notes.get(m.id);
       if (!n) return;
@@ -768,7 +800,10 @@ function onEvent(m) {
       sys.dark = m.dark;
       sys.accent = m.accent;
       if (dark !== nativeTheme.shouldUseDarkColors) nativeTheme.emit('updated');
-      if (accent !== sys.accent) systemPreferences.emit('accent-color-changed', {}, sys.accent);
+      if (accent !== sys.accent) {
+        systemPreferences.emit('accent-color-changed', {}, sys.accent);
+        for (const x of told) if (x.fn && x.name === 'AppleColorPreferencesChangedNotification') x.fn(x.name, {}, '');
+      }
       return;
     }
     case 'power': if (m.what === 'lock-screen') sys.locked = true; if (m.what === 'unlock-screen') sys.locked = false; powerMonitor.emit(m.what); return;

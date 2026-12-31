@@ -2527,6 +2527,7 @@
   "Keep a folder the same on your devices": "إبقاء مجلد متطابقًا على أجهزتك",
   "Show in {app}": "عرض في {app}",
   "TwinDesk Drive in your home folder": "TwinDesk Drive في مجلدك الرئيسي",
+  "Files that aren’t in the new folder will be deleted on your other devices too (moved to their trash). Change the folder?": "الملفات غير الموجودة في المجلد الجديد ستُحذف من أجهزتك الأخرى أيضًا (تُنقل إلى سلة المهملات فيها). هل تريد تغيير المجلد؟",
   "One folder, the same on every device that turns this on. Each keeps its own copy, so it works offline.": "مجلد واحد، متطابق على كل جهاز يشغّل هذه الميزة. يحتفظ كل جهاز بنسخته، فيعمل دون اتصال.",
   "Couldn’t use the folder: {error}": "تعذّر استخدام المجلد: {error}",
   "Looking for changes…": "جارٍ البحث عن التغييرات…",

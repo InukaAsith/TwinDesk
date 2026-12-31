@@ -10,7 +10,7 @@ Work branch: `native`. 3.6 is closed: nothing here goes to `main` or into a rele
 
 ## Now: who does what
 
-Written 30 December 2026. Four sessions beside the main one. Everything from the earlier branches is in `native`: start from there.
+Written 30 December 2026; on 31 December every job's branch was merged (`docs/native-handoff.md`). Four sessions beside the main one. Everything from the earlier branches is in `native`: start from there.
 Were you told a number? That's your job. If not, fetch, and take the first job whose rows
 under *Open pieces* still say "job" and its number in *Taken by*: a branch's name there means somebody has it.
 
@@ -18,7 +18,7 @@ under *Open pieces* still say "job" and its number in *Taken by*: a branch's nam
 |---|---|---|
 | Main | `native` | Joins the engine to the window (`swap`), settings, the previews, Windows' failing engine tests, merges the others |
 | 1 | `native-kvm` | Mouse and keyboard crossing between computers |
-| 2 | `native-files` | Files, received files, and the clipboard's open parts |
+| 2 | `native-files` | Files, received files, what's dragged here, and the clipboard's open parts |
 | 3 | `native-sound` | Sound, then tdRTC through a relay |
 | 4 | `native-phones` | Android phones: adb, scrcpy, control, their screen |
 
@@ -111,7 +111,7 @@ Tested against a stand-in `adb` and scrcpy server with the same made-up answers 
 3. `engine-windows` red on GitHub: `test/server.js` "asleep", `test/links.js` "busy", `test/discovery.js` "ask", and now and then
    `test/link.js`. Whether it's the C++, the test's timing or Windows isn't known yet.
 
-**Free, for whoever finishes first:** `shell-mac`, `keyring`, `deck`, `updates`. Claim it as in rule 1.
+**Free, for whoever finishes first:** `shell-mac`, `keyring`, `updates`. Claim it as in rule 1.
 
 ## Rules for working side by side
 
@@ -136,7 +136,7 @@ Nothing may hold up the pointer, clicks or keys: not files, the clipboard, a sha
 - **On the network** input has a lane of its own: its own socket and thread, marked urgent (`native/tdfast`). That's so today.
 - **In the engine, taken from it whole:** `KvmInput` (`native/engine/kvminput.h`) takes input from its helper, decides and sends it on the lane, and
   the other way round, without the main thread. Every engine that shares a mouse makes one; no lane is made on the main thread's loop.
-- **Movements, clicks and scrolls each go on a lane of their own**, so that movements stay the fastest. A click still lands where the
+- **Movements, clicks and scrolls each go on a lane of their own** (done, *Handover*, `kvm`), so that movements stay the fastest. A click still lands where the
   pointer was when it was made.
 - **The keyboard gets the priority** as well.
 - **The thread** is `Input` in `native/engine/input.h`: the main thread may wait for it (`ask`), and it only leaves things for the main one (`tell`).
@@ -180,6 +180,7 @@ Nothing may hold up the pointer, clicks or keys: not files, the clipboard, a sha
 | Sessions, the guest's side | `native/engine/link`, `routes.h`, `bleinput.h` | `link.js`, `mesh/link.js` (Linux, Windows), `pairlimit.js`, `tailnet.js`, `bleinput.js` | `test/link.js` |
 | The clipboard with several devices: text and pictures, what's queued, its history | `native/engine/{clip,cliprules}`, without the systems' own clipboards | `{linux,windows}/mesh/clip.js`, `mac/mesh/clipboard.js`, `shared/clip{image,queue,put,recent,sync}.js` | `test/clip.js` |
 | The clipboard with a single device: the same, and the copies made while it's away | `native/engine/clipone`, over the same rules | `{linux,windows}/clip.js`, `mac/clipboard.js` | `test/clipone.js` |
+| Files dragged here across the edge, Explorer's own copy of a paste, and Linux' file manager: the folder in front or under the pointer, files shown in it | `native/engine/{dragin,fm}` | `{windows,linux}/dragrecv.js`, `linux/fm.js` | `test/dragin.js` |
 | Files copied on one computer and pasted on another, with one device and with several: the shortcuts, offers, asking for them, where they go | `native/engine/fclip`, without the disk and the system's clipboard | `{linux,windows,mac}/fclip.js`, `shared/{fclip-mesh,pastefiles}.js` | `test/fclip.js` |
 | The input lane: offered in hello and welcome, driving, driven, a lane for each device | `native/engine/lane`, over `native/tdfast` | `shared/inputlane.js` | `test/lane.js` (`test/lane.sh` runs it alone) |
 | The layout: the grid, the monitor map, where the pointer crosses | `native/engine/layout` | `shared/layout.js`, `shared/layout-world.js` | `test/layout.js` |
@@ -201,6 +202,9 @@ Nothing may hold up the pointer, clicks or keys: not files, the clipboard, a sha
 | An iPhone with no app on it, over Bluetooth: its notifications, calls (who, Answer, End, its sound here or there), what it plays, its battery, contacts and past calls, answering its texts, pairing it, and what the TwinDesk app there is told (not joined yet: *Handover*) | `native/engine/{ancs,ancspeople,ancscall}` | `shared/{ancs,ancsfeed,ancslog,ancsmanager,ancsapp,ancsbook,ancstext,ancscall}.js` | `test/ancs.js` |
 | Notifications between devices, both ways, with one device and with several: what's sent and shown, quiet hours, apps kept quiet, codes copied, answers and buttons, progress, the cards and capsules of our own, and Linux' own side of it (not joined yet: *Handover*) | `native/engine/{notifs,notifpop,notifrules,notifylinux}` | `{linux,windows,mac}/{,mesh/}notifs.js`, `shared/{notifacts,notifrules,notifpop,notif-guard,notificon,otp,linuxnotify,imgsize}.js` | `test/notifs.js` |
 | Backups of a phone's photos and contacts here, the disk on a thread of its own (not joined yet: *Handover*) | `native/engine/{phonebackup,vcard,inorder}` | `shared/{photo-backup,contacts-backup,vcard}.js` | `test/phonebackup.js` |
+| Photos and files dragged out of the phone's pages and the tray, videos played, the tray itself; the copies are deleted on a thread (not joined yet) | `native/engine/{phoneout,phonetray,jspath.h}` | `shared/{phoneout,phonetray}.js` | `test/phoneout.js` |
+| Internet over USB: the switch, the cable, the handshake, the relay of the phone's packets, on a thread of its own (not joined yet) | `native/engine/{tether,tetherrelay,sockets}` | `shared/{tether,tetherrelay}.js` | `test/tether.js` |
+| The phone's internet here: the proxy (HTTP, SOCKS5) on a thread of its own, this computer's proxy setting on Windows and GNOME, put back after a crash (not joined yet) | `native/engine/{phonenet,weburl,sockets}` | `shared/phonenet.js` | `test/phonenet.js` |
 | A phone's calls heard and spoken here: over Bluetooth on Linux (BlueZ, PipeWire), Windows and the Mac (`macshare-calls`), over TwinDesk's own connection, and an iPhone's through the microphone and speaker picked (not joined yet: *Handover*) | `native/engine/{callaudio,callsound}` | `{linux,windows,mac}/callaudio.js`, `shared/{callsound,callbridge}.js` | `test/callaudio.js` |
 | This computer's mouse and keyboard on a phone, for all six versions, with the PIN pad and typing as a hardware keyboard. The app still uses `phonedrive` (one device, Windows' way): see *Handover*, `phones` | `native/engine/phonekvm` | the driving half of `{linux,windows,mac}/{,mesh/}phone-bridge.js`, `shared/{phonewake,phonechat,phonetype,uhidkbd,pinch}.js` | `test/phonekvm.js` |
 | tdRTC: WebRTC of our own | `native/tdrtc` | Chromium's | `test/run.sh`: bad lines, and a real Chromium |
@@ -243,7 +247,7 @@ None of this runs in the app people have: the engine there is still JavaScript i
 | `files-receive` | Who takes the files: Send files' receivers, and the half-received ones kept to go on with | `*/filerecv.js`, `mac/drop.js`, `shared/{partials,received,atomicfile}.js` | – | `native-files` |
 | `rtc-turn` | tdRTC through a relay: a TURN client over TCP. A phone on the cable or Tailscale, and everything through one port, have no other way | Chromium's | – | `native-sound` |
 | `ble-real` | Bluetooth between real devices through the C++ engine: a computer and a phone, two computers, on each system. Needs somebody with the devices | – | `swap` | |
-| `keyring` | The Linux keyring for `Safe::System::passwords` without the window (the lookup is in `native/shell/linux/system.cpp`, `secrets`). On the Mac the Keychain may ask once, as the program isn't the one that saved it | – | – | |
+| `keyring` | The keyring on Linux for `Safe` without the window. **Written**, with KDE's wallet, which the window doesn't know; ready to merge (*Handover*). On the Mac the Keychain may ask once, as the program isn't the one that saved it | – | – | `native-keyring` |
 
 ### Screens and sound
 
@@ -265,7 +269,7 @@ None of this runs in the app people have: the engine there is still JavaScript i
 
 | Id | Piece | Today's code | Needs | Taken by |
 |---|---|---|---|---|
-| `shell-mac` | The window and tray on the Mac: WKWebView | `native/shell/linux` is the pattern | – | |
+| `shell-mac` | The window and tray on the Mac: WKWebView | `native/shell/linux` is the pattern | – | `native-shell-mac` |
 | `preview-win` | TwinDesk 4's preview: today's app under the native window with Node.js, beside an installed TwinDesk (`node windows/installer/build.js native`). For the first try with a real Android tablet | – | – | `native` |
 | `swap` | The engine is the main program; the window starts when opened and ends when closed | `docs/native-shell.md` | most of the above | `native` |
 
@@ -276,13 +280,35 @@ None of this runs in the app people have: the engine there is still JavaScript i
 | `phones-adb` | Android phones through adb: finding and pairing, scrcpy, control, the phone's screen and apps in windows | `*/{adb,scrcpy,phone-bridge,phoneview,android-keys}.js`, `shared/{adb*,phoneinput,phonemodes}.js` | – | `native-phones` |
 | `phones-hub` | Calls, messages, photos, notifications of phones | `shared/{phonehub*,ancs*,callbridge,callring}.js`, `*/{notifs,callaudio}.js` | `phones-adb` | `native-phones` |
 | `settings` | Settings, languages, and what the pages ask the engine | `*/{settings,ipc}.js`, `mac/store.js` | – | `native` |
-| `deck` | The deck: its keys, what they do, its pages on other devices | `shared/deck*.js` | – | |
-| `updates` | Looking for a new version, getting it, checking it, putting it in | in `shared` and each `main.js` | – | |
+| `deck` | The deck: its keys, what they do, its pages on other devices | `shared/deck*.js` | – | `native-deck` |
+| `updates` | Looking for a new version, getting it, checking it, putting it in. **Written** for all three systems; `swap` joins it (*Handover*) | `shared/{updates,selfupdate}.js` | – | `native-updates` |
+
+### Not in a row until now
+
+Found by looking for files of today's app that neither this file nor `native/` names; the sizes are lines of JavaScript, roughly. Pages and languages stay
+JavaScript and aren't counted. Claim one as in rule 1.
+
+| Id | Piece | Today's code | Needs | Taken by |
+|---|---|---|---|---|
+| `folders` | Shared folders and drives: SMB on each system, a device's drives here, folders offered to others (2200) | `*/smb.js`, `shared/{smb-mesh,drive-link,drive-host,folders-host,foldermenu}.js`, `mac/mesh/smbset.js` | – | `native-files` |
+| `airplay` | AirPlay: an iPhone's screen and sound here (800) | `shared/airplay/*` | `phones-hub` | |
+| `iphone-cable` | An iPhone on the cable: its network, screen, links (1500) | `shared/{iosnet,ios-links,ios-mesh,ios-cable,rzlive,tetherrelay,usbadb}.js` | `phones-hub` | |
+| `iphone-apps` | Signing and putting apps on phones (2300) | `shared/{iossign,iossign-host,devlocal,ios-ddi,apkinstall}.js` | `iphone-cable` | |
+| `plugins` | Plugins, and the interface for other apps (6200) | `shared/plugin*.js`, `shared/{localapi,layout-api,mesh-control-api}.js` | `swap` | |
+| `web-host` | The browser version's server (1800) | `shared/web/*.js` | – | |
+| `unlock` | Unlocking and locking: from a phone, by nearness, Linux' login screen (2400) | `shared/fullkvm/*`, `linux/fullkvm/service.js`, `shared/{unlock-client,proximity-lock*,locksync}.js` | – | |
+| `cameras` | The virtual camera, a camera shared, photos from a phone (1600) | `*/vcam.js`, `shared/{vcam*,cam-multi,camshare,camera-*,phonephoto}.js` | `phones-adb` | |
+| `terminals` | Terminals and SSH (1500) | `*/{terminal,sshd}.js`, `mac/ssh-client.js`, `shared/term-*.js` | – | |
+| `windows-apps` | Moving windows between computers, Mac Spaces, what runs, monitors' own apps and bars (2600) | `*/{movewin,activity,monitor-*}.js`, `shared/{movewin,mac-spaces}.js`, `mac/{space-switch,display-shots}.js` and `*/pcapps.js`, `mac/appsend.js`, `shared/{browsertabs,docfind}.js` | – | `native-windows-apps`: all but KDE's own moving on Wayland, see *Handover* |
+| `send-to` | Send to, File Shelf, a QR code to share, Rezume, Explorer's menu (2500) | `*/sendto.js`, `windows/{explorer,shellmenu}.js`, `shared/{file-shelf,qrshare*,rezume-*,pad-share}.js` | `files-receive` | |
+| `alerts` | Pop-ups, what's shown over the screen, battery and other alerts, Flick (2500) | `*/hud.js`, `shared/{notifpop,callpop,*-alerts,flick-*}.js` | – | |
+| `history` | Chats, history, search, the timeline (1500) | `shared/{chats,histkeep,histkeeper,timeline,search-index}.js` | – | |
+| `debug` | The Debug tab, logs, a device's log on another (2600) | `shared/{debuglocal,meshdebug,devctl,applog,peerlogs,watchdog}.js` | – | |
+| `system-bits` | The tray's menu, starting at login, the firewall, gamepads, KDE's own parts (about 2000) | `shared/traymenu.js`, `*/{autostart,login,firewall,gamepad}.js`, `linux/kde/*` | – | |
 
 ### Later
 
-Shared folders and drives · iPhones (AirPlay, the cable) · Node deleted · the native
-plugin API · window open under 100 MB, download about 15 MB · packages, on Linux beside the Electron one until it's as good.
+Node deleted · window open under 100 MB, download about 15 MB · packages, on Linux beside the Electron one until it's as good.
 
 These get their own rows when the ones they stand on are done. Phones, input and hardware encoding need a real device before
 they count as done; so does the Mac, whose CI machine has no Bluetooth, trackpad or second monitor.
@@ -290,6 +316,8 @@ they count as done; so does the Mac, whose CI machine has no Bluetooth, trackpad
 ## How to test
 
     native/engine/test/run.sh [seed]     the engine; a seed repeats the random parts
+    native/engine/build-linux.sh         TwinDesk without Node.js, for `twindesk-shell --engine=`
+    node native/engine/test/app-pair.js  two of those: paired, each shows the other its screen. `app-window.js` stands in for the window
     native/screen/test/run.sh            a screen from one engine to another, start to finish; ELECTRON=<path>: and with today's app
     native/engine/test/board-{linux,mac}.sh   the system's own clipboard; ELECTRON=<path to electron>
     native/engine/test/files.sh [seed]   of those, only the files over HTTPS
@@ -305,6 +333,9 @@ release tags for the old clients: `git fetch --tags`.
 
 - `kvm`: while the engine's own main thread is stuck and the other computer's lane still answers, that isn't taken for the other computer's
   silence, and the pointer stays there. Today's app would bring it home after two seconds.
+- `kvm`: keys and scrolls don't hold up the pointer, so it may be a pixel or two further on when one arrives; a click is always where it was
+  made. The lane sends the last eight events in each packet instead of four, and asks every 50 ms once an answer is missing while in use
+  (`native/tdfast`; today's helpers get that last part too when they're built again).
 - `kvm`: with one device on Linux, a jump starts the helper's capture (*Found on the way*).
 - `kvm`: files that cross with the pointer are counted by their paths; whether they can be read is looked at off the mouse's thread.
 - Messages before pairing or hello may be 256 KB at most, not 16 MB.
@@ -330,6 +361,13 @@ release tags for the old clients: `git fetch --tags`.
 - `phonebackup`: a phone that leaves while a file is written to the disk gives up at once, not after two minutes; a contacts backup that's cut short by quitting leaves no `.tmp`
   file; a new folder chosen while the phone is asked what's still on it doesn't end the pass with an error. Two phones whose names are the same but for how an accent is
   written: a second file only on the Mac, where the disk takes both for one.
+- `phoneout`, `phonetray`: a small picture without an id isn't given to the tray's other items; that the tray is gone is said once; a few letters
+  in a file's address (`^ | ~ [ ]`) are always escaped, which Node does by its version.
+- `tether`: switched off while `adb` still works on it, and on again: it starts anew; today's then offers the phone a port nothing is behind. The proof and
+  the first packets may come in one piece of over 512 bytes. The DNS server is read from the system for each question. A line that hadn't said who it is ends
+  with the server.
+- `phonenet`: what a server says at once, in the same piece as the phone's OK, isn't lost (*Found on the way*). A side that ended still gets what waits for it
+  (30 s at most). Quitting while the system's proxy is being set puts it back. A name in other letters than ASCII is refused in a plain request (programs send `xn--`).
 - `callaudio`, `callsound`: a paired phone without a name doesn't stop the Mac's. A call's sound stopped while its helper starts doesn't ask for its port any more.
   `macshare-calls` that lets go is ended after 2 s, not 1.5.
 - `notifylinux`: whether `notify-send` can show buttons is asked off the loop, once, with the first that has any. `dbus-monitor` that ends is started again after
@@ -350,6 +388,28 @@ release tags for the old clients: `git fetch --tags`.
 - `loopback`: the last release while it still loads, and an acquire while it still unloads, wait for it to be done. Today's leaves its
   modules behind there. `pactl` is asked in English: today's finds no app's stream where the computer's language is another.
 - Sound that comes is played in stereo. Today's window plays it in mono (*Found on the way*).
+- The Deck: "Send clipboard" with no device says "Not on this computer", and a window placed with no display "No display"; today's show
+  JavaScript's own error there.
+- The Deck on Linux: SVG icons are drawn by librsvg when it's there (every GTK desktop has it), not by a hidden window; without it that app has no icon.
+- A Mac's desktops: while one is being moved, whether who asked is still there is looked at every 5 ms, not at every turn of the program.
+- The Mac's opened windows are looked at in one round, every so often; today each look asked for while one is out starts another round
+  beside it, for as long as an app is open (`mac/appsend.js`, `_poll`).
+- What's in front, the Mac and Windows: an app's icon comes from the helper or the system's tool as today, on Windows at 32 px from the helper.
+
+- `keyring`: on a desktop Electron doesn't know (sway, Hyprland …) it seals nothing and passwords are kept plain. Ours uses the keyring when there's
+  one, as the native window already does. Going back to 3.6 there, passwords saved by 4 have to be typed again.
+
+- `updates`: a download on which nothing comes for a minute ends; today's waits for good. Only `https://` is asked, also after a redirect.
+  What a failed copy left in Applications is removed (*Found on the way*). An answer of GitHub's that can't be read is said so in plain words.
+- `updates` on Linux: the desktop's proxy is taken from GNOME's settings or KDE's file when it's one address; one found by a script (PAC) isn't.
+
+## Joined to the app, and not
+
+`native/engine/app.cpp`, one device at a time. **In:** window, tray, settings, pairing both ways, the screen both ways, mouse and keys, clipboard, files,
+sound, the Deck, looking for new versions (Update opens the download; `SelfUpdate` waits for 4.0's installer), Linux's keyring.
+**Merged, tested by itself, not in the app:** `phonebridge`, `phonekvm`, `phoneview`, `phoneapps`, `nativescreen`, `phonehub`, `ancs*`, `notif*`, `callaudio`,
+`callsound`; `appwindows`, `macspaces`, `displayshots`, `front`; `dragin`, `fm`; `plugmodel`, `plugstore`, `localapi`; `ble`, `netlink`, `wifi`; several devices
+(`meshserver`, `links`, `meshkvm`, `filesmesh`, `soundmesh`, `clip`); the Mac (`app.cpp` is Windows' and Linux'). How to join each is under *Handover*.
 
 ## Not moved yet inside finished pieces
 
@@ -393,11 +453,18 @@ release tags for the old clients: `git fetch --tags`.
 
 ## Found on the way
 
+- `phonenet.js` `dial()`: what comes from a server in the same piece as the phone's OK is lost: `unshift` gives it to a stream that flows with nobody listening. Seen in
+  `test/phonenet.js`; servers that speak first (SSH, mail) are the ones hit. The C++ one hands it on.
+- `tether.js`: stopped while `adb reverse` runs, the phone is offered a port whose server is closed. The C++ one starts anew.
+- `{linux,windows}/settings.js` leave out `deckGitHub`: the Deck's GitHub token is forgotten at the next start. The C++ ones do the same.
 - `discovery.js`: a phone whose beacon has no name gets none, and with a second device in the list sorting throws
   (`undefined.localeCompare`). The C++ one gives it an empty name.
 - `linux/x11clip.js` (KDE on Wayland): **pictures from another computer stop arriving.** Once something else was copied it connects to X
   anew, but goes on counting its requests (`seq`), so no answer is ever matched: 3 s of waiting, then Electron's clipboard, which KDE
   drops from the background. Seen on a real X server; with `seq` back at 0 on connecting it works. The C++ one doesn't have it.
+- `shared/drive-host.js` `setFolder()`, `setFolderPath()`: **choosing another folder for Drive deletes its files on the other devices** (to
+  their trash). The new folder is in the settings before the old engine stops, so the old index is saved as the new folder's, and what
+  isn't there counts as deleted. Seen with two engines. The folder has to be the one the engine started with.
 - `linux/mesh/clip.js`: on Wayland `availableFormats()` is a promise, so a picture that isn't sent never logs that it stays here.
 - `shared/mesh.js`: the clipboard remembers any number of devices a peer makes up. The C++ one stops at 500.
 - `mac/mesh/clipboard.js`: `destroy()` leaves the timer for what waits running.
@@ -440,6 +507,15 @@ release tags for the old clients: `git fetch --tags`.
 - Sound from another device is mono in today's app: both channels come out as their middle, on a sender and a receiver of today's alike
   (`node native/screen/test/sound.js tdsound electron`). Likely, not proven: Chromium decodes Opus in stereo only if the answer it makes
   itself says `stereo=1`, and `*/sound-renderer.js` and `mac/audio-rtc.js` change only the one that comes.
+- `deck.js`: `api.state: (obs) => …` drops its second value, so the Deck page's look at each app's volume (`deckState('mix')`) never gets one.
+  The C++ `Decks::state` takes both.
+- `deck-model.js`: a tile's colour given as a list, or a macro's `steps` that is no list, makes `normalize` throw. The C++ one drops them.
+
+- **The preview on KDE can't open what today's app saved there**: Electron keeps its password in KWallet, `secrets` in
+  `native/shell/linux/system.cpp` only asks the Secret Service (*Handover*, `keyring`).
+
+- `updates`: when the copy out of a Mac's disk image fails, today's app leaves the half-copied, hidden `.TwinDesk-update-….app` in Applications.
+- `updates`: a release taken back while its file is on the way is still installed (`shared/updates.js`). The C++ does the same.
 
 ## Handover
 
@@ -458,6 +534,9 @@ release tags for the old clients: `git fetch --tags`.
   another program's tone comes in at its level, nothing of our own does, also not from a program of ours that starts later. A Mac can leave
   out only apps with a window, so what plays sound calls `SoundSystem::known()` first: a window nobody sees.
 - **Written, builds and runs on Windows** (`windows/sound.cpp`), but GitHub's Windows has no speakers, so nothing was heard there.
+- **Ready to merge** (all before it is in `native`): tdRTC goes slower while a full queue in the line drains (`Bwe::drains_`). `line.cpp`
+  "drop" sometimes stood still for 1.26 s on GitHub, over its limit; here 0.54 to 0.76 s in six runs, where it was 0.54 to 1.18 in four.
+  "slow" and "gone" are no worse.
 - **Done**: `rtc-turn`, a relay over TCP (`tdrtc/relay`): `Peer::ice` before `offer()` or `answer()`; `tdscreen` and `tdsound` take `ice` as
   today's windows do. `tdrtc/test/relay.js`: through today's `shared/turn.js` and the C++ one, and a real Chromium through today's. Not
   tried with a phone on a cable or Tailscale. The Android viewer still asks the page for these.
@@ -475,6 +554,45 @@ release tags for the old clients: `git fetch --tags`.
 - **For main**: one `tdsound` for all devices, as `Child`; each line has the device's `id`. `Sound::Hooks::open` says `{t:'open', id}` to it (and
   starts it if it isn't there), `toWin` says its words with the `id` put in, what it says goes to the `fromWin` of its `id`, `close` says
   `{t:'close', id}`; the last one closed: end it. If it ends by itself: `gone()` of each.
+
+### deck
+
+**Ready to merge.** The newest `native` is in it; its tests pass on Linux, Windows and a Mac.
+
+- **All of the computer's side**, on `native-deck`, one to one with today's. For the app it is one class, `engine/deckhere.h` (`DeckHere`): it takes
+  the settings, the helper, the clipboard, the displays, how a website or a file is opened, and `Safe`'s `keep` and `unkeep`. `decks.add()` for
+  each device that connects gives a `Deck`: `client()`, `closed()`, `message()` for each `deck.*`, `near` and `surface`. `decks.view()`, `save`,
+  `turn`, `exec`, `apps`, `state`, `obsConfig`, `setObs` and `gitHub` are the Deck page's. The page itself stays the same JavaScript.
+- In pieces, each against today's with random scripts: `deckmodel` (the layout, keys, addresses; `native/ada` is Node's own address parser), `deck`
+  (running tiles, sliders, the window space), `decksys` (`deck-sys.js` on all three systems), `obs` (with made-up OBSs), `deckagents` (Claude Code's
+  and Codex's logs, GitHub), `desktopapps` (Linux's app menu, icons and starts: phones' Apps need it too), `deckhost`, `https` (a page from the
+  internet with the system's certificates, as `fetch()`: `updates` can use it).
+- **For main:** joining it to `app.cpp` and the page's calls. `open` is the shell's `open`. `displays` is where windows can be, without the
+  taskbar, in the helper's numbers: Windows and X11 in pixels. `DeckHere` has to end before the loop, which has to be there 10 s after the last question to GitHub.
+- **Not tried on a real computer:** a real OBS, a Mac's desktops, a real screen's brightness, Bluetooth. What is asked of the helper and the tools
+  is the same as today's; what they do with it is their own code, unchanged.
+
+### windows-apps
+
+- On `native-windows-apps`, one to one with today's, with `native-deck` merged in (`js::when` moved from `deckagents` to `jstext.h`).
+- `macspaces`: a Mac's desktops for a viewer: `SpaceSwitch` (`screen.space`), `SpaceLook` and `DesktopRefresh` (`screen.desktops`), the catalog of
+  `screen.state`, and the gates that say whose message may move one (`streamInputGate`; several devices: `meshSource`, `meshGate`).
+- `displayshots`: the small picture of each desktop, `DisplayShots`: `watch`, `cancel`, `kick`.
+- `appwindows`: this computer's apps on the other one and moved windows. `AppWindows` is Linux and Windows (`*/pcapps.js`), `MacApps` the Mac
+  (`mac/appsend.js`), both with `movewin.js` and `apps-offer.js` inside: `message()` for each `papp.*` and `in.*` with a `wid`, `welcome` or
+  `client`, `closed`, `apply`, `own`, `moveOut`, `bringBack`, `adopt`, `unadopt`, `view`, `shutdown`. `startApps` reads Windows' Start menu
+  list. `MeshMoves` picks the device a window goes to.
+- `front`: what's in front, for ReZume (`*/activity.js`, `browsertabs.js`, `docfind.js`): `Front::detect`, `appIcon`, `stop`. Files are read on
+  `Disk`'s threads.
+- **For main:** joining it to `app.cpp`: the hooks are at the top of each class. `AppWindows`' `list`, `icon`, `launch` are `desktopapps` on Linux;
+  on Windows `scripts/pcapps-list.ps1` through `startApps`, the helper's `icons`, and explorer.exe with `shell:AppsFolder\…`. `start` is a window's
+  stream (`share`), with the options today's gives. **The Linux package has to depend on `libsqlite3-0`**: a Chromium browser's
+  history is read with it when it's there (Windows and the Mac have their own). `Front` has to end before the loop.
+- `monitor-{apps,bar,drop,input}.js` are the viewer window's own page: they stay JavaScript.
+- **Not moved:** KDE's own moving on Wayland (`linux/kde/`, `kdeMoves` in `linux/pcapps.js`): it goes with KDE's frames. Until then `AppWindows`
+  does on Wayland what today's does without KDE's component.
+- **Not tried on a real computer:** real windows, a real Mac's desktops, real browsers' profiles, a real accessibility bus. What the helper and the
+  tools are asked is the same as today's.
 
 ### share-rtc
 
@@ -559,8 +677,17 @@ Branch `native-phones`, with `native` merged in. **Ready to merge:** everything 
 - **Done:** `phonebackup`: `PhotoBackup` and `ContactsBackup`, for `PhoneHub::Hooks::backup` and `contacts`; `backupOn` and `contactsOn` are their `on(file)`. Their own files are
   `photo-backup.json` and `contacts-backup.json` in the settings folder, as today. `can` is `settings.hub.media` and `hub.state()["media"]["backup"]`, `state` is
   `hub.state()["contacts"]`; `expect` is `Receivers::expect` with `backup` set and its `on`. `PhoneHub` hands on `contacts.dump` now.
+- **Done:** `phoneout` and `phonetray`: `PhoneOut` is `PhoneHub::Hooks::out`, `PhoneTray` the phone window's strip of files. `root` is "TwinDesk Pages" and "TwinDesk Tray" in
+  the system's folder for temporary files, one each. `data` is the page's, `tap` is `PhoneHub`'s, `expect`, `progress` and `stopBatch` are `Receivers`'; `drag` is the window's
+  own (a file that's there, with a small picture), `open` the system's program for it. `PhoneTray::handle` takes the window's `tray.*`; `close` when the window goes.
+- **Done:** `tether` and `phonenet`, the `Part`s for `PhoneHub::parts`, given `Loop`, so each has its thread. `tether`: `cable` is the phone's USB serial (`PhoneBridge`), `adb` is
+  `Adb::run`. `phonenet`: `SysProxy::windows` with `Helper::request`, `SysProxy::gnome(&loop, XDG_CURRENT_DESKTOP)`, none on the Mac; `file` is `phonenet-proxy.json` in the
+  settings folder. It has to be deleted before the engine ends: that's what puts the proxy back. `PhoneHub` hands on `tether.state`, `tether.set` and `phonenet.state`; as today,
+  a phone that says it can makes the hub load. `sockets.h` is Node's `net` and `dgram` for whoever carries other programs' connections (each half ends on its own).
+- **Tested** (`test/{phoneout,tether,phonenet}.js`, in `run.sh`, `run-windows.sh`, `engine-mac`): the relay byte for byte against today's; then all of it once over real
+  connections, half a megabyte through the relay and thirty requests through both proxies at once.
 - `Program::letGo` (new): a program whose stdin was held open has it closed.
-- **Next:** what's left of `phones-hub`'s neighbours: `foldershare`, `tether`, `phonenet`, `phoneout`, `phonetray`. Fetching the full app (`shared/androidfull.js`) is a hook (`Hooks::apk`), not written.
+- **Next:** what's left of `phones-hub`'s neighbours: `foldershare` with `drive-folders`' `forDevice`, `mirror-save`. Fetching the full app (`shared/androidfull.js`) is a hook (`Hooks::apk`), not written.
 - **Not tested:** a real phone, a real scrcpy server, a television, Xiaomi's refusals, a real Mac or Windows with `adb`.
 
 ### clipboard
@@ -609,8 +736,10 @@ without the link's encryption, and two are packed in a row when the link is free
   and welcome's `il`; `up`, `down`, `message` for the sessions; `line(id)->heard` whenever a session says something (while `busy` is on it has
   to be asked every 250 ms, as today); settings by `change`, never by writing `kvm` yourself; `shutdown(then)` before the sessions end.
   `Hooks::begin` gets the paths of a drag: what can't be read is found out there, not on the mouse's thread.
-- **Not done:** movements, clicks and scrolls on lanes of their own with the keyboard first (today one socket carries them all, a click with
-  the place the pointer was at); `FileKeys` (job 2) given as `Options::fileKeys`.
+- **Lanes of their own** (`lane.h`, `EventOrder`; `ka` in `docs/protocol.md`): movements wait for clicks only; keys wait for keys and clicks,
+  never for a scroll; scrolls wait for keys and clicks, not for each other; a click, a gesture, Shift and the like wait for all before them.
+  They still share one socket: what held them up was the order, not the socket. An older version keeps the strict order.
+- **Not done:** `FileKeys` (job 2) given as `Options::fileKeys`.
 - **Tested:** 90 made-up scenes a run (24,000 steps: crossings, portals, drags, keys, gestures, monitors that change, links that go, helpers
   that stop) for Linux, Windows and Mac in turn give the same messages, helper calls, saves and log lines in the same order as the JavaScript:
   `test/kvm.js` (several computers) with 20 seeds, `test/kvm1.js` (one device) with 12, and 22 before its last steps were added. Mistakes
@@ -623,16 +752,27 @@ without the link's encryption, and two are packed in a row when the link is free
   `test/kvmreal.sh`, on two X displays with today's two Linux helpers: a real pointer goes over the edge, a click and a key arrive once, and
   it comes back at the height it left.
   **Not tested:** two real computers, Wi-Fi, Wayland, Windows, the Mac's helper.
-- **Ready to merge** once CI says the same. **Next:** the lanes of their own.
+  With 15 of 100 packets lost and the main thread stopped (Linux, one computer), 95 of 100 moves took under 5.3 ms in all of 36 runs; before
+  the lanes of their own, 6 of 12 runs stood still for 0.1 to 1.3 s. `test/laneorder.cpp`: 3000 made-up orders with lost, late and double
+  packets, four mistakes planted, all seen. `run.sh` runs `kvminput` with one packet in ten lost too.
+- **Ready to merge** once CI says the same. **Next:** what `swap` finds when it joins it.
 
 Each piece: what's there, what isn't, where to go on. One heading a piece.
 
 ### files
 
-Branch `native-files`, merged into `native` up to `106992f66`. `filebox.{h,cpp}` joins it to the app for one device.
-Main wrote the sending: `sending` (`*/filedrop.js`, batches; what's dragged across the edge waits for `kvm.js`) and `outbox`
-(`shared/outbox.js`, held against it by `test/outbox.js`). Open: `shared/filedrop-mesh.js`, sending to several devices at once.
-Open too: `filesmesh.js` on Windows, "leaves, one stream, hub and devices" fails in `engine-windows` (run 52769910806); not looked at.
+Branch `native-files`, merged into `native` up to `106992f66`; `origin/native` is merged into it up to `d68a3209`.
+
+**For main, at the merge:** sending was written twice, on `native` (`sending`, `outbox`) and here (`drop`, `outbox`) at the same time. The
+branch has one of each: `drop.*` and this `outbox.*`; `sending.*` and `test/outbox.cpp` are gone. Why these: they have the Mac's
+sender, what's dragged, and several devices, and each is held against today's step by step. To make that work the branch changes files that are yours,
+and only as far as needed: `filebox.*` (its own list of transfers is `TransferQueue` now, `outbox.h`), two lines of `app.cpp`, one of
+`pastefiles.cpp`. `outbox.json` is the same file. `native/shell/test/native-send.js` is unchanged and tries it through the app, on
+GitHub's Windows only.
+"leaves, one stream, hub and devices" of `filesmesh.js` failed once on Windows (run 52769910806); in the two runs looked at since, not again.
+Better than today's on Windows: a half-received file that a virus scanner or the indexer has open for a moment is moved and removed a moment
+later, as `store.js` does for the settings; today's leaves it lying (run 52829903937 had one left; that this was why is a guess, the log
+now says when it happens). A PNG cut short is refused there too, as Electron does.
 
 **Done**
 - `http`: HTTP/1.1 as server and client, on the session's port (`Server::Hooks::request`) and unencrypted on one of its own.
@@ -653,7 +793,27 @@ Open too: `filesmesh.js` on Windows, "leaves, one stream, hub and devices" fails
   is in its `Hooks` (the message to the device, the folder, the window under the pointer, Explorer or Finder, the clipboard, Flick).
   For the clipboard: `expect(batch, {dir, bytes, quiet, on})` before a paste's files are asked for. Bytes are written, hashed and moved to
   their place on `Disk` threads.
-- `transfers`: what's going and what's been, of `shared/transfers.js`. Its queue comes with sending.
+- `transfers`: what's going and what's been, of `shared/transfers.js`. Its queue, the Files page's list, is `TransferQueue` in `outbox.h`.
+- `outbox`: `shared/outbox.js` and `MeshOutbox`: one list, each entry for its own device. The same `outbox.json` and `.arrived`.
+- `drop`: who sends. `FileDrop` is `windows/filedrop.js` and `linux/filedrop.js`, `FileSend` is `mac/filesend.js`; one for each device, with one
+  `Outbox` and one `Transfers` for all. `FileSenders` is all of them as one (`shared/filedrop-mesh.js`, `mac/mesh/sendset.js`), and hands each
+  entry of the outbox to its device's. Fast files come in as `fast(Files)`, so `FilesMesh::way` fits too. Files are looked at, read, hashed and
+  turned into base64 on `Disk` threads; the Mac offers a hundred files at a time, so ten thousand don't hold up the loop.
+  For the crossing: `prepareDrag(paths, then)` before, `begin(drag)` right after `kvm.take`, `cancelRelease()` when the pointer goes home; the Mac's
+  are `startDrag`, `cancelDrag`, `forgetDrag`. `drag.end` and `drag.policy` go to `message()`. For the clipboard: `plan`, `sendBatch(…, "paste", id, …)`.
+- `dragin`: `windows/dragrecv.js` and `linux/dragrecv.js` as one class, `DragIn`, one for each device; the Mac's is still `mac/dragin.js`
+  (`Receive`'s `dragHold`, `dragPath`, `dragArrived` are where it goes). Files are written, hashed and put in their place on `Disk` threads.
+- `fm`: `linux/fm.js`, `FileManager`: `front`, `at` (under the pointer) and `show`, with today's Python script and `gdbus`, on threads.
+- **To join `dragin` and `fm` (main; nothing of it is in the app yet):**
+  - `DragIn::clean(disk, data + "/drag")` once at the start, before the first `DragIn`.
+  - Messages: `drag.start` to `start`, `drag.cancel` to `cancelled`. `file.offer` to it if `mine(m)`, else to `Receive`. `file.chunk`, `file.end`,
+    `file.cancel` and `Files::Hooks::chunk` to it if `has(id)`. `files_->receiver(either(has, dragIn.receiver(), receive.receiver()))`, and
+    `pressure` of both. All after `files_->incoming(m)`, as in `FileBox::message`.
+  - `KvmInput`'s hooks: `dragDrop` is `release`, `dragBack` is `expectHome` of that device's, `dragGone` is `home`. Those of `Kvm` alike.
+  - Windows' helper: events `dragState` and `dragDone` to `helperSaid`, its exit to `helperGone`; `under` asks it `folderAt`.
+    `FileClip::Hooks::startPaste` is `startPaste(the offer's id, the offer, dir)`, `pasted` goes to `FileClip::landed`. If it says false, `expect` as now.
+  - Linux: `under` is `FileManager::at`; `show` and `Receive::Hooks::show` are `FileManager::show`; `FileClip::Hooks::front` is
+    `FileManager::front`, which knows the folder too, so pastes go there. `x11`: the helper's backend is X11.
 - Other than today's, on purpose: Linux and the Mac do as Windows does where today's could lose a file: temp files with random names (two
   files of one name at once went into one temp file), and nothing is placed on a name that another file is on its way to.
 
@@ -669,8 +829,21 @@ Open too: `filesmesh.js` on Windows, "leaves, one stream, hub and devices" fails
 - `test/receive.js` (there too): random conversations with today's receivers of the three systems and with `Receive`; after each step what
   was said, shown, listed and left on the disk is compared. Then storms of files with the same names, cancelled and cut anywhere, while
   others' files turn up: none written over, none half there, nothing left lying. The thread checker over it.
+- `test/dragin.js` (there too): random drags and pastes with today's two, the helper, the pointer and the file manager played: what was said to
+  the device and the helper, and what's on the disk, compared after each step; nothing written over, nothing left behind. `fm` against
+  `linux/fm.js` with a `python3` and a `gdbus` that only note what they're asked.
+- `test/outbox.js`, `test/sending.js` (there too): random scripts with today's outbox, queue and three senders: files, folders, drags,
+  answers of every kind, cuts, pauses, moves in the list, files that change; what's said and shown is compared after each step. Main's outbox test
+  is replaced by this one, as the class's functions differ.
+- `test/joined.cpp` (there too): two devices in C++ with real connections, both sending at once, the link cut, either app started anew, buttons
+  pressed: about 12,000 files, none lost, each the same byte for byte. The thread checker over it and over the senders.
+- Other than today's, on purpose: Linux sends as Windows does (today's stops everything when a drag is cancelled); a file cancelled while
+  the line is backed up lets the next one go at once; loose files keep together in the queue.
+- Other than today's, on purpose (`dragin`): on Linux a file that couldn't be written whole is said to have failed (today's puts what there is in
+  place), and one cancelled after it was put in its place counts as dropped.
+- As today's: an app closed in the middle of a small file leaves its `.macshare-part` in a subfolder, and forgets which small ones came.
 
-**Not tested:** two real computers, real Wi-Fi, a phone, how fast it is next to today's.
+**Not tested:** a drag into a real Explorer or file manager, two real computers, real Wi-Fi, a phone, how fast it is next to today's.
 
 **Off the main thread:** a file's connections are on a thread of their own (`Net` in `http.h`): reading, writing, encryption. `Disk`'s threads
 read and hash it, the ranges' engine is a thread too. Measured on one computer, 100 MB as one stream over HTTPS, ordinary build: the main
@@ -679,6 +852,42 @@ receiver, 64 KB at a time). `load` in `test/files.js` fails if it comes back. **
 to the session's port, as that port is `web`'s; once for each connection, not for each file.
 
 **What comes next, in this order**
-1. Sending: `*/filedrop.js`, `shared/filedrop-mesh.js`, `shared/outbox.js` and the queue of `shared/transfers.js`, as `drop.*`.
-2. `test/board.js` on Windows: "text, both ways" and "a picture that comes in pieces …" fail there.
-3. Joining all of it to the app (main).
+1. Joining several devices and what's dragged to the app (main).
+
+### keyring
+
+**Ready to merge** (`native-keyring`, from `native`). `keyring.cpp`: `Safe::here("TwinDesk", settings)` is there on Linux too, with the same name as on the
+others. KDE 5 and 6: KWallet; elsewhere the Secret Service, both through the system's libraries when they're there, else nothing is sealed, as today.
+
+**For main:** `app.cpp` and `engine.cpp` can drop their `#ifdef` around `Safe`; link `keyring.o` and `-ldl`. It may wait for the person to unlock the
+keyring: ask it at the start or off the main thread, and only when something sealed is needed. The window's `secrets` should ask this one
+instead: that repairs the preview on KDE.
+
+**Tested:** `test/safe-linux.sh`, also in CI (`safe`): with a real Electron 44, each first in turn, on GNOME's keyring and on KDE 5's and 6's wallet: what one
+seals the other opens. A locked keyring, a person who says no, no session bus, the bus gone, a preview's old password on KDE. Six mistakes planted, all seen.
+**Not tested:** a real KDE: its wallet is a stand-in that answers what Electron asks (`test/kwalletd.py`). A person at the unlock question.
+
+### updates
+
+**Ready to merge** (`native-updates`; its tests pass on Linux, Windows and a real Mac, an app really swapped there and one that didn't start taken back). Three pieces, none of which knows the app:
+
+- `fetch.*`: a GET through what the system has for it (WinHTTP, NSURLSession, libcurl when it's there), so its certificates and proxy count.
+  Each on a thread of its own, with the hash and the disk. Of use to others too (the phones' full app, languages).
+- `updates.*` is `shared/updates.js`: when to ask, which file is ours, skipping, reminding, installing by itself when nobody's there.
+- `selfupdate.*` is `shared/selfupdate.js`: checks the download and puts it in. The Mac's swap script is the same letter for letter.
+
+**For `swap`**
+- One `Updates` for the engine, with a `SelfUpdate` in it (`updates` in the settings folder; `installed` false when run from the source; on Windows null
+  for the portable one, and `store` for the Store's). Hold `start()` until the window's pages can be told.
+- `Hooks::ask`: `Fetch` with `ms`; keep it until its answer. `t`: the pages' languages. `idle`: the shell knows it (`idle` in `system.cpp`); without the
+  window somebody else has to say it, else nothing is installed by itself.
+- The pages' calls: `checkUpdates` → `check(true)`, `openUpdate` → `open()`, `skipUpdate`, `unskipUpdate`; `setUpdates` → save, then `setInstall` when `install` was in it,
+  then `start()`. `state.updates` is `view()`.
+- `relaunch(exe)` comes before `quit`: start it once we've ended. The Mac's script waits for the engine's process, so the window has to end with it.
+- `libcurl` belongs into the .deb's and AUR's dependencies.
+
+**Tested:** `test/updates.js`: 40,000 versions and lists of files, 500 made-up lives of 60 steps, 64 real downloads and installs with stand-ins for the
+programs, the same as today's; six mistakes planted, all seen; the memory and thread checkers. `test/updates-real.sh`: a real file from GitHub, an
+AppImage replaced; on GitHub's Mac a signed app swapped for the next one and one that doesn't start taken back; on its Windows an
+installer started.
+**Not tested:** Windows' question to the person and the real installer, a real .deb with its password, proxies of a real network, GNOME's setting.

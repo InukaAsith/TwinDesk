@@ -235,7 +235,7 @@ Stat look(const std::string &p) {
   o.file = !link && !o.folder;
   o.size = int64_t(uint64_t(x.nFileSizeHigh) << 32 | x.nFileSizeLow);
   o.links = x.nNumberOfLinks, o.dev = x.dwVolumeSerialNumber;
-  o.mtime = int64_t((uint64_t(x.ftLastWriteTime.dwHighDateTime) << 32 | x.ftLastWriteTime.dwLowDateTime) / 10000) - 11644473600000;
+  o.mtime = int64_t(((uint64_t(x.ftLastWriteTime.dwHighDateTime) << 32 | x.ftLastWriteTime.dwLowDateTime) + 5000) / 10000) - 11644473600000;
   const uint64_t id = uint64_t(x.nFileIndexHigh) << 32 | x.nFileIndexLow;
   if (id) o.id = std::to_string(id);
 #else
@@ -244,9 +244,9 @@ Stat look(const std::string &p) {
   o.there = true, o.file = S_ISREG(s.st_mode), o.folder = S_ISDIR(s.st_mode);
   o.size = int64_t(s.st_size), o.blocks = int64_t(s.st_blocks), o.links = uint64_t(s.st_nlink), o.dev = uint64_t(s.st_dev);
 #ifdef __APPLE__
-  o.mtime = int64_t(s.st_mtimespec.tv_sec) * 1000 + s.st_mtimespec.tv_nsec / 1000000;
+  o.mtime = int64_t(s.st_mtimespec.tv_sec) * 1000 + (s.st_mtimespec.tv_nsec + 500000) / 1000000;
 #else
-  o.mtime = int64_t(s.st_mtim.tv_sec) * 1000 + s.st_mtim.tv_nsec / 1000000;
+  o.mtime = int64_t(s.st_mtim.tv_sec) * 1000 + (s.st_mtim.tv_nsec + 500000) / 1000000;
 #endif
   if (s.st_ino) o.id = std::to_string(uint64_t(s.st_ino));
 #endif
@@ -320,12 +320,48 @@ std::string write(const std::string &p, const std::string &text) {
   return e;
 }
 
+std::string over(const std::string &tmp, const std::string &dest) {
+#ifdef _WIN32
+  // As on Unix: who reads the old one goes on with it (Windows 10 1709 on, NTFS). Else the plain way, tried for 0.3 s.
+  struct Info { // FILE_RENAME_INFO, with its flags
+    DWORD flags;
+    HANDLE root;
+    DWORD bytes;
+    wchar_t name[1];
+  };
+  const std::wstring to = wide(dest);
+  const HANDLE h = CreateFileW(wide(tmp).c_str(), DELETE | SYNCHRONIZE, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr, OPEN_EXISTING, 0, nullptr);
+  if (h != INVALID_HANDLE_VALUE) {
+    std::string b(sizeof(Info) + to.size() * sizeof(wchar_t), '\0');
+    auto *i = reinterpret_cast<Info *>(b.data());
+    i->flags = 3 /* REPLACE_IF_EXISTS | POSIX_SEMANTICS */, i->bytes = DWORD(to.size() * sizeof(wchar_t));
+    memcpy(i->name, to.data(), i->bytes);
+    const bool ok = SetFileInformationByHandle(h, FILE_INFO_BY_HANDLE_CLASS(22 /* FileRenameInfoEx */), i, DWORD(b.size())) != 0;
+    CloseHandle(h);
+    if (ok) return "";
+  }
+  for (DWORD ms = 10;; ms *= 2) {
+    if (MoveFileExW(wide(tmp).c_str(), to.c_str(), MOVEFILE_REPLACE_EXISTING)) return "";
+    const int e = failed();
+    if ((e != EBUSY && e != EPERM) || ms > 160) return fileError(e, "rename", dest);
+    Sleep(ms);
+  }
+#else
+  return ::rename(tmp.c_str(), dest.c_str()) == 0 ? "" : fileError(errno, "rename", dest);
+#endif
+}
+
 std::string place(const std::string &tmp, const std::string &dest) {
   int e = 0;
   // Moved only if nothing is there, in one go: not even something that came this moment is written over.
 #ifdef _WIN32
-  if (MoveFileExW(wide(tmp).c_str(), wide(dest).c_str(), 0)) return "";
-  e = failed();
+  // Held by a virus scanner or the indexer for a moment (windows/store.js): again, 0.3 s in all. On a disk thread.
+  for (DWORD ms = 10;; ms *= 2) {
+    if (MoveFileExW(wide(tmp).c_str(), wide(dest).c_str(), 0)) return "";
+    e = failed();
+    if ((e != EBUSY && e != EPERM) || ms > 160 || taken(dest)) break;
+    Sleep(ms);
+  }
 #elif defined(__APPLE__)
   if (renamex_np(tmp.c_str(), dest.c_str(), RENAME_EXCL) == 0) return "";
   e = errno;
@@ -385,16 +421,20 @@ std::string inBatch(const std::string &d, const std::vector<std::string> &rest, 
   return p;
 }
 
-int sweep(const std::string &d, bool plainPart, int64_t now, const std::set<std::string> &keep, int64_t olderMs) {
-  const auto ends = [](const std::string &s, const std::string &e) { return s.size() >= e.size() && !s.compare(s.size() - e.size(), e.size(), e); };
+std::vector<std::string> names(const std::string &d) {
   std::error_code e;
   std::vector<std::string> l;
   for (std::filesystem::directory_iterator x(os(d), e), end; !e && x != end; x.increment(e)) {
     const auto name = x->path().filename().u8string();
     l.emplace_back(name.begin(), name.end());
   }
+  return l;
+}
+
+int sweep(const std::string &d, bool plainPart, int64_t now, const std::set<std::string> &keep, int64_t olderMs) {
+  const auto ends = [](const std::string &s, const std::string &e) { return s.size() >= e.size() && !s.compare(s.size() - e.size(), e.size(), e); };
   int n = 0;
-  for (const auto &name : l) {
+  for (const auto &name : names(d)) {
     if (!ends(name, ".macshare-part") && !(plainPart && ends(name, ".part"))) continue;
     const std::string p = join(d, name);
     const Stat s = look(p);

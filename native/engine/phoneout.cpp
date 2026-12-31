@@ -196,7 +196,7 @@ void PhoneOut::drag(const Json &r) {
   if (items.empty()) return;
   held_.reset();
   if (const std::string w = why(items[0]->what, items); !w.empty()) return say(Json{{"a", "drag"}, {"state", "failed"}, {"why", w}});
-  held_.emplace();
+  held_ = Held{};
   for (const auto &x : items) held_->keys.push_back(x->key);
   held_->thumb = r["thumb"].s();
   trim(); // an earlier one let go of, still coming: this one first

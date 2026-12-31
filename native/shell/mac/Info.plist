@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+  <!-- The shell run from its folder. TwinDesk.app has its own (mac/build-app.sh). -->
+  <key>CFBundleIdentifier</key><string>com.twindesk.shell</string>
+  <key>CFBundleName</key><string>TwinDesk Shell</string>
+  <key>CFBundleExecutable</key><string>twindesk-shell</string>
+  <key>CFBundlePackageType</key><string>APPL</string>
+  <key>CFBundleVersion</key><string>4.0.0</string>
+  <key>CFBundleShortVersionString</key><string>4.0.0</string>
+  <key>LSMinimumSystemVersion</key><string>12.0</string>
+  <key>NSHighResolutionCapable</key><true/>
+  <key>NSMicrophoneUsageDescription</key><string>TwinDesk sends sound between your Mac and your PC.</string>
+  <key>NSCameraUsageDescription</key><string>TwinDesk shows this Mac's camera on your other computer when you share it there.</string>
+  <key>NSAppTransportSecurity</key><dict><key>NSAllowsArbitraryLoads</key><true/></dict>
+</dict></plist>

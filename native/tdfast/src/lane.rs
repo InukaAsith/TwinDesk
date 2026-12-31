@@ -18,6 +18,7 @@ const TAILS: [u64; 2] = [8, 24];
 const PING_UP: u64 = 100;
 const PING_ACTIVE: u64 = 250;
 const PING_IDLE: u64 = 1000;
+const PING_MISSED: u64 = 50;
 const DOWN_AFTER: u64 = 3;
 const RESEND_FOR: Duration = Duration::from_secs(3);
 const RTT_EVERY: Duration = Duration::from_secs(5);
@@ -57,6 +58,8 @@ struct Session {
     cx: f64,
     cy: f64,
     es: u32,
+    keep: usize, // events in a packet: the newest, and those before it again
+    wait_es: u32, // the last event a move waits for on the other side: every one, or with fence_free only some
     mv: Option<Move>,
     move_at: Option<Instant>,
     move_due: Option<Instant>,
@@ -230,7 +233,9 @@ impl Lane {
             self.send(MOVE, &encode_move(&m));
         }
         if let Some(s) = &mut self.sess {
-            s.next_ping = now + Duration::from_millis(s.ping_every);
+            // In use and the last one wasn't answered: asked more often, so that a few lost in a row on a bad Wi-Fi don't end it.
+            let missed = active && s.up && s.last_pong.map_or(false, |t| now.duration_since(t.max(s.ping_from)) > Duration::from_millis(s.ping_every));
+            s.next_ping = now + Duration::from_millis(if missed { PING_MISSED } else { s.ping_every });
         }
     }
 
@@ -247,7 +252,7 @@ impl Lane {
 
     fn send_events(&mut self) {
         let body = match &mut self.sess {
-            Some(s) => encode_events(s.events.make_contiguous()),
+            Some(s) => encode_newest(s.events.make_contiguous(), s.keep),
             None => None,
         };
         if let Some(b) = body {
@@ -552,7 +557,7 @@ pub fn start_lane(id: u32, role: &str, key_hex: &str, ip: &str, port: u16) -> bo
             keys: derive_keys(&key, if role == "host" { "host" } else { "guest" }),
             peer, qos, seq: 0, win: ReplayWindow::new(), up: false, rtt_ms: -1.0, rtt_told: None, last_pong: None,
             ping_every: PING_UP, ping_from: now, next_ping: now,
-            drive_route: 0, mn: 0, cx: 0.0, cy: 0.0, es: 0, mv: None, move_at: None, move_due: None, move_tails: vec![],
+            drive_route: 0, mn: 0, cx: 0.0, cy: 0.0, es: 0, keep: EVENTS_KEEP, wait_es: 0, mv: None, move_at: None, move_due: None, move_tails: vec![],
             events: VecDeque::new(), event_tails: vec![],
             d_route: 0, speed: 1.0, hold: false, held_d: (0.0, 0.0), ma_mn: 0, ma_cx: 0.0, ma_cy: 0.0, done: 0, held: None, early: None,
         });
@@ -633,7 +638,7 @@ pub fn move_by(dx: f64, dy: f64) -> Option<(bool, Move)> {
             s.mn += 1;
             s.cx += dx;
             s.cy += dy;
-            let m = Move { route: s.drive_route, mn: s.mn, es: s.es, cx: s.cx, cy: s.cy };
+            let m = Move { route: s.drive_route, mn: s.mn, es: s.wait_es, cx: s.cx, cy: s.cy };
             if !s.up {
                 return Some((false, m));
             }
@@ -655,9 +660,23 @@ pub fn move_by(dx: f64, dy: f64) -> Option<(bool, Move)> {
 /// A click, key, wheel or gesture while driving: its event number and fence (where the moves took the
 /// pointer). None: no session.
 pub fn fence() -> Option<(u32, Move)> {
+    fence_for(true)
+}
+
+/// fence(), for an event the moves after it don't wait for (a key, a scroll): lost on the way, it doesn't hold the pointer up.
+pub fn fence_free() -> Option<(u32, Move)> {
+    fence_for(false)
+}
+
+fn fence_for(waits: bool) -> Option<(u32, Move)> {
     with(DRIVE.load(Ordering::SeqCst), |l, _| {
         let s = l.sess.as_mut()?;
         s.es += 1;
+        if waits {
+            s.wait_es = s.es;
+        } else {
+            s.keep = EVENTS_KEEP_FREE;
+        }
         Some((s.es, Move { route: s.drive_route, mn: s.mn, es: s.es, cx: s.cx, cy: s.cy }))
     })
 }
@@ -672,7 +691,7 @@ pub fn send_event_lane(id: u32, json: &[u8], es: u32) {
         match &mut l.sess {
             Some(s) if s.up => {
                 s.events.push_back((es, json.to_vec()));
-                while s.events.len() > EVENTS_KEEP {
+                while s.events.len() > s.keep {
                     s.events.pop_front();
                 }
                 s.event_tails = TAILS.iter().map(|ms| now + Duration::from_millis(*ms)).collect();
@@ -899,7 +918,7 @@ mod tests {
             keys: derive_keys(&hex32(key).unwrap(), "guest"),
             peer: SocketAddr::new(IpAddr::V4(Ipv4Addr::LOCALHOST), 9), qos: None, seq: 0, win: ReplayWindow::new(), up: true, rtt_ms: 1.0,
             rtt_told: None, last_pong: None, ping_every: PING_ACTIVE, ping_from: Instant::now(), next_ping: Instant::now(),
-            drive_route: 0, mn: 0, cx: 0.0, cy: 0.0, es: 0, mv: None, move_at: None, move_due: None, move_tails: vec![],
+            drive_route: 0, mn: 0, cx: 0.0, cy: 0.0, es: 0, keep: EVENTS_KEEP, wait_es: 0, mv: None, move_at: None, move_due: None, move_tails: vec![],
             events: VecDeque::new(), event_tails: vec![],
             d_route: 0, speed: 1.0, hold: false, held_d: (0.0, 0.0), ma_mn: 0, ma_cx: 0.0, ma_cy: 0.0, done: 0, held: None, early: None,
         });
