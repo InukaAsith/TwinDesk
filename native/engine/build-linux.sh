@@ -10,7 +10,7 @@ F="-std=c++17 -O2 -Wall -Wextra -Wno-missing-field-initializers $CXXFLAGS"
 # All of the engine but the programs of their own and the other systems' parts; the linker leaves out what isn't used.
 rm -f out/app/*.o
 for f in *.cpp; do
-  case $f in engine.cpp | fullkvmd.cpp | *_win.cpp | *_mac.cpp) ;; *) echo "${f%.cpp}";; esac
+  case $f in engine.cpp | fullkvmd.cpp | machine.cpp | *_win.cpp | *_mac.cpp) ;; *) echo "${f%.cpp}";; esac
 done | xargs -P "$(getconf _NPROCESSORS_ONLN)" -I{} ${CXX:-c++} $F -ffunction-sections -fdata-sections -c {}.cpp -o out/app/{}.o
 ${CXX:-c++} $F -w -c ../ada/ada.cpp -o out/app/ada.o
 ${CXX:-c++} $CXXFLAGS -Wl,--gc-sections out/app/*.o ../tdfast/target/release/libtdfast.a -o out/twindesk-engine -lssl -lcrypto -lpng $(pkg-config --libs xcb xcb-xfixes) -ldl -lpthread -lm
@@ -18,3 +18,6 @@ ${CXX:-c++} $CXXFLAGS -Wl,--gc-sections out/app/*.o ../tdfast/target/release/lib
 mkdir -p out/kvmd
 for f in fullkvmd kvmservice unlockservice unlockkeys stream program places disk loop; do echo $f; done | xargs -P "$(getconf _NPROCESSORS_ONLN)" -I{} ${CXX:-c++} $F -ffunction-sections -fdata-sections -c {}.cpp -o out/kvmd/{}.o
 ${CXX:-c++} $CXXFLAGS -Wl,--gc-sections out/kvmd/*.o -o out/twindesk-fullkvmd -lcrypto -lpthread
+# The program at the login screen (machine.cpp), which that service starts.
+${CXX:-c++} $F -ffunction-sections -fdata-sections -c machine.cpp -o out/kvmd-machine.o
+${CXX:-c++} $CXXFLAGS -Wl,--gc-sections out/kvmd-machine.o $(ls out/app/*.o | grep -v '/app\.o$') ../tdfast/target/release/libtdfast.a -o out/twindesk-machine -lssl -lcrypto -lpng $(pkg-config --libs xcb xcb-xfixes) -ldl -lpthread -lm

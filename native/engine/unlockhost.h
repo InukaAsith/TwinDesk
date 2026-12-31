@@ -59,7 +59,7 @@ private:
   bool svc() const { return h_.on() && h_.connected(); }
   bool allows(const Peer &p) const { return p.phone ? h_.phones() : h_.computers(); }
   bool lets(const Peer &p) const;
-  bool near(const std::string &id) const;
+  bool isNear(const std::string &id) const;
   bool allowed(const std::string &id) const;
   bool fits(const std::string &id, const std::string &key) const;
   const Json *keyOf(const std::string &id) const;
