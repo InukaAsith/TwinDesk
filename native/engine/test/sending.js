@@ -67,7 +67,7 @@ class Today {
       link.status = { state: '' };
       link.send = (m) => this.up && say(m);
       Object.defineProperty(link, 'bufferedAmount', { get: () => (set.behind ? 2 * MB : 0) });
-      this.s = new FileDrops[name]({ link, settings: { files: { get dropToMac() { return set.allowed; } } }, onProgress() {}, peer: () => peer() || { id: '', name: '' }, outbox: this.box, tx: this.tx, onBatchProgress: (b) => { if (b.done) over(b, b.ok); } });
+      this.s = new FileDrops[name]({ link, settings: { files: { get dropToMac() { return set.allowed; } } }, onProgress() {}, peer, outbox: this.box, tx: this.tx, onBatchProgress: (b) => { if (b.done) over(b, b.ok); } });
     }
     this.queue = new TransferQueue({ tx: this.tx, drop: this.s, recv: () => [], partials: null });
   }
