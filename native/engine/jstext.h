@@ -3,6 +3,7 @@
 #pragma once
 #include "js.h"
 #include "letters.h"
+#include <algorithm>
 #include <cstdint>
 #include <ctime>
 #include <functional>
@@ -37,6 +38,11 @@ inline void add(std::string &o, uint32_t v) {
 }
 inline bool space(uint32_t u) { // \s
   return (u >= 9 && u <= 13) || u == 32 || u == 0xa0 || u == 0x1680 || (u >= 0x2000 && u <= 0x200a) || u == 0x2028 || u == 0x2029 || u == 0x202f || u == 0x205f || u == 0x3000 || u == 0xfeff;
+}
+inline bool unseen(uint32_t u) { // \p{Cc}, \p{Cf}
+  static const std::pair<uint32_t, uint32_t> r[] = {{0, 0x1f}, {0x7f, 0x9f}, {0xad, 0xad}, {0x600, 0x605}, {0x61c, 0x61c}, {0x6dd, 0x6dd}, {0x70f, 0x70f}, {0x890, 0x891}, {0x8e2, 0x8e2}, {0x180e, 0x180e}, {0x200b, 0x200f},
+    {0x202a, 0x202e}, {0x2060, 0x2064}, {0x2066, 0x206f}, {0xfeff, 0xfeff}, {0xfff9, 0xfffb}, {0x110bd, 0x110bd}, {0x110cd, 0x110cd}, {0x13430, 0x1343f}, {0x1bca0, 0x1bca3}, {0x1d173, 0x1d17a}, {0xe0001, 0xe0001}, {0xe0020, 0xe007f}};
+  return std::any_of(std::begin(r), std::end(r), [&](const auto &x) { return u >= x.first && u <= x.second; });
 }
 inline std::string trim(std::string_view s) {
   size_t from = std::string_view::npos, to = 0;
