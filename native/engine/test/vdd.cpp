@@ -1,5 +1,6 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
-// vdd_linux.cpp behind vdd.js's words.   real <folder>: its hooks with real programs and files
+// vdd_linux.cpp behind vdd.js's words.   real <folder>: its hooks with real programs and files.   here <folder>: this very
+// desktop's virtual monitor on, resized, off (vdd-sway.sh)
 #include "../vdd_linux.h"
 #include "../js.h"
 #include "world.h"
@@ -46,10 +47,34 @@ int real(const std::string &dir) {
   std::cout << log << a << b << c;
   return 0;
 }
+
+int here(const std::string &dir) {
+  Loop loop;
+  auto h = Vdd::real(loop);
+  h.ask = [](const std::string &, const std::string &, std::function<void(bool)> done) { done(false); };
+  h.change = [] {};
+  h.log = [](const std::string &s) { std::cerr << s << "\n"; };
+  Vdd v(loop, Vdd::here(dir, false), h);
+  const auto say = [&](const char *what, const std::optional<Vdd::Monitor> &m) { std::cout << what << " " << of(m).text() << " " << v.view()["message"].s() << std::endl; };
+  v.check([&] {
+    std::cout << v.view()["kind"].s() << (v.view()["installed"].yes() ? " can" : " can't: " + v.view()["message"].s()) << std::endl;
+    v.addMode(1600, 900);
+    v.setOn(true, [&](bool, std::optional<Vdd::Monitor> m) {
+      say("on", m);
+      v.setMode(1280, 720, [&](std::optional<Vdd::Monitor> m) {
+        say("resized", m);
+        v.setOn(false, [&](bool, std::optional<Vdd::Monitor>) { v.find([&](std::optional<Vdd::Monitor> m) { say("off", m), loop.stop(); }); });
+      });
+    });
+  });
+  loop.after(20000, [&] { std::cout << "too late" << std::endl, loop.stop(); });
+  loop.run();
+  return 0;
+}
 } // namespace
 
 int main(int argc, char **argv) {
-  if (argc > 2) return real(argv[2]);
+  if (argc > 2) return (argv[1] == std::string("here") ? here : real)(argv[2]);
   std::unique_ptr<State> w;
   return questions([&](const std::string &op, const Json &q) -> Json {
     const Json &a = q.at(1), &b = q.at(2);
