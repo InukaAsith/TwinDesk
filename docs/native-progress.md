@@ -212,6 +212,12 @@ Nothing may hold up the pointer, clicks or keys: not files, the clipboard, a sha
 | Messages' chat apps from a phone, each phone's kept | `native/engine/chats` | `shared/chats.js` | `test/chats.js` |
 | Keep history: the clipboard's Recent and the notifications, encrypted, and the page's card | `native/engine/history` | `shared/{histkeep,histkeeper}.js` | `test/history.js` |
 | What Search knows of the pages, for plugins | `native/engine/searchindex.h`, made from today's | `shared/search-index.js` | `test/searchindex.js` |
+| The log, crash.log, the verbose log, link-stats | `native/engine/applog` | `shared/applog.js` | `test/debug.js` |
+| Logs of the other devices, kept here | `native/engine/peerlogs` | `shared/peerlogs.js` | `test/debug.js` |
+| Debug between devices: asking, answering, passing on, by the rules | `native/engine/meshdebug` | `shared/meshdebug.js` | `test/debug.js` |
+| The main thread stuck: said, started again | `native/engine/watchdog` | `shared/watchdog.js` | `test/debug.js`, `test/watchdog.cpp` |
+| This computer's debug tools: status, diagnostics, commands, pictures, an update that's sent | `native/engine/debuglocal` | `shared/debuglocal.js` | `test/debuglocal.js` |
+| The Debug tab, phones in it, an update sent to another device, the Local API's debug | `native/engine/debugdesk` | `shared/{debug-start,debug-settings,phone-debug}.js` | `test/debugdesk.js` |
 
 | What a viewer does on the screen, for the helper: pointer, stylus, fingers, wheel, keys | `native/engine/remoteinput` | `windows/remote-input.js` | `test/remoteinput.js` |
 | The Android viewer: TdStream onto a SurfaceView; WebRTC in the page for older computers and when TdStream finds no way | `android/`, `native/tdstream` through the NDK | the page | CI's `android` (an emulator); no real device yet |
@@ -395,6 +401,10 @@ release tags for the old clients: `git fetch --tags`.
 - `history`: sealing, its files and the keychain's question are on a thread of their own. When no key can be made, the page says that history can't
   be kept and it's off, where today's app stops at its start. What was still being opened when Clear is pressed doesn't come back.
 - `history`: `chats.json` is written off the main thread.
+- `applog`: lines are written by a thread of their own; a crash waits until they're in the file.
+- `watchdog`: what's said about a stuck TwinDesk has its own memory and the computer's, not Electron's list of processes.
+- `debuglocal`: a command sent from another device that waits for something typed ends at once; today's runs into its time limit. On Windows it's run from a
+  file, so its quotes stay as they are. Without systemd, a line of the system's log with no time stays, as today's comment says it should.
 
 ## Joined to the app, and not
 
@@ -446,6 +456,8 @@ sound, the Deck, looking for new versions (Update opens the download; `SelfUpdat
 
 ## Found on the way
 
+- `test/ble.js` (as a host, seed 86) and `test/meshserver.js` ("silence", Linux) failed once each beside other work and passed when run again by
+  themselves: they come and go. For their owners.
 - `{linux,windows}/settings.js` leave out `deckGitHub`: the Deck's GitHub token is forgotten at the next start. The C++ ones do the same.
 - `discovery.js`: a phone whose beacon has no name gets none, and with a second device in the list sorting throws
   (`undefined.localeCompare`). The C++ one gives it an empty name.
@@ -882,6 +894,27 @@ and `cleared` go to it, `Notifs`' `fresh` and `cleared` too; `clips`/`putClips` 
 broken lines, a keychain that says no, quitting right after a copy, older days dropped, 130 conversations at once, pictures sent and answered. Both
 clipboards again, with a history on them.
 **Not tested:** a real phone's chats; the real keychain's question (its sealing is `keyring`'s test).
+
+### debug
+
+`applog`, `peerlogs`, `meshdebug`, `watchdog`, `debuglocal`, `debugdesk`: **ready to be joined** (`native-debug`, on top of `native-share-pick`).
+**Still to come:** `devctl` (the other device's controls on Overview), `appinfo`, `perf`, `devadb`.
+
+**For main:**
+
+- `Watchdog::cameFrom()` first of all, before the lock that keeps one TwinDesk running. Then `AppLog(data / "logs", …)` in place of `file_` in `app.cpp`,
+  `started()`, `cameFrom()`'s answer said, and `Watchdog(loop, log, {command})`. A crash of our own: `AppLog::crash`.
+- One `DebugLocal`: `away` is `Disk::run`; `updateKind`, `updateFits`, `install` are `SelfUpdate`'s (`quitMs` into its `System`); `part()` for each of
+  `device`, `sessions`, `peers`, `quiet`, `kvm`, `graph`, `fullkvm` (`debug-start.js` says what's in them). `shot` gives a display's PNG: Windows, the Mac and
+  X11 (Wayland's tools are in it).
+- One `DebugDesk`: `dbg.*` and `phone.dbg.res` go to `message`; the page's `debug` is `view()`, its questions `ask()`, its switches `next()`, kept
+  through `debugging::normalize`; `LocalApi`'s `debug` hook is `api()` (reply with what it says). A verbose log that was on: `AppLog::verbose` at the start.
+- `PeerLogs`: `log.get` and `log.data` to `message`.
+
+**Tested** (in `run.sh`, with the checkers, and on a Mac and Windows in CI): each against today's classes in thousands of made-up steps, the files to the byte.
+Diagnostics with stand-ins for the system's programs that say anything, fail, are missing or are killed; updates sent in pieces, spoilt, sent twice, started
+over and installed. A program that really hangs: said, started again twice, the third time only ended.
+**Not tested:** two real computers; a Windows computer's own programs and scripts; a picture of the screen.
 
 ### keyring
 
