@@ -195,13 +195,16 @@ async function icons() {
     await look(WAYS[k % WAYS.length]);
   }
   if (linux) await icons();
-  over = true; child.stdin.end();
+  over = true;
+  const ended = new Promise((ok) => child.on('exit', ok));
+  child.stdin.end();
+  await ended;
   for (const w of WAYS) for (const k of ['web', 'doc', 'app', 'nothing']) if (k !== 'web' || sqlite) assert.ok(seen[`${w} ${k}`] > 0, `never: ${w} ${k} ${JSON.stringify(seen)}`);
   for (const x of Object.values(today)) for (const y of [x.now, x.x11]) if (y && y.stop) y.stop();
   for (const db of open.values()) db.close();
   await new Promise((ok) => (child.exitCode === null ? child.on('close', ok) : ok())); // it stands in the folder: Windows keeps that until it has ended
   process.chdir(os.tmpdir());
-  drop(root);
+  try { drop(root); } catch (e) { console.log(`front: ${root} stays: ${e.code}`); } // Windows: something of the system's still looks at it
   console.log(`front: 27500 questions, ${count} looks (${WAYS.join(', ')}) the same (seed ${seed})`, process.env.SEEN ? seen : '');
   process.exit(0);
 })().catch((e) => { console.error('FAIL', e); process.exit(1); });
