@@ -32,6 +32,7 @@ struct Handed {
   std::unique_ptr<SSL, SslFree> ssl;
   int fd;
   std::string bytes; // what came on it
+  std::string from = {}; // whose address
 };
 
 // Frames, both ways round. Fed bytes, it says messages; anything against the protocol ends it with a close code.
