@@ -52,7 +52,7 @@ bool Screens::ours(const Json &m) {
 }
 
 void Screens::welcome() {
-  noTds_ = false;
+  noTds_ = false, broke_ = 0;
   pcScreen_.welcome();
   screen_.welcome();
   pcScreen_.sendState();
@@ -73,8 +73,7 @@ void Screens::message(const Json &m, const void *ws) {
     return;
   }
   if (t.is("tds.leave")) {
-    if (sending_ && m["session"].is(sending_) && !live_ && m["why"]) noTds_ = true;
-    if (sending_ && m["session"].is(sending_)) ended(sending_, "failed", "The other device doesn’t get the picture");
+    if (sending_ && m["session"].is(sending_)) ended(sending_, "failed", "The other device doesn’t get the picture", m["why"] && noWay());
     return;
   }
   if (t.is("tds.stop")) {
@@ -130,7 +129,7 @@ PcScreen::Hooks Screens::pcScreenHooks() {
 int Screens::start(const PcScreen::Start &o) {
   live_ = false;
   out_ = Json();
-  if (noTds_ || !on_.tds()) { // an older TwinDesk, a phone or a browser: WebRTC
+  if (noTds_ || !on_.tds() || on_.config().webrtc) { // an older TwinDesk, a phone or a browser, no way for TdStream, or chosen so: WebRTC
     rect_ = o.rect;
     Json opts{{"sourceId", o.sourceId}, {"width", o.width}, {"height", o.height}, {"detailSource", o.detailWidth > 0 ? Json{{"width", o.detailWidth}, {"height", o.detailHeight}} : Json()},
       {"mbps", o.mbps}, {"fps", o.fps}, {"steady", o.steady}, {"audio", false}, {"audioLabel", o.audioLabel}, {"offer", Json{{"kind", "screen"}, {"width", o.width}, {"height", o.height}}}};
@@ -169,9 +168,9 @@ void Screens::sharerSaid(int s, const Json &m) {
     pcScreen_.senderStats(s, out_);
   } else if (m["say"].is("failed")) {
     const bool capture = m["why"].is("capture");
-    if (!capture && !live_) noTds_ = true;
+    const bool other = !capture && noWay();
     const std::string error = capture ? "Capturing: " + m["error"].s() : m["error"].s();
-    loop_.post([this, alive = alive_, s, error, over = capture && live_] { if (*alive) ended(s, over ? "ended" : "failed", error); });
+    loop_.post([this, alive = alive_, s, error, other, over = capture && live_] { if (*alive) ended(s, over ? "ended" : "failed", error, other); });
   }
 }
 
@@ -201,12 +200,22 @@ void Screens::stats(int s, const Json &m) {
   minute_ = {loop_.now(), m};
 }
 
+// A line that never came up won't the next time. One that broke gets another try; twice within a minute, it isn't to be relied on.
+bool Screens::noWay() {
+  const int64_t now = loop_.now(), last = broke_;
+  if (live_) broke_ = now;
+  if (live_ && (!last || now - last > 60000)) return false;
+  if (!noTds_ && on_.log) on_.log("TdStream doesn’t get through here: WebRTC from now on");
+  return noTds_ = true;
+}
+
 // PcScreen decides what comes next: again in a while, or not.
-void Screens::ended(int s, const std::string &status, const std::string &error) {
+void Screens::ended(int s, const std::string &status, const std::string &error, bool otherWay) {
   if (s != sending_) return;
   if (on_.log) on_.log("TdStream " + std::to_string(s) + " " + status + ": " + error);
   if (error.compare(0, 10, "Capturing:") == 0) findMonitors(); // the screen may have another size now
   pcScreen_.sender(s, status, error);
+  if (otherWay) pcScreen_.apply(); // nothing to wait for
 }
 
 void Screens::stop(int s, bool tell) {

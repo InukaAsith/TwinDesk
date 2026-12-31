@@ -252,7 +252,7 @@ None of this runs in the app people have: the engine there is still JavaScript i
 
 | Id | Piece | Today's code | Needs | Taken by |
 |---|---|---|---|---|
-| `share-pick` | Choosing TdStream or WebRTC, and falling back by itself (now: TdStream where both have it) | new | – | |
+| `share-pick` | Choosing TdStream or WebRTC, and falling back by itself | new | – | done: `native-share-pick` |
 | `view-android` | **Written.** Left: a real device, sound, a zoomed-in part in full detail, touches on TdStream's own lane, the phone's own screen going out the same way | – | `sound` | `native` |
 | `sound` | Sound both ways with Opus, in time with the picture | `*/sound.js`, `shared/sound-mesh.js` | – | `native-sound` |
 | `speed` | Measured against others at the same settings: TdStream has to be the fastest. **Not shown yet** | – | – | |
@@ -583,6 +583,19 @@ sound, the Deck, looking for new versions (Update opens the download; `SelfUpdat
   does on Wayland what today's does without KDE's component.
 - **Not tried on a real computer:** real windows, a real Mac's desktops, real browsers' profiles, a real accessibility bus. What the helper and the
   tools are asked is the same as today's.
+
+### share-pick
+
+**Ready to merge** (`native-share-pick`, on top of `native-history`). In `screens` and `pcscreen`:
+
+- **TdStream finds no way:** WebRTC starts at once, where it waited two seconds before, as after a broken capture.
+- **Its line breaks after it came up:** another try; the second time within a minute it's WebRTC, until the next session or another way to the device
+  (cable, Wi-Fi).
+- **Chosen:** `PcScreen::Config::webrtc`. A change starts the picture anew by itself.
+- **For main:** the setting (`pcScreen.webrtc`, say) into `config()` in `app.cpp`, and a row for it on Share screen: today's page has none.
+
+**Tested** on Linux with virtual screens (`native/screen/test/run.sh`, all of it): no way, two breaks, chosen and back, the picture's colours after each.
+**Not tested:** a real firewall, two real computers, a Mac and Windows with this change.
 
 ### share-rtc
 
