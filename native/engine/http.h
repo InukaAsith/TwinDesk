@@ -52,6 +52,7 @@ public:
   std::function<void()> onOpen, onDrain; // onDrain: some of what waited is out
   std::function<void(std::string_view)> onData;
   std::function<void(const std::string &why)> onClose;
+  std::function<void()> onHalf; // set (not with a net): each direction ends by itself. They're through and ours still goes; onClose comes when both are
 
 private:
   class Far;
@@ -62,11 +63,12 @@ private:
   void wants();
   void soon();
   void gone(const std::string &why);
+  bool half(); // they ended it
   void tick();
   Loop &loop_;
   std::unique_ptr<SSL, SslFree> ssl_;
   int fd_;
-  bool connecting_ = false, open_, dead_ = false, paused_ = false, ending_ = false, soon_ = false;
+  bool connecting_ = false, open_, dead_ = false, paused_ = false, ending_ = false, soon_ = false, theirs_ = false; // theirs_: they're through, with onHalf
   bool readForWrite_ = false, writeForRead_ = false; // TLS may need one for the other
   std::deque<std::string> out_;
   size_t at_ = 0, waiting_ = 0; // at_: gone of the first

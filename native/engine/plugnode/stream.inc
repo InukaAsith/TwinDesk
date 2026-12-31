@@ -42,12 +42,13 @@ class Stream extends EE {
       if (e2) s.errored = s.errored || e2;
       if (typeof cb === 'function') cb(e2);
       tick(() => {
-        try { if (e2) this.emit('error', e2); } finally { s.closed = true; if (this._emitClose) this.emit('close'); }
+        try { if (e2) this.emit('error', e2); } finally { s.closed = true; if (this._emitClose) this.emit('close', ...this._closeArgs()); }
       });
     };
     try { this._destroy(e || null, end); } catch (x) { end(x); }
     return this;
   }
+  _closeArgs() { return []; }
   _over() { // both ends through: it goes by itself
     if (!this._auto || this._s.destroyed) return;
     if ((!this._r || this._r.endEmitted) && (!this._w || this._w.finished)) this.destroy();
@@ -97,14 +98,14 @@ const readable = {
     while (r.flowing && r.buf.length && !this._s.destroyed) { const c = r.buf.shift(); r.len -= size(r, c); this.emit('data', c); }
     if (this._s.destroyed) return;
     if (r.flowing === null || r.flowing === false) {
-      if (this.listenerCount('readable') && (r.len || r.ended) && !r.endEmitted && !r.sent) { r.sent = true; this.emit('readable'); }
+      if (this.listenerCount('readable') && (r.len || r.ended) && !r.finishing && !r.sent) { r.sent = true; this.emit('readable'); }
       if (!this.listenerCount('readable') && r.flowing === false) return;
       if (r.flowing === null && !this.listenerCount('readable')) return;
     }
     if (r.ended && !r.len) return this._finishRead();
     this._more();
   },
-  _finishRead() { const r = this._r; if (r.endEmitted || this._s.destroyed) return; r.endEmitted = true; tick(() => { if (this._s.destroyed) return; this.emit('end'); if (this._w && this.allowHalfOpen === false && !this._w.ending) this.end(); this._over(); }); },
+  _finishRead() { const r = this._r; if (r.finishing || this._s.destroyed) return; r.finishing = true; tick(() => { if (this._s.destroyed) return; r.endEmitted = true; this.emit('end'); if (this._w && this.allowHalfOpen === false && !this._w.ending) this.end(); this._over(); }); },
   read(n) {
     const r = this._r;
     r.sent = false;

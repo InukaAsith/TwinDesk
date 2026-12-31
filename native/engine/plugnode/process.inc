@@ -6,8 +6,8 @@ const env = { ...C.env };
 let touched = false;
 const named = win ? (k) => { if (typeof k !== 'string') return k; const l = k.toLowerCase(); return Object.keys(env).find((x) => x.toLowerCase() === l) ?? k; } : (k) => k;
 process.env = new Proxy(env, {
-  get: (o, k) => o[named(k)], has: (o, k) => named(k) in o, deleteProperty: (o, k) => { touched = true; delete o[named(k)]; return true; },
-  set: (o, k, v) => { touched = true; o[named(k)] = String(v); return true; }, getOwnPropertyDescriptor: (o, k) => Object.getOwnPropertyDescriptor(o, named(k)),
+  get: (o, k) => o[named(k)], has: (o, k) => named(k) in o, deleteProperty: (o, k) => { touched = true; delete o[named(k)]; if (k === 'TZ') sys.job('zone', ['']); return true; },
+  set: (o, k, v) => { touched = true; o[named(k)] = String(v); if (k === 'TZ') sys.job('zone', [o.TZ]); return true; }, getOwnPropertyDescriptor: (o, k) => Object.getOwnPropertyDescriptor(o, named(k)),
   defineProperty: (o, k, d) => { touched = true; o[named(k)] = String(d.value); return true; },
 });
 const nil = { value: undefined, enumerable: false, writable: true, configurable: true };

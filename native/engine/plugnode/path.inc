@@ -60,7 +60,6 @@ function make(win) {
       while (k > 0 && is(rest[k])) k--;
       while (k >= 0 && !is(rest[k])) k--;
       if (k < 0) return dev || (top ? sep : '.');
-      while (k > 0 && is(rest[k - 1])) k--;
       const o = rest.slice(0, k);
       return o ? dev + o : dev + rest.slice(0, 1);
     },
