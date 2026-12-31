@@ -160,7 +160,7 @@ Lane::Went Lane::move(double dx, double dy, Totals &t) {
   const int r = td_move(dx, dy, &t.route, &t.mn, &t.cx, &t.cy);
   return r == 1 ? OnLane : r == 0 ? OnSession : Nowhere;
 }
-uint32_t Lane::fence(Totals &t) { return driving_ ? td_fence(&t.route, &t.mn, &t.cx, &t.cy) : 0; }
+uint32_t Lane::fence(Totals &t, bool waits) { return driving_ ? (waits ? td_fence : td_fence_free)(&t.route, &t.mn, &t.cx, &t.cy) : 0; }
 void Lane::event(const std::string &json, uint32_t es) { td_lane_send_event(id_, reinterpret_cast<const uint8_t *>(json.data()), json.size(), es); }
 
 // What these let go comes back through call(), on this thread: it's taken before anything after it.
@@ -192,10 +192,18 @@ void Lane::drain() {
 std::vector<Json> EventOrder::push(const Json &m, bool lane) {
   std::vector<Json> out;
   const double es = m["es"].num();
-  if (!whole(m["es"]) || es <= done_ || held_.count(es) || (lane && es - done_ > kHold)) return out;
+  if (!whole(m["es"]) || through(es) || held_.count(es) || (lane && es - done_ > kHold)) return out;
   held_[es] = m;
-  if (!lane && held_.size() > kWssHold) done_ = held_.begin()->first - 1;
-  for (auto x = held_.begin(); x != held_.end() && x->first == done_ + 1; x = held_.erase(x)) out.push_back(std::move(x->second)), done_++;
+  if (!lane && held_.size() > kWssHold) done_ = std::max(done_, held_.begin()->first - 1);
+  for (auto x = held_.begin(); x != held_.end();) {
+    const Json &after = x->second["ka"];
+    const bool next = x->first == done_ + 1;
+    if (!next && !(whole(after) && after.num() > 0 && after.num() < x->first && through(after.num()))) { ++x; continue; }
+    next ? void(done_++) : void(ahead_.insert(x->first));
+    out.push_back(std::move(x->second)), held_.erase(x);
+    while (!ahead_.empty() && *ahead_.begin() <= done_ + 1) done_ = std::max(done_, *ahead_.begin()), ahead_.erase(ahead_.begin());
+    x = held_.begin(); // one that waited for this may be before it
+  }
   return out;
 }
 
@@ -211,6 +219,7 @@ LanePtr LaneDrive::now() const {
   return l && l == routed_.lock() && l->driving() ? l : nullptr;
 }
 void LaneDrive::reset(uint32_t route) {
+  key_ = 0;
   const LanePtr l = lane_(), was = routed_.lock();
   if (was && was != l) was->route(0); // another device was driven before
   routed_ = l;
@@ -227,13 +236,22 @@ bool LaneDrive::move(double dx, double dy, const Send &send) {
   if (went == Lane::OnSession) send(Json{{"t", "k.mm"}, {"dx", dx}, {"dy", dy}, {"route", uint64_t(t.route)}, {"mn", uint64_t(t.mn)}, {"mc", Json::List{t.cx, t.cy}}});
   return went != Lane::Nowhere;
 }
+static bool heldWithOthers(const std::string &code) { // Shift and the like: a click or a scroll means something else with it
+  for (const char *k : {"Shift", "Control", "Alt", "Meta", "OS", "Fn", "CapsLock"}) if (code.compare(0, strlen(k), k) == 0) return true;
+  return code.empty();
+}
 void LaneDrive::event(const Json &m, const Send &send) {
   const LanePtr l = now();
   Lane::Totals t;
-  const uint32_t es = l ? l->fence(t) : 0;
+  // What it waits for on the other side, and what waits for it (EventOrder).
+  const bool key = m["t"].is("k.kd") || m["t"].is("k.ku"), scroll = m["t"].is("k.wh"), click = m["t"].is("k.md") || m["t"].is("k.mu");
+  const bool free = scroll || (key && !heldWithOthers(m["code"].s()));
+  const uint32_t es = l ? l->fence(t, click) : 0;
   if (!es) return send(m);
   Json x = m;
   x.set("es", uint64_t(es)), x.set("route", uint64_t(t.route)), x.set("mn", uint64_t(t.mn)), x.set("mc", Json::List{t.cx, t.cy});
+  if (free && key_) x.set("ka", uint64_t(key_));
+  if (key || click) key_ = es;
   send(x);
   Json bare{};
   for (const auto &[k, v] : x.map()) if (k != "es") bare.set(k, v);
@@ -280,7 +298,7 @@ void LaneDriven::event(const Json &m, bool lane) {
     Lane::Totals t;
     if (fenceOf(x, t) && t.route == o_.route()) l->fenced(t);
     Json bare;
-    for (const auto &[k, v] : x.map()) if (k != "es" && k != "route" && k != "mn" && k != "mc") bare.set(k, v);
+    for (const auto &[k, v] : x.map()) if (k != "es" && k != "route" && k != "mn" && k != "mc" && k != "ka") bare.set(k, v);
     o_.deliver(bare);
     l->done(uint32_t(std::min(x["es"].num(), 4294967295.0)));
   }

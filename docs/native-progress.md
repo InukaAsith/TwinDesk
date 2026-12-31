@@ -136,7 +136,7 @@ Nothing may hold up the pointer, clicks or keys: not files, the clipboard, a sha
 - **On the network** input has a lane of its own: its own socket and thread, marked urgent (`native/tdfast`). That's so today.
 - **In the engine, taken from it whole:** `KvmInput` (`native/engine/kvminput.h`) takes input from its helper, decides and sends it on the lane, and
   the other way round, without the main thread. Every engine that shares a mouse makes one; no lane is made on the main thread's loop.
-- **Movements, clicks and scrolls each go on a lane of their own**, so that movements stay the fastest. A click still lands where the
+- **Movements, clicks and scrolls each go on a lane of their own** (done, *Handover*, `kvm`), so that movements stay the fastest. A click still lands where the
   pointer was when it was made.
 - **The keyboard gets the priority** as well.
 - **The thread** is `Input` in `native/engine/input.h`: the main thread may wait for it (`ask`), and it only leaves things for the main one (`tell`).
@@ -295,6 +295,9 @@ release tags for the old clients: `git fetch --tags`.
 
 - `kvm`: while the engine's own main thread is stuck and the other computer's lane still answers, that isn't taken for the other computer's
   silence, and the pointer stays there. Today's app would bring it home after two seconds.
+- `kvm`: keys and scrolls don't hold up the pointer, so it may be a pixel or two further on when one arrives; a click is always where it was
+  made. The lane sends the last eight events in each packet instead of four, and asks every 50 ms once an answer is missing while in use
+  (`native/tdfast`; today's helpers get that last part too when they're built again).
 - `kvm`: with one device on Linux, a jump starts the helper's capture (*Found on the way*).
 - `kvm`: files that cross with the pointer are counted by their paths; whether they can be read is looked at off the mouse's thread.
 - Messages before pairing or hello may be 256 KB at most, not 16 MB.
@@ -529,8 +532,10 @@ without the link's encryption, and two are packed in a row when the link is free
   and welcome's `il`; `up`, `down`, `message` for the sessions; `line(id)->heard` whenever a session says something (while `busy` is on it has
   to be asked every 250 ms, as today); settings by `change`, never by writing `kvm` yourself; `shutdown(then)` before the sessions end.
   `Hooks::begin` gets the paths of a drag: what can't be read is found out there, not on the mouse's thread.
-- **Not done:** movements, clicks and scrolls on lanes of their own with the keyboard first (today one socket carries them all, a click with
-  the place the pointer was at); `FileKeys` (job 2) given as `Options::fileKeys`.
+- **Lanes of their own** (`lane.h`, `EventOrder`; `ka` in `docs/protocol.md`): movements wait for clicks only; keys wait for keys and clicks,
+  never for a scroll; scrolls wait for keys and clicks, not for each other; a click, a gesture, Shift and the like wait for all before them.
+  They still share one socket: what held them up was the order, not the socket. An older version keeps the strict order.
+- **Not done:** `FileKeys` (job 2) given as `Options::fileKeys`.
 - **Tested:** 90 made-up scenes a run (24,000 steps: crossings, portals, drags, keys, gestures, monitors that change, links that go, helpers
   that stop) for Linux, Windows and Mac in turn give the same messages, helper calls, saves and log lines in the same order as the JavaScript:
   `test/kvm.js` (several computers) with 20 seeds, `test/kvm1.js` (one device) with 12, and 22 before its last steps were added. Mistakes
@@ -543,7 +548,10 @@ without the link's encryption, and two are packed in a row when the link is free
   `test/kvmreal.sh`, on two X displays with today's two Linux helpers: a real pointer goes over the edge, a click and a key arrive once, and
   it comes back at the height it left.
   **Not tested:** two real computers, Wi-Fi, Wayland, Windows, the Mac's helper.
-- **Ready to merge** once CI says the same. **Next:** the lanes of their own.
+  With 15 of 100 packets lost and the main thread stopped (Linux, one computer), 95 of 100 moves took under 5.3 ms in all of 36 runs; before
+  the lanes of their own, 6 of 12 runs stood still for 0.1 to 1.3 s. `test/laneorder.cpp`: 3000 made-up orders with lost, late and double
+  packets, four mistakes planted, all seen. `run.sh` runs `kvminput` with one packet in ten lost too.
+- **Ready to merge** once CI says the same. **Next:** what `swap` finds when it joins it.
 
 Each piece: what's there, what isn't, where to go on. One heading a piece.
 

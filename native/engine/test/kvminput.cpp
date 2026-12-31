@@ -47,7 +47,7 @@ static int helper() {
     if (cmd == "inject") {
       const Json &ev = m["ev"];
       if (ev["t"].is("k.mm")) x += ev["dx"].num();
-      times.push(Json(Json::List{ev["t"], x, t}));
+      times.push(Json(Json::List{ev["t"], x, t, ev["dy"]}));
     } else if (cmd == "test.go") {
       hand = std::thread([&] {
         Json made = Json::List{};
@@ -72,7 +72,7 @@ static int helper() {
 // ---- the two computers ----
 
 struct Result {
-  double move = 0, rest = 0, worst = 0; // ms; the first two: 95 of 100 were faster
+  double move = 0, rest = 0, worst = 0, moveMost = 0; // ms; the first two: 95 of 100 were faster
   std::string wrong;
 };
 
@@ -217,7 +217,10 @@ static Result run(const char *self, bool several, bool freeze, const Real *real 
   if (!until("through", 5000, [&] { return there; })) return finish();
   if (where[0] != "driving" || where[1] != "driven") out.wrong = "not over any more";
 
-  // Each once, in order, and what isn't a move where the pointer was when it was made.
+  // Each once, and a click where the pointer was when it was made. Movements don't wait for keys and scrolls, so those may find
+  // it further on. In order, but for a scroll that got lost: that one may be passed (lane.h, EventOrder).
+  const bool lossy = getenv("TWINDESK_LANE_LOSS");
+  std::vector<bool> had(kMoves / kEvery);
   std::vector<double> moves, rest;
   const Json::List &t = made.list();
   int x = 0, n = 0;
@@ -228,14 +231,20 @@ static Result run(const char *self, bool several, bool freeze, const Real *real 
       for (const int to = int(c.list()[1].num()); x < to;) if (++x <= kMoves) moves.push_back(at - madeAt(x));
       continue;
     }
-    if (n >= kMoves / kEvery) { out.wrong = "one too many: " + c.text(); break; }
-    if (!c.list()[0].is(other(n)["t"].s()) || c.list()[1].num() != (n + 1) * kEvery) { out.wrong = c.text() + " as number " + std::to_string(n); break; }
-    rest.push_back(at - t[size_t((n + 1) * (kEvery + 1) - 1)].num()), n++;
+    int which = c.list()[0].is("k.wh") ? int(c.list()[3].num()) - 1 : -1; // a scroll says which it is
+    for (int k = 0; which < 0 && k < int(had.size()); k++) if (!had[size_t(k)] && !other(k)["t"].is("k.wh")) which = k;
+    if (which < 0 || which >= int(had.size()) || had[size_t(which)] || !c.list()[0].is(other(which)["t"].s())) { out.wrong = c.text() + " as number " + std::to_string(n); break; }
+    const double off = c.list()[1].num() - (which + 1) * kEvery;
+    const bool click = c.list()[0].is("k.md") || c.list()[0].is("k.mu");
+    if (off < 0 || (off > 0 && click)) { out.wrong = c.text() + " came in another place"; break; }
+    if (!lossy && which != n) { out.wrong = c.text() + " out of turn"; break; }
+    had[size_t(which)] = true;
+    rest.push_back(at - t[size_t((which + 1) * (kEvery + 1) - 1)].num()), n++;
   }
   if (out.wrong.empty() && (x != kMoves || n != kMoves / kEvery)) out.wrong = std::to_string(x) + " moves, " + std::to_string(n) + " others";
   if (out.wrong.empty()) {
     std::sort(moves.begin(), moves.end()), std::sort(rest.begin(), rest.end());
-    out.move = moves[moves.size() * 95 / 100], out.rest = rest[rest.size() * 95 / 100], out.worst = std::max(moves.back(), rest.back());
+    out.move = moves[moves.size() * 95 / 100], out.rest = rest[rest.size() * 95 / 100], out.worst = std::max(moves.back(), rest.back()), out.moveMost = moves[moves.size() * 99 / 100];
     stop = [] {};
     pc[0]->shutdown(nullptr); // the app is closed while it drives: the other one gets its own mouse back
     until("home", 4000, [&] { return where[0] == "home" && where[1] == "home"; });
@@ -257,7 +266,7 @@ int main(int argc, char **argv) {
     const Result calm = run(argv[0], several, false), frozen = run(argv[0], several, true);
     const double most = std::max(calm.move, calm.rest) + 25;
     const auto say = [&](const char *what, const Result &r, bool good) {
-      printf("%s %-14s %-26s moves %.1f ms, clicks, scrolls and keys %.1f ms, the slowest %.1f ms%s%s\n", good ? "ok  " : "FAIL", several ? "several" : "one device", what, r.move, r.rest, r.worst, r.wrong.empty() ? "" : ": ", r.wrong.c_str());
+      printf("%s %-14s %-26s moves %.1f ms, clicks, scrolls and keys %.1f ms, 99 of 100 moves %.1f ms, the slowest %.1f ms%s%s\n", good ? "ok  " : "FAIL", several ? "several" : "one device", what, r.move, r.rest, r.moveMost, r.worst, r.wrong.empty() ? "" : ": ", r.wrong.c_str());
       bad += !good;
     };
     say("nothing else going on", calm, calm.wrong.empty() && calm.move < 100);
