@@ -298,6 +298,7 @@ void MeshServer::authenticate(const Ctx &x, const Who &who, const Json &welcome)
   Json w = welcome;
   w.set("resume", c->resumeKey);
   if (one_) w.set("one", one_->welcome());
+  if (c->tds) w.set("tds", 1);
   if (on_.welcome) on_.welcome(w);
   if (il.kind() != Json::Null) w.set("il", il);
   if (!c->fx.empty()) w.set("fx", c->fx);

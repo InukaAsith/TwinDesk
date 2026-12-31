@@ -26,7 +26,7 @@ public:
     std::function<bool(const std::string &id)> here; // it's connected to our server now
     std::function<Json(const std::string &id)> resolve; // where discovery sees it, or null
     std::function<bool()> tailnet;
-    std::function<void(Json &, bool ble)> hello;
+    std::function<void(const std::string &id, Json &, bool ble)> hello; // more for the hello to that one
   };
   struct Events {
     std::function<void(const LinkPtr &)> add, change, closed;

@@ -196,10 +196,10 @@ Nothing may hold up the pointer, clicks or keys: not files, the clipboard, a sha
 | Android phones, the first part: finding `adb`, pairing (code and QR), connecting, commands, the phones on the network and by cable; programs run on a thread | `native/engine/{adb,program}` | `{linux,windows,mac}/adb.js`, `shared/{adbtrack,adbmdns,adbqr}.js` | `test/adb.js` |
 | A session with a phone: its screen, sound and control through `adb`, or straight over Wi-Fi (Skip adbd); keys, touches, scrolls, its clipboard, app windows, cameras. And the mouse and keyboard through TwinDesk on the phone, and which of the two ways | `native/engine/{scrcpy,phoneinput}` | `{linux,windows,mac}/{scrcpy,android-keys}.js`, `shared/{phoneinput,phonemodes}.js` | `test/scrcpy.js` |
 | The way to a phone: finding it on Wi-Fi, on the cable and in TCP mode, pairing with its code, setting it up, its one control session, letting go of `adb` while nothing uses it, where its sound comes from, the full app onto it, its copies in the background | `native/engine/phonebridge` | `{linux,windows,mac}/{,mesh/}phone-bridge.js` but for the driving, `shared/{adbrest,listenerfix,clippoll}.js` | `test/phonebridge.js` |
-| A phone's screen without wireless debugging, as it sends it itself (not yet handed its requests by the server) | `native/engine/nativescreen` | `shared/nativescreen.js` | `test/phoneapps.js` |
+| A phone's screen without wireless debugging, as it sends it itself | `native/engine/nativescreen` | `shared/nativescreen.js` | `test/phoneapps.js` |
 | A phone's apps in windows, what's under them: whose app it is (work profile, clone), its display's size, turning with it, starting it | `native/engine/phoneapps` | `shared/{phoneusers,appsize,appturn,appstart}.js` | `test/phoneapps.js` |
-| A phone's windows: its screen, its apps, its camera, an iPhone's by cable or through another computer, sound and microphone; their sizes, buttons, keys, swipes, the lock screen, and on the Mac the phone's own screen left dark (not joined yet: *Handover*) | `native/engine/{phoneview,phoneshow,apppanel,phonelock,phonekeys}` | `{linux,windows,mac}/phoneview.js`, `mac/app-panel.js`, `shared/{devadb,phonetype,phonechat,uhidkbd}.js` | `test/phoneview.js` |
-| Calls, Messages, Photos and Files of a phone: what each page asks and gets, a call and where its sound goes, which of several phones it's for, texts marked or deleted, the backup of texts and calls (not joined yet: *Handover*) | `native/engine/phonehub` | `shared/{phonehub,phonehub-link,textbackup,smsmanage}.js` | `test/phonehub.js` |
+| A phone's windows: its screen, its apps, its camera, an iPhone's by cable or through another computer, sound and microphone; their sizes, buttons, keys, swipes, the lock screen, and on the Mac the phone's own screen left dark | `native/engine/{phoneview,phoneshow,apppanel,phonelock,phonekeys}` | `{linux,windows,mac}/phoneview.js`, `mac/app-panel.js`, `shared/{devadb,phonetype,phonechat,uhidkbd}.js` | `test/phoneview.js` |
+| Calls, Messages, Photos and Files of a phone: what each page asks and gets, a call and where its sound goes, which of several phones it's for, texts marked or deleted, the backup of texts and calls | `native/engine/{phonehub,appphone}` | `shared/{phonehub,phonehub-link,textbackup,smsmanage}.js` | `test/phonehub.js` |
 | An iPhone with no app on it, over Bluetooth: its notifications, calls (who, Answer, End, its sound here or there), what it plays, its battery, contacts and past calls, answering its texts, pairing it, and what the TwinDesk app there is told | `native/engine/{ancs,ancspeople,ancscall}` | `shared/{ancs,ancsfeed,ancslog,ancsmanager,ancsapp,ancsbook,ancstext,ancscall}.js` | `test/ancs.js` |
 | Notifications between devices, both ways, with one device and with several: what's sent and shown, quiet hours, apps kept quiet, codes copied, answers and buttons, progress, the cards and capsules of our own, and Linux' own side of it (not joined yet: *Handover*) | `native/engine/{notifs,notifpop,notifrules,notifylinux}` | `{linux,windows,mac}/{,mesh/}notifs.js`, `shared/{notifacts,notifrules,notifpop,notif-guard,notificon,otp,linuxnotify,imgsize}.js` | `test/notifs.js` |
 | Backups of a phone's photos and contacts here, the disk on a thread of its own (not joined yet: *Handover*) | `native/engine/{phonebackup,vcard,inorder}` | `shared/{photo-backup,contacts-backup,vcard}.js` | `test/phonebackup.js` |
@@ -208,15 +208,28 @@ Nothing may hold up the pointer, clicks or keys: not files, the clipboard, a sha
 | The phone's internet here: the proxy (HTTP, SOCKS5) on a thread of its own, this computer's proxy setting on Windows and GNOME, put back after a crash (not joined yet) | `native/engine/{phonenet,weburl,sockets}` | `shared/phonenet.js` | `test/phonenet.js` |
 | Shared folders with a phone, both ways: its folder here as a volume, this computer's there; the servers on a thread of their own (not joined yet) | `native/engine/{foldershare,shareserver,mounter}` | `shared/foldershare.js`, `shared/drive-folders.js` (`forDevice`), the mounters of `*/phonedrive.js` | `test/foldershare.js` |
 | The Mount page: the phone's storage as a drive, through `adb`; whether a phone is on the cable (not joined yet) | `native/engine/{phonemount,usbadb}` | `{shared,linux,windows,mac}/phonedrive.js`, `shared/usbadb.js` | `test/phonemount.js` |
-| The phone window's Screenshot and Record on the disk; the full Android app from the release, checked and kept (not joined yet) | `native/engine/{mirrorsave,androidfull}` | `shared/{mirror-save,androidfull}.js` | `test/phonesave.js` |
-| A phone's calls heard and spoken here: over Bluetooth on Linux (BlueZ, PipeWire), Windows and the Mac (`macshare-calls`), over TwinDesk's own connection, and an iPhone's through the microphone and speaker picked (not joined yet: *Handover*) | `native/engine/{callaudio,callsound}` | `{linux,windows,mac}/callaudio.js`, `shared/{callsound,callbridge}.js` | `test/callaudio.js` |
-| This computer's mouse and keyboard on a phone, for all six versions, with the PIN pad and typing as a hardware keyboard. The app still uses `phonedrive` (one device, Windows' way): see *Handover*, `phones` | `native/engine/phonekvm` | the driving half of `{linux,windows,mac}/{,mesh/}phone-bridge.js`, `shared/{phonewake,phonechat,phonetype,uhidkbd,pinch}.js` | `test/phonekvm.js` |
+| The phone window's Screenshot and Record on the disk; the full Android app from the release, checked and kept | `native/engine/{mirrorsave,androidfull}` | `shared/{mirror-save,androidfull}.js` | `test/phonesave.js` |
+| A phone's calls heard and spoken here: over Bluetooth on Linux (BlueZ, PipeWire), Windows and the Mac (`macshare-calls`), over TwinDesk's own connection, and an iPhone's through the microphone and speaker picked | `native/engine/{callaudio,callsound}` | `{linux,windows,mac}/callaudio.js`, `shared/{callsound,callbridge}.js` | `test/callaudio.js` |
+| This computer's mouse and keyboard on a phone, for all six versions, with the PIN pad and typing as a hardware keyboard. | `native/engine/phonekvm` | the driving half of `{linux,windows,mac}/{,mesh/}phone-bridge.js`, `shared/{phonewake,phonechat,phonetype,uhidkbd,pinch}.js` | `test/phonekvm.js` |
 | tdRTC: WebRTC of our own | `native/tdrtc` | Chromium's | `test/run.sh`: bad lines, and a real Chromium |
 | TdStream: the protocol | `native/tdstream` (Rust) | new | `cargo test`, `tests/real.sh` |
 | One screen shared, both ways, through TdStream | `native/engine/{pcscreen,screen,screens,child}`, `native/screen/tdscreen.cpp` | `pcscreen.js`, `screen.js` (Linux) | `test/pcscreen.js`; `native/screen/test/run.sh`: two engines, the picture read back |
 | A screen through WebRTC, both ways: older versions, phones, browsers | `native/engine/{sender,role}`, `native/screen/rtc` | `sender.js`, `sender-renderer.js`, `monitor.js` (rtc), `swapRole` | `test/sender.js`; `native/screen/test/today.js`: with today's app in a real Electron |
+| KDE's own moving of windows on Wayland: dragged to the edge, on at the other computer, and back; the part in KWin and what installs it stay as they are (on `native-wayland`, not merged or joined yet: *Handover*, `wayland`) | `native/engine/kdemoves*` | `linux/kde/{moves,component,geometry}.js` | `test/kde.js` |
+| One window's picture on Linux, X11 and KDE on Wayland, with its menus, through WebRTC (on `native-wayland`, not merged or joined yet) | `native/screen/kdeframes`, `native/screen/linux/{kde,x11}` | `linux/sender.js` with a window, `linux/kde/{frames,layers}.js` | `native/screen/test/{windows,kdeframes}.js` |
+| The screen on Wayland: the desktop's own picker, asked once until sharing is stopped, and its monitors as Wayland has them (on `native-wayland`, not merged yet) | `native/screen/linux/{portal,portalask,outputs,pipewire}`, `native/engine/screens` | Electron's | `native/screen/test/portal.js`: a real PipeWire and compositor (Weston), a stand-in for the desktop's portal |
+| Extend's virtual monitor on Linux: GNOME, Sway, X11, NVIDIA's driver (on `native-wayland`, not merged or joined yet) | `native/engine/vdd_linux` | `linux/vdd.js` | `test/vdd.js`; `test/vdd-sway.sh`: a real Sway |
 | The window on Linux | `native/shell` | Electron | `test/run.sh` |
 | The window on Windows: WebView2, all that Linux's has, global shortcuts, screen capture in a page | `native/shell/windows` | Electron | `test/run-windows.sh`, in CI |
+| Messages' chat apps from a phone, each phone's kept | `native/engine/chats` | `shared/chats.js` | `test/chats.js` |
+| Keep history: the clipboard's Recent and the notifications, encrypted, and the page's card | `native/engine/history` | `shared/{histkeep,histkeeper}.js` | `test/history.js` |
+| What Search knows of the pages, for plugins | `native/engine/searchindex.h`, made from today's | `shared/search-index.js` | `test/searchindex.js` |
+| The log, crash.log, the verbose log, link-stats | `native/engine/applog` | `shared/applog.js` | `test/debug.js` |
+| Logs of the other devices, kept here | `native/engine/peerlogs` | `shared/peerlogs.js` | `test/debug.js` |
+| Debug between devices: asking, answering, passing on, by the rules | `native/engine/meshdebug` | `shared/meshdebug.js` | `test/debug.js` |
+| The main thread stuck: said, started again | `native/engine/watchdog` | `shared/watchdog.js` | `test/debug.js`, `test/watchdog.cpp` |
+| This computer's debug tools: status, diagnostics, commands, pictures, an update that's sent | `native/engine/debuglocal` | `shared/debuglocal.js` | `test/debuglocal.js` |
+| The Debug tab, phones in it, an update sent to another device, the Local API's debug | `native/engine/debugdesk` | `shared/{debug-start,debug-settings,phone-debug}.js` | `test/debugdesk.js` |
 
 | What a viewer does on the screen, for the helper: pointer, stylus, fingers, wheel, keys | `native/engine/remoteinput` | `windows/remote-input.js` | `test/remoteinput.js` |
 | The Android viewer: TdStream onto a SurfaceView; WebRTC in the page for older computers and when TdStream finds no way | `android/`, `native/tdstream` through the NDK | the page | CI's `android` (an emulator); no real device yet |
@@ -257,7 +270,7 @@ None of this runs in the app people have: the engine there is still JavaScript i
 
 | Id | Piece | Today's code | Needs | Taken by |
 |---|---|---|---|---|
-| `share-pick` | Choosing TdStream or WebRTC, and falling back by itself (now: TdStream where both have it) | new | – | |
+| `share-pick` | Choosing TdStream or WebRTC, and falling back by itself | new | – | done: `native-share-pick` |
 | `view-android` | **Written.** Left: a real device, sound, a zoomed-in part in full detail, touches on TdStream's own lane, the phone's own screen going out the same way | – | `sound` | `native` |
 | `sound` | Sound both ways with Opus, in time with the picture | `*/sound.js`, `shared/sound-mesh.js` | – | `native-sound` |
 | `speed` | Measured against others at the same settings: TdStream has to be the fastest. **Not shown yet** | – | – | |
@@ -273,7 +286,7 @@ None of this runs in the app people have: the engine there is still JavaScript i
 
 | Id | Piece | Today's code | Needs | Taken by |
 |---|---|---|---|---|
-| `shell-mac` | The window and tray on the Mac: WKWebView | `native/shell/linux` is the pattern | – | `native-shell-mac` |
+| `shell-mac` | The window and tray on the Mac: WKWebView. **Done and merged**; what isn't tried is under *Handover* | `native/shell/linux` is the pattern | – | `native-shell-mac` |
 | `preview-win` | TwinDesk 4's preview: today's app under the native window with Node.js, beside an installed TwinDesk (`node windows/installer/build.js native`). For the first try with a real Android tablet | – | – | `native` |
 | `swap` | The engine is the main program; the window starts when opened and ends when closed | `docs/native-shell.md` | most of the above | `native` |
 
@@ -298,17 +311,19 @@ JavaScript and aren't counted. Claim one as in rule 1.
 | `airplay` | AirPlay: an iPhone's screen and sound here (800) | `shared/airplay/*` | `phones-hub` | `native-phones` |
 | `iphone-cable` | An iPhone on the cable: its network, screen, links (1500) | `shared/{iosnet,ios-links,ios-mesh,ios-cable,rzlive,tetherrelay,usbadb}.js` | `phones-hub` | `native-phones` |
 | `iphone-apps` | Signing and putting apps on phones (2300) | `shared/{iossign,iossign-host,devlocal,ios-ddi,apkinstall}.js` | `iphone-cable` | `native-phones` |
-| `plugins` | Plugins, and the interface for other apps (6200) | `shared/plugin*.js`, `shared/{localapi,layout-api,mesh-control-api}.js` | `swap` | |
+| `plugins` | Plugins, and the interface for other apps (6200): the host, the store and the Local API are written (the host on the branch); what the store's plugins use of the computer and of TwinDesk isn't yet | `shared/plugin*.js`, `shared/{localapi,layout-api,mesh-control-api}.js` | `swap` | `native-files` |
 | `web-host` | The browser version's server (1800) | `shared/web/*.js` | – | |
 | `unlock` | Unlocking and locking: from a phone, by nearness, Linux' login screen (2400) | `shared/fullkvm/*`, `linux/fullkvm/service.js`, `shared/{unlock-client,proximity-lock*,locksync}.js` | – | |
 | `cameras` | The virtual camera, a camera shared, photos from a phone (1600) | `*/vcam.js`, `shared/{vcam*,cam-multi,camshare,camera-*,phonephoto}.js` | `phones-adb` | `native-phones` |
 | `terminals` | Terminals and SSH (1500) | `*/{terminal,sshd}.js`, `mac/ssh-client.js`, `shared/term-*.js` | – | |
-| `windows-apps` | Moving windows between computers, Mac Spaces, what runs, monitors' own apps and bars (2600) | `*/{movewin,activity,monitor-*}.js`, `shared/{movewin,mac-spaces}.js`, `mac/{space-switch,display-shots}.js` and `*/pcapps.js`, `mac/appsend.js`, `shared/{browsertabs,docfind}.js` | – | `native-windows-apps`: all but KDE's own moving on Wayland, see *Handover* |
+| `windows-apps` | Moving windows between computers, Mac Spaces, what runs, monitors' own apps and bars (2600) | `*/{movewin,activity,monitor-*}.js`, `shared/{movewin,mac-spaces}.js`, `mac/{space-switch,display-shots}.js` and `*/pcapps.js`, `mac/appsend.js`, `shared/{browsertabs,docfind}.js` | – | `native-windows-apps`; KDE's own moving on Wayland: `native-wayland`, written |
 | `send-to` | Send to, File Shelf, a QR code to share, Rezume, Explorer's menu (2500) | `*/sendto.js`, `windows/{explorer,shellmenu}.js`, `shared/{file-shelf,qrshare*,rezume-*,pad-share}.js` | `files-receive` | |
 | `alerts` | Pop-ups, what's shown over the screen, battery and other alerts, Flick (2500) | `*/hud.js`, `shared/{notifpop,callpop,*-alerts,flick-*}.js` | – | |
-| `history` | Chats, history, search, the timeline (1500) | `shared/{chats,histkeep,histkeeper,timeline,search-index}.js` | – | |
-| `debug` | The Debug tab, logs, a device's log on another (2600) | `shared/{debuglocal,meshdebug,devctl,applog,peerlogs,watchdog}.js` | – | |
-| `system-bits` | The tray's menu, starting at login, the firewall, gamepads, KDE's own parts (about 2000) | `shared/traymenu.js`, `*/{autostart,login,firewall,gamepad}.js`, `linux/kde/*` | – | |
+| `history` | Chats, history, search, the timeline (1500) | `shared/{chats,histkeep,histkeeper,timeline,search-index}.js` | – | done: `native-history`. The timeline and the search box run in the page and stay as they are |
+| `debug` | The Debug tab, logs, a device's log on another (2600) | `shared/{debuglocal,meshdebug,devctl,applog,peerlogs,watchdog}.js` | – | `native-debug`: about four fifths written. Left: `devctl` (the other device's controls on Overview) with `appinfo`, `perf`, `devadb`, and `devlocal` of `iphone-apps`, which is its other half |
+| `debug` | The Debug tab, logs, a device's log on another (2600) | `shared/{debuglocal,meshdebug,devctl,applog,peerlogs,watchdog}.js` | – | `native-debug`: about four fifths written. Left: `devctl` (the other device's controls on Overview) with `appinfo`, `perf`, `devadb`, and `devlocal` of `iphone-apps`, which is its other half |
+| `several` | Several devices at once in the app: what ties the finished pieces together (about 4,700). **`hub` is done** (a session for each device whoever dialled, who's linked to whom, the selected one, introducing two that aren't linked: `hub.js`, `session.js`, `autojoin.js` and the registry of `mesh.js`; `test/hub.js` runs whole computers, C++ and today's in every mix). **Joined** (`appseveral`, `app.cpp`; `test/app-several.js`: three of the app on one computer): General › Multi-device switches it, `mesh/app.html` is its window, and the helper for several sides runs. Each device at once: pairing and introducing, the clipboard, files (now, or once it's back), copied files, screens both ways, sound, notifications, the deck, the map and the pointer over each side. Every phone has its screen, apps, wireless debugging, pointer and chats of its own at the same time (`test/app-phones.js`); the pages show the selected one, else the one that connected last; calls, messages, photos and files are that one's, and stay with a phone while it has a call (`phonehub-link.js`). Wi-Fi made when it's needed goes with the selected device. Left: `mesh-mgr`, `mesh-edges` (the matrix), `mesh-graph`, sharing a phone's screen through another computer, the Debug tab, what each may do with the others (`pairsync`) | `*/mesh/{hub,session,autojoin,main,ipc}.js`, `shared/{mesh,mesh-mgr,mesh-graph,mesh-edges}.js` | – | main: begun |
+| `system-bits` | The tray's menu, starting at login, the firewall, gamepads, KDE's own parts (about 2000) | `shared/traymenu.js`, `*/{autostart,login,firewall,gamepad}.js`, `linux/kde/*` | – | `native-wayland`: next, not begun |
 
 ### Later
 
@@ -412,13 +427,27 @@ release tags for the old clients: `git fetch --tags`.
   What a failed copy left in Applications is removed (*Found on the way*). An answer of GitHub's that can't be read is said so in plain words.
 - `updates` on Linux: the desktop's proxy is taken from GNOME's settings or KDE's file when it's one address; one found by a script (PAC) isn't.
 
+- `pcscreen` on Wayland: a first share whose TdStream line doesn't come up goes over to WebRTC, as elsewhere (`otherWay`). The desktop isn't asked again.
+- The monitors on Wayland are read from the compositor, not through SDL, which gave other numbers with a scale.
+- An app window's menus go out as H.264 also where its window is H.265, and an H.265 window too small for the encoder is sent at twice its size.
+
+- `history`: sealing, its files and the keychain's question are on a thread of their own. When no key can be made, the page says that history can't
+  be kept and it's off, where today's app stops at its start. What was still being opened when Clear is pressed doesn't come back.
+- `history`: `chats.json` is written off the main thread.
+- `applog`: lines are written by a thread of their own; a crash waits until they're in the file.
+- `watchdog`: what's said about a stuck TwinDesk has its own memory and the computer's, not Electron's list of processes.
+- `debuglocal`: a command sent from another device that waits for something typed ends at once; today's runs into its time limit. On Windows it's run from a
+  file, so its quotes stay as they are. Without systemd, a line of the system's log with no time stays, as today's comment says it should.
+
 ## Joined to the app, and not
 
 `native/engine/app.cpp`, one device at a time. **In:** window, tray, settings, pairing both ways, the screen both ways, mouse and keys, clipboard, files,
 sound, the Deck, looking for new versions (Update opens the download; `SelfUpdate` waits for 4.0's installer), Linux's keyring, notifications (`appnotifs`), files dragged
-over the edge and Linux's file manager (`dragin`, `fm`), the notice on the screen and the glow at the edge (`apphud`), Bluetooth and its Wi-Fi (`appnear`), an iPhone with no app on it and the call window (`appiphone`, `appcallwin`).
-**Merged, tested by itself, not in the app:** `phonebridge`, `phonekvm`, `phoneview`, `phoneapps`, `nativescreen`, `phonehub`, `callaudio` (but an iPhone's),
-`callsound`; `appwindows`, `macspaces`, `displayshots`, `front` (one window can't be captured yet, and `peerapps.js` isn't ported);
+over the edge and Linux's file manager (`dragin`, `fm`), the notice on the screen and the glow at the edge (`apphud`), Bluetooth and its Wi-Fi (`appnear`), an iPhone with no app on it and the call window (`appiphone`, `appcallwin`),
+a phone's calls, messages, photos and files (`appphone`; what it leaves out is in `native-handoff.md`), a phone's chats and Keep history (`chats`, `history`),
+an Android phone through `adb`: its screen, apps, camera, mouse and keys on it (`appandroid`; what it leaves out is in `native-handoff.md`),
+the log in today's files and words (`applog`), and the watchdog that starts a stuck TwinDesk again (`watchdog`).
+**Merged, tested by itself, not in the app:** the Debug tab and the other devices' logs (`debuglocal`, `debugdesk`, `meshdebug`, `peerlogs`): they come with several devices, as today; `LinkStats`; `appwindows`, `macspaces`, `displayshots`, `front` (one window can't be captured yet, and `peerapps.js` isn't ported);
 `plugmodel`, `plugstore`, `localapi`; several devices
 (`meshserver`, `links`, `meshkvm`, `filesmesh`, `soundmesh`, `clip`); the Mac (`app.cpp` is Windows' and Linux'). How to join each is under *Handover*.
 
@@ -456,14 +485,16 @@ over the edge and Linux's file manager (`dragin`, `fm`), the notice on the scree
   browser, a bad line (tdrtc's own tests have those), H.265, two real computers. The Mac's part is built and tried by CI only.
 - `share-rtc`: a Mac's `tdscreen` has Homebrew's OpenSSL in it, built for the builder's macOS: a release needs one built for macOS 13.
 - `share-rtc`: relays (`ice`: the USB cable, one port) come with `oneport`, sound with `sound`, app windows (the picture's border,
-  KDE's frames) with their own piece; the viewer's F9 numbers, frame generation and Smooth are for its window's bar.
-- `share-one`: Wayland's picker (the portal over D-Bus; `pcscreen` has its side of it, `pipewire.cpp` takes the stream), the virtual
-  monitor for Extend (`vdd.js`; until then Extend is Mirror, as where a desktop can't add one), sound (`sound`), pointer and
+  KDE's frames) are done for Linux (*Handover*, `wayland`), not for Windows and the Mac; the viewer's F9 numbers, frame generation and Smooth are for its window's bar.
+- `share-one`: the virtual monitor for Extend on Linux is there, not joined (*Handover*, `wayland`; until then Extend is Mirror, as where a
+  desktop can't add one). Not there yet: sound (`sound`), pointer and
   keys from the viewer's window (`kvm`), its bar, full screen and Playback › Steady, several streams of multi-device, Windows.
 - `share-one`: a monitor's id is its name on Linux, Electron's number before: a chosen monitor has to be found again by `swap`.
 
 ## Found on the way
 
+- `test/ble.js` (as a host, seed 86) and `test/meshserver.js` ("silence", Linux) failed once each beside other work and passed when run again by
+  themselves: they come and go. For their owners.
 - `foldershare.js`: a phone that comes back while its folder is still being unmounted (up to 15 s after it went) is told where this computer's folder is, and then that server is
   closed. Also: a whole disk as the shared folder shows nothing, and a phone that goes in the middle of a file leaves the file manager's request open for good.
 - `phonedrive.js`: the Mount page switched off while it's still mounting leaves a volume without a server, which hangs the file manager.
@@ -586,6 +617,28 @@ over the edge and Linux's file manager (`dragin`, `fm`), the notice on the scree
 - **Not tried on a real computer:** a real OBS, a Mac's desktops, a real screen's brightness, Bluetooth. What is asked of the helper and the tools
   is the same as today's; what they do with it is their own code, unchanged.
 
+### wayland
+
+**Written, on `native-wayland`. Not ready to merge yet:** the whole test runs with the newest `native` in it, and GitHub's, are still to come.
+
+- **KDE's moving** (`KdeMoves`, hooks at the top of `kdemoves.h`), one for the app and before every `AppWindows`, which gets it as `Hooks::kde` with `device` and
+  `geometry`. `act("check")` at the start if moving is on, `suspend` when locked or asleep, `modeChanged` with the mouse's, `quit()` at the end.
+  The package has to bring `linux/kde`'s `bridge.py`, `component.py`, their neighbours and `kde-capture`, as today's.
+- **A window's picture:** `AppWindows`' `start` is `Screens::window(opts)`, with `windowInset`, `windowGeometry`, `windowStop`, `windowLive`; its news comes by
+  the hooks `windowState` and `windowStats`; `kdeCapture` is `KdeMoves::binary`. **Linux only:** Windows and the Mac can't capture one window yet.
+- **Extend:** one `Vdd` for all devices: `Vdd(loop, Vdd::here(data, packaged), hooks)`, `Vdd::real(loop)` with `ask` and `change` added; `check()` at the
+  start; `Screens::Hooks::extend = [&](auto &h) { vdd.join(h); }`. The settings page's Install and Remove are `install()` and `remove()`, its state `view()`.
+  The .deb brings the files of `Vdd::files`.
+- **The picker** needs nothing but the hook `popup`, which says what to choose. `tdscreen portal` holds what was picked, for all devices, until sharing stops.
+- **The package depends on** `libxcomposite1`, `libglib2.0-0`, `libwayland-client0` and `libpipewire-0.3-0` too.
+- **Merging with `native-share-pick`:** its `Screens::ended(..., otherWay)` calls `sender()`, then `apply()`: on Wayland that gives up on a first share. There it
+  has to be `pcScreen_.otherWay(s)` instead of both.
+- **Tested:** `kdemoves` and `vdd` against today's JavaScript with random scripts; the picker with a real PipeWire and Weston, the picture read back: asked once,
+  kept through another size, a killed capture, a new connection and WebRTC, asked again after Stop, a person who says no, the desktop ending it, a desktop that
+  remembers nothing, and none at all; the memory checkers on. Extend's monitor on a real Sway.
+- **Not tested:** a real KDE or GNOME (KWin, their portals and Mutter's monitor are stand-ins), X11's virtual monitor and NVIDIA's on a real card, two real computers.
+- **Next:** `system-bits`, then `unlock`.
+
 ### windows-apps
 
 - On `native-windows-apps`, one to one with today's, with `native-deck` merged in (`js::when` moved from `deckagents` to `jstext.h`).
@@ -603,10 +656,22 @@ over the edge and Linux's file manager (`dragin`, `fm`), the notice on the scree
   stream (`share`), with the options today's gives. **The Linux package has to depend on `libsqlite3-0`**: a Chromium browser's
   history is read with it when it's there (Windows and the Mac have their own). `Front` has to end before the loop.
 - `monitor-{apps,bar,drop,input}.js` are the viewer window's own page: they stay JavaScript.
-- **Not moved:** KDE's own moving on Wayland (`linux/kde/`, `kdeMoves` in `linux/pcapps.js`): it goes with KDE's frames. Until then `AppWindows`
-  does on Wayland what today's does without KDE's component.
+- KDE's own moving on Wayland came after: *Handover*, `wayland`.
 - **Not tried on a real computer:** real windows, a real Mac's desktops, real browsers' profiles, a real accessibility bus. What the helper and the
   tools are asked is the same as today's.
+
+### share-pick
+
+**Ready to merge** (`native-share-pick`, on top of `native-history`). In `screens` and `pcscreen`:
+
+- **TdStream finds no way:** WebRTC starts at once, where it waited two seconds before, as after a broken capture.
+- **Its line breaks after it came up:** another try; the second time within a minute it's WebRTC, until the next session or another way to the device
+  (cable, Wi-Fi).
+- **Chosen:** `PcScreen::Config::webrtc`. A change starts the picture anew by itself.
+- **For main:** the setting (`pcScreen.webrtc`, say) into `config()` in `app.cpp`, and a row for it on Share screen: today's page has none.
+
+**Tested** on Linux with virtual screens (`native/screen/test/run.sh`, all of it): no way, two breaks, chosen and back, the picture's colours after each.
+**Not tested:** a real firewall, two real computers, a Mac and Windows with this change.
 
 ### share-rtc
 
@@ -629,7 +694,11 @@ Each piece that stops halfway: what's there, what isn't, where to go on. One hea
 
 ### phones
 
-Branch `native-phones`, with `native` merged in. **Ready to merge:** everything under *Done* stands by itself; nothing of it is joined to the app yet.
+**Where it stands (31 December 2026).** Written there, **but never pushed**: no branch on GitHub has them (looked at on 31 December), so nobody can join them until whoever wrote them pushes: `phonebackup`, `vcard`, `phoneout`, `phonetray`, `tether`, `phonenet`, `sockets`, `foldershare`,
+`shareserver`, `mounter`, `mirrorsave`, `androidfull`, `usbadb`, `phonemount`. Their rows under *Done* mean written and held against today's code on Linux, not joined to the app. The branch's
+suite is running again with the newest `native` in it; push follows, then GitHub's word on Windows and the Mac. Claimed, not begun: `cameras`, `iphone-cable`, `airplay`, `iphone-apps`.
+
+Branch `native-phones`, with `native` merged in. What's in `native` already stands by itself; the newer pieces are **ready to merge** once the suite and GitHub have passed.
 
 - **Done:** `adb`, `program` (a program run once or for long, its output, a time limit; Node's `execFile` and `spawn`).
 - **Tested** (`test/adb.js`, in `run.sh` and `engine-mac`): against today's three `adb.js` with a stand-in for `adb`: 9,354 answers a run. The network
@@ -646,10 +715,7 @@ Branch `native-phones`, with `native` merged in. **Ready to merge:** everything 
 - **Tested** (`test/phonebridge.js`, in `run.sh`, `run-windows.sh` and `engine-mac`): today's six, with the real `adbrest`, `listenerfix`, `clippoll` and
   `phonemodes` under them, against ours: phones that come and go, `adb`'s answers in any order of events, settings, windows, codes, time. After
   every step what it did and in which order, what the page shows and what the pointer's half knows. The phone, `adb` and scrcpy are made up.
-- **For main: two pieces drive a phone now.** Yours, `phonedrive` (untouched, still what `app.cpp` uses), and `phonekvm`, written at the same time
-  before I saw it. `phonekvm` is held against all six files (one device and several, Linux, Windows and the Mac) and has what `phonedrive` leaves
-  out: the PIN pad, the lock check, typing as a hardware keyboard, Touch ID's bar. To switch: `PhoneKvm` in place of `PhoneDrive` in `crossing()`,
-  `handle` for `message`, `know` for `phone` and `settings`, `up` and `drop` for `control`. Then `phonedrive.*` can go. Yours to decide.
+- **Joined** by `appandroid`; `phonedrive`, main's own first piece for this, is gone.
 - **To join `phonebridge`:** `Calls` from `PhoneBridge::of(adb)`; `Hand::know` posted to `PhoneKvm::know`; `Hand::session` makes a control-only `Scrcpy` on input's
   loop, and its end comes back with `ended`. `Hooks::views` is `phoneview` below.
 - **Done, under the phone's windows:** `nativescreen` and `phoneapps` (the table above). To join `nativescreen`: a POST on `NativeScreens::kPath` whose header names one goes
@@ -666,8 +732,8 @@ Branch `native-phones`, with `native` merged in. **Ready to merge:** everything 
   Dock, a plugin's turned window (`size` in `phoneview.js`).
 - **Done:** `phonehub`, on the main thread: `PhoneHub` and `HubLink` (several devices: which phone it's for). `test/phonehub.js` holds it against today's
   `phonehub.js` and `phonehub-link.js`, with the real `textbackup` and `smsmanage` under them; every line of it is reached. What stands beside it is made up.
-- **To join `phonehub`:** what's beside it are small classes in `phonehub.h`, each made when first needed: `Audio` (`callaudio.js`), `Sound` (`callsound.js`), `Part`
-  (`foldershare`, `tether`, `phonenet`), `Backup` (photos, contacts), `Out` (`phoneout`). None is written yet; one that's missing is left out as on a computer
+- **Joined** with one device (`appphone`). For the rest of `phonehub`: what's beside it are small classes in `phonehub.h`, each made when first needed: `Audio` (`callaudio.js`), `Sound` (`callsound.js`), `Part`
+  (`foldershare`, `tether`, `phonenet`), `Backup` (photos, contacts), `Out` (`phoneout`). `Audio` is joined, `Sound` is written, the others aren't; one that's missing is left out as on a computer
   that hasn't it. With several devices, `HubLink` gives it its phone, `held` is `bool(hub.call())`, and `refresh` follows a call's end. `Hooks::readable` and `copy`
   get a photo's bytes (up to 30 MB) and an answer now: read its header there, and make the picture for the clipboard on a thread.
 - **Done:** `ancs`, `ancspeople`, `ancscall`, on the main thread. `test/ancs.js` holds all three, joined as `main.js` joins them, against today's eight files:
@@ -686,8 +752,7 @@ Branch `native-phones`, with `native` merged in. **Ready to merge:** everything 
   `test/callaudio.js` holds them against today's files, with answers in any order; the programs under them are tried for real too.
 - **To join `callaudio`:** these are what `PhoneHub::Hooks::audio`, `sound` and `AncsCalls::Hooks::audio`, `bridge` make. Linux: `CallAudioLinux::programs(loop)`, for an iPhone
   with `picks`. Windows: `callProgram(loop, macshare-calls.exe)`, `CallAudioWindows::registers`, `guard` and `picks` for an iPhone, one `no` for both, and none in the Store's
-  version. `CallSound::phone` fills in what goes through `adb`; its `begin` and `end` are `AdbUse`'s. Still to make: the two hidden windows, `CallSound::Window` (`callsound.html`: it plays
-  and gives the microphone, 16-bit sound both ways) and `CallBridge::Window` (`callbridge.html`). `callring.js` belongs to the call window's page and stays as it is.
+  version. `CallSound::phone` fills in what goes through `adb`; its `begin` and `end` are `AdbUse`'s. **Joined**, with their two hidden windows (`AppAndroid::sound`, `appiphone`). `callring.js` belongs to the call window's page and stays as it is.
 - **Done:** `phonebackup`: `PhotoBackup` and `ContactsBackup`, for `PhoneHub::Hooks::backup` and `contacts`; `backupOn` and `contactsOn` are their `on(file)`. Their own files are
   `photo-backup.json` and `contacts-backup.json` in the settings folder, as today. `can` is `settings.hub.media` and `hub.state()["media"]["backup"]`, `state` is
   `hub.state()["contacts"]`; `expect` is `Receivers::expect` with `backup` set and its `on`. `PhoneHub` hands on `contacts.dump` now.
@@ -711,7 +776,7 @@ Branch `native-phones`, with `native` merged in. **Ready to merge:** everything 
   `mount` say is made up), no real phone, no download from GitHub. `phonemount`'s real requests run on Linux only.
 - **The whole suite, seed 412345, before `phonemount`:** part 2 passed. Part 1: `notifs` failed by a race in its test (two scripts wrote into one file; mended). Part 3: `meshserver`'s "silence
   (mac)" once, a matter of milliseconds; not run again yet. Part 4: `joined` left a `.macshare-part`; `native` without this branch does so too with that seed (once in three runs; mine: once in four), so it's open for `files`.
-- **CI:** `engine` and `engine-mac` were cut off at 15 minutes, so they said nothing; they have 30 now, and `engine-windows` 40. `engine-mac` lost `CXX` between two steps: no phone's test had run on the
+- **CI:** `engine` and `engine-mac` were cut off at 15 minutes and never got to their end; on `native-phones` they have 30, and `engine-windows` 40. `engine-mac` lost `CXX` between two steps: no phone's test had run on the
   Mac since the pieces were merged (`native` has mended that by itself meanwhile).
 - `http.h`: `tlsServer`, `HttpServer::onAccept`, `Asked::start`, `HEAD` in `HttpClient`. `Program`: `write`, `pause` and `flow`, for a program that's given or says more than fits in memory.
 - `Program::letGo` (new): a program whose stdin was held open has it closed.
@@ -845,6 +910,35 @@ now says when it happens). A PNG cut short is refused there too, as Electron doe
 - Other than today's, on purpose: Linux and the Mac do as Windows does where today's could lose a file: temp files with random names (two
   files of one name at once went into one temp file), and nothing is placed on a name that another file is on its way to.
 
+**Where it stands (31 December 2026).** Done: `files-mesh`, `files-receive`. In progress: `plugins`. Claimed, not begun: `folders`. After it `send-to` and
+`alerts`, not claimed yet. On the branch and not in `native`: `a50265e5` and `21ab6a63` (`plughost`, `plugrun`, `plugctx.h`, `quickjs/`, `plugins`, `plugget.h`). Not ready to merge.
+
+GitHub, run 52910494931 (`21ab6a63`): `engine-windows`, `engine-mac` and `safe` failed, `engine` was cut off after its 15 minutes. Of this job's:
+- Windows, `filesmesh.js` "cancels, hub and devices, js,cpp": 16777216 bytes had come where 9437184 were expected. Not looked into.
+- Windows, `localapi.js`: `DELETE /v1/clipboard` with a body: ours answered 404, today's was cut off (code 0). Not looked into.
+- Windows, `files.js` "stopped fx2, cpp,js: waited for unsent", once, in run 52876074983. Not looked into.
+- The Mac: this job's tests passed there; it stopped at a line of the workflow that `native` has fixed since. `plughost`, `plugins` and `plugmodel` passed on Windows.
+
+**Plugins and the Local API** (row `plugins`; no Node is shipped: the store's plugins run unchanged, in our own small script engine, and may move to C++ one by one later)
+- `plugmodel`: `shared/plugin-model.js`. `plugstore`: the store's signed list and a package's files, unpacked off the main thread; downloads are left to `fetch.h`.
+- `localapi`: `shared/{localapi,layout-api,mesh-control-api}.js`. Not there: the `twindesk-notify` launcher and `runtime`.
+- `plughost`: `shared/plugin-host.js`: who may use a plugin, what the person allows first, settings, pages, the same plugin on other computers.
+- `plugrun`, `plugctx.h`, `quickjs/`: a script runs in a program of its own, which is TwinDesk's own exe started again. Nothing else is started or
+  fetched for it, so nothing new for a virus guard to see. One that hangs, falls over or fills its memory (512 MB) takes nothing with it.
+- `plugins`: `shared/plugins-app.js`: `plugins.json`, install, update, uninstall, by hand, themes, and what the Plugins window and the main one ask (`fromWindow`,
+  `fromMain`: ipc `plugins`). The same files, so either app goes on with the other's. `plugget.h`: its downloads, through `fetch.h`; `storeGet` itself wasn't tried.
+- **To join it (main):** first in `main()`: if the first argument is `plugin`, `return td::plug::runScript();`. One `Plugins` with
+  `Hooks::host.command` = this program and `plugin`, `get` = `storeGet(loop)`, `seal`/`unseal` of `safe.h`; the session's and mesh's `plugin.hi` and `plugin` to `message()`, `up` and `down` with each device.
+- A script has: `peer`, `devices`, `notify`, `open`, `files`, `clipboard`, settings, secrets, pages, cards, timers, its own files with `require('./…')`.
+  Not yet: peer files and streams, phone pages, and the rest of `plugin-services.js` (actions, control, window, screen, input…); a plugin that needs
+  one of those is refused, with that reason. So none of the store's 13 plugins runs whole yet.
+- **Being written, not pushed, never run:** what the plugins ask of Node, as our own modules inside the engine: `fs`, `path`, `os`, `crypto`, `http(s)`, `net`, `tls`,
+  `dgram`, `zlib`, `child_process`, `worker_threads`, `stream`, `fetch` and the like (`plugfiles`, `plugsys`, `plugwatch`, and the modules in JavaScript). `Program`,
+  `Fetch` and `Wire` get a few additions for it. Then `ELECTRON_RUN_AS_NODE=1` with a file runs that file, as the AI bridge and the command line do.
+- **Next:** build those in and run the plugins' own tests in our engine, held against Node; then the rest of `plugin-services.js`; then the row `folders`.
+- Tested: `test/plugins.sh` (in `files.sh`, and on Windows): the same random steps with today's, on three computers at once for `plughost`; scripts
+  that hang, fail or fill memory. Not tested: in the app, on real computers.
+
 **Tested**
 - `test/files.sh` (in `run.sh`; on macOS the CI job `engine-mac`): C++ and today's JavaScript in all four pairs of host and guest: sizes,
   many at once, missing and changed files, wrong tokens, refused, cancelled, cut, stalled, gone on with, broken requests and
@@ -882,9 +976,72 @@ to the session's port, as that port is `web`'s; once for each connection, not fo
 **What comes next, in this order**
 1. Joining several devices and what's dragged to the app (main).
 
+### shell-mac
+
+**Ready to merge** (`native-shell-mac`; the code is merged already, this adds the words). `native/shell/mac`: how it's put together, how to
+build it and what isn't there yet is in `docs/native-shell.md`.
+
+- **Changed in the shell's shared parts** (`native/shell/node`), all behind the Mac: keys the engine sees first, vibrancy, the menu bar's
+  picture by its file, menus' hidden shortcuts, `app.dock` that knows whether it's shown, `safeStorage` with the Keychain's password. For all three:
+  a click in a menu that was replaced while it was open still counts.
+- **Tested** on GitHub's Mac, also with the address and undefined-behaviour checkers: everything the Linux shell's test has; glass, the three buttons over the page,
+  full screen, minimized, the shape kept, keys held and let through, the Bin, stay awake, the menu bar; 20 windows opened and closed with the
+  memory as before. Today's whole Mac app starts under it, a stand-in device connects, it quits.
+- **Not tested:** a person's hand on it. A notification really shown and answered (GitHub's Mac has nobody to allow it), dragging files in
+  and out, the colours of the menu bar's picture, two monitors, Spaces, sleep, the lock screen, another program's full screen under ours, macOS 12 to 14.
+- **For main:** `mac/build-app.sh` still packs Electron. A `TwinDesk.app` with this needs the program and `node` in `Contents/MacOS`, today's
+  `Contents/Resources/app` with `native/shell/{node,page}` in it, and the usage strings `build-app.sh` gives Electron (`dist/extra.plist`).
+
+### history
+
+**Ready to merge** (`native-history`, on top of `native-shell-mac`). It reads and writes the files of today's app; nothing has to be moved over.
+
+- `history.*`: the sealing, the files and the question to the keychain are on a thread of its own, started only when Keep history is on. Today the whole
+  app stands still while the keychain asks.
+- `chats.*`: the conversations are written off the main thread (`Hooks::away`, for example through `Disk`).
+- **The timeline and the search box aren't in C++ and needn't be:** `timeline.js` and `match()` of `search-index.js` are used by the page alone.
+  Only the list of pages, which plugins ask for, is in the engine: `searchindex::forApp`. After a change to `search-index.js`:
+  `node native/engine/test/searchindex.js --write`; the test says so when it was forgotten.
+- **In the clipboard** (`clip`, `clipone`) three small things came to it: `Hooks::remembered`, `Hooks::cleared` and `recent()`.
+
+**For main:** one `HistoryKeeper(data, HistKeep::wrap(safe), hooks)`, with a `Safe` of its own, as it's asked on another thread. `ClipOne`'s `remembered`
+and `cleared` go to it, `Notifs`' `fresh` and `cleared` too; `clips`/`putClips` are `recent()`, `notifs`/`putNotifs` are `Notifs::history`. The page's
+`history` is `act`, its answer comes in `done`; `state.history` is `view()`. `Chats(loop, solo, data, hooks)`: `chat.*` to `message`, `state.chats` is `view()`,
+`stop()` at quit. Several devices: `welcome` also for those connected already.
+
+**Tested** (in `run.sh`, with the checkers): both against today's classes, thousands of made-up steps, each going on with the files the other wrote:
+broken lines, a keychain that says no, quitting right after a copy, older days dropped, 130 conversations at once, pictures sent and answered. Both
+clipboards again, with a history on them.
+**Not tested:** a real phone's chats; the real keychain's question (its sealing is `keyring`'s test).
+
+### debug
+
+`applog`, `peerlogs`, `meshdebug`, `watchdog`, `debuglocal`, `debugdesk`: written (`native-debug`, with `native-share-pick`,
+`native-history`, `native-shell-mac` and `native` of 31 December in it). **Not ready to merge as a whole yet.**
+**Next step:** `devctl`, `devctl-mesh`, `appinfo`, `perf`, `devadb` and `devlocal`: read, nothing of them written. After that `web-host`, then `terminals`; neither is claimed yet.
+
+**For main:**
+
+- `Watchdog::cameFrom()` first of all, before the lock that keeps one TwinDesk running. Then `AppLog(data / "logs", …)` in place of `file_` in `app.cpp`,
+  `started()`, `cameFrom()`'s answer said, and `Watchdog(loop, log, {command})`. A crash of our own: `AppLog::crash`.
+- One `DebugLocal`: `away` is `Disk::run`; `updateKind`, `updateFits`, `install` are `SelfUpdate`'s (`quitMs` into its `System`); `part()` for each of
+  `device`, `sessions`, `peers`, `quiet`, `kvm`, `graph`, `fullkvm` (`debug-start.js` says what's in them). `shot` gives a display's PNG: Windows, the Mac and
+  X11 (Wayland's tools are in it).
+- One `DebugDesk`: `dbg.*` and `phone.dbg.res` go to `message`; the page's `debug` is `view()`, its questions `ask()`, its switches `next()`, kept
+  through `debugging::normalize`; `LocalApi`'s `debug` hook is `api()` (reply with what it says). A verbose log that was on: `AppLog::verbose` at the start.
+- `PeerLogs`: `log.get` and `log.data` to `message`.
+
+**Tested on Linux** (with the checkers; the lines are in `run.sh`): each against today's classes in thousands of made-up steps, the files to the byte.
+Diagnostics with stand-ins for the system's programs that say anything, fail, are missing or are killed; updates sent in pieces, spoilt, sent twice, started
+over and installed. A program that really hangs: said, started again twice, the third time only ended.
+**From main (31 December):** merged; `applog` and `watchdog` are in the app (frozen on purpose under the real window on Linux: it started again by itself). The rest waits for several devices. For the
+owner: `test/debugdesk.js` with 40 rounds, seed 77, differs once: a phone that leaves while it's asked, `connected` false in today's and true in ours.
+**Not tested:** Windows and the Mac: CI builds and tests these pieces there (`engine-windows`, `debug-mac`), with `history` and `chats`, but no run has got to its
+end yet. The whole of `run.sh` since `native` was merged in. Two real computers; a Windows computer's own programs and scripts; a picture of the screen.
+
 ### keyring
 
-**Ready to merge** (`native-keyring`, from `native`). `keyring.cpp`: `Safe::here("TwinDesk", settings)` is there on Linux too, with the same name as on the
+**Merged.** `keyring.cpp`: `Safe::here("TwinDesk", settings)` is there on Linux too, with the same name as on the
 others. KDE 5 and 6: KWallet; elsewhere the Secret Service, both through the system's libraries when they're there, else nothing is sealed, as today.
 
 **For main:** `app.cpp` and `engine.cpp` can drop their `#ifdef` around `Safe`; link `keyring.o` and `-ldl`. It may wait for the person to unlock the
@@ -893,6 +1050,8 @@ instead: that repairs the preview on KDE.
 
 **Tested:** `test/safe-linux.sh`, also in CI (`safe`): with a real Electron 44, each first in turn, on GNOME's keyring and on KDE 5's and 6's wallet: what one
 seals the other opens. A locked keyring, a person who says no, no session bus, the bus gone, a preview's old password on KDE. Six mistakes planted, all seen.
+**Open:** in CI `test/safe-linux.sh` failed in 2 of the last 3 runs, always on KDE 5 at "the preview's" (what a preview's window kept in the Secret Service
+opens again), and passed in the third. Whether that's the test or `keyring.cpp` isn't known yet.
 **Not tested:** a real KDE: its wallet is a stand-in that answers what Electron asks (`test/kwalletd.py`). A person at the unlock question.
 
 ### updates

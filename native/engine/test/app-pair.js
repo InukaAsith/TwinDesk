@@ -18,6 +18,7 @@ const start = (name, port, display) => {
   return (more) => new Win(exe, app, data, { ...env, ...more });
 };
 
+const at = (w) => (WINDOWS ? w.state.session : w.state.peerSession); // Linux's `session` is the desktop's too
 (async () => {
   const makeA = start('a', 47860, ':91'), makeB = start('b', 47870, ':92');
   await sleep(1500);
@@ -36,8 +37,8 @@ const start = (name, port, display) => {
       const code = await until('the code there', () => b.state.pairing && b.state.pairing.code);
       if (!ask.code || code !== ask.code) throw new Error(`"${ask.code}" here, "${code}" there`);
       await b.call('confirmCode'); await a.call('respondPair', true);
-      await until('connected', () => a.state.session && b.state.session);
-      if (a.state.session.role !== 'host' || b.state.session.role !== 'guest') throw new Error(JSON.stringify([a.state.session, b.state.session]));
+      await until('connected', () => at(a) && at(b));
+      if (at(a).role !== 'host' || at(b).role !== 'guest') throw new Error(JSON.stringify([at(a), at(b)]));
     });
     for (const s of ['a', 'b']) if (!WINDOWS) screens.push(cp.spawn('ffplay', ['-loglevel', 'quiet', '-an', '-f', 'lavfi', 'testsrc=size=640x480:rate=60'], { stdio: 'ignore', env: { ...process.env, SDL_VIDEODRIVER: 'x11', DISPLAY: s === 'a' ? ':91' : ':92' } }).on('error', () => {}));
     for (const [from, to, n] of [[a, b, 'the one connected to'], [b, a, 'the one that connects']])
@@ -69,10 +70,10 @@ const start = (name, port, display) => {
       await b.call('clearNotifHistory'); await until('cleared', () => !b.state.notifs.history.length);
     });
     await step('let go of, and connected again', async () => {
-      await b.call('disconnect'); await until('gone', () => !a.state.session && !b.state.session);
-      await b.call('connectAgain'); await until('back', () => a.state.session && b.state.session);
+      await b.call('disconnect'); await until('gone', () => !at(a) && !at(b));
+      await b.call('connectAgain'); await until('back', () => at(a) && at(b));
     });
-    await step('forgotten here: gone there', async () => { await b.call('forget'); await until('gone', () => !a.state.session && !b.state.session && !b.state.paired); });
+    await step('forgotten here: gone there', async () => { await b.call('forget'); await until('gone', () => !at(a) && !at(b) && !b.state.paired); });
     await step('the Deck’s page', async () => {
       if (!a.state.deck || !a.state.deck.on) throw new Error('its state: ' + JSON.stringify(a.state.deck));
       const apps = await a.call('deckApps'), st = await a.call('deckState', false), obs = await a.call('deckObs'), hub = await a.call('deckGitHub', undefined);
