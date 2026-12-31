@@ -326,9 +326,10 @@ void Smb::mountWindows(const F &f, std::function<void()> then) {
   });
 }
 void Smb::mountMac(const F &f, std::function<void()> then) {
-  if (!f->offered || !wanted(f->id) || f->busy) return h_.change();
-  if (!f->path.empty() && places::taken(f->path)) return state(f, f->share, true);
-  if (h_.ble(f->id)) return h_.change();
+  const auto no = [&] { h_.change(), then ? then() : void(); };
+  if (!f->offered || !wanted(f->id) || f->busy) return no();
+  if (!f->path.empty() && places::taken(f->path)) return state(f, f->share, true), no();
+  if (h_.ble(f->id)) return no();
   if (const std::string now = h_.address(f->id); !now.empty()) f->host = now; // where the session is now
   f->path.clear(), f->error.clear(), f->busy = true;
   h_.change();
@@ -571,7 +572,11 @@ void Smb::shareMac(const std::string &dir) {
 }
 
 void Smb::unshare() {
-  if (!busy_.empty() || (mac() && !on())) return;
+  if (!busy_.empty()) return;
+  if (mac() && !on()) {
+    for (const F &f : folders_) f->peer = Json();
+    return h_.change();
+  }
   if (!mac()) toAll(Json{{"t", "smb.revoke"}, {"share", kShare}});
   message_.clear(); // of last time
   busy("remove");

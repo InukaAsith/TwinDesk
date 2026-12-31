@@ -317,7 +317,7 @@ JavaScript and aren't counted. Claim one as in rule 1.
 
 | Id | Piece | Today's code | Needs | Taken by |
 |---|---|---|---|---|
-| `folders` | Shared folders and drives: SMB on each system, a device's drives here, folders offered to others (2200) | `*/smb.js`, `shared/{smb-mesh,drive-link,drive-host,folders-host,foldermenu}.js`, `mac/mesh/smbset.js` | – | `native-files` |
+| `folders` | Shared folders and drives: SMB on each system, a device's drives here, folders offered to others (2200) | `*/smb.js`, `shared/{smb-mesh,drive-link,drive-host,folders-host,foldermenu}.js`, `mac/mesh/smbset.js` | – | `native-files`: written, held against today's on Linux |
 | `airplay` | AirPlay: an iPhone's screen and sound here (800) | `shared/airplay/*` | `phones-hub` | `native-phones` |
 | `iphone-cable` | An iPhone on the cable: its network, screen, links (1500) | `shared/{iosnet,ios-links,ios-mesh,ios-cable,rzlive,tetherrelay,usbadb}.js` | `phones-hub` | `native-phones` |
 | `iphone-apps` | Signing and putting apps on phones (2300) | `shared/{iossign,iossign-host,devlocal,ios-ddi,apkinstall}.js` | `iphone-cable` | `native-phones` |
@@ -327,8 +327,8 @@ JavaScript and aren't counted. Claim one as in rule 1.
 | `cameras` | The virtual camera, a camera shared, photos from a phone (1600) | `*/vcam.js`, `shared/{vcam*,cam-multi,camshare,camera-*,phonephoto}.js` | `phones-adb` | `native-phones` |
 | `terminals` | Terminals and SSH (1500) | `*/{terminal,sshd}.js`, `mac/ssh-client.js`, `shared/term-*.js` | – | |
 | `windows-apps` | Moving windows between computers, Mac Spaces, what runs, monitors' own apps and bars (2600) | `*/{movewin,activity,monitor-*}.js`, `shared/{movewin,mac-spaces}.js`, `mac/{space-switch,display-shots}.js` and `*/pcapps.js`, `mac/appsend.js`, `shared/{browsertabs,docfind}.js` | – | `native-windows-apps`; KDE's own moving on Wayland: `native-wayland`, written |
-| `send-to` | Send to, File Shelf, a QR code to share, Rezume, Explorer's menu (2500) | `*/sendto.js`, `windows/{explorer,shellmenu}.js`, `shared/{file-shelf,qrshare*,rezume-*,pad-share}.js` | `files-receive` | |
-| `alerts` | Pop-ups, what's shown over the screen, battery and other alerts, Flick (2500) | `*/hud.js`, `shared/{notifpop,callpop,*-alerts,flick-*}.js` | – | |
+| `send-to` | Send to, File Shelf, a QR code to share, Rezume, Explorer's menu (2500) | `*/sendto.js`, `windows/{explorer,shellmenu}.js`, `shared/{file-shelf,qrshare*,rezume-*,pad-share}.js` | `files-receive` | `native-files` |
+| `alerts` | Pop-ups, what's shown over the screen, battery and other alerts, Flick (2500) | `*/hud.js`, `shared/{notifpop,callpop,*-alerts,flick-*}.js` | – | `native-files` |
 | `history` | Chats, history, search, the timeline (1500) | `shared/{chats,histkeep,histkeeper,timeline,search-index}.js` | – | done: `native-history`. The timeline and the search box run in the page and stay as they are |
 | `debug` | The Debug tab, logs, a device's log on another (2600) | `shared/{debuglocal,meshdebug,devctl,applog,peerlogs,watchdog}.js` | – | done: `native-debug`, with `devlocal` of `iphone-apps`, its other half |
 | `several` | Several devices at once in the app: what ties the finished pieces together (about 4,700). **`hub` is done** (a session for each device whoever dialled, who's linked to whom, the selected one, introducing two that aren't linked: `hub.js`, `session.js`, `autojoin.js` and the registry of `mesh.js`; `test/hub.js` runs whole computers, C++ and today's in every mix). **Joined** (`appseveral`, `app.cpp`; `test/app-several.js`: three of the app on one computer): General › Multi-device switches it, `mesh/app.html` is its window, and the helper for several sides runs. Each device at once: pairing and introducing, the clipboard, files (now, or once it's back), copied files, screens both ways, sound, notifications, the deck, the map and the pointer over each side. Every phone has its screen, apps, wireless debugging, pointer and chats of its own at the same time (`test/app-phones.js`); the pages show the selected one, else the one that connected last; calls, messages, photos and files are that one's, and stay with a phone while it has a call (`phonehub-link.js`). Wi-Fi made when it's needed goes with the selected device. What each may do with the others (`apppairs`: a switch off for one stays on for the rest), the matrix (`meshedges`), Debug with the others' logs (`appdebug`): `test/app-pairs.js`. Left: `mesh-mgr`, `mesh-graph`, `mesh-view`, `pad-share` (sharing a phone's screen through another computer), `term-names` | `*/mesh/{hub,session,autojoin,main,ipc}.js`, `shared/{mesh,mesh-mgr,mesh-graph,mesh-edges}.js` | – | main: begun |
@@ -952,8 +952,23 @@ now says when it happens). A PNG cut short is refused there too, as Electron doe
 - Other than today's, on purpose: Linux and the Mac do as Windows does where today's could lose a file: temp files with random names (two
   files of one name at once went into one temp file), and nothing is placed on a name that another file is on its way to.
 
-**Where it stands (31 December 2026).** Done: `files-mesh`, `files-receive`, `plugins` (on the branch: `quickjs/`, `plug*`, `plugnode/`, `plugget.h`). In progress: `folders`. After it `send-to` and
-`alerts`, not claimed yet. Not ready to merge until the whole app is built with it and GitHub's Windows and Mac have been looked at.
+- `drive`, `drivelink`, `drivehost`: TwinDesk Drive and Shared folders (`shared/drive*.js`, `folders-host.js`). Each folder's engine has a thread of its own. The same
+  messages, HTTPS paths and `drive-index*.json`. `test/drive.js`: the engine step by step against today's; three computers, ours and today's in a mix, over real HTTPS.
+  - To join: one `DriveHost`. `message()` gets every `drive.*` and `phone.info`; `up`, `down`, `moved` the sessions; `request()` the session server's requests, before
+    or after `Files`; `action()` the page's `folder*`; `view()` is `state.drive`, `foldersView()` `state.folders`. `trash` is the window's `trash`, and says when it's done.
+    `phones` is `FolderShare::host()` when that is joined. Its `Disk` may be the files' one.
+  - Better than today's: another folder chosen takes nothing for deleted; a folder that's offered and taken, and another folder chosen, sync at once, not at the next session
+    (with today's app at the other end too); two devices that send the same newer file at once don't lose the rest of that message.
+- `smb`: network folders (`{linux,mac,windows}/smb.js`, `smb-mesh.js`, `smbset.js`), all three systems in one class that is tested on any. `test/smb.js`: every command, message
+  and view against today's. **Not tested:** the commands themselves on real systems.
+  - To join: one `Smb` with a `Disk` of its own (the Keychain may ask the person). `Smb::system(loop, disk, hooks)` first. `seal`, `open`: `Safe`'s. `helper`: the Mac helper's
+    `smbMount`, `smbUnmount`. `wifi`: `net.need('smb')`; release it once `holdsWifi()` is false. Actions: `setShareOn`, `chooseFolder`, `unshare`, `open(id)`; `apply()` when
+    `settings.files` or `settings.smb` changed.
+  - Better than today's: with several devices the Mac's folder is offered to them (today it isn't: `smb.js` looks for `server.current`, which `smbset.js` hasn't) and sharing it is
+    saved while Show shared folders from names some; on Linux a device left out there has its folder disconnected.
+
+**Where it stands (31 December 2026).** Done: `files-mesh`, `files-receive`, `plugins` (on the branch: `quickjs/`, `plug*`, `plugnode/`, `plugget.h`). `folders` (Drive, shared and network folders). In progress: `send-to`, the Mac's `dragin`; then
+`alerts`. Not ready to merge until the whole app is built with it and GitHub's Windows and Mac have been looked at.
 
 GitHub, run 52910494931 (`21ab6a63`): `engine-windows`, `engine-mac` and `safe` failed, `engine` was cut off after its 15 minutes. Of this job's:
 - Windows, `filesmesh.js` "cancels, hub and devices, js,cpp": 16777216 bytes had come where 9437184 were expected. Not looked into.
