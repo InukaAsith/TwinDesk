@@ -13,6 +13,7 @@ import SwiftUI
 final class WebHost: NSObject, WKScriptMessageHandler, WKNavigationDelegate, WKUIDelegate {
     let page: String
     let over: Bool
+    let picture: TdPicture? // drawn under the page, which is see-through then (viewer.js under)
     let view: WKWebView
     private weak var core: Core?
     private var ready = false
@@ -44,10 +45,20 @@ final class WebHost: NSObject, WKScriptMessageHandler, WKNavigationDelegate, WKU
     })();
     """
 
+    // As Android's WebHost has them, only where there's a picture under the page: they're how viewer.js knows.
+    private static let pictureShim = """
+    (() => {
+      const post = (o) => window.webkit.messageHandlers.td.postMessage(o);
+      window.TD.place = (x, y, zoom) => post({ k: 'place', x, y, zoom });
+      window.TD.sound = (on) => post({ k: 'sound', on: !!on });
+    })();
+    """
+
     // dir: "web" (the Android app's pages) or "WebIOS" (this app's own: the camera).
     // over: shown over the computer's screen (the viewer's On-screen gamepad): see-through (TD.over).
-    init(_ page: String, core: Core, dir: String = "web", over: Bool = false) {
+    init(_ page: String, core: Core, dir: String = "web", over: Bool = false, picture: TdPicture? = nil) {
         self.over = over
+        self.picture = picture
         self.page = page
         self.core = core
         let cfg = WKWebViewConfiguration()
@@ -57,14 +68,16 @@ final class WebHost: NSObject, WKScriptMessageHandler, WKNavigationDelegate, WKU
         let uc = WKUserContentController()
         uc.addUserScript(WKUserScript(source: Self.shim, injectionTime: .atDocumentStart, forMainFrameOnly: true))
         if over { uc.addUserScript(WKUserScript(source: "window.TD.over = () => true;", injectionTime: .atDocumentStart, forMainFrameOnly: true)) }
+        if picture != nil { uc.addUserScript(WKUserScript(source: Self.pictureShim, injectionTime: .atDocumentStart, forMainFrameOnly: true)) }
         uc.addUserScript(WKUserScript(source: I18n.shared.webScript, injectionTime: .atDocumentStart, forMainFrameOnly: true))
         cfg.userContentController = uc
         view = WKWebView(frame: CGRect(x: 0, y: 0, width: 10, height: 10), configuration: cfg)
         super.init()
         uc.add(WeakHandler(self), name: "td")
         view.isOpaque = false
-        view.backgroundColor = over ? .clear : .black
-        view.scrollView.backgroundColor = over ? .clear : .black
+        let clear = over || picture != nil // the page is black itself until a picture is under it
+        view.backgroundColor = clear ? .clear : .black
+        view.scrollView.backgroundColor = clear ? .clear : .black
         view.scrollView.isScrollEnabled = false
         view.scrollView.bounces = false
         view.scrollView.contentInsetAdjustmentBehavior = .never
@@ -139,6 +152,8 @@ final class WebHost: NSObject, WKScriptMessageHandler, WKNavigationDelegate, WKU
         case "pad":
             let n = { (key: String) in (o[key] as? NSNumber)?.doubleValue ?? 0 }
             core.remote.pad(b: Int(n("b")), lx: n("lx"), ly: n("ly"), rx: n("rx"), ry: n("ry"), lt: n("lt"), rt: n("rt"))
+        case "place": picture?.place(x: (o["x"] as? NSNumber)?.doubleValue ?? 0, y: (o["y"] as? NSNumber)?.doubleValue ?? 0, zoom: (o["zoom"] as? NSNumber)?.doubleValue ?? 1)
+        case "sound": picture?.sound = (o["on"] as? Bool) ?? false
         case "motion": motionOn((o["on"] as? Bool) ?? false)
         case "log":
             NSLog("TwinDesk web(%@): %@", page, (o["s"] as? String) ?? "")
@@ -171,6 +186,7 @@ final class WebHost: NSObject, WKScriptMessageHandler, WKNavigationDelegate, WKU
     // The web content process went away (memory pressure): load the page again.
     func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
         ready = false
+        picture?.pageGone()
         webView.reload()
     }
 }
@@ -191,6 +207,12 @@ struct WebPageView: UIViewRepresentable {
     func makeUIView(context: Context) -> UIView {
         let box = UIView()
         box.backgroundColor = host.over ? .clear : .black
+        if let p = host.picture {
+            p.view.removeFromSuperview()
+            p.view.frame = box.bounds
+            p.view.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+            box.addSubview(p.view)
+        }
         host.view.removeFromSuperview()
         host.view.alpha = 1
         host.view.isUserInteractionEnabled = true

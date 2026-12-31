@@ -1,0 +1,45 @@
+name: Native iPhone
+# The iPhone app with TdStream's viewer in it (native/screen/ios), and in simulators against the C++ engine. Nothing is released.
+on:
+  workflow_dispatch:
+  push:
+    paths: ['ios/**', 'native/screen/**', 'native/tdstream/**', 'android/app/src/main/assets/web/**', '.github/workflows/native-ios.yml']
+permissions:
+  contents: read
+jobs:
+  # The iPhone app: built without TdStream and with it, and with it in simulators looking at this Mac's screen.
+  ios:
+    runs-on: xcode-27
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - name: Xcode
+        run: |
+          sudo xcode-select -s "$(bash ios/xcode.sh)"; xcodebuild -version; sw_vers -productVersion
+          brew install --quiet xcodegen openssl@3 opus cmake || true
+          command -v rustup || brew install --quiet rustup
+      - name: The engine that shares, and the viewer's library
+        run: |
+          o=$(brew --prefix openssl@3)
+          CXX="clang++ -I$o/include -L$o/lib -Wno-unused-command-line-argument" native/screen/test/run.sh both 2>&1 | grep -v "was built for newer"
+          clang++ -std=c++17 -fobjc-arc -O2 -Wall native/screen/test/paint.mm -framework Cocoa -o native/screen/out/paint
+          native/screen/ios/build.sh
+      - name: The app for an iPhone, without it and with it
+        run: |
+          cd ios
+          for spec in project.yml project-tdstream.yml; do
+            echo "== $spec"; xcodegen generate --quiet --spec $spec
+            xcodebuild -project TwinDesk.xcodeproj -scheme TwinDesk -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build CODE_SIGNING_ALLOWED=NO build > /tmp/x.txt 2>&1 ||
+              { grep -E "error|Undefined|ld:" /tmp/x.txt | sort -u | head -40; tail -20 /tmp/x.txt; exit 1; }
+            grep -E "TdPicture.*warning|Screen.swift.*warning" /tmp/x.txt | sort -u || true
+            ls -l build/Build/Products/Release-iphoneos/TwinDesk.app/TwinDesk
+          done
+          xcodebuild -project TwinDesk.xcodeproj -scheme TwinDesk -configuration Release -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath build ARCHS=arm64 CODE_SIGNING_ALLOWED=NO build-for-testing > /tmp/x.txt 2>&1 ||
+            { grep -E "error|Undefined|ld:" /tmp/x.txt | sort -u | head -40; tail -20 /tmp/x.txt; exit 1; }
+      - name: An iPhone and an iPad
+        run: TONE="$PWD/native/screen/out/soundreal" node native/screen/test/ios.js ios/build/Build/Products/*.xctestrun "iPhone 1[0-9] Pro" "iPad Pro 11-inch.*"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: iphone
+          path: seen

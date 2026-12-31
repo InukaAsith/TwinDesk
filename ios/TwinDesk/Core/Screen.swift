@@ -4,6 +4,7 @@
 // (screen.policy {accept, width, height} tells the computer to stream, sized for Extend). The
 // picture comes as WebRTC (rtc.offer/ice into viewer.html); touches, the Pencil, a mouse or
 // trackpad and the keyboard go back as in.*. On the USB cable the computer adds its relay (TURN).
+// A computer with TdStream sends it that way instead (tds.offer): TdPicture shows it under the page.
 //
 // And the computer's sound here (audio m2w) without the screen: audio.html in a hidden page.
 import Foundation
@@ -19,6 +20,7 @@ final class Screen: Feature {
     private var lastInfo: JSON?
     private var wantStart = false
     private var startedByUs = false
+    private var picture: TdPicture? { host?.picture }
     // The computer started sharing by itself while we're in front: the page opens the viewer.
     var autoOpen = false
 
@@ -67,6 +69,7 @@ final class Screen: Feature {
 
     func detach(_ h: WebHost) {
         guard host === h else { return }
+        picture?.leave()
         host = nil
         viewing = false
         size = nil
@@ -106,6 +109,8 @@ final class Screen: Feature {
         state = nil
         lastInfo = nil
         startedByUs = false
+        tds = 0
+        picture?.leave()
         host?.post(msg("stream.stop"))
         core.changed()
     }
@@ -124,15 +129,48 @@ final class Screen: Feature {
                 if UIApplication.shared.applicationState == .active { autoOpen = true }
                 else { Notifier.shared.screen(core.host?.name ?? tr("Your computer")) }
             }
-            if !on { Notifier.shared.cancel("screen") }
+            if !on { tds = 0; picture?.leave(); Notifier.shared.cancel("screen") }
             if wantStart { startIfNeeded() }
             core.changed()
         case "stream.input": inputOn = (m["on"] as? Bool) ?? true; core.changed()
         case "stream.info": lastInfo = m; host?.post(m)
-        case "rtc.offer", "rtc.ice", "stream.stop": host?.post(m)
+        case "rtc.offer", "stream.stop": tds = 0; picture?.leave(); host?.post(m)
+        case "rtc.ice": host?.post(m)
+        case "tds.offer": onTdsOffer(m)
+        case "tds.stop": if tds > 0 && m.int("session") == tds { tds = 0; picture?.leave(); host?.post(msg("stream.stop")) }
         default: return false
         }
         return true
+    }
+
+    // The picture through TdStream. Not over the cable or Bluetooth: they carry no UDP, so the computer uses WebRTC then.
+    private var tds = 0 // that session
+    private var generation = 0
+    private func onTdsOffer(_ m: JSON) {
+        let session = m.int("session"), port = m.int("port")
+        guard session > 0, (1...65535).contains(port), let key = TdPicture.key(m.str("key")) else { return }
+        guard viewing, let h = host, let p = h.picture else { core.send(msg("tds.leave", ["session": session])); return }
+        tds = 0
+        p.leave()
+        let lost: (String) -> Void = { [weak self] why in
+            guard let self = self else { return }
+            self.core.send(msg("tds.leave", ["session": session, "why": why]))
+            if self.tds == session { self.tds = 0; h.post(msg("tds.lost", ["session": session])); self.core.changed() }
+        }
+        tds = session
+        let ours = core.link.wired || core.link.viaBle ? 0 : p.join(session: session, key: key, ip: core.link.address, port: port, failed: lost)
+        if ours == 0 { return lost("no way for it here") }
+        p.post = { [weak h] m in h?.post(m) }
+        p.pageGone = { [weak self, weak p] in // the computer sends it again
+            guard let self = self, self.tds == session else { return }
+            self.tds = 0
+            p?.leave()
+            self.core.send(msg("tds.leave", ["session": session]))
+        }
+        generation += 1
+        h.post(msg("tds.offer", ["session": session, "viewerGeneration": generation, "audio": m.bool("audio")]))
+        core.send(msg("tds.answer", ["session": session, "port": ours]))
+        core.changed()
     }
 
     // ---- the keyboard (KeyProxy): characters as the keys that type them, US layout ----

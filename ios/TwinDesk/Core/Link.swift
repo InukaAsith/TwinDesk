@@ -364,8 +364,10 @@ final class Link: NSObject, URLSessionWebSocketDelegate {
 
     private func hello() {
         guard let h = host else { return }
-        raw(msg(Proto.T.hello, ["v": Proto.version, "id": store.deviceId, "name": store.deviceName, "os": Proto.os,
-                                "token": h.token, "fx": 1, "fx2": 1]))
+        var hello = msg(Proto.T.hello, ["v": Proto.version, "id": store.deviceId, "name": store.deviceName, "os": Proto.os,
+                                        "token": h.token, "fx": 1, "fx2": 1])
+        if TdPicture.there && !wired && !viaBle && list == "hosts" { hello["tds"] = 1 } // TdPicture.swift
+        raw(hello)
         helloTimer?.cancel()
         let w = DispatchWorkItem { [weak self] in
             guard let self = self, self.state != "connected" else { return }
