@@ -74,6 +74,8 @@ Mended on the way: quitting took the line to the window away before the parts we
 
 A call's sound over the connection is in too (`AppAndroid::sound`; `test/app-android.js` with a made-up helper; not tried: a real call, a real microphone).
 
+**What's finished and could be joined is joined** (31 December). What several devices need beside their finished pieces isn't written: row `several` in `native-progress.md`.
+
 **Next**: several devices (`meshserver`, `links`, `meshkvm`, `filesmesh`, `soundmesh`, `clip`), `plugmodel`,
 `plugstore`, `localapi`, the Mac's app. **App windows are more than joining:** `tdscreen` can't capture one window, and `peerapps.js` (424 lines) isn't ported.
 What's in and what isn't: `docs/native-progress.md`, *Joined to the app, and not*.
