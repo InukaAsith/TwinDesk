@@ -49,7 +49,8 @@ function fake(o) { // an OBS
       seen.push(m);
       const how = o.how[m.d.requestType] || o.how.other;
       if (how === 'gone') return c.close(1001);
-      if (how === 'cut') return c.terminate();
+      if (c.cut) return undefined;
+      if (how === 'cut') { c.cut = true; return void setTimeout(() => c.terminate(), 60); } // a moment later: what was asked at once has all come, also from another process
       if (how === 'silent') return undefined;
       const d = { requestType: m.d.requestType, requestId: m.d.requestId, requestStatus: how.status || { result: true, code: 100 }, ...(how.data !== undefined ? { responseData: how.data } : {}) };
       return void setTimeout(() => c.send(JSON.stringify({ op: 7, d })), how.late || 0);
@@ -88,8 +89,10 @@ const clean = (seen) => { const by = {}, first = Math.min(...seen.map((x) => (x.
       if (r() < 0.1) await wait(IDLE + 150);
     }
     js.close(); await ask('close');
+    const byes = (seen) => seen.filter((x) => x[0] === 'bye').length;
     await wait(30);
-    assert.deepStrictEqual(clean(b.seen), clean(a.seen), `seed ${seed}, OBS ${k}: what it was asked`);
+    for (let n = 0; n < 100 && byes(a.seen) !== byes(b.seen); n++) await wait(20); // one's goodbye may still be on its way
+    assert.deepStrictEqual(clean(b.seen), clean(a.seen), `seed ${seed}, OBS ${k}: what it was asked ${JSON.stringify({ ...o, how: Object.entries(o.how).filter(([, v]) => typeof v === 'string' || v.late) })}`);
     a.close(); b.close();
   };
   const end = Date.now() + 12000;

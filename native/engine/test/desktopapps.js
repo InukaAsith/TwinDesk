@@ -59,7 +59,11 @@ const shut = (f) => { try { return f(); } catch (e) { return e.message; } };
   const told = path.join(root, 'told');
   fs.writeFileSync(path.join(bin, 'tell'), `#!/bin/sh\nfor a; do echo "[$a]"; done > ${told}.tmp\npwd >> ${told}.tmp\nls /proc/$$/fd | wc -l >> ${told}.tmp\n[ "$(ps -o sid= -p $$ | tr -d ' ')" = $$ ] && echo own >> ${told}.tmp\nmv ${told}.tmp ${told}\n`, { mode: 0o755 });
   const start = async (f) => { fs.rmSync(told, { force: true }); const v = await f(); for (let n = 0; n < 200 && !fs.existsSync(told); n++) await new Promise((ok) => setTimeout(ok, 20)); return [v.exe, v.pid > 0, real(told, 'utf8')]; };
-  for (const exec of ['tell "a b" %U %c 100%%', 'env X=1 tell x']) { const e = { name: 'N é', exec, icon: '' }; assert.deepStrictEqual(await start(() => ask('launch', e)), await start(() => today.launch(e)), exec); }
+  for (const exec of ['tell "a b" %U %c 100%%', 'env X=1 tell x']) { const e = { name: 'N é', exec, icon: '' }; const [got, want] = [await start(() => ask('launch', e)), await start(() => today.launch(e))];
+    const open = (v) => { let n; v[2] = v[2].replace(/\n(\d+)\nown\n$/, (x, d) => { n = +d; return '\nown\n'; }); return n; }; // what it was left open: never more than with Node, which passes on what it got itself
+    const [ours, theirs] = [open(got), open(want)];
+    assert.ok(ours <= theirs, `${ours} files left open, Node ${theirs}`);
+    assert.deepStrictEqual(got, want, exec); }
   assert.strictEqual(await ask('launch', { exec: ' %U ' }), shut(() => today.launch({ exec: ' %U ' })));
   // Drawn: a PNG made smaller, an SVG (where librsvg is).
   fs.mkdirSync(path.join(root, 'pics'));

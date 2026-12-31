@@ -238,6 +238,12 @@ jobs:
           node test/adb.js out/adb-test $(($(date +%s) % 1000000))
           $CXX -std=c++17 -O1 -g -Wall -Wextra -Werror -Wno-missing-field-initializers -fsanitize=address,undefined -fno-sanitize-recover=all loop.cpp web.cpp program.cpp adb.cpp phoneinput.cpp scrcpy.cpp test/scrcpy.cpp -o out/scrcpy-test -lssl -lcrypto
           node test/scrcpy.js out/scrcpy-test 80 $(($(date +%s) % 1000000))
+      # The Deck, whatever the steps before said.
+      - if: ${{ !cancelled() }}
+        run: |
+          o=$(brew --prefix openssl@3)
+          CXX="clang++ -I$o/include -L$o/lib -Wno-unused-command-line-argument"
+          cd native/engine && mkdir -p out
           $CXX -std=c++17 -O1 -w -c ../ada/ada.cpp -o out/ada.o
           D="$CXX -std=c++17 -O1 -g -Wall -Wextra -Werror -Wno-missing-field-initializers -fsanitize=address,undefined -fno-sanitize-recover=all"; n=$(($(date +%s) % 1000000))
           for f in deckmodel deck decksys deckagents deckhost obs https deckhere http web program places disk loop; do $D -c $f.cpp -o out/$f.o & done; wait

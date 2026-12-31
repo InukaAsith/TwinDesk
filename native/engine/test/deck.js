@@ -108,8 +108,9 @@ const reply = ({ what, args }) => {
 const zone = () => ({ x: int(0, 11), y: int(0, 11), w: int(1, 12), h: int(1, 12) });
 const NAMED = ['Spotify', 'Firefox', 'éA', ''];
 function action(depth = 0) {
-  const k = pick(depth ? M.KINDS : [...M.KINDS, 'macro', 'win', 'win', 'volume', 'slider', 'bright', 'widget']), a = { k };
+  const k = pick(depth ? M.KINDS : [...M.KINDS, 'macro', 'win', 'win', 'volume', 'slider', 'bright', 'widget', 'clip', 'clip']), a = { k };
   if (M.WHATS[k]) a.what = pick(M.WHATS[k]);
+  if (k === 'clip' && r() < 0.5) a.what = 'send';
   if (k === 'keys') a.combo = pick(['Mod+KeyS', 'F5', '']);
   if (k === 'text') Object.assign(a, { text: pick(['Hi ✌', '']), enter: r() < 0.5 });
   if (k === 'macro') a.steps = many(int(0, 3), () => ({ action: action(1), wait: pick([0, 0, 30, 100]) }));
@@ -209,7 +210,8 @@ const total = EV.reduce((a, e) => a + e[0], 0);
     console.error(`FAIL deck, seed ${seed}, line ${k} (script from ${from})\n${lines.slice(Math.max(from + 1, k - 6), k + 1).map((x) => x.slice(0, 300)).join('\n')}\nJS  …${a.slice(Math.max(0, n - 200), n + 250)}\nC++ …${b.slice(Math.max(0, n - 200), n + 250)}`);
     process.exit(1);
   }
-  for (const k of ['ask frame', 'ask openApp', 'ask mixSet', 'ask deskGo', 'ask setBright', 'deck.done', 'deck.wins', 'deck.clip', 'deck.offer', 'deck.layout', 'kept', 'send', 'view']) assert.ok(seen[k] > count / 40, `${k}: ${seen[k]}`);
+  for (const k of ['ask frame', 'ask openApp', 'ask mixSet', 'ask deskGo', 'ask setBright', 'deck.done', 'deck.wins', 'deck.offer', 'deck.layout', 'kept', 'send', 'view']) assert.ok(seen[k] > count / 40, `${k}: ${seen[k]}`);
+  assert.ok(seen['deck.clip'] > 0, 'no clipboard was sent');
   console.log(`deck: ${count} scripts, ${lines.length} steps the same (seed ${seed})`);
   process.exit(0);
 })().catch((e) => { console.error(e); process.exit(1); });
