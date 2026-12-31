@@ -79,6 +79,7 @@ public:
 
   // What happens around it.
   void welcome();
+  void extend(); // the switch here: without its driver, that is asked for and Mirror starts
   void closed();
   void message(const Json &m); // screen.ctl, screen.policy, in.*
   void sender(int session, const std::string &status, const std::string &error);
@@ -121,7 +122,6 @@ private:
   void input(const Json &m);
   void onCtl(const Json &m);
   void policy(const Json &m);
-  void extend();
   void viewerOff();
   void retryLater();
   void failedBeforeLive(const std::string &message);

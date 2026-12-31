@@ -4,6 +4,7 @@
 // isn't here yet is written to the log once, and shown as it is when it's off (page-state.json).
 //   twindesk-engine <app folder> [--user-data-dir=<folder>] [--hidden]
 #include "appseveral.h"
+#include "appsystem.h"
 #include "devlocal.h"
 #include "perf.h"
 #include "apphud.h"
@@ -154,7 +155,7 @@ public:
     {
       const Quit end{*this}; // whatever happens, and while the window still listens: its parts have their own there
       start();
-      tray();
+      system();
       if (!hidden_) open();
       loop_.run();
     }
@@ -254,7 +255,8 @@ private:
     Lane::verbose = [l = log_.get()](const std::string &x) { l->more("lane", x); };
 
     Helper::Options ho;
-    ho.command = [p = fs::weakly_canonical(helper).u8string()] { return std::vector<std::string>{p}; };
+    helperFile_ = fs::weakly_canonical(helper).u8string();
+    ho.command = AppSystem::command(helperFile_), ho.canRun = AppSystem::canRun(helperFile_);
     ho.log = [this](const std::string &s) { log(s); };
     helper_ = std::make_unique<Helper>(loop_, ho);
     helper_->onReady.push_back([this] { log("Mouse and keys: ready"), push(); });
@@ -1012,6 +1014,7 @@ private:
     o.displays = monitors();
     fileKeys_->set(settings_["files"]);
     ho.log = [this](const std::string &s) { loop_.post([this, s] { log(s); }); };
+    ho.command = AppSystem::command(helperFile_), ho.canRun = AppSystem::canRun(helperFile_); // its thread has its own
     o.helper = ho;
     o.phone = [this](Loop &loop, KvmInput::Options::Bridge back) -> KvmInput::Options::Bridge { // on its thread, waited for
       if (!several_) return droid().hand(loop, std::move(back));
@@ -1649,6 +1652,7 @@ private:
   }
   void stop() {
     if (input_) input_->release();
+    appSystem_.reset();
     if (kvm_) { // the pointer comes home first, and the other device hears of it
       const int late = loop_.after(1500, [this] { loop_.stop(); });
       kvm_->shutdown([this] { loop_.stop(); });
@@ -1776,7 +1780,7 @@ private:
     if (hub_) o.set("hub", hub_->view());
     if (history_) o.set("history", history_->view()), o.set("chats", chats_->view());
     if (notifs_) o.set("notifs", over(settings_["notifs"], notifs_->view()));
-    o.set("startup", startup_), o.set("deck", deckHere_ ? deckHere_->decks.view() : Json());
+    o.set("deck", deckHere_ ? deckHere_->decks.view() : Json());
     if (updates_) o.set("updates", updates_->view());
     if (const Screens *screens = screensNow()) {
       const Json v = screens->view();
@@ -1803,9 +1807,7 @@ private:
     }
     const std::string bad = helper_ ? helper_->error() : "";
     o.ref("kvmState").set("helper", bad);
-    Json miss = Json::List{};
-    if (!bad.empty()) miss.push("helper");
-    o.set("setup", over(settings_["setup"], Json{{"missing", miss}, {"show", false}}));
+    if (appSystem_) appSystem_->state(o);
     return o;
   }
   static Json desktop() {
@@ -1835,26 +1837,11 @@ private:
     pushing_ = loop_.after(40, [this] {
       pushing_ = 0;
       if (mesh_ && kvm_) known(); // one known through another may have come or gone
-      trayMenu();
-      if (loaded_) page("state", state());
+      const Json now = state();
+      if (appSystem_) appSystem_->show(now);
+      if (loaded_) page("state", now);
       if (pairs_) pairs_->check(); // what changed here is told
     });
-  }
-
-  // General › Start with Windows. Asked for again when the window opens: Task Manager can turn it off.
-  static Json login() { return Json{{"path", self()}, {"args", Json::List{"--hidden"}}}; }
-  void startup() {
-    if (kWin && !self().empty()) window_->call("app.logins", login(), [this](const Json &v) {
-      const bool on = v["openAtLogin"].yes();
-      if (on != startup_) startup_ = on, push();
-    });
-  }
-  void startup(bool on) {
-    if (!kWin) return missing("setStartup");
-    if (self().empty()) return;
-    Json a = login();
-    a.set("on", on);
-    window_->send("app.login", a), startup();
   }
 
   // ---- the window ----
@@ -1870,7 +1857,7 @@ private:
       if (!tab.empty()) loaded_ ? page("go", tab) : void(go_ = tab);
       return;
     }
-    startup();
+    appSystem_->looked();
     win_ = ++ids_, loaded_ = shown_ = minimized_ = maximized_ = false, go_ = tab, token_ = randomHex(24);
     const Json &b = settings_["windows"]["main"], &area = sys_["displays"].at(0)["workArea"];
     const int w = b["width"].i(900), h = b["height"].i(680);
@@ -1885,8 +1872,7 @@ private:
     const Json l = look();
     std::vector<std::pair<std::string, std::string>> q;
     const auto add = [&](const char *k, const std::string &v) { q.push_back({k, v}); };
-    const std::string &lang = settings_["ui"]["language"].s();
-    add("language", lang.empty() ? "en" : lang), add("line", "All your computers and phones as one workspace"), add("by", "by inukaasith\nv" + version_);
+    add("language", appSystem_->words().language()), add("line", "All your computers and phones as one workspace"), add("by", "by inukaasith\nv" + version_);
     for (const char *k : {"style", "backdrop", "brand"}) add(k[0] == 's' ? "look" : k, l[k].s());
     add("accent", l["color"].s());
     window_->send("win.load", Json{{"id", win_}, {"url", pageUrl(several_ ? app_ / "mesh" / "app.html" : app_ / "app.html", q)}});
@@ -1914,8 +1900,8 @@ private:
     if (e == "quit") return loop_.stop();
     if (e == "second" && notifs_ && notifs_->link(m["argv"])) return; // from one of Windows' notifications
     if (e == "second" || e == "activate") return open();
-    if (e == "tray") return m["item"] ? clicked(m["item"].i()) : open();
-    if (e == "theme") return sys_.set("dark", m["dark"]), sys_.set("accent", m["accent"]), push();
+    if (e == "tray") return void(appSystem_ && appSystem_->event(m));
+    if (e == "theme") return sys_.set("dark", m["dark"]), sys_.set("accent", m["accent"]), appSystem_ ? appSystem_->themed() : void(), push();
     if (e == "note" && notifs_ && notifs_->noted(m)) return;
     if (e == "note" && ringNote_ && m["id"].i() == ringNote_) return m["what"].is("click") || m["what"].is("action") ? ours_->stopRinging() : void();
     if (e == "note") return updateNote_ && m["id"].i() == updateNote_ && m["what"].is("click") ? updates_->showModal() : void();
@@ -2087,7 +2073,7 @@ private:
     else if (name == "setLook") {
       Json p{std::initializer_list<std::pair<std::string, Json>>{}};
       for (const char *k : {"style", "theme", "accent", "themeAccent", "backdrop", "tray", "logo", "brand"}) if (a[k].kind() == Json::String) p.set(k, a[k]);
-      if (!p.map().empty() && change("ui", p)) window_->send("theme", Json{{"v", settings_["ui"]["theme"].s()}});
+      if (!p.map().empty() && change("ui", p)) window_->send("theme", Json{{"v", settings_["ui"]["theme"].s()}}), appSystem_->themed();
     } else if (name == "setLanguage") {
       if (change("ui", Json{{"language", a}})) again_ = true, loop_.stop();
     } else if (name == "relaunch") again_ = true, loop_.stop();
@@ -2127,7 +2113,8 @@ private:
       for (const char *k : {"linked", "shared", "locked"}) if (a[k].kind() == Json::Bool) crossing([&, on = a[k].yes()](auto &x) { *k == 'l' && k[1] == 'i' ? x.setLinked(on) : *k == 's' ? x.setShared(on) : x.setLocked(on); });
       input("kvm", a);
     } else if (name == "setKeys") input("keys", a);
-    else if (name == "setStartup") startup(a.yes());
+    else if (appSystem_->call(name, a)) {}
+    else if (name == "skipSetup") change("setup", Json{{"skipped", state()["setup"]["missing"]}, {"done", true}});
     else if (name == "setFiles") input("files", a);
     else if (name == "setPhone") {
       if (change("phone", a)) for (const auto &x : phones_) x->android->chose(a, x->android.get() == &droid());
@@ -2315,37 +2302,58 @@ private:
     else if (k == "logs") window_->send("open", Json{{"path", (data_ / "logs").u8string()}});
   }
 
-  // ---- the tray ----
+  // ---- its tray, its start at login, the firewall and its rights (appsystem.cpp) ----
 
-  enum Item { kOpen = 1, kShare, kLeave, kQuit };
-  void tray() {
-    for (const std::string &x : {std::string(kIcon), trayFile(true)}) picture(x);
-    tray_ = ++ids_;
-    if (!window_->ask("tray.new", Json{{"id", tray_}, {"icon", picture(trayFile(bool(now())))}})) tray_ = 0, log("No tray here");
-    trayMenu();
+  void system() {
+    AppSystem::Hooks h;
+    h.self = self(), h.name = kName, h.args = selfArgs();
+    h.bin = fs::weakly_canonical(app_ / ".." / "linux-helper" / "bin").u8string();
+    h.tcp = ports::of(settings_["app"]).tcp, h.udp = udp_, h.several = several_;
+    h.read = [this](const char *file) { return store_.read(file, Json()); };
+    h.write = [this](const char *file, const Json &v) { store_.write(file, v); };
+    h.picture = [this](const std::string &name) { return picture(name); };
+    h.facts = [this](Json f) {
+      const KvmInput::Seen &k = kvm_->seen();
+      f.set("mode", k.mode == MeshKvm::Driving ? "driving" : k.mode == MeshKvm::Driven ? "driven" : "home");
+      f.set("linked", k.linked), f.set("paused", k.paused), f.set("locked", k.locked), f.set("me", device_["name"]);
+      f.set("watching", screensNow() && screens().screen().watching()), f.set("moved", 0), f.set("rezume", Json());
+      return f;
+    };
+    h.act = [this](const Json &what) { clicked(what); };
+    h.media = [this](const std::string &a) { call("phoneMedia", Json(Json::List{Json{{"a", a}}})); };
+    h.helpers = [this] { helper_->stop(), helper_->start(), kvm_->stop(), kvm_->start(); };
+    picture(kIcon);
+    appSystem_ = std::make_unique<AppSystem>(part(), std::move(h));
+    appSystem_->start(), push();
   }
-  static std::string trayFile(bool connected) { return kWin ? connected ? "tray-connected.ico" : "tray.ico" : "tray.png"; }
-  void trayMenu() {
-    if (!tray_) return;
-    const auto c = now();
-    const bool sharing = screensNow() && !screensNow()->view()["share"]["mode"].is("off");
-    const std::string status = c ? "Connected to " + c->name : "Not connected";
-    const auto item = [](int id, const char *type, const std::string &label, bool on, bool checked) { return Json{{"id", id}, {"type", type}, {"label", label}, {"enabled", on}, {"checked", checked}, {"role", ""}, {"key", ""}, {"hint", ""}, {"icon", ""}}; };
-    Json l = Json::List{};
-    l.push(item(100, "normal", status, false, false)), l.push(item(101, "separator", "", true, false));
-    if (c) l.push(item(kShare, "checkbox", "Share Screen", true, sharing)), l.push(item(kLeave, "normal", "Disconnect", true, false)), l.push(item(102, "separator", "", true, false));
-    l.push(item(kOpen, "normal", "Open TwinDesk", true, false)), l.push(item(kQuit, "normal", "Quit TwinDesk", true, false));
-    const std::string t = l.text();
-    if (t == menu_) return;
-    menu_ = t;
-    window_->send("tray.menu", Json{{"id", tray_}, {"items", l}}), window_->send("tray.tip", Json{{"id", tray_}, {"text", "TwinDesk: " + status}});
-    window_->send("tray.icon", Json{{"id", tray_}, {"icon", picture(trayFile(bool(now())))}});
-  }
-  void clicked(int id) {
-    if (id == kOpen) open();
-    else if (id == kQuit) loop_.stop();
-    else if (id == kLeave) disconnect();
-    else if (id == kShare) screens().pcScreen().setMode(screens().view()["share"]["mode"].is("off") ? "last" : "off");
+  void clicked(const Json &what) { // in its menu: tray.h says what may come
+    const std::string &w = what.at(0).s();
+    const Json &a = what.at(1);
+    const auto share = [&](auto fn) { fn(screens().pcScreen()); };
+    if (w == "open") open();
+    else if (w == "quit") loop_.stop();
+    else if (w == "go") open(a.s());
+    else if (w == "home") crossing([](auto &x) { x.home(); });
+    else if (w == "shared") crossing([&](auto &x) { x.setShared(a.yes()); });
+    else if (w == "lock") crossing([&](auto &x) { x.setLocked(a.yes()); });
+    else if (w == "set") turn(a.s(), Json{{what.at(2).s().c_str(), what.at(3).yes()}});
+    else if (w == "share") share([&](auto &x) { x.setMode(a.yes() ? "last" : "off"); });
+    else if (w == "extend") share([&](auto &x) { a.yes() ? x.extend() : x.setMode("off"); });
+    else if (w == "mirror") share([&](auto &x) { x.setMode(a.yes() ? "mirror" : "off"); });
+    else if (w == "receive") a.yes() ? screens().screen().open() : screens().screen().close();
+    else if (w == "look") discovery_ ? discovery_->probe() : void();
+    else if (w == "connect") connect();
+    else if (w == "disconnect") disconnect();
+    else if (w == "select") call("setActivePeer", Json(Json::List{a}));
+    else if (w == "pair") pair(a["id"].s(), ""), open();
+    else if (w == "phone") call("connectPhone", Json(Json::List{a["id"]}));
+    else if (w == "phone.id") call("connectPhone", Json(Json::List{a}));
+    else if (w == "ring") call("deviceDo", Json(Json::List{Json{{"do", "ring"}}}));
+    else if (w == "ancs") call("setAncs", Json(Json::List{a}));
+    else if (w == "ancs.media") iphone_->media(a.s());
+    else if (w == "update") updates_->showModal();
+    else missing("tray: " + w);
+    push();
   }
 
   static constexpr int kFilesAwake = 1;
@@ -2358,16 +2366,17 @@ private:
   const bool several_, hidden_; // several_: Multi-device is on
   std::unique_ptr<AppLog> log_;
   std::unique_ptr<Watchdog> watchdog_; // goes before the log
-  std::string downloads_, desktop_, version_, hostError_, token_, go_, qr_, menu_;
+  std::string downloads_, desktop_, version_, hostError_, token_, go_, qr_, helperFile_;
   Json base_, settings_, device_, sys_, bounds_, invited_;
   std::set<std::string> told_;
-  int ids_ = 0, win_ = 0, tray_ = 0, pushing_ = 0, udp_ = 0;
+  int ids_ = 0, win_ = 0, pushing_ = 0, udp_ = 0;
   int64_t invitedUntil_ = 0, qrUntil_ = 0, crashed_ = 0;
-  bool loaded_ = false, shown_ = false, maximized_ = false, minimized_ = false, again_ = false, startup_ = false;
+  bool loaded_ = false, shown_ = false, maximized_ = false, minimized_ = false, again_ = false;
   RoleSwap in_, out_;
   std::unique_ptr<WindowPipe> window_;
   std::unique_ptr<Pages> pages_;
   std::unique_ptr<AppHud> hud_;
+  std::unique_ptr<AppSystem> appSystem_;
   std::unique_ptr<Quiet> quiet_;
   std::unique_ptr<FileBox> box_; // the server's connections are on its thread
   std::unique_ptr<Helper> helper_;

@@ -204,8 +204,19 @@ final class WeakHandler: NSObject, WKScriptMessageHandler {
 
 struct WebPageView: UIViewRepresentable {
     let host: WebHost
-    func makeUIView(context: Context) -> UIView {
-        let box = UIView()
+    final class Place: UIView { weak var host: WebHost? }
+
+    func makeUIView(context: Context) -> Place {
+        let box = Place()
+        fill(box)
+        return box
+    }
+    // Closed and opened again at once, SwiftUI keeps the place and only gives it the new page.
+    func updateUIView(_ v: Place, context: Context) { if v.host !== host { fill(v) } }
+
+    private func fill(_ box: Place) {
+        box.host = host
+        for old in box.subviews { old.removeFromSuperview() }
         box.backgroundColor = host.over ? .clear : .black
         if let p = host.picture {
             p.view.removeFromSuperview()
@@ -219,9 +230,7 @@ struct WebPageView: UIViewRepresentable {
         host.view.frame = box.bounds
         host.view.autoresizingMask = [.flexibleWidth, .flexibleHeight]
         box.addSubview(host.view)
-        return box
     }
-    func updateUIView(_ v: UIView, context: Context) {}
 }
 
 // A hidden page that only plays (the computer's sound): in the window, out of sight, so WebKit
