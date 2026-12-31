@@ -27,6 +27,7 @@ public:
     std::function<void()> focus;                           // blocked() may be another
     std::function<void()> drivable;                        // … and drivable()
     std::function<void(std::function<void()>)> input;      // on input's thread; dropped when that's over
+    std::function<bool()> vcam;                            // the virtual camera is ready
     std::string version;
   };
   // Adb is one for every phone.
@@ -53,6 +54,7 @@ public:
   void transport();
   bool message(const Json &m); // true: it was for this
   void settings(); // they changed
+  void vcam(); // it's ready, or not any more
   void chose(const Json &partial, bool shown = true); // … by the phone's own pages; shown: it's this one they're about
   bool request(const HttpServer::AskedPtr &a); // a phone's own screen comes this way
   bool asked(const HttpServer::AskedPtr &a) const; // … and it's this one's

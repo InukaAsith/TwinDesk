@@ -111,6 +111,32 @@ const at = (w) => (WINDOWS ? w.state.session : w.state.peerSession); // Linux's 
       await a.call('folderRemove', a.state.drive.folders[0].id);
       await until('off', () => !a.state.drive.on && !b.state.drive.on && !a.state.drive.folders.length);
     });
+    await step('the camera: A shares it, B sees it, and the picture is on B’s page; the switch off, both windows gone', async () => {
+      const small = (w, page) => [...w.small.values()].find((x) => x.url.includes(page)), heard = (x, t) => x.said.filter((m) => m.c === 'cam:in' && m.a[0].t === t).pop();
+      const pic = (w) => w.said.filter((m) => m.c === 'vcam:preview').length, jpeg = Buffer.from('not really a jpeg').toString('base64');
+      for (const w of [a, b]) await w.call('camera', { do: 'on', on: true });
+      await until('on, not shared', () => a.state.camera.on && b.state.camera.connected && !b.state.camera.peerShares && b.state.vcam.checked);
+      await a.call('camera', { do: 'share', on: true }); await until('shared', () => a.state.camera.share && b.state.camera.peerShares);
+      await b.call('camera', { do: 'view', show: true });
+      const view = await until('B’s window', () => small(b, 'camera-view')), send = await until('A’s window', () => small(a, 'camera-send'));
+      send.say('cam:out', { t: 'ready' }); view.say('cam:out', { t: 'ready' }); view.say('vcam:hello');
+      await until('A’s camera asked to start', () => heard(send, 'start'));
+      send.say('cam:out', { t: 'offer', sdp: 'offer!' }); await until('the offer', () => heard(view, 'offer') && heard(view, 'offer').a[0].sdp === 'offer!');
+      view.say('cam:out', { t: 'answer', sdp: 'answer!' }); await until('the answer', () => heard(send, 'answer') && heard(send, 'answer').a[0].sdp === 'answer!');
+      send.say('cam:out', { t: 'status', status: 'live' }); view.say('cam:out', { t: 'live' });
+      await until('live: ' + JSON.stringify([a.state.camera, b.state.camera]), () => a.state.camera.sendLive && b.state.camera.viewStatus === 'live' && b.state.camera.viewShown);
+      await until('what to do with the picture', () => view.said.some((m) => m.c === 'vcam:set' && m.a[0].vcam === false));
+      view.say('vcam:preview', { $b: jpeg });
+      await until('the picture on the page', () => pic(b) === 1 && b.said.find((m) => m.c === 'vcam:preview').a[0].$b === jpeg && b.state.vcam.picture);
+      await b.call('camera', { do: 'rotate' }); await until('turned', () => view.said.some((m) => m.c === 'vcam:set' && m.a[0].rotate === 90) && b.state.vcam.rotate === 90);
+      const frame = Buffer.alloc(1280 * 720 * 3 / 2, 7).toString('base64'), at = Date.now();
+      let slow = 0; // with every picture coming, what's asked of the main thread is answered at once
+      for (let k = 0; k < 30; k++) { view.say('vcam:frame', { $b: frame }); const t = Date.now(); await b.call('camera', { do: 'mirror', on: k % 2 === 0 }); slow = Math.max(slow, Date.now() - t); await sleep(Math.max(0, at + k * 33 - Date.now())); }
+      view.win.event({ e: 'close', id: view.id }); await until('only hidden', () => !b.state.camera.viewShown && b.state.camera.viewing);
+      await b.call('camera', { do: 'on', on: false }); await until('off', () => view.gone && !b.state.camera.viewing && !a.state.camera.sending && heard(send, 'stop'));
+      await a.call('camera', { do: 'on', on: false });
+      return `asked while pictures came: ${slow} ms at most`;
+    });
     await step('let go of, and connected again', async () => {
       await b.call('disconnect'); await until('gone', () => !at(a) && !at(b));
       await b.call('connectAgain'); await until('back', () => at(a) && at(b));

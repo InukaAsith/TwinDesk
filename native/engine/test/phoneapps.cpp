@@ -94,7 +94,7 @@ int main() {
     NativeScreen *s = screens.count(n) ? screens[n].get() : nullptr;
     if (what == "stop") s->stop();
     if (what == "stream") {
-      if (NativeScreen *f = all.find(b.s())) streams[n] = f->stream([&, n] { say(Json::List{n, "dropped"}); });
+      if (Mirrored *f = all.find(b.s())) streams[n] = f->stream([&, n] { say(Json::List{n, "dropped"}); });
       else say(403);
     }
     if (what == "feed") if (!s->feed(streams[n], js::unbase64(b.s()))) say(Json::List{n, "dropped"});

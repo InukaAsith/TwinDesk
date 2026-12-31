@@ -105,7 +105,7 @@ void CamShare::stopSending(bool tell) { // the camera goes off at once
 void CamShare::toSender(Json m, bool make) {
   if (!sender_.id) {
     if (!make) return;
-    sender_ = {}, sender_.id = h_.window(true, false);
+    sender_ = {}, sender_.id = h_.window(true, false, "");
   }
   to(sender_, std::move(m));
 }
@@ -125,7 +125,7 @@ void CamShare::view(bool show) { // its window opens hidden; show: it too
     if (viewer_.status == "ended" || viewer_.status == "refused" || viewer_.status == "failed") ask();
     return;
   }
-  viewer_ = {}, viewer_.id = h_.window(false, show);
+  viewer_ = {}, viewer_.id = h_.window(false, show, h_.peer());
   ask(), change();
 }
 void CamShare::closeView() {

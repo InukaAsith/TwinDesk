@@ -28,7 +28,7 @@ public:
     std::function<void()> active; // … the fast way: a link made for them stays up
     std::function<void(const std::string &)> reveal, open; // in the file manager; as a double click does
     std::function<void(const char *cmd, Json args, std::function<void(const Json &)>)> helper; // null: it couldn't
-    std::function<void(const Receive::Ended &)> pasted; // a batch we asked for with a paste is over
+    std::function<void(const std::string &id, const Receive::Ended &)> came; // a batch is over
     std::function<void(const std::string &)> log;
     // Files dragged over the screen's edge, and Linux's file manager. On Windows the helper does what's left out.
     std::function<bool()> driven; // another computer drives this one

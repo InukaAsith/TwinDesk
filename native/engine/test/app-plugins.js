@@ -53,7 +53,7 @@ const is = (what, x) => { if (!x) throw new Error(what); };
       is('no program of its own', runs());
     });
     await step('after a restart its page and cards are in the window', async () => {
-      is('it did not quit', await w.quit() === 0); is('its program stayed', !runs());
+      const code = await w.quit(); is(`it did not quit: ${code}`, code === 0); is('its program stayed', !runs());
       w = new Win(exe, path.join(ROOT, 'linux'), data, env); await w.up();
       await until('it running', async () => (await w.call('plugins', { do: 'surface', id: 'full', kind: 'page', what: 'main' }) || {}).running);
       await until('its page', async () => /Controls/.test(JSON.stringify(await w.call('plugins', { do: 'surface', id: 'full', kind: 'page', what: 'main' }))), 5000);

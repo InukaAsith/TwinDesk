@@ -745,7 +745,7 @@ besides is the disk on a thread of its own. Main decides which stays. The owner'
 
 - **Phones' pictures and sound are off the main thread** (the owner: "all must be out of main thread"): `ShowThread` and `AwayShow` (`phoneshow.h`), joined in `appandroid`. The connections, the unsealing and making them what
   the page takes have one thread for all phones; screenshots and recordings are read on the disk's. `test/app-android.js`: all of it passes on Linux. Still on the main one: the bytes of a screen the phone sends itself, and a call's sound.
-- **`cameras` is written, for main to join:** `vcam.h` (`VirtualCam`), `camdriver.h`, `camshare.h` (`CamShare`, `CamMulti`), `phonephoto.h`; `test/cameras.js`, Linux only so far, no real camera. A frame is 1.4 MB, 30 a second: the page's
+- **`cameras` is written, and joined on `native-stitch`:** `vcam.h` (`VirtualCam`), `camdriver.h`, `camshare.h` (`CamShare`, `CamMulti`), `phonephoto.h`; `test/cameras.js`, Linux only so far, no real camera. A frame is 1.4 MB, 30 a second: the page's
   message with it must not be decoded on the main thread.
 - **`iphone-cable`:** `wired`, `iosnet` written and tested; `iosusb`, `phonerelay`, `androidrelay`, `iosmesh` written, their test isn't finished. `rzlive.js` in that row is ReZume's: not done here.
 - **Next:** that test, then `airplay`, then `iphone-apps` (`devlocal` is on `native-debug`).
@@ -1094,6 +1094,7 @@ clipboards again, with a history on them.
 ### Merged on `native-stitch` since, and what's joined
 
 - `drive`, `drivelink`, `drivehost` (`folders`): **joined** (`app.cpp` `drives()`, `test/app-pair.js`): TwinDesk Drive and Shared folders between computers, one device or several. A phone's browsing of them (`foldershare`) and the file manager's *Share folder* menu aren't.
+- `vcam`, `camdriver`, `camshare`, `phonephoto`: **joined** (`appcam.{h,cpp}`, `test/app-pair.js`): the Camera page with one device or several, the virtual camera, photos and scans from a phone. The pictures are unpacked and written to the driver on a thread of their own. Not tried with a real camera or driver, nor on Windows or a Mac. A web device's camera waits for `webrecv`.
 - `airplay*`, `iossign*`, `unlock*`, `fullkvm*`, `svclink`, `locksync`, `proximitylock`, `machine`: merged, **not joined**. `machine.cpp` is a program of its own: `build-linux.sh` leaves it out of the app and nothing builds it yet.
 
 ### `web-host` (session 3, branch `native-web-host`)

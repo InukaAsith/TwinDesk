@@ -60,9 +60,9 @@ FileBox::Unit &FileBox::unit(const std::string &to) {
   r.peer = u.of.peer;
   r.connected = [&u] { return u.of.session().has_value() || !u.of.peer().id.empty(); };
   r.changed = r.recent = [this] { on_.change(); };
-  r.batch = [this](const Receive::Ended &e) {
+  r.batch = [this, &u](const Receive::Ended &e) {
     on_.log("[files] " + std::to_string(e.files) + " of " + std::to_string(e.count) + " came" + (e.ok ? "" : ", not all"));
-    if (e.kind == "paste" && on_.pasted) on_.pasted(e);
+    if (on_.came) on_.came(u.id, e);
   };
   r.show = [this](const std::vector<std::string> &l, bool pasted) {
     if (l.empty()) return;
@@ -90,10 +90,10 @@ FileBox::Unit &FileBox::unit(const std::string &to) {
   d.driven = [this, &u] { return on_.driven() && (!on_.driver || on_.driver().empty() || on_.driver() == u.id); };
   d.edge = [this] { return on_.settings()["edgeDrag"].yes(); };
   d.changed = [this] { on_.dragged(), on_.change(); };
-  d.pasted = [this](const DragIn::Pasted &p) {
+  d.pasted = [this, &u](const DragIn::Pasted &p) {
     Receive::Ended e;
     e.batch = p.batch, e.kind = "paste", e.ok = p.ok, e.files = p.files, e.count = p.count;
-    if (on_.pasted) on_.pasted(e);
+    if (on_.came) on_.came(u.id, e);
   };
   u.drag = std::make_unique<DragIn>(loop_, disk_, drags_, d);
 
