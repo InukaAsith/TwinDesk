@@ -242,6 +242,7 @@ std::string AppNear::iphone() const {
   for (const Json &d : l.list()) if (d["os"].is("ios") && phones_->linked(d["id"].s())) return d["address"].s().substr(4); // ble:
   return "";
 }
+void AppNear::invite(const std::string &id) { host_->invite(id); }
 Json AppNear::iphones() const {
   Json o = Json::List{};
   const Json l = phones_->list();
@@ -302,6 +303,7 @@ void AppNear::settings() {
 void AppNear::tick() {
   if (!h_.watching()) net_->release("screen");
   if (!h_.sharing()) net_->release("share");
+  if (!h_.folders()) net_->release("smb");
 #ifdef _WIN32
   if (const std::string a = apple ? apple() : ""; !a.empty() && on("ble") && (iosNow() || p_.settings()["ancs"]["mode"].is("hybrid")) && !anyIos(host_->list())) phones_->look(a, on("bleSteady"));
 #endif

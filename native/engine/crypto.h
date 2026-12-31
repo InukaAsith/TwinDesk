@@ -44,10 +44,13 @@ inline std::string hmacHex(std::string_view key, std::string_view b) { // HMAC-S
   HMAC(EVP_sha256(), key.data(), int(key.size()), reinterpret_cast<const unsigned char *>(b.data()), b.size(), h, &n);
   return toHex({reinterpret_cast<char *>(h), n});
 }
-inline std::string randomHex(int bytes) {
+inline std::string randomBytes(int bytes) {
   std::string b(size_t(bytes), 0);
   if (RAND_bytes(reinterpret_cast<unsigned char *>(b.data()), bytes) != 1) throw std::runtime_error("no random numbers"); // never a guessable token
-  return toHex(b);
+  return b;
+}
+inline std::string randomHex(int bytes) {
+  return toHex(randomBytes(bytes));
 }
 
 // Pairing commit for a nonce: sha256(nonce bytes), hex.
