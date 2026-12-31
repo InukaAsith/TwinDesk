@@ -37,6 +37,7 @@ exports.activate = (ctx) => {
   ctx.handle('bar', (o) => { edge = ctx.window.open(o); for (const n of ['message', 'closed', 'blur', 'shown', 'hidden', 'drop']) edge.on(n, (x) => heard.push([n, x])); });
   ctx.handle('barDo', async ({ what, args }) => edge[what](...args));
   ctx.handle('shot', async (o) => { const p = await ctx.screen.capture(o); return { ...p, data: p.data.length }; });
+  ctx.handle('crash', () => { process.exit(3); });
   ctx.handle('path', () => ctx.can('control'));
 };`;
 
@@ -136,7 +137,7 @@ class World { // the made-up app
       case 'clipPut': return void this.did.push(['clip', a.text]);
       case 'clipSecret': return false;
       case 'keyTaken': return this.shortcuts.has(a.a);
-      case 'key': return a.on ? el.globalShortcut.register(a.a, () => this.host.event('key', [a.a])) : void el.globalShortcut.unregister(a.a);
+      case 'key': return a.on ? el.globalShortcut.register(a.a, () => this.host.do({ op: 'pressed', key: a.a })) : void el.globalShortcut.unregister(a.a);
       case 'share': return void this.did.push(['share', a.paths]);
       case 'pictureOf': return a.src.file ? [640, 480] : [2600, 900];
       case 'picture': { const [w, h] = a.steps.length ? (a.steps[a.steps.length - 1].size || a.steps[a.steps.length - 1].crop.slice(2)) : a.src.w ? [a.src.w, a.src.h] : a.src.file ? [640, 480] : a.src.shot === 1 ? [1000, 800] : a.src.shot === 0 ? [3200, 1800] : [2600, 900]; return (a.type === 'png' ? this.image(w, h).toPNG() : this.image(w, h).toJPEG(a.q)).toString('base64'); }
@@ -265,7 +266,7 @@ class Ours {
 
   put(m) { if (!this.over) this.c.stdin.write(JSON.stringify(m) + '\n'); }
   do(q) { return new Promise((d) => { this.waits.set(++this.n, d); this.put({ n: this.n, on: 'a', p: 'full', ...q }); }); }
-  async open() { await this.do({ op: 'open', dir: this.root, app: this.w.system }); await this.do({ op: 'devices', v: this.w.up }); assert.strictEqual(await this.do({ op: 'run' }), ''); }
+  async open() { await this.do({ op: 'open', dir: this.root, app: this.w.system, actions: Object.keys(this.w.acts) }); await this.do({ op: 'devices', v: this.w.up }); assert.strictEqual(await this.do({ op: 'run' }), ''); }
   call(f, args) { return this.do({ op: 'call', f, args }).then((r) => (r.ok && r.value === null ? { ok: true } : r)); }
   async took() { const l = (await this.do({ op: 'sent' })).map((x) => x.slice(1)); return l; }
   async message(from, m) { await this.do({ op: 'raw', from, m }); }
@@ -418,6 +419,16 @@ const system = process.argv[3] || 'win';
   same('did, at its end', sort(worlds[0].did.splice(0)), sort(worlds[1].did.splice(0)));
   same('sent, at its end', sort(today.sent.splice(0)), sort(seen.splice(0)));
   assert.deepStrictEqual([[...ours.watched], [...worlds[1].shortcuts.keys()], today.listening()], [[], [], []], 'nothing is listened for');
+  // One that falls over leaves nothing either: its shortcut, its scene, its animation.
+  worlds[1].did.length = 0, ours.ended = false;
+  assert.strictEqual(await ours.do({ op: 'run' }), '');
+  await ours.call('shortcut', { keys: 'Ctrl+K' }); await ours.call('cap', { path: 'flick.set', args: [{ html: 'ui/small.html' }] }); await ours.call('cap', { path: 'crossing.set', args: [{ clip: 'none' }] });
+  assert.strictEqual(worlds[1].shortcuts.size, 1);
+  worlds[1].did.length = 0;
+  ours.call('crash');
+  await until(() => ours.ended);
+  await wait(20);
+  assert.deepStrictEqual([worlds[1].shortcuts.size, worlds[1].did.filter((x) => x[0] === 'scene')], [0, [['scene', null, false]]], 'fell over');
   ours.c.stdin.end();
   if (bad) { console.error(`${system}: ${bad} of ${steps} differ`); process.exit(1); }
   console.log(`what plugins get of TwinDesk, ${system}: ${steps} the same`);

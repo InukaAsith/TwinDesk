@@ -2,10 +2,19 @@
 // plughost.cpp for plughost.js: three computers in one program, each with its plugins; a line at a time {n, on: which, op, …} in,
 // {n, v} out. open's `app` (for plugservices.js): what scripts ask of the app goes out as {k, app}, answered with `answer`.
 // `script`: the program a plugin's script runs in.
+#include "../plugapp.h"
 #include "../plughost.h"
 #include "../plugrun.h"
 #include "lines.h"
 using namespace td;
+
+// What it passes on by itself has no name in it.
+static plug::PluginApp::Fn named(const std::string &what, plug::PluginApp::Fn fn) {
+  return [what, fn](const std::string &p, const Json &m, const plug::Reply &r) {
+    Json x = m;
+    x.set("do", what), fn(p, x, r);
+  };
+}
 
 int main(int argc, char **argv) {
   if (argc > 1 && std::string(argv[1]) == "script") return plug::runScript();
@@ -20,6 +29,7 @@ int main(int argc, char **argv) {
   std::map<std::string, Computer> all;
   std::set<std::string> away;
   std::map<int, plug::Reply> asked;
+  std::unique_ptr<plug::PluginApp> app; // with `app`: between a's plugins and what plugservices.js answers
   int asks = 0;
   std::vector<plug::PluginHost::Device> phones; // with `app`: what's connected to a
   Json sent = Json::List{};
@@ -74,22 +84,33 @@ int main(int argc, char **argv) {
         h.system = q["app"].s(), h.version = "3.5.2";
         h.gives = {"peer", "notify", "open", "files", "clipboard", "devices", "actions", "events", "phone", "control", "computer", "confirm", "shortcuts", "window", "phonewindow", "crossing", "flick", "screen", "input", "net", "exec"};
         h.devices = [&] { return phones; };
-        h.send = [&](const std::string &to, const Json &m) {
+        h.send = [&, live = q["live"].yes()](const std::string &to, const Json &m) {
           if (std::none_of(phones.begin(), phones.end(), [&](const auto &d) { return d.id == to; })) return false;
-          sent.push(Json::List{"a", to, m});
+          live ? void(std::cout << Json{{"out", Json::List{to, m}}}.text() << std::endl) : sent.push(Json::List{"a", to, m});
           return true;
         };
         const auto out = [](const Json &m) { std::cout << m.text() << std::endl; };
-        h.app = [&, out](const std::string &p, const std::string &, const Json &m, const plug::Reply &r) { asked[++asks] = r, out(Json{{"k", asks}, {"id", p}, {"app", m}}); };
+        const plug::PluginApp::Fn ask = [&, out](const std::string &p, const Json &m, const plug::Reply &r) { asked[++asks] = r, out(Json{{"k", asks}, {"id", p}, {"app", m}}); };
+        h.app = [&, ask, id = c.id](const std::string &p, const std::string &what, const Json &m, const plug::Reply &r) {
+          if (id != "a" || !app || !what.compare(0, 4, "deck")) return ask(p, m, r); // the Deck's own: test/deck.js
+          app->on(what, named(what, ask)), app->ask(p, what, m, r);
+        };
         h.ask = [&, out](const std::string &p, const std::string &, const std::string &cap, const std::string &why, bool any, std::function<void(const std::string &)> done) {
           asked[++asks] = [done](bool, const Json &v) { done(v.s()); }, out(Json{{"k", asks}, {"id", p}, {"app", Json{{"do", "ask"}, {"cap", cap}, {"why", why}, {"all", any}}}});
           return [] {};
         };
         h.watch = [out](const std::string &n, bool on) { out(Json{{"watch", n}, {"on", on}}); };
-        h.ended = [out](const std::string &p) { out(Json{{"ended", p}}); };
+        h.ended = [&](const std::string &p) { if (app) app->ended(p); };
       }
       if (!q.has("app")) h.gives.push_back("screen"); // what it asks for first, here without the thing itself
       c.host = std::make_unique<plug::PluginHost>(loop, std::move(h));
+      if (q.has("app") && id == std::string("a")) {
+        plug::PluginApp::Hooks o;
+        for (const Json &x : q["actions"].list()) o.actions.push_back(x.s());
+        o.layout = true, o.ended = [](const std::string &p) { std::cout << Json{{"ended", p}}.text() << std::endl; };
+        app = std::make_unique<plug::PluginApp>(*c.host, std::move(o));
+        app->on("helper", [](const std::string &, const Json &, const plug::Reply &) {}); // it's there
+      }
     }
   };
   lines(loop, [&](const std::string &l) {
@@ -112,6 +133,11 @@ int main(int argc, char **argv) {
     }
     if (op == "event") return all["a"].host->event(q["name"].s(), q["v"], q["p"].s()), back(true);
     if (op == "stream") return all["a"].host->stream(q["p"].s(), q["v"], [back](bool ok, const Json &v) { back(ok ? Json{{"ok", true}, {"value", v}} : Json{{"ok", false}, {"error", v}}); });
+    if (op == "pressed") return app->pressed(q["key"].s()), back(true);
+    if (op == "phoneFile") {
+      const auto f = all["a"].host->phoneFile(q["p"].s(), q["dev"].s(), q["name"].s());
+      return back(f.path.empty() ? Json() : Json{{"path", f.path}, {"html", f.html}});
+    }
     if (op == "raw") return all["a"].host->message(q["m"], q["from"].s()), back(true);
     if (op == "sent") return back(std::exchange(sent, Json::List{}));
     if (op == "away" || op == "here") {

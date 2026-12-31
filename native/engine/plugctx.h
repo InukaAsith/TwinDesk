@@ -153,6 +153,7 @@ inline const char *const kCtx = R"js((native, node) => {
       const main = node.require('/')('path').join(here.dir, here.m.main), mod = node.require(main)(main);
       if (!mod || typeof mod.activate !== 'function') throw new Error(`${here.m.main} doesn’t export activate(ctx)`);
       const ret = mod.activate(context(l));
+      if (app) app.started();
       if (ret && typeof ret.then === 'function') l.starting = ret.then((x) => { keep(x); if (live === l) tell({ t: 'changed' }); }, (e) => { if (live === l) tell({ t: 'failed', e: errText(e), why: told(e) }); });
       else keep(ret);
       tell({ t: 'on' });

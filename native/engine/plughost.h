@@ -39,7 +39,8 @@ public:
     // TwinDesk's own question → once, hour, always, deny. Returns what takes it back.
     std::function<std::function<void()>(const std::string &id, const std::string &name, const std::string &cap, const std::string &why, bool all, std::function<void(const std::string &)>)> ask;
     std::function<void(const std::string &id)> stopped = [](const std::string &) {}; // its windows go
-    // What a script asks of the app through today's code (plugapp.h). It may wait for the answer (now): give it inside the call, for whatever is known then.
+    // What a script asks of the app through today's code (plugapp.h). With `now` in args
+    // its script waits for the answer: soon, but what takes work (a picture) still belongs on a thread of its own, answered back on this loop.
     std::function<void(const std::string &id, const std::string &what, const Json &args, const Reply &)> app = [](const std::string &, const std::string &, const Json &, const Reply &r) { r(false, "Not in this app"); };
     std::function<void(const std::string &name, bool on)> watch = [](const std::string &, bool) {}; // someone listens for it: event(name)
     std::function<void(const std::string &id)> ended = [](const std::string &) {}; // its program is gone, after what it still undid
@@ -59,6 +60,12 @@ public:
   void event(const std::string &name, const Json &v, const std::string &id = ""); // v: a list, what its listeners get; id: that plugin's alone
   // Bytes for its own pages (shared/plugin-stream.js): {what} → {n, size, type} or null; {n, at, len} → base64; {off: n}.
   void stream(const std::string &id, const Json &ask, const Reply &r);
+  // A file of its page on phones, for a device of TwinDesk Web (shared/web/pluginnet.js); path empty: it has none for it. html: the page itself.
+  struct PhoneFile {
+    std::string path;
+    bool html = false;
+  };
+  PhoneFile phoneFile(const std::string &id, const std::string &dev, const std::string &name) const;
 
   void run(const std::string &id, std::function<void(const std::string &error)> started = nullptr); // started: "" once its script ran
   void stop(const std::string &id, std::function<void()> gone = nullptr); // gone: its program has ended, so its folder is free
@@ -156,6 +163,7 @@ private:
   std::set<std::string> takers_; // the devices whose TwinDesk takes files for plugins
   std::map<std::string, std::set<std::string>> watched_; // what's listened for → by whom
   std::map<std::string, std::set<std::string>> held_; // phone → who has it send its calls and messages here
+  bool paged_ = false; // a plugin had something for phones: until then they get no word
   std::map<std::string, std::string> told_; // phone → what it was told is there for it
   double seq_ = 0;
   std::string said_ = "{}";

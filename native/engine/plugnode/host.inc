@@ -347,6 +347,7 @@ module.exports = (io) => {
     file: (m, from) => carry().message(m, from),
     phone: (m, from) => { if (phone) phone.message(m, from); },
     up: (id) => { if (phone) phone.tell(id); },
+    started: () => { if (phone) phone.tell(); }, // its look is known now
     down: (id) => { if (files) files.gone(id); if (phone) phone.gone(id); },
     revoked: (dev) => { if (files) files.revoked(here().id, dev); if (phone) phone.revoked(here().id, dev); },
     stopping: () => { if (files) files.stopped(here().id); if (phone) phone.stopped(here().id); stream = null; },
