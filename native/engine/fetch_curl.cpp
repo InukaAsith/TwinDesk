@@ -41,6 +41,7 @@ struct Curl {
 enum : int { // curl/curl.h
   WriteData = 10001, Url = 10002, Proxy = 10004, ErrorBuffer = 10010, Headers = 10023, ProgressData = 10057, NoProxy = 10177, WriteFunction = 20011, ProgressFunction = 20219,
   LowSpeedLimit = 19, LowSpeedTime = 20, NoProgress = 43, FollowLocation = 52, MaxRedirs = 68, ConnectTimeout = 78, NoSignal = 99, TimeoutMs = 155, Protocols = 181, RedirProtocols = 182,
+  WriteHeader = 10029, CustomRequest = 10036, HeaderFunction = 20079, NoBody = 44, PostSize = 60, CopyPost = 10165, From = 0x100001,
   Status = 0x200002, Length = 0x60000f,
 };
 
@@ -106,6 +107,10 @@ size_t wrote(char *b, size_t, size_t n, void *p) {
   auto &g = *static_cast<Go *>(p);
   return g.answer() && g.into.data(b, n) ? n : 0;
 }
+size_t headed(char *b, size_t, size_t n, void *p) {
+  static_cast<Go *>(p)->into.header(std::string(b, n));
+  return n;
+}
 int still(void *p, int64_t, int64_t, int64_t, int64_t) { return static_cast<Go *>(p)->into.ended(); }
 
 } // namespace
@@ -119,15 +124,21 @@ std::string fetchNow(const Fetch::Ask &ask, Fetch::Into &into) {
   Curl::List *headers = nullptr;
   for (const auto &[k, v] : ask.headers) headers = c.append(headers, (k + ": " + v).c_str());
   c.set(h, Url, ask.url.c_str()), c.set(h, Headers, headers), c.set(h, ErrorBuffer, why), c.set(h, NoSignal, 1L);
-  c.set(h, FollowLocation, 1L), c.set(h, MaxRedirs, 10L), c.set(h, Protocols, ask.plain ? 3L : 2L), c.set(h, RedirProtocols, ask.url.rfind("https:", 0) == 0 ? 2L : 3L); // 1: http, 2: https
+  c.set(h, FollowLocation, ask.hops > 0 ? 1L : 0L), c.set(h, MaxRedirs, long(ask.hops)), c.set(h, Protocols, ask.plain ? 3L : 2L), c.set(h, RedirProtocols, ask.url.rfind("https:", 0) == 0 ? 2L : 3L); // 1: http, 2: https
   c.set(h, ConnectTimeout, 30L), c.set(h, LowSpeedLimit, 1L), c.set(h, LowSpeedTime, 60L);
   if (ask.ms) c.set(h, TimeoutMs, long(ask.ms));
+  if (ask.sends) c.set(h, PostSize, long(ask.body.size())), c.set(h, CopyPost, ask.body.data());
+  if (ask.method == "HEAD") c.set(h, NoBody, 1L);
+  else if (ask.method != (ask.sends ? "POST" : "GET")) c.set(h, CustomRequest, ask.method.c_str());
+  c.set(h, HeaderFunction, headed), c.set(h, WriteHeader, &g);
   c.set(h, WriteFunction, wrote), c.set(h, WriteData, &g), c.set(h, ProgressFunction, still), c.set(h, ProgressData, &g), c.set(h, NoProgress, 0L);
   const Way w = ask.plain ? Way{} : desktop();
   if (!w.proxy.empty()) c.set(h, Proxy, w.proxy.c_str());
   if (!w.but.empty()) c.set(h, NoProxy, w.but.c_str());
   const int r = c.perform(h);
   if (r == 0) g.answer(); // one with nothing in it
+  const char *from = nullptr;
+  if (c.info(h, From, &from) == 0 && from) into.from(from);
   const std::string error = r == 0 || g.stop ? "" : r == 28 && ask.ms ? "GitHub didn’t answer in time" : *why ? why : c.error(r);
   c.cleanup(h), c.freeAll(headers);
   return error;

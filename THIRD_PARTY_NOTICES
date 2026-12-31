@@ -166,6 +166,14 @@ License: BSD-3-Clause — Copyright (C) 2001-2023 Xiph.Org, Skype Limited, Octas
 Inside TwinDesk 4's tdsound and tdscreen for the Mac and Windows, and the Android app, for sound; the Linux packages use the system's.
 
 
+QuickJS-ng 0.19.0
+-----------------
+Source:  https://github.com/quickjs-ng/quickjs
+License: MIT, see native/engine/quickjs/LICENSE.
+
+Inside TwinDesk 4's engine (native/engine/quickjs), for the plugins' scripts.
+
+
 Ada
 ---
 Source:  https://github.com/ada-url/ada (2.9.2, one file: native/ada)

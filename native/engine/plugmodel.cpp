@@ -470,6 +470,11 @@ Json settings(const Json &m, const Json &saved) {
   for (const Json &d : m["settings"].list()) o.set(d["key"].s(), value(d, saved[d["key"].s()]));
   return o;
 }
+Json changed(const Json &m, const Json &saved, const Json &partial) {
+  Json o = settings(m, saved);
+  for (const Json &d : m["settings"].list()) if (const std::string &k = d["key"].s(); partial.has(k)) o.set(k, value(d, partial[k]));
+  return o;
+}
 
 // ---- a page as a plugin describes it. Text only: everything else is dropped. ----
 

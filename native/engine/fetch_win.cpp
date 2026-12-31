@@ -38,14 +38,27 @@ std::string fetchNow(const Fetch::Ask &ask, Fetch::Into &into) {
   const Handle host(WinHttpConnect(session, std::wstring(u.lpszHostName, u.dwHostNameLength).c_str(), u.nPort, 0));
   if (!host) return why();
   const std::wstring path = std::wstring(u.lpszUrlPath, u.dwUrlPathLength) + std::wstring(u.lpszExtraInfo, u.dwExtraInfoLength);
-  const Handle r(WinHttpOpenRequest(host, L"GET", path.c_str(), nullptr, WINHTTP_NO_REFERER, WINHTTP_DEFAULT_ACCEPT_TYPES, safe ? WINHTTP_FLAG_SECURE : 0));
+  const Handle r(WinHttpOpenRequest(host, wide(ask.method).c_str(), path.c_str(), nullptr, WINHTTP_NO_REFERER, WINHTTP_DEFAULT_ACCEPT_TYPES, safe ? WINHTTP_FLAG_SECURE : 0));
   if (!r) return why();
   DWORD follow = WINHTTP_OPTION_REDIRECT_POLICY_DISALLOW_HTTPS_TO_HTTP;
   WinHttpSetOption(r, WINHTTP_OPTION_REDIRECT_POLICY, &follow, sizeof follow);
+  DWORD hops = DWORD(ask.hops), none = WINHTTP_DISABLE_REDIRECTS;
+  if (hops) WinHttpSetOption(r, WINHTTP_OPTION_MAX_HTTP_AUTOMATIC_REDIRECTS, &hops, sizeof hops);
+  else WinHttpSetOption(r, WINHTTP_OPTION_DISABLE_FEATURE, &none, sizeof none);
   for (const auto &[k, v] : ask.headers) WinHttpAddRequestHeaders(r, wide(k + ": " + v).c_str(), DWORD(-1), WINHTTP_ADDREQ_FLAG_ADD | WINHTTP_ADDREQ_FLAG_REPLACE);
-  if (!WinHttpSendRequest(r, WINHTTP_NO_ADDITIONAL_HEADERS, 0, WINHTTP_NO_REQUEST_DATA, 0, 0, 0) || !WinHttpReceiveResponse(r, nullptr)) return why();
+  if (!WinHttpSendRequest(r, WINHTTP_NO_ADDITIONAL_HEADERS, 0, ask.sends ? const_cast<char *>(ask.body.data()) : WINHTTP_NO_REQUEST_DATA, DWORD(ask.body.size()), DWORD(ask.body.size()), 0) || !WinHttpReceiveResponse(r, nullptr)) return why();
   DWORD status = 0, n = sizeof status;
   if (!WinHttpQueryHeaders(r, WINHTTP_QUERY_STATUS_CODE | WINHTTP_QUERY_FLAG_NUMBER, WINHTTP_HEADER_NAME_BY_INDEX, &status, &n, WINHTTP_NO_HEADER_INDEX)) return why();
+  DWORD all = 0;
+  WinHttpQueryHeaders(r, WINHTTP_QUERY_RAW_HEADERS_CRLF, WINHTTP_HEADER_NAME_BY_INDEX, WINHTTP_NO_OUTPUT_BUFFER, &all, WINHTTP_NO_HEADER_INDEX);
+  std::wstring heads(all / sizeof(wchar_t), 0);
+  if (all && WinHttpQueryHeaders(r, WINHTTP_QUERY_RAW_HEADERS_CRLF, WINHTTP_HEADER_NAME_BY_INDEX, heads.data(), &all, WINHTTP_NO_HEADER_INDEX)) {
+    heads.resize(all / sizeof(wchar_t));
+    for (size_t at = 0, e; (e = heads.find(L"\r\n", at)) != std::wstring::npos; at = e + 2) into.header(narrow(std::wstring_view(heads).substr(at, e - at)));
+  }
+  std::wstring at(8192, 0);
+  DWORD size = DWORD(at.size() * sizeof(wchar_t));
+  if (WinHttpQueryOption(r, WINHTTP_OPTION_URL, at.data(), &size)) into.from(narrow(at.c_str()));
   wchar_t text[32] = L"";
   n = sizeof text;
   const bool told = WinHttpQueryHeaders(r, WINHTTP_QUERY_CONTENT_LENGTH, WINHTTP_HEADER_NAME_BY_INDEX, text, &n, WINHTTP_NO_HEADER_INDEX);

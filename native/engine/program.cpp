@@ -1,6 +1,7 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
 #include "program.h"
 #include "js.h"
+#include <algorithm>
 #include <atomic>
 #include <chrono>
 #include <mutex>
@@ -31,6 +32,7 @@ struct Program::State {
   Done done;
   std::string name; // the command as text, for errors
   bool ended = false, over = false; // told to end; it has
+  bool hard = false; // … whatever it does
   std::string more; // under lock: from write()
   std::atomic<size_t> waiting{0}, onWay{0}; // onWay: read, not with `out` yet
   std::atomic<bool> paused{false};
@@ -126,9 +128,19 @@ std::wstring line(const std::vector<std::string> &command) {
   return text;
 }
 
+std::wstring block(const std::vector<std::string> &env) { // in order, as Windows wants them
+  std::vector<std::wstring> all;
+  for (const auto &e : env) all.push_back(wide(e));
+  std::sort(all.begin(), all.end(), [](const std::wstring &a, const std::wstring &b) { return _wcsicmp(a.c_str(), b.c_str()) < 0; });
+  std::wstring o;
+  for (const auto &e : all) o += e, o += L'\0';
+  return o + (o.empty() ? std::wstring(2, L'\0') : std::wstring(1, L'\0'));
+}
+
 void work(const std::shared_ptr<Program::State> &s, const std::vector<std::string> &command) {
   HANDLE in = nullptr, inOurs = nullptr, pipe[2] = {}, ours[2] = {}, process = nullptr;
   SECURITY_ATTRIBUTES mine{sizeof mine, nullptr, TRUE};
+  Program::Result r;
   bool ok = CreatePipe(&in, &inOurs, &mine, 0) && CreatePipe(&ours[0], &pipe[0], &mine, 0) && CreatePipe(&ours[1], &pipe[1], &mine, 0);
   DWORD why = ok ? 0 : GetLastError();
   if (ok) {
@@ -144,9 +156,10 @@ void work(const std::shared_ptr<Program::State> &s, const std::vector<std::strin
     ok = InitializeProcThreadAttributeList(si.lpAttributeList, 1, 0, &size);
     if (ok) {
       ok = UpdateProcThreadAttribute(si.lpAttributeList, 0, PROC_THREAD_ATTRIBUTE_HANDLE_LIST, give, sizeof give, nullptr, nullptr);
-      auto text = line(command);
+      auto text = line(command), env = block(s->o.env.value_or(std::vector<std::string>{}));
+      const auto cwd = wide(s->o.cwd);
       PROCESS_INFORMATION p{};
-      ok = ok && CreateProcessW(nullptr, text.data(), nullptr, nullptr, TRUE, CREATE_NO_WINDOW | CREATE_SUSPENDED | EXTENDED_STARTUPINFO_PRESENT, nullptr, nullptr, &si.StartupInfo, &p);
+      ok = ok && CreateProcessW(nullptr, text.data(), nullptr, nullptr, TRUE, CREATE_NO_WINDOW | CREATE_SUSPENDED | EXTENDED_STARTUPINFO_PRESENT | CREATE_UNICODE_ENVIRONMENT, s->o.env ? env.data() : nullptr, cwd.empty() ? nullptr : cwd.c_str(), &si.StartupInfo, &p);
       if (!ok) why = GetLastError();
       DeleteProcThreadAttributeList(si.lpAttributeList);
       if (ok) {
@@ -156,15 +169,16 @@ void work(const std::shared_ptr<Program::State> &s, const std::vector<std::strin
         ResumeThread(p.hThread);
         CloseHandle(p.hThread);
         if (s->ended) TerminateProcess(process, 1);
+        r.started = true;
       }
     }
   }
   shut(in), shut(pipe[0]), shut(pipe[1]);
-  Program::Result r;
   if (!ok) {
     shut(inOurs), shut(ours[0]), shut(ours[1]);
     return s->finish(s, r, "spawn " + command[0] + (why == ERROR_FILE_NOT_FOUND || why == ERROR_PATH_NOT_FOUND ? " ENOENT" : " UNKNOWN"));
   }
+  if (s->o.up) s->tell([pid = int64_t(GetProcessId(process))](Program::State &s) { s.o.up(pid); }, s);
   std::atomic<bool> much[2] = {{false}, {false}};
   std::thread writes([&] {
     const auto give = [&](const std::string &b, bool counted) {
@@ -241,12 +255,13 @@ void work(const std::shared_ptr<Program::State> &s, const std::vector<std::strin
 }
 } // namespace
 
-bool Program::alone(const std::vector<std::string> &command) {
-  auto text = line(command);
+bool Program::aloneIn(const std::vector<std::string> &command, const std::string &cwd, const std::optional<std::vector<std::string>> &env) {
+  auto text = line(command), vars = block(env.value_or(std::vector<std::string>{}));
+  const auto at = wide(cwd);
   STARTUPINFOW si{};
   si.cb = sizeof si;
   PROCESS_INFORMATION p{};
-  if (!CreateProcessW(nullptr, text.data(), nullptr, nullptr, FALSE, CREATE_NO_WINDOW | CREATE_NEW_PROCESS_GROUP, nullptr, nullptr, &si, &p)) return false;
+  if (!CreateProcessW(nullptr, text.data(), nullptr, nullptr, FALSE, CREATE_NO_WINDOW | CREATE_NEW_PROCESS_GROUP | CREATE_UNICODE_ENVIRONMENT, env ? vars.data() : nullptr, cwd.empty() ? nullptr : at.c_str(), &si, &p)) return false;
   CloseHandle(p.hThread), CloseHandle(p.hProcess);
   return true;
 }
@@ -263,7 +278,7 @@ bool pipes(int p[2]) {
   fcntl(p[0], F_SETFD, FD_CLOEXEC), fcntl(p[1], F_SETFD, FD_CLOEXEC);
   return true;
 }
-int start(const std::vector<std::string> &command, int in, int out, int err, pid_t &pid, bool apart) { // 0, or why not
+int start(const std::vector<std::string> &command, int in, int out, int err, pid_t &pid, bool apart, const std::string &cwd, const std::optional<std::vector<std::string>> &env) { // 0, or why not
   posix_spawn_file_actions_t to;
   posix_spawnattr_t how;
   posix_spawn_file_actions_init(&to), posix_spawnattr_init(&how);
@@ -281,7 +296,20 @@ int start(const std::vector<std::string> &command, int in, int out, int err, pid
   std::vector<char *> argv;
   for (const auto &a : command) argv.push_back(const_cast<char *>(a.c_str()));
   argv.push_back(nullptr);
-  const int e = posix_spawnp(&pid, argv[0], &to, &how, argv.data(), environ);
+  std::vector<char *> envp;
+  if (env) {
+    for (const auto &a : *env) envp.push_back(const_cast<char *>(a.c_str()));
+    envp.push_back(nullptr);
+  }
+#ifdef __clang__
+#pragma clang diagnostic push
+#pragma clang diagnostic ignored "-Wdeprecated-declarations" // the Mac has a new name for it since 26
+#endif
+  if (!cwd.empty()) posix_spawn_file_actions_addchdir_np(&to, cwd.c_str());
+#ifdef __clang__
+#pragma clang diagnostic pop
+#endif
+  const int e = posix_spawnp(&pid, argv[0], &to, &how, argv.data(), env ? envp.data() : environ);
   posix_spawn_file_actions_destroy(&to), posix_spawnattr_destroy(&how);
   return e;
 }
@@ -298,7 +326,7 @@ void work(const std::shared_ptr<Program::State> &s, const std::vector<std::strin
   const int yes = 1;
   if (said) setsockopt(in[0], SOL_SOCKET, SO_NOSIGPIPE, &yes, sizeof yes);
 #endif
-  if (!why) why = start(command, in[1], out[1], err[1], pid, false);
+  if (!why) why = start(command, in[1], out[1], err[1], pid, false, s->o.cwd, s->o.env);
   shut(in[1]), shut(out[1]), shut(err[1]);
   Program::Result r;
   if (why) {
@@ -309,8 +337,10 @@ void work(const std::shared_ptr<Program::State> &s, const std::vector<std::strin
   {
     std::lock_guard<std::mutex> l(s->lock);
     s->pid = pid, wake = s->wake[0];
-    if (s->ended) ::kill(pid, SIGTERM);
+    r.started = true;
+    if (s->ended) ::kill(pid, s->hard ? SIGKILL : SIGTERM);
   }
+  if (s->o.up) s->tell([pid](Program::State &s) { s.o.up(pid); }, s);
   for (const int fd : {in[0], out[0], err[0]}) if (fd >= 0) fcntl(fd, F_SETFL, O_NONBLOCK);
   const auto until = Steady::now() + std::chrono::milliseconds(s->o.ms);
   std::string give = s->o.input.value_or("");
@@ -382,13 +412,14 @@ void work(const std::shared_ptr<Program::State> &s, const std::vector<std::strin
     shut(s->wake[0]), shut(s->wake[1]);
   }
   r.code = !much && WIFEXITED(status) ? WEXITSTATUS(status) : -1;
+  if (WIFSIGNALED(status)) r.signal = WTERMSIG(status);
   s->finish(s, std::move(r), much ? much : "");
 }
 } // namespace
 
-bool Program::alone(const std::vector<std::string> &command) {
+bool Program::aloneIn(const std::vector<std::string> &command, const std::string &cwd, const std::optional<std::vector<std::string>> &env) {
   pid_t pid = -1;
-  if (start(command, -1, -1, -1, pid, true) != 0) return false;
+  if (start(command, -1, -1, -1, pid, true, cwd, env) != 0) return false;
   std::thread([pid] { int s; while (::waitpid(pid, &s, 0) < 0 && errno == EINTR) {} }).detach();
   return true;
 }
@@ -443,5 +474,16 @@ void Program::letGo() {
   if (s_->wake[1] >= 0) (void)!::write(s_->wake[1], "l", 1);
 #endif
 }
+
+void Program::kill() {
+  std::lock_guard<std::mutex> l(s_->lock);
+  s_->hard = true;
+  s_->end();
+#ifndef _WIN32
+  if (!s_->over && s_->pid > 0) ::kill(s_->pid, SIGKILL);
+#endif
+}
+
+bool Program::alone(const std::vector<std::string> &command) { return aloneIn(command, {}, std::nullopt); }
 
 } // namespace td

@@ -903,7 +903,7 @@ Each piece: what's there, what isn't, where to go on. One heading a piece.
 
 ### files
 
-Branch `native-files`, merged into `native` up to `106992f66`; `origin/native` is merged into it up to `d68a3209`.
+Branch `native-files`, merged into `native` up to `67f555df`; `origin/native` is merged into it up to `0af80298`.
 
 **For main, at the merge:** sending was written twice, on `native` (`sending`, `outbox`) and here (`drop`, `outbox`) at the same time. The
 branch has one of each: `drop.*` and this `outbox.*`; `sending.*` and `test/outbox.cpp` are gone. Why these: they have the Mac's
@@ -959,8 +959,8 @@ now says when it happens). A PNG cut short is refused there too, as Electron doe
 - Other than today's, on purpose: Linux and the Mac do as Windows does where today's could lose a file: temp files with random names (two
   files of one name at once went into one temp file), and nothing is placed on a name that another file is on its way to.
 
-**Where it stands (31 December 2026).** Done: `files-mesh`, `files-receive`. In progress: `plugins`. Claimed, not begun: `folders`. After it `send-to` and
-`alerts`, not claimed yet. On the branch and not in `native`: `a50265e5` and `21ab6a63` (`plughost`, `plugrun`, `plugctx.h`, `quickjs/`, `plugins`, `plugget.h`). Not ready to merge.
+**Where it stands (31 December 2026).** Done: `files-mesh`, `files-receive`, `plugins` (on the branch: `quickjs/`, `plug*`, `plugnode/`, `plugget.h`). In progress: `folders`. After it `send-to` and
+`alerts`, not claimed yet. Not ready to merge until the whole app is built with it and GitHub's Windows and Mac have been looked at.
 
 GitHub, run 52910494931 (`21ab6a63`): `engine-windows`, `engine-mac` and `safe` failed, `engine` was cut off after its 15 minutes. Of this job's:
 - Windows, `filesmesh.js` "cancels, hub and devices, js,cpp": 16777216 bytes had come where 9437184 were expected. Not looked into.
@@ -981,10 +981,25 @@ GitHub, run 52910494931 (`21ab6a63`): `engine-windows`, `engine-mac` and `safe` 
 - A script has: `peer`, `devices`, `notify`, `open`, `files`, `clipboard`, settings, secrets, pages, cards, timers, its own files with `require('./…')`.
   Not yet: peer files and streams, phone pages, and the rest of `plugin-services.js` (actions, control, window, screen, input…); a plugin that needs
   one of those is refused, with that reason. So none of the store's 13 plugins runs whole yet.
-- **Being written, not pushed, never run:** what the plugins ask of Node, as our own modules inside the engine: `fs`, `path`, `os`, `crypto`, `http(s)`, `net`, `tls`,
-  `dgram`, `zlib`, `child_process`, `worker_threads`, `stream`, `fetch` and the like (`plugfiles`, `plugsys`, `plugwatch`, and the modules in JavaScript). `Program`,
-  `Fetch` and `Wire` get a few additions for it. Then `ELECTRON_RUN_AS_NODE=1` with a file runs that file, as the AI bridge and the command line do.
-- **Next:** build those in and run the plugins' own tests in our engine, held against Node; then the rest of `plugin-services.js`; then the row `folders`.
+- What the plugins ask of Node is there, as our own modules inside the engine: `fs`, `path`, `os`, `crypto`, `http(s)`, `net`, `tls`, `dgram`, `zlib`,
+  `child_process`, `worker_threads` (each on a thread of its own), `stream`, `fetch`, `Intl` and the like: `plugfiles`, `plugsys`, `plugwatch` in C++,
+  the rest in JavaScript in `plugnode/*.inc`. `Program`, `Fetch` and `Wire` got a few additions for it. A script may read any file, as today.
+  **For main:** `ELECTRON_RUN_AS_NODE=1` → `return td::plug::runFile(args)` first in `main()`: runs that file (or `-e code`), as the AI bridge and the command line do.
+  Missing, and no store plugin asks for it: TLS to the internet by hand (`fetch` and `https` go through the system's), `pbkdf2`, `scrypt`, `hkdf`, ciphers,
+  `fs.opendir`; dates in other languages come out the English way.
+- Tested on Linux: `test/plugnode.js`, the same script in Node and in ours, 302 results the same, with the memory checkers too. The plugins' own 45 test files run in
+  ours; those that pass in Node pass, but for one time limit of `command-palette` (95% of its searches under 10 ms in Node, about 12 ms in ours) and the last check of
+  `twindesk-cli/test/offline.js` (starts the test program itself as TwinDesk). It compiles for Windows; it hasn't run there or on a Mac yet.
+- **What the plugins ask of TwinDesk is there too.** Today's `plugin-services.js` and the files with it run as they are inside the plugin's own program (`plugnode/app.h`,
+  made by `node test/plugapp.js make`; run it again when one of them changes in `shared/`, `check` says so). `plugnode/host.inc` gives them what Electron and the app gave: each thing they need goes to
+  TwinDesk by name. A plugin whose manifest asks for nothing of the kind gets none of it.
+- **For main: `plugapp.h` lists every name with what goes in and comes out.** Make one `plug::PluginApp`, `on(name, fn)` for each thing the app has, `Hooks::app` and `Hooks::ended` of `PluginHost` to its
+  `ask` and `ended`; the Deck's names go to `Decks` and `DeckSys` by themselves. What isn't given is refused, as in today's app without that part, so it can be joined bit by bit.
+  What happens in the app goes to `PluginHost::event(name, args)`. A script waits for names marked `*`; pictures (`picture`, `shots`) must be made on another thread and answered later.
+  `test/plugservices.js`, `answer`, is a whole made-up app to go by. The person's yes to the screen and the keyboard is looked at in `PluginApp` too, not only in the script's program.
+- Tested on Linux: `test/plugservices.js`, one plugin that uses everything, in today's app and in ours, as Windows (775 steps), Linux (710) and the Mac (720): the same.
+  `test/plugpeers.js`: files between a plugin here and today's on another computer, and pages on phones. Not tested: joined to the app; a plugin's windows are held against a made-up window only.
+- **Next:** the row `folders`.
 - Tested: `test/plugins.sh` (in `files.sh`, and on Windows): the same random steps with today's, on three computers at once for `plughost`; scripts
   that hang, fail or fill memory. Not tested: in the app, on real computers.
 
