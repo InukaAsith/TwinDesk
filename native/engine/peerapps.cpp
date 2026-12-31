@@ -310,9 +310,11 @@ void PeerApps::release(Win &w) {
 }
 void PeerApps::resize(Id id, double width, double height, bool finalSize) {
   auto w = find(id);
-  if (!w || w->info["popup"] || (finalSize && h_.os == "linux")) return;
+  if (!w || w->info["popup"]) return;
+  w->width = width, w->height = height;
+  if (finalSize && h_.os == "linux") return;
   if (w->timer) clock_.cancel(w->timer);
-  auto send = [this, id, width, height, finalSize, life = std::weak_ptr<bool>(alive_)] {
+  auto send = [this, id, finalSize, life = std::weak_ptr<bool>(alive_)] {
     if (life.expired()) return;
     auto win = find(id);
     if (!win) return;
@@ -320,7 +322,7 @@ void PeerApps::resize(Id id, double width, double height, bool finalSize) {
     if (!active_) return;
     auto &info = win->info;
     auto s = info["scale"].num();
-    auto pw = std::round(width * s), ph = std::round(height * s);
+    auto pw = std::round(win->width * s), ph = std::round(win->height * s);
     if (!finalSize && std::abs(pw - info["w"].num()) <= 2 && std::abs(ph - info["h"].num()) <= 2) return;
     win->sizedAt = clock_.now();
     h_.send(Json{{"t", "papp.size"}, {"wid", id}, {"w", pw}, {"h", ph}});
