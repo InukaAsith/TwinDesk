@@ -96,6 +96,21 @@ const at = (w) => (WINDOWS ? w.state.session : w.state.peerSession); // Linux's 
       if (b.state.notifs.history.length !== 2) throw new Error(JSON.stringify(b.state.notifs.history));
       await b.call('clearNotifHistory'); await until('cleared', () => !b.state.notifs.history.length);
     });
+    await step('TwinDesk Drive: a file here is there, and gone there it’s gone here; a shared folder is offered', async () => {
+      const dirs = [a, b].map((w, k) => path.join(home, 'drive' + k));
+      for (const [k, w] of [a, b].entries()) { fs.mkdirSync(dirs[k]); w.answers.dialog = [dirs[k]]; await w.call('pickDriveFolder'); await w.call('setDrive', true); }
+      await until('both on', () => a.state.drive.on && b.state.drive.on && a.state.drive.folder === dirs[0] && a.state.drive.computers.length === 1);
+      const big = require('crypto').randomBytes(3e6), read = (f) => { try { return fs.readFileSync(f); } catch (_) { return null; } };
+      fs.mkdirSync(path.join(dirs[0], 'sub')); fs.writeFileSync(path.join(dirs[0], 'sub', 'big.bin'), big); fs.writeFileSync(path.join(dirs[1], 'back.txt'), 'from b');
+      await until('it there: ' + JSON.stringify([a.state.drive, b.state.drive]).slice(0, 900), () => { const x = read(path.join(dirs[1], 'sub', 'big.bin')); return x && x.equals(big) && String(read(path.join(dirs[0], 'back.txt'))) === 'from b'; }, 30000);
+      const more = path.join(home, 'shared'); fs.mkdirSync(more); a.answers.dialog = [more];
+      await a.call('folderAdd'); await until('the sheet', () => a.state.folders.sheet && a.state.folders.sheet.path === more);
+      await a.call('folderShare', { path: more, devices: 'all' });
+      const o = await until('offered: ' + JSON.stringify(b.state.folders).slice(0, 400), () => b.state.drive.offers[0]); if (o.name !== 'shared') throw new Error(JSON.stringify(o));
+      for (const w of [a, b]) await w.call('setDrive', false);
+      await a.call('folderRemove', a.state.drive.folders[0].id);
+      await until('off', () => !a.state.drive.on && !b.state.drive.on && !a.state.drive.folders.length);
+    });
     await step('let go of, and connected again', async () => {
       await b.call('disconnect'); await until('gone', () => !at(a) && !at(b));
       await b.call('connectAgain'); await until('back', () => at(a) && at(b));
