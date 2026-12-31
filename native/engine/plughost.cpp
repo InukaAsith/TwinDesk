@@ -23,6 +23,13 @@ bool asksFirst(const Json &m, const std::string &c) {
   return std::find(l.begin(), l.end(), c) != l.end();
 }
 
+bool phoneLike(const std::string &os) { return os == "android" || os == "ios" || os == "web"; }
+bool usesApp(const Json &m) { // some of what plugnode/host.inc gives
+  for (const char *k : {"needs", "wants"}) for (const Json &c : m[k].list())
+    for (const char *x : {"actions", "events", "phone", "control", "computer", "confirm", "shortcuts", "window", "phonewindow", "crossing", "flick", "screen", "input"}) if (c.is(x)) return true;
+  return false;
+}
+
 } // namespace
 
 PluginHost::PluginHost(Loop &loop, Hooks h) : loop_(loop), h_(std::move(h)) {}
@@ -42,9 +49,14 @@ PluginHost::LivePtr PluginHost::live(const std::string &id) const {
 
 // ---- the other computers ----
 
-void PluginHost::up(const std::string &id) { sayHi(id), changed(); }
+std::vector<PluginHost::Device> PluginHost::here(bool web) const {
+  auto o = h_.devices();
+  if (!web) o.erase(std::remove_if(o.begin(), o.end(), [](const Device &d) { return d.web; }), o.end());
+  return o;
+}
+void PluginHost::up(const std::string &id) { sayHi(id), tellPhones(id), changed(); }
 void PluginHost::down(const std::string &id) {
-  peers_.erase(id);
+  peers_.erase(id), takers_.erase(id), held_.erase(id), told_.erase(id);
   for (auto a = asks_.begin(); a != asks_.end();) {
     if (a->second.to != id) {
       ++a;
@@ -59,6 +71,38 @@ void PluginHost::down(const std::string &id) {
 void PluginHost::message(const Json &m, const std::string &from) {
   if (m["t"].is("plugin.hi")) hi(m, from);
   else if (m["t"].is("plugin")) msg(m, from);
+  else if (m["t"].is("plugin.ph")) phoneMsg(m, from);
+  else if (const std::string &t = m["t"].s(); wants(t)) event("msg:" + t, Json::List{m, from});
+}
+void PluginHost::event(const std::string &name, const Json &v, const std::string &id) {
+  const auto w = watched_.find(name);
+  if (w == watched_.end()) return;
+  for (const auto &who : std::set<std::string>(w->second)) if (const auto l = live(who); l && (id.empty() || id == who)) l->child->say(Json{{"t", "ev"}, {"n", name}, {"v", v}});
+}
+void PluginHost::watch(const LivePtr &l, const std::string &name, bool on) {
+  if (on ? !l->watches.insert(name).second : !l->watches.erase(name)) return;
+  auto &who = watched_[name];
+  const bool had = !who.empty();
+  on ? void(who.insert(l->id)) : void(who.erase(l->id));
+  const bool has = !who.empty();
+  if (!has) watched_.erase(name);
+  if (had != has && name.compare(0, 4, "msg:")) h_.watch(name, has);
+}
+void PluginHost::over(const LivePtr &l) {
+  for (const auto &n : std::set<std::string>(l->watches)) watch(l, n, false);
+  for (auto h = held_.begin(); h != held_.end();) {
+    const bool last = h->second.erase(l->id) && h->second.empty();
+    if (last) h_.send(h->first, Json{{"t", "hub.policy"}, {"calls", false}, {"messages", false}, {"media", false}, {"files", false}, {"bt", false}});
+    h = h->second.empty() ? held_.erase(h) : std::next(h);
+  }
+  h_.ended(l->id);
+}
+void PluginHost::stream(const std::string &id, const Json &what, const Reply &r) {
+  const auto l = live(id);
+  if (!l) return r(true, Json());
+  Json m = what;
+  m.set("t", "stream");
+  ask(l, std::move(m), r);
 }
 
 void PluginHost::sayHi(const std::string &to) {
@@ -67,9 +111,9 @@ void PluginHost::sayHi(const std::string &to) {
   const std::string key = pl.text();
   if (to.empty() ? key == said_ : key == "{}") return; // other computers never hear of plugins that don't talk
   if (to.empty()) said_ = key;
-  const Json m{{"t", "plugin.hi"}, {"v", kApi}, {"pl", pl}};
+  const Json m{{"t", "plugin.hi"}, {"v", kApi}, {"pl", pl}, {"fl", 1}};
   if (!to.empty()) return void(h_.send(to, m));
-  for (const auto &d : h_.devices()) h_.send(d.id, m);
+  for (const auto &d : here()) h_.send(d.id, m);
 }
 void PluginHost::hi(const Json &m, const std::string &from) {
   if (m["pl"].kind() != Json::Object) return;
@@ -78,6 +122,7 @@ void PluginHost::hi(const Json &m, const std::string &from) {
   size_t n = 0;
   for (const auto &[id, v] : m["pl"].map()) if (n++ < 200 && isId(id) && v.kind() == Json::String) pl.set(id, js::cut(v.s(), 40));
   peers_[from] = std::move(pl);
+  m["fl"].kind() == Json::Number && m["fl"].num() == 1 ? void(takers_.insert(from)) : void(takers_.erase(from));
   if (!known) sayHi(from); // it may have started its plugins after we said ours
   changed();
 }
@@ -87,10 +132,10 @@ void PluginHost::changed() {
 }
 Json PluginHost::devices(const Live &l) const {
   Json o = Json::List{};
-  for (const auto &d : h_.devices()) {
+  for (const auto &d : here()) {
     const auto p = peers_.find(d.id);
     const std::string v = p == peers_.end() ? "" : p->second[l.id].s();
-    o.push(Json{{"id", d.id}, {"name", d.name}, {"os", d.os}, {"has", !v.empty()}, {"files", false}, {"version", v}});
+    o.push(Json{{"id", d.id}, {"name", d.name}, {"os", d.os}, {"has", !v.empty()}, {"files", !v.empty() && takers_.count(d.id)}, {"version", v}, {"ble", d.ble}});
   }
   return o;
 }
@@ -101,12 +146,58 @@ Json PluginHost::refusedOf(const std::string &id) const {
   return o;
 }
 void PluginHost::tell(const LivePtr &l, bool peers) {
-  l->child->say(Json{{"t", "is"}, {"devices", devices(*l)}, {"no", refusedOf(l->id)}, {"changed", peers}});
+  Json m{{"t", "is"}, {"devices", devices(*l)}, {"no", refusedOf(l->id)}, {"changed", peers}};
+  if (l->phones) m.set("everyone", everyone());
+  l->child->say(m);
+}
+Json PluginHost::everyone() const {
+  Json o = Json::List{};
+  for (const auto &d : here(true)) o.push(Json{{"id", d.id}, {"name", d.name}, {"os", d.os}, {"ble", d.ble}});
+  return o;
+}
+
+// ---- its pages on phones ---- (shared/plugin-phone.js; what isn't about all plugins at once is in the script's program)
+
+// The phones hear what there is for them; one that had nothing and gets nothing isn't told.
+void PluginHost::tellPhones(const std::string &only) {
+  if (told_.empty() && std::none_of(live_.begin(), live_.end(), [](const auto &l) { return l.second->phones; })) return;
+  for (const auto &d : here(true)) {
+    if (!phoneLike(d.os) || (!only.empty() && d.id != only)) continue;
+    Json pages = Json::List{}, scenes = Json::List{};
+    std::string key;
+    const auto add = [&](const char *kind, Json &to) {
+      for (const auto &id : order_) {
+        const auto l = live(id);
+        if (!l || !l->pages.has(kind) || !mayUse(id, d.id)) continue;
+        const Json &p = l->pages[kind];
+        key += (key.empty() ? "" : ",") + id + ":" + p["ver"].s() + (p.has("look") ? ":" + p["look"].text() : "");
+        to.push(p);
+      }
+    };
+    add("page", pages), add("scene", scenes);
+    const auto had = told_.find(d.id);
+    if ((had == told_.end() ? "" : had->second) == key && (only.empty() || key.empty())) continue;
+    Json m{{"t", "plugin.ph"}, {"k", "pages"}, {"pages", std::move(pages)}};
+    if (!scenes.list().empty()) m.set("scenes", std::move(scenes));
+    if (h_.send(d.id, m)) told_[d.id] = key;
+  }
+}
+void PluginHost::phoneMsg(const Json &m, const std::string &from) {
+  if (m["p"].kind() != Json::String) return;
+  const auto all = here(true);
+  if (std::none_of(all.begin(), all.end(), [&](const Device &d) { return d.id == from && phoneLike(d.os); })) return;
+  if (const auto l = live(m["p"].s()); l && l->phones) return l->child->say(Json{{"t", "page"}, {"m", m}, {"from", from}});
+  if (m["q"].kind() == Json::Number) h_.send(from, Json{{"t", "plugin.ph"}, {"k", "a"}, {"q", m["q"]}, {"e", "off"}});
 }
 
 void PluginHost::msg(const Json &m, const std::string &from) {
   if (m["p"].kind() != Json::String) return;
   const std::string &p = m["p"].s();
+  if (m["f"].kind() == Json::String) { // of a file on its way
+    if (const auto l = live(p); l && has(*l, "peer")) l->child->say(Json{{"t", "file"}, {"m", m}, {"from", from}});
+    else if (m["f"].is("offer")) h_.send(from, Json{{"t", "plugin"}, {"p", p}, {"f", "no"}, {"i", m["i"]}, {"e", "not on there"}});
+    return;
+  }
   if (m.has("r")) {
     const auto a = m["r"].kind() == Json::Number ? asks_.find(m["r"].num()) : asks_.end();
     if (a == asks_.end() || a->second.to != from || a->second.plugin != p) return;
@@ -169,6 +260,7 @@ void PluginHost::run(const std::string &id, std::function<void(const std::string
       const auto was = e->second;
       loop_.cancel(was->timer);
       ending_.erase(e);
+      over(was->live);
       loop_.post([was] {}); // not in its own call
       for (const auto &fn : was->gone) fn();
     }
@@ -178,7 +270,8 @@ void PluginHost::run(const std::string &id, std::function<void(const std::string
   m.set("t", "start"), m.set("id", id), m.set("m", c.m), m.set("dir", dir), m.set("data", places::join(h_.data, id));
   m.set("system", Json{{"os", h_.system}, {"arch", h_.arch}, {"mesh", h_.mesh}, {"version", h_.version}, {"api", kApi}});
   m.set("settings", settings(c.m, h_.settings(id))), m.set("secrets", secrets.kind() == Json::Object ? secrets : object());
-  m.set("devices", devices(*l)), m.set("no", refusedOf(id)), m.set("gives", std::move(gives));
+  l->phones = js::truthy(c.m["phone"]);
+  m.set("devices", devices(*l)), m.set("everyone", everyone()), m.set("no", refusedOf(id)), m.set("gives", std::move(gives));
   l->child->say(m);
   ends(l);
   for (const auto &x : asking(l->m)) guardEnds(l, x);
@@ -212,9 +305,9 @@ void PluginHost::stop(const std::string &id, std::function<void()> gone) {
   for (const auto &w : std::exchange(l->waits, {})) w.second(false, "plugin stopped");
   h_.stopped(id);
   const auto e = std::make_shared<Ending>();
-  e->child = std::move(l->child);
+  e->live = l;
   if (gone) e->gone.push_back(std::move(gone));
-  e->child->say(Json{{"t", "stop"}});
+  l->child->say(Json{{"t", "stop"}});
   if (const auto had = ending_.find(id); had != ending_.end()) e->gone.insert(e->gone.end(), had->second->gone.begin(), had->second->gone.end()), loop_.cancel(had->second->timer);
   ending_[id] = e;
   e->timer = loop_.after(kEndMs, [this, id, w = std::weak_ptr<Ending>(e)] {
@@ -222,10 +315,12 @@ void PluginHost::stop(const std::string &id, std::function<void()> gone) {
     if (!e) return;
     h_.log("[plugins] " + id + ": ended, it didn’t stop");
     if (const auto x = ending_.find(id); x != ending_.end() && x->second == e) ending_.erase(x);
-    e->child.reset();
+    e->live->child.reset();
+    over(e->live);
     for (const auto &fn : e->gone) fn();
   });
   sayHi();
+  if (l->phones) tellPhones();
   h_.log("[plugins] " + id + " off");
 }
 void PluginHost::stopAll(std::function<void()> gone) {
@@ -254,11 +349,12 @@ void PluginHost::ask(const LivePtr &l, Json m, Reply r, int ms) {
 void PluginHost::heard(const LivePtr &l, const Json &m) {
   const std::string &t = m["t"].s(), &id = l->id;
   if (t == "log") return h_.log("[plugin " + id + "] " + m["text"].s()); // also as it ends
-  if (live(id) != l) return;
-  const auto back = [this, w = std::weak_ptr<Live>(l), q = m["q"]](bool ok, const Json &v) {
+  const auto back = [w = std::weak_ptr<Live>(l), q = m["q"], as = m["now"].yes() ? "now" : "a"](bool ok, const Json &v) {
     const auto l = w.lock();
-    if (l && live(l->id) == l) l->child->say(Json{{"t", "a"}, {"q", q}, {ok ? "v" : "e", v}});
+    if (l && l->child) l->child->say(Json{{"t", as}, {"q", q}, {ok ? "v" : "e", v}});
   };
+  if (t == "app") return app(l, m, m.has("q") ? Reply(back) : Reply([](bool, const Json &) {})); // also what it undoes as it ends
+  if (live(id) != l) return;
   if (t == "a") {
     const auto w = l->waits.find(m["q"].num());
     if (w == l->waits.end()) return;
@@ -303,6 +399,71 @@ void PluginHost::heard(const LivePtr &l, const Json &m) {
   }
 }
 
+// What today's code asks of the app (plugnode/host.inc). Some of it is the host's own.
+void PluginHost::app(const LivePtr &l, const Json &m, const Reply &r) {
+  const std::string &what = m["do"].s(), &id = l->id;
+  const bool on = live(id) == l;
+  if (what == "watch") {
+    const std::string &n = m["n"].s();
+    const bool msg = !n.compare(0, 4, "msg:"); // never those between plugins
+    if (on && n.size() < 80 && n.compare(0, 10, "msg:plugin") && (!msg || usesApp(l->m))) watch(l, n, m["on"].yes());
+    return r(true, true);
+  }
+  if (what == "file" || what == "page") {
+    const std::string &to = m["to"].s();
+    Json x = m["m"];
+    if (x.kind() != Json::Object || !on) return;
+    if (what == "file" && has(*l, "peer") && x["f"].kind() == Json::String) x.set("t", "plugin"), x.set("p", id), h_.send(to, x);
+    if (what == "page" && l->phones && !x["k"].is("pages") && (mayUse(id, to) || x["k"].is("a") || x["k"].is("unask"))) {
+      x.set("t", "plugin.ph");
+      if (!x["k"].is("a")) x.set("p", id);
+      h_.send(to, x);
+    }
+    return;
+  }
+  if (what == "pages") { // null, {page} or {scene}
+    Json x = m["x"];
+    for (const char *k : {"page", "scene"}) if (x.has(k)) {
+      Json p = x[k];
+      p.set("p", id), x.set(k, std::move(p));
+    }
+    if (!on || (x.kind() != Json::Object && !l->phones)) return;
+    const bool first = !l->phones;
+    l->pages = std::move(x), l->phones = true;
+    if (first) tell(l, false);
+    return tellPhones();
+  }
+  if (what == "refused") return refuse(*l, m["dev"].s());
+  if (what == "quiet" || what == "awake") return h_.app(id, what, m, r); // while files are on their way
+  if (!usesApp(l->m)) return r(false, "not allowed");
+  if (what == "guard") {
+    const std::string &c = m["cap"].s();
+    const bool asked = !still(id, c, false);
+    return guard(id, c, js::cut(m["why"].s(), 200), m["all"].yes(), [r, asked](bool ok, bool once) { ok ? r(true, Json{{"asked", asked}, {"once", once}}) : r(false, "not allowed"); });
+  }
+  if (what == "still") return r(true, still(id, m["cap"].s(), m["once"].yes()));
+  if (what == "granted") return r(true, granted(id, m["cap"].s()));
+  if (what == "used") return used(id, m["cap"].s());
+  if (what == "say") { // a message of TwinDesk's own, to a device
+    if (const Json &x = m["m"]; x["t"].kind() == Json::String && x["t"].s().compare(0, 6, "plugin")) h_.send(m["to"].s(), x);
+    return;
+  }
+  if (what == "policy") { // the phone sends its calls and messages here while one of them asks
+    const std::string &to = m["to"].s();
+    const Json &x = m["m"];
+    if (!x["t"].is("hub.policy")) return;
+    const bool yes = x["calls"].yes() || x["messages"].yes() || x["media"].yes() || x["files"].yes();
+    auto &who = held_[to];
+    const bool had = !who.empty();
+    yes ? void(who.insert(id)) : void(who.erase(id));
+    const bool has = !who.empty();
+    if (!has) held_.erase(to);
+    if (had != has) h_.send(to, x);
+    return;
+  }
+  h_.app(id, what, m, r);
+}
+
 // ---- which computers may use it here ----
 
 // An hour that would end later than in an hour (the clock was set back) is over.
@@ -320,7 +481,7 @@ bool PluginHost::allow(const std::string &id, const std::string &dev, const std:
   if (!l || !(has(*l, "peer") || l->m["phone"]) || (how != "always" && how != "hour" && how != "no")) return false;
   Json all = h_.access(id);
   if (all.kind() != Json::Object) all = object();
-  const auto here = h_.devices();
+  const auto here = this->here(true);
   const auto d = std::find_if(here.begin(), here.end(), [&](const Device &x) { return x.id == dev; });
   const bool known = all.has(dev);
   if (!known && d == here.end()) return false;
@@ -335,6 +496,7 @@ bool PluginHost::allow(const std::string &id, const std::string &dev, const std:
   l->refused.erase(dev);
   tell(l, false);
   if (had && how == "no") revoked(l, dev);
+  tellPhones();
   ends(l);
   h_.push("");
   return true;
@@ -528,7 +690,7 @@ Json PluginHost::devicesView(const Live &l) const { // the computers connected n
     o.push(Json{{"id", dev}, {"name", name.empty() ? dev : name}, {"away", away}, {"how", how}, {"until", how == "hour" ? all[dev]["until"] : Json(0)}});
   };
   std::set<std::string> here;
-  for (const auto &d : h_.devices()) {
+  for (const auto &d : this->here(true)) {
     const bool computer = d.os.empty() || d.os == "mac" || d.os == "win" || d.os == "linux";
     if ((peers && computer) || (phone && (d.os == "android" || d.os == "ios" || d.os == "web"))) here.insert(d.id), add(d.id, d.name, false);
   }

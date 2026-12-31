@@ -87,4 +87,10 @@ inline const NodeModule kModules[] = {
     },
 };
 
+inline const char *const kHost =
+#include "plugnode/host.inc"
+    ;
+
 } // namespace td::plug
+
+#include "plugnode/app.h"

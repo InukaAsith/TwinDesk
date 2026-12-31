@@ -1,6 +1,7 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
 // plughost.cpp for plughost.js: three computers in one program, each with its plugins; a line at a time {n, on: which, op, …} in,
-// {n, v} out. `script`: the program a plugin's script runs in.
+// {n, v} out. open's `app` (for plugservices.js): what scripts ask of the app goes out as {k, app}, answered with `answer`.
+// `script`: the program a plugin's script runs in.
 #include "../plughost.h"
 #include "../plugrun.h"
 #include "lines.h"
@@ -18,6 +19,9 @@ int main(int argc, char **argv) {
   };
   std::map<std::string, Computer> all;
   std::set<std::string> away;
+  std::map<int, plug::Reply> asked;
+  int asks = 0;
+  std::vector<plug::PluginHost::Device> phones; // with `app`: what's connected to a
   Json sent = Json::List{};
   const auto alive = std::make_shared<bool>(true);
   const auto say = [](const Json &n, const Json &v) { std::cout << Json{{"n", n}, {"v", v}}.text() << std::endl; };
@@ -66,7 +70,25 @@ int main(int argc, char **argv) {
         return [&c] { c.asked.push(Json::List{"withdrawn"}); };
       };
       if (std::getenv("TD_LOG")) h.log = [id = c.id](const std::string &t) { std::cerr << id << " " << t << std::endl; };
-      h.gives.push_back("screen"); // what it asks for first, here without the thing itself
+      if (q.has("app")) {
+        h.system = q["app"].s(), h.version = "3.5.2";
+        h.gives = {"peer", "notify", "open", "files", "clipboard", "devices", "actions", "events", "phone", "control", "computer", "confirm", "shortcuts", "window", "phonewindow", "crossing", "flick", "screen", "input", "net", "exec"};
+        h.devices = [&] { return phones; };
+        h.send = [&](const std::string &to, const Json &m) {
+          if (std::none_of(phones.begin(), phones.end(), [&](const auto &d) { return d.id == to; })) return false;
+          sent.push(Json::List{"a", to, m});
+          return true;
+        };
+        const auto out = [](const Json &m) { std::cout << m.text() << std::endl; };
+        h.app = [&, out](const std::string &p, const std::string &, const Json &m, const plug::Reply &r) { asked[++asks] = r, out(Json{{"k", asks}, {"id", p}, {"app", m}}); };
+        h.ask = [&, out](const std::string &p, const std::string &, const std::string &cap, const std::string &why, bool any, std::function<void(const std::string &)> done) {
+          asked[++asks] = [done](bool, const Json &v) { done(v.s()); }, out(Json{{"k", asks}, {"id", p}, {"app", Json{{"do", "ask"}, {"cap", cap}, {"why", why}, {"all", any}}}});
+          return [] {};
+        };
+        h.watch = [out](const std::string &n, bool on) { out(Json{{"watch", n}, {"on", on}}); };
+        h.ended = [out](const std::string &p) { out(Json{{"ended", p}}); };
+      }
+      if (!q.has("app")) h.gives.push_back("screen"); // what it asks for first, here without the thing itself
       c.host = std::make_unique<plug::PluginHost>(loop, std::move(h));
     }
   };
@@ -76,6 +98,21 @@ int main(int argc, char **argv) {
     const std::string &op = q["op"].s(), &p = q["p"].s();
     const auto back = [say, n = q["n"], alive](const Json &v) { if (*alive) say(n, v); };
     if (op == "open") return open(q), back(true);
+    if (op == "answer") {
+      const auto a = asked.extract(q["k"].i());
+      return a.empty() ? void() : a.mapped()(q["ok"].yes(), q["v"]);
+    }
+    if (op == "devices") {
+      const auto was = std::exchange(phones, {});
+      for (const Json &d : q["v"].list()) phones.push_back({d["id"].s(), d["name"].s(), d["os"].s(), d["ble"].yes()});
+      const auto in = [](const auto &l, const std::string &id) { return std::any_of(l.begin(), l.end(), [&](const auto &d) { return d.id == id; }); };
+      for (const auto &d : was) if (!in(phones, d.id)) all["a"].host->down(d.id);
+      for (const auto &d : phones) if (!in(was, d.id)) all["a"].host->up(d.id);
+      return back(true);
+    }
+    if (op == "event") return all["a"].host->event(q["name"].s(), q["v"], q["p"].s()), back(true);
+    if (op == "stream") return all["a"].host->stream(q["p"].s(), q["v"], [back](bool ok, const Json &v) { back(ok ? Json{{"ok", true}, {"value", v}} : Json{{"ok", false}, {"error", v}}); });
+    if (op == "raw") return all["a"].host->message(q["m"], q["from"].s()), back(true);
     if (op == "sent") return back(std::exchange(sent, Json::List{}));
     if (op == "away" || op == "here") {
       const std::string &id = q["on"].s();

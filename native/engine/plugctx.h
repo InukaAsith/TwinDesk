@@ -17,11 +17,13 @@ inline const char *const kCtx = R"js((native, node) => {
 
   // ---- the plugin ----
   let here = null; // {id, m, dir, data, system, name, me, language, received, settings, secrets, devices, no}
-  let live = null;
+  let live = null, stopping = false;
   const waits = new Map(); // what the host will answer: q → {resolve, reject}
   let q = 0;
   const ask = (m) => new Promise((resolve, reject) => { waits.set(++q, { resolve, reject }); try { tell({ ...m, q }); } catch (e) { waits.delete(q); reject(e); } });
   const clicks = new Map();
+  // The same, answered while the script waits. The app answers these at once.
+  const now = (m) => { const a = JSON.parse(native.now(JSON.stringify({ ...m, q: ++q, now: true }))); if (typeof a.e === 'string') throw new Error(a.e); return a.v; };
 
   const safe = (fn, ...args) => {
     try {
@@ -29,6 +31,13 @@ inline const char *const kCtx = R"js((native, node) => {
       if (r && typeof r.catch === 'function') r.catch((e) => log(errText(e)));
       return r;
     } catch (e) { log(told(e)); return undefined; }
+  };
+  // What today's app has besides (plugnode/host.inc), over the same line.
+  let app = null;
+  const theApp = () => {
+    if (app) return app;
+    const own = node.app({ now: (what, args) => now({ t: 'app', do: what, ...args }), ask: (what, args) => ask({ t: 'app', do: what, ...args }), tell: (what, args) => tell({ t: 'app', do: what, ...args }), here: () => here, live: () => live, log, safe, told });
+    return (app = own);
   };
 
 )js" R"js(
@@ -101,7 +110,7 @@ inline const char *const kCtx = R"js((native, node) => {
         return msg.d;
       };
       ctx.peer = {
-        devices: () => here.devices.map((d) => ({ ...d })),
+        devices: () => here.devices.map(({ ble, ...d }) => d),
         send: (to, op, d) => {
           if (gone()) return 0;
           d = check(op, d);
@@ -120,6 +129,7 @@ inline const char *const kCtx = R"js((native, node) => {
         onRevoke: (fn) => { if (typeof fn === 'function') l.onRevoke.push(fn); },
       };
     }
+    theApp().give(ctx, l, on);
     return ctx;
   }
 
@@ -133,7 +143,7 @@ inline const char *const kCtx = R"js((native, node) => {
 )js" R"js(
   function start(m) {
     here = m;
-    const l = { timers: new Set(), ops: new Map(), peerOps: new Map(), onPeers: [], onSettings: [], onRevoke: [], pages: new Map(), state: null, stops: [], starting: null };
+    const l = { timers: new Set(), ops: new Map(), peerOps: new Map(), onPeers: [], onSettings: [], onRevoke: [], onAllowed: new Set(), pages: new Map(), state: null, stops: [], starting: null };
     live = l;
     const keep = (x) => {
       if (!x || typeof x.dispose !== 'function') return;
@@ -152,21 +162,39 @@ inline const char *const kCtx = R"js((native, node) => {
   // Off: nothing of it stays. What it still has to do may take two seconds.
   function stop() {
     const l = live;
-    if (!l) return exit();
+    if (!l) return stopping ? undefined : exit();
+    stopping = true;
     live = null;
+    l.off = true;
+    if (app) app.stopping();
     for (const t of l.timers) clearTimeout(t);
     const ends = l.stops.reverse().map((fn) => safe(fn));
     setTimeout(exit, 2000);
-    Promise.allSettled([l.starting, ...ends]).then(() => setTimeout(exit, 0));
+    Promise.allSettled([l.starting, ...ends]).then(() => { if (app) safe(app.stopped); setTimeout(exit, 0); });
   }
 
   const HEAR = {
     start,
     stop,
     a: (m) => { const w = waits.get(m.q); if (!w) return; waits.delete(m.q); if (typeof m.e === 'string') w.reject(new Error(m.e)); else w.resolve(m.v === undefined ? null : m.v); },
-    is: ({ t, changed, ...x }) => { Object.assign(here, x); if (live && changed) for (const fn of live.onPeers) safe(fn); },
+    is: ({ t, changed, ...x }) => {
+      const was = here.devices, all = here.everyone || was;
+      Object.assign(here, x);
+      if (app) {
+        const next = here.everyone || here.devices;
+        for (const d of all) if (!next.some((y) => y.id === d.id)) safe(app.down, d.id);
+        app.changed(was);
+        for (const d of next) if (!all.some((y) => y.id === d.id)) safe(app.up, d.id);
+      }
+      if (live && changed) for (const fn of live.onPeers) safe(fn);
+    },
+    ev: (m) => { if (app) app.event(m.n, m.v); },
+    file: (m) => { if (live && app) app.file(m.m, m.from); },
+    page: (m) => { if (live && app) app.phone(m.m, m.from); },
+    stream: (m) => answer(m.q, () => (live && app ? app.stream(m) : null)),
+    granted: (m) => { if (live) for (const x of [...live.onAllowed]) if (x.cap === m.cap) safe(x.fn, m.how); },
     settings: (m) => { here.settings = m.v; if (live) for (const fn of live.onSettings) safe(fn, { ...m.v }); },
-    revoked: (m) => { if (live) for (const fn of live.onRevoke) safe(fn, m.dev); },
+    revoked: (m) => { if (live && app) app.revoked(m.dev); if (live) for (const fn of live.onRevoke) safe(fn, m.dev); },
     call: (m) => answer(m.q, () => live.ops.get(m.op)(m.args)),
     peer: (m) => {
       const fn = live && live.peerOps.get(m.op);

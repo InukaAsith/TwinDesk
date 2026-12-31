@@ -11,6 +11,7 @@
 #include <atomic>
 #include <chrono>
 #include <cmath>
+#include <condition_variable>
 #include <csignal>
 #include <cstdlib>
 #include <cstring>
@@ -37,7 +38,7 @@ namespace td::plug {
 namespace {
 
 constexpr size_t kMemory = 512 * 1024 * 1024, kStack = 512 * 1024 /* the main thread has 1 MB on Windows */, kSmallStack = 256 * 1024 /* others 512 KB on a Mac */;
-constexpr const char *kStop = "{\"t\":\"stop\"}"; // the host's last line
+constexpr const char *kStop = "{\"t\":\"stop\"}"; // the host has nothing more to ask
 constexpr int kEndMs = 3000; // the script itself takes two at most
 
 enum class Kind { Plugin, File, Worker };
@@ -74,6 +75,30 @@ void put(int fd, std::string_view b) { // whoever reads always does: this may wa
 #endif
 }
 void say(const std::string &line) { put(1, line + '\n'); }
+// The host's answer to what the script asks and waits for (one at a time): it comes on the thread that reads.
+constexpr const char *kNow = "{\"t\":\"now\"";
+struct Now {
+  std::mutex lock;
+  std::condition_variable came;
+  std::string line;
+  bool over = false; // the host is gone
+};
+Now answered;
+std::string askNow(const std::string &line) {
+  {
+    std::lock_guard<std::mutex> l(answered.lock);
+    answered.line.clear();
+  }
+  say(line);
+  std::unique_lock<std::mutex> l(answered.lock);
+  answered.came.wait(l, [] { return answered.over || !answered.line.empty(); });
+  return answered.line.empty() ? "{\"e\":\"TwinDesk is gone\"}" : std::move(answered.line);
+}
+void answer(std::string line, bool over = false) {
+  std::lock_guard<std::mutex> l(answered.lock);
+  answered.line = std::move(line), answered.over = answered.over || over;
+  answered.came.notify_one();
+}
 void tellLog(const std::string &text) {
   if (logs) say(Json{{"t", "log"}, {"text", js::utf8(js::cut(text, 8000))}}.text());
   else put(2, text + '\n');
@@ -182,6 +207,10 @@ public:
     const JSValue native = JS_NewObject(c_), sys = JS_NewObject(c_);
     const auto fn = [&](const char *name, JSCFunction *f, int args) { JS_SetPropertyStr(c_, native, name, JS_NewCFunction(c_, f, name, args)); };
     fn("say", [](JSContext *c, JSValueConst, int, JSValueConst *a) { return say(text(c, a[0])), JS_UNDEFINED; }, 1);
+    fn("now", [](JSContext *c, JSValueConst, int, JSValueConst *a) {
+      const std::string l = of(c).kind_ == Kind::Plugin ? askNow(text(c, a[0])) : "{}";
+      return JS_NewStringLen(c, l.data(), l.size());
+    }, 1);
     fn("log", [](JSContext *c, JSValueConst, int, JSValueConst *a) { return tellLog(text(c, a[0])), JS_UNDEFINED; }, 1);
     fn("bytes", [](JSContext *c, JSValueConst, int, JSValueConst *a) { return JS_NewFloat64(c, double(text(c, a[0]).size())); }, 1);
     fn("after", [](JSContext *c, JSValueConst, int, JSValueConst *a) { return of(c).after(a[0], a[1]); }, 2);
@@ -191,6 +220,7 @@ public:
     fn("exit", [](JSContext *c, JSValueConst, int, JSValueConst *) { return of(c).loop_.stop(), JS_UNDEFINED; }, 0);
     // for plugnode/
     fn("module", [](JSContext *c, JSValueConst, int, JSValueConst *a) { return of(c).module(text(c, a[0])); }, 1);
+    fn("app", [](JSContext *c, JSValueConst, int, JSValueConst *a) { return of(c).app(text(c, a[0])); }, 1);
     fn("compile", [](JSContext *c, JSValueConst, int, JSValueConst *a) { return function(c, "exports, require, module, __filename, __dirname", text(c, a[0]), text(c, a[1])); }, 2);
     fn("run", [](JSContext *c, JSValueConst, int, JSValueConst *a) {
       const std::string t = text(c, a[0]), file = text(c, a[1]);
@@ -270,6 +300,13 @@ private:
   JSValue module(const std::string &name) {
     for (const auto &m : kModules) if (name == m.name) return function(c_, "exports, require, module, sys, process", m.text, "node:" + name);
     return fail("Cannot find module '" + name + "'");
+  }
+  JSValue app(const std::string &name) { // TwinDesk's own, by its name in shared/
+    std::string t;
+    if (name == "host") t = kHost;
+    else for (const auto &m : kApp) if (name == m.name) t += m.text;
+    if (t.empty()) return fail("Cannot find module '" + name + "'");
+    return function(c_, "exports, require, module, __filename, __dirname", t, "twindesk:" + name);
   }
   JSValue realm() { // another world of names, for scripts tried without a page
     JSContext *x = JS_NewContext(rt_);
@@ -522,19 +559,24 @@ int runScript() {
   // Read beside the script: one that hangs is ended too, when it's told to stop or TwinDesk is gone.
   std::thread([&loop, to = script.get()] {
     std::string in, b(65536, '\0');
-    for (bool over = false; !over;) {
+    for (bool over = false, stops = false; !over;) { // told to stop, it may still ask for what it undoes
       if (const size_t n = some(b.data(), b.size())) in.append(b, 0, n);
-      else over = true, in += std::string(kStop) + "\n";
+      else over = true, answer("", true), in += std::string(kStop) + "\n";
       size_t from = 0;
       for (size_t e; (e = in.find('\n', from)) != std::string::npos; from = e + 1) {
         std::string line = in.substr(from, e - from);
-        over = over || line == kStop;
+        if (!line.compare(0, strlen(kNow), kNow)) {
+          answer(std::move(line));
+          continue;
+        }
+        if (line == kStop && !std::exchange(stops, true)) std::thread([] {
+          std::this_thread::sleep_for(std::chrono::milliseconds(kEndMs));
+          std::_Exit(0);
+        }).detach();
         loop.post([to, line = std::move(line)] { to->hear(line); });
       }
       in.erase(0, from);
     }
-    std::this_thread::sleep_for(std::chrono::milliseconds(kEndMs));
-    std::_Exit(0);
   }).detach();
   loop.run();
   std::_Exit(0); // that thread may still read
