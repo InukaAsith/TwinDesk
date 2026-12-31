@@ -15,7 +15,7 @@ using namespace td;
 namespace fs = std::filesystem;
 
 struct Fake final : Clock {
-  int64_t t = 1.7e12;
+  int64_t t = 1700000000000;
   std::map<std::pair<int64_t, int>, std::function<void()>> list;
   int next = 0;
   int64_t now() override { return t; }
