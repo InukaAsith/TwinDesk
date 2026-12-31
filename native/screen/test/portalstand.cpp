@@ -134,7 +134,7 @@ struct Screen {
 // ---- the portal ----
 struct Session {
   std::string owner, token, wrong;
-  bool persist = false, started = false;
+  bool persist = false, started = false, window = false;
   std::unique_ptr<Screen> screen; // each has its own stream, as desktops do it
 };
 std::map<std::string, Session> sessions;
@@ -174,7 +174,7 @@ void started(const std::string &request, const std::string &id, bool yes) {
     const uint32_t node = s.screen->start();
     GVariantBuilder all, one;
     g_variant_builder_init(&all, G_VARIANT_TYPE("a(ua{sv})")), g_variant_builder_init(&one, G_VARIANT_TYPE("a{sv}"));
-    g_variant_builder_add(&one, "{sv}", "source_type", g_variant_new_uint32(1));
+    g_variant_builder_add(&one, "{sv}", "source_type", g_variant_new_uint32(s.window && mode != "wrong" ? 2 : 1));
     g_variant_builder_add(&all, "(ua{sv})", node, &one);
     g_variant_builder_add(&b, "{sv}", "streams", g_variant_builder_end(&all));
     if (s.persist) {
@@ -229,7 +229,8 @@ void call(GDBusConnection *, const char *who, const char *at, const char *interf
   } else if (m == "SelectSources") {
     Session &s = sessions[id];
     s.token = of(o, "restore_token"), s.persist = number(o, "persist_mode") == 1;
-    if (number(o, "types") != 1 || number(o, "cursor_mode") != 2 || (old && (s.persist || !s.token.empty()))) s.wrong = "not as asked";
+    s.window = number(o, "types") == 2;
+    if ((!s.window && number(o, "types") != 1) || number(o, "cursor_mode") != 2 || (old && (s.persist || !s.token.empty()))) s.wrong = "not as asked";
     respond(who, request, 0, &b);
   } else { // Start
     Session &s = sessions[id];
@@ -238,7 +239,7 @@ void call(GDBusConnection *, const char *who, const char *at, const char *interf
     if (known) tokens.erase(t);
     say(known ? Json(Json::List{"restored"}) : Json(Json::List{"asked", s.wrong.empty() ? s.token.empty() ? "nothing" : "an old token" : s.wrong}));
     if (!known && mode == "wait") waiting.emplace_back(request, id);
-    else started(request, id, known || mode == "yes");
+    else started(request, id, known || mode == "yes" || mode == "wrong");
   }
   g_dbus_method_invocation_return_value(i, g_variant_new("(o)", request.c_str()));
   g_variant_unref(o);
@@ -276,6 +277,7 @@ int main() {
       for (const auto &id : all) closed(id);
     }
     else if (t == "old") old = true;
+    else if (t == "wrong") mode = t, say(Json::List{"wrong"});
     else mode = t;
     return G_SOURCE_CONTINUE;
   }, loop);
