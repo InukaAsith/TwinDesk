@@ -215,6 +215,10 @@ Nothing may hold up the pointer, clicks or keys: not files, the clipboard, a sha
 | TdStream: the protocol | `native/tdstream` (Rust) | new | `cargo test`, `tests/real.sh` |
 | One screen shared, both ways, through TdStream | `native/engine/{pcscreen,screen,screens,child}`, `native/screen/tdscreen.cpp` | `pcscreen.js`, `screen.js` (Linux) | `test/pcscreen.js`; `native/screen/test/run.sh`: two engines, the picture read back |
 | A screen through WebRTC, both ways: older versions, phones, browsers | `native/engine/{sender,role}`, `native/screen/rtc` | `sender.js`, `sender-renderer.js`, `monitor.js` (rtc), `swapRole` | `test/sender.js`; `native/screen/test/today.js`: with today's app in a real Electron |
+| KDE's own moving of windows on Wayland: dragged to the edge, on at the other computer, and back; the part in KWin and what installs it stay as they are (on `native-wayland`, not merged or joined yet: *Handover*, `wayland`) | `native/engine/kdemoves*` | `linux/kde/{moves,component,geometry}.js` | `test/kde.js` |
+| One window's picture on Linux, X11 and KDE on Wayland, with its menus, through WebRTC (on `native-wayland`, not merged or joined yet) | `native/screen/kdeframes`, `native/screen/linux/{kde,x11}` | `linux/sender.js` with a window, `linux/kde/{frames,layers}.js` | `native/screen/test/{windows,kdeframes}.js` |
+| The screen on Wayland: the desktop's own picker, asked once until sharing is stopped, and its monitors as Wayland has them (on `native-wayland`, not merged yet) | `native/screen/linux/{portal,portalask,outputs,pipewire}`, `native/engine/screens` | Electron's | `native/screen/test/portal.js`: a real PipeWire and compositor (Weston), a stand-in for the desktop's portal |
+| Extend's virtual monitor on Linux: GNOME, Sway, X11, NVIDIA's driver (on `native-wayland`, not merged or joined yet) | `native/engine/vdd_linux` | `linux/vdd.js` | `test/vdd.js`; `test/vdd-sway.sh`: a real Sway |
 | The window on Linux | `native/shell` | Electron | `test/run.sh` |
 | The window on Windows: WebView2, all that Linux's has, global shortcuts, screen capture in a page | `native/shell/windows` | Electron | `test/run-windows.sh`, in CI |
 
@@ -303,12 +307,12 @@ JavaScript and aren't counted. Claim one as in rule 1.
 | `unlock` | Unlocking and locking: from a phone, by nearness, Linux' login screen (2400) | `shared/fullkvm/*`, `linux/fullkvm/service.js`, `shared/{unlock-client,proximity-lock*,locksync}.js` | – | |
 | `cameras` | The virtual camera, a camera shared, photos from a phone (1600) | `*/vcam.js`, `shared/{vcam*,cam-multi,camshare,camera-*,phonephoto}.js` | `phones-adb` | `native-phones` |
 | `terminals` | Terminals and SSH (1500) | `*/{terminal,sshd}.js`, `mac/ssh-client.js`, `shared/term-*.js` | – | |
-| `windows-apps` | Moving windows between computers, Mac Spaces, what runs, monitors' own apps and bars (2600) | `*/{movewin,activity,monitor-*}.js`, `shared/{movewin,mac-spaces}.js`, `mac/{space-switch,display-shots}.js` and `*/pcapps.js`, `mac/appsend.js`, `shared/{browsertabs,docfind}.js` | – | `native-windows-apps`: all but KDE's own moving on Wayland, see *Handover* |
+| `windows-apps` | Moving windows between computers, Mac Spaces, what runs, monitors' own apps and bars (2600) | `*/{movewin,activity,monitor-*}.js`, `shared/{movewin,mac-spaces}.js`, `mac/{space-switch,display-shots}.js` and `*/pcapps.js`, `mac/appsend.js`, `shared/{browsertabs,docfind}.js` | – | `native-windows-apps`; KDE's own moving on Wayland: `native-wayland`, written |
 | `send-to` | Send to, File Shelf, a QR code to share, Rezume, Explorer's menu (2500) | `*/sendto.js`, `windows/{explorer,shellmenu}.js`, `shared/{file-shelf,qrshare*,rezume-*,pad-share}.js` | `files-receive` | |
 | `alerts` | Pop-ups, what's shown over the screen, battery and other alerts, Flick (2500) | `*/hud.js`, `shared/{notifpop,callpop,*-alerts,flick-*}.js` | – | |
 | `history` | Chats, history, search, the timeline (1500) | `shared/{chats,histkeep,histkeeper,timeline,search-index}.js` | – | done: `native-history`. The timeline and the search box run in the page and stay as they are |
 | `debug` | The Debug tab, logs, a device's log on another (2600) | `shared/{debuglocal,meshdebug,devctl,applog,peerlogs,watchdog}.js` | – | `native-debug`: about four fifths written. Left: `devctl` (the other device's controls on Overview) with `appinfo`, `perf`, `devadb`, and `devlocal` of `iphone-apps`, which is its other half |
-| `system-bits` | The tray's menu, starting at login, the firewall, gamepads, KDE's own parts (about 2000) | `shared/traymenu.js`, `*/{autostart,login,firewall,gamepad}.js`, `linux/kde/*` | – | |
+| `system-bits` | The tray's menu, starting at login, the firewall, gamepads, KDE's own parts (about 2000) | `shared/traymenu.js`, `*/{autostart,login,firewall,gamepad}.js`, `linux/kde/*` | – | `native-wayland`: next, not begun |
 
 ### Later
 
@@ -412,6 +416,10 @@ release tags for the old clients: `git fetch --tags`.
   What a failed copy left in Applications is removed (*Found on the way*). An answer of GitHub's that can't be read is said so in plain words.
 - `updates` on Linux: the desktop's proxy is taken from GNOME's settings or KDE's file when it's one address; one found by a script (PAC) isn't.
 
+- `pcscreen` on Wayland: a first share whose TdStream line doesn't come up goes over to WebRTC, as elsewhere (`otherWay`). The desktop isn't asked again.
+- The monitors on Wayland are read from the compositor, not through SDL, which gave other numbers with a scale.
+- An app window's menus go out as H.264 also where its window is H.265, and an H.265 window too small for the encoder is sent at twice its size.
+
 ## Joined to the app, and not
 
 `native/engine/app.cpp`, one device at a time. **In:** window, tray, settings, pairing both ways, the screen both ways, mouse and keys, clipboard, files,
@@ -456,9 +464,9 @@ over the edge and Linux's file manager (`dragin`, `fm`), the notice on the scree
   browser, a bad line (tdrtc's own tests have those), H.265, two real computers. The Mac's part is built and tried by CI only.
 - `share-rtc`: a Mac's `tdscreen` has Homebrew's OpenSSL in it, built for the builder's macOS: a release needs one built for macOS 13.
 - `share-rtc`: relays (`ice`: the USB cable, one port) come with `oneport`, sound with `sound`, app windows (the picture's border,
-  KDE's frames) with their own piece; the viewer's F9 numbers, frame generation and Smooth are for its window's bar.
-- `share-one`: Wayland's picker (the portal over D-Bus; `pcscreen` has its side of it, `pipewire.cpp` takes the stream), the virtual
-  monitor for Extend (`vdd.js`; until then Extend is Mirror, as where a desktop can't add one), sound (`sound`), pointer and
+  KDE's frames) are done for Linux (*Handover*, `wayland`), not for Windows and the Mac; the viewer's F9 numbers, frame generation and Smooth are for its window's bar.
+- `share-one`: the virtual monitor for Extend on Linux is there, not joined (*Handover*, `wayland`; until then Extend is Mirror, as where a
+  desktop can't add one). Not there yet: sound (`sound`), pointer and
   keys from the viewer's window (`kvm`), its bar, full screen and Playback › Steady, several streams of multi-device, Windows.
 - `share-one`: a monitor's id is its name on Linux, Electron's number before: a chosen monitor has to be found again by `swap`.
 
@@ -588,6 +596,28 @@ over the edge and Linux's file manager (`dragin`, `fm`), the notice on the scree
 - **Not tried on a real computer:** a real OBS, a Mac's desktops, a real screen's brightness, Bluetooth. What is asked of the helper and the tools
   is the same as today's; what they do with it is their own code, unchanged.
 
+### wayland
+
+**Written, on `native-wayland`. Not ready to merge yet:** the whole test runs with the newest `native` in it, and GitHub's, are still to come.
+
+- **KDE's moving** (`KdeMoves`, hooks at the top of `kdemoves.h`), one for the app and before every `AppWindows`, which gets it as `Hooks::kde` with `device` and
+  `geometry`. `act("check")` at the start if moving is on, `suspend` when locked or asleep, `modeChanged` with the mouse's, `quit()` at the end.
+  The package has to bring `linux/kde`'s `bridge.py`, `component.py`, their neighbours and `kde-capture`, as today's.
+- **A window's picture:** `AppWindows`' `start` is `Screens::window(opts)`, with `windowInset`, `windowGeometry`, `windowStop`, `windowLive`; its news comes by
+  the hooks `windowState` and `windowStats`; `kdeCapture` is `KdeMoves::binary`. **Linux only:** Windows and the Mac can't capture one window yet.
+- **Extend:** one `Vdd` for all devices: `Vdd(loop, Vdd::here(data, packaged), hooks)`, `Vdd::real(loop)` with `ask` and `change` added; `check()` at the
+  start; `Screens::Hooks::extend = [&](auto &h) { vdd.join(h); }`. The settings page's Install and Remove are `install()` and `remove()`, its state `view()`.
+  The .deb brings the files of `Vdd::files`.
+- **The picker** needs nothing but the hook `popup`, which says what to choose. `tdscreen portal` holds what was picked, for all devices, until sharing stops.
+- **The package depends on** `libxcomposite1`, `libglib2.0-0`, `libwayland-client0` and `libpipewire-0.3-0` too.
+- **Merging with `native-share-pick`:** its `Screens::ended(..., otherWay)` calls `sender()`, then `apply()`: on Wayland that gives up on a first share. There it
+  has to be `pcScreen_.otherWay(s)` instead of both.
+- **Tested:** `kdemoves` and `vdd` against today's JavaScript with random scripts; the picker with a real PipeWire and Weston, the picture read back: asked once,
+  kept through another size, a killed capture, a new connection and WebRTC, asked again after Stop, a person who says no, the desktop ending it, a desktop that
+  remembers nothing, and none at all; the memory checkers on. Extend's monitor on a real Sway.
+- **Not tested:** a real KDE or GNOME (KWin, their portals and Mutter's monitor are stand-ins), X11's virtual monitor and NVIDIA's on a real card, two real computers.
+- **Next:** `system-bits`, then `unlock`.
+
 ### windows-apps
 
 - On `native-windows-apps`, one to one with today's, with `native-deck` merged in (`js::when` moved from `deckagents` to `jstext.h`).
@@ -605,8 +635,7 @@ over the edge and Linux's file manager (`dragin`, `fm`), the notice on the scree
   stream (`share`), with the options today's gives. **The Linux package has to depend on `libsqlite3-0`**: a Chromium browser's
   history is read with it when it's there (Windows and the Mac have their own). `Front` has to end before the loop.
 - `monitor-{apps,bar,drop,input}.js` are the viewer window's own page: they stay JavaScript.
-- **Not moved:** KDE's own moving on Wayland (`linux/kde/`, `kdeMoves` in `linux/pcapps.js`): it goes with KDE's frames. Until then `AppWindows`
-  does on Wayland what today's does without KDE's component.
+- KDE's own moving on Wayland came after: *Handover*, `wayland`.
 - **Not tried on a real computer:** real windows, a real Mac's desktops, real browsers' profiles, a real accessibility bus. What the helper and the
   tools are asked is the same as today's.
 
