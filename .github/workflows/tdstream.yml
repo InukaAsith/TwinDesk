@@ -4,7 +4,7 @@ name: Native
 on:
   workflow_dispatch:
   push:
-    paths: ['native/tdstream/**', 'native/screen/**', 'native/engine/**', 'native/shell/**', 'native/tdfast/**', 'shared/inputlane.js', 'shared/layout*.js', 'shared/keylayout.js', 'shared/deck*.js', 'shared/obs.js', 'linux/desktopapps.js', '*/pcapps.js', '*/activity.js', '*/movewin.js', 'shared/mesh-movewin.js', 'shared/apps-offer.js', 'shared/mac-spaces.js', 'shared/display-preview.js', 'shared/browsertabs.js', 'shared/docfind.js', 'mac/appsend.js', 'mac/space-switch.js', 'mac/display-shots.js', 'native/ada/**', 'shared/phone-debug.js', 'shared/dev*.js', 'shared/perf.js', 'shared/appinfo.js', 'shared/watchdog.js', 'shared/applog.js', 'shared/peerlogs.js', 'shared/meshdebug.js', 'shared/debug*.js', '*/mesh/layout-sync.js', 'shared/cursorlock.js', 'shared/jumpkeys.js', 'shared/crossing.js', 'shared/capsync.js', 'shared/kvm-moves.js', 'shared/silence.js', 'shared/cursor-portals.js', 'native/tdrtc/**', 'shared/tdsend.js', 'windows/sender.js', 'windows/peer.js', 'windows/pcscreen.js', 'windows/mesh/hub.js', 'shared/updates.js', 'shared/selfupdate.js', 'linux/settings.js', 'windows/settings.js', 'shared/preset-input.js', 'shared/key-presets.js', 'shared/modmap.js', '*/mesh/kvm.js', 'shared/kvm-edges.js', 'shared/wheelscale.js', 'android/app/**', '.github/workflows/tdstream.yml', '*/kvm.js', 'shared/kvm-map.js', 'shared/kvm-geom.js']
+    paths: ['native/tdstream/**', 'native/screen/**', 'native/engine/**', 'native/shell/**', 'native/tdfast/**', 'shared/inputlane.js', 'shared/layout*.js', 'shared/keylayout.js', 'shared/deck*.js', 'shared/obs.js', 'linux/desktopapps.js', 'linux/vdd.js', 'linux/kde/**', '*/pcapps.js', '*/activity.js', '*/movewin.js', 'shared/mesh-movewin.js', 'shared/apps-offer.js', 'shared/mac-spaces.js', 'shared/display-preview.js', 'shared/browsertabs.js', 'shared/docfind.js', 'mac/appsend.js', 'mac/space-switch.js', 'mac/display-shots.js', 'native/ada/**', 'shared/phone-debug.js', 'shared/dev*.js', 'shared/perf.js', 'shared/appinfo.js', 'shared/watchdog.js', 'shared/applog.js', 'shared/peerlogs.js', 'shared/meshdebug.js', 'shared/debug*.js', '*/mesh/layout-sync.js', 'shared/cursorlock.js', 'shared/jumpkeys.js', 'shared/crossing.js', 'shared/capsync.js', 'shared/kvm-moves.js', 'shared/silence.js', 'shared/cursor-portals.js', 'native/tdrtc/**', 'shared/tdsend.js', 'windows/sender.js', 'windows/peer.js', 'windows/pcscreen.js', 'windows/mesh/hub.js', 'shared/updates.js', 'shared/selfupdate.js', 'linux/settings.js', 'windows/settings.js', 'shared/preset-input.js', 'shared/key-presets.js', 'shared/modmap.js', '*/mesh/kvm.js', 'shared/kvm-edges.js', 'shared/wheelscale.js', 'android/app/**', '.github/workflows/tdstream.yml', '*/kvm.js', 'shared/kvm-map.js', 'shared/kvm-geom.js']
 permissions:
   contents: read
 jobs:
@@ -17,8 +17,9 @@ jobs:
         with: { node-version: 22 }
       # The clients of old releases, to connect with.
       - run: for t in v2.0.0 v2.5.3 v3.0.0 v3.4.2 v3.6.5; do git fetch -q --depth 1 origin "refs/tags/$t:refs/tags/$t"; done
-      - run: sudo apt-get update -q && sudo apt-get install -y -q libpng-dev librsvg2-2 >/dev/null
+      - run: sudo apt-get update -q && sudo apt-get install -y -q libpng-dev librsvg2-2 sway >/dev/null
       - run: native/engine/test/run.sh
+      - run: native/engine/test/vdd-sway.sh native/engine/out/vdd-test
   # The same pieces on Windows, against today's app there.
   engine-windows:
     runs-on: windows-latest
@@ -233,7 +234,7 @@ jobs:
       - uses: actions/checkout@v4
       - run: |
           sudo apt-get update -q
-          sudo apt-get install -y -q xvfb xdotool xinput libx11-dev libxi-dev libxtst-dev libxrandr-dev libxfixes-dev libglib2.0-dev libgtk-3-dev libssl-dev
+          sudo apt-get install -y -q xvfb xdotool xinput libx11-dev libxi-dev libxtst-dev libxrandr-dev libxfixes-dev libxcomposite-dev libglib2.0-dev libgtk-3-dev libssl-dev
           sh linux-helper/build.sh
           cargo build --release --manifest-path native/tdfast/Cargo.toml
       - run: |
@@ -299,7 +300,7 @@ jobs:
           D="clang++ -I$o/include -L$o/lib -Wno-unused-command-line-argument -std=c++17 -O1 -g -Wall -Wextra -Werror -Wno-missing-field-initializers -fsanitize=address,undefined -fno-sanitize-recover=all"; n=$(($(date +%s) % 1000000))
           cd native/engine && mkdir -p out/w
           clang++ -std=c++17 -O1 -w -c ../ada/ada.cpp -o out/w/ada.o
-          for f in macspaces displayshots appwindows front child deckhost program presets places disk loop; do $D -c $f.cpp -o out/w/$f.o & done; wait
+          for f in macspaces displayshots appwindows kdemoves front child deckhost program presets places disk loop; do $D -c $f.cpp -o out/w/$f.o & done; wait
           for t in spaces appwindows front; do $D test/$t.cpp out/w/*.o -framework Security -framework CoreFoundation -lssl -lcrypto -o out/$t-test || exit 1; done
           node test/spaces.js out/spaces-test $n && node test/appwindows.js out/appwindows-test $n && node test/front.js out/front-test $n
   # Our own WebRTC: known answers, bad lines, and there and back through a real Chromium.
@@ -364,7 +365,7 @@ jobs:
       - uses: actions/checkout@v4
       - run: |
           sudo apt-get update -qq
-          sudo apt-get install -y -qq libavcodec-dev libavutil-dev libswscale-dev libsdl2-dev libpipewire-0.3-dev libx11-dev libxext-dev libxdamage-dev libxfixes-dev libssl-dev xvfb libopus-dev libpulse-dev pulseaudio pulseaudio-utils >/dev/null
+          sudo apt-get install -y -qq libavcodec-dev libavutil-dev libswscale-dev libsdl2-dev libpipewire-0.3-dev libwayland-dev libglib2.0-dev pipewire weston dbus-daemon libx11-dev libxext-dev libxdamage-dev libxfixes-dev libxcomposite-dev libssl-dev xvfb libopus-dev libpulse-dev pulseaudio pulseaudio-utils >/dev/null
       - run: native/screen/build-linux.sh
       - name: A virtual screen through TdStream
         run: |
@@ -386,10 +387,11 @@ jobs:
         with: { node-version: 22 }
       - run: |
           sudo apt-get update -qq
-          sudo apt-get install -y -qq libavcodec-dev libavutil-dev libswscale-dev libsdl2-dev libpipewire-0.3-dev libx11-dev libxext-dev libxdamage-dev libxfixes-dev libxi-dev libxtst-dev libxrandr-dev libglib2.0-dev libgtk-3-dev libxcb-xfixes0-dev libpng-dev libssl-dev xvfb ffmpeg libopus-dev libpulse-dev >/dev/null
+          sudo apt-get install -y -qq libavcodec-dev libavutil-dev libswscale-dev libsdl2-dev libpipewire-0.3-dev libwayland-dev libx11-dev libxext-dev libxdamage-dev libxfixes-dev libxcomposite-dev libxi-dev libxtst-dev libxrandr-dev libglib2.0-dev libgtk-3-dev libxcb-xfixes0-dev libpng-dev libssl-dev xvfb ffmpeg libopus-dev libpulse-dev >/dev/null
       - run: native/screen/build-linux.sh && native/engine/build-linux.sh && sh linux-helper/build.sh
       - run: node native/engine/test/app-pair.js && node native/engine/test/app-iphone.js && sudo apt-get install -y -qq xdotool xclip >/dev/null && node native/engine/test/app-drag.js && node native/engine/test/app-phone.js && node native/engine/test/app-android.js
       # Multi-device: three computers, two phones at once, and a phone's features as with one device.
+      - run: node native/engine/test/app-extend.js
       - run: node native/engine/test/app-several.js && node native/engine/test/app-pairs.js && node native/engine/test/app-phones.js && SEVERAL=1 node native/engine/test/app-phone.js && SEVERAL=1 node native/engine/test/app-android.js
       # … and over Bluetooth, on networks of their own.
       - run: sudo "$(which node)" native/engine/test/app-near.js
@@ -405,7 +407,7 @@ jobs:
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
           sudo apt-get update -qq
-          sudo apt-get install -y -qq libavcodec-dev libavutil-dev libswscale-dev libsdl2-dev libpipewire-0.3-dev libx11-dev libxext-dev libxdamage-dev libxfixes-dev libssl-dev xvfb ffmpeg libopus-dev libpulse-dev pulseaudio pulseaudio-utils >/dev/null
+          sudo apt-get install -y -qq libavcodec-dev libavutil-dev libswscale-dev libsdl2-dev libpipewire-0.3-dev libwayland-dev libglib2.0-dev pipewire weston dbus-daemon libx11-dev libxext-dev libxdamage-dev libxfixes-dev libxcomposite-dev libssl-dev xvfb ffmpeg libopus-dev libpulse-dev pulseaudio pulseaudio-utils >/dev/null
       - name: The page over both pictures
         run: |
           mkdir /tmp/pw && cd /tmp/pw && npm init -y >/dev/null && npm i --silent playwright && npx playwright install --with-deps chromium >/dev/null

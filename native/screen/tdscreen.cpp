@@ -6,12 +6,18 @@
 //                       says ready (its port), live, stats, and failed {why: 'capture'|'line'}
 //   tdscreen view       a window; told {op:'join', session, key, ip, port}, leave, title, front, audio {on, volume}, input {on}; says ready,
 //                       showing, stats, window, focus {on}, failed, and in.* (the mouse and keys over it) while input is on
+//   tdscreen portal     Wayland's screen picker, for as long as a screen is picked (linux/portal.h)
 // Through WebRTC (rtc.cpp) both speak as today's windows do: share is told start, rtc2.answer, rtc2.ice, rtc.detail and
-// says rtc2.offer, rtc2.ice, {status} and stats; view is told rtc.offer, rtc.ice, stream.stop and says rtc.answer, rtc.ice.
+// says rtc2.offer, rtc2.ice, {status} and stats, for one session; a KDE window's and its menus' are all in the window's program,
+// which is told geometry and stop too. view is told rtc.offer, rtc.ice, stream.stop and says rtc.answer, rtc.ice.
 #include "../engine/json.h"
 #include "rtc.h"
 #include "screen.h"
 #include "screensound.h"
+#ifdef __linux__
+#include "linux/kde.h"
+#include "linux/portal.h"
+#endif
 #include <atomic>
 #include <iostream>
 #include <mutex>
@@ -48,11 +54,12 @@ struct Line {
 class Sharer {
 public:
   ~Sharer() { stop(); }
-  bool over() const { return over_ || (rtc_ && rtc_->over()); }
+  bool over() const { return over_ || (rtc_ && rtc_->over()); } // not KDE's: a menu that failed leaves its window
 
   void line(const std::string &text) {
     Json m;
     if (!Json::parse(text, m)) return;
+    if (kde(m)) return;
     if (m["t"].is("start") && !tds_ && !rtc_) rtc_ = std::make_unique<RtcSender>(m, say);
     else if (rtc_) rtc_->message(m);
     else if (m["op"].is("share") && !tds_) share(m);
@@ -60,6 +67,9 @@ public:
   }
   void tick() {
     if (rtc_) return rtc_->tick();
+#ifdef __linux__
+    for (const auto &[s, r] : windows_) r->tick();
+#endif
     if (!tds_ || over_) return;
     const auto line = tds_get_stats(tds_);
     const auto st = share_->stats();
@@ -73,12 +83,39 @@ public:
   }
 
 private:
+#ifdef __linux__
+  // KDE's windows: sender.js kdeFeeds.
+  bool kde(const Json &m) {
+    const int s = m["session"].i();
+    const Json &t = m["t"];
+    if (t.is("start") && m["kdeWindow"] && !tds_ && !rtc_) {
+      if (!feeds_) feeds_ = std::make_unique<kde::Feeds>([](int session, const std::string &why) { say({{"session", session}, {"status", "failed"}, {"error", why}}); });
+      if (windows_.count(s)) return true;
+      const auto grab = feeds_->start(s, m["kdeCapture"].s(), m["kdeWindow"].s(), m["kdeParent"].i(), m["fps"].i());
+      windows_[s] = std::make_unique<RtcSender>(m, [this](const Json &x) {
+        if (x["status"].is("live")) feeds_->live(x["session"].i());
+        if (x["videoSent"].yes()) feeds_->sent(x["session"].i());
+        say(x);
+      }, grab);
+      return true;
+    }
+    const auto w = windows_.find(s);
+    if (w == windows_.end()) return feeds_ != nullptr;
+    if (t.is("geometry")) feeds_->geometry(s, m["info"]);
+    else if (t.is("stop")) feeds_->stop(s), windows_.erase(w);
+    else w->second->message(m);
+    return true;
+  }
+#else
+  bool kde(const Json &) { return false; }
+#endif
   void share(const Json &m) {
     uint8_t key[32];
     ShareOptions o;
     o.display = uint32_t(m["display"].num());
     o.x = m["x"].i(), o.y = m["y"].i(), o.w = m["w"].i(), o.h = m["h"].i();
     o.width = m["width"].i(), o.height = m["height"].i(), o.fps = std::clamp(m["fps"].i(60), 1, 240), o.h265 = m["h265"].yes();
+    o.portal = m["portal"].s(), o.picked = m["sourceId"].s(); // Wayland's
     const double most = std::clamp(m["mbps"].num(20), 1.0, 500.0) * 1e6;
     if (!keyOf(m, key) || !(tds_ = tds_open(1, key, 0, o.fps, most, 1e6, most, tds_callbacks{}))) return fail("line", "no socket");
     To to(tds_);
@@ -101,6 +138,10 @@ private:
     tds_ = nullptr;
   }
 
+#ifdef __linux__
+  std::unique_ptr<kde::Feeds> feeds_;
+  std::map<int, std::unique_ptr<RtcSender>> windows_; // KDE's, by session: they speak to the feeds until they're gone
+#endif
   std::unique_ptr<RtcSender> rtc_;
   tds *tds_ = nullptr;
   std::unique_ptr<Share> share_;
@@ -252,6 +293,10 @@ int main(int argc, char **argv) {
   } else if (what == "view") {
     Viewer v;
     runProgram([&](const std::string &l) { v.line(l); }, [&] { v.tick(); }, [&] { return v.over(); });
+#ifdef __linux__
+  } else if (what == "portal") {
+    return runPortal();
+#endif
   } else {
     std::cerr << "tdscreen monitors | share | view\n";
     return 2;

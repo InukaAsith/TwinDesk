@@ -19,6 +19,7 @@ public:
   Json zones(const std::optional<Arrange> &a) const; // for the helper: where the edge crosses, "none", or null for all of it
   double land(const std::optional<Arrange> &a, double offset) const;   // coming home: on the part that touches
   double toPeer(const std::optional<Arrange> &a, double offset) const; // our helper's offset, over there
+  bool crosses(const std::optional<Arrange> &a, double offset) const; // there, or nothing says it wouldn't
   double move(Side side, double along) const; // dragged there: what to save
   Json view(const std::optional<Arrange> &a) const;
   std::string numbers() const; // Identify: x,y,w,h,number of each; …

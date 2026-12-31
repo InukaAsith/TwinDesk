@@ -218,10 +218,10 @@ Nothing may hold up the pointer, clicks or keys: not files, the clipboard, a sha
 | TdStream: the protocol | `native/tdstream` (Rust) | new | `cargo test`, `tests/real.sh` |
 | One screen shared, both ways, through TdStream | `native/engine/{pcscreen,screen,screens,child}`, `native/screen/tdscreen.cpp` | `pcscreen.js`, `screen.js` (Linux) | `test/pcscreen.js`; `native/screen/test/run.sh`: two engines, the picture read back |
 | A screen through WebRTC, both ways: older versions, phones, browsers | `native/engine/{sender,role}`, `native/screen/rtc` | `sender.js`, `sender-renderer.js`, `monitor.js` (rtc), `swapRole` | `test/sender.js`; `native/screen/test/today.js`: with today's app in a real Electron |
-| KDE's own moving of windows on Wayland: dragged to the edge, on at the other computer, and back; the part in KWin and what installs it stay as they are (on `native-wayland`, not merged or joined yet: *Handover*, `wayland`) | `native/engine/kdemoves*` | `linux/kde/{moves,component,geometry}.js` | `test/kde.js` |
-| One window's picture on Linux, X11 and KDE on Wayland, with its menus, through WebRTC (on `native-wayland`, not merged or joined yet) | `native/screen/kdeframes`, `native/screen/linux/{kde,x11}` | `linux/sender.js` with a window, `linux/kde/{frames,layers}.js` | `native/screen/test/{windows,kdeframes}.js` |
-| The screen on Wayland: the desktop's own picker, asked once until sharing is stopped, and its monitors as Wayland has them (on `native-wayland`, not merged yet) | `native/screen/linux/{portal,portalask,outputs,pipewire}`, `native/engine/screens` | Electron's | `native/screen/test/portal.js`: a real PipeWire and compositor (Weston), a stand-in for the desktop's portal |
-| Extend's virtual monitor on Linux: GNOME, Sway, X11, NVIDIA's driver (on `native-wayland`, not merged or joined yet) | `native/engine/vdd_linux` | `linux/vdd.js` | `test/vdd.js`; `test/vdd-sway.sh`: a real Sway |
+| KDE's own moving of windows on Wayland: dragged to the edge, on at the other computer, and back; the part in KWin and what installs it stay as they are (not joined: it needs `peer-apps` first) | `native/engine/kdemoves*` | `linux/kde/{moves,component,geometry}.js` | `test/kde.js` |
+| One window's picture on Linux, X11 and KDE on Wayland, with its menus, through WebRTC (not joined: `peer-apps`) | `native/screen/kdeframes`, `native/screen/linux/{kde,x11}` | `linux/sender.js` with a window, `linux/kde/{frames,layers}.js` | `native/screen/test/{windows,kdeframes}.js` |
+| The screen on Wayland: the desktop's own picker, asked once until sharing is stopped, and its monitors as Wayland has them | `native/screen/linux/{portal,portalask,outputs,pipewire}`, `native/engine/screens` | Electron's | `native/screen/test/portal.js`: a real PipeWire and compositor (Weston), a stand-in for the desktop's portal |
+| Extend's virtual monitor on Linux: GNOME, Sway, X11, NVIDIA's driver. Joined | `native/engine/vdd_linux` | `linux/vdd.js` | `test/vdd.js`; `test/vdd-sway.sh`: a real Sway; `test/app-extend.js`: in the app |
 | The window on Linux | `native/shell` | Electron | `test/run.sh` |
 | The window on Windows: WebView2, all that Linux's has, global shortcuts, screen capture in a page | `native/shell/windows` | Electron | `test/run-windows.sh`, in CI |
 | Messages' chat apps from a phone, each phone's kept | `native/engine/chats` | `shared/chats.js` | `test/chats.js` |
@@ -629,7 +629,8 @@ the link's line in the log (`LinkStats`, with `TWINDESK_LINK_STATS=1`), and with
 
 ### wayland
 
-**Written, on `native-wayland`. Not ready to merge yet:** the whole test runs with the newest `native` in it, and GitHub's, are still to come.
+**Ready to merge: `native-wayland`**, with `native` as of `6e94eb55` in it. The engine's and the screen's whole tests pass here (two others' that go by the clock failed once beside other work and pass alone: `debuglocal`, `link`);
+Windows' and the Mac's compilers take it. GitHub's machines were still queued when this was written.
 
 - **KDE's moving** (`KdeMoves`, hooks at the top of `kdemoves.h`), one for the app and before every `AppWindows`, which gets it as `Hooks::kde` with `device` and
   `geometry`. `act("check")` at the start if moving is on, `suspend` when locked or asleep, `modeChanged` with the mouse's, `quit()` at the end.
@@ -641,8 +642,6 @@ the link's line in the log (`LinkStats`, with `TWINDESK_LINK_STATS=1`), and with
   The .deb brings the files of `Vdd::files`.
 - **The picker** needs nothing but the hook `popup`, which says what to choose. `tdscreen portal` holds what was picked, for all devices, until sharing stops.
 - **The package depends on** `libxcomposite1`, `libglib2.0-0`, `libwayland-client0` and `libpipewire-0.3-0` too.
-- **Merging with `native-share-pick`:** its `Screens::ended(..., otherWay)` calls `sender()`, then `apply()`: on Wayland that gives up on a first share. There it
-  has to be `pcScreen_.otherWay(s)` instead of both.
 - **Tested:** `kdemoves` and `vdd` against today's JavaScript with random scripts; the picker with a real PipeWire and Weston, the picture read back: asked once,
   kept through another size, a killed capture, a new connection and WebRTC, asked again after Stop, a person who says no, the desktop ending it, a desktop that
   remembers nothing, and none at all; the memory checkers on. Extend's monitor on a real Sway.

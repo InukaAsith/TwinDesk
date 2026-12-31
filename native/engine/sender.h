@@ -17,7 +17,7 @@ public:
     std::function<bool()> connected;
     std::function<void(const Json &)> send;
     std::function<std::string()> peerOs;
-    std::function<void(const Json &)> toWin; // start, rtc2.answer, rtc2.ice, rtc.detail, inset, stop
+    std::function<void(const Json &)> toWin; // start, rtc2.answer, rtc2.ice, rtc.detail, inset, geometry, stop
     std::function<void(int session, const std::string &status, const std::string &error)> state;
     std::function<void(int session, const Json &)> stats;
     // These may be missing.
@@ -34,6 +34,7 @@ public:
   // opts: {sourceId, width, height, follow?, inset?, mbps, fps?, audio?, offer: {kind, wid?}} → session number
   int start(Json opts);
   void inset(int session, const Json &inset);
+  void windowGeometry(int session, const Json &info); // KDE's: how its menus lie over it
   void stop(int session, bool tell = true);
 
   int number() { return ++counter_; } // for a session that goes another way (TdStream)

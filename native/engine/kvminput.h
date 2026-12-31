@@ -118,6 +118,9 @@ public:
   void mesh(const std::function<void(MeshKvm &, LayoutSync &)> &fn);
   void one(const std::function<void(Kvm &)> &fn);
   void post(std::function<void()> fn) { input_.post(std::move(fn)); } // for what Options::phone made; not waited for
+  // KDE's own moving (KdeMoves::Hooks cross and go); done: on the main thread.
+  void windowTo(const std::string &side, double offset, std::function<void(std::optional<WindowTo>)> done);
+  void windowGo(const std::string &side, double offset, std::function<void(bool)> done);
   // The input helper for others: what a viewer presses here goes by the same way.
   void helper(const std::string &cmd, Json args = kNone);
   void request(const std::string &cmd, Json args, Helper::Reply done, int ms = Helper::kRequestMs); // done: on the main thread

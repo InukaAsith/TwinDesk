@@ -35,6 +35,7 @@ int main() {
     else if (op == "start") say({"session", s->start(o["o"])});
     else if (op == "stop") s->stop(o["session"].i(), o["tell"].yes());
     else if (op == "inset") s->inset(o["session"].i(), o["inset"]);
+    else if (op == "geometry") s->windowGeometry(o["session"].i(), o["info"]);
     else if (op == "message") s->message(o["m"], socket(o["ws"]));
     else if (op == "closed") s->closed();
     else if (op == "out") s->fromWin(o["m"]);

@@ -264,6 +264,13 @@ Json MeshKvm::flickSides(const std::vector<Side> &cross) const { // files thrown
     if (std::find(cross.begin(), cross.end(), s) == cross.end()) o.push_back(s);
   return names(o);
 }
+std::optional<WindowTo> MeshKvm::windowTo(const std::string &at, double offset) const {
+  const Side s = sideOf(at);
+  if (s == NoSide || !(offset >= 0 && offset <= 1) || mode_ != Home || locked_ || !k()["mouse"] || h_.blocked(at) || k()["portalsOn"]) return {};
+  const auto r = layout_.cross(s, offset);
+  if (!r || r->to.empty() || !canDrive(r->to)) return {};
+  return WindowTo{r->to, r->offset, theirs(r->to)};
+}
 std::optional<Json> MeshKvm::flickTo(const std::string &side, double at) const {
   const Side s = sideOf(side);
   const auto r = s == NoSide ? std::nullopt : layout_.cross(s, at);

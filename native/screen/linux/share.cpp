@@ -6,8 +6,10 @@
 #include "../picture.h"
 #include "../screen.h"
 #include "grab.h"
+#include <array>
 #include <atomic>
 #include <chrono>
+#include <cmath>
 #include <cstring>
 #include <mutex>
 #include <thread>
@@ -31,8 +33,9 @@ class Encoder {
 public:
   ~Encoder() { close(); }
 
-  bool open(const char *name, int w, int h, int fps, int64_t bps) {
+  bool open(const char *name, int w, int h, int fps, int64_t bps, bool yuv = false) {
     close();
+    yuv_ = yuv;
     const AVCodec *c = avcodec_find_encoder_by_name(name);
     if (!c) return false;
     name_ = name;
@@ -42,7 +45,7 @@ public:
     ctx_->width = w, ctx_->height = h;
     ctx_->time_base = {1, 1000000};
     ctx_->framerate = {fps, 1};
-    ctx_->pix_fmt = vaapi_ ? AV_PIX_FMT_VAAPI : nvenc_ ? AV_PIX_FMT_BGR0 : AV_PIX_FMT_NV12;
+    ctx_->pix_fmt = vaapi_ ? AV_PIX_FMT_VAAPI : nvenc_ && !yuv ? AV_PIX_FMT_BGR0 : AV_PIX_FMT_NV12;
     ctx_->max_b_frames = 0;
     ctx_->gop_size = 1 << 20; // key frames only when asked for
     ctx_->flags |= AV_CODEC_FLAG_LOW_DELAY;
@@ -65,7 +68,7 @@ public:
     }
     if (avcodec_open2(ctx_, c, nullptr) < 0) return close(), false;
     in_ = av_frame_alloc();
-    in_->format = nvenc_ ? AV_PIX_FMT_BGR0 : AV_PIX_FMT_NV12;
+    in_->format = nvenc_ && !yuv ? AV_PIX_FMT_BGR0 : AV_PIX_FMT_NV12;
     in_->width = w, in_->height = h;
     if (av_frame_get_buffer(in_, 0) < 0) return close(), false;
     packet_ = av_packet_alloc();
@@ -83,12 +86,14 @@ public:
         bps_ = bps;
       } else if ((by > 1.5 && at > opened_ + 1000000) || by < 0.7) {
         const std::string n = name_; // VA-API takes a new rate only when opened, which is a key frame too
-        if (!open(n.c_str(), ctx_->width, ctx_->height, fps, bps)) return false;
+        if (!open(n.c_str(), ctx_->width, ctx_->height, fps, bps, yuv_)) return false;
         opened_ = at;
       }
     }
     if (av_frame_make_writable(in_) < 0) return false;
-    if (nvenc_ && s.w == in_->width && s.h == in_->height) {
+    if (s.i420) {
+      if (!planes(s)) return false;
+    } else if (nvenc_ && s.w == in_->width && s.h == in_->height) {
       for (int y = 0; y < s.h; y++) memcpy(in_->data[0] + y * in_->linesize[0], s.data + size_t(y) * s.stride, size_t(s.w) * 4);
     } else {
       sws_ = sws_getCachedContext(sws_, s.w, s.h, s.rgb ? AV_PIX_FMT_RGB0 : AV_PIX_FMT_BGR0, in_->width, in_->height, AVPixelFormat(in_->format), SWS_FAST_BILINEAR, nullptr, nullptr, nullptr);
@@ -135,12 +140,23 @@ public:
   }
 
 private:
+  bool planes(const Shot &s) {
+    sws_ = sws_getCachedContext(sws_, s.w, s.h, AV_PIX_FMT_YUV420P, in_->width, in_->height, AVPixelFormat(in_->format), SWS_FAST_BILINEAR, nullptr, nullptr, nullptr);
+    if (!sws_) return false;
+    if (!s.bt709) sws_setColorspaceDetails(sws_, sws_getCoefficients(SWS_CS_ITU601), 0, sws_getCoefficients(SWS_CS_ITU709), 0, 0, 1 << 16, 1 << 16);
+    const int half = (s.stride + 1) / 2;
+    const size_t y = size_t(s.stride) * s.h;
+    const uint8_t *src[4] = {s.data, s.data + y, s.data + y + size_t(half) * ((s.h + 1) / 2)};
+    const int stride[4] = {s.stride, half, half};
+    sws_scale(sws_, src, stride, 0, s.h, in_->data, in_->linesize);
+    return true;
+  }
   void rates(int64_t bps, int fps) {
     ctx_->bit_rate = ctx_->rc_max_rate = bps;
     ctx_->rc_buffer_size = int(std::min<int64_t>(bps * 2 / fps, INT32_MAX)); // no picture much larger than its share
   }
   std::string name_;
-  bool vaapi_ = false, nvenc_ = false;
+  bool vaapi_ = false, nvenc_ = false, yuv_ = false;
   int64_t bps_ = 0, pts_ = 0;
   uint64_t opened_ = 0;
   AVCodecContext *ctx_ = nullptr;
@@ -165,6 +181,11 @@ public:
     std::lock_guard<std::mutex> l(m_);
     return error_;
   }
+  void inset(int l, int r, int t, int b) override {
+    std::lock_guard<std::mutex> g(m_);
+    inset_[0] = l, inset_[1] = r, inset_[2] = t, inset_[3] = b;
+    resized_ = true;
+  }
   void size(int w, int h) override {
     std::lock_guard<std::mutex> l(m_);
     size_[0] = w, size_[1] = h;
@@ -177,12 +198,27 @@ private:
     error_ = e;
   }
 
-  bool openEncoder(int w, int h, int64_t bps) {
+  // Of a window: what's inside its border, which is even as 4:2:0 pictures are, or all of it.
+  void crop(Shot &s) const {
+    const auto [l, r, t, b] = inset_;
+    const int x = l & ~1, y = t & ~1, w = (s.w - x - r) & ~1, h = (s.h - y - b) & ~1;
+    if (!(l || r || t || b) || w < 16 || h < 16) return;
+    s.data += size_t(y) * s.stride + size_t(x) * 4, s.w = w, s.h = h;
+  }
+  // Its picture's size: its own, no larger than asked for.
+  void fit(const Shot &s, int &w, int &h) const {
+    const double by = std::min({1.0, size_[0] ? double(size_[0]) / s.w : 1.0, size_[1] ? double(size_[1]) / s.h : 1.0});
+    w = std::max(2, int(std::lround(s.w * by)) & ~1), h = std::max(2, int(std::lround(s.h * by)) & ~1);
+    // The graphics chips' H.265 encoders have a smallest size, and what was agreed on can't change for a window made small.
+    for (; opt_.h265 && (w < 160 || h < 160) && w < 4096 && h < 4096;) w *= 2, h *= 2;
+  }
+
+  bool openEncoder(int w, int h, int64_t bps, bool yuv) {
     static const char *const names[] = {"hevc_nvenc", "hevc_vaapi", "h264_nvenc", "h264_vaapi", "libx264", "libopenh264"};
     for (const char *n : names) {
       const bool h265 = !strncmp(n, "hevc", 4);
       if (h265 && !opt_.h265) continue;
-      if (!enc_.open(n, w, h, opt_.fps, bps)) continue;
+      if (!enc_.open(n, w, h, opt_.fps, bps, yuv)) continue;
       std::lock_guard<std::mutex> l(m_);
       stats_.codec = h265 ? H265 : H264;
       stats_.hardware = strncmp(n, "lib", 3);
@@ -194,7 +230,7 @@ private:
   void run() {
     av_log_set_level(AV_LOG_WARNING);
     std::string why;
-    auto grab = opt_.pipewireNode ? Grab::pipewire(opt_, why) : Grab::x11(opt_, why);
+    std::shared_ptr<Grab> grab = opt_.grab ? opt_.grab : opt_.window ? Grab::window(opt_, why) : opt_.pipewireNode || !opt_.portal.empty() ? Grab::pipewire(opt_, why) : Grab::x11(opt_, why);
     if (!grab) return fail(why);
     const auto gap = std::chrono::microseconds(1000000 / opt_.fps);
     auto turn = std::chrono::steady_clock::now(), due = turn;
@@ -234,17 +270,20 @@ private:
         continue;
       }
       int w, h;
+      Shot part = shot;
       {
         std::lock_guard<std::mutex> l(m_);
-        w = (size_[0] ? size_[0] : shot.w) & ~1, h = (size_[1] ? size_[1] : shot.h) & ~1;
+        if (opt_.follow && !shot.i420) crop(part);
+        if (opt_.follow) fit(part, w, h);
+        else w = (size_[0] ? size_[0] : shot.w) & ~1, h = (size_[1] ? size_[1] : shot.h) & ~1;
       }
       const int64_t bps = int64_t(bytes) * 8 * opt_.fps;
-      if ((enc_.width() != w || enc_.height() != h) && !openEncoder(w, h, bps)) return gate_.failed(key), fail("no video encoder");
+      if ((enc_.width() != w || enc_.height() != h) && !openEncoder(w, h, bps, shot.i420)) return gate_.failed(key), fail("no video encoder");
       const uint64_t began = clockUs();
       out.clear();
       putHead(out, 0, false, w, h);
       bool isKey = false;
-      const bool ok = enc_.encode(shot, shot.at, key, bps, out, isKey);
+      const bool ok = enc_.encode(part, shot.at, key, bps, out, isKey);
       grab->done(shot);
       if (!ok) return gate_.failed(key), fail("the encoder stopped: " + enc_.name());
       waiting = false;
@@ -255,6 +294,7 @@ private:
       std::lock_guard<std::mutex> l(m_);
       out[0] = stats_.codec, out[1] = isKey;
       stats_.encoded++;
+      if (opt_.follow) stats_.width = w, stats_.height = h;
       stats_.encodeMs = double(clockUs() - began) / 1000;
       gate_.push(shot.at, isKey, out.data(), out.size());
     }
@@ -263,6 +303,7 @@ private:
   Gate gate_;
   const ShareOptions opt_;
   int size_[2];
+  std::array<int, 4> inset_{}; // left, right, top, bottom
   std::atomic<bool> resized_{false};
   Encoder enc_;
   mutable std::mutex m_;

@@ -9,6 +9,7 @@ struct Shot {
   const uint8_t *data = nullptr; // 4 bytes a pixel, B first (rgb: R first)
   int w = 0, h = 0, stride = 0;
   bool rgb = false;
+  bool i420 = false, bt709 = true; // three planes instead, one after the other without a gap
   uint64_t at = 0;    // µs, clockUs
   void *own = nullptr; // the grab's
 };
@@ -23,6 +24,7 @@ public:
   virtual void done(Shot &) {}
   virtual std::string error() const { return ""; }
   static std::unique_ptr<Grab> x11(const ShareOptions &, std::string &why);
+  static std::unique_ptr<Grab> window(const ShareOptions &, std::string &why); // X11's `window`
   static std::unique_ptr<Grab> pipewire(const ShareOptions &, std::string &why);
 };
 

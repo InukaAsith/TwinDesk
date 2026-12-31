@@ -39,6 +39,7 @@
 #include "remoteinput.h"
 #include "role.h"
 #include "screens.h"
+#include "vdd_linux.h"
 #include "server.h"
 #include "settings.h"
 #include "sound.h"
@@ -268,6 +269,9 @@ private:
     sounds((program.parent_path() / (std::string("tdsound") + kExe)).u8string());
 
     hud_ = std::make_unique<AppHud>(part(), [this] { return device_["name"].s(); });
+#ifdef __linux__
+    virtualMonitor();
+#endif
     // The clipboard with the one device. Another program may be slow with it: Board has a thread of its own.
     board_ = systemBoard(loop_, [this](const Clip::Copy &c) { if (!(kWin && c.initial)) clips([&](auto &x) { x.copied(c); }); }, [this](std::string x) { log(x); });
     const auto common = [this](auto &b) { // the hooks both kinds have
@@ -528,9 +532,42 @@ private:
     };
     s.playing = [this] { return Json{{"on", !settings_["monitor"]["mute"].yes()}, {"volume", settings_["monitor"]["volume"]}}; };
     s.sound = playsToo_, s.soundOff = playsNoMore_;
+#ifdef __linux__
+    s.popup = [this, id](const std::string &text) {
+      const auto c = who(id);
+      hud_->show("away", c ? Json{{"key", text}, {"vars", Json{{"name", c->name}, {"Name", c->name}}}} : Json{{"key", text}});
+    };
+    s.extend = [this, id](PcScreen::Hooks &h) {
+      vdd_->join(h);
+      h.needDriver = [this] { open("pc-mac"); }; // the Share screen tab, where Install is
+      if (several_) h.extendFree = [this, id] { return extendFree(id); };
+    };
+#endif
     x = std::make_unique<Screens>(loop_, screenProgram_, s);
     return *x;
   }
+#ifdef __linux__
+  // May this device go on Extend? One that left gives the virtual display up here; it stays on, and this one takes it over.
+  bool extendFree(const std::string &id) {
+    for (auto &[other, x] : screens_) {
+      if (other == id || x->pcScreen().mode() != "extend") continue;
+      if (x->pcScreen().busy() || who(other)) return false;
+      return x->pcScreen().giveUp(), true;
+    }
+    return true;
+  }
+  void virtualMonitor() {
+    Vdd::Hooks h = Vdd::real(loop_);
+    h.change = [this] { push(); };
+    h.log = [this](const std::string &x) { log(x); };
+    h.ask = [this](const std::string &message, const std::string &detail, std::function<void(bool)> fn) {
+      window_->call("message", Json{{"type", "question"}, {"title", "TwinDesk"}, {"buttons", Json::List{"Switch it off", "Leave it on"}}, {"def", 0}, {"cancel", 1}, {"message", message}, {"detail", detail}},
+        [fn = std::move(fn)](const Json &r) { fn(r["button"].is(0)); });
+    };
+    vdd_ = std::make_unique<Vdd>(loop_, Vdd::here(data_.u8string(), installed()), std::move(h));
+    vdd_->check(); // can this desktop add one? (and one a crash left on goes)
+  }
+#endif
   const Screens *screensNow() const {
     const auto x = screens_.find(several_ && mesh_ ? mesh_->hub().selectedId() : "");
     const auto y = x == screens_.end() ? screens_.find("") : x;
@@ -660,6 +697,7 @@ private:
     if (const auto d = decks_.find(id); d != decks_.end() && d->second) d->second->closed();
     if (inputFrom_ == id || !any) input_->release();
     screensOf(id).closed(), clipAll_->closed(id);
+    if (settings_["pcScreen"]["stopOnDrop"].yes()) loop_.after(0, [this, id] { stopGone(id); });
     if (Sound *x = soundAll_->of(id)) x->closed(name);
     soundAll_->removed(), box_->closed(id), fclip_->closed(id), fclip_->connected(any);
     if (notifs_) notifs_->closed(id);
@@ -667,6 +705,13 @@ private:
     if (hud_) hud_->session(any);
     if (discovery_) discovery_->wantProbes = !any;
     push();
+  }
+  // Share screen › Stop sharing when a device disconnects. A new connection of its is up again by then.
+  void stopGone(const std::string &id) {
+    const auto x = screens_.find(id);
+    if (!kvm_ || x == screens_.end() || x->second->pcScreen().mode() == "off" || who(id)) return;
+    if (x->second->pcScreen().busy()) return void(loop_.after(1000, [this, id] { stopGone(id); })); // Extend still coming on: setMode does nothing until it is
+    x->second->pcScreen().setMode("off");
   }
   void chosen(const std::string &id) {
     if (!kvm_) return;
@@ -1609,6 +1654,14 @@ private:
       kvm_->shutdown([this] { loop_.stop(); });
       loop_.run(), loop_.cancel(late);
     }
+#ifdef __linux__
+    if (vdd_ && vdd_->view()["on"].yes()) { // sharing ends with the app; the virtual monitor too
+      eachScreens([](Screens &x) { x.pcScreen().shutdown(); });
+      const int late = loop_.after(3000, [this] { loop_.stop(); });
+      vdd_->setOn(false, [this](bool, std::optional<PcScreen::Monitor>) { loop_.stop(); });
+      loop_.run(), loop_.cancel(late);
+    }
+#endif
     if (chats_) chats_->stop();
     chats_.reset(), history_.reset(), historySafe_.reset(); // what's still to be written is
     stats_.reset(), api_.reset(), debug_.reset(), pairs_.reset();
@@ -1616,7 +1669,11 @@ private:
     updates_.reset(), asking_.reset(), notifs_.reset();
     loop_.cancel(lineTimer_), lines_.clear();
     decks_.clear(), deck_.reset(), deckHere_.reset();
-    screens_.clear(), sound_.reset(), soundAll_.reset(), tdsound_.clear();
+    screens_.clear();
+#ifdef __linux__
+    vdd_.reset();
+#endif
+    sound_.reset(), soundAll_.reset(), tdsound_.clear();
     if (near_) near_->phones = nullptr, near_->apple = nullptr;
     hub_.reset(), iphone_.reset(), callwin_.reset(), near_.reset(), bleLine_ = nullptr;
     if (loopback_) loopback_->shutdown();
@@ -1726,6 +1783,9 @@ private:
       Json p = over(over(settings_["pcScreen"], base_["pcScreen"]), v["share"]);
       p.set("own", true);
       if (v["out"]) p.set("stats", v["out"]);
+#ifdef __linux__
+      p.set("vdd", vdd_->view());
+#endif
       o.set("pcScreen", p);
       Json w = over(base_["stream"], v["watch"]);
       w.set("watching", const_cast<Screens *>(screens)->screen().watching());
@@ -2006,6 +2066,10 @@ private:
     } else if (name == "qrPair") return qrPair();
     else if (name == "setPcScreen") turn("pcScreen", a);
     else if (name == "setPcScreenMode") screens().pcScreen().setMode(a.s()), push();
+#ifdef __linux__
+    else if (name == "installVdd") vdd_->install();
+    else if (name == "removeVdd") vdd_->remove();
+#endif
     else if (name == "openMonitor") screens().screen().open(), push();
     else if (name == "remoteScreen") {
       const Json &on = a["share"];
@@ -2328,6 +2392,9 @@ private:
   std::string screenProgram_, soundProgram_;
   std::function<void(std::function<void(std::string, std::string)>)> playsToo_; // this computer's sound, for its screen
   std::function<void()> playsNoMore_;
+#ifdef __linux__
+  std::unique_ptr<Vdd> vdd_; // Extend's
+#endif
   std::map<std::string, std::unique_ptr<Screens>> screens_; // by device; one at a time: ""
   std::unique_ptr<Board> board_;
   std::unique_ptr<ClipOne> clip_;
