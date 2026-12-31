@@ -55,7 +55,7 @@ FileBox::Unit &FileBox::unit(const std::string &to) {
 
   Receive::Hooks r;
   r.send = [&u](const Json &m) { u.of.send(m); };
-  r.accepts = [this] { return on_.settings()["acceptFromMac"].yes(); };
+  r.accepts = [this, &u] { return on_.allowed ? on_.allowed(u.id, false) : on_.settings()["acceptFromMac"].yes(); };
   r.folder = [this] { return folder(); };
   r.peer = u.of.peer;
   r.connected = [&u] { return u.of.session().has_value() || !u.of.peer().id.empty(); };
@@ -118,7 +118,7 @@ FileBox::Unit &FileBox::unit(const std::string &to) {
   s.peer = [&u] { return u.who(); };
   s.fast = [&u] { return &u.fast; };
   s.behind = [&u] { return u.of.backlog() > 1024 * 1024; };
-  s.allowed = [this] { return on_.settings()["dropToMac"].yes(); };
+  s.allowed = [this, &u] { return on_.allowed ? on_.allowed(u.id, true) : on_.settings()["dropToMac"].yes(); };
   s.awake = [this] { move(); };
   u.sending = std::make_unique<FileDrop>(loop_, disk_, tx_, outbox_, id, s);
   return u;

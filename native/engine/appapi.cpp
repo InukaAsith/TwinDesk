@@ -1,0 +1,67 @@
+// TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
+#include "appapi.h"
+
+namespace td {
+
+AppApi::AppApi(const AppPart &part, Hooks h) : p_(part), h_(std::move(h)), file_((p_.data / "local-api.json").u8string()) {
+  const bool several = bool(p_.peers);
+  const PairFeatures all = pairFeatures(false);
+  ControlApi::Hooks c;
+  for (const PairFeature &f : all) {
+    Ids ways;
+    for (const char *d : {"out", "in"}) if (!f.dir(d).empty()) ways.push_back(d);
+    c.features.emplace_back(f.name, ways);
+  }
+  c.known = [this, several] { return several ? ids() : Ids{ControlApi::kPeer}; };
+  c.selected = [this, several] { return several ? h_.selected() : ControlApi::kPeer; };
+  c.get = [this, several, all](const std::string &id, const std::string &feature, const std::string &dir) {
+    if (several) return h_.pairs.may(id, feature.c_str(), dir == "out");
+    for (const PairFeature &f : all) if (const PairPath &p = f.dir(dir); f.name == feature && !p.empty()) return p_.settings()[p[0]][p[1]].yes();
+    return false;
+  };
+  c.set = [this](const std::string &id, const std::string &feature, const std::string &dir, bool on) { h_.pairs.set(id, feature, dir, on); };
+  c.audio = [this] { return p_.settings()["audio"]; };
+  c.setAudio = [this](const Json &partial) { h_.set("audio", partial); };
+  if (several) c.reapplyAudio = h_.sound;
+  c.kvm = [this, several] {
+    const KvmInput::Seen &s = h_.kvm.seen();
+    const std::string mode = s.view["mode"].s().empty() ? "home" : s.view["mode"].s();
+    return std::pair(mode, several ? s.partner : mode == "home" ? "" : ControlApi::kPeer);
+  };
+  control_ = std::make_unique<ControlApi>(std::move(c));
+
+  LocalApi::Hooks a;
+  a.file = file_, a.control = control_.get(), a.clipboard = h_.clipboard, a.log = p_.log;
+  a.status = [this](const Reply &r) {
+    const auto c = p_.peer();
+    r(true, Json{{"connected", bool(c)}, {"device", c ? c->name : ""}});
+  };
+  if (several) a.send = [](const std::vector<std::string> &, const Reply &r) { r(true, Json()); }; // the window's Send files; not here yet
+  else a.send = [this](const std::vector<std::string> &paths, const Reply &r) { h_.send(paths, [r](const std::string &went) { r(true, went.empty() ? Json() : Json(went)); }); };
+  if (several) {
+    layout_ = std::make_unique<LayoutApi>();
+    layout_->there = [this](const std::function<void()> &fn) { h_.kvm.mesh([&](MeshKvm &, LayoutSync &l) { layout_->sync = &l, fn(); }); };
+    layout_->cursor = [this](const std::string &id) { return h_.pairs.may(id, "cursor", true) && h_.pairs.may(id, "cursor", false); };
+    layout_->setCursor = [this](const std::string &id, bool on) {
+      if (id != h_.self) h_.pairs.set(id, "cursor", "out", on), h_.pairs.set(id, "cursor", "in", on);
+    };
+    layout_->known = [this] { Ids l = ids(); return l.insert(l.begin(), h_.self), l; };
+    a.layout = layout_.get();
+    if (h_.debug) a.debug = [this](const std::string &what, const Json &body, const Reply &r) { h_.debug->api(what, body, [r](Json v) { r(true, std::move(v)); }); };
+  }
+  api_ = std::make_unique<LocalApi>(p_.loop, std::move(a));
+}
+
+Ids AppApi::ids() const {
+  Ids l;
+  const Json all = h_.peers();
+  for (const Json &p : all.list()) l.push_back(p["id"].s());
+  return l;
+}
+void AppApi::apply() {
+  const bool on = p_.settings()["app"]["localApi"].yes();
+  if (on != api_->on()) on ? void(api_->start()) : api_->stop();
+  p_.push();
+}
+
+} // namespace td
