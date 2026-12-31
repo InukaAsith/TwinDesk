@@ -66,7 +66,7 @@ int main() {
         h.log = [](const std::string &) {};
         h.exe = m["exe"].s(), h.icon = m["exe"].s(), h.args = command(args), h.sendTo = m["sendTo"].s(), h.temp = m["temp"].s(), h.mark = m["mark"].s(), h.root = m["root"].s(), h.msix = m["msix"].s(), h.arch = "x64";
         win = std::make_unique<Windows>(h), win->start();
-      } else if (op == "devices") win->devices(peers(m["peers"]));
+      } else if (op == "devices") win->devices(peers(m["peers"]), peers(m["peers"]));
       else if (op == "apply") win->apply();
       else if (op == "labels") win->labels();
       out = Json{{"did", std::exchange(did, Json(Json::List{}))}, {"mark", win ? places::read(m["mark"].s()) : ""}};

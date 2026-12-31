@@ -104,6 +104,7 @@ private:
   void fit(double w, double h);
   void setPlaying(bool on);
   void tick();
+  int64_t music_ = 0; // when the last of it came, before AirPlay was off
   void untick();
   bool musicOn() const { return session_ && !session_->mirroring; }
 

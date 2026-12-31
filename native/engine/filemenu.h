@@ -91,7 +91,7 @@ public:
   };
   explicit Windows(Hooks h) : h_(std::move(h)) {}
   void start();                     // Windows 11's menu, or the classic one
-  void devices(const Peers &peers); // the paired ones, on every push
+  void devices(const Peers &computers, const Peers &all); // the paired ones, on every push: Send to's, and Windows 11's menu's
   void apply();                     // a switch in General changed what the menu has
   void labels();                    // the language changed
 
@@ -106,7 +106,7 @@ private:
   void registers(const Json &mark);
   void note(const Json &m) const;
   const Hooks h_;
-  std::optional<Peers> peers_;
+  std::optional<Peers> peers_, sendTo_;
   std::map<std::string, std::optional<std::string>> written_;
   std::optional<bool> classic_;
   std::string key_; // the shortcuts made last

@@ -30,8 +30,10 @@
 #include "appnotifs.h"
 #include "apppairs.h"
 #include "appremote.h"
+#include "apphand.h"
 #include "appweb.h"
 #include "appplug.h"
+#include "startlogin.h"
 #include "plugrun.h"
 #include "appphone.h"
 #include "chats.h"
@@ -120,13 +122,18 @@ fs::path dataFolder() {
   return x && *x ? fs::path(x) / kName : fs::path(h ? h : ".") / ".config" / kName;
 #endif
 }
-std::string systemName() {
 #ifdef _WIN32
+int windowsBuild() {
   using Get = LONG(WINAPI *)(OSVERSIONINFOW *);
   OSVERSIONINFOW v{};
   v.dwOSVersionInfoSize = sizeof v;
   if (const auto get = reinterpret_cast<Get>(reinterpret_cast<void *>(GetProcAddress(GetModuleHandleW(L"ntdll.dll"), "RtlGetVersion")))) get(&v);
-  return std::string(v.dwBuildNumber >= 22000 ? "Windows 11" : "Windows 10") + " (" + std::to_string(v.dwBuildNumber) + ")";
+  return int(v.dwBuildNumber);
+}
+#endif
+std::string systemName() {
+#ifdef _WIN32
+  return std::string(windowsBuild() >= 22000 ? "Windows 11" : "Windows 10") + " (" + std::to_string(windowsBuild()) + ")";
 #else
   return "Linux";
 #endif
@@ -134,7 +141,7 @@ std::string systemName() {
 
 class App {
 public:
-  App(Loop &loop, fs::path app, fs::path data, bool hidden) : loop_(loop), app_(std::move(app)), data_(std::move(data)), store_(data_), several_(AppSeveral::on(store_)), hidden_(hidden) {
+  App(Loop &loop, fs::path app, fs::path data, bool hidden, Json args) : loop_(loop), app_(std::move(app)), data_(std::move(data)), store_(data_), several_(AppSeveral::on(store_)), hidden_(hidden), args_(std::move(args)) {
     fs::create_directories(data_ / "logs");
     AppLog::Options o;
     o.terminal = [](const std::string &l) { std::cout << l << std::endl; };
@@ -158,7 +165,7 @@ public:
 #endif
     sys_ = window_->ask("hello", Json{{"name", kName}, {"pid", pid}});
     window_->send("data", Json{{"dir", data_.u8string()}});
-    if (!window_->ask("lock", Json{{"name", data_.u8string()}, {"argv", Json::List{}}, {"cwd", ""}, {"data", Json()}})) return log_->handover({}), bye(0);
+    if (!window_->ask("lock", Json{{"name", data_.u8string()}, {"argv", args_}, {"cwd", ""}, {"data", Json()}})) return log_->handover({}), bye(0);
     window_->send("theme", Json{{"v", settings_["ui"]["theme"].s()}});
     downloads_ = window_->ask("folder", Json{{"name", "downloads"}}).s();
     desktop_ = window_->ask("folder", Json{{"name", "desktop"}}).s();
@@ -175,6 +182,7 @@ public:
       start();
       system();
       if (!hidden_) open();
+      hand_->started(args_);
       loop_.run();
     }
     return bye(0);
@@ -241,6 +249,56 @@ private:
     std::vector<Peer> l;
     for (const std::string &id : ids()) if (auto c = who(id)) l.push_back(std::move(*c));
     return l;
+  }
+  void outside() {
+    AppHand::Hooks h;
+    h.t = [this](const std::string &key, const Json &vars) { return appSystem_->words()(key, vars); };
+    h.popup = [this](const char *kind, const Json &text, const Json &sub) { hud_->show(kind, text, sub); };
+    h.me = [this] { return device_["name"].s(); };
+    h.received = [this] { return box_->folder(); };
+    h.redirect = [this](const std::string &dir, int64_t until) { box_->redirect(dir, until); };
+    h.sending = [this](const std::string &id) -> FileDrop & { return box_->sending(id); };
+    h.name = [this](const std::string &id) {
+      if (several_ && !id.empty()) return known(id)["name"].s();
+      const auto c = now();
+      return c ? c->name : thePeer(link_ ? link_->snapshot()["paired"] : Json(), guests())["name"].s();
+    };
+    h.connected = [this](const std::string &id) { return id.empty() ? bool(now()) : bool(who(id)); };
+    h.addresses = [] { return addresses(); };
+    h.open = [this](const std::string &tab) { open(tab); };
+    h.page = [this](const char *channel, const Json &v) { loaded_ ? page(channel, v) : void(phoneLink_ = v); };
+    h.window = [this] { return win_; };
+    h.share = [this](const std::string &dir) { if (drive_) drive_->ask(dir); };
+    h.link = [this](const Json &argv) { return notifs_ && notifs_->link(argv); };
+    h.macApp = [this](const std::string &) { missing("--mac-app"); };
+    h.phoneApp = [this](const std::string &pkg) {
+      const auto c = phoneNow();
+      if (!c || !c->android() || (droid().ready().empty() && !c->ble)) return false;
+      const Json l = droid().assets()["apps"];
+      std::string name;
+      for (const Json &x : l.list()) if (x["id"].is(pkg)) name = x["name"].s();
+      droid().call("phoneOpenApp", Json(Json::List{Json{{"id", pkg}, {"name", name}}}));
+      return true;
+    };
+    h.nearPhone = [this] {
+      const auto c = phoneNow();
+      if ((c && phoneOs(c->os)) || connecting_ || !discovery_) return;
+      const Json l = guests();
+      for (const Json &p : l.list()) if (phoneOs(p["os"].s()) && ((cable_ && throughCable(p["id"].s())) || discovery_->get(p["id"].s()))) return connectPhone(p["id"].s());
+    };
+    h.phone = [this](const Json &m) { if (const auto c = phoneNow()) to(c->deviceId, m); };
+    h.phoneOn = [this] { const auto c = phoneNow(); return c && c->android(); };
+    h.several = several_;
+#ifdef _WIN32
+    h.launcher = {self()};
+    if (const char *exe = getenv("PORTABLE_EXECUTABLE_FILE"); exe && *exe) h.launcher = {exe}; // not the copy it unpacked this run
+    h.build = windowsBuild();
+#else
+    h.launcher = startlogin::command(self());
+    h.launcher.pop_back(); // --hidden
+#endif
+    if (h.launcher[0] == self()) for (const Json &a : selfArgs()) h.launcher.push_back(a.s());
+    hand_ = std::make_unique<AppHand>(part(), std::move(h));
   }
   static bool phoneOs(const std::string &os) { return os == "android" || os == "ios"; }
   std::optional<Peer> phoneNow() const { return several_ ? who(active()) : now(); } // the active phone; one at a time: whoever is here
@@ -380,12 +438,16 @@ private:
     };
     f.log = [this](const std::string &x) { log(x); };
     f.came = [this](const std::string &id, const Receive::Ended &e) {
-      if (!e.to.empty()) return; // a phone's batch for another device: passed on
+      if (hand_ && hand_->relayed(e)) return; // a phone's batch for another device: passed on
       moving_->came(id, e);
       if (e.kind == "send" && photo_ && photo_->arrived(e.placed)) return; // a photo is copied; a scan's PDF stays in the received files
       if (e.kind == "paste") return fclip_->landed({e.batch, e.ok, double(e.files), double(e.count), e.placed});
       const auto c = who(id);
       if (e.files && hud_) hud_->show("driven", Json{{"key", e.files == 1 ? "Received {count} file from {name}" : "Received {count} files from {name}"}, {"vars", Json{{"count", e.files}, {"name", c ? c->name : "the other computer"}}}});
+    };
+    if (several_) f.relayDir = [this](const std::string &id, const std::string &to, const std::string &batch) {
+      const auto c = who(id);
+      return to == device_["id"].s() || !hand_ ? std::string() : hand_->relayDir(id, to, batch, c && phoneOs(c->os));
     };
     f.coming = [this](const std::string &id, const Receive::Progress &b) { moving_->coming(id, b); };
     f.going = [this](const std::string &id, const FileSender::Progress &b) { moving_->going(id, b); };
@@ -395,6 +457,7 @@ private:
     box_ = std::make_unique<FileBox>(loop_, data_.u8string(), downloads_, me.keyPem, me.certPem, f);
     copied();
     shelf();
+    outside();
 
     several_ ? severally(me, at.tcp) : single(me, at.tcp);
     screensOf("");
@@ -971,7 +1034,7 @@ private:
     screensOf(id).welcome(), clipAll_->welcome(id);
     soundAll_->added(id);
     if (Sound *x = soundAll_->of(id)) x->welcome();
-    box_->connected(id), refused_.clear(), fclip_->connected(true), notifs_->welcome(id), hud_->session(true);
+    box_->connected(id), refused_.clear(), fclip_->connected(true), notifs_->welcome(id), hud_->session(true), hand_->welcome(id);
     if (deckHere_ && c.host) {
       auto &d = decks_[id];
       if (!d) d = deckFor(id);
@@ -1237,7 +1300,7 @@ private:
     linkUp(c), droid().welcome(c);
     log("Connected: " + c.name + (c.tds ? ", it has TdStream" : ", no TdStream there"));
     if (discovery_) discovery_->wantProbes = false;
-    screens().welcome(), clip_->welcome(), sound_->welcome(), box_->connected(), refused_.clear(), fclip_->connected(true), notifs_->welcome(c.deviceId), hud_->session(true), near_->welcome(), iphone_->welcome(c), hub_->welcome(), chats_->welcome(c.deviceId), ctl_->welcome(), pairs_->welcome(c.deviceId), push();
+    screens().welcome(), clip_->welcome(), sound_->welcome(), box_->connected(), refused_.clear(), fclip_->connected(true), notifs_->welcome(c.deviceId), hud_->session(true), hand_->welcome(c.deviceId), near_->welcome(), iphone_->welcome(c), hub_->welcome(), chats_->welcome(c.deviceId), ctl_->welcome(), pairs_->welcome(c.deviceId), push();
     remote_->welcome(c, padLane_);
     if (plug_) plug_->up(c.deviceId);
     if (drive_) drive_->up(c.deviceId);
@@ -1300,7 +1363,7 @@ private:
       if (t[0] == 'd') return;
     }
     if (from && t == "phone.info") infos_[from->deviceId] = x;
-    if (from && t == "cam.capture") return x["on"].is(false) && photo_ ? photo_->ended() : void();
+    if (from && t == "cam.capture") return hand_ ? hand_->phoneSaid(x) : void(), x["on"].is(false) && photo_ ? photo_->ended() : void();
     if (from && cam_ && cam_->message(from->deviceId, x)) return;
     if (from && picked) near_->message(x);
     if (AppAndroid *const a = phones ? droidOf(id) : nullptr; a && a->message(x)) return;
@@ -2342,7 +2405,7 @@ private:
       plug_.reset();
     }
     appSystem_.reset();
-    web_.reset(), drive_.reset(), photo_.reset();
+    hand_.reset(), web_.reset(), drive_.reset(), photo_.reset();
     if (cam_) cam_->stop();
     if (remote_) remote_->stop();
     peerApps_.reset(), managers_.reset(), sysApps_.reset();
@@ -2485,6 +2548,7 @@ private:
     const_cast<App *>(this)->clips([&](auto &c) { o.set("clipboard", over(o["clipboard"], c.view())); });
     const_cast<App *>(this)->sounds([&](auto &x) { o.set("audio", over(o["audio"], x.view())); });
     if (box_) o.set("files", over(o["files"], box_->view()));
+    if (kWin && hand_) o.ref("files").set("importTo", hand_->importTo());
     if (fclip_) o.ref("files").set("clip", fclip_->view());
     if (near_) o.set("net", over(o["net"], near_->view()));
     if (iphone_) o.set("ancs", iphone_->view()), o.set("phoneMedia", iphone_->plays(Json()));
@@ -2568,6 +2632,16 @@ private:
       if (shelf_) shelf_->push();
       const Json now = state();
       if (appSystem_) appSystem_->show(now);
+      if (hand_) {
+        filemenu::Peers computers, all;
+        const Json l = several_ ? mesh_->hub().peers() : Json(Json::List{now["peer"]});
+        for (const Json &p : l.list()) {
+          if (p["name"].s().empty()) continue;
+          all.push_back({several_ ? p["id"].s() : "", p["name"].s()});
+          if (!several_ || !phoneOs(p["os"].s())) computers.push_back(all.back());
+        }
+        hand_->state(computers, all);
+      }
       if (loaded_) page("state", now);
       if (pairs_) pairs_->check(); // what changed here is told
     });
@@ -2633,8 +2707,8 @@ private:
     const std::string &e = m["e"].s();
     if (stopping_) return void(pages_ && pages_->event(m)); // a second "quit" too: what's being waited for has its own limit
     if (e == "quit") return loop_.stop();
-    if (e == "second" && notifs_ && notifs_->link(m["argv"])) return; // from one of Windows' notifications
-    if (e == "second" || e == "activate") return open();
+    if (e == "second") return hand_->second(m["argv"]);
+    if (e == "activate") return open();
     if (e == "tray") return void(appSystem_ && appSystem_->event(m));
     if (e == "theme") return sys_.set("dark", m["dark"]), sys_.set("accent", m["accent"]), appSystem_ ? appSystem_->themed() : void(), push();
     if (e == "note" && ((notifs_ && notifs_->noted(m)) || (web_ && web_->noted(m)) || (plug_ && plug_->noted(m)) || (tools_ && tools_->noted(m)) || (guard_ && guard_->noted(m)))) return;
@@ -2660,6 +2734,7 @@ private:
         if (cam_) cam_->window();
         if (!go_.empty()) page("go", go_), go_.clear();
         if (std::exchange(showUpdate_, false)) page("show-update", Json());
+        if (phoneLink_) loop_.after(500, [this] { page("phone-link", std::exchange(phoneLink_, Json())); }); // the page sets itself up first
       }
     } else if (e == "close") close();
     else if (e == "state") {
@@ -2749,6 +2824,7 @@ private:
   // What isn't known at once. false: not one of these.
   bool waits(const std::string &name, const Json &a, const Json &args, std::function<void(const Json &)> answer) {
     if (debug_ && debug_->waits(name, args, answer)) return true;
+    if (hand_ && hand_->waits(name, a, answer)) return true;
     if (name == "plugins") return plug_ && a.kind() == Json::Object ? plug_->ask(a, answer) : answer(Json()), true;
     const Json none{std::initializer_list<std::pair<std::string, Json>>{}};
     const auto or_ = [&](Json other) { return [answer, other = std::move(other)](const std::string &why, const Json &v) { answer(why.empty() ? v : other); }; };
@@ -2859,6 +2935,12 @@ private:
     else if (name == "sendFiles") sendFiles(a, plain(args.at(1)));
     else if (name == "chooseSendFiles")
       window_->call("dialog", Json{{"kind", "open"}, {"win", win_}, {"title", "Send files"}, {"at", ""}, {"button", "Send"}, {"props", Json::List{"openFile", "multiSelections"}}, {"filters", Json::List{}}}, [this, to = a](const Json &l) { sendFiles(l, to); });
+    else if (hand_ && hand_->call(name)) return {};
+    else if (name == "setMenu") {
+      Json m = settings_["app"]["menu"];
+      for (const char *k : {"on", "send", "qr", "import", "capture", "share", "sendto"}) if (a[k].kind() == Json::Bool) m.set(k, a[k]);
+      if (change("app", Json{{"menu", m}}) && hand_) hand_->menu();
+    }
     else if (name == "cancelDrop") box_->cancel();
     else if (name == "pauseSend") box_->pause(a.s());
     else if (name == "resumeSend") box_->outbox().resume(a.s());
@@ -3163,6 +3245,9 @@ private:
   const fs::path app_, data_;
   const Store store_;
   const bool several_, hidden_; // several_: Multi-device is on
+  const Json args_; // what we were started with
+  std::unique_ptr<AppHand> hand_;
+  Json phoneLink_; // sms: or tel:, for the page once it's there
   std::unique_ptr<AppLog> log_;
   std::unique_ptr<Watchdog> watchdog_; // goes before the log
   std::string downloads_, desktop_, version_, hostError_, token_, go_, qr_, helperFile_;
@@ -3294,14 +3379,16 @@ int start(const std::vector<std::string> &args) {
   std::string app;
   fs::path data = dataFolder();
   bool hidden = false;
+  Json rest = Json::List{};
   for (const std::string &a : args) {
     if (a.rfind("--user-data-dir=", 0) == 0) data = fs::u8path(a.substr(16));
-    else if (a == "--hidden") hidden = true;
-    else if (app.empty() && a[0] != '-') app = a;
+    else if (a == "--hidden" || a.rfind("--mac-app=", 0) == 0 || (kWin && a.rfind("--phone-app=", 0) == 0)) hidden = true, rest.push(a);
+    else if (app.empty() && !a.empty() && a[0] != '-') app = a;
+    else rest.push(a);
   }
   if (app.empty()) throw std::runtime_error("twindesk-engine <app folder>, started by the window");
   Loop loop;
-  App a(loop, fs::u8path(app), data, hidden);
+  App a(loop, fs::u8path(app), data, hidden, rest);
   try {
     return a.run(from);
   } catch (const std::exception &e) {

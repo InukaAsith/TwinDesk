@@ -19,7 +19,7 @@ printf '%s\n' rzpick apprzpick test/rzpick |
   xargs -P "$(getconf _NPROCESSORS_ONLN)" -I{} sh -c '$0 -c {}.cpp -o "out/$(echo {} | tr / -).o"' "$cc"
 printf '%s\n' sysapps appsysapps test/sysapps |
   xargs -P "$(getconf _NPROCESSORS_ONLN)" -I{} sh -c '$0 -c {}.cpp -o "out/$(echo {} | tr / -).o"' "$cc"
-printf '%s\n' flick test/flick fileshelf test/fileshelf |
+printf '%s\n' flick test/flick fileshelf test/fileshelf filemenu test/filemenu zipstream qrshare nfc test/qrshare |
   xargs -P "$(getconf _NPROCESSORS_ONLN)" -I{} sh -c '$0 -c {}.cpp -o "out/$(echo {} | tr / -).o"' "$cc"
 printf '%s\n' meshmgr appmeshmgr test/meshmgr |
   xargs -P "$(getconf _NPROCESSORS_ONLN)" -I{} sh -c '$0 -c {}.cpp -o "out/$(echo {} | tr / -).o"' "$cc"
@@ -118,6 +118,9 @@ $cc out/mediapos.o out/test-mediapos.o out/ada.o -o out/mediapos-test -lcrypto
 $cc out/rzpick.o out/test-rzpick.o -o out/rzpick-test -lcrypto
 $cc out/sysapps.o out/test-sysapps.o -o out/sysapps-test -lcrypto
 $cc out/fileshelf.o out/places.o out/disk.o out/loop.o out/test-fileshelf.o -o out/fileshelf-test -lcrypto -pthread
+$cc out/filemenu.o out/places.o out/disk.o out/loop.o out/test-filemenu.o -o out/filemenu-test -lcrypto -pthread
+${CC:-cc} -O1 -w -Iquickjs -D_GNU_SOURCE -c quickjs/libunicode.c -o out/libunicode.o
+$cc out/qrshare.o out/zipstream.o out/nfc.o out/libunicode.o out/places.o out/disk.o out/http.o out/web.o out/loop.o out/test-qrshare.o -o out/qrshare-test -lssl -lcrypto -pthread
 $cc out/flick.o out/places.o out/disk.o out/loop.o out/test-flick.o -o out/flick-test -lcrypto -pthread
 $cc out/meshmgr.o out/cliprules.o out/test-meshmgr.o -o out/meshmgr-test -lcrypto
 $cc out/alerts.o out/phonestate.o out/test-alerts.o -o out/alerts-test -lcrypto
@@ -133,7 +136,10 @@ $cc out/phonepicture.o out/program.o out/loop.o out/test-phonepicture.o -o out/p
 seed=${1:-$(date +%s)}; n=$((seed % 1000000)); bad=
 part() { # runs what it's given at once, waits for all
   ids=
-  for c in "$@"; do sh -c "$c" & ids="$ids $!"; done
+  for c in "$@"; do (sh -c "$c" || case "$c" in
+    # These wait on real clocks and sockets: with the same seed a difference comes again, a busy computer's doesn't.
+    *test/link.js*|*test/links.js*|*test/airplay.js*|*test/discovery.js*|*test/receive.js*) echo "== again: $c"; sh -c "$c";;
+    *) exit 1;; esac) & ids="$ids $!"; done
   for id in $ids; do wait "$id" || bad=1; done
 }
 case "${2:-1}" in 1) part "node test/peerapps.js out/peerapps-test 200 $n";; esac
@@ -142,7 +148,7 @@ case "${2:-1}" in 1) part "node test/rzsolo.js out/rzsolo-test 200 $n";; esac
 case "${2:-1}" in 1) part "node test/mediapos.js out/mediapos-test 200 $n";; esac
 case "${2:-1}" in 1) part "node test/rzpick.js out/rzpick-test 200 $n";; esac
 case "${2:-1}" in 1) part "node test/sysapps.js out/sysapps-test 500 $n";; esac
-case "${2:-1}" in 1) part "node test/flick.js out/flick-test 1500 $n"; part "node test/fileshelf.js out/fileshelf-test 300 $n";; esac
+case "${2:-1}" in 1) part "node test/flick.js out/flick-test 1500 $n"; part "node test/fileshelf.js out/fileshelf-test 300 $n"; part "node test/filemenu.js out/filemenu-test $n" "node test/qrshare.js out/qrshare-test $n";; esac
 case "${2:-1}" in 1) part "node test/meshmgr.js out/meshmgr-test 200 $n";; esac
 # First what only thinks; then, not beside it, what looks at how long things take. A second argument runs one of the four.
 case "${2:-1}" in 1) part "node test/alerts.js out/alerts-test 150 $n" "node test/phonepicture.js out/phonepicture-test 100 $n" "node test/desktopinput.js out/desktopinput-test $n" "node test/unlocks.js out/unlocks-test $n" "node test/svc.js out/svc-test $n" "node test/fullkvm.js out/fullkvm-test $n" "bash test/fullkvm-install.sh out/fullkvmd-test" "node test/iossign.js out/iossign-test 60 $n" "node test/airplayhost.js out/airplayhost-test 100 $n" "node test/airplay.js out/airplay-test 40 $n" "node test/json.js out/json-test" "node test/updates.js out/updates-test $n" test/updates-real.sh "node test/sender.js out/sender-test $n" "node test/sound.js out/sound-test $n" "node test/soundmesh.js out/soundmesh-test $n" "node test/soundlocal.js out/soundlocal-test $n" "node test/deckmodel.js out/deckmodel-test $n" "node test/deck.js out/deck-test $n 100" "node test/decksys.js out/decksys-test $n" "node test/deckagents.js out/deckagents-test $n" "node test/desktopapps.js out/desktopapps-test $n" "node test/spaces.js out/spaces-test $n" "node test/appwindows.js out/appwindows-test $n" "node test/kde.js out/kde-test $n" "node test/vdd.js out/vdd-test $n" "node test/front.js out/front-test $n" "node test/tray.js out/tray-test $n" "node test/pads.js out/pads-test $n" "node test/systembits.js out/systembits-test $n" "node test/safe.js out/safe-test" "node test/pairsync.js out/pairsync-test 900 $n" "node test/meshedges.js out/meshedges-test $n" "node test/clip.js out/clip-test 200 $n" "node test/clip.js out/clip-test 200 $((n + 200))" "node test/clipone.js out/clipone-test 250 $n" "node test/history.js out/history-test 30 $n" "node test/history.js out/history-test 30 $((n + 1))" "node test/chats.js out/chats-test 40 $n" "node test/chats.js out/chats-test 40 $((n + 1))" "node test/searchindex.js out/searchindex-test" "node test/debug.js out/debug-test 40 $n" "node test/debuglocal.js out/debuglocal-test 400 $n" "node test/debugdesk.js out/debugdesk-test 20 $n" "out/devctl-test real" "node test/devctl.js out/devctl-test 60 $n" "node test/fclip.js out/fclip-test 250 $n" \

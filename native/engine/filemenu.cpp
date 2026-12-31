@@ -429,7 +429,7 @@ void Windows::install(bool on) {
 void Windows::apply() {
   own();
   if (classic_.value_or(false)) install(true);
-  if (peers_) links(*peers_);
+  if (sendTo_) links(*sendTo_);
 }
 
 // The first-level menu of Windows 11 (windows-helper/shellmenu): its DLL reads what to show from the registry.
@@ -511,10 +511,10 @@ void Windows::drop(const std::string &name) {
   });
 }
 
-void Windows::devices(const Peers &peers) {
-  peers_ = peers;
+void Windows::devices(const Peers &computers, const Peers &all) {
+  peers_ = all, sendTo_ = computers;
   own();
-  links(peers);
+  links(computers);
 }
 
 // Windows' own Send to: one shortcut per paired computer.
@@ -543,7 +543,7 @@ void Windows::links(const Peers &in) {
     if (live.expired()) return;
     linking_ = false;
     if (ok) key_ = key, linked_ = true; // one that failed is tried again with the next push
-    if (waits_ && peers_) links(*peers_);
+    if (waits_ && sendTo_) links(*sendTo_);
   };
   // One after the other: the old ones that are ours, then ours now.
   const auto make = std::make_shared<std::function<void(size_t)>>();

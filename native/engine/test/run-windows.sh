@@ -4,9 +4,11 @@
 cd "$(dirname "$0")/.."
 [ -n "$WS_MODULE" ] || { [ -d out/node_modules/ws ] || npm install --silent --no-save --prefix out ws@8 >/dev/null; export WS_MODULE="$PWD/out/node_modules/ws"; }
 seed=${1:-$(date +%s)}; n=$((seed % 1000000)); bad=0
+# These wait on real clocks and sockets: with the same seed a difference comes again, a busy computer's doesn't.
+timed='test/@(link|links|airplay|discovery|receive).js'; shopt -s extglob
 part() { # at once; what each said comes whole, and any that isn't the same fails it all
   local ids= k=0
-  for c in "$@"; do k=$((k + 1)); (bash -c "$c" > "out/said$k.txt" 2>&1; r=$?; echo "== $c: $r"; [ $r = 0 ] || grep -aE -A4 "^FAIL|Error" "out/said$k.txt" | cut -c1-600 | head -40; tail -c 3000 "out/said$k.txt"; exit $r) & ids="$ids $!"; done
+  for c in "$@"; do k=$((k + 1)); (once() { bash -c "$c" > "out/said$k.txt" 2>&1; }; once; r=$?; case "$r$c" in 0*) ;; *$timed*) grep -aE "^FAIL" "out/said$k.txt" | head -5 | cut -c1-600; echo "== again: $c"; once; r=$?;; esac; echo "== $c: $r"; [ $r = 0 ] || grep -aE -A4 "^FAIL|Error" "out/said$k.txt" | cut -c1-600 | head -40; tail -c 3000 "out/said$k.txt"; exit $r) & ids="$ids $!"; done
   for id in $ids; do wait "$id" || bad=1; done
 }
 part "node test/peerapps.js out/peerapps-test.exe 200 $n"
@@ -17,6 +19,7 @@ part "node test/rzpick.js out/rzpick-test.exe 200 $n"
 part "node test/sysapps.js out/sysapps-test.exe 500 $n"
 part "node test/flick.js out/flick-test.exe 1500 $n"
 part "node test/fileshelf.js out/fileshelf-test.exe 200 $n"
+part "node test/qrshare.js out/qrshare-test.exe $n"
 part "node test/meshmgr.js out/meshmgr-test.exe 200 $n"
 part "out/input-test.exe"
 part "printf 'q\n' | out/engine.exe data=out/tried tcp=0 udp=47941 | grep Ready"

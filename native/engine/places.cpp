@@ -100,7 +100,9 @@ std::string ext(const std::string &name) {
 }
 std::string join(const std::string &d, const std::string &rest) {
   if (rest.empty() || d.empty()) return d + rest;
-  return slash(d.back(), kWindows) ? d + rest : d + (kWindows ? '\\' : '/') + rest;
+  std::string o = slash(d.back(), kWindows) ? d + rest : d + (kWindows ? '\\' : '/') + rest;
+  if (kWindows) std::replace(o.begin(), o.end(), '/', '\\'); // as Node joins them: one kind of slash
+  return o;
 }
 bool absolute(const std::string &p, bool windows) {
   if (!p.empty() && slash(p[0], windows)) return true;

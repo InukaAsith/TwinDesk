@@ -39,7 +39,7 @@ int main() {
         w.ask("run", Json::List{l, ms}, [done](const std::string &, const Json &r) { done({int(r["code"].i()), r["out"].s(), r["err"].s()}); });
       };
       h.read = [&](const std::string &p) { return facts["files"].has(p) ? std::optional<std::string>(facts["files"][p].s()) : std::nullopt; };
-      h.folder = [&, tmp](const std::string &prefix) { const std::string d = tmp + "/" + prefix + std::to_string(++made); fs::create_directory(d); return d; };
+      h.folder = [&, tmp](const std::string &prefix) { const std::string d = places::join(tmp, prefix + std::to_string(++made)); fs::create_directory(d); return d; };
       h.wipe = [](const std::string &d) { fs::remove_all(d); };
       h.version = [&] { return facts["service"].yes() ? facts["version"].s() : ""; };
       h.settings = [&] { return facts["settings"]; }, h.save = [&](Json s) { facts.set("settings", s), w.say({"saved", s}); };

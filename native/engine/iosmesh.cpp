@@ -65,7 +65,7 @@ std::string inside(const std::string &dir, const Json &rel) {
 }
 void files(const std::string &dir, const std::string &rel, std::vector<std::pair<std::string, int64_t>> &out) {
   auto l = places::names(rel.empty() ? dir : places::join(dir, rel));
-  std::sort(l.begin(), l.end());
+  if (!places::kWindows) std::sort(l.begin(), l.end()); // as Node.js gets them: by name, but there as the disk has them
   for (const auto &n : l) {
     const std::string r = rel.empty() ? n : rel + "/" + n;
     const auto s = places::look(places::join(dir, r));
