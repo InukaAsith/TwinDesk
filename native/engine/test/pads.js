@@ -24,6 +24,8 @@ const driver = (motion) => {
       const id = ++feeds;
       say('feed start', id, kind, m);
       let ended = false;
+      // Two answers at once make today's sharing start two and forget the first, which runs on. Ours ends it.
+      if (!x.remote) { if (x.forget) x.forget(); x.forget = () => { if (!ended) say('feed end', id); ended = true; }; }
       gone[id] = (code) => { if (!ended) say('feed end', id); ended = true; over(code); }; // ours lets go of it
       return { stdin: { write: (b) => { if (!ended) say('feed', id, b.toString('base64')); }, end: () => { ended = true; say('feed end', id); } }, kill() {} };
     } };
