@@ -109,6 +109,7 @@ int main() {
   std::list<std::function<void(bool, const std::string &)>> fingers;
   std::list<std::function<void(const Json &)>> iphones;
   std::vector<std::shared_ptr<int>> kept;
+  std::vector<std::pair<int, std::function<void(const std::string &)>>> turned; // the conversions
   std::unique_ptr<PhoneViews> p;
   const auto end = [&] { // a window that opened at the very end is still starting
     p.reset();
@@ -126,7 +127,7 @@ int main() {
     soon = &after;
     if (what == "new") {
       end(), after.clear();
-      clock.timers.clear(), windows.clear(), trays.clear(), shells.clear(), serials.clear(), fingers.clear(), iphones.clear();
+      clock.timers.clear(), windows.clear(), trays.clear(), shells.clear(), serials.clear(), fingers.clear(), iphones.clear(), turned.clear();
       said = Json::List{};
       base += made, made = 0, sessions = 0;
       PhoneViews::Hooks h;
@@ -192,6 +193,10 @@ int main() {
       if (b["cable"]) h.cable = [](const std::string &) { return env["cable"]; };
       if (b["usbScreen"]) h.usbScreen = [](const std::string &u) { say({"usbScreen", u}); };
       h.iphones = [&](std::function<void(const Json &)> fn) { say({"iphones"}), iphones.push_back(std::move(fn)); };
+      h.h264 = [&](int id, std::function<void(const std::string &)> ended) {
+        for (const auto &x : turned) if (x.first == id && x.second) return false;
+        return say({"h264"}), turned.emplace_back(id, std::move(ended)), true;
+      };
       h.vcam = [] { return env["vcam"].yes(); };
       p = std::make_unique<PhoneViews>(clock, a.is("mac") ? PhoneViews::Mac : a.is("windows") ? PhoneViews::Windows : PhoneViews::Linux, m["settings"], h, b["wayland"].yes());
     }
@@ -235,6 +240,7 @@ int main() {
     }
     if (what == "said") p->said(base + a.i(), b);
     if (what == "dropped") p->dropped(base + a.i(), b);
+    if (what == "turned") std::exchange(turned.at(size_t(a.i())).second, nullptr)(b.s());
     if (what == "started") s->answer(b.s());
     if (what == "end") s->end({b.s(), c.s(), Json()});
     if (what == "size") s->h.size(uint32_t(b.i()), uint32_t(c.i()));
