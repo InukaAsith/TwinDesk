@@ -4,6 +4,7 @@
 // isn't here yet is written to the log once, and shown as it is when it's off (page-state.json).
 //   twindesk-engine <app folder> [--user-data-dir=<folder>] [--hidden]
 #include "apphud.h"
+#include "appnear.h"
 #include "appnotifs.h"
 #include "board.h"
 #include "clipone.h"
@@ -221,7 +222,10 @@ private:
     s.inputRelease = [this] { if (input_) input_->release(); };
     s.config = [this] { return screenConfig(); };
     s.log = [this](const std::string &x) { log(x); };
-    s.change = [this] { push(); };
+    s.change = [this] {
+      if (near_) near_->screens();
+      push();
+    };
     s.playing = [this] { return Json{{"on", !settings_["monitor"]["mute"].yes()}, {"volume", settings_["monitor"]["volume"]}}; };
     sounds((program.parent_path() / (std::string("tdsound") + kExe)).u8string(), s);
 
@@ -272,6 +276,7 @@ private:
       quiet_->hold("files", on);
       window_->send("awake", on ? Json{{"id", kFilesAwake}, {"type", "prevent-app-suspension"}} : Json{{"id", kFilesAwake}, {"off", true}});
     };
+    f.active = [this] { if (near_) near_->active(); };
     f.reveal = [this](const std::string &p) { window_->send("reveal", Json{{"path", p}}); };
     f.open = [this](const std::string &p) { window_->send("open", Json{{"path", p}}); };
     f.helper = [this](const char *cmd, Json a, std::function<void(const Json &)> then) {
@@ -311,6 +316,8 @@ private:
       lane_ = kvm_->offer(c->ilWanted, c->address, field), laneOf_ = c->deviceId;
       return field;
     };
+    h.route = [this](const SockPtr &a, const SockPtr &b, const Json &m) { return near_ ? near_->route(a, b, m) : a; };
+    h.phoneFree = [this] { link_->poke(), push(); };
     h.rtt = [this](const SessionPtr &) { push(); };
     h.welcome = [](const SessionPtr &c, Json &w) { if (c->tds) w.set("tds", 1); };
     h.noreclaim = [this](const std::string &id) { pairing_->clearReturn(id); };
@@ -335,6 +342,7 @@ private:
     decks();
     looksForNew();
     notifs_ = std::make_unique<AppNotifs>(part(), *board_, [this](const Json &) { missing("openNotifiedApp"); });
+    nearby(me.fp);
     helper_->start(), kvm_->start();
     server_->listen();
     link_->start();
@@ -349,13 +357,31 @@ private:
     };
     return p;
   }
+  // Bluetooth, for a device that isn't on this network, and Wi-Fi made for it when it's needed.
+  void nearby(const std::string &fp) {
+    AppNear::Hooks n;
+    n.id = device_["id"].s(), n.name = device_["name"].s(), n.fp = fp;
+    n.shown = [this] { return win_ && shown_ && !minimized_; };
+    n.send = [this](const Json &m) { put(m); };
+    n.popup = [this](const Json &m) { hud_->show("home", m); };
+    n.watching = [this] { return screens_->screen().watching(); };
+    n.sharing = [this] { return !screens_->view()["share"]["mode"].is("off"); };
+    n.policy = [this] { screens_->screen().policy(); };
+    n.stopSharing = [this] { screens_->pcScreen().setMode("off"); };
+    n.inputOver = [this](bool ble) { kvm_->one([ble](Kvm &k) { k.inputOver(ble); }); };
+    n.seal = [this](const std::string &x) { return safe().keep(x); };
+    n.unseal = [this](const std::string &x) { return safe().unkeep(x); };
+    near_ = std::make_unique<AppNear>(part(), *server_, *link_, n);
+    if (discovery_) near_->found(*discovery_);
+    bleLine_ = kvm_->line("");
+  }
   // What a session is to the rest of it, whichever side opened it.
   void welcome(const Peer &c) {
     invited_ = Json();
     phone_ = {}, linkUp(c);
     log("Connected: " + c.name + (c.tds ? ", it has TdStream" : ", no TdStream there"));
     if (discovery_) discovery_->wantProbes = false;
-    screens_->welcome(), clip_->welcome(), sound_->welcome(), box_->connected(), refused_.clear(), fclip_->connected(true), notifs_->welcome(c.deviceId), hud_->session(true), push();
+    screens_->welcome(), clip_->welcome(), sound_->welcome(), box_->connected(), refused_.clear(), fclip_->connected(true), notifs_->welcome(c.deviceId), hud_->session(true), near_->welcome(), push();
     if (deck_ && guest()) deck_->client(); // those that come to us; a computer we go to has a Deck of its own
   }
   void closed(const std::string &id, const std::string &name) {
@@ -367,11 +393,13 @@ private:
     input_->release(), screens_->closed(), clip_->closed(), sound_->closed(name), box_->closed(), fclip_->closed(id), fclip_->connected(false);
     if (notifs_) notifs_->closed(id);
     if (hud_) hud_->session(false);
+    if (near_) near_->closed();
     push();
   }
   void message(const Json &x, const void *sock) {
     const std::string &t = x["t"].s();
     const auto from = now();
+    if (from) near_->message(x);
     if (from && t == "kvm.take") takenAt_ = loop_.now();
     if (from && t == "kvm.home" && x["drag"]["count"] && kvm_->seen().mode == MeshKvm::Driving) box_->drag().expectHome(); // its files are next
     if (!from || box_->message(x)) return;
@@ -383,13 +411,13 @@ private:
     else if (deck_ && from->host && Deck::ours(t)) deck_->message(x);
     else if (AppNotifs::ours(t)) notifs_->message(from->deviceId, x);
     else if (isPhone()) phoneSaid(x);
-    else missing(t);
+    else if (t.rfind("net.", 0) != 0) missing(t);
   }
   void moved() { // to Bluetooth, or back to the network
     if (now()) kvm_->one([ble = now()->ble](Kvm &k) { k.transport(ble); });
-    driven(), screens_->transport(), push();
+    driven(), screens_->transport(), near_->transport(), push();
   }
-  void heard() { if (line_) line_->heard = double(loop_.now()), line_->queued = double(waiting()); }
+  void heard() { if (bleLine_) bleLine_->queued = double(ble::Pipe::backlog()); if (line_) line_->heard = double(loop_.now()), line_->queued = double(waiting()); }
 
   // ---- this computer goes to another one (link.js) ----
 
@@ -720,6 +748,9 @@ private:
     return o;
   }
   void tell(const Json &m) {
+    if (!near_ || !near_->hold(m)) put(m);
+  }
+  void put(const Json &m) { // at once: Wi-Fi isn't waited for
     if (guest()) for (const Json &x : out_(m)) server_->sendToClient(x);
     else if (link_ && link_->authed()) link_->send(m);
   }
@@ -873,6 +904,7 @@ private:
     o.win = kWin, o.reclaim = true, o.log = [this](const std::string &x) { log(x); };
     discovery_ = std::make_unique<Discovery>(loop_, o);
     discovery_->onChange = [this] { push(); };
+    if (near_) near_->found(*discovery_);
     discovery_->onInvite = [this](const Json &d) {
       if (!link_->pairing() || !d["id"].is(link_->pairing()["macId"].s())) return push(), open("connection"); // a computer wants to connect: Pair is there
       discovery_->clearInvite(d["id"].s()); // our host asks us back
@@ -893,6 +925,7 @@ private:
     updates_.reset(), asking_.reset(), notifs_.reset();
     deck_.reset(), deckHere_.reset();
     screens_.reset(), sound_.reset(), tdsound_.reset();
+    near_.reset(), bleLine_ = nullptr;
     if (loopback_) loopback_->shutdown();
     if (local_) local_->shutdown(); // through the helper
     if (helper_) helper_->stop();
@@ -979,6 +1012,7 @@ private:
     if (sound_) o.set("audio", over(o["audio"], sound_->view()));
     if (box_) o.set("files", over(o["files"], box_->view()));
     if (fclip_) o.ref("files").set("clip", fclip_->view());
+    if (near_) o.set("net", over(o["net"], near_->view()));
     if (notifs_) o.set("notifs", over(settings_["notifs"], notifs_->view()));
     o.set("startup", startup_), o.set("deck", deckHere_ ? deckHere_->decks.view() : Json());
     if (updates_) o.set("updates", updates_->view());
@@ -1198,7 +1232,9 @@ private:
     const Json a = plain(args.at(0));
     if (name == "getState") return state();
     if (name == "win:isMaximized") return maximized_;
-    if (name == "respondPair") pairing_->respond(a.yes());
+    if (near_->call(name, a)) return Json{{"$u", 1}};
+    if (name == "setNet") { if (change("net", a)) near_->settings(); }
+    else if (name == "respondPair") pairing_->respond(a.yes());
     else if (name == "cancelPair") invited_ = Json(), pairing_->pendingView() ? pairing_->respond(false) : link_->cancelPair(), push();
     else if (name == "pair") pair(a.s(), plain(args.at(1)).s());
     else if (name == "connectAddress") reach(a.s());
@@ -1208,9 +1244,9 @@ private:
     else if (name == "setRoute") link_->setRoute(a.s());
     else if (name == "forgetGuest") pairing_->forget(a.s()), push();
     else if (name == "disconnect") disconnect();
-    else if (name == "refreshFound") { if (discovery_) discovery_->refresh(); }
+    else if (name == "refreshFound") { if (discovery_) discovery_->refresh(), near_->refresh(); }
     else if (name == "connectGuest") {
-      const Json d = discovery_ ? discovery_->get(a.s()) : Json();
+      const Json d = seen(a.s());
       if (d && phone(d)) invite(d);
       else if (d) pairing_->expect(a.s()), discovery_->invite(d["address"].s());
     } else if (name == "qrPair") return qrPair();
@@ -1306,11 +1342,10 @@ private:
     }
     else {
       // The switch moves and is kept; what it switches comes with its part.
-      static const std::map<std::string, const char *> sections{{"setApp", "app"},
-        {"setNet", "net"}, {"setMount", "mount"}, {"setPcApps", "pcApps"}, {"setMacApps", "macApps"}, {"setTerminal", "terminal"}, {"setReZume", "rezume"}, {"setAncs", "ancs"}};
+      static const std::map<std::string, const char *> sections{{"setApp", "app"}, {"setMount", "mount"}, {"setPcApps", "pcApps"}, {"setMacApps", "macApps"}, {"setTerminal", "terminal"}, {"setReZume", "rezume"}, {"setAncs", "ancs"}};
       const auto x = sections.find(name);
       if (x != sections.end()) change(x->second, a);
-      if (x == sections.end() || name != "setNet") missing(name);
+      missing(name);
     }
     return Json{{"$u", 1}};
   }
@@ -1320,10 +1355,15 @@ private:
     if (!paths.empty()) box_->sending().send(paths);
   }
   static bool phone(const Json &d) { return d["os"].is("android") || d["os"].is("ios"); }
+  Json seen(const std::string &id) const { // on the network, else over Bluetooth
+    if (!discovery_) return {};
+    const Json d = discovery_->get(id);
+    return d ? d : discovery_->nigh(id);
+  }
   // Pair on a device in the list. A phone or tablet connects to us: it's asked to, and its request comes (main.js connectPhoneDev).
   // via: one of its networks, as the list shows them, else the best.
   void pair(const std::string &to, const std::string &via = "") {
-    const Json d = discovery_ ? discovery_->get(to) : Json();
+    const Json d = seen(to);
     d ? pair(d, via) : dial(to);
   }
   void pair(const Json &d, const std::string &via) {
@@ -1480,6 +1520,8 @@ private:
   std::unique_ptr<DeckHere> deckHere_;
   std::unique_ptr<Deck> deck_; // the session's
   std::unique_ptr<AppNotifs> notifs_;
+  std::unique_ptr<AppNear> near_;
+  std::shared_ptr<KvmInput::Line> bleLine_; // Bluetooth's pipe
   std::unique_ptr<Updates> updates_;
   std::unique_ptr<Fetch> asking_; // for it: one at a time
   int updateNote_ = 0;
