@@ -412,14 +412,16 @@ void PhotoBackup::trash(const P &p, std::vector<std::string> keys) { // the last
   const std::string file = resolved(places::absolute(d.path) ? d.path : places::join(p->root, d.path));
   const auto next = safe([this, p, keys] { trash(p, keys); });
   if (below(p->root, file).empty() || d.size < 0 || !h_.trash) return next(); // never outside the backup's folder
-  disk_.run([d, file, next, on = safe([this, file, next] {
-    h_.trash(file, safe([this, file, next](const std::string &error) {
-      if (!error.empty()) h_.log("[backup] trash " + file + ": " + error);
-      next();
-    }));
-  })]() -> std::function<void()> {
-    if (sizeOf(file) == d.size) return on;
-    return next;
+  // Each by itself: MSVC falls over where they're made inside one another.
+  const std::function<void(const std::string &)> gone = safe([this, file, next](const std::string &error) {
+    if (!error.empty()) h_.log("[backup] trash " + file + ": " + error);
+    next();
+  });
+  const std::function<void()> on = safe([this, file, gone] { h_.trash(file, gone); }), skip = next;
+  const double size = d.size;
+  disk_.run([size, file, on, skip]() -> std::function<void()> {
+    if (sizeOf(file) == size) return on;
+    return skip;
   });
 }
 void PhotoBackup::idle(const P &p) {
