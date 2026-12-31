@@ -86,6 +86,7 @@ RelayNet RelayNet::real(std::shared_ptr<HttpClient> http) {
 RelayScreen::RelayScreen(Clock &clock, NativeScreens &all, const RelayMesh &mesh, const RelayNet &net, std::string host, std::string id, bool android, PhoneViews::ShowHooks h, ShowTo to, std::string secret)
     : Mirrored(all, std::move(secret)), clock_(clock), mesh_(mesh), net_(net), host_(std::move(host)), id_(std::move(id)), android_(android), h_(std::move(h)), to_(std::move(to)) {}
 RelayScreen::~RelayScreen() {
+  over(), get_.reset();
   for (const int t : {timer_, retry_}) if (t) clock_.cancel(t);
 }
 
@@ -324,7 +325,7 @@ void ScreenHost::sink(const V &v, std::shared_ptr<RelayNet::Out> out) {
   if (!here(v)) return;
   v->sink = std::move(out);
   if (const Size z = sizeOf(*v)) v->sink->write(Packets::size(z->first, z->second));
-  // Sent once, at a stream's start: a session that ran already says them no more.
+  // An iPhone says them once, at its stream's start: one that ran already says them no more.
   const std::string &config = v->config.empty() ? v->show->config() : v->config;
   if (!config.empty()) {
     Scrcpy::Frame f;

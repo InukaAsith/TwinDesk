@@ -74,6 +74,7 @@ public:
   void stop() override { shutNow("stopped"); }
   bool controlled() const { return controlled_; } // it takes input
   bool android() const override { return false; }
+  const std::string &config() const override { return config_; }
   bool byPlace() const override { return true; }
 
   // One finger: the mouse (-2 the window's left button, -1 its own pointer), or a touch here.
@@ -96,7 +97,7 @@ private:
   struct Run { // one of the programs
     std::shared_ptr<IosRun::One> one;
     Done done; // till it started
-    bool control = false, over = false, begun = false;
+    bool control = false, begun = false;
     std::string error, line;
     Packets in;
   };
@@ -107,7 +108,8 @@ private:
   void wheel();
   void drag(int step, std::pair<double, double> from, std::pair<double, double> to);
 
-  IosUsb &usb_;
+  IosUsb &usb_; // it may be gone before this is, once this is closed
+  Clock &clock_;
   const Options o_;
   std::shared_ptr<Run> run_;
   bool controlled_ = false;
