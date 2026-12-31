@@ -78,6 +78,7 @@ public:
   void sendToClient(const Json &m) { send(primary(), m); }
   // A busy one (driving, driven, or selected) is pinged every second; the others every 5. Not said: the primary is.
   void setBusy(const std::string &id, bool on) { busy_[id] = on; }
+  bool busy(const std::string &id) const { const auto b = busy_.find(id); return b != busy_.end() && b->second; }
   void clearBusy(const std::string &id) { busy_.erase(id); }
   void release(MeshSessionPtr c); // Disconnect on purpose: it doesn't come back by itself
   void releasePhone(const std::string &id = ""); // "": the primary one if it's a phone (Mac: every phone)

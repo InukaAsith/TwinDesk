@@ -25,6 +25,7 @@ public:
 
   static void tcpOnly(bool on); // General › Advanced › Input protocol: TCP
   static bool off();            // that, or TWINDESK_NO_IL
+  static std::function<void(const std::string &)> verbose; // Debug › Verbose log; set before any lane, called on theirs
 
   Json helloField() const; // hello's `il`, or null: no lane
   Json offer(const Json &il, const std::string &ip); // the host, on hello's: starts it; welcome's `il`, or null
@@ -71,6 +72,7 @@ private:
   std::shared_ptr<LaneCalls> calls_; // this session's
   bool up_ = false, active_ = false, driving_ = false;
   double rtt_ = -1;
+  int64_t told_ = 0;
 };
 using LanePtr = std::shared_ptr<Lane>;
 

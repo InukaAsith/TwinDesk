@@ -74,13 +74,13 @@ void AdbUse::around(const adb::Args &args, Adb::Done done, std::function<void(Ad
       if (done) done(r);
     });
   };
-  back(serial, std::move(start));
+  back(serial, std::move(start), true);
 }
 
-void AdbUse::back(const std::string &serial, std::function<void()> then) {
+void AdbUse::back(const std::string &serial, std::function<void()> then, bool command) {
   Phone &p = by_[serial];
   if (!p.out) return then();
-  p.waiting.push_back(std::move(then));
+  (command ? p.commands : p.waiting).push_back(std::move(then));
   if (std::exchange(p.coming, true)) return;
   std::string address;
   int port = 0;
@@ -89,7 +89,9 @@ void AdbUse::back(const std::string &serial, std::function<void()> then) {
     if (alive.expired()) return;
     Phone &p = by_[serial];
     p.out = p.coming = false, p.last = clock_.now();
-    for (const auto &fn : std::exchange(p.waiting, {})) fn();
+    auto all = std::exchange(p.commands, {});
+    for (auto &fn : std::exchange(p.waiting, {})) all.push_back(std::move(fn));
+    for (const auto &fn : all) fn();
   });
 }
 

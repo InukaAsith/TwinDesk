@@ -61,6 +61,8 @@ public:
   const Json &own() const { return own_; }
   Json mesh() const; // settings.mesh
   void setMesh(const Json &p);
+  Json debug() const; // settings.mesh.debug, whole
+  void setDebug(const Json &d);
   void keep(const char *key, Json v); // "kvm": its edges alone
 
 private:
