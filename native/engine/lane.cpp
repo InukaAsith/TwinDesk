@@ -139,8 +139,15 @@ void Lane::stop() {
   if (fn) fn();
 }
 
+std::function<void(const std::string &)> Lane::verbose;
 void Lane::went(bool up, double rtt) {
   if (up) rtt_ = rtt;
+  if (up && verbose && loop_.now() - told_ > 10000) {
+    told_ = loop_.now();
+    char b[48];
+    snprintf(b, sizeof b, "up, rtt %.1f ms", rtt);
+    verbose(b);
+  }
   if (up == up_) return;
   up_ = up;
   const auto fn = up ? onUp : onDown;
