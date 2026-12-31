@@ -196,7 +196,10 @@ class Sender {
     let at = 0;
     for (const c of cut) { if (at + c < all.length) { this.sock.write(all.subarray(at, at += c)); await wait(1); } }
     this.sock.write(all.subarray(at));
-    return Promise.race([answer, wait(20000).then(() => fail(`no answer to ${method} ${uri}, which: ${this.rx.exe ? 'c++' : 'js'}, after ${JSON.stringify(this.trail).slice(-1500)}`, 0, 0))]);
+    let late; const m = await Promise.race([answer, new Promise((r) => { late = setTimeout(r, 20000); }).then(() => fail(`no answer to ${method} ${uri}, which: ${this.rx.exe ? 'c++' : 'js'}, after ${JSON.stringify(this.trail).slice(-1500)}`, 0, 0))]);
+    clearTimeout(late);
+    if (method === 'TEARDOWN') for (let j = 0; j < 100 && !this.shut; j++) await wait(1); // most end the connection right after the answer: not raced with
+    return m;
   }
 }
 // An answer as it's compared: ports and what each side makes at random are taken out.

@@ -4,6 +4,7 @@
 #include "jstext.h"
 #include "net.h"
 #include "places.h"
+#include "posix.h"
 #include "uri.h"
 #include "weburl.h"
 #include <algorithm>
@@ -25,7 +26,7 @@ struct Info { // of what a link points to
 };
 #ifdef _WIN32
 HANDLE grab(const std::string &p) {
-  return CreateFileW(fs::u8path(p).c_str(), FILE_READ_ATTRIBUTES, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr, OPEN_EXISTING, FILE_FLAG_BACKUP_SEMANTICS, nullptr);
+  return CreateFileW(file::wide(p).c_str(), FILE_READ_ATTRIBUTES, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr, OPEN_EXISTING, FILE_FLAG_BACKUP_SEMANTICS, nullptr);
 }
 // Where it really is, every link followed. "": it can't be said; gone: because it isn't there.
 std::string real(const std::string &p, bool *gone = nullptr) {

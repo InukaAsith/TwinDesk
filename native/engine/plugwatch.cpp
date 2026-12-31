@@ -125,8 +125,8 @@ Watcher::Watcher(Loop &loop, const std::string &path, bool deep, Said said) : s_
     const size_t at = s_->root.rfind('/');
     s_->only = s_->root.substr(at + 1), s_->root.resize(at ? at : 1);
   }
-  const CFStringRef p = CFStringCreateWithCString(nullptr, s_->root.c_str(), kCFStringEncodingUTF8);
-  const CFArrayRef list = CFArrayCreate(nullptr, reinterpret_cast<const void *const *>(&p), 1, &kCFTypeArrayCallBacks);
+  CFStringRef p = CFStringCreateWithCString(nullptr, s_->root.c_str(), kCFStringEncodingUTF8);
+  const CFArrayRef list = CFArrayCreate(nullptr, reinterpret_cast<const void **>(&p), 1, &kCFTypeArrayCallBacks);
   using Held = std::shared_ptr<State>;
   FSEventStreamContext c{0, new Held(s_), nullptr, [](const void *h) { delete static_cast<const Held *>(h); }, nullptr};
   s_->stream = FSEventStreamCreate(nullptr, [](ConstFSEventStreamRef, void *h, size_t n, void *paths, const FSEventStreamEventFlags *flags, const FSEventStreamEventId *) {

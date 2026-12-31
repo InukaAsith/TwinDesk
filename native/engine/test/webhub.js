@@ -206,7 +206,7 @@ class Side {
   }
   left() { // the files
     const o = {};
-    const walk = (d) => { for (const f of fs.readdirSync(d).sort()) { const p = path.join(d, f), s = fs.statSync(p); if (s.isDirectory()) walk(p); else o[path.relative(this.dir, p)] = f.endsWith('.json') && !/vapid|push/.test(f) ? JSON.parse(fs.readFileSync(p, 'utf8')) : /^(web)\//.test(path.relative(this.dir, p)) && !/drop\//.test(p) ? (s.mode & 0o777).toString(8) : crypto.createHash('sha256').update(fs.readFileSync(p)).digest('hex'); } };
+    const walk = (d) => { for (const f of fs.readdirSync(d).sort()) { const p = path.join(d, f), s = fs.statSync(p); if (s.isDirectory()) walk(p); else o[path.relative(this.dir, p)] = f.endsWith('.json') && !/vapid|push/.test(f) ? JSON.parse(fs.readFileSync(p, 'utf8')) : /^(web)[\\/]/.test(path.relative(this.dir, p)) && !/drop[\\/]/.test(p) ? (s.mode & 0o777).toString(8) : crypto.createHash('sha256').update(fs.readFileSync(p)).digest('hex'); } };
     walk(this.dir);
     const hide = (x) => { if (Array.isArray(x)) x.forEach(hide); else if (x && typeof x === 'object') { if (x.keyHash) x.keyHash = '<hash>'; delete x.saved, delete x.got; Object.values(x).forEach(hide); } };
     hide(o);

@@ -3,6 +3,7 @@
 #include "crypto.h"
 #include "js.h"
 #include "places.h"
+#include "posix.h"
 #include <algorithm>
 #include <chrono>
 #include <cmath>
@@ -35,7 +36,7 @@ std::optional<Identity> identity(const std::string &path) {
   if (!places::absolute(path) || !isReal(path)) return {};
   Identity i;
 #ifdef _WIN32
-  const HANDLE h = CreateFileW(wide(path).c_str(), FILE_READ_ATTRIBUTES, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr, OPEN_EXISTING, FILE_FLAG_BACKUP_SEMANTICS | FILE_FLAG_OPEN_REPARSE_POINT, nullptr);
+  const HANDLE h = CreateFileW(file::wide(path).c_str(), FILE_READ_ATTRIBUTES, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr, OPEN_EXISTING, FILE_FLAG_BACKUP_SEMANTICS | FILE_FLAG_OPEN_REPARSE_POINT, nullptr);
   if (h == INVALID_HANDLE_VALUE) return {};
   BY_HANDLE_FILE_INFORMATION f;
   const bool ok = GetFileInformationByHandle(h, &f) && GetFileType(h) == FILE_TYPE_DISK;
@@ -64,8 +65,14 @@ std::optional<Identity> identity(const std::string &path) {
 std::string realPath(const std::string &path) {
   if (!places::absolute(path) || path.find('\0') != path.npos) return "";
   std::error_code e;
-  const fs::path p = fs::canonical(fs::u8path(path), e);
-  return e ? "" : p.u8string();
+#ifdef _WIN32
+  std::string r = fs::canonical(fs::path(file::wide(path)), e).u8string(); // a name that ends in a dot is that name
+  if (r.rfind("\\\\?\\UNC\\", 0) == 0) r = "\\\\" + r.substr(8);
+  else if (r.rfind("\\\\?\\", 0) == 0) r.erase(0, 4);
+#else
+  const std::string r = fs::canonical(fs::u8path(path), e).u8string();
+#endif
+  return e ? "" : r;
 }
 
 std::string extension(const std::string &name) {
