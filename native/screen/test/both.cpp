@@ -141,6 +141,7 @@ int main(int, char **argv) {
           if (m.has("sound")) sound = m["sound"].s(), cfg.sound = !sound.empty();
           if (m.has("mute")) mute = m["mute"].yes(), screens->applyAudio();
           if (m.has("steady")) cfg.steady = m["steady"].yes();
+          if (m.has("webrtc")) cfg.webrtc = m["webrtc"].yes();
           screens->pcScreen().apply();
         }
         else if (op == "window") kdeCapture = m["o"]["kdeCapture"].s(), say(Json::List{"started", screens->window(m["o"])});

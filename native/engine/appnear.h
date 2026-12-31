@@ -7,6 +7,7 @@
 #include "ble.h"
 #include "discovery.h"
 #include "link.h"
+#include "meshserver.h"
 #include "netlink.h"
 #include "program.h"
 #include "server.h"
@@ -31,7 +32,16 @@ public:
     std::function<void(bool)> inputOver;                      // the mouse and keys go through Bluetooth beside the network
     std::function<std::string(const std::string &)> seal, unseal; // the hotspot's password, as Electron wrote it
   };
-  AppNear(AppPart part, Server &server, Link &link, Hooks h);
+  // The connections it goes with, one device's (server.h, link.h) or several (meshserver.h, links.h).
+  struct Ends {
+    std::function<int()> port;
+    std::map<int, int64_t> *blePorts = nullptr;
+    std::function<bool()> hosting; // a device that came to us is in session
+    std::function<void(std::shared_ptr<Link::Ble>)> useBle;
+    std::function<void(decltype(Link::Options::route))> useRoute;
+    std::function<void()> bleAgain;
+  };
+  AppNear(AppPart part, Ends ends, Hooks h);
   ~AppNear();
   AppNear(const AppNear &) = delete;
   AppNear &operator=(const AppNear &) = delete;
@@ -46,6 +56,7 @@ public:
   bool hold(const Json &m); // true: it waits for Wi-Fi, and goes later
   void active() { net_->touch("files"); }
   SockPtr route(const SockPtr &a, const SockPtr &b, const Json &m);
+  MeshSockPtr route(const MeshSockPtr &a, const MeshSockPtr &b, const Json &m);
   void screens(); // one may have been opened, or shared: Bluetooth can't carry it
   // then: once it's on Wi-Fi, now if it isn't on Bluetooth. A popup, and `failed`, if it can't be.
   void wifi(const std::string &why, std::function<void()> then, std::function<void()> failed = {});
@@ -81,8 +92,7 @@ private:
   template <class S, class Open> S over(const S &a, const S &b, const Json &m, Open open);
 
   const AppPart p_;
-  Server &server_;
-  Link &link_;
+  const Ends ends_;
   const Hooks h_;
   std::unique_ptr<BleHost> host_;
   std::shared_ptr<BleGuest> guest_;

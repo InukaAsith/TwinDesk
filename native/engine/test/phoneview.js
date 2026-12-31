@@ -249,7 +249,7 @@ async function play(o) {
   });
   Object.defineProperties(bridge, {
     serial: { get: () => env.bridge.serial || null }, state: { get: () => env.bridge.state }, via: { get: () => env.bridge.via || null }, mirrorVia: { get: () => (env.bridge.native ? 'native' : 'adb') },
-    control: { get: () => { const { n } = env.bridge.control; if (!ctls.has(n)) ctls.set(n, { adb, tap: (k) => say('control', n, 'tap', k), setDisplayPower: (on) => say('control', n, 'power', on) }); return Object.assign(ctls.get(n), env.bridge.control); } },
+    control: { get: () => { const { n } = env.bridge.control; if (!ctls.has(n)) ctls.set(n, { adb, get closed() { if (env.bridge.control.n === n) this.shut = env.bridge.control.closed; return !!this.shut; }, tap: (k) => say('control', n, 'tap', k), setDisplayPower: (on) => say('control', n, 'power', on) }); return Object.assign(ctls.get(n), { n, serial: env.bridge.control.serial }); } },
     finger: { get: () => ({ ready: !!env.finger, state: () => ({ kind: env.finger }), open: () => { say('finger'); return new Promise((ok) => fingers.push(ok)); } }) },
   });
   bridge.on('popup', (w, t) => say('popup', w, t));

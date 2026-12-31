@@ -103,6 +103,7 @@ struct KvmInput::There {
       seen.layout = m;
       if (h.change) h.change(seen);
     });
+    changed(); // which device is over which side
   }
 
   template <class H> void hooks(H &h) {
