@@ -269,6 +269,10 @@ jobs:
             $CXX -std=c++17 -O1 -g -Wall -Wextra -Werror -Wno-missing-field-initializers -fsanitize=address,undefined -fno-sanitize-recover=all mediapos.cpp test/mediapos.cpp ../ada/ada.cpp -o out/mediapos-test -lcrypto &&
             node test/mediapos.js out/mediapos-test 200 $(($(date +%s) % 1000000)))
           (cd native/engine && mkdir -p out &&
+            $CXX -std=c++17 -Wall -Wextra -Werror -Wno-missing-field-initializers -fsyntax-only apprzpick.cpp &&
+            $CXX -std=c++17 -O1 -g -Wall -Wextra -Werror -Wno-missing-field-initializers -fsanitize=address,undefined -fno-sanitize-recover=all rzpick.cpp test/rzpick.cpp -o out/rzpick-test -lcrypto &&
+            node test/rzpick.js out/rzpick-test 200 $(($(date +%s) % 1000000)))
+          (cd native/engine && mkdir -p out &&
             $CXX -std=c++17 -Wall -Wextra -Werror -Wno-missing-field-initializers -fsyntax-only appsysapps.cpp &&
             $CXX -std=c++17 -O1 -g -Wall -Wextra -Werror -Wno-missing-field-initializers -fsanitize=address,undefined -fno-sanitize-recover=all sysapps.cpp test/sysapps.cpp -o out/sysapps-test -lcrypto &&
             node test/sysapps.js out/sysapps-test 500 $(($(date +%s) % 1000000)))

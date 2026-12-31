@@ -2,8 +2,13 @@
 #include "apprzpick.h"
 namespace td {
 AppRzPick::AppRzPick(const AppPart &p, Hooks h)
-    : chooser(RzPick::Hooks{h.cursorWorkArea, [this](int id, const Json &b) { open(id, b); }, [this] { page_.reset(); }}), p_(p),
-      h_(std::move(h)) {}
+    : chooser(RzPick::Hooks{h.cursorWorkArea, [this](int id, const Json &b) { open(id, b); }, [this] { page_.reset(); },
+                            [this](auto fn) {
+                              p_.loop.post([weak = std::weak_ptr<bool>(alive_), fn] {
+                                if (!weak.expired()) fn();
+                              });
+                            }}),
+      p_(p), h_(std::move(h)) {}
 void AppRzPick::open(int id, const Json &b) {
   Pages::Want w;
   auto dir = p_.app / ".." / "shared";
