@@ -26,6 +26,7 @@ public:
     std::string cwd; // "": ours
     std::optional<std::vector<std::string>> env; // "NAME=value", instead of ours
     std::function<void(int64_t)> up; // it runs: its pid
+    bool ours[3] = {false, false, false}; // its stdin, stdout, stderr are our own: a terminal stays one
   };
   using Done = std::function<void(const Result &)>;
 
@@ -41,6 +42,7 @@ public:
   void pause(bool on); // flow
   void kill(); // end(), and no waiting for one that won't
 
+  static std::string self(); // this program's file
   static bool alone(const std::vector<std::string> &command); // started and forgotten: it outlives us
   static bool aloneIn(const std::vector<std::string> &command, const std::string &cwd, const std::optional<std::vector<std::string>> &env);
 

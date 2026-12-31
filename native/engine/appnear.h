@@ -27,6 +27,7 @@ public:
     std::function<bool()> shown;                              // our window is
     std::function<void(const Json &)> send;                   // to the session, at once
     std::function<void(const Json &text)> popup;
+    std::function<void()> bluetoothOff, wifiDown; // before either ends: a phone that goes with it wasn't carried away
     std::function<bool()> watching, sharing;                  // a screen of the other device's, ours
     std::function<bool()> folders;        // a network folder is, or is on its way
     std::function<void()> policy, stopSharing;
@@ -52,6 +53,8 @@ public:
   void refresh();           // phones answer again too
   // The session.
   void welcome();
+  bool resting() const { return off_; } // no Bluetooth: the session is on the same Wi-Fi
+  const NetLink &net() const { return *net_; }
   void closed();
   void transport();
   void message(const Json &m) { net_->onMessage(m); }

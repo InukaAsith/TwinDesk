@@ -331,6 +331,10 @@ void MeshServer::releasePhone(const std::string &id) {
   } else if (const auto c = primary(); c && phone(c->os)) end(c);
 }
 
+bool MeshServer::arriving(const std::string &id) const {
+  return std::any_of(sessions_.begin(), sessions_.end(), [&](const MeshSessionPtr &c) { return !c->authed && c->pendingId == id && !c->expectedClose && !c->released && c->ws->ws->open(); });
+}
+
 // The computer is going to sleep: the sessions end with `asleep`, and until it wakes for real hellos are refused. A
 // dark wake (Power Nap, network upkeep) answers for a few seconds now and then: a guest let in then only went silent
 // again, every ~20 s.

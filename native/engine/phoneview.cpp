@@ -425,6 +425,9 @@ void PhoneViews::close(int id) {
   v->win->close();
 }
 
+void PhoneViews::closeAway() {
+  for (const V &v : std::vector<V>(views_)) if ((v->kind == "screen" || v->kind == "app" || v->kind == "camera") && !v->relay && v->usb.empty()) close(v->id);
+}
 void PhoneViews::closeAll() {
   if (os_ == Mac) releasePanel();
   for (const V &v : std::vector<V>(views_)) close(v->id);
