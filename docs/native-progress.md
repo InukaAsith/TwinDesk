@@ -794,11 +794,13 @@ now says when it happens). A PNG cut short is refused there too, as Electron doe
 - `plughost`: `shared/plugin-host.js`: who may use a plugin, what the person allows first, settings, pages, the same plugin on other computers.
 - `plugrun`, `plugctx.h`, `quickjs/`: a script runs in a program of its own, which is TwinDesk's own exe started again. Nothing else is started or
   fetched for it, so nothing new for a virus guard to see. One that hangs, falls over or fills its memory (512 MB) takes nothing with it.
-- **To join it (main):** first in `main()`: if the first argument is `plugin`, `return td::plug::runScript();`. One `PluginHost` with
-  `Hooks::command` = this program and `plugin`; the session's and mesh's `plugin.hi` and `plugin` to `message()`, `up` and `down` with each device.
+- `plugins`: `shared/plugins-app.js`: `plugins.json`, install, update, uninstall, by hand, themes, and what the Plugins window and the main one ask (`fromWindow`,
+  `fromMain`: ipc `plugins`). The same files, so either app goes on with the other's. `plugget.h`: its downloads, through `fetch.h`; `storeGet` itself wasn't tried.
+- **To join it (main):** first in `main()`: if the first argument is `plugin`, `return td::plug::runScript();`. One `Plugins` with
+  `Hooks::host.command` = this program and `plugin`, `get` = `storeGet(loop)`, `seal`/`unseal` of `safe.h`; the session's and mesh's `plugin.hi` and `plugin` to `message()`, `up` and `down` with each device.
 - A script has: `peer`, `devices`, `notify`, `open`, `files`, `clipboard`, settings, secrets, pages, cards, timers, its own files with `require('./…')`.
   Not yet: peer files and streams, phone pages, and the rest of `plugin-services.js` (actions, control, window, screen, input…); a plugin that needs
-  one of those is refused, with that reason. `plugins-app.js` (install, update, the Plugins window) and rewriting the store's 13 plugins come next.
+  one of those is refused, with that reason. Those, and rewriting the store's 13 plugins, come next.
 - Tested: `test/plugins.sh` (in `files.sh`, and on Windows): the same random steps with today's, on three computers at once for `plughost`; scripts
   that hang, fail or fill memory. Not tested: in the app, on real computers.
 

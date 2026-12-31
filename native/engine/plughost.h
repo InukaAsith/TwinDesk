@@ -105,7 +105,7 @@ private:
 
   LivePtr live(const std::string &id) const;
   void heard(const LivePtr &l, const Json &m);
-  void ask(const LivePtr &l, Json m, Reply r);
+  void ask(const LivePtr &l, Json m, Reply r, int ms = 0); // ms: no longer than that
   void fail(const LivePtr &l, const std::string &e, const std::string &why);
   void hi(const Json &m, const std::string &from);
   void sayHi(const std::string &to = "");

@@ -8,6 +8,7 @@ namespace {
 
 constexpr int64_t kHour = 60 * 60 * 1000, kQuiet = 30 * 1000; // after a no, before it may ask again
 constexpr int kEndMs = 4000; // for its script to finish; then it's ended
+constexpr int kDrawMs = 3000; // for its script to draw: one that hangs doesn't keep the window waiting
 constexpr size_t kLine = 64 * 1024 * 1024; // what a script may say at once
 
 Json object() { return Json(std::initializer_list<std::pair<std::string, Json>>{}); }
@@ -237,8 +238,14 @@ void PluginHost::stopAll(std::function<void()> gone) {
   });
 }
 
-void PluginHost::ask(const LivePtr &l, Json m, Reply r) {
+void PluginHost::ask(const LivePtr &l, Json m, Reply r, int ms) {
   const double q = ++seq_;
+  if (ms) loop_.after(ms, [q, w = std::weak_ptr<Live>(l)] {
+    const auto l = w.lock();
+    if (!l || !l->waits.count(q)) return;
+    const Reply r = std::move(l->waits[q]);
+    l->waits.erase(q), r(false, "no answer");
+  });
   m.set("q", q);
   l->waits[q] = std::move(r);
   l->child->say(m);
@@ -459,7 +466,7 @@ void PluginHost::call(const std::string &id, const std::string &op, const Json &
 void PluginHost::state(const std::string &id, std::function<void(Json)> r) {
   const auto l = live(id);
   if (!l) return r(Json());
-  ask(l, Json{{"t", "state"}}, [r](bool ok, const Json &v) { r(ok ? v : Json()); });
+  ask(l, Json{{"t", "state"}}, [r](bool ok, const Json &v) { r(ok ? v : Json()); }, kDrawMs);
 }
 void PluginHost::clicked(const std::string &id, int n) {
   if (const auto l = live(id); l && n) l->child->say(Json{{"t", "click"}, {"n", n}});
@@ -509,7 +516,7 @@ void PluginHost::surface(const std::string &id, const std::string &kind, const s
   ask(l, Json{{"t", "draw"}, {"k", k}}, [this, kind, done, l](bool ok, const Json &v) {
     Json cards = kind == "page" ? page(ok ? v : Json()) : Json(Json::List{one(ok ? v : Json())});
     settingRows(*l, cards), done(std::move(cards));
-  });
+  }, kDrawMs);
 }
 Json PluginHost::devicesView(const Live &l) const { // the computers connected now, and those with a choice of their own that aren't
   const bool peers = has(l, "peer"), phone = bool(l.m["phone"]);
@@ -545,7 +552,7 @@ void PluginHost::view(const std::string &id, std::function<void(Json)> r) {
         {"values", l ? settings(l->m, h_.settings(id)) : object()}, {"devices", l ? devicesView(*l) : Json()}, {"grants", l ? grantsView(*l) : Json(Json::List{})}});
   };
   if (!l || !l->draws.count("")) return done(Json::List{});
-  ask(l, Json{{"t", "draw"}, {"k", ""}}, [done](bool ok, const Json &v) { done(page(ok ? v : Json())); });
+  ask(l, Json{{"t", "draw"}, {"k", ""}}, [done](bool ok, const Json &v) { done(page(ok ? v : Json())); }, kDrawMs);
 }
 
 } // namespace td::plug
