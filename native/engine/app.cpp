@@ -15,6 +15,7 @@
 #include "appandroid.h"
 #include "appguard.h"
 #include "apppcapps.h"
+#include "apprezume.h"
 #include "appmeshmgr.h"
 #include "appmacapps.h"
 #include "apppeerapps.h"
@@ -442,6 +443,7 @@ private:
       if (hand_ && hand_->relayed(e)) return; // a phone's batch for another device: passed on
       moving_->came(id, e);
       if (e.kind == "send" && photo_ && photo_->arrived(e.placed)) return; // a photo is copied; a scan's PDF stays in the received files
+      if (e.kind == "rezume" && rezume_ && rezume_->received(Json{{"kind", e.kind}, {"batch", e.batch}, {"ok", e.ok}, {"placed", [&] { Json l = Json::List{}; for (const auto &p : e.placed) l.push(p); return l; }()}})) return; // a document taken here: it opens
       if (e.kind == "paste") return fclip_->landed({e.batch, e.ok, double(e.files), double(e.count), e.placed});
       const auto c = who(id);
       if (e.files && hud_) hud_->show("driven", Json{{"key", e.files == 1 ? "Received {count} file from {name}" : "Received {count} files from {name}"}, {"vars", Json{{"count", e.files}, {"name", c ? c->name : "the other computer"}}}});
@@ -474,6 +476,7 @@ private:
     guard();
     pcApps();
     peerApps();
+    rezume(me);
     managers();
     tools();
     mounts();
@@ -674,6 +677,44 @@ private:
     if (!a && several_) return;
     const auto [app, until] = std::exchange(pendingMacApp_, {});
     if (a && loop_.now() < until) a->call("launchApp", Json(Json::List{app}), [](const Json &) {});
+  }
+  // What's in use goes on on the other device, and theirs here.
+  void rezume(const Identity &me) {
+    AppReZume::Hooks h;
+    h.several = several_, h.self = self();
+    const Json here = desktop();
+    h.x11 = !kWin && !here["type"].is("wayland");
+    h.start = '"' + self() + '"';
+    for (const Json &a : selfArgs()) h.start += " \"" + a.s() + '"';
+    h.peer = [this] {
+      if (several_) return rezume_->partnerName();
+      return now() ? now()->name : std::string("the other device");
+    };
+    h.session = [this](const std::string &id) { const auto c = who(id); return c ? Json{{"name", c->name}, {"os", c->os}} : known(id); };
+    h.select = [this](const std::string &id) { return mesh_->hub().selectedId() == id || mesh_->hub().select(id); };
+    h.phone = [this](const std::string &id) { return several_ ? id.empty() ? nullptr : droidOf(id) : now() && now()->android() ? &droid() : nullptr; };
+    h.sendFile = [this](const std::string &id, const std::string &path, const std::string &batch) {
+      if (several_ ? !who(id) : !now()) return false;
+      return box_->sending(id).sendBatch({path}, "rezume", batch, nullptr), true;
+    };
+    h.expectFile = [this](const std::string &id, const std::string &batch, const std::string &dir) {
+      Receive::Expect e;
+      e.dir = dir.empty() ? box_->folder() : dir, e.quiet = kWin;
+      box_->receive(id).expect(batch, e);
+    };
+    h.tls = [key = me.keyPem, cert = me.certPem] { return std::pair(key, cert); };
+    h.wifi = [this](const std::string &why, std::function<void()> then, std::function<void()> failed) { near_->wifi(why, std::move(then), std::move(failed)); };
+    h.canAdopt = [this] { return pcApps_ && pcApps_->canAdopt(); };
+    h.adopt = [this](const std::string &app) { return pcApps_ && pcApps_->adopt(app); };
+    h.unadopt = [this](const std::string &app) { if (pcApps_) pcApps_->unadopt(app); };
+    h.accept = [this](bool on) { if (peerApps_) peerApps_->acceptReZume(on); };
+    h.hold = [this](const std::string &a, std::function<void()> fn) { return holdKey(a, std::move(fn), [this] { if (rezume_) rezume_->apply(); }); };
+    h.release = [this](const std::string &a) { letKey(a); };
+    h.popup = [this](const char *kind, const Json &x) { if (hud_) hud_->show(kind, x); };
+    h.language = [this] { return appSystem_ ? appSystem_->words().language() : std::string("en"); };
+    h.dark = [this] { return dark(); };
+    rezume_ = std::make_unique<AppReZume>(part(), std::move(h));
+    rezume_->load();
   }
   // The other ones' apps here, and an Android phone's own apps (Connection).
   void peerApps() {
@@ -1112,6 +1153,7 @@ private:
     if (pcApps_) pcApps_->welcome(id);
     if (peerApps_) peerApps_->welcome(id, c.os);
     macCame(id);
+    if (rezume_) rezume_->welcome(id);
     if (managers_) managers_->welcome(id);
     push();
   }
@@ -1129,6 +1171,7 @@ private:
       if (tools_) tools_->closed(id);
       if (guard_) guard_->closed(id);
       if (peerApps_) peerApps_->closed(id);
+      if (rezume_) rezume_->closed(id);
       if (const auto a = macApps_.find(id); a != macApps_.end() && a->second) a->second->closed();
       if (flick_) flick_->flick().closed(id);
       if (moving_) moving_->closed(id, name);
@@ -1373,6 +1416,7 @@ private:
     if (guard_) guard_->welcome(c);
     if (pcApps_) pcApps_->welcome("");
     if (peerApps_) peerApps_->welcome("", c.os);
+    if (rezume_) rezume_->welcome("");
     macCame("");
     if (!c.host) pairing_->clearReturn(""); // a guest of another computer now: a phone doesn't come back by itself
     if (deck_ && guest()) deck_->client(); // those that come to us; a computer we go to has a Deck of its own
@@ -1387,6 +1431,7 @@ private:
     if (deck_) deck_->closed();
     if (pcApps_) pcApps_->closed("");
     if (peerApps_) peerApps_->closed("");
+    if (rezume_) rezume_->closed("");
     if (const auto a = macApps_.find(""); a != macApps_.end() && a->second) a->second->closed();
     if (flick_) flick_->flick().closed("");
     if (moving_) moving_->closed(id, name);
@@ -1420,6 +1465,7 @@ private:
     if (from && t == "papp.policy") screensOf(id).windowsTds(x["tds"].is(1));
     if (from && (t == "apps.result" || t.rfind("app.", 0) == 0))
       if (AppMacApps *const a = macAppsOf(id); a && a->message(x)) return;
+    if (from && rezume_ && rezume_->message(x, several_ ? id : "")) return;
     if (from && peerApps_ && peerApps_->message(x, several_ ? id : "")) return;
     if (from && pcApps_ && pcApps_->message(x, several_ ? id : "")) return;
     if (from && managers_ && (t.rfind("mgr.", 0) == 0 || t.rfind("mesh.", 0) == 0) && managers_->message(x, id)) return;
@@ -1717,6 +1763,18 @@ private:
       for (const auto &[t, code] : {std::pair("k.kd", "ControlLeft"), {"k.kd", "KeyV"}, {"k.ku", "KeyV"}, {"k.ku", "ControlLeft"}}) helper_->send("inject", Json{{"ev", Json{{"t", t}, {"code", code}}}});
     });
   }
+  // A shortcut that works everywhere. false: it's taken. Whether the system gives it comes a moment later: `again` asks once more then,
+  // and hears that it's refused, until the settings or the session change.
+  bool holdKey(const std::string &a, std::function<void()> fn, std::function<void()> again) {
+    if (refused_.count(a) || grabbed_.count(a)) return false;
+    grabbed_[a] = std::move(fn);
+    window_->call("key", Json{{"a", a}}, [this, a, again = std::move(again)](const Json &ok) {
+      if (ok.yes() || !grabbed_.erase(a)) return;
+      refused_.insert(a), again();
+    });
+    return true;
+  }
+  void letKey(const std::string &a) { if (grabbed_.erase(a)) window_->send("key.off", Json{{"a", a}}); }
   // Files copied here and pasted there, and the other way round, with two shortcuts (fclip.js).
   void copied() {
     FileClip::Hooks h;
@@ -1764,15 +1822,9 @@ private:
     };
     // Whether Windows gives us a key comes a moment later: one it refused is tried no more until the settings or the session change.
     h.grab = [this](const std::string &a, const char *action) {
-      if (refused_.count(a)) return false;
-      grabbed_[a] = action;
-      window_->call("key", Json{{"a", a}}, [this, a](const Json &ok) {
-        if (ok.yes() || !grabbed_.count(a) || !fclip_) return;
-        refused_.insert(a), fclip_->apply();
-      });
-      return true;
+      return holdKey(a, [this, copy = std::string(action) == "copy"] { if (fclip_) fclip_->shortcut(copy); }, [this] { if (fclip_) fclip_->apply(); });
     };
-    h.release = [this](const std::string &a) { grabbed_.erase(a), window_->send("key.off", Json{{"a", a}}); };
+    h.release = [this](const std::string &a) { letKey(a); };
     h.there = [this](const FileClip::Paths &l, std::function<void(FileClip::Paths)> fn) { pastefiles::there(box_->disk(), l, std::move(fn)); };
     h.plan = [this](const FileClip::Paths &l, std::function<void(FileClip::Plan)> fn) { pastefiles::plan(box_->disk(), l, std::move(fn)); };
     h.pasteDir = [this](std::function<void(std::string)> fn) { pastefiles::folder(box_->disk(), std::move(fn)); };
@@ -2476,6 +2528,7 @@ private:
     hand_.reset(), web_.reset(), drive_.reset(), photo_.reset();
     if (cam_) cam_->stop();
     if (remote_) remote_->stop();
+    rezume_.reset(); // what it opened in place goes while the others are there
     macApps_.clear(), macDisk_.reset();
     peerApps_.reset(), managers_.reset(), sysApps_.reset();
     if (pcApps_) pcApps_->shutdown(); // moved windows come back while the helper's there
@@ -2667,6 +2720,7 @@ private:
     if (const auto c = now(); peerApps_ && !(c && c->os == "mac")) o.set("apps", peerApps_->view());
     else if (const auto a = macApps_.find(several_ && c ? c->deviceId : ""); a != macApps_.end() && a->second) o.set("apps", a->second->view());
     else if (peerApps_) o.set("apps", Json{{"list", Json::List{}}, {"loading", false}, {"message", ""}, {"open", 0}});
+    if (rezume_) o.set("rezume", rezume_->view());
     if (managers_) o.set("mgr", managers_->view());
     if (drive_) o.set("drive", drive_->view()), o.set("folders", drive_->foldersView());
     return o;
@@ -2787,9 +2841,14 @@ private:
       if (guard_) guard_->power(m["what"].s());
       return pcApps_ ? pcApps_->power(m["what"].s()) : void();
     }
+    if (rezume_ && rezume_->event(m)) return;
     if (e == "note" && ringNote_ && m["id"].i() == ringNote_) return m["what"].is("click") || m["what"].is("action") ? ours_->stopRinging() : void();
     if (e == "note") return updateNote_ && m["id"].i() == updateNote_ && m["what"].is("click") ? updates_->showModal() : void();
-    if (e == "key") return grabbed_.count(m["a"].s()) ? fclip_->shortcut(grabbed_[m["a"].s()] == "copy") : void();
+    if (e == "key") {
+      const auto k = grabbed_.find(m["a"].s());
+      if (k != grabbed_.end()) std::function<void()>(k->second)();
+      return;
+    }
     if (e == "displays") return sys_.set("displays", m["list"]), kvm_->displays(monitors()), eachScreens([](Screens &x) { x.findMonitors(); }), push();
     for (const auto &[id, a] : macApps_) if (a && a->event(m)) return;
     if (pages_ && pages_->event(m)) return;
@@ -2889,6 +2948,7 @@ private:
     else if (section == "notifs") notifs_->all().applySettings();
     else if (section == "remote") remote_->allowed();
     else if (section == "terminal") tools_->terminal();
+    else if (section == "rezume") rezume_ ? rezume_->apply() : void();
     else if (section == "audio") audio_ = settings_["audio"], sounds([](auto &x) { x.apply(); });
   }
   static Json plain(const Json &v) { return v["$u"].is(1) ? Json() : v; } // undefined
@@ -3046,6 +3106,7 @@ private:
     else if (name == "openDriveFolder") window_->send("open", Json{{"path", drive_->folder()}});
     else if (name == "skipSetup") change("setup", Json{{"skipped", state()["setup"]["missing"]}, {"done", true}});
     else if (name == "setFiles") input("files", a);
+    else if (name == "rezumeDo") { if (rezume_) rezume_->act(a); }
     else if (name == "setTerminal") turn("terminal", a);
     else if (name == "setPhone") {
       if (change("phone", a)) for (const auto &x : phones_) x->android->chose(a, x->android.get() == &droid());
@@ -3095,6 +3156,7 @@ private:
         if (name == "setApp" && p.kind() == Json::Object) p.erase("proximityLock"); // it has a call of its own
         change(x->second, p);
       }
+      if (name == "setReZume" && rezume_) return refused_.clear(), rezume_->apply(), Json{{"$u", 1}};
       if ((name == "setPcApps" && pcApps_) || (name == "setMacApps" && peerApps_)) return Json{{"", 1}};
       if (name == "setApp") api_->apply();
       missing(name);
@@ -3268,7 +3330,7 @@ private:
       const KvmInput::Seen &k = kvm_->seen();
       f.set("mode", k.mode == MeshKvm::Driving ? "driving" : k.mode == MeshKvm::Driven ? "driven" : "home");
       f.set("linked", k.linked), f.set("paused", k.paused), f.set("locked", k.locked), f.set("me", device_["name"]);
-      f.set("watching", screensNow() && screens().screen().watching()), f.set("moved", pcApps_ ? int(pcApps_->moved()) : 0), f.set("rezume", Json());
+      f.set("watching", screensNow() && screens().screen().watching()), f.set("moved", pcApps_ ? int(pcApps_->moved()) : 0), f.set("rezume", rezume_ ? rezume_->tray() : Json());
       return f;
     };
     h.act = [this](const Json &what) { clicked(what); };
@@ -3303,6 +3365,7 @@ private:
     else if (w == "ring") call("deviceDo", Json(Json::List{Json{{"do", "ring"}}}));
     else if (w == "ancs") call("setAncs", Json(Json::List{a}));
     else if (w == "ancs.media") iphone_->media(a.s());
+    else if (w == "rezume.take" || w == "rezume.push") { if (rezume_) rezume_->act(Json{{"a", w.substr(7)}}); }
     else if (w == "shelf") shelf_ ? shelf_->show("recent") : void();
     else if (w == "update") updates_->showModal();
     else if (w == "windows.back" && pcApps_) pcApps_->bringBack();
@@ -3383,7 +3446,7 @@ private:
   std::unique_ptr<FileManager> fm_; // Linux
   std::unique_ptr<FileClip> fclip_;
   std::shared_ptr<FileKeys> fileKeys_ = std::make_shared<FileKeys>(false); // input's thread's, once that runs
-  std::map<std::string, std::string> grabbed_; // shortcuts Windows gives us, and what each does
+  std::map<std::string, std::function<void()>> grabbed_; // shortcuts the system gives us, and what each does
   std::set<std::string> refused_;
   Json audio_; // settings.audio, as Sound writes in it
   std::unique_ptr<Loopback> loopback_; // Linux
@@ -3416,6 +3479,7 @@ private:
   std::map<std::string, std::unique_ptr<AppMacApps>> macApps_; // by device; "": the one there is
   std::pair<std::string, int64_t> pendingMacApp_; // and until when
   std::unique_ptr<AppPeerApps> peerApps_;
+  std::unique_ptr<AppReZume> rezume_;
   std::unique_ptr<AppMeshMgr> managers_; // several
   std::unique_ptr<AppSysApps> sysApps_;
   std::vector<std::unique_ptr<OnePhone>> phones_;
