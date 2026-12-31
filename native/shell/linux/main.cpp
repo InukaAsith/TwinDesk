@@ -1,7 +1,9 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
 // twindesk-shell [--app=<folder>] [arguments]: the windows here, the app's engine in a process beside it.
 #include "window.h"
+#include <csignal>
 #include <gdk/gdkx.h>
+#include <glib-unix.h>
 
 namespace td {
 
@@ -93,7 +95,11 @@ int main(int argc, char **argv) {
     shell.engine = &engine;
     engine.on = [&](Json m) { shell.on(m); };
     engine.ended = [&](int s) { shell.finish(s); };
+    // Asked to end (a logout, kill, a terminal closed): quit, as from the tray.
+    std::vector<guint> asked;
+    for (const int sig : {SIGTERM, SIGINT, SIGHUP}) asked.push_back(g_unix_signal_add(sig, [](gpointer p) -> gboolean { return static_cast<Shell *>(p)->event({{"e", "quit"}}), G_SOURCE_CONTINUE; }, &shell));
     gtk_main();
+    for (const guint id : asked) g_source_remove(id);
     code = shell.code, again = shell.again;
     gSystem = nullptr;
   }
