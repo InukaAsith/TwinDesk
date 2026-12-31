@@ -90,7 +90,7 @@ AppIphone::AppIphone(AppPart part, AppCallWin &window, std::string &no, Hooks h)
   AncsApp::Hooks q;
   q.paired = h_.paired;
   q.mode = [this] { return s_["mode"].s(); };
-  q.send = [this](const AncsApp::Peer &to, const Json &m) { if (const auto d = p_.peer(); d && d->deviceId == to.id && to.session == peer_.session) p_.tell(m); };
+  q.send = [this](const AncsApp::Peer &to, const Json &m) { if (const auto x = peers_.find(to.id); x != peers_.end() && x->second.session == to.session) tell(to.id, m); };
   app_ = std::make_unique<AncsApp>(*ancs_, std::move(q));
   ancs_->app = app_.get();
 
@@ -118,32 +118,31 @@ std::string AppIphone::address() const {
 }
 void AppIphone::nigh() { ancs_->device(address()); }
 
-void AppIphone::welcome() {
-  const auto c = p_.peer();
-  if (c && c->os == "ios") peer_ = {c->deviceId, peer_.session + 1}, app_->client(peer_, c->os);
+void AppIphone::welcome(const AppPeer &c) {
+  if (c.os != "ios") return;
+  closed(c.deviceId);
+  app_->client(peers_[c.deviceId] = {c.deviceId, ++session_}, c.os);
 }
-void AppIphone::closed() {
-  if (!peer_.id.empty()) app_->closed(peer_), peer_.id.clear();
+void AppIphone::closed(const std::string &id) {
+  if (const auto x = peers_.find(id); x != peers_.end()) app_->closed(x->second), peers_.erase(x);
 }
-bool AppIphone::message(const Json &m) {
+bool AppIphone::message(const Json &m, const std::string &id) {
   if (!m["t"].is("ancs.ask")) return false;
-  if (!peer_.id.empty()) app_->ask(m, peer_);
+  if (const auto x = peers_.find(id); x != peers_.end()) app_->ask(m, x->second);
   return true;
 }
 
 void AppIphone::settings() { s_ = own(), ancs_->applySettings(), calls_->apply(), nigh(); }
 
 bool AppIphone::call(const std::string &name, const Json &a) {
-  const auto tell = [this](const Json &m) { // an iPhone in the session: pair over Bluetooth now, or that's over
-    const auto c = p_.peer();
-    if (!c || c->os != "ios") return;
+  const auto bond = [this](const Json &m) { // the iPhones in a session: pair over Bluetooth now, or that's over
     Json x{{"t", "ancs.bond"}};
     for (const auto &[k, v] : m.map()) x.set(k, v);
-    p_.tell(x);
+    for (const auto &[id, p] : peers_) tell(id, x);
   };
   if (name == "ancsBond") {
-    if (!js::truthy(a)) ancs_->bondStop(tell);
-    else ancs_->bond(h_.name, a["watch"].yes(), tell);
+    if (!js::truthy(a)) ancs_->bondStop(bond);
+    else ancs_->bond(h_.name, a["watch"].yes(), bond);
   } else if (name == "ancsScan") ancs_->scan();
   else if (name == "ancsMedia") ancs_->media(a.kind() == Json::Object ? a["a"].s() : a.s());
   else if (name == "ancsCall") ancs_->callAction(a["uid"], a["a"].is("answer"));

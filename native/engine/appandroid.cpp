@@ -103,7 +103,7 @@ struct AppAndroid::Hand : std::enable_shared_from_this<AppAndroid::Hand> {
   std::map<int, std::shared_ptr<Session>> all;
   std::string from;
   int used = 0;
-  bool was = false;
+  bool was = false, could = false;
 
   Hand(Loop &l, AppAndroid &a, Back b) : loop(l), main(a.p_.loop), app(&a), there(a.alive_), folder(a.p_.app), back(std::move(b)) {}
   ~Hand() { kvm.reset(); } // before the sessions it presses on
@@ -131,6 +131,7 @@ struct AppAndroid::Hand : std::enable_shared_from_this<AppAndroid::Hand> {
     kvm = std::make_unique<PhoneKvm>(loop, kOs, false, h);
   }
   void look() {
+    if (kvm && kvm->canBeDriven() != could) could = !could, up([on = could](AppAndroid &a) { a.drivable_ = on, a.h_.drivable(); });
     if (kvm && kvm->driving() != was) was = !was, up([on = was](AppAndroid &a) { a.bridge_->driving(on), a.p_.push(); });
   }
   void message(const Json &m, const std::string &id) { from = id, kvm->handle(m), look(); }
@@ -275,14 +276,24 @@ struct AppAndroid::Window final : PhoneWindow {
 
 // ---- all of it ----
 
-AppAndroid::AppAndroid(AppPart part, Hooks h) : p_(std::move(part)), h_(std::move(h)) {
+AppAndroid::Shared::Shared(Loop &loop, const fs::path &app, std::function<void(const std::string &)> log) {
   Adb::Options a;
-  a.where = places_(p_.app), a.exists = there, a.log = p_.log;
-  a.found = [this, w = std::weak_ptr<bool>(alive_)] { if (!w.expired() && bridge_) bridge_->looked(), changed(); };
-  adb_ = std::make_unique<Adb>(p_.loop, std::move(a));
-  use_ = std::make_unique<AdbUse>(p_.loop, [this](const std::string &x, int port, Adb::Answer done) { adb_->connect(x, port, std::move(done)); },
-                                  [this](const std::string &serial, Adb::Done done) { adb_->disconnect(serial, std::move(done)); });
-  adb_->watch([this](const adb::Args &x, Adb::Done done, std::function<void(Adb::Done)> go) { use_->around(x, std::move(done), std::move(go)); });
+  a.where = places_(app), a.exists = there, a.log = std::move(log);
+  a.found = [this] {
+    const auto l = found;
+    for (const auto &[alive, fn] : l) if (!alive.expired()) fn();
+  };
+  adb = std::make_unique<Adb>(loop, std::move(a));
+  use = std::make_unique<AdbUse>(loop, [this](const std::string &x, int port, Adb::Answer done) { adb->connect(x, port, std::move(done)); },
+                                 [this](const std::string &serial, Adb::Done done) { adb->disconnect(serial, std::move(done)); });
+  adb->watch([this](const adb::Args &x, Adb::Done done, std::function<void(Adb::Done)> go) { use->around(x, std::move(done), std::move(go)); });
+}
+AppAndroid::Shared::~Shared() {
+  if (!adb->bin().empty()) adb->killServer(); // ours only
+}
+
+AppAndroid::AppAndroid(AppPart part, Hooks h, std::shared_ptr<Shared> shared) : p_(std::move(part)), h_(std::move(h)), shared_(std::move(shared)), adb_(shared_->adb.get()), use_(shared_->use.get()) {
+  shared_->found.emplace_back(alive_, [this] { if (bridge_) bridge_->looked(), changed(); });
 
   PhoneViews::Hooks v;
   v.window = [this](int id, const Json &how) -> std::unique_ptr<PhoneWindow> {
@@ -369,8 +380,18 @@ AppAndroid::AppAndroid(AppPart part, Hooks h) : p_(std::move(part)), h_(std::mov
   b.save = [this](const Json &ph) { p_.keep("phone", ph), views_->settings(p_.settings()); };
   b.saveKnown = [this](const Json &l) {
     const fs::path f = p_.data / "phone-adb-known.json", part = p_.data / "phone-adb-known.json.part";
+    Json all = l;
+    if (const auto now = p_.peer(); p_.peers && now) { // others keep theirs in it: only this phone's is ours to say
+      const auto mine = [&](const Json &i) { return i.is(now->deviceId); };
+      std::ifstream in(f, std::ios::binary);
+      Json was;
+      if (in) Json::parse(std::string{std::istreambuf_iterator<char>(in), {}}, was);
+      all = Json::List{};
+      for (const Json &i : was.list()) if (!mine(i)) all.push(i);
+      if (std::any_of(l.list().begin(), l.list().end(), mine)) all.push(now->deviceId);
+    }
     std::error_code e;
-    if (std::ofstream(part, std::ios::binary) << l.text()) fs::rename(part, f, e);
+    if (std::ofstream(part, std::ios::binary) << all.text()) fs::rename(part, f, e);
   };
   b.forget = [this] { reset(); };
   b.connect = h_.connect;
@@ -399,7 +420,7 @@ AppAndroid::AppAndroid(AppPart part, Hooks h) : p_(std::move(part)), h_(std::mov
   const auto in = [this](std::function<void(Hand &)> fn) { // nothing: input's thread isn't there yet, or no more
     if (hand_) h_.input([h = std::weak_ptr<Hand>(hand_), fn = std::move(fn)] { if (const auto x = h.lock()) fn(*x); });
   };
-  hand.know = [this, in](const PhoneKvm::State &x) { state_ = x, in([x](Hand &h) { h.kvm->know(x); }); };
+  hand.know = [this, in](const PhoneKvm::State &x) { state_ = x, in([x](Hand &h) { h.kvm->know(x), h.look(); }); };
   hand.session = [this, in](int n, const std::string &serial) {
     use_->begin(serial), using_[n] = serial;
     in([n, serial](Hand &h) { h.session(n, serial); });
@@ -409,7 +430,7 @@ AppAndroid::AppAndroid(AppPart part, Hooks h) : p_(std::move(part)), h_(std::mov
   hand.leave = [in] { in([](Hand &h) { h.kvm->end(false), h.kvm->input().stop(), h.look(); }); };
   hand.clipboard = [in](int n) { in([n](Hand &h) { if (const auto x = h.all.find(n); x != h.all.end()) x->second->s->getClipboard(); }); };
   PhoneBridge::Options o;
-  o.os = kOs, o.settings = s, o.serial = env("TWINDESK_ADB_SERIAL");
+  o.os = kOs, o.several = bool(p_.peers), o.settings = s, o.serial = env("TWINDESK_ADB_SERIAL");
   std::ifstream f(p_.data / "phone-adb-known.json", std::ios::binary);
   if (Json l; f && Json::parse(std::string{std::istreambuf_iterator<char>(f), {}}, l) && l.kind() == Json::Array) o.known = l;
   bridge_ = std::make_unique<PhoneBridge>(p_.loop, PhoneBridge::of(*adb_), *use_, o, b, hand);
@@ -419,7 +440,6 @@ AppAndroid::~AppAndroid() {
   while (!records_.empty()) recorded(records_.begin()->first);
   views_->quit();
   code_.reset(), natives_.closeAll();
-  if (!adb_->bin().empty()) adb_->killServer(); // ours only
   *alive_ = false, alive_.reset();
   asking_.reset(), fetching_.reset();
   const auto b = std::move(bridge_);
@@ -434,11 +454,11 @@ void AppAndroid::shell(const std::string &line, int ms, Adb::Done done) {
   to.empty() ? done(Adb::Result{}) : adb_->shell(to, line, std::move(done), ms);
 }
 
-std::unique_ptr<PhoneHub::Sound> AppAndroid::sound(std::function<void()> change) {
+std::unique_ptr<PhoneHub::Sound> AppAndroid::sound(std::function<void()> change, std::function<std::string()> serial) {
   CallSound::Hooks h;
   CallSound::phone(h, p_.loop, *adb_, [this](const std::string &s) { use_->begin(s); }, [this](const std::string &s) { use_->end(s); });
   h.adb = [this] { return !adb_->bin().empty(); };
-  h.serial = [this] { return ready(); };
+  h.serial = std::move(serial);
   h.jar = [this] {
     return CallSound::jar(adb_->server(), {(p_.app / "vendor").u8string(), (p_.app / ".." / "mac" / "vendor").u8string()}, [](const std::string &f) { std::error_code e; return fs::exists(fs::u8path(f), e); });
   };
@@ -528,10 +548,11 @@ void AppAndroid::transport() {
 }
 void AppAndroid::settings() { bridge_->settings(p_.settings()), views_->settings(p_.settings()); }
 
-void AppAndroid::chose(const Json &p) {
+void AppAndroid::chose(const Json &p, bool shown) {
   settings();
-  if (p.has("input")) bridge_->tellVia();
+  if (p.has("input") && shown) bridge_->tellVia();
   if (p.has("input") || p.has("mirror") || p.has("soundVia") || p.has("adbHold")) bridge_->modesChanged();
+  if (!shown) return;
   if (p.has("enterSends") || p.has("arrowSwipe") || p.has("autoRotate")) views_->applyOpts();
   if (kWin && p.has("controls")) views_->applyControls();
 }
@@ -593,6 +614,10 @@ void AppAndroid::notified(const Json &m) {
   if (const auto p = p_.peer(); p && p->android() && package(m["app"].s())) views_->openNotified(m["app"].s(), js::cut(m["appName"].s(), 100));
 }
 
+bool AppAndroid::asked(const HttpServer::AskedPtr &a) const {
+  const std::string *key = a->request.header(NativeScreens::kHeader);
+  return a->request.path == NativeScreens::kPath && key && natives_.find(*key);
+}
 // The phone's own capture: a POST that goes on as long as its picture does.
 bool AppAndroid::request(const HttpServer::AskedPtr &a) {
   if (a->request.path != NativeScreens::kPath) return false;
@@ -659,6 +684,12 @@ bool AppAndroid::waits(const std::string &name, const std::function<void(const J
 }
 Json AppAndroid::view(Json o) const {
   o.set("info", info_), o.set("adb", state0_), o.set("apps", int(apps_.list().size())), o.set("assets", assets_), o.set("bridge", bridge_->view());
+  return o;
+}
+Json AppAndroid::brief(Json o) const {
+  const Json b = bridge_->view();
+  for (const char *k : {"state", "via", "message", "canPair"}) o.set(k, b[k]);
+  o.set("battery", info_["battery"]), o.set("charging", info_["charging"].yes()), o.set("colors", info_["colors"].list().empty() ? Json() : info_["colors"]);
   return o;
 }
 

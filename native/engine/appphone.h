@@ -15,6 +15,7 @@ public:
     std::function<void()> asked;              // files come that were asked for here
     std::function<void(const std::vector<std::string> &, const std::string &batch, std::function<void(bool)>)> files;
     std::function<void()> bluetooth;          // this computer's settings of it
+    std::function<void()> called;             // a call came, changed or ended
     std::function<bool()> taken;              // an iPhone's call has the call window
     std::function<bool()> adb;                // the phone is reached with it now
     std::function<void(const std::string &line, int ms, Adb::Done)> shell;
@@ -27,11 +28,13 @@ public:
 
   void welcome(); // the session
   void closed();
-  bool message(const Json &m); // true: it was the hub's
+  static bool ours(const std::string &t);
+  void message(const Json &m); // one of those
 
   void act(const Json &r) { hub_->act(r); } // what the pages ask
   bool waits(const std::string &name, const std::function<void(const Json &)> &answer);
   Json view() const { return hub_->view(); }
+  bool busy() const { return hub_ && hub_->call().kind() == Json::Object; } // with a call
 
 private:
   void copy(const std::string &bytes);

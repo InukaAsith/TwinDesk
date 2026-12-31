@@ -217,8 +217,7 @@ private:
     return l;
   }
   static bool phoneOs(const std::string &os) { return os == "android" || os == "ios"; }
-  // A phone's own features go with one phone: with several devices the one selected last, whatever is selected now.
-  std::optional<Peer> phoneNow() const { return several_ ? who(phone_) : now(); }
+  std::optional<Peer> phoneNow() const { return several_ ? who(active()) : now(); } // the active phone; one at a time: whoever is here
   bool to(const std::string &id, const Json &m) {
     if (!several_) return now() ? tell(m), true : false;
     if (!mesh_ || !mesh_->hub().connected(id)) return false;
@@ -254,7 +253,7 @@ private:
     input_ = std::make_unique<RemoteInput>(RemoteInput::Hooks{[this] { return !settings_["pcScreen"].has("input") || settings_["pcScreen"]["input"].yes(); },
       [this] { const auto c = who(inputFrom_); return c && c->os == "mac" && settings_["keys"]["swapCtrlCmd"].yes(); }, [this](const std::string &c, const Json &a) { kvm_->helper(c, a); }});
     pages_ = std::make_unique<Pages>(*window_, app_, [this] { return ++ids_; });
-    android();
+    addPhone();
     crossing(ho);
 
     screenProgram_ = fs::weakly_canonical(program).u8string();
@@ -359,7 +358,7 @@ private:
     screensOf("");
     decks();
     looksForNew();
-    notifs_ = std::make_unique<AppNotifs>(part(), *board_, [this](const Json &m) { android_->notified(m); }, [this](const Json &l) { if (history_) history_->fresh(l); },
+    notifs_ = std::make_unique<AppNotifs>(part(), *board_, [this](const Json &m) { AppAndroid *const a = several_ && !m["originId"].s().empty() ? droidOf(m["originId"].s()) : &droid(); if (a) a->notified(m); }, [this](const Json &l) { if (history_) history_->fresh(l); },
       [this] { if (history_) history_->cleared(HistoryKeeper::Notifs); });
     kept();
     nearby(me.fp);
@@ -374,7 +373,7 @@ private:
     Server::Hooks h;
     h.net = &box_->net;
     h.fxOn = [] { return true; };
-    h.request = [this](const HttpServer::AskedPtr &a) { return (android_ && android_->request(a)) || box_->request(a); };
+    h.request = [this](const HttpServer::AskedPtr &a) { return phoneAsked(a) || box_->request(a); };
     h.fx2Port = [this] { return box_->fx2Port(); };
     h.fx2Wait = [this](int ms, std::function<void()> done) { return box_->fx2Wait(ms, std::move(done)); };
     h.preauth = [this](const SessionPtr &c, const Json &m) { pairing_->message(c, m); };
@@ -474,7 +473,7 @@ private:
     several_ ? kvm_->mesh([&](MeshKvm &k, LayoutSync &) { fn(k); }) : kvm_->one([&](Kvm &k) { fn(k); });
   }
 
-  AppPart part(bool phones = false) {
+  AppPart part() {
     AppPart p{loop_, *window_, *pages_, *helper_, app_, data_, [this] { return ++ids_; }, [this]() -> const Json & { return settings_; }, {}, [this] { push(); }, [this](const std::string &x) { log(x); }, [this] { return now(); }, [this](const Json &m) { tell(m); },
       [this]() -> const Json & { return sys_; }, [this](const std::string &tab) { open(tab); }};
     p.keep = [this](const char *section, const Json &v) {
@@ -485,7 +484,6 @@ private:
     if (!several_) return p;
     p.peers = [this] { return all(); };
     p.to = [this](const std::string &id, const Json &m) { return to(id, m); };
-    if (phones) p.peer = [this] { return phoneNow(); }, p.tell = [this](const Json &m) { to(phone_, m); };
     return p;
   }
   // Keep history: what was copied and the notifications, encrypted. And the chats of a phone's apps.
@@ -507,12 +505,13 @@ private:
     history_ = std::make_unique<HistoryKeeper>(data_, HistKeep::wrap(*historySafe_), h);
     Chats::Hooks c;
     c.want = [this] { return settings_["ui"]["chats"].yes(); };
-    c.who = [this] { return isPhone() ? phoneNow()->deviceId : ""; };
+    c.who = [this] { return isPhone() ? active() : ""; };
+    c.phone = [this](const std::string &id) { const auto p = who(id); return p && phoneOs(p->os); };
     c.send = [this](const std::string &id, const Json &m) { return to(id, m); };
     c.change = [this] { push(); };
     c.away = [this](std::function<void()> job) { box_->disk().run([job = std::move(job)]() -> std::function<void()> { return job(), [] {}; }); };
     c.log = [this](const std::string &x) { log(x); };
-    chats_ = std::make_unique<Chats>(loop_, true, data_, c);
+    chats_ = std::make_unique<Chats>(loop_, !several_, data_, c);
   }
   // Several devices: each has a session of its own, and what serves all of them hears of every one.
   void severally(const Identity &me, int tcp) {
@@ -533,7 +532,7 @@ private:
       return l;
     };
     h.net = &box_->net;
-    h.http = [this](const HttpServer::AskedPtr &a) { return (android_ && android_->request(a)) || box_->request(a); };
+    h.http = [this](const HttpServer::AskedPtr &a) { return phoneAsked(a) || box_->request(a); };
     h.fx2Port = [this] { return box_->fx2Port(); };
     h.fx2Wait = [this](int ms, std::function<void()> done) { return box_->fx2Wait(ms, std::move(done)); };
     h.fx2 = [this] { return box_->warm(); };
@@ -553,7 +552,7 @@ private:
     log("Connected: " + c.name + (c.tds ? ", it has TdStream" : ", no TdStream there") + ", " + std::to_string(ids().size()) + " now");
     if (invited_["id"].is(id)) invited_ = Json();
     meshes_[id] = mesh;
-    if (phoneOs(c.os) && !phoneNow()) follow(id);
+    if (phoneOs(c.os)) phoneCame(c);
     known();
     lines();
     MeshKvm::Peer p;
@@ -576,7 +575,7 @@ private:
     if (!kvm_) return; // we're ending: the rest is gone already
     const bool any = !ids().empty();
     kvm_->down(id), known(), lines();
-    if (id == phone_) follow("");
+    if (!who(id)) phoneGone(id);
     if (const auto d = decks_.find(id); d != decks_.end() && d->second) d->second->closed();
     if (inputFrom_ == id || !any) input_->release();
     screensOf(id).closed(), clipAll_->closed(id);
@@ -592,30 +591,66 @@ private:
     const auto c = who(id);
     log("[mesh] selected: " + (c ? c->name : "none"));
     kvm_->mesh([&](MeshKvm &k, LayoutSync &) { k.selected(id); });
-    if (c && phoneOs(c->os)) follow(id);
+    hubMoves();
     if (near_) near_->closed(); // Wi-Fi made when it's needed goes with the one that's selected
     if (near_ && c) near_->welcome();
     soundAll_->changed();
     push();
   }
-  // The phone whose calls, messages, apps and screen these are now; "": another that's connected, or none.
-  void follow(std::string id) {
-    if (id.empty()) for (const Peer &c : all()) if (phoneOs(c.os) && c.deviceId != phone_) { id = c.deviceId; break; }
-    if (id == phone_) return;
-    if (!phone_.empty()) {
-      android_->closed();
-      if (iphone_) iphone_->closed();
-      if (hub_) hub_->closed();
-      if (chats_) chats_->closed(phone_);
+  // Every phone has its screen, apps and wireless debugging of its own (phones.js); the pages show the active one's.
+  void phoneCame(const Peer &c) {
+    const std::string &id = c.deviceId;
+    came_[id] = ++coming_;
+    AppAndroid *a = droidOf(id);
+    if (!a) {
+      const auto free = std::find_if(phones_.begin(), phones_.end(), [](const auto &x) { return x->id.empty(); });
+      OnePhone &x = free != phones_.end() ? **free : addPhone();
+      x.id = id, a = x.android.get();
+      kvm_->mesh([&](MeshKvm &, LayoutSync &) { (*hands_)[id] = a->hand(*handLoop_, handBack_); });
     }
-    phone_ = id;
-    if (const auto c = phoneNow()) {
-      android_->welcome(*c);
-      if (iphone_) iphone_->welcome();
-      if (hub_) hub_->welcome();
-      if (chats_) chats_->welcome(id);
+    if (connecting_ && connecting_["id"].is(id)) connected("");
+    a->welcome(c), iphone_->welcome(c), chats_->welcome(id);
+    if (id == hubPhone_) hub_->welcome();
+    else hubMoves();
+  }
+  void phoneGone(const std::string &id) {
+    came_.erase(id);
+    if (AppAndroid *a = droidOf(id)) a->closed();
+    if (iphone_) iphone_->closed(id);
+    if (chats_) chats_->closed(id);
+    if (hub_ && id == hubPhone_) hubPhone_.clear(), hub_->closed();
+    hubMoves();
+  }
+  // Calls, messages, photos and files are one phone's at a time: the active one's, and the one with a call keeps them until it's
+  // over (phonehub-link.js).
+  void hubMoves() {
+    if (!several_ || !hub_ || (!hubPhone_.empty() && who(hubPhone_) && hub_->busy())) return;
+    const std::string next = isPhone() ? active() : "", was = hubPhone_;
+    if (next == was) return;
+    const auto left = who(was);
+    hubPhone_ = next;
+    if (!was.empty()) {
+      const auto c = phoneNow();
+      log("[phone] Calls, Messages and Photos leave " + (left ? left->name : was) + " for " + (next.empty() ? "no phone" : c->name));
+      to(was, Json{{"t", "hub.policy"}, {"calls", false}, {"messages", false}, {"media", false}, {"files", false}, {"bt", false}}); // it stops sending them here
+      hub_->closed();
     }
-    if (kvm_) known();
+    if (!next.empty()) hub_->welcome();
+  }
+  // A paired phone's tile: it's asked, and has a while to come.
+  void connectPhone(const std::string &id) {
+    if (who(id)) return;
+    const Json d = discovery_ ? discovery_->get(id) : Json();
+    if (!d || !phone(d)) return phoneSays_ = "That phone isn’t nearby any more.", push();
+    loop_.cancel(connectTimer_);
+    connecting_ = Json{{"id", d["id"]}, {"name", d["name"]}}, phoneSays_.clear();
+    connectTimer_ = loop_.after(8000, [this, name = d["name"].s()] { connected(name + " didn’t answer. Open TwinDesk on it."); });
+    discovery_->invite(d["address"].s());
+    loop_.after(700, [this, id, at = d["address"].s()] { if (discovery_ && connecting_ && connecting_["id"].is(id)) discovery_->invite(at); }); // UDP may drop one
+    push();
+  }
+  void connected(const std::string &say) {
+    loop_.cancel(connectTimer_), connectTimer_ = 0, connecting_ = Json(), phoneSays_ = say, push();
   }
   Json known(const std::string &id) const { // a paired device, connected or not
     const Json l = mesh_ ? mesh_->hub().peers() : Json();
@@ -631,9 +666,10 @@ private:
       KvmInput::Device &d = l[p["id"].s()];
       const bool on = p["connected"].yes();
       const auto m = meshes_.find(p["id"].s());
-      d.connected = on, d.online = on || p["state"].is("via"), d.endsChain = phoneOs(p["os"].s()), d.phone = on && p["os"].is("android") && p["id"].is(phone_);
+      d.connected = on, d.online = on || p["state"].is("via"), d.endsChain = phoneOs(p["os"].s()), d.phone = on && p["os"].is("android");
+      if (const AppAndroid *a = d.phone ? droidOf(p["id"].s()) : nullptr) d.phoneReady = a->drivable();
       d.mesh = m == meshes_.end() || m->second;
-      sum += p["id"].s() + (on ? "c" : "") + (d.online ? "o" : "") + (d.endsChain ? "e" : "") + (d.phone ? "p" : "") + (d.mesh ? "m" : "") + "\n";
+      sum += p["id"].s() + (on ? "c" : "") + (d.online ? "o" : "") + (d.endsChain ? "e" : "") + (d.phone ? d.phoneReady ? "P" : "p" : "") + (d.mesh ? "m" : "") + "\n";
     }
     if (sum == knownSum_) return;
     knownSum_ = sum, known_.devices = std::move(l), kvm_->know(known_);
@@ -694,43 +730,51 @@ private:
     };
     i.openUrl = [this](const std::string &url) { window_->send("open", Json{{"url", url}}); };
     callwin_ = std::make_unique<AppCallWin>(part());
-    iphone_ = std::make_unique<AppIphone>(part(true), *callwin_, noCalls_, i);
+    iphone_ = std::make_unique<AppIphone>(part(), *callwin_, noCalls_, i);
     AppPhone::Hooks h; // … and one with our app
     h.page = [this](const Json &m) { page("hub", m); };
     h.window = [this] { return win_; };
-    h.asked = [this] { box_->receive(phone_).askedSends(); };
+    h.asked = [this] { box_->receive(hubPhone_).askedSends(); };
     h.files = [this](const std::vector<std::string> &l, const std::string &batch, std::function<void(bool)> then) {
-      box_->sending(phone_).sendBatch(l, "send", batch, [then = std::move(then)](const FileSender::Sent &x) { then(!x.batch.empty()); });
+      box_->sending(hubPhone_).sendBatch(l, "send", batch, [then = std::move(then)](const FileSender::Sent &x) { then(!x.batch.empty()); });
     };
     h.bluetooth = [this] { near_->call("openBluetoothSettings", Json()); };
     h.taken = [this] { return iphone_->ringing(); };
-    h.adb = [this] { return android_ && !android_->ready().empty(); };
-    h.shell = [this](const std::string &line, int ms, Adb::Done done) { android_->shell(line, ms, std::move(done)); };
-    h.sound = [this](std::function<void()> change) { return android_->sound(std::move(change)); };
-    hub_ = std::make_unique<AppPhone>(part(true), *board_, *callwin_, noCalls_, h);
+    h.called = [this] { loop_.post([this] { hubMoves(); }); }; // over: they may go to the active phone
+    h.adb = [this] { return bool(hubDroid()); };
+    h.shell = [this](const std::string &line, int ms, Adb::Done done) {
+      AppAndroid *const a = hubDroid();
+      a ? a->shell(line, ms, std::move(done)) : done(Adb::Result{});
+    };
+    h.sound = [this](std::function<void()> change) {
+      return phones_.front()->android->sound(std::move(change), [this] { AppAndroid *const a = hubDroid(); return a ? a->ready() : ""; });
+    };
+    AppPart p = part();
+    if (several_) p.peer = [this] { return who(hubPhone_); }, p.tell = [this](const Json &m) { to(hubPhone_, m); };
+    hub_ = std::make_unique<AppPhone>(p, *board_, *callwin_, noCalls_, h);
     near_->phones = [this] { iphone_->nigh(); };
     near_->apple = [this] { return iphone_->linked(); };
   }
   // What a session is to the rest of it, whichever side opened it.
   void welcome(const Peer &c) {
     invited_ = Json();
-    linkUp(c), android_->welcome(c);
+    linkUp(c), droid().welcome(c);
     log("Connected: " + c.name + (c.tds ? ", it has TdStream" : ", no TdStream there"));
     if (discovery_) discovery_->wantProbes = false;
-    screens().welcome(), clip_->welcome(), sound_->welcome(), box_->connected(), refused_.clear(), fclip_->connected(true), notifs_->welcome(c.deviceId), hud_->session(true), near_->welcome(), iphone_->welcome(), hub_->welcome(), chats_->welcome(c.deviceId), push();
+    screens().welcome(), clip_->welcome(), sound_->welcome(), box_->connected(), refused_.clear(), fclip_->connected(true), notifs_->welcome(c.deviceId), hud_->session(true), near_->welcome(), iphone_->welcome(c), hub_->welcome(), chats_->welcome(c.deviceId), push();
     if (deck_ && guest()) deck_->client(); // those that come to us; a computer we go to has a Deck of its own
   }
   void closed(const std::string &id, const std::string &name) {
     log("Disconnected: " + name);
     if (!kvm_) return; // we're ending: the rest is gone already
-    kvm_->down(id), android_->closed();
+    kvm_->down(id), droid().closed();
     if (discovery_) discovery_->wantProbes = true;
     if (deck_) deck_->closed();
     input_->release(), screens().closed(), clip_->closed(), sound_->closed(name), box_->closed(), fclip_->closed(id), fclip_->connected(false);
     if (notifs_) notifs_->closed(id);
     if (hud_) hud_->session(false);
     if (near_) near_->closed();
-    if (iphone_) iphone_->closed();
+    if (iphone_) iphone_->closed(id);
     if (hub_) hub_->closed();
     if (chats_) chats_->closed(id);
     push();
@@ -739,10 +783,10 @@ private:
     const std::string &t = x["t"].s();
     const auto from = who(id);
     if (several_ && from) line(id);
-    const bool picked = !several_ || id == mesh_->hub().selectedId(), phones = from && (!several_ || id == phone_);
+    const bool picked = !several_ || id == mesh_->hub().selectedId(), phones = from && (!several_ || phoneOs(from->os)), hubs = phones && (!several_ || id == hubPhone_);
     if (from && picked) near_->message(x);
-    if (phones && android_->message(x)) return;
-    if (phones && iphone_->message(x)) return;
+    if (AppAndroid *const a = phones ? droidOf(id) : nullptr; a && a->message(x)) return;
+    if (phones && iphone_->message(x, from->deviceId)) return;
     if (from && t == "kvm.take") takenAt_ = loop_.now(), takenBy_ = id;
     if (from && t == "kvm.home" && x["drag"]["count"] && kvm_->seen().mode == MeshKvm::Driving) box_->expectHome(id); // its files are next
     if (!from || box_->message(x, id)) return;
@@ -753,7 +797,7 @@ private:
     else if (t.rfind("fclip.", 0) == 0) fclip_->message(from->deviceId, x);
     else if (Deck *d = !from->host ? nullptr : several_ ? decks_[id].get() : deck_.get(); d && Deck::ours(t)) d->message(x);
     else if (AppNotifs::ours(t)) notifs_->message(from->deviceId, x);
-    else if (phones && hub_->message(x)) return;
+    else if (phones && AppPhone::ours(t)) { if (hubs) hub_->message(x); }
     else if (t.rfind("chat.", 0) == 0) { if (phones) chats_->message(from->deviceId, x); }
     else if (t.rfind("net.", 0) != 0) missing(t);
   }
@@ -761,7 +805,7 @@ private:
     const auto c = who(id);
     if (c && several_) kvm_->mesh([&](MeshKvm &k, LayoutSync &) { k.transport(id, c->ble); });
     else if (c) kvm_->one([&](Kvm &k) { k.transport(c->ble); });
-    if (!several_ || id == phone_) android_->transport();
+    if (AppAndroid *const a = droidOf(id)) a->transport();
     screensOf(id).transport();
     if (!several_ || id == mesh_->hub().selectedId()) near_->transport();
     push();
@@ -831,7 +875,11 @@ private:
     fileKeys_->set(settings_["files"]);
     ho.log = [this](const std::string &s) { loop_.post([this, s] { log(s); }); };
     o.helper = ho;
-    o.phone = [this](Loop &loop, KvmInput::Options::Bridge back) { return android_->hand(loop, std::move(back)); };
+    o.phone = [this](Loop &loop, KvmInput::Options::Bridge back) -> KvmInput::Options::Bridge { // on its thread, waited for
+      if (!several_) return droid().hand(loop, std::move(back));
+      handLoop_ = &loop, handBack_ = std::move(back), hands_ = std::make_shared<std::map<std::string, KvmInput::Options::Bridge>>();
+      return [l = hands_](const Json &m, const std::string &id) { if (const auto x = l->find(id); x != l->end()) x->second(m, id); };
+    };
     KvmInput::Hooks h;
     h.send = [this](const std::string &id, const Json &m) { to(id, m); };
     h.save = [this](const std::string &section, const Json &v) {
@@ -1150,31 +1198,90 @@ private:
 
   // ---- the phone or tablet that's connected (phone.js, phone-bridge.js) ----
 
+  struct OnePhone {
+    std::string id; // several: "" until the first one comes
+    std::unique_ptr<AppAndroid> android;
+  };
   bool isPhone() const { const auto c = phoneNow(); return c && phoneOs(c->os); }
-  void android() {
+  // The phone the pages show: the one that's selected, else the one that connected last.
+  std::string active() const {
+    if (!several_) { const auto c = now(); return c ? c->deviceId : ""; }
+    if (const auto c = now(); c && phoneOs(c->os)) return c->deviceId;
+    std::string best;
+    int at = 0;
+    for (const auto &[id, n] : came_) if (n > at && who(id)) best = id, at = n;
+    return best;
+  }
+  AppAndroid *droidOf(const std::string &id) const {
+    for (const auto &x : phones_) if (!several_ || (!id.empty() && x->id == id)) return x->android.get();
+    return nullptr;
+  }
+  AppAndroid &droid() const {
+    AppAndroid *const a = droidOf(active());
+    return a ? *a : *phones_.front()->android;
+  }
+  AppAndroid *hubDroid() const { // for a call's sound: the phone with the call, while it's the active one
+    AppAndroid *const a = droidOf(hubPhone_);
+    return a && (!several_ || hubPhone_ == active()) && !a->ready().empty() ? a : nullptr;
+  }
+  bool phoneAsked(const HttpServer::AskedPtr &a) const {
+    for (const auto &x : phones_) if (x->android->asked(a)) return x->android->request(a);
+    return !phones_.empty() && phones_.front()->android->request(a);
+  }
+  OnePhone &addPhone() {
+    phones_.push_back(std::make_unique<OnePhone>());
+    OnePhone *const me = phones_.back().get();
+    AppPart p = part();
+    if (several_) p.peer = [this, me] { return me->id.empty() ? std::nullopt : who(me->id); }, p.tell = [this, me](const Json &m) { to(me->id, m); };
+    p.keep = [this, me, keep = p.keep](const char *section, const Json &v) {
+      keep(section, v);
+      for (const auto &x : phones_) if (x.get() != me) x->android->settings();
+    };
     AppAndroid::Hooks h;
     h.popup = [this](const char *kind, const Json &text) { if (hud_) hud_->show(kind, text); };
-    h.copied = [this](const std::string &text) {
+    h.copied = [this, me](const std::string &text) {
       const Json m{{"t", "clip"}, {"text", text}};
       if (clip_) clip_->message(m);
-      if (clipAll_) clipAll_->message(phone_, m);
+      if (clipAll_) clipAll_->message(me->id, m);
     };
     h.picture = [this](const std::string &png) {
       board_->decode(std::make_shared<const std::string>(png), [this](Board::Look l) { if (l && board_) board_->putPicture(std::move(l), [](bool) {}); });
     };
-    h.files = [this](const std::vector<std::string> &l) { box_->sending(phone_).send(l); };
+    h.files = [this, me](const std::vector<std::string> &l) { box_->sending(me->id).send(l); };
     h.connect = [this](const std::string &id) { if (const Json d = seen(id)) expect(id), discovery_->invite(d["address"].s()); };
-    h.wifi = [this](std::function<void()> then) { near_ && now() && now()->ble && now()->deviceId == phoneNow()->deviceId ? near_->wifi("phone", std::move(then)) : then(); };
+    h.wifi = [this, me](std::function<void()> then) { near_ && now() && now()->ble && (!several_ || now()->deviceId == me->id) ? near_->wifi("phone", std::move(then)) : then(); };
     h.focus = [this] {
-      if (!kvm_ || !android_) return;
-      auto l = android_->blocked();
+      if (!kvm_) return;
+      std::set<std::string> l;
+      for (const auto &x : phones_) if (x->android) l.merge(x->android->blocked());
       if (l != known_.blocked) known_.blocked = std::move(l), kvm_->know(known_);
     };
+    h.drivable = [this] { if (several_ && mesh_ && kvm_) known(); };
     h.input = [this](std::function<void()> fn) { if (kvm_) kvm_->post(std::move(fn)); };
     h.version = version_;
-    android_ = std::make_unique<AppAndroid>(part(true), h);
+    if (!adb_) adb_ = std::make_shared<AppAndroid::Shared>(loop_, app_, [this](const std::string &x) { log(x); });
+    me->android = std::make_unique<AppAndroid>(std::move(p), std::move(h), adb_);
+    return *me;
+  }
+  // Several: every phone there is, and the ones that are near.
+  Json phonesView() const {
+    const auto c = isPhone() ? phoneNow() : std::nullopt;
+    Json tiles = Json::List{}, all = Json::List{};
+    for (const auto &x : phones_) if (const auto p = x->id.empty() ? std::nullopt : who(x->id)) {
+      tiles.push(Json{{"id", x->id}, {"name", p->name}, {"os", p->os}, {"connected", true}, {"usb", false}});
+      all.push(x->android->brief(Json{{"id", x->id}, {"name", p->name}, {"usb", false}, {"rttMs", p->rtt >= 0 ? Json(p->rtt) : Json()}}));
+    }
+    const Json ours = guests(), found = discovery_ ? discovery_->list() : std::vector<Json>{};
+    for (const Json &d : found.list()) {
+      const auto g = std::find_if(ours.list().begin(), ours.list().end(), [&](const Json &x) { return x["id"].is(d["id"].s()); });
+      if (!phone(d) || g == ours.list().end() || who(d["id"].s())) continue;
+      tiles.push(Json{{"id", d["id"]}, {"name", d["name"].s().empty() ? (*g)["name"] : d["name"]}, {"os", d["os"]}, {"address", d["address"]}, {"free", d["free"]}, {"connected", false}, {"tv", d["tv"].yes()}});
+    }
+    return droid().view(Json{{"nearby", tiles}, {"connected", c ? Json{{"id", c->deviceId}, {"name", c->name}, {"os", c->os}, {"rttMs", c->rtt >= 0 ? Json(c->rtt) : Json()}, {"usb", false}} : Json()},
+      {"connecting", connecting_}, {"message", phoneSays_}, {"activeId", c ? Json(c->deviceId) : Json()}, {"phones", all}, {"settings", settings_["phone"]}, {"ctl", Json()}, {"qs", Json()}, {"top", Json::List{}}});
   }
   Json phoneView() const {
+    if (several_) return phonesView();
     const auto c = isPhone() ? phoneNow() : std::nullopt;
     const Json me = c ? Json{{"id", c->deviceId}, {"name", c->name}, {"os", c->os}, {"rttMs", c->rtt >= 0 ? Json(c->rtt) : Json()}, {"usb", false}} : Json();
     Json tiles = Json::List{}, back;
@@ -1186,7 +1293,7 @@ private:
       const Json d = (c && p["id"].is(c->deviceId)) || !discovery_ ? Json() : discovery_->get(p["id"].s());
       if (d) tiles.push(Json{{"id", d["id"]}, {"name", d["name"].s().empty() ? p["name"] : d["name"]}, {"os", d["os"]}, {"address", d["address"]}, {"free", d["free"]}, {"connected", false}, {"tv", d["tv"].yes()}});
     }
-    return android_->view(Json{{"nearby", tiles}, {"returning", back}, {"connected", me}, {"connecting", Json()}, {"message", ""}, {"held", !c && server_ && server_->phoneHolds()}, {"settings", settings_["phone"]},
+    return droid().view(Json{{"nearby", tiles}, {"returning", back}, {"connected", me}, {"connecting", Json()}, {"message", ""}, {"held", !c && server_ && server_->phoneHolds()}, {"settings", settings_["phone"]},
       {"ctl", Json()}, {"qs", Json()}, {"top", Json::List{}}});
   }
 
@@ -1333,8 +1440,9 @@ private:
     if (helper_) helper_->stop();
     fclip_.reset(), fm_.reset(), clip_.reset(), clipAll_.reset(), board_.reset(), loopback_.reset(), local_.reset(), discovery_.reset();
     lane_ = nullptr;
-    if (android_) android_->letGo();
-    kvm_.reset(), android_.reset(), hud_.reset();
+    for (const auto &x : phones_) x->android->letGo();
+    hands_.reset(), handBack_ = nullptr;
+    kvm_.reset(), phones_.clear(), adb_.reset(), hud_.reset();
     mesh_.reset();
     if (link_) link_->destroy();
     dialled_ = nullptr;
@@ -1438,7 +1546,8 @@ private:
       w.set("watching", const_cast<Screens *>(screens)->screen().watching());
       o.set("stream", w);
     }
-    o.set("phone", phoneView()), o.set("adbQr", android_->qr());
+    o.set("phone", phoneView()), o.set("adbQr", Json());
+    for (const auto &x : phones_) if (const Json q = x->android->qr()) o.set("adbQr", q);
     if (kvm_ && kvm_->seen().view.kind() == Json::Object) {
       o.set("kvmState", over(o["kvmState"], kvm_->seen().view)), o.set("input", kvm_->seen().view["mode"]);
       const auto with = several_ ? who(kvm_->seen().partner) : std::nullopt;
@@ -1626,7 +1735,7 @@ private:
   }
   bool change(const char *section, const Json &partial) {
     if (!settings::apply(settings_, section, partial, kWin)) return false;
-    if (android_) android_->settings();
+    for (const auto &x : phones_) x->android->settings();
     save(), push();
     return true;
   }
@@ -1647,7 +1756,7 @@ private:
     Decks *d = deckHere_ ? &deckHere_->decks : nullptr;
     if (name == "notifReply" && a["chat"]) return answer(chats_ && chats_->reply(js::str(a["chat"]), a["text"], a["image"], a["remove"].is(true))), true;
     if (notifs_ && notifs_->waits(name, a, answer)) return true;
-    if ((iphone_ && iphone_->waits(name, a, answer)) || (hub_ && hub_->waits(name, answer)) || android_->waits(name, answer)) return true;
+    if ((iphone_ && iphone_->waits(name, a, answer)) || (hub_ && hub_->waits(name, answer)) || droid().waits(name, answer)) return true;
     if (name == "soundVolume") local_->volume(a, answer); // the helper's to say
     else if (name == "deckApps") d ? d->apps(or_(Json::List{})) : answer(Json::List{});
     else if (name == "deckState") d ? d->state(a.yes(), a.is("mix"), or_(none)) : answer(none);
@@ -1738,8 +1847,8 @@ private:
     else if (name == "chooseReceivedFolder")
       window_->call("dialog", Json{{"kind", "open"}, {"win", win_}, {"title", "Folder for received files"}, {"at", box_->folder()}, {"button", "Use this folder"}, {"props", Json::List{"openDirectory", "createDirectory"}}, {"filters", Json::List{}}},
         [this](const Json &l) { if (!l.at(0).s().empty()) change("files", Json{{"receivedFolder", l.at(0)}}); });
-    else if (name == "phoneAssets") return android_->assets();
-    else if (android_->call(name, args)) {}
+    else if (name == "phoneAssets") return droid().assets();
+    else if (phoneCall(name, args)) {}
     else if (name == "connectPhone") {
       if (const Json d = seen(a.s()); d && !(now() && now()->deviceId == a.s())) invite(d);
     } else if (name == "disconnectPhone") { // it doesn't come back by itself
@@ -1753,7 +1862,7 @@ private:
     else if (name == "setStartup") startup(a.yes());
     else if (name == "setFiles") input("files", a);
     else if (name == "setPhone") {
-      if (change("phone", a)) android_->chose(a);
+      if (change("phone", a)) for (const auto &x : phones_) x->android->chose(a, x->android.get() == &droid());
     }
     else if (name == "setLayout") kvm_->one([&](Kvm &x) { x.setLayout(a.s()); });
     else if (name == "moveKvm") kvm_->one([&](Kvm &x) { x.moveTo(a["side"].s(), a["along"]); });
@@ -1808,6 +1917,11 @@ private:
     if (several_) for (const Json &id : to.list()) if (n < 10 && known(id.s())) box_->outbox().add(paths, id.s()), n++;
     if (!n) box_->outbox().add(paths, several_ ? mesh_->hub().selectedId() : "");
   }
+  bool phoneCall(const std::string &name, const Json &args) {
+    AppAndroid &a = droid();
+    if (name == "adbQr") for (const auto &x : phones_) if (x->android.get() != &a) x->android->call(name, Json(Json::List{false})); // one code at a time
+    return a.call(name, args);
+  }
   static bool phone(const Json &d) { return d["os"].is("android") || d["os"].is("ios"); }
   Json seen(const std::string &id) const { // on the network, else over Bluetooth
     if (!discovery_) return {};
@@ -1835,10 +1949,10 @@ private:
     else if (name == "setActivePeer") r = named && hub.select(a.s());
     else if (name == "setRoute") {
       if (const LinkPtr l = hub.links().get(hub.selectedId())) l->setRoute(a.s());
-    } else if (name == "disconnectPhone") { if (phoneNow()) mesh_->server().releasePhone(phone_); }
-    else if (name == "connectPhone") {
-      if (const Json d = seen(a.s()); d && !who(a.s())) invite(d);
-    } else if (name == "setMesh") mesh_->setMesh(a), hub.joinAgain();
+    } else if (name == "disconnectPhone") { if (isPhone()) mesh_->server().releasePhone(active()); }
+    else if (name == "connectPhone") connectPhone(a.s());
+    else if (name == "phoneRetry" && named && droidOf(a.s())) droidOf(a.s())->call(name, Json::List{});
+    else if (name == "setMesh") mesh_->setMesh(a), hub.joinAgain();
     else if (name == "setLinkedFor") { if (named) kvm_->mesh([&](MeshKvm &k, LayoutSync &) { k.setLinkedFor(a.s(), b.yes()); }); }
     else if (name == "setLayoutCell") map([&](LayoutSync &l) { r = named && l.place(a.s(), b.num(), args.at(2).num()); });
     else if (name == "moveOnMap") {
@@ -1993,7 +2107,7 @@ private:
   std::string laneOf_;
   std::unique_ptr<RemoteInput> input_;
   std::unique_ptr<AppSeveral> mesh_; // several: in place of server_, pairing_ and link_
-  std::string phone_, inputFrom_, takenBy_, knownSum_; // the phone whose features these are; whose hand is on our screen
+  std::string hubPhone_, inputFrom_, takenBy_, knownSum_; // the phone whose calls and messages these are; whose hand is on our screen
   std::map<std::string, bool> meshes_; // it speaks the mesh
   std::map<std::string, std::shared_ptr<KvmInput::Line>> lines_;
   int lineTimer_ = 0;
@@ -2034,7 +2148,16 @@ private:
   std::unique_ptr<AppCallWin> callwin_; // a phone's call
   std::unique_ptr<AppIphone> iphone_;
   int64_t dropSaid_ = -100000; // when "Drop {file} …" was shown
-  std::unique_ptr<AppAndroid> android_; // its screen, apps and wireless debugging, and the mouse on it
+  // A phone's screen, apps and wireless debugging, and the mouse on it. One at a time: one, for whoever comes.
+  std::shared_ptr<AppAndroid::Shared> adb_;
+  std::vector<std::unique_ptr<OnePhone>> phones_;
+  std::map<std::string, int> came_; // the connected phones, by when
+  int coming_ = 0, connectTimer_ = 0;
+  Json connecting_; // the one that was asked
+  std::string phoneSays_;
+  std::shared_ptr<std::map<std::string, KvmInput::Options::Bridge>> hands_; // several: by phone, on input's thread
+  Loop *handLoop_ = nullptr;
+  KvmInput::Options::Bridge handBack_;
   std::unique_ptr<AppPhone> hub_; // a phone's calls, messages, photos and files
   std::string noCalls_; // Windows said it: no calls here, until TwinDesk starts again
   std::shared_ptr<KvmInput::Line> bleLine_; // Bluetooth's pipe

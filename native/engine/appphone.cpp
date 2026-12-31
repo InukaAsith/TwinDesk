@@ -75,7 +75,7 @@ AppPhone::AppPhone(AppPart part, Board &board, AppCallWin &window, std::string &
   o.save = [this] { p_.keep("hub", s_); };
   o.change = [this] { popup(), p_.push(); };
   o.data = h_.page;
-  o.call = [this](const Json &, const Json &) { popup(); };
+  o.call = [this](const Json &, const Json &) { popup(), h_.called(); };
   o.asked = [this](const PhoneHub::Peer &) { h_.asked(); };
   o.unasked = [] {}; // Windows and Linux take them for a short time, whoever is here
   o.uuid = Outbox::uuid;
@@ -124,10 +124,11 @@ void AppPhone::welcome() {
 void AppPhone::closed() {
   if (const auto was = std::exchange(here_, std::nullopt)) hub_->closed(*was);
 }
-bool AppPhone::message(const Json &m) {
-  const std::string &t = m["t"].s();
-  if (!here_ || std::none_of(std::begin(kOurs), std::end(kOurs), [&](const char *w) { return t.rfind(w, 0) == 0; })) return false;
-  return hub_->message(m, *here_), true;
+bool AppPhone::ours(const std::string &t) {
+  return std::any_of(std::begin(kOurs), std::end(kOurs), [&](const char *w) { return t.rfind(w, 0) == 0; });
+}
+void AppPhone::message(const Json &m) {
+  if (here_) hub_->message(m, *here_);
 }
 
 // The call's window: not while an iPhone's call has it, and none for one the phone keeps silent.
