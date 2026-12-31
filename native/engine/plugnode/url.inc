@@ -1,4 +1,4 @@
-const PARTS = ['href', 'origin', 'protocol', 'username', 'password', 'host', 'hostname', 'port', 'pathname', 'search', 'hash'];
+R"js(const PARTS = ['href', 'origin', 'protocol', 'username', 'password', 'host', 'hostname', 'port', 'pathname', 'search', 'hash'];
 const dec = (s) => { s = s.replace(/\+/g, ' '); try { return decodeURIComponent(s); } catch (_) { return require('buffer').Buffer.from(s.replace(/%([0-9a-f]{2})|[^]/gi, (m, h) => (h ? String.fromCharCode(parseInt(h, 16)) : unescape(encodeURIComponent(m)))), 'latin1').toString(); } };
 const enc = (s) => encodeURIComponent(String(s).toWellFormed()).replace(/%20/g, '+').replace(/[!'()~]/g, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`);
 class URLSearchParams {
@@ -56,3 +56,4 @@ const pathToFileURL = (p) => {
   return new URL(`file://${e(p).replace(/\\/g, '%5C')}`);
 };
 module.exports = { URL, URLSearchParams, fileURLToPath, pathToFileURL, parse: (s, q) => { const r = { href: s, protocol: null, slashes: null, auth: null, host: null, hostname: null, port: null, hash: null }; let u = null; try { u = new URL(s); } catch (_) { try { u = new URL(s, 'http://x'); } catch (_e) { u = null; } if (u) { const i = s.indexOf('#'); r.hash = i < 0 ? null : s.slice(i); const x = i < 0 ? s : s.slice(0, i), k = x.indexOf('?'); r.pathname = k < 0 ? x : x.slice(0, k); r.search = k < 0 ? null : x.slice(k); u = null; } } if (u) Object.assign(r, { protocol: u.protocol, slashes: true, host: u.host, hostname: u.hostname, port: u.port || null, pathname: u.pathname, search: u.search || null, hash: u.hash || null }); r.path = (r.pathname || '') + (r.search || ''); r.query = q ? require('querystring').parse((r.search || '').slice(1)) : (r.search || '').slice(1) || null; return r; }, format: (u) => (u instanceof URL ? u.href : u.href || '') };
+)js"

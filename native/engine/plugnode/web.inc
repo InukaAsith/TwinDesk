@@ -1,4 +1,4 @@
-// What pages and Node both have: AbortController, fetch, TextDecoder …
+R"js(// What pages and Node both have: AbortController, fetch, TextDecoder …
 const { Buffer, wrap, plain } = require('buffer');
 class DOMException extends Error { constructor(m = '', n = 'Error') { super(m); Object.defineProperty(this, 'name', { value: typeof n === 'object' ? n.name : n, configurable: true }); this.code = { AbortError: 20, TimeoutError: 23, DataCloneError: 25 }[this.name] || 0; } }
 class Event { constructor(type, o = {}) { this.type = type; this.cancelable = !!o.cancelable; this.bubbles = !!o.bubbles; this.defaultPrevented = false; this.target = null; this.timeStamp = performance.now(); } preventDefault() { if (this.cancelable) this.defaultPrevented = true; } stopPropagation() {} stopImmediatePropagation() { this._stop = true; } }
@@ -116,3 +116,4 @@ function fetch(u, o = {}) {
 }
 const structuredClone = (v) => { const check = (x, seen) => { if (typeof x === 'function' || typeof x === 'symbol') throw new DOMException(`${String(x)} could not be cloned.`, 'DataCloneError'); if (x && typeof x === 'object' && !seen.has(x) && !ArrayBuffer.isView(x)) { seen.add(x); for (const k of Object.keys(x)) check(x[k], seen); } }; check(v, new Set()); return sys.clone(v); };
 module.exports = { DOMException, Event, CustomEvent, EventTarget, AbortSignal, AbortController, TextEncoder, TextDecoder, Headers, ReadableStream, Blob, Response, Request, fetch, structuredClone, crypto: null, btoa: (s) => Buffer.from(String(s), 'latin1').toString('base64'), atob: (s) => Buffer.from(String(s), 'base64').toString('latin1') };
+)js"

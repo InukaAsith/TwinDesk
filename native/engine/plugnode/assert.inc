@@ -1,4 +1,4 @@
-const { same, inspect } = require('util');
+R"js(const { same, inspect } = require('util');
 class AssertionError extends Error { constructor(o) { super(o.message || `${inspect(o.actual)} ${o.operator} ${inspect(o.expected)}`); this.name = 'AssertionError'; this.code = 'ERR_ASSERTION'; this.generatedMessage = !o.message; this.actual = o.actual; this.expected = o.expected; this.operator = o.operator; } }
 const say = (m, actual, expected, operator, d) => { if (m instanceof Error) throw m; throw new AssertionError({ message: m || d, actual, expected, operator }); };
 const show = (t, a, b) => `${t}\n+ actual: ${inspect(a, { depth: 9 })}\n- expected: ${inspect(b, { depth: 9 })}`;
@@ -23,3 +23,4 @@ const A = Object.assign((v, m) => ok(v, m), {
 A.strict = Object.assign((v, m) => ok(v, m), A, { equal: A.strictEqual, notEqual: A.notStrictEqual, deepEqual: A.deepStrictEqual, notDeepEqual: A.notDeepStrictEqual });
 A.strict.strict = A.strict;
 module.exports = A;
+)js"

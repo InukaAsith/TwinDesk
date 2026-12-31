@@ -1,4 +1,4 @@
-const { Buffer, wrap } = require('buffer');
+R"js(const { Buffer, wrap } = require('buffer');
 const { Transform } = require('stream');
 const input = (d) => (typeof d === 'string' ? Buffer.from(d) : ArrayBuffer.isView(d) ? Buffer.from(d.buffer, d.byteOffset, d.byteLength) : Buffer.from(d));
 const adler = (b) => { let x = 1, y = 0; for (let k = 0; k < b.length;) { const e = Math.min(b.length, k + 3800); for (; k < e; k++) { x += b[k]; y += x; } x %= 65521; y %= 65521; } return ((y << 16) | x) >>> 0; };
@@ -32,3 +32,4 @@ for (const [n, f] of Object.entries(DO)) {
   const N = n[0].toUpperCase() + n.slice(1);
   module.exports[`create${N}`] = (o) => { const l = []; return new Transform({ transform(c, e, cb) { l.push(c); cb(); }, flush(cb) { try { cb(null, f(Buffer.concat(l), o)); } catch (e) { cb(e); } } }); };
 }
+)js"

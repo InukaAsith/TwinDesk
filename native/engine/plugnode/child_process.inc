@@ -1,4 +1,4 @@
-const EE = require('events');
+R"js(const EE = require('events');
 const { wrap, Buffer } = require('buffer');
 const { Readable, Writable } = require('stream');
 const os = require('os');
@@ -17,15 +17,17 @@ class ChildProcess extends EE {
   unref() { if (this._id) sys.of(this._id, 'ref', false); }
 }
 const env = (e) => { const l = []; for (const [k, v] of Object.entries(e)) if (v !== undefined) l.push(`${k}=${v}`); return l; };
+const envOf = (o) => (o.env ? env(o.env) : process._touched ? env(process.env) : null);
+const shell = (command, o) => { const line = command.join(' '); return process.platform === 'win32' ? [process.env.comspec || 'cmd.exe', '/d', '/s', '/c', line] : [typeof o.shell === 'string' ? o.shell : '/bin/sh', '-c', line]; };
 function spawn(file, args, o) {
   if (!Array.isArray(args)) { o = args; args = []; }
   o = o || {};
   if (typeof file !== 'string' || !file) throw Object.assign(new TypeError('The "file" argument must be of type string.'), { code: 'ERR_INVALID_ARG_TYPE' });
   let command = [file, ...args.map(String)];
-  if (o.shell) { const line = command.join(' '); command = process.platform === 'win32' ? [process.env.comspec || 'cmd.exe', '/d', '/s', '/c', line] : [typeof o.shell === 'string' ? o.shell : '/bin/sh', '-c', line]; }
+  if (o.shell) command = shell(command, o);
   const p = new ChildProcess(), io = typeof o.stdio === 'string' ? [o.stdio, o.stdio, o.stdio] : [0, 1, 2].map((k) => (o.stdio && o.stdio[k]) || 'pipe');
   p.spawnfile = file; p.spawnargs = [o.argv0 || file, ...args.map(String)];
-  const q = { command, cwd: o.cwd ? String(o.cwd) : '', env: o.env ? env(o.env) : null };
+  const q = { command, cwd: o.cwd ? String(o.cwd) : '', env: envOf(o) };
   if (o.detached && io.every((x) => x === 'ignore')) {
     const ok = sys.spawn(JSON.stringify({ ...q, alone: true })) === 0;
     p.stdin = p.stdout = p.stderr = null; p.stdio = [null, null, null];
@@ -97,4 +99,26 @@ const exec = (line, o, cb) => { if (typeof o === 'function') { cb = o; o = {}; }
 const both = (f) => (...a) => { let p; const r = new Promise((ok, no) => { p = f(...a, (e, stdout, stderr) => (e ? no(e) : ok({ stdout, stderr }))); }); r.child = p; return r; };
 const custom = require('util').promisify.custom;
 execFile[custom] = both(execFile); exec[custom] = both(exec);
-module.exports = { spawn, execFile, exec, ChildProcess };
+// Waited for: only for what's short.
+const spawnSync = (file, args, o) => {
+  if (!Array.isArray(args)) { o = args; args = []; }
+  o = o || {};
+  let command = [file, ...args.map(String)];
+  if (o.shell) command = shell(command, o);
+  const io = typeof o.stdio === 'string' ? [o.stdio, o.stdio, o.stdio] : [0, 1, 2].map((k) => (o.stdio && o.stdio[k]) || 'pipe');
+  const r = sys.job('run', [JSON.stringify({ command, cwd: o.cwd ? String(o.cwd) : '', env: envOf(o), ms: o.timeout || 0, most: o.maxBuffer || 1024 * 1024 }), o.input === undefined ? '' : typeof o.input === 'string' ? o.input : Buffer.from(o.input)]);
+  const said = (s, k) => { const b = Buffer.from(s, 'base64'); if (io[k] === 'inherit') { process[k === 1 ? 'stdout' : 'stderr'].write(b); return null; } if (io[k] === 'ignore') return null; return o.encoding && o.encoding !== 'buffer' ? b.toString(o.encoding) : b; };
+  const v = { pid: 0, stdout: said(r.out, 1), stderr: said(r.err, 2), status: r.started && !r.signal && r.code >= 0 ? r.code : null, signal: r.signal ? NAMES[r.signal] || null : null };
+  v.output = [null, v.stdout, v.stderr];
+  if (!r.started) { const code = r.why.split(' ').pop() || 'ENOENT'; v.error = Object.assign(new Error(`spawnSync ${file} ${code}`), { code, syscall: `spawnSync ${file}`, path: file, spawnargs: args }); } else if (r.code < 0 && !r.signal) v.error = Object.assign(new Error(`spawnSync ${file} ${/maxBuffer/.test(r.why) ? 'ENOBUFS' : 'ETIMEDOUT'}`), { code: /maxBuffer/.test(r.why) ? 'ENOBUFS' : 'ETIMEDOUT' });
+  return v;
+};
+const execFileSync = (file, args, o) => {
+  if (!Array.isArray(args)) { o = args; args = []; }
+  const r = spawnSync(file, args, { ...o });
+  if (r.error || r.status !== 0) throw Object.assign(r.error || new Error(`Command failed: ${[file, ...args].join(' ')}\n${r.stderr || ''}`), r);
+  return r.stdout;
+};
+const execSync = (line, o) => execFileSync(line, [], { ...o, shell: (o && o.shell) || true });
+module.exports = { spawn, execFile, exec, spawnSync, execFileSync, execSync, ChildProcess };
+)js"

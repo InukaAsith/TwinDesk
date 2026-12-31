@@ -1,4 +1,4 @@
-const NAMES = { utf8: 'utf8', 'utf-8': 'utf8', hex: 'hex', base64: 'base64', base64url: 'base64url', latin1: 'latin1', binary: 'latin1', ascii: 'ascii', utf16le: 'utf16', 'utf-16le': 'utf16', ucs2: 'utf16', 'ucs-2': 'utf16' };
+R"js(const NAMES = { utf8: 'utf8', 'utf-8': 'utf8', hex: 'hex', base64: 'base64', base64url: 'base64url', latin1: 'latin1', binary: 'latin1', ascii: 'ascii', utf16le: 'utf16', 'utf-16le': 'utf16', ucs2: 'utf16', 'ucs-2': 'utf16' };
 const how = (e) => { if (e === undefined || e === null) return 'utf8'; const n = NAMES[String(e).toLowerCase()]; if (!n) throw Object.assign(new TypeError(`Unknown encoding: ${e}`), { code: 'ERR_UNKNOWN_ENCODING' }); return n; };
 const wrap = (u) => new Buffer(u.buffer, u.byteOffset, u.byteLength);
 const encode = (s, e) => { e = how(e); return wrap(sys.enc(s, e === 'base64url' ? 'base64' : e === 'ascii' ? 'latin1' : e)); };
@@ -118,3 +118,4 @@ for (const [name, [n, low, high]] of Object.entries(KINDS)) {
 for (const n of ['UIntBE', 'UIntLE']) for (const w of ['read', 'write']) Object.defineProperty(Buffer.prototype, `${w}${n.replace('UInt', 'Uint')}`, { value: Buffer.prototype[w + n] });
 Buffer.poolSize = 8192;
 module.exports = { Buffer, plain, wrap, constants: { MAX_LENGTH: 2 ** 31 - 1, MAX_STRING_LENGTH: 2 ** 29 }, kMaxLength: 2 ** 31 - 1 };
+)js"

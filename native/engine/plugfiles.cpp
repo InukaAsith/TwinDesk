@@ -1,5 +1,7 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
 #include "plugfiles.h"
+#include "loop.h"
+#include "program.h"
 #include "../ada/ada.h"
 #include "crypto.h"
 #include "disk.h"
@@ -49,6 +51,9 @@
 #endif
 #endif
 
+#ifdef __APPLE__
+#include <mach-o/dyld.h>
+#endif
 #ifndef _WIN32
 extern char **environ;
 #endif
@@ -558,7 +563,10 @@ Json computer() {
   vm_statistics_data_t vm{};
   mach_msg_type_number_t c = HOST_VM_INFO_COUNT;
   if (host_statistics(mach_host_self(), HOST_VM_INFO, reinterpret_cast<host_info_t>(&vm), &c) == KERN_SUCCESS) free = double(vm.free_count) * double(sysconf(_SC_PAGESIZE));
-  std::string self;
+  std::string self(4096, 0);
+  uint32_t room = uint32_t(self.size());
+  self = _NSGetExecutablePath(self.data(), &room) == 0 ? self.c_str() : "";
+  if (char *real = realpath(self.c_str(), nullptr)) self = real, std::free(real);
 #else
   const double page = double(sysconf(_SC_PAGESIZE));
   total = double(sysconf(_SC_PHYS_PAGES)) * page, free = double(sysconf(_SC_AVPHYS_PAGES)) * page;
@@ -570,7 +578,19 @@ Json computer() {
   here = getcwd(here.data(), here.size()) ? here.c_str() : "";
   const double pid = double(getpid()), uid = double(getuid());
 #endif
-  return Json{{"env", std::move(env)}, {"home", home}, {"user", user}, {"release", release}, {"host", js::utf8(host)}, {"total", total}, {"free", free}, {"cpus", cpus}, {"cwd", here}, {"exe", self}, {"pid", pid}, {"uid", uid}};
+  return Json{{"env", std::move(env)}, {"home", home}, {"user", user}, {"release", release}, {"host", js::utf8(host)}, {"total", total}, {"free", free}, {"cpus", cpus}, {"cwd", here}, {"exe", self}, {"pid", pid}, {"uid", uid},
+#ifdef _WIN32
+              {"os", "win32"},
+#elif defined(__APPLE__)
+              {"os", "darwin"},
+#else
+              {"os", "linux"},
+#endif
+#if defined(__aarch64__) || defined(_M_ARM64)
+              {"arch", "arm64"}};
+#else
+              {"arch", "x64"}};
+#endif
 }
 
 using Op = Out (*)(std::vector<In> &);
@@ -894,6 +914,37 @@ const std::map<std::string, Op> &ops() {
 #else
          return ::kill(pid_t(a[0].i()), 0) == 0 ? fine() : errno == EPERM ? wrong("EPERM", "kill EPERM") : wrong("ESRCH", "kill ESRCH");
 #endif
+       }},
+      {"kill", [](A &a) { // a process, signal
+#ifdef _WIN32
+         const HANDLE h = OpenProcess(PROCESS_TERMINATE, FALSE, DWORD(a[0].i()));
+         const bool did = h && TerminateProcess(h, 1);
+         const int e = did ? 0 : GetLastError() == ERROR_ACCESS_DENIED ? EPERM : ESRCH;
+         if (h) CloseHandle(h);
+         return e == 0 ? fine() : wrong(e == EPERM ? "EPERM" : "ESRCH", e == EPERM ? "kill EPERM" : "kill ESRCH");
+#else
+         return ::kill(pid_t(a[0].i()), int(a[1].i())) == 0 ? fine() : errno == EPERM ? wrong("EPERM", "kill EPERM") : wrong("ESRCH", "kill ESRCH");
+#endif
+       }},
+      {"run", [](A &a) { // {command, cwd, env, ms, most} its stdin → {code, signal, started, why, out, err}: a program, waited for
+         Json q;
+         Json::parse(a[0].s, q);
+         std::vector<std::string> command;
+         for (const auto &x : q["command"].list()) command.push_back(x.s());
+         Loop loop;
+         Program::Options o;
+         o.cwd = q["cwd"].s(), o.ms = q["ms"].i(), o.most = size_t(std::max(1.0, q["most"].num())), o.input = a[1].s;
+         if (q["env"].kind() == Json::Array) {
+           o.env.emplace();
+           for (const auto &x : q["env"].list()) o.env->push_back(x.s());
+         }
+         std::string out, err;
+         o.err = [&](const std::string &b) { err += b; };
+         o.out = [&](const std::string &b) { out += b; };
+         Program::Result r;
+         Program p(loop, command, std::move(o), [&](const Program::Result &x) { r = x, loop.stop(); });
+         loop.run();
+         return value(Json{{"code", r.code}, {"signal", r.signal}, {"started", r.started}, {"why", r.err}, {"out", js::base64(out)}, {"err", js::base64(err)}});
        }},
       {"calm", [](A &a) { // our own, below the others
 #ifdef _WIN32

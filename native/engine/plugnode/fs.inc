@@ -1,4 +1,4 @@
-const { Buffer, wrap } = require('buffer');
+R"js(const { Buffer, wrap } = require('buffer');
 const path = require('path');
 const { Readable, Writable } = require('stream');
 const EE = require('events');
@@ -223,3 +223,4 @@ fs.globSync = (pat, o = {}) => {
   return [...new Set(out)];
 };
 module.exports = fs;
+)js"

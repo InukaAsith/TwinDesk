@@ -1,4 +1,4 @@
-const isText = (p, n = 'path') => { if (typeof p !== 'string') throw Object.assign(new TypeError(`The "${n}" argument must be of type string. Received ${p === null ? 'null' : typeof p}`), { code: 'ERR_INVALID_ARG_TYPE' }); };
+R"js(const isText = (p, n = 'path') => { if (typeof p !== 'string') throw Object.assign(new TypeError(`The "${n}" argument must be of type string. Received ${p === null ? 'null' : typeof p}`), { code: 'ERR_INVALID_ARG_TYPE' }); };
 function make(win) {
   const sep = win ? '\\' : '/';
   const cut = win ? /[\\/]/ : /\//, is = (c) => c === '/' || (win && c === '\\');
@@ -102,3 +102,4 @@ function make(win) {
 const posix = make(false), win32 = make(true);
 posix.posix = win32.posix = posix; posix.win32 = win32.win32 = win32;
 module.exports = process.platform === 'win32' ? win32 : posix;
+)js"

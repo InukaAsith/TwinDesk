@@ -1,4 +1,4 @@
-const { Buffer, wrap, plain } = require('buffer');
+R"js(const { Buffer, wrap, plain } = require('buffer');
 const { Transform } = require('stream');
 const bytes = (v, e) => (typeof v === 'string' ? Buffer.from(v, e) : ArrayBuffer.isView(v) || v instanceof ArrayBuffer ? plain(v) : (() => { throw Object.assign(new TypeError('The "data" argument must be of type string or an instance of Buffer, TypedArray, or DataView.'), { code: 'ERR_INVALID_ARG_TYPE' }); })());
 const out = (b, e) => (e && e !== 'buffer' ? wrap(b).toString(e) : wrap(b));
@@ -62,3 +62,4 @@ module.exports = {
   webcrypto: { getRandomValues: fill, randomUUID, subtle: { digest: async (a, d) => { const b = createHash(a.name || a).update(d).digest(); return b.buffer; } } },
 };
 module.exports.subtle = module.exports.webcrypto.subtle;
+)js"

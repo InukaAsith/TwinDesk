@@ -1,4 +1,4 @@
-// The parts of Intl scripts use: a zone's clock, dates and times said the English way, names of a few languages.
+R"js(// The parts of Intl scripts use: a zone's clock, dates and times said the English way, names of a few languages.
 const fs = require('fs');
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'], DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 const zones = new Map();
@@ -143,3 +143,4 @@ put(Date.prototype, 'toLocaleDateString', function f(l, o) { return Number.isNaN
 put(Date.prototype, 'toLocaleTimeString', function f(l, o) { return Number.isNaN(this.getTime()) ? 'Invalid Date' : new DateTimeFormat(l, o && (o.hour || o.minute || o.second || o.timeStyle) ? o : { ...o, hour: 'numeric', minute: '2-digit', second: '2-digit' }).format(this); });
 put(Number.prototype, 'toLocaleString', function f(l, o) { return new NumberFormat(l, o).format(Number(this)); });
 put(String.prototype, 'localeCompare', function localeCompare(b, l, o) { return o ? new Collator(l, o).compare(String(this), String(b)) : local.call(this, String(b)); });
+)js"

@@ -1,4 +1,4 @@
-const EE = require('events');
+R"js(const EE = require('events');
 const { wrap, Buffer } = require('buffer');
 const { isIP, find } = require('net');
 class Socket extends EE {
@@ -36,3 +36,4 @@ class Socket extends EE {
   unref() { this._refd = false; if (this.id) sys.of(this.id, 'ref', false); return this; }
 }
 module.exports = { Socket, createSocket: (o, fn) => new Socket(o, fn) };
+)js"

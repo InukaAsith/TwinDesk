@@ -8,6 +8,7 @@ using namespace td;
 
 int main(int argc, char **argv) {
   if (argc > 1 && std::string(argv[1]) == "script") return plug::runScript();
+  if (std::getenv("ELECTRON_RUN_AS_NODE")) return plug::runFile({argv + 1, argv + argc});
   Loop loop;
   Disk disk(loop);
   std::unique_ptr<plug::Plugins> all;
