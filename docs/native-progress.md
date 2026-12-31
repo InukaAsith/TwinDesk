@@ -295,12 +295,12 @@ JavaScript and aren't counted. Claim one as in rule 1.
 | `unlock` | Unlocking and locking: from a phone, by nearness, Linux' login screen (2400) | `shared/fullkvm/*`, `linux/fullkvm/service.js`, `shared/{unlock-client,proximity-lock*,locksync}.js` | – | |
 | `cameras` | The virtual camera, a camera shared, photos from a phone (1600) | `*/vcam.js`, `shared/{vcam*,cam-multi,camshare,camera-*,phonephoto}.js` | `phones-adb` | |
 | `terminals` | Terminals and SSH (1500) | `*/{terminal,sshd}.js`, `mac/ssh-client.js`, `shared/term-*.js` | – | |
-| `windows-apps` | Moving windows between computers, Mac Spaces, what runs, monitors' own apps and bars (2600) | `*/{movewin,activity,monitor-*}.js`, `shared/{movewin,mac-spaces}.js`, `mac/{space-switch,display-shots}.js` and `*/pcapps.js`, `mac/appsend.js`, `shared/{browsertabs,docfind}.js` | – | `native-windows-apps`: all but KDE's own moving on Wayland, see *Handover* |
+| `windows-apps` | Moving windows between computers, Mac Spaces, what runs, monitors' own apps and bars (2600) | `*/{movewin,activity,monitor-*}.js`, `shared/{movewin,mac-spaces}.js`, `mac/{space-switch,display-shots}.js` and `*/pcapps.js`, `mac/appsend.js`, `shared/{browsertabs,docfind}.js` | – | `native-windows-apps`; KDE's own moving on Wayland: `native-wayland` |
 | `send-to` | Send to, File Shelf, a QR code to share, Rezume, Explorer's menu (2500) | `*/sendto.js`, `windows/{explorer,shellmenu}.js`, `shared/{file-shelf,qrshare*,rezume-*,pad-share}.js` | `files-receive` | |
 | `alerts` | Pop-ups, what's shown over the screen, battery and other alerts, Flick (2500) | `*/hud.js`, `shared/{notifpop,callpop,*-alerts,flick-*}.js` | – | |
 | `history` | Chats, history, search, the timeline (1500) | `shared/{chats,histkeep,histkeeper,timeline,search-index}.js` | – | |
 | `debug` | The Debug tab, logs, a device's log on another (2600) | `shared/{debuglocal,meshdebug,devctl,applog,peerlogs,watchdog}.js` | – | |
-| `system-bits` | The tray's menu, starting at login, the firewall, gamepads, KDE's own parts (about 2000) | `shared/traymenu.js`, `*/{autostart,login,firewall,gamepad}.js`, `linux/kde/*` | – | |
+| `system-bits` | The tray's menu, starting at login, the firewall, gamepads, KDE's own parts (about 2000) | `shared/traymenu.js`, `*/{autostart,login,firewall,gamepad}.js`, `linux/kde/*` | – | `native-wayland`, after KDE and Wayland |
 
 ### Later
 
