@@ -369,12 +369,12 @@ std::string place(const std::string &tmp, const std::string &dest) {
   if (syscall(SYS_renameat2, AT_FDCWD, tmp.c_str(), AT_FDCWD, dest.c_str(), 1u /* RENAME_NOREPLACE */) == 0) return "";
   e = errno;
 #endif
-  if (e == EEXIST || taken(dest)) return "EEXIST: already there: " + base(dest);
+  if (e == EEXIST || taken(dest)) return kTaken + base(dest);
   if (e == ENOENT || e == ENOSPC || e == EROFS) return fileError(e, "rename", dest);
 #ifndef _WIN32
   // A disk that can't: a second name for it, then the first one goes.
   if (::link(tmp.c_str(), dest.c_str()) == 0) return ::unlink(tmp.c_str()), "";
-  if (errno == EEXIST) return "EEXIST: already there: " + base(dest);
+  if (errno == EEXIST) return kTaken + base(dest);
 #endif
   // Another disk, or one without second names: a copy.
   const int from = file::open(tmp.c_str(), file::kRead);
