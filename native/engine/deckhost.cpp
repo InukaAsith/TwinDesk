@@ -1,6 +1,7 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
 #include "deckhost.h"
 #include "places.h"
+#include "posix.h"
 #include <algorithm>
 #include <cstdlib>
 #include <filesystem>
@@ -72,7 +73,11 @@ double ram() {
 
 int there(const std::string &path) {
   std::error_code e;
+#ifdef _WIN32
+  const auto s = std::filesystem::status(file::wide(path), e);
+#else
   const auto s = std::filesystem::status(std::filesystem::u8path(path), e);
+#endif
   return std::filesystem::is_regular_file(s) ? 2 : std::filesystem::exists(s) ? 1 : 0;
 }
 

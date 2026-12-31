@@ -1,6 +1,6 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
 // The app's own viewer in the simulator, with the C++ engine sharing the Mac's screen (native/screen/test/ios.js starts both
-// and reads what the engine and the app say): paired, the picture through TdStream, a tap on it, the app away and back, zoomed,
+// and reads what the engine and the app say): paired, the picture through TdStream, a tap on it, the app away and back, a pinch,
 // and again with sound. As android/…/TdPictureTest.kt.
 import XCTest
 
@@ -42,13 +42,14 @@ final class TdPictureTest: XCTestCase {
     @discardableResult
     private func right(_ name: String, _ seconds: Double) -> Shot {
         let end = Date().addingTimeInterval(seconds)
-        while true {
+        for n in 1... { // a simulator that has just started can take a minute for one
             let s = shot(name), w = wrong(s)
             if w.isEmpty { return s }
-            if Date() > end { XCTFail("\(name): never the right colours: \(w)"); return s }
+            if Date() > end && n >= 20 { XCTFail("\(name): never the right colours: \(w)"); return s }
             allow()
             Thread.sleep(forTimeInterval: 0.5)
         }
+        fatalError()
     }
 
     // What iOS asks about on a first start is over the picture.
@@ -79,13 +80,10 @@ final class TdPictureTest: XCTestCase {
         app.activate()
         right("back", 40)
 
-        // Two fingers: the page asks for more of it, and the picture under it follows.
+        // Two fingers scroll the computer here, as ever; nothing zooms on this side.
         app.windows.firstMatch.pinch(withScale: 2, velocity: 2)
         Thread.sleep(forTimeInterval: 1.5)
-        let z = shot("zoomed"), (l, t) = at(z, 0, 0)
-        let edge = l > 8 ? z.at(l / 2, z.h / 2 - z.h / 8) : z.at(z.w / 4, t - 40)
-        XCTAssert(l > 8 || t > 80, "no edge to look at")
-        XCTAssertLessThan(far(edge, colours[0]), 40, String(format: "not zoomed: %06x", edge))
+        right("pinched", 20)
         app.terminate()
 
         start(true) // paired by now; ios.js looks for the tone

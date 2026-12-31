@@ -9,6 +9,7 @@
 #include "../identity.h"
 #include "../net.h"
 #include "../places.h"
+#include "../posix.h"
 #include "../receive.h"
 #include <cstring>
 #include <filesystem>
@@ -21,6 +22,14 @@ namespace stdfs = std::filesystem;
 
 static std::mt19937 dice;
 static int rnd(int n) { return int(dice() % unsigned(n)); }
+// A folder's own files, also where its path is too long for Windows' older ways.
+static stdfs::path at(const std::string &p) {
+#ifdef _WIN32
+  return td::file::wide(p);
+#else
+  return stdfs::u8path(p);
+#endif
+}
 static std::string all(const stdfs::path &p) {
   std::ifstream f(p, std::ios::binary);
   return std::string((std::istreambuf_iterator<char>(f)), {});
@@ -28,7 +37,7 @@ static std::string all(const stdfs::path &p) {
 
 struct Device {
   Device(Loop &l, const Identity &i, std::string dir, bool host, Receive::Os os) : loop(l), me(i), dir(std::move(dir)), host(host), os(os) {
-    for (const char *n : {"in", "home", "out"}) stdfs::create_directories(stdfs::u8path(this->dir) / n);
+    for (const char *n : {"in", "home", "out"}) stdfs::create_directories(at(this->dir) / n);
     start();
   }
   ~Device() { stop(); }
@@ -155,9 +164,11 @@ int main(int argc, char **argv) {
   int wrong = 0, count = 0, cuts = 0, starts = 0, resumed = 0, again = 0;
   Loop loop;
   const Identity id = Identity::load(stdfs::u8path(base));
+  std::string deep; // every third round in a folder with a path of more than 260 letters
+  for (int i = 0; i < 5; i++) deep += "/" + std::string(60, char('a' + i));
   for (int k = 0; k < rounds; k++) {
     dice.seed(unsigned(seed + k));
-    const auto dir = [&](const char *n) { return places::join(base, "r" + std::to_string(k) + n); };
+    const auto dir = [&](const char *n) { return places::join(base, "r" + std::to_string(k) + n + (k % 3 == 2 ? deep : "")); };
     const Receive::Os kinds[] = {Receive::Os::Windows, Receive::Os::Linux, Receive::Os::Mac};
     Device host(loop, id, dir("a"), true, kinds[rnd(3)]), guest(loop, id, dir("b"), false, kinds[rnd(3)]);
     host.other = &guest, guest.other = &host;
@@ -186,7 +197,7 @@ int main(int argc, char **argv) {
     const auto cut = [&] { host.closed(), guest.closed(), cuts++; };
     int made = 0;
     const auto make = [&](Device &d) { // a few files and folders, each its own
-      const auto top = stdfs::u8path(d.dir) / "out" / std::to_string(made++);
+      const auto top = at(d.dir) / "out" / std::to_string(made++);
       std::vector<std::string> paths;
       for (int n = 1 + rnd(3); n; n--) {
         const auto t = top / ("f" + std::to_string(n));
@@ -197,12 +208,11 @@ int main(int argc, char **argv) {
           const std::string tag = std::to_string(k) + (d.host ? "a" : "b") + std::to_string(count++);
           b = tag + b;
           std::ofstream(p, std::ios::binary) << b;
-          d.sent.insert(sha256Hex(b)), d.named[sha256Hex(b)] = p.lexically_relative(stdfs::u8path(d.dir)).u8string();
+          d.sent.insert(sha256Hex(b)), d.named[sha256Hex(b)] = p.lexically_relative(at(d.dir)).u8string();
         };
         if (rnd(3)) put(t, rnd(4) ? size_t(rnd(300000)) : size_t(20000000 + rnd(30000000)));
-        else for (int m = 1 + rnd(30); m; m--) put(t / (rnd(2) ? "sub é" : ".") / ("x" + std::to_string(m)), size_t(rnd(60000)));
-        const auto s = t.u8string();
-        paths.emplace_back(s.begin(), s.end());
+        else for (int m = 1 + rnd(30); m; m--) put((rnd(2) ? t / stdfs::u8path("sub é") : t) / ("x" + std::to_string(m)), size_t(rnd(60000)));
+        paths.push_back(places::join(d.dir, t.lexically_relative(at(d.dir)).generic_u8string())); // as a person's click gives it
       }
       say((d.host ? "host sends " : "guest sends ") + std::to_string(paths.size()));
       d.asked++;
@@ -250,9 +260,9 @@ int main(int argc, char **argv) {
       Device &o = *d->other;
       std::string extra;
       const bool forgot = mixed || o.anew;
-      for (const auto &f : stdfs::recursive_directory_iterator(stdfs::u8path(o.dir))) {
+      for (const auto &f : stdfs::recursive_directory_iterator(at(o.dir))) {
         if (!f.is_regular_file()) continue;
-        const auto rel = f.path().lexically_relative(stdfs::u8path(o.dir));
+        const auto rel = f.path().lexically_relative(at(o.dir));
         if (rel.begin()->u8string() == "out") continue;
         const std::string h = sha256Hex(all(f.path()));
         if (rel.begin()->u8string() == "in" && d->sent.count(h)) came.insert(h);
@@ -273,7 +283,7 @@ int main(int argc, char **argv) {
     }
     for (auto *d : both) d->stop();
     std::error_code e;
-    for (const char *n : {"a", "b"}) stdfs::remove_all(stdfs::u8path(dir(n)), e);
+    for (const char *n : {"a", "b"}) stdfs::remove_all(at(places::join(base, "r" + std::to_string(k) + n + (k % 3 == 2 ? deep.substr(0, 61) : ""))), e);
   }
   std::cout << "joined: " << rounds << " rounds from seed " << seed << ", " << count << " files, " << cuts << " cuts, " << starts << " new starts, " << resumed << " buttons, " << (wrong ? "some WRONG" : "every file came") << " (" << again << " again, or left by an app that closed)" << std::endl;
   return wrong ? 1 : 0;

@@ -99,7 +99,9 @@ const same = (d) => d.map((x) => (x[0] === 'debug' ? ['debug', x[1], x[1] === 'a
       s = was;
       const b = request(js.api.port, theirs.key);
       assert.strictEqual(s, after);
-      const [x, y] = await Promise.all([call(port, a), call(js.api.port, b)]);
+      // Refused before its long body was read: on Windows the answer may be lost with the connection. Nothing was done: asked again.
+      const heard = async (p, q) => { for (let i = 0; ; i++) { const v = await call(p, q); if (v.code || i === 9 || !(q.body && q.body.length > 60000)) return v; } };
+      const [x, y] = await Promise.all([heard(port, a), heard(js.api.port, b)]);
       const told = `seed ${seed}, ${mesh ? 'several' : 'one'}, ${k}: ${JSON.stringify(b).slice(0, 600)}`;
       assert.deepStrictEqual(x, y, told), assert.deepStrictEqual(same(await ask({ op: 'did' })), JSON.parse(JSON.stringify(js.did())), told);
     }

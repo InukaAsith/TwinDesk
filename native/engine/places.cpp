@@ -39,16 +39,7 @@ bool reserved(const std::string &name) {
 }
 
 #ifdef _WIN32
-// For Windows: a long one too.
-std::wstring wide(const std::string &p) {
-  std::string s = p;
-  std::replace(s.begin(), s.end(), '/', '\\');
-  if (s.size() > 240 && absolute(s) && s.compare(0, 4, "\\\\?\\")) s = s.compare(0, 2, "\\\\") ? "\\\\?\\" + s : "\\\\?\\UNC" + s.substr(1);
-  const int n = MultiByteToWideChar(CP_UTF8, 0, s.data(), int(s.size()), nullptr, 0);
-  std::wstring o(size_t(n), L'\0');
-  MultiByteToWideChar(CP_UTF8, 0, s.data(), int(s.size()), o.data(), n);
-  return o;
-}
+using file::wide;
 std::filesystem::path os(const std::string &p) { return wide(p); }
 int failed() {
   switch (GetLastError()) {
