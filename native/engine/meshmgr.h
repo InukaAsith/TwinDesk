@@ -58,7 +58,7 @@ private:
     Done done;
   };
   std::map<std::string, Pending> waiting_;
-  std::set<int> delayed_;
+  std::set<int> timers_;
   std::shared_ptr<bool> alive_ = std::make_shared<bool>(true);
   std::string sent_, batterySent_, last_;
   int64_t sentAt_ = 0, batteryAt_ = 0;

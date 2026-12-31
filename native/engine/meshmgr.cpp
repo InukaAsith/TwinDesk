@@ -82,8 +82,7 @@ MeshMgr::MeshMgr(Clock &c, Hooks h, const Json &settings)
 }
 MeshMgr::~MeshMgr() {
   alive_.reset();
-  for (auto &w : waiting_) clock_.cancel(w.second.timer);
-  for (int t : delayed_) clock_.cancel(t);
+  for (int t : timers_) clock_.cancel(t);
 }
 void MeshMgr::apply(const Json &m) {
   cfg_ = normalize(m);
@@ -177,10 +176,16 @@ void MeshMgr::act(const S &to, const S &action, Done cb) {
   if (!direct(to)) return no("offline");
   const auto rid = "m" + base36(clock_.now()) + h_.suffix();
   h_.log("[mgr] asking " + name(to) + " to " + action);
-  int timer = clock_.after(replyMs, [this, rid, life = std::weak_ptr<bool>(alive_)] {
-    if (!life.expired()) finish(rid, Json{{"ok", false}, {"why", "timeout"}});
+  // Each request keeps its own timeout even if two random request IDs coincide.
+  auto timer = std::make_shared<int>();
+  *timer = clock_.after(replyMs, [this, rid, timer, done, life = std::weak_ptr<bool>(alive_)] {
+    if (life.expired()) return;
+    timers_.erase(*timer);
+    waiting_.erase(rid);
+    done(Json{{"ok", false}, {"why", "timeout"}});
   });
-  waiting_[rid] = {to, timer, std::move(done)};
+  timers_.insert(*timer);
+  waiting_[rid] = {to, *timer, std::move(done)};
   h_.send(to, Json{{"t", "mgr.cmd"}, {"rid", rid}, {"do", action}});
 }
 bool MeshMgr::answer(const S &id, const S &perm, bool yes) {
@@ -339,16 +344,17 @@ void MeshMgr::command(const Json &m, const S &from) {
   auto id = std::make_shared<int>();
   *id = clock_.after(afterMs, [this, id, a, life = std::weak_ptr<bool>(alive_)] {
     if (life.expired()) return;
-    delayed_.erase(*id);
+    timers_.erase(*id);
     h_.power(a);
   });
-  delayed_.insert(*id);
+  timers_.insert(*id);
 }
 void MeshMgr::finish(const S &rid, Json r) {
   auto it = waiting_.find(rid);
   if (it == waiting_.end()) return;
   auto w = std::move(it->second);
   waiting_.erase(it);
+  timers_.erase(w.timer);
   clock_.cancel(w.timer);
   w.done(std::move(r));
 }
