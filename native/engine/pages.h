@@ -54,6 +54,7 @@ public:
     Page(const Page &) = delete;
     Page &operator=(const Page &) = delete;
     void tell(const char *channel, const Json &v) { in(Json{{"c", channel}, {"a", Json::List{v}}}); }
+    void run(const std::string &code) { op("win.js", Json{{"code", code}}); }
     void set(const char *k, Json v) { op("win.set", Json{{"k", k}, {"v", std::move(v)}}); }
     void place(const Box &b) {
       set("bounds", Json{{"x", b.x}, {"y", b.y}, {"width", b.w}, {"height", b.h}, {"move", b.x != at_.x || b.y != at_.y}, {"size", b.w != at_.w || b.h != at_.h}});

@@ -1,0 +1,43 @@
+// TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
+// The little notice at the bottom of the screen (hud.js) and the glow where the pointer crosses (linux/edgeflash.js) in TwinDesk
+// without Node.js.
+#pragma once
+#include "apppart.h"
+#include "layout.h"
+#include "program.h"
+
+namespace td {
+
+class AppHud {
+public:
+  AppHud(AppPart part, std::function<std::string()> me) : p_(std::move(part)), me_(std::move(me)) {}
+  ~AppHud();
+  // kind: away, driven, home, lock; linkOn, linkOff: the big card, with sub. text: {key, vars}, translated on its page, or words
+  // with {name} and {me} in them.
+  void show(const char *kind, const Json &text, const Json &sub = Json());
+  void session(bool on); // its window stays for the next one while there's one
+  void flash(Side side, bool leaving); // Linux; Windows' helper draws its own
+
+private:
+  struct One { // a window that goes when it wasn't used for a while
+    std::unique_ptr<Pages::Page> page;
+    bool there = false; // its page is
+    std::vector<std::function<void()>> then;
+    int hide = 0, idle = 0;
+  };
+  void open(One &o, const char *page, const char *preload, int w, int h);
+  void on(One &o, std::function<void()> fn);
+  void at(std::function<void(double x, double y, const Json &display)> fn); // the pointer, and the screen it's on
+  void rest(One &o, int ms);
+  bool pops() const;
+  Json named(const Json &v) const;
+  const AppPart p_;
+  const std::function<std::string()> me_;
+  One hud_, glow_;
+  bool session_ = false, dropped_ = false;
+  std::optional<bool> moves_; // the desktop's animations are on
+  std::unique_ptr<Program> asked_;
+  std::shared_ptr<bool> alive_ = std::make_shared<bool>(true);
+};
+
+} // namespace td

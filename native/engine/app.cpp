@@ -3,6 +3,7 @@
 // today's pages; they get the same state (main.js buildState) and call the same names (ipc.js). What a page asks for that
 // isn't here yet is written to the log once, and shown as it is when it's off (page-state.json).
 //   twindesk-engine <app folder> [--user-data-dir=<folder>] [--hidden]
+#include "apphud.h"
 #include "appnotifs.h"
 #include "board.h"
 #include "clipone.h"
@@ -14,6 +15,7 @@
 #include "helper.h"
 #include "identity.h"
 #include "filebox.h"
+#include "fm.h"
 #include "js.h"
 #include "kvminput.h"
 #include "layoutsync.h"
@@ -224,6 +226,7 @@ private:
     sounds((program.parent_path() / (std::string("tdsound") + kExe)).u8string(), s);
 
     pages_ = std::make_unique<Pages>(*window_, app_, [this] { return ++ids_; });
+    hud_ = std::make_unique<AppHud>(part(), [this] { return device_["name"].s(); });
     // The clipboard with the one device. Another program may be slow with it: Board has a thread of its own.
     board_ = systemBoard(loop_, [this](const Clip::Copy &c) { if (clip_ && !(kWin && c.initial)) clip_->copied(c); }, [this](std::string x) { log(x); });
     ClipOne::Hooks b;
@@ -246,7 +249,7 @@ private:
     };
     b.change = [this] { push(); };
     b.quiet = [this](const std::string &t) { return notifs_ && notifs_->quiet(t); };
-    b.popup = [](const Json &) {}; // the little notice on the screen comes with its window
+    b.popup = [this](const Json &m) { hud_->show("driven", m); };
     b.log = [this](const std::string &x) { log(x); };
     clip_ = std::make_unique<ClipOne>(loop_, *board_, kWin ? ClipOne::Windows : ClipOne::Linux, b);
     if (kWin) board_->watch(true), clip_->watching(true);
@@ -276,6 +279,7 @@ private:
     };
     f.log = [this](const std::string &x) { log(x); };
     f.pasted = [this](const Receive::Ended &e) { fclip_->landed({e.batch, e.ok, double(e.files), double(e.count), e.placed}); };
+    dragging(f);
     if (downloads_.empty()) downloads_ = data_.u8string();
     box_ = std::make_unique<FileBox>(loop_, data_.u8string(), downloads_, me.keyPem, me.certPem, f);
     copied();
@@ -351,21 +355,25 @@ private:
     phone_ = {}, linkUp(c);
     log("Connected: " + c.name + (c.tds ? ", it has TdStream" : ", no TdStream there"));
     if (discovery_) discovery_->wantProbes = false;
-    screens_->welcome(), clip_->welcome(), sound_->welcome(), box_->connected(), refused_.clear(), fclip_->connected(true), notifs_->welcome(c.deviceId), push();
+    screens_->welcome(), clip_->welcome(), sound_->welcome(), box_->connected(), refused_.clear(), fclip_->connected(true), notifs_->welcome(c.deviceId), hud_->session(true), push();
     if (deck_ && guest()) deck_->client(); // those that come to us; a computer we go to has a Deck of its own
   }
   void closed(const std::string &id, const std::string &name) {
     log("Disconnected: " + name);
+    if (!kvm_) return; // we're ending: the rest is gone already
     kvm_->down(id), phone_ = {}, driven();
     if (discovery_) discovery_->wantProbes = true;
     if (deck_) deck_->closed();
     input_->release(), screens_->closed(), clip_->closed(), sound_->closed(name), box_->closed(), fclip_->closed(id), fclip_->connected(false);
     if (notifs_) notifs_->closed(id);
+    if (hud_) hud_->session(false);
     push();
   }
   void message(const Json &x, const void *sock) {
     const std::string &t = x["t"].s();
     const auto from = now();
+    if (from && t == "kvm.take") takenAt_ = loop_.now();
+    if (from && t == "kvm.home" && x["drag"]["count"] && kvm_->seen().mode == MeshKvm::Driving) box_->drag().expectHome(); // its files are next
     if (!from || box_->message(x)) return;
     if (Screens::ours(x)) screens_->message(x, sock);
     else if (t.rfind("audio.", 0) == 0) sound_->message(x);
@@ -444,7 +452,7 @@ private:
     o.phone = [this, cfg = driveSettings()](Loop &loop, KvmInput::Options::Bridge back) -> KvmInput::Options::Bridge {
       const auto id = std::make_shared<std::string>();
       drive_ = std::make_shared<PhoneDrive>(loop, cfg, PhoneDrive::Hooks{[this](const Json &m) { loop_.post([this, m] { tell(m); }); }, [back, id](const Json &m) { back(m, *id); },
-        [this](const Json &m) { loop_.post([this, m] { notice(m); }); }, [](bool) {}});
+        [this](const Json &m) { loop_.post([this, m] { hud_->show("away", m); }); }, [](bool) {}});
       return [d = drive_, id](const Json &m, const std::string &from) { *id = from, d->message(m); };
     };
     KvmInput::Hooks h;
@@ -462,11 +470,95 @@ private:
     };
     o.fileKeysReset = [k = fileKeys_] { k->reset(); };
     h.event = [this](const std::string &name, const Json &m) { // Linux: the helper watches the shortcuts at home
+      if (name.rfind("drag", 0) == 0 && box_) box_->drag().helperSaid(name, m);
       if (!kWin && name == "shortcut" && fclip_ && (m["action"].is("copy") || m["action"].is("paste"))) fclip_->shortcut(m["action"].is("copy"));
     };
-    h.helper = [this](bool on, const std::string &why) { log(on ? "The crossing: ready" : "The crossing stopped: " + why), push(); };
+    // Files that go over with the pointer: looked at once it's there, and not sent when it came back before that.
+    h.begin = [this](const MeshKvm::Drag &d, const std::vector<std::string> &paths, const std::string &) {
+      box_->sending().prepareDrag(paths, [this, id = d.id, n = ++drags_](FileDrop::Drag x) {
+        if (x.id.empty()) return log("[drag] out: nothing in it can be sent");
+        if (n == drags_) x.id = id, box_->sending().begin(x);
+      });
+    };
+    h.unsent = [this](const std::string &) { drags_++, box_->sending().cancelRelease(); };
+    h.dragCancel = h.dragGone = [this] { box_->drag().home(); };
+    h.dragDrop = [this] { box_->receive().release(), box_->drag().release(); };
+    h.clipboard = [this] { clip_->sendIfChanged("switch"); };
+    h.flash = [this](Side side, bool leaving) { hud_->flash(side, leaving); };
+    h.linked = [this](bool on, bool here, bool ble) { // the hotkey twice, the tray, the page, or the other side
+      const auto c = now();
+      std::string key = settings_["keys"]["hotkey"].s();
+      for (const char *side : {"Left", "Right"}) if (const size_t at = key.rfind(side); at != key.npos && at) key = std::string(side) + " " + key.substr(0, at);
+      const auto word = [&key](const std::string &from, const char *to) { if (const size_t at = key.find(from); at != key.npos) key.replace(at, from.size(), to); };
+      if (key.empty()) key = "Right Alt";
+      word("Control", "Ctrl"), word("Meta", kWin ? "Windows key" : "Super");
+      const Json vars{{"key", Json{{"key", key}}}};
+      const Json sub = !here && c ? Json{{"key", on ? "Turned on on {name}" : "Turned off on {name}"}}
+                       : on ? Json{{"key", c ? "With {name}. Double-tap {key} to turn it off" : "Double-tap {key} to turn it off"}, {"vars", vars}}
+                            : Json{{"key", ble ? "It comes back on Wi-Fi. Double-tap {key} to turn it on" : "Double-tap {key} to turn it on"}, {"vars", vars}};
+      hud_->show(on ? "linkOn" : "linkOff", Json{{"key", on ? "Cursor sharing on" : ble ? "Cursor sharing off over Bluetooth" : "Cursor sharing off"}}, sub);
+    };
+    h.where = [this](KvmInput::Mode mode, KvmInput::Mode) {
+      if (mode == MeshKvm::Driving) hud_->show("away", Json{{"key", kvm_->seen().keyboardOnly ? "Typing on {name}" : "Using {name}"}});
+      else if (mode == MeshKvm::Driven) hud_->show("driven", Json{{"key", "{name} is using {me}"}});
+      else hud_->show("home", Json{{"key", "Back on {me}"}});
+    };
+    h.lock = [this](bool on, KvmInput::Mode mode) { // where the pointer is; the other computer shows its own
+      if (mode != MeshKvm::Driving) hud_->show("lock", Json{{"key", on ? "Cursor locked on {name}" : "Cursor unlocked"}, {"vars", Json{{"name", device_["name"]}}}});
+    };
+    h.helper = [this](bool on, const std::string &why) { if (!on && box_) box_->drag().helperGone(); log(on ? "The crossing: ready" : "The crossing stopped: " + why), push(); };
     h.log = [this](const std::string &x) { log(x); };
     kvm_ = std::make_unique<KvmInput>(loop_, std::move(o), std::move(h));
+  }
+  // Files dragged over the edge, and what Linux's file manager shows.
+  void dragging(FileBox::Hooks &f) {
+    // The session says that it drives us, and what it drags, sooner than input's thread says it back.
+    f.driven = [this] { return kvm_ && (kvm_->seen().mode == MeshKvm::Driven || loop_.now() - takenAt_ < 1500); };
+    f.dragged = [this] {
+      if (!box_ || !kvm_) return; // at the end
+      known_.carried = {};
+      known_.carried.id = box_->drag().id();
+      kvm_->know(known_);
+    };
+    if (kWin) f.drags = [this](const char *cmd, const Json &m) { kvm_->helper(cmd, m); };
+#ifdef __linux__
+    const char *type = getenv("XDG_SESSION_TYPE"), *wl = getenv("WAYLAND_DISPLAY"), *desktop = getenv("XDG_CURRENT_DESKTOP");
+    FileManager::Hooks h;
+    h.x11 = [x = !(wl && *wl) && !(type && std::string(type) == "wayland")] { return x; };
+    h.helper = [this](const char *cmd, std::function<void(const Json &)> fn) {
+      helper_->request(cmd, Json{std::initializer_list<std::pair<std::string, Json>>{}}, [fn = std::move(fn)](const std::string &e, const Json &m) { fn(e.empty() ? m : Json()); });
+    };
+    h.reveal = f.reveal;
+    fm_ = std::make_unique<FileManager>(loop_, desktop ? desktop : "", h);
+    f.popup = [this](const std::string &name) { hud_->show("driven", Json{{"key", "Drop {file} on a folder or the desktop"}, {"vars", Json{{"file", name}}}}); };
+    f.show = [this](const std::vector<std::string> &l) { fm_->show(l); };
+    f.under = [this](std::function<void(std::string, bool)> go) { fm_->at([go = std::move(go)](const FileManager::Window &w) { go(w.folder, w.desktop); }); };
+    f.toClipboard = [this](const std::vector<std::string> &l) { board_->putFiles(uris(l), [](bool) {}); };
+    // Files thrown here with Flick go into the app in front, if it's still that one once they're here.
+    const auto app = [](const FileManager::Window &w) { return w.manager || w.desktop || lower(w.app).find("twindesk") != std::string::npos ? "" : w.app; };
+    f.front = [this, app](std::function<void(Receive::Front)> go) {
+      fm_->front([app, go = std::move(go)](const FileManager::Window &w) {
+        const std::string a = app(w);
+        go({w.folder, w.folder.empty() && !a.empty() ? Json(a) : Json()});
+      });
+    };
+    f.into = [this, app](const std::vector<std::string> &l, const Json &to) {
+      fm_->front([this, app, l, to](const FileManager::Window &w) {
+        if (to.is(app(w))) board_->putFiles(uris(l), [this](bool ok) { if (ok) pasteKeys(); });
+      });
+    };
+#endif
+  }
+  static std::string uris(const std::vector<std::string> &l) { // pastefiles.js toClipboard
+    std::string o;
+    for (const std::string &p : l) o += "file://" + pagePercent(p, "/-_.!~*'()") + "\r\n";
+    return o;
+  }
+  void pasteKeys() { // once the shortcut's own keys are likely let go
+    loop_.after(500, [this] {
+      if (!helper_) return;
+      for (const auto &[t, code] : {std::pair("k.kd", "ControlLeft"), {"k.kd", "KeyV"}, {"k.ku", "KeyV"}, {"k.ku", "ControlLeft"}}) helper_->send("inject", Json{{"ev", Json{{"t", t}, {"code", code}}}});
+    });
   }
   // Files copied here and pasted there, and the other way round, with two shortcuts (fclip.js).
   void copied() {
@@ -485,14 +577,14 @@ private:
     };
     const Json none{std::initializer_list<std::pair<std::string, Json>>{}};
     h.front = [this, ask, none](std::function<void(FileClip::Front)> fn) {
-      ask(kWin ? "frontFolder" : "activeWindow", none, [this, fn](bool, const Json &m) {
+      if (fm_) return fm_->front([fn](const FileManager::Window &w) {
         FileClip::Front f;
-        if (kWin) f.folder = m["path"].s(), f.app = m["app"] ? "app" : "", f.title = m["title"].s(), f.window = m["hwnd"].num(), f.ours = m["pid"].is(sys_["pid"].i());
-        else { // which folder it shows and pasting into an app aren't here yet: files go where received ones do
-          const std::string name = lower(m["cls"].s() + " " + m["app"].s());
-          for (const char *x : {"nautilus", "nemo", "caja", "thunar", "pcmanfm", "dolphin", "files"}) f.manager |= name.find(x) != std::string::npos;
-          f.desktop = m["desktop"].yes();
-        }
+        f.app = w.app, f.title = w.title, f.folder = w.folder, f.manager = w.manager, f.desktop = w.desktop, f.ours = lower(w.app).find("twindesk") != std::string::npos;
+        fn(f);
+      });
+      ask("frontFolder", none, [this, fn](bool, const Json &m) {
+        FileClip::Front f;
+        f.folder = m["path"].s(), f.app = m["app"] ? "app" : "", f.title = m["title"].s(), f.window = m["hwnd"].num(), f.ours = m["pid"].is(sys_["pid"].i());
         fn(f);
       });
     };
@@ -506,7 +598,7 @@ private:
       });
     };
     h.press = [this](const std::string &code, bool down) { helper_->send("inject", Json{{"ev", Json{{"t", down ? "k.kd" : "k.ku"}, {"code", code}}}}); };
-    h.putFiles = [](const FileClip::Paths &, std::function<void(bool)> fn) { fn(false); };
+    h.putFiles = [this](const FileClip::Paths &l, std::function<void(bool)> fn) { board_->putFiles(uris(l), std::move(fn)); };
     h.pasteFiles = [ask](const FileClip::Paths &l, double window, std::function<void(bool)> fn) {
       Json paths = Json::List{};
       for (const std::string &p : l) paths.push(p);
@@ -536,9 +628,10 @@ private:
       e.dir = b.dir, e.bytes = b.bytes, e.quiet = b.into;
       box_->receive().expect(b.id, e);
     };
+    if (kWin) h.startPaste = [this](const std::string &, const Json &m) { return box_->startPaste(m); };
     h.uuid = [] { return randomHex(16); };
     h.change = [this] { push(); };
-    h.popup = [this](const char *kind, const Json &m) { *kind == 'd' ? log(pastefiles::words(m)) : notice(m); }; // 'driven': it's on its way
+    h.popup = [this](const char *kind, const Json &m) { hud_->show(kind, m); };
     fclip_ = std::make_unique<FileClip>(loop_, kWin ? FileClip::Windows : FileClip::Linux, false, h);
   }
   // The Deck (deck.js startDeck): the buttons a phone shows, which run here. Off with its module, until the next start.
@@ -639,11 +732,12 @@ private:
     return normalizeDisplays(l);
   }
   void linkUp(const Peer &c) {
-    KvmInput::State s;
+    KvmInput::State &s = known_;
+    s.devices.clear();
     KvmInput::Device d;
     d.phone = c.os == "android", d.connected = true;
     s.devices[c.deviceId] = d;
-    kvm_->know(std::move(s));
+    kvm_->know(s);
     line_ = kvm_->line(c.deviceId), line_->heard = double(loop_.now());
     MeshKvm::Peer p;
     p.id = c.deviceId, p.name = c.name, p.os = c.os, p.ble = c.ble, p.mesh = false, p.dialled = c.host;
@@ -698,12 +792,6 @@ private:
       {"ctl", Json()}, {"qs", Json()}, {"top", Json::List{}},
       {"bridge", Json{{"state", me ? "missing" : "off"}, {"message", "Wireless debugging isn’t in this build yet. The mouse and keyboard go through TwinDesk on the phone (Accessibility)."}, {"canPair", false}, {"input", "phone"}, {"inputMode", mode},
         {"windows", Json::List{}}, {"sound", Json{{"net", false}, {"on", false}, {"waiting", false}, {"error", ""}}}, {"install", Json()}, {"driving", false}}}};
-  }
-  void notice(const Json &m) { // the little notice on the screen comes with its window: until then a notification
-    const std::string text = pastefiles::words(m);
-    log(text);
-    if (settings_["app"].has("hud") && !settings_["app"]["hud"].yes()) return; // General › Show a popup
-    window_->send("note", Json{{"id", ++ids_}, {"title", "TwinDesk"}, {"body", text}, {"silent", true}});
   }
 
   // Sound both ways, and this computer's with its screen. One program captures and plays it, there while it's needed.
@@ -808,10 +896,10 @@ private:
     if (loopback_) loopback_->shutdown();
     if (local_) local_->shutdown(); // through the helper
     if (helper_) helper_->stop();
-    fclip_.reset(), clip_.reset(), board_.reset(), loopback_.reset(), local_.reset(), discovery_.reset();
+    fclip_.reset(), fm_.reset(), clip_.reset(), board_.reset(), loopback_.reset(), local_.reset(), discovery_.reset();
     lane_ = nullptr;
     if (kvm_) kvm_->post([d = std::move(drive_)]() mutable { d = nullptr; });
-    kvm_.reset();
+    kvm_.reset(), hud_.reset();
     if (link_) link_->destroy();
     dialled_ = nullptr;
     if (server_) server_->current = nullptr;
@@ -905,7 +993,12 @@ private:
       o.set("stream", w);
     }
     o.set("phone", phoneView());
-    if (kvm_ && kvm_->seen().view.kind() == Json::Object) o.set("kvmState", over(o["kvmState"], kvm_->seen().view)), o.set("input", kvm_->seen().view["mode"]);
+    if (kvm_ && kvm_->seen().view.kind() == Json::Object) {
+      o.set("kvmState", over(o["kvmState"], kvm_->seen().view)), o.set("input", kvm_->seen().view["mode"]);
+      const std::string name = now() ? now()->name : "the other device"; // a word of its with the device in it
+      o.ref("kvmState").set("message", pastefiles::words(Json{{"key", o["kvmState"]["message"]}, {"vars", Json{{"name", name}, {"Name", name}, {"me", device_["name"]}}}}));
+      o.ref("files").set("macDrags", kvm_->seen().peerDrags);
+    }
     const std::string bad = helper_ ? helper_->error() : "";
     o.ref("kvmState").set("helper", bad);
     Json miss = Json::List{};
@@ -1348,10 +1441,14 @@ private:
   RoleSwap in_, out_;
   std::unique_ptr<WindowPipe> window_;
   std::unique_ptr<Pages> pages_;
+  std::unique_ptr<AppHud> hud_;
   std::unique_ptr<Quiet> quiet_;
   std::unique_ptr<FileBox> box_; // the server's connections are on its thread
   std::unique_ptr<Helper> helper_;
   std::unique_ptr<KvmInput> kvm_;
+  KvmInput::State known_; // what it was told
+  int64_t takenAt_ = 0; // when the other computer said it drives us
+  uint64_t drags_ = 0;
   std::shared_ptr<PhoneDrive> drive_; // input's thread's
   std::shared_ptr<KvmInput::Line> line_;
   LanePtr lane_; // offered to laneOf_, until it's connected
@@ -1367,6 +1464,7 @@ private:
   std::unique_ptr<Screens> screens_;
   std::unique_ptr<Board> board_;
   std::unique_ptr<ClipOne> clip_;
+  std::unique_ptr<FileManager> fm_; // Linux
   std::unique_ptr<FileClip> fclip_;
   std::shared_ptr<FileKeys> fileKeys_ = std::make_shared<FileKeys>(false); // input's thread's, once that runs
   std::map<std::string, std::string> grabbed_; // shortcuts Windows gives us, and what each does
