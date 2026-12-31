@@ -13,7 +13,7 @@ const run = () => { const r = cp.spawnSync('reg', ['query', 'HKCU\\Software\\Mic
   const home = fs.mkdtempSync(path.join(os.tmpdir(), 'tdpages-')), data = path.join(home, 'TwinDesk 4 Native'), now = Date.now();
   fs.mkdirSync(data);
   fs.writeFileSync(path.join(data, 'paired.json'), JSON.stringify([{ id: ID, name: 'Tab', os: 'android', tokenHash: crypto.createHash('sha256').update(TOKEN).digest('hex'), pairedAt: now, lastSeen: now }]));
-  fs.writeFileSync(path.join(data, 'settings.json'), JSON.stringify({ rev: 99, app: { tcpPort: 47820, udpPort: 47821 } }));
+  fs.writeFileSync(path.join(data, 'settings.json'), JSON.stringify({ rev: 99, app: { tcpPort: 47820, udpPort: 47821 }, setup: { done: true, skipped: [] } }));
   const [exe, seen] = process.argv.slice(2);
   const p = cp.spawn(exe, [], { env: { ...process.env, APPDATA: home, TWINDESK_SHELL_QUIET: '1', WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: `--remote-debugging-port=${PORT} --remote-allow-origins=*` }, stdio: ['ignore', 'pipe', 'pipe'] });
   let log = '', bad = 0, n = 0;
