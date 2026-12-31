@@ -77,15 +77,14 @@ void SvcLink::shut() {
   wire_.reset();
   const bool was = std::exchange(ready_, false);
   backend_.clear(), version_.clear();
-  const auto l = std::move(pending_);
-  pending_.clear();
-  for (const auto &x : l) {
-    clock_.cancel(x.second.timer);
-    x.second.done("Full KVM service gone", Json());
-    if (!*alive) return;
-  }
+  const auto l = std::exchange(pending_, {});
+  for (const auto &x : l) clock_.cancel(x.second.timer);
   if (was && onExit) onExit();
   if (*alive) later();
+  for (const auto &x : l) { // told last, as today: our own helper has the mouse again by then
+    if (!*alive) return;
+    x.second.done("Full KVM service gone", Json());
+  }
 }
 
 void SvcLink::took(const std::string &d) {
