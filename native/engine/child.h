@@ -23,7 +23,8 @@ public:
   Child(const Child &) = delete;
   Child &operator=(const Child &) = delete;
 
-  void say(const Json &m);
+  void say(const Json &m) { write(m.text() + "\n"); }
+  void write(const std::string &bytes); // as they are
   Pid pid() const { return pid_; }
 
 private:
