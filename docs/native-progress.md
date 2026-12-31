@@ -239,6 +239,7 @@ Nothing may hold up the pointer, clicks or keys: not files, the clipboard, a sha
 
 | What a viewer does on the screen, for the helper: pointer, stylus, fingers, wheel, keys | `native/engine/remoteinput` | `windows/remote-input.js` | `test/remoteinput.js` |
 | The Android viewer: TdStream onto a SurfaceView; WebRTC in the page for older computers and when TdStream finds no way | `android/`, `native/tdstream` through the NDK | the page | CI's `android` (an emulator); no real device yet |
+| The iPhone and iPad viewer: TdStream decoded by VideoToolbox under the page, its sound; WebRTC in the page for older computers, on the cable, over Bluetooth and when TdStream finds no way | `native/screen/ios`, `ios/TwinDesk/Core/TdPicture.swift` | the page | the workflow *Native iPhone* (an iPhone and an iPad in the simulator); no real device. Built in only when `native/screen/ios/build.sh` has run, so today's releases stay as they are |
 
 **In the preview on Windows,** this computer's screen goes out by `tdscreen` for every device: TdStream, or WebRTC (`tdrtc`, now on Windows
 too) where there's none. The page's own capture is left for what needs a relay (cable, Tailscale, one port). No sound with it yet.
@@ -278,6 +279,7 @@ None of this runs in the app people have: the engine there is still JavaScript i
 |---|---|---|---|---|
 | `share-pick` | Choosing TdStream or WebRTC, and falling back by itself | new | – | done: `native-share-pick` |
 | `view-android` | **Written.** Left: a real device, sound, a zoomed-in part in full detail, touches on TdStream's own lane, the phone's own screen going out the same way | – | `sound` | `native` |
+| `view-ios` | **Written.** Left: a real device, a line that goes to Wi-Fi and back, the hardware decoder's own quirks | – | `view-android` | `claude/serene-ride-dp3jzw` |
 | `sound` | Sound both ways with Opus, in time with the picture | `*/sound.js`, `shared/sound-mesh.js` | – | `native-sound` |
 | `speed` | Measured against others at the same settings: TdStream has to be the fastest. **Not shown yet** | – | – | |
 

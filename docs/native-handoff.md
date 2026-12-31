@@ -56,6 +56,12 @@ Not tried: a real iPhone, a call's sound, Windows. Not ported: Linux' *Set up* f
 made-up Android phone. Not tried: a real phone, a call's sound, Windows. Its parts that need the phone's own piece (adb) or aren't ported stay out: shared folders (`foldershare`), internet over USB (`tether`, `phonenet`), items dragged out and videos played (`phoneout`), the backup of photos and contacts, pausing
 what plays for a call (`callpause`), the phone in the tray (`phonetray`): about 2700 lines of today's.
 
+**The iPhone's viewer** is written the way Android's is: `TdPicture` draws under the page, which keeps touch, the Pencil, the keyboard and the pads. The iPhone app has no zoom
+of its own today, and doesn't here. The simulator decodes in software and takes minutes for things a phone does at once. Not tried: a real iPhone or iPad.
+
+**Extend's extra monitor on Linux is in** (`vdd_linux`, `virtualMonitor()` in `app.cpp`; `test/app-extend.js` with a made-up `swaymsg`, `test/vdd-sway.sh` with a real Sway). `native-wayland` is
+merged; KDE's own window moving waits for `peer-apps`. Not tried: GNOME, KDE, NVIDIA's driver, `pkexec`.
+
 **The Mac's window is done and merged, by somebody else**.
 
 **Chats, Keep history and going over to WebRTC by itself are merged and in** (`kept()` in `app.cpp`; `test/app-phone.js`). Not tried: a real keyring (there's none in the test), a phone's real chats.
