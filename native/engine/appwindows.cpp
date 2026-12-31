@@ -767,7 +767,9 @@ void MacApps::adopt(const std::string &id, std::function<void(bool)> done) {
     if (!why.empty() || !js::truthy(r["pid"])) return done(false);
     const A a = std::make_shared<Followed>();
     a->id = id, a->rz = true, a->pids = {n(r, "pid")}, a->since = clock_.now();
-    drop(id), launched_.push_back(a);
+    const auto same = std::find_if(launched_.begin(), launched_.end(), [&](const A &x) { return x->id == id; });
+    if (same != launched_.end()) *same = a; // opened meanwhile: it keeps its place
+    else launched_.push_back(a);
     poll();
     done(true);
   }));

@@ -35,7 +35,7 @@ const start = (name, port, display) => {
     await until('a request', () => a.state.pairing && a.state.pairing.phase === 'request');
     await until('the code there', () => b.state.pairing && b.state.pairing.code);
     await b.call('confirmCode'); await a.call('respondPair', true);
-    await until('connected', () => a.state.session && b.state.session);
+    await until('connected', () => a.state.peerSession && b.state.peerSession);
     const from = path.join(home, 'from'), tree = path.join(from, 'A folder');
     fs.mkdirSync(path.join(tree, 'in it'), { recursive: true });
     fs.writeFileSync(path.join(from, 'Grüße 1.bin'), crypto.randomBytes(5e6)); fs.writeFileSync(path.join(tree, 'in it', 'b.txt'), 'hello');

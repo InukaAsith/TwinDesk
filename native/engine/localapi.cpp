@@ -135,8 +135,9 @@ ControlApi::Done ControlApi::setAudio(const Json &body) {
 // ---- the map ----
 
 Json LayoutApi::get() const {
-  const layout::Layout v = sync->view();
-  const Json now = sync->get();
+  layout::Layout v;
+  Json now;
+  there([&] { v = sync->view(), now = sync->get(); });
   Json at = object(), cells(Json::List{}), grid = object();
   const layout::Grid g = layout::grid(v);
   grid.set("minX", g.minX), grid.set("maxX", g.maxX), grid.set("minY", g.minY), grid.set("maxY", g.maxY);
@@ -157,7 +158,9 @@ ControlApi::Done LayoutApi::set(const Json &body) const {
   if (map.map().empty()) return bad("cells");
   const Ids ids = known();
   for (const auto &c : map.map()) if (!has(ids, c.first)) return bad("unknown device");
-  if (std::string why = sync->setCells(map); !why.empty()) return {Json(), why};
+  std::string why;
+  there([&] { why = sync->setCells(map); });
+  if (!why.empty()) return {Json(), why};
   const auto &on = body["cursor"].map();
   if (setCursor) for (size_t k = 0; k < std::min<size_t>(64, on.size()); k++) if (has(ids, on[k].first) && isBool(on[k].second)) setCursor(on[k].first, on[k].second.yes());
   return {get(), ""};
