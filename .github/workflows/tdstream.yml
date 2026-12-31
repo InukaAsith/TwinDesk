@@ -222,7 +222,7 @@ jobs:
       - uses: actions/checkout@v4
       - run: |
           sudo apt-get update -q
-          sudo apt-get install -y -q xvfb xdotool xinput libx11-dev libxi-dev libxtst-dev libxrandr-dev libxfixes-dev libglib2.0-dev libgtk-3-dev libssl-dev
+          sudo apt-get install -y -q xvfb xdotool xinput libx11-dev libxi-dev libxtst-dev libxrandr-dev libxfixes-dev libxcomposite-dev libglib2.0-dev libgtk-3-dev libssl-dev
           sh linux-helper/build.sh
           cargo build --release --manifest-path native/tdfast/Cargo.toml
       - run: |
@@ -352,7 +352,7 @@ jobs:
       - uses: actions/checkout@v4
       - run: |
           sudo apt-get update -qq
-          sudo apt-get install -y -qq libavcodec-dev libavutil-dev libswscale-dev libsdl2-dev libpipewire-0.3-dev libx11-dev libxext-dev libxdamage-dev libxfixes-dev libssl-dev xvfb libopus-dev libpulse-dev pulseaudio pulseaudio-utils >/dev/null
+          sudo apt-get install -y -qq libavcodec-dev libavutil-dev libswscale-dev libsdl2-dev libpipewire-0.3-dev libx11-dev libxext-dev libxdamage-dev libxfixes-dev libxcomposite-dev libssl-dev xvfb libopus-dev libpulse-dev pulseaudio pulseaudio-utils >/dev/null
       - run: native/screen/build-linux.sh
       - name: A virtual screen through TdStream
         run: |
@@ -374,7 +374,7 @@ jobs:
         with: { node-version: 22 }
       - run: |
           sudo apt-get update -qq
-          sudo apt-get install -y -qq libavcodec-dev libavutil-dev libswscale-dev libsdl2-dev libpipewire-0.3-dev libx11-dev libxext-dev libxdamage-dev libxfixes-dev libxi-dev libxtst-dev libxrandr-dev libglib2.0-dev libgtk-3-dev libxcb-xfixes0-dev libpng-dev libssl-dev xvfb ffmpeg libopus-dev libpulse-dev >/dev/null
+          sudo apt-get install -y -qq libavcodec-dev libavutil-dev libswscale-dev libsdl2-dev libpipewire-0.3-dev libx11-dev libxext-dev libxdamage-dev libxfixes-dev libxcomposite-dev libxi-dev libxtst-dev libxrandr-dev libglib2.0-dev libgtk-3-dev libxcb-xfixes0-dev libpng-dev libssl-dev xvfb ffmpeg libopus-dev libpulse-dev >/dev/null
       - run: native/screen/build-linux.sh && native/engine/build-linux.sh && sh linux-helper/build.sh
       - run: node native/engine/test/app-pair.js
   # The Android app's viewer on an emulated tablet, with the C++ engine sharing its screen.
@@ -389,7 +389,7 @@ jobs:
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
           sudo apt-get update -qq
-          sudo apt-get install -y -qq libavcodec-dev libavutil-dev libswscale-dev libsdl2-dev libpipewire-0.3-dev libx11-dev libxext-dev libxdamage-dev libxfixes-dev libssl-dev xvfb ffmpeg libopus-dev libpulse-dev pulseaudio pulseaudio-utils >/dev/null
+          sudo apt-get install -y -qq libavcodec-dev libavutil-dev libswscale-dev libsdl2-dev libpipewire-0.3-dev libx11-dev libxext-dev libxdamage-dev libxfixes-dev libxcomposite-dev libssl-dev xvfb ffmpeg libopus-dev libpulse-dev pulseaudio pulseaudio-utils >/dev/null
       - name: The page over both pictures
         run: |
           mkdir /tmp/pw && cd /tmp/pw && npm init -y >/dev/null && npm i --silent playwright && npx playwright install --with-deps chromium >/dev/null

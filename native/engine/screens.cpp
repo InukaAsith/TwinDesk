@@ -225,11 +225,13 @@ Sender::Hooks Screens::senderHooks() {
   h.codec = [this] { return on_.config().codec; };
   h.toWin = [this](const Json &m) { toWin(m); };
   h.state = [this](int s, const std::string &status, const std::string &error) {
+    if (app(s)) return on_.windowState ? on_.windowState(s, status, error) : void();
     if (on_.log) on_.log("WebRTC " + std::to_string(s) + " " + status + (error.empty() ? "" : ": " + error));
     if (error.compare(0, 10, "Capturing:") == 0 || status == "ended") findMonitors();
     pcScreen_.sender(s, status, error);
   };
   h.stats = [this](int s, const Json &m) {
+    if (app(s)) return on_.windowStats ? on_.windowStats(s, m) : void();
     out_ = m;
     out_.set("encoder", "tdRTC");
     pcScreen_.senderStats(s, out_);
@@ -239,16 +241,33 @@ Sender::Hooks Screens::senderHooks() {
 
 void Screens::toWin(const Json &m) {
   const int s = m["session"].i();
-  if (m["t"].is("stop")) return void(windows_.erase(s));
+  if (m["t"].is("stop")) {
+    const auto w = windows_.find(s);
+    if (w == windows_.end()) return;
+    if (w->second.child.use_count() > 1) w->second.child->say(m); // others of its app go on in it
+    return void(windows_.erase(w));
+  }
   if (m["t"].is("start")) {
     // What it says comes a turn later: it may end the session, and with it the Child that is speaking.
     const auto from = [this, alive = alive_](const Json &x) { loop_.post([this, alive, x] { if (*alive) sender_.fromWin(x); }); };
-    windows_[s] = std::make_unique<Child>(loop_, std::vector<std::string>{program_, "share"}, from, [from, s] { from(Json{{"session", s}, {"status", "ended"}, {"error", "Capturing: it stopped"}}); });
     Json x = m;
-    x.set("rect", Json{{"x", rect_.x}, {"y", rect_.y}, {"w", rect_.w}, {"h", rect_.h}});
-    return windows_[s]->say(x);
+    const bool app = m["offer"]["kind"].is("window");
+    if (const auto over = windows_.find(m["kdeParent"].i()); m["kdeWindow"] && over != windows_.end()) windows_[s] = over->second;
+    else {
+      const auto n = std::make_shared<int>(0); // which one ended: every session in it did
+      windows_[s] = {std::make_shared<Child>(loop_, std::vector<std::string>{program_, "share"}, from, [this, from, n] {
+        for (const auto &[k, w] : windows_) if (w.number == *n) from(Json{{"session", k}, {"status", "ended"}, {"error", "Capturing: it stopped"}});
+      }), app, *n = ++children_};
+    }
+    if (m["kdeWindow"]) x.set("kdeCapture", on_.kdeCapture ? on_.kdeCapture() : "");
+    if (!app) x.set("rect", Json{{"x", rect_.x}, {"y", rect_.y}, {"w", rect_.w}, {"h", rect_.h}});
+    return windows_[s].child->say(x);
   }
-  if (const auto w = windows_.find(s); w != windows_.end()) w->second->say(m);
+  if (const auto w = windows_.find(s); w != windows_.end()) w->second.child->say(m);
+}
+bool Screens::app(int s) const {
+  const auto w = windows_.find(s);
+  return w != windows_.end() && w->second.app;
 }
 
 // ---- the viewer ----

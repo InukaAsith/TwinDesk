@@ -29,9 +29,10 @@ function today(script) {
       s._toWin = (m) => say('win', m); s._fromWin = () => true; s._ice = () => e.ice || null; s.codec = () => e.codec;
       s.on('state', (n, x) => say('state', n, x.status, x.error)); s.on('stats', (n, x) => say('stats', n, x));
     } else if (o.op === 'set') Object.assign(e, o.v);
-    else if (o.op === 'start') say('session', s.start(o.o));
+    else if (o.op === 'start') { const n = s.start(o.o); s.kdeFeeds.set(n, { geometry: (info) => say('win', { t: 'geometry', session: n, info }), stop() {}, refresh() {}, sent() {} }); say('session', n); }
     else if (o.op === 'stop') s.stop(o.session, o.tell);
     else if (o.op === 'inset') s.inset(o.session, o.inset);
+    else if (o.op === 'geometry') s.windowGeometry(o.session, o.info);
     else if (o.op === 'message') link.emit(o.m.t, o.m, sockets[o.ws || 0]);
     else if (o.op === 'closed') link.emit('closed');
     else if (o.op === 'out') ipcMain.emit(o.m.t ? 'sender-out' : 'status' in o.m ? 'sender-state' : 'sender-stats', {}, o.m);
@@ -51,7 +52,7 @@ function script(seed) {
     set, set, () => ({ op: 'closed' }),
     () => ({ op: 'start', o: { sourceId: 'screen:1', width: 1920, height: 1080, ...(yes(0.7) ? { detailSource: pick(null, { width: 3840, height: 2160 }) } : {}), mbps: 20, fps: 60, steady: yes(), offer: yes(0.7) ? { kind: 'screen', width: 1920, height: 1080 } : { kind: 'window', wid: 7 } } }),
     () => ({ op: 'start', o: { sourceId: 'screen:1', offer: { kind: 'screen' } } }),
-    () => ({ op: 'stop', session: pick(1, 2, 3, 4), tell: yes(0.7) }), () => ({ op: 'inset', session: pick(1, 2, 3), inset: pick(null, [1, 2, 3, 4]) }),
+    () => ({ op: 'stop', session: pick(1, 2, 3, 4), tell: yes(0.7) }), () => ({ op: 'inset', session: pick(1, 2, 3), inset: pick(null, [1, 2, 3, 4]) }), () => ({ op: 'geometry', session: pick(1, 2, 3), info: { width: 5 } }),
     () => ({ op: 'message', m: { t: 'rtc2.answer', session: session(), ...(yes(0.8) ? { sdp: pick('v=0', 'v=0', 5) } : {}), ...tag() }, ws: 1 }),
     () => ({ op: 'message', m: { t: 'rtc2.ice', session: session(), candidate: pick(null, { candidate: 'c' }), ...tag() }, ws: 1 }),
     () => ({ op: 'message', m: { t: 'rtc.detail', session: session(), ...(yes(0.9) ? { height: pick(0, 1440, 2160, 'x') } : {}) }, ws: pick(0, 1, 1, 2) }),
