@@ -125,6 +125,8 @@ public:
     std::function<Json(const std::string &phone)> cable; // {relay} or {udid, control}: where an iPhone's cable is
     std::function<void(const std::string &udid)> usbScreen; // its stream is wanted here: there's one for each
     std::function<void(std::function<void(const Json &)>)> iphones; // on our cables: [{id, name, control}] (the Mac's)
+    // Linux: that window can't decode an iPhone's HEVC, H.264 from now on (phonepicture.h). ended: why there's no more. False: it does already.
+    std::function<bool(int id, std::function<void(const std::string &why)> ended)> h264;
     std::function<bool()> vcam;                 // the virtual camera is there
     std::function<void(const std::string &)> log;
   };

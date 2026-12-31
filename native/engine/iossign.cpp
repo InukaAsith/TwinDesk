@@ -3,7 +3,6 @@
 #include "crypto.h"
 #include "js.h"
 #include "updates.h"
-#include <regex>
 
 namespace td {
 namespace fs = std::filesystem;
@@ -112,11 +111,29 @@ Json IosSign::cleanApps(const Json &saved) {
 
 // An error's words without what names the person: addresses, long tokens and ids.
 std::string IosSign::plain(const std::string &v) {
-  static const std::regex address("[^\\s@\"'<>]+@[^\\s@\"'<>]+"), id("[A-Za-z0-9+/=_-]{24,}"), space("\\s+");
-  std::string s = std::regex_replace(std::regex_replace(std::regex_replace(js::cut(v, 2000), address, "<address>"), id, "<id>"), space, " ");
-  if (!s.empty() && s[0] == ' ') s.erase(0, 1);
-  if (!s.empty() && s.back() == ' ') s.pop_back();
-  return js::cut(s, 300);
+  const auto space = [](char c) { return c == ' ' || (c >= 9 && c <= 13); };
+  const auto word = [&](char c) { return !space(c) && !strchr("@\"'<>", c); };
+  const auto token = [](char c) { return isalnum(uint8_t(c)) || strchr("+/=_-", c); };
+  std::string s, o;
+  for (size_t k = 0; k < v.size();) { // [word]@[word]
+    size_t e = k;
+    while (e < v.size() && v[e] && word(v[e])) e++;
+    size_t to = e + 1;
+    if (e > k && e < v.size() && v[e] == '@') while (to < v.size() && v[to] && word(v[to])) to++;
+    if (e > k && e < v.size() && v[e] == '@' && to > e + 1) s += "<address>", k = to;
+    else s.append(v, k, std::max(e, k + 1) - k), k = std::max(e, k + 1);
+  }
+  for (size_t k = 0; k < s.size();) {
+    size_t e = k;
+    while (e < s.size() && s[e] && token(s[e])) e++;
+    if (e - k >= 24) o += "<id>";
+    else if (e > k) o.append(s, k, e - k);
+    else if (!space(s[e++])) o += s[k];
+    else if (!o.empty() && o.back() != ' ') o += ' ';
+    k = e;
+  }
+  if (!o.empty() && o.back() == ' ') o.pop_back();
+  return js::cut(o, 300);
 }
 
 // The person's own anisette server: "" (the helper's), its https address, or none (not one).
@@ -126,15 +143,18 @@ std::optional<std::string> IosSign::serverUrl(const std::string &v) {
   while (!s.empty() && space(s.back())) s.pop_back();
   while (!s.empty() && space(s[0])) s.erase(0, 1);
   if (s.empty()) return "";
-  static const std::regex url("https://([a-z0-9-]+(?:\\.[a-z0-9-]+)*\\.?)(?::([0-9]{1,5}))?([/?#][!-~]*)?", std::regex::icase);
-  std::smatch m;
-  if (s.size() > 200 || !std::regex_match(s, m, url)) return std::nullopt;
-  std::string host = m[1], rest = m[3];
+  std::string head = s.substr(0, 8);
+  for (char &c : head) c = char(tolower(uint8_t(c)));
+  if (s.size() > 200 || head != "https://") return std::nullopt;
+  const size_t end = std::min(s.find_first_of("/?#", 8), s.size()), colon = std::min(s.find(':', 8), end);
+  std::string host = s.substr(8, colon - 8), port = colon < end ? s.substr(colon + 1, end - colon - 1) : "", rest = s.substr(end);
   for (char &c : host) c = char(tolower(uint8_t(c)));
-  const int port = m[2].matched ? std::stoi(m[2]) : 443;
-  if (port > 65535 || rest.find_first_of("\"<>`{}\\'^|") != rest.npos || rest.find("/.") != rest.npos) return std::nullopt;
+  if (host.empty() || host[0] == '.' || host.find("..") != host.npos || !std::all_of(host.begin(), host.end(), [](char c) { return isalnum(uint8_t(c)) || c == '-' || c == '.'; })) return std::nullopt;
+  if (port.size() > 5 || !std::all_of(port.begin(), port.end(), [](char c) { return isdigit(uint8_t(c)); })) return std::nullopt;
+  const int n = port.empty() ? 443 : atoi(port.c_str());
+  if (n > 65535 || rest.find("/.") != rest.npos || !std::all_of(rest.begin(), rest.end(), [](char c) { return c > 32 && c < 127 && !strchr("\"<>`{}\\'^|", c); })) return std::nullopt;
   if (rest.empty() || rest[0] != '/') rest = "/" + rest;
-  std::string o = "https://" + host + (port == 443 ? "" : ":" + std::to_string(port)) + rest;
+  std::string o = "https://" + host + (n == 443 ? "" : ":" + std::to_string(n)) + rest;
   if (o.back() == '/') o.pop_back();
   return o;
 }
@@ -262,7 +282,8 @@ bool IosSign::vaultOk() {
       possible_ = ok;
       if (*inside) return;
       flush();
-      if (ok && on()) changed();
+      if (ok && on()) changed(), automatic();
+      if (*alive && !looking_) sayExpired();
     });
     *inside = false;
   }
@@ -297,7 +318,9 @@ bool IosSign::haveKept(Then again) {
     h_.load([this, alive = alive_, inside](const std::string &text) {
       if (!*alive) return;
       reading_ = false, readKept(text);
-      if (!*inside) flush();
+      if (*inside) return;
+      flush();
+      if (*alive && !looking_) sayExpired();
     });
     *inside = false;
     if (keptRead_) return true;
@@ -337,7 +360,7 @@ void IosSign::saveKept() {
 // iPhones linked over Bluetooth (paired with this computer, not in a session here).
 Json IosSign::nearList() const {
   Json o = Json::List{};
-  const Json cur = h_.current(), l = h_.nigh();
+  const Json cur = h_.current(), l = h_.nearby();
   for (const Json &d : l.list()) if (d["os"].is("ios") && !(cur && cur["id"].text() == d["id"].text())) o.push(Json{{"id", str(d["id"], 64)}, {"name", str(d["name"], 80)}});
   return o;
 }
@@ -486,9 +509,8 @@ void IosSign::lines(const Json &req, std::function<void(std::vector<Json>)> done
 // The Apple ID's app IDs, read with this computer's copy of the session (nothing is changed at Apple).
 void IosSign::listIds() {
   const std::string u = udid();
-  if (!info_ || idsBusy_) return;
   const bool has = bool(factsOf(u));
-  if (has && !haveKept([this] { listIds(); })) return;
+  if ((has && !haveKept([this] { listIds(); })) || !info_ || idsBusy_) return;
   const Json state = has ? kept_[u] : Json();
   if (state.kind() != Json::Object) return ids_ = Json{{"error", "View app IDs needs the developer session stored on this computer"}}, changed();
   idsBusy_ = true, ids_ = flag("loading");
@@ -861,11 +883,11 @@ void IosSign::refresh() {
   saidLast(Json{{"info", "Waking TwinDesk on the iPhone over Bluetooth…"}});
 }
 // Refresh all: this computer's copy of the session, or the iPhone's app (asked now; it starts the run with sign.start {all}).
-void IosSign::refreshAll() {
+void IosSign::refreshAll(bool read) { // read: it waited for the vault
   const std::string u = udid();
   if (run_ || !info_) return;
-  if (factsOf(u).kind() == Json::Object) {
-    if (ready(failHere("kept")).empty() || !haveKept([this] { refreshAll(); })) return;
+  if (read || factsOf(u).kind() == Json::Object) {
+    if (ready(failHere("kept")).empty() || !haveKept([this] { refreshAll(true); })) return;
     if (!js::truthy(h_.cfg()["keptFacts"])) saveFacts();
     if (!kept_.has(u)) return;
     Json req{{"op", "install"}, {"udid", u}, {"state", kept_[u]}};
@@ -934,7 +956,7 @@ Json IosSign::expired(const std::string &udid) const {
 }
 // TwinDesk has expired on a device and nothing here started its refresh: said once for each expiry (cfg.told).
 void IosSign::sayExpired() {
-  if (run_ || !on()) return;
+  if (run_ || reading_ || !on() || (h_.possible && asked_ && possible_ < 0)) return; // a refresh may be about to start
   const Json x = expired(udid()), *td = twindeskOf(x["apps"]);
   if (!td) return;
   const std::string key = x["udid"].s() + " " + Json::number((*td)["expires"].num());

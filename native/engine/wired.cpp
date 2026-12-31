@@ -145,10 +145,10 @@ Json Wired::ice() const { // here it's on kRelay, on the phone on phoneTurn_: ea
 Json Wired::iceFor(const Phone &p) {
   if (!isPhone(p.os) || p.ble) return Json();
   const Json hop = hop_ ? hop_->match(p.address) : Json();
-  const bool far = hop.kind() == Json::Object;
-  if (!loopback(p.address) && !far) return Json();
+  const bool hopped = hop.kind() == Json::Object;
+  if (!loopback(p.address) && !hopped) return Json();
   if (!relay_) {
-    if (far) relay(); // hops() gives it to the session once it's up
+    if (hopped) relay(); // hops() gives it to the session once it's up
     return Json();
   }
   return PhoneHop::ice(ice(), hop);
