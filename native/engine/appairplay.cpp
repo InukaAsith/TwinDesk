@@ -35,14 +35,14 @@ public:
       else if (c == "airplay:size") h.size(m.at(0)["w"].num(), m.at(0)["h"].num());
       else if (c == "airplay:control") if (const std::string &x = m.at(0).s(); x.compare(0, 4, "key:") || !h.key(x.substr(4))) h.control(x);
     };
-    e.happened = [this](const std::string &what, const Json &m) {
+    e.happened = [this, me = this](const std::string &what, const Json &m) { // me: MSVC takes `this` in the inner lambda's list for the lambda
       if (what == "load" && m["at"].is("done")) // Esc leaves full screen, F11 changes it, before the page has them
         page_->run("addEventListener('keydown',(e)=>{if(e.key==='Escape'||e.key==='F11'){if(e.key==='F11')e.preventDefault();window.airplay.control('key:'+e.key)}},true)");
       if (what == "state") {
         at_ = box(m["bounds"]), inset_ = box(m["inset"]);
         if (const bool f = m["full"].yes(); f != full_) full_ = f, a_.host_->wentFull(f);
       }
-      if (what == "closed") a_.p_.loop.post([a = &a_, alive = std::weak_ptr<bool>(a_.alive_), me = this] { if (!alive.expired() && a->win_ == me) a->host_->closed(); });
+      if (what == "closed") a_.p_.loop.post([a = &a_, alive = std::weak_ptr<bool>(a_.alive_), me] { if (!alive.expired() && a->win_ == me) a->host_->closed(); });
     };
     page_ = a.p_.pages.open(o, std::move(e));
     if (k.show) page_->show(true);

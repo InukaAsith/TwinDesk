@@ -312,6 +312,10 @@ None of this runs in the app people have: the engine there is still JavaScript i
 | `deck` | The deck: its keys, what they do, its pages on other devices | `shared/deck*.js` | – | `native-deck` |
 | `updates` | Looking for a new version, getting it, checking it, putting it in. **Written** for all three systems; `swap` joins it (*Handover*) | `shared/{updates,selfupdate}.js` | – | `native-updates` |
 
+**31 December 2026: every branch looked through (90), also by what's in the files.** No branch has these in C++, so main writes them on `native-stitch`: mesh managers
+(`mesh-mgr`, `mesh-view`), ReZume, File Shelf and the QR code, Flick, `peer-apps`, `phonestate` with `near`, battery, disconnect and task alerts, waking others, own speakers.
+`native-files` had taken `send-to`, `alerts` and the Mac's `dragin`: whoever has any of that unpushed, push it, and say so here.
+
 ### Not in a row until now
 
 Found by looking for files of today's app that neither this file nor `native/` names; the sizes are lines of JavaScript, roughly. Pages and languages stay
