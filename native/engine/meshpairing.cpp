@@ -189,6 +189,7 @@ void MeshPairing::hello(const Ctx &c, const Json &m) {
   save();
   c->ilWanted = js::truthy(m["il"]) && (m["il"].kind() == Json::Object || m["il"].kind() == Json::Array) ? m["il"] : Json(); // the input lane
   c->fx2Wanted = m["fx2"].is(1) && !(on_.onePort && on_.onePort()); // … and the files engine
+  c->tds = m["tds"].is(1); // it has TdStream (screens.h)
   c->fxWanted = m["fx"].is(1); // fast files: the bytes over HTTPS, a token of this session
   c->mesh = js::truthy(m["mesh"]);
   const Who who{(*e)["id"].s(), js::str((*e)["name"]), js::truthy((*e)["os"]) ? js::str((*e)["os"]) : "win"};

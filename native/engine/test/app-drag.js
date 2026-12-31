@@ -53,7 +53,7 @@ const start = (name, port, display) => {
       await over();
       await until('driving: ' + JSON.stringify(a.state.kvmState).slice(0, 600), () => mode(a) === 'driving' && mode(b) === 'driven', 5000);
       await until('a drag there', () => b.state.files.drag.state === 'dragging', 5000);
-      await until('the little notice', () => [...b.small.values()].some((w) => /hud\.html/.test(w.url) && w.said.some((m) => m.c === 'hud' && /^Drop \{file\}/.test(m.a[0].text.key))), 5000);
+      await until('the little notice', () => [...b.small.values()].some((w) => /hud\.html/.test(w.url) && w.said.some((m) => m.c === 'hud' && /^Drop \{file\}/.test((m.a[0].text || {}).key))), 5000);
       mouse('rel', 200, 0); await sleep(200); button(false);
       const f = path.join(b.into, 'Grüße 1.bin'), g = path.join(b.into, 'A folder/in it/b.txt');
       await until('the files there: ' + JSON.stringify([b.state.files.drag, a.state.files.last]), () => fs.existsSync(f) && fs.existsSync(g) && !b.state.files.drag.state, 15000);

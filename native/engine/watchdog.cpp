@@ -2,7 +2,6 @@
 #include "watchdog.h"
 #include <chrono>
 #ifdef _WIN32
-#define NOMINMAX
 #include <windows.h>
 #include <psapi.h>
 #else
@@ -77,9 +76,9 @@ std::string memory() { // the computer's, and ours
   mach_msg_type_number_t count = HOST_VM_INFO64_COUNT;
   if (host_statistics64(host, HOST_VM_INFO64, reinterpret_cast<host_info64_t>(&v), &count) == KERN_SUCCESS) available = double(v.free_count) * double(vm_kernel_page_size);
   mach_port_deallocate(mach_task_self(), host);
-  mach_task_basic_info_data_t b{};
+  mach_task_basic_info_data_t mine{};
   count = MACH_TASK_BASIC_INFO_COUNT;
-  if (task_info(mach_task_self(), MACH_TASK_BASIC_INFO, reinterpret_cast<task_info_t>(&b), &count) == KERN_SUCCESS) ours = double(b.resident_size);
+  if (task_info(mach_task_self(), MACH_TASK_BASIC_INFO, reinterpret_cast<task_info_t>(&mine), &count) == KERN_SUCCESS) ours = double(mine.resident_size);
 #else
   struct sysinfo i{};
   sysinfo(&i);
