@@ -38,7 +38,10 @@ put your branch in your row, push, begin. Your tool may add co-author or session
   what and why under your heading in *Handover*, and go on with a stand-in.
 - **Your files are new ones**, named in your job. In the shared ones (rule 3, `test/run.sh`, `tdstream.yml`) only add lines.
 - **Linux, Windows and the Mac**: the engine now builds on all three, so write for all three at once.
-- **Push finished steps, not every edit:** each push starts about 18 jobs, and GitHub runs few Macs at once. Run your own test here first.
+- **Push constantly** (the owner's word, 31 December: finished pieces sat unpushed for hours, and two were written again by somebody else). Commit and push to your
+  own branch after every piece or step that builds, **before** a long test run, and before you stop for any reason. Say in the commit or under *Handover* what isn't
+  tested yet: pushed doesn't mean ready to merge. Each push starts about 18 jobs on GitHub, which runs few Macs at once: put `[skip ci]` in the message of a push that's
+  only to keep the work safe, and leave it out when a step is done. Before you write something, `git fetch` and look on the others' branches whether it's there.
 - **In this file** change only your row and your heading in *Handover*. Say what was tested, what wasn't, what's next.
 - **Handing over:** merge `origin/native` in, test again, push, and write "ready to merge" under your heading. Main merges it. Don't push
   to `native` or `main`, don't open a pull request, don't release. Then go on with the next step of your job without waiting.
@@ -315,7 +318,7 @@ JavaScript and aren't counted. Claim one as in rule 1.
 | `iphone-cable` | An iPhone on the cable: its network, screen, links (1500) | `shared/{iosnet,ios-links,ios-mesh,ios-cable,rzlive,tetherrelay,usbadb}.js` | `phones-hub` | `native-phones` |
 | `iphone-apps` | Signing and putting apps on phones (2300) | `shared/{iossign,iossign-host,devlocal,ios-ddi,apkinstall}.js` | `iphone-cable` | `native-phones` |
 | `plugins` | Plugins, and the interface for other apps (6200): the host, the store and the Local API are written (the host on the branch); what the store's plugins use of the computer and of TwinDesk isn't yet | `shared/plugin*.js`, `shared/{localapi,layout-api,mesh-control-api}.js` | `swap` | `native-files` |
-| `web-host` | The browser version's server (1800) | `shared/web/*.js` | – | |
+| `web-host` | The browser version's server (1800) | `shared/web/*.js` | – | `native-web-host` |
 | `unlock` | Unlocking and locking: from a phone, by nearness, Linux' login screen (2400) | `shared/fullkvm/*`, `linux/fullkvm/service.js`, `shared/{unlock-client,proximity-lock*,locksync}.js` | – | |
 | `cameras` | The virtual camera, a camera shared, photos from a phone (1600) | `*/vcam.js`, `shared/{vcam*,cam-multi,camshare,camera-*,phonephoto}.js` | `phones-adb` | `native-phones` |
 | `terminals` | Terminals and SSH (1500) | `*/{terminal,sshd}.js`, `mac/ssh-client.js`, `shared/term-*.js` | – | |
@@ -324,6 +327,10 @@ JavaScript and aren't counted. Claim one as in rule 1.
 | `alerts` | Pop-ups, what's shown over the screen, battery and other alerts, Flick (2500) | `*/hud.js`, `shared/{notifpop,callpop,*-alerts,flick-*}.js` | – | |
 | `history` | Chats, history, search, the timeline (1500) | `shared/{chats,histkeep,histkeeper,timeline,search-index}.js` | – | done: `native-history`. The timeline and the search box run in the page and stay as they are |
 | `debug` | The Debug tab, logs, a device's log on another (2600) | `shared/{debuglocal,meshdebug,devctl,applog,peerlogs,watchdog}.js` | – | done: `native-debug`, with `devlocal` of `iphone-apps`, its other half |
+<<<<<<< HEAD
+=======
+| `debug` | The Debug tab, logs, a device's log on another (2600) | `shared/{debuglocal,meshdebug,devctl,applog,peerlogs,watchdog}.js` | – | done: `native-debug`, with `devlocal` of `iphone-apps`, its other half |
+>>>>>>> origin/native
 | `several` | Several devices at once in the app: what ties the finished pieces together (about 4,700). **`hub` is done** (a session for each device whoever dialled, who's linked to whom, the selected one, introducing two that aren't linked: `hub.js`, `session.js`, `autojoin.js` and the registry of `mesh.js`; `test/hub.js` runs whole computers, C++ and today's in every mix). **Joined** (`appseveral`, `app.cpp`; `test/app-several.js`: three of the app on one computer): General › Multi-device switches it, `mesh/app.html` is its window, and the helper for several sides runs. Each device at once: pairing and introducing, the clipboard, files (now, or once it's back), copied files, screens both ways, sound, notifications, the deck, the map and the pointer over each side. Every phone has its screen, apps, wireless debugging, pointer and chats of its own at the same time (`test/app-phones.js`); the pages show the selected one, else the one that connected last; calls, messages, photos and files are that one's, and stay with a phone while it has a call (`phonehub-link.js`). Wi-Fi made when it's needed goes with the selected device. Left: `mesh-mgr`, `mesh-edges` (the matrix), `mesh-graph`, sharing a phone's screen through another computer, the Debug tab, what each may do with the others (`pairsync`) | `*/mesh/{hub,session,autojoin,main,ipc}.js`, `shared/{mesh,mesh-mgr,mesh-graph,mesh-edges}.js` | – | main: begun |
 | `system-bits` | The tray's menu, starting at login, the firewall, gamepads, KDE's own parts (about 2000) | `shared/traymenu.js`, `*/{autostart,login,firewall,gamepad}.js`, `linux/kde/*` | – | `native-wayland`: next, not begun |
 
@@ -699,11 +706,12 @@ Each piece that stops halfway: what's there, what isn't, where to go on. One hea
 
 ### phones
 
-**Where it stands (31 December 2026).** Written there, **but never pushed**: no branch on GitHub has them (looked at on 31 December), so nobody can join them until whoever wrote them pushes: `phonebackup`, `vcard`, `phoneout`, `phonetray`, `tether`, `phonenet`, `sockets`, `foldershare`,
-`shareserver`, `mounter`, `mirrorsave`, `androidfull`, `usbadb`, `phonemount`. Their rows under *Done* mean written and held against today's code on Linux, not joined to the app. The branch's
-suite is running again with the newest `native` in it; push follows, then GitHub's word on Windows and the Mac. Claimed, not begun: `cameras`, `iphone-cable`, `airplay`, `iphone-apps`.
+**Where it stands (31 December 2026).** **On GitHub now**, on `native-phones` (`7038af5b`, with `native` of `6e94eb55` in it): `phonebackup`, `vcard`, `phoneout`, `phonetray`, `tether`,
+`tetherrelay`, `phonenet`, `weburl`, `sockets`, `foldershare`, `shareserver`, `mounter`, `usbadb`, `phonemount`, `mirrorsave`, `androidfull`. Written and held against today's code on Linux; not joined to the app.
+**Written twice:** `appandroid.cpp` has its own screenshots, recordings and full app from GitHub, made while `mirrorsave` and `androidfull` weren't pushed. The app uses main's; what `mirrorsave` has
+besides is the disk on a thread of its own. Main decides which stays. **In progress:** `cameras`. After it `iphone-cable`, `airplay`, `iphone-apps`.
 
-Branch `native-phones`, with `native` merged in. What's in `native` already stands by itself; the newer pieces are **ready to merge** once the suite and GitHub have passed.
+Branch `native-phones`, with `native` merged in. What's in `native` already stands by itself; the newer pieces are **ready to merge** once GitHub has passed on Windows and the Mac. Part 1 of the suite passed on Linux (seed 412345) before `6e94eb55` was merged in, and is running again with it.
 
 - **Done:** `adb`, `program` (a program run once or for long, its output, a time limit; Node's `execFile` and `spawn`).
 - **Tested** (`test/adb.js`, in `run.sh` and `engine-mac`): against today's three `adb.js` with a stand-in for `adb`: 9,354 answers a run. The network
