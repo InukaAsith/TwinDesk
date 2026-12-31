@@ -328,7 +328,8 @@ release tags for the old clients: `git fetch --tags`.
   JavaScript's own error there.
 - The Deck on Linux: SVG icons are drawn by librsvg when it's there (every GTK desktop has it), not by a hidden window; without it that app has no icon.
 - A Mac's desktops: while one is being moved, whether who asked is still there is looked at every 5 ms, not at every turn of the program.
-- The Mac's opened windows: one look at a time is out; today a second begins if one is asked for meanwhile.
+- The Mac's opened windows are looked at in one round, every so often; today each look asked for while one is out starts another round
+  beside it, for as long as an app is open (`mac/appsend.js`, `_poll`).
 - What's in front, the Mac and Windows: an app's icon comes from the helper or the system's tool as today, on Windows at 32 px from the helper.
 
 ## Not moved yet inside finished pieces
