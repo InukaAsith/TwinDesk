@@ -48,7 +48,7 @@ class Req extends EventEmitter { // a request of ours, or an answer to one of th
   flushHeaders() {}
   destroy() { if (!this.destroyed) { this.destroyed = true; if (this.res && !this.res.over) say('cut', this.id); } }
 }
-https.request = (o, fn) => { const q = new Req(o.method); q.fn = fn; say('http', q.id, o.method, o.host, o.port, o.path, o.headers['x-twindesk-mirror']); return q; };
+https.request = (o, fn) => { const q = new Req(o.method); q.fn = fn; q.key = o.headers['x-twindesk-mirror']; say('http', q.id, o.method, o.host, o.port, o.path, o.headers['x-twindesk-mirror']); return q; };
 https.get = (url, o, fn) => {
   const q = Object.assign(new EventEmitter(), { fn });
   w.getting.set(++w.gets, q); say('fetch', w.gets, url);
@@ -90,7 +90,7 @@ function make(o) {
   const session = (s) => ({ id: s.id, connected: s.connected, transport: s.ble ? 'ble' : 'ip', peerOs: s.os, _fxSession: () => (s.way ? { ...s.way, fp: '' } : null) });
   Object.assign(hub, { device: { id: 'me' }, bus, sessions: { get: (id) => { const s = env.sessions.find((x) => x.id === id); return s && session(s); }, list: () => env.sessions.map(session) } });
   Object.assign(w, { hub, bus, usb });
-  if (o.ddi) { const { IosDdi } = load('ios-ddi.js'); w.ddi = new IosDdi({ hub, dir: o.dir, xcode: () => o.xcode }); return; }
+  if (o.ddi) { const { IosDdi } = load('ios-ddi.js'); w.ddi = new IosDdi({ hub, dir: o.dir, xcode: () => (o.xcode && fs.existsSync(path.join(o.xcode, 'BuildManifest.plist')) ? o.xcode : '') }); return; }
   const net = Object.assign(new EventEmitter(), { askLink: (u) => { say('ask', ++w.asks, u); const n = w.asks; return new Promise((ok) => w.asking.set(n, ok)); } });
   Object.defineProperty(net, 'view', { get: () => ({ devices: env.apps.map((serial) => ({ serial, app: true })) }) });
   w.net = net;
@@ -153,10 +153,13 @@ function act(l) {
   } else {
     const q = w.http.get(a);
     if (!q || q.gone || q.destroyed) return;
+    // Different on purpose: a window that's shut lets go of what it asked for. Today's leaves it open, and shows its picture to nobody.
+    if (q.method === 'GET' && !q.res && [...w.windows.values()].some((v) => v.s.secret === q.key && v.s.closed)) return;
     if (what === 'queued') q.queued = b;
     else if (what === 'answered') {
       const res = Object.assign(new EventEmitter(), { statusCode: b, resume() {}, over: false, destroy() { if (!q.destroyed) { q.destroyed = true; if (!res.over) say('cut', q.id); process.nextTick(() => res.emit('close')); } } });
       if (b === 200) q.res = res;
+      else q.gone = true;
       q.fn(res);
     } else if (what === 'data') q.res.emit('data', Buffer.from(b, 'hex'));
     else if (what === 'ended') { q.res.over = true; q.res.emit('end'); }
@@ -315,8 +318,9 @@ async function reals() {
   const parts = [Buffer.from(size(1080, 2400), 'hex')];
   for (let n = 0; n < 200; n++) parts.push(Buffer.from(packet({ key: !(n % 30), pts: n, data: 'ab'.repeat(n * 100) }), 'hex'));
   const all = Buffer.concat(parts);
-  let back = [], sent = null;
+  let back = [], sent = null, asked = 0;
   const server = real.server({ key: fs.readFileSync(kp), cert }, (req, res) => {
+    asked++;
     if (req.headers['x-twindesk-mirror'] !== 'k') { res.writeHead(403); return void res.end(); }
     res.writeHead(200, { 'content-type': 'application/octet-stream' }); res.flushHeaders();
     if (req.method === 'POST') { if (req.url !== '/twindesk/mirror') bad(req.url); req.on('data', (d) => back.push(d)); req.on('end', () => { sent = Buffer.concat(back); res.end(); }); return; }
@@ -329,8 +333,9 @@ async function reals() {
   const port = String(server.address().port);
   const [code, out] = await end(real.spawn(bin, ['k', port, fp], { stdio: ['ignore', 'pipe', 'inherit'] }));
   if (code || out.trim() !== `200 ${199 * 200 / 2 * 100}` || !sent || !sent.equals(all)) bad(`fetched and sent back: ${code}, ${out.trim()}, ${sent && sent.length} of ${all.length}`);
+  asked = 0;
   const [c2, o2] = await end(real.spawn(bin, ['k', port, fp.replace(/^../, (x) => (x === '00' ? '11' : '00'))], { stdio: ['ignore', 'pipe', 'inherit'] }));
-  if (!c2 || !/paired/.test(o2)) bad(`another certificate: ${c2}, ${o2}`);
+  if (!c2 || asked) bad(`another certificate: ${c2}, ${o2}, asked ${asked} times`);
   server.close();
   // Ours, for a guest that asks.
   const host = real.spawn(bin, ['serve'], { stdio: ['ignore', 'pipe', 'inherit'] });

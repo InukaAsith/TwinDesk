@@ -132,7 +132,7 @@ struct World {
     net.get = [ask, this](const RelayMesh::Way &w, const std::string &key, RelayNet::Got g) -> std::shared_ptr<void> {
       const auto h = ask("GET", w, ScreenHost::kPull, key);
       h->got = std::move(g);
-      return std::shared_ptr<void>(nullptr, [h, id = https](void *) { if (h->picture && !h->ended && !std::exchange(h->gone, true)) say({"cut", id}); h->gone = true; });
+      return std::shared_ptr<void>(h.get(), [h, id = https](void *) { if (h->picture && !h->ended && !std::exchange(h->gone, true)) say({"cut", id}); h->gone = true; });
     };
     net.post = [ask, this](const RelayMesh::Way &w, const std::string &key, std::function<void(bool)> over) -> std::shared_ptr<RelayNet::Out> {
       const auto h = ask("POST", w, NativeScreens::kPath, key);
@@ -342,7 +342,7 @@ int serve() { // a ScreenHost on a port of its own, plain: a phone that shows 30
     void simple(int) override { asked = true; }
     void more(int n) {
       Scrcpy::Frame f;
-      f.key = !(n % 30), f.config = !n, f.pts = n, f.data = std::string(size_t(n) * 100, char('a' + n % 26));
+      f.key = n % 30 == 1, f.config = !n, f.pts = n, f.data = std::string(size_t(n) * 100, char('a' + n % 26));
       if (!n) sized(1080, 2400);
       framed(std::move(f));
     }
