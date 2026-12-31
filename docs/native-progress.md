@@ -312,9 +312,21 @@ None of this runs in the app people have: the engine there is still JavaScript i
 | `deck` | The deck: its keys, what they do, its pages on other devices | `shared/deck*.js` | – | `native-deck` |
 | `updates` | Looking for a new version, getting it, checking it, putting it in. **Written** for all three systems; `swap` joins it (*Handover*) | `shared/{updates,selfupdate}.js` | – | `native-updates` |
 
-**31 December 2026: every branch looked through (90), also by what's in the files.** No branch has these in C++, so main writes them on `native-stitch`: mesh managers
-(`mesh-mgr`, `mesh-view`), ReZume, File Shelf and the QR code, Flick, `peer-apps`, `phonestate` with `near`, battery, disconnect and task alerts, waking others, own speakers.
-`native-files` had taken `send-to`, `alerts` and the Mac's `dragin`: whoever has any of that unpushed, push it, and say so here.
+**31 December 2026: every branch looked through (90), also by what's in the files.** What had no C++ anywhere is shared out like this. Whoever starts one writes *started*, whoever
+finishes one *ready to merge*, in its row and in the same push.
+
+| Part | Today's code | Whose |
+|---|---|---|
+| 1. Mesh managers | `shared/{mesh-mgr,mesh-view,mesh-layout-api}.js` | `native-rest` |
+| 2. Another computer's apps here | `{linux,windows}/peerapps.js`, `shared/papps-mesh.js`; the capture of one window in `native/screen` | `native-rest` |
+| 3. ReZume | `shared/{rezume,rezume-solo,rezume-shelf,rzlive,rzpick,mediapos}.js` | `native-rest` |
+| 4. File Shelf, Share by QR code, folders from the file manager's menu | `shared/{file-shelf,shelf-watch,qrshare,qrshare-host,zipstream,foldermenu,files-relay}.js` | `native-rest` |
+| 5. Flick | `shared/{flick,flick-window,flick-edge,flick-live,flick-land}.js` | `native-rest` |
+| 6. Sound that's left | `shared/{own-sound,sound-outs,speakers-last,btaudio,callsound-*,callring,callpause}.js` | `native-rest` |
+| 7. What plays, waking, sleeping | `shared/{pcnow,ownmedia,nowplaying,sleepwake,keepawake,autophone,phonelinks}.js`, `*/wake.js` | `native-rest` |
+| 8. Screens that are left | `shared/{pcscreen-set,screen-viewers,screen-place,screen-ch,sysapps,dialphone,mesh-shadow,hideshare}.js`, `mac/dragin.js` | `native-rest` |
+| Phone near and away, battery, disconnect and task alerts | `shared/{phonestate,near,battery-alerts,disconnect-alerts,task-alerts}.js` | main: **written** (`alerts`, `phonestate`; `test/alerts.js`), being joined |
+| Joining everything to the app (`app.cpp`, `app*.cpp`) | | main, on `native-stitch` |
 
 ### Not in a row until now
 

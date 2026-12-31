@@ -69,16 +69,11 @@ constexpr int kOfferTtl = 65000; // an offer not heard again this long is gone (
 constexpr size_t kMostTo = 10;
 
 std::string idOf(const Json &v) { return js::cut(v.s(), 80); }
-bool unseen(uint32_t u) { // \p{Cc}, \p{Cf}
-  static const std::pair<uint32_t, uint32_t> r[] = {{0, 0x1f}, {0x7f, 0x9f}, {0xad, 0xad}, {0x600, 0x605}, {0x61c, 0x61c}, {0x6dd, 0x6dd}, {0x70f, 0x70f}, {0x890, 0x891}, {0x8e2, 0x8e2}, {0x180e, 0x180e}, {0x200b, 0x200f},
-    {0x202a, 0x202e}, {0x2060, 0x2064}, {0x2066, 0x206f}, {0xfeff, 0xfeff}, {0xfff9, 0xfffb}, {0x110bd, 0x110bd}, {0x110cd, 0x110cd}, {0x13430, 0x1343f}, {0x1bca0, 0x1bca3}, {0x1d173, 0x1d17a}, {0xe0001, 0xe0001}, {0xe0020, 0xe007f}};
-  return std::any_of(std::begin(r), std::end(r), [&](const auto &x) { return u >= x.first && u <= x.second; });
-}
 std::string nameOf(const Json &v) {
   std::string o;
   for (size_t k = 0; k < v.s().size();) {
     const size_t from = k;
-    if (!unseen(js::letter(v.s(), k))) o += v.s().substr(from, k - from);
+    if (!js::unseen(js::letter(v.s(), k))) o += v.s().substr(from, k - from);
   }
   return js::cut(js::trim(o), 80);
 }
