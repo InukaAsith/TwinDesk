@@ -12,5 +12,7 @@ rm -f out/app/*.o
 for f in *.cpp; do
   case $f in engine.cpp | *_win.cpp | *_mac.cpp) ;; *) echo "${f%.cpp}";; esac
 done | xargs -P "$(getconf _NPROCESSORS_ONLN)" -I{} ${CXX:-c++} $F -ffunction-sections -fdata-sections -c {}.cpp -o out/app/{}.o
+# QuickJS, for plugins and Drive's names.
+for f in quickjs libregexp libunicode dtoa; do ${CC:-cc} -O2 -w -D_GNU_SOURCE $CFLAGS -ffunction-sections -fdata-sections -c quickjs/$f.c -o out/app/$f.o; done
 ${CXX:-c++} $F -w -c ../ada/ada.cpp -o out/app/ada.o
 ${CXX:-c++} $CXXFLAGS -Wl,--gc-sections out/app/*.o ../tdfast/target/release/libtdfast.a -o out/twindesk-engine -lssl -lcrypto -lpng $(pkg-config --libs xcb xcb-xfixes) -ldl -lpthread -lm

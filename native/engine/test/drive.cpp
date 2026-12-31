@@ -68,7 +68,7 @@ static void engine(Loop &loop) {
       for (const Json &x : o["rels"].list()) r.push(Json::List{drive::cleanRel(x), drive::holdable(x.s(), true), drive::conflictName(x.s(), o["who"].s(), int64_t(o["t"].num())), folders::safeName(x.s())});
       Json e = Json::List{};
       for (const Json &x : o["entries"].list()) e.push(drive::cleanEntry(x, a) ? a.json() : Json());
-      back(Json{{"rels", r}, {"entries", e}, {"folders", folders::clean(o["folders"])}, {"serve", folders::forDevice(Json{{"folders", o["folders"]}}, "a", "/home/me")}});
+      back(Json{{"rels", r}, {"entries", e}, {"folders", folders::clean(o["folders"])}, {"serve", folders::forDevice(Json{{"folders", o["folders"]}}, "a", o["home"].s())}});
     }
   });
 }
