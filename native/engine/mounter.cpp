@@ -117,6 +117,7 @@ public:
   void unmount(const std::string &at, std::function<void()> done) override {
     run_.run({net_, "use", at, "/delete", "/y"}, 15000, [done = std::move(done)](const Program::Result &) { done(); });
   }
+  void forget(const std::string &url) override { run_.run({reg_, "delete", mounted::labelKey(url), "/f"}, 5000, [](const Program::Result &) {}); }
   void unmountNow(const std::string &at) override { Programs::now({net_, "use", at, "/delete", "/y"}); }
   void reveal(const std::string &at) override { Program::alone({explorer_, at + "\\"}); }
 
