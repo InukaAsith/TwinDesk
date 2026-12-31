@@ -36,6 +36,8 @@ public:
     std::unique_ptr<Adb> adb;
     std::unique_ptr<AdbUse> use;
     std::vector<std::pair<std::weak_ptr<bool>, std::function<void()>>> found; // it's known now whether it's there
+    std::shared_ptr<bool> alive = std::make_shared<bool>(true);
+    std::unique_ptr<ShowThread> shows; // the last: it ends first
   };
   AppAndroid(AppPart part, Hooks h, std::shared_ptr<Shared> shared);
   ~AppAndroid(); // letGo() first

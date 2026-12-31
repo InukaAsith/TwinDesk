@@ -207,7 +207,12 @@ struct AppAndroid::Window final : PhoneWindow {
   std::unique_ptr<Pages::Page> page;
   Box at{0, 0, 0, 0}, in{0, 0, 0, 0}; // in: how much its frame takes, on each side
   bool min = false, seen = false, foc = false, max = false, fil = false, pin = false, loaded = false, known = false;
-  std::vector<std::pair<const char *, Json>> early; // its picture and sound, before its page is there
+  struct Stream { // its picture and sound, on the thread for them
+    std::function<void(const char *, const Json &)> tell; // none: its page isn't there yet
+    std::vector<std::pair<const char *, Json>> early;
+    void operator()(const char *what, Json m) { tell ? tell(what, m) : void(early.size() < 2000 ? early.emplace_back(what, std::move(m)) : early.back()); }
+  };
+  const std::shared_ptr<Stream> stream = std::make_shared<Stream>();
   std::shared_ptr<bool> alive = std::make_shared<bool>(true);
 
   Window(AppAndroid &a, int n) : app(a), id(n) {}
@@ -216,11 +221,13 @@ struct AppAndroid::Window final : PhoneWindow {
   void happened(const char *what) {
     app.p_.loop.post([a = &app, w = std::weak_ptr<bool>(alive), id = id, what] { if (!w.expired()) a->views_->window(id, what); });
   }
-  void stream(const char *what, Json m) { loaded ? page->tell(what, m) : void(early.size() < 2000 ? early.emplace_back(what, std::move(m)) : early.back()); }
   void event(const std::string &what, const Json &m) {
     if (what == "load" && m["at"].is("done") && !loaded) {
       loaded = true;
-      for (const auto &[c, x] : std::exchange(early, {})) page->tell(c, x);
+      app.shared_->shows->post([s = stream, tell = page->teller()] {
+        s->tell = tell;
+        for (const auto &[c, x] : std::exchange(s->early, {})) tell(c, x);
+      });
       happened("shown"), happened("loaded");
     } else if (what == "log" && m.at(1).num() >= 2) app.p_.log("[phone] window: " + js::cut(m.at(2).s(), 300));
     else if (what == "state") state(m);
@@ -276,6 +283,7 @@ struct AppAndroid::Window final : PhoneWindow {
 
 AppAndroid::Shared::Shared(Loop &loop, const fs::path &app, std::function<void(const std::string &)> log) {
   Adb::Options a;
+  const auto a_log = log;
   a.where = places_(app), a.exists = there, a.log = std::move(log);
   a.found = [this] {
     const auto l = found;
@@ -285,8 +293,26 @@ AppAndroid::Shared::Shared(Loop &loop, const fs::path &app, std::function<void(c
   use = std::make_unique<AdbUse>(loop, [this](const std::string &x, int port, Adb::Answer done) { adb->connect(x, port, std::move(done)); },
                                  [this](const std::string &serial, Adb::Done done) { adb->disconnect(serial, std::move(done)); });
   adb->watch([this](const adb::Args &x, Adb::Done done, std::function<void(Adb::Done)> go) { use->around(x, std::move(done), std::move(go)); });
+  // The pictures' and sound's thread has one too, whose commands count here as this one's do.
+  shows = std::make_unique<ShowThread>(loop, [this, &loop, app, log = a_log](Loop &its) {
+    Adb::Options o;
+    o.where = places_(app), o.exists = there;
+    o.log = [&loop, log, w = std::weak_ptr<bool>(alive)](const std::string &s) { loop.post([log, w, s] { if (!w.expired()) log(s); }); };
+    auto a = std::make_unique<Adb>(its, std::move(o));
+    a->watch([this, &loop, &its, w = std::weak_ptr<bool>(alive)](const adb::Args &x, Adb::Done done, std::function<void(Adb::Done)> go) {
+      loop.post([this, &loop, &its, w, x, done = std::move(done), go = std::move(go)] {
+        if (w.expired()) return;
+        use->around(x, [&its, w, done](const Adb::Result &r) { if (!w.expired() && done) its.post([done, r] { done(r); }); },
+                    [&its, &loop, w, go](Adb::Done back) {
+                      its.post([&loop, w, go, back = std::move(back)] { go([&loop, w, back](const Adb::Result &r) { loop.post([w, back, r] { if (!w.expired()) back(r); }); }); });
+                    });
+      });
+    });
+    return a;
+  });
 }
 AppAndroid::Shared::~Shared() {
+  shows.reset();
   if (!adb->bin().empty()) adb->killServer(); // ours only
 }
 
@@ -486,14 +512,16 @@ std::unique_ptr<PhoneHub::Sound> AppAndroid::sound(std::function<void()> change,
 }
 
 std::shared_ptr<PhoneShow> AppAndroid::show(int id, const PhoneViews::Want &w, PhoneViews::ShowHooks h) {
-  const auto to = [this, id, alive = std::weak_ptr<bool>(alive_)](const char *what, Json m) {
-    if (alive.expired()) return;
-    if (const auto x = windows_.find(id); x != windows_.end()) x->second->stream(what, std::move(m));
+  // What's below with `to` runs on the pictures' thread.
+  const auto x = windows_.find(id);
+  const auto to = [its = std::weak_ptr<Window::Stream>(x == windows_.end() ? nullptr : x->second->stream)](const char *what, Json m) {
+    if (const auto s = its.lock()) (*s)(what, std::move(m));
   };
-  ShowTo t;
-  t.log = p_.log;
-  t.video = [to](Scrcpy::Frame &&f) { to("phoneview:video", Json{{"config", f.config}, {"key", f.key}, {"pts", double(f.pts)}, {"data", bytes(f.data)}}); };
+  const auto picture = [to](Scrcpy::Frame &&f) { to("phoneview:video", Json{{"config", f.config}, {"key", f.key}, {"pts", double(f.pts)}, {"data", bytes(f.data)}}); };
   if (w.kind == "native") {
+    ShowTo t;
+    t.log = p_.log;
+    t.video = [picture, &on = *shared_->shows](Scrcpy::Frame &&f) { on.post([picture, f = std::make_shared<Scrcpy::Frame>(std::move(f))] { picture(std::move(*f)); }); };
     NativeScreen::Hooks n;
     n.peer = [this]() -> std::optional<NativeScreen::Peer> {
       const auto p = p_.peer();
@@ -502,15 +530,17 @@ std::shared_ptr<PhoneShow> AppAndroid::show(int id, const PhoneViews::Want &w, P
     n.send = p_.tell;
     return std::make_shared<NativeShow>(p_.loop, natives_, w, std::move(h), std::move(t), std::move(n));
   }
-  const auto its = std::make_shared<std::weak_ptr<ScrcpyShow>>();
-  t.audio = [to, its](Scrcpy::Frame &&f) {
-    if (f.config) return;
-    const auto s = its->lock();
-    s && s->opus() ? to("phoneview:netaudio", Json{{"codec", "opus"}, {"p", Json::List{js::base64(f.data)}}}) : to("phoneview:audio", bytes(f.data));
+  const auto make = [to, picture, &loop = p_.loop, log = p_.log, w = std::weak_ptr<bool>(alive_)](std::function<bool()> opus) {
+    ShowTo t;
+    t.log = [&loop, log, w](const std::string &s) { loop.post([log, w, s] { if (!w.expired()) log(s); }); };
+    t.video = picture;
+    t.audio = [to, opus = std::move(opus)](Scrcpy::Frame &&f) {
+      if (f.config) return;
+      opus() ? to("phoneview:netaudio", Json{{"codec", "opus"}, {"p", Json::List{js::base64(f.data)}}}) : to("phoneview:audio", bytes(f.data));
+    };
+    return t;
   };
-  const auto s = std::make_shared<ScrcpyShow>(p_.loop, *adb_, w, std::move(h), std::move(t), relays(*adb_, p_.app));
-  *its = s;
-  return s;
+  return std::make_shared<AwayShow>(*shared_->shows, w, std::move(h), make, relays(*adb_, p_.app));
 }
 
 void AppAndroid::changed() {
@@ -782,11 +812,11 @@ MirrorSave &AppAndroid::keeps() {
   return *keeps_;
 }
 bool AppAndroid::rail(int id, const Json &m) {
-  if (m["t"].is("shot") && m["save"].yes()) return keeps().shot(js::unbase64(m["png"]["$b"].s())), true;
+  if (m["t"].is("shot") && m["save"].yes()) return keeps().shot64(m["png"]["$b"].s()), true;
   if (!m["t"].is("rec")) return false;
   const std::string which = js::str(m["id"]);
   if (m["begin"].yes()) return keeps().begin(id, which, m["ext"].is("webm")), true;
-  if (const std::string &b = m["part"]["$b"].s(); !b.empty()) keeps().part(id, which, js::unbase64(b));
+  if (const std::string &b = m["part"]["$b"].s(); !b.empty()) keeps().part64(id, which, b);
   if (m["end"].yes()) keeps().end(id, which);
   return true;
 }
