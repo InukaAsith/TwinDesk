@@ -257,6 +257,10 @@ jobs:
             $CXX -std=c++17 -O1 -g -Wall -Wextra -Werror -Wno-missing-field-initializers -fsanitize=address,undefined -fno-sanitize-recover=all peerapps.cpp test/peerapps.cpp -o out/peerapps-test -lcrypto &&
             node test/peerapps.js out/peerapps-test 200 $(($(date +%s) % 1000000)))
           (cd native/engine && mkdir -p out &&
+            $CXX -std=c++17 -Wall -Wextra -Werror -Wno-missing-field-initializers -fsyntax-only appmacapps.cpp &&
+            $CXX -std=c++17 -O1 -g -Wall -Wextra -Werror -Wno-missing-field-initializers -fsanitize=address,undefined -fno-sanitize-recover=all macapps.cpp test/macapps.cpp -o out/macapps-test -lcrypto &&
+            node test/macapps.js out/macapps-test 200 $(($(date +%s) % 1000000)))
+          (cd native/engine && mkdir -p out &&
             $CXX -std=c++17 -Wall -Wextra -Werror -Wno-missing-field-initializers -fsyntax-only appsysapps.cpp &&
             $CXX -std=c++17 -O1 -g -Wall -Wextra -Werror -Wno-missing-field-initializers -fsanitize=address,undefined -fno-sanitize-recover=all sysapps.cpp test/sysapps.cpp -o out/sysapps-test -lcrypto &&
             node test/sysapps.js out/sysapps-test 500 $(($(date +%s) % 1000000)))

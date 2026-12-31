@@ -1301,3 +1301,17 @@ the Mac. Destroy before Pages. Include both sources in the app build. The shell 
 and Linux, a final resized event on Windows and Mac, and mapping the system window handle to a page ID. Desktop grouping,
 Dock stubs, capturing a window and Monitor 2 launchers are separate work. Viewer tests use today's three JS modules with
 stand-in windows, network, Dock and clock. Page hosting, real windows and devices have not been tried.
+
+With the release tags fetched, test/server.js passed with both Linux and Windows link.js from 2.0.0, 2.5.3, 3.0.0,
+3.4.2 and 3.6.5 on a Linux host. test/meshmgr.js also pairs the native manager with 3.4.2 and 3.6.5 in both directions.
+The viewer comparisons passed 40,000 steps in 1,000 scenes on Linux under ASan and UBSan. MinGW syntax passed.
+
+**2. Mac apps on Linux and Windows** (`macapps`, `appmacapps`). One AppMacApps per Monitor 2 link. Supply Disk,
+windows, the applications or TwinDesk Apps directory, the installed launcher (the Store alias for MSIX), peerName,
+incoming apps permission, send, monitor (send app-windows), popup (away), text, watch (recompute screen policy) and
+ensureHidden. Give it apps.result, app.launched and app.windows on that link. When the peer is a Mac route listApps,
+launchApp, pinApp and state.apps here. Forward placeholder events to event before main window handling. Resend on
+Monitor 2 load. The shell's window.open host needs to accept only app- followed by digits and give dress the created
+page, stream, display and inset. Call closed on link loss and destroy before Disk and WindowPipe. Include both sources
+in the build. Desktop files, shortcut properties, timeouts and window geometry are compared with both apps.js modules.
+The real menu, Start, taskbar identity, maximize centring and Monitor 2 child windows have not been tried.

@@ -9,6 +9,8 @@ cc="${CXX:-c++} -std=c++17 -O1 -g -Wall -Wextra -Werror -Wno-missing-field-initi
 cargo build --quiet --release --manifest-path ../tdfast/Cargo.toml # the lane's lines, for kvm-test
 printf '%s\n' peerapps apppeerapps test/peerapps |
   xargs -P "$(getconf _NPROCESSORS_ONLN)" -I{} sh -c '$0 -c {}.cpp -o "out/$(echo {} | tr / -).o"' "$cc"
+printf '%s\n' macapps appmacapps test/macapps |
+  xargs -P "$(getconf _NPROCESSORS_ONLN)" -I{} sh -c '$0 -c {}.cpp -o "out/$(echo {} | tr / -).o"' "$cc"
 printf '%s\n' sysapps appsysapps test/sysapps |
   xargs -P "$(getconf _NPROCESSORS_ONLN)" -I{} sh -c '$0 -c {}.cpp -o "out/$(echo {} | tr / -).o"' "$cc"
 printf '%s\n' meshmgr appmeshmgr test/meshmgr |
@@ -102,6 +104,7 @@ $cc out/airplayhost.o out/airplay.o out/airplaynet.o out/airplaykeys.o out/playf
 $cc out/iossign.o out/iossignhost.o out/updates.o out/child.o out/disk.o out/places.o out/safe.o out/keyring.o out/fetch.o out/fetch_curl.o out/program.o out/loop.o out/test-iossign.o -o out/iossign-test -lssl -lcrypto -pthread -ldl
 $cc out/desktopinput.o out/program.o out/loop.o out/test-desktopinput.o -o out/desktopinput-test -lcrypto -pthread
 $cc out/peerapps.o out/test-peerapps.o -o out/peerapps-test -lcrypto
+$cc out/macapps.o out/test-macapps.o -o out/macapps-test -lcrypto
 $cc out/sysapps.o out/test-sysapps.o -o out/sysapps-test -lcrypto
 $cc out/meshmgr.o out/cliprules.o out/test-meshmgr.o -o out/meshmgr-test -lcrypto
 $cc out/alerts.o out/phonestate.o out/test-alerts.o -o out/alerts-test -lcrypto
@@ -121,6 +124,7 @@ part() { # runs what it's given at once, waits for all
   for id in $ids; do wait "$id" || bad=1; done
 }
 case "${2:-1}" in 1) part "node test/peerapps.js out/peerapps-test 200 $n";; esac
+case "${2:-1}" in 1) part "node test/macapps.js out/macapps-test 200 $n";; esac
 case "${2:-1}" in 1) part "node test/sysapps.js out/sysapps-test 500 $n";; esac
 case "${2:-1}" in 1) part "node test/meshmgr.js out/meshmgr-test 200 $n";; esac
 # First what only thinks; then, not beside it, what looks at how long things take. A second argument runs one of the four.
