@@ -1,5 +1,6 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
 #include "appwindows.h"
+#include "kdemoves.h"
 #include "js.h"
 #include "jstext.h"
 #include "places.h"
@@ -147,6 +148,7 @@ AppWindows::AppWindows(Clock &clock, System system, bool wayland, Hooks hooks)
     : clock_(clock), system_(system), wayland_(wayland && system == Linux), on_(std::move(hooks)),
       offer_(clock, {[this] { return setting("hidden"); }, [this] { return on_.allowed(); }, [this] { return on_.connected(); }, [this] { sendList(); }}) {}
 AppWindows::~AppWindows() {
+  if (on_.kde) on_.kde->gone(this);
   clock_.cancel(timer_);
   for (const M &m : moved_) clock_.cancel(m->timer);
 }
@@ -169,8 +171,16 @@ AppWindows::M AppWindows::movedOne(Id w) const {
   for (const M &m : moved_) if (m->wid == w) return m;
   return nullptr;
 }
+bool AppWindows::movedHere(Id w) const { return movedOne(w) || (on_.kde && !on_.kde->uuid(this, w).empty()); }
 const Json *AppWindows::window(Id w) const { return find(windows_, [&](const Json &x) { return wid(x) == w; }); }
 bool AppWindows::popup(Id w) const { return find(windows_, [&](const Json &x) { return wid(x) == w && js::truthy(x["popup"]); }); }
+
+KdeMoves *AppWindows::kde() const { return on_.kde && on_.kde->active(on_.settings()["pcApps"]) ? on_.kde : nullptr; }
+bool AppWindows::movable() const { return accepts_ && js::truthy(setting("moveWindows")) && on_.connected() && !on_.bluetooth(); }
+size_t AppWindows::moved() const { return moved_.size() + (on_.kde ? on_.kde->moved(this) : 0); }
+void AppWindows::geometry(Id w, const Json &info) {
+  for (const auto &s : streams_) if (s.first == w) return on_.geometry(s.second, info);
+}
 
 void AppWindows::welcome() { offer_.reset(), generation_++, accepts_ = false, sent_.clear(); }
 void AppWindows::closed() {
@@ -186,6 +196,7 @@ bool AppWindows::message(const Json &m) {
   const bool mine = number(m["wid"]) && window(wid(m));
   if (t == "papp.policy") {
     accepts_ = m["accept"].yes();
+    if (!accepts_ && kde()) bringBack();
     if (accepts_ && on_.allowed()) build({}); // the icons, before they're asked for
     sync(windows_);
     if (on_.changed) on_.changed();
@@ -194,19 +205,26 @@ bool AppWindows::message(const Json &m) {
   else if (t == "papp.focus") { if (mine && !popup(wid(m))) raise(wid(m)); }
   // Closed over there: a moved one comes back, one ReZume sent stays open here.
   else if (t == "papp.close") {
-    if (!mine) return true;
-    if (movedOne(wid(m))) bringBack(wid(m));
+    if (!mine || (kde() && popup(wid(m)))) return true;
+    if (movedHere(wid(m))) bringBack(wid(m));
     else if (!unfollow(wid(m))) on_.helper("winClose", Json{{"wid", m["wid"]}});
-  } else if (t == "papp.return") { if (number(m["wid"]) && movedOne(wid(m))) bringBack(wid(m), true); }
-  else if (t == "papp.size") { if (mine && !popup(wid(m)) && size(m["w"]) && size(m["h"])) on_.helper("winSize", Json{{"wid", m["wid"]}, {"w", m["w"]}, {"h", m["h"]}}); }
-  else if (!t.compare(0, 3, "in.") && m["wid"].kind() != Json::Null) input(m);
+  } else if (t == "papp.return") { if (number(m["wid"]) && movedHere(wid(m))) bringBack(wid(m), true); }
+  else if (t == "papp.size") {
+    if (!mine || popup(wid(m)) || !size(m["w"]) || !size(m["h"])) return true;
+    if (KdeMoves *k = kde()) k->resize(this, wid(m), m["w"].num(), m["h"].num());
+    else on_.helper("winSize", Json{{"wid", m["wid"]}, {"w", m["w"]}, {"h", m["h"]}});
+  } else if (!t.compare(0, 3, "in.") && m["wid"].kind() != Json::Null) input(m);
   else return false;
   return true;
 }
 
-void AppWindows::shown() { if (!launched_.empty() || (!windows() && !moved_.empty())) poll(true); }
+void AppWindows::shown() { if (!launched_.empty() || (!windows() && moved())) poll(true); }
 void AppWindows::helperReady() { moveKey(); }
-void AppWindows::state(int session, const std::string &status) {
+void AppWindows::state(int session, const std::string &status, const std::string &error) {
+  if (KdeMoves *k = kde()) {
+    for (const auto &s : streams_) if (s.second == session) return k->state(this, Id(s.first), status, error);
+    return;
+  }
   if (status != "ended" && status != "failed") return;
   for (auto s = streams_.begin(); s != streams_.end();) {
     if (s->second != session) { ++s; continue; }
@@ -219,9 +237,10 @@ void AppWindows::state(int session, const std::string &status) {
 // Off: nothing is followed or sent any more, except what ReZume sent; the apps go on.
 void AppWindows::apply() {
   generation_++;
+  if (on_.kde) on_.kde->apply(); // off: its windows come back first
   if (!js::truthy(setting("moveWindows"))) bringBack();
   moveKey();
-  if (!on_.allowed()) {
+  if (!kde() && !on_.allowed()) {
     launched_.erase(std::remove_if(launched_.begin(), launched_.end(), [](const A &a) { return !a->rz; }), launched_.end());
     if (!launched_.empty()) poll(true);
     else sync(Json::List{});
@@ -256,7 +275,10 @@ bool AppWindows::unfollow(Id w) {
   poll(true);
   return true;
 }
-void AppWindows::raise(Id w) { raised_ = w, on_.helper("winRaise", Json{{"wid", w}}); }
+void AppWindows::raise(Id w) {
+  if (kde()) return; // KWin's take the focus with a real press only
+  raised_ = w, on_.helper("winRaise", Json{{"wid", w}});
+}
 
 // ---- the list ----
 
@@ -411,6 +433,7 @@ void AppWindows::launchNow(const std::string &id, bool, const Json &app, int64_t
 // ---- looking at the windows ----
 
 void AppWindows::poll(bool now) {
+  if (kde()) return; // only KWin knows Wayland's windows
   if (ticking_) return void(again_ = again_ || now);
   if (timer_ && !now) return;
   clock_.cancel(timer_);
@@ -541,10 +564,12 @@ void AppWindows::sync(Json list) {
   }
   sent_ = key, windows_ = std::move(list);
   for (auto f = failed_.begin(); f != failed_.end();) f = window(*f) ? std::next(f) : failed_.erase(f);
-  const bool want = accepts_ && (windows() ? current(generation_) : on_.allowed() || rezumes());
+  KdeMoves *const k = kde();
+  const bool want = accepts_ && (windows() ? current(generation_) : k || on_.allowed() || rezumes());
+  const auto offered = [&](const Json &x) { return !k || (js::truthy(x["popup"]) ? !k->popup(this, wid(x)).empty() && !k->uuid(this, n(x, "owner")).empty() : js::truthy(x["moved"]) && !k->uuid(this, wid(x)).empty()); };
   for (const auto &[w, session] : std::vector(streams_)) {
     const Json *x = window(w);
-    if (!want || !x) {
+    if (!want || !x || !offered(*x)) {
       streams_.erase(std::find(streams_.begin(), streams_.end(), std::pair(w, session)));
       on_.stop(session);
     } else if (changed && !windows()) on_.inset(session, (*x)["inset"]);
@@ -552,9 +577,15 @@ void AppWindows::sync(Json list) {
   if (windows() && (!want || windows_.list().empty())) on_.release();
   const Json now = want ? windows_ : Json();
   for (const Json &w : now.list()) {
-    if (failed_.count(wid(w)) || std::any_of(streams_.begin(), streams_.end(), [&](const auto &s) { return s.first == wid(w); })) continue;
+    if (!offered(w) || failed_.count(wid(w)) || std::any_of(streams_.begin(), streams_.end(), [&](const auto &s) { return s.first == wid(w); })) continue;
     const Json s = on_.settings();
-    Json o{{"sourceId", "window:" + js::str(w["wid"]) + ":0"}, {"width", 3840}, {"height", 2160}, {"follow", true}, {"mbps", s["pcScreen"]["mbps"]}, {"fps", on_.fps()}, {"steady", s["monitor"]["pacing"].is("steady")}};
+    const auto parent = std::find_if(streams_.begin(), streams_.end(), [&](const auto &p) { return p.first == n(w, "owner"); });
+    const std::string menu = k ? k->popup(this, wid(w)) : "";
+    if (!menu.empty() && parent == streams_.end()) continue;
+    Json o{{"width", 3840}, {"height", 2160}, {"follow", true}, {"mbps", s["pcScreen"]["mbps"]}, {"fps", on_.fps()}, {"steady", s["monitor"]["pacing"].is("steady")}};
+    if (!k) o.set("sourceId", "window:" + js::str(w["wid"]) + ":0");
+    else o.set("kdeWindow", menu.empty() ? k->uuid(this, wid(w)) : menu);
+    if (!menu.empty()) o.set("kdeParent", parent->second);
     if (!windows()) put(o, "inset", w["inset"]);
     o.set("offer", Json{{"kind", "window"}, {"wid", w["wid"]}});
     streams_.emplace_back(wid(w), on_.start(o));
@@ -566,6 +597,7 @@ void AppWindows::sync(Json list) {
 void AppWindows::input(const Json &m) {
   const Id w = wid(m);
   if (!number(m["wid"]) || std::none_of(streams_.begin(), streams_.end(), [&](const auto &s) { return s.first == w; })) return;
+  if (KdeMoves *k = kde()) return k->input(this, m);
   // A moved one, or its menu, is on a screen while it's used there: the pointer has to reach it. Not while this computer
   // drives the other: on Linux the helper has the pointer then.
   const Json *x = window(w);
@@ -597,6 +629,7 @@ void AppWindows::moveOut(Id w, std::optional<std::pair<double, double>> from, st
   }));
 }
 void AppWindows::bringBack(std::optional<Id> w, bool home) {
+  if (KdeMoves *k = kde(); k && k->moved(this)) return k->back(this, w);
   bool any = false;
   for (const M &m : std::vector(moved_)) {
     if (w && m->wid != *w) continue;
@@ -638,7 +671,7 @@ void AppWindows::shutdown() {
 Json AppWindows::view() const {
   Json o(std::initializer_list<std::pair<std::string, Json>>{});
   if (!windows()) o.set("wayland", wayland_);
-  add(o, Json{{"allow", on_.allowed()}, {"macAccepts", accepts_}, {"open", windows_.list().size()}, {"streaming", streams_.size()}, {"moved", moved_.size()}, {"moveWindows", setting("moveWindows")}, {"moveKey", setting("moveKey")},
+  add(o, Json{{"allow", on_.allowed()}, {"macAccepts", accepts_}, {"open", windows_.list().size()}, {"streaming", streams_.size()}, {"moved", moved()}, {"moveWindows", setting("moveWindows")}, {"moveKey", setting("moveKey")},
               {"hidden", js::truthy(setting("hidden")) ? setting("hidden") : Json(Json::List{})}, {"message", message_}});
   return o;
 }

@@ -12,6 +12,7 @@ const load = Module._load;
 Module._load = (name, ...a) => (name === 'electron' ? { screen } : load(name, ...a));
 let last = '', busy = ''; // who it was; … while a new one comes
 b.stub('shared/quiet.js', { hold: (who, on) => say('busy', busy, on) });
+const { destination } = require('../../../linux/kde/moves.js'); // KDE's own moving
 const KVM = { linux: require('../../../linux/kvm.js'), windows: require('../../../windows/kvm.js'), mac: require('../../../mac/kvm.js').Kvm };
 
 const settingsOf = (os) => {
@@ -32,6 +33,7 @@ function nextStep(o) {
 function step(o) {
   const k = o.kvm, up = o.peer(), route = often(0.95, k.route, k.route - 1), n = r(), mac = o.os === 'mac';
   if (n < 0.1) return answers();
+  if (o.os === 'linux' && n > 0.99) return ['windowTo', often(0.8, k.crossingSide || 'left', pick(SIDES)), offset()];
   if (n < 0.14) return ['pass', pick([1, 20, 60, 150, 260, 301, 1001, 2300, 6200])];
   if (n < 0.19) return ['turn'];
   if (!up || (mac && n < 0.195)) { if (r() < 0.6) { const id = often(0.4, last || 'mac', pick(IDS)); return ['up', { id, name: DEVS[id][0], os: DEVS[id][1], ble: r() < 0.15, dialled: r() < 0.5 }]; } }
@@ -153,6 +155,7 @@ function make(o) {
     },
     home: () => kvm.home(),
     view: () => { const v = mac ? kvm.view : kvm.view(); delete v.helper; say('view', v, mac ? true : kvm.peerDrags); },
+    windowTo: (side, offset) => { const pc = destination(kvm, 'it', { side, offset }); say('windowTo', pc ? { to: cur.deviceId, offset: kvm.map.toPeer(offset), displays: kvm.map.theirs } : null); },
     flickTo: (side, at) => say('flickTo', kvm.flickTo(side, at)), displays: (v) => { b.env.mine = v; screen.emit('display-added'); },
     layout: (side) => kvm.setLayout(side), moveTo: (side, along) => kvm.moveTo(side, along), identify: () => kvm.map.identify(),
     dragDone: (id) => kvm.fileSend.emit('dragEnd', id), dragStarted: () => { b.env.arming = false; kvm.drop.dragIn.onStarted(); },

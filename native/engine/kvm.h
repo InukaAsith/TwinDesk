@@ -74,6 +74,7 @@ public:
   bool peerDrags() const { return peerDrags_; }
   double laneRtt() const { return lanes_.rtt(); }
   std::optional<Json> flickTo(const std::string &side, double at) const;
+  std::optional<WindowTo> windowTo(const std::string &side, double offset) const; // Linux's
   Json view();
   PresetInput &presets() { return presets_; }
 

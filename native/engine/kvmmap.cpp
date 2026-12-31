@@ -129,6 +129,12 @@ Json KvmMap::zones(const std::optional<Arrange> &a) const {
   for (const Range &z : zonesOf(m, t, *a)) o += (o.empty() ? "" : ",") + kvmpart::fixed(z.from, 4) + "-" + kvmpart::fixed(z.to, 4);
   return o.empty() ? "none" : o;
 }
+bool KvmMap::crosses(const std::optional<Arrange> &a, double offset) const {
+  const Mons m = mons(mine), t = mons(theirs);
+  if (!a || m.empty() || t.empty()) return true;
+  const auto zones = zonesOf(m, t, *a);
+  return std::any_of(zones.begin(), zones.end(), [&](const Range &z) { return offset >= z.from && offset <= z.to; });
+}
 double KvmMap::land(const std::optional<Arrange> &a, double offset) const {
   if (!a || !std::isfinite(offset)) return offset;
   const Mons m = mons(mine);

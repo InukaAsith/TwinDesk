@@ -329,6 +329,18 @@ void KvmInput::mesh(const std::function<void(MeshKvm &, LayoutSync &)> &fn) {
 void KvmInput::one(const std::function<void(Kvm &)> &fn) {
   input_.ask([&] { if (there_->one) fn(*there_->one); });
 }
+void KvmInput::windowTo(const std::string &side, double offset, std::function<void(std::optional<WindowTo>)> done) {
+  input_.post([t = there_.get(), side, offset, done = std::move(done)] {
+    t->tell([done, w = t->mesh ? t->mesh->windowTo(side, offset) : t->one->windowTo(side, offset)](Hooks &, Seen &) { done(w); });
+  });
+}
+void KvmInput::windowGo(const std::string &side, double offset, std::function<void(bool)> done) {
+  input_.post([t = there_.get(), side, offset, done = std::move(done)] {
+    const bool ok = t->help.send("capture", Json{{"on", true}, {"mouse", true}, {"keyboard", js::truthy(t->settings["kvm"]["keyboard"])}});
+    if (const Json m{{"side", side}, {"offset", offset}}; ok) t->mesh ? t->mesh->helperEvent("edge", m) : t->one->helperEvent("edge", m);
+    t->tell([done, ok](Hooks &, Seen &) { done(ok); });
+  });
+}
 void KvmInput::helper(const std::string &cmd, Json args) {
   input_.post([t = there_.get(), cmd, args = std::move(args)]() mutable { t->help.send(cmd, std::move(args)); });
 }

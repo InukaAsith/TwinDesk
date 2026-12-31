@@ -133,6 +133,7 @@ public:
   bool peerDrags() const { return takes(selected_); }
   double laneRtt() const { return lanes_.rtt(); } // -1: no lane up
   std::optional<Json> flickTo(const std::string &side, double at) const;
+  std::optional<WindowTo> windowTo(const std::string &side, double offset) const; // Linux's
   Json view();
   PresetInput &presets() { return presets_; } // Keyboard › Key presets records a shortcut with it
 
