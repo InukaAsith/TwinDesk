@@ -10,6 +10,7 @@ part() { # at once; what each said comes whole, and any that isn't the same fail
   for id in $ids; do wait "$id" || bad=1; done
 }
 part "node test/peerapps.js out/peerapps-test.exe 200 $n"
+part "node test/macapps.js out/macapps-test.exe 200 $n"
 part "node test/sysapps.js out/sysapps-test.exe 500 $n"
 part "node test/meshmgr.js out/meshmgr-test.exe 200 $n"
 part "out/input-test.exe"
