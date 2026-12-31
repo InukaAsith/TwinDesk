@@ -152,6 +152,8 @@ private:
 
 #ifdef __linux__
 namespace kde { // the real ones; folder: where bridge.py and component.py are
+std::shared_ptr<KdeMoves::Bridge> piped(Loop &loop, const std::vector<std::string> &command, KdeMoves::Line said, KdeMoves::Line closed); // closed: what it said on stderr
+std::vector<std::string> mayAsk(const std::vector<std::string> &command); // shared/pkexec.js
 std::shared_ptr<KdeMoves::Bridge> bridge(Loop &loop, const std::string &folder, KdeMoves::Line said, KdeMoves::Line closed);
 void check(Loop &loop, const std::string &binary, std::function<void(const std::string &why, const std::string &out)> done);
 void component(Loop &loop, const std::string &folder, const std::string &action, std::function<void(const std::string &why, const Json &info)> done);

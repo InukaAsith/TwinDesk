@@ -48,7 +48,7 @@ public:
       std::vector<char *> argv;
       for (const auto &a : command) argv.push_back(const_cast<char *>(a.c_str()));
       argv.push_back(nullptr);
-      why = posix_spawn(&pid_, argv[0], &to, nullptr, argv.data(), environ);
+      why = posix_spawnp(&pid_, argv[0], &to, nullptr, argv.data(), environ);
       posix_spawn_file_actions_destroy(&to);
     }
     shut(in[0]), shut(out[1]), shut(err[1]);
@@ -159,10 +159,23 @@ bool held() { // started without the right to gain any (Deepin's launcher): shar
 }
 } // namespace
 
-std::shared_ptr<KdeMoves::Bridge> bridge(Loop &loop, const std::string &folder, KdeMoves::Line said, KdeMoves::Line closed) {
+std::shared_ptr<KdeMoves::Bridge> piped(Loop &loop, const std::vector<std::string> &command, KdeMoves::Line said, KdeMoves::Line closed) {
   const auto p = std::make_shared<Pipe>(loop, std::move(said), std::move(closed));
-  p->start({"/usr/bin/python3", "-u", folder + "/bridge.py"});
+  p->start(command);
   return p;
+}
+std::shared_ptr<KdeMoves::Bridge> bridge(Loop &loop, const std::string &folder, KdeMoves::Line said, KdeMoves::Line closed) {
+  return piped(loop, {"/usr/bin/python3", "-u", folder + "/bridge.py"}, std::move(said), std::move(closed));
+}
+
+std::vector<std::string> mayAsk(const std::vector<std::string> &command) {
+  if (command[0].substr(command[0].rfind('/') + 1) != "pkexec" || !held()) return command;
+  for (const char *by : {"/usr/bin/systemd-run", "/bin/systemd-run", "/run/current-system/sw/bin/systemd-run"}) if (access(by, F_OK) == 0) {
+    std::vector<std::string> c{by, "--user", "--wait", "--pipe", "--collect", "--quiet", "--"};
+    c.insert(c.end(), command.begin(), command.end());
+    return c;
+  }
+  return command;
 }
 
 void check(Loop &loop, const std::string &binary, std::function<void(const std::string &, const std::string &)> done) {
@@ -173,10 +186,7 @@ void check(Loop &loop, const std::string &binary, std::function<void(const std::
 
 void component(Loop &loop, const std::string &folder, const std::string &action, std::function<void(const std::string &, const Json &)> done) {
   Json ask = Json::List{};
-  std::string by;
-  if (held()) for (const char *f : {"/usr/bin/systemd-run", "/bin/systemd-run", "/run/current-system/sw/bin/systemd-run"}) if (by.empty() && access(f, F_OK) == 0) by = f;
-  if (!by.empty()) for (const char *a : {by.c_str(), "--user", "--wait", "--pipe", "--collect", "--quiet", "--"}) ask.push(a);
-  ask.push("/usr/bin/pkexec");
+  for (const std::string &a : mayAsk({"/usr/bin/pkexec"})) ask.push(a);
   // Built against this system, also when an AppImage started the app.
   std::vector<std::string> c{"/usr/bin/env"};
   for (const char *k : {"LD_LIBRARY_PATH", "QT_PLUGIN_PATH", "QML2_IMPORT_PATH", "CMAKE_PREFIX_PATH", "PKG_CONFIG_PATH", "PYTHONPATH", "PYTHONHOME"}) c.push_back("-u"), c.push_back(k);
