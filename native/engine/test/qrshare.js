@@ -14,7 +14,7 @@ const until = async (what, fn, ms = 10000) => { const end = Date.now() + ms; for
 (async () => {
   for (const d of ['share/sub/deep', 'share/leer', 'js', 'cpp']) fs.mkdirSync(at(d), { recursive: true });
   const file = (n, size) => { const b = Buffer.alloc(size); for (let k = 0; k < size; k++) b[k] = rnd(256); fs.writeFileSync(at('share', n), b); fs.utimesSync(at('share', n), 1.7e9 + rnd(1e6), 1.7e9 + rnd(1e6) + 0.37); return at('share', n); };
-  const files = [file('a.txt', 10), file('Größe & <b> \'x\'.jpg', 70000), file('leer.bin', 0), file('sub/z😀.dat', 3000000 + rnd(1000)), file('sub/ｚ.dat', 5), file('sub/deep/n', 1048576)];
+  const files = [file('a.txt', 10), file(process.platform === 'win32' ? 'Größe & b \'x\'.jpg' : 'Größe & <b> \'x\'.jpg', 70000), file('leer.bin', 0), file('sub/z😀.dat', 3000000 + rnd(1000)), file('sub/ｚ.dat', 5), file('sub/deep/n', 1048576)];
   try { fs.symlinkSync(at('share', 'a.txt'), at('share', 'link')); } catch { /* Windows: not everyone may */ }
   for (let k = 0; k < 40; k++) file('sub/f' + rnd(1000), rnd(300));
 
