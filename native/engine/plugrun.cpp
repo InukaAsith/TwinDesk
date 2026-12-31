@@ -19,6 +19,7 @@
 #include <thread>
 #ifdef _WIN32
 #include "net.h"
+#include "windows/text.h"
 #include <io.h>
 #include <psapi.h>
 #else
