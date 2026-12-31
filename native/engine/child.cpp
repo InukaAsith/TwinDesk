@@ -66,10 +66,10 @@ void Child::reap(Loop &loop, pid_t pid, int tries) {
   loop.after(20, [&loop, pid, tries] { reap(loop, pid, tries + 1); });
 }
 
-void Child::say(const Json &m) {
+void Child::write(const std::string &bytes) {
   if (in_ < 0) return;
   const bool waiting = !rest_.empty();
-  rest_ += m.text() + "\n";
+  rest_ += bytes;
   if (waiting) return;
   loop_.watch(in_, true, [this](bool, bool) { writable(); });
   loop_.want(in_, false, true);
