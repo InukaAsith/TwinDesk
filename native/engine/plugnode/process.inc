@@ -25,7 +25,7 @@ Object.assign(process, {
   kill: (pid, s = 'SIGTERM') => {
     const n = typeof s === 'number' ? s : require('os').constants.signals[s];
     if (n === undefined) throw Object.assign(new TypeError(`Unknown signal: ${s}`), { code: 'ERR_UNKNOWN_SIGNAL' });
-    if (n === 0) { if (!sys.job('alive', [pid])) throw Object.assign(new Error('kill ESRCH'), { code: 'ESRCH', errno: -3, syscall: 'kill' }); } else sys.job('kill', [pid, n]);
+    try { sys.job(n ? 'kill' : 'alive', n ? [pid, n] : [pid]); } catch (e) { throw Object.assign(e, { syscall: 'kill' }); }
     return true;
   },
 });
