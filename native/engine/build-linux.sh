@@ -12,6 +12,8 @@ rm -f out/app/*.o
 for f in *.cpp; do
   case $f in engine.cpp | fullkvmd.cpp | machine.cpp | *_win.cpp | *_mac.cpp) ;; *) echo "${f%.cpp}";; esac
 done | xargs -P "$(getconf _NPROCESSORS_ONLN)" -I{} ${CXX:-c++} $F -ffunction-sections -fdata-sections -c {}.cpp -o out/app/{}.o
+# QuickJS, for plugins and Drive's names.
+for f in quickjs libregexp libunicode dtoa; do ${CC:-cc} -O2 -w -D_GNU_SOURCE $CFLAGS -ffunction-sections -fdata-sections -c quickjs/$f.c -o out/app/$f.o; done
 ${CXX:-c++} $F -w -c ../ada/ada.cpp -o out/app/ada.o
 for f in quickjs libregexp libunicode dtoa; do # the plugins' script engine, as its makers build it
   ${CC:-cc} -O2 -w -D_GNU_SOURCE -ffunction-sections -fdata-sections -c quickjs/$f.c -o out/app/js-$f.o

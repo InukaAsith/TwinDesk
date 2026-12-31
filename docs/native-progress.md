@@ -1106,8 +1106,7 @@ clipboards again, with a history on them.
 ### debug
 
 **Ready to merge** (`native-debug`, with `native` of 31 December, `6e94eb55`, in it): all of the row is written. `applog` and `watchdog` are in the app already.
-<<<<<<< HEAD
-**Next:** the rest of `web-host`, then `terminals`.
+**Next:** `terminals`.
 
 **For everybody:** `near`, `far`, `small` and `interface` can't be names in C++ here: Windows' own headers take them, and only GitHub's Windows job says so. It broke the merged build five times.
 
@@ -1117,29 +1116,6 @@ clipboards again, with a history on them.
 - `vcam`, `camdriver`, `camshare`, `phonephoto`: **joined** (`appcam.{h,cpp}`, `test/app-pair.js`): the Camera page with one device or several, the virtual camera, photos and scans from a phone. The pictures are unpacked and written to the driver on a thread of their own. Not tried with a real camera or driver, nor on Windows or a Mac. A web device's camera waits for `webrecv`.
 - `airplay*`, `iossign*`, `unlock*`, `fullkvm*`, `svclink`, `locksync`, `proximitylock`, `machine`: merged, **not joined**. `machine.cpp` is a program of its own: `build-linux.sh` leaves it out of the app and nothing builds it yet.
 
-### `web-host` (session 3, branch `native-web-host`)
-
-- **Done:** the server: `webhub` (with `webhttp`: pairing, devices, the Drop, clipboard, files, alerts, what each device may do, plugins' pages, the Deck's, Remote's and apps' messages),
-  `webserver` (HTTP, HTTPS and WebSockets, on `Net`'s thread), `webcert`, `webpush`, `mdnshost`. Its files are today's, so either app goes on with the other's devices.
-- **Tested** (`test/webhub.js`, in `run.sh`, `run-windows.sh` and the Mac's job): today's and this one as real servers, the same pages, uploads and window at each: 265 steps and 120 random ones the same on
-  Linux; pushes opened and their signatures checked by JS; each starts from the other's files; clean with the sanitizers, threads too. **Not tested yet:** Windows, the Mac, a real phone or browser, a USB-C link, ports 80 and 443 (`twindesk.local`).
-- **Not written yet:** the screen, camera, microphone and sound (`webcap`, `webrecv`, `pcmedia`), the window's actions (`webwire.js`).
-- **Joined** (`appweb`, `test/app-web.js`): the server, pairing, the Drop, clipboard, files, alerts, the Deck and the Remote page (on the controllers' thread), and what the TwinDesk Web pages here ask.
-  Not joined, as it isn't written: the screen, camera, microphone and sound; and still to join: apps, plugins' pages, media keys, the shared folder, AirPlay.
-||||||| 486f1ec2
-**Next:** the rest of `web-host`, then `terminals`.
-
-### `web-host` (session 3, branch `native-web-host`)
-
-- **Done:** the server: `webhub` (with `webhttp`: pairing, devices, the Drop, clipboard, files, alerts, what each device may do, plugins' pages, the Deck's, Remote's and apps' messages),
-  `webserver` (HTTP, HTTPS and WebSockets, on `Net`'s thread), `webcert`, `webpush`, `mdnshost`. Its files are today's, so either app goes on with the other's devices.
-- **Tested** (`test/webhub.js`, in `run.sh`, `run-windows.sh` and the Mac's job): today's and this one as real servers, the same pages, uploads and window at each: 265 steps and 120 random ones the same on
-  Linux; pushes opened and their signatures checked by JS; each starts from the other's files; clean with the sanitizers, threads too. **Not tested yet:** Windows, the Mac, a real phone or browser, a USB-C link, ports 80 and 443 (`twindesk.local`).
-- **Not written yet:** the screen, camera, microphone and sound (`webcap`, `webrecv`, `pcmedia`), the window's actions (`webwire.js`).
-- **For main:** `http.{h,cpp}` and `web.h` have `native-phones`' in them: merge that first. `WebHub` takes `Hooks`, a `Capture` and a `Receiver`; nothing is joined to `app.cpp`.
-=======
-**Next:** `terminals`.
->>>>>>> origin/native
 
 **For main:**
 
