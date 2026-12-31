@@ -2533,6 +2533,7 @@
   "Keep a folder the same on your devices": "Bir klasörü tüm cihazlarınızda aynı tutun",
   "Show in {app}": "{app} içinde göster",
   "TwinDesk Drive in your home folder": "Ana klasörünüzde TwinDesk Drive",
+  "Files that aren’t in the new folder will be deleted on your other devices too (moved to their trash). Change the folder?": "Yeni klasörde olmayan dosyalar diğer cihazlarınızda da silinir (çöp kutularına taşınır). Klasör değiştirilsin mi?",
   "One folder, the same on every device that turns this on. Each keeps its own copy, so it works offline.": "Bunu açan her cihazda aynı olan tek bir klasör. Her cihaz kendi kopyasını tutar, böylece çevrimdışı da çalışır.",
   "Couldn’t use the folder: {error}": "Klasör kullanılamadı: {error}",
   "Looking for changes…": "Değişiklikler aranıyor…",

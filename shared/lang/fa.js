@@ -2527,6 +2527,7 @@
   "Keep a folder the same on your devices": "یک پوشه را روی همه دستگاه‌هایتان یکسان نگه دارید",
   "Show in {app}": "نمایش در {app}",
   "TwinDesk Drive in your home folder": "TwinDesk Drive در پوشه خانگی شما",
+  "Files that aren’t in the new folder will be deleted on your other devices too (moved to their trash). Change the folder?": "فایل‌هایی که در پوشه جدید نیستند از دستگاه‌های دیگر شما هم حذف می‌شوند (به سطل زباله آن‌ها می‌روند). پوشه تغییر کند؟",
   "One folder, the same on every device that turns this on. Each keeps its own copy, so it works offline.": "یک پوشه واحد که روی همه دستگاه‌هایی که آن را فعال کنند یکسان می‌ماند. هر دستگاه نسخه خودش را دارد، بنابراین به‌صورت آفلاین هم کار می‌کند.",
   "Couldn’t use the folder: {error}": "استفاده از پوشه ممکن نشد: {error}",
   "Looking for changes…": "در حال بررسی تغییرات…",
