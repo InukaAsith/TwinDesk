@@ -221,6 +221,7 @@ struct RootView: View {
                 if Intro.due(core) { ui.intro = true }
                 #if targetEnvironment(simulator)
                 if let p = UserDefaults.standard.string(forKey: "td.page").flatMap(Page.init) { ui.open(p) } // simulator.sh's pictures
+                TdTry.start(core, ui)
                 #endif
             }
             .sheet(isPresented: Binding(get: { ui.history != nil }, set: { if !$0 { ui.history = nil } })) {

@@ -40,6 +40,8 @@ final class Background: NSObject, CLLocationManagerDelegate {
     // The audio session was taken (silent sound, microphone, ring). Letting go of it can hold up the screen for seconds,
     // so only then, not at every connect and every time TwinDesk leaves the screen.
     var held = false
+    // The sound of a computer's screen plays here (TdPicture): alone, as the page's own sound does with WebRTC.
+    private(set) var speaking = false
     var active: Bool { locating || engine?.isRunning == true }
     // The computer's music on the Lock Screen (PcMedia): our sound doesn't mix with others then,
     // which is what makes iOS show our Now Playing.
@@ -75,6 +77,22 @@ final class Background: NSObject, CLLocationManagerDelegate {
         nowPlaying = on
         stopAudio()
         apply()
+    }
+
+    func speaker(_ on: Bool) {
+        guard on != speaking else { return }
+        speaking = on
+        if recording { return } // the microphone's session plays it too
+        if on { takeSpeaker() }
+        else { // after the speaker has been let go of (view.mm)
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { if !self.speaking { self.stopAudio(); self.apply() } }
+        }
+    }
+
+    private func takeSpeaker() {
+        held = true
+        try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .default, options: [])
+        try? AVAudioSession.sharedInstance().setActive(true)
     }
 
     func askLocation() {
@@ -151,7 +169,7 @@ final class Background: NSObject, CLLocationManagerDelegate {
         do {
             let s = AVAudioSession.sharedInstance()
             if !recording { // the microphone's play-and-record session takes our silence as it is
-                try s.setCategory(.playback, mode: .default, options: nowPlaying ? [] : [.mixWithOthers])
+                try s.setCategory(.playback, mode: .default, options: nowPlaying || speaking ? [] : [.mixWithOthers])
                 held = true
                 try s.setActive(true)
             }
@@ -178,7 +196,7 @@ final class Background: NSObject, CLLocationManagerDelegate {
         engine?.stop()
         player = nil
         engine = nil
-        if !recording && held {
+        if !recording && !speaking && held {
             held = false
             try? AVAudioSession.sharedInstance().setActive(false, options: [.notifyOthersOnDeactivation])
         }
@@ -188,13 +206,14 @@ final class Background: NSObject, CLLocationManagerDelegate {
         guard let raw = n.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt, let t = AVAudioSession.InterruptionType(rawValue: raw) else { return }
         if t == .ended {
             stopAudio()
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { self.apply() }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { if self.speaking && !self.recording { self.takeSpeaker() }; self.apply() }
         }
     }
 
     @objc private func mediaReset() {
         engine = nil
         player = nil
+        if speaking && !recording { takeSpeaker() }
         apply()
     }
 }

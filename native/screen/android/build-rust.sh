@@ -10,6 +10,7 @@ if [ ! -f out/opus/CMakeLists.txt ]; then
   echo "$sum  out/opus.tar.gz" | sha256sum -c - >/dev/null
   rm -rf "out/opus-$v" && tar xzf out/opus.tar.gz -C out && mv "out/opus-$v" out/opus && rm out/opus.tar.gz
 fi
+[ "$1" != opus ] || exit 0 # only that (../ios/build.sh)
 cd ../../tdstream
 T="${*:-aarch64-linux-android armv7-linux-androideabi x86_64-linux-android}"
 rustup target add $T
