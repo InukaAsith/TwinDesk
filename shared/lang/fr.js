@@ -2525,6 +2525,7 @@
   "Keep a folder the same on your devices": "Garder un dossier identique sur vos appareils",
   "Show in {app}": "Afficher dans {app}",
   "TwinDesk Drive in your home folder": "TwinDesk Drive dans votre dossier personnel",
+  "Files that aren’t in the new folder will be deleted on your other devices too (moved to their trash). Change the folder?": "Les fichiers absents du nouveau dossier seront aussi supprimés sur vos autres appareils (placés dans leur corbeille). Changer de dossier ?",
   "One folder, the same on every device that turns this on. Each keeps its own copy, so it works offline.": "Un dossier, identique sur chaque appareil qui active cette option. Chacun garde sa propre copie, accessible hors ligne.",
   "Couldn’t use the folder: {error}": "Impossible d’utiliser le dossier : {error}",
   "Looking for changes…": "Recherche de modifications…",

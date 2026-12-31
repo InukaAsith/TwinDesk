@@ -19,5 +19,16 @@ if [ "$ASAN" ]; then
   awk -v RS= '/leak of/ && /linux\/(window|system)\.cpp|engine\.h|json\.h/ || /ERROR: AddressSanitizer|runtime error/' $H/log > $H/ours
   if [ -s $H/ours ]; then echo "ours:"; head -60 $H/ours; R=1; elif [ $R = 23 ]; then echo "no leaks of ours"; R=0; fi
 fi
+# Asked to end, as at a logout: the app hears of it and quits by itself.
+mkdir "$H/quit" && echo '{"name":"quit","main":"main.js"}' > "$H/quit/package.json"
+cat > "$H/quit/main.js" << 'EOF'
+const { app } = require('electron');
+app.on('will-quit', () => console.log('it quits'));
+app.whenReady().then(() => process.kill(process.ppid, 'SIGTERM'));
+EOF
+HOME=$H XDG_CONFIG_HOME=$H/.config XDG_CACHE_HOME=$H/.cache XDG_RUNTIME_DIR=$H GDK_BACKEND=x11 \
+  timeout 20 xvfb-run -a dbus-run-session -- out/$B --app=$H/quit > $H/log 2>&1
+C=$?
+if grep -q '^it quits' $H/log && { [ $C = 0 ] || [ "$ASAN$C" = 123 ]; }; then echo "ok   asked to end"; else echo "FAIL asked to end ($C)"; tail -20 $H/log; R=1; fi
 rm -rf "$H"
 exit $R

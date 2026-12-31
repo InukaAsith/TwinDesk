@@ -8,6 +8,7 @@
 #include <functional>
 #include <map>
 #include <memory>
+#include <set>
 #include <string>
 
 namespace td {
@@ -45,7 +46,7 @@ public:
   void route(uint32_t route); // 0: not driving
   bool driving() const { return driving_; }
   Went move(double dx, double dy, Totals &t);
-  uint32_t fence(Totals &t); // the next event's number, and where the moves before it ended; 0: none
+  uint32_t fence(Totals &t, bool waits = true); // the next event's number, and where the moves before it ended; 0: none. waits: the moves after it do
   void event(const std::string &json, uint32_t es);
 
   // Driven.
@@ -73,16 +74,21 @@ private:
 };
 using LanePtr = std::shared_ptr<Lane>;
 
-// Events in the order of their numbers, each once: a second copy goes, a gap holds the later ones until it's filled.
+// Events in the order of their numbers, each once: a second copy goes, a gap holds the later ones until it's filled. Each kind has
+// a lane of its own in that order, by `ka`, the number of the last key or click before it: a key or a scroll that has it waits
+// for that one only, so no key and no movement waits for a scroll that got lost. A click, a gesture, Shift and the like have
+// none and wait for all before them, and so does everything of an older version, which sends none and ignores ours.
 class EventOrder {
 public:
-  void reset() { done_ = 0, held_.clear(); }
+  void reset() { done_ = 0, held_.clear(), ahead_.clear(); }
   std::vector<Json> push(const Json &m, bool lane); // what can go now
   double done() const { return done_; }
 
 private:
   double done_ = 0; // every number up to it is through
+  bool through(double es) const { return es <= done_ || ahead_.count(es); }
   std::map<double, Json> held_;
+  std::set<double> ahead_; // through before one that was before them
 };
 
 // The driving side.
@@ -100,6 +106,7 @@ private:
   LanePtr now() const; // the lane, if it's the one that was given the route
   std::function<LanePtr()> lane_;
   std::weak_ptr<Lane> routed_;
+  uint32_t key_ = 0; // the last key or click of this crossing; 0: none yet, the next one waits for all
 };
 
 // The driven side, of one lane.

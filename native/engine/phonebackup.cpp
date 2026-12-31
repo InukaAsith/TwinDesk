@@ -190,7 +190,7 @@ void PhotoBackup::act(const Json &r) {
     }));
   } else if (a.is("default")) p->its.set("folder", ""), again(*p);
   else if (a.is("show")) {
-    disk_.run([this, dir = folder(p->its, h_.pictures), show = safe(h_.reveal ? h_.reveal : [](const std::string &) {})] {
+    disk_.run([dir = folder(p->its, h_.pictures), show = safe(h_.reveal ? h_.reveal : [](const std::string &) {})] {
       places::folder(dir);
       return [show, dir] { show(dir); };
     });
@@ -312,7 +312,7 @@ void PhotoBackup::copy(const P &p) {
   if (!live(p->id) || !its(p->id)->its["on"].yes()) return set(p->id, "waiting", left), finish();
   set(p->id, "copying", left);
   // Already here (a backup whose list was lost, or the same folder chosen again): the same name and size.
-  disk_.run([this, p, on = safe([this, p](size_t n) {
+  disk_.run([p, on = safe([this, p](size_t n) {
     Phone &c = *its(p->id);
     for (; n; n--, p->at++, dirty_++) {
       const Item &it = p->todo[p->at];
@@ -334,7 +334,7 @@ void PhotoBackup::fetch(const P &p) {
   // The person's own files go first.
   if (h_.busy() && live(p->id)) return void(clock_.after(kBusyMs, safe([this, p] { fetch(p); })));
   const std::string batch = h_.uuid();
-  disk_.run([this, dir = p->todo[p->at].dir, on = safe([this, p, batch, was = stops_](bool ok) {
+  disk_.run([dir = p->todo[p->at].dir, on = safe([this, p, batch, was = stops_](bool ok) {
     if (!ok) return set(p->id, "error", 0, "folder"), finish();
     const Item &it = p->todo[p->at];
     h_.expect(batch, it.dir, safe([this, batch](bool ok, const std::vector<std::string> &placed) { resolve("batch:" + batch, Json{{"ok", ok}, {"file", placed.empty() ? "" : placed[0]}}); }));
@@ -355,7 +355,7 @@ void PhotoBackup::got(const P &p, const Json &r) {
     copy(p);
   };
   if (r["ok"].yes() && !file.empty()) {
-    disk_.run([this, file, on = safe([this, p, file, next](double size) {
+    disk_.run([file, on = safe([this, p, file, next](double size) {
       Phone &c = *its(p->id);
       const Item &it = p->todo[p->at];
       c.put(it.key, below(p->root, file), it.album, size);
@@ -411,7 +411,7 @@ void PhotoBackup::trash(const P &p, std::vector<std::string> keys) { // the last
   const std::string file = resolved(places::absolute(d.path) ? d.path : places::join(p->root, d.path));
   const auto next = safe([this, p, keys] { trash(p, keys); });
   if (below(p->root, file).empty() || d.size < 0 || !h_.trash) return next(); // never outside the backup's folder
-  disk_.run([this, d, file, next, on = safe([this, file, next] {
+  disk_.run([d, file, next, on = safe([this, file, next] {
     h_.trash(file, safe([this, file, next](const std::string &error) {
       if (!error.empty()) h_.log("[backup] trash " + file + ": " + error);
       next();
@@ -598,7 +598,7 @@ void ContactsBackup::run(bool daily, Result done) {
   h_.change();
   r->file = file(c);
   const std::string stamp = daily ? js::orNone(c["last"]["stamp"]) : "";
-  disk_.run([this, r, stamp, had = c["last"]["count"].num(-1), on = safe([this, r](const std::string &e) { e.empty() ? ask(r) : fail(r, e); })] {
+  disk_.run([r, stamp, had = c["last"]["count"].num(-1), on = safe([this, r](const std::string &e) { e.empty() ? ask(r) : fail(r, e); })] {
     const std::string part = r->file + "." + randomHex(4) + ".tmp";
     std::string e = places::folder(places::dir(r->file));
     if (e.empty()) e = places::create(part, "");
@@ -635,7 +635,7 @@ void ContactsBackup::page(const R &r, const Json &a) {
   const size_t n = items.size();
   const double next = js::number(a["next"]), total = js::number(a["total"]);
   const bool end = a["done"].yes();
-  disk_.run([this, r, items = std::move(items), on = safe([this, r, n, next, total, end](const std::string &e) {
+  disk_.run([r, items = std::move(items), on = safe([this, r, n, next, total, end](const std::string &e) {
     if (!e.empty()) return fail(r, e);
     r->count += double(n);
     running_ = Json{{"done", r->count}, {"total", std::max({r->count, total, running_["total"].num()})}};
@@ -654,7 +654,7 @@ void ContactsBackup::page(const R &r, const Json &a) {
 void ContactsBackup::whole(const R &r) {
   if (!r->count) return fail(r, "No contacts came from the phone. The last backup is as it was");
   if (r->count < running_["total"].num() * 0.9) return fail(r, kUnfinished); // said more than it sent
-  disk_.run([this, r, on = safe([this, r](const std::string &e, const std::string &kept) {
+  disk_.run([r, on = safe([this, r](const std::string &e, const std::string &kept) {
     if (!e.empty()) return fail(r, e);
     Json &c = data_.ref("phones").ref(r->id);
     c.set("last", Json{{"at", double(clock_.now())}, {"count", r->count}, {"file", r->file}, {"kept", kept}, {"stamp", r->stamp}});

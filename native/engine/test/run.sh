@@ -7,7 +7,7 @@ mkdir -p out
 cc="${CXX:-c++} -std=c++17 -O1 -g -Wall -Wextra -Werror -Wno-missing-field-initializers -fsanitize=address,undefined -fno-sanitize-recover=all"
 # As many at a time as there are processors: all at once takes more memory than there is.
 cargo build --quiet --release --manifest-path ../tdfast/Cargo.toml # the lane's lines, for kvm-test
-printf '%s\n' settings test/settings kvm kvmmap kvmparts meshkvm lane test/kvm input kvminput test/kvminput phonedrive test/phonedrive presets test/presets loop web http turn ble helper child netlink wifi safe identity pcscreen screen test/pcscreen soundroute sound soundmesh soundlocal test/soundlocal loopback loopback_linux test/sound test/soundmesh test/loopback quiet server pairing link upgrade lantype maclink links meshstore meshpairing meshserver pairsync discovery clip clipone cliprules fclip test/clip test/clipone test/fclip test/keeper test/finder test/guest test/solo test/host test/pairing test/meshhost test/meshpair test/pairsync test/turn test/radio test/netwifi test/nmwifi test/safe test/json sender test/sender layout layoutsync keys portals test/layout test/layoutsync test/keys program adb test/adb phoneinput scrcpy test/scrcpy phonekvm test/phonekvm phonebridge test/phonebridge nativescreen phoneapps test/phoneapps phonekeys phonelock apppanel phoneview phoneshow test/phoneview phonehub test/phonehub ancs ancspeople ancscall test/ancs notifrules notifpop notifs notifylinux test/notifs callaudio callsound test/callaudio phonebackup vcard places disk test/phonebackup |
+printf '%s\n' settings test/settings kvm kvmmap kvmparts meshkvm lane test/kvm input kvminput test/kvminput phonedrive test/phonedrive presets test/presets loop web http turn ble helper child netlink wifi safe identity pcscreen screen test/pcscreen soundroute sound soundmesh soundlocal test/soundlocal deckmodel test/deckmodel deck test/deck decksys test/decksys obs https test/obs deckagents test/deckagents deckhost desktopapps test/desktopapps png deckhere test/deckhere macspaces displayshots test/spaces appwindows test/appwindows front test/front places disk loopback loopback_linux test/sound test/soundmesh test/loopback quiet server pairing link upgrade lantype maclink links meshstore meshpairing meshserver pairsync discovery clip clipone cliprules fclip test/clip test/clipone test/fclip test/keeper test/finder test/guest test/solo test/host test/pairing test/meshhost test/meshpair test/pairsync test/turn test/radio test/netwifi test/nmwifi test/safe test/json sender test/sender layout layoutsync keys portals test/layout test/layoutsync test/keys program adb test/adb phoneinput scrcpy test/scrcpy phonekvm test/phonekvm phonebridge test/phonebridge nativescreen phoneapps test/phoneapps phonekeys phonelock apppanel phoneview phoneshow test/phoneview phonehub test/phonehub ancs ancspeople ancscall test/ancs notifrules notifpop notifs notifylinux test/notifs callaudio callsound test/callaudio phonebackup vcard test/phonebackup phoneout phonetray test/phoneout sockets tetherrelay tether test/tether weburl phonenet test/phonenet shareserver mounter foldershare test/foldershare mirrorsave androidfull test/phonesave fetch fetch_curl updates selfupdate test/updates keyring |
   xargs -P "$(getconf _NPROCESSORS_ONLN)" -I{} sh -c '$0 -c {}.cpp -o "out/$(echo {} | tr / -).o"' "$cc"
 $cc out/loop.o out/web.o out/http.o out/turn.o out/quiet.o out/server.o out/pairing.o out/test-host.o -o out/host-test -lssl -lcrypto
 $cc out/loop.o out/pairing.o out/test-pairing.o -o out/pairing-test -lcrypto
@@ -19,7 +19,7 @@ $cc out/loop.o out/ble.o out/helper.o out/child.o out/test-radio.o -o out/ble-te
 $cc out/loop.o out/netlink.o out/test-netwifi.o -o out/netlink-test -lcrypto
 $cc out/loop.o out/wifi.o out/test-nmwifi.o -o out/wifi-test -pthread
 $cc remoteinput.cpp test/remoteinput.cpp -o out/remoteinput-test
-$cc out/safe.o out/identity.o out/test-safe.o -o out/safe-test -lcrypto
+$cc out/safe.o out/keyring.o out/identity.o out/test-safe.o -o out/safe-test -lcrypto -ldl
 $cc out/test-json.o -o out/json-test
 $cc out/loop.o out/web.o out/quiet.o out/link.o out/upgrade.o out/lantype.o out/discovery.o out/links.o out/meshstore.o out/test-keeper.o -o out/keeper-test -lssl -lcrypto
 $cc out/clip.o out/cliprules.o out/test-clip.o -o out/clip-test -lcrypto
@@ -33,6 +33,17 @@ $cc out/sender.o out/test-sender.o -o out/sender-test
 $cc out/soundroute.o out/sound.o out/test-sound.o -o out/sound-test
 $cc out/soundroute.o out/sound.o out/soundmesh.o out/test-soundmesh.o -o out/soundmesh-test
 $cc out/soundlocal.o out/test-soundlocal.o -o out/soundlocal-test
+[ out/ada.o -nt ../ada/ada.cpp ] || ${CXX:-c++} -std=c++17 -O1 -w -c ../ada/ada.cpp -o out/ada.o
+$cc out/deckmodel.o out/test-deckmodel.o out/ada.o -o out/deckmodel-test
+$cc out/deck.o out/deckmodel.o out/places.o out/disk.o out/loop.o out/test-deck.o out/ada.o -o out/deck-test -lcrypto -pthread
+$cc out/decksys.o out/deckmodel.o out/ada.o out/places.o out/disk.o out/loop.o out/test-decksys.o -o out/decksys-test -lcrypto -pthread
+$cc out/obs.o out/https.o out/http.o out/web.o out/loop.o out/places.o out/disk.o out/test-obs.o -o out/obs-test -lssl -lcrypto -pthread
+$cc out/deckagents.o out/deckmodel.o out/ada.o out/places.o out/disk.o out/loop.o out/test-deckagents.o -o out/deckagents-test -lcrypto -pthread
+$cc out/desktopapps.o out/deckhost.o out/png.o out/cliprules.o out/program.o out/places.o out/disk.o out/loop.o out/test-desktopapps.o -o out/desktopapps-test -lcrypto -lpng -ldl -pthread
+$cc out/deckhere.o out/deck.o out/deckmodel.o out/ada.o out/decksys.o out/deckagents.o out/deckhost.o out/desktopapps.o out/obs.o out/https.o out/http.o out/web.o out/png.o out/cliprules.o out/program.o out/places.o out/disk.o out/loop.o out/test-deckhere.o -o out/deckhere-test -lssl -lcrypto -lpng -ldl -pthread
+$cc out/macspaces.o out/displayshots.o out/test-spaces.o -o out/spaces-test
+$cc out/appwindows.o out/places.o out/presets.o out/disk.o out/loop.o out/test-appwindows.o -o out/appwindows-test -lcrypto -pthread
+$cc out/front.o out/child.o out/deckhost.o out/program.o out/png.o out/cliprules.o out/ada.o out/places.o out/disk.o out/loop.o out/test-front.o -o out/front-test -lcrypto -lpng -ldl -pthread
 $cc out/loop.o out/loopback.o out/loopback_linux.o out/test-loopback.o -o out/loopback-test -pthread
 $cc out/layout.o out/test-layout.o -o out/layout-test
 $cc out/layout.o out/layoutsync.o out/cliprules.o out/test-layoutsync.o -o out/layoutsync-test -lcrypto
@@ -41,6 +52,7 @@ $cc out/presets.o out/test-presets.o -o out/presets-test
 $cc out/settings.o out/discovery.o out/portals.o out/presets.o out/keys.o out/layout.o out/lantype.o out/loop.o out/test-settings.o -o out/settings-test -lssl -lcrypto
 $cc out/kvm.o out/kvmmap.o out/kvmparts.o out/meshkvm.o out/lane.o out/loop.o out/layout.o out/layoutsync.o out/cliprules.o out/keys.o out/presets.o out/portals.o out/test-kvm.o ../tdfast/target/release/libtdfast.a -o out/kvm-test -lssl -lcrypto -lpthread -lm
 $cc out/kvm.o out/kvmmap.o out/kvmparts.o out/meshkvm.o out/lane.o out/loop.o out/layout.o out/layoutsync.o out/cliprules.o out/keys.o out/presets.o out/portals.o out/input.o out/kvminput.o out/helper.o out/child.o out/test-kvminput.o ../tdfast/target/release/libtdfast.a -o out/kvminput-test -lssl -lcrypto -lpthread -lm
+$cc out/fetch.o out/fetch_curl.o out/updates.o out/selfupdate.o out/loop.o out/program.o out/disk.o out/test-updates.o -o out/updates-test -lcrypto -ldl -pthread
 $cc out/loop.o out/program.o out/adb.o out/test-adb.o -o out/adb-test -lcrypto -pthread
 $cc out/loop.o out/web.o out/program.o out/adb.o out/phoneinput.o out/scrcpy.o out/test-scrcpy.o -o out/scrcpy-test -lssl -lcrypto -pthread
 $cc out/loop.o out/phoneinput.o out/phonedrive.o out/test-phonedrive.o -o out/phonedrive-test -pthread
@@ -52,7 +64,12 @@ $cc out/loop.o out/phonehub.o out/test-phonehub.o -o out/phonehub-test -lcrypto 
 $cc out/loop.o out/ancs.o out/ancspeople.o out/ancscall.o out/test-ancs.o -o out/ancs-test -pthread
 $cc out/loop.o out/program.o out/cliprules.o out/notifrules.o out/notifpop.o out/notifs.o out/notifylinux.o out/test-notifs.o -o out/notifs-test -lcrypto -pthread
 $cc out/loop.o out/web.o out/http.o out/child.o out/program.o out/adb.o out/callaudio.o out/callsound.o out/test-callaudio.o -o out/callaudio-test -lssl -lcrypto -pthread
-$cc out/loop.o out/disk.o out/places.o out/phonebackup.o out/vcard.o out/test-phonebackup.o -o out/phonebackup-test -lcrypto -pthread
+$cc out/loop.o out/places.o out/disk.o out/phonehub.o out/phonebackup.o out/vcard.o out/test-phonebackup.o -o out/phonebackup-test -lcrypto -pthread
+$cc out/loop.o out/places.o out/disk.o out/phonehub.o out/phoneout.o out/phonetray.o out/test-phoneout.o -o out/phoneout-test -lcrypto -pthread
+$cc out/loop.o out/web.o out/http.o out/phonehub.o out/sockets.o out/tetherrelay.o out/tether.o out/test-tether.o -o out/tether-test -lssl -lcrypto -pthread
+$cc out/loop.o out/web.o out/http.o out/program.o out/phonehub.o out/sockets.o out/weburl.o out/phonenet.o out/test-phonenet.o -o out/phonenet-test -lssl -lcrypto -pthread
+$cc out/loop.o out/web.o out/http.o out/program.o out/adb.o out/places.o out/disk.o out/weburl.o out/phonehub.o out/shareserver.o out/mounter.o out/foldershare.o out/test-foldershare.o -o out/foldershare-test -lssl -lcrypto -pthread
+$cc out/loop.o out/program.o out/places.o out/disk.o out/fetch.o out/fetch_curl.o out/mirrorsave.o out/androidfull.o out/test-phonesave.o -o out/phonesave-test -lcrypto -ldl -pthread
 [ -n "$WS_MODULE" ] || [ -d out/node_modules/ws ] || npm install --silent --no-save --prefix out ws@8 >/dev/null
 
 seed=${1:-$(date +%s)}; n=$((seed % 1000000)); bad=
@@ -62,11 +79,13 @@ part() { # runs what it's given at once, waits for all
   for id in $ids; do wait "$id" || bad=1; done
 }
 # First what only thinks; then, not beside it, what looks at how long things take. A second argument runs one of the four.
-case "${2:-1}" in 1) part "node test/json.js out/json-test" "node test/sender.js out/sender-test $n" "node test/sound.js out/sound-test $n" "node test/soundmesh.js out/soundmesh-test $n" "node test/soundlocal.js out/soundlocal-test $n" "node test/safe.js out/safe-test" "node test/pairsync.js out/pairsync-test 900 $n" "node test/clip.js out/clip-test 200 $n" "node test/clip.js out/clip-test 200 $((n + 200))" "node test/clipone.js out/clipone-test 250 $n" "node test/fclip.js out/fclip-test 250 $n" \
-  "node test/layout.js out/layout-test $n" "node test/keys.js out/keys-test $n" "node test/presets.js out/presets-test $n" "node test/phonekvm.js out/phonekvm-test 600 $n" "node test/phonebridge.js out/phonebridge-test 180 $n" "node test/phoneapps.js out/phoneapps-test 150 $n" "node test/phoneview.js out/phoneview-test 90 $n" "node test/phonehub.js out/phonehub-test 150 $n" "node test/ancs.js out/ancs-test 100 $n" "node test/notifs.js out/notifs-test 63 $n" "node test/callaudio.js out/callaudio-test 160 $n" "node test/phonebackup.js out/phonebackup-test 120 $n" "node test/settings.js out/settings-test 600 $n" "node test/kvm.js out/kvm-test $n" "node test/kvm1.js out/kvm-test $n" "node test/layoutsync.js out/layoutsync-test $n" \
+case "${2:-1}" in 1) part "node test/json.js out/json-test" "node test/updates.js out/updates-test $n" test/updates-real.sh "node test/sender.js out/sender-test $n" "node test/sound.js out/sound-test $n" "node test/soundmesh.js out/soundmesh-test $n" "node test/soundlocal.js out/soundlocal-test $n" "node test/deckmodel.js out/deckmodel-test $n" "node test/deck.js out/deck-test $n 100" "node test/decksys.js out/decksys-test $n" "node test/deckagents.js out/deckagents-test $n" "node test/desktopapps.js out/desktopapps-test $n" "node test/spaces.js out/spaces-test $n" "node test/appwindows.js out/appwindows-test $n" "node test/front.js out/front-test $n" "node test/safe.js out/safe-test" "node test/pairsync.js out/pairsync-test 900 $n" "node test/clip.js out/clip-test 200 $n" "node test/clip.js out/clip-test 200 $((n + 200))" "node test/clipone.js out/clipone-test 250 $n" "node test/fclip.js out/fclip-test 250 $n" \
+  "node test/layout.js out/layout-test $n" "node test/keys.js out/keys-test $n" "node test/presets.js out/presets-test $n" "node test/phonekvm.js out/phonekvm-test 600 $n" "node test/phonebridge.js out/phonebridge-test 180 $n" "node test/phoneapps.js out/phoneapps-test 150 $n" "node test/phoneview.js out/phoneview-test 90 $n" "node test/phonehub.js out/phonehub-test 150 $n" "node test/ancs.js out/ancs-test 100 $n" "node test/notifs.js out/notifs-test 63 $n" "node test/callaudio.js out/callaudio-test 160 $n" "node test/phonebackup.js out/phonebackup-test 120 $n" "node test/phoneout.js out/phoneout-test 120 $n" "node test/tether.js out/tether-test 80 $n" "node test/phonenet.js out/phonenet-test 100 $n" "node test/foldershare.js out/foldershare-test 100 $n" "node test/phonesave.js out/phonesave-test 60 $n" "node test/settings.js out/settings-test 600 $n" "node test/kvm.js out/kvm-test $n" "node test/kvm1.js out/kvm-test $n" "node test/layoutsync.js out/layoutsync-test $n" \
   "node test/pairing.js out/pairing-test 450 $seed" "node test/pairing.js out/pairing-test 450 $((seed + 450))" \
   "node test/pairing.js out/meshpair-test 300 $seed mesh" "node test/pairing.js out/meshpair-test 300 $((seed + 300)) mesh";; esac
-case "${2:-2}" in 2) out/kvminput-test || bad=1; part "node test/link.js out/guest-test $n" "node test/discovery.js out/finder-test $n" # by a real clock, with many at once: not beside the others
+case "${2:-2}" in 2) out/kvminput-test || bad=1; TWINDESK_LANE_LOSS=0.1 out/kvminput-test || bad=1 # one packet in ten lost
+  part "node test/obs.js out/obs-test $n" "node test/obs.js out/obs-test $((n + 1))" out/deckhere-test
+  part "node test/link.js out/guest-test $n" "node test/discovery.js out/finder-test $n" # by a real clock, with many at once: not beside the others
   part "node test/loopback.js out/loopback-test $n" "sh test/lane.sh $seed" "node test/links.js out/keeper-test $n" "node test/maclink.js out/solo-test $n" "node test/ble.js out/ble-test 300 $n" "node test/netlink.js out/netlink-test 5000 $n" "node test/pcscreen.js out/pcscreen-test $n";; esac
 case "${2:-3}" in 3) part "node test/turn.js out/turn-test 200 $n" "node test/wifi.js out/wifi-test 60 $n" "node test/adb.js out/adb-test $n" "node test/scrcpy.js out/scrcpy-test 80 $n" "node test/phonedrive.js out/phonedrive-test $n" "node test/oneport.js out/host-test" "node test/oneport.js out/meshhost-test '' mesh" "node test/server.js out/host-test" "node test/meshserver.js out/meshhost-test '' $n";; esac
 case "${2:-4}" in 4) test/files.sh "$seed" || bad=1;; esac

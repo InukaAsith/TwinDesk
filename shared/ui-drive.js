@@ -21,8 +21,11 @@
     const sw = UI.switch((v) => api.setDrive(v), { label: t('TwinDesk Drive') });
     const mainRow = UI.row(t('TwinDesk Drive'), '', [sw], { literalHint: true });
     const openBtn = UI.button(showLabel, () => api.openDriveFolder(), 'small');
-    const chooseBtn = UI.button(t('Change…'), () => api.pickDriveFolder(), 'small');
-    const resetBtn = UI.button(t('Default'), () => api.resetDriveFolder(), 'small');
+    // Another folder while it's on: what isn't in it is deleted on the other devices too.
+    let on = false;
+    const sure = () => !on || window.confirm(t('Files that aren’t in the new folder will be deleted on your other devices too (moved to their trash). Change the folder?'));
+    const chooseBtn = UI.button(t('Change…'), () => { if (sure()) api.pickDriveFolder(); }, 'small');
+    const resetBtn = UI.button(t('Default'), () => { if (sure()) api.resetDriveFolder(); }, 'small');
     const folderRow = UI.row(t('Location'), '', [resetBtn, chooseBtn, openBtn], { literalHint: true });
     const note = UI.note('warn', '', { literal: true });
     const card = UI.card(t('TwinDesk Drive'), [mainRow, folderRow, note], { cls: 'keep-on' });
@@ -178,6 +181,7 @@
       card.hidden = !d;
       if (!d) return;
       sw.set(d.on);
+      on = !!d.on;
       folderRow.setHint(tilde(d.folder));
       resetBtn.hidden = !d.custom;
       openBtn.disabled = !d.on;

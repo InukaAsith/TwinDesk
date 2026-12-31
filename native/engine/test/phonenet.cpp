@@ -40,8 +40,12 @@ int real(int port, const std::string &gsettings) {
   h.file = gsettings.empty() ? "" : gsettings + "/proxy.json";
   p = std::make_unique<PhoneNet>(loop, &loop, gsettings.empty() ? nullptr : SysProxy::gnome(&loop, "GNOME"), h);
   p->started();
-  const auto ask = [&] { p->message(Json{{"can", true}, {"state", "on"}, {"port", port}, {"addrs", Json::List{"127.0.0.2", "127.0.0.1"}}}); };
-  ask();
+#ifdef __APPLE__
+  const Json at = Json::List{"127.0.0.1"}; // nobody says no at 127.0.0.2 there
+#else
+  const Json at = Json::List{"127.0.0.2", "127.0.0.1"};
+#endif
+  p->message(Json{{"can", true}, {"state", "on"}, {"port", port}, {"addrs", at}});
   std::thread in([&] { // until its stdin ends
     while (std::cin.get() != EOF) {}
     loop.post([&] { std::cout << p->view().text() << std::endl, p.reset(), loop.stop(); });

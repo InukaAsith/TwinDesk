@@ -33,7 +33,7 @@ public:
 
   // file: the list; "": in memory only.
   Partials(Loop &loop, std::string file, Hooks hooks, int64_t keepMs = 7 * 86400000LL);
-  ~Partials() { save(), loop_.cancel(timer_); }
+  ~Partials() { save(), loop_.cancel(timer_), loop_.cancel(again_); }
   Partials(const Partials &) = delete;
   Partials &operator=(const Partials &) = delete;
   void save();
@@ -91,7 +91,9 @@ private:
   std::vector<std::pair<std::string, Small>> small_;
   std::map<std::string, std::vector<std::function<void()>>> moves_;
   std::string saved_;
-  int timer_ = 0;
+  int timer_ = 0, again_ = 0;
+  void away(const std::string &path);
+  std::vector<std::pair<std::string, int>> held_; // couldn't be removed, how often
 };
 
 // One file that comes in. Its receiver ends it with keep(), discard() or done().
