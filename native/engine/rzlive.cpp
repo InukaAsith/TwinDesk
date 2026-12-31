@@ -75,7 +75,7 @@ std::string der(const std::string &pem) { // a certificate's bytes; "": it can't
 Json addresses() { // this computer's, that the other one may reach
   Json o = Json::List{};
   net::addresses([&](const net::Address &a) {
-    if (o.list().size() < 8 && a.ip >> 16 != 0xa9fe) o.push(std::to_string(a.ip >> 24) + "." + std::to_string(a.ip >> 16 & 255) + "." + std::to_string(a.ip >> 8 & 255) + "." + std::to_string(a.ip & 255));
+    if (a.running && o.list().size() < 8 && a.ip >> 16 != 0xa9fe) o.push(std::to_string(a.ip >> 24) + "." + std::to_string(a.ip >> 16 & 255) + "." + std::to_string(a.ip >> 8 & 255) + "." + std::to_string(a.ip & 255));
   });
   return o;
 }

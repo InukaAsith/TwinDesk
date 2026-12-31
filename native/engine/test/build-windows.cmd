@@ -34,7 +34,7 @@ lib /nologo /out:out\engine.lib out\e\*.obj ..\tdfast\target\release\tdfast.lib 
 set "libs=/LIBPATH:"%OPENSSL%\lib\VC\x64\MT" libssl_static.lib libcrypto_static.lib ws2_32.lib iphlpapi.lib crypt32.lib bcrypt.lib gdi32.lib advapi32.lib user32.lib ntdll.lib userenv.lib winmm.lib qwave.lib winhttp.lib shell32.lib synchronization.lib ole32.lib windowscodecs.lib"
 %cc% /I"%OPENSSL%\include" /Foout\engine.obj engine.cpp || exit /b 1
 link /nologo /MANIFEST:NO /OUT:out\engine.exe out\engine.obj out\engine.res out\engine.lib %libs% || exit /b 1
-%cc% /I"%OPENSSL%\include" /Foout\app.obj app.cpp || exit /b 1
+%cc% /bigobj /I"%OPENSSL%\include" /Foout\app.obj app.cpp || exit /b 1
 link /nologo /MANIFEST:NO /OUT:out\twindesk-engine.exe out\app.obj out\engine.res out\engine.lib %libs% || exit /b 1
 rem The login screen's program (machine.cpp), which the Full KVM service starts.
 %cc% /I"%OPENSSL%\include" /Foout\machine.obj machine.cpp || exit /b 1

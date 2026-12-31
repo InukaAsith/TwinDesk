@@ -156,7 +156,7 @@ const http = require('http');
 const program = process.argv[2];
 const top = fs.mkdtempSync(path.join(os.tmpdir(), 'td-webhost-'));
 process.on('exit', () => fs.rmSync(top, { recursive: true, force: true }));
-const PORTS = 20000 + (process.pid % 9000) * 6, sleep = (ms) => new Promise((ok) => setTimeout(ok, ms));
+const PORTS = 10000 + (process.pid % 9000) * 6, sleep = (ms) => new Promise((ok) => setTimeout(ok, ms));
 
 class Side {
   constructor(name, of) {

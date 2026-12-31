@@ -5,6 +5,7 @@
 #include <cmath>
 #include <dwmapi.h>
 #include <propsys.h>
+#include <shellapi.h>
 #include <shlobj.h>
 #include <shobjidl.h>
 #include <windowsx.h>
