@@ -106,6 +106,9 @@ function make(dir, several) {
   // The pointer's half is phonekvm.js's.
   b._kvmEnd = (tell) => { b.kvm = null; if (!tell) say('leave'); };
   b._goHome = b._hover = () => {};
+  // Different on purpose: a look that waited for adb to come back stops when another has begun meanwhile. Today's goes on beside it, two at once.
+  const rests = b.rest.poll.bind(b.rest);
+  b.rest.poll = async () => (await rests()) || !!b.polling;
   b.rest.woke = () => { say('use', b.rest.back); b.rest.back = false; };
   b.known = new Set(chance(0.4) ? ['p'] : []);
   if ((o.quiet = chance(0.12))) o.settings.phone = { input: 'phone', inputPicked: true, adbHold: false };

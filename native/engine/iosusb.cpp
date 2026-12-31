@@ -188,7 +188,7 @@ void IosUsbScreen::begin(bool control, Done done) {
       const Scrcpy::Why w = !never.empty() ? Scrcpy::Why{never, "", Json()} : Scrcpy::Why{r->error.empty() ? "the screen capture stopped (" + (code < 0 ? "null" : std::to_string(code)) + ")" : r->error, r->error, Json()};
       return done(&w);
     }
-    if (run_ == r) shutNow(r->error.empty() ? "stopped" : r->error);
+    if (run_ == r) shutNow(!never.empty() ? never : r->error.empty() ? "stopped" : r->error);
   });
   r->one = usb_.run.start(c, std::move(h));
 }
