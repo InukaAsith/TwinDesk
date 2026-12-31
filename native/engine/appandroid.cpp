@@ -210,13 +210,17 @@ struct AppAndroid::Window final : PhoneWindow {
   struct Stream { // its picture and sound, on the thread for them
     std::function<void(const char *, const Json &)> tell; // none: its page isn't there yet
     std::vector<std::pair<const char *, Json>> early;
+    std::unique_ptr<PhonePicture> iphone; // … and an iPhone's on its way there
     void operator()(const char *what, Json m) { tell ? tell(what, m) : void(early.size() < 2000 ? early.emplace_back(what, std::move(m)) : early.back()); }
   };
   const std::shared_ptr<Stream> stream = std::make_shared<Stream>();
-  std::shared_ptr<bool> alive = std::make_shared<bool>(true);
+  std::shared_ptr<bool> alive = std::make_shared<bool>(true), turned; // turned: an iPhone's; whether it's made H.264 now
 
   Window(AppAndroid &a, int n) : app(a), id(n) {}
-  ~Window() override { app.windows_.erase(id); }
+  ~Window() override {
+    app.windows_.erase(id);
+    if (turned) app.shared_->shows->post([s = stream] { s->iphone.reset(); }); // it's that thread's
+  }
 
   void happened(const char *what) {
     app.p_.loop.post([a = &app, w = std::weak_ptr<bool>(alive), id = id, what] { if (!w.expired()) a->views_->window(id, what); });
@@ -281,9 +285,14 @@ struct AppAndroid::Window final : PhoneWindow {
 
 // ---- all of it ----
 
+IosUsb &AppAndroid::Shared::iphones() {
+  if (!usb) usb = cables();
+  return *usb;
+}
 AppAndroid::Shared::Shared(Loop &loop, const fs::path &app, std::function<void(const std::string &)> log) {
   Adb::Options a;
   const auto a_log = log;
+  cables = [&loop, app, log] { return std::make_unique<IosUsb>(loop, IosPlaces::here((app / "..").u8string()), IosRun::real(loop), [log](const std::string &s) { log("[ios] " + s); }); };
   a.where = places_(app), a.exists = there, a.log = std::move(log);
   a.found = [this] {
     const auto l = found;
@@ -391,6 +400,33 @@ AppAndroid::AppAndroid(AppPart part, Hooks h, std::shared_ptr<Shared> shared) : 
     return l.size() == 1 ? fs::u8path(l[0]).filename().u8string() : std::to_string(l.size()) + " items";
   };
   v.wifi = h_.wifi;
+  if (h_.relay) v.cable = h_.cable;
+  v.usbScreen = h_.usbScreen;
+  if (kOs == PhoneKvm::Mac)
+    v.iphones = [this](std::function<void(const Json &)> done) {
+      shared_->iphones().list([done = std::move(done)](std::vector<IosDevice> l) {
+        Json o = Json::List{};
+        for (const IosDevice &d : l) {
+          Json x{{"id", d.id}, {"name", d.name}};
+          if (d.control) x.set("control", *d.control);
+          o.push(std::move(x));
+        }
+        done(o);
+      });
+    };
+  v.h264 = [this](int id, std::function<void(const std::string &)> ended) {
+    const auto x = windows_.find(id);
+    if (x == windows_.end() || !x->second->turned) return false;
+    if (std::exchange(*x->second->turned, true)) return false;
+    shared_->shows->post([s = std::weak_ptr<Window::Stream>(x->second->stream), on = std::weak_ptr<bool>(x->second->turned), &loop = p_.loop, ended = std::move(ended)] {
+      const auto its = s.lock();
+      if (!its || !its->iphone) return;
+      its->iphone->h264([on, &loop, ended](const std::string &why) { // from there; the window may be gone
+        loop.post([on, ended, why] { if (const auto o = on.lock()) *o = false, ended(why); });
+      });
+    });
+    return true;
+  };
   v.vcam = [] { return false; };
   v.log = p_.log;
   Json s = p_.settings();
@@ -537,6 +573,24 @@ std::shared_ptr<PhoneShow> AppAndroid::show(int id, const PhoneViews::Want &w, P
     };
     n.send = p_.tell;
     return std::make_shared<NativeShow>(p_.loop, natives_, w, std::move(h), std::move(t), std::move(n));
+  }
+  if (w.kind == "usb" || w.kind == "relay") { // it comes on the main one, and is made what the page takes on theirs
+    ShowTo t;
+    t.log = p_.log;
+    const auto its = x == windows_.end() ? nullptr : x->second->stream;
+    if (its) {
+      if (!x->second->turned) x->second->turned = std::make_shared<bool>(false);
+      const bool iphone = w.kind == "usb" || !w.relay["os"].is("android");
+      shared_->shows->post([its, picture, iphone, on = shared_->shows.get(), &loop = p_.loop, log = p_.log, w = std::weak_ptr<bool>(alive_)] {
+        if (its->iphone) return; // started again: what's converted goes on
+        its->iphone = std::make_unique<PhonePicture>(PhonePicture::real(on->loop(), [&loop, log, w](const std::string &s) { loop.post([log, w, s] { if (!w.expired()) log(s); }); }), picture, iphone);
+      });
+    }
+    t.video = [its = std::weak_ptr<Window::Stream>(its), &on = *shared_->shows](Scrcpy::Frame &&f) {
+      on.post([its, f = std::make_shared<Scrcpy::Frame>(std::move(f))] { if (const auto s = its.lock()) s->iphone->frame(std::move(*f)); });
+    };
+    if (w.kind == "usb") return std::make_shared<IosUsbScreen>(shared_->iphones(), IosUsbScreen::options(w), std::move(h), std::move(t));
+    return h_.relay(w.relay, std::move(h), std::move(t));
   }
   const auto make = [to, picture, &loop = p_.loop, log = p_.log, w = std::weak_ptr<bool>(alive_)](std::function<bool()> opus) {
     ShowTo t;

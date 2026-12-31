@@ -872,6 +872,19 @@ void PhoneViews::input(const V &v, const Json &m) {
     const auto [cw, ch] = v->chrome;
     return v->win->place({b.x, b.y, b.h - ch + cw, b.w - cw + ch}, false);
   }
+  if (t.is("h264") && os_ == Linux) {
+    const auto s = v->show;
+    if (!s || s->closed() || !(v->relay || !v->usb.empty()) || !h_.h264) return;
+    const bool began = h_.h264(v->id, safe([this, v](const std::string &why) {
+      if (v->gone || !here(v)) return;
+      if (h_.log) h_.log("[phone] " + v->title + ": ffmpeg: " + why);
+      static const char *const none = "Install ffmpeg to see an iPhone’s screen on this computer";
+      send(*v, "status", why == "missing" ? Json{{"error", none}, {"errorKey", none}} : Json{{"error", why}});
+    }));
+    if (!began) return;
+    if (h_.log) h_.log("[phone] " + v->title + ": no HEVC decoding here, H.264 through ffmpeg");
+    return s->simple(Scrcpy::ResetVideo); // from a keyframe
+  }
   if (t.is("full") && os_ != Mac) { // only the picture, black around it
     const bool on = !v->win->full();
     v->win->full(on);
