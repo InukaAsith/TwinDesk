@@ -6,7 +6,7 @@ const fs = require('fs');
 const path = require('path');
 const Module = require('module');
 const [dir, id, name, os] = process.argv.slice(2);
-const ROOT = path.join(__dirname, '../../..'), WS = process.env.WS_MODULE;
+const ROOT = path.join(__dirname, '../../..'), WS = path.resolve(process.env.WS_MODULE || path.join(__dirname, '../out/node_modules/ws'));
 const load = Module._load;
 Module._load = function (n, ...r) { return n === 'electron' ? { app: { getPath: () => dir } } : load.call(this, n === 'ws' ? WS : n, ...r); };
 const say = (m) => process.stdout.write(`${JSON.stringify(m)}\n`);
