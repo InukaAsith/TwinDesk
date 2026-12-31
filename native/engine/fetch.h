@@ -17,12 +17,17 @@ public:
     int ms = 0; // over after this long, whatever came; 0: only when nothing comes for a minute
     std::string file; // what a good answer has goes there; else into Answer::body
     size_t most = 8 * 1024 * 1024; // of a body in memory
+    std::string method = "GET", body; // anything but a plain GET: never through a redirect to somewhere else with it
+    bool sends = false; // it has a body, an empty one too
+    int hops = 10; // redirects it follows; 0: none, the answer is the redirect itself
     bool plain = false; // http:// too: tests. Never on the way from https://
   };
   struct Answer {
     int status = 0; // 0: none came, see error
     std::string body, sha256, error; // error: with a status too when it broke off. sha256: of the file, small letters
     uint64_t got = 0;
+    std::vector<std::pair<std::string, std::string>> headers; // names in small letters
+    std::string url; // where it came from in the end
     bool ok() const { return status >= 200 && status < 300 && error.empty(); }
   };
   using Progress = std::function<void(uint64_t got, uint64_t length)>; // of a file: every two hundredth. length: 0 when they don't say
@@ -40,6 +45,8 @@ public:
     explicit Into(State &s) : s_(s) {}
     bool head(int status, uint64_t length); // the last one, after redirects; false: stop
     bool data(const char *b, size_t n); // false: stop
+    void header(const std::string &line); // "Name: value"; a status line starts them anew
+    void from(const std::string &url);
     bool ended() const; // nobody waits for it any more
 
   private:

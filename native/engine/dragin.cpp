@@ -4,6 +4,7 @@
 #include "js.h"
 #include "places.h"
 #include "posix.h"
+#include <cstring>
 #include <algorithm>
 #include <filesystem>
 #include <openssl/evp.h>
@@ -115,7 +116,7 @@ struct DragIn::Placer {
       at = final(rel);
       if (!(why = places::folder(places::dir(at))).empty()) return why;
       why = places::place(tmp, at);
-      if (why.compare(0, 6, "EEXIST")) return why;
+      if (why.compare(0, strlen(places::kTaken), places::kTaken)) return why;
       if (rel.find('/') == std::string::npos) tops.erase(rel), placed.pop_back(); // somebody took the name this moment
     }
     return why;

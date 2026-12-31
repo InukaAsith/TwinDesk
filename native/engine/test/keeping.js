@@ -107,7 +107,7 @@ let bad = 0;
 function check(what, a, b) {
   try { assert.deepStrictEqual(shown(b, dirs.cpp), shown(a, dirs.js)); assert.deepStrictEqual(inside(dirs.cpp), inside(dirs.js)); return true; } catch (e) { bad++; console.log(`FAIL ${what}: ${String(e.message).slice(0, 1800)}`); return false; }
 }
-const code = (fn) => { try { fn(); return ''; } catch (e) { return `${e.code}: `.slice(0, 6); } };
+const code = (fn) => { try { fn(); return ''; } catch (e) { return e.code === 'EEXIST' ? 'alread' : `${e.code}: `.slice(0, 6); } }; // alread: places' words for it, "already there"
 
 async function places() {
   fresh();
@@ -134,7 +134,7 @@ async function places() {
   if (process.platform === 'linux' && fs.existsSync(shm) && fs.statSync(shm).dev !== fs.statSync(base).dev) {
     const far = path.join(shm, `tdkeep-${process.pid}`), b = crypto.randomBytes(3 * MB + 5);
     fs.writeFileSync(far, b);
-    assert.strictEqual(await ask('place', { p: far, to: at(dirs.cpp, 'a.txt') }), 'EEXIST');
+    assert.strictEqual(await ask('place', { p: far, to: at(dirs.cpp, 'a.txt') }), 'alread');
     assert.strictEqual(await ask('place', { p: far, to: at(dirs.cpp, 'far') }), '');
     assert.ok(!fs.existsSync(far) && fs.readFileSync(at(dirs.cpp, 'far')).equals(b));
     fs.rmSync(at(dirs.cpp, 'far'));

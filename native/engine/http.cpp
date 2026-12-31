@@ -184,7 +184,7 @@ void Wire::soon() {
 
 void Wire::wants() {
   if (dead_ || fd_ < 0) return;
-  loop_.want(fd_, !connecting_ && (!open_ || !paused_ || readForWrite_), connecting_ || writeForRead_ || (open_ && waiting_ && !readForWrite_));
+  loop_.want(fd_, !connecting_ && !theirs_ && (!open_ || !paused_ || readForWrite_), connecting_ || writeForRead_ || (open_ && waiting_ && !readForWrite_));
 }
 
 void Wire::ready() {
@@ -220,7 +220,7 @@ void Wire::ready() {
 
 void Wire::readSome() {
   char b[16384];
-  for (size_t total = 0; !dead_ && !paused_;) {
+  for (size_t total = 0; !dead_ && !paused_ && !theirs_;) {
     if (total >= kTurn) return soon();
     int n;
     net::clear();
@@ -231,17 +231,26 @@ void Wire::readSome() {
         const int e = SSL_get_error(ssl_.get(), n);
         if (e == SSL_ERROR_WANT_READ) return wants();
         if (e == SSL_ERROR_WANT_WRITE) return writeForRead_ = true, wants();
+        if (e == SSL_ERROR_ZERO_RETURN && half()) return;
         return gone(e == SSL_ERROR_ZERO_RETURN ? "" : e == SSL_ERROR_SYSCALL && net::error() ? netError(net::error()) : "socket hang up");
       }
     } else {
       n = int(net::recv(fd_, b, sizeof b));
       if (n < 0 && net::error() == EINTR) continue;
       if (n < 0 && net::again(net::error())) return wants();
+      if (!n && half()) return;
       if (n <= 0) return gone(n ? netError(net::error()) : "");
     }
     total += size_t(n), still_ = 0;
-    if (!ending_ && onData) onData({b, size_t(n)});
+    if ((!ending_ || onHalf) && onData) onData({b, size_t(n)});
   }
+}
+bool Wire::half() {
+  if (!onHalf) return false;
+  theirs_ = true;
+  if (!ending_) onHalf();
+  if (!dead_) ending_ && out_.empty() ? gone("") : wants();
+  return true;
 }
 
 void Wire::write(std::string b) {
@@ -278,6 +287,7 @@ void Wire::flush() {
     ERR_clear_error();
     if (ssl_) SSL_shutdown(ssl_.get());
     net::half(fd_);
+    if (theirs_) return gone("");
   }
   wants();
 }
@@ -291,8 +301,8 @@ void Wire::pause(bool on) {
 
 void Wire::end() {
   if (ending_ || dead_) return;
-  ending_ = true, paused_ = false;
-  idle(kEndMs);
+  ending_ = true;
+  if (!onHalf) paused_ = false, idle(kEndMs);
   if (open_) flush();
   soon();
 }
@@ -336,6 +346,16 @@ std::string Wire::fingerprint() const {
   unsigned char h[EVP_MAX_MD_SIZE];
   unsigned n = 0;
   return c && X509_digest(c.get(), EVP_sha256(), h, &n) ? toHex({reinterpret_cast<char *>(h), n}) : "";
+}
+
+std::string Wire::certificate() const {
+  if (!ssl_) return "";
+  std::unique_ptr<X509, decltype(&X509_free)> c(SSL_get1_peer_certificate(ssl_.get()), X509_free);
+  unsigned char *b = nullptr;
+  const int n = c ? i2d_X509(c.get(), &b) : 0;
+  std::string o(n > 0 ? reinterpret_cast<char *>(b) : "", n > 0 ? size_t(n) : 0);
+  OPENSSL_free(b);
+  return o;
 }
 
 // ---- one that's on another thread ----

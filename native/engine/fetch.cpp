@@ -3,6 +3,7 @@
 #include "disk.h"
 #include <atomic>
 #include <cerrno>
+#include <cstring>
 #include <filesystem>
 #include <openssl/evp.h>
 #include <thread>
@@ -52,6 +53,17 @@ bool Fetch::Into::head(int status, uint64_t length) {
   if (!s_.file) return s_.broke(fileError(errno, "open", s_.ask.file));
   EVP_DigestInit_ex(s_.hash.get(), EVP_sha256(), nullptr);
   return true;
+}
+void Fetch::Into::from(const std::string &url) { s_.a.url = url; }
+void Fetch::Into::header(const std::string &line) {
+  if (line.rfind("HTTP/", 0) == 0) return s_.a.headers.clear();
+  const size_t at = line.find(':');
+  if (at == std::string::npos || !at) return;
+  std::string name = line.substr(0, at), v = line.substr(at + 1);
+  for (char &c : name) if (c >= 'A' && c <= 'Z') c = char(c | 32);
+  while (!v.empty() && strchr(" \t\r\n", v.back())) v.pop_back();
+  v.erase(0, std::min(v.find_first_not_of(" \t"), v.size()));
+  s_.a.headers.emplace_back(std::move(name), std::move(v));
 }
 bool Fetch::Into::data(const char *b, size_t n) {
   if (s_.ended) return false;

@@ -12,6 +12,8 @@ public:
   struct Result {
     int code = -1; // -1 too when it couldn't be started, was ended, or said too much
     std::string out, err; // err: when it said nothing there but failed, why in words
+    int signal = 0; // what ended it, where there are signals
+    bool started = false;
   };
   struct Options {
     int ms = 0; // ended after this long; 0: never
@@ -21,6 +23,9 @@ public:
     std::function<void(const std::string &)> out, err; // each piece as it comes, instead of in the result
     bool flow = false; // out: not read on while much of it hasn't got there yet, nor while it's paused
     std::function<void()> drain; // most of what write() was given has gone
+    std::string cwd; // "": ours
+    std::optional<std::vector<std::string>> env; // "NAME=value", instead of ours
+    std::function<void(int64_t)> up; // it runs: its pid
   };
   using Done = std::function<void(const Result &)>;
 
@@ -34,8 +39,10 @@ public:
   void write(std::string b); // hold: more for its stdin
   size_t waiting() const; // of that, what hasn't gone yet
   void pause(bool on); // flow
+  void kill(); // end(), and no waiting for one that won't
 
   static bool alone(const std::vector<std::string> &command); // started and forgotten: it outlives us
+  static bool aloneIn(const std::vector<std::string> &command, const std::string &cwd, const std::optional<std::vector<std::string>> &env);
 
   struct State;
 
