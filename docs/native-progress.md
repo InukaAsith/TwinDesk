@@ -325,7 +325,7 @@ JavaScript and aren't counted. Claim one as in rule 1.
 | `iphone-apps` | Signing and putting apps on phones (2300) | `shared/{iossign,iossign-host,devlocal,ios-ddi,apkinstall}.js` | `iphone-cable` | `native-phones`: written, tested on Linux |
 | `plugins` | Plugins, and the interface for other apps (6200): the host, the store and the Local API are written (the host on the branch); what the store's plugins use of the computer and of TwinDesk isn't yet | `shared/plugin*.js`, `shared/{localapi,layout-api,mesh-control-api}.js` | `swap` | `native-files` |
 | `web-host` | The browser version's server (1800) | `shared/web/*.js` | – | `native-web-host`: written and tested on Linux, waiting for Windows' and the Mac's checks |
-| `unlock` | Unlocking and locking: from a phone, by nearness, Linux' login screen (2400) | `shared/fullkvm/*`, `linux/fullkvm/service.js`, `shared/{unlock-client,proximity-lock*,locksync}.js` | – | `native-unlock`: the checks, both sides, nearness and Lock together are written and tested; the service and its link written, not tested; the managers, the question's window and the machine node to come |
+| `unlock` | Unlocking and locking: from a phone, by nearness, Linux' login screen (2400) | `shared/fullkvm/*`, `linux/fullkvm/service.js`, `shared/{unlock-client,proximity-lock*,locksync}.js` | – | `native-unlock`: **written, tested on Linux**, see *Handover* |
 | `cameras` | The virtual camera, a camera shared, photos from a phone (1600) | `*/vcam.js`, `shared/{vcam*,cam-multi,camshare,camera-*,phonephoto}.js` | `phones-adb` | `native-phones` |
 | `terminals` | Terminals and SSH (1500) | `*/{terminal,sshd}.js`, `mac/ssh-client.js`, `shared/term-*.js` | – | session 3, `native-web-host` |
 | `windows-apps` | Moving windows between computers, Mac Spaces, what runs, monitors' own apps and bars (2600) | `*/{movewin,activity,monitor-*}.js`, `shared/{movewin,mac-spaces}.js`, `mac/{space-switch,display-shots}.js` and `*/pcapps.js`, `mac/appsend.js`, `shared/{browsertabs,docfind}.js` | – | `native-windows-apps`; KDE's own moving on Wayland: `native-wayland`, written |
@@ -463,6 +463,8 @@ release tags for the old clients: `git fetch --tags`.
   length must be plain digits; what follows a close in the same bytes is dropped; a title cut in the middle of an emoji loses it whole.
 - `iossign`: the keyring is asked without waiting for it, so "Keep a copy" shows up a moment after the switch, and an automatic refresh that needs the copy starts then. An IPA being kept is under its name only when it's whole. A copy
   from before its dates were written down that has run out isn't offered as a saved session. A sign-in server's address with `/.` or odd signs in it is refused.
+- **Unlocking:** a key whose curve isn't named is refused; a session with the service ends when more than 16 MB wait or a line is over 4 MB. The installer doesn't fall
+  back to running a whole AppImage it can't unpack. The machine program at the login screen writes only the settings that changed, today's writes all of them.
 
 ## Joined to the app, and not
 
@@ -668,7 +670,6 @@ Windows' and the Mac's compilers take it. GitHub's machines were still queued wh
   kept through another size, a killed capture, a new connection and WebRTC, asked again after Stop, a person who says no, the desktop ending it, a desktop that
   remembers nothing, and none at all; the memory checkers on. Extend's monitor on a real Sway.
 - **Not tested:** a real KDE or GNOME (KWin, their portals and Mutter's monitor are stand-ins), X11's virtual monitor and NVIDIA's on a real card, two real computers.
-- **Next:** `system-bits`, then `unlock`.
 
 ### system-bits
 
@@ -691,6 +692,27 @@ well, not only with several. An older version drops what it doesn't know and pla
   is told `PhoneRemote::off()` on `remote.hello`. `helper` is the mouse: it belongs on input's own thread, not the main one. `laser` is `AppLaser::set`.
 - **Tested:** the same made-up settings, answers, firewalls, devices, messages and clicks to it and to today's code, each main.js's own menu among them; the pad's
   driver with a program in its place. **Not tested:** a real tray, `pkexec`, UAC, a real firewall, a controller, ViGEm, the laser's window, a phone.
+
+### unlock
+
+**`native-unlock`** (`native-system-bits` is in it): all of `unlock`, written and tested on Linux. Each class says at its top what it's given.
+
+- **Unlocking this computer** (`UnlockHost`, `UnlockKeys`) and **others** (`UnlockClient`): messages `unlock.*` to `took()`, a session to `welcome()` and `closed()`.
+  The service is asked through `kvm_->request` and `kvm_->helper`.
+- **Locking by nearness** (`ProximityGuard` in `proximitylock`) and **Lock together** (`LockSync`). The question before it locks is `AppLockPrompt`: its `show`,
+  `update` and `hide` are the guard's hooks of the same names.
+- **Full KVM** (`FullKvm`): `watch()` once at the start in the Full KVM edition; what the page sends on `fullkvm` goes to `op()`; the page's preload is `fullkvm/preload.js`.
+  With it on, the crossing's helper is the service: give `KvmInput::Options::makeHelper` a `FullKvmHelper`. The service takes one client at a time, so nothing else may connect to it.
+- **Two programs of their own**, both made by `build-linux.sh`: `twindesk-fullkvmd` (the service, root's) and `twindesk-machine` (`machine.cpp`, today's
+  `headless.js`: the login screen; also Windows). Packages have to carry them, `fullkvm-install.sh` and `pam_twindesk.so`. Windows' `Service.cs` starts
+  `<runtime> "<headless.js>"`: its runtime path has to become `twindesk-machine.exe`, which ignores the argument.
+- **Two things of today's Linux nobody had moved** (`desktopinput`): following the desktop's own mouse speed on Wayland, and switching Fcitx 5 and IBus for the
+  other side's language. `KvmInput` does both by itself now.
+- **For main:** `app.cpp`'s `p.welcome` tells every address and no Tailscale one. Today's tells up to three of real adapters, and `tail`: use
+  `lanaddrs::welcome(w, server_->port())` (`lanaddrs.h`); `AppSeveral` does already. The Mac gives a computer that dials it `direct`.
+- **Tested** against today's code: phones and computers that unlock with real keys, and lie; the service as a whole program beside today's; the installer really run as
+  root, in a covered `/etc`; the login screen's program whole beside today's, with devices that connect, drive, are driven and unlock.
+- **Not tested:** a real login screen, real PAM, Windows' service and credential provider, `twindesk-machine.exe`, a real phone, `pkexec`, UAC, a desktop with Fcitx or IBus.
 
 ### windows-apps
 
