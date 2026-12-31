@@ -761,7 +761,11 @@ besides is the disk on a thread of its own. Main decides which stays. The owner'
   real Apple ID or iPhone. `apkinstall` is in `appandroid`, `devlocal` was session 3's. **To join it:** `sign.*` messages go to `sign().message`, a session's start and end to `welcome` and `closed`, the page's actions to `act` and `pickIpa`, `view()` is what
   it shows. The vault (it may ask to unlock the keyring) has a thread of its own, big files are copied on the disk's.
 - **Windows:** `far` and `near` are taken by its headers: don't call anything that.
-- **Next:** an iPhone's screen in `phoneview` (`Want::kind` `usb`, `relay`), and what GitHub finds on Windows and the Mac.
+- **An iPhone's screen in a window is in `appandroid`** (`Want::kind` `usb`, `relay`): `phonepicture` (`PhonePicture`) is `hevc-h264.js` and what `phoneview.js` does around it, on the pictures' thread; `test/phonepicture.js`, with the real ffmpeg too. The Mac's
+  own cables work with one device already (`Shared::iphones()`, made when first asked for). **To join the rest, with several devices:** `AppAndroid::Hooks::cable`, `usbScreen` and `relay` from `IosMesh` and `AndroidRelay` (iPhone's first), both on
+  `Shared::iphones()`; `IosMesh`'s `borrow` is `AppAndroid::usbSession`, `openCable` and `openRelay` are there too. Without them everything is as before. On the main thread still: taking the bytes of these pictures in, not what's done with them.
+- **Tests on Linux, 31 December:** `app-android`, `app-phone`, `app-iphone`, `app-phones` pass with all of this in. No real iPhone, cable or relay between two computers yet.
+- **Next:** what GitHub finds on Windows and the Mac.
 
 Branch `native-phones`, with `native` merged in. What's in `native` already stands by itself; the newer pieces are **ready to merge** once GitHub has passed on Windows and the Mac. Part 1 of the suite passed on Linux (seed 412345) before `6e94eb55` was merged in, and is running again with it.
 
