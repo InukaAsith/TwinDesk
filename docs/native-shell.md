@@ -48,4 +48,20 @@ Not here yet on Linux: `desktopCapturer` and WebRTC in the pages (WebKitGTK has 
 `protocol.handle` (what plugins stream to their pages), global shortcuts, the tray's click, positions on Wayland, KWallet.
 On Windows: `sharedTexture` (the picture goes through the browser's own capture instead), monitors only in
 `desktopCapturer`, `protocol.handle`.
-The Mac's shell (WKWebView) comes next.
+
+On the Mac (`native/shell/mac`: `main.mm` the program and its run loop, `window.mm` a window with its page, `system.mm` the rest):
+
+    native/shell/build-mac.sh                   out/TwinDesk Shell.app, and out/twindesk-shell, a link into it; ASAN=1 with the checkers
+    native/shell/out/twindesk-shell --app=mac
+    native/shell/test/run-mac.sh
+    WS_MODULE=<ws> node native/shell/test/app-mac.js     today's whole Mac app under it, with a stand-in device
+
+- macOS 12 and later. Below 14, every page but a plugin's shares one store of what pages remember (WebKit has no others there).
+- A window has the system's title bar also without a frame, as Electron's: round corners, a shadow, full screen.
+- Keys an open viewer takes (`before-input-event`) are held in the shell until the engine has said whether the page and the menus get them.
+- What the engine asks goes on while a menu is open or a window is dragged (`Shell::post`): each job lets the next one in first.
+- Notifications need a `.app` (the system knows a program by it); run otherwise they say `failed`.
+- `safeStorage` uses Electron's own password in the Keychain, so what's saved is readable both ways. macOS asks once whether this program may use it.
+
+Not here yet on the Mac: `desktopCapturer` and `getDisplayMedia` in the pages (the native viewers replace it), `protocol.handle`, a plugin's page
+inside another window (`WebContentsView`), `setIgnoreMenuShortcuts`, `setJumpList`.

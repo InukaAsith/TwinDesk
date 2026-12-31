@@ -63,7 +63,7 @@ std::string bare(const std::string &url) {
 
 } // namespace
 
-AppNotifs::AppNotifs(AppPart part, Board &board, std::function<void(const Json &)> click)
+AppNotifs::AppNotifs(AppPart part, Board &board, std::function<void(const Json &)> click, std::function<void(const Json &)> fresh, std::function<void()> cleared)
     : p_(std::move(part)), click_(std::move(click)), copy_([&board](const std::string &t) { board.putText(t, [](bool) {}); }),
       codes_(p_.loop, {[&board](const std::string &t) { board.putText(t, [](bool) {}); }, [&board](std::function<void(const std::string &)> fn) { board.text([fn = std::move(fn)](std::optional<std::string> t) { fn(t.value_or("")); }); }}) {
   const std::filesystem::path icon = p_.app / "assets" / "sidebar-icon@2x.png";
@@ -87,6 +87,7 @@ AppNotifs::AppNotifs(AppPart part, Board &board, std::function<void(const Json &
   pop_ = std::make_unique<NotifPop>(p_.loop, kOs == Notifs::Windows, std::move(o));
 
   Notifs::Hooks h;
+  h.fresh = std::move(fresh), h.cleared = std::move(cleared);
   h.settings = [this]() -> const Json & { return p_.settings()["notifs"]; };
   h.save = [this](const Json &x) { p_.keep("notifs", x); };
   h.peers = [this] {

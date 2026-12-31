@@ -8,6 +8,8 @@
 #include "appnear.h"
 #include "appnotifs.h"
 #include "appphone.h"
+#include "chats.h"
+#include "history.h"
 #include "board.h"
 #include "clipone.h"
 #include "crypto.h"
@@ -257,6 +259,8 @@ private:
     b.quiet = [this](const std::string &t) { return notifs_ && notifs_->quiet(t); };
     b.popup = [this](const Json &m) { hud_->show("driven", m); };
     b.log = [this](const std::string &x) { log(x); };
+    b.remembered = [this](const clip::Item &i) { if (history_) history_->remembered(i); };
+    b.cleared = [this] { if (history_) history_->cleared(HistoryKeeper::Clip); };
     clip_ = std::make_unique<ClipOne>(loop_, *board_, kWin ? ClipOne::Windows : ClipOne::Linux, b);
     if (kWin) board_->watch(true), clip_->watching(true);
     clip_->apply();
@@ -343,7 +347,9 @@ private:
     out();
     decks();
     looksForNew();
-    notifs_ = std::make_unique<AppNotifs>(part(), *board_, [this](const Json &) { missing("openNotifiedApp"); });
+    notifs_ = std::make_unique<AppNotifs>(part(), *board_, [this](const Json &) { missing("openNotifiedApp"); }, [this](const Json &l) { if (history_) history_->fresh(l); },
+      [this] { if (history_) history_->cleared(HistoryKeeper::Notifs); });
+    kept();
     nearby(me.fp);
     iphone();
     helper_->start(), kvm_->start();
@@ -359,6 +365,28 @@ private:
       save(), push();
     };
     return p;
+  }
+  // Keep history: what was copied and the notifications, encrypted. And the chats of a phone's apps.
+  void kept() {
+    HistoryKeeper::Hooks h;
+    h.post = [this](std::function<void()> fn) { loop_.post(std::move(fn)); };
+    h.now = [] { return int64_t(std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::system_clock::now().time_since_epoch()).count()); };
+    h.clips = [this] { return clip_->recent(); };
+    h.putClips = [this](std::function<std::vector<clip::Item>(std::vector<clip::Item>)> fn) { clip_->recent(std::move(fn)); };
+    h.size = [this] { return settings_["clipboard"]["historySize"].num(); };
+    h.notifs = [this] { return notifs_->all().history(); };
+    h.putNotifs = [this](Json l) { notifs_->all().history(std::move(l)); };
+    h.change = [this] { push(); };
+    historySafe_ = std::make_unique<Safe>(Safe::here("TwinDesk", data_));
+    history_ = std::make_unique<HistoryKeeper>(data_, HistKeep::wrap(*historySafe_), h);
+    Chats::Hooks c;
+    c.want = [this] { return settings_["ui"]["chats"].yes(); };
+    c.who = [this] { return isPhone() ? now()->deviceId : ""; };
+    c.send = [this](const std::string &, const Json &m) { return now() ? tell(m), true : false; };
+    c.change = [this] { push(); };
+    c.away = [this](std::function<void()> job) { box_->disk().run([job = std::move(job)]() -> std::function<void()> { return job(), [] {}; }); };
+    c.log = [this](const std::string &x) { log(x); };
+    chats_ = std::make_unique<Chats>(loop_, true, data_, c);
   }
   // Bluetooth, for a device that isn't on this network, and Wi-Fi made for it when it's needed.
   void nearby(const std::string &fp) {
@@ -413,7 +441,7 @@ private:
     phone_ = {}, linkUp(c);
     log("Connected: " + c.name + (c.tds ? ", it has TdStream" : ", no TdStream there"));
     if (discovery_) discovery_->wantProbes = false;
-    screens_->welcome(), clip_->welcome(), sound_->welcome(), box_->connected(), refused_.clear(), fclip_->connected(true), notifs_->welcome(c.deviceId), hud_->session(true), near_->welcome(), iphone_->welcome(), hub_->welcome(), push();
+    screens_->welcome(), clip_->welcome(), sound_->welcome(), box_->connected(), refused_.clear(), fclip_->connected(true), notifs_->welcome(c.deviceId), hud_->session(true), near_->welcome(), iphone_->welcome(), hub_->welcome(), chats_->welcome(c.deviceId), push();
     if (deck_ && guest()) deck_->client(); // those that come to us; a computer we go to has a Deck of its own
   }
   void closed(const std::string &id, const std::string &name) {
@@ -428,6 +456,7 @@ private:
     if (near_) near_->closed();
     if (iphone_) iphone_->closed();
     if (hub_) hub_->closed();
+    if (chats_) chats_->closed(id);
     push();
   }
   void message(const Json &x, const void *sock) {
@@ -446,6 +475,7 @@ private:
     else if (deck_ && from->host && Deck::ours(t)) deck_->message(x);
     else if (AppNotifs::ours(t)) notifs_->message(from->deviceId, x);
     else if (hub_->message(x)) return;
+    else if (t.rfind("chat.", 0) == 0) chats_->message(from->deviceId, x);
     else if (isPhone()) phoneSaid(x);
     else if (t.rfind("net.", 0) != 0) missing(t);
   }
@@ -958,6 +988,8 @@ private:
       kvm_->shutdown([this] { loop_.stop(); });
       loop_.run(), loop_.cancel(late);
     }
+    if (chats_) chats_->stop();
+    chats_.reset(), history_.reset(), historySafe_.reset(); // what's still to be written is
     updates_.reset(), asking_.reset(), notifs_.reset();
     deck_.reset(), deckHere_.reset();
     screens_.reset(), sound_.reset(), tdsound_.reset();
@@ -981,6 +1013,7 @@ private:
     PcScreen::Config c;
     c.monitor = p["monitor"].s(), c.extendSize = p["extendSize"].s(), c.mbps = p["mbps"].num(30), c.fps = p["fps"].i(), c.maxHeight = p["maxHeight"].i();
     c.sound = p["sound"].yes(), c.remote = p["remote"].yes(), c.input = p["input"].yes(), c.codec = p["codec"].s();
+    c.webrtc = p["webrtc"].yes();
     c.steady = settings_["monitor"]["pacing"].is("steady");
     return c;
   }
@@ -1052,6 +1085,7 @@ private:
     if (near_) o.set("net", over(o["net"], near_->view()));
     if (iphone_) o.set("ancs", iphone_->view()), o.set("phoneMedia", iphone_->plays(Json()));
     if (hub_) o.set("hub", hub_->view());
+    if (history_) o.set("history", history_->view()), o.set("chats", chats_->view());
     if (notifs_) o.set("notifs", over(settings_["notifs"], notifs_->view()));
     o.set("startup", startup_), o.set("deck", deckHere_ ? deckHere_->decks.view() : Json());
     if (updates_) o.set("updates", updates_->view());
@@ -1252,6 +1286,7 @@ private:
     const Json none{std::initializer_list<std::pair<std::string, Json>>{}};
     const auto or_ = [&](Json other) { return [answer, other = std::move(other)](const std::string &why, const Json &v) { answer(why.empty() ? v : other); }; };
     Decks *d = deckHere_ ? &deckHere_->decks : nullptr;
+    if (name == "notifReply" && a["chat"]) return answer(chats_ && chats_->reply(js::str(a["chat"]), a["text"], a["image"], a["remove"].is(true))), true;
     if (notifs_ && notifs_->waits(name, a, answer)) return true;
     if ((iphone_ && iphone_->waits(name, a, answer)) || (hub_ && hub_->waits(name, answer))) return true;
     if (name == "soundVolume") local_->volume(a, answer); // the helper's to say
@@ -1276,6 +1311,8 @@ private:
     if (name == "setNet") { if (change("net", a)) near_->settings(); }
     else if (name == "setAncs") { if (change("ancs", Ancs::merge(settings_["ancs"], a))) iphone_->settings(); }
     else if (name == "hub") hub_->act(a);
+    else if (name == "history") { if (a.kind() == Json::Object) history_->act(a); }
+    else if (name == "setChats") change("ui", Json{{"chats", a.yes()}}), chats_->sync();
     else if (name == "phoneMedia") { if (!iphone_->media(a["a"].s())) missing(name); }
     else if (name == "respondPair") pairing_->respond(a.yes());
     else if (name == "cancelPair") invited_ = Json(), pairing_->pendingView() ? pairing_->respond(false) : link_->cancelPair(), push();
@@ -1563,6 +1600,9 @@ private:
   std::unique_ptr<DeckHere> deckHere_;
   std::unique_ptr<Deck> deck_; // the session's
   std::unique_ptr<AppNotifs> notifs_;
+  std::unique_ptr<Safe> historySafe_; // its thread's: the keychain may ask
+  std::unique_ptr<HistoryKeeper> history_;
+  std::unique_ptr<Chats> chats_;
   std::unique_ptr<AppNear> near_;
   std::unique_ptr<AppCallWin> callwin_; // a phone's call
   std::unique_ptr<AppIphone> iphone_;

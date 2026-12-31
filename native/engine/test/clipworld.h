@@ -3,6 +3,7 @@
 #pragma once
 #include "../clip.h"
 #include "../crypto.h"
+#include "../history.h"
 #include "../js.h"
 #include <deque>
 #include <iostream>
@@ -135,6 +136,7 @@ struct ClipWorld : Clock, Board {
     else if (op == "request") clip->request();
     else if (op == "again") clip->copyHistory(size_t(m["n"].i()));
     else if (op == "clear") clip->clearHistory();
+    else if (op == "kept") clip->recent([&](std::vector<clip::Item> l) { return HistoryKeeper::joined(std::move(l), m["items"], m["max"].num()); });
     else if (op == "pin") clip->pinHistory(size_t(m["n"].i()), m["on"].yes());
   }
   template <class C, class Act> void op(C &clip, const Json &m, Act act) {
