@@ -174,7 +174,8 @@ Nothing may hold up the pointer, clicks or keys: not files, the clipboard, a sha
 | Everything through one port, on the host's side, and the relay (TURN) it, a cable and Tailscale use, on a thread of its own | `native/engine/{turn,oneport.h}` | `shared/{turn,oneport}.js` | `test/{turn,oneport}.js` |
 | Sessions through Bluetooth: the pipes, who's near, when it runs, and the helper programs (the radio stays in them, they're native) | `native/engine/{ble,helper}` | `shared/{blepipe,blepolicy}.js`, `{linux,windows}/helper.js` | `test/ble.js` |
 | Wi-Fi made for a session on Bluetooth: who hosts, swapping, files that wait, Network fallback | `native/engine/netlink` | `shared/netlink.js` | `test/netlink.js` |
-| … its Linux radio, through NetworkManager. The Windows one (`windows/wifi.js`) and the Mac's joining go with their systems | `native/engine/wifi` | `linux/wifi.js` | `test/wifi.js` |
+| … its Linux radio, through NetworkManager. The Mac's joining goes with its system | `native/engine/wifi` | `linux/wifi.js` | `test/wifi.js` |
+| A Windows PC's Wi-Fi for that: hosting with Wi-Fi Direct, joining with `netsh`, Location switched off, Wi-Fi that was off | `native/engine/wifiwin` | `windows/wifi.js` | `test/wifiwin.js` |
 | The computer's certificate on all three systems, and what the system seals (passwords, tokens), as Electron wrote it | `native/engine/{identity,safe}` | `*/identity.js`, Electron's `safeStorage`, `shared/seal.js` | `test/safe.js`, `test/safe-real.js` on GitHub's Mac and Windows |
 | The Mac's own: its link with one device, its discovery (several addresses for a device, the best network first), a session moving to a better network by itself, which network an address is on | `native/engine/{maclink,upgrade,lantype}`, and in `server`, `pairing`, `link`, `links`, `discovery` | `mac/{server,pairing,link,discovery}.js`, `mac/mesh/{link,links}.js`, `shared/lantype.js` | `test/{maclink,link,links,server,pairing,discovery}.js` |
 | Sessions, the guest's side | `native/engine/link`, `routes.h`, `bleinput.h` | `link.js`, `mesh/link.js` (Linux, Windows), `pairlimit.js`, `tailnet.js`, `bleinput.js` | `test/link.js` |
@@ -199,12 +200,15 @@ Nothing may hold up the pointer, clicks or keys: not files, the clipboard, a sha
 | A phone's apps in windows, what's under them: whose app it is (work profile, clone), its display's size, turning with it, starting it | `native/engine/phoneapps` | `shared/{phoneusers,appsize,appturn,appstart}.js` | `test/phoneapps.js` |
 | A phone's windows: its screen, its apps, its camera, an iPhone's by cable or through another computer, sound and microphone; their sizes, buttons, keys, swipes, the lock screen, and on the Mac the phone's own screen left dark (not joined yet: *Handover*) | `native/engine/{phoneview,phoneshow,apppanel,phonelock,phonekeys}` | `{linux,windows,mac}/phoneview.js`, `mac/app-panel.js`, `shared/{devadb,phonetype,phonechat,uhidkbd}.js` | `test/phoneview.js` |
 | Calls, Messages, Photos and Files of a phone: what each page asks and gets, a call and where its sound goes, which of several phones it's for, texts marked or deleted, the backup of texts and calls (not joined yet: *Handover*) | `native/engine/phonehub` | `shared/{phonehub,phonehub-link,textbackup,smsmanage}.js` | `test/phonehub.js` |
-| An iPhone with no app on it, over Bluetooth: its notifications, calls (who, Answer, End, its sound here or there), what it plays, its battery, contacts and past calls, answering its texts, pairing it, and what the TwinDesk app there is told (not joined yet: *Handover*) | `native/engine/{ancs,ancspeople,ancscall}` | `shared/{ancs,ancsfeed,ancslog,ancsmanager,ancsapp,ancsbook,ancstext,ancscall}.js` | `test/ancs.js` |
+| An iPhone with no app on it, over Bluetooth: its notifications, calls (who, Answer, End, its sound here or there), what it plays, its battery, contacts and past calls, answering its texts, pairing it, and what the TwinDesk app there is told | `native/engine/{ancs,ancspeople,ancscall}` | `shared/{ancs,ancsfeed,ancslog,ancsmanager,ancsapp,ancsbook,ancstext,ancscall}.js` | `test/ancs.js` |
 | Notifications between devices, both ways, with one device and with several: what's sent and shown, quiet hours, apps kept quiet, codes copied, answers and buttons, progress, the cards and capsules of our own, and Linux' own side of it (not joined yet: *Handover*) | `native/engine/{notifs,notifpop,notifrules,notifylinux}` | `{linux,windows,mac}/{,mesh/}notifs.js`, `shared/{notifacts,notifrules,notifpop,notif-guard,notificon,otp,linuxnotify,imgsize}.js` | `test/notifs.js` |
 | Backups of a phone's photos and contacts here, the disk on a thread of its own (not joined yet: *Handover*) | `native/engine/{phonebackup,vcard,inorder}` | `shared/{photo-backup,contacts-backup,vcard}.js` | `test/phonebackup.js` |
 | Photos and files dragged out of the phone's pages and the tray, videos played, the tray itself; the copies are deleted on a thread (not joined yet) | `native/engine/{phoneout,phonetray,jspath.h}` | `shared/{phoneout,phonetray}.js` | `test/phoneout.js` |
 | Internet over USB: the switch, the cable, the handshake, the relay of the phone's packets, on a thread of its own (not joined yet) | `native/engine/{tether,tetherrelay,sockets}` | `shared/{tether,tetherrelay}.js` | `test/tether.js` |
 | The phone's internet here: the proxy (HTTP, SOCKS5) on a thread of its own, this computer's proxy setting on Windows and GNOME, put back after a crash (not joined yet) | `native/engine/{phonenet,weburl,sockets}` | `shared/phonenet.js` | `test/phonenet.js` |
+| Shared folders with a phone, both ways: its folder here as a volume, this computer's there; the servers on a thread of their own (not joined yet) | `native/engine/{foldershare,shareserver,mounter}` | `shared/foldershare.js`, `shared/drive-folders.js` (`forDevice`), the mounters of `*/phonedrive.js` | `test/foldershare.js` |
+| The Mount page: the phone's storage as a drive, through `adb`; whether a phone is on the cable (not joined yet) | `native/engine/{phonemount,usbadb}` | `{shared,linux,windows,mac}/phonedrive.js`, `shared/usbadb.js` | `test/phonemount.js` |
+| The phone window's Screenshot and Record on the disk; the full Android app from the release, checked and kept (not joined yet) | `native/engine/{mirrorsave,androidfull}` | `shared/{mirror-save,androidfull}.js` | `test/phonesave.js` |
 | A phone's calls heard and spoken here: over Bluetooth on Linux (BlueZ, PipeWire), Windows and the Mac (`macshare-calls`), over TwinDesk's own connection, and an iPhone's through the microphone and speaker picked (not joined yet: *Handover*) | `native/engine/{callaudio,callsound}` | `{linux,windows,mac}/callaudio.js`, `shared/{callsound,callbridge}.js` | `test/callaudio.js` |
 | This computer's mouse and keyboard on a phone, for all six versions, with the PIN pad and typing as a hardware keyboard. The app still uses `phonedrive` (one device, Windows' way): see *Handover*, `phones` | `native/engine/phonekvm` | the driving half of `{linux,windows,mac}/{,mesh/}phone-bridge.js`, `shared/{phonewake,phonechat,phonetype,uhidkbd,pinch}.js` | `test/phonekvm.js` |
 | tdRTC: WebRTC of our own | `native/tdrtc` | Chromium's | `test/run.sh`: bad lines, and a real Chromium |
@@ -291,13 +295,13 @@ JavaScript and aren't counted. Claim one as in rule 1.
 | Id | Piece | Today's code | Needs | Taken by |
 |---|---|---|---|---|
 | `folders` | Shared folders and drives: SMB on each system, a device's drives here, folders offered to others (2200) | `*/smb.js`, `shared/{smb-mesh,drive-link,drive-host,folders-host,foldermenu}.js`, `mac/mesh/smbset.js` | – | `native-files` |
-| `airplay` | AirPlay: an iPhone's screen and sound here (800) | `shared/airplay/*` | `phones-hub` | |
-| `iphone-cable` | An iPhone on the cable: its network, screen, links (1500) | `shared/{iosnet,ios-links,ios-mesh,ios-cable,rzlive,tetherrelay,usbadb}.js` | `phones-hub` | |
-| `iphone-apps` | Signing and putting apps on phones (2300) | `shared/{iossign,iossign-host,devlocal,ios-ddi,apkinstall}.js` | `iphone-cable` | |
+| `airplay` | AirPlay: an iPhone's screen and sound here (800) | `shared/airplay/*` | `phones-hub` | `native-phones` |
+| `iphone-cable` | An iPhone on the cable: its network, screen, links (1500) | `shared/{iosnet,ios-links,ios-mesh,ios-cable,rzlive,tetherrelay,usbadb}.js` | `phones-hub` | `native-phones` |
+| `iphone-apps` | Signing and putting apps on phones (2300) | `shared/{iossign,iossign-host,devlocal,ios-ddi,apkinstall}.js` | `iphone-cable` | `native-phones` |
 | `plugins` | Plugins, and the interface for other apps (6200) | `shared/plugin*.js`, `shared/{localapi,layout-api,mesh-control-api}.js` | `swap` | |
 | `web-host` | The browser version's server (1800) | `shared/web/*.js` | – | |
 | `unlock` | Unlocking and locking: from a phone, by nearness, Linux' login screen (2400) | `shared/fullkvm/*`, `linux/fullkvm/service.js`, `shared/{unlock-client,proximity-lock*,locksync}.js` | – | |
-| `cameras` | The virtual camera, a camera shared, photos from a phone (1600) | `*/vcam.js`, `shared/{vcam*,cam-multi,camshare,camera-*,phonephoto}.js` | `phones-adb` | |
+| `cameras` | The virtual camera, a camera shared, photos from a phone (1600) | `*/vcam.js`, `shared/{vcam*,cam-multi,camshare,camera-*,phonephoto}.js` | `phones-adb` | `native-phones` |
 | `terminals` | Terminals and SSH (1500) | `*/{terminal,sshd}.js`, `mac/ssh-client.js`, `shared/term-*.js` | – | |
 | `windows-apps` | Moving windows between computers, Mac Spaces, what runs, monitors' own apps and bars (2600) | `*/{movewin,activity,monitor-*}.js`, `shared/{movewin,mac-spaces}.js`, `mac/{space-switch,display-shots}.js` and `*/pcapps.js`, `mac/appsend.js`, `shared/{browsertabs,docfind}.js` | – | `native-windows-apps`: all but KDE's own moving on Wayland, see *Handover* |
 | `send-to` | Send to, File Shelf, a QR code to share, Rezume, Explorer's menu (2500) | `*/sendto.js`, `windows/{explorer,shellmenu}.js`, `shared/{file-shelf,qrshare*,rezume-*,pad-share}.js` | `files-receive` | |
@@ -368,6 +372,11 @@ release tags for the old clients: `git fetch --tags`.
   with the server.
 - `phonenet`: what a server says at once, in the same piece as the phone's OK, isn't lost (*Found on the way*). A side that ended still gets what waits for it
   (30 s at most). Quitting while the system's proxy is being set puts it back. A name in other letters than ASCII is refused in a plain request (programs send `xn--`).
+- `foldershare`: a phone that's back while its folder is still being unmounted keeps what it's served (*Found on the way*). A whole disk (`D:\`) can be shared. A phone that goes in
+  the middle of a file ends that request. The phone's certificate is held against its fingerprint alone, not its dates too. Names that aren't UTF-8 are left out.
+- `phonemount`: switched off while it's still being mounted, the volume is unmounted again (*Found on the way*). A file that comes shorter than it was said to be ends the
+  connection, so it's seen; a file of the system's own (`.DS_Store`) over 64 MB is refused, as those are kept in memory.
+- `androidfull`: older versions' files go once the new one is there and checked, not before it's fetched. `mirrorsave`: the disk is on a thread, so a note comes when it's written.
 - `callaudio`, `callsound`: a paired phone without a name doesn't stop the Mac's. A call's sound stopped while its helper starts doesn't ask for its port any more.
   `macshare-calls` that lets go is ended after 2 s, not 1.5.
 - `notifylinux`: whether `notify-send` can show buttons is asked off the loop, once, with the first that has any. `dbus-monitor` that ends is started again after
@@ -406,9 +415,11 @@ release tags for the old clients: `git fetch --tags`.
 ## Joined to the app, and not
 
 `native/engine/app.cpp`, one device at a time. **In:** window, tray, settings, pairing both ways, the screen both ways, mouse and keys, clipboard, files,
-sound, the Deck, looking for new versions (Update opens the download; `SelfUpdate` waits for 4.0's installer), Linux's keyring.
-**Merged, tested by itself, not in the app:** `phonebridge`, `phonekvm`, `phoneview`, `phoneapps`, `nativescreen`, `phonehub`, `ancs*`, `notif*`, `callaudio`,
-`callsound`; `appwindows`, `macspaces`, `displayshots`, `front`; `dragin`, `fm`; `plugmodel`, `plugstore`, `localapi`; `ble`, `netlink`, `wifi`; several devices
+sound, the Deck, looking for new versions (Update opens the download; `SelfUpdate` waits for 4.0's installer), Linux's keyring, notifications (`appnotifs`), files dragged
+over the edge and Linux's file manager (`dragin`, `fm`), the notice on the screen and the glow at the edge (`apphud`), Bluetooth and its Wi-Fi (`appnear`), an iPhone with no app on it and the call window (`appiphone`, `appcallwin`).
+**Merged, tested by itself, not in the app:** `phonebridge`, `phonekvm`, `phoneview`, `phoneapps`, `nativescreen`, `phonehub`, `callaudio` (but an iPhone's),
+`callsound`; `appwindows`, `macspaces`, `displayshots`, `front` (one window can't be captured yet, and `peerapps.js` isn't ported);
+`plugmodel`, `plugstore`, `localapi`; several devices
 (`meshserver`, `links`, `meshkvm`, `filesmesh`, `soundmesh`, `clip`); the Mac (`app.cpp` is Windows' and Linux'). How to join each is under *Handover*.
 
 ## Not moved yet inside finished pieces
@@ -421,7 +432,7 @@ sound, the Deck, looking for new versions (Update opens the download; `SelfUpdat
   **Tested:** the same made-up packets and messages to it and to `inputlane.js`, lost, twice, reordered or broken: the same clicks, at the
   same places; a lane that goes down and comes back; two devices; the C++ link and server agreeing on one; threads.
   **Not tested:** two real computers, real Wi-Fi, Windows.
-- `clip`: copied files are in the app (`pastefiles.*`, `copied()` in `app.cpp`). Open: Explorer's own copy window for a paste, and on Linux the folder in front and pasting into an app.
+- `clip`: copied files are in the app (`pastefiles.*`, `copied()` in `app.cpp`). Explorer's own copy window for a paste isn't tried on Windows.
   **How far:** the rules for one device and for several are done; Linux's clipboards on X11 (`board_x11`) and Wayland (`board_wl`) and the Mac's (`board_mac.mm`) are there.
   **Tested:** the same copies, messages and slow, failing or lost clipboards to it and to today's six: the same messages, writes, lists
   and logs. X11's against Electron's on a virtual screen; the Mac's against Electron's and the helper's watcher on a real pasteboard, in CI.
@@ -453,6 +464,9 @@ sound, the Deck, looking for new versions (Update opens the download; `SelfUpdat
 
 ## Found on the way
 
+- `foldershare.js`: a phone that comes back while its folder is still being unmounted (up to 15 s after it went) is told where this computer's folder is, and then that server is
+  closed. Also: a whole disk as the shared folder shows nothing, and a phone that goes in the middle of a file leaves the file manager's request open for good.
+- `phonedrive.js`: the Mount page switched off while it's still mounting leaves a volume without a server, which hangs the file manager.
 - `phonenet.js` `dial()`: what comes from a server in the same piece as the phone's OK is lost: `unshift` gives it to a stream that flows with nobody listening. Seen in
   `test/phonenet.js`; servers that speak first (SSH, mail) are the ones hit. The C++ one hands it on.
 - `tether.js`: stopped while `adb reverse` runs, the phone is offered a port whose server is closed. The C++ one starts anew.
@@ -686,8 +700,22 @@ Branch `native-phones`, with `native` merged in. **Ready to merge:** everything 
   a phone that says it can makes the hub load. `sockets.h` is Node's `net` and `dgram` for whoever carries other programs' connections (each half ends on its own).
 - **Tested** (`test/{phoneout,tether,phonenet}.js`, in `run.sh`, `run-windows.sh`, `engine-mac`): the relay byte for byte against today's; then all of it once over real
   connections, half a megabyte through the relay and thirty requests through both proxies at once.
+- **Done:** `foldershare`, a `Part` for `PhoneHub::parts`. `mounter` is `systemMounter(loop)`; `cable` and `adb` as `tether`'s; `tls` the session server's key and certificate; `wifi` is
+  `net.need('folder')` and `release('folder')`; `fallback` is `~/MacShare`; `set` goes into `settings.hub`.
+- **Done:** `phonemount`: `PhoneMount` is `ctx.phoneDrive`: `mount`, `unmount`, `stop`, `view`, `shutdown` as in `ipc.js` and `main.js`. `wifi` is `PhoneBridge`'s serial while it's ready, `use` is
+  `AdbUse::begin` and `end`, `present` is `UsbAdb::present`. On the Mac the helper's `usbWatch` goes to `UsbAdb::answered`, its `usbAdb` to `event`. `usbadb.js` is also what `*/wired.js` asks:
+  that file (a phone's whole session on the cable) is in no row and isn't written.
+- **Done:** `mirrorsave` (`MirrorSave`: `shot`, `begin`, `part`, `end`, `closed` by window) and `androidfull` (`AndroidFull::file` is `PhoneBridge::Hooks::apk`; `cache` is `android` in the settings folder).
+- **Tested on Linux only so far** (`test/{foldershare,phonesave,phonemount}.js`; they are in `run-windows.sh` and `engine-mac` too, which haven't run with them yet): made-up sessions against
+  today's classes; then some 450 requests to both share servers and about 1000 to both WebDAV servers, the folders compared as they change. No volume was mounted (what `gio`, `net use` and
+  `mount` say is made up), no real phone, no download from GitHub. `phonemount`'s real requests run on Linux only.
+- **The whole suite, seed 412345, before `phonemount`:** part 2 passed. Part 1: `notifs` failed by a race in its test (two scripts wrote into one file; mended). Part 3: `meshserver`'s "silence
+  (mac)" once, a matter of milliseconds; not run again yet. Part 4: `joined` left a `.macshare-part`; `native` without this branch does so too with that seed (once in three runs; mine: once in four), so it's open for `files`.
+- **CI:** `engine` and `engine-mac` were cut off at 15 minutes, so they said nothing; they have 30 now, and `engine-windows` 40. `engine-mac` lost `CXX` between two steps: no phone's test had run on the
+  Mac since the pieces were merged (`native` has mended that by itself meanwhile).
+- `http.h`: `tlsServer`, `HttpServer::onAccept`, `Asked::start`, `HEAD` in `HttpClient`. `Program`: `write`, `pause` and `flow`, for a program that's given or says more than fits in memory.
 - `Program::letGo` (new): a program whose stdin was held open has it closed.
-- **Next:** what's left of `phones-hub`'s neighbours: `foldershare` with `drive-folders`' `forDevice`, `mirror-save`. Fetching the full app (`shared/androidfull.js`) is a hook (`Hooks::apk`), not written.
+- **Next** (`native-phones`): `cameras`, then `iphone-cable`, `airplay`, `iphone-apps`; and `*/wired.js`.
 - **Not tested:** a real phone, a real scrcpy server, a television, Xiaomi's refusals, a real Mac or Windows with `adb`.
 
 ### clipboard

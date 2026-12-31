@@ -489,7 +489,7 @@ private:
 
 } // namespace
 
-PhoneMount::PhoneMount(Clock &clock, Loop *loop, adb::Sys sys, std::unique_ptr<Mounter> mounter, Hooks h) : clock_(clock), h_(std::move(h)), sys_(sys), mounter_(std::move(mounter)), server_(std::move(h_.server)) {
+PhoneMount::PhoneMount(Clock &clock, Loop *loop, adb::Sys sys, std::unique_ptr<Mounter> mounter, Hooks h) : clock_(clock), h_(std::move(h)), mounter_(std::move(mounter)), server_(std::move(h_.server)) {
   if (h_.password.empty()) h_.password = randomHex(12);
   if (sys == adb::Mac) h_.secret.clear();
   else if (h_.secret.empty()) h_.secret = randomHex(16);
