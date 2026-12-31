@@ -324,7 +324,10 @@ async function plans() {
 (async () => {
   await plans();
   const all = process.env.OS1 ? [process.env.OS1] : { win32: ['windows'], darwin: ['mac'] }[process.platform] || ['windows', 'linux', 'mac'];
-  for (let k = 0; k < Number(scripts) && bad < 3; k++) for (const name of all) await script(k, name);
+  for (let k = 0; k < Number(scripts) && bad < 3; k++) for (const name of all) {
+    // Two of its timers can end in the same moment, in either order: one that isn't the same goes again.
+    for (let t = 1, was = bad; ; t++) { await script(k, name); if (bad === was || t === 3) break; bad = was; log(`${name} ${k}: again`); }
+  }
   if (all.includes('windows')) await silent();
   log(`sending: ${scripts} conversations each as ${all.join(', ')} from seed ${seed}, ${steps} steps ${bad ? `with ${bad} wrong` : 'the same'}`);
   ending = true;

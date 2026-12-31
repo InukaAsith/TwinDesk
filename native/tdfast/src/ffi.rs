@@ -9,6 +9,7 @@ pub const TD_MOVE: i32 = 1; // dx, dy: inject (driven)
 pub const TD_EVENT: i32 = 2; // json, len: an event from the lane ({"es":N,…})
 pub const TD_UP: i32 = 3; // dx = the RTT in ms
 pub const TD_DOWN: i32 = 4;
+pub const TD_PAD: i32 = 5; // dx = its number; json, len: a controller's state
 
 pub type TdCallback = extern "C" fn(ctx: *mut c_void, kind: i32, dx: f64, dy: f64, json: *const u8, len: usize);
 
@@ -49,6 +50,7 @@ fn sink(cb: Option<TdCallback>, ctx: *mut c_void) -> Option<lane::Sink> {
             Out::Event(j) => cb(c.0, TD_EVENT, 0.0, 0.0, j.as_ptr(), j.len()),
             Out::Up(rtt) => cb(c.0, TD_UP, rtt, 0.0, std::ptr::null(), 0),
             Out::Down => cb(c.0, TD_DOWN, 0.0, 0.0, std::ptr::null(), 0),
+            Out::Pad(n, b) => cb(c.0, TD_PAD, n as f64, 0.0, b.as_ptr(), b.len()),
         }
     }))
 }
@@ -238,3 +240,10 @@ pub extern "C" fn td_lane_settle(id: u32) { lane::settle_lane(id); }
 
 #[no_mangle]
 pub extern "C" fn td_lane_done(id: u32, es: u32) { lane::done_lane(id, es); }
+
+/// A shared controller's state, 12 bytes. 1: on the lane; 0: it isn't up.
+#[no_mangle]
+pub extern "C" fn td_lane_send_pad(id: u32, n: u32, state: *const u8, len: usize) -> i32 {
+    if state.is_null() { return 0; }
+    lane::send_pad_lane(id, n, unsafe { std::slice::from_raw_parts(state, len) }) as i32
+}

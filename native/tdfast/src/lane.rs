@@ -35,6 +35,8 @@ pub enum Out {
     /// Up, with the rtt (ms): when it comes up, then again every RTT_EVERY with the latest.
     Up(f64),
     Down,
+    /// A shared controller's state: its number, its 12 bytes.
+    Pad(u32, Vec<u8>),
 }
 
 pub type Sink = Box<dyn Fn(Out) + Send + Sync>;
@@ -335,6 +337,7 @@ impl Lane {
                     }
                 }
             }
+            PAD if body.len() == PAD_BODY => out.push(Out::Pad(u32::from_le_bytes(body[..4].try_into().unwrap()), body[4..].to_vec())),
             _ => {}
         }
     }
@@ -702,6 +705,19 @@ pub fn send_event_lane(id: u32, json: &[u8], es: u32) {
         if !l.fast() {
             l.wake(); // its tails are due in 8 ms
         }
+    })
+}
+
+/// A shared controller's state. False: the lane isn't up.
+pub fn send_pad_lane(id: u32, n: u32, state: &[u8]) -> bool {
+    with(id, |l, _| {
+        if state.len() != PAD_BODY - 4 || !l.sess.as_ref().map_or(false, |s| s.up) {
+            return false;
+        }
+        let mut b = n.to_le_bytes().to_vec();
+        b.extend_from_slice(state);
+        l.send(PAD, &b);
+        true
     })
 }
 

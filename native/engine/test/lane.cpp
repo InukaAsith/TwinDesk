@@ -35,6 +35,11 @@ static int words(Loop &loop) {
   const auto ears = [&](const std::string &id) {
     lanes[id]->onUp = [id] { say(Json::List{"up", id}); };
     lanes[id]->onDown = [id] { say(Json::List{"down", id}); };
+    Lane::pads(lanes[id]->id(), [&loop, id](uint32_t n, const std::string &b) { // on tdfast's thread
+      Json l = Json::List{"pad", id, double(n)};
+      for (const char c : b) l.push(int(uint8_t(c)));
+      loop.post([l] { say(l); });
+    });
   };
   lines(loop, [&](const std::string &line) {
     Json m;
@@ -61,7 +66,11 @@ static int words(Loop &loop) {
     else if (op == "move") {
       if (!mesh.drive.move(m["dx"].num(), m["dy"].num(), wss)) say(Json::List{"plain"});
     } else if (op == "event") mesh.drive.event(m["m"], wss);
-    else if (op == "active") mesh.active(m["on"].yes());
+    else if (op == "pad") {
+      std::string b;
+      for (const Json &x : m["b"].list()) b += char(x.i());
+      say(Json::List{"padSent", Lane::pad(lanes[id]->id(), uint32_t(m["n"].num()), b)});
+    } else if (op == "active") mesh.active(m["on"].yes());
     else if (op == "sync") say(Json::List{"sync", m["n"], mesh.rtt() >= 0, mesh.drive.quiet()});
   });
   return 0;

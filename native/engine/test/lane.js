@@ -50,7 +50,7 @@ class Js {
       deliver: (m, id) => say('deliver', id, m),
     });
   }
-  ears(id) { for (const t of ['up', 'down']) this.lanes[id].on(t, () => this.say(t, id)); }
+  ears(id) { for (const t of ['up', 'down']) this.lanes[id].on(t, () => this.say(t, id)); this.lanes[id].on('pad', (n, b) => this.say('pad', id, n, ...b)); }
   op(op, more) { this.queue = this.queue.then(() => this.run(op, more || {})); }
   async run(op, m) {
     const { mesh, say } = this, l = this.lanes[m.id];
@@ -73,6 +73,7 @@ class Js {
     else if (op === 'idle') { mesh.drive.idle(); this.partner = ''; }
     else if (op === 'move') { if (!mesh.drive.move(m.dx, m.dy, this.wss)) say('plain'); }
     else if (op === 'event') mesh.drive.event(m.m, this.wss);
+    else if (op === 'pad') say('padSent', l.sendPad(m.n, Buffer.from(m.b)));
     else if (op === 'active') mesh.active(m.on);
     else if (op === 'sync') say('sync', m.n, mesh.rtt() !== null, mesh.drive.quiet);
   }
@@ -82,7 +83,7 @@ class Js {
 // The other device's end of the lane, packet by packet.
 class Peer {
   async open() {
-    this.sock = dgram.createSocket('udp4'); this.moves = []; this.events = new Map(); this.pongs = 0; this.pings = 0; this.seq = 0; this.waits = []; this.types = [];
+    this.sock = dgram.createSocket('udp4'); this.moves = []; this.events = new Map(); this.pongs = 0; this.pings = 0; this.seq = 0; this.waits = []; this.types = []; this.pads = [];
     await new Promise((ok) => this.sock.bind(0, '127.0.0.1', ok));
     this.port = this.sock.address().port;
     this.sock.on('message', (p) => {
@@ -91,6 +92,7 @@ class Peer {
       if (m.type === L.TYPE.PING) { this.pings++; if (!this.mute) this.send(L.TYPE.PONG, Buffer.from(m.body)); }
       if (m.type === L.TYPE.PONG) { this.pongs = Number(m.body.readBigUInt64LE()); }
       if (m.type === L.TYPE.MOVE) this.moves.push({ ...L.decodeMove(m.body) });
+      if (m.type === L.TYPE.PAD) this.pads.push([...m.body]);
       if (m.type === L.TYPE.EVENTS) for (const e of L.decodeEvents(m.body)) { if (this.events.has(e.es)) assert.deepStrictEqual(this.events.get(e.es), e); this.events.set(e.es, e); }
     });
     return this;
@@ -301,6 +303,18 @@ async function drives(s, seed) {
     s.op('move', { dx: 5, dy: 1 });
     await until('it all there', () => p.moves.some((m) => m.cx === 12));
     return p.moves[p.moves.length - 1];
+  }));
+
+  scenes.push(() => both('a shared controller, both ways', async (s) => {
+    const p = await s.up('A', true), state = (n) => { const b = crypto.createHash('sha256').update(String(n)).digest().subarray(0, 12); return [...b]; };
+    for (const n of [1, 2, 4294967295]) s.op('pad', { id: 'A', n, b: state(n) });
+    for (const b of [[], state(1).slice(1), [...state(1), 0]]) s.op('pad', { id: 'A', n: 5, b }); // not a state
+    await until('them there', () => p.pads.length === 3);
+    for (const n of [7, 6, 0, 4294967295]) { const b = Buffer.alloc(16); b.writeUInt32LE(n); Buffer.from(state(n)).copy(b, 4); p.send(L.TYPE.PAD, b); await s.sync('A'); }
+    for (const size of [0, 4, 15, 17]) p.send(L.TYPE.PAD, Buffer.alloc(size, 1));
+    await s.sync('A');
+    s.op('stop', { id: 'A' }); s.op('pad', { id: 'A', n: 9, b: state(9) }); await s.sync(); // no session
+    return p.pads;
   }));
 
   scenes.push(() => both('a new session starts again at 1', async (s) => {

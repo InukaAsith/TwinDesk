@@ -654,15 +654,21 @@ Windows' and the Mac's compilers take it. GitHub's machines were still queued wh
 
 ### system-bits
 
-**Merged on `native-stitch`. Joined to the app (`appsystem`, `test/app-system.js`):** the tray and what a click does, the media icon, starting at login (an entry of its own beside an installed TwinDesk's), the firewall, Linux's input access (both copies of the helper), Setup and Skip, the window's language as the system's. In the tray still without a hand: File Shelf, ReZume, bringing windows back; Windows' Setup doesn't ask for the virtual display's driver yet. **Not joined:** controllers, the phone as a remote, the laser.
+**Merged on `native-stitch`. Joined to the app (`appsystem`, `test/app-system.js`):** the tray and what a click does, the media icon, starting at login (an entry of its own beside an installed TwinDesk's), the firewall, Linux's input access (both copies of the helper), Setup and Skip, the window's language as the system's. In the tray still without a hand: File Shelf, ReZume, bringing windows back; Windows' Setup doesn't ask for the virtual display's driver yet.
+
+**Joined too (`appremote`, `test/app-pair.js`, `test/app-phone.js`):** controllers shared between computers, the phone as a remote, the laser. All of it
+runs on a thread of its own, the drivers too. A controller's state goes from the window straight to that thread, from there onto the lane, and from
+the other computer's lane straight into its driver: never by the main thread. Its second copy (`pad.state`) goes on the session, as today, and so do a
+phone's messages, which come in on the main thread and are only handed over there. **Different from today, on purpose:** the lane carries controllers with one device as
+well, not only with several. An older version drops what it doesn't know and plays from the session's copy.
 
 - **The tray** (`tray`, `words`): `tray::menu` and `menuBar` (the Mac) make today's menu out of the app's state; a click comes back as `do: [what, args…]`, whose
   names are at the top of `tray.h`. `words` are the app's own texts in the person's language.
 - **Starting at login** (`startlogin`): Linux's autostart entry and the Mac's LaunchAgent. Windows' is the shell's `app.login`. An old Mac login item has to go through `app.login` too.
 - **The firewall** (`Firewall`): `check()` at the start and when a port changes, `fix()` from the page, `view()` is today's `fw`. `Firewall::runner(loop)` is its `run`; Windows needs `ps` and `scripts`.
 - **Linux's rights for the mouse and keyboard** (`InputAccess`): `state`, `missing`, `blocker`, `note`, `fix`, `leave`, `remove`, `helper` (the copy that may read the devices).
-- **Controllers** (`PadShare`, `pads::uinput` and `pads::vigem` as `load`). On the fast lane they're packets of type 5 (a number and 12 bytes): `lane.cpp` doesn't have them
-  yet. Until it does leave the hook `lane` out: they go as `pad.state` messages, as today without a lane. Its owner hands what comes to `fast()`.
+- **Controllers** (`PadShare`, `pads::uinput` and `pads::vigem` as `load`). On the fast lane they're packets of type 5
+  (a number and 12 bytes): `Lane::pad` and `Lane::pads`, from and to any thread (`test/lane.js`).
 - **The phone as a remote** (`PhoneRemotes`, one `PhoneRemote` for each phone): made while `remote.allow` or `kvm.keyboard` is on (`load()`); a phone without one
   is told `PhoneRemote::off()` on `remote.hello`. `helper` is the mouse: it belongs on input's own thread, not the main one. `laser` is `AppLaser::set`.
 - **Tested:** the same made-up settings, answers, firewalls, devices, messages and clicks to it and to today's code, each main.js's own menu among them; the pad's

@@ -56,12 +56,22 @@ public:
   WindowPipe(const WindowPipe &) = delete;
   WindowPipe &operator=(const WindowPipe &) = delete;
 
+  // What's taken before the loop, on the reading thread: a controller's states. true: it was that. null: nothing any more.
+  void first(std::function<bool(const Json &)> fn) {
+    std::lock_guard<std::mutex> l(first_->m);
+    first_->fn = std::move(fn);
+  }
+
   // After the first ask: from here on it's told what happens. The thread waits in a read until the window ends, or we do.
   void listen() {
-    std::thread([this, &loop = loop_, alive = alive_] {
+    std::thread([this, &loop = loop_, alive = alive_, first = first_] {
       for (std::string s; frame(kIn, s);) {
         Json m;
         if (!Json::parse(s, m)) break;
+        {
+          std::lock_guard<std::mutex> l(first->m);
+          if (first->fn && first->fn(m)) continue;
+        }
         loop.post([this, alive, m = std::move(m)] {
           if (!*alive) return;
           if (m["r"].kind() != Json::Number) return on_(m);
@@ -146,7 +156,12 @@ private:
     }
   }
 
+  struct First {
+    std::mutex m;
+    std::function<bool(const Json &)> fn;
+  };
   Loop &loop_;
+  const std::shared_ptr<First> first_ = std::make_shared<First>();
   const std::function<void(const Json &)> on_;
   const std::function<void()> gone_;
   std::mutex m_;

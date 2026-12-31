@@ -16,6 +16,7 @@
 #include "appnear.h"
 #include "appnotifs.h"
 #include "apppairs.h"
+#include "appremote.h"
 #include "appphone.h"
 #include "chats.h"
 #include "history.h"
@@ -271,6 +272,7 @@ private:
     sounds((program.parent_path() / (std::string("tdsound") + kExe)).u8string());
 
     hud_ = std::make_unique<AppHud>(part(), [this] { return device_["name"].s(); });
+    remotes();
 #ifdef __linux__
     virtualMonitor();
 #endif
@@ -676,6 +678,7 @@ private:
     lines();
     MeshKvm::Peer p;
     p.id = id, p.name = c.name, p.os = c.os, p.ble = c.ble, p.mesh = mesh, p.dialled = c.host, p.lane = std::move(lane);
+    const uint32_t padLane = p.lane ? p.lane->id() : 0;
     kvm_->up(std::move(p));
     if (discovery_) discovery_->wantProbes = false;
     screensOf(id).welcome(), clipAll_->welcome(id);
@@ -687,7 +690,7 @@ private:
       if (!d) d = deckFor(id);
       d->client();
     }
-    ctlAll_->welcome(id), pairs_->welcome(id);
+    ctlAll_->welcome(id), pairs_->welcome(id), remote_->welcome(c, padLane);
     push();
   }
   void gone(const std::string &id, const std::string &name) {
@@ -695,7 +698,7 @@ private:
     if (!kvm_) return; // we're ending: the rest is gone already
     const bool any = !ids().empty();
     kvm_->down(id), known(), lines();
-    if (!who(id)) phoneGone(id);
+    if (!who(id)) phoneGone(id), remote_->closed(id);
     if (const auto d = decks_.find(id); d != decks_.end() && d->second) d->second->closed();
     if (inputFrom_ == id || !any) input_->release();
     screensOf(id).closed(), clipAll_->closed(id);
@@ -894,6 +897,7 @@ private:
     log("Connected: " + c.name + (c.tds ? ", it has TdStream" : ", no TdStream there"));
     if (discovery_) discovery_->wantProbes = false;
     screens().welcome(), clip_->welcome(), sound_->welcome(), box_->connected(), refused_.clear(), fclip_->connected(true), notifs_->welcome(c.deviceId), hud_->session(true), near_->welcome(), iphone_->welcome(c), hub_->welcome(), chats_->welcome(c.deviceId), ctl_->welcome(), pairs_->welcome(c.deviceId), push();
+    remote_->welcome(c, padLane_);
     if (deck_ && guest()) deck_->client(); // those that come to us; a computer we go to has a Deck of its own
   }
   void closed(const std::string &id, const std::string &name) {
@@ -911,6 +915,7 @@ private:
     if (iphone_) iphone_->closed(id);
     if (hub_) hub_->closed();
     if (chats_) chats_->closed(id);
+    if (remote_) remote_->closed(id);
     push();
   }
   void message(const Json &x, const void *sock, const std::string &id = "") {
@@ -926,7 +931,7 @@ private:
     if (phones && iphone_->message(x, from->deviceId)) return;
     if (from && t == "kvm.take") takenAt_ = loop_.now(), takenBy_ = id;
     if (from && t == "kvm.home" && x["drag"]["count"] && kvm_->seen().mode == MeshKvm::Driving) box_->expectHome(id); // its files are next
-    if (!from || box_->message(x, id)) return;
+    if (!from || box_->message(x, id) || remote_->message(x, *from)) return;
     if (Screens::ours(x)) screensOf(id).message(x, sock);
     else if (t.rfind("audio.", 0) == 0) { if (Sound *s = sound_ ? sound_.get() : soundAll_->of(id)) s->message(x); }
     else if (t.rfind("kvm.", 0) == 0 || t.rfind("k.", 0) == 0 || t == "drag.policy" || (several_ && (t == "layout" || t == "layout.displays"))) kvm_->message(x, from->deviceId);
@@ -1077,6 +1082,7 @@ private:
       return c ? Json{{"key", key}, {"vars", Json{{"name", c->name}, {"Name", c->name}}}} : Json{{"key", key}};
     };
     h.where = [this, with](KvmInput::Mode mode, KvmInput::Mode) {
+      if (remote_) remote_->home(); // the phone's Remote is taken only with the mouse at home
       if (mode == MeshKvm::Driving) hud_->show("away", with(kvm_->seen().keyboardOnly ? "Typing on {name}" : "Using {name}"));
       else if (mode == MeshKvm::Driven) {
         if (loop_.now() - dropSaid_ >= 1500) hud_->show("driven", with("{name} is using {me}")); // input's thread can say it after what was dragged along did
@@ -1214,6 +1220,23 @@ private:
     h.change = [this] { push(); };
     h.popup = [this](const char *kind, const Json &m) { hud_->show(kind, m); };
     fclip_ = std::make_unique<FileClip>(loop_, kWin ? FileClip::Windows : FileClip::Linux, several_, h);
+  }
+  // Phones as this computer's remote, and shared controllers.
+  void remotes() {
+    AppRemote::Hooks h;
+    h.several = several_;
+    h.pad = fs::weakly_canonical(kWin ? app_ / ".." / "windows-helper" / "bin" / "twindesk-pad.exe" : app_ / ".." / "linux-helper" / "bin" / "twindesk-pad").u8string();
+    h.devices = [this] {
+      if (several_) return mesh_ ? mesh_->hub().peers(true) : Json(Json::List{});
+      Json l = Json::List{};
+      if (const auto c = now(); c && !phoneOs(c->os)) l.push(Json{{"id", c->deviceId}, {"name", c->name}, {"os", c->os}, {"connected", true}});
+      return l;
+    };
+    h.active = [this] { return active(); };
+    h.home = [this] { return !kvm_ || kvm_->seen().mode == MeshKvm::Home; };
+    h.input = [this](const std::string &cmd, Json a) { kvm_->helper(cmd, std::move(a)); };
+    h.ask = [this](const char *cmd, Json a, std::function<void(const Json &)> then) { kvm_->request(cmd, std::move(a), [then = std::move(then)](const std::string &e, const Json &m) { then(e.empty() ? m : Json()); }); };
+    remote_ = std::make_unique<AppRemote>(part(), std::move(h));
   }
   // The Deck (deck.js startDeck): the buttons a phone shows, which run here. Off with its module, until the next start.
   void decks() {
@@ -1420,7 +1443,7 @@ private:
     MeshKvm::Peer p;
     p.id = c.deviceId, p.name = c.name, p.os = c.os, p.ble = c.ble, p.mesh = false, p.dialled = c.host;
     if (laneOf_ == c.deviceId) p.lane = std::move(lane_);
-    lane_ = nullptr;
+    lane_ = nullptr, padLane_ = p.lane ? p.lane->id() : 0;
     kvm_->up(std::move(p));
   }
 
@@ -1653,6 +1676,7 @@ private:
   void stop() {
     if (input_) input_->release();
     appSystem_.reset();
+    if (remote_) remote_->stop();
     if (kvm_) { // the pointer comes home first, and the other device hears of it
       const int late = loop_.after(1500, [this] { loop_.stop(); });
       kvm_->shutdown([this] { loop_.stop(); });
@@ -1666,6 +1690,7 @@ private:
       loop_.run(), loop_.cancel(late);
     }
 #endif
+    remote_.reset();
     if (chats_) chats_->stop();
     chats_.reset(), history_.reset(), historySafe_.reset(); // what's still to be written is
     stats_.reset(), api_.reset(), debug_.reset(), pairs_.reset();
@@ -1808,6 +1833,7 @@ private:
     const std::string bad = helper_ ? helper_->error() : "";
     o.ref("kvmState").set("helper", bad);
     if (appSystem_) appSystem_->state(o);
+    if (remote_) remote_->state(o);
     return o;
   }
   static Json desktop() {
@@ -1994,6 +2020,7 @@ private:
     else if (section == "monitor") eachScreens([](Screens &x) { x.applyAudio(), x.pcScreen().apply(); });
     else if (section == "pcScreen") eachScreens([](Screens &x) { x.pcScreen().applyInput(), x.pcScreen().apply(); });
     else if (section == "notifs") notifs_->all().applySettings();
+    else if (section == "remote") remote_->allowed();
     else if (section == "audio") audio_ = settings_["audio"], sounds([](auto &x) { x.apply(); });
   }
   static Json plain(const Json &v) { return v["$u"].is(1) ? Json() : v; } // undefined
@@ -2112,8 +2139,9 @@ private:
     else if (name == "setKvm") {
       for (const char *k : {"linked", "shared", "locked"}) if (a[k].kind() == Json::Bool) crossing([&, on = a[k].yes()](auto &x) { *k == 'l' && k[1] == 'i' ? x.setLinked(on) : *k == 's' ? x.setShared(on) : x.setLocked(on); });
       input("kvm", a);
+      if (a.has("keyboard")) remote_->keyboard();
     } else if (name == "setKeys") input("keys", a);
-    else if (appSystem_->call(name, a)) {}
+    else if (appSystem_->call(name, a) || remote_->call(name, a)) {}
     else if (name == "skipSetup") change("setup", Json{{"skipped", state()["setup"]["missing"]}, {"done", true}});
     else if (name == "setFiles") input("files", a);
     else if (name == "setPhone") {
@@ -2377,6 +2405,7 @@ private:
   std::unique_ptr<Pages> pages_;
   std::unique_ptr<AppHud> hud_;
   std::unique_ptr<AppSystem> appSystem_;
+  std::unique_ptr<AppRemote> remote_;
   std::unique_ptr<Quiet> quiet_;
   std::unique_ptr<FileBox> box_; // the server's connections are on its thread
   std::unique_ptr<Helper> helper_;
@@ -2385,6 +2414,7 @@ private:
   int64_t takenAt_ = 0; // when the other computer said it drives us
   uint64_t drags_ = 0;
   std::shared_ptr<KvmInput::Line> line_;
+  uint32_t padLane_ = 0; // the session's lane, by its id
   LanePtr lane_; // offered to laneOf_, until it's connected
   std::string laneOf_;
   std::unique_ptr<RemoteInput> input_;

@@ -51,6 +51,17 @@ const step = async (what, fn) => { const at = Date.now(); try { const x = await 
       await told('all on', (m) => m.t === 'hub.policy' && m.calls && m.messages && m.media && m.files);
       await until('kept', () => { const s = JSON.parse(fs.readFileSync(path.join(data, 'settings.json'))).hub; return s.calls && s.files; });
     });
+    await step('its Remote page: the pointer moves here, while Remote is on', async () => {
+      send({ t: 'remote.hello' });
+      const first = await told('how it is', (m) => m.t === 'remote.state');
+      if (first.allowed) await w.call('setRemote', { allow: false }), await told('off', (m) => m.t === 'remote.state' && m.off && !m.allowed && m.why);
+      heard = []; await w.call('setRemote', { allow: true });
+      send({ t: 'remote.hello' }); // its page, open
+      await told('allowed', (m) => m.t === 'remote.state' && m.allowed === true); await until('seen here', () => w.state.remote.allow && w.state.remote.opened);
+      const at = () => { const r = cp.spawnSync('xdotool', ['getmouselocation'], { encoding: 'utf8', timeout: 1500, env: { ...process.env, DISPLAY: ':97' } }); return r.error ? null : r.stdout; }, was = at();
+      await until('moved', () => { send({ t: 'remote.mm', dx: 30, dy: 20 }); return was === null || at() !== was; }, 8000);
+      await until('in use now', () => w.state.remote.using === true);
+    });
     await step('messages, calls, photos and files on their pages', async () => {
       for (const m of [{ t: 'sms.threads' }, { t: 'sms.thread', id: '5' }, { t: 'call.log' }, { t: 'media.list', kind: 'all' }, { t: 'media.view', id: 'i7' }, { t: 'fs.list', path: '/' }]) await w.call('hub', { do: 'send', msg: m });
       for (const t of ['sms.threads', 'sms.thread', 'call.log', 'media.list', 'media.view', 'fs.list']) await page(t);

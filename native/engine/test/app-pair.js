@@ -49,6 +49,14 @@ const at = (w) => (WINDOWS ? w.state.session : w.state.peerSession); // Linux's 
       await until('as before', () => a.state.clipboard.send && b.state.files.acceptFromMac);
       if (b.state.clipboard.send !== true || a.state.pairSync !== undefined) throw new Error(JSON.stringify([b.state.clipboard, a.state.pairSync]));
     });
+    await step('a controller here, shared with the other: offered there, taken back', async () => {
+      await until('it can go there', () => a.state.pads.devices.some((d) => d.id === at(a).id && d.connected));
+      await a.call('setPads', { on: true, share: true, pad: 'p1', padName: 'My Pad', to: [at(a).id] });
+      await until('offered', () => b.state.pads.offers.some((o) => o.name === 'My Pad' && o.from === at(b).id));
+      await b.call('setPads', { on: true, receive: true, from: at(b).id });
+      await until('it plays there, or why it can’t', () => { a.event({ e: 'page', id: a.id, m: JSON.stringify(['send', 'padState', [{ b: Date.now() & 1, lx: 0.5, ly: 0, rx: 0, ry: 0, lt: 0, rt: 0 }]]) }); const p = b.state.pads; return p.playing === at(b).id || p.message; });
+      await a.call('setPads', { share: false }); await until('taken back', () => !b.state.pads.offers.length);
+    });
     await step('Overview’s controls: what the other can do; it rings there until Stop there', async () => {
       const c = await until('it says: ' + JSON.stringify(b.state.peerCtl), () => b.state.peerCtl && a.state.peerCtl && b.state.peerCtl);
       if (!c.can || !c.appCheck || c.appCheck.older || c.appCheck.missing.length || b.state.phone.ctl) throw new Error(JSON.stringify(c));
