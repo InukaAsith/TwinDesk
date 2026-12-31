@@ -15,13 +15,16 @@ const start = (name, port, display) => {
   fs.mkdirSync(data);
   fs.writeFileSync(path.join(data, 'settings.json'), JSON.stringify({ rev: 99, app: { tcpPort: port, udpPort: port + 1 }, updates: { auto: false }, clipboard: { enabled: true, mode: 'instant' }, pcScreen: { codec: 'h264' } }));
   if (!WINDOWS) { screens.push(cp.spawn('Xvfb', [display, '-screen', '0', '1280x800x24', '-nolisten', 'tcp'], { stdio: 'ignore' })); env.DISPLAY = display; env.GDK_BACKEND = 'x11'; env.WAYLAND_DISPLAY = ''; env.XDG_SESSION_TYPE = 'x11'; }
-  return () => new Win(exe, app, data, env);
+  return (more) => new Win(exe, app, data, { ...env, ...more });
 };
 
 (async () => {
   const makeA = start('a', 47860, ':91'), makeB = start('b', 47870, ':92');
   await sleep(1500);
-  const a = makeA(), b = makeB();
+  // A's desktop session: what's shown there goes to B. (B has none: its own would be the same one's.)
+  const bus = !WINDOWS && cp.spawnSync('dbus-daemon', ['--session', '--fork', '--print-address=1', '--print-pid=1'], { encoding: 'utf8' });
+  const [address, busPid] = bus ? (bus.stdout || '').trim().split('\n') : [];
+  const a = makeA(address ? { DBUS_SESSION_BUS_ADDRESS: address } : {}), b = makeB({ DBUS_SESSION_BUS_ADDRESS: 'unix:path=/nowhere' });
   const say = () => { for (const [n, w] of [['A', a], ['B', b]]) console.log(`---- ${n}\n` + w.log.split('\n').slice(-45).join('\n')); };
   setTimeout(() => { console.log('FAIL it took too long'); say(); process.exit(2); }, 110000).unref();
   try {
@@ -48,6 +51,23 @@ const start = (name, port, display) => {
         await until('gone', () => to.state.stream.state === 'off');
         return `${seen.width}x${seen.height}, ${seen.stats.fps} pictures a second`;
       });
+    if (address) await step('a notification here shows there, the system’s and then ours, with its code', async () => {
+      const show = (title, body) => cp.spawnSync('gdbus', ['call', '--address', address, '--dest', 'org.freedesktop.Notifications', '--object-path', '/org/freedesktop/Notifications', '--method', 'org.freedesktop.Notifications.Notify', 'Mail', '0', '', title, body, '[]', '{}', '5000']);
+      await b.call('setNotifs', { receive: true }); await a.call('setNotifs', { send: true });
+      await until('read there', () => a.state.notifs.peerAccepts && a.state.notifs.readable === true);
+      await sleep(500); show('Hello', 'From here');
+      await until('shown', () => b.notes.some((n) => n.title === 'Hello' && /Mail/.test(n.body) && n.icon));
+      await b.call('setNotifs', { style: 'twindesk' });
+      await until('told', () => b.state.notifs.style === 'twindesk');
+      show('Bank', 'Your code is 482913');
+      const pop = await until('its window', () => [...b.small.values()].find((w) => /notifpop\.html\?language=en/.test(w.url)));
+      const v = await pop.ask('notifpop:get');
+      if (v.title !== 'Bank' || v.code !== '482913') throw new Error(JSON.stringify(v));
+      pop.say('notifpop:size', 140); await until('there', () => pop.did.some((m) => m.op === 'win.show' && m.on));
+      pop.say('notifpop:close'); await until('closed', () => pop.gone);
+      if (b.state.notifs.history.length !== 2) throw new Error(JSON.stringify(b.state.notifs.history));
+      await b.call('clearNotifHistory'); await until('cleared', () => !b.state.notifs.history.length);
+    });
     await step('let go of, and connected again', async () => {
       await b.call('disconnect'); await until('gone', () => !a.state.session && !b.state.session);
       await b.call('connectAgain'); await until('back', () => a.state.session && b.state.session);
@@ -72,6 +92,7 @@ const start = (name, port, display) => {
   if (bad) say();
   for (const w of [a, b]) if (w.code === null) w.p.kill('SIGKILL');
   for (const s of screens) s.kill();
+  if (busPid) try { process.kill(Number(busPid)); } catch (_) { /* gone */ }
   fs.rmSync(home, { recursive: true, force: true });
   process.exit(bad ? 1 : 0);
 })();

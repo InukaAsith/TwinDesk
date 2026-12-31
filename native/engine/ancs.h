@@ -134,7 +134,7 @@ public:
   Json bond(const std::string &name, bool watch, const std::function<void(const Json &)> &tell);
   void bondStop(const std::function<void(const Json &)> &tell);
 
-  Json view(const Json &near = Json::List{}) const;
+  Json view(const Json &nigh = Json::List{}) const;
   // The pages. log and contacts answer here; reply through done.
   Json act(const Json &m, std::function<void(const Json &)> done = {});
   void media(const std::string &a) { feed_.media(a); }

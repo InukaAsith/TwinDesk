@@ -68,6 +68,7 @@ public:
   void release(); // the button came up here
   void home() { if (dragging()) stop("cancelled"); } // the pointer went back before the drop
   bool dragging() const;
+  std::string id() const { return dragging() ? held() : ""; } // for the crossing, which takes it home again
 
   // ---- Windows' helper
   void helperSaid(const std::string &name, const Json &m); // dragState, dragDone
@@ -99,6 +100,7 @@ private:
   void check(const DragPtr &d);
   void stop(const char *result, bool tellHelper = true);
   void finish(DragPtr d, const std::string &result); // a copy: it may be cur_
+  std::string held() const;
   void report(const DragPtr &d, const std::string &result);
   void remove(const DragPtr &d);
   template <class F> auto safe(F f) {
