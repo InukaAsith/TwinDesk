@@ -17,10 +17,14 @@ public:
   int look(Eyes e) { return eyes_.emplace_back(++next_, std::make_shared<Eyes>(std::move(e))), next_; }
   void away(int id) { eyes_.erase(std::remove_if(eyes_.begin(), eyes_.end(), [&](const auto &x) { return x.first == id; }), eyes_.end()); }
   const std::optional<std::pair<uint32_t, uint32_t>> &size() const { return size_; }
-  const std::string &config() const { return config_; } // the latest parameter sets
+  virtual const std::string &config() const { // the latest parameter sets, for one that says them only once
+    static const std::string none;
+    return none;
+  }
   bool closed() const override { return closed_; }
 
 protected:
+  std::string config_;
   SharedShow(PhoneViews::ShowHooks h, ShowTo to) : h_(std::move(h)), to_(std::move(to)) {}
   // Each may be the last thing it does: false when it's gone since.
   bool sized(uint32_t w, uint32_t h) {
@@ -62,7 +66,6 @@ private:
   std::vector<std::pair<int, std::shared_ptr<Eyes>>> eyes_;
   int next_ = 0;
   std::optional<std::pair<uint32_t, uint32_t>> size_;
-  std::string config_;
   bool closed_ = false;
   std::shared_ptr<bool> here_ = std::make_shared<bool>(true);
 };

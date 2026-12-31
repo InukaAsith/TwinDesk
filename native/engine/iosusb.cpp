@@ -140,11 +140,10 @@ IosUsbScreen::Options IosUsbScreen::options(const PhoneViews::Want &w) {
   if (w.options["control"].kind() == Json::Bool) o.control = w.options["control"].yes();
   return o;
 }
-IosUsbScreen::IosUsbScreen(IosUsb &usb, Options o, PhoneViews::ShowHooks h, ShowTo to) : SharedShow(std::move(h), std::move(to)), usb_(usb), o_(std::move(o)) {}
+IosUsbScreen::IosUsbScreen(IosUsb &usb, Options o, PhoneViews::ShowHooks h, ShowTo to) : SharedShow(std::move(h), std::move(to)), usb_(usb), clock_(usb.clock), o_(std::move(o)) {}
 IosUsbScreen::~IosUsbScreen() {
-  if (wheelTimer_) usb_.clock.cancel(wheelTimer_);
-  if (run_ && run_->one && !closed()) run_->one->letGo(), usb_.clock.after(controlled_ ? 6000 : 1000, [one = run_->one] { one->end(); });
-  else if (run_) usb_.clock.after(0, [old = run_] {});
+  if (wheelTimer_) clock_.cancel(wheelTimer_);
+  if (run_ && run_->one && !closed()) run_->one->letGo(), clock_.after(controlled_ ? 6000 : 1000, [one = run_->one] { one->end(); });
 }
 
 // The helper first when the device has the iOS for it; when it fails before the picture comes, macOS's capture.
@@ -160,7 +159,7 @@ void IosUsbScreen::start(Done done) {
 void IosUsbScreen::begin(bool control, Done done) {
   if (!control && usb_.places.capture.empty()) {
     static const std::string none = "No iPhone or iPad on a cable. Plug it in, unlock it and tap Trust.";
-    usb_.clock.after(0, [done] {
+    clock_.after(0, [done] {
       const Scrcpy::Why w{none, none, Json()};
       done(&w);
     });
@@ -171,7 +170,6 @@ void IosUsbScreen::begin(bool control, Done done) {
     c.push_back(o_.id);
     if (!usb_.ddi.empty()) c.push_back("--ddi"), c.push_back(usb_.ddi);
   } else for (const auto &a : {std::string("capture"), o_.control ? std::string() : o_.id, std::to_string(o_.maxSize), std::to_string(o_.videoBitRate ? o_.videoBitRate : 12000000)}) c.push_back(a);
-  if (run_) usb_.clock.after(0, [old = run_] {}); // this may be inside its last word
   const auto r = run_ = std::make_shared<Run>();
   r->control = control, r->done = std::move(done);
   IosRun::Heard h;
@@ -179,9 +177,9 @@ void IosUsbScreen::begin(bool control, Done done) {
   h.err = safe([this, its](const std::string &b) { if (const auto r = its.lock()) heard(r, b); });
   h.out = safe([this, its](const std::string &b) {
     const auto r = its.lock();
-    if (!r || r->over) return;
+    if (!r) return;
     const auto fed = r->in.feed(b, [&](uint32_t w, uint32_t t) { return sized(w, t); }, [&](Scrcpy::Frame &&f) { return framed(std::move(f)); });
-    if (fed == Packets::Rubbish) r->over = true, stop();
+    if (fed == Packets::Rubbish) r->in.clear(), stop();
   });
   h.done = safe([this, its](int code, const std::string &never) {
     const auto r = its.lock();
@@ -220,8 +218,8 @@ void IosUsbScreen::heard(const std::shared_ptr<Run> &r, const std::string &b) {
 
 void IosUsbScreen::shutNow(const std::string &why) {
   if (closed()) return;
-  if (wheelTimer_) usb_.clock.cancel(wheelTimer_); // but it still counts as there
-  if (run_ && run_->one) run_->one->letGo(), usb_.clock.after(controlled_ ? 6000 : 1000, [one = run_->one] { one->end(); }); // it lifts a held finger and ends the device's stream itself
+  if (wheelTimer_) clock_.cancel(std::exchange(wheelTimer_, 0));
+  if (run_ && run_->one) run_->one->letGo(), clock_.after(controlled_ ? 6000 : 1000, [one = run_->one] { one->end(); }); // it lifts a held finger and ends the device's stream itself
   shut({why, "", Json()});
 }
 
@@ -252,16 +250,16 @@ void IosUsbScreen::wheel() {
   if (!q || closed() || (q->hs == 0 && q->vs == 0)) return;
   const std::pair<double, double> from{q->x, q->y}, to{in(q->x + in(-q->hs * kNotch, -0.4, 0.4), 0.02, 0.98), in(q->y + in(q->vs * kNotch, -0.4, 0.4), 0.02, 0.98)};
   cmd(its("down", from));
-  wheelTimer_ = usb_.clock.after(kDrag, [this, from, to] { drag(1, from, to); });
+  wheelTimer_ = clock_.after(kDrag, [this, from, to] { drag(1, from, to); });
 }
 void IosUsbScreen::drag(int i, std::pair<double, double> from, std::pair<double, double> to) {
   if (i < kSteps) {
     cmd(its("move", {from.first + (to.first - from.first) * i / kSteps, from.second + (to.second - from.second) * i / kSteps}));
-    wheelTimer_ = usb_.clock.after(kDrag, [this, i, from, to] { drag(i + 1, from, to); });
+    wheelTimer_ = clock_.after(kDrag, [this, i, from, to] { drag(i + 1, from, to); });
     return;
   }
   cmd(its("up", to));
-  wheelTimer_ = usb_.clock.after(kNext, [this] { wheel(); }); // what came meanwhile
+  wheelTimer_ = clock_.after(kNext, [this] { wheel(); }); // what came meanwhile
 }
 
 void IosUsbScreen::keyCode(const std::string &code, bool down) {
@@ -271,7 +269,7 @@ void IosUsbScreen::keyCode(const std::string &code, bool down) {
 void IosUsbScreen::button(int k) {
   const auto press = [this](const char *b) { cmd(Json{{"op", "button"}, {"b", b}, {"s", "press"}}); };
   if (k == android::AppSwitch) {
-    press("home"), usb_.clock.after(kRecents, safe([press] { press("home"); }));
+    press("home"), clock_.after(kRecents, safe([press] { press("home"); }));
     return;
   }
   const char *b = k == android::Home ? "home" : k == android::Power ? "lock" : k == android::VolumeUp ? "volume_up" : k == android::VolumeDown ? "volume_down" : k == android::VolumeMute ? "mute" : nullptr;
