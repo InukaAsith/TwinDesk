@@ -1,6 +1,9 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
 #include "applog.h"
 #include "js.h"
+#ifdef _WIN32
+#include "posix.h"
+#endif
 #include <chrono>
 #include <ctime>
 
@@ -19,7 +22,8 @@ bool milestone(int n) { // a tenth, hundredth, thousandth time
 }
 FILE *append(const fs::path &p) {
 #ifdef _WIN32
-  return _wfopen(p.c_str(), L"abN"); // N: not for the programs we start
+  const int fd = file::open(p.u8string().c_str(), file::kAppend | file::kCreate); // others may delete or rename it meanwhile, as today
+  return fd < 0 ? nullptr : _fdopen(fd, "ab");
 #else
   return fopen(p.c_str(), "abe");
 #endif
