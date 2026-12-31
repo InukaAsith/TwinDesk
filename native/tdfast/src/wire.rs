@@ -19,6 +19,7 @@ pub const MOVE: u8 = 3;
 pub const EVENTS: u8 = 4;
 pub const MOVE_BODY: usize = 28;
 pub const EVENTS_KEEP: usize = 4;
+pub const EVENTS_KEEP_FREE: usize = 8; // with fence_free: a key lost four times over held everything up until the session's copy came
 pub const WINDOW: u64 = 64;
 
 pub struct Keys {
@@ -151,11 +152,16 @@ pub fn decode_move(b: &[u8]) -> Option<Move> {
 
 /// events: (es, json) newest last; as many of the newest as fit, EVENTS_KEEP at most (as JS).
 pub fn encode_events(events: &[(u32, Vec<u8>)]) -> Option<Vec<u8>> {
+    encode_newest(events, EVENTS_KEEP)
+}
+
+/// The same with `keep` at most: every version reads as many as there are.
+pub fn encode_newest(events: &[(u32, Vec<u8>)], keep: usize) -> Option<Vec<u8>> {
     let room = MAX_PACKET - HDR - TAG - 1;
     let mut picked: Vec<&(u32, Vec<u8>)> = Vec::new();
     let mut used = 0;
     for e in events.iter().rev() {
-        if picked.len() >= EVENTS_KEEP {
+        if picked.len() >= keep {
             break;
         }
         let len = 6 + e.1.len();

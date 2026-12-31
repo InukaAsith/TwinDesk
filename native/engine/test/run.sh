@@ -57,7 +57,8 @@ case "${2:-1}" in 1) part "node test/json.js out/json-test" "node test/sender.js
   "node test/layout.js out/layout-test $n" "node test/keys.js out/keys-test $n" "node test/presets.js out/presets-test $n" "node test/settings.js out/settings-test 600 $n" "node test/kvm.js out/kvm-test $n" "node test/kvm1.js out/kvm-test $n" "node test/layoutsync.js out/layoutsync-test $n" \
   "node test/pairing.js out/pairing-test 450 $seed" "node test/pairing.js out/pairing-test 450 $((seed + 450))" \
   "node test/pairing.js out/meshpair-test 300 $seed mesh" "node test/pairing.js out/meshpair-test 300 $((seed + 300)) mesh";; esac
-case "${2:-2}" in 2) out/kvminput-test || bad=1; part "node test/link.js out/guest-test $n" "node test/discovery.js out/finder-test $n" # by a real clock, with many at once: not beside the others
+case "${2:-2}" in 2) out/kvminput-test || bad=1; TWINDESK_LANE_LOSS=0.1 out/kvminput-test || bad=1 # one packet in ten lost
+  part "node test/link.js out/guest-test $n" "node test/discovery.js out/finder-test $n" # by a real clock, with many at once: not beside the others
   part "node test/loopback.js out/loopback-test $n" "sh test/lane.sh $seed" "node test/links.js out/keeper-test $n" "node test/maclink.js out/solo-test $n" "node test/ble.js out/ble-test 300 $n" "node test/netlink.js out/netlink-test 5000 $n" "node test/pcscreen.js out/pcscreen-test $n";; esac
 case "${2:-3}" in 3) part "node test/turn.js out/turn-test 200 $n" "node test/wifi.js out/wifi-test 60 $n" "node test/adb.js out/adb-test $n" "node test/scrcpy.js out/scrcpy-test 80 $n" "node test/phonedrive.js out/phonedrive-test $n" "node test/oneport.js out/host-test" "node test/oneport.js out/meshhost-test '' mesh" "node test/server.js out/host-test" "node test/meshserver.js out/meshhost-test '' $n";; esac
 case "${2:-4}" in 4) test/files.sh "$seed" || bad=1;; esac

@@ -144,12 +144,35 @@ class Side {
   async end() { await this.d.end(); for (const p of Object.values(this.peers)) p.sock.close(); }
 }
 
+// Different on purpose: the C++ one's keys and scrolls say which key or click they wait for (`ka`, lane.h EventOrder), which an
+// older version doesn't read. Looked at here, then taken out: all the rest has to be the same.
+const HELD = /^(Shift|Control|Alt|Meta|OS|Fn|CapsLock|$)/;
+function lanesOfTheirOwn(name, said) {
+  let last = 0, route = null;
+  const look = (m) => {
+    if (!m || typeof m !== 'object') return;
+    if (Array.isArray(m)) return m.forEach(look);
+    if (/^k\.(md|mu|wh|kd|ku|ge|mod)$/.test(m.t) && Number.isInteger(m.es) && Number.isInteger(m.route)) {
+      if (m.route !== route || m.es <= last) last = 0, route = m.route;
+      const key = m.t === 'k.kd' || m.t === 'k.ku', free = m.t === 'k.wh' || (key && !HELD.test(m.code || ''));
+      if (m.ka !== (free && last ? last : undefined)) throw new Error(`${name}: ${JSON.stringify(m)} waits for ${m.ka}, not ${last}`);
+      if (key || m.t === 'k.md' || m.t === 'k.mu') last = m.es;
+      delete m.ka;
+    }
+    Object.values(m).forEach(look);
+  };
+  said[0].filter((x) => x[0] === 'wss').forEach(look);
+  const drop = (m) => { if (m && typeof m === 'object') { if ('ka' in m) delete m.ka; Object.values(m).forEach(drop); } };
+  drop(said);
+}
+
 // Both do the same thing at the same time.
 async function both(name, scene, env) {
   const said = await Promise.all(['js', 'cpp'].map(async (k) => {
     const s = new Side(k, env);
     try { const more = await scene(s); await s.sync(); const said = s.said(); await s.end(); return [said, more]; } catch (e) { s.d.p && s.d.p.kill('SIGKILL'); e.message = `${name}, ${k}: ${e.message}\n${s.d.err || ''}`; throw e; }
   }));
+  lanesOfTheirOwn(name, said[1]);
   const [js, cpp] = said.map(([l, more]) => [...l, more]), at = js.findIndex((x, k) => !require('util').isDeepStrictEqual(x, cpp[k]));
   if (at >= 0 || js.length !== cpp.length) throw new Error(`${name}: not the same\n  js  ${JSON.stringify(js.slice(at < 0 ? -3 : Math.max(0, at - 4), at + 4))}\n  c++ ${JSON.stringify(cpp.slice(at < 0 ? -3 : Math.max(0, at - 4), at + 4))}`);
   return said[0];
@@ -230,7 +253,10 @@ async function drives(s, seed) {
     const last = s.d.log.filter((l) => l[0] === 'wss').pop()[1];
     await until('the last event there', () => p.events.has(last.es));
     await sleep(60);
-    ends.push([id, p.moves[p.moves.length - 1]]);
+    // Different on purpose too: a move waits for the last click only, not for keys and scrolls.
+    const m = { ...p.moves[p.moves.length - 1] }, click = Math.max(0, ...[...p.events].filter(([es, e]) => es <= last.es && (e.t === 'k.md' || e.t === 'k.mu')).map(([es]) => es));
+    assert.strictEqual(m.es, s.name === 'cpp' ? click : last.es, 'what the last move waits for');
+    ends.push([id, { ...m, es: click }]);
     if (r() < 0.5) s.op('idle');
   }
   s.op('idle');
