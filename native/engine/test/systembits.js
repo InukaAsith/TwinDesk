@@ -182,5 +182,14 @@ async function access() {
     await beside();
   }
   p.stdin.end();
+  if (LINUX) { // the pad's driver, with a program that keeps what it's given
+    const pad = root + '/pad';
+    fs.writeFileSync(pad, '#!/bin/sh\necho "$@" > "$0.args"; cat > "$0.got"; echo over > "$0.over"\n', { mode: 0o755 });
+    const out = cp.execFileSync(path.resolve(process.argv[2]), ['feed', pad], { encoding: 'utf8' }), { motionBytes } = require(ROOT + '/shared/phone-remote.js');
+    assert.deepStrictEqual(JSON.parse(out), ['{"supported":true,"installed":true}The password prompt was closed', false]);
+    assert.strictEqual(fs.readFileSync(pad + '.args', 'utf8'), 'ds4 motion\n');
+    assert(fs.readFileSync(pad + '.got').equals(Buffer.concat([motionBytes({ b: 1 }), motionBytes({})])));
+    assert.strictEqual(fs.readFileSync(pad + '.over', 'utf8'), 'over\n');
+  }
   console.log(`system bits: ${lines.length} answers the same (seed ${seed}); ${Object.entries(seen).map(([k, n]) => n + ' ' + k).join(', ')}`);
 })();
