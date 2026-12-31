@@ -178,6 +178,12 @@ void PhoneHub::message(const Json &m, const Peer &from) {
       if (share_) share_->act("serve", Json{{"on", js::truthy(m["serve"])}});
     } else if (t.is("media.index") || t.is("media.has") || t.is("media.backup") || t.is("media.changed")) { // Photo backup's, never the window's
       if (!tapped(m) && backup_ && on("media")) backup_->answer(m);
+    } else if (t.is("tether.state") || t.is("tether.set")) {
+      if (tether_) tether_->message(m);
+    } else if (t.is("phonenet.state")) {
+      if (net_) net_->message(m);
+    } else if (t.is("contacts.dump")) {
+      if (contacts_) contacts_->answer(m);
     } else if (const char *w = answers(t)) answer(m, w);
   });
   its(0);

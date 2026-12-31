@@ -200,6 +200,7 @@ Nothing may hold up the pointer, clicks or keys: not files, the clipboard, a sha
 | Calls, Messages, Photos and Files of a phone: what each page asks and gets, a call and where its sound goes, which of several phones it's for, texts marked or deleted, the backup of texts and calls (not joined yet: *Handover*) | `native/engine/phonehub` | `shared/{phonehub,phonehub-link,textbackup,smsmanage}.js` | `test/phonehub.js` |
 | An iPhone with no app on it, over Bluetooth: its notifications, calls (who, Answer, End, its sound here or there), what it plays, its battery, contacts and past calls, answering its texts, pairing it, and what the TwinDesk app there is told (not joined yet: *Handover*) | `native/engine/{ancs,ancspeople,ancscall}` | `shared/{ancs,ancsfeed,ancslog,ancsmanager,ancsapp,ancsbook,ancstext,ancscall}.js` | `test/ancs.js` |
 | Notifications between devices, both ways, with one device and with several: what's sent and shown, quiet hours, apps kept quiet, codes copied, answers and buttons, progress, the cards and capsules of our own, and Linux' own side of it (not joined yet: *Handover*) | `native/engine/{notifs,notifpop,notifrules,notifylinux}` | `{linux,windows,mac}/{,mesh/}notifs.js`, `shared/{notifacts,notifrules,notifpop,notif-guard,notificon,otp,linuxnotify,imgsize}.js` | `test/notifs.js` |
+| Backups of a phone's photos and contacts here, the disk on a thread of its own (not joined yet: *Handover*) | `native/engine/{phonebackup,vcard,inorder}` | `shared/{photo-backup,contacts-backup,vcard}.js` | `test/phonebackup.js` |
 | A phone's calls heard and spoken here: over Bluetooth on Linux (BlueZ, PipeWire), Windows and the Mac (`macshare-calls`), over TwinDesk's own connection, and an iPhone's through the microphone and speaker picked (not joined yet: *Handover*) | `native/engine/{callaudio,callsound}` | `{linux,windows,mac}/callaudio.js`, `shared/{callsound,callbridge}.js` | `test/callaudio.js` |
 | This computer's mouse and keyboard on a phone, for all six versions, with the PIN pad and typing as a hardware keyboard. The app still uses `phonedrive` (one device, Windows' way): see *Handover*, `phones` | `native/engine/phonekvm` | the driving half of `{linux,windows,mac}/{,mesh/}phone-bridge.js`, `shared/{phonewake,phonechat,phonetype,uhidkbd,pinch}.js` | `test/phonekvm.js` |
 | tdRTC: WebRTC of our own | `native/tdrtc` | Chromium's | `test/run.sh`: bad lines, and a real Chromium |
@@ -326,6 +327,9 @@ release tags for the old clients: `git fetch --tags`.
 - `ancspeople`: the iPhone's contacts are read on another thread.
 - `notifs`: an icon that isn't a text is left out. A text that's cut never ends in half a letter. A pool's stamp that's malformed is refused.
   A notification shown is let go of a minute later, as today, but at most 200 are remembered.
+- `phonebackup`: a phone that leaves while a file is written to the disk gives up at once, not after two minutes; a contacts backup that's cut short by quitting leaves no `.tmp`
+  file; a new folder chosen while the phone is asked what's still on it doesn't end the pass with an error. Two phones whose names are the same but for how an accent is
+  written: a second file only on the Mac, where the disk takes both for one.
 - `callaudio`, `callsound`: a paired phone without a name doesn't stop the Mac's. A call's sound stopped while its helper starts doesn't ask for its port any more.
   `macshare-calls` that lets go is ended after 2 s, not 1.5.
 - `notifylinux`: whether `notify-send` can show buttons is asked off the loop, once, with the first that has any. `dbus-monitor` that ends is started again after
@@ -552,8 +556,11 @@ Branch `native-phones`, with `native` merged in. **Ready to merge:** everything 
   with `picks`. Windows: `callProgram(loop, macshare-calls.exe)`, `CallAudioWindows::registers`, `guard` and `picks` for an iPhone, one `no` for both, and none in the Store's
   version. `CallSound::phone` fills in what goes through `adb`; its `begin` and `end` are `AdbUse`'s. Still to make: the two hidden windows, `CallSound::Window` (`callsound.html`: it plays
   and gives the microphone, 16-bit sound both ways) and `CallBridge::Window` (`callbridge.html`). `callring.js` belongs to the call window's page and stays as it is.
+- **Done:** `phonebackup`: `PhotoBackup` and `ContactsBackup`, for `PhoneHub::Hooks::backup` and `contacts`; `backupOn` and `contactsOn` are their `on(file)`. Their own files are
+  `photo-backup.json` and `contacts-backup.json` in the settings folder, as today. `can` is `settings.hub.media` and `hub.state()["media"]["backup"]`, `state` is
+  `hub.state()["contacts"]`; `expect` is `Receivers::expect` with `backup` set and its `on`. `PhoneHub` hands on `contacts.dump` now.
 - `Program::letGo` (new): a program whose stdin was held open has it closed.
-- **Next:** what's left of `phones-hub`'s neighbours: `foldershare`, `tether`, `phonenet`, `phoneout`, the backups of photos and contacts, `phonetray`. Fetching the full app (`shared/androidfull.js`) is a hook (`Hooks::apk`), not written.
+- **Next:** what's left of `phones-hub`'s neighbours: `foldershare`, `tether`, `phonenet`, `phoneout`, `phonetray`. Fetching the full app (`shared/androidfull.js`) is a hook (`Hooks::apk`), not written.
 - **Not tested:** a real phone, a real scrcpy server, a television, Xiaomi's refusals, a real Mac or Windows with `adb`.
 
 ### clipboard

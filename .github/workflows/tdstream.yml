@@ -253,6 +253,8 @@ jobs:
           node test/notifs.js out/notifs-test 63 $(($(date +%s) % 1000000))
           $CXX -std=c++17 -O1 -g -Wall -Wextra -Werror -Wno-missing-field-initializers -fsanitize=address,undefined -fno-sanitize-recover=all loop.cpp web.cpp http.cpp child.cpp program.cpp adb.cpp callaudio.cpp callsound.cpp test/callaudio.cpp -o out/callaudio-test -lssl -lcrypto
           node test/callaudio.js out/callaudio-test 160 $(($(date +%s) % 1000000))
+          $CXX -std=c++17 -O1 -g -Wall -Wextra -Werror -Wno-missing-field-initializers -fsanitize=address,undefined -fno-sanitize-recover=all loop.cpp disk.cpp places.cpp phonebackup.cpp vcard.cpp test/phonebackup.cpp -o out/phonebackup-test -lcrypto
+          node test/phonebackup.js out/phonebackup-test 120 $(($(date +%s) % 1000000))
           $CXX -std=c++17 -Wall -Wextra -Werror -Wno-missing-field-initializers -c phoneshow.cpp -o out/phoneshow.o
   # Our own WebRTC: known answers, bad lines, and there and back through a real Chromium.
   tdrtc:
