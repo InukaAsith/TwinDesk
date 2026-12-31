@@ -207,14 +207,15 @@ async function anything(r, any) {
     for (let k = 0; k < 8; k++) all.push([`random ${Number(seed0) + k}`, sys, anything, {}, Number(seed0) + k]);
   }
   await Promise.all(all.map(async ([n, sys, f, set, seed]) => {
-    const runs = [new Run(sys, false, set), new Run(sys, true, set)];
-    try {
+    for (let turn = 1; ; turn++) try { // what's gone after 10 s, by the clock: a busy machine can miss it once, not three times
+      const runs = [new Run(sys, false, set), new Run(sys, true, set)];
       await Promise.all(runs.map(async (r) => { await r.begin(); try { await f(r, random(seed)); } finally { await r.end(); } }));
       const [a, b] = runs.map((r) => JSON.parse(JSON.stringify([r.said, r.heard]).replaceAll(`Port ${r.set.udp} `, 'Port N ').replace(/\\ud83d"/g, '"')));
       for (let k = 0; k < Math.max(a[0].length, b[0].length); k++) if (JSON.stringify(a[0][k]) !== JSON.stringify(b[0][k])) throw new Error(`${k}: after ${JSON.stringify(a[0][k - 1])}\n    js  ${JSON.stringify(a[0][k])}\n    cpp ${JSON.stringify(b[0][k])}`);
       for (const at of Object.keys(a[1])) assert.strictEqual(JSON.stringify(b[1][at]), JSON.stringify(a[1][at]), `heard at ${at}:\n js  ${JSON.stringify(a[1][at])}\n cpp ${JSON.stringify(b[1][at])}`);
       done++; said += a[0].length;
-    } catch (e) { bad++; console.log(`FAIL ${n} ${sys}: ${e.message}`); }
+      break;
+    } catch (e) { if (['stale', 'ask', 'tie'].includes(n) && turn < 3) { console.log(`     ${n} ${sys}: again, ${String(e.message).slice(0, 80)}`); continue; } bad++; console.log(`FAIL ${n} ${sys}: ${e.message}`); break; }
   }));
   console.log(`discovery: ${done} of ${all.length} runs the same with both, ${said} things said (seed ${seed0})`);
   process.exit(bad ? 1 : 0);

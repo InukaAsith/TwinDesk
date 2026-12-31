@@ -53,7 +53,9 @@ async function same(m, fn) {
   const theirs = line();
   const W = plain(JSON.parse(JSON.stringify(await fn()))), H = plain(JSON.parse(await theirs));
   const fail = (a, b) => { let k = 0; while (a[k] === b[k] && k < a.length) k++; print(`FAIL debuglocal (${env && env.platform}), seed ${seed}, step ${count}: ${JSON.stringify(m).slice(0, 600)}\n js  ${a.slice(Math.max(0, k - 200), k + 300)}\n cpp ${b.slice(Math.max(0, k - 200), k + 300)}`); process.exit(1); };
-  if (W !== H) fail(W, H);
+  // How long it has run, in whole seconds: one may be over the half already.
+  const secs = (s) => [...s.matchAll(/"uptime":(\d+)/g)].map((x) => +x[1]), bare = (s) => s.replace(/"uptime":\d+/g, '"uptime":0'), w = secs(W), h = secs(H);
+  if (bare(W) !== bare(H) || w.some((x, k) => Math.abs(x - h[k]) > 2)) fail(W, H);
   const a = tree(at('js')), b = tree(at('cpp'));
   if (a !== b) fail(a, b);
 }

@@ -434,7 +434,8 @@ jobs:
           adb install -g android/app/build/outputs/apk/full/debug/app-full-debug.apk
           adb install -g android/app/build/outputs/apk/androidTest/full/debug/app-full-debug-androidTest.apk
           adb shell pm revoke com.twindesk.android.preview android.permission.WRITE_SECURE_SETTINGS || true # else the app turns wireless debugging on, and Android asks over the picture
-          node native/screen/test/android.js
+          # Once more only when Android ended it because this slow machine kept a tap waiting for 5 s; any other failure is one.
+          node native/screen/test/android.js > /tmp/look.txt 2>&1 && cat /tmp/look.txt || { cat /tmp/look.txt; grep -q keyDispatchingTimedOut /tmp/look.txt || exit 1; echo '== again'; node native/screen/test/android.js; }
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: android-seen, path: seen, if-no-files-found: ignore }

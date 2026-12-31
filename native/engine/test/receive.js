@@ -159,7 +159,8 @@ const RANDOM = /\.[0-9a-f]{32}(?=\.(log\.)?macshare-part)|(?<=\.)[0-9a-f]{8}(?=\
 function plain(v, side) { // without what's never the same: folders, times, random names
   const d = JSON.stringify(D[side]).slice(1, -1);
   const s = JSON.stringify(v, (k, x) => (k === 'at' || k === 'ino' ? undefined : x === undefined ? null : x)).split(d).join('<d>').replace(/(?<!\.log)(?<!\.[0-9a-f]{32})(?<!\.[0-9a-f]{8})\.macshare-part/g, '.<r>.macshare-part').replace(RANDOM, (m) => (m[0] === '.' ? '.<r>' : '<r>'));
-  return JSON.parse(s);
+  // Taken in the very moment between looking and moving: the same refusal, in the words of whoever noticed.
+  return JSON.parse(s.replace(/EEXIST: file already exists, \w+ '[^']*' -> '(?:[^']*[\\/])?([^'\\/]*)'/g, 'EEXIST: already there: $1'));
 }
 function disk(side) {
   const o = {};
@@ -254,8 +255,10 @@ async function script(k, name) {
   const offer = async (f) => {
     await both('offer', { m: f.m });
     files.set(f.m.id, f);
-    const l = [...(t.r.bfiles || t.r.active).values()].map((g) => g.tmp);
+    const now = [...(t.r.bfiles || t.r.active).values()], l = now.map((g) => g.tmp), g = now.find((v) => v.id === f.m.id);
     if (name !== 'windows' && new Set(l).size < l.length) mixed = true;
+    // Nor when one is there already (the rest of a batch that was resumed under another number): they write over it, Windows' and ours don't.
+    if (name !== 'windows' && g && g.final && fs.existsSync(g.final)) mixed = true;
   };
   const whole = async (f, how) => {
     const l = [];
