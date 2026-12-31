@@ -4,7 +4,7 @@ name: Native
 on:
   workflow_dispatch:
   push:
-    paths: ['native/tdstream/**', 'native/screen/**', 'native/engine/**', 'native/shell/**', 'native/tdfast/**', 'shared/inputlane.js', 'shared/layout*.js', 'shared/keylayout.js', 'shared/deck*.js', 'shared/obs.js', 'linux/desktopapps.js', 'linux/vdd.js', 'linux/kde/**', '*/pcapps.js', '*/activity.js', '*/movewin.js', 'shared/mesh-movewin.js', 'shared/apps-offer.js', 'shared/mac-spaces.js', 'shared/display-preview.js', 'shared/browsertabs.js', 'shared/docfind.js', 'mac/appsend.js', 'mac/space-switch.js', 'mac/display-shots.js', 'native/ada/**', 'shared/phone-debug.js', 'shared/dev*.js', 'shared/perf.js', 'shared/appinfo.js', 'shared/watchdog.js', 'shared/applog.js', 'shared/peerlogs.js', 'shared/meshdebug.js', 'shared/debug*.js', '*/mesh/layout-sync.js', 'shared/cursorlock.js', 'shared/jumpkeys.js', 'shared/crossing.js', 'shared/capsync.js', 'shared/kvm-moves.js', 'shared/silence.js', 'shared/cursor-portals.js', 'native/tdrtc/**', 'shared/tdsend.js', 'windows/sender.js', 'windows/peer.js', 'windows/pcscreen.js', 'windows/mesh/hub.js', 'shared/updates.js', 'shared/selfupdate.js', 'linux/settings.js', 'windows/settings.js', 'shared/preset-input.js', 'shared/key-presets.js', 'shared/modmap.js', '*/mesh/kvm.js', 'shared/kvm-edges.js', 'shared/wheelscale.js', 'android/app/**', '.github/workflows/tdstream.yml', '*/kvm.js', 'shared/kvm-map.js', 'shared/kvm-geom.js']
+    paths: ['native/tdstream/**', 'native/screen/**', 'native/engine/**', 'native/shell/**', 'native/tdfast/**', 'shared/inputlane.js', 'shared/layout*.js', 'shared/keylayout.js', 'shared/deck*.js', 'shared/obs.js', 'shared/web/**', 'web/**', 'linux/desktopapps.js', 'linux/vdd.js', 'linux/kde/**', '*/pcapps.js', '*/activity.js', '*/movewin.js', 'shared/mesh-movewin.js', 'shared/apps-offer.js', 'shared/mac-spaces.js', 'shared/display-preview.js', 'shared/browsertabs.js', 'shared/docfind.js', 'mac/appsend.js', 'mac/space-switch.js', 'mac/display-shots.js', 'native/ada/**', 'shared/phone-debug.js', 'shared/dev*.js', 'shared/perf.js', 'shared/appinfo.js', 'shared/watchdog.js', 'shared/applog.js', 'shared/peerlogs.js', 'shared/meshdebug.js', 'shared/debug*.js', '*/mesh/layout-sync.js', 'shared/cursorlock.js', 'shared/jumpkeys.js', 'shared/crossing.js', 'shared/capsync.js', 'shared/kvm-moves.js', 'shared/silence.js', 'shared/cursor-portals.js', 'native/tdrtc/**', 'shared/tdsend.js', 'windows/sender.js', 'windows/peer.js', 'windows/pcscreen.js', 'windows/mesh/hub.js', 'shared/updates.js', 'shared/selfupdate.js', 'linux/settings.js', 'windows/settings.js', 'shared/preset-input.js', 'shared/key-presets.js', 'shared/modmap.js', '*/mesh/kvm.js', 'shared/kvm-edges.js', 'shared/wheelscale.js', 'android/app/**', '.github/workflows/tdstream.yml', '*/kvm.js', 'shared/kvm-map.js', 'shared/kvm-geom.js']
 permissions:
   contents: read
 jobs:
@@ -314,6 +314,17 @@ jobs:
           for t in deckmodel deck decksys deckagents obs deckhere; do $D test/$t.cpp out/deckmodel.o out/deck.o out/decksys.o out/deckagents.o out/deckhost.o out/obs.o out/https.o out/deckhere.o out/http.o out/web.o out/program.o out/places.o out/disk.o out/loop.o out/ada.o -framework Security -framework CoreFoundation -lssl -lcrypto -o out/$t-test || exit 1; done
           npm install --silent --no-save --prefix out ws@8 >/dev/null
           node test/deckmodel.js out/deckmodel-test $n && node test/deck.js out/deck-test $n 100 && node test/decksys.js out/decksys-test $n && node test/deckagents.js out/deckagents-test $n && node test/obs.js out/obs-test $n && out/deckhere-test
+      # TwinDesk Web's server.
+      - if: ${{ !cancelled() }}
+        run: |
+          o=$(brew --prefix openssl@3)
+          cd native/engine && mkdir -p out
+          W="clang++ -I$o/include -std=c++17 -O1 -g -Wall -Wextra -Werror -Wno-missing-field-initializers -fsanitize=address,undefined -fno-sanitize-recover=all"
+          w="webhub webhttp webserver webcert webpush mdnshost https http web loop lantype discovery places disk"
+          for f in $w test/webhub; do $W -c $f.cpp -o out/w-$(basename $f)$([ $f = test/webhub ] && echo -test).o & done; wait
+          $W out/w-*.o -L$o/lib -framework Security -framework CoreFoundation -lssl -lcrypto -o out/webhub-test
+          npm install --silent --no-save --prefix out ws@8 >/dev/null
+          node test/webhub.js out/webhub-test 120 $(($(date +%s) % 1000000))
       # Desktops, opened and moved windows, what's in front.
       - if: ${{ !cancelled() }}
         run: |

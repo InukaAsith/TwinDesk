@@ -18,6 +18,9 @@ using Headers = std::vector<std::pair<std::string, std::string>>;
 // done: once, on the loop, never inside the call, at the latest after ms. The loop has to outlive that.
 void get(Loop &loop, const std::string &url, Headers headers, int ms, size_t most, std::function<void(const Answer &)> done);
 
+// The same with a body, for a server that takes one. Never sent on to another address: a redirect is the answer.
+void post(Loop &loop, const std::string &url, Headers headers, std::string body, int ms, size_t most, std::function<void(const Answer &)> done);
+
 extern std::string roots; // a file with the certificates to trust instead of the system's, for the tests
 
 } // namespace td::https

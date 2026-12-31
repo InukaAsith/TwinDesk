@@ -79,6 +79,7 @@ const char *text(int status) {
   case 207: return "Multi-Status";
   case 301: return "Moved Permanently";
   case 302: return "Found";
+  case 303: return "See Other";
   case 304: return "Not Modified";
   case 400: return "Bad Request";
   case 401: return "Unauthorized";
@@ -91,6 +92,7 @@ const char *text(int status) {
   case 413: return "Payload Too Large";
   case 415: return "Unsupported Media Type";
   case 416: return "Range Not Satisfiable";
+  case 421: return "Misdirected Request";
   case 423: return "Locked";
   case 431: return "Request Header Fields Too Large";
   case 500: return "Internal Server Error";
@@ -638,6 +640,18 @@ void HttpServer::Asked::start(int status, const std::string &lines) {
   head(status, 0, "X: x\r\n");
   const size_t from = head_.find("X: x\r\n"), to = head_.find("Connection: ", from);
   head_.replace(from, to - from, lines);
+}
+std::shared_ptr<Wire> HttpServer::Asked::leave() {
+  const auto c = conn_.lock();
+  if (over_ || !c || !c->home) return nullptr;
+  HttpServer &s = *c->home;
+  s.loop_.cancel(c->timer);
+  c->home = nullptr, c->now = nullptr, over_ = true;
+  s.conns_.erase(c);
+  auto w = std::move(wire_);
+  wire_ = nullptr;
+  w->idle(0); // what it calls stays until its new owner sets it: we may be inside of one
+  return w;
 }
 void HttpServer::Asked::dropped() {
   if (const auto c = conn_.lock(); c && c->home) c->home->drop(c, "");

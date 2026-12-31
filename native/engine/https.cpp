@@ -172,7 +172,7 @@ bool top(const std::string &head, int &status, Request &r) {
   return true;
 }
 
-Answer fetch(std::string url, Headers headers, Clock::time_point until, size_t most) {
+Answer fetch(std::string url, Headers headers, const std::string *send, Clock::time_point until, size_t most) {
   const SslCtx ctx = context();
   Answer a;
   if (!ctx) return a.why = "no TLS", a;
@@ -182,9 +182,11 @@ Answer fetch(std::string url, Headers headers, Clock::time_point until, size_t m
     Line l;
     l.until = until;
     if (!l.dial(u, ctx.get())) return a.why = l.why, a;
-    std::string ask = "GET " + u.path + " HTTP/1.1\r\nHost: " + u.host + (u.port == 443 ? "" : ":" + std::to_string(u.port)) + "\r\nConnection: close\r\n";
+    std::string ask = (send ? "POST " : "GET ") + u.path + " HTTP/1.1\r\nHost: " + u.host + (u.port == 443 ? "" : ":" + std::to_string(u.port)) + "\r\nConnection: close\r\n";
     for (const auto &[k, v] : headers) ask += k + ": " + v + "\r\n";
+    if (send) ask += "Content-Length: " + std::to_string(send->size()) + "\r\n";
     ask += "\r\n";
+    if (send) ask += *send;
     for (size_t at = 0; at < ask.size();) {
       const int n = l.turn([&] { return SSL_write(l.ssl.get(), ask.data() + at, int(ask.size() - at)); });
       if (n <= 0) return a.why = l.why, a;
@@ -224,7 +226,7 @@ Answer fetch(std::string url, Headers headers, Clock::time_point until, size_t m
       in.append(b, size_t(n));
     }
     const std::string *to = r.header("location");
-    if (!to || !(status == 301 || status == 302 || status == 303 || status == 307 || status == 308)) return a.status = status, a;
+    if (send || !to || !(status == 301 || status == 302 || status == 303 || status == 307 || status == 308)) return a.status = status, a;
     const std::string next = to->compare(0, 1, "/") ? *to : to->compare(0, 2, "//") ? "https://" + u.host + (u.port == 443 ? "" : ":" + std::to_string(u.port)) + *to : "https:" + *to;
     Url n;
     if (!parse(next, n)) return a.why = "not an address", a;
@@ -243,7 +245,8 @@ struct State {
 
 } // namespace
 
-void get(Loop &loop, const std::string &url, Headers headers, int ms, size_t most, std::function<void(const Answer &)> done) {
+namespace {
+void ask(Loop &loop, const std::string &url, Headers headers, std::shared_ptr<const std::string> body, int ms, size_t most, std::function<void(const Answer &)> done) {
   const auto s = std::make_shared<State>();
   s->loop = &loop, s->done = std::move(done);
   const auto end = [s](const Answer &a) { // on the loop
@@ -256,12 +259,18 @@ void get(Loop &loop, const std::string &url, Headers headers, int ms, size_t mos
     std::exchange(s->done, nullptr)(a);
   };
   s->timer = loop.after(ms, [end] { end({0, "", "timeout"}); }); // also when it's the name that takes long
-  std::thread([s, end, url, headers = std::move(headers), until = Clock::now() + std::chrono::milliseconds(ms), most] {
-    Answer a = fetch(url, headers, until, most);
+  std::thread([s, end, url, headers = std::move(headers), body = std::move(body), until = Clock::now() + std::chrono::milliseconds(ms), most] {
+    Answer a = fetch(url, headers, body.get(), until, most);
     if (!a.status) a.body.clear();
     const std::lock_guard<std::mutex> l(s->lock);
     if (s->loop) s->loop->post([end, a = std::move(a)] { end(a); });
   }).detach();
+}
+} // namespace
+
+void get(Loop &loop, const std::string &url, Headers headers, int ms, size_t most, std::function<void(const Answer &)> done) { ask(loop, url, std::move(headers), nullptr, ms, most, std::move(done)); }
+void post(Loop &loop, const std::string &url, Headers headers, std::string body, int ms, size_t most, std::function<void(const Answer &)> done) {
+  ask(loop, url, std::move(headers), std::make_shared<const std::string>(std::move(body)), ms, most, std::move(done));
 }
 
 } // namespace td::https

@@ -75,6 +75,35 @@ int rankOf(const std::string &address, const std::vector<Iface> &l, const std::s
   return kind == "Ethernet" ? Ethernet : kind == "Wi-Fi" ? WiFi : Other;
 }
 
+bool usbLink(const std::string &name, const std::string &address, const std::string &os, const Ports &p) {
+  if (name.empty()) return false;
+  const bool hotspot = address.rfind("172.20.10.", 0) == 0; // an iPhone's
+  const auto digit = [&](const char *head) { return starts(name, {head}) && name.size() > strlen(head) && isdigit(uint8_t(name[strlen(head)])); };
+  const auto x = p.find(name);
+  const std::string port = x == p.end() ? "" : x->second;
+  if (os == "linux") {
+    if (digit("usb") || digit("rndis")) return true;
+#ifndef _WIN32
+    const std::string at = "/sys/class/net/" + name;
+    if (!access((at + "/wireless").c_str(), F_OK)) return false;
+    char b[512];
+    const ssize_t n = readlink((at + "/device/driver").c_str(), b, sizeof b);
+    const std::string d(b, n > 0 ? size_t(n) : 0), driver = d.substr(d.rfind('/') + 1);
+    for (const char *s : {"ipheth", "rndis_host", "cdc_ncm", "cdc_ether", "thunderbolt-net", "thunderbolt_net"}) if (driver == s) return true;
+#endif
+    return hotspot;
+  }
+  if (os == "mac") {
+    if (has(port, {"wifi", "wi-fi", "airport"})) return false;
+    if (has(port, {"iphone", "ipad", "android", "rndis", "pixel", "galaxy", "samsung", "xiaomi", "redmi", "oneplus", "motorola", "huawei", "honor", "oppo", "vivo", "realme", "nothing", "sony", "xperia", "thunderbolt bridge"})) return true;
+    const auto word = [](char c) { return isalnum(uint8_t(c)) || c == '_'; };
+    for (size_t k = 0; k + 3 <= port.size(); k++) if (starts(port.substr(k), {"ncm"}) && (!k || !word(port[k - 1])) && (k + 3 == port.size() || !word(port[k + 3]))) return true;
+    return hotspot && digit("en");
+  }
+  if (has(name, {"wifi", "wi-fi", "wlan", "wireless"})) return false;
+  return hotspot || has(port, {"apple mobile device", "remote ndis", "rndis", "ncm", "android"}) || then(port, "thunderbolt", {"network"});
+}
+
 Ports portsOf(const std::string &text) {
   Ports o;
   std::string port;
