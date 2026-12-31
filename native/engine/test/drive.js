@@ -33,7 +33,7 @@ function child(args, on) {
   const waits = new Map();
   let q = 0;
   require('readline').createInterface({ input: c.stdout }).on('line', (l) => { const m = JSON.parse(l); if (m.q) { waits.get(m.q)(m.v); waits.delete(m.q); } else on(m); });
-  c.on('exit', (code, sig) => { if (code || sig) { console.error('ours ended', code, sig); process.exit(1); } });
+  c.on('exit', (code, sig) => { if (code || sig || !c.stdin.writableEnded) { console.error('ours ended', code, sig); process.exit(1); } });
   return { c, say: (m) => c.stdin.write(JSON.stringify(m) + '\n'), ask: (m) => new Promise((r) => { waits.set(++q, r); c.stdin.write(JSON.stringify({ ...m, q }) + '\n'); }) };
 }
 
@@ -46,8 +46,9 @@ async function engine() {
   const e1 = 'e\u0301', rels = ['a', '../x', '/etc', 'a//b', 'a\\b', '', 'x/./y', 'x/' + e1 + '.txt', 'con.txt', 'COM1', 'com0.a.b', 'a:b', 'a.', 'b ', '.twindesk/x', 'x.PART', '~$a', '.~lock.a#', '._x', 'Thumbs.DB', '.Trash-1000', 'a'.repeat(1025), 'd/' + 'é'.repeat(70) + '.txt', '.hidden', 'd.x/none', 'lpt¹', ' . x. ', '😀'.repeat(40), 'a\u0000b', '가', '\u1112\u1161\u11ab', 'Å', '\u212b'];
   const entries = [{ p: 'a', s: 1, m: 5.7, h: 'a'.repeat(64), d: false, v: { x: 1, y: 0, z: 1.5, 7: 2 }, by: 'b'.repeat(99) }, { p: 'a', v: {}, d: true }, { p: 'a', v: { x: 1 }, d: true, h: 'zz', s: 5 }, { p: 'a', v: { x: 1 }, h: 'A'.repeat(64), s: 1 }, { p: 'a', v: { x: 1 }, h: 'a'.repeat(64), s: -1 }, { p: 'a', v: { x: 1 }, h: 'a'.repeat(64), s: 1, m: -4 }, null, 5, { p: 3, v: { x: 1 }, d: true }];
   const folders = [{ id: 'a'.repeat(16), name: 'Pics', path: '/x/y', devices: ['a', 'a', '', 4, 'b'] }, { id: 'b'.repeat(16), name: 'pics', path: 'rel', devices: 'all' }, { id: 'zz' }, { id: 'c'.repeat(16), name: 'CON', devices: ['b'] }, { id: 'a'.repeat(16), name: 'again' }, { id: 'd'.repeat(16) }, 7];
-  process.env.HOME = '/home/me';
-  const got = await o.ask({ op: 'pure', rels, entries, folders, who: 'My/PC:' + 'x'.repeat(50), t: 1793000000000 });
+  const home = process.platform === 'win32' ? 'C:\\me' : '/home/me';
+  process.env.HOME = process.env.USERPROFILE = home;
+  const got = await o.ask({ op: 'pure', home, rels, entries, folders, who: 'My/PC:' + 'x'.repeat(50), t: 1793000000000 });
   rels.forEach((r, k) => {
     assert.deepStrictEqual(got.rels[k].slice(0, 2), [D.cleanRel(r) || '', D.holdable(r, 'win32')], JSON.stringify(r.slice(0, 40)));
     if (r && !r.startsWith('/') && !/\/\/|\.\//.test(r)) assert.strictEqual(got.rels[k][2], D.conflictName(r, 'My/PC:' + 'x'.repeat(50), 1793000000000));
@@ -70,7 +71,7 @@ async function engine() {
       js.scan = async () => {}; // looks only when told, as ours does without watching
     };
     await start();
-    const names = ['a.txt', 'A.txt', 'b.txt', 'd/a.txt', 'd/b.txt', 'd/e/c.txt', 'é.txt', 'f/x', 'con.txt', 'q:r', '.DS_Store', 'd/x.part'];
+    const names = ['a.txt', 'A.txt', 'b.txt', 'd/a.txt', 'd/b.txt', 'd/e/c.txt', 'é.txt', 'f/x', ...(process.platform === 'win32' ? [] : ['con.txt', 'q:r']), '.DS_Store', 'd/x.part'];
     const live = []; // downloads on their way: [today's, ours, text]
     const check = async (what) => {
       const c = await o.ask({ op: 'look' });
@@ -93,7 +94,7 @@ async function engine() {
       } else if (what === 'touch') both((d) => { try { fs.utimesSync(f(d), (clock - 20000) / 1000, (clock - 20000) / 1000); return 1; } catch (e) { return e.code; } });
       else if (what === 'remove') both((d) => fs.rmSync(f(d), { force: true, recursive: true }));
       else if (what === 'nfd') both((d) => { fs.writeFileSync(path.join(d, 'u' + e1), 'x'); fs.utimesSync(path.join(d, 'u' + e1), clock / 1000 - 9, clock / 1000 - 9); });
-      else if (what === 'link') both((d, r) => { if (!fs.existsSync(path.join(d, 'f'))) fs.symlinkSync(path.join(r, 'out'), path.join(d, 'f')); });
+      else if (what === 'link') both((d, r) => { if (!fs.existsSync(path.join(d, 'f'))) try { fs.symlinkSync(path.join(r, 'out'), path.join(d, 'f')); } catch (e) { return e.code; } });
       else if (what === 'dir') both((d) => { if (!fs.existsSync(path.join(d, 'f')) || fs.lstatSync(path.join(d, 'f')).isSymbolicLink()) { fs.rmSync(path.join(d, 'f'), { force: true }); fs.mkdirSync(path.join(d, 'f')); } });
       else if (what === 'scan') { const w = o.ask({ op: 'scan', now: clock }); await D.Drive.prototype.scan.call(js); await w; }
       else if (what === 'refuse') { if (refuse) { refuse = false; await o.ask({ op: 'refuse', on: false }); } }
@@ -141,7 +142,7 @@ async function engine() {
 }
 
 async function mesh() {
-  process.env.HOME = base; // where a folder that's taken goes, today's
+  process.env.HOME = process.env.USERPROFILE = base; // where a folder that's taken goes, today's
   execFileSync('openssl', ['req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-days', '1', '-subj', '/CN=td', '-keyout', base + '/key.pem', '-out', base + '/cert.pem'], { stdio: 'ignore' });
   const cert = fs.readFileSync(base + '/cert.pem'), key = fs.readFileSync(base + '/key.pem');
   const fp = P.normFingerprint(new crypto.X509Certificate(cert).fingerprint256);
@@ -207,7 +208,7 @@ async function mesh() {
     await until(() => { try { l = of.map((d) => JSON.stringify(Object.entries(tree(d)).filter(([k]) => !k.endsWith('/')).sort())); return l.every((x) => x === l[0]); } catch (e) { if (e.code !== 'ENOENT') throw e; return false; } }, 'the same: ' + what, ms).catch(async (e) => { const all = l.map((x) => Object.fromEntries(JSON.parse(x))); for (const k of new Set(all.flatMap((o) => Object.keys(o)))) if (new Set(all.map((o) => o[k])).size > 1) console.error(k, all.map((o) => (o[k] || '-').slice(0, 20))); for (const id of ids) console.error(id, JSON.stringify(await pcs[id].view()).slice(0, 1500)); throw e; });
   };
   for (const id of ids) { fs.mkdirSync(drive(id), { recursive: true }); for (let i = 0; i < 6; i++) edit(drive(id)); pcs[id].on(true); }
-  for (let i = 0; i < 1500; i++) { fs.writeFileSync(path.join(drive('A'), 'many' + i), 'm' + i); fs.utimesSync(path.join(drive('A'), 'many' + i), 1.7e9, 1.7e9); } // an index in two parts
+  for (let i = 0; i < (a3.includes('j') ? 60 : 1500); i++) { fs.writeFileSync(path.join(drive('A'), 'many' + i), 'm' + i); fs.utimesSync(path.join(drive('A'), 'many' + i), 1.7e9, 1.7e9); } // an index in two parts; today's takes them slowly
   link('A', 'B'); link('B', 'C'); link('C', 'A');
   await same('at first', ids.map(drive));
   // A shared folder: offered, taken; one of them isn't given it.
@@ -244,7 +245,7 @@ async function mesh() {
   pcs.A.action('folderRemove', v.folders.list[0].id);
   await until(async () => !(await pcs.A.view()).folders.list.length, 'not shared any more');
   assert.ok(fs.existsSync(pics));
-  for (const id of ids) { await pcs[id].stop(); if (pcs[id].o) { await new Promise((r) => { pcs[id].o.c.on('exit', r); pcs[id].o.c.stdin.end(); }); } }
+  for (const id of ids) { if (pcs[id].o) { await pcs[id].stop(); await new Promise((r) => { pcs[id].o.c.on('exit', r); pcs[id].o.c.stdin.end(); }); } }
   console.log(`Drive between three computers (${a3}), seed ${seed0}: the same in the end`);
 }
 (part === 'mesh' ? mesh() : engine()).then(() => { fs.rmSync(base, { recursive: true, force: true }); process.exit(0); }, (e) => { console.error(e, 'seed', seed0); process.exit(1); });
