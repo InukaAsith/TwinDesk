@@ -439,7 +439,7 @@ void Window::on(const std::string &op, const Json &m, Json &out) {
   else if (op == "win.css") {
     // A style sheet of the page's own list, put there from a world the page doesn't see.
     static WKContentWorld *const world = [WKContentWorld worldWithName:@"tdcss"];
-    [web_ callAsyncJavaScript:@"const all = globalThis.tdcss ??= {}; const was = all[key]; delete all[key];"
+    [web_ callAsyncJavaScript:@"const all = globalThis.tdcss || (globalThis.tdcss = {}); const was = all[key]; delete all[key];"
                               @"const l = [...document.adoptedStyleSheets].filter((s) => s !== was);"
                               @"if (css) { const s = all[key] = new CSSStyleSheet(); s.replaceSync(css); l.push(s); }"
                               @"document.adoptedStyleSheets = l;"
