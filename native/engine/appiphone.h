@@ -32,7 +32,7 @@ public:
   void settings();
   bool call(const std::string &name, const Json &a); // false: not one of these
   bool waits(const std::string &name, const Json &a, const std::function<void(const Json &)> &answer);
-  bool media(const std::string &a) { return ancs_->mediaButton(Json(), a); } // the media card's button, when it's its
+  bool media(const Json &app, const std::string &a) { return ancs_->mediaButton(app, a); } // the media card's button, when it's its
   Json view() const { return ancs_->view(h_.nigh()); }
   Json plays(const Json &app) const { return ancs_->phoneMedia(app); } // app: what the TwinDesk app there says
   bool ringing() const { return js(calls_->call()) || js(calls_->ended()); } // it has the call window

@@ -5,6 +5,7 @@
 #include <atomic>
 #include <chrono>
 #include <filesystem>
+#include <fstream>
 #include <mutex>
 #include <thread>
 #ifdef _WIN32
@@ -458,7 +459,30 @@ std::shared_ptr<Program::State> go(Loop &loop, const std::vector<std::string> &c
 }
 } // namespace
 
-Program::Program(Loop &loop, const std::vector<std::string> &command, Options o, Done done) : s_(go(loop, command, std::move(o), std::move(done))) {}
+namespace {
+// pkexec where the app was started so that nothing it starts may gain rights (Deepin's launcher): the user's own systemd isn't held back,
+// so it starts pkexec, which still asks for the password as always (shared/pkexec.js). Any other command stays as it is.
+std::vector<std::string> mayAsk(const std::vector<std::string> &c) {
+#ifdef __linux__
+  if (c.empty() || c[0].substr(c[0].rfind('/') + 1) != "pkexec") return c;
+  static const std::string by = [] {
+    std::ifstream f("/proc/self/status");
+    for (std::string l; std::getline(f, l);)
+      if (l.rfind("NoNewPrivs:", 0) == 0 && l.find_first_not_of(" \t", 11) != l.npos && l[l.find_first_not_of(" \t", 11)] == '1')
+        for (const char *x : {"/usr/bin/systemd-run", "/bin/systemd-run", "/run/current-system/sw/bin/systemd-run"}) if (!access(x, F_OK)) return std::string(x);
+    return std::string();
+  }();
+  if (!by.empty()) {
+    std::vector<std::string> o{by, "--user", "--wait", "--pipe", "--collect", "--quiet", "--"};
+    o.insert(o.end(), c.begin(), c.end());
+    return o;
+  }
+#endif
+  return c;
+}
+} // namespace
+
+Program::Program(Loop &loop, const std::vector<std::string> &command, Options o, Done done) : s_(go(loop, mayAsk(command), std::move(o), std::move(done))) {}
 Program::~Program() {
   std::lock_guard<std::mutex> l(s_->lock);
   s_->loop = nullptr;
