@@ -319,14 +319,14 @@ finishes one *ready to merge*, in its row and in the same push.
 
 | Part | Today's code | Whose |
 |---|---|---|
-| 1. Mesh managers | `shared/{mesh-mgr,mesh-view,mesh-layout-api}.js` | **joined** (`appmeshmgr`), but for waking and Full KVM's unlock |
+| 1. Mesh managers | `shared/{mesh-mgr,mesh-view,mesh-layout-api}.js` | **joined** (`appmeshmgr`), but for Full KVM's unlock |
 | 2. Another computer's apps here | `{linux,windows}/peerapps.js`, `shared/papps-mesh.js`; the capture of one window in `native/screen` | **joined** (`apppeerapps`; `test/app-peerapps.js`) |
 | 3. ReZume | `shared/{rezume,rezume-solo,rezume-shelf,rzlive,rzpick,mediapos}.js` | **Joined** (`rezume`, `rzlive`, `rzshelf`, `apprezume`; `test/rezume.js`, `test/rzlive.js`, `test/app-rezume.js`, one device and several). The Mac's watch and Dock icon are still to come. Untried: Windows' button on a real taskbar, a document opened in place through a real mount |
 | 4. File Shelf | `shared/{file-shelf,shelf-watch}.js` | **joined**: `fileshelf`, `appshelf`; its window is the shell's own on each system (`native/shell/shelf.h`, `{linux,windows}/shelf.cpp`, `mac/shelf.mm`). `test/fileshelf.js`, `test/app-shelf.js` |
 | 4b. Share by QR code, the file managers' menus, what a copy was started with, a phone's files for another computer | `shared/{qrshare,qrshare-host,zipstream,foldermenu,files-relay,phonelinks,menuitems}.js`, `{linux,windows}/sendto.js`, `windows/{explorer,shellmenu}.js` | **joined**: `zipstream`, `qrshare`, `filemenu`, `apphand`. `test/{qrshare,filemenu,app-hand}.js`. Left: a plugin's `--plugin=` command (with its shortcuts), the Mac's Finder |
 | 5. Flick | `shared/{flick,flick-window,flick-edge,flick-live,flick-land}.js` | **joined** (`appflick`; `test/app-flick.js`, `real` draws it); `flick-live.js` is the Mac's, still to come |
 | 6. Sound that's left | `shared/{own-sound,sound-outs,speakers-last,btaudio,callsound-*,callring,callpause}.js` | `native-rest` |
-| 7. What plays, waking, sleeping | `shared/{pcnow,ownmedia,nowplaying,sleepwake,keepawake,autophone,phonelinks}.js`, `*/wake.js` | `native-rest`. The owner: added without breaking what works, and all of it has to work |
+| 7. What plays, waking, sleeping | `shared/{pcnow,ownmedia,nowplaying,callpause,sleepwake,keepawake,autophone}.js`, `*/wake.js` | **joined**: `plays`, `wakes`, `appplays`. `test/plays.js`, `test/app-plays.js` (one device and several). `phone.mac` (the hotkey's name) goes too. Untried: a real computer woken, a real sleep, Windows' `wake-set` prompt |
 | 8. Screens that are left | `shared/{pcscreen-set,screen-viewers,screen-place,screen-ch,sysapps,dialphone,mesh-shadow,hideshare}.js`, `mac/dragin.js` | `native-rest` |
 | Phone near and away, battery, disconnect and task alerts | `shared/{phonestate,near,battery-alerts,disconnect-alerts,task-alerts}.js` | main: **joined** with the lock and Lock together (`appguard`; `test/app-guard.js`, with one device and several) |
 | 9. What finished pieces still leave out | *Not moved yet inside finished pieces*, below; `linux/{iphonebt,liveprogress}.js`, `shared/phonetray.js` | `native-rest` |

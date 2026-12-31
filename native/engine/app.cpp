@@ -3,6 +3,7 @@
 // today's pages; they get the same state (main.js buildState) and call the same names (ipc.js). What a page asks for that
 // isn't here yet is written to the log once, and shown as it is when it's off (page-state.json).
 //   twindesk-engine <app folder> [--user-data-dir=<folder>] [--hidden]
+#include "appplays.h"
 #include "appseveral.h"
 #include "appshelf.h"
 #include "appsystem.h"
@@ -478,6 +479,7 @@ private:
     peerApps();
     rezume(me);
     managers();
+    plays();
     tools();
     mounts();
     webPages();
@@ -739,6 +741,44 @@ private:
     return !(no && std::string(no) == "1") && std::none_of(off.list().begin(), off.list().end(), [](const Json &x) { return x.is("fullkvm"); }) && fs::exists(app_ / ".." / "shared" / "fullkvm" / "svc-link.js", e);
   }
   // Multi-device › Mesh managers. Theirs is in multi.json, not in the settings.
+  // What plays here and on the phones; and Wake on LAN, sleep, the display kept on and a phone that comes near.
+  void plays() {
+    plays_ = std::make_unique<AppPlays>(part(), AppPlays::Hooks{several_, [this] { return active(); }, [this] { return hub_ && hub_->quiet(); }});
+    AppWake::Hooks h;
+    h.several = several_;
+    h.address = [] { return addresses().at(0).s(); };
+    h.sleep = [this](bool on) {
+      if (several_) return mesh_->server().sleep(on);
+      const std::string id = server_->sleep(on);
+      return id.empty() ? std::vector<std::string>{} : std::vector<std::string>{id};
+    };
+    h.back = [this](const std::string &id) { return several_ ? bool(mesh_->server().find(id)) : bool(guest()); };
+    h.seen = [this](const std::string &id) { return discovery_ ? discovery_->get(id)["address"].s() : std::string(); };
+    h.invite = [this](const std::string &address, bool byItself) { if (discovery_) discovery_->invite(address, byItself); };
+    h.nearby = [this] { return phoneView()["nearby"]; };
+    h.idle = [this] { return several_ || !(server_->current || server_->phoneHolds() || link_->authed() || link_->status().state == "connected" || link_->status().state == "pairing"); };
+    h.connected = [this] {
+      if (several_) return !ids().empty();
+      const auto c = now();
+      return c && !phoneOs(c->os);
+    };
+    wake_ = std::make_unique<AppWake>(part(), std::move(h));
+  }
+  // Both ways of a session's start: what the other is told of us.
+  void came(const Peer &c) {
+    if (plays_) plays_->welcome(c);
+    if (wake_) wake_->welcome(c), wake_->nearby(), wake_->changed();
+    if (phoneOs(c.os)) to(c.deviceId, Json{{"t", "phone.mac"}, {"hotkey", hotkey(settings_["keys"]["hotkey"].s())}}); // its Keyboard page names it
+  }
+  void left(const std::string &id) {
+    if (plays_) plays_->closed(id);
+    if (wake_) wake_->nearby(), wake_->changed();
+  }
+  static std::string hotkey(const std::string &code) { // "Right Alt", "Ctrl (either side)" (protocol.js hotkeyName)
+    for (const auto &[k, key] : {std::pair<const char *, const char *>{"Alt", "Alt"}, {"Control", "Ctrl"}, {"Shift", "Shift"}, {"Meta", kWin ? "Windows key" : "Super"}})
+      for (const char *side : {"Left", "Right", ""}) if (code == std::string(k) + side) return *side ? std::string(side) + " " + key : std::string(key) + " (either side)";
+    return "Right Alt";
+  }
   void managers() {
     if (!several_) return;
     settings_.set("mgr", mesh_->own("mgr"));
@@ -751,7 +791,7 @@ private:
         for (const std::string &id : mesh_->hub().connectedIds()) if (meshes_[id]) l.push_back(id);
         return l;
       },
-      {}, {}});
+      [this](const std::string &id) { return wake_ && wake_->wake(id); }, {}});
   }
   // The network folders, the terminals and TwinDesk iPhone's signing.
   void tools() {
@@ -1155,6 +1195,7 @@ private:
     macCame(id);
     if (rezume_) rezume_->welcome(id);
     if (managers_) managers_->welcome(id);
+    came(c);
     push();
   }
   void gone(const std::string &id, const std::string &name) {
@@ -1176,6 +1217,7 @@ private:
       if (flick_) flick_->flick().closed(id);
       if (moving_) moving_->closed(id, name);
       if (managers_) managers_->closed(id);
+      left(id);
       infos_.erase(id);
       if (photo_ && !canPhoto()) photo_->ended();
     }
@@ -1374,6 +1416,7 @@ private:
     };
     h.bluetooth = [this] { near_->call("openBluetoothSettings", Json()); };
     h.taken = [this] { return iphone_->ringing(); };
+    h.call = [this](const Json &c) { if (plays_) plays_->call(c); };
     h.called = [this] { loop_.post([this] { hubMoves(); }); }; // over: they may go to the active phone
     h.adb = [this] { return bool(hubDroid()); };
     h.shell = [this](const std::string &line, int ms, Adb::Done done) {
@@ -1417,6 +1460,7 @@ private:
     if (pcApps_) pcApps_->welcome("");
     if (peerApps_) peerApps_->welcome("", c.os);
     if (rezume_) rezume_->welcome("");
+    came(c);
     macCame("");
     if (!c.host) pairing_->clearReturn(""); // a guest of another computer now: a phone doesn't come back by itself
     if (deck_ && guest()) deck_->client(); // those that come to us; a computer we go to has a Deck of its own
@@ -1432,6 +1476,7 @@ private:
     if (pcApps_) pcApps_->closed("");
     if (peerApps_) peerApps_->closed("");
     if (rezume_) rezume_->closed("");
+    left(id);
     if (const auto a = macApps_.find(""); a != macApps_.end() && a->second) a->second->closed();
     if (flick_) flick_->flick().closed("");
     if (moving_) moving_->closed(id, name);
@@ -1465,6 +1510,7 @@ private:
     if (from && t == "papp.policy") screensOf(id).windowsTds(x["tds"].is(1));
     if (from && (t == "apps.result" || t.rfind("app.", 0) == 0))
       if (AppMacApps *const a = macAppsOf(id); a && a->message(x)) return;
+    if (from && ((wake_ && wake_->message(x, *from)) || (plays_ && plays_->message(x, *from)))) return;
     if (from && rezume_ && rezume_->message(x, several_ ? id : "")) return;
     if (from && peerApps_ && peerApps_->message(x, several_ ? id : "")) return;
     if (from && pcApps_ && pcApps_->message(x, several_ ? id : "")) return;
@@ -2502,7 +2548,10 @@ private:
     o.ports.tcp = port(), o.ports.udp = udp_;
     o.win = kWin, o.reclaim = !several_, o.log = [this](const std::string &x) { log(x); };
     discovery_ = std::make_unique<Discovery>(loop_, o);
-    discovery_->onChange = [this] { push(); };
+    discovery_->onChange = [this] {
+      if (wake_) wake_->nearby();
+      push();
+    };
     if (near_) near_->found(*discovery_);
     discovery_->onInvite = [this](const Json &d) {
       if (several_ || !link_->pairing() || !d["id"].is(link_->pairing()["macId"].s())) return push(), open("connection"); // a computer wants to connect: Pair is there
@@ -2530,7 +2579,7 @@ private:
     if (remote_) remote_->stop();
     rezume_.reset(); // what it opened in place goes while the others are there
     macApps_.clear(), macDisk_.reset();
-    peerApps_.reset(), managers_.reset(), sysApps_.reset();
+    wake_.reset(), plays_.reset(), peerApps_.reset(), managers_.reset(), sysApps_.reset();
     if (pcApps_) pcApps_->shutdown(); // moved windows come back while the helper's there
     if (kvm_) { // the pointer comes home first, and the other device hears of it
       const int late = loop_.after(1500, [this] { loop_.stop(); });
@@ -2673,8 +2722,9 @@ private:
     if (kWin && hand_) o.ref("files").set("importTo", hand_->importTo());
     if (fclip_) o.ref("files").set("clip", fclip_->view());
     if (near_) o.set("net", over(o["net"], near_->view()));
-    if (iphone_) o.set("ancs", iphone_->view()), o.set("phoneMedia", iphone_->plays(Json()));
+    if (iphone_) o.set("ancs", iphone_->view()), o.set("phoneMedia", iphone_->plays(plays_ ? plays_->view() : Json()));
     if (hub_) o.set("hub", hub_->view());
+    if (wake_) o.set("wake", wake_->view());
     if (mount_) o.set("mount", over(mount_->view(), Json{{"on", settings_["mount"]["on"]}}));
     if (history_) o.set("history", history_->view()), o.set("chats", chats_->view());
     if (notifs_) o.set("notifs", over(settings_["notifs"], notifs_->view()));
@@ -2839,6 +2889,7 @@ private:
     if (e == "note" && ((notifs_ && notifs_->noted(m)) || (web_ && web_->noted(m)) || (plug_ && plug_->noted(m)) || (tools_ && tools_->noted(m)) || (guard_ && guard_->noted(m)))) return;
     if (e == "power") {
       if (guard_) guard_->power(m["what"].s());
+      if (wake_) wake_->power(m["what"].s());
       return pcApps_ ? pcApps_->power(m["what"].s()) : void();
     }
     if (rezume_ && rezume_->event(m)) return;
@@ -2949,7 +3000,7 @@ private:
     else if (section == "remote") remote_->allowed();
     else if (section == "terminal") tools_->terminal();
     else if (section == "rezume") rezume_ ? rezume_->apply() : void();
-    else if (section == "audio") audio_ = settings_["audio"], sounds([](auto &x) { x.apply(); });
+    else if (section == "audio") audio_ = settings_["audio"], sounds([](auto &x) { x.apply(); }), plays_ ? plays_->apply() : void();
   }
   static Json plain(const Json &v) { return v["$u"].is(1) ? Json() : v; } // undefined
 
@@ -2957,6 +3008,7 @@ private:
   bool waits(const std::string &name, const Json &a, const Json &args, std::function<void(const Json &)> answer) {
     if (debug_ && debug_->waits(name, args, answer)) return true;
     if (hand_ && hand_->waits(name, a, answer)) return true;
+    if (plays_ && plays_->waits(name, a, answer)) return true;
     if (name == "plugins") return plug_ && a.kind() == Json::Object ? plug_->ask(a, answer) : answer(Json()), true;
     const Json none{std::initializer_list<std::pair<std::string, Json>>{}};
     const auto or_ = [&](Json other) { return [answer, other = std::move(other)](const std::string &why, const Json &v) { answer(why.empty() ? v : other); }; };
@@ -2994,7 +3046,12 @@ private:
     if (Json r; guard_ && guard_->call(name, args, r)) return r;
     if (Json r = Json{{"$u", 1}}; several_ && severalCall(name, args, r)) return r;
     if (near_->call(name, a) || iphone_->call(name, a)) return Json{{"$u", 1}};
-    if (name == "setNet") { if (change("net", a)) near_->settings(); }
+    if (wake_ && wake_->call(name, a)) return Json{{"$u", 1}};
+    if (name == "setNet") {
+      const bool was = settings_["net"]["autoPhone"].is(true);
+      if (change("net", a)) near_->settings();
+      if (!was && settings_["net"]["autoPhone"].is(true) && wake_) wake_->autoPhone();
+    }
     else if (name == "setAncs") { if (change("ancs", Ancs::merge(settings_["ancs"], a))) iphone_->settings(); }
     else if (name == "hub") hub_->act(a);
     else if (name == "phoneMount") { if (settings_["mount"]["on"].yes()) mount_->mount(); }
@@ -3005,7 +3062,7 @@ private:
     }
     else if (name == "history") { if (a.kind() == Json::Object) history_->act(a); }
     else if (name == "setChats") change("ui", Json{{"chats", a.yes()}}), chats_->sync();
-    else if (name == "phoneMedia") { if (!iphone_->media(a["a"].s())) missing(name); }
+    else if (name == "phoneMedia") { if (a.kind() == Json::Object && !iphone_->media(plays_ ? plays_->view() : Json(), a["a"].s()) && plays_) plays_->control(a); }
     else if (name == "respondPair") pairing_->respond(a.yes());
     else if (name == "cancelPair") invited_ = Json(), pairing_->pendingView() ? pairing_->respond(false) : link_->cancelPair(), push();
     else if (name == "pair") pair(a.s(), plain(args.at(1)).s());
@@ -3158,7 +3215,7 @@ private:
       }
       if (name == "setReZume" && rezume_) return refused_.clear(), rezume_->apply(), Json{{"$u", 1}};
       if ((name == "setPcApps" && pcApps_) || (name == "setMacApps" && peerApps_)) return Json{{"", 1}};
-      if (name == "setApp") api_->apply();
+      if (name == "setApp") return api_->apply(), wake_ ? wake_->changed() : void(), Json{{"$u", 1}};
       missing(name);
     }
     return Json{{"$u", 1}};
@@ -3364,7 +3421,7 @@ private:
     else if (w == "phone.id") call("connectPhone", Json(Json::List{a}));
     else if (w == "ring") call("deviceDo", Json(Json::List{Json{{"do", "ring"}}}));
     else if (w == "ancs") call("setAncs", Json(Json::List{a}));
-    else if (w == "ancs.media") iphone_->media(a.s());
+    else if (w == "ancs.media") iphone_->media(Json(), a.s());
     else if (w == "rezume.take" || w == "rezume.push") { if (rezume_) rezume_->act(Json{{"a", w.substr(7)}}); }
     else if (w == "shelf") shelf_ ? shelf_->show("recent") : void();
     else if (w == "update") updates_->showModal();
@@ -3480,6 +3537,8 @@ private:
   std::pair<std::string, int64_t> pendingMacApp_; // and until when
   std::unique_ptr<AppPeerApps> peerApps_;
   std::unique_ptr<AppReZume> rezume_;
+  std::unique_ptr<AppPlays> plays_;
+  std::unique_ptr<AppWake> wake_;
   std::unique_ptr<AppMeshMgr> managers_; // several
   std::unique_ptr<AppSysApps> sysApps_;
   std::vector<std::unique_ptr<OnePhone>> phones_;

@@ -130,14 +130,6 @@ private:
   }
   void root(const std::string &script, Done done) {
     std::vector<std::string> c{"pkexec", "sh", "-c", script};
-#ifdef __linux__ // shared/pkexec.js: started so that nothing it starts may gain rights, the user's systemd asks instead
-    const std::string status = places::read("/proc/self/status");
-    if (const size_t i = status.find("\nNoNewPrivs:"); i != status.npos && trim(status.substr(i + 12, status.find('\n', i + 1) - i - 12)) == "1")
-      for (const char *by : {"/usr/bin/systemd-run", "/bin/systemd-run", "/run/current-system/sw/bin/systemd-run"}) if (jspath::exists(by)) {
-        c.insert(c.begin(), {by, "--user", "--wait", "--pipe", "--collect", "--quiet", "--"});
-        break;
-      }
-#endif
     run(c, 600000, [done](const Program::Result &r, bool late) {
       const std::string last = lines(trim(r.err)).back();
       done(!r.code && !late ? "" : r.code == 126 ? kClosed : !last.empty() ? last : "pkexec failed");
