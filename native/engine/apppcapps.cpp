@@ -332,6 +332,13 @@ bool AppPcApps::waits(const std::string &name, const Json &a, std::function<void
 void AppPcApps::bringBack() {
   for (const auto &[id, u] : units_) u->apps->bringBack();
 }
+bool AppPcApps::adopt(const std::string &app) {
+  Unit *const u = selected();
+  return u && u->apps->adopt(app);
+}
+void AppPcApps::unadopt(const std::string &app) {
+  for (const auto &[id, u] : units_) u->apps->unadopt(app);
+}
 size_t AppPcApps::moved() const {
   size_t n = 0;
   for (const auto &[id, u] : units_) n += u->apps->moved();

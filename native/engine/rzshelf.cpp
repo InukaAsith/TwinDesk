@@ -1,11 +1,11 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
 #include "rzshelf.h"
+#include "../ada/ada.h"
 #include "crypto.h"
 #include "imgsize.h"
 #include "js.h"
 #include "places.h"
 #include "png.h"
-#include "weburl.h"
 #include <cmath>
 #include <fstream>
 
@@ -25,8 +25,8 @@ S esc(const S &s) {
   return o;
 }
 S hostOf(const S &u) {
-  WebUrl x;
-  return WebUrl::parse(u, x) ? x.host : "";
+  const auto x = ada::parse<ada::url_aggregator>(u);
+  return x ? S(x->get_host()) : "";
 }
 S what(const Json &o) {
   if (o["kind"].is("web")) return hostOf(o["url"].s());

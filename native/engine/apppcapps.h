@@ -16,6 +16,11 @@ namespace td {
 class Screens;
 
 class AppPcApps {
+#ifdef _WIN32
+  static constexpr bool kWindowsHere = true;
+#else
+  static constexpr bool kWindowsHere = false;
+#endif
 public:
   struct Hooks {
     bool several = false;
@@ -51,6 +56,9 @@ public:
   void allowed(); // a device's pair changed
   bool waits(const std::string &name, const Json &a, std::function<void(const Json &)> answer);
   void bringBack();
+  bool canAdopt() const { return kWindowsHere || !wayland_; } // ReZume: an app that's open here, streamed there. One device at a time
+  bool adopt(const std::string &app);
+  void unadopt(const std::string &app);
   size_t moved() const;
   Json view() const;
   void shutdown(); // every window back here, while the helper is still there

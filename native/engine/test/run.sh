@@ -7,6 +7,8 @@ mkdir -p out
 cc="${CXX:-c++} -std=c++17 -O1 -g -Wall -Wextra -Werror -Wno-missing-field-initializers -fsanitize=address,undefined -fno-sanitize-recover=all"
 # As many at a time as there are processors: all at once takes more memory than there is.
 cargo build --quiet --release --manifest-path ../tdfast/Cargo.toml # the lane's lines, for kvm-test
+printf '%s\n' rezume rzlive rzshelf apprezume test/rezume test/rzlive |
+  xargs -P "$(getconf _NPROCESSORS_ONLN)" -I{} sh -c '$0 -c {}.cpp -o "out/$(echo {} | tr / -).o"' "$cc"
 printf '%s\n' peerapps apppeerapps test/peerapps |
   xargs -P "$(getconf _NPROCESSORS_ONLN)" -I{} sh -c '$0 -c {}.cpp -o "out/$(echo {} | tr / -).o"' "$cc"
 printf '%s\n' macapps appmacapps test/macapps |
@@ -113,6 +115,8 @@ $cc out/iossign.o out/iossignhost.o out/updates.o out/child.o out/disk.o out/pla
 $cc out/desktopinput.o out/program.o out/loop.o out/test-desktopinput.o -o out/desktopinput-test -lcrypto -pthread
 $cc out/peerapps.o out/test-peerapps.o -o out/peerapps-test -lcrypto
 $cc out/macapps.o out/test-macapps.o -o out/macapps-test -lcrypto
+$cc out/rezume.o out/test-rezume.o out/mediapos.o out/places.o out/ada.o out/disk.o out/loop.o -o out/rezume-test -lcrypto -pthread
+$cc out/rzlive.o out/test-rzlive.o out/shareserver.o out/http.o out/web.o out/loop.o out/disk.o out/places.o out/weburl.o out/ada.o -o out/rzlive-test -lssl -lcrypto -pthread
 $cc out/rzsolo.o out/test-rzsolo.o -o out/rzsolo-test -lcrypto
 $cc out/mediapos.o out/test-mediapos.o out/ada.o -o out/mediapos-test -lcrypto
 $cc out/rzpick.o out/test-rzpick.o -o out/rzpick-test -lcrypto
@@ -144,6 +148,7 @@ part() { # runs what it's given at once, waits for all
 }
 case "${2:-1}" in 1) part "node test/peerapps.js out/peerapps-test 200 $n";; esac
 case "${2:-1}" in 1) part "node test/macapps.js out/macapps-test 200 $n";; esac
+case "${2:-1}" in 1) part "node test/rezume.js out/rezume-test 60 $n" "node test/rzlive.js out/rzlive-test 300 $n";; esac
 case "${2:-1}" in 1) part "node test/rzsolo.js out/rzsolo-test 200 $n";; esac
 case "${2:-1}" in 1) part "node test/mediapos.js out/mediapos-test 200 $n";; esac
 case "${2:-1}" in 1) part "node test/rzpick.js out/rzpick-test 200 $n";; esac
