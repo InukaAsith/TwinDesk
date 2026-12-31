@@ -307,6 +307,8 @@ jobs:
           node test/airplayhost.js out/airplayhost-test 100 $(($(date +%s) % 1000000))
           $CXX -std=c++17 -O1 -g -Wall -Wextra -Werror -Wno-missing-field-initializers -fsanitize=address,undefined -fno-sanitize-recover=all -fobjc-arc iossign.cpp iossignhost.cpp updates.cpp child.cpp disk.cpp places.cpp safe.cpp fetch.cpp fetch_mac.mm loop.cpp test/iossign.cpp -o out/iossign-test -lcrypto -framework Foundation -framework Security
           node test/iossign.js out/iossign-test 60 $(($(date +%s) % 1000000))
+          $CXX -std=c++17 -O1 -g -Wall -Wextra -Werror -Wno-missing-field-initializers -fsanitize=address,undefined -fno-sanitize-recover=all phonepicture.cpp program.cpp loop.cpp test/phonepicture.cpp -o out/phonepicture-test
+          node test/phonepicture.js out/phonepicture-test 100 $(($(date +%s) % 1000000))
           $CXX -std=c++17 -Wall -Wextra -Werror -Wno-missing-field-initializers -c phoneshow.cpp -o out/phoneshow.o
       # The Deck, whatever the steps before said.
       - if: ${{ !cancelled() }}
