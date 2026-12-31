@@ -252,6 +252,34 @@ jobs:
       - run: |
           o=$(brew --prefix openssl@3)
           export CXX="clang++ -I$o/include -L$o/lib -Wno-unused-command-line-argument"
+          (cd native/engine && mkdir -p out &&
+            $CXX -std=c++17 -Wall -Wextra -Werror -Wno-missing-field-initializers -fsyntax-only apppeerapps.cpp &&
+            $CXX -std=c++17 -O1 -g -Wall -Wextra -Werror -Wno-missing-field-initializers -fsanitize=address,undefined -fno-sanitize-recover=all peerapps.cpp test/peerapps.cpp -o out/peerapps-test -lcrypto &&
+            node test/peerapps.js out/peerapps-test 200 $(($(date +%s) % 1000000)))
+          (cd native/engine && mkdir -p out &&
+            $CXX -std=c++17 -Wall -Wextra -Werror -Wno-missing-field-initializers -fsyntax-only appmacapps.cpp &&
+            $CXX -std=c++17 -O1 -g -Wall -Wextra -Werror -Wno-missing-field-initializers -fsanitize=address,undefined -fno-sanitize-recover=all macapps.cpp test/macapps.cpp -o out/macapps-test -lcrypto &&
+            node test/macapps.js out/macapps-test 200 $(($(date +%s) % 1000000)))
+          (cd native/engine && mkdir -p out &&
+            $CXX -std=c++17 -Wall -Wextra -Werror -Wno-missing-field-initializers -fsyntax-only apprzsolo.cpp &&
+            $CXX -std=c++17 -O1 -g -Wall -Wextra -Werror -Wno-missing-field-initializers -fsanitize=address,undefined -fno-sanitize-recover=all rzsolo.cpp test/rzsolo.cpp -o out/rzsolo-test -lcrypto &&
+            node test/rzsolo.js out/rzsolo-test 200 $(($(date +%s) % 1000000)))
+          (cd native/engine && mkdir -p out &&
+            $CXX -std=c++17 -Wall -Wextra -Werror -Wno-missing-field-initializers -fsyntax-only appmediapos.cpp &&
+            $CXX -std=c++17 -O1 -g -Wall -Wextra -Werror -Wno-missing-field-initializers -fsanitize=address,undefined -fno-sanitize-recover=all mediapos.cpp test/mediapos.cpp ../ada/ada.cpp -o out/mediapos-test -lcrypto &&
+            node test/mediapos.js out/mediapos-test 200 $(($(date +%s) % 1000000)))
+          (cd native/engine && mkdir -p out &&
+            $CXX -std=c++17 -Wall -Wextra -Werror -Wno-missing-field-initializers -fsyntax-only apprzpick.cpp &&
+            $CXX -std=c++17 -O1 -g -Wall -Wextra -Werror -Wno-missing-field-initializers -fsanitize=address,undefined -fno-sanitize-recover=all rzpick.cpp test/rzpick.cpp -o out/rzpick-test -lcrypto &&
+            node test/rzpick.js out/rzpick-test 200 $(($(date +%s) % 1000000)))
+          (cd native/engine && mkdir -p out &&
+            $CXX -std=c++17 -Wall -Wextra -Werror -Wno-missing-field-initializers -fsyntax-only appsysapps.cpp &&
+            $CXX -std=c++17 -O1 -g -Wall -Wextra -Werror -Wno-missing-field-initializers -fsanitize=address,undefined -fno-sanitize-recover=all sysapps.cpp test/sysapps.cpp -o out/sysapps-test -lcrypto &&
+            node test/sysapps.js out/sysapps-test 500 $(($(date +%s) % 1000000)))
+          (cd native/engine && mkdir -p out &&
+            $CXX -std=c++17 -Wall -Wextra -Werror -Wno-missing-field-initializers -fsyntax-only appmeshmgr.cpp &&
+            $CXX -std=c++17 -O1 -g -Wall -Wextra -Werror -Wno-missing-field-initializers -fsanitize=address,undefined -fno-sanitize-recover=all meshmgr.cpp cliprules.cpp test/meshmgr.cpp -o out/meshmgr-test -lcrypto &&
+            node test/meshmgr.js out/meshmgr-test 200 $(($(date +%s) % 1000000)))
           PATH="$o/bin:$PATH" native/engine/test/files.sh
           cd native/engine && $CXX -std=c++17 -O1 -g -Wall -Wextra -Werror -Wno-missing-field-initializers -fsanitize=address,undefined -fno-sanitize-recover=all loop.cpp program.cpp adb.cpp test/adb.cpp -o out/adb-test -lcrypto
           node test/adb.js out/adb-test $(($(date +%s) % 1000000))
@@ -377,6 +405,7 @@ jobs:
       - if: runner.os != 'Windows'
         run: |
           c++ -std=c++17 -Wall -Wextra native/screen/test/picture.cpp -o /tmp/picture && /tmp/picture
+          c++ -std=c++17 -Wall -Wextra -Werror native/screen/test/windowcapture.cpp -o /tmp/windowcapture && /tmp/windowcapture
           c++ -std=c++17 -Wall -Wextra native/screen/test/hands.cpp -o /tmp/hands && /tmp/hands
           native/tdstream/tests/real.sh
   mac:
@@ -387,6 +416,11 @@ jobs:
       - run: brew install --quiet openssl@3 opus || true; native/screen/build-mac.sh
       - name: This Mac's speakers and its sound
         run: perl -e 'alarm 70; exec @ARGV' native/screen/out/soundreal
+      - name: One window through ScreenCaptureKit
+        run: |
+          cd native/screen
+          clang++ -std=c++17 -fobjc-arc -O2 -Wall -Wextra -Wno-unused-parameter -Wno-missing-field-initializers -I../tdstream/include mac/share.mm test/window-mac.mm ../tdstream/target/release/libtdstream.a -o out/window-test -framework Cocoa -framework CoreMedia -framework CoreVideo -framework VideoToolbox -framework ScreenCaptureKit -framework Security
+          perl -e 'alarm 45; exec @ARGV' out/window-test
       - name: This Mac's screen through TdStream
         run: |
           sysctl -n machdep.cpu.brand_string; sw_vers -productVersion
@@ -491,6 +525,13 @@ jobs:
         run: |
           for /f "usebackq delims=" %%i in (`"%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe" -latest -property installationPath`) do call "%%i\VC\Auxiliary\Build\vcvarsall.bat" x64
           native\screen\build-windows.cmd
+      - name: One covered Windows window
+        shell: cmd
+        run: |
+          for /f "usebackq delims=" %%i in (`"%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe" -latest -property installationPath`) do call "%%i\VC\Auxiliary\Build\vcvarsall.bat" x64
+          cd native\screen
+          cl /nologo /std:c++17 /O2 /EHsc /MT /W3 /utf-8 /DUNICODE /D_UNICODE /DWIN32_LEAN_AND_MEAN /DNOMINMAX /I..\tdstream\include test\window-win.cpp /Feout\window-test.exe /link ..\tdstream\target\release\tdstream.lib d3d11.lib dxgi.lib dxguid.lib d3dcompiler.lib mfplat.lib mf.lib mfuuid.lib strmiids.lib ole32.lib oleaut32.lib user32.lib gdi32.lib winmm.lib ws2_32.lib ntdll.lib userenv.lib bcrypt.lib advapi32.lib synchronization.lib || exit /b 1
+          out\window-test.exe
       - name: This computer's speakers and its sound
         shell: bash
         run: timeout 70 native/screen/out/soundreal.exe

@@ -317,9 +317,9 @@ finishes one *ready to merge*, in its row and in the same push.
 
 | Part | Today's code | Whose |
 |---|---|---|
-| 1. Mesh managers | `shared/{mesh-mgr,mesh-view,mesh-layout-api}.js` | `native-rest` |
-| 2. Another computer's apps here | `{linux,windows}/peerapps.js`, `shared/papps-mesh.js`; the capture of one window in `native/screen` | `native-rest` |
-| 3. ReZume | `shared/{rezume,rezume-solo,rezume-shelf,rzlive,rzpick,mediapos}.js` | `native-rest` |
+| 1. Mesh managers | `shared/{mesh-mgr,mesh-view,mesh-layout-api}.js` | `native-rest` started |
+| 2. Another computer's apps here | `{linux,windows}/peerapps.js`, `shared/papps-mesh.js`; the capture of one window in `native/screen` | `native-rest` started |
+| 3. ReZume | `shared/{rezume,rezume-solo,rezume-shelf,rzlive,rzpick,mediapos}.js` | `native-rest` started |
 | 4. File Shelf, Share by QR code, folders from the file manager's menu | `shared/{file-shelf,shelf-watch,qrshare,qrshare-host,zipstream,foldermenu,files-relay}.js` | `native-rest` |
 | 5. Flick | `shared/{flick,flick-window,flick-edge,flick-live,flick-land}.js` | `native-rest`. The owner, 31 December: every animation has to really play (the edge's light, the picture that leaves, the landing there, both ways, each style): try them in the window, not only by numbers |
 | 6. Sound that's left | `shared/{own-sound,sound-outs,speakers-last,btaudio,callsound-*,callring,callpause}.js` | `native-rest` |
@@ -1271,3 +1271,79 @@ programs, the same as today's; six mistakes planted, all seen; the memory and th
 AppImage replaced; on GitHub's Mac a signed app swapped for the next one and one that doesn't start taken back; on its Windows an
 installer started.
 **Not tested:** Windows' question to the person and the real installer, a real .deb with its password, proxies of a real network, GNOME's setting.
+
+### rest
+
+**1. Mesh managers** (`meshmgr`, `appmeshmgr`). Make AppMeshMgr after the hub and DevLocal, before attaching the unlock host.
+Give it AppPart with peers (direct sessions), to, settings, keep, push and log, and Hooks with self, protocol os, fullKvm,
+local, name, peers (including indirect), mesh (direct mesh IDs), wake and Full KVM's unlockChanged. With one device leave
+AppPart.peers empty. Give it welcome and closed after updating the session list. Pass mgr.dev, mgr.offer, mgr.cmd,
+mgr.res, mesh.dev, mesh.ask and mesh.do to message with the authenticated session ID. Never forward offers or commands.
+Call tick before each state push, put view() in state.mgr, give setMgr to call, and call apply after replacing settings.
+Only computers passing mayUnlock(id) may use the computer unlock path. Keep the phone path separate. Use canManage()
+for the Windows unlock client. Destroy before the hub and DevLocal. The layout API already uses LayoutApi and AppPairs
+in appapi.cpp, including both cursor directions. Add meshmgr.cpp and appmeshmgr.cpp to the app build when joining.
+The check uses both original modules and all four combinations of two scripted computers. Physical power, wake, biometric
+unlock and integration with the running app were not tested on a real device.
+
+Mesh manager tests on Linux with ASan and UBSan, seeds 1, 42, 88, 625635 and 923456, matched across 1,000 random
+scenes plus refusals, concurrent requests with the same ID, timer boundaries and mixed implementations. MinGW syntax passed.
+
+**2. System apps** (`sysapps`, `appsysapps`). Make AppSysApps with AppPart and getters for the active PhoneBridge and its
+Adb, in either mode. Route sysApps to call. It reads the current ready bridge on each call and needs no state key, session
+events or settings. Destroy it before the phone services. Register both sources in the app build. Test against shared/sysapps.js
+with scripted adb replies, including protected packages, bad names, no connection and completion after teardown. No real
+phone or package changes tested.
+The system app tests passed 3,045 scenes with the same five seeds under ASan and UBSan. MinGW syntax passed.
+
+**2. Peer app viewers** (`peerapps`, `apppeerapps`). Give AppPeerApps the active ID, name by ID, protocol OS, language,
+pointer coordinates, Words text, HUD popup, AppWindows ownApps and Mac dock hooks. Each connection calls welcome(id, os),
+then message(m, id) for papps.result, papp.launched, papp.windows and rtc2 (pass unclaimed ones to the other viewers),
+then closed(id). Apply on settings or consent changes. Call acceptReZume on a take, driven on KVM changes and returnWindow
+with the shell page ID after resolving the native handle. Route listApps, launchApp, ownApps and pinApp (a Mac peer on
+Windows/Linux still needs Monitor 2), or listPcApps, openPcApp and keepPcAppInDock on the Mac. State is apps, or papps on
+the Mac. Destroy before Pages. Include both sources in the app build. The shell still needs before-input events on Windows
+and Linux, a final resized event on Windows and Mac, and mapping the system window handle to a page ID. Desktop grouping,
+Dock stubs, capturing a window and Monitor 2 launchers are separate work. Viewer tests use today's three JS modules with
+stand-in windows, network, Dock and clock. Page hosting, real windows and devices have not been tried.
+
+With the release tags fetched, test/server.js passed with both Linux and Windows link.js from 2.0.0, 2.5.3, 3.0.0,
+3.4.2 and 3.6.5 on a Linux host. test/meshmgr.js also pairs the native manager with 3.4.2 and 3.6.5 in both directions.
+The viewer comparisons passed 40,000 steps in 1,000 scenes on Linux under ASan and UBSan. MinGW syntax passed.
+
+**2. Mac apps on Linux and Windows** (`macapps`, `appmacapps`). One AppMacApps per Monitor 2 link. Supply Disk,
+windows, the applications or TwinDesk Apps directory, the installed launcher (the Store alias for MSIX), peerName,
+incoming apps permission, send, monitor (send app-windows), popup (away), text, watch (recompute screen policy) and
+ensureHidden. Give it apps.result, app.launched and app.windows on that link. When the peer is a Mac route listApps,
+launchApp, pinApp and state.apps here. Forward placeholder events to event before main window handling. Resend on
+Monitor 2 load. The shell's window.open host needs to accept only app- followed by digits and give dress the created
+page, stream, display and inset. Call closed on link loss and destroy before Disk and WindowPipe. Include both sources
+in the build. Desktop files, shortcut properties, timeouts and window geometry are compared with both apps.js modules.
+The real menu, Start, taskbar identity, maximize centring and Monitor 2 child windows have not been tried.
+
+**2. Single-window capture.** Keep the existing XComposite and KWin grabs. Give the WebRTC sender a window offer
+and the local sourceId window:<number>:0. Windows uses PrintWindow on its capture thread and reopens the encoder on
+size changes. ScreenCaptureKit uses a desktop-independent SCWindow filter. A malformed or missing ID cannot choose
+the whole monitor. For a portal window send tdscreen portal {op:"pick", n, window:true}. Keep its at and the returned
+portal:window: ID together and supply those to the window sender as portal and sourceId. The desktop must return one
+window, including on restore. The picker still needs a call from Screens and AppWindows for non-KDE Wayland.
+The ID and scaling checks passed locally, as did the picker with a D-Bus stand-in and PipeWire, including a monitor
+returned in place of a window. MinGW checked the Windows capture and covered-window test. The hosted Mac and Windows
+tests exercise the platform APIs. Not tested on a real device. The two app launcher comparisons passed 1,000 scenes.
+
+**3. ReZume partner.** Make AppRzSolo at mesh start, even before loading ReZume. Supply session(id) with
+{name, os} from hub.sessions including offline display names, welcome and closed for ReZume, and receive(m)
+returning false while unloaded. Forward welcome and closed after the connected list changes, then rz.partner
+and other rz messages through message(m, from). The unloaded policy reply is automatic. Use link.id(), peer()
+and send(m) for the selected link, link.choose(id) for rezumeWith and merge view() into state.rezume. The choice
+lives in settings.rezume.with. Destroy with the hub. Five seeds matched shared/rezume-solo.js over 48,000 steps
+including competing choices and reconnects. Not tested on a real device.
+
+**3. Video and document chooser.** Construct AppMediaPos with os win, linux or mac and PcMedia::real's run.
+Use media.position(app, done) for MediaPos::isVideo(url), then atTime(url, seconds) before sending. Link ada,
+Mpris and the helper. Pass the cursor display work area and dark theme to AppRzPick. Call chooser.pick(offer,
+ways, peer, language, done) for multiple ways. Keep shared/rzpick.html and preload-rzpick.js. Only that page can
+ask or answer. Call chooser.finish() on shutdown and guard the posted answer with the receiver's lifetime.
+Five seeds matched 5,000 position and URL scenes and 1,000 chooser scenes including stale replies and blur.
+Media session, browser permissions, real focus changes and Mac popover vibrancy and all-spaces behaviour remain
+unverified. The last two Mac properties need shell support. Not tested on a real device.
