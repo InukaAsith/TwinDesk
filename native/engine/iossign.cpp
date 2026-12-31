@@ -337,7 +337,7 @@ void IosSign::saveKept() {
 // iPhones linked over Bluetooth (paired with this computer, not in a session here).
 Json IosSign::nearList() const {
   Json o = Json::List{};
-  const Json cur = h_.current(), l = h_.near();
+  const Json cur = h_.current(), l = h_.nigh();
   for (const Json &d : l.list()) if (d["os"].is("ios") && !(cur && cur["id"].text() == d["id"].text())) o.push(Json{{"id", str(d["id"], 64)}, {"name", str(d["name"], 80)}});
   return o;
 }

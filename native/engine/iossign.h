@@ -26,7 +26,7 @@ public:
   struct Hooks {
     std::function<Json()> current; // the session: {os, id, name}, or null
     std::function<void(const Json &)> send; // to it
-    std::function<Json()> near = [] { return Json(Json::List{}); }; // [{id, name, os}]: linked over Bluetooth
+    std::function<Json()> nigh = [] { return Json(Json::List{}); }; // [{id, name, os}]: linked over Bluetooth
     std::function<void(const std::string &id)> invite; // may be missing
     std::function<std::vector<std::string>()> usbSerials = [] { return std::vector<std::string>(); };
     std::function<const Json &()> cfg;
@@ -168,7 +168,7 @@ public:
   struct Hooks {
     std::function<Json()> current;
     std::function<void(const Json &)> send;
-    std::function<Json()> near = [] { return Json(Json::List{}); };
+    std::function<Json()> nigh = [] { return Json(Json::List{}); };
     std::function<void(const std::string &id)> invite;
     std::function<std::vector<std::string>()> usbSerials = [] { return std::vector<std::string>(); };
     std::function<void()> changed;
