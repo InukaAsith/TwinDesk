@@ -42,8 +42,8 @@ void Sender::fromWin(const Json &m) {
   else if (!m.has("t")) on_.stats(s, m);
 }
 
-int Sender::start(Json opts) {
-  const int session = ++counter_;
+int Sender::start(Json opts, int again) {
+  const int session = again ? again : ++counter_;
   live_.insert(session);
   const Json &kind = opts["offer"]["kind"];
   const void *owner = kind.is("screen") && on_.peerOs() == "android" && on_.screenSocket ? on_.screenSocket() : nullptr;

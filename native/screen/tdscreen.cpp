@@ -13,7 +13,8 @@
 //                       on, ring {name} once and frame {n} up to 30 a second: where in it the picture is (camring.h, camout.h)
 // Through WebRTC (rtc.cpp) both speak as today's windows do: share is told start, rtc2.answer, rtc2.ice, rtc.detail and
 // says rtc2.offer, rtc2.ice, {status} and stats, for one session; a KDE window's and its menus' are all in the window's program,
-// which is told geometry and stop too. view is told rtc.offer, rtc.ice, stream.stop and says rtc.answer, rtc.ice.
+// which is told geometry and stop too. An app's window goes through TdStream the same way: start with a key, and what it says is
+// share's, with its session. view is told rtc.offer, rtc.ice, stream.stop and says rtc.answer, rtc.ice.
 #include "../engine/camring.h"
 #include "../engine/crypto.h"
 #include "../engine/js.h"
@@ -22,6 +23,7 @@
 #include "rtc.h"
 #include "screen.h"
 #include "screensound.h"
+#include "windowcapture.h"
 #ifdef __linux__
 #include "linux/kde.h"
 #include "linux/portal.h"
@@ -59,35 +61,128 @@ struct Line {
   }
 };
 
-class Sharer {
+// What sends one picture: through TdStream, or WebRTC (rtc.cpp). For an app's window both are told start, inset and stop.
+class Sending {
 public:
-  ~Sharer() { stop(); }
-  bool over() const { return over_ || (rtc_ && rtc_->over()); } // not KDE's: a menu that failed leaves its window
+  virtual ~Sending() = default;
+  virtual void message(const Json &m) = 0;
+  virtual void tick() = 0;
+  virtual bool over() const = 0;
+};
+class RtcSending final : public Sending {
+public:
+  RtcSending(const Json &m, Say say, std::shared_ptr<Grab> grab = nullptr) : it_(m, std::move(say), std::move(grab)) {}
+  void message(const Json &m) override { it_.message(m); }
+  void tick() override { it_.tick(); }
+  bool over() const override { return it_.over(); }
 
-  void line(const std::string &text) {
-    Json m;
-    if (!Json::parse(text, m)) return;
-    if (kde(m)) return;
-    if (m["t"].is("start") && !tds_ && !rtc_) rtc_ = std::make_unique<RtcSender>(m, say);
-    else if (rtc_) rtc_->message(m);
-    else if (m["op"].is("share") && !tds_) share(m);
-    else if (m["op"].is("peer") && tds_ && !tds_peer(tds_, m["ip"].c(), uint16_t(m["port"].i()))) fail("line", "not an address");
-  }
-  void tick() {
-    if (rtc_) return rtc_->tick();
+private:
+  RtcSender it_;
+};
+class TdsSending final : public Sending {
+public:
+  // {op:'share', …}: a screen. {t:'start', session, key, …}, as WebRTC's: an app's window, and each thing it says has the session.
+  TdsSending(const Json &m, Say say, std::shared_ptr<Grab> grab = nullptr) : say_(std::move(say)), session_(m["session"]) {
+    uint8_t key[32];
+    ShareOptions o;
+    o.display = uint32_t(m["display"].num());
+    o.x = m["x"].i(), o.y = m["y"].i(), o.w = m["w"].i(), o.h = m["h"].i();
+    o.width = m["width"].i(), o.height = m["height"].i(), o.fps = std::clamp(m["fps"].i(60), 1, 240), o.h265 = m["h265"].yes() && !m["kdeParent"];
+    o.portal = m["portal"].s(), o.picked = m["sourceId"].s(); // Wayland's
+    if (m["t"].is("start")) {
+      o.follow = true;
+      cut_ = !grab;
+      if (grab) o.grab = std::move(grab), o.width = o.height = 0;
+      else {
+        o.window = windowcapture::source(o.picked);
+        bool picked = false;
 #ifdef __linux__
-    for (const auto &[s, r] : windows_) r->tick();
+        picked = !o.portal.empty() && windowcapture::portal(o.picked);
 #endif
+        if (!o.window && !picked) {
+          fail("capture", "the window isn’t there");
+          return;
+        }
+      }
+    }
+    const double most = std::clamp(m["mbps"].num(20), 1.0, 500.0) * 1e6;
+    if (!keyOf(m, key) || !(tds_ = tds_open(1, key, 0, o.fps, most, 1e6, most, tds_callbacks{}))) {
+      fail("line", "no socket");
+      return;
+    }
+    To to(tds_);
+    if (m["strict"].yes()) to.strict = true, tds_strict(tds_); // TwinDesk without Node.js
+    share_ = Share::start(to, o);
+    message(Json{{"t", "inset"}, {"inset", m["inset"]}});
+    if (m["audioLabel"]) {
+      sound_ = std::make_unique<ScreenSoundOut>(m["audioLabel"].s(), [t = tds_](int64_t, const uint8_t *d, size_t n) { tds_sound(t, d, n); });
+      if (!sound_->on()) sound_.reset();
+    }
+    tell({{"say", "ready"}, {"port", int(tds_port(tds_))}});
+  }
+  ~TdsSending() override {
+    sound_.reset(), share_.reset();
+    if (tds_) tds_close(tds_);
+  }
+  bool over() const override { return over_; }
+  void message(const Json &m) override {
+    if (over_) return;
+    if (m["op"].is("peer") && !tds_peer(tds_, m["ip"].c(), uint16_t(m["port"].i()))) fail("line", "not an address");
+    const auto side = [&](size_t k) { return std::clamp(m["inset"].at(k).i(), 0, 16384); };
+    if (cut_ && m["t"].is("inset")) share_->inset(side(0), side(1), side(2), side(3));
+  }
+  void tick() override {
     if (!tds_ || over_) return;
     const auto line = tds_get_stats(tds_);
     const auto st = share_->stats();
     const std::string err = share_->error();
     if (!err.empty()) return fail("capture", err);
     if (line_.dead(line)) return fail("line", line_.up ? "the other side has gone" : "the line didn’t come up");
-    if (!live_ && line_.up && st.encoded) live_ = true, say({{"say", "live"}});
+    if (!live_ && line_.up && st.encoded) live_ = true, tell({{"say", "live"}});
     if (live_ && ++ticks_ % 10 == 0)
-      say({{"say", "stats"}, {"captured", st.captured}, {"encoded", st.encoded}, {"left", st.left}, {"encodeMs", st.encodeMs}, {"hardware", st.hardware}, {"codec", st.codec == 2 ? "H.265" : "H.264"},
-        {"mbps", line.rate / 1e6}, {"rtt", line.rtt_ms}, {"loss", line.loss}, {"restarts", double(line.restarts)}, {"paused", double(line.paused_ms)}});
+      tell({{"say", "stats"}, {"captured", st.captured}, {"encoded", st.encoded}, {"left", st.left}, {"encodeMs", st.encodeMs}, {"hardware", st.hardware}, {"codec", st.codec == 2 ? "H.265" : "H.264"},
+        {"mbps", line.rate / 1e6}, {"rtt", line.rtt_ms}, {"loss", line.loss}, {"restarts", double(line.restarts)}, {"paused", double(line.paused_ms)}, {"width", st.width}, {"height", st.height}});
+  }
+
+private:
+  void tell(Json m) {
+    if (session_) m.set("session", session_);
+    say_(m);
+  }
+  void fail(const char *why, const std::string &error) {
+    over_ = true;
+    tell({{"say", "failed"}, {"why", why}, {"error", error}});
+  }
+  const Say say_;
+  const Json session_;
+  tds *tds_ = nullptr;
+  std::unique_ptr<Share> share_;
+  std::unique_ptr<ScreenSoundOut> sound_;
+  Line line_;
+  bool live_ = false, over_ = false, cut_ = false; // cut_: its invisible border is cut off here
+  int ticks_ = 0;
+};
+std::unique_ptr<Sending> sending(const Json &m, Say say, std::shared_ptr<Grab> grab = nullptr) {
+  if (m["op"].is("share") || m["key"]) return std::make_unique<TdsSending>(m, std::move(say), std::move(grab));
+  return std::make_unique<RtcSending>(m, std::move(say), std::move(grab));
+}
+
+class Sharer {
+public:
+  bool over() const { return one_ && one_->over(); } // not KDE's: a menu that failed leaves its window
+
+  void line(const std::string &text) {
+    Json m;
+    if (!Json::parse(text, m)) return;
+    if (kde(m)) return;
+    if (one_) one_->message(m);
+    else if (m["t"].is("start") || m["op"].is("share")) one_ = sending(m, say);
+  }
+  void tick() {
+    if (one_) return one_->tick();
+#ifdef __linux__
+    for (const auto &[s, r] : windows_) r->tick();
+#endif
   }
 
 private:
@@ -96,13 +191,13 @@ private:
   bool kde(const Json &m) {
     const int s = m["session"].i();
     const Json &t = m["t"];
-    if (t.is("start") && m["kdeWindow"] && !tds_ && !rtc_) {
+    if (t.is("start") && m["kdeWindow"] && !one_) {
       if (!feeds_) feeds_ = std::make_unique<kde::Feeds>([](int session, const std::string &why) { say({{"session", session}, {"status", "failed"}, {"error", why}}); });
       if (windows_.count(s)) return true;
       const auto grab = feeds_->start(s, m["kdeCapture"].s(), m["kdeWindow"].s(), m["kdeParent"].i(), m["fps"].i());
-      windows_[s] = std::make_unique<RtcSender>(m, [this](const Json &x) {
-        if (x["status"].is("live")) feeds_->live(x["session"].i());
-        if (x["videoSent"].yes()) feeds_->sent(x["session"].i());
+      windows_[s] = sending(m, [this](const Json &x) {
+        if (x["status"].is("live") || x["say"].is("live")) feeds_->live(x["session"].i());
+        if (x["videoSent"].yes() || x["say"].is("live")) feeds_->sent(x["session"].i());
         say(x);
       }, grab);
       return true;
@@ -114,49 +209,13 @@ private:
     else w->second->message(m);
     return true;
   }
+
+  std::unique_ptr<kde::Feeds> feeds_;
+  std::map<int, std::unique_ptr<Sending>> windows_; // KDE's, by session: they speak to the feeds until they're gone
 #else
   bool kde(const Json &) { return false; }
 #endif
-  void share(const Json &m) {
-    uint8_t key[32];
-    ShareOptions o;
-    o.display = uint32_t(m["display"].num());
-    o.x = m["x"].i(), o.y = m["y"].i(), o.w = m["w"].i(), o.h = m["h"].i();
-    o.width = m["width"].i(), o.height = m["height"].i(), o.fps = std::clamp(m["fps"].i(60), 1, 240), o.h265 = m["h265"].yes();
-    o.portal = m["portal"].s(), o.picked = m["sourceId"].s(); // Wayland's
-    const double most = std::clamp(m["mbps"].num(20), 1.0, 500.0) * 1e6;
-    if (!keyOf(m, key) || !(tds_ = tds_open(1, key, 0, o.fps, most, 1e6, most, tds_callbacks{}))) return fail("line", "no socket");
-    To to(tds_);
-    if (m["strict"].yes()) to.strict = true, tds_strict(tds_); // TwinDesk without Node.js
-    line_ = {};
-    share_ = Share::start(to, o);
-    if (m["audioLabel"]) {
-      sound_ = std::make_unique<ScreenSoundOut>(m["audioLabel"].s(), [t = tds_](int64_t, const uint8_t *d, size_t n) { tds_sound(t, d, n); });
-      if (!sound_->on()) sound_.reset();
-    }
-    say({{"say", "ready"}, {"port", int(tds_port(tds_))}});
-  }
-  void fail(const char *why, const std::string &error) {
-    over_ = true;
-    say({{"say", "failed"}, {"why", why}, {"error", error}});
-  }
-  void stop() {
-    sound_.reset(), share_.reset();
-    if (tds_) tds_close(tds_);
-    tds_ = nullptr;
-  }
-
-#ifdef __linux__
-  std::unique_ptr<kde::Feeds> feeds_;
-  std::map<int, std::unique_ptr<RtcSender>> windows_; // KDE's, by session: they speak to the feeds until they're gone
-#endif
-  std::unique_ptr<RtcSender> rtc_;
-  tds *tds_ = nullptr;
-  std::unique_ptr<Share> share_;
-  std::unique_ptr<ScreenSoundOut> sound_;
-  Line line_;
-  bool live_ = false, over_ = false;
-  int ticks_ = 0;
+  std::unique_ptr<Sending> one_;
 };
 
 class Viewer {
