@@ -410,18 +410,21 @@ void PhotoBackup::trash(const P &p, std::vector<std::string> keys) { // the last
   const Done d = x->second;
   c.done.erase(x), dirty_++;
   const std::string file = resolved(places::absolute(d.path) ? d.path : places::join(p->root, d.path));
-  const auto next = safe([this, p, keys] { trash(p, keys); });
-  if (below(p->root, file).empty() || d.size < 0 || !h_.trash) return next(); // never outside the backup's folder
-  // Each by itself: MSVC falls over where they're made inside one another.
-  const std::function<void(const std::string &)> gone = safe([this, file, next](const std::string &error) {
-    if (!error.empty()) h_.log("[backup] trash " + file + ": " + error);
-    next();
-  });
-  const std::function<void()> on = safe([this, file, gone] { h_.trash(file, gone); }), skip = next;
+  if (below(p->root, file).empty() || d.size < 0 || !h_.trash) return trash(p, std::move(keys)); // never outside the backup's folder
+  // Written out, and in two halves: MSVC falls over lambdas that hold one another.
+  const std::weak_ptr<bool> alive = alive_;
   const double size = d.size;
-  disk_.run([size, file, on, skip]() -> std::function<void()> {
-    if (sizeOf(file) == size) return on;
-    return skip;
+  disk_.run([this, alive, p, keys, file, size]() -> std::function<void()> {
+    const bool same = sizeOf(file) == size;
+    return [this, alive, p, keys, file, same] { if (!alive.expired()) clean(p, keys, file, same); };
+  });
+}
+void PhotoBackup::clean(const P &p, std::vector<std::string> keys, const std::string &file, bool same) { // file goes if it's the same; then the others
+  if (!same) return trash(p, std::move(keys));
+  h_.trash(file, [this, alive = std::weak_ptr<bool>(alive_), p, keys, file](const std::string &error) {
+    if (alive.expired()) return;
+    if (!error.empty()) h_.log("[backup] trash " + file + ": " + error);
+    trash(p, keys);
   });
 }
 void PhotoBackup::idle(const P &p) {

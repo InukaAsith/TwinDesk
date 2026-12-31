@@ -127,8 +127,8 @@ std::vector<Records::Send> Records::answer(std::string_view b, const std::string
   }
   if (qs.empty()) return {};
   const uint32_t who = number(from);
-  const auto near = std::find_if(l.begin(), l.end(), [&](const Near &i) { return (number(i.address) & number(i.netmask)) == (who & number(i.netmask)); });
-  const Near &by = near == l.end() ? l[0] : *near;
+  const auto one = std::find_if(l.begin(), l.end(), [&](const Near &i) { return (number(i.address) & number(i.netmask)) == (who & number(i.netmask)); });
+  const Near &by = one == l.end() ? l[0] : *one;
   const Said r = records(*this, by.address, 4500);
   std::vector<std::string> answers, extra;
   const auto more = [&](const std::string &x) { if (std::find(extra.begin(), extra.end(), x) == extra.end()) extra.push_back(x); };
