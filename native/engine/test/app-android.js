@@ -105,7 +105,8 @@ const step = async (what, fn) => { const at = Date.now(); try { const x = await 
       await w.call('setKvm', { mouse: true, linked: true, driveOther: true });
       const by = (px) => cp.spawnSync('xdotool', ['mousemove_relative', '--', String(px), '0'], { env: { ...process.env, DISPLAY: ':98' } });
       if (by(1).error) return 'no xdotool here: not tried';
-      const over = () => { for (let k = 0; k < 12; k++) by(150); };
+      const left = () => ((w.state.kvmState || {}).edges || {}).left === ID; // with several, where it is goes by the two ids, and this computer's is random
+      const over = () => { for (let k = 0; k < 12; k++) by(left() ? -150 : 150); };
       await until(`it driven: ${JSON.stringify(w.state.kvm).slice(0, 500)}`, async () => { over(); await sleep(150); return bridge().driving; }, 8000);
       await until('the mouse there', () => c.got.length > n);
     });
