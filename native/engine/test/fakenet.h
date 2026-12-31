@@ -46,6 +46,7 @@ struct FakeNet final : Sockets {
     const auto s = std::make_shared<S>(*this, next);
     return socks[next] = s, s;
   }
+  std::shared_ptr<Sock> local(const std::string &path) override { return tcp(path, 0); }
   std::shared_ptr<Datagrams> udp() override {
     const auto u = std::make_shared<U>(*this, ++next);
     return grams[next] = u, u;

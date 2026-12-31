@@ -296,6 +296,8 @@ jobs:
           node test/phonemount.js out/phonemount-test 100 $(($(date +%s) % 1000000))
           $CXX -std=c++17 -O1 -g -Wall -Wextra -Werror -Wno-missing-field-initializers -fsanitize=address,undefined -fno-sanitize-recover=all loop.cpp program.cpp places.cpp disk.cpp vcam.cpp camdriver.cpp camshare.cpp phonephoto.cpp test/cameras.cpp -o out/cameras-test -lcrypto
           node test/cameras.js out/cameras-test 300 $(($(date +%s) % 1000000))
+          $CXX -std=c++17 -O1 -g -Wall -Wextra -Werror -Wno-missing-field-initializers -fsanitize=address,undefined -fno-sanitize-recover=all loop.cpp web.cpp places.cpp disk.cpp sockets.cpp iosnet.cpp wired.cpp test/wired.cpp -o out/wired-test -lssl -lcrypto
+          node test/wired.js out/wired-test 200 $(($(date +%s) % 1000000))
           $CXX -std=c++17 -Wall -Wextra -Werror -Wno-missing-field-initializers -c phoneshow.cpp -o out/phoneshow.o
       # The Deck, whatever the steps before said.
       - if: ${{ !cancelled() }}

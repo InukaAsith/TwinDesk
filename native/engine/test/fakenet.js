@@ -54,7 +54,7 @@ function step(s) {
   else if (w === 'close') { c.destroyed = true; if (x) c.emit('error', Object.assign(new Error(x), { code: x })); c.emit('close'); }
 }
 function fakeNet() {
-  net.connect = net.createConnection = ({ host, port }) => { const s = new S(false); N.say('tcp', s.id, host, port); return s; };
+  net.connect = net.createConnection = (to) => { const { host, port } = typeof to === 'string' ? { host: to, port: 0 } : to; const s = new S(false); N.say('tcp', s.id, host, port); return s; };
   net.createServer = (fn) => {
     const srv = new EventEmitter();
     srv.fn = fn;

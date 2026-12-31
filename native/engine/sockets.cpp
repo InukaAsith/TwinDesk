@@ -3,6 +3,9 @@
 #include "net.h"
 #include "web.h"
 #include <deque>
+#ifndef _WIN32
+#include <sys/un.h>
+#endif
 
 namespace td {
 
@@ -163,6 +166,29 @@ std::shared_ptr<Sock> LoopSockets::tcp(const std::string &ip, int port) {
     net::nonblock(fd);
     if (net::connect(fd, reinterpret_cast<const sockaddr *>(&a), sizeof a) != 0 && !net::pending(net::error())) error = netError(net::error());
   }
+  auto s = std::make_shared<Tcp>(loop_, fd, false);
+  s->start(std::move(error));
+  return s;
+}
+
+std::shared_ptr<Sock> LoopSockets::local(const std::string &path) {
+  int fd = -1;
+  std::string error = "ENOENT";
+#ifndef _WIN32
+  sockaddr_un a{};
+  a.sun_family = AF_UNIX;
+  if (path.size() < sizeof a.sun_path) {
+    memcpy(a.sun_path, path.c_str(), path.size() + 1);
+    fd = net::socket(AF_UNIX, SOCK_STREAM);
+    error = fd < 0 ? netError(net::error()) : "";
+    if (fd >= 0) {
+      net::nonblock(fd);
+      if (net::connect(fd, reinterpret_cast<const sockaddr *>(&a), sizeof a) != 0 && !net::pending(net::error())) error = netError(net::error());
+    }
+  }
+#else
+  (void)path;
+#endif
   auto s = std::make_shared<Tcp>(loop_, fd, false);
   s->start(std::move(error));
   return s;
