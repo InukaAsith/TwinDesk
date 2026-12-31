@@ -43,6 +43,7 @@ public:
     std::function<void(uint32_t)> audioCodec; // 0, 1: it can't
     std::function<void(const Why &)> closed; // once
     std::function<void(const std::string &)> log;
+    std::function<void(const std::string &)> line; // its server said it
     std::vector<std::string> relays; // where the relay's jar may be
   };
   Scrcpy(Loop &loop, Adb &adb, std::string serial, Options o, Hooks h);

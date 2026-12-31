@@ -72,16 +72,32 @@ Found head(std::string_view &b, std::string &first, Request &r) {
 const char *text(int status) {
   switch (status) {
   case 200: return "OK";
+  case 201: return "Created";
+  case 202: return "Accepted";
+  case 204: return "No Content";
+  case 206: return "Partial Content";
+  case 207: return "Multi-Status";
+  case 301: return "Moved Permanently";
+  case 302: return "Found";
+  case 304: return "Not Modified";
   case 400: return "Bad Request";
   case 401: return "Unauthorized";
   case 403: return "Forbidden";
   case 404: return "Not Found";
   case 405: return "Method Not Allowed";
   case 409: return "Conflict";
+  case 411: return "Length Required";
+  case 412: return "Precondition Failed";
   case 413: return "Payload Too Large";
   case 415: return "Unsupported Media Type";
+  case 416: return "Range Not Satisfiable";
+  case 423: return "Locked";
   case 431: return "Request Header Fields Too Large";
   case 500: return "Internal Server Error";
+  case 501: return "Not Implemented";
+  case 502: return "Bad Gateway";
+  case 503: return "Service Unavailable";
+  case 507: return "Insufficient Storage";
   default: return "Status";
   }
 }
@@ -99,6 +115,29 @@ const SslCtx &client() {
 }
 
 } // namespace
+
+SslCtx tlsServer(const std::string &keyPem, const std::string &certPem) { // as WebServer's
+  const std::unique_ptr<BIO, decltype(&BIO_free)> k(BIO_new_mem_buf(keyPem.data(), int(keyPem.size())), BIO_free), c(BIO_new_mem_buf(certPem.data(), int(certPem.size())), BIO_free);
+  const std::unique_ptr<EVP_PKEY, decltype(&EVP_PKEY_free)> key(PEM_read_bio_PrivateKey(k.get(), nullptr, nullptr, nullptr), EVP_PKEY_free);
+  const std::unique_ptr<X509, decltype(&X509_free)> cert(PEM_read_bio_X509(c.get(), nullptr, nullptr, nullptr), X509_free);
+  const SslCtx ctx(SSL_CTX_new(TLS_server_method()), SslFree());
+  if (!ctx || !key || !cert || SSL_CTX_use_certificate(ctx.get(), cert.get()) != 1 || SSL_CTX_use_PrivateKey(ctx.get(), key.get()) != 1) return nullptr;
+  SSL_CTX_set_min_proto_version(ctx.get(), TLS1_2_VERSION);
+  SSL_CTX_set_options(ctx.get(), SSL_OP_NO_RENEGOTIATION | SSL_OP_CIPHER_SERVER_PREFERENCE);
+  SSL_CTX_set_mode(ctx.get(), SSL_MODE_ENABLE_PARTIAL_WRITE | SSL_MODE_ACCEPT_MOVING_WRITE_BUFFER | SSL_MODE_RELEASE_BUFFERS);
+  static const unsigned char id[] = "twindesk";
+  SSL_CTX_set_session_id_context(ctx.get(), id, sizeof id - 1);
+  return ctx;
+}
+std::string addressOf(int fd) {
+  sockaddr_storage a{};
+  socklen_t n = sizeof a;
+  char b[INET6_ADDRSTRLEN] = "";
+  if (getpeername(fd, reinterpret_cast<sockaddr *>(&a), &n) != 0) return "";
+  if (a.ss_family == AF_INET) inet_ntop(AF_INET, &reinterpret_cast<sockaddr_in *>(&a)->sin_addr, b, sizeof b);
+  else if (a.ss_family == AF_INET6) inet_ntop(AF_INET6, &reinterpret_cast<sockaddr_in6 *>(&a)->sin6_addr, b, sizeof b);
+  return b;
+}
 
 // ---- a connection's bytes ----
 
@@ -575,6 +614,11 @@ void HttpServer::Asked::head(int status, uint64_t length, const std::string &lin
   else head_ += "Connection: keep-alive\r\nKeep-Alive: timeout=" + std::to_string(c->home->keepMs_ / 1000) + "\r\n\r\n";
 }
 void HttpServer::Asked::answer(int status) { head(status, 0), finish(); }
+void HttpServer::Asked::start(int status, const std::string &lines) {
+  head(status, 0, "X: x\r\n");
+  const size_t from = head_.find("X: x\r\n"), to = head_.find("Connection: ", from);
+  head_.replace(from, to - from, lines);
+}
 void HttpServer::Asked::dropped() {
   if (const auto c = conn_.lock(); c && c->home) c->home->drop(c, "");
 }
@@ -601,9 +645,9 @@ HttpServer::~HttpServer() {
   }
 }
 
-void HttpServer::adopt(std::shared_ptr<Wire> wire, std::string bytes) {
+void HttpServer::adopt(std::shared_ptr<Wire> wire, std::string bytes, std::string from) {
   const auto c = std::make_shared<Conn>();
-  c->home = this, c->wire = std::move(wire);
+  c->home = this, c->wire = std::move(wire), c->from = std::move(from);
   conns_.insert(c);
   const std::weak_ptr<Conn> me = c;
   c->wire->onData = [me](std::string_view b) { if (const auto c = me.lock(); c && c->home) c->home->feed(c, b); };
@@ -648,7 +692,8 @@ void HttpServer::accept() {
       return;
     }
     nonblock(fd);
-    adopt(Wire::take(loop_, net_, nullptr, fd), "");
+    if (onAccept) onAccept(fd);
+    else adopt(Wire::take(loop_, net_, nullptr, fd), "", "");
   }
 }
 void HttpServer::close() {
@@ -755,7 +800,7 @@ bool HttpServer::next(const ConnPtr &c, std::string_view &b) {
   c->begun = false, c->ended = false;
   const auto a = std::make_shared<Asked>();
   a->keep_ = !closed_ && (version == "HTTP/1.1" ? !says(r, "connection", "close") : says(r, "connection", "keep-alive"));
-  a->wire_ = c->wire, a->conn_ = c;
+  a->wire_ = c->wire, a->conn_ = c, a->from = c->from;
   a->request = std::move(r);
   c->now = a;
   c->wire->idle(kIdleMs);
@@ -807,6 +852,7 @@ void HttpClient::Call::resumed() {
 HttpClient::CallPtr HttpClient::request(const std::string &address, int port, const std::string &fp, const std::string &method, const std::string &path, const std::vector<std::pair<std::string, std::string>> &headers) {
   const auto call = std::make_shared<Call>();
   const std::string host = (address.find(':') == std::string::npos ? address : "[" + address + "]") + ":" + std::to_string(port);
+  call->bare_ = method == "HEAD";
   call->address_ = address, call->port_ = port, call->fp_ = fp, call->key_ = host + " " + fp;
   call->head_ = method + " " + path + " HTTP/1.1\r\n";
   for (const auto &[k, v] : headers) call->head_ += k + ": " + v + "\r\n";
@@ -897,7 +943,7 @@ void HttpClient::feed(const ConnPtr &conn, std::string_view b) {
     int status = 0;
     if (f == Head && first.size() >= 12 && (first.compare(0, 9, "HTTP/1.1 ") == 0 || first.compare(0, 9, "HTTP/1.0 ") == 0) && (first.size() == 12 || first[12] == ' '))
       for (size_t k = 9; k < 12; k++) status = first[k] >= '0' && first[k] <= '9' && status >= 0 ? status * 10 + (first[k] - '0') : -1;
-    if (status < 100 || status == 101 || !c->body.from(r, true, status)) return drop(c, "bad answer");
+    if (status < 100 || status == 101 || !c->body.from(r, true, call->bare_ ? 204 : status)) return drop(c, "bad answer");
     if (status < 200) continue;
     c->keep = first[7] == '1' ? !says(r, "connection", "close") : says(r, "connection", "keep-alive");
     if (const std::string *k = r.header("keep-alive")) {
@@ -905,6 +951,7 @@ void HttpClient::feed(const ConnPtr &conn, std::string_view b) {
       if (at != std::string::npos) c->keepMs = std::clamp(atoi(k->c_str() + at + 8), 0, 3600) * 1000 - 1000, c->keep = c->keep && c->keepMs > 0;
     }
     call->answered_ = true;
+    call->answer = std::move(r);
     if (call->onAnswer) call->onAnswer(status);
     if (!c->home) return;
   }

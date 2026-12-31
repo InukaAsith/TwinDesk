@@ -7,7 +7,7 @@
 
 namespace td::imgsize {
 
-constexpr double kIcon = 1024 * 1024;
+constexpr double kIcon = 1024 * 1024, kPhoto = 120e6;
 
 struct Size {
   double w = 0, h = 0;
