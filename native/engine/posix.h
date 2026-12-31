@@ -6,6 +6,8 @@
 #include <cstdint>
 #include <fcntl.h>
 #include <sys/stat.h>
+#include <algorithm>
+#include <string>
 #ifdef _WIN32
 #include "net.h"
 #include <io.h>
@@ -19,11 +21,34 @@ namespace td::file {
 
 constexpr int kRead = _O_RDONLY | _O_BINARY | _O_NOINHERIT, kAppend = _O_WRONLY | _O_APPEND | _O_BINARY | _O_NOINHERIT, kBoth = _O_RDWR | _O_BINARY | _O_NOINHERIT, kCreate = _O_CREAT;
 
+// A path for Windows, as Node gives it: a long one works too, and a name that ends in a dot or a space is that name.
+inline std::wstring wide(const std::string &p) {
+  std::string s = p;
+  for (char &c : s) if (c == '/') c = '\\';
+  const bool share = s.size() > 2 && s[0] == '\\' && s[1] == '\\' && s[2] != '?' && s[2] != '.';
+  const bool drive = s.size() > 2 && ((s[0] | 32) >= 'a' && (s[0] | 32) <= 'z') && s[1] == ':' && s[2] == '\\';
+  if (share || drive) {
+    bool odd = false, dots = false; // dots: "." and "..", which this form doesn't follow
+    for (size_t at = share ? 2 : 3, end; at < s.size(); at = end + 1) {
+      end = std::min(s.find('\\', at), s.size());
+      const std::string n = s.substr(at, end - at);
+      if (n == "." || n == "..") dots = true;
+      else if (!n.empty() && (n.back() == '.' || n.back() == ' ')) odd = true;
+    }
+    if (s.size() > 240 || (odd && !dots)) s = share ? "\\\\?\\UNC" + s.substr(1) : "\\\\?\\" + s;
+  }
+  const int n = MultiByteToWideChar(CP_UTF8, 0, s.data(), int(s.size()), nullptr, 0);
+  std::wstring o(size_t(n), L'\0');
+  MultiByteToWideChar(CP_UTF8, 0, s.data(), int(s.size()), o.data(), n);
+  return o;
+}
+
 // Others may delete or rename it while it's open, as on Unix.
 inline int open(const char *path, int how) {
   const bool writes = (how & (_O_WRONLY | _O_RDWR)) != 0;
-  wchar_t name[32768];
-  if (!MultiByteToWideChar(CP_UTF8, 0, path, -1, name, 32768)) return errno = EINVAL, -1;
+  const std::wstring at = wide(path);
+  const wchar_t *name = at.c_str();
+  if (at.empty()) return errno = ENOENT, -1;
   const DWORD access = how & _O_APPEND ? FILE_APPEND_DATA | SYNCHRONIZE : writes ? GENERIC_READ | GENERIC_WRITE : GENERIC_READ;
   const HANDLE h = CreateFileW(name, access, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr, how & _O_CREAT ? OPEN_ALWAYS : OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL | (writes ? 0 : FILE_FLAG_BACKUP_SEMANTICS), nullptr); // a folder opens for reading, as on Unix
   if (h == INVALID_HANDLE_VALUE) {

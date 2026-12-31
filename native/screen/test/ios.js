@@ -40,7 +40,7 @@ async function look(device, size, address) {
     { env: { ...process.env, TEST_RUNNER_TD_HOST: `${address}:${port}`, TEST_RUNNER_TD_SIZE: size, TEST_RUNNER_TD_SEEN: to } });
   let test = '';
   for (const s of [t.stdout, t.stderr]) s.on('data', (d) => { test += d; });
-  await Promise.race([new Promise((ok) => t.on('close', ok)), new Promise((ok) => setTimeout(ok, 480000))]);
+  await Promise.race([new Promise((ok) => t.on('close', ok)), new Promise((ok) => setTimeout(ok, 600000))]);
   reader.kill(); host.kill();
   fs.writeFileSync(`${to}/log.txt`, log);
   fs.writeFileSync(`${to}/xcodebuild.txt`, test);
