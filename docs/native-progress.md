@@ -10,6 +10,9 @@ Work branch: `native`. 3.6 is closed: nothing here goes to `main` or into a rele
 
 ## Now: who does what
 
+**The owner's word to every agent, 31 December, afternoon:** "we need this batch working and rest of the features ready before the next limit hit". So: what you have now working and pushed first, then the rest of your features.
+And: "all must be out of main thread": pictures, sound, files and encoding go on threads of their own.
+
 Written 30 December 2026; on 31 December every job's branch was merged (`docs/native-handoff.md`). Four sessions beside the main one. Everything from the earlier branches is in `native`: start from there.
 Were you told a number? That's your job. If not, fetch, and take the first job whose rows
 under *Open pieces* still say "job" and its number in *Taken by*: a branch's name there means somebody has it.
@@ -707,7 +710,16 @@ Each piece that stops halfway: what's there, what isn't, where to go on. One hea
 **Where it stands (31 December 2026).** **On GitHub now**, on `native-phones` (`7038af5b`, with `native` of `6e94eb55` in it): `phonebackup`, `vcard`, `phoneout`, `phonetray`, `tether`,
 `tetherrelay`, `phonenet`, `weburl`, `sockets`, `foldershare`, `shareserver`, `mounter`, `usbadb`, `phonemount`, `mirrorsave`, `androidfull`. Written and held against today's code on Linux; not joined to the app.
 **Written twice:** `appandroid.cpp` has its own screenshots, recordings and full app from GitHub, made while `mirrorsave` and `androidfull` weren't pushed. The app uses main's; what `mirrorsave` has
-besides is the disk on a thread of its own. Main decides which stays. **In progress:** `cameras`. After it `iphone-cable`, `airplay`, `iphone-apps`.
+besides is the disk on a thread of its own. Main decides which stays. The owner's word since: the better one, so `appandroid` on `native-phones` uses `mirrorsave` and `androidfull`.
+
+**Newer, on `native-phones` (31 December, afternoon):**
+
+- **Phones' pictures and sound are off the main thread** (the owner: "all must be out of main thread"): `ShowThread` and `AwayShow` (`phoneshow.h`), joined in `appandroid`. The connections, the unsealing and making them what
+  the page takes have one thread for all phones; screenshots and recordings are read on the disk's. `test/app-android.js`: all of it passes on Linux. Still on the main one: the bytes of a screen the phone sends itself, and a call's sound.
+- **`cameras` is written, for main to join:** `vcam.h` (`VirtualCam`), `camdriver.h`, `camshare.h` (`CamShare`, `CamMulti`), `phonephoto.h`; `test/cameras.js`, Linux only so far, no real camera. A frame is 1.4 MB, 30 a second: the page's
+  message with it must not be decoded on the main thread.
+- **`iphone-cable`:** `wired`, `iosnet` written and tested; `iosusb`, `phonerelay`, `androidrelay`, `iosmesh` written, their test isn't finished. `rzlive.js` in that row is ReZume's: not done here.
+- **Next:** that test, then `airplay`, then `iphone-apps` (`devlocal` is on `native-debug`).
 
 Branch `native-phones`, with `native` merged in. What's in `native` already stands by itself; the newer pieces are **ready to merge** once GitHub has passed on Windows and the Mac. Part 1 of the suite passed on Linux (seed 412345) before `6e94eb55` was merged in, and is running again with it.
 
