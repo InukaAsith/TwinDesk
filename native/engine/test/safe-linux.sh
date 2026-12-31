@@ -29,6 +29,9 @@ nothing='[null]
 [ "$(printf '%s\n' '{"op":"seal","v":"eA=="}' '{"op":"available"}' | ask)" = "$nothing" ] || fail "sealed with a locked keyring"
 
 printf x | gnome-keyring-daemon --replace --unlock --components=secrets >/dev/null 2>&1
+# It takes the name over from the locked one a moment later: until then that one answers.
+for _ in $(seq 20); do echo up | timeout 2 secret-tool store --label=up test up 2>/dev/null && [ "$(timeout 2 secret-tool lookup test up)" = up ] && break; sleep 0.2; done
+secret-tool clear test up || true
 if [ $d != GNOME ]; then
   export XDG_CURRENT_DESKTOP=ubuntu:KDE KDE_SESSION_VERSION=${d#KDE}
   wallet "$HOME/w" no

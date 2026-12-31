@@ -2,7 +2,7 @@
 
 For whoever goes on with TwinDesk 4 if the main session ends in the middle, a person or an agent. It holds what isn't in the code:
 what the owner decided, where main stands, what comes next. The pieces and jobs are in `docs/native-progress.md`; read both.
-**Kept current by main:** in the same push as any change to where main stands. Last: 30 December 2026.
+**Kept current by main:** in the same push as any change to where main stands. Last: 31 December 2026.
 
 ## In one minute
 
@@ -13,7 +13,7 @@ system's web view. The engine becomes C++ (`native/engine`), with the network's 
 - Work branch: `native`. `main` has 3.6.6, finished and **not released**.
 - There's a **preview** people can run: today's app and Node.js under the native window, with native screen capture and TdStream.
 - There's an **engine by itself**, without Node (`TwinDesk 4 Engine.exe`): pairs, shares its screen, is controlled. Not joined to the window.
-- Four jobs run beside main: kvm, files, sound, phones.
+- Every job's branch as of 31 December is merged: sound, kvm, keyring, updates, phones, files, deck, windows-apps, shell-mac.
 
 ## What the owner decided
 
@@ -32,6 +32,13 @@ system's web view. The engine becomes C++ (`native/engine`), with the network's 
 They have one PC, with Windows (preferred) and Linux on it, and an Android tablet. No Mac: GitHub's builds and tests those.
 
 ## Where main stands
+
+**31 December: all nine branches are merged** on `claude/serene-ride-dp3jzw`, which goes to `native` on the owner's word. What clashed: `jstext.h` was written twice
+(now one, with what both had) and the lists in `run.sh` and `build-windows.cmd`. Sending files is job 2's `drop` and `outbox`; main's `sending` is gone.
+New since: the Deck, updates and the keyring in `app.cpp`; asked to end by the system, the window on Linux and the Mac quits properly;
+`test/app-pair.js` (on Linux: paired by code, 1280x800 at about 60 pictures a second each way, let go of and back, forgotten).
+**Next to join**, in this order: `phonekvm` for `phonedrive` and `phonebridge` with `phoneview` (the owner has the tablet), `notifs`, `dragin` with `fm`, Bluetooth,
+`appwindows`, several devices, the Mac's app. What's in and what isn't: `docs/native-progress.md`, *Joined to the app, and not*.
 
 **The previews** are the artifacts of the newest `Native` run on this branch: `TwinDesk-4-Preview` (Windows) and the Android one. **Don't hand out
 `a8348327`**: TdStream starts over up to 18 times a second there. The Windows folder holds two programs: `TwinDesk 4 Preview.exe`
@@ -69,7 +76,7 @@ pauses apart and made it worse; it's taken back. The owner on `9f9bbacf9`: Nativ
 3. Red on GitHub: `engine-windows` (`docs/native-progress.md`, *Main: joining it*); `engine`, "silence: 8 s for the one in use" as Windows' settings on
    Linux; `mac`, `tdloop … window`, nothing arrives; none of the three explained. `android` fails now and then because Google Play services freeze in the
    emulator and Android ends our app with them.
-4. Merging the jobs' branches as they say "ready to merge". `native-kvm` and `native-phones` are in as of 30 December, evening.
+4. Merging the jobs' branches as they say "ready to merge". All are in as of 31 December, morning.
 
 **Known and open**
 - Sound through TdStream: only from TwinDesk without Node.js. USB cable, Tailscale, one port and sharing a single window still use the web view's capture.

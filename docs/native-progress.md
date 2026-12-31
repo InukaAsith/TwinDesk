@@ -10,7 +10,7 @@ Work branch: `native`. 3.6 is closed: nothing here goes to `main` or into a rele
 
 ## Now: who does what
 
-Written 30 December 2026. Four sessions beside the main one. Everything from the earlier branches is in `native`: start from there.
+Written 30 December 2026; on 31 December every job's branch was merged (`docs/native-handoff.md`). Four sessions beside the main one. Everything from the earlier branches is in `native`: start from there.
 Were you told a number? That's your job. If not, fetch, and take the first job whose rows
 under *Open pieces* still say "job" and its number in *Taken by*: a branch's name there means somebody has it.
 
@@ -312,6 +312,8 @@ they count as done; so does the Mac, whose CI machine has no Bluetooth, trackpad
 ## How to test
 
     native/engine/test/run.sh [seed]     the engine; a seed repeats the random parts
+    native/engine/build-linux.sh         TwinDesk without Node.js, for `twindesk-shell --engine=`
+    node native/engine/test/app-pair.js  two of those: paired, each shows the other its screen. `app-window.js` stands in for the window
     native/screen/test/run.sh            a screen from one engine to another, start to finish; ELECTRON=<path>: and with today's app
     native/engine/test/board-{linux,mac}.sh   the system's own clipboard; ELECTRON=<path to electron>
     native/engine/test/files.sh [seed]   of those, only the files over HTTPS
@@ -387,6 +389,14 @@ release tags for the old clients: `git fetch --tags`.
   What a failed copy left in Applications is removed (*Found on the way*). An answer of GitHub's that can't be read is said so in plain words.
 - `updates` on Linux: the desktop's proxy is taken from GNOME's settings or KDE's file when it's one address; one found by a script (PAC) isn't.
 
+## Joined to the app, and not
+
+`native/engine/app.cpp`, one device at a time. **In:** window, tray, settings, pairing both ways, the screen both ways, mouse and keys, clipboard, files,
+sound, the Deck, looking for new versions (Update opens the download; `SelfUpdate` waits for 4.0's installer), Linux's keyring.
+**Merged, tested by itself, not in the app:** `phonebridge`, `phonekvm`, `phoneview`, `phoneapps`, `nativescreen`, `phonehub`, `ancs*`, `notif*`, `callaudio`,
+`callsound`; `appwindows`, `macspaces`, `displayshots`, `front`; `dragin`, `fm`; `plugmodel`, `plugstore`, `localapi`; `ble`, `netlink`, `wifi`; several devices
+(`meshserver`, `links`, `meshkvm`, `filesmesh`, `soundmesh`, `clip`); the Mac (`app.cpp` is Windows' and Linux'). How to join each is under *Handover*.
+
 ## Not moved yet inside finished pieces
 
 - `server`: files with several devices (`files-mesh`). `mesh/session.js`, which hands each device's messages out, comes with `swap`.
@@ -429,6 +439,7 @@ release tags for the old clients: `git fetch --tags`.
 
 ## Found on the way
 
+- `{linux,windows}/settings.js` leave out `deckGitHub`: the Deck's GitHub token is forgotten at the next start. The C++ ones do the same.
 - `discovery.js`: a phone whose beacon has no name gets none, and with a second device in the list sorting throws
   (`undefined.localeCompare`). The C++ one gives it an empty name.
 - `linux/x11clip.js` (KDE on Wayland): **pictures from another computer stop arriving.** Once something else was copied it connects to X
