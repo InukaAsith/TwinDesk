@@ -253,6 +253,10 @@ jobs:
           o=$(brew --prefix openssl@3)
           export CXX="clang++ -I$o/include -L$o/lib -Wno-unused-command-line-argument"
           (cd native/engine && mkdir -p out &&
+            $CXX -std=c++17 -Wall -Wextra -Werror -Wno-missing-field-initializers -fsyntax-only appsysapps.cpp &&
+            $CXX -std=c++17 -O1 -g -Wall -Wextra -Werror -Wno-missing-field-initializers -fsanitize=address,undefined -fno-sanitize-recover=all sysapps.cpp test/sysapps.cpp -o out/sysapps-test -lcrypto &&
+            node test/sysapps.js out/sysapps-test 500 $(($(date +%s) % 1000000)))
+          (cd native/engine && mkdir -p out &&
             $CXX -std=c++17 -Wall -Wextra -Werror -Wno-missing-field-initializers -fsyntax-only appmeshmgr.cpp &&
             $CXX -std=c++17 -O1 -g -Wall -Wextra -Werror -Wno-missing-field-initializers -fsanitize=address,undefined -fno-sanitize-recover=all meshmgr.cpp cliprules.cpp test/meshmgr.cpp -o out/meshmgr-test -lcrypto &&
             node test/meshmgr.js out/meshmgr-test 200 $(($(date +%s) % 1000000)))

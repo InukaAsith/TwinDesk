@@ -11,6 +11,7 @@ cargo build --release --lib --manifest-path ..\tdfast\Cargo.toml || exit /b 1
 set "cc=cl /nologo /c /MP /std:c++17 /O2 /EHsc /MT /W3 /WX /utf-8 /DUNICODE /D_UNICODE /DNOMINMAX /DWIN32_LEAN_AND_MEAN /D_CRT_SECURE_NO_WARNINGS /D_CRT_NONSTDC_NO_WARNINGS /D_SILENCE_CXX17_CODECVT_HEADER_DEPRECATION_WARNING"
 set e=alerts phonestate terminals smb appcable apptools appairplay phonepicture webhost webcap webrecv pcmedia mpris unlockkeys unlockhost unlockclient proximitylock locksync svclink svclink_win fullkvmhelper fullkvm applockprompt iossign iossignhost nfc desktopinput appcam adb drive drivelink drivehost phonebackup vcard phoneout phonetray sockets tetherrelay tether weburl phonenet shareserver mounter foldershare mirrorsave androidfull usbadb phonemount vcam camdriver camshare phonephoto wired iosnet iosusb phonerelay androidrelay iosmesh airplay airplaynet airplaykeys playfair airplayhost appandroid appapi appdebug appwindows kdemoves tray words pads phoneremote firewall startlogin paddriver applaser ancs ancscall ancspeople apphud appcallaudio appcallwin appiphone appnear appnotifs apppairs appphone apppanel appseveral appsystem appremote appweb appplug ble callaudio callsound child_win clip clipone cliprules deck deckagents deckhere deckhost deckmodel decksys discovery disk displayshots dragin drop fclip filebox files filesmesh front fm fx2 fx2engine helper http https hub identity input keys kvm kvminput kvmmap kvmparts lane lantype layout layoutsync link links localapi loop loopback maclink macspaces meshedges meshkvm meshpairing meshserver meshstore netlink obs notifpop notifrules notifs notifylinux outbox pairing pairsync partials pastefiles pcscreen nativescreen phoneapps phonebridge phonehub phoneinput phonekeys phonekvm phonelock phoneshow phoneview places plugmodel plugstore portals presets program quiet receive remoteinput safe scrcpy screen screens sender server settings sound soundlocal soundmesh soundroute transfers turn upgrade web fetch fetch_win selfupdate updates wifiwin chats history applog debugdesk debuglocal meshdebug peerlogs watchdog devctl devlocal perf plughost plugins plugrun plugapp plugfiles plugsys plugwatch mdnshost webcert webhttp webhub webpush webserver
 set list=
+set e=%e% sysapps appsysapps
 set e=%e% meshmgr appmeshmgr
 for %%f in (%e%) do if exist %%f.cpp set list=!list! %%f.cpp
 set list=!list! board_win.cpp png.cpp windows\png_win.cpp
@@ -32,9 +33,13 @@ rem The login screen's program (machine.cpp), which the Full KVM service starts.
 link /nologo /MANIFEST:NO /OUT:out\twindesk-machine.exe out\machine.obj out\engine.res out\engine.lib %libs% || exit /b 1
 if "%1"=="engine" exit /b 0
 set list=
+for %%f in (sysapps) do set list=!list! test\%%f.cpp
 for %%f in (meshmgr) do set list=!list! test\%%f.cpp
 for %%f in (alerts smb phonepicture webhost unlocks fullkvm iossign drive phonebackup phoneout tether phonenet foldershare phonesave phonemount cameras wired iosmesh airplay airplayhost chats debug debugdesk history searchindex ancs binmode board callaudio clip clipone deck deckagents deckhere deckmodel decksys dragging fclip finder guest host input joined json keeper keeping keys lane layout layoutsync localapi meshhost meshmover meshpair mover netwifi obs notifs pairing pairsync pcscreen pcwifi plugmodel queueing phoneapps phonebridge phonehub phonekvm phoneview radio receiving remoteinput safe sender sending solo sound soundmesh turn updates appwindows front spaces tray pads plughost plugins webhub) do set list=!list! test\%%f.cpp
 %cc% /I"%OPENSSL%\include" /Foout\t\ !list! || exit /b 1
+for %%p in (sysapps:sysapps) do for /f "tokens=1,2 delims=:" %%a in ("%%p") do (
+  link /nologo /MANIFEST:NO /OUT:out\%%b-test.exe out\t\%%a.obj out\t\binmode.obj out\engine.res out\engine.lib %libs% || exit /b 1
+)
 for %%p in (meshmgr:meshmgr) do for /f "tokens=1,2 delims=:" %%a in ("%%p") do (
   link /nologo /MANIFEST:NO /OUT:out\%%b-test.exe out\t\%%a.obj out\t\binmode.obj out\engine.res out\engine.lib %libs% || exit /b 1
 )

@@ -1280,3 +1280,12 @@ for the Windows unlock client. Destroy before the hub and DevLocal. The layout A
 in appapi.cpp, including both cursor directions. Add meshmgr.cpp and appmeshmgr.cpp to the app build when joining.
 The check uses both original modules and all four combinations of two scripted computers. Physical power, wake, biometric
 unlock and integration with the running app were not tested on a real device.
+
+Mesh manager tests on Linux with ASan and UBSan, seeds 1, 42, 88, 625635 and 923456, matched across 1,000 random
+scenes plus refusals, concurrent requests with the same ID, timer boundaries and mixed implementations. MinGW syntax passed.
+
+**2. System apps** (`sysapps`, `appsysapps`). Make AppSysApps with AppPart and getters for the active PhoneBridge and its
+Adb, in either mode. Route sysApps to call. It reads the current ready bridge on each call and needs no state key, session
+events or settings. Destroy it before the phone services. Register both sources in the app build. Test against shared/sysapps.js
+with scripted adb replies, including protected packages, bad names, no connection and completion after teardown. No real
+phone or package changes tested.
