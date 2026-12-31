@@ -268,6 +268,7 @@ None of this runs in the app people have: the engine there is still JavaScript i
 | `settings` | Settings, languages, and what the pages ask the engine | `*/{settings,ipc}.js`, `mac/store.js` | – | `native` |
 | `deck` | The deck: its keys, what they do, its pages on other devices | `shared/deck*.js` | – | `native-deck` |
 | `updates` | Looking for a new version, getting it, checking it, putting it in | in `shared` and each `main.js` | – | |
+| `windows-apps` | Moving windows between computers, Mac Spaces, what runs, monitors' own apps and bars (2600) | `*/{movewin,activity,monitor-*}.js`, `shared/{movewin,mac-spaces}.js`, `mac/{space-switch,display-shots}.js` | – | `native-windows-apps` |
 
 ### Later
 
