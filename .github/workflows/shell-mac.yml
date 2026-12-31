@@ -9,6 +9,10 @@ jobs:
   shell-mac:
     runs-on: macos-latest
     timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix: { asan: ['', '1'] }
+    env: { ASAN: '${{ matrix.asan }}' }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -19,4 +23,4 @@ jobs:
         run: screencapture -x shots/end.png
       - if: always()
         uses: actions/upload-artifact@v4
-        with: { name: shots, path: shots, if-no-files-found: ignore }
+        with: { name: 'shots${{ matrix.asan }}', path: shots, if-no-files-found: ignore }

@@ -13,5 +13,17 @@ wait $P
 R=$?
 pkill -P $W 2>/dev/null; kill $W 2>/dev/null
 grep -vE '^$|\[Client\]|IMKClient|TSM' "$H/log" | head -${LINES_:-200}
+# It crashed: where, from the system's report.
+if [ $R -gt 128 ]; then
+  sleep 8
+  node -e '
+    const fs = require("fs"), d = process.env.HOME + "/Library/Logs/DiagnosticReports/";
+    for (const f of fs.existsSync(d) ? fs.readdirSync(d).filter((x) => x.startsWith("twindesk-shell")).slice(-1) : []) {
+      const t = fs.readFileSync(d + f, "utf8"), r = JSON.parse(t.slice(t.indexOf("\n")));
+      console.log(f, JSON.stringify(r.termination || {}));
+      for (const [k, x] of [["last exception", { frames: r.lastExceptionBacktrace || [] }], ["thread " + r.faultingThread, r.threads[r.faultingThread]]])
+        for (const y of x.frames.slice(0, 28)) console.log("  " + k, (r.usedImages[y.imageIndex] || {}).name, y.symbol || y.imageOffset);
+    }' | c++filt
+fi
 rm -rf "$H"
 exit $R
