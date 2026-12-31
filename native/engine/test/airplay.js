@@ -164,7 +164,7 @@ async function ours(dir) {
   readline.createInterface({ input: p.stdout }).on('line', (l) => { const m = JSON.parse(l); if (m[0] === 'port') { port = m[1]; ev.push(['change', true, '', 'Test PC', null, true]); } else ev.push(m); });
   while (!port) await wait(2);
   const tell = async (c) => { const n = ev.length; p.stdin.write(c + '\n'); while (!ev.slice(n).some((x) => x[0] === 'did')) await wait(1); };
-  return { port, ev, tell, over: async () => { over = true; p.stdin.end(); await exit; } };
+  return { exe: true, port, ev, tell, over: async () => { over = true; p.stdin.end(); await exit; } };
 }
 
 class Sender {
@@ -188,6 +188,7 @@ class Sender {
     if (w) w(m); else this.got.push(m);
   }
   async req(method, uri, body = Buffer.alloc(0), extra = {}, cut = []) {
+    (this.trail ||= []).push([method, uri, body.length, cut]);
     if (this.shut) return null;
     const h = { CSeq: ++this.cseq, ...extra, 'Content-Length': body.length };
     const all = Buffer.concat([Buffer.from(`${method} ${uri} RTSP/1.0\r\n${Object.entries(h).map(([k, v]) => `${k}: ${v}`).join('\r\n')}\r\n\r\n`, 'latin1'), body]);
@@ -195,7 +196,7 @@ class Sender {
     let at = 0;
     for (const c of cut) { if (at + c < all.length) { this.sock.write(all.subarray(at, at += c)); await wait(1); } }
     this.sock.write(all.subarray(at));
-    return Promise.race([answer, wait(5000).then(() => fail(`no answer to ${method} ${uri}`, 0, 0))]);
+    return Promise.race([answer, wait(5000).then(() => fail(`no answer to ${method} ${uri}, which: ${this.rx.exe ? 'c++' : 'js'}, after ${JSON.stringify(this.trail).slice(-1500)}`, 0, 0))]);
   }
 }
 // An answer as it's compared: ports and what each side makes at random are taken out.
@@ -244,7 +245,7 @@ async function play(rx, steps) {
     if (what === 'tell') await rx.tell(a);
     else if (what === 'req') out = said(await p.req(v[0], v[1], Buffer.from(v[2], 'hex'), Object.fromEntries(Object.entries(v[3]).filter((x) => x[1] != null)), v[4]), false);
     else if (what === 'raw') {
-      const n = p.got.length; p.sock.write(v[0]);
+      const n = p.got.length; p.sock.write(v[0]); (p.trail ||= []).push(['raw', v[0].slice(0, 80)]);
       for (let j = 0; j < 400 && !p.shut && p.got.length === n; j++) await wait(1);
       out = p.got.length > n ? said(p.got.pop()) : p.shut ? 'shut' : 'nothing';
     } else if (what === 'cut') { p.sock.destroy(); p.shut = true; await wait(25); }

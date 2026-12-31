@@ -115,6 +115,7 @@ async function scenes() {
     } else if (js) js = null;
     const theirs = await cpp({ step: s, ...more });
     theirs.did = inOrder(theirs.did);
+    if (process.platform === 'win32') for (const l of [mine, theirs]) l.states = l.states && JSON.parse(JSON.stringify(l.states).replace(/\\\\/g, '/')); // the made-up home isn't Windows'
     if (JSON.stringify(mine) !== JSON.stringify(theirs)) {
       for (const k of Object.keys(mine)) if (JSON.stringify(mine[k]) !== JSON.stringify(theirs[k])) console.error(`${k}\n js  ${JSON.stringify(mine[k])}\n c++ ${JSON.stringify(theirs[k])}`);
       die(`different at step ${steps} (seed ${seed}):\n${trail.slice(-14).map((x) => JSON.stringify(x)).join('\n')}`);

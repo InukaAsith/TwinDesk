@@ -22,7 +22,7 @@ if (process.argv[2] === 'js') { // ---- today's, as test/webhost.cpp ----
   const cp = require('child_process');
   cp.execFile = (cmd, args, o, fn) => {
     const k = cmd === '/usr/bin/osascript' ? 'osascript' : [cmd, ...args].join(' ');
-    say('ran', k);
+    if (!/Get-NetAdapter/.test(k)) say('ran', k); // which of a Windows' ways is a cable: the real system's question, not the made-up one's
     setImmediate(() => (k in programs && typeof programs[k] === 'string' ? fn(null, programs[k]) : fn(new Error('no'), '')));
   };
   cp.spawn = (cmd) => {

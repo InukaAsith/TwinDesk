@@ -3,6 +3,7 @@
 // files missing and programs that fail; what's handed to the administrator's program is compared whole, files and all.
 // node fullkvm.js <program> [seed] [scripts]
 'use strict';
+if (!process.getuid) process.getuid = () => 0; // Windows, for Linux' and the Mac's scripts
 const fs = require('fs'), os = require('os'), path = require('path'), { EventEmitter } = require('events');
 const seed = Number(process.argv[3]) || 1, count = Number(process.argv[4]) || 1500;
 const T = require('./pretend.js')(seed), { r, pick, int, w, say, quiet } = T;

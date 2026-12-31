@@ -23,7 +23,8 @@ const homes = ['js', 'cp'].map((n) => path.join(base, n)); // names of the same 
 const child = cp.spawn(bin, [], { stdio: ['pipe', 'pipe', 'inherit'] });
 const lines = readline.createInterface({ input: child.stdout })[Symbol.asyncIterator]();
 const plain = (x) => JSON.parse(JSON.stringify(x));
-const clean = (x) => JSON.stringify(x).split(homes[0]).join('~').split(homes[1]).join('~').replace(/\d{4}-\d\d-\d\d \d\d\.\d\d\.\d\d/g, 'then').replace(/ENOTDIR: not a directory/g, 'ENOTDIR').replace(/EEXIST: file already exists/g, 'ENOTDIR');
+const { swap: swapped } = require('./paths.js');
+const clean = (x) => swapped(swapped(JSON.stringify(x), homes[0], '~'), homes[1], '~').replace(/\d{4}-\d\d-\d\d \d\d\.\d\d\.\d\d/g, 'then').replace(/ENOTDIR: not a directory/g, 'ENOTDIR').replace(/EEXIST: file already exists/g, 'ENOTDIR');
 function look(at) {
   const o = [];
   const walk = (d) => { for (const n of fs.readdirSync(d)) { const p = path.join(d, n); if (fs.statSync(p).isDirectory()) { o.push(path.relative(at, p)); walk(p); } else o.push(`${path.relative(at, p).replace(/\d{4}-\d\d-\d\d \d\d\.\d\d\.\d\d( \d+)?/, 'then').replace(/\.\d+\.\d+\.part/, '.N.part')} ${crypto.createHash('md5').update(fs.readFileSync(p)).digest('hex')}`); } };
