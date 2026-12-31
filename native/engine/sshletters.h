@@ -1,0 +1,87 @@
+// TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
+// Made by test/sshletters.js from Unicode 17.0, as JavaScript has it. Don't edit it here.
+#pragma once
+#include "letters.h"
+
+namespace td {
+namespace letters {
+
+// What's left of a letter in `ssh twindesk-<name>`: those from the first on, each with a space after it. Any other is a dash.
+inline constexpr Whole kPlain[] = {
+  {0xaa, "a "}, {0xb2, "2 3 "}, {0xb9, "1 o "}, {0xbc, "1-4 1-2 3-4 "}, {0xc0, "a a a a a a "}, {0xc7, "c e e e e i i i i "}, {0xd1, "n o o o o o "},
+  {0xd9, "u u u u y "}, {0xe0, "a a a a a a "}, {0xe7, "c e e e e i i i i "}, {0xf1, "n o o o o o "}, {0xf9, "u u u u y "},
+  {0xff, "y a a a a a a c c c c c c c c d d "}, {0x112, "e e e e e e e e e e g g g g g g g g h h "}, {0x128, "i i i i i i i i i "},
+  {0x132, "ij ij j j k k "}, {0x139, "l l l l l l l- l- "}, {0x143, "n n n n n n -n "}, {0x14c, "o o o o o o "},
+  {0x154, "r r r r r r s s s s s s s s t t t t "}, {0x168, "u u u u u u u u u u u u w w y y y z z z z z z s "}, {0x1a0, "o o "}, {0x1af, "u u "},
+  {0x1c4, "dz dz dz lj lj lj nj nj nj a a i i o o u u u u u u u u u u "}, {0x1de, "a a a a "}, {0x1e6, "g g k k o o o o "}, {0x1f0, "j dz dz dz g g "},
+  {0x1f8, "n n a a "}, {0x200, "a a a a e e e e i i i i o o o o r r r r u u u u s s t t "}, {0x21e, "h h "}, {0x226, "a a e e o o o o o o o o y y "},
+  {0x2b0, "h "}, {0x2b2, "j r "}, {0x2b7, "w y "}, {0x2e1, "l s x "}, {0x300, "                                                            "},
+  {0x33c, "                                                    "}, {0x1d2c, "a "}, {0x1d2e, "b "}, {0x1d30, "d e "}, {0x1d33, "g h i j k l m n "},
+  {0x1d3c, "o "}, {0x1d3e, "p r t u w a "}, {0x1d47, "b d e "}, {0x1d4d, "g "}, {0x1d4f, "k m "}, {0x1d52, "o "}, {0x1d56, "p t u "}, {0x1d5b, "v "},
+  {0x1d62, "i r u v "}, {0x1d9c, "c "}, {0x1da0, "f "}, {0x1dbb, "z "},
+  {0x1e00, "a a b b b b b b c c d d d d d d d d d d e e e e e e e e e e f f g g h h h h h h h h h h i i i i k k k k k k l l l l l l "},
+  {0x1e3c, "l l m m m m m m n n n n n n n n o o o o o o o o p p p p r r r r r r r r s s s s s s s s s s t t t t t t t t u u u u u u "},
+  {0x1e78, "u u u u v v v v w w w w w w w w w w x x x x y y z z z z z z h t w y a- s "},
+  {0x1ea0, "a a a a a a a a a a a a a a a a a a a a a a a a e e e e e e e e e e e e e e e e i i i i o o o o o o o o o o o o o o o o "},
+  {0x1edc, "o o o o o o o o u u u u u u u u u u u u u u y y y y y y y y "}, {0x2070, "0 i "}, {0x2074, "4 5 6 7 8 9 "},
+  {0x207f, "n 0 1 2 3 4 5 6 7 8 9 "}, {0x2090, "a e o x "}, {0x2095, "h k l m n p s t "}, {0x20a8, "rs "}, {0x2100, "a-c a-s c -c "},
+  {0x2105, "c-o c-u "}, {0x2109, "-f g h h h h "}, {0x2110, "i i l l "}, {0x2115, "n no "}, {0x2119, "p q r r r "}, {0x2120, "sm tel tm "},
+  {0x2124, "z "}, {0x2128, "z "}, {0x212a, "k a b c "}, {0x212f, "e e f "}, {0x2133, "m o "}, {0x2139, "i "}, {0x213b, "fax "}, {0x2145, "d d e i j "},
+  {0x2150, "1-7 1-9 1-10 1-3 2-3 1-5 2-5 3-5 4-5 1-6 5-6 1-8 3-8 5-8 7-8 1- i ii iii iv v vi vii viii ix x xi xii l c d m i ii iii iv v vi vii viii ix x xi xii l c d m "},
+  {0x2189, "0-3 "},
+  {0x2460, "1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 -1- -2- -3- -4- -5- -6- -7- -8- -9- -10- -11- -12- -13- -14- -15- -16- -17- -18- -19- -20- 1- 2- 3- 4- 5- 6- 7- 8- 9- 10- 11- 12- 13- 14- 15- 16- 17- 18- 19- 20- "},
+  {0x249c, "-a- -b- -c- -d- -e- -f- -g- -h- -i- -j- -k- -l- -m- -n- -o- -p- -q- -r- -s- -t- -u- -v- -w- -x- -y- -z- a b c d e f g h i j k l m n o p q r s t u v w x y z a b c d e f g h "},
+  {0x24d8, "i j k l m n o p q r s t u v w x y z 0 "}, {0x2c7c, "j v "}, {0x3250, "pte 21 22 23 24 25 26 27 28 29 30 31 32 33 34 35 "},
+  {0x32b1, "36 37 38 39 40 41 42 43 44 45 46 47 48 49 50 1- 2- 3- 4- 5- 6- 7- 8- 9- 10- 11- 12- hg erg ev ltd "},
+  {0x3358, "0- 1- 2- 3- 4- 5- 6- 7- 8- 9- 10- 11- 12- 13- 14- 15- 16- 17- 18- 19- 20- 21- 22- 23- 24- hpa da au bar ov pc dm dm2 dm3 iu "},
+  {0x3380, "pa na -a ma ka kb mb gb cal kcal pf nf -f -g mg kg hz khz mhz ghz thz -l ml dl kl fm nm -m mm cm km mm2 cm2 m2 km2 mm3 cm3 m3 km3 m-s m-s2 pa kpa mpa gpa rad rad-s rad-s2 ps ns -s ms pv nv -v mv kv mv pw nw "},
+  {0x33bc, "-w mw kw mw k- m- a-m- bq cc cd c-kg co- db gy ha hp in kk km kt lm ln log lx mb mil mol ph p-m- ppm pr sr sv wb v-m a-m 1- 2- 3- 4- 5- 6- 7- 8- 9- 10- 11- 12- 13- 14- 15- 16- 17- 18- 19- 20- 21- 22- 23- 24- "},
+  {0x33f8, "25- 26- 27- 28- 29- 30- 31- gal "}, {0xa7f1, "s c f q "}, {0xfb00, "ff fi fl ffi ffl st st "}, {0xff10, "0 1 2 3 4 5 6 7 8 9 "},
+  {0xff21, "a b c d e f g h i j k l m n o p q r s t u v w x y z "}, {0xff41, "a b c d e f g h i j k l m n o p q r s t u v w x y z "}, {0x107a5, "q "},
+  {0x1ccd6, "a b c d e f g h i j k l m n o p q r s t u v w x y z 0 1 2 3 4 5 6 7 8 9 "},
+  {0x1d400, "a b c d e f g h i j k l m n o p q r s t u v w x y z a b c d e f g h i j k l m n o p q r s t u v w x y z a b c d e f g h "},
+  {0x1d43c, "i j k l m n o p q r s t u v w x y z a b c d e f g "},
+  {0x1d456, "i j k l m n o p q r s t u v w x y z a b c d e f g h i j k l m n o p q r s t u v w x y z a b c d e f g h i j k l m n o p "},
+  {0x1d492, "q r s t u v w x y z a "}, {0x1d49e, "c d "}, {0x1d4a2, "g "}, {0x1d4a5, "j k "}, {0x1d4a9, "n o p q "},
+  {0x1d4ae, "s t u v w x y z a b c d "}, {0x1d4bb, "f "}, {0x1d4bd, "h i j k l m n "},
+  {0x1d4c5, "p q r s t u v w x y z a b c d e f g h i j k l m n o p q r s t u v w x y z a b c d e f g h i j k l m n o p q r s t u v w "},
+  {0x1d501, "x y z a b "}, {0x1d507, "d e f g "}, {0x1d50d, "j k l m n o p q "}, {0x1d516, "s t u v w x y "},
+  {0x1d51e, "a b c d e f g h i j k l m n o p q r s t u v w x y z a b "}, {0x1d53b, "d e f g "}, {0x1d540, "i j k l m "}, {0x1d546, "o "},
+  {0x1d54a, "s t u v w x y "},
+  {0x1d552, "a b c d e f g h i j k l m n o p q r s t u v w x y z a b c d e f g h i j k l m n o p q r s t u v w x y z a b c d e f g h "},
+  {0x1d58e, "i j k l m n o p q r s t u v w x y z a b c d e f g h i j k l m n o p q r s t u v w x y z a b c d e f g h i j k l m n o p "},
+  {0x1d5ca, "q r s t u v w x y z a b c d e f g h i j k l m n o p q r s t u v w x y z a b c d e f g h i j k l m n o p q r s t u v w x "},
+  {0x1d606, "y z a b c d e f g h i j k l m n o p q r s t u v w x y z a b c d e f g h i j k l m n o p q r s t u v w x y z a b c d e f "},
+  {0x1d642, "g h i j k l m n o p q r s t u v w x y z a b c d e f g h i j k l m n o p q r s t u v w x y z a b c d e f g h i j k l m n "},
+  {0x1d67e, "o p q r s t u v w x y z a b c d e f g h i j k l m n o p q r s t u v w x y z "},
+  {0x1d7ce, "0 1 2 3 4 5 6 7 8 9 0 1 2 3 4 5 6 7 8 9 0 1 2 3 4 5 6 7 8 9 0 1 2 3 4 5 6 7 8 9 0 1 2 3 4 5 6 7 8 9 "},
+  {0x1f100, "0- 0- 1- 2- 3- 4- 5- 6- 7- 8- 9- "},
+  {0x1f110, "-a- -b- -c- -d- -e- -f- -g- -h- -i- -j- -k- -l- -m- -n- -o- -p- -q- -r- -s- -t- -u- -v- -w- -x- -y- -z- -s- c r cd wz "},
+  {0x1f130, "a b c d e f g h i j k l m n o p q r s t u v w x y z hv mv sd ss ppv wc "}, {0x1f16a, "mc md mr "}, {0x1f190, "dj "},
+  {0x1fbf0, "0 1 2 3 4 5 6 7 8 9 "},
+};
+inline constexpr Range kNumbers[] = {
+  {0xb2, 0xb3}, {0xb9, 0xb9}, {0xbc, 0xbe}, {0x660, 0x669}, {0x6f0, 0x6f9}, {0x7c0, 0x7c9}, {0x966, 0x96f}, {0x9e6, 0x9ef}, {0x9f4, 0x9f9},
+  {0xa66, 0xa6f}, {0xae6, 0xaef}, {0xb66, 0xb6f}, {0xb72, 0xb77}, {0xbe6, 0xbf2}, {0xc66, 0xc6f}, {0xc78, 0xc7e}, {0xce6, 0xcef}, {0xd58, 0xd5e},
+  {0xd66, 0xd78}, {0xde6, 0xdef}, {0xe50, 0xe59}, {0xed0, 0xed9}, {0xf20, 0xf33}, {0x1040, 0x1049}, {0x1090, 0x1099}, {0x1369, 0x137c},
+  {0x16ee, 0x16f0}, {0x17e0, 0x17e9}, {0x17f0, 0x17f9}, {0x1810, 0x1819}, {0x1946, 0x194f}, {0x19d0, 0x19da}, {0x1a80, 0x1a89}, {0x1a90, 0x1a99},
+  {0x1b50, 0x1b59}, {0x1bb0, 0x1bb9}, {0x1c40, 0x1c49}, {0x1c50, 0x1c59}, {0x2070, 0x2070}, {0x2074, 0x2079}, {0x2080, 0x2089}, {0x2150, 0x2182},
+  {0x2185, 0x2189}, {0x2460, 0x249b}, {0x24ea, 0x24ff}, {0x2776, 0x2793}, {0x2cfd, 0x2cfd}, {0x3007, 0x3007}, {0x3021, 0x3029}, {0x3038, 0x303a},
+  {0x3192, 0x3195}, {0x3220, 0x3229}, {0x3248, 0x324f}, {0x3251, 0x325f}, {0x3280, 0x3289}, {0x32b1, 0x32bf}, {0xa620, 0xa629}, {0xa6e6, 0xa6ef},
+  {0xa830, 0xa835}, {0xa8d0, 0xa8d9}, {0xa900, 0xa909}, {0xa9d0, 0xa9d9}, {0xa9f0, 0xa9f9}, {0xaa50, 0xaa59}, {0xabf0, 0xabf9}, {0xff10, 0xff19},
+  {0x10107, 0x10133}, {0x10140, 0x10178}, {0x1018a, 0x1018b}, {0x102e1, 0x102fb}, {0x10320, 0x10323}, {0x10341, 0x10341}, {0x1034a, 0x1034a},
+  {0x103d1, 0x103d5}, {0x104a0, 0x104a9}, {0x10858, 0x1085f}, {0x10879, 0x1087f}, {0x108a7, 0x108af}, {0x108fb, 0x108ff}, {0x10916, 0x1091b},
+  {0x109bc, 0x109bd}, {0x109c0, 0x109cf}, {0x109d2, 0x109ff}, {0x10a40, 0x10a48}, {0x10a7d, 0x10a7e}, {0x10a9d, 0x10a9f}, {0x10aeb, 0x10aef},
+  {0x10b58, 0x10b5f}, {0x10b78, 0x10b7f}, {0x10ba9, 0x10baf}, {0x10cfa, 0x10cff}, {0x10d30, 0x10d39}, {0x10d40, 0x10d49}, {0x10e60, 0x10e7e},
+  {0x10f1d, 0x10f26}, {0x10f51, 0x10f54}, {0x10fc5, 0x10fcb}, {0x11052, 0x1106f}, {0x110f0, 0x110f9}, {0x11136, 0x1113f}, {0x111d0, 0x111d9},
+  {0x111e1, 0x111f4}, {0x112f0, 0x112f9}, {0x11450, 0x11459}, {0x114d0, 0x114d9}, {0x11650, 0x11659}, {0x116c0, 0x116c9}, {0x116d0, 0x116e3},
+  {0x11730, 0x1173b}, {0x118e0, 0x118f2}, {0x11950, 0x11959}, {0x11bf0, 0x11bf9}, {0x11c50, 0x11c6c}, {0x11d50, 0x11d59}, {0x11da0, 0x11da9},
+  {0x11de0, 0x11de9}, {0x11f50, 0x11f59}, {0x11fc0, 0x11fd4}, {0x12400, 0x1246e}, {0x16130, 0x16139}, {0x16a60, 0x16a69}, {0x16ac0, 0x16ac9},
+  {0x16b50, 0x16b59}, {0x16b5b, 0x16b61}, {0x16d70, 0x16d79}, {0x16e80, 0x16e96}, {0x16ff4, 0x16ff6}, {0x1ccf0, 0x1ccf9}, {0x1d2c0, 0x1d2d3},
+  {0x1d2e0, 0x1d2f3}, {0x1d360, 0x1d378}, {0x1d7ce, 0x1d7ff}, {0x1e140, 0x1e149}, {0x1e2f0, 0x1e2f9}, {0x1e4f0, 0x1e4f9}, {0x1e5f1, 0x1e5fa},
+  {0x1e8c7, 0x1e8cf}, {0x1e950, 0x1e959}, {0x1ec71, 0x1ecab}, {0x1ecad, 0x1ecaf}, {0x1ecb1, 0x1ecb4}, {0x1ed01, 0x1ed2d}, {0x1ed2f, 0x1ed3d},
+  {0x1f100, 0x1f10c}, {0x1fbf0, 0x1fbf9},
+};
+
+} // namespace letters
+} // namespace td
