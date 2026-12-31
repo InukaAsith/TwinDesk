@@ -9,9 +9,11 @@ const ROOT = path.join(__dirname, '../../..'), WINDOWS = process.platform === 'w
 const exe = process.argv[2] || path.join(ROOT, 'native/engine/out/twindesk-engine' + (WINDOWS ? '.exe' : '')), app = path.join(ROOT, WINDOWS ? 'windows' : 'linux');
 const home = fs.mkdtempSync(path.join(os.tmpdir(), 'tdpair-')), screens = [];
 let bad = 0;
+const player = path.join(home, 'bin'); // a player that plays nothing, till it's stopped
+fs.mkdirSync(player); for (const p of ['pw-play', 'paplay']) fs.writeFileSync(path.join(player, p), '#!/bin/sh\nexec sleep 30\n', { mode: 0o755 });
 const step = async (what, fn) => { const at = Date.now(); try { const x = await fn(); console.log(`ok   ${what}, ${x || Date.now() - at + ' ms'}`); return true; } catch (e) { bad++; console.log(`FAIL ${what}: ${e.message}`); return false; } };
 const start = (name, port, display) => {
-  const data = path.join(home, name), env = { TWINDESK_SHELL_QUIET: '1' };
+  const data = path.join(home, name), env = { TWINDESK_SHELL_QUIET: '1', ...(WINDOWS ? {} : { PATH: player + ':' + process.env.PATH }) };
   fs.mkdirSync(data);
   fs.writeFileSync(path.join(data, 'settings.json'), JSON.stringify({ rev: 99, app: { tcpPort: port, udpPort: port + 1 }, updates: { auto: false }, clipboard: { enabled: true, mode: 'instant' }, pcScreen: { codec: 'h264' } }));
   if (!WINDOWS) { screens.push(cp.spawn('Xvfb', [display, '-screen', '0', '1280x800x24', '-nolisten', 'tcp'], { stdio: 'ignore' })); env.DISPLAY = display; env.GDK_BACKEND = 'x11'; env.WAYLAND_DISPLAY = ''; env.XDG_SESSION_TYPE = 'x11'; }
@@ -25,7 +27,7 @@ const at = (w) => (WINDOWS ? w.state.session : w.state.peerSession); // Linux's 
   // A's desktop session: what's shown there goes to B. (B has none: its own would be the same one's.)
   const bus = !WINDOWS && cp.spawnSync('dbus-daemon', ['--session', '--fork', '--print-address=1', '--print-pid=1'], { encoding: 'utf8' });
   const [address, busPid] = bus ? (bus.stdout || '').trim().split('\n') : [];
-  const a = makeA(address ? { DBUS_SESSION_BUS_ADDRESS: address } : {}), b = makeB({ DBUS_SESSION_BUS_ADDRESS: 'unix:path=/nowhere' });
+  const a = makeA(address ? { DBUS_SESSION_BUS_ADDRESS: address } : {}), image = path.join(home, 'My.AppImage'); fs.writeFileSync(image, ''); const b = makeB({ DBUS_SESSION_BUS_ADDRESS: 'unix:path=/nowhere', APPIMAGE: image });
   const say = () => { for (const [n, w] of [['A', a], ['B', b]]) console.log(`---- ${n}\n` + w.log.split('\n').slice(-45).join('\n')); };
   setTimeout(() => { console.log('FAIL it took too long'); say(); process.exit(2); }, 110000).unref();
   try {
@@ -39,6 +41,23 @@ const at = (w) => (WINDOWS ? w.state.session : w.state.peerSession); // Linux's 
       await b.call('confirmCode'); await a.call('respondPair', true);
       await until('connected', () => at(a) && at(b));
       if (at(a).role !== 'host' || at(b).role !== 'guest') throw new Error(JSON.stringify([at(a), at(b)]));
+    });
+    await step('a two-way switch, flipped here: there too, and back', async () => {
+      await a.call('setClipboard', { send: false }); await until('off there', () => b.state.clipboard.receive === false);
+      await b.call('setFiles', { acceptFromMac: false }); await until('off here', () => a.state.files.dropToMac === false);
+      await Promise.all([b.call('setClipboard', { receive: true }), a.call('setFiles', { dropToMac: true })]); // on both at once: neither gets lost
+      await until('as before', () => a.state.clipboard.send && b.state.files.acceptFromMac);
+      if (b.state.clipboard.send !== true || a.state.pairSync !== undefined) throw new Error(JSON.stringify([b.state.clipboard, a.state.pairSync]));
+    });
+    await step('Overview’s controls: what the other can do; it rings there until Stop there', async () => {
+      const c = await until('it says: ' + JSON.stringify(b.state.peerCtl), () => b.state.peerCtl && a.state.peerCtl && b.state.peerCtl);
+      if (!c.can || !c.appCheck || c.appCheck.older || c.appCheck.missing.length || b.state.phone.ctl) throw new Error(JSON.stringify(c));
+      if (WINDOWS) return;
+      await b.call('deviceDo', { do: 'ring' });
+      const n = await until('its notification', () => a.notes.find((x) => x.title === 'Ringing'));
+      await until('ringing, seen here', () => b.state.peerCtl.ringing === true);
+      a.event({ e: 'note', id: n.id, what: 'action', index: 0 });
+      await until('stopped, seen here', () => b.state.peerCtl.ringing === false);
     });
     for (const s of ['a', 'b']) if (!WINDOWS) screens.push(cp.spawn('ffplay', ['-loglevel', 'quiet', '-an', '-f', 'lavfi', 'testsrc=size=640x480:rate=60'], { stdio: 'ignore', env: { ...process.env, SDL_VIDEODRIVER: 'x11', DISPLAY: s === 'a' ? ':91' : ':92' } }).on('error', () => {}));
     for (const [from, to, n] of [[a, b, 'the one connected to'], [b, a, 'the one that connects']])
@@ -85,6 +104,7 @@ const at = (w) => (WINDOWS ? w.state.session : w.state.peerSession); // Linux's 
     });
     await step('looking for a new version', async () => {
       if (a.state.updates.current !== a.state.version || a.state.updates.canInstall) throw new Error(JSON.stringify(a.state.updates));
+      if (!WINDOWS && !b.state.updates.canInstall) throw new Error('an AppImage: ' + JSON.stringify(b.state.updates));
       await a.call('checkUpdates'); await until('an answer', () => !a.state.updates.checking && (a.state.updates.checkedAt || a.state.updates.error));
       return a.state.updates.error || `the latest is ${a.state.updates.latest}`;
     });

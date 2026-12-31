@@ -198,7 +198,7 @@ void MeshServer::check(const MeshSessionPtr &c, const MeshSockPtr &s, int64_t no
   // Quiet links (shared/quiet.js): both ends idle, a ping every few minutes. Not through Bluetooth; never the input
   // partner's link (setBusy true).
   if (!s->ble && s->ws->open()) {
-    const auto q = quiet_.tick(s->quiet, now, rx, [&](const Json &m) { raw(s, m); }, flag != busy_.end() && flag->second);
+    const auto q = quiet_.tick(s->quiet, now, rx, [&](const Json &m) { raw(s, m); }, flag != busy_.end() && flag->second, {s->address, own ? c->lastTx : s->lastTx, s->ws->buffered()});
     if (q.quiet) {
       if (q.dead) s->ws->terminate();
       else if (q.ping) s->lastPing = now, raw(s, Json{{"t", "ping"}, {"ts", now}});

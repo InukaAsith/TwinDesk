@@ -426,7 +426,7 @@ async function real() {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'td-notif-'));
   const script = (name, text) => fs.writeFileSync(path.join(dir, name), `#!/bin/sh\n${text}\n`, { mode: 0o755 });
   script('dbus-monitor', `echo "$$ $*" > ${dir}/mon\nprintf 'method call time=1 member=Notify\\n   string "Mail"\\n   uint32 0\\n   string ""\\n   string "Hi"\\n   string "two\\nlines"\\n'\nexec sleep 60`);
-  script('notify-send', `if [ "$1" = --help ]; then echo "  -A, --action=x"; exit; fi\nfor a; do printf '%s|' "$a"; done >> ${dir}/sent\necho >> ${dir}/sent\ncase "$*" in *stays*) echo $$ > ${dir}/stays; exec sleep 60;; esac\necho a1`);
+  script('notify-send', `if [ "$1" = --help ]; then echo "  -A, --action=x"; exit; fi\nl=$(for a; do printf '%s|' "$a"; done)\nprintf '%s\\n' "$l" >> ${dir}/sent\ncase "$*" in *stays*) echo $$ > ${dir}/stays; exec sleep 60;; esac\necho a1`);
   const got = cp.spawnSync(bin, ['real', dir], { encoding: 'utf8', env: { ...process.env, PATH: `${dir}:${process.env.PATH}` }, timeout: 20000 });
   const read = (f) => { try { return fs.readFileSync(path.join(dir, f), 'utf8'); } catch (_) { return ''; } };
   const lives = (p) => { try { process.kill(Number(p), 0); return !/^State:\s*Z/m.test(fs.readFileSync(`/proc/${Number(p)}/status`, 'utf8')); } catch (_) { return false; } };
