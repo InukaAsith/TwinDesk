@@ -9,6 +9,13 @@ permissions:
 jobs:
   # The iPhone app: built without TdStream and with it, and with it in simulators looking at this Mac's screen.
   ios:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: iphone, device: "iPhone 1[0-9] Pro" }
+          - { name: ipad, device: "iPad Pro 11-inch.*" }
+    name: ${{ matrix.name }}
     runs-on: xcode-27
     timeout-minutes: 45
     steps:
@@ -36,10 +43,10 @@ jobs:
           done
           xcodebuild -project TwinDesk.xcodeproj -scheme TwinDesk -configuration Release -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath build ARCHS=arm64 CODE_SIGNING_ALLOWED=NO build-for-testing > /tmp/x.txt 2>&1 ||
             { grep -E "error|Undefined|ld:" /tmp/x.txt | sort -u | head -40; tail -20 /tmp/x.txt; exit 1; }
-      - name: An iPhone and an iPad
-        run: TONE="$PWD/native/screen/out/soundreal" node native/screen/test/ios.js ios/build/Build/Products/*.xctestrun "iPhone 1[0-9] Pro" "iPad Pro 11-inch.*"
+      - name: On its screen
+        run: TONE="$PWD/native/screen/out/soundreal" node native/screen/test/ios.js ios/build/Build/Products/*.xctestrun "${{ matrix.device }}"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: iphone
+          name: ${{ matrix.name }}
           path: seen

@@ -5,6 +5,9 @@
 // the library (native/screen/ios/build.sh), the page plays WebRTC itself as before.
 import AVFoundation
 import UIKit
+#if targetEnvironment(simulator)
+import WebKit
+#endif
 
 // Everything here is on the main thread.
 final class TdPicture {
@@ -153,6 +156,23 @@ final class TdPicture {
         timer = t
     }
 
+    #if targetEnvironment(simulator)
+    // For the test: what was decoded, what the layer makes of it, and the page over it.
+    private func tell(_ v: OpaquePointer) {
+        var px = [UInt8](repeating: 0, count: 16)
+        if let i = tdview_shot(v)?.cgImage, let c = CGContext(data: &px, width: 2, height: 2, bitsPerComponent: 8, bytesPerRow: 8, space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) {
+            c.draw(i, in: CGRect(x: 0, y: 0, width: 2, height: 2))
+        }
+        let l = picture.video, rgb = stride(from: 0, to: 16, by: 4).map { String(format: "%02x%02x%02x", px[$0], px[$0 + 1], px[$0 + 2]) }.joined(separator: " ")
+        NSLog("TdTest layer: decoded %@, status %d, error %@, flush %d, ready %d, frame %@, box %@, window %d, app %d", rgb, l.status.rawValue, String(describing: l.error), l.requiresFlushToResumeDecoding ? 1 : 0,
+              l.isReadyForMoreMediaData ? 1 : 0, "\(picture.frame)", "\(box.frame)", box.window == nil ? 0 : 1, UIApplication.shared.applicationState.rawValue)
+        let page = box.superview?.subviews.compactMap { $0 as? WKWebView }.first
+        page?.evaluateJavaScript("[document.documentElement.className, document.body.className, getComputedStyle(document.documentElement).backgroundColor, getComputedStyle(document.body).backgroundColor, innerWidth, innerHeight].join('|')") { a, e in
+            NSLog("TdTest page: %@", "\(a ?? e ?? "?") opaque \(page?.isOpaque ?? true) views \(self.box.superview?.subviews.map { "\(type(of: $0))" } ?? [])")
+        }
+    }
+    #endif
+
     private func tick() {
         guard let v = handle else { return }
         let said = tdview_stats(v), now = Self.now
@@ -175,6 +195,7 @@ final class TdPicture {
             loud = loudest; loudest = 0
             #if targetEnvironment(simulator)
             NSLog("TdTest %d %dx%d pictures %d refused %d bytes %d sounds %d loud %d", session, w, h, Int(said.pictures), Int(said.refused), Int(said.bytes), Int(said.sounds), loud)
+            tell(v)
             #endif
             post(msg("tds.stats", ["session": session, "at": Int(now), "pictures": Int(said.pictures), "refused": Int(said.refused), "bytes": Int(said.bytes)]))
         }

@@ -185,7 +185,7 @@ private:
     if (CFArrayRef a = CMSampleBufferGetSampleAttachmentsArray(sample, true); a && CFArrayGetCount(a) > 0)
       CFDictionarySetValue((CFMutableDictionaryRef)CFArrayGetValueAtIndex(a, 0), kCMSampleAttachmentKey_DisplayImmediately, kCFBooleanTrue);
     // It broke (the app was away), or has too much waiting: only the newest counts. What it shows stays.
-    if (layer_.status == AVQueuedSampleBufferRenderingStatusFailed || !layer_.isReadyForMoreMediaData) [layer_ flush];
+    if (layer_.status == AVQueuedSampleBufferRenderingStatusFailed || layer_.requiresFlushToResumeDecoding || !layer_.isReadyForMoreMediaData) [layer_ flush];
     [layer_ enqueueSampleBuffer:sample];
     CFRelease(sample);
     keep(px);
