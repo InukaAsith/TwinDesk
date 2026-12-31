@@ -52,6 +52,7 @@ private:
   void offer(const std::string &kind, const Json &m);
   void said(const std::string &kind, const Json &m);
   void state(const std::string &kind, const std::string &status, const std::string *out = nullptr);
+  void failed(const std::string &kind, const std::string &status);
   void gone(const std::string &kind);
   void windowClosed();
   void idle(const std::string &kind);

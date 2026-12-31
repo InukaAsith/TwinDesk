@@ -191,11 +191,15 @@ void PcMedia::read(std::function<void(const S &)> done) {
     });
   }
   mpris_->now([this, done](const Mpris::Playing &p) {
-    if (p.asked) return done(p.player ? Json{{"app", p.player["app"]}, {"title", p.player["title"]}, {"artist", p.player["artist"]}, {"album", p.player["album"]}, {"playing", p.player["playing"]}}.text() : "{}");
+    if (p.asked) {
+      Json m = nothing();
+      if (p.player) for (const char *k : {"app", "title", "artist", "album", "playing"}) m.set(k, p.player[k]);
+      return done(m.text());
+    }
     on_.run({"playerctl", "metadata", "--format", "{{status}}\t{{playerName}}\t{{xesam:title}}\t{{xesam:artist}}\t{{xesam:album}}"}, 3000, [done](const S *out) {
       if (!out) return done("{}");
       std::vector<S> v(1);
-      for (const char c : js::trim(*out)) c == '\t' ? v.emplace_back() : v.back().push_back(c);
+      for (const char c : js::trim(*out)) if (c == '\t') v.emplace_back(); else v.back().push_back(c);
       Json m{{"app", ""}, {"playing", v[0] == "Playing"}};
       const char *names[] = {"app", "title", "artist", "album"};
       for (size_t k = 1; k < v.size() && k <= 4; k++) m.set(names[k - 1], v[k]);

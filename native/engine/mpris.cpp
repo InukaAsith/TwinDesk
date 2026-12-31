@@ -173,7 +173,7 @@ void Mpris::seek(double sec, std::function<void(bool)> done) {
     };
     const bool path = !track.empty() && track[0] == '/' && std::all_of(track.begin(), track.end(), [](char c) { return isalnum(uint8_t(c)) || c == '_' || c == '/'; });
     if (!path) return by();
-    call(name, m + ".SetPosition", {"objectpath '" + track + "'", whole(to)}, [done, by](const S *out) { out && !out->empty() ? done(true) : by(); });
+    call(name, m + ".SetPosition", {"objectpath '" + track + "'", whole(to)}, [done, by](const S *out) { out ? done(true) : by(); });
   });
 }
 
