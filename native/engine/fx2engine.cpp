@@ -525,10 +525,12 @@ void Engine::target(const std::string &id, std::string path, const Json &rs) {
   for (const auto &q : l) q.second();
 }
 
-// The file a receiver writes into, at its whole size (rs: it's made already).
+// The file a receiver writes into, at its whole size. A part (.macshare-part) is made before we hear of it: when it's gone by now
+// (the connection broke meanwhile, on another thread) it isn't made again, or it would stay in their folder for good.
 std::string Engine::openFile(File &f, const std::string &path, const Json &rs) {
-  const bool resumes = rs.kind() == Json::Object;
-  const auto fd = std::make_shared<Fd>(file::open(path.c_str(), file::kBoth | (resumes ? 0 : file::kCreate)));
+  static const std::string part = ".macshare-part";
+  const bool resumes = rs.kind() == Json::Object, made = resumes || (path.size() > part.size() && !path.compare(path.size() - part.size(), part.size(), part));
+  const auto fd = std::make_shared<Fd>(file::open(path.c_str(), file::kBoth | (made ? 0 : file::kCreate)));
   if (fd->fd < 0) return fileError(errno, "open", path);
   const auto s = file::info(fd->fd);
   if (!resumes || (s.ok && s.size != f.size)) if (!file::size(fd->fd, f.size)) return fileError(errno, "ftruncate");
