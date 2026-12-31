@@ -316,7 +316,7 @@ JavaScript and aren't counted. Claim one as in rule 1.
 | `iphone-apps` | Signing and putting apps on phones (2300) | `shared/{iossign,iossign-host,devlocal,ios-ddi,apkinstall}.js` | `iphone-cable` | `native-phones` |
 | `plugins` | Plugins, and the interface for other apps (6200): the host, the store and the Local API are written (the host on the branch); what the store's plugins use of the computer and of TwinDesk isn't yet | `shared/plugin*.js`, `shared/{localapi,layout-api,mesh-control-api}.js` | `swap` | `native-files` |
 | `web-host` | The browser version's server (1800) | `shared/web/*.js` | – | |
-| `unlock` | Unlocking and locking: from a phone, by nearness, Linux' login screen (2400) | `shared/fullkvm/*`, `linux/fullkvm/service.js`, `shared/{unlock-client,proximity-lock*,locksync}.js` | – | |
+| `unlock` | Unlocking and locking: from a phone, by nearness, Linux' login screen (2400) | `shared/fullkvm/*`, `linux/fullkvm/service.js`, `shared/{unlock-client,proximity-lock*,locksync}.js` | – | `native-unlock`: being written |
 | `cameras` | The virtual camera, a camera shared, photos from a phone (1600) | `*/vcam.js`, `shared/{vcam*,cam-multi,camshare,camera-*,phonephoto}.js` | `phones-adb` | `native-phones` |
 | `terminals` | Terminals and SSH (1500) | `*/{terminal,sshd}.js`, `mac/ssh-client.js`, `shared/term-*.js` | – | |
 | `windows-apps` | Moving windows between computers, Mac Spaces, what runs, monitors' own apps and bars (2600) | `*/{movewin,activity,monitor-*}.js`, `shared/{movewin,mac-spaces}.js`, `mac/{space-switch,display-shots}.js` and `*/pcapps.js`, `mac/appsend.js`, `shared/{browsertabs,docfind}.js` | – | `native-windows-apps`; KDE's own moving on Wayland: `native-wayland`, written |
@@ -326,7 +326,7 @@ JavaScript and aren't counted. Claim one as in rule 1.
 | `debug` | The Debug tab, logs, a device's log on another (2600) | `shared/{debuglocal,meshdebug,devctl,applog,peerlogs,watchdog}.js` | – | done: `native-debug`, with `devlocal` of `iphone-apps`, its other half |
 | `debug` | The Debug tab, logs, a device's log on another (2600) | `shared/{debuglocal,meshdebug,devctl,applog,peerlogs,watchdog}.js` | – | done: `native-debug`, with `devlocal` of `iphone-apps`, its other half |
 | `several` | Several devices at once in the app: what ties the finished pieces together (about 4,700). **`hub` is done** (a session for each device whoever dialled, who's linked to whom, the selected one, introducing two that aren't linked: `hub.js`, `session.js`, `autojoin.js` and the registry of `mesh.js`; `test/hub.js` runs whole computers, C++ and today's in every mix). **Joined** (`appseveral`, `app.cpp`; `test/app-several.js`: three of the app on one computer): General › Multi-device switches it, `mesh/app.html` is its window, and the helper for several sides runs. Each device at once: pairing and introducing, the clipboard, files (now, or once it's back), copied files, screens both ways, sound, notifications, the deck, the map and the pointer over each side. Every phone has its screen, apps, wireless debugging, pointer and chats of its own at the same time (`test/app-phones.js`); the pages show the selected one, else the one that connected last; calls, messages, photos and files are that one's, and stay with a phone while it has a call (`phonehub-link.js`). Wi-Fi made when it's needed goes with the selected device. Left: `mesh-mgr`, `mesh-edges` (the matrix), `mesh-graph`, sharing a phone's screen through another computer, the Debug tab, what each may do with the others (`pairsync`) | `*/mesh/{hub,session,autojoin,main,ipc}.js`, `shared/{mesh,mesh-mgr,mesh-graph,mesh-edges}.js` | – | main: begun |
-| `system-bits` | The tray's menu, starting at login, the firewall, gamepads, KDE's own parts (about 2000) | `shared/traymenu.js`, `*/{autostart,login,firewall,gamepad}.js`, `linux/kde/*` | – | `native-system-bits`: being written; the tray’s menu, the Mac’s menu bar and the app’s words are done (`tray`, `words`) |
+| `system-bits` | The tray's menu, starting at login, the firewall, gamepads, KDE's own parts (about 2000) | `shared/traymenu.js`, `*/{autostart,login,firewall,gamepad}.js`, `linux/kde/*` | – | `native-system-bits`: written, the whole test running (`tray`, `words`, `startlogin`, `firewall`, `inputaccess_linux`, `pads`, `paddriver`, `phoneremote`, `applaser`) |
 
 ### Later
 
@@ -441,6 +441,8 @@ release tags for the old clients: `git fetch --tags`.
 - `watchdog`: what's said about a stuck TwinDesk has its own memory and the computer's, not Electron's list of processes.
 - `debuglocal`: a command sent from another device that waits for something typed ends at once; today's runs into its time limit. On Windows it's run from a
   file, so its quotes stay as they are. Without systemd, a line of the system's log with no time stays, as today's comment says it should.
+- `firewall`: whether the Portable runs as administrator is asked of Windows itself, not by running `fltmc`. A download that fails always says why in a sentence.
+- `paddriver`: what the pad's own program says on its error output isn't in the log.
 
 ## Joined to the app, and not
 
@@ -640,6 +642,22 @@ Windows' and the Mac's compilers take it. GitHub's machines were still queued wh
   remembers nothing, and none at all; the memory checkers on. Extend's monitor on a real Sway.
 - **Not tested:** a real KDE or GNOME (KWin, their portals and Mutter's monitor are stand-ins), X11's virtual monitor and NVIDIA's on a real card, two real computers.
 - **Next:** `system-bits`, then `unlock`.
+
+### system-bits
+
+**Written, on `native-system-bits` (`native-wayland` is in it). The whole test run is still to come.** Each class says at its top what it's given.
+
+- **The tray** (`tray`, `words`): `tray::menu` and `menuBar` (the Mac) make today's menu out of the app's state; a click comes back as `do: [what, args…]`, whose
+  names are at the top of `tray.h`. `words` are the app's own texts in the person's language.
+- **Starting at login** (`startlogin`): Linux's autostart entry and the Mac's LaunchAgent. Windows' is the shell's `app.login`. An old Mac login item has to go through `app.login` too.
+- **The firewall** (`Firewall`): `check()` at the start and when a port changes, `fix()` from the page, `view()` is today's `fw`. `Firewall::runner(loop)` is its `run`; Windows needs `ps` and `scripts`.
+- **Linux's rights for the mouse and keyboard** (`InputAccess`): `state`, `missing`, `blocker`, `note`, `fix`, `leave`, `remove`, `helper` (the copy that may read the devices).
+- **Controllers** (`PadShare`, `pads::uinput` and `pads::vigem` as `load`). On the fast lane they're packets of type 5 (a number and 12 bytes): `lane.cpp` doesn't have them
+  yet. Until it does leave the hook `lane` out: they go as `pad.state` messages, as today without a lane. Its owner hands what comes to `fast()`.
+- **The phone as a remote** (`PhoneRemotes`, one `PhoneRemote` for each phone): made while `remote.allow` or `kvm.keyboard` is on (`load()`); a phone without one
+  is told `PhoneRemote::off()` on `remote.hello`. `helper` is the mouse: it belongs on input's own thread, not the main one. `laser` is `AppLaser::set`.
+- **Tested:** the same made-up settings, answers, firewalls, devices, messages and clicks to it and to today's code, each main.js's own menu among them; the pad's
+  driver with a program in its place. **Not tested:** a real tray, `pkexec`, UAC, a real firewall, a controller, ViGEm, the laser's window, a phone.
 
 ### windows-apps
 
