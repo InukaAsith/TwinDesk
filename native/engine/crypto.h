@@ -3,6 +3,8 @@
 #pragma once
 #include <cstdint>
 #include <openssl/crypto.h>
+#include <openssl/evp.h>
+#include <openssl/hmac.h>
 #include <openssl/rand.h>
 #include <openssl/sha.h>
 #include <stdexcept>
@@ -36,6 +38,12 @@ inline std::string sha256(std::string_view b) {
   return std::string(reinterpret_cast<char *>(h), sizeof h);
 }
 inline std::string sha256Hex(std::string_view b) { return toHex(sha256(b)); }
+inline std::string hmacHex(std::string_view key, std::string_view b) { // HMAC-SHA256
+  unsigned char h[EVP_MAX_MD_SIZE];
+  unsigned n = 0;
+  HMAC(EVP_sha256(), key.data(), int(key.size()), reinterpret_cast<const unsigned char *>(b.data()), b.size(), h, &n);
+  return toHex({reinterpret_cast<char *>(h), n});
+}
 inline std::string randomHex(int bytes) {
   std::string b(size_t(bytes), 0);
   if (RAND_bytes(reinterpret_cast<unsigned char *>(b.data()), bytes) != 1) throw std::runtime_error("no random numbers"); // never a guessable token

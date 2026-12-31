@@ -5,6 +5,7 @@
 #pragma once
 #include "web.h"
 #include <deque>
+#include <future>
 #include <optional>
 #include <thread>
 
@@ -24,6 +25,12 @@ private:
   const std::shared_ptr<Loop> loop_ = std::make_shared<Loop>(); // a connection that's left over keeps it
   std::thread thread_;
 };
+// Runs fn on that thread, after all that was asked of it, and waits for it: what lives there ends there.
+inline void finish(Net &net, std::function<void()> fn) {
+  std::promise<void> done;
+  net.loop()->post([&] { fn(), done.set_value(); });
+  done.get_future().wait();
+}
 
 // One connection's bytes. Who holds it keeps it; the loop doesn't.
 class Wire : public std::enable_shared_from_this<Wire> {
