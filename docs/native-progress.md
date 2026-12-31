@@ -111,7 +111,7 @@ Tested against a stand-in `adb` and scrcpy server with the same made-up answers 
 3. `engine-windows` red on GitHub: `test/server.js` "asleep", `test/links.js` "busy", `test/discovery.js` "ask", and now and then
    `test/link.js`. Whether it's the C++, the test's timing or Windows isn't known yet.
 
-**Free, for whoever finishes first:** `shell-mac`, `keyring`, `deck`, `updates`. Claim it as in rule 1.
+**Free, for whoever finishes first:** `shell-mac`, `keyring`, `updates`. Claim it as in rule 1.
 
 ## Rules for working side by side
 
@@ -276,7 +276,7 @@ None of this runs in the app people have: the engine there is still JavaScript i
 | `phones-adb` | Android phones through adb: finding and pairing, scrcpy, control, the phone's screen and apps in windows | `*/{adb,scrcpy,phone-bridge,phoneview,android-keys}.js`, `shared/{adb*,phoneinput,phonemodes}.js` | – | `native-phones` |
 | `phones-hub` | Calls, messages, photos, notifications of phones | `shared/{phonehub*,ancs*,callbridge,callring}.js`, `*/{notifs,callaudio}.js` | `phones-adb` | `native-phones` |
 | `settings` | Settings, languages, and what the pages ask the engine | `*/{settings,ipc}.js`, `mac/store.js` | – | `native` |
-| `deck` | The deck: its keys, what they do, its pages on other devices | `shared/deck*.js` | – | |
+| `deck` | The deck: its keys, what they do, its pages on other devices | `shared/deck*.js` | – | `native-deck` |
 | `updates` | Looking for a new version, getting it, checking it, putting it in. **Written** for all three systems; `swap` joins it (*Handover*) | `shared/{updates,selfupdate}.js` | – | `native-updates` |
 
 ### Not in a row until now
@@ -372,6 +372,9 @@ release tags for the old clients: `git fetch --tags`.
 - `loopback`: the last release while it still loads, and an acquire while it still unloads, wait for it to be done. Today's leaves its
   modules behind there. `pactl` is asked in English: today's finds no app's stream where the computer's language is another.
 - Sound that comes is played in stereo. Today's window plays it in mono (*Found on the way*).
+- The Deck: "Send clipboard" with no device says "Not on this computer", and a window placed with no display "No display"; today's show
+  JavaScript's own error there.
+- The Deck on Linux: SVG icons are drawn by librsvg when it's there (every GTK desktop has it), not by a hidden window; without it that app has no icon.
 
 - `keyring`: on a desktop Electron doesn't know (sway, Hyprland …) it seals nothing and passwords are kept plain. Ours uses the keyring when there's
   one, as the native window already does. Going back to 3.6 there, passwords saved by 4 have to be typed again.
@@ -472,6 +475,9 @@ release tags for the old clients: `git fetch --tags`.
 - Sound from another device is mono in today's app: both channels come out as their middle, on a sender and a receiver of today's alike
   (`node native/screen/test/sound.js tdsound electron`). Likely, not proven: Chromium decodes Opus in stereo only if the answer it makes
   itself says `stereo=1`, and `*/sound-renderer.js` and `mac/audio-rtc.js` change only the one that comes.
+- `deck.js`: `api.state: (obs) => …` drops its second value, so the Deck page's look at each app's volume (`deckState('mix')`) never gets one.
+  The C++ `Decks::state` takes both.
+- `deck-model.js`: a tile's colour given as a list, or a macro's `steps` that is no list, makes `normalize` throw. The C++ one drops them.
 
 - **The preview on KDE can't open what today's app saved there**: Electron keeps its password in KWallet, `secrets` in
   `native/shell/linux/system.cpp` only asks the Secret Service (*Handover*, `keyring`).
@@ -516,6 +522,23 @@ release tags for the old clients: `git fetch --tags`.
 - **For main**: one `tdsound` for all devices, as `Child`; each line has the device's `id`. `Sound::Hooks::open` says `{t:'open', id}` to it (and
   starts it if it isn't there), `toWin` says its words with the `id` put in, what it says goes to the `fromWin` of its `id`, `close` says
   `{t:'close', id}`; the last one closed: end it. If it ends by itself: `gone()` of each.
+
+### deck
+
+**Ready to merge.** The newest `native` is in it; its tests pass on Linux, Windows and a Mac.
+
+- **All of the computer's side**, on `native-deck`, one to one with today's. For the app it is one class, `engine/deckhere.h` (`DeckHere`): it takes
+  the settings, the helper, the clipboard, the displays, how a website or a file is opened, and `Safe`'s `keep` and `unkeep`. `decks.add()` for
+  each device that connects gives a `Deck`: `client()`, `closed()`, `message()` for each `deck.*`, `near` and `surface`. `decks.view()`, `save`,
+  `turn`, `exec`, `apps`, `state`, `obsConfig`, `setObs` and `gitHub` are the Deck page's. The page itself stays the same JavaScript.
+- In pieces, each against today's with random scripts: `deckmodel` (the layout, keys, addresses; `native/ada` is Node's own address parser), `deck`
+  (running tiles, sliders, the window space), `decksys` (`deck-sys.js` on all three systems), `obs` (with made-up OBSs), `deckagents` (Claude Code's
+  and Codex's logs, GitHub), `desktopapps` (Linux's app menu, icons and starts: phones' Apps need it too), `deckhost`, `https` (a page from the
+  internet with the system's certificates, as `fetch()`: `updates` can use it).
+- **For main:** joining it to `app.cpp` and the page's calls. `open` is the shell's `open`. `displays` is where windows can be, without the
+  taskbar, in the helper's numbers: Windows and X11 in pixels. `DeckHere` has to end before the loop, which has to be there 10 s after the last question to GitHub.
+- **Not tried on a real computer:** a real OBS, a Mac's desktops, a real screen's brightness, Bluetooth. What is asked of the helper and the tools
+  is the same as today's; what they do with it is their own code, unchanged.
 
 ### share-rtc
 
