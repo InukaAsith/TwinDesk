@@ -2518,6 +2518,7 @@
   "Keep a folder the same on your devices": "שמור תיקייה זהה בכל המכשירים שלך",
   "Show in {app}": "הצג ב-{app}",
   "TwinDesk Drive in your home folder": "TwinDesk Drive בתיקיית הבית שלך",
+  "Files that aren’t in the new folder will be deleted on your other devices too (moved to their trash). Change the folder?": "קבצים שאינם בתיקייה החדשה יימחקו גם במכשירים האחרים שלך (יועברו לאשפה שלהם). לשנות את התיקייה?",
   "One folder, the same on every device that turns this on. Each keeps its own copy, so it works offline.": "תיקייה אחת, זהה בכל מכשיר שמפעיל זאת. כל מכשיר שומר עותק משלו, כך שהיא עובדת גם ללא חיבור.",
   "Couldn’t use the folder: {error}": "לא ניתן היה להשתמש בתיקייה: {error}",
   "Looking for changes…": "מחפש שינויים…",

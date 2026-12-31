@@ -2528,6 +2528,7 @@
   "Keep a folder the same on your devices": "Keep a folder the same on your devices",
   "Show in {app}": "{app}에서 보기",
   "TwinDesk Drive in your home folder": "TwinDesk Drive in your home folder",
+  "Files that aren’t in the new folder will be deleted on your other devices too (moved to their trash). Change the folder?": "새 폴더에 없는 파일은 다른 기기에서도 삭제됩니다(해당 기기의 휴지통으로 이동). 폴더를 변경할까요?",
   "One folder, the same on every device that turns this on. Each keeps its own copy, so it works offline.": "One folder, the same on every device that turns this on. Each keeps its own copy, so it works offline.",
   "Couldn’t use the folder: {error}": "Couldn’t use the folder: {error}",
   "Looking for changes…": "Looking for changes…",

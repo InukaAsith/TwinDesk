@@ -2526,6 +2526,7 @@
   "Keep a folder the same on your devices": "Mantenha uma pasta igual em todos os seus dispositivos",
   "Show in {app}": "Mostrar no {app}",
   "TwinDesk Drive in your home folder": "TwinDesk Drive na sua pasta pessoal",
+  "Files that aren’t in the new folder will be deleted on your other devices too (moved to their trash). Change the folder?": "Os arquivos que não estiverem na nova pasta também serão excluídos nos seus outros dispositivos (movidos para a lixeira deles). Mudar a pasta?",
   "One folder, the same on every device that turns this on. Each keeps its own copy, so it works offline.": "Uma pasta, igual em cada dispositivo que ativar isto. Cada um guarda a própria cópia, então funciona offline.",
   "Couldn’t use the folder: {error}": "Não foi possível usar a pasta: {error}",
   "Looking for changes…": "Procurando alterações…",

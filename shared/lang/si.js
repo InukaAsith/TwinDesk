@@ -2533,6 +2533,7 @@
   "Keep a folder the same on your devices": "ෆෝල්ඩරයක් ඔබේ උපාංගවල එකම ලෙස තබා ගන්න",
   "Show in {app}": "{app} හි පෙන්වන්න",
   "TwinDesk Drive in your home folder": "ඔබේ home ෆෝල්ඩරයේ TwinDesk Drive",
+  "Files that aren’t in the new folder will be deleted on your other devices too (moved to their trash). Change the folder?": "නව ෆෝල්ඩරයේ නැති ගොනු ඔබේ අනෙක් උපාංගවලින්ද මකා දැමේ (ඒවායේ කසළ බඳුනට යයි). ෆෝල්ඩරය වෙනස් කරන්නද?",
   "One folder, the same on every device that turns this on. Each keeps its own copy, so it works offline.": "එක් ෆෝල්ඩරයක්, එය ක්‍රියාත්මක කරන සෑම උපාංගයකම එකම. සෑම එකක්ම තමන්ගේම පිටපත තබා ගනී, එබැවින් offline ක්‍රියා කරයි.",
   "Couldn’t use the folder: {error}": "ෆෝල්ඩරය භාවිත කළ නොහැකි විය: {error}",
   "Looking for changes…": "වෙනස්කම් සොයමින්…",

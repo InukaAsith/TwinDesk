@@ -2533,6 +2533,7 @@
   "Keep a folder the same on your devices": "Utrzymuj jednakowy folder na swoich urządzeniach",
   "Show in {app}": "Pokaż w aplikacji {app}",
   "TwinDesk Drive in your home folder": "TwinDesk Drive w folderze domowym",
+  "Files that aren’t in the new folder will be deleted on your other devices too (moved to their trash). Change the folder?": "Pliki, których nie ma w nowym folderze, zostaną usunięte także na innych urządzeniach (trafią do ich kosza). Zmienić folder?",
   "One folder, the same on every device that turns this on. Each keeps its own copy, so it works offline.": "Jeden folder, taki sam na każdym urządzeniu, na którym to włączono. Każde urządzenie przechowuje własną kopię, więc folder działa też offline.",
   "Couldn’t use the folder: {error}": "Nie można użyć folderu: {error}",
   "Looking for changes…": "Wyszukiwanie zmian…",
