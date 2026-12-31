@@ -39,6 +39,8 @@ public:
     std::function<void(int session, const std::string &status, const std::string &error)> windowState;
     std::function<void(int session, const Json &)> windowStats;
     std::function<std::string()> kdeCapture; // KdeMoves::binary
+    std::function<void(PcScreen::Hooks &)> extend; // this system's virtual monitor, one for all devices: Vdd::join
+    std::function<void(const std::string &)> popup; // Wayland: what to choose in the desktop's picker
     std::function<Json()> playing; // {on, volume}: Receive screen's own (monitor.mute, monitor.volume)
   };
 
@@ -56,7 +58,7 @@ public:
   Screen &screen() { return screen_; }
   void input(); // `mayTouch` may have changed
   void applyAudio(); // `playing` has changed
-  void findMonitors(); // and again when they may have changed
+  void findMonitors(std::function<void()> then = nullptr); // and again when they may have changed
   Json view() const;
 
   // This computer's apps on the other one (appwindows.h): a window's stream, or a menu's over it.
@@ -67,6 +69,8 @@ public:
   bool windowLive(int session) const { return sender_.live(session); }
 
 private:
+  struct Portal; // Wayland's picker
+  void source(Json &m, const std::string &id) const; // where a capture gets it
   PcScreen::Hooks pcScreenHooks();
   Sender::Hooks senderHooks();
   Screen::Hooks screenHooks();
@@ -93,6 +97,7 @@ private:
   const Hooks on_;
   std::vector<ScreenDisplay> displays_;
   std::unique_ptr<Child> finder_, sharer_, viewer_;
+  std::vector<std::function<void()>> found_, foundNext_; // who waits for the monitors as they are now
   int sending_ = 0, watched_ = 0; // TdStream's sessions, ours out and theirs in
   Json watching_; // WebRTC's in: its session
   ScreenRect rect_;
@@ -116,6 +121,7 @@ private:
   std::set<int> buttons_;
   std::pair<double, double> at_{0.5, 0.5};
   std::shared_ptr<bool> alive_ = std::make_shared<bool>(true);
+  std::shared_ptr<Portal> portal_; // none: not on Wayland
   Sender sender_;
   PcScreen pcScreen_;
   Screen screen_;

@@ -94,6 +94,13 @@ void PcScreen::sender(int session, const std::string &status, const std::string 
   on_.change();
 }
 
+// The line didn't come up and there is another way: at once, with the source as it was picked (Wayland's picker isn't at fault).
+void PcScreen::otherWay(int session) {
+  if (!sending_ || session != sending_->session) return;
+  stopSend(true);
+  apply();
+}
+
 void PcScreen::senderStats(int session, const Json &st) {
   if (!sending_ || session != sending_->session) return;
   stats_ = st;

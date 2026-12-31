@@ -20,6 +20,7 @@ for f in $eng; do $cc -c ../engine/$f.cpp -o "out/e-$f.o" & ids="$ids $!"; done
 [ -z "$pixels" ] || $cc $(pkg-config --cflags opus) sound.cpp test/sound.cpp -o out/sound-test $(pkg-config --libs opus) & ids="$ids $!"
 $cc -c test/both.cpp -o out/e-both.o & ids="$ids $!"
 [ -z "$pixels" ] || for f in $alone; do $cc -c ../engine/$f.cpp -o "out/a-$f.o" & ids="$ids $!"; done
+[ -z "$pixels" ] || ${CXX:-c++} -std=c++17 -O1 -Wall -Wextra -Wno-missing-field-initializers $(pkg-config --cflags libpipewire-0.3 gio-unix-2.0 | sed 's/-I/-isystem /g') test/portalstand.cpp -o out/portalstand $(pkg-config --libs libpipewire-0.3 gio-unix-2.0) & ids="$ids $!"
 [ -z "$pixels" ] || $cc kdeframes.cpp test/kdeframes.cpp ../engine/loop.cpp -o out/kdeframes-test -pthread & ids="$ids $!"
 for id in $ids; do wait "$id"; done
 $cc out/e-*.o -o out/both-test -lssl -lcrypto
@@ -27,7 +28,7 @@ $cc out/e-*.o -o out/both-test -lssl -lcrypto
 fi
 [ "$1" != both ] || exit 0
 ids= bad=0
-[ -z "$pixels" ] || { node test/windows.js out/tdscreen $pixels out/both-test & ids="$ids $!"; node test/kdeframes.js out/kdeframes-test & ids="$ids $!"; }
+[ -z "$pixels" ] || { node test/windows.js out/tdscreen $pixels out/both-test & ids="$ids $!"; node test/kdeframes.js out/kdeframes-test & ids="$ids $!"; node test/portal.js out/both-test out/tdscreen $pixels out/portalstand & ids="$ids $!"; }
 for which in tds rtc; do
   if [ "$(uname)" = Darwin ]; then node test/both.js $which out/both-test out/tdscreen || bad=1 # one screen there: ending one's capture interrupts the other's
   else node test/both.js $which out/both-test out/tdscreen $pixels & ids="$ids $!"; fi
