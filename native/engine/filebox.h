@@ -32,6 +32,7 @@ public:
     std::function<void(const std::string &)> log;
     // Files dragged over the screen's edge, and Linux's file manager. On Windows the helper does what's left out.
     std::function<bool()> driven; // another computer drives this one
+    std::function<bool(const std::string &id, bool out)> allowed; // several: that pair's Files; missing: the settings'
     std::function<std::string()> driver; // several: which
     std::function<Receive::Peer(const std::string &id)> away; // several: a paired one that isn't connected
     std::function<void(const char *cmd, const Json &)> drags; // Windows: the crossing's helper, whose strips and buttons a drag has to do with

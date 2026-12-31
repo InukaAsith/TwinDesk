@@ -55,7 +55,7 @@ struct World final : Clock, DebugTools {
       for (const auto &x : env["phones"].list()) if (x["id"].is(id)) return PhoneDebug::Phone{x["name"].s(), x["serial"].s(), x["info"], x["bridge"]};
       return {};
     };
-    p.session = [this](const std::string &id) { return env["phoneSession"].yes() && !id.empty() ? Json{{"connected", true}, {"transport", "ip"}, {"rtt", 4}} : Json(); };
+    p.session = [this, peer](const std::string &id) { return env["phoneSession"].yes() && !id.empty() ? Json{{"connected", peer(id)["up"].yes()}, {"transport", "ip"}, {"rtt", 4}} : Json(); };
     p.send = [this](const std::string &id, const Json &x) { said.push(Json::List{id, brief(x)}); return !env["deaf"].yes(); };
     p.self = [] { return "me"; };
     p.screen = [this](const std::string &serial, const std::function<void(std::string, std::string)> &done) { serial == "good" ? done("\x89PNG" + made(env["shot"]), "") : done("", "x"); };

@@ -48,6 +48,7 @@ public:
   DebugLocal(Loop &loop, AppLog &log, System s);
   ~DebugLocal() override;
 
+  Json::List names() const; // of the diagnostics
   void part(std::string name, Part fn) { parts_.emplace_back(std::move(name), std::move(fn)); } // of status
   void part(std::string name, std::function<Json()> fn) { part(std::move(name), Part([fn = std::move(fn)](const std::function<void(Json)> &done) { done(fn()); })); }
 
@@ -66,7 +67,6 @@ private:
   using Ran = std::function<void(Json code, std::string out)>;
   static const std::vector<Diag> &all();
   const std::vector<Step> *steps(const Diag &d) const;
-  Json::List names() const;
   void updateInfo(std::function<void(Json)> done);
   void status(DebugDone done);
   void more(std::shared_ptr<Json> all, size_t k, DebugDone done);

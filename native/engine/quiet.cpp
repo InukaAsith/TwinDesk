@@ -3,6 +3,8 @@
 
 namespace td {
 
+namespace { constexpr int64_t kStall = 2000; }
+
 void Quiet::changed() {
   const auto l = listeners_; // one may leave while it's told
   for (const auto &x : l) if (listeners_.count(x.first)) x.second();
@@ -22,7 +24,26 @@ void Quiet::sent(Socket &s, const Json &m) const {
   if (s.since && !s.probe && !t.is("ping") && !t.is("pong") && !t.is("idle")) s.probe = clock_.now();
 }
 
-Quiet::Tick Quiet::tick(Socket &s, int64_t now, int64_t rx, const std::function<void(const Json &)> &raw, bool busy) const {
+Json Quiet::state() const {
+  Json l = Json::List{};
+  for (const std::string &h : holds_) l.push(h);
+  return Json{{"holds", l}, {"keep", bool(keepPinging && keepPinging())}, {"wokeAt", wokeAt_}, {"wokeAgo", wokeAt_ ? Json(clock_.now() - wokeAt_) : Json()}};
+}
+
+Quiet::Tick Quiet::tick(Socket &s, int64_t now, int64_t rx, const std::function<void(const Json &)> &raw, bool busy, const QuietLook &l) const {
+  const Tick r = look(s, now, rx, raw, busy);
+  if (!verbose) return r;
+  const std::string who = l.who.empty() ? "a socket" : l.who;
+  const auto seconds = [](int64_t ms) {
+    char b[32];
+    snprintf(b, sizeof b, "%.1f s", double(ms) / 1000);
+    return std::string(b);
+  };
+  if (now - r.rx > kStall) verbose("link", who + ": nothing heard for " + seconds(now - r.rx) + ", sent " + (l.tx ? seconds(now - l.tx) + " ago" : "never") + ", " + std::to_string(l.queued) + " bytes queued" + (busy ? ", busy" : "") + (r.quiet ? ", quiet" : ""));
+  if (r.quiet && (r.dead || (r.ping && s.probe))) verbose("quiet", who + ": " + (r.dead ? "dead: closing" : "probe"));
+  return r;
+}
+Quiet::Tick Quiet::look(Socket &s, int64_t now, int64_t rx, const std::function<void(const Json &)> &raw, bool busy) const {
   if (!s.opened) s.opened = now;
   const bool mine = !busy && !(keepPinging && keepPinging()) && holds_.empty() && now - std::max(s.opened, wokeAt_) >= kActive;
   if (s.said != mine) raw(Json{{"t", "idle"}, {"on", mine}}), s.said = mine;
