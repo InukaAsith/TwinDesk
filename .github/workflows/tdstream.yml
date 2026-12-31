@@ -4,7 +4,7 @@ name: Native
 on:
   workflow_dispatch:
   push:
-    paths: ['native/tdstream/**', 'native/screen/**', 'native/engine/**', 'native/shell/**', 'native/tdfast/**', 'shared/inputlane.js', 'shared/layout*.js', 'shared/keylayout.js', 'shared/deck*.js', 'shared/obs.js', 'linux/desktopapps.js', 'native/ada/**', '*/mesh/layout-sync.js', 'shared/cursorlock.js', 'shared/jumpkeys.js', 'shared/crossing.js', 'shared/capsync.js', 'shared/kvm-moves.js', 'shared/silence.js', 'shared/cursor-portals.js', 'native/tdrtc/**', 'shared/tdsend.js', 'windows/sender.js', 'windows/peer.js', 'windows/pcscreen.js', 'windows/mesh/hub.js', 'linux/settings.js', 'windows/settings.js', 'shared/preset-input.js', 'shared/key-presets.js', 'shared/modmap.js', '*/mesh/kvm.js', 'shared/kvm-edges.js', 'shared/wheelscale.js', 'android/app/**', '.github/workflows/tdstream.yml', '*/kvm.js', 'shared/kvm-map.js', 'shared/kvm-geom.js']
+    paths: ['native/tdstream/**', 'native/screen/**', 'native/engine/**', 'native/shell/**', 'native/tdfast/**', 'shared/inputlane.js', 'shared/layout*.js', 'shared/keylayout.js', 'shared/deck*.js', 'shared/obs.js', 'linux/desktopapps.js', '*/pcapps.js', '*/activity.js', '*/movewin.js', 'shared/mesh-movewin.js', 'shared/apps-offer.js', 'shared/mac-spaces.js', 'shared/display-preview.js', 'shared/browsertabs.js', 'shared/docfind.js', 'mac/appsend.js', 'mac/space-switch.js', 'mac/display-shots.js', 'native/ada/**', '*/mesh/layout-sync.js', 'shared/cursorlock.js', 'shared/jumpkeys.js', 'shared/crossing.js', 'shared/capsync.js', 'shared/kvm-moves.js', 'shared/silence.js', 'shared/cursor-portals.js', 'native/tdrtc/**', 'shared/tdsend.js', 'windows/sender.js', 'windows/peer.js', 'windows/pcscreen.js', 'windows/mesh/hub.js', 'linux/settings.js', 'windows/settings.js', 'shared/preset-input.js', 'shared/key-presets.js', 'shared/modmap.js', '*/mesh/kvm.js', 'shared/kvm-edges.js', 'shared/wheelscale.js', 'android/app/**', '.github/workflows/tdstream.yml', '*/kvm.js', 'shared/kvm-map.js', 'shared/kvm-geom.js']
 permissions:
   contents: read
 jobs:
@@ -250,6 +250,16 @@ jobs:
           for t in deckmodel deck decksys deckagents obs deckhere; do $D test/$t.cpp out/deckmodel.o out/deck.o out/decksys.o out/deckagents.o out/deckhost.o out/obs.o out/https.o out/deckhere.o out/http.o out/web.o out/program.o out/places.o out/disk.o out/loop.o out/ada.o -framework Security -framework CoreFoundation -lssl -lcrypto -o out/$t-test || exit 1; done
           npm install --silent --no-save --prefix out ws@8 >/dev/null
           node test/deckmodel.js out/deckmodel-test $n && node test/deck.js out/deck-test $n 100 && node test/decksys.js out/decksys-test $n && node test/deckagents.js out/deckagents-test $n && node test/obs.js out/obs-test $n && out/deckhere-test
+      # Desktops, opened and moved windows, what's in front.
+      - if: ${{ !cancelled() }}
+        run: |
+          o=$(brew --prefix openssl@3)
+          D="clang++ -I$o/include -L$o/lib -Wno-unused-command-line-argument -std=c++17 -O1 -g -Wall -Wextra -Werror -Wno-missing-field-initializers -fsanitize=address,undefined -fno-sanitize-recover=all"; n=$(($(date +%s) % 1000000))
+          cd native/engine && mkdir -p out/w
+          clang++ -std=c++17 -O1 -w -c ../ada/ada.cpp -o out/w/ada.o
+          for f in macspaces displayshots appwindows front child deckhost program presets places disk loop; do $D -c $f.cpp -o out/w/$f.o & done; wait
+          for t in spaces appwindows front; do $D test/$t.cpp out/w/*.o -framework Security -framework CoreFoundation -lssl -lcrypto -o out/$t-test || exit 1; done
+          node test/spaces.js out/spaces-test $n && node test/appwindows.js out/appwindows-test $n && node test/front.js out/front-test $n
   # Our own WebRTC: known answers, bad lines, and there and back through a real Chromium.
   tdrtc:
     strategy:
