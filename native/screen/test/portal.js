@@ -145,9 +145,9 @@ const COLOURS = [[0xc0, 0x20, 0x20], [0x20, 0xa0, 0x40], [0x20, 0x40, 0xc0], [0x
     await guest.view('nothing', (v) => v.watch.state === 'off');
     await picture('it again after the desktop ended it');
     assert.strictEqual(asked(), 3);
-    // The program that holds what was picked is gone: the picture stays or comes back after it's picked again.
+    // The program that holds what was picked is gone, and its tokens with it: it's picked again.
     cp.spawnSync('pkill', ['-KILL', '-P', String(host.p.pid), '-f', 'tdscreen portal']);
-    await until('asked again', () => asked() === 4 || asked(), 15000);
+    await until('asked again', () => asked() === 4, 15000);
     await picture('it after the picker’s program was gone');
     // Quit in the middle: nothing is left behind, here or in the desktop.
     host.p.stdin.end(); guest.p.stdin.end();
