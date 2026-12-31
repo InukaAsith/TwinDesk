@@ -10,6 +10,10 @@ Work branch: `native`. 3.6 is closed: nothing here goes to `main` or into a rele
 
 ## Now: who does what
 
+**The owner's word to every agent, 31 December, afternoon:** "we need this batch working and rest of the features ready before the next limit hit". So: what you have now working and pushed first, then the rest of your features.
+Also: "keep up with main first and work": merge `origin/native` into your branch and read what main wrote before you go on.
+And: "all must be out of main thread": pictures, sound, files and encoding go on threads of their own.
+
 Written 30 December 2026; on 31 December every job's branch was merged (`docs/native-handoff.md`). Four sessions beside the main one. Everything from the earlier branches is in `native`: start from there.
 Were you told a number? That's your job. If not, fetch, and take the first job whose rows
 under *Open pieces* still say "job" and its number in *Taken by*: a branch's name there means somebody has it.
@@ -321,7 +325,7 @@ JavaScript and aren't counted. Claim one as in rule 1.
 | `iphone-apps` | Signing and putting apps on phones (2300) | `shared/{iossign,iossign-host,devlocal,ios-ddi,apkinstall}.js` | `iphone-cable` | `native-phones` |
 | `plugins` | Plugins, and the interface for other apps (6200): the host, the store and the Local API are written (the host on the branch); what the store's plugins use of the computer and of TwinDesk isn't yet | `shared/plugin*.js`, `shared/{localapi,layout-api,mesh-control-api}.js` | `swap` | `native-files` |
 | `web-host` | The browser version's server (1800) | `shared/web/*.js` | – | |
-| `unlock` | Unlocking and locking: from a phone, by nearness, Linux' login screen (2400) | `shared/fullkvm/*`, `linux/fullkvm/service.js`, `shared/{unlock-client,proximity-lock*,locksync}.js` | – | `native-unlock`: being written |
+| `unlock` | Unlocking and locking: from a phone, by nearness, Linux' login screen (2400) | `shared/fullkvm/*`, `linux/fullkvm/service.js`, `shared/{unlock-client,proximity-lock*,locksync}.js` | – | `native-unlock`: the checks, both sides, nearness and Lock together are written and tested; the service and its link written, not tested; the managers, the question's window and the machine node to come |
 | `cameras` | The virtual camera, a camera shared, photos from a phone (1600) | `*/vcam.js`, `shared/{vcam*,cam-multi,camshare,camera-*,phonephoto}.js` | `phones-adb` | `native-phones` |
 | `terminals` | Terminals and SSH (1500) | `*/{terminal,sshd}.js`, `mac/ssh-client.js`, `shared/term-*.js` | – | |
 | `windows-apps` | Moving windows between computers, Mac Spaces, what runs, monitors' own apps and bars (2600) | `*/{movewin,activity,monitor-*}.js`, `shared/{movewin,mac-spaces}.js`, `mac/{space-switch,display-shots}.js` and `*/pcapps.js`, `mac/appsend.js`, `shared/{browsertabs,docfind}.js` | – | `native-windows-apps`; KDE's own moving on Wayland: `native-wayland`, written |
@@ -446,9 +450,9 @@ release tags for the old clients: `git fetch --tags`.
 - `watchdog`: what's said about a stuck TwinDesk has its own memory and the computer's, not Electron's list of processes.
 - `debuglocal`: a command sent from another device that waits for something typed ends at once; today's runs into its time limit. On Windows it's run from a
   file, so its quotes stay as they are. Without systemd, a line of the system's log with no time stays, as today's comment says it should.
-- `apppairs`: a two-way switch flipped here just as one of the other side's arrives is still told; today's takes it for told and it's lost.
 - `firewall`: whether the Portable runs as administrator is asked of Windows itself, not by running `fltmc`. A download that fails always says why in a sentence.
 - `paddriver`: what the pad's own program says on its error output isn't in the log.
+- `apppairs`: a two-way switch flipped here just as one of the other side's arrives is still told; today's takes it for told and it's lost.
 
 ## Joined to the app, and not
 
@@ -732,7 +736,16 @@ Each piece that stops halfway: what's there, what isn't, where to go on. One hea
 **Where it stands (31 December 2026).** **On GitHub now**, on `native-phones` (`7038af5b`, with `native` of `6e94eb55` in it): `phonebackup`, `vcard`, `phoneout`, `phonetray`, `tether`,
 `tetherrelay`, `phonenet`, `weburl`, `sockets`, `foldershare`, `shareserver`, `mounter`, `usbadb`, `phonemount`, `mirrorsave`, `androidfull`. Written and held against today's code on Linux; not joined to the app.
 **Written twice:** `appandroid.cpp` has its own screenshots, recordings and full app from GitHub, made while `mirrorsave` and `androidfull` weren't pushed. The app uses main's; what `mirrorsave` has
-besides is the disk on a thread of its own. Main decides which stays. **In progress:** `cameras`. After it `iphone-cable`, `airplay`, `iphone-apps`.
+besides is the disk on a thread of its own. Main decides which stays. The owner's word since: the better one, so `appandroid` on `native-phones` uses `mirrorsave` and `androidfull`.
+
+**Newer, on `native-phones` (31 December, afternoon):**
+
+- **Phones' pictures and sound are off the main thread** (the owner: "all must be out of main thread"): `ShowThread` and `AwayShow` (`phoneshow.h`), joined in `appandroid`. The connections, the unsealing and making them what
+  the page takes have one thread for all phones; screenshots and recordings are read on the disk's. `test/app-android.js`: all of it passes on Linux. Still on the main one: the bytes of a screen the phone sends itself, and a call's sound.
+- **`cameras` is written, for main to join:** `vcam.h` (`VirtualCam`), `camdriver.h`, `camshare.h` (`CamShare`, `CamMulti`), `phonephoto.h`; `test/cameras.js`, Linux only so far, no real camera. A frame is 1.4 MB, 30 a second: the page's
+  message with it must not be decoded on the main thread.
+- **`iphone-cable`:** `wired`, `iosnet` written and tested; `iosusb`, `phonerelay`, `androidrelay`, `iosmesh` written, their test isn't finished. `rzlive.js` in that row is ReZume's: not done here.
+- **Next:** that test, then `airplay`, then `iphone-apps` (`devlocal` is on `native-debug`).
 
 Branch `native-phones`, with `native` merged in. What's in `native` already stands by itself; the newer pieces are **ready to merge** once GitHub has passed on Windows and the Mac. Part 1 of the suite passed on Linux (seed 412345) before `6e94eb55` was merged in, and is running again with it.
 
