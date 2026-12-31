@@ -92,6 +92,8 @@ AppPhone::AppPhone(AppPart part, Board &board, AppCallWin &window, std::string &
   std::error_code e;
   o.temp = fs::temp_directory_path(e).u8string();
   o.audio = [this](PhoneHub::AudioHooks x) -> std::unique_ptr<PhoneHub::Audio> { return appCallAudio(p_, std::move(x), false, nullptr, no_); };
+  o.sound = [this] { return h_.sound([this] { hub_->changed(); }); };
+  o.adb = h_.adb, o.shell = h_.shell;
   o.btSettings = h_.bluetooth;
   o.files = [this](const std::vector<std::string> &l, const std::string &batch) {
     h_.files(l, batch, [this, alive = std::weak_ptr<bool>(alive_)](bool ok) { // looked at on another thread

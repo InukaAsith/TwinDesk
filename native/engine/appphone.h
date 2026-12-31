@@ -16,6 +16,9 @@ public:
     std::function<void(const std::vector<std::string> &, const std::string &batch, std::function<void(bool)>)> files;
     std::function<void()> bluetooth;          // this computer's settings of it
     std::function<bool()> taken;              // an iPhone's call has the call window
+    std::function<bool()> adb;                // the phone is reached with it now
+    std::function<void(const std::string &line, int ms, Adb::Done)> shell;
+    std::function<std::unique_ptr<PhoneHub::Sound>(std::function<void()> change)> sound; // a call's, over TwinDesk's connection
   };
   AppPhone(AppPart part, Board &board, AppCallWin &window, std::string &no, Hooks h);
   ~AppPhone();

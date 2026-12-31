@@ -7,6 +7,7 @@
 #include "fetch.h"
 #include "http.h"
 #include "phonebridge.h"
+#include "phonehub.h"
 #include "phoneshow.h"
 #include <atomic>
 
@@ -47,6 +48,9 @@ public:
   bool waits(const std::string &name, const std::function<void(const Json &)> &answer);
   void notified(const Json &m); // a notification of its was clicked: {app, appName}
   Json view(Json o) const; // the phone's part of the page's state
+  std::string ready() const; // its serial while wireless debugging or the cable reaches it, or ""
+  void shell(const std::string &line, int ms, Adb::Done done); // through that
+  std::unique_ptr<PhoneHub::Sound> sound(std::function<void()> change); // a call's, heard and spoken here. Gone before this is
   Json qr() const { return qrState_; }
   Json assets() const { return Json{{"wallpaper", wallpaper_}, {"apps", apps_}}; }
   std::set<std::string> blocked() const; // the sides a phone's window in front reaches: the pointer stays
