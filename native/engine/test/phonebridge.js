@@ -269,12 +269,6 @@ const tidy = (l) => [...l.filter((e) => !LAST.includes(e[0])), ...LAST.flatMap((
       ours.said = tidy(ours.said);
       if (dir === 'linux') delete js.view.finger;
       if (!k) js.said = ours.said = [];
-      // Giving notification access again and looking for the phone can both wait for it to come back from its rest. Neither needs the
-      // other: which goes first doesn't count.
-      if (JSON.stringify(js.said) !== JSON.stringify(ours.said)) for (const x of [js, ours]) {
-        const again = (l) => JSON.stringify(l).includes('cmd notification disallow_listener');
-        x.said = [...x.said.filter((l) => !again(l)), ...x.said.filter(again)];
-      }
       for (const part of ['said', 'view', 'setup', 'state']) {
         const want = JSON.stringify(js[part]), got = JSON.stringify(ours[part]);
         if (want === got) continue;
