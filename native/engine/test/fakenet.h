@@ -12,7 +12,7 @@ struct FakeNet final : Sockets {
   std::function<void(Json::List)> say;
   int next = 0, port = 40000;
   std::string refuse; // listen's error
-  struct S final : Sock {
+  struct S final : TcpSock {
     S(FakeNet &n, int i) : net(n), id(i) {}
     ~S() override { S::destroy(); }
     void write(std::string b) override { if (!dead && !ending) net.say({"write", id, toHex(b)}); }
@@ -39,19 +39,19 @@ struct FakeNet final : Sockets {
   };
   std::map<int, std::weak_ptr<S>> socks;
   std::map<int, std::weak_ptr<U>> grams;
-  std::function<void(std::shared_ptr<Sock>)> taker;
+  std::function<void(std::shared_ptr<TcpSock>)> taker;
 
-  std::shared_ptr<Sock> tcp(const std::string &ip, int p) override {
+  std::shared_ptr<TcpSock> tcp(const std::string &ip, int p) override {
     say({"tcp", ++next, ip, p});
     const auto s = std::make_shared<S>(*this, next);
     return socks[next] = s, s;
   }
-  std::shared_ptr<Sock> local(const std::string &path) override { return tcp(path, 0); }
+  std::shared_ptr<TcpSock> local(const std::string &path) override { return tcp(path, 0); }
   std::shared_ptr<Datagrams> udp() override {
     const auto u = std::make_shared<U>(*this, ++next);
     return grams[next] = u, u;
   }
-  std::unique_ptr<Listener> listen(int p, std::function<void(std::shared_ptr<Sock>)> fn, std::string &error) override {
+  std::unique_ptr<Listener> listen(int p, std::function<void(std::shared_ptr<TcpSock>)> fn, std::string &error) override {
     say({"listen", p});
     if (!refuse.empty()) return error = refuse, nullptr;
     auto l = std::make_unique<Li>(*this);
