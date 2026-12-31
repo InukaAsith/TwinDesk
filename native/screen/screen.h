@@ -58,6 +58,13 @@ public:
   static bool h265(); // is there an encoder in hardware for it?
 };
 
+// A decoded picture in memory: Y, and U and V of half its size. cStep: bytes from one U to the next (2: they lie beside V).
+struct Pixels {
+  const uint8_t *y = nullptr, *u = nullptr, *v = nullptr;
+  int yStride = 0, cStride = 0, cStep = 1, w = 0, h = 0;
+  bool bt709 = false; // else BT.601; limited range
+};
+
 class View {
 public:
   virtual ~View() = default;
@@ -65,18 +72,22 @@ public:
   virtual bool frame(const uint8_t *data, size_t len, uint32_t captureUs) = 0;
   // After each picture is decoded: its capture stamp and size. On the decoder's thread.
   std::function<void(uint32_t captureUs, int w, int h)> decoded;
+  // Each picture itself, there for the length of the call. Set before the first frame; without a window only.
+  std::function<void(const Pixels &)> pixels;
   // No picture any more: an empty window, and the next frame has to be a key frame.
   virtual void clear() {}
   // What happens to the window, on any thread; what it is now is said at once. "shown" (it's there), "failed" (it can't
   // be), "minimized", "restored", "closed" (its button; it stays until this is gone).
   virtual void onWindow(std::function<void(const char *)>) {}
   virtual void title(const std::string &) {}
-  virtual void front() {}
+  virtual void front() {} // shows it too
+  virtual void full(bool) {} // fills the monitor
+  virtual void top(bool) {} // stays over the others
   // The mouse and keys over it (hands.h), said on the window's thread, while input(true). F11 fills the monitor and stays here.
   virtual void onHand(std::function<void(const Hand &)>) {}
   virtual void input(bool) {}
-  // window false: only decodes (tests).
-  static std::unique_ptr<View> make(bool window, const std::string &title);
+  // window false: only decodes. hidden: not there until front().
+  static std::unique_ptr<View> make(bool window, const std::string &title, bool hidden = false);
 };
 
 // This computer's monitors, the main one first. id: ShareOptions::display on a Mac, else the part of the screen it is.

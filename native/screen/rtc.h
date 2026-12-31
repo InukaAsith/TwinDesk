@@ -72,7 +72,7 @@ private:
 // The viewer: answers an offer; its pictures go to `view`.
 class RtcViewer {
 public:
-  RtcViewer(View &view, ScreenSoundIn &sound, const Json &offer, bool steady, Say say); // {t:'rtc.offer', session, sdp}
+  RtcViewer(View &view, ScreenSoundIn &sound, const Json &offer, bool steady, Say say); // {t:'rtc.offer', session, sdp, codecs: 'h264' only}
   ~RtcViewer() { line_.end(); }
   void ice(const Json &m);
   void stats(int width, int height); // says them, once a second
