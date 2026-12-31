@@ -10,6 +10,7 @@ public:
     std::function<Json()> area;
     std::function<void(int, const Json &)> open;
     std::function<void()> close;
+    std::function<void(std::function<void()>)> post;
   };
   explicit RzPick(Hooks h) : h_(std::move(h)) {}
   void pick(const Json &offer, const Json &ways, const std::string &peer, const std::string &language, Done);

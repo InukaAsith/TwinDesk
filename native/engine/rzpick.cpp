@@ -7,7 +7,7 @@ void RzPick::finish(Json how) {
   if (!done) return;
   ask_ = {};
   h_.close();
-  done(how);
+  h_.post([done, how] { done(how); });
 }
 void RzPick::answer(int id, const Json &how) {
   if (id != id_ || !resolve_) return;
