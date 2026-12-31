@@ -10,7 +10,7 @@ const { Win, until, sleep } = require('./app-window.js');
 const ROOT = path.join(__dirname, '../../..'), more = process.argv.slice(2), several = more.includes('several');
 const exe = more.find((x) => x !== 'several') || path.join(ROOT, 'native/engine/out/twindesk-engine');
 const home = fs.mkdtempSync(path.join(os.tmpdir(), 'tdguard-')), data = path.join(home, 'data'), bin = path.join(home, 'bin'), locks = path.join(home, 'locks'), state = path.join(home, 'session'), said = path.join(home, 'said');
-const PORT = several ? 48290 : 48280, SCREEN = several ? ':95' : ':94';
+const PORT = several ? 48350 : 48280, SCREEN = several ? ':95' : ':94';
 for (const d of [data, bin]) fs.mkdirSync(d);
 fs.writeFileSync(locks, ''); fs.writeFileSync(state, 'false'); fs.writeFileSync(said, '');
 const put = (name, text) => fs.writeFileSync(path.join(bin, name), '#!/bin/sh\n' + text, { mode: 0o755 });
