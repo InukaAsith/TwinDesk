@@ -281,7 +281,7 @@ JavaScript and aren't counted. Claim one as in rule 1.
 | `airplay` | AirPlay: an iPhone's screen and sound here (800) | `shared/airplay/*` | `phones-hub` | |
 | `iphone-cable` | An iPhone on the cable: its network, screen, links (1500) | `shared/{iosnet,ios-links,ios-mesh,ios-cable,rzlive,tetherrelay,usbadb}.js` | `phones-hub` | |
 | `iphone-apps` | Signing and putting apps on phones (2300) | `shared/{iossign,iossign-host,devlocal,ios-ddi,apkinstall}.js` | `iphone-cable` | |
-| `plugins` | Plugins, and the interface for other apps (6200) | `shared/plugin*.js`, `shared/{localapi,layout-api,mesh-control-api}.js` | `swap` | |
+| `plugins` | Plugins, and the interface for other apps (6200) | `shared/plugin*.js`, `shared/{localapi,layout-api,mesh-control-api}.js` | `swap` | `native-files` |
 | `web-host` | The browser version's server (1800) | `shared/web/*.js` | – | |
 | `unlock` | Unlocking and locking: from a phone, by nearness, Linux' login screen (2400) | `shared/fullkvm/*`, `linux/fullkvm/service.js`, `shared/{unlock-client,proximity-lock*,locksync}.js` | – | |
 | `cameras` | The virtual camera, a camera shared, photos from a phone (1600) | `*/vcam.js`, `shared/{vcam*,cam-multi,camshare,camera-*,phonephoto}.js` | `phones-adb` | |
@@ -627,6 +627,20 @@ now says when it happens). A PNG cut short is refused there too, as Electron doe
     `FileManager::front`, which knows the folder too, so pastes go there. `x11`: the helper's backend is X11.
 - Other than today's, on purpose: Linux and the Mac do as Windows does where today's could lose a file: temp files with random names (two
   files of one name at once went into one temp file), and nothing is placed on a name that another file is on its way to.
+
+**Plugins and the Local API** (row `plugins`; there's no Node in TwinDesk 4, so the plugins themselves are rewritten: scripts for our own small engine, or C++)
+- `plugmodel`: `shared/plugin-model.js`. `plugstore`: the store's signed list and a package's files, unpacked off the main thread; downloads are left to `fetch.h`.
+- `localapi`: `shared/{localapi,layout-api,mesh-control-api}.js`. Not there: the `twindesk-notify` launcher and `runtime`.
+- `plughost`: `shared/plugin-host.js`: who may use a plugin, what the person allows first, settings, pages, the same plugin on other computers.
+- `plugrun`, `plugctx.h`, `quickjs/`: a script runs in a program of its own, which is TwinDesk's own exe started again. Nothing else is started or
+  fetched for it, so nothing new for a virus guard to see. One that hangs, falls over or fills its memory (512 MB) takes nothing with it.
+- **To join it (main):** first in `main()`: if the first argument is `plugin`, `return td::plug::runScript();`. One `PluginHost` with
+  `Hooks::command` = this program and `plugin`; the session's and mesh's `plugin.hi` and `plugin` to `message()`, `up` and `down` with each device.
+- A script has: `peer`, `devices`, `notify`, `open`, `files`, `clipboard`, settings, secrets, pages, cards, timers, its own files with `require('./…')`.
+  Not yet: peer files and streams, phone pages, and the rest of `plugin-services.js` (actions, control, window, screen, input…); a plugin that needs
+  one of those is refused, with that reason. `plugins-app.js` (install, update, the Plugins window) and rewriting the store's 13 plugins come next.
+- Tested: `test/plugins.sh` (in `files.sh`, and on Windows): the same random steps with today's, on three computers at once for `plughost`; scripts
+  that hang, fail or fill memory. Not tested: in the app, on real computers.
 
 **Tested**
 - `test/files.sh` (in `run.sh`; on macOS the CI job `engine-mac`): C++ and today's JavaScript in all four pairs of host and guest: sizes,

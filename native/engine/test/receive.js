@@ -156,9 +156,10 @@ const ask = (op, o = {}) => new Promise((ok) => { waits.push(ok); child.stdin.wr
 // ---- the same? ----
 
 const RANDOM = /\.[0-9a-f]{32}(?=\.(log\.)?macshare-part)|(?<=\.)[0-9a-f]{8}(?=\.macshare-part)|\b[0-9a-f]{32}(?=\.part)/g;
+const TAKEN = /^(already there: |EEXIST: file already exists)/; // the second is Windows' own words for it
 function plain(v, side) { // without what's never the same: folders, times, random names
   const d = JSON.stringify(D[side]).slice(1, -1);
-  const s = JSON.stringify(v, (k, x) => (k === 'at' || k === 'ino' ? undefined : x === undefined ? null : x)).split(d).join('<d>').replace(/(?<!\.log)(?<!\.[0-9a-f]{32})(?<!\.[0-9a-f]{8})\.macshare-part/g, '.<r>.macshare-part').replace(RANDOM, (m) => (m[0] === '.' ? '.<r>' : '<r>'));
+  const s = JSON.stringify(v, (k, x) => (k === 'at' || k === 'ino' ? undefined : x === undefined ? null : typeof x === 'string' && TAKEN.test(x) ? 'taken' : x)).split(d).join('<d>').replace(/(?<!\.log)(?<!\.[0-9a-f]{32})(?<!\.[0-9a-f]{8})\.macshare-part/g, '.<r>.macshare-part').replace(RANDOM, (m) => (m[0] === '.' ? '.<r>' : '<r>'));
   return JSON.parse(s);
 }
 function disk(side) {

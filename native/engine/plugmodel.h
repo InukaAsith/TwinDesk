@@ -44,6 +44,7 @@ bool asksFor(const Json &m, const std::string &cap); // in needs or wants
 
 Json value(const Json &setting, const Json &v); // v as that setting takes it
 Json settings(const Json &m, const Json &saved);
+Json changed(const Json &m, const Json &saved, const Json &partial); // with those in it
 
 Json page(const Json &model); // cards
 Json one(const Json &model); // one card

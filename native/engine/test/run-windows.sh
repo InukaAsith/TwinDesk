@@ -21,6 +21,6 @@ part "node test/lane.js out/lane-test.exe $n" "node test/link.js out/guest-test.
 part "node test/turn.js out/turn-test.exe 200 $n" "node test/oneport.js out/host-test.exe" "node test/oneport.js out/meshhost-test.exe '' mesh" "node test/server.js out/host-test.exe" "node test/meshserver.js out/meshhost-test.exe '' $n"
 part "node test/files.js out/mover-test.exe waits $n" "node test/files.js out/mover-test.exe moves0 $n" "node test/files.js out/mover-test.exe moves1 $n" "node test/files.js out/mover-test.exe moves2 $n"
 part "node test/filesmesh.js out/meshmover-test.exe fx2" "node test/filesmesh.js out/meshmover-test.exe fx" "node test/keeping.js out/keeping-test.exe 60 $n" "node test/receive.js out/receiving-test.exe 40 $n" "node test/dragin.js out/dragin-test.exe 14 $n" "node test/outbox.js out/outbox-test.exe 100 $n" "node test/sending.js out/sending-test.exe 40 $n"
-part "node test/plugmodel.js out/plugmodel-test.exe $n" "node test/localapi.js out/localapi-test.exe $n" # plugins, the Local API
+part "node test/plugmodel.js out/plugmodel-test.exe $n" "node test/localapi.js out/localapi-test.exe $n" "node test/plughost.js out/plughost-test.exe $n 300" # plugins, the Local API
 mkdir -p out/joined && part "out/joined-test.exe out/joined 12 $n" # files whole, from C++ to C++
 exit $bad

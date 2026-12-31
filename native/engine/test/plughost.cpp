@@ -1,0 +1,107 @@
+// TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
+// plughost.cpp for plughost.js: three computers in one program, each with its plugins; a line at a time {n, on: which, op, …} in,
+// {n, v} out. `script`: the program a plugin's script runs in.
+#include "../plughost.h"
+#include "../plugrun.h"
+#include "lines.h"
+using namespace td;
+
+int main(int argc, char **argv) {
+  if (argc > 1 && std::string(argv[1]) == "script") return plug::runScript();
+  Loop loop;
+  struct Computer {
+    std::string id;
+    Json settings = kNone(), access = kNone(), grants = kNone(), secrets = kNone(), asked = Json::List{};
+    std::function<void(const std::string &)> answer;
+    std::unique_ptr<plug::PluginHost> host;
+    static Json kNone() { return Json(std::initializer_list<std::pair<std::string, Json>>{}); }
+  };
+  std::map<std::string, Computer> all;
+  std::set<std::string> away;
+  Json sent = Json::List{};
+  const auto alive = std::make_shared<bool>(true);
+  const auto say = [](const Json &n, const Json &v) { std::cout << Json{{"n", n}, {"v", v}}.text() << std::endl; };
+  const auto met = [&](const std::string &a, const std::string &b) { return a != b && all.count(a) && all.count(b) && !away.count(a) && !away.count(b); };
+  const auto open = [&](const Json &q) {
+    for (const char *id : {"a", "b", "c"}) {
+      Computer &c = all[id];
+      c.id = id;
+      plug::PluginHost::Hooks h;
+      h.system = "win", h.arch = "x64", h.version = "3.5.0", h.mesh = true;
+      h.dir = q["dir"].s() + "/" + id + "/plugins", h.data = q["dir"].s() + "/" + id + "/data";
+      h.command = {argv[0], "script"};
+      h.devices = [&, id = c.id] {
+        std::vector<plug::PluginHost::Device> o;
+        for (const auto &x : all) if (met(id, x.first)) o.push_back({x.first, x.first == "a" ? "A" : x.first == "b" ? "B" : "C", "win"});
+        return o;
+      };
+      h.send = [&, id = c.id](const std::string &to, const Json &m) {
+        if (!met(id, to)) return false;
+        sent.push(Json::List{id, to, m});
+        loop.post([&, id, to, m] { if (met(id, to)) all[to].host->message(m, id); });
+        return true;
+      };
+      h.settings = [&c](const std::string &p) { return c.settings[p]; };
+      h.access = [&c](const std::string &p) { return c.access[p]; };
+      h.grants = [&c](const std::string &p) { return c.grants[p]; };
+      h.secrets = [&c](const std::string &p) { return c.secrets[p]; };
+      h.saveSettings = [&c](const std::string &p, const Json &v) { c.settings.set(p, v); };
+      h.saveAccess = [&c](const std::string &p, const Json &v) { c.access.set(p, v); };
+      h.saveGrants = [&c](const std::string &p, const Json &v) { c.grants.set(p, v); };
+      h.saveSecret = [&c](const std::string &p, const std::string &k, const std::string &v) {
+        Json s = c.secrets[p];
+        s.set(k, v), c.secrets.set(p, s);
+      };
+      h.here = [id = c.id] { return Json{{"name", id}, {"me", id}, {"language", "en"}, {"received", "/in"}}; };
+      h.act = [&c](const std::string &p, const Json &m, const plug::Reply &r) {
+        const std::string &what = m["do"].s();
+        if (what == "notify") c.asked.push(Json::List{"notify", m["title"], m["body"]}), c.host->clicked(p, m["n"].i());
+        else if (what == "pick") r(true, Json::List{m["folders"].yes() ? "/folder" : "/file"});
+        else if (what == "clipRead") r(true, "copied");
+        else if (what == "clipWrite") c.asked.push(Json::List{"clip", m["text"]});
+        else if (what == "open") c.asked.push(Json::List{"open", m["target"]}), r(true, "");
+      };
+      h.ask = [&c](const std::string &p, const std::string &name, const std::string &cap, const std::string &why, bool any, std::function<void(const std::string &)> done) {
+        c.asked.push(Json::List{"ask", p, name, cap, why, any}), c.answer = done;
+        return [&c] { c.asked.push(Json::List{"withdrawn"}); };
+      };
+      if (std::getenv("TD_LOG")) h.log = [id = c.id](const std::string &t) { std::cerr << id << " " << t << std::endl; };
+      h.gives.push_back("screen"); // what it asks for first, here without the thing itself
+      c.host = std::make_unique<plug::PluginHost>(loop, std::move(h));
+    }
+  };
+  lines(loop, [&](const std::string &l) {
+    Json q;
+    if (!Json::parse(l, q)) return;
+    const std::string &op = q["op"].s(), &p = q["p"].s();
+    const auto back = [say, n = q["n"], alive](const Json &v) { if (*alive) say(n, v); };
+    if (op == "open") return open(q), back(true);
+    if (op == "sent") return back(std::exchange(sent, Json::List{}));
+    if (op == "away" || op == "here") {
+      const std::string &id = q["on"].s();
+      std::vector<std::string> met;
+      for (const auto &x : all) if (x.first != id && !away.count(x.first)) met.push_back(x.first);
+      op == "away" ? (void)away.insert(id) : (void)away.erase(id);
+      for (const auto &x : met) for (const auto &[one, other] : {std::pair(id, x), std::pair(x, id)}) op == "away" ? all[one].host->down(other) : all[one].host->up(other);
+      return back(true);
+    }
+    Computer &c = all[q["on"].s()];
+    plug::PluginHost &h = *c.host;
+    if (op == "run") h.run(p, [back](const std::string &e) { back(e); });
+    else if (op == "stop") h.stop(p, [back] { back(true); });
+    else if (op == "stopAll") h.stopAll([back] { back(true); });
+    else if (op == "call") h.call(p, q["f"].s(), q["args"], [back](bool ok, const Json &v) { back(ok ? Json{{"ok", true}, {"value", v}} : Json{{"ok", false}, {"error", v}}); });
+    else if (op == "view") h.view(p, back);
+    else if (op == "surface") h.surface(p, q["kind"].s(), q["what"].s(), back);
+    else if (op == "state") h.state(p, back);
+    else if (op == "set") back(h.setSettings(p, q["v"]));
+    else if (op == "allow") back(h.allow(p, q["dev"].s(), q["how"].s()));
+    else if (op == "grant") back(h.grant(p, q["cap"].s(), q["how"].s()));
+    else if (op == "guard") h.guard(p, "screen", "why", false, [back](bool ok, bool once) { back(Json::List{ok, once}); });
+    else if (op == "say") c.answer ? c.answer(q["v"].s()) : void(), back(true);
+    else if (op == "message") met(q["from"].s(), c.id) ? h.message(q["m"], q["from"].s()) : void(), back(true);
+    else if (op == "keptAccess") c.access.set(p, q["v"]), back(true);
+    else if (op == "kept") back(Json{{"settings", c.settings}, {"access", c.access}, {"grants", c.grants}, {"secrets", c.secrets}, {"asked", std::exchange(c.asked, Json::List{})}});
+  });
+  *alive = false;
+}
