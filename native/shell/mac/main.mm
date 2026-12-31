@@ -1,6 +1,7 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
 // twindesk-shell [--app=<folder>] [arguments]: the windows here, the app's engine in a process beside it.
 #include "window.h"
+#include <csignal>
 #include <mach-o/dyld.h>
 
 namespace td {
@@ -189,7 +190,17 @@ int main(int argc, char **argv) {
       gShell = &shell;
       engine.on = [&](Json m) { shell.on(m); };
       engine.ended = [&](int s) { shell.finish(s); };
+      // Asked to end (kill, a terminal closed): quit, as from the menu. A handler and not SIG_IGN, which our programs would inherit.
+      NSMutableArray<dispatch_source_t> *asked = [NSMutableArray array];
+      for (const int sig : {SIGTERM, SIGINT, SIGHUP}) {
+        signal(sig, [](int) {});
+        dispatch_source_t d = dispatch_source_create(DISPATCH_SOURCE_TYPE_SIGNAL, uintptr_t(sig), 0, dispatch_get_main_queue());
+        dispatch_source_set_event_handler(d, ^{ if (gShell) gShell->event({{"e", "quit"}}); });
+        dispatch_resume(d);
+        [asked addObject:d];
+      }
       [NSApp run];
+      for (dispatch_source_t d in asked) dispatch_source_cancel(d);
       code = shell.code, again = shell.again;
       gSystem = nullptr, gShell = nullptr;
       shell.windows.clear();
