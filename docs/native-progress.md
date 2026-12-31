@@ -309,7 +309,7 @@ JavaScript and aren't counted. Claim one as in rule 1.
 | `send-to` | Send to, File Shelf, a QR code to share, Rezume, Explorer's menu (2500) | `*/sendto.js`, `windows/{explorer,shellmenu}.js`, `shared/{file-shelf,qrshare*,rezume-*,pad-share}.js` | `files-receive` | |
 | `alerts` | Pop-ups, what's shown over the screen, battery and other alerts, Flick (2500) | `*/hud.js`, `shared/{notifpop,callpop,*-alerts,flick-*}.js` | – | |
 | `history` | Chats, history, search, the timeline (1500) | `shared/{chats,histkeep,histkeeper,timeline,search-index}.js` | – | done: `native-history`. The timeline and the search box run in the page and stay as they are |
-| `debug` | The Debug tab, logs, a device's log on another (2600) | `shared/{debuglocal,meshdebug,devctl,applog,peerlogs,watchdog}.js` | – | `native-debug` |
+| `debug` | The Debug tab, logs, a device's log on another (2600) | `shared/{debuglocal,meshdebug,devctl,applog,peerlogs,watchdog}.js` | – | `native-debug`: about four fifths written. Left: `devctl` (the other device's controls on Overview) with `appinfo`, `perf`, `devadb`, and `devlocal` of `iphone-apps`, which is its other half |
 | `system-bits` | The tray's menu, starting at login, the firewall, gamepads, KDE's own parts (about 2000) | `shared/traymenu.js`, `*/{autostart,login,firewall,gamepad}.js`, `linux/kde/*` | – | |
 
 ### Later
@@ -900,8 +900,9 @@ clipboards again, with a history on them.
 
 ### debug
 
-`applog`, `peerlogs`, `meshdebug`, `watchdog`, `debuglocal`, `debugdesk`: **ready to be joined** (`native-debug`, on top of `native-share-pick`).
-**Still to come:** `devctl` (the other device's controls on Overview), `appinfo`, `perf`, `devadb`.
+`applog`, `peerlogs`, `meshdebug`, `watchdog`, `debuglocal`, `debugdesk`: written (`native-debug`, with `native-share-pick`,
+`native-history`, `native-shell-mac` and `native` of 31 December in it). **Not ready to merge as a whole yet.**
+**Next step:** `devctl`, `devctl-mesh`, `appinfo`, `perf`, `devadb` and `devlocal`: read, nothing of them written. After that `web-host`, then `terminals`; neither is claimed yet.
 
 **For main:**
 
@@ -914,14 +915,15 @@ clipboards again, with a history on them.
   through `debugging::normalize`; `LocalApi`'s `debug` hook is `api()` (reply with what it says). A verbose log that was on: `AppLog::verbose` at the start.
 - `PeerLogs`: `log.get` and `log.data` to `message`.
 
-**Tested** (in `run.sh`, with the checkers, and on a Mac and Windows in CI): each against today's classes in thousands of made-up steps, the files to the byte.
+**Tested on Linux** (with the checkers; the lines are in `run.sh`): each against today's classes in thousands of made-up steps, the files to the byte.
 Diagnostics with stand-ins for the system's programs that say anything, fail, are missing or are killed; updates sent in pieces, spoilt, sent twice, started
 over and installed. A program that really hangs: said, started again twice, the third time only ended.
-**Not tested:** two real computers; a Windows computer's own programs and scripts; a picture of the screen.
+**Not tested:** Windows and the Mac: CI builds and tests these pieces there (`engine-windows`, `debug-mac`), with `history` and `chats`, but no run has got to its
+end yet. The whole of `run.sh` since `native` was merged in. Two real computers; a Windows computer's own programs and scripts; a picture of the screen.
 
 ### keyring
 
-**Ready to merge** (`native-keyring`, from `native`). `keyring.cpp`: `Safe::here("TwinDesk", settings)` is there on Linux too, with the same name as on the
+**Merged.** `keyring.cpp`: `Safe::here("TwinDesk", settings)` is there on Linux too, with the same name as on the
 others. KDE 5 and 6: KWallet; elsewhere the Secret Service, both through the system's libraries when they're there, else nothing is sealed, as today.
 
 **For main:** `app.cpp` and `engine.cpp` can drop their `#ifdef` around `Safe`; link `keyring.o` and `-ldl`. It may wait for the person to unlock the
@@ -930,6 +932,8 @@ instead: that repairs the preview on KDE.
 
 **Tested:** `test/safe-linux.sh`, also in CI (`safe`): with a real Electron 44, each first in turn, on GNOME's keyring and on KDE 5's and 6's wallet: what one
 seals the other opens. A locked keyring, a person who says no, no session bus, the bus gone, a preview's old password on KDE. Six mistakes planted, all seen.
+**Open:** in CI `test/safe-linux.sh` failed in 2 of the last 3 runs, always on KDE 5 at "the preview's" (what a preview's window kept in the Secret Service
+opens again), and passed in the third. Whether that's the test or `keyring.cpp` isn't known yet.
 **Not tested:** a real KDE: its wallet is a stand-in that answers what Electron asks (`test/kwalletd.py`). A person at the unlock question.
 
 ### updates
