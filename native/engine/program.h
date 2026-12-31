@@ -19,6 +19,8 @@ public:
     bool hold = false; // its stdin stays open after that, until it ends
     size_t most = 8 * 1024 * 1024; // of each of the two
     std::function<void(const std::string &)> out, err; // each piece as it comes, instead of in the result
+    bool flow = false; // out: not read on while much of it hasn't got there yet, nor while it's paused
+    std::function<void()> drain; // most of what write() was given has gone
   };
   using Done = std::function<void(const Result &)>;
 
@@ -28,7 +30,10 @@ public:
   Program(const Program &) = delete;
   Program &operator=(const Program &) = delete;
   void end(); // done still comes
-  void letGo(); // hold: its stdin closes now, and it may end by itself
+  void letGo(); // hold: its stdin closes, once all it was given is written, and it may end by itself
+  void write(std::string b); // hold: more for its stdin
+  size_t waiting() const; // of that, what hasn't gone yet
+  void pause(bool on); // flow
 
   static bool alone(const std::vector<std::string> &command); // started and forgotten: it outlives us
 
