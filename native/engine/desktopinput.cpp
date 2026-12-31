@@ -111,7 +111,7 @@ std::optional<std::vector<std::string>> niriBlock(const std::vector<std::string>
   long depth = 0;
   for (auto i = at; i != l.end(); ++i) {
     if (i != at && depth == 1) o.push_back(*i);
-    depth += std::count(i->begin(), i->end(), '{') - std::count(i->begin(), i->end(), '}');
+    depth += int(std::count(i->begin(), i->end(), '{') - std::count(i->begin(), i->end(), '}'));
     if (depth <= 0 && i != at) break;
   }
   return o;

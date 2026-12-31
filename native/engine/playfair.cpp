@@ -220,7 +220,7 @@ void garble(unsigned char* buffer0, unsigned char* buffer1, unsigned char* buffe
 
    // This is pretty easy!
    tmp = buffer0[buffer1[181] % 20];
-   buffer1[2] -= uint8_t(3136);
+   buffer1[2] = uint8_t(buffer1[2] - 3136);
    printf("buffer1[2] = %02x\n", buffer1[2]);
 
    buffer0[19] = buffer4[buffer1[58] % 21];
