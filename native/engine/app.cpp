@@ -44,6 +44,7 @@
 #include "sound.h"
 #include "soundmesh.h"
 #include "soundlocal.h"
+#include "selfupdate.h"
 #include "updates.h"
 #include "uri.h"
 #include "watchdog.h"
@@ -172,7 +173,7 @@ private:
   }
   void log(const std::string &s) { log_->say(s); }
   int bye(int code) {
-    window_->send("bye", Json{{"code", code}, {"again", again_ ? Json{{"exe", self()}, {"args", selfArgs()}} : Json()}});
+    window_->send("bye", Json{{"code", code}, {"again", !next_.empty() ? Json{{"exe", next_}, {"args", Json::List{}}} : again_ ? Json{{"exe", self()}, {"args", selfArgs()}} : Json()}});
     window_.reset(); // it's out
     return code;
   }
@@ -373,6 +374,7 @@ private:
     iphone();
     controls();
     switches();
+    measure();
     helper_->start(), kvm_->start();
     if (mesh_) return mesh_->start();
     server_->listen();
@@ -1272,10 +1274,31 @@ private:
     if (phoneOs(c ? c->os : several_ ? known(mesh_->hub().selectedId())["os"].s() : "") != phone) return {};
     return ctlAll_ ? ctlAll_->view() : ctl_ ? ctl_->view() : Json();
   }
-  // New versions (updates.js). This one isn't installed: Update opens the download, nothing is put in by itself.
+  // Put in by its installer or its package, or an AppImage: an update can go where it is. Not one that's run from the source or a folder.
+  static bool installed() {
+    if (kWin) {
+      std::error_code e;
+      return !self().empty() && fs::exists(fs::u8path(self()).parent_path() / "Uninstall TwinDesk.exe", e);
+    }
+    const char *image = getenv("APPIMAGE");
+    return (image && *image) || self().rfind("/opt/", 0) == 0 || self().rfind("/usr/", 0) == 0;
+  }
+  // The link's line in the log every 30 s, for a developer who asks for it.
+  void measure() {
+    if (!LinkStats::wanted()) return;
+    stats_ = std::make_unique<LinkStats>(loop_, *log_, [this]() -> std::optional<LinkStats::Sample> {
+      const auto c = several_ ? who(kvm_->seen().partner) : now();
+      if (!c) return std::nullopt;
+      LinkStats::Sample s;
+      if (c->rtt >= 0) s.rtt = c->rtt;
+      if (const double l = kvm_->seen().rtt; l >= 0) s.lane = l;
+      return s.queued = double(waiting(several_ ? c->deviceId : "")), s;
+    }, [] { return double(KvmMoves::count); });
+  }
+  // New versions (updates.js). One that isn't installed only opens the download, nothing is put in by itself.
   void looksForNew() {
     Updates::Options o;
-    o.current = version_, o.platform = kOs, o.arch = "x64", o.prefer = kWin ? "portable" : "appimage";
+    o.current = version_, o.platform = kOs, o.arch = "x64", o.prefer = installed() ? !kWin && !getenv("APPIMAGE") ? "deb" : "" : kWin ? "portable" : "appimage";
     Updates::Hooks h;
     h.settings = [this]() -> Json & { return settings_; };
     h.save = [this] { save(); };
@@ -1293,7 +1316,18 @@ private:
     h.openUrl = [this](const std::string &url) { window_->send("open", Json{{"url", url}}); };
     h.showModal = [this] { open(), loaded_ ? page("show-update", Json()) : void(showUpdate_ = true); };
     h.busy = [this] { return !ids().empty(); };
-    updates_ = std::make_unique<Updates>(loop_, std::move(o), std::move(h), nullptr);
+    h.idle = [this] { return window_->ask("idle").num(); };
+    std::unique_ptr<Updates::Self> me;
+    if (installed()) {
+      SelfUpdate::System s;
+      const char *image = getenv("APPIMAGE");
+      s.platform = kOs, s.dir = (data_ / "updates").u8string(), s.exe = self(), s.appimage = image ? image : "", s.installed = true;
+      s.quit = [this] { loop_.stop(); }, s.exit = [] { std::_Exit(0); };
+      s.relaunch = [this](const std::string &exe) { next_ = exe; };
+      s.log = [this](const std::string &x) { log("[updates] " + x); };
+      me = std::make_unique<SelfUpdate>(loop_, loop_, std::move(s));
+    }
+    updates_ = std::make_unique<Updates>(loop_, std::move(o), std::move(h), std::move(me));
     updates_->start();
   }
 
@@ -1577,7 +1611,7 @@ private:
     }
     if (chats_) chats_->stop();
     chats_.reset(), history_.reset(), historySafe_.reset(); // what's still to be written is
-    api_.reset(), debug_.reset(), pairs_.reset();
+    stats_.reset(), api_.reset(), debug_.reset(), pairs_.reset();
     ctl_.reset(), ctlAll_.reset(), perf_.reset(), ours_.reset();
     updates_.reset(), asking_.reset(), notifs_.reset();
     loop_.cancel(lineTimer_), lines_.clear();
@@ -2347,6 +2381,8 @@ private:
   std::unique_ptr<AppDebug> debug_; // several
   std::unique_ptr<AppApi> api_;
   std::unique_ptr<Updates> updates_;
+  std::string next_; // the program an update put in: started once we've ended
+  std::unique_ptr<LinkStats> stats_; // a developer's
   std::unique_ptr<Fetch> asking_; // for it: one at a time
   int updateNote_ = 0;
   bool showUpdate_ = false;
