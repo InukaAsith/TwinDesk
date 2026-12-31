@@ -12,6 +12,9 @@
 #include "appandroid.h"
 #include "appguard.h"
 #include "apppcapps.h"
+#include "appmeshmgr.h"
+#include "apppeerapps.h"
+#include "appsysapps.h"
 #include "appcable.h"
 #include "appcam.h"
 #include "phonemount.h"
@@ -395,6 +398,8 @@ private:
     controls();
     guard();
     pcApps();
+    peerApps();
+    managers();
     tools();
     mounts();
     webPages();
@@ -535,8 +540,47 @@ private:
 #ifndef _WIN32
     h.ours = [](int pid) { return ours().count(pid) > 0; };
 #endif
+    h.returnWindow = [this](double w) { return peerApps_ && peerApps_->returnWindow(w); };
+    h.returnFocused = [this](const std::string &id) { return peerApps_ && peerApps_->returnFocused(id); };
     pcApps_ = std::make_unique<AppPcApps>(part(), std::move(h));
 #endif
+  }
+  // The other ones' apps here, and an Android phone's own apps (Connection).
+  void peerApps() {
+    AppPeerApps::Hooks h;
+    h.os = kOs, h.program = screenProgram_;
+    h.selected = [this] { return several_ ? mesh_->hub().selectedId() : ""; };
+    h.name = [this](const std::string &id) { const auto c = who(id); return c ? c->name : ""; };
+    h.address = [this](const std::string &id) { const auto c = who(id); return c ? c->address : ""; };
+    h.popup = [this](const std::string &kind, const Json &text) { if (hud_) hud_->show(kind.c_str(), text); };
+    h.text = [this](const std::string &key, const Json &vars) { return appSystem_ ? appSystem_->words()(key, vars) : Words()(key, vars); };
+    h.pointer = [this](std::function<void(const Json &)> fn) { window_->call("cursor", Json{std::initializer_list<std::pair<std::string, Json>>{}}, std::move(fn)); };
+    h.ownApps = [](AppPeerApps::Done done) { done(Json::List{}); }; // pcApps_ has them
+    h.dock = [](const std::string &, const Json &) {};
+    peerApps_ = std::make_unique<AppPeerApps>(part(), std::move(h));
+    sysApps_ = std::make_unique<AppSysApps>(part(), AppSysApps::Hooks{[this] { return droid().bridge(); }, [this] { return droid().adb(); }});
+  }
+  // The Full KVM edition: its code is there, and it isn't switched off.
+  bool fullKvm() const {
+    std::error_code e;
+    const Json &off = settings_["modules"]["off"];
+    const char *no = getenv("TWINDESK_NO_FULLKVM");
+    return !(no && std::string(no) == "1") && std::none_of(off.list().begin(), off.list().end(), [](const Json &x) { return x.is("fullkvm"); }) && fs::exists(app_ / ".." / "shared" / "fullkvm" / "svc-link.js", e);
+  }
+  // Multi-device › Mesh managers. Theirs is in multi.json, not in the settings.
+  void managers() {
+    if (!several_) return;
+    settings_.set("mgr", mesh_->own("mgr"));
+    AppPart p = part();
+    p.keep = [this](const char *key, const Json &v) { settings_.set(key, v), mesh_->keep(key, v), push(); };
+    managers_ = std::make_unique<AppMeshMgr>(std::move(p), AppMeshMgr::Hooks{device_["id"].s(), kOs, fullKvm(), *ours_, [this] { return device_["name"].s(); },
+      [this] { return mesh_->hub().peers(true); },
+      [this] {
+        std::vector<std::string> l;
+        for (const std::string &id : mesh_->hub().connectedIds()) if (meshes_[id]) l.push_back(id);
+        return l;
+      },
+      {}, {}});
   }
   // The network folders, the terminals and TwinDesk iPhone's signing.
   void tools() {
@@ -628,6 +672,7 @@ private:
     if (!pairs_) return;
     clipAll_->apply(), notifs_->all().applySettings(), known();
     if (pcApps_) pcApps_->allowed();
+    if (peerApps_) peerApps_->apply();
     const int now = may(id, "audio", true) + 2 * may(id, "audio", false);
     if (const auto was = heard_.find(id); was == heard_.end() || was->second != now) {
       const bool first = was == heard_.end();
@@ -929,6 +974,8 @@ private:
     if (tools_) tools_->welcome(id);
     if (guard_) guard_->welcome(c);
     if (pcApps_) pcApps_->welcome(id);
+    if (peerApps_) peerApps_->welcome(id, c.os);
+    if (managers_) managers_->welcome(id);
     push();
   }
   void gone(const std::string &id, const std::string &name) {
@@ -944,6 +991,8 @@ private:
       if (cable_) cable_->closed(id);
       if (tools_) tools_->closed(id);
       if (guard_) guard_->closed(id);
+      if (peerApps_) peerApps_->closed(id);
+      if (managers_) managers_->closed(id);
       infos_.erase(id);
       if (photo_ && !canPhoto()) photo_->ended();
     }
@@ -1090,6 +1139,7 @@ private:
     n.popup = [this](const Json &m) { hud_->show("home", m); };
     n.bluetoothOff = [this] { if (guard_) guard_->bluetoothOff(); };
     n.wifiDown = [this] { if (guard_) guard_->wifiDown(); };
+    n.apps = [this] { return peerApps_ && peerApps_->open() > 0; };
     n.watching = [this] { return screens().screen().watching(); };
     n.folders = [this] { return tools_ && tools_->foldersHold(); };
     n.sharing = [this] { return !screens().view()["share"]["mode"].is("off"); };
@@ -1182,6 +1232,7 @@ private:
     if (tools_) tools_->welcome(c.deviceId);
     if (guard_) guard_->welcome(c);
     if (pcApps_) pcApps_->welcome("");
+    if (peerApps_) peerApps_->welcome("", c.os);
     if (!c.host) pairing_->clearReturn(""); // a guest of another computer now: a phone doesn't come back by itself
     if (deck_ && guest()) deck_->client(); // those that come to us; a computer we go to has a Deck of its own
   }
@@ -1194,6 +1245,7 @@ private:
     if (discovery_) discovery_->wantProbes = true;
     if (deck_) deck_->closed();
     if (pcApps_) pcApps_->closed("");
+    if (peerApps_) peerApps_->closed("");
     input_->release(), screens().closed(), clip_->closed(), sound_->closed(name), box_->closed(), fclip_->closed(id), fclip_->connected(false);
     if (notifs_) notifs_->closed(id);
     if (hud_) hud_->session(false);
@@ -1221,7 +1273,10 @@ private:
     if (from && cable_ && cable_->message(x, *from)) return;
     if (from && tools_ && tools_->message(x, from->deviceId)) return;
     if (from && guard_ && guard_->message(x, *from, sock)) return;
+    if (from && t == "papp.policy") screensOf(id).windowsTds(x["tds"].is(1));
+    if (from && peerApps_ && peerApps_->message(x, several_ ? id : "")) return;
     if (from && pcApps_ && pcApps_->message(x, several_ ? id : "")) return;
+    if (from && managers_ && (t.rfind("mgr.", 0) == 0 || t.rfind("mesh.", 0) == 0) && managers_->message(x, id)) return;
     if (t == "dev.do" || t == "dev.state" || t == "perf.ask") return ctl_ ? ctl_->message(x) : from && ctlAll_ ? ctlAll_->message(id, x) : void();
     if (from && plug_ && plug_->message(x, from->deviceId)) return;
     if (from && drive_ && (t.rfind("drive.", 0) == 0 || t == "phone.info")) {
@@ -2211,6 +2266,7 @@ private:
     web_.reset(), drive_.reset(), photo_.reset();
     if (cam_) cam_->stop();
     if (remote_) remote_->stop();
+    peerApps_.reset(), managers_.reset(), sysApps_.reset();
     if (pcApps_) pcApps_->shutdown(); // moved windows come back while the helper's there
     if (kvm_) { // the pointer comes home first, and the other device hears of it
       const int late = loop_.after(1500, [this] { loop_.stop(); });
@@ -2395,6 +2451,8 @@ private:
     }
     if (guard_) guard_->state(o);
     if (pcApps_) o.set("pcApps", pcApps_->view());
+    if (const auto c = now(); peerApps_ && !(c && c->os == "mac")) o.set("apps", peerApps_->view());
+    if (managers_) o.set("mgr", managers_->view());
     if (drive_) o.set("drive", drive_->view()), o.set("folders", drive_->foldersView());
     return o;
   }
@@ -2426,6 +2484,7 @@ private:
       pushing_ = 0;
       if (mesh_ && kvm_) known(); // one known through another may have come or gone
       if (cable_) cable_->look();
+      if (managers_) managers_->tick();
       const Json now = state();
       if (appSystem_) appSystem_->show(now);
       if (loaded_) page("state", now);
@@ -2567,7 +2626,9 @@ private:
   void missing(const std::string &what) { if (told_.insert(what).second) log("not without Node.js yet: " + what); }
   void save() {
     if (bounds_.kind() == Json::Object) settings_.ref("windows").set("main", bounds_);
-    if (!store_.write("settings.json", settings_)) log("The settings couldn't be saved");
+    Json now = settings_;
+    now.erase("mgr"); // multi.json's
+    if (!store_.write("settings.json", now)) log("The settings couldn't be saved");
   }
   bool change(const char *section, const Json &partial) {
     if (!settings::apply(settings_, section, partial, kWin)) return false;
@@ -2575,6 +2636,7 @@ private:
     save(), push();
     if (guard_) guard_->changed(section);
     if (pcApps_) pcApps_->changed(section);
+    if (peerApps_ && (section == std::string("macApps") || section == std::string("pcApps"))) peerApps_->apply();
     return true;
   }
   // A setting of the crossing's: checked and kept here, and it stands on it at once.
@@ -2613,6 +2675,10 @@ private:
     if ((notifs_ && notifs_->waits(name, a, answer)) || (web_ && web_->waits(name, a, answer)) || (tools_ && tools_->call(name, args, answer))) return true;
     if ((iphone_ && iphone_->waits(name, a, answer)) || (hub_ && hub_->waits(name, answer)) || droid().waits(name, answer)) return true;
     if (pcApps_ && pcApps_->waits(name, a, answer)) return true;
+    if (managers_ && managers_->call(name, args, answer)) return true;
+    if (sysApps_ && sysApps_->call(name, args, answer)) return true;
+    if (name == "launchApp" && peerApps_ && near_) return near_->wifi("apps", [this, a] { if (peerApps_) peerApps_->launch(a); }), answer(Json()), true;
+    if (peerApps_ && peerApps_->call(name, args, answer)) return true;
     if (name == "soundVolume") local_->volume(a, answer); // the helper's to say
     else if (name == "deckApps") d ? d->apps(or_(Json::List{})) : answer(Json::List{});
     else if (name == "deckState") d ? d->state(a.yes(), a.is("mix"), or_(none)) : answer(none);
@@ -2790,7 +2856,7 @@ private:
         if (name == "setApp" && p.kind() == Json::Object) p.erase("proximityLock"); // it has a call of its own
         change(x->second, p);
       }
-      if (name == "setPcApps" && pcApps_) return Json{{"", 1}};
+      if ((name == "setPcApps" && pcApps_) || (name == "setMacApps" && peerApps_)) return Json{{"", 1}};
       if (name == "setApp") api_->apply();
       missing(name);
     }
@@ -3099,6 +3165,9 @@ private:
   std::unique_ptr<AppTools> tools_;
   std::unique_ptr<AppGuard> guard_;
   std::unique_ptr<AppPcApps> pcApps_;
+  std::unique_ptr<AppPeerApps> peerApps_;
+  std::unique_ptr<AppMeshMgr> managers_; // several
+  std::unique_ptr<AppSysApps> sysApps_;
   std::vector<std::unique_ptr<OnePhone>> phones_;
   std::map<std::string, int> came_; // the connected phones, by when
   int coming_ = 0, connectTimer_ = 0;

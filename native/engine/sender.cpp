@@ -42,13 +42,14 @@ void Sender::fromWin(const Json &m) {
   else if (!m.has("t")) on_.stats(s, m);
 }
 
-int Sender::start(Json opts, int again) {
+int Sender::start(Json opts, int again, bool begin) {
   const int session = again ? again : ++counter_;
   live_.insert(session);
   const Json &kind = opts["offer"]["kind"];
   const void *owner = kind.is("screen") && on_.peerOs() == "android" && on_.screenSocket ? on_.screenSocket() : nullptr;
   if (owner) detailOwners_[session] = owner;
   if (kind.is("window")) windows_.insert(session);
+  if (!begin) return session;
   // codec: Share screen › Encoder (screencodec.h), for every session.
   if (!owner) opts.set("detailSource", Json());
   opts.set("codec", screencodec::mode(on_.codec ? on_.codec() : ""));

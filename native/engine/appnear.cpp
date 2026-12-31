@@ -305,6 +305,7 @@ void AppNear::tick() {
   if (!h_.watching()) net_->release("screen");
   if (!h_.sharing()) net_->release("share");
   if (!h_.folders()) net_->release("smb");
+  if (h_.apps && !h_.apps() && !h_.watching()) net_->release("apps");
 #ifdef _WIN32
   if (const std::string a = apple ? apple() : ""; !a.empty() && on("ble") && (iosNow() || p_.settings()["ancs"]["mode"].is("hybrid")) && !anyIos(host_->list())) phones_->look(a, on("bleSteady"));
 #endif

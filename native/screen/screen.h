@@ -87,7 +87,21 @@ public:
   virtual void onHand(std::function<void(const Hand &)>) {}
   virtual void input(bool) {}
   // window false: only decodes. hidden: not there until front().
-  static std::unique_ptr<View> make(bool window, const std::string &title, bool hidden = false);
+  // An app's window from the other computer: there with place(), as large as it's told, every key goes there, our pointer stays. A menu
+  // of one has no frame, never has the keys and lies over everything.
+  enum Kind { Screen, App, Menu };
+  struct Place { // in the system's pixels
+    int x = 0, y = 0, w = 0, h = 0; // the picture's part of the window
+    int left = 0, top = 0, right = 0, bottom = 0; // the frame around it
+    bool min = false, last = false; // last: the hand let go of its edge
+    uint64_t window = 0; // the system's number
+  };
+  // These four for the last two kinds. x, y: the frame's corner, or a menu's; first: it opens there, else only its size changes (a menu moves too).
+  virtual void place(int /*x*/, int /*y*/, int /*w*/, int /*h*/, bool /*first*/) {}
+  virtual void most(int /*w*/, int /*h*/) {} // no larger than this inside
+  virtual void icon(int /*w*/, int /*h*/, const std::string & /*bgra*/, const std::string & /*app*/) {} // app: what groups it on a taskbar
+  virtual void onPlace(std::function<void(const Place &)>) {}
+  static std::unique_ptr<View> make(bool window, const std::string &title, bool hidden = false, Kind kind = Screen);
 };
 
 // This computer's monitors, the main one first. id: ShareOptions::display on a Mac, else the part of the screen it is.

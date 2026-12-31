@@ -5,8 +5,10 @@
 #import <Metal/Metal.h>
 #import <QuartzCore/CAMetalLayer.h>
 #import <VideoToolbox/VideoToolbox.h>
+#include "../hands.h"
 #include "../picture.h"
 #include "../screen.h"
+#include <atomic>
 #include <mutex>
 #include <simd/simd.h>
 
@@ -29,25 +31,146 @@ fragment float4 frag(V v [[stage_in]], texture2d<float> y [[texture(0)]], textur
 // What the window says about itself.
 @interface TDWindow : NSObject <NSWindowDelegate>
 @property(nonatomic, copy) void (^told)(const char *);
+@property(nonatomic, copy) void (^placed)(BOOL last);
+@property(nonatomic, copy) void (^keys)(BOOL has);
 @end
 @implementation TDWindow
+- (void)windowDidMove:(NSNotification *)n {
+  if (self.placed) self.placed(NO);
+}
+- (void)windowDidResize:(NSNotification *)n {
+  if (self.placed) self.placed(NO);
+}
+- (void)windowDidEndLiveResize:(NSNotification *)n {
+  if (self.placed) self.placed(YES);
+}
+- (void)windowDidBecomeKey:(NSNotification *)n {
+  if (self.keys) self.keys(YES);
+}
+- (void)windowDidResignKey:(NSNotification *)n {
+  if (self.keys) self.keys(NO);
+}
 - (BOOL)windowShouldClose:(NSWindow *)w {
   if (self.told) self.told("closed");
   return NO;
 }
 - (void)windowDidMiniaturize:(NSNotification *)n {
   if (self.told) self.told("minimized");
+  if (self.placed) self.placed(NO);
 }
 - (void)windowDidDeminiaturize:(NSNotification *)n {
   if (self.told) self.told("restored");
+  if (self.placed) self.placed(NO);
 }
+@end
+
+// A menu never has the keys; the others do, without a frame too.
+@interface TDPanel : NSWindow
+@property(nonatomic) BOOL menu;
+@end
+@implementation TDPanel
+- (BOOL)canBecomeKeyWindow {
+  return !self.menu;
+}
+- (BOOL)canBecomeMainWindow {
+  return !self.menu;
+}
+@end
+
+// The picture's place, and what the hand does over it.
+@interface TDPicture : NSView
+@property(nonatomic, copy) BOOL (^key)(NSEvent *); // NO: the window may use it
+@property(nonatomic, copy) void (^mouse)(NSEvent *);
+@property(nonatomic, copy) BOOL (^bare)(void); // our own pointer isn't shown over it
+@end
+@implementation TDPicture {
+  NSCursor *_none;
+}
+- (BOOL)isFlipped {
+  return YES;
+}
+- (BOOL)acceptsFirstResponder {
+  return YES;
+}
+- (BOOL)acceptsFirstMouse:(NSEvent *)e {
+  return YES;
+}
+- (BOOL)mouseDownCanMoveWindow {
+  return NO;
+}
+- (void)updateTrackingAreas {
+  for (NSTrackingArea *a in self.trackingAreas.copy) [self removeTrackingArea:a];
+  [self addTrackingArea:[[NSTrackingArea alloc] initWithRect:NSZeroRect
+                                                     options:NSTrackingMouseMoved | NSTrackingMouseEnteredAndExited | NSTrackingCursorUpdate | NSTrackingActiveAlways | NSTrackingInVisibleRect
+                                                       owner:self
+                                                    userInfo:nil]];
+  [super updateTrackingAreas];
+}
+- (void)cursorUpdate:(NSEvent *)e {
+  if (!_none) _none = [[NSCursor alloc] initWithImage:[[NSImage alloc] initWithSize:NSMakeSize(16, 16)] hotSpot:NSZeroPoint];
+  [(self.bare && self.bare() ? _none : NSCursor.arrowCursor) set];
+}
+- (void)keyDown:(NSEvent *)e {
+  if (!self.key || !self.key(e)) [super keyDown:e];
+}
+- (void)keyUp:(NSEvent *)e {
+  if (!self.key || !self.key(e)) [super keyUp:e];
+}
+- (void)flagsChanged:(NSEvent *)e {
+  if (!self.key || !self.key(e)) [super flagsChanged:e];
+}
+- (BOOL)performKeyEquivalent:(NSEvent *)e { // with Command: to the other computer, not to our menu
+  return self.window.isKeyWindow && self.key ? self.key(e) : NO;
+}
+- (void)to:(NSEvent *)e {
+  if (self.mouse) self.mouse(e);
+}
+- (void)mouseMoved:(NSEvent *)e { [self to:e]; }
+- (void)mouseDragged:(NSEvent *)e { [self to:e]; }
+- (void)rightMouseDragged:(NSEvent *)e { [self to:e]; }
+- (void)otherMouseDragged:(NSEvent *)e { [self to:e]; }
+- (void)mouseDown:(NSEvent *)e { [self to:e]; }
+- (void)mouseUp:(NSEvent *)e { [self to:e]; }
+- (void)rightMouseDown:(NSEvent *)e { [self to:e]; }
+- (void)rightMouseUp:(NSEvent *)e { [self to:e]; }
+- (void)otherMouseDown:(NSEvent *)e { [self to:e]; }
+- (void)otherMouseUp:(NSEvent *)e { [self to:e]; }
+- (void)scrollWheel:(NSEvent *)e { [self to:e]; }
 @end
 
 namespace td {
 
+// A Mac's key number as a key's USB number (Carbon's kVK_…). 0: none.
+static int usageOfKey(int k) {
+  static const unsigned char u[0x80] = {
+    0x04, 0x16, 0x07, 0x09, 0x0b, 0x0a, 0x1d, 0x1b, 0x06, 0x19, 0x64, 0x05, 0x14, 0x1a, 0x08, 0x15, // A S D F H G Z X C V § B Q W E R
+    0x1c, 0x17, 0x1e, 0x1f, 0x20, 0x21, 0x23, 0x22, 0x2e, 0x26, 0x24, 0x2d, 0x25, 0x27, 0x30, 0x12, // Y T 1 2 3 4 6 5 = 9 7 - 8 0 ] O
+    0x18, 0x2f, 0x0c, 0x13, 0x28, 0x0f, 0x0d, 0x34, 0x0e, 0x33, 0x31, 0x36, 0x38, 0x11, 0x10, 0x37, // U [ I P Return L J ' K ; \ , / N M .
+    0x2b, 0x2c, 0x35, 0x2a, 0, 0x29, 0xe7, 0xe3, 0xe1, 0x39, 0xe2, 0xe0, 0xe5, 0xe6, 0xe4, 0, // Tab Space ` Delete - Esc ⌘r ⌘ ⇧ ⇪ ⌥ ⌃ ⇧r ⌥r ⌃r fn
+    0x6c, 0x63, 0, 0x55, 0, 0x57, 0, 0x53, 0x80, 0x81, 0x7f, 0x54, 0x58, 0, 0x56, 0x6d, // F17 . - * - + - Clear Vol+ Vol- Mute / Enter - - F18
+    0x6e, 0x67, 0x62, 0x59, 0x5a, 0x5b, 0x5c, 0x5d, 0x5e, 0x5f, 0x6f, 0x60, 0x61, 0x89, 0x87, 0x85, // F19 = 0 1 2 3 4 5 6 7 F20 8 9 ¥ _ ,
+    0x3e, 0x3f, 0x40, 0x3c, 0x41, 0x42, 0x91, 0x44, 0x90, 0x68, 0x6b, 0x69, 0, 0x43, 0x65, 0x45, // F5 F6 F7 F3 F8 F9 Eisu F11 Kana F13 F16 F14 - F10 Menu F12
+    0, 0x6a, 0x49, 0x4a, 0x4b, 0x4c, 0x3d, 0x4d, 0x3b, 0x4e, 0x3a, 0x50, 0x4f, 0x51, 0x52, 0}; // - F15 Help Home PgUp Del F4 End F2 PgDn F1 ← → ↓ ↑
+  return k >= 0 && k < 0x80 ? u[k] : 0;
+}
+// Whether the modifier with this key number is down: AppKit's flags say which of the two (IOLLEvent.h).
+static bool modifierDown(int k, NSEventModifierFlags f) {
+  switch (k) {
+    case 0x37: return f & 0x08;
+    case 0x36: return f & 0x10;
+    case 0x38: return f & 0x02;
+    case 0x3c: return f & 0x04;
+    case 0x3a: return f & 0x20;
+    case 0x3d: return f & 0x40;
+    case 0x3b: return f & 0x01;
+    case 0x3e: return f & 0x2000;
+  }
+  return false;
+}
+
 class MacView final : public View {
 public:
-  MacView(bool window, const std::string &title, bool hidden) {
+  MacView(bool window, const std::string &title, bool hidden, Kind kind) : kind_(kind) {
     if (!window) return;
     device_ = MTLCreateSystemDefaultDevice();
     if (!device_) return;
@@ -69,21 +192,32 @@ public:
     CGColorSpaceRef space = CGColorSpaceCreateWithName(kCGColorSpaceITUR_709);
     layer_.colorspace = space;
     CGColorSpaceRelease(space);
-    window_ = [[NSWindow alloc] initWithContentRect:NSMakeRect(80, 80, 960, 600)
-                                          styleMask:NSWindowStyleMaskTitled | NSWindowStyleMaskClosable | NSWindowStyleMaskMiniaturizable | NSWindowStyleMaskResizable
-                                            backing:NSBackingStoreBuffered defer:NO];
+    // All of the picture, in its shape; what's left over stays black.
+    layer_.contentsGravity = kCAGravityResizeAspect;
+    layer_.backgroundColor = CGColorGetConstantColor(kCGColorBlack);
+    window_ = [[TDPanel alloc] initWithContentRect:NSMakeRect(80, 80, 960, 600)
+                                         styleMask:kind == Menu ? NSWindowStyleMaskBorderless
+                                                                : NSWindowStyleMaskTitled | NSWindowStyleMaskClosable | NSWindowStyleMaskMiniaturizable | NSWindowStyleMaskResizable
+                                           backing:NSBackingStoreBuffered defer:NO];
+    window_.menu = kind == Menu;
+    if (kind == Menu) window_.level = NSPopUpMenuWindowLevel, window_.hasShadow = YES;
+    window_.contentView = picture_ = [TDPicture new];
+    window_.initialFirstResponder = picture_;
     window_.title = @(title.c_str());
     window_.releasedWhenClosed = NO;
     window_.collectionBehavior = NSWindowCollectionBehaviorFullScreenPrimary;
-    window_.contentView.layer = layer_;
-    window_.contentView.wantsLayer = YES;
-    if (!hidden) [window_ makeKeyAndOrderFront:nil];
+    picture_.layer = layer_;
+    picture_.wantsLayer = YES;
+    listen();
+    if (!hidden && kind == Screen) [window_ makeKeyAndOrderFront:nil];
   }
 
   ~MacView() override {
     std::lock_guard<std::mutex> l(m_);
     closeDecoder();
     if (cache_) CFRelease(cache_);
+    if (ups_) [NSEvent removeMonitor:ups_];
+    picture_.key = nil, picture_.mouse = nil, picture_.bare = nil;
     window_.delegate = nil;
     [window_ orderOut:nil];
   }
@@ -107,14 +241,46 @@ public:
       }
     }
   }
-  // These three on the main thread, as AppKit wants.
+  // From here to frame() on the main thread, as AppKit wants.
   void onWindow(std::function<void(const char *)> fn) override {
     if (!window_) return fn("failed");
-    delegate_ = [TDWindow new];
     delegate_.told = ^(const char *what) { fn(what); };
-    window_.delegate = delegate_;
     fn("shown");
   }
+  void onHand(std::function<void(const Hand &)> fn) override { hands_.say = fn; }
+  void input(bool on) override {
+    hands_.on(on);
+    [window_ invalidateCursorRectsForView:picture_];
+  }
+  void place(int x, int y, int w, int h, bool first) override {
+    if (!window_) return;
+    // From the top of the first monitor, as today's; AppKit counts from its bottom.
+    const CGFloat top = NSScreen.screens.firstObject.frame.size.height;
+    NSRect r = [window_ frameRectForContentRect:NSMakeRect(0, 0, w, h)];
+    const NSRect now = window_.frame;
+    const bool moves = first || kind_ == Menu;
+    r.origin.x = moves ? x : now.origin.x;
+    r.origin.y = moves ? top - y - r.size.height : now.origin.y + now.size.height - r.size.height;
+    [window_ setFrame:r display:YES];
+    if (!first) return;
+    there_ = true;
+    if (kind_ == Menu) [window_ orderFrontRegardless];
+    else [NSApp activateIgnoringOtherApps:YES], [window_ makeKeyAndOrderFront:nil];
+    where(false);
+  }
+  void most(int w, int h) override { window_.contentMaxSize = w > 0 && h > 0 ? NSMakeSize(w, h) : NSMakeSize(CGFLOAT_MAX, CGFLOAT_MAX); }
+  void icon(int w, int h, const std::string &bgra, const std::string &) override { // the Dock's, which this program has to itself
+    if (w < 1 || h < 1 || w > 1024 || h > 1024 || bgra.size() != size_t(w) * h * 4) return;
+    NSBitmapImageRep *rep = [[NSBitmapImageRep alloc] initWithBitmapDataPlanes:nullptr pixelsWide:w pixelsHigh:h bitsPerSample:8 samplesPerPixel:4 hasAlpha:YES isPlanar:NO
+                                                                colorSpaceName:NSDeviceRGBColorSpace bitmapFormat:NSBitmapFormatAlphaNonpremultiplied bytesPerRow:w * 4 bitsPerPixel:32];
+    unsigned char *to = rep.bitmapData;
+    if (!to) return;
+    for (size_t i = 0; i < bgra.size(); i += 4) to[i] = uint8_t(bgra[i + 2]), to[i + 1] = uint8_t(bgra[i + 1]), to[i + 2] = uint8_t(bgra[i]), to[i + 3] = uint8_t(bgra[i + 3]);
+    NSImage *i = [[NSImage alloc] initWithSize:NSMakeSize(w, h)];
+    [i addRepresentation:rep];
+    NSApp.applicationIconImage = i;
+  }
+  void onPlace(std::function<void(const Place &)> fn) override { placed_ = fn; }
   void title(const std::string &t) override { window_.title = @(t.c_str()) ?: @"TwinDesk"; }
   void front() override {
     [window_ deminiaturize:nil];
@@ -156,6 +322,73 @@ public:
   }
 
 private:
+  // ---- the hand, on the main thread ----
+
+  void listen() {
+    delegate_ = [TDWindow new];
+    delegate_.placed = ^(BOOL last) { where(last); };
+    delegate_.keys = ^(BOOL has) { if (kind_ != Menu) hands_.focus(has); };
+    window_.delegate = delegate_;
+    picture_.key = ^BOOL(NSEvent *e) { return key(e); };
+    picture_.mouse = ^(NSEvent *e) { mouse(e); };
+    picture_.bare = ^BOOL {
+      const NSPoint p = [picture_ convertPoint:window_.mouseLocationOutsideOfEventStream fromView:nil];
+      return kind_ == Screen && hands_.over(p.x, p.y, box());
+    };
+    // AppKit keeps a key let go of with Command down to itself.
+    ups_ = [NSEvent addLocalMonitorForEventsMatchingMask:NSEventMaskKeyUp handler:^NSEvent *(NSEvent *e) {
+      return e.window == window_ && (e.modifierFlags & NSEventModifierFlagCommand) && key(e) ? nil : e;
+    }];
+  }
+  Hands::Box box() const {
+    const NSSize s = picture_.bounds.size;
+    const uint64_t p = size_;
+    return {s.width, s.height, double(p >> 32), double(uint32_t(p))};
+  }
+  bool key(NSEvent *e) {
+    const std::string code = keyOfUsage(usageOfKey(e.keyCode));
+    if (e.type == NSEventTypeFlagsChanged) {
+      if (code != "CapsLock") return hands_.key(code, modifierDown(e.keyCode, e.modifierFlags));
+      hands_.key(code, true); // a whole tap each time: the Mac tells of it being on or off
+      return hands_.key(code, false);
+    }
+    const bool down = e.type == NSEventTypeKeyDown;
+    if (code == "F11" && kind_ == Screen) {
+      if (down && !e.isARepeat) [window_ toggleFullScreen:nil];
+      return true;
+    }
+    return hands_.key(code, down);
+  }
+  void mouse(NSEvent *e) {
+    const NSPoint p = [picture_ convertPoint:e.locationInWindow fromView:nil];
+    const auto b = box();
+    const auto which = [&] { return e.type == NSEventTypeRightMouseDown || e.type == NSEventTypeRightMouseUp ? 1 : e.type == NSEventTypeLeftMouseDown || e.type == NSEventTypeLeftMouseUp ? 0 : int(e.buttonNumber); };
+    switch (e.type) {
+      case NSEventTypeLeftMouseDown:
+      case NSEventTypeRightMouseDown:
+      case NSEventTypeOtherMouseDown: return hands_.button(which(), true, p.x, p.y, b);
+      case NSEventTypeLeftMouseUp:
+      case NSEventTypeRightMouseUp:
+      case NSEventTypeOtherMouseUp: return hands_.button(which(), false, p.x, p.y, b);
+      case NSEventTypeScrollWheel: {
+        const double by = e.hasPreciseScrollingDeltas ? 1 : 40; // a wheel's notch, as in a page
+        return hands_.wheel(-e.scrollingDeltaX * by, -e.scrollingDeltaY * by, p.x, p.y, b);
+      }
+      default: return hands_.move(p.x, p.y, b), hands_.flush(); // macOS has put the places since the last picture together already
+    }
+  }
+  void where(bool last) {
+    if (kind_ == Screen || !there_ || !placed_) return;
+    const NSRect out = window_.frame, in = [window_ contentRectForFrameRect:out];
+    const CGFloat top = NSScreen.screens.firstObject.frame.size.height;
+    Place p;
+    p.min = window_.miniaturized, p.last = last, p.window = uint64_t(window_.windowNumber);
+    p.x = int(in.origin.x), p.y = int(top - in.origin.y - in.size.height), p.w = int(in.size.width), p.h = int(in.size.height);
+    p.left = int(in.origin.x - out.origin.x), p.right = int(out.size.width - in.size.width) - p.left;
+    p.bottom = int(in.origin.y - out.origin.y), p.top = int(out.size.height - in.size.height) - p.bottom;
+    placed_(p);
+  }
+
   bool openDecoder(const Picture &p, const std::vector<Nal> &all) {
     std::vector<const uint8_t *> sets;
     std::vector<size_t> sizes;
@@ -194,6 +427,7 @@ private:
   static void decodedOne(void *ctx, void *ref, OSStatus status, VTDecodeInfoFlags, CVImageBufferRef img, CMTime, CMTime) {
     auto *self = static_cast<MacView *>(ctx);
     if (status != noErr || !img) return;
+    self->size_ = uint64_t(CVPixelBufferGetWidth(img)) << 32 | uint32_t(CVPixelBufferGetHeight(img));
     if (self->pipeline_) self->draw(img);
     if (self->pixels) self->hand(img);
     if (self->decoded) self->decoded(uint32_t(uintptr_t(ref)), (int)CVPixelBufferGetWidth(img), (int)CVPixelBufferGetHeight(img));
@@ -255,10 +489,17 @@ private:
   id<MTLRenderPipelineState> pipeline_ = nil;
   CVMetalTextureCacheRef cache_ = nullptr;
   CAMetalLayer *layer_ = nil;
-  NSWindow *window_ = nil;
+  TDPanel *window_ = nil;
+  TDPicture *picture_ = nil;
+  id ups_ = nil;
+  const Kind kind_;
+  Hands hands_;
+  std::function<void(const Place &)> placed_;
+  std::atomic<uint64_t> size_{0}; // the picture's
+  bool there_ = false;
   TDWindow *delegate_ = nil;
 };
 
-std::unique_ptr<View> View::make(bool window, const std::string &title, bool hidden) { return std::make_unique<MacView>(window, title, hidden); }
+std::unique_ptr<View> View::make(bool window, const std::string &title, bool hidden, Kind kind) { return std::make_unique<MacView>(window, title, hidden, kind); }
 
 } // namespace td

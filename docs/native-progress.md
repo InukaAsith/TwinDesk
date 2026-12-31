@@ -315,6 +315,8 @@ None of this runs in the app people have: the engine there is still JavaScript i
 **31 December 2026: every branch looked through (90), also by what's in the files.** What had no C++ anywhere is shared out like this. Whoever starts one writes *started*, whoever
 finishes one *ready to merge*, in its row and in the same push.
 
+**Since the evening of 31 December the main agent has every row below** (the owner: the other agent isn't there any more). Nobody else starts one.
+
 | Part | Today's code | Whose |
 |---|---|---|
 | 1. Mesh managers | `shared/{mesh-mgr,mesh-view,mesh-layout-api}.js` | `native-rest` started |

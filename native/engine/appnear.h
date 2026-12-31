@@ -29,6 +29,7 @@ public:
     std::function<void(const Json &text)> popup;
     std::function<void()> bluetoothOff, wifiDown; // before either ends: a phone that goes with it wasn't carried away
     std::function<bool()> watching, sharing;                  // a screen of the other device's, ours
+    std::function<bool()> apps;           // a window of another computer's app is open; may be missing
     std::function<bool()> folders;        // a network folder is, or is on its way
     std::function<void()> policy, stopSharing;
     std::function<void(bool)> inputOver;                      // the mouse and keys go through Bluetooth beside the network

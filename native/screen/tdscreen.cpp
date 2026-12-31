@@ -8,6 +8,8 @@
 //                       showing, stats, window, focus {on}, failed, and in.* (the mouse and keys over it) while input is on
 //   tdscreen portal     Wayland's screen picker, for as long as a screen is picked (linux/portal.h)
 //   tdscreen view hidden   the same, the window not there before `front`; told full {on} and top {on} too
+//   tdscreen view app   another computer's app, or `view menu`, a menu of one: there once told {op:'place', first, x, y, w, h}; told most, icon
+//                       too, and says place (screen.h)
 //   tdscreen camera     a web device's camera: told rtc.offer, rtc.ice, stream.stop and {op:'camera', vcam, rotate, mirror};
 //                       says rtc.answer, rtc.ice, line {state}, preview {jpeg} (base64, 12 a second) and, while vcam is
 //                       on, ring {name} once and frame {n} up to 30 a second: where in it the picture is (camring.h, camout.h)
@@ -220,7 +222,10 @@ private:
 
 class Viewer {
 public:
-  explicit Viewer(bool hidden) : view_(View::make(true, "TwinDesk", hidden)) {
+  explicit Viewer(bool hidden, View::Kind kind = View::Screen) : app_(kind != View::Screen), view_(View::make(true, "TwinDesk", hidden, kind)) {
+    view_->onPlace([](const View::Place &p) {
+      say({{"say", "place"}, {"x", p.x}, {"y", p.y}, {"w", p.w}, {"h", p.h}, {"left", p.left}, {"top", p.top}, {"right", p.right}, {"bottom", p.bottom}, {"min", p.min}, {"last", p.last}, {"window", std::to_string(p.window)}});
+    });
     view_->onWindow([this](const char *what) {
       say({{"say", "window"}, {"what", what}});
       if (!strcmp(what, "failed")) over_ = true;
@@ -265,6 +270,9 @@ public:
     else if (op.is("full")) view_->full(m["on"].yes());
     else if (op.is("top")) view_->top(m["on"].yes());
     else if (op.is("input")) view_->input(m["on"].yes());
+    else if (op.is("place")) view_->place(m["x"].i(), m["y"].i(), m["w"].i(), m["h"].i(), m["first"].yes());
+    else if (op.is("most")) view_->most(m["w"].i(), m["h"].i());
+    else if (op.is("icon")) view_->icon(m["w"].i(), m["h"].i(), js::unbase64(m["px"].s()), m["app"].s());
     else if (op.is("audio")) sound_.volume(m["on"].yes(), m["volume"].num(1));
   }
   void tick() {
@@ -310,6 +318,7 @@ private:
       return say({{"say", "failed"}, {"session", session_.load()}, {"error", "no socket"}});
     }
     line_ = {};
+    if (app_) view_->input(true);
     say({{"say", "ready"}, {"session", session_.load()}, {"port", int(tds_port(tds_))}});
   }
   void offer(const Json &m) {
@@ -319,10 +328,12 @@ private:
       std::lock_guard<std::mutex> l(m_);
       waiting_ = true, w_ = h_ = pictures_ = refused_ = 0;
     }
+    if (app_) view_->input(true);
     rtc_ = true;
     watching_ = std::make_unique<RtcViewer>(*view_, sound_, m, m["steady"].yes(), say);
   }
   void leave() {
+    if (app_) view_->input(false);
     watching_.reset(), rtc_ = false;
     if (tds_) tds_close(tds_); // after it no callback runs
     tds_ = nullptr, rx_ = nullptr;
@@ -331,6 +342,7 @@ private:
     waiting_ = false;
   }
 
+  const bool app_; // another computer's app, not its screen: input goes with the session
   ScreenSoundIn sound_;
   std::unique_ptr<RtcViewer> watching_; // through WebRTC
   std::atomic<bool> rtc_{false};
@@ -425,7 +437,8 @@ int main(int argc, char **argv) {
     Sharer s;
     runProgram([&](const std::string &l) { s.line(l); }, [&] { s.tick(); }, [&] { return s.over(); });
   } else if (what == "view") {
-    Viewer v(argc > 2 && !strcmp(argv[2], "hidden"));
+    const std::string how = argc > 2 ? argv[2] : "";
+    Viewer v(how == "hidden", how == "app" ? View::App : how == "menu" ? View::Menu : View::Screen);
     runProgram([&](const std::string &l) { v.line(l); }, [&] { v.tick(); }, [&] { return v.over(); });
 #ifdef __linux__
   } else if (what == "portal") {

@@ -1,6 +1,7 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
 #include "screens.h"
 #include "crypto.h"
+#include "screencodec.h"
 #include <cstdlib>
 #include <cstring>
 
@@ -105,7 +106,7 @@ bool Screens::ours(const Json &m) {
 }
 
 void Screens::welcome() {
-  noTds_ = false, broke_ = 0;
+  noTds_ = windowsTds_ = false, broke_ = 0;
   pcScreen_.welcome();
   screen_.welcome();
   pcScreen_.sendState();
@@ -121,12 +122,22 @@ void Screens::closed() {
 void Screens::message(const Json &m, const void *ws) {
   const Json &t = m["t"];
   if (t.is("tds.offer")) return offer(m);
+  if (t.is("tds.answer") || t.is("tds.leave")) {
+    if (const auto w = windows_.find(m["session"].i()); w != windows_.end() && !w->second.key.empty()) {
+      const int s = w->first;
+      if (m["n"] && !m["n"].is(w->second.n)) return; // of the try before
+      if (t.is("tds.answer")) return port(m) ? w->second.child->say({{"op", "peer"}, {"session", s}, {"ip", on_.address()}, {"port", m["port"]}}) : void();
+      if (m["why"]) return windowAgain(s, m["why"].s());
+      toWin(Json{{"t", "stop"}, {"session", s}}); // it's closed there
+      return on_.windowState ? on_.windowState(s, "failed", "") : void();
+    }
+  }
   if (t.is("tds.answer")) {
     if (sharer_ && port(m) && m["session"].is(sending_)) sharer_->say({{"op", "peer"}, {"ip", on_.address()}, {"port", m["port"]}});
     return;
   }
   if (t.is("tds.leave")) {
-    if (sending_ && m["session"].is(sending_)) ended(sending_, "failed", "The other device doesn’t get the picture", m["why"] && noWay());
+    if (sending_ && m["session"].is(sending_)) ended(sending_, "failed", "The other device doesn’t get the picture", m["why"] && noWay(live_));
     return;
   }
   if (t.is("tds.stop")) {
@@ -238,7 +249,7 @@ void Screens::sharerSaid(int s, const Json &m) {
     pcScreen_.senderStats(s, out_);
   } else if (m["say"].is("failed")) {
     const bool capture = m["why"].is("capture");
-    const bool other = !capture && noWay();
+    const bool other = !capture && noWay(live_);
     const std::string error = capture ? "Capturing: " + m["error"].s() : m["error"].s();
     loop_.post([this, alive = alive_, s, error, other, over = capture && live_] { if (*alive) ended(s, over ? "ended" : "failed", error, other); });
   }
@@ -271,11 +282,14 @@ void Screens::stats(int s, const Json &m) {
 }
 
 // A line that never came up won't the next time. One that broke gets another try; twice within a minute, it isn't to be relied on.
-bool Screens::noWay() {
+// Several windows' lines break at once: that's one time.
+bool Screens::noWay(bool live) {
   const int64_t now = loop_.now(), last = broke_;
-  if (live_) broke_ = now;
-  if (live_ && (!last || now - last > 60000)) return false;
-  if (!noTds_ && on_.log) on_.log("TdStream doesn’t get through here: WebRTC from now on");
+  if (noTds_) return true;
+  if (live && last && now - last < 3000) return false;
+  if (live) broke_ = now;
+  if (live && (!last || now - last > 60000)) return false;
+  if (on_.log) on_.log("TdStream doesn’t get through here: WebRTC from now on");
   return noTds_ = true;
 }
 
@@ -296,6 +310,51 @@ void Screens::stop(int s, bool tell) {
   sharer_.reset();
   out_ = Json();
   if (tell && on_.connected()) on_.send({{"t", "tds.stop"}, {"session", s}});
+}
+
+// ---- apps' windows, as the screen: TdStream, and WebRTC where it finds no way ----
+
+int Screens::window(const Json &opts) {
+  if (!windowsTds_ || noTds_ || !on_.tds() || on_.config().webrtc) return sender_.start(opts);
+  const int s = sender_.start(opts, 0, false);
+  toWin(windowStart(s, opts));
+  return s;
+}
+Json Screens::windowStart(int s, const Json &opts) {
+  Json m = opts;
+  m.set("t", "start"), m.set("session", s), m.set("key", randomHex(32)), m.set("strict", true);
+  m.set("h265", screencodec::mode(on_.config().codec) != "h264");
+  return m;
+}
+void Screens::windowSaid(int s, const Json &m) {
+  const auto w = windows_.find(s);
+  if (w == windows_.end() || w->second.key.empty()) return;
+  Sending &x = w->second;
+  const Json &say = m["say"];
+  if (say.is("ready") && port(m)) {
+    on_.send({{"t", "tds.offer"}, {"kind", "window"}, {"wid", x.opts["offer"]["wid"]}, {"session", s}, {"n", x.n}, {"port", m["port"]}, {"key", x.key}});
+    if (on_.windowState) on_.windowState(s, "connecting", "");
+  } else if (say.is("live")) {
+    x.live = true;
+    if (on_.log) on_.log("TdStream " + std::to_string(s) + " live: a window");
+    if (on_.windowState) on_.windowState(s, "live", "");
+  } else if (say.is("stats")) {
+    if (on_.windowStats) on_.windowStats(s, m);
+  } else if (say.is("failed")) {
+    if (!m["why"].is("capture")) return windowAgain(s, m["error"].s());
+    if (on_.windowState) on_.windowState(s, x.live ? "ended" : "failed", "Capturing: " + m["error"].s());
+  }
+}
+void Screens::windowAgain(int s, const std::string &why) {
+  const auto w = windows_.find(s);
+  if (w == windows_.end()) return;
+  Json opts = w->second.opts;
+  opts.erase("key");
+  const bool other = noWay(w->second.live);
+  if (on_.log) on_.log("TdStream " + std::to_string(s) + ", a window, failed: " + why);
+  toWin(Json{{"t", "stop"}, {"session", s}});
+  if (!sender_.live(s)) return;
+  other ? void(sender_.start(opts, s)) : toWin(windowStart(s, opts));
 }
 
 // Through WebRTC. One program for each session, from its start to its stop.
@@ -329,17 +388,23 @@ void Screens::toWin(const Json &m) {
   }
   if (m["t"].is("start")) {
     // What it says comes a turn later: it may end the session, and with it the Child that is speaking.
-    const auto from = [this, alive = alive_](const Json &x) { loop_.post([this, alive, x] { if (*alive) sender_.fromWin(x); }); };
+    const auto n = std::make_shared<int>(0); // which program; when it ends, every session in it did
+    const auto from = [this, n, alive = alive_](const Json &x) { loop_.post([this, n, alive, x] {
+      const auto w = *alive ? windows_.find(x["session"].i()) : windows_.end();
+      if (w == windows_.end() || w->second.number != *n) return; // the session goes on in another by now
+      x["say"] ? windowSaid(w->first, x) : sender_.fromWin(x);
+    }); };
     Json x = m;
     source(x, m["sourceId"].s());
     const bool app = m["offer"]["kind"].is("window");
     if (const auto over = windows_.find(m["kdeParent"].i()); m["kdeWindow"] && over != windows_.end()) windows_[s] = over->second;
     else {
-      const auto n = std::make_shared<int>(0); // which one ended: every session in it did
       windows_[s] = {std::make_shared<Child>(loop_, std::vector<std::string>{program_, "share"}, from, [this, from, n] {
         for (const auto &[k, w] : windows_) if (w.number == *n) from(Json{{"session", k}, {"status", "ended"}, {"error", "Capturing: it stopped"}});
       }), app, *n = ++children_};
     }
+    Sending &now = windows_[s];
+    now.key = m["key"].s(), now.n = ++tries_, now.live = false, now.opts = m; // a menu's has its window's until here
     if (m["kdeWindow"]) x.set("kdeCapture", on_.kdeCapture ? on_.kdeCapture() : "");
     if (!app) x.set("rect", Json{{"x", rect_.x}, {"y", rect_.y}, {"w", rect_.w}, {"h", rect_.h}});
     return windows_[s].child->say(x);
