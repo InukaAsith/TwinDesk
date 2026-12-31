@@ -82,7 +82,7 @@ public:
     bool dockSwipes = true, gestureKeys = false; // the Mac's
     State state;
     Helper::Options helper;  // its functions run on input's thread
-    // What drives a phone (phonedrive.h), made and let go of on input's thread. What it returns takes the place of Hooks::phone;
+    // What drives a phone (appandroid.cpp's Hand), made and let go of on input's thread. What it returns takes the place of Hooks::phone;
     // `back`: what it answers for the phone, which the crossing gets after what's running now.
     using Bridge = std::function<void(const Json &m, const std::string &id)>;
     std::function<Bridge(Loop &loop, Bridge back)> phone;

@@ -39,13 +39,14 @@ public:
     std::vector<std::pair<std::string, std::string>> query;
     Box at;
     std::string title = "TwinDesk", background = "#ffffff", type, icon; // icon: a PNG in base64
-    bool transparent = false, top = false, taskbar = true, focusable = true, resizable = true, minimizable = true, maximizable = true, shadow = true, autoplay = false, frame = false;
-    Json min = Json::List{0, 0};
+    bool transparent = false, top = false, taskbar = true, focusable = true, resizable = true, minimizable = true, maximizable = true, shadow = true, autoplay = false, frame = false, inside = false; // inside: `at` is without its frame
+    Json min = Json::List{0, 0}, bar; // bar: Windows' minimize, maximize and close over the page: {color, symbol, height, min, max}
   };
   struct Heard {
     std::function<void(const std::string &channel, const Json &args)> said;    // ipcRenderer.send
     std::function<void(const std::string &channel, const Json &args, std::function<void(const Json &)> answer)> asked; // invoke; may be missing
     std::function<void(const std::string &what, const Json &m)> happened;      // load (m.at), state, closed (it's gone already), drop…; may be missing
+    std::function<bool()> closing; // its X: false, it stays. May be missing
   };
   // One of them. Deleted: closed, and nothing more is heard of it.
   class Page {
@@ -98,9 +99,9 @@ public:
     pages_[p->id] = p.get();
     std::string bridge = read(app_ / ".." / "native" / "shell" / "page" / "bridge.js");
     bridge.erase(bridge.find_last_not_of(" \r\n\t") + 1);
-    const Json env{{"platform", os}, {"arch", "x64"}, {"edges", edges}, {"log", true}, {"bar", Json()}};
+    const Json env{{"platform", os}, {"arch", "x64"}, {"edges", edges}, {"log", true}, {"bar", w.bar}};
     window_.send("win.new", Json{{"id", p->id}, {"x", w.at.x}, {"y", w.at.y}, {"width", w.at.w}, {"height", w.at.h}, {"title", w.title}, {"frame", w.frame}, {"titleBarStyle", ""}, {"transparent", w.transparent},
-      {"background", w.transparent ? "" : w.background}, {"top", w.top}, {"skipTaskbar", !w.taskbar}, {"focusable", w.focusable}, {"resizable", w.resizable}, {"minimizable", w.minimizable}, {"maximizable", w.maximizable}, {"contentSize", false},
+      {"background", w.transparent ? "" : w.background}, {"top", w.top}, {"skipTaskbar", !w.taskbar}, {"focusable", w.focusable}, {"resizable", w.resizable}, {"minimizable", w.minimizable}, {"maximizable", w.maximizable}, {"contentSize", w.inside},
       {"min", w.min}, {"max", Json::List{0, 0}}, {"type", w.type}, {"shadow", w.shadow}, {"parent", 0}, {"modal", false}, {"icon", w.icon}, {"partition", ""}, {"autoplay", w.autoplay}, {"throttle", !w.autoplay}, {"token", p->token_},
       {"script", bridge + "(" + Json(p->token_).text() + "," + env.text() + ",[function(require,process,exports,module){" + read(w.preload) + "\n}]);"}});
     if (w.top) p->set("top", Json{{"on", true}, {"level", "pop-up-menu"}});
@@ -121,7 +122,7 @@ public:
       if (!Json::parse(m["m"].s(), a)) return true;
       const std::string &kind = a.at(0).s();
       if (kind == "send") h->said(a.at(1).s(), a.at(2));
-      else if (kind == "close") closed(id);
+      else if (kind == "close") h->closing && !h->closing() ? void() : closed(id);
       else if (kind == "invoke") {
         const Json r = a.at(3);
         const auto back = [this, id, r](const Json &v) { if (const auto p = pages_.find(id); p != pages_.end()) p->second->in(Json{{"r", r}, {"v", v}}); };
@@ -129,6 +130,7 @@ public:
       } else if (h->happened) h->happened(kind, a); // log, min, zoom
       return true;
     }
+    if (e == "close" && h->closing && !h->closing()) return true;
     if (e == "close" || e == "crashed") return closed(id), true;
     if (e == "state") {
       const Json &b = m["bounds"];
