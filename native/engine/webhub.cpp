@@ -441,7 +441,7 @@ void WebHub::message(const P &p, const Json &m) {
     const S nonce = std::exchange(p->nonce, ""); // one answer per socket
     const bool ok = d && (m["proof"].kind() == Json::String ? !nonce.empty() && uri::same(m["proof"].s(), hmac((*d)["keyHash"].s(), nonce)) : m["key"].kind() == Json::String && uri::same(sha256Hex(m["key"].s()), (*d)["keyHash"].s()));
     if (!ok) return to(p, Json{{"t", "unknown"}});
-    return welcome(p, m["id"].s(), m, "");
+    return welcome(p, m["id"].s(), m, js::orNone(m["key"]));
   }
   Json *const live = dev(p->dev);
   if (!live) return p->s->close(4001, "forgotten");
@@ -797,19 +797,34 @@ Json WebHub::item(const S &id, const S &item) {
   return x ? *x : Json();
 }
 void WebHub::sendText(const S &id, const S &text) {
-  if (const S t = js::trim(js::cut(text, 20000)); !t.empty() && dev(id)) chatAdd(id, Json{{"from", "pc"}, {"text", t}});
+  const S t = js::trim(js::cut(text, 20000));
+  if (t.empty() || !dev(id)) return;
+  batches_.push_back(std::make_shared<Batch>(Batch{id, {Json{{"from", "pc"}, {"text", t}}}, true}));
+  sendNext();
 }
 void WebHub::sendFiles(const S &id, const std::vector<S> &paths, bool drop) { // to its Files page, or into the conversation. No folders: a phone saves files
   if (!dev(id)) return;
-  disk_.run([this, alive = std::weak_ptr<bool>(alive_), id, drop, l = std::vector<S>(paths.begin(), paths.begin() + ptrdiff_t(std::min<size_t>(paths.size(), 200)))]() -> std::function<void()> {
+  const auto b = std::make_shared<Batch>();
+  b->dev = id;
+  batches_.push_back(b);
+  disk_.run([this, alive = std::weak_ptr<bool>(alive_), b, drop, l = std::vector<S>(paths.begin(), paths.begin() + ptrdiff_t(std::min<size_t>(paths.size(), 200)))]() -> std::function<void()> {
     std::vector<Json> o;
     std::error_code e;
-    for (const S &p : l) if (fs::is_regular_file(fs::u8path(p), e)) o.push_back(Json{{"name", places::base(p)}, {"size", uint64_t(fs::file_size(fs::u8path(p), e))}, {"path", p}});
-    return [this, alive, id, drop, o] {
-      if (alive.expired() || !dev(id)) return;
-      for (const Json &f : o) chatAdd(id, Json{{"from", "pc"}, {"kind", drop ? "drop" : "files"}, {"file", f}});
+    for (const S &p : l) if (fs::is_regular_file(fs::u8path(p), e))
+      o.push_back(Json{{"from", "pc"}, {"kind", drop ? "drop" : "files"}, {"file", Json{{"name", places::base(p)}, {"size", uint64_t(fs::file_size(fs::u8path(p), e))}, {"path", p}}}});
+    return [this, alive, b, o] {
+      if (alive.expired()) return;
+      b->items = o, b->ready = true;
+      sendNext();
     };
   });
+}
+void WebHub::sendNext() {
+  while (!batches_.empty() && batches_.front()->ready) {
+    const auto b = batches_.front();
+    batches_.pop_front();
+    if (dev(b->dev)) for (const Json &x : b->items) chatAdd(b->dev, x);
+  }
 }
 void WebHub::clearChat(const S &id) { // its messages and files; a Files page's transfers stay
   Json keep = Json::List{}, items = Json::List{};

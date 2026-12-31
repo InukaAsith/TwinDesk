@@ -27,7 +27,7 @@ int main(int argc, char **argv) {
     h.image = [&](const std::string &p, const Json &d) { say(Json::List{"image", p, d["name"]}); };
     h.wantNotifs = [&](bool on) { say(Json::List{"want", on}); };
     h.devCan = [] { return Json{{"ring", true}, {"lock", false}}; };
-    h.devState = [&](std::function<void(Json)> fn) { loop.post([&, fn] { fn(dev); }); };
+    h.devState = [&](std::function<void(Json)> fn) { fn(dev); };
     h.devDo = [&](const Json &m, std::function<void(const std::string &)> fn) { say(Json::List{"do", m}), fn(m["do"].is("lock") ? "It can’t be locked" : ""); };
     h.smb = [&] { return smb; };
     h.media = [&] { return media; };

@@ -34,7 +34,8 @@ if (process.argv[2] === 'js') { // ---- today's, as test/webhub.cpp ----
   });
   const bus = (name, b, kinds) => { const e = b.emit; b.emit = function (t, ...a) { if (t === 'closed') say(name + '.closed', b.current); else if (kinds.test(t)) say(name, a[0], b.current); return e.call(this, t, ...a); }; };
   bus('remote', hub.remoteBus, /^t:remote\./), bus('input', hub.inBus, /^t:in\./);
-  bus('deck', hub.deckBus, /^t:deck\./);
+  let deckOn = false, heard = false;
+  { const e = hub.deckBus.emit; hub.deckBus.emit = function (t, ...a) { if (deckOn && (t === 'closed' || t.startsWith('t:deck.'))) t === 'closed' ? say('deck.closed', this.current) : say('deck', a[0], this.current); return e.call(this, t, ...a); }; }
   const pn = hub.pluginNet;
   pn.message = (m, d) => say('plugin', m, d);
   pn.up = (d) => pn.send(d, { t: 'plugin.ph', k: 'pages', pages: [{ p: 'clock', title: 'Clock', html: 'a b/index.html', files: ['x'] }], scenes: 1 });
@@ -47,15 +48,17 @@ if (process.argv[2] === 'js') { // ---- today's, as test/webhub.cpp ----
     stopScreen: (x) => hub.stopScreen(x || null), text: (x, y) => hub.sendText(x, y), files: (x, y, z) => hub.sendFiles(x, y, z ? 'drop' : 'files'), delete: (x, y) => hub.deleteItem(x, y), clear: (x) => hub.clearChat(x),
     copy: (x) => { clip = x; }, readable: (x) => { readable = x; }, notif: (x) => notifs.emit('notif', x), captured: (x) => capture.emit('out', x), status: (x) => capture.emit('status', x), recv: (x, y) => camRecv.emit('out', x, y),
     media: (x) => { playing = x; media.emit('change'); }, smb: (x) => { smb = x; }, flick: (x) => { flick = x; },
-    deck: (x) => (x ? hub.deckBus.on('t:deck.hello', on) : hub.deckBus.removeListener('t:deck.hello', on)),
+    deck: (x) => (deckOn = x, x ? hub.deckBus.on('t:deck.hello', on) : hub.deckBus.removeListener('t:deck.hello', on)),
     apps: () => {
-      hub.appsBus.make = (b) => {
-        say('apps.make');
+      hub.appsBus.make = () => (say('apps.make'), { shutdown: () => say('apps.shutdown') });
+      if (heard) return;
+      heard = true;
+      {
+        const b = hub.appsBus;
         b.on('client', (c) => say('apps.client', c)), b.on('closed', () => say('apps.closed'));
         const e = b.emit;
         b.emit = function (t, ...a) { if (t.startsWith('t:')) say('apps', a[0]); return e.call(this, t, ...a); };
-        return { shutdown: () => say('apps.shutdown') };
-      };
+      }
     },
     appsSend: (x) => hub.appsBus.send(x), appsShutdown: () => hub.appsBus.shutdown(), pluginSend: (x, y) => say('sent', pn.send(x, y)), roots: () => {},
   };
@@ -67,7 +70,7 @@ const WS = require(path.join(__dirname, '..', 'out', 'node_modules', 'ws'));
 const [program, steps = 250, seed = Date.now() % 1000000] = process.argv.slice(2);
 const top = fs.mkdtempSync(path.join(os.tmpdir(), 'td-webhub-'));
 process.on('exit', () => fs.rmSync(top, { recursive: true, force: true }));
-const PORT = 21000 + (process.pid % 20000), sleep = (ms) => new Promise((ok) => setTimeout(ok, ms));
+const PORT = 20000 + (process.pid % 9000) * 3, sleep = (ms) => new Promise((ok) => setTimeout(ok, ms));
 let phase = '';
 
 // ---- the push service, with a certificate of its own ----
@@ -134,8 +137,8 @@ class Side {
   // What's never the same, by when it first came: ids, keys; and times.
   same(v) {
     const dir = this.dir;
-    const text = (s) => s.split(dir).join('<dir>').replace(/[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}|(?<=\/pp\/)[\w-]{24}|(?<=[?&]t=)[0-9a-f]{40}/g, (m) => { if (!this.ids.has(m)) this.ids.set(m, `<${this.ids.size}>`); return this.ids.get(m); }).replace(/\d{4}-\d\d-\d\d-\d\d-\d\d-\d\d/g, '<date>').replace(/(files|plugin|drop|notifs)-\d{13}/g, '$1-<t>');
-    const go = (x, k) => (typeof x === 'string' ? (k === 'fid' || k === 'key' || k === 'token' || k === 'code' || k === 'n' || k === 'vapid' || k === 'qr' ? `<${k}>` : text(x)) : typeof x === 'number' ? (x > 1.6e12 ? '<t>' : x) : Array.isArray(x) ? x.map((y) => go(y)) : x && typeof x === 'object' ? Object.fromEntries(Object.entries(x).map(([a, b]) => [text(a), go(b, a)])) : x);
+    const text = (s) => s.replace(/(app\.twindesk\.web\.(ca\.)?)[0-9a-f]{12}/g, '$1<x>').split(dir).join('<dir>').replace(/[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}|(?<=\/pp\/)[\w-]{24}|(?<=[?&]t=)[0-9a-f]{40}/g, (m) => { if (!this.ids.has(m)) this.ids.set(m, `<${this.ids.size}>`); return this.ids.get(m); }).replace(/\d{4}-\d\d-\d\d-\d\d-\d\d-\d\d/g, '<date>').replace(/(files|plugin|drop|notifs)-\d{13}/g, '$1-<t>');
+    const go = (x, k) => (typeof x === 'string' ? (k === 'fid' || k === 'key' || k === 'token' || k === 'code' || k === 'n' || k === 'vapid' || k === 'qr' || k === 'short' ? `<${k}>` : text(x)) : typeof x === 'number' ? (x > 1.6e12 ? '<t>' : x) : Array.isArray(x) ? x.map((y) => go(y)) : x && typeof x === 'object' ? Object.fromEntries(Object.entries(x).map(([a, b]) => [text(a), go(b, a)])) : x);
     return go(v === undefined ? null : JSON.parse(JSON.stringify(v)));
   }
   async settle(ms = 45) { // nothing more comes
@@ -144,8 +147,8 @@ class Side {
   async note(what, extra) { // what all of it heard since the last time
     await this.settle();
     const pages = {};
-    for (const [k, p] of Object.entries(this.pages)) if (p.got.length) pages[k] = p.got.splice(0);
-    this.log.push(this.same({ what, said: this.said.splice(0), pages, extra, pushes: pushes.splice(0) }));
+    for (const [k, p] of Object.entries(this.pages)) if (p.got.length) { const l = p.got.splice(0), own = (m) => m.t === 'dev.state'; pages[k] = [...l.filter((m) => !own(m)), ...l.filter(own)]; } // it's asked for, and comes when it comes
+    this.log.push(this.same({ what, said: this.said.splice(0), pages, extra, pushes: pushes.splice(0).sort((a, b) => a[9].badge - b[9].badge) }));
   }
   open(name, o = {}) {
     return new Promise((ok) => {
@@ -238,6 +241,8 @@ async function script(s) {
   await s.note('guessed');
   s.say('g', { t: 'pair', qk: 'x', code: (await s.ask('view')).code });
   await s.note('locked out');
+  for (const n of ['a', 'g']) s.pages[n].ws.terminate(); // before their 15 seconds are over
+  await s.note('left');
   s.op('newCode');
   await s.pair('phone', { secure: true });
   await s.note('paired again');
@@ -266,13 +271,16 @@ async function script(s) {
   s.op('files', id, [s.dir + '/mine/a é.txt', s.dir + '/mine', s.dir + '/none'], false), s.op('files', id, [s.dir + '/mine/film.mp4', s.dir + '/mine/empty.bin'], true);
   await s.settle(80); await s.note('sent');
   const items = (await s.ask('view')).devices.find((d) => d.id === id).chat, fid = (n) => items.find((x) => x.file && x.file.name === n).file.fid;
+  const quiet = async () => { await s.settle(130); for (const p of Object.values(s.pages)) p.got = p.got.filter((m) => m.t !== 'chat.state' || m.saved); }; // not how it goes: how often that's told is time's
   for (const n of ['a é.txt', 'film.mp4', 'empty.bin']) for (const o of [{}, { method: 'HEAD' }, { headers: { range: 'bytes=2-5' } }, { headers: { range: 'bytes=-4' } }, { headers: { range: 'bytes=3-' } }, { headers: { range: 'bytes=99999999-' } }, { headers: { range: 'bytes=5-2' } }, { headers: { range: 'bytes=0-1,3-4' } }, { headers: { range: 'bytes=-' } }, { headers: { range: 'bytes=0-999999999999' }, method: 'HEAD' }]) {
     const a = await s.get(`/api/f/${fid(n)}?t=${tok}${o.headers ? '&view=1' : ''}`, o);
-    await s.settle();
-    for (const p of Object.values(s.pages)) p.got = p.got.filter((m) => m.t !== 'chat.state' || m.saved); // how often it's told on the way is time's
+    await quiet();
+
     await s.note(`download ${n} ${JSON.stringify(o)}`, a);
   }
-  await s.note('downloads', [await s.get(`/api/f/${fid('a é.txt')}?t=${s.pages.pad.token}`), await s.get(`/api/f/${fid('a é.txt')}?t=${tok}x`), await s.get(`/api/f/${fid('a é.txt')}`, { headers: { 'x-twindesk-token': tok }, secure: true })]);
+  const three = [(await s.get(`/api/f/${fid('a é.txt')}?t=${s.pages.pad.token}`)).body, await s.get(`/api/f/${fid('a é.txt')}?t=${tok}x`), await s.get(`/api/f/${fid('a é.txt')}`, { headers: { 'x-twindesk-token': tok }, secure: true })];
+  await quiet();
+  await s.note('downloads', three);
 
   // uploads
   const up = async (what, q, o = {}) => { const a = await s.get(`/api/up?t=${tok}&${q}`, { method: 'POST', body: 'some text', ...o }); await s.settle(70); await s.note('up ' + what, a); };
@@ -282,7 +290,6 @@ async function script(s) {
   const big = crypto.createHash('sha512').update('big').digest('hex').repeat(90000);
   await up('big', 'name=big.bin', { body: big });
   await Promise.all([0, 1, 2, 3].map((k) => s.get(`/api/up?t=${tok}&name=same.bin`, { method: 'POST', body: big.slice(k) }))), await s.settle(100);
-  await s.note('four at once', fs.readdirSync(s.dir + '/received').filter((f) => /^same/.test(f)).length), s.log.pop(); // their order is anyone's; today's writes them over each other
   if (s.name !== 'js') assert.deepStrictEqual(fs.readdirSync(s.dir + '/received').filter((f) => /^same/.test(f)).map((f) => fs.statSync(s.dir + '/received/' + f).size).sort(), [0, 1, 2, 3].map((k) => big.length - k).sort());
   for (const f of fs.readdirSync(s.dir + '/received')) if (/^same/.test(f)) fs.rmSync(s.dir + '/received/' + f);
   { const v = (await s.ask('view')).devices.find((d) => d.id === id); for (const x of v.chat) if (x.file && /^same/.test(x.file.name)) s.op('delete', id, x.id); await s.settle(); for (const p of Object.values(s.pages)) p.got = []; s.said = []; }
@@ -306,7 +313,7 @@ async function script(s) {
   // alerts and push
   await phoneSays('away', { t: 'vis', hidden: true }, { t: 'alerts', alerts: { notifs: true, preview: false, x: 1, badge: 5 } });
   s.op('text', id, 'you’re away'); await s.note('told');
-  s.op('copy', 'one'), await sleep(720), s.op('copy', 'two  and\n more'); await sleep(2100); await s.note('copies');
+  s.op('copy', 'one'); while (!s.pages.phone.got.some((m) => m.t === 'clip')) await sleep(10); s.op('copy', 'two  and\n more'); await sleep(2100); await s.note('copies');
   await phoneSays('back', { t: 'vis', hidden: false });
   const sub = { endpoint: `https://localhost:${pushServer.address().port}/p/1`, keys: { p256dh: b64(phone.getPublicKey()), auth: b64(auth) } };
   await phoneSays('push', { t: 'push.sub', sub: { ...sub, endpoint: 'http://x' } }, { t: 'push.sub', sub }, { t: 'push.sub', sub, alerts: { clip: true } }, { t: 'vis', hidden: true });
@@ -386,7 +393,7 @@ async function random(s, r) {
 function compare(a, b, what) {
   for (let k = 0; k < Math.max(a.length, b.length); k++) {
     try { assert.deepStrictEqual(b[k], a[k]); } catch (e) {
-      console.error(`FAIL ${what}, seed ${seed}, at ${k}: ${(a[k] || b[k]).what}\n${e.message.slice(0, 2500)}`);
+      console.error(`FAIL ${what}, seed ${seed}, at ${k}: ${(a[k] || b[k]).what}\n${e.message.slice(0, process.env.ALL ? 20000 : 2500)}`);
       if (!process.env.ALL) process.exit(1);
       process.exitCode = 1;
     }
@@ -413,6 +420,7 @@ function compare(a, b, what) {
     await random(s, rnd(seed));
     s.op('stop'); await sleep(200); await s.note('stopped', await s.http('/api/ping'));
     await s.end();
+    { const l = s.log[s.log.length - 1]; l.said.sort((a, b) => (JSON.stringify(a) < JSON.stringify(b) ? -1 : 1)); } // which device goes first is anyone's
     s.log.push({ what: 'the files', left: s.left() });
     t[n] = Date.now() - from;
   }

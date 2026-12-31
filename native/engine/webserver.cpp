@@ -32,7 +32,7 @@ WebSock::WebSock(Loop &loop, std::shared_ptr<Wire> wire, size_t max)
         [this](std::string &&m, bool binary) { if (onMessage && !binary) onMessage(std::move(m)); },
         [this](std::string &&m) { if (state_ == 1) wire_->write(Frames::frame(10, m, false)); },
         [this](std::string &&) { if (onPong) onPong(); },
-        [this](int code, std::string &&) { close(code == 1005 ? 1000 : code), wire_->end(); }, // both have said it
+        [this](int code, std::string &&) { close(code == 1005 ? 0 : code), wire_->end(); }, // both have said it
         [this](int code, const std::string &) { close(code), wire_->end(); }}) {}
 
 void WebSock::start(const std::string &first) {
@@ -51,7 +51,7 @@ void WebSock::ping() {
 void WebSock::close(int code, std::string_view reason) {
   if (said_ || state_ == 3) return;
   said_ = true, state_ = 2;
-  wire_->write(Frames::frame(8, std::string{char(code >> 8), char(code)} + std::string(reason), false));
+  wire_->write(Frames::frame(8, code ? std::string{char(code >> 8), char(code)} + std::string(reason) : std::string(), false));
   timer_ = loop_.after(kGoodbyeMs, [me = weak_from_this()] { if (const auto s = me.lock()) s->timer_ = 0, s->terminate(); });
 }
 void WebSock::terminate() {
