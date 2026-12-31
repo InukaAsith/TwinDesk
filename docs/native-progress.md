@@ -209,6 +209,9 @@ Nothing may hold up the pointer, clicks or keys: not files, the clipboard, a sha
 | A screen through WebRTC, both ways: older versions, phones, browsers | `native/engine/{sender,role}`, `native/screen/rtc` | `sender.js`, `sender-renderer.js`, `monitor.js` (rtc), `swapRole` | `test/sender.js`; `native/screen/test/today.js`: with today's app in a real Electron |
 | The window on Linux | `native/shell` | Electron | `test/run.sh` |
 | The window on Windows: WebView2, all that Linux's has, global shortcuts, screen capture in a page | `native/shell/windows` | Electron | `test/run-windows.sh`, in CI |
+| Messages' chat apps from a phone, each phone's kept | `native/engine/chats` | `shared/chats.js` | `test/chats.js` |
+| Keep history: the clipboard's Recent and the notifications, encrypted, and the page's card | `native/engine/history` | `shared/{histkeep,histkeeper}.js` | `test/history.js` |
+| What Search knows of the pages, for plugins | `native/engine/searchindex.h`, made from today's | `shared/search-index.js` | `test/searchindex.js` |
 
 | What a viewer does on the screen, for the helper: pointer, stylus, fingers, wheel, keys | `native/engine/remoteinput` | `windows/remote-input.js` | `test/remoteinput.js` |
 | The Android viewer: TdStream onto a SurfaceView; WebRTC in the page for older computers and when TdStream finds no way | `android/`, `native/tdstream` through the NDK | the page | CI's `android` (an emulator); no real device yet |
@@ -298,7 +301,7 @@ JavaScript and aren't counted. Claim one as in rule 1.
 | `windows-apps` | Moving windows between computers, Mac Spaces, what runs, monitors' own apps and bars (2600) | `*/{movewin,activity,monitor-*}.js`, `shared/{movewin,mac-spaces}.js`, `mac/{space-switch,display-shots}.js` and `*/pcapps.js`, `mac/appsend.js`, `shared/{browsertabs,docfind}.js` | – | `native-windows-apps`: all but KDE's own moving on Wayland, see *Handover* |
 | `send-to` | Send to, File Shelf, a QR code to share, Rezume, Explorer's menu (2500) | `*/sendto.js`, `windows/{explorer,shellmenu}.js`, `shared/{file-shelf,qrshare*,rezume-*,pad-share}.js` | `files-receive` | |
 | `alerts` | Pop-ups, what's shown over the screen, battery and other alerts, Flick (2500) | `*/hud.js`, `shared/{notifpop,callpop,*-alerts,flick-*}.js` | – | |
-| `history` | Chats, history, search, the timeline (1500) | `shared/{chats,histkeep,histkeeper,timeline,search-index}.js` | – | `native-history` |
+| `history` | Chats, history, search, the timeline (1500) | `shared/{chats,histkeep,histkeeper,timeline,search-index}.js` | – | done: `native-history`. The timeline and the search box run in the page and stay as they are |
 | `debug` | The Debug tab, logs, a device's log on another (2600) | `shared/{debuglocal,meshdebug,devctl,applog,peerlogs,watchdog}.js` | – | |
 | `system-bits` | The tray's menu, starting at login, the firewall, gamepads, KDE's own parts (about 2000) | `shared/traymenu.js`, `*/{autostart,login,firewall,gamepad}.js`, `linux/kde/*` | – | |
 
@@ -388,6 +391,10 @@ release tags for the old clients: `git fetch --tags`.
 - `updates`: a download on which nothing comes for a minute ends; today's waits for good. Only `https://` is asked, also after a redirect.
   What a failed copy left in Applications is removed (*Found on the way*). An answer of GitHub's that can't be read is said so in plain words.
 - `updates` on Linux: the desktop's proxy is taken from GNOME's settings or KDE's file when it's one address; one found by a script (PAC) isn't.
+
+- `history`: sealing, its files and the keychain's question are on a thread of their own. When no key can be made, the page says that history can't
+  be kept and it's off, where today's app stops at its start. What was still being opened when Clear is pressed doesn't come back.
+- `history`: `chats.json` is written off the main thread.
 
 ## Joined to the app, and not
 
@@ -840,6 +847,28 @@ build it and what isn't there yet is in `docs/native-shell.md`.
   and out, the colours of the menu bar's picture, two monitors, Spaces, sleep, the lock screen, another program's full screen under ours, macOS 12 to 14.
 - **For main:** `mac/build-app.sh` still packs Electron. A `TwinDesk.app` with this needs the program and `node` in `Contents/MacOS`, today's
   `Contents/Resources/app` with `native/shell/{node,page}` in it, and the usage strings `build-app.sh` gives Electron (`dist/extra.plist`).
+
+### history
+
+**Ready to merge** (`native-history`, on top of `native-shell-mac`). It reads and writes the files of today's app; nothing has to be moved over.
+
+- `history.*`: the sealing, the files and the question to the keychain are on a thread of its own, started only when Keep history is on. Today the whole
+  app stands still while the keychain asks.
+- `chats.*`: the conversations are written off the main thread (`Hooks::away`, for example through `Disk`).
+- **The timeline and the search box aren't in C++ and needn't be:** `timeline.js` and `match()` of `search-index.js` are used by the page alone.
+  Only the list of pages, which plugins ask for, is in the engine: `searchindex::forApp`. After a change to `search-index.js`:
+  `node native/engine/test/searchindex.js --write`; the test says so when it was forgotten.
+- **In the clipboard** (`clip`, `clipone`) three small things came to it: `Hooks::remembered`, `Hooks::cleared` and `recent()`.
+
+**For main:** one `HistoryKeeper(data, HistKeep::wrap(safe), hooks)`, with a `Safe` of its own, as it's asked on another thread. `ClipOne`'s `remembered`
+and `cleared` go to it, `Notifs`' `fresh` and `cleared` too; `clips`/`putClips` are `recent()`, `notifs`/`putNotifs` are `Notifs::history`. The page's
+`history` is `act`, its answer comes in `done`; `state.history` is `view()`. `Chats(loop, solo, data, hooks)`: `chat.*` to `message`, `state.chats` is `view()`,
+`stop()` at quit. Several devices: `welcome` also for those connected already.
+
+**Tested** (in `run.sh`, with the checkers): both against today's classes, thousands of made-up steps, each going on with the files the other wrote:
+broken lines, a keychain that says no, quitting right after a copy, older days dropped, 130 conversations at once, pictures sent and answered. Both
+clipboards again, with a history on them.
+**Not tested:** a real phone's chats; the real keychain's question (its sealing is `keyring`'s test).
 
 ### keyring
 
