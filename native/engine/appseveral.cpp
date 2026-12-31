@@ -1,5 +1,6 @@
 // TwinDesk — Copyright (C) 2026 inukaasith, Erdoğan Yeşil. GPL-3.0, see LICENSE.
 #include "appseveral.h"
+#include "lanaddrs.h"
 #include "crypto.h"
 #include "debugdesk.h"
 #include "filesmesh.h"
@@ -10,7 +11,7 @@ AppSeveral::AppSeveral(Loop &loop, Quiet &quiet, const Store &store, Options o, 
   if (own_.kind() != Json::Object) own_ = Json{{"on", true}};
   MeshHub::Options m;
   m.id = o.id, m.name = o.name, m.os = o.win ? "win" : "linux", m.addresses = on_.addresses, m.randomHex = randomHex;
-  m.autoJoin = [this] { return mesh()["autoJoin"].yes(); };
+  m.autoJoin = [this, bare = o.bare] { return !bare && mesh()["autoJoin"].yes(); };
   MeshHub::Hooks b;
   b.change = on_.change, b.log = on_.log, b.selected = on_.selected;
   b.up = [this](MeshHub::Session &s, bool) {
@@ -27,14 +28,14 @@ AppSeveral::AppSeveral(Loop &loop, Quiet &quiet, const Store &store, Options o, 
   b.message = [this](MeshHub::Session &s, const Json &x, const void *sock) { on_.message(s.id, x, sock); };
   Links::Options lo;
   lo.resolve = on_.resolve;
-  lo.hello = [this](const std::string &id, Json &m, bool ble) {
-    m.set("tds", 1);
+  lo.hello = [this, bare = o.bare](const std::string &id, Json &m, bool ble) {
+    if (!bare) m.set("tds", 1);
     if (on_.fx2()) m.set("fx2", 1);
     if (ble) return;
     Json il;
     if (LanePtr l = on_.lane(il)) dialled_[id] = std::move(l), m.set("il", il);
   };
-  hub_ = std::make_unique<MeshHub>(loop, quiet, MeshStore(store), std::move(lo), std::move(m), std::move(b));
+  hub_ = std::make_unique<MeshHub>(loop, quiet, MeshStore(store, false, o.bare), std::move(lo), std::move(m), std::move(b));
 
   MeshServer::Hooks s;
   s.net = on_.net, s.request = on_.http, s.fx2Port = on_.fx2Port, s.fx2Wait = on_.fx2Wait, s.route = on_.route, s.randomHex = randomHex;
@@ -57,12 +58,8 @@ AppSeveral::AppSeveral(Loop &loop, Quiet &quiet, const Store &store, Options o, 
 
   MeshPairing::Hooks p;
   p.change = on_.change, p.request = on_.request, p.isWired = p.isQr = on_.qr, p.consumeQr = on_.requestDone, p.randomHex = randomHex;
-  p.welcome = [this](Json &w, const std::string &) {
-    Json l = Json::List{};
-    for (const std::string &a : on_.addresses()) l.push(a);
-    w.set("lan", l), w.set("lanPort", server_->port());
-  };
-  pairing_ = std::make_unique<MeshPairing>(*server_, loop, MeshStore(store), MeshPairing::Host{o.id, o.name, o.fp, o.win ? "win" : "linux"}, std::move(p));
+  p.welcome = [this](Json &w, const std::string &) { lanaddrs::welcome(w, server_->port()); };
+  pairing_ = std::make_unique<MeshPairing>(*server_, loop, MeshStore(store, false, o.bare), MeshPairing::Host{o.id, o.name, o.fp, o.win ? "win" : "linux"}, std::move(p));
   hub_->attach(*server_, *pairing_, o.fp);
 }
 AppSeveral::~AppSeveral() {
