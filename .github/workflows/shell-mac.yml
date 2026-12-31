@@ -1,7 +1,6 @@
-name: Shell on the Mac (while it's written)
+name: Shell on the Mac
 on:
   push:
-    branches: [native-shell-mac]
     paths: ['native/shell/**', '.github/workflows/shell-mac.yml']
 permissions:
   contents: read
