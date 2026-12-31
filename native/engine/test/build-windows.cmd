@@ -13,6 +13,7 @@ set e=alerts phonestate appguard terminals smb appcable apptools appairplay phon
 set list=
 set e=%e% peerapps apppeerapps
 set e=%e% macapps appmacapps
+set e=%e% rzsolo apprzsolo
 set e=%e% sysapps appsysapps
 set e=%e% meshmgr appmeshmgr
 for %%f in (%e%) do if exist %%f.cpp set list=!list! %%f.cpp
@@ -37,6 +38,7 @@ if "%1"=="engine" exit /b 0
 set list=
 for %%f in (peerapps) do set list=!list! test\%%f.cpp
 for %%f in (macapps) do set list=!list! test\%%f.cpp
+for %%f in (rzsolo) do set list=!list! test\%%f.cpp
 for %%f in (sysapps) do set list=!list! test\%%f.cpp
 for %%f in (meshmgr) do set list=!list! test\%%f.cpp
 for %%f in (alerts smb phonepicture webhost unlocks fullkvm iossign drive phonebackup phoneout tether phonenet foldershare phonesave phonemount cameras wired iosmesh airplay airplayhost chats debug debugdesk history searchindex ancs binmode board callaudio clip clipone deck deckagents deckhere deckmodel decksys dragging fclip finder guest host input joined json keeper keeping keys lane layout layoutsync localapi meshhost meshmover meshpair mover netwifi obs notifs pairing pairsync pcscreen pcwifi plugmodel queueing phoneapps phonebridge phonehub phonekvm phoneview radio receiving remoteinput safe sender sending solo sound soundmesh turn updates appwindows front spaces tray pads plughost plugins webhub) do set list=!list! test\%%f.cpp
@@ -45,6 +47,9 @@ for %%p in (peerapps:peerapps) do for /f "tokens=1,2 delims=:" %%a in ("%%p") do
   link /nologo /MANIFEST:NO /OUT:out\%%b-test.exe out\t\%%a.obj out\t\binmode.obj out\engine.res out\engine.lib %libs% || exit /b 1
 )
 for %%p in (macapps:macapps) do for /f "tokens=1,2 delims=:" %%a in ("%%p") do (
+  link /nologo /MANIFEST:NO /OUT:out\%%b-test.exe out\t\%%a.obj out\t\binmode.obj out\engine.res out\engine.lib %libs% || exit /b 1
+)
+for %%p in (rzsolo:rzsolo) do for /f "tokens=1,2 delims=:" %%a in ("%%p") do (
   link /nologo /MANIFEST:NO /OUT:out\%%b-test.exe out\t\%%a.obj out\t\binmode.obj out\engine.res out\engine.lib %libs% || exit /b 1
 )
 for %%p in (sysapps:sysapps) do for /f "tokens=1,2 delims=:" %%a in ("%%p") do (
