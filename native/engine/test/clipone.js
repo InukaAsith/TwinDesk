@@ -121,6 +121,7 @@ function* talk(any, world) {
     else if (r < 0.96) yield { op: 'clear' };
     else if (r < 0.97 && !mac) yield { op: 'request' };
     else if (r < 0.98 && sys === 'windows') yield { op: 'watching', on: chance(0.5) };
+    if (chance(0.03)) yield { op: 'kept', max: pick([5, 1, 20]), items: Array.from({ length: n(5) }, () => ({ dir: pick(['in', 'out']), at: world.time - n(5000), text: text(), size: n(99), ...(chance(0.2) ? { pinned: true } : {}) })).sort((x, y) => y.at - x.at) };
     while (world.asked.length && chance(0.6)) yield { op: 'answer', n: 1 + n(3), fails: chance(0.1) };
   }
   yield { op: 'board' };

@@ -104,6 +104,9 @@ public:
     std::function<void()> change;
     std::function<void(const Json &what)> popup; // {key, vars}
     std::function<void(const std::string &)> log;
+    // Keep history (history.h); both may be missing. After each copy the newest of Recent is said again, whether it's new or not.
+    std::function<void(const clip::Item &)> remembered;
+    std::function<void()> cleared;
   };
   Clip(Clock &c, Board &b, Sys sys, std::string self, Hooks h);
   ~Clip();
@@ -122,6 +125,8 @@ public:
   void copyHistory(size_t n);
   void clearHistory();
   void pinHistory(size_t n, bool on);
+  std::vector<clip::Item> recent() const { return recent_.all(); }
+  void recent(std::function<std::vector<clip::Item>(std::vector<clip::Item>)> change); // with the kept ones back
   Json view() const;
 
 private:
