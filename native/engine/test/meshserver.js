@@ -64,7 +64,7 @@ const TESTS = {
   },
   async 'Bluetooth’s socket'(host, say) {
     const c = await pair(host, A), port = await freePort();
-    host.op('ble', { port }); await sleep(60);
+    host.op('ble', { port }); await status(host); // its answer: it has taken the port in, however slow this computer is
     const b = await again(host, c.token, { ...A, il: { v: 1 } }, { localPort: port });
     const n = await raw(host, { t: 'hello', ...CLIENT, ...A, resume: b.welcome.resume }); await n.got('welcome'); say(await host.on('transport'));
     n.ws.terminate(); say(await host.on('transport')); say(await status(host));

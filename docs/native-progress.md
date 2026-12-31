@@ -979,6 +979,9 @@ GitHub, run 52910494931 (`21ab6a63`): `engine-windows`, `engine-mac` and `safe` 
   fetched for it, so nothing new for a virus guard to see. One that hangs, falls over or fills its memory (512 MB) takes nothing with it.
 - `plugins`: `shared/plugins-app.js`: `plugins.json`, install, update, uninstall, by hand, themes, and what the Plugins window and the main one ask (`fromWindow`,
   `fromMain`: ipc `plugins`). The same files, so either app goes on with the other's. `plugget.h`: its downloads, through `fetch.h`; `storeGet` itself wasn't tried.
+- **Joined** (`appplug`, `test/app-plugins.js`): the Plugins window, loading by hand, their pages of rows in our window, notifications, files, the clipboard, TwinDesk's questions, messages between computers and to web
+  devices, themes, and of `plugapp.h`: `settings`, `state`, `action`, `goTab`, `plugins`, `setPlugin`, `tellDevice`, `helper`, `helperSend`, `clipText`, `clipPut`, `screens`, `confirm`, the Deck's. Not yet, so a plugin that needs one is refused with that
+  reason: `phone`, `phonewindow`, `shortcuts`, `window` (and HTML pages in our window), `crossing`, `flick`, `screen`, `input`. The store itself wasn't tried.
 - **To join it (main):** first in `main()`: if the first argument is `plugin`, `return td::plug::runScript();`. One `Plugins` with
   `Hooks::host.command` = this program and `plugin`, `get` = `storeGet(loop)`, `seal`/`unseal` of `safe.h`; the session's and mesh's `plugin.hi` and `plugin` to `message()`, `up` and `down` with each device.
 - A script has: `peer`, `devices`, `notify`, `open`, `files`, `clipboard`, settings, secrets, pages, cards, timers, its own files with `require('./…')`.

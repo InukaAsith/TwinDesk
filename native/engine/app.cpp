@@ -18,6 +18,8 @@
 #include "apppairs.h"
 #include "appremote.h"
 #include "appweb.h"
+#include "appplug.h"
+#include "plugrun.h"
 #include "appphone.h"
 #include "chats.h"
 #include "history.h"
@@ -383,6 +385,7 @@ private:
     iphone();
     controls();
     webPages();
+    plugs();
     switches();
     measure();
     helper_->start(), kvm_->start();
@@ -693,6 +696,7 @@ private:
       d->client();
     }
     ctlAll_->welcome(id), pairs_->welcome(id), remote_->welcome(c, padLane);
+    if (plug_) plug_->up(id);
     push();
   }
   void gone(const std::string &id, const std::string &name) {
@@ -700,7 +704,10 @@ private:
     if (!kvm_) return; // we're ending: the rest is gone already
     const bool any = !ids().empty();
     kvm_->down(id), known(), lines();
-    if (!who(id)) phoneGone(id), remote_->closed(id);
+    if (!who(id)) {
+      phoneGone(id), remote_->closed(id);
+      if (plug_) plug_->down(id);
+    }
     if (const auto d = decks_.find(id); d != decks_.end() && d->second) d->second->closed();
     if (inputFrom_ == id || !any) input_->release();
     screensOf(id).closed(), clipAll_->closed(id);
@@ -900,6 +907,7 @@ private:
     if (discovery_) discovery_->wantProbes = false;
     screens().welcome(), clip_->welcome(), sound_->welcome(), box_->connected(), refused_.clear(), fclip_->connected(true), notifs_->welcome(c.deviceId), hud_->session(true), near_->welcome(), iphone_->welcome(c), hub_->welcome(), chats_->welcome(c.deviceId), ctl_->welcome(), pairs_->welcome(c.deviceId), push();
     remote_->welcome(c, padLane_);
+    if (plug_) plug_->up(c.deviceId);
     if (deck_ && guest()) deck_->client(); // those that come to us; a computer we go to has a Deck of its own
   }
   void closed(const std::string &id, const std::string &name) {
@@ -918,6 +926,7 @@ private:
     if (hub_) hub_->closed();
     if (chats_) chats_->closed(id);
     if (remote_) remote_->closed(id);
+    if (plug_) plug_->down(id);
     push();
   }
   void message(const Json &x, const void *sock, const std::string &id = "") {
@@ -928,6 +937,7 @@ private:
     if (from && debug_) debug_->bus(id, x);
     if (from && ((debug_ && debug_->message(x, id)) || (pairs_ && pairs_->message(x, id)))) return;
     if (t == "dev.do" || t == "dev.state" || t == "perf.ask") return ctl_ ? ctl_->message(x) : from && ctlAll_ ? ctlAll_->message(id, x) : void();
+    if (from && plug_ && plug_->message(x, from->deviceId)) return;
     if (from && picked) near_->message(x);
     if (AppAndroid *const a = phones ? droidOf(id) : nullptr; a && a->message(x)) return;
     if (phones && iphone_->message(x, from->deviceId)) return;
@@ -1268,6 +1278,39 @@ private:
     web_ = std::make_unique<AppWeb>(part(), std::move(h));
     if (notifs_) notifs_->web = [this](const Json &n) { if (web_) web_->notif(n); };
     web_->start();
+  }
+  // Plugins (plugins-app.js): their window, and those that are on.
+  void plugs() {
+    AppPlugins::Hooks h;
+    h.version = version_, h.mesh = several_, h.id = device_["id"].s();
+    h.here = [this] { return Json{{"name", device_["name"]}, {"me", device_["id"]}, {"language", appSystem_->words().language()}, {"received", box_->folder()}}; };
+    h.language = [this] { return appSystem_ ? appSystem_->words().language() : std::string("en"); };
+    h.accent = [this] { return look()["color"].s(); };
+    h.seal = [this](const std::string &x) { return safe().keep(x); };
+    h.unseal = [this](const std::string &x) { return safe().unkeep(x); };
+    h.window = [this] { return win_; };
+    h.page = [this](const char *channel, const Json &v) { if (loaded_) page(channel, v); };
+    h.go = [this](const std::string &tab) { open(tab); };
+    h.skins = [this](const Json &l) { skins_ = l; };
+    h.look = [this](const Json &v) { loop_.post([this, v] { v.map().empty() ? push() : void(call("setLook", Json::List{v})); }); };
+    h.readClip = [this](std::function<void(const std::string &)> fn) {
+      if (!board_) return fn("");
+      board_->text([fn = std::move(fn)](std::optional<std::string> t) { fn(t.value_or("")); });
+    };
+    h.writeClip = [this](const std::string &t) { if (board_) board_->putText(t, [](bool) {}); };
+    h.call = [this](const std::string &name, const Json &args, std::function<void(bool, const Json &)> done) {
+      try {
+        if (!waits(name, plain(args.at(0)), args, [done](const Json &v) { done(true, v); })) done(true, call(name, args));
+      } catch (const std::exception &e) {
+        done(false, std::string(e.what()));
+      }
+    };
+    h.state = [this] { return state(); };
+    h.relaunch = [this] { again_ = true, loop_.stop(); };
+    h.disk = &box_->disk(), h.web = &web_->hub();
+    h.decks = [this] { return deckHere_ ? &deckHere_->decks : nullptr; };
+    if (deckHere_) h.sys = &deckHere_->sys();
+    plug_ = std::make_unique<AppPlugins>(part(), std::move(h));
   }
   // The Deck (deck.js startDeck): the buttons a phone shows, which run here. Off with its module, until the next start.
   void decks() {
@@ -1707,6 +1750,12 @@ private:
   void stop() {
     if (input_) input_->release();
     appSystem_.reset();
+    if (plug_) { // their scripts undo what they did
+      const int late = loop_.after(2500, [this] { loop_.stop(); });
+      plug_->quit([this] { loop_.stop(); });
+      loop_.run(), loop_.cancel(late);
+      plug_.reset();
+    }
     web_.reset();
     if (remote_) remote_->stop();
     if (kvm_) { // the pointer comes home first, and the other device hears of it
@@ -1779,11 +1828,18 @@ private:
     const std::string &a = sys["accent"].s();
     return a.size() >= 6 && a.find_first_not_of("0123456789abcdefABCDEF") == std::string::npos ? lower("#" + a.substr(0, 6)) : "";
   }
-  Json look() const { // look.js view(); a plugin's theme waits for plugins
+  Json look() const { // look.js view()
     const Json &ui = settings_["ui"];
     const std::string os = osAccent(sys_), a = ui["accent"].s(), &style = ui["style"].s();
     Json o = base_["look"].kind() == Json::Object ? base_["look"] : Json{};
-    o.set("style", style == "simple" ? "simple" : "glass"), o.set("skin", Json()), o.set("skins", Json::List{});
+    Json skin, skins = Json::List{};
+    for (const Json &x : skins_.list()) {
+      if (x["id"].is(style)) skin = x;
+      Json one{std::initializer_list<std::pair<std::string, Json>>{}};
+      for (const char *k : {"id", "name", "light", "dark", "colors", "base"}) if (x.has(k)) one.set(k, x[k]);
+      skins.push(one);
+    }
+    o.set("style", style == "simple" || skin ? style : "glass"), o.set("skin", skin), o.set("skins", skins);
     for (const char *k : {"theme", "accent", "themeAccent", "backdrop", "brand", "tray", "logo"}) o.set(k, ui[k].s());
     o.set("os", os.empty() ? kBlue : os), o.set("color", !a.empty() ? a : !os.empty() ? os : kBlue);
     Json l = Json::List{};
@@ -1934,6 +1990,10 @@ private:
     add("language", appSystem_->words().language()), add("line", "All your computers and phones as one workspace"), add("by", "by inukaasith\nv" + version_);
     for (const char *k : {"style", "backdrop", "brand"}) add(k[0] == 's' ? "look" : k, l[k].s());
     add("accent", l["color"].s());
+    if (plug_) {
+      const Json more = plug_->query();
+      for (const auto &[k, v] : more.map()) add(k.c_str(), v.s());
+    }
     window_->send("win.load", Json{{"id", win_}, {"url", pageUrl(several_ ? app_ / "mesh" / "app.html" : app_ / "app.html", q)}});
   }
   // As a PNG, whatever it is. Waits for the window: asked for while starting, kept after.
@@ -1961,7 +2021,7 @@ private:
     if (e == "second" || e == "activate") return open();
     if (e == "tray") return void(appSystem_ && appSystem_->event(m));
     if (e == "theme") return sys_.set("dark", m["dark"]), sys_.set("accent", m["accent"]), appSystem_ ? appSystem_->themed() : void(), push();
-    if (e == "note" && ((notifs_ && notifs_->noted(m)) || (web_ && web_->noted(m)))) return;
+    if (e == "note" && ((notifs_ && notifs_->noted(m)) || (web_ && web_->noted(m)) || (plug_ && plug_->noted(m)))) return;
     if (e == "note" && ringNote_ && m["id"].i() == ringNote_) return m["what"].is("click") || m["what"].is("action") ? ours_->stopRinging() : void();
     if (e == "note") return updateNote_ && m["id"].i() == updateNote_ && m["what"].is("click") ? updates_->showModal() : void();
     if (e == "key") return grabbed_.count(m["a"].s()) ? fclip_->shortcut(grabbed_[m["a"].s()] == "copy") : void();
@@ -2061,6 +2121,7 @@ private:
   // What isn't known at once. false: not one of these.
   bool waits(const std::string &name, const Json &a, const Json &args, std::function<void(const Json &)> answer) {
     if (debug_ && debug_->waits(name, args, answer)) return true;
+    if (name == "plugins") return plug_ && a.kind() == Json::Object ? plug_->ask(a, answer) : answer(Json()), true;
     const Json none{std::initializer_list<std::pair<std::string, Json>>{}};
     const auto or_ = [&](Json other) { return [answer, other = std::move(other)](const std::string &why, const Json &v) { answer(why.empty() ? v : other); }; };
     Decks *d = deckHere_ ? &deckHere_->decks : nullptr;
@@ -2440,6 +2501,8 @@ private:
   std::unique_ptr<AppSystem> appSystem_;
   std::unique_ptr<AppRemote> remote_;
   std::unique_ptr<AppWeb> web_;
+  std::unique_ptr<AppPlugins> plug_;
+  Json skins_ = Json::List{}; // the themes plugins brought
   std::unique_ptr<Quiet> quiet_;
   std::unique_ptr<FileBox> box_; // the server's connections are on its thread
   std::unique_ptr<Helper> helper_;
@@ -2529,6 +2592,9 @@ private:
 };
 
 int start(const std::vector<std::string> &args) {
+  // A plugin's script runs in this program too, started again (plugrun.h), and so do the AI bridge and the command line.
+  if (const char *node = std::getenv("ELECTRON_RUN_AS_NODE"); node && std::string(node) == "1") return td::plug::runFile(args);
+  if (!args.empty() && args[0] == "plugin") return td::plug::runScript();
   const std::string from = Watchdog::cameFrom(); // the stuck one before is gone
   std::string app;
   fs::path data = dataFolder();
