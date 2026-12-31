@@ -9,7 +9,7 @@ for %%d in (out out\e out\t) do if not exist %%d mkdir %%d
 set "RUSTFLAGS=-C target-feature=+crt-static"
 cargo build --release --lib --manifest-path ..\tdfast\Cargo.toml || exit /b 1
 set "cc=cl /nologo /c /MP /std:c++17 /O2 /EHsc /MT /W3 /WX /utf-8 /DUNICODE /D_UNICODE /DNOMINMAX /DWIN32_LEAN_AND_MEAN /D_CRT_SECURE_NO_WARNINGS /D_CRT_NONSTDC_NO_WARNINGS /D_SILENCE_CXX17_CODECVT_HEADER_DEPRECATION_WARNING"
-set e=adb ble child_win clip clipone cliprules discovery disk dragin drop fclip filebox files filesmesh fm fx2 fx2engine helper http identity input keys kvm kvminput kvmmap kvmparts lane lantype layout layoutsync link links loop loopback maclink meshkvm meshpairing meshserver meshstore netlink outbox pairing pairsync partials pastefiles pcscreen phonedrive phoneinput places portals presets program quiet receive remoteinput safe scrcpy screen screens sender server settings sound soundlocal soundmesh soundroute transfers turn upgrade web
+set e=adb ble child_win clip clipone cliprules discovery disk dragin drop fclip filebox files filesmesh fm fx2 fx2engine helper http identity input keys kvm kvminput kvmmap kvmparts lane lantype layout layoutsync link links localapi loop loopback maclink meshkvm meshpairing meshserver meshstore netlink outbox pairing pairsync partials pastefiles pcscreen phonedrive phoneinput places plugmodel plugstore portals presets program quiet receive remoteinput safe scrcpy screen screens sender server settings sound soundlocal soundmesh soundroute transfers turn upgrade web
 set list=
 for %%f in (%e%) do if exist %%f.cpp set list=!list! %%f.cpp
 set list=!list! board_win.cpp png.cpp windows\png_win.cpp
@@ -24,8 +24,8 @@ link /nologo /MANIFEST:NO /OUT:out\engine.exe out\engine.obj out\engine.res out\
 link /nologo /MANIFEST:NO /OUT:out\twindesk-engine.exe out\app.obj out\engine.res out\engine.lib %libs% || exit /b 1
 if "%1"=="engine" exit /b 0
 set list=
-for %%f in (binmode board clip clipone dragging fclip finder guest host input joined json keeper keeping keys lane layout layoutsync meshhost meshmover meshpair mover netwifi pairing pairsync pcscreen queueing radio receiving remoteinput safe sender sending solo sound soundmesh turn) do set list=!list! test\%%f.cpp
+for %%f in (binmode board clip clipone dragging fclip finder guest host input joined json keeper keeping keys lane layout layoutsync localapi meshhost meshmover meshpair mover netwifi pairing pairsync pcscreen plugmodel queueing radio receiving remoteinput safe sender sending solo sound soundmesh turn) do set list=!list! test\%%f.cpp
 %cc% /I"%OPENSSL%\include" /Foout\t\ !list! || exit /b 1
-for %%p in (json:json remoteinput:remoteinput board:board sender:sender safe:safe pairsync:pairsync clip:clip clipone:clipone fclip:fclip layout:layout keys:keys layoutsync:layoutsync pairing:pairing meshpair:meshpair lane:lane input:input guest:guest keeper:keeper solo:solo sound:sound soundmesh:soundmesh finder:finder radio:ble netwifi:netlink pcscreen:pcscreen turn:turn host:host meshhost:meshhost mover:mover meshmover:meshmover keeping:keeping queueing:outbox receiving:receiving dragging:dragin sending:sending joined:joined) do for /f "tokens=1,2 delims=:" %%a in ("%%p") do (
+for %%p in (json:json remoteinput:remoteinput board:board sender:sender safe:safe pairsync:pairsync clip:clip clipone:clipone fclip:fclip layout:layout keys:keys layoutsync:layoutsync pairing:pairing meshpair:meshpair lane:lane input:input guest:guest keeper:keeper solo:solo sound:sound soundmesh:soundmesh finder:finder radio:ble netwifi:netlink pcscreen:pcscreen turn:turn host:host meshhost:meshhost mover:mover meshmover:meshmover keeping:keeping queueing:outbox receiving:receiving dragging:dragin sending:sending joined:joined plugmodel:plugmodel localapi:localapi) do for /f "tokens=1,2 delims=:" %%a in ("%%p") do (
   link /nologo /MANIFEST:NO /OUT:out\%%b-test.exe out\t\%%a.obj out\t\binmode.obj out\engine.res out\engine.lib %libs% || exit /b 1
 )

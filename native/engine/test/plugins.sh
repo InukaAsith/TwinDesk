@@ -1,0 +1,17 @@
+#!/bin/sh
+# Plugins and the Local API, C++ against today's, with the memory checkers. A seed repeats the random parts.
+set -e
+cd "$(dirname "$0")/.."
+mkdir -p out/plugins
+cc="${CXX:-c++} -std=c++17 -O1 -g -Wall -Wextra -Werror -Wno-missing-field-initializers -fsanitize=address,undefined -fno-sanitize-recover=all"
+printf '%s\n' loop web disk http places layout layoutsync cliprules plugmodel plugstore localapi test/plugmodel test/localapi |
+  xargs -P "$(getconf _NPROCESSORS_ONLN)" -I{} sh -c '$0 -c {}.cpp -o "out/plugins/$(echo {} | tr / -).o"' "$cc"
+o=out/plugins
+$cc $o/loop.o $o/disk.o $o/places.o $o/plugmodel.o $o/plugstore.o $o/test-plugmodel.o -o out/plugmodel-test -lcrypto -lpthread
+$cc $o/loop.o $o/web.o $o/disk.o $o/http.o $o/places.o $o/layout.o $o/layoutsync.o $o/cliprules.o $o/localapi.o $o/test-localapi.o -o out/localapi-test -lssl -lcrypto -lpthread
+
+seed=$((${1:-$(date +%s)} % 1000000)); ids= bad=
+node test/plugmodel.js out/plugmodel-test "$seed" & ids="$ids $!"
+node test/localapi.js out/localapi-test "$seed" & ids="$ids $!"
+for id in $ids; do wait "$id" || bad=1; done
+exit ${bad:-0}
