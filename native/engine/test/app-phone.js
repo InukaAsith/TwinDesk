@@ -105,6 +105,20 @@ const step = async (what, fn) => { const at = Date.now(); try { const x = await 
       const r = await w.call('textBackup');
       if (!r.ok || r.messages !== 1 || r.calls !== 1 || !/Hi/.test(fs.readFileSync(f, 'utf8')) || (fs.statSync(f).mode & 0o77)) throw new Error(JSON.stringify(r));
     });
+    await step('its chats: kept here, answered from here', async () => {
+      await w.call('setChats', true); await told('wanted', (m) => m.t === 'chat.want' && m.on);
+      send({ t: 'chat.conv', key: 'wa:1', app: 'com.whatsapp', appName: 'WhatsApp', name: 'Eve', id: 'n1', reply: true, items: [{ at: now, from: 'Eve', text: 'Lunch?', me: false }] });
+      const c = await until('it', () => { const v = w.state.chats, l = v && (Array.isArray(v) ? v : v.items || v.list || v.convs); return l && l.find((x) => x.name === 'Eve'); });
+      if (!await w.call('notifReply', { chat: c.key, text: 'Yes' })) throw new Error('not sent');
+      await told('the answer', (m) => m.t === 'notif.reply' && m.id === 'n1' && m.text === 'Yes');
+    });
+    await step('Keep history: what’s copied is kept, and nobody can read the file', async () => {
+      await w.call('history', { do: 'set', save: true, days: 7 }); await until('on', () => w.state.history && (w.state.history.save || w.state.history.error));
+      if (w.state.history.error) return `no keyring here, and it says so: ${w.state.history.error}`;
+      send({ t: 'clip', text: 'a secret plan', id: 1 });
+      const f = await until('a file', () => fs.readdirSync(data).find((x) => /hist/.test(x) && fs.readFileSync(path.join(data, x)).length > 100));
+      if (fs.readFileSync(path.join(data, f), 'utf8').includes('secret')) throw new Error('it can be read');
+    });
     await step('it goes in the middle of a call', async () => { send({ t: 'call.state', state: 'offhook', number: '+1555', dir: 'in' }); await until('a window', popup); ws.close(); await until('it gone', () => !hub().connected && !hub().call, 40000); await until('the window gone', () => !popup(), 8000); });
     await step('and is back; quitting in a call', async () => { await connect(); await until('it here', () => hub().connected); send({ t: 'call.state', state: 'ringing', number: '+1555', dir: 'in' }); await until('a window', popup); const c = await w.quit(); if (c !== 0) throw new Error(String(c)); });
   } catch (e) { bad++; console.log('FAIL', e.message); }

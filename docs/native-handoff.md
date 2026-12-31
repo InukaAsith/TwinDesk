@@ -58,9 +58,11 @@ what plays for a call (`callpause`), the phone in the tray (`phonetray`): about 
 
 **The Mac's window is done and merged, by somebody else**.
 
-**Written on other branches, to be merged and joined** (31 December): chats and history (`native-history`), choosing WebRTC and falling back to it (`native-share-pick`, which has history in it): both say ready.
-Debug (`native-debug`) and plugins (`native-files`): not ready. **Written but not pushed** (their notes say so, the branches are hours behind): the phones' other parts (`foldershare`, `tether`, `phonenet`, `phoneout`,
-`phonetray`, the backups, `phonemount`: they go into `PhoneHub`'s hooks in `appphone.cpp`) and Wayland.
+**Chats, Keep history and going over to WebRTC by itself are merged and in** (`kept()` in `app.cpp`; `test/app-phone.js`). Not tried: a real keyring (there's none in the test), a phone's real chats.
+Choosing WebRTC by hand (`pcScreen.webrtc`) is read but has no row on Share screen and isn't kept by `settings.cpp` yet.
+
+**Written on other branches** (31 December): Debug (`native-debug`) and plugins (`native-files`): not ready. **Written but not pushed** (their notes say so, the branches are hours behind): the phones' other
+parts (`foldershare`, `tether`, `phonenet`, `phoneout`, `phonetray`, the backups, `phonemount`: they go into `PhoneHub`'s hooks in `appphone.cpp`) and Wayland.
 
 **Next**, in this order: Android phones (`callsound`, `phonekvm` for `phonedrive`,
 `phonebridge`, `phoneview` with a window of its own; a click on a notification opens the phone's app), several devices (`meshserver`, `links`, `meshkvm`, `filesmesh`, `soundmesh`, `clip`), `plugmodel`,

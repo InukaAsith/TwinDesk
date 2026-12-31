@@ -44,7 +44,7 @@ public:
   // From the session (Server's or Link's hooks).
   void welcome();
   void closed();
-  void transport() { noTds_ = false, pcScreen_.apply(); }
+  void transport() { noTds_ = false, broke_ = 0, pcScreen_.apply(); }
   void message(const Json &m, const void *ws = nullptr); // ws: the connection it came through
   static bool ours(const Json &m); // is it one for message()?
 
@@ -64,7 +64,8 @@ private:
   void stop(int session, bool tell);
   void sharerSaid(int session, const Json &m);
   void stats(int s, const Json &m);
-  void ended(int session, const std::string &status, const std::string &error);
+  void ended(int session, const std::string &status, const std::string &error, bool otherWay = false); // otherWay: at once again, through WebRTC
+  bool noWay(); // its line failed: true when it's WebRTC from now on
   void toWin(const Json &m);
   // viewer
   void openWindow();
@@ -87,6 +88,7 @@ private:
   std::map<int, std::unique_ptr<Child>> windows_; // what sends through WebRTC, by session
   bool live_ = false, audio_ = false; // audio_: the screen that comes has sound
   bool noTds_ = false; // its packets don't get through here: WebRTC until the next session, or another way to it
+  int64_t broke_ = 0; // when its line broke last, after it had come up
   Json out_, in_; // the last stats
   std::pair<int, int> size_; // TdStream's picture, its pictures a second, and lines about it in the log
   int fps_ = 60, told_ = 0;

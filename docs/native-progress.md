@@ -221,6 +221,9 @@ Nothing may hold up the pointer, clicks or keys: not files, the clipboard, a sha
 | Extend's virtual monitor on Linux: GNOME, Sway, X11, NVIDIA's driver (on `native-wayland`, not merged or joined yet) | `native/engine/vdd_linux` | `linux/vdd.js` | `test/vdd.js`; `test/vdd-sway.sh`: a real Sway |
 | The window on Linux | `native/shell` | Electron | `test/run.sh` |
 | The window on Windows: WebView2, all that Linux's has, global shortcuts, screen capture in a page | `native/shell/windows` | Electron | `test/run-windows.sh`, in CI |
+| Messages' chat apps from a phone, each phone's kept | `native/engine/chats` | `shared/chats.js` | `test/chats.js` |
+| Keep history: the clipboard's Recent and the notifications, encrypted, and the page's card | `native/engine/history` | `shared/{histkeep,histkeeper}.js` | `test/history.js` |
+| What Search knows of the pages, for plugins | `native/engine/searchindex.h`, made from today's | `shared/search-index.js` | `test/searchindex.js` |
 
 | What a viewer does on the screen, for the helper: pointer, stylus, fingers, wheel, keys | `native/engine/remoteinput` | `windows/remote-input.js` | `test/remoteinput.js` |
 | The Android viewer: TdStream onto a SurfaceView; WebRTC in the page for older computers and when TdStream finds no way | `android/`, `native/tdstream` through the NDK | the page | CI's `android` (an emulator); no real device yet |
@@ -420,12 +423,16 @@ release tags for the old clients: `git fetch --tags`.
 - The monitors on Wayland are read from the compositor, not through SDL, which gave other numbers with a scale.
 - An app window's menus go out as H.264 also where its window is H.265, and an H.265 window too small for the encoder is sent at twice its size.
 
+- `history`: sealing, its files and the keychain's question are on a thread of their own. When no key can be made, the page says that history can't
+  be kept and it's off, where today's app stops at its start. What was still being opened when Clear is pressed doesn't come back.
+- `history`: `chats.json` is written off the main thread.
+
 ## Joined to the app, and not
 
 `native/engine/app.cpp`, one device at a time. **In:** window, tray, settings, pairing both ways, the screen both ways, mouse and keys, clipboard, files,
 sound, the Deck, looking for new versions (Update opens the download; `SelfUpdate` waits for 4.0's installer), Linux's keyring, notifications (`appnotifs`), files dragged
 over the edge and Linux's file manager (`dragin`, `fm`), the notice on the screen and the glow at the edge (`apphud`), Bluetooth and its Wi-Fi (`appnear`), an iPhone with no app on it and the call window (`appiphone`, `appcallwin`),
-a phone's calls, messages, photos and files (`appphone`; what it leaves out is in `native-handoff.md`).
+a phone's calls, messages, photos and files (`appphone`; what it leaves out is in `native-handoff.md`), a phone's chats and Keep history (`chats`, `history`).
 **Merged, tested by itself, not in the app:** `phonebridge`, `phonekvm`, `phoneview`, `phoneapps`, `nativescreen`,
 `callsound`; `appwindows`, `macspaces`, `displayshots`, `front` (one window can't be captured yet, and `peerapps.js` isn't ported);
 `plugmodel`, `plugstore`, `localapi`; several devices
