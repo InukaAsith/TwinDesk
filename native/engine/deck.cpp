@@ -5,13 +5,12 @@
 #include "places.h"
 #include <cmath>
 #include <set>
-#include <stdexcept>
 
 namespace td {
 namespace {
 
 using Reply = DeckSys::Reply;
-const char *const kNotHere = "Not on this computer", *const kIsOff = "The Deck is off on this computer";
+const char *const kNotHere = "Not on this computer", *const kIsOff = "The Deck is off on this computer", *const kNoHelper = "TwinDesk’s helper isn’t running";
 
 double at(const Json &m, const char *k) { return m.has(k) ? m[k].num(NAN) : NAN; }
 std::string word(const Json &v) { return js::truthy(v) ? js::str(v) : ""; } // String(v || '')
@@ -157,12 +156,11 @@ void Decks::turn(bool on) {
 void Decks::exec(const Json &a, Reply done) { any().exec(a, std::move(done)); }
 void Decks::state(bool obs, bool mix, Reply done) { any().state(obs, mix, std::move(done)); }
 void Decks::board(bool pictures, Reply done) { any().board(pictures, std::move(done)); }
-void Decks::press(const std::vector<std::string> &codes) {
-  const auto ev = [&](const char *t, const std::string &code) {
-    if (!on_.send("inject", Json{{"ev", Json{{"t", t}, {"code", code}}}})) throw std::runtime_error("TwinDesk’s helper isn’t running");
-  };
-  for (const std::string &c : codes) ev("k.kd", c);
-  for (size_t k = codes.size(); k--;) ev("k.ku", codes[k]);
+bool Decks::press(const std::vector<std::string> &codes) const {
+  const auto ev = [&](const char *t, const std::string &code) { return on_.send("inject", Json{{"ev", Json{{"t", t}, {"code", code}}}}); };
+  for (const std::string &c : codes) if (!ev("k.kd", c)) return false;
+  for (size_t k = codes.size(); k--;) if (!ev("k.ku", codes[k])) return false;
+  return true;
 }
 
 bool Decks::gitHub(const Json *v) {
@@ -390,12 +388,12 @@ void Deck::steps(std::shared_ptr<const Json> all, size_t n, Reply done) {
 }
 
 // Runs one action here (also from this computer's own Deck page: Try).
-void Deck::exec(const Json &raw, Reply done) try {
+void Deck::exec(const Json &raw, Reply done) {
   const Json a = deck::action(raw);
   const std::string k = a["k"].s(), what = a["what"].s();
   const bool mac = d_.on_.platform == "mac";
   const auto fail = [&](const char *why) { done(why, Json()); };
-  const auto press = [&](const std::vector<std::string> &c) { d_.press(c), done("", Json()); };
+  const auto press = [&](const std::vector<std::string> &c) { done(d_.press(c) ? "" : kNoHelper, Json()); };
   // What was asked first goes on in f; when it fails, that's the answer.
   const auto then = [&](auto f) -> Reply {
     return mine([f = std::move(f), done](const std::string &why, const Json &v) {
@@ -405,7 +403,7 @@ void Deck::exec(const Json &raw, Reply done) try {
   };
   if (k == "keys") return a["combo"].s().empty() ? fail("No shortcut set for this tile") : press(deck::codesOf(a["combo"].s(), mac));
   if (k == "text") {
-    if (a["text"] && !d_.on_.send("type", Json{{"text", a["text"]}})) return fail("TwinDesk’s helper isn’t running");
+    if (a["text"] && !d_.on_.send("type", Json{{"text", a["text"]}})) return fail(kNoHelper);
     return a["enter"].yes() ? press({"Enter"}) : done("", Json());
   }
   if (k == "macro") return steps(std::make_shared<const Json>(a["steps"]), 0, done);
@@ -502,8 +500,6 @@ void Deck::exec(const Json &raw, Reply done) try {
       sys("url", Json{{"url", js::truthy(b["url"]) ? b["url"] : Json("https://github.com/" + repo + "/actions")}}, done);
     }));
   done("", Json()); // nav and widgets (the device's), none
-} catch (const std::runtime_error &e) { // the helper isn't running
-  done(e.what(), Json());
 }
 
 // The window in front: snapped to a part of its display, moved to the next one, or minimized, full screen, closed.
@@ -514,8 +510,7 @@ void Deck::win(const std::string &what, Reply done) {
   if (linux && (!js::truthy(d_.sys_.caps()["windows"]) || what == "min" || what == "close" || what == "max" || what == "full")) {
     const std::vector<std::string> keys = d_.sys_.winKeys(what);
     if (keys.empty()) return done(kNotHere, Json());
-    d_.press(keys);
-    return done("", Json());
+    return done(d_.press(keys) ? "" : kNoHelper, Json());
   }
   if (what == "min" || what == "close") return sys("winOp", Json{{"wid", 0}, {"op", what}}, done);
   if (what == "full") return sys("winOp", Json{{"wid", 0}, {"op", os == "mac" ? "full" : "max"}}, done);
