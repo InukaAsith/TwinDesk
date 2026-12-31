@@ -22,6 +22,7 @@ public:
   virtual void unmount(const std::string &at, std::function<void()> done) = 0;
   virtual void unmountNow(const std::string &at) = 0; // the app ends: waits, 5 s at most
   virtual void reveal(const std::string &at) = 0;
+  virtual void forget(const std::string &) {} // a url that won't be mounted again: Explorer's name for it goes
 };
 
 // What the systems' programs say, taken apart. gvfs: the names in GVFS's folder. Held against today's in test/foldershare.js.

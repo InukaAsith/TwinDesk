@@ -31,10 +31,27 @@ struct Program::State {
   Done done;
   std::string name; // the command as text, for errors
   bool ended = false, over = false; // told to end; it has
+  std::string more; // under lock: from write()
+  std::atomic<size_t> waiting{0}, onWay{0}; // onWay: read, not with `out` yet
+  std::atomic<bool> paused{false};
+  static constexpr size_t kFlow = 1024 * 1024;
+  bool full() const { return o.flow && (paused || onWay > kFlow); }
+  void wrote(size_t n, const std::shared_ptr<State> &me) {
+    const size_t was = waiting.fetch_sub(n);
+    if (o.drain && was >= kFlow / 4 && was - n < kFlow / 4) tell([](State &s) { s.o.drain(); }, me);
+  }
+  void nudge() { // under lock: something for its thread to see
+#ifdef _WIN32
+    SetEvent(fed), SetEvent(room);
+#else
+    if (wake[1] >= 0) (void)!::write(wake[1], "r", 1);
+#endif
+  }
 #ifdef _WIN32
   HANDLE process = nullptr;
   const HANDLE loose = CreateEventW(nullptr, TRUE, FALSE, nullptr); // hold no longer
-  ~State() { CloseHandle(loose); }
+  const HANDLE fed = CreateEventW(nullptr, FALSE, FALSE, nullptr), room = CreateEventW(nullptr, FALSE, FALSE, nullptr);
+  ~State() { CloseHandle(loose), CloseHandle(fed), CloseHandle(room); }
 #else
   pid_t pid = -1;
   int wake[2] = {-1, -1};
@@ -50,6 +67,7 @@ struct Program::State {
     if (over || std::exchange(ended, true)) return;
 #ifdef _WIN32
     if (process) TerminateProcess(process, 1);
+    nudge();
 #else
     if (pid > 0) ::kill(pid, SIGTERM);
     if (wake[1] >= 0) (void)!::write(wake[1], "x", 1);
@@ -58,6 +76,17 @@ struct Program::State {
   // What came of one of the two; false: too much.
   bool took(const std::shared_ptr<State> &me, bool isErr, std::string &all, std::string piece) {
     const auto &fn = isErr ? o.err : o.out;
+    if (fn && o.flow && !isErr) {
+      onWay += piece.size();
+      return tell([piece = std::move(piece)](State &s) {
+        const size_t was = s.onWay.fetch_sub(piece.size());
+        if (was > kFlow && was - piece.size() <= kFlow) {
+          std::lock_guard<std::mutex> l(s.lock);
+          s.nudge();
+        }
+        s.o.out(piece);
+      }, me), true;
+    }
     if (fn) return tell([isErr, piece = std::move(piece)](State &s) { (isErr ? s.o.err : s.o.out)(piece); }, me), true;
     all += piece;
     if (all.size() <= o.most) return true;
@@ -138,20 +167,48 @@ void work(const std::shared_ptr<Program::State> &s, const std::vector<std::strin
   }
   std::atomic<bool> much[2] = {{false}, {false}};
   std::thread writes([&] {
-    const std::string b = s->o.input.value_or("");
-    for (size_t at = 0; at < b.size();) {
-      DWORD n = 0;
-      if (!WriteFile(inOurs, b.data() + at, DWORD(std::min<size_t>(b.size() - at, 1 << 20)), &n, nullptr) || !n) break;
-      at += n;
+    const auto give = [&](const std::string &b, bool counted) {
+      for (size_t at = 0; at < b.size();) {
+        DWORD n = 0;
+        if (!WriteFile(inOurs, b.data() + at, DWORD(std::min<size_t>(b.size() - at, 64 * 1024)), &n, nullptr) || !n) return false;
+        at += n;
+        if (counted) s->wrote(n, s);
+      }
+      return true;
+    };
+    bool ok = give(s->o.input.value_or(""), false);
+    const HANDLE either[3] = {process, s->fed, s->loose};
+    while (s->o.hold) {
+      std::string b;
+      {
+        std::lock_guard<std::mutex> l(s->lock);
+        b.swap(s->more);
+      }
+      if (!b.empty()) {
+        if (ok && !(ok = give(b, true))) shut(inOurs); // it doesn't read any more
+        continue;
+      }
+      const DWORD w = WaitForMultipleObjects(3, either, FALSE, INFINITE);
+      if (w == WAIT_OBJECT_0 + 1) continue;
+      std::lock_guard<std::mutex> l(s->lock);
+      if (w != WAIT_OBJECT_0 + 2 || s->more.empty()) break;
     }
-    const HANDLE either[2] = {process, s->loose};
-    if (s->o.hold) WaitForMultipleObjects(2, either, FALSE, INFINITE);
     shut(inOurs);
   });
   const auto reads = [&](int k, std::string &all) {
     char b[16384];
     DWORD n = 0;
-    while (ReadFile(ours[k], b, sizeof b, &n, nullptr) && n) if (!s->took(s, k == 1, all, std::string(b, n))) {
+    const auto may = [&] { // flow: not while there's no room
+      while (k == 0 && s->full()) {
+        {
+          std::lock_guard<std::mutex> l(s->lock);
+          if (s->ended || !s->loop) return true;
+        }
+        WaitForSingleObject(s->room, 1000);
+      }
+      return true;
+    };
+    while (may() && ReadFile(ours[k], b, sizeof b, &n, nullptr) && n) if (!s->took(s, k == 1, all, std::string(b, n))) {
       much[k] = true;
       std::lock_guard<std::mutex> l(s->lock);
       s->end();
@@ -256,7 +313,8 @@ void work(const std::shared_ptr<Program::State> &s, const std::vector<std::strin
   }
   for (const int fd : {in[0], out[0], err[0]}) if (fd >= 0) fcntl(fd, F_SETFL, O_NONBLOCK);
   const auto until = Steady::now() + std::chrono::milliseconds(s->o.ms);
-  const std::string give = s->o.input.value_or("");
+  std::string give = s->o.input.value_or("");
+  bool counted = false; // give came by write()
   size_t given = 0;
   const char *much = nullptr;
   bool ended = false, exited = false, hold = s->o.hold;
@@ -268,12 +326,17 @@ void work(const std::shared_ptr<Program::State> &s, const std::vector<std::strin
   };
   const auto woken = [&] { // told to end, or only that its stdin closes
     char c = 0;
-    if (::read(wake, &c, 1) == 1 && c == 'l') hold = false;
-    else ended = true;
+    if (::read(wake, &c, 1) != 1) ended = true;
+    else if (c == 'l') hold = false;
+    else if (c != 'r') ended = true;
   };
   while (!ended && (out[0] >= 0 || err[0] >= 0)) {
+    if (given == give.size() && s->o.hold) {
+      std::lock_guard<std::mutex> l(s->lock);
+      if (!s->more.empty()) give = std::exchange(s->more, {}), given = 0, counted = true;
+    }
     if (in[0] >= 0 && given == give.size() && !hold) shut(in[0]);
-    pollfd p[4] = {{out[0], POLLIN, 0}, {err[0], POLLIN, 0}, {given < give.size() ? in[0] : -1, POLLOUT, 0}, {wake, POLLIN, 0}};
+    pollfd p[4] = {{s->full() ? -1 : out[0], POLLIN, 0}, {err[0], POLLIN, 0}, {given < give.size() ? in[0] : -1, POLLOUT, 0}, {wake, POLLIN, 0}};
     const auto left = std::chrono::duration_cast<std::chrono::milliseconds>(until - Steady::now()).count();
     if (s->o.ms && left <= 0) { stop(); break; }
     if (::poll(p, 4, s->o.ms ? int(left) + 1 : -1) < 0) continue;
@@ -284,7 +347,10 @@ void work(const std::shared_ptr<Program::State> &s, const std::vector<std::strin
 #else
       const ssize_t n = ::send(in[0], give.data() + given, give.size() - given, 0);
 #endif
-      if (n > 0) given += size_t(n);
+      if (n > 0) {
+        given += size_t(n);
+        if (counted) s->wrote(size_t(n), s);
+      }
       else if (errno != EAGAIN && errno != EINTR) shut(in[0]);
     }
     for (int k = 0; k < 2; k++) if (p[k].revents) {
@@ -351,6 +417,21 @@ Program::~Program() {
 void Program::end() {
   std::lock_guard<std::mutex> l(s_->lock);
   s_->end();
+}
+
+void Program::write(std::string b) {
+  std::lock_guard<std::mutex> l(s_->lock);
+  if (s_->over || s_->ended || b.empty()) return;
+  s_->waiting += b.size();
+  const bool first = s_->more.empty();
+  s_->more += b;
+  if (first) s_->nudge();
+}
+size_t Program::waiting() const { return s_->waiting; }
+void Program::pause(bool on) {
+  if (s_->paused.exchange(on) == on || on) return;
+  std::lock_guard<std::mutex> l(s_->lock);
+  if (!s_->over) s_->nudge();
 }
 
 void Program::letGo() {
