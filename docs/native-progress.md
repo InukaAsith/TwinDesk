@@ -265,7 +265,7 @@ None of this runs in the app people have: the engine there is still JavaScript i
 
 | Id | Piece | Today's code | Needs | Taken by |
 |---|---|---|---|---|
-| `shell-mac` | The window and tray on the Mac: WKWebView | `native/shell/linux` is the pattern | – | |
+| `shell-mac` | The window and tray on the Mac: WKWebView | `native/shell/linux` is the pattern | – | `native-shell-mac` |
 | `preview-win` | TwinDesk 4's preview: today's app under the native window with Node.js, beside an installed TwinDesk (`node windows/installer/build.js native`). For the first try with a real Android tablet | – | – | `native` |
 | `swap` | The engine is the main program; the window starts when opened and ends when closed | `docs/native-shell.md` | most of the above | `native` |
 
