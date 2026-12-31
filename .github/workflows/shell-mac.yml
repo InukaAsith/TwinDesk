@@ -1,0 +1,22 @@
+name: Shell on the Mac (while it's written)
+on:
+  push:
+    branches: [native-shell-mac]
+    paths: ['native/shell/**', '.github/workflows/shell-mac.yml']
+permissions:
+  contents: read
+jobs:
+  shell-mac:
+    runs-on: macos-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: native/shell/build-mac.sh
+      - run: mkdir -p shots && SHOTS=$PWD/shots native/shell/test/run-mac.sh
+      - if: always()
+        run: screencapture -x shots/end.png
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: shots, path: shots, if-no-files-found: ignore }
