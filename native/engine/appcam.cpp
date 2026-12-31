@@ -6,6 +6,7 @@ namespace td {
 
 namespace {
 constexpr int kMostWaiting = 3;
+constexpr int kWeb = -1; // the web device's, among the windows
 const char *const kMine[] = {"virtual", "rotate", "mirror", "target"}; // the virtual camera's own settings
 } // namespace
 
@@ -28,6 +29,7 @@ struct AppCam::Core {
     h.change = [this] { change(); };
     h.ready = [this](bool on) { a.main([r = &a, on] { if (r->view_) r->view_.set("ready", on); if (r->h_.phones) r->h_.phones(); }); };
     h.tell = [this](int window, const Json &m) {
+      if (window == kWeb) return a.main([r = &a, m] { if (r->h_.web) r->h_.web(m); });
       a.main([r = &a, window, m] { if (!r->p_.pages.tell(window, "vcam:set", m)) r->on([window](Core &c) { if (c.cam) c.cam->gone(window); }); });
     };
     h.page = [this](const std::string &jpeg) { if (tell) tell("vcam:preview", "[{\"$b\":\"" + js::base64(jpeg) + "\"}]"); };
@@ -95,6 +97,17 @@ void AppCam::loadVcam() {
   view_ = Json{{"checked", false}, {"supported", false}, {"installed", false}, {"on", p_.settings()["camera"]["virtual"]}, {"ready", false}};
   loop_.post([this, s = p_.settings()["camera"]] { core_ = std::make_unique<Core>(*this, s); });
   window();
+}
+void AppCam::web() { loadVcam(), on([](Core &c) { c.cam->hello(kWeb); }); }
+void AppCam::webFrame(std::string nv12) { picture(std::move(nv12), true); }
+void AppCam::webPreview(std::string jpeg) { picture(std::move(jpeg), false); }
+void AppCam::picture(std::string b, bool frame) {
+  if (waiting_ >= kMostWaiting) return;
+  waiting_++;
+  loop_.post([this, b = std::move(b), frame]() mutable {
+    waiting_--;
+    if (core_) frame ? core_->cam->frame(std::move(b)) : core_->cam->preview(b);
+  });
 }
 void AppCam::window() {
   auto fn = h_.page() ? h_.teller() : std::function<void(const std::string &, const std::string &)>();

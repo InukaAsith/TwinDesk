@@ -54,7 +54,7 @@ private:
     size_t mss = 536, waiting = 0;
     std::deque<std::string> pending; // from the socket, for the phone
     size_t at = 0; // gone of the first
-    std::shared_ptr<Sock> sock;
+    std::shared_ptr<TcpSock> sock;
     bool sockEnded = false, farEnded = false, finSent = false, finAcked = false, finIn = false, paused = false, live = true;
     int64_t last = 0;
     int lastWindow = 0, timer = 0;

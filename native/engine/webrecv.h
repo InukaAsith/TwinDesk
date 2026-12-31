@@ -17,7 +17,7 @@ public:
     std::function<std::string(const std::string &kind)> allowed; // "" or why not (Camera, Microphone off for web devices)
     std::function<void(const std::string &dev, const Json &m)> out; // for its page
     std::function<void()> change;
-    // These may be missing: VirtualCam's frame() and preview(), one after the other.
+    // These may be missing: VirtualCam's frame(), on a thread of its own (a frame is 1.4 MB, 30 a second), and preview().
     std::function<void(std::string nv12)> frame;
     std::function<void(const std::string &jpeg)> preview;
     std::function<void(const std::string &)> log;

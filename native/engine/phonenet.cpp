@@ -45,7 +45,7 @@ bool starts(const std::string &line, const char *name) { // one of these headers
 int PhoneProxy::listen(std::string &error) {
   for (const int p : kPorts) {
     if (server_) break;
-    server_ = net_.listen(p, [this](std::shared_ptr<Sock> s) { accept(std::move(s)); }, error);
+    server_ = net_.listen(p, [this](std::shared_ptr<TcpSock> s) { accept(std::move(s)); }, error);
   }
   return server_ ? server_->port : 0;
 }
@@ -68,7 +68,7 @@ void PhoneProxy::bye(const L &l, std::string s) {
   l->here->pause(false); // so its goodbye is seen
 }
 
-void PhoneProxy::accept(std::shared_ptr<Sock> s) {
+void PhoneProxy::accept(std::shared_ptr<TcpSock> s) {
   const L l = std::make_shared<Line>();
   l->here = std::move(s);
   lines_.insert(l);
@@ -270,7 +270,7 @@ void PhoneProxy::through(const L &l) {
 }
 void PhoneProxy::closed(const L &l, bool ours, bool clean) {
   if (l->step != Line::Through) return drop(l);
-  Sock &other = ours ? *l->there : *l->here;
+  TcpSock &other = ours ? *l->there : *l->here;
   if (!clean || !other.waiting()) return drop(l);
   l->step = Line::Bye, through_--; // what it still has to get, then it's over
   count();

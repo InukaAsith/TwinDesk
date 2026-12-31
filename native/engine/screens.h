@@ -55,6 +55,7 @@ public:
   static bool ours(const Json &m); // is it one for message()?
 
   PcScreen &pcScreen() { return pcScreen_; }
+  const std::vector<ScreenDisplay> &displays() const { return displays_; }
   Screen &screen() { return screen_; }
   void input(); // `mayTouch` may have changed
   void applyAudio(); // `playing` has changed

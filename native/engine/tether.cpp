@@ -18,7 +18,7 @@ TetherServer::~TetherServer() {
   for (const L &l : std::set<L>(lines_)) clock_.cancel(l->timer), l->relay.reset(), l->sock->destroy();
 }
 int TetherServer::listen(std::string &error) {
-  if (!server_) server_ = net_.listen(0, [this](std::shared_ptr<Sock> s) { accept(std::move(s)); }, error);
+  if (!server_) server_ = net_.listen(0, [this](std::shared_ptr<TcpSock> s) { accept(std::move(s)); }, error);
   return server_ ? server_->port : 0;
 }
 void TetherServer::close() {
@@ -33,7 +33,7 @@ void TetherServer::drop(const L &l) {
   lines_.erase(l);
 }
 
-void TetherServer::accept(std::shared_ptr<Sock> s) {
+void TetherServer::accept(std::shared_ptr<TcpSock> s) {
   const L l = std::make_shared<Line>();
   l->sock = std::move(s);
   lines_.insert(l);

@@ -26,14 +26,14 @@ public:
   void over(); // the same as when it closes
   // After a Connect went through, onRaw set inside onMessage: it's the device's port from then on.
   void write(std::string b);
-  Sock &sock() const { return *sock_; } // not after onClose
+  TcpSock &sock() const { return *sock_; } // not after onClose
   std::function<void()> onOpen, onClose; // onClose: however it went
   std::function<void(std::string_view)> onRaw;
   std::function<void(const Json &, const std::string &rest)> onMessage; // rest: what came with it
 
 private:
   void data(std::string_view d);
-  std::shared_ptr<Sock> sock_;
+  std::shared_ptr<TcpSock> sock_;
   std::string buf_;
   std::weak_ptr<Mux> me_;
 };
@@ -73,7 +73,7 @@ private:
   using D = std::shared_ptr<Dev>;
   struct Join {
     std::shared_ptr<Mux> dev;
-    std::shared_ptr<Sock> here;
+    std::shared_ptr<TcpSock> here;
   };
   struct Ask;
   template <class F> auto safe(F f) {

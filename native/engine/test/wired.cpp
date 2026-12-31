@@ -20,10 +20,10 @@ std::vector<Wired::Phone> phones() {
 
 struct There final : Sockets { // the real ones, with usbmuxd at a port of the test's
   There(Loop &l, int p) : real(l), port(p) {}
-  std::shared_ptr<Sock> tcp(const std::string &ip, int p) override { return real.tcp(ip, p == 27015 ? port : p); }
-  std::shared_ptr<Sock> local(const std::string &) override { return real.tcp("127.0.0.1", port); }
+  std::shared_ptr<TcpSock> tcp(const std::string &ip, int p) override { return real.tcp(ip, p == 27015 ? port : p); }
+  std::shared_ptr<TcpSock> local(const std::string &) override { return real.tcp("127.0.0.1", port); }
   std::shared_ptr<Datagrams> udp() override { return real.udp(); }
-  std::unique_ptr<Listener> listen(int p, std::function<void(std::shared_ptr<Sock>)> fn, std::string &e) override { return real.listen(p, std::move(fn), e); }
+  std::unique_ptr<Listener> listen(int p, std::function<void(std::shared_ptr<TcpSock>)> fn, std::string &e) override { return real.listen(p, std::move(fn), e); }
   LoopSockets real;
   const int port;
 };
