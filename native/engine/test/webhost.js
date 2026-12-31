@@ -184,6 +184,8 @@ class Side {
     // each speaker's words are in their order; which of them spoke first isn't told apart
     const by = {};
     for (const j of this.got.splice(0)) (by[j[0]] = by[j[0]] || []).push(j.slice(1));
+    // What plays is read every few seconds, whatever the script is at: seen in what it says of it.
+    if (by.ran && !(by.ran = by.ran.filter(([x]) => !/ListNames|GetAll|metadata|osascript/.test(x))).length) delete by.ran;
     // A new offer ends the one before by itself; the microphone's window says a little more than its page hears.
     if (/\.offer/.test(JSON.stringify(what))) for (const k of ['cam', 'mic']) if (by[k] && !(by[k] = by[k].filter((x) => x[0] !== 'stop')).length) delete by[k];
     for (const n of Object.keys(pages)) if (!(pages[n] = pages[n].filter((m, i, l) => m.t !== 'mic.state' || (m.status !== 'connecting' && !(m.status === 'live' && l[i + 1] && l[i + 1].t === 'mic.state' && l[i + 1].status === 'live')))).length) delete pages[n];
@@ -289,7 +291,7 @@ async function host(s) {
     ['webAudio', { engine: 'system', mute: true }, { engine: 'none', mute: 1 }, null], ['webCopy', 'text', 5, 'é'.repeat(1 << 20) + 'more'], ['webNothing', 1]]) for (const x of l) await s.act(n, x);
   await s.view('settings');
   // what plays here
-  await s.step('programs', PLAYERS);
+  s.raw('programs', PLAYERS);
   await sleep(3100), await s.note('players', undefined, 100);
   for (const c of ['toggle', 'next', 'play', 'nothing']) await s.say('Ann', { t: 'media.do', cmd: c }), await sleep(650), await s.note('after ' + c);
   // and out
@@ -309,14 +311,14 @@ const PLAYERS = { [LIST]: `(['org.freedesktop.DBus', '${face}.firefox.instance_1
 async function media(s) { // PcMedia by itself, as on each system
   const m = (n, ...a) => s.step('m.' + n, ...a);
   await s.step('media', 'linux'), await m('poll'), await m('act', 'play'), await sleep(650), await s.note('later');
-  await s.step('programs', PLAYERS), await m('active', true), await m('active', true), await m('act', 'play'), await m('act', 'toggle'), await sleep(650), await s.note('later');
-  await s.step('programs', { [ALL(face + '.vlc')]: song('Stopped', `'x'`) }), await m('poll'), await m('act', 'next'), await sleep(650), await s.note('later');
-  await s.step('programs', { [ALL(face + '.vlc')]: song('Paused', `'x'`) }), await m('poll'); // the last that played
-  await s.step('programs', { [ALL(face + '.vlc')]: `({'PlaybackStatus': <'Playing'>, 'Metadata': <{'xesam:title': <"${'long '.repeat(80)}">, 'xesam:artist': <@as []>}>},)` }), await m('poll');
-  await s.step('programs', { [LIST]: '(@as [],)\n' }), await m('poll');
+  s.raw('programs', PLAYERS), await m('active', true), await m('active', true), await m('act', 'play'), await m('act', 'toggle'), await sleep(650), await s.note('later');
+  s.raw('programs', { [ALL(face + '.vlc')]: song('Stopped', `'x'`) }), await m('poll'), await m('act', 'next'), await sleep(650), await s.note('later');
+  s.raw('programs', { [ALL(face + '.vlc')]: song('Paused', `'x'`) }), await m('poll'); // the last that played
+  s.raw('programs', { [ALL(face + '.vlc')]: `({'PlaybackStatus': <'Playing'>, 'Metadata': <{'xesam:title': <"${'long '.repeat(80)}">, 'xesam:artist': <@as []>}>},)` }), await m('poll');
+  s.raw('programs', { [LIST]: '(@as [],)\n' }), await m('poll');
   const ctl = 'playerctl metadata --format {{status}}\t{{playerName}}\t{{xesam:title}}\t{{xesam:artist}}\t{{xesam:album}}';
-  await s.step('programs', { [LIST]: null, [ctl]: 'Playing\tvlc\tT\tA\tB\n', 'playerctl next': '' }), await m('poll'), await m('act', 'next'), await sleep(650), await s.note('later');
-  for (const x of ['Paused\tvlc\tT', 'Stopped\tvlc\tT\tA\tB', 'Playing\tvlc', '']) await s.step('programs', { [ctl]: x }), await m('poll');
+  s.raw('programs', { [LIST]: null, [ctl]: 'Playing\tvlc\tT\tA\tB\n', 'playerctl next': '' }), await m('poll'), await m('act', 'next'), await sleep(650), await s.note('later');
+  for (const x of ['Paused\tvlc\tT', 'Stopped\tvlc\tT\tA\tB', 'Playing\tvlc', '']) s.raw('programs', { [ctl]: x }), await m('poll');
   await m('active', false), await m('position'), await m('seek', 5);
   await s.step('media', 'win'), await m('poll');
   for (const x of [{ title: 'T', state: 'playing', app: 'Spotify' }, { title: 'T', state: 'paused', artist: 'A' }, { title: '' }]) await m('playing', x), await m('poll');
@@ -325,14 +327,14 @@ async function media(s) { // PcMedia by itself, as on each system
   const line = (o) => m('line', typeof o === 'string' ? o : JSON.stringify(o));
   await s.step('media', 'mac', true), await m('active', true), await line({ title: 'S', artist: 'A', app: 'Music', playing: 1, art: 'data:image/png;base64,AA' }), await line({ title: 'S', artist: 'A', app: 'Music', playing: 0, art: 'http://x' });
   await line('{bad'), await line({ error: 'x', title: 'E' }), await m('act', 'play'), await m('act', 'pause'), await m('act', 'next'), await m('seek', 12.5), await m('seek', 'x');
-  s.raw('m.position'), s.raw('m.position'), await line({ position: 3, duration: 9 }), await m('position'), await sleep(750), await s.note('no answer'), await line({ position: 4 });
+  await m('position'), await m('position'), await line({ position: 3, duration: 9 }), await m('position'), await sleep(750), await s.note('no answer'), await line({ position: 4 });
   await line({}), await m('active', false);
   await m('act', 'play'), await line({ title: 'S', playing: false }), await s.note('asked first'), await sleep(1600), await s.note('gone after it');
   await m('act', 'pause'), await line({}), await sleep(1600), await s.note('nothing there');
-  await s.step('programs', { osascript: '{"app":"Music","title":"M","playing":true}\n' });
+  s.raw('programs', { osascript: '{"app":"Music","title":"M","playing":true}\n' });
   await m('act', 'play'), await sleep(2100), await s.note('silent'), await sleep(2700), await s.note('its poll'), await m('act', 'pause'), await sleep(2800), await s.note('silent again');
   await m('active', true), await line({ title: 'Z' }), await m('gone'), await sleep(2100), await s.note('again'), await m('gone'), await sleep(80), await s.note('it never worked now'), await m('act', 'next'), await sleep(650), await s.note('AppleScript'), await m('active', false);
-  await s.step('programs', { osascript: 'not json' }), await m('poll');
+  s.raw('programs', { osascript: 'not json' }), await m('poll');
 }
 
 (async () => {
