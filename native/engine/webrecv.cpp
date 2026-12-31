@@ -110,6 +110,8 @@ void WebRecv::offer(const S &kind, const Json &m) {
   }
   if (kind == "scr") s.program->say(Json{{"op", "title"}, {"title", s.name}});
   if (m["sdp"].kind() != Json::String) return failed(kind, "error: no offer");
+  // Without it the line would come up and show nothing.
+  if (const S &sdp = m["sdp"].s(); kind != "mic" && sdp.find("m=video") != S::npos && sdp.find("H264/90000") == S::npos) return failed(kind, "error: This browser can’t send H.264 video");
   if (kind == "mic") s.program->say(Json{{"t", "audio.offer"}, {"id", "web"}, {"session", s.session}, {"sdp", m["sdp"]}});
   else s.program->say(Json{{"t", "rtc.offer"}, {"session", s.session}, {"sdp", m["sdp"]}, {"codecs", "h264"}});
 }
