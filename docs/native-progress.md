@@ -1089,6 +1089,13 @@ clipboards again, with a history on them.
 **Ready to merge** (`native-debug`, with `native` of 31 December, `6e94eb55`, in it): all of the row is written. `applog` and `watchdog` are in the app already.
 **Next:** the rest of `web-host`, then `terminals`.
 
+**For everybody:** `near`, `far`, `small` and `interface` can't be names in C++ here: Windows' own headers take them, and only GitHub's Windows job says so. It broke the merged build five times.
+
+### Merged on `native-stitch` since, and what's joined
+
+- `drive`, `drivelink`, `drivehost` (`folders`): **joined** (`app.cpp` `drives()`, `test/app-pair.js`): TwinDesk Drive and Shared folders between computers, one device or several. A phone's browsing of them (`foldershare`) and the file manager's *Share folder* menu aren't.
+- `airplay*`, `iossign*`, `unlock*`, `fullkvm*`, `svclink`, `locksync`, `proximitylock`, `machine`: merged, **not joined**. `machine.cpp` is a program of its own: `build-linux.sh` leaves it out of the app and nothing builds it yet.
+
 ### `web-host` (session 3, branch `native-web-host`)
 
 - **Done:** the server: `webhub` (with `webhttp`: pairing, devices, the Drop, clipboard, files, alerts, what each device may do, plugins' pages, the Deck's, Remote's and apps' messages),

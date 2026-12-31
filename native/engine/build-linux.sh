@@ -10,7 +10,7 @@ F="-std=c++17 -O2 -Wall -Wextra -Wno-missing-field-initializers $CXXFLAGS"
 # All of the engine but the programs of their own and the other systems' parts; the linker leaves out what isn't used.
 rm -f out/app/*.o
 for f in *.cpp; do
-  case $f in engine.cpp | fullkvmd.cpp | *_win.cpp | *_mac.cpp) ;; *) echo "${f%.cpp}";; esac
+  case $f in engine.cpp | fullkvmd.cpp | machine.cpp | *_win.cpp | *_mac.cpp) ;; *) echo "${f%.cpp}";; esac
 done | xargs -P "$(getconf _NPROCESSORS_ONLN)" -I{} ${CXX:-c++} $F -ffunction-sections -fdata-sections -c {}.cpp -o out/app/{}.o
 ${CXX:-c++} $F -w -c ../ada/ada.cpp -o out/app/ada.o
 for f in quickjs libregexp libunicode dtoa; do # the plugins' script engine, as its makers build it

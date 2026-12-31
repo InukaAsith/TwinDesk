@@ -29,6 +29,7 @@
 #include "crypto.h"
 #include "deckhere.h"
 #include "discovery.h"
+#include "drivehost.h"
 #include "fclip.h"
 #include "fetch.h"
 #include "helper.h"
@@ -336,14 +337,7 @@ private:
     FileBox::Hooks f;
     f.device = [this](const std::string &id) {
       FileBox::Device d;
-      d.session = [this, id]() -> std::optional<FilesSession> {
-        const auto c = who(id);
-        if (!c || c->fx.empty()) return {};
-        FilesSession x;
-        x.host = c->host, x.token = c->fx, x.transport = c->ble ? "ble" : "ip", x.address = c->address, x.fx2 = c->fx2 > 0;
-        if (!c->host) x.port = c->port, x.fx2Port = c->fx2, x.fp = c->fp;
-        return x;
-      };
+      d.session = [this, id] { return fileSession(id); };
       d.send = [this, id](const Json &m) { return to(id, m); };
       d.peer = [this, id] { const auto c = who(id); return c ? Receive::Peer{c->deviceId, c->name} : Receive::Peer{}; };
       d.ble = [this, id] { const auto c = who(id); return c && c->ble; };
@@ -386,6 +380,7 @@ private:
     controls();
     webPages();
     plugs();
+    drives();
     switches();
     measure();
     helper_->start(), kvm_->start();
@@ -465,7 +460,7 @@ private:
     Server::Hooks h;
     h.net = &box_->net;
     h.fxOn = [] { return true; };
-    h.request = [this](const HttpServer::AskedPtr &a) { return phoneAsked(a) || box_->request(a); };
+    h.request = [this](const HttpServer::AskedPtr &a) { return phoneAsked(a) || (drive_ && drive_->request(a)) || box_->request(a); };
     h.fx2Port = [this] { return box_->fx2Port(); };
     h.fx2Wait = [this](int ms, std::function<void()> done) { return box_->fx2Wait(ms, std::move(done)); };
     h.preauth = [this](const SessionPtr &c, const Json &m) { pairing_->message(c, m); };
@@ -658,7 +653,7 @@ private:
       return l;
     };
     h.net = &box_->net;
-    h.http = [this](const HttpServer::AskedPtr &a) { return phoneAsked(a) || box_->request(a); };
+    h.http = [this](const HttpServer::AskedPtr &a) { return phoneAsked(a) || (drive_ && drive_->request(a)) || box_->request(a); };
     h.fx2Port = [this] { return box_->fx2Port(); };
     h.fx2Wait = [this](int ms, std::function<void()> done) { return box_->fx2Wait(ms, std::move(done)); };
     h.fx2 = [this] { return box_->warm(); };
@@ -697,6 +692,7 @@ private:
     }
     ctlAll_->welcome(id), pairs_->welcome(id), remote_->welcome(c, padLane);
     if (plug_) plug_->up(id);
+    if (drive_) drive_->up(id);
     push();
   }
   void gone(const std::string &id, const std::string &name) {
@@ -707,6 +703,7 @@ private:
     if (!who(id)) {
       phoneGone(id), remote_->closed(id);
       if (plug_) plug_->down(id);
+      if (drive_) drive_->down(id);
     }
     if (const auto d = decks_.find(id); d != decks_.end() && d->second) d->second->closed();
     if (inputFrom_ == id || !any) input_->release();
@@ -908,6 +905,7 @@ private:
     screens().welcome(), clip_->welcome(), sound_->welcome(), box_->connected(), refused_.clear(), fclip_->connected(true), notifs_->welcome(c.deviceId), hud_->session(true), near_->welcome(), iphone_->welcome(c), hub_->welcome(), chats_->welcome(c.deviceId), ctl_->welcome(), pairs_->welcome(c.deviceId), push();
     remote_->welcome(c, padLane_);
     if (plug_) plug_->up(c.deviceId);
+    if (drive_) drive_->up(c.deviceId);
     if (deck_ && guest()) deck_->client(); // those that come to us; a computer we go to has a Deck of its own
   }
   void closed(const std::string &id, const std::string &name) {
@@ -927,6 +925,7 @@ private:
     if (chats_) chats_->closed(id);
     if (remote_) remote_->closed(id);
     if (plug_) plug_->down(id);
+    if (drive_) drive_->down(id);
     push();
   }
   void message(const Json &x, const void *sock, const std::string &id = "") {
@@ -938,6 +937,10 @@ private:
     if (from && ((debug_ && debug_->message(x, id)) || (pairs_ && pairs_->message(x, id)))) return;
     if (t == "dev.do" || t == "dev.state" || t == "perf.ask") return ctl_ ? ctl_->message(x) : from && ctlAll_ ? ctlAll_->message(id, x) : void();
     if (from && plug_ && plug_->message(x, from->deviceId)) return;
+    if (from && drive_ && (t.rfind("drive.", 0) == 0 || t == "phone.info")) {
+      drive_->message(from->deviceId, x);
+      if (t[0] == 'd') return;
+    }
     if (from && picked) near_->message(x);
     if (AppAndroid *const a = phones ? droidOf(id) : nullptr; a && a->message(x)) return;
     if (phones && iphone_->message(x, from->deviceId)) return;
@@ -964,6 +967,7 @@ private:
     else if (c) kvm_->one([&](Kvm &k) { k.transport(c->ble); });
     if (AppAndroid *const a = droidOf(id)) a->transport();
     screensOf(id).transport();
+    if (drive_ && c) drive_->moved(c->deviceId);
     if (!several_ || id == mesh_->hub().selectedId()) near_->transport();
     push();
   }
@@ -1278,6 +1282,50 @@ private:
     web_ = std::make_unique<AppWeb>(part(), std::move(h));
     if (notifs_) notifs_->web = [this](const Json &n) { if (web_) web_->notif(n); };
     web_->start();
+  }
+  // What files go by: the session's own way to the other's files engine.
+  std::optional<FilesSession> fileSession(const std::string &id) const {
+    const auto c = who(id);
+    if (!c || c->fx.empty()) return {};
+    FilesSession x;
+    x.host = c->host, x.token = c->fx, x.transport = c->ble ? "ble" : "ip", x.address = c->address, x.fx2 = c->fx2 > 0;
+    if (!c->host) x.port = c->port, x.fx2Port = c->fx2, x.fp = c->fp;
+    return x;
+  }
+  // File Sharing › TwinDesk Drive and Shared folders (drive-host.js, folders-host.js): each folder's work is on a thread of its own.
+  void drives() {
+    const auto there = [this](const std::string &id) { const auto c = who(id); return c && c->deviceId == id ? c : std::nullopt; };
+    DriveHost::Hooks h;
+    const char *home = getenv(kWin ? "USERPROFILE" : "HOME");
+    h.me = device_["id"].s(), h.name = device_["name"].s(), h.home = home ? home : "", h.data = data_.u8string();
+    h.settings = [this] { return settings_["drive"]; };
+    h.save = [this](const Json &v) { part().keep("drive", v); };
+    h.trash = [this](const std::string &p, std::function<void(const std::string &)> done) {
+      window_->call("trash", Json{{"path", p}}, [done = std::move(done)](const Json &ok) { done(ok.yes() ? "" : "It couldn’t go to the Trash"); });
+    };
+    h.send = [this, there](const std::string &id, const Json &m) { return there(id) && to(id, m); };
+    h.session = [this, there](const std::string &id) { return there(id) ? fileSession(id) : std::nullopt; };
+    h.peerName = [there](const std::string &id) { const auto c = there(id); return c ? c->name : ""; };
+    h.computer = [there](const std::string &id) { const auto c = there(id); return !c || !phoneOs(c->os); };
+    h.connected = [this] { return ids(); };
+    h.push = [this] { push(); };
+    h.log = [this](const std::string &t) { log(t); };
+    h.devices = [this] {
+      std::vector<DriveHost::Device> l;
+      if (several_) {
+        const Json all = mesh_->hub().peers();
+        for (const Json &x : all.list()) l.push_back({x["id"].s(), x["name"].s(), x["os"].s(), x["state"].is("connected")});
+      } else if (const Json p = thePeer(link_ ? link_->snapshot()["paired"] : Json(), guests()); !p["id"].s().empty()) l.push_back({p["id"].s(), p["name"].s(), p["os"].s(), std::nullopt});
+      return l;
+    };
+    h.pick = [this](std::function<void(const std::string &)> done) { pickFolder(std::move(done)); };
+    h.show = [this] { open("files"); };
+    h.open = [this](const std::string &p) { window_->send("open", Json{{"path", p}}); };
+    drive_ = std::make_unique<DriveHost>(loop_, box_->disk(), box_->net, std::move(h));
+  }
+  void pickFolder(std::function<void(const std::string &)> done) {
+    window_->call("dialog", Json{{"kind", "open"}, {"win", win_}, {"title", ""}, {"at", ""}, {"button", ""}, {"props", Json::List{"openDirectory", "createDirectory"}}, {"filters", Json::List{}}},
+      [done = std::move(done)](const Json &l) { done(l.at(0).s()); });
   }
   // Plugins (plugins-app.js): their window, and those that are on.
   void plugs() {
@@ -1756,7 +1804,7 @@ private:
       loop_.run(), loop_.cancel(late);
       plug_.reset();
     }
-    web_.reset();
+    web_.reset(), drive_.reset();
     if (remote_) remote_->stop();
     if (kvm_) { // the pointer comes home first, and the other device hears of it
       const int late = loop_.after(1500, [this] { loop_.stop(); });
@@ -1849,6 +1897,15 @@ private:
   }
   bool dark() const { return settings_["ui"]["theme"].is("dark") || (!settings_["ui"]["theme"].is("light") && sys_["dark"].yes()); }
 
+  // The other device of one at a time: connected, else the one we're paired with, else who was here last.
+  Json thePeer(const Json &paired, const Json &guests) const {
+    Json peer;
+    if (const auto c = now()) return Json{{"os", c->os}, {"name", c->name}, {"id", c->deviceId}, {"role", c->host ? "guest" : "host"}};
+    if (paired) return Json{{"os", paired["os"]}, {"name", paired["macName"]}, {"id", paired["macId"]}, {"role", "host"}};
+    for (const Json &g : guests.list()) if (!peer || g["lastSeen"].num() > peer["at"].num()) peer = Json{{"os", g["os"]}, {"name", g["name"]}, {"id", g["id"]}, {"role", "guest"}, {"at", g["lastSeen"].num()}};
+    if (peer) peer.erase("at");
+    return peer;
+  }
   Json state() const {
     Json o = base_;
     for (const auto &[k, v] : settings_.map()) o.set(k, base_.has(k) ? over(v, base_[k]) : v); // {...settings.x, ...x.view()}
@@ -1870,11 +1927,7 @@ private:
       const Json at = o["session"];
       o.set("peerSession", at), o.set("session", over(at, desktop()));
     }
-    Json peer;
-    if (c) peer = Json{{"os", c->os}, {"name", c->name}, {"id", c->deviceId}, {"role", c->host ? "guest" : "host"}};
-    else if (const Json &went = o; went["paired"]) peer = Json{{"os", went["paired"]["os"]}, {"name", went["paired"]["macName"]}, {"id", went["paired"]["macId"]}, {"role", "host"}};
-    else for (const Json &g : guests.list()) if (!peer || g["lastSeen"].num() > peer["at"].num()) peer = Json{{"os", g["os"]}, {"name", g["name"]}, {"id", g["id"]}, {"role", "guest"}, {"at", g["lastSeen"].num()}};
-    peer.kind() == Json::Object ? peer.erase("at") : void();
+    const Json peer = thePeer(o["paired"], guests);
     o.set("peer", peer);
     Json found = Json::List{};
     if (discovery_) for (const Json &d : discovery_->list()) found.push(d);
@@ -1923,6 +1976,7 @@ private:
     if (appSystem_) appSystem_->state(o);
     if (remote_) remote_->state(o);
     if (web_) o.set("web", web_->view());
+    if (drive_) o.set("drive", drive_->view()), o.set("folders", drive_->foldersView());
     return o;
   }
   static Json desktop() {
@@ -2235,7 +2289,11 @@ private:
       input("kvm", a);
       if (a.has("keyboard")) remote_->keyboard();
     } else if (name == "setKeys") input("keys", a);
-    else if (appSystem_->call(name, a) || remote_->call(name, a) || web_->call(name, a)) {}
+    else if (appSystem_->call(name, a) || remote_->call(name, a) || web_->call(name, a) || (drive_ && drive_->action(name, a))) {}
+    else if (name == "setDrive") drive_->setOn(a.is(true)), push();
+    else if (name == "pickDriveFolder") pickFolder([this](const std::string &p) { if (!p.empty() && drive_) drive_->setFolder(p), push(); });
+    else if (name == "resetDriveFolder") drive_->setFolder(""), push();
+    else if (name == "openDriveFolder") window_->send("open", Json{{"path", drive_->folder()}});
     else if (name == "skipSetup") change("setup", Json{{"skipped", state()["setup"]["missing"]}, {"done", true}});
     else if (name == "setFiles") input("files", a);
     else if (name == "setPhone") {
@@ -2502,6 +2560,7 @@ private:
   std::unique_ptr<AppRemote> remote_;
   std::unique_ptr<AppWeb> web_;
   std::unique_ptr<AppPlugins> plug_;
+  std::unique_ptr<DriveHost> drive_; // File Sharing's Drive and shared folders
   Json skins_ = Json::List{}; // the themes plugins brought
   std::unique_ptr<Quiet> quiet_;
   std::unique_ptr<FileBox> box_; // the server's connections are on its thread
