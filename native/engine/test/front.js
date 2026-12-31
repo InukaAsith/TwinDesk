@@ -59,7 +59,7 @@ const seen = {};
 const same = (got, want, ...of) => { try { assert.deepStrictEqual(got, J(want)); } catch (e) { console.error(`FAIL seed ${seed}: ${JSON.stringify(of).slice(0, 3000)}\n${e.message}`); process.exit(1); } };
 
 // ---- plain questions ----
-const NAMES = ['notes.txt', 'a.pdf', 'My Résumé.pdf', 'clip,1.mkv', 'IMG_0042.JPG', 'x', 'report.odt', 'mynotes.txt', 'a.b.c.mp4', 'noext', '.hidden', 'end.', 'İx.pdf', 'සිං\u200dහල.pdf'];
+const NAMES = ['notes.txt', 'a.pdf', 'My Résumé.pdf', 'clip,1.mkv', 'IMG_0042.JPG', 'x', 'report.odt', 'mynotes.txt', 'a.b.c.mp4', 'noext', '.hidden', ...(process.platform === 'win32' ? [] : ['end.']), 'İx.pdf', 'සිං\u200dහල.pdf'];
 const APPS = ['Google Chrome', 'Mozilla Firefox', 'Word', 'Editor — x', '', 'Photos', 'Microsoft\u200b Edge', 'VLC media player'];
 const page = () => pick([...NAMES, ...NAMES, 'Page', 'A - B', '*notes.txt', 'Site – Home', 'mynotes.txt - notes', '/home/me/notes.txt', '\u200eIMG_0042.JPG\u200e', 'google.com', 'a.pdf [1920x1080]', ' two  words ', '', 'q\nw']);
 const title = () => page() + pick(['', ' - ', ' — ', ' – ', '-', ' · ', ' | ', '  -  ']) + pick(['', '', 'Personal - ', 'Work — ', 'Profile 3 - ', 'Profile x - ', 'personal  -  ']) + pick(APPS);
