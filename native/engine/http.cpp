@@ -73,11 +73,15 @@ const char *text(int status) {
   switch (status) {
   case 200: return "OK";
   case 400: return "Bad Request";
+  case 401: return "Unauthorized";
   case 403: return "Forbidden";
   case 404: return "Not Found";
   case 405: return "Method Not Allowed";
   case 409: return "Conflict";
+  case 413: return "Payload Too Large";
+  case 415: return "Unsupported Media Type";
   case 431: return "Request Header Fields Too Large";
+  case 500: return "Internal Server Error";
   default: return "Status";
   }
 }
@@ -564,8 +568,8 @@ void Exchange::destroy() {
 
 // ---- the server ----
 
-void HttpServer::Asked::head(int status, uint64_t length) {
-  head_ = "HTTP/1.1 " + std::to_string(status) + " " + text(status) + "\r\n" + (length ? "Content-Type: application/octet-stream\r\n" : "") + "Content-Length: " + std::to_string(length) + "\r\n";
+void HttpServer::Asked::head(int status, uint64_t length, const std::string &lines) {
+  head_ = "HTTP/1.1 " + std::to_string(status) + " " + text(status) + "\r\n" + (!lines.empty() ? lines : length ? "Content-Type: application/octet-stream\r\n" : "") + "Content-Length: " + std::to_string(length) + "\r\n";
   const auto c = conn_.lock();
   if (!keep_ || !c || !c->home) head_ += "Connection: close\r\n\r\n";
   else head_ += "Connection: keep-alive\r\nKeep-Alive: timeout=" + std::to_string(c->home->keepMs_ / 1000) + "\r\n\r\n";
@@ -616,10 +620,10 @@ void HttpServer::adopt(std::shared_ptr<Wire> wire, std::string bytes) {
   if (!bytes.empty()) c->in = std::move(bytes), again(c);
 }
 
-bool HttpServer::listen(int port) {
+bool HttpServer::listen(int port, bool here) {
   const int fd = net::socket(AF_INET, SOCK_STREAM);
   sockaddr_in a{};
-  a.sin_family = AF_INET, a.sin_port = htons(uint16_t(port)), a.sin_addr.s_addr = htonl(INADDR_ANY);
+  a.sin_family = AF_INET, a.sin_port = htons(uint16_t(port)), a.sin_addr.s_addr = htonl(here ? INADDR_LOOPBACK : INADDR_ANY);
   if (fd >= 0) net::rebind(fd);
   if (fd < 0 || fd_ >= 0 || bind(fd, reinterpret_cast<sockaddr *>(&a), sizeof a) != 0 || ::listen(fd, 511) != 0) {
     error_ = netError(net::error());

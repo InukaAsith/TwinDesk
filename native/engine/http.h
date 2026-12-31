@@ -126,7 +126,7 @@ public:
   class Asked final : public Exchange { // what someone asks us
   public:
     Request request;
-    void head(int status, uint64_t length); // goes with the first bytes, or finish()
+    void head(int status, uint64_t length, const std::string &lines = {}); // goes with the first bytes, or finish(). lines: headers in Content-Type's place, each with its \r\n
     void answer(int status); // with nothing in it
     std::function<void()> onSent; // all of ours is with the system
 
@@ -147,7 +147,7 @@ public:
   HttpServer &operator=(const HttpServer &) = delete;
 
   void adopt(Handed &&h) { adopt(Wire::take(loop_, net_, std::move(h.ssl), h.fd), std::move(h.bytes)); }
-  bool listen(int port); // plain HTTP on every address; false: error()
+  bool listen(int port, bool here = false); // plain HTTP on every address, here: on 127.0.0.1 alone; false: error()
   int port() const { return port_; }
   const std::string &error() const { return error_; }
   void close(); // no new connections, and the ones nothing goes on over end

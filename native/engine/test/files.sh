@@ -41,4 +41,5 @@ node test/sending.js out/sending-test 15 $((seed % 1000000)) & ids="$ids $!" # w
 rm -rf out/joined && mkdir out/joined
 out/joined-test out/joined 10 $((seed % 1000000)) 2> out/joined.log & ids="$ids $!" # files whole, from C++ to C++
 for id in $ids; do wait "$id" || bad=1; done
+test/plugins.sh "$seed" || bad=1
 exit ${bad:-0}
