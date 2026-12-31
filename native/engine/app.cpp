@@ -5,6 +5,7 @@
 //   twindesk-engine <app folder> [--user-data-dir=<folder>] [--hidden]
 #include "apphud.h"
 #include "appandroid.h"
+#include "applog.h"
 #include "appiphone.h"
 #include "appnear.h"
 #include "appnotifs.h"
@@ -37,6 +38,7 @@
 #include "soundlocal.h"
 #include "updates.h"
 #include "uri.h"
+#include "watchdog.h"
 #include "window.h"
 #include <ctime>
 #include <fstream>
@@ -105,7 +107,9 @@ class App {
 public:
   App(Loop &loop, fs::path app, fs::path data, bool hidden) : loop_(loop), app_(std::move(app)), data_(std::move(data)), store_(data_), hidden_(hidden) {
     fs::create_directories(data_ / "logs");
-    file_.open(data_ / "logs" / "TwinDesk.log", std::ios::app);
+    AppLog::Options o;
+    o.terminal = [](const std::string &l) { std::cout << l << std::endl; };
+    log_ = std::make_unique<AppLog>(data_ / "logs", std::move(o));
     version_ = parsed(app_ / "package.json")["version"].s();
     base_ = parsed(app_ / ".." / "native" / "engine" / "page-state.json");
     Json first{{"app", Json{{"tcpPort", kTcp}, {"udpPort", kUdp}}}};
@@ -115,7 +119,8 @@ public:
     device_.set("name", hostName());
   }
 
-  int run() {
+  void crashed(const std::string &why) { log_->crash("uncaughtException", why); }
+  int run(const std::string &from) {
     window_ = std::make_unique<WindowPipe>(loop_, [this](const Json &m) { said(m); }, [this] { loop_.stop(); });
 #ifdef _WIN32
     const int pid = int(GetCurrentProcessId());
@@ -124,11 +129,17 @@ public:
 #endif
     sys_ = window_->ask("hello", Json{{"name", kName}, {"pid", pid}});
     window_->send("data", Json{{"dir", data_.u8string()}});
-    if (!window_->ask("lock", Json{{"name", data_.u8string()}, {"argv", Json::List{}}, {"cwd", ""}, {"data", Json()}})) return bye(0);
+    if (!window_->ask("lock", Json{{"name", data_.u8string()}, {"argv", Json::List{}}, {"cwd", ""}, {"data", Json()}})) return log_->handover({}), bye(0);
     window_->send("theme", Json{{"v", settings_["ui"]["theme"].s()}});
     downloads_ = window_->ask("folder", Json{{"name", "downloads"}}).s();
     desktop_ = window_->ask("folder", Json{{"name", "desktop"}}).s();
     window_->listen();
+    log_->started(version_);
+    if (!from.empty()) log(from);
+    Watchdog::Options w;
+    w.command = {self()};
+    for (const Json &a : selfArgs()) w.command.push_back(a.s());
+    watchdog_ = std::make_unique<Watchdog>(loop_, *log_, std::move(w));
     log("TwinDesk " + version_ + " without Node.js, " + systemName() + ". Its things: " + data_.u8string());
     {
       const Quit end{*this}; // whatever happens, and while the window still listens: its parts have their own there
@@ -151,21 +162,22 @@ private:
     if (!Json::parse(slurp(p), v)) throw std::runtime_error("broken: " + p.u8string());
     return v;
   }
-  void log(const std::string &s) {
-    const std::time_t t = std::time(nullptr);
-    char at[32];
-    std::strftime(at, sizeof at, "%H:%M:%S  ", std::localtime(&t));
-    std::cout << at << s << std::endl;
-    file_ << at << s << std::endl;
-  }
+  void log(const std::string &s) { log_->say(s); }
   int bye(int code) {
-    window_->send("bye", Json{{"code", code}, {"again", again_ ? Json{{"exe", self()}, {"args", Json::List{}}} : Json()}});
+    window_->send("bye", Json{{"code", code}, {"again", again_ ? Json{{"exe", self()}, {"args", selfArgs()}} : Json()}});
     window_.reset(); // it's out
     return code;
   }
   static std::string self() {
     const char *e = getenv("TWINDESK_SHELL");
     return e ? e : "";
+  }
+
+  static Json::List selfArgs() {
+    Json::List l;
+    if (const char *e = getenv("TWINDESK_SHELL_APP")) l.push_back(std::string("--app=") + e);
+    if (const char *e = getenv("TWINDESK_SHELL_ENGINE")) l.push_back(std::string("--engine=") + e);
+    return l;
   }
 
   // ---- the engine: this computer is the one others come to ----
@@ -1548,7 +1560,8 @@ private:
   const fs::path app_, data_;
   const Store store_;
   const bool hidden_;
-  std::ofstream file_;
+  std::unique_ptr<AppLog> log_;
+  std::unique_ptr<Watchdog> watchdog_; // goes before the log
   std::string downloads_, desktop_, version_, hostError_, token_, go_, qr_, menu_;
   Json base_, settings_, device_, sys_, bounds_, invited_;
   std::set<std::string> told_;
@@ -1612,6 +1625,7 @@ private:
 };
 
 int start(const std::vector<std::string> &args) {
+  const std::string from = Watchdog::cameFrom(); // the stuck one before is gone
   std::string app;
   fs::path data = dataFolder();
   bool hidden = false;
@@ -1622,7 +1636,13 @@ int start(const std::vector<std::string> &args) {
   }
   if (app.empty()) throw std::runtime_error("twindesk-engine <app folder>, started by the window");
   Loop loop;
-  return App(loop, fs::u8path(app), data, hidden).run();
+  App a(loop, fs::u8path(app), data, hidden);
+  try {
+    return a.run(from);
+  } catch (const std::exception &e) {
+    a.crashed(e.what());
+    throw;
+  }
 }
 
 } // namespace

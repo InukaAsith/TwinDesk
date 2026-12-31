@@ -224,6 +224,12 @@ Nothing may hold up the pointer, clicks or keys: not files, the clipboard, a sha
 | Messages' chat apps from a phone, each phone's kept | `native/engine/chats` | `shared/chats.js` | `test/chats.js` |
 | Keep history: the clipboard's Recent and the notifications, encrypted, and the page's card | `native/engine/history` | `shared/{histkeep,histkeeper}.js` | `test/history.js` |
 | What Search knows of the pages, for plugins | `native/engine/searchindex.h`, made from today's | `shared/search-index.js` | `test/searchindex.js` |
+| The log, crash.log, the verbose log, link-stats | `native/engine/applog` | `shared/applog.js` | `test/debug.js` |
+| Logs of the other devices, kept here | `native/engine/peerlogs` | `shared/peerlogs.js` | `test/debug.js` |
+| Debug between devices: asking, answering, passing on, by the rules | `native/engine/meshdebug` | `shared/meshdebug.js` | `test/debug.js` |
+| The main thread stuck: said, started again | `native/engine/watchdog` | `shared/watchdog.js` | `test/debug.js`, `test/watchdog.cpp` |
+| This computer's debug tools: status, diagnostics, commands, pictures, an update that's sent | `native/engine/debuglocal` | `shared/debuglocal.js` | `test/debuglocal.js` |
+| The Debug tab, phones in it, an update sent to another device, the Local API's debug | `native/engine/debugdesk` | `shared/{debug-start,debug-settings,phone-debug}.js` | `test/debugdesk.js` |
 
 | What a viewer does on the screen, for the helper: pointer, stylus, fingers, wheel, keys | `native/engine/remoteinput` | `windows/remote-input.js` | `test/remoteinput.js` |
 | The Android viewer: TdStream onto a SurfaceView; WebRTC in the page for older computers and when TdStream finds no way | `android/`, `native/tdstream` through the NDK | the page | CI's `android` (an emulator); no real device yet |
@@ -314,6 +320,7 @@ JavaScript and aren't counted. Claim one as in rule 1.
 | `send-to` | Send to, File Shelf, a QR code to share, Rezume, Explorer's menu (2500) | `*/sendto.js`, `windows/{explorer,shellmenu}.js`, `shared/{file-shelf,qrshare*,rezume-*,pad-share}.js` | `files-receive` | |
 | `alerts` | Pop-ups, what's shown over the screen, battery and other alerts, Flick (2500) | `*/hud.js`, `shared/{notifpop,callpop,*-alerts,flick-*}.js` | – | |
 | `history` | Chats, history, search, the timeline (1500) | `shared/{chats,histkeep,histkeeper,timeline,search-index}.js` | – | done: `native-history`. The timeline and the search box run in the page and stay as they are |
+| `debug` | The Debug tab, logs, a device's log on another (2600) | `shared/{debuglocal,meshdebug,devctl,applog,peerlogs,watchdog}.js` | – | `native-debug`: about four fifths written. Left: `devctl` (the other device's controls on Overview) with `appinfo`, `perf`, `devadb`, and `devlocal` of `iphone-apps`, which is its other half |
 | `debug` | The Debug tab, logs, a device's log on another (2600) | `shared/{debuglocal,meshdebug,devctl,applog,peerlogs,watchdog}.js` | – | `native-debug`: about four fifths written. Left: `devctl` (the other device's controls on Overview) with `appinfo`, `perf`, `devadb`, and `devlocal` of `iphone-apps`, which is its other half |
 | `system-bits` | The tray's menu, starting at login, the firewall, gamepads, KDE's own parts (about 2000) | `shared/traymenu.js`, `*/{autostart,login,firewall,gamepad}.js`, `linux/kde/*` | – | `native-wayland`: next, not begun |
 
@@ -426,6 +433,10 @@ release tags for the old clients: `git fetch --tags`.
 - `history`: sealing, its files and the keychain's question are on a thread of their own. When no key can be made, the page says that history can't
   be kept and it's off, where today's app stops at its start. What was still being opened when Clear is pressed doesn't come back.
 - `history`: `chats.json` is written off the main thread.
+- `applog`: lines are written by a thread of their own; a crash waits until they're in the file.
+- `watchdog`: what's said about a stuck TwinDesk has its own memory and the computer's, not Electron's list of processes.
+- `debuglocal`: a command sent from another device that waits for something typed ends at once; today's runs into its time limit. On Windows it's run from a
+  file, so its quotes stay as they are. Without systemd, a line of the system's log with no time stays, as today's comment says it should.
 
 ## Joined to the app, and not
 
@@ -433,8 +444,9 @@ release tags for the old clients: `git fetch --tags`.
 sound, the Deck, looking for new versions (Update opens the download; `SelfUpdate` waits for 4.0's installer), Linux's keyring, notifications (`appnotifs`), files dragged
 over the edge and Linux's file manager (`dragin`, `fm`), the notice on the screen and the glow at the edge (`apphud`), Bluetooth and its Wi-Fi (`appnear`), an iPhone with no app on it and the call window (`appiphone`, `appcallwin`),
 a phone's calls, messages, photos and files (`appphone`; what it leaves out is in `native-handoff.md`), a phone's chats and Keep history (`chats`, `history`),
-an Android phone through `adb`: its screen, apps, camera, mouse and keys on it (`appandroid`; what it leaves out is in `native-handoff.md`).
-**Merged, tested by itself, not in the app:** `callsound`; `appwindows`, `macspaces`, `displayshots`, `front` (one window can't be captured yet, and `peerapps.js` isn't ported);
+an Android phone through `adb`: its screen, apps, camera, mouse and keys on it (`appandroid`; what it leaves out is in `native-handoff.md`),
+the log in today's files and words (`applog`), and the watchdog that starts a stuck TwinDesk again (`watchdog`).
+**Merged, tested by itself, not in the app:** the Debug tab and the other devices' logs (`debuglocal`, `debugdesk`, `meshdebug`, `peerlogs`): they come with several devices, as today; `LinkStats`; `callsound`; `appwindows`, `macspaces`, `displayshots`, `front` (one window can't be captured yet, and `peerapps.js` isn't ported);
 `plugmodel`, `plugstore`, `localapi`; several devices
 (`meshserver`, `links`, `meshkvm`, `filesmesh`, `soundmesh`, `clip`); the Mac (`app.cpp` is Windows' and Linux'). How to join each is under *Handover*.
 
@@ -1022,6 +1034,8 @@ clipboards again, with a history on them.
 **Tested on Linux** (with the checkers; the lines are in `run.sh`): each against today's classes in thousands of made-up steps, the files to the byte.
 Diagnostics with stand-ins for the system's programs that say anything, fail, are missing or are killed; updates sent in pieces, spoilt, sent twice, started
 over and installed. A program that really hangs: said, started again twice, the third time only ended.
+**From main (31 December):** merged; `applog` and `watchdog` are in the app (frozen on purpose under the real window on Linux: it started again by itself). The rest waits for several devices. For the
+owner: `test/debugdesk.js` with 40 rounds, seed 77, differs once: a phone that leaves while it's asked, `connected` false in today's and true in ours.
 **Not tested:** Windows and the Mac: CI builds and tests these pieces there (`engine-windows`, `debug-mac`), with `history` and `chats`, but no run has got to its
 end yet. The whole of `run.sh` since `native` was merged in. Two real computers; a Windows computer's own programs and scripts; a picture of the screen.
 
