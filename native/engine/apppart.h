@@ -34,6 +34,9 @@ struct AppPart {
   std::function<void(const Json &)> tell;                 // to it
   std::function<const Json &()> system;                   // displays, dark
   std::function<void(const std::string &page)> open;      // our window, at a page
+  // Several devices at once; missing: one at a time.
+  std::function<std::vector<AppPeer>()> peers;            // the connected ones
+  std::function<bool(const std::string &id, const Json &)> to;
 };
 
 } // namespace td

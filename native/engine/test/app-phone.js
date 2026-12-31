@@ -16,6 +16,7 @@ const step = async (what, fn) => { const at = Date.now(); try { const x = await 
 (async () => {
   const now = Date.now();
   fs.writeFileSync(path.join(data, 'paired.json'), JSON.stringify([{ id: ID, name: 'Pixel', os: 'android', tokenHash: crypto.createHash('sha256').update(TOKEN).digest('hex'), pairedAt: now, lastSeen: now }]));
+  if (process.env.SEVERAL) fs.writeFileSync(path.join(data, 'multi.json'), '{"on":true}'); // Multi-device
   fs.writeFileSync(path.join(data, 'settings.json'), JSON.stringify({ rev: 99, app: { tcpPort: 48260, udpPort: 48261 }, updates: { auto: false }, files: { receivedFolder: into, acceptFromMac: false }, hub: { callAudio: false } }));
   const x = cp.spawn('Xvfb', [':97', '-screen', '0', '1280x800x24', '-nolisten', 'tcp'], { stdio: 'ignore' });
   await sleep(700);
