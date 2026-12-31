@@ -7,7 +7,7 @@ mkdir -p out
 cc="${CXX:-c++} -std=c++17 -O1 -g -Wall -Wextra -Werror -Wno-missing-field-initializers -fsanitize=address,undefined -fno-sanitize-recover=all"
 # As many at a time as there are processors: all at once takes more memory than there is.
 cargo build --quiet --release --manifest-path ../tdfast/Cargo.toml # the lane's lines, for kvm-test
-printf '%s\n' settings test/settings kvm kvmmap kvmparts meshkvm lane test/kvm input kvminput test/kvminput phonedrive test/phonedrive presets test/presets loop web http turn ble helper child netlink wifi safe identity pcscreen screen test/pcscreen soundroute sound soundmesh soundlocal test/soundlocal loopback loopback_linux test/sound test/soundmesh test/loopback quiet server pairing link upgrade lantype maclink links meshstore meshpairing meshserver pairsync discovery clip clipone cliprules fclip test/clip test/clipone test/fclip test/keeper test/finder test/guest test/solo test/host test/pairing test/meshhost test/meshpair test/pairsync test/turn test/radio test/netwifi test/nmwifi test/safe test/json sender test/sender layout layoutsync keys portals test/layout test/layoutsync test/keys program adb test/adb phoneinput scrcpy test/scrcpy |
+printf '%s\n' settings test/settings kvm kvmmap kvmparts meshkvm lane test/kvm input kvminput test/kvminput phonedrive test/phonedrive presets test/presets loop web http turn ble helper child netlink wifi safe identity pcscreen screen test/pcscreen soundroute sound soundmesh soundlocal test/soundlocal loopback loopback_linux test/sound test/soundmesh test/loopback quiet server pairing link upgrade lantype maclink links meshstore meshpairing meshserver pairsync discovery clip clipone cliprules fclip test/clip test/clipone test/fclip test/keeper test/finder test/guest test/solo test/host test/pairing test/meshhost test/meshpair test/pairsync test/turn test/radio test/netwifi test/nmwifi test/safe test/json sender test/sender layout layoutsync keys portals test/layout test/layoutsync test/keys program adb test/adb phoneinput scrcpy test/scrcpy keyring |
   xargs -P "$(getconf _NPROCESSORS_ONLN)" -I{} sh -c '$0 -c {}.cpp -o "out/$(echo {} | tr / -).o"' "$cc"
 $cc out/loop.o out/web.o out/http.o out/turn.o out/quiet.o out/server.o out/pairing.o out/test-host.o -o out/host-test -lssl -lcrypto
 $cc out/loop.o out/pairing.o out/test-pairing.o -o out/pairing-test -lcrypto
@@ -19,7 +19,7 @@ $cc out/loop.o out/ble.o out/helper.o out/child.o out/test-radio.o -o out/ble-te
 $cc out/loop.o out/netlink.o out/test-netwifi.o -o out/netlink-test -lcrypto
 $cc out/loop.o out/wifi.o out/test-nmwifi.o -o out/wifi-test -pthread
 $cc remoteinput.cpp test/remoteinput.cpp -o out/remoteinput-test
-$cc out/safe.o out/identity.o out/test-safe.o -o out/safe-test -lcrypto
+$cc out/safe.o out/keyring.o out/identity.o out/test-safe.o -o out/safe-test -lcrypto -ldl
 $cc out/test-json.o -o out/json-test
 $cc out/loop.o out/web.o out/quiet.o out/link.o out/upgrade.o out/lantype.o out/discovery.o out/links.o out/meshstore.o out/test-keeper.o -o out/keeper-test -lssl -lcrypto
 $cc out/clip.o out/cliprules.o out/test-clip.o -o out/clip-test -lcrypto

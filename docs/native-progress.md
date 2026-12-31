@@ -233,7 +233,7 @@ None of this runs in the app people have: the engine there is still JavaScript i
 | `files-receive` | Who takes the files: Send files' receivers, and the half-received ones kept to go on with | `*/filerecv.js`, `mac/drop.js`, `shared/{partials,received,atomicfile}.js` | – | `native-files` |
 | `rtc-turn` | tdRTC through a relay: a TURN client over TCP. A phone on the cable or Tailscale, and everything through one port, have no other way | Chromium's | – | `native-sound` |
 | `ble-real` | Bluetooth between real devices through the C++ engine: a computer and a phone, two computers, on each system. Needs somebody with the devices | – | `swap` | |
-| `keyring` | The Linux keyring for `Safe::System::passwords` without the window (the lookup is in `native/shell/linux/system.cpp`, `secrets`). On the Mac the Keychain may ask once, as the program isn't the one that saved it | – | – | |
+| `keyring` | The keyring on Linux for `Safe` without the window. **Written**, with KDE's wallet, which the window doesn't know; ready to merge (*Handover*). On the Mac the Keychain may ask once, as the program isn't the one that saved it | – | – | `native-keyring` |
 
 ### Screens and sound
 
@@ -327,6 +327,9 @@ release tags for the old clients: `git fetch --tags`.
   modules behind there. `pactl` is asked in English: today's finds no app's stream where the computer's language is another.
 - Sound that comes is played in stereo. Today's window plays it in mono (*Found on the way*).
 
+- `keyring`: on a desktop Electron doesn't know (sway, Hyprland …) it seals nothing and passwords are kept plain. Ours uses the keyring when there's
+  one, as the native window already does. Going back to 3.6 there, passwords saved by 4 have to be typed again.
+
 ## Not moved yet inside finished pieces
 
 - `server`: files with several devices (`files-mesh`). `mesh/session.js`, which hands each device's messages out, comes with `swap`.
@@ -412,6 +415,9 @@ release tags for the old clients: `git fetch --tags`.
 - Sound from another device is mono in today's app: both channels come out as their middle, on a sender and a receiver of today's alike
   (`node native/screen/test/sound.js tdsound electron`). Likely, not proven: Chromium decodes Opus in stereo only if the answer it makes
   itself says `stereo=1`, and `*/sound-renderer.js` and `mac/audio-rtc.js` change only the one that comes.
+
+- **The preview on KDE can't open what today's app saved there**: Electron keeps its password in KWallet, `secrets` in
+  `native/shell/linux/system.cpp` only asks the Secret Service (*Handover*, `keyring`).
 
 ## Handover
 
@@ -610,3 +616,16 @@ to the session's port, as that port is `web`'s; once for each connection, not fo
 1. Sending: `*/filedrop.js`, `shared/filedrop-mesh.js`, `shared/outbox.js` and the queue of `shared/transfers.js`, as `drop.*`.
 2. `test/board.js` on Windows: "text, both ways" and "a picture that comes in pieces …" fail there.
 3. Joining all of it to the app (main).
+
+### keyring
+
+**Ready to merge** (`native-keyring`, from `native`). `keyring.cpp`: `Safe::here("TwinDesk", settings)` is there on Linux too, with the same name as on the
+others. KDE 5 and 6: KWallet; elsewhere the Secret Service, both through the system's libraries when they're there, else nothing is sealed, as today.
+
+**For main:** `app.cpp` and `engine.cpp` can drop their `#ifdef` around `Safe`; link `keyring.o` and `-ldl`. It may wait for the person to unlock the
+keyring: ask it at the start or off the main thread, and only when something sealed is needed. The window's `secrets` should ask this one
+instead: that repairs the preview on KDE.
+
+**Tested:** `test/safe-linux.sh`, also in CI (`safe`): with a real Electron 44, each first in turn, on GNOME's keyring and on KDE 5's and 6's wallet: what one
+seals the other opens. A locked keyring, a person who says no, no session bus, the bus gone, a preview's old password on KDE. Six mistakes planted, all seen.
+**Not tested:** a real KDE: its wallet is a stand-in that answers what Electron asks (`test/kwalletd.py`). A person at the unlock question.
