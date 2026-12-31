@@ -982,7 +982,7 @@ void FileSend::accepted(const FilePtr &f, const Json &m) {
   }
   const FilePtr last = ready_.empty() ? nullptr : ready_.back();
   ready_.push_back(f);
-  if (last && last->batch != f->batch) sortReady();
+  if (last && here(last, last->id) && last->batch != f->batch) sortReady();
 }
 void FileSend::arrived(const FilePtr &f, const BatchPtr &b) {
   b->arrived.insert(f->rel);
@@ -993,7 +993,8 @@ void FileSend::arrived(const FilePtr &f, const BatchPtr &b) {
 void FileSend::sortReady() {
   std::map<std::string, double> ranks;
   for (const auto &f : ready_) if (!ranks.count(f->batch)) ranks[f->batch] = rank(f);
-  std::stable_sort(ready_.begin(), ready_.end(), [&](const FilePtr &a, const FilePtr &b) { return ranks[a->batch] < ranks[b->batch]; });
+  const auto of = [&](const FilePtr &f) { return here(f, f->id) ? ranks[f->batch] : 0; }; // one that's gone goes first: next() skips it
+  std::stable_sort(ready_.begin(), ready_.end(), [&](const FilePtr &a, const FilePtr &b) { return of(a) < of(b); });
 }
 void FileSend::reorder() {
   sortReady();
