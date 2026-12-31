@@ -444,6 +444,7 @@ release tags for the old clients: `git fetch --tags`.
 - `watchdog`: what's said about a stuck TwinDesk has its own memory and the computer's, not Electron's list of processes.
 - `debuglocal`: a command sent from another device that waits for something typed ends at once; today's runs into its time limit. On Windows it's run from a
   file, so its quotes stay as they are. Without systemd, a line of the system's log with no time stays, as today's comment says it should.
+- `apppairs`: a two-way switch flipped here just as one of the other side's arrives is still told; today's takes it for told and it's lost.
 
 ## Joined to the app, and not
 

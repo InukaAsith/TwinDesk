@@ -45,7 +45,7 @@ const at = (w) => (WINDOWS ? w.state.session : w.state.peerSession); // Linux's 
     await step('a two-way switch, flipped here: there too, and back', async () => {
       await a.call('setClipboard', { send: false }); await until('off there', () => b.state.clipboard.receive === false);
       await b.call('setFiles', { acceptFromMac: false }); await until('off here', () => a.state.files.dropToMac === false);
-      await b.call('setClipboard', { receive: true }); await a.call('setFiles', { dropToMac: true });
+      await Promise.all([b.call('setClipboard', { receive: true }), a.call('setFiles', { dropToMac: true })]); // on both at once: neither gets lost
       await until('as before', () => a.state.clipboard.send && b.state.files.acceptFromMac);
       if (b.state.clipboard.send !== true || a.state.pairSync !== undefined) throw new Error(JSON.stringify([b.state.clipboard, a.state.pairSync]));
     });
