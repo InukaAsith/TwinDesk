@@ -9,11 +9,13 @@ for %%d in (out out\e out\t) do if not exist %%d mkdir %%d
 set "RUSTFLAGS=-C target-feature=+crt-static"
 cargo build --release --lib --manifest-path ..\tdfast\Cargo.toml || exit /b 1
 set "cc=cl /nologo /c /MP /std:c++17 /O2 /EHsc /MT /W3 /WX /utf-8 /DUNICODE /D_UNICODE /DNOMINMAX /DWIN32_LEAN_AND_MEAN /D_CRT_SECURE_NO_WARNINGS /D_CRT_NONSTDC_NO_WARNINGS /D_SILENCE_CXX17_CODECVT_HEADER_DEPRECATION_WARNING"
-set e=adb ble child_win clip clipone cliprules discovery disk fclip filebox files filesmesh fx2 fx2engine helper http identity input keys kvm kvminput kvmmap kvmparts lane lantype layout layoutsync link links loop loopback maclink meshkvm meshpairing meshserver meshstore netlink outbox pairing pairsync partials pastefiles pcscreen phonedrive phoneinput places portals presets program quiet receive remoteinput safe scrcpy screen screens sender sending server settings sound soundlocal soundmesh soundroute transfers turn upgrade web
+set e=adb ble child_win clip clipone cliprules deck deckagents deckhere deckhost deckmodel decksys discovery disk fclip filebox files filesmesh fx2 fx2engine helper http https identity input keys kvm kvminput kvmmap kvmparts lane lantype layout layoutsync link links loop loopback maclink meshkvm meshpairing meshserver meshstore netlink obs outbox pairing pairsync partials pastefiles pcscreen phonedrive phoneinput places portals presets program quiet receive remoteinput safe scrcpy screen screens sender sending server settings sound soundlocal soundmesh soundroute transfers turn upgrade web
 set list=
 for %%f in (%e%) do if exist %%f.cpp set list=!list! %%f.cpp
 set list=!list! board_win.cpp png.cpp windows\png_win.cpp
 %cc% /I"%OPENSSL%\include" /Foout\e\ !list! || exit /b 1
+rem Node's address parser, as its makers wrote it.
+%cc:/W3 /WX=/w% /Foout\e\ada.obj ..\ada\ada.cpp || exit /b 1
 rc /nologo /fo out\engine.res windows\engine.rc || exit /b 1
 rem The engine as a library: each program takes what it needs.
 lib /nologo /out:out\engine.lib out\e\*.obj ..\tdfast\target\release\tdfast.lib || exit /b 1
@@ -24,8 +26,8 @@ link /nologo /MANIFEST:NO /OUT:out\engine.exe out\engine.obj out\engine.res out\
 link /nologo /MANIFEST:NO /OUT:out\twindesk-engine.exe out\app.obj out\engine.res out\engine.lib %libs% || exit /b 1
 if "%1"=="engine" exit /b 0
 set list=
-for %%f in (binmode board clip clipone fclip finder guest host input json keeper keeping keys lane layout layoutsync meshhost meshmover meshpair mover netwifi outbox pairing pairsync pcscreen radio receiving remoteinput safe sender solo sound soundmesh turn) do set list=!list! test\%%f.cpp
+for %%f in (binmode board clip clipone deck deckagents deckhere deckmodel decksys fclip finder guest host input json keeper keeping keys lane layout layoutsync meshhost meshmover meshpair mover netwifi obs outbox pairing pairsync pcscreen radio receiving remoteinput safe sender solo sound soundmesh turn) do set list=!list! test\%%f.cpp
 %cc% /I"%OPENSSL%\include" /Foout\t\ !list! || exit /b 1
-for %%p in (json:json remoteinput:remoteinput board:board sender:sender safe:safe pairsync:pairsync clip:clip clipone:clipone fclip:fclip layout:layout keys:keys layoutsync:layoutsync pairing:pairing meshpair:meshpair lane:lane input:input guest:guest keeper:keeper solo:solo sound:sound soundmesh:soundmesh finder:finder radio:ble netwifi:netlink pcscreen:pcscreen turn:turn host:host meshhost:meshhost mover:mover meshmover:meshmover keeping:keeping outbox:outbox receiving:receiving) do for /f "tokens=1,2 delims=:" %%a in ("%%p") do (
+for %%p in (json:json remoteinput:remoteinput board:board sender:sender safe:safe pairsync:pairsync clip:clip clipone:clipone fclip:fclip deckmodel:deckmodel deck:deck decksys:decksys deckagents:deckagents obs:obs deckhere:deckhere layout:layout keys:keys layoutsync:layoutsync pairing:pairing meshpair:meshpair lane:lane input:input guest:guest keeper:keeper solo:solo sound:sound soundmesh:soundmesh finder:finder radio:ble netwifi:netlink pcscreen:pcscreen turn:turn host:host meshhost:meshhost mover:mover meshmover:meshmover keeping:keeping outbox:outbox receiving:receiving) do for /f "tokens=1,2 delims=:" %%a in ("%%p") do (
   link /nologo /MANIFEST:NO /OUT:out\%%b-test.exe out\t\%%a.obj out\t\binmode.obj out\engine.res out\engine.lib %libs% || exit /b 1
 )

@@ -74,6 +74,7 @@ public:
   void apps(Reply done) { sys_.ask("apps", Json(), std::move(done)); }
   void state(bool obs, bool mix, Reply done);
   void board(bool pictures, Reply done); // plugins ask too
+  bool press(const std::vector<std::string> &codes) const; // false: the helper isn't running
   bool gitHub(const Json *token); // null: only asks; Json(): takes it out; "" keeps it. → whether there's one
   Json obsConfig();
   void setObs(const Json &v, Reply done);
@@ -81,7 +82,6 @@ public:
 private:
   friend class Deck;
   Deck &any();
-  void press(const std::vector<std::string> &codes); // throws when the helper isn't running
   const Hooks on_;
   DeckSys &sys_;
   std::vector<Deck *> all_;
