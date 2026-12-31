@@ -2,6 +2,7 @@
 #include "window.h"
 #include <unistd.h>
 #include <algorithm>
+#include <X11/XKBlib.h>
 #include <X11/extensions/scrnsaver.h>
 #include <gdk/gdkx.h>
 #include <gio/gio.h>
@@ -85,9 +86,79 @@ struct System::Data {
   guint lockWatch = 0;
   std::string shown;
   guint soon = 0;
-  std::map<std::string, std::pair<guint, GdkModifierType>> keys;
+  struct Key {
+    int code = 0;
+    unsigned mods = 0;
+  };
+  std::map<std::string, Key> keys; // the accelerator's, everywhere. X11 only: Wayland has nothing for it
 
   explicit Data(Shell &s) : shell(s) {}
+
+  // ---- keys that work everywhere ----
+
+  static Display *x11() {
+    GdkDisplay *const d = gdk_display_get_default();
+    return GDK_IS_X11_DISPLAY(d) ? GDK_DISPLAY_XDISPLAY(d) : nullptr;
+  }
+  static bool accelerator(Display *x, const std::string &s, Key &k) {
+    static const std::map<std::string, const char *> names{{"space", "space"}, {"tab", "Tab"}, {"capslock", "Caps_Lock"}, {"numlock", "Num_Lock"}, {"scrolllock", "Scroll_Lock"}, {"backspace", "BackSpace"}, {"delete", "Delete"}, {"insert", "Insert"},
+      {"return", "Return"}, {"enter", "Return"}, {"up", "Up"}, {"down", "Down"}, {"left", "Left"}, {"right", "Right"}, {"home", "Home"}, {"end", "End"}, {"pageup", "Page_Up"}, {"pagedown", "Page_Down"}, {"escape", "Escape"}, {"esc", "Escape"},
+      {"volumeup", "XF86AudioRaiseVolume"}, {"volumedown", "XF86AudioLowerVolume"}, {"volumemute", "XF86AudioMute"}, {"medianexttrack", "XF86AudioNext"}, {"mediaprevioustrack", "XF86AudioPrev"}, {"mediastop", "XF86AudioStop"}, {"mediaplaypause", "XF86AudioPlay"},
+      {"printscreen", "Print"}, {"plus", "plus"}, {"numdec", "KP_Decimal"}, {"numadd", "KP_Add"}, {"numsub", "KP_Subtract"}, {"nummult", "KP_Multiply"}, {"numdiv", "KP_Divide"}};
+    guint sym = GDK_KEY_VoidSymbol;
+    for (size_t at = 0; at <= s.size();) {
+      const size_t end = std::min(s.find('+', at), s.size());
+      std::string n = s.substr(at, end - at);
+      at = end + 1;
+      for (char &c : n) c = char(g_ascii_tolower(c));
+      if (n == "ctrl" || n == "control" || n == "commandorcontrol" || n == "cmdorctrl") { k.mods |= ControlMask; continue; }
+      if (n == "alt" || n == "option") { k.mods |= Mod1Mask; continue; }
+      if (n == "altgr") { k.mods |= Mod5Mask; continue; }
+      if (n == "shift") { k.mods |= ShiftMask; continue; }
+      if (n == "super" || n == "meta" || n == "command" || n == "cmd") { k.mods |= Mod4Mask; continue; }
+      if (sym != GDK_KEY_VoidSymbol || n.empty()) return false;
+      const auto x = names.find(n);
+      if (x != names.end()) sym = gdk_keyval_from_name(x->second);
+      else if (n.size() == 1) sym = gdk_unicode_to_keyval(guint(uint8_t(n[0])));
+      else if (n[0] == 'f' && n.size() <= 3 && atoi(&n[1]) >= 1 && atoi(&n[1]) <= 24) sym = guint(GDK_KEY_F1 + atoi(&n[1]) - 1);
+      else if (n.size() == 4 && n.rfind("num", 0) == 0 && g_ascii_isdigit(n[3])) sym = guint(GDK_KEY_KP_0 + (n[3] - '0'));
+      if (sym == GDK_KEY_VoidSymbol) return false;
+    }
+    k.code = sym == GDK_KEY_VoidSymbol ? 0 : XKeysymToKeycode(x, sym);
+    if (k.code && XkbKeycodeToKeysym(x, KeyCode(k.code), 0, 0) != sym && XkbKeycodeToKeysym(x, KeyCode(k.code), 0, 1) == sym) k.mods |= ShiftMask;
+    return k.code != 0;
+  }
+  // Caps Lock and Num Lock are no part of it.
+  static void eachLock(unsigned mods, const std::function<void(unsigned)> &fn) { for (const unsigned l : {0u, unsigned(LockMask), unsigned(Mod2Mask), unsigned(LockMask | Mod2Mask)}) fn(mods | l); }
+  static GdkFilterReturn pressed(GdkXEvent *e, GdkEvent *, gpointer p) {
+    const auto *const x = static_cast<XEvent *>(e);
+    if (x->type != KeyPress) return GDK_FILTER_CONTINUE;
+    auto *const d = static_cast<Data *>(p);
+    for (const auto &[a, k] : d->keys) if (unsigned(k.code) == x->xkey.keycode && k.mods == (x->xkey.state & (ShiftMask | ControlMask | Mod1Mask | Mod4Mask | Mod5Mask))) return d->shell.event({{"e", "key"}, {"a", a}}), GDK_FILTER_REMOVE;
+    return GDK_FILTER_CONTINUE;
+  }
+  bool key(const std::string &a) {
+    Display *const x = x11();
+    Key k;
+    if (!x || keys.count(a) || !accelerator(x, a, k)) return false;
+    gdk_x11_display_error_trap_push(gdk_display_get_default());
+    eachLock(k.mods, [&](unsigned m) { XGrabKey(x, k.code, m, DefaultRootWindow(x), False, GrabModeAsync, GrabModeAsync); });
+    if (gdk_x11_display_error_trap_pop(gdk_display_get_default())) return letGo(k), false; // another has it
+    if (keys.empty()) gdk_window_add_filter(gdk_get_default_root_window(), pressed, this);
+    return keys[a] = k, true;
+  }
+  static void letGo(const Key &k) {
+    Display *const x = x11();
+    gdk_x11_display_error_trap_push(gdk_display_get_default());
+    eachLock(k.mods, [&](unsigned m) { XUngrabKey(x, k.code, m, DefaultRootWindow(x)); });
+    gdk_x11_display_error_trap_pop_ignored(gdk_display_get_default());
+  }
+  void keyOff(const std::string &a) {
+    const auto x = keys.find(a);
+    if (x == keys.end()) return;
+    letGo(x->second), keys.erase(x);
+    if (keys.empty()) gdk_window_remove_filter(gdk_get_default_root_window(), pressed, this);
+  }
 
   // ---- displays, theme ----
 
@@ -629,6 +700,7 @@ System::~System() {
   if (d_->soon) g_source_remove(d_->soon);
   if (d_->popup) gtk_widget_destroy(d_->popup), g_object_unref(d_->popup);
   for (auto &x : d_->awake) close(x.second);
+  while (!d_->keys.empty()) d_->keyOff(d_->keys.begin()->first);
   d_->unlock();
 }
 
@@ -752,7 +824,9 @@ bool System::on(const std::string &op, const Json &m, Json &out, bool &answered)
       const GdkRectangle r{x, y, 1, 1};
       gtk_menu_popup_at_rect(GTK_MENU(w), at, &r, GDK_GRAVITY_NORTH_WEST, GDK_GRAVITY_NORTH_WEST, nullptr);
     } else gtk_menu_popup_at_pointer(GTK_MENU(w), nullptr);
-  } else if (op == "menu.close") {
+  } else if (op == "key") out = d.key(m["a"].s());
+  else if (op == "key.off") d.keyOff(m["a"].s());
+  else if (op == "menu.close") {
     if (d.popup) gtk_menu_shell_cancel(GTK_MENU_SHELL(d.popup));
   } else if (op.rfind("tray.", 0) == 0) {
     const int id = m["id"].i();
