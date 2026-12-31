@@ -45,6 +45,7 @@ private:
 
 public:
   Decks decks; // a Deck for each device: decks.add()
+  DeckSys &sys() { return sys_; } // plugins ask it too
 };
 
 } // namespace td

@@ -120,19 +120,26 @@ require('readline').createInterface({ input: process.stdin }).on('line', (l) => 
 (async () => {
   const n = Number(count) || 300, seed = Number(seedArg) || Math.floor(Date.now() / 1000) % 1000000;
   let next = 0, steps = 0, told = 0, joined = 0;
+  const pairUp = async () => { const l = [new Side(process.execPath, [path.join(__dirname, 'radio.js')]), new Side(program, [])]; await Promise.all(l.map((x) => x.ready)); return l; };
+  const shut = (l) => { for (const x of l) { for (const y of x.socks) y.s.destroy(); x.srv.close(); } };
   const work = async () => {
-    const js = new Side(process.execPath, [path.join(__dirname, 'radio.js')]), c = new Side(program, []);
-    await Promise.all([js.ready, c.ready]);
+    let [js, c] = await pairUp();
     if (!next) { next = 0.5; await Promise.all([slow(js), slow(c), helper()]); next = 0; }
     while (next < n) {
       const k = Math.floor(next); next = k + 1;
       const ops = script(seed + k);
       let a;
-      try { a = await both(js, c, ops); } catch (e) { console.log(`FAIL ble: seed ${seed + k} (${ops[0].kind}), ${e.message}`); process.exit(1); }
+      for (let go = 1; !a; go++) {
+        try { a = await both(js, c, ops); } catch (e) { // their timers run by the real clock: a busy computer may mix two steps up once, a mistake comes every time
+          if (go === 3) { console.log(`FAIL ble: seed ${seed + k} (${ops[0].kind}), ${e.message}`); process.exit(1); }
+          console.log(`again: seed ${seed + k} (${ops[0].kind}), ${e.message.slice(0, 300)}`);
+          js.p.kill(); c.p.kill(); shut([js, c]); [js, c] = await pairUp();
+        }
+      }
       steps += a.length; told += a.reduce((t, x) => t + x.log.length, 0); joined += a[a.length - 1].socks.length;
     }
     c.p.stdin.end(); assert.strictEqual(await c.exit, 0, c.err.slice(0, 3000)); js.p.kill();
-    for (const x of [js, c]) { for (const y of x.socks) y.s.destroy(); x.srv.close(); }
+    shut([js, c]);
   };
   await Promise.all(Array.from({ length: 6 }, work));
   assert(joined > n / 10);

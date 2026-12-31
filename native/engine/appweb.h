@@ -36,6 +36,7 @@ public:
 
   void start(); // when it's on
   void notif(const Json &n) { hub_->notif(n); }
+  WebHub &hub() { return *hub_; }
   bool noted(const Json &m); // the shell's {e: note, id, what}: one of these was clicked
   Json view();
   bool call(const std::string &name, const Json &a);
