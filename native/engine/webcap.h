@@ -48,7 +48,7 @@ private:
     int session = 0;
     Json opts, dev;
     std::string mode, label;
-    bool held = false, live = false; // held: the sound
+    bool held = false, offered = false, live = false; // held: the sound
     std::unique_ptr<WebProgram> program;
   };
   void sounded(const std::string &label, const std::string &error);

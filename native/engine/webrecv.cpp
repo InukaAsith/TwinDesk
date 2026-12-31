@@ -104,12 +104,12 @@ void WebRecv::offer(const S &kind, const Json &m) {
   if (!s.program) {
     s.there = false;
     s.program = on_.run(kind == "cam" ? "camera" : kind == "mic" ? "sound" : "view", [this, kind](const Json &x) { said(kind, x); }, [this, kind] { gone(kind); });
-    if (!s.program) return state(kind, "error: it couldn’t start"), stop(kind);
+    if (!s.program) return failed(kind, "error: it couldn’t start");
     if (kind == "mic") s.program->say(Json{{"t", "open"}, {"id", "web"}});
     if (kind == "cam" && set_) camera(set_);
   }
   if (kind == "scr") s.program->say(Json{{"op", "title"}, {"title", s.name}});
-  if (m["sdp"].kind() != Json::String) return state(kind, "error: no offer"), stop(kind);
+  if (m["sdp"].kind() != Json::String) return failed(kind, "error: no offer");
   if (kind == "mic") s.program->say(Json{{"t", "audio.offer"}, {"id", "web"}, {"session", s.session}, {"sdp", m["sdp"]}});
   else s.program->say(Json{{"t", "rtc.offer"}, {"session", s.session}, {"sdp", m["sdp"]}, {"codecs", "h264"}});
 }
@@ -164,15 +164,20 @@ void WebRecv::said(const S &kind, const Json &m) {
   if (t.is("rtc.ice") || t.is("audio.ice")) return on_.out(s.dev, Json{{"t", kind + ".ice"}, {"candidate", m["candidate"]}});
   if (say.is("line")) {
     const S st = m["state"].is("connected") ? "live" : m["state"].s();
-    if (m["error"].kind() == Json::String && !m["error"].s().empty()) return state(kind, "error: " + m["error"].s()), stop(kind);
-    if (st == "closed" || st == s.status) return;
+    if (m["error"].kind() == Json::String && !m["error"].s().empty()) return failed(kind, "error: " + m["error"].s());
+    if (st == "closed") return;
+    if (kind == "scr" && st == "failed") return failed(kind, st); // as its window does it: over
     state(kind, st);
-    if (kind == "scr" && st == "failed") { // as its window does it: over, and the page hears so
-      const S dev = s.dev;
-      stop(kind);
-      if (!dev.empty()) on_.out(dev, Json{{"t", "scr.state"}, {"status", "off"}, {"out", ""}});
-    }
   }
+}
+
+// It's over, and the page hears so.
+void WebRecv::failed(const S &kind, const S &status) {
+  const S dev = side(kind)->dev;
+  state(kind, status);
+  if (side(kind)->dev != dev) return;
+  stop(kind);
+  if (kind == "scr" && !dev.empty()) on_.out(dev, Json{{"t", "scr.state"}, {"status", "off"}, {"out", ""}});
 }
 
 void WebRecv::windowClosed() {
@@ -188,8 +193,7 @@ void WebRecv::gone(const S &kind) {
   if (kind == "cam") frames_.reset();
   if (s.dev.empty()) return;
   if (kind == "scr") return windowClosed();
-  state(kind, "error: it stopped");
-  stop(kind);
+  failed(kind, "error: it stopped");
 }
 
 void WebRecv::options(const Json &a) {
@@ -223,7 +227,8 @@ void WebRecv::stop(const S &kind) {
     s->program->say(kind == "mic" ? Json{{"t", "audio.stop"}, {"id", "web"}} : Json{{"t", "stream.stop"}});
     idle(kind);
   }
-  if (kind != "scr") on_.out(dev, Json{{"t", kind + ".state"}, {"status", "off"}, {"out", s->out}});
+  // A turn later: the page shows only the first word on why, and the window's comes after this.
+  if (kind != "scr") loop_.post([this, alive = alive_, dev, m = Json{{"t", kind + ".state"}, {"status", "off"}, {"out", s->out}}] { if (*alive) on_.out(dev, m); });
   on_.change();
 }
 void WebRecv::idle(const S &kind) {

@@ -84,14 +84,14 @@ void WebCap::soundOnly() {
 void WebCap::said(int s, const Json &m) {
   const Json &t = m["t"];
   if (t.is("rtc2.offer")) {
+    now_->offered = true;
     on_.out(Json{{"t", "rtc.offer"}, {"session", s}, {"sdp", m["sdp"]}});
     return of(s, [this] { status("waiting for answer"); })();
   }
   if (t.is("rtc2.ice")) return on_.out(Json{{"t", "rtc.ice"}, {"session", s}, {"candidate", m["candidate"]}});
   if (m["status"].kind() != Json::String) return;
   const S st = m["status"].s(), error = m["error"].s();
-  if (st == "connecting" && !now_->live) return; // its first word, before the offer went
-  if (st == "live") now_->live = true;
+  if (st == "connecting" && !now_->offered) return; // its first word
   if (st == "ended") return status("error: capture ended");
   status(error.empty() ? st : "error: " + error);
 }
