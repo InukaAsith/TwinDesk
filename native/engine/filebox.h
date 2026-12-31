@@ -2,6 +2,7 @@
 // Files sent and taken, with everything they need: fast files both ways of going (files.h, fx2.h), who takes them (receive.h),
 // what's half here (partials.h), who sends them (drop.h), what waits to go and the Files page's list (outbox.h). One device at a time.
 #pragma once
+#include "dragin.h"
 #include "drop.h"
 #include "fx2.h"
 #include "receive.h"
@@ -23,6 +24,15 @@ public:
     std::function<void(const char *cmd, Json args, std::function<void(const Json &)>)> helper; // null: it couldn't
     std::function<void(const Receive::Ended &)> pasted; // a batch we asked for with a paste is over
     std::function<void(const std::string &)> log;
+    // Files dragged over the screen's edge, and Linux's file manager. On Windows the helper does what's left out.
+    std::function<bool()> driven; // the other computer drives this one
+    std::function<void(const char *cmd, const Json &)> drags; // Windows: the crossing's helper, whose strips and buttons a drag has to do with
+    std::function<void()> dragged; // DragIn::id is another
+    std::function<void(const std::string &name)> popup; // a drag is here, to be dropped
+    std::function<void(std::function<void(std::string folder, bool desktop)>)> under; // the folder under the pointer
+    std::function<void(std::function<void(Receive::Front)>)> front;
+    std::function<void(const std::vector<std::string> &)> show, toClipboard;
+    std::function<void(const std::vector<std::string> &, const Json &app)> into; // if it's still in front
   };
   // data: our folder. downloads: the system's.
   FileBox(Loop &loop, const std::string &data, std::string downloads, const std::string &key, const std::string &cert, Hooks hooks);
@@ -48,6 +58,8 @@ public:
   void clearRecent() { receive_->clearRecent(), sending_->clear(), on_.change(); }
   FileDrop &sending() { return *sending_; }
   Receive &receive() { return *receive_; }
+  DragIn &drag() { return *drag_; }
+  bool startPaste(const Json &offer) { return drag_->startPaste(offer["batch"].s(), offer, offer["dir"].s()); } // Explorer copies it
   Disk &disk() { return disk_; }
   Outbox &outbox() { return outbox_; }
 
@@ -69,6 +81,7 @@ private:
   TransferQueue queue_;
   Receive::Shared shared_;
   std::unique_ptr<Receive> receive_;
+  std::unique_ptr<DragIn> drag_;
   std::unique_ptr<Files> files_;
   FileSender::Fast fast_;
   std::unique_ptr<FileDrop> sending_;

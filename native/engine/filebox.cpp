@@ -42,31 +42,52 @@ FileBox::FileBox(Loop &loop, const std::string &data, std::string downloads, con
   };
   r.show = [this](const std::vector<std::string> &l, bool pasted) {
     if (l.empty()) return;
-    if (pasted) on_.helper("selectItems", Json{{"dir", places::dir(l[0])}, {"names", names(l)}}, {});
+    if (on_.show) on_.show(l);
+    else if (pasted) on_.helper("selectItems", Json{{"dir", places::dir(l[0])}, {"names", names(l)}}, {});
     else on_.reveal(l[0]);
   };
   r.clipReceived = [this] { return on_.settings()["clipReceived"].yes(); };
-  r.toClipboard = [this](const std::vector<std::string> &l) { on_.helper("clipFiles", Json{{"paths", paths(l)}}, {}); };
+  if (on_.toClipboard) r.toClipboard = on_.toClipboard;
+  else r.toClipboard = [this](const std::vector<std::string> &l) { on_.helper("clipFiles", Json{{"paths", paths(l)}}, {}); };
   r.flickOpen = [this] { return on_.settings()["flickOpen"].yes(); };
-  r.front = [this](std::function<void(Receive::Front)> go) {
+  if (on_.front) r.front = on_.front;
+  else r.front = [this](std::function<void(Receive::Front)> go) {
     on_.helper("frontFolder", Json(), [go](const Json &m) { go({m["path"].s(), m["path"].s().empty() && m["app"] ? Json{{"hwnd", m["hwnd"]}} : Json()}); });
   };
-  r.into = [this](const std::vector<std::string> &l, const Json &app) { on_.helper("pasteFiles", Json{{"paths", paths(l)}, {"hwnd", app["hwnd"]}}, {}); };
-  r.flickShow = [this](const std::string &d, const std::vector<std::string> &l) { on_.helper("selectItems", Json{{"dir", d}, {"names", names(l)}}, {}); };
+  if (on_.into) r.into = on_.into;
+  else r.into = [this](const std::vector<std::string> &l, const Json &app) { on_.helper("pasteFiles", Json{{"paths", paths(l)}, {"hwnd", app["hwnd"]}}, {}); };
+  if (!on_.show) r.flickShow = [this](const std::string &d, const std::vector<std::string> &l) { on_.helper("selectItems", Json{{"dir", d}, {"names", names(l)}}, {}); };
+  if (on_.under) r.under = [this](std::function<void(std::string)> go) { on_.under([go](std::string d, bool) { go(std::move(d)); }); };
+  r.claims = [this](const Json &m) { return drag_->mine(m); }; // a paste Explorer copies itself
   receive_ = std::make_unique<Receive>(shared_, incoming, r);
   shared_.clean(incoming, folder());
 
+  DragIn::Hooks d;
+  d.send = r.send, d.accepts = r.accepts, d.folder = r.folder, d.log = on_.log, d.driven = on_.driven, d.under = on_.under, d.helper = on_.drags, d.popup = on_.popup, d.show = on_.show;
+  d.edge = [this] { return on_.settings()["edgeDrag"].yes(); };
+  d.changed = [this] { on_.dragged(), on_.change(); };
+  d.pasted = [this](const DragIn::Pasted &p) {
+    Receive::Ended e;
+    e.batch = p.batch, e.kind = "paste", e.ok = p.ok, e.files = p.files, e.count = p.count;
+    if (on_.pasted) on_.pasted(e);
+  };
+  const std::string drags = places::join(data, "drag");
+  DragIn::clean(disk_, drags);
+  drag_ = std::make_unique<DragIn>(loop, disk_, drags, d);
+
   Files::Hooks f;
   f.session = on_.session;
-  f.chunk = [this](const std::string &id, int64_t seq, std::string &&d) { receive_->chunk(id, seq, std::move(d)); };
+  f.chunk = [this](const std::string &id, int64_t seq, std::string &&d) {
+    if (drag_->has(id)) return drag_->chunk(id, seq, std::move(d));
+    receive_->chunk(id, seq, std::move(d)); };
   f.deliver = [this](const Json &m) { message(m); };
   f.send = on_.send;
   f.awake = [this] { move(); };
   f.fallback = [this](const std::string &from, const std::string &to, const std::string &why) { on_.log("[files] " + from + " → " + to + ": " + why); };
   f.randomHex = randomHex;
   files_ = std::make_unique<Files>(loop, disk_, net, f, fx2_.get());
-  files_->receiver(receive_->receiver());
-  files_->pressure([this](const std::string &id, std::function<void()> go) { return receive_->pressure(id, std::move(go)); });
+  files_->receiver(either([this](const std::string &id) { return drag_->has(id); }, drag_->receiver(), receive_->receiver()));
+  files_->pressure([this](const std::string &id, std::function<void()> go) { return drag_->has(id) ? drag_->pressure(id, std::move(go)) : receive_->pressure(id, std::move(go)); });
 
   fast_ = FileSender::fast(*files_);
   FileSender::Hooks s;
@@ -107,7 +128,7 @@ Outbox::Peer FileBox::who() const {
 
 FileBox::~FileBox() {
   loop_.cancel(awake_);
-  sending_.reset(), files_.reset(), receive_.reset();
+  sending_.reset(), files_.reset(), drag_.reset(), receive_.reset();
 }
 
 void FileBox::move() {
@@ -123,14 +144,23 @@ void FileBox::connected() {
 }
 void FileBox::closed() {
   if (fx2_) fx2_->need("host", false), fx2_->need("guest", false);
-  sending_->closed(), files_->reset(), receive_->closed();
+  sending_->closed(), files_->reset(), drag_->closed(), receive_->closed();
 }
 
 bool FileBox::message(const Json &m) {
   const std::string &t = m["t"].s();
   if (t == "files.done" || t == "files.ctl") return sending_->message(m), true;
+  if (t == "drag.start") return drag_->start(m), true;
+  if (t == "drag.cancel") return drag_->cancelled(m), true;
+  if (t == "drag.end") return sending_->message(m), true;
   if (t.rfind("file.", 0) != 0) return false;
   if (files_->incoming(m)) return true;
+  if (t == "file.offer" && drag_->mine(m)) return drag_->offer(m), true;
+  if (drag_->has(m["id"].s())) {
+    if (t == "file.chunk") return drag_->chunk(m), true;
+    if (t == "file.end") return drag_->end(m), true;
+    if (t == "file.cancel") return drag_->cancel(m), true;
+  }
   if (t == "file.offer") receive_->offer(m);
   else if (t == "file.chunk") receive_->chunk(m);
   else if (t == "file.end") receive_->end(m);
@@ -145,7 +175,7 @@ Json FileBox::view() {
   Json::List recent;
   for (const auto &r : receive_->recent()) recent.push_back(Receive::shown(r));
   Json o = sending_->view();
-  o.set("transfers", queue_.view()), o.set("recent", recent), o.set("received", folder()), o.set("incoming", receive_->view());
+  o.set("transfers", queue_.view()), o.set("recent", recent), o.set("received", folder()), o.set("incoming", receive_->view()), o.set("drag", drag_->view());
   return o;
 }
 
