@@ -28,6 +28,7 @@
 #include <fcntl.h>
 #include <lmcons.h>
 #include <iphlpapi.h>
+#undef X509_NAME // wincrypt.h has one too
 #else
 #include <csignal>
 #include <dirent.h>
@@ -127,7 +128,7 @@ Out stat(const std::string &p, bool link, const char *call) {
   if (link) {
     h = open(FILE_FLAG_OPEN_REPARSE_POINT);
     FILE_ATTRIBUTE_TAG_INFO t{};
-    is = h != INVALID_HANDLE_VALUE && GetFileInformationByHandleEx(h, FileAttributeTagInfo, &t, sizeof t) && (t.dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT) && (t.ReparseTag == IO_REPARSE_TAG_SYMLINK || t.ReparseTag == IO_REPARSE_TAG_MOUNT_POINT);
+    is = h != INVALID_HANDLE_VALUE && GetFileInformationByHandleEx(h, FileAttributeTagInfo, &t, sizeof t) && (t.FileAttributes & FILE_ATTRIBUTE_REPARSE_POINT) && (t.ReparseTag == IO_REPARSE_TAG_SYMLINK || t.ReparseTag == IO_REPARSE_TAG_MOUNT_POINT);
     if (h != INVALID_HANDLE_VALUE && !is) CloseHandle(h), h = INVALID_HANDLE_VALUE;
   }
   if (h == INVALID_HANDLE_VALUE) h = open(0);
