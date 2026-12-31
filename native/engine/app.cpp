@@ -4,6 +4,7 @@
 // isn't here yet is written to the log once, and shown as it is when it's off (page-state.json).
 //   twindesk-engine <app folder> [--user-data-dir=<folder>] [--hidden]
 #include "appseveral.h"
+#include "appshelf.h"
 #include "appsystem.h"
 #include "apptools.h"
 #include "devlocal.h"
@@ -393,6 +394,7 @@ private:
     if (downloads_.empty()) downloads_ = data_.u8string();
     box_ = std::make_unique<FileBox>(loop_, data_.u8string(), downloads_, me.keyPem, me.certPem, f);
     copied();
+    shelf();
 
     several_ ? severally(me, at.tcp) : single(me, at.tcp);
     screensOf("");
@@ -1430,6 +1432,7 @@ private:
     };
     o.fileKeysReset = [k = fileKeys_] { k->reset(); };
     h.event = [this](const std::string &name, const Json &m) { // Linux: the helper watches the shortcuts at home
+      if (name == "shelfShake" && shelf_) shelf_->shaken(m);
       if (name.rfind("drag", 0) == 0 && box_) box_->helperSaid(name, m);
       if (!kWin && name == "shortcut" && fclip_ && (m["action"].is("copy") || m["action"].is("paste"))) fclip_->shortcut(m["action"].is("copy"));
     };
@@ -1485,7 +1488,7 @@ private:
     h.lock = [this](bool on, KvmInput::Mode mode) { // where the pointer is; the other computer shows its own
       if (mode != MeshKvm::Driving) hud_->show("lock", Json{{"key", on ? "Cursor locked on {name}" : "Cursor unlocked"}, {"vars", Json{{"name", device_["name"]}}}});
     };
-    h.helper = [this](bool on, const std::string &why) { if (!on && box_) box_->helperGone(); if (on && pcApps_) pcApps_->helperReady(); log(on ? "The crossing: ready" : "The crossing stopped: " + why), push(); };
+    h.helper = [this](bool on, const std::string &why) { if (!on && box_) box_->helperGone(); if (on && pcApps_) pcApps_->helperReady(); if (on && shelf_) shelf_->ready(); log(on ? "The crossing: ready" : "The crossing stopped: " + why), push(); };
     h.log = [this](const std::string &x) { log(x); };
     kvm_ = std::make_unique<KvmInput>(loop_, std::move(o), std::move(h));
   }
@@ -1512,6 +1515,26 @@ private:
     h.layer = helperAt(app_ / ".." / "linux-helper" / "bin", "twindesk-flick", "").u8string();
     h.several = several_, h.paper = paper_.get();
     flick_ = std::make_unique<AppFlick>(part(), std::move(h));
+  }
+  // File Shelf, once there are files, a clipboard and the crossing's helper.
+  void shelf() {
+    if (off("files") || off("fileshelf")) return;
+    using Paths = AppShelf::Paths;
+    AppShelf::Hooks h;
+    h.recent = [this] { return box_->arrived(); };
+    h.send = [this](const Paths &l, const std::string &id) { box_->sending(several_ ? id : "").send(l); };
+    h.copy = [this](const Paths &l) { board_->putFiles(uris(l), [](bool) {}); };
+    h.copied = [this](std::function<void(Paths)> fn) {
+      helper_->request(kWin ? "fileSource" : "clipFiles", Json{std::initializer_list<std::pair<std::string, Json>>{}}, [fn = std::move(fn)](const std::string &e, const Json &m) {
+        Paths l;
+        if (e.empty() && !kWin) l = fileshelf::filesIn(m["text"].s());
+        if (e.empty() && kWin) for (const Json &x : m["files"].list()) l.push_back(x.s());
+        fn(l);
+      });
+    };
+    h.t = [this](const std::string &key, const Json &vars) { return appSystem_ ? appSystem_->words()(key, vars) : Words()(key, vars); };
+    h.watch = [this](bool on) { kvm_->helper("shelfWatch", Json{{"on", on}}); };
+    shelf_ = std::make_unique<AppShelf>(part(), box_->disk(), std::move(h));
   }
   // Files dragged over the edge, and what Linux's file manager shows.
   void dragging(FileBox::Hooks &f) {
@@ -1821,6 +1844,11 @@ private:
     h.here = [this] { return Json{{"name", device_["name"]}, {"me", device_["id"]}, {"language", appSystem_->words().language()}, {"received", box_->folder()}}; };
     h.language = [this] { return appSystem_ ? appSystem_->words().language() : std::string("en"); };
     h.accent = [this] { return look()["color"].s(); };
+    h.shelf = [this](const Json &x) {
+      std::vector<std::string> add;
+      for (const Json &p : x["add"].list()) add.push_back(p.s());
+      if (shelf_) shelf_->show(x["view"] ? x["view"].s() : "recent", {}, add);
+    };
     h.seal = [this](const std::string &x) { return safe().keep(x); };
     h.unseal = [this](const std::string &x) { return safe().unkeep(x); };
     h.window = [this] { return win_; };
@@ -2337,7 +2365,7 @@ private:
     chats_.reset(), history_.reset(), historySafe_.reset(); // what's still to be written is
     stats_.reset(), api_.reset(), guard_.reset(), debug_.reset(), pairs_.reset();
     ctl_.reset(), ctlAll_.reset(), perf_.reset(), ours_.reset();
-    updates_.reset(), asking_.reset(), notifs_.reset();
+    shelf_.reset(), updates_.reset(), asking_.reset(), notifs_.reset();
     loop_.cancel(lineTimer_), lines_.clear();
     mount_.reset(); // nothing's left on a drive whose server went
     tools_.reset(), cable_.reset(); // before the windows and the connections it uses
@@ -2537,6 +2565,7 @@ private:
       if (mesh_ && kvm_) known(); // one known through another may have come or gone
       if (cable_) cable_->look();
       if (managers_) managers_->tick();
+      if (shelf_) shelf_->push();
       const Json now = state();
       if (appSystem_) appSystem_->show(now);
       if (loaded_) page("state", now);
@@ -2618,6 +2647,7 @@ private:
     if (e == "key") return grabbed_.count(m["a"].s()) ? fclip_->shortcut(grabbed_[m["a"].s()] == "copy") : void();
     if (e == "displays") return sys_.set("displays", m["list"]), kvm_->displays(monitors()), eachScreens([](Screens &x) { x.findMonitors(); }), push();
     if (pages_ && pages_->event(m)) return;
+    if (e == "shelf") return void(shelf_ && shelf_->event(m));
     if (!win_ || m["id"].i() != win_) return;
     if (e == "page") {
       Json a;
@@ -2834,6 +2864,7 @@ private:
     else if (name == "resumeSend") box_->outbox().resume(a.s());
     else if (name == "forgetSend") box_->outbox().remove(a.s());
     else if (name == "openReceivedFolder") window_->send("open", Json{{"path", box_->folder()}});
+    else if (name == "showFileShelf") shelf_ ? shelf_->show(a.is("shelf") ? "shelf" : "recent") : void();
     else if (name == "flickPreview") return flick_ ? flick_->flick().preview(a.is(true), plain(args.at(1)).is(true)) : std::string();
     else if (name == "resetReceivedFolder") change("files", Json{{"receivedFolder", ""}});
     else if (name == "chooseReceivedFolder")
@@ -3117,6 +3148,7 @@ private:
     else if (w == "ring") call("deviceDo", Json(Json::List{Json{{"do", "ring"}}}));
     else if (w == "ancs") call("setAncs", Json(Json::List{a}));
     else if (w == "ancs.media") iphone_->media(a.s());
+    else if (w == "shelf") shelf_ ? shelf_->show("recent") : void();
     else if (w == "update") updates_->showModal();
     else if (w == "windows.back" && pcApps_) pcApps_->bringBack();
     else missing("tray: " + w);
@@ -3146,6 +3178,7 @@ private:
   std::unique_ptr<Wallpaper> paper_;
   std::unique_ptr<AppProgress> moving_;
   std::unique_ptr<AppFlick> flick_;
+  std::unique_ptr<AppShelf> shelf_;
   std::unique_ptr<AppSystem> appSystem_;
   std::unique_ptr<AppRemote> remote_;
   std::unique_ptr<AppWeb> web_;

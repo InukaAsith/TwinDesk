@@ -563,18 +563,19 @@ void Window::vibrancy(const std::string &name) {
 
 // Where the three buttons are over a page that has the title bar's place: 12, 11 from the corner, as in Electron.
 void Window::buttons() {
-  if (!inset_ || (win_.styleMask & NSWindowStyleMaskFullScreen) || turning_) return;
-  NSButton *close = [win_ standardWindowButton:NSWindowCloseButton], *mini = [win_ standardWindowButton:NSWindowMiniaturizeButton], *zoom = [win_ standardWindowButton:NSWindowZoomButton];
+  if (inset_ && !(win_.styleMask & NSWindowStyleMaskFullScreen) && !turning_) insetButtons(win_);
+}
+void insetButtons(NSWindow *win) {
+  NSButton *close = [win standardWindowButton:NSWindowCloseButton], *mini = [win standardWindowButton:NSWindowMiniaturizeButton], *zoom = [win standardWindowButton:NSWindowZoomButton];
   NSView *bar = close.superview.superview;
   if (!bar) return;
-  const double w = NSWidth(close.frame), h = NSHeight(close.frame);
+  const double w = NSWidth(close.frame), h = NSHeight(close.frame), between = fabs(NSMinX(mini.frame) - NSMinX(close.frame));
   const bool turned = NSApp.userInterfaceLayoutDirection == NSUserInterfaceLayoutDirectionRightToLeft;
-  if (!between_) between_ = fabs(NSMinX(mini.frame) - NSMinX(close.frame));
   NSRect r = bar.frame;
-  r.size.height = h + 2 * 11, r.origin.y = NSHeight(win_.frame) - r.size.height;
+  r.size.height = h + 2 * 11, r.origin.y = NSHeight(win.frame) - r.size.height;
   bar.frame = r;
-  double x = turned ? NSWidth(win_.frame) - 12 - w : 12;
-  for (NSButton *b in @[ close, mini, zoom ]) [b setFrameOrigin:NSMakePoint(x, (NSHeight(b.superview.frame) - h) / 2)], x += turned ? -between_ : between_;
+  double x = turned ? NSWidth(win.frame) - 12 - w : 12;
+  for (NSButton *b in @[ close, mini, zoom ]) [b setFrameOrigin:NSMakePoint(x, (NSHeight(b.superview.frame) - h) / 2)], x += turned ? -between : between;
 }
 
 void Window::full(bool on) {

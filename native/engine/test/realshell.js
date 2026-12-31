@@ -1,7 +1,7 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
 // The small windows of a stand-in (app-window.js) drawn by the real window program (native/shell) on its display: realShell(win, page, env).
 // It's started with this file for its engine, which passes the pipes on. Windows whose page is `page` (a RegExp) are its own, and so are the
-// pointer's place and pictures.
+// pointer's place and pictures, and File Shelf (win.shelves: what was said of it).
 'use strict';
 const cp = require('child_process'), fs = require('fs'), net = require('net'), os = require('os'), path = require('path');
 if (process.env.TDREAL_SOCKET && require.main === module) {
@@ -32,6 +32,9 @@ if (process.env.TDREAL_SOCKET && require.main === module) {
   const put = (m) => { const x = Buffer.from(JSON.stringify(m)), h = Buffer.alloc(4); h.writeUInt32LE(x.length); s.write(Buffer.concat([h, x])); };
   win._on = (m) => {
     if (['cursor', 'thumb', 'image'].includes(m.op) && m.i) { asked.add(m.i); return put(m); }
+    // File Shelf's windows are the shell's own, with their menus.
+    if (String(m.op).startsWith('shelf.')) { (win.shelves ||= []).push(m); if (m.op === 'shelf.new') mine.add(m.id); return put(m); }
+    if (m.op === 'menu' && mine.has(m.win)) { asked.add(m.i); (win.shelves ||= []).push(m); return put(m); }
     if (m.op === 'win.new' && m.titleBarStyle !== 'hidden') wanted.set(m.id, [m]);
     else if (wanted.has(m.id)) {
       const l = wanted.get(m.id);

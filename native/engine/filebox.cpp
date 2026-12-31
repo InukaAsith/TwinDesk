@@ -246,6 +246,12 @@ void FileBox::reveal(int n) {
   if (!all_) return unit("").receive->reveal(n);
   if (const auto l = recent(); n >= 0 && n < int(l.size())) l[size_t(n)].first->reveal(l[size_t(n)].second);
 }
+std::vector<std::string> FileBox::arrived() {
+  std::vector<std::string> l;
+  const auto all = recent();
+  for (size_t k = 0; k < all.size() && k < 40; k++) if (const Receive::Recent &r = all[k].first->recent()[size_t(all[k].second)]; r.ok && !r.path.empty()) l.push_back(r.path);
+  return l;
+}
 void FileBox::clearRecent() {
   each([](Unit &u) { u.receive->clearRecent(), u.sending->clear(); });
   on_.change();

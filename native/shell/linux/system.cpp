@@ -746,6 +746,11 @@ bool System::on(const std::string &op, const Json &m, Json &out, bool &answered)
     if (win && m["x"].kind() == Json::Number && gtk_widget_get_window(GTK_WIDGET(win))) {
       const GdkRectangle r{m["x"].i(), m["y"].i(), 1, 1};
       gtk_menu_popup_at_rect(GTK_MENU(w), gtk_widget_get_window(GTK_WIDGET(win)), &r, GDK_GRAVITY_NORTH_WEST, GDK_GRAVITY_NORTH_WEST, nullptr);
+    } else if (GdkWindow *at = win ? gtk_widget_get_window(GTK_WIDGET(win)) : nullptr) { // under the pointer: no event of its own led here
+      int x = 0, y = 0;
+      gdk_window_get_device_position(at, gdk_seat_get_pointer(gdk_display_get_default_seat(gdk_window_get_display(at))), &x, &y, nullptr);
+      const GdkRectangle r{x, y, 1, 1};
+      gtk_menu_popup_at_rect(GTK_MENU(w), at, &r, GDK_GRAVITY_NORTH_WEST, GDK_GRAVITY_NORTH_WEST, nullptr);
     } else gtk_menu_popup_at_pointer(GTK_MENU(w), nullptr);
   } else if (op == "menu.close") {
     if (d.popup) gtk_menu_shell_cancel(GTK_MENU_SHELL(d.popup));

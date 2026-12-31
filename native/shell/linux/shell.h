@@ -45,6 +45,7 @@ std::string png(GdkPixbuf *p);
 uint64_t xid(GdkWindow *w); // 0 on Wayland
 
 class Window;
+class ShelfWindow;
 
 class Shell {
 public:
@@ -60,6 +61,7 @@ public:
   int code = 0;
 
   std::map<int, std::unique_ptr<Window>> windows;
+  std::map<int, std::shared_ptr<ShelfWindow>> shelves; // File Shelf
   Json again; // start this once the engine has ended
 
 private:

@@ -34,6 +34,7 @@ public:
     Disk *disk = nullptr;
     WebHub *web = nullptr;
     std::function<Decks *()> decks;
+    std::function<void(const Json &)> shelf;             // {view, add}: File Shelf, files put on it
     DeckSys *sys = nullptr;
   };
   AppPlugins(AppPart part, Hooks h);

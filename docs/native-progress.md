@@ -319,11 +319,12 @@ finishes one *ready to merge*, in its row and in the same push.
 
 | Part | Today's code | Whose |
 |---|---|---|
-| 1. Mesh managers | `shared/{mesh-mgr,mesh-view,mesh-layout-api}.js` | `native-rest` started |
-| 2. Another computer's apps here | `{linux,windows}/peerapps.js`, `shared/papps-mesh.js`; the capture of one window in `native/screen` | `native-rest` started |
+| 1. Mesh managers | `shared/{mesh-mgr,mesh-view,mesh-layout-api}.js` | **joined** (`appmeshmgr`), but for waking and Full KVM's unlock |
+| 2. Another computer's apps here | `{linux,windows}/peerapps.js`, `shared/papps-mesh.js`; the capture of one window in `native/screen` | **joined** (`apppeerapps`; `test/app-peerapps.js`) |
 | 3. ReZume | `shared/{rezume,rezume-solo,rezume-shelf,rzlive,rzpick,mediapos}.js` | `native-rest` started |
-| 4. File Shelf, Share by QR code, folders from the file manager's menu | `shared/{file-shelf,shelf-watch,qrshare,qrshare-host,zipstream,foldermenu,files-relay}.js` | `native-rest`. The owner, 31 December: **File Shelf's window has to be native**, the system's own window drawn by our program, not a web page in a window (GTK 4 or 3 on Linux, Win32 on Windows, AppKit on the Mac; as `native/screen`'s viewer is a program of its own). It looks and works as today's: drag in and out, the thumbnails, the hotkey, where it opens, its animations. What works now mustn't break |
-| 5. Flick | `shared/{flick,flick-window,flick-edge,flick-live,flick-land}.js` | `native-rest`. The owner, 31 December: every animation has to really play (the edge's light, the picture that leaves, the landing there, both ways, each style): try them in the window, not only by numbers |
+| 4. File Shelf | `shared/{file-shelf,shelf-watch}.js` | **joined**: `fileshelf`, `appshelf`; its window is the shell's own on each system (`native/shell/shelf.h`, `{linux,windows}/shelf.cpp`, `mac/shelf.mm`). `test/fileshelf.js`, `test/app-shelf.js` |
+| 4b. Share by QR code, folders from the file manager's menu | `shared/{qrshare,qrshare-host,zipstream,foldermenu,files-relay}.js` | main |
+| 5. Flick | `shared/{flick,flick-window,flick-edge,flick-live,flick-land}.js` | **joined** (`appflick`; `test/app-flick.js`, `real` draws it); `flick-live.js` is the Mac's, still to come |
 | 6. Sound that's left | `shared/{own-sound,sound-outs,speakers-last,btaudio,callsound-*,callring,callpause}.js` | `native-rest` |
 | 7. What plays, waking, sleeping | `shared/{pcnow,ownmedia,nowplaying,sleepwake,keepawake,autophone,phonelinks}.js`, `*/wake.js` | `native-rest`. The owner: added without breaking what works, and all of it has to work |
 | 8. Screens that are left | `shared/{pcscreen-set,screen-viewers,screen-place,screen-ch,sysapps,dialphone,mesh-shadow,hideshare}.js`, `mac/dragin.js` | `native-rest` |

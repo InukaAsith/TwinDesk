@@ -28,8 +28,10 @@ NSImage *picture(const std::string &base64); // nil when it isn't one
 double top(); // where the engine's 0 is
 Json json(NSRect r); // of a window or display, turned
 NSRect frame(double x, double y, double w, double h);
+void insetButtons(NSWindow *w); // Electron's hiddenInset: a little lower and more to the right
 
 class Window;
+class ShelfWindow;
 
 class Shell {
 public:
@@ -44,6 +46,7 @@ public:
   int code = 0;
 
   std::map<int, std::unique_ptr<Window>> windows;
+  std::map<int, std::shared_ptr<ShelfWindow>> shelves; // File Shelf
   Json again; // start this once the engine has ended
 
   // Runs it on the main thread, in order, also while a menu is open or a window is dragged.
