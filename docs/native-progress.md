@@ -318,7 +318,7 @@ finishes one *ready to merge*, in its row and in the same push.
 | Part | Today's code | Whose |
 |---|---|---|
 | 1. Mesh managers | `shared/{mesh-mgr,mesh-view,mesh-layout-api}.js` | `native-rest` started |
-| 2. Another computer's apps here | `{linux,windows}/peerapps.js`, `shared/papps-mesh.js`; the capture of one window in `native/screen` | `native-rest` |
+| 2. Another computer's apps here | `{linux,windows}/peerapps.js`, `shared/papps-mesh.js`; the capture of one window in `native/screen` | `native-rest` started |
 | 3. ReZume | `shared/{rezume,rezume-solo,rezume-shelf,rzlive,rzpick,mediapos}.js` | `native-rest` |
 | 4. File Shelf, Share by QR code, folders from the file manager's menu | `shared/{file-shelf,shelf-watch,qrshare,qrshare-host,zipstream,foldermenu,files-relay}.js` | `native-rest` |
 | 5. Flick | `shared/{flick,flick-window,flick-edge,flick-live,flick-land}.js` | `native-rest` |
