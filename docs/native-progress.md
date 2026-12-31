@@ -619,7 +619,8 @@ the log in today's files and words (`applog`), and the watchdog that starts a st
 
 ### wayland
 
-**Written, on `native-wayland`. Not ready to merge yet:** the whole test runs with the newest `native` in it, and GitHub's, are still to come.
+**Ready to merge: `native-wayland`**, with `native` as of `6e94eb55` in it. The engine's and the screen's whole tests pass here (two others' that go by the clock failed once beside other work and pass alone: `debuglocal`, `link`);
+Windows' and the Mac's compilers take it. GitHub's machines were still queued when this was written.
 
 - **KDE's moving** (`KdeMoves`, hooks at the top of `kdemoves.h`), one for the app and before every `AppWindows`, which gets it as `Hooks::kde` with `device` and
   `geometry`. `act("check")` at the start if moving is on, `suspend` when locked or asleep, `modeChanged` with the mouse's, `quit()` at the end.
