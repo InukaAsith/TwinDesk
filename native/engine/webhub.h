@@ -12,6 +12,7 @@
 #include "webcert.h"
 #include "webpush.h"
 #include "webserver.h"
+#include <list>
 
 namespace td {
 
@@ -233,6 +234,7 @@ private:
   Json *chatItem(const std::string &dev, const std::string &key, const std::string &id); // key: id, or fid of its file
   void saveChat(const std::string &dev);
   static Json shownItem(const Json &x);
+  void sendNext();
   Json chatAdd(const std::string &dev, const Json &item);
   void saveDevices();
   void rotate();
@@ -264,6 +266,12 @@ private:
   std::set<P> pages_, pending_; // all till they're closed; before hello or pair
   std::map<std::string, std::vector<P>> socks_; // of a device; the last is the one it uses now
   std::map<std::string, Json> chats_;
+  struct Batch { // files to send, looked at on the Disk
+    std::string dev;
+    std::vector<Json> items;
+    bool ready = false;
+  };
+  std::list<std::shared_ptr<Batch>> batches_; // in the order they were asked for
   std::vector<Json> notifs_;
   Json clip_;
   std::string screenDev_;

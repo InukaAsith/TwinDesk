@@ -108,8 +108,8 @@ void WebHub::forward(const A &a, const WebSite::Peer &p) {
 
 void WebHub::http(const A &a, const WebSite::Peer &peer) {
   const Request &r = a->request;
-  const S raw = r.path.substr(0, r.path.find_first_of("?#")), p = uri::decode(raw), json = S(kHead) + "Content-Type: application/json\r\n";
-  if (p.empty()) return reply(a, 500, kHead); // no name at all
+  const S raw = web::straight(r.path.substr(0, r.path.find_first_of("?#"))), p = uri::decode(raw), json = S(kHead) + "Content-Type: application/json\r\n";
+  if (p.empty()) return reply(a, 500, ""); // no name at all
   if (const S *h = r.header("host"); h && !h->empty() && !ownHost(*h, true)) return reply(a, 421, kHead); // another name for this address: DNS rebinding
   if (p == "/api/ping") {
     const Json me = on_.self();
@@ -273,7 +273,7 @@ void WebHub::write(const std::shared_ptr<Upload> &u) {
     if (!u->out) {
       fs::create_directories(fs::u8path(u->dir), e);
       const std::lock_guard<std::mutex> g(u->taken->lock);
-      u->dest = freeName(u->dir, u->name, [&](const S &p) { return u->taken->names.count(p) || places::taken(p); });
+      u->dest = freeName(u->dir, u->name, [&](const S &p) { return u->taken->names.count(p) || places::look(p).there; }); // where nothing can be: the write says why
       u->taken->names.insert(u->dest);
       errno = 0;
       u->out = std::make_shared<std::ofstream>(fs::u8path(u->part()), std::ios::binary | std::ios::trunc);

@@ -35,6 +35,25 @@ inline std::string param(const std::string &path, const std::string &name) { // 
   }
   return "";
 }
+// The path as a browser's URL has it: \ is /, and . and .. (also written %2e) are gone.
+inline std::string straight(const std::string &path) {
+  std::string o;
+  for (size_t at = 0; at < path.size();) { // each with the / before it
+    size_t e = at + 1;
+    while (e < path.size() && path[e] != '/' && path[e] != '\\') e++;
+    std::string dots;
+    const std::string one = path.substr(at + 1, e - at - 1);
+    for (size_t k = 0; k < one.size(); k++) {
+      const bool dot = one[k] == '%' && k + 2 < one.size() && one[k + 1] == '2' && (one[k + 2] | 32) == 'e';
+      dots += dot ? '.' : one[k], k += dot ? 2 : 0;
+    }
+    if (dots == "..") o.resize(o.rfind('/') == std::string::npos ? 0 : o.rfind('/'));
+    else if (dots != ".") o += "/" + one;
+    if (e >= path.size() && (dots == "." || dots == "..")) o += "/";
+    at = e;
+  }
+  return o.empty() ? "/" : o;
+}
 inline std::string mime(const std::string &ext, bool plugin = false) { // ext: ".html", small letters
   static const std::map<std::string, const char *> all = {{".html", "text/html; charset=utf-8"}, {".js", "text/javascript; charset=utf-8"}, {".css", "text/css; charset=utf-8"}, {".json", "application/json"}, {".webmanifest", "application/manifest+json"},
     {".png", "image/png"}, {".svg", "image/svg+xml"}, {".ico", "image/x-icon"}, {".jpg", "image/jpeg"}, {".jpeg", "image/jpeg"}, {".gif", "image/gif"}, {".webp", "image/webp"}, {".heic", "image/heic"}, {".mp4", "video/mp4"}, {".mov", "video/quicktime"},
