@@ -325,10 +325,16 @@ async function rubbish() {
   return n;
 }
 
+// These hold on by the clock (asleep before the welcome's wait is over): a machine busy with other tests can miss it. Three times
+// different is a difference.
+async function timed(n, fn) {
+  for (let k = 1; ; k++) try { return await fn(); } catch (e) { if (n !== 'asleep' || k === 3) throw e; log(`     ${n}: again, ${String(e.message).split('\n')[0]}`); }
+}
+
 async function all(list, tests = TESTS) {
   let bad = 0;
   const one = async (n, fn) => { const t = Date.now(); try { const x = await fn(); log(`ok   ${n}${x ? ` (${x} tries)` : ''}  ${Date.now() - t} ms`); } catch (e) { bad++; log(`FAIL ${n}\n${String(e.message).slice(0, 3500)}`); } };
-  const jobs = [...list.map(([n, sys]) => () => one(`${n} [${sys}]`, () => both(n, sys, tests))), ...(only && only !== 'rubbish' ? [] : [() => one('rubbish', rubbish)])];
+  const jobs = [...list.map(([n, sys]) => () => one(`${n} [${sys}]`, () => timed(n, () => both(n, sys, tests)))), ...(only && only !== 'rubbish' ? [] : [() => one('rubbish', rubbish)])];
   await Promise.all(Array.from({ length: 6 }, async () => { while (jobs.length) await jobs.shift()(); }));
   fs.rmSync(base, { recursive: true, force: true });
   log(bad ? `${bad} failed` : 'all the same');

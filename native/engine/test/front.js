@@ -199,6 +199,7 @@ async function icons() {
   for (const w of WAYS) for (const k of ['web', 'doc', 'app', 'nothing']) if (k !== 'web' || sqlite) assert.ok(seen[`${w} ${k}`] > 0, `never: ${w} ${k} ${JSON.stringify(seen)}`);
   for (const x of Object.values(today)) for (const y of [x.now, x.x11]) if (y && y.stop) y.stop();
   for (const db of open.values()) db.close();
+  await new Promise((ok) => (child.exitCode === null ? child.on('close', ok) : ok())); // it stands in the folder: Windows keeps that until it has ended
   process.chdir(os.tmpdir());
   drop(root);
   console.log(`front: 27500 questions, ${count} looks (${WAYS.join(', ')}) the same (seed ${seed})`, process.env.SEEN ? seen : '');
