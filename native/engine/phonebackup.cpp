@@ -334,14 +334,15 @@ void PhotoBackup::fetch(const P &p) {
   // The person's own files go first.
   if (h_.busy() && live(p->id)) return void(clock_.after(kBusyMs, safe([this, p] { fetch(p); })));
   const std::string batch = h_.uuid();
-  disk_.run([dir = p->todo[p->at].dir, on = safe([this, p, batch, was = stops_](bool ok) {
+  const auto on = safe([this, p, batch, was = stops_](bool ok) { // not inside the other: MSVC breaks down over it
     if (!ok) return set(p->id, "error", 0, "folder"), finish();
     const Item &it = p->todo[p->at];
     h_.expect(batch, it.dir, safe([this, batch](bool ok, const std::vector<std::string> &placed) { resolve("batch:" + batch, Json{{"ok", ok}, {"file", placed.empty() ? "" : placed[0]}}); }));
     wait("batch:" + batch, kFileMs + std::ceil(it.size / 1048576) * 2000, [this, p](const Json &r) { got(p, r); });
     h_.send(Json{{"t", "media.backup"}, {"id", it.id}, {"batch", batch}});
     if (was != stops_) resolve("batch:" + batch, Json()); // it went meanwhile
-  })] {
+  });
+  disk_.run([dir = p->todo[p->at].dir, on] {
     const bool ok = places::folder(dir).empty();
     return [on, ok] { on(ok); };
   });
