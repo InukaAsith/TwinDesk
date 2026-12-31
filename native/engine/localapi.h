@@ -47,10 +47,11 @@ private:
 
 // GET/POST /v1/layout. cursor: a pair's switch, null where there's nothing to ask.
 struct LayoutApi {
-  LayoutSync *sync;
+  LayoutSync *sync; // only looked at in `there`
   std::function<bool(const std::string &id)> cursor; // out and in
   std::function<void(const std::string &id, bool on)> setCursor;
   std::function<Ids()> known;
+  std::function<void(const std::function<void()> &)> there = [](const std::function<void()> &fn) { fn(); }; // where the map lives, waited for
   Json get() const;
   ControlApi::Done set(const Json &body) const;
 };

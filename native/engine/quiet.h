@@ -9,6 +9,8 @@
 
 namespace td {
 
+struct QuietLook { std::string who; int64_t tx = 0; size_t queued = 0; }; // a socket, for the log
+
 class Quiet {
 public:
   static constexpr int64_t kActive = 15000, kPing = 5 * 60 * 1000, kTimeout = 11 * 60 * 1000, kProbe = 8000, kFiles = 30000;
@@ -22,6 +24,8 @@ public:
   };
 
   explicit Quiet(Clock &c) : clock_(c) {}
+  std::function<void(const char *tag, const std::string &line)> verbose; // Debug › Verbose log: "link", "quiet"
+  Json state() const; // for Debug's status
   std::function<bool()> keepPinging; // General › Connections › Prioritize performance over battery life
 
   void hold(const std::string &key, bool on); // something live here that needs the pings: input shared, files moving
@@ -32,9 +36,10 @@ public:
 
   static bool seen(Socket &s, const Json &m); // true: it was `idle`
   void sent(Socket &s, const Json &m) const;
-  Tick tick(Socket &s, int64_t now, int64_t rx, const std::function<void(const Json &)> &raw, bool busy = false) const;
+  Tick tick(Socket &s, int64_t now, int64_t rx, const std::function<void(const Json &)> &raw, bool busy = false, const QuietLook &l = {}) const;
 
 private:
+  Tick look(Socket &s, int64_t now, int64_t rx, const std::function<void(const Json &)> &raw, bool busy) const;
   void changed();
   Clock &clock_;
   std::set<std::string> holds_;

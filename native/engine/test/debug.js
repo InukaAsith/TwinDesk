@@ -38,7 +38,7 @@ let rest = '', over = false;
 const lines = [], wakes = [];
 child.stdin.on('error', () => {});
 child.stdout.setEncoding('utf8').on('data', (d) => { const l = (rest + d).split('\n'); rest = l.pop(); for (const x of l) { const w = wakes.shift(); if (w) w(x); else lines.push(x); } });
-child.on('close', (c, sig) => { fs.rmSync(top, { recursive: true, force: true }); if (over && !c) return; print(`FAIL debug: the program ended: ${c} ${sig} (seed ${seed})`); process.exit(1); });
+child.on('close', (c, sig) => { fs.rmSync(top, { recursive: true, force: true, maxRetries: 20, retryDelay: 100 }); if (over && !c) return; print(`FAIL debug: the program ended: ${c} ${sig} (seed ${seed})`); process.exit(1); });
 const line = () => (lines.length ? Promise.resolve(lines.shift()) : new Promise((w) => wakes.push(w)));
 
 let env, said, steps = 0, dirs, kind;
@@ -214,7 +214,7 @@ const sessions = {
   const done = [];
   for (kind of (process.env.ONLY || 'log peers mesh judge').split(' ')) {
     const from = steps;
-    for (let k = 0; k < Number(runs); k++) { past.length = 0; timers = []; await sessions[kind](k); if (dirs) for (const d of dirs) fs.rmSync(d, { recursive: true, force: true }); dirs = null; }
+    for (let k = 0; k < Number(runs); k++) { past.length = 0; timers = []; await sessions[kind](k); if (dirs) for (const d of dirs) fs.rmSync(d, { recursive: true, force: true, maxRetries: 20, retryDelay: 100 }); dirs = null; }
     done.push(`${kind} ${steps - from}`);
   }
   over = true;

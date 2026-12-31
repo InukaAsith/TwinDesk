@@ -473,6 +473,14 @@ AppAndroid::~AppAndroid() {
 // ---- a call's sound over the connection ----
 
 std::string AppAndroid::ready() const { return bridge_->ready() ? bridge_->serial() : ""; }
+Json AppAndroid::told() const {
+  const Json b = bridge_->view();
+  return Json{{"info", info_}, {"bridge", Json{{"state", b["state"]}, {"message", b["message"]}}}};
+}
+std::unique_ptr<Program> AppAndroid::screenshot(Program::Options o, Adb::Done done) {
+  bridge_->nudge();
+  return adb_->spawn({"-s", bridge_->serial(), "exec-out", "screencap", "-p"}, std::move(o), std::move(done));
+}
 void AppAndroid::shell(const std::string &line, int ms, Adb::Done done) {
   const std::string to = ready();
   to.empty() ? done(Adb::Result{}) : adb_->shell(to, line, std::move(done), ms);
