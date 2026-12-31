@@ -78,7 +78,7 @@ const start = (name, display) => {
       await both('ip');
     });
     await step('it’s gone: back to Bluetooth', async () => { sh('ip', '-n', ns('a'), 'link', 'del', 'tdv0'); await both('ble'); clip(':95', 'still here'); await until('text there', () => read(':96') === 'still here'); });
-    await step('Bluetooth with computers off: seen no more', async () => { await b.call('disconnect'); await until('gone', () => !a.state.session && !b.state.session); await a.call('setNet', { blePc: false, ble: false }); await until('off', () => a.state.net.radio === 'idle'); });
+    await step('Bluetooth with computers off: seen no more', async () => { await b.call('disconnect'); await until('gone', () => !a.state.peerSession && !b.state.peerSession); await a.call('setNet', { blePc: false, ble: false }); await until('off', () => a.state.net.radio === 'idle'); });
     await step('they quit', async () => { const c = await Promise.all([a.quit(), b.quit()]); if (c.some((x) => x !== 0)) throw new Error(JSON.stringify(c)); });
   } catch (e) { bad++; console.log('FAIL', e.message); }
   if (bad) say();
