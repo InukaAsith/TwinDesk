@@ -27,6 +27,7 @@ public:
   virtual void request(const std::string &cmd, Json args, Reply done, int ms = kRequestMs); // done: never inside the call
   const std::string &error() const { return error_; }
 
+  bool composited() const { return composited_; } // X11: see-through windows can be drawn
   static constexpr int kRequestMs = 3000;
   std::vector<std::function<void(const std::string &name, const Json &m)>> onEvent;
   std::vector<std::function<void()>> onReady, onExit;
@@ -49,7 +50,7 @@ private:
   std::map<int, Pending> pending_;
   std::string error_;
   int next_ = 1, fails_ = 0, again_ = 0;
-  bool stopped_ = true, up_ = false;
+  bool stopped_ = true, up_ = false, composited_ = false;
   std::shared_ptr<bool> alive_ = std::make_shared<bool>(true);
 };
 

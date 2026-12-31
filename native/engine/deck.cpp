@@ -132,12 +132,12 @@ Json Decks::can() {
 Json Decks::view() {
   if (all_.empty()) return Json();
   Json::List names;
-  bool near = false;
+  bool nigh = false;
   for (const Deck *d : all_) {
-    near = near || d->near();
+    nigh = nigh || d->nigh();
     if (d->surface().kind() != Json::Null) names.push_back(d->surface()["name"]);
   }
-  return Json{{"on", isOn()}, {"near", near}, {"surface", std::move(names)}, {"layout", layout()}, {"can", can()}, {"caps", sys_.caps()}, {"platform", on_.platform}};
+  return Json{{"on", isOn()}, {"near", nigh}, {"surface", std::move(names)}, {"layout", layout()}, {"can", can()}, {"caps", sys_.caps()}, {"platform", on_.platform}};
 }
 Json Decks::save(const Json &l) {
   any(); // the page is known from now on
@@ -206,7 +206,7 @@ bool Deck::phone() const {
   return !s_.web && (os.is("android") || os.is("ios"));
 }
 // A device for the page: one with a Deck; while it's off also a phone that wasn't offered it.
-bool Deck::near() const { return surface_.kind() != Json::Null || (phone() && (asked_ || !d_.isOn())); }
+bool Deck::nigh() const { return surface_.kind() != Json::Null || (phone() && (asked_ || !d_.isOn())); }
 void Deck::client() { offer(); }
 void Deck::closed() { surface_ = Json(), asked_ = false, d_.on_.changed(); }
 void Deck::offer() {

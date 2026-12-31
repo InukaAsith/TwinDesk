@@ -9,7 +9,7 @@ async function until(what, fn, ms = 20000) { for (const end = Date.now() + ms; ;
 
 class Win {
   constructor(exe, app, data, env = {}, screen = { width: 1280, height: 800 }) {
-    this.log = ''; this.said = []; this.waiting = new Map(); this.n = 0; this.id = 0; this.state = null; this.code = null; this.opened = [];
+    this.log = ''; this.said = []; this.waiting = new Map(); this.n = 0; this.id = 0; this.state = null; this.code = null; this.opened = []; this.small = new Map(); this.notes = [];
     const r = { x: 0, y: 0, ...screen };
     this.answers = { hello: { dark: false, accent: '', pid: process.pid, displays: [{ id: 1, label: 'One', bounds: r, workArea: r, native: r, scaleFactor: 1, primary: true, rotation: 0 }] }, lock: true, image: PNG, folder: data, 'tray.new': true, dialog: [], open: true, key: true };
     this.p = cp.spawn(exe, [app, '--user-data-dir=' + data], { env: { ...process.env, ...env }, stdio: ['ignore', 'pipe', 'pipe', 'pipe', 'pipe', 'pipe'] });
@@ -25,8 +25,10 @@ class Win {
     const v = this.answers[m.op] === undefined ? null : this.answers[m.op];
     if (m.s) this._put(5, { v });
     else if (m.i) this.event({ r: m.i, v });
-    if (m.op === 'win.new') this.id = m.id;
+    if (m.op === 'win.new') m.titleBarStyle === 'hidden' ? this.id = m.id : this.small.set(m.id, new Small(this, m)); // its small windows' pages
+    else if (this.small.has(m.id) && m.op.startsWith('win.')) this.small.get(m.id)._on(m);
     else if (m.op === 'win.load') for (const at of ['commit', 'done']) this.event({ e: 'load', id: this.id, at });
+    else if (m.op === 'note') this.notes.push(m);
     else if (m.op === 'open') this.opened.push(m.url || m.path);
     else if (m.op === 'win.js') {
       const a = /^window\.__td&&__td\("[0-9a-f]+",(.*)\)$/s.exec(m.code);
@@ -48,5 +50,21 @@ class Win {
     if (this.code === null) this.p.kill('SIGKILL');
     return this.code;
   }
+}
+// A small window's page: small.said has what it was told, say() is ipcRenderer.send, ask() its invoke.
+class Small {
+  constructor(win, m) { this.win = win; this.m = m; this.id = m.id; this.url = ''; this.said = []; this.did = []; this.waiting = new Map(); this.n = 0; this.gone = false; }
+  _on(m) {
+    this.did.push(m);
+    if (m.op === 'win.gone') { this.gone = true; this.win.small.delete(this.id); }
+    if (m.op === 'win.load') { this.url = m.url; for (const at of ['commit', 'done']) this.win.event({ e: 'load', id: this.id, at }); }
+    const a = m.op === 'win.js' && /^window\.__td&&__td\("[0-9a-f]+",(.*)\)$/s.exec(m.code);
+    if (!a) return;
+    const x = JSON.parse(a[1]);
+    if (x.c) this.said.push(x);
+    else if (this.waiting.has(x.r)) { this.waiting.get(x.r)(x.v); this.waiting.delete(x.r); }
+  }
+  say(channel, ...args) { this.win.event({ e: 'page', id: this.id, m: JSON.stringify(['send', channel, args]) }); }
+  ask(channel, ...args) { const r = ++this.n; return new Promise((ok) => { this.waiting.set(r, ok); this.win.event({ e: 'page', id: this.id, m: JSON.stringify(['invoke', channel, args, r]) }); }); }
 }
 module.exports = { Win, until, sleep };

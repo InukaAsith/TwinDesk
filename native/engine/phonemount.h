@@ -153,7 +153,6 @@ private:
 
   Clock &clock_;
   Hooks h_;
-  const adb::Sys sys_;
   std::unique_ptr<Mounter> mounter_;
   std::unique_ptr<Server> server_;
   std::optional<Usb> usb_;

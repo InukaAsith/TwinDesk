@@ -247,8 +247,9 @@ jobs:
           node test/scrcpy.js out/scrcpy-test 80 $(($(date +%s) % 1000000))
       # Updates: against today's, then a signed app really swapped for the next one, and one that doesn't start taken back.
       - run: |
-          o=$(brew --prefix openssl@3); cd native/engine; mkdir -p out
-          CXX="clang++ -I$o/include -L$o/lib -Wno-unused-command-line-argument"
+          o=$(brew --prefix openssl@3); cd native/engine
+          export CXX="clang++ -I$o/include -L$o/lib -Wno-unused-command-line-argument"
+          mkdir -p out
           clang++ -I$o/include -L$o/lib -std=c++17 -O1 -g -Wall -Wextra -Werror -Wno-missing-field-initializers -fsanitize=address,undefined -fno-sanitize-recover=all -fobjc-arc fetch.cpp fetch_mac.mm updates.cpp selfupdate.cpp loop.cpp program.cpp disk.cpp test/updates.cpp -o out/updates-test -lcrypto -framework Foundation
           node test/updates.js out/updates-test $(($(date +%s) % 1000000))
           test/updates-real.sh
@@ -280,6 +281,8 @@ jobs:
           node test/foldershare.js out/foldershare-test 100 $(($(date +%s) % 1000000))
           $CXX -std=c++17 -O1 -g -Wall -Wextra -Werror -Wno-missing-field-initializers -fsanitize=address,undefined -fno-sanitize-recover=all -fobjc-arc loop.cpp places.cpp disk.cpp fetch.cpp fetch_mac.mm mirrorsave.cpp androidfull.cpp test/phonesave.cpp -o out/phonesave-test -lcrypto -framework Foundation
           node test/phonesave.js out/phonesave-test 60 $(($(date +%s) % 1000000))
+          $CXX -std=c++17 -O1 -g -Wall -Wextra -Werror -Wno-missing-field-initializers -fsanitize=address,undefined -fno-sanitize-recover=all loop.cpp web.cpp http.cpp program.cpp adb.cpp places.cpp disk.cpp weburl.cpp mounter.cpp usbadb.cpp phonemount.cpp test/phonemount.cpp -o out/phonemount-test -lssl -lcrypto
+          node test/phonemount.js out/phonemount-test 100 $(($(date +%s) % 1000000))
           $CXX -std=c++17 -Wall -Wextra -Werror -Wno-missing-field-initializers -c phoneshow.cpp -o out/phoneshow.o
       # The Deck, whatever the steps before said.
       - if: ${{ !cancelled() }}
@@ -389,7 +392,9 @@ jobs:
           sudo apt-get update -qq
           sudo apt-get install -y -qq libavcodec-dev libavutil-dev libswscale-dev libsdl2-dev libpipewire-0.3-dev libx11-dev libxext-dev libxdamage-dev libxfixes-dev libxi-dev libxtst-dev libxrandr-dev libglib2.0-dev libgtk-3-dev libxcb-xfixes0-dev libpng-dev libssl-dev xvfb ffmpeg libopus-dev libpulse-dev >/dev/null
       - run: native/screen/build-linux.sh && native/engine/build-linux.sh && sh linux-helper/build.sh
-      - run: node native/engine/test/app-pair.js
+      - run: node native/engine/test/app-pair.js && node native/engine/test/app-iphone.js && sudo apt-get install -y -qq xdotool xclip >/dev/null && node native/engine/test/app-drag.js
+      # … and over Bluetooth, on networks of their own.
+      - run: sudo "$(which node)" native/engine/test/app-near.js
   # The Android app's viewer on an emulated tablet, with the C++ engine sharing its screen.
   android:
     runs-on: ubuntu-24.04
