@@ -96,6 +96,7 @@ public:
   void shown();       // the helper: a window came or went
   void helperReady(); // … it's there (again)
   void state(int session, const std::string &status);
+  void accept(bool yes) { accepts_ = yes; } // MeshMoves
   void apply(); // a setting changed
   void own(Done done); // all apps, also the hidden
   void moveOut(Id wid, std::optional<std::pair<double, double>> from, std::function<void(bool)> done);
@@ -181,6 +182,7 @@ public:
     std::function<Json()> virtualBounds; // the virtual display's {x, y}; null: there's none
     std::function<void(bool want, std::function<void()>)> hold; // the virtual display for moved windows; may be missing
     std::function<std::pair<double, double>()> cursor;
+    std::function<double()> fps; // the main display's
     std::function<int(const Json &opts)> start;
     std::function<void(int session)> stop;
     std::function<void()> changed;
@@ -194,6 +196,7 @@ public:
   bool message(const Json &m);
   void helperReady() { moveKey(); }
   void state(int session, const std::string &status);
+  void accept(bool yes) { accepts_ = yes; }
   void apply();
   void own(std::function<void(const Json &)> done);
   void moveOut(Id wid, Id pid, std::function<void(bool)> done);
@@ -219,6 +222,7 @@ private:
   void sendList();
   void launch(const std::string &id);
   void poll();
+  void tick();
   void match(const Json &all);
   Json entry(const Json &w, const std::string &id);
   void holdDisplay();
@@ -241,6 +245,31 @@ private:
   int timer_ = 0, holdTicket_ = 0;
   std::string sent_;
   std::shared_ptr<char> alive_ = std::make_shared<char>();
+};
+
+// Move windows in Multi-device: shared/mesh-movewin.js. The window goes to the device the pointer went to, and what each said
+// about taking windows is known, also from before it was the selected one.
+class MeshMoves {
+public:
+  struct Hooks {
+    std::function<std::string()> selected;
+    std::function<bool(const std::string &id)> select;
+  };
+  explicit MeshMoves(Hooks h) : on_(std::move(h)) {}
+  void policy(const std::string &from, const Json &m) { accepts_[from] = m["accept"].yes(); }
+  void closed(const std::string &id) { accepts_.erase(id); }
+  bool accepts(const std::string &id) const { const auto a = accepts_.find(id); return a != accepts_.end() && a->second; }
+  // to: where the pointer crossed to, "": the selected one. It's selected, then told what it said. false: it isn't connected.
+  bool ready(const std::string &to, const std::function<void(bool)> &set) {
+    const std::string now = on_.selected(), id = to.empty() ? now : to;
+    if (id.empty() || (id != now && !on_.select(id))) return false;
+    if (const auto a = accepts_.find(id); a != accepts_.end()) set(a->second);
+    return true;
+  }
+
+private:
+  const Hooks on_;
+  std::map<std::string, bool> accepts_;
 };
 
 } // namespace td::apps

@@ -771,20 +771,17 @@ void MacApps::launch(const std::string &id) {
   }));
 }
 
-void MacApps::poll() {
-  if (timer_) return;
-  timer_ = clock_.after(0, [this] {
-    timer_ = 0;
-    if ((launched_.empty() && moved_.empty()) || !on_.connected()) return sync(Json::List{});
-    Json pids = Json::List{};
-    for (const A &a : launched_) for (const Id p : a->pids) pids.push(p);
-    for (const Moved &m : moved_) pids.push(m.pid);
-    on_.request("appWindows", Json{{"pids", pids}, {"popups", true}}, safe([this](const std::string &why, const Json &r) {
-      if (why.empty() && r["windows"].kind() == Json::Array) match(r["windows"]);
-      if ((launched_.empty() && moved_.empty()) || timer_) return;
-      timer_ = clock_.after(kPoll, [this] { timer_ = 0, poll(); });
-    }));
-  });
+void MacApps::poll() { if (!timer_) timer_ = clock_.after(0, [this] { tick(); }); }
+void MacApps::tick() {
+  timer_ = 0;
+  if ((launched_.empty() && moved_.empty()) || !on_.connected()) return sync(Json::List{});
+  Json pids = Json::List{};
+  for (const A &a : launched_) for (const Id p : a->pids) pids.push(p);
+  for (const Moved &m : moved_) pids.push(m.pid);
+  on_.request("appWindows", Json{{"pids", pids}, {"popups", true}}, safe([this](const std::string &why, const Json &r) {
+    if (why.empty() && r["windows"].kind() == Json::Array) match(r["windows"]);
+    if ((!launched_.empty() || !moved_.empty()) && !timer_) timer_ = clock_.after(kPoll, [this] { tick(); });
+  }));
 }
 
 // An entry's sizes are pixels of the display most of the window is on.
@@ -871,7 +868,7 @@ void MacApps::sync(Json list) {
   const Json now = want ? windows_ : Json();
   for (const Json &w : now.list()) {
     if (failed_.count(wid(w)) || std::any_of(streams_.begin(), streams_.end(), [&](const auto &s) { return s.first == wid(w); })) continue;
-    streams_.emplace_back(wid(w), on_.start(Json{{"sourceId", "window:" + js::str(w["wid"]) + ":0"}, {"width", 3840}, {"height", 2160}, {"follow", true}, {"mbps", on_.settings()["bitrateMbps"]}, {"offer", Json{{"kind", "window"}, {"wid", w["wid"]}}}}));
+    streams_.emplace_back(wid(w), on_.start(Json{{"sourceId", "window:" + js::str(w["wid"]) + ":0"}, {"width", 3840}, {"height", 2160}, {"follow", true}, {"mbps", on_.settings()["bitrateMbps"]}, {"fps", std::min(120.0, std::max(30.0, round(on_.fps() > 0 ? on_.fps() : 60)))}, {"offer", Json{{"kind", "window"}, {"wid", w["wid"]}}}}));
   }
   if (changed && on_.changed) on_.changed();
 }

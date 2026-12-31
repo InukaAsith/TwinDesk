@@ -1,6 +1,7 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
 // What JavaScript's \s, trim() and toLowerCase() do with letters beyond ASCII, for texts people see: titles, names.
 #pragma once
+#include "json.h"
 #include <cstdint>
 #include <functional>
 #include <string>
@@ -39,6 +40,43 @@ inline std::string squeeze(std::string_view s, const std::function<int(uint32_t)
     o += s.substr(k, len);
   }
   return o;
+}
+
+// Date.parse of what programs write (2026-01-02T03:04:05.678Z); 0: not one.
+inline int64_t when(const Json &v) {
+  if (v.kind() != Json::String) return 0;
+  const std::string &s = v.s();
+  size_t k = 0;
+  const auto num = [&](size_t digits, int &o) {
+    o = 0;
+    for (size_t n = 0; n < digits; n++, k++) {
+      if (k >= s.size() || s[k] < '0' || s[k] > '9') return false;
+      o = o * 10 + (s[k] - '0');
+    }
+    return true;
+  };
+  const auto is = [&](char c) { return k < s.size() && s[k] == c && (k++, true); };
+  int y, m, d, h = 0, min = 0, sec = 0, ms = 0, off = 0;
+  if (!num(4, y) || !is('-') || !num(2, m) || !is('-') || !num(2, d) || !is('T') || !num(2, h) || !is(':') || !num(2, min)) return 0;
+  if (is(':')) {
+    if (!num(2, sec)) return 0;
+    if (is('.')) {
+      int n = 0, scale = 100;
+      for (; k < s.size() && s[k] >= '0' && s[k] <= '9'; k++, n++) ms += (s[k] - '0') * scale, scale /= 10;
+      if (!n) return 0;
+    }
+  }
+  if (!is('Z')) {
+    const bool minus = is('-');
+    int oh, om;
+    if ((!minus && !is('+')) || !num(2, oh) || !is(':') || !num(2, om) || oh > 23 || om > 59) return 0;
+    off = (minus ? -1 : 1) * (oh * 60 + om);
+  }
+  if (k != s.size() || m < 1 || m > 12 || d < 1 || d > 31 || min > 59 || sec > 59 || h > 24 || (h == 24 && (min || sec || ms))) return 0;
+  // Days since 1970 (Howard Hinnant's).
+  const int yy = m <= 2 ? y - 1 : y, era = yy / 400, yoe = yy - era * 400, doy = (153 * (m + (m > 2 ? -3 : 9)) + 2) / 5 + d - 1;
+  const int64_t day = int64_t(era) * 146097 + yoe * 365 + yoe / 4 - yoe / 100 + doy - 719468;
+  return ((day * 24 + h) * 60 + min - off) * 60000 + sec * 1000 + ms;
 }
 
 } // namespace td::js

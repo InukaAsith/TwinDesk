@@ -321,7 +321,7 @@ struct SpaceSwitch::Run {
   int timer = 0;
 };
 
-SpaceSwitch::~SpaceSwitch() { if (now_) clock_.cancel(now_->timer); }
+SpaceSwitch::~SpaceSwitch() { if (now_) clock_.cancel(now_->timer), now_->then.clear(); }
 
 void SpaceSwitch::message(const Json &msg, const Who &ctx) {
   const auto r = std::make_shared<Run>();
@@ -333,7 +333,7 @@ void SpaceSwitch::message(const Json &msg, const Who &ctx) {
 void SpaceSwitch::next() {
   if (now_ || waits_.empty()) return;
   now_ = waits_.front(), waits_.pop_front();
-  one(now_);
+  one(R(now_)); // its own hold: now_ is let go of in done()
 }
 Json SpaceSwitch::live(const Run &r) const { return viewToken(on_.target(r.ctx)); }
 std::string SpaceSwitch::lost(const Run &r) const { return !r.still() ? "stale" : !on_.enabled() ? "input" : !sameView(r.captured, live(r)) ? "display" : ""; }
