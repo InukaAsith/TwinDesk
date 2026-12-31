@@ -24,9 +24,9 @@ public:
   AppIphone(const AppIphone &) = delete;
   AppIphone &operator=(const AppIphone &) = delete;
 
-  void welcome(); // the session
-  void closed();
-  bool message(const Json &m); // true: it was its app's
+  void welcome(const AppPeer &c); // a session
+  void closed(const std::string &id);
+  bool message(const Json &m, const std::string &id); // true: it was its app's
 
   void nigh(); // one came or went
   void settings();
@@ -54,7 +54,9 @@ private:
   std::unique_ptr<AncsCalls> calls_;
   std::unique_ptr<AncsApp> app_;
   std::thread reads_; // a book of contacts: thousands of cards take a moment
-  AncsApp::Peer peer_; // the iPhone in the session
+  void tell(const std::string &id, const Json &m) { p_.to ? void(p_.to(id, m)) : p_.tell(m); }
+  std::map<std::string, AncsApp::Peer> peers_; // the iPhones in a session
+  int session_ = 0;
   std::shared_ptr<bool> alive_ = std::make_shared<bool>(true);
 };
 

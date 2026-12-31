@@ -24,10 +24,19 @@ public:
     std::function<void(const std::string &id)> connect;    // asks it to come back
     std::function<void(std::function<void()>)> wifi;       // Wi-Fi first, on Bluetooth
     std::function<void()> focus;                           // blocked() may be another
+    std::function<void()> drivable;                        // … and drivable()
     std::function<void(std::function<void()>)> input;      // on input's thread; dropped when that's over
     std::string version;
   };
-  AppAndroid(AppPart part, Hooks h);
+  // Adb is one for every phone.
+  struct Shared {
+    Shared(Loop &loop, const std::filesystem::path &app, std::function<void(const std::string &)> log);
+    ~Shared();
+    std::unique_ptr<Adb> adb;
+    std::unique_ptr<AdbUse> use;
+    std::vector<std::pair<std::weak_ptr<bool>, std::function<void()>>> found; // it's known now whether it's there
+  };
+  AppAndroid(AppPart part, Hooks h, std::shared_ptr<Shared> shared);
   ~AppAndroid(); // letGo() first
   AppAndroid(const AppAndroid &) = delete;
   AppAndroid &operator=(const AppAndroid &) = delete;
@@ -41,16 +50,19 @@ public:
   void transport();
   bool message(const Json &m); // true: it was for this
   void settings(); // they changed
-  void chose(const Json &partial); // … by the phone's own pages
+  void chose(const Json &partial, bool shown = true); // … by the phone's own pages; shown: it's this one they're about
   bool request(const HttpServer::AskedPtr &a); // a phone's own screen comes this way
+  bool asked(const HttpServer::AskedPtr &a) const; // … and it's this one's
 
   bool call(const std::string &name, const Json &args); // what the page asks for
   bool waits(const std::string &name, const std::function<void(const Json &)> &answer);
   void notified(const Json &m); // a notification of its was clicked: {app, appName}
   Json view(Json o) const; // the phone's part of the page's state
+  Json brief(Json o) const; // a line of it, for a list of phones
+  bool drivable() const { return drivable_; } // the mouse can go there now
   std::string ready() const; // its serial while wireless debugging or the cable reaches it, or ""
   void shell(const std::string &line, int ms, Adb::Done done); // through that
-  std::unique_ptr<PhoneHub::Sound> sound(std::function<void()> change); // a call's, heard and spoken here. Gone before this is
+  std::unique_ptr<PhoneHub::Sound> sound(std::function<void()> change, std::function<std::string()> serial); // a call's, heard and spoken here, on the phone that's named. Gone before this is
   Json qr() const { return qrState_; }
   Json assets() const { return Json{{"wallpaper", wallpaper_}, {"apps", apps_}}; }
   std::set<std::string> blocked() const; // the sides a phone's window in front reaches: the pointer stays
@@ -81,8 +93,9 @@ private:
 
   const AppPart p_;
   const Hooks h_;
-  std::unique_ptr<Adb> adb_;
-  std::unique_ptr<AdbUse> use_;
+  const std::shared_ptr<Shared> shared_;
+  Adb *const adb_;
+  AdbUse *const use_;
   NativeScreens natives_;
   std::unique_ptr<PhoneBridge> bridge_;
   std::unique_ptr<PhoneViews> views_;
@@ -94,6 +107,7 @@ private:
   std::map<int, std::string> using_; // the control sessions' phones
   PhoneKvm::State state_;
   int session_ = 0;
+  bool drivable_ = false;
   Json info_, state0_, apps_ = Json::List{}, profiles_ = Json::List{}; // state0_: adb.state
   std::string wallpaper_, of_;
   int assets_ = 0;

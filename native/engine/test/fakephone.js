@@ -8,7 +8,9 @@ const u32 = (...l) => { const b = Buffer.alloc(4 * l.length); l.forEach((v, i) =
 
 class Phone {
   // video: what a screen shows: {config, frames: [{key, data}]}, H.264
-  constructor(folder, video = { config: Buffer.from([0, 0, 0, 1, 0x67, 0x42, 0xe0, 0x1f, 0, 0, 0, 1, 0x68, 1]), frames: [{ key: true, data: Buffer.from([0, 0, 0, 1, 0x65, 1, 2, 3]) }] }) {
+  constructor(folder, video = null, serials = [SERIAL]) {
+    video = video || { config: Buffer.from([0, 0, 0, 1, 0x67, 0x42, 0xe0, 0x1f, 0, 0, 0, 1, 0x68, 1]), frames: [{ key: true, data: Buffer.from([0, 0, 0, 1, 0x65, 1, 2, 3]) }] };
+    this.serials = serials; // several phones, one adb: a session's `line` says which
     this.dir = folder; this.video = video; this.sessions = []; this.ran = []; this.calls = []; this.answers = []; this.size = [270, 600];
     // Today's app folder, with what a build fetches into vendor/ made up. Links, so its pages are the real ones.
     this.app = path.join(folder, 'tree', 'linux');
@@ -26,7 +28,7 @@ s.on('end', () => process.stdout.write('', () => process.exit(code)));
 process.stdin.on('data', (d) => s.write(JSON.stringify(String(d)) + '\\n')).on('end', () => s.write('null\\n')).on('error', () => {});
 `, { mode: 0o755 });
     // No adb server: the list is asked for with 'adb devices'.
-    this.env = { PATH: bin + ':' + process.env.PATH, ANDROID_HOME: '', ANDROID_SDK_ROOT: '', TWINDESK_ADB_SERIAL: SERIAL, ANDROID_ADB_SERVER_PORT: '9' };
+    this.env = { PATH: bin + ':' + process.env.PATH, ANDROID_HOME: '', ANDROID_SDK_ROOT: '', TWINDESK_ADB_SERIAL: serials.length > 1 ? '' : SERIAL, ANDROID_ADB_SERVER_PORT: '9' };
   }
   up() {
     this.server = net.createServer((c) => {
@@ -49,7 +51,7 @@ process.stdin.on('data', (d) => s.write(JSON.stringify(String(d)) + '\\n')).on('
     const line = a.join(' ');
     this.ran.push(line);
     for (const [is, r] of this.answers) if (is.test(line)) return typeof r === 'function' ? r(line) : r;
-    if (a[0] === 'devices') return { out: `List of devices attached\n${SERIAL}\tdevice\n` };
+    if (a[0] === 'devices') return { out: `List of devices attached\n${this.serials.map((x) => `${x}\tdevice\n`).join('')}` };
     if (a[0] === 'connect') return { out: 'failed to connect' };
     if (/callsound\.CallSound chats/.test(line)) return { out: 'CHAT com.chat Chat now\nDONE\n' };
     const cs = /callsound\.CallSound (?:call|app) (\S+) ?(\S*)/.exec(line);

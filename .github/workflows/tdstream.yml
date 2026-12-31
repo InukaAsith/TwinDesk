@@ -389,6 +389,8 @@ jobs:
           sudo apt-get install -y -qq libavcodec-dev libavutil-dev libswscale-dev libsdl2-dev libpipewire-0.3-dev libx11-dev libxext-dev libxdamage-dev libxfixes-dev libxi-dev libxtst-dev libxrandr-dev libglib2.0-dev libgtk-3-dev libxcb-xfixes0-dev libpng-dev libssl-dev xvfb ffmpeg libopus-dev libpulse-dev >/dev/null
       - run: native/screen/build-linux.sh && native/engine/build-linux.sh && sh linux-helper/build.sh
       - run: node native/engine/test/app-pair.js && node native/engine/test/app-iphone.js && sudo apt-get install -y -qq xdotool xclip >/dev/null && node native/engine/test/app-drag.js && node native/engine/test/app-phone.js && node native/engine/test/app-android.js
+      # Multi-device: three computers, two phones at once, and a phone's features as with one device.
+      - run: node native/engine/test/app-several.js && node native/engine/test/app-phones.js && SEVERAL=1 node native/engine/test/app-phone.js && SEVERAL=1 node native/engine/test/app-android.js
       # … and over Bluetooth, on networks of their own.
       - run: sudo "$(which node)" native/engine/test/app-near.js
   # The Android app's viewer on an emulated tablet, with the C++ engine sharing its screen.
