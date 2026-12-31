@@ -39,6 +39,7 @@ public:
   };
   virtual ~Sockets() = default;
   virtual std::shared_ptr<Sock> tcp(const std::string &ip, int port) = 0; // IPv4
+  virtual std::shared_ptr<Sock> local(const std::string &path) = 0; // a Unix socket; Windows: none, it closes
   virtual std::shared_ptr<Datagrams> udp() = 0; // null: the system has none left
   virtual std::unique_ptr<Listener> listen(int port, std::function<void(std::shared_ptr<Sock>)> fn, std::string &error) = 0; // on 127.0.0.1
 };
@@ -47,6 +48,7 @@ class LoopSockets final : public Sockets { // the real ones; everything on the l
 public:
   explicit LoopSockets(Loop &loop) : loop_(loop) {}
   std::shared_ptr<Sock> tcp(const std::string &ip, int port) override;
+  std::shared_ptr<Sock> local(const std::string &path) override;
   std::shared_ptr<Datagrams> udp() override;
   std::unique_ptr<Listener> listen(int port, std::function<void(std::shared_ptr<Sock>)> fn, std::string &error) override;
 
