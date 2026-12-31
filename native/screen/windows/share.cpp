@@ -5,6 +5,7 @@
 #include "../gate.h"
 #include "../picture.h"
 #include "../screen.h"
+#include "../windowcapture.h"
 #include "win.h"
 #include <atomic>
 #include <chrono>
@@ -66,6 +67,12 @@ public:
     const uint32_t display = want.display;
     const bool cursor = want.cursor;
     cursor_ = cursor;
+    if (want.window) {
+      window_ = reinterpret_cast<HWND>(uintptr_t(want.window));
+      if (window_ == GetDesktopWindow() || window_ == GetShellWindow() || !GetWindowThreadProcessId(window_, &pid_)) return false;
+      how = "PrintWindow";
+      return makeDevice(nullptr, device, context) && bounds();
+    }
     ComPtr<IDXGIFactory1> factory;
     if (FAILED(CreateDXGIFactory1(IID_PPV_ARGS(&factory)))) return false;
     // The one at x, y (in pixels), else display: 1 for the first output, 2 for the next …; 0: the main one.
@@ -87,6 +94,27 @@ public:
     if (!out_ && want.w > 0) rect_ = {want.x, want.y, want.x + want.w, want.y + want.h};
     else if (!out_) rect_ = {0, 0, GetSystemMetrics(SM_CXSCREEN), GetSystemMetrics(SM_CYSCREEN)};
     if (!makeDevice(on.Get(), device, context)) return false;
+    if (!textures()) return false;
+    if (!turned_ && duplicate()) how = "Desktop Duplication";
+    else how = "GDI";
+    return true;
+  }
+
+  // A moved or covered window is still the same source. Never read the screen behind it.
+  bool bounds() {
+    DWORD pid = 0;
+    RECT r{};
+    if (!GetWindowThreadProcessId(window_, &pid) || pid != pid_ || !GetWindowRect(window_, &r)) return false;
+    if (IsIconic(window_) && w) return true;
+    const int64_t width = int64_t(r.right) - r.left, height = int64_t(r.bottom) - r.top;
+    if (width < 2 || height < 2 || width > 16384 || height > 16384 || width * height > 64 * 1024 * 1024) return false;
+    rect_ = r;
+    if ((width & ~1) == w && (height & ~1) == h) return true;
+    clean_.Reset(), staging_.Reset(), picture.Reset();
+    return textures();
+  }
+
+  bool textures() {
     w = (rect_.right - rect_.left) & ~1, h = (rect_.bottom - rect_.top) & ~1;
     if (w < 2 || h < 2) return false;
     D3D11_TEXTURE2D_DESC t{};
@@ -95,13 +123,16 @@ public:
     if (FAILED(device->CreateTexture2D(&t, nullptr, &clean_)) || FAILED(device->CreateTexture2D(&t, nullptr, &picture))) return false;
     t.Usage = D3D11_USAGE_STAGING, t.BindFlags = 0, t.CPUAccessFlags = D3D11_CPU_ACCESS_READ;
     if (FAILED(device->CreateTexture2D(&t, nullptr, &staging_))) return false;
-    if (!turned_ && duplicate()) how = "Desktop Duplication";
-    else how = "GDI";
     return true;
   }
 
   // Waits up to `ms` for a change; true: `picture` has the new screen after compose().
   bool changed(int ms) {
+    if (window_) {
+      if (!IsIconic(window_) && gdi()) return true;
+      Sleep(DWORD(ms));
+      return false;
+    }
     if (!dup_) {
       if (how != "GDI" && !duplicate()) { // lost for now: the secure desktop, a new mode
         Sleep(DWORD(ms));
@@ -197,9 +228,14 @@ private:
     if (map) {
       HGDIOBJ old = SelectObject(mem, map);
       at = clockUs();
-      yes = BitBlt(mem, 0, 0, w, h, screen, rect_.left, rect_.top, SRCCOPY | CAPTUREBLT);
+      if (window_) {
+        // PW_RENDERFULLCONTENT asks for the app's composited content, including when covered.
+        std::memset(bits, 0, size_t(w) * h * 4);
+        yes = PrintWindow(window_, mem, 2) != FALSE;
+      } else yes = BitBlt(mem, 0, 0, w, h, screen, rect_.left, rect_.top, SRCCOPY | CAPTUREBLT);
       CURSORINFO c{sizeof c, 0, nullptr, {}};
-      if (yes && cursor_ && !dup_ && GetCursorInfo(&c) && c.flags == CURSOR_SHOWING) {
+      if (yes && cursor_ && !dup_ && GetCursorInfo(&c) && c.flags == CURSOR_SHOWING &&
+          (!window_ || GetAncestor(WindowFromPoint(c.ptScreenPos), GA_ROOT) == window_)) {
         ICONINFO i{};
         if (GetIconInfo(c.hCursor, &i)) {
           DrawIconEx(mem, c.ptScreenPos.x - rect_.left - int(i.xHotspot), c.ptScreenPos.y - rect_.top - int(i.yHotspot), c.hCursor, 0, 0, 0, nullptr, DI_NORMAL);
@@ -220,6 +256,8 @@ private:
   ComPtr<IDXGIOutput1> out_;
   ComPtr<IDXGIOutputDuplication> dup_;
   ComPtr<ID3D11Texture2D> clean_, staging_;
+  HWND window_ = nullptr;
+  DWORD pid_ = 0;
   RECT rect_{};
   Pointer pointer_;
   bool cursor_ = true, turned_ = false, have_ = false;
@@ -548,7 +586,9 @@ private:
   }
 
   bool openEncoder(Encoder &e, Screen &s, uint32_t bps) {
-    const int w = (opt_.width ? opt_.width : s.w) & ~1, h = (opt_.height ? opt_.height : s.h) & ~1;
+    const auto fit = windowcapture::fit(s.w, s.h, opt_.width, opt_.height, opt_.h265);
+    const int w = opt_.window ? fit.first : (opt_.width ? opt_.width : s.w) & ~1;
+    const int h = opt_.window ? fit.second : (opt_.height ? opt_.height : s.h) & ~1;
     for (const bool gpu : {true, false})
       for (const bool h265 : {true, false}) {
         if (h265 && (!opt_.h265 || !gpu)) continue;
@@ -557,6 +597,7 @@ private:
         std::lock_guard<std::mutex> l(m_);
         stats_.hardware = gpu, stats_.codec = e.codec;
         w_ = gpu ? w : s.w, h_ = gpu ? h : s.h;
+        if (opt_.window) stats_.width = w_, stats_.height = h_;
         return true;
       }
     return false;
@@ -575,8 +616,13 @@ private:
     std::vector<uint8_t> out;
     while (!stop_) {
       std::this_thread::sleep_until(turn);
+      if (opt_.window) {
+        const int oldW = s.w, oldH = s.h;
+        if (!s.bounds()) return fail("the window went away");
+        if (s.w != oldW || s.h != oldH) opened = waiting = false;
+      }
       // Also while one waits: what goes out when there's room is the screen as it is then.
-      if (s.changed(waiting ? 1 : 50)) {
+      if ((!opt_.window || !waiting) && s.changed(waiting ? 1 : 50)) {
         const auto now = std::chrono::steady_clock::now();
         if (!waiting || now >= due) { // each move of the pointer is a change: one picture a turn counts, not a thousand
           std::lock_guard<std::mutex> l(m_);
