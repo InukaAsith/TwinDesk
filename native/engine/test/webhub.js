@@ -278,7 +278,7 @@ async function script(s) {
 
     await s.note(`download ${n} ${JSON.stringify(o)}`, a);
   }
-  const three = [(await s.get(`/api/f/${fid('a é.txt')}?t=${s.pages.pad.token}`)).body, await s.get(`/api/f/${fid('a é.txt')}?t=${tok}x`), await s.get(`/api/f/${fid('a é.txt')}`, { headers: { 'x-twindesk-token': tok }, secure: true })];
+  const three = [(await s.get(`/api/f/${fid('a é.txt')}?t=${s.pages.pad.token}`)).body, await s.get(`/api/f/${fid('a é.txt')}?t=${tok}x`), await s.get(`/api/f/${fid('a é.txt')}?view=1`, { headers: { 'x-twindesk-token': tok }, secure: true })];
   await quiet();
   await s.note('downloads', three);
 
