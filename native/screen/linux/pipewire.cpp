@@ -1,13 +1,18 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
 // The PipeWire stream of a Wayland desktop's portal (or any other video source, by its node).
 #include "grab.h"
+#include "portal.h"
 #include <chrono>
 #include <condition_variable>
 #include <mutex>
+#include <poll.h>
 #include <pipewire/pipewire.h>
 #include <spa/debug/types.h>
 #include <spa/param/video/format-utils.h>
 #include <spa/param/video/type-info.h>
+#include <sys/socket.h>
+#include <thread>
+#include <unistd.h>
 
 namespace td {
 namespace {
@@ -19,30 +24,33 @@ public:
     std::call_once(once, [] { pw_init(nullptr, nullptr); });
     loop_ = pw_thread_loop_new("tdstream-pw", nullptr);
     if (!loop_ || pw_thread_loop_start(loop_) < 0) return why = "PipeWire: no loop", false;
-    pw_thread_loop_lock(loop_);
-    const bool ok = connect(o);
-    pw_thread_loop_unlock(loop_);
-    if (!ok) why = "PipeWire: can't connect";
-    return ok;
+    if (o.portal.empty()) return connect(o, why);
+    portal_ = portalAsk(o.portal, o.picked);
+    if (portal_ < 0) return why = "it has to be picked again", false;
+    asking_ = std::thread([this, o = ShareOptions(o)]() mutable { // the person may be choosing
+      std::string no;
+      const bool ok = portalAnswer(portal_, o.pipewireFd, o.pipewireNode, no) && connect(o, no);
+      std::lock_guard<std::mutex> l(m_);
+      if (ok) given_ = true;
+      else error_ = no;
+    });
+    return true;
   }
 
   ~PwGrab() override {
-    if (!loop_) return;
-    pw_thread_loop_lock(loop_);
-    if (stream_) {
-      if (newest_) pw_stream_queue_buffer(stream_, newest_);
-      pw_stream_destroy(stream_);
-    }
-    if (core_) pw_core_disconnect(core_);
-    if (context_) pw_context_destroy(context_);
-    pw_thread_loop_unlock(loop_);
-    pw_thread_loop_stop(loop_);
-    pw_thread_loop_destroy(loop_);
+    if (asking_.joinable()) shutdown(portal_, SHUT_RDWR), asking_.join();
+    if (loop_) end();
+    if (portal_ >= 0) close(portal_); // after the stream: the desktop ends it then
   }
 
   bool changed(int ms) override {
     std::unique_lock<std::mutex> l(m_);
-    return wake_.wait_for(l, std::chrono::milliseconds(ms), [&] { return newest_ != nullptr; });
+    if (wake_.wait_for(l, std::chrono::milliseconds(ms), [&] { return newest_ != nullptr; })) return true;
+    if (given_ && error_.empty()) {
+      pollfd p{portal_, POLLRDHUP, 0};
+      if (poll(&p, 1, 0) > 0) error_ = "the desktop ended it";
+    }
+    return false;
   }
 
   bool take(Shot &s) override {
@@ -70,6 +78,25 @@ public:
   }
 
 private:
+  void end() {
+    pw_thread_loop_lock(loop_);
+    if (stream_) {
+      if (newest_) pw_stream_queue_buffer(stream_, newest_);
+      pw_stream_destroy(stream_);
+    }
+    if (core_) pw_core_disconnect(core_);
+    if (context_) pw_context_destroy(context_);
+    pw_thread_loop_unlock(loop_);
+    pw_thread_loop_stop(loop_);
+    pw_thread_loop_destroy(loop_);
+  }
+  bool connect(const ShareOptions &o, std::string &why) {
+    pw_thread_loop_lock(loop_);
+    const bool ok = connect(o);
+    pw_thread_loop_unlock(loop_);
+    if (!ok) why = "PipeWire: can't connect";
+    return ok;
+  }
   // Holding m_. Buffers go back to PipeWire on its own thread (process), the only one that touches the stream.
   void give(pw_buffer *b) { back_.push_back(b); }
 
@@ -109,7 +136,7 @@ private:
       SPA_FORMAT_mediaType, SPA_POD_Id(SPA_MEDIA_TYPE_video), SPA_FORMAT_mediaSubtype, SPA_POD_Id(SPA_MEDIA_SUBTYPE_raw),
       SPA_FORMAT_VIDEO_format, SPA_POD_CHOICE_ENUM_Id(5, SPA_VIDEO_FORMAT_BGRx, SPA_VIDEO_FORMAT_BGRx, SPA_VIDEO_FORMAT_BGRA, SPA_VIDEO_FORMAT_RGBx, SPA_VIDEO_FORMAT_RGBA),
       SPA_FORMAT_VIDEO_size, SPA_POD_CHOICE_RANGE_Rectangle(&size, &least, &most),
-      SPA_FORMAT_VIDEO_framerate, SPA_POD_Fraction(&none), // whenever it changes …
+      SPA_FORMAT_VIDEO_framerate, SPA_POD_CHOICE_RANGE_Fraction(&none, &none, &high), // whenever it changes, or a rate of its own …
       SPA_FORMAT_VIDEO_maxFramerate, SPA_POD_CHOICE_RANGE_Fraction(&rate, &none, &high)))};
     return pw_stream_connect(stream_, PW_DIRECTION_INPUT, o.pipewireNode, pw_stream_flags(PW_STREAM_FLAG_AUTOCONNECT | PW_STREAM_FLAG_MAP_BUFFERS), params, 1) >= 0;
   }
@@ -164,6 +191,9 @@ private:
   uint64_t at_ = 0;
   bool ran_ = false;
   std::string error_;
+  int portal_ = -1;
+  bool given_ = false; // the portal gave the stream
+  std::thread asking_;
 };
 
 } // namespace

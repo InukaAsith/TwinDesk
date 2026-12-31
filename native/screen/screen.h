@@ -28,6 +28,7 @@ struct ShareOptions {
   int x = 0, y = 0, w = 0, h = 0;
   int pipewireFd = -1;
   uint32_t pipewireNode = 0;
+  std::string portal, picked; // … or where to ask for it, and which (linux/portal.h)
   // An app's window instead: by the system's number for it, or pictures from elsewhere (KDE's: linux/kde.h). As large as the
   // window is, up to width × height, and it follows it.
   uint64_t window = 0;

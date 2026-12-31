@@ -230,7 +230,7 @@ private:
   void run() {
     av_log_set_level(AV_LOG_WARNING);
     std::string why;
-    std::shared_ptr<Grab> grab = opt_.grab ? opt_.grab : opt_.window ? Grab::window(opt_, why) : opt_.pipewireNode ? Grab::pipewire(opt_, why) : Grab::x11(opt_, why);
+    std::shared_ptr<Grab> grab = opt_.grab ? opt_.grab : opt_.window ? Grab::window(opt_, why) : opt_.pipewireNode || !opt_.portal.empty() ? Grab::pipewire(opt_, why) : Grab::x11(opt_, why);
     if (!grab) return fail(why);
     const auto gap = std::chrono::microseconds(1000000 / opt_.fps);
     auto turn = std::chrono::steady_clock::now(), due = turn;

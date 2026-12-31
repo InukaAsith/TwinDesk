@@ -81,6 +81,7 @@ public:
   void closed();
   void message(const Json &m); // screen.ctl, screen.policy, in.*
   void sender(int session, const std::string &status, const std::string &error);
+  void otherWay(int session); // it failed before the picture got through, and starts again another way
   void senderStats(int session, const Json &st);
   void displaysChanged() { apply(); } // the way there changed too
   void awake(); // unlocked, or back from sleep

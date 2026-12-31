@@ -6,6 +6,7 @@
 //                       says ready (its port), live, stats, and failed {why: 'capture'|'line'}
 //   tdscreen view       a window; told {op:'join', session, key, ip, port}, leave, title, front, audio {on, volume}, input {on}; says ready,
 //                       showing, stats, window, focus {on}, failed, and in.* (the mouse and keys over it) while input is on
+//   tdscreen portal     Wayland's screen picker, for as long as a screen is picked (linux/portal.h)
 // Through WebRTC (rtc.cpp) both speak as today's windows do: share is told start, rtc2.answer, rtc2.ice, rtc.detail and
 // says rtc2.offer, rtc2.ice, {status} and stats, for one session; a KDE window's and its menus' are all in the window's program,
 // which is told geometry and stop too. view is told rtc.offer, rtc.ice, stream.stop and says rtc.answer, rtc.ice.
@@ -15,6 +16,7 @@
 #include "screensound.h"
 #ifdef __linux__
 #include "linux/kde.h"
+#include "linux/portal.h"
 #endif
 #include <atomic>
 #include <iostream>
@@ -113,6 +115,7 @@ private:
     o.display = uint32_t(m["display"].num());
     o.x = m["x"].i(), o.y = m["y"].i(), o.w = m["w"].i(), o.h = m["h"].i();
     o.width = m["width"].i(), o.height = m["height"].i(), o.fps = std::clamp(m["fps"].i(60), 1, 240), o.h265 = m["h265"].yes();
+    o.portal = m["portal"].s(), o.picked = m["sourceId"].s(); // Wayland's
     const double most = std::clamp(m["mbps"].num(20), 1.0, 500.0) * 1e6;
     if (!keyOf(m, key) || !(tds_ = tds_open(1, key, 0, o.fps, most, 1e6, most, tds_callbacks{}))) return fail("line", "no socket");
     To to(tds_);
@@ -290,6 +293,10 @@ int main(int argc, char **argv) {
   } else if (what == "view") {
     Viewer v;
     runProgram([&](const std::string &l) { v.line(l); }, [&] { v.tick(); }, [&] { return v.over(); });
+#ifdef __linux__
+  } else if (what == "portal") {
+    return runPortal();
+#endif
   } else {
     std::cerr << "tdscreen monitors | share | view\n";
     return 2;

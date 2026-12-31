@@ -67,6 +67,7 @@ RtcSender::RtcSender(const Json &m, Say say, std::shared_ptr<Grab> grab)
   o.display = uint32_t(strtoul(m["sourceId"].c(), nullptr, 10)); // a Mac's
   o.x = r["x"].i(), o.y = r["y"].i(), o.w = r["w"].i(), o.h = r["h"].i();
   o.width = width_, o.height = height_, o.fps = fps_, o.h265 = codec_ == "h265";
+  o.portal = m["portal"].s(), o.picked = m["sourceId"].s(); // Wayland's
   if (window_) { // "window:<its number>:0"; KDE's comes as it is, with no largest size
     const std::string id = m["sourceId"].s();
     o.follow = true;
