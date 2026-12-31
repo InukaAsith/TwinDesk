@@ -1,0 +1,106 @@
+// TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
+// An Android phone in TwinDesk without Node.js: wireless debugging (adb.h, phonebridge.h), its screen, apps, camera and sound in windows
+// (phoneview.h, today's page in the shell's window), the mouse and keyboard on it (phonekvm.h, on input's thread), its screen without
+// wireless debugging (nativescreen.h), and what it says of itself. An iPhone's screen and microphone go through it too.
+#pragma once
+#include "apppart.h"
+#include "fetch.h"
+#include "http.h"
+#include "phonebridge.h"
+#include "phoneshow.h"
+#include <atomic>
+
+namespace td {
+
+class AppAndroid {
+public:
+  using Back = std::function<void(const Json &m, const std::string &id)>; // KvmInput's Bridge
+  struct Hooks {
+    std::function<void(const char *kind, const Json &text)> popup;
+    std::function<void(const std::string &text)> copied;   // the phone did
+    std::function<void(const std::string &png)> picture;   // onto the clipboard
+    std::function<void(const std::vector<std::string> &)> files; // to the phone
+    std::function<void(const std::string &id)> connect;    // asks it to come back
+    std::function<void(std::function<void()>)> wifi;       // Wi-Fi first, on Bluetooth
+    std::function<void()> focus;                           // blocked() may be another
+    std::function<void(std::function<void()>)> input;      // on input's thread; dropped when that's over
+    std::string version;
+  };
+  AppAndroid(AppPart part, Hooks h);
+  ~AppAndroid(); // letGo() first
+  AppAndroid(const AppAndroid &) = delete;
+  AppAndroid &operator=(const AppAndroid &) = delete;
+
+  // Input's thread: what the crossing says to the phone. Made once.
+  Back hand(Loop &loop, Back back);
+  void letGo(); // what's on input's thread goes, there
+
+  void welcome(const AppPeer &p);
+  void closed();
+  void transport();
+  bool message(const Json &m); // true: it was for this
+  void settings(); // they changed
+  void chose(const Json &partial); // … by the phone's own pages
+  bool request(const HttpServer::AskedPtr &a); // a phone's own screen comes this way
+
+  bool call(const std::string &name, const Json &args); // what the page asks for
+  bool waits(const std::string &name, const std::function<void(const Json &)> &answer);
+  void notified(const Json &m); // a notification of its was clicked: {app, appName}
+  Json view(Json o) const; // the phone's part of the page's state
+  Json qr() const { return qrState_; }
+  Json assets() const { return Json{{"wallpaper", wallpaper_}, {"apps", apps_}}; }
+  std::set<std::string> blocked() const; // the sides a phone's window in front reaches: the pointer stays
+
+private:
+  struct Hand;
+  struct Window;
+  struct Recording {
+    std::FILE *file;
+    std::string path, id;
+    uint64_t bytes;
+  };
+  PhoneBridge::Peer peer(const AppPeer &p) const { return {p.deviceId, p.name, p.os, p.address, p.ble ? "ble" : "ip", session_}; }
+  void info(const Json &m);
+  void reset();
+  void sessionOver(int n); // a control session is: its phone may rest
+  void changed();
+  std::shared_ptr<PhoneShow> show(int id, const PhoneViews::Want &w, PhoneViews::ShowHooks h);
+  void apk(std::function<void(double)> progress, std::function<void(const std::string &, const std::string &)> done);
+  void install(const Json &paths);
+  void installNext();
+  void qrCode(bool on);
+  bool rail(int id, const Json &m);
+  void record(int id, const Json &m);
+  void recorded(int id, const std::string &error = "");
+  std::string folder(const char *name) const; // Pictures or Videos › TwinDesk
+  void popup(const char *kind, const Json &text) { h_.popup(kind, text); }
+
+  const AppPart p_;
+  const Hooks h_;
+  std::unique_ptr<Adb> adb_;
+  std::unique_ptr<AdbUse> use_;
+  NativeScreens natives_;
+  std::unique_ptr<PhoneBridge> bridge_;
+  std::unique_ptr<PhoneViews> views_;
+  std::unique_ptr<AdbQr> code_;
+  Json qrState_;
+  std::map<int, Window *> windows_;
+  std::map<int, Recording> records_;
+  std::shared_ptr<Hand> hand_; // input's thread's
+  std::map<int, std::string> using_; // the control sessions' phones
+  PhoneKvm::State state_;
+  int session_ = 0;
+  Json info_, state0_, apps_ = Json::List{}, profiles_ = Json::List{}; // state0_: adb.state
+  std::string wallpaper_, of_;
+  int assets_ = 0;
+  std::unique_ptr<Fetch> asking_, fetching_;
+  struct {
+    std::vector<std::string> left, failed;
+    std::string why, first;
+    size_t total = 0, done = 0;
+    bool on = false;
+  } apks_;
+  std::shared_ptr<bool> alive_ = std::make_shared<bool>(true);
+};
+
+} // namespace td

@@ -4,6 +4,7 @@
 // isn't here yet is written to the log once, and shown as it is when it's off (page-state.json).
 //   twindesk-engine <app folder> [--user-data-dir=<folder>] [--hidden]
 #include "apphud.h"
+#include "appandroid.h"
 #include "appiphone.h"
 #include "appnear.h"
 #include "appnotifs.h"
@@ -27,7 +28,6 @@
 #include "link.h"
 #include "loopback.h"
 #include "pastefiles.h"
-#include "phonedrive.h"
 #include "remoteinput.h"
 #include "role.h"
 #include "screens.h"
@@ -130,11 +130,13 @@ public:
     desktop_ = window_->ask("folder", Json{{"name", "desktop"}}).s();
     window_->listen();
     log("TwinDesk " + version_ + " without Node.js, " + systemName() + ". Its things: " + data_.u8string());
-    const Quit end{*this}; // in this order, whatever happens
-    start();
-    tray();
-    if (!hidden_) open();
-    loop_.run();
+    {
+      const Quit end{*this}; // whatever happens, and while the window still listens: its parts have their own there
+      start();
+      tray();
+      if (!hidden_) open();
+      loop_.run();
+    }
     return bye(0);
   }
 
@@ -205,6 +207,8 @@ private:
     helper_->onExit.push_back([this] { push(); });
     input_ = std::make_unique<RemoteInput>(RemoteInput::Hooks{[this] { return !settings_["pcScreen"].has("input") || settings_["pcScreen"]["input"].yes(); },
       [this] { return now() && now()->os == "mac" && settings_["keys"]["swapCtrlCmd"].yes(); }, [this](const std::string &c, const Json &a) { kvm_->helper(c, a); }});
+    pages_ = std::make_unique<Pages>(*window_, app_, [this] { return ++ids_; });
+    android();
     crossing(ho);
 
     Screens::Hooks s;
@@ -233,7 +237,6 @@ private:
     s.playing = [this] { return Json{{"on", !settings_["monitor"]["mute"].yes()}, {"volume", settings_["monitor"]["volume"]}}; };
     sounds((program.parent_path() / (std::string("tdsound") + kExe)).u8string(), s);
 
-    pages_ = std::make_unique<Pages>(*window_, app_, [this] { return ++ids_; });
     hud_ = std::make_unique<AppHud>(part(), [this] { return device_["name"].s(); });
     // The clipboard with the one device. Another program may be slow with it: Board has a thread of its own.
     board_ = systemBoard(loop_, [this](const Clip::Copy &c) { if (clip_ && !(kWin && c.initial)) clip_->copied(c); }, [this](std::string x) { log(x); });
@@ -298,7 +301,7 @@ private:
     Server::Hooks h;
     h.net = &box_->net;
     h.fxOn = [] { return true; };
-    h.request = [this](const HttpServer::AskedPtr &a) { return box_->request(a); };
+    h.request = [this](const HttpServer::AskedPtr &a) { return (android_ && android_->request(a)) || box_->request(a); };
     h.fx2Port = [this] { return box_->fx2Port(); };
     h.fx2Wait = [this](int ms, std::function<void()> done) { return box_->fx2Wait(ms, std::move(done)); };
     h.preauth = [this](const SessionPtr &c, const Json &m) { pairing_->message(c, m); };
@@ -347,7 +350,7 @@ private:
     out();
     decks();
     looksForNew();
-    notifs_ = std::make_unique<AppNotifs>(part(), *board_, [this](const Json &) { missing("openNotifiedApp"); }, [this](const Json &l) { if (history_) history_->fresh(l); },
+    notifs_ = std::make_unique<AppNotifs>(part(), *board_, [this](const Json &m) { android_->notified(m); }, [this](const Json &l) { if (history_) history_->fresh(l); },
       [this] { if (history_) history_->cleared(HistoryKeeper::Notifs); });
     kept();
     nearby(me.fp);
@@ -438,7 +441,7 @@ private:
   // What a session is to the rest of it, whichever side opened it.
   void welcome(const Peer &c) {
     invited_ = Json();
-    phone_ = {}, linkUp(c);
+    linkUp(c), android_->welcome(c);
     log("Connected: " + c.name + (c.tds ? ", it has TdStream" : ", no TdStream there"));
     if (discovery_) discovery_->wantProbes = false;
     screens_->welcome(), clip_->welcome(), sound_->welcome(), box_->connected(), refused_.clear(), fclip_->connected(true), notifs_->welcome(c.deviceId), hud_->session(true), near_->welcome(), iphone_->welcome(), hub_->welcome(), chats_->welcome(c.deviceId), push();
@@ -447,7 +450,7 @@ private:
   void closed(const std::string &id, const std::string &name) {
     log("Disconnected: " + name);
     if (!kvm_) return; // we're ending: the rest is gone already
-    kvm_->down(id), phone_ = {}, driven();
+    kvm_->down(id), android_->closed();
     if (discovery_) discovery_->wantProbes = true;
     if (deck_) deck_->closed();
     input_->release(), screens_->closed(), clip_->closed(), sound_->closed(name), box_->closed(), fclip_->closed(id), fclip_->connected(false);
@@ -463,6 +466,7 @@ private:
     const std::string &t = x["t"].s();
     const auto from = now();
     if (from) near_->message(x);
+    if (from && android_->message(x)) return;
     if (from && iphone_->message(x)) return;
     if (from && t == "kvm.take") takenAt_ = loop_.now();
     if (from && t == "kvm.home" && x["drag"]["count"] && kvm_->seen().mode == MeshKvm::Driving) box_->drag().expectHome(); // its files are next
@@ -476,12 +480,11 @@ private:
     else if (AppNotifs::ours(t)) notifs_->message(from->deviceId, x);
     else if (hub_->message(x)) return;
     else if (t.rfind("chat.", 0) == 0) chats_->message(from->deviceId, x);
-    else if (isPhone()) phoneSaid(x);
     else if (t.rfind("net.", 0) != 0) missing(t);
   }
   void moved() { // to Bluetooth, or back to the network
     if (now()) kvm_->one([ble = now()->ble](Kvm &k) { k.transport(ble); });
-    driven(), screens_->transport(), near_->transport(), push();
+    android_->transport(), screens_->transport(), near_->transport(), push();
   }
   void heard() { if (bleLine_) bleLine_->queued = double(ble::Pipe::backlog()); if (line_) line_->heard = double(loop_.now()), line_->queued = double(waiting()); }
 
@@ -543,12 +546,7 @@ private:
     fileKeys_->set(settings_["files"]);
     ho.log = [this](const std::string &s) { loop_.post([this, s] { log(s); }); };
     o.helper = ho;
-    o.phone = [this, cfg = driveSettings()](Loop &loop, KvmInput::Options::Bridge back) -> KvmInput::Options::Bridge {
-      const auto id = std::make_shared<std::string>();
-      drive_ = std::make_shared<PhoneDrive>(loop, cfg, PhoneDrive::Hooks{[this](const Json &m) { loop_.post([this, m] { tell(m); }); }, [back, id](const Json &m) { back(m, *id); },
-        [this](const Json &m) { loop_.post([this, m] { hud_->show("away", m); }); }, [](bool) {}});
-      return [d = drive_, id](const Json &m, const std::string &from) { *id = from, d->message(m); };
-    };
+    o.phone = [this](Loop &loop, KvmInput::Options::Bridge back) { return android_->hand(loop, std::move(back)); };
     KvmInput::Hooks h;
     h.send = [this](const std::string &, const Json &m) { tell(m); };
     h.save = [this](const std::string &section, const Json &v) { settings_.set(section, v), save(), push(); };
@@ -594,7 +592,9 @@ private:
     };
     h.where = [this](KvmInput::Mode mode, KvmInput::Mode) {
       if (mode == MeshKvm::Driving) hud_->show("away", Json{{"key", kvm_->seen().keyboardOnly ? "Typing on {name}" : "Using {name}"}});
-      else if (mode == MeshKvm::Driven) hud_->show("driven", Json{{"key", "{name} is using {me}"}});
+      else if (mode == MeshKvm::Driven) {
+        if (loop_.now() - dropSaid_ >= 1500) hud_->show("driven", Json{{"key", "{name} is using {me}"}}); // input's thread can say it after what was dragged along did
+      }
       else hud_->show("home", Json{{"key", "Back on {me}"}});
     };
     h.lock = [this](bool on, KvmInput::Mode mode) { // where the pointer is; the other computer shows its own
@@ -624,7 +624,7 @@ private:
     };
     h.reveal = f.reveal;
     fm_ = std::make_unique<FileManager>(loop_, desktop ? desktop : "", h);
-    f.popup = [this](const std::string &name) { hud_->show("driven", Json{{"key", "Drop {file} on a folder or the desktop"}, {"vars", Json{{"file", name}}}}); };
+    f.popup = [this](const std::string &name) { dropSaid_ = loop_.now(), hud_->show("driven", Json{{"key", "Drop {file} on a folder or the desktop"}, {"vars", Json{{"file", name}}}}); };
     f.show = [this](const std::vector<std::string> &l) { fm_->show(l); };
     f.under = [this](std::function<void(std::string, bool)> go) { fm_->at([go = std::move(go)](const FileManager::Window &w) { go(w.folder, w.desktop); }); };
     f.toClipboard = [this](const std::vector<std::string> &l) { board_->putFiles(uris(l), [](bool) {}); };
@@ -840,55 +840,45 @@ private:
     p.id = c.deviceId, p.name = c.name, p.os = c.os, p.ble = c.ble, p.mesh = false, p.dialled = c.host;
     if (laneOf_ == c.deviceId) p.lane = std::move(lane_);
     lane_ = nullptr;
-    kvm_->up(std::move(p)), driven();
+    kvm_->up(std::move(p));
   }
 
   // ---- the phone or tablet that's connected (phone.js, phone-bridge.js) ----
 
   bool isPhone() const { return now() && (now()->os == "android" || now()->os == "ios"); }
-  // Wireless debugging isn't here yet: whichever way was picked, TwinDesk there does it.
-  Json driveSettings() const {
-    Json ph = settings_["phone"];
-    ph.set("inputPicked", false);
-    return Json{{"phone", ph}, {"kvm", settings_["kvm"]}};
-  }
-  void driven() { // what the driving has to know of it
-    PhoneDrive::Phone p;
-    if (now() && now()->os == "android") {
-      const Json &d = phone_["info"]["display"];
-      p.id = now()->deviceId, p.ble = now()->ble, p.input = phone_["input"].yes(), p.app = phone_["app"].s();
-      p.display = {d["w"].num(), d["h"].num(), d["dpi"].num()};
-    }
-    kvm_->post([d = drive_, p = std::move(p), s = driveSettings()]() mutable { d->settings(std::move(s)), d->phone(std::move(p)); });
-  }
-  void phoneSaid(const Json &m) {
-    const std::string &t = m["t"].s();
-    if (t == "phone.info") {
-      Json x = m;
-      const Json &d = m["display"];
-      if (d["w"].num() < 1 || d["h"].num() < 1 || d["w"].num() > 20000 || d["h"].num() > 20000) x.set("display", Json());
-      const bool wall = m["wallpaper"].s().rfind("data:image/", 0) == 0;
-      if (wall) wallpaper_ = m["wallpaper"].s(), phoneAssets_++;
-      x.erase("t"), x.set("wallpaper", !wallpaper_.empty());
-      phone_.set("info", x);
-    } else if (t == "phone.input") {
-      if (m["on"].yes() != phone_["input"].yes()) log(m["on"].yes() ? "The mouse and keys can go to " + now()->name : now()->name + " doesn't let the mouse and keys in yet (Accessibility there)");
-      phone_.set("input", m["on"].yes());
-      if ((m["via"].is("adb") || m["via"].is("phone")) && (!settings_["phone"]["input"].is(m["via"].s()) || !settings_["phone"]["inputPicked"].yes())) change("phone", Json{{"input", m["via"]}, {"inputPicked", true}});
-    } else if (t == "phone.activeApp") phone_.set("app", m["pkg"].s().substr(0, 200));
-    else return missing(t);
-    driven(), push();
+  void android() {
+    AppAndroid::Hooks h;
+    h.popup = [this](const char *kind, const Json &text) { if (hud_) hud_->show(kind, text); };
+    h.copied = [this](const std::string &text) { if (clip_) clip_->message(Json{{"t", "clip"}, {"text", text}}); };
+    h.picture = [this](const std::string &png) {
+      board_->decode(std::make_shared<const std::string>(png), [this](Board::Look l) { if (l && board_) board_->putPicture(std::move(l), [](bool) {}); });
+    };
+    h.files = [this](const std::vector<std::string> &l) { box_->sending().send(l); };
+    h.connect = [this](const std::string &id) { if (const Json d = seen(id)) pairing_->expect(id), discovery_->invite(d["address"].s()); };
+    h.wifi = [this](std::function<void()> then) { near_ && now() && now()->ble ? near_->wifi("phone", std::move(then)) : then(); };
+    h.focus = [this] {
+      if (!kvm_ || !android_) return;
+      auto l = android_->blocked();
+      if (l != known_.blocked) known_.blocked = std::move(l), kvm_->know(known_);
+    };
+    h.input = [this](std::function<void()> fn) { if (kvm_) kvm_->post(std::move(fn)); };
+    h.version = version_;
+    android_ = std::make_unique<AppAndroid>(part(), h);
   }
   Json phoneView() const {
-    const Json &ph = settings_["phone"];
-    const Json me = isPhone() ? Json{{"id", now()->deviceId}, {"name", now()->name}, {"os", now()->os}, {"rttMs", now()->rtt >= 0 ? Json(now()->rtt) : Json()}, {"usb", false}} : Json();
-    Json tiles = Json::List{};
+    const auto c = isPhone() ? now() : std::nullopt;
+    const Json me = c ? Json{{"id", c->deviceId}, {"name", c->name}, {"os", c->os}, {"rttMs", c->rtt >= 0 ? Json(c->rtt) : Json()}, {"usb", false}} : Json();
+    Json tiles = Json::List{}, back;
     if (me) tiles.push(Json{{"id", me["id"]}, {"name", me["name"]}, {"os", me["os"]}, {"connected", true}, {"usb", false}});
-    const char *mode = ph["input"].is("phone") ? "phone" : ph["input"].is("adb") && ph["inputPicked"].yes() ? "adb" : "auto";
-    return Json{{"nearby", tiles}, {"returning", Json()}, {"connected", me}, {"connecting", Json()}, {"message", ""}, {"held", false}, {"info", phone_["info"]}, {"adb", Json()}, {"apps", 0}, {"assets", phoneAssets_}, {"settings", ph},
-      {"ctl", Json()}, {"qs", Json()}, {"top", Json::List{}},
-      {"bridge", Json{{"state", me ? "missing" : "off"}, {"message", "Wireless debugging isn’t in this build yet. The mouse and keyboard go through TwinDesk on the phone (Accessibility)."}, {"canPair", false}, {"input", "phone"}, {"inputMode", mode},
-        {"windows", Json::List{}}, {"sound", Json{{"net", false}, {"on", false}, {"waiting", false}, {"error", ""}}}, {"install", Json()}, {"driving", false}}}};
+    const Json ours = pairing_ ? pairing_->list() : Json(Json::List{});
+    for (const Json &p : ours.list()) {
+      if (!phone(p)) continue;
+      if (!c && !pairing_->returnPhone().empty() && p["id"].is(pairing_->returnPhone())) back = Json{{"id", p["id"]}, {"name", p["name"]}};
+      const Json d = (c && p["id"].is(c->deviceId)) || !discovery_ ? Json() : discovery_->get(p["id"].s());
+      if (d) tiles.push(Json{{"id", d["id"]}, {"name", d["name"].s().empty() ? p["name"] : d["name"]}, {"os", d["os"]}, {"address", d["address"]}, {"free", d["free"]}, {"connected", false}, {"tv", d["tv"].yes()}});
+    }
+    return android_->view(Json{{"nearby", tiles}, {"returning", back}, {"connected", me}, {"connecting", Json()}, {"message", ""}, {"held", !c && server_ && server_->phoneHolds()}, {"settings", settings_["phone"]},
+      {"ctl", Json()}, {"qs", Json()}, {"top", Json::List{}}});
   }
 
   // Sound both ways, and this computer's with its screen. One program captures and plays it, there while it's needed.
@@ -1000,8 +990,8 @@ private:
     if (helper_) helper_->stop();
     fclip_.reset(), fm_.reset(), clip_.reset(), board_.reset(), loopback_.reset(), local_.reset(), discovery_.reset();
     lane_ = nullptr;
-    if (kvm_) kvm_->post([d = std::move(drive_)]() mutable { d = nullptr; });
-    kvm_.reset(), hud_.reset();
+    if (android_) android_->letGo();
+    kvm_.reset(), android_.reset(), hud_.reset();
     if (link_) link_->destroy();
     dialled_ = nullptr;
     if (server_) server_->current = nullptr;
@@ -1099,7 +1089,7 @@ private:
       w.set("watching", screens_->screen().watching());
       o.set("stream", w);
     }
-    o.set("phone", phoneView());
+    o.set("phone", phoneView()), o.set("adbQr", android_->qr());
     if (kvm_ && kvm_->seen().view.kind() == Json::Object) {
       o.set("kvmState", over(o["kvmState"], kvm_->seen().view)), o.set("input", kvm_->seen().view["mode"]);
       const std::string name = now() ? now()->name : "the other device"; // a word of its with the device in it
@@ -1268,6 +1258,7 @@ private:
   }
   bool change(const char *section, const Json &partial) {
     if (!settings::apply(settings_, section, partial, kWin)) return false;
+    if (android_) android_->settings();
     save(), push();
     return true;
   }
@@ -1276,7 +1267,7 @@ private:
     if (!change(section, partial)) return;
     Json p{std::initializer_list<std::pair<std::string, Json>>{}};
     for (const auto &[k, v] : partial.map()) if (settings_[section].has(k)) p.set(k, settings_[section][k]);
-    kvm_->change(section, p), driven();
+    kvm_->change(section, p);
     if (section == std::string("files")) kvm_->post([k = fileKeys_, f = settings_["files"]] { k->set(f); }), refused_.clear(), fclip_->apply();
   }
   static Json plain(const Json &v) { return v["$u"].is(1) ? Json() : v; } // undefined
@@ -1288,7 +1279,7 @@ private:
     Decks *d = deckHere_ ? &deckHere_->decks : nullptr;
     if (name == "notifReply" && a["chat"]) return answer(chats_ && chats_->reply(js::str(a["chat"]), a["text"], a["image"], a["remove"].is(true))), true;
     if (notifs_ && notifs_->waits(name, a, answer)) return true;
-    if ((iphone_ && iphone_->waits(name, a, answer)) || (hub_ && hub_->waits(name, answer))) return true;
+    if ((iphone_ && iphone_->waits(name, a, answer)) || (hub_ && hub_->waits(name, answer)) || android_->waits(name, answer)) return true;
     if (name == "soundVolume") local_->volume(a, answer); // the helper's to say
     else if (name == "deckApps") d ? d->apps(or_(Json::List{})) : answer(Json::List{});
     else if (name == "deckState") d ? d->state(a.yes(), a.is("mix"), or_(none)) : answer(none);
@@ -1373,7 +1364,14 @@ private:
     else if (name == "chooseReceivedFolder")
       window_->call("dialog", Json{{"kind", "open"}, {"win", win_}, {"title", "Folder for received files"}, {"at", box_->folder()}, {"button", "Use this folder"}, {"props", Json::List{"openDirectory", "createDirectory"}}, {"filters", Json::List{}}},
         [this](const Json &l) { if (!l.at(0).s().empty()) change("files", Json{{"receivedFolder", l.at(0)}}); });
-    else if (name == "phoneAssets") return Json{{"wallpaper", wallpaper_}, {"apps", Json::List{}}};
+    else if (name == "phoneAssets") return android_->assets();
+    else if (android_->call(name, args)) {}
+    else if (name == "connectPhone") {
+      if (const Json d = seen(a.s()); d && !(now() && now()->deviceId == a.s())) invite(d);
+    } else if (name == "disconnectPhone") { // it doesn't come back by itself
+      const std::string id = isPhone() ? now()->deviceId : pairing_->returnPhone();
+      server_->releasePending(id), pairing_->clearReturn(id), server_->release(), push();
+    }
     else if (name == "setKvm") {
       for (const char *k : {"linked", "shared", "locked"}) if (a[k].kind() == Json::Bool) kvm_->one([&, on = a[k].yes()](Kvm &x) { *k == 'l' && k[1] == 'i' ? x.setLinked(on) : *k == 's' ? x.setShared(on) : x.setLocked(on); });
       input("kvm", a);
@@ -1381,8 +1379,7 @@ private:
     else if (name == "setStartup") startup(a.yes());
     else if (name == "setFiles") input("files", a);
     else if (name == "setPhone") {
-      if (change("phone", a)) driven();
-      if (a.has("input") && now() && now()->os == "android") tell(Json{{"t", "phone.input.via"}, {"via", phoneView()["bridge"]["inputMode"]}});
+      if (change("phone", a)) android_->chose(a);
     }
     else if (name == "setLayout") kvm_->one([&](Kvm &x) { x.setLayout(a.s()); });
     else if (name == "moveKvm") kvm_->one([&](Kvm &x) { x.moveTo(a["side"].s(), a["along"]); });
@@ -1422,7 +1419,7 @@ private:
     }
     else {
       // The switch moves and is kept; what it switches comes with its part.
-      static const std::map<std::string, const char *> sections{{"setApp", "app"}, {"setMount", "mount"}, {"setPcApps", "pcApps"}, {"setMacApps", "macApps"}, {"setTerminal", "terminal"}, {"setReZume", "rezume"}};
+      static const std::map<std::string, const char *> sections{{"setApp", "app"}, {"setMount", "mount"}, {"setPcApps", "pcApps"}, {"setMacApps", "macApps"}, {"setTerminal", "terminal"}, {"setReZume", "rezume"}, {"setCamera", "camera"}};
       const auto x = sections.find(name);
       if (x != sections.end()) change(x->second, a);
       missing(name);
@@ -1569,12 +1566,9 @@ private:
   KvmInput::State known_; // what it was told
   int64_t takenAt_ = 0; // when the other computer said it drives us
   uint64_t drags_ = 0;
-  std::shared_ptr<PhoneDrive> drive_; // input's thread's
   std::shared_ptr<KvmInput::Line> line_;
   LanePtr lane_; // offered to laneOf_, until it's connected
-  std::string laneOf_, wallpaper_;
-  Json phone_; // what it said of itself: info, input, app
-  int phoneAssets_ = 0;
+  std::string laneOf_;
   std::unique_ptr<RemoteInput> input_;
   std::unique_ptr<Server> server_;
   std::unique_ptr<Pairing> pairing_;
@@ -1606,6 +1600,8 @@ private:
   std::unique_ptr<AppNear> near_;
   std::unique_ptr<AppCallWin> callwin_; // a phone's call
   std::unique_ptr<AppIphone> iphone_;
+  int64_t dropSaid_ = -100000; // when "Drop {file} …" was shown
+  std::unique_ptr<AppAndroid> android_; // its screen, apps and wireless debugging, and the mouse on it
   std::unique_ptr<AppPhone> hub_; // a phone's calls, messages, photos and files
   std::string noCalls_; // Windows said it: no calls here, until TwinDesk starts again
   std::shared_ptr<KvmInput::Line> bleLine_; // Bluetooth's pipe
