@@ -69,6 +69,7 @@ public:
     }
     void show(bool focus) { op("win.show", Json{{"on", true}, {"focus", focus}}); }
     void hide() { op("win.show", Json{{"on", false}, {"focus", false}}); }
+    void raise() { op("win.raise", Json{std::initializer_list<std::pair<std::string, Json>>{}}); }
     void focus() { op("win.focus", Json{std::initializer_list<std::pair<std::string, Json>>{}}); }
     const Box &at() const { return at_; }
     const int id;
@@ -109,7 +110,7 @@ public:
     window_.send("win.new", Json{{"id", p->id}, {"x", w.at.x}, {"y", w.at.y}, {"width", w.at.w}, {"height", w.at.h}, {"title", w.title}, {"frame", w.frame}, {"titleBarStyle", ""}, {"transparent", w.transparent},
       {"background", w.transparent ? "" : w.background}, {"top", w.top}, {"skipTaskbar", !w.taskbar}, {"focusable", w.focusable}, {"resizable", w.resizable}, {"minimizable", w.minimizable}, {"maximizable", w.maximizable}, {"contentSize", w.inside},
       {"min", w.min}, {"max", Json::List{0, 0}}, {"type", w.type}, {"shadow", w.shadow}, {"parent", 0}, {"modal", false}, {"icon", w.icon}, {"partition", ""}, {"autoplay", w.autoplay}, {"throttle", !w.autoplay}, {"token", p->token_},
-      {"script", bridge + "(" + Json(p->token_).text() + "," + env.text() + ",[function(require,process,exports,module){" + read(w.preload) + "\n}]);"}});
+      {"script", bridge + "(" + Json(p->token_).text() + "," + env.text() + ",[function(require,process,exports,module){" + (w.preload.empty() ? std::string() : read(w.preload)) + "\n}]);"}});
     if (w.top) p->set("top", Json{{"on", true}, {"level", "pop-up-menu"}});
     window_.send("win.load", Json{{"id", p->id}, {"url", pageUrl(w.page, w.query)}});
     return p;

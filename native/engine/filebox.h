@@ -29,6 +29,9 @@ public:
     std::function<void(const std::string &)> reveal, open; // in the file manager; as a double click does
     std::function<void(const char *cmd, Json args, std::function<void(const Json &)>)> helper; // null: it couldn't
     std::function<void(const std::string &id, const Receive::Ended &)> came; // a batch is over
+    std::function<void(const std::string &id, const Receive::Progress &)> coming; // … moves
+    std::function<void(const std::string &id, const FileSender::Progress &)> going; // … and when it's over
+    bool flickOff = false; // General › Modules › Flick is off, for this run
     std::function<void(const std::string &)> log;
     // Files dragged over the screen's edge, and Linux's file manager. On Windows the helper does what's left out.
     std::function<bool()> driven; // another computer drives this one
