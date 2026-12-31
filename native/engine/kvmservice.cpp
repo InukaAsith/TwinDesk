@@ -137,12 +137,11 @@ struct KvmService::Process : std::enable_shared_from_this<Process> {
     loop.after(std::min(200, 2 + tries * 5), [weak = weak_from_this(), tries] { if (const auto me = weak.lock()) if (!me->over) me->reap(tries + 1); });
   }
   void end(int signal, int ms) { // told to end; made to, if it hasn't by then
-    gone = nullptr;
     in.reset();
     if (signal && !over) ::kill(pid, signal);
     kill = loop.after(ms, [me = shared_from_this()] {
       me->kill = 0;
-      if (!me->over) ::kill(me->pid, SIGKILL);
+      if (!me->over) ::kill(me->pid, SIGKILL), me->loop.after(500, [me] {}); // its end is still told
     });
   }
 };
