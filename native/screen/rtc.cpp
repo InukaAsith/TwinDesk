@@ -1,5 +1,6 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
 #include "rtc.h"
+#include "windowcapture.h"
 #include "picture.h"
 
 namespace td {
@@ -72,7 +73,18 @@ RtcSender::RtcSender(const Json &m, Say say, std::shared_ptr<Grab> grab)
     const std::string id = m["sourceId"].s();
     o.follow = true;
     if (grab) o.grab = std::move(grab), o.width = o.height = 0;
-    else o.window = id.compare(0, 7, "window:") == 0 ? strtoull(id.c_str() + 7, nullptr, 10) : 0;
+    else {
+      o.window = windowcapture::source(id);
+      bool picked = false;
+#ifdef __linux__
+      picked = !o.portal.empty() && windowcapture::portal(id);
+#endif
+      if (!o.window && !picked) {
+        over_ = true;
+        report("failed", "Capturing: the window isn’t there");
+        return;
+      }
+    }
   }
   share_ = Share::start(this, o);
   if (m["inset"].list().size() == 4) message(Json{{"t", "inset"}, {"inset", m["inset"]}});
@@ -97,6 +109,7 @@ RtcSender::~RtcSender() {
 void RtcSender::report(const std::string &status, const std::string &error) { say_(Json{{"session", session_}, {"status", status}, {"error", error}}); }
 
 void RtcSender::message(const Json &m) {
+  if (over_) return;
   const Json &t = m["t"];
   if (t.is("rtc2.answer")) {
     line_.loop.post([this, sdp = m["sdp"].s()] {

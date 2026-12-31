@@ -393,6 +393,7 @@ jobs:
       - if: runner.os != 'Windows'
         run: |
           c++ -std=c++17 -Wall -Wextra native/screen/test/picture.cpp -o /tmp/picture && /tmp/picture
+          c++ -std=c++17 -Wall -Wextra -Werror native/screen/test/windowcapture.cpp -o /tmp/windowcapture && /tmp/windowcapture
           c++ -std=c++17 -Wall -Wextra native/screen/test/hands.cpp -o /tmp/hands && /tmp/hands
           native/tdstream/tests/real.sh
   mac:
