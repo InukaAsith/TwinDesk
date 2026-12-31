@@ -12,6 +12,7 @@ part() { # at once; what each said comes whole, and any that isn't the same fail
 part "node test/peerapps.js out/peerapps-test.exe 200 $n"
 part "node test/macapps.js out/macapps-test.exe 200 $n"
 part "node test/rzsolo.js out/rzsolo-test.exe 200 $n"
+part "node test/mediapos.js out/mediapos-test.exe 200 $n"
 part "node test/sysapps.js out/sysapps-test.exe 500 $n"
 part "node test/meshmgr.js out/meshmgr-test.exe 200 $n"
 part "out/input-test.exe"
