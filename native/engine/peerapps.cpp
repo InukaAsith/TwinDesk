@@ -281,13 +281,28 @@ void PeerApps::key(Id id, const Json &m) {
   if (code.empty()) return;
   auto it = std::find(w->held.begin(), w->held.end(), code);
   bool down = m["type"].is("keyDown");
+  const int mods = (m["shift"] ? 1 : 0) | (m["control"] ? 2 : 0) | (m["alt"] ? 4 : 0) | (m["meta"] ? 8 : 0);
+  if (mac() && code == "CapsLock") {
+    h_.send(Json{{"t", "in.kd"}, {"code", code}, {"mods", mods}, {"wid", id}});
+    h_.send(Json{{"t", "in.ku"}, {"code", code}, {"wid", id}});
+    return;
+  }
   if (down) {
     if (it == w->held.end()) w->held.push_back(code);
   } else if (m["type"].is("keyUp")) {
     if (it != w->held.end()) w->held.erase(it);
   } else
     return;
-  h_.send(Json{{"t", down ? "in.kd" : "in.ku"}, {"code", code}, {"wid", id}});
+  Json event{{"t", down ? "in.kd" : "in.ku"}, {"code", code}, {"wid", id}};
+  if (mac() && down) event.set("mods", mods);
+  h_.send(event);
+  // Command can swallow key-up on the Mac.
+  if (mac() && !down && (code == "MetaLeft" || code == "MetaRight")) {
+    static const std::set<S> modsOnly{"ShiftLeft", "ShiftRight", "ControlLeft", "ControlRight", "MetaLeft",
+                                      "MetaRight", "AltLeft",    "AltRight",    "CapsLock"};
+    for (auto &k : std::vector<S>(w->held))
+      if (!modsOnly.count(k)) key(id, Json{{"type", "keyUp"}, {"code", k}});
+  }
 }
 void PeerApps::release(Win &w) {
   for (auto &code : std::exchange(w.held, {}))
