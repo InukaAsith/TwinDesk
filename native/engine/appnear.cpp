@@ -120,6 +120,7 @@ AppNear::AppNear(AppPart part, Ends ends, Hooks h) : p_(std::move(part)), ends_(
   n.join.start = [this](const std::string &ssid, const std::string &pass, NetLink::Done done) { wifi_->join(ssid, pass, std::move(done)); };
   n.join.stop = [this] { wifi_->leave(); };
   // Connect with hotspot: the phone switches its own on, and this computer joins it (its name and password are asked for once).
+  n.cable = h_.cable;
   n.hotspot = [](const std::string &why, const std::string &os) { return os == "android" && why == "hotspot"; };
   n.fallback = [this] { return on("fallback"); };
   n.ifaces = [] {

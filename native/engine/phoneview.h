@@ -141,6 +141,7 @@ public:
   void openCamera(const Json &o); // {facing, quality, size, show, do}
   void openApp(const std::string &key, const std::string &name = "");
   void openNotified(const std::string &key, const std::string &name); // its notification was clicked
+  Json options(const std::string &kind, const Json &extra = Json()) const; // sessionOpts
   void openRelay(const Json &relay); // {host, id, os, name}
   bool openCable(const std::string &phone, const std::string &name); // false: it isn't on one
   void screenAct(const std::string &key); // rotate, screenPower
@@ -220,7 +221,6 @@ private:
   bool live(const View &v) const { return !v.gone && v.size && v.show && !v.show->closed(); }
   bool here(const V &v) const;
   std::string word(const std::string &text, const Json &vars = Json()) const { return h_.t(text, vars); }
-  Json options(const std::string &kind, const Json &extra = Json()) const; // sessionOpts
   Json cameraOptions(const std::string &facing, const Json &size = Json()) const;
   Json app(const std::string &key) const;
   std::pair<int, int> chrome() const;

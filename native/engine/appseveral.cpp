@@ -38,7 +38,7 @@ AppSeveral::AppSeveral(Loop &loop, Quiet &quiet, const Store &store, Options o, 
   hub_ = std::make_unique<MeshHub>(loop, quiet, MeshStore(store, false, o.bare), std::move(lo), std::move(m), std::move(b));
 
   MeshServer::Hooks s;
-  s.net = on_.net, s.request = on_.http, s.fx2Port = on_.fx2Port, s.fx2Wait = on_.fx2Wait, s.route = on_.route, s.randomHex = randomHex;
+  s.net = on_.net, s.request = on_.http, s.fx2Port = on_.fx2Port, s.fx2Wait = on_.fx2Wait, s.route = on_.route, s.iceFor = on_.iceFor, s.randomHex = randomHex;
   s.preauth = [this](const MeshSessionPtr &c, const Json &m) { pairing_->message(c, m); };
   s.client = [this](const MeshSessionPtr &c) { hub_->client(c); };
   s.closed = [this](const MeshSessionPtr &c, bool) { pairing_->closed(c), hub_->closed(c); };
@@ -57,7 +57,7 @@ AppSeveral::AppSeveral(Loop &loop, Quiet &quiet, const Store &store, Options o, 
   server_ = std::make_unique<MeshServer>(loop, quiet, o.key, o.cert, o.port, o.win ? "win" : "linux", std::move(s));
 
   MeshPairing::Hooks p;
-  p.change = on_.change, p.request = on_.request, p.isWired = p.isQr = on_.qr, p.consumeQr = on_.requestDone, p.randomHex = randomHex;
+  p.change = on_.change, p.request = on_.request, p.isQr = on_.qr, p.isWired = [this](const Json &n) { return (on_.cable && on_.cable(n)) || (on_.qr && on_.qr(n)); }, p.consumeQr = on_.requestDone, p.randomHex = randomHex;
   p.welcome = [this](Json &w, const std::string &) { lanaddrs::welcome(w, server_->port()); };
   pairing_ = std::make_unique<MeshPairing>(*server_, loop, MeshStore(store, false, o.bare), MeshPairing::Host{o.id, o.name, o.fp, o.win ? "win" : "linux"}, std::move(p));
   hub_->attach(*server_, *pairing_, o.fp);

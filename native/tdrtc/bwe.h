@@ -142,9 +142,9 @@ private:
       return;
     }
     double next;
-    const double near = 3 * std::sqrt(variance_);
+    const double close = 3 * std::sqrt(variance_);
     const bool calm = now - downBy_ > 4000000; // no trouble for a while: the line may have become faster
-    if (!calm && average_ > 0 && received_ > average_ - near && received_ < average_ + near) { // close to where it was too much: carefully
+    if (!calm && average_ > 0 && received_ > average_ - close && received_ < average_ + close) { // close to where it was too much: carefully
       const double frame = target_ / 30, packet = frame / std::ceil(frame / (1200 * 8));
       next = target_ + std::max(1000.0, 0.5 * std::min(since / (100 + rtt_), 1.0) * packet);
     } else next = target_ * std::pow(eager_ ? 2.0 : calm ? 1.3 : 1.08, std::min(since / 1000, 1.0)); // until the first trouble: quickly
