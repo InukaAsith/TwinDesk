@@ -17,8 +17,9 @@ jobs:
         with: { node-version: 22 }
       # The clients of old releases, to connect with.
       - run: for t in v2.0.0 v2.5.3 v3.0.0 v3.4.2 v3.6.5; do git fetch -q --depth 1 origin "refs/tags/$t:refs/tags/$t"; done
-      - run: sudo apt-get update -q && sudo apt-get install -y -q libpng-dev librsvg2-2 >/dev/null
+      - run: sudo apt-get update -q && sudo apt-get install -y -q libpng-dev librsvg2-2 sway >/dev/null
       - run: native/engine/test/run.sh
+      - run: native/engine/test/vdd-sway.sh native/engine/out/vdd-test
   # The same pieces on Windows, against today's app there.
   engine-windows:
     runs-on: windows-latest
