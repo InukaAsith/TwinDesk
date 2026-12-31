@@ -79,6 +79,7 @@ const char *text(int status) {
   case 207: return "Multi-Status";
   case 301: return "Moved Permanently";
   case 302: return "Found";
+  case 303: return "See Other";
   case 304: return "Not Modified";
   case 400: return "Bad Request";
   case 401: return "Unauthorized";
@@ -91,6 +92,7 @@ const char *text(int status) {
   case 413: return "Payload Too Large";
   case 415: return "Unsupported Media Type";
   case 416: return "Range Not Satisfiable";
+  case 421: return "Misdirected Request";
   case 423: return "Locked";
   case 431: return "Request Header Fields Too Large";
   case 500: return "Internal Server Error";
@@ -628,8 +630,7 @@ std::shared_ptr<Wire> HttpServer::Asked::leave() {
   s.conns_.erase(c);
   auto w = std::move(wire_);
   wire_ = nullptr;
-  w->onData = nullptr, w->onDrain = nullptr, w->onClose = nullptr;
-  w->idle(0);
+  w->idle(0); // what it calls stays until its new owner sets it: we may be inside of one
   return w;
 }
 void HttpServer::Asked::dropped() {
