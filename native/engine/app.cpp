@@ -4,6 +4,7 @@
 // isn't here yet is written to the log once, and shown as it is when it's off (page-state.json).
 //   twindesk-engine <app folder> [--user-data-dir=<folder>] [--hidden]
 #include "apphud.h"
+#include "appiphone.h"
 #include "appnear.h"
 #include "appnotifs.h"
 #include "board.h"
@@ -343,6 +344,7 @@ private:
     looksForNew();
     notifs_ = std::make_unique<AppNotifs>(part(), *board_, [this](const Json &) { missing("openNotifiedApp"); });
     nearby(me.fp);
+    iphone();
     helper_->start(), kvm_->start();
     server_->listen();
     link_->start();
@@ -375,13 +377,32 @@ private:
     if (discovery_) near_->found(*discovery_);
     bleLine_ = kvm_->line("");
   }
+  // An iPhone with no app on it: Apple's own link over Bluetooth.
+  void iphone() {
+    AppIphone::Hooks i;
+    i.name = device_["name"].s();
+    i.notif = [this](const Json &m, const std::string &from) { notifs_->all().phone(m, from); };
+    i.address = [this] { return near_->iphone(); };
+    i.nigh = [this] { return near_->iphones(); };
+    i.paired = [this] {
+      std::vector<AncsApp::Paired> l;
+      const Json all = pairing_->list();
+      for (const Json &d : all.list()) l.push_back({d["id"].s(), d["os"].s(), d["name"].s()});
+      return l;
+    };
+    i.openUrl = [this](const std::string &url) { window_->send("open", Json{{"url", url}}); };
+    callwin_ = std::make_unique<AppCallWin>(part());
+    iphone_ = std::make_unique<AppIphone>(part(), *callwin_, i);
+    near_->phones = [this] { iphone_->nigh(); };
+    near_->apple = [this] { return iphone_->linked(); };
+  }
   // What a session is to the rest of it, whichever side opened it.
   void welcome(const Peer &c) {
     invited_ = Json();
     phone_ = {}, linkUp(c);
     log("Connected: " + c.name + (c.tds ? ", it has TdStream" : ", no TdStream there"));
     if (discovery_) discovery_->wantProbes = false;
-    screens_->welcome(), clip_->welcome(), sound_->welcome(), box_->connected(), refused_.clear(), fclip_->connected(true), notifs_->welcome(c.deviceId), hud_->session(true), near_->welcome(), push();
+    screens_->welcome(), clip_->welcome(), sound_->welcome(), box_->connected(), refused_.clear(), fclip_->connected(true), notifs_->welcome(c.deviceId), hud_->session(true), near_->welcome(), iphone_->welcome(), push();
     if (deck_ && guest()) deck_->client(); // those that come to us; a computer we go to has a Deck of its own
   }
   void closed(const std::string &id, const std::string &name) {
@@ -394,12 +415,14 @@ private:
     if (notifs_) notifs_->closed(id);
     if (hud_) hud_->session(false);
     if (near_) near_->closed();
+    if (iphone_) iphone_->closed();
     push();
   }
   void message(const Json &x, const void *sock) {
     const std::string &t = x["t"].s();
     const auto from = now();
     if (from) near_->message(x);
+    if (from && iphone_->message(x)) return;
     if (from && t == "kvm.take") takenAt_ = loop_.now();
     if (from && t == "kvm.home" && x["drag"]["count"] && kvm_->seen().mode == MeshKvm::Driving) box_->drag().expectHome(); // its files are next
     if (!from || box_->message(x)) return;
@@ -925,7 +948,8 @@ private:
     updates_.reset(), asking_.reset(), notifs_.reset();
     deck_.reset(), deckHere_.reset();
     screens_.reset(), sound_.reset(), tdsound_.reset();
-    near_.reset(), bleLine_ = nullptr;
+    if (near_) near_->phones = nullptr, near_->apple = nullptr;
+    iphone_.reset(), callwin_.reset(), near_.reset(), bleLine_ = nullptr;
     if (loopback_) loopback_->shutdown();
     if (local_) local_->shutdown(); // through the helper
     if (helper_) helper_->stop();
@@ -1013,6 +1037,7 @@ private:
     if (box_) o.set("files", over(o["files"], box_->view()));
     if (fclip_) o.ref("files").set("clip", fclip_->view());
     if (near_) o.set("net", over(o["net"], near_->view()));
+    if (iphone_) o.set("ancs", iphone_->view()), o.set("phoneMedia", iphone_->plays(Json()));
     if (notifs_) o.set("notifs", over(settings_["notifs"], notifs_->view()));
     o.set("startup", startup_), o.set("deck", deckHere_ ? deckHere_->decks.view() : Json());
     if (updates_) o.set("updates", updates_->view());
@@ -1214,6 +1239,7 @@ private:
     const auto or_ = [&](Json other) { return [answer, other = std::move(other)](const std::string &why, const Json &v) { answer(why.empty() ? v : other); }; };
     Decks *d = deckHere_ ? &deckHere_->decks : nullptr;
     if (notifs_ && notifs_->waits(name, a, answer)) return true;
+    if (iphone_ && iphone_->waits(name, a, answer)) return true;
     if (name == "soundVolume") local_->volume(a, answer); // the helper's to say
     else if (name == "deckApps") d ? d->apps(or_(Json::List{})) : answer(Json::List{});
     else if (name == "deckState") d ? d->state(a.yes(), a.is("mix"), or_(none)) : answer(none);
@@ -1232,8 +1258,10 @@ private:
     const Json a = plain(args.at(0));
     if (name == "getState") return state();
     if (name == "win:isMaximized") return maximized_;
-    if (near_->call(name, a)) return Json{{"$u", 1}};
+    if (near_->call(name, a) || iphone_->call(name, a)) return Json{{"$u", 1}};
     if (name == "setNet") { if (change("net", a)) near_->settings(); }
+    else if (name == "setAncs") { if (change("ancs", Ancs::merge(settings_["ancs"], a))) iphone_->settings(); }
+    else if (name == "phoneMedia") { if (!iphone_->media(a["a"].s())) missing(name); }
     else if (name == "respondPair") pairing_->respond(a.yes());
     else if (name == "cancelPair") invited_ = Json(), pairing_->pendingView() ? pairing_->respond(false) : link_->cancelPair(), push();
     else if (name == "pair") pair(a.s(), plain(args.at(1)).s());
@@ -1342,7 +1370,7 @@ private:
     }
     else {
       // The switch moves and is kept; what it switches comes with its part.
-      static const std::map<std::string, const char *> sections{{"setApp", "app"}, {"setMount", "mount"}, {"setPcApps", "pcApps"}, {"setMacApps", "macApps"}, {"setTerminal", "terminal"}, {"setReZume", "rezume"}, {"setAncs", "ancs"}};
+      static const std::map<std::string, const char *> sections{{"setApp", "app"}, {"setMount", "mount"}, {"setPcApps", "pcApps"}, {"setMacApps", "macApps"}, {"setTerminal", "terminal"}, {"setReZume", "rezume"}};
       const auto x = sections.find(name);
       if (x != sections.end()) change(x->second, a);
       missing(name);
@@ -1521,6 +1549,8 @@ private:
   std::unique_ptr<Deck> deck_; // the session's
   std::unique_ptr<AppNotifs> notifs_;
   std::unique_ptr<AppNear> near_;
+  std::unique_ptr<AppCallWin> callwin_; // a phone's call
+  std::unique_ptr<AppIphone> iphone_;
   std::shared_ptr<KvmInput::Line> bleLine_; // Bluetooth's pipe
   std::unique_ptr<Updates> updates_;
   std::unique_ptr<Fetch> asking_; // for it: one at a time

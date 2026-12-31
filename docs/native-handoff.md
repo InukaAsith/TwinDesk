@@ -8,7 +8,7 @@ what the owner decided, where main stands, what comes next. The pieces and jobs 
 
 TwinDesk 4.0 is today's app moved to native code: no Electron, no Node.js. The pages stay the same HTML, CSS and JavaScript, shown by the
 system's web view. The engine becomes C++ (`native/engine`), with the network's most exposed parts in Rust (`native/tdstream`,
-`native/tdfast`). By a rough count about 70% is written and about half works in the app without Node.js (`native/engine/app.cpp`).
+`native/tdfast`). By a rough count about 70% is written and a little over half works in the app without Node.js (`native/engine/app.cpp`).
 
 - Work branch: `native`. `main` has 3.6.6, finished and **not released**.
 - There's a **preview** people can run: today's app and Node.js under the native window, with native screen capture and TdStream.
@@ -46,11 +46,14 @@ connected as a guest crashed; mended. Not tried: a drag on Windows or Wayland, a
 **Bluetooth and its Wi-Fi are in**: `appnear.{h,cpp}` holds `BleHost`, `BleGuest`, `BlePhones`, `NetLink` and the Wi-Fi (`Wifi` on Linux; `WifiWin`, which is `windows/wifi.js` in C++,
 `test/wifiwin.js`). `test/app-near.js`: two apps on networks that can't reach each other, a made-up radio between them (`test/app-radio.js`): paired, text and a file through it, a screen that
 waits for Wi-Fi, onto a network that appears and back. Not tried: a real radio, a made Wi-Fi network between two apps, Windows. Not ported: `net.relay` (`shared/relay.js`), `proximitylock`.
-Left for the iPhone's part: `AppNear::iphone()` has its address, `phones` says when it changes; on Windows `phones_->look(ancs.addr, steady)` in the tick (`windows/main.js` `setupNet`).
+
+**An iPhone with no app on it is in**: `appiphone.{h,cpp}` (`Ancs`, `AncsBook`, `AncsText`, `AncsCalls`, `AncsApp`, the call's sound by `CallAudioLinux` or `CallAudioWindows` and `CallBridge`),
+and the call window `appcallwin.{h,cpp}`, which `phonehub` takes too (`AppCallWin::From`; not while `AppIphone::ringing()`). `test/app-iphone.js` has an iPhone made up byte for byte.
+Not tried: a real iPhone, a call's sound, Windows. Not ported: Linux' *Set up* for its messages and contacts (`linux/iphonebt.js`, 133 lines; the page's `iphoneBt`).
 
 **The Mac's window is being done by somebody else** (the owner, 31 December).
 
-**Next**, in this order: the iPhone over Bluetooth (`ancs*`; needs a call window), calls, messages and photos (`phonehub`, `callaudio`, `callsound`), Android phones (`phonekvm` for `phonedrive`,
+**Next**, in this order: calls, messages and photos (`phonehub`, `callaudio`, `callsound`), Android phones (`phonekvm` for `phonedrive`,
 `phonebridge`, `phoneview` with a window of its own; a click on a notification opens the phone's app), several devices (`meshserver`, `links`, `meshkvm`, `filesmesh`, `soundmesh`, `clip`), `plugmodel`,
 `plugstore`, `localapi`, the Mac's app. **App windows are more than joining:** `tdscreen` can't capture one window, and `peerapps.js` (424 lines) isn't ported.
 What's in and what isn't: `docs/native-progress.md`, *Joined to the app, and not*.
