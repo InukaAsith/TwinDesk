@@ -1,11 +1,10 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
 // Files sent and taken, with everything they need: fast files both ways of going (files.h, fx2.h), who takes them (receive.h),
-// what's half here (partials.h), who sends them (sending.h), what waits to go (outbox.h), and the Files page's list
-// (shared/transfers.js TransferQueue). One device at a time.
+// what's half here (partials.h), who sends them (drop.h), what waits to go and the Files page's list (outbox.h). One device at a time.
 #pragma once
+#include "drop.h"
 #include "fx2.h"
 #include "receive.h"
-#include "sending.h"
 
 namespace td {
 
@@ -44,33 +43,35 @@ public:
 
   std::string folder(); // where they go now
   Json view(); // over the state's files
-  void act(const std::string &op, const Json &id); // a button of the list
+  void act(const std::string &op, const Json &id) { queue_.act(op, id.s()); } // a button of the list
   void reveal(int recent) { receive_->reveal(recent); }
   void clearRecent() { receive_->clearRecent(), sending_->clear(), on_.change(); }
-  Sending &sending() { return *sending_; }
+  FileDrop &sending() { return *sending_; }
   Receive &receive() { return *receive_; }
   Disk &disk() { return disk_; }
   Outbox &outbox() { return outbox_; }
 
 private:
-  Json transfers();
   void move();
   Outbox::Hooks waits();
-  std::optional<Outbox::Who> who() const;
+  TransferQueue::Hooks buttons();
+  Outbox::Peer who() const;
 
   Loop &loop_;
   const std::string downloads_;
   const Hooks on_;
   places::Received received_;
-  Outbox outbox_; // before the disk: it writes last, once nothing else does
   Disk disk_;
   std::unique_ptr<Fx2> fx2_;
   Partials partials_;
   Transfers tx_;
+  Outbox outbox_;
+  TransferQueue queue_;
   Receive::Shared shared_;
   std::unique_ptr<Receive> receive_;
   std::unique_ptr<Files> files_;
-  std::unique_ptr<Sending> sending_;
+  FileSender::Fast fast_;
+  std::unique_ptr<FileDrop> sending_;
   int awake_ = 0;
 };
 

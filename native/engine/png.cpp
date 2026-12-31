@@ -11,9 +11,8 @@
 
 namespace td::png {
 
-#ifndef _WIN32
-// Down to its end mark: libpng is content without it, Electron isn't.
-static bool whole(const std::string &s) {
+// Down to its end mark: libpng and WIC are content without it, Electron isn't.
+bool whole(const std::string &s) {
   for (size_t at = 8; at + 8 <= s.size();) {
     if (!s.compare(at + 4, 4, "IEND")) return true;
     const auto b = [&](size_t k) { return size_t(uint8_t(s[at + k])); };
@@ -24,6 +23,7 @@ static bool whole(const std::string &s) {
   return false;
 }
 
+#ifndef _WIN32
 Ptr open(const std::string &file) {
   if (!clip::fits(file) || !whole(file)) return nullptr;
   png_image i = {};

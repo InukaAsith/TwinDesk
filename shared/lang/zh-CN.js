@@ -2534,6 +2534,7 @@
   "Keep a folder the same on your devices": "让一个文件夹在你的设备上保持一致",
   "Show in {app}": "在{app}中显示",
   "TwinDesk Drive in your home folder": "主文件夹中的 TwinDesk Drive",
+  "Files that aren’t in the new folder will be deleted on your other devices too (moved to their trash). Change the folder?": "新文件夹中没有的文件也会从你的其他设备上删除（移到它们的废纸篓）。要更改文件夹吗？",
   "One folder, the same on every device that turns this on. Each keeps its own copy, so it works offline.": "一个文件夹，在每台打开此功能的设备上都相同。每台设备都保留自己的副本，所以离线也能用。",
   "Couldn’t use the folder: {error}": "无法使用该文件夹：{error}",
   "Looking for changes…": "正在查找更改…",
