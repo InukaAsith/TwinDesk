@@ -67,7 +67,7 @@ void Chats::load() {
       c.group = x["group"].yes(), c.pic = x["pic"].yes(), c.reply = x["reply"].yes(), c.at = x["at"].num();
       if (!x["avatar"].s().empty()) c.avatar = std::make_shared<const std::string>(x["avatar"].s());
       for (const Json &i : x["items"].list()) if (isObject(i))
-        c.items.push_back({i["at"].num(), i["from"].s(), i["text"].s(), i["me"].yes(), i["local"].yes(), i["pic"].s(), i["ref"].s(), i["error"].s()});
+        c.items.push_back({i["at"].num(), i["from"].s(), i["text"].s(), i["me"].yes(), i["local"].yes(), i["pic"].s(), i["ref"].s(), i.has("error") ? std::optional<std::string>(i["error"].s()) : std::nullopt});
       l.push_back(std::move(c));
     }
     phones_.emplace_back(id, std::move(l));
@@ -78,7 +78,7 @@ Json Chats::json(const Item &i) {
   if (i.local) o.set("local", true);
   if (!i.pic.empty()) o.set("pic", i.pic);
   if (!i.ref.empty()) o.set("ref", i.ref);
-  if (i.pic == "failed" || !i.error.empty()) o.set("error", i.error);
+  if (i.error) o.set("error", *i.error);
   return o;
 }
 std::string Chats::text(const Phones &p) {

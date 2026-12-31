@@ -47,7 +47,8 @@ private:
     double at = 0;
     std::string from, text;
     bool me = false, local = false;
-    std::string pic, ref, error; // "": none
+    std::string pic, ref; // "": none
+    std::optional<std::string> error; // it failed once, with what the phone said
   };
   struct Conv {
     std::string key, app, appName, name, id;

@@ -28,7 +28,8 @@ struct World {
   }
   void settleOnce() {
     bool over = false;
-    for (keeper->after([&] { over = true; }); !over;) {
+    keeper->after([&] { over = true; });
+    while (!over) {
       std::unique_lock<std::mutex> g(lock);
       wake.wait(g, [&] { return !posts.empty(); });
       const auto f = std::move(posts.front());
