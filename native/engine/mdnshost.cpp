@@ -323,11 +323,11 @@ void MdnsHost::took(const S &b, const S &from, int port) {
   const bool alias = !own && held_ && shorter;
   if (!own && !alias && !service) return;
   // The address on the asker's network, else all of them.
-  std::vector<Iface> near, all = webnet::ipv4s();
-  for (const Iface &i : all) if (const uint32_t m = Ifaces::number(i.netmask); !((Ifaces::number(i.address) ^ Ifaces::number(from)) & m)) near.push_back(i);
-  const std::vector<S> ips = addresses(near.empty() ? all : near);
+  std::vector<Iface> nigh, all = webnet::ipv4s();
+  for (const Iface &i : all) if (const uint32_t m = Ifaces::number(i.netmask); !((Ifaces::number(i.address) ^ Ifaces::number(from)) & m)) nigh.push_back(i);
+  const std::vector<S> ips = addresses(nigh.empty() ? all : nigh);
   if (ips.empty()) return;
-  const S x = alias ? "" : services(kTtl), m = answer(alias ? alias_ : name_, ips, kTtl, x, x.empty() ? 0 : 2), via = near.empty() ? "" : near[0].address;
+  const S x = alias ? "" : services(kTtl), m = answer(alias ? alias_ : name_, ips, kTtl, x, x.empty() ? 0 : 2), via = nigh.empty() ? "" : nigh[0].address;
   if (port != kPort) return send(b.substr(0, 2) + m.substr(2), "", from, port); // someone who asks once, from another port: there, with its number
   if (!own && !alias) { // many may have an answer to this one: not all at once
     const auto id = std::make_shared<int>(0);
