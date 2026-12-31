@@ -38,7 +38,10 @@ put your branch in your row, push, begin. Your tool may add co-author or session
   what and why under your heading in *Handover*, and go on with a stand-in.
 - **Your files are new ones**, named in your job. In the shared ones (rule 3, `test/run.sh`, `tdstream.yml`) only add lines.
 - **Linux, Windows and the Mac**: the engine now builds on all three, so write for all three at once.
-- **Push finished steps, not every edit:** each push starts about 18 jobs, and GitHub runs few Macs at once. Run your own test here first.
+- **Push constantly** (the owner's word, 31 December: finished pieces sat unpushed for hours, and two were written again by somebody else). Commit and push to your
+  own branch after every piece or step that builds, **before** a long test run, and before you stop for any reason. Say in the commit or under *Handover* what isn't
+  tested yet: pushed doesn't mean ready to merge. Each push starts about 18 jobs on GitHub, which runs few Macs at once: put `[skip ci]` in the message of a push that's
+  only to keep the work safe, and leave it out when a step is done. Before you write something, `git fetch` and look on the others' branches whether it's there.
 - **In this file** change only your row and your heading in *Handover*. Say what was tested, what wasn't, what's next.
 - **Handing over:** merge `origin/native` in, test again, push, and write "ready to merge" under your heading. Main merges it. Don't push
   to `native` or `main`, don't open a pull request, don't release. Then go on with the next step of your job without waiting.
@@ -320,8 +323,8 @@ JavaScript and aren't counted. Claim one as in rule 1.
 | `send-to` | Send to, File Shelf, a QR code to share, Rezume, Explorer's menu (2500) | `*/sendto.js`, `windows/{explorer,shellmenu}.js`, `shared/{file-shelf,qrshare*,rezume-*,pad-share}.js` | `files-receive` | |
 | `alerts` | Pop-ups, what's shown over the screen, battery and other alerts, Flick (2500) | `*/hud.js`, `shared/{notifpop,callpop,*-alerts,flick-*}.js` | – | |
 | `history` | Chats, history, search, the timeline (1500) | `shared/{chats,histkeep,histkeeper,timeline,search-index}.js` | – | done: `native-history`. The timeline and the search box run in the page and stay as they are |
-| `debug` | The Debug tab, logs, a device's log on another (2600) | `shared/{debuglocal,meshdebug,devctl,applog,peerlogs,watchdog}.js` | – | `native-debug`: about four fifths written. Left: `devctl` (the other device's controls on Overview) with `appinfo`, `perf`, `devadb`, and `devlocal` of `iphone-apps`, which is its other half |
-| `debug` | The Debug tab, logs, a device's log on another (2600) | `shared/{debuglocal,meshdebug,devctl,applog,peerlogs,watchdog}.js` | – | `native-debug`: about four fifths written. Left: `devctl` (the other device's controls on Overview) with `appinfo`, `perf`, `devadb`, and `devlocal` of `iphone-apps`, which is its other half |
+| `debug` | The Debug tab, logs, a device's log on another (2600) | `shared/{debuglocal,meshdebug,devctl,applog,peerlogs,watchdog}.js` | – | done: `native-debug`, with `devlocal` of `iphone-apps`, its other half |
+| `debug` | The Debug tab, logs, a device's log on another (2600) | `shared/{debuglocal,meshdebug,devctl,applog,peerlogs,watchdog}.js` | – | done: `native-debug`, with `devlocal` of `iphone-apps`, its other half |
 | `several` | Several devices at once in the app: what ties the finished pieces together (about 4,700). **`hub` is done** (a session for each device whoever dialled, who's linked to whom, the selected one, introducing two that aren't linked: `hub.js`, `session.js`, `autojoin.js` and the registry of `mesh.js`; `test/hub.js` runs whole computers, C++ and today's in every mix). **Joined** (`appseveral`, `app.cpp`; `test/app-several.js`: three of the app on one computer): General › Multi-device switches it, `mesh/app.html` is its window, and the helper for several sides runs. Each device at once: pairing and introducing, the clipboard, files (now, or once it's back), copied files, screens both ways, sound, notifications, the deck, the map and the pointer over each side. Every phone has its screen, apps, wireless debugging, pointer and chats of its own at the same time (`test/app-phones.js`); the pages show the selected one, else the one that connected last; calls, messages, photos and files are that one's, and stay with a phone while it has a call (`phonehub-link.js`). Wi-Fi made when it's needed goes with the selected device. Left: `mesh-mgr`, `mesh-edges` (the matrix), `mesh-graph`, sharing a phone's screen through another computer, the Debug tab, what each may do with the others (`pairsync`) | `*/mesh/{hub,session,autojoin,main,ipc}.js`, `shared/{mesh,mesh-mgr,mesh-graph,mesh-edges}.js` | – | main: begun |
 | `system-bits` | The tray's menu, starting at login, the firewall, gamepads, KDE's own parts (about 2000) | `shared/traymenu.js`, `*/{autostart,login,firewall,gamepad}.js`, `linux/kde/*` | – | `native-system-bits`: being written; the tray’s menu, the Mac’s menu bar and the app’s words are done (`tray`, `words`) |
 
@@ -619,7 +622,8 @@ the log in today's files and words (`applog`), and the watchdog that starts a st
 
 ### wayland
 
-**Written, on `native-wayland`. Not ready to merge yet:** the whole test runs with the newest `native` in it, and GitHub's, are still to come.
+**Ready to merge: `native-wayland`**, with `native` as of `6e94eb55` in it. The engine's and the screen's whole tests pass here (two others' that go by the clock failed once beside other work and pass alone: `debuglocal`, `link`);
+Windows' and the Mac's compilers take it. GitHub's machines were still queued when this was written.
 
 - **KDE's moving** (`KdeMoves`, hooks at the top of `kdemoves.h`), one for the app and before every `AppWindows`, which gets it as `Hooks::kde` with `device` and
   `geometry`. `act("check")` at the start if moving is on, `suspend` when locked or asleep, `modeChanged` with the mouse's, `quit()` at the end.
@@ -692,11 +696,12 @@ Each piece that stops halfway: what's there, what isn't, where to go on. One hea
 
 ### phones
 
-**Where it stands (31 December 2026).** Written there, **but never pushed**: no branch on GitHub has them (looked at on 31 December), so nobody can join them until whoever wrote them pushes: `phonebackup`, `vcard`, `phoneout`, `phonetray`, `tether`, `phonenet`, `sockets`, `foldershare`,
-`shareserver`, `mounter`, `mirrorsave`, `androidfull`, `usbadb`, `phonemount`. Their rows under *Done* mean written and held against today's code on Linux, not joined to the app. The branch's
-suite is running again with the newest `native` in it; push follows, then GitHub's word on Windows and the Mac. Claimed, not begun: `cameras`, `iphone-cable`, `airplay`, `iphone-apps`.
+**Where it stands (31 December 2026).** **On GitHub now**, on `native-phones` (`7038af5b`, with `native` of `6e94eb55` in it): `phonebackup`, `vcard`, `phoneout`, `phonetray`, `tether`,
+`tetherrelay`, `phonenet`, `weburl`, `sockets`, `foldershare`, `shareserver`, `mounter`, `usbadb`, `phonemount`, `mirrorsave`, `androidfull`. Written and held against today's code on Linux; not joined to the app.
+**Written twice:** `appandroid.cpp` has its own screenshots, recordings and full app from GitHub, made while `mirrorsave` and `androidfull` weren't pushed. The app uses main's; what `mirrorsave` has
+besides is the disk on a thread of its own. Main decides which stays. **In progress:** `cameras`. After it `iphone-cable`, `airplay`, `iphone-apps`.
 
-Branch `native-phones`, with `native` merged in. What's in `native` already stands by itself; the newer pieces are **ready to merge** once the suite and GitHub have passed.
+Branch `native-phones`, with `native` merged in. What's in `native` already stands by itself; the newer pieces are **ready to merge** once GitHub has passed on Windows and the Mac. Part 1 of the suite passed on Linux (seed 412345) before `6e94eb55` was merged in, and is running again with it.
 
 - **Done:** `adb`, `program` (a program run once or for long, its output, a time limit; Node's `execFile` and `spawn`).
 - **Tested** (`test/adb.js`, in `run.sh` and `engine-mac`): against today's three `adb.js` with a stand-in for `adb`: 9,354 answers a run. The network
@@ -1014,9 +1019,8 @@ clipboards again, with a history on them.
 
 ### debug
 
-`applog`, `peerlogs`, `meshdebug`, `watchdog`, `debuglocal`, `debugdesk`: written (`native-debug`, with `native-share-pick`,
-`native-history`, `native-shell-mac` and `native` of 31 December in it). **Not ready to merge as a whole yet.**
-**Next step:** `devctl`, `devctl-mesh`, `appinfo`, `perf`, `devadb` and `devlocal`: read, nothing of them written. After that `web-host`, then `terminals`; neither is claimed yet.
+**Ready to merge** (`native-debug`, with `native` of 31 December, `6e94eb55`, in it): all of the row is written. `applog` and `watchdog` are in the app already.
+**Next:** `web-host`, then `terminals`.
 
 **For main:**
 
@@ -1028,14 +1032,21 @@ clipboards again, with a history on them.
 - One `DebugDesk`: `dbg.*` and `phone.dbg.res` go to `message`; the page's `debug` is `view()`, its questions `ask()`, its switches `next()`, kept
   through `debugging::normalize`; `LocalApi`'s `debug` hook is `api()` (reply with what it says). A verbose log that was on: `AppLog::verbose` at the start.
 - `PeerLogs`: `log.get` and `log.data` to `message`.
+- **Overview's controls:** one `DevLocal(loop, DevLocal::here(loop))`, its `System::note` a notification that stays (a click or Stop: `stopRinging()`; null: gone). One
+  `DevCtlSet`: `welcome` and `closed` for every device, also those connected already; `dev.do`, `dev.state` and `perf.ask` to `message`; the page's `devctl` is `act()`, its state
+  `view()`; `look()` when the window comes to the front and when another device is selected. `adb` is `Adb::shell` while `PhoneBridge` is ready. With one device `DevCtl` does by itself.
+  `outdated`: the words for the notification are `linux/mesh/main.js`'s, the features' in `appinfo::features()`. `perf`: `Perf(loop, Perf::here(Disk::run, the helper's
+  deckState on a Mac, DevLocal::batteryKnown))`, made with the first ask. `batteryNow()` and `power()` are for the mesh manager.
 
 **Tested on Linux** (with the checkers; the lines are in `run.sh`): each against today's classes in thousands of made-up steps, the files to the byte.
 Diagnostics with stand-ins for the system's programs that say anything, fail, are missing or are killed; updates sent in pieces, spoilt, sent twice, started
 over and installed. A program that really hangs: said, started again twice, the third time only ended.
-**From main (31 December):** merged; `applog` and `watchdog` are in the app (frozen on purpose under the real window on Linux: it started again by itself). The rest waits for several devices. For the
-owner: `test/debugdesk.js` with 40 rounds, seed 77, differs once: a phone that leaves while it's asked, `connected` false in today's and true in ours.
-**Not tested:** Windows and the Mac: CI builds and tests these pieces there (`engine-windows`, `debug-mac`), with `history` and `chats`, but no run has got to its
-end yet. The whole of `run.sh` since `native` was merged in. Two real computers; a Windows computer's own programs and scripts; a picture of the screen.
+**From main (31 December):** merged; `applog` and `watchdog` are in the app (frozen on purpose under the real window on Linux: it started again by itself). The rest waits for several devices.
+What `test/debugdesk.js` differed in with 40 rounds, seed 77, was its stand-in for the C++ side, which had the phone always connected: mended.
+**Overview's controls, tested** on Linux with the checkers: today's classes and ours in the same world, one device or three, all three systems, the system's programs saying anything, late or
+failing; 24 mistakes planted, all seen. Programs really started, a ringing really stopped with its player.
+**Not tested:** Windows and the Mac: CI builds and tests these pieces there (`engine-windows`, `debug-mac`), with `history` and `chats`, and Overview's controls (the Mac only), but no run
+with today's `native` in it has got to its end yet. A real ring, lock, Bluetooth or volume on any system. Two real computers; a Windows computer's own programs and scripts; a picture of the screen.
 
 ### keyring
 
