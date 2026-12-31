@@ -609,7 +609,7 @@ to the session's port, as that port is `web`'s; once for each connection, not fo
 
 ### updates
 
-`native-updates`. Three pieces, none of which knows the app:
+**Ready to merge** (`native-updates`; its tests pass on Linux, Windows and a real Mac, an app really swapped there and one that didn't start taken back). Three pieces, none of which knows the app:
 
 - `fetch.*`: a GET through what the system has for it (WinHTTP, NSURLSession, libcurl when it's there), so its certificates and proxy count.
   Each on a thread of its own, with the hash and the disk. Of use to others too (the phones' full app, languages).
