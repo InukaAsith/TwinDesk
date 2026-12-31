@@ -47,6 +47,13 @@ const PARTS = {
     if (process.platform !== 'win32') { fs.symlinkSync('f', path.join(tmp, 'l')); out(fs.readlinkSync(path.join(tmp, 'l')), fs.lstatSync(path.join(tmp, 'l')).isSymbolicLink(), fs.realpathSync(path.join(tmp, 'l')) === fs.realpathSync(f)); fs.chmodSync(f, 0o600); out(fs.statSync(f).mode.toString(8)); }
   },
   async web({ out, fs, path, tmp }) {
+    for (const [n, highWaterMark] of [[1, 1], [3, 0], [4, 2]]) { // a page's answer made as it's asked for
+      const asked = []; let i = 0;
+      const s = new ReadableStream({ async pull(c) { asked.push([i, c.desiredSize]); await 0; c.enqueue(new Uint8Array(2).fill(++i)); if (i >= n) c.close(); } }, { highWaterMark });
+      await new Promise((d) => setTimeout(d, 5)); const before = asked.length;
+      out(before, Buffer.from(await new Response(s, { status: 206 }).arrayBuffer()).toString('hex'), asked.map((x) => x[0]));
+    }
+    out(await new Response(new ReadableStream({ start(c) { c.enqueue(Buffer.from('he')); c.enqueue(Buffer.from('y')); c.close(); } })).text(), await new Response(new ReadableStream({ pull(c) { c.error(new Error('gone')); } })).text().catch((e) => e.message));
     const http = require('http'), agent = new http.Agent({ keepAlive: true }), got = [];
     const s = http.createServer((q, r) => { const b = []; q.on('data', (c) => b.push(c)); q.on('end', () => { got.push(`${q.method} ${q.url} ${Buffer.concat(b).length}`); if (q.url === '/slow') return; if (q.url === '/big') { r.writeHead(200, { 'Content-Type': 'x/y' }); for (let k = 0; k < 30; k++) r.write(Buffer.alloc(50000, k)); r.end(); return; } if (q.url === '/go') { r.writeHead(302, { Location: '/ok' }); r.end(); return; } r.setHeader('X-A', ['1', '2']); r.statusCode = q.url === '/ok' ? 200 : 404; r.end(JSON.stringify({ m: q.method, n: Buffer.concat(b).length, h: q.headers['x-t'] })); }); });
     await new Promise((d) => s.listen(0, '127.0.0.1', d)); const { port } = s.address(), u = `http://127.0.0.1:${port}`;
