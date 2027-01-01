@@ -297,6 +297,15 @@ jobs:
             $CXX -std=c++17 -O1 -g -Wall -Wextra -Werror -Wno-missing-field-initializers -fsanitize=address,undefined -fno-sanitize-recover=all relay.cpp loop.cpp web.cpp test/relay.cpp -o out/relay-test -lssl -lcrypto &&
             node test/relay.js out/relay-test 200 $(($(date +%s) % 1000000)))
           (cd native/engine && mkdir -p out &&
+            $CXX -std=c++17 -O1 -g -Wall -Wextra -Werror -Wno-missing-field-initializers -fsanitize=address,undefined -fno-sanitize-recover=all enginesview.cpp test/enginesview.cpp -o out/enginesview-test -lcrypto &&
+            node test/enginesview.js out/enginesview-test 1 $(($(date +%s) % 1000000)))
+          (cd native/engine && mkdir -p out &&
+            $CXX -std=c++17 -O1 -g -Wall -Wextra -Werror -Wno-missing-field-initializers -fsanitize=address,undefined -fno-sanitize-recover=all iphonebt.cpp test/iphonebt.cpp -o out/iphonebt-test -lcrypto &&
+            node test/iphonebt.js out/iphonebt-test 300 $(($(date +%s) % 1000000)))
+          (cd native/engine && mkdir -p out &&
+            $CXX -std=c++17 -O1 -g -Wall -Wextra -Werror -Wno-missing-field-initializers -fsanitize=address,undefined -fno-sanitize-recover=all phonemanage.cpp phoneapps.cpp sysapps.cpp test/phonemanage.cpp -o out/phonemanage-test -lcrypto &&
+            node test/phonemanage.js out/phonemanage-test 300 $(($(date +%s) % 1000000)))
+          (cd native/engine && mkdir -p out &&
             $CXX -std=c++17 -Wall -Wextra -Werror -Wno-missing-field-initializers -fsyntax-only apprezume.cpp &&
             $CXX -std=c++17 -Wall -Wextra -Werror -Wno-missing-field-initializers -fsyntax-only rzshelf.cpp &&
             $CXX -std=c++17 -O1 -w -c ../ada/ada.cpp -o out/ada-rz.o &&
