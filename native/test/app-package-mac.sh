@@ -40,4 +40,20 @@ if kill -0 "$pid" 2>/dev/null; then echo "App did not quit"; exit 1; fi
 wait "$pid"
 pid=
 if ps -axo command= | grep -F "$app/" | grep -v 'grep -F'; then echo "Process left behind"; exit 1; fi
-if grep -iE '\[page\]|error|failed|crashed|didn.t load|exception|sanitizer' "$out/log.txt"; then exit 1; fi
+if grep -iE '\[page\]|error|failed|crashed|didn.t load|exception|sanitizer' "$out/log.txt"; then
+  if grep -Fq '[discovery] send to 255.255.255.255 failed: EHOSTUNREACH' "$out/log.txt"; then
+    # Diagnose the runner separately. Even a failed probe does not excuse an app error.
+    route -n get 255.255.255.255 || true
+    python3 - <<'PROBE'
+import socket
+with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sock:
+    sock.setsockopt(socket.SOL_SOCKET, socket.SO_BROADCAST, 1)
+    try:
+        sock.sendto(b"", ("255.255.255.255", 47820))
+        print("Independent UDP broadcast accepted")
+    except OSError as e:
+        print("Independent UDP broadcast failed", e)
+PROBE
+  fi
+  exit 1
+fi
