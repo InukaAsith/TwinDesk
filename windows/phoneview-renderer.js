@@ -329,11 +329,16 @@
 
   let player = null;
   let actx = null;
+  // TwinDesk 4 plays the phone's sound itself while it comes by the sound lane; here it's only for a recording then.
+  let elsewhere = false;
+  let speakers = null;
+  const unheard = () => elsewhere && !(recorder && recorder.recording());
   async function startAudio() {
     actx = new AudioContext({ sampleRate: 48000, latencyHint: 'interactive' });
     await actx.audioWorklet.addModule('pcm-worklet.js');
     player = new AudioWorkletNode(actx, 'pcm-player', { outputChannelCount: [2] });
-    player.connect(actx.destination);
+    speakers = new GainNode(actx, { gain: elsewhere ? 0 : 1 });
+    player.connect(speakers).connect(actx.destination);
     await micSink();
     if (actx.state === 'suspended') await actx.resume(); // never left waiting for a click
   }
@@ -358,6 +363,7 @@
       if (!startAudio.started) startAudio.started = startAudio().catch((e) => console.warn('audio', e.message));
       return;
     }
+    if (unheard()) return;
     const u8 = d instanceof Uint8Array ? d : new Uint8Array(d);
     const s16 = new Int16Array(u8.buffer, u8.byteOffset, u8.byteLength >> 1);
     const f = new Float32Array(s16.length);
@@ -385,10 +391,16 @@
     play(f);
   };
   api.on('netaudio', (m) => {
+    if (typeof m.line === 'boolean') {
+      elsewhere = m.line;
+      if (speakers) speakers.gain.value = elsewhere ? 0 : 1;
+      return;
+    }
     if (!player) {
       if (!startAudio.started) startAudio.started = startAudio().catch((e) => console.warn('audio', e.message));
       return;
     }
+    if (unheard()) return;
     for (const b64 of m.p) {
       const bin = atob(b64);
       const u8 = new Uint8Array(bin.length);

@@ -38,6 +38,15 @@ object TdNative {
     external fun shareStats(h: Long, out: LongArray) // bits a second, ms since the other side was heard (-1: never)
     external fun shareHeard(h: Long, ms: Int): ByteArray? // the next thing the computer said there, or null after that long
     external fun shareClose(h: Long) // no other call may still be running
+
+    // The sound lane (SoundLane.kt), native/screen/android/lane.cpp.
+    external fun laneHear(key: ByteArray, ms: Int, hold: Int): Long // a computer's sound, played here; 0: it can't
+    external fun laneSay(key: ByteArray): Long // this phone's, there
+    external fun lanePort(h: Long): Int
+    external fun laneTo(h: Long, ip: String, port: Int): Boolean
+    external fun lanePush(h: Long, data: java.nio.ByteBuffer, bytes: Int) // direct: 48 kHz stereo, 16 bits
+    external fun laneStats(h: Long, out: LongArray) // ms since the other side was heard (-1: never), packets that came
+    external fun laneClose(h: Long)
 }
 
 // Everything here is on the main thread.

@@ -114,6 +114,19 @@ int main() {
     }
   }
   is("RTCP", ok);
+  { // sound at once: what comes after a lost packet isn't held back, each is given once, also the late one
+    Assembler a(Codec::Opus);
+    a.atOnce = true;
+    std::vector<uint32_t> got;
+    a.onFrame = [&](Assembler::Frame &&f) { got.push_back(f.time); };
+    const auto add = [&](unsigned n) {
+      const Bytes b = packet(96, false, n, n, Bytes(20, 'x'));
+      Rtp p;
+      if (p.parse(b)) a.add(p, n);
+    };
+    for (const unsigned n : {1, 2, 4, 5, 3, 5, 3, 6}) add(n);
+    is("sound at once", got == std::vector<uint32_t>{1, 2, 4, 5, 3, 6});
+  }
   for (const Codec c : {Codec::H264, Codec::H265, Codec::Opus}) {
     Assembler a(c);
     for (int n = 0; n < 60000; n++) {

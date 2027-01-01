@@ -509,17 +509,24 @@
   // ---- gamepad ----
   const padKey = (id) => (opts.pad && opts.pad[id]) || '';
 
-  // As a real gamepad: its whole state (remote.pad) on change, at most every 8 ms (33 through Bluetooth).
+  // As a real gamepad: its whole state (remote.pad) on change. A button or a trigger goes at once; the sticks at most every 4 ms,
+  // 8 where the app has no lane for them (TD.padState), 33 for everything through Bluetooth.
   const BIT = { a: 0, b: 1, x: 2, y: 3, lb: 4, rb: 5, back: 6, start: 7, l3: 8, r3: 9, up: 10, down: 11, left: 12, right: 13, ps: 14, touch: 15 };
   const gp = { b: 0, lx: 0, ly: 0, rx: 0, ry: 0, lt: 0, rt: 0 };
   let turning = [0, 0, 0], tilt = [0, 1, 0], finger = null; // a DualShock's: degrees a second, g, and [x, y] on its touchpad
-  let padSent = 0, padTimer = 0;
+  const laned = typeof TD.padState === 'function';
+  const padDown = () => `${gp.b} ${gp.lt > 0} ${gp.rt > 0}`;
+  let padSent = 0, padTimer = 0, padWas = '0 false false';
   function padSend() {
+    const slow = opts.ble && !opts.bt, now = !slow && !opts.bt && padDown() !== padWas;
+    if (now) { clearTimeout(padTimer); padTimer = 0; }
     if (padTimer) return;
-    const wait = (opts.ble && !opts.bt ? BLE_MS : 8) - (performance.now() - padSent);
+    const wait = now ? 0 : (slow ? BLE_MS : laned && !opts.bt ? 4 : 8) - (performance.now() - padSent);
     if (wait > 0) { padTimer = setTimeout(() => { padTimer = 0; padSend(); }, wait); return; }
     padSent = performance.now();
+    padWas = padDown();
     if (opts.bt) TD.pad(gp.b, gp.lx, gp.ly, gp.rx, gp.ry, gp.lt, gp.rt);
+    else if (laned) TD.padState(gp.b, gp.lx, gp.ly, gp.rx, gp.ry, gp.lt, gp.rt, gyro, ...turning, ...tilt, ...(finger || [-1, -1]));
     else send(gyro ? { t: 'remote.pad', ...gp, g: turning, a: tilt, ...(finger ? { tp: finger } : {}) } : { t: 'remote.pad', ...gp });
   }
   function padSet(k, v, k2, v2) { // one value, or a stick's two
@@ -748,7 +755,7 @@
     hwFrame = 0;
     const pads = navigator.getGamepads ? [...navigator.getGamepads()].filter((g) => g && g.connected) : [];
     const g = pads.find((x) => x.mapping === 'standard') || pads[0];
-    // nativePad: the app itself sends this controller (iPhone, Remote.swift), so not from here too.
+    // nativePad: the app itself sends this controller (iPhone: Remote.swift; Android: PadInput.kt), so not from here too.
     if (opts.mode !== 'gamepad' || editing || !g || opts.nativePad === true) { hwRelease(); if (pads.length) hwFrame = requestAnimationFrame(hwPoll); return; }
     HW.forEach((id, i) => {
       const btn = g.buttons[i];

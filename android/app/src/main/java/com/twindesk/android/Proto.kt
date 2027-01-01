@@ -92,6 +92,7 @@ object Proto {
         const val PHONE_CAMERA = "phone.camera"
         const val PHONE_SOUND_WANT = "phone.sound.want"
         const val PHONE_SOUND = "phone.sound"
+        const val PHONE_SOUND_LANE = "phone.sound.lane" // {port, key, ms} to the computer, {port} back
         const val PHONE_SOUND_STATE = "phone.sound.state"
         const val PEER_SOUND = "peer.sound"
         const val PEER_SOUND_WANT = "peer.sound.want"
@@ -121,6 +122,7 @@ object Proto {
         const val DECK_ARRANGE = "deck.arrange"
         const val REMOTE_HELLO = "remote.hello"
         const val REMOTE_STATE = "remote.state"
+        const val REMOTE_LANE = "remote.lane" // the gamepad's own lane (PadLane.kt)
         const val REMOTE_RELEASE = "remote.release"
         // ReZume (Rezume.kt, shared/rezume.js)
         const val RZ_POLICY = "rz.policy"
@@ -156,6 +158,7 @@ object Proto {
         const val NET_JOINED = "net.joined"
         const val NET_RELEASE = "net.release"
         const val NET_HOTSPOT = "net.hotspot"
+        const val NET_FAST = "net.fast" // a direct link for big files only (FastWifi.kt)
         const val NET_LAN = "net.lan" // phone->computer: this phone's own Wi-Fi is back while it hosts a fallback link
         const val DRAG_START = "drag.start"
         // Calls, Messages and Media on the computer (Hub.kt, shared/phonehub.js)

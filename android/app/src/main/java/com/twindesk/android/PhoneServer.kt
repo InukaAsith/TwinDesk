@@ -6,7 +6,7 @@
 // It takes the words and speaks the packets that the computer's side already speaks with scrcpy-server, so either can do the work; the code
 // is our own. The picture goes over TdStream (ScreenEncoder.kt), and through adb's socket until and unless that gets through.
 //   stdin: the key for TdStream (64 hex digits, or an empty line: none), then held open; when it closes this ends.
-//   stdout: "TDSTREAM <port> hands": what it's told on the third socket it also takes there ('W', the word's number, the word:
+//   stdout: "SOUND <port> <ms>": its sound goes there too, by the sound lane. "TDSTREAM <port> hands": what it's told on the third socket it also takes there ('W', the word's number, the word:
 //   InOrder.kt); whatever else is for the log.
 // What it can't do here (cameras, sound before Android 12) it says, and ends: the computer starts scrcpy-server then.
 package com.twindesk.android
@@ -72,6 +72,12 @@ object PhoneServer {
             val port = screen.encoder.open(ByteArray(32) { key.substring(it * 2, it * 2 + 2).toInt(16).toByte() })
             if (port != 0) println("TDSTREAM $port" + if (control) " hands" else "")
         }
+        // Its sound by the sound lane as well (docs/protocol.md): a key of its own, as the picture's may not be used twice.
+        val sound = if (audio) ShellSound(phone) else null
+        if (sound != null && key.length == 64 && (o["audio_source"] ?: "output") == "output") {
+            val port = sound.lane(java.security.MessageDigest.getInstance("SHA-256").digest("twindesk phone sound $key".toByteArray()))
+            if (port != 0) println("SOUND $port ${ShellSound.LANE_MS}")
+        }
         // One connection after the other, in this order; the first is told a byte that means nothing, as adb takes connections before we do.
         val door = LocalServerSocket("scrcpy_" + o["scid"])
         var first = true
@@ -106,7 +112,7 @@ object PhoneServer {
                 }
             }
         }
-        if (a != null) kotlin.concurrent.thread(name = "td-server-sound") { gone { ShellSound(phone).send(DataOutputStream(a.outputStream), o["audio_codec"] != "raw", o["audio_source"] ?: "output") } }
+        if (a != null) kotlin.concurrent.thread(name = "td-server-sound") { gone { sound!!.send(DataOutputStream(a.outputStream), o["audio_codec"] != "raw", o["audio_source"] ?: "output") } }
         if (c != null && hands != null) {
             if (o["clipboard_autosync"] != "false") hands.watchClipboard()
             kotlin.concurrent.thread(name = "td-server-words") { gone { hands.read(DataInputStream(c.inputStream.buffered())) } }

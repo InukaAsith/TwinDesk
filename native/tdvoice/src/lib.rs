@@ -1,5 +1,6 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
 //! include/tdvoice.h: WebRTC's audio processing (sonora, its port to Rust, BSD) as Chromium sets it up for a microphone.
+extern crate tdstream as _; // in this library too (Cargo.toml)
 use sonora::config::{AdaptiveDigital, EchoCanceller, GainController2, HighPassFilter, NoiseSuppression, NoiseSuppressionLevel};
 use sonora::{AudioProcessing, Config, StreamConfig};
 

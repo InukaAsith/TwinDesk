@@ -8,6 +8,8 @@
 #include "disk.h"
 #include "http.h"
 #include "json.h"
+#include <algorithm>
+#include <deque>
 
 namespace td {
 
@@ -110,7 +112,14 @@ public:
   bool usable2() { return !broken2() && resumable(); }
   bool resumable();
   int parallel() { return usable() ? 4 : 1; }
-  int parallelFor(int64_t size) { return !usable() ? 1 : size < 1024 * 1024 ? 16 : 4; }
+  // Files of this size at once. As many as the link carries in about a second, so a slow one isn't flooded: more go no faster there, they
+  // only hold everything else up. One big one has 4 connections of its own.
+  int parallelFor(int64_t size) {
+    if (!usable()) return 1;
+    if (size > 8 * 1024 * 1024 && usable2()) return 1;
+    return int(std::max<int64_t>(1, std::min<int64_t>(size < 1024 * 1024 ? 16 : 4, std::max<int64_t>(4 * 1024 * 1024, speed()) / std::max<int64_t>(size, 1))));
+  }
+  int64_t speed(); // what went out lately, bytes a second
   Json describe();
   void sentChunk();
 
@@ -127,6 +136,8 @@ public:
   static PlainWay parsePlain(const Json &welcome);
 
 private:
+  void went(int64_t n);
+  std::deque<std::pair<int64_t, int64_t>> went_; // when, bytes: the last 4 s
   struct Source;
   struct Out;
   struct In;

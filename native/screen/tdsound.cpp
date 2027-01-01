@@ -4,21 +4,25 @@
 // One program for them all: it captures once, and what it plays itself stays out of that. It ends when its stdin does.
 //   told  open, close (this device's), audio.offer, audio.answer, audio.ice, audio.stop, start-send {session, label, ice}, stop-send, stop-all, volume, route
 //   told  without an id: own {outs, label} (Audio › This device: what's captured on more of its speakers too, never the default one; none: off), speakers
+//   told  audio.offer and start-send with `at`, the other side's address: by the sound lane (soundlane.h), where it has one too. An offer says
+//         it as `lane {port, key, ms}` beside its sdp, and is answered with {lane: true}; audio.ice {lane: {port}} is where the one that plays is.
 //   told  {mic: …}: Audio › Microphone (mic.h, not Windows); says the same way, {mic: {ready}} first
 //   told  {call: …}: a phone's call (mic.h, not Windows); says the same way
 //   says  own {error}, speakers {outs}; of a device {ready}, audio.offer, audio.answer, audio.ice, {receiving, sending, error, info: {outs, lat}}
 #include "../tdrtc/peer.h"
 #include "mic.h"
+#include "soundlane.h"
 #include "soundouts.h"
 #include <iostream>
 #include <mutex>
+#include <openssl/rand.h>
 #include <thread>
 
 using namespace td;
 
 namespace {
 
-constexpr int kFrame = 20; // ms in a packet, as Chromium's
+constexpr int kFrame = 10; // ms in a packet of WebRTC's; the lane's are shorter
 
 rtc::Peer::Limits limits() { return {400000, 200000, 1000000}; }
 
@@ -106,6 +110,12 @@ private:
     int64_t time = -1; // receiving: the last packet's, counted on past 32 bits
     int timer = 0;
     std::unique_ptr<SoundEncoder> enc; // sending
+    Json asked; // sending: start-send; receiving: the offer
+    std::shared_ptr<SoundLane> lane;
+    std::unique_ptr<SoundEncoder> laneEnc;
+    bool laneOn = false; // it's the one in use
+    std::atomic<bool> laneTo{false}, rtcTo{false}; // sending: there's someone to encode it for
+    int64_t since = 0;
   };
   using SidePtr = std::shared_ptr<Side>;
 
@@ -128,7 +138,8 @@ private:
     if (!s) return;
     if (s->timer) loop_.cancel(s->timer);
     if (s->enc) capture_.remove(s.get());
-    s->peer->close();
+    s->lane.reset();
+    if (s->peer) s->peer->close();
     s.reset();
   }
 
@@ -136,6 +147,48 @@ private:
 
   void offer(const Json &m) {
     closeRecv();
+    if (!join(m)) offered(m);
+  }
+  // By the lane. false: it can't be.
+  bool join(const Json &m) {
+    SoundLane::Key key;
+    const Json &l = m["lane"];
+    const int port = l["port"].i(), ms = l["ms"].i();
+    if (port <= 0 || port > 65535 || ms < 2 || ms > 60 || m["at"].s().empty() || !laneKey(l["key"].s(), key)) return false;
+    auto s = std::make_shared<Side>();
+    s->session = m["session"], s->asked = m, s->since = soundClock();
+    outs_.play(); // what comes is heard from the first packet on
+    s->lane = std::make_shared<SoundLane>(key, [this](int64_t time, const uint8_t *b, size_t n) { outs_.feed(time, b, n); }, ms);
+    if (!s->lane->to(m["at"].s(), uint16_t(port))) return s->lane.reset(), outs_.stop(), false;
+    recv_ = s;
+    say(Json{{"t", "audio.ice"}, {"dir", "m2w"}, {"session", s->session}, {"lane", Json{{"port", s->lane->port()}}}});
+    look(s.get());
+    return true;
+  }
+  // Is it there? Said once it is; else it's WebRTC after all.
+  void look(Side *s) {
+    s->timer = loop_.after(s->laneOn ? 500 : 50, [this, s] {
+      const int64_t now = soundClock();
+      if (!s->laneOn && s->lane->heard() <= kLaneGone) { // not its sound: nothing may be playing yet
+        s->laneOn = s->on = true;
+        say(Json{{"t", "audio.answer"}, {"dir", "m2w"}, {"session", s->session}, {"lane", true}});
+        error_.clear();
+        outs_.measure(s->lane->rtt()), report();
+      } else if (!s->laneOn && now - s->since > kLaneWait * 1000) {
+        const Json m = s->asked;
+        closeRecv();
+        if (m["sdp"].s().empty()) return; // it has no other way here
+        return offered(m);
+      } else if (s->laneOn && s->lane->heard() > kLaneGone) { // the one that sends begins anew
+        if (std::exchange(s->on, false)) report();
+      } else if (s->laneOn && now - s->since > 2000000) {
+        s->since = now, s->lane->tell();
+        if (!std::exchange(s->on, true) | outs_.measure(s->lane->rtt())) report();
+      }
+      look(s);
+    });
+  }
+  void offered(const Json &m) {
     recv_ = make(m, "m2w");
     Side *s = recv_.get();
     s->peer->add(false, false, {rtc::Codec::Opus});
@@ -173,17 +226,30 @@ private:
 
   // ---- here → the other computer ----
 
-  void startSend(const Json &m) {
+  void startSend(Json m) { // m may be send_'s own
     stopSend();
     send_ = make(m, "w2m");
     Side *s = send_.get();
+    s->asked = m;
     const std::weak_ptr<Side> weak = send_;
+    Json lane;
+    if (SoundLane::Key key; !m["at"].s().empty() && RAND_bytes(key.data(), int(key.size())) == 1) {
+      auto l = std::make_shared<SoundLane>(key);
+      if (l->ok()) {
+        s->laneEnc = std::make_unique<SoundEncoder>(kLaneMs, [l](int64_t, const uint8_t *b, size_t n) { l->send(b, n); });
+        s->laneEnc->bitrate(l->bits());
+        s->lane = l, lane = Json{{"port", l->port()}, {"key", laneHex(key)}, {"ms", kLaneMs}};
+      }
+    }
     s->enc = std::make_unique<SoundEncoder>(kFrame, [this, weak](int64_t time, const uint8_t *b, size_t n) {
       loop_.post([weak, time, d = rtc::Bytes(reinterpret_cast<const char *>(b), n)] {
         if (const auto s = weak.lock(); s && s->on) s->peer->send(0, d, time * 125 / 6);
       });
     });
-    const bool captured = capture_.add(s, m["label"].s(), [e = s->enc.get()](const float *b, size_t n) { e->push(b, n, soundClock()); }, [this, s, alive = alive_](const std::string &why) {
+    const bool captured = capture_.add(s, m["label"].s(), [e = s->enc.get(), l = s->laneEnc.get(), s](const float *b, size_t n) {
+      if (l && s->laneTo) l->push(b, n, soundClock());
+      if (s->rtcTo) e->push(b, n, soundClock());
+    }, [this, s, alive = alive_](const std::string &why) {
       if (!*alive || send_.get() != s) return;
       stopSend();
       error_ = "Sending this computer’s sound: " + why;
@@ -192,14 +258,32 @@ private:
     if (!captured) return;
     s->peer->add(false, true, {rtc::Codec::Opus});
     s->peer->onState = [this, s](rtc::Peer::State x) {
-      if (send_.get() == s) s->on = x == rtc::Peer::Connected, report();
+      if (send_.get() == s && !s->laneOn) s->on = x == rtc::Peer::Connected, report();
     };
-    say(Json{{"t", "audio.offer"}, {"dir", "w2m"}, {"session", s->session}, {"sdp", s->peer->offer()}});
+    Json o{{"t", "audio.offer"}, {"dir", "w2m"}, {"session", s->session}, {"sdp", s->peer->offer()}};
+    if (lane) o.set("lane", lane);
+    say(o);
     error_.clear();
   }
   void answer(const Json &m) {
     if (!send_ || m["session"].text() != send_->session.text()) return;
+    Side *const s = send_.get();
+    if (m["lane"].yes() && s->lane) { // by it alone from now on
+      s->laneOn = s->on = true, s->rtcTo = false;
+      s->peer->close();
+      watch(s);
+      return report();
+    }
+    s->laneTo = false, s->rtcTo = true;
     if (!send_->peer->accept(m["sdp"].s())) error_ = "Sending this computer’s sound: the answer can’t be used", report();
+  }
+  // The lane went quiet (the other one slept, or is on another network now): offered anew, both ways.
+  void watch(Side *s) {
+    s->timer = loop_.after(500, [this, s] {
+      if (s->lane->heard() > kLaneGone) return startSend(s->asked);
+      s->laneEnc->bitrate(s->lane->bits());
+      watch(s);
+    });
   }
   void stopSend() {
     close(send_);
@@ -208,7 +292,12 @@ private:
 
   void ice(const Json &m) {
     const SidePtr &s = m["dir"].is("m2w") ? recv_ : send_;
-    if (s && m["session"].text() == s->session.text()) s->peer->candidate(m["candidate"]["candidate"].s());
+    if (!s || m["session"].text() != s->session.text()) return;
+    if (const int port = m["lane"]["port"].i(); m.has("lane")) {
+      if (s == send_ && s->lane && port > 0 && port < 65536 && s->lane->to(s->asked["at"].s(), uint16_t(port))) s->laneTo = true;
+      return;
+    }
+    if (s->peer) s->peer->candidate(m["candidate"]["candidate"].s());
   }
 
   Loop &loop_;

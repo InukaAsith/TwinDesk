@@ -50,6 +50,8 @@ public:
     std::vector<std::string> relays; // where the relay's jar may be
     // own: its picture over TdStream, as NativeScreen's take. host: the phone's address, for a serial that doesn't tell it. May be missing.
     std::function<std::shared_ptr<PhoneLine>(const std::string &host, int port, const std::string &key, std::function<void(std::string_view)> bytes, std::function<void()> gone)> take;
+    // own: its sound by the sound lane too (docs/protocol.md), played there for as long as what comes back lives. May be missing.
+    std::function<std::shared_ptr<void>(const std::string &host, int port, int ms, const std::string &key)> sound;
     std::string host;
   };
   Scrcpy(Loop &loop, Adb &adb, std::string serial, Options o, Hooks h);
@@ -155,6 +157,7 @@ private:
   // The phone's TwinDesk. apk_: where it is; secret_: TdStream's key; tds_: what receives it, in_: its packets.
   std::string apk_, secret_;
   bool own_ = false, up_ = false;
+  std::shared_ptr<void> hear_; // its sound, by the sound lane
   std::shared_ptr<PhoneLine> tds_;
   bool hands_ = false; // the phone listens there too
   uint32_t told_ = 0; // words that went on the control connection

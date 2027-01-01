@@ -601,6 +601,7 @@ Json settings::normalize(const Json &s, bool win) {
     for (const char ch : net["iface"].s()) if (iface.size() < 32 && (alnum(ch) || (ch && strchr("_.:@-", ch)))) iface += ch;
     k.set("keepWifi", yes(net["keepWifi"])), k.set("iface", iface);
   }
+  if (off(net["filesDirect"])) k.set("filesDirect", true); // only the C++ engine has it (fastlink.h)
   o.set("net", k);
   o.set("mount", Json{{"on", off(s["mount"]["on"])}});
   o.set("drive", drive(s["drive"], win));

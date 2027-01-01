@@ -20,6 +20,7 @@
 
 namespace td {
 
+class Child;
 class AppAndroid {
 public:
   using Back = std::function<void(const Json &m, const std::string &id)>; // KvmInput's Bridge
@@ -153,6 +154,9 @@ private:
   NativeScreens natives_;
   std::unique_ptr<PhoneKey> finger_; // Windows Hello opens it
   std::unique_ptr<PhoneBridge> bridge_;
+  void soundLane(const Json &m);
+  std::unique_ptr<Child> lane_; // plays its sound
+  std::string laneNow_;
   std::unique_ptr<PhoneViews> views_;
   std::unique_ptr<AdbQr> code_;
   Json qrState_;

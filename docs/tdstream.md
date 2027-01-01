@@ -39,6 +39,7 @@ One UDP socket, each lane with its own AES-256-GCM keys and packet numbers:
 - A phone's screen and apps at 30, 60 or 120 a second (Mirroring › Frame rate, `phone.fps`). `EncodePace.kt` decides which pictures go into
   the phone's encoder: the rate asked for, and never more than two or three inside at once, so an encoder that can't keep up gets the
   newest picture and not a queue. An app's own display says it has that many Hz (Android 14), or its apps draw 60.
+- Sound without a picture, and a phone's: the sound lane in [protocol.md](protocol.md).
 - No clock and no sockets in the core, so the tests run a minute of sharing in a moment.
 
 `cargo run --release --example bench` in `native/tdstream` prints the measurements. They leave out capture,

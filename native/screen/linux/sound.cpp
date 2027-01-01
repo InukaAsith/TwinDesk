@@ -9,7 +9,8 @@ namespace td {
 
 namespace {
 
-constexpr uint32_t kPiece = 48000 / 100 * 8; // 10 ms
+constexpr uint32_t kPiece = 48000 / 200 * 8; // 5 ms
+constexpr uint32_t kMostPieces = 8; // 40 ms: a speaker that keeps running dry with less gets up to this much at once
 const pa_sample_spec kSpec{PA_SAMPLE_FLOAT32LE, kSoundRate, 2};
 
 // PulseAudio's thread and connection; everything of it under its lock.
@@ -79,6 +80,7 @@ public:
     pa_stream_set_state_callback(stream_, nullptr, nullptr);
     pa_stream_set_write_callback(stream_, nullptr, nullptr);
     pa_stream_set_read_callback(stream_, nullptr, nullptr);
+    pa_stream_set_underflow_callback(stream_, nullptr, nullptr);
     pa_stream_disconnect(stream_);
     pa_stream_unref(stream_);
   }
@@ -96,6 +98,7 @@ public:
     const auto timing = PA_STREAM_ADJUST_LATENCY | PA_STREAM_AUTO_TIMING_UPDATE | PA_STREAM_INTERPOLATE_TIMING;
     if (pull_) {
       a.tlength = kPiece * 2, a.minreq = kPiece;
+      pa_stream_set_underflow_callback(stream_, [](pa_stream *, void *me) { static_cast<Stream *>(me)->dry(); }, this);
       pa_stream_set_write_callback(stream_, [](pa_stream *, size_t n, void *me) { static_cast<Stream *>(me)->write(n); }, this);
       // On a speaker that was picked it stays: ours on the default one follow it, moved by loopback.cpp.
       return pa_stream_connect_playback(stream_, device, &a, pa_stream_flags_t(timing | (device ? PA_STREAM_DONT_MOVE : PA_STREAM_NOFLAGS)), nullptr, nullptr) >= 0;
@@ -110,7 +113,20 @@ private:
     dead_ = true;
     if (failed_) failed_(pa_strerror(pa_context_errno(server_->context)));
   }
+  // It ran dry: this computer is busy, or its sound card takes more at once. Twice within ten seconds: more is kept ready from now on.
+  void dry() {
+    const int64_t now = soundClock();
+    if (!written_ || now - began_ < 1000000) return; // it only begins
+    if (now - dryAt_ > 10000000) return void(dryAt_ = now);
+    if (now - dryAt_ < 50000 || pieces_ >= kMostPieces) return;
+    dryAt_ = 0, pieces_ *= 2;
+    pa_buffer_attr a;
+    memset(&a, 0xff, sizeof a);
+    a.tlength = kPiece * pieces_, a.minreq = kPiece * pieces_ / 2;
+    if (auto *o = pa_stream_set_buffer_attr(stream_, &a, nullptr, nullptr)) pa_operation_unref(o);
+  }
   void write(size_t n) {
+    if (!written_) written_ = true, began_ = soundClock();
     while (n >= 8) {
       void *b = nullptr;
       size_t len = n;
@@ -152,6 +168,9 @@ private:
   const std::function<void(const std::string &)> failed_;
   pa_stream *stream_ = nullptr;
   std::atomic<bool> dead_{false};
+  uint32_t pieces_ = 2;
+  bool written_ = false;
+  int64_t began_ = 0, dryAt_ = -1000000000;
 };
 
 class Pulse final : public SoundSystem {
