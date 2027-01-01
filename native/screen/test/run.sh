@@ -16,6 +16,7 @@ else
   ${CXX:-c++} -std=c++17 -O1 -Wall -Wextra test/pixels.cpp -o out/pixels -lX11
   $cc test/penx11.cpp -o out/penx11-test -lX11 -lXi -lXtst -pthread
   $cc test/pace.cpp -o out/pace-test
+  $cc test/settle.cpp -o out/settle-test
   # The Android viewer against a decoder that isn't there.
   $cc -Itest/ndk -I../tdstream/include $(for d in "${JAVA_HOME:-/usr/lib/jvm/default-java}" /usr/lib/jvm/*; do [ ! -e "$d/include/jni.h" ] || { echo "-isystem $d/include -isystem $d/include/linux"; break; }; done) -DVIEW='"../android/view.cpp"' test/androidview.cpp ../tdstream/target/release/libtdstream.a -o out/androidview-test -pthread
 fi
@@ -37,13 +38,14 @@ for which in tds rtc; do
   if [ "$(uname)" = Darwin ]; then node test/both.js $which out/both-test out/tdscreen || bad=1 # one screen there: ending one's capture interrupts the other's
   else node test/both.js $which out/both-test out/tdscreen $pixels & ids="$ids $!"; fi
 done
-[ -z "$pixels" ] || { out/pace-test && out/androidview-test & ids="$ids $!"; }
+[ -z "$pixels" ] || { out/settle-test && out/pace-test & ids="$ids $!"; }
 [ -z "$pixels" ] || { xvfb-run -a out/penx11-test & ids="$ids $!"; }
 [ -z "$pixels" ] || { xvfb-run -a -s "-screen 0 1280x720x24" node ../engine/test/engine.js out/engine-app out/both-test out/tdscreen & ids="$ids $!"; }
 # With today's app: ELECTRON=<path to electron>, on Linux.
 [ -z "$ELECTRON" ] || [ -z "$pixels" ] || { node test/today.js "$ELECTRON" out/both-test out/tdscreen $pixels & ids="$ids $!"; }
 for id in $ids; do wait "$id" || bad=1; done
-# Sound, on Linux: when nothing else runs, as it looks at how late things are.
+# The Android viewer and sound, on Linux: when nothing else runs, as they look at how late things are.
+[ -z "$pixels" ] || out/androidview-test || bad=1
 [ -z "$pixels" ] || { out/sound-test && node test/sound.js out/tdsound $ELECTRON; } || bad=1
 [ -z "$pixels" ] || node test/mic.js out/tdsound || bad=1
 exit $bad
