@@ -152,7 +152,7 @@ private:
   std::unique_ptr<Run> run_;
   std::set<std::shared_ptr<Ask>> asks_;
   std::map<std::string, int64_t> tried_; // "<udid> <bundle>": when an automatic refresh last started
-  bool keptRead_ = false, reading_ = false;
+  bool keptRead_ = false, reading_ = false, owed_ = false; // owed_: whether an app has run out is said once the vault has answered
   Json kept_; // udid → state
   std::vector<Then> waits_; // for the vault
   int possible_ = -1, needNo_ = 0; // possible_: -1 not known yet

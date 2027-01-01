@@ -32,18 +32,22 @@ function look(at) {
   return JSON.stringify(o.sort());
 }
 let trail = [], steps = 0;
+let apart = false; // a file was begun as a second went by: the two may have it under another second, and so under another number
+const named = (x) => (apart ? x.replace(/then \d+(?=\.)/g, 'then') : x);
 const both = async (say, s, there = s) => {
   steps++;
   trail.push(s);
+  const second = () => Math.floor(Date.now() / 1000), at = second();
   child.stdin.write(JSON.stringify(there) + '\n');
   await tick(); await tick();
   const l = await lines.next();
   if (l.done) die('the program ended');
-  const a = clean(say()), b = clean(JSON.parse(l.value));
+  if (['begin', 'shot'].includes(s[0]) && second() !== at) apart = true;
+  const a = named(clean(say())), b = named(clean(JSON.parse(l.value)));
   if (a !== b) die(`different (seed ${seed}):\n js  ${a}\n c++ ${b}\n${trail.slice(-8).map((x) => JSON.stringify(x).slice(0, 300)).join('\n')}`);
 };
 const same = () => { if (look(homes[0]) !== look(homes[1])) die(`different folders (seed ${seed}):\n js  ${look(homes[0])}\n c++ ${look(homes[1])}\n${trail.slice(-10).map((x) => JSON.stringify(x).slice(0, 300)).join('\n')}`); };
-const fresh = () => { for (const h of homes) { fs.rmSync(h, { recursive: true, force: true }); fs.mkdirSync(h); } trail = []; };
+const fresh = () => { for (const h of homes) { fs.rmSync(h, { recursive: true, force: true }); fs.mkdirSync(h); } trail = []; apart = false; };
 
 const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64');
 async function saves() {

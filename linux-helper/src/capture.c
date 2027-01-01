@@ -54,12 +54,13 @@ static int nEdgeZ = -1, nRetZ = -1;
 #ifdef MULTI
 // Multi-device's helper (macshare-linuxhelper-multi, built with -DMULTI, docs/multi-device.md):
 // several watched edges on X11, each pushed through on its own, and the edge and return events say
-// which side. `side` stays the first one (the file-drag strip, drop.c). The lists come as sideList
+// which side. `side` stays the first one; the file-drag strip (drop.c) takes the nearest (drag_side). The lists come as sideList
 // ("left,top"): our JSON reader skips arrays. Without MULTI, the one-side code below is all there is.
 static int sides[4], nsides;                 // the edges watched at home
 static double pushBy[4], lastPushBy[4], pushSinceBy[4]; // the push per side (indexed by SIDE_*)
 static int retSides[4], nret;                // the edges watched while driven
 static double retPushBy[4], retLastBy[4], retSinceBy[4];
+static int dragSides[4], nDragSides = -1;    // kvmConfig dragSideList: those whose device takes drags; absent: every one
 
 // "left,top" -> out (valid, no repeats); none given: the one side `fallback`, if any.
 static int parse_sides(const char *list, int fallback, int *out) {
@@ -214,6 +215,7 @@ void capture_config(const JObj *c) {
   portals_config(jstr(c, "portalList", NULL)); // cursor portals (portals.c)
 #ifdef MULTI
   nsides = parse_sides(jstr(c, "sideList", NULL), side, sides);
+  nDragSides = jhas(c, "dragSideList") ? parse_sides(jstr(c, "dragSideList", ""), SIDE_NONE, dragSides) : -1;
   memset(pushBy, 0, sizeof pushBy);
 #endif
 }
@@ -397,8 +399,8 @@ static void repeat_tick(double now);
 
 // The drag crossed: capture now without grabs (the file manager holds them), the pointer held on
 // the strip (sx… : its rectangle), and tell main `edge {offset, drag:{paths}}`.
-void capture_drag_cross(const char *paths, int x, int y, int sx, int sy, int sw, int sh) {
-  if (capturing || !driveOther || side == SIDE_NONE) return;
+void capture_drag_cross(const char *paths, int x, int y, int s, int sx, int sy, int sw, int sh) {
+  if (capturing || !driveOther || s == SIDE_NONE) return;
   capturing = 1; capMouse = 1; capKeys = edgeKeyboard;
   soft = 1; softUp = 0; softSince = now_ms();
   memset(heldKeys, 0, sizeof heldKeys);
@@ -416,25 +418,36 @@ void capture_drag_cross(const char *paths, int x, int y, int sx, int sy, int sw,
   // Barriers let the pointer move along the strip but not off it (directions = where it may pass).
   int r = sx + sw, b = sy + sh;
   nbars = 0;
-  if (side == SIDE_LEFT || side == SIDE_RIGHT) {
-    int bx = side == SIDE_RIGHT ? sx : r;
-    bars[nbars++] = XFixesCreatePointerBarrier(dpy_in, root_in, bx, sy, bx, b, side == SIDE_RIGHT ? BarrierPositiveX : BarrierNegativeX, 0, NULL);
+  if (s == SIDE_LEFT || s == SIDE_RIGHT) {
+    int bx = s == SIDE_RIGHT ? sx : r;
+    bars[nbars++] = XFixesCreatePointerBarrier(dpy_in, root_in, bx, sy, bx, b, s == SIDE_RIGHT ? BarrierPositiveX : BarrierNegativeX, 0, NULL);
     bars[nbars++] = XFixesCreatePointerBarrier(dpy_in, root_in, sx, sy, r, sy, 0, 0, NULL);
     bars[nbars++] = XFixesCreatePointerBarrier(dpy_in, root_in, sx, b, r, b, 0, 0, NULL);
   } else {
-    int by = side == SIDE_BOTTOM ? sy : b;
-    bars[nbars++] = XFixesCreatePointerBarrier(dpy_in, root_in, sx, by, r, by, side == SIDE_BOTTOM ? BarrierPositiveY : BarrierNegativeY, 0, NULL);
+    int by = s == SIDE_BOTTOM ? sy : b;
+    bars[nbars++] = XFixesCreatePointerBarrier(dpy_in, root_in, sx, by, r, by, s == SIDE_BOTTOM ? BarrierPositiveY : BarrierNegativeY, 0, NULL);
     bars[nbars++] = XFixesCreatePointerBarrier(dpy_in, root_in, sx, sy, sx, b, 0, 0, NULL);
     bars[nbars++] = XFixesCreatePointerBarrier(dpy_in, root_in, r, sy, r, b, 0, 0, NULL);
   }
   if (!cursorHidden) { XFixesHideCursor(dpy_ev, root_ev); cursorHidden = 1; }
   XFlush(dpy_in);
   XFlush(dpy_ev);
-  size_t cap = strlen(paths) + 128;
+  size_t cap = strlen(paths) + 160;
   char *line = malloc(cap);
-  snprintf(line, cap, "{\"event\":\"edge\",\"offset\":%.4f,\"drag\":{\"paths\":%s}}", screens_offset(x, y, side), paths);
+#ifdef MULTI
+  snprintf(line, cap, "{\"event\":\"edge\",\"side\":\"%s\",\"offset\":%.4f,\"drag\":{\"paths\":%s}}", side_name(s), screens_offset(x, y, s), paths);
+#else
+  snprintf(line, cap, "{\"event\":\"edge\",\"offset\":%.4f,\"drag\":{\"paths\":%s}}", screens_offset(x, y, s), paths);
+#endif
   emit(line);
   free(line);
+  if (!leftDown) { // thrown, and let go before it crossed: its drop goes over after it
+    JOut k;
+    jo_begin(&k);
+    jo_str(&k, "t", "k.mu");
+    jo_num(&k, "b", 0);
+    forward(jo_end(&k));
+  }
 }
 
 // A file drag caught on the way back (drop.c, while driven): the input goes home with its files
@@ -483,12 +496,35 @@ static void soft_tick(double now) {
   XFlush(dpy_ev);
 }
 
+#ifdef MULTI
+// The side a drag held here is going to: the nearest of these whose edge, on the pointer's monitor, is an outer one.
+static int drag_side(const int *list, int n) {
+  Window rr, cr;
+  int x = 0, y = 0, wx, wy, mx, my, mw, mh, best = SIDE_NONE, least = 1 << 30;
+  unsigned mask = 0;
+  XQueryPointer(dpy_in, root_in, &rr, &cr, &x, &y, &wx, &wy, &mask);
+  if (!(mask & Button1Mask) || !screens_monitor(x, y, &mx, &my, &mw, &mh)) return n ? list[0] : SIDE_NONE;
+  for (int i = 0; i < n; i++) {
+    int s = list[i], ex = s == SIDE_LEFT ? mx : s == SIDE_RIGHT ? mx + mw - 1 : x, ey = s == SIDE_TOP ? my : s == SIDE_BOTTOM ? my + mh - 1 : y;
+    int d = abs(ex - x) + abs(ey - y);
+    if (d < least && screens_on_outer_edge(ex, ey, s)) { least = d; best = s; }
+  }
+  return best;
+}
+#endif
+
 void capture_tick(void) {
   double now = now_ms();
   repeat_tick(now);
   shortcut_tick();
   soft_tick(now);
+#ifdef MULTI
+  int out = nDragSides >= 0 ? nDragSides : nsides;
+  drop_tick(capturing, leftDown && !capturing && !retArmed ? drag_side(nDragSides >= 0 ? dragSides : sides, out) : out ? side : SIDE_NONE, driveOther, leftDown,
+    retArmed && !capturing ? drag_side(retSides, nret) : SIDE_NONE);
+#else
   drop_tick(capturing, side, driveOther, leftDown, retArmed ? retSide : SIDE_NONE);
+#endif
   if (capturing && now - lastCmd > deadmanMs) {
     capture_stop(SIDE_NONE, 0, 0); // rule 1: a hung main or a dead link never keeps the user's input
     JOut o;

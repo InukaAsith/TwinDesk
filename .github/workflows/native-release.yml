@@ -60,6 +60,10 @@ jobs:
         with: { name: TwinDesk-4-Windows-Pro-Installer, path: windows/dist/TwinDesk-FullKVM-Setup-*.exe, if-no-files-found: error }
       - uses: actions/upload-artifact@v4 # names a crash report's offset (native/engine/test/where.js)
         with: { name: engine-map, path: windows/dist/twindesk-engine.map }
+      - name: Files dragged and thrown to the edge
+        if: ${{ !cancelled() }}
+        timeout-minutes: 4
+        run: node windows-helper/test/edge-drag.js
       - name: Over the TwinDesk people have
         shell: pwsh
         env: { GH_TOKEN: '${{ github.token }}' }

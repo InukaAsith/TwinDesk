@@ -33,7 +33,7 @@ async function scene(name, lang, wayland, f, steps) {
   const cancel = () => { said.push('cancel'); p.hide(); }, ready = () => said.push('ready');
   const win = new Win(path.resolve(process.argv[2]), path.join(ROOT, 'linux'), path.join(dir, String(++made)), { PROMPT_LANG: lang, PROMPT_WAYLAND: wayland ? '1' : '0' });
   Object.assign(win.answers.hello, { displays: DISPLAYS }); win.answers.cursor = f.cursor;
-  await until('up', () => /> up/.test(win.log));
+  await until('up', () => { if (win.code !== null) throw new Error(`it ended (${win.code}): ${win.log.slice(-2000)}`); return /> up/.test(win.log); });
   let s = null, ours = null;
   const heard = () => win.log.split('\n').filter((l) => /^> (cancel|ready)/.test(l)).map((l) => l.slice(2));
   const small = (m) => win.event({ id: s.id, ...m });
