@@ -13,6 +13,12 @@ std::unique_ptr<AncsCalls::Audio> appCallAudio(const AppPart &p, PhoneHub::Audio
   w.certificate = (bin / "twindesk-calls.cer").u8string(), w.guard = iphone, w.log = p.log;
   if (picks) w.picks = std::move(picks);
   return std::make_unique<CallAudioWindows>(p.loop, std::move(h), std::move(w), no);
+#elif defined(__APPLE__)
+  (void)iphone, (void)no, (void)picks;
+  const std::filesystem::path program = p.app / ".." / "mac-helper" / ".build" / "release" / "macshare-calls";
+  CallAudioMac::Hooks m;
+  m.line = callProgram(p.loop, program.u8string()), m.there = [program] { return std::filesystem::exists(program); };
+  return std::make_unique<CallAudioMac>(p.loop, std::move(h), std::move(m));
 #else
   (void)iphone, (void)no;
   CallAudioLinux::Hooks l = CallAudioLinux::programs(p.loop);

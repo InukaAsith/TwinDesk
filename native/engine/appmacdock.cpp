@@ -360,4 +360,120 @@ void Dock::sweep() {
   disk_.run([live, f = files_]() -> std::function<void()> { f->sweep(live); return [] {}; });
 }
 
+void Dock::finder() {
+  disk_.run([home = files_->o.home]() -> std::function<void()> { return services(home), [] {}; });
+}
+
+// ---- Finder's Quick Actions (mac/finder.js) ----
+
+namespace {
+const char *const kHead = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE plist PUBLIC \"-//Apple//DTD PLIST 1.0//EN\" \"http://www.apple.com/DTDs/PropertyList-1.0.dtd\">\n<plist version=\"1.0\">\n";
+const char *const kInfo = R"~(<dict>
+	<key>NSServices</key>
+	<array>
+		<dict>
+			<key>NSBackgroundColorName</key><string>background</string>
+			<key>NSIconName</key><string>NSActionTemplate</string>
+			<key>NSMenuItem</key><dict><key>default</key><string>@NAME@</string></dict>
+			<key>NSMessage</key><string>runWorkflowAsService</string>
+			<key>NSRequiredContext</key><dict><key>NSApplicationIdentifier</key><string>com.apple.finder</string></dict>
+			<key>NSSendFileTypes</key><array>@TYPES@</array>
+		</dict>
+	</array>
+</dict>
+</plist>
+)~";
+const char *const kFlow = R"~(<dict>
+	<key>AMApplicationBuild</key><string>523</string>
+	<key>AMApplicationVersion</key><string>2.10</string>
+	<key>AMDocumentVersion</key><string>2</string>
+	<key>actions</key>
+	<array>
+		<dict>
+			<key>action</key>
+			<dict>
+				<key>AMAccepts</key>
+				<dict><key>Container</key><string>List</string><key>Optional</key><true/><key>Types</key><array><string>com.apple.cocoa.string</string></array></dict>
+				<key>AMActionVersion</key><string>2.0.3</string>
+				<key>AMApplication</key><array><string>Automator</string></array>
+				<key>AMParameterProperties</key>
+				<dict><key>COMMAND_STRING</key><dict/><key>CheckedForUserDefaultShell</key><dict/><key>inputMethod</key><dict/><key>shell</key><dict/><key>source</key><dict/></dict>
+				<key>AMProvides</key>
+				<dict><key>Container</key><string>List</string><key>Types</key><array><string>com.apple.cocoa.string</string></array></dict>
+				<key>ActionBundlePath</key><string>/System/Library/Automator/Run Shell Script.action</string>
+				<key>ActionName</key><string>Run Shell Script</string>
+				<key>ActionParameters</key>
+				<dict>
+					<key>COMMAND_STRING</key><string>@SCRIPT@</string>
+					<key>CheckedForUserDefaultShell</key><true/>
+					<key>inputMethod</key><integer>1</integer>
+					<key>shell</key><string>/bin/sh</string>
+					<key>source</key><string></string>
+				</dict>
+				<key>BundleIdentifier</key><string>com.apple.RunShellScript</string>
+				<key>CFBundleVersion</key><string>2.0.3</string>
+				<key>CanShowSelectedItemsWhenRun</key><false/>
+				<key>CanShowWhenRun</key><true/>
+				<key>Category</key><array><string>AMCategoryUtilities</string></array>
+				<key>Class Name</key><string>RunShellScriptAction</string>
+				<key>InputUUID</key><string>8C1F0B9E-2D4A-4F3B-9A61-3E5D7C2B1A02</string>
+				<key>OutputUUID</key><string>8C1F0B9E-2D4A-4F3B-9A61-3E5D7C2B1A03</string>
+				<key>UUID</key><string>8C1F0B9E-2D4A-4F3B-9A61-3E5D7C2B1A01</string>
+				<key>UnlocalizedApplications</key><array><string>Automator</string></array>
+				<key>isViewVisible</key><integer>1</integer>
+			</dict>
+			<key>isViewVisible</key><integer>1</integer>
+		</dict>
+	</array>
+	<key>connectors</key><dict/>
+	<key>workflowMetaData</key>
+	<dict>
+		<key>applicationBundleIDsByPath</key><dict/>
+		<key>applicationPaths</key><array/>
+		<key>inputTypeIdentifier</key><string>@IN@</string>
+		<key>outputTypeIdentifier</key><string>com.apple.Automator.nothing</string>
+		<key>presentationMode</key><integer>15</integer>
+		<key>processesInput</key><false/>
+		<key>serviceApplicationBundleID</key><string>com.apple.finder</string>
+		<key>serviceApplicationPath</key><string>/System/Library/CoreServices/Finder.app</string>
+		<key>serviceInputTypeIdentifier</key><string>@IN@</string>
+		<key>serviceOutputTypeIdentifier</key><string>com.apple.Automator.nothing</string>
+		<key>serviceProcessesInput</key><false/>
+		<key>systemImageName</key><string>NSActionTemplate</string>
+		<key>useAutomaticInputType</key><false/>
+		<key>workflowTypeIdentifier</key><string>com.apple.Automator.servicesMenu</string>
+	</dict>
+</dict>
+</plist>
+)~";
+std::string filled(std::string s, const std::string &what, const std::string &with) {
+  for (size_t at = 0; (at = s.find(what, at)) != s.npos; at += with.size()) s.replace(at, what.size(), with);
+  return s;
+}
+} // namespace
+
+bool services(const std::filesystem::path &home) {
+  const fs::path all = home / "Library" / "Services";
+  std::error_code e;
+  fs::remove_all(all / "Share with phone (TwinDesk).workflow", e); // its name before shared folders
+  bool wrote = false;
+  for (const auto &[name, link] : {std::pair{"Send with TwinDesk", "send-files"}, {"Share by QR code (TwinDesk)", "qr-share"}, {"Share folder (TwinDesk)", "share-folder"}}) {
+    const bool folder = std::string(link) == "share-folder";
+    const std::string script = std::string("for f in \"$@\"; do\n  ") + (folder ? "[ -d" : "[ -e") + " \"$f\" ] || continue\n  /usr/bin/open -g \"macshare://" + link +
+      "?h=$(/usr/bin/printf %s \"$f\" | /usr/bin/xxd -p | /usr/bin/tr -d '\\n')\"\ndone\n";
+    const std::string info = filled(filled(kInfo, "@NAME@", name), "@TYPES@", folder ? "<string>public.folder</string>" : "<string>public.item</string><string>public.folder</string>"),
+      flow = filled(filled(kFlow, "@SCRIPT@", script), "@IN@", folder ? "com.apple.Automator.fileSystemObject.folder" : "com.apple.Automator.fileSystemObject");
+    const fs::path dir = all / (std::string(name) + ".workflow") / "Contents";
+    fs::create_directories(dir, e);
+    for (const auto &[file, text] : {std::pair{"Info.plist", &info}, {"document.wflow", &flow}}) {
+      const std::string whole = kHead + *text;
+      std::ifstream old(dir / file, std::ios::binary);
+      if (old && std::string(std::istreambuf_iterator<char>(old), {}) == whole) continue;
+      std::ofstream(dir / file, std::ios::binary) << whole;
+      wrote = true;
+    }
+  }
+  return wrote;
+}
+
 } // namespace td::mac

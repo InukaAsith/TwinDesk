@@ -414,6 +414,7 @@ private:
     dock.log = [this](const std::string &t) { log(t); };
     macDock_ = std::make_unique<mac::Dock>(loop_, std::move(dock));
     loop_.after(20000, [this] { if (macDock_) macDock_->sweep(); });
+    if (!bundle().empty()) macDock_->finder();
 #endif
     pages_ = std::make_unique<Pages>(*window_, app_, [this] { return ++ids_; });
     known_.flickOff = off("edgeflick");
@@ -2113,6 +2114,9 @@ private:
     m.name = [this](const std::string &id) { const auto c = who(id); return c ? c->name : std::string("the other computer"); };
     m.icon = (app_ / "assets" / "icon.png").u8string();
     m.aumid = installed() ? "org.macshare.windows" : self();
+#ifdef __APPLE__
+    if (!several_) m.title = [this](const std::string &t) { if (appSystem_) appSystem_->title(t); };
+#endif
     moving_ = std::make_unique<AppProgress>(part(), std::move(m));
     if (off("edgeflick")) return; // General › Modules: nothing is drawn, and files flicked here are refused
     AppFlick::Hooks h;
