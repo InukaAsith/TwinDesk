@@ -102,6 +102,8 @@ for (const mode of ['mac', 'mac/mesh']) {
     osClass: () => 'pc', osIcon: () => el('span'), ago: () => '2 min', via: () => 'Wi-Fi', isPhone: () => false,
     adbCard: () => ({ el: el('div'), update() {} }), adbBle: () => false,
     note: () => Object.assign(el('div'), { set() {} }),
+    connect: { here: (...x) => el('div', {}, x), big: () => el('div'), where: (d) => d.address, mark: (row) => row, tailscale: () => null, // shared/ui-connect.js
+      nearby: () => { const list = el('div'); return { cards: [list], fill: (rows) => list.replaceChildren(...rows) }; } },
     foundOnce: (found) => found, mapFull: () => false, pairButton: (text) => el('button', { text }), // shared/ui-home.js
   };
   const pageContext = { UI, window: { I18n: { t }, SidebarModel: require('../sidebar-model') }, setTimeout() {}, Date, console };

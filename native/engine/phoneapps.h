@@ -50,6 +50,7 @@ struct Start {
   std::optional<int> display;
   std::function<void(const std::string &app)> scrcpy; // Scrcpy::startApp
   std::function<void(const std::string &line, int ms, Adb::Done)> shell; // none: no adb
+  std::function<void(int ms, std::function<void()>)> wait; // none: its lock screen isn't looked at
   std::function<bool()> live;
   std::function<void(const std::string &key)> fail;
   std::function<void()> done; // over, however it went; not when it's still asked on

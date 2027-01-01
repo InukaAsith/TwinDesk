@@ -140,7 +140,8 @@ namespace MacShare
         static class Media
         {
             static GlobalSystemMediaTransportControlsSessionManager mgr;
-            static GlobalSystemMediaTransportControlsSession cur;
+            static readonly List<GlobalSystemMediaTransportControlsSession> all = new List<GlobalSystemMediaTransportControlsSession>(); // every app's: the current one may not be the one that plays (#915)
+            static System.Threading.Timer again;
 
             // Windows' media service tells of a change while it waits for us: asked something back right there, or kept waiting
             // for a lock, both can wait for good, and Explorer with them. So the asking is done on a thread of its own, one at a
@@ -165,8 +166,10 @@ namespace MacShare
                             {
                                 if (mgr == null)
                                 {
-                                    mgr = GlobalSystemMediaTransportControlsSessionManager.RequestAsync().AsTask().Result;
-                                    mgr.CurrentSessionChanged += OnSession;
+                                    GlobalSystemMediaTransportControlsSessionManager n = GlobalSystemMediaTransportControlsSessionManager.RequestAsync().AsTask().Result;
+                                    n.CurrentSessionChanged += OnSession;
+                                    n.SessionsChanged += OnSessions;
+                                    mgr = n;
                                 }
                                 Follow();
                             }
@@ -175,26 +178,37 @@ namespace MacShare
                                 GlobalSystemMediaTransportControlsSessionManager m = mgr;
                                 mgr = null;
                                 m.CurrentSessionChanged -= OnSession;
+                                m.SessionsChanged -= OnSessions;
                             }
                         }
                         if (want) Say("media", null, null, null, null);
                     }
-                    catch (Exception) { }
+                    catch (Exception) { Retry(); } // right after a start, Windows may not answer yet
                 });
+            }
+
+            static void Retry()
+            {
+                lock (gate)
+                {
+                    if (again != null) again.Dispose();
+                    again = on.Contains("media") ? new System.Threading.Timer(delegate { Look(); }, null, 5000, Timeout.Infinite) : null;
+                }
             }
 
             static void Leave()
             {
-                if (cur != null) { try { cur.MediaPropertiesChanged -= OnProps; cur.PlaybackInfoChanged -= OnPlay; } catch (Exception) { } }
-                cur = null;
+                foreach (GlobalSystemMediaTransportControlsSession s in all) { try { s.MediaPropertiesChanged -= OnProps; s.PlaybackInfoChanged -= OnPlay; } catch (Exception) { } }
+                all.Clear();
             }
             static void Follow()
             {
-                cur = mgr.GetCurrentSession();
-                if (cur == null) return;
-                cur.MediaPropertiesChanged += OnProps;
-                cur.PlaybackInfoChanged += OnPlay;
+                foreach (GlobalSystemMediaTransportControlsSession s in mgr.GetSessions())
+                {
+                    try { s.MediaPropertiesChanged += OnProps; s.PlaybackInfoChanged += OnPlay; all.Add(s); } catch (Exception) { } // an app that just went
+                }
             }
+            static void OnSessions(GlobalSystemMediaTransportControlsSessionManager s, SessionsChangedEventArgs a) { Look(); }
             static void OnSession(GlobalSystemMediaTransportControlsSessionManager s, CurrentSessionChangedEventArgs a) { Look(); }
             static void OnProps(GlobalSystemMediaTransportControlsSession s, MediaPropertiesChangedEventArgs a) { Say("media", null, null, null, null); }
             static void OnPlay(GlobalSystemMediaTransportControlsSession s, PlaybackInfoChangedEventArgs a) { Say("media", null, null, null, null); }

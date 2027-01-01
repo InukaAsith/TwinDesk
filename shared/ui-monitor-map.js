@@ -14,6 +14,8 @@
   const SNAP_PX = 10; // how close (on screen) an edge lines up with another one when dropped
   const STEP_PX = 12; // an arrow key moves a device this far on screen
 
+  const wide = (name) => name.length * 6.8; // about how wide a name is drawn, px
+
   function create(opts) {
     const el = document.createElement('div');
     el.className = 'mm';
@@ -52,6 +54,8 @@
         byDev.get(m.dev).push(m);
       }
       const nodes = [];
+      const taken = []; // [x, y, w, h] on screen: the devices, then the names beside them
+      const outside = [];
       for (const [dev, list] of byDev) {
         const info = people.get(dev) || { name: dev.slice(0, 8), os: '', connected: false, self: false };
         const online = map.online ? map.online[dev] !== false : true;
@@ -91,17 +95,33 @@
         if (badge) { const b = document.createElement('span'); b.className = 'mm-badge'; b.textContent = badge; label.append(b); }
         if ((opts.pick && opts.picked === dev) || (opts.select && opts.selected === dev)) g.classList.add('picked');
         g.append(label);
-        // Its name doesn't fit inside (a phone or tablet standing up, a small monitor): the whole name under it.
-        if (info.name.length * 6.8 + 14 > biggest.w * scale) {
-          g.classList.add('narrow');
-          const cap = document.createElement('span');
-          cap.className = 'mm-caption';
-          cap.textContent = info.name;
-          g.append(cap);
+        // Its name doesn't fit inside on one line: on two, or (a phone or tablet standing up, a small monitor) beside it.
+        const across = biggest.w * scale - 14;
+        if (wide(info.name) > across) {
+          const longest = Math.max(...info.name.split(/\s+/).map(wide));
+          if (longest <= across && wide(info.name) <= across * 1.7 && biggest.h * scale >= 62) g.classList.add('two');
+          else { g.classList.add('narrow'); outside.push({ g, name: info.name, box: [at.x, at.y, (gx1 - gx) * scale, (gy1 - gy) * scale] }); }
         }
+        taken.push([at.x, at.y, (gx1 - gx) * scale, (gy1 - gy) * scale]);
         g.addEventListener('pointerdown', (e) => onDown(e, dev, g));
         g.addEventListener('keydown', (e) => onKey(e, dev));
         nodes.push(g);
+      }
+      // Each name under its device, or above, or at a side: the first place where no device and no other name is. None: under
+      // it, cut to the device's width (the whole one is its tooltip).
+      for (const { g, name, box: [x, y, w, h] } of outside) {
+        const cw = Math.min(130, Math.ceil(wide(name)) + 6), ch = 16;
+        const places = [[x + w / 2 - cw / 2, y + h + 3], [x + w / 2 - cw / 2, y - ch - 3], [x + w + 6, y + h / 2 - ch / 2], [x - cw - 6, y + h / 2 - ch / 2]];
+        const free = ([px, py]) => px >= 2 && py >= 2 && px + cw <= width - 2 && py + ch <= HEIGHT - 2
+          && !taken.some(([tx, ty, tw, th]) => px < tx + tw && px + cw > tx && py < ty + th && py + ch > ty);
+        const p = places.find(free);
+        const [cx, cy, cap] = p ? [...p, cw] : [x, Math.min(y + h + 3, HEIGHT - ch - 2), Math.max(w, 30)];
+        taken.push([cx, cy, cap, ch]);
+        const e = document.createElement('span');
+        e.className = 'mm-caption';
+        e.textContent = name;
+        Object.assign(e.style, { left: cx - x + 'px', top: cy - y + 'px', width: cap + 'px' });
+        g.append(e);
       }
       // Our edges where the pointer crosses (map.edges: side, from-to along it, at = the edge's line), and
       // in red where a computer that isn't connected stops it (map.blocked).

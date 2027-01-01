@@ -991,12 +991,10 @@
     const card = UI.card(tr('TwinDesk Web'), [list], { actions: [UI.button(tr('Pair a Device…'), () => UI.go('web'), 'small')] });
     const hero = webHero();
     let key = '';
-    let placed = false;
     return {
       el: card,
+      hero, // the connected one's picture: the page's Overview has it
       render(s) {
-        // The hero goes first on the page, once the card is on it.
-        if (!placed && card.parentNode) { placed = true; card.parentNode.prepend(hero); }
         hero.render(s);
         const w = W(s);
         card.hidden = !w.cfg.on && !w.devices.length;

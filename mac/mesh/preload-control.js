@@ -44,6 +44,8 @@ api.plugins = (o) => ipcRenderer.invoke('plugins', o); // General › Plugins: i
 api.onPluginsFeature = (fn) => ipcRenderer.on('plugins-feature', (_e, o) => fn(o)); // a feature switched there
 api.onPluginsUi = (fn) => ipcRenderer.on('plugins-ui', (_e, o) => fn(o)); // what plugins add here changed (shared/ui-plugins.js)
 for (const name of ACTIONS) api[name] = (arg) => ipcRenderer.send(name, arg);
+api.flickPreview = (arriving, drag) => ipcRenderer.send('flickPreview', arriving, drag); // two values
+api.setMapWhole = (id, on) => ipcRenderer.send('setMapWhole', id, on);
 api.sendFiles = (paths, to) => ipcRenderer.send('sendFiles', to ? { paths, to } : paths); // to: the devices picked (Multi-device)
 api.phoneCamera = (open, opts) => ipcRenderer.send('phoneCamera', { open, opts }); // Camera › Start and Window: {facing, show}, sent as one
 api.setStreamTarget = (id, choice) => ipcRenderer.send('setStreamTarget', { id, choice }); // two values, sent as one (the loop above sends one)

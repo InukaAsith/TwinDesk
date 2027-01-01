@@ -173,6 +173,7 @@ void tell(id o, const char *what, NSUInteger v) {
   if ([o respondsToSelector:s]) reinterpret_cast<void (*)(id, SEL, NSUInteger)>(objc_msgSend)(o, s, v);
 }
 
+id gPool; // WebKit's own, the same for every page
 bool gAgain = false; // a key the engine has let through
 
 // Keys before the page and the menus have them, and which button is down (a drag of the window or of files starts with it).
@@ -240,8 +241,16 @@ Window::Window(Shell &s, const Json &o) : shell_(s), id_(o["id"].i()), token_(o[
   limits();
   background(transparent_ ? "#00000000" : o["background"].s());
   if (o["top"]) level(true, "floating");
+  if (o["draw"]) {
+    win_.contentView = [[TDBack alloc] initWithFrame:[win_ contentRectForFrameRect:win_.frame]];
+    drawn_ = std::make_unique<Drawn>(win_.contentView, [this](Json m) { m.set("e", "draw"), m.set("id", id_), shell_.engine ? shell_.event(std::move(m)) : void(); });
+    if (o["parent"]) set("parent", o["parent"]);
+    buttons();
+    return;
+  }
 
   WKWebViewConfiguration *c = [WKWebViewConfiguration new];
+  gPool = [c valueForKey:@"processPool"];
   c.websiteDataStore = store(o["partition"].s(), shell_);
   c.mediaTypesRequiringUserActionForPlayback = WKAudiovisualMediaTypeNone; // Electron's own rule
   c.preferences.javaScriptCanOpenWindowsAutomatically = YES; // asked of the engine, never opened here
@@ -289,6 +298,7 @@ Window::~Window() {
   for (const int n : std::exchange(inside, {})) shell_.drop(n); // they go with it
   if (Window *in = within_ ? shell_.window(within_) : nullptr) in->inside.erase(std::remove(in->inside.begin(), in->inside.end(), id_), in->inside.end());
   page_.of = nullptr, web_.of = nullptr;
+  drawn_.reset();
   [web_ removeObserver:page_ forKeyPath:@"title"];
   web_.navigationDelegate = nil, web_.UIDelegate = nil;
   [web_.configuration.userContentController removeAllScriptMessageHandlers];
@@ -480,7 +490,8 @@ bool Window::key(NSEvent *e) {
 // ---- the window ----
 
 void Window::on(const std::string &op, const Json &m, Json &out) {
-  if (op == "win.js") js(m["code"].s());
+  if (op == "win.draw" || op == "win.image") { if (drawn_) drawn_->on(op, m); }
+  else if (op == "win.js") js(m["code"].s());
   else if (op == "win.set") set(m["k"].s(), m["v"]);
   else if (op == "win.load") {
     NSString *s = td::ns(m["url"].s());
@@ -690,6 +701,7 @@ void Window::show(bool on, bool focus) {
     if (on && focus) [web_.window makeFirstResponder:web_];
     return;
   }
+  if (drawn_) drawn_->seen(on);
   if (!on) {
     shown_ = false, last_.clear();
     [win_.parentWindow removeChildWindow:win_];
@@ -732,5 +744,13 @@ void Window::state() {
 // With no window left: our own pages' store is on the disk, and WebKit's network program stays for as long as we hold it.
 // Others stay: a page from the web may be signed in by what is only in memory.
 void forgetOwn() { gStores.erase(""); }
+
+// WebKit's graphics program (7 MB) waits for the next page until macOS is short of memory. With no page left nothing is in it,
+// and the next one starts another, as the first one did.
+void endGraphics() {
+  const SEL s = sel_registerName("_gpuProcessIdentifier");
+  if (![gPool respondsToSelector:s]) return;
+  if (const pid_t p = reinterpret_cast<pid_t (*)(id, SEL)>(objc_msgSend)(gPool, s); p > 1) kill(p, SIGTERM);
+}
 
 } // namespace td

@@ -85,6 +85,7 @@ public:
 
   std::string address, localAddress, error; // error: what the system said went wrong
   int remotePort = 0, localPort = 0;
+  uint32_t from = 0; // the address of ours it was made to start from (ownnet.h); 0: as the system chose
   std::string fingerprint() const; // the other end's certificate: sha256, plain hex; "": none
 
   // Never called from inside a call to this object. onClose is the last one.
@@ -101,6 +102,7 @@ private:
   void readSome();
   void flush();
   void wants();
+  void missed(int error);
   void gone(const std::string &why); // the connection went
   void head(); // looks for the end of the HTTP head in head_
   void hand();

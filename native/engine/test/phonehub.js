@@ -72,9 +72,27 @@ Module._load = function (id, parent, ...rest) {
   if (parent && /phonehub\.js$/.test(parent.filename || '') && !parent.filename.includes('test') && fake[path.basename(id)]) return fake[path.basename(id)];
   return load.call(this, id, parent, ...rest);
 };
+const mend = require('./mended.js');
+// Unread is said of the newest one that came in, text or picture message (PR 994): a text's date is milliseconds, the other's seconds.
+const newest = (s, v) => `${v}=$(content query --uri content://${s}/inbox --projection _id:date --where "\${where}" --sort "date DESC" | sed -n '1s/.*_id=\\\\([0-9]*\\\\), date=\\\\([0-9]*\\\\).*/\\\\1 \\\\2/p'); `;
+const set = (s, v) => `content update --uri content://${s}/\\\${${v}%% *} --bind read:i:0; `;
+const src = fs.readFileSync(path.join(ROOT, 'shared/smsmanage.js'), 'utf8'), from = src.indexOf('    does = `id='), to = src.indexOf("  } else if (a === 'delete')");
+mend('shared/smsmanage.js', [src.slice(from, to), '    does = `' + newest('sms', 's') + newest('mms', 'm') + 'sd=\\${s##* }; sd=\\${sd%???}; if [ -n "$m" ] && { [ -z "$s" ] || [ "\\${m##* }" -gt "\\${sd:-0}" ]; }; then '
+  + set('mms', 'm') + 'elif [ -n "$s" ]; then ' + set('sms', 's') + 'fi`;\n']);
+// A message without an id that comes again with the next page is known by what it holds; two that are the same stay two (PR 996).
+mend('shared/textbackup.js', ['const seen = new Set();', 'const seen = new Map(), keyOf = (m) => (m.id ? `id:${m.id}` : JSON.stringify(m));'],
+  ['const fresh = items.map(item).filter((m) => !m.id || !seen.has(m.id));', 'const again = new Map(seen), fresh = items.map(item).filter((m) => { const k = keyOf(m), n = again.get(k) || 0; if (!n) return true; if (!m.id) again.set(k, n - 1); return false; });'],
+  ['for (const m of fresh) if (m.id) seen.add(m.id);', 'for (const m of fresh) seen.set(keyOf(m), (seen.get(keyOf(m)) || 0) + 1);']);
 const { PhoneHub } = require(path.join(ROOT, 'shared/phonehub.js'));
 const { hubLink } = require(path.join(ROOT, 'shared/phonehub-link.js'));
 const sms = require(path.join(ROOT, 'shared/smsmanage.js'));
+
+// What the phone's shell makes of it, with rows as Android's `content` gives them.
+if (process.platform !== 'win32') for (const [s, m, want] of [[1700000000000, 1700000100, 'mms/9'], [1700000200000, 1700000100, 'sms/7'], [0, 1700000100, 'mms/9'], [1700000000000, 0, 'sms/7']]) {
+  const row = (id, at) => (at ? `Row: 0 _id=${id}, date=${at}` : 'No result found.');
+  const r = cp.spawnSync('sh', ['-c', `appops() { [ "$1" = get ] && echo 'WRITE_SMS: allow'; }; content() { case "$*" in *sms/inbox*) echo '${row(7, s)}';; *mms/inbox*) echo '${row(9, m)}';; query*) echo 'Row: 0 _id=1';; update*) echo "UPDATE $3";; esac; }; ` + sms.command('unread', '42')], { encoding: 'utf8' });
+  if (r.status !== 0 || !r.stdout.includes(`UPDATE content://${want}`)) { console.log(`FAIL phonehub: unread of ${s} and ${m}: ${r.stdout}${r.stderr}`); process.exit(1); }
+}
 
 const sorted = (x) => (Array.isArray(x) ? x.map(sorted) : x && typeof x === 'object' ? Object.fromEntries(Object.keys(x).sort().map((k) => [k, sorted(x[k])])) : x);
 const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'td-hub-'));

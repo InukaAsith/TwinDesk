@@ -86,7 +86,17 @@ PluginWindows::OneP PluginWindows::make(const std::string &id, Pages::Want w, On
       if (!had || x->focused || !x->n) return;
       emit(x, "blur");
       if (x->o["hideOnBlur"].is(true) && x->shown) shows(x, false);
-    } else if (what == "state" && !x->n && !x->page.empty()) return;
+    } else if (what == "draw" && x->draws && x->n) { // the pointer on what it drew
+      if (!m["k"].is("drop")) {
+        Json e{{"type", m["k"]}};
+        for (const auto &[k, v] : m.map()) if (k != "e" && k != "id" && k != "k") e.set(k, v);
+        return emit(x, "pointer", e);
+      }
+      Json files = Json::List{};
+      if (x->files) for (const Json &p : m["files"].list()) if (!p.s().empty() && fs::u8path(p.s()).is_absolute() && files.list().size() < 200) files.push(p);
+      emit(x, "pointer", Json{{"type", "nofiles"}});
+      if (!files.list().empty()) emit(x, "drop", files);
+    }
   };
   x->win = pages_.open(w, std::move(h));
   all_.push_back(x);
@@ -99,10 +109,11 @@ PluginWindows::OneP PluginWindows::find(const std::string &id, int n) const {
 }
 void PluginWindows::emit(const OneP &x, const char *name, const Json &v) {
   Json l = Json::List{x->n, name};
-  if (!strcmp(name, "message") || !strcmp(name, "drop")) l.push(v);
+  if (!strcmp(name, "message") || !strcmp(name, "drop") || !strcmp(name, "pointer")) l.push(v);
   h_.said(x->id, l);
 }
 void PluginWindows::tell(const OneP &x, const char *channel, const Json &v) {
+  if (x->draws) return; // no page to hear it
   if (x->loaded) return x->win->tell(channel, v);
   if (x->first.size() < 1000) x->first.push_back(Json::List{channel, v});
 }
@@ -232,7 +243,8 @@ void PluginWindows::open(const std::string &id, int n, const Json &o, std::funct
   cursor([this, id, n, o, then = std::move(then)](const Json &pointer) {
     auto *host = h_.host();
     if (!coming_.erase({id, n}) || !host || !host->running(id)) return then("off"); // it ended meanwhile
-    if (!plug::inside(o["html"].s(), ".html")) return then("html: an .html file inside the plugin");
+    const bool draws = o["draw"].is(true);
+    if (!draws && !plug::inside(o["html"].s(), ".html")) return then("html: an .html file inside the plugin");
     const auto x = std::make_shared<One>();
     x->n = n, x->o = o, x->closable = true;
     // One that floats over other apps: placed, see-through, over the menu bar or not catching clicks. Never over TwinDesk's own
@@ -240,13 +252,15 @@ void PluginWindows::open(const std::string &id, int n, const Json &o, std::funct
     const Json &a = o["at"];
     x->placed = edge(a) || a.kind() == Json::Object || a.kind() == Json::Array;
     const bool low = o["desktop"].is(true); // on the desktop, under every window
-    x->floats = x->placed || low || o["over"].is(true) || o["transparent"].is(true) || o["clickThrough"].is(true);
+    x->floats = x->placed || low || o["over"].is(true) || o["transparent"].is(true) || o["clickThrough"].is(true) || draws;
     const Json &m = host->manifestOf(id);
     for (const char *k : {"needs", "wants"}) for (const Json &c : m[k].list()) if (c.is("files")) x->files = true;
     const bool frame = !x->floats && !o["frame"].is(false);
     x->w = num(o["width"], x->floats ? 1 : 120, 4000, 600), x->h = num(o["height"], x->floats ? 1 : 60, 3000, 420);
     x->where = x->placed ? a : Json(), x->on = o["display"] ? js::str(o["display"]) : "";
-    Pages::Want w = sandbox(id, o["html"].s());
+    Pages::Want w;
+    if (draws) w.draw = w.transparent = x->draws = x->loaded = true, w.partition = "plugin-" + id;
+    else w = sandbox(id, o["html"].s());
     const Json area = nearest(pointer)["workArea"];
     const int aw = area["width"].i(), ah = area["height"].i();
     if (x->placed) w.at = at(*x, pointer);
@@ -263,6 +277,7 @@ void PluginWindows::open(const std::string &id, int n, const Json &o, std::funct
     if (low || (kMac && o["over"].is(true))) x->win->set("everywhere", Json{{"on", true}, {"full", true}});
     if (o["clickThrough"].is(true)) x->win->set("through", Json{{"on", true}, {"forward", true}});
     then("");
+    if (draws && x->want) loop_.post([this, me = std::weak_ptr<One>(x)] { if (const auto x = me.lock(); x && x->win && x->want) appear(x); }); // nothing to load
   });
 }
 
@@ -285,7 +300,9 @@ void PluginWindows::act(const std::string &id, const Json &m) {
     return;
   }
   const std::string &a = m["a"].s();
-  if (a == "send") tell(x, "plugin-msg", m["msg"]);
+  if (x->draws && a == "draw") x->win->draw(m["list"]);
+  else if (x->draws && a == "image") x->win->image(m["name"].s(), m["data"]);
+  else if (a == "send") tell(x, "plugin-msg", m["msg"]);
   else if (a == "close") gone(x);
   else if (a == "show") {
     x->want = true;
@@ -349,7 +366,7 @@ void PluginWindows::refreshed(const std::string &id) {
   const auto mine = [this, id] { return std::any_of(all_.begin(), all_.end(), [&](const auto &x) { return x->id == id; }); };
   if (!host || !mine()) return;
   host->state(id, [this, id, alive = std::weak_ptr<bool>(alive_)](const Json &v) {
-    if (!alive.expired()) for (const auto &x : all_) if (x->id == id && x->loaded) x->win->tell("plugin-state", v); // a page that loads asks for it
+    if (!alive.expired()) for (const auto &x : all_) if (x->id == id && x->loaded && !x->draws) x->win->tell("plugin-state", v); // a page that loads asks for it
   });
 }
 

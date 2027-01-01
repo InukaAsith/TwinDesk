@@ -4,6 +4,7 @@
 'use strict';
 
 (() => {
+  const searchText = (v) => String(v || '').toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g, '');
   const tr = (text, vars) => window.I18n ? window.I18n.t(text, vars)
     : text.replace(/\{(\w+)\}/g, (m, k) => vars && Object.prototype.hasOwnProperty.call(vars, k) ? String(vars[k]) : m);
 
@@ -301,9 +302,9 @@ UI.tab({
       return r;
     };
     const showContacts = () => {
-      const q = search.value.trim().toLowerCase();
+      const q = searchText(search.value.trim());
       const d = digits(q).replace(/^\+/, '');
-      const list = !q ? contacts : contacts.filter((p) => p.name.toLowerCase().includes(q) || (d.length >= 2 && p.numbers.some((x) => has(x.n, d))));
+      const list = !q ? contacts : contacts.filter((p) => searchText(p.name).includes(q) || (d.length >= 2 && p.numbers.some((x) => has(x.n, d))));
       contactList.replaceChildren(...list.slice(0, shownContacts).map((p) => contactRow(p, d.length >= 2 ? d : '')));
       if (!list.length) contactList.append(empty(!contactsLoaded ? '' : q ? tr('No contacts match') : contacts.length ? '' : tr('No contacts on the phone'), 'person'));
       moreContacts.hidden = list.length <= shownContacts;
@@ -695,9 +696,9 @@ if (UI.api.ancsDo) UI.tab({
     const step = (n, text) => el('div', { class: 'cl-step' }, [el('b', { text: String(n) }), el('span', { text })]);
     const how = el('div', { class: 'cl-how', hidden: true });
     const showPeople = () => {
-      const q = search.value.trim().toLowerCase();
+      const q = searchText(search.value.trim());
       const d = digits(q);
-      const l = !q ? people : people.filter((p) => p.name.toLowerCase().includes(q) || (d.length >= 2 && p.numbers.some((x) => has(x.n, d))));
+      const l = !q ? people : people.filter((p) => searchText(p.name).includes(q) || (d.length >= 2 && p.numbers.some((x) => has(x.n, d))));
       found.replaceChildren(...l.slice(0, shown).map((p) => person(p, d.length >= 2 ? d : '')));
       if (!l.length && people.length) found.append(el('div', { class: 'hub-empty' }, [UI.lineIcon('person'), el('span', { text: tr('No contacts match') })]));
       more.hidden = l.length <= shown;

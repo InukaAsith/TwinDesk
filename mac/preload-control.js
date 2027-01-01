@@ -50,6 +50,7 @@ api.plugins = (o) => ipcRenderer.invoke('plugins', o); // General › Plugins: i
 api.onPluginsFeature = (fn) => ipcRenderer.on('plugins-feature', (_e, o) => fn(o)); // a feature switched there
 api.onPluginsUi = (fn) => ipcRenderer.on('plugins-ui', (_e, o) => fn(o)); // what plugins add here changed (shared/ui-plugins.js)
 for (const name of ACTIONS) api[name] = (arg) => ipcRenderer.send(name, arg);
+api.flickPreview = (arriving, drag) => ipcRenderer.send('flickPreview', arriving, drag); // two values
 api.qrPair = () => ipcRenderer.invoke('qrPair');
 api.wallpaper = () => ipcRenderer.invoke('wallpaper'); // Home: this computer's desktop picture (shared/wallpaper.js)
 api.qrShare = (r) => ipcRenderer.invoke('qrShare', r); // File Sharing: Share by QR code (shared/ui-qrshare.js)

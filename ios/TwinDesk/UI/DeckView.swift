@@ -781,6 +781,7 @@ struct DeckTile: View {
     @Binding var sliding: Bool
     let onTap: () -> Void
     @State private var drag: Double?
+    @State private var letGo = 0 // what was set stays until the computer has said its level (#686)
 
     var body: some View {
         let d = core.deck
@@ -813,10 +814,14 @@ struct DeckTile: View {
             .contentShape(RoundedRectangle(cornerRadius: r, style: .continuous))
             .gesture(slider ? DragGesture(minimumDistance: 0).onChanged { g in
                 sliding = true
+                letGo += 1
                 let v = max(0, min(1, g.location.x / max(1, width)))
                 drag = v
                 d.set(id, v)
-            }.onEnded { _ in drag = nil } : nil)
+            }.onEnded { _ in
+                let n = letGo
+                DispatchQueue.main.asyncAfter(deadline: .now() + 1) { if letGo == n { drag = nil } }
+            } : nil)
             .onTapGesture { if !slider { onTap() } }
             .offset(x: (cw + gap) * CGFloat(tile.int("x")), y: (ch + gap) * CGFloat(tile.int("y")))
             .accessibilityElement(children: .combine)

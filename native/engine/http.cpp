@@ -2,6 +2,7 @@
 #include "http.h"
 #include "crypto.h"
 #include "net.h"
+#include "ownnet.h"
 #include <algorithm>
 #include <openssl/err.h>
 #include <openssl/evp.h>
@@ -167,7 +168,10 @@ std::shared_ptr<Wire> Wire::dial(Loop &loop, Net *net, const std::string &addres
   w->connecting_ = true;
   if (fd < 0) w->error = n && port > 0 && port < 65536 ? netError(e) : "EINVAL";
   else if (tls && !w->ssl_) w->error = "no TLS";
-  else if (net::connect(fd, reinterpret_cast<sockaddr *>(&a), n) != 0 && !net::pending(net::error())) w->error = netError(net::error());
+  else {
+    if (const uint32_t from = net::ways().session(address)) net::startFrom(fd, from); // as its session went
+    if (net::connect(fd, reinterpret_cast<sockaddr *>(&a), n) != 0 && !net::pending(net::error())) w->error = netError(net::error());
+  }
   return apart(loop, net, std::move(w));
 }
 

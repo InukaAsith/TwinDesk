@@ -2,11 +2,13 @@
 #include "link.h"
 #include "js.h"
 #include "crypto.h"
+#include "ownnet.h"
 #include "routes.h"
 
 namespace td {
 namespace {
 
+constexpr int kPairDials = 7500; // all of them, within pairwords' time for connecting
 constexpr int kHello = 4000, kBle = 20000, kPing = 1000, kTimeout = 8000, kIdlePing = 5000, kIdleTimeout = 15000, kPort = 47800;
 constexpr size_t kMax = 16 * 1024 * 1024;
 constexpr int64_t kResumeRetry = 5000, kResumeLasted = 60000, kResumeMax = 5 * 60000, kNetworkRetry = 15000, kBleAgain = 5 * 60000;
@@ -246,7 +248,7 @@ void Link::connectAs(Mode mode) {
   stop(reconnect_);
   if (session && o_.blocked && o_.blocked()) return reconnectLater(); // hosting: try again later
   if (w1() && session && !pairingActive()) pair_ = nullptr;
-  mode_ = mode;
+  mode_ = mode, pairDials_ = 0;
   nw_.clear(), nm_.clear();
   std::string address = session ? pairing_["address"].s() : pair_->address;
   int port = session ? pairing_["port"].i() : pair_->port;
@@ -307,7 +309,9 @@ void Link::open(const std::string &address, int port, bool ble) {
 LinkSockPtr Link::socket(const std::string &address, int port, bool ble) {
   auto s = std::make_shared<LinkSock>();
   s->address = address, s->port = port, s->ble = ble, s->lastRx = loop_.now();
-  s->ws = WebSocket::dial(loop_, address, port, kMax, ble ? kBle : 5000);
+  // Pairing dials once: each of our addresses it can go from (ownnet.h) gets its part of the time there is.
+  const size_t ways = mode_ == PairMode && !ble ? net::ways().to(address).of : 1;
+  s->ws = WebSocket::dial(loop_, address, port, kMax, ble ? kBle : ways > 1 ? kPairDials / int(ways) : 5000);
   socks_.insert(s);
   const std::weak_ptr<LinkSock> me = s;
   s->ws->onOpen = [this, me] {
@@ -317,7 +321,7 @@ LinkSockPtr Link::socket(const std::string &address, int port, bool ble) {
     if (s == ws_) onOpen(s->fp);
     else if (s == pending_ && mac_) upgradeOpened(s);
     else if (s == pending_) {
-      if (s->fp != pairing_["fp"].s()) return drop(s);
+      if (s->fp != pairing_["fp"].s()) return net::ways().failed(s->address, s->ws->from, false), drop(s);
       s->ws->send(Json{{"t", "hello"}, {"v", 1}, {"id", o_.id}, {"name", o_.name}, {"os", os()}, {"resume", resumeKey_}}.text());
     }
   };
@@ -353,6 +357,16 @@ bool Link::nextRoute(const LinkSockPtr &s) {
   return true;
 }
 
+// A pairing tries each of our addresses before it says nobody is there.
+bool Link::pairAgain(const LinkSockPtr &s) {
+  if (mode_ != PairMode || s->opened || s->ble || !pair_ || pair_->phase != "connecting") return false;
+  net::ways().failed(s->address, s->ws->from, false); // also when refused
+  if (++pairDials_ >= net::ways().to(s->address).of) return false;
+  ws_ = nullptr;
+  open(s->address, s->port, false);
+  return true;
+}
+
 void Link::socketClosed(const LinkSockPtr &s) {
   if (s == pending_ && mac_) return pendingFailed();
   if (s == pending_) {
@@ -375,7 +389,7 @@ void Link::socketClosed(const LinkSockPtr &s) {
     bleNow_ = ws_->ble;
     return emit("transport");
   }
-  if (nextRoute(s)) return;
+  if (nextRoute(s) || pairAgain(s)) return;
   onClose();
 }
 
@@ -443,6 +457,13 @@ void Link::onOpen(const std::string &fp) {
   if (fp.empty() || fp != pairing_["fp"].s()) {
     const auto s = ws_;
     closeSocket();
+    if (s->ws->from) {
+      // From our own network only: with a VPN whose network has the same addresses, the host may be the one behind it. The way
+      // Windows chooses says whether this address, or the host itself, is wrong.
+      net::ways().failed(s->address, s->ws->from, false);
+      lastError_ = "Another device answered at " + s->address;
+      return reconnectLater();
+    }
     if (s->ble || s->address != pairing_["address"].s() || s->port != pairing_["port"].i()) {
       // Not where the host was: whatever told us it was there (a beacon) was wrong. Not that one again.
       badAt_.insert(at(s->address, s->port));

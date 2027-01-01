@@ -1,6 +1,7 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
 // One window with a page in it: node/electron.js's BrowserWindow.
 #pragma once
+#include "drawn.h"
 #include "shell.h"
 #import <WebKit/WebKit.h>
 
@@ -79,7 +80,8 @@ private:
   const int id_;
   const std::string token_;
   NSWindow *win_ = nil;
-  TDWeb *web_ = nil;
+  TDWeb *web_ = nil;             // none where a plugin draws it
+  std::unique_ptr<Drawn> drawn_; // … then this
   TDPage *page_ = nil;
   NSVisualEffectView *glass_ = nil;
   bool transparent_, framed_, inset_, resizable_, focusable_, contentSize_, plugin_, larger_, firstMouse_;
@@ -97,5 +99,6 @@ private:
 };
 
 void forgetOwn(); // what our own pages remember, until the next one of them
+void endGraphics(); // what WebKit keeps for the next page
 
 } // namespace td
