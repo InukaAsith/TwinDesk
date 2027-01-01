@@ -21,7 +21,7 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
       - run: docker build -q -t twindesk-release linux/installer
-      - run: docker run --rm -v "$PWD:/src" twindesk-release sh -c 'sh linux/installer/build-programs.sh && chown -R 1001 native linux-helper ios-signer ios-control'
+      - run: docker run --rm -v "$PWD:/src" twindesk-release sh -c 'sh linux/installer/build-programs.sh && chown -R 1001 core linux-helper ios-signer ios-control'
       - run: cd linux && npm install --no-audit --no-fund && node installer/build.js release && ls -la dist
       - uses: actions/upload-artifact@v4
         with: { name: TwinDesk-4-Linux, path: linux/dist/TwinDesk-*.deb, if-no-files-found: error }
