@@ -264,6 +264,10 @@ private:
       encoding_--;
       gate_.failed(key);
       delete job;
+    } else if (encoding_.load() >= 2 && !stats().hardware) {
+      // The Intel software encoder can buffer both pictures despite MaxFrameDelayCount.
+      // No third submission is possible. Drain on the capture queue, away from input.
+      VTCompressionSessionCompleteFrames(enc_, kCMTimeInvalid);
     }
   }
 
