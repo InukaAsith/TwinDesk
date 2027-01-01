@@ -912,6 +912,9 @@ void Kvm::inputMac(const Json &m) {
   ev.set("code", *to);
   injectEv(ev);
 }
+void Kvm::dragArming() {
+  if (mac_ && mode_ == Driven) lanes_.hold(kSelf, true);
+}
 void Kvm::dragStarted() {
   const auto h = std::exchange(held_, std::nullopt);
   lanes_.hold(kSelf, false);

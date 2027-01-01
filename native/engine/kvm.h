@@ -50,6 +50,7 @@ public:
   void helperExit();
   void helperEvent(const std::string &name, const Json &m);
   void dragDone(const std::string &id); // our files were taken or dropped, or are all sent
+  void dragArming();
   void dragStarted(); // the Mac's: it isn't arming any more
 
   // What the person asks for.

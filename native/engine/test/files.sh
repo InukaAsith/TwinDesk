@@ -25,7 +25,7 @@ $cc $send out/files/test-queueing.o -o out/outbox-test -lssl -lcrypto -lpthread
 $cc $send out/files/drop.o out/files/test-sending.o -o out/sending-test -lssl -lcrypto -lpthread
 $cc $send out/files/drop.o out/files/receive.o out/files/identity.o out/files/safe.o out/files/test-joined.o -o out/joined-test -lssl -lcrypto -lpthread $keys
 
-$cc $send out/files/drop.o out/files/receive.o out/files/filesmesh.o out/files/dragin.o out/files/program.o out/files/fm.o filebox.cpp test/appmacbox.cpp -o out/appmacbox-test -lssl -lcrypto -lpthread
+$cc $send out/files/drop.o out/files/receive.o out/files/filesmesh.o out/files/dragin.o out/files/program.o out/files/fm.o filebox.cpp appmacdrag.cpp out/files/nfc.o out/files/libunicode.o test/appmacbox.cpp -o out/appmacbox-test -lssl -lcrypto -lpthread
 out/appmacbox-test
 seed=${1:-$(date +%s)}; ids= bad=
 cpus=$(getconf _NPROCESSORS_ONLN)
