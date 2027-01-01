@@ -497,7 +497,7 @@ private:
       d.backlog = [this, id] { return int64_t(waiting(id)); };
       return d;
     };
-    if (several_) f.devices = [this] { return ids(); }, f.driver = [this] { return kvm_ && kvm_->seen().mode == MeshKvm::Driven ? kvm_->seen().partner : ""; }, f.allowed = [this](const std::string &id, bool out) { return may(id, "files", out); };
+    if (several_) f.devices = [this] { return ids(); }, f.driver = [this] { return kvm_ && kvm_->seen().mode == MeshKvm::Driven ? kvm_->seen().partner : ""; }, f.allowed = [this](const std::string &id, bool out) { return (kMac && out) || may(id, "files", out); };
     if (several_) f.away = [this](const std::string &id) {
       const Json p = known(id);
       return p ? Receive::Peer{id, p["name"].s()} : Receive::Peer{};

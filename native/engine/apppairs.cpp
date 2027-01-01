@@ -5,7 +5,17 @@ namespace td {
 
 namespace { const std::vector<std::string> kSeveral = {"clipboard", "notifs", "apps", "audio", "cursor", "terminal", "files"}; } // no ReZume or Remote there
 
-AppPairs::AppPairs(Clock &clock, bool several, Hooks h) : h_(std::move(h)), features_(pairFeatures(false)) {
+namespace {
+// Today's Mac has no switch for sending files: saying Linux's, which is off there, would turn off taking them on the other side.
+PairFeatures ours(PairFeatures l) {
+#ifdef __APPLE__
+  for (PairFeature &f : l) if (f.name == "files") f.out = {};
+#endif
+  return l;
+}
+} // namespace
+
+AppPairs::AppPairs(Clock &clock, bool several, Hooks h) : h_(std::move(h)), features_(ours(pairFeatures(false))) {
   if (!several) {
     PairSync::Options o;
     o.features = features_, o.settings = h_.settings, o.save = h_.save, o.set = h_.set;
@@ -22,7 +32,7 @@ AppPairs::AppPairs(Clock &clock, bool several, Hooks h) : h_(std::move(h)), feat
   consent_->onChange.push_back(h_.changed);
 
   PairSyncMesh::Options o;
-  o.features = pairFeatures(false, kSeveral), o.values = pairValues(false), o.settings = h_.settings, o.save = h_.save;
+  o.features = ours(pairFeatures(false, kSeveral)), o.values = pairValues(false), o.settings = h_.settings, o.save = h_.save;
   o.send = [this](const std::string &id, const Json &m) { h_.send(id, m); };
   o.setFeature = [this](const std::string &f, const std::string &dir, bool on) {
     for (const PairFeature &x : features_) if (x.name == f) put(x.dir(dir), on);

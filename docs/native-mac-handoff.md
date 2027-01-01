@@ -16,8 +16,8 @@ a web device's hand and screen, the Mac's Bluetooth and Wi-Fi beside the session
 beside the menu bar icon, Finder's Quick Actions, Engines in use. Not run after them: `build-linux.sh`, the Linux app tests, Windows. `test/run.sh` was started on `a203f8fb`, no result.
 
 **Red now**
-1. `app-macpair.js`, *files, both ways at once* (one and several devices): the file to the second engine never comes. Its settings file says `files.acceptDrops: true`, its state
-   then says `acceptDrops: false`. What turns it off wasn't found; look at `appmac.cpp:27` (the names), `pairsync.cpp:114` and what pairing sets.
+1. `app-macpair.js`, *files, both ways at once*: the other Mac stopped taking files as soon as they connected, because the native Mac told it Linux's "Send files: off"
+   (today's Mac has no such switch). Put right in `apppairs.cpp` and `appmac.cpp`; whether it's green now is in the newest run of *Native Mac*.
 2. The same test, *let go of, and Connect again* with several devices: it stays at the code (`pairing.phase: code`) and doesn't connect.
 
 **Next, found by holding what the engine asks the Mac's helper against what `mac-helper` answers. None of it is written yet:**
