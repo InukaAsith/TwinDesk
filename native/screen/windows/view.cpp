@@ -590,9 +590,63 @@ private:
     else SetTimer(w, 1, USER_TIMER_MINIMUM, nullptr);
   }
 
+  // A pen's own messages (shared/viewer-pen.js). false: not a pen's, or over the toolbar: the system makes a mouse of it.
+  bool pen(HWND w, UINT m, WPARAM a, Hands &hands, const Hands::Box &in, bool screen, LRESULT &done) {
+    if (m == 0x02cc /* WM_TABLET_QUERYSYSTEMGESTURESTATUS */) return done = 0x1 | 0x8 | 0x10 | 0x10000, hands.on(); // no press and hold, no rings, no flicks
+    if (m != WM_POINTERDOWN && m != WM_POINTERUP && m != WM_POINTERUPDATE && m != WM_POINTERLEAVE && m != WM_POINTERCAPTURECHANGED) return false;
+    const UINT32 id = GET_POINTERID_WPARAM(a);
+    POINTER_INPUT_TYPE type = PT_POINTER;
+    if (!hands.on() || !GetPointerType(id, &type) || type != PT_PEN) return false;
+    const double now = Hands::clock();
+    if (m == WM_POINTERLEAVE || m == WM_POINTERCAPTURECHANGED) {
+      if (m == WM_POINTERLEAVE || hands.penHeld()) hands.penAway(now);
+      return false;
+    }
+    POINTER_PEN_INFO last{};
+    if (!GetPointerPenInfo(id, &last)) return false;
+    const auto sample = [&](const POINTER_PEN_INFO &i) {
+      static const double tick = [] {
+        LARGE_INTEGER f{};
+        return QueryPerformanceFrequency(&f) && f.QuadPart ? 1000.0 / double(f.QuadPart) : 0;
+      }();
+      const POINTER_INFO &o = i.pointerInfo;
+      POINT at = o.ptPixelLocation;
+      ScreenToClient(w, &at);
+      PenSample s;
+      s.ms = o.PerformanceCount ? double(o.PerformanceCount) * tick : double(o.dwTime), s.x = at.x, s.y = at.y;
+      const bool eraser = (i.penFlags & (PEN_FLAG_ERASER | PEN_FLAG_INVERTED)) != 0;
+      s.p = i.penMask & PEN_MASK_PRESSURE ? i.pressure / 1024.0 : 0; // none: as a page's, 0
+      s.tx = i.penMask & PEN_MASK_TILT_X ? i.tiltX : 0, s.ty = i.penMask & PEN_MASK_TILT_Y ? i.tiltY : 0, s.tw = i.penMask & PEN_MASK_ROTATION ? i.rotation : 0;
+      s.buttons = (o.pointerFlags & POINTER_FLAG_FIRSTBUTTON ? eraser ? 32 : 1 : 0) | (o.pointerFlags & POINTER_FLAG_SECONDBUTTON ? 2 : 0);
+      return s;
+    };
+    const PenSample s = sample(last);
+    if (screen && !hands.penHeld()) { // the toolbar's: a mouse does there
+      const bool down = m == WM_POINTERDOWN, there = m == WM_POINTERUPDATE && !penOurs_ ? overlay_.move(int(s.x), int(s.y), false, int64_t(GetTickCount64())) : overlay_.over(int(s.x), int(s.y));
+      if (down) penOurs_ = there;
+      const bool its = penOurs_ || there;
+      if (m == WM_POINTERUP) penOurs_ = false;
+      if (its) return hands.penThere() ? hands.penAway(now) : void(), false;
+    }
+    const bool eraser = (last.penFlags & (PEN_FLAG_ERASER | PEN_FLAG_INVERTED)) != 0;
+    const POINTER_BUTTON_CHANGE_TYPE how = last.pointerInfo.ButtonChangeType;
+    const int which = how == POINTER_CHANGE_SECONDBUTTON_DOWN || how == POINTER_CHANGE_SECONDBUTTON_UP ? 2 : eraser ? 5 : 0;
+    if (m == WM_POINTERDOWN) return hands.penDown(s, which, in, now), true;
+    if (m == WM_POINTERUP) return hands.penUp(s, which, in, now), true;
+    std::vector<PenSample> all;
+    UINT32 n = std::min<UINT32>(last.pointerInfo.historyCount, 256);
+    std::vector<POINTER_PEN_INFO> l(n);
+    if (n > 1 && GetPointerPenInfoHistory(id, &n, l.data())) for (size_t k = std::min<size_t>(n, l.size()); k > 0; k--) all.push_back(sample(l[k - 1])); // the newest comes first
+    if (all.empty()) all.push_back(s);
+    return hands.penMove(all, in, now), true;
+  }
+
   // The mouse and keys over one of our windows; false: something else.
   bool hand(HWND w, UINT m, WPARAM a, LPARAM b, Hands &hands, const Hands::Box &in, ULONGLONG &last, bool screen, LRESULT &done) {
     done = 0;
+    if (pen(w, m, a, hands, in, screen, done)) return true;
+    const bool mouse = m == WM_MOUSEMOVE || m == WM_LBUTTONDOWN || m == WM_LBUTTONUP || m == WM_RBUTTONDOWN || m == WM_RBUTTONUP || m == WM_MBUTTONDOWN || m == WM_MBUTTONUP;
+    if (mouse && !hands.holds() && hands.penRecent(Hands::clock())) return true; // the one the system makes of a pen
     switch (m) {
       case WM_MOUSEMOVE: return went(w, b, hands, in, last), true;
       case WM_TIMER: return a != 1 ? false : KillTimer(w, 1), last = GetTickCount64(), hands.flush(), true;
@@ -1191,7 +1245,7 @@ private:
   Overlay overlay_; // the window's thread's, as the next
   At said_;
   double aspect_ = 0;
-  bool tracked_ = false, dropping_ = false;
+  bool penOurs_ = false, tracked_ = false, dropping_ = false;
   std::function<void(const std::string &)> pressed_; // under tell_, as the next two
   std::function<void(const std::vector<std::string> &, double, double)> dropped_;
   std::function<void(const At &)> atSaid_;

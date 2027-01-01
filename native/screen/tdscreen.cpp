@@ -246,7 +246,7 @@ public:
     });
     view_->onHand([](const Hand &h) { // as today's window says it
       if (h.pen) {
-        const Ink &i = h.ink;
+        const PenInk &i = h.ink;
         Json m{{"t", h.what == Hand::Down ? "in.md" : h.what == Hand::Up ? "in.mu" : "in.mm"}, {"x", h.x}, {"y", h.y}}, pen{{"p", i.p}, {"tx", i.tx}, {"ty", i.ty}, {"tw", i.tw}, {"c", i.c}, {"er", i.er}, {"bar", i.bar}};
         if (i.out) pen.set("out", true);
         if (h.what != Hand::Move) m.set("b", h.button);
