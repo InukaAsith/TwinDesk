@@ -1,0 +1,39 @@
+# Mac viewer and package
+
+Branch `native-mac-screen`, starting at `c8bd0532`. Last engine merge includes `a203f8fb`.
+[Mac workflow](https://github.com/InukaAsith/TwinDesk/actions/runs/53073076497). A queued, cancelled or failed run is not proof of a pass.
+
+| Piece | Today's source | Check |
+| --- | --- | --- |
+| over | mac/pcview-renderer.js setOverlay, showRemote, pokeBar and barSide, mac/pcview.html, shared/viewer-wait.js | test/view-mac.mm shot, test/today-mac.js, 1× and 2× in Aqua and Dark Aqua |
+| onPress | mac/pcview-renderer.js button handlers, mac/pcview.js pcview:ctl and PcView._open, mac/viewer-keys.js attachKeys | test/view-mac.mm click, pin twice and mirror |
+| onDrop | mac/pcview-renderer.js drawnRect and norm. No Finder drop handler found on this page. File delivery follows screen.h and tdscreen.cpp | test/view-mac.mm two URLs without a picture, test/geometry-mac.js letterboxing |
+| onAt | mac/pcview.js PcView._open and _fit. The page has no separate normal-bounds notification, which follows screen.h | test/view-mac.mm first bounds, resize, decoded square |
+| cell | mac/pcview.js PcView._place and shared/screen-place.js grid and layout | test/geometry-mac.js and test/view-mac.mm |
+| how | mac/pcview-renderer.js stats | test/view-mac.mm black H.264 key frame and clear |
+| generate | mac/pcview-renderer.js setFrameGen, shared/framegen.js FrameGen.start, _upload, _present and shaders | test/times-mac.js and Metal part of test/view-mac.mm |
+| Bundle | mac/build-app.sh staging, extension plists and signing, mac/store.js profilePath | native/test/app-package-mac.sh and .swift, relocated launch, image samples, signatures, process and log checks |
+
+## Evidence
+
+On Linux, test/geometry-mac.js matched all 1,000 cases and test/times-mac.js matched all 1,500 refreshes against today's JavaScript. Both C++ programs used address and undefined behavior sanitizers. These tests compare positions and scheduling only.
+
+The AppKit, CoreText, VideoToolbox, Metal, ScreenCaptureKit, signing and installed-app checks require GitHub's Macs. An [early build](https://github.com/InukaAsith/TwinDesk/actions/runs/53071579139) found that the viewer panel's Boolean menu property conflicted with AppKit's NSMenu. The flag is now menuPanel.
+
+[Run 53073076497](https://github.com/InukaAsith/TwinDesk/actions/runs/53073076497) ran soundreal, window-test, three tdloop modes and test/run.sh successfully on Apple silicon. Intel passed soundreal but buffered frames without delivering enough for the other tests. The follow-up drains a full software encoder on the capture queue. Both viewer tests reached the Unicode file drop assertion and failed. The follow-up uses precomposed paths. The downloaded reference images were both light and 800×450, so the comparison needs a fresh run. The package stopped compiling in the engine before signing or launch.
+
+## Differences and real Mac checks
+
+- Control–Command–F stays local. F9 and F11 go to the peer as in attachKeys, even though the shared interface describes Windows shortcuts. Finder drops are an explicit native requirement beyond pcview-renderer.js.
+- The shared overlay has a solid translucent toolbar without CSS backdrop blur, different radii, colors, font metrics, easing, hover and drag behavior. Close lacks the page's press animation and keyboard focus ring. Screenshot fixtures render the overlay over black, not a live stream.
+- VideoToolbox reports its own hardware flag and smoothed callback time. WebRTC reports interval averages. Metal uses the display's nominal refresh rate with a dispatch timer and arrival timestamps, while the page uses animation frames and expected display times.
+- The bundle builds for its host CPU. It uses the native shell's base plist plus today's extra fields, unjoined page scripts and the app's current version. There are no Electron frameworks, Node runtime or npm modules. Existing local signing credentials are used if available. Ad hoc signatures cannot preserve permissions across updates.
+- On a real Mac open Receive with an old peer and a current peer. Check all four bar edges, disabled buttons, Close, pin, full screen, movement between Retina and standard displays, and two viewers sharing a display. Drop two files inside and beside a letterboxed picture. Try a 30 fps source on a 120 Hz display, toggle generation and disconnect mid-stream. Check motion, latency and pressed keys on blur.
+- Test a Developer ID build with the existing profiles on a Mac with a backed-up MacShare profile. Verify permission retention after update, the Share menu, macshare URLs, Bluetooth, virtual camera installation, cable input and camera capture. None of these physical-device or signed-upgrade checks was performed here.
+
+## Needs from the engine side
+
+- native/engine/app.cpp:3115 at e6f9d93c iterates a value inside a temporary returned by mac::asked. Keep the optional alive for the loop. native/engine/apphud.cpp:11 and :30 have unused constants and an unused this capture. The package job stopped at the dangling reference and unused capture. At a203f8fb the locations are app.cpp:3341 and apphud.cpp:31. See the [engine build log](https://github.com/InukaAsith/TwinDesk/actions/runs/53071517655).
+- native/engine/screenlook.cpp:9–53 supplies Windows waiting strings and only inserts separators beside available remote controls. Compare PcView.show, onOffer, showRemote and the two permanent separators in mac/pcview.html.
+- native/screen/overlay.cpp:101–147 and :153–239 need Mac-specific styling and timing for exact visual parity.
+- native/shell/mac/main.mm:146–163 and :188 default to Node and the resource root. The package supplies --engine and --app in a linked entry point. Native bundle detection here would allow using the unmodified shell binary directly.
