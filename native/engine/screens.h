@@ -26,14 +26,18 @@ public:
     std::function<std::string()> address, transport, peerOs, peerName;
     std::function<void(const Json &)> send;
     std::function<PcScreen::Config()> config;
+    std::function<bool()> viaRtc; // what's shown here comes through WebRTC (Receive screen's own). May be missing
+    std::function<void(std::function<void(bool)>)> field; // has a text field of this computer the keys? It answers, or not at all. May be missing
     std::function<void()> change;
     // These may be missing.
+    std::function<void(Json &)> state; // PcScreen's
     std::function<const void *()> screenSocket; // sender.h
     std::function<Json()> ice;
     std::function<bool()> inputAllowed;
     std::function<void(const Json &, const ScreenRect &)> input;
     std::function<void()> inputRelease;
     std::function<bool()> mayTouch; // our mouse and keys over a shown screen go there: not while they cross
+    std::function<void()> front;      // its window has the keys, or no longer: has()
     std::function<void(bool)> focus; // a shown screen's window has the keys, or no longer
     std::function<void(const std::string &)> log;
     std::function<void(std::function<void(std::string label, std::string error)>)> sound; // this computer's, to go with the screen: Loopback's
@@ -52,6 +56,7 @@ public:
     std::function<Json()> bounds;                // where it opens: {x, y, w, h}
     std::function<void(const Json &at)> closing; // where it was
     std::function<void(const std::string &)> place; // the sharer's map: which of our monitors it fills
+    std::function<bool()> full;                     // does it open in full screen? (a Mac's Receive page)
     std::function<bool()> follows;                  // may it open by itself?
     std::function<std::string(const std::string &, const Json &)> t; // the app's words; missing: nothing lies over the picture
     std::function<Json()> looks;                    // {bar, framegen}: Receive screen's own
@@ -73,6 +78,7 @@ public:
 
   PcScreen &pcScreen() { return pcScreen_; }
   const std::vector<ScreenDisplay> &displays() const { return displays_; }
+  bool looked() const { return knows_; } // it knows them: none is none
   Screen &screen() { return screen_; }
   const Screen &screen() const { return screen_; }
   bool there() const { return bool(viewer_); } // its window's program
@@ -80,6 +86,8 @@ public:
   void keep(); // its window's place, for the next time
   void hide() { if (viewer_) screen_.hide(); } // no picture for it any more
   void cell(double x, double y, int n, int of) { if (viewer_) viewer_->say({{"op", "cell"}, {"x", x}, {"y", y}, {"n", n}, {"of", of}}); } // its part of the monitor that has x, y
+  bool has() const { return viewer_ && has_; } // has the other screen's window the keys?
+  void full(bool on) { if (shown()) viewer_->say({{"op", "full"}, {"on", on}}); }
   void input(); // `mayTouch` may have changed
   void applyAudio(); // `playing` has changed
   void relook(); // the words, or `looks`, may have
@@ -137,6 +145,7 @@ private:
   const std::string program_;
   const Hooks on_;
   std::vector<ScreenDisplay> displays_;
+  bool knows_ = false, has_ = false;
   std::unique_ptr<Child> finder_, sharer_, viewer_;
   std::vector<std::function<void()>> found_, foundNext_; // who waits for the monitors as they are now
   int sending_ = 0, watched_ = 0; // TdStream's sessions, ours out and theirs in
@@ -157,6 +166,8 @@ private:
   std::map<int, Sending> windows_; // what sends through WebRTC, and apps' windows either way, by session
   bool live_ = false, audio_ = false; // audio_: the screen that comes has sound
   bool windowsTds_ = false;
+  PcScreen::Config config() const; // `config`, and what the viewer chose
+  bool wantsRtc_ = false; // the viewer chose WebRTC (its screen.policy)
   bool noTds_ = false; // its packets don't get through here: WebRTC until the next session, or another way to it
   int64_t broke_ = 0; // when its line broke last, after it had come up
   Json out_, in_; // the last stats

@@ -1340,6 +1340,8 @@ private fun ScreenPage(core: Core, v: Int) {
             MacRow(tr("Drag"), tr("Select or move windows"))
             MacRow(tr("Two fingers"), tr("Scrolls"))
         }
+        SwitchRow(tr("On-screen mouse"), tr("Lies beside the pointer, with two buttons and a wheel. Slide it to move the pointer."), core.store.flag("screen.mouse", false)) { s.setOpt("screen.mouse", it) }
+        SwitchRow(tr("Keyboard for text fields"), tr("Comes up by itself when you tap a text field. Needs TwinDesk 4 on {name}.", "name" to name), core.store.flag("screen.autoKeyboard", false)) { s.setOpt("screen.autoKeyboard", it) }
         if (!s.inputOn) MacRow(tr("Input is off"), tr("Input refused. Share screen › Receive input on {name}.", "name" to name))
     }
     MacCard(tr("Gamepad")) {
@@ -1360,6 +1362,9 @@ private fun ScreenPage(core: Core, v: Int) {
         // The same setting as Share screen › Resolution on the computer (pair.sync "res"): either side changes both.
         MacRow(tr("Resolution"), tr("Share screen › Resolution on {name}", "name" to name), first = true) {
             Choice(listOf(1080 to "1080p", 1440 to "1440p", 2160 to "4K", 0 to tr("Full")), res.toIntOrNull(), fill = LocalConfiguration.current.screenWidthDp < 600) { core.sync.setValue("res", it) }
+        }
+        if (TdNative.there) MacRow(tr("Stream"), tr("TdStream is the fastest. Where it can’t get through, WebRTC takes over.")) {
+            Choice(listOf(false to "TdStream", true to "WebRTC"), s.webrtc, fill = LocalConfiguration.current.screenWidthDp < 600) { s.setWebrtc(it) }
         }
         SwitchRow(tr("{name}’s sound with the screen", "name" to name), tr("When {name} shares audio with its screen", "name" to name), core.store.flag("screen.sound", false)) { s.setOpt("screen.sound", it) }
         SwitchRow(tr("Smooth motion"), tr("Smoother, about one frame of delay"), core.store.flag("screen.smooth", false)) { s.setOpt("screen.smooth", it) }

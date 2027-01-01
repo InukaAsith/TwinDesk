@@ -35,7 +35,8 @@ const char *paneOf(const std::string &what) { // ipc.js SETTINGS_URLS
   for (const auto &p : kPanes) if (what == p.what) return p.url;
   return nullptr;
 }
-const char *modeOf(const Json &file) { return file["virtual"]["enabled"].yes() ? "extend" : "mirror"; }
+// A display picked by hand is the one shown, also while the virtual one is switched on (displays.js target()).
+const char *modeOf(const Json &file) { return file["virtual"]["enabled"].yes() && !file["sharing"]["displayId"] ? "extend" : "mirror"; }
 
 } // namespace
 
@@ -87,10 +88,11 @@ Json pageState(const Json &s, const Json &file, const Json &permissions, const J
     list.push(x);
   }
   if (mode == "extend" && !virtualId.empty()) target = virtualId;
+  const bool picked = !target.empty() && target != virtualId;
   if (target.empty()) target = first;
   const Json &sh = file["sharing"];
   const bool on = pc["mode"].is("extend") || pc["mode"].is("mirror");
-  o.set("sharing", Json{{"on", on}, {"audio", sh["audio"].yes()}, {"remote", !sh["remote"].is(false)}, {"pace", sh["pace"]}, {"codec", sh["codec"]}, {"fps", sh["fps"]}, {"displayId", sh["displayId"]},
+  o.set("sharing", Json{{"on", on}, {"audio", sh["audio"].yes()}, {"remote", !sh["remote"].is(false)}, {"pace", sh["pace"]}, {"codec", sh["codec"]}, {"webrtc", sh["webrtc"].yes()}, {"ways", true}, {"fps", sh["fps"]}, {"displayId", sh["displayId"]},
     {"bitrateMbps", file["bitrateMbps"]}, {"streamMaxHeight", file["streamMaxHeight"]}, {"displays", list}, {"targetId", number(target)},
     {"virtual", over(file["virtual"], Json{{"active", !virtualId.empty()}, {"error", virtualError.empty() ? Json() : Json(virtualError)}})}});
   if (extras) o.ref("sharing").set("virtuals", extras), o.ref("sharing").set("virtualsMax", kMaxExtra);
@@ -109,7 +111,7 @@ Json pageState(const Json &s, const Json &file, const Json &permissions, const J
     to.set("targets", l), to.set("displays", pc["displays"]), to.set("deviceId", pc["deviceId"]);
   }
   if (st.kind() == Json::Object) for (const char *k : {"encodeMs", "targetMbps", "limit"}) if (st.has(k)) o.ref("stream").set(k, st[k]);
-  o.set("streamInput", !file["streamInput"].is(false)), o.set("displayMode", mode);
+  o.set("streamInput", !file["streamInput"].is(false)), o.set("displayMode", picked && (target != first || file["virtual"]["enabled"].yes()) ? std::string("custom") : mode);
 
   const auto part = [&](const char *k, const Json &live) { o.set(k, over(file[k], live)); };
   part("ui", s["ui"]), part("app", Json()), part("kvm", Json()), part("keys", Json());
@@ -167,7 +169,9 @@ std::optional<std::vector<Call>> asked(const std::string &name, const Json &a, c
   }
   if (name == "selectDisplay") {
     const Json id = a.kind() == Json::Number ? a : Json();
-    return L{kept("sharing", "displayId", id), Call{"setPcScreen", Json{{"monitor", id ? js::str(id) : std::string()}}, Json()}};
+    L l{kept("sharing", "displayId", id), Call{"setPcScreen", Json{{"monitor", id ? js::str(id) : std::string()}}, Json()}};
+    if (const char *to = !id && file["virtual"]["enabled"].yes() ? "extend" : "mirror"; sharing() && !s["pcScreen"]["mode"].is(to)) l.push_back(Call{"setPcScreenMode", to});
+    return l;
   }
   if (name == "setVirtual") {
     const auto in = [&](const char *k, double min, double max) { return std::round(std::min(max, std::max(min, a[k].num()))); };
@@ -185,7 +189,7 @@ std::optional<std::vector<Call>> asked(const std::string &name, const Json &a, c
   if (name == "setScreenSound") return one("setPcScreen", Json{{"sound", a.yes()}});
   if (name == "setSharingOpts") {
     L l;
-    if (const Json p = some({{"remote", "remote"}, {"codec", "codec"}, {"fps", "fps"}}); !p.map().empty()) l.push_back(Call{"setPcScreen", p});
+    if (const Json p = some({{"remote", "remote"}, {"codec", "codec"}, {"webrtc", "webrtc"}, {"fps", "fps"}}); !p.map().empty()) l.push_back(Call{"setPcScreen", p});
     if (a.has("pace")) l.push_back(Call{"setMonitor", Json{{"pacing", a["pace"]}}});
     return l;
   }
@@ -195,7 +199,7 @@ std::optional<std::vector<Call>> asked(const std::string &name, const Json &a, c
   if (name == "setReceive") {
     L l;
     for (const char *k : {"on", "fullScreen", "input"}) if (a[k].kind() == Json::Bool) l.push_back(kept("receive", k, a[k]));
-    if (const Json p = some({{"framegen", "framegen"}, {"bar", "bar"}}); !p.map().empty()) l.push_back(Call{"setMonitor", p});
+    if (const Json p = some({{"framegen", "framegen"}, {"bar", "bar"}, {"webrtc", "webrtc"}}); !p.map().empty()) l.push_back(Call{"setMonitor", p});
     return l;
   }
   // Connection
@@ -237,7 +241,7 @@ std::optional<std::vector<Call>> asked(const std::string &name, const Json &a, c
   if (name == "allowPermission") return paneOf(a.s()) ? one("mac:access", a) : L{};
   if (name == "bleFind" || name == "connectBle") return one(name.c_str(), a);
   if (name == "openSettings") return paneOf(a.s()) ? one("mac:url", paneOf(a.s())) : L{};
-  if (name == "allowFullDisk") return one("mac:url", paneOf("fullDisk"));
+  if (name == "allowFullDisk") return L{Call{"mac:url", paneOf("fullDisk")}, Call{"mac:bundle"}}; // to drag in
   if (name == "openSharingSettings") return one("mac:url", "x-apple.systempreferences:com.apple.Sharing-Settings.extension");
   if (name == "skipSetup") return L{kept("ui", "setupSkipped", js::cut(js::truthy(a) ? js::str(a) : "", 200)), kept("ui", "setupDone", true), Call{"mac:setup"}};
   if (name == "setApp" && a["openAtLogin"].kind() == Json::Bool) {
@@ -320,15 +324,30 @@ void VirtualDisplay::join(PcScreen::Hooks &h) {
   h.virtualOn = [this](bool on, Found fn) { set(on, std::move(fn)); };
   // A phone's own size comes as half its pixels: HiDPI, as setOverride has it. Else it's the one in the settings.
   h.virtualSize = [this](const PcScreen::Monitor &, int w, int ht, std::function<void()> fn) {
-    const Json v = on_.wanted();
+    const Json v = asked();
     make(w, ht, v["width"].is(w) && v["height"].is(ht) ? v["hiDPI"].yes() : true, [fn = std::move(fn)](auto) { fn(); });
   };
   h.virtualFind = [this](Found fn) { fn(here()); };
 }
 std::string VirtualDisplay::size() const {
-  const Json v = on_.wanted();
+  const Json v = asked();
   return std::to_string(v["width"].i(1920)) + "x" + std::to_string(v["height"].i(1080));
 }
+Json VirtualDisplay::exactOf(const Json &f) {
+  const double w = f["width"].num(), h = f["height"].num();
+  if (f.kind() != Json::Object || f["width"].kind() != Json::Number || f["height"].kind() != Json::Number || !(w >= 480 && h >= 360 && w <= 7680 && h <= 4320)) return {};
+  return Json{{"width", std::floor(w / 2) * 2}, {"height", std::floor(h / 2) * 2}, {"exact", !(f["scale"].num() >= 2)}};
+}
+bool VirtualDisplay::full(const Json &exact) {
+  Json next; // Displays.setOverride: a pixel per point, or HiDPI
+  if (exact) {
+    const double k = exact["exact"].yes() ? 1 : 2;
+    next = Json{{"width", std::max(480.0, std::floor(exact["width"].num() / k + 0.5))}, {"height", std::max(360.0, std::floor(exact["height"].num() / k + 0.5))}, {"hiDPI", k == 2}};
+  }
+  if (next.text() == full_.text()) return false;
+  return full_ = next, true;
+}
+Json VirtualDisplay::asked() const { return full_ ? full_ : on_.wanted(); }
 void VirtualDisplay::hold(const std::string &reason, bool on, std::function<void()> then) {
   on ? void(holds_.insert(reason)) : void(holds_.erase(reason));
   const auto done = [then = std::move(then)](auto) { then(); };
@@ -345,7 +364,7 @@ void VirtualDisplay::set(bool on, Found fn) {
   extend_ = on;
   if (!on && !holds_.empty()) return fn(std::nullopt); // the windows there keep it
   if (on) {
-    const Json v = on_.wanted();
+    const Json v = asked();
     return make(v["width"].i(1920), v["height"].i(1080), v["hiDPI"].yes(), std::move(fn));
   }
   drop(std::move(fn));

@@ -1,8 +1,50 @@
-# Files and helper (steps 5, 7 and 9's sound, phones and system parts)
+# Mac builds: start here · 1 January 2027, step 6
+
+**The newest notes are at the top; the sections under the line are older.** Updated with every step. Order of work: [the plan](native-mac-plan.md), who does what: [the split](native-mac-split.md).
+
+| Step | State |
+|---|---|
+| 1–4 | Done, *Native Mac* green at `d6c6d3f0` |
+| 5, 7, 9's sound, phones, system | On `native-mac-files` (not marked ready yet, its CI was queued). Its notes: the top of that branch's own `docs/native-mac-handoff.md` |
+| 8, 9's two-Mac tests | On `native-mac-window` (not marked ready yet, *Native Mac* green at `b33f57b3`) |
+| 6 Spaces | **Written and joined** (`appmacspaces.{h,cpp}`), tried on Linux with a made-up helper (`test/appmacspaces.cpp`, in `run-mac.sh`). Compiled on a Mac only by the run of this push: look at it first. See *Step 6* |
+| 9's settings, sessions, screen, mouse | Settings actions held against today's (see *Step 9, main's part*); sessions, screen, mouse open |
+| 10 package, CI | Open, main's |
+
+**Merged:** `native-stitch` through `3f5bad8d`: TdStream or WebRTC chosen on Share and Receive screen, H.264 or H.265 really used, a text field's keyboard on a phone. The Mac's own pages and settings have
+them since `6d8c1121` (`sharing.webrtc`, `receive.webrtc`). `textfield_mac.mm` has never been built on a Mac: look there first if *Native Mac* on `6d8c1121` is red.
+
+**Step 6, what it does.** Who watches this Mac gets `spaces`, `desktops`, `spaceHold`, `input` in `screen.state`, and with one device the displays to pick from; `screen.space`, `screen.desktops` and
+`screen.preview.want` are answered on the connection that asked; a display picked there (`screen.ctl` `displayId`) is shown and kept as today; no pictures behind the lock. `PcScreen::seen()` says what a viewer
+is shown, `Hooks::state` adds to `screen.state`. Not tried: the helper's real answers, a phone's *Displays & desktops* sheet, a real second display.
+
+**Step 9, main's part** (the helpers have tables of their own for theirs)
+
+| Today | Native | How it was checked | Not tried |
+|---|---|---|---|
+| `ipc.js`, `mesh/ipc.js` | `appmacpage.cpp` `asked()`, `app.cpp` | Read line by line, both files. Put right: a viewer hears `stream.input` when *Receive input* changes and when it connects; a display picked while Extend is on is the one shown, and the page says so (`custom`); *Full Disk Access* shows TwinDesk in Finder; a woken computer is called again after 8 s. Mapping tested in `test/appmacpage.cpp` | On a Mac. A picked display that's unplugged while Extend is on: today goes to the virtual one, native to the main one |
+| `displays.js`, `stream.js`, `input.js` and the mesh's | `appmacpage.cpp` `VirtualDisplay`, `ExtraDisplays`, `ViewerInput`, `pcscreen.cpp`, `screens.cpp`, `app.cpp` | Read line by line. Put right: *Receive input* off, or our pointer away, really stops a viewer's mouse and keys; what it held is let go of when its window loses the focus; a Mac without any screen shares the virtual one (`App::headless`, three tries); Extend takes the size of a computer's viewer in full screen. `test/appmacpage.cpp` has the size | On a Mac: all of it, a Mac without a screen above all. Today also leaves out displays that macOS lists but can't capture (`uncapturable`): native doesn't |
+| `pcview.js`, `viewer-keys.js` | `native/screen/mac/view.mm`, `hands.h`, `screens.cpp` | Put right: *Open full screen* and *Control it* on Receive screen work, also while the window is open; each key tells which modifiers are really down, so a Shift whose release macOS kept doesn't stay down over there | On a Mac: all of it. `pcview-renderer.js` is step 4 (the window branch) |
+| `gesture-mode.js`, `emergency-shortcut.js`, `kvm.js` and the mesh's | `app.cpp` `crossing()` and `held()`, `kvmparts.cpp`, `kvm.cpp`, `meshkvm.cpp` | The rules were there and are tried against today's files by `test/kvm.js` and `kvm1.js`. What was missing was the app's side: Mission Control, the launcher and the macOS 27 way for a trackpad's gestures; the edge doesn't cross while the other computer's screen or app window has the keys (`App::held`; with one device a phone's window holds its side too) | On a Mac: the gestures, on macOS 26 and 27, and the edge with a window in front |
+| `main.js` and `mesh/main.js`: the window, the Dock, the menus, the look | `app.cpp`, `appsystem.cpp` `bar()`, `tray.cpp` `menuBar()`, `roled()` | The menu bar was written and never shown: without it ⌘C, ⌘V and ⌘Q do nothing in our window. Now it is, with the tray's own items. The Simple style's see-through background follows a change at once. Universal Control's note is in `native-mac-files` already. `test/tray.js` has the menus | On a Mac: the menu bar, its shortcuts, the look. Of `main.js` the rest is unread: from *previewShots* on (line 860) |
+| All commands of the Mac's helper, all message types, all a page may ask (searched for by name, not read) | `native/engine` with both helper branches | Of 114 helper commands, 312 message types and 227 words of the Mac's preloads, none is missing but: Finder's *Send with TwinDesk* with several devices now asks which ones, as today (`sysWatch` and `deckDragWatch` are in `plugnode/app.h`) | On a Mac: Finder's menu. A name being there doesn't say it does the same |
+
+**Still to hold against today's:** sessions (`control.js`, `link.js`, `peer.js`, `pairsync.js`, `mesh/{session,hub,server,peer,autojoin,layout-sync,links}.js`); `main.js` and `mesh/main.js`.
+
+**Checking the app's Mac half on Linux:** copy `native/engine/*.{h,cpp}` to a scratch folder, write `TD_MAC` for `__APPLE__` there, make an empty `xlocale.h` that includes `locale.h`, and
+`g++ -std=c++17 -fsyntax-only -DTD_MAC -U__linux__ app.cpp`. It finds what would otherwise wait an hour for a Mac.
+
+**How to go on**
+1. `git fetch`, be on `native-mac`, commit as inukaasith without trailers, push only `native-mac`. A push cancels the branch's running CI; `[skip ci]` in the message starts none.
+2. Merge a helper's branch when a commit of it starts with `Ready: step N`: look with `git log origin/native-mac..origin/native-mac-files`. Both merged cleanly on trial at `6d8c1121`.
+3. **Next for main:** see that *Native Mac* is green with step 6, merge the helpers' ready steps, then step 9's table for settings (`store.js`, `ipc.js`), sessions, screen, mouse and keys, then step 10.
+4. On Linux before a push: `native/engine/test/run-mac.sh`, and `CXXFLAGS="-Werror -O0" native/engine/build-linux.sh`. The Mac's own code compiles only in *Native Mac*.
+
+## Files and helper: session 2 (steps 5, 7 and 9's sound, phones and system parts)
 
 Written by session 2 on `native-mac-files`. "Compared" means: the C++ next to today's JavaScript in random scenes. Nobody has tried any of it on a real Mac.
 
-## Step 7: what the Mac's helper is asked
+### Step 7: what the Mac's helper is asked
 
 Every command `native/` sends was held against what `mac-helper` answers, and every command today's JavaScript sends against `native/`.
 
@@ -20,7 +62,7 @@ Every command `native/` sends was held against what `mac-helper` answers, and ev
 
 **For main, not changed:** plugins hear only the events of the crossing's helper on Windows and Linux. What the other helper tells (`sysWatch`'s `sys`) doesn't reach them there; on the Mac it does now.
 
-## Step 9: today's files and their native counterparts
+### Step 9: today's files and their native counterparts
 
 | Today | Native | How it was checked | Not tried |
 |---|---|---|---|

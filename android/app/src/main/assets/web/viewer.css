@@ -21,3 +21,19 @@ html.under, .under body { background: transparent; }
 #overlay.hidden { display: none; }
 /* The soft keyboard types into this (off screen); what is typed goes to the Mac as keys. */
 #kbd { position: fixed; left: -1000px; top: 0; width: 10px; height: 10px; opacity: 0; }
+/* The keys a phone's keyboard lacks (the top bar's Keys), over the soft keyboard. Slides sideways. */
+#keys { position: fixed; left: 0; right: 0; bottom: 0; display: flex; gap: 6px; padding: 6px 8px; overflow-x: auto; touch-action: pan-x; background: rgba(32, 33, 36, .9); scrollbar-width: none; z-index: 3; }
+#keys[hidden], #mouse[hidden], #mouse-tip[hidden] { display: none; }
+#keys::-webkit-scrollbar { display: none; }
+#keys button { flex: none; min-width: 46px; height: 40px; padding: 0 12px; border: 0; border-radius: 10px; background: rgba(255, 255, 255, .12); color: #fff; font: 500 15px system-ui, sans-serif; touch-action: pan-x; }
+#keys button:active { background: rgba(255, 255, 255, .3); }
+#keys button.on { background: #fff; color: #202124; }
+#keys button.stays { box-shadow: inset 0 -3px 0 #0a84ff; }
+/* The on-screen mouse: two buttons and a wheel over its body. */
+#mouse { position: fixed; left: 0; top: 0; width: 104px; height: 148px; box-sizing: border-box; border: 1.5px solid rgba(255, 255, 255, .75); border-radius: 52px; background: rgba(32, 33, 36, .62); box-shadow: 0 2px 12px rgba(0, 0, 0, .45); overflow: hidden; touch-action: none; z-index: 2; }
+#mouse i { position: absolute; top: 0; height: 62px; border-bottom: 1.5px solid rgba(255, 255, 255, .45); box-sizing: border-box; }
+#mouse i[data-b="0"] { left: 0; width: 50%; border-right: 1.5px solid rgba(255, 255, 255, .45); }
+#mouse i[data-b="1"] { right: 0; width: 50%; }
+#mouse i[data-b="2"] { left: 50%; top: 12px; width: 30px; height: 44px; margin-left: -15px; border: 1.5px solid rgba(255, 255, 255, .75); border-radius: 15px; background: rgba(32, 33, 36, .95); z-index: 1; }
+#mouse i.on { background: rgba(255, 255, 255, .35); }
+#mouse-tip { position: fixed; left: -5px; top: -5px; width: 10px; height: 10px; box-sizing: border-box; border: 2px solid #fff; border-radius: 50%; box-shadow: 0 0 0 1px rgba(0, 0, 0, .6); pointer-events: none; z-index: 2; }

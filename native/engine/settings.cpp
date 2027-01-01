@@ -525,7 +525,7 @@ Json settings::normalize(const Json &s, bool win) {
   o.set("clipboard", k);
 
   o.set("monitor", Json{{"volume", hundredth(num(mon["volume"], 1, 0, 1))}, {"mute", off(mon["mute"])}, {"pacing", rev >= 8 ? one(mon["pacing"], {"smooth", "steady"}, "fast") : "fast"},
-    {"framegen", off(mon["framegen"])}, {"bar", one(mon["bar"], {"top", "bottom", "left", "right", "none"}, "top")}});
+    {"framegen", off(mon["framegen"])}, {"bar", one(mon["bar"], {"top", "bottom", "left", "right", "none"}, "top")}, {"webrtc", off(mon["webrtc"])}});
   o.set("remote", Json{{"allow", off(remote["allow"])}, {"pad", off(remote["pad"])}, {"padKind", one(remote["padKind"], {"ds4"}, "xbox")}});
   const double port = web["port"].kind() == Json::Null ? 0 : numberOf(web["port"]);
   o.set("web", Json{{"on", off(web["on"])}, {"port", port == std::floor(port) && port >= 1024 && port < 65000 ? port : 47870}, {"screen", yes(web["screen"])}, {"control", yes(web["control"])},
@@ -562,7 +562,7 @@ Json settings::normalize(const Json &s, bool win) {
   Json height = one(pcs["maxHeight"], {0, 1080, 1440, 2160}, 1080);
   if (win && pcs["maxHeight"].is("extend")) height = "extend"; // it follows the screen made for the viewer
   k = Json{{"monitor", pcs["monitor"].s()}, {"mbps", one(pcs["mbps"], {10, 20, 30, 50, 80}, 30)}, {"maxHeight", height}, {"fps", one(pcs["fps"], {0, 30, 60}, 0)}, {"extendSize", extendSize(pcs["extendSize"], win)},
-    {"sound", off(pcs["sound"])}, {"input", yes(pcs["input"])}, {"codec", one(pcs["codec"], {"h265"}, "h264")}};
+    {"sound", off(pcs["sound"])}, {"input", yes(pcs["input"])}, {"codec", one(pcs["codec"], {"h265"}, "h264")}, {"webrtc", off(pcs["webrtc"])}};
   if (!win) k.set("multitouch", pcs["multitouch"].yes());
   if (win) k.set("capture", one(pcs["capture"], {"auto", "chromium", "dda", "wgc"}, "chromium"));
   k.set("remote", yes(pcs["remote"])), k.set("stopOnDrop", off(pcs["stopOnDrop"]));
@@ -636,7 +636,7 @@ bool settings::apply(Json &settings, const std::string &section, const Json &par
 static const char *const kMac = R"json({"macId":null
   ,"macName":null
   ,"rev":9
-  ,"sharing":{"on":false,"displayId":null,"audio":false,"remote":true,"pace":"fast","codec":"h264","fps":0}
+  ,"sharing":{"on":false,"displayId":null,"audio":false,"remote":true,"pace":"fast","codec":"h264","webrtc":false,"fps":0}
   ,"virtual":{"enabled":true,"width":1920,"height":1080,"hiDPI":false,"hz":60}
   ,"virtuals":[]
   ,"bitrateMbps":30
@@ -663,7 +663,7 @@ static const char *const kMac = R"json({"macId":null
   ,"hub":{"calls":false,"messages":false,"media":false,"files":false,"callAudio":true,"callVia":"auto","callRing":true,"callPause":false,"shareMount":false,"shareServe":false,"shareFolder":"","tether":false,"phoneNet":false}
   ,"net":{"ble":true,"blePc":false,"bleWifiOff":true,"autoPhone":false,"hotspots":{},"tailscale":true,"bleInput":false,"fallback":false,"keepDevice":false}
   ,"ancs":{"notif":false,"call":false,"media":false,"battery":false,"talk":true,"ring":true,"mic":"","out":"","book":false,"mode":"app","off":false,"dev":null}
-  ,"receive":{"on":false,"fullScreen":false,"input":true,"framegen":false,"bar":"top"}
+  ,"receive":{"on":false,"fullScreen":false,"input":true,"framegen":false,"bar":"top","webrtc":false}
   ,"wake":{"peers":{}}
   ,"pairSync":{}
   ,"smb":{"connectPc":false,"sharing":false,"folder":"","secret":""}

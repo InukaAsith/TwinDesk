@@ -305,7 +305,8 @@ void AppPeerApps::said(Unit &u, Id id, const Json &m) {
   }
   if (say.is("focus")) {
     if (m["on"]) w.front = p_.loop.now();
-    return u.apps->focus(id, m["on"].yes());
+    u.apps->focus(id, m["on"].yes());
+    return h_.front ? h_.front() : void();
   }
   if (say.is("place")) {
     const Json was = std::exchange(w.at, m);

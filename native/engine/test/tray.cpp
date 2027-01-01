@@ -36,6 +36,7 @@ int main(int argc, char **argv) {
       const Json m = mac ? tray::macModel(f, t) : tray::model(f, t, q.at(2).s(), q.at(3).yes());
       return Json::List{seen(tray::menu(m, t)), mac ? seen(tray::menuBar(m, t), true) : Json(), mac ? Json() : Json(tray::status(f["s"], t)), !mac && tray::connected(f["s"])};
     }
+    if (op == "roled") return tray::Shown().wire(tray::roled(q.at(2)), true);
     if (op == "icon") return tray::icon(q.at(2).s(), q.at(3).yes(), q.at(4).yes());
     if (op == "glyph") return js::base64(tray::glyph(q.at(2).yes(), q.at(3).i(), q.at(4).yes()));
     const Json m = tray::media(q.at(2));

@@ -238,6 +238,15 @@ object Ico {
     // Clipboard and notification history: a clock with a list.
     val search = lineIcon("search", "M8.5 3.5a5 5 0 1 1 0 10a5 5 0 1 1 0-10z M12.2 12.2 16.5 16.5")
     val history = lineIcon("history", "M10 3a7 7 0 1 1-6.6 4.7 M3 3.5v4h4 M10 6.5V10l2.5 2")
+    // The viewer's bar.
+    val extend = lineIcon("extend", "M2.5 5h9v8h-9z M14 7h3.5v8H8v-2 M5 16h4")
+    val stop = lineIcon("stop", "M5.5 5.5h9v9h-9z")
+    val desktops = lineIcon("desktops", "M3 4h6v5H3z M11 4h6v5h-6z M3 11h6v5H3z M11 11h6v5h-6z")
+    val touch = lineIcon("touch", "M8 11V5.5a1.5 1.5 0 0 1 3 0V10l4 1.2a1.6 1.6 0 0 1 1 1.9l-.9 3.4a1 1 0 0 1-1 .8H9.5L5.6 13a1.3 1.3 0 0 1 2-1.7z M5.5 7a4 4 0 0 1 8 0")
+    val keys = lineIcon("keys", "M3 5.5h6v9H3z M11 5.5h6v9h-6z M4.8 11 6 8.5 7.2 11 M14 8.5v3 M12.8 10h2.4")
+    val screenshot = lineIcon("screenshot", "M3 7V4h3 M14 4h3v3 M17 13v3h-3 M6 16H3v-3 M10 7.3a2.7 2.7 0 1 0 0 5.4 2.7 2.7 0 0 0 0-5.4z")
+    val rotate = lineIcon("rotate", "M15.8 7.5A6.5 6.5 0 0 0 4 8 M16.5 4v3.7h-3.7 M4.2 12.5A6.5 6.5 0 0 0 16 12 M3.5 16v-3.7h3.7")
+    val unlock = lineIcon("unlock", "M5 9h10v8H5z M7 9V6.5a3 3 0 0 1 5.8-1 M10 12v2")
     val left = lineIcon("left", "M12.5 4.5 7 10l5.5 5.5")
     val right = lineIcon("right", "M7.5 4.5 13 10l-5.5 5.5")
     val shield = lineIcon("shield", "M10 2.5l6 2.5v4.5c0 4-2.7 6.7-6 8-3.3-1.3-6-4-6-8V5z M7.5 10l2 2 3.5-3.5")
