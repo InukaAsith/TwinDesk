@@ -25,7 +25,7 @@ public:
     std::function<Json(const std::string &id)> resolve; // where discovery sees it
     std::function<std::vector<std::string>()> addresses;
     std::function<bool(const Json &nonce)> qr, cable; // cable: a phone's on ours, may be missing
-    std::function<Json(const MeshSessionPtr &)> iceFor; // … whose session goes through it
+    std::function<Json(const MeshSessionPtr &)> iceFor, tailIceFor; // … whose session goes through it
     // Files (filebox.h).
     Net *net = nullptr;
     std::function<bool(const HttpServer::AskedPtr &)> http;

@@ -26,6 +26,8 @@
 #include "apppeerapps.h"
 #include "appsysapps.h"
 #include "appcable.h"
+#include "appmic.h"
+#include "tailturn.h"
 #include "appcam.h"
 #include "phonemount.h"
 #include "phonephoto.h"
@@ -925,6 +927,7 @@ private:
     h.fx2Wait = [this](int ms, std::function<void()> done) { return box_->fx2Wait(ms, std::move(done)); };
     h.preauth = [this](const SessionPtr &c, const Json &m) { pairing_->message(c, m); };
     h.iceFor = [this](const SessionPtr &c) { return cable_ ? cable_->iceFor(onCable(*c)) : Json(); };
+    h.tailIceFor = [this](const SessionPtr &c) { return tail_.iceFor(c->os, c->ble, c->address, c->name); };
     h.client = [this](const SessionPtr &c) {
       pairing_->rememberReturn(c), in_ = out_ = {}, in_.name = out_.name = c->name;
       if (laneOf_ != c->deviceId) lane_ = nullptr;
@@ -1415,6 +1418,7 @@ private:
     h.qr = [this](const Json &n) { return !qr_.empty() && n.is(qr_) && loop_.now() < qrUntil_; };
     h.cable = [this](const Json &n) { return cable_ && cable_->knows(n); };
     h.iceFor = [this](const MeshSessionPtr &c) { return cable_ ? cable_->iceFor(onCable(*c)) : Json(); };
+    h.tailIceFor = [this](const MeshSessionPtr &c) { return tail_.iceFor(c->os, c->ble, c->address, c->name); };
     h.log = [this](const std::string &x) { log(x); };
     h.listenError = [this](const std::string &e) { hostError_ = e, log("Can't listen: " + e), push(); };
     h.listening = [this, fp = me.fp] { listening(fp); };
@@ -1458,6 +1462,7 @@ private:
     streams(id, [](Screens &x) { x.welcome(); }), clipAll_->welcome(id);
     soundAll_->added(id);
     if (Sound *x = soundAll_->of(id)) x->welcome();
+    mic_->welcome(id);
     box_->connected(id), refused_.clear(), fclip_->connected(true), notifs_->welcome(id), hud_->session(true), hand_->welcome(id);
     if (deckHere_ && c.host) {
       auto &d = decks_[id];
@@ -1509,6 +1514,7 @@ private:
     if (set_ && !who(id)) set_->gone(id);
     if (settings_["pcScreen"]["stopOnDrop"].yes()) loop_.after(0, [this, id] { stopGone(id); });
     if (Sound *x = soundAll_->of(id)) x->closed(name);
+    if (mic_) mic_->closed(id);
     soundAll_->removed(), box_->closed(id), fclip_->closed(id), fclip_->connected(any);
     if (notifs_) notifs_->closed(id);
     if (ctlAll_) ctlAll_->closed(id);
@@ -1535,6 +1541,7 @@ private:
     if (near_ && c) near_->welcome();
     if (tools_) tools_->selected(id);
     soundAll_->changed();
+    if (mic_) mic_->selected();
     push();
   }
   // Every phone has its screen, apps and wireless debugging of its own (phones.js); the pages show the active one's.
@@ -1732,7 +1739,7 @@ private:
     linkUp(c), droid().welcome(c);
     log("Connected: " + c.name + (c.tds ? ", it has TdStream" : ", no TdStream there"));
     if (discovery_) discovery_->wantProbes = false;
-    screens().welcome(), clip_->welcome(), sound_->welcome(), box_->connected(), refused_.clear(), fclip_->connected(true), notifs_->welcome(c.deviceId), hud_->session(true), hand_->welcome(c.deviceId), near_->welcome(), iphone_->welcome(c), hub_->welcome(), chats_->welcome(c.deviceId), ctl_->welcome(), pairs_->welcome(c.deviceId), push();
+    screens().welcome(), clip_->welcome(), sound_->welcome(), mic_->welcome(c.deviceId), box_->connected(), refused_.clear(), fclip_->connected(true), notifs_->welcome(c.deviceId), hud_->session(true), hand_->welcome(c.deviceId), near_->welcome(), iphone_->welcome(c), hub_->welcome(), chats_->welcome(c.deviceId), ctl_->welcome(), pairs_->welcome(c.deviceId), push();
     remote_->welcome(c, padLane_);
     if (plug_) plug_->up(c.deviceId);
     if (drive_) drive_->up(c.deviceId);
@@ -1762,7 +1769,7 @@ private:
     if (const auto a = macApps_.find(""); a != macApps_.end() && a->second) a->second->closed();
     if (flick_) flick_->flick().closed("");
     if (moving_) moving_->closed(id, name);
-    input_->release(), screens().closed(), clip_->closed(), sound_->closed(name), box_->closed(), fclip_->closed(id), fclip_->connected(false);
+    input_->release(), screens().closed(), clip_->closed(), sound_->closed(name), mic_->closed(id), box_->closed(), fclip_->closed(id), fclip_->connected(false);
     if (notifs_) notifs_->closed(id);
     if (hud_) hud_->session(false);
     if (near_) near_->closed();
@@ -1815,6 +1822,7 @@ private:
     if (from && t == "kvm.home" && x["drag"]["count"] && kvm_->seen().mode == MeshKvm::Driving) box_->expectHome(id); // its files are next
     if (!from || box_->message(x, id) || remote_->message(x, *from)) return;
     if (Screens::ours(x)) screenSaid(id, x, sock);
+    else if (mic_ && mic_->message(id, x)) {}
     else if (t.rfind("audio.", 0) == 0) { if (Sound *s = sound_ ? sound_.get() : soundAll_->of(id)) s->message(x); }
     else if (t.rfind("kvm.", 0) == 0 || t.rfind("k.", 0) == 0 || t == "drag.policy" || (several_ && (t == "layout" || t == "layout.displays"))) kvm_->message(x, from->deviceId);
     else if (t == "clip" || t.rfind("clip.", 0) == 0) clip_ ? clip_->message(x) : clipAll_->message(id, x, sock);
@@ -2768,6 +2776,22 @@ private:
       phoneSound();
       if (const Json l = kWin && several_ ? store_.read("speakers.json", Json()) : Json(); l.kind() == Json::Array && !l.list().empty() && l.list().size() <= 32) ownSpeakers(l); // known with no window open
     });
+    AppMic::Hooks mic;
+    mic.program = soundProgram_, mic.pactl = l.pactl;
+    mic.ice = [this](const std::string &id) {
+      if (!several_) return !guest() && link_ ? link_->oneIce() : Json();
+      const LinkPtr k = mesh_->hub().links().get(id);
+      return k ? k->oneIce() : Json();
+    };
+    if (several_) {
+      mic.selected = [this] { return mesh_ ? mesh_->hub().selectedId() : ""; };
+      mic.crossing = [this]() -> std::optional<std::pair<bool, std::string>> {
+        if (!kvm_) return {};
+        const KvmInput::Seen &s = kvm_->seen();
+        return std::make_pair(s.mode == MeshKvm::Home, s.partner);
+      };
+    }
+    mic_ = std::make_unique<AppMic>(part(), std::move(mic));
     if (!several_) return void(sound_ = std::make_unique<Sound>(soundHooks("")));
     SoundMesh::Hooks o;
     o.edge = [this](const std::string &id) { return soundHooks(id); };
@@ -2945,10 +2969,11 @@ private:
     vdd_.reset();
     if (bt_) bt_->stop();
     bt_.reset(), btPlug_.reset();
+    if (mic_) mic_->stop();
     if (loopback_) loopback_->shutdown(); // before its users let go: that takes longer than we have
     if (ownSound_) ownSound_->stop();
     ownSound_.reset(), ownProgram_.reset();
-    sound_.reset(), soundAll_.reset(), tdsound_.clear();
+    mic_.reset(), sound_.reset(), soundAll_.reset(), tdsound_.clear();
     if (near_) near_->phones = nullptr, near_->apple = nullptr;
     hub_.reset(), iphone_.reset(), callwin_.reset(), near_.reset(), bleLine_ = nullptr;
     if (local_) local_->shutdown(); // through the helper
@@ -3033,6 +3058,7 @@ private:
     o.set("modules", modules::view(settings_["modules"], offAtStart_));
     o.set("btAudio", bt_ ? bt_->view() : Json());
     if (ownSound_) o.ref("audio").set("own", ownSound_->view());
+    o.ref("audio").set("mic", mic_ ? mic_->view() : Json());
     if (kWin) o.set("encoder", encoder());
     o.set("link", c && c->host ? Json{{"state", "connected"}, {"rtt", c->rtt >= 0 ? Json(c->rtt) : Json()}, {"message", ""}, {"busy", ""}, {"macName", c->name}, {"address", c->address}, {"transport", c->ble ? "ble" : "ip"}} : went["link"]);
     o.set("pairing", req ? Json{{"phase", "request"}, {"role", "host"}, {"macName", req["name"]}, {"os", req["os"]}, {"code", req["code"].s()}, {"allowed", req["allowed"]}, {"wired", req["wired"]}, {"qr", req["qr"]}, {"address", ""}} : Json());
@@ -3361,7 +3387,7 @@ private:
     else if (section == "remote") remote_->allowed();
     else if (section == "terminal") tools_->terminal();
     else if (section == "rezume") rezume_ ? rezume_->apply() : void();
-    else if (section == "audio") audio_ = settings_["audio"], sounds([](auto &x) { x.apply(); }), plays_ ? plays_->apply() : void(), phoneSound();
+    else if (section == "audio") audio_ = settings_["audio"], sounds([](auto &x) { x.apply(); }), mic_->apply(), plays_ ? plays_->apply() : void(), phoneSound();
     else if (section == "app") hideShares();
   }
   // General › Privacy › Hide TwinDesk from screen shares (hideshare.js). Linux has nothing like it.
@@ -3981,6 +4007,12 @@ private:
   Json audio_; // settings.audio, as Sound writes in it
   std::unique_ptr<Loopback> loopback_; // Linux
   std::unique_ptr<SoundLocal> local_;
+  std::unique_ptr<AppMic> mic_; // Audio › Microphone
+  TailTurn tail_{{[this] { return !settings_["net"]["tailscale"].is(false); }, [] {
+    std::vector<std::string> l;
+    for (const Iface &i : Ifaces::list()) l.push_back(i.address);
+    return l;
+  }, [this](const std::string &x) { log(x); }}}; // a phone over Tailscale: its relay
   std::unique_ptr<OwnSound> ownSound_; // this computer's sound on more of its speakers
   std::unique_ptr<Child> ownProgram_;
   std::vector<std::function<void(const Json &)>> speakersAsked_;

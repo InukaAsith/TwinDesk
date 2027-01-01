@@ -46,13 +46,13 @@ struct Server {
       pa_context_set_subscribe_callback(context, [](pa_context *, pa_subscription_event_type_t t, uint32_t, void *me) {
         const auto of = t & PA_SUBSCRIPTION_EVENT_FACILITY_MASK, what = t & PA_SUBSCRIPTION_EVENT_TYPE_MASK;
         // A sink's own changes are its volume and state; which there are, and the default one, matter.
-        if (of == PA_SUBSCRIPTION_EVENT_SERVER || (of == PA_SUBSCRIPTION_EVENT_SINK && what != PA_SUBSCRIPTION_EVENT_CHANGE)) static_cast<Server *>(me)->changed();
+        if (of == PA_SUBSCRIPTION_EVENT_SERVER || ((of == PA_SUBSCRIPTION_EVENT_SINK || of == PA_SUBSCRIPTION_EVENT_SOURCE) && what != PA_SUBSCRIPTION_EVENT_CHANGE)) static_cast<Server *>(me)->changed();
       }, this);
       pa_context_set_state_callback(context, [](pa_context *c, void *me) {
         if (!PA_CONTEXT_IS_GOOD(pa_context_get_state(c))) static_cast<Server *>(me)->changed();
         pa_threaded_mainloop_signal(static_cast<Server *>(me)->loop, 0);
       }, this);
-      if (auto *o = pa_context_subscribe(context, pa_subscription_mask_t(PA_SUBSCRIPTION_MASK_SINK | PA_SUBSCRIPTION_MASK_SERVER), nullptr, nullptr)) pa_operation_unref(o);
+      if (auto *o = pa_context_subscribe(context, pa_subscription_mask_t(PA_SUBSCRIPTION_MASK_SINK | PA_SUBSCRIPTION_MASK_SOURCE | PA_SUBSCRIPTION_MASK_SERVER), nullptr, nullptr)) pa_operation_unref(o);
     }
     return true;
   }
@@ -84,8 +84,9 @@ public:
   }
 
   bool dead() const override { return dead_; }
+  SoundSystem::Heard heard; // instead of got: with when
   bool begin(const char *device) { // under the lock
-    stream_ = pa_stream_new(server_->context, !pull_ ? "Sound to send" : device ? "TwinDesk on a chosen speaker" : "Sound", &kSpec, nullptr);
+    stream_ = pa_stream_new(server_->context, !pull_ ? heard ? "Microphone" : "Sound to send" : device ? "TwinDesk on a chosen speaker" : "Sound", &kSpec, nullptr);
     if (!stream_) return false;
     pa_stream_set_state_callback(stream_, [](pa_stream *s, void *me) {
       if (pa_stream_get_state(s) == PA_STREAM_FAILED) static_cast<Stream *>(me)->fail();
@@ -101,7 +102,7 @@ public:
     }
     a.fragsize = kPiece;
     pa_stream_set_read_callback(stream_, [](pa_stream *, size_t, void *me) { static_cast<Stream *>(me)->read(); }, this);
-    return pa_stream_connect_record(stream_, device, &a, pa_stream_flags_t(timing | PA_STREAM_DONT_MOVE)) >= 0;
+    return pa_stream_connect_record(stream_, device, &a, pa_stream_flags_t(timing | (device ? PA_STREAM_DONT_MOVE : PA_STREAM_NOFLAGS))) >= 0;
   }
 
 private:
@@ -128,13 +129,21 @@ private:
       const void *b = nullptr;
       size_t len = 0;
       if (pa_stream_peek(stream_, &b, &len) < 0 || !len) return;
-      if (b) got_(static_cast<const float *>(b), len / 8);
+      if (b) give(static_cast<const float *>(b), len / 8);
       else { // a hole: quiet
         const std::vector<float> none(std::min<size_t>(len / 8, kSoundRate) * 2);
-        got_(none.data(), none.size() / 2);
+        give(none.data(), none.size() / 2);
       }
       pa_stream_drop(stream_);
     }
+  }
+
+  void give(const float *b, size_t frames) {
+    if (!heard) return got_(b, frames);
+    pa_usec_t late = 0;
+    int minus = 0; // of what a speaker plays: it's still to come
+    if (pa_stream_get_latency(stream_, &late, &minus) < 0) late = 0;
+    heard(b, frames, soundClock() + (minus ? 1 : -1) * int64_t(std::min<pa_usec_t>(late, 2000000)));
   }
 
   const std::shared_ptr<Server> server_;
@@ -152,13 +161,16 @@ public:
     pa_threaded_mainloop_start(server_->loop);
   }
 
-  std::vector<Speaker> speakers() override {
+  std::vector<Speaker> speakers() override { return sinks(false); }
+  std::vector<Speaker> outputs() override { return sinks(true); }
+  std::vector<Speaker> sinks(bool ours) {
     struct Found {
+      bool ours;
       std::vector<Speaker> l;
       std::string def;
       pa_threaded_mainloop *loop;
     } f;
-    f.loop = server_->loop;
+    f.loop = server_->loop, f.ours = ours;
     Lock l(*server_);
     if (!server_->ready()) return {};
     server_->wait(pa_context_get_server_info(server_->context, [](pa_context *, const pa_server_info *i, void *f) {
@@ -170,7 +182,7 @@ public:
       if (end) return pa_threaded_mainloop_signal(f->loop, 0);
       const std::string id = i->name ? i->name : "", name = i->description ? i->description : id;
       // Our own sink (engine/loopback.cpp) is none of them: shared/sound-outs.js HIDE
-      if (id.find("twindesk_") == std::string::npos && name.find("TwinDesk-") == std::string::npos) f->l.push_back({id, name, id == f->def});
+      if (f->ours || (id.find("twindesk_") == std::string::npos && name.find("TwinDesk-") == std::string::npos)) f->l.push_back({id, name, id == f->def});
     }, &f));
     return f.l;
   }
@@ -198,6 +210,60 @@ public:
     auto s = std::make_unique<Stream>(server_, nullptr, std::move(got), failed);
     if (s->begin(f.name.c_str())) return s;
     failed("the sound loopback device can’t be opened");
+    return later(std::move(s));
+  }
+
+  std::vector<Speaker> microphones() override {
+    struct Found {
+      std::vector<Speaker> l;
+      std::string def;
+      pa_threaded_mainloop *loop;
+    } f;
+    f.loop = server_->loop;
+    Lock l(*server_);
+    if (!server_->ready()) return {};
+    server_->wait(pa_context_get_server_info(server_->context, [](pa_context *, const pa_server_info *i, void *f) {
+      if (i && i->default_source_name) static_cast<Found *>(f)->def = i->default_source_name;
+      pa_threaded_mainloop_signal(static_cast<Found *>(f)->loop, 0);
+    }, &f));
+    server_->wait(pa_context_get_source_info_list(server_->context, [](pa_context *, const pa_source_info *i, int end, void *p) {
+      auto *f = static_cast<Found *>(p);
+      if (end) return pa_threaded_mainloop_signal(f->loop, 0);
+      if (i->monitor_of_sink == PA_INVALID_INDEX && i->name) f->l.push_back({i->name, i->description ? i->description : i->name, i->name == f->def});
+    }, &f));
+    return f.l;
+  }
+
+  std::unique_ptr<SoundStream> listen(const std::string &id, bool speaker, Heard heard, std::function<void(const std::string &)> failed) override {
+    std::string device = id;
+    if (speaker) { // the default one; while this computer's sound is sent that's ours (engine/loopback.cpp), and it's the one that plays
+      struct Found {
+        std::string def, runs, first;
+        pa_threaded_mainloop *loop;
+      } f;
+      f.loop = server_->loop;
+      Lock l(*server_);
+      if (!server_->ready()) return nullptr;
+      server_->wait(pa_context_get_server_info(server_->context, [](pa_context *, const pa_server_info *i, void *f) {
+        if (i && i->default_sink_name) static_cast<Found *>(f)->def = i->default_sink_name;
+        pa_threaded_mainloop_signal(static_cast<Found *>(f)->loop, 0);
+      }, &f));
+      server_->wait(pa_context_get_sink_info_list(server_->context, [](pa_context *, const pa_sink_info *i, int end, void *p) {
+        auto *f = static_cast<Found *>(p);
+        if (end) return pa_threaded_mainloop_signal(f->loop, 0);
+        if (!i->name || !i->monitor_source_name || strstr(i->name, "twindesk_")) return;
+        if (f->def == i->name) f->first = i->monitor_source_name, f->def.clear();
+        else if (i->state == PA_SINK_RUNNING && f->runs.empty()) f->runs = i->monitor_source_name;
+      }, &f));
+      device = f.first.empty() ? f.runs : f.first;
+      if (device.empty()) return nullptr;
+    }
+    Lock l(*server_);
+    if (!server_->ready()) return failed("PulseAudio or PipeWire isn’t running"), nullptr;
+    auto s = std::make_unique<Stream>(server_, nullptr, nullptr, failed);
+    s->heard = std::move(heard);
+    if (s->begin(device.empty() ? nullptr : device.c_str())) return s;
+    failed("it can’t be opened");
     return later(std::move(s));
   }
 
