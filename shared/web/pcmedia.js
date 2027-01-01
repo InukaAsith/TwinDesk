@@ -77,7 +77,7 @@ function readWin() {
     const p = r && r.playing;
     if (!p || !p.title) return '{}';
     return JSON.stringify({ app: p.app || '', title: p.title, artist: p.artist || '', album: p.album || '', playing: p.state === 'playing' });
-  }, () => '{}');
+  }, () => null);
 }
 
 const READ = { darwin: readMac, linux: readLinux, win32: readWin };
@@ -202,9 +202,12 @@ class PcMedia extends EventEmitter {
     if (this.streamOk && await this._withStream()) return; // the stream keeps the state
     if (this.busy || !this.read) return;
     this.busy = true;
-    let m = {};
-    try { m = JSON.parse(String(await this.read()).trim() || '{}') || {}; } catch (_) { m = {}; }
+    let raw = null;
+    try { raw = await this.read(); } catch (_) { raw = null; }
     this.busy = false;
+    if (raw == null) return; // transient read failure: keep the last known state
+    let m = {};
+    try { m = JSON.parse(String(raw).trim() || '{}') || {}; } catch (_) { return; }
     this._set(m, '');
   }
 

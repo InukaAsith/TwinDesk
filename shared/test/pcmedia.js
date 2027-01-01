@@ -175,6 +175,26 @@ const tests = {
     await sleep(5000);
     assert.deepStrictEqual([procs.length, keys], [0, ['MediaPlayPause', 'MediaPlayPause']]);
   },
+  async 'windows: helper error keeps the current track'() {
+    const media = new PcMedia({ key() {}, platform: 'win32' });
+    let changes = 0;
+    media.on('change', () => { changes += 1; });
+    try {
+      PcMedia.useHelper(() => Promise.resolve({ playing: { app: 'Spotify', title: 'Track', artist: 'Artist', album: 'Album', state: 'playing' } }));
+      await media.poll();
+      assert.deepStrictEqual([media.state().title, media.state().playing, changes], ['Track', true, 1]);
+
+      PcMedia.useHelper(() => Promise.reject(new Error('timeout')));
+      await media.poll();
+      assert.deepStrictEqual([media.state().title, media.state().playing, changes], ['Track', true, 1], 'rejected poll must not clear state');
+
+      PcMedia.useHelper(() => Promise.resolve({ playing: null }));
+      await media.poll();
+      assert.deepStrictEqual([media.state(), changes], [{}, 2], 'empty response clears state');
+    } finally {
+      PcMedia.useHelper(null);
+    }
+  },
 };
 
 (async () => {
