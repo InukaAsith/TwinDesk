@@ -102,6 +102,7 @@ for (const mode of ['mac', 'mac/mesh']) {
     osClass: () => 'pc', osIcon: () => el('span'), ago: () => '2 min', via: () => 'Wi-Fi', isPhone: () => false,
     adbCard: () => ({ el: el('div'), update() {} }), adbBle: () => false,
     note: () => Object.assign(el('div'), { set() {} }),
+    foundOnce: (found) => found, mapFull: () => false, pairButton: (text) => el('button', { text }), // shared/ui-home.js
   };
   const pageContext = { UI, window: { I18n: { t }, SidebarModel: require('../sidebar-model') }, setTimeout() {}, Date, console };
   const adbSource = fs.readFileSync(path.join(root, 'shared/ui-adb.js'), 'utf8');

@@ -186,7 +186,7 @@
     if (UI.focusSidebar) UI.focusSidebar(s); // one device at the top, the others nearby in a line (shared/ui-focus.js)
     UI.webTiles($('webdevs'), s, (devId) => {
       UI.webDev = devId;
-      show(devId ? (current && current.def.web ? current.def.id : 'wd-overview') : 'web', true);
+      show('wd-overview', true); // its home
     });
     // Tabs that don't apply to the peer (a phone has no terminal or screen to share to it…). A web
     // device picked: its own pages, then Connection, TwinDesk Web, AirPlay & SMB, General and About.
@@ -241,7 +241,7 @@
     const go = () => {
       if (goAfter) clearTimeout(goAfter.timer);
       goAfter = null;
-      show(t.kind === 'computer' && availableFor(t.kind).includes('overview') ? 'overview' : M.targetSection(current && current.def.id, t.kind, availableFor(t.kind)), true); // a computer opens on its Overview
+      show(M.firstSection(t.kind, availableFor(t.kind)), true); // its home
     };
     if (t.selected) return go();
     if (goAfter) clearTimeout(goAfter.timer);

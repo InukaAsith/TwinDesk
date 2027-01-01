@@ -247,7 +247,7 @@ UI.tab({
       const fk = JSON.stringify([s.found, [...pairedIds], c && c.id, blocked, s.pairing, g.pairing, Object.keys(pending), phoneGoing]);
       if (fk !== foundKey) {
         foundKey = fk;
-        const rows = s.found.map((dev) => {
+        const rows = UI.foundOnce(s.found, pairedIds).map((dev) => {
           const online = c && c.id === dev.id;
           const known = pairedIds.has(dev.id);
           const st = dev.os === 'android' || dev.os === 'ios' ? null : rowState(s, dev, online); // a phone has its own popup
