@@ -10,6 +10,7 @@ let n = SEED >>> 0;
 const r = () => { n = (n + 0x6d2b79f5) >>> 0; let t = Math.imul(n ^ (n >>> 15), 1 | n); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 const pick = (l) => l[Math.floor(r() * l.length)], times = (k, fn) => Array.from({ length: Math.floor(r() * (k + 1)) }, fn);
 
+require('../../../shared/protocol.js').RESISTANCE_PX = 0; // different on purpose: a new install crosses at once (docs/native-progress.md)
 const modules = {};
 for (const os of ['linux', 'win']) { // what a path is depends on the system it runs on
   const was = path.isAbsolute;
@@ -67,6 +68,7 @@ function file(os) {
     if (r() < 0.05) delete s[sec];
   }
   s.rev = pick([undefined, 6, 7, 8, 9, 10, 11, 12, 12, 12, '9', null]);
+  if (s.kvm && typeof s.kvm === 'object' && !Array.isArray(s.kvm)) s.kvm.stopFlicks = pick([true, true, false, 1, 'x', null]); // today's has none
   if (r() < 0.05) s.deck = { a: 'x'.repeat(pick([10, 399990, 399991, 399992, 400001])) };
   return s;
 }
@@ -76,6 +78,7 @@ while (asked.length < COUNT) {
   const os = pick(['linux', 'win']), s = file(os);
   if (r() < 0.75) { asked.push([os, s]); continue; }
   const sec = pick([...Object.keys(as(os, (m) => m.normalize({}))), 'nothing']), from = file(os)[sec];
+  if (sec === 'kvm' && from) delete from.stopFlicks;
   asked.push([os, s, sec, pick([from && typeof from === 'object' ? Object.fromEntries(Object.entries(from).filter(() => r() < 0.3)) : any(), any()])]);
 }
 const lines = asked.map((x) => JSON.stringify(x));
@@ -88,6 +91,7 @@ lines.forEach((l, k) => {
   let want = as(os, (m) => { const x = m.normalize(s); return sec === undefined ? x : (x, [m.apply(x, sec, part), x]); });
   if (sec !== undefined && want[0]) changes++;
   want = JSON.parse(JSON.stringify(want));
+  (sec === undefined ? want : want[1]).kvm.stopFlicks = !!s && !!s.kvm && s.kvm.stopFlicks === true;
   const got = JSON.parse(out[k]);
   const a = sec === undefined ? got : got[1], b = sec === undefined ? want : want[1];
   for (const x of Object.keys(b)) assert.deepStrictEqual({ [x]: a[x] }, { [x]: b[x] }, `seed ${SEED}, file ${k}, ${os}: ${x}\nasked ${String(JSON.stringify(s && s[x])).slice(0, 3000)}\nC++ ${String(JSON.stringify(a[x])).slice(0, 1500)}\nJS  ${String(JSON.stringify(b[x])).slice(0, 1500)}`);

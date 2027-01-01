@@ -25,6 +25,8 @@ public:
   virtual bool running() const { return bool(child_); }
   virtual bool send(const std::string &cmd, Json args = Json());
   virtual void request(const std::string &cmd, Json args, Reply done, int ms = kRequestMs); // done: never inside the call
+  // The mouse's short way to it, from any thread (Child::quick); null: none.
+  virtual Child::Quick quick() const { return child_ ? child_->quick() : nullptr; }
   const std::string &error() const { return error_; }
 
   bool composited() const { return composited_; } // X11: see-through windows can be drawn

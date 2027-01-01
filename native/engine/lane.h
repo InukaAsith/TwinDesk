@@ -65,6 +65,7 @@ public:
   // as well as on the session, which waits for the main threads. Whichever comes first counts, each once and in their order: here only
   // the very next one, a gap is the session's to fill.
   void crossings(bool on) { crossings_ = on && calls_; }
+  void v3(); // both sides know tdv3 (docs/protocol.md): for this session
   Json cross(Json m); // before it goes on the session
   bool next(const Json &m) const { return crossings_ && m["cs"].num() == double(crossIn_) + 1; }
   bool crossed(const Json &m); // came on either: false: it was here already
@@ -77,6 +78,10 @@ public:
   std::function<void(double, double)> onMove; // speed applied, each once, in order with the events
   std::function<void(const Json &)> onEvent; // with its es
   void drain(); // the moves that have come, now
+  // Until the next driven(): moves go to fn at once, on tdfast's thread, and not to onMove. Where fn says false they do. Those before
+  // an event are there before onEvent's fenced() returns, those after it wait for done().
+  void direct(std::function<bool(double, double)> fn);
+  bool directed() const { return directed_; }
 
 private:
   friend struct LaneCalls;
@@ -91,7 +96,7 @@ private:
   double rtt_ = -1;
   const Pulse pulse_ = std::make_shared<std::atomic<int>>(kDown);
   int64_t told_ = 0;
-  bool crossings_ = false;
+  bool crossings_ = false, directed_ = false;
   uint32_t crossOut_ = 0, crossIn_ = 0; // this session's
 };
 using LanePtr = std::shared_ptr<Lane>;

@@ -6,6 +6,7 @@
 // and whatever needs it sooner (a session, driving) wakes it at once (wake()).
 // td_move runs on the event tap's thread: a short lock and a send, never a wait.
 
+use crate::play::{Pace, Play, Report};
 use crate::wire::*;
 use std::collections::{HashMap, VecDeque};
 use std::net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr, UdpSocket};
@@ -15,6 +16,12 @@ use std::time::{Duration, Instant};
 
 const MOVE_GAP: Duration = Duration::from_millis(2);
 const TAILS: [u64; 2] = [8, 24];
+const REPORT_EVERY: Duration = Duration::from_millis(100);
+// tdv3: in use, a radio is kept from dozing off between two moves (it would hold the next one back until it wakes, up to 100 ms),
+// for so long after the last one.
+const KEEP_EVERY: Duration = Duration::from_millis(40);
+const KEEP_FOR: Duration = Duration::from_secs(30);
+const TAILS3: [u64; 4] = [2, 6, 16, 40]; // tdv3: a click or a key that got lost is there again before anybody sees it
 const PING_UP: u64 = 100;
 const PING_ACTIVE: u64 = 250;
 const PING_IDLE: u64 = 1000;
@@ -77,8 +84,29 @@ struct Session {
     ma_cx: f64,
     ma_cy: f64,
     done: u32,
-    held: Option<Move>,
-    early: Option<Move>,
+    held: Option<Came>,
+    early: Option<Came>,
+    v3: V3,
+}
+
+// A move that came, and for tdv3 when it was made and when it came (ms, each by its own clock).
+#[derive(Clone, Copy)]
+struct Came {
+    m: Move,
+    when: Option<(f64, f64, bool)>, // made, came, fresh (not a copy)
+}
+
+// tdv3 (play.rs): only when both sides know it.
+#[derive(Default)]
+struct V3 {
+    on: bool,
+    pace: Pace,
+    play: Play,
+    made: u64, // mv was: us
+    told: Option<Instant>,    // the last REPORT
+    news: u32,                // moves since
+    sent: Option<Instant>,    // anything
+    used: Option<Instant>,    // the last move, either way
 }
 
 pub struct Lane {
@@ -151,6 +179,7 @@ impl Lane {
             _ => return,
         };
         s.seq += 1;
+        s.v3.sent = Some(Instant::now());
         let pkt = seal(&s.keys.tx, typ, s.seq, body);
         if self.loss > 0.0 && self.rand() < self.loss {
             return;
@@ -231,8 +260,8 @@ impl Lane {
             },
             _ => None,
         };
-        if let Some(m) = resend {
-            self.send(MOVE, &encode_move(&m));
+        if resend.is_some() {
+            self.send_move(true);
         }
         if let Some(s) = &mut self.sess {
             // In use and the last one wasn't answered: asked more often, so that a few lost in a row on a bad Wi-Fi don't end it.
@@ -242,14 +271,50 @@ impl Lane {
     }
 
     fn flush_move(&mut self, now: Instant) {
-        let m = match &mut self.sess {
+        match &mut self.sess {
             Some(s) => {
                 s.move_due = None;
-                match s.mv { Some(m) => { s.move_at = Some(now); s.move_tails = TAILS.iter().map(|ms| now + Duration::from_millis(*ms)).collect(); m } None => return }
+                if s.mv.is_none() {
+                    return;
+                }
+                s.move_at = Some(now);
+                let tails: &[u64] = if s.v3.on { &TAILS3 } else { &TAILS };
+                s.move_tails = tails.iter().map(|ms| now + Duration::from_millis(*ms)).collect();
             }
             None => return,
-        };
-        self.send(MOVE, &encode_move(&m));
+        }
+        self.send_move(false);
+    }
+
+    // The latest totals; again: they may be there already.
+    fn send_move(&mut self, again: bool) {
+        let (m, v3) = match &self.sess { Some(Session { mv: Some(m), v3, .. }) => (*m, v3.on.then_some(v3.made)), _ => return };
+        match v3 {
+            Some(made) => self.send(MOVE3, &encode_move3(&m, made, again)),
+            None => self.send(MOVE, &encode_move(&m)),
+        }
+    }
+
+    // tdv3, each time the thread looks: what's to be shown by now, how the network is, and a radio kept awake.
+    fn tick3(&mut self, now: Instant, out: &mut Vec<Out>) {
+        let at = now_us(self.epoch) as f64 / 1000.0;
+        let s = match &mut self.sess { Some(s) if s.v3.on => s, _ => return };
+        if s.v3.play.busy() {
+            s.show(at, out);
+        }
+        let over = |t: Option<Instant>, d: Duration| t.map_or(true, |t| now.duration_since(t) >= d);
+        let report = if s.v3.news >= 8 && over(s.v3.told, REPORT_EVERY) { s.v3.play.report() } else { None };
+        if let Some(r) = report {
+            s.v3.news = 0;
+            s.v3.told = Some(now);
+            let mut b = [0u8; 8];
+            b[..4].copy_from_slice(&r.half.to_le_bytes());
+            b[4..].copy_from_slice(&r.most.to_le_bytes());
+            return self.send(REPORT, &b);
+        }
+        if s.up && (s.drive_route != 0 || s.d_route != 0) && !over(s.v3.used, KEEP_FOR) && over(s.v3.sent, KEEP_EVERY) {
+            self.send(KEEP, &[]);
+        }
     }
 
     fn send_events(&mut self) {
@@ -279,9 +344,7 @@ impl Lane {
             self.flush_move(now);
         }
         if mtail {
-            if let Some(m) = self.sess.as_ref().and_then(|s| s.mv) {
-                self.send(MOVE, &encode_move(&m));
-            }
+            self.send_move(true);
         }
         if etail {
             self.send_events();
@@ -289,6 +352,7 @@ impl Lane {
         if ping {
             self.ping(now, out);
         }
+        self.tick3(now, out);
     }
 
     fn packet(&mut self, pkt: &[u8], from: SocketAddr, out: &mut Vec<Out>) {
@@ -326,8 +390,24 @@ impl Lane {
             MOVE => {
                 if let Some(m) = decode_move(&body) {
                     if let Some(s) = &mut self.sess {
-                        s.driven_move(m, out);
+                        s.driven_move(Came { m, when: None }, out);
                     }
+                }
+            }
+            MOVE3 => {
+                let came = now_us(self.epoch) as f64 / 1000.0;
+                if let (Some((m, made, again)), Some(s)) = (decode_move3(&body), &mut self.sess) {
+                    s.v3.news += !again as u32;
+                    if !again {
+                        s.v3.used = Some(Instant::now());
+                    }
+                    s.driven_move(Came { m, when: Some((made as f64 / 1000.0, came, !again)) }, out);
+                }
+            }
+            REPORT if body.len() == 8 => {
+                let f = |o: usize| f32::from_le_bytes(body[o..o + 4].try_into().unwrap());
+                if let Some(s) = &mut self.sess {
+                    s.v3.pace.report(Report { half: f(0), most: f(4) });
                 }
             }
             EVENTS => {
@@ -357,18 +437,32 @@ fn with_es(json: &[u8], es: u32) -> Option<Vec<u8>> {
     Some(v)
 }
 
+// A 256th of a pixel: steps that are whole numbers of those add up to where they should end, without a rounding left over.
+fn even(v: f64) -> f64 {
+    (v * 256.0).round() / 256.0
+}
+
 impl Session {
     // LaneDriven.move: totals for this crossing, after the event they name.
-    fn driven_move(&mut self, m: Move, out: &mut Vec<Out>) {
+    fn driven_move(&mut self, c: Came, out: &mut Vec<Out>) {
+        let m = c.m;
         if m.route != self.d_route {
-            if m.route > self.d_route && self.early.map_or(true, |e| e.route != m.route || m.mn > e.mn) {
-                self.early = Some(m);
+            if m.route > self.d_route && self.early.map_or(true, |e| e.m.route != m.route || m.mn > e.m.mn) {
+                self.early = Some(c);
             }
             return;
         }
         if m.es > self.done {
-            if self.held.map_or(true, |h| m.mn > h.mn) {
-                self.held = Some(m);
+            if self.held.map_or(true, |h| m.mn > h.m.mn) {
+                self.held = Some(c);
+            }
+            return;
+        }
+        if let (Some((made, came, fresh)), true) = (c.when, self.v3.on) {
+            if m.mn > self.ma_mn {
+                self.ma_mn = m.mn;
+                self.v3.play.take(came, made, m.mn, m.cx, m.cy, fresh);
+                self.show(came, out);
             }
             return;
         }
@@ -377,11 +471,36 @@ impl Session {
         }
     }
 
+    // tdv3: the pointer to where it should be by now.
+    fn show(&mut self, now: f64, out: &mut Vec<Out>) {
+        let (x, y) = self.v3.play.at(now);
+        let (x, y) = if self.v3.play.busy() { (even(x), even(y)) } else { (x, y) }; // on the way; at its end, what the mouse said
+        let (dx, dy) = ((x - self.ma_cx) * self.speed, (y - self.ma_cy) * self.speed);
+        self.ma_cx = x;
+        self.ma_cy = y;
+        if dx != 0.0 || dy != 0.0 {
+            self.inject(dx, dy, out);
+        }
+    }
+
     // MoveApply.take: what's new in a total, once (only a newer mn counts), speed applied.
     fn take(&mut self, m: Move) -> Option<(f64, f64)> {
-        if m.route != self.d_route || m.mn <= self.ma_mn {
+        // tdv3: the newest may have come and not be shown yet. A click is at that one's place: there now.
+        let waits = self.v3.play.busy() && m.mn == self.ma_mn;
+        if m.route != self.d_route {
             return None;
         }
+        if m.mn < self.ma_mn && self.v3.play.busy() { // newer ones came, and the pointer may not be as far as this one yet
+            let (x, y) = self.v3.play.reach(m.mn, m.cx, m.cy)?;
+            let d = ((x - self.ma_cx) * self.speed, (y - self.ma_cy) * self.speed);
+            self.ma_cx = x;
+            self.ma_cy = y;
+            return if d.0 == 0.0 && d.1 == 0.0 { None } else { Some(d) };
+        }
+        if m.mn <= self.ma_mn && !waits {
+            return None;
+        }
+        self.v3.play.jump(m.mn, m.cx, m.cy);
         let d = ((m.cx - self.ma_cx) * self.speed, (m.cy - self.ma_cy) * self.speed);
         self.ma_mn = m.mn;
         self.ma_cx = m.cx;
@@ -492,6 +611,7 @@ fn tune(s: socket2::Socket, is6: bool) -> UdpSocket {
 
 fn run(me: Shared, sock: Arc<UdpSocket>) {
     let mut buf = [0u8; 2048];
+    crate::prio::urgent();
     let mut wait = crate::wait::Wait::new(&sock, FAST);
     let mut most = FAST;
     loop {
@@ -562,7 +682,7 @@ pub fn start_lane(id: u32, role: &str, key_hex: &str, ip: &str, port: u16) -> bo
             ping_every: PING_UP, ping_from: now, next_ping: now,
             drive_route: 0, mn: 0, cx: 0.0, cy: 0.0, es: 0, keep: EVENTS_KEEP, wait_es: 0, mv: None, move_at: None, move_due: None, move_tails: vec![],
             events: VecDeque::new(), event_tails: vec![],
-            d_route: 0, speed: 1.0, hold: false, held_d: (0.0, 0.0), ma_mn: 0, ma_cx: 0.0, ma_cy: 0.0, done: 0, held: None, early: None,
+            d_route: 0, speed: 1.0, hold: false, held_d: (0.0, 0.0), ma_mn: 0, ma_cx: 0.0, ma_cy: 0.0, done: 0, held: None, early: None, v3: V3::default(),
         });
         l.ping(now, out);
         l.wake();
@@ -576,6 +696,11 @@ fn stop_in(l: &mut Lane, out: &mut Vec<Out>) {
             out.push(Out::Down);
         }
     }
+}
+
+/// tdv3 (play.rs, docs/protocol.md) from now on: both sides said that they know it. After start_lane.
+pub fn v3_lane(id: u32, on: bool) {
+    with(id, |l, _| if let Some(s) = &mut l.sess { s.v3.on = on });
 }
 
 /// The session ended: no keys, no pings; the socket stays for the next one.
@@ -633,6 +758,7 @@ pub fn drive_reset_lane(id: u32, route: u32) {
 pub fn move_by(dx: f64, dy: f64) -> Option<(bool, Move)> {
     with(DRIVE.load(Ordering::SeqCst), |l, _| {
         let now = Instant::now();
+        let made = now_us(l.epoch);
         let (up, m, flush_now) = {
             let s = l.sess.as_mut()?;
             if s.drive_route == 0 {
@@ -647,9 +773,12 @@ pub fn move_by(dx: f64, dy: f64) -> Option<(bool, Move)> {
             }
             s.mv = Some(m);
             // Due already: from here, not when the lane's thread wakes. Its 1 ms is 4 to 8 on a Linux with a 250 Hz tick.
-            let flush_now = s.move_at.map_or(true, |at| now.duration_since(at) >= MOVE_GAP);
+            s.v3.made = made;
+            s.v3.used = Some(now);
+            let gap = if s.v3.on { Duration::from_secs_f64(s.v3.pace.gap() / 1000.0) } else { MOVE_GAP };
+            let flush_now = s.move_at.map_or(true, |at| now.duration_since(at) >= gap);
             if !flush_now && s.move_due.is_none() {
-                s.move_due = s.move_at.map(|at| at + MOVE_GAP);
+                s.move_due = s.move_at.map(|at| at + gap);
             }
             (true, m, flush_now)
         };
@@ -697,7 +826,8 @@ pub fn send_event_lane(id: u32, json: &[u8], es: u32) {
                 while s.events.len() > s.keep {
                     s.events.pop_front();
                 }
-                s.event_tails = TAILS.iter().map(|ms| now + Duration::from_millis(*ms)).collect();
+                let tails: &[u64] = if s.v3.on { &TAILS3 } else { &TAILS };
+                s.event_tails = tails.iter().map(|ms| now + Duration::from_millis(*ms)).collect();
             }
             _ => return,
         }
@@ -730,11 +860,13 @@ pub fn driven_lane(id: u32, route: u32, speed: f64) {
             s.ma_mn = 0;
             s.ma_cx = 0.0;
             s.ma_cy = 0.0;
+            s.v3.play.reset();
+            s.v3.used = Some(Instant::now());
             s.held = None;
             s.hold = false;
             s.held_d = (0.0, 0.0);
             if let Some(e) = s.early.take() {
-                if e.route == route {
+                if e.m.route == route {
                     s.driven_move(e, out);
                 }
             }
@@ -788,7 +920,7 @@ pub fn done_lane(id: u32, es: u32) {
                 s.done = es;
             }
             if let Some(h) = s.held {
-                if h.es <= s.done {
+                if h.m.es <= s.done {
                     s.held = None;
                     s.driven_move(h, out);
                 }
@@ -936,7 +1068,7 @@ mod tests {
             rtt_told: None, last_pong: None, ping_every: PING_ACTIVE, ping_from: Instant::now(), next_ping: Instant::now(),
             drive_route: 0, mn: 0, cx: 0.0, cy: 0.0, es: 0, keep: EVENTS_KEEP, wait_es: 0, mv: None, move_at: None, move_due: None, move_tails: vec![],
             events: VecDeque::new(), event_tails: vec![],
-            d_route: 0, speed: 1.0, hold: false, held_d: (0.0, 0.0), ma_mn: 0, ma_cx: 0.0, ma_cy: 0.0, done: 0, held: None, early: None,
+            d_route: 0, speed: 1.0, hold: false, held_d: (0.0, 0.0), ma_mn: 0, ma_cx: 0.0, ma_cy: 0.0, done: 0, held: None, early: None, v3: V3::default(),
         });
         l.active = true;
         let pong = Instant::now();

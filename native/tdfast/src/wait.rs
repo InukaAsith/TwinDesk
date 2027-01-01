@@ -1,5 +1,6 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
-// The next packet, or none within a time. Elsewhere that's the socket's own timeout. On Windows a receive that times out
+// The next packet, or none within a time. On a Mac that's the socket's own timeout. On Linux that one is rounded to the kernel's
+// tick (4 ms on most, 10 on some): there it's ppoll, which isn't. On Windows a receive that times out
 // can lose the packet that comes just then, and its millisecond is up to 16: there it's the socket's event and a
 // high-resolution timer, and the receive never waits.
 
@@ -36,6 +37,16 @@ impl Wait {
 
     #[cfg(not(windows))]
     pub fn packet(&mut self, sock: &UdpSocket, buf: &mut [u8], most: Duration) -> Option<(usize, SocketAddr)> {
+        #[cfg(target_os = "linux")]
+        {
+            use std::os::fd::AsRawFd;
+            let t = libc::timespec { tv_sec: most.as_secs() as _, tv_nsec: most.subsec_nanos() as _ };
+            let mut p = libc::pollfd { fd: sock.as_raw_fd(), events: libc::POLLIN, revents: 0 };
+            // SAFETY: one pollfd and a time of ours, both outlive the call; no signal mask.
+            if unsafe { libc::ppoll(&mut p, 1, &t, std::ptr::null()) } == 0 {
+                return None;
+            } // a packet, or an error that the receive gives back
+        }
         self.timed(sock, buf, most)
     }
 

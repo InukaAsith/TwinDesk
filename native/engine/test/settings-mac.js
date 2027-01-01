@@ -55,7 +55,13 @@ const rich = {
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'settings-mac-'));
 process.on('exit', () => fs.rmSync(dir, { recursive: true, force: true }));
 store.init(dir);
-const load = (s) => { store.saveSettings(s); return JSON.parse(JSON.stringify(store.loadSettings())); };
+const load = (s) => {
+  store.saveSettings(s);
+  const out = JSON.parse(JSON.stringify(store.loadSettings()));
+  if (!Object.hasOwn(Object((s || {}).kvm || {}), 'resistancePx')) out.kvm.resistancePx = 0; // different on purpose: crosses at once (docs/native-progress.md)
+  if (!('stopFlicks' in out.kvm)) out.kvm.stopFlicks = false; // today's has none
+  return out;
+};
 const first = JSON.stringify(load({}));
 function file() {
   const s = JSON.parse(first);
