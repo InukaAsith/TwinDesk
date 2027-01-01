@@ -3,7 +3,8 @@
 // (linux/sound-renderer.js) and with the same words, one JSON object a line, each with the `id` of the device it's about.
 // One program for them all: it captures once, and what it plays itself stays out of that. It ends when its stdin does.
 //   told  open, close (this device's), audio.offer, audio.answer, audio.ice, audio.stop, start-send {session, label, ice}, stop-send, stop-all, volume, route
-//   says  {ready}, audio.offer, audio.answer, audio.ice, {receiving, sending, error, info: {outs, lat}}
+//   told  without an id: own {outs, label} (Audio › This device: what's captured on more of its speakers too, never the default one; none: off), speakers
+//   says  own {error}, speakers {outs}; of a device {ready}, audio.offer, audio.answer, audio.ice, {receiving, sending, error, info: {outs, lat}}
 #include "../tdrtc/peer.h"
 #include "soundouts.h"
 #include <iostream>
@@ -216,18 +217,80 @@ private:
   std::shared_ptr<bool> alive_ = std::make_shared<bool>(true);
 };
 
+// This computer's sound on more of its own speakers: today's shared/own-sound-renderer.js. Each has its own volume and delay.
+class Own {
+public:
+  Own(SoundSystem &system, Capture &capture) : system_(system), capture_(capture), outs_(system) {}
+  ~Own() { *alive_ = false, off(); }
+
+  void route(const Json &m) {
+    want_ = m["outs"], label_ = m["label"].s();
+    if (want_.list().empty()) return off();
+    look();
+    if (enc_) return;
+    outs_.play();
+    enc_ = std::make_unique<SoundEncoder>(10, [this](int64_t time, const uint8_t *b, size_t n) { outs_.feed(time, b, n); });
+    const bool captured = capture_.add(this, label_, [e = enc_.get()](const float *b, size_t n) { e->push(b, n, soundClock()); }, [this, alive = alive_](const std::string &why) {
+      if (!*alive) return;
+      off();
+      std::cout << Json{{"t", "own"}, {"error", why}}.text() << std::endl;
+    });
+    (void)captured; // not: why comes
+  }
+  void look() { // which there are, and which is the default one, may have changed
+    if (want_.kind() != Json::Array) return;
+    const auto all = system_.speakers();
+    Json outs = Json::List{};
+    for (const Json &o : want_.list()) if (std::any_of(all.begin(), all.end(), [&](const Speaker &s) { return !s.def && !s.id.empty() && o["id"].is(s.id.c_str()); })) outs.push(o);
+    outs_.route(Json{{"outs", outs}, {"sync", 0}});
+    if (enc_) outs_.relist();
+  }
+
+private:
+  void off() {
+    capture_.remove(this);
+    outs_.stop();
+    enc_.reset();
+  }
+  SoundSystem &system_;
+  Capture &capture_;
+  SoundOuts outs_;
+  Json want_;
+  std::string label_;
+  std::unique_ptr<SoundEncoder> enc_;
+  std::shared_ptr<bool> alive_ = std::make_shared<bool>(true);
+};
+
 struct Program {
   Loop &loop;
   std::map<std::string, std::unique_ptr<Device>> devices;
-  std::unique_ptr<SoundSystem> system = SoundSystem::make([this] { loop.post([this] { for (const auto &d : devices) d.second->speakers(); }); });
+  std::unique_ptr<SoundSystem> system = SoundSystem::make([this] { loop.post([this] { changed(); }); });
   Capture capture{loop, *system};
+  std::unique_ptr<Own> own;
+  bool tells = false; // the speakers were asked for
   explicit Program(Loop &l) : loop(l) {}
-  ~Program() { devices.clear(); }
+  ~Program() { own.reset(), devices.clear(); }
+
+  void changed() {
+    for (const auto &d : devices) d.second->speakers();
+    if (own) own->look();
+    if (tells) speakers();
+  }
+  void speakers() {
+    SoundOuts o(*system);
+    o.relist();
+    std::cout << Json{{"t", "speakers"}, {"outs", o.info()["outs"]}}.text() << std::endl;
+  }
 
   void line(const std::string &text) {
     Json m;
     if (!Json::parse(text, m)) return;
     const std::string id = m["id"].s();
+    if (m["t"].is("speakers")) return tells = true, speakers();
+    if (m["t"].is("own")) {
+      if (!own) own = std::make_unique<Own>(*system, capture);
+      return own->route(m);
+    }
     if (m["t"].is("open") && !devices.count(id)) devices[id] = std::make_unique<Device>(loop, *system, capture, id);
     else if (m["t"].is("close")) devices.erase(id);
     else if (const auto d = devices.find(id); d != devices.end()) d->second->told(m);

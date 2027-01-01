@@ -592,6 +592,7 @@ private:
     for (const bool gpu : {true, false})
       for (const bool h265 : {true, false}) {
         if (h265 && (!opt_.h265 || !gpu)) continue;
+        if (gpu && getenv("TWINDESK_SOFTWARE_ENCODER")) continue; // General › Advanced › Hardware encoder is off
         // Windows' own encoder doesn't scale: the screen as it is.
         if (!e.open(s, gpu ? w : s.w, gpu ? h : s.h, opt_.fps, h265, gpu, bps)) continue;
         std::lock_guard<std::mutex> l(m_);

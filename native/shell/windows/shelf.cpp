@@ -313,6 +313,7 @@ ShelfWindow::ShelfWindow(Shell &s, const Json &m) : d_(new Data(s, m["id"].i()))
   CreateWindowExW(WS_EX_TOPMOST, kClass, wide(m["title"].s()).c_str(), WS_POPUP | WS_CAPTION | WS_SYSMENU, 0, 0, 1, 1, s.hidden, nullptr, GetModuleHandleW(nullptr), d);
   const RECT r = toPixels({d->bounds["x"].i(), d->bounds["y"].i(), d->bounds["width"].i(280), d->bounds["height"].i(360)});
   for (int k = 0; k < 2; k++) SetWindowPos(d->win, nullptr, r.left, r.top, r.right - r.left, r.bottom - r.top, SWP_NOZORDER | SWP_NOACTIVATE); // twice: a display with another scale changes the size it came with
+  if (s.unseen) cover(true);
   d->themed(m["dark"].yes());
   RegisterDragDrop(d->win, d);
   const INITCOMMONCONTROLSEX c{sizeof c, ICC_BAR_CLASSES};
