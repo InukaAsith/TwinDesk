@@ -44,6 +44,11 @@ The main session goes on with Windows and Linux on **`native-stitch`** at the sa
 - **The main session writes these, use them when they come:** `openClip`, `setModules`, `dragReceived`, `padState`, `phoneBtPick`, `recordPresetKey`,
   `soundOwn` with the own sounds, `callsound-*`, `sound-outs`, `speakers-last`, `mesh-shadow`, `hideshare`.
 
+- **The microphone (Audio › Microphone) is joined in `app.cpp`** (`mic`, `appmic`). The Mac's side is yours: `Mic::Os` has `Mac`, `AppMic::open()` picks what
+  does it. WKWebView has WebRTC but asks for the microphone its own way, so either today's page as on Windows, or `native/screen/linux/mic.cpp`, which only needs
+  `outputs()`, `microphones()` and `listen()` of `SoundSystem` (`sound.h`) from `mac/sound.mm`, and `native/tdvoice` for the echo. Today's app asks macOS
+  for the microphone first (`askMic`): `Mic::Hooks::ask`.
+
 ## What's there
 
 **Made for the Mac**
