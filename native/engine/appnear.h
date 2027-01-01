@@ -11,7 +11,10 @@
 #include "netlink.h"
 #include "program.h"
 #include "server.h"
-#ifdef _WIN32
+#ifdef __APPLE__
+#include "appmac.h"
+#include "appmacble.h"
+#elif defined _WIN32
 #include "wifiwin.h"
 #else
 #include "wifi.h"
@@ -24,6 +27,7 @@ class AppNear {
 public:
   struct Hooks {
     std::string id, name, fp;
+    bool several = false;
     std::function<bool()> shown;                              // our window is
     std::function<void(const Json &)> send;                   // to the session, at once
     std::function<void(const Json &text)> popup;
@@ -79,11 +83,15 @@ public:
   Json iphones() const; // those near: [{id, name, linked}]
   std::function<std::string()> apple; // the one on that link: the app there is kept linked too (Windows). "": none
   std::function<void()> phones; // one came or went
+#ifdef __APPLE__
+  mac::Tablets &tablets() { return *tablets_; } // that let computers connect
+#endif
 
 private:
   bool on(const char *key) const { return p_.settings()["net"][key].yes(); }
   bool ble() const { const auto c = p_.peer(); return c && c->ble; }
-  bool iosNow() const { const auto c = p_.peer(); return c && c->os == "ios"; }
+  bool iosNow() const { const auto c = p_.peer(); return (c && c->os == "ios") || !iosAt().empty(); }
+  std::vector<std::string> iosAt() const; // the Mac: every iPhone and iPad in a session
   bool iosNear() const;
   bool hosting() const;
   std::string roleFor(const std::string &device) const;
@@ -107,7 +115,14 @@ private:
   std::unique_ptr<BleHost> host_;
   std::shared_ptr<BleGuest> guest_;
   std::unique_ptr<BlePhones> phones_;
-#ifdef _WIN32
+#ifdef __APPLE__
+  // The Mac is seen and looks for computers, never links to a phone by itself and never dials over Bluetooth (no guest_, no phones_);
+  // the helper joins the Wi-Fi others make.
+  std::unique_ptr<BleLook> looking_;
+  std::unique_ptr<mac::Tablets> tablets_;
+  std::function<lantype::Ports()> ports_;
+  bool bleOn_ = false;
+#elif defined _WIN32
   std::unique_ptr<WifiWin> wifi_;
   std::map<int, std::unique_ptr<Program>> netsh_;
   int runs_ = 0;

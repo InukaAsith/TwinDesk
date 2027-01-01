@@ -1727,7 +1727,7 @@ private:
   // Bluetooth, for a device that isn't on this network, and Wi-Fi made for it when it's needed.
   void nearby(const std::string &fp) {
     AppNear::Hooks n;
-    n.id = device_["id"].s(), n.name = device_["name"].s(), n.fp = fp;
+    n.several = several_, n.id = device_["id"].s(), n.name = device_["name"].s(), n.fp = fp;
     n.shown = [this] { return win_ && shown_ && !minimized_; };
     n.send = [this](const Json &m) { put(m); };
     n.popup = [this](const Json &m) { hud_->show("home", m); };
@@ -3196,6 +3196,9 @@ private:
     if (kWin && hand_) o.ref("files").set("importTo", hand_->importTo());
     if (fclip_) o.ref("files").set("clip", fclip_->view());
     if (near_) o.set("net", over(o["net"], near_->view()));
+#ifdef __APPLE__
+    if (near_ && !several_) o.set("bleAndroid", near_->tablets().view());
+#endif
     if (iphone_) o.set("ancs", iphone_->view()), o.set("phoneMedia", iphone_->plays(plays_ ? plays_->view() : Json()));
     if (hub_) o.set("hub", hub_->view());
     if (wake_) o.set("wake", wake_->view());
@@ -3336,6 +3339,8 @@ private:
       else if (c.name == "mac:phone") { if (came_.count(c.arg.s())) came_[c.arg.s()] = ++coming_, push(); }
       else if (c.name == "mac:phoneApp") phoneAppMenu(c.arg);
       else if (c.name == "mac:address") connectAddress(c.arg);
+      else if (c.name == "bleFind") { if (near_ && !several_) near_->tablets().scan(20000); }
+      else if (c.name == "connectBle") connectBle(c.arg);
       else if (c.name == "mac:forgetHost") {
         if (guard_) guard_->removed(js::str(c.arg));
         several_ ? mesh_->hub().links().forget(js::str(c.arg)) : link_->forget(js::str(c.arg)), push();
@@ -3463,6 +3468,10 @@ private:
   }
   void connectAddress(const Json &typed) {
     const std::string at = js::trim(js::truthy(typed) ? js::str(typed) : "");
+    if (const size_t colon = at.rfind(':'); !several_ && colon != at.npos && colon + 1 < at.size() && at.find_first_not_of("0123456789", colon + 1) == at.npos) { // a phone that lets computers connect
+      if (const auto t = mac::target(at)) return dialPhone(*t, t->address);
+      return connect_ = mac::report("Type an address like 192.168.1.20 or 192.168.1.20:47807.", true), push();
+    }
     int parts = 0, digits = 0;
     bool good = true;
     for (const char c : at + ".") {
@@ -3473,7 +3482,31 @@ private:
     const Json mine = addresses();
     for (const Json &a : mine.list()) if (a.is(at)) return connect_ = mac::report("That’s this Mac.", true), push();
     connect_ = mac::report("Looking at " + at + "…", false, Json{{"messageKey", "Looking at {address}…"}, {"messageVars", Json{{"address", at}}}}), connect_.set("busy", true), push();
-    discovery_->ask(at, [this, at](const Json &d) { connectTo(d, at); });
+    discovery_->ask(at, [this, at](const Json &d) {
+      if (!several_ && d["dialPort"].num() > 0) return dialPhone({at, d["dialPort"].i()}, d["name"].s());
+      connectTo(d, at);
+    });
+  }
+  void dialPhone(const mac::Target &to, const std::string &name) { // ipc.js dialPhoneAt: the connection is a session's from there on
+    if (server_->current || server_->phoneHolds()) return connect_ = mac::report("Disconnect first: this Mac has a session.", true), push();
+    connect_ = mac::report("Connecting to " + name + "…", false, Json{{"messageKey", "Connecting to {name}…"}, {"messageVars", Json{{"name", name}}}}), connect_.set("busy", true), push();
+    mac::dialPhone(loop_, box_->disk(), to, macSettings_.file()["macId"].s(), [this, name](const std::string &e, int fd) {
+      connect_.set("busy", false);
+      if (e.empty()) server_->take(fd);
+      else connect_ = mac::report(name + ": " + e, true);
+      push();
+    });
+  }
+  void connectBle(const Json &id) { // a tablet that's only near over Bluetooth: a pipe to it is dialled
+    if (several_ || !near_) return;
+    const std::string want = js::truthy(id) ? js::str(id) : "";
+    const Json all = near_->tablets().view()["tablets"];
+    const auto x = std::find_if(all.list().begin(), all.list().end(), [&](const Json &t) { return t["id"].is(want.c_str()); });
+    if (x == all.list().end()) return connect_ = mac::report("That tablet isn’t near over Bluetooth. Press Find again.", true), push();
+    near_->tablets().open(want, [this, name = (*x)["name"].s()](const std::string &e, int port) {
+      if (!e.empty()) return connect_ = mac::report(name + ": " + e, true), push();
+      near_->tablets().stopScan(), dialPhone({"127.0.0.1", port}, name);
+    });
   }
   // Updated to one signed differently, macOS still lists TwinDesk as allowed, but for the old signature: once for each new one,
   // what's missing is reset, so Allow asks afresh (main.js clearStalePermissions).
