@@ -113,5 +113,6 @@ jobs:
       fail-fast: false
       matrix:
         fix:
-        - 'yes'
-        - 'no'
+        - one
+        - two
+        - three
