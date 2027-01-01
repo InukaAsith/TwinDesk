@@ -120,7 +120,7 @@ shared/universalcontrol.js
 shared/wheelscale.js
 windows/own-sound.html
 
-# Unused by TwinDesk 4, but the old app’s own packages name it (the installers’ Electron part, NixOS), or the window’s start without an engine does: change those first: 506 files, 116355 lines
+# Unused by TwinDesk 4, but the old app’s own packages name it (the installers’ Electron part, NixOS), or the window’s start without an engine does: change those first: 506 files, 116362 lines
 linux/a2dp.js
 linux/activity.js
 linux/adb.js
