@@ -241,7 +241,9 @@ void DragIn::write() {
       int failed = 0;
       double size = 0;
       if (dir) {
-        error = places::folder(dest);
+        std::error_code e;
+        if (std::filesystem::exists(dest, e) && !std::filesystem::is_empty(dest, e)) error = places::kTaken + places::base(dest); // never into somebody else's (#932)
+        else error = places::folder(dest);
         for (const auto &r : d->dirs) if (error.empty() && !r.compare(0, prefix.size(), prefix))
           error = places::folder(places::join(dest, r.substr(prefix.size())));
       }
@@ -253,8 +255,8 @@ void DragIn::write() {
         error = places::place(places::join(d->root, f.rel), to);
         if (error.empty()) replies.push_back(Json{{"t", "file.done"}, {"id", f.id}, {"ok", true}, {"path", show(to, home)}});
       }
-      const bool moved = error.empty();
-      if (moved && failed) {
+      const bool whole = error.empty(), moved = whole && (dir || !failed); // a file that never came is nowhere (#932)
+      if (whole && failed) {
         error = std::to_string(failed) + " file(s) didn’t arrive";
         for (const auto &f : mine) if (f.state == File::Failed)
           replies.push_back(Json{{"t", "file.done"}, {"id", f.id}, {"ok", false}, {"error", "not received"}});

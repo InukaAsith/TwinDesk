@@ -60,13 +60,16 @@ std::string prefix(const std::string &root) {
 }
 void walk(const std::string &abs, const std::string &rel, std::vector<Entry> &out) {
   std::vector<places::Entry> in;
-  if (places::entries(abs, in)) throw std::runtime_error("it can't be read: " + abs);
+  if (places::entries(abs, in)) {
+    if (!rel.empty() && !places::look(abs).there) return; // a folder in it that just went
+    throw std::runtime_error("it can't be read: " + abs);
+  }
   std::sort(in.begin(), in.end(), [](const auto &a, const auto &b) { return js::before(a.name, b.name); });
   for (const auto &e : in) {
     if (out.size() >= kMost) throw std::runtime_error("too many files");
     const std::string a = places::join(abs, e.name), r = rel.empty() ? e.name : rel + "/" + e.name;
     const places::Stat st = places::look(a);
-    if (!st.there) throw std::runtime_error("it's gone: " + r);
+    if (!st.there) continue; // gone since it was listed (PR 999); one that changes or goes while it's read still ends the download
     if (st.folder) out.push_back({r, a, 0, st.mtime, true}), walk(a, r, out);
     else if (st.file) out.push_back({r, a, uint64_t(st.size), st.mtime, false});
   }

@@ -113,6 +113,14 @@ const fake = {
   'mirror-save.js': () => ({ MirrorSave: class { handle(id, m) { if (!m || m.t !== 'rail') return false; say('rail', id - base[os], m); return true; } closed(id) { say('gone', id - base[os]); } } }),
   'phonetray.js': () => ({ create: () => ({ handle() {}, close() {}, owns: (p) => p.includes('tray') }) }),
 };
+// A lock screen that only needs a swipe is opened before an app starts (#894), where the app has a display of its own.
+require('./mended.js')('shared/appstart.js', ["  if (/@\\d+$/.test(app || '')) return startUserApp", `  if (adb && serial && displayIdOf(session.log) !== null) {
+    const A = require('./devadb.js'), is = await A.lockState(adb, serial);
+    if (!live()) return;
+    if (is && is.locked && !is.secure) await A.unlock(adb, serial, {});
+    if (!live()) return;
+  }
+  if (/@\\d+$/.test(app || '')) return startUserApp`]);
 const load = Module._load;
 let inside = false;
 Module._load = function (id, parent, ...rest) {

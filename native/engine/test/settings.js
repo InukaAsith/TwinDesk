@@ -99,4 +99,8 @@ lines.forEach((l, k) => {
   // where the order says which ones stay next time
   for (const [x, y] of [['notifs', 'phoneApps'], ['notifs', 'fromApps'], ['rezume', 'windowApps'], ['hub', 'btDevices'], ['net', 'hotspots'], ['pairSync']]) assert.deepStrictEqual(Object.keys(y ? a[x][y] : a[x]), Object.keys(y ? b[x][y] : b[x]), `${x} ${y}: the order`);
 });
+{ // The Deck's GitHub token, sealed, stays; today's forgets it at the next start.
+  const t = cp.spawnSync(process.argv[2], { input: ['sealed', 5, '', 'x'.repeat(2000)].map((v) => JSON.stringify(['linux', { deckGitHub: v }])).join('\n') + '\n' });
+  assert.deepStrictEqual(t.stdout.toString('utf8').trim().split('\n').map((l) => JSON.parse(l).deckGitHub), ['sealed', undefined, undefined, undefined]);
+}
 console.log(`settings: ${lines.length} files the same (${changes} changes made), seed ${SEED}`);
