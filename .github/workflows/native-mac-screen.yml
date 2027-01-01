@@ -21,7 +21,7 @@ jobs:
         timeout-minutes: 3
       - uses: actions/upload-artifact@v4
         if: always()
-        with: { name: viewer-${{ matrix.runner }}, path: native/screen/shots }
+        with: { name: 'viewer-${{ matrix.runner }}', path: native/screen/shots }
       - name: Build the screen programs
         if: success() || failure()
         timeout-minutes: 10
