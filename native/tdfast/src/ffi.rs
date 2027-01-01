@@ -191,6 +191,9 @@ pub extern "C" fn td_lane_start(id: u32, role: i32, key_hex: *const c_char, ip: 
 }
 
 #[no_mangle]
+pub extern "C" fn td_lane_v3(id: u32, on: i32) { lane::v3_lane(id, on != 0); }
+
+#[no_mangle]
 pub extern "C" fn td_lane_stop(id: u32) { lane::stop_lane(id); }
 
 /// Its socket and thread go: the device is gone. Its id may be bound again later.

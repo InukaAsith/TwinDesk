@@ -65,6 +65,7 @@ public:
   // as well as on the session, which waits for the main threads. Whichever comes first counts, each once and in their order: here only
   // the very next one, a gap is the session's to fill.
   void crossings(bool on) { crossings_ = on && calls_; }
+  void v3(); // both sides know tdv3 (docs/protocol.md): for this session
   Json cross(Json m); // before it goes on the session
   bool next(const Json &m) const { return crossings_ && m["cs"].num() == double(crossIn_) + 1; }
   bool crossed(const Json &m); // came on either: false: it was here already

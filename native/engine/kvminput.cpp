@@ -304,7 +304,7 @@ void KvmInput::shutdown(std::function<void()> then) {
 LanePtr KvmInput::lane(Json &field) {
   LanePtr l;
   input_.ask([&] { l = input_.lane(), field = l->helloField(); });
-  if (field.kind() == Json::Object) field.set("cross", 1); // the crossing goes on the lane too (Lane::cross)
+  if (field.kind() == Json::Object) field.set("cross", 1), field.set("v3", 1); // the crossing goes on the lane too (Lane::cross); tdv3 (Lane::v3)
   return field.kind() == Json::Null ? nullptr : l;
 }
 LanePtr KvmInput::offer(const Json &il, const std::string &ip, Json &field) {
@@ -312,12 +312,13 @@ LanePtr KvmInput::offer(const Json &il, const std::string &ip, Json &field) {
   input_.ask([&] {
     l = there_->pool.offer(il, ip, field);
     if (l && il["cross"].is(1)) l->crossings(true), field.set("cross", 1);
+    if (l && il["v3"].is(1)) l->v3(), field.set("v3", 1);
   });
   return l;
 }
 bool KvmInput::accept(const LanePtr &l, const Json &il, const std::string &ip) {
   bool ok = false;
-  if (l) input_.ask([&] { ok = l->accept(il, ip), l->crossings(il["cross"].is(1)); });
+  if (l) input_.ask([&] { ok = l->accept(il, ip), l->crossings(il["cross"].is(1)), il["v3"].is(1) ? l->v3() : void(); });
   return ok;
 }
 std::shared_ptr<KvmInput::Line> KvmInput::line(const std::string &id) {

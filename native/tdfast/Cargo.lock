@@ -309,6 +309,7 @@ version = "0.1.0"
 dependencies = [
  "aes-gcm",
  "hkdf",
+ "libc",
  "serde_json",
  "sha2",
  "socket2",
