@@ -50,7 +50,7 @@ set "libs=/LIBPATH:"%OPENSSL%\lib\VC\x64\MT" libssl_static.lib libcrypto_static.
 %cc% /I"%OPENSSL%\include" /Foout\engine.obj engine.cpp || exit /b 1
 link /nologo /MANIFEST:NO /OUT:out\engine.exe out\engine.obj out\engine.res out\engine.lib %libs% || exit /b 1
 %cc% /bigobj /I"%OPENSSL%\include" /Foout\app.obj app.cpp || exit /b 1
-link /nologo /MANIFEST:NO /OUT:out\twindesk-engine.exe out\app.obj out\engine.res out\engine.lib %libs% || exit /b 1
+link /nologo /MANIFEST:NO /MAP:out\twindesk-engine.map /OUT:out\twindesk-engine.exe out\app.obj out\engine.res out\engine.lib %libs% || exit /b 1
 rem The login screen's program (machine.cpp), which the Full KVM service starts.
 %cc% /I"%OPENSSL%\include" /Foout\machine.obj machine.cpp || exit /b 1
 link /nologo /MANIFEST:NO /OUT:out\twindesk-machine.exe out\machine.obj out\engine.res out\engine.lib %libs% || exit /b 1
