@@ -29,3 +29,4 @@ sips -s format jpeg -s formatOptions 30 -Z 700 mac-again.png --out $D/again.jpg 
 kill $main; sleep 3; tail -20 $D/log
 echo '== the files'; du -sm "$APP"; find "$APP" -type f -size +700k -exec ls -l {} + | awk '{printf "%8.2f MB  ",$5/1048576; $1=$2=$3=$4=$5=$6=$7=$8=""; print}' | sort -rn | head -30
 
+
