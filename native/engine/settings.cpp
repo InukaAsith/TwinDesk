@@ -636,7 +636,7 @@ bool settings::apply(Json &settings, const std::string &section, const Json &par
 static const char *const kMac = R"json({"macId":null
   ,"macName":null
   ,"rev":9
-  ,"sharing":{"on":false,"displayId":null,"audio":false,"remote":true,"pace":"fast","codec":"h264","fps":0}
+  ,"sharing":{"on":false,"displayId":null,"audio":false,"remote":true,"pace":"fast","codec":"h264","webrtc":false,"fps":0}
   ,"virtual":{"enabled":true,"width":1920,"height":1080,"hiDPI":false,"hz":60}
   ,"virtuals":[]
   ,"bitrateMbps":30
@@ -663,7 +663,7 @@ static const char *const kMac = R"json({"macId":null
   ,"hub":{"calls":false,"messages":false,"media":false,"files":false,"callAudio":true,"callVia":"auto","callRing":true,"callPause":false,"shareMount":false,"shareServe":false,"shareFolder":"","tether":false,"phoneNet":false}
   ,"net":{"ble":true,"blePc":false,"bleWifiOff":true,"autoPhone":false,"hotspots":{},"tailscale":true,"bleInput":false,"fallback":false,"keepDevice":false}
   ,"ancs":{"notif":false,"call":false,"media":false,"battery":false,"talk":true,"ring":true,"mic":"","out":"","book":false,"mode":"app","off":false,"dev":null}
-  ,"receive":{"on":false,"fullScreen":false,"input":true,"framegen":false,"bar":"top"}
+  ,"receive":{"on":false,"fullScreen":false,"input":true,"framegen":false,"bar":"top","webrtc":false}
   ,"wake":{"peers":{}}
   ,"pairSync":{}
   ,"smb":{"connectPc":false,"sharing":false,"folder":"","secret":""}
