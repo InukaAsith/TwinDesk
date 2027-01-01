@@ -548,6 +548,7 @@ the link's line in the log (`LinkStats`, with `TWINDESK_LINK_STATS=1`), and with
 ## Found on the way
 
 - `mac/pcview-renderer.js`: after a session that broke off and came back, "Reconnecting…" stays over the picture until `playing` comes again. The C++ one does the same.
+- `mac/wired.js`, `mac/mesh/wired.js`: three later fixes of Linux' were missing (a phone without TwinDesk on the cable, a phone hop's relay, the preview app's name). **Put right in today's files.** `windows/wired.js` and `windows/mesh/wired.js` still lack the first two.
 - `mac/mesh/ui-multi.js` `setMapWhole(selected, v)`: the Mac's preload sends one argument of a call, so the switch itself is always lost on the way. The C++ one gets the same and does the same.
 - `devlocal.js`: a ringing that ends by itself leaves its two-minute timer, which can cut the next one short (the C++ one clears it). Stopped after two minutes, the other device isn't told until
   the next state; the C++ one does the same.
