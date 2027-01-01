@@ -203,8 +203,10 @@ DevCtl::~DevCtl() {
 void DevCtl::tick() {
   timer_ = clock_.after(kPoll, [this] { tick(); });
   if (!up_) return;
+  const bool mine = !mine_.empty() && looking();
+  if (mine) ask(); // what it had last goes first, as reading ours takes a moment
   if (polls()) send(false);
-  if (looking()) ask();
+  if (!mine && looking()) ask();
 }
 bool DevCtl::polls() const { return !(remote_ && (*remote_)["asks"]) || clock_.now() - askedAt_ < kAsked; }
 bool DevCtl::looking() const { return up_ && remote_ && (*remote_)["asks"] && on_.watching && on_.watching(); }
