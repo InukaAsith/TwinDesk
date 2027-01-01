@@ -11,6 +11,18 @@ permissions:
 env:
   RUN: 53148681725
 jobs:
+  json:
+    runs-on: windows-2022
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: The helper's JSON next to the Framework's
+        shell: cmd
+        run: |
+          cd windows-helper
+          mkdir bin 2>nul
+          %WINDIR%\Microsoft.NET\Framework64\v4.0.30319\csc.exe /nologo /optimize+ /out:bin\JsonTest.exe /r:System.Web.Extensions.dll test\JsonTest.cs src\Json.cs || exit /b 1
+          bin\JsonTest.exe || exit /b 1
   build:
     runs-on: windows-2022
     timeout-minutes: 40
@@ -24,12 +36,6 @@ jobs:
           call native\engine\test\build-windows.cmd engine || exit /b 1
       - shell: cmd
         run: windows-helper\build.cmd
-      - name: The helper's JSON next to the Framework's
-        shell: cmd
-        run: |
-          cd windows-helper
-          %WINDIR%\Microsoft.NET\Framework64\v4.0.30319\csc.exe /nologo /optimize+ /out:bin\JsonTest.exe /r:System.Web.Extensions.dll test\JsonTest.cs src\Json.cs || exit /b 1
-          bin\JsonTest.exe || exit /b 1
       - shell: pwsh
         run: |
           New-Item -ItemType Directory -Force over/resources/app/windows-helper/bin | Out-Null
