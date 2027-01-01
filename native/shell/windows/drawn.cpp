@@ -158,6 +158,20 @@ public:
     t_->DrawBitmap(i.Get(), &to, f(seen), D2D1_BITMAP_INTERPOLATION_MODE_LINEAR, nullptr);
   }
   void forget(const std::string &name) override { images_.erase(name); }
+  double dense() const override {
+    float x = 96, y = 96;
+    return t_->GetDpi(&x, &y), std::hypot(now_._11, now_._12) * x / 96;
+  }
+  lens::Pixels pixels(const std::string &bytes) override {
+    const Picture p = picture(bytes);
+    return p ? lens::Pixels{p.w, p.h, std::vector<uint8_t>(p.px.begin(), p.px.end())} : lens::Pixels{};
+  }
+  void pixels(const lens::Pixels &p, const ShelfBox &b) override {
+    ComPtr<ID2D1Bitmap> i;
+    if (FAILED(t_->CreateBitmap(D2D1_SIZE_U{UINT32(p.w), UINT32(p.h)}, p.px.data(), UINT32(p.w * 4), D2D1_BITMAP_PROPERTIES{{DXGI_FORMAT_B8G8R8A8_UNORM, D2D1_ALPHA_MODE_IGNORE}, 96, 96}, &i))) return;
+    const D2D1_RECT_F to{f(b.x), f(b.y), f(b.x + b.w), f(b.y + b.h)};
+    t_->DrawBitmap(i.Get(), &to, 1, D2D1_BITMAP_INTERPOLATION_MODE_LINEAR, nullptr);
+  }
 
 private:
   static ComPtr<ID2D1PathGeometry> path(const ShelfPath &p, bool filled) {

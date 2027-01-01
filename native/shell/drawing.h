@@ -4,6 +4,7 @@
 // (linux/drawn.cpp, windows/drawn.cpp, mac/drawn.mm). Everything in points, on the window's thread. What comes from the plugin may be anything.
 #pragma once
 #include "../engine/json.h"
+#include "lens.h"
 #include "svgpath.h"
 #include <chrono>
 #include <functional>
@@ -40,6 +41,9 @@ public:
   virtual void text(const ShelfBox &b, const std::string &s, const Font &f, ShelfColour c, Align a) = 0;     // one line in the middle of its height, cut with … where it doesn't fit
   virtual void image(const std::string &name, const std::string &bytes, const ShelfBox &b, double seen) = 0;        // all of it in b. bytes: a PNG, a JPEG…; the same for a name until forget()
   virtual void forget(const std::string &name) = 0;
+  virtual double dense() const = 0;                                              // the display's pixels for a point, where it paints now
+  virtual lens::Pixels pixels(const std::string &bytes) = 0;                     // a picture's own; none if it isn't one
+  virtual void pixels(const lens::Pixels &p, const ShelfBox &b) = 0;             // as image(): all of it in b
 };
 
 namespace drawing {
@@ -124,7 +128,7 @@ public:
     redraw();
   }
   void image(const std::string &name, const Json &data) { // null: it's gone
-    gone_.push_back(name);
+    gone_.push_back(name), behind_.erase(name);
     std::string b = drawing::bytes(data.s());
     if (b.empty() || b.size() > 8u << 20 || (!images_.count(name) && images_.size() >= 32)) images_.erase(name);
     else images_[name] = std::move(b);
@@ -185,7 +189,7 @@ private:
   static constexpr int kMost = 6000;
   static constexpr double kEach = 12;
   struct Part {
-    enum Kind { Shape, Text, Image, Group, Reel } kind = Group;
+    enum Kind { Shape, Text, Image, Group, Reel, Lens } kind = Group;
     bool turned = false, clipped = false;
     double m[6] = {1, 0, 0, 1, 0, 0}, seen = 1;
     ShelfPath path; // a group's: what it's clipped to
@@ -197,6 +201,14 @@ private:
     DrawPaint::Font font;
     DrawPaint::Align align = DrawPaint::Left;
     std::vector<Part> in;
+    lens::Glass glass; // a lens's, and where its picture is, and what of that was itself
+    lens::Box of, mend;
+    double blur = 9;
+    bool rough = false;
+  };
+  struct Behind { // a picture that's looked at through a lens, and what was last seen of it
+    lens::Pixels sharp, soft, seen;
+    std::string key;
   };
   static double now() { return std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now().time_since_epoch()).count(); }
   static Json at(const char *k, double x, double y) { return Json{{"k", k}, {"x", std::round(x * 10) / 10}, {"y", std::round(y * 10) / 10}}; }
@@ -264,6 +276,19 @@ private:
       p.kind = Part::Image, p.text = v["image"].s(), p.box = rect(v["box"]);
       p.clipped = bool(v["round"]) && shape(Json{{"box", v["box"]}, {"round", v["round"]}}, p.path);
       if (p.box.w <= 0 || p.box.h <= 0) return;
+    } else if (v["lens"].kind() == Json::String) {
+      const auto rect2 = [](const Json &j) { const ShelfBox b = rect(j); return lens::Box{b.x, b.y, b.w, b.h}; };
+      p.kind = Part::Lens, p.text = v["lens"].s(), p.box = rect(v["box"]), p.of = rect2(v["of"]), p.mend = rect2(v["mend"]), p.rough = v["rough"].is(true);
+      if (p.box.w < 1 || p.box.h < 1 || p.of.w < 1 || p.of.h < 1 || p.box.w * p.box.h > 4e6) return;
+      const auto part1 = [&](const char *k, double other, double most) { return std::min(most, std::max(0.0, drawing::number(v[k], other))); };
+      lens::Glass &g = p.glass;
+      g.round = part1("round", 0, 1e4), g.frost = part1("frost", 0, 1), g.light = part1("light", 1, 2), g.rich = part1("bright", 1, 2), p.blur = part1("blur", 9, 60);
+      for (size_t k = 0; k < 4; k++) g.flat[k] = v["flat"].at(k).is(true);
+      if (ShelfColour c; drawing::colour(v["tint"], c)) g.tint[0] = c.r, g.tint[1] = c.g, g.tint[2] = c.b, g.tint[3] = c.a;
+      if (const Json &m = v["melt"]; m.kind() == Json::Array) {
+        const Json &s = m.at(0);
+        g.melts = s.is("top") ? 0 : s.is("bottom") ? 1 : s.is("left") ? 2 : s.is("right") ? 3 : -1, g.from = drawing::number(m.at(1)), g.to = drawing::number(m.at(2));
+      }
     } else {
       p.kind = Part::Shape, p.fill = ink(v["fill"]), p.stroke = ink(v["stroke"]);
       p.pen.width = std::max(0.0, drawing::number(v["width"], 1)), p.pen.flat = v["ends"].is("flat");
@@ -287,7 +312,8 @@ private:
       c.a *= seen, p.text(x.box, x.text, x.font, c, x.align);
     } else if (x.kind == Part::Image) {
       if (const auto i = images_.find(x.text); i != images_.end()) p.image(i->first, i->second, x.box, seen);
-    } else if (x.kind == Part::Group) for (const Part &y : x.in) part(p, y, seen, at);
+    } else if (x.kind == Part::Lens) look(p, x);
+    else if (x.kind == Part::Group) for (const Part &y : x.in) part(p, y, seen, at);
     else {
       const auto b = began_.find(x.text);
       const double gone = std::max(0.0, at - (b == began_.end() ? 0 : b->second)), n = std::floor(gone / x.ms);
@@ -297,11 +323,30 @@ private:
     if (keep) p.restore();
   }
 
+  void look(DrawPaint &p, const Part &x) {
+    const auto i = images_.find(x.text);
+    if (i == images_.end()) return;
+    Behind &b = behind_[x.text];
+    if (!b.sharp) {
+      if (!(b.sharp = p.pixels(i->second))) return;
+      const double kx = b.sharp.w / x.of.w, ky = b.sharp.h / x.of.h;
+      if (x.mend.w > 0 && x.mend.h > 0) lens::mend(b.sharp, {x.mend.x * kx, x.mend.y * ky, x.mend.w * kx, x.mend.h * ky});
+      b.soft = lens::blurred(b.sharp, x.blur * std::min(1.0, kx));
+    }
+    const double k = x.rough ? std::min(1.0, p.dense()) : std::clamp(p.dense(), 0.5, 3.0); // on its way: with fewer
+    std::string key;
+    const auto &g = x.glass;
+    for (const double n : {x.box.w, x.box.h, k, x.of.x, x.of.y, x.of.w, x.of.h, g.round, g.frost, g.light, g.rich, g.tint[0], g.tint[1], g.tint[2], g.tint[3], double(g.melts), g.from, g.to, double(g.flat[0] + 2 * g.flat[1] + 4 * g.flat[2] + 8 * g.flat[3])}) key += std::to_string(n) + ' ';
+    if (b.key != key) b.key = key, b.seen = lens::through(b.sharp, b.soft, x.of, x.box.w, x.box.h, k, g);
+    p.pixels(b.seen, {x.box.x, x.box.y, b.seen.w / k, b.seen.h / k});
+  }
+
   Part all_;
   int left_ = 0;
   std::vector<std::string> reels_, gone_;
   std::map<std::string, double> began_; // reels by name: one that's drawn again goes on
   std::map<std::string, std::string> images_;
+  std::map<std::string, Behind> behind_;
   double next_ = 1e18, told_ = 0;
   Json moved_;
   bool in_ = false, files_ = false, seen_ = false;

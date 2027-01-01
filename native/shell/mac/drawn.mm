@@ -79,6 +79,33 @@ public:
     [i drawInRect:NSMakeRect(b.x, b.y, b.w, b.h) fromRect:NSZeroRect operation:NSCompositingOperationSourceOver fraction:seen respectFlipped:YES hints:nil];
   }
   void forget(const std::string &name) override { images_.erase(name); }
+  double dense() const override {
+    const CGSize s = CGContextConvertSizeToDeviceSpace(NSGraphicsContext.currentContext.CGContext, CGSizeMake(1, 0));
+    return std::hypot(s.width, s.height);
+  }
+  lens::Pixels pixels(const std::string &bytes) override {
+    lens::Pixels o;
+    NSBitmapImageRep *i = [NSBitmapImageRep imageRepWithData:[NSData dataWithBytes:bytes.data() length:bytes.size()]];
+    if (!i.CGImage) return o;
+    const int w = int(CGImageGetWidth(i.CGImage)), h = int(CGImageGetHeight(i.CGImage));
+    std::vector<uint8_t> px(size_t(w) * size_t(h) * 4);
+    const CGColorSpaceRef s = CGColorSpaceCreateWithName(kCGColorSpaceSRGB);
+    const CGContextRef c = CGBitmapContextCreate(px.data(), size_t(w), size_t(h), 8, size_t(w) * 4, s, uint32_t(kCGImageAlphaNoneSkipFirst) | uint32_t(kCGBitmapByteOrder32Little));
+    if (c) CGContextDrawImage(c, CGRectMake(0, 0, w, h), i.CGImage), CGContextRelease(c), o = {w, h, std::move(px)};
+    return CGColorSpaceRelease(s), o;
+  }
+  void pixels(const lens::Pixels &p, const ShelfBox &b) override {
+    const CFDataRef d = CFDataCreate(nullptr, p.px.data(), CFIndex(p.px.size()));
+    const CGDataProviderRef from = CGDataProviderCreateWithCFData(d);
+    const CGColorSpaceRef s = CGColorSpaceCreateWithName(kCGColorSpaceSRGB);
+    const CGImageRef i = CGImageCreate(size_t(p.w), size_t(p.h), 8, 32, size_t(p.w) * 4, s, uint32_t(kCGImageAlphaNoneSkipFirst) | uint32_t(kCGBitmapByteOrder32Little), from, nullptr, true, kCGRenderingIntentDefault);
+    const CGContextRef c = NSGraphicsContext.currentContext.CGContext;
+    if (i) { // the view counts from the top, a picture from the bottom
+      CGContextSaveGState(c), CGContextTranslateCTM(c, b.x, b.y + b.h), CGContextScaleCTM(c, 1, -1);
+      CGContextDrawImage(c, CGRectMake(0, 0, b.w, b.h), i), CGContextRestoreGState(c), CGImageRelease(i);
+    }
+    CGColorSpaceRelease(s), CGDataProviderRelease(from), CFRelease(d);
+  }
 
 private:
   static NSBezierPath *path(const ShelfPath &p) {
