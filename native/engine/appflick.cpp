@@ -17,11 +17,6 @@ constexpr int kReadyMs = 4000;  // a page that isn't there by then: too late to 
 constexpr int kFollowMs = 16, kShotMs = 160;
 constexpr int kStartMs = 1800;  // for a drag to begin here
 
-#ifdef _WIN32
-constexpr bool kPixels = true;
-#elif defined __APPLE__
-constexpr bool kPixels = false;
-#endif
 flick::Box box(const Json &b) { return {b["x"].i(), b["y"].i(), b["width"].i(), b["height"].i()}; }
 bool starts(const Json &m) { return m["do"].is("hold") || (m["do"].is("go") && !m["side"].s().empty()); }
 
@@ -337,13 +332,10 @@ AppFlick::AppFlick(AppPart part, Hooks h) : p_(std::move(part)), h_(std::move(h)
 #endif
     FlickWindow::Hooks w;
     w.language = h_.language, w.accent = h_.accent, w.dragging = h_.dragging, w.page = h_.page;
-#ifndef __linux__
+#ifdef _WIN32 // the Mac's helper has no screenStill: nothing bends there, as in today's app
     w.still = [this](const flick::Box &b, double scale, const Json &display, std::function<void(const std::string &)> then) {
-      Json at{{"x", b.x}, {"y", b.y}, {"width", b.w}, {"height", b.h}};
-      if (kPixels) { // its helper counts in pixels
-        const Json &n = display["native"], &d = display["bounds"];
-        at = Json{{"x", std::round(n["x"].num() + (b.x - d["x"].num()) * scale)}, {"y", std::round(n["y"].num() + (b.y - d["y"].num()) * scale)}, {"width", std::round(b.w * scale)}, {"height", std::round(b.h * scale)}};
-      }
+      const Json &n = display["native"], &d = display["bounds"]; // its helper counts in pixels
+      const Json at{{"x", std::round(n["x"].num() + (b.x - d["x"].num()) * scale)}, {"y", std::round(n["y"].num() + (b.y - d["y"].num()) * scale)}, {"width", std::round(b.w * scale)}, {"height", std::round(b.h * scale)}};
       p_.helper.request("screenStill", at, [then](const std::string &, const Json &m) { then(m["image"].s()); });
     };
 #endif

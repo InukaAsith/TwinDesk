@@ -35,6 +35,9 @@ jobs:
       - run: node native/engine/test/app-macfiles.js
         if: success() || failure()
         timeout-minutes: 3
+      - run: node native/engine/test/app-machelper.js
+        if: success() || failure()
+        timeout-minutes: 3
       - run: native/shell/build-mac.sh
         if: success() || failure()
       - run: native/shell/test/native-mac.sh "$RUNNER_TEMP/shots"

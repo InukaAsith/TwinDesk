@@ -8,6 +8,7 @@
 #include "appmacpage.h"
 #ifdef __APPLE__
 #include "appmacfileswire.h"
+#include "appmachelper.h"
 #include "appmacendpoints.h"
 #endif
 #include "appmacdock.h"
@@ -435,6 +436,9 @@ private:
     macExtras_ = std::make_unique<mac::ExtraDisplays>(std::move(eh));
     helper_->onEvent.push_back([this](const std::string &name, const Json &m) { if (name == "displayTerminated") m["slot"].num() > 0 ? macExtras_->gone(m["slot"].i()) : macVirtual_->gone(); });
     helper_->onReady.push_back([this] { permissions(); });
+    macCross_ = std::make_unique<mac::CrossAnim>([this](const std::string &c, Json a) { kvm_->helper(c, std::move(a)); }, [this](const std::string &c, Json a) { helper_->send(c, std::move(a)); });
+    helper_->onReady.push_back([this] { macCross_->previewsReady(), tellPlugins("helperReady"); }); // what plugins watch is asked of this one
+    helper_->onEvent.push_back([this](const std::string &name, const Json &m) { tellPlugins("helper", Json::List{name, m}); });
     mac::Dock::Options dock;
     dock.stub = helper.parent_path() / "macshare-dockstub", dock.home = fs::u8path(getenv("HOME") ? getenv("HOME") : "/");
     dock.log = [this](const std::string &t) { log(t); };
@@ -686,6 +690,9 @@ private:
       h.links = settings_["iosLinks"];
       h.save = [this](const Json &l) { settings_.set("iosLinks", l), save(); };
     }
+#ifdef __APPLE__
+    h.watch = [this](UsbAdb &u) { return mac::usbWatch(*helper_, u); };
+#endif
     cable_ = std::make_unique<AppCable>(loop_, &box_->net, adb_, std::move(h));
   }
   // Who's there and who went: the lock, near and away, and the alerts.
@@ -2770,7 +2777,7 @@ private:
     h.gives = {"phone", "phonewindow", "shortcuts", "screen", "input", "crossing"};
     if (flick_) h.gives.push_back("flick");
     h.answers = [this](plug::PluginApp &a) { answers(a); };
-    h.flash = !kWin;
+    h.flash = !kWin && !kMac; // their helpers draw
     plug_ = std::make_unique<AppPlugins>(part(), std::move(h));
   }
   // What plugins ask of the app beside what AppPlugins has itself: the names, args and answers are plugapp.h's.
@@ -2986,8 +2993,12 @@ private:
 
     // the crossing, and Flick
     a.on("crossAnim", [this](const Json &x) {
+#ifdef __APPLE__
+      macCross_->set(x["anim"]);
+#else
       crossAnim_ = x["anim"];
       kWin ? void(helper_->send("crossAnim", Json{{"anim", crossAnim_}})) : hud_->anim(crossAnim_);
+#endif
       return Json();
     });
     a.on("flashWhy", [](const Json &) { return Json(AppHud::cantFlash()); });
@@ -3001,8 +3012,12 @@ private:
     a.on("flickPreview", [this](const Json &x) { return Json(flick_ ? flick_->flick().preview(x["arriving"].yes(), x["drag"].yes()) : "Not in this app"); });
   }
   void helperCame() {
+#ifdef __APPLE__
+    macCross_->crossingReady();
+#else
     if (kWin && crossAnim_) helper_->send("crossAnim", Json{{"anim", crossAnim_}});
     tellPlugins("helperReady");
+#endif
   }
   static const char *whereIs(KvmInput::Mode m) { return m == MeshKvm::Driving ? "driving" : m == MeshKvm::Driven ? "driven" : "home"; }
   void tellPlugins(const char *name, Json args = Json::List{}) { if (plug_ && plug_->watched(name)) plug_->event(name, args); }
@@ -4987,6 +5002,7 @@ private:
   mac::Endpoints endpoints_;
   std::shared_ptr<bool> dropsAlive_ = std::make_shared<bool>(true);
   Json permissions_{std::initializer_list<std::pair<std::string, Json>>{}};
+  std::unique_ptr<mac::CrossAnim> macCross_;
   std::unique_ptr<mac::ViewerInput> macInput_, webInput_; // … of web devices
   std::unique_ptr<mac::VirtualDisplay> macVirtual_;
   std::unique_ptr<mac::ExtraDisplays> macExtras_;
