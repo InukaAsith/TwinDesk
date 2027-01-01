@@ -83,8 +83,7 @@ jobs:
       - uses: actions/checkout@v4
       - run: native/build-app-mac.sh
       - run: native/shell/test/run-mac.sh
-      - env: { TOLD: 1 }
-        run: tools/memory/mac.sh "$PWD/native/shell/out/TwinDesk.app"
+      - run: tools/memory/mac.sh "$PWD/native/shell/out/TwinDesk.app"
       - if: always()
         uses: actions/upload-artifact@v4
         with: { name: pictures-mac, path: '*.png', retention-days: 5 }
