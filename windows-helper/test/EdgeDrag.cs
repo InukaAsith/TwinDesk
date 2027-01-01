@@ -60,7 +60,9 @@ class EdgeDrag : Form
                 for (int k = 1; k <= steps; k++) { Thread.Sleep(8); To(at.X + (end - at.X) * k / steps, at.Y); }
                 Console.WriteLine("there: " + Cursor.Position);
                 Thread.Sleep(hold);
+                int up = Environment.TickCount;
                 mouse_event(0x0004, 0, 0, 0, UIntPtr.Zero);
+                Console.WriteLine("let go, " + (Environment.TickCount - up) + " ms"); // long: somebody's mouse hook didn't answer
                 Thread.Sleep(900);
                 w.BeginInvoke((MethodInvoker)delegate { w.Close(); });
             });

@@ -1,0 +1,20 @@
+# Only the drag to the edge, on a real Windows, in a few minutes (branch windows-drag).
+name: Windows drag
+on:
+  push:
+    branches: [windows-drag]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency: { group: windows-drag, cancel-in-progress: true }
+jobs:
+  drag:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: cmd /c windows-helper\build.cmd
+      - run: node windows-helper/test/edge-drag.js
+        env: { TIMES: 1 }
