@@ -370,6 +370,7 @@ private:
     udp_ = at.udp;
     quiet_ = std::make_unique<Quiet>(loop_);
     quiet_->verbose = [this](const char *tag, const std::string &x) { log_->more(tag, x); };
+    Lane::tcpOnly(settings_["app"]["inputProtocol"].is("tcp")); // General › Advanced, from the next start
     Lane::verbose = [l = log_.get()](const std::string &x) { l->more("lane", x); };
 
     Helper::Options ho;
@@ -1540,6 +1541,7 @@ private:
     MeshKvm::Peer p;
     p.id = id, p.name = c.name, p.os = c.os, p.ble = c.ble, p.mesh = mesh, p.dialled = c.host, p.lane = std::move(lane);
     const uint32_t padLane = p.lane ? p.lane->id() : 0;
+    pulses_[id] = p.lane ? p.lane->pulse() : nullptr;
     kvm_->up(std::move(p));
     if (discovery_) discovery_->wantProbes = false;
     if (set_) set_->came(id);
@@ -2626,6 +2628,18 @@ private:
     const char *image = getenv("APPIMAGE");
     return (image && *image) || self().rfind("/opt/", 0) == 0 || self().rfind("/usr/", 0) == 0;
   }
+#ifdef __APPLE__
+  Json engines(const Json &o) const { // General › Advanced › Engines in use, while connected
+    const auto c = several_ ? who(mesh_ ? mesh_->hub().selectedId() : "") : now();
+    if (!c || !box_) return Json();
+    mac::Session s{c->ble, c->address, std::nullopt, Lane::off()};
+    if (const auto l = pulses_.find(c->deviceId); !c->ble && l != pulses_.end() && l->second) s.lane = l->second->load();
+    const Json f = box_->engines();
+    const Screens *x = screensNow();
+    const Json &out = x ? x->view()["out"] : Json();
+    return mac::engines(s, o["net"], o["net"]["lan"].s(), f["files"], f["engine"].s(), out);
+  }
+#endif
   // The link's line in the log every 30 s, for a developer who asks for it.
   void measure() {
     if (!LinkStats::wanted()) return;
@@ -2715,7 +2729,7 @@ private:
     MeshKvm::Peer p;
     p.id = c.deviceId, p.name = c.name, p.os = c.os, p.ble = c.ble, p.mesh = false, p.dialled = c.host;
     if (laneOf_ == c.deviceId) p.lane = std::move(lane_);
-    lane_ = nullptr, padLane_ = p.lane ? p.lane->id() : 0;
+    lane_ = nullptr, padLane_ = p.lane ? p.lane->id() : 0, pulses_[c.deviceId] = p.lane ? p.lane->pulse() : nullptr;
     kvm_->up(std::move(p));
   }
 
@@ -3201,6 +3215,7 @@ private:
     if (fclip_) o.ref("files").set("clip", fclip_->view());
     if (near_) o.set("net", over(o["net"], near_->view()));
 #ifdef __APPLE__
+    o.set("engines", engines(o));
     if (near_ && !several_) o.set("bleAndroid", near_->tablets().view());
 #endif
     if (iphone_) o.set("ancs", iphone_->view()), o.set("phoneMedia", iphone_->plays(plays_ ? plays_->view() : Json()));
@@ -4412,6 +4427,7 @@ private:
   int64_t takenAt_ = 0; // when the other computer said it drives us
   uint64_t drags_ = 0;
   std::shared_ptr<KvmInput::Line> line_;
+  std::map<std::string, Lane::Pulse> pulses_; // each session's lane
   uint32_t padLane_ = 0; // the session's lane, by its id
   LanePtr lane_; // offered to laneOf_, until it's connected
   std::string laneOf_;

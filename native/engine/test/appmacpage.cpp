@@ -25,6 +25,15 @@ static std::string calls(const char *name, const char *arg, const Json &s, const
 }
 
 int main(int argc, char **argv) {
+  if (argc > 1 && std::string(argv[1]) == "engines") { // a session a line in, state.engines out (appmacengines.js)
+    for (std::string line; std::getline(std::cin, line);) {
+      const Json m = J(line.c_str());
+      mac::Session x{m["ble"].yes(), m["address"].s(), std::nullopt, m["tcp"].yes()};
+      if (m.has("lane")) x.lane = m["lane"].i();
+      printf("%s\n", mac::engines(x, m["net"], m["lan"].s(), m["files"], m["engine"].s(), m["screen"]).text().c_str());
+    }
+    return 0;
+  }
   if (argc > 1 && std::string(argv[1]) == "state") { // the app's own state in, the page's out (appmacstate.js)
     std::string l;
     std::getline(std::cin, l);

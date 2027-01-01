@@ -16,4 +16,5 @@ node test/appmacdock.js out/appmacdock-test
 wait $ble
 node test/appmacble.js out/appmacble-test
 out/appmacpage-test
+node test/appmacengines.js out/appmacpage-test
 node test/appmacplan.js out/appmacpage-test
