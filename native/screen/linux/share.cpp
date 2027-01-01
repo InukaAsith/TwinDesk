@@ -101,7 +101,7 @@ public:
       sws_setColorspaceDetails(sws_, sws_getCoefficients(SWS_CS_DEFAULT), 1, sws_getCoefficients(SWS_CS_ITU709), 0, 0, 1 << 16, 1 << 16);
       const uint8_t *src[4] = {s.data};
       const int stride[4] = {s.stride};
-      sws_scale(sws_, src, stride, 0, s.h, in_->data, in_->linesize);
+      if (!convert(src, stride, s)) return false;
     }
     AVFrame *f = in_, *hw = nullptr;
     if (vaapi_) {
@@ -141,7 +141,7 @@ public:
 
 private:
   // Not SWS_FAST_BILINEAR: it smears each line sideways, also where nothing is scaled. By area when it gets smaller, as
-  // text stays sharp so. In a few threads: at 4K it's 20 ms of one.
+  // text stays sharp so. Over the cores: at 4K it's 20 ms of one.
   bool scaler(int w, int h, AVPixelFormat from) {
     const std::array<int, 5> what{w, h, from, in_->width, in_->height};
     if (sws_ && what == scales_) return true;
@@ -150,7 +150,7 @@ private:
     const auto set = [&](const char *k, int64_t v) { av_opt_set_int(sws_, k, v, 0); };
     set("srcw", w), set("srch", h), set("src_format", from), set("dstw", in_->width), set("dsth", in_->height), set("dst_format", in_->format);
     set("sws_flags", in_->width < w || in_->height < h ? SWS_AREA : SWS_BILINEAR);
-    set("threads", std::clamp(int(std::thread::hardware_concurrency()) / 2, 1, 4));
+    set("threads", std::clamp(int(std::thread::hardware_concurrency()), 1, 8));
     if (sws_init_context(sws_, nullptr, nullptr) < 0) return sws_freeContext(sws_), sws_ = nullptr, false;
     scales_ = what;
     return true;
@@ -162,12 +162,22 @@ private:
     const size_t y = size_t(s.stride) * s.h;
     const uint8_t *src[4] = {s.data, s.data + y, s.data + y + size_t(half) * ((s.h + 1) / 2)};
     const int stride[4] = {s.stride, half, half};
-    sws_scale(sws_, src, stride, 0, s.h, in_->data, in_->linesize);
-    return true;
+    return convert(src, stride, s);
+  }
+  // sws_scale_frame, as plain sws_scale does all of it in one thread whatever `threads` says: 4.5 ms at 1080p, this 1.2 in four.
+  bool convert(const uint8_t *const *data, const int *stride, const Shot &s) {
+    AVFrame *from = av_frame_alloc();
+    if (!from) return false;
+    from->format = scales_[2], from->width = s.w, from->height = s.h;
+    for (int k = 0; k < 3; k++) from->data[k] = const_cast<uint8_t *>(data[k]), from->linesize[k] = stride[k];
+    from->buf[0] = av_buffer_create(from->data[0], size_t(stride[0]) * size_t(s.h), [](void *, uint8_t *) {}, nullptr, AV_BUFFER_FLAG_READONLY); // the grab's own, not copied
+    const bool ok = from->buf[0] && sws_scale_frame(sws_, in_, from) >= 0;
+    av_frame_free(&from);
+    return ok;
   }
   void rates(int64_t bps, int fps) {
     ctx_->bit_rate = ctx_->rc_max_rate = bps;
-    ctx_->rc_buffer_size = int(std::min<int64_t>(bps * 2 / fps, INT32_MAX)); // no picture much larger than its share
+    ctx_->rc_buffer_size = int(std::min<int64_t>(bps * 4 / fps, INT32_MAX)); // no picture much larger than its share; with 2 a page that scrolls stays blurred, and it's no quicker
   }
   std::string name_;
   bool vaapi_ = false, nvenc_ = false, yuv_ = false;
