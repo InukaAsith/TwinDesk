@@ -44,6 +44,7 @@ std::string png(GdkPixbuf *p);
 
 uint64_t xid(GdkWindow *w); // 0 on Wayland
 
+class DrawnWindow;
 class ShelfWindow;
 
 class Shell {
@@ -75,6 +76,7 @@ public:
   void begin(); // the pages' program, before it's asked for
   int code = 0;
   std::map<int, std::shared_ptr<ShelfWindow>> shelves; // File Shelf
+  std::map<int, std::shared_ptr<DrawnWindow>> drawn;   // windows a plugin draws itself
   Json again; // start this once the engine has ended
 
 private:
@@ -82,6 +84,7 @@ private:
   void said(const Json &m); // by the pages
   void lost();              // the pages' program is gone
   void spare();             // no window any more
+  Json windows() const;     // the drawn ones, as `windows` tells them
   void drop();
 
   const std::string exe_;

@@ -4,6 +4,7 @@
 // the engine (native/engine/fileshelf.h) says what's on it and does what it asks. Everything in points, on the window's thread.
 #pragma once
 #include "../engine/json.h"
+#include "svgpath.h"
 #include <algorithm>
 #include <chrono>
 #include <cmath>
@@ -12,19 +13,6 @@
 #include <vector>
 
 namespace td {
-
-struct ShelfBox {
-  double x = 0, y = 0, w = 0, h = 0;
-  bool has(double px, double py) const { return px >= x && py >= y && px < x + w && py < y + h; }
-  ShelfBox in(double d) const { return {x + d, y + d, w - 2 * d, h - 2 * d}; }
-};
-struct ShelfColour {
-  double r = 0, g = 0, b = 0, a = 1;
-};
-struct ShelfPath { // a drawing in 24 × 24: M, L and C, then Z
-  struct Step { char k; double p[6]; };
-  std::vector<Step> steps;
-};
 
 class ShelfPaint {
 public:
@@ -42,71 +30,6 @@ public:
 };
 
 namespace shelf {
-
-// An SVG path's M L H V C A Z, large and small, as lines and curves.
-inline ShelfPath parse(const char *s) {
-  ShelfPath out;
-  const auto more = [&s] { while (*s == ' ' || *s == ',') s++; return *s; };
-  const auto num = [&s, &more] {
-    more();
-    double sign = 1, v = 0, f = 1;
-    if (*s == '-') sign = -1, s++;
-    for (; *s >= '0' && *s <= '9'; s++) v = v * 10 + (*s - '0');
-    if (*s == '.') for (s++; *s >= '0' && *s <= '9'; s++) v += (*s - '0') * (f /= 10);
-    return sign * v;
-  };
-  double x = 0, y = 0, sx = 0, sy = 0;
-  const auto line = [&](double nx, double ny) { x = nx, y = ny, out.steps.push_back({'L', {x, y}}); };
-  const auto arc = [&](double r, bool large, bool sweep, double nx, double ny) { // round ones only
-    const double pi = 3.14159265358979323846, dx = (x - nx) / 2, dy = (y - ny) / 2, d = dx * dx + dy * dy;
-    if (d < 1e-12) return;
-    r = std::max(r, std::sqrt(d));
-    const double k = (large == sweep ? -1 : 1) * std::sqrt(std::max(0.0, (r * r - d) / d)), cx = k * dy + (x + nx) / 2, cy = -k * dx + (y + ny) / 2;
-    const double from = std::atan2(y - cy, x - cx);
-    double by = std::atan2(ny - cy, nx - cx) - from;
-    if (sweep && by < 0) by += 2 * pi;
-    if (!sweep && by > 0) by -= 2 * pi;
-    const int n = std::max(1, int(std::ceil(std::fabs(by) / (pi / 2) - 1e-9)));
-    const double t = by / n, h = 4.0 / 3 * std::tan(t / 4);
-    for (int i = 0; i < n; i++) {
-      const double a = from + i * t, b = a + t;
-      out.steps.push_back({'C', {cx + r * (std::cos(a) - h * std::sin(a)), cy + r * (std::sin(a) + h * std::cos(a)), cx + r * (std::cos(b) + h * std::sin(b)), cy + r * (std::sin(b) - h * std::cos(b)), cx + r * std::cos(b), cy + r * std::sin(b)}});
-    }
-    x = nx, y = ny;
-  };
-  for (char k = 0; more();) {
-    if (isalpha(static_cast<unsigned char>(*s))) k = *s++;
-    const bool rel = k >= 'a';
-    const double ox = rel ? x : 0, oy = rel ? y : 0;
-    switch (rel ? k - 32 : k) {
-    case 'M': {
-      x = ox + num(), y = oy + num(), sx = x, sy = y;
-      out.steps.push_back({'M', {x, y}}), k = rel ? 'l' : 'L';
-      break;
-    }
-    case 'L': { const double a = ox + num(), b = oy + num(); line(a, b); break; }
-    case 'H': line(ox + num(), y); break;
-    case 'V': line(x, oy + num()); break;
-    case 'C': {
-      ShelfPath::Step c{'C', {}};
-      for (int i = 0; i < 6; i++) c.p[i] = (i % 2 ? oy : ox) + num();
-      x = c.p[4], y = c.p[5], out.steps.push_back(c);
-      break;
-    }
-    case 'A': {
-      const double r = num();
-      num(), num();
-      const bool large = num() != 0, sweep = num() != 0;
-      const double a = ox + num(), b = oy + num();
-      arc(r, large, sweep, a, b);
-      break;
-    }
-    case 'Z': x = sx, y = sy, out.steps.push_back({'Z', {}}); break;
-    default: return out;
-    }
-  }
-  return out;
-}
 
 enum Icon { Folder, Recent, Back, Close, Down, Portal, Share, Computer, Phone };
 inline const ShelfPath &icon(Icon i) {
