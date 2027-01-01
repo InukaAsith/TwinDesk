@@ -20,6 +20,11 @@ pub const EVENTS: u8 = 4;
 pub const PAD: u8 = 5; // a shared controller's state: n u32 LE, its 12 bytes. Whole each time, so nothing is sent again.
 pub const PAD_BODY: usize = 16;
 pub const PAD_MOTION: usize = 32; // … or 28: with a DualShock's gyro and touchpad, from a phone
+// tdv3, only to a side that said it knows them (docs/protocol.md):
+pub const MOVE3: u8 = 6; // a MOVE, when it was made (us u64 LE, the sender's clock), 1: a copy of one sent before
+pub const REPORT: u8 = 7; // how the moves come: half, most (f32 LE, ms; play.rs)
+pub const KEEP: u8 = 8; // nothing: a Wi-Fi radio that hears or sends something doesn't doze off
+pub const MOVE3_BODY: usize = MOVE_BODY + 9;
 pub const MOVE_BODY: usize = 28;
 pub const EVENTS_KEEP: usize = 4;
 pub const EVENTS_KEEP_FREE: usize = 8; // with fence_free: a key lost four times over held everything up until the session's copy came
@@ -151,6 +156,23 @@ pub fn decode_move(b: &[u8]) -> Option<Move> {
     } else {
         None
     }
+}
+
+pub fn encode_move3(s: &Move, made_us: u64, again: bool) -> [u8; MOVE3_BODY] {
+    let mut b = [0u8; MOVE3_BODY];
+    b[..MOVE_BODY].copy_from_slice(&encode_move(s));
+    b[MOVE_BODY..MOVE_BODY + 8].copy_from_slice(&made_us.to_le_bytes());
+    b[MOVE_BODY + 8] = again as u8;
+    b
+}
+
+/// The move, when it was made (us), a copy of one sent before.
+pub fn decode_move3(b: &[u8]) -> Option<(Move, u64, bool)> {
+    if b.len() != MOVE3_BODY {
+        return None;
+    }
+    let made = u64::from_le_bytes(b[MOVE_BODY..MOVE_BODY + 8].try_into().ok()?);
+    Some((decode_move(&b[..MOVE_BODY])?, made, b[MOVE_BODY + 8] != 0))
 }
 
 /// events: (es, json) newest last; as many of the newest as fit, EVENTS_KEEP at most (as JS).

@@ -55,6 +55,7 @@ struct LaneCalls {
   // Under `lock`: moves add up until the loop gets to them.
   double dx = 0, dy = 0;
   bool asked = false;
+  std::function<bool(double, double)> direct;
 
   static void call(void *ctx, int32_t kind, double dx, double dy, const uint8_t *json, size_t len) { // on tdfast's thread, or inside a call of ours
     std::lock_guard<std::mutex> g(lock); // held while it's posted: the loop outlives what's in `live`
@@ -62,6 +63,7 @@ struct LaneCalls {
     if (x == live.end()) return;
     const auto me = x->second;
     if (kind == TD_MOVE) {
+      if (me->direct && !me->asked && me->direct(dx, dy)) return;
       me->dx += dx, me->dy += dy;
       if (me->asked) return;
       me->asked = true;
@@ -138,7 +140,7 @@ void Lane::stop() {
   calls_->lane = nullptr;
   calls_ = nullptr;
   td_lane_stop(id_);
-  driving_ = crossings_ = false, crossOut_ = crossIn_ = 0, rtt_ = -1, *pulse_ = kDown;
+  driving_ = crossings_ = directed_ = false, crossOut_ = crossIn_ = 0, rtt_ = -1, *pulse_ = kDown;
   if (!up_) return;
   up_ = false;
   const auto fn = onDown;
@@ -161,6 +163,9 @@ void Lane::went(bool up, double rtt) {
   if (fn) fn();
 }
 
+void Lane::v3() {
+  if (calls_) td_lane_v3(id_, 1);
+}
 void Lane::active(bool on) {
   if (on != active_) active_ = on, td_lane_active(id_, on);
 }
@@ -198,7 +203,13 @@ void Lane::pads(uint32_t id, std::function<void(uint32_t, std::string)> on) {
 bool Lane::pad(uint32_t id, uint32_t n, const std::string &b) { return td_lane_send_pad(id, n, reinterpret_cast<const uint8_t *>(b.data()), b.size()); }
 
 // What these let go comes back through call(), on this thread: it's taken before anything after it.
-void Lane::driven(uint32_t route, double speed) { drain(), td_lane_driven(id_, route, speed), drain(); }
+void Lane::direct(std::function<bool(double, double)> fn) {
+  directed_ = bool(fn);
+  if (!calls_) return;
+  std::lock_guard<std::mutex> g(lock);
+  calls_->direct.swap(fn);
+}
+void Lane::driven(uint32_t route, double speed) { direct(nullptr), drain(), td_lane_driven(id_, route, speed), drain(); }
 void Lane::hold(bool on) { drain(), td_lane_hold(id_, on), drain(); }
 void Lane::done(uint32_t es) { td_lane_done(id_, es), drain(); }
 void Lane::fenced(const Totals &t) {

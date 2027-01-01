@@ -308,12 +308,12 @@ void MeshKvm::config() {
   }
   const Json &keys = s_["keys"], &v = k();
   const bool some = !connected().empty(), files = f["edgeDrag"] && f["dropToMac"];
-  Json c{{"side", first}, {"sides", sides}, {"zones", edge.zones}, {"resistancePx", v["resistancePx"]}, {"hotkey", keys["hotkey"] ? keys["hotkey"] : Json("AltRight")},
+  Json c{{"side", first}, {"sides", sides}, {"zones", edge.zones}, {"resistancePx", resistance(v)}, {"hotkey", keys["hotkey"] ? keys["hotkey"] : Json("AltRight")},
          {"crossingModifier", crossing::modifier(v["portalsOn"] ? Json("") : v["crossingModifier"])}, // portals have their own keys
          {"stayFullscreen", bool(v["stayFullscreen"])}, {"emergencyKeys", crossing::emergency(keys["emergencyKeys"])}, {"driveOther", !edge.sides.empty() || !portals.list().empty()},
          {"portals", portals}, {"portalList", portals::helperList(portals)}, {"keyboard", bool(v["keyboard"])}};
   if (!win_) c.set("takeBack", !v["syncPads"]); // with Sync touchpads our own never takes the computer back
-  add(c, Json{{"deadmanMs", kDeadmanMs}, {"doubleTapMs", kDoubleTapMs}, {"cooldownMs", v["crossCooldownMs"]}, {"arrivalGuardMs", v["arrivalGuardMs"]}, {"arrivalGuardPx", v["arrivalGuardPx"]}, {"dwellMs", kDwellMs}});
+  add(c, Json{{"deadmanMs", kDeadmanMs}, {"doubleTapMs", kDoubleTapMs}, {"cooldownMs", v["crossCooldownMs"]}, {"arrivalGuardMs", v["arrivalGuardMs"]}, {"arrivalGuardPx", v["arrivalGuardPx"]}, {"dwellMs", dwellMs(v)}});
   if (win_) {
     add(c, Json{{"dragFiles", files}, {"dragSides", drags}, {"gestures", !no(v["gestures"])}, {"flash", !no(v["crossAnim"])}, {"shake", v["shakeLevel"] ? v["shakeLevel"] : Json("normal")}, {"takeBack", !v["syncPads"]}});
   } else { // its reader takes no arrays
@@ -335,11 +335,11 @@ void MeshKvm::configMac() {
   const Json portals = portalList(), sides = names(edge.sides), &v = k(), &keys = s_["keys"];
   h_.request("flickSides", Json{{"sides", flickSides(edge.sides)}}, kRequestMs, [](bool, const Json &) {});
   h_.request("kvmConfig",
-             Json{{"side", edge.sides.empty() ? Json() : sides.at(0)}, {"sides", sides}, {"zones", edge.zones}, {"resistancePx", v["resistancePx"]}, {"keyboard", bool(v["keyboard"])},
+             Json{{"side", edge.sides.empty() ? Json() : sides.at(0)}, {"sides", sides}, {"zones", edge.zones}, {"resistancePx", resistance(v)}, {"keyboard", bool(v["keyboard"])},
                   {"driveOther", !edge.sides.empty() || !portals.list().empty()}, {"hotkey", keys["hotkey"] ? keys["hotkey"] : Json("AltRight")},
                   {"crossingModifier", crossing::modifier(v["portalsOn"] ? Json("") : v["crossingModifier"])}, {"stayFullscreen", bool(v["stayFullscreen"])}, {"portals", portals},
                   {"emergencyKeys", crossing::emergency(keys["emergencyKeys"])}, {"cooldownMs", v["crossCooldownMs"]}, {"arrivalGuardMs", v["arrivalGuardMs"]}, {"arrivalGuardPx", v["arrivalGuardPx"]},
-                  {"dwellMs", kDwellMs}, {"flash", !no(v["crossAnim"])}, {"gestures", !no(v["gestures"])}, {"takeBack", !v["syncPads"]}, {"dragFiles", h_.dragSides()}},
+                  {"dwellMs", dwellMs(v)}, {"flash", !no(v["crossAnim"])}, {"gestures", !no(v["gestures"])}, {"takeBack", !v["syncPads"]}, {"dragFiles", h_.dragSides()}},
              kRequestMs, [this, a = std::weak_ptr<int>(alive_)](bool ok, const Json &e) { if (a.lock()) tapError(ok ? Json() : e); });
 }
 void MeshKvm::tapError(const Json &e) {
@@ -1004,7 +1004,7 @@ void MeshKvm::armReturn() {
     if ((mac_ || end) && from && to) {
       returnSide_ = sideOf(side);
       const std::string zones = fixed(*from, 6) + "-" + fixed(*to, 6);
-      if (!mac_) return h_.helper("armReturn", Json{{"on", true}, {"side", side}, {"sides", Json::List{side}}, {"sideList", side}, {"zones", zones}, {"portal", end}, {"resistancePx", k()["resistancePx"]}});
+      if (!mac_) return h_.helper("armReturn", Json{{"on", true}, {"side", side}, {"sides", Json::List{side}}, {"sideList", side}, {"zones", zones}, {"portal", end}, {"resistancePx", resistance(k())}});
       Json sides = Json::List{side}, all = Json::List{};
       for (const Way &w : ways_) {
         Json x = w.target;
@@ -1012,7 +1012,7 @@ void MeshKvm::armReturn() {
         if (std::none_of(sides.list().begin(), sides.list().end(), [&](const Json &s) { return s.is(x["side"].s()); })) sides.push(x["side"]);
         all.push(std::move(x));
       }
-      return h_.helper("armReturn", Json{{"on", true}, {"side", side}, {"sides", sides}, {"zones", zones}, {"portal", portalReturn_}, {"portals", all}, {"resistancePx", k()["resistancePx"]}});
+      return h_.helper("armReturn", Json{{"on", true}, {"side", side}, {"sides", sides}, {"zones", zones}, {"portal", portalReturn_}, {"portals", all}, {"resistancePx", resistance(k())}});
     }
     portalReturn_ = Json();
   }
@@ -1022,7 +1022,7 @@ void MeshKvm::armReturn() {
   returnSide_ = e.sides.empty() ? NoSide : e.sides[0];
   Json c{{"on", true}, {"side", name(returnSide_)}, {"sides", sides}, {"zones", mac_ ? Json(e.zones) : Json()}};
   if (!mac_ && !win_) c.set("sideList", joined(sides));
-  c.set("resistancePx", k()["resistancePx"]);
+  c.set("resistancePx", resistance(k()));
   if (mac_ && !exits_.empty()) {
     Json all = Json::List{};
     for (const Way &w : exits_) all.push(w.target), all.items().back().set("modifiers", w.modifiers);
@@ -1067,7 +1067,12 @@ void MeshKvm::wire(const Json &m, const std::string &from) {
 }
 void MeshKvm::laneMove(double dx, double dy, const std::string &from) { // our own speed is in it already
   if (mode_ != Driven || from != partner_) return;
-  if (!sub_) return injectMoves_.add(dx, dy);
+  if (!sub_) {
+    injectMoves_.add(dx, dy);
+    const Peer *p = peer(from);
+    if (h_.direct && p && p->lane && !p->lane->directed()) p->lane->direct(h_.direct()); // those after it, until something changes
+    return;
+  }
   const double speed = k()["speed"].num(1);
   input(Json{{"t", "k.mm"}, {"dx", speed != 0 ? dx / speed : 0}, {"dy", speed != 0 ? dy / speed : 0}}, from);
 }
@@ -1159,6 +1164,7 @@ bool MeshKvm::canRelay(const std::string &to) const {
 }
 void MeshKvm::relayTo(const std::string &to, Side side, double offset, bool viaTake) {
   sub_ = Sub{to, side, ++subRoute_, viaTake};
+  if (const Peer *p = peer(partner_); p && p->lane) p->lane->direct(nullptr);
   presets_.reset();
   log("[kvm] relay to " + to + " side " + (side == NoSide ? "undefined" : kSides[side]) + " (driven by " + partner_ + ")");
   h_.helper("armReturn", onOff(false));

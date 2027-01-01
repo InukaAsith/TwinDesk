@@ -25,7 +25,11 @@ Kvm::Kvm(Clock &clock, Options o, Hooks h)
       injectMoves_(clock, {[this](double x, double y) { if (mode_ == Driven) h_.inject(x, y); }, o_.later, nullptr, nullptr, nullptr, nullptr}),
       lanes_({[this](const std::string &) { return connected_ && !peer_.ble && !overBle_ && !bridged() && peer_.lane && peer_.lane->started() ? peer_.lane : LanePtr(); },
               [this](const std::string &) { return peer_.lane; }, [] { return std::string(kSelf); }, [this] { return uint32_t(peerRoute_); },
-              [this](double x, double y, const std::string &) { if (mode_ == Driven) injectMoves_.add(x, y); }, // our own speed is in it already
+              [this](double x, double y, const std::string &) {
+                if (mode_ != Driven) return;
+                injectMoves_.add(x, y); // our own speed is in it already
+                if (h_.direct && peer_.lane && !peer_.lane->directed()) peer_.lane->direct(h_.direct()); // those after it, until something changes
+              },
               [this](const Json &m, const std::string &) { m["t"].is("k.ge") ? gesture(m) : mac_ ? inputMac(m) : input(m); }, [this] { return k()["speed"].num(1); },
               [this](const Json &m, const std::string &) { message(m); }}),
       keys_(clock, calls(), [this] { return win_ && s_["keys"]["typeTheirs"].yes(); }), presets_(PresetInput::Os(o_.os), [this](const Json &m) { injectEv(m); }, [this] { keys_.refresh(); }),
@@ -274,12 +278,12 @@ void Kvm::config() {
   const bool all = ready(rules);
   const bool drives = all && linked() && v["driveOther"] && v["mouse"] && connected_ && !(win_ && peer_.os == "ios") && s != NoSide && !phone && !paused() && !held;
   const Json portals = all && !held && v["mouse"] ? portals::helperRules(map_.mine, rules) : Json(Json::List{});
-  Json c{{"side", name(s)}, {"resistancePx", v["resistancePx"]}, {"hotkey", keys["hotkey"] ? keys["hotkey"] : Json("AltRight")},
+  Json c{{"side", name(s)}, {"resistancePx", resistance(v)}, {"hotkey", keys["hotkey"] ? keys["hotkey"] : Json("AltRight")},
          {"crossingModifier", crossing::modifier(v["portalsOn"] ? Json("") : v["crossingModifier"])}, // portals have their own keys
          {"stayFullscreen", bool(v["stayFullscreen"])}, {"emergencyKeys", crossing::emergency(keys["emergencyKeys"])}, {"driveOther", drives}, {"keyboard", bool(v["keyboard"])}};
   if (!win_) c.set("takeBack", !v["syncPads"]); // with Sync touchpads our own never takes the computer back
   add(c, Json{{"deadmanMs", kDeadmanMs}, {"doubleTapMs", kDoubleTapMs}, {"cooldownMs", v["crossCooldownMs"]}, {"arrivalGuardMs", v["arrivalGuardMs"]}, {"arrivalGuardPx", v["arrivalGuardPx"]},
-              {"dwellMs", kDwellMs}, {"zones", map_.zones(arrange())}, {"portals", portals}, {"portalList", portals::helperList(portals)}, {"dragFiles", dragsOut()}});
+              {"dwellMs", dwellMs(v)}, {"zones", map_.zones(arrange())}, {"portals", portals}, {"portalList", portals::helperList(portals)}, {"dragFiles", dragsOut()}});
   if (win_) add(c, Json{{"gestures", !no(v["gestures"])}, {"flash", !no(v["crossAnim"])}, {"shake", v["shakeLevel"] ? v["shakeLevel"] : Json("normal")}, {"takeBack", !v["syncPads"]}});
   else {
     add(c, Json{{"shortcuts", f["shortcuts"] && connected_}, {"copyKeys", f["copyKeys"]}, {"pasteKeys", f["pasteKeys"]}, {"lockKeys", connected_ ? Json(keys["lockKeys"].s()) : Json("")}});
@@ -303,9 +307,9 @@ void Kvm::configMac() {
   if (!drives && s != NoSide && flicks()) sides.push(kSides[s]);
   h_.request("flickSides", Json{{"sides", sides}}, kRequestMs, [](bool, const Json &) {});
   h_.request("kvmConfig",
-             Json{{"side", name(s)}, {"resistancePx", v["resistancePx"]}, {"keyboard", bool(v["keyboard"])}, {"crossingModifier", v["portalsOn"] ? "" : v["crossingModifier"].s()},
+             Json{{"side", name(s)}, {"resistancePx", resistance(v)}, {"keyboard", bool(v["keyboard"])}, {"crossingModifier", v["portalsOn"] ? "" : v["crossingModifier"].s()},
                   {"stayFullscreen", bool(v["stayFullscreen"])}, {"driveOther", drives}, {"hotkey", keys["hotkey"] ? keys["hotkey"] : Json("AltRight")}, {"emergencyKeys", crossing::emergency(keys["emergencyKeys"])},
-                  {"cooldownMs", v["crossCooldownMs"]}, {"arrivalGuardMs", v["arrivalGuardMs"]}, {"arrivalGuardPx", v["arrivalGuardPx"]}, {"dwellMs", kDwellMs}, {"zones", map_.zones(arrange())},
+                  {"cooldownMs", v["crossCooldownMs"]}, {"arrivalGuardMs", v["arrivalGuardMs"]}, {"arrivalGuardPx", v["arrivalGuardPx"]}, {"dwellMs", dwellMs(v)}, {"zones", map_.zones(arrange())},
                   {"portals", all ? rules : Json(Json::List{})}, {"flash", !no(v["crossAnim"])}, {"gestures", !no(v["gestures"])}, {"takeBack", !v["syncPads"]}, {"dragFiles", h_.dragSides()}},
              kRequestMs, [this, a = std::weak_ptr<int>(alive_)](bool ok, const Json &e) { if (a.lock()) tapError(ok ? Json() : e); });
 }
@@ -807,7 +811,7 @@ void Kvm::onTakeMac(const Json &m, bool placedThere) {
   if (h_.arming()) lanes_.hold(kSelf, true);
 }
 Json Kvm::returns() const { // the way back, only where the monitors touch; through a portal, its stretch only
-  const Json &mine = map_.mine, &px = k()["resistancePx"];
+  const Json &mine = map_.mine, px = resistance(k());
   if (portalReturn_) {
     const Json &s = portalReturn_["side"], end = portals::helperEnd(mine, portalReturn_);
     const auto from = portals::desktopOffset(mine, portalReturn_, portalReturn_["from"].num()), to = portals::desktopOffset(mine, portalReturn_, portalReturn_["to"].num());

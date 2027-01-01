@@ -127,6 +127,7 @@ namespace MacShare
             if (agent) ready["desktop"] = Agent.Desktop;
 #endif
             Emit(ready);
+            try { Thread.CurrentThread.Priority = ThreadPriority.Highest; } catch (Exception) { } // the mouse hook and everything injected are this thread's: before other programs on a busy computer
             Application.Run(new ApplicationContext());
             return 0;
         }

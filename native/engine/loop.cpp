@@ -73,7 +73,7 @@ void Loop::post(std::function<void()> fn) {
     first = posts_.empty();
     posts_.push_back(std::move(fn));
   }
-  if (first) wake();
+  if (first && std::this_thread::get_id() != running_) wake(); // itself looks before it sleeps
 }
 void Loop::stop() {
   {
@@ -151,6 +151,7 @@ void Loop::run() {
   PROCESS_POWER_THROTTLING_STATE asked{PROCESS_POWER_THROTTLING_CURRENT_VERSION, 4 /* IGNORE_TIMER_RESOLUTION */, 0};
   SetProcessInformation(GetCurrentProcess(), ProcessPowerThrottling, &asked, sizeof asked);
 #endif
+  running_ = std::this_thread::get_id();
   std::vector<pollfd> fds;
   for (;;) {
     int wait = -1;
