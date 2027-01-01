@@ -123,6 +123,7 @@ keys  = HKDF-SHA256(key, empty salt, "twindesk-il-v1 host" | "twindesk-il-v1 gue
 3 MOVE    u32 route, u32 mn, u32 es, f64 cx, f64 cy      56 bytes on the wire
 4 EVENTS  u8 n, then n × {u32 es, u16 len, JSON}         the last ≤ 4 events, for redundancy
 5 PAD     u32 n, then a controller state's 12 bytes      shared controller (shared/pad-share.js), newest n wins
+                                                      … or 28, with a DualShock's gyro and touchpad (a phone's only)
 ```
 
 - `route` names the crossing, and it's reset each time the pointer moves to the other side.
@@ -162,6 +163,20 @@ vectors are in `shared/test/inputlane-vectors.json`, and `native/tdfast` is test
 - **Priority.** The socket is marked voice-class DSCP (`IP_TOS 0xB8`; a qWAVE voice flow on Windows,
   which ignores `IP_TOS`), so Wi-Fi's WMM voice queue sends input ahead of video and files. While
   you drive, Windows also turns on its Wi-Fi low-latency mode (`Wlan.cs`).
+
+#### A phone's gamepad
+
+While its gamepad page is open as a real controller, an Android phone asks for a lane for just that: `remote.lane {v: 1, port}` on the
+session, answered with `remote.lane {v: 1, port, key}` by the C++ engine (`native/engine/appremote.cpp`). It's the same lane with only PING,
+PONG and PAD used (`PadLane.kt`), apart from `il`, which the crossing would drive the phone on. Today's computers don't answer, and the
+states go on the session alone. Never through a cable or Bluetooth: they carry no UDP.
+
+- Each state is whole, goes at once, and again after 8 and 24 ms unless a newer one went. A button or a trigger never waits; the sticks go at
+  most every 4 ms.
+- Each goes on the session too, as `remote.pad` with the same number in `n` (sticks at most every 16 ms while the lane is up, the last
+  always). The first copy counts and an older one never undoes a newer. A number 10000 or more below the newest is a phone that started again.
+- A controller plugged into the phone or paired to it is read by the app as its events come, not by the page once a frame (`PadInput.kt`).
+- It ends with the page (`remote.release`) or the session.
 
 #### Native: tdfast
 

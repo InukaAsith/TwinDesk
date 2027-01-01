@@ -8,6 +8,7 @@
 #include "applaser.h"
 #include "apppart.h"
 #include "input.h"
+#include "lane.h"
 #include <mutex>
 
 namespace td {
@@ -54,7 +55,9 @@ private:
   AppLaser laser_;
   const std::shared_ptr<Out> out_; // what's left for the main thread, in order
   std::unique_ptr<Core> core_;     // its thread's
+  void phoneLane(const Json &m, const AppPeer &from);
   std::map<std::string, uint32_t> lanes_;
+  std::map<std::string, LanePtr> phoneLanes_; // their gamepads'
   std::string known_;
   Json view_, webView_;
   std::function<void(const Json &)> webTell_;

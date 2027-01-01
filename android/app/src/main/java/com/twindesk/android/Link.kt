@@ -319,6 +319,25 @@ class Link(
         return w.send(line)
     }
 
+    // The same for the gamepad's state (Remote.kt): remote.pad, with its number.
+    fun sendPad(n: Int, p: PadState, m: PadMotion?): Boolean {
+        val w = ws ?: return false
+        if (state != "connected") return false
+        val line = synchronized(hot) {
+            val s = hot
+            s.setLength(0)
+            s.append("{\"t\":\"remote.pad\",\"n\":").append(n.toLong() and 0xffffffffL).append(",\"b\":").append(p.b)
+            num(s.append(",\"lx\":"), p.lx); num(s.append(",\"ly\":"), p.ly); num(s.append(",\"rx\":"), p.rx); num(s.append(",\"ry\":"), p.ry)
+            num(s.append(",\"lt\":"), p.lt); num(s.append(",\"rt\":"), p.rt)
+            if (m != null) {
+                for ((k, v) in listOf("g" to m.g, "a" to m.a)) { s.append(",\"$k\":["); v.forEachIndexed { i, x -> if (i > 0) s.append(','); num(s, x) }; s.append(']') }
+                if (m.x >= 0) num(num(s.append(",\"tp\":["), m.x).append(','), m.y).append(']')
+            }
+            s.append('}').toString()
+        }
+        return w.send(line)
+    }
+
     // A JSON number: a whole one without ".0" (as the page's JSON.stringify writes it).
     private fun num(s: StringBuilder, v: Double): StringBuilder {
         val l = v.toLong()

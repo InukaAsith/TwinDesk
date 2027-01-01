@@ -12,7 +12,7 @@
 #define TD_EVENT 2 /* json, len: an event from the lane, {"es":N,...} */
 #define TD_UP 3    /* dx: the RTT in ms */
 #define TD_DOWN 4
-#define TD_PAD 5   /* dx: its number; json, len: a shared controller's state, 12 bytes */
+#define TD_PAD 5   /* dx: its number; json, len: a controller's state, 12 bytes, or 28 with its motion */
 
 typedef void (*td_callback)(void *ctx, int32_t kind, double dx, double dy, const uint8_t *json, size_t len);
 

@@ -121,6 +121,7 @@ object Proto {
         const val DECK_ARRANGE = "deck.arrange"
         const val REMOTE_HELLO = "remote.hello"
         const val REMOTE_STATE = "remote.state"
+        const val REMOTE_LANE = "remote.lane" // the gamepad's own lane (PadLane.kt)
         const val REMOTE_RELEASE = "remote.release"
         // ReZume (Rezume.kt, shared/rezume.js)
         const val RZ_POLICY = "rz.policy"

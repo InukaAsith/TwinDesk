@@ -25,6 +25,7 @@ public:
   PhoneRemote(Clock &c, Hooks h);
   ~PhoneRemote();
   bool took(const std::string &type, const Json &m); // remote.*; false: not ours
+  void fast(uint32_t n, const std::string &bytes); // remote.pad's copy on its own lane (docs/protocol.md): 12 bytes, or 28 with motion
   void closed(); // the phone went
   void allow(bool on); // the Remote tab's switch
   void pad(bool on); // Real gamepad
@@ -45,6 +46,7 @@ private:
   bool take(bool voice = false);
   void event(Json ev, bool voice = false);
   void feed(const Json &m);
+  bool fresh(const Json &n);
   void padUsed(bool on);
   void padZero();
   void padStart();
@@ -60,6 +62,7 @@ private:
   std::string busy_, message_;
   bool supported_, held_ = false, opened_ = false, canType_ = false, refused_ = false, used_ = false, motion_ = false, laser_ = false;
   int64_t refusedAt_ = 0, last_ = 0;
+  double padN_ = 0; // the newest state's number
   std::shared_ptr<bool> alive_ = std::make_shared<bool>(true);
 };
 
@@ -78,6 +81,7 @@ public:
   bool load(); // turned on
   bool loaded() const { return !made_.empty(); }
   bool took(const std::string &phone, const std::string &type, const Json &m);
+  void fast(const std::string &phone, uint32_t n, const std::string &bytes);
   void closed(const std::string &phone);
   void allow(bool on);
   void pad(bool on);

@@ -132,6 +132,11 @@ class WebHost(ctx: Context, page: String, private val core: Core, private val ov
         @JavascriptInterface fun pad(b: Int, lx: Double, ly: Double, rx: Double, ry: Double, lt: Double, rt: Double) {
             if (core.btPadMade) core.btPad.pad(b, lx, ly, rx, ry, lt, rt)
         }
+        // … and as a real controller on the computer (Remote.padState). motion: a DualShock's, with turning, tilt and the finger (below 0: none).
+        @JavascriptInterface fun padState(b: Int, lx: Double, ly: Double, rx: Double, ry: Double, lt: Double, rt: Double,
+            motion: Boolean, gx: Double, gy: Double, gz: Double, ax: Double, ay: Double, az: Double, x: Double, y: Double) {
+            core.remote.padState(PadState(b, lx, ly, rx, ry, lt, rt), if (motion) PadMotion(doubleArrayOf(gx, gy, gz), doubleArrayOf(ax, ay, az), x, y) else null)
+        }
         // The phone's turning (remote.html's air mouse and presentation pointer): window.tdMotion while on.
         @JavascriptInterface fun motion(on: Boolean) = main.post {
             if (on && motion == null) motion = Motion(view.context) { s -> if (ready) view.evaluateJavascript("window.tdMotion&&tdMotion($s)", null) }.also { it.start() }
