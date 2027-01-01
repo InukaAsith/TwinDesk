@@ -50,6 +50,24 @@ int main() {
       if (!seen) std::cerr << "Window " << width << ": " << capture->error() << '\n';
       assert(seen);
     }
+    // Drawn once, and then it stands still: that picture arrives too, without another one after it.
+    const auto run = [](double s) { [NSRunLoop.mainRunLoop runUntilDate:[NSDate dateWithTimeIntervalSinceNow:s]]; };
+    run(1);
+    for (int k = 0; k < 6; ++k) {
+      const auto had = capture->stats().captured;
+      w.backgroundColor = k % 2 ? NSColor.orangeColor : NSColor.purpleColor;
+      [w displayIfNeeded];
+      bool came = false;
+      for (int i = 0; i < 60 && !came; ++i) {
+        run(0.05);
+        const auto st = capture->stats();
+        came = st.captured > had && st.encoded + st.left >= st.captured;
+      }
+      const auto st = capture->stats();
+      if (!came) std::cerr << "Still, change " << k << ": " << st.captured << " captured (" << had << " before), " << st.encoded << " encoded, " << st.left << " left out " << capture->error() << '\n';
+      assert(came);
+      run(0.3);
+    }
     capture.reset();
     [w close];
     o.window = UINT32_MAX;
@@ -58,6 +76,6 @@ int main() {
     for (int i = 0; i < 140 && capture->error().empty(); ++i)
       [NSRunLoop.mainRunLoop runUntilDate:[NSDate dateWithTimeIntervalSinceNow:0.05]];
     assert(!capture->error().empty() && sink.pictures == before);
-    std::cout << "Single window encoded, resized and missing source refused\n";
+    std::cout << "Single window encoded, resized, still, and missing source refused\n";
   }
 }
