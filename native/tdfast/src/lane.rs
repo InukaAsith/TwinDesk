@@ -437,6 +437,11 @@ fn with_es(json: &[u8], es: u32) -> Option<Vec<u8>> {
     Some(v)
 }
 
+// A 256th of a pixel: steps that are whole numbers of those add up to where they should end, without a rounding left over.
+fn even(v: f64) -> f64 {
+    (v * 256.0).round() / 256.0
+}
+
 impl Session {
     // LaneDriven.move: totals for this crossing, after the event they name.
     fn driven_move(&mut self, c: Came, out: &mut Vec<Out>) {
@@ -456,7 +461,7 @@ impl Session {
         if let (Some((made, came, fresh)), true) = (c.when, self.v3.on) {
             if m.mn > self.ma_mn {
                 self.ma_mn = m.mn;
-                self.v3.play.take(came, made, m.cx, m.cy, fresh);
+                self.v3.play.take(came, made, m.mn, m.cx, m.cy, fresh);
                 self.show(came, out);
             }
             return;
@@ -469,6 +474,7 @@ impl Session {
     // tdv3: the pointer to where it should be by now.
     fn show(&mut self, now: f64, out: &mut Vec<Out>) {
         let (x, y) = self.v3.play.at(now);
+        let (x, y) = if self.v3.play.busy() { (even(x), even(y)) } else { (x, y) }; // on the way; at its end, what the mouse said
         let (dx, dy) = ((x - self.ma_cx) * self.speed, (y - self.ma_cy) * self.speed);
         self.ma_cx = x;
         self.ma_cy = y;
@@ -481,10 +487,20 @@ impl Session {
     fn take(&mut self, m: Move) -> Option<(f64, f64)> {
         // tdv3: the newest may have come and not be shown yet. A click is at that one's place: there now.
         let waits = self.v3.play.busy() && m.mn == self.ma_mn;
-        if m.route != self.d_route || (m.mn <= self.ma_mn && !waits) {
+        if m.route != self.d_route {
             return None;
         }
-        self.v3.play.jump(m.cx, m.cy);
+        if m.mn < self.ma_mn && self.v3.play.busy() { // newer ones came, and the pointer may not be as far as this one yet
+            let (x, y) = self.v3.play.reach(m.mn, m.cx, m.cy)?;
+            let d = ((x - self.ma_cx) * self.speed, (y - self.ma_cy) * self.speed);
+            self.ma_cx = x;
+            self.ma_cy = y;
+            return if d.0 == 0.0 && d.1 == 0.0 { None } else { Some(d) };
+        }
+        if m.mn <= self.ma_mn && !waits {
+            return None;
+        }
+        self.v3.play.jump(m.mn, m.cx, m.cy);
         let d = ((m.cx - self.ma_cx) * self.speed, (m.cy - self.ma_cy) * self.speed);
         self.ma_mn = m.mn;
         self.ma_cx = m.cx;

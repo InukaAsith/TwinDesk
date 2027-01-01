@@ -200,13 +200,19 @@ packets, keys, totals, fences and events stay tdv2's. Three types are added (`na
 - **Even.** On a steady network a move is shown the moment it's there. On one that bunches them up, they're shown as far apart as they were
   made (`made_us`; only differences count, so the clocks needn't agree), later by what 98 of 100 moves need, and **never by more than 12 ms**.
   After a gap the pointer glides to where it should be in a few milliseconds. It never guesses ahead, so it never overshoots.
-- **Exact.** A click first puts the pointer where it was made, whatever is still to be shown, and the pointer ends where the mouse did.
+- **Exact.** A click, a scroll or a key first puts the pointer where it was made, whatever is still to be shown, and the pointer ends where the
+  mouse did.
 - **Lost packets.** The last move, and every click, key and scroll, are sent again after 2, 6, 16 and 40 ms (tdv2: 8 and 24).
 - **Awake.** A Wi-Fi radio dozes off when it hears nothing, and then holds the next move back for up to 100 ms. KEEP prevents that while the
   pointer is over, until 30 s after the last move.
 
 `cargo test --test smooth -- --nocapture` in `native/tdfast` plays tdv2 and tdv3 on made-up networks and prints both.
-`native/engine/test/kvmlatency.sh` measures the whole way between two X displays, and the same for Barrier.
+`native/engine/test/kvmlatency.sh` measures the whole way between two X displays on one computer, and the same for Barrier.
+
+What it's measured against is a KVM switch: a good one that passes USB through adds under 1 ms to a move, and takes from 0.2 to 2 s to switch
+(makers' and testers' figures, not ours). Here a move takes about 0.35 ms more than X alone, a click, scroll or key about 0.5, and a crossing
+1 to 2 ms. The network comes on top of that. With every processor taken (`BUSY=8`) it stays so, if the system lets input go first
+(`prio.rs`, the helpers' `urgent`): Windows and macOS do, Linux only for root or a user with `rtprio`.
 
 #### Native: tdfast
 
