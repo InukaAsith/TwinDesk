@@ -960,6 +960,7 @@ private:
   void left(const std::string &id) {
 #ifdef __APPLE__
     if (spaces_) spaces_->gone(id);
+    if (const auto c = now(); macVirtual_ && (!c || !phoneOs(c->os)) && macVirtual_->full(Json()) && sharing().mode() == "extend") sharing().sizeExtend();
 #endif
     if (id == btFrom_) btFrom_.clear(), bt_ ? bt_->closed() : void();
     if (plays_) plays_->closed(id);
@@ -1165,6 +1166,7 @@ private:
     s.inputAllowed = [this] { return settings_["pcScreen"]["input"].yes(); };
 #ifdef __APPLE__
     s.input = [this, id, key](const Json &m, const ScreenRect &r) { // its bounds in points: input.js
+      if (!settings_["pcScreen"]["input"].yes() || !pointerHome()) return;
       inputFrom_ = id;
       const auto x = screens_.find(key);
       if (x != screens_.end()) for (const ScreenDisplay &d : x->second->displays()) if (const ScreenRect px = PcScreen::screenRect(d, false); px.x == r.x && px.y == r.y && px.w == r.w)
@@ -1244,6 +1246,29 @@ private:
     if (several_) for (int ch = 1; ch <= ScreenSet::kMore; ch++) if (Screens *x = streamOf(id, ch)) fn(*x);
   }
 #ifdef __APPLE__
+  bool pointerHome() const {
+    const Json m = kvm_ ? kvm_->seen().view["mode"] : Json();
+    return !m || m.is("home");
+  }
+  // No screen on this Mac (a Mac mini by itself): somebody who watches it gets the virtual one (displays.js _fallback). Three tries.
+  void headless() {
+    bool watched = false;
+    eachScreens([&](Screens &x) { watched |= x.pcScreen().mode() != "off" && x.pcScreen().watched(); });
+    const bool looked = !screens_.empty() && screens().looked(), held = macVirtual_->held("headless");
+    bool real = false;
+    const Json more = macExtras_->view();
+    if (looked) for (const ScreenDisplay &d : screens().displays()) {
+      bool made = d.id == macVirtual_->id();
+      for (const Json &e : more.list()) made |= bool(e["displayId"]) && js::str(e["displayId"]) == d.id;
+      real |= !made;
+    }
+    if (!watched || real) headlessTries_ = 0;
+    const bool want = watched && looked && !real && permissions_["screen"].is("granted"), failed = held && macVirtual_->id().empty() && !macVirtual_->error().empty();
+    if (want == held && !(want && failed)) return;
+    if (want && headlessTries_++ >= 3) return;
+    if (want) log("No screen on this Mac: the virtual one is shared");
+    macVirtual_->hold("headless", want, [this] { eachScreens([](Screens &x) { x.findMonitors(); }); });
+  }
   // The desktops and displays of this Mac, for who watches it.
   void desktops() {
     mac::Spaces::Hooks h;
@@ -1289,10 +1314,7 @@ private:
     h.held = [this] { return macVirtual_->held("apps-open"); };
     h.remote = [this] { return settings_["pcScreen"]["remote"].yes(); };
     h.input = [this] { return settings_["pcScreen"]["input"].yes(); };
-    h.home = [this] {
-      const Json m = kvm_ ? kvm_->seen().view["mode"] : Json();
-      return !m || m.is("home");
-    };
+    h.home = [this] { return pointerHome(); };
     h.sharing = [this] { return sharing().mode() != "off"; };
     h.send = [this](const std::string &id, const Json &m) { to(id, m); };
     h.locked = mac::consoleLocked;
@@ -2125,6 +2147,11 @@ private:
     if (from && t == "kvm.home" && x["drag"]["count"] && kvm_->seen().mode == MeshKvm::Driving) box_->expectHome(id); // its files are next
     if (!from || box_->message(x, id, sock) || remote_->message(x, *from)) return;
 #ifdef __APPLE__
+    if (t == "clip.request" && (!several_ || inputFrom_ == id)) letGo(); // its viewer lost the focus
+    if (t == "screen.policy" && !js::truthy(x["ch"]) && js::truthy(x["accept"]) && !phoneOs(from->os) && macVirtual_->full(mac::VirtualDisplay::exactOf(x["full"]))) { // stream.js: a computer's viewer in full screen
+      screenSaid(id, x, sock);
+      return sharing().mode() == "extend" ? sharing().sizeExtend() : void();
+    }
     if (spaces_ && x["t"].s().rfind("screen.", 0) == 0 && !js::truthy(x["ch"]) && spaces_->message(from->deviceId, x, sock)) return;
 #endif
     if (Screens::ours(x)) screenSaid(id, x, sock);
@@ -4277,7 +4304,7 @@ private:
         hand_->state(computers, all);
       }
 #ifdef __APPLE__
-      macExtras_->apply();
+      macExtras_->apply(), headless();
       dockIcons(), pendingLink(), dockLogo();
       for (const std::string &id : ids()) if (const auto x = screens_.find(several_ ? id : ""); x != screens_.end()) x->second->pcScreen().sendState();
       if (spaces_) spaces_->sent();
@@ -5092,6 +5119,7 @@ private:
   std::unique_ptr<mac::ExtraDisplays> macExtras_;
   std::unique_ptr<mac::Dock> macDock_;
   std::unique_ptr<mac::Spaces> spaces_;
+  int headlessTries_ = 0;
   std::vector<std::string> links_; // macshare://…, come before all was up
   bool staleLooked_ = false;
   std::string logo_; // the Dock's

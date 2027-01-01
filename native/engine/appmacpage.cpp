@@ -324,15 +324,30 @@ void VirtualDisplay::join(PcScreen::Hooks &h) {
   h.virtualOn = [this](bool on, Found fn) { set(on, std::move(fn)); };
   // A phone's own size comes as half its pixels: HiDPI, as setOverride has it. Else it's the one in the settings.
   h.virtualSize = [this](const PcScreen::Monitor &, int w, int ht, std::function<void()> fn) {
-    const Json v = on_.wanted();
+    const Json v = asked();
     make(w, ht, v["width"].is(w) && v["height"].is(ht) ? v["hiDPI"].yes() : true, [fn = std::move(fn)](auto) { fn(); });
   };
   h.virtualFind = [this](Found fn) { fn(here()); };
 }
 std::string VirtualDisplay::size() const {
-  const Json v = on_.wanted();
+  const Json v = asked();
   return std::to_string(v["width"].i(1920)) + "x" + std::to_string(v["height"].i(1080));
 }
+Json VirtualDisplay::exactOf(const Json &f) {
+  const double w = f["width"].num(), h = f["height"].num();
+  if (f.kind() != Json::Object || f["width"].kind() != Json::Number || f["height"].kind() != Json::Number || !(w >= 480 && h >= 360 && w <= 7680 && h <= 4320)) return {};
+  return Json{{"width", std::floor(w / 2) * 2}, {"height", std::floor(h / 2) * 2}, {"exact", !(f["scale"].num() >= 2)}};
+}
+bool VirtualDisplay::full(const Json &exact) {
+  Json next; // Displays.setOverride: a pixel per point, or HiDPI
+  if (exact) {
+    const double k = exact["exact"].yes() ? 1 : 2;
+    next = Json{{"width", std::max(480.0, std::floor(exact["width"].num() / k + 0.5))}, {"height", std::max(360.0, std::floor(exact["height"].num() / k + 0.5))}, {"hiDPI", k == 2}};
+  }
+  if (next.text() == full_.text()) return false;
+  return full_ = next, true;
+}
+Json VirtualDisplay::asked() const { return full_ ? full_ : on_.wanted(); }
 void VirtualDisplay::hold(const std::string &reason, bool on, std::function<void()> then) {
   on ? void(holds_.insert(reason)) : void(holds_.erase(reason));
   const auto done = [then = std::move(then)](auto) { then(); };
@@ -349,7 +364,7 @@ void VirtualDisplay::set(bool on, Found fn) {
   extend_ = on;
   if (!on && !holds_.empty()) return fn(std::nullopt); // the windows there keep it
   if (on) {
-    const Json v = on_.wanted();
+    const Json v = asked();
     return make(v["width"].i(1920), v["height"].i(1080), v["hiDPI"].yes(), std::move(fn));
   }
   drop(std::move(fn));
