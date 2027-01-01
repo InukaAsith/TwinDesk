@@ -4,6 +4,7 @@
 // isn't here yet is written to the log once, and shown as it is when it's off (page-state.json).
 //   twindesk-engine <app folder> [--user-data-dir=<folder>] [--hidden]
 #include "appmac.h"
+#include "deckhost.h"
 #include "appmacpage.h"
 #include "appmacdock.h"
 #include "appmaclink.h"
@@ -2229,6 +2230,24 @@ private:
     };
     const Json none{std::initializer_list<std::pair<std::string, Json>>{}};
     h.front = [this, ask, none](std::function<void(FileClip::Front)> fn) {
+#ifdef __APPLE__
+      return ask("fileSource", none, [this, fn](bool ok, const Json &m) {
+        FileClip::Front f;
+        if (ok) f.app = m["front"].s();
+        f.ours = f.app.rfind("org.macshare.", 0) == 0;
+        f.manager = f.app == "com.apple.finder";
+        if (!f.manager) return fn(f);
+        // mac/fclip.js finderFolder. No window or denied Automation falls back to Desktop.
+        finder_.run({"/usr/bin/osascript", "-e", R"(tell application "Finder" to if (count of Finder windows) > 0 then return POSIX path of (target of front Finder window as alias))"}, 3000,
+                    [fn, f](const std::string &why, const std::string &out) mutable {
+                      if (why.empty() && !out.empty() && out.front() == '/') {
+                        f.folder = out;
+                        if (f.folder.back() == '\n') f.folder.pop_back();
+                      }
+                      fn(f);
+                    });
+      });
+#else
       if (fm_) return fm_->front([fn](const FileManager::Window &w) {
         FileClip::Front f;
         f.app = w.app, f.title = w.title, f.folder = w.folder, f.manager = w.manager, f.desktop = w.desktop, f.ours = lower(w.app).find("twindesk") != std::string::npos;
@@ -2239,6 +2258,7 @@ private:
         f.folder = m["path"].s(), f.app = m["app"] ? "app" : "", f.title = m["title"].s(), f.window = m["hwnd"].num(), f.ours = m["pid"].is(sys_["pid"].i());
         fn(f);
       });
+#endif
     };
     h.source = [ask, none](std::function<void(FileClip::Source)> fn) {
       ask(kWin || kMac ? "fileSource" : "clipFiles", none, [fn](bool, const Json &m) {
@@ -4389,6 +4409,9 @@ private:
   int64_t linkUntil_ = 0;
 #endif
   Loop &loop_;
+#ifdef __APPLE__
+  host::Tools finder_{loop_};
+#endif
   const fs::path app_, data_;
   const Store store_;
   const bool several_, hidden_; // several_: Multi-device is on
