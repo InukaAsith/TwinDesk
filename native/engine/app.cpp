@@ -381,8 +381,15 @@ private:
     vh.change = [this] { push(); };
     vh.log = [this](const std::string &x) { log(x); };
     macVirtual_ = std::make_unique<mac::VirtualDisplay>(std::move(vh));
-    helper_->onExit.push_back([this] { macVirtual_->gone(); });
-    helper_->onEvent.push_back([this](const std::string &name, const Json &m) { if (name == "displayTerminated" && m["slot"].num() <= 0) macVirtual_->gone(); });
+    helper_->onExit.push_back([this] { macVirtual_->gone(), macExtras_->gone(); });
+    mac::ExtraDisplays::Hooks eh; // Multi-device's added ones
+    eh.request = vh.request, eh.log = vh.log;
+    eh.wanted = [this] { return std::pair(several_ && !screens_.empty() && sharing().mode() != "off", macSettings_.file()["virtuals"]); };
+    eh.hz = [this] { return macSettings_.file()["virtual"]["hz"].i(60); };
+    eh.change = [this] { eachScreens([](Screens &x) { x.findMonitors(); }), push(); };
+    eh.moved = [this](const std::string &was, const std::string &now) { retarget(was, Json{{"mode", "mirror"}, {"displayId", now}}); };
+    macExtras_ = std::make_unique<mac::ExtraDisplays>(std::move(eh));
+    helper_->onEvent.push_back([this](const std::string &name, const Json &m) { if (name == "displayTerminated") m["slot"].num() > 0 ? macExtras_->gone(m["slot"].i()) : macVirtual_->gone(); });
     helper_->onReady.push_back([this] { permissions(); });
 #endif
     pages_ = std::make_unique<Pages>(*window_, app_, [this] { return ++ids_; });
@@ -3072,7 +3079,11 @@ private:
     Json l = Json::List{};
     if (!screens_.empty()) for (const ScreenDisplay &d : screens_.begin()->second->displays())
       l.push(Json{{"id", d.id}, {"label", d.label}, {"x", d.x}, {"y", d.y}, {"w", d.w}, {"h", d.h}, {"scale", d.scale}, {"hz", d.hz}, {"internal", d.internal}, {"primary", d.primary}});
-    return mac::pageState(s, macSettings_.file(), permissions_, l, macVirtual_ ? macVirtual_->id() : "", macVirtual_ ? macVirtual_->error() : "");
+    return mac::pageState(s, macSettings_.file(), permissions_, l, macVirtual_ ? macVirtual_->id() : "", macVirtual_ ? macVirtual_->error() : "", several_ && macExtras_ ? macExtras_->view() : Json());
+  }
+  void retarget(const std::string &display, const Json &choice) { // the devices shown that display
+    const Json l = set_ ? set_->view()["targets"] : Json();
+    for (const Json &t : l.list()) if (t["mode"].is("mirror") && js::str(t["monitor"]) == display) set_->setTarget(t["id"].s(), choice);
   }
   void permissions() {
     window_->call("access", Json{{"k", "screen"}}, [this](const Json &v) { if (!permissions_["screen"].is("granted")) permissions_.set("screen", v), push(); });
@@ -3095,10 +3106,20 @@ private:
       });
       else if (c.name == "mac:file") {
         Json part = macSettings_.file()[c.arg["part"].s()];
-        macSettings_.file().set(c.arg["part"].s(), over(part, c.arg["values"])), save(), push();
+        macSettings_.file().set(c.arg["part"].s(), over(part, c.arg["values"]));
+        if (settings_[c.arg["part"].s()].kind() == Json::Object) for (const auto &[k, v] : c.arg["values"].map()) settings_.ref(c.arg["part"].s()).set(k, v);
+        save(), push();
       } else if (c.name == "mac:virtual") { if (sharing().mode() == "extend") macVirtual_->set(true, [this](auto) { sharing().apply(); }); }
       else if (c.name == "mac:closeView") monitor2().screen().close(), push();
       else if (c.name == "mac:connect") { if (const Json d = discovery_ ? discovery_->get(js::str(c.arg)) : Json()) connectTo(d, ""); }
+      else if (c.name == "mac:virtuals") {
+        const std::string was = c.args.at(1).kind() == Json::Number ? macExtras_->id(c.args.at(1).i()) : "";
+        settings_.set("virtuals", c.arg), macSettings_.file().set("virtuals", c.arg), save();
+        if (!was.empty()) retarget(was, Json{{"mode", "none"}}); // not another screen
+        macExtras_->apply(), push();
+      } else if (c.name == "mac:smb") tools_->files();
+      else if (c.name == "mac:phone") { if (came_.count(c.arg.s())) came_[c.arg.s()] = ++coming_, push(); }
+      else if (c.name == "mac:phoneApp") phoneAppMenu(c.arg);
       else if (c.name == "mac:address") connectAddress(c.arg);
       else if (c.name == "mac:forgetHost") {
         if (guard_) guard_->removed(js::str(c.arg));
@@ -3106,6 +3127,14 @@ private:
       } else if (c.name == "mac:setup") {}
       else did(c.name, c.args);
     }
+  }
+  void phoneAppMenu(const Json &a) { // a right-click on a phone's app
+    const std::string id = a["id"].s(), name = js::cut(a["name"].s().empty() ? id : a["name"].s(), 100);
+    if (id.empty() || id.size() > 206) return;
+    const auto t = [this](const char *s) { return appSystem_ ? appSystem_->words()(s, Json()) : std::string(s); };
+    window_->call("menu", Json{{"win", 0}, {"items", Json::List{Json{{"id", 1}, {"label", t("Open in a Window")}, {"enabled", true}}}}}, [this, id, name](const Json &v) {
+      if (v.i() == 1) did("phoneOpenApp", Json(Json::List{Json{{"id", id}, {"name", name}}}));
+    });
   }
   // ipc.js connectTo: a device that was found, or an address nobody answered at.
   void connectTo(const Json &dev, const std::string &address) {
@@ -3195,6 +3224,9 @@ private:
         }
         hand_->state(computers, all);
       }
+#ifdef __APPLE__
+      macExtras_->apply();
+#endif
       if (loaded_) page("state", shown(now));
       if (pairs_) pairs_->check(); // what changed here is told
     });
@@ -3828,6 +3860,7 @@ private:
   Json permissions_{std::initializer_list<std::pair<std::string, Json>>{}};
   std::unique_ptr<mac::ViewerInput> macInput_;
   std::unique_ptr<mac::VirtualDisplay> macVirtual_;
+  std::unique_ptr<mac::ExtraDisplays> macExtras_;
 #endif
   Loop &loop_;
   const fs::path app_, data_;
