@@ -19,6 +19,16 @@ jobs:
       - uses: actions/checkout@v4
       - run: native/screen/test/view-mac.sh
         timeout-minutes: 3
+      - name: Today's viewer
+        if: success() || failure()
+        timeout-minutes: 4
+        run: |
+          cd native/screen
+          mkdir -p shots
+          npm install --prefix "$RUNNER_TEMP/reference" --no-audit --no-fund "electron@$(node -p "require('../../mac/package.json').devDependencies.electron")"
+          for scale in 1 2; do
+            perl -e 'alarm 45; exec @ARGV' "$RUNNER_TEMP/reference/node_modules/.bin/electron" test/today-mac.js "$scale"
+          done
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: 'viewer-${{ matrix.runner }}', path: native/screen/shots }
