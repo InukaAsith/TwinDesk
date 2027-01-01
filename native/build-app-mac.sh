@@ -19,7 +19,7 @@ trap 'rm -rf "$dist"' EXIT
 APP="$dist/TwinDesk.app"
 C="$APP/Contents"
 STAGE="$C/Resources/app"
-mkdir -p "$C/MacOS" "$STAGE"/{mac,shared,mac-helper/.build/release,native/screen/out,native/shell/page}
+mkdir -p "$C/MacOS" "$STAGE"/{mac,shared,mac-helper/.build/release,native/screen/out,native/shell/page,native/engine}
 
 CXXFLAGS="-Werror $CXXFLAGS" ../native/engine/build-mac.sh
 ../native/shell/build-mac.sh
@@ -27,6 +27,7 @@ CXXFLAGS="-Werror $CXXFLAGS" ../native/engine/build-mac.sh
 cp ../native/engine/out/twindesk-engine "$C/MacOS/"
 cp ../native/screen/out/{tdscreen,tdsound} "$STAGE/native/screen/out/"
 cp -R ../native/shell/page/. "$STAGE/native/shell/page/"
+cp ../native/engine/page-state.json "$STAGE/native/engine/"
 
 # Finder passes no --engine or --app. Supply both to the same shell entry point,
 # relative to this executable even after moving the bundle.

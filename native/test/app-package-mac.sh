@@ -8,6 +8,7 @@ tmp=$(mktemp -d)
 app="$tmp/New Folder/TwinDesk.app"
 mkdir -p "$tmp/New Folder" "$tmp/profile"
 ditto native/shell/out/TwinDesk.app "$app"
+cmp native/engine/page-state.json "$app/Contents/Resources/app/native/engine/page-state.json"
 codesign --verify --deep --strict --verbose=2 "$app"
 python3 - "$app" <<'PY'
 import plistlib, subprocess, sys, pathlib
