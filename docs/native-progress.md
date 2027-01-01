@@ -552,6 +552,8 @@ the link's line in the log (`LinkStats`, with `TWINDESK_LINK_STATS=1`), and with
 
 ## Found on the way
 
+- Android, in 3.6.5 too: the computer's screen left and opened again at once could stay empty. The app had told the computer to stop, its "off" wasn't here yet,
+  so the app took the screen for shared and didn't ask for it. It now waits for that "off" and then asks (`Web.kt`, `stopping`). Found by *The tablet* in CI.
 - `mac/pcview-renderer.js`: after a session that broke off and came back, "Reconnecting…" stays over the picture until `playing` comes again. The C++ one does the same.
 - `windows-helper` (today's app and ours have the same): a file held at the edge nudged the mouse every 15 ms from the thread that answers the mouse hook. Let go at that moment, each waited for the other: the mouse stood still for a second and the release was lost. And as it moved by 0 px, the file crossed only once it was let go. **Put right** (`DragSource.cs` `Step`, `DropEdge.cs` `Nudge`; 48 of 48 drags on GitHub's Windows, `windows-helper/test/edge-drag.js`).
 - `mac/wired.js`, `mac/mesh/wired.js`: three later fixes of Linux' were missing (a phone without TwinDesk on the cable, a phone hop's relay, the preview app's name). **Put right in today's files.** `windows/wired.js` and `windows/mesh/wired.js` still lack the first two.
