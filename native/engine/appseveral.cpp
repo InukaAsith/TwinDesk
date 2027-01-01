@@ -40,7 +40,7 @@ AppSeveral::AppSeveral(Loop &loop, Quiet &quiet, const Store &store, Options o, 
   hub_ = std::make_unique<MeshHub>(loop, quiet, MeshStore(store, o.mac, o.bare), std::move(lo), std::move(m), std::move(b));
 
   MeshServer::Hooks s;
-  s.net = on_.net, s.request = on_.http, s.fx2Port = on_.fx2Port, s.fx2Wait = on_.fx2Wait, s.route = on_.route, s.iceFor = on_.iceFor, s.randomHex = randomHex;
+  s.net = on_.net, s.request = on_.http, s.fx2Port = on_.fx2Port, s.fx2Wait = on_.fx2Wait, s.route = on_.route, s.iceFor = on_.iceFor, s.tailIceFor = on_.tailIceFor, s.randomHex = randomHex;
   s.preauth = [this](const MeshSessionPtr &c, const Json &m) { pairing_->message(c, m); };
   s.client = [this](const MeshSessionPtr &c) { hub_->client(c), on_.came(c); };
   s.closed = [this](const MeshSessionPtr &c, bool unexpected) { pairing_->closed(c), hub_->closed(c), on_.left(c, unexpected); };

@@ -47,7 +47,7 @@ int main() {
       const auto x = mac::target(m["text"].s());
       say({"target", x ? Json{{"address", x->address}, {"port", x->port}} : Json()});
     } else if (op == "dial") {
-      return mac::dialPhone(loop, disk, {m["address"].s(), m["port"].i()}, m["id"].s(), [&loop](const std::string &e, int fd) {
+      return mac::dialPhone(loop, disk, {m["address"].s(), m["port"].i()}, m["id"].s(), [](const std::string &e, int fd) {
         std::string got;
         if (fd >= 0) { // what the phone said after its line is still there
           char b[100];

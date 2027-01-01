@@ -14,13 +14,15 @@ GdkRGBA colour(const std::string &s) {
   return c;
 }
 
+std::string folder(const Shell &shell) { return (shell.dataDir.empty() ? text(g_build_filename(g_get_user_config_dir(), shell.name.c_str(), nullptr)) : shell.dataDir) + "/WebView"; }
+
 // The pages' web contexts, by partition: Electron's sessions. Kept for as long as we run.
 WebKitWebContext *context(const std::string &partition, const Shell &shell) {
   static std::map<std::string, Ref<WebKitWebContext>> all;
   auto &c = all[partition];
   if (!c) {
     // The app's own pages keep what they remember, and so does a persist: one; others forget it all.
-    std::string at = (shell.dataDir.empty() ? text(g_build_filename(g_get_user_config_dir(), shell.name.c_str(), nullptr)) : shell.dataDir) + "/WebView";
+    std::string at = folder(shell);
     if (!partition.empty()) at += "/" + text(g_uri_escape_string(partition.c_str(), nullptr, FALSE));
     const Ref<WebKitWebsiteDataManager> d(partition.empty() || partition.rfind("persist:", 0) == 0 ? webkit_website_data_manager_new("base-data-directory", at.c_str(), "base-cache-directory", (at + "/Cache").c_str(), nullptr) : webkit_website_data_manager_new_ephemeral());
     c.reset(webkit_web_context_new_with_website_data_manager(d.get()));
@@ -57,7 +59,9 @@ void evaluated(GObject *o, GAsyncResult *r, gpointer p) {
 
 Window::Window(Shell &s, const Json &o) : shell_(s), id_(o["id"].i()), token_(o["token"].s()) {
   const std::string &type = o["type"].s();
-  win_ = gtk_window_new(GTK_WINDOW_TOPLEVEL);
+  Window *in = o["within"].i() ? shell_.window(o["within"]) : nullptr;
+  within_ = in ? in->id_ : 0;
+  win_ = gtk_window_new(GTK_WINDOW_TOPLEVEL); // one that lies in another never shows this
   g_object_ref_sink(win_);
   transparent_ = bool(o["transparent"]), resizable_ = bool(o["resizable"]);
   x_ = o["x"].i(), y_ = o["y"].i(), w_ = std::max(1, o["width"].i()), h_ = std::max(1, o["height"].i());
@@ -101,8 +105,21 @@ Window::Window(Shell &s, const Json &o) : shell_(s), id_(o["id"].i()), token_(o[
   g_object_unref(play);
   const GdkRGBA back = transparent_ ? GdkRGBA{0, 0, 0, 0} : colour(o["background"].s());
   webkit_web_view_set_background_color(web_, &back);
-  gtk_container_add(GTK_CONTAINER(win_), GTK_WIDGET(web_));
-  gtk_widget_show(GTK_WIDGET(web_));
+  over_ = gtk_overlay_new();
+  gtk_container_add(GTK_CONTAINER(win_), over_);
+  gtk_widget_show(over_);
+  if (in) {
+    in->inside.push_back(id_);
+    gtk_widget_set_halign(GTK_WIDGET(web_), GTK_ALIGN_START), gtk_widget_set_valign(GTK_WIDGET(web_), GTK_ALIGN_START);
+    gtk_overlay_add_overlay(GTK_OVERLAY(in->over_), GTK_WIDGET(web_));
+    bounds(Json{{"x", x_}, {"y", y_}, {"width", w_}, {"height", h_}});
+  } else {
+    gtk_container_add(GTK_CONTAINER(over_), GTK_WIDGET(web_));
+    gtk_widget_show(GTK_WIDGET(web_));
+  }
+  full_ = !plugin_ || o["full"].yes();
+  if (!o["root"].s().empty()) shut_ = std::make_unique<Plugin>(webkit_web_view_get_context(web_), folder(shell_), o);
+  connect(web_, "enter-fullscreen", [](WebKitWebView *, gpointer p) -> gboolean { return !static_cast<Window *>(p)->full_; }, this);
 
   connect(content.get(), "script-message-received::td", [](WebKitUserContentManager *, WebKitJavascriptResult *r, gpointer p) {
     const Str s(jsc_value_to_string(webkit_javascript_result_get_js_value(r)));
@@ -192,6 +209,11 @@ Window::~Window() {
   g_signal_handlers_disconnect_by_data(web_, this);
   g_signal_handlers_disconnect_by_data(webkit_web_view_get_user_content_manager(web_), this);
   for (auto &x : styles_) webkit_user_style_sheet_unref(x.second);
+  for (const int n : std::exchange(inside, {})) shell_.windows.erase(n); // they go with it
+  if (within_) {
+    if (Window *w = shell_.window(within_)) w->inside.erase(std::remove(w->inside.begin(), w->inside.end(), id_), w->inside.end());
+    gtk_widget_destroy(GTK_WIDGET(web_));
+  }
   gtk_widget_destroy(win_);
   g_object_unref(win_);
 }
@@ -259,7 +281,10 @@ void Window::css(const std::string &key, const Json &css) {
 void Window::on(const std::string &op, const Json &m, Json &out) {
   if (op == "win.js") webkit_web_view_evaluate_javascript(web_, m["code"].c(), gssize(m["code"].s().size()), nullptr, nullptr, nullptr, nullptr, nullptr);
   else if (op == "win.set") set(m["k"].s(), m["v"]);
-  else if (op == "win.load") own_ = true, webkit_web_view_load_uri(web_, m["url"].c());
+  else if (op == "win.load") {
+    if (shut_) shut_->ready([this, url = m["url"].s()] { own_ = true, shut_->load(web_, url); });
+    else own_ = true, webkit_web_view_load_uri(web_, m["url"].c());
+  }
   else if (op == "win.reload") webkit_web_view_reload_bypass_cache(web_);
   else if (op == "win.eval") eval(m);
   else if (op == "win.css") css(m["key"].s(), m["css"]);
@@ -346,6 +371,11 @@ void Window::hints() {
 
 void Window::bounds(const Json &b) {
   x_ = b["x"].i(), y_ = b["y"].i();
+  if (within_) {
+    GtkWidget *w = GTK_WIDGET(web_);
+    gtk_widget_set_margin_start(w, std::max(0, x_)), gtk_widget_set_margin_top(w, std::max(0, y_));
+    return gtk_widget_set_size_request(w, std::max(1, b["width"].i()), std::max(1, b["height"].i()));
+  }
   if (b["size"]) {
     w_ = std::max(1, b["width"].i()), h_ = std::max(1, b["height"].i());
     if (!resizable_) hints();
@@ -361,6 +391,7 @@ void Window::bounds(const Json &b) {
 }
 
 void Window::show(bool on, bool focus) {
+  if (within_) return gtk_widget_set_visible(GTK_WIDGET(web_), on);
   if (!on) return shown_ = false, gtk_widget_hide(win_);
   if (!shown_) {
     shown_ = true;
@@ -370,6 +401,12 @@ void Window::show(bool on, bool focus) {
   }
   if (focus) gtk_window_present_with_time(gtk(), gtk_get_current_event_time());
   state();
+}
+
+Json Window::told() const {
+  Json m = now_ ? now_ : Json{{"id", id_}};
+  m.set("shown", shown_), m.set("focusable", bool(gtk_window_get_accept_focus(gtk())));
+  return m;
 }
 
 void Window::state() {
@@ -383,6 +420,7 @@ void Window::state() {
   const Json m{{"e", "state"}, {"id", id_}, {"bounds", Json{{"x", f.x}, {"y", f.y}, {"width", f.width}, {"height", f.height}}},
                {"inset", Json{{"x", x - f.x}, {"y", y - f.y}, {"width", f.width - w}, {"height", f.height - h}}},
                {"focused", bool(gtk_window_is_active(gtk()))}, {"max", bool(flags_ & GDK_WINDOW_STATE_MAXIMIZED)}, {"min", bool(flags_ & GDK_WINDOW_STATE_ICONIFIED)}, {"full", bool(flags_ & GDK_WINDOW_STATE_FULLSCREEN)}};
+  now_ = m;
   std::string s = m.text();
   if (s == last_) return;
   last_ = std::move(s);

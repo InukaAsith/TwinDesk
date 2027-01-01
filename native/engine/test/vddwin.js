@@ -10,7 +10,7 @@ const J = (v) => JSON.parse(JSON.stringify(v === undefined ? null : v));
 let x;
 
 const nofile = () => Object.assign(new Error('ENOENT'), { code: 'ENOENT' });
-const short = (p) => String(p).replace(/^\/data[\\/]/, '');
+const short = (p) => String(p).replace(/^[\\/]data[\\/]/, '');
 const myfs = {
   readFileSync(p) { if (!(p in x.files)) throw nofile(); return x.files[p]; },
   writeFileSync(p, t) { if (x.locked) throw new Error('EPERM'); say('write', p, t); x.files[p] = t; }, unlinkSync(p) { say('remove', short(p)); delete x.files[short(p)]; if (p) throw nofile(); },

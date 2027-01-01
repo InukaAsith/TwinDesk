@@ -42,7 +42,7 @@ public:
   struct Seen { // how it is, as of the last `change`
     Mode mode = MeshKvm::Home;
     std::string partner;
-    bool keyboardOnly = false, linked = false, paused = false, locked = false, peerDrags = false;
+    bool keyboardOnly = false, linked = false, paused = false, locked = false, peerDrags = false, passing = false;
     double rtt = -1; // the lane's; -1: none up
     Json view = kNone, layout = kNone; // for the window; layout: LayoutSync::state, several devices
   };
