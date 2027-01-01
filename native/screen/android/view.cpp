@@ -1,6 +1,7 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
 // A computer's screen on Android: TdStream -> the phone's own decoder -> a Surface, with no Java on the way.
 // android/…/TdPicture.kt opens, asks and closes; ../picture.h is what a frame holds.
+#include "../here.h"
 #include "../pace.h"
 #include "../picture.h"
 #include "../screensound.h"
@@ -66,7 +67,9 @@ public:
     };
     tds_ = tds_open(0, key, 0, 0, 0, 0, 0, cb);
     rx_ = tds_;
-    return tds_ && tds_peer(tds_, ip, port);
+    if (!tds_ || !tds_peer(tds_, ip, port)) return false;
+    tds_here(tds_, here().c_str()); // from Wi-Fi to Tailscale and back, without the picture stopping
+    return true;
   }
   uint16_t port() const { return tds_port(tds_); }
   tds_stats line() const { return tds_get_stats(tds_); }

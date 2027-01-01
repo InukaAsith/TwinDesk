@@ -26,6 +26,7 @@
 #include "../engine/js.h"
 #include "../engine/json.h"
 #include "camout.h"
+#include "here.h"
 #include "pace.h"
 #include "picture.h"
 #include "rtc.h"
@@ -122,6 +123,7 @@ public:
       return;
     }
     line_to_ = tds_;
+    tds_here(tds_, here().c_str());
     To to(tds_);
     if (m["strict"].yes()) to.strict = true, tds_strict(tds_); // TwinDesk without Node.js
     share_ = Share::start(to, o);
@@ -151,9 +153,12 @@ public:
     if (!err.empty()) return fail("capture", err);
     if (line_.dead(line)) return fail("line", line_.up ? "the other side has gone" : "the line didn’t come up");
     if (!live_ && line_.up && st.encoded) live_ = true, tell({{"say", "live"}});
-    if (live_ && ++ticks_ % 10 == 0)
+    if (live_ && ++ticks_ % 10 == 0) {
+      char to[64] = ""; // where it sends to just now: the home network, or Tailscale
+      tds_where(tds_, to, sizeof to);
       tell({{"say", "stats"}, {"captured", st.captured}, {"encoded", st.encoded}, {"left", st.left}, {"encodeMs", st.encodeMs}, {"hardware", st.hardware}, {"how", st.how}, {"codec", st.codec == 2 ? "H.265" : "H.264"},
-        {"mbps", line.rate / 1e6}, {"rtt", line.rtt_ms}, {"loss", line.loss}, {"restarts", double(line.restarts)}, {"paused", double(line.paused_ms)}, {"width", st.width}, {"height", st.height}});
+        {"mbps", line.rate / 1e6}, {"rtt", line.rtt_ms}, {"loss", line.loss}, {"restarts", double(line.restarts)}, {"paused", double(line.paused_ms)}, {"width", st.width}, {"height", st.height}, {"to", to}});
+    }
   }
 
 private:
@@ -404,6 +409,7 @@ private:
       std::lock_guard<std::mutex> l(paceM_);
       says_ = tds_;
     }
+    tds_here(tds_, here().c_str());
     if (app_) view_->input(true);
     say({{"say", "ready"}, {"session", session_.load()}, {"port", int(tds_port(tds_))}});
   }

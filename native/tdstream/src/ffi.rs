@@ -2,6 +2,7 @@
 // include/tdstream.h: the protocol on a socket. One thread reads, one keeps the time (the pace of the
 // packets, resends); whoever has something to send sends it at once from its own thread.
 use crate::lane::{Got, Input, SoundIn, SoundOut};
+use crate::paths::Paths;
 use crate::recv::{Frame, Receiver};
 use crate::send::{Config, Sender};
 use crate::wire::{MAX_FRAME, MAX_PACKET};
@@ -46,6 +47,8 @@ struct Engine {
     side: Side,
     input: Input,
     peer: Option<SocketAddr>,
+    paths: Paths,
+    came: u64, // when something last came from peer
     heard: Option<u64>,
     pinged: u64,
 }
@@ -85,7 +88,17 @@ impl Shared {
             e.pinged = now;
             e.input.ping();
         }
-        let Some(to) = e.peer else { return false };
+        while let Some((to, p)) = e.paths.poll(now) {
+            drop(self.sock.send_to(&p, to));
+        }
+        let Some(mut to) = e.peer else { return false };
+        if let Some((better, gone)) = e.paths.pick(now, to) {
+            to = better;
+            (e.peer, e.came) = (Some(to), now);
+            if let Side::Sharer(s, _) = &mut e.side {
+                s.moved(now, gone);
+            }
+        }
         // A full socket or an unreachable network is a lost packet: the protocol mends it.
         let send = |p: Vec<u8>| drop(self.sock.send_to(&p, to));
         while let Some(p) = e.input.poll(now) {
@@ -131,8 +144,13 @@ impl Shared {
                 if e.input.heard > before {
                     // Really the other side, and this is where it is now (Wi-Fi to mobile data).
                     e.heard = Some(now);
-                    e.peer = Some(from);
+                    // A side that knows several ways sends on the one it finds best, which needn't be ours.
+                    if e.peer.is_none() || e.peer == Some(from) || !e.paths.speaks || now > e.came + 400_000 {
+                        (e.peer, e.came) = (Some(from), now);
+                    }
+                    e.paths.add(from);
                 }
+                e.paths.handle(now, from, pkt);
                 match &mut e.side {
                     Side::Sharer(s, _) => s.handle(now, pkt),
                     Side::Viewer(v, sound) => {
@@ -192,7 +210,8 @@ pub unsafe extern "C" fn tds_open(sharer: i32, key: *const u8, port: u16, fps: f
     } else {
         Side::Viewer(Box::new(Receiver::new(&k)), SoundIn::new(&k))
     };
-    let engine = Engine { side, input: Input::new(&k, sharer != 0), peer: None, heard: None, pinged: 0 };
+    let six = sock.local_addr().is_ok_and(|a| a.is_ipv6());
+    let engine = Engine { side, input: Input::new(&k, sharer != 0), peer: None, paths: Paths::new(&k, sharer != 0, six), came: 0, heard: None, pinged: 0 };
     let s = Arc::new(Shared { sock, start: Instant::now(), engine: Mutex::new(engine), wake: Condvar::new(), stop: AtomicBool::new(false), cb });
     let (a, b) = (s.clone(), s.clone());
     let named = |n: &str| std::thread::Builder::new().name(n.into());
@@ -238,7 +257,9 @@ fn bind(port: u16) -> std::io::Result<UdpSocket> {
 
 #[no_mangle]
 pub unsafe extern "C" fn tds_port(s: *const Tds) -> u16 {
-    let s = &(*s).s;
+    tds_port_of(&(*s).s)
+}
+fn tds_port_of(s: &Shared) -> u16 {
     s.sock.local_addr().map_or(0, |a| a.port())
 }
 
@@ -256,9 +277,38 @@ pub unsafe extern "C" fn tds_peer(s: *mut Tds, ip: *const c_char, port: u16) -> 
     };
     let mut e = s.lock();
     e.peer = Some((ip, port).into());
+    e.came = s.now();
+    e.paths.add((ip, port).into());
     e.input.ping();
     s.flush(&mut e);
     1
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn tds_here(s: *mut Tds, ips: *const c_char) {
+    if ips.is_null() {
+        return;
+    }
+    let s = &(*s).s;
+    let port = tds_port_of(s);
+    let Ok(l) = CStr::from_ptr(ips).to_str() else { return };
+    let mut e = s.lock();
+    e.paths.mine(l.split(',').filter_map(|x| x.trim().parse::<IpAddr>().ok()).map(|ip| (ip, port).into()));
+    s.flush(&mut e);
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn tds_where(s: *const Tds, out: *mut c_char, len: usize) {
+    if out.is_null() || len == 0 {
+        return;
+    }
+    let to = (*s).s.lock().peer.map_or(String::new(), |a| match a.ip() {
+        IpAddr::V6(v) => v.to_ipv4_mapped().map_or(v.to_string(), |v| v.to_string()),
+        ip => ip.to_string(),
+    });
+    let n = to.len().min(len - 1);
+    std::ptr::copy_nonoverlapping(to.as_ptr(), out as *mut u8, n);
+    *out.add(n) = 0;
 }
 
 #[no_mangle]

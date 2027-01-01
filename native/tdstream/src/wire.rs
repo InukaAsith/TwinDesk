@@ -3,7 +3,7 @@
 //   0..2 'T''S' | 2 ver=2 | 3 type | 4..12 seq u64 | AES-256-GCM(body) | 16-byte tag
 //   AAD = bytes 0..12, nonce = 00000000 ‖ seq (8 bytes LE).
 //   keys = HKDF-SHA256(key, empty salt, "tdstream sender" | "tdstream viewer", 32);
-//          the input and sound lanes: "tdstream input sender" … (lane.rs).
+//          the input and sound lanes: "tdstream input sender" … (lane.rs); the ways: "tdstream paths sender" (paths.rs).
 use aes_gcm::aead::{AeadInPlace, KeyInit};
 use aes_gcm::{Aes256Gcm, Nonce, Tag};
 use hkdf::Hkdf;
@@ -17,6 +17,7 @@ pub const VIDEO: u8 = 1;
 pub const FEEDBACK: u8 = 2;
 pub const INPUT: u8 = 3;
 pub const SOUND: u8 = 4;
+pub const PATH: u8 = 5;
 pub const VIDEO_HDR: usize = 28;
 pub const PAYLOAD: usize = MAX_PACKET - HDR - TAG - VIDEO_HDR;
 pub const BLOCK: usize = 128; // data packets in a repair block, at most
