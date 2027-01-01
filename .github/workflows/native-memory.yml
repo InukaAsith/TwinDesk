@@ -28,7 +28,7 @@ jobs:
           %CSC% /nologo /out:bin\CursorGuardTest.exe test\CursorGuardTest.cs src\CursorImages.cs || exit /b 1
           bin\CursorGuardTest.exe bin || exit /b 1
   build:
-    if: ${{ !contains(github.event.head_commit.message, '[helper]') }}
+    if: ${{ !contains(github.event.head_commit.message, '[helper]') && !contains(github.event.head_commit.message, '[mac]') }}
     runs-on: windows-2022
     timeout-minutes: 40
     steps:
@@ -80,6 +80,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: native/build-app-mac.sh
+      - run: native/shell/test/run-mac.sh
       - run: tools/memory/mac.sh "$PWD/native/shell/out/TwinDesk.app"
       - if: always()
         uses: actions/upload-artifact@v4
