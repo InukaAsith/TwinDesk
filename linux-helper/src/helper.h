@@ -116,7 +116,7 @@ void drop_shutdown(void);
 int drop_holding(void); // a file drag is being caught on the way back: no plain return meanwhile
 // capture.c, called by drop.c: the drag crossed (paths: a built JSON array) / the source let go /
 // a drag caught on the way back while driven
-void capture_drag_cross(const char *paths, int x, int y, int sx, int sy, int sw, int sh);
+void capture_drag_cross(const char *paths, int x, int y, int side, int sx, int sy, int sw, int sh);
 void capture_drag_dropped(void);
 void capture_drag_return(const char *paths, int x, int y, int side);
 void capture_watch_release(int on); // `released` at our next left button-up at home

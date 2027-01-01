@@ -544,10 +544,11 @@ final class Capture {
 
   /// The ordinary return edges: back to the driver, or on to the device behind one.
   private func checkEdges(_ p: CGPoint, dx: Double, dy: Double) {
+    let files = carriesFiles(p, returnSides)
     var hit: (side: String, offset: Double)? = nil
     for side in returnSides {
       var st = retBy[side] ?? (push: 0.0, at: 0.0, since: 0.0)
-      let off = push(&st, p, dx, dy, side, returnResistance, returnZones)
+      let off = push(&st, p, dx, dy, side, carried(files, returnResistance), returnZones)
       retBy[side] = st
       if hit == nil, let off = off { hit = (side: side, offset: off) }
     }
@@ -564,12 +565,12 @@ final class Capture {
   }
 
   /// The first watched edge the pointer pushed through (its side and offset), if any.
-  private func edgeCrossing(_ p: CGPoint, dx: Double, dy: Double) -> (side: String, offset: Double)? {
+  private func edgeCrossing(_ p: CGPoint, dx: Double, dy: Double, files: Bool = false) -> (side: String, offset: Double)? {
     var hit: (side: String, offset: Double)? = nil
     for side in sides {
       if !portals.isEmpty && portalCovers(p, side: side) { edgeBy[side] = nil; continue } // a portal owns its range
       var st = edgeBy[side] ?? (push: 0.0, at: 0.0, since: 0.0)
-      let off = push(&st, p, dx, dy, side, resistance, edgeZones)
+      let off = push(&st, p, dx, dy, side, carried(files, resistance), edgeZones)
       edgeBy[side] = st
       if hit == nil, let off = off { hit = (side: side, offset: off) }
     }
@@ -592,7 +593,7 @@ final class Capture {
     guard !returnRequiresModifier || allowsCrossing(required: crossingModifier, flags: flags) else { ret.push = 0; return }
     if let s = returnSide, dragFiles, injector.heldButtons.contains(0) { FlickEdge.shared.pull(p, [s]) }
     let portalEdge: Bool? = portalReturn == nil ? nil : (portalReturnStops(for: flags).first.map { portalReturnContains(p, stop: $0) } ?? false)
-    let effResistance = (portalReturn != nil && !remoteCrossingFlags.isEmpty) ? 0.0 : returnResistance
+    let effResistance = (portalReturn != nil && !remoteCrossingFlags.isEmpty) || carriesFiles(p, returnSide.map { [$0] } ?? []) ? 0.0 : returnResistance
     guard let side = returnSide, let off = push(&ret, p, dx, dy, side, effResistance, returnZones, edgeOverride: portalEdge) else { return }
     returnSide = nil
     lastCross = now()
@@ -652,12 +653,22 @@ final class Capture {
     return ["paths": paths]
   }
 
+  /// Driven: the driver's button holds a drag of this Mac's own files at one of these edges. (A drag that came
+  /// in with the pointer goes back with a push, as the pointer does: it starts at that very edge.)
+  private func carriesFiles(_ p: CGPoint, _ at: [String]) -> Bool {
+    dragFiles && injector.heldButtons.contains(0) && !DragIn.shared.active
+      && at.contains { Screens.isOuterEdge(p, side: $0) } && !filesNow().isEmpty
+  }
+
   /// The driver pressed the left button here (injected, so the tap doesn't see it): a drag that
   /// starts now is a new one (draggedFiles).
   func injectedLeftDown() {
     FlickEdge.shared.released() // nor pulled away yet
     dragPbCount = NSPasteboard(name: .drag).changeCount
   }
+
+  /// Files carried to an edge cross as they touch it, as on a PC: a quick throw is let go before a push would be through.
+  private func carried(_ files: Bool, _ resistance: Double) -> Double { files ? 0 : resistance }
 
   /// Accumulate outward motion on an outer edge; returns the offset when it went through.
   private func push(_ st: inout (push: Double, at: Double, since: Double), _ p: CGPoint, _ dx: Double, _ dy: Double,
@@ -1134,10 +1145,10 @@ final class Capture {
     // A file drag pushed through the crossing edge carries the files over.
 #if MULTI
     if type == .leftMouseDragged, !capturing, edgeEnabled, dragFiles, allowed,
-       let hit = edgeCrossing(e.location, dx: dx, dy: dy) {
-      let paths = draggedFiles()
-      log("edge: drag through the edge, \(paths.count) file(s) on the drag pasteboard")
+       let hit = edgeCrossing(e.location, dx: dx, dy: dy, files: true) {
+      let paths = filesNow()
       if !paths.isEmpty {
+        log("edge: drag through the edge, \(paths.count) file(s) on the drag pasteboard")
         startCapture(mouse: true, keyboard: cfgKeyboard, side: hit.side)
         DragIn.shared.swallowLocalDrag(at: e.location) // Finder's drag ends here, quietly
         Flash.shared.leave(at: e.location, side: hit.side)
@@ -1148,10 +1159,10 @@ final class Capture {
     }
 #else
     if type == .leftMouseDragged, !capturing, edgeEnabled, dragFiles, allowed, !portalCovers(e.location, side: side),
-       let off = push(&edge, e.location, dx, dy, side, resistance, edgeZones) {
-      let paths = draggedFiles()
-      log("edge: drag through the edge, \(paths.count) file(s) on the drag pasteboard")
+       let off = push(&edge, e.location, dx, dy, side, 0, edgeZones) {
+      let paths = filesNow()
       if !paths.isEmpty {
+        log("edge: drag through the edge, \(paths.count) file(s) on the drag pasteboard")
         startCapture(mouse: true, keyboard: cfgKeyboard, side: side)
         DragIn.shared.swallowLocalDrag(at: e.location) // Finder's drag ends here, quietly
         Flash.shared.leave(at: e.location, side: side)
@@ -1212,6 +1223,16 @@ final class Capture {
     guard pb.changeCount != dragPbCount else { return [] }
     let urls = pb.readObjects(forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true]) as? [URL] ?? []
     return urls.map { $0.path }
+  }
+
+  /// draggedFiles for every move along an edge: a drag found without files is looked at again after 50 ms, not each time.
+  private var noFiles = (count: -1, at: 0.0)
+  private func filesNow() -> [String] {
+    let count = NSPasteboard(name: .drag).changeCount
+    if count == noFiles.count, now() - noFiles.at < 0.05 { return [] }
+    let paths = draggedFiles()
+    if paths.isEmpty { noFiles = (count, now()) }
+    return paths
   }
 
   /// Double-tap: down, up, down, up — each step within the double-tap window.

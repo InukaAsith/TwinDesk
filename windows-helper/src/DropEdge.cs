@@ -73,6 +73,7 @@ namespace MacShare
             if (back) { capture.ReturnWithDrag(at, side, paths); return; }
             capture.HoldReturn = false;
             if (capture.Capturing) return;
+            bool thrown = capture.LeftUp;
             capture.Begin(true, capture.EdgeKeyboard);
             Dictionary<string, object> d = new Dictionary<string, object>();
             d["event"] = "edge";
@@ -82,6 +83,7 @@ namespace MacShare
             drag["paths"] = paths;
             d["drag"] = drag;
             emit(d);
+            if (thrown) capture.DropAfter();
         }
     }
 
@@ -102,6 +104,10 @@ namespace MacShare
         public Action<Dictionary<string, object>> Emit;
         readonly Dictionary<string, int[]> throws = new Dictionary<string, int[]>(); // side: {nearest, when pulled away}, this drag
         bool stripFlick, over; // the strip is one of those; a drag is held over it
+        const int IDLE = 50, HELD = 15; // ms between two looks: the button held, a quick drag is at the edge in a few
+        Native.POINT pressed; // where the button went down
+        bool wasHeld;
+        int letGo; // when it came up with the pointer on the strip
         int late; // ticks since the button came up over it
         double told01; // where it was, as last told
         bool taken; // a drag entered and is being handed to the Mac
@@ -136,7 +142,7 @@ namespace MacShare
             DragOver += delegate (object o, DragEventArgs e) { e.Effect = taken || over ? Copy(e) : DragDropEffects.None; if (over) Tell("at", null); };
             DragLeave += delegate { if (over) { over = false; Tell("off", null); } };
             DragDrop += delegate { OnDrop(); }; // the files go to the Mac; nothing is copied here
-            timer.Interval = 50;
+            timer.Interval = IDLE;
             timer.Tick += delegate { Follow(); };
             timer.Start();
         }
@@ -184,10 +190,11 @@ namespace MacShare
         {
             List<string> back = edge.Capturing ? new List<string>() : edge.ReturnStops();
             bool held = (Native.GetAsyncKeyState(0x01) & 0x8000) != 0;
+            if (timer.Interval != (held ? HELD : IDLE)) timer.Interval = held ? HELD : IDLE;
             if (taken) return; // stays while Explorer's drag ends on it
             if (over) // until it's dropped or taken away; the drop comes a moment after the button
             {
-                if (held) late = 0; else if (++late > 12) { over = false; Tell("off", null); Hide(); }
+                if (held) late = 0; else if (++late > 12) { over = false; Tell("off", null); Hide(); } // 12 looks, IDLE apart
                 return;
             }
             if (DragSession.Running) { if (Visible) Hide(); return; } // a drag of ours: its press, not the strip's
@@ -203,6 +210,12 @@ namespace MacShare
             Native.POINT p;
             Native.GetCursorPos(out p);
             if (!held) throws.Clear();
+            if (held && !wasHeld) pressed = p;
+            // Thrown at the edge and let go at once: Explorer may see the button only now, and its drop has to find the strip.
+            // Not for a click there (a window's close button in the corner).
+            if (!held && wasHeld) letGo = Visible && Bounds.Contains(p.x, p.y) && Math.Abs(p.x - pressed.x) + Math.Abs(p.y - pressed.y) > 40 ? Environment.TickCount : 0;
+            wasHeld = held;
+            if (!held && Visible && letGo != 0 && !edge.Capturing && Environment.TickCount - letGo < 250) return;
             if (held && back.Count == 0 && FlickSides.Count > 0)
             {
                 all = new List<string>(sides);
@@ -241,8 +254,12 @@ namespace MacShare
             // On top again, every tick: the taskbar, top-most too, came up over the strip at the bottom edge
             // (AMXLPDL: 'under the pointer is Shell_TrayWnd') and Explorer's drag went onto it.
             if (Visible) SetWindowPos(Handle, new IntPtr(-1) /* HWND_TOPMOST */, 0, 0, 0, 0, 0x0001 | 0x0002 | 0x0010 /* NOSIZE, NOMOVE, NOACTIVATE */);
-            if (!Visible) { Show(); looked = false; Console.Error.WriteLine("[drag] strip on the " + side + " edge (" + (stripBack ? "the way back" : "out") + "), " + r.X + "," + r.Y + " " + r.Width + "x" + r.Height); }
-            else if (!looked && r.Contains(p.x, p.y)) Look(p);
+            bool isNew = !Visible;
+            if (isNew) { Show(); looked = false; Console.Error.WriteLine("[drag] strip on the " + side + " edge (" + (stripBack ? "the way back" : "out") + "), " + r.X + "," + r.Y + " " + r.Width + "x" + r.Height); }
+            // The pointer got there before the strip, or before the drag began: pressed against the edge it no longer moves,
+            // and a drag asks what is under it only when it does.
+            if (r.Contains(p.x, p.y)) Native2.Nudge();
+            if (!isNew && !looked && r.Contains(p.x, p.y)) Look(p);
         }
 
         // The pointer is on the strip and no drag came: what Windows has there (another window on top of
@@ -283,7 +300,7 @@ namespace MacShare
             pendingAt = new Point(p.x, p.y);
             // Leave the drag loop's callback, then a marked left-up while the pointer is still on
             // the strip: Explorer's drag ends with a (copy) drop here, which does nothing.
-            BeginInvoke((MethodInvoker)delegate { Native2.Button(false); });
+            BeginInvoke((MethodInvoker)delegate { if ((Native.GetAsyncKeyState(0x01) & 0x8000) != 0) Native2.Button(false); });
             System.Windows.Forms.Timer t = new System.Windows.Forms.Timer();
             t.Interval = 600;
             t.Tick += delegate { t.Stop(); t.Dispose(); if (taken) { taken = false; pending = null; edge.Hold(false); Hide(); Console.Error.WriteLine("[drag] strip: Explorer didn't drop in 600 ms"); } }; // no drop came

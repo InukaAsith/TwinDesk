@@ -1,7 +1,8 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
 // xt: fake input through XTest for helper-test.js (xdotool misplaces the pointer on some
 // displays, and `xdotool key Control_R` also presses other keys). Commands, one or more:
-//   move X Y | rel DX DY | key XKEYCODE | tap XKEYCODE TIMES GAP_MS | click XBUTTON | sleep MS
+//   move X Y | rel DX DY | key XKEYCODE | tap XKEYCODE TIMES GAP_MS | click XBUTTON |
+//   down XBUTTON | up XBUTTON | sleep MS
 // gcc -O2 -o xt xt.c -lX11 -lXtst
 #include <X11/Xlib.h>
 #include <X11/extensions/XTest.h>
@@ -20,6 +21,7 @@ int main(int argc, char **argv) {
     else if (!strcmp(c, "rel")) { XTestFakeRelativeMotionEvent(d, a, b, 0); i += 2; }
     else if (!strcmp(c, "key")) { XTestFakeKeyEvent(d, a, True, 0); XFlush(d); usleep(20000); XTestFakeKeyEvent(d, a, False, 0); i += 1; }
     else if (!strcmp(c, "click")) { XTestFakeButtonEvent(d, a, True, 0); XFlush(d); usleep(20000); XTestFakeButtonEvent(d, a, False, 0); i += 1; }
+    else if (!strcmp(c, "down") || !strcmp(c, "up")) { XTestFakeButtonEvent(d, a, !strcmp(c, "down"), 0); i += 1; }
     else if (!strcmp(c, "tap")) {
       int gap = i + 3 < argc ? atoi(argv[i + 3]) : 120;
       for (int n = 0; n < b; n++) {

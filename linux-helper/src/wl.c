@@ -76,6 +76,7 @@ static double px, py;                 // where we think the pointer is (logical 
 static int capturing, capMouse, capKeys, wantCapture, wantMouse, wantKeys;
 static double wantSince, lastCmd;
 static unsigned char localKeys[256], localButtons[8];
+static double leftUpAt = -1e9; // when the left button last came up here
 static unsigned char sentKeys[256], sentButtons[8];
 static double push, lastPush, pushSince;
 static int retArmed, retSide = SIDE_NONE;
@@ -797,6 +798,7 @@ static void on_button(int code, int down) {
   int b = code == BTN_LEFT ? 0 : code == BTN_RIGHT ? 1 : code == BTN_MIDDLE ? 2 : code == BTN_SIDE ? 3 : code == BTN_EXTRA ? 4 : -1;
   if (b < 0) return;
   localButtons[b] = (unsigned char)down;
+  if (b == 0 && !down) leftUpAt = now_ms();
   if (b == 0 && !down && watchRel && !capturing) { watchRel = 0; emit("{\"event\":\"released\"}"); }
   if (down && !capturing && b <= 2 && local_note(0, 0, 1)) retArmed = 0; // a click here while driven
   if (!capturing || !capMouse) return;
@@ -1259,7 +1261,7 @@ const char *wl_drag_cross(const char *text, int s, int back) {
   char *json = paths_json(text, &n);
   const char *why = !n ? "no paths" : s == SIDE_NONE ? "no side"
     : back ? (retArmed ? NULL : "not driven any more")
-    : capturing ? "already capturing" : !driveOther ? "crossing to the other device is off now" : !localButtons[0] ? "the button was let go already" : NULL;
+    : capturing ? "already capturing" : !driveOther ? "crossing to the other device is off now" : !localButtons[0] && now_ms() - leftUpAt > 1000 ? "the button was let go already" : NULL;
   fprintf(stderr, "[drag] %s: %s\n", back ? "back home" : "crossing", why ? why : "with the files");
   if (why) { free(json); return why; } // why not: the command's error (route.js logs it)
   size_t cap = strlen(json) + 200;
@@ -1273,12 +1275,22 @@ const char *wl_drag_cross(const char *text, int s, int back) {
     emit(line);
     inj_button(0, 0);
   } else {
-    inj_button(0, 1); // the compositor's button, from our virtual mouse: down and up, so its drag drops on the strip
-    inj_button(0, 0);
+    int held = localButtons[0]; // not: thrown, and let go before its files were read
+    if (held) {
+      inj_button(0, 1); // the compositor's button, from our virtual mouse: down and up, so its drag drops on the strip
+      inj_button(0, 0);
+    }
     really_begin(1, edgeKeyboard);
-    sentButtons[0] = 1; // the real button is held: its release goes over and drops the files there
+    sentButtons[0] = (unsigned char)held; // the real button is held: its release goes over and drops the files there
     snprintf(line, cap, "{\"event\":\"edge\",\"side\":\"%s\",\"offset\":%.4f,\"drag\":{\"paths\":%s}}", side_name(s), offset, json);
     emit(line);
+    if (!held) {
+      JOut k;
+      jo_begin(&k);
+      jo_str(&k, "t", "k.mu");
+      jo_num(&k, "b", 0);
+      forward(jo_end(&k));
+    }
   }
   free(line);
   free(json);

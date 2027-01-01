@@ -23,7 +23,7 @@ int main(int, char **argv) {
   int n = 0;
   pages = std::make_unique<Pages>(window, argv[1], [&] { return ++n; });
   Helper helper(loop, {nullptr, nullptr, nullptr});
-  AppPart part{loop, window, *pages, helper, argv[1], argv[1], [&] { return ++n; }, nullptr, nullptr, [] {}, [&](const std::string &s) { say(s); }, nullptr, nullptr, [&]() -> const Json & { return sys; }, nullptr, nullptr, nullptr, nullptr};
+  AppPart part{loop, window, *pages, helper, argv[1], argv[1], [&] { return ++n; }, nullptr, nullptr, [] {}, [&](const std::string &s) { say(s); }, nullptr, nullptr, [&]() -> const Json & { return sys; }, nullptr, {}, nullptr, nullptr, nullptr};
   AppLockPrompt::Hooks h;
   const std::string lang = getenv("PROMPT_LANG");
   h.words = [words = Words(std::string(argv[1]) + "/../shared/lang", lang)] { return words; };
