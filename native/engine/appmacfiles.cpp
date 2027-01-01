@@ -50,4 +50,69 @@ void DropTarget::at(const Hooks &h, const Json &p, Done done) {
     });
   });
 }
+
+namespace {
+constexpr int kSettle = 500; // shared/pastefiles.js SETTLE_MS
+const char *const kSelection = R"(tell application "Finder"
+set out to ""
+repeat with i in (get selection)
+set out to out & POSIX path of (i as alias) & linefeed
+end repeat
+return out
+end tell)";
+const char *const kFolder = R"(tell application "Finder" to if (count of Finder windows) > 0 then return POSIX path of (target of front Finder window as alias))";
+
+std::string trimmed(const std::string &s) {
+  const char *const space = " \t\r\n\v\f";
+  const size_t a = s.find_first_not_of(space);
+  return a == std::string::npos ? "" : s.substr(a, s.find_last_not_of(space) - a + 1);
+}
+} // namespace
+
+void FrontApp::front(const Hooks &h, std::function<void(FileClip::Front)> done) {
+  h.ask([h, done](bool ok, const Json &m) {
+    FileClip::Front f;
+    if (ok) f.app = m["front"].s();
+    f.ours = f.app.rfind("org.macshare.", 0) == 0;
+    f.manager = f.app == "com.apple.finder";
+    if (!f.manager) return done(f);
+    h.script(kFolder, [f, done](const std::string &out) mutable { f.folder = trimmed(out), done(f); });
+  });
+}
+void FrontApp::source(const Hooks &h, std::function<void(FileClip::Source)> done) {
+  h.ask([h, done](bool ok, const Json &m) {
+    FileClip::Source s;
+    if (!ok) return done(s);
+    for (const Json &x : m["files"].list()) s.copied.push_back(x.s());
+    if (!m["front"].is("com.apple.finder")) return done(s);
+    h.script(kSelection, [s, done](const std::string &out) mutable {
+      std::istringstream lines(trimmed(out));
+      for (std::string l; std::getline(lines, l);) {
+        if (!l.empty() && l.back() == '/') l.pop_back();
+        if (!l.empty()) s.selected.push_back(l);
+      }
+      done(s);
+    });
+  });
+}
+void FrontApp::flicked(const Hooks &h, std::function<void(Receive::Front)> done) {
+  front(h, [done](const FileClip::Front &f) {
+    std::string dir = f.folder;
+    if (!dir.empty() && dir.back() == '/') dir.pop_back();
+    done({dir, f.manager || f.ours || f.app.empty() ? Json() : Json(f.app)});
+  });
+}
+void FrontApp::into(const Hooks &h, const Paths &paths, const Json &app) {
+  h.ask([h, paths, app](bool ok, const Json &m) {
+    if (!ok || !app.is(m["front"].s())) return; // another one is in front by now: they stay where they were saved
+    h.there(paths, [h](const Paths &there) {
+      if (there.empty()) return;
+      h.put(there, [h](bool ok) {
+        if (ok) h.after(kSettle, [h] {
+          h.press("MetaLeft", true), h.press("KeyV", true), h.press("KeyV", false), h.press("MetaLeft", false);
+        });
+      });
+    });
+  });
+}
 } // namespace td::mac

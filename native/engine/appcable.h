@@ -26,6 +26,7 @@ public:
     std::function<void(const void *session, const Json &ice)> give;
     std::function<void()> change;
     std::function<void(const std::string &)> log;
+    std::function<std::shared_ptr<void>(UsbAdb &)> watch; // the Mac: a helper that says when one is plugged in or out (appmachelper.h)
     std::string folder; // our own data
     // Several devices. No `send`: one at a time.
     std::function<bool(const std::string &to, const Json &)> send;
@@ -69,6 +70,7 @@ private:
   const Hooks h_;
   std::unique_ptr<TurnThread> turn_; // from the first phone on a cable on
   UsbAdb usb_;
+  std::shared_ptr<void> watched_;
   PhoneHop hop_;
   std::unique_ptr<Wired> wired_;
   std::unique_ptr<IosNetThread> net_;

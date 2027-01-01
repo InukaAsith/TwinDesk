@@ -44,7 +44,7 @@ public:
   using SessionPtr = std::shared_ptr<Session>;
 
   struct Options {
-    std::string id, name, os = "linux"; // or "win"
+    std::string id, name, os = "linux"; // or "win", "mac"
     std::function<std::vector<std::string>()> addresses; // this computer's, those of its own network first
     std::function<bool()> autoJoin; // settings.mesh.autoJoin
     std::function<std::string(int)> randomHex;
@@ -145,6 +145,7 @@ private:
   std::vector<std::pair<std::string, std::vector<std::string>>> roster_; // each device's own links
   std::vector<std::pair<std::string, std::vector<Member>>> members_; // … with their names, as it told them
   std::map<std::string, int64_t> introduced_, grants_;
+  std::set<std::string> forgotten_; // the Mac: not shown through others until they're back
   std::map<std::string, Asked> pending_;
   int timer_ = 0, again_ = 0;
   std::shared_ptr<bool> alive_ = std::make_shared<bool>(true);

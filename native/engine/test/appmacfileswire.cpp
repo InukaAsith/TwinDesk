@@ -45,7 +45,35 @@ int main() {
   cursor(xy);
   window(Json());
   finder("", "10,10,310,510,/tmp/\n");
+  // Flick into the app in front: nothing is pressed once the app is quitting.
+  alive = std::make_shared<bool>(true);
+  std::function<void(bool, const Json &)> front;
+  std::function<void(bool)> put;
+  int pressed = 0, fronts = 0;
+  mac::FrontApp::Hooks x;
+  x.ask = [&](auto done) { front = std::move(done); };
+  x.put = [&](const auto &l, auto done) {
+    assert(l.size() == 1 && l[0] == "/");
+    put = std::move(done);
+    loop.stop();
+  };
+  x.press = [&](const std::string &, bool) { if (++pressed == 4) loop.stop(); };
+  const auto wired = mac::wireFront(alive, tools, loop, [&]() -> Disk & { return disk; }, x);
+  mac::FrontApp::flicked(wired, [&](const Receive::Front &f) { assert(f.app.is("com.apple.mail") && f.folder.empty()); ++fronts; });
+  front(true, Json{{"front", "com.apple.mail"}});
+  assert(fronts == 1);
+  mac::FrontApp::into(wired, {"/", "/not there"}, "com.apple.mail");
+  front(true, Json{{"front", "com.apple.mail"}});
+  loop.run();
+  put(true);
+  loop.run();
+  assert(pressed == 4);
+  put(true);
+  alive.reset();
+  loop.after(700, [&] { loop.stop(); });
+  loop.run();
+  assert(pressed == 4);
   finder = {};
   assert(replies == 1);
-  std::cout << "Mac file drops: denied Finder access and late callbacks passed\n";
+  std::cout << "Mac file drops: denied Finder access and late callbacks passed, and Flick into the app in front\n";
 }
