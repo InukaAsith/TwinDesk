@@ -130,6 +130,13 @@ jobs:
         with: { name: preview-seen, path: seen, if-no-files-found: ignore }
       - uses: actions/upload-artifact@v4
         with: { name: TwinDesk-4-Preview, path: windows/dist/TwinDesk 4 Preview, include-hidden-files: true }
+      - name: Its installer puts it in, it starts from there, and the uninstaller takes it out
+        if: ${{ !cancelled() && steps.packed.outcome == 'success' }}
+        shell: pwsh
+        run: native/shell/test/installer.ps1
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() && steps.packed.outcome == 'success' }}
+        with: { name: TwinDesk-4-Windows-Installer, path: windows/dist/TwinDesk-4-Setup.exe, if-no-files-found: ignore }
   # Linux's own clipboard on X11 and Wayland, against Electron's and wlclip.js.
   clipboard-linux:
     runs-on: ubuntu-24.04

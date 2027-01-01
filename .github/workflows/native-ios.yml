@@ -31,6 +31,13 @@ jobs:
           CXX="clang++ -I$o/include -L$o/lib -Wno-unused-command-line-argument" native/screen/test/run.sh both 2>&1 | grep -v "was built for newer"
           clang++ -std=c++17 -fobjc-arc -O2 -Wall native/screen/test/paint.mm -framework Cocoa -o native/screen/out/paint
           native/screen/ios/build.sh
+      - name: The app to put on an iPhone (SideStore or AltStore signs it)
+        if: matrix.name == 'iphone'
+        env: { VERSION: 4.0.0, BUILD_NUMBER: "${{ github.run_number }}" }
+        run: bash ios/build.sh > /tmp/ipa.txt 2>&1 || { tail -40 /tmp/ipa.txt; exit 1; }; tail -1 /tmp/ipa.txt
+      - uses: actions/upload-artifact@v4
+        if: matrix.name == 'iphone'
+        with: { name: TwinDesk-4-iPhone, path: ios/dist/TwinDesk.ipa, if-no-files-found: error }
       - name: The app for an iPhone, without it and with it
         run: |
           cd ios
