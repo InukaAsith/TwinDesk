@@ -134,7 +134,9 @@ std::string hostName() {
   std::string s = "Mac";
 #ifndef _WIN32
   char b[256] = "";
+#ifndef _WIN32
   if (!gethostname(b, sizeof b - 1) && *b) s = b;
+#endif
 #endif
   if (s.size() > 6) {
     std::string end = s.substr(s.size() - 6);

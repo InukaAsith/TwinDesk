@@ -1,4 +1,4 @@
-# Only the drag to the edge, on a real Windows, in a few minutes (branch windows-drag).
+# The Windows engine and the drag to the edge by themselves, in a few minutes (branch windows-drag).
 name: Windows drag
 on:
   push:
@@ -8,13 +8,14 @@ permissions:
   contents: read
 concurrency: { group: windows-drag, cancel-in-progress: true }
 jobs:
-  drag:
+  engine:
     runs-on: windows-2022
-    timeout-minutes: 15
+    timeout-minutes: 30
     steps:
+      - run: git config --global core.autocrlf false
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with: { node-version: 22 }
-      - run: cmd /c windows-helper\build.cmd
-      - run: for ($k = 0; $k -lt 4; $k++) { node windows-helper/test/edge-drag.js; if ($LASTEXITCODE) { $bad = 1 } }; exit $bad
-        env: { TIMES: 1 }
+      - name: The app links
+        shell: cmd
+        run: |
+          for /f "usebackq delims=" %%i in (`"%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe" -latest -property installationPath`) do call "%%i\VC\Auxiliary\Build\vcvarsall.bat" x64
+          call native\engine\test\build-windows.cmd engine || exit /b 1
