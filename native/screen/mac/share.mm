@@ -316,7 +316,7 @@ private:
   }
 
   // The encoder let a picture go, which it may when it's short of time or bits. If nothing newer came after it, the screen stands
-  // still and nothing would: it goes again, a few times and a little later each.
+  // still and nothing would: it goes again, a few times. Not sooner: a slow Mac without a hardware encoder has enough to do while it moves.
   void lost(Job *job) {
     gate_.failed(job->key);
     {
@@ -325,7 +325,7 @@ private:
     }
     MacShare *self = this;
     TDCapture *out = output_;
-    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 30 * NSEC_PER_MSEC), queue_, ^{
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 100 * NSEC_PER_MSEC), queue_, ^{
       std::unique_ptr<Job> j(job);
       if (out.owner && self->enc_ && self->enc_ == j->enc && self->pts_ == j->pts && !self->held_ && self->tries_ < 10) self->tries_++, self->hold(j->px, j->at);
       CVPixelBufferRelease(j->px);

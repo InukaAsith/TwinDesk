@@ -77,7 +77,7 @@ template <class PageFn> int measure(const Args &a, ShareOptions o, PageFn page) 
     return v[std::min(v.size() - 1, size_t(double(v.size()) * q))];
   };
   printf("%dx%d %s %s %s\n", seen.w, seen.h, st.codec == 2 ? "H.265" : "H.264", st.hardware ? "in hardware" : "in software", st.how);
-  printf("captured %llu, encoded %llu, left out %llu, arrived %zu, decoded %zu, refused %d\n", (unsigned long long)st.captured, (unsigned long long)st.encoded, (unsigned long long)st.left, seen.arrive.size(), seen.whole.size(), seen.bad);
+  printf("captured %llu, encoded %llu, left out %llu, arrived %zu, decoded %zu, refused %d, let go by the encoder %llu\n", (unsigned long long)st.captured, (unsigned long long)st.encoded, (unsigned long long)st.left, seen.arrive.size(), seen.whole.size(), seen.bad, (unsigned long long)st.failed);
   printf("taken -> arrived ms: half %.1f, 99%% %.1f\n", part(seen.arrive, .5), part(seen.arrive, .99));
   printf("taken -> decoded ms: half %.1f, 95%% %.1f, 99%% %.1f\n", part(seen.whole, .5), part(seen.whole, .95), part(seen.whole, .99));
   printf("encoder %.1f ms, %.1f Mb/s allowed\n", st.encodeMs, line.rate / 1e6);
