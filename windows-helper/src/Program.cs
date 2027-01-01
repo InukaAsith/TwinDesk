@@ -92,12 +92,10 @@ namespace MacShare
             agent = Agent.On; // the mouse and keyboard only (Agent.cs)
 #endif
             if (!agent) UsbWatch.Init(Emit); // USB plug/unplug events for adb phones (UsbWatch.cs)
-            // The engine's second helper, beside the one with the mouse: it never hides the pointer, and has no guard for it.
-            bool beside = Array.IndexOf(args, "--beside") >= 0;
-            if (!beside) HideCursor.PrepareRecovery();
+            HideCursor.PrepareRecovery();
             if (agent) { HideCursor.Unguarded = true; HideCursor.AsSystem = true; } // no guard for the agent, as before; as SYSTEM it restores the user's cursor scheme itself (#662)
             HideCursor.RecoverIfAlone();
-            if (!agent && !beside) StartCursorGuard();
+            if (!agent) StartCursorGuard();
             HideCursor.WaitForGuard();
             capture.Start();
             capture.Flash = new Flash();

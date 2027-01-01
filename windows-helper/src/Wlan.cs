@@ -143,28 +143,6 @@ namespace MacShare
             }
         }
 
-        // How many Wi-Fi adapters there are, on or off; -1: Windows didn't say. None without its Wi-Fi service.
-        public static int Adapters()
-        {
-            try
-            {
-                uint negotiated;
-                IntPtr h, list;
-                int e = WlanOpenHandle(2, IntPtr.Zero, out negotiated, out h);
-                if (e != 0) return e == 1062 /* ERROR_SERVICE_NOT_ACTIVE */ ? 0 : -1;
-                try
-                {
-                    if (WlanEnumInterfaces(h, IntPtr.Zero, out list) != 0 || list == IntPtr.Zero) return -1;
-                    int n = Marshal.ReadInt32(list, 0);
-                    WlanFreeMemory(list);
-                    return n;
-                }
-                finally { WlanCloseHandle(h, IntPtr.Zero); }
-            }
-            catch (DllNotFoundException) { return 0; }
-            catch (Exception) { return -1; }
-        }
-
         static void Close()
         {
             if (handle == IntPtr.Zero) return;
