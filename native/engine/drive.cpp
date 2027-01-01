@@ -283,6 +283,7 @@ std::string Drive::hash(const std::string &path) const {
 void Drive::doScan() {
   std::vector<Entry> l;
   if (stopped()) return;
+  looked_ = std::chrono::steady_clock::now();
   state("scanning");
   look(l);
   state("idle");
@@ -358,10 +359,13 @@ void Drive::look(std::vector<Entry> &changed) {
 // ---- merging ----
 
 void Drive::merge(Json remote, const std::string &peer, int from, std::function<void(Merged)> then) {
-  post([this, remote = std::move(remote), peer, from, then = std::move(then)] {
+  post([this, remote = std::move(remote), peer, from, then = std::move(then), came = std::chrono::steady_clock::now()] {
     Merged m;
     m.deferred = true;
-    if (!stopped()) doScan(), m = doMerge(remote, peer, from);
+    // What's here first, so that a change made a moment ago counts. Several that came while it looked share the next look: with a
+    // thousand files each look takes a PC most of a second.
+    if (!stopped() && looked_ <= came) doScan();
+    if (!stopped()) m = doMerge(remote, peer, from);
     back([then, m] { then(m); });
   });
 }
