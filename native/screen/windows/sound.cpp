@@ -149,7 +149,7 @@ private:
     UINT32 size = 0;
     if (!e || FAILED(id_.empty() ? e->GetDefaultAudioEndpoint(eRender, eConsole, &d) : e->GetDevice(id_.c_str(), &d))) return;
     const UINT32 period = quick(d.Get(), c);
-    if ((!period && (FAILED(d->Activate(__uuidof(IAudioClient), CLSCTX_ALL, nullptr, c.ReleaseAndGetAddressOf())) ||
+    if ((!period && (FAILED(d->Activate(__uuidof(IAudioClient), CLSCTX_ALL, nullptr, &c)) ||
         FAILED(c->Initialize(AUDCLNT_SHAREMODE_SHARED, AUDCLNT_STREAMFLAGS_EVENTCALLBACK | kConvert, kBuffer, 0, &f, nullptr)))) || FAILED(c->SetEventHandle(ready_)) || FAILED(c->GetBufferSize(&size)) ||
         FAILED(c->GetService(IID_PPV_ARGS(&r))))
       return;
