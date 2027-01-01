@@ -51,6 +51,7 @@ public:
     std::function<void(bool)> audioMute;
     std::function<void(const std::string &paths0, const std::string &from)> pasteLater; // fileClip.offerLocal
     std::function<void(const std::string &cmd, const Json &args)> helper; // the viewer's mouse, keyboard, pen and fingers
+    std::function<void(const Json &m, const ScreenDisplay &on, const std::string &os)> viewer; // the Mac: takes that input itself; m is null when the device went
     std::function<bool()> home; // this computer's pointer is here: it may be controlled
     std::function<Json()> remote; // the Remote page's view
     std::function<void(bool)> remotePad;
