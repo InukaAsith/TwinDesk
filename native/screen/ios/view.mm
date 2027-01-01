@@ -43,7 +43,7 @@ public:
     tds_ = tds_open(0, key, 0, 0, 0, 0, 0, cb);
     rx_ = tds_;
     if (!tds_ || !tds_peer(tds_, ip, port)) return false;
-    tds_here(tds_, here().c_str());
+    tds_here(tds_, td::here().c_str());
     return true;
   }
   uint16_t port() const { return tds_port(tds_); }
