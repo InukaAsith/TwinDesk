@@ -40,3 +40,4 @@ $a = [ordered]@{}; foreach ($k in @($made.Keys) + 'tidy') { $a[$k] = @($k, @(), 
 $b = [ordered]@{ 'beside' = @('as it is', @(), '--beside'); 'beside, all' = @('as it is', $all, '--beside'); 'beside tidy all' = @('tidy', $all, '--beside'); 'beside no alone' = @('no alone', $all, '--beside'); 'beside hello' = @('as it is', @($all[0]), '--beside'); 'beside wfd' = @('as it is', @($all[2]), '--beside'); 'beside ble' = @('as it is', @($all[3]), '--beside'); 'beside blp' = @('as it is', @($all[4]), '--beside') }
 Run ([ordered]@{ first = @('as it is', @(), '') })
 foreach ($n in 1, 2) { Write-Host "== the mouse's"; Run $a; Write-Host '== the second'; Run $b }
+# 
