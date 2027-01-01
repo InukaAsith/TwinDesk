@@ -66,6 +66,7 @@ async function pair(multi, port) {
     await until('connected', () => a.state.client && b.state.guest.status.state === 'connected');
   });
   const file = (name) => { const p = path.join(a.data, name); fs.writeFileSync(p, crypto.randomBytes(200001)); return p; };
+  const nfc = (p) => String(p).normalize('NFC'); // the pasteboard gives a file's name as the disk has it: ü in two parts
   const same = (x, y) => fs.existsSync(x) && fs.readFileSync(x).equals(fs.readFileSync(y));
   const clip = (w) => w.state.files.clip || {};
   const put = (p) => { const r = cp.spawnSync('/usr/bin/osascript', ['-l', 'JavaScript', '-e', `ObjC.import('AppKit'); const b=$.NSPasteboard.generalPasteboard; b.clearContents; b.writeObjects($([$.NSURL.fileURLWithPath(${JSON.stringify(p)})]))`], { timeout: 8000, encoding: 'utf8' }); is(r.status === 0, r.stderr); };
@@ -73,14 +74,14 @@ async function pair(multi, port) {
   const doc = file('Grüße an #1.pdf');
   await step(what + 'copied from the pasteboard, pasted into a mail draft with Command+V', async () => {
     put(doc);
-    is((await pasteboard())[0] === doc, 'not on the pasteboard');
+    const l0 = await pasteboard(); is(nfc(l0[0]) === nfc(doc), l0);
     a.press('copy');
-    await until(() => 'offered: ' + JSON.stringify([clip(a), clip(b)]), () => clip(b).incoming && clip(b).incoming.name === path.basename(doc));
+    await until(() => 'offered: ' + JSON.stringify([clip(a), clip(b)]), () => clip(b).incoming && nfc(clip(b).incoming.name) === nfc(path.basename(doc)));
     const from = b.cmds().length;
     b.press('paste');
     await until(() => 'pasted: ' + b.keys(from), () => b.keys(from) === V);
     const l = await pasteboard();
-    is(l.length === 1 && /TwinDesk Paste\/paste-/.test(l[0]) && path.basename(l[0]) === path.basename(doc) && same(l[0], doc), l);
+    is(l.length === 1 && /TwinDesk Paste\/paste-/.test(l[0]) && nfc(path.basename(l[0])) === nfc(path.basename(doc)) && same(l[0], doc), l);
     is(!fs.existsSync(path.join(b.into, path.basename(doc))), 'it went into the received files too');
   });
   await step(what + 'another copy, another app in front when it is pasted', async () => {
@@ -119,9 +120,10 @@ async function pair(multi, port) {
     return `selection ${sel === null ? 'refused' : sel ? 'read' : 'empty'}, folder ${open === null ? 'refused' : open ? 'read' : 'none'}`;
   });
   const flick = async (p) => {
-    a.emit({ event: 'flick', do: 'hold', side: 'right', offset: 0.5, paths: [p] });
+    const side = a.cmds().filter((m) => m.cmd === 'kvmConfig' && m.side).pop().side; // where the other one is
+    a.emit({ event: 'flick', do: 'hold', side, offset: 0.5, paths: [p] });
     await sleep(150);
-    a.emit({ event: 'flick', do: 'drop', side: 'right', offset: 0.5 });
+    a.emit({ event: 'flick', do: 'drop', side, offset: 0.5 });
   };
   await step(what + 'Flick into the app in front', async () => {
     const p = file('flicked.txt'), to = path.join(b.into, 'flicked.txt'), from = b.cmds().length;
@@ -139,6 +141,15 @@ async function pair(multi, port) {
     await until('saved', () => same(path.join(b.into, 'flicked2.txt'), p));
     await sleep(900);
     is(!b.keys(from), b.keys(from));
+  });
+  await step(what + 'no folder set: into Downloads', async () => {
+    const p = file(`nowhere ${port}.txt`), to = path.join(os.homedir(), 'Downloads', path.basename(p));
+    made.push(to);
+    await b.call('resetDropFolder');
+    b.front('org.macshare.mac');
+    await flick(p);
+    await until('there', () => same(to, p));
+    fs.rmSync(to);
   });
   await step(what + 'they quit', async () => { const c = await Promise.all([a.quit(), b.quit()]); is(c.every((x) => x === 0), c); });
 }
