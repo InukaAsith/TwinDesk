@@ -249,6 +249,9 @@ input for the same event loop. A file was one stream, and verifying it meant rea
   read twice.
 - **Receivers** use one hook (target, adopt, fail) and never see fx2's bytes.
 - **Small files.** Up to 16 at once, asynchronous writes with backpressure on every receiver.
+- **How many at once** (the C++ engine and Android): 16 files under 1 MB or 4 of up to 8 MB, but never more than the link carried in
+  the last second (4 MB at least), and one bigger one, which has its 4 ranges. More at once goes no faster on a slow link; it only fills
+  the router's buffer, and the session, the pointer and the screen wait behind it.
 - **Hardening.** A file stops at its offered size, a full disk fails cleanly, and a sender can't name
   a temporary file.
 - **Fallback.** Anything wrong before the first byte went sends that file, and the rest of the

@@ -403,6 +403,7 @@ class Link(
         val fp = host?.fp ?: return null
         val c = synchronized(this) {
             fxClient?.takeIf { it.first == fp }?.second ?: client(fp).newBuilder()
+                .connectionPool(okhttp3.ConnectionPool(20, 4, TimeUnit.SECONDS)) // one for each file at once; the computer ends a quiet one after 5 s
                 .readTimeout(30, TimeUnit.SECONDS).writeTimeout(30, TimeUnit.SECONDS) // the computer's IDLE_MS
                 .build().also { fxClient = fp to it }
         }
