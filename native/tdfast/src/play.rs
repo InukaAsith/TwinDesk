@@ -33,7 +33,7 @@ impl Pace {
         if r.half > 8.0 {
             self.gap = (self.gap * 1.5).min(SLOW);
         } else if r.most < STEADY as f32 {
-            self.gap = (self.gap * 0.8).max(QUICK);
+            self.gap = (self.gap * 0.5).max(QUICK);
         } else if r.half < 4.0 {
             self.gap = if self.gap > START { (self.gap * 0.9).max(START) } else { (self.gap * 1.1).min(START) };
         }
