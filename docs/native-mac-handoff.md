@@ -1,143 +1,151 @@
-# TwinDesk 4: the Mac app, handoff
+# TwinDesk 4 on the Mac: handoff · 1 January 2027
 
-For whoever makes the Mac app. Written 1 January 2027, at `2622af73` of `native-stitch`. Read this, then `docs/native-handoff.md` (what the owner
-decided) and `docs/native-progress.md` (*Rules for working side by side*, *What "done" means*, *How to test*). Where they differ, this one is newer.
+The Mac app without Electron and Node.js is written and joined: today's pages (`mac/`, `mac/mesh/`, `shared/`) in the system's web view, everything behind them native.
+All ten steps of [the plan](native-mac-plan.md) are done. **Nobody has tried it on a real Mac.** What "tried" means below is GitHub's Mac (a virtual one: no Bluetooth, Wi-Fi, trackpad, camera or
+second screen) or Linux. Older notes are in this file's history.
 
-## The job in one minute
+## Where it stands
 
-TwinDesk 4 is today's app without Electron and Node.js: the same pages (HTML, CSS, JavaScript) in the system's web view, and everything behind
-them native. On Windows and Linux one program, `native/engine/app.cpp`, ties the C++ pieces together. **The Mac has most pieces, but nothing
-ties them together there.** `app.cpp` was made for Windows and Linux and has never been built on a Mac. Your job: a Mac app that does all today's Mac app does
-(`mac/`, `mac/mesh/`), built, packaged and tested on GitHub's Macs.
+Steps 1 to 9 and the page test, on GitHub's Mac (`f354975d`): engine, pages and two Macs [green](https://github.com/InukaAsith/TwinDesk/actions/runs/53138266516); the package and the viewer on Apple's chips [green](https://github.com/InukaAsith/TwinDesk/actions/runs/53138266534), the viewer on
+Intel red there: on a still screen nothing came after a start (fixed in `share.mm`, see [the screen's notes](native-mac-screen.md)); the window program [green](https://github.com/InukaAsith/TwinDesk/actions/runs/53138266561).
 
-Today's JavaScript is the model. Same messages, files, settings, texts, times and order of events. Nothing designed again, nothing left out.
+The run of `15bc34af` ([here](https://github.com/InukaAsith/TwinDesk/actions/runs/53144369531)): the viewer on Intel green. Two things red, put right after it and first tried by the next push's run:
+- The viewer on Apple's chips: the encoder let a picture go, and on a still screen no other followed. It goes again now (`lost()` in `share.mm`).
+- The Windows engine didn't link: `appmac.cpp` and `appmacdrag.cpp`, which the shared code uses, weren't in `build-windows.cmd`. It links since, on GitHub's Windows. **A new file of the engine goes into that list too**; Linux and the Mac take every file by themselves.
 
-## What the owner wants
+The run of `b4d283a9` ([here](https://github.com/InukaAsith/TwinDesk/actions/runs/53148681129)): the app tests, the viewer on Apple's chips, clipboard, safe and lane green on the Mac; the Windows installers all green ([here](https://github.com/InukaAsith/TwinDesk/actions/runs/53148681725)). Red, and put right since: two tests that raced (a phone call's sound on Linux, files let go at once on the Mac), Linux' comparisons out of memory (12 at once now), the Intel viewer (pictures went twice while the screen moved), the package (`tccutil` didn't know the copied app). `debug-mac` hung once; its test says where if it does again.
+The run of `4279e2bb` ([here](https://github.com/InukaAsith/TwinDesk/actions/runs/53157030826)): package, debug, app and the viewer on Apple's chips green. Found with it and put right: signing expired iPhone apps again began afresh when the saved session was read late, and could say there was nothing to refresh (`iossign`, red now and then since it was made); `hub.js` looked too early. `foldershare.js` on Windows: an address with two slashes answered 404 instead of 500, and too many tests at once; `receive.js` didn't wait for a slow disk.
 
-- **Exactly as the app works today**, close to one to one. An improvement already made stays; a change of your own doesn't go in.
-- Nobody has a Mac or a second device to try on. Be careful, test on GitHub's Macs, and always say what wasn't tried on a real one.
-- Nothing on the main thread that can hold up the mouse. Mouse and keys have a thread and a lane of their own (`KvmInput`, `Input`).
-- App windows shown elsewhere use the same screen sharing as a whole screen, with the same captures and the same fallbacks.
-- Flick with all its animations, File Shelf (a native window), wake and sleep must all work.
-- Don't change the JavaScript. It still runs the app people have. A bug in it: do as it does, and write it under *Found on the way*.
-- Commits by inukaasith alone, set up as in rule 2 of `native-progress.md`. No co-author, session or "generated with" lines. No AI tool's name in
-  branches, files or commits. No pull request, no release, nothing to `main` or `native`.
-- Go on from step to step without waiting. Answers short and plain.
-- Window memory and download size come after the port, not now.
+With that push also: the Windows helper's drag to the edge (*Found on the way* in `docs/native-progress.md`).
 
-## Who does what
+On Linux, the same code: the full build with `-Werror`, `run-mac.sh`, all 43 runs of the app tests, `run.sh` (four comparisons ran out of memory there and passed by themselves; one was the clock of its
+test, put right).
 
-The main session goes on with Windows and Linux on **`native-stitch`** at the same time.
+## What works, and where it was tried
 
-| You | The main session |
-|---|---|
-| Branch **`native-mac`**, made from `native-stitch` | Branch `native-stitch` |
-| `native/screen/mac/`, `native/shell/mac/`, `native/engine/*_mac.*`, new `native/engine/appmac*.{h,cpp,mm}`, `native/engine/build-mac.sh`, `mac-helper/` if it must | Windows' and Linux' parts of `app.cpp`, `screens.cpp`, `tdscreen.cpp` |
-| The Mac's settings (`mac/store.js`) | Windows' virtual monitor, and the small calls all systems have (below) |
-| The Mac's jobs in `.github/workflows/tdstream.yml` | The other jobs there |
-
-- `app.cpp` is changed by both. Keep your lines there few: the Mac's own goes in `appmac*` files, `app.cpp` only makes them and hands them their
-  hooks, under `#ifdef __APPLE__`. Don't move or tidy what's there.
-- **Merge `native-stitch` into yours at least once a day** and before handing over. The main session merges yours back when you say it's ready. Push often.
-- **Being changed right now, leave alone:** the `#ifdef __linux__` blocks in `app.cpp` about the virtual monitor (`virtualMonitor`, `extendFree`,
-  `webExtend`, `vdd_`): they're being opened for Windows.
-- **The main session writes these, use them when they come:** `openClip`, `setModules`, `dragReceived`, `padState`, `phoneBtPick`, `recordPresetKey`,
-  `soundOwn` with the own sounds, `callsound-*`, `sound-outs`, `speakers-last`, `mesh-shadow`, `hideshare`.
-
-- **The microphone (Audio › Microphone) is joined in `app.cpp`** (`mic`, `appmic`). The Mac's side is yours: `Mic::Os` has `Mac`, `AppMic::open()` picks what
-  does it. WKWebView has WebRTC but asks for the microphone its own way, so either today's page as on Windows, or `native/screen/linux/mic.cpp`, which only needs
-  `outputs()`, `microphones()` and `listen()` of `SoundSystem` (`sound.h`) from `mac/sound.mm`, and `native/tdvoice` for the echo. Today's app asks macOS
-  for the microphone first (`askMic`): `Mic::Hooks::ask`.
-
-## What's there
-
-**Made for the Mac**
-
-| Piece | File | State |
+| What | Tried on GitHub's Mac | Only compared with today's code, on Linux |
 |---|---|---|
-| Windows, pages, tray, menus, dialogs, notifications, keychain, shelf window | `native/shell/mac/` (`window.mm`, `system.mm`, `shelf.mm`, `main.mm`) | Runs today's whole Mac app with Node behind it: `native/shell/test/app-mac.js`. Takes `--engine=<program>` for the native engine |
-| Capture, encoder, TdStream | `native/screen/mac/share.mm` | Tested on GitHub's Macs, whole screen and one window |
-| Viewer window | `native/screen/mac/view.mm` | Shows the picture. Lacks what the last week added: see step 5 |
-| Sound | `native/screen/mac/sound.mm` | Tested |
-| Clipboard | `native/engine/board_mac.mm` | Tested (job `clipboard-mac`) |
-| Downloads | `native/engine/fetch_mac.mm` | Tested |
-| The link with one device; it keeps every computer it paired with (`hosts.json`) | `maclink` | Tested alone, not in any app |
-| Desktops (Spaces) for a viewer, small pictures of them | `macspaces`, `displayshots` | The same |
-| Another Mac's app windows cut out of its screen | `macapps`, `appmacapps` | In the app on Windows and Linux |
-| The helper: mouse, keys, windows, displays, AWDL | `mac-helper/` (Swift) | **Stays as it is.** `native/engine/helper.h` talks to helpers in the same way |
+| Starting, every page of the window, quitting; a profile of today's app keeps its settings, certificate and devices | `native-pages-mac.js`, also on the package moved to another folder | |
+| Finding, pairing, connecting, coming back, forgetting; one device and several | `app-macpair.js` (two engines on one Mac), `app-relay.js` | Against phones and PCs: today's protocol, `hub.js`, `links.js`, `meshserver.js` |
+| Mouse and keys both ways, a computer that goes with a key held, sleep, a main thread that's stuck | `app-mactwo.js`, with a stand-in helper | The gestures, Escape, portals: `kvm.js`, `kvm1.js` |
+| Clipboard, history | `app-mactwo.js`, `board_mac` | `clip.js`, `clipone.js` |
+| Files: sending, folders of 200 MB, dragging over the edge, copy and paste through Finder, Flick | `app-macpair.js`, `app-macdrag.js`, `app-macfiles.js` (Finder is real) | Partial transfers, queues: `test/files.sh` |
+| The Mac's helper, started again when it ends; ReZume's look at what's in front; plugins | `app-machelper.js` | `appmachelper.js` |
+| Sharing the screen and one window; the viewer; sound | `tdloop`, `window-mac.mm`, `view-mac.mm`, `soundreal` | |
+| Microphone and a phone's call | `mic-mac.mm`, over two virtual cables | `mic.js`, `callaudio.js` |
+| Spaces, Extend, added displays | It builds | `appmacspaces.cpp`, `appmacpage.cpp`, with made-up answers |
+| Phones, Bluetooth, unlocking, notifications, Drive | It builds | Their own comparisons, see *Step 9* |
 
-**Already knows the Mac** (an enum, a flag or a comment says where): `server`, `discovery` (several addresses for a device), `links`, `meshstore`, `drop`
-(`FileSend`), `dragin`/`receive`, `soundlocal`, `kvminput` (drag sides, dock swipes), `clip`, `clipone`, `smb`, `terminals`, `proximitylock`, `startlogin`, `peerapps`, `adb`.
+## To try on a real Mac
 
-**The rest of the engine** is joined in `app.cpp` through its `app*` parts (phones, near, iPhone, drive, chats, plugins, Deck, Flick, File Shelf, ReZume,
-Debug, guard and so on). Most is the same on each system, so the Mac gets much of it once `app.cpp` builds there.
+1. Over today's app: do the permissions stay (Screen Recording, Accessibility, Input Monitoring, Bluetooth, Microphone, Full Disk Access)? Only a copy signed with the same certificate keeps them.
+2. Mouse and keys to a PC and back: trackpad gestures on macOS 26 and 27, Mission Control, the edge with a full-screen app, Escape, a second screen, desktops.
+3. Share screen and Receive screen: Extend, added displays, full screen, a pen, a Mac without a screen, H.265, sleep and wake in the middle.
+4. Files dragged over the edge into Finder, Mail and Slack; ⌘C and ⌘V between the two; Flick; File Shelf; Finder's *Send with TwinDesk*.
+5. A phone: on Wi-Fi, on the cable, its screen and apps, a call with the Mac's microphone and speakers, its apps in the Dock, unlocking and locking by nearness.
+6. Bluetooth: a phone and an iPhone without Wi-Fi.
+7. The microphone with the speakers on: does the other side hear an echo? macOS may show its screen-recording sign then, as the speakers' sound is taken through ScreenCaptureKit, and only if that's allowed already.
+8. The camera extension and OBS (a release build only), Universal Control next to it, waking a PC and being woken, opening at login, an update.
 
-## What's missing
+## Different from today, known
 
-Today's Mac files that no native code names as its model. Some are short because a shared piece does the work; look at each before you call it done.
+- A display that macOS lists but can't capture is left out today and the next one is taken; the native one shares the first one macOS gives.
+- A display picked while Extend is on, and then unplugged: today goes to the virtual one, native to the main one.
+- *Capture engine: system* (Audio) was Chromium's own. There is one engine.
+- The viewer's toolbar has no blur behind it: see [the screen's notes](native-mac-screen.md), *Differences*.
 
-| What | Today's files |
+## Where things are
+
+| Piece | Files |
 |---|---|
-| **The app itself** | `main.js` 1943, `mesh/main.js` 2029, `ipc.js` 935, `mesh/ipc.js` 1078, `services.js`, `mesh/services.js`, `multi.js` |
-| **Settings** | `store.js` 183 (`native/engine/settings.*` has only Windows' and Linux'), `own-sound` |
-| **Sessions** | `control.js` 474, `mesh/session.js` 377, `mesh/hub.js` 520, `mesh/server.js` 455, `peer.js`, `mesh/peer.js`, `mesh/autojoin.js`, `mesh/layout-sync.js` |
-| **Sharing the screen** | `stream.js` 363, `mesh/stream.js` 379, `mesh/streams.js`, `capture.js`, `displays.js` 333 (the virtual display too), `mesh/displays.js`, `input.js`, `connect-plan.js` |
-| **Watching a screen** | `pcview.js` 328, `pcview-renderer.js`, `viewer-keys.js` |
-| **Sound** | `audio.js`, `audio-rtc.js`, `mesh/audioset.js`, `callaudio.js` |
-| **Phones** | `ble-android.js`, `phone.js`, `phone-bridge.js`, `mesh/phone-bridge.js`, `mesh/phones.js`, `phoneview.js`, `wired.js`, `mesh/wired.js`, `vcam.js` |
-| **Flick and File Shelf** | `shared/flick-live.js`, the shelf's portal (`kvm.portalDrag`, `canPortalDrag`) |
-| **The system** | `wake.js`, `activity.js`, `finder.js` (Finder's menu, `macshare://` links), `smb.js`, `hud.js`, `console-lock.js`, `permission-reset.js`, `gesture-mode.js`, `emergency-shortcut.js`, `dockstub.js`, `shared/universalcontrol.js`, ReZume's watch and Dock icon |
+| Window, pages, tray, menus, dialogs, keychain | `native/shell/mac/` |
+| Screen, viewer, sound | `native/screen/mac/`, `tdscreen`, `tdsound` |
+| The engine, and what's the Mac's in it | `native/engine/app.cpp`, `appmac*`, `*_mac.mm`, `maclink`, `macspaces`, `displayshots` |
+| The helper (Swift, unchanged) | `mac-helper/` |
+| The package | `native/build-app-mac.sh`, `native/test/app-package-mac.sh` |
+| CI | `.github/workflows/tdstream.yml`: `app-mac`, `mixed-files`, `viewer-mac`, `package-mac`, `engine-mac`; `shell-mac.yml` |
 
-Counterparts worth reading first: `screens` with `pcscreen` and `screenset` (sharing and watching), `appseveral`, `hub`, `meshkvm` and `layoutsync`
-(several devices), `callaudio`, `appcallaudio`, `appphone`, `appandroid`, `appcable`, `wakes`, `appsystem`, `smb`. If one already does what the Mac's file
-does, use it and hold it against the Mac's file with a test.
+**On Linux, without a Mac:** `native/engine/test/run-mac.sh` has the comparisons. To check the app's Mac half, copy `native/engine/*.{h,cpp}` to a scratch folder, write `TD_MAC` for `__APPLE__` there, make an empty `xlocale.h` that includes `locale.h`, and
+`g++ -std=c++17 -fsyntax-only -DTD_MAC -U__linux__ app.cpp`. It finds what would otherwise wait an hour for a Mac.
 
-## In this order
+## Step 6, Spaces
 
-Each step ends pushed, with a green job on GitHub's Mac.
+Who watches this Mac gets `spaces`, `desktops`, `spaceHold`, `input` in `screen.state`, and with one device the displays to pick from; `screen.space`, `screen.desktops` and
+`screen.preview.want` are answered on the connection that asked; a display picked there (`screen.ctl` `displayId`) is shown and kept as today; no pictures behind the lock. `PcScreen::seen()` says what a viewer
+is shown, `Hooks::state` adds to `screen.state`. Not tried: the helper's real answers, a phone's *Displays & desktops* sheet, a real second display.
 
-1. **Build it.** `native/engine/build-mac.sh`, as `build-linux.sh`, making `out/twindesk-engine`. `.mm` files need `-fobjc-arc`; leave out `*_win.cpp` and what
-   needs xcb. `app.cpp` takes "not Windows" for Linux in many places (`kWin ? … : …`): go through all of them and give the Mac its own answer.
-   Add the build to the job `engine-mac`, or a job `app-mac` beside `app-linux`.
-2. **Settings** as `mac/store.js` and `mac/mesh/store.js` read and write them, from the files people have now. Test as `test/settings.js`.
-3. **The window on top:** `twindesk-shell --engine=…/twindesk-engine --app=mac`. Every page opens, every button answers. A script that lists the
-   channels of `mac/ipc.js` and `mac/mesh/ipc.js` the native code doesn't name finds most gaps in a minute, but a channel's name being there doesn't mean
-   it does the Mac's thing.
-4. **One device, then several:** found, paired, connected, mouse and keys both ways through the Swift helper, clipboard, files, drags across the edge.
-   One device keeps `maclink`; several devices use `links`.
-5. **Screens:** sharing (each display, the virtual display, desktops) and watching. The viewer (`view.mm`) lacks: the toolbar and texts over the picture (`over`,
-   drawn by `overlay.cpp`, which needs a `Fonts` made with CoreText, see `linux/fonts.cpp`), `onPress`, `onDrop`, `onAt`, `cell`, `generate` (frame generation) and
-   `how`. `linux/view.cpp` is the pattern; `screen.h` says what each means. New files go into `native/screen/build-mac.sh`.
-6. **Sound, calls, phones, camera**, then app windows both ways.
-7. **Flick, File Shelf, ReZume, wake and sleep, Finder, links, Dock, permissions, Universal Control.**
-8. **The package:** the `.app` with shell, engine, helpers and extensions, as `mac/build-app.sh` makes today's, with the same bundle id, entitlements and signing, so that
-   permissions and settings stay. No Node.js inside. Test the packaged one, not only the one in the folder.
+## Step 9: settings, sessions, screen, mouse
 
-## How to work
+| Today | Native | How it was checked | Not tried |
+|---|---|---|---|
+| `ipc.js`, `mesh/ipc.js` | `appmacpage.cpp` `asked()`, `app.cpp` | Read line by line, both files. Put right: a viewer hears `stream.input` when *Receive input* changes and when it connects; a display picked while Extend is on is the one shown, and the page says so (`custom`); *Full Disk Access* shows TwinDesk in Finder; a woken computer is called again after 8 s. Mapping tested in `test/appmacpage.cpp` | On a Mac. A picked display that's unplugged while Extend is on: today goes to the virtual one, native to the main one |
+| `displays.js`, `stream.js`, `input.js` and the mesh's | `appmacpage.cpp` `VirtualDisplay`, `ExtraDisplays`, `ViewerInput`, `pcscreen.cpp`, `screens.cpp`, `app.cpp` | Read line by line. Put right: *Receive input* off, or our pointer away, really stops a viewer's mouse and keys; what it held is let go of when its window loses the focus; a Mac without any screen shares the virtual one (`App::headless`, three tries); Extend takes the size of a computer's viewer in full screen. `test/appmacpage.cpp` has the size | On a Mac: all of it, a Mac without a screen above all. Today also leaves out displays that macOS lists but can't capture (`uncapturable`): native doesn't |
+| `pcview.js`, `viewer-keys.js` | `native/screen/mac/view.mm`, `hands.h`, `screens.cpp` | Put right: *Open full screen* and *Control it* on Receive screen work, also while the window is open; each key tells which modifiers are really down, so a Shift whose release macOS kept doesn't stay down over there | On a Mac: all of it. `pcview-renderer.js`: `native-mac-screen.md` |
+| `gesture-mode.js`, `emergency-shortcut.js`, `kvm.js` and the mesh's | `app.cpp` `crossing()` and `held()`, `kvmparts.cpp`, `kvm.cpp`, `meshkvm.cpp` | The rules were there and are tried against today's files by `test/kvm.js` and `kvm1.js`. What was missing was the app's side: Mission Control, the launcher and the macOS 27 way for a trackpad's gestures; the edge doesn't cross while the other computer's screen or app window has the keys (`App::held`; with one device a phone's window holds its side too) | On a Mac: the gestures, on macOS 26 and 27, and the edge with a window in front |
+| `main.js` and `mesh/main.js`: the window, the Dock, the menus, the look | `app.cpp`, `appsystem.cpp` `bar()`, `tray.cpp` `menuBar()`, `roled()` | The menu bar was written and never shown: without it ⌘C, ⌘V and ⌘Q do nothing in our window. Now it is, with the tray's own items. The Simple style's see-through background follows a change at once. `test/tray.js` has the menus | On a Mac: the menu bar, its shortcuts, the look. Of `main.js` the rest is unread: from *previewShots* on (line 860) |
+| All commands of the Mac's helper, all message types, all a page may ask (searched for by name, not read) | `native/engine` | Of 114 helper commands, 312 message types and 227 words of the Mac's preloads, none is missing but: Finder's *Send with TwinDesk* with several devices now asks which ones, as today (`sysWatch` and `deckDragWatch` are in `plugnode/app.h`) | On a Mac: Finder's menu. A name being there doesn't say it does the same |
 
-- **Each piece against its JavaScript.** Both get the same input, scripted and random, and have to say, save and send the same. Newest patterns:
-  `native/engine/test/screenset.js/.cpp` and `screenlook.js/.cpp`, on `test/pretend.js` and `test/world.h`. Put new tests in `test/run.sh` and in the workflow.
-- **The app as a whole:** `native/engine/test/app-*.js` start one or two real engines with a stand-in window (`app-window.js`). They take Linux for granted; make them
-  run on the Mac too, rather than writing others.
-- **No Mac at hand?** Write on Linux, and let GitHub build. A push that touches `native/**` starts the workflow *Native*; `[skip ci]` in the message when it's only to
-  keep work safe. Mac minutes are slow: build and test one thing in a small job while you work, the whole at the end.
-- Build with `-Wall -Wextra -Werror`, and run the tests with `-fsanitize=address,undefined`. Every test has a time limit.
-- `git grep -n "__APPLE__" native` and `git grep -n "Mac" native/engine/*.h` show where a piece has the Mac in mind.
+**Sessions and `main.js`, held against the native app on 1 January 2027:**
 
-**Traps met so far**
-- A GitHub Mac has no Bluetooth, no second screen, and nobody to answer a permission question. `tdloop … window` has failed there with nothing arriving.
-- A notification needs a `.app`; a bare program gets `failed`.
-- Callbacks: copy what you need before one replaces itself; a helper's or a program's answer can come after the object is gone.
-- `Json[0]` is ambiguous, use `.at(0)`. Don't loop over `.map()` of a temporary.
-- After changing a header, rebuild everything that includes it: an old `.o` gives crashes that look like something else.
+| Today | Native | How it was checked | Put right |
+|---|---|---|---|
+| `link.js`, `mesh/links.js`, `mesh/link.js` | `maclink`, `link`, `links` | Compared: `maclink.js`, `links.js`, seed 11, the same | |
+| `mesh/server.js`, `mesh/session.js` | `meshserver` | Compared with the Mac's file: `meshserver.js <test> mac 11`, the same | |
+| `pairsync.js` | `pairsync` | Compared, the Mac's too: 900 scripts, the same | |
+| `mesh/layout-sync.js` | `layoutsync` | Compared: 90 meshes, the same | |
+| `mesh/hub.js`, `mesh/autojoin.js` | `hub` | Compared for the first time with the Mac's own files: `hub.js <test> - 11 mac`, 16 mixes, two seeds, the same | **With several devices a Mac's app windows could never reach a PC or phone**: every `app.…` message to one that isn't a Mac was dropped, which is right only for a PC. Also: a paired device reached through another says *via …*, and a forgotten one doesn't come back as one |
+| `kvm.js`, `mesh/kvm.js` | `kvm`, `meshkvm` | Compared: 90 scenes with one device, 90 with several, the same | |
+| `main.js`, `mesh/main.js`: what joins them (who may connect, Bluetooth, Wi-Fi links, TwinDesk Web, popups, notes, the menu bar's percentages) | `app.cpp`, `appnear`, `appweb`, `appprogress` | Read line by line | Three things that were missing: a permission switched on in System Settings shows within 3 s without a click on the window, a new network address shows by itself, and a moved window's copy shows this Mac's pointer while it is used from the other computer |
 
-## Known red on the Mac
+The comparisons ran on Linux.
 
-In GitHub's run of `3010b8cd`: `engine-mac`, `test/plugservices.js:431` "fell over" (`[1, []]`, expected `[0, [["scene", null, false]]]`). In the run of `7281294d`:
-`debug-mac`, only because the test compares `ping`'s times, which differ from one run to the next (`test/debuglocal.js`, `diag reach`); its other Mac jobs hadn't all finished when this was written. `view.mm` in that run is the first build with the new viewer interface: look at
-the job `mac` first.
+## Steps 5, 7 and 9: files, the helper, sound, phones and the system
 
-## When you hand over
+"Compared" means: the C++ next to today's JavaScript in random scenes. Nobody has tried any of it on a real Mac.
 
-Merge `native-stitch`, run the tests again, push `native-mac`, and write in this file: what works, what was tested where, what wasn't, and what's left.
-Then tell the owner it's ready to merge.
+### Step 7: what the Mac's helper is asked
+
+Every command `native/` sends was held against what `mac-helper` answers, and every command today's JavaScript sends against `native/`.
+
+| Command or event | On the Mac |
+|---|---|
+| `frontActivity`, `activeWindow`, `windows`, `icons` | Not asked there. What's in front comes from `frontWatch` (`appmachelper`), what's open in it from `osascript` (`front.cpp`, `mac()`) |
+| `frontFolder`, `clipFiles`, `pasteFiles`, `selectItems` | Not asked there. `appmacfiles` does it: Finder by `osascript`, the pasteboard, then Command+V |
+| `screenStill` | Not asked there (`appflick.cpp`) |
+| `moveTo`, `pen`, `touch` | Never reached: windows of a Mac's own apps use `appmacown.h`, screens and web devices `ViewerInput` |
+| `deckAppOpen`, `deckDesks`, `deckMedia`, `wifiLowLatency`, `a2dp*`, `toast*` | Windows' or Linux' only, not reached |
+| `clipboardWatch`, `clipboardText` | `board_mac.mm` does it in the engine |
+| `audioCapture` | `native/screen/mac/sound.mm` does it in `tdsound` |
+| `displayShotCancel` | Step 6 |
+| `usbWatch`, `notifState`, `crossAnim`, `crossingPreviews` | Were missing, joined now |
+
+**Not changed:** plugins hear only the events of the crossing's helper on Windows and Linux. What the other helper tells (`sysWatch`'s `sys`) doesn't reach them there; on the Mac it does now.
+
+### Step 9: today's files and their native counterparts
+
+| Today | Native | How it was checked | Not tried |
+|---|---|---|---|
+| `audio.js`, `audio-rtc.js`, `mesh/audioset.js` | `sound`, `soundmesh`, `soundroute`, `tdsound` | Compared with Linux' file, which does the same (`test/sound.js`); the Mac's read line by line: its `m2w` and `w2m` are turned round by `role.h`, as `shared/protocol.js` does | Heard on a Mac |
+| `audiohub.js` | `soundlocal`, `mac/sound.mm` | Compared (`test/soundlocal.js`); the capture tried on GitHub's Mac (`soundreal`) | *Capture engine: system* was Chromium's own and has no counterpart; there is one engine |
+| `shared/mic.js` on the Mac | `mic`, `appmic`, `tdsound` (`linux/{mic,voice,call}.cpp`, `mac/sound.mm`) | **Didn't work at all**: `tdsound` had it on Linux only, and macOS wasn't asked. Compared (`test/mic.js`); real Core Audio over two virtual cables: `native/screen/test/mic-mac.mm` | A real microphone, the echo, headphones that change their rate |
+| `callaudio.js`, `shared/callsound.js` | `callaudio`, `callsound`, `appandroid` | Compared (`test/callaudio.js`, the Mac's too); a call's sound over the cables in `mic-mac.mm`; macOS is asked for the microphone now | A real call |
+| `phone.js`, `mesh/phones.js` | `phonehub`, `appandroid`, `appmacpage` | The Linux app tests with a made-up phone; the differences between the Mac's and Linux' files read. Put right: the phone the pages show is the last one picked, selected or connected (one picked while another was selected did nothing) | A phone on a Mac |
+| `phone-bridge.js`, `mesh/phone-bridge.js` | `phonebridge`, `phonekvm` | Compared, the Mac's two files too (`test/phonebridge.js`, `test/phonekvm.js`) | A phone on a Mac |
+| `phoneview.js`, `scrcpy.js` | `phoneview` | Compared, the Mac's too (`test/phoneview.js`) | The same |
+| `wired.js`, `mesh/wired.js` | `wired`, `appcable`, `usbadb` | Compared with the Mac's own two files and Linux' (`test/wired.js`). The Mac's lacked three later fixes, which today's app has now too: a phone without TwinDesk on the cable isn't taken for the connected one, a phone that comes through another phone gets the relay, and the phone's preview app is asked by its own name. Plugging in is heard from the helper, no more asking every 2 s only | A phone on a cable of a Mac |
+| `vcam.js` | `camdriver` | Compared (`test/cameras.js`, the Mac's too) | The camera extension, OBS |
+| `ble-android.js` | `appmacble` | Compared (`test/appmacble.js`) | Bluetooth on a Mac |
+| `wake.js` | `wakes`, `appplays` | Read line by line. Put right: the address macOS gives out instead of the real one isn't sent; who doesn't say its address is where it's connected from | Waking a Mac |
+| `activity.js` | `front` | Compared (`test/front.js`, the Mac's too); Finder by real `osascript` on GitHub's Mac (`app-macfiles.js`) | Browsers and editors on a Mac |
+| `finder.js` | `appmacdock`  | Compared there | The menu in Finder |
+| `smb.js`, `mesh/smbset.js` | `smb`, `apptools` | Compared (`test/smb.js`, kind `mac`). On Windows and Linux, Open now connects a folder that's left out under *Show shared folders from*, as today | A real share |
+| `hud.js` | `apphud` | Read line by line. Put right: its width, over full-screen apps, made when a session starts | Seen over a full-screen app |
+| `notifs.js`, `mesh/notifs.js` | `notifs`, `appnotifs` | Compared, the Mac's too (`test/notifs.js`) | Full Disk Access, a notification's Reply |
+| `shared/rezume.js` on the Mac | `rezume`, `apprezume`, `appmachelper` | **Ended at its first look** at what's in front: whether documents may be offered was never answered. Put right; `app-machelper.js` watches for it | Another device taking what's offered |
+| `dockstub.js` | `appmacdock`  | Compared (`test/appmacdock.js`) | |
+| `permission-reset.js` | `app.cpp` `stalePermissions` | Read line by line. Put right: its log line | After an update |
+| `proximity-lock.js` | `proximitylock`, `appguard`, `appmacsystem` | **Crashed**: nothing said whether the screen is unlocked. Now read from the system, held against `ioreg` (`test/appmacsystem.js`) | A phone that leaves a real Mac |
+| `login.js` | `startlogin`, `appsystem` | Compared (`test/systembits.js`). Put right: a copy that moved is set again at start. The login item of versions before the LaunchAgent is taken away | A login |
+| `shared/universalcontrol.js` | `appmacsystem` | Was missing. Compared (`test/appmacsystem.js`), in the app by `app-macfiles.js` | |
+
+Also put right: the Debug tab ran Linux' tools on the Mac.

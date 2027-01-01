@@ -11,7 +11,7 @@ const chance = (p) => rnd(1000) < p * 1000, pick = (l) => l[rnd(l.length)];
 const fail = (what, a, b) => { console.log(`FAIL iossign, seed ${seed}: ${what}\n  js  ${JSON.stringify(a).slice(0, 2500)}\n  c++ ${JSON.stringify(b).slice(0, 2500)}`); process.exit(1); };
 
 // ---- today's, with a hand on its clock, its programs and the internet ----
-let now = 1.8e12, timers = new Map(), ids = 0, said = [], world, run = null, busy = 0;
+let phoneFirst = 0, now = 1.8e12, timers = new Map(), ids = 0, said = [], world, run = null, busy = 0;
 const real = { now: Date.now, setTimeout: global.setTimeout, clearTimeout: global.clearTimeout, setInterval: global.setInterval, clearInterval: global.clearInterval, spawn: cp.spawn, log: console.log };
 const say = (...l) => said.push(l);
 const immediate = setImmediate;
@@ -140,6 +140,12 @@ async function same(k, lines, put, kindLate) {
     await settle();
     for (const x of said) if (x[0] === 'run' && run) run.req = x[1];
     const c = JSON.parse((await lines.next()).value);
+    // The iPhone asks for its run while ours still waits for the vault: it goes first, and ours isn't begun. Today's, which reads it
+    // at once, has begun its own and says it's busy. One run either way; from there on they're two stories, so the scene ends.
+    const ran = (l, sealed) => l.some((x) => x[0] === 'run' && !!x[1].sealed === sealed);
+    if (kindLate && m && m[1] && m[1].t === 'sign.start' && ran(said, false) && !ran(said, true) && said.some((x) => x[0] === 'send' && x[1].kind === 'busy') && ran(c.said, true) && !ran(c.said, false)) { phoneFirst++; break; }
+    // Or today's first told that TwinDesk has run out there. Ours was waiting to, and by then the iPhone's run is renewing it.
+    if (kindLate && ran(said, true) && ran(c.said, true) && said.some((x) => x[0] === 'expired') && !c.said.some((x) => x[0] === 'expired')) { phoneFirst++; break; }
     const js = norm([tidy(said, kindLate), a.view, cfg], dirs[0]), cc = norm([tidy(c.said, kindLate), c.view, c.cfg], dirs[1]);
     if (kindLate) { if (!js[0][1]) cc[0][1] = null; if (js[0][2] !== cc[0][2]) cc[0][2] = js[0][2]; for (const v of [js, cc]) if (v[0][1]) delete v[0][1].apps; } // told once more when the vault has answered
     try { assert.deepStrictEqual(cc, js); } catch (e) { theirs(); console.log(String(e.message).split('\n').filter((l) => /^[+-]/.test(l)).slice(0, 24).join('\n')); fail(`scene ${k}${kindLate ? ' (late)' : ''}, step ${n}: ${JSON.stringify(m)}\n  before ${trail.slice(-7, -1).map((q) => JSON.stringify(q).slice(0, 300)).join('\n         ')}`, js[0], cc[0]); }
@@ -199,6 +205,6 @@ require('readline').createInterface({ input: process.stdin }).on('line', (l) => 
   for (let k = 0; k < scenes; k++) await same(k, lines, put, k % 4 === 3);
   p.stdin.end();
   if (process.platform === 'linux') await host();
-  console.log(`iossign: ${scenes} scenes the same${process.platform === 'linux' ? ', and for real' : ''} (seed ${seed})`);
+  console.log(`iossign: ${scenes} scenes the same${phoneFirst ? ` (${phoneFirst} where the iPhone went first)` : ''}${process.platform === 'linux' ? ', and for real' : ''} (seed ${seed})`);
   process.exit(0);
 })().catch((e) => { theirs(); console.log('FAIL iossign', seed, e); process.exit(1); });

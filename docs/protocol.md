@@ -100,6 +100,11 @@ going both ways at once.
 3. **Both sides** start pinging. The lane is **up** when the first PONG comes back.
 4. **No `il` in welcome** means the guest closes its lane. Input stays on the session.
 
+**The crossing on the lane** (`"cross": 1` in both `il`s; the native engine only): every `kvm.*` message of the session has a number, `cs`, from 1
+for each side and session. One without `drag` goes on the lane too, in an events packet with es 0. The receiver takes one from the lane only if
+it's the very next number, and from the session any it hasn't had, so each counts once and in order. Without `cross` on both sides there's no
+`cs`, and they go on the session alone.
+
 The lane ends with the session, and a resumed session negotiates a new one. Wi-Fi Direct and hotspot
 links are allowed. If the lane can't get through there, it never comes up.
 

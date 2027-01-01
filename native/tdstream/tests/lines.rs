@@ -36,3 +36,31 @@ fn a_start_over_is_heard() {
         }
     }
 }
+
+// One bad moment, a line that's never empty, a viewer that answers late: each of these used to hold the picture down, or
+// still, for good. What counts is the end, not the average.
+#[test]
+fn it_comes_back() {
+    use sim::Net;
+    let net = |name, cap| Net { name, cap, rtt: 5.0, jitter: 2.0, loss: 0.003, burst: 2.0, buffer: 300.0, pause: (0.0, 0.0), encode: 0.0, trips: 0.0, card: false };
+    // The network, pictures a second, Mb/s and pictures a second at least in the last 20 s, the slowest 1% at most (ms).
+    let lines: [(Net, f64, f64, f64, f64); 4] = [
+        (net("2.4 GHz, dips each 3 s", |t| if t % 3.0 > 2.7 { 3e6 } else { 4e7 }), 120.0, 13.0, 95.0, 220.0),
+        (net("5 GHz, 1 s bad of 20", |t| if t % 20.0 > 19.0 { 2e6 } else { 1.2e8 }), 120.0, 20.0, 105.0, 60.0),
+        (net("2 Mb/s", |_| 2e6), 120.0, 0.35, 35.0, 110.0),
+        (net("2 Mb/s", |_| 2e6), 60.0, 0.35, 35.0, 110.0),
+    ];
+    std::thread::scope(|s| {
+        for (net, fps, mbps, shown, p99) in &lines {
+            for seed in 1..=3 {
+                s.spawn(move || {
+                    let cfg = Config { fps: *fps, start: 3e7, min: 1e6, max: 3e7 };
+                    let (a, b) = (sim::run(net, cfg.clone(), 60.0, seed), sim::run(net, cfg, 80.0, seed));
+                    let (m, f) = ((b.mbps * 80.0 - a.mbps * 60.0) / 20.0, (b.shown - a.shown) as f64 / 20.0);
+                    println!("{} at {fps}, {seed}: {m:.1} Mb/s, {f:.1} shown at the end, {b:?}", net.name);
+                    assert!(m > *mbps && f > *shown && b.p99 < *p99, "{} at {fps}, {seed}: {m:.1} Mb/s, {f:.1} shown at the end, {b:?}", net.name);
+                });
+            }
+        }
+    });
+}

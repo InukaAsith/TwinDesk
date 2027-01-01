@@ -9,6 +9,13 @@ constexpr int64_t kHide = 2000, kSlide = 180;
 constexpr double kEdge = 48;
 constexpr int kClose = 1000;
 
+double ease(double x) { // a page's `ease`: cubic-bezier(.25, .1, .25, 1)
+  const auto at = [](double a, double b, double t) { return ((1 + 3 * a - 3 * b) * t + 3 * b - 6 * a) * t * t + 3 * a * t; };
+  double lo = 0, hi = 1;
+  for (int n = 0; n < 24; n++) (at(.25, .25, (lo + hi) / 2) < x ? lo : hi) = (lo + hi) / 2;
+  return at(.1, 1, lo);
+}
+
 struct Color { double r, g, b, a; };
 constexpr Color white(double a) { return {1, 1, 1, a}; }
 constexpr Color rgb(int r, int g, int b, double a = 1) { return {r / 255.0, g / 255.0, b / 255.0, a}; }
@@ -60,7 +67,7 @@ void Overlay::set(const Json &look) {
   if (look.text() == look_.text()) return;
   look_ = look;
   const Json &b = look_["bar"];
-  side_ = b["side"].s();
+  side_ = b["side"].s(), mac_ = look_["mac"].yes();
   buttons_.clear();
   for (const Json &x : b["buttons"].list()) buttons_.push_back({x["id"].s(), x["text"].s(), x["on"].yes(), x["off"].yes(), x.kind() == Json::Null});
   hot_ = down_ = -1;
@@ -74,7 +81,7 @@ void Overlay::size(int w, int h, double scale) {
 }
 
 double Overlay::shownBar(int64_t now) const {
-  const double t = std::clamp(double(now - moved_) / kSlide, 0.0, 1.0), e = 1 - (1 - t) * (1 - t) * (1 - t);
+  const double t = std::clamp(double(now - moved_) / kSlide, 0.0, 1.0), e = t >= 1 ? 1 : mac_ ? ease(t) : 1 - (1 - t) * (1 - t) * (1 - t);
   return from_ + ((barIn_ ? 1 : 0) - from_) * e;
 }
 void Overlay::toBar(bool in, int64_t now) {
@@ -153,7 +160,7 @@ void Overlay::build() {
   if (w_ < 1 || h_ < 1) return;
 
   if (const Json &wait = look_["wait"]; wait) {
-    const Ink text = fonts().text(wait["text"].s(), 16 * k, 1.4, false, int(std::min(w_ * 0.8, 460 * k)), false), word = fonts().text(wait["close"].s(), 13 * k, 1.3, false, 0, true);
+    const Ink text = fonts().text(wait["text"].s(), (mac_ ? 15 : 16) * k, 1.4, false, int(std::min(w_ * 0.8, 460 * k)), false), word = fonts().text(wait["close"].s(), 13 * k, 1.3, false, 0, true);
     const double icon = px(46), gap = px(14), bw = word.w + px(40), bh = word.h + px(16);
     const double w = std::max({icon, double(text.w), bw}), h = icon + gap + text.h + gap + px(4) + bh;
     Sheet s = sheet((w_ - w) / 2, (h_ - h) / 2, w, h, ++last_);
@@ -197,7 +204,8 @@ void Overlay::build() {
 
   if (buttons_.empty() || side_ == "none" || side_.empty()) return;
   const bool tall = side_ == "left" || side_ == "right";
-  const double pad = px(4), gap = px(4), blur = px(24);
+  const double pad = px(4), gap = px(4), blur = px(24), round = px(mac_ ? 12 : 8), corner = px(mac_ ? 8 : 4);
+  const Color letters = mac_ ? rgb(0xf2, 0xf2, 0xf7) : rgb(0xf3, 0xf3, 0xf3);
   std::vector<Ink> words;
   double w = 0, h = 0;
   for (const Button &b : buttons_) {
@@ -219,19 +227,20 @@ void Overlay::build() {
   bar_.y = side_ == "top" ? px(8) : side_ == "bottom" ? h_ - px(8) - bar_.h : std::round((h_ - bar_.h) / 2);
   barSheet_ = sheet(-blur, -blur, bar_.w + 2 * blur, bar_.h + 2 * blur, ++last_);
   Brush b{barSheet_};
-  b.shadow(blur, blur + px(6), bar_.w, bar_.h, px(8), blur, rgb(0, 0, 0, 0.35));
-  b.each(blur, blur, bar_.w, bar_.h, [&](uint32_t &d, double i, double j) { if (inside(i, j, blur, blur, bar_.w, bar_.h, px(8)) < 0) d = 0; }); // not under it
-  b.box(blur, blur, bar_.w, bar_.h, px(8), rgb(32, 32, 32, 0.85));
-  b.line(blur + 0.5, blur + 0.5, bar_.w - 1, bar_.h - 1, px(8), 1, white(0.08));
+  b.shadow(blur, blur + px(6), bar_.w, bar_.h, round, blur, rgb(0, 0, 0, 0.35));
+  b.each(blur, blur, bar_.w, bar_.h, [&](uint32_t &d, double i, double j) { if (inside(i, j, blur, blur, bar_.w, bar_.h, round) < 0) d = 0; }); // not under it
+  b.box(blur, blur, bar_.w, bar_.h, round, mac_ ? rgb(40, 40, 44, 0.82) : rgb(32, 32, 32, 0.85));
+  const double thin = mac_ ? 0.5 * k : 1;
+  b.line(blur + thin / 2, blur + thin / 2, bar_.w - thin, bar_.h - thin, mac_ ? round - thin / 2 : round, thin, white(mac_ ? 0.15 : 0.08));
   for (size_t n = 0; n < buttons_.size(); n++) {
     const Box &p = places_[n];
     const Button &x = buttons_[n];
     if (x.line) { b.box(blur + p.x, blur + p.y, p.w, p.h, 0, white(0.18)); continue; }
     const double dim = x.off ? 0.4 : 1;
     const bool on = x.id == "pin" ? pinned_ : x.on;
-    if (on) b.box(blur + p.x, blur + p.y, p.w, p.h, px(4), rgb(0, 0x67, 0xc0, dim));
-    else if (hot_ == int(n)) b.box(blur + p.x, blur + p.y, p.w, p.h, px(4), white(0.1 * dim));
-    b.ink(words[n], blur + p.x + std::round((p.w - words[n].w) / 2), blur + p.y + std::round((p.h - words[n].h) / 2), rgb(0xf3, 0xf3, 0xf3, dim));
+    if (on) b.box(blur + p.x, blur + p.y, p.w, p.h, corner, mac_ ? rgb(10, 132, 255, 0.9 * dim) : rgb(0, 0x67, 0xc0, dim));
+    else if (hot_ == int(n)) b.box(blur + p.x, blur + p.y, p.w, p.h, corner, white((mac_ ? 0.12 : 0.1) * dim));
+    b.ink(words[n], blur + p.x + std::round((p.w - words[n].w) / 2), blur + p.y + std::round((p.h - words[n].h) / 2), {letters.r, letters.g, letters.b, dim});
   }
 }
 

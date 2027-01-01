@@ -4835,4 +4835,12 @@
   "On: files go straight to the phone now": "On: files go straight to the phone now",
   "Not used for this connection: {error}": "Not used for this connection: {error}",
   "Over 200 MB, an Android phone joins this PC’s own Wi-Fi Direct network for the files only. Both stay on your Wi-Fi": "Over 200 MB, an Android phone joins this PC’s own Wi-Fi Direct network for the files only. Both stay on your Wi-Fi",
+  "120 fps": "120 fps",
+  "Sound quality": "聲音品質",
+  "Automatic is 128 kbps, and less while the network is slow.": "自動為 128 kbps，網路較慢時會更低。",
+  "Full, sharper text": "完整，文字更清晰",
+  "Full keeps coloured text sharp where the other computer can show it. It takes more of both computers.": "如果另一台電腦能夠顯示，「完整」可讓彩色文字保持清晰。兩台電腦的負擔都會更大。",
+  "TwinDesk, new": "TwinDesk，新",
+  "Sent by": "傳送方式",
+  "TwinDesk sends the picture over UDP on Wi-Fi: less delay when the network is busy. Needs TwinDesk on the phone. Where it can’t, scrcpy takes over. For windows opened from now on.": "TwinDesk 在 Wi-Fi 上透過 UDP 傳送畫面：網路忙碌時延遲更低。手機上需要有 TwinDesk。無法使用時由 scrcpy 接替。對此後開啟的視窗生效。",
 });

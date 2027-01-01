@@ -1,7 +1,7 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
 // Several computers and their connections to each other, C++ and today's JavaScript in every mix: what each one says
 // happened and what its pages would show has to be the same.
-// WS_MODULE=<folder of ws> node engine/test/hub.js <program> [only this] [seed]
+// WS_MODULE=<folder of ws> node engine/test/hub.js <program> [only this, or -] [seed] [mac: between Macs]
 'use strict';
 
 const assert = require('assert');
@@ -9,7 +9,7 @@ const cp = require('child_process');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-const [program, only, given] = process.argv.slice(2);
+const [program, only, given, here = 'linux'] = process.argv.slice(2);
 const seed = Number(given) || Math.floor(Date.now() / 1000) % 1000000;
 const base = fs.mkdtempSync(path.join(os.tmpdir(), 'tdhub-'));
 const sleep = (ms) => new Promise((ok) => setTimeout(ok, ms));
@@ -76,14 +76,17 @@ const TESTS = {
     for (const x of [a, b, c]) say(await full(x));
     assert.strictEqual((await a.ask('select', 'chosen', { id: 'c' }))[1], true); assert.strictEqual((await a.ask('select', 'chosen', { id: 'nobody' }))[1], false);
     say(await a.view());
-    // Each in its role: as the host what's said is turned round, from both sides.
+    // Each in its role: as the host what's said is turned round, from both sides. Today's Mac turns it round as the guest instead: the same
+    // between the two, not inside.
     for (const [x, y] of [[a, b], [b, a], [b, c], [c, b]]) {
-      for (const m of [{ t: 'x', n: 1 }, { t: 'stream.info', name: 'q', width: 8, height: 6, audio: true }, { t: 'rtc.offer', sdp: 'o' }, { t: 'rtc2.offer', kind: 'screen', width: 3, height: 2, sdp: 'p' }, { t: 'audio.policy', dir: 'm2w', accept: true }, { t: 'app.list' }, { t: 'mesh.intro.reply', req: 'made up' }, { t: 'mesh.intro.grant', macId: y.id }, { t: 'end' }]) say(await x.ask('send', 'sent', { id: y.id, m }));
+      for (const m of [{ t: 'x', n: 1 }, { t: 'stream.info', name: 'q', width: 8, height: 6, audio: true }, { t: 'rtc.offer', sdp: 'o' }, { t: 'rtc2.offer', kind: 'screen', width: 3, height: 2, sdp: 'p' }, { t: 'audio.policy', dir: 'm2w', accept: true }, { t: 'app.list' }, { t: 'mesh.intro.reply', req: 'made up' }, { t: 'mesh.intro.grant', macId: y.id }, { t: 'end' }].filter((m) => here !== 'mac' || !/^(stream|rtc2?|audio)\./.test(m.t))) say(await x.ask('send', 'sent', { id: y.id, m }));
       await y.until('the last', () => y.log.some((l) => l[0] === 'message' && l[1] === x.id && l[2].t === 'end'));
     }
     say(await a.ask('send', 'sent', { id: 'nobody', m: { t: 'x' } }));
     // One goes: another is selected; it comes back by itself.
-    c.p.kill('SIGKILL'); await c.exit; await Promise.all([a.up('b'), b.up('a')]); say(await a.view()); say(await b.view());
+    c.p.kill('SIGKILL'); await c.exit; await Promise.all([a.up('b'), b.up('a')]);
+    const gone = (x) => x.shows('c gone', (v) => v.peers.some((p) => p.id === 'c' && p.state === 'waiting')); // for a moment it may still be there through the other
+    say(await gone(a)); say(await gone(b));
   },
   async 'a chain, not joined: the far end is known through the middle'(mk, say) {
     const a = mk('a'), b = mk('b'), c = mk('c');
@@ -112,9 +115,9 @@ const TESTS = {
   },
 };
 
-async function run(name, kinds) {
+async function run(name, kinds, here) {
   const all = [], said = [];
-  const mk = (id, sys = 'linux') => { const c = new Computer(kinds[all.length % kinds.length], id, sys); all.push(c); return c; };
+  const mk = (id, sys = here) => { const c = new Computer(kinds[all.length % kinds.length], id, sys); all.push(c); return c; };
   try {
     await TESTS[name](mk, (v) => said.push(plain(v)));
     // In the order it happened, for each device by itself: two devices' may cross.
@@ -128,11 +131,11 @@ async function run(name, kinds) {
 (async () => {
   let bad = 0;
   await Promise.all(Object.keys(TESTS).filter((t) => !only || only === '-' || t.includes(only)).map(async (t) => {
-    const today = run(t, ['js']);
+    const today = run(t, ['js'], here);
     const mixes = [['c'], ...[['c', 'js', 'js'], ['js', 'c', 'js'], ['js', 'js', 'c']].filter((_, k) => k === seed % 3 || only), ];
     await today.catch(() => {});
     for (const m of mixes) {
-      try { const mine = await run(t, m), was = await today, d = parts(mine, was); if (d) throw new Error(d); assert.deepStrictEqual(mine, was); console.log(`ok   ${t} [${m}]`); } catch (e) { bad++; console.log(`FAIL ${t} [${m}] (seed ${seed})\n${String(e.message).slice(0, 5000)}`); }
+      try { const mine = await run(t, m, here), was = await today, d = parts(mine, was); if (d) throw new Error(d); assert.deepStrictEqual(mine, was); console.log(`ok   ${t} [${m}]`); } catch (e) { bad++; console.log(`FAIL ${t} [${m}] (seed ${seed})\n${String(e.message).slice(0, 5000)}`); }
     }
   }));
   fs.rmSync(base, { recursive: true, force: true });

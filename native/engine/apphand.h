@@ -22,7 +22,7 @@ public:
     std::function<std::string()> me;       // this computer's name
     std::function<std::string()> received; // where files that come go
     std::function<void(const std::string &dir, int64_t until)> redirect; // … or there for a while; "": not any more
-    std::function<FileDrop &(const std::string &id)> sending;
+    std::function<FileSender &(const std::string &id)> sending;
     std::function<std::string(const std::string &id)> name; // a device's; "": it isn't known, or there's none
     std::function<bool(const std::string &id)> connected;   // "": the one that's selected
     std::function<Json()> addresses;                        // our own
@@ -50,6 +50,7 @@ public:
   void welcome(const std::string &id);
   void phoneSaid(const Json &m); // cam.capture
   void state(const filemenu::Peers &computers, const filemenu::Peers &all); // with every push; written only when they're others
+  void qr(const std::vector<std::string> &paths) { queue(paths); } // Finder's Share by QR code
   void menu();     // settings.app.menu changed
   void language();
 

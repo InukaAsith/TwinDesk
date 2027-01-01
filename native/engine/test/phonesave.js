@@ -34,10 +34,10 @@ function look(at) {
 let trail = [], steps = 0;
 let apart = false; // a file was begun as a second went by: the two may have it under another second, and so under another number
 const named = (x) => (apart ? x.replace(/then \d+(?=\.)/g, 'then') : x);
-const both = async (say, s, there = s) => {
+const second = () => Math.floor(Date.now() / 1000);
+const both = async (say, s, there = s, at = second()) => { // at: before today's did it
   steps++;
   trail.push(s);
-  const second = () => Math.floor(Date.now() / 1000), at = second();
   child.stdin.write(JSON.stringify(there) + '\n');
   await tick(); await tick();
   const l = await lines.next();
@@ -66,13 +66,13 @@ async function saves() {
   js.e.clipboard.writeImage = () => {}; js.e.clipboard.write = () => {}; js.e.clipboard.writeBuffer = () => {};
   const step = async (s) => {
     said = [];
-    const [w, a, b, c] = s;
+    const [w, a, b, c] = s, at = second();
     if (w === 'shot') { const buf = Buffer.from(a, 'hex'), n = said.length; js.handle(1, { t: 'shot', save: true, png: new Uint8Array(buf) }); if (said.length > n) { const l = said.splice(n); copy(buf); said.push(...l); } }
     else if (w === 'begin') js.handle(a, { t: 'rec', begin: true, id: b, ext: c });
     else if (w === 'part') js.handle(a, { t: 'rec', id: b, part: new Uint8Array(Buffer.from(c, 'hex')) });
     else if (w === 'end') js.handle(a, { t: 'rec', id: b, end: true });
     else if (w === 'closed') js.closed(a);
-    await both(() => plain(said), s);
+    await both(() => plain(said), s, s, at);
   };
   await both(() => [], ['save', homes[1], name]);
   for (let k = 5 + int(25); k > 0; k--) {

@@ -257,7 +257,7 @@
   }
   addEventListener('error', (e) => {
     if (e.message) post('log', 3, `Uncaught ${e.message} (${e.filename || ''}:${e.lineno || 0})`);
-    else if (e.target && e.target !== window) post('log', 3, `Not loaded: ${e.target.src || e.target.href || e.target.tagName}`);
+    else if (e.target && e.target !== window && !(e.target.getAttribute && e.target.getAttribute('src') === '')) post('log', 3, `Not loaded: ${e.target.src || e.target.href || e.target.tagName}`); // an empty src (Messages' picture to send, none picked) has nothing to load
   }, true);
   addEventListener('unhandledrejection', (e) => post('log', 3, 'Uncaught (in promise) ' + line([e.reason])));
 

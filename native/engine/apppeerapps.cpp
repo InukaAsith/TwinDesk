@@ -89,6 +89,37 @@ int AppPeerApps::open() const {
   for (auto &u : units_) n += int(std::count_if(u.windows.begin(), u.windows.end(), [](auto &x) { return !x.second.info["popup"]; }));
   return n;
 }
+Json AppPeerApps::docked() const {
+  Json l = Json::List{};
+  for (auto &u : units_) {
+    std::map<S, Json> open;
+    for (auto &[id, w] : u.windows) if (!w.info["popup"] && w.info["id"].kind() == Json::String) {
+      Json &o = open[w.info["id"].s()];
+      if (!o) o = Json{{"key", u.id + "\n" + w.info["id"].s()}, {"id", w.info["id"]}, {"name", w.title}, {"icon", ""}, {"titles", Json::List{}}};
+      o.ref("titles").push(w.info["title"].s());
+    }
+    if (open.empty()) continue;
+    const Json v = u.apps->view();
+    for (auto &a : v["apps"].list()) if (const auto o = open.find(a["id"].s()); o != open.end()) o->second.set("name", a["name"]), o->second.set("icon", a["icon"]);
+    for (auto &o : open) l.push(o.second);
+  }
+  return l;
+}
+void AppPeerApps::docked(const S &key, const S &what, int n) {
+  for (auto &u : units_) {
+    std::vector<std::pair<Id, Window *>> l;
+    for (auto &[id, w] : u.windows) if (!w.info["popup"] && u.id + "\n" + w.info["id"].s() == key) l.push_back({id, &w});
+    if (l.empty()) continue;
+    if (what == "quit") {
+      for (auto &x : l) u.apps->send(Json{{"t", "papp.close"}, {"wid", x.first}});
+      return;
+    }
+    Window *pick = what == "focus" ? n >= 0 && size_t(n) < l.size() ? l[size_t(n)].second : nullptr
+                                   : std::max_element(l.begin(), l.end(), [](auto &a, auto &b) { return a.second->front < b.second->front; })->second;
+    if (pick && pick->child) pick->child->say({{"op", "front"}});
+    return;
+  }
+}
 void AppPeerApps::launch(const Json &app) {
   if (auto u = unit(h_.selected())) u->apps->launch(app);
 }
@@ -272,7 +303,11 @@ void AppPeerApps::said(Unit &u, Id id, const Json &m) {
     u.windows.erase(id);
     return u.apps->gone(id);
   }
-  if (say.is("focus")) return u.apps->focus(id, m["on"].yes());
+  if (say.is("focus")) {
+    if (m["on"]) w.front = p_.loop.now();
+    u.apps->focus(id, m["on"].yes());
+    return h_.front ? h_.front() : void();
+  }
   if (say.is("place")) {
     const Json was = std::exchange(w.at, m);
     w.system = std::strtod(m["window"].s().c_str(), nullptr);

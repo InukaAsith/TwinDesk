@@ -4834,4 +4834,12 @@
   "On: files go straight to the phone now": "On: files go straight to the phone now",
   "Not used for this connection: {error}": "Not used for this connection: {error}",
   "Over 200 MB, an Android phone joins this PC’s own Wi-Fi Direct network for the files only. Both stay on your Wi-Fi": "Over 200 MB, an Android phone joins this PC’s own Wi-Fi Direct network for the files only. Both stay on your Wi-Fi",
+  "120 fps": "120 fps",
+  "Sound quality": "ਆਵਾਜ਼ ਦੀ ਗੁਣਵੱਤਾ",
+  "Automatic is 128 kbps, and less while the network is slow.": "ਆਟੋਮੈਟਿਕ 128 kbps ਹੈ, ਅਤੇ ਨੈੱਟਵਰਕ ਹੌਲੀ ਹੋਣ 'ਤੇ ਘੱਟ।",
+  "Full, sharper text": "ਪੂਰਾ, ਵਧੇਰੇ ਸਾਫ਼ ਲਿਖਤ",
+  "Full keeps coloured text sharp where the other computer can show it. It takes more of both computers.": "ਪੂਰਾ ਰੰਗਦਾਰ ਲਿਖਤ ਨੂੰ ਸਾਫ਼ ਰੱਖਦਾ ਹੈ ਜੇ ਦੂਜਾ ਕੰਪਿਊਟਰ ਇਸਨੂੰ ਦਿਖਾ ਸਕੇ। ਇਹ ਦੋਵਾਂ ਕੰਪਿਊਟਰਾਂ 'ਤੇ ਵੱਧ ਭਾਰ ਪਾਉਂਦਾ ਹੈ।",
+  "TwinDesk, new": "TwinDesk, ਨਵਾਂ",
+  "Sent by": "ਭੇਜਣ ਵਾਲਾ",
+  "TwinDesk sends the picture over UDP on Wi-Fi: less delay when the network is busy. Needs TwinDesk on the phone. Where it can’t, scrcpy takes over. For windows opened from now on.": "TwinDesk Wi-Fi 'ਤੇ ਤਸਵੀਰ UDP ਰਾਹੀਂ ਭੇਜਦਾ ਹੈ: ਨੈੱਟਵਰਕ ਰੁੱਝਿਆ ਹੋਵੇ ਤਾਂ ਘੱਟ ਦੇਰੀ। ਫ਼ੋਨ 'ਤੇ TwinDesk ਚਾਹੀਦਾ ਹੈ। ਜਿੱਥੇ ਇਹ ਨਾ ਕਰ ਸਕੇ, ਉੱਥੇ scrcpy ਕਰਦਾ ਹੈ। ਹੁਣ ਤੋਂ ਖੁੱਲ੍ਹਣ ਵਾਲੀਆਂ ਵਿੰਡੋਆਂ ਲਈ।",
 });

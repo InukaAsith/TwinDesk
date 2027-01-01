@@ -14,7 +14,7 @@ template <class S> Json socket(const std::shared_ptr<S> &s, int64_t now, int64_t
   if (s->quiet.since) q = Json{{"since", ago(now, s->quiet.since)}, {"probe", s->quiet.probe != 0}, {"peerIdle", s->quiet.peer}};
   return Json{{"transport", s->ble ? "ble" : "ip"}, {"address", s->address}, {"rxAgo", ago(now, rx)}, {"txAgo", ago(now, tx)}, {"pingAgo", ago(now, s->lastPing)}, {"queued", s->ws ? int64_t(s->ws->buffered()) : 0}, {"open", s->ws && s->ws->open()}, {"quiet", q}};
 }
-bool wayland() {
+[[maybe_unused]] bool wayland() {
   const char *t = getenv("XDG_SESSION_TYPE"), *w = getenv("WAYLAND_DISPLAY");
   return (t && std::string(t) == "wayland") || (w && *w);
 }
@@ -27,6 +27,8 @@ AppDebug::AppDebug(AppPart part, Hooks h) : p_(std::move(part)), h_(std::move(h)
   DebugLocal::System s;
 #ifdef _WIN32
   s.platform = "win32", s.scripts = p_.app / ".." / "windows" / "scripts";
+#elif defined(__APPLE__)
+  s.platform = "darwin";
 #else
   s.platform = "linux", s.wayland = wayland();
 #endif

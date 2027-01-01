@@ -176,7 +176,7 @@ private:
   bool bridged(const std::string &id) const { return !id.empty() && h_.phoneOf(id); }
   Side sideTo(const std::string &id) const; // the side that leads there
   bool select(const std::string &id);
-  void send(const std::string &id, const Json &m) { h_.send(id, m); }
+  void send(const std::string &id, const Json &m) { h_.send(id, lanes_.cross(id, m)); }
   void setBle(bool on);
   void bleCheck(const std::string &id);
   void linkedNow(bool on, bool tell, bool ble = false) { h_.linked(on, tell, ble); }

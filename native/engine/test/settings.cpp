@@ -8,6 +8,10 @@ int main() {
   for (std::string line; std::getline(std::cin, line);) {
     Json m;
     if (!Json::parse(line, m)) return std::cerr << "a bad line\n", 1;
+    if (m.at(0).is("mac")) {
+      std::cout << settings::mac(m.at(1)).text() << "\n";
+      continue;
+    }
     const bool win = m.at(0).is("win");
     Json s = settings::normalize(m.at(1), win);
     if (m.list().size() < 3) std::cout << s.text() << "\n";

@@ -159,7 +159,7 @@ struct KvmInput::There {
       if (paths.empty()) return std::nullopt;
       MeshKvm::Drag d;
       d.id = std::to_string(input.loop().now()) + "-" + std::to_string(++drags), d.count = int(paths.size());
-      prepared = {paths, to};
+      prepared = {paths, mesh && o.os == MeshKvm::Mac && to.empty() ? mesh->partner() : to};
       return d;
     };
     h.begin = [this](const MeshKvm::Drag &d) {
@@ -252,6 +252,7 @@ struct KvmInput::There {
 
   void know(State s) {
     std::swap(state, s); // s: as it was
+    if (one && state.arming != s.arming) state.arming ? one->dragArming() : one->dragStarted();
     if (!layout) return;
     const auto same = [](const Device &a, const Device &b) { return a.connected == b.connected && a.mesh == b.mesh && a.online == b.online && a.endsChain == b.endsChain; };
     const bool map = s.devices.size() != state.devices.size() || std::any_of(state.devices.begin(), state.devices.end(), [&](const auto &x) {
@@ -303,16 +304,20 @@ void KvmInput::shutdown(std::function<void()> then) {
 LanePtr KvmInput::lane(Json &field) {
   LanePtr l;
   input_.ask([&] { l = input_.lane(), field = l->helloField(); });
+  if (field.kind() == Json::Object) field.set("cross", 1); // the crossing goes on the lane too (Lane::cross)
   return field.kind() == Json::Null ? nullptr : l;
 }
 LanePtr KvmInput::offer(const Json &il, const std::string &ip, Json &field) {
   LanePtr l;
-  input_.ask([&] { l = there_->pool.offer(il, ip, field); });
+  input_.ask([&] {
+    l = there_->pool.offer(il, ip, field);
+    if (l && il["cross"].is(1)) l->crossings(true), field.set("cross", 1);
+  });
   return l;
 }
 bool KvmInput::accept(const LanePtr &l, const Json &il, const std::string &ip) {
   bool ok = false;
-  if (l) input_.ask([&] { ok = l->accept(il, ip); });
+  if (l) input_.ask([&] { ok = l->accept(il, ip), l->crossings(il["cross"].is(1)); });
   return ok;
 }
 std::shared_ptr<KvmInput::Line> KvmInput::line(const std::string &id) {

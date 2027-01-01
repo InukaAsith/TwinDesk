@@ -8,6 +8,8 @@
 #include "words.h"
 #ifdef __linux__
 #include "inputaccess_linux.h"
+#endif
+#ifndef _WIN32
 #include "startlogin.h"
 #endif
 
@@ -35,7 +37,8 @@ public:
   void start();
   void looked(); // the window opens: Task Manager can turn the start at login off
   void show(const Json &state); // the icons, by the state the page gets
-  bool event(const Json &m);    // e: tray
+  bool event(const Json &m);    // e: tray, or the Mac's menu: its menu bar
+  void title(const std::string &text) { if (tray_) p_.window.send("tray.title", Json{{"id", tray_}, {"text", text}, {"mono", true}}); } // the Mac: beside the icon
   void themed();                // light or dark changed
   void state(Json &o) const;    // its part of it; helper: why it can't run, or ""
   bool call(const std::string &name, const Json &a);
@@ -47,8 +50,12 @@ public:
 
 private:
   void icon();
+  void bar(const Json &menu);
   void playing(const Json &view);
   void login(bool on);
+#ifdef __APPLE__
+  void oldLogin();
+#endif
   void note(std::string text, bool again);
   std::string image(const std::string &file) { return h_.picture(file); }
   template <class F> auto mine(F f) { return [alive = alive_, f = std::move(f)](const auto &...a) { if (*alive) f(a...); }; }
@@ -60,11 +67,13 @@ private:
 #ifdef __linux__
   startlogin::Linux login_;
   mutable std::unique_ptr<InputAccess> input_;
+#elif defined(__APPLE__)
+  startlogin::Mac login_;
 #endif
-  tray::Shown shown_, mediaShown_;
+  tray::Shown shown_, mediaShown_, barShown_;
   int tray_ = 0, media_ = 0;
   bool connected_ = false, light_ = false, startup_ = false;
-  std::string menu_, tip_, icon_, mediaMenu_, inputNote_;
+  std::string menu_, bar_, tip_, icon_, mediaMenu_, inputNote_;
   std::shared_ptr<bool> alive_ = std::make_shared<bool>(true);
 };
 

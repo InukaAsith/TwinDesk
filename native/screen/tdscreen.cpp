@@ -14,6 +14,8 @@
 //                       too, and says place (screen.h)
 //                       A Mac's apps cut out of its screen: told {op:'cuts', list: [{wid, x, y, w, h, title}]}, {op:'dress', wid, width, height, aspect,
 //                       w, h, px, app, start, name, ico}, hide; says cut {wid, what: made|closed, x, y, pixels} (where it is) and app.focus {wid}
+//   tdscreen take       a phone's own screen: told {op:'take', key, ip, port}; says ready, video {data} (base64, one whole picture as the
+//                       phone packed it) and failed
 //   tdscreen camera     a web device's camera: told rtc.offer, rtc.ice, stream.stop and {op:'camera', vcam, rotate, mirror};
 //                       says rtc.answer, rtc.ice, line {state}, preview {jpeg} (base64, 12 a second) and, while vcam is
 //                       on, ring {name} once and frame {n} up to 30 a second: where in it the picture is (camring.h, camout.h)
@@ -26,6 +28,8 @@
 #include "../engine/js.h"
 #include "../engine/json.h"
 #include "camout.h"
+#include "here.h"
+#include "pace.h"
 #include "picture.h"
 #include "rtc.h"
 #include "screen.h"
@@ -35,7 +39,9 @@
 #include "linux/kde.h"
 #include "linux/portal.h"
 #endif
+#include <algorithm>
 #include <atomic>
+#include <deque>
 #include <iostream>
 #include <mutex>
 
@@ -95,7 +101,7 @@ public:
     o.display = uint32_t(m["display"].num());
     o.x = m["x"].i(), o.y = m["y"].i(), o.w = m["w"].i(), o.h = m["h"].i();
     o.width = m["width"].i(), o.height = m["height"].i(), o.fps = std::clamp(m["fps"].i(60), 1, 240), o.h265 = m["h265"].yes() && !m["kdeParent"];
-    o.capture = m["capture"].s();
+    o.capture = m["capture"].s(), o.colors = m["colors"].is("full");
     o.portal = m["portal"].s(), o.picked = m["sourceId"].s(); // Wayland's
     if (m["t"].is("start")) {
       o.follow = true;
@@ -114,16 +120,19 @@ public:
       }
     }
     const double most = std::clamp(m["mbps"].num(20), 1.0, 500.0) * 1e6;
-    if (!keyOf(m, key) || !(tds_ = tds_open(1, key, 0, o.fps, most, 1e6, most, tds_callbacks{}))) {
+    if (!keyOf(m, key) || !(tds_ = tds_open(1, key, 0, o.fps, most, 1e6, most, hears()))) {
       fail("line", "no socket");
       return;
     }
+    line_to_ = tds_;
+    tds_here(tds_, here().c_str());
     To to(tds_);
     if (m["strict"].yes()) to.strict = true, tds_strict(tds_); // TwinDesk without Node.js
     share_ = Share::start(to, o);
     message(Json{{"t", "inset"}, {"inset", m["inset"]}});
     if (m["audioLabel"]) {
       sound_ = std::make_unique<ScreenSoundOut>(m["audioLabel"].s(), [t = tds_](int64_t, const uint8_t *d, size_t n) { tds_sound(t, d, n); });
+      sound_->kbps(m["soundKbps"].i());
       if (!sound_->on()) sound_.reset();
     }
     tell({{"say", "ready"}, {"port", int(tds_port(tds_))}});
@@ -142,17 +151,36 @@ public:
   void tick() override {
     if (!tds_ || over_) return;
     const auto line = tds_get_stats(tds_);
+    if (full_.exchange(false)) share_->colors();
     const auto st = share_->stats();
     const std::string err = share_->error();
     if (!err.empty()) return fail("capture", err);
     if (line_.dead(line)) return fail("line", line_.up ? "the other side has gone" : "the line didn’t come up");
     if (!live_ && line_.up && st.encoded) live_ = true, tell({{"say", "live"}});
-    if (live_ && ++ticks_ % 10 == 0)
+    if (sound_) sound_->line(line.rate);
+    if (live_ && ++ticks_ % 10 == 0) {
+      char to[64] = ""; // where it sends to just now: the home network, or Tailscale
+      tds_where(tds_, to, sizeof to);
       tell({{"say", "stats"}, {"captured", st.captured}, {"encoded", st.encoded}, {"left", st.left}, {"encodeMs", st.encodeMs}, {"hardware", st.hardware}, {"how", st.how}, {"codec", st.codec == 2 ? "H.265" : "H.264"},
-        {"mbps", line.rate / 1e6}, {"rtt", line.rtt_ms}, {"loss", line.loss}, {"restarts", double(line.restarts)}, {"paused", double(line.paused_ms)}, {"width", st.width}, {"height", st.height}});
+        {"mbps", line.rate / 1e6}, {"rtt", line.rtt_ms}, {"loss", line.loss}, {"restarts", double(line.restarts)}, {"paused", double(line.paused_ms)}, {"width", st.width}, {"height", st.height}, {"to", to}});
+    }
   }
 
 private:
+  // What the viewer says on TdStream's own way: {"t":"pace","fps":60}, its decoder is behind (pace.h); {"t":"colors"}, it shows 4:4:4.
+  tds_callbacks hears() {
+    tds_callbacks cb{};
+    cb.ctx = this;
+    cb.message = [](void *c, const uint8_t *d, size_t n) {
+      Json x;
+      auto *own = static_cast<TdsSending *>(c);
+      tds *t = own->line_to_;
+      if (!t || !Json::parse(std::string(reinterpret_cast<const char *>(d), n), x)) return;
+      if (x["t"].is("pace")) tds_fps(t, x["fps"].num());
+      if (x["t"].is("colors")) own->full_ = true; // tick() passes it on
+    };
+    return cb;
+  }
   void tell(Json m) {
     if (session_) m.set("session", session_);
     say_(m);
@@ -164,8 +192,10 @@ private:
   const Say say_;
   const Json session_;
   tds *tds_ = nullptr;
+  std::atomic<tds *> line_to_{nullptr}; // the same, for its own thread
   std::unique_ptr<Share> share_;
   std::unique_ptr<ScreenSoundOut> sound_;
+  std::atomic<bool> full_{false};
   Line line_;
   bool live_ = false, over_ = false, cut_ = false; // cut_: its invisible border is cut off here
   int ticks_ = 0;
@@ -259,7 +289,9 @@ public:
         case Hand::Down: return say({{"t", "in.md"}, {"x", h.x}, {"y", h.y}, {"b", h.button}});
         case Hand::Up: return say({{"t", "in.mu"}, {"x", h.x}, {"y", h.y}, {"b", h.button}});
         case Hand::Wheel: return say({{"t", "in.wh"}, {"dx", h.x}, {"dy", h.y}});
-        case Hand::KeyDown: return say({{"t", "in.kd"}, {"code", h.code}});
+        case Hand::KeyDown:
+          if (h.mods >= 0) return say({{"t", "in.kd"}, {"code", h.code}, {"mods", h.mods}}); // one whose key-up never came is let go of there
+          return say({{"t", "in.kd"}, {"code", h.code}});
         case Hand::KeyUp: return say({{"t", "in.ku"}, {"code", h.code}});
         case Hand::Focus: case Hand::Blur: return say({{"say", "focus"}, {"on", h.what == Hand::Focus}});
       }
@@ -268,8 +300,9 @@ public:
       if (!strcmp(what, "focus")) return say({{"t", "app.focus"}, {"wid", double(wid)}});
       say({{"say", "cut"}, {"wid", double(wid)}, {"what", what}, {"x", r.x}, {"y", r.y}, {"pixels", r.pixels}});
     });
-    view_->decoded = [this](uint32_t, int w, int h) {
+    view_->decoded = [this](uint32_t at, int w, int h) {
       bool first, began;
+      done(at);
       {
         std::lock_guard<std::mutex> l(m_);
         pictures_++;
@@ -337,6 +370,23 @@ public:
   }
 
 private:
+  // How long the decoder takes with each picture, and so how many it manages (pace.h).
+  void came(uint32_t at) {
+    std::lock_guard<std::mutex> l(paceM_);
+    const uint64_t now = clockUs();
+    pace_.in(now), under_.emplace_back(at, now);
+    if (under_.size() > 600) under_.pop_front();
+  }
+  void done(uint32_t at) {
+    std::lock_guard<std::mutex> l(paceM_); // held to the end: leave() closes the line only without it
+    const auto it = std::find_if(under_.begin(), under_.end(), [&](const auto &u) { return u.first == at; });
+    if (it == under_.end()) return;
+    const int fps = pace_.out(clockUs(), it->second);
+    under_.erase(under_.begin(), it + 1);
+    if (fps < 0 || !says_) return;
+    const std::string m = Json{{"t", "pace"}, {"fps", fps}}.text();
+    tds_message(says_, reinterpret_cast<const uint8_t *>(m.data()), m.size());
+  }
   void join(const Json &m) {
     leave(), view_->clear();
     uint8_t key[32];
@@ -347,6 +397,7 @@ private:
       auto *v = static_cast<Viewer *>(c);
       v->bytes_ += n;
       if (n > 1) v->codec_ = d[0], v->keys_ += d[1] != 0;
+      v->came(at);
       if (v->view_->frame(d, n, at)) return;
       if (tds *t = v->rx_) tds_key(t);
       std::lock_guard<std::mutex> l(v->m_);
@@ -363,6 +414,17 @@ private:
     }
     line_ = {};
     bytes_ = keys_ = 0;
+    {
+      std::lock_guard<std::mutex> l(paceM_);
+      says_ = tds_;
+    }
+    tds_here(tds_, here().c_str());
+#ifdef __linux__
+    if (!app_) { // the whole picture: what's cut out of it, and what others get of it, is 4:2:0
+      const std::string can = Json{{"t", "colors"}}.text();
+      tds_message(tds_, reinterpret_cast<const uint8_t *>(can.data()), can.size());
+    }
+#endif
     if (app_) view_->input(true);
     say({{"say", "ready"}, {"session", session_.load()}, {"port", int(tds_port(tds_))}});
   }
@@ -380,6 +442,10 @@ private:
   void leave() {
     if (app_) view_->input(false);
     watching_.reset(), rtc_ = false;
+    {
+      std::lock_guard<std::mutex> l(paceM_);
+      says_ = nullptr, pace_ = {}, under_.clear();
+    }
     if (tds_) tds_close(tds_); // after it no callback runs
     tds_ = nullptr, rx_ = nullptr;
     sound_.end();
@@ -398,12 +464,46 @@ private:
   Line line_;
   int ticks_ = 0;
   std::mutex m_;
+  std::mutex paceM_;
+  Pace pace_;
+  tds *says_ = nullptr; // the line, while it's open
+  std::deque<std::pair<uint32_t, uint64_t>> under_; // in the decoder: its stamp, and when it came
   std::atomic<uint64_t> bytes_{0}, keys_{0}; // TdStream's, as the next
   std::atomic<uint8_t> codec_{0};
   bool blank_ = false; // no picture of it yet
   bool waiting_ = false; // in a session: its pictures count
   int w_ = 0, h_ = 0, pictures_ = 0, refused_ = 0;
   std::unique_ptr<View> view_; // last: its thread uses all of the above
+};
+
+// A phone's own screen (engine/phonetake.h): its pictures as they come, for the engine.
+class Taker {
+public:
+  ~Taker() { if (tds_) tds_close(tds_); }
+  bool over() const { return over_; }
+  void line(const std::string &text) {
+    Json m;
+    uint8_t key[32];
+    if (!Json::parse(text, m) || !m["op"].is("take") || tds_) return;
+    tds_callbacks cb{};
+    cb.frame = [](void *, uint32_t, uint32_t, uint32_t, const uint8_t *d, size_t n) {
+      say({{"say", "video"}, {"data", js::base64(std::string_view(reinterpret_cast<const char *>(d), n))}});
+    };
+    if (!keyOf(m, key) || !(tds_ = tds_open(0, key, 0, 0, 0, 0, 0, cb)) || !tds_peer(tds_, m["ip"].c(), uint16_t(m["port"].i()))) return fail("no socket");
+    line_ = {};
+    tds_here(tds_, here().c_str());
+    say({{"say", "ready"}, {"port", int(tds_port(tds_))}});
+  }
+  void tick() {
+    if (!tds_ || over_) return;
+    if (line_.dead(tds_get_stats(tds_))) fail(line_.up ? "the other side has gone" : "the line didn’t come up");
+  }
+
+private:
+  void fail(const char *why) { over_ = true, say({{"say", "failed"}, {"error", why}}); }
+  tds *tds_ = nullptr;
+  Line line_;
+  bool over_ = false;
 };
 
 // A web device's camera: shared/web/webrecv-renderer.js with vcam-feed.js.
@@ -494,11 +594,14 @@ int main(int argc, char **argv) {
   } else if (what == "portal") {
     return runPortal();
 #endif
+  } else if (what == "take") {
+    Taker t;
+    runProgram([&](const std::string &l) { t.line(l); }, [&] { t.tick(); }, [&] { return t.over(); });
   } else if (what == "camera") {
     Camera c;
     runProgram([&](const std::string &l) { c.line(l); }, [] {}, [] { return false; });
   } else {
-    std::cerr << "tdscreen monitors | share | view | camera\n";
+    std::cerr << "tdscreen monitors | share | view | take | camera\n";
     return 2;
   }
   return 0;

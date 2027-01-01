@@ -10,7 +10,7 @@ namespace td {
 
 namespace {
 #ifdef _WIN32
-constexpr bool kWin = true;
+constexpr bool kWin = true, kMac = false;
 std::string program() { // which one listens: the firewall's rules are for it
   std::wstring b(32768, 0);
   b.resize(GetModuleFileNameW(nullptr, b.data(), DWORD(b.size())));
@@ -21,8 +21,21 @@ bool lightBar() {
   DWORD v = 0, n = sizeof v;
   return RegGetValueW(HKEY_CURRENT_USER, L"Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize", L"SystemUsesLightTheme", RRF_RT_REG_DWORD, nullptr, &v, &n) == ERROR_SUCCESS && v == 1;
 }
+#elif defined(__APPLE__)
+constexpr bool kWin = false, kMac = true;
+// mac/login.js: the app itself, in the menu bar only; its own LaunchAgent beside a TwinDesk that's installed.
+std::string entry(const std::string &name) {
+  std::string f = startlogin::Mac::file(), n;
+  for (const char c : name) n += c == ' ' ? '-' : char(tolower(uint8_t(c)));
+  return f.substr(0, f.rfind('/') + 1) + "org.macshare.mac." + n + ".plist";
+}
+startlogin::Command starts(const std::string &self, const Json &args) {
+  startlogin::Command c{self};
+  for (const Json &a : args.list()) c.push_back(a.s());
+  return c.push_back("--hidden"), c;
+}
 #else
-constexpr bool kWin = false;
+constexpr bool kWin = false, kMac = false;
 // Beside a TwinDesk that's installed: its entry stays its own.
 std::string entry(const std::string &name) {
   std::string f = startlogin::Linux::file(), n;
@@ -39,7 +52,7 @@ startlogin::Command starts(const std::string &self, const Json &args) {
 
 AppSystem::AppSystem(AppPart part, Hooks h) : p_(std::move(part)), h_(std::move(h)),
   words_((p_.app / ".." / "shared" / "lang").u8string(), Words::pick(p_.settings()["ui"]["language"].s(), p_.system()["locale"].s()))
-#ifdef __linux__
+#ifndef _WIN32
   , login_(entry(h_.name), starts(h_.self, h_.args))
 #endif
 {
@@ -49,7 +62,7 @@ AppSystem::AppSystem(AppPart part, Hooks h) : p_(std::move(part)), h_(std::move(
 #ifdef _WIN32
   f.ps = ps::real(p_.loop), f.exe = program();
   f.scripts = std::filesystem::weakly_canonical(p_.app / "scripts").u8string();
-#else
+#elif defined(__linux__)
   f.run = runner(p_.loop);
   f.kept = [this] { return h_.read("firewall.json"); };
   f.keep = [this](const Json &v) { h_.write("firewall.json", v); };
@@ -67,7 +80,7 @@ std::function<std::vector<std::string>()> AppSystem::command(const std::string &
   return [helper] { return std::vector<std::string>{helper}; };
 #endif
 }
-std::function<std::string()> AppSystem::canRun(const std::string &helper) {
+std::function<std::string()> AppSystem::canRun([[maybe_unused]] const std::string &helper) {
 #ifdef __linux__
   return [a = std::make_shared<InputAccess>(nullptr, helper.substr(0, helper.rfind('/')))] { return a->blocker(); };
 #else
@@ -79,20 +92,28 @@ void AppSystem::start() {
 #ifdef __linux__
   login_.refresh(), startup_ = login_.on();
   if (const std::string n = input_->note(); !n.empty()) p_.log("[helper] " + n);
-#else
+#elif defined(_WIN32)
   light_ = lightBar();
+#else
+  startup_ = login_.on();
+  if (const bool on = p_.settings()["app"]["openAtLogin"].yes(); on != startup_ && !h_.self.empty()) login(on); // a copy that moved: set again
+#ifdef __APPLE__
+  else if (on) oldLogin(); // the login item of a TwinDesk before the LaunchAgent
+#endif
 #endif
   connected_ = false, icon();
   for (const char *c : {"", "-connected"}) if (kWin) image(tray::icon(p_.settings()["ui"]["tray"].s(), light_, *c)); // asked for while starting, kept after
   tray_ = p_.number();
   if (!p_.window.ask("tray.new", Json{{"id", tray_}, {"icon", image(icon_)}})) tray_ = 0, p_.log("No tray here");
+#ifndef __APPLE__ // the Mac's asks by itself
   firewall_->check();
+#endif
 }
 
 // ---- the tray ----
 
 void AppSystem::icon() {
-  const std::string &style = p_.settings()["ui"]["tray"].s(), file = kWin ? tray::icon(style, light_, connected_) : style == "plain" ? "tray-plain.png" : "tray.png";
+  const std::string &style = p_.settings()["ui"]["tray"].s(), file = kWin ? tray::icon(style, light_, connected_) : kMac ? "trayTemplate@2x.png" : style == "plain" ? "tray-plain.png" : "tray.png";
   if (file == icon_) return;
   icon_ = file;
   if (tray_) p_.window.send("tray.icon", Json{{"id", tray_}, {"icon", image(file)}});
@@ -110,10 +131,16 @@ void AppSystem::show(const Json &s) {
   if (!tray_) return;
   connected_ = tray::connected(s), icon();
   if (const std::string tip = "TwinDesk: " + tray::status(s, words_); tip != tip_) tip_ = tip, p_.window.send("tray.tip", Json{{"id", tray_}, {"text", tip}});
-  const Json menu = tray::menu(tray::model(h_.facts(Json{{"s", s}, {"settings", p_.settings()}, {"off", p_.settings()["modules"]["off"]}}), words_, kWin ? "win" : "linux", h_.several), words_);
+  const Json model = tray::model(h_.facts(Json{{"s", s}, {"settings", p_.settings()}, {"off", p_.settings()["modules"]["off"]}}), words_, kWin ? "win" : kMac ? "mac" : "linux", h_.several), menu = tray::menu(model, words_);
+  if (kMac) bar(tray::menuBar(model, words_));
   const std::string t = menu.text(); // only when it changed: a new one closes an open one on some of Linux' desktops
   if (t == menu_) return;
   menu_ = t, p_.window.send("tray.menu", Json{{"id", tray_}, {"items", shown_.wire(menu)}});
+}
+
+// The Mac's menu bar, also what makes ⌘C, ⌘V, ⌘W and ⌘Q work in our windows.
+void AppSystem::bar(const Json &menu) {
+  if (const std::string t = menu.text(); t != bar_) bar_ = t, p_.window.send("app.menu", Json{{"items", barShown_.wire(tray::roled(menu), true)}});
 }
 
 // Audio › Media icon in the tray: there while something plays, or was paused a moment ago.
@@ -139,6 +166,10 @@ void AppSystem::playing(const Json &view) {
 }
 
 bool AppSystem::event(const Json &m) {
+  if (m["e"].is("menu")) {
+    if (const Json what = barShown_.clicked(m["item"].i())) h_.act(what);
+    return true;
+  }
   const int id = m["id"].i(), item = m["item"].i();
   if (media_ && id == media_) {
     if (item) { if (const Json what = mediaShown_.clicked(item)) h_.media(what.at(1).s()); }
@@ -198,8 +229,16 @@ void AppSystem::looked() {
   startup_ = login_.on();
 #endif
 }
+#ifdef __APPLE__
+void AppSystem::oldLogin() { // it opened the window: off (login.js dropLoginItem)
+  p_.window.call("app.logins", Json{{"path", h_.self}}, mine([this](const Json &v) { if (v["openAtLogin"].yes()) p_.window.send("app.login", Json{{"on", false}}); }));
+}
+#endif
 void AppSystem::login(bool on) {
   if (h_.self.empty()) return;
+#ifdef __APPLE__
+  oldLogin();
+#endif
 #ifdef _WIN32
   p_.window.send("app.login", Json{{"path", h_.self}, {"args", Json::List{"--hidden"}}, {"on", on}});
 #else

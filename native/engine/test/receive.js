@@ -219,7 +219,7 @@ async function same(today, what) {
     b = { ...shown(st, 'cpp', today.name), disk: disk('cpp') };
     // Let go at once, today's come to their places in any order: the same ones then, whichever was last.
     if (/^release/.test(String(what).split('; ').pop())) today.any = true;
-    if (today.any) for (const s of [a, b]) { s.recent = byText(s.recent); if (s.view.last) s.view.last = 'one of them'; s.said = byText(s.said.map((l) => JSON.parse(l)).map((l) => (l[0] === 'show' && l[1].length === 1 ? ['show', path.win32.dirname(l[1][0])] : l))); }
+    if (today.any) for (const s of [a, b]) { s.recent = byText(s.recent); if (s.view.recent) s.view.recent = byText(s.view.recent); if (s.view.last) s.view.last = 'one of them'; s.said = byText(s.said.map((l) => JSON.parse(l)).map((l) => (l[0] === 'show' && l[1].length === 1 ? ['show', path.win32.dirname(l[1][0])] : l))); }
     try { assert.deepStrictEqual(b, a); return true; } catch (er) { e = er; }
     if (Date.now() > end) break;
     await sleep(8);
@@ -354,7 +354,8 @@ async function storm(k, name) {
   x = (Number(seed) + k) * 104729 + 5;
   await fresh(name);
   const good = new Set(), theirs = new Map(), said1 = [];
-  for (let round = 0; round < 6; round++) {
+  const came = async () => (await ask('state')).sent.filter((m) => m.t === 'file.done' && m.ok).length;
+  for (let round = 0; round < 6 || (round < 14 && await came() <= 20); round++) { // more rounds where a slow disk brought little
     const files = [];
     for (let b = 0; b < 4; b++) {
       const count = 1 + rnd(12), single = !rnd(4);
@@ -377,6 +378,8 @@ async function storm(k, name) {
       if (!rnd(200)) await ask('progress', { batch: 'x' });
     }
     await ask('release');
+    // Every other round a slow disk gets to its end; the others, and mostly the last, are cut off with files still on their way.
+    if (round % 2 === 0 || round > 5) for (const end = Date.now() + 10000; Date.now() < end && Object.keys(disk('cpp')).some((p) => /part$/.test(p)); await sleep(20));
   }
   await ask('closed');
   await ask('cancelDrag');
@@ -389,15 +392,18 @@ async function storm(k, name) {
   walk(D.cpp);
   const full = (p) => p.replace(/^~/, HOME.cpp);
   const okd = st.sent.filter((m) => m.t === 'file.done' && m.ok);
+  const why = {};
+  for (const m of st.sent) if (m.t === 'file.done' && !m.ok) { const w = String(m.error).replace(/'[^']*'/g, '…'); why[w] = (why[w] || 0) + 1; }
   const paths = okd.map((m) => full(m.path));
   try {
     assert.deepStrictEqual([left, wrong], [[], []], 'left lying, or half there');
     assert.strictEqual(new Set(paths).size, paths.length, 'two files in one place');
     for (const p of paths) assert.ok(fs.existsSync(p), `${p} was said to be there`);
     for (const [p, h] of theirs) assert.strictEqual(sha(fs.readFileSync(p)), h, `${p} was written over`);
-    assert.ok(okd.length > 20, `only ${okd.length} arrived`);
+    assert.ok(okd.length > 20, `only ${okd.length} arrived: ${JSON.stringify(why)}`);
     assert.strictEqual(st.live.length, 0);
   } catch (e) { bad++; log(`FAIL storm ${name} ${Number(seed) + k}: ${e.message.slice(0, 1500)}`); }
+  if (process.env.WHY) log(name, Number(seed) + k, okd.length, 'arrived', JSON.stringify(why), (st.sent.find((m) => m.t === 'file.done' && !m.ok && !/cancel|disconnect|paused/.test(m.error)) || {}).error);
   return [okd.length, n, said1.length];
 }
 

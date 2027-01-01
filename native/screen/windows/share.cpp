@@ -5,6 +5,7 @@
 #include "../gate.h"
 #include "../picture.h"
 #include "../screen.h"
+#include "../settle.h"
 #include "../windowcapture.h"
 #include "wgc.h"
 #include "win.h"
@@ -627,6 +628,8 @@ private:
     int broken = 0;
     const auto gap = std::chrono::microseconds(1000000 / opt_.fps);
     auto turn = std::chrono::steady_clock::now(), due = turn;
+    Settle settle;
+    bool again = false; // nothing changed: the same, only better
     std::vector<uint8_t> out;
     while (!stop_) {
       std::this_thread::sleep_until(turn);
@@ -636,16 +639,19 @@ private:
         if (s.w != oldW || s.h != oldH) opened = waiting = false;
       }
       // Also while one waits: what goes out when there's room is the screen as it is then.
-      if ((!opt_.window || !waiting) && s.changed(waiting ? 1 : 50)) {
+      if ((!opt_.window || !waiting) && s.changed(waiting ? 1 : settle.wait(clockUs()))) {
+        const bool was = again; // one that only was to be better is no loss
+        settle.moved(clockUs()), again = false;
         const auto now = std::chrono::steady_clock::now();
         if (!waiting || now >= due) { // each move of the pointer is a change: one picture a turn counts, not a thousand
           std::lock_guard<std::mutex> l(m_);
           stats_.captured++;
-          stats_.left += waiting; // the one before it never went
+          stats_.left += waiting && !was; // the one before it never went
           due = now + gap;
         }
         waiting = true;
       }
+      if (!waiting && opened && settle.due(clockUs())) waiting = again = true;
       if (!waiting) continue;
       size_t bytes = 0;
       bool key = false;
@@ -653,13 +659,14 @@ private:
         std::this_thread::sleep_for(std::chrono::milliseconds(1));
         continue;
       }
-      turn = std::max(turn + gap, std::chrono::steady_clock::now() - gap);
+      turn = std::max(again ? turn : turn + gap, std::chrono::steady_clock::now() - gap); // the same once more takes no turn: a change may come any moment
       const uint32_t bps = uint32_t(std::min<uint64_t>(uint64_t(bytes) * 8 * uint64_t(opt_.fps), 400000000));
       if (!opened) {
         if (!openEncoder(e, s, bps)) return gate_.failed(key), fail("no video encoder");
         opened = key = true;
       }
       const uint64_t began = clockUs();
+      if (again) s.at = began;
       s.compose();
       out.clear();
       putHead(out, e.codec, false, w_, h_);
@@ -671,7 +678,8 @@ private:
         if (++broken > 3) return fail("the encoder stopped");
         continue;
       }
-      waiting = false;
+      waiting = again = false;
+      settle.sent(clockUs(), opt_.fps, out.size(), bytes);
       if (out.size() <= kHead) {
         if (!key) gate_.failed(false);
         continue; // it comes with the next one

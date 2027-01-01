@@ -8,6 +8,7 @@ namespace {
 Scrcpy::Hooks hooks(PhoneViews::ShowHooks h, ShowTo to, std::vector<std::string> relays, std::function<bool()> opus) {
   Scrcpy::Hooks s;
   s.size = std::move(h.size), s.closed = std::move(h.closed), s.video = std::move(to.video), s.audio = std::move(to.audio), s.log = std::move(to.log), s.line = std::move(to.line), s.relays = std::move(relays);
+  s.take = std::move(to.take), s.host = std::move(to.host);
   s.audioCodec = [codec = std::move(to.audioCodec), raw = std::move(h.noOpus), opus = std::move(opus)](uint32_t c) {
     if (codec) codec(c);
     if (c <= 1 && opus() && raw) raw();

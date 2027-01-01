@@ -4842,4 +4842,12 @@
   "On: files go straight to the phone now": "On: files go straight to the phone now",
   "Not used for this connection: {error}": "Not used for this connection: {error}",
   "Over 200 MB, an Android phone joins this PC’s own Wi-Fi Direct network for the files only. Both stay on your Wi-Fi": "Over 200 MB, an Android phone joins this PC’s own Wi-Fi Direct network for the files only. Both stay on your Wi-Fi",
+  "120 fps": "120 fps",
+  "Sound quality": "איכות הצליל",
+  "Automatic is 128 kbps, and less while the network is slow.": "אוטומטי הוא 128 kbps, ופחות כשהרשת איטית.",
+  "Full, sharper text": "מלא, טקסט חד יותר",
+  "Full keeps coloured text sharp where the other computer can show it. It takes more of both computers.": "מלא שומר על טקסט צבעוני חד במקום שהמחשב השני יכול להציג אותו. זה מעמיס יותר על שני המחשבים.",
+  "TwinDesk, new": "TwinDesk, חדש",
+  "Sent by": "נשלח על ידי",
+  "TwinDesk sends the picture over UDP on Wi-Fi: less delay when the network is busy. Needs TwinDesk on the phone. Where it can’t, scrcpy takes over. For windows opened from now on.": "TwinDesk שולח את התמונה ב-UDP דרך ה-Wi-Fi: פחות השהיה כשהרשת עמוסה. דורש TwinDesk בטלפון. היכן שאינו יכול, scrcpy מחליף אותו. לחלונות שייפתחו מעכשיו.",
 });

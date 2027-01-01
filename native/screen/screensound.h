@@ -14,11 +14,16 @@ constexpr int kScreenSoundMs = 10; // in one packet
 class ScreenSoundOut {
 public:
   ScreenSoundOut(const std::string &what, SoundEncoder::Out out);
+  // The picture's rate (bits a second): the sound takes a few percent of the line and no more. TdStream sends each packet three
+  // times over, so it's three times these.
+  void line(double bps) { if (!fixed_) enc_.bitrate(bps >= 5e6 ? 128000 : bps >= 2.5e6 ? 96000 : 64000); }
+  void kbps(int v) { if ((fixed_ = v > 0)) enc_.bitrate(std::clamp(v, 32, 256) * 1000); } // chosen: whatever the line is
   bool on() const { return stream_ != nullptr; } // it may still fail: then it's silent, the picture goes on
 
 private:
   std::unique_ptr<SoundSystem> system_;
   SoundEncoder enc_;
+  bool fixed_ = false;
   std::unique_ptr<SoundStream> stream_; // last: its thread uses the encoder
 };
 

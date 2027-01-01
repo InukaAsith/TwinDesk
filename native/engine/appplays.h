@@ -70,7 +70,14 @@ public:
   AppWake(const AppPart &p, Hooks h);
 
   void welcome(const AppPeer &c);
-  bool message(const Json &m, const AppPeer &from) { return m["t"].is("wol.info") && (wake_.learn(from.deviceId, from.name, from.os, m), true); }
+  bool message(const Json &m, const AppPeer &from) {
+    if (!m["t"].is("wol.info")) return false;
+    Json x = m;
+#ifdef __APPLE__ // mac/wake.js: one that doesn't say where it is is where it's connected from
+    if (x["address"].s().empty()) x.set("address", from.address);
+#endif
+    return wake_.learn(from.deviceId, from.name, from.os, x), true;
+  }
   bool call(const std::string &name, const Json &a); // wakePeer, setWake, checkWake
   bool wake(const std::string &id) { return wake_.wake(id); }
   void power(const std::string &what);
