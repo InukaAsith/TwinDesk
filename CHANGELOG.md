@@ -11,6 +11,22 @@ Everyone who sent code, reported a problem or tested is thanked under their vers
 
 ## Unreleased
 
+Bugs from the issues and pull requests that TwinDesk 4 still had:
+
+- **Linux on Wayland:** the pointer goes over all your monitors again, not over one of 1920 × 1080 (#183).
+- **Windows with a VPN on:** TwinDesk reaches the devices on your own network, also when the VPN takes that network's route (#1008, #1009 by [@Furqan136](https://github.com/Furqan136)).
+- **Phone apps:** a lock screen that only needs a swipe is opened before the app's window starts (#894, #1002 by [@anonysoul](https://github.com/anonysoul)).
+- **Messages:** picture messages' previews read right in every script on Android (#916, #1001 by [@anonysoul](https://github.com/anonysoul)), and search in Calls and
+  Messages finds accented names with plain letters (#1023, #1025 by [@HaseebUllahButt](https://github.com/HaseebUllahButt)).
+- **Now playing on Windows** follows the player that plays, and no longer empties when the look at it fails (#915, #1026 by [@Gianlu1107](https://github.com/Gianlu1107)).
+- **Deck:** a slider stays where you let it go, on Android and iPhone (#686).
+- **Dragging a folder to a Mac** that has one of that name with something in it says so; the files in it stay as they are (#932).
+- **Fixes** by [@r1shabhsharma05](https://github.com/r1shabhsharma05): #991 to #1000.
+- **Mac:** Caps Lock comes home with the pointer with one device, and *Uses the whole edge* and the Flick preview with files work.
+- **Screen from a Mac's window:** "Reconnecting…" goes as soon as the connection is back.
+- **Updates:** a release taken back while it was downloading isn't installed.
+- **Deck's GitHub token** is still there after a restart. A computer that rang for two minutes tells the other device that it stopped.
+
 ## Released
 
 ## 3.6.6

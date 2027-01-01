@@ -35,6 +35,13 @@ function plain(v, room) {
   if (Array.isArray(v)) return v.map((x) => plain(x, room));
   return { dict: Object.keys(v).map((k) => [plain(k, { n: 1 }), plain(v[k], room)]) };
 }
+// A name that's a whole number (a spoilt byte may make one) comes first in JavaScript, by its size. The order means nothing in a plist.
+function ordered(v) {
+  if (Array.isArray(v)) return v.map(ordered);
+  if (!v || typeof v !== 'object' || !Array.isArray(v.dict)) return v;
+  const whole = (k) => /^(0|[1-9]\d{0,9})$/.test(k) && Number(k) < 2 ** 32 - 1, l = v.dict.map(([k, x]) => [k, ordered(x)]);
+  return { dict: [...l.filter(([k]) => whole(k)).sort((p, q) => p[0] - q[0]), ...l.filter(([k]) => !whole(k))] };
+}
 const text = () => pick(['', 'a', 'name', 'Zoë', '日本', '😀 x', 'x'.repeat(rnd(40)), 'streams', 'é'.repeat(20)]);
 function value(d) {
   switch (rnd(d > 3 ? 7 : 9)) {
@@ -72,9 +79,9 @@ async function pure() {
     p.stdin.write(JSON.stringify(['plist', hex(b)]) + '\n');
     const a = JSON.parse((await lines.next()).value);
     // Whole numbers that came as reals or in 16 bytes are written back as what they came as here; today's forgets.
-    const same = (x, y) => { x = JSON.stringify(x).replace(/\{"n":"(-?\d+)"\}/g, '$1').replace(/\{"big":"(-?\d{1,15})"\}/g, '$1').replace(/\{"n":"(-?[\d.]+e\+\d+)"\}/g, (m, n) => JSON.stringify(Number(n))); y = JSON.stringify(y).replace(/\{"n":"(-?\d+)"\}/g, '$1').replace(/\{"big":"(-?\d{1,15})"\}/g, '$1').replace(/\{"n":"(-?[\d.]+e\+\d+)"\}/g, (m, n) => JSON.stringify(Number(n))); return x === y; };
+    const same = (x, y) => { x = JSON.stringify(x).replace(/\{"n":"(-?\d+)"\}/g, '$1').replace(/\{"big":"(-?\d+)"\}/g, (m, n) => (BigInt(Number(n)) === BigInt(n) ? String(Number(n)) : m)).replace(/\{"n":"(-?[\d.]+e\+\d+)"\}/g, (m, n) => JSON.stringify(Number(n))); y = JSON.stringify(y).replace(/\{"n":"(-?\d+)"\}/g, '$1').replace(/\{"big":"(-?\d+)"\}/g, (m, n) => (BigInt(Number(n)) === BigInt(n) ? String(Number(n)) : m)).replace(/\{"n":"(-?[\d.]+e\+\d+)"\}/g, (m, n) => JSON.stringify(Number(n))); return x === y; };
     if (js === 'bad' || a === 'bad') { if (js !== a && !(a === 'bad' && /"dict"/.test(JSON.stringify(js)))) fail('plist ' + hex(b), js, a); continue; }
-    if (!same(js[0], a[0])) fail('plist ' + hex(b), js[0], a[0]);
+    if (!same(js[0], ordered(a[0]))) fail('plist ' + hex(b), js[0], a[0]);
     if (a[1] && js[1] && !same(plain(bplist.parse(Buffer.from(a[1], 'hex')), { n: 3000 }), plain(bplist.parse(Buffer.from(js[1], 'hex')), { n: 3000 }))) fail('written plist ' + hex(b), js[1], a[1]);
   }
   for (let k = 0; k < scenes * 5; k++) { // written the same, byte for byte

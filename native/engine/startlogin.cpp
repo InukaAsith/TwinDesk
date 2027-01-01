@@ -30,11 +30,23 @@ std::string escaped(const std::string &s) {
   for (const char c : s) c == '&' ? o += "&amp;" : c == '<' ? o += "&lt;" : c == '>' ? o += "&gt;" : o += c;
   return o;
 }
-bool line(const std::string &text, const char *what) { // /^what$/m
-  const size_t n = std::strlen(what);
-  for (size_t at = text.find(what); at != std::string::npos; at = text.find(what, at + 1)) {
-    const auto edge = [&](size_t k) { return text[k] == '\n' || text[k] == '\r'; };
-    if ((at == 0 || edge(at - 1)) && (at + n == text.size() || edge(at + n))) return true;
+// A line "key=value". Spaces around the = and a CRLF ending are still the same key to who reads a desktop file (PR 991).
+bool line(const std::string &text, const std::string &key, const std::string &value) {
+  const auto blank = [](char c) { return c == ' ' || c == '\t'; };
+  for (size_t at = 0; at < text.size();) {
+    size_t end = text.find_first_of("\r\n", at);
+    if (end == std::string::npos) end = text.size();
+    size_t k = at + key.size();
+    if (k < end && text.compare(at, key.size(), key) == 0) {
+      while (k < end && blank(text[k])) k++;
+      if (k < end && text[k] == '=') {
+        for (k++; k < end && blank(text[k]);) k++;
+        size_t e = end;
+        while (e > k && blank(text[e - 1])) e--;
+        if (text.compare(k, e - k, value) == 0) return true;
+      }
+    }
+    at = end + 1;
   }
   return false;
 }
@@ -68,7 +80,7 @@ std::string Linux::file() { return (env("XDG_CONFIG_HOME").empty() ? env("HOME")
 bool Linux::on() const {
   if (!places::taken(file_)) return false;
   const std::string t = places::read(file_);
-  return !line(t, "Hidden=true") && !line(t, "X-GNOME-Autostart-enabled=false");
+  return !line(t, "Hidden", "true") && !line(t, "X-GNOME-Autostart-enabled", "false");
 }
 std::string Linux::set(bool on) const {
   if (!on) return places::remove(file_), "";

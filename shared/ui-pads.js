@@ -149,6 +149,10 @@
     };
   };
 
+  // Share screen's way to the controllers: the phone's Gamepad page with a phone, else the Controller page.
+  UI.padShortcut = () => UI.card(t('Gamepad'), [UI.row(t('Play with a controller'), t('Use a phone as the gamepad, or share a controller between computers.'),
+    [UI.button(t('Open'), () => UI.go(phoneShown(UI.state || {}) ? 'gamepad' : 'controller'), 'small')])], { cls: 'keep-on' });
+
   UI.tab({
     id: 'controller',
     group: 'More',

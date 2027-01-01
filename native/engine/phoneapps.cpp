@@ -1,5 +1,6 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
 #include "phoneapps.h"
+#include "phonelock.h"
 #include "js.h"
 #include <algorithm>
 #include <cmath>
@@ -277,6 +278,8 @@ void startUser(std::shared_ptr<Start> s) {
 }
 } // namespace
 
+static void open(const std::shared_ptr<Start> &s);
+
 void start(Start with) {
   struct Run : Start { // over when nothing of it is left
     explicit Run(Start s) : Start(std::move(s)) {}
@@ -284,6 +287,17 @@ void start(Start with) {
   };
   const std::shared_ptr<Start> s = std::make_shared<Run>(std::move(with));
   if (!s->live()) return;
+  if (!s->display || !s->shell || !s->wait) return open(s);
+  // A lock screen without a PIN still keeps an app away from its own display: it's swiped away first (#894).
+  const phonelock::Shell sh{s->shell, s->wait};
+  phonelock::state(sh, [s, sh](std::optional<phonelock::State> is) {
+    if (!s->live()) return;
+    if (!is || !is->locked || is->secure) return open(s);
+    phonelock::unlock(sh, "", [s](const std::string &) { if (s->live()) open(s); });
+  });
+}
+
+static void open(const std::shared_ptr<Start> &s) {
   const size_t at = s->app.rfind('@');
   if (at != std::string::npos && at + 1 < s->app.size() && std::all_of(s->app.begin() + long(at) + 1, s->app.end(), digit)) return startUser(s);
   // HyperOS and MIUI open an app that scrcpy starts as a small floating window: there it's started full screen through adb.

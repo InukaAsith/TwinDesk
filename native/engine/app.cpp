@@ -412,10 +412,16 @@ private:
     Helper::Options ho;
     helperFile_ = fs::weakly_canonical(helper).u8string();
     ho.command = AppSystem::command(helperFile_), ho.canRun = AppSystem::canRun(helperFile_);
+    if (kWin || kMac) ho.command = [c = ho.command] { // not the mouse's: it goes without what only that one needs
+      auto v = c();
+      v.push_back("--beside");
+      return v;
+    };
     ho.log = [this](const std::string &s) { log(s); };
     helper_ = std::make_unique<Helper>(loop_, ho);
     helper_->onReady.push_back([this] {
       log("Mouse and keys: ready"), push();
+      tellScreens();
       if (quickWifi_) helper_->send("wifiLowLatency", Json{{"on", true}}); // one that started again forgot it
     });
     helper_->onExit.push_back([this] { push(); });
@@ -3420,6 +3426,22 @@ private:
     if (guest()) for (const Json &x : out_(m)) server_->sendToClient(x);
     else if (link_ && link_->authed()) link_->send(m);
   }
+  // Linux's helper on Wayland, ours or the Full KVM service's, can't ask the compositor for the monitors: without these the pointer stays on
+  // one of 1920 × 1080 (#183). On X11 it asks X and lets them go.
+  void tellScreens() {
+    if (kWin || kMac || !helper_) return;
+    std::string l;
+    for (const Json &d : sys_["displays"].list()) {
+      const Json &b = d["bounds"];
+      if (!l.empty()) l += ";";
+      for (const char *k : {"x", "y", "width", "height"}) l += std::to_string(b[k].i()) + ",";
+      l += d["primary"].yes() ? "1" : "0";
+    }
+    if (l.empty()) return;
+    if (l != toldScreens_) log("Monitors (x,y,w,h,primary): " + l); // where the pointer may go is only what this says
+    toldScreens_ = l;
+    helper_->send("screens", Json{{"list", l}});
+  }
   Json monitors() const {
     Json l = Json::List{};
     for (const Json &d : sys_["displays"].list()) {
@@ -3755,20 +3777,21 @@ private:
     return l;
   }
 #endif
-  // Memory nobody uses any more goes back to the system, a moment later and only with no window. (Windows does so by itself.)
+  // Memory nobody uses any more goes back to the system, a moment later and only with no window.
   void giveBack() {
-#ifndef _WIN32
     if (trim_ < 0) return;
     loop_.cancel(trim_), trim_ = loop_.after(5000, [this] {
       trim_ = 0;
       if (win_) return;
-#ifdef __APPLE__
+#ifdef _WIN32
+      HEAP_OPTIMIZE_RESOURCES_INFORMATION o{HEAP_OPTIMIZE_RESOURCES_CURRENT_VERSION, 0};
+      HeapSetInformation(nullptr, HeapOptimizeResources, &o, sizeof o);
+#elif defined(__APPLE__)
       malloc_zone_pressure_relief(nullptr, 0);
 #else
       malloc_trim(0);
 #endif
     });
-#endif
   }
   void listening(const std::string &fp) {
     hostError_.clear();
@@ -3872,9 +3895,7 @@ private:
 #ifdef __APPLE__
     spaces_.reset();
 #endif
-#ifndef _WIN32
     loop_.cancel(trim_), trim_ = -1;
-#endif
     if (helper_) helper_->stop();
     fclip_.reset(), fm_.reset(), clip_.reset(), clipAll_.reset(), board_.reset(), loopback_.reset(), local_.reset(), discovery_.reset();
     lane_ = nullptr;
@@ -4587,7 +4608,7 @@ private:
       if (k != grabbed_.end()) std::function<void()>(k->second)();
       return;
     }
-    if (e == "displays") return sys_.set("displays", m["list"]), kvm_->displays(monitors()), eachScreens([](Screens &x) { x.findMonitors(); }), plug_ ? plug_->displaysChanged() : void(), tellPlugins("displays"), push();
+    if (e == "displays") return sys_.set("displays", m["list"]), tellScreens(), kvm_->displays(monitors()), eachScreens([](Screens &x) { x.findMonitors(); }), plug_ ? plug_->displaysChanged() : void(), tellPlugins("displays"), push();
     for (const auto &[id, a] : macApps_) if (a && a->event(m)) return;
     if (pages_ && pages_->event(m)) return;
     if (e == "shelf") return void(shelf_ && shelf_->event(m));
@@ -5213,11 +5234,15 @@ private:
     if (!port() || l.list().empty()) return Json{{"url", ""}, {"why", l.list().empty() ? "No network" : "Starting…"}};
     std::string at;
     for (size_t k = 0; k < l.list().size() && k < 4; k++) at += (k ? "," : "") + l.at(k).s();
+    // Its Tailscale address last: a phone tries each in turn, so the same code pairs away from this network too.
+    if (!settings_["net"]["tailscale"].is(false))
+      for (const Iface &i : Ifaces::list(true))
+        if (tailnet::is(i.address) && i.address.find(':') == std::string::npos && ("," + at + ",").find("," + i.address + ",") == std::string::npos) { at += "," + i.address; break; }
     return Json{{"url", "twindesk://pair?id=" + pagePercent(device_["id"].s(), "-_.*") + "&n=" + pagePercent(device_["name"].s(), "-_.*") + "&a=" + pagePercent(at, "-_.*") + "&p=" + std::to_string(port()) + "&k=" + qr_}, {"until", qrUntil_}};
   }
   void link(const std::string &k) { // about.js LINKS
     static const std::map<std::string, std::string> links{{"portfolio", "https://inukaasith.com"}, {"github", "https://github.com/InukaAsith/TwinDesk"}, {"releases", "https://github.com/InukaAsith/TwinDesk/releases"},
-      {"licence", "https://github.com/InukaAsith/TwinDesk/blob/main/LICENSE"}, {"siteDownload", "https://twindesk.org/#download"}, {"siteIphone", "https://twindesk.org/#iphone"}, {"siteAndroid", "https://twindesk.org/#android"}, {"phoneLink", "ms-phone:"}};
+      {"licence", "https://github.com/InukaAsith/TwinDesk/blob/main/LICENSE"}, {"siteDownload", "https://twindesk.org/#download"}, {"siteIphone", "https://twindesk.org/#iphone"}, {"siteAndroid", "https://twindesk.org/#android"}, {"tailscale", "https://tailscale.com/download"}, {"phoneLink", "ms-phone:"}};
     const auto x = links.find(k);
     if (x != links.end()) window_->send("open", Json{{"url", x->second}});
     else if (k == "logs") window_->send("open", Json{{"path", (data_ / "logs").u8string()}});
@@ -5307,9 +5332,7 @@ private:
   int64_t linkUntil_ = 0;
 #endif
   Loop &loop_;
-#ifndef _WIN32
   int trim_ = 0;
-#endif
 #ifdef __APPLE__
   host::Tools finder_{loop_};
 #endif
@@ -5392,6 +5415,7 @@ private:
 #endif
   bool webExtends_ = false; // it's a web device's
   [[maybe_unused]] bool vddLooked_ = false, quickWifi_ = false;
+  std::string toldScreens_; // tellScreens()
   std::map<std::string, std::unique_ptr<Screens>> screens_; // by device; one at a time: ""
   std::unique_ptr<Board> board_;
   std::unique_ptr<ClipOne> clip_;
