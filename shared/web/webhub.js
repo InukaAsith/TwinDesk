@@ -70,7 +70,7 @@ const { MdnsHost, ipv4s } = require('./mdnshost.js');
 const { WebPush } = require('./webpush.js');
 const { AppsBus } = require('./appsbus.js');
 const { PluginNet } = require('./pluginnet.js');
-const { capName } = require('../received.js');
+const { capName, placeFile } = require('../received.js');
 const { ifaceFor, kindOf, isUsbLink, refreshPorts } = require('../lantype.js');
 
 // ws: beside shared/ in a build (app/node_modules); in a checkout, the platform app's own.
@@ -554,8 +554,7 @@ class WebHub extends EventEmitter {
     let name = u.searchParams.get('name') || '';
     const type = String(req.headers['content-type'] || '').split(';')[0].trim().toLowerCase();
     if (!path.extname(name) && EXT[type]) name = (name || `From ${dev.name} ${new Date().toISOString().slice(0, 19).replace(/[T:]/g, '-')}`) + EXT[type];
-    const dest = freeName(dir, name);
-    const part = dest + '.twindesk-part';
+    const part = path.join(dir, `.${crypto.randomBytes(12).toString('hex')}.twindesk-part`);
     // Large chunks: the hub shares Electron's main thread; fewer, bigger writes keep it near the link's speed.
     const out = fs.createWriteStream(part, { highWaterMark: 4 << 20 });
     let size = 0;
@@ -570,19 +569,19 @@ class WebHub extends EventEmitter {
     out.on('error', fail);
     out.on('finish', () => {
       if (req.aborted) return;
-      fs.rename(part, dest, (e) => {
-        if (e) return fail(e);
-        res.writeHead(200, { 'Content-Type': 'application/json' });
-        res.end(JSON.stringify({ ok: true, name: path.basename(dest), size }));
-        const item = this._chatAdd(dev.id, { from: 'phone', kind: drop ? 'drop' : 'files', file: { name: path.basename(dest), size, path: dest } });
-        if (drop) this.say(`Drop from ${dev.name}`, path.basename(dest));
-        else this.onReceived([dest], dev, item);
-        // A photo (Drop or Files) also goes onto this computer's clipboard as a picture, to paste
-        // anywhere with ⌘V / Ctrl+V, when the device's clipboard is allowed here.
-        if (this.onImage && this.allow(dev).clipIn && /\.(jpe?g|png|gif|webp|heic|heif|bmp|tiff?)$/i.test(dest)) {
-          try { this.onImage(dest, dev); } catch (e) { console.warn('[web] picture to clipboard:', e.message); }
-        }
-      });
+      // Concurrent uploads can have the same name. Choose and place it in one turn.
+      const dest = freeName(dir, name);
+      try { placeFile(part, dest); } catch (e) { return fail(e); }
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify({ ok: true, name: path.basename(dest), size }));
+      const item = this._chatAdd(dev.id, { from: 'phone', kind: drop ? 'drop' : 'files', file: { name: path.basename(dest), size, path: dest } });
+      if (drop) this.say(`Drop from ${dev.name}`, path.basename(dest));
+      else this.onReceived([dest], dev, item);
+      // A photo (Drop or Files) also goes onto this computer's clipboard as a picture, to paste
+      // anywhere with ⌘V / Ctrl+V, when the device's clipboard is allowed here.
+      if (this.onImage && this.allow(dev).clipIn && /\.(jpe?g|png|gif|webp|heic|heif|bmp|tiff?)$/i.test(dest)) {
+        try { this.onImage(dest, dev); } catch (e) { console.warn('[web] picture to clipboard:', e.message); }
+      }
     });
   }
 
