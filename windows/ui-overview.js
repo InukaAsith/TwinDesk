@@ -318,7 +318,7 @@ UI.tab({
       if (fk !== foundKey) {
         foundKey = fk;
         let focus = null;
-        const rows = s.found.flatMap((dev) => {
+        const rows = UI.foundOnce(s.found, known).flatMap((dev) => {
           const isKnown = known.has(dev.id);
           const online = dev.id === live;
           const st = dev.os === 'android' || dev.os === 'ios' ? null : rowState(s, dev, online); // a phone has its own card

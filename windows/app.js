@@ -188,7 +188,7 @@
     if (UI.focusSidebar) UI.focusSidebar(s); // one device at the top, the others nearby in a line (shared/ui-focus.js)
     UI.webTiles($('webdevs'), s, (devId) => {
       UI.webDev = devId;
-      show(devId ? (current && current.def.web ? current.def.id : 'wd-overview') : 'web', true);
+      show('wd-overview', true); // its home
     });
     // Tabs that don't apply to the peer (a phone has no terminal or screen to share to it…). A web
     // device picked: its own pages, then TwinDesk Web, AirPlay & SMB, General and About.
