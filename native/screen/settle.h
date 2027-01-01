@@ -15,6 +15,7 @@ public:
   // It didn't: send it once more, now? Only a screen that really stopped: what moves at 24 pictures a second has pauses too,
   // and its next one must find the line and the encoder free.
   bool due(uint64_t now) const { return left_ > 0 && now >= from_; }
+  bool over() const { return !left_; } // nothing more until it changes
   // How long to wait for a change before asking that again (ms).
   int wait(uint64_t now) const { return !left_ ? 50 : now >= from_ ? 0 : int((from_ - now) / 1000) + 1; }
   // A picture went out: what it took of the bytes it was allowed.
