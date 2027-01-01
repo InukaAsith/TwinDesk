@@ -4829,4 +4829,9 @@
   "Screens, sound, files, mouse and keyboard all use the TCP port, for networks that open only one. Turn it on on the computer the others connect to. A little slower. Needs a restart": "Pantallas, sonido, archivos, ratón y teclado usan el puerto TCP, para redes que solo abren uno. Actívalo en el ordenador al que se conectan los demás. Algo más lento. Requiere reiniciar",
   "Use 80, 443 or a number from 1024 to 65535": "Usa 80, 443 o un número del 1024 al 65535",
   "Port {port} can’t be used here. Use another one": "El puerto {port} no se puede usar aquí. Usa otro",
+  "120 fps": "120 fps",
+  "Sound quality": "Calidad del sonido",
+  "Automatic is 128 kbps, and less while the network is slow.": "Automático son 128 kbps, y menos mientras la red vaya lenta.",
+  "Full, sharper text": "Completo, texto más nítido",
+  "Full keeps coloured text sharp where the other computer can show it. It takes more of both computers.": "Completo mantiene nítido el texto en color si el otro ordenador puede mostrarlo. Exige más a ambos ordenadores.",
 });

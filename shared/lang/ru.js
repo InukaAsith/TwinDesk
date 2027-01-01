@@ -4831,4 +4831,9 @@
   "Screens, sound, files, mouse and keyboard all use the TCP port, for networks that open only one. Turn it on on the computer the others connect to. A little slower. Needs a restart": "Экраны, звук, файлы, мышь и клавиатура идут через порт TCP, для сетей, где открыт только один. Включите на компьютере, к которому подключаются остальные. Немного медленнее. Нужен перезапуск",
   "Use 80, 443 or a number from 1024 to 65535": "Укажите 80, 443 или число от 1024 до 65535",
   "Port {port} can’t be used here. Use another one": "Порт {port} здесь использовать нельзя. Укажите другой",
+  "120 fps": "120 кадров/с",
+  "Sound quality": "Качество звука",
+  "Automatic is 128 kbps, and less while the network is slow.": "Автоматически — 128 kbps, и меньше, пока сеть медленная.",
+  "Full, sharper text": "Полный, текст чётче",
+  "Full keeps coloured text sharp where the other computer can show it. It takes more of both computers.": "Полный сохраняет цветной текст чётким, если другой компьютер может его показать. Сильнее нагружает оба компьютера.",
 });

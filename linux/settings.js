@@ -228,7 +228,9 @@ function normalize(s) {
       monitor: typeof pcs.monitor === 'string' ? pcs.monitor : '', // Electron display id for Mirror ('' = main)
       mbps: [10, 20, 30, 50, 80].includes(pcs.mbps) ? pcs.mbps : 30, // same presets as the Mac
       maxHeight: [0, 1080, 1440, 2160].includes(pcs.maxHeight) ? pcs.maxHeight : 1080, // stream size (0 = full pixels)
-      fps: [0, 30, 60].includes(pcs.fps) ? pcs.fps : 0, // frame rate cap (0 = the display's refresh rate)
+      fps: [0, 30, 60, 120].includes(pcs.fps) ? pcs.fps : 0, // frame rate cap (0 = the display's refresh rate)
+      soundKbps: [0, 64, 96, 128, 192].includes(pcs.soundKbps) ? pcs.soundKbps : 0, // TwinDesk 4, TdStream: 0 = 128, less on a slow line
+      colors: pcs.colors === 'full' ? 'full' : '', // TwinDesk 4, TdStream: 4:4:4 where the viewer shows it
       extendSize: ['mac', '1920x1080', '2560x1440', '3840x2160'].includes(pcs.extendSize) ? pcs.extendSize : 'mac', // the virtual monitor
       sound: bool(pcs.sound, false), // the screen's sound in the same session
       input: bool(pcs.input, true), // the Mac's mouse and keyboard drive this PC

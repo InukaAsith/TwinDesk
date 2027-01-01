@@ -99,7 +99,7 @@ public:
     o.display = uint32_t(m["display"].num());
     o.x = m["x"].i(), o.y = m["y"].i(), o.w = m["w"].i(), o.h = m["h"].i();
     o.width = m["width"].i(), o.height = m["height"].i(), o.fps = std::clamp(m["fps"].i(60), 1, 240), o.h265 = m["h265"].yes() && !m["kdeParent"];
-    o.capture = m["capture"].s();
+    o.capture = m["capture"].s(), o.colors = m["colors"].is("full");
     o.portal = m["portal"].s(), o.picked = m["sourceId"].s(); // Wayland's
     if (m["t"].is("start")) {
       o.follow = true;
@@ -130,6 +130,7 @@ public:
     message(Json{{"t", "inset"}, {"inset", m["inset"]}});
     if (m["audioLabel"]) {
       sound_ = std::make_unique<ScreenSoundOut>(m["audioLabel"].s(), [t = tds_](int64_t, const uint8_t *d, size_t n) { tds_sound(t, d, n); });
+      sound_->kbps(m["soundKbps"].i());
       if (!sound_->on()) sound_.reset();
     }
     tell({{"say", "ready"}, {"port", int(tds_port(tds_))}});
@@ -148,11 +149,13 @@ public:
   void tick() override {
     if (!tds_ || over_) return;
     const auto line = tds_get_stats(tds_);
+    if (full_.exchange(false)) share_->colors();
     const auto st = share_->stats();
     const std::string err = share_->error();
     if (!err.empty()) return fail("capture", err);
     if (line_.dead(line)) return fail("line", line_.up ? "the other side has gone" : "the line didn’t come up");
     if (!live_ && line_.up && st.encoded) live_ = true, tell({{"say", "live"}});
+    if (sound_) sound_->line(line.rate);
     if (live_ && ++ticks_ % 10 == 0) {
       char to[64] = ""; // where it sends to just now: the home network, or Tailscale
       tds_where(tds_, to, sizeof to);
@@ -162,14 +165,17 @@ public:
   }
 
 private:
-  // What the viewer says on TdStream's own way: {"t":"pace","fps":60}, its decoder is behind (pace.h).
+  // What the viewer says on TdStream's own way: {"t":"pace","fps":60}, its decoder is behind (pace.h); {"t":"colors"}, it shows 4:4:4.
   tds_callbacks hears() {
     tds_callbacks cb{};
     cb.ctx = this;
     cb.message = [](void *c, const uint8_t *d, size_t n) {
       Json x;
-      tds *t = static_cast<TdsSending *>(c)->line_to_;
-      if (t && Json::parse(std::string(reinterpret_cast<const char *>(d), n), x) && x["t"].is("pace")) tds_fps(t, x["fps"].num());
+      auto *own = static_cast<TdsSending *>(c);
+      tds *t = own->line_to_;
+      if (!t || !Json::parse(std::string(reinterpret_cast<const char *>(d), n), x)) return;
+      if (x["t"].is("pace")) tds_fps(t, x["fps"].num());
+      if (x["t"].is("colors")) own->full_ = true; // tick() passes it on
     };
     return cb;
   }
@@ -187,6 +193,7 @@ private:
   std::atomic<tds *> line_to_{nullptr}; // the same, for its own thread
   std::unique_ptr<Share> share_;
   std::unique_ptr<ScreenSoundOut> sound_;
+  std::atomic<bool> full_{false};
   Line line_;
   bool live_ = false, over_ = false, cut_ = false; // cut_: its invisible border is cut off here
   int ticks_ = 0;
@@ -410,6 +417,12 @@ private:
       says_ = tds_;
     }
     tds_here(tds_, here().c_str());
+#ifdef __linux__
+    if (!app_) { // the whole picture: what's cut out of it, and what others get of it, is 4:2:0
+      const std::string can = Json{{"t", "colors"}}.text();
+      tds_message(tds_, reinterpret_cast<const uint8_t *>(can.data()), can.size());
+    }
+#endif
     if (app_) view_->input(true);
     say({{"say", "ready"}, {"session", session_.load()}, {"port", int(tds_port(tds_))}});
   }
