@@ -245,6 +245,14 @@ public:
       if (!strcmp(what, "failed")) over_ = true;
     });
     view_->onHand([](const Hand &h) { // as today's window says it
+      if (h.pen) {
+        const Ink &i = h.ink;
+        Json m{{"t", h.what == Hand::Down ? "in.md" : h.what == Hand::Up ? "in.mu" : "in.mm"}, {"x", h.x}, {"y", h.y}}, pen{{"p", i.p}, {"tx", i.tx}, {"ty", i.ty}, {"tw", i.tw}, {"c", i.c}, {"er", i.er}, {"bar", i.bar}};
+        if (i.out) pen.set("out", true);
+        if (h.what != Hand::Move) m.set("b", h.button);
+        m.set("pen", pen);
+        return say(m);
+      }
       switch (h.what) {
         case Hand::Move: return say({{"t", "in.mm"}, {"x", h.x}, {"y", h.y}});
         case Hand::Down: return say({{"t", "in.md"}, {"x", h.x}, {"y", h.y}, {"b", h.button}});
