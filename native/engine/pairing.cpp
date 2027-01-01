@@ -50,9 +50,12 @@ std::vector<int64_t> PairFails::live(const std::string &address) const {
   if (x != map_.end()) for (const int64_t t : x->second) if (clock_.now() - t < kFailWindow) l.push_back(t);
   return l;
 }
+// Our own Bluetooth or wired pipe, not an attacker on the network: 127.x, ::1, and 127.x seen by an IPv6 socket (PR 997).
+static bool loopback(const std::string &a) {
+  return a.rfind("127.", 0) == 0 || a == "::1" || a.rfind("::ffff:127.", 0) == 0 || a.rfind("::FFFF:127.", 0) == 0;
+}
 void PairFails::fail(const std::string &address) {
-  // 127.0.0.1 is our own Bluetooth/wired pipe, not an attacker on the network.
-  if (address.empty() || address == "127.0.0.1") return;
+  if (address.empty() || loopback(address)) return;
   auto l = live(address);
   l.push_back(clock_.now());
   map_[address] = std::move(l);

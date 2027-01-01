@@ -700,6 +700,7 @@ void PhoneViews::startApp(const V &v, const std::shared_ptr<PhoneShow> &s, const
   for (const std::string &l : s->lines()) if (!a.display) a.display = phoneapps::displayId(l);
   a.scrcpy = [s](const std::string &app) { s->startApp(app); };
   a.shell = [this, serial](const std::string &l, int ms, Adb::Done done) { h_.shell(serial, l, ms, safe(std::move(done))); };
+  a.wait = [this](int ms, std::function<void()> fn) { clock_.after(ms, safe(std::move(fn))); };
   a.fail = [this, v](const std::string &key) { send(*v, "status", Json{{"error", key}, {"errorKey", key}}); };
   if (os_ == Mac && v->keepOff) {
     a.done = safe([this, v, s, live = a.live, panel = v->panel] { darkAfterFrame(v, s, panel, live, [](bool) {}); });

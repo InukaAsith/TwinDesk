@@ -416,6 +416,7 @@ private:
     helper_ = std::make_unique<Helper>(loop_, ho);
     helper_->onReady.push_back([this] {
       log("Mouse and keys: ready"), push();
+      tellScreens();
       if (quickWifi_) helper_->send("wifiLowLatency", Json{{"on", true}}); // one that started again forgot it
     });
     helper_->onExit.push_back([this] { push(); });
@@ -3420,6 +3421,22 @@ private:
     if (guest()) for (const Json &x : out_(m)) server_->sendToClient(x);
     else if (link_ && link_->authed()) link_->send(m);
   }
+  // Linux's helper on Wayland, ours or the Full KVM service's, can't ask the compositor for the monitors: without these the pointer stays on
+  // one of 1920 × 1080 (#183). On X11 it asks X and lets them go.
+  void tellScreens() {
+    if (kWin || kMac || !helper_) return;
+    std::string l;
+    for (const Json &d : sys_["displays"].list()) {
+      const Json &b = d["bounds"];
+      if (!l.empty()) l += ";";
+      for (const char *k : {"x", "y", "width", "height"}) l += std::to_string(b[k].i()) + ",";
+      l += d["primary"].yes() ? "1" : "0";
+    }
+    if (l.empty()) return;
+    if (l != toldScreens_) log("Monitors (x,y,w,h,primary): " + l); // where the pointer may go is only what this says
+    toldScreens_ = l;
+    helper_->send("screens", Json{{"list", l}});
+  }
   Json monitors() const {
     Json l = Json::List{};
     for (const Json &d : sys_["displays"].list()) {
@@ -4587,7 +4604,7 @@ private:
       if (k != grabbed_.end()) std::function<void()>(k->second)();
       return;
     }
-    if (e == "displays") return sys_.set("displays", m["list"]), kvm_->displays(monitors()), eachScreens([](Screens &x) { x.findMonitors(); }), plug_ ? plug_->displaysChanged() : void(), tellPlugins("displays"), push();
+    if (e == "displays") return sys_.set("displays", m["list"]), tellScreens(), kvm_->displays(monitors()), eachScreens([](Screens &x) { x.findMonitors(); }), plug_ ? plug_->displaysChanged() : void(), tellPlugins("displays"), push();
     for (const auto &[id, a] : macApps_) if (a && a->event(m)) return;
     if (pages_ && pages_->event(m)) return;
     if (e == "shelf") return void(shelf_ && shelf_->event(m));
@@ -5392,6 +5409,7 @@ private:
 #endif
   bool webExtends_ = false; // it's a web device's
   [[maybe_unused]] bool vddLooked_ = false, quickWifi_ = false;
+  std::string toldScreens_; // tellScreens()
   std::map<std::string, std::unique_ptr<Screens>> screens_; // by device; one at a time: ""
   std::unique_ptr<Board> board_;
   std::unique_ptr<ClipOne> clip_;

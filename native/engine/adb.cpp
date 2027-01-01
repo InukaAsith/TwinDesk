@@ -672,11 +672,11 @@ void AdbQr::tick() {
   if (clock_.now() - started_ > 3 * 60000) return end("timeout");
   busy_ = true;
   h_.mdns([this, alive = alive_](const std::vector<Service> &l) {
-    if (!*alive) return;
+    if (!*alive || stopped_) return; // stopped while it was asked: nothing is paired any more (PR 993)
     const auto s = std::find_if(l.begin(), l.end(), [this](const Service &x) { return x.pairing && x.name == name_; });
     if (s == l.end()) return void(busy_ = false);
     h_.pair(s->address, s->port, pass_, [this, alive, its = *s](bool ok, const std::string &text) {
-      if (!*alive) return;
+      if (!*alive || stopped_) return;
       if (ok) {
         end("paired");
         if (*alive && h_.paired) h_.paired(its);

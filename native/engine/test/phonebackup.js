@@ -43,6 +43,7 @@ crypto.randomUUID = () => `u${++uuids}`;
 const bytes = crypto.randomBytes;
 crypto.randomBytes = (n) => { if (n === 4) return bytes(n); const h = (++refs).toString(16).padStart(8, '0'); return Buffer.from((h + h).slice(0, n * 2), 'hex'); };
 require(path.join(ROOT, 'shared/atomicfile.js')).write = (f, d) => { fs.writeFileSync(`${f}.new`, d); fs.renameSync(`${f}.new`, f); };
+require('./mended.js')('shared/vcard.js', ["`URL:${s(x.v).replace(", "`URL:${s(x.v).replace(/[\\r\\n]+/g, '').replace("]); // a line break in an address goes (PR 998)
 const { PhotoBackup } = require(path.join(ROOT, 'shared/photo-backup.js'));
 const { ContactsBackup } = require(path.join(ROOT, 'shared/contacts-backup.js'));
 const vcard = require(path.join(ROOT, 'shared/vcard.js'));

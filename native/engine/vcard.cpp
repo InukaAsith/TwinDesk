@@ -162,6 +162,7 @@ std::string card(const Json &c) {
     std::string u;
     for (size_t k = 0, gap = 0; k < v.size();) {
       const size_t at = k;
+      if (v[k] == '\r' || v[k] == '\n') { k++; continue; } // a line break is dropped, other spaces are %20 (PR 998)
       if (js::space(js::letter(v, k))) u += gap ? "" : "%20", gap = 1;
       else u.append(v, at, k - at), gap = 0;
     }

@@ -2,6 +2,7 @@
 #include "web.h"
 #include "crypto.h"
 #include "net.h"
+#include "ownnet.h"
 #include <algorithm>
 #include <cstring>
 #include <openssl/err.h>
@@ -240,9 +241,10 @@ std::shared_ptr<WebSocket> WebSocket::dial(Loop &loop, const std::string &addres
   s->address = address, s->remotePort = port;
   if (fd < 0) return s->error = n ? code(net::error()) : "EINVAL", s->gone(s->error), s;
   nonblocking(fd);
-  if (net::connect(fd, reinterpret_cast<sockaddr *>(&a), n) != 0 && !net::pending(net::error())) return s->gone(code(net::error())), s;
+  if (const uint32_t from = net::ways().to(address).from; from && net::startFrom(fd, from)) s->from = from;
+  if (net::connect(fd, reinterpret_cast<sockaddr *>(&a), n) != 0 && !net::pending(net::error())) return s->missed(net::error()), s->gone(code(net::error())), s;
   s->connecting_ = true;
-  s->timer_ = loop.after(handshakeMs, [me = s->weak_from_this()] { if (const auto s = me.lock()) s->gone("Opening handshake has timed out"); });
+  s->timer_ = loop.after(handshakeMs, [me = s->weak_from_this()] { if (const auto s = me.lock()) s->missed(ETIMEDOUT), s->gone("Opening handshake has timed out"); });
   s->start();
   return s;
 }
@@ -263,7 +265,7 @@ void WebSocket::ready(bool read, bool write) {
   const auto keep = shared_from_this();
   if (dead_) return;
   if (connecting_) {
-    if (const int e = net::failed(fd_)) return gone(code(e));
+    if (const int e = net::failed(fd_)) return missed(e), gone(code(e));
     connecting_ = false;
   }
   (void)read, (void)write; // TLS may need either for either
@@ -280,7 +282,7 @@ bool WebSocket::handshake() {
   if (r != 1) {
     const int e = SSL_get_error(ssl_.get(), r);
     wantWrite_ = e == SSL_ERROR_WANT_WRITE;
-    if (e != SSL_ERROR_WANT_READ && e != SSL_ERROR_WANT_WRITE) gone(e == SSL_ERROR_SYSCALL && net::error() ? code(net::error()) : "TLS handshake failed");
+    if (e != SSL_ERROR_WANT_READ && e != SSL_ERROR_WANT_WRITE) missed(0), gone(e == SSL_ERROR_SYSCALL && net::error() ? code(net::error()) : "TLS handshake failed");
     return false;
   }
   shook_ = true;
@@ -291,6 +293,7 @@ bool WebSocket::handshake() {
     if (web_ && web_->onSecure) web_->onSecure();
     return !dead_;
   }
+  net::ways().opened(address, localAddress);
   key_ = base64(unhex(randomHex(16)));
   const std::string host = address.find(':') == std::string::npos ? address : "[" + address + "]";
   write("GET / HTTP/1.1\r\nSec-WebSocket-Version: 13\r\nSec-WebSocket-Key: " + key_ + "\r\nConnection: Upgrade\r\nUpgrade: websocket\r\nHost: " + host + ":" + std::to_string(remotePort) + "\r\n\r\n");
@@ -354,6 +357,10 @@ void WebSocket::flush() {
     net::half(fd_);
   }
   wants();
+}
+
+void WebSocket::missed(int error) { // it never opened: the next dial there goes another way, if there is one
+  if (!server_ && !shook_) net::ways().failed(address, from, error == ECONNREFUSED);
 }
 
 void WebSocket::gone(const std::string &why) {

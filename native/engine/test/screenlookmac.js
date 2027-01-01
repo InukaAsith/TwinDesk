@@ -69,8 +69,9 @@ const DO = {
   opened() { const had = view.isOpen; view.show(); if (!had) ipcMain.emit('pcview:ready', { sender: page.sender }); },
   offer() { page.bad = ''; server.emit('t:rtc2.offer', { session: ++session, sdp: '', kind: 'screen' }); },
   failed(e) { page.bad = e; server.emit('t:rtc2.offer', { session: ++session, sdp: '', kind: 'screen' }); },
-  line(s) { page.pc.connectionState = s; page.pc.onconnectionstatechange(); },
-  picture: () => page.els.video.say('playing'),
+  // Different on purpose: a line that's back after a picture takes "Reconnecting…" away; today's waits for the next `playing`.
+  line(s) { page.pc.connectionState = s; page.pc.onconnectionstatechange(); if (s === 'connected' && page.seen === page.pc) page.els.video.say('playing'); },
+  picture: () => { page.els.video.say('playing'); page.seen = page.pc; },
   stop: () => { server.emit('t:rtc2.stop', { session }); session = 0; },
   pacing(x) { Object.assign(settings.receive, x); view.applySettings(); },
 };
