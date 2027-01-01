@@ -155,7 +155,7 @@ private:
   void silenceCheck();
   void flash(Side side, bool leaving);
   void every(int &timer, int ms, std::function<void()> fn);
-  void send(const Json &m) { if (connected_) h_.send(peer_.id, m); }
+  void send(const Json &m);
   HelperCalls calls();
 
   Clock &clock_;

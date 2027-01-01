@@ -20,7 +20,11 @@ static std::string calls(const char *name, const char *arg, const Json &s, const
   const auto l = mac::asked(name, J(arg), s, file);
   if (!l) return "-";
   std::string o;
-  for (const auto &c : *l) o += c.name + " " + c.arg.text() + (c.args.list().size() > 1 ? " " + c.args.at(1).text() : "") + ";";
+  for (const auto &c : *l) {
+    o += c.name + " " + c.arg.text();
+    for (size_t k = 1; k < c.args.list().size(); k++) o += " " + c.args.at(k).text();
+    o += ";";
+  }
   return o;
 }
 
@@ -90,6 +94,10 @@ int main(int argc, char **argv) {
   same("openSettings", calls("openSettings", "\"rm -rf\"", s, file), "");
   same("setFiles", calls("setFiles", R"({"dragEdge":true,"reveal":false})", s, file), R"(mac:file {"part":"files","values":{"reveal":false}};setFiles {"edgeDrag":true};)");
   same("phoneCamera", calls("phoneCamera", R"({"open":true,"opts":{"show":true}})", s, file), R"(phoneCamera true {"show":true};)");
+  same("setConsent", calls("setConsent", R"({"id":"b","feature":"audio","dir":"out","on":false})", s, file), R"(setConsent "b" "audio" "out" false;)");
+  same("setCell", calls("setCell", R"({"from":"a","to":"b","feature":"notifs","on":true})", s, file), R"(setCell "a" "b" "notifs" true;)");
+  same("unlocker", calls("unlocker", R"({"op":"unlockAll","arg":["b"]})", s, file) + calls("unlocker", "null", s, file), R"(unlocker "unlockAll" ["b"];)");
+  same("allowFullDisk", calls("allowFullDisk", "null", s, file), R"(mac:url "x-apple.systempreferences:com.apple.preference.security?Privacy_AllFiles";mac:bundle null;)");
   same("its own", calls("setKvm", "{}", s, file), "-");
 
   // The virtual display: made, seen, resized, macOS takes it away, off.

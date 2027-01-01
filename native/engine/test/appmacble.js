@@ -72,7 +72,7 @@ class Side {
     if (m.op === 'start') { for (const x of this.socks) x.s.destroy(); this.socks = []; }
     const x = this.socks[this.socks.length - 1];
     if (m.op === 'write' && x && !x.over) x.s.write(m.text);
-    if (m.op === 'end' && x) x.s.end();
+    if (m.op === 'end' && x) { x.s.end(); for (let k = 0; k < 100 && !x.over; k++) await sleep(5); } // it's closed there, however busy this computer is
     const [log, view, data] = await this.at.ask(['write', 'end'].includes(m.op) ? { op: 'sync', wait: 25 } : m);
     for (const l of log) if (l[0] === 'opened' && l[2]) {
       const s = net.connect(l[2], '127.0.0.1'), y = { s, got: '', over: false };

@@ -304,16 +304,20 @@ void KvmInput::shutdown(std::function<void()> then) {
 LanePtr KvmInput::lane(Json &field) {
   LanePtr l;
   input_.ask([&] { l = input_.lane(), field = l->helloField(); });
+  if (field.kind() == Json::Object) field.set("cross", 1); // the crossing goes on the lane too (Lane::cross)
   return field.kind() == Json::Null ? nullptr : l;
 }
 LanePtr KvmInput::offer(const Json &il, const std::string &ip, Json &field) {
   LanePtr l;
-  input_.ask([&] { l = there_->pool.offer(il, ip, field); });
+  input_.ask([&] {
+    l = there_->pool.offer(il, ip, field);
+    if (l && il["cross"].is(1)) l->crossings(true), field.set("cross", 1);
+  });
   return l;
 }
 bool KvmInput::accept(const LanePtr &l, const Json &il, const std::string &ip) {
   bool ok = false;
-  if (l) input_.ask([&] { ok = l->accept(il, ip); });
+  if (l) input_.ask([&] { ok = l->accept(il, ip), l->crossings(il["cross"].is(1)); });
   return ok;
 }
 std::shared_ptr<KvmInput::Line> KvmInput::line(const std::string &id) {

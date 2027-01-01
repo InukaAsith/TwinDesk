@@ -176,7 +176,13 @@ private:
   std::pair<int64_t, Json> minute_; // its numbers a minute ago
   Screen::Window window_;
   Json at_; // where it is
-  ScreenLook look_; // what lies over its picture
+  ScreenLook look_ = [] { // what lies over its picture
+    ScreenLook l;
+#ifdef __APPLE__
+    l.mac();
+#endif
+    return l;
+  }();
   std::string looked_, lastDrop_;
   int dropShown_ = 0;
   std::string title_;

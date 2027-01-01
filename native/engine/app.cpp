@@ -3124,7 +3124,11 @@ private:
       for (const Json &s : x["steps"].list()) ops.push(s["size"] ? Json{{"resize", s["size"]}} : Json{{"crop", s["crop"]}});
       window_->call("image", picture(x["src"], ops, x["type"].is("jpeg") ? "jpeg" : "png", x["q"].i(80)), [r](const Json &b) { r(true, b); });
     });
+#ifdef __APPLE__
+    a.on("screenAllowed", [this](const Json &) { return Json(permissions_["screen"].is("granted")); });
+#else
     a.on("screenAllowed", [](const Json &) { return Json(true); }); // the Mac asks
+#endif
     a.on("shots", [this](const std::string &, const Json &, const Reply &r) {
       window_->call("shots", Json{{"off", false}}, [this, r](const Json &l) {
         Json all = Json::List{};
@@ -3485,6 +3489,8 @@ private:
     h.disk = [this]() -> Disk & { return linkDisk(); };
 #ifdef _WIN32
     h.launcher = launcher(), h.menu = startMenu();
+#elif defined(__APPLE__)
+    h.dock = [this, me](const std::string &key, const std::string &title) { if (me->android) keepInDock(phoneApp(*me->android, key, title)); };
 #endif
     h.tray = [this](AppPhone::Tray::Window w) { return hub_ ? hub_->tray(std::move(w)) : std::weak_ptr<AppPhone::Tray>(); };
     h.wired = [this](const std::string &id) { return cable_ ? cable_->serialOf(id) : ""; };
@@ -4230,7 +4236,7 @@ private:
   }
   void phoneAppMenu(const Json &a) { // a right-click on a phone's app
     const std::string id = a["id"].s(), name = js::cut(a["name"].s().empty() ? id : a["name"].s(), 100);
-    if (id.empty() || id.size() > 206) return;
+    if (!PhoneManage::key(id)) return;
     const auto t = [this](const char *s) { return appSystem_ ? appSystem_->words()(s, Json()) : std::string(s); };
     window_->call("menu", Json{{"win", 0}, {"items", Json::List{Json{{"id", 1}, {"label", t("Open in a Window")}, {"enabled", true}}, Json{{"id", 2}, {"label", t("Add to Dock")}, {"enabled", true}}}}}, [this, id, name](const Json &v) {
       if (v.i() == 1) did("phoneOpenApp", Json(Json::List{Json{{"id", id}, {"name", name}}}));
@@ -4497,6 +4503,9 @@ private:
 #ifdef __APPLE__
     if (e == "openurl") return opened(m["url"].s());
 #endif
+#if defined(__APPLE__) || defined(TD_TEST_MAC_FILES)
+    if (e == "stall" && getenv("TWINDESK_TEST_STALL")) return void(usleep(300000)); // test/app-mactwo.js: this thread stuck, as a crossing must not notice
+#endif
     if (e == "activate") return open();
     if (e == "tray" || (kMac && e == "menu")) return void(appSystem_ && appSystem_->event(m));
     if (e == "theme") return sys_.set("dark", m["dark"]), sys_.set("accent", m["accent"]), appSystem_ ? appSystem_->themed() : void(), push();
@@ -4607,7 +4616,11 @@ private:
     if (!store_.write("settings.json", now)) log("The settings couldn't be saved");
   }
   bool change(const char *section, const Json &partial) {
+#ifdef __APPLE__
+    if (!mac::Settings::apply(settings_, section, partial)) return false;
+#else
     if (!settings::apply(settings_, section, partial, kWin)) return false;
+#endif
     for (const auto &x : phones_) x->android->settings();
     save(), push();
     if (relay_ && section == std::string("net")) relay_->apply(settings_["net"]["relay"]);

@@ -193,7 +193,41 @@ static Result run(const char *self, bool several, bool freeze, const Real *real 
     if (several) pc[0]->mesh([](MeshKvm &k, LayoutSync &) { k.helperEvent("edge", Json{{"side", "right"}, {"offset", 0.5}}); });
     else pc[0]->one([](Kvm &k) { k.helperEvent("edge", Json{{"side", "right"}, {"offset", 0.5}}); });
   };
+  // Over and back with the main thread in here all the while, and the session with it: the lane alone does it. Lossy, the session
+  // may have to help. What the session then brings late has all been here, and changes nothing.
+  const auto modes = [&] {
+    std::string s;
+    for (int i = 0; i < 2; i++) several ? pc[i]->mesh([&](MeshKvm &k, LayoutSync &) { s += std::to_string(int(k.mode())); }) : pc[i]->one([&](Kvm &k) { s += std::to_string(int(k.mode())); });
+    return s;
+  };
+  const std::string home = modes(), over = std::to_string(int(MeshKvm::Driving)) + std::to_string(int(MeshKvm::Driven));
+  const auto comes = [&](const char *what, const std::string &want, int k) {
+    for (const double end = ms() + 200; ms() < end; std::this_thread::sleep_for(microseconds(300))) if (modes() == want) return true;
+    if (getenv("TWINDESK_LANE_LOSS")) return until(what, 3000, [&] { return modes() == want; });
+    out.wrong = std::string(what) + " " + std::to_string(k) + " waited for the main thread: " + modes();
+    return false;
+  };
+  const Json back{{"side", "left"}, {"offset", 0.5}};
+  const auto crossing = [&](int k) {
+    edge();
+    if (!comes("over", over, k)) return false;
+    if (k % 3 == 2) several ? pc[0]->mesh([](MeshKvm &m, LayoutSync &) { m.home(); }) : pc[0]->one([](Kvm &m) { m.home(); }); // the driver's own way home
+    else several ? pc[1]->mesh([&](MeshKvm &m, LayoutSync &) { m.helperEvent("return", back); }) : pc[1]->one([&](Kvm &m) { m.helperEvent("return", back); });
+    return comes("back", home, k);
+  };
+  const auto pause = [&](int t) { loop.after(t, [&] { loop.stop(); }), loop.run(); };
+  const double began = ms();
+  for (int k = 0; k < 100; k++) {
+    if (!crossing(k)) return finish();
+    if (k % 10 == 9) for (int n = 0; n < 10; n++) if (pause(5), modes() != home) return out.wrong = "a late copy crossed again", finish();
+  }
+  if (getenv("LOUD")) std::cerr << "100 crossings in " << ms() - began << " ms\n";
+  // And once over, late copies of those before don't send it home.
+  for (int k = 0; k < 3; k++) if (!crossing(k)) return finish();
   edge();
+  if (!comes("over", over, 103)) return finish();
+  pause(1500); // longer than an answer may take
+  if (modes() != over) return out.wrong = "a late copy sent it home", finish();
   if (!until("over", 4000, [&] { return where[0] == "driving" && where[1] == "driven"; })) return finish();
   // The main thread stops, again and again, and with it the session: once for so long that the other computer would be taken
   // for gone, if it were the one that's silent.

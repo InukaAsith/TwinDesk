@@ -158,6 +158,7 @@ fragment float4 frag(V v [[stage_in]], texture2d<float> y [[texture(0)]], textur
 - (void)otherMouseDown:(NSEvent *)e { [self to:e]; }
 - (void)otherMouseUp:(NSEvent *)e { [self to:e]; }
 - (void)scrollWheel:(NSEvent *)e { [self to:e]; }
+- (void)tabletProximity:(NSEvent *)e { [self to:e]; }
 @end
 
 namespace td {
@@ -488,9 +489,48 @@ private:
     }
     return hands_.key(code, down, mods);
   }
+  // A pen over the picture (shared/viewer-pen.js), told of as a page tells it: its events are the mouse's, with a subtype. false: the mouse's.
+  bool pen(NSEvent *e, const NSPoint &p, const Hands::Box &b) {
+    const NSEventType t = e.type;
+    const double now = Hands::clock();
+    if (t == NSEventTypeMouseExited) return hands_.penThere() && !hands_.penHeld() ? hands_.penAway(now) : void(), false;
+    const bool nears = t == NSEventTypeTabletProximity || (t != NSEventTypeScrollWheel && e.subtype == NSEventSubtypeTabletProximity);
+    if (nears) {
+      eraser_ = e.pointingDeviceType == NSPointingDeviceTypeEraser;
+      if (!e.enteringProximity && hands_.penThere()) hands_.penAway(now);
+      if (!e.enteringProximity) penBits_ = 0;
+      return true;
+    }
+    if (t == NSEventTypeScrollWheel || e.subtype != NSEventSubtypeTabletPoint) return false;
+    const bool down = t == NSEventTypeLeftMouseDown || t == NSEventTypeRightMouseDown || t == NSEventTypeOtherMouseDown;
+    const bool up = t == NSEventTypeLeftMouseUp || t == NSEventTypeRightMouseUp || t == NSEventTypeOtherMouseUp;
+    const bool tip = t == NSEventTypeLeftMouseDown || t == NSEventTypeLeftMouseUp, side = t == NSEventTypeRightMouseDown || t == NSEventTypeRightMouseUp;
+    const int which = tip ? eraser_ ? 5 : 0 : side ? 2 : 1, bit = tip ? eraser_ ? 32 : 1 : side ? 2 : 4;
+    if (t == NSEventTypeMouseMoved) penBits_ = 0;
+    if (down) penBits_ |= bit;
+    if (up) penBits_ &= tip ? ~33 : ~bit;
+    if (kind_ == Screen && !hands_.penHeld()) { // the toolbar's: a mouse does there
+      const double k = window_.backingScaleFactor;
+      const bool there = down || up || penOurs_ ? overlay_.over(p.x * k, p.y * k) : overlay_.move(p.x * k, p.y * k, false, MacView::now());
+      if (down) penOurs_ = there;
+      const bool its = penOurs_ || there;
+      if (up) penOurs_ = false;
+      if (its) return hands_.penThere() ? hands_.penAway(now) : void(), false;
+    }
+    [picture_ cursorUpdate:e];
+    PenSample s;
+    s.ms = e.timestamp * 1000, s.x = p.x, s.y = p.y, s.p = e.pressure, s.buttons = penBits_;
+    const NSPoint tilt = e.tilt; // up is positive there, towards the person in a page
+    s.tx = tilt.x * 90, s.ty = -tilt.y * 90, s.tw = ((int(e.rotation) % 360) + 360) % 360;
+    if (down) hands_.penDown(s, which, b, now);
+    else if (up) hands_.penUp(s, which, b, now);
+    else hands_.penMove({s}, b, now);
+    return true;
+  }
   void mouse(NSEvent *e) {
-    const NSPoint p = [picture_ convertPoint:e.locationInWindow fromView:nil];
+    const NSPoint p = e.type == NSEventTypeTabletProximity ? NSZeroPoint : [picture_ convertPoint:e.window ? e.locationInWindow : [window_ convertPointFromScreen:e.locationInWindow] fromView:nil];
     const auto b = box();
+    if (pen(e, p, b)) return;
     const auto which = [&] { return e.type == NSEventTypeRightMouseDown || e.type == NSEventTypeRightMouseUp ? 1 : e.type == NSEventTypeLeftMouseDown || e.type == NSEventTypeLeftMouseUp ? 0 : int(e.buttonNumber); };
     if (kind_ == Screen) {
       const double k = window_.backingScaleFactor, x = p.x * k, y = p.y * k;
@@ -512,6 +552,7 @@ private:
         }
       }
     }
+    if (e.type != NSEventTypeScrollWheel && !hands_.holds() && hands_.penRecent(Hands::clock())) return; // the one that's made of a pen
     switch (e.type) {
       case NSEventTypeLeftMouseDown:
       case NSEventTypeRightMouseDown:
@@ -695,6 +736,8 @@ private:
   Overlay overlay_;
   NSTimer *timer_ = nil;
   Hands hands_;
+  int penBits_ = 0;                       // what of it is down, as in a page's buttons
+  bool eraser_ = false, penOurs_ = false; // its other end; pressed on the toolbar
   std::function<void(const Place &)> placed_;
   bool fitted_ = false;
   std::atomic<bool> resetFit_{false};
