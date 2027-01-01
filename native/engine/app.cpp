@@ -757,7 +757,7 @@ private:
     h.virtualId = [this] { return macVirtual_->id(); };
     h.file = [this] { return macSettings_.file(); };
     h.sharing = [this] { return sharing().mode() != "off"; };
-    h.share = [this](bool on) { sharing().setMode(on ? macSettings_.file()["virtual"]["enabled"].yes() ? "extend" : "mirror" : "off"), push(); };
+    h.share = [this](bool on) { sharing().setMode(on ? macSettings_.file()["virtual"]["enabled"].yes() && !macSettings_.file()["sharing"]["displayId"] ? "extend" : "mirror" : "off"), push(); };
     h.stream = [this] { return screens_.empty() ? Json() : screens().view()["share"]; };
 #endif
     pcApps_ = std::make_unique<PcApps>(part(), std::move(h));
@@ -946,6 +946,7 @@ private:
   void came(const Peer &c) {
 #ifdef __APPLE__
     if (spaces_) spaces_->came(c.deviceId);
+    sayInput(c.deviceId);
 #endif
     if (c.android() && btPhone().empty()) btFrom_ = c.deviceId;
     if (bt_ && c.android() && btPhone() == c.deviceId) bt_->apply();
@@ -953,6 +954,9 @@ private:
     if (wake_) wake_->welcome(c), wake_->nearby(), wake_->changed();
     if (phoneOs(c.os)) to(c.deviceId, Json{{"t", "phone.mac"}, {"hotkey", hotkey(settings_["keys"]["hotkey"].s())}}); // its Keyboard page names it
   }
+#ifdef __APPLE__
+  void sayInput(const std::string &id) { to(id, Json{{"t", "stream.input"}, {"on", settings_["pcScreen"]["input"].yes()}}); }
+#endif
   void left(const std::string &id) {
 #ifdef __APPLE__
     if (spaces_) spaces_->gone(id);
@@ -3984,6 +3988,7 @@ private:
     });
   }
   void asked(const std::string &name, const Json &args) { // a page's ipcRenderer.send
+    if (name == "wakePeer") loop_.after(8000, [this] { several_ ? mesh_->hub().links().poke() : link_->poke(); }); // once it had time to wake
     const auto l = mac::asked(name, plain(args.at(0)), shown(state()), macSettings_.file());
     if (!l) return did(name, args);
     for (const mac::Call &c : *l) {
@@ -4009,6 +4014,7 @@ private:
       } else if (c.name == "mac:smb") tools_->files();
       else if (c.name == "mac:phone") { if (came_.count(c.arg.s())) came_[c.arg.s()] = ++coming_, push(); }
       else if (c.name == "mac:phoneApp") phoneAppMenu(c.arg);
+      else if (c.name == "mac:bundle") { if (!bundle().empty()) window_->send("reveal", Json{{"path", bundle()}}); }
       else if (c.name == "mac:address") connectAddress(c.arg);
       else if (c.name == "bleFind") { if (near_ && !several_) near_->tablets().scan(20000); }
       else if (c.name == "connectBle") connectBle(c.arg);
@@ -4017,6 +4023,10 @@ private:
         several_ ? mesh_->hub().links().forget(js::str(c.arg)) : link_->forget(js::str(c.arg)), push();
       } else if (c.name == "mac:setup") {}
       else did(c.name, c.args);
+      if (c.name == "setPcScreen" && c.arg.has("input")) { // who watches goes view-only
+        if (!settings_["pcScreen"]["input"].yes()) letGo();
+        for (const std::string &id : ids()) sayInput(id);
+      }
     }
   }
   // The other computer's and the phones' apps with windows here: a Dock icon each (appmacdock.h).

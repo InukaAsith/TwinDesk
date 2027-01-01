@@ -8,7 +8,8 @@
 | 5, 7, 9's sound, phones, system | On `native-mac-files` (not marked ready yet, its CI was queued). Its notes: the top of that branch's own `docs/native-mac-handoff.md` |
 | 8, 9's two-Mac tests | On `native-mac-window` (not marked ready yet, *Native Mac* green at `b33f57b3`) |
 | 6 Spaces | **Written and joined** (`appmacspaces.{h,cpp}`), tried on Linux with a made-up helper (`test/appmacspaces.cpp`, in `run-mac.sh`). Compiled on a Mac only by the run of this push: look at it first. See *Step 6* |
-| 9's settings, sessions, screen, mouse; 10 package, CI | Open, main's |
+| 9's settings, sessions, screen, mouse | Settings actions held against today's (see *Step 9, main's part*); sessions, screen, mouse open |
+| 10 package, CI | Open, main's |
 
 **Merged:** `native-stitch` through `93cc58da`: TdStream or WebRTC chosen on Share and Receive screen, H.264 or H.265 really used, a text field's keyboard on a phone. The Mac's own pages and settings have
 them since `6d8c1121` (`sharing.webrtc`, `receive.webrtc`). `textfield_mac.mm` has never been built on a Mac: look there first if *Native Mac* on `6d8c1121` is red.
@@ -16,6 +17,12 @@ them since `6d8c1121` (`sharing.webrtc`, `receive.webrtc`). `textfield_mac.mm` h
 **Step 6, what it does.** Who watches this Mac gets `spaces`, `desktops`, `spaceHold`, `input` in `screen.state`, and with one device the displays to pick from; `screen.space`, `screen.desktops` and
 `screen.preview.want` are answered on the connection that asked; a display picked there (`screen.ctl` `displayId`) is shown and kept as today; no pictures behind the lock. `PcScreen::seen()` says what a viewer
 is shown, `Hooks::state` adds to `screen.state`. Not tried: the helper's real answers, a phone's *Displays & desktops* sheet, a real second display.
+
+**Step 9, main's part** (the helpers have tables of their own for theirs)
+
+| Today | Native | How it was checked | Not tried |
+|---|---|---|---|
+| `ipc.js`, `mesh/ipc.js` | `appmacpage.cpp` `asked()`, `app.cpp` | Read line by line, both files. Put right: a viewer hears `stream.input` when *Receive input* changes and when it connects; a display picked while Extend is on is the one shown, and the page says so (`custom`); *Full Disk Access* shows TwinDesk in Finder; a woken computer is called again after 8 s. Mapping tested in `test/appmacpage.cpp` | On a Mac. A picked display that's unplugged while Extend is on: today goes to the virtual one, native to the main one |
 
 **How to go on**
 1. `git fetch`, be on `native-mac`, commit as inukaasith without trailers, push only `native-mac`. A push cancels the branch's running CI; `[skip ci]` in the message starts none.

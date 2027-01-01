@@ -35,7 +35,8 @@ const char *paneOf(const std::string &what) { // ipc.js SETTINGS_URLS
   for (const auto &p : kPanes) if (what == p.what) return p.url;
   return nullptr;
 }
-const char *modeOf(const Json &file) { return file["virtual"]["enabled"].yes() ? "extend" : "mirror"; }
+// A display picked by hand is the one shown, also while the virtual one is switched on (displays.js target()).
+const char *modeOf(const Json &file) { return file["virtual"]["enabled"].yes() && !file["sharing"]["displayId"] ? "extend" : "mirror"; }
 
 } // namespace
 
@@ -87,6 +88,7 @@ Json pageState(const Json &s, const Json &file, const Json &permissions, const J
     list.push(x);
   }
   if (mode == "extend" && !virtualId.empty()) target = virtualId;
+  const bool picked = !target.empty() && target != virtualId;
   if (target.empty()) target = first;
   const Json &sh = file["sharing"];
   const bool on = pc["mode"].is("extend") || pc["mode"].is("mirror");
@@ -109,7 +111,7 @@ Json pageState(const Json &s, const Json &file, const Json &permissions, const J
     to.set("targets", l), to.set("displays", pc["displays"]), to.set("deviceId", pc["deviceId"]);
   }
   if (st.kind() == Json::Object) for (const char *k : {"encodeMs", "targetMbps", "limit"}) if (st.has(k)) o.ref("stream").set(k, st[k]);
-  o.set("streamInput", !file["streamInput"].is(false)), o.set("displayMode", mode);
+  o.set("streamInput", !file["streamInput"].is(false)), o.set("displayMode", picked && (target != first || file["virtual"]["enabled"].yes()) ? std::string("custom") : mode);
 
   const auto part = [&](const char *k, const Json &live) { o.set(k, over(file[k], live)); };
   part("ui", s["ui"]), part("app", Json()), part("kvm", Json()), part("keys", Json());
@@ -167,7 +169,9 @@ std::optional<std::vector<Call>> asked(const std::string &name, const Json &a, c
   }
   if (name == "selectDisplay") {
     const Json id = a.kind() == Json::Number ? a : Json();
-    return L{kept("sharing", "displayId", id), Call{"setPcScreen", Json{{"monitor", id ? js::str(id) : std::string()}}, Json()}};
+    L l{kept("sharing", "displayId", id), Call{"setPcScreen", Json{{"monitor", id ? js::str(id) : std::string()}}, Json()}};
+    if (const char *to = !id && file["virtual"]["enabled"].yes() ? "extend" : "mirror"; sharing() && !s["pcScreen"]["mode"].is(to)) l.push_back(Call{"setPcScreenMode", to});
+    return l;
   }
   if (name == "setVirtual") {
     const auto in = [&](const char *k, double min, double max) { return std::round(std::min(max, std::max(min, a[k].num()))); };
@@ -237,7 +241,7 @@ std::optional<std::vector<Call>> asked(const std::string &name, const Json &a, c
   if (name == "allowPermission") return paneOf(a.s()) ? one("mac:access", a) : L{};
   if (name == "bleFind" || name == "connectBle") return one(name.c_str(), a);
   if (name == "openSettings") return paneOf(a.s()) ? one("mac:url", paneOf(a.s())) : L{};
-  if (name == "allowFullDisk") return one("mac:url", paneOf("fullDisk"));
+  if (name == "allowFullDisk") return L{Call{"mac:url", paneOf("fullDisk")}, Call{"mac:bundle"}}; // to drag in
   if (name == "openSharingSettings") return one("mac:url", "x-apple.systempreferences:com.apple.Sharing-Settings.extension");
   if (name == "skipSetup") return L{kept("ui", "setupSkipped", js::cut(js::truthy(a) ? js::str(a) : "", 200)), kept("ui", "setupDone", true), Call{"mac:setup"}};
   if (name == "setApp" && a["openAtLogin"].kind() == Json::Bool) {
