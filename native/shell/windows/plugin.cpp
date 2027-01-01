@@ -44,8 +44,7 @@ std::string page(const std::string &url, const std::string &stream) {
   std::ifstream f(wide(path).c_str(), std::ios::binary);
   std::string s{std::istreambuf_iterator<char>(f), {}};
   if (s.empty()) return "";
-  const size_t host = stream.find('/', strlen("http://"));
-  const std::string there = stream.empty() ? "" : " " + stream.substr(0, host);
+  const std::string there = stream.empty() ? "" : " " + stream; // it ends in /: what's below it
   if (!there.empty() && s.find("Content-Security-Policy") != s.npos)
     for (size_t at = 0; (at = s.find("td-stream:", at)) != s.npos;) {
       at += strlen("td-stream:");
