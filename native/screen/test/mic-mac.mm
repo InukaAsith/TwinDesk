@@ -45,7 +45,7 @@ struct Ear {
     std::lock_guard<std::mutex> g(lock);
     for (size_t k = 0; k < n; k++) l.push_back(b[k * 2]);
   }
-  void clear() { std::lock_guard<std::mutex> g(lock), l.clear(); }
+  void clear() { std::lock_guard<std::mutex> g(lock); l.clear(); }
   std::pair<double, double> tone(double rate = kSoundRate) { // its share, its level
     std::lock_guard<std::mutex> g(lock);
     double in = 0, all = 0;
