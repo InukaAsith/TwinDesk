@@ -451,6 +451,7 @@ void PluginHost::app(const LivePtr &l, const Json &m, const Reply &r) {
   }
   if (what == "refused") return refuse(*l, m["dev"].s());
   if (what == "quiet" || what == "awake") return h_.app(id, what, m, r); // while files are on their way
+  if (what == "look" || what == "dark") return h_.app(id, what, m, r); // how TwinDesk looks, for its own page
   if (!usesApp(l->m)) return r(false, "not allowed");
   if (what == "guard") {
     const std::string &c = m["cap"].s();

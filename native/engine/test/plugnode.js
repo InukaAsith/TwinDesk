@@ -117,6 +117,19 @@ const PARTS = {
     const go = (say) => new Promise((ok) => { const l = [], w = new Worker(f, { workerData: { a: new Map([[1, 2]]) } }); w.on('message', (m) => l.push(m)); w.on('error', (e) => l.push(e.message)); w.on('exit', (c) => ok([say[0] === 'bad' ? l.sort((a, b) => (typeof a === 'string') - (typeof b === 'string')) : l, c])); /* which is heard first there is the system's */ for (const s of say) w.postMessage(s); if (say.includes('hang')) setTimeout(() => w.terminate().then((c) => l.push(c)), 400); });
     for (const s of [['end'], [{ x: 1 }, 'end'], ['bad'], ['hang']]) out(await go(s));
   },
+  databases: async ({ out, path, tmp }) => { // another program's SQLite file, as Notchie reads Windows' notifications
+    const { DatabaseSync } = require('node:sqlite'), f = path.join(tmp, 'a é.db');
+    const e = (fn) => { try { const x = fn(); return x === undefined ? 'nothing' : x; } catch (x) { return `${x.code}: ${x.message}`; } };
+    out(e(() => new DatabaseSync(path.join(tmp, 'none.db'), { readOnly: true }) && 'opened'));
+    require('child_process').execFileSync('python3', ['-c', "import sqlite3,sys;d=sqlite3.connect(sys.argv[1]);d.execute('create table t(id integer, name text, n real, b blob, x)');d.executemany('insert into t values(?,?,?,?,?)',[(1,'one é 😀',1.5,b'\\x00\\xff<toast>',None),(2,'',-3.25,b'',7),(133000000000000000,'big',1e300,b'x',2)]);d.commit()", f]);
+    const d = new DatabaseSync(f, { readOnly: true });
+    out(e(() => d.exec('PRAGMA busy_timeout = 200')));
+    const q = d.prepare("SELECT id, name, n, b, x, CAST(id / 10000 - 11644473600000 AS INTEGER) AS at FROM t WHERE id < 100 ORDER BY id DESC");
+    out(q.all(), q.get(), Object.getPrototypeOf(q.get()));
+    const p = d.prepare('SELECT name FROM t WHERE id = ? AND n > ?');
+    out(p.get(1, 1.25), p.all(1, 9), e(() => p.get(9, 9)), e(() => p.get(1, 1, 1)), e(() => d.prepare('SELEC')), e(() => d.prepare('SELECT * FROM none')), e(() => d.exec('DELETE FROM t')));
+    d.close(); out(e(() => d.prepare('SELECT 1')), e(() => d.close()));
+  },
 };
 const inner = async (name) => {
   const fs = require('fs'), path = require('path'), tmp = fs.mkdtempSync(path.join(require('os').tmpdir(), 'td-plugnode-'));
@@ -136,7 +149,7 @@ const inner = async (name) => {
 if (process.argv[2] === 'inner') inner(process.argv[3]);
 else {
   let bad = 0;
-  const run = (exe, part) => new Promise((ok) => cp.execFile(exe, [__filename, 'inner', part], { env: { ...process.env, ELECTRON_RUN_AS_NODE: '1', NO_COLOR: '1' }, timeout: 40000, maxBuffer: 1e8 }, (e, a, b) => ok(`${a}${b ? `\nERR ${b}` : ''}${e ? `\nend ${e.code} ${e.signal}` : ''}`)));
+  const run = (exe, part) => new Promise((ok) => cp.execFile(exe, [__filename, 'inner', part], { env: { ...process.env, ELECTRON_RUN_AS_NODE: '1', NODE_NO_WARNINGS: '1', NO_COLOR: '1' }, timeout: 40000, maxBuffer: 1e8 }, (e, a, b) => ok(`${a}${b ? `\nERR ${b}` : ''}${e ? `\nend ${e.code} ${e.signal}` : ''}`)));
   Promise.all(Object.keys(PARTS).filter((p) => !process.argv[3] || p === process.argv[3]).map(async (part) => {
     const [want, got] = (await Promise.all([run(process.execPath, part), run(require('path').resolve(process.argv[2]), part)])).map((t) => t.split('\n'));
     let l = 0;

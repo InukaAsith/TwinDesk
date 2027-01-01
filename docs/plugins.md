@@ -75,6 +75,17 @@ exports.activate = (ctx) => {
 `activate` may be async, and may return `{ dispose() }`. One that throws is stopped, and its error shown in the Plugins
 window; nothing else is touched. An error in anything called later is logged and the plugin runs on.
 
+## TwinDesk 4
+
+TwinDesk 4 has no Electron and no Node.js. Each plugin runs in a program of its own, in TwinDesk's script engine, and the same plugin runs in 3 and 4:
+
+- Node's modules are there as before, `node:sqlite` only to read a file (`readOnly: true`).
+- `ctx.look()` (new in 4; look whether it exists) → how TwinDesk's window looks now, for a page of yours to look the same:
+  `{vars: {'--text': …}, font, dark, card, as: {card, btn, main, sel, field, opt}}`, each of `as` with `{bg, border, r, sh, fg}`. null while the window is closed.
+- `require('electron')` gives only `screen`, `nativeTheme`, `nativeImage`, `clipboard`, `desktopCapturer` (once the person allows the screen),
+  `powerMonitor`, `systemPreferences` and `app.getFileIcon`, for plugins made for 3. TwinDesk's windows and pages can't be reached: `BrowserWindow.getAllWindows()`
+  is empty and there is no `BaseWindow`. A new plugin does without `electron`.
+
 ## Cost
 
 A plugin that is on and idle must cost nothing you could measure. TwinDesk's own part follows that, so use it: listen
