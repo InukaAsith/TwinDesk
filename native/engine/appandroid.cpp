@@ -615,8 +615,11 @@ std::unique_ptr<PhoneHub::Sound> AppAndroid::sound(std::function<void()> change,
     return CallSound::jar(adb_->server(), {(p_.app / "vendor").u8string(), (p_.app / ".." / "mac" / "vendor").u8string()}, [](const std::string &f) { std::error_code e; return fs::exists(fs::u8path(f), e); });
   };
   h.log = [log = p_.log](const std::string &s) { log("[callsound] " + s); };
+#ifdef __APPLE__
+  h.microphone = [this](std::function<void(bool)> done) { microphoneAllowed(p_.window, std::move(done)); };
+#endif
   h.window = [this](CallSound::Ear ear) -> std::unique_ptr<CallSound::Window> {
-#ifdef __linux__
+#ifndef _WIN32
     struct Native final : CallSound::Window { // the web view has neither the microphone nor an echo canceller
       std::unique_ptr<Child> program;
       void mute(bool on) override { program->say(Json{{"call", Json{{"mute", on}}}}); }

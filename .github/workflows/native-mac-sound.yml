@@ -1,0 +1,20 @@
+# The Mac app's microphone and a phone's call through two virtual cables (branch native-mac); only when their files change.
+name: Native Mac sound
+on:
+  push:
+    branches: [native-mac, native-mac-files]
+    paths: ['native/screen/mac/sound.mm', 'native/screen/linux/mic.cpp', 'native/screen/linux/voice.cpp', 'native/screen/linux/call.cpp', 'native/screen/*sound*', 'native/screen/mic.h', 'native/screen/test/mic-mac.mm', 'native/tdvoice/**', '.github/workflows/native-mac-sound.yml']
+permissions:
+  contents: read
+concurrency: { group: 'native-mac-sound-${{ github.ref_name }}', cancel-in-progress: true }
+jobs:
+  sound:
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - run: (brew list openssl@3 opus > /dev/null || brew install --quiet openssl@3 opus) && brew install --quiet --cask blackhole-2ch blackhole-16ch && (sudo killall coreaudiod || true)
+        timeout-minutes: 6
+      - run: MIC_TEST=1 native/screen/build-mac.sh
+        timeout-minutes: 20
+      - run: perl -e 'alarm 60; exec @ARGV' native/screen/out/mic-mac

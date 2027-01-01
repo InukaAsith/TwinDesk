@@ -4,6 +4,7 @@ set -e
 cd "$(dirname "$0")"
 export MACOSX_DEPLOYMENT_TARGET=13.0
 cargo build --release --lib --manifest-path ../tdstream/Cargo.toml
+cargo build --release --lib --manifest-path ../tdvoice/Cargo.toml
 mkdir -p out
 o=$(brew --prefix openssl@3) # inside tdscreen, so a Mac needs none of its own
 u=$(brew --prefix opus)
@@ -16,7 +17,8 @@ for main in "mac/loop.mm -o out/tdloop" "mac/program.mm tdscreen.cpp screensound
     -framework VideoToolbox -framework ScreenCaptureKit -framework Security -framework CoreAudio -framework AudioToolbox
 done
 # The sound's program (test/soundreal.cpp tries its Mac part).
-for main in "tdsound.cpp ${rtc#rtc.cpp } -o out/tdsound" "test/soundreal.cpp -o out/soundreal"; do
-  clang++ -std=c++17 -fobjc-arc -O2 -Wall -Wextra -Werror $SCREEN_FLAGS -Wno-unused-parameter -Wno-missing-field-initializers -I$o/include -I$u/include -I$u/include/opus \
+voice="linux/mic.cpp linux/voice.cpp linux/call.cpp ../tdvoice/target/release/libtdvoice.a"
+for main in "tdsound.cpp $voice ${rtc#rtc.cpp } -o out/tdsound" "test/soundreal.cpp -o out/soundreal" ${MIC_TEST:+"test/mic-mac.mm $voice ${rtc#rtc.cpp } -framework AVFoundation -o out/mic-mac"}; do
+  clang++ -std=c++17 -fobjc-arc -O2 -Wall -Wextra -Werror $SCREEN_FLAGS -Wno-unused-parameter -Wno-missing-field-initializers -I../tdvoice/include -I$o/include -I$u/include -I$u/include/opus \
     $snd $main -framework Cocoa -framework CoreAudio -framework AudioToolbox -framework CoreMedia -framework ScreenCaptureKit
 done
