@@ -12,13 +12,13 @@ shot.executableURL = URL(fileURLWithPath: "/usr/sbin/screencapture")
 shot.arguments = ["-x", "-o", "-l", String(number), CommandLine.arguments[2]]
 try shot.run()
 shot.waitUntilExit()
-guard shot.terminationStatus == 0, let bitmap = NSBitmapImageRep(contentsOfFile: CommandLine.arguments[2]) else {
+guard shot.terminationStatus == 0, let bitmap = NSBitmapImageRep(data: try Data(contentsOf: URL(fileURLWithPath: CommandLine.arguments[2]))) else {
     fatalError("Could not capture the window")
 }
 var colors = Set<Int>()
 for y in stride(from: 70, to: bitmap.pixelsHigh - 24, by: 3) {
     for x in stride(from: 24, to: bitmap.pixelsWide - 24, by: 3) {
-        if let c = bitmap.colorAt(x: x, y: y)?.usingColorSpace(.deviceRGB) {
+        if let c = bitmap.colorAt(x: x, y: y)?.usingColorSpace(NSColorSpace.deviceRGB) {
             colors.insert(Int(c.redComponent*255)*65536 + Int(c.greenComponent*255)*256 + Int(c.blueComponent*255))
         }
     }
