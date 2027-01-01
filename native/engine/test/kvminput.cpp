@@ -79,6 +79,7 @@ struct Result {
 // The helpers as they are (real): one for each of two X displays, and what's done on the first is linux-helper/dev/xt.c's.
 struct Real {
   std::string helper, xt, display[2];
+  std::string measure; // kvmlatency.sh: this runs while the two share a mouse, in place of what's tried here
   bool operator()(const std::string &what) const { return system(("DISPLAY=" + display[0] + " " + xt + " " + what).c_str()) == 0; }
   std::string at(int i) const { // where the pointer is on that one
     std::string s;
@@ -171,6 +172,15 @@ static Result run(const char *self, bool several, bool freeze, const Real *real 
     loop.after(200, ping);
   };
   ping();
+  if (real && !real->measure.empty()) {
+    pc[0]->change("kvm", Json{{"resistancePx", getenv("RESISTANCE") ? atoi(getenv("RESISTANCE")) : 120}});
+    std::thread t([&] {
+      if (system(real->measure.c_str())) out.wrong = "not measured";
+      loop.post([&] { loop.stop(); });
+    });
+    loop.run(), t.join();
+    return finish();
+  }
   if (real) { // the first helper takes made-up input for a mouse; the other one may not: what it puts in would be its own mouse moving. Over the right edge, a click and a key there, back over the left one
     const auto wait = [&](int t) { loop.after(t, [&] { loop.stop(); }), loop.run(); };
     (*real)("move 1900 500"), wait(300);
@@ -289,7 +299,7 @@ static Result run(const char *self, bool several, bool freeze, const Real *real 
 int main(int argc, char **argv) {
   if (argc > 1 && std::string(argv[1]) == "helper") return helper();
   if (argc > 5 && std::string(argv[1]) == "real") { // real <helper> <xt> <display> <display>: kvmreal.sh
-    const Real real{argv[2], argv[3], {argv[4], argv[5]}};
+    const Real real{argv[2], argv[3], {argv[4], argv[5]}, argc > 6 ? argv[6] : ""};
     const bool several = std::string(argv[2]).find("multi") != std::string::npos;
     const Result r = run(argv[0], several, false, &real);
     std::cout << (r.wrong.empty() ? "ok   " : "FAIL ") << (several ? "several" : "one device") << ", today's helper " << r.wrong << "\n";
