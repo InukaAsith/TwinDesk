@@ -55,6 +55,7 @@ const POINTS: usize = 256;
 #[derive(Clone, Copy, Debug)]
 struct Point {
     t: f64, // when it was made, by the other side's clock
+    mn: u32, // its number
     x: f64,
     y: f64,
 }
@@ -67,6 +68,8 @@ pub struct Play {
     want: f64,
     last_tick: f64,
     points: VecDeque<Point>, // the first: at or before what's shown
+    clock: f64, // the other side's time that was shown last
+    mn: u32, // with no points: the last one shown
     shown: (f64, f64),
     off: (f64, f64), // shown - where it should be: after a gap, let go of bit by bit
     starved: bool,
@@ -76,19 +79,41 @@ impl Play {
     pub fn new() -> Self {
         Play {
             base: [f64::INFINITY; 2], base_from: f64::NEG_INFINITY, lates: VecDeque::with_capacity(LATES), delay: 0.0, want: 0.0, last_tick: 0.0,
-            points: VecDeque::with_capacity(POINTS), shown: (0.0, 0.0), off: (0.0, 0.0), starved: false,
+            points: VecDeque::with_capacity(POINTS), shown: (0.0, 0.0), off: (0.0, 0.0), starved: false, clock: f64::NEG_INFINITY, mn: 0,
         }
     }
 
     /// A new crossing: totals from 0 again. What's known of the network stays.
-    pub fn reset(&mut self) { self.jump(0.0, 0.0); }
+    pub fn reset(&mut self) { self.jump(0, 0.0, 0.0); }
 
     /// The pointer is here now (a click's place, or the session's totals): nothing before it is still to come.
-    pub fn jump(&mut self, x: f64, y: f64) {
+    pub fn jump(&mut self, mn: u32, x: f64, y: f64) {
+        self.mn = mn;
         self.points.clear();
         self.shown = (x, y);
         self.off = (0.0, 0.0);
         self.starved = false;
+    }
+
+    /// A key or a scroll was made at this move's place, and later moves are here already: the pointer is there now if it wasn't yet, or it
+    /// would scroll what it only passes. Those later ones come as they would. None: it has been there.
+    pub fn reach(&mut self, mn: u32, x: f64, y: f64) -> Option<(f64, f64)> {
+        let first = *self.points.front()?;
+        if first.mn >= mn {
+            if self.off == (0.0, 0.0) {
+                return None;
+            }
+            self.shown = (self.shown.0 - self.off.0, self.shown.1 - self.off.1); // still easing its way there
+        } else {
+            while self.points.front().is_some_and(|p| p.mn <= mn) {
+                self.points.pop_front();
+            }
+            self.points.push_front(Point { t: self.clock.max(first.t), mn, x, y });
+            self.shown = (x, y);
+        }
+        self.off = (0.0, 0.0);
+        self.starved = false;
+        Some(self.shown)
     }
 
     pub fn delay(&self) -> f64 { self.delay }
@@ -98,7 +123,7 @@ impl Play {
     fn base(&self) -> f64 { self.base[0].min(self.base[1]) }
 
     /// A move that came: when it was made, its totals. fresh: sent when it was made, not a copy for one that got lost.
-    pub fn take(&mut self, now: f64, made: f64, x: f64, y: f64, fresh: bool) {
+    pub fn take(&mut self, now: f64, made: f64, mn: u32, x: f64, y: f64, fresh: bool) {
         let way = now - made;
         if now - self.base_from > BASE_FOR {
             self.base = [f64::INFINITY, if now - self.base_from > 4.0 * BASE_FOR { f64::INFINITY } else { self.base[0] }];
@@ -114,19 +139,20 @@ impl Play {
             self.want = if most < STEADY { 0.0 } else { most.min(MOST) };
         }
         if self.want == 0.0 && self.delay == 0.0 {
-            self.jump(x, y); // steady: shown as it comes
+            self.jump(mn, x, y); // steady: shown as it comes
             return;
         }
         if self.points.is_empty() { // from where it stands
             self.last_tick = now;
-            self.points.push_back(Point { t: made - START, x: self.shown.0, y: self.shown.1 });
+            self.points.push_back(Point { t: made - START, mn: self.mn, x: self.shown.0, y: self.shown.1 });
         }
         if self.points.back().map_or(true, |p| made > p.t) {
             if self.points.len() == POINTS {
                 self.points.pop_front();
             }
-            self.points.push_back(Point { t: made, x, y });
+            self.points.push_back(Point { t: made, mn, x, y });
         } else if let Some(p) = self.points.back_mut() {
+            p.mn = mn;
             p.x = x;
             p.y = y;
         }
@@ -154,6 +180,7 @@ impl Play {
         self.delay += step;
         let Some(last) = self.points.back().copied() else { return self.shown };
         let t = now - self.base() - self.delay; // the other side's time that's shown now
+        self.clock = t;
         while self.points.len() > 1 && self.points[1].t <= t {
             self.points.pop_front();
         }
@@ -176,6 +203,7 @@ impl Play {
         if t >= last.t + MOST && self.off == (0.0, 0.0) {
             self.points.clear(); // all of it is shown, and the mouse rests
             self.shown = (last.x, last.y);
+            self.mn = last.mn;
             self.starved = false;
         }
         self.shown
@@ -184,4 +212,37 @@ impl Play {
 
 impl Default for Play {
     fn default() -> Self { Self::new() }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    // On a network that bunches them up, a scroll finds the pointer at its place or past it, never short of it; the moves after it still
+    // come, and it ends where the mouse did.
+    #[test]
+    fn a_scroll_is_where_it_was_made() {
+        let mut p = Play::new();
+        let (mut early, mut here) = (0, 0.0);
+        for k in 1..=4000u32 {
+            let made = f64::from(k);
+            let now = made + 3.0 + f64::from(k % 11); // the later, the longer: then eleven at once
+            p.take(now, made, k, f64::from(k), 0.0, true);
+            here = p.at(now).0;
+            if k > 200 && k % 7 == 0 {
+                let of = k - k % 5; // made a little before the newest move
+                if let Some((x, _)) = p.reach(of, f64::from(of), 0.0) {
+                    early += 1;
+                    here = x;
+                }
+                assert!(here >= f64::from(of), "{here} is short of {of}");
+            }
+        }
+        assert!(early > 20, "{early}: nothing was waiting, so this shows nothing");
+        for t in 0..100 {
+            here = p.at(4020.0 + f64::from(t)).0;
+        }
+        assert_eq!(here, 4000.0);
+        assert!(!p.busy());
+    }
 }
