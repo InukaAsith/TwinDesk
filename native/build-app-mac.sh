@@ -74,7 +74,7 @@ cp -R "$ROOT/shared/gi" "$STAGE/shared/" # the pages' icons
 # TwinDesk Web (shared/web/webwire.js): its server, the page (web/, without the Shortcuts sources) and
 # the phone app's screen viewer and remote, which the page shows as they are.
 mkdir -p "$STAGE/shared/web" "$STAGE/web" "$STAGE/android-web"
-cp "$ROOT"/shared/web/*.js "$ROOT"/shared/web/*.html "$STAGE/shared/web/"
+cp -R "$ROOT/shared/web/." "$STAGE/shared/web/"
 rsync -a --exclude shortcuts-src "$ROOT/web/" "$STAGE/web/"
 cp -R "$ROOT/android/app/src/main/assets/web/." "$STAGE/android-web/"
 cp "$ROOT"/mac-helper/.build/release/macshare-helper "$ROOT"/mac-helper/.build/release/macshare-helper-multi "$ROOT"/mac-helper/.build/release/macshare-dockstub "$ROOT"/mac-helper/.build/release/macshare-calls "$ROOT"/mac-helper/.build/release/macshare-iosusb "$ROOT"/mac-helper/.build/release/libtwindesk-nowplaying.dylib "$STAGE/mac-helper/.build/release/"
