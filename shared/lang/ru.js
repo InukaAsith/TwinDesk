@@ -4841,6 +4841,7 @@
   "Automatic is 128 kbps, and less while the network is slow.": "Автоматически — 128 kbps, и меньше, пока сеть медленная.",
   "Full, sharper text": "Полный, текст чётче",
   "Full keeps coloured text sharp where the other computer can show it. It takes more of both computers.": "Полный сохраняет цветной текст чётким, если другой компьютер может его показать. Сильнее нагружает оба компьютера.",
+  "120 fps is smoother where the phone’s screen runs at 120 Hz. It takes more of its battery. For windows opened from now on.": "120 кадров в секунду плавнее, если экран телефона работает на 120 Гц. Батарея телефона расходуется быстрее. Для окон, открытых с этого момента.",
   "TwinDesk, new": "TwinDesk, новое",
   "Sent by": "Отправляет",
   "TwinDesk sends the picture over UDP on Wi-Fi: less delay when the network is busy. Needs TwinDesk on the phone. Where it can’t, scrcpy takes over. For windows opened from now on.": "TwinDesk отправляет изображение по UDP через Wi-Fi: меньше задержка, когда сеть занята. Нужен TwinDesk на телефоне. Где он не может, работает scrcpy. Для окон, открытых с этого момента.",

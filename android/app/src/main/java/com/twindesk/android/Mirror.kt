@@ -8,7 +8,8 @@
 // computer's phone window decodes it as it does scrcpy's. Touch and keys come back as phone.in
 // (Input.kt, Accessibility).
 //   phone.mirror.want {on, key, maxSize, bitrate, fps, tds} | {on, sync}   from the computer
-//   phone.mirror.state {on, waiting, error, w, h, sw, sh, key, tds: {port, key}}   to it
+//   phone.mirror.state {on, waiting, error, w, h, sw, sh, key, tds: {port, key, hands}}   to it; hands: phone.in may come on
+//   TdStream as well as in the session, numbered (InOrder.kt)
 // Nothing runs until the computer asks and Start is tapped here; it all stops with the window there.
 package com.twindesk.android
 
@@ -137,6 +138,7 @@ class ScreenStreamer(private val ctx: Context, private val projection: MediaProj
         override fun hide() { display?.surface = null }
         override fun sized(w: Int, h: Int, sw: Int, sh: Int) { core.mirror.size = intArrayOf(w, h, sw, sh); core.mirror.tell() }
         override fun failed(e: Throwable) { main.post { if (running) fail(e) } }
+        override fun told(b: ByteArray) { runCatching { JSONObject(String(b)) }.getOrNull()?.let { core.onPhoneIn(it) } }
     })
     val running: Boolean get() = encoder.running
 
@@ -158,7 +160,7 @@ class ScreenStreamer(private val ctx: Context, private val projection: MediaProj
             if (core.mirror.tds && TdNative.there) { // a key of its own each time, as no two streams may share one
                 val key = ByteArray(32).also { SecureRandom().nextBytes(it) }
                 val port = encoder.open(key)
-                if (port != 0) core.mirror.line = JSONObject().put("port", port).put("key", key.joinToString("") { "%02x".format(it) })
+                if (port != 0) core.mirror.line = JSONObject().put("port", port).put("key", key.joinToString("") { "%02x".format(it) }).put("hands", true)
             }
             encoder.start()
             dm.registerDisplayListener(rotation, main)

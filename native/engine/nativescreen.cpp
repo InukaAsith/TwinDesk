@@ -32,7 +32,7 @@ void NativeScreens::closeAll(const std::string &why) {
 }
 
 NativeScreen::NativeScreen(Clock &clock, NativeScreens &all, Options o, Hooks h, std::string secret)
-    : Mirrored(all, std::move(secret)), clock_(clock), o_(o), h_(std::move(h)), input_(clock, [this](const Json &m) { h_.send(m); }) {}
+    : Mirrored(all, std::move(secret)), clock_(clock), o_(o), h_(std::move(h)), input_(clock, [this](const Json &m) { tell(m); }) {}
 NativeScreen::~NativeScreen() {
   if (timer_) clock_.cancel(timer_);
 }
@@ -89,7 +89,7 @@ void NativeScreen::take(const Json &from) {
   const int port = from["port"].i();
   if (!h_.take || port <= 0 || port > 65535 || key.size() != 64 || key == taken_) return;
   taken_ = key;
-  const auto it = std::make_shared<std::shared_ptr<void>>();
+  const auto it = std::make_shared<std::shared_ptr<PhoneLine>>();
   const auto drop = [&clock = clock_, it] { // it may be what's calling
     if (*it) clock.after(0, [gone = std::move(*it)] {});
   };
@@ -101,6 +101,17 @@ void NativeScreen::take(const Json &from) {
   *it = h_.take(port, key, [this, n, over, alive = std::weak_ptr<bool>(alive_)](std::string_view b) {
     if (alive.expired() || !feed(n, b)) over();
   }, over);
+  line_.reset();
+  if (from["hands"].yes()) line_ = *it, told_ = std::max(told_, 1u);
+}
+
+// Both ways (phoneinput.h, PhoneLine). Numbered from the first one on that a line may bring.
+void NativeScreen::tell(Json m) {
+  if (!told_) return h_.send(m);
+  m.set("no", int64_t(told_++)), m.set("for", secret_);
+  const std::string text = m.text();
+  if (const auto line = line_.lock(); line && text.size() <= PhoneLine::kMost) line->tell(text);
+  h_.send(m);
 }
 
 void NativeScreen::stop() {

@@ -9,19 +9,44 @@ import android.view.InputDevice
 import android.view.KeyCharacterMap
 import android.view.KeyEvent
 import android.view.MotionEvent
+import java.io.ByteArrayInputStream
 import java.io.DataInputStream
 import java.io.DataOutputStream
+import java.io.EOFException
 import java.io.FileOutputStream
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
+import java.util.concurrent.LinkedBlockingQueue
 
 class PhoneHands(private val phone: ShellPhone, private val screen: PhoneServer.Screen?, private val out: DataOutputStream) {
     private val display get() = screen?.id ?: 0
     private var dark = false // the panel was switched off here
     @Volatile private var ours: String? = null // on the clipboard from the computer: not news to it
 
+    // The words come on the socket and over TdStream (InOrder.kt), and are done here one after the other, as some take a while.
+    private val todo = LinkedBlockingQueue<ByteArray>()
+    private val order = InOrder<ByteArray> { todo.put(it) }
+
     fun read(i: DataInputStream) {
-        while (true) when (val what = i.readUnsignedByte()) {
+        try {
+            var n = 0L
+            while (true) { val w = PhoneWords.next(i); order.take(++n, w, true) }
+        } catch (e: java.io.IOException) { todo.put(ByteArray(0)) } // it ended: what was said before is still done
+    }
+    fun heard(b: ByteArray) {
+        if (b.size > 5 && b[0] == 'W'.code.toByte()) order.take(ByteBuffer.wrap(b).getInt(1).toLong() and 0xffffffffL, b.copyOfRange(5, b.size), false)
+    }
+    fun work(): Nothing {
+        runCatching { android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_URGENT_DISPLAY) }
+        while (true) {
+            val w = todo.take()
+            if (w.isEmpty()) throw EOFException()
+            act(DataInputStream(ByteArrayInputStream(w)))
+        }
+    }
+
+    private fun act(i: DataInputStream) {
+        when (val what = i.readUnsignedByte()) {
             0 -> { val a = i.readUnsignedByte(); val code = i.readInt(); val repeat = i.readInt(); phone.key(a, code, repeat, i.readInt(), display) }
             1 -> type(text(i, i.readInt()))
             2 -> touch(i)

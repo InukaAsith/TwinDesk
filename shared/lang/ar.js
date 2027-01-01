@@ -5273,6 +5273,7 @@
   "Automatic is 128 kbps, and less while the network is slow.": "تلقائي يعني 128 kbps، وأقل عندما تكون الشبكة بطيئة.",
   "Full, sharper text": "كامل، نص أوضح",
   "Full keeps coloured text sharp where the other computer can show it. It takes more of both computers.": "الكامل يُبقي النص الملوّن واضحًا حيث يستطيع الكمبيوتر الآخر عرضه. ويستهلك المزيد من الكمبيوترين.",
+  "120 fps is smoother where the phone’s screen runs at 120 Hz. It takes more of its battery. For windows opened from now on.": "‏120 إطارًا في الثانية أكثر سلاسة حين تعمل شاشة الهاتف بتردد 120 هرتز. ويستهلك قدرًا أكبر من بطاريته. للنوافذ التي تُفتح من الآن فصاعدًا.",
   "TwinDesk, new": "TwinDesk، جديد",
   "Sent by": "يُرسل بواسطة",
   "TwinDesk sends the picture over UDP on Wi-Fi: less delay when the network is busy. Needs TwinDesk on the phone. Where it can’t, scrcpy takes over. For windows opened from now on.": "يرسل TwinDesk الصورة عبر UDP على Wi-Fi: تأخير أقل عندما تكون الشبكة مشغولة. يتطلب وجود TwinDesk على الهاتف. وحيث لا يستطيع، يتولى scrcpy الأمر. للنوافذ التي تُفتح من الآن فصاعدًا.",

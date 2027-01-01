@@ -7,6 +7,7 @@
 #include "../gate.h"
 #include "../picture.h"
 #include "../screen.h"
+#include "../settle.h"
 #include "../windowcapture.h"
 #include <atomic>
 #include <mach/mach_time.h>
@@ -106,21 +107,26 @@ public:
       std::lock_guard<std::mutex> l(m_);
       stats_.captured++, stats_.newestAt = at;
       if (!room) stats_.left++;
+      settle_.moved(now);
     }
+    shownAt_ = at;
     if (!room) {
       // The last picture before the screen goes still must arrive all the same.
       hold(px, at);
-      return;
+    } else {
+      drop();
+      encode(px, at, bytes, key);
+      keep(px);
     }
-    drop();
-    encode(px, at, bytes, key);
-    keep(px);
+    if (!calming_) calming_ = true, calm();
   }
 
 private:
   struct Job {
     bool key; // asked for
     uint64_t at, began;
+    uint64_t shown; // when the screen looked like this first: at is later for one that goes once more
+    size_t bytes; // what it was allowed
     uint64_t pts = 0;
     CVPixelBufferRef px = nullptr; // kept until it went, for another go
     VTCompressionSessionRef enc = nullptr; // which one had it
@@ -284,7 +290,7 @@ private:
     // TdStream still gets the actual capture time from Job::at.
     // One that goes again is later to the encoder, which has bits for it by then.
     pts_ = software_ && pts_ ? pts_ + 1000000 / std::max(1, opt_.fps) : std::max(pts_ + 1, tries_ ? clockUs() : at);
-    auto *job = new Job{key, at, clockUs(), pts_, CVPixelBufferRetain(px), enc_};
+    auto *job = new Job{key, at, clockUs(), std::min(at, shownAt_), bytes, pts_, CVPixelBufferRetain(px), enc_};
     if (VTCompressionSessionEncodeFrame(enc_, px, CMTimeMake((int64_t)pts_, 1000000), kCMTimeInvalid, (__bridge CFDictionaryRef)opt, job, nullptr) != noErr) {
       encoding_--;
       lost(job);
@@ -322,6 +328,7 @@ private:
     {
       std::lock_guard<std::mutex> l(m_);
       stats_.failed++;
+      settle_.sent(clockUs(), opt_.fps, 0, job->bytes); // one that lets them all go comes to an end too
     }
     MacShare *self = this;
     TDCapture *out = output_;
@@ -366,7 +373,8 @@ private:
     }
     gate_.push(job.at, key, out.data(), out.size());
     std::lock_guard<std::mutex> l(m_);
-    stats_.encoded++, stats_.sentAt = std::max(stats_.sentAt, job.at);
+    stats_.encoded++, stats_.sentAt = std::max(stats_.sentAt, job.shown);
+    settle_.sent(clockUs(), opt_.fps, out.size(), job.bytes);
     stats_.encodeMs = double(clockUs() - job.began) / 1000;
     return true;
   }
@@ -398,19 +406,33 @@ private:
     TDCapture *out = output_;
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 4 * NSEC_PER_MSEC), queue_, ^{ if (out.owner) self->retry(turn); });
   }
-  // The last picture sent, for a key frame that's wanted while the screen stands still.
+  // The last picture sent: for a key frame that's wanted while the screen stands still, and to make it better then (calm).
   void keep(CVPixelBufferRef px) {
-    if (!gate_.asked()) return;
     CVPixelBufferRetain(px);
     if (last_) CVPixelBufferRelease(last_);
     last_ = px;
-    if (!watching_) watching_ = true, watch();
+    if (gate_.asked() && !watching_) watching_ = true, watch();
   }
   void watch() {
     if (gate_.asks() && !held_ && last_) tries_ = 0, hold(last_, clockUs());
     MacShare *self = this;
     TDCapture *out = output_;
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 50 * NSEC_PER_MSEC), queue_, ^{ if (out.owner) self->watch(); });
+  }
+  // From a change until there's nothing left to add (settle.h): ScreenCaptureKit says nothing of a screen that stands still, so the
+  // last picture goes once more from here. Only when nothing else is on its way.
+  void calm() {
+    int wait = 0;
+    bool due = false;
+    {
+      std::lock_guard<std::mutex> l(m_);
+      if (settle_.over() || (!last_ && !held_)) return void(calming_ = false); // the next change begins again
+      wait = settle_.wait(clockUs()), due = settle_.due(clockUs());
+    }
+    if (due && !held_ && last_ && !encoding_.load()) hold(last_, clockUs());
+    MacShare *self = this;
+    TDCapture *out = output_;
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, std::max(wait, 4) * NSEC_PER_MSEC), queue_, ^{ if (out.owner) self->calm(); });
   }
   void resize(int w, int h) {
     if (!capture_ || !config_) return void((w_ = w & ~1, h_ = h & ~1)); // open() takes it
@@ -439,7 +461,8 @@ private:
   double bps_ = 0;
   uint64_t pts_ = 0, heldAt_ = 0, turn_ = 0;
   CVPixelBufferRef held_ = nullptr, last_ = nullptr;
-  bool watching_ = false, software_ = false;
+  uint64_t shownAt_ = 0; // the newest picture's own time
+  bool watching_ = false, calming_ = false, software_ = false;
   int tries_ = 0; // how often the newest picture went again
   uint64_t round_ = 0;
   const char *stage_ = "";
@@ -448,6 +471,7 @@ private:
   std::vector<uint8_t> buffer_;
   mutable std::mutex m_;
   ShareStats stats_;
+  Settle settle_; // under m_: the encoder's thread says what went
   std::string error_;
 };
 

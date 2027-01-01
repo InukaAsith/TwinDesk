@@ -31,6 +31,15 @@ One UDP socket, each lane with its own AES-256-GCM keys and packet numbers:
 - Without a graphics card, Linux's viewer turns the picture into colours right in the window's shared memory (`screen/linux/shmwindow.h`).
   1080p60 on a simulated 5 GHz line, two processes on one four-core computer without a graphics card, painted to seen: 16 ms, and 21 to 24 ms
   for the slowest 5 % (32 and 42 to 52 before; Moonlight with Sunshine there 34 to 46, and 41 to 53).
+- What a computer tells a phone whose screen it shows (fingers, keys) goes two ways at once: on the connection as ever, and as messages
+  on the picture's TdStream, both numbered; the phone does each once and in order, whichever way brings it first (`PhoneLine` in
+  `engine/phoneinput.h`, `InOrder.kt`). So the line may end at any moment without a finger held down, and an older side takes only the
+  connection's. A finger at 120 Hz beside a 20 Mb/s picture, simulated Wi-Fi that loses 1.5 % and more in a row: 3 ms, the slowest 1 % 7 ms
+  (162 to 176 on the connection alone).
+- A phone's screen and apps at 30, 60 or 120 a second (Mirroring › Frame rate, `phone.fps`). `EncodePace.kt` decides which pictures go into
+  the phone's encoder: the rate asked for, and never more than two or three inside at once, so an encoder that can't keep up gets the
+  newest picture and not a queue. An app's own display says it has that many Hz (Android 14), or its apps draw 60.
+- Sound without a picture, and a phone's: the sound lane in [protocol.md](protocol.md).
 - No clock and no sockets in the core, so the tests run a minute of sharing in a moment.
 
 `cargo run --release --example bench` in `native/tdstream` prints the measurements. They leave out capture,
