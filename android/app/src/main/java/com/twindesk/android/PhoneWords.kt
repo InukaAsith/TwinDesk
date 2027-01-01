@@ -1,5 +1,5 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
-// The words on PhoneServer.kt's third socket (native/engine/scrcpy.cpp, "what it's told"), one after the other without anything between
+// The words on PhoneServer.kt's third socket (core/engine/scrcpy.cpp, "what it's told"), one after the other without anything between
 // them: how long each is follows from what it says.
 package com.twindesk.android
 

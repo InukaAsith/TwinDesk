@@ -1,5 +1,5 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
-// The computer's Direct Wi-Fi for big files (its General page, off by default; native/engine/fastlink.h,
+// The computer's Direct Wi-Fi for big files (its General page, off by default; core/engine/fastlink.h,
 // docs/protocol.md "A direct link for big files"): while big files go over the same Wi-Fi the computer
 // hosts a Wi-Fi Direct network beside its own, this phone joins it beside its own too, and the ranges not
 // begun yet go to the computer's address there (Files.kt). The session stays where it is. Slower than the

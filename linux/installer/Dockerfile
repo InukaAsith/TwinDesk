@@ -1,5 +1,5 @@
 # What the Linux packages of TwinDesk 4 are built in: Ubuntu 22.04, so they run on it, Debian 12 and whatever is newer.
-#   docker build -t twindesk-release linux/installer && docker run --rm -v "$PWD:/src" twindesk-release sh linux/installer/native-build.sh
+#   docker build -t twindesk-release linux/installer && docker run --rm -v "$PWD:/src" twindesk-release sh linux/installer/build-programs.sh
 FROM ubuntu:22.04
 RUN apt-get update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends \
   build-essential pkg-config curl ca-certificates nasm patchelf file \

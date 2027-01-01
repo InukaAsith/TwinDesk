@@ -37,7 +37,7 @@ const SKIP = new Set(['node_modules', 'dist', 'installer', 'docker', 'test', 'pa
 const STORE = process.argv.includes('store');
 const PORTABLE = process.argv.includes('portable') || process.argv.includes('native'); // native: no packages to install either
 if (PORTABLE && (FULL_KVM || STORE)) throw new Error('TwinDesk Portable is the normal build only (no Full KVM, no Store)');
-// `native`: TwinDesk 4's preview, a folder: this app under the native shell (native/shell/build-windows.cmd) and Node.js in
+// `native`: TwinDesk 4's preview, a folder: this app under the native shell (core/shell/build-windows.cmd) and Node.js in
 // place of Electron, with settings and ports of its own. x64 only.
 const NATIVE = process.argv.includes('native');
 const ARGS = process.argv.slice(2).filter((a) => a !== 'store' && a !== 'portable' && a !== 'native' && a !== 'release');
@@ -150,7 +150,7 @@ async function main() {
     if (fs.existsSync(from)) copy(from, path.join(STAGE, 'windows-helper', 'bin', f));
     else console.log('note: no windows-helper/bin/' + f + ' — no virtual camera there (build the helper with Visual Studio’s C++ tools)');
   }
-  // The input lane in the helper (native/tdfast, Lane.cs): tdfast.dll for each Windows architecture
+  // The input lane in the helper (core/tdfast, Lane.cs): tdfast.dll for each Windows architecture
   // (Lane.cs loads its own); without it the helper says so and Node keeps its own lane.
   for (const a of ['x64', 'arm64']) {
     const from = path.join(ROOT, 'windows-helper', 'bin', a, 'tdfast.dll');
@@ -168,7 +168,7 @@ async function main() {
   if (!fs.existsSync(path.join(WIN, 'vendor', 'scrcpy-server'))) {
     copy(path.join(ROOT, 'mac', 'vendor', 'scrcpy-server'), path.join(STAGE, 'windows', 'vendor', 'scrcpy-server'));
   }
-  // Mirroring › Skip adbd: the relay on the phone beside it (native/adb-relay).
+  // Mirroring › Skip adbd: the relay on the phone beside it (core/adb-relay).
   copy(path.join(ROOT, 'mac', 'vendor', 'twindesk-callsound.jar'), path.join(STAGE, 'windows', 'vendor', 'twindesk-callsound.jar')); // a call's sound (shared/callsound.js)
   if (!fs.existsSync(path.join(WIN, 'vendor', 'twindesk-relay.jar'))) {
     copy(path.join(ROOT, 'mac', 'vendor', 'twindesk-relay.jar'), path.join(STAGE, 'windows', 'vendor', 'twindesk-relay.jar'));
@@ -313,7 +313,7 @@ async function pack(arch, prepackaged) {
 // Run as administrator gives it its full level, windows/portable.js).
 // The folder electron-builder would have made, with our own programs: TwinDesk.exe, its engine, and resources\\app.
 function packRelease() {
-  const out = path.join(WIN, 'dist', 'release-unpacked'), app = path.join(out, 'resources', 'app'), native = path.join(ROOT, 'native');
+  const out = path.join(WIN, 'dist', 'release-unpacked'), app = path.join(out, 'resources', 'app'), native = path.join(ROOT, 'core');
   fs.rmSync(out, { recursive: true, force: true });
   fs.mkdirSync(path.dirname(app), { recursive: true });
   fs.renameSync(STAGE, app);
@@ -327,10 +327,10 @@ function packRelease() {
   }
   const unused = require('../../tools/leave-unused').leave(app); // the engine runs none of them
   console.log(`${unused.gone.length} scripts of Node's left out, ${unused.left} stay`);
-  fs.writeFileSync(path.join(app, 'release'), VERSION); // the app's own name, ports and settings (native/engine/app.cpp)
-  copy(path.join(native, 'shell', 'page'), path.join(app, 'native', 'shell', 'page'));
-  copy(path.join(native, 'engine', 'page-state.json'), path.join(app, 'native', 'engine', 'page-state.json'));
-  for (const f of ['tdscreen.exe', 'tdsound.exe']) copy(path.join(native, 'screen', 'out', f), path.join(app, 'native', 'screen', 'out', f));
+  fs.writeFileSync(path.join(app, 'release'), VERSION); // the app's own name, ports and settings (core/engine/app.cpp)
+  copy(path.join(native, 'shell', 'page'), path.join(app, 'core', 'shell', 'page'));
+  copy(path.join(native, 'engine', 'page-state.json'), path.join(app, 'core', 'engine', 'page-state.json'));
+  for (const f of ['tdscreen.exe', 'tdsound.exe']) copy(path.join(native, 'screen', 'out', f), path.join(app, 'core', 'screen', 'out', f));
   fs.copyFileSync(path.join(native, 'shell', 'out', 'twindesk-shell.exe'), path.join(out, 'TwinDesk.exe'));
   fs.copyFileSync(path.join(native, 'engine', 'out', 'twindesk-engine.exe'), path.join(out, 'TwinDesk Engine.exe'));
   if (FULL_KVM) copy(path.join(native, 'engine', 'out', 'twindesk-machine.exe'), path.join(app, 'windows', 'fullkvm', 'bin', 'twindesk-machine.exe'));
@@ -342,23 +342,23 @@ function packRelease() {
 }
 
 function packNative() {
-  const out = path.join(WIN, 'dist', 'TwinDesk 4 Preview'), shell = path.join(ROOT, 'native', 'shell');
+  const out = path.join(WIN, 'dist', 'TwinDesk 4 Preview'), shell = path.join(ROOT, 'core', 'shell');
   fs.rmSync(out, { recursive: true, force: true });
   fs.mkdirSync(out, { recursive: true });
   fs.renameSync(STAGE, path.join(out, 'app'));
-  for (const d of ['node', 'page']) copy(path.join(shell, d), path.join(out, 'app', 'native', 'shell', d));
+  for (const d of ['node', 'page']) copy(path.join(shell, d), path.join(out, 'app', 'core', 'shell', d));
   fs.copyFileSync(path.join(shell, 'out', 'twindesk-shell.exe'), path.join(out, 'TwinDesk 4 Preview.exe'));
-  for (const f of ['tdscreen.exe', 'tdsound.exe']) copy(path.join(ROOT, 'native', 'screen', 'out', f), path.join(out, 'app', 'native', 'screen', 'out', f)); // shared/tdsend.js; the sound of the app without Node.js
-  const engine = path.join(ROOT, 'native', 'engine', 'out', 'engine.exe');
-  if (fs.existsSync(engine)) fs.copyFileSync(engine, path.join(out, 'TwinDesk 4 Engine.exe')); // the C++ engine by itself (native/engine/engine.cpp)
-  // The same app without Node.js, beside it: its own name, folder and ports (native/engine/app.cpp).
-  const own = path.join(ROOT, 'native', 'engine', 'out', 'twindesk-engine.exe');
+  for (const f of ['tdscreen.exe', 'tdsound.exe']) copy(path.join(ROOT, 'core', 'screen', 'out', f), path.join(out, 'app', 'core', 'screen', 'out', f)); // shared/tdsend.js; the sound of the app without Node.js
+  const engine = path.join(ROOT, 'core', 'engine', 'out', 'engine.exe');
+  if (fs.existsSync(engine)) fs.copyFileSync(engine, path.join(out, 'TwinDesk 4 Engine.exe')); // the C++ engine by itself (core/engine/engine.cpp)
+  // The same app without Node.js, beside it: its own name, folder and ports (core/engine/app.cpp).
+  const own = path.join(ROOT, 'core', 'engine', 'out', 'twindesk-engine.exe');
   if (fs.existsSync(own)) {
-    fs.copyFileSync(path.join(shell, 'out', 'twindesk-shell.exe'), path.join(out, 'TwinDesk 4 Native.exe'));
-    fs.copyFileSync(own, path.join(out, 'TwinDesk 4 Native Engine.exe'));
-    const login = path.join(ROOT, 'native', 'engine', 'out', 'twindesk-machine.exe'); // Full KVM's, at the login screen
+    fs.copyFileSync(path.join(shell, 'out', 'twindesk-shell.exe'), path.join(out, 'TwinDesk 4 Test.exe'));
+    fs.copyFileSync(own, path.join(out, 'TwinDesk 4 Test Engine.exe'));
+    const login = path.join(ROOT, 'core', 'engine', 'out', 'twindesk-machine.exe'); // Full KVM's, at the login screen
     if (FULL_KVM && fs.existsSync(login)) fs.copyFileSync(login, path.join(out, 'twindesk-machine.exe'));
-    copy(path.join(ROOT, 'native', 'engine', 'page-state.json'), path.join(out, 'app', 'native', 'engine', 'page-state.json'));
+    copy(path.join(ROOT, 'core', 'engine', 'page-state.json'), path.join(out, 'app', 'core', 'engine', 'page-state.json'));
   }
   fs.copyFileSync(process.execPath, path.join(out, 'node.exe'));
   fs.writeFileSync(path.join(out, 'app', 'preview.json'), JSON.stringify({ name: 'TwinDesk 4 Preview', settings: { app: { tcpPort: 47810, udpPort: 47811, menu: { on: false } } } }, null, 2));

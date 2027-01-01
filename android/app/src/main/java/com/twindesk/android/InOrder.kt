@@ -1,5 +1,5 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
-// What the computer tells this phone to do comes two ways at once (native/engine/phoneinput.h, PhoneLine): on the connection, which has
+// What the computer tells this phone to do comes two ways at once (core/engine/phoneinput.h, PhoneLine): on the connection, which has
 // it all but waits behind a lost packet, and over TdStream, which may begin late or end. Both number it. Each is done once, in order,
 // as soon as either brings it.
 package com.twindesk.android

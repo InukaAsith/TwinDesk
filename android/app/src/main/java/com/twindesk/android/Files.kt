@@ -1157,7 +1157,7 @@ class Files(core: Core) : Feature(core) {
         override fun removeEldestEntry(e: MutableMap.MutableEntry<String, ConcurrentHashMap<Int, String>>) = size > 20
     })
 
-    // Several at once, as the computers send (native/engine/files.h parallelFor): 16 small ones or 4 of up to 8 MB, but no more than the
+    // Several at once, as the computers send (core/engine/files.h parallelFor): 16 small ones or 4 of up to 8 MB, but no more than the
     // link carries in about a second, so a slow one isn't flooded; one big one, which has 4 connections of its own. One at a time each
     // small file waited for the one before it to be answered. file.chunk: one at a time.
     private val lanes = Any()

@@ -14,17 +14,17 @@ case "$ARCH" in
 esac
 TARGET="$SWIFT_ARCH-apple-macos13.0"
 
-# The input lane (native/tdfast, docs/protocol.md), when cargo is there: libtdfast.a for this arch,
+# The input lane (core/tdfast, docs/protocol.md), when cargo is there: libtdfast.a for this arch,
 # and the helpers built with -D TDFAST. Without cargo they build as before and Node keeps its own lane.
 TDFAST=""
 if [ -z "$TWINDESK_NO_TDFAST" ] && command -v cargo >/dev/null 2>&1; then
   RUST_TARGET="$SWIFT_ARCH-apple-darwin"
   [ "$SWIFT_ARCH" = arm64 ] && RUST_TARGET=aarch64-apple-darwin
   rustup target add "$RUST_TARGET" >/dev/null 2>&1 || true
-  if MACOSX_DEPLOYMENT_TARGET=13.0 cargo build --release --manifest-path ../native/tdfast/Cargo.toml --target "$RUST_TARGET" --lib; then
+  if MACOSX_DEPLOYMENT_TARGET=13.0 cargo build --release --manifest-path ../core/tdfast/Cargo.toml --target "$RUST_TARGET" --lib; then
     mkdir -p lib
-    cp "../native/tdfast/target/$RUST_TARGET/release/libtdfast.a" lib/libtdfast.a
-    TDFAST="-D TDFAST -I ../native/tdfast/include -L lib -ltdfast"
+    cp "../core/tdfast/target/$RUST_TARGET/release/libtdfast.a" lib/libtdfast.a
+    TDFAST="-D TDFAST -I ../core/tdfast/include -L lib -ltdfast"
     echo "the input lane: native (lib/libtdfast.a, $RUST_TARGET)"
   else
     echo "tdfast didn't build: the helpers go without the native lane" >&2

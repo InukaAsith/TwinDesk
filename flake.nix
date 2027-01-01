@@ -24,12 +24,12 @@
             url = "https://registry.npmjs.org/ws/-/ws-8.22.0.tgz";
             hash = "sha512-Ydggc987+RO0AnWtZ/7Wq9FtNvcrL1b/RO0ud9mWjUPgDrsAAwQSF51sm2hm1XofbU/4jkpGEsLFsZZxU+1DOg==";
           };
-          # The input lane's library (native/tdfast): the helpers link it (-DTDFAST), as linux-helper/build.sh does.
+          # The input lane's library (core/tdfast): the helpers link it (-DTDFAST), as linux-helper/build.sh does.
           tdfast = pkgs.rustPlatform.buildRustPackage {
             pname = "tdfast";
             version = "0.1.0";
-            src = "${self}/native/tdfast";
-            cargoLock.lockFile = ./native/tdfast/Cargo.lock;
+            src = "${self}/core/tdfast";
+            cargoLock.lockFile = ./core/tdfast/Cargo.lock;
             doCheck = false;
           };
           # iPhone app signing's helper (ios-signer/), built as the Linux packages do: the one that also
@@ -99,8 +99,8 @@
 
               mkdir -p linux-helper/bin
               BLE_FLAGS="$(pkg-config --cflags --libs gio-2.0)"
-              # The native input lane (native/tdfast): libtdfast.a built by the tdfast derivation
-              BLE_FLAGS="$BLE_FLAGS -DTDFAST -Inative/tdfast -L${tdfast}/lib -ltdfast -ldl"
+              # The native input lane (core/tdfast): libtdfast.a built by the tdfast derivation
+              BLE_FLAGS="$BLE_FLAGS -DTDFAST -Icore/tdfast -L${tdfast}/lib -ltdfast -ldl"
 
               $CC -O2 -Wall -Wextra -std=gnu11 linux-helper/src/*.c \
                 -o linux-helper/bin/macshare-linuxhelper \
@@ -279,7 +279,7 @@ EOF
               pkgs.electron
               pkgs.pkg-config
               pkgs.gcc
-              pkgs.cargo   # linux-helper/build.sh builds native/tdfast with it; ios-signer/build.sh too
+              pkgs.cargo   # linux-helper/build.sh builds core/tdfast with it; ios-signer/build.sh too
               pkgs.rustc
               pkgs.glib
               pkgs.libx11

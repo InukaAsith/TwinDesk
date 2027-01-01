@@ -1182,7 +1182,7 @@ MOVE: route, move number, last event number, running total x, y
 - **Prioritised.** Voice-class DSCP marking (a qWAVE flow on Windows), and Windows' Wi-Fi
   low-latency mode while you drive.
 
-**Native.** `native/tdfast` (Rust, C ABI) is linked into the Swift helper on the Mac, the C helper
+**Native.** `core/tdfast` (Rust, C ABI) is linked into the Swift helper on the Mac, the C helper
 on Linux and loaded by the C# helper on Windows. Moves go from the input hook to the socket and
 from the socket into the OS's input without touching JavaScript. The helpers, Node's fallback lane,
 Multi-device and the Android app allocate nothing per move, and the Windows helper runs with the
@@ -1564,7 +1564,7 @@ Inside each helper, **tdfast** (Rust) runs the tdv2 input lane.
 | `windows-helper/` | Windows helper (C#): hooks, SendInput, Raw Input touchpad, window capture, native drag |
 | `linux/` | Linux app (Electron) |
 | `linux-helper/` | Linux helper (C): XInput2 / XTest on X11, evdev / uinput on Wayland, XRandR, window list, XDND edge strip |
-| `native/tdfast/` | The tdv2 input lane (Rust, C ABI), linked into every helper |
+| `core/tdfast/` | The tdv2 input lane (Rust, C ABI), linked into every helper |
 | `android/` | Android app (Kotlin, Jetpack Compose); the computers drive the phone through adb and [scrcpy](https://github.com/Genymobile/scrcpy)'s server |
 | `ios/` | iPhone and iPad app (SwiftUI, iOS 16+): the app, the Share Screen broadcast extension and the share extension, built in CI into an unsigned IPA |
 | `web/` | TwinDesk Web, the browser client each computer serves at `twindesk.local` (a PWA with Web Push) |
@@ -1576,7 +1576,7 @@ a phone's USB cable (adb), or through **Bluetooth LE** (a GATT pipe of TwinDesk'
 **Wi-Fi Direct** group or joins a phone's hotspot, moves the session onto it, and takes it down
 again once nothing needs it.
 
-Beside the session run the **tdv2** UDP lane for input (`shared/inputlane.js`, `native/tdfast`),
+Beside the session run the **tdv2** UDP lane for input (`shared/inputlane.js`, `core/tdfast`),
 **fx2** for files (`shared/fx2-engine.js` in its own utility process) and WebRTC for screens,
 cameras and sound. Each is negotiated in hello and welcome and falls back by itself.
 

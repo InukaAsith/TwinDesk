@@ -4,8 +4,8 @@
 # XcodeGen (brew install xcodegen).
 set -euo pipefail
 cd "$(dirname "$0")"
-# With TdStream's viewer when it was built (../native/screen/ios/build.sh).
-SPEC=project.yml; [ ! -f ../native/screen/ios/out/iphoneos/libtdview.a ] || SPEC=project-tdstream.yml
+# With TdStream's viewer when it was built (../core/screen/ios/build.sh).
+SPEC=project.yml; [ ! -f ../core/screen/ios/out/iphoneos/libtdview.a ] || SPEC=project-tdstream.yml
 xcodegen generate --quiet --spec $SPEC
 rm -rf build dist
 xcodebuild -project TwinDesk.xcodeproj -scheme TwinDesk -configuration Release -sdk iphoneos \

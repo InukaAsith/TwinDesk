@@ -57,7 +57,7 @@ if [ -n "${TWINDESK_NO_TDFAST:-}" ]; then
 else
   for pair in x86_64-pc-windows-msvc:x64 aarch64-pc-windows-msvc:arm64; do
     target=${pair%%:*}; arch=${pair##*:}
-    if cargo xwin build --release --lib --manifest-path "$ROOT/native/tdfast/Cargo.toml" --target "$target" --target-dir /tmp/tdfast-target; then
+    if cargo xwin build --release --lib --manifest-path "$ROOT/core/tdfast/Cargo.toml" --target "$target" --target-dir /tmp/tdfast-target; then
       mkdir -p "$BIN/$arch" && cp -f "/tmp/tdfast-target/$target/release/tdfast.dll" "$BIN/$arch/tdfast.dll"
     else
       echo "note: tdfast didn't build for $arch: the input lane stays in Node there"

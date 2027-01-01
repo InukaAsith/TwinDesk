@@ -1,5 +1,5 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
-// What the computer tells PhoneServer.kt to do: a byte for what it is, then its numbers, big end first (native/engine/scrcpy.cpp, "what
+// What the computer tells PhoneServer.kt to do: a byte for what it is, then its numbers, big end first (core/engine/scrcpy.cpp, "what
 // it's told"). Places come as x, y in a picture of w × h.
 package com.twindesk.android
 

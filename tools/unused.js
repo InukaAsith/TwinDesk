@@ -1,5 +1,5 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
-// Which of the old app's code (mac, windows, linux, shared, native/shell/node) TwinDesk 4 doesn't use: marked in docs/unused-code.txt, nothing is moved or deleted.
+// Which of the old app's code (mac, windows, linux, shared, core/shell/node) TwinDesk 4 doesn't use: marked in docs/unused-code.txt, nothing is moved or deleted.
 //   node tools/unused.js            writes the list anew
 //   node tools/unused.js --check    fails if the list is out of date
 //   node tools/unused.js --opened <file>   one path a line, as seen opened by the running app: fails if one of them is marked
@@ -9,7 +9,7 @@
 const cp = require('child_process'), fs = require('fs'), path = require('path').posix;
 process.chdir(path.join(__dirname, '..'));
 const OUT = 'docs/unused-code.txt', all = cp.execFileSync('git', ['ls-files', '-co', '--exclude-standard'], { encoding: 'utf8', maxBuffer: 1 << 26 }).split('\n').filter((f) => f && fs.existsSync(f)), here = new Set(all);
-const read = (f) => fs.readFileSync(f, 'utf8'), OLD = /^(mac|windows|linux|shared|native\/shell\/node)\//, TEST = /\/(test|dev)\//;
+const read = (f) => fs.readFileSync(f, 'utf8'), OLD = /^(mac|windows|linux|shared|core\/shell\/node)\//, TEST = /\/(test|dev)\//;
 const old = all.filter((f) => OLD.test(f) && /\.(js|html|css)$/.test(f)), app = old.filter((f) => !TEST.test(f)), tests = old.filter((f) => TEST.test(f));
 const names = new Map();
 for (const f of app) names.set(path.basename(f), [...(names.get(path.basename(f)) || []), f]);
@@ -33,8 +33,8 @@ function follow(tools) {
   }
 }
 // The native programs: a file's name in them, a folder's too (mesh/…).
-for (const f of all.filter((x) => x.startsWith('native/') && !/\/test\//.test(x) && !x.startsWith('native/shell/node/') && /\.(cpp|h|mm|rs|js|html)$/.test(x)))
-  for (const m of strip(read(f)).matchAll(/["'/]([\w.-]+\.(?:js|html|css))\b/g)) if (m[1] !== 'main.js') for (const x of names.get(m[1]) || []) if (!x.startsWith('native/shell/node/')) use(x, f); // main.js there: a plugin's
+for (const f of all.filter((x) => x.startsWith('core/') && !/\/test\//.test(x) && !x.startsWith('core/shell/node/') && /\.(cpp|h|mm|rs|js|html)$/.test(x)))
+  for (const m of strip(read(f)).matchAll(/["'/]([\w.-]+\.(?:js|html|css))\b/g)) if (m[1] !== 'main.js') for (const x of names.get(m[1]) || []) if (!x.startsWith('core/shell/node/')) use(x, f); // main.js there: a plugin's
 follow();
 const pages = used.size;
 // What the phone apps, the plugins' kit, TwinDesk Web and the installers are made from; then what only the old app's packages are (Electron's main.js, its pack, NixOS).
@@ -54,7 +54,7 @@ for (const f of makers) if (/^(windows|linux)\/installer\/.*\.js$/.test(f)) for 
 follow(true);
 const inUse = used.size;
 made(makers, 'old');
-for (const f of app) if (f.startsWith('native/shell/node/')) use(f, 'native/shell/*/main'); // the window without an engine, in a checkout
+for (const f of app) if (f.startsWith('core/shell/node/')) use(f, 'core/shell/*/main'); // the window without an engine, in a checkout
 const builds = [...used.keys()].slice(inUse);
 
 const why = (f) => { // not reached: can we be sure?
@@ -82,7 +82,7 @@ for (const f of tests.filter((x) => x.endsWith('.js'))) {
 }
 const lines = (l) => l.reduce((n, f) => n + read(f).split('\n').length - 1, 0), part = (title, l) => `# ${title}: ${l.length} files, ${lines(l)} lines\n${l.sort().join('\n')}\n`;
 const out = `# Written by tools/unused.js. The old app's code that TwinDesk 4 doesn't use; it stays where it is until the old app has its own branch.
-# The tests in native/ still compare with much of it: point them at that branch before anything here goes.
+# The tests in core/ still compare with much of it: point them at that branch before anything here goes.
 # In use: ${inUse} files (${pages} by the native programs and their pages, the rest by the phone apps and the installers).\n
 ${part('Unused', unused)}\n${part('Unused by TwinDesk 4, but the old app’s own packages name it (the installers’ Electron part, NixOS), or the window’s start without an engine does: change those first', builds)}\n${part('Tests of unused code', goes)}\n${part('Look first: no use found, but it is a page’s', look)}`;
 const arg = process.argv[2];

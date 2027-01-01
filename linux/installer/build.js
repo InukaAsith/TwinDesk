@@ -16,7 +16,7 @@ const LIN = path.join(__dirname, '..');
 const ROOT = path.join(LIN, '..');
 const STAGE = path.join(LIN, 'dist', 'stage');
 const pkg = require(path.join(LIN, 'package.json'));
-// `release`: TwinDesk 4's .deb: the native window and engine (native-build.sh made them) in place of Electron and Node.js, as the
+// `release`: TwinDesk 4's .deb: the native window and engine (build-programs.sh made them) in place of Electron and Node.js, as the
 // same package, so it goes over the one that's installed. x64 only.
 const RELEASE = process.argv.includes('release');
 const VERSION = process.env.TWINDESK_VERSION || pkg.version;
@@ -67,7 +67,7 @@ const RELEASE_DEPENDS = ['libgtk-3-0 | libgtk-3-0t64', 'libwebkit2gtk-4.1-0', 'l
 
 // The folder electron-builder would have made, with our own programs: twindesk, its engine beside it, and resources/app.
 function unpacked() {
-  const out = path.join(LIN, 'dist', 'release-unpacked'), app = path.join(out, 'resources', 'app'), native = path.join(ROOT, 'native');
+  const out = path.join(LIN, 'dist', 'release-unpacked'), app = path.join(out, 'resources', 'app'), native = path.join(ROOT, 'core');
   fs.rmSync(out, { recursive: true, force: true });
   fs.mkdirSync(path.dirname(app), { recursive: true });
   fs.renameSync(STAGE, app);
@@ -77,10 +77,10 @@ function unpacked() {
   }
   const unused = require('../../tools/leave-unused').leave(app); // the engine runs none of them
   console.log(`${unused.gone.length} scripts of Node's left out, ${unused.left} stay`);
-  fs.writeFileSync(path.join(app, 'release'), VERSION); // the app's own name, ports and settings (native/engine/app.cpp)
-  copy(path.join(native, 'shell', 'page'), path.join(app, 'native', 'shell', 'page'));
-  copy(path.join(native, 'engine', 'page-state.json'), path.join(app, 'native', 'engine', 'page-state.json'));
-  for (const f of ['tdscreen', 'tdsound']) copy(path.join(native, 'screen', 'out', f), path.join(app, 'native', 'screen', 'out', f));
+  fs.writeFileSync(path.join(app, 'release'), VERSION); // the app's own name, ports and settings (core/engine/app.cpp)
+  copy(path.join(native, 'shell', 'page'), path.join(app, 'core', 'shell', 'page'));
+  copy(path.join(native, 'engine', 'page-state.json'), path.join(app, 'core', 'engine', 'page-state.json'));
+  for (const f of ['tdscreen', 'tdsound']) copy(path.join(native, 'screen', 'out', f), path.join(app, 'core', 'screen', 'out', f));
   copy(path.join(native, 'shell', 'out', 'twindesk-shell'), path.join(out, 'twindesk'));
   copy(path.join(native, 'shell', 'out', 'twindesk-shell-pages'), path.join(out, 'twindesk-pages')); // its windows, while one is open
   copy(path.join(native, 'engine', 'out', 'twindesk-engine'), path.join(out, 'twindesk-engine'));
@@ -141,7 +141,7 @@ async function main() {
   if (!fs.existsSync(path.join(LIN, 'vendor', 'scrcpy-server'))) {
     copy(path.join(ROOT, 'mac', 'vendor', 'scrcpy-server'), path.join(STAGE, 'linux', 'vendor', 'scrcpy-server'));
   }
-  // Mirroring › Skip adbd: the relay on the phone beside it (native/adb-relay).
+  // Mirroring › Skip adbd: the relay on the phone beside it (core/adb-relay).
   copy(path.join(ROOT, 'mac', 'vendor', 'twindesk-callsound.jar'), path.join(STAGE, 'linux', 'vendor', 'twindesk-callsound.jar')); // a call's sound (shared/callsound.js)
   if (!fs.existsSync(path.join(LIN, 'vendor', 'twindesk-relay.jar'))) {
     copy(path.join(ROOT, 'mac', 'vendor', 'twindesk-relay.jar'), path.join(STAGE, 'linux', 'vendor', 'twindesk-relay.jar'));

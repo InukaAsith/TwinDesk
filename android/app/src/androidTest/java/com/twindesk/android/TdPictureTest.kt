@@ -1,6 +1,6 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
 // The app's own viewer on a device or an emulator, with the C++ engine sharing its screen on the computer
-// (native/screen/test/android.js starts both and reads what this and the engine say): paired, the picture through
+// (core/screen/test/android.js starts both and reads what this and the engine say): paired, the picture through
 // TdStream, a tap on it, the gamepad over it, the app away and back.
 package com.twindesk.android
 

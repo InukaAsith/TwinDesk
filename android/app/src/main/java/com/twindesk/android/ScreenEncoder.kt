@@ -1,7 +1,7 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
 // A screen of this phone, encoded and sent to the computer: over TdStream (docs/tdstream.md) while it gets through, else one after the
 // other on a connection (next()). Mirror.kt's, with the capture grant, and PhoneServer.kt's, started through adb. What goes out either
-// way are 12-byte heads and the encoder's H.264, as the computer's phone window takes them (native/engine/packets.h).
+// way are 12-byte heads and the encoder's H.264, as the computer's phone window takes them (core/engine/packets.h).
 package com.twindesk.android
 
 import android.media.MediaCodec

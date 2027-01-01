@@ -2,7 +2,7 @@
 // TwinDesk 4's package without the scripts only Node.js ran: the engine has their work in it, and no page loads them.
 //   node tools/leave-unused.js <the package's app folder> [-n]   (after join-scripts.js; -n only says which)
 // One goes only when it's a module of Node's (module.exports or require), and neither a page, nor a script that stays, nor
-// the engine or the window (native/) names it in its code. Anything in doubt stays.
+// the engine or the window (core/) names it in its code. Anything in doubt stays.
 'use strict';
 
 const fs = require('fs');
@@ -27,7 +27,7 @@ function leave(app, dry) {
   const files = walk(app).filter((f) => !f.includes(`${path.sep}plugins${path.sep}`)), named = new Set();
   const scripts = files.filter((f) => f.endsWith('.js'));
   for (const f of files) if (/\.(html|css|json)$/.test(f) && path.basename(f) !== 'package.json') names(read(f), named);
-  for (const f of walk(path.join(ROOT, 'native'))) if (/\.(cpp|h|mm|js|json)$/.test(f) && !f.includes(`${path.sep}quickjs${path.sep}`) && !f.includes(`${path.sep}node${path.sep}`)) names(read(f), named);
+  for (const f of walk(path.join(ROOT, 'core'))) if (/\.(cpp|h|mm|js|json)$/.test(f) && !f.includes(`${path.sep}quickjs${path.sep}`) && !f.includes(`${path.sep}node${path.sep}`)) names(read(f), named);
   // Ours to judge: what's straight in the app's folders and shared/; the web's, the phone's and the languages' stay whole.
   const mine = scripts.filter((f) => /^(shared|windows|linux)[\\/]([\w.-]+[\\/])*[\w.-]+\.js$/.test(path.relative(app, f)) && !/^shared[\\/](lang|web|gi)[\\/]/.test(path.relative(app, f)));
   const code = new Map(mine.map((f) => [f, read(f)]));

@@ -1,13 +1,13 @@
-# The app with TdStream's viewer in it (Core/TdPicture.swift): after ../native/screen/ios/build.sh. project.yml alone is the app
-# without it. And its test in the simulator, which ../native/screen/test/ios.js runs.
+# The app with TdStream's viewer in it (Core/TdPicture.swift): after ../core/screen/ios/build.sh. project.yml alone is the app
+# without it. And its test in the simulator, which ../core/screen/test/ios.js runs.
 include: [project.yml]
 targets:
   TwinDesk:
     settings:
       base:
         SWIFT_ACTIVE_COMPILATION_CONDITIONS: $(inherited) TDSTREAM
-        SWIFT_OBJC_BRIDGING_HEADER: ../native/screen/ios/view.h
-        LIBRARY_SEARCH_PATHS: ../native/screen/ios/out/$(PLATFORM_NAME)
+        SWIFT_OBJC_BRIDGING_HEADER: ../core/screen/ios/view.h
+        LIBRARY_SEARCH_PATHS: ../core/screen/ios/out/$(PLATFORM_NAME)
         OTHER_LDFLAGS: $(inherited) -ltdview -lc++ -framework VideoToolbox -framework CoreMedia -framework CoreVideo -framework AVFoundation -framework AudioToolbox -framework Security
     scheme:
       testTargets: [TdPictureTest]

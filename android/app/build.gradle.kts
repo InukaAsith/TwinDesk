@@ -3,7 +3,7 @@ plugins {
     id("org.jetbrains.kotlin.plugin.compose")
 }
 
-// -Ppreview: TwinDesk 4's preview, an app of its own beside an installed TwinDesk (docs/native-shell.md).
+// -Ppreview: TwinDesk 4's preview, an app of its own beside an installed TwinDesk (docs/shell.md).
 val preview = providers.gradleProperty("preview").isPresent
 
 android {
@@ -78,11 +78,11 @@ android {
             signingConfig = signingConfigs.getByName("debug")
         }
     }
-    // TdStream's viewer (TdPicture.kt), for the processors native/screen/android/build-rust.sh was run for. None: WebRTC only.
+    // TdStream's viewer (TdPicture.kt), for the processors core/screen/android/build-rust.sh was run for. None: WebRTC only.
     val rust = mapOf("arm64-v8a" to "aarch64-linux-android", "armeabi-v7a" to "armv7-linux-androideabi", "x86_64" to "x86_64-linux-android")
-        .filterValues { rootProject.file("../native/tdstream/target/$it/release/libtdstream.a").exists() }.keys
+        .filterValues { rootProject.file("../core/tdstream/target/$it/release/libtdstream.a").exists() }.keys
     if (rust.isNotEmpty()) {
-        externalNativeBuild { cmake { path = rootProject.file("../native/screen/android/CMakeLists.txt") } }
+        externalNativeBuild { cmake { path = rootProject.file("../core/screen/android/CMakeLists.txt") } }
         defaultConfig {
             ndk { abiFilters += rust }
             externalNativeBuild { cmake { arguments += "-DANDROID_STL=c++_static" } }

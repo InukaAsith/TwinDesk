@@ -3,7 +3,7 @@
 # electron-builder's own Wine image packs the installer (NSIS, rcedit under Wine). The C# helper and the
 # Full KVM service are compiled by Roslyn (the .NET SDK's csc, run natively) against .NET Framework 4.8's
 # reference assemblies with -langversion:5, as Windows' csc.exe does: .NET Framework itself doesn't
-# install under this Wine. The input lane (native/tdfast) builds with cargo-xwin. The C++ parts (screen
+# install under this Wine. The input lane (core/tdfast) builds with cargo-xwin. The C++ parts (screen
 # capture, virtual camera, gamepad, the calls' package) aren't built here: the ones in windows-helper/bin/
 # go into the installer as they are.
 FROM electronuserland/builder:wine
