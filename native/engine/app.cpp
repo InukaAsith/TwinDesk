@@ -2941,6 +2941,7 @@ private:
     return o;
   }
   void tell(const Json &m) {
+    if (near_ && m["t"].is("file.offer")) near_->offered(m);
     if (!near_ || !near_->hold(m)) put(m);
   }
   void put(const Json &m) { // at once: Wi-Fi isn't waited for

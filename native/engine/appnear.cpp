@@ -130,6 +130,20 @@ AppNear::AppNear(AppPart part, Ends ends, Hooks h) : p_(std::move(part)), ends_(
   };
   net_ = std::make_unique<NetLink>(p_.loop, p_.loop, std::move(n));
   net_->onChange.push_back([this] { p_.push(); });
+  FastLink::Options f2;
+  f2.send = h_.send, f2.log = log, f2.change = [this] { p_.push(); };
+  f2.on = [this] { return on("filesDirect"); };
+  f2.able = [this] {
+    const auto c = p_.peer();
+    return c && c->android() && !c->ble && !c->address.empty() && c->address.rfind("127.", 0) != 0 && !NetLink::groupAddress(c->address) && wifi_->canHost(
+#ifndef _WIN32
+      c->os
+#endif
+      ) && (net_->state() == "idle" || net_->state() == "failed");
+  };
+  f2.host = [this](const std::string &ssid, const std::string &pass, NetLink::Done done) { wifi_->host(ssid, pass, std::move(done)); };
+  f2.unhost = [this] { wifi_->unhost(); };
+  fast_ = std::make_unique<FastLink>(p_.loop, std::move(f2));
   net_->onDropped.push_back([this] { if (h_.sharing()) h_.stopSharing(); }); // Back to Bluetooth over there: it can't carry the screen
 
   p_.helper.onReady.push_back([this, alive = std::weak_ptr<bool>(alive_)] { if (alive.lock()) settings(), recheck(); });
@@ -152,7 +166,7 @@ AppNear::AppNear(AppPart part, Ends ends, Hooks h) : p_(std::move(part)), ends_(
 AppNear::~AppNear() {
   for (const int t : timers_) p_.loop.cancel(t);
   ends_.useBle(nullptr);
-  alive_.reset(), net_.reset(), wifi_.reset();
+  alive_.reset(), fast_.reset(), net_.reset(), wifi_.reset();
 }
 
 void AppNear::found(Discovery &d) {
@@ -173,14 +187,15 @@ const NetLink::Session *AppNear::session() {
 }
 void AppNear::welcome() {
   watching_ = sharing_ = waits_ = false;
-  net_->started(), recheck(), tellIos(), apply(), screens();
+  net_->started(), fast_->started(), recheck(), tellIos(), apply(), screens();
 }
 void AppNear::closed() {
   if (std::exchange(input_, false)) h_.inputOver(false);
   ended_ = p_.loop.now(); // Bluetooth looks a while, window or not: the session comes back by itself
-  net_->ended(), apply();
+  fast_->ended(), net_->ended(), apply();
 }
 void AppNear::transport() {
+  fast_->moved(); // first: one network is hosted at a time
   net_->transport(); // Network fallback: a link when the network dropped
   apply(), p_.push(), watching_ = false, screens();
 }
@@ -298,6 +313,7 @@ void AppNear::settings() {
   if (!on("blePc")) guest_->scan(false);
   if (!on("ble")) phones_->stop();
   apply();
+  fast_->changed();
   if (phones) phones();
   p_.push();
 }
@@ -324,7 +340,7 @@ void AppNear::refresh() {
   if (!kWin) look();
 }
 void AppNear::recheck() { // an adapter plugged in, its Wi-Fi on a network or not: the other side hears when it changes
-  wifi_->refresh([this](bool changed) { if (changed) net_->caps(); });
+  wifi_->refresh([this](bool changed) { if (changed) net_->caps(), fast_->moved(); });
 }
 
 // ---- iPhones ----
@@ -392,6 +408,9 @@ Json AppNear::view() const {
   o.set("location", wifi_->refusedLocation()), o.set("radio", host_->state());
 #else
   o.set("side", wifi_->side()), o.set("location", false), o.set("radio", host_->radio());
+#endif
+#ifdef _WIN32
+  if (wifi_->canHost()) o.set("fast", fast_->view()); // its switch shows
 #endif
   o.set("bleOff", off_), o.set("transport", !c ? "" : c->ble ? "ble" : "ip");
   const auto l = Ifaces::list(true);

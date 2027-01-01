@@ -4830,4 +4830,9 @@
   "Screens, sound, files, mouse and keyboard all use the TCP port, for networks that open only one. Turn it on on the computer the others connect to. A little slower. Needs a restart": "螢幕、聲音、檔案、滑鼠和鍵盤都使用 TCP 連接埠，適合只開放一個連接埠的網路。請在其他裝置要連線的那台電腦上開啟。速度會稍慢。需要重新啟動",
   "Use 80, 443 or a number from 1024 to 65535": "請使用 80、443 或 1024 到 65535 之間的數字",
   "Port {port} can’t be used here. Use another one": "此處無法使用連接埠 {port}，請換一個",
+  "Direct Wi-Fi for big files": "Direct Wi-Fi for big files",
+  "Off: files go through your router": "Off: files go through your router",
+  "On: files go straight to the phone now": "On: files go straight to the phone now",
+  "Not used for this connection: {error}": "Not used for this connection: {error}",
+  "Over 200 MB, an Android phone joins this PC’s own Wi-Fi Direct network for the files only. Both stay on your Wi-Fi": "Over 200 MB, an Android phone joins this PC’s own Wi-Fi Direct network for the files only. Both stay on your Wi-Fi",
 });

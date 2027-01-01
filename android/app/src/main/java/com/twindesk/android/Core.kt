@@ -119,6 +119,7 @@ class Core private constructor(val ctx: Context) : Link.Events {
     val btPadMade: Boolean get() = btPadLazy.isInitialized()
     val updates = Updates(this)
     val net = Netlink(this)
+    val fast = FastWifi(this)
     val hub = Hub(this) // Calls, Messages and Photos on the computer: nothing runs until one is on
     val share = FolderShare(this) // shared folders with the computer, both ways
     val phoneDrive = PhoneDrive(this) // TwinDesk Drive and synced folders with the computers (off until turned on)
@@ -150,7 +151,7 @@ class Core private constructor(val ctx: Context) : Link.Events {
     // shown and its features hear nothing from the computer.
     val modulesAtStart: Set<String> = Modules.off(store)
     fun moduleOn(id: String) = id in Modules.FIXED || id !in modulesAtStart
-    private val features: List<Feature> = listOf(pluginPages, net, sync, clip, notifs, files, fclip, info, apps, wake, adb, pointer, flickIn, input, drive, pcApps, screen, macSound, shortcuts, kvm, remote, hub, share, phoneDrive, sound, mirror, shots, nowPlaying, rezume, dev, mesh, pcMedia, deck, tether, phoneNet, drop, unlock, phoneKey, debugLog, pcPerf, wakePc)
+    private val features: List<Feature> = listOf(pluginPages, net, fast, sync, clip, notifs, files, fclip, info, apps, wake, adb, pointer, flickIn, input, drive, pcApps, screen, macSound, shortcuts, kvm, remote, hub, share, phoneDrive, sound, mirror, shots, nowPlaying, rezume, dev, mesh, pcMedia, deck, tether, phoneNet, drop, unlock, phoneKey, debugLog, pcPerf, wakePc)
         .filter { f ->
             when (f) {
                 clip, fclip -> moduleOn("clipboard")

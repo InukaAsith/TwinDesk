@@ -4829,4 +4829,9 @@
   "Screens, sound, files, mouse and keyboard all use the TCP port, for networks that open only one. Turn it on on the computer the others connect to. A little slower. Needs a restart": "Bildschirme, Ton, Dateien, Maus und Tastatur nutzen alle den TCP-Port, für Netzwerke, die nur einen öffnen. Auf dem Computer einschalten, mit dem sich die anderen verbinden. Etwas langsamer. Neustart nötig",
   "Use 80, 443 or a number from 1024 to 65535": "80, 443 oder eine Zahl von 1024 bis 65535 verwenden",
   "Port {port} can’t be used here. Use another one": "Port {port} kann hier nicht verwendet werden. Bitte einen anderen verwenden",
+  "Direct Wi-Fi for big files": "Direct Wi-Fi for big files",
+  "Off: files go through your router": "Off: files go through your router",
+  "On: files go straight to the phone now": "On: files go straight to the phone now",
+  "Not used for this connection: {error}": "Not used for this connection: {error}",
+  "Over 200 MB, an Android phone joins this PC’s own Wi-Fi Direct network for the files only. Both stay on your Wi-Fi": "Over 200 MB, an Android phone joins this PC’s own Wi-Fi Direct network for the files only. Both stay on your Wi-Fi",
 });

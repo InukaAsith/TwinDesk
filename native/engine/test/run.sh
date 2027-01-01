@@ -68,6 +68,7 @@ $cc out/pairsync.o out/test-pairsync.o -o out/pairsync-test
 $cc out/meshedges.o out/cliprules.o out/test-meshedges.o -o out/meshedges-test -lcrypto
 $cc out/loop.o out/turn.o out/test-turn.o -o out/turn-test -lcrypto
 $cc out/loop.o out/ble.o out/helper.o out/child.o out/test-radio.o -o out/ble-test -lcrypto
+$cc out/loop.o test/fastlink.cpp -o out/fastlink-test -lcrypto
 $cc out/loop.o out/netlink.o out/test-netwifi.o -o out/netlink-test -lcrypto
 $cc out/loop.o out/wifi.o out/test-nmwifi.o -o out/wifi-test -pthread
 $cc out/loop.o out/wifiwin.o out/test-pcwifi.o -o out/wifiwin-test -lcrypto
@@ -212,6 +213,7 @@ case "${2:-2}" in 2) out/kvminput-test || bad=1; TWINDESK_LANE_LOSS=0.1 out/kvmi
   part "node test/machine.js out/machine-test" "node test/fullkvmd.js out/fullkvmd-test" "node test/applockprompt.js out/applockprompt-test" # whole programs
   part "node test/webhost.js out/webhost-test"
   part "node test/link.js out/guest-test $n" "node test/discovery.js out/finder-test $n" # by a real clock, with many at once: not beside the others
+  out/fastlink-test || bad=1
   part "node test/loopback.js out/loopback-test $n" "sh test/lane.sh $seed" "node test/links.js out/keeper-test $n" "node test/hub.js out/hub-test - $n" "node test/maclink.js out/solo-test $n" "node test/ble.js out/ble-test 300 $n" "node test/netlink.js out/netlink-test 5000 $n" "node test/pcscreen.js out/pcscreen-test $n";; esac
 case "${2:-3}" in 3) part out/watchdog-test "node test/turn.js out/turn-test 200 $n" "node test/wifi.js out/wifi-test 60 $n" "node test/wifiwin.js out/wifiwin-test 600 $n" "node test/adb.js out/adb-test $n" "node test/scrcpy.js out/scrcpy-test 80 $n" "node test/oneport.js out/host-test" "node test/oneport.js out/meshhost-test '' mesh" "node test/server.js out/host-test" "node test/meshserver.js out/meshhost-test '' $n";; esac
 case "${2:-4}" in 4) test/files.sh "$seed" || bad=1;; esac
