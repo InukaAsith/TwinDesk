@@ -1,0 +1,45 @@
+/* TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE. */
+/* Connecting any device (shared/ui-connect.js): the popup's icons, the big button, the Tailscale steps. */
+.im-dialog.cx-dialog[open] { width: min(700px, calc(100vw - 32px)); }
+.cx-way { display: flex; justify-content: center; }
+.cx-tiles[hidden], .cx-pc-top[hidden] { display: none; }
+.cx-tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+.im-tile.cx-tile { min-height: 172px; justify-content: flex-start; gap: 6px; padding: 16px 10px; font-size: 14px; }
+.im-tile.cx-tile > span:last-child { display: block; min-height: 0; }
+.cx-tile .hint { font-size: 12px; font-weight: 400; color: var(--muted); }
+.cx-pic { display: grid; place-items: center; flex: none; width: 76px; height: 76px; margin: 6px 0 4px; border-radius: 20px; color: #fff; }
+.cx-dialog .im-near, .im-dialog .im-near { margin: 18px 0 0; }
+.cx-dialog .dr-list.cx-tail { margin-top: 14px; }
+.cx-tail[hidden] { display: none; }
+.cx-pc-top { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 22px; align-items: center; }
+.cx-dialog .im-body > .card { margin-top: 14px; }
+.cx-act { display: inline-flex; flex: none; gap: 8px; }
+.cx-act:not(:has(> :not([hidden]))) { display: none; }
+.cx-steps { padding: 4px 0; }
+.cx-big { display: flex; justify-content: center; margin: 20px 0 6px; }
+.cx-big > .btn.im-big { min-width: 260px; justify-content: center; }
+@media (max-width: 620px) { .cx-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } .im-tile.cx-tile { min-height: 150px; } .cx-pic { width: 60px; height: 60px; } .cx-pc-top { grid-template-columns: 1fr; justify-items: center; } }
+
+/* Connection › Nearby: the picture only while a device is connected */
+.hero.idle > .hero-devices { display: none; }
+.hero.idle > .hero-status { margin-top: 0; padding-top: 0; border-top: 0; }
+/* Names on one line, whichever device stands over them; a monitor's stand keeps clear of its name */
+.hero-device { display: flex; flex-direction: column; align-items: center; align-self: stretch; }
+.hero-device > .device { margin-block: auto; }
+.hero-device > .hero-name { margin-top: 20px; }
+
+/* A group's own heading over its cards' */
+.sections.tabs .sec-group-title { margin-bottom: 10px; }
+
+/* Connection › Nearby's first card: this computer, and the way to connect another */
+.row.cx-here { align-items: center; gap: 16px; padding-block: 18px; }
+.cx-here > .cx-pic { width: 52px; height: 52px; margin: 0; border-radius: 14px; }
+.cx-here .label { font-size: 15px; font-weight: 600; }
+.cx-addr { display: flex; align-items: center; gap: 8px; margin-top: 2px; }
+.cx-addr .addr { color: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums; }
+.cx-addr .btn.small { min-height: 22px; padding: 2px 9px; font-size: 11px; }
+.cx-here > .controls > .btn { min-height: 36px; padding-inline: 18px; }
+@media (max-width: 620px) { .row.cx-here { flex-wrap: wrap; } }
+/* A computer's stand, joined to its screen: a neck and a foot */
+.hero .device.pc::after { border: 0; bottom: -12px; height: 9px; left: 50%; right: auto; width: 34px; transform: translateX(-50%); border-radius: 2px;
+  background: linear-gradient(var(--text), var(--text)) center top / 10px 100% no-repeat, linear-gradient(var(--text), var(--text)) center bottom / 100% 3px no-repeat; }

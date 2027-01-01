@@ -20,9 +20,9 @@ UI.tab({
     // ---- this Mac + connect by address ----
     const addrVal = el('span', { class: 'value addr', attrs: { 'data-literal': '' } });
     const copyBtn = UI.button(tr('Copy'), () => UI.state && api.copyText(UI.state.addresses[0] || ''), 'small');
-    const addrRow = UI.row('{me}', tr('Its address'), [addrVal, copyBtn]);
+    const addrRow = UI.connect.here(addrVal, copyBtn); // this computer, and Connect device
     const ipInput = el('input', { type: 'text', placeholder: '192.168.1.20', autocomplete: 'off', spellcheck: false, attrs: { 'aria-label': tr('Address') } });
-    const ipBtn = UI.button(tr('Connect'), () => api.connectAddress(ipInput.value), 'small primary');
+    const ipBtn = UI.button(tr('Connect'), () => api.connectAddress(ipInput.value), 'small');
     ipInput.onkeydown = (e) => { if (e.key === 'Enter') ipBtn.click(); };
     const ipRow = UI.row(tr('Connect by address'), '', [el('span', { class: 'field-go' }, [ipInput, ipBtn])], { literal: true });
 
@@ -30,7 +30,6 @@ UI.tab({
     const discRow = UI.row('', '', [], { literal: true });
     const discFix = UI.button(tr('Allow'), () => api.allowPermission('localNetwork'), 'small');
     discRow.querySelector('.controls').append(discFix);
-    const foundList = el('div');
     // General's two Bluetooth switches, here too: who can turn up through Bluetooth.
     const bleSw = UI.switch((v) => api.setNet({ ble: v }), { label: tr('Bluetooth with phones') });
     const blePcSw = UI.switch((v) => api.setNet({ blePc: v }), { label: tr('Bluetooth with computers') });
@@ -62,11 +61,6 @@ UI.tab({
     const hotspotBtn = UI.button(tr('Connect with hotspot'), () => api.netWifi('hotspot'), 'small'); // a phone's, this Mac joins
     hotspotBtn.hidden = true;
     const how = UI.iphone ? UI.iphone.slider() : null; // an iPhone: Hybrid | TwinDesk | ANCS
-    const androidConn = UI.android ? UI.android.card() : null; // an Android phone: the same popup for it (shared/ui-android.js)
-    // iPhone or iPad: the popup that checks this computer, pairs and says what works (shared/ui-iphone.js).
-    const iphoneConn = UI.iphone && api.qrPair ? UI.card(window.I18n.t('iPhone or iPad'), [UI.row(window.I18n.t('Connect an iPhone or iPad'),
-      window.I18n.t('The TwinDesk app with a QR code, its notifications over Bluetooth, or both.'),
-      [UI.button(window.I18n.t('Connect'), () => UI.iphone.connect(), 'small primary')])]) : null;
     const hero = el('div', { class: 'card hero' }, [
       el('div', { class: 'hero-devices' }, [
         el('div', { class: 'hero-device' }, [el('div', { class: 'device mac' }), macName]),
@@ -89,29 +83,32 @@ UI.tab({
     const adb = UI.adbCard();
     const tether = UI.tetherCard ? UI.tetherCard() : null; // Internet over USB (shared/ui-adb.js)
     const phoneNet = UI.phoneNetCard ? UI.phoneNetCard() : null; // the phone's internet here (shared/ui-adb.js)
-    const qrPair = UI.qrPairCard ? UI.qrPairCard() : null; // pair a phone with a QR code (shared/ui-qrpair.js)
     const pairedList = el('div');
     const webCard = UI.webConnCard ? UI.webConnCard() : null; // TwinDesk Web's paired devices (shared/ui-web.js)
     // Devices: every computer and phone of the mesh. Use makes it the one the features talk to.
     const devicesList = el('div');
 
     const doctor = UI.connectionDoctor ? UI.connectionDoctor('mac') : null;
-    // Three groups, as General's list: Nearby (this computer's addresses, who's around, pairing), Paired (and TwinDesk Web), Settings.
+    const lists = UI.connect.nearby({ top: [discRow], actions: [refresh] }); // on the network, and over Bluetooth
+    const ancsNear = UI.iphone ? UI.iphone.ancsCard() : null; // the iPhone linked over Bluetooth: Connect full, Disconnect, Unlink
+    const ancsPaired = ancsNear && UI.iphone.ancsCard();
+    const tail = UI.connect.tailscale();
+    // One section at a time, as General: Nearby (the device connected, this computer, who's around and Connect device), Paired (devices, TwinDesk Web, ANCS), Tailscale, Settings.
     body.append(UI.groupedSections([
       { id: 'nearby', title: tr('Nearby'), cards: [
           permCard,
-          UI.card('', [addrRow, ipRow]),
-          UI.card(tr('Nearby'), [discRow, foundList], { actions: [refresh] }),
-          ...(qrPair ? [qrPair.el] : []),
-          ...(androidConn ? [androidConn] : []),
-          ...(iphoneConn ? [iphoneConn] : []),
+          ...(webCard ? [webCard.hero] : []),
           hero,
+          UI.card('', [addrRow, ipRow], { cls: 'cx-top' }),
+          ...lists.cards, ...(ancsNear ? [ancsNear.el] : []), UI.connect.big(),
       ] },
       { id: 'paired', title: tr('Paired'), cards: [
           UI.card(tr('Devices'), [devicesList]),
-          UI.card(tr('Paired'), [pairedList]),
+          UI.card(tr('Paired devices'), [pairedList]),
           ...(webCard ? [webCard.el] : []),
+          ...(ancsPaired ? [ancsPaired.el] : []),
       ] },
+      ...(tail ? [{ id: 'tailscale', title: tr('Tailscale'), cards: tail.cards }] : []),
       // An Android phone's wireless debugging, a page of its own (shared/ui-adb.js; hidden, and its link with it,
       // without a connected phone).
       { id: 'adb', title: tr('Wireless debugging'), cards: [adb.el] },
@@ -191,15 +188,15 @@ UI.tab({
           const known = pairedIds.has(dev.id);
           const label = online ? null : known ? tr('Take over') : dev.os === 'mac' ? tr('Pair') : tr('Connect');
           const btn = label && (known ? UI.button(tr(label), () => api.pairWith(dev.id), 'small') : UI.pairButton(tr(label), s, dev, () => api.pairWith(dev.id), `small${dev.invited ? ' primary' : ''}`));
-          const r = UI.row(dev.name, dev.invited ? tr('{address} · wants to connect', { address: dev.address }) : dev.address,
+          const r = UI.row(dev.name, dev.invited ? tr('{address} · wants to connect', { address: UI.connect.where(dev) }) : UI.connect.where(dev),
             [online ? el('span', { class: 'pill good', text: tr('Connected') }) : known ? el('span', { class: 'pill muted', text: tr('Paired') }) : null, btn], { literal: true });
           r.querySelector('.text').prepend(UI.osIcon(UI.osOf ? UI.osOf(dev) : dev.os));
           r.classList.add('with-ico');
+          UI.connect.mark(r, dev);
           return r;
         });
-        if (!rows.length && !blocked) rows.push(UI.row(tr('Looking for computers…'), tr('Open TwinDesk on the other computer.')));
         if (UI.mapFull(s)) rows.unshift(UI.mapFullRow());
-        foundList.replaceChildren(...rows);
+        lists.fill(rows, blocked ? null : UI.row(tr('Looking for computers…'), tr('Open TwinDesk on the other computer.')));
       }
 
       // hero
@@ -217,17 +214,20 @@ UI.tab({
       status.textContent = bad
         || (c ? tr(WHERE[inp.where] || 'Connected', inp.partnerName ? { ...p, name: inp.partnerName } : p)
           : pairedIds.size ? tr('Open TwinDesk on the other computer to connect.')
-            : tr('Pick a computer above, or connect by address.'));
+            : tr('Nothing connected'));
       // Disconnected (here or by the other side), taken over, or the Mac we connect to is in use.
       const gStopped = !c && g.hosts.length && g.status.state === 'stopped';
       const gBusy = !c && g.hosts.length && !gStopped && g.status.busy;
+      if (!bad && !c && (s.pairing || gp || connecting)) status.textContent = linkText.textContent;
       if (!bad && (gStopped || gBusy)) status.textContent = tr('{status}.', { status: tr(gStopped ? g.status.message || 'Disconnected' : gBusy) });
       discBtn.hidden = !c;
       againBtn.hidden = !(gStopped || gBusy);
       againBtn.textContent = gBusy || (gStopped && g.status.message) ? tr('Take over') : tr('Connect');
-      sessionBtns.hidden = discBtn.hidden && againBtn.hidden;
+      hero.classList.toggle('idle', !c); // the picture of the two: only while they are connected
+      hero.hidden = !c && againBtn.hidden && status.textContent === tr('Nothing connected'); // Connect device is below
+      if (ancsNear) { ancsNear.update(s); ancsPaired.update(s); }
+      if (tail) tail.update(s);
       if (how) how.update(s);
-      if (iphoneConn) iphoneConn.hidden = !!(UI.isIphone && UI.isIphone(s) && UI.anyConnected(s));
       status.classList.toggle('bad', !!bad);
       const n = s.net || {};
       wifiOn = (n.why || []).includes('user') || !!n.linked; // made for the screen or files too
@@ -240,7 +240,6 @@ UI.tab({
       if (tether) tether.update(s); // the phone's wireless debugging (shared/ui-adb.js)
 
       if (phoneNet) phoneNet.update(s);
-      if (qrPair) qrPair.update(s);
 
       // paired: guests (they connect to us) and hosts (we connect to them)
       const wk = (s.wake && s.wake.peers) || {};

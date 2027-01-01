@@ -804,8 +804,8 @@ html:not(.skin) .note[hidden] { display: none; }
 html:not(.skin) .note::before { content: ""; flex: none; width: 34px; height: 34px; border-radius: 50%; background: color-mix(in srgb, var(--note-c) 16%, transparent); box-sizing: border-box; }
 html:not(.skin) .note::after { content: ""; position: absolute; inset-inline-start: 24px; top: 50%; width: 18px; height: 18px; margin-top: -9px; background: var(--note-c); -webkit-mask: var(--note-i) center / contain no-repeat; mask: var(--note-i) center / contain no-repeat; }
 html:not(.skin) .note { position: relative; }
-html:not(.skin) .card .note { background: none; padding: 10px 2px; margin: 0; }
-html:not(.skin) .card .note::after { inset-inline-start: 10px; }
+html:not(.skin) .card .note { background: none; padding: 12px 18px; margin: 0; }
+html:not(.skin) .card .note::after { inset-inline-start: 26px; }
 html:not(.skin) .page-head .gear-btn { width: 40px; height: 40px; padding: 9px; border-radius: 50%; margin: 0; }
 html:not(.skin) .page-head .gear-btn svg { width: 22px; height: 22px; }
 html:not(.skin) .dv-vols .row + .row::before { display: none; }

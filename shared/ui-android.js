@@ -4,7 +4,6 @@
 //   UI.android.connect()       checks this computer, pairs the TwinDesk app with a QR code (or its download
 //     code, or a phone that's near), asks how much to set up, walks through wireless debugging and says what works.
 //   UI.android.connect('adb')  the wireless debugging part alone, for the phone in session.
-//   UI.android.card()          Connection's row that opens it.
 // Nothing runs until it's opened, and everything it started stops when it closes.
 'use strict';
 
@@ -30,7 +29,8 @@
   }
 
   let open = null;
-  function connect(at = '') {
+  // tail: through Tailscale. back: where Back goes from the first step (shared/ui-connect.js).
+  function connect(at = '', _again = false, _alone = false, { tail = false, back: from = null } = {}) {
     if (open || !UI.iphone) return;
     const { line, qrBox, modes } = UI.iphone.parts;
     const ORDER = at === 'adb' ? ['adb', 'done'] : ['check', 'pair', 'choose', 'adb', 'done'];
@@ -41,7 +41,7 @@
     const verdict = el('p', { class: 'dr-verdict' });
     const dots = el('div', { class: 'im-dots', attrs: { 'aria-hidden': 'true' } });
     const body = el('div', { class: 'im-body' });
-    const back = UI.button(t('Back'), () => (back.dataset.close ? close() : go(-1)));
+    const back = UI.button(t('Back'), () => { if (!back.dataset.close) return go(-1); close(); return from && ORDER.indexOf(step) === 0 ? from() : undefined; });
     const next = UI.button(t('Continue'), () => (step === 'done' ? close() : go(1)), 'primary');
     const extra = el('span', { class: 'im-extra' });
     const dlg = el('dialog', { class: 'sf-dialog dr-dialog im-dialog' }, [el('div', { class: 'sf-sheet dr-sheet', attrs: { role: 'dialog', 'aria-modal': 'true', 'aria-label': t('Connect an Android phone or tablet') } }, [
@@ -63,18 +63,8 @@
     const getQr = el('div', { class: 'im-qr', attrs: { role: 'img', 'aria-label': t('Download code') } });
     const pairOl = el('ol', { class: 'im-ol' });
     const flip = link('', () => { get = !get; paint(); });
-    const nearBox = el('div', { class: 'im-near' });
-    const pairView = el('div', { class: 'im-pair' }, [el('div', {}, [qr.el, getQr]), el('div', { class: 'im-pair-text' }, [pairOl, flip, nearBox])]);
-    let nearKey = '';
-    function paintNear(s) {
-      const all = ((s.phone && s.phone.nearby) || []).filter((d) => d && d.os === 'android' && !d.tv && !d.connected).slice(0, 3);
-      const busy = s.phone && s.phone.connecting && s.phone.connecting.id;
-      const k = JSON.stringify([all.map((d) => [d.id, d.name]), busy]);
-      if (k === nearKey) return;
-      nearKey = k;
-      nearBox.replaceChildren(...(all.length && UI.api.connectPhone ? [el('span', { class: 'hint', text: t('Found nearby') }),
-        ...all.map((d) => { const b = UI.button(d.name, () => UI.api.connectPhone(d.id), 'small'); b.disabled = busy === d.id; return b; })] : []));
-    }
+    const near = UI.connect.near((d) => d.os === 'android', null, [t('Looking for devices…'), t('On a TV, open TwinDesk there: it shows up here.')]);
+    const pairView = el('div', {}, [el('div', { class: 'im-pair' }, [el('div', {}, [qr.el, getQr]), el('div', { class: 'im-pair-text' }, [pairOl, flip])]), near.el]);
 
     // The window's own pairing banner under this popup has the request and its buttons.
     const own = (...ids) => ids.map((id) => document.getElementById(id)).find(Boolean);
@@ -196,6 +186,7 @@
     function paint() {
       const s = UI.state || {};
       if (step === 'pair' && onAndroid(s)) return go(1); // it's in: on with the rest
+      if (step === 'pair' && UI.isTv && UI.isTv(s)) return close(); // a TV has nothing more to set up
       const br = bridge(s);
       const banner = document.getElementById('banner');
       const asking = own('pair-match', 'pair-allow');
@@ -229,14 +220,14 @@
               t('Open the download and allow your browser to install apps. If Play Protect warns: More details › Install anyway.'),
               t('Open TwinDesk on the phone, then go back to the pairing code here.'),
             ] : [
-              t('Connect the phone to the same Wi-Fi as {computer}.', { computer: here() }),
+              tail ? t('Turn on Tailscale on the phone, signed in to the same account as {computer}.', { computer: here() }) : t('Connect the phone to the same Wi-Fi as {computer}.', { computer: here() }),
               t('Open TwinDesk on the phone and tap Scan QR code, or use its camera.'),
               t('Point it at this code, then click Allow here.'),
             ]));
           }
           flip.textContent = get ? t('Show the pairing code') : t('TwinDesk isn’t on the phone yet?');
-          nearBox.hidden = get;
-          paintNear(s);
+          near.el.classList.toggle('gone', get);
+          near.paint(s);
           say(get ? t('Get TwinDesk on the phone') : t('Scan with your phone'), get ? '' : s.pairing ? t('Pairing…') : t('It connects by itself once it’s allowed. A new code comes every 10 minutes.'));
         }
       } else if (step === 'choose') {
@@ -266,7 +257,7 @@
       if (dots.dataset.k !== mark) { dots.dataset.k = mark; dots.replaceChildren(...steps.map((x) => el('i', { class: x === step ? 'on' : '' }))); }
       const first = ORDER.indexOf(step) === 0 || (step === 'choose' && !wasOn);
       back.dataset.close = first ? '1' : '';
-      back.textContent = first ? t('Close') : t('Back');
+      back.textContent = first && !(from && ORDER.indexOf(step) === 0) ? t('Close') : t('Back');
       back.hidden = step === 'done';
       next.hidden = step === 'pair';
       next.textContent = step === 'done' ? t('Done') : step === 'adb' && br.state !== 'ready' ? t('Later') : t('Continue');
@@ -292,10 +283,5 @@
     next.focus();
   }
 
-  // Connection: beside the iPhone's.
-  const card = () => (UI.iphone && UI.api.qrPair ? UI.card(t('Android phone or tablet'), [UI.row(t('Connect an Android phone or tablet'),
-    t('Install the app, pair with a QR code and set up the screen and apps, step by step.'),
-    [UI.button(t('Connect'), () => connect(), 'small primary')])]) : null);
-
-  UI.android = { connect, card };
+  UI.android = { connect };
 })();

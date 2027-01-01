@@ -16,6 +16,7 @@ const LINKS = {
   siteDownload: 'https://twindesk.org/#download', // the tour (shared/ui-tour.js): installing on the other device
   siteIphone: 'https://twindesk.org/#iphone',
   siteAndroid: 'https://twindesk.org/#android',
+  tailscale: 'https://tailscale.com/download', // Connection › Tailscale (shared/ui-connect.js)
   phoneLink: 'ms-phone:', // Windows' own app, for pairing an iPhone over Bluetooth (shared/ui-iphone.js)
 };
 
