@@ -674,11 +674,13 @@ jobs:
       - run: node native/engine/test/app-several.js && node native/engine/test/app-pairs.js && node native/engine/test/app-phones.js && node native/engine/test/app-cable.js && node native/engine/test/app-tools.js && node native/engine/test/app-tools.js several && node native/engine/test/app-guard.js && node native/engine/test/app-guard.js several && node native/engine/test/app-drive.js && node native/engine/test/app-drive.js several && sudo apt-get install -y -qq openbox xterm xdotool wmctrl ffmpeg picom >/dev/null && node native/engine/test/app-flick.js && node native/engine/test/app-flick.js several && node native/engine/test/app-apps.js && node native/engine/test/app-apps.js several && node native/engine/test/app-peerapps.js && node native/engine/test/app-peerapps.js several && node native/engine/test/app-macapps.js && node native/engine/test/app-macapps.js several && node native/engine/test/app-plays.js && node native/engine/test/app-plays.js several && (which pulseaudio || sudo apt-get install -y -qq pulseaudio pulseaudio-utils) >/dev/null && node native/engine/test/app-small.js && node native/engine/test/app-small.js several && node native/engine/test/app-mic.js && node native/engine/test/app-mic.js several && node native/engine/test/app-relay.js && node native/engine/test/app-relay.js several && node native/engine/test/app-rezume.js && node native/engine/test/app-rezume.js several && SEVERAL=1 node native/engine/test/app-phone.js && SEVERAL=1 node native/engine/test/app-android.js
       # File Shelf in the real window program.
       - if: "!cancelled()"
-        run: sudo apt-get install -y -qq openbox xdotool imagemagick x11-utils dbus-x11 libwebkit2gtk-4.1-dev libayatana-appindicator3-dev libsecret-1-dev libxss-dev >/dev/null && sh native/shell/build-linux.sh && ONLY=Shelf LINES_=300 sh native/shell/test/run.sh --many=1 && node native/engine/test/app-shelf.js && node native/engine/test/app-shelf.js several
+        run: sudo apt-get install -y -qq openbox xdotool imagemagick x11-utils dbus-x11 libwebkit2gtk-4.1-dev libayatana-appindicator3-dev libsecret-1-dev libxss-dev >/dev/null && sh native/shell/build-linux.sh && node native/engine/test/app-shelf.js && node native/engine/test/app-shelf.js several
       # … and over Bluetooth, on networks of their own.
       - run: sudo "$(which node)" native/engine/test/app-near.js
       # With the old app's code beside it.
-      - run: node tools/old-app.js && node native/engine/test/app-iphone.js && node native/engine/test/app-fullkvm.js && node native/engine/test/app-fullkvm.js several
+      - if: "!cancelled()"
+        run: node tools/old-app.js && ONLY=Shelf LINES_=300 sh native/shell/test/run.sh --many=1
+      - run: node native/engine/test/app-iphone.js && node native/engine/test/app-fullkvm.js && node native/engine/test/app-fullkvm.js several
   # The Android app's viewer on an emulated tablet, with the C++ engine sharing its screen.
   android:
     runs-on: ubuntu-24.04
