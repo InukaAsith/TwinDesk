@@ -2190,6 +2190,49 @@ private:
     });
     return true;
   }
+  // While something's connected and the pointer is here: Windows' key that locks the cursor and, with several devices, the shortcuts that take the
+  // pointer to one (GlobalLockKey and GlobalJumps of cursorlock.js and jumpkeys.js). While it's away, and on Linux for the lock, the crossing hears them.
+  struct HomeKeys {
+    std::string want;
+    std::vector<std::string> held;
+    Json errors{std::initializer_list<std::pair<std::string, Json>>{}};
+    int turn = 0;
+  };
+  void sync(HomeKeys &k, const Json &keys, const std::function<std::string(const std::string &a)> &bad, std::function<void(const std::string &id)> press) { // keys: {what: its keys}
+    const std::string want = keys.text();
+    if (want == k.want) return;
+    k.want = want, k.turn++;
+    for (const std::string &a : std::exchange(k.held, {})) letKey(a);
+    k.errors = HomeKeys().errors;
+    for (const auto &[id, x] : keys.map()) {
+      const std::string a = x.s();
+      if (a.empty()) continue;
+      if (grabbed_.count(a)) {
+        k.errors.set(id, bad(a));
+        continue;
+      }
+      grabbed_[a] = [press, id = id] { press(id); }, k.held.push_back(a);
+      window_->call("key", Json{{"a", a}}, [this, &k, a, id = id, turn = k.turn, bad](const Json &ok) {
+        if (ok.yes() || turn != k.turn) return;
+        grabbed_.erase(a), k.held.erase(std::remove(k.held.begin(), k.held.end(), a), k.held.end());
+        k.errors.set(id, bad(a)), push();
+      });
+    }
+  }
+  void homeKeys(Json &o) {
+    const bool there = !ids().empty();
+    Json view = o["kvmState"];
+    if (several_) {
+      const Json &l = settings_["kvm"]["jumps"];
+      sync(jumpKeys_, there && l.kind() == Json::Object ? l : HomeKeys().errors, [](const std::string &) { return std::string("Another app uses this shortcut"); }, [this](const std::string &id) { crossing([&](auto &k) { k.jumpTo(id); }); });
+      view.set("jumpErrors", jumpKeys_.errors);
+    }
+    if (kWin) {
+      sync(lockKeys_, Json{{"lock", there ? settings_["keys"]["lockKeys"] : Json("")}}, [](const std::string &a) { return "Couldn’t use " + lockkey::label(a, "win") + ". Another app may have it."; }, [this](const std::string &) { crossing([](auto &k) { k.toggleLock(); }); });
+      view.set("lockError", lockKeys_.errors["lock"].s());
+    }
+    o.set("kvmState", view);
+  }
   void letKey(const std::string &a) { if (grabbed_.erase(a)) window_->send("key.off", Json{{"a", a}}); }
   // Files copied here and pasted there, and the other way round, with two shortcuts (fclip.js).
   void copied() {
@@ -3544,7 +3587,8 @@ private:
       if (cable_) cable_->look();
       if (managers_) managers_->tick();
       if (shelf_) shelf_->push();
-      const Json now = state();
+      Json now = state();
+      homeKeys(now);
       if (appSystem_) appSystem_->show(now);
       if (kWin) quickWifi(now);
       if (hand_) {
@@ -4388,6 +4432,7 @@ private:
   bool screenLocked_ = false;
   std::map<std::string, std::function<void()>> grabbed_; // shortcuts the system gives us, and what each does
   std::set<std::string> refused_;
+  HomeKeys jumpKeys_, lockKeys_;
   Json audio_; // settings.audio, as Sound writes in it
   std::unique_ptr<Loopback> loopback_; // Linux
   std::unique_ptr<SoundLocal> local_;
