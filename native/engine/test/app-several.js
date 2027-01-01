@@ -108,6 +108,20 @@ const id = (w) => w.state.device.id, peer = (w, of) => w.state.peers.find((p) =>
         await until('home', () => mode(a) === 'home' && mode(to) === 'home', 5000);
       }
     });
+    await step('a jump shortcut from here takes the pointer there; one another app has is said so', async () => {
+      const mode = (w) => w.state.kvmState.mode, held = [], on = a._on.bind(a);
+      a._on = (m) => { if (m.op === 'key') return held.push(m.a), a.event({ r: m.i, v: m.a !== 'Control+Alt+9' }); on(m); };
+      await a.call('setKvm', { jumps: { [id(b)]: 'Control+Alt+8', [id(c)]: 'Control+Alt+9' } });
+      await until('one refused: ' + JSON.stringify([held, a.state.kvmState.jumpErrors]), () => held.length === 2 && JSON.stringify(a.state.kvmState.jumpErrors) === JSON.stringify({ [id(c)]: 'Another app uses this shortcut' }));
+      a.event({ e: 'key', a: 'Control+Alt+8' });
+      await until('there', () => mode(a) === 'driving' && mode(b) === 'driven', 5000);
+      a.event({ e: 'key', a: 'Control+Alt+9' }); await sleep(200);
+      is(mode(c) === 'home', 'a shortcut we don’t have worked');
+      await a.call('setKvm', { jumps: { self: 'Control+Alt+8' } }); await sleep(200);
+      a.event({ e: 'key', a: 'Control+Alt+8' });
+      await until('home', () => mode(a) === 'home' && mode(b) === 'home', 5000);
+      a._on = on;
+    });
     await step('one goes, the other stays; and it’s back by itself', async () => {
       await a.call('setActivePeer', id(b));
       is(await c.quit() === 0, 'it ended badly');
