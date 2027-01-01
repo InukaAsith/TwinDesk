@@ -2397,7 +2397,7 @@ private:
     eachScreens([&](Screens &x) { in = in || x.has(); });
     if (in) l = {"", "left", "right", "top", "bottom"}; // "": the one device's, and a portal
 #endif
-    if (!several_ && l.count(settings_["kvm"]["pcSide"].s())) l.insert(""); // the one device's side
+    if (kMac && !several_ && l.count(settings_["kvm"]["pcSide"].s())) l.insert(""); // the one device's side
     if (l != known_.blocked) known_.blocked = std::move(l), kvm_->know(known_);
   }
   // A module that's off, for this run.
@@ -4434,7 +4434,7 @@ private:
     if (e == "openurl") return opened(m["url"].s());
 #endif
     if (e == "activate") return open();
-    if (e == "tray") return void(appSystem_ && appSystem_->event(m));
+    if (e == "tray" || (kMac && e == "menu")) return void(appSystem_ && appSystem_->event(m));
     if (e == "theme") return sys_.set("dark", m["dark"]), sys_.set("accent", m["accent"]), appSystem_ ? appSystem_->themed() : void(), push();
     if (e == "note" && ((notifs_ && notifs_->noted(m)) || (web_ && web_->noted(m)) || (plug_ && plug_->noted(m)) || (tools_ && tools_->noted(m)) || (guard_ && guard_->noted(m)))) return;
     if (e == "power") {
@@ -4773,6 +4773,7 @@ private:
       Json p{std::initializer_list<std::pair<std::string, Json>>{}};
       for (const char *k : {"style", "theme", "accent", "themeAccent", "backdrop", "tray", "logo", "brand"}) if (a[k].kind() == Json::String) p.set(k, a[k]);
       if (!p.map().empty() && change("ui", p)) window_->send("theme", Json{{"v", settings_["ui"]["theme"].s()}}), appSystem_->themed();
+      if (kMac && p.has("style") && win_) set("vibrancy", p["style"].is("simple") ? "sidebar" : ""); // applyLook()
     } else if (name == "setLanguage") {
       if (change("ui", Json{{"language", a}})) again_ = true, loop_.stop();
     } else if (name == "relaunch") again_ = true, loop_.stop();
