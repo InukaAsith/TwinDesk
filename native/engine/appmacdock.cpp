@@ -59,13 +59,13 @@ bool tool([[maybe_unused]] const std::vector<std::string> &command, [[maybe_unus
   posix_spawn_file_actions_adddup2(&f, p[1], 1);
   posix_spawn_file_actions_addopen(&f, 2, "/dev/null", O_WRONLY, 0);
   pid_t pid = -1;
-  posix_spawnattr_t how;
-  posix_spawnattr_init(&how);
+  posix_spawnattr_t as;
+  posix_spawnattr_init(&as);
 #ifdef __APPLE__
-  posix_spawnattr_setflags(&how, POSIX_SPAWN_CLOEXEC_DEFAULT); // as in program.cpp
+  posix_spawnattr_setflags(&as, POSIX_SPAWN_CLOEXEC_DEFAULT); // as in program.cpp
 #endif
-  const int no = posix_spawn(&pid, a[0], &f, &how, a.data(), environ);
-  posix_spawn_file_actions_destroy(&f), posix_spawnattr_destroy(&how);
+  const int no = posix_spawn(&pid, a[0], &f, &as, a.data(), environ);
+  posix_spawn_file_actions_destroy(&f), posix_spawnattr_destroy(&as);
   close(p[1]);
   char b[4096];
   for (ssize_t n; !no && ((n = ::read(p[0], b, sizeof b)) > 0 || (n < 0 && errno == EINTR));) if (out && n > 0) out->append(b, size_t(n));
