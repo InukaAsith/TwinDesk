@@ -224,16 +224,16 @@ void Advertiser::send(const Records::Send &s) {
   net::sendto(fd_, s.bytes.data(), s.bytes.size(), reinterpret_cast<sockaddr *>(&to), sizeof to);
 }
 void Advertiser::read() {
-  static thread_local char b[65536];
+  static thread_local const net::Room b;
   std::vector<Near> l;
   for (int k = 0; k < 32; k++) {
     sockaddr_in a{};
     socklen_t len = sizeof a;
-    const ssize_t n = net::recvfrom(fd_, b, sizeof b, reinterpret_cast<sockaddr *>(&a), &len);
+    const ssize_t n = net::recvfrom(fd_, b, b.size, reinterpret_cast<sockaddr *>(&a), &len);
     if (n < 0) return;
     if (n < 12 || (uint8_t(b[2]) & 0x80)) continue; // an answer
     if (l.empty()) l = nears();
-    for (const auto &s : r_.answer({b, size_t(n)}, dotted(ntohl(a.sin_addr.s_addr)), ntohs(a.sin_port), l)) send(s);
+    for (const auto &s : r_.answer({b.at.get(), size_t(n)}, dotted(ntohl(a.sin_addr.s_addr)), ntohs(a.sin_port), l)) send(s);
   }
 }
 

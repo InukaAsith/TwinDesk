@@ -4,6 +4,7 @@
 #include "window.h"
 #include <csignal>
 #include <mach-o/dyld.h>
+#include <malloc/malloc.h>
 
 namespace td {
 
@@ -96,6 +97,16 @@ void Shell::drop(int id) {
   if (x == windows.end()) return;
   const auto w = std::move(x->second);
   windows.erase(x);
+  if (windows.empty()) idle();
+}
+void Shell::idle() {
+  static unsigned asked = 0;
+  const unsigned mine = ++asked;
+  dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 3 * NSEC_PER_SEC), dispatch_get_main_queue(), ^{ // one often follows another
+    if (mine != asked || !windows.empty()) return;
+    forgetOwn();
+    malloc_zone_pressure_relief(nullptr, 0); // what its windows were sent goes back to the system
+  });
 }
 void Shell::clear() {
   shelves.clear();

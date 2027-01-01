@@ -96,15 +96,15 @@ public:
 
 private:
   void read() {
-    static thread_local char b[65536];
+    static thread_local const net::Room b;
     const std::weak_ptr<bool> here = here_;
     for (int k = 0; k < 64 && !here.expired(); k++) {
       sockaddr_in a{};
       socklen_t len = sizeof a;
-      const ssize_t n = net::recvfrom(fd_, b, sizeof b, reinterpret_cast<sockaddr *>(&a), &len);
+      const ssize_t n = net::recvfrom(fd_, b, b.size, reinterpret_cast<sockaddr *>(&a), &len);
       if (n < 0) return;
       char ip[INET_ADDRSTRLEN] = "";
-      if (fn_ && inet_ntop(AF_INET, &a.sin_addr, ip, sizeof ip)) fn_(ip, {b, size_t(n)});
+      if (fn_ && inet_ntop(AF_INET, &a.sin_addr, ip, sizeof ip)) fn_(ip, {b.at.get(), size_t(n)});
     }
   }
   Loop &loop_;

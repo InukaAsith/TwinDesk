@@ -80,8 +80,8 @@ private:
   }
   void read() {
     for (size_t total = 0; !dead_ && !paused_ && total < (1 << 20);) { // then the others' turn
-      static thread_local char b[65536];
-      const ssize_t n = net::recv(fd_, b, sizeof b);
+      static thread_local const net::Room b;
+      const ssize_t n = net::recv(fd_, b, b.size);
       if (n < 0 && net::error() == EINTR) continue;
       if (n < 0 && net::again(net::error())) return;
       if (n < 0) return gone(netError(net::error()));
@@ -92,7 +92,7 @@ private:
         return;
       }
       total += size_t(n);
-      if (onData) onData({b, size_t(n)});
+      if (onData) onData({b.at.get(), size_t(n)});
     }
   }
   void flush() {
@@ -135,11 +135,11 @@ public:
 private:
   void read() {
     const auto keep = shared_from_this();
-    static thread_local char b[65536];
+    static thread_local const net::Room b;
     for (int k = 0; k < 64; k++) {
-      const ssize_t n = net::recvfrom(fd_, b, sizeof b, nullptr, nullptr);
+      const ssize_t n = net::recvfrom(fd_, b, b.size, nullptr, nullptr);
       if (n < 0) return;
-      if (onData) onData({b, size_t(n)});
+      if (onData) onData({b.at.get(), size_t(n)});
       if (keep.use_count() == 1) return; // nobody else has it any more
     }
   }

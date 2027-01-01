@@ -75,11 +75,14 @@ function unpacked() {
     const m = JSON.parse(fs.readFileSync(path.join(app, f), 'utf8'));
     fs.writeFileSync(path.join(app, f), JSON.stringify({ ...m, version: VERSION }, null, 2));
   }
+  const unused = require('../../tools/leave-unused').leave(app); // the engine runs none of them
+  console.log(`${unused.gone.length} scripts of Node's left out, ${unused.left} stay`);
   fs.writeFileSync(path.join(app, 'release'), VERSION); // the app's own name, ports and settings (native/engine/app.cpp)
   copy(path.join(native, 'shell', 'page'), path.join(app, 'native', 'shell', 'page'));
   copy(path.join(native, 'engine', 'page-state.json'), path.join(app, 'native', 'engine', 'page-state.json'));
   for (const f of ['tdscreen', 'tdsound']) copy(path.join(native, 'screen', 'out', f), path.join(app, 'native', 'screen', 'out', f));
   copy(path.join(native, 'shell', 'out', 'twindesk-shell'), path.join(out, 'twindesk'));
+  copy(path.join(native, 'shell', 'out', 'twindesk-shell-pages'), path.join(out, 'twindesk-pages')); // its windows, while one is open
   copy(path.join(native, 'engine', 'out', 'twindesk-engine'), path.join(out, 'twindesk-engine'));
   if (FULL_KVM) {
     for (const f of ['twindesk-fullkvmd', 'twindesk-machine']) copy(path.join(native, 'engine', 'out', f), path.join(app, 'linux', 'fullkvm', 'bin', f));
