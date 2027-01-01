@@ -302,7 +302,11 @@ int start(const std::vector<std::string> &command, int in, int out, int err, pid
   posix_spawn_file_actions_init(&to), posix_spawnattr_init(&how);
   int fd = 0;
   for (const int from : {in, out, err}) {
-    if (from == kOurs) {} // it has it as it is
+    if (from == kOurs) { // it has it as it is
+#ifdef __APPLE__
+      posix_spawn_file_actions_addinherit_np(&to, fd);
+#endif
+    }
     else if (from < 0) posix_spawn_file_actions_addopen(&to, fd, "/dev/null", fd ? O_WRONLY : O_RDONLY, 0);
     else posix_spawn_file_actions_adddup2(&to, from, fd);
     fd++;
@@ -311,7 +315,12 @@ int start(const std::vector<std::string> &command, int in, int out, int err, pid
   sigemptyset(&pipe), sigemptyset(&none), sigaddset(&pipe, SIGPIPE);
   posix_spawnattr_setsigdefault(&how, &pipe), posix_spawnattr_setsigmask(&how, &none); // the loop ignores it; it mustn't
   posix_spawnattr_setpgroup(&how, 0);
-  posix_spawnattr_setflags(&how, short(POSIX_SPAWN_SETSIGDEF | POSIX_SPAWN_SETSIGMASK | (apart ? POSIX_SPAWN_SETPGROUP : 0)));
+  int flags = POSIX_SPAWN_SETSIGDEF | POSIX_SPAWN_SETSIGMASK | (apart ? POSIX_SPAWN_SETPGROUP : 0);
+#ifdef __APPLE__
+  // No pipe2 there: one that starts while another's pipes are being made had them too, and that one's output didn't end before both had.
+  flags |= POSIX_SPAWN_CLOEXEC_DEFAULT;
+#endif
+  posix_spawnattr_setflags(&how, short(flags));
   std::vector<char *> argv;
   for (const auto &a : command) argv.push_back(const_cast<char *>(a.c_str()));
   argv.push_back(nullptr);
