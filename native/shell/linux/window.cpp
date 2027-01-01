@@ -57,7 +57,7 @@ void evaluated(GObject *o, GAsyncResult *r, gpointer p) {
 
 } // namespace
 
-Window::Window(Shell &s, const Json &o) : shell_(s), id_(o["id"].i()), token_(o["token"].s()) {
+Window::Window(Pages &s, const Json &o) : shell_(s), id_(o["id"].i()), token_(o["token"].s()) {
   const std::string &type = o["type"].s();
   Window *in = o["within"].i() ? shell_.window(o["within"]) : nullptr;
   within_ = in ? in->id_ : 0;

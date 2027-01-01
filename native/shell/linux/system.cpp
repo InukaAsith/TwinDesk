@@ -1,5 +1,5 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
-#include "window.h"
+#include "shell.h"
 #include <unistd.h>
 #include <algorithm>
 #include <X11/XKBlib.h>
@@ -681,8 +681,9 @@ GtkWidget *System::menu(const Json &items, std::function<void(int)> picked) {
   return menu;
 }
 
-System::System(Shell &s) : d_(std::make_unique<Data>(s)) {
+System::System(Shell &s, bool pages) : d_(std::make_unique<Data>(s)) {
   Data *d = d_.get();
+  if (pages) return;
   d->bus.reset(g_bus_get_sync(G_BUS_TYPE_SESSION, nullptr, nullptr));
   d->sys.reset(g_bus_get_sync(G_BUS_TYPE_SYSTEM, nullptr, nullptr));
   const auto hear = [d](GDBusConnection *c, const char *from, const char *face, const char *what, GDBusSignalCallback fn) {

@@ -33,6 +33,10 @@ notifications, dialogs. The engine runs beside it and says what to do over three
     native/shell/out/twindesk-shell --app=linux
     native/shell/test/run.sh          the shell's test; ASAN=1 with the checkers
 
+On Linux the windows with a page are in a program of their own, `twindesk-shell-pages` (`linux/pages.cpp`), there while one is open:
+linking WebKit alone takes 11 MB, and what a page leaves behind some 20 more. The shell hands on what's asked of a window and what it
+says (`Front` in `linux/shell.h`). What was copied on a page keeps it until something else is copied.
+
 On Windows (`native/shell/windows`):
 
     native\shell\build-windows.cmd              needs Visual Studio; gets WebView2's SDK from NuGet

@@ -26,4 +26,4 @@ sh native/engine/build-linux.sh
 [ -n "$TWINDESK_HELPERS_PREBUILT" ] || sh linux-helper/build.sh
 TWINDESK_SIGNER_ANY_IPA=1 sh ios-signer/build.sh || echo "note: no iOS signing helper"
 sh ios-control/build.sh || echo "note: no iOS control helper"
-strip native/screen/out/tdscreen native/screen/out/tdsound native/shell/out/twindesk-shell native/engine/out/twindesk-engine native/engine/out/twindesk-fullkvmd native/engine/out/twindesk-machine
+strip native/screen/out/tdscreen native/screen/out/tdsound native/shell/out/twindesk-shell native/shell/out/twindesk-shell-pages native/engine/out/twindesk-engine native/engine/out/twindesk-fullkvmd native/engine/out/twindesk-machine

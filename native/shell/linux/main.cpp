@@ -1,58 +1,112 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
-// twindesk-shell [--app=<folder>] [arguments]: the windows here, the app's engine in a process beside it.
+// twindesk-shell [--app=<folder>] [arguments]: the tray and the rest of the desktop here, the app's engine in a process beside it, and the
+// windows in another while one is open (Front in shell.h).
 #include "shelfwindow.h"
-#include "window.h"
 #include <csignal>
 #include <gdk/gdkx.h>
 #include <glib-unix.h>
 
 namespace td {
 
-Window *Shell::window(const Json &id) const {
-  const auto x = windows.find(id.i());
-  return x == windows.end() ? nullptr : x->second.get();
-}
-GtkWindow *Shell::gtk(const Json &id) const {
-  if (const auto s = shelves.find(id.i()); s != shelves.end()) return s->second->gtk();
-  Window *w = window(id);
-  return w ? w->gtk() : nullptr;
-}
-
-void Shell::answer(const Json &m, Json v) {
-  if (m["s"]) engine->answer(std::move(v));
-  else if (m["i"]) engine->result(m["i"], std::move(v));
-}
-
 static System *gSystem;
 
-void Shell::on(const Json &m) {
+static void later(std::function<void()> f) {
+  g_idle_add_full(G_PRIORITY_DEFAULT, [](gpointer p) -> gboolean { return (*static_cast<std::function<void()> *>(p))(), G_SOURCE_REMOVE; }, new std::function<void()>(std::move(f)), [](gpointer p) { delete static_cast<std::function<void()> *>(p); });
+}
+
+Front::~Front() {
+  if (soon_) g_source_remove(soon_);
+}
+GtkWindow *Front::gtk(const Json &id) const {
+  const auto s = shelves.find(id.i());
+  return s == shelves.end() ? nullptr : s->second->gtk();
+}
+
+// ---- the windows' program ----
+
+void Front::begin() {
+  if (soon_) g_source_remove(std::exchange(soon_, 0));
+  if (pages_) return;
+  here_ = std::make_shared<bool>(true);
+  pages_ = std::make_unique<Engine>(std::vector<std::string>{exe_ + "-pages"}, std::vector<std::string>{}, [here = here_](std::function<void()> f) { later([here, f = std::move(f)] { if (*here) f(); }); });
+  if (!pages_->ok()) return g_printerr("[shell] %s-pages didn't start\n", exe_.c_str()), drop();
+  pages_->on = [this](const Json &m) { said(m); };
+  pages_->ended = [this](int) { lost(); };
+  pages_->event({{"op", "begin"}, {"name", name}, {"dir", dataDir}, {"theme", theme_}});
+}
+void Front::pass(const Json &m) {
+  if (m["s"]) sync_ = true;
+  else if (m["i"]) waiting_.insert(m["i"].i());
+  pages_->event(m);
+}
+void Front::said(const Json &m) {
+  if (m.has("free")) { // nothing keeps it: it goes, unless a window was asked for meanwhile
+    if (open_.empty() && waiting_.empty() && !sync_) drop();
+    return;
+  }
+  if (m.has("a")) return sync_ = false, engine->answer(m["a"]);
+  if (m.has("r")) waiting_.erase(m["r"].i());
+  engine->event(m);
+  if (m.has("r") && open_.empty()) spare(); // a dialog outlived its window
+}
+void Front::spare() {
+  if (!pages_ || soon_) return;
+  soon_ = g_timeout_add(3000, [](gpointer p) -> gboolean { // one often follows another
+    auto *f = static_cast<Front *>(p);
+    f->soon_ = 0;
+    if (f->pages_ && f->open_.empty() && f->waiting_.empty()) f->pages_->event({{"op", "spare"}});
+    return G_SOURCE_REMOVE;
+  }, this);
+}
+void Front::drop() {
+  if (soon_) g_source_remove(std::exchange(soon_, 0));
+  if (here_) *here_ = false;
+  if (pages_) std::thread([p = std::shared_ptr<Engine>(std::move(pages_))]() mutable { p.reset(); }).detach(); // it waits for its end
+}
+void Front::lost() { // by itself: its windows are closed, as if the person had
+  g_printerr("[shell] the windows' program stopped\n");
+  drop();
+  if (std::exchange(sync_, false)) engine->answer({});
+  for (const int i : std::exchange(waiting_, {})) engine->failed(i, "the window is gone");
+  for (const int id : open_) event({{"e", "close"}, {"id", id}});
+}
+
+// ---- what the engine asks ----
+
+void Front::on(const Json &m) {
   const std::string &op = m["op"].s();
   Json out;
   bool answered = false;
-  if (op == "win.new") windows[m["id"].i()] = std::make_unique<Window>(*this, m);
-  else if (op == "win.gone") windows.erase(m["id"].i());
-  else if (op.rfind("win.", 0) == 0) {
-    if (Window *w = window(m["id"])) {
-      w->on(op, m, out);
-      answered = op == "win.eval";
-    } else if (m["i"]) answered = true, engine->failed(m["i"], "the window is gone");
-  } else if (op == "shelf.new") shelves[m["id"].i()] = std::make_shared<ShelfWindow>(*this, m);
+  if (op == "win.new") {
+    begin();
+    if (pages_) open_.insert(m["id"].i()), answered = true, pass(m);
+  } else if (op == "win.gone") {
+    if (pages_ && open_.count(m["id"].i())) answered = true, pass(m);
+    open_.erase(m["id"].i());
+    if (open_.empty()) spare();
+  } else if (op.rfind("win.", 0) == 0) {
+    if (pages_ && open_.count(m["id"].i())) answered = true, pass(m);
+    else if (m["i"]) answered = true, engine->failed(m["i"], "the window is gone");
+  } else if (op == "windows" && pages_) answered = true, pass(m);
+  else if (op == "windows") out = Json{{"list", Json::List{}}, {"blind", !GDK_IS_X11_DISPLAY(gdk_display_get_default())}};
+  else if ((op == "menu" || op == "dialog" || op == "message") && pages_ && open_.count(m["win"].i())) answered = true, pass(m);
+  else if (op == "shelf.new") shelves[m["id"].i()] = std::make_shared<ShelfWindow>(*this, m);
   else if (op == "shelf.gone") shelves.erase(m["id"].i());
   else if (op.rfind("shelf.", 0) == 0) {
     if (const auto s = shelves.find(m["id"].i()); s != shelves.end()) s->second->on(op, m);
-  } else if (op == "windows") { // blind: where they are isn't known
-    Json l = Json::List{};
-    for (const auto &[id, w] : windows) l.push(w->told());
-    out = Json{{"list", l}, {"blind", !GDK_IS_X11_DISPLAY(gdk_display_get_default())}};
   } else if (op == "bye") {
     code = m["code"].i(), again = m["again"];
-    shelves.clear(), windows.clear(); // gone at once; the engine ends by itself
-  } else if (!gSystem->on(op, m, out, answered) && g_getenv("TWINDESK_SHELL_LOG")) g_printerr("[shell] not here: %s\n", op.c_str());
+    shelves.clear(), open_.clear(), drop(); // gone at once; the engine ends by itself
+  } else {
+    if (op == "theme") theme_ = m["v"];
+    if (pages_ && (op == "theme" || op == "data" || op == "menu.close")) pages_->event(m);
+    if (!gSystem->on(op, m, out, answered) && g_getenv("TWINDESK_SHELL_LOG")) g_printerr("[shell] not here: %s\n", op.c_str());
+  }
   if (!answered) answer(m, std::move(out));
 }
 
-void Shell::finish(int status) {
-  shelves.clear(), windows.clear();
+void Front::finish(int status) {
+  shelves.clear(), open_.clear(), drop();
   if (WIFEXITED(status)) code = WEXITSTATUS(status);
   else code = 1, g_printerr("[shell] the engine stopped (signal %d)\n", WTERMSIG(status));
   gtk_main_quit();
@@ -91,12 +145,22 @@ int main(int argc, char **argv) {
   else if (app.empty() && !rest.empty() && rest[0][0] != '-') app = rest[0], rest.erase(rest.begin());
   if (app.empty()) return g_printerr("twindesk-shell --app=<folder>\n"), 2;
 
+  // Who started us says by these that the window may come to the front; GTK forgets them, and the window is in another program.
+  std::map<std::string, std::string> front;
+  for (const char *k : {"DESKTOP_STARTUP_ID", "XDG_ACTIVATION_TOKEN"}) if (const char *v = g_getenv(k)) front[k] = v;
   g_set_prgname("twindesk"); // the window class its .desktop file names
-  if (!gtk_init_check(&argc, &argv)) return g_printerr("TwinDesk: no display\n"), 1;
+  // GTK asks the graphics driver which one it is as it starts, and Mesa's takes 8 MB for the answer. Nothing here is drawn with it;
+  // the windows' program and all else we start have it as ever.
+  const char *gl = g_getenv("GDK_GL");
+  const std::string was = gl ? gl : "";
+  g_setenv("GDK_GL", "disable", TRUE);
+  const bool display = gtk_init_check(&argc, &argv);
+  gl ? void(g_setenv("GDK_GL", was.c_str(), TRUE)) : g_unsetenv("GDK_GL");
+  if (!display) return g_printerr("TwinDesk: no display\n"), 1;
   int code;
   Json again;
   {
-    Shell shell;
+    Front shell(exe);
     System system(shell);
     gSystem = &system;
     std::vector<std::string> run = own.empty() ? std::vector<std::string>{node, js + "/start.js", app} : std::vector<std::string>{own, app};
@@ -105,16 +169,17 @@ int main(int argc, char **argv) {
     if (packaged) env.push_back("TWINDESK_PACKAGED=1");
     else env.push_back("TWINDESK_SHELL_APP=" + app); // what we were started with, for when it starts us again
     if (given) env.push_back("TWINDESK_SHELL_ENGINE=" + own);
-    Engine engine(run, env, [](std::function<void()> f) {
-      g_idle_add_full(G_PRIORITY_DEFAULT, [](gpointer p) -> gboolean { return (*static_cast<std::function<void()> *>(p))(), G_SOURCE_REMOVE; }, new std::function<void()>(std::move(f)), [](gpointer p) { delete static_cast<std::function<void()> *>(p); });
-    });
+    Engine engine(run, env, later);
     if (!engine.ok()) return g_printerr("TwinDesk: %s didn't start\n", node.c_str()), 1;
     shell.engine = &engine;
     engine.on = [&](Json m) { shell.on(m); };
     engine.ended = [&](int s) { shell.finish(s); };
+    for (const auto &[k, v] : front) g_setenv(k.c_str(), v.c_str(), TRUE);
+    if (std::find(rest.begin(), rest.end(), "--hidden") == rest.end()) shell.begin(); // its window comes: ready by then
+    for (const auto &[k, v] : front) g_unsetenv(k.c_str());
     // Asked to end (a logout, kill, a terminal closed): quit, as from the tray.
     std::vector<guint> asked;
-    for (const int sig : {SIGTERM, SIGINT, SIGHUP}) asked.push_back(g_unix_signal_add(sig, [](gpointer p) -> gboolean { return static_cast<Shell *>(p)->event({{"e", "quit"}}), G_SOURCE_CONTINUE; }, &shell));
+    for (const int sig : {SIGTERM, SIGINT, SIGHUP}) asked.push_back(g_unix_signal_add(sig, [](gpointer p) -> gboolean { return static_cast<Front *>(p)->event({{"e", "quit"}}), G_SOURCE_CONTINUE; }, &shell));
     gtk_main();
     for (const guint id : asked) g_source_remove(id);
     code = shell.code, again = shell.again;

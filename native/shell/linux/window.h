@@ -2,6 +2,7 @@
 // One window with a page in it: node/electron.js's BrowserWindow.
 #pragma once
 #include "shell.h"
+#include <webkit2/webkit2.h>
 
 namespace td {
 
@@ -21,9 +22,20 @@ private:
   const std::shared_ptr<Plugin *> me_ = std::make_shared<Plugin *>(this);
 };
 
+class Window;
+
+// The program with the windows (pages.cpp).
+class Pages : public Shell {
+public:
+  void on(const Json &m);
+  Window *window(const Json &id) const;
+  GtkWindow *gtk(const Json &id) const override;
+  std::map<int, std::unique_ptr<Window>> windows;
+};
+
 class Window {
 public:
-  Window(Shell &s, const Json &o);
+  Window(Pages &s, const Json &o);
   ~Window();
   Window(const Window &) = delete;
   std::vector<int> inside; // pages that lie over ours
@@ -48,7 +60,7 @@ private:
   void frames(WebKitPolicyDecision *d, const std::string &to);
   GdkWindow *gdk() const { return gtk_widget_get_window(win_); }
 
-  Shell &shell_;
+  Pages &shell_;
   const int id_;
   const std::string token_;
   GtkWidget *win_ = nullptr, *over_ = nullptr; // over_: what holds its page, and those on it
