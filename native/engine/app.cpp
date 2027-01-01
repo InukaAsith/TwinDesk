@@ -1868,6 +1868,7 @@ private:
     if (!kvm_) return;
     const auto c = who(id);
     log("[mesh] selected: " + (c ? c->name : "none"));
+    if (kMac && c && came_.count(c->deviceId)) came_[c->deviceId] = ++coming_;
     if (pairs_) pairs_->show(id);
     if (ctlAll_) ctlAll_->look();
     kvm_->mesh([&](MeshKvm &k, LayoutSync &) { k.selected(id); });
@@ -3416,7 +3417,7 @@ private:
   // The phone the pages show: the one that's selected, else the one that connected last.
   std::string active() const {
     if (!several_) { const auto c = now(); return c ? c->deviceId : ""; }
-    if (const auto c = now(); c && phoneOs(c->os)) return c->deviceId;
+    if (const auto c = now(); !kMac && c && phoneOs(c->os)) return c->deviceId; // the Mac's: the last one picked, selected or connected
     std::string best;
     int at = 0;
     for (const auto &[id, n] : came_) if (n > at && who(id)) best = id, at = n;
@@ -4322,6 +4323,9 @@ private:
       if (permissions_["inputMonitoring"].is(false)) services.push_back("ListenEvent");
       const auto kept = [this, sign] { macSettings_.file().ref("app").set("signature", sign), save(), permissions(); };
       if (services.empty()) return kept();
+      std::string l;
+      for (const std::string &x : services) l += (l.empty() ? "" : ", ") + x;
+      log("[permissions] new signature: resetting " + l);
       // Never another app's: only by an identity that's read from this copy.
       (*run)({"/usr/bin/plutil", "-extract", "CFBundleIdentifier", "raw", "-o", "-", app + "/Contents/Info.plist"}, 10000, [this, run, services, kept](const Firewall::Ran &r) {
         const std::string id = js::trim(r.out);

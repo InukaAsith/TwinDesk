@@ -70,7 +70,7 @@ Every command `native/` sends was held against what `mac-helper` answers, and ev
 | `audiohub.js` | `soundlocal`, `mac/sound.mm` | Compared (`test/soundlocal.js`); the capture tried on GitHub's Mac (`soundreal`) | *Capture engine: system* was Chromium's own and has no counterpart; there is one engine |
 | `shared/mic.js` on the Mac | `mic`, `appmic`, `tdsound` (`linux/{mic,voice,call}.cpp`, `mac/sound.mm`) | **Didn't work at all**: `tdsound` had it on Linux only, and macOS wasn't asked. Compared (`test/mic.js`); real Core Audio over two virtual cables: `native/screen/test/mic-mac.mm` | A real microphone, the echo, headphones that change their rate |
 | `callaudio.js`, `shared/callsound.js` | `callaudio`, `callsound`, `appandroid` | Compared (`test/callaudio.js`, the Mac's too); a call's sound over the cables in `mic-mac.mm`; macOS is asked for the microphone now | A real call |
-| `phone.js`, `mesh/phones.js` | `phonehub`, `appandroid`, `appmacpage` | The Linux app tests with a made-up phone; the differences between the Mac's and Linux' files read | A phone on a Mac |
+| `phone.js`, `mesh/phones.js` | `phonehub`, `appandroid`, `appmacpage` | The Linux app tests with a made-up phone; the differences between the Mac's and Linux' files read. Put right: the phone the pages show is the last one picked, selected or connected (one picked while another was selected did nothing) | A phone on a Mac |
 | `phone-bridge.js`, `mesh/phone-bridge.js` | `phonebridge`, `phonekvm` | Compared, the Mac's two files too (`test/phonebridge.js`, `test/phonekvm.js`) | A phone on a Mac |
 | `phoneview.js`, `scrcpy.js` | `phoneview` | Compared, the Mac's too (`test/phoneview.js`) | The same |
 | `wired.js`, `mesh/wired.js` | `wired`, `appcable`, `usbadb` | Compared with Linux' file (`test/wired.js`). The Mac's lacks three later fixes of it (a phone's second address on the cable, a phone without the app): the native one has them. Plugging in is heard from the helper now, no more asking every 2 s only | A phone on a cable of a Mac |
@@ -79,11 +79,12 @@ Every command `native/` sends was held against what `mac-helper` answers, and ev
 | `wake.js` | `wakes`, `appplays` | Read line by line. Put right: the address macOS gives out instead of the real one isn't sent; who doesn't say its address is where it's connected from | Waking a Mac |
 | `activity.js` | `front` | Compared (`test/front.js`, the Mac's too); Finder by real `osascript` on GitHub's Mac (`app-macfiles.js`) | Browsers and editors on a Mac |
 | `finder.js` | `appmacdock` (session 3) | Compared there | The menu in Finder |
-| `smb.js`, `mesh/smbset.js` | `smb`, `apptools` | Compared (`test/smb.js`, kind `mac`) | A real share |
+| `smb.js`, `mesh/smbset.js` | `smb`, `apptools` | Compared (`test/smb.js`, kind `mac`). On Windows and Linux, Open now connects a folder that's left out under *Show shared folders from*, as today | A real share |
 | `hud.js` | `apphud` | Read line by line. Put right: its width, over full-screen apps, made when a session starts | Seen over a full-screen app |
 | `notifs.js`, `mesh/notifs.js` | `notifs`, `appnotifs` | Compared, the Mac's too (`test/notifs.js`) | Full Disk Access, a notification's Reply |
+| `shared/rezume.js` on the Mac | `rezume`, `apprezume`, `appmachelper` | **Ended at its first look** at what's in front: whether documents may be offered was never answered. Put right; `app-machelper.js` watches for it | Another device taking what's offered |
 | `dockstub.js` | `appmacdock` (session 3) | Compared (`test/appmacdock.js`) | |
-| `permission-reset.js` | `app.cpp` `stalePermissions` | Read line by line | After an update |
+| `permission-reset.js` | `app.cpp` `stalePermissions` | Read line by line. Put right: its log line | After an update |
 | `proximity-lock.js` | `proximitylock`, `appguard`, `appmacsystem` | **Crashed**: nothing said whether the screen is unlocked. Now read from the system, held against `ioreg` (`test/appmacsystem.js`) | A phone that leaves a real Mac |
 | `login.js` | `startlogin`, `appsystem` | Compared (`test/systembits.js`). Put right: a copy that moved is set again at start. The *system login item* of versions before the LaunchAgent isn't taken away: the shell has no call for it | A login |
 | `shared/universalcontrol.js` | `appmacsystem` | Was missing. Compared (`test/appmacsystem.js`), in the app by `app-macfiles.js` | |
