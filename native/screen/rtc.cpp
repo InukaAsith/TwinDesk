@@ -179,16 +179,19 @@ uint32_t RtcSender::push(uint64_t at, bool key, const uint8_t *data, size_t len)
 
 // ---- the viewer ----
 
-RtcViewer::RtcViewer(View &view, ScreenSoundIn &sound, const Json &m, bool steady, Say say) : say_(std::move(say)), session_(m["session"]), line_(rtc::Peer::Limits{}) {
+RtcViewer::RtcViewer(View &view, ScreenSoundIn &sound, const Json &m, const std::string &pacing, Say say) : say_(std::move(say)), session_(m["session"]), pacing_(pacing), line_(rtc::Peer::Limits{}) {
   auto &p = *line_.peer;
   p.ice = rtc::Ice::parse(m["ice"]);
-  p.showAtOnce = !steady;
+  p.showAtOnce = pacing_ != "steady";
+  show_ = [this, &view](Held &h) {
+    if (!view.frame(h.data.data(), h.data.size(), h.at)) refused_++, line_.peer->needKey(0);
+  };
   if (m["codecs"].is("h264")) p.add(true, false, {rtc::Codec::H264}); // a browser offers whatever it can, and H.265 isn't decoded everywhere
   else p.add(true, false, {rtc::Codec::H265, rtc::Codec::H264}); // the sender decides
   p.add(false, false, {rtc::Codec::Opus}); // where the sharer has sound with it
   p.onCandidate = [this](const std::string &c, const std::string &mid, int index) { say_(candidate("rtc.ice", session_, c, mid, index)); };
   p.onState = [this](rtc::Peer::State s) { say_(Json{{"say", "line"}, {"session", session_}, {"state", name(s)}}); };
-  p.onFrame = [this, &view, &sound](int track, rtc::Assembler::Frame &&f) {
+  p.onFrame = [this, &sound](int track, rtc::Assembler::Frame &&f) {
     if (track == 1) {
       soundTime_ = soundTime_ < 0 ? int64_t(f.time) + (int64_t(1) << 32) : soundTime_ + int32_t(f.time - uint32_t(soundTime_));
       return sound.push(soundTime_, reinterpret_cast<const uint8_t *>(f.data.data()), f.data.size());
@@ -198,12 +201,33 @@ RtcViewer::RtcViewer(View &view, ScreenSoundIn &sound, const Json &m, bool stead
     putHead(b, line_.peer->codec(0) == rtc::Codec::H265 ? H265 : H264, f.key, 1, 1); // its size is in the picture itself
     b.insert(b.end(), f.data.begin(), f.data.end());
     keys_ += f.key;
-    if (!view.frame(b.data(), b.size(), uint32_t(uint64_t(f.time) * 100 / 9))) refused_++, line_.peer->needKey(0);
+    Held h{0, std::move(b), uint32_t(uint64_t(f.time) * 100 / 9)};
+    if (pacing_ != "smooth" && pacing_ != "steady") return show_(h);
+    const int64_t now = int64_t(clockUs());
+    const bool first = pictureTime_ < 0;
+    pictureTime_ = first ? int64_t(f.time) : pictureTime_ + int32_t(f.time - uint32_t(pictureTime_));
+    const int64_t past = now - pictureTime_ * 100 / 9;
+    early_ = first || past - early_ > 2000000 ? past : std::min(past, early_ + 50); // the two clocks may drift apart
+    if (!first) uneven_ += (double(std::abs(past - pastWas_)) - uneven_) / 16;
+    pastWas_ = past;
+    const int64_t room = pacing_ == "smooth" ? 16000 : std::min<int64_t>(200000, 10000 + int64_t(uneven_ * 4));
+    h.due = std::max(held_.empty() ? 0 : held_.back().due, early_ + pictureTime_ * 100 / 9 + room);
+    held_.push_back(std::move(h));
+    paced();
   };
   const std::string sdp = p.answer(m["sdp"].s());
   if (!sdp.empty()) say_(Json{{"t", "rtc.answer"}, {"session", session_}, {"sdp", sdp}});
   else say_(Json{{"say", "line"}, {"session", session_}, {"state", "failed"}, {"error", "Could not start the video"}});
   line_.begin();
+}
+
+void RtcViewer::paced() { // what's due is shown, in order
+  while (!held_.empty() && held_.front().due <= int64_t(clockUs()) + 500) {
+    Held h = std::move(held_.front());
+    held_.pop_front(), show_(h);
+  }
+  if (held_.empty() || std::exchange(waits_, true)) return;
+  line_.loop.after(int(std::max<int64_t>(1, (held_.front().due - int64_t(clockUs())) / 1000)), [this, alive = alive_] { if (*alive) waits_ = false, paced(); });
 }
 
 void RtcViewer::ice(const Json &m) {
