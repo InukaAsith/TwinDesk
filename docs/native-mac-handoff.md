@@ -1,3 +1,14 @@
+# TwinDesk 4 Mac handoff · 1 January 2027, 08:43 UTC
+
+**Step 3 passed. Continue at step 4 of [the plan](native-mac-plan.md).** Work solo on native-mac, push only there, no PR or release. This update supersedes the earlier resume instructions.
+
+- [Native Mac 53113407010](https://github.com/InukaAsith/TwinDesk/actions/runs/53113407010), fb2266a, passed. Two real engines on GitHub’s Mac paired, exchanged 200 MB folder trees with accented and empty files both ways, paused, stopped, retried, cancelled, cleared history, reordered while disconnected, resumed interrupted files and reused saved tokens in both modes. The Linux job used two processes with one built for Mac identity and file transfers. Both ran Linux system services.
+- Linux rebuilt the engine with warnings as errors, the screen programs and helper. Pair, several and drag passed under Xvfb. Pair needed a rerun with SDL software rendering after one low frame rate. Mac comparisons passed, including simulated Finder refusal and late replies. File tests with seed 792381 matched sending, receiving, queueing and partial transfers. All 1,015 files arrived through 38 cuts. Drive showed a millisecond difference on Node 24 and passed on CI’s Node 22. The Linux SMB mock passed outside NoNewPrivs. Record these as separate reruns.
+- [Package 53111063651](https://github.com/InukaAsith/TwinDesk/actions/runs/53111063651) passed its package job at f19b6b1. Apple silicon missed a newly opened window and Intel decoded too few frames. Check [53113821487](https://github.com/InukaAsith/TwinDesk/actions/runs/53113821487) for the changes at 5a77a41. No physical Mac tests. The upstream engine-mac job 164445432087 got beyond mic and differed on socket byte counts.
+- Integrated native-stitch through a45f076. Fetch again before handover. The older notes below explain the architecture.
+
+---
+
 # TwinDesk 4 Mac handoff · 1 January 2027, 07:31 UTC
 
 **Resume at step 3 of the [ten-step brief](native-mac-plan.md).** This branch is unfinished. Use this update and that brief over the older numbered sections below. Work solo. Independent commands can run in parallel. Fetch and fast-forward `native-mac` before starting. Push only there as inukaasith, without trailers. No PR or release.
