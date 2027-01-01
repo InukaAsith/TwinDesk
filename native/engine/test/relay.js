@@ -19,7 +19,7 @@ const MS = 2200;
 const plays = {
   good: (s, l, n) => { s.write('ok\n'); if (l.includes(' host ')) s.write('call 7\n'); else s.phone('hello'); },
   'the call with the answer': (s, l) => { if (l.includes(' host ')) s.write('ok\ncall 1\ncall 2\n'); else s.phone('two at once'); },
-  'the phone with the answer': (s, l) => { if (l.includes(' host ')) s.write('ok\ncall 12\n'); else s.write('ok\nat once'), s.on('data', (d) => s.say('back ' + d)); },
+  'the phone with the answer': (s, l) => { if (l.includes(' host ')) s.write('ok\ncall 12\n'); else s.write('ok\nat once'), s.on('data', (d) => s.back(d)); },
   'a byte at a time': (s, l) => { let k = 0; const all = 'ok\r\n  call 5 \n'; const t = setInterval(() => (k < all.length ? s.write(all[k++]) : clearInterval(t)), 10); if (l.includes(' take ')) clearInterval(t), s.write('no\n'); },
   'its key is wrong': (s) => s.end('key\n'),
   'no relay': (s) => s.end('HTTP/1.1 400 Bad Request\r\n\r\n'),
@@ -32,13 +32,14 @@ const plays = {
   'a call nobody is at': (s, l) => { if (l.includes(' host ')) s.write('ok\ncall 9\n'); else s.destroy(); },
 };
 const relay = (play) => new Promise((ok) => {
-  const log = [];
+  const log = [], back = []; // what came back: all of one line together, however it was cut on the way
   let n = 0;
   const server = net.createServer((s) => {
     const k = n++;
     let b = '', first = true;
     s.say = (x) => log.push(`${first ? '' : ''}${x}`), s.on('error', () => {});
-    s.phone = (t) => { s.write('ok\n'); setTimeout(() => s.write(t), 30); s.on('data', (d) => s.say('back ' + d)); };
+    s.back = (d) => { const was = back.find((x) => x.s === s); was ? was.b += d : back.push({ s, b: String(d) }); };
+    s.phone = (t) => { s.write('ok\n'); setTimeout(() => s.write(t), 30); s.on('data', (d) => s.back(d)); };
     const hear = (d) => {
       b += d;
       for (let e; (e = b.indexOf('\n')) >= 0;) {
@@ -49,7 +50,7 @@ const relay = (play) => new Promise((ok) => {
     };
     s.on('data', hear);
   });
-  server.listen(0, '127.0.0.1', () => ok({ port: server.address().port, log, end: () => server.close() }));
+  server.listen(0, '127.0.0.1', () => ok({ port: server.address().port, get log() { return [...log, ...back.map((x) => 'back ' + x.b.replace(/echo:/g, ''))]; }, end: () => server.close() }));
 });
 const tidy = (lines, port) => lines.map((l) => l.split(String(port)).join('PORT'));
 

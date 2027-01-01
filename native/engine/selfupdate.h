@@ -43,6 +43,7 @@ public:
   void download(const Json &download, std::function<void(double)> progress, std::function<void(const std::string &file, const std::string &error)> done) override;
   void install(const std::string &file, const std::string &version, Done done) override;
   void markStarted() override;
+  void quitAfter(int ms) { s_.quitMs = ms; }
   std::string failed() const { return failed_; } // the version that didn't start, and was taken back
 
   static std::string swapScript(); // the Mac's

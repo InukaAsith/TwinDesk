@@ -38,11 +38,11 @@ struct PenTry {
       GetWindowRect(w, &r);
       int x = (r.left + r.right) / 2, failed = 0;
       const int y = (r.top + r.bottom) / 2;
-      const auto put = [&](POINTER_FLAGS f, UINT32 p, PEN_FLAGS flags = 0) {
+      const auto put = [&](POINTER_FLAGS f, UINT32 p, PEN_FLAGS flags = 0, POINTER_FLAGS near_ = POINTER_FLAG_INRANGE) {
         POINTER_TYPE_INFO i{};
         i.type = PT_PEN;
         POINTER_PEN_INFO &n = i.penInfo;
-        n.pointerInfo.pointerType = PT_PEN, n.pointerInfo.pointerFlags = f | POINTER_FLAG_INRANGE, n.pointerInfo.ptPixelLocation = {x++, y};
+        n.pointerInfo.pointerType = PT_PEN, n.pointerInfo.pointerFlags = f | near_, n.pointerInfo.ptPixelLocation = {x++, y};
         n.penMask = PEN_MASK_PRESSURE | PEN_MASK_TILT_X | PEN_MASK_TILT_Y, n.pressure = p, n.tiltX = 20, n.tiltY = -10, n.penFlags = flags;
         if (!InjectSyntheticPointerInput(pen, &i, 1)) failed++;
         Sleep(20);
@@ -51,6 +51,7 @@ struct PenTry {
         put(POINTER_FLAG_UPDATE, 0, f & ~PEN_FLAG_ERASER), put(POINTER_FLAG_DOWN | POINTER_FLAG_INCONTACT, 512, f);
         for (int k = 0; k < 5; k++) put(POINTER_FLAG_UPDATE | POINTER_FLAG_INCONTACT, 512, f);
         put(POINTER_FLAG_UP, 0, f & ~PEN_FLAG_ERASER);
+        put(POINTER_FLAG_UPDATE, 0, 0, 0); // away: a pen is turned over in the air
         Sleep(200);
       }
       if (failed) printf("pen: %d not taken (%lu)\n", failed, GetLastError());

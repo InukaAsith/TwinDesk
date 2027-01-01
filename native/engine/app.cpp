@@ -921,7 +921,8 @@ private:
     pairs_ = std::make_unique<AppPairs>(loop_, several_, std::move(p));
 
     if (several_) {
-      AppDebug::Hooks d{*log_, *quiet_, *mesh_, box_->disk(), device_["id"].s(), version_, self(), {}, {}, {}, {}, {}, {}, fullKvm_.get()};
+      AppDebug::Hooks d{*log_, *quiet_, *mesh_, box_->disk(), device_["id"].s(), version_, self(), {}, {}, {}, {}, {}, {}, {}, fullKvm_.get()};
+      d.updater = [this] { return putIn_; };
       d.name = [this] { return device_["name"].s(); };
       d.kvm = [this] {
         const KvmInput::Seen &s = kvm_->seen();
@@ -2904,7 +2905,7 @@ private:
     h.showModal = [this] { open(), loaded_ ? page("show-update", Json()) : void(showUpdate_ = true); };
     h.busy = [this] { return !ids().empty(); };
     h.idle = [this] { return window_->ask("idle").num(); };
-    std::unique_ptr<Updates::Self> me;
+    std::unique_ptr<SelfUpdate> me;
     if (installed()) {
       SelfUpdate::System s;
       const char *image = getenv("APPIMAGE");
@@ -2912,7 +2913,7 @@ private:
       s.quit = [this] { loop_.stop(); }, s.exit = [] { std::_Exit(0); };
       s.relaunch = [this](const std::string &exe) { next_ = exe; };
       s.log = [this](const std::string &x) { log("[updates] " + x); };
-      me = std::make_unique<SelfUpdate>(loop_, loop_, std::move(s));
+      me = std::make_unique<SelfUpdate>(loop_, loop_, std::move(s)), putIn_ = me.get();
     }
     updates_ = std::make_unique<Updates>(loop_, std::move(o), std::move(h), std::move(me));
     updates_->start();
@@ -3344,7 +3345,7 @@ private:
     chats_.reset(), history_.reset(), historySafe_.reset(); // what's still to be written is
     stats_.reset(), api_.reset(), guard_.reset(), debug_.reset(), pairs_.reset();
     ctl_.reset(), ctlAll_.reset(), perf_.reset(), ours_.reset();
-    shelf_.reset(), updates_.reset(), asking_.reset(), notifs_.reset();
+    shelf_.reset(), putIn_ = nullptr, updates_.reset(), asking_.reset(), notifs_.reset();
     loop_.cancel(lineTimer_), lines_.clear();
     mount_.reset(); // nothing's left on a drive whose server went
     tools_.reset(), cable_.reset(); // before the windows and the connections it uses
@@ -4508,6 +4509,7 @@ private:
   std::unique_ptr<AppDebug> debug_; // several
   std::unique_ptr<AppApi> api_;
   std::unique_ptr<Updates> updates_;
+  SelfUpdate *putIn_ = nullptr; // updates_'s
   std::string next_; // the program an update put in: started once we've ended
   std::unique_ptr<LinkStats> stats_; // a developer's
   std::unique_ptr<Fetch> asking_; // for it: one at a time
