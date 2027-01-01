@@ -343,6 +343,7 @@ void Window::set(const std::string &k, const Json &v) {
   if (k == "bounds") bounds(v);
   else if (k == "title") gtk_window_set_title(gtk(), v.c());
   else if (k == "top") gtk_window_set_keep_above(gtk(), bool(v["on"]));
+  else if (k == "desktop") gtk_window_set_keep_below(gtk(), bool(v)); // under every window
   else if (k == "max") v ? gtk_window_maximize(gtk()) : gtk_window_unmaximize(gtk());
   else if (k == "min") v ? gtk_window_iconify(gtk()) : gtk_window_deiconify(gtk());
   else if (k == "full") v ? gtk_window_fullscreen(gtk()) : gtk_window_unfullscreen(gtk());

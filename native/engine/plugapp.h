@@ -21,9 +21,9 @@
 //                   keyTaken* {a}    key* {a, on} → bool: Electron's accelerator (pressed: pressed(a))
 //                   pictureOf* {src} → [w, h]    picture* {src: {file} | {b64} | {shot}, steps: [{size: [w, h]} | {crop: [x, y, w, h]}], type: jpeg | png | raw (BGRA), q} → base64
 //                   shots {w, h} → [{display, n, w, h}], `n` for src.shot    screenAllowed* → bool    shotTool*, shotAll: Wayland's (debuglocal.js) → base64
-//   its windows     winOpen* {n, o} → why not    win {n, a: send | close | show | hide | place | shape | keyboard | clickThrough, msg | p | r | on}    winDrag {n, files} → bool
-//                   displays    fileIcon {path} → png, base64    confirm {n, o} → the answer    unconfirm {n}    crossAnim {anim}    flashWhy*, flashPlay (Linux)    scene {scene, drag}    flickWhy*    flickPreview* {arriving, drag} → why not
-// What it's told: PluginHost::event(name, args) while watch(name) is on: helper [event, m], helperReady, lock, unlock, resume, near, theme, displays, transfers, batch [b],
+//   its windows     winOpen* {n, o} → why not    win {n, a: send | close | show | hide | place | shape | keyboard | clickThrough | material | taskbar, msg | p | r | on | kind, r}    winDrag {n, files} → bool
+//                   displays    fileIcon {path} → png, base64    confirm {n, o} → the answer    unconfirm {n}    crossAnim {anim}    flashWhy*, flashPlay (Linux)    scene {scene, drag}    windowPid* → whose the windows are (Linux)    pill* → is TwinDesk's own pill (Pop-ups) on the screen?    flickWhy*    flickPreview* {arriving, drag} → why not
+// What it's told: PluginHost::event(name, args) while watch(name) is on: helper [event, m], helperReady, lock, unlock, resume, near, theme, pill [on], devices (Windows), displays, transfers, batch [b],
 // rezume [offer], where […], phoneWindows [phone], phoneWindowSize [phone, window], pageLoaded [win], pageSaid [win, m]; and for one plugin
 // alone: win [n, message | closed | blur | shown | hidden | drop, …].
 #pragma once

@@ -227,6 +227,7 @@ Window::~Window() {
   waiting_.clear();
   if (ctl_) ctl_->Close();
   web_.Reset(), ctl_.Reset();
+  behind_.reset();
   if (win_) SetWindowLongPtrW(win_, GWLP_USERDATA, 0), DestroyWindow(win_);
   if (big_) DestroyIcon(big_);
   if (small_) DestroyIcon(small_);
@@ -267,6 +268,8 @@ void Window::place(const Rect &r, bool move, bool size) {
   SetWindowPos(win_, nullptr, p.left, p.top, p.right - p.left, p.bottom - p.top, SWP_NOZORDER | SWP_NOACTIVATE | SWP_NOOWNERZORDER | (move ? 0 : SWP_NOMOVE) | (size ? 0 : SWP_NOSIZE));
   placing_ = false;
   shapes();
+  if (low_) lower();
+  if (behind_) behind_->moved(shown_);
 }
 
 // Where the page doesn't reach: the edges beside it. The title bar is the page's.
@@ -386,6 +389,7 @@ LRESULT Window::said(UINT m, WPARAM a, LPARAM b) {
     const HWND w = win_;
     win_ = nullptr;
     SetWindowLongPtrW(w, GWLP_USERDATA, 0);
+    if (behind_) shell_.event({{"e", "close"}, {"id", id_}}); // it belonged to the taskbar, and went with it
     return DefWindowProcW(w, m, a, b);
   }
   }
@@ -426,6 +430,7 @@ void Window::show(bool on, bool focus) {
   if (!on) {
     shown_ = false, hid_ = true, last_.clear();
     ShowWindow(win_, SW_HIDE);
+    if (behind_) behind_->moved(false);
     return visible();
   }
   if (!shown_) {
@@ -433,6 +438,8 @@ void Window::show(bool on, bool focus) {
     visible();
     ShowWindow(win_, focus ? SW_SHOW : SW_SHOWNA);
     if (skip_) taskbar();
+    if (low_) lower();
+    if (behind_) behind_->moved(true);
   }
   if (focus) SetForegroundWindow(win_), SetFocus(win_);
   state();
@@ -462,6 +469,18 @@ void Window::shapes() {
     DeleteObject(one);
   }
   SetWindowRgn(win_, all, TRUE); // the window's now
+}
+// Just above the window with the desktop's icons (Progman, or a WorkerW): under every other one.
+void Window::lower() {
+  static HWND desk = nullptr;
+  if (!desk || !FindWindowExW(desk, nullptr, L"SHELLDLL_DefView", nullptr)) {
+    desk = nullptr;
+    EnumWindows([](HWND w, LPARAM to) -> BOOL { return FindWindowExW(w, nullptr, L"SHELLDLL_DefView", nullptr) ? (*reinterpret_cast<HWND *>(to) = w, FALSE) : TRUE; }, reinterpret_cast<LPARAM>(&desk));
+  }
+  HWND over = desk ? GetWindow(desk, GW_HWNDPREV) : HWND_BOTTOM;
+  if (over == win_) return;
+  if (!over || (desk && GetWindowLongPtrW(over, GWL_EXSTYLE) & WS_EX_TOPMOST)) over = HWND_TOP; // after one that's on top it would be too; then the desktop is the only ordinary one
+  SetWindowPos(win_, over, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_NOOWNERZORDER);
 }
 void Window::taskbar() {
   ComPtr<ITaskbarList> t;
@@ -493,11 +512,16 @@ void Window::fullscreen(bool on) {
 }
 
 // Left out of screenshots and screen shares: this one's own wish, or all of them (hideshare.js).
-void Window::covered() { SetWindowDisplayAffinity(win_, protect_ || shell_.unseen ? 0x11 /* WDA_EXCLUDEFROMCAPTURE */ : WDA_NONE); }
+void Window::covered() {
+  const bool off = protect_ || shell_.unseen;
+  SetWindowDisplayAffinity(win_, off ? 0x11 /* WDA_EXCLUDEFROMCAPTURE */ : WDA_NONE);
+  if (behind_) behind_->unseen(off);
+}
 
 void Window::themed() {
   const BOOL dark = shell_.dark();
   DwmSetWindowAttribute(win_, 20 /* DWMWA_USE_IMMERSIVE_DARK_MODE */, &dark, sizeof dark);
+  if (behind_) behind_->themed(dark);
   ComPtr<ICoreWebView2_13> w;
   ComPtr<ICoreWebView2Profile> p;
   if (web_ && SUCCEEDED(web_.As(&w)) && SUCCEEDED(w->get_Profile(&p)))
@@ -518,6 +542,15 @@ void Window::set(const std::string &k, const Json &v) {
     state();
   } else if (k == "title") SetWindowTextW(win_, wide(v.s()).c_str());
   else if (k == "top") SetWindowPos(win_, v["on"].yes() ? HWND_TOPMOST : HWND_NOTOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_NOOWNERZORDER);
+  else if (k == "desktop") low_ = v.yes(), SetWindowPos(win_, HWND_NOTOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_NOOWNERZORDER), low_ ? lower() : void();
+  else if ((k == "material" || k == "taskbar") && plugin_) {
+    if (!behind_) {
+      if (k == "material" ? v["kind"].s().empty() : !v.yes()) return;
+      behind_ = std::make_unique<Behind>(win_);
+      behind_->moved(shown_), behind_->unseen(protect_ || shell_.unseen);
+    }
+    k == "material" ? behind_->material(v["kind"].s(), v["at"], shell_.dark()) : behind_->taskbar(v.yes());
+  }
   else if (k == "max") ShowWindow(win_, v.yes() ? SW_MAXIMIZE : SW_RESTORE);
   else if (k == "min") ShowWindow(win_, v.yes() ? SW_MINIMIZE : SW_RESTORE);
   else if (k == "full") fullscreen(v.yes());

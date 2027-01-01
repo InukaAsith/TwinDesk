@@ -239,7 +239,8 @@ void PluginWindows::open(const std::string &id, int n, const Json &o, std::funct
     // question (cover): nothing can be drawn on it to win a yes.
     const Json &a = o["at"];
     x->placed = edge(a) || a.kind() == Json::Object || a.kind() == Json::Array;
-    x->floats = x->placed || o["over"].is(true) || o["transparent"].is(true) || o["clickThrough"].is(true);
+    const bool low = o["desktop"].is(true); // on the desktop, under every window
+    x->floats = x->placed || low || o["over"].is(true) || o["transparent"].is(true) || o["clickThrough"].is(true);
     const Json &m = host->manifestOf(id);
     for (const char *k : {"needs", "wants"}) for (const Json &c : m[k].list()) if (c.is("files")) x->files = true;
     const bool frame = !x->floats && !o["frame"].is(false);
@@ -256,9 +257,10 @@ void PluginWindows::open(const std::string &id, int n, const Json &o, std::funct
     if (!frame && kMac && (o["onTop"].is(true) || x->floats)) w.type = "panel"; // it takes the keys while the app in front stays in front
     if (x->floats) w.shadow = o["shadow"].is(true), w.focusable = x->focusable = !o["focusable"].is(false);
     if (o["transparent"].is(true)) w.transparent = true;
-    w.top = x->floats || o["over"].is(true) || o["onTop"].is(true), w.level = o["over"].is(true) ? "screen-saver" : "floating"; // screen-saver: over the menu bar, the taskbar and full-screen apps
+    w.top = !low && (x->floats || o["over"].is(true) || o["onTop"].is(true)), w.level = o["over"].is(true) ? "screen-saver" : "floating"; // screen-saver: over the menu bar, the taskbar and full-screen apps
     make(id, std::move(w), x);
-    if (kMac && o["over"].is(true)) x->win->set("everywhere", Json{{"on", true}, {"full", true}});
+    if (low) x->win->set("desktop", true);
+    if (low || (kMac && o["over"].is(true))) x->win->set("everywhere", Json{{"on", true}, {"full", true}});
     if (o["clickThrough"].is(true)) x->win->set("through", Json{{"on", true}, {"forward", true}});
     then("");
   });
@@ -321,6 +323,10 @@ void PluginWindows::act(const std::string &id, const Json &m) {
     x->win->set("focusable", on), x->win->set("skipTaskbar", true);
     if (on) x->win->focus();
   } else if (a == "clickThrough") x->win->set("through", Json{{"on", m["on"].yes()}, {"forward", true}});
+  else if (a == "material") { // Windows 11's own, behind this part of it; null: nowhere now
+    const Json &r = m["r"];
+    x->win->set("material", Json{{"kind", m["kind"].is("mica") || m["kind"].is("acrylic") ? m["kind"] : Json("")}, {"at", r.kind() == Json::Object ? rect(num(r["x"], 0, 4000, 0), num(r["y"], 0, 3000, 0), num(r["width"], 1, 4000, x->w), num(r["height"], 1, 3000, x->h)) : Json()}});
+  } else if (a == "taskbar") x->win->set("taskbar", m["on"].yes());
 }
 
 // Files out of the window, from its page's dragstart: the person drops them in any app.

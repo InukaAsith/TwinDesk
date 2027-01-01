@@ -1,6 +1,7 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
 // include/tdstream.h: the protocol on a socket. One thread reads, one keeps the time (the pace of the
 // packets, resends); whoever has something to send sends it at once from its own thread.
+use crate::came;
 use crate::lane::{Got, Input, SoundIn, SoundOut};
 use crate::paths::Paths;
 use crate::recv::{Frame, Receiver};
@@ -51,6 +52,8 @@ struct Engine {
     came: u64, // when something last came from peer
     heard: Option<u64>,
     pinged: u64,
+    unread: Option<u64>, // packets wait to be read: since when that was seen
+    last: u64, // when the last one came
 }
 
 struct Shared {
@@ -112,7 +115,12 @@ impl Shared {
                 s.busy()
             }
             Side::Viewer(v, _) => {
-                if let Some(p) = v.poll(now) {
+                // What isn't read yet isn't missing. Not for long, though: a device may never get to the end of it.
+                let sure = !came::more(&self.sock) || now > *e.unread.get_or_insert(now) + 40_000;
+                if sure {
+                    e.unread = None;
+                }
+                if let Some(p) = v.poll_if(now, sure) {
                     send(p);
                 }
                 v.begun() && e.heard.is_some_and(|h| now < h + 200_000) // sound alone has nothing to report
@@ -124,7 +132,7 @@ impl Shared {
         urgent();
         let mut buf = [0u8; MAX_PACKET + 1];
         while !self.stop.load(Ordering::Acquire) {
-            let (n, from) = match self.sock.recv_from(&mut buf) {
+            let (n, from, lay) = match came::recv(&self.sock, &mut buf) {
                 Ok(x) => x,
                 Err(e) => {
                     // The timeout, or Windows saying an earlier packet found nobody (it comes at once: don't spin).
@@ -139,6 +147,8 @@ impl Shared {
             {
                 let mut e = self.lock();
                 let now = self.now();
+                let at = now.saturating_sub(lay).max(e.last); // when it came
+                e.last = at;
                 let before = e.input.heard;
                 calls.extend(e.input.handle(now, pkt).into_iter().map(Call::Input));
                 if e.input.heard > before {
@@ -152,9 +162,9 @@ impl Shared {
                 }
                 e.paths.handle(now, from, pkt);
                 match &mut e.side {
-                    Side::Sharer(s, _) => s.handle(now, pkt),
+                    Side::Sharer(s, _) => s.handle(at, pkt),
                     Side::Viewer(v, sound) => {
-                        v.handle(now, pkt);
+                        v.handle(at, pkt);
                         while let Some(f) = v.frame() {
                             calls.push(Call::Frame(f));
                         }
@@ -201,6 +211,7 @@ pub unsafe extern "C" fn tds_open(sharer: i32, key: *const u8, port: u16, fps: f
     k.copy_from_slice(std::slice::from_raw_parts(key, 32));
     // Both kinds of address on one socket where the system has IPv6, else IPv4 alone.
     let Ok(sock) = bind(port) else { return null };
+    came::noted(&sock);
     let _ = sock.set_read_timeout(Some(Duration::from_millis(50)));
     let side = if sharer != 0 {
         let ok = |v: f64, d: f64| if v.is_finite() && v > 0.0 { v } else { d };
@@ -211,7 +222,7 @@ pub unsafe extern "C" fn tds_open(sharer: i32, key: *const u8, port: u16, fps: f
         Side::Viewer(Box::new(Receiver::new(&k)), SoundIn::new(&k))
     };
     let six = sock.local_addr().is_ok_and(|a| a.is_ipv6());
-    let engine = Engine { side, input: Input::new(&k, sharer != 0), peer: None, paths: Paths::new(&k, sharer != 0, six), came: 0, heard: None, pinged: 0 };
+    let engine = Engine { side, input: Input::new(&k, sharer != 0), peer: None, paths: Paths::new(&k, sharer != 0, six), came: 0, heard: None, pinged: 0, unread: None, last: 0 };
     let s = Arc::new(Shared { sock, start: Instant::now(), engine: Mutex::new(engine), wake: Condvar::new(), stop: AtomicBool::new(false), cb });
     let (a, b) = (s.clone(), s.clone());
     let named = |n: &str| std::thread::Builder::new().name(n.into());
