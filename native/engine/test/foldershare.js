@@ -22,7 +22,7 @@ const { FolderShare } = require(path.join(ROOT, 'shared/foldershare.js'));
 const { cleanFolders } = require(path.join(ROOT, 'shared/drive-folders.js'));
 const plain = (x) => JSON.parse(JSON.stringify(x === undefined ? null : x));
 const tick = () => new Promise((ok) => setImmediate(() => setImmediate(ok)));
-const die = (...l) => { console.error(...l); process.exit(1); };
+const die = (...l) => { fs.writeSync(2, `${l.map((x) => (x instanceof Error ? x.stack : typeof x === 'string' ? x : JSON.stringify(x))).join(' ')}\n`); process.exit(1); };
 
 // ---- made-up sessions ----
 const real = { mkdirSync: fs.mkdirSync, homedir: os.homedir, hostname: os.hostname, setInterval, clearInterval };
@@ -219,8 +219,9 @@ function look(at) {
   walk(at);
   return JSON.stringify(o);
 }
+const ports = []; // today's and ours
 const request = (lib, o, body, agent) => new Promise((done) => {
-  const slow = setTimeout(() => die(`no answer (seed ${seed}): ${o.method} ${o.path} at ${o.port}`), 20000), ok = (x) => { clearTimeout(slow); done(x); };
+  const slow = setTimeout(() => die(`no answer (seed ${seed}): ${o.method} ${o.path} at ${o.port} (today's at ${ports[0]}, ours at ${ports[1]})`), 20000), ok = (x) => { clearTimeout(slow); done(x); };
   const q = lib.request({ host: '127.0.0.1', rejectUnauthorized: false, agent, ...o }, (a) => {
     const l = [];
     a.on('data', (d) => l.push(d));
@@ -260,6 +261,7 @@ async function servers() {
     heard[0].say = heard[1].say = null;
     js.started(); tell({ started: true });
     await until('both serve', () => heard[0].say && heard[1].say);
+    ports.splice(0, 2, heard[0].say.port, heard[1].say.port);
   };
   peer('127.0.0.1');
   both({ shareServe: true });
