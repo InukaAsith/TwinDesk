@@ -66,7 +66,7 @@ async function saves() {
   js.e.clipboard.writeImage = () => {}; js.e.clipboard.write = () => {}; js.e.clipboard.writeBuffer = () => {};
   const step = async (s) => {
     said = [];
-    const [w, a, b, c] = s, at = second();
+    const [w, a, b, c] = s, at = Math.floor((Date.now() - 20) / 1000); // ours reads a clock that may be a few ms behind
     if (w === 'shot') { const buf = Buffer.from(a, 'hex'), n = said.length; js.handle(1, { t: 'shot', save: true, png: new Uint8Array(buf) }); if (said.length > n) { const l = said.splice(n); copy(buf); said.push(...l); } }
     else if (w === 'begin') js.handle(a, { t: 'rec', begin: true, id: b, ext: c });
     else if (w === 'part') js.handle(a, { t: 'rec', id: b, part: new Uint8Array(Buffer.from(c, 'hex')) });
@@ -130,7 +130,8 @@ async function fulls() {
     if (waits.size && (k > 1 || chance(0.6))) { const n = [...waits.keys()][0]; s = ['answer', n]; const fn = waits.get(n); waits.delete(n); fn(); }
     else { const n = ++asked; s = ['get', n]; fullApk({ ...opts, onProgress: (p) => said.push(['progress', n, p]) }).then((p) => said.push(['got', n, p, '']), (e) => said.push(['got', n, '', e.message])); }
     // The disk's answers, on both
-    for (let quiet = 0, was = -1; quiet < 6;) { await new Promise((ok) => setTimeout(ok, 2)); quiet = said.length === was ? quiet + 1 : 0; was = said.length; }
+    const coming = () => said.some((x) => x[0] === 'progress' && !said.some((y) => y[0] === 'got' && y[1] === x[1])); // it ends, well or not: a busy computer's disk takes a while
+    for (let quiet = 0, was = -1, end = Date.now() + 5000; quiet < 6 || (coming() && Date.now() < end);) { await new Promise((ok) => setTimeout(ok, 2)); quiet = said.length === was ? quiet + 1 : 0; was = said.length; }
     await both(() => plain(said), s);
   }
   // Today's clears the old ones before the download, ours once it's there

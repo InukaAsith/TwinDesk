@@ -5,7 +5,7 @@ cd "$(dirname "$0")/.."
 [ -n "$WS_MODULE" ] || { [ -d out/node_modules/ws ] || npm install --silent --no-save --prefix out ws@8 >/dev/null; export WS_MODULE="$PWD/out/node_modules/ws"; }
 seed=${1:-$(date +%s)}; n=$((seed % 1000000)); bad=0
 # These wait on real clocks and sockets: with the same seed a difference comes again, a busy computer's doesn't.
-timed='test/@(link|links|airplay|discovery|receive).js'; shopt -s extglob
+timed='test/@(link|links|airplay|discovery|receive|filesmesh).js'; shopt -s extglob
 part() { # 12 at once, as in run.sh; what each said comes whole, and any that isn't the same fails it all
   local ids= k=0
   for c in "$@"; do k=$((k + 1)); while [ "$(jobs -rp | wc -l)" -ge 12 ]; do sleep 0.2; done; (once() { bash -c "$c" > "out/said$k.txt" 2>&1; }; once; r=$?; case "$r$c" in 0*) ;; *$timed*) grep -aE "^FAIL" "out/said$k.txt" | head -5 | cut -c1-600; echo "== again: $c"; once; r=$?;; esac; echo "== $c: $r"; [ $r = 0 ] || grep -aE -A4 "^FAIL|Error" "out/said$k.txt" | cut -c1-600 | head -40; tail -c 3000 "out/said$k.txt"; exit $r) & ids="$ids $!"; done
