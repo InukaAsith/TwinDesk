@@ -182,6 +182,7 @@ states go on the session alone. Never through a cable or Bluetooth: they carry n
   always). The first copy counts and an older one never undoes a newer. A number 10000 or more below the newest is a phone that started again.
 - A controller plugged into the phone or paired to it is read by the app as its events come, not by the page once a frame (`PadInput.kt`).
 - It ends with the page (`remote.release`) or the session.
+
 #### tdv3: as quick as the network, and even
 
 Between two apps that both say `"v3": 1` in their `il` (the native engine; anything else gets tdv2 as above, and ignores the field). The
