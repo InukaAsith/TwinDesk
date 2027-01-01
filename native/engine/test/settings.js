@@ -68,6 +68,7 @@ function file(os) {
     if (r() < 0.05) delete s[sec];
   }
   s.rev = pick([undefined, 6, 7, 8, 9, 10, 11, 12, 12, 12, '9', null]);
+  if (s.kvm && typeof s.kvm === 'object' && !Array.isArray(s.kvm)) s.kvm.stopFlicks = pick([true, true, false, 1, 'x', null]); // today's has none
   if (r() < 0.05) s.deck = { a: 'x'.repeat(pick([10, 399990, 399991, 399992, 400001])) };
   return s;
 }
@@ -77,6 +78,7 @@ while (asked.length < COUNT) {
   const os = pick(['linux', 'win']), s = file(os);
   if (r() < 0.75) { asked.push([os, s]); continue; }
   const sec = pick([...Object.keys(as(os, (m) => m.normalize({}))), 'nothing']), from = file(os)[sec];
+  if (sec === 'kvm' && from) delete from.stopFlicks;
   asked.push([os, s, sec, pick([from && typeof from === 'object' ? Object.fromEntries(Object.entries(from).filter(() => r() < 0.3)) : any(), any()])]);
 }
 const lines = asked.map((x) => JSON.stringify(x));
@@ -89,6 +91,7 @@ lines.forEach((l, k) => {
   let want = as(os, (m) => { const x = m.normalize(s); return sec === undefined ? x : (x, [m.apply(x, sec, part), x]); });
   if (sec !== undefined && want[0]) changes++;
   want = JSON.parse(JSON.stringify(want));
+  (sec === undefined ? want : want[1]).kvm.stopFlicks = !!s && !!s.kvm && s.kvm.stopFlicks === true;
   const got = JSON.parse(out[k]);
   const a = sec === undefined ? got : got[1], b = sec === undefined ? want : want[1];
   for (const x of Object.keys(b)) assert.deepStrictEqual({ [x]: a[x] }, { [x]: b[x] }, `seed ${SEED}, file ${k}, ${os}: ${x}\nasked ${String(JSON.stringify(s && s[x])).slice(0, 3000)}\nC++ ${String(JSON.stringify(a[x])).slice(0, 1500)}\nJS  ${String(JSON.stringify(b[x])).slice(0, 1500)}`);

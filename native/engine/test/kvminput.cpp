@@ -183,7 +183,18 @@ static Result run(const char *self, bool several, bool freeze, const Real *real 
   }
   if (real) { // the first helper takes made-up input for a mouse; the other one may not: what it puts in would be its own mouse moving. Over the right edge, a click and a key there, back over the left one
     const auto wait = [&](int t) { loop.after(t, [&] { loop.stop(); }), loop.run(); };
+    // Stop quick flicks: one stops at the edge, a push that lasts crosses. Off, the flick does.
+    const auto flicks = [&](bool stop) { pc[0]->change("kvm", Json{{"resistancePx", 0}, {"stopFlicks", stop}}), pc[0]->config(), wait(200); };
+    flicks(true), (*real)("move 1500 500"), wait(300);
+    (*real)("rel 300 0 rel 300 0 rel 300 0"), wait(300);
+    if (where[0] != "home") return out.wrong = "a quick flick crossed", finish();
     (*real)("move 1900 500"), wait(300);
+    for (int k = 0; k < 40 && where[0] == "home"; k++) (*real)("rel 10 0"), wait(15);
+    if (!until("over by a push", 3000, [&] { return where[0] == "driving" && where[1] == "driven"; })) return finish();
+    wait(700), pc[0]->mesh([](MeshKvm &m, LayoutSync &) { m.home(); }), pc[0]->one([](Kvm &m) { m.home(); });
+    if (!until("home", 3000, [&] { return where[0] == "home" && where[1] == "home"; })) return finish();
+    flicks(false), wait(600), (*real)("move 1500 500"), wait(300);
+    (*real)("rel 300 0 rel 300 0 rel 300 0"), wait(300);
     for (int k = 0; k < 40 && where[0] == "home"; k++) (*real)("rel 10 0"), wait(15);
     if (!until("over", 3000, [&] { return where[0] == "driving" && where[1] == "driven"; })) return finish();
     wait(700);

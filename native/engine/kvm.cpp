@@ -278,12 +278,12 @@ void Kvm::config() {
   const bool all = ready(rules);
   const bool drives = all && linked() && v["driveOther"] && v["mouse"] && connected_ && !(win_ && peer_.os == "ios") && s != NoSide && !phone && !paused() && !held;
   const Json portals = all && !held && v["mouse"] ? portals::helperRules(map_.mine, rules) : Json(Json::List{});
-  Json c{{"side", name(s)}, {"resistancePx", v["resistancePx"]}, {"hotkey", keys["hotkey"] ? keys["hotkey"] : Json("AltRight")},
+  Json c{{"side", name(s)}, {"resistancePx", resistance(v)}, {"hotkey", keys["hotkey"] ? keys["hotkey"] : Json("AltRight")},
          {"crossingModifier", crossing::modifier(v["portalsOn"] ? Json("") : v["crossingModifier"])}, // portals have their own keys
          {"stayFullscreen", bool(v["stayFullscreen"])}, {"emergencyKeys", crossing::emergency(keys["emergencyKeys"])}, {"driveOther", drives}, {"keyboard", bool(v["keyboard"])}};
   if (!win_) c.set("takeBack", !v["syncPads"]); // with Sync touchpads our own never takes the computer back
   add(c, Json{{"deadmanMs", kDeadmanMs}, {"doubleTapMs", kDoubleTapMs}, {"cooldownMs", v["crossCooldownMs"]}, {"arrivalGuardMs", v["arrivalGuardMs"]}, {"arrivalGuardPx", v["arrivalGuardPx"]},
-              {"dwellMs", kDwellMs}, {"zones", map_.zones(arrange())}, {"portals", portals}, {"portalList", portals::helperList(portals)}, {"dragFiles", dragsOut()}});
+              {"dwellMs", dwellMs(v)}, {"zones", map_.zones(arrange())}, {"portals", portals}, {"portalList", portals::helperList(portals)}, {"dragFiles", dragsOut()}});
   if (win_) add(c, Json{{"gestures", !no(v["gestures"])}, {"flash", !no(v["crossAnim"])}, {"shake", v["shakeLevel"] ? v["shakeLevel"] : Json("normal")}, {"takeBack", !v["syncPads"]}});
   else {
     add(c, Json{{"shortcuts", f["shortcuts"] && connected_}, {"copyKeys", f["copyKeys"]}, {"pasteKeys", f["pasteKeys"]}, {"lockKeys", connected_ ? Json(keys["lockKeys"].s()) : Json("")}});
@@ -307,9 +307,9 @@ void Kvm::configMac() {
   if (!drives && s != NoSide && flicks()) sides.push(kSides[s]);
   h_.request("flickSides", Json{{"sides", sides}}, kRequestMs, [](bool, const Json &) {});
   h_.request("kvmConfig",
-             Json{{"side", name(s)}, {"resistancePx", v["resistancePx"]}, {"keyboard", bool(v["keyboard"])}, {"crossingModifier", v["portalsOn"] ? "" : v["crossingModifier"].s()},
+             Json{{"side", name(s)}, {"resistancePx", resistance(v)}, {"keyboard", bool(v["keyboard"])}, {"crossingModifier", v["portalsOn"] ? "" : v["crossingModifier"].s()},
                   {"stayFullscreen", bool(v["stayFullscreen"])}, {"driveOther", drives}, {"hotkey", keys["hotkey"] ? keys["hotkey"] : Json("AltRight")}, {"emergencyKeys", crossing::emergency(keys["emergencyKeys"])},
-                  {"cooldownMs", v["crossCooldownMs"]}, {"arrivalGuardMs", v["arrivalGuardMs"]}, {"arrivalGuardPx", v["arrivalGuardPx"]}, {"dwellMs", kDwellMs}, {"zones", map_.zones(arrange())},
+                  {"cooldownMs", v["crossCooldownMs"]}, {"arrivalGuardMs", v["arrivalGuardMs"]}, {"arrivalGuardPx", v["arrivalGuardPx"]}, {"dwellMs", dwellMs(v)}, {"zones", map_.zones(arrange())},
                   {"portals", all ? rules : Json(Json::List{})}, {"flash", !no(v["crossAnim"])}, {"gestures", !no(v["gestures"])}, {"takeBack", !v["syncPads"]}, {"dragFiles", h_.dragSides()}},
              kRequestMs, [this, a = std::weak_ptr<int>(alive_)](bool ok, const Json &e) { if (a.lock()) tapError(ok ? Json() : e); });
 }
@@ -811,7 +811,7 @@ void Kvm::onTakeMac(const Json &m, bool placedThere) {
   if (h_.arming()) lanes_.hold(kSelf, true);
 }
 Json Kvm::returns() const { // the way back, only where the monitors touch; through a portal, its stretch only
-  const Json &mine = map_.mine, &px = k()["resistancePx"];
+  const Json &mine = map_.mine, px = resistance(k());
   if (portalReturn_) {
     const Json &s = portalReturn_["side"], end = portals::helperEnd(mine, portalReturn_);
     const auto from = portals::desktopOffset(mine, portalReturn_, portalReturn_["from"].num()), to = portals::desktopOffset(mine, portalReturn_, portalReturn_["to"].num());

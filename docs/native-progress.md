@@ -387,8 +387,9 @@ release tags for the old clients: `git fetch --tags`.
 
 ## Different on purpose
 
-- `kvm`: the pointer crosses at once. A push no longer has to last 150 ms (`kDwellMs`), and Edge resistance starts at None on a new
-  install; who has set it, or has it from before, keeps theirs (120 px is 30 ms of a quick hand). Measured with `test/kvmlatency.sh`.
+- `kvm`: the pointer crosses at once. A push no longer has to last 150 ms, and Edge resistance starts at None on a new install; who has it
+  set, or from before, keeps theirs (120 px is 30 ms of a quick hand). Measured with `test/kvmlatency.sh`. **Stop quick flicks** on the Mouse
+  page (`kvm.stopFlicks`, off) brings the 150 ms back, also with no resistance and for the way back. Today's app has no such row.
 - `kvm`: between two native engines the lane is tdv3 (`docs/protocol.md`): moves go as often as the network carries them, and are
   shown evenly where it's unsteady. Once the pointer is over, moves go from the lane's thread straight to the helper (`Lane::direct`).
 - `kvm`: while the engine's own main thread is stuck and the other computer's lane still answers, that isn't taken for the other computer's
