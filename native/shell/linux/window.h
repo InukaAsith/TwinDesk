@@ -5,11 +5,28 @@
 
 namespace td {
 
+// What keeps a plugin's page in its own folder (plugin.cpp).
+class Plugin {
+public:
+  Plugin(WebKitWebContext *on, const std::string &cache, const Json &o); // o: partition, root (its folder's address), stream
+  ~Plugin();
+  Plugin(const Plugin &) = delete;
+  void ready(std::function<void()> fn); // once it holds
+  void load(WebKitWebView *v, const std::string &url);
+
+private:
+  const std::string id_, root_, stream_;
+  WebKitUserContentFilter *filter_ = nullptr;
+  std::function<void()> then_;
+  const std::shared_ptr<Plugin *> me_ = std::make_shared<Plugin *>(this);
+};
+
 class Window {
 public:
   Window(Shell &s, const Json &o);
   ~Window();
   Window(const Window &) = delete;
+  std::vector<int> inside; // pages that lie over ours
 
   void on(const std::string &op, const Json &m, Json &out);
   GtkWindow *gtk() const { return GTK_WINDOW(win_); }
@@ -32,7 +49,10 @@ private:
   Shell &shell_;
   const int id_;
   const std::string token_;
-  GtkWidget *win_ = nullptr;
+  GtkWidget *win_ = nullptr, *over_ = nullptr; // over_: what holds its page, and those on it
+  int within_ = 0; // the window it lies in, over the page there
+  bool full_ = true; // its page may fill the screen
+  std::unique_ptr<Plugin> shut_;
   WebKitWebView *web_ = nullptr;
   bool transparent_ = false, through_ = false, resizable_ = true, shown_ = false, own_ = false, plugin_ = false;
   int x_ = 0, y_ = 0, w_ = 0, h_ = 0;
