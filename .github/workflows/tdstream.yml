@@ -4,7 +4,7 @@ name: Native
 on:
   workflow_dispatch:
   push:
-    paths: ['native/tdstream/**', 'native/tdvoice/**', 'native/screen/**', 'native/engine/**', 'native/shell/**', 'native/tdfast/**', 'native/build-app-mac.sh', 'native/test/**', 'mac-helper/**', 'shared/inputlane.js', 'shared/layout*.js', 'shared/keylayout.js', 'shared/deck*.js', 'shared/obs.js', 'shared/web/**', 'web/**', 'linux/desktopapps.js', 'linux/vdd.js', 'linux/kde/**', '*/pcapps.js', '*/activity.js', '*/movewin.js', 'shared/mesh-movewin.js', 'shared/apps-offer.js', 'shared/mac-spaces.js', 'shared/display-preview.js', 'shared/browsertabs.js', 'shared/docfind.js', 'mac/appsend.js', 'mac/space-switch.js', 'mac/display-shots.js', 'native/ada/**', 'shared/phone-debug.js', 'shared/dev*.js', 'shared/perf.js', 'shared/appinfo.js', 'shared/watchdog.js', 'shared/applog.js', 'shared/peerlogs.js', 'shared/meshdebug.js', 'shared/debug*.js', '*/mesh/layout-sync.js', 'shared/cursorlock.js', 'shared/jumpkeys.js', 'shared/crossing.js', 'shared/capsync.js', 'shared/kvm-moves.js', 'shared/silence.js', 'shared/cursor-portals.js', 'native/tdrtc/**', 'shared/tdsend.js', 'windows/sender.js', 'windows/peer.js', 'windows/pcscreen.js', 'windows/mesh/hub.js', 'shared/updates.js', 'shared/selfupdate.js', 'linux/settings.js', 'windows/settings.js', 'shared/preset-input.js', 'shared/key-presets.js', 'shared/modmap.js', '*/mesh/kvm.js', 'shared/kvm-edges.js', 'shared/wheelscale.js', 'android/app/**', '.github/workflows/tdstream.yml', '*/kvm.js', 'shared/kvm-map.js', 'shared/kvm-geom.js']
+    paths: ['native/tdstream/**', 'native/tdvoice/**', 'native/screen/**', 'native/engine/**', 'native/shell/**', 'native/tdfast/**', 'native/build-app-mac.sh', 'native/mac-libs.sh', 'native/test/**', 'mac-helper/**', 'shared/inputlane.js', 'shared/layout*.js', 'shared/keylayout.js', 'shared/deck*.js', 'shared/obs.js', 'shared/web/**', 'web/**', 'linux/desktopapps.js', 'linux/vdd.js', 'linux/kde/**', '*/pcapps.js', '*/activity.js', '*/movewin.js', 'shared/mesh-movewin.js', 'shared/apps-offer.js', 'shared/mac-spaces.js', 'shared/display-preview.js', 'shared/browsertabs.js', 'shared/docfind.js', 'mac/appsend.js', 'mac/space-switch.js', 'mac/display-shots.js', 'native/ada/**', 'shared/phone-debug.js', 'shared/dev*.js', 'shared/perf.js', 'shared/appinfo.js', 'shared/watchdog.js', 'shared/applog.js', 'shared/peerlogs.js', 'shared/meshdebug.js', 'shared/debug*.js', '*/mesh/layout-sync.js', 'shared/cursorlock.js', 'shared/jumpkeys.js', 'shared/crossing.js', 'shared/capsync.js', 'shared/kvm-moves.js', 'shared/silence.js', 'shared/cursor-portals.js', 'native/tdrtc/**', 'shared/tdsend.js', 'windows/sender.js', 'windows/peer.js', 'windows/pcscreen.js', 'windows/mesh/hub.js', 'shared/updates.js', 'shared/selfupdate.js', 'linux/settings.js', 'windows/settings.js', 'shared/preset-input.js', 'shared/key-presets.js', 'shared/modmap.js', '*/mesh/kvm.js', 'shared/kvm-edges.js', 'shared/wheelscale.js', 'android/app/**', '.github/workflows/tdstream.yml', '*/kvm.js', 'shared/kvm-map.js', 'shared/kvm-geom.js']
 permissions:
   contents: read
 jobs:
@@ -595,7 +595,8 @@ jobs:
     timeout-minutes: 55
     steps:
       - uses: actions/checkout@v4
-      - run: brew install --quiet openssl@3 libpng opus
+      # The package's own OpenSSL, libpng and Opus come from native/mac-libs.sh; this one is for the last test.
+      - run: brew list openssl@3 >/dev/null || brew install --quiet openssl@3
         timeout-minutes: 6
       - run: native/build-app-mac.sh
         timeout-minutes: 45

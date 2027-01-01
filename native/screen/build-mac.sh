@@ -6,8 +6,8 @@ export MACOSX_DEPLOYMENT_TARGET=13.0
 cargo build --release --lib --manifest-path ../tdstream/Cargo.toml
 cargo build --release --lib --manifest-path ../tdvoice/Cargo.toml
 mkdir -p out
-o=$(brew --prefix openssl@3) # inside tdscreen, so a Mac needs none of its own
-u=$(brew --prefix opus)
+o=${MAC_LIBS:+$MAC_LIBS/openssl@3}; o=${o:-$(brew --prefix openssl@3)} # inside tdscreen, so a Mac needs none of its own
+u=${MAC_LIBS:+$MAC_LIBS/opus}; u=${u:-$(brew --prefix opus)}
 snd="mac/sound.mm sound.cpp soundouts.cpp $u/lib/libopus.a"
 rtc="rtc.cpp ../tdrtc/peer.cpp ../tdrtc/relay.cpp ../tdrtc/sdp.cpp ../tdrtc/rtp.cpp ../tdrtc/srtp.cpp ../tdrtc/stun.cpp ../engine/loop.cpp $o/lib/libssl.a $o/lib/libcrypto.a"
 for main in "mac/loop.mm -o out/tdloop" "mac/program.mm tdscreen.cpp screensound.cpp $snd $rtc -o out/tdscreen"; do
