@@ -199,13 +199,11 @@ $cc out/phonepicture.o out/program.o out/loop.o out/test-phonepicture.o -o out/p
 [ -n "$WS_MODULE" ] || [ -d out/node_modules/ws ] || npm install --silent --no-save --prefix out ws@8 >/dev/null
 
 seed=${1:-$(date +%s)}; n=$((seed % 1000000)); bad=
-part() { # runs what it's given at once, waits for all
-  ids=
-  for c in "$@"; do (sh -c "$c" || case "$c" in
-    # These wait on real clocks and sockets: with the same seed a difference comes again, a busy computer's doesn't.
-    *test/link.js*|*test/links.js*|*test/airplay.js*|*test/discovery.js*|*test/receive.js*) echo "== again: $c"; sh -c "$c";;
-    *) exit 1;; esac) & ids="$ids $!"; done
-  for id in $ids; do wait "$id" || bad=1; done
+part() { # runs what it's given, 12 at once (80 of them took more than 16 GB), and waits for all
+  printf '%s\0' "$@" | xargs -0 -n 1 -P 12 sh -c 'sh -c "$1" || case "$1" in
+    # These wait on real clocks and sockets: with the same seed a difference comes again, a busy computer does not.
+    *test/link.js*|*test/links.js*|*test/airplay.js*|*test/discovery.js*|*test/receive.js*) echo "== again: $1"; sh -c "$1";;
+    *) exit 1;; esac' part || bad=1
 }
 case "${2:-1}" in 1) part "node test/peerapps.js out/peerapps-test 200 $n" "node test/screenlookmac.js out/screenlook-test 300 $n";; esac
 case "${2:-1}" in 1) part "node test/macapps.js out/macapps-test 200 $n";; esac

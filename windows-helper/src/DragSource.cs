@@ -592,9 +592,28 @@ namespace MacShare
             return Global(b);
         }
 
+        // Not from the thread that has the mouse hook: while somebody else's input waits for the hook's answer, ours waits for that
+        // input, and the hook can't answer. Windows gave up after a second; the mouse stood still and the button's release was lost.
         public static void Nudge()
         {
-            mouse_event(0x0001 /* MOVE */, 0, 0, 0, Native.MARK);
+            System.Threading.ThreadPool.QueueUserWorkItem(delegate { mouse_event(0x0001 /* MOVE */, 0, 0, 0, Native.MARK); });
+        }
+
+        // The pointer from one pixel to another, if it's still there. A drag asks again what is under it; a move of 0 px is no move to it.
+        public static void Step(Point from, Point to)
+        {
+            System.Threading.ThreadPool.QueueUserWorkItem(delegate
+            {
+                Native.POINT p;
+                if (!Native.GetCursorPos(out p) || p.x != from.X || p.y != from.Y) return;
+                Rectangle v = System.Windows.Forms.SystemInformation.VirtualScreen;
+                mouse_event(0xC001 /* MOVE, ABSOLUTE, VIRTUALDESK */, (int)Math.Ceiling((to.X - v.X) * 65536.0 / v.Width), (int)Math.Ceiling((to.Y - v.Y) * 65536.0 / v.Height), 0, Native.MARK);
+            });
+        }
+
+        public static void Release() // the marked left-up, from there too
+        {
+            System.Threading.ThreadPool.QueueUserWorkItem(delegate { Button(false); });
         }
 
         // Left button, marked as ours (the capture hooks skip it).

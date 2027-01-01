@@ -9,7 +9,11 @@ second screen) or Linux. Older notes are in this file's history.
 Steps 1 to 9 and the page test, on GitHub's Mac (`f354975d`): engine, pages and two Macs [green](https://github.com/InukaAsith/TwinDesk/actions/runs/53138266516); the package and the viewer on Apple's chips [green](https://github.com/InukaAsith/TwinDesk/actions/runs/53138266534), the viewer on
 Intel red there: on a still screen nothing came after a start (fixed in `share.mm`, see [the screen's notes](native-mac-screen.md)); the window program [green](https://github.com/InukaAsith/TwinDesk/actions/runs/53138266561).
 
-Added after that, so first tried by the run of the push that has this text: the Intel fix, the jobs in `tdstream.yml`, the package's own libraries for macOS 13 (`native/mac-libs.sh`), the old login item taken away.
+The run of `15bc34af` ([here](https://github.com/InukaAsith/TwinDesk/actions/runs/53144369531)): the viewer on Intel green. Two things red, put right after it and first tried by the next push's run:
+- The viewer on Apple's chips: the encoder let a picture go, and on a still screen no other followed. It goes again now (`lost()` in `share.mm`).
+- The Windows engine didn't link: `appmac.cpp` and `appmacdrag.cpp`, which the shared code uses, weren't in `build-windows.cmd`. It links since, on GitHub's Windows. **A new file of the engine goes into that list too**; Linux and the Mac take every file by themselves.
+
+With that push also: the Windows helper's drag to the edge (*Found on the way* in `docs/native-progress.md`).
 
 On Linux, the same code: the full build with `-Werror`, `run-mac.sh`, all 43 runs of the app tests, `run.sh` (four comparisons ran out of memory there and passed by themselves; one was the clock of its
 test, put right).

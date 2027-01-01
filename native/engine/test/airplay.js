@@ -249,7 +249,8 @@ async function play(rx, steps) {
     else if (what === 'req') out = said(await p.req(v[0], v[1], Buffer.from(v[2], 'hex'), Object.fromEntries(Object.entries(v[3]).filter((x) => x[1] != null)), v[4]), false);
     else if (what === 'raw') {
       const n = p.got.length; p.sock.write(v[0]); (p.trail ||= []).push(['raw', v[0].slice(0, 80)]);
-      for (let j = 0; j < 400 && !p.shut && p.got.length === n; j++) await wait(1);
+      for (let j = 0; j < 1000 && !p.shut && p.got.length === n; j++) await wait(1);
+      if (p.got.length > n) for (let j = 0; j < 100 && !p.shut; j++) await wait(1); // some end it right after the answer: not raced with
       out = p.got.length > n ? said(p.got.pop()) : p.shut ? 'shut' : 'nothing';
     } else if (what === 'cut') { p.sock.destroy(); p.shut = true; await wait(25); }
     else if (what === 'pair') {
