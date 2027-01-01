@@ -23,7 +23,11 @@ const WIN = path.join(__dirname, '..');
 const ROOT = path.join(WIN, '..');
 const STAGE = path.join(WIN, 'dist', 'stage');
 const pkg = require(path.join(WIN, 'package.json'));
-const electronVersion = process.argv.includes('native') ? '' : require(path.join(WIN, 'node_modules', 'electron', 'package.json')).version;
+// `release`: TwinDesk 4 as the installer everybody gets: this app with the native window and engine in place of Electron and
+// Node.js, in the same installer (the same id, folder and rules), so it goes over the one that's installed. x64 only.
+const RELEASE = process.argv.includes('release');
+const VERSION = process.env.TWINDESK_VERSION || pkg.version;
+const electronVersion = process.argv.includes('native') || RELEASE ? '' : require(path.join(WIN, 'node_modules', 'electron', 'package.json')).version;
 
 // The Full KVM build (docs/full-kvm.md, TWINDESK_EDITION=full-kvm): windows/fullkvm and shared/fullkvm
 // (the service, its agent and the tab); the normal installers have none of it, and the
@@ -36,7 +40,7 @@ if (PORTABLE && (FULL_KVM || STORE)) throw new Error('TwinDesk Portable is the n
 // `native`: TwinDesk 4's preview, a folder: this app under the native shell (native/shell/build-windows.cmd) and Node.js in
 // place of Electron, with settings and ports of its own. x64 only.
 const NATIVE = process.argv.includes('native');
-const ARGS = process.argv.slice(2).filter((a) => a !== 'store' && a !== 'portable' && a !== 'native');
+const ARGS = process.argv.slice(2).filter((a) => a !== 'store' && a !== 'portable' && a !== 'native' && a !== 'release');
 const ARCHS = ARGS.length ? ARGS : ['x64'];
 // Partner Center › TwinDesk › Product identity.
 const STORE_ID = { identityName: 'InukaAsith.TwinDesk', publisher: 'CN=C369DC02-ED00-44E8-B6A6-C553635C0E0D', publisherDisplayName: 'Inuka Asith' };
@@ -181,6 +185,7 @@ async function main() {
   if (PORTABLE && !NATIVE) require('./portable-launcher').install(); // never deletes a running TwinDesk's files
   for (const p of ['windows/app.html', 'windows/mesh/app.html']) require('../../tools/join-scripts').join(STAGE, p); // a window reads a few files, not a hundred
   if (NATIVE) return packNative();
+  if (RELEASE) return packRelease();
   const packed = await require('../../tools/make-apppack').make(STAGE);
   console.log(`app.pack: ${packed.count} modules`); // a start reads one file, not hundreds (shared/apppack.js)
 
@@ -258,18 +263,20 @@ async function packStore(arch) {
   console.log('Done: ' + path.join(WIN, 'dist', name));
 }
 
-async function pack(arch) {
-  const name = (FULL_KVM ? 'TwinDesk-FullKVM-Setup-' : 'TwinDesk-Setup-') + pkg.version + (arch === 'x64' ? '' : '-' + arch) + '.exe';
+async function pack(arch, prepackaged) {
+  const name = (FULL_KVM ? 'TwinDesk-FullKVM-Setup-' : 'TwinDesk-Setup-') + VERSION + (arch === 'x64' ? '' : '-' + arch) + '.exe';
   console.log('Packaging ' + arch + '…');
   await builder.build({
     targets: builder.Platform.WINDOWS.createTarget('nsis', builder.Arch[arch]),
     projectDir: WIN,
+    ...(prepackaged ? { prepackaged } : {}),
     config: {
       appId: 'org.macshare.windows',
       productName: 'TwinDesk',
       copyright: 'Copyright (C) 2026 inukaasith',
-      electronVersion,
-      directories: { app: STAGE, output: path.join(WIN, 'dist') },
+      electronVersion: electronVersion || '44.0.0', // release: has none, electron-builder only asks
+      ...(prepackaged ? { extraMetadata: { version: VERSION } } : {}),
+      directories: { app: prepackaged ? path.join(prepackaged, 'resources', 'app') : STAGE, output: path.join(WIN, 'dist') },
       asar: false,
       npmRebuild: false,
       win: {
@@ -301,6 +308,30 @@ async function pack(arch) {
 
 // TwinDesk Portable: electron-builder's portable .exe, which unpacks the app each run (as the user:
 // Run as administrator gives it its full level, windows/portable.js).
+// The folder electron-builder would have made, with our own programs: TwinDesk.exe, its engine, and resources\\app.
+function packRelease() {
+  const out = path.join(WIN, 'dist', 'release-unpacked'), app = path.join(out, 'resources', 'app'), native = path.join(ROOT, 'native');
+  fs.rmSync(out, { recursive: true, force: true });
+  fs.mkdirSync(path.dirname(app), { recursive: true });
+  fs.renameSync(STAGE, app);
+  for (const f of ['package.json', path.join('windows', 'package.json')]) {
+    const m = JSON.parse(fs.readFileSync(path.join(app, f), 'utf8'));
+    fs.writeFileSync(path.join(app, f), JSON.stringify({ ...m, version: VERSION }, null, 2));
+  }
+  fs.writeFileSync(path.join(app, 'release'), VERSION); // the app's own name, ports and settings (native/engine/app.cpp)
+  copy(path.join(native, 'shell', 'page'), path.join(app, 'native', 'shell', 'page'));
+  copy(path.join(native, 'engine', 'page-state.json'), path.join(app, 'native', 'engine', 'page-state.json'));
+  for (const f of ['tdscreen.exe', 'tdsound.exe']) copy(path.join(native, 'screen', 'out', f), path.join(app, 'native', 'screen', 'out', f));
+  fs.copyFileSync(path.join(native, 'shell', 'out', 'twindesk-shell.exe'), path.join(out, 'TwinDesk.exe'));
+  fs.copyFileSync(path.join(native, 'engine', 'out', 'twindesk-engine.exe'), path.join(out, 'TwinDesk Engine.exe'));
+  if (FULL_KVM) copy(path.join(native, 'engine', 'out', 'twindesk-machine.exe'), path.join(app, 'windows', 'fullkvm', 'bin', 'twindesk-machine.exe'));
+  // Microsoft's own WebView2 installer, for a Windows 10 without it (installer.nsh): the pages open in it.
+  const web = path.join(WIN, 'dist', 'MicrosoftEdgeWebview2Setup.exe');
+  if (!fs.existsSync(web)) throw new Error('Needs ' + web + ' (https://go.microsoft.com/fwlink/p/?LinkId=2124703)');
+  fs.copyFileSync(web, path.join(app, 'windows', 'MicrosoftEdgeWebview2Setup.exe'));
+  return pack('x64', out);
+}
+
 function packNative() {
   const out = path.join(WIN, 'dist', 'TwinDesk 4 Preview'), shell = path.join(ROOT, 'native', 'shell');
   fs.rmSync(out, { recursive: true, force: true });

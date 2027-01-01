@@ -2,6 +2,7 @@
 // The capture's side of portal.h.
 #include "../../engine/json.h"
 #include "portal.h"
+#include <cstddef>
 #include <cstring>
 #include <sys/socket.h>
 #include <sys/un.h>

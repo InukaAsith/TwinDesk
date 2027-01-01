@@ -126,8 +126,10 @@ static int start() {
   }
   LocalFree(argv);
   // A package: this program, node and app\ in one folder. A checkout: node\ here, any Node.js.
-  const bool packaged = app.empty() && there(here + "\\app\\windows\\package.json");
-  const std::string js = packaged ? here + "\\app\\native\\shell\\node" : here + "\\..\\node";
+  // An installed one: resources\app, as the installers before have it.
+  const std::string root = here + (there(here + "\\resources\\app\\windows\\package.json") ? "\\resources\\app" : "\\app");
+  const bool packaged = app.empty() && there(root + "\\windows\\package.json");
+  const std::string js = packaged ? root + "\\native\\shell\\node" : here + "\\..\\node";
   const std::string node = there(here + "\\node.exe") ? here + "\\node.exe" : !env(L"TWINDESK_NODE").empty() ? narrow(env(L"TWINDESK_NODE")) : "node.exe";
   // As Electron with ELECTRON_RUN_AS_NODE: what TwinDesk starts of itself (fullkvm).
   if (!env(L"ELECTRON_RUN_AS_NODE").empty()) {
@@ -135,7 +137,7 @@ static int start() {
     rest.insert(rest.begin(), node);
     return run(rest, true);
   }
-  if (packaged) app = here + "\\app\\windows";
+  if (packaged) app = root + "\\windows";
   else if (app.empty() && !rest.empty() && rest[0][0] != '-') app = rest[0], rest.erase(rest.begin());
   if (app.empty()) return fail("twindesk-shell --app=<folder>");
   gLog = !env(L"TWINDESK_SHELL_LOG").empty();

@@ -77,7 +77,7 @@ const files = () => ({ ...etc(), [ROOT + '/linux/package.json']: '{"version":"4.
   ...(yes(0.95) ? both(WF, 'twindesk-fullkvm.exe', '') : {}), ...(yes(0.9) ? both(WF, 'TwinDeskUnlock.dll', '') : {}), '/data/device.json': '{"id":"d"}', ...(yes() ? { '/data/pairings.json': '[]', '/data/settings.json': '{"é":1}' } : {}), ...(yes(0.8) ? { '/data/identity/identity.pfx': 'pfx', '/data/identity/identity.pass': 'sealed' } : {}) });
 const KEY = () => ({ user: 'me', key: 'key_phone1', pub: 'A'.repeat(90), kind: pick(['fingerprint', 'hello']), name: pick(['Pixel 9', '', 'Ann’s “phone” ' + 'x'.repeat(80), '<>', undefined]), secret: pick(['pass"word é', 'x', '']), k: may('a2V5'), wrapped: may('d3JhcA==') });
 async function script() {
-  const windows = yes(0.4);
+  const windows = yes(0.4) || process.platform === 'win32'; // Linux' paths come out a PC's there
   await ask('new', { windows, program: process.execPath, appImage: !windows && yes(0.4) ? '/home/me/Twin Desk.AppImage' : '', app: ROOT, version: pick(VERSIONS.slice(0, 4)), domain: 'DOM', tmp: TMP, facts: { files: files(), service: yes(0.6), version: pick(VERSIONS), settings: pick([null, { unlock: true }, { unlock: true, unlockAsk: true, unlockPhones: true }]), displays: [{ id: 1, label: 'Main', bounds: { x: 0, y: 0, width: 10, height: 5 }, scaleFactor: 1.5 }] } });
   let mode = pick(['off', 'simple', 'system']);
   const answer = async (p = 0.9) => { for (const [id, a] of [...w.asked]) if (yes(p)) {
