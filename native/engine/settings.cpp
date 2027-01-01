@@ -442,14 +442,15 @@ Json virtuals(const Json &v) { // more monitors of the display driver
     if (in(x["slot"], 1, 10) && in(x["width"], 640, 3840) && in(x["height"], 480, 2160) && o.list().size() < 10) o.push(Json{{"slot", x["slot"]}, {"width", x["width"]}, {"height", x["height"]}});
   return o;
 }
-Text extendSize(const Json &v, bool win) {
+Json extendSize(const Json &v, bool win) {
   const Text s = one(v, {"mac", "1920x1080", "2560x1440", "3840x2160"}, "");
-  if (!s.empty() || !win || v.kind() != Json::String) return s.empty() ? "mac" : s;
-  const size_t x = v.s().find('x');
+  if (!s.empty() || !win) return s.empty() ? Text("mac") : s;
+  const Text t = js::truthy(v) ? js::str(v) : ""; // today's takes a list of one for what's in it, and keeps it as it is
+  const size_t x = t.find('x');
   if (x == Text::npos) return "mac";
-  const Text w = v.s().substr(0, x), h = v.s().substr(x + 1);
+  const Text w = t.substr(0, x), h = t.substr(x + 1);
   const auto ok = [](const Text &n) { return shape(n, 3, 4, digit) && atoi(n.c_str()) >= 320 && atoi(n.c_str()) <= 7680; };
-  return ok(w) && ok(h) ? v.s() : "mac";
+  return ok(w) && ok(h) ? v : Json("mac");
 }
 
 bool prefixed(const Text &s, size_t from, size_t max, const std::function<bool(char)> &head, const std::function<bool(char)> &rest) { // [head][rest]{0,max}
