@@ -137,7 +137,7 @@ void Lane::stop() {
   calls_->lane = nullptr;
   calls_ = nullptr;
   td_lane_stop(id_);
-  driving_ = false, rtt_ = -1;
+  driving_ = false, rtt_ = -1, *pulse_ = kDown;
   if (!up_) return;
   up_ = false;
   const auto fn = onDown;
@@ -147,6 +147,7 @@ void Lane::stop() {
 std::function<void(const std::string &)> Lane::verbose;
 void Lane::went(bool up, double rtt) {
   if (up) rtt_ = rtt;
+  *pulse_ = !up ? kDown : rtt < 0 ? kNew : int(rtt + 0.5);
   if (up && verbose && loop_.now() - told_ > 10000) {
     told_ = loop_.now();
     char b[48];

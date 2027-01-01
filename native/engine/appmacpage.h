@@ -14,6 +14,10 @@
 
 namespace td::mac {
 
+// General › Advanced › Engines in use: shared/engines.js. `lane`: Lane::pulse's, none: no lane; why: TCP chosen. net: NetLink's view.
+struct Session { bool ble = false; std::string address; std::optional<int> lane; bool tcp = false; };
+Json engines(const Session &s, const Json &net, const std::string &lan, const Json &files, const std::string &engine, const Json &screen);
+
 // What the page gets. s: the app's state; file: the Mac's settings.json; permissions as the helper says them, or null.
 Json pageState(const Json &s, const Json &file, const Json &permissions, const Json &displays, const std::string &virtualId, const std::string &virtualError, const Json &extras = Json());
 
