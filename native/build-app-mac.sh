@@ -21,6 +21,8 @@ C="$APP/Contents"
 STAGE="$C/Resources/app"
 mkdir -p "$C/MacOS" "$STAGE"/{mac,shared,mac-helper/.build/release,native/screen/out,native/shell/page,native/engine}
 
+../native/mac-libs.sh
+export MAC_LIBS=$PWD/../native/out/mac-libs
 CXXFLAGS="-Werror $CXXFLAGS" ../native/engine/build-mac.sh
 ../native/shell/build-mac.sh
 ../native/screen/build-mac.sh

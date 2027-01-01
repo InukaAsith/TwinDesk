@@ -7,8 +7,8 @@ cd "$(dirname "$0")"
 export MACOSX_DEPLOYMENT_TARGET=13.0
 mkdir -p out/app
 cargo build --quiet --release --manifest-path ../tdfast/Cargo.toml
-o=$(brew --prefix openssl@3)
-p=$(brew --prefix libpng)
+o=${MAC_LIBS:+$MAC_LIBS/openssl@3}; o=${o:-$(brew --prefix openssl@3)} # MAC_LIBS: ../mac-libs.sh
+p=${MAC_LIBS:+$MAC_LIBS/libpng}; p=${p:-$(brew --prefix libpng)}
 F="-std=c++17 -O2 -Wall -Wextra -Wno-missing-field-initializers -I$o/include -I$p/include $CXXFLAGS"
 # All of the engine but the programs of their own and the other systems' parts; the linker leaves out what isn't used.
 rm -f out/app/*.o
