@@ -102,6 +102,7 @@ pub struct Sender {
     flying: usize,   // bytes sent and not heard of
     easy: u32,       // trains in a row that came as quickly as they left
     line: f64,       // what the last train says the line carries
+    gain: f64,       // how much faster than the rate a frame leaves
     told: u64,       // when a train last said so
     full: bool,      // packets wait in the line
     empty: u64,      // when the line was last seen without a queue
@@ -159,6 +160,7 @@ impl Sender {
             flying: 0,
             easy: 0,
             line: 0.0,
+            gain: GAIN,
             told: 0,
             full: false,
             empty: 0,
@@ -175,8 +177,10 @@ impl Sender {
     }
 
     fn pace(&self) -> f64 {
+        // As quickly as the line takes it, whatever the rate is: a picture on its way out is delay like any other. What
+        // that is shows by trying: a little quicker each time, until packets come slower than they left.
+        let gain = if self.rtt_least < 6_000 && self.loss < 0.01 && self.judged > 300 { NEAR } else { self.gain };
         let most = self.cap.map_or(f64::MAX, |c| c * 1.25).max(self.rate * 1.2);
-        let gain = if self.cap.is_none() && self.rtt_least < 6_000 && self.loss < 0.01 && self.judged > 300 { NEAR } else { GAIN };
         (self.rate * gain).min(most)
     }
 
@@ -508,6 +512,7 @@ impl Sender {
             let bits = t.bytes as f64 * 8.0 * 1e6;
             self.line = bits / came;
             self.told = now;
+            self.gain = if self.loss_long > 0.01 || self.full || self.cap.is_some() { GAIN } else { (self.gain * 1.05).min(NEAR) };
             if came > sent * 1.1 + 200.0 {
                 self.easy = 0;
                 self.caps.push_back(bits / came);
