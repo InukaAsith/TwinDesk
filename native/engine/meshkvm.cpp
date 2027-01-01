@@ -1067,7 +1067,12 @@ void MeshKvm::wire(const Json &m, const std::string &from) {
 }
 void MeshKvm::laneMove(double dx, double dy, const std::string &from) { // our own speed is in it already
   if (mode_ != Driven || from != partner_) return;
-  if (!sub_) return injectMoves_.add(dx, dy);
+  if (!sub_) {
+    injectMoves_.add(dx, dy);
+    const Peer *p = peer(from);
+    if (h_.direct && p && p->lane && !p->lane->directed()) p->lane->direct(h_.direct()); // those after it, until something changes
+    return;
+  }
   const double speed = k()["speed"].num(1);
   input(Json{{"t", "k.mm"}, {"dx", speed != 0 ? dx / speed : 0}, {"dy", speed != 0 ? dy / speed : 0}}, from);
 }
@@ -1159,6 +1164,7 @@ bool MeshKvm::canRelay(const std::string &to) const {
 }
 void MeshKvm::relayTo(const std::string &to, Side side, double offset, bool viaTake) {
   sub_ = Sub{to, side, ++subRoute_, viaTake};
+  if (const Peer *p = peer(partner_); p && p->lane) p->lane->direct(nullptr);
   presets_.reset();
   log("[kvm] relay to " + to + " side " + (side == NoSide ? "undefined" : kSides[side]) + " (driven by " + partner_ + ")");
   h_.helper("armReturn", onOff(false));

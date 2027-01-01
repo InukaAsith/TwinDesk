@@ -10,6 +10,7 @@ let n = SEED >>> 0;
 const r = () => { n = (n + 0x6d2b79f5) >>> 0; let t = Math.imul(n ^ (n >>> 15), 1 | n); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 const pick = (l) => l[Math.floor(r() * l.length)], times = (k, fn) => Array.from({ length: Math.floor(r() * (k + 1)) }, fn);
 
+require('../../../shared/protocol.js').RESISTANCE_PX = 0; // different on purpose: a new install crosses at once (docs/native-progress.md)
 const modules = {};
 for (const os of ['linux', 'win']) { // what a path is depends on the system it runs on
   const was = path.isAbsolute;

@@ -5,6 +5,7 @@
 // Held keys and buttons are tracked for releaseAll.
 #include "helper.h"
 #include <math.h>
+#include <stdlib.h>
 #include <string.h>
 #include <time.h>
 #include <X11/extensions/XTest.h>
@@ -16,12 +17,39 @@ static double vrem, hrem;    // remainder of wheel clicks
 
 static const int XBUTTON[] = { 1, 3, 2, 8, 9 }; // left, right, middle, back, forward
 
+// Where the pointer was after the last move, asked once that one had gone. While it's well inside a monitor a move needs no
+// question first: it goes as the distance it is (XTest's aren't accelerated), so it's right even if the pointer was put elsewhere since.
+static int lastX, lastY;
+static double lastAt = -1e9;
+
 void inject_move_to(int x, int y) {
+  lastAt = -1e9;
   XTestFakeMotionEvent(dpy_in, -1, x, y, CurrentTime);
   XFlush(dpy_in);
 }
 
+static void look_again(void) {
+  Window rr, cr;
+  int wx, wy;
+  unsigned mask;
+  lastAt = XQueryPointer(dpy_in, root_in, &rr, &cr, &lastX, &lastY, &wx, &wy, &mask) ? now_ms() : -1e9;
+}
+
 static void move(double dx, double dy) {
+  if (now_ms() - lastAt < 100 && !portals_returning()) {
+    int ix = (int)lround(fx + dx), iy = (int)lround(fy + dy);
+    if (screens_room(lastX, lastY, 200 + abs(ix) + abs(iy))) {
+      fx += dx - ix;
+      fy += dy - iy;
+      if (ix || iy) {
+        XTestFakeRelativeMotionEvent(dpy_in, ix, iy, CurrentTime);
+        XFlush(dpy_in);
+      }
+      look_again();
+      capture_feed_return(lastX, lastY, dx, dy);
+      return;
+    }
+  }
   Window rr, cr;
   int cx, cy, wx, wy;
   unsigned mask;
@@ -32,6 +60,7 @@ static void move(double dx, double dy) {
   if (px != ix || py != iy) { fx = 0; fy = 0; } // stopped by an edge: drop the remainder
   else { fx = tx - ix; fy = ty - iy; }
   if (px != cx || py != cy) inject_move_to(px, py);
+  lastX = px, lastY = py, lastAt = now_ms();
   capture_feed_return(px, py, dx, dy); // the owner's hand reaching the return edge
 }
 

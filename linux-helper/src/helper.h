@@ -71,6 +71,7 @@ int screens_get(int i, int *x, int *y, int *w, int *h);
 void portals_config(const char *list); // kvmConfig portalList
 void portals_return(const JObj *portal); // armReturn portal (NULL: none)
 int portals_returning(void);
+int screens_room(int x, int y, int room); // inside a monitor, and so far from all its edges
 int portals_any(void);
 void portals_key(int ev, int down);
 int portals_covers(int x, int y, int side);

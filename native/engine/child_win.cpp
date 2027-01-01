@@ -132,6 +132,17 @@ void Child::write(const std::string &bytes) {
   pipes_->more.notify_all();
 }
 
+Child::Quick Child::quick() const {
+  return [p = pipes_](const std::string &line) {
+    if (!p) return false;
+    std::lock_guard<std::mutex> l(p->lock);
+    if (p->over) return false;
+    p->rest += line;
+    p->more.notify_all();
+    return true;
+  };
+}
+
 void Child::took() {
   const auto alive = alive_;
   for (size_t e; (e = got_.find('\n')) != std::string::npos;) {
