@@ -500,6 +500,6 @@ private:
   TDWindow *delegate_ = nil;
 };
 
-std::unique_ptr<View> View::make(bool window, const std::string &title, bool hidden, Kind kind) { return std::make_unique<MacView>(window, title, hidden, kind); }
+std::unique_ptr<View> View::make(bool window, const std::string &title, bool hidden, Kind kind, const Rect4 &) { return std::make_unique<MacView>(window, title, hidden, kind); }
 
 } // namespace td

@@ -75,13 +75,13 @@ public:
   RtcViewer(View &view, ScreenSoundIn &sound, const Json &offer, bool steady, Say say); // {t:'rtc.offer', session, sdp, codecs: 'h264' only}
   ~RtcViewer() { line_.end(); }
   void ice(const Json &m);
-  void stats(int width, int height); // says them, once a second
+  void stats(int width, int height, int shown, const View::How &how); // says them, once a second
 
 private:
   const Say say_;
   const Json session_;
   int64_t soundTime_ = -1; // the last packet's, counted on past 32 bits
-  int pictures_ = 0, refused_ = 0; // on its thread, as the rest
+  int keys_ = 0, refused_ = 0; // on its thread, as the rest
   struct { uint64_t bytes = 0, at = 0; } last_;
   RtcThread line_;
 };

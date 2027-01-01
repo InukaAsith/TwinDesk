@@ -154,8 +154,9 @@ void Screens::message(const Json &m, const void *ws) {
   if (t.is("stream.stop")) viewerGone();
   sender_.message(m, ws);
   pcScreen_.message(m);
-  if (t.is("stream.info")) audio_ = m["audio"].yes(), applyAudio();
+  if (t.is("stream.info")) audio_ = m["audio"].yes(), applyAudio(), look_.info(m["name"].kind() == Json::String ? m["name"].s() : "Shared screen"), relook();
   screen_.message(m, on_.peerName());
+  if (t.is("screen.state")) look_.remote(screen_.view()["remote"]), relook();
 }
 
 Json Screens::view() const {
@@ -427,7 +428,7 @@ bool Screens::app(int s) const {
 Screen::Hooks Screens::screenHooks() {
   Screen::Hooks h;
   h.connected = on_.connected, h.send = on_.send;
-  h.change = [this] { input(); if (on_.change) on_.change(); };
+  h.change = [this] { input(), relook(); if (on_.change) on_.change(); };
   h.window = [this] { return window_; };
   h.open = [this] { openWindow(); };
   h.apps = [this] { return on_.apps && on_.apps(); };
@@ -464,6 +465,8 @@ void Screens::keep() {
 void Screens::endViewer() {
   letGo(), touch_ = false;
   at_ = Json();
+  const bool counted = look_.numbers(); // F9 stays for the next window
+  look_.fresh(), look_.numbers(counted), looked_.clear(), dropShown_++;
   if (watched_) on_.send({{"t", "tds.leave"}, {"session", watched_}});
   watched_ = 0, watching_ = in_ = Json();
   viewer_.reset();
@@ -513,8 +516,36 @@ void Screens::openWindow(bool quiet) {
   touch_ = false;
   title_ = on_.peerName().empty() ? "TwinDesk" : on_.peerName();
   sayTitle();
+  look_.remote(screen_.view()["remote"]);
+  relook();
   applyAudio();
   if (!cuts_.list().empty()) cuts(Json(cuts_));
+}
+
+void Screens::relook() {
+  if (!viewer_ || !on_.t) return;
+  Json l = look_.over(on_.t, on_.looks ? on_.looks() : Json(), in_);
+  if (const Json m = on_.monitor ? on_.monitor(at_) : Json(); m) l.set("scale", m["scale"]);
+  const std::string text = l.text();
+  if (text != looked_) looked_ = text, viewer_->say({{"op", "over"}, {"look", l}});
+}
+// What was sent last stays there for 6 seconds.
+void Screens::dropped(const Json &v) {
+  const std::string last = v["last"].text();
+  if (!v["current"] && last == lastDrop_) return;
+  lastDrop_ = last;
+  if (!viewer_) return;
+  look_.files(Json{{"current", v["current"]}, {"last", v["last"]}}, on_.peerName());
+  relook();
+  const int n = ++dropShown_;
+  if (!v["current"] && v["last"]) loop_.after(6000, [this, n, alive = alive_] { if (*alive && n == dropShown_) look_.files(Json(), ""), relook(); });
+}
+void Screens::pressed(const std::string &what) {
+  if (what == "numbers") return look_.numbers(!look_.numbers()), relook();
+  if (what == "close") return screen_.windowClosed();
+  if (what == "extend" || what == "mirror") return screen_.control({}, what);
+  if (what == "stop") return screen_.control(false), screen_.close(); // nothing left to watch
+  if (what == "fg" && on_.framegen) on_.framegen(!(on_.looks ? on_.looks()["framegen"].yes() : false));
 }
 
 // Our mouse and keys over the shown screen (windows/screen.js): while it's on, the other side takes them, and they aren't crossing.
@@ -561,11 +592,20 @@ void Screens::viewerSaid(const Json &m) {
     at_ = m;
     return quiet_ ? void() : screen_.windowChanged();
   }
+  if (say.is("press")) return loop_.post([this, alive = alive_, what = m["what"].s(), was = viewer_.get()] { if (*alive && viewer_ && viewer_.get() == was) pressed(what); });
+  if (say.is("drop")) {
+    std::vector<std::string> l;
+    for (const Json &p : m["paths"].list()) if (p.kind() == Json::String) l.push_back(p.s());
+    if (!l.empty() && on_.drop) on_.drop(l, m["x"].kind() == Json::Number && m["y"].kind() == Json::Number ? Json{{"x", m["x"]}, {"y", m["y"]}} : Json());
+    return;
+  }
+  if (say.is("picture")) return look_.picture(), relook();
   if (say.is("cut")) return on_.cut ? on_.cut(m) : void();
   if (m["t"].is("app.focus")) return on_.send(m);
   if (m["t"].s().rfind("in.", 0) == 0) return touched(m);
   if (watching_.kind() == Json::Number && m["session"].kind() == Json::Number && m["session"].num() == watching_.num()) {
     if (m["t"].is("rtc.answer") || m["t"].is("rtc.ice")) return on_.send(m);
+    if (say.is("line")) look_.line(m["state"].s()), relook();
     if (say.is("line") && on_.log) on_.log("WebRTC from there " + watching_.text() + " " + m["state"].s() + (m["error"] ? ": " + m["error"].s() : ""));
     if (say.is("stats")) {
       in_ = m;
@@ -585,6 +625,7 @@ void Screens::viewerSaid(const Json &m) {
     if (on_.log) on_.log("TdStream from there " + std::to_string(watched_) + ": " + m["error"].s());
     on_.send({{"t", "tds.leave"}, {"session", watched_}, {"why", m["error"]}});
     viewerGone();
+    look_.offer(), look_.line("failed"), relook(); // the next one comes at once
   }
 }
 
@@ -593,6 +634,7 @@ void Screens::offer(const Json &m) {
   if (!viewer_) return on_.send({{"t", "tds.leave"}, {"session", m["session"]}}); // closed meanwhile
   watched_ = m["session"].i(), watching_ = in_ = Json(), audio_ = m["audio"].yes();
   applyAudio();
+  look_.offer(), relook();
   viewer_->say({{"op", "join"}, {"session", watched_}, {"key", m["key"]}, {"ip", on_.address()}, {"port", m["port"]}});
 }
 
@@ -605,6 +647,7 @@ void Screens::relay(const Json &m) {
   }
   if (m["sdp"].kind() != Json::String) return;
   watched_ = 0, watching_ = m["session"], in_ = Json();
+  look_.offer(), relook();
   viewer_->say(Json{{"t", "rtc.offer"}, {"session", watching_}, {"sdp", m["sdp"]}, {"ice", m["ice"]}, {"steady", on_.config().steady}});
 }
 
@@ -613,6 +656,8 @@ void Screens::viewerGone() {
   if (!watched_ && watching_.kind() == Json::Null) return;
   watched_ = 0, watching_ = in_ = Json();
   if (viewer_) viewer_->say({{"t", "stream.stop"}});
+  look_.stop();
+  relook();
   screen_.stop(on_.peerName());
 }
 

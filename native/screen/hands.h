@@ -82,6 +82,7 @@ public:
     tell({down ? Hand::KeyDown : Hand::KeyUp, 0, 0, 0, code});
     return true;
   }
+  static bool spot(double px, double py, const Box &b, double &x, double &y) { return place(px, py, b, false, x, y); } // where in the picture
   void focus(bool in) {
     std::lock_guard<std::mutex> l(m_);
     if (!in && on_) { // nothing stays held over there
