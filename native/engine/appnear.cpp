@@ -395,7 +395,7 @@ Json AppNear::view() const {
 #endif
   o.set("bleOff", off_), o.set("transport", !c ? "" : c->ble ? "ble" : "ip");
   const auto l = Ifaces::list(true);
-  o.set("lan", c ? lantype::kindOf(lantype::ifaceFor(c->address, l), kOs, {}) : "");
+  o.set("lan", c ? lantype::kindOf(lantype::ifaceFor(c->address, l), kOs, lantype::here()) : "");
   Json mine = Json::List{};
   for (const Iface &i : l) if (tailnet::is(i.address)) mine.push(i.address);
   o.set("tailnet", mine);

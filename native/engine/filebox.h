@@ -24,6 +24,7 @@ public:
     std::function<std::vector<std::string>()> devices; // several: the connected ones, the selected one first; missing: one at a time
     std::function<const Json &()> settings; // settings.files
     std::function<void()> change;
+    std::function<void()> arrived; // one more in Recent; may be missing
     std::function<void(bool)> busy; // bytes move: the computer stays awake, and the session is asked after more often
     std::function<void()> active; // … the fast way: a link made for them stays up
     std::function<void(const std::string &)> reveal, open; // in the file manager; as a double click does
@@ -72,6 +73,7 @@ public:
   void reveal(int recent);
   std::vector<std::string> out(const Json &at); // the files of the one in Recent that came then: dragged out of the window
   void clearRecent();
+  std::vector<std::pair<std::string, int64_t>> recentOf(const std::string &device); // what came well from it, and when
   std::vector<std::string> arrived(); // Files › Recent, newest first: the first 40 that came well
   FileDrop &sending(const std::string &id = {}) { return *unit(id).sending; }
   Receive &receive(const std::string &id = {}) { return *unit(id).receive; }

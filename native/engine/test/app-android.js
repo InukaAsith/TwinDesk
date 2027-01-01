@@ -79,6 +79,30 @@ const step = async (what, fn) => { const at = Date.now(); try { const x = await 
       win.say('phoneview:in', { t: 'rec', begin: true, id: 'r', ext: 'webm' }); win.say('phoneview:in', { t: 'rec', id: 'r', part: { $b: 'AAAA' } }); win.say('phoneview:in', { t: 'rec', id: 'r', end: true });
       await until('the film', () => fs.readdirSync(path.join(data, 'TwinDesk')).some((f) => /\.webm$/.test(f) && fs.statSync(path.join(data, 'TwinDesk', f)).size === 3));
     });
+    await step('its strip of files: a photo of it dragged out', async () => {
+      const real = w._on.bind(w), b = crypto.randomBytes(90000), ok = { perm: 'ok' }, tray = (m) => win.say('phoneview:in', { t: 'tray', ...m });
+      w._on = (m) => { if (m.op === 'win.drag') w.dragged = m; real(m); };
+      const said = (fn) => until('said in the strip: ' + JSON.stringify(win.said.filter((m) => m.c === 'phoneview:tray').slice(-3)).slice(0, 500), () => win.said.filter((m) => m.c === 'phoneview:tray').map((m) => m.a[0]).reverse().find(fn));
+      tray({ a: 'open' });
+      await said((m) => m.sections && m.sections.find((s) => s.id === 'photos').state === 'off'); // Photos is off here
+      tray({ a: 'on', what: 'media' });
+      await told('the policy', (m) => m.t === 'hub.policy' && m.media);
+      send({ t: 'hub.state', calls: ok, messages: ok, media: { ...ok, backup: true }, files: { ...ok, one: true } });
+      const q = await told('its photos', (m) => m.t === 'media.list' && m.kind === 'all');
+      send({ t: 'media.list', before: q.before, items: [{ id: 'i9', name: 'dog.jpg', size: b.length, video: false }] });
+      const key = (await said((m) => m.sections && m.sections.find((s) => s.id === 'photos' && s.items.length))).sections.find((s) => s.id === 'photos').items[0].key;
+      tray({ a: 'drag', key });
+      const r = await told('asked for it', (m) => m.t === 'media.backup' && m.id === 'i9');
+      send({ t: 'file.offer', id: 'tr', name: 'dog.jpg', size: b.length, index: 0, count: 1, drop: 'backup', batch: r.batch, rel: 'dog.jpg', bytes: b.length });
+      await told('taken', (m) => m.t === 'file.accept' && m.id === 'tr');
+      for (let k = 0, n = 0; k < b.length; k += 65536) send({ t: 'file.chunk', id: 'tr', seq: n++, data: b.subarray(k, k + 65536).toString('base64') });
+      send({ t: 'file.end', id: 'tr', sha256: crypto.createHash('sha256').update(b).digest('hex') });
+      const d = await until('the drag', () => w.dragged);
+      if (d.id !== win.id || !/TwinDesk Tray.*dog\.jpg$/.test(d.files[0]) || !fs.readFileSync(d.files[0]).equals(b)) throw new Error(JSON.stringify(d).slice(0, 300));
+      const n = heard.length; win.say('phoneview:drop', d.files); await sleep(300); // let go of over its own window
+      if (heard.slice(n).some((m) => m.t === 'file.offer')) throw new Error('it was sent back');
+      w._on = real;
+    });
     await step('closed, its session ends', async () => {
       w.event({ e: 'close', id: win.id }); await until('gone', () => win.gone && s.over && !bridge().windows.length);
     });

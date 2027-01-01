@@ -4,6 +4,7 @@
 // wireless debugging (nativescreen.h), and what it says of itself. An iPhone's screen and microphone go through it too.
 #pragma once
 #include "androidfull.h"
+#include "appphone.h"
 #include "apppart.h"
 #include "http.h"
 #include "iosusb.h"
@@ -32,6 +33,7 @@ public:
     std::function<void(std::function<void()>)> input;      // on input's thread; dropped when that's over
     std::function<bool()> vcam;                            // the virtual camera is ready
     std::function<std::string(const std::string &id)> wired; // its serial on the USB cable its session goes through, or ""
+    std::function<std::weak_ptr<AppPhone::Tray>(AppPhone::Tray::Window)> tray; // the strip of files of one of its windows
     std::string version;
     // Several devices (iosmesh.h, androidrelay.h). May be missing.
     std::function<Json(const std::string &phone)> cable; // whose cable a phone is on: {relay: {host, id, os}} or {udid, control}
@@ -121,6 +123,7 @@ private:
   void installNext();
   void qrCode(bool on);
   bool rail(int id, const Json &m);
+  void tray(int id, const Json &m);
   MirrorSave &keeps();
   void popup(const char *kind, const Json &text) { h_.popup(kind, text); }
 
@@ -135,6 +138,7 @@ private:
   std::unique_ptr<AdbQr> code_;
   Json qrState_;
   std::map<int, Window *> windows_;
+  std::map<int, std::weak_ptr<AppPhone::Tray>> trays_;
   std::shared_ptr<Hand> hand_; // input's thread's
   std::map<int, std::string> using_; // the control sessions' phones
   PhoneKvm::State state_;
