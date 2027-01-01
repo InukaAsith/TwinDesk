@@ -61,6 +61,9 @@ int main() {
     [window setFrame:NSMakeRect(30,70,500,350) display:YES];
     [NSRunLoop.mainRunLoop runUntilDate:[NSDate dateWithTimeIntervalSinceNow:.1]];
     assert(reports > 1 && last.now.w == 500 && last.now.h == 350 && last.now.x == 30);
+    view->cell(0,0,1,2);
+    assert(window.frame.size.width == std::floor(area.size.width / 2));
+    assert(window.frame.origin.x == area.origin.x + std::floor(area.size.width / 2));
     NSView *picture = window.contentView;
     Json look;
     std::string pressed;
@@ -100,6 +103,9 @@ int main() {
     auto decoder = View::make(false,"");
     assert(decoder->how().ms == 0 && decoder->frame(frame.data(),frame.size(),1));
     assert(std::string(decoder->how().decoder) == "VideoToolbox" && decoder->how().ms > 0);
+    assert(view->frame(frame.data(),frame.size(),2));
+    [NSRunLoop.mainRunLoop runUntilDate:[NSDate dateWithTimeIntervalSinceNow:.1]];
+    assert(picture.bounds.size.width == 128 && picture.bounds.size.height == 128);
     if (auto device = MTLCreateSystemDefaultDevice()) {
       Generated check([CAMetalLayer layer],[device newCommandQueue],kShader);
       assert(check.ok());

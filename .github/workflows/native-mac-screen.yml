@@ -10,6 +10,8 @@ concurrency:
   cancel-in-progress: true
 jobs:
   viewer:
+    env:
+      SCREEN_FLAGS: -fsanitize=address,undefined -fno-sanitize-recover=all
     strategy:
       fail-fast: false
       matrix: { runner: [macos-latest, macos-15-intel] }
