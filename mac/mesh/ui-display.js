@@ -172,17 +172,21 @@ UI.tab({
     const virtCard = UI.card(I18n.t('Virtual display'), [virtRow, sizeRow]);
     const screens = UI.card(I18n.t('Displays'), [map, targetsBox]);
 
+    const web = UI.webShare && UI.webShare.card(), tail = UI.webShare && UI.webShare.tailscale(); // in a browser, one QR code
     body.append(
       helperNote,
       UI.groupedSections([
-        { id: 'screens', title: I18n.t('Screens'), cards: [...(shareMap ? [shareMap.el] : []), screens, screenCard, virtCard, vdCard] },
+        { id: 'screens', title: I18n.t('Screens'), cards: [web && web.el, ...(shareMap ? [shareMap.el] : []), screens, screenCard, virtCard, vdCard] },
         { id: 'quality', title: I18n.t('Quality'), cards: [UI.card(I18n.t('Quality'), [UI.row(I18n.t('Resolution'), '', [streamSize]), UI.row(I18n.t('Quality'), '', [quality]), UI.row(I18n.t('Frame rate'), '', [frameRate]), paceRow, wayRow, codecRow], { cls: 'keep-on' })] },
         { id: 'sound', title: I18n.t('Sound and control'), cards: [UI.card(I18n.t('Sound and control'), [remoteRow, soundRow, inputRow], { cls: 'keep-on' }), UI.padShortcut && UI.padShortcut()] },
+        ...(tail ? [{ id: 'tailscale', title: I18n.t('Tailscale'), cards: tail.cards }] : []),
         { id: 'stats', title: I18n.t('Statistics'), cards: [UI.card('', Object.values(stats), { cls: 'keep-on' })] },
       ]),
     );
 
     return (s) => {
+      if (web) web.update(s);
+      if (tail) tail.update(s);
       helperNote.hidden = !!(s.helper && s.helper.running);
       const sh = s.sharing;
       if (!sh) return;

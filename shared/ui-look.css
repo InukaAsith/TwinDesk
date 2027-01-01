@@ -862,3 +862,16 @@ html[data-logo-tone="light"] :is([data-logo="flat"] :is(.app-mark, .about-icon),
 .logo-pic i { width: 56px; height: 56px; }
 .logo-row > .controls { flex-wrap: wrap; justify-content: flex-start; row-gap: 12px; }
 html:lang(ko) body { word-break: keep-all; overflow-wrap: break-word; } /* Korean breaks between words */
+
+/* Every popup and every menu in the window wears the window's own look: its backdrop (Aether's tint, Solid's sheet, the accent's
+   colour), one corner, one edge, one shadow. One that's new goes in these two lists. */
+html:not(.skin) { --pop: var(--backdrop, var(--content)); --pop-edge: inset 0 0 0 1px color-mix(in srgb, var(--text) 9%, transparent); }
+html.solid:not(.skin) { --pop: var(--sheet); }
+html:not(.skin) :is(.sf-sheet, .dr-sheet, .arrange-pop, .search-pop, .pair-pop, .updater-pop, .deck-sheet, .hm-sheet-back > .card.hm-sheet, .tour-card) { border: 0; border-radius: 20px; background: var(--pop); color: var(--text); box-shadow: var(--pop-edge), 0 20px 60px rgba(0, 0, 0, 0.4); -webkit-backdrop-filter: none; backdrop-filter: none; }
+html:not(.skin) :is(.menu, .arrange-menu, .hg-menu, .cp-menu, .deck-menu, .hub-menu) { padding: 6px; border: 0; border-radius: 16px; background: linear-gradient(color-mix(in srgb, var(--text) 7%, transparent) 0 100%), var(--pop); color: var(--text); box-shadow: var(--pop-edge), 0 12px 40px rgba(0, 0, 0, 0.35); -webkit-backdrop-filter: none; backdrop-filter: none; }
+html:not(.skin) :is(.hg-menu button, .cp-menu-item, .deck-menu-item, .hub-menu-item) { border-radius: 10px; }
+html:not(.skin) :is(.hg-menu button:hover:not(:disabled), .cp-menu-item:is(:hover, :focus-visible):not(:disabled):not(.danger), .deck-menu-item:hover:not(:disabled), .hub-menu-item:is(:hover, :focus-visible):not([disabled])) { background: var(--fill-on); color: var(--text); }
+html:not(.skin) .deck-sheet { --deck-solid: transparent; --deck-solid-2: color-mix(in srgb, var(--text) 5%, transparent); }
+html:not(.skin) .sf-sheet:not(.dr-sheet) { padding: 24px; }
+html:not(.skin) .sf-sheet:not(.dr-sheet) > :is(h2, h3, .sf-title):first-child { margin: 0 0 14px; font-size: 18px; }
+html:not(.skin) .sf-sheet .sf-item { border-radius: 16px; background: color-mix(in srgb, var(--text) 6%, transparent); }

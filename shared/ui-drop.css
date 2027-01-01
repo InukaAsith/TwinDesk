@@ -19,6 +19,22 @@
 .hub-conv.hub-drop { outline: 2px dashed var(--accent); outline-offset: -4px; }
 /* Clipboard › Recent: a pinned item (shared/cliprecent.js) shows its pin, filled */
 .drop-act.on svg path { fill: currentColor; }
-/* Connection › the phone's preinstalled apps (shared/ui-adb.js, shared/sysapps.js) */
-.sysapps { display: flex; flex-direction: column; gap: 6px; padding: 4px 0 8px; }
-.sysapps-list { max-height: 320px; overflow-y: auto; }
+/* Manage Apps (shared/ui-sysapps.js) */
+.im-dialog.sa-dialog[open] { width: min(720px, calc(100vw - 32px)); }
+.sa-main[hidden], .sa-warn[hidden], .sa-say:empty { display: none; }
+.sa-bar { display: flex; align-items: center; gap: 12px; margin-bottom: 10px; }
+.sa-find.sa-find { flex: 1; min-width: 0; min-height: 32px; box-sizing: border-box; padding: 0 14px; border: 0; border-radius: 16px; background: color-mix(in srgb, var(--text) 8%, transparent); color: var(--text); font: inherit; }
+.sa-find:focus-visible { outline: 2px solid var(--accent); }
+.sa-list { height: min(440px, calc(100vh - 290px)); overflow-y: auto; border-radius: 12px; background: color-mix(in srgb, var(--text) 5%, transparent); }
+.sa-list .row > img, .sa-blank { flex: none; width: 32px; height: 32px; margin-inline-end: 12px; border-radius: 8px; }
+.sa-blank { display: grid; place-items: center; background: color-mix(in srgb, var(--text) 10%, transparent); color: var(--muted); font-weight: 600; }
+.sa-list .hint { overflow-wrap: anywhere; }
+.sa-none { margin: 0; padding: 24px; text-align: center; }
+.sa-say { margin-top: 10px; }
+.sa-say.bad { color: var(--bad, #e5373a); }
+.sa-wait { width: 20px; height: 20px; border-width: 2px; border-color: color-mix(in srgb, var(--text) 18%, transparent); border-top-color: var(--accent); }
+.sa-warn { padding: 18px; border-radius: 14px; background: color-mix(in srgb, #ff9f0a 13%, transparent); }
+.sa-warn b { font-size: 15px; }
+.sa-warn p { margin: 8px 0 14px; line-height: 1.5; }
+.sa-keep { display: flex; align-items: center; gap: 8px; }
+.sa-warn-acts { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; }

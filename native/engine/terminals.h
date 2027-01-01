@@ -21,7 +21,11 @@ struct Host {
 std::string setHost(const std::string &home, const Host *host, const std::string &alias = kAlias);
 std::string knownHosts(const std::vector<std::string> &keys, const std::string &alias); // under it, and under `twindesk`
 std::string nickname(const std::string &s); // as it's kept: letters, digits, spaces, dots and dashes, at most 30
+bool answers(int port, int ms); // something does, on this computer; waits for it
 } // namespace ssh
+
+// How a command is shown in a window of this system's own terminal app: the commands to try, best first. None: there's no terminal app.
+std::vector<std::vector<std::string>> terminalWays(const std::string &os, const std::string &title, const std::vector<std::string> &command);
 
 struct TermSystem {
   std::string os; // "win32", "linux", "darwin"
