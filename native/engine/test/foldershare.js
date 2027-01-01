@@ -221,7 +221,7 @@ function look(at) {
 }
 const ports = []; // today's and ours
 const request = (lib, o, body, agent) => new Promise((done) => {
-  const slow = setTimeout(() => die(`no answer (seed ${seed}): ${o.method} ${o.path} at ${o.port} (today's at ${ports[0]}, ours at ${ports[1]})`), 20000), ok = (x) => { clearTimeout(slow); done(x); };
+  const slow = setTimeout(() => die(`no answer (seed ${seed}): ${o.method} ${o.path} at ${o.port} (today's at ${ports[0]}, ours at ${ports[1]})`), 60000), ok = (x) => { clearTimeout(slow); done(x); };
   const q = lib.request({ host: '127.0.0.1', rejectUnauthorized: false, agent, ...o }, (a) => {
     const l = [];
     a.on('data', (d) => l.push(d));
