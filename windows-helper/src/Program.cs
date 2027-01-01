@@ -150,14 +150,25 @@ namespace MacShare
 
         static void LaunchCursorGuard()
         {
+            string pid = Process.GetCurrentProcess().Id.ToString();
+            // The small program that only does this (guard\guard.cpp); this one where it isn't there or can't run.
+            string small = Path.Combine(Path.GetDirectoryName(Application.ExecutablePath), "twindesk-cursor.exe");
+            if (File.Exists(small) && Launch(small, pid)) return;
+            Launch(Application.ExecutablePath, "--cursor-guard " + pid); // without a ready guard HideCursor leaves the pointer visible
+        }
+
+        static bool Launch(string file, string args)
+        {
             try
             {
-                ProcessStartInfo si = new ProcessStartInfo(Application.ExecutablePath, "--cursor-guard " + Process.GetCurrentProcess().Id);
+                ProcessStartInfo si = new ProcessStartInfo(file, args);
                 si.UseShellExecute = true;
+                si.ErrorDialog = false;
                 si.WindowStyle = ProcessWindowStyle.Hidden;
-                Process.Start(si);
+                using (Process.Start(si)) { }
+                return true;
             }
-            catch (Exception) { /* HideCursor will leave the pointer visible without a ready guard */ }
+            catch (Exception) { return false; }
         }
 
         // The console nobody sees costs a program of its own (conhost, 6 MB). One that's ours alone goes; a terminal we were

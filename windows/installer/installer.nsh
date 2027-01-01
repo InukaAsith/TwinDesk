@@ -18,6 +18,7 @@
 !macro customInit
   nsExec::Exec 'taskkill /f /im macshare-winhelper.exe'
   nsExec::Exec 'taskkill /f /im macshare-winhelper-multi.exe'
+  nsExec::Exec 'taskkill /f /im twindesk-cursor.exe'
   nsExec::Exec 'taskkill /f /im macshare-calls.exe'
   !insertmacro RecoverCursor
   nsExec::Exec '"$INSTDIR\resources\app\windows\vendor\adb\adb.exe" kill-server'
@@ -32,6 +33,7 @@
   nsExec::Exec 'taskkill /f /im tdsound.exe'
   nsExec::Exec 'taskkill /f /im macshare-winhelper.exe'
   nsExec::Exec 'taskkill /f /im macshare-winhelper-multi.exe'
+  nsExec::Exec 'taskkill /f /im twindesk-cursor.exe'
   nsExec::Exec 'taskkill /f /im macshare-calls.exe'
   !insertmacro RecoverCursor
   nsExec::Exec '"$INSTDIR\resources\app\windows\vendor\adb\adb.exe" kill-server'
@@ -47,6 +49,7 @@
   nsExec::Exec 'taskkill /f /im tdsound.exe'
   nsExec::Exec 'taskkill /f /im macshare-winhelper.exe'
   nsExec::Exec 'taskkill /f /im macshare-winhelper-multi.exe'
+  nsExec::Exec 'taskkill /f /im twindesk-cursor.exe'
   nsExec::Exec 'taskkill /f /im macshare-calls.exe'
   ; Windows 11's first-level menu (shellmenu.js): Explorer's COM surrogate holds its DLL; removing
   ; the package lets it go (the app registers it again when it starts).

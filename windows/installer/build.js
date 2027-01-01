@@ -158,6 +158,9 @@ async function main() {
     else console.log('note: no windows-helper/bin/' + a + '/tdfast.dll — the input lane stays in Node there (build the helper with cargo)');
   }
   // Remote › Real gamepad (gamepad.js): the Xbox 360 controller's feeder, likewise C++.
+  // The pointer back if the helper ends with it hidden (windows-helper/guard): without it the helper does that itself.
+  const guard = path.join(ROOT, 'windows-helper', 'bin', 'twindesk-cursor.exe');
+  if (fs.existsSync(guard)) copy(guard, path.join(STAGE, 'windows-helper', 'bin', 'twindesk-cursor.exe'));
   const pad = path.join(ROOT, 'windows-helper', 'bin', 'twindesk-pad.exe');
   if (fs.existsSync(pad)) copy(pad, path.join(STAGE, 'windows-helper', 'bin', 'twindesk-pad.exe'));
   else console.log('note: no windows-helper/bin/twindesk-pad.exe — no Real gamepad there (build the helper with Visual Studio’s C++ tools)');
