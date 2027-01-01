@@ -2,14 +2,39 @@
 
 **The newest notes are at the top; the sections under the line are older.** Updated with every step. Order of work: [the plan](native-mac-plan.md), who does what: [the split](native-mac-split.md).
 
+## Main's work is handed over (1 January 2027, about 12:20 UTC)
+
+Whoever reads this is main now: you own `native-mac`, the merging and step 10. The former main has stopped. Everything of its own is pushed, nothing waits elsewhere.
+
+**Where it stands**
+- *Native Mac* was green at `30c7a607`. [Run 53136942031](https://github.com/InukaAsith/TwinDesk/actions/runs/53136942031) tries `6de18dc0`, with all later fixes; it was queued. A push without `[skip ci]` to `native-mac` cancels it.
+- Main's part of step 9 is done (tables below). Nobody has tried anything on a real Mac.
+- Neither helper's branch is marked ready. Their newest *Native Mac* runs, on `cbf32318` (files) and `ef00cae6` (window), hadn't finished. The files run before those failed two tests (*no folder set: into Downloads*, *a helper that crashed is asked again*); `4d19b7b7` was made for both.
+
+**What's left, in this order**
+1. Read run 53136942031's `app-mac`; put right what's red. Logs: `gh api repos/inukaasith/twindesk/actions/jobs/<id>/logs`.
+2. Merge `origin/native-mac-files` once it is ready and green. On trial against `6de18dc0` only `native/engine/app.cpp` conflicts, in two places; **keep both sides** each time: `still();` beside the `macCross_` lines, and `std::string at_;` beside `macCross_` and `universal_`.
+3. Merge `origin/native-mac-window` likewise. On trial against `6de18dc0`, without the files branch in it, nothing conflicts.
+4. On Linux after the merges: `run-mac.sh`, the full `build-linux.sh` and the app tests under Xvfb. The last two were **not** run since main's step 6 and 9 changes, only syntax checks with warnings as errors. Then a push without `[skip ci]`.
+5. Step 10 of [the plan](native-mac-plan.md): package test, the Mac jobs into `tdstream.yml`, `origin/native-stitch` merged once more, this file written new, the Mac's rows in `native-progress.md`.
+6. Tell the owner that `native-mac` is ready. Don't merge it into `native-stitch` yourself.
+
+**Also open, not the Mac's** (`native-stitch`, `3f5bad8d`)
+- The [Windows installer run 53134004301](https://github.com/InukaAsith/TwinDesk/actions/runs/53134004301) is red: `windows-helper/test/edge-drag.js`, *right: there before the drag began*, with one device and with several. Files are caught and cross, but *let go* stays 0. Its other ten cases pass. Cause not looked into. The Windows installer of that run can't be taken as good.
+- *Native* 53134004255 still had `engine-windows` and the Mac jobs to go. Reds of older runs, not checked again: the pen test on Windows, `picture.cpp` (protocol on macOS), `window-mac.mm` line 51, LeakSanitizer at `fetch_curl.cpp:138`, `lane-mac` at 44 ms, the `ipad` test, `engine-mac`.
+
+**The owner's rules:** commits by inukaasith (inukaasith7@gmail.com) alone, no co-author or "generated with" lines, no AI tool's name anywhere, no `claude/` branches, no PR or release, never force-push, don't delete branches, no test skipped or weakened. This handoff is updated with every step. Answers to the owner short and plain, with what wasn't tested.
+
+---
+
 | Step | State |
 |---|---|
 | 1–4 | Done, *Native Mac* green at `d6c6d3f0` |
-| 5, 7, 9's sound, phones, system | On `native-mac-files` (not marked ready yet, its CI was queued). Its notes: the top of that branch's own `docs/native-mac-handoff.md` |
+| 5, 7, 9's sound, phones, system | On `native-mac-files` (not marked ready yet). Its notes: the top of that branch's own `docs/native-mac-handoff.md` |
 | 8, 9's two-Mac tests | On `native-mac-window` (not marked ready yet, *Native Mac* green at `b33f57b3`) |
-| 6 Spaces | **Written and joined** (`appmacspaces.{h,cpp}`), tried on Linux with a made-up helper (`test/appmacspaces.cpp`, in `run-mac.sh`). Compiled on a Mac only by the run of this push: look at it first. See *Step 6* |
-| 9's settings, sessions, screen, mouse | Settings actions held against today's (see *Step 9, main's part*); sessions, screen, mouse open |
-| 10 package, CI | Open, main's |
+| 6 Spaces | **Written and joined** (`appmacspaces.{h,cpp}`), tried with a made-up helper (`test/appmacspaces.cpp`, in `run-mac.sh`); builds on GitHub's Mac, green at `30c7a607`. See *Step 6* |
+| 9's settings, sessions, screen, mouse | Done, see the tables below |
+| 10 package, CI | Open, yours |
 
 **Merged:** `native-stitch` through `3f5bad8d`: TdStream or WebRTC chosen on Share and Receive screen, H.264 or H.265 really used, a text field's keyboard on a phone. The Mac's own pages and settings have
 them since `6d8c1121` (`sharing.webrtc`, `receive.webrtc`). `textfield_mac.mm` has never been built on a Mac: look there first if *Native Mac* on `6d8c1121` is red.
@@ -29,7 +54,21 @@ is shown, `Hooks::state` adds to `screen.state`. Not tried: the helper's real an
 | `main.js` and `mesh/main.js`: the window, the Dock, the menus, the look | `app.cpp`, `appsystem.cpp` `bar()`, `tray.cpp` `menuBar()`, `roled()` | The menu bar was written and never shown: without it ⌘C, ⌘V and ⌘Q do nothing in our window. Now it is, with the tray's own items. The Simple style's see-through background follows a change at once. Universal Control's note is in `native-mac-files` already. `test/tray.js` has the menus | On a Mac: the menu bar, its shortcuts, the look. Of `main.js` the rest is unread: from *previewShots* on (line 860) |
 | All commands of the Mac's helper, all message types, all a page may ask (searched for by name, not read) | `native/engine` with both helper branches | Of 114 helper commands, 312 message types and 227 words of the Mac's preloads, none is missing but: Finder's *Send with TwinDesk* with several devices now asks which ones, as today (`sysWatch` and `deckDragWatch` are in `plugnode/app.h`) | On a Mac: Finder's menu. A name being there doesn't say it does the same |
 
-**Still to hold against today's:** sessions (`control.js`, `link.js`, `peer.js`, `pairsync.js`, `mesh/{session,hub,server,peer,autojoin,layout-sync,links}.js`); `main.js` and `mesh/main.js`.
+**Sessions and `main.js`, held against the native app on 1 January 2027:**
+
+| Today | Native | How it was checked | Put right |
+|---|---|---|---|
+| `link.js`, `mesh/links.js`, `mesh/link.js` | `maclink`, `link`, `links` | Compared: `maclink.js`, `links.js`, seed 11, the same | |
+| `mesh/server.js`, `mesh/session.js` | `meshserver` | Compared with the Mac's file: `meshserver.js <test> mac 11`, the same | |
+| `pairsync.js` | `pairsync` | Compared, the Mac's too: 900 scripts, the same | |
+| `mesh/layout-sync.js` | `layoutsync` | Compared: 90 meshes, the same | |
+| `mesh/hub.js`, `mesh/autojoin.js` | `hub` | Compared for the first time with the Mac's own files: `hub.js <test> - 11 mac`, 16 mixes, two seeds, the same | **With several devices a Mac's app windows could never reach a PC or phone**: every `app.…` message to one that isn't a Mac was dropped, which is right only for a PC. Also: a paired device reached through another says *via …*, and a forgotten one doesn't come back as one |
+| `kvm.js`, `mesh/kvm.js` | `kvm`, `meshkvm` | Compared: 90 scenes with one device, 90 with several, the same | |
+| `main.js`, `mesh/main.js`: what joins them (who may connect, Bluetooth, Wi-Fi links, TwinDesk Web, popups, notes, the menu bar's percentages) | `app.cpp`, `appnear`, `appweb`, `appprogress` | Read line by line | Three things that were missing: a permission switched on in System Settings shows within 3 s without a click on the window, a new network address shows by itself, and a moved window's copy shows this Mac's pointer while it is used from the other computer |
+
+The comparisons ran on Linux. *Native Mac* was green at `30c7a607` ([run 53134063647](https://github.com/InukaAsith/TwinDesk/actions/runs/53134063647), 1 January): the app builds there with step 6, and its page, pairing and dragging tests pass. What came after it, this table's fixes included, was started by hand as its own run; look at the newest *Native Mac* on `native-mac`.
+
+**Step 9 is done on main's side.** What's left of it is in the helpers' branches.
 
 **Checking the app's Mac half on Linux:** copy `native/engine/*.{h,cpp}` to a scratch folder, write `TD_MAC` for `__APPLE__` there, make an empty `xlocale.h` that includes `locale.h`, and
 `g++ -std=c++17 -fsyntax-only -DTD_MAC -U__linux__ app.cpp`. It finds what would otherwise wait an hour for a Mac.
@@ -37,8 +76,59 @@ is shown, `Hooks::state` adds to `screen.state`. Not tried: the helper's real an
 **How to go on**
 1. `git fetch`, be on `native-mac`, commit as inukaasith without trailers, push only `native-mac`. A push cancels the branch's running CI; `[skip ci]` in the message starts none.
 2. Merge a helper's branch when a commit of it starts with `Ready: step N`: look with `git log origin/native-mac..origin/native-mac-files`. Both merged cleanly on trial at `6d8c1121`.
-3. **Next for main:** see that *Native Mac* is green with step 6, merge the helpers' ready steps, then step 9's table for settings (`store.js`, `ipc.js`), sessions, screen, mouse and keys, then step 10.
+3. **Next for main:** see that *Native Mac* is green with steps 6 and 9, merge the helpers' branches, then step 10 (the package, CI into `tdstream.yml`, `docs/native-progress.md`), and tell the owner it's ready to merge.
 4. On Linux before a push: `native/engine/test/run-mac.sh`, and `CXXFLAGS="-Werror -O0" native/engine/build-linux.sh`. The Mac's own code compiles only in *Native Mac*.
+
+## Files and helper: session 2 (steps 5, 7 and 9's sound, phones and system parts)
+
+Written by session 2 on `native-mac-files`. "Compared" means: the C++ next to today's JavaScript in random scenes. Nobody has tried any of it on a real Mac.
+
+### Step 7: what the Mac's helper is asked
+
+Every command `native/` sends was held against what `mac-helper` answers, and every command today's JavaScript sends against `native/`.
+
+| Command or event | On the Mac |
+|---|---|
+| `frontActivity`, `activeWindow`, `windows`, `icons` | Not asked there. What's in front comes from `frontWatch` (`appmachelper`), what's open in it from `osascript` (`front.cpp`, `mac()`) |
+| `frontFolder`, `clipFiles`, `pasteFiles`, `selectItems` | Not asked there. `appmacfiles` does it: Finder by `osascript`, the pasteboard, then Command+V |
+| `screenStill` | Not asked there (`appflick.cpp`) |
+| `moveTo`, `pen`, `touch` | Never reached: windows of a Mac's own apps use `appmacown.h`, screens and web devices `ViewerInput` |
+| `deckAppOpen`, `deckDesks`, `deckMedia`, `wifiLowLatency`, `a2dp*`, `toast*` | Windows' or Linux' only, not reached |
+| `clipboardWatch`, `clipboardText` | `board_mac.mm` does it in the engine |
+| `audioCapture` | `native/screen/mac/sound.mm` does it in `tdsound` |
+| `displayShotCancel` | Step 6, main's |
+| `usbWatch`, `notifState`, `crossAnim`, `crossingPreviews` | Were missing, joined now |
+
+**For main, not changed:** plugins hear only the events of the crossing's helper on Windows and Linux. What the other helper tells (`sysWatch`'s `sys`) doesn't reach them there; on the Mac it does now.
+
+### Step 9: today's files and their native counterparts
+
+| Today | Native | How it was checked | Not tried |
+|---|---|---|---|
+| `audio.js`, `audio-rtc.js`, `mesh/audioset.js` | `sound`, `soundmesh`, `soundroute`, `tdsound` | Compared with Linux' file, which does the same (`test/sound.js`); the Mac's read line by line: its `m2w` and `w2m` are turned round by `role.h`, as `shared/protocol.js` does | Heard on a Mac |
+| `audiohub.js` | `soundlocal`, `mac/sound.mm` | Compared (`test/soundlocal.js`); the capture tried on GitHub's Mac (`soundreal`) | *Capture engine: system* was Chromium's own and has no counterpart; there is one engine |
+| `shared/mic.js` on the Mac | `mic`, `appmic`, `tdsound` (`linux/{mic,voice,call}.cpp`, `mac/sound.mm`) | **Didn't work at all**: `tdsound` had it on Linux only, and macOS wasn't asked. Compared (`test/mic.js`); real Core Audio over two virtual cables: `native/screen/test/mic-mac.mm` | A real microphone, the echo, headphones that change their rate |
+| `callaudio.js`, `shared/callsound.js` | `callaudio`, `callsound`, `appandroid` | Compared (`test/callaudio.js`, the Mac's too); a call's sound over the cables in `mic-mac.mm`; macOS is asked for the microphone now | A real call |
+| `phone.js`, `mesh/phones.js` | `phonehub`, `appandroid`, `appmacpage` | The Linux app tests with a made-up phone; the differences between the Mac's and Linux' files read. Put right: the phone the pages show is the last one picked, selected or connected (one picked while another was selected did nothing) | A phone on a Mac |
+| `phone-bridge.js`, `mesh/phone-bridge.js` | `phonebridge`, `phonekvm` | Compared, the Mac's two files too (`test/phonebridge.js`, `test/phonekvm.js`) | A phone on a Mac |
+| `phoneview.js`, `scrcpy.js` | `phoneview` | Compared, the Mac's too (`test/phoneview.js`) | The same |
+| `wired.js`, `mesh/wired.js` | `wired`, `appcable`, `usbadb` | Compared with Linux' file (`test/wired.js`). The Mac's lacks three later fixes of it (a phone's second address on the cable, a phone without the app): the native one has them. Plugging in is heard from the helper now, no more asking every 2 s only | A phone on a cable of a Mac |
+| `vcam.js` | `camdriver` | Compared (`test/cameras.js`, the Mac's too) | The camera extension, OBS |
+| `ble-android.js` | `appmacble` | Compared (`test/appmacble.js`) | Bluetooth on a Mac |
+| `wake.js` | `wakes`, `appplays` | Read line by line. Put right: the address macOS gives out instead of the real one isn't sent; who doesn't say its address is where it's connected from | Waking a Mac |
+| `activity.js` | `front` | Compared (`test/front.js`, the Mac's too); Finder by real `osascript` on GitHub's Mac (`app-macfiles.js`) | Browsers and editors on a Mac |
+| `finder.js` | `appmacdock` (session 3) | Compared there | The menu in Finder |
+| `smb.js`, `mesh/smbset.js` | `smb`, `apptools` | Compared (`test/smb.js`, kind `mac`). On Windows and Linux, Open now connects a folder that's left out under *Show shared folders from*, as today | A real share |
+| `hud.js` | `apphud` | Read line by line. Put right: its width, over full-screen apps, made when a session starts | Seen over a full-screen app |
+| `notifs.js`, `mesh/notifs.js` | `notifs`, `appnotifs` | Compared, the Mac's too (`test/notifs.js`) | Full Disk Access, a notification's Reply |
+| `shared/rezume.js` on the Mac | `rezume`, `apprezume`, `appmachelper` | **Ended at its first look** at what's in front: whether documents may be offered was never answered. Put right; `app-machelper.js` watches for it | Another device taking what's offered |
+| `dockstub.js` | `appmacdock` (session 3) | Compared (`test/appmacdock.js`) | |
+| `permission-reset.js` | `app.cpp` `stalePermissions` | Read line by line. Put right: its log line | After an update |
+| `proximity-lock.js` | `proximitylock`, `appguard`, `appmacsystem` | **Crashed**: nothing said whether the screen is unlocked. Now read from the system, held against `ioreg` (`test/appmacsystem.js`) | A phone that leaves a real Mac |
+| `login.js` | `startlogin`, `appsystem` | Compared (`test/systembits.js`). Put right: a copy that moved is set again at start. The *system login item* of versions before the LaunchAgent isn't taken away: the shell has no call for it | A login |
+| `shared/universalcontrol.js` | `appmacsystem` | Was missing. Compared (`test/appmacsystem.js`), in the app by `app-macfiles.js` | |
+
+Also put right: the Debug tab ran Linux' tools on the Mac.
 
 ---
 

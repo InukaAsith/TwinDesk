@@ -54,6 +54,9 @@ void AppMic::load() {
   }
 #ifdef _WIN32
   const Mic::Os os = Mic::Windows;
+#elif defined(__APPLE__)
+  const Mic::Os os = Mic::Mac;
+  m.ask = [this](std::function<void(bool)> done) { microphoneAllowed(p_.window, std::move(done)); };
 #else
   const Mic::Os os = Mic::Linux;
 #endif

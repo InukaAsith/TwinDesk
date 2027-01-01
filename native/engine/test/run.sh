@@ -9,7 +9,13 @@ $cc test/appmacstop.cpp -o out/appmacstop-test -lpthread
 out/appmacstop-test
 $cc test/appmacfiles.cpp appmacfiles.cpp -o out/appmacfiles-test
 node test/appmacfiles.js out/appmacfiles-test
+$cc test/appmacfront.cpp appmacfiles.cpp fclip.cpp -o out/appmacfront-test
+node test/appmacfront.js out/appmacfront-test
 test/mac-drop-wire.sh
+$cc test/appmachelper.cpp appmachelper.cpp helper.cpp child.cpp usbadb.cpp program.cpp places.cpp disk.cpp loop.cpp -o out/appmachelper-test -lcrypto -lpthread
+node test/appmachelper.js out/appmachelper-test
+$cc test/appmacsystem.cpp appmacsystem.cpp -o out/appmacsystem-test
+node test/appmacsystem.js out/appmacsystem-test
 test/mac-drag.sh
 # As many at a time as there are processors: all at once takes more memory than there is.
 cargo build --quiet --release --manifest-path ../tdfast/Cargo.toml # the lane's lines, for kvm-test
@@ -221,7 +227,7 @@ case "${2:-2}" in 2) out/kvminput-test || bad=1; TWINDESK_LANE_LOSS=0.1 out/kvmi
   part "node test/machine.js out/machine-test" "node test/fullkvmd.js out/fullkvmd-test" "node test/applockprompt.js out/applockprompt-test" # whole programs
   part "node test/webhost.js out/webhost-test"
   part "node test/link.js out/guest-test $n" "node test/discovery.js out/finder-test $n" # by a real clock, with many at once: not beside the others
-  part "node test/loopback.js out/loopback-test $n" "sh test/lane.sh $seed" "node test/links.js out/keeper-test $n" "node test/hub.js out/hub-test - $n" "node test/maclink.js out/solo-test $n" "node test/ble.js out/ble-test 300 $n" "node test/netlink.js out/netlink-test 5000 $n" "node test/pcscreen.js out/pcscreen-test $n";; esac
+  part "node test/loopback.js out/loopback-test $n" "sh test/lane.sh $seed" "node test/links.js out/keeper-test $n" "node test/hub.js out/hub-test - $n" "node test/hub.js out/hub-test - ${n:-7} mac" "node test/maclink.js out/solo-test $n" "node test/ble.js out/ble-test 300 $n" "node test/netlink.js out/netlink-test 5000 $n" "node test/pcscreen.js out/pcscreen-test $n";; esac
 case "${2:-3}" in 3) part out/watchdog-test "node test/turn.js out/turn-test 200 $n" "node test/wifi.js out/wifi-test 60 $n" "node test/wifiwin.js out/wifiwin-test 600 $n" "node test/adb.js out/adb-test $n" "node test/scrcpy.js out/scrcpy-test 80 $n" "node test/oneport.js out/host-test" "node test/oneport.js out/meshhost-test '' mesh" "node test/server.js out/host-test" "node test/meshserver.js out/meshhost-test '' $n";; esac
 case "${2:-4}" in 4) test/files.sh "$seed" || bad=1;; esac
 exit ${bad:-0}

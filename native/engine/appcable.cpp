@@ -31,6 +31,7 @@ AppCable::AppCable(Loop &loop, Net *net, std::shared_ptr<AppAndroid::Shared> sha
   if (const char *const preview = getenv("TWINDESK_PREVIEW"); preview && *preview) w.app += ".preview";
   wired_ = std::make_unique<Wired>(loop, std::move(w), &hop_);
   usb_.onChange = [this](bool) { wired_->poll(); };
+  if (h_.watch) watched_ = h_.watch(usb_);
   adb->track().onChange = [this] { wired_->poll(); };
 
   name_ = h_.name();

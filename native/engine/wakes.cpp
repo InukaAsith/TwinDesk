@@ -59,6 +59,9 @@ std::vector<S> Wake::ownMacs() { // of the interfaces we are reachable on
   const auto add = [&](const uint8_t *b) {
     char t[18];
     snprintf(t, sizeof t, "%02x:%02x:%02x:%02x:%02x:%02x", b[0], b[1], b[2], b[3], b[4], b[5]);
+    #ifdef __APPLE__ // what macOS says to those it doesn't tell
+    if (S(t) == "02:00:00:00:00:00") return;
+#endif
     if (const S m = t; m != "00:00:00:00:00:00" && std::find(l.begin(), l.end(), m) == l.end()) l.push_back(m);
   };
 #ifdef _WIN32
