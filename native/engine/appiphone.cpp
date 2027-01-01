@@ -12,6 +12,11 @@ constexpr bool kWin = true;
 #else
 constexpr bool kWin = false;
 #endif
+#ifdef __APPLE__
+constexpr bool kMac = true; // its helper finds an iPhone that's connected by itself; no contacts, texts or call sound here
+#else
+constexpr bool kMac = false;
+#endif
 constexpr const char *kAny = "000000000000"; // Windows: whichever iPhone is paired
 
 } // namespace
@@ -22,7 +27,7 @@ AppIphone::AppIphone(AppPart part, AppCallWin &window, std::string &no, Hooks h)
   a.helper = helper;
   a.notif = [this](const Json &n) {
     const auto c = p_.peer();
-    h_.notif(n, c ? c->name : "iPhone");
+    h_.notif(n, c && !(kMac && p_.to) ? c->name : "iPhone");
   };
   a.call = [this] { if (calls_) calls_->ring(); };
   a.change = [this] {
@@ -32,7 +37,7 @@ AppIphone::AppIphone(AppPart part, AppCallWin &window, std::string &no, Hooks h)
   };
   a.save = [this](const Json &d) { if (s_["dev"].text() != d.text()) keep("dev", d); };
   a.key = [] { return randomHex(8); };
-  a.windows = kWin;
+  a.windows = kWin, a.selfRetry = kMac;
   ancs_ = std::make_unique<Ancs>(p_.loop, s_, std::move(a));
 
   const auto name = [this] { return ancs_->deviceName().empty() ? std::string("iPhone") : ancs_->deviceName(); };
@@ -50,17 +55,17 @@ AppIphone::AppIphone(AppPart part, AppCallWin &window, std::string &no, Hooks h)
     });
   };
   book_ = std::make_unique<AncsBook>(p_.loop, std::move(b));
-  ancs_->book = book_.get();
+  if (!kMac) ancs_->book = book_.get();
   AncsText::Hooks t;
   t.helper = helper, t.name = name, t.addr = addr, t.contacts = [this] { return book_->contacts(); };
   text_ = std::make_unique<AncsText>(p_.loop, ancs_->log, std::move(t));
-  ancs_->text = text_.get();
+  if (!kMac) ancs_->text = text_.get();
 
   AncsCalls::Hooks c;
   c.on = [this] { return s_["talk"].yes(); }, c.rings = [this] { return s_["ring"].yes(); };
   c.picks = [this] { return Json{{"mic", s_["mic"].s()}, {"out", s_["out"].s()}}; };
-  c.audio = [this, picks = c.picks](PhoneHub::AudioHooks x) { return appCallAudio(p_, std::move(x), true, picks, no_); };
-  c.canPick = !kWin;
+  if (!kMac) c.audio = [this, picks = c.picks](PhoneHub::AudioHooks x) { return appCallAudio(p_, std::move(x), true, picks, no_); };
+  c.canPick = !kWin && !kMac;
   if (kWin) {
     c.soundSettings = [this] { h_.openUrl("ms-settings:sound"); };
     c.bridge = [this](std::function<void()> change) -> std::unique_ptr<AncsCalls::Bridge> {
@@ -92,7 +97,7 @@ AppIphone::AppIphone(AppPart part, AppCallWin &window, std::string &no, Hooks h)
   q.mode = [this] { return s_["mode"].s(); };
   q.send = [this](const AncsApp::Peer &to, const Json &m) { if (const auto x = peers_.find(to.id); x != peers_.end() && x->second.session == to.session) tell(to.id, m); };
   app_ = std::make_unique<AncsApp>(*ancs_, std::move(q));
-  ancs_->app = app_.get();
+  if (!kMac) ancs_->app = app_.get();
 
   const std::weak_ptr<bool> alive = alive_;
   p_.helper.onReady.push_back([this, alive] { if (alive.lock()) ancs_->up(); });
@@ -103,6 +108,7 @@ AppIphone::AppIphone(AppPart part, AppCallWin &window, std::string &no, Hooks h)
     else if (e.rfind("pbap.", 0) == 0) book_->event(e, m);
     else if (e.rfind("map.", 0) == 0) text_->event(e, m);
   });
+  if (kMac) ancs_->device("00000000-0000-0000-0000-000000000000"); // no one's: the helper knows which
   nigh();
 }
 AppIphone::~AppIphone() {
@@ -116,10 +122,10 @@ std::string AppIphone::address() const {
   const std::string &dev = s_["dev"]["addr"].s(), mine = kWin ? "" : h_.address();
   return !mine.empty() ? mine : !dev.empty() ? dev : kWin ? kAny : "";
 }
-void AppIphone::nigh() { ancs_->device(address()); }
+void AppIphone::nigh() { if (!kMac) ancs_->device(address()); }
 
 void AppIphone::welcome(const AppPeer &c) {
-  if (c.os != "ios") return;
+  if (c.os != "ios" || kMac) return;
   closed(c.deviceId);
   app_->client(peers_[c.deviceId] = {c.deviceId, ++session_}, c.os);
 }

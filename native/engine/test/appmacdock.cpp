@@ -18,6 +18,7 @@ int main(int argc, char **argv) {
     const mac::Dock::App a{m["id"].s(), m["name"].s(), m["icon"].s()};
     if (op == "bundle") out = f.bundle(a, m["keep"].yes());
     else if (op == "sweep") out = f.sweep({});
+    else if (op == "services") out = mac::services(argv[1]);
     else if (op == "url") out = mac::Dock::url(m["dir"].s());
     else if (op == "paths") { out = Json::List{}; for (const std::string &p : mac::Dock::paths(m["text"].s())) out.push(p); }
     else if (op == "link") {
