@@ -26,6 +26,8 @@ public:
     std::function<std::string()> address, transport, peerOs, peerName;
     std::function<void(const Json &)> send;
     std::function<PcScreen::Config()> config;
+    std::function<bool()> viaRtc; // what's shown here comes through WebRTC (Receive screen's own). May be missing
+    std::function<void(std::function<void(bool)>)> field; // has a text field of this computer the keys? It answers, or not at all. May be missing
     std::function<void()> change;
     // These may be missing.
     std::function<const void *()> screenSocket; // sender.h
@@ -157,6 +159,8 @@ private:
   std::map<int, Sending> windows_; // what sends through WebRTC, and apps' windows either way, by session
   bool live_ = false, audio_ = false; // audio_: the screen that comes has sound
   bool windowsTds_ = false;
+  PcScreen::Config config() const; // `config`, and what the viewer chose
+  bool wantsRtc_ = false; // the viewer chose WebRTC (its screen.policy)
   bool noTds_ = false; // its packets don't get through here: WebRTC until the next session, or another way to it
   int64_t broke_ = 0; // when its line broke last, after it had come up
   Json out_, in_; // the last stats

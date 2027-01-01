@@ -255,7 +255,6 @@
   "Has sent notifications": "Надіслав повідомлення",
   "Help and feedback": "Допомога та відгуки",
   "Hide": "Сховати",
-  "Hide keyboard": "Сховати клавіатуру",
   "Hide the message text": "Приховати текст повідомлення",
   "High": "Високий",
   "History": "Історія",
@@ -1858,5 +1857,10 @@
   "Open TwinDesk on the other device, on this network or in Bluetooth range": "Відкрийте TwinDesk на іншому пристрої в цій мережі або в зоні дії Bluetooth",
   "Phones": "Телефони",
   "Phones, tablets and TVs nearby can find this one": "Телефони, планшети й телевізори поруч можуть знайти цей пристрій",
-  "Your launcher may take a moment to show it, or put it back in the app list": "Лаунчер може показати її не одразу або повернути до списку програм"
+  "Your launcher may take a moment to show it, or put it back in the app list": "Лаунчер може показати її не одразу або повернути до списку програм",
+  "Comes up by itself when you tap a text field. Needs TwinDesk 4 on {name}.": "",
+  "Keyboard for text fields": "",
+  "Lies beside the pointer, with two buttons and a wheel. Slide it to move the pointer.": "",
+  "On-screen mouse": "",
+  "TdStream is the fastest. Where it can’t get through, WebRTC takes over.": ""
 }

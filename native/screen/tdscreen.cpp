@@ -95,6 +95,7 @@ public:
     o.display = uint32_t(m["display"].num());
     o.x = m["x"].i(), o.y = m["y"].i(), o.w = m["w"].i(), o.h = m["h"].i();
     o.width = m["width"].i(), o.height = m["height"].i(), o.fps = std::clamp(m["fps"].i(60), 1, 240), o.h265 = m["h265"].yes() && !m["kdeParent"];
+    o.capture = m["capture"].s();
     o.portal = m["portal"].s(), o.picked = m["sourceId"].s(); // Wayland's
     if (m["t"].is("start")) {
       o.follow = true;
@@ -147,7 +148,7 @@ public:
     if (line_.dead(line)) return fail("line", line_.up ? "the other side has gone" : "the line didn’t come up");
     if (!live_ && line_.up && st.encoded) live_ = true, tell({{"say", "live"}});
     if (live_ && ++ticks_ % 10 == 0)
-      tell({{"say", "stats"}, {"captured", st.captured}, {"encoded", st.encoded}, {"left", st.left}, {"encodeMs", st.encodeMs}, {"hardware", st.hardware}, {"codec", st.codec == 2 ? "H.265" : "H.264"},
+      tell({{"say", "stats"}, {"captured", st.captured}, {"encoded", st.encoded}, {"left", st.left}, {"encodeMs", st.encodeMs}, {"hardware", st.hardware}, {"how", st.how}, {"codec", st.codec == 2 ? "H.265" : "H.264"},
         {"mbps", line.rate / 1e6}, {"rtt", line.rtt_ms}, {"loss", line.loss}, {"restarts", double(line.restarts)}, {"paused", double(line.paused_ms)}, {"width", st.width}, {"height", st.height}});
   }
 

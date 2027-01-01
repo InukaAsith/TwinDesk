@@ -36,6 +36,7 @@ struct ShareOptions {
   uint64_t window = 0;
   std::shared_ptr<Grab> grab;
   bool follow = false;
+  std::string capture; // Windows, a monitor: wgc, dda, else as it goes best
 };
 
 struct ShareStats {
@@ -44,6 +45,7 @@ struct ShareStats {
   bool hardware = false;
   uint8_t codec = 0;
   int width = 0, height = 0; // a window's, which has its own
+  const char *how = ""; // Windows: what it's captured with
 };
 
 class Share {

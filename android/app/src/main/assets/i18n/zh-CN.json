@@ -254,7 +254,6 @@
   "Has sent notifications": "发送过通知",
   "Help and feedback": "帮助与反馈",
   "Hide": "隐藏",
-  "Hide keyboard": "隐藏键盘",
   "Hide the message text": "隐藏消息内容",
   "High": "高",
   "History": "历史记录",
@@ -1858,5 +1857,10 @@
   "Open TwinDesk on the other device, on this network or in Bluetooth range": "在此网络中或蓝牙范围内的另一台设备上打开 TwinDesk",
   "Phones": "手机",
   "Phones, tablets and TVs nearby can find this one": "附近的手机、平板和电视可以找到此设备",
-  "Your launcher may take a moment to show it, or put it back in the app list": "启动器可能需要片刻才能显示，或将其放回应用列表"
+  "Your launcher may take a moment to show it, or put it back in the app list": "启动器可能需要片刻才能显示，或将其放回应用列表",
+  "Comes up by itself when you tap a text field. Needs TwinDesk 4 on {name}.": "",
+  "Keyboard for text fields": "",
+  "Lies beside the pointer, with two buttons and a wheel. Slide it to move the pointer.": "",
+  "On-screen mouse": "",
+  "TdStream is the fastest. Where it can’t get through, WebRTC takes over.": ""
 }

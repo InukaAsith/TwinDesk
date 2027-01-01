@@ -254,7 +254,6 @@
   "Has sent notifications": "اعلان ارسال کرده است",
   "Help and feedback": "راهنما و بازخورد",
   "Hide": "پنهان کردن",
-  "Hide keyboard": "پنهان کردن صفحه‌کلید",
   "Hide the message text": "پنهان کردن متن پیام",
   "High": "زیاد",
   "History": "تاریخچه",
@@ -1858,5 +1857,10 @@
   "Open TwinDesk on the other device, on this network or in Bluetooth range": "TwinDesk را در دستگاه دیگر، در همین شبکه یا در محدودهٔ بلوتوث باز کنید",
   "Phones": "تلفن‌ها",
   "Phones, tablets and TVs nearby can find this one": "تلفن‌ها، تبلت‌ها و تلویزیون‌های نزدیک می‌توانند این دستگاه را پیدا کنند",
-  "Your launcher may take a moment to show it, or put it back in the app list": "شاید لانچر کمی طول بکشد تا آن را نشان دهد، یا آن را به فهرست برنامه‌ها برگرداند"
+  "Your launcher may take a moment to show it, or put it back in the app list": "شاید لانچر کمی طول بکشد تا آن را نشان دهد، یا آن را به فهرست برنامه‌ها برگرداند",
+  "Comes up by itself when you tap a text field. Needs TwinDesk 4 on {name}.": "",
+  "Keyboard for text fields": "",
+  "Lies beside the pointer, with two buttons and a wheel. Slide it to move the pointer.": "",
+  "On-screen mouse": "",
+  "TdStream is the fastest. Where it can’t get through, WebRTC takes over.": ""
 }

@@ -90,7 +90,7 @@ Json pageState(const Json &s, const Json &file, const Json &permissions, const J
   if (target.empty()) target = first;
   const Json &sh = file["sharing"];
   const bool on = pc["mode"].is("extend") || pc["mode"].is("mirror");
-  o.set("sharing", Json{{"on", on}, {"audio", sh["audio"].yes()}, {"remote", !sh["remote"].is(false)}, {"pace", sh["pace"]}, {"codec", sh["codec"]}, {"fps", sh["fps"]}, {"displayId", sh["displayId"]},
+  o.set("sharing", Json{{"on", on}, {"audio", sh["audio"].yes()}, {"remote", !sh["remote"].is(false)}, {"pace", sh["pace"]}, {"codec", sh["codec"]}, {"webrtc", sh["webrtc"].yes()}, {"ways", true}, {"fps", sh["fps"]}, {"displayId", sh["displayId"]},
     {"bitrateMbps", file["bitrateMbps"]}, {"streamMaxHeight", file["streamMaxHeight"]}, {"displays", list}, {"targetId", number(target)},
     {"virtual", over(file["virtual"], Json{{"active", !virtualId.empty()}, {"error", virtualError.empty() ? Json() : Json(virtualError)}})}});
   if (extras) o.ref("sharing").set("virtuals", extras), o.ref("sharing").set("virtualsMax", kMaxExtra);
@@ -185,7 +185,7 @@ std::optional<std::vector<Call>> asked(const std::string &name, const Json &a, c
   if (name == "setScreenSound") return one("setPcScreen", Json{{"sound", a.yes()}});
   if (name == "setSharingOpts") {
     L l;
-    if (const Json p = some({{"remote", "remote"}, {"codec", "codec"}, {"fps", "fps"}}); !p.map().empty()) l.push_back(Call{"setPcScreen", p});
+    if (const Json p = some({{"remote", "remote"}, {"codec", "codec"}, {"webrtc", "webrtc"}, {"fps", "fps"}}); !p.map().empty()) l.push_back(Call{"setPcScreen", p});
     if (a.has("pace")) l.push_back(Call{"setMonitor", Json{{"pacing", a["pace"]}}});
     return l;
   }
@@ -195,7 +195,7 @@ std::optional<std::vector<Call>> asked(const std::string &name, const Json &a, c
   if (name == "setReceive") {
     L l;
     for (const char *k : {"on", "fullScreen", "input"}) if (a[k].kind() == Json::Bool) l.push_back(kept("receive", k, a[k]));
-    if (const Json p = some({{"framegen", "framegen"}, {"bar", "bar"}}); !p.map().empty()) l.push_back(Call{"setMonitor", p});
+    if (const Json p = some({{"framegen", "framegen"}, {"bar", "bar"}, {"webrtc", "webrtc"}}); !p.map().empty()) l.push_back(Call{"setMonitor", p});
     return l;
   }
   // Connection

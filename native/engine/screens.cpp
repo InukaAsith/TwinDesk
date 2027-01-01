@@ -112,7 +112,7 @@ bool Screens::ours(const Json &m) {
 }
 
 void Screens::welcome() {
-  noTds_ = windowsTds_ = false, broke_ = 0;
+  noTds_ = windowsTds_ = wantsRtc_ = false, broke_ = 0;
   pcScreen_.welcome();
   screen_.welcome();
   pcScreen_.sendState();
@@ -126,8 +126,21 @@ void Screens::closed() {
   look_.gone(), relook();
 }
 
+PcScreen::Config Screens::config() const {
+  PcScreen::Config c = on_.config();
+  if (wantsRtc_) c.webrtc = true;
+  return c;
+}
+
 void Screens::message(const Json &m, const void *ws) {
   const Json &t = m["t"];
+  if (t.is("screen.policy")) wantsRtc_ = m["webrtc"].yes();
+  if (t.is("screen.field")) { // after a tap there: whether its keyboard is to come up
+    if (on_.field && pcScreen_.mode() != "off" && on_.inputAllowed && on_.inputAllowed()) on_.field([this, alive = alive_, n = m["n"]](bool text) {
+      if (*alive && on_.connected()) on_.send({{"t", "screen.field"}, {"n", n}, {"text", text}});
+    });
+    return;
+  }
   if (t.is("tds.offer")) return offer(m);
   if (t.is("tds.answer") || t.is("tds.leave")) {
     if (const auto w = windows_.find(m["session"].i()); w != windows_.end() && !w->second.key.empty()) {
@@ -144,7 +157,7 @@ void Screens::message(const Json &m, const void *ws) {
     return;
   }
   if (t.is("tds.leave")) {
-    if (sending_ && m["session"].is(sending_)) ended(sending_, "failed", "The other device doesn’t get the picture", m["why"] && noWay(live_));
+    if (sending_ && m["session"].is(sending_)) ended(sending_, "failed", "The other device doesn’t get the picture", m["why"].is("webrtc") ? (wantsRtc_ = true) : m["why"] && noWay(live_));
     return;
   }
   if (t.is("tds.stop")) {
@@ -171,7 +184,7 @@ PcScreen::Hooks Screens::pcScreenHooks() {
 #ifdef __APPLE__
   h.touch = false;
 #endif
-  h.connected = on_.connected, h.transport = on_.transport, h.peerOs = on_.peerOs, h.send = on_.send, h.config = on_.config, h.log = on_.log;
+  h.connected = on_.connected, h.transport = on_.transport, h.peerOs = on_.peerOs, h.send = on_.send, h.config = [this] { return config(); }, h.log = on_.log;
   h.inputAllowed = [this] { return !on_.inputAllowed || on_.inputAllowed(); };
   h.inputRelease = [this] { if (on_.inputRelease) on_.inputRelease(); };
   h.input = [this](const Json &m, const ScreenRect &r) { if (on_.input) on_.input(m, r); };
@@ -217,10 +230,10 @@ PcScreen::Hooks Screens::pcScreenHooks() {
 int Screens::start(const PcScreen::Start &o) {
   live_ = false;
   out_ = Json();
-  if (noTds_ || !on_.tds() || on_.config().webrtc) { // an older TwinDesk, a phone or a browser, no way for TdStream, or chosen so: WebRTC
+  if (noTds_ || !on_.tds() || config().webrtc) { // an older TwinDesk, a phone or a browser, no way for TdStream, or chosen so: WebRTC
     rect_ = o.rect;
     Json opts{{"sourceId", o.sourceId}, {"width", o.width}, {"height", o.height}, {"detailSource", o.detailWidth > 0 ? Json{{"width", o.detailWidth}, {"height", o.detailHeight}} : Json()},
-      {"mbps", o.mbps}, {"fps", o.fps}, {"steady", o.steady}, {"audio", false}, {"audioLabel", o.audioLabel}, {"offer", Json{{"kind", "screen"}, {"width", o.width}, {"height", o.height}}}};
+      {"mbps", o.mbps}, {"fps", o.fps}, {"steady", o.steady}, {"audio", false}, {"audioLabel", o.audioLabel}, {"capture", on_.config().capture}, {"offer", Json{{"kind", "screen"}, {"width", o.width}, {"height", o.height}}}};
     sending_ = 0;
     return sender_.start(opts);
   }
@@ -236,7 +249,7 @@ int Screens::start(const PcScreen::Start &o) {
     [this, s, alive = alive_] { // it ended by itself: the capture broke
       loop_.post([this, s, alive] { if (*alive) ended(s, live_ ? "ended" : "failed", "Capturing: it stopped"); });
     });
-  Json m{{"op", "share"}, {"key", key}, {"width", o.width}, {"height", o.height}, {"fps", o.fps}, {"mbps", o.mbps}, {"h265", true}, {"strict", true},
+  Json m{{"op", "share"}, {"key", key}, {"width", o.width}, {"height", o.height}, {"fps", o.fps}, {"mbps", o.mbps}, {"h265", screencodec::mode(on_.config().codec) != "h264"}, {"capture", on_.config().capture}, {"strict", true},
     {"x", o.rect.x}, {"y", o.rect.y}, {"w", o.rect.w}, {"h", o.rect.h}};
   if (audio) m.set("audioLabel", o.audioLabel);
   source(m, o.sourceId);
@@ -274,7 +287,7 @@ void Screens::stats(int s, const Json &m) {
   char b[240];
   if (!was) minute_ = {loop_.now(), m};
   if (!was) {
-    snprintf(b, sizeof b, "TdStream %d: %s in %s, %dx%d, %.1f ms a picture, %.1f ms there and back", s, m["codec"].s().c_str(), m["hardware"].yes() ? "hardware" : "software", size_.first, size_.second, m["encodeMs"].num(), m["rtt"].num());
+    snprintf(b, sizeof b, "TdStream %d: %s in %s%s%s, %dx%d, %.1f ms a picture, %.1f ms there and back", s, m["codec"].s().c_str(), m["hardware"].yes() ? "hardware" : "software", m["how"].s().empty() ? "" : ", by ", m["how"].c(), size_.first, size_.second, m["encodeMs"].num(), m["rtt"].num());
     on_.log(b);
   } else if ((more("restarts") > 0 || more("paused") > 0) && ++told_ <= 200) {
     snprintf(b, sizeof b, "TdStream %d: %.0f new starts, paused for %.0f ms, %.1f Mbps, %.1f%% lost, %.1f ms there and back", s, more("restarts"), more("paused"), m["mbps"].num(), m["loss"].num() * 100, m["rtt"].num());
@@ -323,7 +336,7 @@ void Screens::stop(int s, bool tell) {
 // ---- apps' windows, as the screen: TdStream, and WebRTC where it finds no way ----
 
 int Screens::window(const Json &opts) {
-  if (!windowsTds_ || noTds_ || !on_.tds() || on_.config().webrtc) return sender_.start(opts);
+  if (!windowsTds_ || noTds_ || !on_.tds() || config().webrtc) return sender_.start(opts);
   const int s = sender_.start(opts, 0, false);
   toWin(windowStart(s, opts));
   return s;
@@ -455,7 +468,7 @@ Screen::Hooks Screens::screenHooks() {
     return Screen::Hooks::Full{int(m["width"].num()) / 2 * 2, int(m["height"].num()) / 2 * 2, m["scale"].num(1)};
   };
 #endif
-  h.place = on_.place, h.follows = on_.follows;
+  h.place = on_.place, h.follows = on_.follows, h.webrtc = on_.viaRtc;
   return h;
 }
 
@@ -633,6 +646,7 @@ void Screens::viewerSaid(const Json &m) {
 void Screens::offer(const Json &m) {
   if (!session(m) || !port(m) || !isHex(m["key"].s(), 64)) return;
   if (!viewer_) return on_.send({{"t", "tds.leave"}, {"session", m["session"]}}); // closed meanwhile
+  if (on_.viaRtc && on_.viaRtc()) return on_.send({{"t", "tds.leave"}, {"session", m["session"]}, {"why", "webrtc"}}); // it didn't take it from our screen.policy
   watched_ = m["session"].i(), watching_ = in_ = Json(), audio_ = m["audio"].yes();
   applyAudio();
   look_.offer(), relook();

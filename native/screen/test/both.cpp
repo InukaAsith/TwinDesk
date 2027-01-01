@@ -54,6 +54,9 @@ int main(int, char **argv) {
     s.inputAllowed = [] { return true; };
     s.input = [&](const Json &m, const ScreenRect &) { say(Json::List{"input", m}); };
     s.config = [&] { return cfg; };
+    bool viaRtc = false; // Receive screen's own
+    s.viaRtc = [&] { return viaRtc; };
+    s.field = [](std::function<void(bool)> fn) { fn(true); };
     s.windowState = [&](int n, const std::string &status, const std::string &error) { say(Json::List{"window", Json{{"session", n}, {"status", status}, {"error", error}}}); };
     s.windowStats = [&](int, const Json &m) { say(Json::List{"window", m}); };
     std::string kdeCapture;
@@ -142,6 +145,7 @@ int main(int, char **argv) {
           if (m.has("mute")) mute = m["mute"].yes(), screens->applyAudio();
           if (m.has("steady")) cfg.steady = m["steady"].yes();
           if (m.has("webrtc")) cfg.webrtc = m["webrtc"].yes();
+          if (m.has("viaRtc")) viaRtc = m["viaRtc"].yes(), screens->screen().wayChanged();
           screens->pcScreen().apply();
         }
         else if (op == "window") kdeCapture = m["o"]["kdeCapture"].s(), say(Json::List{"started", screens->window(m["o"])});

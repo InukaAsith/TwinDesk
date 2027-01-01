@@ -34,8 +34,8 @@ async function one(multi, port) {
       ok(s.smb && !('secret' in s.smb), s.smb);
     });
     await step(what + 'its switches are kept as the Mac has them', async () => {
-      send(x, 'setDisplayMode', 'mirror'), send(x, 'setSharingOpts', { fps: 30 }), send(x, 'setApps', { offer: false }), send(x, 'setFiles', { dragEdge: false });
-      await until('kept', () => { const k = kept(); return k.virtual.enabled === false && k.sharing.fps === 30 && k.apps.offer === false && k.files.dragEdge === false; }, 5000).catch(() => { throw new Error(JSON.stringify([kept().virtual, kept().sharing, kept().apps, kept().files])); });
+      send(x, 'setDisplayMode', 'mirror'), send(x, 'setSharingOpts', { fps: 30, codec: 'h265', webrtc: true }), send(x, 'setApps', { offer: false }), send(x, 'setFiles', { dragEdge: false });
+      await until('kept', () => { const k = kept(); return k.virtual.enabled === false && k.sharing.fps === 30 && k.sharing.codec === 'h265' && k.sharing.webrtc === true && k.apps.offer === false && k.files.dragEdge === false; }, 5000).catch(() => { throw new Error(JSON.stringify([kept().virtual, kept().sharing, kept().apps, kept().files])); });
       ok(!('pcScreen' in kept()) && !('monitor' in kept()), Object.keys(kept()));
       await until('shown', () => x.state.displayMode === 'mirror' && x.state.sharing.fps === 30, 5000);
     });
