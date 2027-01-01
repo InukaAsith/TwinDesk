@@ -107,6 +107,8 @@ pub struct Sender {
     empty: u64,      // when the line was last seen without a queue
     drain: Option<u64>, // nothing new until it's empty: since when
     asked: u64,      // when a picture was last asked for
+    /// No more pictures a second than this: the viewer's decoder manages no more. Each gets the bytes of those left out.
+    pub most: f64,
     news: u64,       // when a packet was last heard of
     flow: f64,       // what came in the last moments
     shake: f64,      // µs a trip differs from the one before it, on average
@@ -162,6 +164,7 @@ impl Sender {
             empty: 0,
             drain: None,
             asked: 0,
+            most: f64::MAX,
             news: 0,
             flow: 0.0,
             shake: 0.0,
@@ -213,7 +216,7 @@ impl Sender {
             return None;
         }
         // Less than a packet a picture is all heads and repairs: fewer pictures then, each of them worth looking at.
-        let gap = self.interval().max(LEAST * 8.0 * (1.0 + self.overhead) / self.rate * 1e6);
+        let gap = self.interval().max(1e6 / self.most).max(LEAST * 8.0 * (1.0 + self.overhead) / self.rate * 1e6);
         if gap > self.interval() && (now as f64) < self.asked as f64 + gap - self.interval() * 0.5 {
             return None;
         }

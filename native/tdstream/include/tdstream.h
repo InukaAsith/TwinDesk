@@ -45,6 +45,8 @@ void tds_key(tds *s);
 /* sharer, before the first picture: every time the viewer has to start over it gets a key frame, also when the encoder is busy
  * as it asks. Without it such a wish is mostly lost: fewer key frames, and now and then a longer wait for one. */
 void tds_strict(tds *s);
+/* sharer: no more pictures a second than this (0: as many as there are), each as much larger: the viewer's decoder is behind */
+void tds_fps(tds *s, double most);
 void tds_sound(tds *s, const uint8_t *opus, size_t len);
 
 /* both: 0 if too long (128 and 900 bytes) or the other side is gone: send it over the session */

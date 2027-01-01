@@ -303,6 +303,13 @@ pub unsafe extern "C" fn tds_strict(s: *mut Tds) {
 }
 
 #[no_mangle]
+pub unsafe extern "C" fn tds_fps(s: *mut Tds, most: f64) {
+    if let Side::Sharer(x, _) = &mut (*s).s.lock().side {
+        x.most = if most.is_finite() && most >= 1.0 { most } else { f64::MAX };
+    }
+}
+
+#[no_mangle]
 pub unsafe extern "C" fn tds_key(s: *mut Tds) {
     let s = &(*s).s;
     let mut e = s.lock();
