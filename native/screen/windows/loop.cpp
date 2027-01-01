@@ -7,6 +7,16 @@
 #include <mmsystem.h>
 
 // "pen" after "window": a pen of Windows' own making over it, and what it says of that: 0 when it's all there.
+// What Windows says of it, as the window's thread gets it.
+LRESULT CALLBACK penSeen(int code, WPARAM gone, LPARAM l) {
+  const MSG &m = *reinterpret_cast<const MSG *>(l);
+  if (code == HC_ACTION && gone == PM_REMOVE && ((m.message >= 0x0245 && m.message <= 0x0257) || m.message == WM_LBUTTONDOWN || m.message == WM_LBUTTONUP || m.message == WM_RBUTTONDOWN)) {
+    POINTER_PEN_INFO i{};
+    const bool pen = m.message >= 0x0245 && GetPointerPenInfo(GET_POINTERID_WPARAM(m.wParam), &i);
+    printf("pen: says %04x%s flags %x pen %x mask %x p %u change %d at %ld\n", m.message, pen ? "" : " (none)", unsigned(i.pointerInfo.pointerFlags), unsigned(i.penFlags), unsigned(i.penMask), i.pressure, int(i.pointerInfo.ButtonChangeType), i.pointerInfo.ptPixelLocation.x);
+  }
+  return CallNextHookEx(nullptr, code, gone, l);
+}
 struct PenTry {
   std::mutex m;
   std::vector<td::Hand> heard;
@@ -22,6 +32,7 @@ struct PenTry {
       const HWND w = FindWindowW(nullptr, L"TdStream");
       const auto pen = CreateSyntheticPointerDevice(PT_PEN, 1, POINTER_FEEDBACK_NONE);
       if (!w || !pen) return void(printf("pen: no %s (%lu)\n", w ? "pen" : "window", GetLastError()));
+      const HHOOK hook = SetWindowsHookExW(WH_GETMESSAGE, penSeen, nullptr, GetWindowThreadProcessId(w, nullptr));
       SetWindowPos(w, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE);
       RECT r{};
       GetWindowRect(w, &r);
@@ -44,6 +55,7 @@ struct PenTry {
       }
       if (failed) printf("pen: %d not taken (%lu)\n", failed, GetLastError());
       DestroySyntheticPointerDevice(pen);
+      UnhookWindowsHookEx(hook);
     });
   }
   int said() {

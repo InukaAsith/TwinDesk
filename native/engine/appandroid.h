@@ -11,6 +11,7 @@
 #include "iosusb.h"
 #include "mirrorsave.h"
 #include "phonebridge.h"
+#include "phonekey.h"
 #include "phonehub.h"
 #include "phonemanage.h"
 #include "phonepicture.h"
@@ -37,6 +38,7 @@ public:
     std::function<std::string(const std::string &id)> wired; // its serial on the USB cable its session goes through, or ""
     std::function<std::weak_ptr<AppPhone::Tray>(AppPhone::Tray::Window)> tray; // the strip of files of one of its windows
     std::string version;
+    std::string self; // this computer's id
     // Several devices (iosmesh.h, androidrelay.h). May be missing.
     std::function<Json(const std::string &phone)> cable; // whose cable a phone is on: {relay: {host, id, os}} or {udid, control}
     std::function<void(const std::string &udid)> usbScreen; // its window opens here: there's one stream for each
@@ -146,6 +148,7 @@ private:
   Adb *const adb_;
   AdbUse *const use_;
   NativeScreens natives_;
+  std::unique_ptr<PhoneKey> finger_; // Windows Hello opens it
   std::unique_ptr<PhoneBridge> bridge_;
   std::unique_ptr<PhoneViews> views_;
   std::unique_ptr<AdbQr> code_;

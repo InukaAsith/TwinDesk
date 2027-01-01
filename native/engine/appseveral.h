@@ -22,6 +22,7 @@ public:
     std::function<void()> change, request, requestDone; // the pages; a code to compare; a QR code's pairing went through
     std::function<void(const std::string &)> log, listenError;
     std::function<void()> listening;
+    std::function<bool()> onePort; // everything through the session's (oneport.h); may be missing
     std::function<Json(const std::string &id)> resolve; // where discovery sees it
     std::function<std::vector<std::string>()> addresses;
     std::function<bool(const Json &nonce)> qr, cable; // cable: a phone's on ours, may be missing

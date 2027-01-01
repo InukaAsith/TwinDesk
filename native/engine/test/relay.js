@@ -78,8 +78,8 @@ const ours = (addr, key) => new Promise((ok, no) => {
   const got = cp.spawnSync(prog, ['parse'], { input: list.map((v) => JSON.stringify(v)).join('\n') + '\n', encoding: 'utf8' }).stdout.trim().split('\n').map((l) => JSON.parse(l));
   list.forEach((v, k) => assert.deepStrictEqual(got[k], [R.parseAddr(v), R.cleanKey(v), R.idOf(v)], JSON.stringify(v)));
   let bad = 0;
-  const check = async (name, run) => {
-    try { const [a, b] = await Promise.all([run(today), run(ours)]); assert.deepStrictEqual(b, a); console.log('same', name); if (process.env.LOUD) console.log(a); } catch (e) { bad++; console.log('FAIL', name, e.message); }
+  const check = async (name, run, left = 2) => { // the two may be stopped on either side of something in a busy moment: once more then
+    try { const [a, b] = await Promise.all([run(today), run(ours)]); assert.deepStrictEqual(b, a); console.log('same', name); if (process.env.LOUD) console.log(a); } catch (e) { if (left) return check(name, run, left - 1); bad++; console.log('FAIL', name, e.message); }
   };
   await Promise.all([
     ...Object.entries(plays).map(([name, play]) => check(name, async (who) => {

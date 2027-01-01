@@ -55,6 +55,7 @@
 #include "crypto.h"
 #include "deckhere.h"
 #include "discovery.h"
+#include "lanaddrs.h"
 #include "drivehost.h"
 #include "enginesview.h"
 #include "fclip.h"
@@ -285,7 +286,7 @@ private:
       return c ? c->name : thePeer(link_ ? link_->snapshot()["paired"] : Json(), guests())["name"].s();
     };
     h.connected = [this](const std::string &id) { return id.empty() ? bool(now()) : bool(who(id)); };
-    h.addresses = [] { return addresses(); };
+    h.addresses = [this] { return addresses(); };
     h.open = [this](const std::string &tab) { open(tab); };
     h.page = [this](const char *channel, const Json &v) { loaded_ ? page(channel, v) : void(phoneLink_ = v); };
     h.window = [this] { return win_; };
@@ -346,8 +347,10 @@ private:
     const fs::path program = app_ / ".." / "native" / "screen" / "out" / "tdscreen", helper = helperAt(app_ / ".." / "linux-helper" / "bin", "macshare-linuxhelper", "");
 #endif
     const ports::Set at = ports::of(settings_["app"]);
-    udp_ = at.udp;
+    udp_ = at.udp, one_ = at.one;
+    Lane::tcpOnly(one_ || settings_["app"]["inputProtocol"].is("tcp")); // read once, before any lane is there
     quiet_ = std::make_unique<Quiet>(loop_);
+    quiet_->keepPinging = [this] { return settings_["app"]["keepPinging"].yes(); };
     quiet_->verbose = [this](const char *tag, const std::string &x) { log_->more(tag, x); };
     Lane::verbose = [l = log_.get()](const std::string &x) { l->more("lane", x); };
 
@@ -366,7 +369,7 @@ private:
       if (name == "a2dp.state" && bt_) bt_->said(m["state"].s());
     });
     input_ = std::make_unique<RemoteInput>(RemoteInput::Hooks{[this] { return !settings_["pcScreen"].has("input") || settings_["pcScreen"]["input"].yes(); },
-      [this] { const auto c = who(inputFrom_); return c && c->os == "mac" && settings_["keys"]["swapCtrlCmd"].yes(); }, [this](const std::string &c, const Json &a) { kvm_->helper(c, a); }});
+      [this] { const auto c = who(inputFrom_); return c && c->os == "mac" && settings_["keys"]["swapCtrlCmd"].yes(); }, [this](const std::string &c, const Json &a) { kvm_->helper(c, a); }, multitouch()});
     pages_ = std::make_unique<Pages>(*window_, app_, [this] { return ++ids_; });
     known_.flickOff = off("edgeflick");
     hideShares(); // before the first window
@@ -813,7 +816,7 @@ private:
     plays_ = std::make_unique<AppPlays>(part(), AppPlays::Hooks{several_, [this] { return active(); }, [this] { return hub_ && hub_->quiet(); }});
     AppWake::Hooks h;
     h.several = several_;
-    h.address = [] { return addresses().at(0).s(); };
+    h.address = [this] { return addresses().at(0).s(); };
     h.sleep = [this](bool on) {
       if (several_) return mesh_->server().sleep(on);
       const std::string id = server_->sleep(on);
@@ -1018,7 +1021,9 @@ private:
     p.isWired = [this, qr = p.isQr](const Json &n) { return (cable_ && cable_->knows(n)) || qr(n); };
     p.consumeQr = [this] { qr_.clear(); };
     p.randomHex = randomHex;
-    p.welcome = [this](Json &w) { w.set("lan", addresses()), w.set("lanPort", server_->port()), w.set("relay", relay_->welcome()); };
+    p.welcome = [this](Json &w) { lanaddrs::welcome(w, server_->port()), w.set("relay", relay_->welcome()); };
+    p.onePort = [this] { return one_; };
+    if (one_) server_->onePort();
     pairing_ = std::make_unique<Pairing>(*server_, loop_, store_, Pairing::Host{device_["id"].s(), device_["name"].s(), me.fp, kOs, kWord}, p);
     out();
   }
@@ -1470,10 +1475,12 @@ private:
     h.log = [this](const std::string &x) { log(x); };
     h.listenError = [this](const std::string &e) { hostError_ = e, log("Can't listen: " + e), push(); };
     h.listening = [this, fp = me.fp] { listening(fp); };
+    h.onePort = [this] { return one_; };
     h.resolve = [this](const std::string &id) { return discovery_ ? discovery_->get(id) : Json(); };
-    h.addresses = [] {
+    h.addresses = [this] {
       std::vector<std::string> l;
-      for (const Iface &i : Ifaces::list()) l.push_back(i.address);
+      const Json a = addresses();
+      for (const Json &x : a.list()) l.push_back(x.s());
       return l;
     };
     h.net = &box_->net;
@@ -1491,6 +1498,7 @@ private:
     h.transport = [this](const std::string &id) { moved(id); };
     h.message = [this](const std::string &id, const Json &m, const void *sock) { message(m, sock, id); };
     mesh_ = std::make_unique<AppSeveral>(loop_, *quiet_, store_, std::move(o), std::move(h));
+    if (one_) mesh_->server().onePort();
     screenSet();
     layoutWatch_ = std::make_unique<plug::Watcher>(loop_, data_.u8string(), false, [this](const char *, const std::string &name) {
       if (name != "multi.json") return;
@@ -2954,6 +2962,7 @@ private:
       for (const auto &x : phones_) if (x.get() != me) x->android->settings();
     };
     AppAndroid::Hooks h;
+    h.self = device_["id"].s();
     h.popup = [this](const char *kind, const Json &text) { if (hud_) hud_->show(kind, text); };
     h.copied = [this, me](const std::string &text) {
       const Json m{{"t", "clip"}, {"text", text}};
@@ -3337,11 +3346,21 @@ private:
 
   // ---- what the pages show (main.js buildState) ----
 
-  static Json addresses() {
+  Json addresses() const { // the one the other device can reach comes first
+    const auto c = phoneNow();
+    std::string peer = c ? c->address : "";
+    if (peer.rfind("::ffff:", 0) == 0) peer.erase(0, 7);
+#ifdef _WIN32
+    const auto a = Ifaces::rankWindows(Ifaces::list(), peer);
+#else
+    std::ifstream f("/proc/net/route");
+    const auto a = Ifaces::rank(Ifaces::list(), peer, settings_["net"]["iface"].s(), Ifaces::defaultOne(std::string(std::istreambuf_iterator<char>(f), {}))); // #350
+#endif
     Json l = Json::List{};
-    for (const Iface &i : Ifaces::list()) l.push(i.address);
+    for (const std::string &x : a) l.push(x);
     return l;
   }
+  std::function<bool()> multitouch() { return kWin ? std::function<bool()>() : [this] { return settings_["pcScreen"]["multitouch"].yes(); }; }
   static Json over(const Json &a, const Json &b) { // {...a, ...b}
     if (a.kind() != Json::Object || b.kind() != Json::Object) return b;
     Json o = a;
@@ -3424,7 +3443,7 @@ private:
     o.set("discovery", discovery_ ? discovery_->status() : Json{{"on", false}, {"error", ""}});
     o.set("addresses", addresses());
     o.set("look", look()), o.set("ui", settings_["ui"]), o.set("version", version_), o.set("about", about());
-    o.set("ports", Json{{"tcp", port()}, {"udp", udp_}, {"one", false}});
+    o.set("ports", Json{{"tcp", port()}, {"udp", udp_}, {"one", one_}});
     const_cast<App *>(this)->clips([&](auto &c) { o.set("clipboard", over(o["clipboard"], c.view())); });
     const_cast<App *>(this)->sounds([&](auto &x) { o.set("audio", over(o["audio"], x.view())); });
     if (box_) o.set("files", over(o["files"], box_->view()));
@@ -3623,6 +3642,7 @@ private:
     if (e == "power") {
       if (guard_) guard_->power(m["what"].s());
       if (wake_) wake_->power(m["what"].s());
+      if (m["what"].is("resume") || m["what"].is("unlock-screen")) quiet_->wake(); // every link is looked at now
       if (m["what"].is("lock-screen")) screenLocked_ = true, tellPlugins("lock");
       else if (m["what"].is("unlock-screen")) screenLocked_ = false, tellPlugins("unlock");
       else if (m["what"].is("resume")) tellPlugins("resume");
@@ -4296,6 +4316,7 @@ private:
   Json base_, settings_, device_, sys_, bounds_, invited_;
   std::set<std::string> told_;
   int ids_ = 0, win_ = 0, pushing_ = 0, udp_ = 0;
+  bool one_ = false; // everything through one port: as it was at the start
   int64_t invitedUntil_ = 0, qrUntil_ = 0, crashed_ = 0;
   bool loaded_ = false, shown_ = false, maximized_ = false, minimized_ = false, again_ = false, stopping_ = false;
   RoleSwap in_, out_;
