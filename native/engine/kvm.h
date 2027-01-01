@@ -50,6 +50,7 @@ public:
   void helperExit();
   void helperEvent(const std::string &name, const Json &m);
   void dragDone(const std::string &id); // our files were taken or dropped, or are all sent
+  void dragArming();
   void dragStarted(); // the Mac's: it isn't arming any more
 
   // What the person asks for.
@@ -154,7 +155,7 @@ private:
   void silenceCheck();
   void flash(Side side, bool leaving);
   void every(int &timer, int ms, std::function<void()> fn);
-  void send(const Json &m) { if (connected_) h_.send(peer_.id, m); }
+  void send(const Json &m);
   HelperCalls calls();
 
   Clock &clock_;

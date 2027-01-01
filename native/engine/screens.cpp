@@ -85,7 +85,7 @@ void Screens::findMonitors(std::function<void()> then) {
   if (then) found_.push_back(std::move(then));
   finder_ = std::make_unique<Child>(loop_, std::vector<std::string>{program_, "monitors"}, [this](const Json &m) {
     if (!m["say"].is("monitors")) return;
-    displays_.clear();
+    displays_.clear(), knows_ = true;
     for (const auto &d : m["monitors"].list()) {
       ScreenDisplay x;
       x.id = d["id"].s(), x.label = d["label"].s();
@@ -123,6 +123,7 @@ void Screens::closed() {
   sender_.closed();
   pcScreen_.closed();
   screen_.closed(on_.peerName());
+  look_.gone(), relook();
 }
 
 PcScreen::Config Screens::config() const {
@@ -183,7 +184,7 @@ PcScreen::Hooks Screens::pcScreenHooks() {
 #ifdef __APPLE__
   h.touch = false;
 #endif
-  h.connected = on_.connected, h.transport = on_.transport, h.peerOs = on_.peerOs, h.send = on_.send, h.config = [this] { return config(); }, h.log = on_.log;
+  h.connected = on_.connected, h.transport = on_.transport, h.peerOs = on_.peerOs, h.send = on_.send, h.config = [this] { return config(); }, h.log = on_.log, h.state = on_.state;
   h.inputAllowed = [this] { return !on_.inputAllowed || on_.inputAllowed(); };
   h.inputRelease = [this] { if (on_.inputRelease) on_.inputRelease(); };
   h.input = [this](const Json &m, const ScreenRect &r) { if (on_.input) on_.input(m, r); };
@@ -250,7 +251,8 @@ int Screens::start(const PcScreen::Start &o) {
     });
   Json m{{"op", "share"}, {"key", key}, {"width", o.width}, {"height", o.height}, {"fps", o.fps}, {"mbps", o.mbps}, {"h265", screencodec::mode(on_.config().codec) != "h264"}, {"capture", on_.config().capture}, {"strict", true},
     {"x", o.rect.x}, {"y", o.rect.y}, {"w", o.rect.w}, {"h", o.rect.h}};
-  if (audio) m.set("audioLabel", o.audioLabel);
+  if (audio) m.set("audioLabel", o.audioLabel), m.set("soundKbps", on_.config().soundKbps);
+  if (!on_.config().colors.empty()) m.set("colors", on_.config().colors);
   source(m, o.sourceId);
 #ifdef __APPLE__
   m.set("display", strtod(o.sourceId.c_str(), nullptr));
@@ -484,6 +486,7 @@ void Screens::endViewer() {
   watched_ = 0, watching_ = in_ = Json();
   viewer_.reset();
   window_ = {}, quiet_ = false;
+  if (std::exchange(has_, false) && on_.front) on_.front();
   if (on_.place) on_.place("");
   screen_.stop(on_.peerName());
   screen_.windowChanged();
@@ -515,7 +518,10 @@ void Screens::applyAudio() {
 void Screens::openWindow(bool quiet) {
   if (viewer_) {
     viewer_->say({{"op", "front"}});
-    if (std::exchange(quiet_, false)) window_ = {true, true, false}, screen_.windowChanged();
+    if (std::exchange(quiet_, false)) {
+      window_ = {true, true, false}, screen_.windowChanged();
+      if (on_.full && on_.full()) full(true);
+    }
     return;
   }
   quiet_ = quiet;
@@ -529,7 +535,7 @@ void Screens::openWindow(bool quiet) {
   touch_ = false;
   title_ = on_.peerName().empty() ? "TwinDesk" : on_.peerName();
   sayTitle();
-  look_.remote(screen_.view()["remote"]);
+  look_.remote(screen_.view()["remote"]), look_.opened(on_.connected() ? on_.peerName() : "", screen_.view()["remote"]);
   relook();
   applyAudio();
   if (!cuts_.list().empty()) cuts(Json(cuts_));
@@ -594,10 +600,13 @@ void Screens::viewerSaid(const Json &m) {
     if (m["what"].is("closed")) return loop_.post([this, alive = alive_, was = viewer_.get()] { if (*alive && viewer_ && viewer_.get() == was) screen_.windowClosed(); });
     if (m["what"].is("failed")) return; // the program ends too
     if (quiet_) return;
-    window_.shown = true, window_.minimized = m["what"].is("minimized");
+    const bool first = !std::exchange(window_.shown, true);
+    window_.minimized = m["what"].is("minimized");
+    if (first && on_.full && on_.full()) full(true);
     return screen_.windowChanged();
   }
   if (say.is("focus")) {
+    if (std::exchange(has_, m["on"].yes()) != has_ && on_.front) on_.front();
     if (on_.focus && screen_.view()["state"].is("on")) on_.focus(m["on"].yes());
     return;
   }
@@ -670,7 +679,7 @@ void Screens::viewerGone() {
   if (!watched_ && watching_.kind() == Json::Null) return;
   watched_ = 0, watching_ = in_ = Json();
   if (viewer_) viewer_->say({{"t", "stream.stop"}});
-  look_.stop();
+  look_.peer(on_.peerName()), look_.stop();
   relook();
   screen_.stop(on_.peerName());
 }

@@ -48,7 +48,7 @@ const DEFAULT_SETTINGS = {
   // sharing and switch Extend/Mirror (screen.ctl). pace: playback of shared screens, both
   // directions, the same on both computers (pair.sync): 'fast' (shown the moment it arrives) |
   // 'smooth' (about one frame of buffer, even motion).
-  sharing: { on: false, displayId: null, audio: false, remote: true, pace: 'fast', codec: 'h264', fps: 0 }, // fps: frame rate cap, 0 = the display's refresh rate (stream.js) // codec: Share screen › Encoder (shared/screencodec.js)
+  sharing: { on: false, displayId: null, audio: false, remote: true, pace: 'fast', codec: 'h264', webrtc: false, fps: 0 }, // fps: frame rate cap, 0 = the display's refresh rate (stream.js) // codec: Share screen › Encoder (shared/screencodec.js)
   virtual: { enabled: true, width: 1920, height: 1080, hiDPI: false, hz: 60 },
   virtuals: [], // Multi-device › Share screen › Add virtual display: [{slot, name, width, height, hiDPI}] (displays.js)
   bitrateMbps: 30,
@@ -133,7 +133,7 @@ const DEFAULT_SETTINGS = {
   ancs: { notif: false, call: false, media: false, battery: false }, // mode and dev too (shared/ancsmanager.js clean)
 
   // The other computer's screen in a window here; framegen: shared/framegen.js; bar: the side its toolbar comes in from.
-  receive: { on: false, fullScreen: false, input: true, framegen: false, bar: 'top' },
+  receive: { on: false, fullScreen: false, input: true, framegen: false, bar: 'top', webrtc: false },
   wake: { peers: {} }, // {deviceId: {name, macs, address, at}} from wol.info, for Wake
   pairSync: {}, // {deviceId: {feature: {out, in}}} two-way switches per pair (pairsync.js)
   smb: { connectPc: false, sharing: false, folder: '', secret: '' }, // secret = safeStorage

@@ -12,11 +12,19 @@ namespace {
 #ifdef _WIN32
 constexpr bool kWin = true;
 const char *const kOs = "win";
+#elif defined __APPLE__
+constexpr bool kWin = false;
+const char *const kOs = "mac";
 #else
 constexpr bool kWin = false;
 const char *const kOs = "linux";
 #endif
-constexpr int kTick = 2000, kLook = 5000, kBurst = 2000, kIosAgain = 20000;
+#ifdef __APPLE__
+constexpr bool kMac = true;
+#else
+constexpr bool kMac = false;
+#endif
+constexpr int kTick = kMac ? 3000 : 2000, kLook = 5000, kBurst = 2000, kIosAgain = 20000;
 
 bool isPhone(const std::string &os) { return os == "android" || os == "ios"; }
 bool anyIos(const Json &l) {
@@ -44,6 +52,11 @@ AppNear::AppNear(AppPart part, Ends ends, Hooks h) : p_(std::move(part)), ends_(
   o.hold = [this] { return on("ble") && (iosNow() || anyIos(host_->list())); };
   o.holdAds = [this] {
     if (!iosNow()) return false;
+    if (kMac) { // until each of them has linked
+      const auto ids = iosAt();
+      const Json l = host_->list();
+      return std::any_of(ids.begin(), ids.end(), [&](const std::string &id) { return std::none_of(l.list().begin(), l.list().end(), [&](const Json &g) { return g["id"].is(id.c_str()); }); });
+    }
     const std::string id = p_.peer()->deviceId;
     const Json l = host_->list();
     for (const Json &g : l.list()) if (g["id"].is(id)) return false;
@@ -60,6 +73,13 @@ AppNear::AppNear(AppPart part, Ends ends, Hooks h) : p_(std::move(part)), ends_(
   host_->onChange.push_back([this] { p_.push(); });
   if (kWin) host_->onState.push_back([this](const std::string &) { tellIos(); });
 
+#ifdef __APPLE__
+  const auto self = [this, name] { return Json{{"id", h_.id}, {"name", name}, {"os", kOs}}; };
+  looking_ = std::make_unique<BleLook>(p_.loop, p_.helper, self);
+  looking_->onChange.push_back([this] { p_.push(); });
+  tablets_ = std::make_unique<mac::Tablets>(p_.loop, p_.loop, p_.helper, self, [this] { p_.push(); });
+  ports_ = mac::ports();
+#else
   guest_ = std::make_shared<BleGuest>(p_.loop, p_.loop, p_.helper, [this, name] { return Json{{"id", h_.id}, {"name", name}, {"os", kOs}}; });
   guest_->onChange.push_back([this] { p_.push(); });
   guest_->onInvite.push_back([this](const std::string &) { p_.push(), p_.open("connection"); });
@@ -73,8 +93,10 @@ AppNear::AppNear(AppPart part, Ends ends, Hooks h) : p_(std::move(part)), ends_(
   f.at = at, f.hello = info, f.log = log;
   phones_ = std::make_unique<BlePhones>(p_.loop, p_.loop, p_.helper, std::move(f));
   phones_->onChange.push_back([this] { if (phones) phones(); p_.push(); });
+#endif
 
-#ifdef _WIN32
+#ifdef __APPLE__
+#elif defined _WIN32
   WifiWin::Hooks w;
   w.netsh = [this](const std::vector<std::string> &args, std::function<void(bool, const std::string &)> fn) {
     std::vector<std::string> c{"netsh", "wlan"};
@@ -108,6 +130,20 @@ AppNear::AppNear(AppPart part, Ends ends, Hooks h) : p_(std::move(part)), ends_(
   NetLink::Options n;
   n.os = kOs, n.send = h_.send, n.log = log;
   n.current = [this] { return session(); };
+#ifdef __APPLE__ // it only joins: it can't make a network others join while it stays on its own
+  n.join.can = [] { return true; };
+  n.join.start = [this](const std::string &ssid, const std::string &pass, NetLink::Done done) {
+    p_.helper.request("wifiLocation", Json(), [this, ssid, pass, done = std::move(done), alive = std::weak_ptr<bool>(alive_)](const std::string &, const Json &) { // macOS shows networks only to apps with Location
+      if (alive.lock()) p_.helper.request("wifiJoin", Json{{"ssid", ssid}, {"password", pass}}, [done](const std::string &why, const Json &) { done(why); }, 90000);
+    });
+  };
+  n.join.stop = [this] {
+    if (net_ && net_->onGroup()) h_.wifiDown();
+    p_.helper.request("wifiLeave", Json(), [](const std::string &, const Json &) {}, 30000);
+  };
+  // A phone's screen goes through adb: on the phone's hotspot the Mac keeps the internet. Fallback: the phone's own group is enough.
+  n.hotspot = [](const std::string &why, const std::string &os) { return os == "android" && why != "files" && why != "user" && why != "fallback"; };
+#else
 #ifdef _WIN32
   n.host.can = [this] { return wifi_->canHost(); };
 #else
@@ -120,19 +156,28 @@ AppNear::AppNear(AppPart part, Ends ends, Hooks h) : p_(std::move(part)), ends_(
   n.join.start = [this](const std::string &ssid, const std::string &pass, NetLink::Done done) { wifi_->join(ssid, pass, std::move(done)); };
   n.join.stop = [this] { h_.wifiDown(), wifi_->leave(); };
   // Connect with hotspot: the phone switches its own on, and this computer joins it (its name and password are asked for once).
-  n.cable = h_.cable;
   n.hotspot = [](const std::string &why, const std::string &os) { return os == "android" && why == "hotspot"; };
-  n.fallback = [this] { return on("fallback"); };
+#endif
+  n.fallback = [this] { return !(kMac && h_.several) && on("fallback"); };
+  n.cable = h_.cable;
   n.ifaces = [] {
     std::vector<NetLink::Iface> l;
     for (const Iface &i : Ifaces::list()) l.push_back({i.name, i.address});
     return l;
   };
   net_ = std::make_unique<NetLink>(p_.loop, p_.loop, std::move(n));
-  net_->onChange.push_back([this] { p_.push(); });
+  net_->onChange.push_back([this] {
+    if (kMac && net_->state() == "hotspot") p_.open(""); // it asks there
+    p_.push();
+  });
   FastLink::Options f2;
   f2.send = h_.send, f2.log = log, f2.change = [this] { p_.push(); };
   f2.on = [this] { return on("filesDirect"); };
+#ifdef __APPLE__ // a Mac can't make the network
+  f2.able = [] { return false; };
+  f2.host = [](const std::string &, const std::string &, NetLink::Done) {};
+  f2.unhost = [] {};
+#else
   f2.able = [this] {
     const auto c = p_.peer();
     return c && c->android() && !c->ble && !c->address.empty() && c->address.rfind("127.", 0) != 0 && !NetLink::groupAddress(c->address) && wifi_->canHost(
@@ -143,6 +188,7 @@ AppNear::AppNear(AppPart part, Ends ends, Hooks h) : p_(std::move(part)), ends_(
   };
   f2.host = [this](const std::string &ssid, const std::string &pass, NetLink::Done done) { wifi_->host(ssid, pass, std::move(done)); };
   f2.unhost = [this] { wifi_->unhost(); };
+#endif
   fast_ = std::make_unique<FastLink>(p_.loop, std::move(f2));
   net_->onDropped.push_back([this] { if (h_.sharing()) h_.stopSharing(); }); // Back to Bluetooth over there: it can't carry the screen
 
@@ -157,7 +203,7 @@ AppNear::AppNear(AppPart part, Ends ends, Hooks h) : p_(std::move(part)), ends_(
     timers_[k] = p_.loop.after(first, [run] { (*run)(); });
   };
   again(0, kTick, kTick, [this] { tick(); });
-#ifndef _WIN32
+#if !defined _WIN32 && !defined __APPLE__
   // Links that survive a phone or a Mac busy with Wi-Fi; now and then again: an adapter that resets gets the kernel's own back.
   again(1, 3000, 60000, [this] { wifi_->bleTimeout(); });
 #endif
@@ -165,16 +211,38 @@ AppNear::AppNear(AppPart part, Ends ends, Hooks h) : p_(std::move(part)), ends_(
 }
 AppNear::~AppNear() {
   for (const int t : timers_) p_.loop.cancel(t);
+#ifdef __APPLE__
+  alive_.reset(), fast_.reset(), net_.reset();
+#else
   ends_.useBle(nullptr);
   alive_.reset(), fast_.reset(), net_.reset(), wifi_.reset();
+#endif
+}
+
+std::vector<std::string> AppNear::iosAt() const {
+  std::vector<std::string> l;
+  if (kMac && p_.peers) for (const AppPeer &x : p_.peers()) if (x.os == "ios") l.push_back(x.deviceId);
+  if (const auto c = kMac && l.empty() ? p_.peer() : std::nullopt; c && c->os == "ios") l.push_back(c->deviceId);
+  return l;
 }
 
 void AppNear::found(Discovery &d) {
+#ifdef __APPLE__
+  Discovery::Extra x = extra([this] {
+    Json o = host_->list();
+    const Json l = looking_->list();
+    for (const Json &d : l.list()) if (!d["os"].is("mac") && std::none_of(o.list().begin(), o.list().end(), [&](const Json &h) { return h["id"].is(d["id"].s().c_str()); })) o.push(d); // a Mac can't come through Bluetooth to a Mac
+    return o;
+  });
+  x.invite = [this](const std::string &id, bool person) { if (!host_->invite(id, person)) looking_->invite(id); };
+  d.extras = {x};
+#else
   Discovery::Extra host = extra([this] { return host_->list(); }), guest = extra([this] { return guest_->list(); }), phone = extra([this] { return phones_->list(); });
   host.invite = [this](const std::string &id, bool person) { host_->invite(id, person); };
   guest.clearInvite = [this](const std::string &id) { guest_->clearInvite(id); };
   phone.invite = [this](const std::string &id, bool) { phones_->invite(id); };
   d.extras = {host, guest, phone};
+#endif
 }
 
 // ---- the session ----
@@ -241,7 +309,7 @@ MeshSockPtr AppNear::route(const MeshSockPtr &a, const MeshSockPtr &b, const Jso
 
 // ---- when Bluetooth runs ----
 
-bool AppNear::iosNear() const { return iosNow() || anyIos(host_->list()) || anyIos(phones_->list()); }
+bool AppNear::iosNear() const { return iosNow() || anyIos(host_->list()) || (phones_ && anyIos(phones_->list())); }
 bool AppNear::hosting() const {
   if (off_ || !(on("ble") || on("blePc"))) return false;
   // Linux: linked to a phone ourselves, not while no computer needs it. Seeing us, the phone would connect over that same link to read
@@ -253,6 +321,7 @@ ble::Policy AppNear::policy() const {
   return ble::policy(p_.loop.now(), on("ble") || on("blePc"), h_.shown(), bool(c), c && c->ble, ended_);
 }
 std::string AppNear::iphone() const {
+  if (!phones_) return "";
   const Json l = phones_->list();
   for (const Json &d : l.list()) if (d["os"].is("ios") && phones_->linked(d["id"].s())) return d["address"].s().substr(4); // ble:
   return "";
@@ -260,23 +329,26 @@ std::string AppNear::iphone() const {
 void AppNear::invite(const std::string &id) { host_->invite(id); }
 Json AppNear::iphones() const {
   Json o = Json::List{};
+  if (!phones_) return o;
   const Json l = phones_->list();
   for (const Json &d : l.list()) if (d["os"].is("ios")) o.push(Json{{"id", d["id"]}, {"name", d["name"].s().empty() ? "iPhone" : d["name"].s()}, {"linked", phones_->linked(d["id"].s())}});
   return o;
 }
 void AppNear::quieter() {
   const auto c = p_.peer();
-  quiet(wifiQuiet_.check(p_.loop.now(), !iosNear() && on("bleWifiOff") && !on("bleInput"), c ? c->address : "", c && c->ble, net_->onGroup()));
+  quiet(wifiQuiet_.check(p_.loop.now(), (kMac || !iosNear()) && on("bleWifiOff") && !on("bleInput"), c ? c->address : "", c && c->ble, net_->onGroup()));
 }
 // The session is on the same Wi-Fi for a while: not seen, not looking and no links, its Bluetooth fallback closed too, until it ends.
 void AppNear::quiet(bool off) {
-  if (off != off_) {
+  const bool other = off != off_;
+  if (other) {
     off_ = off;
-    if (off) h_.bluetoothOff();
+    if (off && !kMac) h_.bluetoothOff();
     p_.log(off ? "[ble] off: the session is on the same Wi-Fi" : "[ble] on again");
     p_.push();
   }
-  if (kWin) host_->apply();
+  if (kWin || (kMac && (off || other))) host_->apply(); // the Mac, still off: an iPhone linked or gone meanwhile is held or let go
+  if (kMac) return;
   if (off) guest_->drop(), phones_->stop();
 }
 void AppNear::apply() {
@@ -287,6 +359,9 @@ void AppNear::apply() {
     if (!fn && std::exchange(input_, false)) h_.inputOver(false);
   }
   quieter();
+#ifdef __APPLE__
+  return looking_->look(on("blePc") && !p_.peer());
+#endif
   if (kWin) {
     const bool alone = !p_.peer() && !off_, ads = host_->state() == "on";
     guest_->scan(alone && on("blePc"));
@@ -305,6 +380,13 @@ void AppNear::apply() {
   host_->apply();
 }
 void AppNear::settings() {
+#ifdef __APPLE__
+  if (bleOn_ && !on("ble")) h_.bluetoothOff();
+  bleOn_ = on("ble");
+  host_->apply();
+  if (!on("blePc")) looking_->look(false); // now, not at the next turn
+  return p_.push();
+#else
 #ifndef _WIN32
   keepWifi_ = on("keepWifi");
 #endif
@@ -316,6 +398,7 @@ void AppNear::settings() {
   fast_->changed();
   if (phones) phones();
   p_.push();
+#endif
 }
 void AppNear::tick() {
   if (!h_.watching()) net_->release("screen");
@@ -326,7 +409,7 @@ void AppNear::tick() {
   if (const std::string a = apple ? apple() : ""; !a.empty() && on("ble") && (iosNow() || p_.settings()["ancs"]["mode"].is("hybrid")) && !anyIos(host_->list())) phones_->look(a, on("bleSteady"));
 #endif
   apply(), inviteIos();
-  if (!kWin && p_.loop.now() - looked_ >= kLook) look();
+  if (!kWin && !kMac && p_.loop.now() - looked_ >= kLook) look();
 }
 // Phones can be seen while they're open and not connected: with our window open we look now and then, in a session too. Not while a
 // phone's session runs through Bluetooth: found again under a new address, its link was dropped for the new one.
@@ -337,10 +420,12 @@ void AppNear::look() {
   if (!(c && isPhone(c->os) && c->ble)) phones_->burst(kBurst);
 }
 void AppNear::refresh() {
-  if (!kWin) look();
+  if (!kWin && !kMac) look();
 }
 void AppNear::recheck() { // an adapter plugged in, its Wi-Fi on a network or not: the other side hears when it changes
+#ifndef __APPLE__
   wifi_->refresh([this](bool changed) { if (changed) net_->caps(), fast_->moved(); });
+#endif
 }
 
 // ---- iPhones ----
@@ -350,11 +435,18 @@ std::string AppNear::roleFor(const std::string &device) const { // Connection â€
   return js::truthy(own) ? own.s() : n["bleRole"].s();
 }
 void AppNear::tellIos() { // how this computer's Bluetooth is; steady: Bluetooth stability over battery
-  if (!iosNow()) return;
+  if (kMac || !iosNow()) return; // a Mac can always be seen
   const bool ads = !kWin || (roleFor(p_.peer()->deviceId) != "phone" && host_->state() == "on");
   h_.send(Json{{"t", "ble.host"}, {"ads", ads}, {"ble", on("ble")}, {"steady", on("bleSteady")}});
 }
 void AppNear::inviteIos() { // linked and no session: invited now and then, which wakes TwinDesk there
+  if (kMac) { // those without a session
+    const auto in = iosAt();
+    if (off_ || (!h_.several && p_.peer()) || p_.loop.now() - invited_ < kIosAgain) return;
+    const Json l = host_->list();
+    for (const Json &g : l.list()) if (g["os"].is("ios") && std::find(in.begin(), in.end(), g["id"].s()) == in.end()) invited_ = p_.loop.now(), host_->invite(g["id"].s());
+    return;
+  }
   const Json &a = p_.settings()["ancs"];
   if ((a["mode"].is("ancs") && js::truthy(a["dev"])) || off_ || p_.peer() || p_.loop.now() - invited_ < kIosAgain) return;
   const Json l = host_->list();
@@ -371,7 +463,7 @@ bool AppNear::call(const std::string &name, const Json &a) {
     if (h_.sharing()) h_.stopSharing();
   } else if (name == "netJoinHotspot") hotspot(a);
   else if (name == "openBluetoothSettings") bluetoothSettings();
-#ifndef _WIN32
+#if !defined _WIN32 && !defined __APPLE__
   else if (name == "wifiSetup") wifi_->setup();
 #endif
   else return false;
@@ -396,6 +488,7 @@ void AppNear::hotspot(const Json &a) { // the phone's is on: join it, remembered
 }
 void AppNear::bluetoothSettings() {
   if (kWin) return p_.window.send("open", Json{{"url", "ms-settings:bluetooth"}});
+  if (kMac) return p_.window.send("open", Json{{"url", "x-apple.systempreferences:com.apple.BluetoothSettings"}});
   for (const std::vector<std::string> &c : {std::vector<std::string>{"gnome-control-center", "bluetooth"}, {"cinnamon-settings", "bluetooth"}, {"blueman-manager"}, {"systemsettings", "kcm_bluetooth"}, {"blueberry"}, {"xfce4-settings-manager"}})
     if (Program::alone(c)) return;
 }
@@ -404,7 +497,9 @@ Json AppNear::view() const {
   const auto c = p_.peer();
   const Json spot = c ? p_.settings()["net"]["hotspots"][c->deviceId] : Json();
   o.set("hotspotSsid", spot["ssid"].s()), o.set("hotspotSaved", !spot["pass"].s().empty());
-#ifdef _WIN32
+#ifdef __APPLE__
+  o.set("radio", host_->state());
+#elif defined _WIN32
   o.set("location", wifi_->refusedLocation()), o.set("radio", host_->state());
 #else
   o.set("side", wifi_->side()), o.set("location", false), o.set("radio", host_->radio());
@@ -414,11 +509,16 @@ Json AppNear::view() const {
 #endif
   o.set("bleOff", off_), o.set("transport", !c ? "" : c->ble ? "ble" : "ip");
   const auto l = Ifaces::list(true);
-  o.set("lan", c ? lantype::kindOf(lantype::ifaceFor(c->address, l), kOs, lantype::here()) : "");
+#ifdef __APPLE__
+  const auto &ports = ports_;
+#else
+  const auto ports = [] { return lantype::here(); };
+#endif
+  o.set("lan", c ? lantype::kindOf(lantype::ifaceFor(c->address, l), kOs, ports()) : "");
   Json mine = Json::List{};
   for (const Iface &i : l) if (tailnet::is(i.address)) mine.push(i.address);
   o.set("tailnet", mine);
-  if (!kWin) o.set("ifaces", Ifaces::choices(l));
+  if (!kWin && !kMac) o.set("ifaces", Ifaces::choices(l));
   return o;
 }
 

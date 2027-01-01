@@ -6,6 +6,7 @@
 #include "js.h"
 #include "macapps.h"
 #include "phoneapps.h"
+#include "phonetake.h"
 #include "places.h"
 #include "png.h"
 #include <cmath>
@@ -615,8 +616,11 @@ std::unique_ptr<PhoneHub::Sound> AppAndroid::sound(std::function<void()> change,
     return CallSound::jar(adb_->server(), {(p_.app / "vendor").u8string(), (p_.app / ".." / "mac" / "vendor").u8string()}, [](const std::string &f) { std::error_code e; return fs::exists(fs::u8path(f), e); });
   };
   h.log = [log = p_.log](const std::string &s) { log("[callsound] " + s); };
+#ifdef __APPLE__
+  h.microphone = [this](std::function<void(bool)> done) { microphoneAllowed(p_.window, std::move(done)); };
+#endif
   h.window = [this](CallSound::Ear ear) -> std::unique_ptr<CallSound::Window> {
-#ifdef __linux__
+#ifndef _WIN32
     struct Native final : CallSound::Window { // the web view has neither the microphone nor an echo canceller
       std::unique_ptr<Child> program;
       void mute(bool on) override { program->say(Json{{"call", Json{{"mute", on}}}}); }
@@ -673,6 +677,11 @@ std::shared_ptr<PhoneShow> AppAndroid::show(int id, const PhoneViews::Want &w, P
       return p ? std::make_optional(NativeScreen::Peer{p->os, p->ble}) : std::nullopt;
     };
     n.send = p_.tell;
+    // On the cable the phone is at 127.0.0.1, which carries no UDP.
+    if (const auto p = p_.peer(); p && !h_.tdscreen.empty() && !p->address.empty() && p->address.rfind("127.", 0) && p->address != "::1")
+      n.take = [&loop = p_.loop, program = h_.tdscreen, ip = p->address](int port, const std::string &key, std::function<void(std::string_view)> bytes, std::function<void()> gone) {
+        return std::make_shared<PhoneTake>(loop, program, ip, port, key, std::move(bytes), std::move(gone));
+      };
     return std::make_shared<NativeShow>(p_.loop, natives_, w, std::move(h), std::move(t), std::move(n));
   }
   if (w.kind == "usb" || w.kind == "relay") { // it comes on the main one, and is made what the page takes on theirs
@@ -693,8 +702,14 @@ std::shared_ptr<PhoneShow> AppAndroid::show(int id, const PhoneViews::Want &w, P
     if (w.kind == "usb") return std::make_shared<IosUsbScreen>(shared_->iphones(), IosUsbScreen::options(w), std::move(h), std::move(t));
     return h_.relay(w.relay, std::move(h), std::move(t));
   }
-  const auto make = [to, picture, &loop = p_.loop, log = p_.log, w = std::weak_ptr<bool>(alive_)](std::function<bool()> opus) {
+  const auto peer = p_.peer();
+  const std::string host = peer && peer->address.rfind("127.", 0) && peer->address != "::1" ? peer->address : "";
+  const auto make = [to, picture, &loop = p_.loop, log = p_.log, w = std::weak_ptr<bool>(alive_), host, program = h_.tdscreen, on = shared_->shows.get()](std::function<bool()> opus) {
     ShowTo t;
+    t.host = host;
+    if (!program.empty()) t.take = [program, on](const std::string &ip, int port, const std::string &key, std::function<void(std::string_view)> bytes, std::function<void()> gone) {
+      return std::make_shared<PhoneTake>(on->loop(), program, ip, port, key, std::move(bytes), std::move(gone));
+    };
     t.log = [&loop, log, w](const std::string &s) { loop.post([log, w, s] { if (!w.expired()) log(s); }); };
     t.video = picture;
     t.audio = [to, opus = std::move(opus)](Scrcpy::Frame &&f) {
@@ -974,7 +989,8 @@ bool AppAndroid::waits(const std::string &name, const Json &a, const std::functi
         p_.loop.after(4000, [go, w = std::weak_ptr<bool>(alive_)] { if (!w.expired()) go(); });
         p_.tell(Json{{"t", "phone.apps.list"}, {"profiles", true}});
       };
-      if (!h_.menu.empty()) h.pin = [this](const std::string &key, const std::string &n) { pin(key, n); };
+      if (h_.dock) h.pin = h_.dock;
+      else if (!h_.menu.empty()) h.pin = [this](const std::string &key, const std::string &n) { pin(key, n); };
       h.manages = [this] { return p_.settings()["phone"]["manageApps"]; };
       h.save = h_.manages;
       h.now = [this] { return double(p_.loop.now()); };

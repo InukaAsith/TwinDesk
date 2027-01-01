@@ -6,6 +6,7 @@
 #include "places.h"
 #include "uri.h"
 #include <cmath>
+#include <regex>
 #include <set>
 
 namespace td {
@@ -221,9 +222,19 @@ Wake::Hooks AppWake::wakes() {
     (*run)({"pkexec", "sh", "-c", script}, 120000, [done = std::move(done)](const Firewall::Ran &r) { done(!r.code ? "" : r.code == 126 || r.code == 127 ? "cancelled" : r.err.empty() ? "pkexec failed" : js::trim(r.err)); });
   };
   h.declined = "The administrator prompt was declined";
-#else
-  h.look = [](std::function<void(const S &, const Json &)> done) { done("", Json::List{}); };
-  h.turn = [](bool, std::function<void(const S &)> done) { done(""); };
+#else // "Wake for network access" (wake.js checkWomp, setWomp); macOS asks for an administrator's password
+  const auto run = std::make_shared<Firewall::Run>(runner(p_.loop));
+  h.look = [run](std::function<void(const S &, const Json &)> done) {
+    (*run)({"/usr/bin/pmset", "-g"}, 10000, [done = std::move(done)](const Firewall::Ran &r) {
+      std::smatch m;
+      Json l = Json::List{};
+      if (!r.code && std::regex_search(r.out, m, std::regex("\\bwomp\\s+(\\d)"))) l.push(Json{{"name", "womp"}, {"armed", m[1] == "1"}});
+      done("", l);
+    });
+  };
+  h.turn = [run](bool on, std::function<void(const S &)> done) {
+    (*run)({"/usr/bin/osascript", "-e", S("do shell script \"/usr/bin/pmset -a womp ") + (on ? "1" : "0") + "\" with administrator privileges"}, 120000, [done = std::move(done)](const Firewall::Ran &) { done(""); });
+  };
 #endif
   return h;
 }

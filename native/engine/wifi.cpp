@@ -17,6 +17,13 @@
 
 extern char **environ;
 
+#ifdef __APPLE__ // it has no pipe2
+static int pipe2(int *p, int) {
+  if (pipe(p)) return -1;
+  return fcntl(p[0], F_SETFD, FD_CLOEXEC), fcntl(p[1], F_SETFD, FD_CLOEXEC), 0;
+}
+#endif
+
 namespace td {
 
 namespace fs = std::filesystem;

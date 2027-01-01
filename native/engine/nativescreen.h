@@ -1,6 +1,7 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
 // A phone's screen without wireless debugging: shared/nativescreen.js. The phone captures it itself (Start is tapped there once) and
-// sends H.264 on the session's HTTPS port; touches and keys go back as phone.in. To a window it's what a Scrcpy is.
+// sends H.264 over TdStream (phonetake.h) or, an older one or without a way for it, on the session's HTTPS port; touches and keys go
+// back as phone.in. To a window it's what a Scrcpy is.
 // It lives on the loop of the session it speaks through, and only hands the frames on.
 #pragma once
 #include "packets.h"
@@ -74,6 +75,9 @@ public:
     std::function<void(uint32_t w, uint32_t h)> size;
     std::function<void(Scrcpy::Frame &&)> video;
     std::function<void(const Scrcpy::Why &)> closed; // once
+    // Over TdStream, from this port of the phone's with this key: bytes, and gone when it ended by itself. It ends with what's
+    // returned. Not set: only the request.
+    std::function<std::shared_ptr<void>(int port, const std::string &key, std::function<void(std::string_view)> bytes, std::function<void()> gone)> take;
   };
   NativeScreen(Clock &clock, NativeScreens &all, Options o, Hooks h, std::string secret); // secret: 32 random hex digits
   ~NativeScreen() override;
@@ -102,6 +106,7 @@ private:
   };
   At at(double x, double y, double w, double h) const; // in the phone's own pixels
   void fail(const std::string &key);
+  void take(const Json &from);
   void shut(const Scrcpy::Why &w) override;
   void sized(uint32_t w, uint32_t h) override { width_ = w, height_ = h, h_.size(w, h); }
   void framed(Scrcpy::Frame &&f) override { h_.video(std::move(f)); }
@@ -115,6 +120,7 @@ private:
   int timer_ = 0;
   uint32_t width_ = 0, height_ = 0;
   double screenW_ = 0, screenH_ = 0;
+  std::string taken_; // the key of the last one
   std::shared_ptr<bool> alive_ = std::make_shared<bool>(true);
 };
 

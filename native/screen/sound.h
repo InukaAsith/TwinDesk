@@ -3,6 +3,7 @@
 // The systems' own parts: linux/sound.cpp, mac/, windows/.
 #pragma once
 #include <algorithm>
+#include <atomic>
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
@@ -30,8 +31,11 @@ public:
   SoundEncoder(int ms, Out out);
   ~SoundEncoder();
   void push(const float *stereo, size_t frames, int64_t nowUs);
+  void bitrate(int bps) { bitrate_ = bps; } // from any thread
 
 private:
+  std::atomic<int> bitrate_{128000}; // as sound-renderer.js opusStereo()
+  int set_ = 0;
   const size_t frame_;
   const Out out_;
   OpusEncoder *enc_;
@@ -112,7 +116,7 @@ public:
   // program whose sound is left out). Its failing comes through `failed`, on any thread.
   using Got = std::function<void(const float *stereo, size_t frames)>;
   virtual std::unique_ptr<SoundStream> capture(const std::string &what, Got got, std::function<void(const std::string &why)> failed) = 0;
-  // The microphone (Audio › Microphone), where tdsound has it itself: Linux (linux/mic.cpp).
+  // The microphone (Audio › Microphone), where tdsound has it itself: Linux and the Mac (linux/mic.cpp).
   virtual std::vector<Speaker> outputs() { return speakers(); } // TwinDesk's own too
   virtual std::vector<Speaker> microphones() { return {}; }
   // at: when the first of them was heard or, of a speaker, sounds (soundClock).

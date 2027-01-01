@@ -31,6 +31,8 @@ public:
     bool webrtc = false; // through WebRTC also where both have TdStream (screens.cpp)
     std::string codec; // h264 or h265: sender.cpp's
     std::string capture; // Windows: auto, dda or wgc (native/screen)
+    std::string colors; // full: 4:4:4 where the viewer shows it (TdStream)
+    int soundKbps = 0; // 0: by the line (TdStream)
   };
   struct Source { std::string id, name, displayId; };
   struct Start { // what sender.js gets
@@ -75,6 +77,7 @@ public:
     // These may be missing.
     std::function<void(const std::string &)> popup, log;
     std::function<void()> needDriver;
+    std::function<void(Json &)> state; // what else screen.state says: a Mac's desktops (appmacspaces.h)
     std::function<bool()> extendFree; // multi-device: no other device is on Extend
   };
 
@@ -100,6 +103,7 @@ public:
   bool busy() const override { return busy_; }
   void apply();
   void sendState() override;
+  void tellAgain() { stateKey_.clear(), sendState(); }
   void applyInput();
   Json monitors() const;
   void shutdown();
@@ -115,6 +119,7 @@ public:
   std::pair<std::string, std::string> how() const override { return {status_.status, status_.error}; }
   int session() const { return sending_ ? sending_->session : 0; }
   Json view() const;
+  Json seen() const; // which display its viewer is shown, for a Mac's desktops
   static ScreenRect screenRect(const ScreenDisplay &d, bool wayland);
   static int fps(const ScreenDisplay &d, int cap);
 

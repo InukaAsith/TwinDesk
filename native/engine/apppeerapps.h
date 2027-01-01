@@ -12,6 +12,7 @@ class AppPeerApps {
 public:
   using Done = std::function<void(const Json &)>;
   struct Hooks {
+    std::function<void()> front; // one of the windows has the keys, or no longer: focused(). May be missing
     std::string os, program; // program: tdscreen
     std::function<std::string()> selected;
     std::function<std::string(const std::string &)> name, address;
@@ -36,6 +37,8 @@ public:
   bool returnFocused(const std::string &id);
   bool returnWindow(double window); // the system's number of one
   int open() const;
+  Json docked() const; // a Mac's Dock: each app with windows here, {key, id, name, icon, titles}
+  void docked(const std::string &key, const std::string &what, int n); // its icon said: activate, focus, quit
   Json view() const;
 
 private:
@@ -50,6 +53,7 @@ private:
     Json session, n;          // WebRTC's or TdStream's, now, and which try of it
     int line = 0;             // the viewer's number for it
     S app, icon;              // whose icon it has
+    int64_t front = 0;        // when it was last
   };
   struct Unit {
     S id, os;

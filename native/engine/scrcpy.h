@@ -10,6 +10,8 @@
 
 namespace td {
 
+class Packets;
+
 class Scrcpy final : public PhoneControl {
 public:
   struct Options {
@@ -24,6 +26,7 @@ public:
     std::optional<std::string> cameraId;
     int cameraFps = 0;
     bool cameraHighSpeed = false, cameraTorch = false;
+    bool own = false; // the phone's TwinDesk does it (PhoneServer.kt), and scrcpy's where that can't
   };
   static Options options(const Json &m); // the JavaScript's, by the same names
   struct Why { // in words, and as the pages' texts have it; key "": only words
@@ -45,6 +48,9 @@ public:
     std::function<void(const std::string &)> log;
     std::function<void(const std::string &)> line; // its server said it
     std::vector<std::string> relays; // where the relay's jar may be
+    // own: its picture over TdStream, as NativeScreen's take. host: the phone's address, for a serial that doesn't tell it. May be missing.
+    std::function<std::shared_ptr<void>(const std::string &host, int port, const std::string &key, std::function<void(std::string_view)> bytes, std::function<void()> gone)> take;
+    std::string host;
   };
   Scrcpy(Loop &loop, Adb &adb, std::string serial, Options o, Hooks h);
   ~Scrcpy() override; // as stop(), without a word
@@ -110,6 +116,13 @@ private:
   void relay();
   void relayFailed(const std::string &why);
   void stopRelay();
+  void theirs();
+  void ours();
+  bool retreat(const std::string &why);
+  void taken(int port);
+  void endTake();
+  void pictured(uint32_t w, uint32_t h);
+  void pictured(Frame &&f);
   void forward();
   void server();
   void first(int tries);
@@ -139,6 +152,14 @@ private:
   std::unique_ptr<Program> server_, relay_;
   Why why_;
   std::function<void(const Why *)> done_;
+  // The phone's TwinDesk. apk_: where it is; secret_: TdStream's key; tds_: what receives it, in_: its packets.
+  std::string apk_, secret_;
+  bool own_ = false, up_ = false;
+  std::shared_ptr<void> tds_;
+  std::unique_ptr<Packets> in_;
+  int64_t newest_ = -1; // the last picture's time: one that comes later the other way is old
+  std::optional<std::pair<uint32_t, uint32_t>> size_; // before the next picture, with its setup_
+  std::optional<Frame> setup_;
   std::shared_ptr<bool> alive_ = std::make_shared<bool>(true);
 };
 

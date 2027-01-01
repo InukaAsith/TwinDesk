@@ -39,6 +39,7 @@ public:
     std::function<std::weak_ptr<AppPhone::Tray>(AppPhone::Tray::Window)> tray; // the strip of files of one of its windows
     std::string version;
     std::string self; // this computer's id
+    std::string tdscreen; // the program, for a phone's own screen (phonetake.h). "": none
     // Several devices (iosmesh.h, androidrelay.h). May be missing.
     std::function<Json(const std::string &phone)> cable; // whose cable a phone is on: {relay: {host, id, os}} or {udid, control}
     std::function<void(const std::string &udid)> usbScreen; // its window opens here: there's one stream for each
@@ -48,6 +49,7 @@ public:
     std::function<Disk &()> disk;
     std::vector<std::string> launcher; // Windows: what opens TwinDesk, for a shortcut or the taskbar
     std::string menu;                  // … and Start › TwinDesk Apps, its folder
+    std::function<void(const std::string &key, const std::string &name)> dock; // the Mac's Add to Dock
     std::function<std::shared_ptr<PhoneShow>(const Json &relay, PhoneViews::ShowHooks, ShowTo)> relay; // a RelayScreen, always. Its pictures are handed on from the main thread
   };
   // Adb is one for every phone.
@@ -111,6 +113,7 @@ public:
   void run(int win, int world, const std::string &code, std::function<void(bool ok, const Json &)> then);
   void css(int win, const std::string &key, const Json &css);
   void openRelay(const Json &relay) { if (h_.relay) views_->openRelay(relay); } // another computer's phone: {host, id, os, name}
+  Json opened() const { return views_->list(); }
   bool openCable(const std::string &phone, const std::string &name) { return views_->openCable(phone, name); }
   std::shared_ptr<SharedShow> usbSession(const std::string &udid) const { return std::dynamic_pointer_cast<SharedShow>(views_->usbSession(udid)); } // IosMesh's borrow
   // AndroidRelay's: its screen for another computer. Its pictures come on the main thread.

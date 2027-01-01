@@ -502,6 +502,7 @@ Json PhoneViews::options(const std::string &kind, const Json &extra) const {
   o.set("audio", kind == "screen" && yes("sound"));
   if (kind == "screen") o.set("maxSize", ph["maxSize"] ? ph["maxSize"] : Json(0));
   else o.set("flex", kind == "app");
+  if (ph["engine"].is("own")) o.set("own", true); // the phone's TwinDesk, not scrcpy's server
   o.set("stayAwake", true); // an app's display doesn't end with the phone's screen
   for (const auto &[k, v] : extra.map()) o.set(k, v);
   return o;

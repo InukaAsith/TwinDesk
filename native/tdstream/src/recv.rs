@@ -55,6 +55,7 @@ pub struct Receiver {
     refresh: bool,
     fresh: bool, // something worth reporting at once
     last_report: u64,
+    wide: f64, // µs between two packets of a picture, at most, lately
 }
 
 impl Receiver {
@@ -75,6 +76,7 @@ impl Receiver {
             refresh: false,
             fresh: false,
             last_report: 0,
+            wide: 5_000.0,
         }
     }
 
@@ -125,6 +127,11 @@ impl Receiver {
         });
         if p.cut != cut || p.whole {
             return; // another length for the same frame: not ours to guess; or complete already
+        }
+        if p.packets > 0 && !v.resend {
+            // At once when it's more, slowly back when it's less.
+            let gap = (now - p.last) as f64;
+            self.wide = gap.max(self.wide - self.wide / 300.0).min(20_000.0);
         }
         p.last = now;
         p.packets += 1;
@@ -204,6 +211,8 @@ impl Receiver {
             out.push(Nack { frame: f, block: ALL, shards: vec![] });
         }
         let newest = self.newest;
+        // So long after its last packet no more of a picture comes: on a line whose packets come close together that shows soon.
+        let quiet = (self.wide * 3.0 + 500.0).clamp(1_500.0, 5_000.0) as u64;
         for (&f, p) in self.parts.iter_mut() {
             let first = from == Some(f);
             if p.whole || from.is_some_and(|x| f < x) || (self.refresh && !first) {
@@ -211,7 +220,7 @@ impl Receiver {
             }
             let gap = (p.last - p.first) / p.packets.max(1) as u64;
             // Every packet of it that comes by itself is past.
-            let ended = (newest > f && now > p.last + REORDER) || now > p.last + (3 * gap).max(5_000);
+            let ended = (newest > f && now > p.last + REORDER) || now > p.last + (3 * gap).max(quiet);
             if let Some(at) = p.asked {
                 if now > at + again {
                     late = true;
@@ -250,6 +259,9 @@ impl Receiver {
                 p.asked = Some(now);
             }
         }
+        // Whole pictures that can't be drawn, and nothing missing that could be asked for: what they're drawn on is too
+        // long ago here. Without a word from us that stays so for good.
+        late |= self.parts.values().next().is_some_and(|p| now > p.first + 2 * again + 30_000);
         if late && !self.refresh {
             self.refresh = true;
             self.fresh = true;

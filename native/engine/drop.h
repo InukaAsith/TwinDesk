@@ -273,7 +273,7 @@ public:
 
   bool peerDrag() const { return peerDrag_; } // it takes drags over the edge; true until it says
   void sendPolicy();
-  std::string startDrag(const Plan &p); // right after kvm.take. The drag's id
+  std::string startDrag(const Plan &p, std::string drag = {}); // right after kvm.take. The drag's id
   void cancelDrag(const std::string &drag, bool tell); // tell: it went home before the drop
   void forgetDrag(const std::string &drag); // it came back here with the button down: not listed
   bool hasDrag(const std::string &drag) const;
@@ -364,6 +364,7 @@ public:
   void cancel() { for (auto *s : all()) s->cancel(); }
   void abandon(const std::string &peer, const std::string &root) { if (auto *s = find(peer)) s->abandon(root); }
   Json view(Outbox &outbox) const;
+  static Json macView(Outbox &outbox, const std::vector<FileSend *> &units, const FileSend *selected);
 
 private:
   const Hooks on_;

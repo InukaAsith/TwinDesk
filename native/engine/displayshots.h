@@ -48,6 +48,7 @@ public:
   void watch(const spaces::Who &conn, const Json &epoch); // the sheet is open
   void cancel(bool session); // it closed; session: also what was kept goes (stopped, locked, gone)
   void kick();
+  std::optional<double> epoch() const { return watched_ ? std::optional(watched_->epoch) : std::nullopt; } // the open sheet's number
 
 private:
   struct Bag {

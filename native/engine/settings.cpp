@@ -389,7 +389,7 @@ Json pairSync(const Json &v, bool win) { // {device: {feature: {out, in}}}, and 
         continue;
       }
       Json x = object();
-      const auto keep = [&](const char *k) { if (d[k].kind() == Json::Bool) x.set(k, d[k]); };
+      const auto keep = [&x, &d = d](const char *k) { if (d[k].kind() == Json::Bool) x.set(k, d[k]); };
       if (!one(d["pace"], {"fast", "smooth", "steady"}, "").empty()) x.set("pace", d["pace"]);
       if (win) keep("rezume");
       if (win && (d["res"].is(0) || d["res"].is(1080) || d["res"].is(1440) || d["res"].is(2160))) x.set("res", d["res"]); // with a phone
@@ -561,9 +561,9 @@ Json settings::normalize(const Json &s, bool win) {
 
   Json height = one(pcs["maxHeight"], {0, 1080, 1440, 2160}, 1080);
   if (win && pcs["maxHeight"].is("extend")) height = "extend"; // it follows the screen made for the viewer
-  k = Json{{"monitor", pcs["monitor"].s()}, {"mbps", one(pcs["mbps"], {10, 20, 30, 50, 80}, 30)}, {"maxHeight", height}, {"fps", one(pcs["fps"], {0, 30, 60}, 0)}, {"extendSize", extendSize(pcs["extendSize"], win)},
+  k = Json{{"monitor", pcs["monitor"].s()}, {"mbps", one(pcs["mbps"], {10, 20, 30, 50, 80}, 30)}, {"maxHeight", height}, {"fps", one(pcs["fps"], {0, 30, 60, 120}, 0)}, {"soundKbps", one(pcs["soundKbps"], {0, 64, 96, 128, 192}, 0)}, {"extendSize", extendSize(pcs["extendSize"], win)},
     {"sound", off(pcs["sound"])}, {"input", yes(pcs["input"])}, {"codec", one(pcs["codec"], {"h265"}, "h264")}, {"webrtc", off(pcs["webrtc"])}};
-  if (!win) k.set("multitouch", pcs["multitouch"].yes());
+  if (!win) k.set("colors", one(pcs["colors"], {"full"}, "")), k.set("multitouch", pcs["multitouch"].yes());
   if (win) k.set("capture", one(pcs["capture"], {"auto", "chromium", "dda", "wgc"}, "chromium"));
   k.set("remote", yes(pcs["remote"])), k.set("stopOnDrop", off(pcs["stopOnDrop"]));
   if (win) k.set("virtuals", virtuals(pcs["virtuals"]));
@@ -590,7 +590,7 @@ Json settings::normalize(const Json &s, bool win) {
   else k.set("panel", yes(ph["panel"]));
   k.set("enterSends", yes(ph["enterSends"])), k.set("enterAll", off(ph["enterAll"])), k.set("uhid", off(ph["uhid"])), k.set("arrowSwipe", off(ph["arrowSwipe"])), k.set("adbHold", yes(ph["adbHold"]));
   if (win) k.set("fingerUnlock", off(ph["fingerUnlock"]));
-  k.set("hopWake", yes(ph["hopWake"])), k.set("hover", yes(ph["hover"])), k.set("direct", off(ph["direct"])), k.set("lowLatency", off(ph["lowLatency"])), k.set("manageApps", manage);
+  k.set("hopWake", yes(ph["hopWake"])), k.set("hover", yes(ph["hover"])), k.set("direct", off(ph["direct"])), k.set("engine", one(ph["engine"], {"own"}, "")), k.set("lowLatency", off(ph["lowLatency"])), k.set("manageApps", manage);
   o.set("phone", k);
 
   k = Json{{"ble", yes(net["ble"])}, {"blePc", off(net["blePc"])}, {"bleWifiOff", yes(net["bleWifiOff"])}, {"bleSteady", off(net["bleSteady"])}, {"autoPhone", off(net["autoPhone"])}, {"hotspots", hotspots(net["hotspots"])},
@@ -631,6 +631,79 @@ bool settings::apply(Json &settings, const std::string &section, const Json &par
   const bool changed = next.text() != settings[section].text();
   settings.set(section, next);
   return changed;
+}
+
+// mac/store.js: what a file doesn't hold is as it was there from the start, and what it holds stays as it is but for what's checked below.
+static const char *const kMac = R"json({"macId":null
+  ,"macName":null
+  ,"rev":9
+  ,"sharing":{"on":false,"displayId":null,"audio":false,"remote":true,"pace":"fast","codec":"h264","webrtc":false,"fps":0}
+  ,"virtual":{"enabled":true,"width":1920,"height":1080,"hiDPI":false,"hz":60}
+  ,"virtuals":[]
+  ,"bitrateMbps":30
+  ,"streamInput":true
+  ,"streamMaxHeight":1080
+  ,"kvm":{"pcSide":"right","along":null,"mouse":false,"keyboard":false,"driveOther":true,"beDriven":true,"resistancePx":120,"crossCooldownMs":250,"arrivalGuardMs":500,"arrivalGuardPx":8,"crossingModifier":"","stayFullscreen":false,"speed":1,"reverseScroll":false,"scrollSpeed":1,"linked":true,"linkedBy":{},"portalsOn":false,"portalsByPeer":{},"gestures":true,"shakeHome":false,"crossAnim":true,"syncPads":false,"ble":true,"hotkeySwitch":false}
+  ,"keys":{"swapCtrlCmd":true,"hotkey":"AltRight","lockKeys":"F14","emergencyKeys":"Control+Alt+Command+Escape","modMap":{"on":false,"keys":{}},"presets":null}
+  ,"clipboard":{"enabled":false,"send":true,"receive":true,"mode":"instant","skipConcealed":true,"maxKB":256,"historySize":20,"historyPaused":false,"historyToTop":true,"images":false,"queue":true,"queueLatest":false}
+  ,"ui":{"tab":"overview","setupSkipped":"","setupDone":false,"language":"","style":"glass","theme":"system","accent":"","themeAccent":"","backdrop":"","logo":"","brand":""}
+  ,"app":{"openAtLogin":false,"keepAwake":true,"keepAwakeAlways":false,"hud":true,"proximityLock":false,"inputProtocol":"udp","tcpPort":0,"udpPort":0,"onePort":false,"keepPinging":false,"localApi":false,"lockTogether":false,"hideFromShares":false,"proximityLockAway":false}
+  ,"updates":{"auto":true,"remind":true,"notified":"","skipped":"","install":false}
+  ,"audio":{"send":false,"receive":false,"muteLocal":false,"engine":"helper","volume":1,"phoneMedia":false,"micSend":false,"micReceive":false,"micDevice":"","micOut":"","micFollow":false,"micFollowMs":2000,"routes":{},"sync":false,"buffer":0}
+  ,"rezume":{"on":false,"hotkey":"","send":true,"receive":true,"web":true,"docs":true,"apps":true,"mirror":true,"push":true,"notify":false,"taskbar":true,"tray":true,"tab":true,"video":true,"windows":false,"newWindows":true,"newFiles":true,"live":false,"windowApps":{},"fileApps":{},"with":null}
+  ,"remote":{"allow":false}
+  ,"camera":{"on":false,"share":false,"device":"","virtual":false,"rotate":0,"target":"obs"}
+  ,"terminal":{"allowPc":false,"connectPc":false}
+  ,"files":{"flick":"glow","flickThrow":false,"dragShow":true,"dragStyle":"edge","shelf":false,"acceptDrops":false,"folder":"","reveal":true,"dragEdge":false,"flickOpen":false,"clipReceived":false,"outboxHours":24,"plain":false,"shortcuts":false,"copyKeys":"Control+Alt+C","pasteKeys":"Control+Alt+V"}
+  ,"notifs":{"send":false,"receive":false,"hideText":false,"muted":[],"style":"","look":"card","at":"","otpCopy":false,"takeAll":false,"followDnd":false,"quiet":{"on":false,"from":"22:00","to":"07:00"},"phoneApps":{},"fromApps":{},"batteryAlerts":false,"disconnectAlerts":false}
+  ,"apps":{"offer":false,"onVirtual":false,"moveWindows":false,"moveKey":"MetaRight","hidden":[]}
+  ,"papps":{"on":false}
+  ,"phone":{"sound":false,"bitrateMbps":8,"maxSize":0,"wallpaper":true,"input":"adb","inputPicked":false,"mirror":"auto","soundVia":"auto","enterSends":true,"enterAll":false,"arrowSwipe":false,"hover":true,"hopWake":true,"adbHold":true,"fingerUnlock":false,"uhid":false,"direct":false,"lowLatency":false,"keepPanelOff":false,"manageApps":[]}
+  ,"mount":{"on":false}
+  ,"drive":{"on":false,"folder":""}
+  ,"hub":{"calls":false,"messages":false,"media":false,"files":false,"callAudio":true,"callVia":"auto","callRing":true,"callPause":false,"shareMount":false,"shareServe":false,"shareFolder":"","tether":false,"phoneNet":false}
+  ,"net":{"ble":true,"blePc":false,"bleWifiOff":true,"autoPhone":false,"hotspots":{},"tailscale":true,"bleInput":false,"fallback":false,"keepDevice":false}
+  ,"ancs":{"notif":false,"call":false,"media":false,"battery":false,"talk":true,"ring":true,"mic":"","out":"","book":false,"mode":"app","off":false,"dev":null}
+  ,"receive":{"on":false,"fullScreen":false,"input":true,"framegen":false,"bar":"top","webrtc":false}
+  ,"wake":{"peers":{}}
+  ,"pairSync":{}
+  ,"smb":{"connectPc":false,"sharing":false,"folder":"","secret":""}
+  ,"web":{"on":false,"port":47870,"screen":true,"control":true,"camera":true,"mic":true}
+  ,"modules":{"off":[],"was":[]}
+})json";
+
+Json settings::mac(const Json &s) {
+  Json start;
+  Json::parse(kMac, start);
+  Json o = start;
+  for (const auto &[k, v] : entries(s)) o.set(k, v);
+  for (const char *k : {"wake", "sharing", "virtual", "kvm", "keys", "clipboard", "ui", "app", "audio", "terminal", "files", "smb", "apps", "receive", "papps", "notifs", "updates", "phone", "mount", "drive", "hub", "camera", "remote", "web", "ancs", "net"}) {
+    Json part = start[k];
+    for (const auto &[x, v] : entries(s[k])) part.set(x, v);
+    o.set(k, part);
+  }
+  o.ref("sharing").set("on", false); // screen sharing never starts by itself
+  o.set("ancs", ancs(s["ancs"]));
+  Json &app = o.ref("app"), &kvm = o.ref("kvm"), &keys = o.ref("keys"), &ui = o.ref("ui");
+  for (const char *k : {"proximityLock", "proximityLockAway"}) app.set(k, Json(app[k].yes()));
+  kvm.set("crossingModifier", one(kvm["crossingModifier"], {"Command", "Control", "Alt", "Shift"}, ""));
+  kvm.set("crossCooldownMs", timing(kvm["crossCooldownMs"], 250, 500)), kvm.set("arrivalGuardMs", timing(kvm["arrivalGuardMs"], 500, 500)), kvm.set("arrivalGuardPx", timing(kvm["arrivalGuardPx"], 8, 32));
+  keys.set("modMap", modmap::clean(keys["modMap"], true)), keys.set("presets", presets::clean(keys["presets"]));
+  o.set("rezume", rezume(s["rezume"])), o.set("modules", modules(s["modules"]));
+  const Json checked = look(ui);
+  for (const char *k : {"language", "style", "theme", "accent", "themeAccent", "backdrop", "logo", "brand"}) ui.set(k, checked[k]);
+  if (js::truthy(s["ui"]["setupSkipped"]) && !s["ui"].has("setupDone")) ui.set("setupDone", true);
+  const double rev = js::truthy(s["rev"]) ? numberOf(s["rev"]) : 0;
+  if (rev < 7) o.ref("clipboard").set("mode", "instant"), o.set("rev", 7); // the clipboard is instant from the start
+  if (rev < 8) { // an upgrade never turns the camera on
+    if (!js::truthy(o["camera"]["share"])) o.ref("camera").set("on", false);
+    o.set("rev", 8);
+  }
+  if (rev < 9) { // Right Command: most Mac keyboards have no Right Control
+    if (o["apps"]["moveKey"].is("ControlRight")) o.ref("apps").set("moveKey", "MetaRight");
+    o.set("rev", 9);
+  }
+  return o;
 }
 
 } // namespace td

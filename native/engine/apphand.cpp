@@ -138,7 +138,7 @@ bool AppHand::take(const Json &list, [[maybe_unused]] bool first) {
     if (const std::string id = js::cut(filemenu::value(argv, "mac-app"), 1024); !id.empty()) h_.macApp(id);
     return true;
   }
-#ifdef _WIN32
+#if defined _WIN32 || defined __APPLE__ // the Mac's by macshare://pc-app/phone:…
   if (has("phone-app")) return openApp(filemenu::value(argv, "phone-app")), true;
 #endif
   return false;

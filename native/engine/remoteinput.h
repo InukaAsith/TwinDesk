@@ -7,6 +7,13 @@
 
 namespace td {
 
+Json penOf(const Json &v); // P.penOf
+struct PenPoint {
+  double x, y;
+  Json pen;
+};
+std::vector<PenPoint> penPoints(const Json &v, const Json &pen); // P.penPoints
+
 class RemoteInput {
 public:
   struct Hooks {

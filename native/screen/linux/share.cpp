@@ -5,6 +5,7 @@
 #include "../gate.h"
 #include "../picture.h"
 #include "../screen.h"
+#include "../settle.h"
 #include "grab.h"
 #include <array>
 #include <atomic>
@@ -33,19 +34,20 @@ class Encoder {
 public:
   ~Encoder() { close(); }
 
-  bool open(const char *name, int w, int h, int fps, int64_t bps, bool yuv = false) {
+  bool open(const char *name, int w, int h, int fps, int64_t bps, bool yuv = false, bool full = false) {
     close();
-    yuv_ = yuv;
+    yuv_ = yuv, full_ = full;
     const AVCodec *c = avcodec_find_encoder_by_name(name);
     if (!c) return false;
     name_ = name;
     vaapi_ = strstr(name, "vaapi");
+    if (full && (vaapi_ || !strcmp(name, "libopenh264"))) return false;
     nvenc_ = strstr(name, "nvenc");
     ctx_ = avcodec_alloc_context3(c);
     ctx_->width = w, ctx_->height = h;
     ctx_->time_base = {1, 1000000};
     ctx_->framerate = {fps, 1};
-    ctx_->pix_fmt = vaapi_ ? AV_PIX_FMT_VAAPI : nvenc_ && !yuv ? AV_PIX_FMT_BGR0 : AV_PIX_FMT_NV12;
+    ctx_->pix_fmt = vaapi_ ? AV_PIX_FMT_VAAPI : full ? AV_PIX_FMT_YUV444P : nvenc_ && !yuv ? AV_PIX_FMT_BGR0 : AV_PIX_FMT_NV12;
     ctx_->max_b_frames = 0;
     ctx_->gop_size = 1 << 20; // key frames only when asked for
     ctx_->flags |= AV_CODEC_FLAG_LOW_DELAY;
@@ -55,6 +57,7 @@ public:
     auto opt = [&](const char *k, const char *v) { av_opt_set(ctx_->priv_data, k, v, 0); };
     if (nvenc_) {
       opt("preset", "p2"), opt("tune", "ull"), opt("rc", "cbr"), opt("zerolatency", "1"), opt("delay", "0"), opt("forced-idr", "1");
+      if (full) opt("profile", strncmp(name, "hevc", 4) ? "high444p" : "rext");
     } else if (vaapi_) {
       opt("async_depth", "1"), opt("rc_mode", "CBR");
       if (av_hwdevice_ctx_create(&device_, AV_HWDEVICE_TYPE_VAAPI, nullptr, nullptr, 0) < 0) return close(), false;
@@ -68,7 +71,7 @@ public:
     }
     if (avcodec_open2(ctx_, c, nullptr) < 0) return close(), false;
     in_ = av_frame_alloc();
-    in_->format = nvenc_ && !yuv ? AV_PIX_FMT_BGR0 : AV_PIX_FMT_NV12;
+    in_->format = full ? AV_PIX_FMT_YUV444P : nvenc_ && !yuv ? AV_PIX_FMT_BGR0 : AV_PIX_FMT_NV12;
     in_->width = w, in_->height = h;
     if (av_frame_get_buffer(in_, 0) < 0) return close(), false;
     packet_ = av_packet_alloc();
@@ -86,22 +89,21 @@ public:
         bps_ = bps;
       } else if ((by > 1.5 && at > opened_ + 1000000) || by < 0.7) {
         const std::string n = name_; // VA-API takes a new rate only when opened, which is a key frame too
-        if (!open(n.c_str(), ctx_->width, ctx_->height, fps, bps, yuv_)) return false;
+        if (!open(n.c_str(), ctx_->width, ctx_->height, fps, bps, yuv_, full_)) return false;
         opened_ = at;
       }
     }
     if (av_frame_make_writable(in_) < 0) return false;
     if (s.i420) {
       if (!planes(s)) return false;
-    } else if (nvenc_ && s.w == in_->width && s.h == in_->height) {
+    } else if (nvenc_ && !full_ && s.w == in_->width && s.h == in_->height) {
       for (int y = 0; y < s.h; y++) memcpy(in_->data[0] + y * in_->linesize[0], s.data + size_t(y) * s.stride, size_t(s.w) * 4);
     } else {
-      sws_ = sws_getCachedContext(sws_, s.w, s.h, s.rgb ? AV_PIX_FMT_RGB0 : AV_PIX_FMT_BGR0, in_->width, in_->height, AVPixelFormat(in_->format), SWS_FAST_BILINEAR, nullptr, nullptr, nullptr);
-      if (!sws_) return false;
+      if (!scaler(s.w, s.h, s.rgb ? AV_PIX_FMT_RGB0 : AV_PIX_FMT_BGR0)) return false;
       sws_setColorspaceDetails(sws_, sws_getCoefficients(SWS_CS_DEFAULT), 1, sws_getCoefficients(SWS_CS_ITU709), 0, 0, 1 << 16, 1 << 16);
       const uint8_t *src[4] = {s.data};
       const int stride[4] = {s.stride};
-      sws_scale(sws_, src, stride, 0, s.h, in_->data, in_->linesize);
+      if (!convert(src, stride, s)) return false;
     }
     AVFrame *f = in_, *hw = nullptr;
     if (vaapi_) {
@@ -127,6 +129,7 @@ public:
   }
 
   const std::string &name() const { return name_; }
+  bool full() const { return full_; }
   int width() const { return ctx_ ? ctx_->width : 0; }
   int height() const { return ctx_ ? ctx_->height : 0; }
 
@@ -140,23 +143,47 @@ public:
   }
 
 private:
+  // Not SWS_FAST_BILINEAR: it smears each line sideways, also where nothing is scaled. By area when it gets smaller, as
+  // text stays sharp so. Over the cores: at 4K it's 20 ms of one.
+  bool scaler(int w, int h, AVPixelFormat from) {
+    const std::array<int, 5> what{w, h, from, in_->width, in_->height};
+    if (sws_ && what == scales_) return true;
+    sws_freeContext(sws_);
+    if (!(sws_ = sws_alloc_context())) return false;
+    const auto set = [&](const char *k, int64_t v) { av_opt_set_int(sws_, k, v, 0); };
+    set("srcw", w), set("srch", h), set("src_format", from), set("dstw", in_->width), set("dsth", in_->height), set("dst_format", in_->format);
+    set("sws_flags", in_->width < w || in_->height < h ? SWS_AREA : SWS_BILINEAR);
+    set("threads", std::clamp(int(std::thread::hardware_concurrency()), 1, 8));
+    if (sws_init_context(sws_, nullptr, nullptr) < 0) return sws_freeContext(sws_), sws_ = nullptr, false;
+    scales_ = what;
+    return true;
+  }
   bool planes(const Shot &s) {
-    sws_ = sws_getCachedContext(sws_, s.w, s.h, AV_PIX_FMT_YUV420P, in_->width, in_->height, AVPixelFormat(in_->format), SWS_FAST_BILINEAR, nullptr, nullptr, nullptr);
-    if (!sws_) return false;
+    if (!scaler(s.w, s.h, AV_PIX_FMT_YUV420P)) return false;
     if (!s.bt709) sws_setColorspaceDetails(sws_, sws_getCoefficients(SWS_CS_ITU601), 0, sws_getCoefficients(SWS_CS_ITU709), 0, 0, 1 << 16, 1 << 16);
     const int half = (s.stride + 1) / 2;
     const size_t y = size_t(s.stride) * s.h;
     const uint8_t *src[4] = {s.data, s.data + y, s.data + y + size_t(half) * ((s.h + 1) / 2)};
     const int stride[4] = {s.stride, half, half};
-    sws_scale(sws_, src, stride, 0, s.h, in_->data, in_->linesize);
-    return true;
+    return convert(src, stride, s);
+  }
+  // sws_scale_frame, as plain sws_scale does all of it in one thread whatever `threads` says: 4.5 ms at 1080p, this 1.2 in four.
+  bool convert(const uint8_t *const *data, const int *stride, const Shot &s) {
+    AVFrame *from = av_frame_alloc();
+    if (!from) return false;
+    from->format = scales_[2], from->width = s.w, from->height = s.h;
+    for (int k = 0; k < 3; k++) from->data[k] = const_cast<uint8_t *>(data[k]), from->linesize[k] = stride[k];
+    from->buf[0] = av_buffer_create(from->data[0], size_t(stride[0]) * size_t(s.h), [](void *, uint8_t *) {}, nullptr, AV_BUFFER_FLAG_READONLY); // the grab's own, not copied
+    const bool ok = from->buf[0] && sws_scale_frame(sws_, in_, from) >= 0;
+    av_frame_free(&from);
+    return ok;
   }
   void rates(int64_t bps, int fps) {
     ctx_->bit_rate = ctx_->rc_max_rate = bps;
-    ctx_->rc_buffer_size = int(std::min<int64_t>(bps * 2 / fps, INT32_MAX)); // no picture much larger than its share
+    ctx_->rc_buffer_size = int(std::min<int64_t>(bps * 4 / fps, INT32_MAX)); // no picture much larger than its share; with 2 a page that scrolls stays blurred, and it's no quicker
   }
   std::string name_;
-  bool vaapi_ = false, nvenc_ = false, yuv_ = false;
+  bool vaapi_ = false, nvenc_ = false, yuv_ = false, full_ = false;
   int64_t bps_ = 0, pts_ = 0;
   uint64_t opened_ = 0;
   AVCodecContext *ctx_ = nullptr;
@@ -164,6 +191,7 @@ private:
   AVFrame *in_ = nullptr;
   AVPacket *packet_ = nullptr;
   SwsContext *sws_ = nullptr;
+  std::array<int, 5> scales_{};
 };
 
 class LinuxShare final : public Share {
@@ -192,6 +220,10 @@ public:
     resized_ = true;
   }
 
+  void colors() override {
+    if (!full_.exchange(opt_.colors) && opt_.colors) resized_ = true;
+  }
+
 private:
   void fail(const std::string &e) {
     std::lock_guard<std::mutex> l(m_);
@@ -213,18 +245,18 @@ private:
     for (; opt_.h265 && (w < 160 || h < 160) && w < 4096 && h < 4096;) w *= 2, h *= 2;
   }
 
-  bool openEncoder(int w, int h, int64_t bps, bool yuv) {
+  bool openEncoder(int w, int h, int64_t bps, bool yuv, bool full) {
     static const char *const names[] = {"hevc_nvenc", "hevc_vaapi", "h264_nvenc", "h264_vaapi", "libx264", "libopenh264"};
     for (const char *n : names) {
       const bool h265 = !strncmp(n, "hevc", 4);
       if (h265 && !opt_.h265) continue;
-      if (!enc_.open(n, w, h, opt_.fps, bps, yuv)) continue;
+      if (!enc_.open(n, w, h, opt_.fps, bps, yuv, full)) continue;
       std::lock_guard<std::mutex> l(m_);
       stats_.codec = h265 ? H265 : H264;
       stats_.hardware = strncmp(n, "lib", 3);
       return true;
     }
-    return false;
+    return full && (full_ = false, openEncoder(w, h, bps, yuv, false)); // none does it: as usual
   }
 
   void run() {
@@ -235,13 +267,21 @@ private:
     const auto gap = std::chrono::microseconds(1000000 / opt_.fps);
     auto turn = std::chrono::steady_clock::now(), due = turn;
     bool waiting = false; // a change that isn't sent yet
+    Settle settle;
+    bool again = false; // nothing changed: the same, only better
     std::vector<uint8_t> out;
     while (!stop_) {
       std::this_thread::sleep_until(turn);
       if (!waiting) {
-        const bool changed = grab->changed(50);
+        again = false;
+        const bool changed = grab->changed(settle.wait(clockUs()));
         if (!changed && !grab->error().empty()) return fail(grab->error());
-        if (!changed && !gate_.asks() && !resized_) continue;
+        if (!changed && !gate_.asks() && !resized_) {
+          if (!settle.due(clockUs())) continue;
+          again = true;
+        } else {
+          settle.moved(clockUs());
+        }
         resized_ = false;
         waiting = true;
         due = std::chrono::steady_clock::now() + gap;
@@ -253,7 +293,9 @@ private:
       if (!gate_.ask(bytes, key)) {
         // Asked before the picture is taken, so what goes out when there's room is the screen as it is then.
         const auto until = std::chrono::steady_clock::now() + std::chrono::milliseconds(2);
-        if (grab->changed(2) && until >= due) { // each move of the pointer is a change: one picture a turn counts
+        const bool changed = grab->changed(2);
+        if (changed) again = false, settle.moved(clockUs());
+        if (changed && until >= due) { // each move of the pointer is a change: one picture a turn counts
           due = until + gap;
           std::lock_guard<std::mutex> l(m_);
           stats_.captured++, stats_.left++; // the one before it never went
@@ -261,7 +303,7 @@ private:
         std::this_thread::sleep_until(until);
         continue;
       }
-      turn = std::max(turn + gap, std::chrono::steady_clock::now() - gap);
+      turn = std::max(again ? turn : turn + gap, std::chrono::steady_clock::now() - gap); // the same once more takes no turn: a change may come any moment
       Shot shot;
       if (!grab->take(shot)) {
         gate_.failed(key);
@@ -278,7 +320,8 @@ private:
         else w = (size_[0] ? size_[0] : shot.w) & ~1, h = (size_[1] ? size_[1] : shot.h) & ~1;
       }
       const int64_t bps = int64_t(bytes) * 8 * opt_.fps;
-      if ((enc_.width() != w || enc_.height() != h) && !openEncoder(w, h, bps, shot.i420)) return gate_.failed(key), fail("no video encoder");
+      const bool full = full_ && !shot.i420; // what comes as 4:2:0 has no more to give
+      if ((enc_.width() != w || enc_.height() != h || enc_.full() != full) && !openEncoder(w, h, bps, shot.i420, full)) return gate_.failed(key), fail("no video encoder");
       const uint64_t began = clockUs();
       out.clear();
       putHead(out, 0, false, w, h);
@@ -291,6 +334,7 @@ private:
         gate_.failed(key);
         continue;
       }
+      settle.sent(clockUs(), opt_.fps, out.size(), bytes);
       std::lock_guard<std::mutex> l(m_);
       out[0] = stats_.codec, out[1] = isKey;
       stats_.encoded++;
@@ -304,7 +348,7 @@ private:
   const ShareOptions opt_;
   int size_[2];
   std::array<int, 4> inset_{}; // left, right, top, bottom
-  std::atomic<bool> resized_{false};
+  std::atomic<bool> resized_{false}, full_{false};
   Encoder enc_;
   mutable std::mutex m_;
   ShareStats stats_;

@@ -33,6 +33,7 @@ public:
     std::function<void()> soundOff;
     std::function<void(bool)> mute;       // while its sound plays elsewhere
     std::function<void(const std::string &cmd, const Json &args)> input; // as the crossing presses it
+    std::function<void(const Json &m, const ScreenDisplay &on, const std::string &os)> viewer; // the Mac: takes that input itself; m is null when the device went
     std::function<bool()> home;
     std::function<AppCam *()> cam;
     std::optional<WebHost::Extend> extend;

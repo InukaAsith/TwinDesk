@@ -43,8 +43,11 @@ public:
   Window *window(const Json &id) const;
   NSWindow *nswindow(const Json &id) const; // nil when it isn't shown
   void finish(int status);
+  void drop(int id); // a window goes, out of the list first
+  void clear();      // all of them
   int code = 0;
 
+  bool unseen = false; // not in screen shares
   std::map<int, std::unique_ptr<Window>> windows;
   std::map<int, std::shared_ptr<ShelfWindow>> shelves; // File Shelf
   Json again; // start this once the engine has ended

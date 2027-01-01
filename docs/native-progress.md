@@ -154,6 +154,9 @@ Nothing may hold up the pointer, clicks or keys: not files, the clipboard, a sha
 - **The test**, `test/input.cpp`: the main thread stops for 300 ms at a time while the mouse moves and clicks a thousand times a second.
   Through one computer, 95 of 100 took less than: moves 2.2 ms and clicks and keys 0.4 ms, the same as without the stops, in order, each
   once. On the main thread, as it was: 288 and 285 ms, which the test has to see too.
+- **The crossing itself** goes on the lane as well (`Lane::cross`, `docs/protocol.md` `il`): over, back and let go of no longer wait for either main
+  thread. Only between two native engines, and not with files, whose work is the main thread's. Without a lane (Input protocol: TCP, one port for
+  all, Bluetooth) it waits for the session as before. `test/kvminput.cpp`: 100 times over and back with the main thread stuck all along.
 - **Every other piece:** big work (pictures, files, encoding) goes on a thread of its own, not on the main one, and never on input's.
 
 ## What "done" means
@@ -323,10 +326,10 @@ finishes one *ready to merge*, in its row and in the same push.
 |---|---|---|
 | 1. Mesh managers | `shared/{mesh-mgr,mesh-view,mesh-layout-api}.js` | **joined** (`appmeshmgr`), but for Full KVM's unlock |
 | 2. Another computer's apps here | `{linux,windows}/peerapps.js`, `shared/papps-mesh.js`; the capture of one window in `native/screen` | **joined** (`apppeerapps`; `test/app-peerapps.js`) |
-| 3. ReZume | `shared/{rezume,rezume-solo,rezume-shelf,rzlive,rzpick,mediapos}.js` | **Joined** (`rezume`, `rzlive`, `rzshelf`, `apprezume`; `test/rezume.js`, `test/rzlive.js`, `test/app-rezume.js`, one device and several). The Mac's watch and Dock icon are still to come. Untried: Windows' button on a real taskbar, a document opened in place through a real mount |
+| 3. ReZume | `shared/{rezume,rezume-solo,rezume-shelf,rzlive,rzpick,mediapos}.js` | **Joined** (`rezume`, `rzlive`, `rzshelf`, `apprezume`; `test/rezume.js`, `test/rzlive.js`, `test/app-rezume.js`, one device and several). The Mac's watch (`appmachelper`) and Dock icon (`appmacdock`) are joined. Untried: Windows' button on a real taskbar, a document opened in place through a real mount |
 | 4. File Shelf | `shared/{file-shelf,shelf-watch}.js` | **joined**: `fileshelf`, `appshelf`; its window is the shell's own on each system (`native/shell/shelf.h`, `{linux,windows}/shelf.cpp`, `mac/shelf.mm`). `test/fileshelf.js`, `test/app-shelf.js` |
 | 4b. Share by QR code, the file managers' menus, what a copy was started with, a phone's files for another computer | `shared/{qrshare,qrshare-host,zipstream,foldermenu,files-relay,phonelinks,menuitems}.js`, `{linux,windows}/sendto.js`, `windows/{explorer,shellmenu}.js` | **joined**: `zipstream`, `qrshare`, `filemenu`, `apphand`. `test/{qrshare,filemenu,app-hand}.js`. Left: a plugin's `--plugin=` command (with its shortcuts), the Mac's Finder |
-| 5. Flick | `shared/{flick,flick-window,flick-edge,flick-live,flick-land}.js` | **joined** (`appflick`; `test/app-flick.js`, `real` draws it); `flick-live.js` is the Mac's, still to come |
+| 5. Flick | `shared/{flick,flick-window,flick-edge,flick-live,flick-land}.js` | **joined** (`appflick`; `test/app-flick.js`, `real` draws it); `flick-live.js` is in `appprogress`, the Mac's way into the app in front in `appmacfiles` |
 | 6. Sound that's left | `shared/{own-sound,sound-outs,speakers-last,btaudio,callsound-*,callring,callpause}.js` | `native-rest` |
 | 7. What plays, waking, sleeping | `shared/{pcnow,ownmedia,nowplaying,callpause,sleepwake,keepawake,autophone}.js`, `*/wake.js` | **joined**: `plays`, `wakes`, `appplays`. `test/plays.js`, `test/app-plays.js` (one device and several). `phone.mac` (the hotkey's name) goes too. Untried: a real computer woken, a real sleep, Windows' `wake-set` prompt |
 | 8. Screens that are left | `shared/{pcscreen-set,screen-viewers,screen-place,screen-ch,sysapps,dialphone,mesh-shadow,hideshare}.js`, `mac/dragin.js` | `native-rest` |
@@ -534,7 +537,7 @@ the link's line in the log (`LinkStats`, with `TWINDESK_LINK_STATS=1`), and with
   for line with 1800 random scripts; two C++ engines both ways, stop and start, the capture killed; today's app and the C++
   both ways, the picture's colours read back, another size, Steady, and a phone's zoom (`rtc.detail`). **Not tested**: a real phone or
   browser, a bad line (tdrtc's own tests have those), H.265, two real computers. The Mac's part is built and tried by CI only.
-- `share-rtc`: a Mac's `tdscreen` has Homebrew's OpenSSL in it, built for the builder's macOS: a release needs one built for macOS 13.
+- `share-rtc`: a Mac's `tdscreen` has Homebrew's OpenSSL in it, built for the builder's macOS. The package has its own, built for macOS 13 (`native/mac-libs.sh`).
 - `share-rtc`: relays (`ice`: the USB cable, one port) come with `oneport`, sound with `sound`, app windows (the picture's border,
   KDE's frames) are done for Linux (*Handover*, `wayland`), not for Windows and the Mac; the viewer's F9 numbers, frame generation and Smooth are for its window's bar.
 - `share-one`: the virtual monitor for Extend on Linux is there, not joined (*Handover*, `wayland`; until then Extend is Mirror, as where a
@@ -544,13 +547,17 @@ the link's line in the log (`LinkStats`, with `TWINDESK_LINK_STATS=1`), and with
 
 ## Found on the way
 
+- `mac/pcview-renderer.js`: after a session that broke off and came back, "Reconnecting…" stays over the picture until `playing` comes again. The C++ one does the same.
+- `windows-helper` (today's app and ours have the same): a file held at the edge nudged the mouse every 15 ms from the thread that answers the mouse hook. Let go at that moment, each waited for the other: the mouse stood still for a second and the release was lost. And as it moved by 0 px, the file crossed only once it was let go. **Put right** (`DragSource.cs` `Step`, `DropEdge.cs` `Nudge`; 48 of 48 drags on GitHub's Windows, `windows-helper/test/edge-drag.js`).
+- `mac/wired.js`, `mac/mesh/wired.js`: three later fixes of Linux' were missing (a phone without TwinDesk on the cable, a phone hop's relay, the preview app's name). **Put right in today's files.** `windows/wired.js` and `windows/mesh/wired.js` still lack the first two.
+- `mac/mesh/ui-multi.js` `setMapWhole(selected, v)`: the Mac's preload sends one argument of a call, so the switch itself is always lost on the way. The C++ one gets the same and does the same.
 - `devlocal.js`: a ringing that ends by itself leaves its two-minute timer, which can cut the next one short (the C++ one clears it). Stopped after two minutes, the other device isn't told until
   the next state; the C++ one does the same.
 - `test/front.js` (seed 77, `detect`) and `test/obs.js` (seed 78) failed once each in a whole `run.sh` and passed when run again by themselves: they come and go. For their owners.
 - `test/ble.js` (as a host, seed 86) and `test/meshserver.js` ("silence", Linux) failed once each beside other work and passed when run again by
   themselves: they come and go. For their owners.
 - `foldershare.js`: a phone that comes back while its folder is still being unmounted (up to 15 s after it went) is told where this computer's folder is, and then that server is
-  closed. Also: a whole disk as the shared folder shows nothing, and a phone that goes in the middle of a file leaves the file manager's request open for good.
+  closed. Also: a whole disk as the shared folder shows nothing (on Windows nothing is shared then: making the folder `C:\` fails), and a phone that goes in the middle of a file leaves the file manager's request open for good.
 - `phonedrive.js`: the Mount page switched off while it's still mounting leaves a volume without a server, which hangs the file manager.
 - `phonenet.js` `dial()`: what comes from a server in the same piece as the phone's OK is lost: `unshift` gives it to a stream that flows with nobody listening. Seen in
   `test/phonenet.js`; servers that speak first (SSH, mail) are the ones hit. The C++ one hands it on.
@@ -707,7 +714,7 @@ well, not only with several. An older version drops what it doesn't know and pla
 
 - **The tray** (`tray`, `words`): `tray::menu` and `menuBar` (the Mac) make today's menu out of the app's state; a click comes back as `do: [what, args…]`, whose
   names are at the top of `tray.h`. `words` are the app's own texts in the person's language.
-- **Starting at login** (`startlogin`): Linux's autostart entry and the Mac's LaunchAgent. Windows' is the shell's `app.login`. An old Mac login item has to go through `app.login` too.
+- **Starting at login** (`startlogin`): Linux's autostart entry and the Mac's LaunchAgent. Windows' is the shell's `app.login`. An old Mac login item goes through `app.login` (`appsystem`).
 - **The firewall** (`Firewall`): `check()` at the start and when a port changes, `fix()` from the page, `view()` is today's `fw`. `Firewall::runner(loop)` is its `run`; Windows needs `ps` and `scripts`.
 - **Linux's rights for the mouse and keyboard** (`InputAccess`): `state`, `missing`, `blocker`, `note`, `fix`, `leave`, `remove`, `helper` (the copy that may read the devices).
 - **Controllers** (`PadShare`, `pads::uinput` and `pads::vigem` as `load`). On the fast lane they're packets of type 5

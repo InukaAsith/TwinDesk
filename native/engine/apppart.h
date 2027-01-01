@@ -41,4 +41,12 @@ struct AppPart {
   std::function<bool(const std::string &id, const char *feature, bool out)> may; // that one's pair (apppairs.h)
 };
 
+// macOS's leave for the microphone: known, or the person is asked.
+inline void microphoneAllowed(WindowPipe &window, std::function<void(bool)> done) {
+  window.call("access", Json{{"k", "microphone"}}, [&window, done = std::move(done)](const Json &v) {
+    if (v.is("granted")) return done(true);
+    window.call("access.ask", Json{{"k", "microphone"}}, [done](const Json &ok) { done(ok.yes()); });
+  });
+}
+
 } // namespace td

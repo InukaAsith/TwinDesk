@@ -27,6 +27,11 @@ const char *const kLimit = CallAudioWindows::kLimit;
 constexpr bool kWin = false;
 constexpr const char *kLimit = "";
 #endif
+#ifdef __APPLE__
+constexpr bool kMac = true;
+#else
+constexpr bool kMac = false;
+#endif
 constexpr const char *kOurs[] = {"hub.", "call.", "contacts", "sms.", "media.", "fs.", "share.", "tether.", "phonenet."};
 constexpr double kPhoto = 120e6; // pixels: 108 MP cameras
 
@@ -83,7 +88,7 @@ AppPhone::AppPhone(AppPart part, Board &board, AppCallWin &window, std::string &
   o.data = h_.page;
   o.call = [this](const Json &c, const Json &) { popup(), h_.call(c), h_.called(); };
   o.asked = [this](const PhoneHub::Peer &) { h_.asked(); };
-  o.unasked = [] {}; // Windows and Linux take them for a short time, whoever is here
+  o.unasked = [this] { if (h_.unasked) h_.unasked(); }; // Windows and Linux take them for a short time, whoever is here
   o.uuid = Outbox::uuid;
   o.log = p_.log;
   o.readable = [](const std::string &b) {
@@ -97,7 +102,7 @@ AppPhone::AppPhone(AppPart part, Board &board, AppCallWin &window, std::string &
   };
   std::error_code e;
   o.temp = fs::temp_directory_path(e).u8string();
-  o.audio = [this](PhoneHub::AudioHooks x) -> std::unique_ptr<PhoneHub::Audio> { return appCallAudio(p_, std::move(x), false, nullptr, no_); };
+  if (!kMac || p_.to) o.audio = [this](PhoneHub::AudioHooks x) -> std::unique_ptr<PhoneHub::Audio> { return appCallAudio(p_, std::move(x), false, nullptr, no_); };
   o.sound = [this] { return h_.sound([this] { hub_->changed(); }); };
   o.adb = h_.adb, o.shell = h_.shell;
   o.btSettings = h_.bluetooth;
@@ -108,12 +113,13 @@ AppPhone::AppPhone(AppPart part, Board &board, AppCallWin &window, std::string &
     return true;
   };
   o.choose = [this](std::function<void(std::vector<std::string>)> then) { // files only: with folders too it picks only folders here
-    p_.window.call("dialog", Json{{"kind", "open"}, {"win", h_.window()}, {"title", ""}, {"at", ""}, {"button", ""}, {"props", Json::List{"openFile", "multiSelections"}}, {"filters", Json::List{}}}, [then = std::move(then)](const Json &l) {
+    p_.window.call("dialog", Json{{"kind", "open"}, {"win", h_.window()}, {"title", ""}, {"at", ""}, {"button", ""}, {"props", kMac ? Json(Json::List{"openFile", "openDirectory", "multiSelections"}) : Json(Json::List{"openFile", "multiSelections"})}, {"filters", Json::List{}}}, [then = std::move(then)](const Json &l) {
       std::vector<std::string> files;
       for (const Json &f : l.list()) if (f.kind() == Json::String) files.push_back(f.s());
       then(std::move(files));
     });
   };
+  if (kMac) o.share = [this](const std::string &file, const std::string &) { p_.window.send("share", Json{{"win", h_.window()}, {"paths", Json::List{file}}}); };
   if (kWin) o.share = [this](const std::string &file, const std::string &title) { p_.helper.send("share", Json{{"paths", Json::List{file}}, {"title", title}}); };
   o.out = [this] { return out(); };
   o.backup = [this] { return photos(); }, o.contacts = [this] { return contacts(); };
@@ -156,7 +162,7 @@ void AppPhone::parts() {
   n.file = file("phonenet-proxy.json");
   std::unique_ptr<SysProxy> proxy;
   if (kWin) proxy = SysProxy::windows([this](const std::string &cmd, Json args, std::function<void(const std::string &, const Json &)> done) { p_.helper.request(cmd, std::move(args), std::move(done), 8000); });
-  else {
+  else if (!kMac) {
     const char *const desk = std::getenv("XDG_CURRENT_DESKTOP");
     proxy = SysProxy::gnome(&p_.loop, desk ? desk : "");
   }

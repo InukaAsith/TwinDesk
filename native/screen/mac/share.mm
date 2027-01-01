@@ -100,10 +100,11 @@ public:
     const uint64_t at = shown ? std::min(machUs(shown), now) : now;
     size_t bytes = 0;
     bool key = false;
+    tries_ = 0;
     const bool room = encoding_.load() < 2 && gate_.ask(bytes, key);
     {
       std::lock_guard<std::mutex> l(m_);
-      stats_.captured++;
+      stats_.captured++, stats_.newestAt = at;
       if (!room) stats_.left++;
     }
     if (!room) {
@@ -120,6 +121,9 @@ private:
   struct Job {
     bool key; // asked for
     uint64_t at, began;
+    uint64_t pts = 0;
+    CVPixelBufferRef px = nullptr; // kept until it went, for another go
+    VTCompressionSessionRef enc = nullptr; // which one had it
   };
 
   void begin() {
@@ -130,9 +134,15 @@ private:
     // macOS may start a capture and then give nothing, without an error: seen after the program that had one before was
     // killed. The first picture comes at once otherwise, of a still screen too.
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 3 * NSEC_PER_SEC), queue_, ^{ if (out.owner) self->again(round); });
+    list(round, 0);
+  }
+
+  void list(uint64_t round, unsigned attempt) {
+    MacShare *self = this;
+    TDCapture *out = output_;
     [SCShareableContent getShareableContentExcludingDesktopWindows:NO onScreenWindowsOnly:YES completionHandler:^(SCShareableContent *content, NSError *err) {
       dispatch_async(out.queue, ^{
-        if (out.owner && round == self->round_) self->open(content, err); // still here
+        if (out.owner && round == self->round_) self->open(content, err, attempt); // still here
       });
     }];
   }
@@ -154,7 +164,7 @@ private:
     begin();
   }
 
-  void open(SCShareableContent *content, NSError *err) {
+  void open(SCShareableContent *content, NSError *err, unsigned attempt) {
     if (err || !content.displays.count) return fail(err ? err.localizedDescription.UTF8String : "no display");
     const CGDirectDisplayID want = opt_.display ? opt_.display : CGMainDisplayID();
     SCDisplay *d = content.displays.firstObject;
@@ -168,7 +178,18 @@ private:
     if (opt_.window) {
       SCWindow *chosen = nil;
       for (SCWindow *window in content.windows) if (window.windowID == opt_.window) { chosen = window; break; }
-      if (!chosen) return fail("the window isn’t there");
+      if (!chosen) {
+        // AppKit can assign the window number before ScreenCaptureKit publishes
+        // it. Recheck just that ID, never substitute a display or another window.
+        if (attempt >= 4) return fail("the window isn’t there");
+        MacShare *self = this;
+        TDCapture *out = output_;
+        const uint64_t round = round_;
+        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 50 * NSEC_PER_MSEC), queue_, ^{
+          if (out.owner && round == self->round_) self->list(round, attempt + 1);
+        });
+        return;
+      }
       filter = [[SCContentFilter alloc] initWithDesktopIndependentWindow:chosen];
       CGFloat scale = 1;
       if (@available(macOS 14.0, *)) scale = filter.pointPixelScale;
@@ -233,6 +254,7 @@ private:
     codec_ = stats_.codec = h265 ? H265 : H264;
     if (opt_.window) stats_.width = w_, stats_.height = h_;
     stats_.hardware = hw && CFBooleanGetValue(hw);
+    software_ = !stats_.hardware;
     if (hw) CFRelease(hw);
     return VTCompressionSessionPrepareToEncodeFrames(enc_) == noErr;
   }
@@ -257,21 +279,57 @@ private:
     }
     NSDictionary *opt = key ? @{(id)kVTEncodeFrameOptionKey_ForceKeyFrame: @YES} : nil;
     encoding_++;
-    auto *job = new Job{key, at, clockUs()};
-    // Stamps must rise, and two captures can carry one display time.
-    pts_ = std::max(pts_ + 1, at);
+    // The software encoder budgets bits by presentation time. When it cannot
+    // keep up, a gap must not give one frame several frames' worth of bytes.
+    // TdStream still gets the actual capture time from Job::at.
+    // One that goes again is later to the encoder, which has bits for it by then.
+    pts_ = software_ && pts_ ? pts_ + 1000000 / std::max(1, opt_.fps) : std::max(pts_ + 1, tries_ ? clockUs() : at);
+    auto *job = new Job{key, at, clockUs(), pts_, CVPixelBufferRetain(px), enc_};
     if (VTCompressionSessionEncodeFrame(enc_, px, CMTimeMake((int64_t)pts_, 1000000), kCMTimeInvalid, (__bridge CFDictionaryRef)opt, job, nullptr) != noErr) {
       encoding_--;
-      gate_.failed(key);
-      delete job;
+      lost(job);
+    } else if (encoding_.load() >= 2 && software_) {
+      // The Intel software encoder can buffer both pictures despite MaxFrameDelayCount.
+      // No third submission is possible. Drain on the capture queue, away from input.
+      VTCompressionSessionCompleteFrames(enc_, kCMTimeInvalid);
+    } else {
+      // One alone may be kept as well, until another comes: on a still screen that's never.
+      const uint64_t mine = pts_;
+      MacShare *self = this;
+      TDCapture *out = output_;
+      dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 50 * NSEC_PER_MSEC), queue_, ^{
+        if (out.owner && self->enc_ && self->pts_ == mine && self->encoding_.load()) VTCompressionSessionCompleteFrames(self->enc_, kCMTimeInvalid);
+      });
     }
   }
 
   static void encoded(void *ctx, void *ref, OSStatus status, VTEncodeInfoFlags flags, CMSampleBufferRef sample) {
     auto *self = static_cast<MacShare *>(ctx);
     std::unique_ptr<Job> job(static_cast<Job *>(ref));
-    if (status != noErr || !sample || (flags & kVTEncodeInfo_FrameDropped) || !self->push(*job, sample)) self->gate_.failed(job->key);
+    if (status != noErr || !sample || (flags & kVTEncodeInfo_FrameDropped) || !self->push(*job, sample)) {
+      self->encoding_--;
+      self->lost(job.release());
+      return;
+    }
+    CVPixelBufferRelease(job->px);
     self->encoding_--;
+  }
+
+  // The encoder let a picture go, which it may when it's short of time or bits. If nothing newer came after it, the screen stands
+  // still and nothing would: it goes again, a few times. Not sooner: a slow Mac without a hardware encoder has enough to do while it moves.
+  void lost(Job *job) {
+    gate_.failed(job->key);
+    {
+      std::lock_guard<std::mutex> l(m_);
+      stats_.failed++;
+    }
+    MacShare *self = this;
+    TDCapture *out = output_;
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 100 * NSEC_PER_MSEC), queue_, ^{
+      std::unique_ptr<Job> j(job);
+      if (out.owner && self->enc_ && self->enc_ == j->enc && self->pts_ == j->pts && !self->held_ && self->tries_ < 10) self->tries_++, self->hold(j->px, j->at);
+      CVPixelBufferRelease(j->px);
+    });
   }
 
   bool push(const Job &job, CMSampleBufferRef sample) {
@@ -308,7 +366,7 @@ private:
     }
     gate_.push(job.at, key, out.data(), out.size());
     std::lock_guard<std::mutex> l(m_);
-    stats_.encoded++;
+    stats_.encoded++, stats_.sentAt = std::max(stats_.sentAt, job.at);
     stats_.encodeMs = double(clockUs() - job.began) / 1000;
     return true;
   }
@@ -349,7 +407,7 @@ private:
     if (!watching_) watching_ = true, watch();
   }
   void watch() {
-    if (gate_.asks() && !held_ && last_) hold(last_, clockUs());
+    if (gate_.asks() && !held_ && last_) tries_ = 0, hold(last_, clockUs());
     MacShare *self = this;
     TDCapture *out = output_;
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 50 * NSEC_PER_MSEC), queue_, ^{ if (out.owner) self->watch(); });
@@ -381,7 +439,8 @@ private:
   double bps_ = 0;
   uint64_t pts_ = 0, heldAt_ = 0, turn_ = 0;
   CVPixelBufferRef held_ = nullptr, last_ = nullptr;
-  bool watching_ = false;
+  bool watching_ = false, software_ = false;
+  int tries_ = 0; // how often the newest picture went again
   uint64_t round_ = 0;
   const char *stage_ = "";
   SCStreamConfiguration *config_ = nil;

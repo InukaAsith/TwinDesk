@@ -93,7 +93,8 @@ public:
         yes |= e.type == damaged_ + XDamageNotify || e.type == fixes_ + XFixesCursorNotify;
       }
       yes |= moved();
-      if (!yes && !step) {
+      // Asking for the pointer may have read a change off the socket: the poll below wouldn't see that one.
+      if (!yes && !step && !XEventsQueued(d_, QueuedAlready)) {
         // The pointer moving is no damage: look for it a few times meanwhile.
         pollfd p = {ConnectionNumber(d_), POLLIN, 0};
         poll(&p, 1, std::min(ms, cursor_ ? 8 : ms));
@@ -188,7 +189,8 @@ public:
         yes |= e.type == damaged_ + XDamageNotify || (e.type == fixes_ + XFixesCursorNotify && over_);
       }
       yes |= moved();
-      if (!yes && !step) {
+      // Asking for the pointer may have read a change off the socket: the poll below wouldn't see that one.
+      if (!yes && !step && !XEventsQueued(d_, QueuedAlready)) {
         pollfd p = {ConnectionNumber(d_), POLLIN, 0};
         poll(&p, 1, std::min(ms, cursor_ ? 8 : ms));
       }

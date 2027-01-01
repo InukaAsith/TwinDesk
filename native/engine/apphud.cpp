@@ -7,8 +7,15 @@
 namespace td {
 namespace {
 
-constexpr int kW = 380, kH = 64, kShowMs = 1400, kBigW = 460, kBigH = 230, kBigMs = 2200, kFadeMs = 400, kIdleMs = 30000;
-constexpr int kGlow = 420, kGlowMs = 800, kGlowIdleMs = 60000;
+#ifdef __APPLE__ // mac/hud.js
+constexpr int kW = 360;
+constexpr bool kMac = true;
+#else
+constexpr int kW = 380;
+constexpr bool kMac = false;
+#endif
+constexpr int kH = 64, kShowMs = 1400, kBigW = 460, kBigH = 230, kBigMs = 2200, kFadeMs = 400, kIdleMs = 30000;
+[[maybe_unused]] constexpr int kGlow = 420, kGlowMs = 800, kGlowIdleMs = 60000;
 
 } // namespace
 
@@ -24,11 +31,11 @@ void AppHud::open(One &o, const char *page, const char *preload, int w, int h) {
   if (preload) n.preload = p_.app / preload;
   const std::string &lang = p_.settings()["ui"]["language"].s();
   n.query = {{"language", lang.empty() ? "en" : lang}};
-  n.at = {0, 0, w, h}, n.type = "notification", n.autoplay = !preload;
+  n.at = {0, 0, w, h}, n.type = kMac ? "panel" : "notification", n.autoplay = !preload;
   n.transparent = n.top = true, n.taskbar = n.focusable = n.resizable = n.minimizable = n.maximizable = n.shadow = false;
   Pages::Heard x;
   x.said = [](const std::string &, const Json &) {};
-  x.happened = [this, &o](const std::string &what, const Json &m) {
+  x.happened = [&o](const std::string &what, const Json &m) {
     if (what == "closed") { // the desktop took it away
       const auto was = std::move(o.page);
       o.there = false, o.then.clear();
@@ -42,7 +49,7 @@ void AppHud::open(One &o, const char *page, const char *preload, int w, int h) {
   o.page->set("through", Json{{"on", true}, {"forward", false}});
   o.page->set("top", Json{{"on", true}, {"level", "screen-saver"}}); // over full-screen apps too
   if (!preload) return;
-  o.page->set("everywhere", Json{{"on", true}, {"full", false}});
+  o.page->set("everywhere", Json{{"on", true}, {"full", kMac}});
   o.page->set("protect", true); // where it can be: never in what's shown of this screen elsewhere
 }
 void AppHud::on(One &o, std::function<void()> fn) {
@@ -82,7 +89,7 @@ bool AppHud::pops() const { // General › Show a popup
 }
 void AppHud::session(bool on) {
   session_ = on;
-  if (on && dropped_ && pops()) dropped_ = false, open(hud_, "hud.html", "preload-hud.js", kW, kH); // the first one shows at once
+  if (on && (dropped_ || kMac) && pops()) dropped_ = false, open(hud_, "hud.html", "preload-hud.js", kW, kH); // the first one shows at once
   if (!on && hud_.page && !hud_.hide) rest(hud_, kIdleMs);
 }
 

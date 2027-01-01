@@ -26,6 +26,9 @@ public:
   void say(const Json &m) { write(m.text() + "\n"); }
   void write(const std::string &bytes); // as they are
   Pid pid() const { return pid_; }
+#ifdef __APPLE__
+  void finishHelper(); // stdin ends first, stdout stays open until the Swift helper exits
+#endif
 
 private:
 #ifdef _WIN32

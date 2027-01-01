@@ -43,6 +43,7 @@ public:
   bool authed() const { return authed_; }
   int rtt() const { return rtt_; } // -1: not known yet
   const Json *host() const { return host_.get(); }
+  LinkSockPtr socket() const { return ws_; }
   const std::string &address() const { return ws_ ? ws_->address : none_; }
   const PairState *pairState() const { return pair_.get(); }
   Json oneIce() const;

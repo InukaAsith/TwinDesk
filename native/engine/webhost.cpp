@@ -77,6 +77,11 @@ WebHost::WebHost(Loop &loop, Disk &disk, Net *net, WebHub::Places places, Hooks 
   WebHub::Capture cap{[this](const Json &o) { cap_->start(o); }, [this] { cap_->stop(); }, [this](const Json &m) { cap_->remote(m); }};
   hub_ = std::make_unique<WebHub>(loop, disk, net, std::move(places), std::move(x), std::move(cap), recv_->receiver());
 
+  if (on_.viewer) {
+    hub_->input.message = [this](const Json &m) { if (target_ && !cfg()["control"].is(false)) on_.viewer(m, *target_, js::orNone(hub_->input.current["os"])); };
+    hub_->input.closed = [this] { on_.viewer(Json(), ScreenDisplay(), ""); };
+    return;
+  }
   if (!on_.helper) return;
   RemoteInput::Hooks i;
   i.allowed = [this] { return !cfg()["control"].is(false) && (!on_.home || on_.home()); };

@@ -6,9 +6,9 @@ cd "$(dirname "$0")/.."
 seed=${1:-$(date +%s)}; n=$((seed % 1000000)); bad=0
 # These wait on real clocks and sockets: with the same seed a difference comes again, a busy computer's doesn't.
 timed='test/@(link|links|airplay|discovery|receive).js'; shopt -s extglob
-part() { # at once; what each said comes whole, and any that isn't the same fails it all
+part() { # 12 at once, as in run.sh; what each said comes whole, and any that isn't the same fails it all
   local ids= k=0
-  for c in "$@"; do k=$((k + 1)); (once() { bash -c "$c" > "out/said$k.txt" 2>&1; }; once; r=$?; case "$r$c" in 0*) ;; *$timed*) grep -aE "^FAIL" "out/said$k.txt" | head -5 | cut -c1-600; echo "== again: $c"; once; r=$?;; esac; echo "== $c: $r"; [ $r = 0 ] || grep -aE -A4 "^FAIL|Error" "out/said$k.txt" | cut -c1-600 | head -40; tail -c 3000 "out/said$k.txt"; exit $r) & ids="$ids $!"; done
+  for c in "$@"; do k=$((k + 1)); while [ "$(jobs -rp | wc -l)" -ge 12 ]; do sleep 0.2; done; (once() { bash -c "$c" > "out/said$k.txt" 2>&1; }; once; r=$?; case "$r$c" in 0*) ;; *$timed*) grep -aE "^FAIL" "out/said$k.txt" | head -5 | cut -c1-600; echo "== again: $c"; once; r=$?;; esac; echo "== $c: $r"; [ $r = 0 ] || grep -aE -A4 "^FAIL|Error" "out/said$k.txt" | cut -c1-600 | head -40; tail -c 3000 "out/said$k.txt"; exit $r) & ids="$ids $!"; done
   for id in $ids; do wait "$id" || bad=1; done
 }
 part "node test/peerapps.js out/peerapps-test.exe 200 $n"
