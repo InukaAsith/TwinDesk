@@ -1,3 +1,23 @@
+# TwinDesk 4 Mac handoff · 1 January 2027, 07:31 UTC
+
+**Resume at step 3 of the [ten-step brief](native-mac-plan.md).** This branch is unfinished. Use this update and that brief over the older numbered sections below. Work solo. Independent commands can run in parallel. Fetch and fast-forward `native-mac` before starting. Push only there as inukaasith, without trailers. No PR or release.
+
+## What is on the branch
+
+- `e9e317d7` joined the Mac viewer and package from `11e3dbe9` with native-stitch through `f65b4682`. On Linux the engine built with warnings as errors and the real-engine pair, several and drag tests passed at this stage.
+- `4745ac1e` changed saved endpoint reconnect, BLE refused connections, helper shutdown and the UDP broadcast probe. On Linux the Mac comparisons passed including 120 BLE scripts, 3,000 Connect cases and 1,280 engine states. Mac results still need review.
+- `b9939dfe` is a **partial** file transfer checkpoint. FileBox uses Mac FileSend, shared sent history, per-device policy, socket-bound requested sends and Mac receive destinations. The page test now exercises large folders and pause, resume and cancel. On Linux 1,200 destination comparisons passed. The sanitizer FileBox test exchanged files in both directions in four configurations, including mixed Mac and Linux policies. It runs in one process. This does not demonstrate two real engines exchanging files.
+- `02b0c3a8` merged native-stitch through `e3341a24`. Check app.cpp release defaults, profile path and Mac settings initialization after the conflict resolution. The latest merged tree has **not** had a full rebuild or Mac run. These checkpoints use skip CI.
+
+## First actions
+
+1. Inspect [Native Mac 53105962208](https://github.com/InukaAsith/TwinDesk/actions/runs/53105962208) and [viewer and package 53105961241](https://github.com/InukaAsith/TwinDesk/actions/runs/53105961241). Both target the earlier step 2 commit. Check the actual SHA. Review app-macpair, BLE, shutdown and package logs. The earlier mesh host-to-guest file failure was `y-m.bin`. Verify saved-token reconnect independently. Check the Native engine-mac job after the upstream mic fix too.
+2. Rebuild all dependents from source. From the root run `CXXFLAGS="-Werror -O0" native/engine/build-linux.sh`, `native/engine/test/run-mac.sh`, `native/engine/test/files.sh` and the pair, several and drag app tests under Xvfb with the Linux helper and screen built. The long files suite was still running at handoff. Do not reuse stale objects or assume temporary SDK paths exist.
+3. Run `gh workflow run native-mac.yml --ref native-mac` once the previous Mac run finishes. A new run cancels the old one. Run `gh workflow run native-mac-screen.yml --ref native-mac` for package and viewers. Read the first failure and keep the existing assertions. Check that app-macpair sees outgoing transfer IDs and that both devices use the intended selected peer. Check Finder access denial, screen selection with several devices, and late callbacks on quit. Exercise the Files page actions and mixed-system engines from step 3 before marking it done.
+4. Continue steps 4–10 in order. The old DragIn is still constructed. Mac edge dragging, Shelf portal, Finder selection, Command-V and Flick into the front app are outstanding. Then join Spaces, audit helper commands and remaining platform gaps, compare complete features, test packaging and consolidate CI. Preserve the existing viewer, File Shelf, Flick and wake paths. See the brief for exact acceptance criteria. No physical Mac testing has been done.
+
+---
+
 # TwinDesk 4: the Mac app, handoff
 
 For whoever makes the Mac app. Written 1 January 2027, at `2622af73` of `native-stitch`. Read this, then `docs/native-handoff.md` (what the owner
