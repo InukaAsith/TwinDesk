@@ -27,6 +27,7 @@ static Window win, source;
 static int shown, sx, sy, sw, sh, stripSide = SIDE_NONE, stripBack;
 static int hasUris, requested, taken;
 static double takenAt;
+static double dropAt; // let go before its files were read: they are on the way, and it is answered then
 static Atom A_AWARE, A_ENTER, A_POSITION, A_STATUS, A_LEAVE, A_DROP, A_FINISHED, A_SELECTION, A_TYPELIST, A_COPY, A_URIS, A_PROP;
 
 static Atom atom(const char *n) { return XInternAtom(dpy, n, False); }
@@ -87,6 +88,7 @@ static void place(int x, int y, int w, int h) {
 static void reset(void) {
   source = 0;
   hasUris = requested = taken = 0;
+  dropAt = 0;
 }
 
 // x… : the strip's rectangle (logical px, XWayland's root, unscaled); side: the edge it covers;
@@ -165,6 +167,14 @@ static void uris_to_lines(const char *s, size_t n, char *text, size_t cap, int *
   text[len] = 0;
 }
 
+// The drag's drop on the strip answered: taken or not.
+static void finish(int ok) {
+  Window src = source;
+  reply(src, A_FINISHED, ok ? 1 : 0, ok ? (long)A_COPY : 0);
+  reset();
+  wlstrip_hide();
+}
+
 static void got_uris(void) {
   Atom type;
   int fmt;
@@ -206,6 +216,7 @@ static void got_uris(void) {
     } else {
       wl_strip_caught(text, stripSide, stripBack);
     }
+    if (dropAt) finish(1);
   }
   free(text);
 }
@@ -313,6 +324,7 @@ void wlstrip_read(void) {
     } else if (t == A_DROP) {
       Window src = (Window)l[0];
       int was = taken;
+      if (!was && requested && src == source) { dropAt = now_ms(); continue; } // thrown: its files are still on the way (got_uris)
       reply(src, A_FINISHED, was ? 1 : 0, was ? (long)A_COPY : 0);
       reset();
       wlstrip_hide();
@@ -323,6 +335,7 @@ void wlstrip_read(void) {
 // Each tick: a drag that was caught and never dropped here (or not taken) lets the strip go after a while.
 void wlstrip_tick(void) {
   if (dpy && idN && now_ms() > idUntil) id_clear(); // Identify's numbers go after 1.8 s
+  if (dpy && dropAt && !taken && now_ms() - dropAt > 1000) finish(0); // they never came
   if (!dpy || !taken) return;
   if (now_ms() - takenAt > 60000) { reset(); wlstrip_hide(); }
 }
