@@ -10,23 +10,25 @@ permissions:
   actions: read
 env:
   RUN: 53148681725
-  OVER: '53158618187' # a run of this job whose programs are measured again; '' builds the branch's
 jobs:
-  json:
-    if: ${{ github.event_name == 'never' }}
+  helper: # it builds, its JSON is the Framework's, and its pointer comes back
     runs-on: windows-2022
     timeout-minutes: 10
     steps:
+      - run: git config --global core.autocrlf false
       - uses: actions/checkout@v4
-      - name: The helper's JSON next to the Framework's
-        shell: cmd
+      - shell: cmd
+        run: windows-helper\build.cmd
+      - shell: cmd
         run: |
           cd windows-helper
-          mkdir bin 2>nul
-          %WINDIR%\Microsoft.NET\Framework64\v4.0.30319\csc.exe /nologo /optimize+ /out:bin\JsonTest.exe /r:System.Web.Extensions.dll test\JsonTest.cs src\Json.cs || exit /b 1
+          set CSC=%WINDIR%\Microsoft.NET\Framework64\v4.0.30319\csc.exe
+          %CSC% /nologo /optimize+ /out:bin\JsonTest.exe /r:System.Web.Extensions.dll test\JsonTest.cs src\Json.cs || exit /b 1
           bin\JsonTest.exe || exit /b 1
+          %CSC% /nologo /out:bin\CursorGuardTest.exe test\CursorGuardTest.cs src\CursorImages.cs || exit /b 1
+          bin\CursorGuardTest.exe bin || exit /b 1
   build:
-    if: ${{ github.event_name == 'never' }}
+    if: ${{ !contains(github.event.head_commit.message, '[helper]') }}
     runs-on: windows-2022
     timeout-minutes: 40
     steps:
@@ -44,11 +46,12 @@ jobs:
           New-Item -ItemType Directory -Force over/resources/app/windows-helper/bin | Out-Null
           Copy-Item native/shell/out/twindesk-shell.exe over/TwinDesk.exe
           Copy-Item native/engine/out/twindesk-engine.exe 'over/TwinDesk Engine.exe'
-          Copy-Item windows-helper/bin/macshare-winhelper.exe, windows-helper/bin/macshare-winhelper-multi.exe over/resources/app/windows-helper/bin
+          Copy-Item windows-helper/bin/macshare-winhelper.exe, windows-helper/bin/macshare-winhelper-multi.exe, windows-helper/bin/twindesk-cursor.exe over/resources/app/windows-helper/bin
           Get-ChildItem over -Recurse -File | Format-Table Name, Length
       - uses: actions/upload-artifact@v4
         with: { name: over, path: over, retention-days: 5 }
   windows:
+    needs: build
     strategy:
       fail-fast: false
       matrix: { os: [windows-2025, windows-2022] }
@@ -56,10 +59,11 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: over, path: over }
       - shell: pwsh
         env: { GH_TOKEN: '${{ github.token }}' }
         run: |
-          gh run download $env:OVER -n over -D over
           gh run download $env:RUN -n TwinDesk-4-Windows-Installer -D new
           Start-Process (Get-ChildItem new/*.exe).FullName -ArgumentList '/S' -Wait
           Get-Process | Where-Object { $_.Path -like "$env:ProgramFiles\TwinDesk\*" } | Stop-Process -Force; Start-Sleep 2
