@@ -9,7 +9,7 @@ permissions:
 concurrency: { group: windows-drag, cancel-in-progress: true }
 jobs:
   drag:
-    runs-on: windows-latest
+    runs-on: windows-2022
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
