@@ -44,7 +44,8 @@ function start(port, multi) {
 }
 const mode = (w) => (mac ? w.state.input : w.state.kvmState).where;
 const where = (a, x, b, y) => until(() => `${x}, ${y}: ${mode(a)}, ${mode(b)}`, () => mode(a) === x && mode(b) === y, 6000);
-const linked = (a, b) => (mac ? a.state.client && b.state.guest.status.state === 'connected' : /Connected:/.test(a.log) && /Connected:/.test(b.log));
+const linked = (a, b) => (mac ? a.state.client && b.state.guest.status.state === 'connected' : [a, b].every((w) => /Connected:/.test(w.log.slice(w.from || 0))));
+const anew = (...l) => { for (const w of l) w.from = w.log.length; }; // only what it says from now on
 const ev = (l) => l.map((x) => ({ event: 'ev', ev: x }));
 const injected = (w, after) => w.cmds().slice(after).filter((m) => m.cmd === 'inject').map((m) => m.ev);
 const sum = (l) => l.filter((x) => x.t === 'k.mm').reduce(([x, y], m) => [x + m.dx, y + m.dy], [0, 0]);
@@ -108,7 +109,7 @@ async function run(multi, port) {
     await work(x, y, there);
     await back(x, y);
   });
-  // Over there already, the mouse and keys don't notice. The crossing itself is told over the session, which waits: nothing of what's done meanwhile is lost.
+  // Neither the mouse and keys nor the crossing wait for them.
   const stall = () => { const at = Date.now(); for (const w of [a, b]) w.event({ e: 'stall' }); return { since: () => Date.now() - at, over: Promise.all([a, b].map((w) => w.call('getState'))).then(() => Date.now() - at) }; };
   await step('both main threads stuck for 300 ms while it’s over there', async () => {
     const { there } = await over(a, b);
@@ -123,17 +124,26 @@ async function run(multi, port) {
     assert(took < main - 20, `it took ${took} ms, the main threads ${main}`);
     await back(a, b);
   });
-  await step('both main threads stuck for 300 ms while it crosses', async () => {
-    const s = stall(), there = b.cmds().length, c = a.cmds().filter((m) => m.cmd === 'kvmConfig').pop();
+  await step('both main threads stuck for 300 ms: over, worked with, and back meanwhile', async () => {
+    const s = stall(), c = a.cmds().filter((m) => m.cmd === 'kvmConfig').pop();
     await sleep(20);
-    a.emit({ event: 'edge', side: c.side, offset: 0.25 }), await a.emitted();
-    await work(a, b, there);
+    every = 2;
+    const there = b.cmds().length, here = a.cmds().length;
+    try {
+      a.emit({ event: 'edge', side: c.side, offset: 0.25 });
+      await b.command('place', there);
+      await work(a, b, there);
+      b.emit({ event: 'return', offset: 0.75 });
+      await a.command('capture', here, (m) => m.on === false);
+    } finally { every = 20; }
     const took = s.since(), main = await s.over;
     assert(main >= 290, `the main threads answered after ${main} ms`);
-    assert(took < 1500, `it took ${took} ms`);
+    assert(took < main - 20, `it took ${took} ms, the main threads ${main}`);
     const l = b.cmds().slice(there).map((m) => m.cmd);
-    assert(l.indexOf('place') >= 0 && l.indexOf('place') < l.indexOf('inject'), l.join());
-    await back(a, b);
+    assert(l.indexOf('place') < l.indexOf('inject'), l.join());
+    await sleep(300); // what the session brings late changes nothing
+    await where(a, 'home', b, 'home');
+    assert.strictEqual(b.cmds().slice(there).filter((m) => m.cmd === 'place').length, 1);
   });
   await step('asleep in the middle of it: awake, nothing is held and it goes on', async () => {
     const { there } = await over(a, b);
@@ -141,6 +151,7 @@ async function run(multi, port) {
     await until('the key there', () => injected(b, there).some((m) => m.code === 'KeyS'), 3000);
     a.event({ e: 'power', what: 'suspend' });
     await sleep(100);
+    anew(a, b);
     a.p.kill('SIGSTOP');
     await sleep(9000);
     a.p.kill('SIGCONT');
@@ -173,6 +184,7 @@ async function run(multi, port) {
     a.emit(...ev([{ t: 'k.kd', code: 'ShiftLeft' }, { t: 'k.kd', code: 'KeyA' }, { t: 'k.md', b: 0, n: 1 }]));
     await until('held there', () => injected(b, there).some((m) => m.t === 'k.md'), 3000);
     const held = b.cmds().length;
+    anew(b);
     a.p.kill('SIGKILL');
     await b.command('releaseAll', held, undefined, 15000);
     await until(() => 'home: ' + mode(b), () => mode(b) === 'home', 15000);
