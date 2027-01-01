@@ -132,6 +132,11 @@ class WebHost(ctx: Context, page: String, private val core: Core, private val ov
         @JavascriptInterface fun pad(b: Int, lx: Double, ly: Double, rx: Double, ry: Double, lt: Double, rt: Double) {
             if (core.btPadMade) core.btPad.pad(b, lx, ly, rx, ry, lt, rt)
         }
+        // … and as a real controller on the computer (Remote.padState). motion: a DualShock's, with turning, tilt and the finger (below 0: none).
+        @JavascriptInterface fun padState(b: Int, lx: Double, ly: Double, rx: Double, ry: Double, lt: Double, rt: Double,
+            motion: Boolean, gx: Double, gy: Double, gz: Double, ax: Double, ay: Double, az: Double, x: Double, y: Double) {
+            core.remote.padState(PadState(b, lx, ly, rx, ry, lt, rt), if (motion) PadMotion(doubleArrayOf(gx, gy, gz), doubleArrayOf(ax, ay, az), x, y) else null)
+        }
         // The phone's turning (remote.html's air mouse and presentation pointer): window.tdMotion while on.
         @JavascriptInterface fun motion(on: Boolean) = main.post {
             if (on && motion == null) motion = Motion(view.context) { s -> if (ready) view.evaluateJavascript("window.tdMotion&&tdMotion($s)", null) }.also { it.start() }
@@ -998,7 +1003,13 @@ class MacSound(core: Core) : Feature(core) {
         stop()
     }
 
+    private var lane: LaneHear? = null
+    private val wifi by lazy { WifiFast(core.ctx) }
+
     private fun stop() {
+        lane?.close()
+        lane = null
+        wifi.hold(false)
         host?.destroy()
         host = null
         if (playing) { playing = false; core.changed() }
@@ -1009,15 +1020,47 @@ class MacSound(core: Core) : Feature(core) {
         when (t) {
             "audio.offer" -> {
                 if (!core.sync.get("audio", "in")) return true
-                val h = host ?: WebHost(core.ctx, "audio.html", core).also { host = it }
-                h.post(m)
-                playing = true
-                core.changed()
+                if (!byLane(m)) byPage(m)
             }
             "audio.stop" -> stop()
             else -> host?.post(m)
         }
         return true
+    }
+
+    // By the sound lane (SoundLane.kt), where the computer has one and it gets through; else the page's WebRTC.
+    private fun byLane(m: JSONObject): Boolean {
+        val o = LaneHear.of(m) ?: return false
+        val ip = core.host?.address.orEmpty()
+        if (!TdNative.there || core.link.wired || core.link.ble || ip.isEmpty()) return false
+        stop()
+        val session = m.opt("session")
+        val l = LaneHear(o.ms, {
+            host?.destroy(); host = null
+            playing = true
+            core.send(msg("audio.answer", "dir" to "m2w", "session" to session, "lane" to true))
+            core.changed()
+        }) { begun ->
+            lane = null
+            wifi.hold(false)
+            if (begun) { if (playing) { playing = false; core.changed() } }
+            else if (m.has("sdp")) byPage(m)
+        }
+        val ours = l.open(o.key, ip, o.port, m.optInt("buffer").coerceIn(0, 1000))
+        if (ours == 0) return false
+        lane = l
+        wifi.hold(true)
+        core.send(msg("audio.ice", "dir" to "m2w", "session" to session, "lane" to JSONObject().put("port", ours)))
+        return true
+    }
+
+    private fun byPage(m: JSONObject) {
+        lane?.close()
+        lane = null
+        val h = host ?: WebHost(core.ctx, "audio.html", core).also { host = it }
+        h.post(m)
+        playing = true
+        core.changed()
     }
 }
 

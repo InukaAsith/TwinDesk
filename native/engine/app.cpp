@@ -3380,6 +3380,7 @@ private:
     return o;
   }
   void tell(const Json &m) {
+    if (near_ && m["t"].is("file.offer")) near_->offered(m);
     if (!near_ || !near_->hold(m)) put(m);
   }
   void put(const Json &m) { // at once: Wi-Fi isn't waited for
@@ -3456,6 +3457,7 @@ private:
     };
     AppAndroid::Hooks h;
     h.self = device_["id"].s();
+    h.tdscreen = screenProgram_;
     h.popup = [this](const char *kind, const Json &text) { if (hud_) hud_->show(kind, text); };
     h.copied = [this, me](const std::string &text) {
       const Json m{{"t", "clip"}, {"text", text}};
@@ -3675,6 +3677,10 @@ private:
       const auto c = who(id);
       return c ? Json{{"deviceId", c->deviceId}, {"name", c->name}} : Json();
     };
+    o.at = [this, id] { // as its screens have it: not over Bluetooth, the USB cable or one port
+      const auto c = who(id);
+      return c && c->tds && !c->ble && c->address.rfind("127.", 0) && c->address != "::1" ? c->address : "";
+    };
     o.cfg = [this]() -> Json & { return audio_; };
     o.save = [this] { change("audio", Json(audio_)); };
     o.change = [this] { push(); };
@@ -3841,6 +3847,7 @@ private:
     c.monitor = p["monitor"].s(), c.extendSize = p["extendSize"].s(), c.mbps = p["mbps"].num(30), c.fps = p["fps"].i(), c.maxHeight = p["maxHeight"].is("extend") ? -1 : p["maxHeight"].i();
     c.sound = p["sound"].yes(), c.remote = p["remote"].yes(), c.input = p["input"].yes(), c.codec = p["codec"].s();
     c.webrtc = p["webrtc"].yes(), c.capture = p["capture"].s();
+    c.colors = p["colors"].s(), c.soundKbps = p["soundKbps"].i();
     c.steady = settings_["monitor"]["pacing"].is("steady");
 #ifdef __APPLE__
     const Json &pick = macSettings_.file()["sharing"]["displayId"];

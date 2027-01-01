@@ -5,6 +5,7 @@
 #include "../picture.h"
 #include "framegen.h"
 #include "pen.h"
+#include "shmwindow.h"
 #include "../screen.h"
 #include <SDL.h>
 #include <SDL_syswm.h>
@@ -22,10 +23,26 @@
 extern "C" {
 #include <libavcodec/avcodec.h>
 #include <libavutil/hwcontext.h>
+#include <libavutil/opt.h>
+#include <libswscale/swscale.h>
 }
 
 namespace td {
 namespace {
+
+// The graphics card, where there's one. Without one (a virtual machine, a missing driver) OpenGL is there all the same, worked out by
+// the processor: at 1080p that takes 10 ms longer than drawing into the window directly, and the decoder's cores.
+SDL_Renderer *drawsOn(SDL_Window *win) {
+  SDL_Renderer *r = SDL_CreateRenderer(win, -1, SDL_RENDERER_ACCELERATED);
+  SDL_RendererInfo is{};
+  if (r && !SDL_GetHint(SDL_HINT_RENDER_DRIVER) && SDL_GetRendererInfo(r, &is) == 0 && !strncmp(is.name, "opengl", 6)) {
+    using Get = const unsigned char *(*)(unsigned);
+    const auto get = reinterpret_cast<Get>(SDL_GL_GetProcAddress("glGetString"));
+    const auto *name = get ? reinterpret_cast<const char *>(get(0x1F01)) : nullptr; // GL_RENDERER
+    if (name && (strstr(name, "llvmpipe") || strstr(name, "softpipe") || strstr(name, "Software Rasterizer"))) SDL_DestroyRenderer(r), r = nullptr;
+  }
+  return r ? r : SDL_CreateRenderer(win, -1, SDL_RENDERER_SOFTWARE);
+}
 
 class LinuxView final : public View {
 public:
@@ -214,8 +231,7 @@ private:
       p->c = c;
       p->win = SDL_CreateWindow(c.title.c_str(), SDL_WINDOWPOS_UNDEFINED, SDL_WINDOWPOS_UNDEFINED, 800, 600, SDL_WINDOW_RESIZABLE | SDL_WINDOW_ALLOW_HIGHDPI | SDL_WINDOW_HIDDEN);
       if (!p->win) continue;
-      p->renderer = SDL_CreateRenderer(p->win, -1, SDL_RENDERER_ACCELERATED);
-      if (!p->renderer) p->renderer = SDL_CreateRenderer(p->win, -1, SDL_RENDERER_SOFTWARE);
+      p->renderer = drawsOn(p->win);
       p->hands.on(hands_.on());
       p->hands.say = [this, wid = c.wid](const Hand &h) {
         if (h.what == Hand::Blur) return;
@@ -254,7 +270,7 @@ private:
   }
   void upload(Part &p) {
     const AVFrame *f = last_;
-    if (!p.renderer || !f || !f->width) return;
+    if (!p.renderer || !f || !f->width || f->format == AV_PIX_FMT_YUV444P) return;
     const bool nv = f->format == AV_PIX_FMT_NV12;
     const Uint32 format = nv ? SDL_PIXELFORMAT_NV12 : SDL_PIXELFORMAT_IYUV;
     const int x = std::clamp(int(p.c.x * f->width), 0, f->width - 2) & ~1, y = std::clamp(int(p.c.y * f->height), 0, f->height - 2) & ~1;
@@ -406,8 +422,8 @@ private:
           how_ = {show == soft ? "VA-API" : "FFmpeg", show == soft, how_.ms ? how_.ms * 0.9 + (clock() - began) * 0.1 : clock() - began};
         }
         if (!more) { // a newer one is here already
-          draw(show);
           if (win_) av_frame_unref(last_), av_frame_ref(last_, show);
+          draw(show);
           for (auto &p : parts_) upload(*p), this->show(*p);
         }
         if (pixels) hand(show);
@@ -417,10 +433,12 @@ private:
     av_frame_free(&f), av_frame_free(&soft), av_frame_free(&last_), av_packet_free(&pkt);
     avcodec_free_context(&ctx_);
     av_buffer_unref(&device_);
+    sws_freeContext(sws_), sws_ = nullptr, av_frame_free(&rgb_);
     frameGen(false);
     parts_.clear();
     for (auto &s : sheets_) SDL_DestroyTexture(s.second);
     if (texture_) SDL_DestroyTexture(texture_);
+    shm_.free();
     if (renderer_) SDL_DestroyRenderer(renderer_);
     pens_.reset();
     if (win_) SDL_DestroyWindow(win_), SDL_QuitSubSystem(SDL_INIT_VIDEO);
@@ -480,8 +498,10 @@ private:
       win_ = SDL_CreateWindow(title.c_str(), at->x, at->y, std::max(1, at->w), std::max(1, at->h),
         SDL_WINDOW_ALLOW_HIGHDPI | (kind_ == Menu ? SDL_WINDOW_BORDERLESS | SDL_WINDOW_SKIP_TASKBAR | SDL_WINDOW_ALWAYS_ON_TOP | SDL_WINDOW_POPUP_MENU : SDL_WINDOW_RESIZABLE));
     if (!win_) return SDL_QuitSubSystem(SDL_INIT_VIDEO);
-    renderer_ = SDL_CreateRenderer(win_, -1, SDL_RENDERER_ACCELERATED);
-    if (!renderer_) renderer_ = SDL_CreateRenderer(win_, -1, SDL_RENDERER_SOFTWARE);
+    renderer_ = drawsOn(win_);
+    SDL_RendererInfo is{};
+    slow_ = renderer_ && SDL_GetRendererInfo(renderer_, &is) == 0 && (is.flags & SDL_RENDERER_SOFTWARE);
+    straight_ = slow_;
     SDL_SetYUVConversionMode(SDL_YUV_CONVERSION_BT709);
     if (kind_ == Screen) {
       SDL_SetWindowMinimumSize(win_, 320, 200);
@@ -691,14 +711,19 @@ private:
     s.min_aspect.x = s.max_aspect.x = int(a * 10000 + 0.5), s.min_aspect.y = s.max_aspect.y = 10000;
     XSetWMNormalHints(i.info.x11.display, i.info.x11.window, &s);
   }
-  void sheets(int w, int h) {
-    if (kind_ != Screen) return;
+  const std::vector<Sheet> &sheetsOf(int w, int h) {
+    static const std::vector<Sheet> none;
+    if (kind_ != Screen) return none;
     int ww = 0, wh = 0;
     SDL_GetWindowSize(win_, &ww, &wh);
     const double k = ww > 0 ? double(w) / ww : 1;
     overlay_.size(w, h, k > 1.01 ? k : scale_);
+    return overlay_.draw(SDL_GetTicks());
+  }
+  void sheets(int w, int h) {
+    if (kind_ != Screen) return;
     std::map<uint64_t, SDL_Texture *> kept;
-    for (const Sheet &s : overlay_.draw(SDL_GetTicks())) {
+    for (const Sheet &s : sheetsOf(w, h)) {
       const auto was = sheets_.find(s.version);
       SDL_Texture *t = was == sheets_.end() ? nullptr : was->second;
       if (t) sheets_.erase(was);
@@ -761,10 +786,74 @@ private:
     SDL_SetWindowPosition(win_, std::max(area.x, std::min(x, area.x + area.w - iw)), std::max(area.y, std::min(y, area.y + area.h - ih)));
   }
 
+  // Into the window's own colours over all cores, where SDL can't (4:4:4) or takes one core for it (drawing without a graphics card).
+  // to: there, w x h of it, instead of into rgb_.
+  const AVFrame *mixed(const AVFrame *f, int w, int h, uint8_t *to = nullptr, int stride = 0) {
+    const std::array<int, 7> what{f->width, f->height, f->format, f->colorspace, f->color_range, w, h};
+    if (!sws_ || what != mixes_) {
+      sws_freeContext(sws_), av_frame_free(&rgb_);
+      if (!(sws_ = sws_alloc_context())) return nullptr;
+      const auto set = [&](const char *k, int64_t v) { av_opt_set_int(sws_, k, v, 0); };
+      set("srcw", f->width), set("srch", f->height), set("src_format", f->format), set("dstw", w), set("dsth", h), set("dst_format", AV_PIX_FMT_BGR0);
+      set("sws_flags", w < f->width || h < f->height ? SWS_AREA : SWS_BILINEAR), set("threads", std::clamp(int(std::thread::hardware_concurrency()), 1, 8));
+      if (sws_init_context(sws_, nullptr, nullptr) < 0) return sws_freeContext(sws_), sws_ = nullptr, nullptr;
+      sws_setColorspaceDetails(sws_, sws_getCoefficients(f->colorspace == AVCOL_SPC_BT709 ? SWS_CS_ITU709 : SWS_CS_ITU601), f->color_range == AVCOL_RANGE_JPEG, sws_getCoefficients(SWS_CS_DEFAULT), 1, 0, 1 << 16, 1 << 16);
+      mixes_ = what;
+    }
+    if (!rgb_ && !(rgb_ = av_frame_alloc())) return nullptr;
+    if (to || !rgb_->buf[0] || !rgb_->opaque) {
+      av_frame_unref(rgb_);
+      rgb_->format = AV_PIX_FMT_BGR0, rgb_->width = w, rgb_->height = h;
+      if (to) {
+        rgb_->data[0] = to, rgb_->linesize[0] = stride;
+        rgb_->buf[0] = av_buffer_create(to, size_t(stride) * size_t(h - 1) + size_t(w) * 4, [](void *, uint8_t *) {}, nullptr, 0); // the window's own, not freed
+        if (!rgb_->buf[0]) return nullptr;
+      } else {
+        if (av_frame_get_buffer(rgb_, 0) < 0) return nullptr;
+        rgb_->opaque = this; // ours, to use again
+      }
+    }
+    return sws_scale_frame(sws_, rgb_, f) < 0 ? nullptr : rgb_;
+  }
+
+  // Without a graphics card: the picture goes into the window's memory as it's turned into colours, at the window's size. Through
+  // SDL it was copied four times more, which took longer than everything else a picture waits for.
+  bool straight() {
+    const AVFrame *f = last_;
+    if (!f || !f->width || !shm_.open(win_)) return false;
+    const int w = shm_.width(), h = shm_.height();
+    const SDL_Rect at = fits(w, h);
+    if (at.w < 2 || at.h < 2) return false;
+    for (int y = 0; y < h; y++) {
+      if (y < at.y || y >= at.y + at.h) memset(shm_.at(0, y), 0, size_t(w) * 4);
+      else if (at.w < w) memset(shm_.at(0, y), 0, size_t(at.x) * 4), memset(shm_.at(at.x + at.w, y), 0, size_t(w - at.x - at.w) * 4);
+    }
+    if (!mixed(f, at.w, at.h, shm_.at(at.x, at.y), shm_.stride())) return false;
+    for (const Sheet &s : sheetsOf(w, h))
+      for (int y = std::max(0, -s.y); y < s.h && s.y + y < h; y++) {
+        uint8_t *to = shm_.at(0, s.y + y);
+        for (int x = std::max(0, -s.x); x < s.w && s.x + x < w; x++) {
+          const uint32_t c = s.px[size_t(y) * size_t(s.w) + size_t(x)], left = 255 - (c >> 24);
+          uint8_t *p = to + ptrdiff_t(s.x + x) * 4;
+          for (int k = 0; k < 3; k++) p[k] = uint8_t(std::min(255u, (c >> (8 * k) & 255) + (p[k] * left + 127) / 255));
+        }
+      }
+    shm_.put();
+    return true;
+  }
+  // Where the picture goes in a window of w x h.
+  SDL_Rect fits(int w, int h) const {
+    const double by = std::min(double(w) / tw_, double(h) / th_);
+    SDL_Rect at{0, 0, std::min(w, int(tw_ * by + 0.5)), std::min(h, int(th_ * by + 0.5))};
+    at.x = (w - at.w) / 2, at.y = (h - at.h) / 2;
+    return at;
+  }
+
   void draw(const AVFrame *f) {
     if (!renderer_) return;
-    const Uint32 format = f->format == AV_PIX_FMT_NV12 ? SDL_PIXELFORMAT_NV12 : SDL_PIXELFORMAT_IYUV;
-    if (f->format != AV_PIX_FMT_NV12 && f->format != AV_PIX_FMT_YUV420P && f->format != AV_PIX_FMT_YUVJ420P) return;
+    const bool full = f->format == AV_PIX_FMT_YUV444P, mix = full || (slow_ && (f->format == AV_PIX_FMT_YUV420P || f->format == AV_PIX_FMT_NV12));
+    const Uint32 format = mix ? Uint32(SDL_PIXELFORMAT_RGB888) : Uint32(f->format == AV_PIX_FMT_NV12 ? SDL_PIXELFORMAT_NV12 : SDL_PIXELFORMAT_IYUV);
+    if (!mix && f->format != AV_PIX_FMT_NV12 && f->format != AV_PIX_FMT_YUV420P && f->format != AV_PIX_FMT_YUVJ420P) return;
     if (!texture_ || tw_ != f->width || th_ != f->height || tf_ != format) {
       if (texture_) SDL_DestroyTexture(texture_);
       // Not for each size: a busy stream may be scaled down and back.
@@ -773,7 +862,12 @@ private:
       tw_ = f->width, th_ = f->height, tf_ = format;
     }
     if (!texture_) return;
-    if (format == SDL_PIXELFORMAT_NV12) SDL_UpdateNVTexture(texture_, nullptr, f->data[0], f->linesize[0], f->data[1], f->linesize[1]);
+    if (mix) {
+      if (slow_ && straight_ && !fg_) return present();
+      const AVFrame *m = mixed(f, f->width, f->height);
+      if (!m) return;
+      SDL_UpdateTexture(texture_, nullptr, m->data[0], m->linesize[0]);
+    } else if (format == SDL_PIXELFORMAT_NV12) SDL_UpdateNVTexture(texture_, nullptr, f->data[0], f->linesize[0], f->data[1], f->linesize[1]);
     else SDL_UpdateYUVTexture(texture_, nullptr, f->data[0], f->linesize[0], f->data[1], f->linesize[1], f->data[2], f->linesize[2]);
     if (fgOn_ && kind_ == Screen) frameGen(true);
     if (fg_) return fgAt_ = clock(), fg_->came(texture_, tw_, th_, fgAt_); // drawn at the next refresh
@@ -782,19 +876,27 @@ private:
 
   void present() {
     if (!renderer_) return;
-    SDL_SetRenderDrawColor(renderer_, 0, 0, 0, 255);
-    SDL_RenderClear(renderer_);
     int w = 0, h = 0;
     SDL_GetRendererOutputSize(renderer_, &w, &h);
+    if (texture_ && straight_ && !fg_) {
+      if (straight()) return;
+      straight_ = false; // this window can't: through SDL, from the next picture on
+    }
+    SDL_SetRenderDrawColor(renderer_, 0, 0, 0, 255);
+    SDL_RenderClear(renderer_);
     if (!texture_) return sheets(w, h), SDL_RenderPresent(renderer_);
-    const double by = std::min(double(w) / tw_, double(h) / th_);
-    SDL_Rect at{0, 0, int(tw_ * by + 0.5), int(th_ * by + 0.5)};
-    at.x = (w - at.w) / 2, at.y = (h - at.h) / 2;
+    const SDL_Rect at = fits(w, h);
     SDL_RenderCopy(renderer_, fg_ && fg_->now() ? fg_->now() : texture_, nullptr, &at);
     sheets(w, h);
     SDL_RenderPresent(renderer_);
   }
 
+  SwsContext *sws_ = nullptr;
+  AVFrame *rgb_ = nullptr;
+  std::array<int, 7> mixes_{};
+  bool slow_ = false; // drawn by the processor
+  bool straight_ = false; // … into the window's own memory
+  ShmWindow shm_;
   const bool window_, away_;
   const Kind kind_;
   const Rect4 first_;

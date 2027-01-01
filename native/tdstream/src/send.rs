@@ -11,6 +11,11 @@ use std::collections::{BTreeMap, VecDeque};
 const KEEP: u64 = 1_500_000; // µs a sent frame is kept, to send parts of it again
 const QUEUE: i64 = 8_000; // µs of waiting in the line that means it's full
 const CALM: i64 = 4_000;
+const STILL: u64 = 20_000; // µs without news that mean the line stands still
+const EMPTY: i64 = 1_500; // no queue
+const DRAIN: u64 = 4_000_000; // µs without having seen it empty
+const LEAST: f64 = 1_100.0; // bytes of a picture, before there are fewer of them
+const STALE: u64 = 250_000; // µs a measured speed counts without a new one
 const GAIN: f64 = 2.5; // a frame leaves this much faster than the rate: done in under half its time
 const NEAR: f64 = 8.0; // … and on a short line that has never been full: there's nothing to be gentle with
 const WIRE: usize = 28; // IP and UDP around a packet
@@ -97,6 +102,20 @@ pub struct Sender {
     flying: usize,   // bytes sent and not heard of
     easy: u32,       // trains in a row that came as quickly as they left
     line: f64,       // what the last train says the line carries
+    gain: f64,       // how much faster than the rate a frame leaves
+    told: u64,       // when a train last said so
+    full: bool,      // packets wait in the line
+    empty: u64,      // when the line was last seen without a queue
+    drain: Option<u64>, // nothing new until it's empty: since when
+    asked: u64,      // when a picture was last asked for
+    /// No more pictures a second than this: the viewer's decoder manages no more. Each gets the bytes of those left out.
+    pub most: f64,
+    news: u64,       // when a packet was last heard of
+    flow: f64,       // what came in the last moments
+    shake: f64,      // µs a trip differs from the one before it, on average
+    trip: i64,
+    standing: u64,   // µs every packet waited lately, at least
+    quick: VecDeque<(u64, u64)>, // the quickest round trips lately
 }
 
 impl Sender {
@@ -141,12 +160,27 @@ impl Sender {
             flying: 0,
             easy: 0,
             line: 0.0,
+            gain: GAIN,
+            told: 0,
+            full: false,
+            empty: 0,
+            drain: None,
+            asked: 0,
+            most: f64::MAX,
+            news: 0,
+            flow: 0.0,
+            shake: 0.0,
+            trip: 0,
+            standing: 0,
+            quick: VecDeque::new(),
         }
     }
 
     fn pace(&self) -> f64 {
+        // As quickly as the line takes it, whatever the rate is: a picture on its way out is delay like any other. What
+        // that is shows by trying: a little quicker each time, until packets come slower than they left.
+        let gain = if self.rtt_least < 6_000 && self.loss < 0.01 && self.judged > 300 { NEAR } else { self.gain };
         let most = self.cap.map_or(f64::MAX, |c| c * 1.25).max(self.rate * 1.2);
-        let gain = if self.cap.is_none() && self.rtt_least < 6_000 && self.loss < 0.01 && self.judged > 300 { NEAR } else { GAIN };
         (self.rate * gain).min(most)
     }
 
@@ -167,15 +201,47 @@ impl Sender {
             o.judged = true;
             self.flying = self.flying.saturating_sub(o.size);
         }
+        // A line that's never empty hides how quick it can be, and the delay creeps up. Let it run dry, a few
+        // milliseconds every few seconds; what comes then is the measure from there on, also of another way.
+        if let Some(since) = self.drain {
+            let dry = self.flying <= 2 * wire::MAX_PACKET;
+            if !dry && now < since + 2 * self.rtt + 100_000 {
+                return None;
+            }
+            self.drain = None;
+            self.empty = now;
+            if dry {
+                self.base.clear();
+                self.quick.clear();
+                self.waits.clear();
+            }
+        } else if self.empty > 0 && now > self.empty + DRAIN {
+            self.drain = Some(now);
+            return None;
+        }
+        // Less than a packet a picture is all heads and repairs: fewer pictures then, each of them worth looking at.
+        let gap = self.interval().max(1e6 / self.most).max(LEAST * 8.0 * (1.0 + self.overhead) / self.rate * 1e6);
+        if gap > self.interval() && (now as f64) < self.asked as f64 + gap - self.interval() * 0.5 {
+            return None;
+        }
         // More is in the line than it carries in a trip: it's queueing there. Wait for it to drain, so what goes
         // next is a new picture, not one more behind old ones.
+        // Nothing at all comes any more: whatever is sent now only waits behind that.
+        let oldest = self.out.values().find(|o| !o.judged).map_or(now, |o| o.at);
+        if self.flying > 4 * wire::MAX_PACKET && now > self.news.max(oldest) + self.rtt_least + STILL + (self.shake * 6.0) as u64 {
+            return None;
+        }
         if self.line > 0.0 {
-            let trip = self.flying as f64 * 8.0 / self.line * 1e6;
-            if trip > self.rtt_least as f64 + self.interval() * 1.5 + 6_000.0 {
+            let line = if self.full && self.flow > 0.0 { self.line.min(self.flow) } else { self.line };
+            let trip = self.flying as f64 * 8.0 / line * 1e6;
+            // The usual trip, less what of it is waiting: on a line that shakes it's never as quick as its quickest.
+            let usual = self.rtt_least.max(self.rtt.saturating_sub(self.standing));
+            if trip > usual as f64 + self.interval() * 1.5 + 6_000.0 {
                 return None;
             }
         }
-        Some(Ask { bytes: ((self.rate / 8.0 / self.cfg.fps / (1.0 + self.overhead)) as usize).clamp(200, wire::MAX_FRAME / 2), refs: self.base_ref })
+        self.asked = now;
+        Some(Ask { bytes: ((self.rate / 8e6 * gap / (1.0 + self.overhead)) as usize).clamp(200, wire::MAX_FRAME / 2), refs: self.base_ref })
     }
 
     /// The encoded frame next asked for (refs as asked, or 0 if the encoder made a key frame).
@@ -200,9 +266,10 @@ impl Sender {
         let (mut repair, mut ms) = (vec![], vec![]);
         for b in 0..cut.blocks {
             let (from, k) = cut.block(b);
-            // Losses come in spells: count by spells, then mend whole ones.
-            let run = self.burst.round().clamp(1.0, 6.0) as usize;
-            let mut m = (fec::repair(k.div_ceil(run), self.loss.max(self.loss_long), target) * run).min(k + 2).min(255 - k);
+            // Losses come in spells: count by spells, then mend whole ones, also one longer than most: what it can't mend comes a
+            // round trip later, and those were the slowest pictures.
+            let run = (self.burst + 1.0).round().clamp(1.0, 6.0) as usize;
+            let mut m = (fec::repair(k.div_ceil(run), if self.full { self.loss_long.min(0.02) } else { self.loss.max(self.loss_long) }, target) * run).min(k + 2).min(255 - k);
             if self.rtt > 20_000 || self.judged < 300 {
                 m = m.max(1); // a tail that gets lost shows only later
             }
@@ -231,6 +298,23 @@ impl Sender {
         }
         self.base_ref = id;
         id
+    }
+
+    /// It goes another way from here on: what was measured is the old one's. gone: that one broke, so nothing says the new
+    /// one is as quick.
+    pub fn moved(&mut self, now: u64, gone: bool) {
+        self.base.clear();
+        self.quick.clear();
+        self.waits.clear();
+        self.trains.clear();
+        self.caps.clear();
+        (self.cap, self.gain, self.easy, self.line, self.trip, self.drain) = (None, GAIN, 0, 0.0, 0, None);
+        (self.empty, self.raised) = (now, now);
+        if gone {
+            self.rate = (self.rate * 0.5).clamp(self.cfg.min, self.cfg.max);
+            self.out.clear(); // what's on the old one won't be heard of
+            self.flying = 0;
+        }
     }
 
     /// Packets are waiting for their turn.
@@ -371,6 +455,10 @@ impl Sender {
         let trip = |at: u64, came: u32| came.wrapping_sub(at as u32) as i32 as i64;
         for (frame, resend, size, at, came) in fresh {
             let t = trip(at, came);
+            if self.trip != 0 {
+                self.shake += (((t - self.trip).abs() as f64).min(50_000.0) - self.shake) / 64.0;
+            }
+            self.trip = t;
             match self.base.back_mut() {
                 Some((s, least)) if now < *s + 1_000_000 => *least = (*least).min(t),
                 _ => self.base.push_back((now, t)),
@@ -407,11 +495,18 @@ impl Sender {
         self.out.retain(|_, o| !(o.came && o.judged));
         if let Some((at, came)) = newest {
             let trip = now.saturating_sub(at).saturating_sub(f.now.wrapping_sub(came) as u64);
-            // The quickest trip, forgotten slowly.
-            self.rtt_least = if self.judged < 40 { trip } else { trip.min(self.rtt_least + self.rtt_least / 2_000 + 1) };
+            // The quickest trip of the last ten seconds. Forgotten bit by bit, a full line would soon look like a long one.
+            match self.quick.back_mut() {
+                Some((s, least)) if now < *s + 1_000_000 => *least = (*least).min(trip),
+                _ => self.quick.push_back((now, trip)),
+            }
+            while self.quick.front().is_some_and(|q| now > q.0 + 10_000_000) {
+                self.quick.pop_front();
+            }
+            self.rtt_least = self.quick.iter().map(|q| q.1).min().unwrap_or(trip);
             self.rtt = if self.judged < 40 { trip } else { (self.rtt * 7 + trip) / 8 };
         }
-        self.measure();
+        self.measure(now);
         if wait != i64::MAX {
             let least = self.base.iter().map(|b| b.1).min().unwrap_or(wait);
             self.waits.push_back((now, wait - least));
@@ -424,7 +519,7 @@ impl Sender {
     }
 
     /// What the line carries, from the finished trains.
-    fn measure(&mut self) {
+    fn measure(&mut self, now: u64) {
         while self.trains.len() > 1 {
             let (_, t) = self.trains.pop_first().expect("some");
             let sent = (t.sent.1 - t.sent.0) as f64;
@@ -434,6 +529,8 @@ impl Sender {
             }
             let bits = t.bytes as f64 * 8.0 * 1e6;
             self.line = bits / came;
+            self.told = now;
+            self.gain = if self.loss_long > 0.01 || self.full || self.cap.is_some() { GAIN } else { (self.gain * 1.05).min(NEAR) };
             if came > sent * 1.1 + 200.0 {
                 self.easy = 0;
                 self.caps.push_back(bits / came);
@@ -457,13 +554,21 @@ impl Sender {
 
     fn steer(&mut self, now: u64) {
         let standing = self.waits.iter().map(|w| w.1).min().unwrap_or(0);
+        self.full = standing > QUEUE;
+        self.standing = standing as u64;
+        if standing < EMPTY + self.shake as i64 || self.empty == 0 {
+            self.empty = now;
+        }
         if now < self.hold {
             return;
         }
+        let recent = self.got.iter().filter(|g| now < g.0 + 50_000).map(|g| g.1).sum::<usize>();
+        self.flow = recent as f64 * 8.0 / 0.05;
+        self.news = now;
         let got = self.got.iter().map(|g| g.1).sum::<usize>() as f64 * 8.0 / 0.2;
         if standing > QUEUE {
             // The last train knows a line that just slowed down; the middle of five doesn't yet.
-            let line = self.cap.unwrap_or(got).min(if self.line > 0.0 { self.line } else { got }).min(self.rate);
+            let line = self.cap.unwrap_or(got).min(if self.line > 0.0 { self.line } else { got }).min(self.flow.max(got * 0.5)).min(self.rate);
             if self.line > 0.0 && self.cap.is_some_and(|c| self.line < c * 0.6) {
                 self.cap = Some(self.line);
                 self.caps.clear();
@@ -474,6 +579,12 @@ impl Sender {
             self.hold = now + self.rtt + 40_000;
         } else if standing < CALM && now > self.raised + 40_000 {
             self.raised = now;
+            // Pictures of a few packets measure nothing, and after a bad moment all of them are that small: what the
+            // line carried then would hold for good. With no word of it for a while, and nothing queueing, try more.
+            if now > self.told + STALE && got > self.rate * 0.5 {
+                self.cap = self.cap.map(|c| c.max(self.rate) * 1.15);
+                self.line *= 1.15;
+            }
             let room = self.cap.map(|c| c * 0.88);
             self.rate = match room {
                 Some(r) if r > self.rate => self.rate + (r - self.rate) * 0.3,

@@ -315,6 +315,7 @@ void PhoneBridge::message(const Json &m, const Peer &from) {
     pair(js::truthy(m["code"]) ? js::str(m["code"]) : "", where);
   } else if (t == "phone.sound.state") net_.on = m["on"].yes(), net_.waiting = m["waiting"].yes(), net_.error = error(), changed();
   else if (t == "phone.sound" && net_.asked && h_.views) h_.netAudio(m);
+  else if (t == "phone.sound.lane" && net_.asked && h_.netLane) lane_ = m, sound();
   tell();
 }
 
@@ -416,6 +417,8 @@ void PhoneBridge::sound() {
     if (here()) h_.send(Json{{"t", "phone.sound.want"}, {"on", net}});
     changed();
   }
+  if (!net) lane_ = Json();
+  if (h_.netLane) h_.netLane(net && want ? lane_ : Json()); // a window that shows its screen plays what comes over the session
   h_.netSound(net && want);
 }
 

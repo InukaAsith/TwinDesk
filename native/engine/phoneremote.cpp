@@ -61,7 +61,7 @@ bool PhoneRemote::took(const std::string &type, const Json &m) {
     }
     if (!text.empty() && take(m["voice"].yes())) h_.helper("type", Json{{"text", text}});
   } else if (t == "pad") {
-    if (!feed_ || !take()) return true;
+    if (!feed_ || !fresh(m["n"]) || !take()) return true;
     feed(m);
     if (pads::touched(pads::bytes(m))) padUsed(true);
   } else if (t == "padKind") { // its PS or Xbox button on the phone: the other controller here, where there's a choice
@@ -73,7 +73,7 @@ bool PhoneRemote::took(const std::string &type, const Json &m) {
 }
 
 // The phone went away holding a key (Wi-Fi dropped mid-press): let it go here.
-void PhoneRemote::closed() { laser(false), release(), padStop(), opened_ = false, h_.change(); }
+void PhoneRemote::closed() { padN_ = 0, laser(false), release(), padStop(), opened_ = false, h_.change(); }
 
 void PhoneRemote::laser(bool on) {
   if (!on && !laser_) return;
@@ -116,6 +116,32 @@ void PhoneRemote::feed(const Json &m) {
     Json still = m;
     still.set("g", Json()), feed_->write(pads::motion(still));
   });
+}
+
+// Both copies of a state have its number: the first one that comes counts, and an older one never undoes a newer. A number far below the
+// newest is a phone that started again; an older app sends none.
+bool PhoneRemote::fresh(const Json &n) {
+  if (n.kind() != Json::Number) return true;
+  if (n.num() <= padN_ && padN_ - n.num() < 10000) return false;
+  padN_ = n.num();
+  return true;
+}
+void PhoneRemote::fast(uint32_t n, const std::string &b) {
+  const size_t small = pads::bytes(Json()).size();
+  static const std::string kStill = pads::motion(Json());
+  if (!h_.phone() || !feed_ || (b.size() != small && b.size() != kStill.size()) || !fresh(double(n)) || !take()) return;
+  std::string s = b;
+  if (!motion_) s.resize(small), s[1] = char(s[1] & 0x3f);
+  else {
+    if (s.size() == small) s += kStill.substr(small); // its page doesn't know of the motion yet
+    timer(gyroTimer_, 0, nullptr);
+    std::string still = s;
+    still.replace(small, 6, 6, '\0');
+    if (still != s) timer(gyroTimer_, kGyroMs, [this, still, id = feeds_] { if (feed_ && id == feeds_) feed_->write(still); });
+  }
+  feed_->write(s);
+  s[1] = char(s[1] & 0x3f); // as remote.pad's: its PS and touchpad don't count
+  if (pads::touched(s)) padUsed(true);
 }
 
 // The controller is played now (Home's Controller card): until its page closes, or a while after the last press.
@@ -252,6 +278,7 @@ bool PhoneRemotes::took(const std::string &phone, const std::string &type, const
   if (type == "remote.hello") h_.tell(phone, PhoneRemote::off()); // off here: its Remote page hears so
   return !type.compare(0, 7, "remote.");
 }
+void PhoneRemotes::fast(const std::string &phone, uint32_t n, const std::string &b) { if (PhoneRemote *r = of(phone)) r->fast(n, b); }
 void PhoneRemotes::closed(const std::string &phone) { if (PhoneRemote *r = of(phone)) r->closed(); }
 void PhoneRemotes::allow(bool on) { for (const auto &x : made_) x.second->allow(on); }
 void PhoneRemotes::pad(bool on) { if (PhoneRemote *r = of(h_.active())) r->pad(on); }

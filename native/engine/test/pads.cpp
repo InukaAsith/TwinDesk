@@ -99,7 +99,8 @@ int main() {
     else if (op == "kind") remotes->padKind(v.s());
     else if (op == "said") share ? share->took(q.at(2)["t"].s(), q.at(2), v.s()) : remotes->took(v.s(), q.at(2)["t"].s(), q.at(2));
     else if (op == "fast") {
-      share->fast(v.s(), uint32_t(q.at(2).num()), pads::bytes(q.at(3)));
+      const std::string b = q.at(4).yes() ? pads::motion(q.at(3)) : pads::bytes(q.at(3));
+      remotes ? remotes->fast(v.s(), uint32_t(q.at(2).num()), b) : share->fast(v.s(), uint32_t(q.at(2).num()), b);
     } else if (op == "window") share->window(v);
     else if (op == "set") share->set(v);
     else if (op == "stop") share->stop();

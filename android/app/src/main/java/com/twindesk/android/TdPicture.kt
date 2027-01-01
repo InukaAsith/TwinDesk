@@ -29,6 +29,23 @@ object TdNative {
     external fun stats(h: Long, out: LongArray) // ms since the other side was heard (-1: never), width, height, pictures, refused, bytes, packets of sound, how loud it was since (0..1000)
     external fun sound(h: Long, on: Boolean) // the sound that comes with it
     external fun close(h: Long)
+
+    // This phone's own screen (Mirror.kt), native/screen/android/share.cpp.
+    external fun shareOpen(key: ByteArray, fps: Int, start: Int, least: Int, most: Int): Long // bits a second; 0: it can't
+    external fun sharePort(h: Long): Int
+    external fun shareNext(h: Long): Int // 0: no room for a picture now, 1: encode one, 2: a key frame
+    external fun sharePush(h: Long, us: Long, key: Boolean, head: ByteArray, data: java.nio.ByteBuffer, from: Int, size: Int) // head: before it, in one
+    external fun shareStats(h: Long, out: LongArray) // bits a second, ms since the other side was heard (-1: never)
+    external fun shareClose(h: Long)
+
+    // The sound lane (SoundLane.kt), native/screen/android/lane.cpp.
+    external fun laneHear(key: ByteArray, ms: Int, hold: Int): Long // a computer's sound, played here; 0: it can't
+    external fun laneSay(key: ByteArray): Long // this phone's, there
+    external fun lanePort(h: Long): Int
+    external fun laneTo(h: Long, ip: String, port: Int): Boolean
+    external fun lanePush(h: Long, data: java.nio.ByteBuffer, bytes: Int) // direct: 48 kHz stereo, 16 bits
+    external fun laneStats(h: Long, out: LongArray) // ms since the other side was heard (-1: never), packets that came
+    external fun laneClose(h: Long)
 }
 
 // Everything here is on the main thread.
@@ -60,10 +77,16 @@ class TdPicture(ctx: Context, private val post: (JSONObject) -> Unit) {
 
     init {
         picture.holder.addCallback(object : SurfaceHolder.Callback {
-            override fun surfaceCreated(holder: SurfaceHolder) { if (handle != 0L) TdNative.surface(handle, holder.surface) }
+            override fun surfaceCreated(holder: SurfaceHolder) { quick(holder.surface); if (handle != 0L) TdNative.surface(handle, holder.surface) }
             override fun surfaceChanged(holder: SurfaceHolder, format: Int, width: Int, height: Int) {}
             override fun surfaceDestroyed(holder: SurfaceHolder) { if (handle != 0L) TdNative.surface(handle, null) }
         })
+    }
+
+    // The display's highest refresh rate while a screen is on it: each picture waits less for its turn, also at 60 a second.
+    private fun quick(s: Surface) {
+        if (android.os.Build.VERSION.SDK_INT < 30) return
+        runCatching { picture.display?.supportedModes?.maxOfOrNull { it.refreshRate }?.let { s.setFrameRate(it, Surface.FRAME_RATE_COMPATIBILITY_DEFAULT) } }
     }
 
     // Our port for the computer, or 0. failed(why): the line didn't come up, or broke; it's left by then.
