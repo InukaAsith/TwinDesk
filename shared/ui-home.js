@@ -113,6 +113,42 @@
     }, 80);
   };
 
+  // Found nearby, each phone once. Two TwinDesk apps on one phone are two devices with one name and address, and what's
+  // sent to that address reaches only one of them: a second row would do nothing. The paired ones stay.
+  UI.foundOnce = (found, paired = new Set()) => {
+    const at = (d) => (d && (d.os === 'android' || d.os === 'ios') && /^[\d.]+$/.test(d.address || '') ? JSON.stringify([d.os, d.name, d.address]) : '');
+    const seen = new Set((found || []).filter((d) => at(d) && paired.has(d.id)).map(at));
+    return (found || []).filter((d) => {
+      const k = at(d);
+      if (!k || paired.has(d.id)) return true;
+      if (seen.has(k)) return false;
+      seen.add(k);
+      return true;
+    });
+  };
+  // Multi-device's map holds 10 devices (shared/layout.js MAX_CELLS): one more pairs and connects, and isn't on it.
+  const MAP_MOST = 10;
+  UI.mapFull = (s, id) => {
+    const cells = (s && s.layout && s.layout.cells) || {};
+    return Object.keys(cells).length >= MAP_MOST && !(id && cells[id]);
+  };
+  UI.mapFullRow = () => {
+    const r = UI.row(tr('The Multi-device map is full ({count} devices)', { count: MAP_MOST }), tr('A new device can pair, but it won’t be on the map. Forget one you don’t use first.'), [], { literal: true });
+    r.hint.classList.add('bad');
+    return r;
+  };
+  // A Pair button: with the map full the first press asks, the second pairs.
+  let sure = '';
+  UI.pairButton = (label, s, dev, run, cls) => {
+    const full = UI.mapFull(s, dev.id);
+    const b = UI.button(full && sure === dev.id ? tr('Pair anyway') : label, () => {
+      if (full && sure !== dev.id) { sure = dev.id; b.textContent = tr('Pair anyway'); return; }
+      sure = '';
+      run();
+    }, cls);
+    return b;
+  };
+
   // The devices TwinDesk knows: the sidebar's own tiles (phones, paired computers, Multi-device's
   // nearby), the same click as there; and computers nearby not paired yet (s.found), with Pair.
   const OS = { mac: 'Mac', win: 'Windows PC', windows: 'Windows PC', linux: 'Linux PC' };
@@ -129,9 +165,9 @@
       // Not twice: a device already among the paired (the sidebar's tiles, the one kept at the top) isn't new.
       const named = new Set([...out.map((x) => x.name), ...[...document.querySelectorAll('#sidebar .phone-tile .phone-name')].map((n) => n.textContent.trim()),
         ...(UI.focus && UI.focus.away(s) ? [UI.focus.away(s).name] : [])]);
-      for (const d of (s && Array.isArray(s.found) ? s.found : [])) {
+      for (const d of UI.foundOnce(s && Array.isArray(s.found) ? s.found : [])) {
         if (!d || !d.name || named.has(d.name)) continue;
-        out.push({ name: d.name, sub: tr(OS[d.os] || 'Computer'), ic: 'laptop', label: 'Pair', go: () => (UI.api.pairWith ? UI.api.pairWith(d.id) : UI.api.pair && UI.api.pair(d.id, d.address)) });
+        out.push({ name: d.name, sub: tr(OS[d.os] || 'Computer'), ic: 'laptop', label: 'Pair', go: () => (UI.mapFull(s, d.id) ? UI.go('connection') : UI.api.pairWith ? UI.api.pairWith(d.id) : UI.api.pair && UI.api.pair(d.id, d.address)) });
       }
     }
     return out;

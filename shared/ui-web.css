@@ -26,7 +26,10 @@
 .hub-bubble.out .web-del { left: -6px; }
 .hub-bubble:hover .web-del { opacity: .85; }
 /* The sidebar tile: as a phone's, with a plain tint for a wallpaper. */
-.web-wall { background: linear-gradient(160deg, #5e5ce6, #0a84ff); color: #fff; }
+/* A browser, not a phone: a round globe in place of the phone's shape and wallpaper. */
+.phone-tile .phone-wall.web-wall { width: 34px; height: 34px; border: 0; border-radius: 50%; background: linear-gradient(160deg, #5e5ce6, #0a84ff); box-shadow: none; }
+.phone-tile .phone-wall.web-wall svg { display: block; width: 20px; height: 20px; }
+.phone-tile .phone-wall.web-wall::before, .phone-tile .phone-wall.web-wall::after { content: none; }
 /* Web devices under the phones and computers, spaced as they are. */
 #webdevs { display: flex; flex-direction: column; gap: 6px; margin: -6px 0 12px; }
 #webdevs:empty { display: none; }
