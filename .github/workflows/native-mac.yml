@@ -2,12 +2,12 @@
 name: Native Mac
 on:
   push:
-    branches: [native-mac]
+    branches: [native-mac, native-mac-files, native-mac-window]
     paths: ['native/**', 'mac-helper/**', '.github/workflows/native-mac.yml']
   workflow_dispatch:
 permissions:
   contents: read
-concurrency: { group: native-mac, cancel-in-progress: true }
+concurrency: { group: 'native-mac-${{ github.ref_name }}', cancel-in-progress: true }
 jobs:
   app-mac:
     runs-on: macos-latest
