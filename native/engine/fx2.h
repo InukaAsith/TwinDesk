@@ -23,6 +23,7 @@ public:
   // false: it listens already. Else done(it listens), once it does or after ms.
   bool whenReady(int ms, std::function<void(bool)> done);
   bool running() const { return engine_ != nullptr; }
+  const char *state() const { return closed_ ? "failed" : !engine_ ? "stopped" : port_ > 0 ? "running" : "starting"; } // for Engines in use
   int port() const { return port_; }
   void resetKey(const std::string &key); // mesh: reset(), for one session
   void close();
