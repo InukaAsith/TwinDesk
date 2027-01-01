@@ -93,6 +93,23 @@ TwinDesk 4 has no Electron and no Node.js. Each plugin runs in a program of its 
   | `window.pill()` `window.pill(fn)` | is TwinDesk's own pill (Notifications › Pop-ups) on the screen; `fn(on)` as it comes and goes, and it returns the function that stops it |
   | `window.pid()` | Linux: the program the windows belong to, for a desktop that is asked by it; 0 elsewhere |
   | `computer.onDevices(fn)` | Windows: some device came or went. It doesn't say which |
+- **Drawn windows** (new in 4: `ctx.window.draws` is true). `window.open({draw: true, …})` without `html` has no page and so no web view, which
+  saves its memory. It is see-through where nothing is drawn. The same things as on others work on it (`place`, `shape`, `material`, `on('drop')`…), and:
+  - `win.draw(list)`: all it shows from now on, back to front. Call it only when something looks different; at rest it costs nothing. In points, from the left top:
+
+    | | |
+    |---|---|
+    | `{path: 'M0 0h9v9z'}` `{box: [x, y, w, h], round: 8}` `{circle: [x, y, r, ry]}` | a shape with `fill`, `stroke`, `width`, `dash: [on, off]`, `ends: 'flat'`. `path` is an SVG path's; `round` one radius or four, from the left top |
+    | `{text, box, size, weight, fill, align}` | one line in the middle of the box's height, cut with … `align`: `left`, `middle`, `right` |
+    | `{image: name, box, round}` | a picture that `win.image` gave, stretched over the box |
+    | `{in: [...], clip: shape}` | several, cut to a shape |
+    | `{reel: [[...], [...]], ms, name}` | turns from one list to the next every `ms`, by itself: for what goes on while the plugin rests. Drawn again with the same name it goes on |
+
+    On each: `at: [a, b, c, d, e, f]` (as SVG's `matrix`), `seen` (0 to 1). A colour is `#rrggbb` or `#rrggbbaa`, or `{line: [x, y, x2, y2], stops: [[0, '#…'], [1, '#…']]}`, or
+    `{round: [x, y, r], stops}`. What can't be read is left out.
+  - `win.image(name, 'data:image/png;base64,…')`: a picture for `{image: name}`; `null`: it's done with. At most 32, 8 MB each.
+  - `on('pointer', (e) => …)`: `e.type` is `enter`, `move`, `leave`, `down`, `up` (`button`: 0 left, 1 middle, 2 right), `wheel` (`dx`, `dy`), `files` (held over it) or
+    `nofiles`; with `x`, `y`. Which part of the drawing that is, the plugin knows.
 - `require('electron')` gives only `screen`, `nativeTheme`, `nativeImage`, `clipboard`, `desktopCapturer` (once the person allows the screen),
   `powerMonitor`, `systemPreferences` and `app.getFileIcon`, for plugins made for 3. TwinDesk's windows and pages can't be reached: `BrowserWindow.getAllWindows()`
   is empty and there is no `BaseWindow`. A new plugin does without `electron`.

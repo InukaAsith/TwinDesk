@@ -26,7 +26,7 @@ if (process.env.TDREAL_SOCKET && require.main === module) {
   }).listen(at);
   const run = path.join(path.dirname(at), 'engine');
   fs.writeFileSync(run, `#!/bin/sh\nexec "${process.execPath}" "${__filename}"\n`, { mode: 0o755 });
-  const p = cp.spawn(shell, ['--engine=' + run, '--app=' + path.join(__dirname, '../../../linux')], { env: { ...process.env, ...env, TDREAL_SOCKET: at }, stdio: ['ignore', 'pipe', 'pipe'] });
+  const p = cp.spawn(shell, ['--engine=' + run, '--app=' + path.join(__dirname, '../../../linux'), '--hidden'], { env: { ...process.env, ...env, TDREAL_SOCKET: at }, stdio: ['ignore', 'pipe', 'pipe'] });
   for (const o of [p.stdout, p.stderr]) o.on('data', (d) => { win.log += '[shell] ' + d; });
   const s = await up, mine = new Set(), asked = new Set(), on = win._on.bind(win), wanted = new Map();
   const put = (m) => { const x = Buffer.from(JSON.stringify(m)), h = Buffer.alloc(4); h.writeUInt32LE(x.length); s.write(Buffer.concat([h, x])); };
@@ -35,7 +35,8 @@ if (process.env.TDREAL_SOCKET && require.main === module) {
     // File Shelf's windows are the shell's own, with their menus.
     if (String(m.op).startsWith('shelf.')) { (win.shelves ||= []).push(m); if (m.op === 'shelf.new') mine.add(m.id); return put(m); }
     if (m.op === 'menu' && mine.has(m.win)) { asked.add(m.i); (win.shelves ||= []).push(m); return put(m); }
-    if (m.op === 'win.new' && m.titleBarStyle !== 'hidden') wanted.set(m.id, [m]);
+    if (m.op === 'win.new' && m.draw) mine.add(m.id), put(m); // a plugin draws it: no page to go by
+    else if (m.op === 'win.new' && m.titleBarStyle !== 'hidden') wanted.set(m.id, [m]);
     else if (wanted.has(m.id)) {
       const l = wanted.get(m.id);
       l.push(m);
