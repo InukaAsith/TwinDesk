@@ -220,6 +220,7 @@ class Screen(core: Core) : Feature(core) {
     @Volatile var videoPlaying = false; private set
     private var wantStart = false // the viewer opened before we knew whether the Mac shares
     private var startedByUs = false // we started the Mac's sharing: stop it when the viewer closes
+    private var stopping = false // we told the computer to stop, and its "off" isn't here yet: until then its state still says on
     @Volatile var autoOpened = false; private set // the computer started sharing and opened the viewer: it closes when that stops
 
     val sharing get() = state?.optBoolean("on") == true
@@ -306,6 +307,7 @@ class Screen(core: Core) : Feature(core) {
 
     private fun startIfNeeded() {
         wantStart = false
+        if (viewing && sharing && stopping) { wantStart = true; return } // left and opened again at once: as soon as that one ended
         if (!viewing || sharing || !remote) return
         startedByUs = true
         // Opening again sends Mirror, and Mirror on the computer means the main screen.
@@ -539,6 +541,7 @@ class Screen(core: Core) : Feature(core) {
         if (mode != null) m.put("mode", mode)
         if (close) m.put("close", true)
         if (displayId != null) m.put("displayId", displayId)
+        if (share != null) stopping = !share && sharing && (remote || close)
         if (share == false) {
             startedByUs = false
             resetVideo(keepDoctor = true)
@@ -844,6 +847,7 @@ class Screen(core: Core) : Feature(core) {
         resetVideo()
         lastInfo = null
         startedByUs = false
+        stopping = false
         cancelDesktopWait()
         endPreviewSession()
         stickyNote = false
@@ -860,6 +864,7 @@ class Screen(core: Core) : Feature(core) {
                 host?.post(msg("viewer.input", "on" to pointerInput()))
                 host?.post(m)
                 val on = m.optBoolean("on")
+                if (!on) stopping = false
                 if (!on || !m.optBoolean("remote", true)) endPreviewSession()
                 else desktopPreviews = DesktopPreview.retain(desktopPreviews, desktopCatalog, previewSession)
                 // Off -> on, not asked for here: the person pressed Share Screen on the computer.
