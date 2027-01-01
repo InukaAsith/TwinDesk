@@ -87,7 +87,7 @@ class ShellPhone {
     }
 
     // A new one, for an app.
-    fun display(w: Int, h: Int, dpi: Int, into: Surface): VirtualDisplay {
+    fun display(w: Int, h: Int, dpi: Int, into: Surface, fps: Int): VirtualDisplay {
         val m = DisplayManager::class.java.getDeclaredConstructor(Context::class.java).apply { isAccessible = true }.newInstance(context)
         // public, for presentation, only its own content, takes touch, turns with its content, its apps end with it
         var flags = 1 or 2 or 8 or 64 or 128 or 256
@@ -95,6 +95,10 @@ class ShellPhone {
         if (Build.VERSION.SDK_INT >= 33) flags = flags or 1024 or 2048 or 4096 or 8192
         // a focus of its own, in the device's display group
         if (Build.VERSION.SDK_INT >= 34) flags = flags or 16384 or 32768
+        // Its apps are told 60 Hz otherwise, and many draw no faster then.
+        if (Build.VERSION.SDK_INT >= 34 && fps > 60) runCatching {
+            m.createVirtualDisplay(android.hardware.display.VirtualDisplayConfig.Builder("TwinDesk", w, h, dpi).setFlags(flags).setSurface(into).setRequestedRefreshRate(fps.toFloat()).build())
+        }.getOrNull()?.let { return it }
         return m.createVirtualDisplay("TwinDesk", w, h, dpi, into, flags) ?: throw IllegalStateException("no display of its own")
     }
 

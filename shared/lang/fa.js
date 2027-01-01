@@ -5268,6 +5268,7 @@
   "Automatic is 128 kbps, and less while the network is slow.": "خودکار یعنی 128 kbps، و تا وقتی شبکه کند است کمتر.",
   "Full, sharper text": "کامل، متن واضح‌تر",
   "Full keeps coloured text sharp where the other computer can show it. It takes more of both computers.": "کامل، متن رنگی را واضح نگه می‌دارد اگر رایانهٔ دیگر بتواند نشانش دهد. از هر دو رایانه بیشتر کار می‌کشد.",
+  "120 fps is smoother where the phone’s screen runs at 120 Hz. It takes more of its battery. For windows opened from now on.": "۱۲۰ فریم در ثانیه وقتی صفحهٔ گوشی با ۱۲۰ هرتز کار کند روان‌تر است. باتری گوشی را بیشتر مصرف می‌کند. برای پنجره‌هایی که از این پس باز می‌شوند.",
   "TwinDesk, new": "TwinDesk، جدید",
   "Sent by": "فرستنده",
   "TwinDesk sends the picture over UDP on Wi-Fi: less delay when the network is busy. Needs TwinDesk on the phone. Where it can’t, scrcpy takes over. For windows opened from now on.": "TwinDesk تصویر را در Wi-Fi با UDP می‌فرستد: تأخیر کمتر وقتی شبکه شلوغ است. به TwinDesk روی گوشی نیاز دارد. هرجا نتواند، scrcpy جایش را می‌گیرد. برای پنجره‌هایی که از این پس باز می‌شوند.",

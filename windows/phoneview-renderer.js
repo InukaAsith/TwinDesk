@@ -203,6 +203,7 @@
     decoder.configure({ codec, optimizeForLatency: true, hardwareAcceleration: hwDecode ? 'prefer-hardware' : 'prefer-software' });
   }
   let hwDecode = true;
+  const sent = []; // when the last pictures are from, µs
 
   // Its lock screen: Unlock on the picture and in the title bar (shared/phone-unlock-ui.js).
   const lock = window.PhoneUnlock({ api, canvas, on: kind === 'screen' || kind === 'app', app: kind === 'app' });
@@ -218,7 +219,9 @@
     if (!decoder || decoder.state !== 'configured') return;
     if (waitingKey && !p.key) return needKey();
     // Behind (a slow decoder): drop up to a fresh keyframe rather than one frame, which smears.
-    if (decoder.decodeQueueSize > 4 && !p.key) return needKey();
+    // More than four, and 60 ms of them: at 120 fps five may just have come together.
+    const behind = decoder.decodeQueueSize;
+    if (behind > 4 && !p.key && p.pts - (sent[sent.length - behind] || 0) > 60000) return needKey();
     let chunk = data;
     if (p.key && config) {
       chunk = new Uint8Array(config.length + data.length);
@@ -226,6 +229,8 @@
       chunk.set(data, config.length);
     }
     waitingKey = false;
+    sent.push(p.pts);
+    if (sent.length > 64) sent.shift();
     decoder.decode(new EncodedVideoChunk({ type: p.key ? 'key' : 'delta', timestamp: p.pts, data: chunk }));
   });
 

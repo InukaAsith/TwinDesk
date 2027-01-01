@@ -5264,6 +5264,7 @@
   "Automatic is 128 kbps, and less while the network is slow.": "Automatique correspond à 128 kbps, et moins quand le réseau est lent.",
   "Full, sharper text": "Complètes, texte plus net",
   "Full keeps coloured text sharp where the other computer can show it. It takes more of both computers.": "Complètes garde le texte en couleur net si l’autre ordinateur peut l’afficher. Cela sollicite davantage les deux ordinateurs.",
+  "120 fps is smoother where the phone’s screen runs at 120 Hz. It takes more of its battery. For windows opened from now on.": "120 fps est plus fluide quand l’écran du téléphone fonctionne à 120 Hz. Sa batterie est davantage sollicitée. Pour les fenêtres ouvertes à partir de maintenant.",
   "TwinDesk, new": "TwinDesk, nouveau",
   "Sent by": "Envoyé par",
   "TwinDesk sends the picture over UDP on Wi-Fi: less delay when the network is busy. Needs TwinDesk on the phone. Where it can’t, scrcpy takes over. For windows opened from now on.": "TwinDesk envoie l’image par UDP en Wi-Fi : moins de délai quand le réseau est chargé. TwinDesk doit être sur le téléphone. Là où ce n’est pas possible, scrcpy prend le relais. Pour les fenêtres ouvertes à partir de maintenant.",
