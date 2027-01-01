@@ -24,9 +24,10 @@ Json pageState(const Json &s, const Json &file, const Json &permissions, const J
 struct Call {
   Call(std::string n, Json a = Json(), Json b = Json(), Json c = Json(), Json d = Json()) : name(std::move(n)), arg(a) {
     args.push(std::move(a));
-    if (b || c || d) args.push(std::move(b));
-    if (c || d) args.push(std::move(c));
-    if (d) args.push(std::move(d));
+    Json *const more[] = {&b, &c, &d};
+    size_t last = 3;
+    while (last && more[last - 1]->kind() == Json::Null) last--; // false and 0 are values too
+    for (size_t k = 0; k < last; k++) args.push(std::move(*more[k]));
   }
   std::string name;
   Json arg, args = Json::List{}; // the first one, and all

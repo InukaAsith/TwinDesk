@@ -232,12 +232,16 @@ std::optional<std::vector<Call>> asked(const std::string &name, const Json &a, c
   if (name == "setWakeOnLan") return one("setWake", js::truthy(a));
   if (name == "setLayoutCell") return a.kind() == Json::Object ? L{Call{"setLayoutCell", a["id"], a["x"], a["y"]}} : L{};
   if (name == "moveOnMap" && a.kind() == Json::Object) return L{Call{"moveOnMap", a["id"], a["x"], a["y"], a["snap"]}};
+  // More than one value, which its preload sends as one object.
+  if (name == "setConsent") return a.kind() == Json::Object ? L{Call{"setConsent", a["id"], a["feature"], a["dir"], a["on"]}} : L{};
+  if (name == "setCell") return a.kind() == Json::Object ? L{Call{"setCell", a["from"], a["to"], a["feature"], a["on"]}} : L{};
+  if (name == "unlocker") return a.kind() == Json::Object ? L{Call{"unlocker", a["op"], a["arg"]}} : L{};
   if (name == "refreshDiscovery") return one("refreshFound");
   // The system
   if (name == "allowPermission") return paneOf(a.s()) ? one("mac:access", a) : L{};
   if (name == "bleFind" || name == "connectBle") return one(name.c_str(), a);
   if (name == "openSettings") return paneOf(a.s()) ? one("mac:url", paneOf(a.s())) : L{};
-  if (name == "allowFullDisk") return one("mac:url", paneOf("fullDisk"));
+  if (name == "allowFullDisk") return L{Call{"mac:url", paneOf("fullDisk")}, Call{"mac:bundle"}}; // … and TwinDesk in Finder, to drag in
   if (name == "openSharingSettings") return one("mac:url", "x-apple.systempreferences:com.apple.Sharing-Settings.extension");
   if (name == "skipSetup") return L{kept("ui", "setupSkipped", js::cut(js::truthy(a) ? js::str(a) : "", 200)), kept("ui", "setupDone", true), Call{"mac:setup"}};
   if (name == "setApp" && a["openAtLogin"].kind() == Json::Bool) {

@@ -3307,6 +3307,8 @@ private:
     h.disk = [this]() -> Disk & { return linkDisk(); };
 #ifdef _WIN32
     h.launcher = launcher(), h.menu = startMenu();
+#elif defined(__APPLE__)
+    h.dock = [this, me](const std::string &key, const std::string &title) { if (me->android) keepInDock(phoneApp(*me->android, key, title)); };
 #endif
     h.tray = [this](AppPhone::Tray::Window w) { return hub_ ? hub_->tray(std::move(w)) : std::weak_ptr<AppPhone::Tray>(); };
     h.wired = [this](const std::string &id) { return cable_ ? cable_->serialOf(id) : ""; };
@@ -3900,6 +3902,7 @@ private:
     if (!l) return did(name, args);
     for (const mac::Call &c : *l) {
       if (c.name == "mac:url") window_->send("open", Json{{"url", c.arg}});
+      else if (c.name == "mac:bundle") { if (const std::string b = bundle(); !b.empty()) window_->send("reveal", Json{{"path", b}}); }
       else if (c.name == "mac:access") helper_->request("requestAccess", Json{{"kind", c.arg}}, [this, c](const std::string &e, const Json &r) {
         const auto there = mac::asked("openSettings", c.arg, Json(), Json()); // kept while it's gone through
         if (there && (!e.empty() || !r["granted"].yes())) for (const mac::Call &u : *there) window_->send("open", Json{{"url", u.arg}});
@@ -4007,7 +4010,7 @@ private:
   }
   void phoneAppMenu(const Json &a) { // a right-click on a phone's app
     const std::string id = a["id"].s(), name = js::cut(a["name"].s().empty() ? id : a["name"].s(), 100);
-    if (id.empty() || id.size() > 206) return;
+    if (!PhoneManage::key(id)) return;
     const auto t = [this](const char *s) { return appSystem_ ? appSystem_->words()(s, Json()) : std::string(s); };
     window_->call("menu", Json{{"win", 0}, {"items", Json::List{Json{{"id", 1}, {"label", t("Open in a Window")}, {"enabled", true}}, Json{{"id", 2}, {"label", t("Add to Dock")}, {"enabled", true}}}}}, [this, id, name](const Json &v) {
       if (v.i() == 1) did("phoneOpenApp", Json(Json::List{Json{{"id", id}, {"name", name}}}));
@@ -4373,7 +4376,11 @@ private:
     if (!store_.write("settings.json", now)) log("The settings couldn't be saved");
   }
   bool change(const char *section, const Json &partial) {
+#ifdef __APPLE__
+    if (!mac::Settings::apply(settings_, section, partial)) return false;
+#else
     if (!settings::apply(settings_, section, partial, kWin)) return false;
+#endif
     for (const auto &x : phones_) x->android->settings();
     save(), push();
     if (relay_ && section == std::string("net")) relay_->apply(settings_["net"]["relay"]);

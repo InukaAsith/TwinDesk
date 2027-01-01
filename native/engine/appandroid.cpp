@@ -974,7 +974,8 @@ bool AppAndroid::waits(const std::string &name, const Json &a, const std::functi
         p_.loop.after(4000, [go, w = std::weak_ptr<bool>(alive_)] { if (!w.expired()) go(); });
         p_.tell(Json{{"t", "phone.apps.list"}, {"profiles", true}});
       };
-      if (!h_.menu.empty()) h.pin = [this](const std::string &key, const std::string &n) { pin(key, n); };
+      if (h_.dock) h.pin = h_.dock;
+      else if (!h_.menu.empty()) h.pin = [this](const std::string &key, const std::string &n) { pin(key, n); };
       h.manages = [this] { return p_.settings()["phone"]["manageApps"]; };
       h.save = h_.manages;
       h.now = [this] { return double(p_.loop.now()); };

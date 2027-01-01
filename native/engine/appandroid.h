@@ -48,6 +48,7 @@ public:
     std::function<Disk &()> disk;
     std::vector<std::string> launcher; // Windows: what opens TwinDesk, for a shortcut or the taskbar
     std::string menu;                  // … and Start › TwinDesk Apps, its folder
+    std::function<void(const std::string &key, const std::string &name)> dock; // the Mac's Add to Dock
     std::function<std::shared_ptr<PhoneShow>(const Json &relay, PhoneViews::ShowHooks, ShowTo)> relay; // a RelayScreen, always. Its pictures are handed on from the main thread
   };
   // Adb is one for every phone.

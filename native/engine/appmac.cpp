@@ -1,11 +1,16 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
 #include "appmac.h"
 #include "crypto.h"
+#include "js.h"
 #include "settings.h"
+#include <algorithm>
+#include <cmath>
 #include <cstdio>
 #include <cstdlib>
 #include <memory>
 #include <mutex>
+#include <optional>
+#include <set>
 #include <thread>
 #ifndef _WIN32
 #include <unistd.h>
@@ -30,6 +35,25 @@ const Name *named(const std::string &part, const std::string &key) {
   for (const Name &n : kNames) if (part == n.part && key == n.key) return &n;
   return nullptr;
 }
+// What only the Mac's file has, or takes otherwise than Linux'.
+std::optional<Json> own(const std::string &part, const std::string &key, const Json &v) {
+  const auto clamp = [&](double lo, double hi, double none) {
+    const double n = v.kind() == Json::Number ? v.num() : NAN;
+    return Json(std::isfinite(n) ? std::clamp(n, lo, hi) : none);
+  };
+  const std::string k = part + "." + key;
+  if (k == "kvm.speed" || k == "kvm.scrollSpeed") return clamp(0.25, 4, 1);
+  if (k == "kvm.portalKeys") return v.is("back") || v.is("both") ? v : Json("there");
+  if (k == "audio.volume") return clamp(0, 1, 1);
+  if (k == "audio.micFollowMs") return clamp(0, 10000, 2000);
+  if (k == "audio.engine") return Json(v.is("system") ? "system" : "helper");
+  for (const char *const on : {"terminal.allowPc", "terminal.connectPc", "phone.fingerUnlock", "phone.keepPanelOff"}) if (k == on) return Json(js::truthy(v));
+  return std::nullopt;
+}
+bool mapped(const std::string &part, const std::string &key) { // by another name in the app's
+  for (const Name &n : kNames) if (part == n.macPart && key == n.macKey && (part != n.part || key != n.key)) return true;
+  return false;
+}
 Json object() { return Json{std::initializer_list<std::pair<std::string, Json>>{}}; }
 
 } // namespace
@@ -40,14 +64,39 @@ Json Settings::open(const Json &file) {
   all.set("rev", 12); // the Mac's own number has its own upgrades
   for (const Name &n : kNames) {
     const Json v = *n.macPart ? file_[n.macPart][n.macKey] : file_[n.macKey];
-    if (!v) continue;
+    if (v.kind() == Json::Null) continue; // off is a value
     if (all[n.part].kind() != Json::Object) all.set(n.part, object());
     all.ref(n.part).set(n.key, v);
   }
   if (all["files"].kind() != Json::Object) all.set("files", object());
   all.ref("files").set("dropToMac", true); // a Mac has no switch for sending files. Not in its file: it never differs
   was_ = settings::normalize(all, false);
+  // What Linux hasn't is as the file has it: whole parts too, but for those read into others above.
+  static const std::set<std::string> others{"sharing", "virtual", "apps", "receive", "papps"};
+  for (const auto &[part, v] : file_.map()) {
+    if (v.kind() != Json::Object || others.count(part)) continue;
+    if (!was_.has(part)) {
+      was_.set(part, v);
+      continue;
+    }
+    if (was_[part].kind() != Json::Object) continue;
+    for (const auto &[key, x] : v.map()) {
+      const auto mine = own(part, key, x);
+      if (mine || (!was_[part].has(key) && !mapped(part, key))) was_.ref(part).set(key, mine ? *mine : x);
+    }
+  }
   return was_;
+}
+
+bool Settings::apply(Json &now, const std::string &part, const Json &partial) {
+  if (partial.kind() != Json::Object || now[part].kind() != Json::Object) return false;
+  const Json before = now[part];
+  settings::apply(now, part, partial, false);
+  Json next = now[part].kind() == Json::Object ? now[part] : object();
+  for (const auto &[key, v] : before.map()) if (!next.has(key) || own(part, key, v)) next.set(key, v);
+  for (const auto &[key, v] : partial.map()) if (const auto mine = own(part, key, v)) next.set(key, *mine);
+  now.set(part, next);
+  return next.text() != before.text();
 }
 
 const Json &Settings::save(const Json &now) {
