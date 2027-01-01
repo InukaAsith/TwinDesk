@@ -560,7 +560,10 @@ namespace MacShare
                 }
                 int dx = m.pt.x - fromX, dy = m.pt.y - fromY;
                 if ((DateTime.UtcNow - parkedAt).TotalMilliseconds < StaleMs && (Math.Abs(dx) > StalePx || Math.Abs(dy) > StalePx))
-                    return (IntPtr)1; // from before the park
+                {
+                    Native.SetCursorPos(parked.X, parked.Y); // from before the park; it may have undone it, and the next one counts
+                    return (IntPtr)1;
+                }
                 if (dx != 0 || dy != 0)
                 {
                     double s = Screens.Scale(parked.X, parked.Y);

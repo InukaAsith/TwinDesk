@@ -50,6 +50,7 @@ const pasteKeys = () => does(['key', 'ctrl+alt+v'], '17,18,86|%{[W.U]::keybd_eve
     await sleep(500);
     await step('over the edge', async () => { const n = await over(); const m = await until('there', () => at(n, (x) => x.t === 'phone.pointer' && x.on)); if (m.x > 200) throw new Error('it came in at ' + m.x); await until('woken', () => at(n, (x) => x.t === 'phone.wake')); });
     await step('it moves', async () => {
+      if (WIN) await sleep(250); // just after the crossing the helper leaves out what was on its way from before it (Capture.cs, StaleMs)
       const n = heard.length, took = [];
       for (let k = 0; k < 40; k++) { const had = heard.length, t = performance.now(); await move(5, 3); await until('a move', () => at(had, (m) => m.t === 'phone.pointer')); took.push(performance.now() - t); }
       const m = heard.slice(n).filter((x) => x.t === 'phone.pointer');
