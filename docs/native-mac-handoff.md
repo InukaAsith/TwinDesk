@@ -3,11 +3,46 @@
 For whoever makes the Mac app. Written 1 January 2027, at `2622af73` of `native-stitch`. Read this, then `docs/native-handoff.md` (what the owner
 decided) and `docs/native-progress.md` (*Rules for working side by side*, *What "done" means*, *How to test*). Where they differ, this one is newer.
 
+## Where it stands (1 January 2027, `a203f8fb`): read this first
+
+Not ready to merge. Steps 1 to 3 are done, step 4 is about half done, steps 5 to 7 are joined in parts, step 8 is on `native-mac-screen`. **Nothing was tried on a real Mac.**
+
+**Tested on GitHub's Mac** (run 53073761192, commit `04af8f22`): the helper and the engine build, `test/run-mac.sh`, the state its pages get, `test/app-macpage.js`
+(pages and their buttons), the window builds and draws. `test/app-macpair.js`: two engines find each other, pair, connect, keep each other, come back after a restart,
+forget. It is red in the three steps under *Red now*.
+
+**Written since, never built on a Mac** (`d6513110` to `a203f8fb`; on Linux `test/run-mac.sh` passes and the changed files compile as a Mac's with stand-in headers):
+a web device's hand and screen, the Mac's Bluetooth and Wi-Fi beside the session, an iPhone over Bluetooth, calls' sound, Photos' share menu (`system.mm`), files' progress
+beside the menu bar icon, Finder's Quick Actions, Engines in use. Not run after them: `build-linux.sh`, the Linux app tests, Windows. `test/run.sh` was started on `a203f8fb`, no result.
+
+**Red now**
+1. `app-macpair.js`, *files, both ways at once*: the other Mac stopped taking files as soon as they connected, because the native Mac told it Linux's "Send files: off"
+   (today's Mac has no such switch). Put right in `apppairs.cpp` and `appmac.cpp`; whether it's green now is in the newest run of *Native Mac*.
+2. The same test, *let go of, and Connect again* with several devices: it stays at the code (`pairing.phase: code`) and doesn't connect.
+
+**Next, found by holding what the engine asks the Mac's helper against what `mac-helper` answers. None of it is written yet:**
+1. **Files between the two are still Linux'.** `filebox.cpp` makes a `FileDrop` and `DragIn` on every system. The Mac needs `FileSend` (`drop.h`, made and tested) and the Mac's side of
+   `Receive`, with its `point`, `dragHold`, `dragPath`, `dragArrived`, `asked`. `FileSend::opened()` comes before `connected()`; `drag.policy` has to reach it (`FileBox::message` leaves it out);
+   its `startDrag` makes an id of its own, `KvmInput` has made one already: they must be the same. `view()` then has to be `mac/mesh/sendset.js` + `dropset.js`'.
+2. **`mac/dragin.js` has no native code** (files dragged in from another computer): `dragStart`, `dragCancel`, `dragWritten`, and the events `dragStarted`, `dragEnded`, `dragWrite`, through
+   the crossing's helper. `Kvm::dragStarted`, `dragDone` and `forgetDrag` are there but nothing calls them; nothing sets `State::dragSides`, `arming`, `takesDrags` in `app.cpp` (`known_`).
+3. **Copy and paste of files, and Flick into what's open:** the helper knows `fileSource` (`{front, files}`), not `frontFolder`, `pasteFiles`, `selectItems`, `clipFiles`. `app.cpp`'s `FileClip::Hooks::front`
+   and `source`, and `FileBox`'s `front`, `into`, `toClipboard`, `show`, need `mac/fclip.js`' way: Finder's selection and folder by `osascript`, `board_->putFiles`, then Command+V (`pasteKeys()` presses Control).
+   Where files are dropped: `mac/drop.js` `_destAt` with the helper's `windowAt`.
+4. **Other commands it doesn't know:** `frontActivity` (`app.cpp:440`, `front.cpp:889`), `activeWindow` (`front.cpp:781`), `icons` (`front.cpp:920`), `moveTo`, `pen`, `touch` for app windows
+   (`remoteinput.cpp:155`), `screenStill` (`appflick.cpp`). Each may have another way on the Mac already: look first.
+
+**Then:** tests with two engines for mouse and keys, clipboard and drags; the rest of the mesh settings; recorded shortcuts; `phoneSound`; `soundOwn` with more than 8 in its lists; `ports.one`; step 5's
+sharing side, steps 6 and 7 held against *What's missing* below. `state.engines` is missing on Linux and Windows too.
+
+**Branches.** `native-mac-screen` has the viewer, the package (`native/build-app-mac.sh`) and their tests: merge it here when its session says it's done, and don't change its files.
+`native-stitch` has 3 commits that aren't here. Before handing over, put `native-mac.yml`'s job into `tdstream.yml` and take out the `branches-ignore` that's there for these two branches.
+
 ## The job in one minute
 
 TwinDesk 4 is today's app without Electron and Node.js: the same pages (HTML, CSS, JavaScript) in the system's web view, and everything behind
 them native. On Windows and Linux one program, `native/engine/app.cpp`, ties the C++ pieces together. **The Mac has most pieces, but nothing
-ties them together there.** `app.cpp` was made for Windows and Linux and has never been built on a Mac. Your job: a Mac app that does all today's Mac app does
+ties them together there.** `app.cpp` was made for Windows and Linux and had never been built on a Mac when this was written. Your job: a Mac app that does all today's Mac app does
 (`mac/`, `mac/mesh/`), built, packaged and tested on GitHub's Macs.
 
 Today's JavaScript is the model. Same messages, files, settings, texts, times and order of events. Nothing designed again, nothing left out.
