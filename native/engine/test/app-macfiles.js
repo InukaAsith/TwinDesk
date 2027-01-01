@@ -73,8 +73,9 @@ async function pair(multi, port) {
 
   const doc = file('Grüße an #1.pdf');
   await step(what + 'copied from the pasteboard, pasted into a mail draft with Command+V', async () => {
-    put(doc);
-    const l0 = await pasteboard(); is(nfc(l0[0]) === nfc(doc), l0);
+    let l0 = [];
+    for (let k = 0; k < 5 && nfc(l0[0]) !== nfc(doc); k++) put(doc), l0 = await pasteboard(); // macOS' own: on a Mac that just started it may come to nothing
+    is(nfc(l0[0]) === nfc(doc), l0);
     a.press('copy');
     await until(() => 'offered: ' + JSON.stringify([clip(a), clip(b)]), () => clip(b).incoming && nfc(clip(b).incoming.name) === nfc(path.basename(doc)));
     const from = b.cmds().length;
