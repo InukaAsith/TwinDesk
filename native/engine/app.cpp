@@ -1611,6 +1611,9 @@ private:
     const std::string id = c.deviceId;
     log("Connected: " + c.name + (c.tds ? ", it has TdStream" : ", no TdStream there") + ", " + std::to_string(ids().size()) + " now");
     if (invited_["id"].is(id)) invited_ = Json();
+#ifdef __APPLE__
+    if (mac::settles(connect_, id)) connect_ = Json();
+#endif
     meshes_[id] = mesh;
     if (phoneOs(c.os)) phoneCame(c);
     known();
@@ -4715,6 +4718,9 @@ private:
   // via: one of its networks, as the list shows them, else the best.
   void pair(const std::string &to, const std::string &via = "") {
     const Json d = seen(to);
+#ifdef __APPLE__
+    if (several_ && d) return connectTo(d, "");
+#endif
     d ? pair(d, via) : dial(to);
   }
   void pair(const Json &d, const std::string &via) {
@@ -4745,6 +4751,16 @@ private:
       t.port = std::stoi(n), s.resize(c);
     }
     if (s.empty() || s.find_first_of(" \t") != std::string::npos || t.port < 1 || t.port > 65535) return;
+#ifdef __APPLE__
+    // The direct address path bypasses discovery. Use the saved link for this endpoint,
+    // just as Connect does for a known host. Another port can be a different computer.
+    if (several_) for (const auto &link : mesh_->hub().links().list()) {
+      const Json &host = link->pairing();
+      if (host["address"].is(s) && host["port"].i() == t.port) {
+        return connectTo(Json{{"id", host["macId"]}, {"name", host["macName"]}, {"os", host["os"]}, {"address", s}, {"port", t.port}}, s);
+      }
+    }
+#endif
     t.address = t.macName = s;
     pairWith(t);
   }
