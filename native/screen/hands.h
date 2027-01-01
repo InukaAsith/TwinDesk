@@ -3,18 +3,38 @@
 // bars where its shape isn't the window's. The window's thread says what happens; on() may be called from another.
 #pragma once
 #include <algorithm>
+#include <chrono>
+#include <cmath>
+#include <condition_variable>
+#include <deque>
 #include <functional>
 #include <mutex>
 #include <set>
 #include <string>
+#include <thread>
+#include <vector>
 
 namespace td {
+
+struct Ink { // a pen's state, as shared/protocol.js penOf takes it
+  double p = 0; // pressure, 0 to 1
+  int tx = 0, ty = 0, tw = 0; // degrees
+  bool c = false, er = false, bar = false, out = false; // touches, the eraser, its side button, gone
+};
+struct PenSample { // what its system says of it
+  double ms = 0; // when, on any clock
+  double x = 0, y = 0; // in the window
+  double p = 0, tx = 0, ty = 0, tw = 0;
+  int buttons = 0; // as a page has them: 1 the tip, 2 the side button, 32 the eraser
+};
 
 struct Hand {
   enum What { Move, Down, Up, Wheel, KeyDown, KeyUp, Focus, Blur } what;
   double x = 0, y = 0; // Wheel: how far, in a page's pixels, down and right positive
   int button = 0; // 0 left, 1 right, 2 middle, 3 back, 4 forward
   std::string code; // as KeyboardEvent.code
+  bool pen = false; // Move, Down, Up: a pen did it
+  Ink ink{};
 };
 
 class Hands {
@@ -24,6 +44,17 @@ public:
     double cx = 0, cy = 0, cw = 0, ch = 0; // or only this part of the picture (0 to 1), pw × ph large: outside it the rest goes on
   };
   std::function<void(const Hand &)> say; // set before the first
+  Hands() = default;
+  Hands(const Hands &) = delete;
+  Hands &operator=(const Hands &) = delete;
+  ~Hands() {
+    {
+      std::lock_guard<std::mutex> l(m_);
+      over_ = true;
+    }
+    wake_.notify_all();
+    if (pacer_.joinable()) pacer_.join();
+  }
 
   bool on() const {
     std::lock_guard<std::mutex> l(m_);
@@ -31,7 +62,7 @@ public:
   }
   void on(bool yes) { // off: whoever said so releases what's held
     std::lock_guard<std::mutex> l(m_);
-    if (on_ != yes) on_ = yes, forget();
+    if (on_ != yes) on_ = yes, forget(), penForget();
   }
   // The newest place wins; flush() sends it.
   void move(double px, double py, const Box &b) {
@@ -91,10 +122,126 @@ public:
       for (const int b : buttons_) tell({Hand::Up, x_, y_, b, ""});
       forget();
     }
+    if (!in) gone();
     tell({in ? Hand::Focus : Hand::Blur, 0, 0, 0, ""});
   }
 
+  // ---- a pen: shared/viewer-pen.js ----
+  // Its pressure, tilt and eraser go along, and a stroke's samples each on their own, as far apart as the pen made them (at most a frame
+  // behind): a burst of moves is merged into its last one over there, which loses the points between. which: as a page has it, 0 the tip,
+  // 5 the eraser, 2 the side button. now: ms, of one clock for all of these.
+  void penDown(const PenSample &s, int which, const Box &b, double now) {
+    std::lock_guard<std::mutex> l(m_);
+    if (!on_) return;
+    penAt_ = now;
+    const int k = penButton(which);
+    if (k >= 0) pens_.insert(k), penPut(Hand::Down, s, which, k, b);
+  }
+  void penMove(const std::vector<PenSample> &all, const Box &b, double now) { // the newest last
+    bool more;
+    {
+      std::lock_guard<std::mutex> l(m_);
+      if (!on_ || all.empty()) return;
+      penAt_ = now;
+      if (pens_.empty()) return penPut(Hand::Move, all.back(), -1, 0, b);
+      for (const PenSample &s : all) {
+        double x, y;
+        if (!place(s.x, s.y, b, true, x, y)) continue;
+        last_ = {Hand::Move, x, y, 0, "", true, ink(s, -1)}, there_ = true;
+        pace(last_, s.ms, now);
+      }
+      more = !queue_.empty();
+    }
+    if (!more || still) return;
+    if (!pacer_.joinable()) pacer_ = std::thread([this] { paced(); });
+    wake_.notify_all();
+  }
+  void penUp(const PenSample &s, int which, const Box &b, double now) {
+    std::lock_guard<std::mutex> l(m_);
+    if (!on_) return;
+    penAt_ = now;
+    const int k = penButton(which);
+    if (k >= 0 && pens_.erase(k)) penPut(Hand::Up, s, which, k, b);
+  }
+  void penAway(double now) { // it left the window, or the system took it
+    std::lock_guard<std::mutex> l(m_);
+    penAt_ = now, gone();
+  }
+  bool penThere() const { // over the window, as last heard
+    std::lock_guard<std::mutex> l(m_);
+    return there_;
+  }
+  bool penHeld() const {
+    std::lock_guard<std::mutex> l(m_);
+    return !pens_.empty();
+  }
+  bool penRecent(double now) const { // the mouse the system makes of it says nothing
+    std::lock_guard<std::mutex> l(m_);
+    return now - penAt_ < 500;
+  }
+  bool still = false; // tests: run() instead of a thread
+  double run(double now) { // what's due; how long until the next, -1: none
+    std::lock_guard<std::mutex> l(m_);
+    while (!queue_.empty() && queue_.front().due <= now + 0.5) tell(queue_.front().h), queue_.pop_front();
+    return queue_.empty() ? -1 : std::max(0.0, queue_.front().due - now);
+  }
+  static double clock() { return std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now().time_since_epoch()).count(); }
+
 private:
+  struct Due {
+    Hand h;
+    double due;
+  };
+  static int penButton(int which) { return which == 0 || which == 5 ? 0 : which == 2 ? 1 : -1; }
+  Ink ink(const PenSample &s, int which) {
+    Ink i;
+    i.c = (s.buttons & 33) != 0;
+    double p = i.c ? std::min(1.0, std::max(0.0, s.p)) : 0;
+    if (i.c && p == 0) p = strokeP_ > 0 ? strokeP_ : 0.2;
+    strokeP_ = i.c ? p : 0;
+    i.p = std::floor(p * 10000 + 0.5) / 10000;
+    i.tx = int(std::floor(s.tx + 0.5)), i.ty = int(std::floor(s.ty + 0.5)), i.tw = int(std::floor(s.tw + 0.5)) % 360;
+    i.er = (s.buttons & 32) != 0 || which == 5, i.bar = (s.buttons & 2) != 0;
+    return i;
+  }
+  void penPut(Hand::What what, const PenSample &s, int which, int button, const Box &b) {
+    unpaced();
+    double x, y;
+    if (!place(s.x, s.y, b, !pens_.empty() || what != Hand::Move, x, y)) return gone();
+    last_ = {what, x, y, button, "", true, ink(s, which)}, there_ = true;
+    tell(last_);
+  }
+  void gone() {
+    unpaced();
+    if (there_ && !last_.ink.out) {
+      last_.ink.c = false, last_.ink.p = 0;
+      for (const int k : pens_) tell({Hand::Up, last_.x, last_.y, k, "", true, last_.ink});
+      pens_.clear();
+      last_.ink.bar = false, last_.ink.out = true;
+      tell({Hand::Move, last_.x, last_.y, 0, "", true, last_.ink});
+    }
+    there_ = false;
+  }
+  void pace(const Hand &h, double t, double now) {
+    if (queue_.empty() && due_ <= now) return due_ = now, sampled_ = t, tell(h);
+    due_ = std::max(now, due_ + std::min(8.0, std::max(0.0, t - sampled_)));
+    if (due_ - now > 20) due_ = now;
+    sampled_ = t;
+    queue_.push_back({h, due_});
+  }
+  void unpaced() {
+    for (const Due &d : queue_) tell(d.h);
+    queue_.clear(), due_ = 0;
+  }
+  void paced() {
+    std::unique_lock<std::mutex> l(m_);
+    while (!over_) {
+      if (queue_.empty()) { wake_.wait(l); continue; }
+      const double now = clock(), left = queue_.front().due - now;
+      if (left > 0.5) { wake_.wait_for(l, std::chrono::duration<double, std::milli>(left)); continue; }
+      tell(queue_.front().h), queue_.pop_front();
+    }
+  }
   static bool place(double px, double py, const Box &b, bool outside, double &x, double &y) {
     if (b.w <= 0 || b.h <= 0 || b.pw <= 0 || b.ph <= 0) return false;
     const double by = std::min(b.w / b.pw, b.h / b.ph), w = b.pw * by, h = b.ph * by;
@@ -110,6 +257,7 @@ private:
     tell({Hand::Move, x_, y_, 0, ""});
   }
   void forget() { keys_.clear(), buttons_.clear(), moved_ = false; }
+  void penForget() { pens_.clear(), queue_.clear(), there_ = false, due_ = 0; }
   void tell(const Hand &h) { if (say) say(h); }
 
   mutable std::mutex m_;
@@ -117,6 +265,13 @@ private:
   double x_ = 0.5, y_ = 0.5, nx_ = 0, ny_ = 0;
   std::set<std::string> keys_;
   std::set<int> buttons_;
+  std::set<int> pens_; // a pen's buttons
+  Hand last_; // where it was, when there_
+  bool there_ = false, over_ = false;
+  double strokeP_ = 0, penAt_ = -1e9, due_ = 0, sampled_ = 0;
+  std::deque<Due> queue_;
+  std::condition_variable wake_;
+  std::thread pacer_;
 };
 
 // KeyboardEvent.code of a key's USB number (shared/uhidkbd.js), which SDL's scancodes are too. "": none.
