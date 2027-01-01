@@ -78,7 +78,7 @@ fn play(net: Net, v3: bool, seed: u64) -> Seen {
             let a = air.remove(0);
             if a.1 > got {
                 got = a.1;
-                if v3 { show.take(a.0, a.2 + skew, a.3, a.4, a.5); } else { pos = (a.3, a.4); }
+                if v3 { show.take(a.0, a.2 + skew, a.1 as u32, a.3, a.4, a.5); } else { pos = (a.3, a.4); }
             }
         }
         if v3 {
@@ -92,7 +92,6 @@ fn play(net: Net, v3: bool, seed: u64) -> Seen {
     }
     // What a screen of 240 pictures a second shows of it, after a second to get to know the network.
     let (mut lates, mut steps, mut still) = (vec![], vec![], 0usize);
-    let mut from = 0usize; // the mouse's own way is looked up forwards
     let frame = 25.0 / 6.0;
     let mut f = 1000.0;
     let mut frames = 0;
@@ -110,9 +109,7 @@ fn play(net: Net, v3: bool, seed: u64) -> Seen {
         still += (step < 0.2) as usize;
         frames += 1;
         f += frame;
-        from += 1;
     }
-    let _ = from;
     lates.sort_by(|a, b| a.total_cmp(b));
     let end = hand(LONG);
     Seen {

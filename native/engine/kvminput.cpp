@@ -156,7 +156,7 @@ struct KvmInput::There {
       if (!say) return nullptr;
       return [say = std::move(say)](double x, double y) {
         char b[128];
-        snprintf(b, sizeof b, "{\"cmd\":\"inject\",\"ev\":{\"t\":\"k.mm\",\"dx\":%.9g,\"dy\":%.9g}}\n", x, y);
+        snprintf(b, sizeof b, "{\"cmd\":\"inject\",\"ev\":{\"t\":\"k.mm\",\"dx\":%.17g,\"dy\":%.17g}}\n", x, y);
         KvmMoves::count++;
         return say(b);
       };
