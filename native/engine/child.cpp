@@ -50,11 +50,11 @@ Child::Child(Loop &loop, const std::vector<std::string> &command, std::function<
     loop_.post([this, alive = alive_] { if (*alive) end(); });
     return;
   }
-  in_ = in[1], out_ = out[0];
-  fcntl(in_, F_SETFL, O_NONBLOCK), fcntl(out_, F_SETFL, O_NONBLOCK);
+  in_->fd = in[1], out_ = out[0];
+  fcntl(in_->fd, F_SETFL, O_NONBLOCK), fcntl(out_, F_SETFL, O_NONBLOCK);
 #ifdef SO_NOSIGPIPE
   const int yes = 1;
-  setsockopt(in_, SOL_SOCKET, SO_NOSIGPIPE, &yes, sizeof yes);
+  setsockopt(in_->fd, SOL_SOCKET, SO_NOSIGPIPE, &yes, sizeof yes);
 #endif
   loop_.watch(out_, false, [this](bool, bool) { readable(); });
 }
@@ -62,18 +62,23 @@ Child::Child(Loop &loop, const std::vector<std::string> &command, std::function<
 #ifdef __APPLE__
 void Child::finishHelper() {
   if (pid_ <= 0) return;
-  if (in_ >= 0 && !rest_.empty()) loop_.unwatch(in_);
+  std::lock_guard<std::mutex> g(in_->lock);
+  if (in_->fd >= 0 && !in_->rest.empty()) loop_.unwatch(in_->fd);
   if (out_ >= 0) loop_.unwatch(out_);
   static mac::HelperExits exits;
-  exits.finish(std::exchange(pid_, -1), std::exchange(in_, -1), std::exchange(out_, -1), std::move(rest_));
+  exits.finish(std::exchange(pid_, -1), std::exchange(in_->fd, -1), std::exchange(out_, -1), std::move(in_->rest));
 }
 #endif
 
 Child::~Child() {
   *alive_ = false;
-  if (in_ >= 0 && !rest_.empty()) loop_.unwatch(in_);
+  {
+    std::lock_guard<std::mutex> g(in_->lock);
+    if (in_->fd >= 0 && !in_->rest.empty()) loop_.unwatch(in_->fd);
+    close(in_->fd);
+  }
   if (out_ >= 0) loop_.unwatch(out_);
-  close(in_), close(out_);
+  close(out_);
   if (pid_ > 0) reap(loop_, pid_, 0);
 }
 
@@ -85,26 +90,50 @@ void Child::reap(Loop &loop, pid_t pid, int tries) {
   loop.after(20, [&loop, pid, tries] { reap(loop, pid, tries + 1); });
 }
 
+static ssize_t give(int fd, const std::string &b) {
+#ifdef MSG_NOSIGNAL
+  return send(fd, b.data(), b.size(), MSG_NOSIGNAL);
+#else
+  return send(fd, b.data(), b.size(), 0);
+#endif
+}
+
 void Child::write(const std::string &bytes) {
-  if (in_ < 0) return;
-  const bool waiting = !rest_.empty();
-  rest_ += bytes;
-  if (waiting) return;
-  loop_.watch(in_, true, [this](bool, bool) { writable(); });
-  loop_.want(in_, false, true);
+  {
+    std::lock_guard<std::mutex> g(in_->lock);
+    if (in_->fd < 0) return;
+    const bool waiting = !in_->rest.empty();
+    in_->rest += bytes;
+    if (waiting) return;
+    loop_.watch(in_->fd, true, [this](bool, bool) { writable(); });
+    loop_.want(in_->fd, false, true);
+  }
   writable();
 }
 
 void Child::writable() {
-#ifdef MSG_NOSIGNAL
-  const ssize_t n = send(in_, rest_.data(), rest_.size(), MSG_NOSIGNAL);
-#else
-  const ssize_t n = send(in_, rest_.data(), rest_.size(), 0);
-#endif
+  std::lock_guard<std::mutex> g(in_->lock);
+  const ssize_t n = give(in_->fd, in_->rest);
   if (n < 0 && (errno == EAGAIN || errno == EINTR)) return;
-  if (n > 0) rest_.erase(0, size_t(n));
-  else rest_.clear(); // it's gone: its stdout says so
-  if (rest_.empty()) loop_.unwatch(in_);
+  if (n > 0) in_->rest.erase(0, size_t(n));
+  else in_->rest.clear(); // it's gone: its stdout says so
+  if (in_->rest.empty()) loop_.unwatch(in_->fd);
+}
+
+Child::Quick Child::quick() const {
+  return [in = in_](const std::string &line) {
+    std::lock_guard<std::mutex> g(in->lock);
+    if (in->fd < 0 || !in->rest.empty()) return false; // gone, or others wait already: in their order
+    const ssize_t n = give(in->fd, line);
+    if (n <= 0) return false;
+    // A short line goes whole or not at all. Should a system cut one anyway, its end may not be left out.
+    for (size_t at = size_t(n); at < line.size();) {
+      const ssize_t m = give(in->fd, line.substr(at));
+      if (m > 0) at += size_t(m);
+      else if (errno != EAGAIN && errno != EINTR) break;
+    }
+    return true;
+  };
 }
 
 void Child::readable() {

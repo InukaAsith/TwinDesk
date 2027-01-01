@@ -20,6 +20,7 @@ public:
   bool running() const override { return viaService() || ownRunning(); }
   bool send(const std::string &cmd, Json args = Json()) override;
   void request(const std::string &cmd, Json args, Reply done, int ms = kRequestMs) override;
+  Child::Quick quick() const override { return svc_ ? nullptr : Helper::quick(); } // the service may come and take the mouse over
   void serviceLog(const std::string &file, const Json &from, const Json &len, Reply done); // Debug › Logs › Full KVM service: {size, from, data}
   SvcLink *service() { return svc_.get(); }
   std::function<void(bool on, const std::string &version)> onService; // the service came, went or said its version. May be missing

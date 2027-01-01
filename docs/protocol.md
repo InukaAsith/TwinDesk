@@ -182,6 +182,31 @@ states go on the session alone. Never through a cable or Bluetooth: they carry n
   always). The first copy counts and an older one never undoes a newer. A number 10000 or more below the newest is a phone that started again.
 - A controller plugged into the phone or paired to it is read by the app as its events come, not by the page once a frame (`PadInput.kt`).
 - It ends with the page (`remote.release`) or the session.
+#### tdv3: as quick as the network, and even
+
+Between two apps that both say `"v3": 1` in their `il` (the native engine; anything else gets tdv2 as above, and ignores the field). The
+packets, keys, totals, fences and events stay tdv2's. Three types are added (`native/tdfast/src/{wire,play}.rs`):
+
+```
+6 MOVE3   a MOVE, then u64 made_us (the sender's clock), u8 copy     in place of MOVE
+7 REPORT  f32 half, f32 most                                         from the driven side, every 100 ms while moves come
+8 KEEP    nothing                                                    either side, in use, when nothing was sent for 40 ms
+```
+
+- **As often as the network carries.** `half` and `most` say how much later than the quickest one half, and nine in ten, of the last 96 moves
+  came. Steady (`most` under 1.5 ms): up to one move per 0.45 ms, so a 1000 Hz mouse goes through as it is. Unsteady: one per 2 ms. Half of
+  them over 8 ms late means they queue up on the way: fewer, down to one per 16 ms, until the queue is gone. Nothing is lost by it, as each
+  move has the totals.
+- **Even.** On a steady network a move is shown the moment it's there. On one that bunches them up, they're shown as far apart as they were
+  made (`made_us`; only differences count, so the clocks needn't agree), later by what 98 of 100 moves need, and **never by more than 12 ms**.
+  After a gap the pointer glides to where it should be in a few milliseconds. It never guesses ahead, so it never overshoots.
+- **Exact.** A click first puts the pointer where it was made, whatever is still to be shown, and the pointer ends where the mouse did.
+- **Lost packets.** The last move, and every click, key and scroll, are sent again after 2, 6, 16 and 40 ms (tdv2: 8 and 24).
+- **Awake.** A Wi-Fi radio dozes off when it hears nothing, and then holds the next move back for up to 100 ms. KEEP prevents that while the
+  pointer is over, until 30 s after the last move.
+
+`cargo test --test smooth -- --nocapture` in `native/tdfast` plays tdv2 and tdv3 on made-up networks and prints both.
+`native/engine/test/kvmlatency.sh` measures the whole way between two X displays, and the same for Barrier.
 
 #### Native: tdfast
 

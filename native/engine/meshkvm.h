@@ -44,6 +44,7 @@ public:
     std::function<void(const std::string &cmd, Json args, int ms, std::function<void(bool, const Json &)> done)> request;
     std::function<void(const std::string &cmd, Json args)> helper;
     std::function<void(double dx, double dy)> inject; // one summed move
+    std::function<std::function<bool(double, double)>()> direct; // the same from any thread, without this one; may be missing, or give none
 
     // A phone driven from here (phone-bridge.js).
     std::function<bool(const std::string &id)> phoneOf = [](const std::string &) { return false; };
