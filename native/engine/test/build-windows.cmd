@@ -38,9 +38,14 @@ set e=%e% sysapps appsysapps
 set e=%e% meshmgr appmeshmgr
 set e=%e% appmac appmacdrag
 set e=%e% flick appflick wallpaper appprogress fileshelf appshelf zipstream qrshare filemenu apphand
-for %%f in (%e%) do if exist %%f.cpp set list=!list! %%f.cpp
-set list=!list! board_win.cpp png.cpp windows\png_win.cpp
-%cc% /I"%OPENSSL%\include" /Foout\e\ !list! || exit /b 1
+rem What a mouse's move, a sound, a picture or a file goes through is built for speed (quick.txt); the rest, two thirds, for size.
+set /p quick=<quick.txt
+set "quick= %quick% "
+set fast=
+for %%f in (%e%) do if exist %%f.cpp if "!quick: %%f =!"=="!quick!" (set list=!list! %%f.cpp) else set fast=!fast! %%f.cpp
+set list=!list! board_win.cpp windows\png_win.cpp
+%cc% /I"%OPENSSL%\include" /Foout\e\ !fast! png.cpp || exit /b 1
+%cc:/O2=/O1% /I"%OPENSSL%\include" /Foout\e\ !list! || exit /b 1
 rem The plugins' script engine, as its makers build it.
 cl /nologo /c /MP /std:c11 /experimental:c11atomics /O2 /MT /w /utf-8 /DWIN32_LEAN_AND_MEAN /D_WIN32_WINNT=0x0601 /D_CRT_SECURE_NO_WARNINGS /Foout\e\ quickjs\quickjs.c quickjs\libregexp.c quickjs\libunicode.c quickjs\dtoa.c || exit /b 1
 rem Node's address parser, as its makers wrote it.

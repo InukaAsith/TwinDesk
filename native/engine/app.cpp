@@ -101,11 +101,17 @@
 #include "uri.h"
 #include "watchdog.h"
 #include "window.h"
+#ifdef __linux__
+#include <malloc.h>
+#elif defined(__APPLE__)
+#include <malloc/malloc.h>
+#endif
 #include <ctime>
 #include <fstream>
 #include <iostream>
 #include <sstream>
 #ifdef _WIN32
+#include "windows/console.h"
 #include "windows/text.h"
 #endif
 
@@ -3343,7 +3349,7 @@ private:
     h.ask = [this](const std::string &url, const std::vector<std::pair<std::string, std::string>> &headers, int ms, std::function<void(const Updates::Answer &)> done) {
       Fetch::Ask a;
       a.url = url, a.headers = headers, a.ms = ms;
-      asking_ = std::make_unique<Fetch>(loop_, std::move(a), nullptr, [done = std::move(done)](const Fetch::Answer &x) { done({x.status, x.body, x.error}); });
+      asking_ = std::make_unique<Fetch>(loop_, std::move(a), nullptr, [this, done = std::move(done)](const Fetch::Answer &x) { giveBack(), done({x.status, x.body, x.error}); }); // every release's text comes with it
     };
     h.notify = [this](const std::string &title, const std::string &body) {
       updateNote_ = ++ids_;
@@ -3726,8 +3732,24 @@ private:
     return l;
   }
 #endif
+  // Memory nobody uses any more goes back to the system, a moment later and only with no window. (Windows does so by itself.)
+  void giveBack() {
+#ifndef _WIN32
+    if (trim_ < 0) return;
+    loop_.cancel(trim_), trim_ = loop_.after(5000, [this] {
+      trim_ = 0;
+      if (win_) return;
+#ifdef __APPLE__
+      malloc_zone_pressure_relief(nullptr, 0);
+#else
+      malloc_trim(0);
+#endif
+    });
+#endif
+  }
   void listening(const std::string &fp) {
     hostError_.clear();
+    giveBack(); // what starting took
     log("Ready, port " + std::to_string(port()));
     Discovery::Options o;
     o.id = device_["id"].s(), o.name = device_["name"].s(), o.fp = fp, o.port = port();
@@ -3826,6 +3848,9 @@ private:
     if (local_) local_->shutdown(); // through the helper
 #ifdef __APPLE__
     spaces_.reset();
+#endif
+#ifndef _WIN32
+    loop_.cancel(trim_), trim_ = -1;
 #endif
     if (helper_) helper_->stop();
     fclip_.reset(), fm_.reset(), clip_.reset(), clipAll_.reset(), board_.reset(), loopback_.reset(), local_.reset(), discovery_.reset();
@@ -4500,6 +4525,7 @@ private:
     window_->send("app.policy", Json{{"p", "accessory"}});
 #endif
     if (cam_) cam_->window();
+    giveBack(); // what its page was sent
   }
 
   void said(const Json &m) {
@@ -5257,6 +5283,9 @@ private:
   int64_t linkUntil_ = 0;
 #endif
   Loop &loop_;
+#ifndef _WIN32
+  int trim_ = 0;
+#endif
 #ifdef __APPLE__
   host::Tools finder_{loop_};
 #endif
@@ -5445,6 +5474,9 @@ private:
 int start(const std::vector<std::string> &args) {
   // A plugin's script runs in this program too, started again (plugrun.h), and so do the AI bridge and the command line.
   if (const char *node = std::getenv("ELECTRON_RUN_AS_NODE"); node && std::string(node) == "1") return td::plug::runFile(args);
+#ifdef _WIN32
+  leaveConsole();
+#endif
   if (!args.empty() && args[0] == "plugin") return td::plug::runScript();
   const std::string from = Watchdog::cameFrom(); // the stuck one before is gone
   std::string app;

@@ -158,6 +158,9 @@ async function main() {
     else console.log('note: no windows-helper/bin/' + a + '/tdfast.dll — the input lane stays in Node there (build the helper with cargo)');
   }
   // Remote › Real gamepad (gamepad.js): the Xbox 360 controller's feeder, likewise C++.
+  // The pointer back if the helper ends with it hidden (windows-helper/guard): without it the helper does that itself.
+  const guard = path.join(ROOT, 'windows-helper', 'bin', 'twindesk-cursor.exe');
+  if (fs.existsSync(guard)) copy(guard, path.join(STAGE, 'windows-helper', 'bin', 'twindesk-cursor.exe'));
   const pad = path.join(ROOT, 'windows-helper', 'bin', 'twindesk-pad.exe');
   if (fs.existsSync(pad)) copy(pad, path.join(STAGE, 'windows-helper', 'bin', 'twindesk-pad.exe'));
   else console.log('note: no windows-helper/bin/twindesk-pad.exe — no Real gamepad there (build the helper with Visual Studio’s C++ tools)');
@@ -314,10 +317,16 @@ function packRelease() {
   fs.rmSync(out, { recursive: true, force: true });
   fs.mkdirSync(path.dirname(app), { recursive: true });
   fs.renameSync(STAGE, app);
+  // The engine is x64 on every PC and starts its own kind (iossignhost.cpp, iosusb.cpp); AirPlay's playfair is built into it.
+  for (const d of ['ios-signer', 'ios-control']) fs.rmSync(path.join(app, d, 'bin', 'arm64'), { recursive: true, force: true });
+  const fair = path.join(app, 'shared', 'airplay', 'playfair');
+  if (fs.existsSync(fair)) for (const f of fs.readdirSync(fair)) if (f !== 'LICENSE.md') fs.rmSync(path.join(fair, f), { recursive: true, force: true });
   for (const f of ['package.json', path.join('windows', 'package.json')]) {
     const m = JSON.parse(fs.readFileSync(path.join(app, f), 'utf8'));
     fs.writeFileSync(path.join(app, f), JSON.stringify({ ...m, version: VERSION }, null, 2));
   }
+  const unused = require('../../tools/leave-unused').leave(app); // the engine runs none of them
+  console.log(`${unused.gone.length} scripts of Node's left out, ${unused.left} stay`);
   fs.writeFileSync(path.join(app, 'release'), VERSION); // the app's own name, ports and settings (native/engine/app.cpp)
   copy(path.join(native, 'shell', 'page'), path.join(app, 'native', 'shell', 'page'));
   copy(path.join(native, 'engine', 'page-state.json'), path.join(app, 'native', 'engine', 'page-state.json'));

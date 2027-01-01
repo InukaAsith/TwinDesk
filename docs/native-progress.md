@@ -1145,6 +1145,19 @@ to the session's port, as that port is `web`'s; once for each connection, not fo
 **What comes next, in this order**
 1. Joining several devices and what's dragged to the app (main).
 
+### memory
+
+What TwinDesk takes, each program's own memory added up; the `TwinDesk 4 memory` job and `tools/memory/{windows.ps1,mac.sh}` measure it. Aim: 10 MB in the tray, 100 with the window open.
+
+- Two helpers on Windows stay two: the mouse's may never wait for the other.
+- What gives the pointer back when a helper is killed is a program of its own (`windows-helper/guard`), 0.5 MB; the helper does it itself where that isn't there. `test/CursorGuardTest.cs` kills helpers with both.
+- `windows-helper/src/Json.cs` reads and writes plain JSON itself and hands anything unusual to the Framework's, which is big and loaded only then. `test/JsonTest.cs` compares the two.
+- The pages are a program of their own on Linux, gone with the window (`docs/native-shell.md`). Not on the Mac, where WebKit's graphics program stays until macOS wants its memory.
+- `giveBack()` in `app.cpp`: after the window, the start and the look for updates.
+- The engine is built for size but for `native/engine/quick.txt`. Something that has to be quick goes into that list.
+- The rest of the Windows tray is .NET itself: two helpers of 7 and 9 to 13 MB. Under 10 MB needs the helper in C++ (13,800 lines; the mouse's part, `Inject.cs` and the hooks, alone would save about 6).
+- Tried, and not worth it: .NET's own limits, V8 for size, the browser's network or graphics inside its main program (1 to 3 MB, and one failing takes the other along).
+
 ### shell-mac
 
 **Ready to merge** (`native-shell-mac`; the code is merged already, this adds the words). `native/shell/mac`: how it's put together, how to

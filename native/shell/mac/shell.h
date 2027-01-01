@@ -44,6 +44,7 @@ public:
   NSWindow *nswindow(const Json &id) const; // nil when it isn't shown
   void finish(int status);
   void drop(int id); // a window goes, out of the list first
+  void idle();       // none left: what only they needed goes
   void clear();      // all of them
   int code = 0;
 

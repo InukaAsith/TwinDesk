@@ -14,7 +14,6 @@ using System.IO;
 using System.Runtime.InteropServices;
 using System.Text;
 using System.Threading;
-using System.Web.Script.Serialization;
 using System.Windows.Forms;
 
 namespace MacShare
@@ -54,7 +53,6 @@ namespace MacShare
         [DllImport("tdfast.dll", CallingConvention = CallingConvention.Cdecl)] static extern void td_lane_done(uint id, uint es);
 
         static readonly Callback callback = OnLane; // kept alive: the lane's thread calls it
-        static readonly JavaScriptSerializer json = new JavaScriptSerializer();
         static readonly HashSet<string> fenced = new HashSet<string> { "k.md", "k.mu", "k.wh", "k.kd", "k.ku", "k.ge", "k.mod" };
         static Action<double, double> inject;
         static Action<Dictionary<string, object>> emit;
@@ -234,7 +232,7 @@ namespace MacShare
                         if (ptr == IntPtr.Zero || n <= 0 || n > 4096) return;
                         byte[] b = new byte[n];
                         Marshal.Copy(ptr, b, 0, n);
-                        Dictionary<string, object> msg = json.DeserializeObject(Encoding.UTF8.GetString(b)) as Dictionary<string, object>;
+                        Dictionary<string, object> msg = Json.Parse(Encoding.UTF8.GetString(b));
                         if (msg == null) return;
                         Dictionary<string, object> ev = new Dictionary<string, object>();
                         ev["event"] = "laneEv";
