@@ -266,8 +266,9 @@ impl Sender {
         let (mut repair, mut ms) = (vec![], vec![]);
         for b in 0..cut.blocks {
             let (from, k) = cut.block(b);
-            // Losses come in spells: count by spells, then mend whole ones.
-            let run = self.burst.round().clamp(1.0, 6.0) as usize;
+            // Losses come in spells: count by spells, then mend whole ones, also one longer than most: what it can't mend comes a
+            // round trip later, and those were the slowest pictures.
+            let run = (self.burst + 1.0).round().clamp(1.0, 6.0) as usize;
             let mut m = (fec::repair(k.div_ceil(run), if self.full { self.loss_long.min(0.02) } else { self.loss.max(self.loss_long) }, target) * run).min(k + 2).min(255 - k);
             if self.rtt > 20_000 || self.judged < 300 {
                 m = m.max(1); // a tail that gets lost shows only later
