@@ -2376,7 +2376,24 @@ private:
     };
     h.cam = [this] { return cam_.get(); };
     h.tdscreen = screenProgram_, h.tdsound = soundProgram_;
-#ifndef __APPLE__
+#ifdef __APPLE__
+    h.viewer = [this](const Json &m, const ScreenDisplay &d, const std::string &os) {
+      if (!webInput_) webInput_ = std::make_unique<mac::ViewerInput>([this](const std::string &c, const Json &a) { kvm_->helper(c, a); });
+      if (!m) return webInput_->release();
+      const Json &swap = settings_["keys"]["swapCtrlCmd"];
+      webInput_->handle(m, {d.x, d.y, d.w, d.h}, "web", os != "ios" && os != "ipados" && os != "mac" && !swap.is(false)); // an iPhone's keyboard has ⌘ already
+    };
+    WebHost::Extend x; // while this Mac's screen isn't shared with the other computer: the display is the session's then
+    x.can = [this] { return std::all_of(screens_.begin(), screens_.end(), [](auto &s) { return s.second->pcScreen().mode() == "off"; }); };
+    x.display = [this](const Json &dev, std::function<void(WebCap::Display)> done) {
+      macVirtual_->web(dev["w"].num(), dev["h"].num(), [this, done = std::move(done)](std::optional<PcScreen::Monitor> m) {
+        if (m) for (const ScreenDisplay &d : screens().displays()) if (d.id == m->name) return done(d);
+        done({});
+      });
+    };
+    x.release = [this] { macVirtual_->hold("web", false, [] {}); };
+    h.extend = std::move(x);
+#else
     if (vdd_) h.extend = webExtend();
 #endif
     h.share = WebHost::Share{[this] { return tools_ ? tools_->share() : Json(); }, [this](bool on) { if (tools_) tools_->share(on); }, [this](const std::string &dir) { if (tools_) tools_->choose(dir); }};
@@ -2863,6 +2880,7 @@ private:
       ownSay(Json{{"t", "own"}, {"outs", outs}, {"label", label}});
     };
     ownSound_ = std::make_unique<OwnSound>(std::move(own), kWin ? "Needs Windows 10 build 20348 or later: TwinDesk would hear its own copies and echo"
+      : kMac ? "The Mac’s sound capture isn’t running (Screen Recording for TwinDesk?), so nothing plays on more speakers"
       : "PulseAudio or PipeWire couldn’t give TwinDesk this computer’s sound without its own, so nothing plays on more speakers");
     loop_.post([this] {
       if (!ownSound_) return;
@@ -4307,7 +4325,7 @@ private:
 #ifdef __APPLE__
   mac::Settings macSettings_;
   Json permissions_{std::initializer_list<std::pair<std::string, Json>>{}};
-  std::unique_ptr<mac::ViewerInput> macInput_;
+  std::unique_ptr<mac::ViewerInput> macInput_, webInput_; // … of web devices
   std::unique_ptr<mac::VirtualDisplay> macVirtual_;
   std::unique_ptr<mac::ExtraDisplays> macExtras_;
   std::unique_ptr<mac::Dock> macDock_;

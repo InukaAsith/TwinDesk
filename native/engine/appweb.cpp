@@ -93,7 +93,7 @@ AppWeb::AppWeb(AppPart part, Hooks h) : p_(std::move(part)), h_(std::move(h)) {
   w.audioMute = h_.mute;
 #endif
   w.pasteLater = [this](const std::string &path, const std::string &) { h_.paste({path}); };
-  w.helper = h_.input;
+  w.helper = h_.input, w.viewer = h_.viewer;
 #ifndef __APPLE__
   w.home = h_.home;
 #endif

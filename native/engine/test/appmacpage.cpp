@@ -118,6 +118,12 @@ int main(int argc, char **argv) {
     same("one still holds it", told + (v.id().empty() ? "gone" : "there"), "abcthere");
     v.hold("apps-open", false, [&] { told += "d"; }), run();
     same("let go", told + said.back() + (v.id().empty() ? "gone" : "there"), "abcddestroyDisplaygone");
+    v.web(1179, 2556, got), run();
+    same("a web device's own shape", said.back(), "createDisplay 590x1278true"), same("held for it", v.held("web") ? "yes" : "no", "yes");
+    v.web(0, 0, got), run();
+    same("it didn't say its size", said.back(), "createDisplay " + file["virtual"]["width"].text() + "x" + file["virtual"]["height"].text() + file["virtual"]["hiDPI"].text());
+    v.hold("web", false, [] {}), run();
+    same("the device went", said.back(), "destroyDisplay");
     none = 3;
     ph.virtualOn(true, got);
   }
