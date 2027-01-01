@@ -8,6 +8,8 @@
 #include "words.h"
 #ifdef __linux__
 #include "inputaccess_linux.h"
+#endif
+#ifndef _WIN32
 #include "startlogin.h"
 #endif
 
@@ -60,6 +62,8 @@ private:
 #ifdef __linux__
   startlogin::Linux login_;
   mutable std::unique_ptr<InputAccess> input_;
+#elif defined(__APPLE__)
+  startlogin::Mac login_;
 #endif
   tray::Shown shown_, mediaShown_;
   int tray_ = 0, media_ = 0;

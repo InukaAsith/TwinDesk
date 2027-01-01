@@ -56,7 +56,7 @@ bool MeshHub::Session::send(const Json &m) {
 
 MeshHub::MeshHub(Loop &loop, Quiet &quiet, MeshStore store, Links::Options lo, Options o, Hooks on) : loop_(loop), o_(std::move(o)), hooks_(std::move(on)) {
   roster_.push_back({o_.id, {}});
-  lo.id = o_.id, lo.name = o_.name, lo.win = o_.os == "win";
+  lo.id = o_.id, lo.name = o_.name, lo.win = o_.os == "win", lo.mac = o_.os == "mac";
   lo.guest = [this](const std::string &id) {
     const Json l = pairing_ ? pairing_->list() : Json();
     return std::any_of(l.list().begin(), l.list().end(), [&](const Json &x) { return x["id"].is(id); });
