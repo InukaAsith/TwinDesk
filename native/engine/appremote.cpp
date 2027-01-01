@@ -206,6 +206,7 @@ void AppRemote::stop() {
   if (out_->over) return;
   p_.window.first("pads", nullptr);
   for (const auto &[id, l] : lanes_) Lane::pads(l, nullptr);
+  phoneLanes_.clear();
   thread_->ask([this] { core_->pads->stop(), core_->web = nullptr, core_->phones = nullptr, core_->pads = nullptr, core_ = nullptr; });
   out_->go(); // the others hear that it's over
   out_->over = true;
@@ -232,6 +233,7 @@ void AppRemote::know() {
 void AppRemote::welcome(const AppPeer &p, uint32_t lane) {
   if (out_->over) return;
   const std::string id = p.deviceId;
+  phoneLanes_.erase(id); // the last session's
   if (const auto was = lanes_.find(id); was != lanes_.end() && was->second != lane) Lane::pads(was->second, nullptr);
   if (lane && !phoneOs(p.os)) {
     lanes_[id] = lane;
@@ -245,6 +247,7 @@ void AppRemote::welcome(const AppPeer &p, uint32_t lane) {
 }
 void AppRemote::closed(const std::string &id) {
   if (out_->over) return;
+  phoneLanes_.erase(id);
   if (const auto x = lanes_.find(id); x != lanes_.end()) Lane::pads(x->second, nullptr), lanes_.erase(x);
   know();
   on([id](Core &c) { c.phones->closed(c.unit(id)); });
@@ -253,8 +256,24 @@ bool AppRemote::message(const Json &m, const AppPeer &from) {
   const std::string &t = m["t"].s();
   const bool pad = t.rfind("pad.", 0) == 0;
   if (out_->over || (!pad && (t.rfind("remote.", 0) || !phoneOs(from.os)))) return false;
+  if (t == "remote.lane") return phoneLane(m, from), true;
+  if (t == "remote.release") phoneLanes_.erase(from.deviceId); // its page closed
   on([m, pad, id = from.deviceId](Core &c) { pad ? c.pads->took(m["t"].s(), m, id) : c.phones->took(c.unit(id), m["t"].s(), m); });
   return true;
+}
+// A phone's gamepad on a lane of its own, while its page is open as a real controller here (docs/protocol.md): apart from `il`, which the
+// crossing would drive the phone on. Its states come on the session too.
+void AppRemote::phoneLane(const Json &m, const AppPeer &from) {
+  const std::string id = from.deviceId;
+  phoneLanes_.erase(id);
+  if (from.ble || m["off"].yes() || from.address.empty() || from.address == "127.0.0.1" || from.address == "::1") return; // a cable or Bluetooth carries no UDP
+  const auto l = std::make_shared<Lane>(p_.loop);
+  Lane::pads(l->id(), [this, id](uint32_t n, std::string b) { on([id, n, b = std::move(b)](Core &c) { c.phones->fast(c.unit(id), n, b); }); });
+  Json o = l->offer(m, from.address);
+  if (!o) return;
+  phoneLanes_[id] = l;
+  o.set("t", "remote.lane");
+  h_.several ? void(p_.to(id, o)) : void(p_.tell(o));
 }
 void AppRemote::home() {
   if (out_->over) return;

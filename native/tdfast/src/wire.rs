@@ -19,6 +19,7 @@ pub const MOVE: u8 = 3;
 pub const EVENTS: u8 = 4;
 pub const PAD: u8 = 5; // a shared controller's state: n u32 LE, its 12 bytes. Whole each time, so nothing is sent again.
 pub const PAD_BODY: usize = 16;
+pub const PAD_MOTION: usize = 32; // … or 28: with a DualShock's gyro and touchpad, from a phone
 pub const MOVE_BODY: usize = 28;
 pub const EVENTS_KEEP: usize = 4;
 pub const EVENTS_KEEP_FREE: usize = 8; // with fence_free: a key lost four times over held everything up until the session's copy came
