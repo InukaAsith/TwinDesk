@@ -23,6 +23,8 @@ public:
     int rttMs = 0, target = 0, received = 0; // target: what the line takes, by our estimate
     double loss = 0;
     uint64_t sentBytes = 0, sentPackets = 0, resent = 0, gotBytes = 0, gotPackets = 0;
+    uint64_t nacks = 0, plis = 0; // asked for: packets, and pictures of their own
+    int64_t lost = 0; // of the pictures coming in
     std::string route; // "192.168.1.2:4000 192.168.1.3:5000"
   };
 

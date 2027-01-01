@@ -747,6 +747,7 @@ void Peer::wantKey(Track &t) {
   t.askedKey = now;
   RtcpOut o;
   o.receiver(me_, {}), o.pli(me_, t.from);
+  stats_.plis++;
   rtcp(o.b);
 }
 
@@ -761,6 +762,7 @@ void Peer::beat() {
     if (!l.empty()) {
       RtcpOut o;
       o.receiver(me_, {}), o.nack(me_, t.from, l);
+      if (t.video) stats_.nacks += l.size();
       rtcp(o.b);
     }
     t.in->tick(now / 1000, stats_.rttMs);
@@ -818,6 +820,7 @@ void Peer::reports(int64_t now) {
 Peer::Stats Peer::stats() const {
   Stats s = stats_;
   s.target = bwe_.target(), s.received = bwe_.received(), s.loss = bwe_.averageLoss();
+  for (const Track &t : tracks_) if (t.video && t.in) s.lost += std::max<int64_t>(0, t.expected - t.got);
   if (chosen_ != kNone && pairs_[chosen_].sock < socks_.size()) {
     const Address &a = socks_[pairs_[chosen_].sock].at, &b = pairs_[chosen_].remote;
     s.route = a.text() + ":" + std::to_string(a.port) + " " + b.text() + ":" + std::to_string(b.port);

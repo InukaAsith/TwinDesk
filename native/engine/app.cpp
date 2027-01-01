@@ -429,7 +429,10 @@ private:
       return p ? Receive::Peer{id, p["name"].s()} : Receive::Peer{};
     };
     f.settings = [this]() -> const Json & { return settings_["files"]; };
-    f.change = [this] { push(); };
+    f.change = [this] {
+      push();
+      if (box_) for (auto &[key, x] : screens_) if (x && x->there()) x->dropped(box_->sending(key.substr(0, key.find('#'))).view());
+    };
     f.busy = [this](bool on) {
       quiet_->hold("files", on);
       window_->send("awake", on ? Json{{"id", kFilesAwake}, {"type", "prevent-app-suspension"}} : Json{{"id", kFilesAwake}, {"off", true}});
@@ -996,6 +999,10 @@ private:
     s.place = [this, key](const std::string &there) { placed(key, there); };
     if (several_) s.follows = [this, id, ch] { return !ch && firstMonitor() == id; };
     s.playing = [this] { return Json{{"on", !settings_["monitor"]["mute"].yes()}, {"volume", settings_["monitor"]["volume"]}}; };
+    s.t = [this](const std::string &key, const Json &vars) { return appSystem_ ? appSystem_->words()(key, vars) : Words()(key, vars); };
+    s.looks = [this] { return Json{{"bar", settings_["monitor"]["bar"]}, {"framegen", settings_["monitor"]["framegen"]}}; };
+    s.framegen = [this](bool on) { change("monitor", Json{{"framegen", on}}); };
+    s.drop = [this, id](const std::vector<std::string> &paths, const Json &at) { if (box_) box_->sending(id).drop(paths, at, false); };
     s.sound = playsToo_, s.soundOff = playsNoMore_;
 #ifdef __linux__
     s.popup = [this, id](const std::string &text) {
@@ -3171,7 +3178,7 @@ private:
   }
   void after(const std::string &section) {
     if (section == "clipboard") clips([](auto &c) { c.apply(); });
-    else if (section == "monitor") eachScreens([](Screens &x) { x.applyAudio(), x.pcScreen().apply(); });
+    else if (section == "monitor") eachScreens([](Screens &x) { x.applyAudio(), x.relook(), x.pcScreen().apply(); });
     else if (section == "pcScreen") eachScreens([](Screens &x) { x.pcScreen().applyInput(), x.pcScreen().apply(); });
     else if (section == "notifs") notifs_->all().applySettings();
     else if (section == "remote") remote_->allowed();
@@ -3673,11 +3680,11 @@ private:
   bool webAsked_ = false; // which monitors there are, for TwinDesk Web
   std::function<void(std::function<void(std::string, std::string)>)> playsToo_; // this computer's sound, for its screen
   std::function<void()> playsNoMore_;
-#ifdef __linux__
-  std::unique_ptr<Vdd> vdd_; // Extend's
   std::unique_ptr<ScreenSet> set_; // with several devices
   mutable std::string first_; // whose screen the first Monitor 2 shows
   std::vector<std::pair<std::string, std::string>> placed_; // screens_' key, and our monitor
+#ifdef __linux__
+  std::unique_ptr<Vdd> vdd_; // Extend's
   bool webExtends_ = false;  // it's a web device's
 #endif
   std::map<std::string, std::unique_ptr<Screens>> screens_; // by device; one at a time: ""

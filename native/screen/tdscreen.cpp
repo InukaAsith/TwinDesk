@@ -7,6 +7,8 @@
 //   tdscreen view       a window; told {op:'join', session, key, ip, port}, leave, title, front, audio {on, volume}, input {on}; says ready,
 //                       showing, stats, window, focus {on}, failed, and in.* (the mouse and keys over it) while input is on
 //   tdscreen portal     Wayland's screen picker, for as long as a screen is picked (linux/portal.h)
+//                       Told over {look} (overlay.h) and cell {x, y, n, of}; says press {what}, drop {paths, x, y}, at {x, y, w, h, full, normal} and
+//                       picture, the first one of each stream. view at=x,y,w,h: where it opens
 //   tdscreen view hidden   the same, the window not there before `front`; told full {on} and top {on} too
 //   tdscreen view app   another computer's app, or `view menu`, a menu of one: there once told {op:'place', first, x, y, w, h}; told most, icon
 //                       too, and says place (screen.h)
@@ -24,6 +26,7 @@
 #include "../engine/js.h"
 #include "../engine/json.h"
 #include "camout.h"
+#include "picture.h"
 #include "rtc.h"
 #include "screen.h"
 #include "screensound.h"
@@ -224,7 +227,16 @@ private:
 
 class Viewer {
 public:
-  explicit Viewer(bool hidden, View::Kind kind = View::Screen) : app_(kind != View::Screen), view_(View::make(true, "TwinDesk", hidden, kind)) {
+  explicit Viewer(bool hidden, View::Kind kind = View::Screen, const Rect4 &at = {}) : app_(kind != View::Screen), view_(View::make(true, "TwinDesk", hidden, kind, at)) {
+    view_->onPress([](const std::string &id) { say({{"say", "press"}, {"what", id}}); });
+    view_->onDrop([](const std::vector<std::string> &paths, double x, double y) {
+      Json l = Json::List{};
+      for (const auto &p : paths) l.push(p);
+      say({{"say", "drop"}, {"paths", l}, {"x", x < 0 ? Json() : Json(x)}, {"y", y < 0 ? Json() : Json(y)}});
+    });
+    view_->onAt([](const View::At &a) {
+      say({{"say", "at"}, {"x", a.now.x}, {"y", a.now.y}, {"w", a.now.w}, {"h", a.now.h}, {"full", a.full}, {"normal", Json{{"x", a.normal.x}, {"y", a.normal.y}, {"w", a.normal.w}, {"h", a.normal.h}}}});
+    });
     view_->onPlace([](const View::Place &p) {
       say({{"say", "place"}, {"x", p.x}, {"y", p.y}, {"w", p.w}, {"h", p.h}, {"left", p.left}, {"top", p.top}, {"right", p.right}, {"bottom", p.bottom}, {"min", p.min}, {"last", p.last}, {"window", std::to_string(p.window)}});
     });
@@ -248,13 +260,15 @@ public:
       say({{"say", "cut"}, {"wid", double(wid)}, {"what", what}, {"x", r.x}, {"y", r.y}, {"pixels", r.pixels}});
     });
     view_->decoded = [this](uint32_t, int w, int h) {
-      bool first;
+      bool first, began;
       {
         std::lock_guard<std::mutex> l(m_);
         pictures_++;
+        began = std::exchange(blank_, false);
         first = !waiting_ ? false : w_ != w || h_ != h;
         if (first) w_ = w, h_ = h;
       }
+      if (began) say({{"say", "picture"}});
       if (first && !rtc_) say({{"say", "showing"}, {"session", session_.load()}, {"width", w}, {"height", h}});
     };
   }
@@ -280,6 +294,8 @@ public:
     else if (op.is("most")) view_->most(m["w"].i(), m["h"].i());
     else if (op.is("icon")) view_->icon(m["w"].i(), m["h"].i(), js::unbase64(m["px"].s()), m["app"].s());
     else if (op.is("hide")) view_->hide();
+    else if (op.is("over")) view_->over(m["look"]), view_->generate(m["look"]["framegen"].yes());
+    else if (op.is("cell")) view_->cell(m["x"].i(), m["y"].i(), m["n"].i(), m["of"].i(1));
     else if (op.is("cuts")) {
       std::vector<View::Cut> l;
       for (const Json &c : m["list"].list()) l.push_back({int64_t(c["wid"].num()), c["x"].num(), c["y"].num(), c["w"].num(), c["h"].num(), c["title"].s()});
@@ -295,7 +311,7 @@ public:
     if (rtc_) {
       if (++ticks_ % 10) return;
       std::lock_guard<std::mutex> l(m_);
-      return watching_->stats(w_, h_);
+      return watching_->stats(w_, h_, std::exchange(pictures_, 0), view_->how());
     }
     if (!tds_) return;
     const auto line = tds_get_stats(tds_);
@@ -306,7 +322,8 @@ public:
     }
     if (++ticks_ % 10) return;
     std::lock_guard<std::mutex> l(m_);
-    if (waiting_ && w_) say({{"say", "stats"}, {"session", session_.load()}, {"fps", pictures_}, {"refused", refused_}, {"width", w_}, {"height", h_}});
+    if (waiting_ && w_) say({{"say", "stats"}, {"session", session_.load()}, {"fps", pictures_}, {"refused", refused_}, {"width", w_}, {"height", h_},
+      {"codec", codec_ == H265 ? "H.265" : "H.264"}, {"mbps", std::round(double(bytes_.exchange(0)) * 8 / 1e5) / 10}, {"keyframes", keys_.load()}, {"dropped", refused_}, {"decoder", view_->how().decoder}, {"hw", view_->how().hardware}, {"decodeMs", view_->how().ms}});
     pictures_ = 0;
   }
 
@@ -319,6 +336,8 @@ private:
     cb.ctx = this;
     cb.frame = [](void *c, uint32_t, uint32_t, uint32_t at, const uint8_t *d, size_t n) {
       auto *v = static_cast<Viewer *>(c);
+      v->bytes_ += n;
+      if (n > 1) v->codec_ = d[0], v->keys_ += d[1] != 0;
       if (v->view_->frame(d, n, at)) return;
       if (tds *t = v->rx_) tds_key(t);
       std::lock_guard<std::mutex> l(v->m_);
@@ -327,13 +346,14 @@ private:
     cb.sound = [](void *c, uint32_t n, const uint8_t *d, size_t len) { static_cast<Viewer *>(c)->sound_.push(int64_t(n) * kScreenSoundMs * kSoundRate / 1000, d, len); };
     {
       std::lock_guard<std::mutex> l(m_);
-      waiting_ = true, w_ = h_ = pictures_ = refused_ = 0;
+      waiting_ = blank_ = true, w_ = h_ = pictures_ = refused_ = 0;
     }
     if (!keyOf(m, key) || !(tds_ = tds_open(0, key, 0, 0, 0, 0, 0, cb)) || (rx_ = tds_, !tds_peer(tds_, m["ip"].c(), uint16_t(m["port"].i())))) {
       leave();
       return say({{"say", "failed"}, {"session", session_.load()}, {"error", "no socket"}});
     }
     line_ = {};
+    bytes_ = keys_ = 0;
     if (app_) view_->input(true);
     say({{"say", "ready"}, {"session", session_.load()}, {"port", int(tds_port(tds_))}});
   }
@@ -342,7 +362,7 @@ private:
     session_ = m["session"].i();
     {
       std::lock_guard<std::mutex> l(m_);
-      waiting_ = true, w_ = h_ = pictures_ = refused_ = 0;
+      waiting_ = blank_ = true, w_ = h_ = pictures_ = refused_ = 0;
     }
     if (app_) view_->input(true);
     rtc_ = true;
@@ -369,6 +389,9 @@ private:
   Line line_;
   int ticks_ = 0;
   std::mutex m_;
+  std::atomic<uint64_t> bytes_{0}, keys_{0}; // TdStream's, as the next
+  std::atomic<uint8_t> codec_{0};
+  bool blank_ = false; // no picture of it yet
   bool waiting_ = false; // in a session: its pictures count
   int w_ = 0, h_ = 0, pictures_ = 0, refused_ = 0;
   std::unique_ptr<View> view_; // last: its thread uses all of the above
@@ -454,7 +477,9 @@ int main(int argc, char **argv) {
     runProgram([&](const std::string &l) { s.line(l); }, [&] { s.tick(); }, [&] { return s.over(); });
   } else if (what == "view") {
     const std::string how = argc > 2 ? argv[2] : "";
-    Viewer v(how == "hidden", how == "app" ? View::App : how == "menu" ? View::Menu : View::Screen);
+    Rect4 at; // at=x,y,w,h: where it opens
+    for (int k = 2; k < argc; k++) if (sscanf(argv[k], "at=%d,%d,%d,%d", &at.x, &at.y, &at.w, &at.h) != 4) continue;
+    Viewer v(how == "hidden", how == "app" ? View::App : how == "menu" ? View::Menu : View::Screen, at);
     runProgram([&](const std::string &l) { v.line(l); }, [&] { v.tick(); }, [&] { return v.over(); });
 #ifdef __linux__
   } else if (what == "portal") {

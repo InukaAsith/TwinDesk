@@ -13,6 +13,8 @@
 
 namespace td {
 
+class Json;
+
 // µs on the clock the stamps use.
 uint64_t clockUs();
 
@@ -65,6 +67,11 @@ struct Pixels {
   bool bt709 = false; // else BT.601; limited range
 };
 
+struct Rect4 {
+  int x = 0, y = 0, w = 0, h = 0;
+  bool operator==(const Rect4 &o) const { return x == o.x && y == o.y && w == o.w && h == o.h; }
+};
+
 class View {
 public:
   virtual ~View() = default;
@@ -72,6 +79,8 @@ public:
   virtual bool frame(const uint8_t *data, size_t len, uint32_t captureUs) = 0;
   // After each picture is decoded: its capture stamp and size. On the decoder's thread.
   std::function<void(uint32_t captureUs, int w, int h)> decoded;
+  struct How { const char *decoder = ""; bool hardware = false; double ms = 0; }; // how it decodes, and how long a picture takes
+  virtual How how() { return {}; }
   // Each picture itself, there for the length of the call. Set before the first frame; without a window only.
   std::function<void(const Pixels &)> pixels;
   // No picture any more: an empty window, and the next frame has to be a key frame.
@@ -122,7 +131,16 @@ public:
   virtual void look(int64_t /*wid*/, const Look &) {}
   virtual void onCut(std::function<void(int64_t wid, const char *what, const Room &)>) {} // "made", "focus", "closed"
   virtual void hide() {} // until front()
-  static std::unique_ptr<View> make(bool window, const std::string &title, bool hidden = false, Kind kind = Screen);
+  // A shown screen's window: what lies over the picture (overlay.h). Its buttons, F9 ("numbers") and files dropped on it are said, on the
+  // window's thread; Full screen and Keep on top are its own.
+  virtual void over(const Json & /*look*/) {}
+  virtual void generate(bool /*on*/) {} // frame generation (framegen.h), where the graphics card can
+  virtual void onPress(std::function<void(const std::string &id)>) {}
+  virtual void onDrop(std::function<void(const std::vector<std::string> &paths, double x, double y)>) {} // in the picture, 0 to 1; -1: beside it
+  struct At { Rect4 now, normal; bool full = false; }; // in the system's pixels; normal: not maximized nor full
+  virtual void onAt(std::function<void(const At &)>) {} // where it is, at first and when that changes
+  virtual void cell(int /*x*/, int /*y*/, int /*n*/, int /*of*/) {} // it fills its part of the monitor that has x, y
+  static std::unique_ptr<View> make(bool window, const std::string &title, bool hidden = false, Kind kind = Screen, const Rect4 &at = {});
 };
 
 // This computer's monitors, the main one first. id: ShareOptions::display on a Mac, else the part of the screen it is.

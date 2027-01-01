@@ -13,6 +13,7 @@
 #include "child.h"
 #include "pcscreen.h"
 #include "screen.h"
+#include "screenlook.h"
 #include "sender.h"
 #include <set>
 
@@ -52,6 +53,10 @@ public:
     std::function<void(const Json &at)> closing; // where it was
     std::function<void(const std::string &)> place; // the sharer's map: which of our monitors it fills
     std::function<bool()> follows;                  // may it open by itself?
+    std::function<std::string(const std::string &, const Json &)> t; // the app's words; missing: nothing lies over the picture
+    std::function<Json()> looks;                    // {bar, framegen}: Receive screen's own
+    std::function<void(bool)> framegen;             // its button
+    std::function<void(const std::vector<std::string> &, const Json &at)> drop; // files dropped on it. at: where in the picture, or null
   };
   // Multi-device: each stream has one of these, `ch` 0 the main one, 1 to 3 the more of our screens there, or theirs here.
   struct Which { int ch = -1; std::string self; };
@@ -77,6 +82,8 @@ public:
   void cell(double x, double y, int n, int of) { if (viewer_) viewer_->say({{"op", "cell"}, {"x", x}, {"y", y}, {"n", n}, {"of", of}}); } // its part of the monitor that has x, y
   void input(); // `mayTouch` may have changed
   void applyAudio(); // `playing` has changed
+  void relook(); // the words, or `looks`, may have
+  void dropped(const Json &view); // how the files go (FileDrop::view)
   void findMonitors(std::function<void()> then = nullptr); // and again when they may have changed
   Json view() const;
 
@@ -122,6 +129,7 @@ private:
   void relay(const Json &m);
   void viewerGone();
   void sayTitle();
+  void pressed(const std::string &what);
 
   static Hooks tagged(Hooks h, int ch);
 
@@ -157,6 +165,9 @@ private:
   std::pair<int64_t, Json> minute_; // its numbers a minute ago
   Screen::Window window_;
   Json at_; // where it is
+  ScreenLook look_; // what lies over its picture
+  std::string looked_, lastDrop_;
+  int dropShown_ = 0;
   std::string title_;
   bool touch_ = false; // its window sends our mouse and keys
   std::set<std::string> keys_; // held there, as the next

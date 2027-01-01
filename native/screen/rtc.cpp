@@ -197,7 +197,7 @@ RtcViewer::RtcViewer(View &view, ScreenSoundIn &sound, const Json &m, bool stead
     b.reserve(kHead + f.data.size());
     putHead(b, line_.peer->codec(0) == rtc::Codec::H265 ? H265 : H264, f.key, 1, 1); // its size is in the picture itself
     b.insert(b.end(), f.data.begin(), f.data.end());
-    pictures_++;
+    keys_ += f.key;
     if (!view.frame(b.data(), b.size(), uint32_t(uint64_t(f.time) * 100 / 9))) refused_++, line_.peer->needKey(0);
   };
   const std::string sdp = p.answer(m["sdp"].s());
@@ -210,15 +210,16 @@ void RtcViewer::ice(const Json &m) {
   line_.loop.post([this, c = m["candidate"]["candidate"].s()] { line_.peer->candidate(c); });
 }
 
-void RtcViewer::stats(int width, int height) {
-  line_.loop.post([this, width, height] {
+void RtcViewer::stats(int width, int height, int shown, const View::How &how) {
+  line_.loop.post([this, width, height, shown, how] {
     const auto l = line_.peer->stats();
     const uint64_t now = clockUs();
     const double secs = last_.at ? double(now - last_.at) / 1e6 : 0;
     if (line_.peer->codec(0) != rtc::Codec::None)
-      say_(Json{{"say", "stats"}, {"session", session_}, {"width", width}, {"height", height}, {"fps", pictures_}, {"mbps", secs > 0 ? tenth(double(l.gotBytes - last_.bytes) * 8 / secs / 1e6) : 0.0},
-        {"codec", name(line_.peer->codec(0))}, {"rttMs", l.rttMs}, {"refused", refused_}});
-    pictures_ = 0, last_ = {l.gotBytes, now};
+      say_(Json{{"say", "stats"}, {"session", session_}, {"width", width}, {"height", height}, {"fps", shown}, {"mbps", secs > 0 ? tenth(double(l.gotBytes - last_.bytes) * 8 / secs / 1e6) : 0.0},
+        {"codec", name(line_.peer->codec(0))}, {"rttMs", l.rttMs}, {"refused", refused_},
+        {"decoder", how.decoder}, {"hw", how.hardware}, {"decodeMs", how.ms}, {"lost", l.lost}, {"nack", l.nacks}, {"pli", l.plis}, {"dropped", refused_}, {"keyframes", keys_}});
+    last_ = {l.gotBytes, now};
   });
 }
 
