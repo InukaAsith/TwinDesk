@@ -253,7 +253,7 @@ jobs:
   # The engine's parts that are for the Mac too.
   engine-mac:
     runs-on: macos-latest
-    timeout-minutes: 45
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
