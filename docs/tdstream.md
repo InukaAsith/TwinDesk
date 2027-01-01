@@ -26,6 +26,11 @@ One UDP socket, each lane with its own AES-256-GCM keys and packet numbers:
 
 - Pictures never queue. The encoder is asked for a frame when the line is free, at the size it carries now.
 - A queue building up in the network lowers the rate at once. Lost packets alone don't: they get more repairs.
+- Repairs are counted for a spell of losses one packet longer than usual, and a picture's missing end is asked for after the longest
+  quiet such a line has between packets (1.5 to 5 ms): a picture that waits for a round trip is the one that's seen to stutter.
+- Without a graphics card, Linux's viewer turns the picture into colours right in the window's shared memory (`screen/linux/shmwindow.h`).
+  1080p60 on a simulated 5 GHz line, two processes on one four-core computer without a graphics card, painted to seen: 16 ms, and 21 to 24 ms
+  for the slowest 5 % (32 and 42 to 52 before; Moonlight with Sunshine there 34 to 46, and 41 to 53).
 - No clock and no sockets in the core, so the tests run a minute of sharing in a moment.
 
 `cargo run --release --example bench` in `native/tdstream` prints the measurements. They leave out capture,
