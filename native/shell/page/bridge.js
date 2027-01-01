@@ -234,18 +234,21 @@
     };
   }
 
-  // WebKitGTK names the cameras and microphones, never the speakers: the engine lists those.
-  if (ENV.platform === 'linux' && media && media.enumerateDevices) {
+  // WebKitGTK never names the speakers, and Windows' web view has one without a name until the page was given the microphone: the engine lists those.
+  if (media && media.enumerateDevices) {
     const own = media.enumerateDevices.bind(media);
+    let ours = false;
     media.enumerateDevices = async () => {
       const all = await own();
-      if (all.some((d) => d.kind === 'audiooutput')) return all;
+      if (all.some((d) => d.kind === 'audiooutput' && d.label)) return ours = false, all;
       const outs = await Promise.race([ipcRenderer.invoke('speakers').catch(() => null), new Promise((ok) => setTimeout(ok, 3000))]);
-      if (!isArray(outs)) return all;
+      if (!isArray(outs) || !outs.some((d) => d.id)) return all;
+      ours = true;
       const one = (deviceId, label) => ({ kind: 'audiooutput', deviceId, groupId: '', label, toJSON() { return { ...this }; } });
       const def = outs.find((d) => d.def);
-      return [...all, ...(def ? [one('default', 'Default - ' + def.name)] : []), ...outs.filter((d) => d.id).map((d) => one(d.id, d.name))];
+      return [...all.filter((d) => d.kind !== 'audiooutput'), ...(def ? [one('default', 'Default - ' + def.name)] : []), ...outs.filter((d) => d.id).map((d) => one(d.id, d.name))];
     };
+    addEventListener('focus', () => { if (ours) media.dispatchEvent(new Event('devicechange')); }); // a headset plugged in meanwhile
   }
 
   // ---- what goes wrong in the page ----
