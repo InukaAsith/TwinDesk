@@ -2350,6 +2350,8 @@ private:
           macVirtual_ ? macVirtual_->id() : "", macVirtual_ && macVirtual_->held("apps-open"));
     };
     h.cursor = [this](auto done) { window_->call("cursor", Json{std::initializer_list<std::pair<std::string, Json>>{}}, std::move(done)); };
+    f.front = [this](auto done) { mac::FrontApp::flicked(frontApp(), std::move(done)); };
+    f.into = [this](const auto &paths, const Json &to) { mac::FrontApp::into(frontApp(), paths, to); };
     mac::wireDrops(f, dropsAlive_, finder_, [this]() -> Disk & { return box_->disk(); }, std::move(h));
 #endif
 #ifdef __linux__
@@ -2385,6 +2387,15 @@ private:
     for (const std::string &p : l) o += "file://" + pagePercent(p, "/-_.!~*'()") + "\r\n";
     return o;
   }
+#ifdef __APPLE__
+  mac::FrontApp::Hooks frontApp() {
+    mac::FrontApp::Hooks h;
+    h.ask = [this](auto done) { helper_->request("fileSource", Json{std::initializer_list<std::pair<std::string, Json>>{}}, [done](const std::string &e, const Json &m) { done(e.empty(), m); }); };
+    h.put = [this](const auto &paths, auto done) { board_->putFiles(uris(paths), std::move(done)); };
+    h.press = [this](const std::string &code, bool down) { if (helper_) helper_->send("inject", Json{{"ev", Json{{"t", down ? "k.kd" : "k.ku"}, {"code", code}}}}); };
+    return mac::wireFront(dropsAlive_, finder_, loop_, [this]() -> Disk & { return box_->disk(); }, std::move(h));
+  }
+#endif
   void pasteKeys() { // once the shortcut's own keys are likely let go
     loop_.after(500, [this] {
       if (!helper_) return;
@@ -2463,24 +2474,9 @@ private:
       helper_->request(cmd, std::move(a), [fn = std::move(fn)](const std::string &e, const Json &m) { fn(e.empty(), m); });
     };
     const Json none{std::initializer_list<std::pair<std::string, Json>>{}};
-    h.front = [this, ask, none](std::function<void(FileClip::Front)> fn) {
+    h.front = [=](std::function<void(FileClip::Front)> fn) {
 #ifdef __APPLE__
-      return ask("fileSource", none, [this, fn](bool ok, const Json &m) {
-        FileClip::Front f;
-        if (ok) f.app = m["front"].s();
-        f.ours = f.app.rfind("org.macshare.", 0) == 0;
-        f.manager = f.app == "com.apple.finder";
-        if (!f.manager) return fn(f);
-        // mac/fclip.js finderFolder. No window or denied Automation falls back to Desktop.
-        finder_.run({"/usr/bin/osascript", "-e", R"(tell application "Finder" to if (count of Finder windows) > 0 then return POSIX path of (target of front Finder window as alias))"}, 3000,
-                    [fn, f](const std::string &why, const std::string &out) mutable {
-                      if (why.empty() && !out.empty() && out.front() == '/') {
-                        f.folder = out;
-                        if (f.folder.back() == '\n') f.folder.pop_back();
-                      }
-                      fn(f);
-                    });
-      });
+      return mac::FrontApp::front(frontApp(), fn);
 #else
       if (fm_) return fm_->front([fn](const FileManager::Window &w) {
         FileClip::Front f;
@@ -2503,6 +2499,9 @@ private:
         fn(s);
       });
     };
+#ifdef __APPLE__
+    h.source = [this](std::function<void(FileClip::Source)> fn) { mac::FrontApp::source(frontApp(), fn); };
+#endif
     h.press = [this](const std::string &code, bool down) { helper_->send("inject", Json{{"ev", Json{{"t", down ? "k.kd" : "k.ku"}, {"code", code}}}}); };
     h.putFiles = [this](const FileClip::Paths &l, std::function<void(bool)> fn) { board_->putFiles(uris(l), std::move(fn)); };
     h.pasteFiles = [ask](const FileClip::Paths &l, double window, std::function<void(bool)> fn) {

@@ -292,7 +292,7 @@ void FileClip::paste() {
 }
 void FileClip::pasteNow(const std::shared_ptr<Incoming> &inc, const std::string &dir, std::optional<Into> into) {
   Batch b{inc->id, dir, inc->bytes, bool(into), !dir.empty() && !into};
-  if (sys_ == Mac && b.dir.size() > 1 && b.dir.back() == '/') b.dir.pop_back();
+  if (sys_ == Mac && !b.dir.empty() && b.dir.back() == '/') b.dir.pop_back(); // a window at "/": today's "", the received files' folder
   if (dir.empty()) b.dir = sys_ == Linux ? h_.received() : h_.desktop();
   const std::string from = mesh_ ? incoming_ ? incoming_->from : "" : "";
   const bool someone = !mesh_ || !from.empty();

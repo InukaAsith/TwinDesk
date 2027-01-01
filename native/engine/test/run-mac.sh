@@ -9,6 +9,8 @@ ${CXX:-c++} $f test/appmacstop.cpp -o out/appmacstop-test -lpthread
 out/appmacstop-test
 ${CXX:-c++} $f test/appmacfiles.cpp appmacfiles.cpp -o out/appmacfiles-test
 node test/appmacfiles.js out/appmacfiles-test
+${CXX:-c++} $f test/appmacfront.cpp appmacfiles.cpp fclip.cpp -o out/appmacfront-test
+node test/appmacfront.js out/appmacfront-test
 test/mac-drop-wire.sh
 test/mac-drag.sh
 ${CXX:-c++} $f appmaccut.cpp test/appmaccut.cpp -o out/appmaccut-test -lpthread & cut=$!
