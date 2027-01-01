@@ -103,6 +103,8 @@
 #include "window.h"
 #ifdef __linux__
 #include <malloc.h>
+#elif defined(__APPLE__)
+#include <malloc/malloc.h>
 #endif
 #include <ctime>
 #include <fstream>
@@ -3724,8 +3726,24 @@ private:
     return l;
   }
 #endif
+  // Memory nobody uses any more goes back to the system, a moment later and only with no window. (Windows does so by itself.)
+  void giveBack() {
+#ifndef _WIN32
+    if (trim_ < 0) return;
+    loop_.cancel(trim_), trim_ = loop_.after(5000, [this] {
+      trim_ = 0;
+      if (win_) return;
+#ifdef __APPLE__
+      malloc_zone_pressure_relief(nullptr, 0);
+#else
+      malloc_trim(0);
+#endif
+    });
+#endif
+  }
   void listening(const std::string &fp) {
     hostError_.clear();
+    giveBack(); // what starting took
     log("Ready, port " + std::to_string(port()));
     Discovery::Options o;
     o.id = device_["id"].s(), o.name = device_["name"].s(), o.fp = fp, o.port = port();
@@ -3825,7 +3843,7 @@ private:
 #ifdef __APPLE__
     spaces_.reset();
 #endif
-#ifdef __linux__
+#ifndef _WIN32
     loop_.cancel(trim_), trim_ = -1;
 #endif
     if (helper_) helper_->stop();
@@ -4500,9 +4518,7 @@ private:
     window_->send("app.policy", Json{{"p", "accessory"}});
 #endif
     if (cam_) cam_->window();
-#ifdef __linux__
-    if (trim_ >= 0) loop_.cancel(trim_), trim_ = loop_.after(5000, [this] { trim_ = 0; if (!win_) malloc_trim(0); }); // what its page was sent goes back to the system
-#endif
+    giveBack(); // what its page was sent
   }
 
   void said(const Json &m) {
@@ -5260,7 +5276,7 @@ private:
   int64_t linkUntil_ = 0;
 #endif
   Loop &loop_;
-#ifdef __linux__
+#ifndef _WIN32
   int trim_ = 0;
 #endif
 #ifdef __APPLE__

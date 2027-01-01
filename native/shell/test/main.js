@@ -183,6 +183,7 @@ const tests = {
     const open = async (partition) => { const w = make({ webPreferences: partition ? { partition } : {} }); await w.loadFile(path.join(__dirname, 'page.html')); return w; };
     const ask = async (code, partition) => { const w = await open(partition); const v = await w.webContents.executeJavaScript(code); await sleep(300); w.destroy(); await sleep(1500); return v; };
     await ask('localStorage.setItem("kept", "yes")');
+    await sleep(3000); // with no window left the Mac lets its store go
     assert.strictEqual(await ask('localStorage.getItem("kept")', 'plugin-x'), null);
     assert.strictEqual(await ask('localStorage.getItem("kept")'), 'yes');
     const w = await open(); // one page closing as another starts
