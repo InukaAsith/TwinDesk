@@ -389,6 +389,7 @@ private:
         if (!fg_->ok()) frameGen(false), fgOn_ = false, present();
       }
       if (win_ && kind_ == Screen && overlay_.due(SDL_GetTicks())) present();
+      if (win_ && straight_ && !fg_ && !fine_ && !in.len && texture_ && last_->width && clock() - drew_ > 150) fine_ = true, present();
       if (win_ && !title.empty()) SDL_SetWindowTitle(win_, title.c_str());
       if (win_ && front) SDL_ShowWindow(win_), SDL_RestoreWindow(win_), SDL_RaiseWindow(win_);
       if (win_ && top >= 0) onTop(top);
@@ -789,13 +790,13 @@ private:
   // Into the window's own colours over all cores, where SDL can't (4:4:4) or takes one core for it (drawing without a graphics card).
   // to: there, w x h of it, instead of into rgb_.
   const AVFrame *mixed(const AVFrame *f, int w, int h, uint8_t *to = nullptr, int stride = 0) {
-    const std::array<int, 7> what{f->width, f->height, f->format, f->colorspace, f->color_range, w, h};
+    const std::array<int, 8> what{f->width, f->height, f->format, f->colorspace, f->color_range, w, h, fine_};
     if (!sws_ || what != mixes_) {
       sws_freeContext(sws_), av_frame_free(&rgb_);
       if (!(sws_ = sws_alloc_context())) return nullptr;
       const auto set = [&](const char *k, int64_t v) { av_opt_set_int(sws_, k, v, 0); };
       set("srcw", f->width), set("srch", f->height), set("src_format", f->format), set("dstw", w), set("dsth", h), set("dst_format", AV_PIX_FMT_BGR0);
-      set("sws_flags", w < f->width || h < f->height ? SWS_AREA : SWS_BILINEAR), set("threads", std::clamp(int(std::thread::hardware_concurrency()), 1, 8));
+      set("sws_flags", (w < f->width || h < f->height ? SWS_AREA : SWS_BILINEAR) | (fine_ ? SWS_ACCURATE_RND | SWS_FULL_CHR_H_INT : 0)), set("threads", std::clamp(int(std::thread::hardware_concurrency()), 1, 8));
       if (sws_init_context(sws_, nullptr, nullptr) < 0) return sws_freeContext(sws_), sws_ = nullptr, nullptr;
       sws_setColorspaceDetails(sws_, sws_getCoefficients(f->colorspace == AVCOL_SPC_BT709 ? SWS_CS_ITU709 : SWS_CS_ITU601), f->color_range == AVCOL_RANGE_JPEG, sws_getCoefficients(SWS_CS_DEFAULT), 1, 0, 1 << 16, 1 << 16);
       mixes_ = what;
@@ -851,6 +852,7 @@ private:
 
   void draw(const AVFrame *f) {
     if (!renderer_) return;
+    drew_ = clock(), fine_ = false;
     const bool full = f->format == AV_PIX_FMT_YUV444P, mix = full || (slow_ && (f->format == AV_PIX_FMT_YUV420P || f->format == AV_PIX_FMT_NV12));
     const Uint32 format = mix ? Uint32(SDL_PIXELFORMAT_RGB888) : Uint32(f->format == AV_PIX_FMT_NV12 ? SDL_PIXELFORMAT_NV12 : SDL_PIXELFORMAT_IYUV);
     if (!mix && f->format != AV_PIX_FMT_NV12 && f->format != AV_PIX_FMT_YUV420P && f->format != AV_PIX_FMT_YUVJ420P) return;
@@ -893,7 +895,9 @@ private:
 
   SwsContext *sws_ = nullptr;
   AVFrame *rgb_ = nullptr;
-  std::array<int, 7> mixes_{};
+  std::array<int, 8> mixes_{};
+  double drew_ = 0; // when the last picture came
+  bool fine_ = false; // it stands still: its colours are worked out exactly, which takes too long for one that moves
   bool slow_ = false; // drawn by the processor
   bool straight_ = false; // … into the window's own memory
   ShmWindow shm_;
