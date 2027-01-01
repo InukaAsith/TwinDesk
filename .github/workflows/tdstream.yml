@@ -4,8 +4,7 @@ name: Native
 on:
   workflow_dispatch:
   push:
-    branches-ignore: [native-mac, native-mac-files, native-mac-window, native-mac-screen] # native-mac.yml there, while it's being made
-    paths: ['native/tdstream/**', 'native/tdvoice/**', 'native/screen/**', 'native/engine/**', 'native/shell/**', 'native/tdfast/**', 'shared/inputlane.js', 'shared/layout*.js', 'shared/keylayout.js', 'shared/deck*.js', 'shared/obs.js', 'shared/web/**', 'web/**', 'linux/desktopapps.js', 'linux/vdd.js', 'linux/kde/**', '*/pcapps.js', '*/activity.js', '*/movewin.js', 'shared/mesh-movewin.js', 'shared/apps-offer.js', 'shared/mac-spaces.js', 'shared/display-preview.js', 'shared/browsertabs.js', 'shared/docfind.js', 'mac/appsend.js', 'mac/space-switch.js', 'mac/display-shots.js', 'native/ada/**', 'shared/phone-debug.js', 'shared/dev*.js', 'shared/perf.js', 'shared/appinfo.js', 'shared/watchdog.js', 'shared/applog.js', 'shared/peerlogs.js', 'shared/meshdebug.js', 'shared/debug*.js', '*/mesh/layout-sync.js', 'shared/cursorlock.js', 'shared/jumpkeys.js', 'shared/crossing.js', 'shared/capsync.js', 'shared/kvm-moves.js', 'shared/silence.js', 'shared/cursor-portals.js', 'native/tdrtc/**', 'shared/tdsend.js', 'windows/sender.js', 'windows/peer.js', 'windows/pcscreen.js', 'windows/mesh/hub.js', 'shared/updates.js', 'shared/selfupdate.js', 'linux/settings.js', 'windows/settings.js', 'shared/preset-input.js', 'shared/key-presets.js', 'shared/modmap.js', '*/mesh/kvm.js', 'shared/kvm-edges.js', 'shared/wheelscale.js', 'android/app/**', '.github/workflows/tdstream.yml', '*/kvm.js', 'shared/kvm-map.js', 'shared/kvm-geom.js']
+    paths: ['native/tdstream/**', 'native/tdvoice/**', 'native/screen/**', 'native/engine/**', 'native/shell/**', 'native/tdfast/**', 'native/build-app-mac.sh', 'native/test/**', 'mac-helper/**', 'shared/inputlane.js', 'shared/layout*.js', 'shared/keylayout.js', 'shared/deck*.js', 'shared/obs.js', 'shared/web/**', 'web/**', 'linux/desktopapps.js', 'linux/vdd.js', 'linux/kde/**', '*/pcapps.js', '*/activity.js', '*/movewin.js', 'shared/mesh-movewin.js', 'shared/apps-offer.js', 'shared/mac-spaces.js', 'shared/display-preview.js', 'shared/browsertabs.js', 'shared/docfind.js', 'mac/appsend.js', 'mac/space-switch.js', 'mac/display-shots.js', 'native/ada/**', 'shared/phone-debug.js', 'shared/dev*.js', 'shared/perf.js', 'shared/appinfo.js', 'shared/watchdog.js', 'shared/applog.js', 'shared/peerlogs.js', 'shared/meshdebug.js', 'shared/debug*.js', '*/mesh/layout-sync.js', 'shared/cursorlock.js', 'shared/jumpkeys.js', 'shared/crossing.js', 'shared/capsync.js', 'shared/kvm-moves.js', 'shared/silence.js', 'shared/cursor-portals.js', 'native/tdrtc/**', 'shared/tdsend.js', 'windows/sender.js', 'windows/peer.js', 'windows/pcscreen.js', 'windows/mesh/hub.js', 'shared/updates.js', 'shared/selfupdate.js', 'linux/settings.js', 'windows/settings.js', 'shared/preset-input.js', 'shared/key-presets.js', 'shared/modmap.js', '*/mesh/kvm.js', 'shared/kvm-edges.js', 'shared/wheelscale.js', 'android/app/**', '.github/workflows/tdstream.yml', '*/kvm.js', 'shared/kvm-map.js', 'shared/kvm-geom.js']
 permissions:
   contents: read
 jobs:
@@ -475,20 +474,104 @@ jobs:
           c++ -std=c++17 -Wall -Wextra native/screen/test/hands.cpp -o /tmp/hands && /tmp/hands
           c++ -std=c++17 -Wall -Wextra -Werror native/screen/test/pen.cpp -o /tmp/pen -pthread && node native/screen/test/pen.js /tmp/pen 500
           native/tdstream/tests/real.sh
-  mac:
+  # The Mac's app without Node.js: the engine, its pages, two engines on one Mac, files with Linux' rules.
+  app-mac:
     runs-on: macos-latest
-    timeout-minutes: 15
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
-      - run: brew install --quiet openssl@3 opus || true; native/screen/build-mac.sh
-      - name: This Mac's speakers and its sound
-        run: perl -e 'alarm 70; exec @ARGV' native/screen/out/soundreal
-      - name: One window through ScreenCaptureKit
+      - run: brew install --quiet ccache && echo "/opt/homebrew/opt/ccache/libexec" >> "$GITHUB_PATH"
+      - uses: actions/cache@v4
+        with: { path: ~/Library/Caches/ccache, key: 'ccache-${{ github.sha }}', restore-keys: ccache- }
+      - run: mac-helper/build.sh > helper.txt 2>&1 || (tail -40 helper.txt; exit 1)
+      - run: native/engine/build-mac.sh
+      - run: native/engine/test/run-mac.sh
+      - run: PRINT=1 node native/engine/test/appmacstate.js native/engine/out/appmacpage-test native/engine/out/twindesk-engine
+        if: success() || failure()
+        timeout-minutes: 3
+      - run: node native/engine/test/app-macpage.js
+        if: success() || failure()
+        timeout-minutes: 6
+      - run: node native/engine/test/app-macpair.js
+        if: success() || failure()
+        timeout-minutes: 4
+      - run: node native/engine/test/app-macdrag.js
+        if: success() || failure()
+        timeout-minutes: 2
+      - run: node native/engine/test/app-macfiles.js
+        if: success() || failure()
+        timeout-minutes: 3
+      - run: node native/engine/test/app-machelper.js
+        if: success() || failure()
+        timeout-minutes: 3
+      - run: native/shell/build-mac.sh
+        if: success() || failure()
+      - run: native/shell/test/native-mac.sh "$RUNNER_TEMP/shots"
+        if: success() || failure()
+        timeout-minutes: 3
+      - run: for f in "$RUNNER_TEMP"/shots/*.png; do sips -s format jpeg -s formatOptions 40 -Z 1000 "$f" --out s.jpg > /dev/null; echo "PICTURE $(basename "$f") $(base64 -i s.jpg | tr -d '\n')"; done
+        if: always()
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: shots, path: '${{ runner.temp }}/shots' }
+  mixed-files:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq libxcb-xfixes0-dev libpng-dev libssl-dev xvfb libxi-dev libxtst-dev libxrandr-dev libxfixes-dev libgtk-3-dev
+      - run: CXXFLAGS="-Werror -O0" native/engine/build-linux.sh && sh linux-helper/build.sh
+      - run: xvfb-run -a native/engine/test/mac-linux-files.sh
+  # The Mac's viewer, screen and sound, on both kinds of Mac; then the app as it's handed out, started from another folder.
+  viewer-mac:
+    env:
+      SCREEN_FLAGS: -fsanitize=address,undefined -fno-sanitize-recover=all
+    strategy:
+      fail-fast: false
+      matrix: { runner: [macos-latest, macos-15-intel] }
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 55
+    steps:
+      - uses: actions/checkout@v4
+      - run: native/screen/test/view-mac.sh
+        timeout-minutes: 3
+      - name: Today's viewer
+        if: success() || failure()
+        timeout-minutes: 4
         run: |
           cd native/screen
-          clang++ -std=c++17 -fobjc-arc -O2 -Wall -Wextra -Wno-unused-parameter -Wno-missing-field-initializers -I../tdstream/include mac/share.mm test/window-mac.mm ../tdstream/target/release/libtdstream.a -o out/window-test -framework Cocoa -framework CoreMedia -framework CoreVideo -framework VideoToolbox -framework ScreenCaptureKit -framework Security
+          mkdir -p shots
+          npm install --prefix "$RUNNER_TEMP/reference" --no-audit --no-fund "electron@$(node -p "require('../../mac/package.json').devDependencies.electron")"
+          for scale in 1 2; do
+            perl -e 'alarm 45; exec @ARGV' "$RUNNER_TEMP/reference/node_modules/.bin/electron" test/today-mac.js "$scale"
+          done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: 'viewer-${{ matrix.runner }}', path: native/screen/shots }
+      - name: Build the screen programs
+        if: success() || failure()
+        timeout-minutes: 22
+        run: |
+          brew list openssl@3 opus >/dev/null || brew install --quiet openssl@3 opus
+          MIC_TEST=1 native/screen/build-mac.sh
+      - name: This Mac's speakers and its sound
+        if: success() || failure()
+        timeout-minutes: 10
+        run: perl -e 'alarm 70; exec @ARGV' native/screen/out/soundreal
+      - name: One window through ScreenCaptureKit
+        if: success() || failure()
+        timeout-minutes: 10
+        run: |
+          cd native/screen
+          clang++ -std=c++17 -fobjc-arc -O2 -Wall -Wextra -Werror -fsanitize=address,undefined -Wno-unused-parameter -Wno-missing-field-initializers -I../tdstream/include mac/share.mm test/window-mac.mm ../tdstream/target/release/libtdstream.a -o out/window-test -framework Cocoa -framework CoreMedia -framework CoreVideo -framework VideoToolbox -framework ScreenCaptureKit -framework Security
           perl -e 'alarm 45; exec @ARGV' out/window-test
       - name: This Mac's screen through TdStream
+        if: success() || failure()
+        timeout-minutes: 10
         run: |
           sysctl -n machdep.cpu.brand_string; sw_vers -productVersion
           for how in "8 60 h265" "8 60 h264" "8 60 h265 window"; do
@@ -496,9 +579,42 @@ jobs:
           done
           exit ${bad:-0}
       - name: Shared start to finish between two engines
+        if: success() || failure()
+        timeout-minutes: 22
         run: |
           o=$(brew --prefix openssl@3)
           CXX="clang++ -I$o/include -L$o/lib -Wno-unused-command-line-argument" native/screen/test/run.sh
+      - name: The microphone and a phone's call, through two virtual cables
+        if: (success() || failure()) && matrix.runner == 'macos-latest'
+        timeout-minutes: 8
+        run: |
+          brew install --quiet --cask blackhole-2ch blackhole-16ch && (sudo killall coreaudiod || true)
+          perl -e 'alarm 60; exec @ARGV' native/screen/out/mic-mac
+  package-mac:
+    runs-on: macos-latest
+    timeout-minutes: 55
+    steps:
+      - uses: actions/checkout@v4
+      - run: brew install --quiet openssl@3 libpng opus
+        timeout-minutes: 6
+      - run: native/build-app-mac.sh
+        timeout-minutes: 45
+      - run: native/test/app-package-mac.sh "$RUNNER_TEMP/package"
+        timeout-minutes: 3
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: package, path: '${{ runner.temp }}/package' }
+      - name: Mac file pasteboard and shortcut comparison
+        if: success() || failure()
+        timeout-minutes: 5
+        run: |
+          cd native/engine
+          o=$(brew --prefix openssl@3)
+          flags=(-std=c++17 -O1 -Wall -Wextra -Werror -Wno-missing-field-initializers -fsanitize=address,undefined -fno-sanitize-recover=all -I"$o/include" -L"$o/lib")
+          clang++ "${flags[@]}" fclip.cpp cliprules.cpp test/fclip.cpp -lcrypto -o "$RUNNER_TEMP/fclip"
+          node test/fclip.js "$RUNNER_TEMP/fclip" 150
+          clang++ "${flags[@]}" -fobjc-arc loop.cpp clip.cpp cliprules.cpp board_mac.mm test/files-mac.mm -framework Cocoa -lcrypto -o "$RUNNER_TEMP/files"
+          perl -e 'alarm 30; exec @ARGV' "$RUNNER_TEMP/files"
   linux:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
