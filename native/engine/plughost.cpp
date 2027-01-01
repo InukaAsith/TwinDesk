@@ -97,6 +97,11 @@ void PluginHost::over(const LivePtr &l) {
   }
   h_.ended(l->id);
 }
+const Json &PluginHost::manifestOf(const std::string &id) const {
+  static const Json none;
+  const auto l = live(id);
+  return l ? l->m : none; // its entry has it as long
+}
 void PluginHost::stream(const std::string &id, const Json &what, const Reply &r) {
   const auto l = live(id);
   if (!l) return r(true, Json());
@@ -382,7 +387,7 @@ void PluginHost::heard(const LivePtr &l, const Json &m) {
   if (t == "op") return l->ops.insert(m["op"].s()), void();
   if (t == "takes") return l->takes.insert(m["op"].s()), void();
   if (t == "draws") return l->draws.insert(m["k"].s()), h_.push(id);
-  if (t == "changed") return h_.push(id);
+  if (t == "changed") return h_.refreshed(id), h_.push(id);
   if (t == "save") return h_.saveSettings(id, settings(l->m, m["v"])), h_.push(id);
   if (t == "secret") return h_.saveSecret(id, m["k"].s(), m["v"].s());
   if (t == "send" || t == "ask") {
