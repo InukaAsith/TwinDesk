@@ -1,0 +1,130 @@
+// TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
+#include "appmac.h"
+#include "crypto.h"
+#include "settings.h"
+#include <cstdio>
+#include <cstdlib>
+#include <memory>
+#include <mutex>
+#include <thread>
+#ifndef _WIN32
+#include <unistd.h>
+#endif
+#ifdef __APPLE__
+#include <sys/sysctl.h>
+#endif
+
+namespace td::mac {
+namespace {
+
+struct Name { const char *part, *key, *macPart, *macKey; }; // macPart "": at the top of the file
+constexpr Name kNames[] = {
+  {"pcScreen", "mbps", "", "bitrateMbps"}, {"pcScreen", "maxHeight", "", "streamMaxHeight"}, {"pcScreen", "input", "", "streamInput"},
+  {"pcScreen", "fps", "sharing", "fps"}, {"pcScreen", "sound", "sharing", "audio"}, {"pcScreen", "codec", "sharing", "codec"}, {"pcScreen", "remote", "sharing", "remote"},
+  {"monitor", "pacing", "sharing", "pace"}, {"monitor", "framegen", "receive", "framegen"}, {"monitor", "bar", "receive", "bar"},
+  {"pcApps", "allow", "apps", "offer"}, {"pcApps", "moveWindows", "apps", "moveWindows"}, {"pcApps", "moveKey", "apps", "moveKey"}, {"pcApps", "hidden", "apps", "hidden"},
+  {"macApps", "on", "papps", "on"}, {"setup", "done", "ui", "setupDone"},
+  {"files", "receivedFolder", "files", "folder"}, {"files", "edgeDrag", "files", "dragEdge"}, {"files", "acceptFromMac", "files", "acceptDrops"},
+};
+const Name *named(const std::string &part, const std::string &key) {
+  for (const Name &n : kNames) if (part == n.part && key == n.key) return &n;
+  return nullptr;
+}
+Json object() { return Json{std::initializer_list<std::pair<std::string, Json>>{}}; }
+
+} // namespace
+
+Json Settings::open(const Json &file) {
+  file_ = settings::mac(file.kind() == Json::Object ? file : object());
+  Json all = file_;
+  all.set("rev", 12); // the Mac's own number has its own upgrades
+  for (const Name &n : kNames) {
+    const Json v = *n.macPart ? file_[n.macPart][n.macKey] : file_[n.macKey];
+    if (!v) continue;
+    if (all[n.part].kind() != Json::Object) all.set(n.part, object());
+    all.ref(n.part).set(n.key, v);
+  }
+  was_ = settings::normalize(all, false);
+  return was_;
+}
+
+const Json &Settings::save(const Json &now) {
+  for (const auto &[part, v] : now.map()) {
+    if (part == "rev" || v.text() == was_[part].text()) continue;
+    if (v.kind() != Json::Object || was_[part].kind() != Json::Object) {
+      file_.set(part, v);
+      continue;
+    }
+    for (const auto &[key, x] : v.map()) {
+      if (was_[part].has(key) && x.text() == was_[part][key].text()) continue;
+      const Name *const n = named(part, key);
+      const std::string to = n ? n->macPart : part;
+      if (to.empty()) {
+        file_.set(n->macKey, x);
+        continue;
+      }
+      if (file_[to].kind() != Json::Object) file_.set(to, object());
+      file_.ref(to).set(n ? n->macKey : key, x);
+    }
+    if (!file_.has(part) || file_[part].kind() != Json::Object) continue;
+    for (const auto &[key, x] : was_[part].map()) if (!v.has(key)) file_.ref(part).erase(key);
+  }
+  was_ = now;
+  return file_;
+}
+
+std::filesystem::path dataFolder(const char *name) {
+  const char *own = getenv("MACSHARE_PROFILE"), *home = getenv("HOME");
+  return own && *own ? std::filesystem::path(own) : std::filesystem::path(home ? home : ".") / "Library" / "Application Support" / name;
+}
+std::string hostName() {
+  const char *dev = getenv("MACSHARE_DEV_NAME");
+  if (dev && *dev) return dev;
+  std::string s = "Mac";
+#ifndef _WIN32
+  char b[256] = "";
+  if (!gethostname(b, sizeof b - 1) && *b) s = b;
+#endif
+  if (s.size() > 6) {
+    std::string end = s.substr(s.size() - 6);
+    for (char &c : end) if (c >= 'A' && c <= 'Z') c = char(c | 32);
+    if (end == ".local") s.resize(s.size() - 6);
+  }
+  return s;
+}
+std::string newId() {
+  std::string h = randomHex(16);
+  h[12] = '4', h[16] = "89ab"[h[16] & 3];
+  for (const size_t at : {20, 16, 12, 8}) h.insert(at, "-");
+  return h;
+}
+std::function<lantype::Ports()> ports() {
+  struct Kept { std::mutex m; lantype::Ports ports; };
+  const auto k = std::make_shared<Kept>();
+#ifdef __APPLE__
+  std::thread([k] {
+    std::string out;
+    FILE *const f = popen("/usr/sbin/networksetup -listallhardwareports 2>/dev/null", "r");
+    if (!f) return;
+    char b[4096];
+    for (size_t n; (n = fread(b, 1, sizeof b, f)) > 0;) out.append(b, n);
+    pclose(f);
+    const std::lock_guard<std::mutex> l(k->m);
+    k->ports = lantype::portsOf(out);
+  }).detach();
+#endif
+  return [k] {
+    const std::lock_guard<std::mutex> l(k->m);
+    return k->ports;
+  };
+}
+std::string systemName() {
+#ifdef __APPLE__
+  char b[64] = "";
+  size_t n = sizeof b - 1;
+  if (!sysctlbyname("kern.osproductversion", b, &n, nullptr, 0) && *b) return std::string("macOS ") + b;
+#endif
+  return "macOS";
+}
+
+} // namespace td::mac

@@ -3,6 +3,7 @@
 // today's pages; they get the same state (main.js buildState) and call the same names (ipc.js). What a page asks for that
 // isn't here yet is written to the log once, and shown as it is when it's off (page-state.json).
 //   twindesk-engine <app folder> [--user-data-dir=<folder>] [--hidden]
+#include "appmac.h"
 #include "appplays.h"
 #include "appseveral.h"
 #include "appshelf.h"
@@ -89,11 +90,19 @@ namespace fs = std::filesystem;
 namespace {
 
 #ifdef _WIN32
-constexpr bool kWin = true;
+constexpr bool kWin = true, kMac = false;
 const char *const kExe = ".exe", *const kOs = "win", *const kWord = "PC", *const kName = "TwinDesk 4 Native";
+#elif defined(__APPLE__)
+constexpr bool kWin = false, kMac = true;
+const char *const kExe = "", *const kOs = "mac", *const kWord = "Mac", *const kName = "TwinDesk 4 Native";
 #else
-constexpr bool kWin = false;
+constexpr bool kWin = false, kMac = false;
 const char *const kExe = "", *const kOs = "linux", *const kWord = "computer", *const kName = "TwinDesk 4 Native";
+#endif
+#if defined(__aarch64__) || defined(_M_ARM64)
+const char *const kArch = "arm64", *const kArchName = kMac ? "Apple silicon (arm64)" : "64-bit ARM (arm64)";
+#else
+const char *const kArch = "x64", *const kArchName = "64-bit Intel/AMD (x64)";
 #endif
 constexpr int kTcp = 47820, kUdp = 47821; // its own, beside a TwinDesk that's installed
 
@@ -111,6 +120,8 @@ std::string hostName() {
   wchar_t b[256];
   DWORD n = 256;
   return GetComputerNameExW(ComputerNameDnsHostname, b, &n) ? narrow({b, n}) : "PC";
+#elif defined(__APPLE__)
+  return mac::hostName();
 #else
   char b[256] = "computer";
   gethostname(b, sizeof b - 1);
@@ -121,6 +132,8 @@ fs::path dataFolder() {
 #ifdef _WIN32
   wchar_t b[32768];
   return fs::path(std::wstring(b, GetEnvironmentVariableW(L"APPDATA", b, 32768))) / kName;
+#elif defined(__APPLE__)
+  return mac::dataFolder(kName);
 #else
   const char *x = getenv("XDG_CONFIG_HOME"), *h = getenv("HOME");
   return x && *x ? fs::path(x) / kName : fs::path(h ? h : ".") / ".config" / kName;
@@ -138,6 +151,8 @@ int windowsBuild() {
 std::string systemName() {
 #ifdef _WIN32
   return std::string(windowsBuild() >= 22000 ? "Windows 11" : "Windows 10") + " (" + std::to_string(windowsBuild()) + ")";
+#elif defined(__APPLE__)
+  return mac::systemName();
 #else
   return "Linux";
 #endif
@@ -153,9 +168,15 @@ public:
     version_ = parsed(app_ / "package.json")["version"].s();
     base_ = parsed(app_ / ".." / "native" / "engine" / "page-state.json");
     Json first{{"app", Json{{"tcpPort", kTcp}, {"udpPort", kUdp}}}};
+#ifdef __APPLE__
+    settings_ = macSettings_.open(store_.read("settings.json", first));
+    if (macSettings_.file()["macId"].s().empty()) macSettings_.file().set("macId", mac::newId()), store_.write("settings.json", macSettings_.file());
+    device_ = Json{{"id", macSettings_.file()["macId"]}};
+#else
     settings_ = settings::normalize(store_.read("settings.json", first), kWin);
     device_ = store_.read("device.json", Json());
     if (device_["id"].s().empty()) device_ = Json{{"id", randomHex(16)}}, store_.write("device.json", device_);
+#endif
     device_.set("name", hostName());
   }
 
@@ -324,6 +345,9 @@ private:
 #ifdef _WIN32
     const Identity me = Identity::load(data_, safe());
     const fs::path program = app_ / ".." / "native" / "screen" / "out" / "tdscreen.exe", helper = helperAt(app_ / ".." / "windows-helper" / "bin", "macshare-winhelper", ".exe");
+#elif defined(__APPLE__)
+    const Identity me = Identity::load(data_);
+    const fs::path program = app_ / ".." / "native" / "screen" / "out" / "tdscreen", helper = helperAt(app_ / ".." / "mac-helper" / ".build" / "release", "macshare-helper", "");
 #else
     const Identity me = Identity::load(data_);
     const fs::path program = app_ / ".." / "native" / "screen" / "out" / "tdscreen", helper = helperAt(app_ / ".." / "linux-helper" / "bin", "macshare-linuxhelper", "");
@@ -395,7 +419,7 @@ private:
       b.paired = [this](const std::string &id, const std::string &) {
         return bool(known(id));
       };
-      clipAll_ = std::make_unique<Clip>(loop_, *board_, kWin ? Clip::Windows : Clip::Linux, device_["id"].s(), b);
+      clipAll_ = std::make_unique<Clip>(loop_, *board_, kWin ? Clip::Windows : kMac ? Clip::Mac : Clip::Linux, device_["id"].s(), b);
     } else {
       ClipOne::Hooks b;
       common(b);
@@ -405,7 +429,7 @@ private:
       b.backlog = [this] { return int64_t(waiting()); };
       b.ble = [this] { return now() && now()->ble; };
       b.name = [this] { return now() ? now()->name : ""; };
-      clip_ = std::make_unique<ClipOne>(loop_, *board_, kWin ? ClipOne::Windows : ClipOne::Linux, b);
+      clip_ = std::make_unique<ClipOne>(loop_, *board_, kWin ? ClipOne::Windows : kMac ? ClipOne::Mac : ClipOne::Linux, b);
     }
     flicks();
     clips([this](auto &x) {
@@ -621,7 +645,7 @@ private:
     h.select = [this](const std::string &id) { return mesh_->hub().select(id); };
     h.send = [this](const std::string &id, const Json &m) { to(id, m); };
     h.peer = [this](const std::string &id) { return who(id); };
-#ifndef _WIN32
+#ifdef __linux__
     h.ours = [](int pid) { return ours().count(pid) > 0; };
 #endif
     h.returnWindow = [this](double w) { return peerApps_ && peerApps_->returnWindow(w); };
@@ -689,7 +713,7 @@ private:
     AppReZume::Hooks h;
     h.several = several_, h.self = self();
     const Json here = desktop();
-    h.x11 = !kWin && !here["type"].is("wayland");
+    h.x11 = !kWin && !kMac && !here["type"].is("wayland");
     h.start = '"' + self() + '"';
     for (const Json &a : selfArgs()) h.start += " \"" + a.s() + '"';
     h.peer = [this] {
@@ -779,9 +803,9 @@ private:
     if (wake_) wake_->nearby(), wake_->changed();
   }
   static std::string hotkey(const std::string &code) { // "Right Alt", "Ctrl (either side)" (protocol.js hotkeyName)
-    for (const auto &[k, key] : {std::pair<const char *, const char *>{"Alt", "Alt"}, {"Control", "Ctrl"}, {"Shift", "Shift"}, {"Meta", kWin ? "Windows key" : "Super"}})
+    for (const auto &[k, key] : {std::pair<const char *, const char *>{"Alt", kMac ? "Option" : "Alt"}, {"Control", kMac ? "Control" : "Ctrl"}, {"Shift", "Shift"}, {"Meta", kWin ? "Windows key" : kMac ? "Command" : "Super"}})
       for (const char *side : {"Left", "Right", ""}) if (code == std::string(k) + side) return *side ? std::string(side) + " " + key : std::string(key) + " (either side)";
-    return "Right Alt";
+    return kMac ? "Right Option" : "Right Alt";
   }
   void managers() {
     if (!several_) return;
@@ -1301,7 +1325,7 @@ private:
   // Several devices: each has a session of its own, and what serves all of them hears of every one.
   void severally(const Identity &me, int tcp) {
     AppSeveral::Options o;
-    o.id = device_["id"].s(), o.name = device_["name"].s(), o.key = me.keyPem, o.cert = me.certPem, o.fp = me.fp, o.port = tcp, o.win = kWin;
+    o.id = device_["id"].s(), o.name = device_["name"].s(), o.key = me.keyPem, o.cert = me.certPem, o.fp = me.fp, o.port = tcp, o.win = kWin, o.mac = kMac;
     AppSeveral::Hooks h;
     h.came = [this](const MeshSessionPtr &c) { if (guard_) guard_->came(seat(c)); };
     h.left = [this](const MeshSessionPtr &c, bool unexpected) { if (guard_) guard_->left(seat(c), unexpected); };
@@ -1742,7 +1766,7 @@ private:
 
   void out() {
     Link::Options o;
-    o.id = device_["id"].s(), o.name = device_["name"].s(), o.win = kWin;
+    o.id = device_["id"].s(), o.name = device_["name"].s(), o.win = kWin, o.mac = kMac;
     o.load = [this] {
       const Json p = store_.read("pairing.json", Json());
       for (const char *k : {"macId", "token", "fp", "address"}) if (p[k].s().empty()) return Json();
@@ -1791,7 +1815,7 @@ private:
   // is what it's told and what it tells.
   void crossing(Helper::Options ho) {
     KvmInput::Options o;
-    o.os = kWin ? MeshKvm::Win : MeshKvm::Linux, o.several = several_, o.self = device_["id"].s();
+    o.os = kWin ? MeshKvm::Win : kMac ? MeshKvm::Mac : MeshKvm::Linux, o.several = several_, o.self = device_["id"].s();
     o.settings = Json{{"kvm", settings_["kvm"]}, {"keys", settings_["keys"]}, {"files", settings_["files"]}};
     if (several_) {
       const Json m = store_.read("multi.json", Json());
@@ -1837,7 +1861,7 @@ private:
     h.event = [this](const std::string &name, const Json &m) { // Linux: the helper watches the shortcuts at home
       if (name == "shelfShake" && shelf_) shelf_->shaken(m);
       if (name.rfind("drag", 0) == 0 && box_) box_->helperSaid(name, m);
-      if (!kWin && name == "shortcut" && fclip_ && (m["action"].is("copy") || m["action"].is("paste"))) fclip_->shortcut(m["action"].is("copy"));
+      if (!kWin && !kMac && name == "shortcut" && fclip_ && (m["action"].is("copy") || m["action"].is("paste"))) fclip_->shortcut(m["action"].is("copy"));
     };
     // Files that go over with the pointer: looked at once it's there, and not sent when it came back before that.
     h.begin = [this](const MeshKvm::Drag &d, const std::vector<std::string> &paths, const std::string &to) {
@@ -1869,7 +1893,8 @@ private:
       for (const char *side : {"Left", "Right"}) if (const size_t at = key.rfind(side); at != key.npos && at) key = std::string(side) + " " + key.substr(0, at);
       const auto word = [&key](const std::string &from, const char *to) { if (const size_t at = key.find(from); at != key.npos) key.replace(at, from.size(), to); };
       if (key.empty()) key = "Right Alt";
-      word("Control", "Ctrl"), word("Meta", kWin ? "Windows key" : "Super");
+      if (kMac) word("Alt", "Option"), word("Meta", "Command");
+      else word("Control", "Ctrl"), word("Meta", kWin ? "Windows key" : "Super");
       const Json vars{{"key", Json{{"key", key}}}};
       const Json sub = !here && c ? Json{{"key", on ? "Turned on on {name}" : "Turned off on {name}"}}
                        : on ? Json{{"key", c ? "With {name}. Double-tap {key} to turn it off" : "Double-tap {key} to turn it off"}, {"vars", vars}}
@@ -1928,10 +1953,10 @@ private:
     h.send = [this](const Paths &l, const std::string &id) { box_->sending(several_ ? id : "").send(l); };
     h.copy = [this](const Paths &l) { board_->putFiles(uris(l), [](bool) {}); };
     h.copied = [this](std::function<void(Paths)> fn) {
-      helper_->request(kWin ? "fileSource" : "clipFiles", Json{std::initializer_list<std::pair<std::string, Json>>{}}, [fn = std::move(fn)](const std::string &e, const Json &m) {
+      helper_->request(kWin || kMac ? "fileSource" : "clipFiles", Json{std::initializer_list<std::pair<std::string, Json>>{}}, [fn = std::move(fn)](const std::string &e, const Json &m) {
         Paths l;
-        if (e.empty() && !kWin) l = fileshelf::filesIn(m["text"].s());
-        if (e.empty() && kWin) for (const Json &x : m["files"].list()) l.push_back(x.s());
+        if (e.empty() && !kWin && !kMac) l = fileshelf::filesIn(m["text"].s());
+        if (e.empty() && (kWin || kMac)) for (const Json &x : m["files"].list()) l.push_back(x.s());
         fn(l);
       });
     };
@@ -2031,11 +2056,11 @@ private:
       });
     };
     h.source = [ask, none](std::function<void(FileClip::Source)> fn) {
-      ask(kWin ? "fileSource" : "clipFiles", none, [fn](bool, const Json &m) {
+      ask(kWin || kMac ? "fileSource" : "clipFiles", none, [fn](bool, const Json &m) {
         FileClip::Source s;
         for (const Json &x : m["selection"].list()) s.selected.push_back(x.s());
         for (const Json &x : m["files"].list()) s.copied.push_back(x.s());
-        if (!kWin) s.copied = urisIn(m["text"].s());
+        if (!kWin && !kMac) s.copied = urisIn(m["text"].s());
         fn(s);
       });
     };
@@ -2068,13 +2093,13 @@ private:
     h.uuid = [] { return randomHex(16); };
     h.change = [this] { push(); };
     h.popup = [this](const char *kind, const Json &m) { hud_->show(kind, m); };
-    fclip_ = std::make_unique<FileClip>(loop_, kWin ? FileClip::Windows : FileClip::Linux, several_, h);
+    fclip_ = std::make_unique<FileClip>(loop_, kWin ? FileClip::Windows : kMac ? FileClip::Mac : FileClip::Linux, several_, h);
   }
   // Phones as this computer's remote, and shared controllers.
   void remotes() {
     AppRemote::Hooks h;
     h.several = several_;
-    h.pad = fs::weakly_canonical(kWin ? app_ / ".." / "windows-helper" / "bin" / "twindesk-pad.exe" : app_ / ".." / "linux-helper" / "bin" / "twindesk-pad").u8string();
+    h.pad = fs::weakly_canonical(kWin ? app_ / ".." / "windows-helper" / "bin" / "twindesk-pad.exe" : app_ / ".." / (kMac ? "mac-helper" : "linux-helper") / "bin" / "twindesk-pad").u8string();
     h.devices = [this] {
       if (several_) return mesh_ ? mesh_->hub().peers(true) : Json(Json::List{});
       Json l = Json::List{};
@@ -2315,8 +2340,8 @@ private:
     int n = 0;
     for (const Json &d : sys_["displays"].list()) {
       const Json &w = d["workArea"], &b = d["bounds"], &px = d["native"];
-      const double k = d["scaleFactor"].num(1);
-      const auto at = [&](const char *c) { return std::round(kWin ? px[c].num() + (w[c].num() - b[c].num()) * k : w[c].num() * k); };
+      const double k = kMac ? 1 : d["scaleFactor"].num(1); // the Mac counts in points
+      const auto at = [&](const char *c) { return std::round(kMac ? w[c].num() : kWin ? px[c].num() + (w[c].num() - b[c].num()) * k : w[c].num() * k); };
       const std::string &name = d["label"].s();
       n++;
       l.push(Json{{"id", js::str(d["id"])}, {"name", name.empty() ? "Display " + std::to_string(n) : name}, {"main", d["primary"].yes()}, {"x", at("x")}, {"y", at("y")}, {"w", std::round(w["width"].num() * k)}, {"h", std::round(w["height"].num() * k)}});
@@ -2393,6 +2418,7 @@ private:
   }
   // Put in by its installer or its package, or an AppImage: an update can go where it is. Not one that's run from the source or a folder.
   static bool installed() {
+    if (kMac) return self().find(".app/Contents/") != std::string::npos && self().find("/native/shell/out/") == std::string::npos;
     if (kWin) {
       std::error_code e;
       return !self().empty() && fs::exists(fs::u8path(self()).parent_path() / "Uninstall TwinDesk.exe", e);
@@ -2415,7 +2441,7 @@ private:
   // New versions (updates.js). One that isn't installed only opens the download, nothing is put in by itself.
   void looksForNew() {
     Updates::Options o;
-    o.current = version_, o.platform = kOs, o.arch = "x64", o.prefer = installed() ? !kWin && !getenv("APPIMAGE") ? "deb" : "" : kWin ? "portable" : "appimage";
+    o.current = version_, o.platform = kOs, o.arch = kArch, o.prefer = kMac ? "" : installed() ? !kWin && !getenv("APPIMAGE") ? "deb" : "" : kWin ? "portable" : "appimage";
     Updates::Hooks h;
     h.settings = [this]() -> Json & { return settings_; };
     h.save = [this] { save(); };
@@ -2621,7 +2647,7 @@ private:
   void sounds(const std::string &program) {
     soundProgram_ = program;
     SoundLocal::Hooks l;
-#ifdef _WIN32
+#ifndef __linux__
     l.request = [this](const char *cmd, Json a, int ms, std::function<void(bool, const Json &)> done) {
       helper_->request(cmd, std::move(a), [done](const std::string &e, const Json &m) { if (done) done(e.empty(), m); }, ms);
     };
@@ -2634,7 +2660,7 @@ private:
     l.later = [this](std::function<void()> f) { loop_.post(std::move(f)); };
     local_ = std::make_unique<SoundLocal>(l);
 
-#ifndef _WIN32
+#ifdef __linux__
     playsToo_ = [this](std::function<void(std::string, std::string)> fn) {
       loopback_->acquire([fn](bool ok, const std::string &x) { ok ? fn(x, "") : fn("", x); });
     };
@@ -2660,7 +2686,7 @@ private:
   Sound *soundOf(const std::string &id) { return sound_ ? sound_.get() : soundAll_ ? soundAll_->of(id) : nullptr; }
   Sound::Hooks soundHooks(const std::string &id) {
     Sound::Hooks o;
-#ifdef _WIN32
+#ifndef __linux__
     o.acquire = [this](Sound::Captured done) { local_->acquire(std::move(done)); };
     o.release = [this] { local_->release(); };
     o.setMute = [this](bool on) { local_->setMute(on); };
@@ -2702,7 +2728,7 @@ private:
     o.log = [this](const std::string &x) { log(x); };
     return o;
   }
-#ifndef _WIN32
+#ifdef __linux__
   // The window's program, this one and all they started: what those play isn't the computer's sound.
   static std::set<int> ours() {
     std::set<int> l;
@@ -2726,7 +2752,7 @@ private:
     Discovery::Options o;
     o.id = device_["id"].s(), o.name = device_["name"].s(), o.fp = fp, o.port = port();
     o.ports.tcp = port(), o.ports.udp = udp_;
-    o.win = kWin, o.reclaim = !several_, o.log = [this](const std::string &x) { log(x); };
+    o.win = kWin, o.mac = kMac, o.reclaim = !several_, o.log = [this](const std::string &x) { log(x); };
     discovery_ = std::make_unique<Discovery>(loop_, o);
     discovery_->onChange = [this] {
       if (wake_) wake_->nearby();
@@ -2883,7 +2909,7 @@ private:
     o.set("host", Json{{"on", hostError_.empty() && port() > 0}, {"error", hostError_}});
     o.erase("pairSync"), o.erase("pairAsk"), o.set("localApi", api_ ? api_->view() : Json());
     if (several_ && mesh_) severalState(o);
-    if (!kWin) { // there the page has it as peerSession, and `session` is the desktop's
+    if (!kWin && !kMac) { // there the page has it as peerSession, and `session` is the desktop's
       const Json at = o["session"];
       o.set("peerSession", at), o.set("session", over(at, desktop()));
     }
@@ -2977,8 +3003,8 @@ private:
     for (const char *k : {"pads", "mgr", "termMesh"}) if (!o[k]) o.set(k, Json());
   }
   Json about() const {
-    return Json{{"app", Json{{"name", kWin ? "TwinDesk for Windows" : "TwinDesk for Linux"}, {"thanks", ""}, {"version", version_}, {"electron", ""}, {"chrome", ""}, {"node", ""}, {"arch", "64-bit Intel/AMD (x64)"}}},
-      {"pc", Json{{"host", device_["name"]}, {"os", systemName()}, {"kernel", ""}, {"cpu", ""}, {"cores", int(std::thread::hardware_concurrency())}, {"memory", ""}, {"arch", "64-bit Intel/AMD (x64)"}}}};
+    return Json{{"app", Json{{"name", kWin ? "TwinDesk for Windows" : kMac ? "TwinDesk for Mac" : "TwinDesk for Linux"}, {"thanks", ""}, {"version", version_}, {"electron", ""}, {"chrome", ""}, {"node", ""}, {"arch", kArchName}}},
+      {"pc", Json{{"host", device_["name"]}, {"os", systemName()}, {"kernel", ""}, {"cpu", ""}, {"cores", int(std::thread::hardware_concurrency())}, {"memory", ""}, {"arch", kArchName}}}};
   }
   // Many things may change at once: one state for all of them.
   void push() {
@@ -3026,7 +3052,7 @@ private:
     const int x = b["x"].kind() == Json::Number ? b["x"].i() : area["x"].i() + (area["width"].i(1280) - w) / 2, y = b["y"].kind() == Json::Number ? b["y"].i() : area["y"].i() + (area["height"].i(800) - h) / 2;
     std::string bridge = slurp(app_ / ".." / "native" / "shell" / "page" / "bridge.js");
     bridge.erase(bridge.find_last_not_of(" \r\n\t") + 1);
-    const Json env{{"platform", kWin ? "win32" : "linux"}, {"arch", "x64"}, {"edges", !kWin}, {"log", true}, {"bar", Json()}};
+    const Json env{{"platform", kWin ? "win32" : kMac ? "darwin" : "linux"}, {"arch", kArch}, {"edges", !kWin && !kMac}, {"log", true}, {"bar", Json()}};
     window_->send("win.new", Json{{"id", win_}, {"x", x}, {"y", y}, {"width", w}, {"height", h}, {"title", "TwinDesk"}, {"frame", false}, {"titleBarStyle", "hidden"}, {"transparent", false},
       {"background", settings_["ui"]["style"].is("simple") ? (dark() ? "#1e1e1f" : "#f2f2f5") : dark() ? "#151518" : "#f2f2f5"}, {"top", false}, {"skipTaskbar", false}, {"focusable", true}, {"resizable", true}, {"minimizable", true},
       {"maximizable", true}, {"contentSize", false}, {"min", Json::List{720, 480}}, {"max", Json::List{0, 0}}, {"type", ""}, {"shadow", true}, {"parent", 0}, {"modal", false}, {"icon", picture(kIcon)}, {"partition", ""}, {"autoplay", false},
@@ -3151,6 +3177,9 @@ private:
     if (bounds_.kind() == Json::Object) settings_.ref("windows").set("main", bounds_);
     Json now = settings_;
     now.erase("mgr"); // multi.json's
+#ifdef __APPLE__
+    now = macSettings_.save(now);
+#endif
     if (!store_.write("settings.json", now)) log("The settings couldn't be saved");
   }
   bool change(const char *section, const Json &partial) {
@@ -3622,6 +3651,9 @@ private:
   static constexpr const char *kIcon = kWin ? "window.ico" : "icon.png";
   std::map<std::string, std::string> pictures_;
   static constexpr const char *kBlue = "#0a84ff";
+#ifdef __APPLE__
+  mac::Settings macSettings_;
+#endif
   Loop &loop_;
   const fs::path app_, data_;
   const Store store_;

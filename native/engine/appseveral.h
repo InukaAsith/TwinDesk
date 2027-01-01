@@ -15,7 +15,7 @@ public:
   struct Options {
     std::string id, name, key, cert, fp;
     int port = 0;
-    bool win = false;
+    bool win = false, mac = false;
     bool bare = false; // the machine node (machine.cpp): no screens, nobody is introduced, and what's paired is only read
   };
   struct Hooks {

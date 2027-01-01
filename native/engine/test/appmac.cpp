@@ -1,0 +1,31 @@
+// TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
+// The Mac's settings as the app's parts read them, and back into the Mac's file (appmac.h).
+#include "../appmac.h"
+#include "../settings.h"
+#include <iostream>
+#define CHECK(x) do { if (!(x)) return std::cerr << "appmac, line " << __LINE__ << ": " #x "\n", 1; } while (0)
+
+int main() {
+  using namespace td;
+  Json f;
+  CHECK(Json::parse(R"({"rev":9,"macId":"M-1","bitrateMbps":50,"sharing":{"codec":"h265","audio":true},"receive":{"framegen":true},"apps":{"offer":true},"files":{"folder":"/Users/a/In","reveal":false},"odd":{"x":[1,2]}})", f));
+  mac::Settings s;
+  Json a = s.open(f);
+  CHECK(a["pcScreen"]["mbps"].is(50) && a["pcScreen"]["codec"].is("h265") && a["pcScreen"]["sound"].yes() && a["monitor"]["framegen"].yes());
+  CHECK(a["pcApps"]["allow"].yes() && a["files"]["receivedFolder"].is("/Users/a/In") && !a["macApps"]["on"].yes());
+  const std::string before = s.file().text();
+  CHECK(s.save(a).text() == before); // nothing changed, nothing is written differently
+  CHECK(settings::apply(a, "pcScreen", Json{{"mbps", 20}}, false) && settings::apply(a, "macApps", Json{{"on", true}}, false) && settings::apply(a, "kvm", Json{{"mouse", true}}, false));
+  const Json g = s.save(a);
+  CHECK(g["bitrateMbps"].is(20) && g["papps"]["on"].yes() && g["kvm"]["mouse"].yes() && g["macId"].is("M-1") && !g["files"]["reveal"].yes() && g["odd"]["x"].at(1).is(2));
+  CHECK(!g.has("pcScreen") && !g.has("macApps") && g["rev"].is(9));
+  mac::Settings again;
+  const Json b = again.open(g);
+  CHECK(b["pcScreen"].text() == a["pcScreen"].text() && b["kvm"].text() == a["kvm"].text());
+  // No file yet.
+  mac::Settings none;
+  CHECK(none.open(Json())["pcScreen"]["mbps"].is(30) && none.file()["sharing"]["pace"].is("fast"));
+  const std::string id = mac::newId();
+  CHECK(id.size() == 36 && id[8] == '-' && id[14] == '4' && id[23] == '-' && id != mac::newId());
+  std::cout << "appmac: the settings go into the app's names and back\n";
+}
