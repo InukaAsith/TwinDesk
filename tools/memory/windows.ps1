@@ -20,7 +20,7 @@ function Look($what) {
   foreach ($p in Tree) {
     $m = $perf[[int]$p.ProcessId]; if (!$m) { continue }
     $ws = $m.WorkingSetPrivate / 1MB; $c = $m.PrivateBytes / 1MB; $sum += $ws; $commit += $c
-    $kind = if ($p.CommandLine -match '--type=([\w-]+)') { $matches[1] + $(if ($p.CommandLine -match '--utility-sub-type=([\w.]+)') { ' ' + $matches[1] }) } else { '' }
+    $kind = if ($p.CommandLine -match '--type=([\w-]+)') { $matches[1] + $(if ($p.CommandLine -match '--utility-sub-type=([\w.]+)') { ' ' + $matches[1] }) } elseif ($p.ExecutablePath -like "$at\*") { ($p.CommandLine -replace '^("[^"]*"|\S+)\s*', '') } else { '' }
     Write-Host ('{0,8:n1} MB its own  {1,8:n1} MB asked for  {2,8:n1} MB in all  {3,4} threads  {4} {5}' -f $ws, $c, ($m.WorkingSet / 1MB), $m.ThreadCount, $p.Name, $kind)
   }
   Write-Host ('{0,8:n1} MB its own  {1,8:n1} MB asked for  together' -f $sum, $commit)

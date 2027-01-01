@@ -1,5 +1,6 @@
 name: TwinDesk 4 memory
-# What TwinDesk 4 takes in the tray and with its window open, and what its files weigh (tools/memory). RUN: an installer another run made.
+# What TwinDesk 4 takes in the tray and with its window open, and what its files weigh (tools/memory): the engine, the window and the
+# helper of this branch, in the place of those of an installer another run made (RUN).
 on:
   workflow_dispatch:
   push:
@@ -10,7 +11,30 @@ permissions:
 env:
   RUN: 53119610004
 jobs:
+  build:
+    runs-on: windows-2022
+    timeout-minutes: 40
+    steps:
+      - run: git config --global core.autocrlf false
+      - uses: actions/checkout@v4
+      - shell: cmd
+        run: |
+          for /f "usebackq delims=" %%i in (`"%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe" -latest -property installationPath`) do call "%%i\VC\Auxiliary\Build\vcvarsall.bat" x64
+          call native\shell\build-windows.cmd || exit /b 1
+          call native\engine\test\build-windows.cmd engine || exit /b 1
+      - shell: cmd
+        run: windows-helper\build.cmd
+      - shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force over/resources/app/windows-helper/bin | Out-Null
+          Copy-Item native/shell/out/twindesk-shell.exe over/TwinDesk.exe
+          Copy-Item native/engine/out/twindesk-engine.exe 'over/TwinDesk Engine.exe'
+          Copy-Item windows-helper/bin/macshare-winhelper.exe, windows-helper/bin/macshare-winhelper-multi.exe over/resources/app/windows-helper/bin
+          Get-ChildItem over -Recurse -File | Format-Table Name, Length
+      - uses: actions/upload-artifact@v4
+        with: { name: over, path: over, retention-days: 5 }
   windows:
+    needs: build
     strategy:
       fail-fast: false
       matrix: { os: [windows-2025, windows-2022] }
@@ -18,10 +42,14 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: over, path: over }
       - shell: pwsh
         env: { GH_TOKEN: '${{ github.token }}' }
         run: |
           gh run download $env:RUN -n TwinDesk-4-Windows-Installer -D new
-          $s = Get-ChildItem new/*.exe; '{0:n1} MB, the installer' -f ($s.Length / 1MB)
-          Start-Process $s.FullName -ArgumentList '/S' -Wait
+          Start-Process (Get-ChildItem new/*.exe).FullName -ArgumentList '/S' -Wait
+          Get-Process | Where-Object { $_.Path -like "$env:ProgramFiles\TwinDesk\*" } | Stop-Process -Force; Start-Sleep 2
+          Copy-Item over/* "$env:ProgramFiles\TwinDesk" -Recurse -Force
           tools/memory/windows.ps1
+          Get-Content "$env:APPDATA/MacShare/logs/TwinDesk.log" -Tail 40
