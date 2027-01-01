@@ -6,7 +6,7 @@ const { EventEmitter } = require('events');
 const path = require('path');
 const Module = require('module');
 const ROOT = path.join(__dirname, '../../..');
-const wayland = process.argv[2] === 'wayland';
+const wayland = process.argv[2] === 'wayland', windows = process.argv[2] === 'windows';
 process.env.XDG_SESSION_TYPE = wayland ? 'wayland' : 'x11';
 const real = { setImmediate };
 const out = [];
@@ -34,8 +34,9 @@ const e = { connected: false, transport: 'ip', os: 'win', allowed: true, slow: f
 const waiting = [];
 const later = (name, value) => { say('ask', name); return new Promise((ok) => (e.slow ? waiting.push(ok) : ok())).then(value); };
 const screenApi = Object.assign(new EventEmitter(), {
-  getAllDisplays: () => e.displays.map((d) => ({ id: d.id, label: d.label, internal: d.internal, bounds: { x: d.x, y: d.y, width: d.w, height: d.h }, size: { width: e.size[0], height: e.size[1] }, scaleFactor: d.scale, displayFrequency: d.hz })),
+  getAllDisplays: () => e.displays.map((d) => ({ id: d.id, label: d.label, internal: d.internal, bounds: { x: d.x, y: d.y, width: d.w, height: d.h, scale: d.scale }, size: { width: e.size[0], height: e.size[1] }, scaleFactor: d.scale, displayFrequency: d.hz })),
   getPrimaryDisplay() { return this.getAllDisplays()[e.displays.findIndex((d) => d.primary)]; },
+  dipToScreenRect(_, b) { const k = b.scale || 1; return { x: Math.round(b.x * k), y: Math.round(b.y * k), width: Math.round(b.width * k), height: Math.round(b.height * k) }; },
   getDisplayMatching() { return { size: { width: e.size[0], height: e.size[1] } }; },
 });
 // Two parts hear of a new monitor, on their own: the sharer from its start, the viewer once it told its size.
@@ -59,6 +60,8 @@ Module._load = function (n, ...r) {
   if (n === 'electron') return electron;
   if (n === './loopback') return { acquire: () => later('sound', () => { if (e.sound[0] === '!') throw new Error(e.sound.slice(1)); return e.sound; }), release: () => say('sound off') };
   if (n === './remote-input') return Input;
+  if (windows && n === './encoder') return { StallWatch: class { feed() { return false; } }, fallBack: () => false };
+  if (windows && n === './native-screen') return { mode: () => 'chromium' };
   if (n === '../shared/screen-place.js') return { set: (k, w, p) => say('place', p), drop() {} };
   return load.call(this, n, ...r);
 };
@@ -75,7 +78,7 @@ const link = Object.assign(new EventEmitter(), { id: 'x', status: { get state() 
 Object.defineProperties(link, { current: { get: () => ({ transport: e.transport, name: 'P' }) }, peerOs: { get: () => e.os } });
 const sender = Object.assign(new EventEmitter(), {
   n: 0,
-  start(o) { say('start', o.sourceId, o.audioLabel, o.width, o.height, o.detailSource ? [o.detailSource.width, o.detailSource.height] : [0, 0], o.fps, o.mbps, o.steady); return ++this.n; },
+  start(o) { say('start', o.sourceId, o.audioLabel || '', o.width, o.height, o.detailSource ? [o.detailSource.width, o.detailSource.height] : [0, 0], o.fps, o.mbps, o.steady); return ++this.n; },
   stop(s, tell) { say('stop', s, !!tell); },
 });
 const vdd = {
@@ -86,7 +89,7 @@ const settings = { get pcScreen() { return e.config; }, get monitor() { return {
 let pc, sc;
 function make() {
   if (e.channel >= 0) link.ch = e.channel;
-  const PcScreen = require(path.join(ROOT, 'linux/pcscreen.js'));
+  const PcScreen = require(path.join(ROOT, windows ? 'windows/pcscreen.js' : 'linux/pcscreen.js'));
   pc = new PcScreen({ link, sender, settings, vdd, helper: { send() {} }, popup: (k, t) => say('popup', t), inputAllowed: () => e.allowed, needDriver: () => say('needDriver'), extendFree: () => e.extendFree, onChange: () => pc && pc.sendState() });
   const Screen = require(path.join(ROOT, 'linux/screen.js'));
   sc = new Screen({ link: watch, clip: { sendIfChanged() {}, request() {} }, settings, saveSettings() {}, onChange() {}, isQuitting: () => false, inputAllowed: () => true, selfId: e.self || '', multi: !!e.multi });

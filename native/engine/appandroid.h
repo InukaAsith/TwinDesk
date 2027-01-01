@@ -88,6 +88,7 @@ public:
   Json assets() const { return Json{{"wallpaper", wallpaper_}, {"apps", apps_}}; }
   void closeAway() { views_->closeAway(); }
   void openRelay(const Json &relay) { if (h_.relay) views_->openRelay(relay); } // another computer's phone: {host, id, os, name}
+  Json windows() const { return views_->list(); }
   bool openCable(const std::string &phone, const std::string &name) { return views_->openCable(phone, name); }
   std::shared_ptr<SharedShow> usbSession(const std::string &udid) const { return std::dynamic_pointer_cast<SharedShow>(views_->usbSession(udid)); } // IosMesh's borrow
   // AndroidRelay's: its screen for another computer. Its pictures come on the main thread.

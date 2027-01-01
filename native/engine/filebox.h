@@ -70,6 +70,7 @@ public:
   Json view(); // over the state's files
   void act(const std::string &op, const Json &id) { queue_.act(op, id.s()); } // a button of the list
   void reveal(int recent);
+  std::vector<std::string> out(const Json &at); // the files of the one in Recent that came then: dragged out of the window
   void clearRecent();
   std::vector<std::string> arrived(); // Files › Recent, newest first: the first 40 that came well
   FileDrop &sending(const std::string &id = {}) { return *unit(id).sending; }

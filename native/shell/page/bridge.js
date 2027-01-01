@@ -223,6 +223,20 @@
     };
   }
 
+  // WebKitGTK names the cameras and microphones, never the speakers: the engine lists those.
+  if (ENV.platform === 'linux' && media && media.enumerateDevices) {
+    const own = media.enumerateDevices.bind(media);
+    media.enumerateDevices = async () => {
+      const all = await own();
+      if (all.some((d) => d.kind === 'audiooutput')) return all;
+      const outs = await Promise.race([ipcRenderer.invoke('speakers').catch(() => null), new Promise((ok) => setTimeout(ok, 3000))]);
+      if (!isArray(outs)) return all;
+      const one = (deviceId, label) => ({ kind: 'audiooutput', deviceId, groupId: '', label, toJSON() { return { ...this }; } });
+      const def = outs.find((d) => d.def);
+      return [...all, ...(def ? [one('default', 'Default - ' + def.name)] : []), ...outs.filter((d) => d.id).map((d) => one(d.id, d.name))];
+    };
+  }
+
   // ---- what goes wrong in the page ----
   const line = (a) => { let s = ''; for (const x of a) { try { s += (s ? ' ' : '') + (typeof x === 'string' ? x : x instanceof Error ? x.stack && x.stack.includes(x.message) ? x.stack : `${x.name}: ${x.message}\n${x.stack || ''}` : stringify(x)); } catch { s += ' [object]'; } } return s.slice(0, 4000); };
   const LEVELS = { debug: 0, log: 1, info: 1, warn: 2, error: 3 };

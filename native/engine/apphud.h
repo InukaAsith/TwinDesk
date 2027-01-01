@@ -2,6 +2,7 @@
 // The little notice at the bottom of the screen (hud.js) and the glow where the pointer crosses (linux/edgeflash.js) in TwinDesk
 // without Node.js.
 #pragma once
+#include <list>
 #include "apppart.h"
 #include "layout.h"
 #include "program.h"
@@ -16,6 +17,7 @@ public:
   // with {name} and {me} in them.
   void show(const char *kind, const Json &text, const Json &sub = Json());
   void session(bool on); // its window stays for the next one while there's one
+  void numbers(const std::string &list); // Identify: a big number on each monitor for a moment. x,y,width,height,number;…
   void flash(Side side, bool leaving); // Linux; Windows' helper draws its own
 
 private:
@@ -34,6 +36,7 @@ private:
   const AppPart p_;
   const std::function<std::string()> me_;
   One hud_, glow_;
+  std::list<One> numbers_;
   bool session_ = false, dropped_ = false;
   std::optional<bool> moves_; // the desktop's animations are on
   std::unique_ptr<Program> asked_;

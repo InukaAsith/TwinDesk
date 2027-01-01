@@ -85,7 +85,7 @@ public:
 
   bool dead() const override { return dead_; }
   bool begin(const char *device) { // under the lock
-    stream_ = pa_stream_new(server_->context, pull_ ? "Sound" : "Sound to send", &kSpec, nullptr);
+    stream_ = pa_stream_new(server_->context, !pull_ ? "Sound to send" : device ? "TwinDesk on a chosen speaker" : "Sound", &kSpec, nullptr);
     if (!stream_) return false;
     pa_stream_set_state_callback(stream_, [](pa_stream *s, void *me) {
       if (pa_stream_get_state(s) == PA_STREAM_FAILED) static_cast<Stream *>(me)->fail();
@@ -96,7 +96,8 @@ public:
     if (pull_) {
       a.tlength = kPiece * 2, a.minreq = kPiece;
       pa_stream_set_write_callback(stream_, [](pa_stream *, size_t n, void *me) { static_cast<Stream *>(me)->write(n); }, this);
-      return pa_stream_connect_playback(stream_, device, &a, pa_stream_flags_t(timing), nullptr, nullptr) >= 0;
+      // On a speaker that was picked it stays: ours on the default one follow it, moved by loopback.cpp.
+      return pa_stream_connect_playback(stream_, device, &a, pa_stream_flags_t(timing | (device ? PA_STREAM_DONT_MOVE : PA_STREAM_NOFLAGS)), nullptr, nullptr) >= 0;
     }
     a.fragsize = kPiece;
     pa_stream_set_read_callback(stream_, [](pa_stream *, size_t, void *me) { static_cast<Stream *>(me)->read(); }, this);

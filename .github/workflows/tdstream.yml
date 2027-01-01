@@ -272,6 +272,18 @@ jobs:
             $CXX -std=c++17 -O1 -g -Wall -Wextra -Werror -Wno-missing-field-initializers -fsanitize=address,undefined -fno-sanitize-recover=all screenlook.cpp words.cpp places.cpp disk.cpp loop.cpp test/screenlook.cpp -o out/screenlook-test -lcrypto &&
             node test/screenlook.js out/screenlook-test 400 $(($(date +%s) % 1000000)))
           (cd native/engine && mkdir -p out &&
+            $CXX -std=c++17 -O1 -g -Wall -Wextra -Werror -Wno-missing-field-initializers -fsanitize=address,undefined -fno-sanitize-recover=all vddwin.cpp pcscreen.cpp loop.cpp test/vddwin.cpp -o out/vddwin-test -lcrypto &&
+            node test/vddwin.js out/vddwin-test 400 $(($(date +%s) % 1000000)))
+          (cd native/engine && mkdir -p out &&
+            $CXX -std=c++17 -O1 -g -Wall -Wextra -Werror -Wno-missing-field-initializers -fsanitize=address,undefined -fno-sanitize-recover=all clipact.cpp modules.cpp test/small.cpp -o out/small-test -lcrypto &&
+            node test/small.js out/small-test 20000 $(($(date +%s) % 1000000)))
+          (cd native/engine && mkdir -p out &&
+            $CXX -std=c++17 -O1 -g -Wall -Wextra -Werror -Wno-missing-field-initializers -fsanitize=address,undefined -fno-sanitize-recover=all btaudio.cpp loop.cpp test/btaudio.cpp -o out/btaudio-test -lcrypto &&
+            node test/btaudio.js out/btaudio-test 300 $(($(date +%s) % 1000000)))
+          (cd native/engine && mkdir -p out &&
+            $CXX -std=c++17 -O1 -g -Wall -Wextra -Werror -Wno-missing-field-initializers -fsanitize=address,undefined -fno-sanitize-recover=all ownsound.cpp loop.cpp test/ownsound.cpp -o out/ownsound-test -lcrypto &&
+            node test/ownsound.js out/ownsound-test 300 $(($(date +%s) % 1000000)))
+          (cd native/engine && mkdir -p out &&
             $CXX -std=c++17 -Wall -Wextra -Werror -Wno-missing-field-initializers -fsyntax-only apprezume.cpp &&
             $CXX -std=c++17 -Wall -Wextra -Werror -Wno-missing-field-initializers -fsyntax-only rzshelf.cpp &&
             $CXX -std=c++17 -O1 -w -c ../ada/ada.cpp -o out/ada-rz.o &&
@@ -486,7 +498,7 @@ jobs:
       # Multi-device: three computers, two phones at once, and a phone's features as with one device.
       - run: node native/engine/test/app-extend.js && node native/engine/test/app-system.js
       - run: node native/engine/test/app-hand.js && node native/engine/test/app-hand.js several
-      - run: node native/engine/test/app-several.js && node native/engine/test/app-pairs.js && node native/engine/test/app-phones.js && node native/engine/test/app-cable.js && node native/engine/test/app-tools.js && node native/engine/test/app-tools.js several && node native/engine/test/app-guard.js && node native/engine/test/app-guard.js several && node native/engine/test/app-drive.js && node native/engine/test/app-drive.js several && sudo apt-get install -y -qq openbox xterm xdotool wmctrl ffmpeg picom >/dev/null && node native/engine/test/app-flick.js && node native/engine/test/app-flick.js several && node native/engine/test/app-apps.js && node native/engine/test/app-apps.js several && node native/engine/test/app-peerapps.js && node native/engine/test/app-peerapps.js several && node native/engine/test/app-macapps.js && node native/engine/test/app-macapps.js several && node native/engine/test/app-plays.js && node native/engine/test/app-plays.js several && node native/engine/test/app-rezume.js && node native/engine/test/app-rezume.js several && SEVERAL=1 node native/engine/test/app-phone.js && SEVERAL=1 node native/engine/test/app-android.js
+      - run: node native/engine/test/app-several.js && node native/engine/test/app-pairs.js && node native/engine/test/app-phones.js && node native/engine/test/app-cable.js && node native/engine/test/app-tools.js && node native/engine/test/app-tools.js several && node native/engine/test/app-guard.js && node native/engine/test/app-guard.js several && node native/engine/test/app-drive.js && node native/engine/test/app-drive.js several && sudo apt-get install -y -qq openbox xterm xdotool wmctrl ffmpeg picom >/dev/null && node native/engine/test/app-flick.js && node native/engine/test/app-flick.js several && node native/engine/test/app-apps.js && node native/engine/test/app-apps.js several && node native/engine/test/app-peerapps.js && node native/engine/test/app-peerapps.js several && node native/engine/test/app-macapps.js && node native/engine/test/app-macapps.js several && node native/engine/test/app-plays.js && node native/engine/test/app-plays.js several && (which pulseaudio || sudo apt-get install -y -qq pulseaudio pulseaudio-utils) >/dev/null && node native/engine/test/app-small.js && node native/engine/test/app-small.js several && node native/engine/test/app-rezume.js && node native/engine/test/app-rezume.js several && SEVERAL=1 node native/engine/test/app-phone.js && SEVERAL=1 node native/engine/test/app-android.js
       # File Shelf in the real window program.
       - if: "!cancelled()"
         run: sudo apt-get install -y -qq openbox xdotool imagemagick x11-utils dbus-x11 libwebkit2gtk-4.1-dev libayatana-appindicator3-dev libsecret-1-dev libxss-dev >/dev/null && sh native/shell/build-linux.sh && ONLY=Shelf LINES_=300 sh native/shell/test/run.sh --many=1 && node native/engine/test/app-shelf.js && node native/engine/test/app-shelf.js several

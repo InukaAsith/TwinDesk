@@ -86,6 +86,7 @@ void PcScreen::sender(int session, const std::string &status, const std::string 
     if (live) retryLater();
     else if (reused && capture) apply(); // the picker once more, not an error
     else failedBeforeLive("The screen couldn’t be captured. Start sharing again.");
+    if (on_.windows) status_.status = status, status_.error = error; // what it ended with stays to be read
   }
   if (status == "live") {
     live_ = true, retries_ = 0;
@@ -148,7 +149,11 @@ void PcScreen::gaveUp(const std::string &message) {
 void PcScreen::setMode(std::string mode) {
   // last: this side's own switch, in the mode last picked here (the viewer's start is Mirror).
   if (mode == "last") return lastMode_ == "extend" ? extend() : setMode("mirror");
-  if ((mode != "off" && mode != "mirror" && mode != "extend") || busy_) return;
+  if (mode != "off" && mode != "mirror" && mode != "extend") return;
+  if (busy_) { // Windows, one device: Off while Extend starts ends it; what's starting sees it
+    if (on_.windows && channel_ < 0 && mode == "off") mode_ = "off", stopSend(true), apply();
+    return;
+  }
   if (mode == "extend" && !on_.virtualState().installed) mode = "mirror"; // this desktop can't add a virtual monitor
   if (mode == "extend" && on_.extendFree && !on_.extendFree()) {
     status_.error = "The virtual display is already used by another device";
@@ -166,24 +171,32 @@ void PcScreen::setMode(std::string mode) {
     on_.change();
     const auto size = extendSize();
     const auto end = safe([this, size] {
-      busy_ = false;
-      // The viewer told its size meanwhile: that size now.
-      if (mode_ == "extend" && extendSize() != size) return sizeExtend();
-      apply();
+      const auto last = safe([this, size] {
+        busy_ = false;
+        // The viewer told its size meanwhile: that size now.
+        if (mode_ == "extend" && extendSize() != size) return sizeExtend();
+        apply();
+      });
+      if (on_.windows && mode_ != "extend") on_.virtualOn(false, [last](std::optional<Monitor>) { last(); });
+      else last();
     });
     const auto on = safe([this, size, end] {
       on_.virtualOn(true, safe([this, size, end](std::optional<Monitor> m) {
         if (!m) return mode_ = "off", end();
-        if (m->name.empty()) return end();
+        if (m->name.empty() || (on_.windows && mode_ != "extend")) return end();
         on_.virtualSize(*m, size.first, size.second, end);
       }));
     });
-    if (on_.addMode(size.first, size.second)) on_.virtualOn(false, [on](std::optional<Monitor>) { on(); }); // still on, at another size
+    // True: still on, at another size, from a device that left (screenset.h).
+    const bool again = on_.addMode(size.first, size.second);
+    if (again && on_.virtualRestart) on_.virtualRestart(on);
+    else if (again && !on_.windows) on_.virtualOn(false, [on](std::optional<Monitor>) { on(); });
     else on();
     return;
   }
   if (was == "extend" && mode != "extend") {
     stopSend(true);
+    if (on_.windows && channel_ < 0) return on_.virtualOn(false, safe([this](std::optional<Monitor>) { apply(); }));
     on_.virtualOn(false, [](std::optional<Monitor>) {});
   }
   apply();
@@ -195,6 +208,11 @@ std::pair<int, int> PcScreen::extendSize() const {
   if (sizeOf(on_.config().extendSize, w, h)) return {w, h};
   if (!mac_.width) return {1920, 1080};
   // A phone tells its pixels: a monitor half that size, so text is readable there.
+  if (on_.windows && !mac_.height) return {1920, 1080};
+  if (on_.windows && phoneOs(on_.peerOs())) { // Windows takes none with a side under 640 × 480: grown to a short side of 720, in the phone's shape
+    const double w2 = mac_.width / 2.0, h2 = mac_.height / 2.0, k = std::max(1.0, 720 / std::min(w2, h2));
+    return {int(even(w2 * k)), int(even(h2 * k))};
+  }
   if (phoneOs(on_.peerOs())) return {std::max(480, int(jsRound(mac_.width / 4.0)) * 2), std::max(360, int(jsRound(mac_.height / 4.0)) * 2)};
   return {mac_.width, mac_.height};
 }
@@ -205,21 +223,38 @@ void PcScreen::sizeExtend() {
   busy_ = true;
   on_.change();
   const auto size = extendSize();
-  const auto end = safe([this] { busy_ = false, apply(); });
+  const auto end = safe([this, size] {
+    const auto last = safe([this, size] {
+      busy_ = false;
+      if (on_.windows && mode_ == "extend" && extendSize() != size) return sizeExtend(); // changed again meanwhile
+      apply();
+    });
+    if (on_.windows && mode_ != "extend") on_.virtualOn(false, [last](std::optional<Monitor>) { last(); });
+    else last();
+  });
   const auto fit = safe([this, size, end] {
     on_.virtualFind(safe([this, size, end](std::optional<Monitor> m) {
-      if (m) on_.virtualSize(*m, size.first, size.second, end);
+      if (m && (!on_.windows || mode_ == "extend")) on_.virtualSize(*m, size.first, size.second, end);
       else end();
     }));
   });
   if (!on_.addMode(size.first, size.second)) return fit();
   stopSend(true);
-  on_.virtualOn(false, safe([this, fit](std::optional<Monitor>) { on_.virtualOn(true, [fit](std::optional<Monitor>) { fit(); }); }));
+  if (on_.virtualRestart) return on_.virtualRestart(safe([this, fit, end] { mode_ == "extend" ? fit() : end(); }));
+  on_.virtualOn(false, safe([this, fit, end](std::optional<Monitor>) {
+    if (on_.windows && mode_ != "extend") return end();
+    on_.virtualOn(true, [fit](std::optional<Monitor>) { fit(); });
+  }));
 }
 
 // Scaled down to at most maxHeight, keeping the shape.
 std::pair<int, int> PcScreen::streamSize(double w, double h) const {
   const int max = on_.config().maxHeight;
+  if (max < 0) { // it follows the screen made for the viewer
+    const auto [ew, eh] = extendSize();
+    const double k = std::min({1.0, ew / w, eh / h});
+    return {std::max(2, int(std::floor(w * k / 2)) * 2), std::max(2, int(std::floor(h * k / 2)) * 2)};
+  }
   if (!max || h <= max) return {int(w), int(h)};
   return {int(even(w * max / h)), max};
 }
@@ -230,6 +265,18 @@ void PcScreen::target(std::function<void(std::optional<ScreenDisplay>)> fn) {
   if (mode_ == "extend") {
     return on_.virtualFind(safe([this, fn, all](std::optional<Monitor> m) {
       if (!m) return fn({});
+      if (on_.windows) { // with monitors at different scales the place can be a few pixels off (#256): the nearest within 16
+        const ScreenDisplay *best = nullptr;
+        double gap = 16;
+        for (const auto &d : all) {
+          const ScreenRect r = screenRect(d, wayland_);
+          const double g = std::abs(r.x - m->x) + std::abs(r.y - m->y);
+          if (g <= gap) best = &d, gap = g;
+        }
+        if (!best && !std::exchange(missLogged_, true) && on_.log) on_.log("Extend: the virtual monitor at " + Json::number(m->x) + "," + Json::number(m->y) + " isn't among the displays");
+        if (!best) return fn({});
+        return missLogged_ = false, fn(*best);
+      }
       for (const auto &d : all) {
         const ScreenRect r = screenRect(d, wayland_);
         if (r.x == m->x && r.y == m->y) return fn(d);
@@ -248,6 +295,7 @@ void PcScreen::target(std::function<void(std::optional<ScreenDisplay>)> fn) {
 
 // After welcome, a policy, a settings or display change. One at a time; asked meanwhile: once more after.
 void PcScreen::apply() {
+  if (on_.windows && !wanted()) stopSend(on_.connected()); // at once, whatever is being asked
   if (applying_) return void(again_ = true);
   applying_ = true, again_ = false;
   applyOnce(safe([this] {
@@ -266,7 +314,9 @@ void PcScreen::applyOnce(Next done) {
   why(!want && mode_ != "off" ? (!connected ? "its device isn’t connected" : busy_ ? "the screen is starting"
     : !mac_.accept ? "nobody watches there (its viewer’s screen.policy)" : "the session is on Bluetooth") : "");
   if (!want) return stopSend(connected), done();
+  const auto old = [this] { return on_.windows && (again_ || !wanted()); }; // asked again meanwhile: what came of this doesn't count
   target([=](std::optional<ScreenDisplay> d) {
+    if (old()) return done();
     if (!d) {
       why(mode_ == "extend" ? "the virtual monitor isn’t among the displays (its position as the helper sees it didn’t match any)" : "no display to share");
       return stopSend(true), done();
@@ -289,7 +339,7 @@ void PcScreen::applyOnce(Next done) {
     const auto was = pickKey.empty() ? picked_->end() : picked_->find(pickKey);
     const bool reused = was != picked_->end();
     const auto have = [=, d = *d, width = width, height = height](std::optional<Source> src) {
-      if (!src) return done();
+      if (!src || old()) return done();
       if (!pickKey.empty() && mode_ == "off") return done(); // stopped while the picker was open
       if (!pickKey.empty() && !reused) (*picked_)[pickKey] = *src;
       pickKey_ = pickKey;
@@ -321,9 +371,10 @@ void PcScreen::applyOnce(Next done) {
 void PcScreen::pick(const ScreenDisplay &d, std::function<void(std::optional<Source>)> fn) {
   if (wayland_ && mode_ == "extend" && on_.popup) on_.popup(on_.virtualState().kind == "sway" ? "Choose the new extra screen to extend onto {name}" : "Choose “Virtual remote monitor” to extend onto {name}");
   on_.sources(safe([this, id = d.id, fn](std::vector<Source> all) {
+    if (on_.windows && (again_ || !wanted())) return fn({});
     for (const auto &s : all) if (s.displayId == id) return fn(s);
-    if (!all.empty() && (wayland_ || all.size() == 1)) return fn(all[0]);
-    const std::string why = wayland_ ? "No screen was picked to share" : "The desktop didn’t offer that monitor for capture";
+    if (!on_.windows && !all.empty() && (wayland_ || all.size() == 1)) return fn(all[0]);
+    const std::string why = wayland_ ? "No screen was picked to share" : on_.windows ? "Windows didn’t offer that monitor for capture" : "The desktop didn’t offer that monitor for capture";
     status_.error = why;
     stopSend(true);
     if (wayland_) failedBeforeLive(why);
@@ -439,8 +490,10 @@ Json PcScreen::monitors() const {
 }
 
 void PcScreen::shutdown() {
+  const bool extended = mode_ == "extend" && !(on_.windows && busy_); // what's starting sees that it's off
+  if (on_.windows) mode_ = "off", loop_.cancel(policyTimer_), policyTimer_ = 0;
   stopSend(true);
-  if (mode_ == "extend") on_.virtualOn(false, [](std::optional<Monitor>) {});
+  if (extended) on_.virtualOn(false, [](std::optional<Monitor>) {});
 }
 
 Json PcScreen::view() const {

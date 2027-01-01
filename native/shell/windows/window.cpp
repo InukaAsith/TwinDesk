@@ -166,6 +166,7 @@ Window::Window(Shell &s, const Json &o) : shell_(s), made_(o), id_(o["id"].i()),
   if (o["type"].is("toolbar") || (skip_ && !thick_)) ex |= WS_EX_TOOLWINDOW;
   placing_ = true;
   win_ = CreateWindowExW(ex, kClass, wide(o["title"].s()).c_str(), style | WS_CLIPCHILDREN, 0, 0, 1, 1, shell_.hwnd(o["parent"]), nullptr, GetModuleHandleW(nullptr), this);
+  covered();
   if (o["contentSize"].yes() && framed_) {
     const double scale = screenFor(at_).scale;
     RECT r{0, 0, 0, 0};
@@ -431,6 +432,9 @@ void Window::fullscreen(bool on) {
   fit(), state();
 }
 
+// Left out of screenshots and screen shares: this one's own wish, or all of them (hideshare.js).
+void Window::covered() { SetWindowDisplayAffinity(win_, protect_ || shell_.unseen ? 0x11 /* WDA_EXCLUDEFROMCAPTURE */ : WDA_NONE); }
+
 void Window::themed() {
   const BOOL dark = shell_.dark();
   DwmSetWindowAttribute(win_, 20 /* DWMWA_USE_IMMERSIVE_DARK_MODE */, &dark, sizeof dark);
@@ -468,7 +472,7 @@ void Window::set(const std::string &k, const Json &v) {
     FLASHWINFO f{sizeof f, win_, DWORD(v.yes() ? FLASHW_ALL | FLASHW_TIMERNOFG : FLASHW_STOP), 0, 0};
     FlashWindowEx(&f);
   } else if (k == "parent") SetWindowLongPtrW(win_, GWLP_HWNDPARENT, reinterpret_cast<LONG_PTR>(shell_.hwnd(v)));
-  else if (k == "protect") SetWindowDisplayAffinity(win_, v.yes() ? 0x11 /* WDA_EXCLUDEFROMCAPTURE */ : WDA_NONE);
+  else if (k == "protect") protect_ = v.yes(), covered();
   else if (k == "shape") {
     shape_.clear();
     for (const Json &r : v.list()) shape_.push_back({r["x"].i(), r["y"].i(), r["width"].i(), r["height"].i()});
