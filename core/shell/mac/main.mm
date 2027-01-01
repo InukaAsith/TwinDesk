@@ -107,10 +107,6 @@ void Shell::idle() {
     forgetOwn();
     malloc_zone_pressure_relief(nullptr, 0); // what its windows were sent goes back to the system
   });
-  // Later: one that ends more than a few times in half a minute is broken, for WebKit.
-  dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 20 * NSEC_PER_SEC), dispatch_get_main_queue(), ^{
-    if (mine == asked && windows.empty()) endGraphics();
-  });
 }
 void Shell::clear() {
   shelves.clear();
