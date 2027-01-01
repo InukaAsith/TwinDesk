@@ -26,6 +26,7 @@ assert info["CFBundleIdentifier"] == "org.macshare.mac"
 assert not any(p.name in ("node","node_modules","Electron Framework.framework") for p in app.rglob("*"))
 PY
 swiftc native/test/app-package-mac.swift -o "$tmp/check"
+repo=$PWD
 cd "$tmp"
 MACSHARE_PROFILE="$tmp/profile" "$app/Contents/MacOS/TwinDesk" > "$out/log.txt" 2>&1 &
 pid=$!
@@ -59,3 +60,5 @@ if errors == [expected]:
 if errors:
     sys.exit("Unexpected app log entries\n" + "\n".join(errors))
 PROBE
+# Its pages and its engine over a profile of today's app.
+node "$repo/native/shell/test/native-pages-mac.js" "$repo/native/shell/out/twindesk-shell" "$app/Contents/MacOS/twindesk-engine" "$app/Contents/Resources/app/mac" "$out"
