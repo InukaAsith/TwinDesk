@@ -669,12 +669,15 @@ jobs:
       - run: core/screen/build-linux.sh && core/engine/build-linux.sh && sh linux-helper/build.sh
       - run: node core/engine/test/app-pair.js && sudo apt-get install -y -qq xdotool xclip picom pulseaudio pulseaudio-utils >/dev/null && node core/engine/test/app-drag.js && node core/engine/test/app-web.js && node core/engine/test/app-plugins.js && node core/engine/test/app-store.js store && node core/engine/test/app-phone.js && node core/engine/test/app-android.js
       # Multi-device: three computers, two phones at once, and a phone's features as with one device.
-      - run: node core/engine/test/app-extend.js && node core/engine/test/app-system.js
+      - run: node core/engine/test/app-extend.js && node core/engine/test/app-screens.js && node core/engine/test/app-system.js
       - run: node core/engine/test/app-hand.js && node core/engine/test/app-hand.js several
       - run: node core/engine/test/app-several.js && node core/engine/test/app-pairs.js && node core/engine/test/app-phones.js && node core/engine/test/app-cable.js && node core/engine/test/app-tools.js && node core/engine/test/app-tools.js several && node core/engine/test/app-guard.js && node core/engine/test/app-guard.js several && node core/engine/test/app-drive.js && node core/engine/test/app-drive.js several && sudo apt-get install -y -qq openbox xterm xdotool wmctrl ffmpeg picom >/dev/null && node core/engine/test/app-flick.js && node core/engine/test/app-flick.js several && node core/engine/test/app-apps.js && node core/engine/test/app-apps.js several && node core/engine/test/app-peerapps.js && node core/engine/test/app-peerapps.js several && node core/engine/test/app-macapps.js && node core/engine/test/app-macapps.js several && node core/engine/test/app-plays.js && node core/engine/test/app-plays.js several && (which pulseaudio || sudo apt-get install -y -qq pulseaudio pulseaudio-utils) >/dev/null && node core/engine/test/app-small.js && node core/engine/test/app-small.js several && node core/engine/test/app-mic.js && node core/engine/test/app-mic.js several && node core/engine/test/app-relay.js && node core/engine/test/app-relay.js several && node core/engine/test/app-rezume.js && node core/engine/test/app-rezume.js several && SEVERAL=1 node core/engine/test/app-phone.js && SEVERAL=1 node core/engine/test/app-android.js
       # File Shelf in the real window program.
       - if: "!cancelled()"
         run: sudo apt-get install -y -qq openbox xdotool imagemagick x11-utils dbus-x11 libwebkit2gtk-4.1-dev libayatana-appindicator3-dev libsecret-1-dev libxss-dev >/dev/null && sh core/shell/build-linux.sh && node core/engine/test/app-shelf.js && node core/engine/test/app-shelf.js several
+      # A plugin's window without a page, drawn by the same program.
+      - if: "!cancelled()"
+        run: node core/engine/test/app-drawn.js
       # … and over Bluetooth, on networks of their own.
       - run: sudo "$(which node)" core/engine/test/app-near.js
       # With the old app's code beside it.

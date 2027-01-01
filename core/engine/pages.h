@@ -39,7 +39,7 @@ public:
     std::vector<std::pair<std::string, std::string>> query;
     Box at;
     std::string title = "TwinDesk", background = "#ffffff", type, icon; // icon: a PNG in base64
-    bool transparent = false, top = false, taskbar = true, focusable = true, resizable = true, minimizable = true, maximizable = true, shadow = true, autoplay = false, frame = false, inside = false; // inside: `at` is without its frame
+    bool transparent = false, top = false, taskbar = true, focusable = true, resizable = true, minimizable = true, maximizable = true, shadow = true, autoplay = false, frame = false, inside = false, draw = false; // inside: `at` is without its frame; draw: no page, drawn by its plugin (core/shell/drawing.h)
     // A plugin's (plugwins.h): a session of its own, files of `root` (an address) alone, and what its plugin streams to it, at `stream`.
     std::string partition, root, stream, level = "pop-up-menu"; // level: how far up `top` is
     int within = 0;    // lies over that window's page, at `at` in it
@@ -70,6 +70,9 @@ public:
     void eval(const std::string &code, const std::string &world, std::function<void(const Json &)> then) {
       shut_ ? then(Json()) : all_.window_.call("win.eval", Json{{"id", id}, {"code", code}, {"world", world}}, std::move(then));
     }
+    // One without a page (Want::draw): what it shows, and the pictures in it by name.
+    void draw(const Json &list) { op("win.draw", Json{{"list", list}}); }
+    void image(const std::string &name, const Json &data) { op("win.image", Json{{"name", name}, {"data", data}}); }
     void css(const std::string &key, const Json &css) { op("win.css", Json{{"key", key}, {"css", css}}); } // null: it goes
     void layer(int world, const std::string &name) { in(Json{{"l", Json::List{world, name}}}); } // page/bridge.js, `layers`
     void set(const char *k, Json v) { op("win.set", Json{{"k", k}, {"v", std::move(v)}}); }
@@ -115,15 +118,15 @@ public:
 #endif
     std::unique_ptr<Page> p(new Page(*this, number_(), w, std::move(h)));
     pages_[p->id] = p.get();
-    std::string bridge = read(app_ / ".." / "core" / "shell" / "page" / "bridge.js");
+    std::string bridge = w.draw ? "" : read(app_ / ".." / "core" / "shell" / "page" / "bridge.js");
     bridge.erase(bridge.find_last_not_of(" \r\n\t") + 1);
     const Json env{{"platform", os}, {"arch", "x64"}, {"edges", edges}, {"log", true}, {"bar", w.bar}, {"stream", w.stream.empty() ? Json() : Json(Json::List{"td-stream://" + w.partition.substr(7) + "/", w.stream})}};
     window_.send("win.new", Json{{"id", p->id}, {"x", w.at.x}, {"y", w.at.y}, {"width", w.at.w}, {"height", w.at.h}, {"title", w.title}, {"frame", w.frame}, {"titleBarStyle", ""}, {"transparent", w.transparent},
       {"background", w.transparent ? "" : w.background}, {"top", w.top}, {"skipTaskbar", !w.taskbar}, {"focusable", w.focusable}, {"resizable", w.resizable}, {"minimizable", w.minimizable}, {"maximizable", w.maximizable}, {"contentSize", w.inside},
       {"min", w.min}, {"max", Json::List{0, 0}}, {"type", w.type}, {"shadow", w.shadow}, {"parent", 0}, {"modal", false}, {"icon", w.icon}, {"partition", w.partition}, {"root", w.root}, {"stream", w.stream}, {"within", w.within}, {"full", w.full}, {"autoplay", w.autoplay}, {"throttle", !w.autoplay}, {"token", p->token_},
-      {"script", bridge + "(" + Json(p->token_).text() + "," + env.text() + ",[function(require,process,exports,module){" + (w.preload.empty() ? std::string() : read(w.preload)) + "\n}]);"}});
+      {"draw", w.draw}, {"script", w.draw ? std::string() : bridge + "(" + Json(p->token_).text() + "," + env.text() + ",[function(require,process,exports,module){" + (w.preload.empty() ? std::string() : read(w.preload)) + "\n}]);"}});
     if (w.top) p->set("top", Json{{"on", true}, {"level", w.level}});
-    window_.send("win.load", Json{{"id", p->id}, {"url", pageUrl(w.page, w.query)}});
+    if (!w.draw) window_.send("win.load", Json{{"id", p->id}, {"url", pageUrl(w.page, w.query)}});
     return p;
   }
 

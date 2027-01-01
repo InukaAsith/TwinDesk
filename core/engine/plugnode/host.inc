@@ -217,11 +217,12 @@ module.exports = (io) => {
   function open(id, o, call) {
     if (!io.live()) throw new Error('off');
     o = isObj(o) ? o : {};
-    if (!insidePath(o.html, /\.html$/)) throw new Error('html: an .html file inside the plugin');
+    const draws = o.draw === true; // no page: what win.draw() is given
+    if (!draws && !insidePath(o.html, /\.html$/)) throw new Error('html: an .html file inside the plugin');
     if (wins.size >= 6) throw new Error('Too many windows open');
     if (!wins.size && !heard.has('win')) watch('win', (k, name, ...a) => { const w = wins.get(k); if (w) w(name, a); });
-    const n = ++count, placed = EDGES.includes(o.at) || (!!o.at && typeof o.at === 'object'), floats = placed || o.desktop === true || o.over === true || o.transparent === true || o.clickThrough === true;
-    const fns = { message: [], closed: [], blur: [], shown: [], hidden: [], drop: [] };
+    const n = ++count, placed = EDGES.includes(o.at) || (!!o.at && typeof o.at === 'object'), floats = placed || o.desktop === true || o.over === true || o.transparent === true || o.clickThrough === true || draws;
+    const fns = { message: [], closed: [], blur: [], shown: [], hidden: [], drop: [], pointer: [] };
     let shows = false;
     wins.set(n, (name, a) => {
       if (name === 'shown') shows = true; else if (name === 'hidden' || name === 'closed') shows = false;
@@ -233,7 +234,7 @@ module.exports = (io) => {
     if (why) { wins.delete(n); throw new Error(why); }
     const is = () => wins.has(n), act = (what, x) => { if (is()) tell('win', { n, a: what, ...x }); }, floating = (w) => { if (!floats) throw new Error(`${w}: open it with at, over or transparent`); };
     return {
-      send: (msg) => { if (!is()) return false; act('send', { msg: msg === undefined ? null : msg }); return true; },
+      send: (msg) => { if (!is() || draws) return false; act('send', { msg: msg === undefined ? null : msg }); return true; },
       on: (name, fn) => {
         if (!Object.hasOwn(fns, name) || typeof fn !== 'function') throw new Error(`on: ${Object.keys(fns).join(', ')}`);
         fns[name].push(fn);
@@ -249,6 +250,10 @@ module.exports = (io) => {
       clickThrough: (yes) => { floating('clickThrough'); act('clickThrough', { on: yes === true }); },
       material: (kind, r) => { floating('material'); if (kind && !materials().includes(kind)) return false; act('material', { kind: kind || '', r: isObj(r) ? plain(r) : null }); return true; },
       taskbar: (yes) => { floating('taskbar'); if (here().system.os !== 'win') return false; act('taskbar', { on: yes === true }); return true; },
+      ...(draws && {
+        draw: (list) => { if (!Array.isArray(list)) throw new Error('draw: a list'); act('draw', { list }); },
+        image: (name, data) => { if (typeof name !== 'string' || !(data === null || (typeof data === 'string' && /^data:image\/[\w.+-]+;base64,/.test(data)))) throw new Error('image: a name, and a data: address or null'); act('image', { name, data }); },
+      }),
       drag: async (paths) => {
         if (!wants('files')) throw new Error('drag: needs files');
         const files = (Array.isArray(paths) ? paths : [paths]).filter((p) => typeof p === 'string' && path.isAbsolute(p) && require('fs').existsSync(p)).slice(0, 200);
@@ -367,6 +372,7 @@ module.exports = (io) => {
       }
       if (ctx.window) {
         ctx.window.materials = materials;
+        ctx.window.draws = true; // {draw: true} is known
         ctx.window.pid = () => now('windowPid') || 0;
         ctx.window.pill = (fn) => { // TwinDesk's own pill at the top: is it there, and fn(on) as it comes and goes
           if (typeof fn !== 'function') return !!now('pill');

@@ -9,7 +9,7 @@ permissions:
   contents: read
   actions: read
 env:
-  RUN: 53148681725
+  RUN: 53186352801
 jobs:
   helper: # it builds, its JSON is the Framework's, and its pointer comes back
     runs-on: windows-2022
@@ -67,21 +67,24 @@ jobs:
           gh run download $env:RUN -n TwinDesk-4-Windows-Installer -D new
           Start-Process (Get-ChildItem new/*.exe).FullName -ArgumentList '/S' -Wait
           Get-Process | Where-Object { $_.Path -like "$env:ProgramFiles\TwinDesk\*" } | Stop-Process -Force; Start-Sleep 2
+          tools/memory/pointer.ps1 -Say
           Copy-Item over/* "$env:ProgramFiles\TwinDesk" -Recurse -Force
-          tools/memory/windows.ps1 -Try
+          tools/memory/pointer.ps1
+          tools/memory/windows.ps1
           Get-Content "$env:APPDATA/MacShare/logs/TwinDesk.log" -Tail 40
       - if: always()
         uses: actions/upload-artifact@v4
         with: { name: 'pictures-${{ matrix.os }}', path: pictures, retention-days: 5 }
   mac:
-    if: ${{ !contains(github.event.head_commit.message, '[helper]') && !contains(github.event.head_commit.message, '[suite]') && !contains(github.event.head_commit.message, '[installer]') }}
+    if: ${{ !contains(github.event.head_commit.message, '[windows]') && !contains(github.event.head_commit.message, '[helper]') && !contains(github.event.head_commit.message, '[suite]') && !contains(github.event.head_commit.message, '[installer]') }}
     runs-on: macos-15
     timeout-minutes: 50
     steps:
       - uses: actions/checkout@v4
       - run: core/build-app-mac.sh
       - run: core/shell/test/run-mac.sh
-      - run: tools/memory/mac.sh "$PWD/core/shell/out/TwinDesk.app"
+      - env: { TOLD: 1 }
+        run: tools/memory/mac.sh "$PWD/core/shell/out/TwinDesk.app"
       - if: always()
         uses: actions/upload-artifact@v4
         with: { name: pictures-mac, path: '*.png', retention-days: 5 }

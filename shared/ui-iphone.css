@@ -52,7 +52,7 @@
 .im-dots i.on { width: 18px; border-radius: 3px; background: var(--accent); }
 .im-extra { display: inline-flex; gap: 8px; }
 .im-pair { display: grid; grid-template-columns: 236px minmax(0, 1fr); gap: 26px; align-items: center; }
-.im-qr { display: grid; place-items: center; box-sizing: border-box; width: 236px; height: 236px; padding: 2px; border-radius: 18px; background: #fff; color: #1d1d1f; }
+.im-qr { display: grid; place-items: center; box-sizing: border-box; width: 236px; height: 236px; padding: 12px; border-radius: 18px; overflow: hidden; background: #fff; color: #1d1d1f; }
 .im-qr-canvas { width: 100%; height: 100%; object-fit: contain; image-rendering: pixelated; }
 .im-qr-why { padding: 12px; font-size: 13px; text-align: center; }
 .im-ol { margin: 0; padding: 0; list-style: none; counter-reset: im; display: flex; flex-direction: column; gap: 14px; }
@@ -73,8 +73,7 @@
 @media (max-width: 620px) { .im-pair { grid-template-columns: 1fr; justify-items: center; } .im-mini { grid-template-columns: 1fr; } }
 .im-links { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
 .im-qr[hidden], .im-codebox[hidden], .im-link[hidden] { display: none; }
-/* Android's (shared/ui-android.js): phones that are near, the six digits */
-.im-near { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 14px 0 0; margin-inline-start: 36px; }
-.im-near:empty, .im-near[hidden] { display: none; }
+/* The phones that are near (shared/ui-connect.js); Android's six digits */
+.im-near[hidden], .im-near.gone { display: none; }
 .im-codebox { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; width: 236px; height: 236px; }
 .im-code.im-code { width: 170px; font-size: 24px; font-weight: 600; text-align: center; letter-spacing: 0.12em; }

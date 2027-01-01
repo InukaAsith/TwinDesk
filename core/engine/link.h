@@ -118,6 +118,8 @@ private:
   void open(const std::string &address, int port, bool ble);
   LinkSockPtr socket(const std::string &address, int port, bool ble);
   bool nextRoute(const LinkSockPtr &s);
+  bool pairAgain(const LinkSockPtr &s);
+  size_t pairDials_ = 0;
   void socketClosed(const LinkSockPtr &s);
   void tryResume();
   void onPending(const std::string &text);

@@ -51,7 +51,7 @@ private:
     Json o, where, cut;
     std::string on;       // the display it's on
     int w = 0, h = 0;
-    bool placed = false, floats = false, files = false, closable = false, loaded = false, shown = false, want = true, covered = false, focusable = true, focused = false;
+    bool placed = false, floats = false, files = false, closable = false, draws = false, loaded = false, shown = false, want = true, covered = false, focusable = true, focused = false;
     std::vector<Json> first; // for its page, once that's there
   };
   using OneP = std::shared_ptr<One>;

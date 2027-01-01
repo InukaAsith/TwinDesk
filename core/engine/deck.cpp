@@ -198,6 +198,7 @@ template <class F> auto Deck::mine(F f) {
 Deck::Deck(Decks &d, Decks::Session s) : d_(d), s_(std::move(s)) { d_.all_.push_back(this); }
 Deck::~Deck() {
   for (const auto &[k, s] : slides_) if (s.timer) d_.on_.cancel(s.timer);
+  if (rest_) d_.on_.cancel(rest_);
   d_.all_.erase(std::remove(d_.all_.begin(), d_.all_.end(), this), d_.all_.end());
 }
 
@@ -363,7 +364,10 @@ void Deck::slideNow(const std::string &key, const Json &a) {
     slides_[key].timer = d_.on_.after(kSetGap, mine([this, key, a] {
       Slide &x = slides_[key];
       x.timer = 0, x.busy = false;
-      if (x.waits) slideNow(key, a);
+      if (x.waits) return slideNow(key, a);
+      // At rest: what it is now, or the device goes back to what it was told before (#686).
+      if (rest_) d_.on_.cancel(rest_);
+      rest_ = d_.on_.after(kRest, mine([this] { rest_ = 0, pushState(); }));
     }));
   });
   const Json &w = a["what"];
