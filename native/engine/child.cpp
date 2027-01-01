@@ -32,11 +32,17 @@ Child::Child(Loop &loop, const std::vector<std::string> &command, std::function<
     posix_spawn_file_actions_init(&to);
     posix_spawn_file_actions_adddup2(&to, in[0], 0);
     posix_spawn_file_actions_adddup2(&to, out[1], 1);
+    posix_spawnattr_t how;
+    posix_spawnattr_init(&how);
+#ifdef __APPLE__
+    posix_spawn_file_actions_addinherit_np(&to, 2);
+    posix_spawnattr_setflags(&how, POSIX_SPAWN_CLOEXEC_DEFAULT); // as in program.cpp
+#endif
     std::vector<char *> argv;
     for (const auto &a : command) argv.push_back(const_cast<char *>(a.c_str()));
     argv.push_back(nullptr);
-    if (posix_spawn(&pid_, argv[0], &to, nullptr, argv.data(), environ) != 0) pid_ = -1;
-    posix_spawn_file_actions_destroy(&to);
+    if (posix_spawn(&pid_, argv[0], &to, &how, argv.data(), environ) != 0) pid_ = -1;
+    posix_spawn_file_actions_destroy(&to), posix_spawnattr_destroy(&how);
   }
   close(in[0]), close(out[1]);
   if (pid_ < 0) {
