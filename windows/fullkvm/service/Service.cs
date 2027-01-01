@@ -112,7 +112,7 @@ namespace TwinDesk.FullKvm
                 case "--setup": return Setup.Elevate(args);
                 case "--apply": return Setup.Apply(args);
                 case "--stop": return Setup.Control(false);  // the installer, before it replaces our files
-                case "--start": return Setup.Control(true);  // and after
+                case "--start": Setup.Native(); return Setup.Control(true);  // and after
                 default: Console.Error.WriteLine("twindesk-fullkvm: --setup | --apply | --state | --node"); return 2;
             }
         }
@@ -771,6 +771,26 @@ namespace TwinDesk.FullKvm
                 catch (Exception) { /* not installed, or already so */ }
             }
             return 0;
+        }
+
+        // TwinDesk 4 went over an older one with the service on: its engine is the client now, and its own
+        // program runs at the login screen (both were TwinDesk.exe). Nothing in an older TwinDesk.
+        public static void Native()
+        {
+            try
+            {
+                string engine = Path.GetFullPath(Path.Combine(Paths.AppRoot, "..", "..", "TwinDesk Engine.exe"));
+                string machine = Path.Combine(Path.GetDirectoryName(Paths.Exe), "twindesk-machine.exe");
+                if (!Installed(Paths.Service) || !File.Exists(engine) || !File.Exists(machine)) return;
+                Config cfg = Config.Read();
+                if (cfg.mode == "off" || (cfg.client == engine && cfg.runtime == machine)) return;
+                cfg.client = engine;
+                cfg.runtime = machine;
+                cfg.Write();
+                if (Installed(Paths.NodeService)) Win.InstallService(Paths.NodeService, "TwinDesk Full KVM (login screen)", "\"" + Paths.Exe + "\" --node \"" + machine + "\"", null);
+                Log.Line("TwinDesk 4: " + engine);
+            }
+            catch (Exception e) { Log.Line("TwinDesk 4: " + e.Message); }
         }
 
         static bool Installed(string name)
