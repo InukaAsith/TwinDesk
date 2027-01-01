@@ -33,6 +33,7 @@ int main() {
   // No file yet.
   mac::Settings none;
   CHECK(none.open(Json())["pcScreen"]["mbps"].is(30) && none.file()["sharing"]["pace"].is("fast"));
+  CHECK(mac::dockSwipes("26.3.0", false) && mac::dockSwipes("", false) && !mac::dockSwipes("27.0.0", false) && !mac::dockSwipes("25.0.0", true));
   const std::string id = mac::newId();
   CHECK(id.size() == 36 && id[8] == '-' && id[14] == '4' && id[23] == '-' && id != mac::newId());
   std::cout << "appmac: the settings go into the app's names and back\n";

@@ -15,6 +15,7 @@ namespace td::tray {
 
 Json menu(const Json &model, const Words &t);    // template()
 Json menuBar(const Json &model, const Words &t); // appMenu(): the Mac's
+Json roled(const Json &menu); // what Electron puts in by itself for a role: its name, and the Window menu
 Json device(const Json &state, const Words &t, bool several); // traydevice.js: {device, ancs, extra}
 
 // What the menu shows, from the page's state and more:

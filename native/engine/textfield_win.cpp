@@ -1,6 +1,8 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
 #include "textfield.h"
 #include <windows.h>
+#include <objbase.h> // `interface`: not in windows.h as it is built here
+#include <oleauto.h>
 #include <uiautomation.h>
 #include <wrl/client.h>
 

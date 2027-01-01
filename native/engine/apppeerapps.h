@@ -12,6 +12,7 @@ class AppPeerApps {
 public:
   using Done = std::function<void(const Json &)>;
   struct Hooks {
+    std::function<void()> front; // one of the windows has the keys, or no longer: focused(). May be missing
     std::string os, program; // program: tdscreen
     std::function<std::string()> selected;
     std::function<std::string(const std::string &)> name, address;
