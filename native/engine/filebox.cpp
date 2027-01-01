@@ -63,6 +63,9 @@ FileBox::Unit &FileBox::unit(const std::string &to) {
   r.peer = u.of.peer;
   if (on_.mac()) {
     r.point = on_.point;
+    r.dragHold = [&u](const Json &m) { return u.macDrag->hold(m); };
+    r.dragPath = [&u](const Json &m) { return u.macDrag->path(m); };
+    r.dragArrived = [&u](const Json &m, bool ok) { u.macDrag->arrived(m, ok); };
     r.reveal = on_.revealReceived;
     r.open = [&u](uint64_t n) { return n && u.connection().conn == n; };
   }
@@ -95,7 +98,7 @@ FileBox::Unit &FileBox::unit(const std::string &to) {
   else if (!on_.mac()) r.into = [this](const std::vector<std::string> &l, const Json &app) { on_.helper("pasteFiles", Json{{"paths", paths(l)}, {"hwnd", app["hwnd"]}}, {}); };
   if (!on_.mac() && !on_.show) r.flickShow = [this](const std::string &d, const std::vector<std::string> &l) { on_.helper("selectItems", Json{{"dir", d}, {"names", names(l)}}, {}); };
   if (on_.under) r.under = [this](std::function<void(std::string)> go) { on_.under([go](std::string d, bool) { go(std::move(d)); }); };
-  r.claims = [&u](const Json &m) { return u.drag->mine(m); }; // a paste Explorer copies itself
+  if (!on_.mac()) r.claims = [&u](const Json &m) { return u.drag->mine(m); }; // a paste Explorer copies itself
   u.receive = std::make_unique<Receive>(shared_, incoming_, r, on_.system, on_.home);
 
   DragIn::Hooks d;
@@ -108,11 +111,24 @@ FileBox::Unit &FileBox::unit(const std::string &to) {
     e.batch = p.batch, e.kind = "paste", e.ok = p.ok, e.files = p.files, e.count = p.count;
     if (on_.came) on_.came(u.id, e);
   };
-  u.drag = std::make_unique<DragIn>(loop_, disk_, drags_, d);
+  if (on_.mac()) {
+    mac::DragIn::Hooks h;
+    h.base = drags_, h.home = on_.home;
+    h.edge = [this] { return !on_.settings()["edgeDrag"].is(false); };
+    h.accepts = r.accepts, h.driven = d.driven, h.send = r.send;
+    h.helper = on_.drags, h.begin = on_.dragStart, h.started = on_.dragStarted, h.changed = d.changed;
+    h.disk = [this](mac::DragIn::Job job) { disk_.run(std::move(job)); };
+    h.replay = [&u](const Json &m) { u.receive->offer(m); };
+    h.abort = [&u](const std::string &id) { u.receive->abortDrag(id); };
+    h.remember = [&u](const auto &name, const auto &path, double size, const auto &why) {
+      u.receive->rememberDrag({name, path, why, "", size, 0, why.empty()});
+    };
+    u.macDrag = std::make_unique<mac::DragIn>(loop_, std::move(h));
+  } else u.drag = std::make_unique<DragIn>(loop_, disk_, drags_, d);
 
   Files::Hooks f;
   f.session = u.of.session;
-  f.chunk = [&u](const std::string &id, int64_t seq, std::string &&d) { u.drag->has(id) ? u.drag->chunk(id, seq, std::move(d)) : u.receive->chunk(id, seq, std::move(d)); };
+  f.chunk = [&u](const std::string &id, int64_t seq, std::string &&d) { u.drag && u.drag->has(id) ? u.drag->chunk(id, seq, std::move(d)) : u.receive->chunk(id, seq, std::move(d)); };
   f.deliver = [this, id](const Json &m) { message(m, id); };
   f.send = u.of.send;
   f.awake = [this] { move(); };
@@ -121,8 +137,9 @@ FileBox::Unit &FileBox::unit(const std::string &to) {
   f.randomHex = randomHex;
   if (!all_) u.own = std::make_unique<Files>(loop_, disk_, net, f, fx2_.get());
   Files &files = all_ ? all_->session(id, f, [&u] { const auto s = u.of.session(); return s && s->host ? s->token : ""; }).files() : *u.own;
-  files.receiver(either([&u](const std::string &id) { return u.drag->has(id); }, u.drag->receiver(), u.receive->receiver()));
-  files.pressure([&u](const std::string &id, std::function<void()> go) { return u.drag->has(id) ? u.drag->pressure(id, std::move(go)) : u.receive->pressure(id, std::move(go)); });
+  if (u.drag) files.receiver(either([&u](const std::string &id) { return u.drag && u.drag->has(id); }, u.drag->receiver(), u.receive->receiver()));
+  else files.receiver(u.receive->receiver());
+  files.pressure([&u](const std::string &id, std::function<void()> go) { return u.drag && u.drag->has(id) ? u.drag->pressure(id, std::move(go)) : u.receive->pressure(id, std::move(go)); });
 
   u.fast = FileSender::fast(files);
   FileSender::Hooks s;
@@ -181,7 +198,7 @@ FileBox::~FileBox() {
   loop_.cancel(awake_);
   each([](Unit &u) { u.sending.reset(), u.own.reset(); });
   all_.reset();
-  each([](Unit &u) { u.drag.reset(), u.receive.reset(); });
+  each([](Unit &u) { u.drag.reset(), u.macDrag.reset(), u.receive.reset(); });
 }
 
 void FileBox::move() {
@@ -202,10 +219,12 @@ void FileBox::closed(const std::string &id) {
   Unit *u = known(on_.devices ? id : "");
   if (!u) return;
   if (!all_ && fx2_) fx2_->need("host", false), fx2_->need("guest", false);
+  u->planning.clear();
   u->receive->asked.clear();
   u->sending->closed();
   all_ ? all_->find(u->id)->changed(false) : u->own->reset();
-  u->drag->closed(), u->receive->closed();
+  if (u->macDrag) u->macDrag->closed(); else u->drag->closed();
+  u->receive->closed();
 }
 
 // A resumed session may keep its device id and replace the socket. A weak reference
@@ -223,7 +242,26 @@ void FileBox::grantAsked(const std::string &id) {
   u.receive->asked.grant(u.connection());
 }
 void FileBox::clearAsked() { each([](Unit &u) { u.receive->asked.clear(); }); }
+// The crossing has already sent this id with kvm.take. Coming home or
+// losing the socket invalidates the plan while Disk is walking the tree.
+void FileBox::beginDrag(const std::string &to, const std::string &id, const std::vector<std::string> &paths) {
+  auto &u = unit(to);
+  u.planning.insert(id);
+  u.sending->plan(paths, [this, &u, id](const FileSender::Plan &p) {
+    if (!u.planning.erase(id)) return;
+    if (!p.items.empty()) macSend(u.id).startDrag(p, id);
+    else if (on_.dragEnded) on_.dragEnded(id);
+  });
+}
+void FileBox::stopDrag(const std::string &id, bool forget) {
+  each([&](Unit &u) {
+    if (u.planning.erase(id) || !u.macDrag) return;
+    auto &sender = macSend(u.id);
+    if (sender.hasDrag(id)) forget ? sender.forgetDrag(id) : sender.cancelDrag(id, true);
+  });
+}
 void FileBox::sendPolicy() {
+  if (on_.mac() && on_.policy) on_.policy();
   if (on_.mac()) each([](Unit &u) { if (!u.of.peer().id.empty()) static_cast<FileSend &>(*u.sending).sendPolicy(); });
 }
 bool FileBox::peerDragOf(const std::string &id) {
@@ -241,13 +279,18 @@ bool FileBox::message(const Json &m, const std::string &from, const void *source
   if (t.rfind("files.", 0) != 0 && t.rfind("file.", 0) != 0 && t != "drag.start" && t != "drag.cancel" && t != "drag.end") return false;
   Unit &u = unit(from);
   if (t == "files.done" || t == "files.ctl") return u.sending->message(m), true;
+  if (t == "drag.start" && u.macDrag) return u.macDrag->start(m), true;
+  if (t == "drag.cancel" && u.macDrag) {
+    if (m["drag"].is(u.macDrag->id())) u.macDrag->cancel();
+    return true;
+  }
   if (t == "drag.start") return u.drag->start(m), true;
   if (t == "drag.cancel") return u.drag->cancelled(m), true;
   if (t == "drag.end") return u.sending->message(m), true;
   if (t.rfind("file.", 0) != 0) return false;
   if ((all_ ? all_->find(u.id)->files() : *u.own).incoming(m)) return true;
   if (!on_.mac() && t == "file.offer" && u.drag->mine(m)) return u.drag->offer(m), true;
-  if (u.drag->has(m["id"].s())) {
+  if (u.drag && u.drag->has(m["id"].s())) {
     if (t == "file.chunk") return u.drag->chunk(m), true;
     if (t == "file.end") return u.drag->end(m), true;
     if (t == "file.cancel") return u.drag->cancel(m), true;
@@ -279,10 +322,16 @@ bool FileBox::busy() {
   return std::any_of(units_.begin(), units_.end(), [](const auto &u) { return u->receive->busy(); });
 }
 void FileBox::release() {
-  for (Unit *u : pointer()) u->receive->release(), u->drag->release();
+  for (Unit *u : pointer()) {
+    u->receive->release();
+    if (u->drag) u->drag->release();
+  }
+}
+bool FileBox::arming() const {
+  return std::any_of(units_.begin(), units_.end(), [](const auto &u) { return u->macDrag && u->macDrag->arming(); });
 }
 std::string FileBox::dragged() {
-  for (auto &u : units_) if (const std::string id = u->drag ? u->drag->id() : ""; !id.empty()) return id;
+  for (auto &u : units_) if (const std::string id = u->macDrag ? u->macDrag->id() : u->drag ? u->drag->id() : ""; !id.empty()) return id;
   return "";
 }
 

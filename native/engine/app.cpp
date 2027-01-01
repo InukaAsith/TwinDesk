@@ -1826,6 +1826,10 @@ private:
       const auto m = meshes_.find(p["id"].s());
       d.connected = on, d.online = on || p["state"].is("via"), d.endsChain = phoneOs(p["os"].s()), d.phone = on && p["os"].is("android");
       if (const AppAndroid *a = d.phone ? droidOf(p["id"].s()) : nullptr) d.phoneReady = a->drivable();
+#if defined(__APPLE__) || defined(TD_TEST_MAC_FILES)
+      d.takesDrags = !box_ || box_->peerDragOf(p["id"].s());
+      sum += d.takesDrags ? "+" : "-";
+#endif
       d.mesh = m == meshes_.end() || m->second;
       d.out = may(p["id"].s(), "cursor", true), d.in = may(p["id"].s(), "cursor", false);
       sum += p["id"].s() + (on ? "c" : "") + (d.online ? "o" : "") + (d.endsChain ? "e" : "") + (d.phone ? d.phoneReady ? "P" : "p" : "") + (d.mesh ? "m" : "") + (d.out ? ">" : "") + (d.in ? "<" : "") + "\n";
@@ -2157,6 +2161,7 @@ private:
     h.numbers = [this](const std::string &list) { hud_->numbers(list); };
     h.change = [this](const KvmInput::Seen &) {
       eachScreens([](Screens &x) { x.input(); });
+      if (kMac && box_ && kvm_ && kvm_->seen().mode == MeshKvm::Driven) box_->placed();
       if (pcApps_) pcApps_->modeChanged();
       push();
     };
@@ -2176,7 +2181,7 @@ private:
       if (!kWin && !kMac && name == "shortcut" && fclip_ && (m["action"].is("copy") || m["action"].is("paste"))) fclip_->shortcut(m["action"].is("copy"));
     };
     // Files that go over with the pointer: looked at once it's there, and not sent when it came back before that.
-#ifndef __APPLE__
+#if !defined(__APPLE__) && !defined(TD_TEST_MAC_FILES)
     h.begin = [this](const MeshKvm::Drag &d, const std::vector<std::string> &paths, const std::string &to) {
       box_->drop(to).prepareDrag(paths, [this, to, id = d.id, n = ++drags_](FileDrop::Drag x) {
         if (x.id.empty()) return log("[drag] out: nothing in it can be sent");
@@ -2184,6 +2189,11 @@ private:
       });
     };
     h.unsent = [this](const std::string &id) { drags_++, box_->drop(id).cancelRelease(); };
+#else
+    h.begin = [this](const MeshKvm::Drag &d, const auto &paths, const auto &to) { box_->beginDrag(to, d.id, paths); };
+    h.unsent = [this](const auto &id) { box_->stopDrag(id, false); };
+    h.forgetDrag = [this](const auto &id) { box_->stopDrag(id, true); };
+    h.dragHere = [this] { box_->armDrag(); };
 #endif
     h.dragCancel = h.dragGone = [this] { box_->home(); };
     h.dragDrop = [this] { box_->release(); };
@@ -2268,6 +2278,16 @@ private:
     using Paths = AppShelf::Paths;
     AppShelf::Hooks h;
     h.recent = [this] { return box_->arrived(); };
+#ifdef __APPLE__
+    if (!several_) {
+      h.canPortal = [this] {
+        bool ok = false;
+        kvm_->one([&](Kvm &k) { ok = k.canPortalDrag(); });
+        return ok;
+      };
+      h.portal = [this](const Paths &paths, const std::string &) { kvm_->one([&](Kvm &k) { k.portalDrag(paths); }); };
+    }
+#endif
     h.send = [this](const Paths &l, const std::string &id) { box_->sending(several_ ? id : "").send(l); };
     h.copy = [this](const Paths &l) { board_->putFiles(uris(l), [](bool) {}); };
     h.copied = [this](std::function<void(Paths)> fn) {
@@ -2285,20 +2305,41 @@ private:
   // Files dragged over the edge, and what Linux's file manager shows.
   void dragging(FileBox::Hooks &f) {
     // The session says that it drives us, and what it drags, sooner than input's thread says it back.
-    f.driven = [this] { return kvm_ && (kvm_->seen().mode == MeshKvm::Driven || loop_.now() - takenAt_ < 1500); };
+    f.driven = [this] { return kvm_ && (kvm_->seen().mode == MeshKvm::Driven || (!kMac && loop_.now() - takenAt_ < 1500)); };
     f.dragged = [this] {
       if (!box_ || !kvm_) return; // at the end
       known_.carried = {};
       known_.carried.id = box_->dragged();
+      known_.arming = box_->arming();
       kvm_->know(known_);
     };
-    if (kWin) f.drags = [this](const char *cmd, const Json &m) { kvm_->helper(cmd, m); };
+    if (kWin || kMac) f.drags = [this](const char *cmd, const Json &m) { kvm_->helper(cmd, m); };
 #ifdef __APPLE__
     f.home = getenv("HOME") ? getenv("HOME") : "";
     f.selected = [this] { return mesh_ ? mesh_->hub().selectedId() : ""; };
     f.revealReceived = [this] { return macSettings_.file()["files"]["reveal"].yes(); };
     f.toClipboard = [this](const auto &paths) { board_->putFiles(uris(paths), [](bool) {}); };
-    f.policy = [this] { if (mesh_) known(); push(); };
+#endif
+#if defined(__APPLE__) || defined(TD_TEST_MAC_FILES)
+    f.dragStart = [this](const Json &m, auto done) {
+      kvm_->request("dragStart", m, [done](const std::string &why, const Json &) { done(why.empty()); });
+    };
+    f.dragStarted = [this] {
+      if (!several_ && kvm_ && !stopping_) kvm_->one([](Kvm &k) { k.dragStarted(); });
+    };
+    f.dragEnded = [this](const std::string &id) {
+      if (kvm_ && !stopping_) crossing([&](auto &k) { k.dragDone(id); });
+    };
+    f.policy = [this] {
+      if (!box_ || !kvm_ || stopping_) return;
+      known_.dragSides = !settings_["files"]["edgeDrag"].is(false) && box_->anyPeerDrag();
+      if (mesh_) known();
+      kvm_->know(known_);
+      kvm_->config();
+      push();
+    };
+#endif
+#ifdef __APPLE__
     mac::DropTarget::Hooks h;
     h.desktop = desktop_;
     h.folder = [this] { return box_->folder(); };

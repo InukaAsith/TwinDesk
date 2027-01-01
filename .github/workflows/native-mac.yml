@@ -29,6 +29,9 @@ jobs:
       - run: node native/engine/test/app-macpair.js
         if: success() || failure()
         timeout-minutes: 4
+      - run: node native/engine/test/app-macdrag.js
+        if: success() || failure()
+        timeout-minutes: 2
       - run: native/shell/build-mac.sh
         if: success() || failure()
       - run: native/shell/test/native-mac.sh "$RUNNER_TEMP/shots"

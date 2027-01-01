@@ -168,6 +168,7 @@ public:
   void release(); // the button came up here
   void armDrag(); // the Mac: files are about to be dragged in
   void cancelDrag(); // the Mac: the pointer went home without dropping
+  void rememberDrag(Recent r) { remember(std::move(r)); }
   void abortDrag(const std::string &drag); // the Mac's native drag is over
   void askedSends(int ms = 120000) { askedUntil_ = s_.loop.now() + ms; } // Windows, Linux
   AskedSends asked; // the Mac

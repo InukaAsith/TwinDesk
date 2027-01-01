@@ -4,6 +4,7 @@
 // devices each has a sender and a receiver of its own, on its own session (shared/files-mesh.js, filedrop-mesh.js); with one, "" is it.
 #pragma once
 #include "dragin.h"
+#include "appmacdrag.h"
 #include "drop.h"
 #include "filesmesh.h"
 #include "receive.h"
@@ -50,6 +51,8 @@ public:
     std::function<std::string()> driver; // several: which
     std::function<Receive::Peer(const std::string &id)> away; // several: a paired one that isn't connected
     std::function<void(const char *cmd, const Json &)> drags; // Windows: the crossing's helper, whose strips and buttons a drag has to do with
+    std::function<void(const Json &, std::function<void(bool)>)> dragStart;
+    std::function<void()> dragStarted;
     std::function<void()> dragged; // DragIn::id is another
     std::function<void(const std::string &name)> popup; // a drag is here, to be dropped
     std::function<void(std::function<void(std::string folder, bool desktop)>)> under; // the folder under the pointer
@@ -77,6 +80,8 @@ public:
   void grantAsked(const std::string &id);
   void clearAsked();
   void sendPolicy();
+  void beginDrag(const std::string &to, const std::string &id, const std::vector<std::string> &paths);
+  void stopDrag(const std::string &id, bool forget);
   bool peerDragOf(const std::string &id);
   bool anyPeerDrag();
 
@@ -98,7 +103,7 @@ public:
   Receive &receive(const std::string &id = {}) { return *unit(id).receive; }
   void pause(const std::string &batch) { each([&](Unit &u) { u.sending->pause(batch); }); }
   void cancel() { each([](Unit &u) { u.sending->cancel(); }); }
-  bool startPaste(const Json &offer, const std::string &id = {}) { return unit(id).drag->startPaste(offer["batch"].s(), offer, offer["dir"].s()); } // Explorer copies it
+  bool startPaste(const Json &offer, const std::string &id = {}) { return !on_.mac() && unit(id).drag->startPaste(offer["batch"].s(), offer, offer["dir"].s()); } // Explorer copies it
   // Files we asked for, into a folder of their own and without a word (a backup's): whichever device sends them.
   void expect(const std::string &batch, const Receive::Expect &e) { each([&](Unit &u) { u.receive->expect(batch, e); }); }
   Json progress(const std::string &batch);
@@ -109,19 +114,24 @@ public:
   Outbox &outbox() { return outbox_; }
 
   // What the crossing's helper and the pointer say.
-  void helperSaid(const std::string &name, const Json &m) { each([&](Unit &u) { u.drag->helperSaid(name, m); }); }
-  void helperGone() { each([](Unit &u) { u.drag->helperGone(); }); }
-  void expectHome(const std::string &id = {}) { unit(id).drag->expectHome(); }
-  void home() { each([](Unit &u) { u.drag->home(); }); }
+  void helperSaid(const std::string &name, const Json &m) { each([&](Unit &u) { u.macDrag ? u.macDrag->event(name, m) : u.drag->helperSaid(name, m); }); }
+  void helperGone() { each([](Unit &u) { u.macDrag ? u.macDrag->gone() : u.drag->helperGone(); }); }
+  void expectHome(const std::string &id = {}) { auto &u = unit(id); u.macDrag ? u.macDrag->expectHome() : u.drag->expectHome(); }
+  void home() { each([](Unit &u) { if (u.macDrag) u.macDrag->cancel(), u.receive->cancelDrag(); else u.drag->home(); }); }
   void release(); // the button came up here
+  void armDrag() { for (auto *u : pointer()) u->receive->armDrag(); }
+  void placed() { for (auto *u : pointer()) if (u->macDrag) u->macDrag->driven(); }
+  bool arming() const;
   std::string dragged(); // DragIn::id of the one that's here
 
 private:
   struct Unit {
+    std::set<std::string> planning;
     std::string id;
     Device of;
     std::unique_ptr<Receive> receive;
     std::unique_ptr<DragIn> drag;
+    std::unique_ptr<mac::DragIn> macDrag;
     std::unique_ptr<Files> own; // several: FilesMesh has them
     FileSender::Fast fast;
     std::unique_ptr<FileSender> sending;

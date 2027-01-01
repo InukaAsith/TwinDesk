@@ -909,8 +909,8 @@ void FileSend::closed() {
   for (const auto &b : std::vector<BatchPtr>(batches_)) batchDone(b->id, false, false, {});
 }
 
-std::string FileSend::startDrag(const Plan &p) {
-  const std::string drag = Outbox::uuid();
+std::string FileSend::startDrag(const Plan &p, std::string drag) {
+  if (drag.empty()) drag = Outbox::uuid();
   drags_.push_back({drag, p.name(), p.bytes});
   on_.send(dragStart(drag, p));
   for (size_t k = 0; k < p.list.size(); k++) {
