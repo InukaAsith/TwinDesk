@@ -19,6 +19,7 @@ fi
 export PKG_CONFIG_PATH="$PWD/$D/lib/pkgconfig"
 # x264 and FFmpeg as archives, with what they need in turn; the rest as the system has it.
 export FFMPEG_STATIC="-Wl,-Bstatic $(PKG_CONFIG_PATH="$PWD/$D/lib/pkgconfig" pkg-config --static --libs-only-l libavcodec libswscale libavutil | tr ' ' '\n' | grep -E '^-l(avcodec|avutil|swscale|x264)$' | awk '!s[$0]++' | tr '\n' ' ')-Wl,-Bdynamic -lva -lva-drm -lva-x11 -ldrm -lX11"
+export CXXFLAGS="$CXXFLAGS -include stddef.h" # which a newer compiler brings in by itself
 sh native/screen/build-linux.sh
 sh native/shell/build-linux.sh
 sh native/engine/build-linux.sh
