@@ -244,7 +244,8 @@ Window::Window(Shell &s, const Json &o) : shell_(s), id_(o["id"].i()), token_(o[
     win_.contentView = [[TDBack alloc] initWithFrame:[win_ contentRectForFrameRect:win_.frame]];
     drawn_ = std::make_unique<Drawn>(win_.contentView, [this](Json m) { m.set("e", "draw"), m.set("id", id_), shell_.engine ? shell_.event(std::move(m)) : void(); });
     if (o["parent"]) set("parent", o["parent"]);
-    return buttons();
+    buttons();
+    return;
   }
 
   WKWebViewConfiguration *c = [WKWebViewConfiguration new];
