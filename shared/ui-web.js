@@ -1067,12 +1067,12 @@
       const sub = d.online ? [ms || (d.background ? '' : tr('Connected')), d.link === 'USB-C' ? 'USB-C' : '', d.watching ? (d.watching.mode === 'extend' ? tr('Extending') : tr('Viewing')) : d.background ? tr('In the background') : ''].filter(Boolean).join(', ')
         : tr('Last seen {when}', { when: ago(d.lastSeen) });
       const b = el('button', { class: 'phone-tile web-tile' + (d.online ? ' connected' : ''), title: d.name }, [
-        el('span', { class: 'phone-wall web-wall' }, [UI.icon(d.os === 'ios' || d.os === 'ipados' || d.os === 'android' ? 'phone' : 'globe')]),
+        el('span', { class: 'phone-wall web-wall' }, [UI.icon('globe')]),
         el('span', { class: 'phone-text' }, [el('span', { class: 'phone-name', text: d.name, attrs: { 'data-literal': '' } }), el('span', { class: 'phone-sub', text: sub, attrs: { 'data-literal': '' } })]),
         d.online ? el('span', { class: 'dot good' }) : null,
       ]);
       b.classList.toggle('active', UI.webDev === d.id);
-      b.onclick = () => pick(UI.webDev === d.id ? null : d.id); // the picked one again: back to the sidebar's own pages
+      b.onclick = () => pick(d.id); // its home, from any page of it too
       return b;
     }));
   };
