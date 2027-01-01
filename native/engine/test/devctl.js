@@ -167,6 +167,9 @@ async function begin() {
   const mine = Object.getOwnPropertyDescriptor(process, 'platform');
   Object.defineProperty(process, 'platform', { ...mine, value: platform });
   local = new DevLocal();
+  // Different on purpose: a ringing stopped after its two minutes is told too, and one that ended leaves no timer.
+  const ring = local._ring;
+  local._ring = function (on) { const was = this.ringTimer; ring.call(this, on); if (on && this.ringer && this.ringTimer !== was) { clearTimeout(this.ringTimer); this.ringTimer = setTimeout(() => { this._ring(false); if (this.onStop) this.onStop(); }, 120000); } };
   Object.defineProperty(process, 'platform', mine);
   reading = new perf.Perf({ now: () => now, counters: () => env.look, levels: async () => ({ ram: env.levels.ram ?? undefined, temp: env.levels.temp ?? undefined }), disk: async () => env.disk });
   const changed = () => said.push(['change']), old = (o) => said.push(['outdated', o]);

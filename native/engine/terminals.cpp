@@ -1156,9 +1156,11 @@ public:
   static Json clean(const Json &l) {
     Json o = kNone;
     if (l.kind() != Json::Object) return o;
+    // Two computers never share an alias (set() refuses a taken one): a list that comes with one twice keeps the first (PR 995).
+    std::set<std::string> taken;
     for (const auto &[id, v] : l.map()) {
       const std::string n = v.kind() == Json::String ? ssh::nickname(v.s()) : "";
-      if (idOk(id) && !n.empty()) o.set(id, n);
+      if (idOk(id) && !n.empty() && taken.insert(ssh::aliasFor(n, id)).second) o.set(id, n);
       if (o.map().size() >= 32) break;
     }
     return o;

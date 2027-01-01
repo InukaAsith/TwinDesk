@@ -185,7 +185,8 @@ void PcMedia::read(std::function<void(const S &)> done) {
     if (!on_.helper) return void(clock_.after(0, [done] { done("{}"); }));
     return on_.helper([done](bool ok, const Json &r) {
       const Json &p = r["playing"];
-      if (!ok || !js::truthy(p["title"])) return done("{}");
+      if (!ok) return done(""); // not told, which isn't "nothing" (#915)
+      if (!js::truthy(p["title"])) return done("{}");
       const auto or0 = [&](const char *k) { return js::truthy(p[k]) ? p[k] : Json(""); };
       done(Json{{"app", or0("app")}, {"title", p["title"]}, {"artist", or0("artist")}, {"album", or0("album")}, {"playing", p["state"].is("playing")}}.text());
     });
@@ -219,7 +220,7 @@ void PcMedia::poll(std::function<void()> done) {
       Json m;
       if (!Json::parse(js::trim(out), m) || m.kind() != Json::Object) m = Json();
       busy_ = false;
-      set(m, "");
+      if (!out.empty()) set(m, ""); // no answer: as it was
       if (done) done();
     }));
   };

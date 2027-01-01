@@ -7,6 +7,8 @@ mkdir -p out
 cc="${CXX:-c++} -std=c++17 -O1 -g -Wall -Wextra -Werror -Wno-missing-field-initializers -fsanitize=address,undefined -fno-sanitize-recover=all"
 $cc test/appmacstop.cpp -o out/appmacstop-test -lpthread
 out/appmacstop-test
+$cc test/ownnet.cpp -o out/ownnet-test
+out/ownnet-test
 $cc test/appmacfiles.cpp appmacfiles.cpp -o out/appmacfiles-test
 node test/appmacfiles.js out/appmacfiles-test
 $cc test/appmacfront.cpp appmacfiles.cpp fclip.cpp -o out/appmacfront-test
@@ -141,7 +143,7 @@ $cc out/loop.o out/program.o out/adb.o out/test-adb.o -o out/adb-test -lcrypto -
 $cc out/loop.o out/web.o out/program.o out/adb.o out/phoneinput.o out/scrcpy.o out/test-scrcpy.o -o out/scrcpy-test -lssl -lcrypto -pthread
 $cc out/phonekvm.o out/phonekeys.o out/phoneinput.o out/test-phonekvm.o -o out/phonekvm-test
 $cc out/loop.o out/program.o out/adb.o out/phoneinput.o out/phonebridge.o out/test-phonebridge.o -o out/phonebridge-test -lcrypto -pthread
-$cc out/loop.o out/phoneinput.o out/nativescreen.o out/phoneapps.o out/test-phoneapps.o -o out/phoneapps-test -lcrypto -pthread
+$cc out/loop.o out/phoneinput.o out/nativescreen.o out/phonelock.o out/phoneapps.o out/test-phoneapps.o -o out/phoneapps-test -lcrypto -pthread
 $cc out/loop.o out/phoneinput.o out/phonekeys.o out/phonelock.o out/apppanel.o out/phoneapps.o out/phoneview.o out/test-phoneview.o -o out/phoneview-test -lcrypto -pthread
 $cc out/loop.o out/phonehub.o out/test-phonehub.o -o out/phonehub-test -lcrypto -pthread
 $cc out/loop.o out/ancs.o out/ancspeople.o out/ancscall.o out/test-ancs.o -o out/ancs-test -pthread
@@ -175,7 +177,7 @@ $cc out/plugstream.o out/web.o out/http.o out/stream.o out/loop.o out/test-plugs
 $cc out/relay.o out/loop.o out/web.o out/test-relay.o -o out/relay-test -lssl -lcrypto -pthread
 $cc out/enginesview.o out/test-enginesview.o -o out/enginesview-test -lcrypto -pthread
 $cc out/iphonebt.o out/test-iphonebt.o -o out/iphonebt-test -lcrypto -pthread
-$cc out/phonemanage.o out/phoneapps.o out/sysapps.o out/test-phonemanage.o -o out/phonemanage-test -lcrypto -pthread
+$cc out/phonemanage.o out/phonelock.o out/phoneapps.o out/sysapps.o out/test-phonemanage.o -o out/phonemanage-test -lcrypto -pthread
 $cc out/phonekey.o out/unlockkeys.o out/unlockclient.o out/helper.o out/child.o out/places.o out/disk.o out/netlink.o out/program.o out/loop.o out/test-phonekey.o -o out/phonekey-test -lcrypto -pthread
 $cc out/rezume.o out/test-rezume.o out/mediapos.o out/places.o out/ada.o out/disk.o out/loop.o -o out/rezume-test -lcrypto -pthread
 $cc out/rzlive.o out/test-rzlive.o out/shareserver.o out/http.o out/web.o out/loop.o out/disk.o out/places.o out/weburl.o out/ada.o -o out/rzlive-test -lssl -lcrypto -pthread

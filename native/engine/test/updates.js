@@ -34,6 +34,17 @@ const I18n = require('../../../shared/i18n.js');
 I18n.create = () => ({ t: (k, v) => k + JSON.stringify(v === undefined ? null : v) });
 const { Updates, compare, parse, pickAsset } = require('../../../shared/updates.js');
 
+// Different on purpose: a release taken back, or a newer one, while its file was on the way: that file isn't installed.
+Updates.prototype._fetchFile = async function () {
+  const d = this.status.download;
+  if (this.file && this.status.stage === 'ready' && this.fileFor === d.url) return;
+  this._set({ stage: 'downloading', progress: 0, installError: '' });
+  const file = await this.self.download(d, (f) => this._set({ progress: f }));
+  if (!this._installable() || this.status.download.url !== d.url) { this.file = ''; this._set({ stage: '', progress: 0 }); return new Promise(() => {}); }
+  this.file = file, this.fileFor = d.url;
+  this._set({ stage: 'ready', progress: 1 });
+};
+
 const settle = async () => { for (let k = 0; k < 3; k++) await new Promise((go) => real.immediate(go)); };
 real.immediate = setImmediate;
 const same = (name, js, cpp) => {

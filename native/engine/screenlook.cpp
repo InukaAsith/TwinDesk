@@ -29,7 +29,7 @@ void ScreenLook::offer() {
 void ScreenLook::line(const std::string &s) {
   if (!session_) return;
   if (s == "failed" || (mac_ && s == "disconnected")) wait("Reconnecting…");
-  else if (mac_) return; // the next picture takes it away
+  else if (mac_) return s == "connected" && seen_ ? wait("") : void(); // else the next picture takes it away
   else if (s == "disconnected") wait("The video connection was interrupted…");
   else if (s == "connected" && seen_) wait("");
 }
