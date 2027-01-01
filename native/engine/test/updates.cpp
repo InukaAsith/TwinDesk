@@ -10,6 +10,7 @@
 #include <fstream>
 #include <iostream>
 #include <map>
+#include <thread>
 
 using namespace td;
 namespace fs = std::filesystem;
@@ -61,6 +62,8 @@ static int get(const std::string &url, const std::string &file) {
     loop.stop();
   });
   loop.run();
+  // Its thread still puts away what OpenSSL keeps for it: looked at before, the memory checker takes that for lost.
+  for (int k = 0; k < 1000 && fs::exists("/proc/self/task") && std::distance(fs::directory_iterator("/proc/self/task"), {}) > 1; k++) std::this_thread::sleep_for(std::chrono::milliseconds(5));
   return 0;
 }
 
