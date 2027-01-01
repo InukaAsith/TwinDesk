@@ -182,7 +182,8 @@ const step = async (what, fn) => { const at = Date.now(); try { const x = await 
       await w.call('hub', { do: 'set', what: 'calls', on: true }); await w.call('hub', { do: 'opt', callVia: 'link' }); send({ t: 'call.state', state: 'offhook', number: '+1555', name: 'Eve', dir: 'in' }); await until('a call', () => w.state.hub.call);
       await w.call('hub', { do: 'audio', a: 'here' });
       const c = await until('the helper', () => phone.calls.find((q) => q.up)).catch((e) => { throw new Error(e.message + JSON.stringify(w.state.hub.link)); }); await until('it on', () => w.state.hub.link && w.state.hub.link.state === 'on').catch((e) => { throw new Error(e.message + JSON.stringify(w.state.hub)); });
-      fs.writeFileSync(path.join(home, 'talk'), tone(300, 48000, 6, 0.2, 4)); sound('pacat', ['--raw', '--format=float32le', '--rate=48000', '--channels=1', '-d', 'room', path.join(home, 'talk')]);
+      fs.writeFileSync(path.join(home, 'talk'), tone(300, 48000, 12, 0.2, 4)); sound('pacat', ['--raw', '--format=float32le', '--rate=48000', '--channels=1', '-d', 'room', path.join(home, 'talk')]);
+      await until('our microphone', () => c.got.length, 8000); // PulseAudio's made-up devices give nothing for their first two seconds, to anybody
       const heard = [], rec = sound('parec', ['--raw', '--format=float32le', '--rate=48000', '--channels=1', '--latency-msec=20', '-d', 'spk.monitor'], 'pipe'), voice = tone(440, 16000, 3, 0.3, 2); rec.stdout.on('data', (d) => heard.push(d));
       for (let k = 0; k < voice.length; k += 640) { c.sock.write(voice.subarray(k, k + 640)); await sleep(18); }
       const loud = (b, n, at) => { let s = 0; for (let k = 0; k < n; k++) s += at(k) ** 2; return Math.sqrt(s / Math.max(1, n)); }, h = Buffer.concat(heard), g = c.got.subarray(Math.max(0, c.got.length - 48000) & ~1);
