@@ -26,7 +26,7 @@ public:
   struct Config { // settings.pcScreen, and steady: settings.monitor.pacing
     std::string monitor, extendSize = "mac";
     double mbps = 20;
-    int fps = 0, maxHeight = 0;
+    int fps = 0, maxHeight = 0; // maxHeight -1: as large as the screen made for the viewer
     bool sound = false, remote = true, input = true, steady = false;
     bool webrtc = false; // through WebRTC also where both have TdStream (screens.cpp)
     std::string codec; // h264 or h265: sender.cpp's
@@ -67,6 +67,9 @@ public:
     std::function<void(bool on, std::function<void(std::optional<Monitor>)>)> virtualOn;
     std::function<void(const Monitor &, int w, int h, std::function<void()>)> virtualSize;
     std::function<void(std::function<void(std::optional<Monitor>)>)> virtualFind;
+    // Windows (windows/vdd.js): the driver reads its sizes when it starts: off and on again, the added monitors with it. Else missing.
+    std::function<void(std::function<void()>)> virtualRestart;
+    bool windows = false; // windows/pcscreen.js where it does otherwise
     bool touch = true; // fingers go in as fingers (in.tc); a Mac can't
     // These may be missing.
     std::function<void(const std::string &)> popup, log;
@@ -162,7 +165,7 @@ private:
   } status_;
   std::optional<Sending> sending_;
   Json stats_;
-  bool busy_ = false, live_ = false, applying_ = false, again_ = false, viewerStop_ = false;
+  bool busy_ = false, live_ = false, applying_ = false, again_ = false, viewerStop_ = false, missLogged_ = false;
   int retries_ = 0, retryTimer_ = 0, policyTimer_ = 0;
   std::shared_ptr<bool> alive_ = std::make_shared<bool>(true);
 };

@@ -63,8 +63,13 @@ void Shell::on(const Json &m) {
   const std::string &op = m["op"].s();
   Json out;
   bool answered = false;
-  if (op == "win.new") windows[m["id"].i()] = std::make_unique<Window>(*this, m);
-  else if (op == "win.gone") {
+  if (op == "win.new") {
+    Window &w = *(windows[m["id"].i()] = std::make_unique<Window>(*this, m));
+    if (unseen) w.ns().sharingType = NSWindowSharingNone;
+  } else if (op == "protect") { // Hide TwinDesk from screen shares
+    unseen = m["on"].yes();
+    for (const auto &x : windows) x.second->ns().sharingType = unseen ? NSWindowSharingNone : NSWindowSharingReadOnly;
+  } else if (op == "win.gone") {
     const auto x = windows.find(m["id"].i());
     if (x != windows.end()) {
       const auto w = std::move(x->second); // out of the list before it goes
