@@ -42,6 +42,7 @@ namespace MacShare
         uint mouseCaptureStoppedAt;
         volatile bool mouseArrivalGuard;
         Point arrivedAt; // where Stop put the pointer (the guard's reference)
+        public bool LeftUp; // the left button was let go here, and not pressed since (the real one, not our own marked ones)
         public bool HoldReturn; // DropEdge.cs is catching a file drag on the way back: it goes home with it
         readonly HashSet<uint> heldVks = new HashSet<uint>(), swallowVks = new HashSet<uint>();
         readonly Dictionary<uint, uint> swallowSeen = new Dictionary<uint, uint>(); // swallowVks: when each was last seen (#248)
@@ -237,6 +238,14 @@ namespace MacShare
             Dictionary<string, object> d = Ev("ev");
             d["ev"] = k;
             emit(d);
+        }
+
+        // A file drag crossed whose button was let go before it did (a quick throw): its drop goes over after it.
+        public void DropAfter()
+        {
+            Dictionary<string, object> k = K("k.mu");
+            k["b"] = 0;
+            Forward(k);
         }
 
         static Dictionary<string, object> K(string t)
@@ -528,6 +537,7 @@ namespace MacShare
                 if (MouseArrivalGuard.FromPark(m.pt.x, m.pt.y, parked.X, parked.Y, arrivedAt.X, arrivedAt.Y, mouseCaptureStoppedAt, now)) return (IntPtr)1;
                 if (unchecked(now - mouseCaptureStoppedAt) > MouseArrivalGuard.ParkMs) mouseArrivalGuard = false;
             }
+            if (msg == Native.WM_LBUTTONDOWN) LeftUp = false; else if (msg == Native.WM_LBUTTONUP) LeftUp = true;
             int button = ButtonOf(msg, m.mouseData);
             bool down = msg == Native.WM_LBUTTONDOWN || msg == Native.WM_RBUTTONDOWN || msg == Native.WM_MBUTTONDOWN || msg == Native.WM_XBUTTONDOWN;
             bool up = msg == Native.WM_LBUTTONUP || msg == Native.WM_RBUTTONUP || msg == Native.WM_MBUTTONUP || msg == Native.WM_XBUTTONUP;
