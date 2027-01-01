@@ -61,10 +61,10 @@ int main() {
       for (int i = 0; i < 60 && !came; ++i) {
         run(0.05);
         const auto st = capture->stats();
-        came = st.captured > had && st.encoded + st.left >= st.captured;
+        came = st.captured > had && st.sentAt >= st.newestAt; // the newest one went
       }
       const auto st = capture->stats();
-      if (!came) std::cerr << "Still, change " << k << ": " << st.captured << " captured (" << had << " before), " << st.encoded << " encoded, " << st.left << " left out " << capture->error() << '\n';
+      if (!came) std::cerr << "Still, change " << k << ": " << st.captured << " captured (" << had << " before), " << st.encoded << " encoded, " << st.left << " left out, " << st.failed << " failed " << capture->error() << '\n';
       assert(came);
       run(0.3);
     }
