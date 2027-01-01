@@ -1189,7 +1189,7 @@ What TwinDesk takes, each program's own memory added up; the `TwinDesk 4 memory`
 - What gives the pointer back when a helper is killed is a program of its own (`windows-helper/guard`), 0.5 MB; the helper does it itself where that isn't there. `test/CursorGuardTest.cs` kills helpers with both.
 - In the Windows helper, `ShellExecute` (2 MB), .NET's list of processes (1 MB) and WinRT (1 to 6 MB) stay in memory after one use: the first two aren't used at the start any more, the third still is. The guard is started with `CreateProcess` and leaves the engine's job, or a killed engine takes it along and the pointer stays hidden (`tools/memory/pointer.ps1`).
 - `windows-helper/src/Json.cs` reads and writes plain JSON itself and hands anything unusual to the Framework's, which is big and loaded only then. `test/JsonTest.cs` compares the two.
-- The pages are a program of their own on Linux, gone with the window (`docs/native-shell.md`). Not on the Mac, where WebKit's graphics program stays until macOS wants its memory.
+- The pages are a program of their own on Linux, gone with the window (`docs/shell.md`). Not on the Mac, where WebKit's graphics program stays until macOS wants its memory.
 - `giveBack()` in `app.cpp`: after the window, the start and the look for updates.
 - The engine is built for size but for `core/engine/quick.txt`. Something that has to be quick goes into that list.
 - The rest of the Windows tray is .NET itself: two helpers of about 5 and 8 MB, where an empty .NET program with a window loop takes 3.3. Under 10 MB needs the helper in C++ (13,800 lines; the mouse's part, `Inject.cs` and the hooks, alone would save about 4).
