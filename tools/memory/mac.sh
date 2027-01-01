@@ -18,5 +18,6 @@ for p in $(pgrep -f "$APP/Contents"); do echo "-- $(ps -o comm= -p $p | sed 's|.
 "$B" > /dev/null 2>&1 & sleep 30; look 'the window open'; screencapture -x mac-window.png
 osascript -e 'tell application "System Events" to tell (first process whose unix id is '$main') to click (first button of window 1 whose subrole is "AXCloseButton")' 2>&1 | tail -1
 sleep 20; look 'the window closed'; screencapture -x mac-closed.png
+"$B" > /dev/null 2>&1 & sleep 20; look 'the window open again'; screencapture -x mac-again.png
 kill $main; sleep 3; tail -20 $D/log
 echo '== the files'; du -sm "$APP"; find "$APP" -type f -size +700k -exec ls -l {} + | awk '{printf "%8.2f MB  ",$5/1048576; $1=$2=$3=$4=$5=$6=$7=$8=""; print}' | sort -rn | head -30
