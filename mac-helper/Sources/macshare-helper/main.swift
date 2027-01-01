@@ -524,9 +524,30 @@ func handle(_ line: String) {
   }
 }
 
+// The engine's second helper, beside the one with the mouse (--beside): it waits without AppKit, which takes 3.5 MB, until it's
+// told something that isn't known to go without.
+let withoutAppKit: Set<Substring> = ["ping", "permissions", "usbWatch", "notifWatch", "touchCan", "bleStart", "bleStop", "bleHold", "bleNear", "bleSend", "bleCtrl",
+                                     "blpScan", "blpLink", "blpOpen", "blpEnd", "blpSend", "blpDrop"]
+func goesWithoutAppKit(_ line: String) -> Bool {
+  guard let r = line.range(of: "\"cmd\":\"", options: .backwards) else { return false } // the engine writes it last
+  return withoutAppKit.contains(line[r.upperBound...].prefix { $0 != "\"" })
+}
+var appKit = !CommandLine.arguments.contains("--beside") // the reader's
+var besideRuns = !appKit // the main thread's
+func startAppKit() {
+  NSApplication.shared.setActivationPolicy(.prohibited)
+  besideRuns = false
+  log("with AppKit from here")
+  CFRunLoopStop(CFRunLoopGetMain())
+}
+
 DispatchQueue.global().async {
   while let line = readLine() {
     if line.isEmpty { continue }
+    if !appKit && !goesWithoutAppKit(line) {
+      appKit = true
+      DispatchQueue.main.async { startAppKit() }
+    }
     DispatchQueue.main.async { handle(line) }
   }
   DispatchQueue.main.async {
@@ -553,8 +574,10 @@ for sig in [SIGTERM, SIGINT, SIGHUP] {
   }
 }
 signal(SIGPIPE, SIG_IGN) // main closed a pipe (e.g. the audio fd): just stop writing
-NSApplication.shared.setActivationPolicy(.prohibited)
+if !besideRuns { NSApplication.shared.setActivationPolicy(.prohibited) }
 log("ready")
+if besideRuns { DispatchQueue.main.asyncAfter(deadline: .now() + 10) { malloc_zone_pressure_relief(nil, 0) } } // what starting took
+while besideRuns { autoreleasepool { _ = CFRunLoopRunInMode(.defaultMode, 600, true) } }
 NSApplication.shared.run()
 
 #if MULTI

@@ -743,10 +743,14 @@ std::string smsmanage::command(const std::string &a, const std::string &thread) 
   const auto store = [](const char *s) { return std::string("--uri content://") + s; };
   std::string does;
   if (a == "read") for (const char *s : {"sms", "mms"}) does += (does.empty() ? "" : " && ") + ("content update " + store(s) + " --bind read:i:1 --bind seen:i:1 --where \"" + where + " AND read=0\"");
-  else if (a == "unread") { // said of the newest one that came in, as the texting apps do
-    const auto id = [&](const char *s) { return "id=$(content query " + store(s) + "/inbox --projection _id --where \"" + where + "\" --sort \"date DESC\" | sed -n '1s/.*_id=\\([0-9]*\\).*/\\1/p'); "; };
-    const auto set = [&](const char *s) { return "content update " + store(s) + "/$id --bind read:i:0; "; };
-    does = id("sms") + "if [ -n \"$id\" ]; then " + set("sms") + "else " + id("mms") + "[ -n \"$id\" ] && " + set("mms") + "fi";
+  else if (a == "unread") { // said of the newest one that came in, as the texting apps do: text or picture message, by date (PR 994)
+    const auto newest = [&](const char *s, const char *v) {
+      return std::string(v) + "=$(content query " + store(s) + "/inbox --projection _id:date --where \"" + where + "\" --sort \"date DESC\" | sed -n '1s/.*_id=\\([0-9]*\\), date=\\([0-9]*\\).*/\\1 \\2/p'); ";
+    };
+    const auto set = [&](const char *s, const char *v) { return "content update " + store(s) + "/${" + v + "%% *} --bind read:i:0; "; };
+    // A text's date is milliseconds, a picture message's seconds. Compared in seconds: Android's shell counts in 32 bits.
+    does = newest("sms", "s") + newest("mms", "m") + "sd=${s##* }; sd=${sd%???}; if [ -n \"$m\" ] && { [ -z \"$s\" ] || [ \"${m##* }\" -gt \"${sd:-0}\" ]; }; then " + set("mms", "m")
+         + "elif [ -n \"$s\" ]; then " + set("sms", "s") + "fi";
   } else if (a == "delete") for (const char *s : {"sms", "mms"}) does += (does.empty() ? "" : " && ") + ("content delete " + store(s) + " --where \"" + where + "\"");
   else return "";
   // Done is what the phone's store says after, not that the command ran.
@@ -783,7 +787,7 @@ struct Collect : std::enable_shared_from_this<Collect> {
   double before = 0;
   int page = 0, read = 0;
   std::string id;
-  std::set<std::string> seen;
+  std::map<std::string, int> seen; // what's kept, and how many times: its id, or all of it when it has none
   std::vector<Json> kept; // of this conversation
 
   static Json item(const Json &m) {
@@ -814,19 +818,24 @@ struct Collect : std::enable_shared_from_this<Collect> {
     ask(Json{{"t", "sms.thread"}, {"id", id}, {"before", before}, {"n", kPage}}, "sms.thread", [id = id, before = before](const Json &m) { return js::str(m["id"]) == id && number(m["before"]) == before; }, &Collect::paged);
   }
   // The next page is asked from just after this one's oldest time, not from it: those that share that time (an MMS's is whole seconds)
-  // would be left out. The ones already kept come again, and go by their id. A page with nothing new ends it.
+  // would be left out. The ones already kept come again, and go by their id; without one, by what they hold, and two that are the same stay
+  // two (PR 996). A page with nothing new ends it.
+  static std::string keyOf(const Json &m) { return m["id"] ? "id:" + m["id"].s() : m.text(); }
   void paged(const Json &a) {
     const Json &items = a["items"];
     std::vector<Json> fresh;
     double oldest = 0;
     bool any = false;
+    std::map<std::string, int> again = seen;
     for (const Json &m : items.list()) {
       Json o = item(m);
       const double t = number(m["at"]);
       oldest = any ? std::min(oldest, t) : t, any = true;
-      if (!o["id"] || !seen.count(o["id"].s())) fresh.push_back(std::move(o));
+      if (const auto x = again.find(keyOf(o)); x != again.end() && x->second > 0) {
+        if (!o["id"]) x->second--;
+      } else fresh.push_back(std::move(o));
     }
-    for (const Json &m : fresh) if (m["id"]) seen.insert(m["id"].s());
+    for (const Json &m : fresh) seen[keyOf(m)]++;
     kept.insert(kept.begin(), fresh.begin(), fresh.end());
     if (js::truthy(a["more"]) && any && !fresh.empty() && oldest + 1 != before && ++page < kPages) return before = oldest + 1, more();
     std::stable_sort(kept.begin(), kept.end(), [](const Json &x, const Json &y) { return x["at"].num() < y["at"].num(); });

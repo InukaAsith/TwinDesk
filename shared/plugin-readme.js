@@ -46,6 +46,7 @@ window.PluginReadme = (md) => {
     const first = item.exec(l);
     if (first) {
       const list = el(/\d/.test(first[2]) ? 'ol' : 'ul');
+      if (list.tagName === 'OL') list.start = parseInt(first[2], 10); // a list that starts at 3 stays 3
       while (i < lines.length) {
         const m = item.exec(lines[i]);
         if (!m) break;

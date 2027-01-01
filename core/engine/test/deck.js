@@ -27,6 +27,24 @@ const stand = (file, x) => { const p = require.resolve(SHARED + file); require.c
 stand('obs.js', { Obs: class { state() { return ask('obsState'); } run(what, name) { return ask('obsRun', { what, name: name || '' }); } close() {} }, seal: (v) => 'plain:' + v, unseal: () => '', DEFAULT_PORT: 4455 });
 stand('deck-agents.js', { Agents: () => (o) => ask('agents', o), build: (repo, branch) => ask('build', { repo, branch }) });
 const { startDeck, Deck } = require(SHARED + 'deck.js');
+// Different on purpose (#686): a slider at rest has the levels told again, 300 ms after its last gap.
+Deck.prototype._slide = function (id, s, a, value) {
+  s.value = Math.max(0, Math.min(1, value));
+  if (s.busy) return;
+  const go = () => {
+    const v = s.value;
+    s.value = undefined, s.busy = true;
+    this.level(a, v).catch(() => {}).finally(() => {
+      s.timer = setTimeout(() => {
+        s.timer = null, s.busy = false;
+        if (s.value !== undefined) return go();
+        clearTimeout(this.rest);
+        this.rest = setTimeout(() => { if (Deck.all.has(this)) this.pushState().catch(() => {}); }, 300);
+      }, 60);
+    });
+  };
+  go();
+};
 const sys = {
   caps: () => w.caps, displays: () => w.displays, perf: (st) => ({ cpu: st.cpu || 0 }), winKeys: (k) => ({ min: ['MetaLeft', 'KeyH'], left: ['MetaLeft', 'ArrowLeft'] }[k] || null),
   volume: (o) => ask('volume', o), setDefault: (id, input) => ask('setDefault', { id, input }), mixSet: (o) => ask('mixSet', o), spotify: (o) => ask('spotify', o),

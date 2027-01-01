@@ -101,7 +101,7 @@ public:
   const Json &surface() const { return surface_; } // {name} of the device with a Deck, or null
   static bool ours(const std::string &t) { return t.compare(0, 5, "deck.") == 0; }
 
-  static constexpr int kRunGap = 40, kSetGap = 60, kArrangeWait = 400;
+  static constexpr int kRunGap = 40, kSetGap = 60, kRest = 300, kArrangeWait = 400;
 
 private:
   friend class Decks;
@@ -149,6 +149,7 @@ private:
   Json surface_;
   bool asked_ = false, busy_ = false, winsBusy_ = false;
   std::map<std::string, Slide> slides_;
+  int rest_ = 0; // all of them at rest: the levels are told again
   std::shared_ptr<bool> alive_ = std::make_shared<bool>(true);
 };
 

@@ -333,7 +333,7 @@ void DevLocal::ring(bool on) {
     if (onStop) onStop();
   });
   pop(true);
-  timer_ = clock_.after(120000, [this] { timer_ = 0, ring(false); });
+  timer_ = clock_.after(120000, [this] { timer_ = 0, stopRinging(); }); // the one that rang is told
 }
 void DevLocal::stopRinging() {
   ring(false);

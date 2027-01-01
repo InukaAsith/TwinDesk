@@ -29,7 +29,7 @@ if (process.argv[2] === '--away') {
   console.log(`${Object.keys(put).length - kept} files of the old app taken away`);
 } else {
   let from = process.argv[2];
-  if (!from) git('fetch', '-q', '--depth=1', 'origin', 'old-app'), from = line('rev-parse', 'FETCH_HEAD');
+  if (!from) git('fetch', '-q', ...(line('rev-parse', '--is-shallow-repository') === 'true' ? ['--depth=1'] : []), 'origin', 'old-app'), from = line('rev-parse', 'FETCH_HEAD');
   const tracked = new Set(String(git('ls-files', '-z')).split('\0'));
   const want = String(git('ls-tree', '-r', '-z', from, '--', ...FOLDERS)).split('\0').filter(Boolean).map((l) => /^(\d+) (\w+) (\w+)\t([^]*)$/.exec(l)).map((m) => m && [...m.slice(0, 4), now(m[4])]).filter((m) => m && m[2] === 'blob' && m[1] !== '120000' && !tracked.has(m[4]) && !fs.existsSync(m[4]));
   const all = want.length && cp.execFileSync('git', ['cat-file', '--batch'], { input: want.map((m) => m[3]).join('\n') + '\n', maxBuffer: 1 << 30 });

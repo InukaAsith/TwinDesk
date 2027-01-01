@@ -2,6 +2,7 @@
 // One window with a page in it: node/electron.js's BrowserWindow.
 #pragma once
 #include "behind.h"
+#include "drawn.h"
 #include "shell.h"
 #include <WebView2.h>
 
@@ -74,6 +75,7 @@ private:
   int minW_ = 0, minH_ = 0, maxW_ = 0, maxH_ = 0;
   std::vector<Rect> shape_;
   std::unique_ptr<Behind> behind_; // a plugin's
+  std::unique_ptr<Drawn> drawn_;   // no page: a plugin draws it
   bool low_ = false;               // on the desktop, under every window
   WINDOWPLACEMENT before_{}; // full screen
   LONG_PTR beforeStyle_ = 0;

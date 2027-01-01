@@ -251,6 +251,7 @@ void Updates::fetchFile(std::function<void(const std::string *)> then) {
   self_->download(d, [this, alive = alive_](double f) { if (*alive) set({{"progress", f}}); }, [this, alive = alive_, from, then](const std::string &file, const std::string &error) {
     if (!*alive) return;
     if (!error.empty()) return then(&error);
+    if (!installable() || js::str(status_["download"]["url"]) != from) return file_.clear(), set({{"stage", ""}, {"progress", 0}}); // taken back, or a newer one, meanwhile
     file_ = file, fileFor_ = from;
     set({{"stage", "ready"}, {"progress", 1}});
     then(nullptr);

@@ -72,20 +72,26 @@ async function testMode(mode) {
     await win.loadFile(path.join(dir, 'app.html'), { query: { language: 'en' } });
     for (let i = 0; i < 100 && !(await read('!!UI.state')); i++) await delay(30);
     await delay(300);
-    assert.ok(await read(`(() => { const r = [...document.querySelectorAll('#page-connection .row')].find((x) => x.textContent.includes('Connect an Android phone or tablet')); const b = r && r.querySelector('button'); if (b) b.click(); return !!b; })()`), `${mode}: the Connection page opens it`);
+    await read(`document.querySelector('#page-connection .cx-big button').click()`);
+    await until(/^Connect device/);
+    assert.deepStrictEqual(await read(`[...document.querySelectorAll('.cx-tile')].map((b) => b.dataset.kind)`), ['pc', 'ios', 'android', 'web'], `${mode}: what to connect`);
+    await read(`[...document.querySelectorAll('.cx-way button')][1].click()`);
+    assert.ok(await shown('.cx-tail'), `${mode}: Tailscale's two steps`);
+    await read(`[...document.querySelectorAll('.cx-way button')][0].click()`);
+    await read(`document.querySelector('.cx-tile[data-kind=android]').click()`);
     await until(/^Connect an Android/);
     await shot('1-check');
     await click('Continue');
     await until(/^Scan with your phone/);
     await delay(300);
     assert.ok(await shown('.im-qr canvas'), `${mode}: the pairing code`);
-    assert.deepStrictEqual(await read('[...document.querySelectorAll(".im-near button")].map((b) => b.textContent)'), ['Pixel'], `${mode}: the Android phone near, not the iPhone`);
+    assert.deepStrictEqual(await read('[...document.querySelectorAll(".im-near .row .label")].map((b) => b.textContent)'), ['Pixel'], `${mode}: the Android phone near, not the iPhone`);
     await shot('2-pair');
     await click('TwinDesk isn’t on the phone yet?');
     await until(/^Get TwinDesk/);
     await shot('3-get');
     await click('Show the pairing code');
-    await click('Pixel');
+    await read(`document.querySelector('.im-near button[data-dev=ph]').click()`);
     assert.deepStrictEqual(did.pop(), ['connectPhone', 'ph']);
 
     // In session: how much, then wireless debugging.

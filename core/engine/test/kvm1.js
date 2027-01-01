@@ -138,7 +138,14 @@ function make(o) {
     ble: (on) => { if (cur) cur.transport = on ? 'ble' : 'ip'; bus.emit('transport'); },
     settings: (v) => { if (mac) { const was = settings.kvm; settings = v; kvm.settingsChanged(was); } else { Object.assign(settings, v); kvm.applyConfig(); } },
     config: () => (mac ? kvm.config() : kvm.applyConfig()),
-    msg: (m) => bus.emit(mac ? `t:${m.t}` : m.t, m),
+    msg: (m) => {
+      if (!mac || m.t !== 'kvm.home') return bus.emit(mac ? `t:${m.t}` : m.t, m);
+      // Different on purpose: the Caps Lock comes home too, as it's asked for once the crossing is over; today's asks before.
+      const caps = kvm.caps, expect = caps.expect;
+      caps.expect = () => {};
+      try { bus.emit('t:kvm.home', m); } finally { caps.expect = expect; }
+      if (kvm.mode === 'home') caps.expect();
+    },
     ready: () => helper.emit('ready'), exit: () => helper.emit('exit'),
     shared: (on) => kvm.setShared(on), linked: (on) => kvm.setLinked(on), locked: (on) => kvm.setLocked(on), toggle: () => kvm.toggleLock(),
     portals: (v, id) => { // the Mac's page does it itself (ipc.js), the same

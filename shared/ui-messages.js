@@ -7,6 +7,7 @@
 'use strict';
 
 (() => {
+  const searchText = (v) => String(v || '').toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g, '');
   const tr = (text, vars) => window.I18n ? window.I18n.t(text, vars)
     : text.replace(/\{(\w+)\}/g, (m, k) => vars && Object.prototype.hasOwnProperty.call(vars, k) ? String(vars[k]) : m);
 
@@ -102,10 +103,10 @@ UI.tab({
     };
     // Search: one box over each list, for names, numbers and the last message.
     let query = '';
-    const matches = (...texts) => !query || texts.some((x) => String(x || '').toLowerCase().includes(query));
+    const matches = (...texts) => !query || texts.some((x) => searchText(x).includes(query));
     const searchBox = (onInput) => {
       const i = el('input', { type: 'search', class: 'hub-input hub-search', placeholder: tr('Search'), spellcheck: false, attrs: { 'aria-label': tr('Search conversations') } });
-      i.addEventListener('input', () => { query = i.value.trim().toLowerCase(); for (const b of boxes) if (b !== i) b.value = i.value; onInput(); });
+      i.addEventListener('input', () => { query = searchText(i.value.trim()); for (const b of boxes) if (b !== i) b.value = i.value; onInput(); });
       boxes.push(i);
       return i;
     };
@@ -664,7 +665,7 @@ if (UI.api.ancsDo) UI.tab({
     let which = 'all';
     let query = '';
     const search = el('input', { type: 'search', class: 'hub-input hub-search', placeholder: tr('Search'), spellcheck: false, attrs: { 'aria-label': tr('Search conversations') } });
-    search.oninput = () => { query = search.value.trim().toLowerCase(); paint(); };
+    search.oninput = () => { query = searchText(search.value.trim()); paint(); };
     const pills = UI.segmented([{ value: 'all', label: tr('All') }, { value: 'sms', label: tr('Texts') }, { value: 'chat', label: tr('Chats') }], (v) => { which = v; pills.set(v); paint(); });
     pills.set('all');
     const clear = UI.button(tr('Clear'), () => { open = null; send({ do: 'clear', what: 'texts' }); }, 'small grow');
@@ -713,7 +714,7 @@ if (UI.api.ancsDo) UI.tab({
 
     const appOf = (x) => (x.sms ? tr('Text message') : x.appName || x.app.split('.').pop());
     function paint() {
-      const rows = threads.filter((x) => (which === 'all' || (which === 'sms') === x.sms) && (!query || x.name.toLowerCase().includes(query) || x.items.some((m) => m.text.toLowerCase().includes(query))));
+      const rows = threads.filter((x) => (which === 'all' || (which === 'sms') === x.sms) && (!query || searchText(x.name).includes(query) || x.items.some((m) => searchText(m.text).includes(query))));
       list.replaceChildren(...rows.map((x) => {
         const last = x.items[x.items.length - 1];
         const b = el('button', { class: `hub-thread${x.key === open ? ' active' : ''}${x.unread ? ' unread' : ''}`, attrs: { 'data-literal': '' } }, [UI.avatar(x.name), el('span', { class: 'hub-thread-text' }, [

@@ -916,6 +916,8 @@ private fun TileView(d: Deck, t: JSONObject, cw: Dp, ch: Dp, gap: Dp, editing: B
     val icon = deckIcon(t)
     val slider = a.optString("k") == "slider" && !editing && runs
     var drag by remember(id) { mutableStateOf<Float?>(null) }
+    var let by remember(id) { mutableStateOf(0) } // let go of: what was set stays until the computer has said its level (#686)
+    LaunchedEffect(let) { if (let > 0) { delay(1000); drag = null } }
     val value = drag ?: level(a, d.state)
     Box(
         Modifier.offset(x = (cw + gap) * t.optInt("x"), y = (ch + gap) * t.optInt("y"))
@@ -926,11 +928,11 @@ private fun TileView(d: Deck, t: JSONObject, cw: Dp, ch: Dp, gap: Dp, editing: B
             .then(if (slider) Modifier.pointerInput(id) {
                 val at = { x: Float -> (x / size.width.coerceAtLeast(1)).coerceIn(0f, 1f) }
                 detectHorizontalDragGestures(
-                    onDragStart = { o -> val v = at(o.x); drag = v; d.set(id, v) },
-                    onDragEnd = { drag = null }, onDragCancel = { drag = null },
+                    onDragStart = { o -> val v = at(o.x); let = 0; drag = v; d.set(id, v) },
+                    onDragEnd = { let++ }, onDragCancel = { let++ },
                 ) { ch, _ -> ch.consume(); val v = at(ch.position.x); drag = v; d.set(id, v) }
             }.pointerInput(id + "tap") {
-                detectTapGestures { o -> d.set(id, (o.x / size.width).coerceIn(0f, 1f)); drag = null }
+                detectTapGestures { o -> val v = (o.x / size.width).coerceIn(0f, 1f); d.set(id, v); drag = v; let++ }
             } else Modifier.clickable(onClick = onTap))
             .padding(if (w == 1 && h == 1) 6.dp else 12.dp),
     ) {
