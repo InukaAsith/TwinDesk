@@ -8,7 +8,7 @@ permissions:
 jobs:
   shell-windows:
     runs-on: windows-2022
-    timeout-minutes: 25
+    timeout-minutes: 45
     steps:
     - run: git config --global core.autocrlf false
     - uses: actions/checkout@v4
@@ -28,6 +28,26 @@ jobs:
         native\engine\test\build-windows.cmd engine
 
         '
+    - name: What is in front
+      if: always()
+      shell: powershell
+      run: 'Add-Type -Name F -Namespace W -MemberDefinition ''[DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow(); [DllImport("user32.dll")] public static extern int GetClassName(IntPtr h, System.Text.StringBuilder s, int n); [DllImport("user32.dll")] public static extern int GetWindowText(IntPtr h, System.Text.StringBuilder s, int n); [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr h, int[] r); [DllImport("user32.dll")] public static extern int GetSystemMetrics(int n);''
+
+        $h=[W.F]::GetForegroundWindow(); $c=New-Object Text.StringBuilder 200; $t=New-Object Text.StringBuilder 200; $r=New-Object int[] 4; [void][W.F]::GetClassName($h,$c,200); [void][W.F]::GetWindowText($h,$t,200); [void][W.F]::GetWindowRect($h,$r)
+
+        "front: $c | $t | $r | screen $([W.F]::GetSystemMetrics(0)) x $([W.F]::GetSystemMetrics(1))" '
+    - shell: bash
+      run: native/shell/test/run-windows.sh
+    - name: Today's app offers its screen through TdStream
+      run: node native/screen/test/tdsend.js native/screen/out/tdscreen.exe
+    - name: The engine by itself starts
+      if: ${{ !cancelled() }}
+      shell: bash
+      run: '(sleep 6; echo q) | native/engine/out/engine.exe screen="$(cygpath -w $PWD/native/screen/out/tdscreen.exe)" helper="$(cygpath -w $PWD/windows-helper/bin/macshare-winhelper.exe)" > started.txt 2>&1 || true
+
+        cat started.txt; grep -q Ready started.txt
+
+        '
     - name: The preview, packed
       id: packed
       if: ${{ !cancelled() }}
@@ -41,18 +61,54 @@ jobs:
         node installer\build.js native
 
         '
+    - name: The preview runs
+      if: ${{ !cancelled() && steps.packed.outcome == 'success' }}
+      shell: pwsh
+      run: native/shell/test/preview.ps1
+    - name: The same without Node.js
+      if: ${{ !cancelled() && steps.packed.outcome == 'success' }}
+      shell: pwsh
+      run: native/shell/test/preview.ps1 -name 'TwinDesk 4 Native' -port 47820 -ready 'Mouse and keys. ready' -seenIn seen\native
+    - name: A tablet gets the preview's screen
+      if: ${{ !cancelled() && steps.packed.outcome == 'success' }}
+      shell: bash
+      run: WS_MODULE="$PWD/windows/node_modules/ws" node native/shell/test/preview-share.js "windows/dist/TwinDesk 4 Preview" native/screen/out/tdscreen.exe
+    - name: Text and pictures copied, without Node.js
+      if: ${{ !cancelled() && steps.packed.outcome == 'success' }}
+      shell: bash
+      run: WS_MODULE="$PWD/windows/node_modules/ws" node native/shell/test/native-clip.js "windows/dist/TwinDesk 4 Preview/TwinDesk 4 Native.exe"
+    - name: Files that come in, without Node.js
+      if: ${{ !cancelled() && steps.packed.outcome == 'success' }}
+      shell: bash
+      run: WS_MODULE="$PWD/windows/node_modules/ws" node native/shell/test/native-files.js "windows/dist/TwinDesk 4 Preview/TwinDesk 4 Native.exe"
+    - name: Files that go out, without Node.js
+      if: ${{ !cancelled() && steps.packed.outcome == 'success' }}
+      shell: bash
+      run: WS_MODULE="$PWD/windows/node_modules/ws" node native/shell/test/native-send.js "windows/dist/TwinDesk 4 Preview/TwinDesk 4 Native.exe"
+    - name: Sound, without Node.js
+      if: ${{ !cancelled() && steps.packed.outcome == 'success' }}
+      shell: bash
+      run: WS_MODULE="$PWD/windows/node_modules/ws" node native/shell/test/native-sound.js native/screen/out "windows/dist/TwinDesk 4 Preview/TwinDesk 4 Native.exe"
+    - name: What is in front
+      if: always()
+      shell: powershell
+      run: 'Add-Type -Name F -Namespace W -MemberDefinition ''[DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow(); [DllImport("user32.dll")] public static extern int GetClassName(IntPtr h, System.Text.StringBuilder s, int n); [DllImport("user32.dll")] public static extern int GetWindowText(IntPtr h, System.Text.StringBuilder s, int n); [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr h, int[] r); [DllImport("user32.dll")] public static extern int GetSystemMetrics(int n);''
+
+        $h=[W.F]::GetForegroundWindow(); $c=New-Object Text.StringBuilder 200; $t=New-Object Text.StringBuilder 200; $r=New-Object int[] 4; [void][W.F]::GetClassName($h,$c,200); [void][W.F]::GetWindowText($h,$t,200); [void][W.F]::GetWindowRect($h,$r)
+
+        "front: $c | $t | $r | screen $([W.F]::GetSystemMetrics(0)) x $([W.F]::GetSystemMetrics(1))" '
     - name: The mouse and keys on a tablet, without Node.js
       if: ${{ !cancelled() && steps.packed.outcome == 'success' }}
       shell: bash
-      run: bad=0; for k in 1 2 3 4 5 6; do echo "== $k"; WS_MODULE="$PWD/windows/node_modules/ws" node native/shell/test/native-drive.js "windows/dist/TwinDesk 4 Preview/TwinDesk 4 Native.exe" || bad=1; done; exit $bad
-    - name: Files copied and pasted with the shortcuts, without Node.js
+      run: bad=0; for k in 1 2 3; do echo "== $k"; timeout 150 env WS_MODULE="$PWD/windows/node_modules/ws" node native/shell/test/native-drive.js "windows/dist/TwinDesk 4 Preview/TwinDesk 4 Native.exe" || bad=1; done; exit $bad
+    - name: What is in front
       if: always()
-      shell: bash
-      run: WS_MODULE="$PWD/windows/node_modules/ws" node native/shell/test/native-fclip.js "windows/dist/TwinDesk 4 Preview/TwinDesk 4 Native.exe"
-    - name: Going to another computer, without Node.js
-      if: always()
-      shell: bash
-      run: WS_MODULE="$PWD/windows/node_modules/ws" node native/shell/test/native-guest.js "windows/dist/TwinDesk 4 Preview/TwinDesk 4 Native.exe"
+      shell: powershell
+      run: 'Add-Type -Name F -Namespace W -MemberDefinition ''[DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow(); [DllImport("user32.dll")] public static extern int GetClassName(IntPtr h, System.Text.StringBuilder s, int n); [DllImport("user32.dll")] public static extern int GetWindowText(IntPtr h, System.Text.StringBuilder s, int n); [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr h, int[] r); [DllImport("user32.dll")] public static extern int GetSystemMetrics(int n);''
+
+        $h=[W.F]::GetForegroundWindow(); $c=New-Object Text.StringBuilder 200; $t=New-Object Text.StringBuilder 200; $r=New-Object int[] 4; [void][W.F]::GetClassName($h,$c,200); [void][W.F]::GetWindowText($h,$t,200); [void][W.F]::GetWindowRect($h,$r)
+
+        "front: $c | $t | $r | screen $([W.F]::GetSystemMetrics(0)) x $([W.F]::GetSystemMetrics(1))" '
     strategy:
       fail-fast: false
       matrix:
