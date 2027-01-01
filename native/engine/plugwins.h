@@ -63,7 +63,7 @@ private:
   void shows(const OneP &x, bool on, bool focus = false);
   void appear(const OneP &x);
   void gone(const OneP &x);
-  Json near(const Json &p) const; // the display a point is on, or the nearest
+  Json nearest(const Json &p) const; // the display a point is on, or the nearest
   Pages::Box at(const One &x, const Json &pointer) const;
   void put(const OneP &x);
   void cursor(std::function<void(const Json &)> fn);

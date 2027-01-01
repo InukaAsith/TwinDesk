@@ -30,7 +30,15 @@ AppDebug::AppDebug(AppPart part, Hooks h) : p_(std::move(part)), h_(std::move(h)
 #else
   s.platform = "linux", s.wayland = wayland();
 #endif
-  s.version = h_.version, s.exe = h_.exe, s.data = p_.data, s.name = h_.name, s.edition = [] { return "standard"; };
+  s.version = h_.version, s.exe = h_.exe, s.data = p_.data, s.name = h_.name, s.edition = [full = h_.fullKvm != nullptr] { return full ? "fullkvm" : "standard"; };
+  if (AppFullKvm *const k = h_.fullKvm) {
+    s.serviceFiles = [k](auto done) { k->logs(std::move(done)); };
+    s.serviceRead = [k](const std::string &file, double from, double len, DebugDone done) {
+      if (file.rfind("service", 0) != 0) return done({Json(), "", "no such log"});
+      k->log(file, from, len, std::move(done));
+    };
+    s.fullkvm = [k](auto done) { k->state([done](const Json &v) { done(v, ""); }); };
+  }
   s.peers = [&hub] {
     std::vector<DebugLocal::Peer> l;
     const Json all = hub.peers(true);
@@ -67,6 +75,7 @@ AppDebug::AppDebug(AppPart part, Hooks h) : p_(std::move(part)), h_(std::move(h)
   local_->part("peers", [&hub] { return hub.peers(true); });
   local_->part("quiet", [this] { return h_.quiet.state(); });
   local_->part("kvm", h_.kvm);
+  if (AppFullKvm *const k = h_.fullKvm) local_->part("fullkvm", DebugLocal::Part([k](const std::function<void(Json)> &done) { k->state(done); }));
 
   DebugDesk::Hooks d;
   d.mesh.send = p_.to;

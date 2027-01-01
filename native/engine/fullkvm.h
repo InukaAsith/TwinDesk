@@ -31,6 +31,7 @@ public:
   struct Options {
     bool windows = false;
     std::string program; // Linux: the service's (twindesk-fullkvmd); Windows: our own, the one the service lets in
+    std::string machine; // Windows: what runs at the login screen (machine.cpp)
     std::string appImage;
     std::string app;     // the app's folder: linux/, windows/
     std::string script;  // Linux: install.sh of the native app

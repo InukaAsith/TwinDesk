@@ -2,6 +2,7 @@
 // Debug (General › Debug) in TwinDesk without Node.js, with several devices: this computer's tools (debuglocal.h), asking any device of
 // the mesh and answering those that are let in (debugdesk.h), and the other devices' logs, copied here (peerlogs.h).
 #pragma once
+#include "appfullkvm.h"
 #include "appandroid.h"
 #include "appseveral.h"
 #include "debugdesk.h"
@@ -25,6 +26,7 @@ public:
     std::function<AppAndroid *(const std::string &id)> phone; // an Android phone that's connected here
     std::function<void()> relaunch;
     std::function<void(const std::string &path)> reveal;
+    AppFullKvm *fullKvm = nullptr; // that edition only
   };
   AppDebug(AppPart part, Hooks h);
   ~AppDebug();

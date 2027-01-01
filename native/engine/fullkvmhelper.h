@@ -22,6 +22,7 @@ public:
   void request(const std::string &cmd, Json args, Reply done, int ms = kRequestMs) override;
   void serviceLog(const std::string &file, const Json &from, const Json &len, Reply done); // Debug › Logs › Full KVM service: {size, from, data}
   SvcLink *service() { return svc_.get(); }
+  std::function<void(bool on, const std::string &version)> onService; // the service came, went or said its version. May be missing
 
 protected:
   void ready() override;                                       // ours
@@ -32,6 +33,7 @@ protected:
 
 private:
   void exit();
+  void tell() { if (onService) onService(viaService(), svc_->version()); }
   void quiet();
   void strip(const std::function<void(Json &)> &change);
   void follow(const std::string &cmd, const Json &args);

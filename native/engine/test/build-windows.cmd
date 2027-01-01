@@ -24,6 +24,9 @@ set e=%e% clipact modules
 set e=%e% btaudio
 set e=%e% ownsound
 set e=%e% mic appmic
+set e=%e% appfullkvm
+set e=%e% plugstream
+set e=%e% plugwins
 set e=%e% rezume rzlive rzshelf apprezume
 set e=%e% sysapps appsysapps
 set e=%e% meshmgr appmeshmgr
@@ -60,6 +63,7 @@ for %%f in (small) do set list=!list! test\%%f.cpp
 for %%f in (btaudio) do set list=!list! test\%%f.cpp
 for %%f in (ownsound) do set list=!list! test\%%f.cpp
 for %%f in (mic) do set list=!list! test\%%f.cpp
+for %%f in (plugstream) do set list=!list! test\%%f.cpp
 for %%f in (rezume) do set list=!list! test\%%f.cpp
 for %%f in (rzpick) do set list=!list! test\%%f.cpp
 for %%f in (sysapps) do set list=!list! test\%%f.cpp
@@ -101,6 +105,9 @@ for %%p in (ownsound:ownsound) do for /f "tokens=1,2 delims=:" %%a in ("%%p") do
   link /nologo /MANIFEST:NO /OUT:out\%%b-test.exe out\t\%%a.obj out\t\binmode.obj out\engine.res out\engine.lib %libs% || exit /b 1
 )
 for %%p in (mic:mic) do for /f "tokens=1,2 delims=:" %%a in ("%%p") do (
+  link /nologo /MANIFEST:NO /OUT:out\%%b-test.exe out\t\%%a.obj out\t\binmode.obj out\engine.res out\engine.lib %libs% || exit /b 1
+)
+for %%p in (plugstream:plugstream) do for /f "tokens=1,2 delims=:" %%a in ("%%p") do (
   link /nologo /MANIFEST:NO /OUT:out\%%b-test.exe out\t\%%a.obj out\t\binmode.obj out\engine.res out\engine.lib %libs% || exit /b 1
 )
 for %%p in (rezume:rezume) do for /f "tokens=1,2 delims=:" %%a in ("%%p") do (

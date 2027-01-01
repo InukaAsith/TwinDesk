@@ -124,6 +124,7 @@ void SvcLink::said(const Json &m) {
     if (onReady) onReady();
   } else if (event.is("serviceVersion")) {
     version_ = m["version"].s();
+    if (onVersion) onVersion();
   } else if (js::truthy(event)) {
     if (onEvent && event.kind() == Json::String) onEvent(event.s(), m);
   } else if (m["id"].kind() == Json::Number) {
