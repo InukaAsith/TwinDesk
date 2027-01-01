@@ -72,7 +72,7 @@ IosRun IosRun::real(Loop &loop) {
   IosRun r;
   r.start = [&loop](std::vector<std::string> command, Heard h) -> std::shared_ptr<One> {
     Program::Options o;
-    o.input = "", o.hold = true, o.out = std::move(h.out), o.err = std::move(h.err), o.flow = true;
+    o.input.emplace(), o.hold = true, o.out = std::move(h.out), o.err = std::move(h.err), o.flow = true;
     auto one = std::make_shared<Real>();
     one->p = std::make_unique<Program>(loop, command, std::move(o), [done = std::move(h.done)](const Program::Result &r) {
       done(r.code, r.code == -1 && r.err.compare(0, 14, "Command failed") ? r.err : "");
