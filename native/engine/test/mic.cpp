@@ -22,7 +22,7 @@ int main() {
       Mic::Hooks h;
       h.cfg = [&] { return cfg; };
       h.connected = [&, with] { return !with().empty(); };
-      h.send = [&, with](const Json &m) { route ? void(route->send(m)) : w->say({"send", "a", m}); };
+      h.send = [&](const Json &m) { route ? void(route->send(m)) : w->say({"send", "a", m}); };
       h.ice = [&, with] { return with().empty() ? Json() : Json{{"to", with()}}; };
       h.change = [] {};
       h.open = [&] { w->say({"open"}); };
