@@ -4,12 +4,12 @@ name: TwinDesk 4 memory
 on:
   workflow_dispatch:
   push:
-    paths: ['tools/memory/*.ps1', 'tools/memory/mac.sh', '!tools/memory/look*', '.github/workflows/native-memory.yml']
+    paths: ['tools/memory/**', '.github/workflows/native-memory.yml']
 permissions:
   contents: read
   actions: read
 env:
-  RUN: 53148681725
+  RUN: 53186352801
 jobs:
   helper: # it builds, its JSON is the Framework's, and its pointer comes back
     runs-on: windows-2022
@@ -67,8 +67,10 @@ jobs:
           gh run download $env:RUN -n TwinDesk-4-Windows-Installer -D new
           Start-Process (Get-ChildItem new/*.exe).FullName -ArgumentList '/S' -Wait
           Get-Process | Where-Object { $_.Path -like "$env:ProgramFiles\TwinDesk\*" } | Stop-Process -Force; Start-Sleep 2
+          tools/memory/pointer.ps1 -Say
           Copy-Item over/* "$env:ProgramFiles\TwinDesk" -Recurse -Force
-          tools/memory/windows.ps1 -Try
+          tools/memory/pointer.ps1
+          tools/memory/windows.ps1
           Get-Content "$env:APPDATA/MacShare/logs/TwinDesk.log" -Tail 40
       - if: always()
         uses: actions/upload-artifact@v4
@@ -81,7 +83,8 @@ jobs:
       - uses: actions/checkout@v4
       - run: native/build-app-mac.sh
       - run: native/shell/test/run-mac.sh
-      - run: tools/memory/mac.sh "$PWD/native/shell/out/TwinDesk.app"
+      - env: { TOLD: 1 }
+        run: tools/memory/mac.sh "$PWD/native/shell/out/TwinDesk.app"
       - if: always()
         uses: actions/upload-artifact@v4
         with: { name: pictures-mac, path: '*.png', retention-days: 5 }
