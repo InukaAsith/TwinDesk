@@ -227,7 +227,8 @@
   let open = null;
   // at: '' from the start, 'bluetooth' the Bluetooth part alone.
   // again: pair it over Bluetooth even with one paired here already. alone: without the TwinDesk app there.
-  function connect(at = '', again = false, alone = false) {
+  // tail: through Tailscale. back: where Back goes from the first step (shared/ui-connect.js).
+  function connect(at = '', again = false, alone = false, { tail = false, back: from = null } = {}) {
     if (open) return;
     const ORDER = at === 'bluetooth' ? ['bluetooth', 'done'] : ['check', 'pair', 'choose', 'bluetooth', 'done'];
     let step = ORDER[0];
@@ -255,13 +256,14 @@
     // Pair: the code, and the question when the phone has scanned it.
     const qr = qrBox();
     const pairSteps = el('ol', { class: 'im-ol' }, [
-      t('Connect the iPhone to the same Wi-Fi as {computer}.', { computer: here() }),
+      tail ? t('Turn on Tailscale on the phone, signed in to the same account as {computer}.', { computer: here() }) : t('Connect the iPhone to the same Wi-Fi as {computer}.', { computer: here() }),
       t('Open the iPhone’s camera, or TwinDesk › Scan QR code, and point it at this code.'),
       t('Open the link it finds, then click Allow here.'),
     ].map((x) => el('li', { text: x })));
     const install = el('button', { class: 'im-link', text: t('TwinDesk isn’t on the iPhone yet?'), attrs: { type: 'button' } });
     install.onclick = () => { close(); try { localStorage.setItem('td.tab.iossign', 'install'); } catch (_) { /* the page's first tab */ } UI.go('iossign'); if (page) page.show('install'); };
-    const pairView = el('div', { class: 'im-pair' }, [qr.el, el('div', { class: 'im-pair-text' }, [pairSteps, install])]);
+    const nearBy = UI.connect ? UI.connect.near((d) => d.os === 'ios') : null;
+    const pairView = el('div', {}, [el('div', { class: 'im-pair' }, [qr.el, el('div', { class: 'im-pair-text' }, [pairSteps, install])]), nearBy && nearBy.el]);
     const askWho = el('div', { class: 'label' });
     const askCode = el('span', { class: 'code' });
     const yes = UI.button(t('Allow'), () => press('pair-match', 'pair-allow'), 'primary');
@@ -433,6 +435,7 @@
           say(t('Is this your iPhone?'), t('Allow it to connect to {computer}.', { computer: here() }));
         } else {
           put('pair', pairView);
+          if (nearBy) nearBy.paint(s);
           say(t('Scan with the iPhone'), s.pairing ? t('Pairing…') : t('It connects by itself once it’s allowed. A new code comes every 10 minutes.'));
         }
       } else if (step === 'choose') {
@@ -462,9 +465,10 @@
       const steps = ORDER.filter((x) => x === step || !skip(x, s));
       const mark = steps.map((x) => (x === step ? '1' : '0')).join('');
       if (dots.dataset.k !== mark) { dots.dataset.k = mark; dots.replaceChildren(...steps.map((x) => el('i', { class: x === step ? 'on' : '' }))); }
-      back.textContent = ORDER.indexOf(step) === 0 || step === 'done' || (step === 'choose' && !wasOn) ? t('Close') : t('Back');
+      const first = ORDER.indexOf(step) === 0;
+      back.textContent = (first && !from) || step === 'done' || (step === 'choose' && !wasOn) ? t('Close') : t('Back');
       back.hidden = step === 'done';
-      back.onclick = () => (back.textContent === t('Close') ? close() : go(-1));
+      back.onclick = () => { if (first && from) { close(); from(); } else if (back.textContent === t('Close')) close(); else go(-1); };
       next.hidden = step === 'pair';
       next.textContent = step === 'done' ? t('Done') : step === 'bluetooth' && (mine ? asked && !bondIsDone() : !b) ? t('Later') : t('Continue');
       next.disabled = step === 'check' && !(s.addresses || []).length;
