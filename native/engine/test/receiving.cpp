@@ -54,7 +54,7 @@ int main() {
     h.flickOpen = [&] { return set["flick"].yes(); };
     h.front = [&](std::function<void(Receive::Front)> go) { go({set["front"].s(), set["app"]}); };
     h.into = [&](const std::vector<std::string> &l, const Json &app) { said.push_back(Json::List{"into", list(l), app}); };
-    h.flickShow = [&](const std::string &d, const std::vector<std::string> &l) { said.push_back(Json::List{"flickShow", d, list(l)}); };
+    if (os == "windows") h.flickShow = [&](const std::string &d, const std::vector<std::string> &l) { said.push_back(Json::List{"flickShow", d, list(l)}); }; // the others have none (filebox.cpp), as today's
     h.dragPath = [&](const Json &m) { return m["rel"].kind() == Json::String ? places::join(places::join(dir, "drag"), m["rel"].s()) : ""; };
     h.dragArrived = [&](const Json &f, bool ok) { said.push_back(Json::List{"arrived", f["id"], ok}); };
     h.open = [&](uint64_t c) { return up && double(c) == conn; };
