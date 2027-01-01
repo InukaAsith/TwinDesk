@@ -558,6 +558,9 @@ the link's line in the log (`LinkStats`, with `TWINDESK_LINK_STATS=1`), and with
   themselves: they come and go. For their owners.
 - `foldershare.js`: a phone that comes back while its folder is still being unmounted (up to 15 s after it went) is told where this computer's folder is, and then that server is
   closed. Also: a whole disk as the shared folder shows nothing (on Windows nothing is shared then: making the folder `C:\` fails), and a phone that goes in the middle of a file leaves the file manager's request open for good.
+- **Put right, for today's app too** (`linux-helper/src/drop.c`): files thrown at a border on the left and held there came onto the strip twice within a millisecond, and the helper said `hold` twice.
+  The other computer took the first and, 250 ms not being over, not the second: the picture there stayed where it was and didn't go when the files were taken back. `app-flick.js several` showed it only when
+  the other computer was on the left, which the ids decide.
 - `macshare-helper` (`Pasteboard.swift`), and ours as it: a copy whose program stops for over 250 ms between clearing the Mac's clipboard and writing to it is taken for an empty one,
   and what's written after isn't noticed, as macOS counts only the clearing. Not seen outside GitHub's slow Mac, and there only supposed.
 - `phonedrive.js`: the Mount page switched off while it's still mounting leaves a volume without a server, which hangs the file manager.
