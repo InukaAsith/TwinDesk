@@ -7,7 +7,7 @@
 namespace td {
 
 namespace {
-constexpr int kMostPackets = 500, kBitrate = 128000; // as sound-renderer.js opusStereo()
+constexpr int kMostPackets = 500, kBitrate = 192000; // three of them in a packet still fit (tdstream's lane.rs)
 constexpr size_t kFade = 240, kLeastLag = 120, kMostLag = 600; // samples: 5 ms, and 2.5 to 12.5 ms cut or added at once
 constexpr double kMostWait = 500; // ms
 constexpr int64_t kWindow = 8000000; // µs: how long a late one counts
@@ -16,7 +16,7 @@ double ms(double samples) { return samples * 1000 / kSoundRate; }
 
 // ---- out ----
 
-SoundEncoder::SoundEncoder(int ms, Out out) : frame_(size_t(kSoundRate / 1000 * ms)), out_(std::move(out)), enc_(opus_encoder_create(kSoundRate, 2, OPUS_APPLICATION_AUDIO, nullptr)) {
+SoundEncoder::SoundEncoder(int ms, Out out) : frame_(size_t(kSoundRate / 1000 * ms)), out_(std::move(out)), enc_(opus_encoder_create(kSoundRate, 2, OPUS_APPLICATION_RESTRICTED_LOWDELAY, nullptr)) {
   if (!enc_) return;
   opus_encoder_ctl(enc_, OPUS_SET_BITRATE(kBitrate));
   opus_encoder_ctl(enc_, OPUS_SET_COMPLEXITY(9));
@@ -115,7 +115,7 @@ double SoundPlayout::error(int64_t now) const {
 // Too late or too soon: a few ms, a whole number of its waves, are left out or played twice, one fading into the other.
 void SoundPlayout::even(int64_t now) {
   const double e = error(now);
-  if ((e < 8 && e > -4) || since_ < size_t(kSoundRate) / (std::fabs(e) > 60 ? 50 : 12)) return;
+  if ((e < 5 && e > -4) || since_ < size_t(kSoundRate) / (std::fabs(e) > 60 ? 50 : 12)) return;
   if (e > 400) { // far off (the computer slept): begun anew, with the one whose time it is
     ready_.clear(), read_ = 0, playing_ = false;
     return;
