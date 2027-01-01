@@ -1,6 +1,6 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
 #include "../mac/view.mm"
-#include "../mac/sheets.h"
+#include "../../engine/screenlook.h"
 #include "../screen.h"
 #include <cassert>
 #include <cmath>
@@ -12,7 +12,7 @@
 @implementation TestDrag
 @end
 using namespace td;
-static void shot(int k, bool dark) {
+static void shot(int k, bool dark, bool live) {
   NSApp.appearance = [NSAppearance appearanceNamed:dark ? NSAppearanceNameDarkAqua : NSAppearanceNameAqua];
   auto font = Fonts::make();
   auto ink = font->text("Keep on top", 12*k, 1.5, false, 0, true);
@@ -20,35 +20,55 @@ static void shot(int k, bool dark) {
   assert(font->text("Keep on top", 12*k, 1.5, false, 30*k, true).w <= 30*k);
   assert(font->text("Keep on top", 12*k, 1.5, false, 30*k, false).h > ink.h);
   Overlay o;
-  Json look;
-  assert(Json::parse(R"({"wait":{"text":"Waiting for the other computer…","close":"Close"},"bar":{"side":"top","buttons":[null,{"id":"fg","text":"Frame generation"},{"id":"pin","text":"Keep on top"},{"id":"full","text":"Full screen"},null]}})", look));
+  ScreenLook state;
+  if (live) {
+    state.remote(Json{{"on",true},{"remote",true},{"mode","extend"},{"modes",Json::List{"extend","mirror"}}});
+    state.picture();
+  }
+  auto look = state.over([](const std::string &word, const Json &) { return word; }, {}, {});
+  const auto &buttons = look["bar"]["buttons"];
+  assert(buttons.at(0)["id"].is(live ? "extend" : "fg"));
+  if (live) assert(buttons.at(0)["on"].yes() && buttons.at(1)["id"].is("mirror") && !buttons.at(1)["off"].yes());
   o.size(800*k, 450*k, k);
   o.set(look);
-  assert(o.draw(0).size() == 1);
+  assert(o.draw(0).size() == (live ? 0u : 1u));
   o.move(400*k, 0, false, 100);
   CALayer *root = [CALayer layer];
   root.frame = CGRectMake(0,0,800,450);
   root.backgroundColor = CGColorGetConstantColor(kCGColorBlack);
   sheets(root, o.draw(300), k);
-  assert(root.sublayers.count == 2);
+  assert(root.sublayers.count == (live ? 1u : 2u));
   CGColorSpaceRef space = CGColorSpaceCreateDeviceRGB();
   CGContextRef c = CGBitmapContextCreate(nullptr,800*k,450*k,8,0,space,kCGImageAlphaPremultipliedLast);
   CGContextScaleCTM(c,k,k);
   [root renderInContext:c];
   CGImageRef img = CGBitmapContextCreateImage(c);
   NSBitmapImageRep *rep = [[NSBitmapImageRep alloc] initWithCGImage:img];
-  NSString *path = [NSString stringWithFormat:@"shots/native-%dx-%@.png", k, dark ? @"dark" : @"light"];
+  NSString *path = [NSString stringWithFormat:@"shots/native-%@-%dx-%@.png", live ? @"live" : @"waiting", k, dark ? @"dark" : @"light"];
   assert([[rep representationUsingType:NSBitmapImageFileTypePNG properties:@{}] writeToFile:path atomically:YES]);
   CGImageRelease(img);
   CGContextRelease(c);
   CGColorSpaceRelease(space);
-  assert(o.due(2101) && o.draw(2400).size() == 1);
+  if (live) {
+    std::string sent;
+    o.pressed = [&](const std::string &id) { sent += id + " "; };
+    const auto &bar = o.draw(300).back();
+    double x = bar.x + (24 + 4)*k; // outside shadow, inside padding
+    for (const char *label : {"Extend", "Mirror"}) {
+      int width = font->text(label,12*k,1.5,false,0,true).w + 20*k;
+      assert(o.button(0,true,x+width/2,24*k));
+      assert(o.button(0,false,x+width/2,24*k));
+      x += width + 4*k;
+    }
+    assert(sent == "extend mirror ");
+  }
+  assert(o.due(2101) && o.draw(2400).size() == (live ? 0u : 1u));
 }
 
 int main() {
   @autoreleasepool {
     [NSApplication sharedApplication];
-    for (int k : {1,2}) for (bool dark : {false,true}) shot(k,dark);
+    for (int k : {1,2}) for (bool dark : {false,true}) for (bool live : {false,true}) shot(k,dark,live);
     auto view = View::make(true, "Test viewer", true);
     NSWindow *window = nil;
     for (NSWindow *w in NSApp.windows) if ([w.title isEqual:@"Test viewer"]) window = w;
