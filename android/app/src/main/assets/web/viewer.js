@@ -24,6 +24,14 @@
   const overlay = document.getElementById('overlay');
   const pointerCue = document.getElementById('pointer-cue');
   const kbd = document.getElementById('kbd');
+  let keysBar = null, keysBottom = 0; // made when first wanted, as is the on-screen mouse
+  let mouse = null, mouseTip = null;
+  const keysDown = new Map(); // the keys bar's modifiers that are down -> 'once' or 'stays'
+  let autoKeyboard = false; // opts.autoKeyboard: the soft keyboard comes up for a text field there
+  let asked = 0;
+  let repeating = false; // a key of the bar is held: its modifiers stay for all of it
+  let mouseOn = false; // opts.mouse
+  let mac = false; // opts.mac: a Mac's names on the keys
   document.addEventListener('visibilitychange', () => { if (document.hidden) hidePointerCue(); });
   window.addEventListener('blur', hidePointerCue);
   window.addEventListener('resize', hidePointerCue);
@@ -36,9 +44,18 @@
   document.documentElement.dir = lang === 'he' || lang === 'ar' || lang === 'fa' ? 'rtl' : 'ltr';
   const t = (text, vars = {}) => (typeof TD.tr === 'function' ? TD.tr(text, JSON.stringify(vars))
     : text.replace(/\{(\w+)\}/g, (m, k) => (k in vars ? String(vars[k]) : m)));
-  const send = (m) => TD.send(JSON.stringify(m));
+  const send = (m) => {
+    if (m.t === 'in.kd' && keysDown.size) m.mods = (m.mods || 0) | barMods();
+    TD.send(JSON.stringify(m));
+    if (m.t === 'in.mu' && !m.pen) clicked(m);
+    else if (m.t === 'in.ku' && !MODS[m.code] && !repeating) usedMods();
+  };
   // in.mm straight to the socket (WebHost's TD.move): no object or JSON per pointer event.
-  const sendAt = typeof TD.move === 'function' ? (x, y) => TD.move(2, x, y, false) : (x, y) => send({ t: 'in.mm', x, y });
+  const sendMove = typeof TD.move === 'function' ? (x, y) => TD.move(2, x, y, false) : (x, y) => send({ t: 'in.mm', x, y });
+  const sendAt = (x, y) => {
+    sendMove(x, y);
+    if (mouseOn) { cur.x = x; cur.y = y; placeMouse(); } // the on-screen mouse goes along
+  };
   const B = { LEFT: 0, RIGHT: 1, MIDDLE: 2 };
 
   let pc = null;
@@ -188,6 +205,7 @@
     panX = Math.max(-dx, Math.min(dx, panX));
     panY = Math.max(-dy, Math.min(dy, panY));
     video.style.transform = `translate(${panX}px, ${panY}px) scale(${zoom})`;
+    placeMouse();
     if (under) TD.place(panX * (window.devicePixelRatio || 1), panY * (window.devicePixelRatio || 1), zoom);
   }
   window.addEventListener('resize', () => { if (viewGestures) cancelViewTouch(); applyViewport(); scheduleDetail(); });
@@ -439,12 +457,14 @@
         break;
       case 'viewer.input':
         inputAllowsCue = msg.on === true;
+        placeMouse();
         if (!inputAllowsCue) hidePointerCue();
         break;
       case 'screen.state': {
         const wasDirect = real();
         if ('touch' in msg) realTouch = msg.touch === true;
         shareAllowsCue = msg.on === true;
+        placeMouse();
         if (!shareAllowsCue) hidePointerCue();
         if (viewGestures && !wasDirect && real()) resetLocalZoom();
         if (msg.on === false) reportVideo(false);
@@ -473,11 +493,22 @@
         penFast = msg.penFast === true;
         penPace.flush();
         ink.set(msg.ink !== false);
+        autoKeyboard = msg.autoKeyboard === true;
+        mac = msg.mac === true;
+        nameKeys();
+        mouseOn = msg.mouse === true;
+        placeMouse();
         document.body.classList.toggle('pad', touchMode === 'pad');
         applyAudio();
         if (pc) for (const r of pc.getReceivers()) if (r.track.kind === 'video') pace(r);
         break;
       }
+      case 'bottom': // the soft keyboard covers this much of the page
+        keysBottom = Math.max(0, Number(msg.px) || 0);
+        if (keysBar) keysBar.style.bottom = `${keysBottom}px`;
+        placeMouse();
+        break;
+      case 'keys': showKeys(msg.on === true); break;
       case 'keyboard':
         if (msg.on) { kbd.value = ''; sent = ''; kbd.focus(); } else kbd.blur();
         break;
@@ -629,6 +660,7 @@
   function tcUp(e) {
     if (!slots.delete(e.pointerId)) return;
     tcSend();
+    if (!slots.size) clicked({});
   }
   const real = () => realTouch && touchMode === 'direct';
 
@@ -1045,6 +1077,8 @@
   const keyHeld = new Set();
   let mouseLast = { x: 0.5, y: 0.5 };
   function cancelInput() {
+    letGoKeys();
+    mouseCancel();
     cancelDetail();
     cancelViewTouch();
     if (slots.size) { slots.clear(); tcSend(); }
@@ -1169,6 +1203,170 @@
     sync();
     if (!e.isComposing && !composing) settle();
   });
+
+  // ---- the keys bar: Ctrl, Shift and the others a phone's keyboard lacks (the top bar's Keys) ----
+  // A modifier tapped counts for the next key or click; held for a moment it stays down until it's tapped again.
+  const KEYS = [['Escape', 'Esc'], ['Tab', 'Tab'], ['ShiftLeft', 'Shift'], ['ControlLeft', 'Ctrl'], ['AltLeft', 'Alt'], ['MetaLeft', 'Win'],
+    ['ArrowLeft', '←'], ['ArrowUp', '↑'], ['ArrowDown', '↓'], ['ArrowRight', '→'], ['Delete', 'Del'], ['Home', 'Home'], ['End', 'End'], ['PageUp', 'PgUp'], ['PageDown', 'PgDn'],
+    ...Array.from({ length: 12 }, (_, i) => [`F${i + 1}`, `F${i + 1}`])];
+  const MODS = { ShiftLeft: 1, ControlLeft: 2, AltLeft: 4, MetaLeft: 8 };
+  const AGAIN = /^Arrow|^Page|^Delete$/;
+  function barMods() { let m = 0; for (const code of keysDown.keys()) m |= MODS[code]; return m; }
+  function setMod(code, how) { // how: '' up, 'once' or 'stays'
+    const was = keysDown.get(code) || '';
+    if (how) keysDown.set(code, how); else keysDown.delete(code);
+    if (!was && how) send({ t: 'in.kd', code });
+    else if (was && !how) send({ t: 'in.ku', code });
+    const b = keysBar && keysBar.querySelector(`[data-code="${code}"]`);
+    if (b) { b.classList.toggle('on', !!how); b.classList.toggle('stays', how === 'stays'); b.setAttribute('aria-pressed', String(!!how)); }
+  }
+  function usedMods() { for (const [code, how] of [...keysDown]) if (how === 'once') setMod(code, ''); }
+  function letGoKeys() { for (const code of [...keysDown.keys()]) setMod(code, ''); }
+  function press(code) { send({ t: 'in.kd', code, mods: 0 }); send({ t: 'in.ku', code }); }
+  function nameKeys() {
+    if (!keysBar) return;
+    const own = { ControlLeft: mac ? '⌃' : 'Ctrl', AltLeft: mac ? '⌥' : 'Alt', MetaLeft: mac ? '⌘' : 'Win' };
+    for (const code of Object.keys(own)) { const b = keysBar.querySelector(`[data-code="${code}"]`); if (b) b.textContent = own[code]; }
+  }
+  const part = (tag, id) => { const e = document.createElement(tag); e.id = id; e.hidden = true; return e; };
+  function keysMade() {
+    keysBar = part('div', 'keys');
+    for (const [code, label] of KEYS) {
+      const b = document.createElement('button');
+      b.type = 'button'; b.tabIndex = -1; b.dataset.code = code; b.textContent = label;
+      let timer = null, done = false;
+      const end = () => {
+        clearTimeout(timer); clearInterval(timer); timer = null;
+        if (repeating) { repeating = false; usedMods(); }
+      };
+      b.addEventListener('pointerdown', (e) => {
+        e.preventDefault(); // the field for the soft keyboard keeps the focus
+        done = false;
+        end();
+        timer = setTimeout(() => {
+          if (MODS[code]) { done = true; setMod(code, 'stays'); TD.haptic(); }
+          else if (AGAIN.test(code)) { done = repeating = true; press(code); timer = setInterval(() => press(code), 60); }
+        }, 450);
+      });
+      b.addEventListener('pointercancel', () => { done = true; end(); }); // the bar is being slid
+      b.addEventListener('pointerleave', end);
+      b.addEventListener('pointerup', () => {
+        end();
+        if (done) return;
+        if (MODS[code]) return setMod(code, keysDown.has(code) ? '' : 'once');
+        press(code);
+      });
+      keysBar.append(b);
+    }
+    alone(keysBar);
+    keysBar.style.bottom = `${keysBottom}px`;
+    document.body.append(keysBar);
+    nameKeys();
+  }
+  function showKeys(on) {
+    if (on && !keysBar) keysMade();
+    if (keysBar) keysBar.hidden = !on;
+    if (!on) letGoKeys();
+    placeMouse();
+  }
+  // What touches it isn't a touch of the picture, and the field for the soft keyboard keeps the focus.
+  function alone(e) {
+    for (const type of ['pointerdown', 'pointermove', 'pointerup', 'pointercancel', 'mousedown', 'touchstart']) {
+      e.addEventListener(type, (x) => { x.stopPropagation(); if (type === 'mousedown') x.preventDefault(); }, { passive: type !== 'mousedown' });
+    }
+  }
+
+  // ---- after a click: does a text field have the keys there now? (Keyboard for text fields, on the Screen page) ----
+  let askTimer = null;
+  function askField() {
+    if (!autoKeyboard) return;
+    clearTimeout(askTimer);
+    askTimer = setTimeout(() => send({ t: 'screen.field', n: ++asked }), 250); // the program there needs a moment
+  }
+  function clicked(m) {
+    if (keysDown.size) usedMods();
+    if (!m.b) askField();
+  }
+
+  // ---- the on-screen mouse (a setting of the Screen page) ----
+  // It lies beside the pointer and goes along with it: slid, it moves the pointer, so no finger covers what is pointed
+  // at. Its buttons are held as a mouse's are, and slid while held they drag.
+  const mouseParts = new Map(); // pointerId -> {what, x, y, sx, sy, moved}
+  const mouseHeld = new Set();
+  const mouseShown = () => mouseOn && inputAllowsCue && shareAllowsCue && !!drawn();
+  function placeMouse() {
+    const show = mouseShown();
+    if (!mouse) { if (show) mouseMade(); else return; }
+    if (mouse.hidden === show) { mouse.hidden = !show; if (!show) mouseCancel(); }
+    if (!show) return;
+    const r = drawn();
+    const x = r.x + cur.x * r.w, y = r.y + cur.y * r.h;
+    const w = mouse.offsetWidth, h = mouse.offsetHeight, W = window.innerWidth, H = window.innerHeight - (keysBar && !keysBar.hidden ? window.innerHeight - keysBar.offsetTop : keysBottom);
+    const right = x + 14 + w <= W, below = y + 14 + h <= H;
+    mouse.style.transform = `translate(${right ? x + 14 : Math.max(0, x - 14 - w)}px, ${below ? y + 14 : Math.max(0, y - 14 - h)}px)`;
+    mouseTip.style.transform = `translate(${x}px, ${y}px)`;
+    mouseTip.hidden = false;
+  }
+  function mouseMove(dx, dy) {
+    const r = drawn();
+    if (!r) return;
+    const g = speed * (1 + Math.min(1, Math.hypot(dx, dy) / 30));
+    cur.x = Math.min(1, Math.max(0, cur.x + (dx * g) / r.w));
+    cur.y = Math.min(1, Math.max(0, cur.y + (dy * g) / r.h));
+    followCursor();
+    sendAt(cur.x, cur.y);
+  }
+  function mouseButton(b, down) {
+    if (down === mouseHeld.has(b)) return;
+    if (down) mouseHeld.add(b); else mouseHeld.delete(b);
+    const el = mouse.querySelector(`[data-b="${b}"]`);
+    if (el) el.classList.toggle('on', down);
+    send({ t: down ? 'in.md' : 'in.mu', x: cur.x, y: cur.y, b });
+  }
+  function mouseCancel() {
+    if (!mouse) return;
+    mouseParts.clear();
+    for (const b of [...mouseHeld]) mouseButton(b, false);
+    if (mouse.hidden) mouseTip.hidden = true;
+  }
+  function mouseMade() {
+    mouse = part('div', 'mouse');
+    mouseTip = part('div', 'mouse-tip');
+    for (const b of [B.LEFT, B.RIGHT, B.MIDDLE]) { const i = document.createElement('i'); i.dataset.b = b; mouse.append(i); }
+    alone(mouse);
+    document.body.append(mouseTip, mouse);
+    mouse.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      const on = e.target.closest('[data-b]');
+      const what = on ? Number(on.dataset.b) : -1; // -1: its body
+      mouseParts.set(e.pointerId, { what, x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, moved: false });
+      mouse.setPointerCapture(e.pointerId);
+      if (what === B.LEFT || what === B.RIGHT) mouseButton(what, true);
+    });
+    mouse.addEventListener('pointermove', (e) => {
+      const p = mouseParts.get(e.pointerId);
+      if (!p) return;
+      if (!p.moved) {
+        if (Math.hypot(e.clientX - p.sx, e.clientY - p.sy) <= (p.what < 0 ? 3 : SLOP)) return;
+        p.moved = true;
+        p.x = e.clientX; p.y = e.clientY;
+        return;
+      }
+      const dx = e.clientX - p.x, dy = e.clientY - p.y;
+      p.x = e.clientX; p.y = e.clientY;
+      if (p.what === B.MIDDLE) send({ t: 'in.wh', dx: 0, dy: dy * -4 });
+      else mouseMove(dx, dy);
+    });
+    const mouseUp = (e) => {
+      const p = mouseParts.get(e.pointerId);
+      if (!mouseParts.delete(e.pointerId)) return;
+      if (p.what === B.MIDDLE && !p.moved && e.type === 'pointerup') { mouseButton(B.MIDDLE, true); mouseButton(B.MIDDLE, false); }
+      else if (p.what >= 0) mouseButton(p.what, false);
+    };
+    mouse.addEventListener('pointerup', mouseUp);
+    mouse.addEventListener('pointercancel', mouseUp);
+  }
+  window.addEventListener('resize', placeMouse);
 
   setOverlay(t('Waiting for the computer…'));
   TD.ready();

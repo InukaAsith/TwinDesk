@@ -37,6 +37,7 @@ UI.tab({
     const volume = UI.slider({ min: 0, max: 1, step: 0.05, format: (v) => Math.round(v * 100) + '%' }, (v) => api.setMonitor({ volume: v }));
     const mute = UI.switch((v) => api.setMonitor({ mute: !v }), { label: t('Play sound') });
     const paceRow = UI.paceRow(); // One Playback setting, synced with the other computer
+    const wayRow = UI.wayRow((v) => api.setMonitor({ webrtc: v })); // TdStream or WebRTC (TwinDesk 4)
     const framegen = UI.switch((v) => api.setMonitor({ framegen: v }), { label: t('Frame generation') });
     const bar = UI.barPick((v) => api.setMonitor({ bar: v }));
 
@@ -50,6 +51,7 @@ UI.tab({
         winRow,
         modeRow,
         paceRow,
+        wayRow,
         UI.row(t('Frame generation'), t('Fills in late or dropped frames, and adds in-between frames when this screen is faster than the stream'), [framegen]),
         UI.barRow(bar),
         UI.row(t('Sound'), '', [mute, volume]),
@@ -80,6 +82,7 @@ UI.tab({
       mute.set(!s.monitor.mute);
       volume.set(s.monitor.volume);
       paceRow.render(s);
+      wayRow.render(s.monitor.webrtc, s.pcScreen && s.pcScreen.ways);
       framegen.set(s.monitor.framegen);
       bar.set(s.monitor.bar || 'top');
       const x = on && st.stats;

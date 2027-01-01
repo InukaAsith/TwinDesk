@@ -119,6 +119,12 @@ for (let n = 0; n < COUNT; n++) {
   ask(['menu', l, o, several, f], [js.menus.map((m, k) => seen(m, k === 1)), js.status, o === 'mac' ? false : hasConnection(f.s), js.tip]);
 }
 for (const style of ['plain', 'colour', '']) for (const light of [false, true]) for (const on of [false, true]) ask(['icon', '', style, light, on], trayIconFile(style, light, on));
+{ // what Electron puts in by itself for a role
+  const item = (role, label, more) => ({ id: 0, type: 'normal', label, enabled: true, checked: false, role, key: '', hint: '', icon: '', ...more });
+  ask(['roled', '', [{ label: 'App', submenu: [{ role: 'hide' }, { role: 'copy', visible: false }] }, { role: 'windowMenu' }]], [
+    item('', 'App', { type: 'submenu', items: [item('hide', 'Hide TwinDesk'), item('copy', 'Copy', { hidden: 1 })] }),
+    item('windowMenu', 'Window', { type: 'submenu', items: [item('minimize', 'Minimize'), item('zoom', 'Zoom'), item('', '', { type: 'separator' }), item('front', 'Bring All to Front')] })]);
+}
 for (const kind of [true, false]) for (const scale of [1, 2, 3]) for (const light of [false, true]) ask(['glyph', '', kind, scale, light], mediatray.glyph(kind ? 'pause' : 'play', scale, light).toString('base64'));
 for (let n = 0; n < 300; n++) {
   const now = pick([null, undefined, { title: pick(['', undefined, LONG + LONG, 'Song']), artist: pick(['', 'Ana', LONG]), playing: yes(), appName: maybe('Spotify'), app: 'com.x', next: maybe(yes()), prev: maybe(yes()) }]);
@@ -148,6 +154,7 @@ asked.forEach((q, n) => {
     else assert.strictEqual(b[3], q[4].client ? 'TwinDesk: ' + q[4].client.name : 'TwinDesk');
     a = [menus, o === 'mac' ? null : a[2], a[3]], b = [b[0], b[1], b[2]];
   } else if (op === 'media' && a[1]) a = [a[0], [plain(a[1][0]), a[1][1]]], b = [b[0], b[1]];
+  else if (op === 'roled') a = JSON.parse(JSON.stringify(a), (k, v) => (k === 'id' ? 0 : v));
   else if (op === 'media') a = a[0], b = b[0];
   assert.deepStrictEqual(a, JSON.parse(JSON.stringify(b)), where);
 });

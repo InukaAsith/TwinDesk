@@ -62,10 +62,28 @@ int main(int argc, char **argv) {
   same("no secret", p["smb"]["secret"].text(), "null");
   same("nothing there", mac::pageState(Json(), Json(), Json(), Json(), "", "")["sharing"]["targetId"].text(), "null"); // and it doesn't fall
 
+  // A picked display is the one shown, also with the virtual one there.
+  Json chosen = file, both = file["sharing"];
+  both.set("displayId", 1), chosen.set("sharing", both);
+  const Json c = mac::pageState(s, chosen, Json(), displays, "7", "");
+  same("a picked display", c["sharing"]["targetId"].text() + c["displayMode"].text() + calls("setSharing", "true", c, chosen), "1\"custom\"setPcScreenMode \"mirror\";");
+  {
+    std::string asked;
+    mac::VirtualDisplay::Hooks h;
+    h.request = [&](const char *cmd, Json a, auto) { asked += std::string(cmd) + a["width"].text() + "x" + a["height"].text() + a["hiDPI"].text() + ";"; };
+    h.wanted = [&] { return file["virtual"]; };
+    mac::VirtualDisplay v(std::move(h));
+    const auto full = [&](const char *j) { return v.full(mac::VirtualDisplay::exactOf(J(j))) ? v.size() + ";" : "the same;"; };
+    asked += full(R"({"width":3440,"height":1441,"scale":1.32})");
+    asked += full(R"({"width":3440,"height":1440,"scale":1})"), v.set(true, [](auto) {});
+    asked += full(R"({"width":3840,"height":2160,"scale":2})"), v.set(true, [](auto) {});
+    asked += full(R"({"width":99,"height":2160})");
+    same("a full-screen viewer's size", asked, "3440x1440;the same;createDisplay3440x1440false;1920x1080;createDisplay1920x1080true;1920x1080;");
+  }
   same("setSharing", calls("setSharing", "true", p, file), "setPcScreenMode \"extend\";");
   same("setSharing off", calls("setSharing", "false", p, file), "setPcScreenMode \"off\";");
   same("mirror", calls("setDisplayMode", "\"mirror\"", p, file), R"(mac:file {"part":"virtual","values":{"enabled":false}};mac:file {"part":"sharing","values":{"displayId":1}};setPcScreen {"monitor":"1"};setPcScreenMode "mirror";)");
-  same("selectDisplay", calls("selectDisplay", "1", p, file), R"(mac:file {"part":"sharing","values":{"displayId":1}};setPcScreen {"monitor":"1"};)");
+  same("selectDisplay", calls("selectDisplay", "1", p, file), R"(mac:file {"part":"sharing","values":{"displayId":1}};setPcScreen {"monitor":"1"};setPcScreenMode "mirror";)");
   same("setVirtual", calls("setVirtual", R"({"width":99999,"hiDPI":true})", p, file), R"(mac:file {"part":"virtual","values":{"hiDPI":true,"width":3840}};mac:virtual null;)");
   same("pairWith", calls("pairWith", "\"pc\"", s, file), "mac:connect \"pc\";");
   same("forget", calls("forget", "\"pc\"", s, file) + calls("forget", "\"h\"", s, file), "forgetGuest \"pc\";mac:forgetHost \"h\";");

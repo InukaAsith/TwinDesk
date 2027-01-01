@@ -20,8 +20,8 @@ namespace {
 struct Name { const char *part, *key, *macPart, *macKey; }; // macPart "": at the top of the file
 constexpr Name kNames[] = {
   {"pcScreen", "mbps", "", "bitrateMbps"}, {"pcScreen", "maxHeight", "", "streamMaxHeight"}, {"pcScreen", "input", "", "streamInput"},
-  {"pcScreen", "fps", "sharing", "fps"}, {"pcScreen", "sound", "sharing", "audio"}, {"pcScreen", "codec", "sharing", "codec"}, {"pcScreen", "remote", "sharing", "remote"},
-  {"monitor", "pacing", "sharing", "pace"}, {"monitor", "framegen", "receive", "framegen"}, {"monitor", "bar", "receive", "bar"},
+  {"pcScreen", "fps", "sharing", "fps"}, {"pcScreen", "sound", "sharing", "audio"}, {"pcScreen", "codec", "sharing", "codec"}, {"pcScreen", "webrtc", "sharing", "webrtc"}, {"pcScreen", "remote", "sharing", "remote"},
+  {"monitor", "pacing", "sharing", "pace"}, {"monitor", "framegen", "receive", "framegen"}, {"monitor", "bar", "receive", "bar"}, {"monitor", "webrtc", "receive", "webrtc"},
   {"pcApps", "allow", "apps", "offer"}, {"pcApps", "moveWindows", "apps", "moveWindows"}, {"pcApps", "moveKey", "apps", "moveKey"}, {"pcApps", "hidden", "apps", "hidden"},
   {"macApps", "on", "papps", "on"}, {"setup", "done", "ui", "setupDone"},
   {"files", "receivedFolder", "files", "folder"}, {"files", "edgeDrag", "files", "dragEdge"}, {"files", "acceptFromMac", "files", "acceptDrops"},
@@ -127,6 +127,17 @@ std::string systemName() {
   if (!sysctlbyname("kern.osproductversion", b, &n, nullptr, 0) && *b) return std::string("macOS ") + b;
 #endif
   return "macOS";
+}
+
+// macOS 27 (Darwin 27) drops made-up swipes of the trackpad without a word: from there they go as Mission Control and shortcuts (mac/gesture-mode.js).
+bool dockSwipes(const std::string &darwin, bool keys) { return !keys && atoi(darwin.c_str()) < 27; }
+std::string darwin() {
+#ifdef __APPLE__
+  char b[64] = "";
+  size_t n = sizeof b - 1;
+  if (!sysctlbyname("kern.osrelease", b, &n, nullptr, 0)) return b;
+#endif
+  return "";
 }
 
 } // namespace td::mac

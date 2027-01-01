@@ -58,6 +58,8 @@ public:
   using Found = std::function<void(std::optional<PcScreen::Monitor>)>;
   void join(PcScreen::Hooks &h);
   std::string size() const; // settings.virtual as PcScreen asks for it
+  static Json exactOf(const Json &full);     // shared/viewer-size.js: screen.policy's `full` → {width, height, exact}, or null
+  bool full(const Json &exact);              // a computer's viewer in full screen: Extend takes its monitor's size. true: another one than before
   void set(bool on, Found fn);
   void hold(const std::string &reason, bool on, std::function<void()> then); // it's needed without Extend
   void web(double w, double h, Found fn); // a web device's, in its shape (its own pixels; 0: as the settings have it), until hold("web", false)
@@ -74,6 +76,8 @@ private:
   bool extend_ = false;
   void wait(int left, int turn, Found fn);
   const Hooks on_;
+  Json asked() const; // {width, height, hiDPI}
+  Json full_;
   std::string id_, error_, key_;
   int turn_ = 0;
   std::shared_ptr<bool> alive_ = std::make_shared<bool>(true);

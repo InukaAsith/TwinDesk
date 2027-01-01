@@ -128,10 +128,16 @@ void AppSystem::show(const Json &s) {
   if (!tray_) return;
   connected_ = tray::connected(s), icon();
   if (const std::string tip = "TwinDesk: " + tray::status(s, words_); tip != tip_) tip_ = tip, p_.window.send("tray.tip", Json{{"id", tray_}, {"text", tip}});
-  const Json menu = tray::menu(tray::model(h_.facts(Json{{"s", s}, {"settings", p_.settings()}, {"off", p_.settings()["modules"]["off"]}}), words_, kWin ? "win" : kMac ? "mac" : "linux", h_.several), words_);
+  const Json model = tray::model(h_.facts(Json{{"s", s}, {"settings", p_.settings()}, {"off", p_.settings()["modules"]["off"]}}), words_, kWin ? "win" : kMac ? "mac" : "linux", h_.several), menu = tray::menu(model, words_);
+  if (kMac) bar(tray::menuBar(model, words_));
   const std::string t = menu.text(); // only when it changed: a new one closes an open one on some of Linux' desktops
   if (t == menu_) return;
   menu_ = t, p_.window.send("tray.menu", Json{{"id", tray_}, {"items", shown_.wire(menu)}});
+}
+
+// The Mac's menu bar, also what makes ⌘C, ⌘V, ⌘W and ⌘Q work in our windows.
+void AppSystem::bar(const Json &menu) {
+  if (const std::string t = menu.text(); t != bar_) bar_ = t, p_.window.send("app.menu", Json{{"items", barShown_.wire(tray::roled(menu), true)}});
 }
 
 // Audio › Media icon in the tray: there while something plays, or was paused a moment ago.
@@ -157,6 +163,10 @@ void AppSystem::playing(const Json &view) {
 }
 
 bool AppSystem::event(const Json &m) {
+  if (m["e"].is("menu")) {
+    if (const Json what = barShown_.clicked(m["item"].i())) h_.act(what);
+    return true;
+  }
   const int id = m["id"].i(), item = m["item"].i();
   if (media_ && id == media_) {
     if (item) { if (const Json what = mediaShown_.clicked(item)) h_.media(what.at(1).s()); }
