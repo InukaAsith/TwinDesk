@@ -45,9 +45,11 @@ async function pair(multi, port) {
     if (h.length !== 1 || h[0].id !== a.state.macId || h[0].os !== 'mac' || b.state.guest.pairing) throw new Error(short(b));
     if (!a.state.paired.some((p) => p.id === b.state.macId)) throw new Error(JSON.stringify(a.state.paired));
   });
+  let savedToken;
   await step(`${what}kept in ${file} as today’s app has it`, async () => {
     const [h] = JSON.parse(fs.readFileSync(path.join(b.data, file), 'utf8'));
     if (!h || (h.id || h.macId) !== a.state.macId || !h.token || !h.fp || h.os !== 'mac') throw new Error(Object.keys(h || {}).join());
+    savedToken = h.token;
   });
   await step(what + 'files, both ways at once', async () => {
     const f = (x, size) => { const p = path.join(home, `${x}-${n || 'one'}.bin`); fs.writeFileSync(p, Buffer.alloc(size, x)); return p; };
@@ -63,6 +65,8 @@ async function pair(multi, port) {
     if (multi) b.call('pair', '127.0.0.1:' + port);
     else send(b, 'connectAgain');
     await until('back', () => up(a, b)).catch(() => { throw new Error(short(a) + short(b)); });
+    const [saved] = JSON.parse(fs.readFileSync(path.join(b.data, file), 'utf8'));
+    if (b.state.guest.pairing || a.state.pairing || !savedToken || saved.token !== savedToken) throw new Error('Connect did not reuse the saved pairing');
   });
   await step(what + 'restarted: it connects by itself', async () => {
     const c = await b.quit(); if (c !== 0) throw new Error('it ended with ' + c);

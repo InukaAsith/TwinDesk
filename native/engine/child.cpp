@@ -1,5 +1,8 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
 #include "child.h"
+#ifdef __APPLE__
+#include "appmacstop.h"
+#endif
 #include <cerrno>
 #include <csignal>
 #include <fcntl.h>
@@ -49,6 +52,16 @@ Child::Child(Loop &loop, const std::vector<std::string> &command, std::function<
 #endif
   loop_.watch(out_, false, [this](bool, bool) { readable(); });
 }
+
+#ifdef __APPLE__
+void Child::finishHelper() {
+  if (pid_ <= 0) return;
+  if (in_ >= 0 && !rest_.empty()) loop_.unwatch(in_);
+  if (out_ >= 0) loop_.unwatch(out_);
+  static mac::HelperExits exits;
+  exits.finish(std::exchange(pid_, -1), std::exchange(in_, -1), std::exchange(out_, -1), std::move(rest_));
+}
+#endif
 
 Child::~Child() {
   *alive_ = false;

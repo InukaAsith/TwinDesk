@@ -8,6 +8,9 @@ constexpr size_t kLine = 64 * 1024 * 1024; // a picture
 
 Helper::~Helper() {
   *alive_ = false;
+#ifdef __APPLE__
+  if (child_) child_->finishHelper();
+#endif
   loop_.cancel(again_);
   for (const auto &x : pending_) loop_.cancel(x.second.timer);
 }
@@ -31,6 +34,9 @@ void Helper::stop() {
   loop_.cancel(again_);
   again_ = 0;
   if (!child_) return;
+#ifdef __APPLE__
+  child_->finishHelper();
+#endif
   child_ = nullptr;
   failAll("helper exited");
 }

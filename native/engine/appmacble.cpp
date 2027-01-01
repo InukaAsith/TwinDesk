@@ -30,10 +30,11 @@ struct Dial : std::enable_shared_from_this<Dial> {
   }
   void failed(int e) { end(e == ECONNREFUSED ? "Nothing answers there. Is “Let computers connect” on?" : strerror(e)); }
   void ready(bool read, bool write) {
-    if (!up && write) {
+    // A refused dial can yield only POLLERR/POLLHUP on macOS. Loop reports those as readable.
+    if (!up && (read || write)) {
       int e = 0;
       socklen_t n = sizeof e;
-      getsockopt(fd, SOL_SOCKET, SO_ERROR, reinterpret_cast<char *>(&e), &n);
+      if (getsockopt(fd, SOL_SOCKET, SO_ERROR, reinterpret_cast<char *>(&e), &n) < 0) return failed(net::error());
       if (e) return failed(e);
       up = true;
       if (net::send(fd, hello.data(), hello.size()) != ssize_t(hello.size())) return failed(net::error() ? net::error() : EPIPE); // a new connection has room for a line

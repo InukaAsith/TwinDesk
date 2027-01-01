@@ -40,20 +40,22 @@ if kill -0 "$pid" 2>/dev/null; then echo "App did not quit"; exit 1; fi
 wait "$pid"
 pid=
 if ps -axo command= | grep -F "$app/" | grep -v 'grep -F'; then echo "Process left behind"; exit 1; fi
-if grep -iE '\[page\]|error|failed|crashed|didn.t load|exception|sanitizer' "$out/log.txt"; then
-  if grep -Fq '[discovery] send to 255.255.255.255 failed: EHOSTUNREACH' "$out/log.txt"; then
-    # Diagnose the runner separately. Even a failed probe does not excuse an app error.
-    route -n get 255.255.255.255 || true
-    python3 - <<'PROBE'
-import socket
-with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sock:
-    sock.setsockopt(socket.SOL_SOCKET, socket.SO_BROADCAST, 1)
-    try:
-        sock.sendto(b"", ("255.255.255.255", 47820))
-        print("Independent UDP broadcast accepted")
-    except OSError as e:
-        print("Independent UDP broadcast failed", e)
+# mac/discovery.js logs this broadcast failure even on a Mac with no route.
+# Require a separate socket to reproduce it. Every other diagnostic still fails.
+python3 - "$out/log.txt" <<'PROBE'
+import errno, pathlib, re, socket, sys
+errors = [line for line in pathlib.Path(sys.argv[1]).read_text(errors="replace").split("\n")
+          if re.search(r"\[page\]|error|failed|crashed|didn.t load|exception|sanitizer", line, re.I)]
+expected = "[discovery] send to 255.255.255.255 failed: EHOSTUNREACH"
+if errors == [expected]:
+    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sock:
+        sock.setsockopt(socket.SOL_SOCKET, socket.SO_BROADCAST, 1)
+        try:
+            sock.sendto(b"", ("255.255.255.255", 47820))
+        except OSError as error:
+            if error.errno == errno.EHOSTUNREACH:
+                print("SKIPPED LAN broadcast - independent UDP socket also has no route to host")
+                sys.exit(0)
+if errors:
+    sys.exit("Unexpected app log entries\n" + "\n".join(errors))
 PROBE
-  fi
-  exit 1
-fi
