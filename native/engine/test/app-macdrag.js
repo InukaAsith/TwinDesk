@@ -53,9 +53,9 @@ async function pair(multi, port) {
     await until('code', () => b.state.pairing?.code === code);
     await b.call('confirmCode');
     await a.call('respondPair', true);
-    await until('connected', () => a.state.session && b.state.peerSession);
+    await Promise.all([a, b].map(w => w.command('kvmConfig', 0, m => m.driveOther)));
   }
-  const mode = w => (mac ? w.state.input : w.state.kvmState).mode;
+  const mode = w => (mac ? w.state.input : w.state.kvmState).where;
   async function cross(from, to, action) {
     const c = await from.command('kvmConfig', 0, m => m.driveOther && m.dragFiles);
     const p = path.join(from.data, action), dest = path.join(to.data, action + '-out');
@@ -65,6 +65,7 @@ async function pair(multi, port) {
     const there = to.cmds().length, here = from.cmds().length;
     from.emit({ event: 'edge', side: c.side, offset: 0.5, drag: { paths: [p] } });
     const { drag, items } = await to.command('dragStart', there);
+    await until('pointer crossed', () => mode(from) === 'driving' && mode(to) === 'driven', 5000);
     assert.deepStrictEqual(items, [{ name: action, dir: true }]);
     const start = { event: 'dragStarted', drag };
     const back = { event: 'return', offset: 0.5 };
@@ -85,7 +86,7 @@ async function pair(multi, port) {
       to.emit(back);
     } else {
       to.emit(start);
-      send(b, 'disconnect');
+      if (mac) send(b, 'disconnect'); else await b.call('disconnect');
       await to.command('dragCancel', there);
     }
     await until('home', () => mode(a) === 'home' && mode(b) === 'home', 5000);
