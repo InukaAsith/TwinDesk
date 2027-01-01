@@ -128,6 +128,12 @@ void Assembler::add(const Rtp &p, int64_t now) {
   for (int64_t k = top_ + 1; k < n; k++) holes_[k] = {now, 0, 0};
   top_ = std::max(top_, n);
   if (const auto h = holes_.find(n); h != holes_.end()) filled(h->second, now), holes_.erase(h);
+  if (atOnce && codec_ == Codec::Opus) {
+    begun_ = true;
+    if (!p.body.empty() && onFrame) onFrame({Bytes(p.body), p.time, true});
+    waiting_[n] = {p.time, p.marker, Bytes()}; // it has been
+    return drain();
+  }
   waiting_[n] = {p.time, p.marker, Bytes(p.body)};
   if (!holes_.empty() && codec_ != Codec::Opus) jump(n);
   drain();

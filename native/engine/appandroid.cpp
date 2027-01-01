@@ -509,6 +509,7 @@ AppAndroid::AppAndroid(AppPart part, Hooks h, std::shared_ptr<Shared> shared) : 
   b.netSound = [this](bool on) { views_->netSound(on); };
   b.mic = [this](bool on, const std::string &to) { views_->mic(on, to); };
   b.netMic = [this](bool on, const std::string &to) { views_->netMic(on, to); };
+  b.netLane = [this](const Json &m) { soundLane(m); };
   b.netAudio = [this](const Json &m) { views_->netAudio(m); };
   b.netMicAudio = [this](const Json &m) { views_->netMicAudio(m); };
   b.screenState = [this](const Json &m) { natives_.state(m); };
@@ -548,6 +549,7 @@ AppAndroid::AppAndroid(AppPart part, Hooks h, std::shared_ptr<Shared> shared) : 
 }
 
 AppAndroid::~AppAndroid() {
+  lane_.reset();
   for (const auto &[id, t] : trays_) if (const auto x = t.lock()) x->close();
   views_->quit();
   code_.reset(), natives_.closeAll();
@@ -556,6 +558,23 @@ AppAndroid::~AppAndroid() {
   full_.reset(), keeps_.reset(); // what it recorded so far is kept
   const auto b = std::move(bridge_);
   views_.reset();
+}
+
+// ---- its sound by the sound lane ----
+
+// docs/protocol.md "The sound lane": a program plays it. Where it isn't used the phone sends over the session, as before.
+void AppAndroid::soundLane(const Json &m) {
+  const auto p = p_.peer();
+  const bool can = m && p && !p_.tdsound.empty() && !p->ble && !p->address.empty() && p->address.rfind("127.", 0) && p->address != "::1";
+  const std::string now = can ? p->address + m.text() : "";
+  if (now == laneNow_) return;
+  laneNow_ = now, lane_.reset();
+  if (!can) return;
+  lane_ = std::make_unique<Child>(p_.loop, std::vector<std::string>{p_.tdsound}, [this](const Json &x) {
+    if (x["t"].is("audio.ice") && x["lane"]["port"].i() > 0) p_.tell(Json{{"t", "phone.sound.lane"}, {"port", x["lane"]["port"]}});
+  }, [this] { lane_.reset(); });
+  lane_->say(Json{{"t", "open"}, {"id", ""}});
+  lane_->say(Json{{"t", "audio.offer"}, {"id", ""}, {"dir", "m2w"}, {"session", 1}, {"at", p->address}, {"lane", Json{{"port", m["port"]}, {"key", m["key"]}, {"ms", m["ms"]}}}});
 }
 
 // ---- a call's sound over the connection ----
@@ -827,9 +846,9 @@ bool AppAndroid::message(const Json &m) {
   } else if (t == "phone.activeApp" || t == "phone.awake" || t == "phone.camera" || t == "phone.mirror") {
     views_->message(m);
     if (t == "phone.activeApp") bridge_->views();
-  } else if (t == "phone.input" || t == "adb.pair" || t == "phone.sound" || t == "phone.sound.state" || t == "phone.mic" || t == "phone.mic.state" || t == "phone.mirror.state") {
+  } else if (t == "phone.input" || t == "adb.pair" || t == "phone.sound" || t == "phone.sound.lane" || t == "phone.sound.state" || t == "phone.mic" || t == "phone.mic.state" || t == "phone.mirror.state") {
     bridge_->message(m, peer(*p));
-    if (t == "phone.sound" || t == "phone.mic") return true; // many a second: nothing for the page
+    if (t == "phone.sound" || t == "phone.sound.lane" || t == "phone.mic") return true; // many a second: nothing for the page
   } else {
     if (t == "clip") bridge_->message(m, peer(*p)); // the clipboard's own, too
     return false;

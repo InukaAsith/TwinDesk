@@ -35,6 +35,7 @@ public:
   };
   explicit Assembler(Codec c) : codec_(c) {}
   std::function<void(Frame &&)> onFrame;
+  bool atOnce = false; // sound: each packet as it comes, also before one that's missing; who takes it puts them in order
   std::function<void()> onLost; // a picture won't be whole any more: ask for a new one. It may be said again until one comes
 
   void add(const Rtp &p, int64_t now);

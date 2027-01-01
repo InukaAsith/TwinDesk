@@ -40,6 +40,7 @@ public:
 
   // Tracks, in order; before offer() or answer(). codecs: the ones to use, best first.
   int add(bool video, bool sends, std::vector<Codec> codecs);
+  bool soundAtOnce = true; // onFrame has a sound packet as it comes, not in order: SoundPlayout sorts them (Assembler::atOnce)
   bool showAtOnce = true; // pictures say "show me now" (Playback › Steady: false)
   Ice ice; // before offer() or answer(): relays, and whether only those
   bool loopback = false; // also 127.0.0.1: a test on one machine

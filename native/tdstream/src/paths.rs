@@ -163,6 +163,11 @@ impl Paths {
         }
     }
 
+    /// µs there and back on the one in use, 0: not known.
+    pub fn trip(&self) -> f64 {
+        self.ways.iter().find(|w| Some(w.to) == self.used).and_then(|w| w.trips.iter().min()).map_or(0.0, |&t| t as f64)
+    }
+
     /// The way to send on from now on, if it's another one. True with it: the one before was gone.
     pub fn pick(&mut self, now: u64, to: SocketAddr) -> Option<(SocketAddr, bool)> {
         self.used = Some(to);
