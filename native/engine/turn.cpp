@@ -268,7 +268,7 @@ void Turn::flush(Conn &c) {
   while (c.waiting() && !c.dead) {
     const ssize_t n = net::send(c.fd, c.out.data() + c.sent, c.waiting());
     if (n < 0 && net::error() == EINTR) continue;
-    if (n < 0 && net::again(net::error())) break;
+    if (n < 0 && net::full(net::error())) break;
     if (n <= 0) return void(c.dead = true);
     c.sent += size_t(n);
   }

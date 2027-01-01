@@ -174,7 +174,7 @@ private:
     while (sent_ < out_.size()) {
       const ssize_t n = net::send(fd_, out_.data() + sent_, out_.size() - sent_);
       if (n <= 0) {
-        if (n < 0 && net::again(net::error())) break;
+        if (n < 0 && net::full(net::error())) break;
         // Its end comes by reading: what it said before is still to be heard.
         out_.clear(), sent_ = 0;
         break;
