@@ -60,10 +60,13 @@
       // TwinDesk 4: who sends the phone's screen and apps here (settings.phone.engine).
       const engine = UI.select([{ value: '', label: 'scrcpy' }, { value: 'own', label: tr('TwinDesk, new') }], (v) => api.setPhone({ engine: v }));
       const engineRow = UI.row(tr('Sent by'), tr('TwinDesk sends the picture over UDP on Wi-Fi: less delay when the network is busy. Needs TwinDesk on the phone. Where it can’t, scrcpy takes over. For windows opened from now on.'), [engine]);
+      const fps = UI.select([{ value: '120', label: tr('120 fps') }, { value: '60', label: tr('60 fps') }, { value: '30', label: tr('30 fps, lighter') }], (v) => api.setPhone({ fps: Number(v) }));
+      const fpsRow = UI.row(tr('Frame rate'), tr('120 fps is smoother where the phone’s screen runs at 120 Hz. It takes more of its battery. For windows opened from now on.'), [fps]); // TwinDesk 4
       const soundRow = UI.row(tr('Play phone sound here'), tr('Android 11 or later'), [sound]);
       const rows = [
         soundRow,
         UI.row(tr('Picture quality'), tr('For the phone screen and app windows'), [quality]),
+        fpsRow,
         engineRow,
         UI.row(tr('Skip adbd'), tr('Over Wi-Fi, the picture, sound and input go straight to this computer, encrypted, instead of through wireless debugging. Falls back on its own if the phone can’t be reached'), [direct]),
         UI.row(tr('Low latency'), tr('The phone’s encoder sends each frame as soon as it’s ready. Some phones ignore it'), [lowLatency]),
@@ -162,7 +165,8 @@
         direct.set(!!st.direct);
         lowLatency.set(!!st.lowLatency);
         engine.set(st.engine || '');
-        engineRow.hidden = !(s.pcScreen && s.pcScreen.ways);
+        fps.set(String(st.fps || 60));
+        engineRow.hidden = fpsRow.hidden = !((s.pcScreen && s.pcScreen.ways) || (s.sharing && s.sharing.ways));
         if (controls) controls.set(st.controls === 'side');
         if (enterSends) enterSends.set(st.enterSends !== false);
         if (enterAll) { enterAll.set(st.enterAll === true); enterAllRow.hidden = st.enterSends === false; }

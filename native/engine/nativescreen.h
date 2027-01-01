@@ -77,7 +77,7 @@ public:
     std::function<void(const Scrcpy::Why &)> closed; // once
     // Over TdStream, from this port of the phone's with this key: bytes, and gone when it ended by itself. It ends with what's
     // returned. Not set: only the request.
-    std::function<std::shared_ptr<void>(int port, const std::string &key, std::function<void(std::string_view)> bytes, std::function<void()> gone)> take;
+    std::function<std::shared_ptr<PhoneLine>(int port, const std::string &key, std::function<void(std::string_view)> bytes, std::function<void()> gone)> take;
   };
   NativeScreen(Clock &clock, NativeScreens &all, Options o, Hooks h, std::string secret); // secret: 32 random hex digits
   ~NativeScreen() override;
@@ -120,7 +120,10 @@ private:
   int timer_ = 0;
   uint32_t width_ = 0, height_ = 0;
   double screenW_ = 0, screenH_ = 0;
+  void tell(Json m); // phone.in
   std::string taken_; // the key of the last one
+  std::weak_ptr<PhoneLine> line_; // that one, where the phone listens on it too
+  uint32_t told_ = 0; // phone.in's that were numbered
   std::shared_ptr<bool> alive_ = std::make_shared<bool>(true);
 };
 

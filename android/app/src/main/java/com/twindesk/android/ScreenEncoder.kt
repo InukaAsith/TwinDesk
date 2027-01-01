@@ -31,6 +31,7 @@ class ScreenEncoder(private val of: Of) {
         fun hide() // into nothing
         fun sized(w: Int, h: Int, sw: Int, sh: Int) // the picture's and the screen's
         fun failed(e: Throwable) // on any thread
+        fun told(b: ByteArray) {} // the computer said it over TdStream. On a thread of its own, and soon done
     }
 
     @Volatile var running = false; private set
@@ -51,6 +52,7 @@ class ScreenEncoder(private val of: Of) {
     private val said = LongArray(2)
     @Volatile private var gen = 0 // encoder generation: a rotation makes a new one
     private var steering: HandlerThread? = null
+    private var ears: Thread? = null
 
     // TdStream with this key, one no other stream ever had: our port, or 0. Before start().
     fun open(key: ByteArray): Int {
@@ -76,6 +78,11 @@ class ScreenEncoder(private val of: Of) {
         way = NONE; lost = true; up = false
         queue.clear(); queued.set(0)
         try { encode() } catch (e: Throwable) { stop(); throw e }
+        val h = line
+        if (h != 0L) ears = Thread({
+            runCatching { Process.setThreadPriority(Process.THREAD_PRIORITY_URGENT_DISPLAY) }
+            while (line == h) TdNative.shareHeard(h, 200)?.let { of.told(it) }
+        }, "td-mirror-ears").apply { start() }
         steering = HandlerThread("td-mirror-steer").apply { start(); Handler(looper).let { it.post(Steer(it)) } }
     }
 
@@ -91,7 +98,10 @@ class ScreenEncoder(private val of: Of) {
         stopEncoder()
         val h = line
         line = 0L
-        if (h != 0L) TdNative.shareClose(h)
+        val e = ears
+        ears = null
+        runCatching { e?.join(2000) }
+        if (h != 0L && e?.isAlive != true) TdNative.shareClose(h) // still in there: kept, rather than taken away under it
         queue.clear(); queued.set(0)
     }
 
@@ -155,7 +165,8 @@ class ScreenEncoder(private val of: Of) {
         // Without the graphics for it: the screen straight into the encoder, and only the connection, which can wait.
         val sideways = s.turned % 2 == 1
         val (tw, th) = if (sideways) h to w else w to h
-        gate = runCatching { EncodeGate(input, w, h, tw, th, s.turned, ::may) { e -> if (running) of.failed(e) } }
+        val pace = EncodePace(of.fps)
+        gate = runCatching { EncodeGate(input, w, h, tw, th, s.turned, pace, ::may) { e -> if (running) of.failed(e) } }
             .onFailure { Log.w("TwinDesk", "mirror: ${it.message}") }.getOrNull()
         if (gate == null) {
             if (s.turned != 0) throw IllegalStateException("The phone’s graphics didn’t start")
@@ -164,7 +175,7 @@ class ScreenEncoder(private val of: Of) {
         of.show(gate?.surface ?: input, tw, th, s.dpi)
         of.sized(w, h, s.w, s.h)
         val my = ++gen
-        encoder = Thread({ drain(codec, my) }, "td-mirror-enc").apply { start() }
+        encoder = Thread({ drain(codec, my, pace) }, "td-mirror-enc").apply { start() }
     }
 
     // quick: each picture out at once, none held back. An encoder may refuse what it doesn't know.
@@ -175,8 +186,8 @@ class ScreenEncoder(private val of: Of) {
             setInteger(MediaFormat.KEY_FRAME_RATE, of.fps)
             setInteger(MediaFormat.KEY_I_FRAME_INTERVAL, 10)
             setLong(MediaFormat.KEY_REPEAT_PREVIOUS_FRAME_AFTER, 100_000) // a still screen still sends now and then
-            setFloat(MediaFormat.KEY_MAX_FPS_TO_ENCODER, of.fps.toFloat())
-            if (quick) { setInteger(MediaFormat.KEY_LATENCY, 1); setInteger(MediaFormat.KEY_PRIORITY, 0) }
+            setFloat(MediaFormat.KEY_MAX_FPS_TO_ENCODER, of.fps * 1.5f) // the gate keeps the rate; what it lets through mustn't be left out here
+            if (quick) { setInteger(MediaFormat.KEY_LATENCY, 1); setInteger(MediaFormat.KEY_PRIORITY, 0); if (of.fps > 60) setInteger(MediaFormat.KEY_OPERATING_RATE, of.fps) }
         }
         val c = MediaCodec.createEncoderByType(MediaFormat.MIMETYPE_VIDEO_AVC)
         try {
@@ -200,12 +211,13 @@ class ScreenEncoder(private val of: Of) {
         surface = null
     }
 
-    private fun drain(c: MediaCodec, my: Int) {
+    private fun drain(c: MediaCodec, my: Int, pace: EncodePace) {
         runCatching { Process.setThreadPriority(Process.THREAD_PRIORITY_URGENT_DISPLAY) }
         val info = MediaCodec.BufferInfo()
         while (running && gen == my) {
             val i = try { c.dequeueOutputBuffer(info, 100_000) } catch (e: Exception) { break }
             if (i < 0) continue
+            if (info.flags and MediaCodec.BUFFER_FLAG_CODEC_CONFIG == 0) pace.came(info.presentationTimeUs)
             try {
                 if (info.size > 0) c.getOutputBuffer(i)?.let { picture(it, info) }
             } finally {

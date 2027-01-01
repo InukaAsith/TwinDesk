@@ -312,6 +312,7 @@ function normalize(s) {
       // encoder's low-latency profile.
       direct: bool(ph.direct, false),
       engine: ph.engine === 'own' ? 'own' : '', // TwinDesk 4: who sends the phone's screen: '' scrcpy, 'own' the phone's TwinDesk
+      fps: [30, 120].includes(ph.fps) ? ph.fps : 60, // TwinDesk 4: pictures a second of the phone's screen and apps
       lowLatency: bool(ph.lowLatency, false),
       manageApps: Array.isArray(ph.manageApps) ? ph.manageApps.filter((x) => typeof x === 'string' && x && x.length <= 100).slice(-32) : [], // the phones whose apps may be managed here (shared/phoneapps.js)
     },

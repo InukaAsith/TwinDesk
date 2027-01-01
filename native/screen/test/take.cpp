@@ -9,6 +9,7 @@
 #include <atomic>
 #include <cstdio>
 #include <cstdlib>
+#include <mutex>
 #include <thread>
 
 using namespace td;
@@ -25,16 +26,27 @@ struct Phone {
   tds *t;
   std::atomic<bool> on{true};
   std::atomic<int> sent{0};
+  std::mutex m;
+  std::vector<std::string> told;
   std::thread thread;
-  explicit Phone(int w) {
+  explicit Phone(int w, int fps = 60) {
     uint8_t k[32];
     for (size_t i = 0; i < 32; i++) k[i] = uint8_t(strtoul(key.substr(i * 2, 2).c_str(), nullptr, 16));
-    t = tds_open(1, k, 0, 60, 8e6, 5e5, 2e7, {});
+    t = tds_open(1, k, 0, fps, 8e6, 5e5, 2e7, [this] {
+      tds_callbacks cb{};
+      cb.ctx = this;
+      cb.message = [](void *c, const uint8_t *d, size_t n) {
+        auto *p = static_cast<Phone *>(c);
+        std::lock_guard<std::mutex> l(p->m);
+        p->told.emplace_back(reinterpret_cast<const char *>(d), n);
+      };
+      return cb;
+    }());
     check(t, "no socket for the phone");
-    thread = std::thread([this, w] {
+    thread = std::thread([this, w, fps] {
       uint32_t last = 0;
       while (on) {
-        std::this_thread::sleep_for(std::chrono::milliseconds(16));
+        std::this_thread::sleep_for(std::chrono::microseconds(1000000 / fps - 200));
         size_t bytes = 0;
         uint32_t refs = 0;
         if (tds_get_stats(t).heard_ms > 1000 || !tds_next(t, &bytes, &refs)) continue;
@@ -53,7 +65,8 @@ struct Phone {
     });
   }
   ~Phone() { on = false, thread.join(), tds_close(t); }
-  Json state(const Json &want) const { return {{"t", "phone.mirror.state"}, {"on", true}, {"w", 1080}, {"h", 2400}, {"sw", 1080}, {"sh", 2400}, {"key", want["key"]}, {"tds", Json{{"port", int(tds_port(t))}, {"key", key}}}}; }
+  Json state(const Json &want) const { return {{"t", "phone.mirror.state"}, {"on", true}, {"w", 1080}, {"h", 2400}, {"sw", 1080}, {"sh", 2400}, {"key", want["key"]}, {"tds", Json{{"port", int(tds_port(t))}, {"key", key}, {"hands", hands}}}}; }
+  bool hands = true;
 };
 
 int main(int, char **argv) {
@@ -65,7 +78,8 @@ int main(int, char **argv) {
   bool began = false;
   NativeScreen::Hooks h;
   h.peer = [] { return std::make_optional(NativeScreen::Peer{"android", false}); };
-  h.send = [&](const Json &m) { want = m; };
+  std::vector<std::string> session; // phone.in's
+  h.send = [&](const Json &m) { m["t"].is("phone.in") ? session.push_back(m.text()) : void(want = m); };
   h.waiting = [] {};
   h.size = [&](uint32_t w, uint32_t) { wide = int(w); };
   h.closed = [&](const Scrcpy::Why &) { closed++; };
@@ -86,15 +100,28 @@ int main(int, char **argv) {
   auto phone = std::make_unique<Phone>(1080);
   s->state(phone->state(want)), s->state(phone->state(want)); // as when it's turned
   check(began && programs == 1, "two programs for one stream");
+  s->key(android::Down, 29); // before the line: in the session at least, and the same number on both ways
+  for (int k = 0; k < 40; k++) loop.after(400 + k * 10, [&, k] { s->key(k % 2, 30 + k); });
   int before = 0;
   loop.after(1500, [&] {
     check(pictures > 60 && wide == 1080, "too few pictures");
     printf("take: %d of %d pictures, %.1f ms late, worst %.1f\n", pictures, phone->sent.load(), late / pictures, worst);
-    phone = std::make_unique<Phone>(720); // it started again
+    {
+      std::lock_guard<std::mutex> l(phone->m);
+      check(session.size() == 41 && phone->told == session, "what it's told isn't the same both ways");
+      for (size_t k = 0; k < session.size(); k++) {
+        Json m;
+        check(Json::parse(session[k], m) && m["no"].i() == int(k) + 1 && m["for"].s() == want["key"].s(), "a number");
+      }
+    }
+    phone = std::make_unique<Phone>(720, 120); // it started again
+    pictures = 0, late = worst = 0;
     s->state(phone->state(want));
   });
   loop.after(2500, [&] {
     check(programs == 2 && wide == 720, "nothing after it started again");
+    printf("take: 120 a second: %d of %d pictures, %.1f ms late, worst %.1f\n", pictures, phone->sent.load(), late / pictures, worst);
+    check(pictures > 70, "too few pictures at 120 a second");
     // It goes back to the request by itself: TdStream's ends with it.
     Mirrored *m = all.find(want["key"].s());
     check(m, "not found for the request");
@@ -113,6 +140,9 @@ int main(int, char **argv) {
   });
   loop.after(4000, [&] {
     check(wide == 640, "nothing the third time");
+    session.clear();
+    s->key(android::Down, 31);
+    check(session.size() == 1, "not in the session");
     s->stop(); // with pictures on their way
     check(closed == 1, "not closed");
     s.reset(), phone.reset();

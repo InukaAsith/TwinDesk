@@ -498,7 +498,7 @@ Json PhoneViews::options(const std::string &kind, const Json &extra) const {
   const Json &ph = phone_();
   const auto yes = [&](const char *k) { return js::truthy(ph[k]); };
   // direct: Skip adbd over wireless debugging; lowLatency: the encoder's own.
-  Json o{{"video", true}, {"control", true}, {"maxFps", 60}, {"videoBitRate", (ph["bitrateMbps"] ? ph["bitrateMbps"].num() : 8) * 1000000}, {"direct", yes("direct")}, {"lowLatency", yes("lowLatency")}};
+  Json o{{"video", true}, {"control", true}, {"maxFps", ph["fps"] ? ph["fps"] : Json(60)}, {"videoBitRate", (ph["bitrateMbps"] ? ph["bitrateMbps"].num() : 8) * 1000000}, {"direct", yes("direct")}, {"lowLatency", yes("lowLatency")}};
   o.set("audio", kind == "screen" && yes("sound"));
   if (kind == "screen") o.set("maxSize", ph["maxSize"] ? ph["maxSize"] : Json(0));
   else o.set("flex", kind == "app");

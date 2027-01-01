@@ -36,7 +36,8 @@ object TdNative {
     external fun shareNext(h: Long): Int // 0: no room for a picture now, 1: encode one, 2: a key frame
     external fun sharePush(h: Long, us: Long, key: Boolean, head: ByteArray, data: java.nio.ByteBuffer, from: Int, size: Int) // head: before it, in one
     external fun shareStats(h: Long, out: LongArray) // bits a second, ms since the other side was heard (-1: never)
-    external fun shareClose(h: Long)
+    external fun shareHeard(h: Long, ms: Int): ByteArray? // the next thing the computer said there, or null after that long
+    external fun shareClose(h: Long) // no other call may still be running
 
     // The sound lane (SoundLane.kt), native/screen/android/lane.cpp.
     external fun laneHear(key: ByteArray, ms: Int, hold: Int): Long // a computer's sound, played here; 0: it can't

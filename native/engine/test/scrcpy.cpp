@@ -1,6 +1,7 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
 // engine/scrcpy.cpp and phoneinput.cpp for scrcpy.js: one op a line in, what came of it out, with the op's number.
 #include "../crypto.h"
+#include "../js.h"
 #include "../scrcpy.h"
 #include "hand.h"
 #include "lines.h"
@@ -106,6 +107,10 @@ int main() {
       h.relays = {dir + "/vendor/twindesk-relay.jar"};
       // The phone's own TwinDesk (scrcpyown.js): what came over TdStream is in a file by now.
       h.host = m["host"].s();
+      if (m["udp"]) h.sound = [ev](const std::string &host, int port, int ms, const std::string &key) {
+        ev("sound", Json::List{host, port, ms, key});
+        return std::shared_ptr<void>(nullptr, [ev](void *) { ev("unsound", {}); });
+      };
       if (m["udp"]) h.take = [ev, &loop, dir](const std::string &host, int port, const std::string &key, std::function<void(std::string_view)> bytes, std::function<void()> gone) {
         ev("take", Json::List{host, port, key.size()});
         loop.after(200, [bytes, dir] {
@@ -113,7 +118,14 @@ int main() {
           bytes(std::string(std::istreambuf_iterator<char>(f), {}));
         });
         loop.after(500, gone);
-        return std::shared_ptr<void>(nullptr, [ev](void *) { ev("untaken", {}); });
+        struct Line final : PhoneLine {
+          std::function<void(const char *, const Json &)> ev;
+          ~Line() override { ev("untaken", {}); }
+          void tell(std::string_view b) override { ev("line", js::base64(b)); }
+        };
+        const auto line = std::make_shared<Line>();
+        line->ev = [ev](const char *k, const Json &v) { ev(k, v); };
+        return line;
       };
       sessions[n] = std::make_unique<Scrcpy>(loop, *adbs.at(dir), m["serial"].s(), Scrcpy::options(m["opts"]), h);
       ev("id", sessions[n]->id());
