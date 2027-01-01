@@ -47,14 +47,14 @@ const two = (n) => String(n).padStart(2, '0');
   const same = (a, b, what) => assert.deepStrictEqual(a, JSON.parse(JSON.stringify(b).replace(/\\ud[89ab][0-9a-f]{2}(?!\\ud[c-f])/g, '')), what);
   let reads = 0, sessions = 0, usage = 0, builds = 0, id = 0;
   for (let k = 0; k < count; k++) {
-    const dir = path.join(root, String(k)), files = [];
+    const dir = path.join(root, String(k)), files = []; let made = 0; // a name is never used twice, also after one went
     process.env.CLAUDE_CONFIG_DIR = path.join(dir, 'c'); process.env.CODEX_HOME = path.join(dir, 'x');
     const agents = Agents();
     await ask('dirs', path.join(dir, 'c', 'projects'), path.join(dir, 'x', 'sessions'));
     for (let x = 0; x < 7; x++) {
       for (let n = int(0, 4); n--;) {
         const claude = r() < 0.6, t = Math.floor((now - pick([int(0, 20 * M), int(0, 7 * H), int(0, 14 * H)])) / 1000) * 1000, d = new Date(t);
-        const f = files.length && r() < 0.3 ? pick(files) : { claude, file: claude ? path.join(dir, 'c', 'projects', `p${int(0, 2)}`, `${files.length}${pick(['.jsonl', '.jsonl', '.jsonl', '.txt'])}`) : path.join(dir, 'x', 'sessions', String(d.getFullYear()), two(d.getMonth() + 1), two(d.getDate()), `rollout-${files.length}.jsonl`) };
+        const f = files.length && r() < 0.3 ? pick(files) : { claude, file: claude ? path.join(dir, 'c', 'projects', `p${int(0, 2)}`, `${made++}${pick(['.jsonl', '.jsonl', '.jsonl', '.txt'])}`) : path.join(dir, 'x', 'sessions', String(d.getFullYear()), two(d.getMonth() + 1), two(d.getDate()), `rollout-${made++}.jsonl`) };
         if (!files.includes(f)) { files.push(f); fs.mkdirSync(path.dirname(f.file), { recursive: true }); if (!f.claude && r() < 0.8) fs.writeFileSync(f.file, JSON.stringify({ type: 'session_meta', payload: pick([{ cwd: '/w/One' }, {}]) }) + '\n'); }
         const l = many(int(1, 12), () => (f.claude ? claudeLine : codexLine)(t - int(0, 6 * H)));
         if (r() < 0.05) l.unshift('é'.repeat(50000) + 'x'.repeat(int(0, 3)), ...many(600, () => JSON.stringify({ type: 'x', pad: 'ü'.repeat(100) })));

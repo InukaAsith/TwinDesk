@@ -82,12 +82,18 @@ const quiet = async () => { for (let n = -1, same = 0; same < 4; ) { await new P
       if (m.do === 'show') js.show({ view: m.view, at: m.at, add: m.add });
       else if (m.do === 'refresh') js.refresh();
       else { const v = { add: () => x.paths, view: () => x.view, reveal: () => x.id2, drag: () => x.ids, remove: () => x.ids, menu: () => x.item, portal: () => x, send: () => x }[c]; ipc.emit('file-shelf:' + c, win.ev(), v && v()); }
-      await quiet();
-      const A = plain(out, say[0]), B = plain(mine.out, say[1]);
       // An empty first look of a new window comes with it; the order of two windows' news isn't kept.
       const key = (l) => JSON.stringify([...new Set(l)].sort());
       const last = (l, side) => { const s = new Map(), o = []; for (const q of l) { const j = JSON.parse(q); if (j.state) s.set(j.id, q); else o.push(q); } for (const [id, q] of s) { if (before[side].get(id) === q) s.delete(id); else before[side].set(id, q); } return [...o, ...s.values()]; }; // what it showed already is no news
-      const a = last(A, 0), b = last(B, 1);
+      // Today's looks at its files by and by: on a busy computer that takes longer than a few milliseconds, so it's given up to three seconds.
+      const had = before.map((m) => new Map(m)), end = Date.now() + 3000;
+      let a, b;
+      for (;;) {
+        await quiet();
+        had.forEach((m, side) => { before[side] = new Map(m); });
+        a = last(plain(out, say[0]), 0), b = last(plain(mine.out, say[1]), 1);
+        if ((key(a) === key(b) && mine.open === js.open.length) || Date.now() > end) break;
+      }
       if (key(a) !== key(b) || mine.open !== js.open.length) { console.log(`FAIL step ${k}, seed ${seed}: ${JSON.stringify(sent)}\ntoday's: ${a.filter((q) => !b.includes(q)).join('\n  ')}\nmine: ${b.filter((q) => !a.includes(q)).join('\n  ')}\nopen ${js.open.length} ${mine.open}`); process.exitCode = 1; break; }
       if (k + 1 === Number(steps)) console.log(`${steps} steps of File Shelf the same, seed ${seed}`);
     }
