@@ -1,0 +1,42 @@
+name: Windows crash
+on:
+  push:
+    paths: ['.github/workflows/native-crash.yml']
+permissions: { contents: read, actions: read }
+jobs:
+  where:
+    runs-on: windows-2022
+    timeout-minutes: 40
+    steps:
+      - run: git config --global core.autocrlf false
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - shell: cmd
+        run: |
+          for /f "usebackq delims=" %%i in (`"%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe" -latest -property installationPath`) do call "%%i\VC\Auxiliary\Build\vcvarsall.bat" x64
+          call native\engine\test\build-windows.cmd engine || exit /b 1
+      - run: node native/engine/test/where.js native/engine/out/twindesk-engine.map 343745 11dcc4c
+      - name: The installed one, with several devices
+        shell: pwsh
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: |
+          gh run download 53104784566 -n TwinDesk-4-Windows-Installer -D got
+          Start-Process (Get-ChildItem got/*.exe).FullName -ArgumentList '/S' -Wait
+          $at = "$env:ProgramFiles\TwinDesk"; $data = "$env:APPDATA\MacShare"
+          "sizes: $((Get-Item "$at\TwinDesk Engine.exe").Length) $((Get-Item native/engine/out/twindesk-engine.exe).Length)"
+          $d = 'HKLM:\SOFTWARE\Microsoft\Windows\Windows Error Reporting\LocalDumps'; New-Item -Force $d | Out-Null
+          New-ItemProperty $d DumpFolder -Value "$PWD\dumps" -PropertyType ExpandString -Force | Out-Null; New-ItemProperty $d DumpType -Value 1 -PropertyType DWord -Force | Out-Null
+          New-Item -ItemType Directory -Force $data, dumps | Out-Null
+          '{"on":true}' | Set-Content "$data\multi.json"
+          $p = Start-Process "$at\TwinDesk.exe" -PassThru
+          Start-Sleep 25
+          Get-Process | Where-Object { $_.Path -like "$at\*" } | Format-Table Name, Id
+          Get-Content "$data\logs\TwinDesk.log" -Tail 60
+          Get-WinEvent -FilterHashtable @{LogName='Application'; ProviderName='Application Error'} -ErrorAction SilentlyContinue | Where-Object Message -match 'TwinDesk' | ForEach-Object Message
+          $cdb = "${env:ProgramFiles(x86)}\Windows Kits\10\Debuggers\x64\cdb.exe"
+          foreach ($f in Get-ChildItem dumps -Filter *.dmp | Select-Object -First 2) {
+            $o = & $cdb -z $f.FullName -c '.ecxr; kn 40; q' 2>&1 | Out-String; $o
+            $l = [regex]::Matches($o, 'TwinDesk_Engine\+0x([0-9a-f`]+)') | ForEach-Object { $_.Groups[1].Value } | Select-Object -Unique
+            if ($l) { node native/engine/test/where.js native/engine/out/twindesk-engine.map @l }
+          }
