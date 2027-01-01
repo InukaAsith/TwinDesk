@@ -68,7 +68,7 @@ class Socket extends Duplex {
   _write(b, e, cb) { if (!this.id) { cb(fail('write', 'EPIPE')); return; } this._busy(); this.bytesWritten += b.length; if (sys.of(this.id, 'write', b)) this._held = cb; else cb(); }
   _writev(l, cb) { this._write(l.length === 1 ? l[0].chunk : Buffer.concat(l.map((x) => x.chunk)), '', cb); }
   _final(cb) { if (this.id) { sys.of(this.id, 'end'); } cb(); }
-  _destroy(e, cb) { clearTimeout(this._t); this._t = null; const h = this._held; this._held = null; this.connecting = false; if (this.id) { const id = this.id; this.id = 0; if (!e && this._w.finished && !this._r.ended) sys.of(id, 'linger'); else sys.of(id, 'drop'); } if (h) h(e || fail('write', 'ECANCELED')); cb(e); }
+  _destroy(e, cb) { clearTimeout(this._t); this._t = null; const h = this._held; this._held = null; this.connecting = false; if (this.id) { const id = this.id; this.id = 0; if (!e && this._w.finished) sys.of(id, 'linger'); else sys.of(id, 'drop'); } if (h) h(e || fail('write', 'ECANCELED')); cb(e); }
   destroySoon() { if (this.writable) this.end(); if (this.writableFinished) this.destroy(); else this.once('finish', () => this.destroy()); }
   resetAndDestroy() { return this.destroy(); }
   _busy() { if (this._ms) { clearTimeout(this._t); this._t = setTimeout(() => this.emit('timeout'), this._ms); this._t.unref(); } }
