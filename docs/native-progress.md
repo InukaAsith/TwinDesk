@@ -1111,7 +1111,6 @@ GitHub, run 52910494931 (`21ab6a63`): `engine-windows`, `engine-mac` and `safe` 
 - **The store's plugins run in the app** (`test/app-store.js <twindesk-plugins folder | store>`): all 17 are installed, run and open their pages, on Linux, unchanged as they are published.
   What stopped them: the app called itself `windows` where manifests say `win`, so on Windows none was offered; `net` and `exec` weren't in `gives`. Also new: `require('electron')` for plugins
   (`electron()` in `plugnode/host.inc`, the little they ask of it), `ctx.look()` (`pluglook.h`), `node:sqlite` to read (`plugsql.h`: the system's own SQLite).
-  Not there: Acrylic behind Notchie and its place over Start on Windows 11 (`BaseWindow`), and Notchie making room for TwinDesk's own pop-ups. Not tried on a real Windows or Mac.
 - **What plugins had only through Electron is TwinDesk's own** (docs/plugins.md, TwinDesk 4): a window on the desktop under all others, Windows' Mica and Acrylic behind a part of one and its place over the
   taskbar (`shell/windows/behind.cpp`), TwinDesk's own pill coming and going, devices coming and going on Windows. Neko is drawn with it, without a program of its own; Notchie uses the rest.
   Tested on Linux with the real window program (`test/app-cat.js`), `app-plugins.js`, `app-pair.js` (the pill). On Windows and the Mac only compiled: how the material looks and that it stays over the taskbar while Start is open is to be seen on a real Windows 11.
