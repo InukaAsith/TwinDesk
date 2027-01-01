@@ -8,8 +8,8 @@ const { Win, until, sleep } = require('./app-window.js');
 const ROOT = path.join(__dirname, '../../..'), exe = process.argv[2] || path.join(ROOT, 'native/engine/out/twindesk-engine');
 const home = fs.mkdtempSync(path.join(os.tmpdir(), 'tdmacpage-'));
 // Still to come (docs/native-mac-handoff.md): a button that isn't here and has nothing behind it fails.
-const LATER = new Set(['setRezume', 'setModules', 'setShareMac', 'chooseShareFolder', 'stopSharingFolder', 'setSmb', 'openPcShare', 'openPcShell', 'openDrive', 'setWakeOnLan', 'phoneAppMenu', 'bleFind', 'connectBle',
-  'keepPcAppInDock', 'addVirtual', 'removeVirtual', 'setStreamTarget', 'phonePick', 'openClip']);
+const LATER = new Set(['identifyDisplays', 'setModules', 'setShareMac', 'chooseShareFolder', 'stopSharingFolder', 'setSmb', 'openPcShare', 'openPcShell', 'openDrive', 'setWakeOnLan', 'phoneAppMenu', 'bleFind', 'connectBle',
+  'keepPcAppInDock', 'addVirtual', 'removeVirtual', 'phonePick', 'openClip']);
 // What ends or restarts it, or opens something of the system.
 const NOT = new Set(['relaunch', 'setLanguage', 'setMulti', 'openUpdate', 'checkUpdates', 'disconnect']);
 let bad = 0;
