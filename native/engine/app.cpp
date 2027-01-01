@@ -3349,7 +3349,7 @@ private:
     h.ask = [this](const std::string &url, const std::vector<std::pair<std::string, std::string>> &headers, int ms, std::function<void(const Updates::Answer &)> done) {
       Fetch::Ask a;
       a.url = url, a.headers = headers, a.ms = ms;
-      asking_ = std::make_unique<Fetch>(loop_, std::move(a), nullptr, [done = std::move(done)](const Fetch::Answer &x) { done({x.status, x.body, x.error}); });
+      asking_ = std::make_unique<Fetch>(loop_, std::move(a), nullptr, [this, done = std::move(done)](const Fetch::Answer &x) { giveBack(), done({x.status, x.body, x.error}); }); // every release's text comes with it
     };
     h.notify = [this](const std::string &title, const std::string &body) {
       updateNote_ = ++ids_;
