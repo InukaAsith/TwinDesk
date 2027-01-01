@@ -254,7 +254,8 @@ static void got_uris(void) {
   out[len++] = ']';
   out[len] = 0;
   XFree(data);
-  if (count && !taken && !capture_active()) {
+  // A drag can come onto the strip, leave and come back within a millisecond: each time asks, so a list may come twice, or late.
+  if (count && requested && !taken && !over && !capture_active()) {
     Window rr, cr;
     int x = 0, y = 0, wx, wy;
     unsigned m;
