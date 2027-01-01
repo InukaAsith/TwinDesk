@@ -41,7 +41,8 @@ class Side {
     const s = net.connect(path.join(this.run, sock)); let got = '';
     s.setEncoding('utf8');
     s.on('data', (d) => { got += d; let i; while ((i = got.indexOf('\n')) >= 0) { const l = got.slice(0, i); got = got.slice(i + 1); let m = l; try { m = JSON.parse(l); } catch (_) { /* as it is */ } if (m.nonce && m.event !== 'unlockEnd') this.nonce[name] = m; this.heard.push([name, m]); } });
-    s.on('error', (e) => this.heard.push([name, 'error', e.code])); s.on('close', () => this.heard.push([name, 'closed']));
+    // Closed with some of our line still unread (ECONNRESET) or with all of it read: by when the kernel handed it over. Closed either way.
+    s.on('error', (e) => { if (e.code !== 'ECONNRESET') this.heard.push([name, 'error', e.code]); }); s.on('close', () => this.heard.push([name, 'closed']));
     return (this[name] = s);
   }
   sign(name) { const m = this.nonce[name]; return JSON.stringify({ id: 9, cmd: 'unlockSign', nonce: m.nonce, key: 'key_phone1', sig: crypto.sign('sha256', Buffer.from(`twindesk-unlock-v1\n${m.user}\n${m.nonce}`), privateKey).toString('base64') }) + '\n'; }
