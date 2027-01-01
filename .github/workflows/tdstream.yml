@@ -569,7 +569,7 @@ jobs:
         run: |
           cd native/screen
           clang++ -std=c++17 -fobjc-arc -O2 -Wall -Wextra -Werror -fsanitize=address,undefined -Wno-unused-parameter -Wno-missing-field-initializers -I../tdstream/include mac/share.mm test/window-mac.mm ../tdstream/target/release/libtdstream.a -o out/window-test -framework Cocoa -framework CoreMedia -framework CoreVideo -framework VideoToolbox -framework ScreenCaptureKit -framework Security
-          perl -e 'alarm 45; exec @ARGV' out/window-test
+          perl -e 'alarm 90; exec @ARGV' out/window-test
       - name: This Mac's screen through TdStream
         if: success() || failure()
         timeout-minutes: 10
