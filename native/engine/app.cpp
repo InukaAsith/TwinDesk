@@ -4150,7 +4150,12 @@ private:
     const mac::Opened l = mac::link(url);
     if (!hand_ || !peerApps_ || !window_) return links_.size() < 20 ? links_.push_back(url) : void();
     if (l.what == "qr") { if (!l.value.empty()) hand_->qr({l.value}); }
-    else if (l.what == "send") { if (!l.value.empty()) sendFiles(Json::List{l.value}, Json()); }
+    else if (l.what == "send") {
+      if (l.value.empty()) return;
+      if (!several_) return sendFiles(Json::List{l.value}, Json());
+      sendPick_.push(l.value), loop_.cancel(sendAsk_); // one link for each item: those that come together go together
+      sendAsk_ = loop_.after(400, [this] { sendAsk_ = 0, open(), loaded_ ? askSend() : void(); });
+    }
     else if (l.what == "share") { if (!l.value.empty() && drive_) drive_->ask(l.value); }
     else if (l.what == "files" && !l.paths.empty()) {
       const auto c = now();
@@ -4165,6 +4170,9 @@ private:
       linkApp_ = l.value, linkUntil_ = loop_.now() + 120000, pendingLink();
       if (!linkApp_.empty() && hud_) hud_->show("driven", Json{{"key", "Opening it when the other computer connects…"}});
     }
+  }
+  void askSend() { // the page asks which devices (ui-feed.js)
+    if (!sendPick_.list().empty()) page("sendPick", std::exchange(sendPick_, Json(Json::List{})));
   }
   void pendingLink() {
     if (!links_.empty() && hand_ && peerApps_) for (const std::string &u : std::exchange(links_, {})) opened(u);
@@ -4483,6 +4491,9 @@ private:
         if (!go_.empty()) page("go", go_), go_.clear();
         if (std::exchange(showUpdate_, false)) page("show-update", Json());
         if (phoneLink_) loop_.after(500, [this] { page("phone-link", std::exchange(phoneLink_, Json())); }); // the page sets itself up first
+#ifdef __APPLE__
+        loop_.after(500, [this] { if (loaded_ && !sendAsk_) askSend(); });
+#endif
       }
     } else if (e == "close") close();
     else if (e == "state") {
@@ -5171,6 +5182,8 @@ private:
   std::unique_ptr<mac::Dock> macDock_;
   std::unique_ptr<mac::Spaces> spaces_;
   int headlessTries_ = 0;
+  Json sendPick_ = Json::List{};       // Finder's Send with TwinDesk, several devices
+  int sendAsk_ = 0;
   std::vector<std::string> links_; // macshare://…, come before all was up
   bool staleLooked_ = false;
   std::string logo_; // the Dock's
