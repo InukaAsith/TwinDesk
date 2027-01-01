@@ -1,6 +1,6 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
 // Built into a helper that is only looked at (look.ps1): what it's told and says while nothing happens, and what .NET has in it.
-using System; using System.IO; using System.Collections.Generic; using System.Runtime.InteropServices; using System.Threading; using System.Windows.Forms;
+using System; using System.IO; using System.Collections.Generic; using System.Runtime.InteropServices; using System.Threading; using Timer = System.Threading.Timer;
 namespace MacShare {
   static class Look {
     static readonly object gate = new object(); static readonly System.Diagnostics.Stopwatch t = System.Diagnostics.Stopwatch.StartNew();
