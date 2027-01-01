@@ -4834,4 +4834,7 @@
   "Automatic is 128 kbps, and less while the network is slow.": "ස්වයංක්‍රීය යනු 128 kbps වන අතර, ජාලය මන්දගාමී විට ඊට අඩුය.",
   "Full, sharper text": "සම්පූර්ණ, වඩා පැහැදිලි අකුරු",
   "Full keeps coloured text sharp where the other computer can show it. It takes more of both computers.": "අනෙක් පරිගණකයට පෙන්විය හැකි නම් සම්පූර්ණ මඟින් වර්ණ අකුරු පැහැදිලිව තබයි. එය පරිගණක දෙකටම වැඩි බරක් වේ.",
+  "TwinDesk, new": "TwinDesk, නව",
+  "Sent by": "යවන්නේ",
+  "TwinDesk sends the picture over UDP on Wi-Fi: less delay when the network is busy. Needs TwinDesk on the phone. Where it can’t, scrcpy takes over. For windows opened from now on.": "TwinDesk Wi-Fi හරහා UDP මඟින් පින්තූරය යවයි: ජාලය කාර්යබහුල විට ප්‍රමාදය අඩුය. දුරකථනයේ TwinDesk අවශ්‍යයි. එයට නොහැකි තැන scrcpy භාර ගනී. මෙතැන් සිට විවෘත කරන කවුළු සඳහා.",
 });

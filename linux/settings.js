@@ -271,6 +271,7 @@ function normalize(s) {
       // Mirroring over wireless debugging: past adbd straight over the Wi-Fi (scrcpy.js), and the
       // encoder's low-latency profile.
       direct: bool(ph.direct, false),
+      engine: ph.engine === 'own' ? 'own' : '', // TwinDesk 4: who sends the phone's screen: '' scrcpy, 'own' the phone's TwinDesk
       lowLatency: bool(ph.lowLatency, false),
       manageApps: Array.isArray(ph.manageApps) ? ph.manageApps.filter((x) => typeof x === 'string' && x && x.length <= 100).slice(-32) : [], // the phones whose apps may be managed here (shared/phoneapps.js)
     },

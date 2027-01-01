@@ -4837,4 +4837,7 @@
   "Automatic is 128 kbps, and less while the network is slow.": "自动为 128 kbps，网络较慢时会更低。",
   "Full, sharper text": "完整，文字更清晰",
   "Full keeps coloured text sharp where the other computer can show it. It takes more of both computers.": "如果另一台电脑能够显示，“完整”可让彩色文字保持清晰。两台电脑的负担都会更大。",
+  "TwinDesk, new": "TwinDesk，新",
+  "Sent by": "发送方式",
+  "TwinDesk sends the picture over UDP on Wi-Fi: less delay when the network is busy. Needs TwinDesk on the phone. Where it can’t, scrcpy takes over. For windows opened from now on.": "TwinDesk 在 Wi-Fi 上通过 UDP 发送画面：网络繁忙时延迟更低。手机上需要有 TwinDesk。无法使用时由 scrcpy 接替。对此后打开的窗口生效。",
 });

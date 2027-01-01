@@ -4834,4 +4834,7 @@
   "Automatic is 128 kbps, and less while the network is slow.": "Автоматично — 128 kbps, і менше, поки мережа повільна.",
   "Full, sharper text": "Повний, текст чіткіший",
   "Full keeps coloured text sharp where the other computer can show it. It takes more of both computers.": "Повний зберігає кольоровий текст чітким, якщо інший комп’ютер може його показати. Більше навантажує обидва комп’ютери.",
+  "TwinDesk, new": "TwinDesk, нове",
+  "Sent by": "Надсилає",
+  "TwinDesk sends the picture over UDP on Wi-Fi: less delay when the network is busy. Needs TwinDesk on the phone. Where it can’t, scrcpy takes over. For windows opened from now on.": "TwinDesk надсилає зображення через UDP у Wi-Fi: менша затримка, коли мережа зайнята. Потрібен TwinDesk на телефоні. Де він не може, працює scrcpy. Для вікон, відкритих відтепер.",
 });

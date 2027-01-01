@@ -590,7 +590,7 @@ Json settings::normalize(const Json &s, bool win) {
   else k.set("panel", yes(ph["panel"]));
   k.set("enterSends", yes(ph["enterSends"])), k.set("enterAll", off(ph["enterAll"])), k.set("uhid", off(ph["uhid"])), k.set("arrowSwipe", off(ph["arrowSwipe"])), k.set("adbHold", yes(ph["adbHold"]));
   if (win) k.set("fingerUnlock", off(ph["fingerUnlock"]));
-  k.set("hopWake", yes(ph["hopWake"])), k.set("hover", yes(ph["hover"])), k.set("direct", off(ph["direct"])), k.set("lowLatency", off(ph["lowLatency"])), k.set("manageApps", manage);
+  k.set("hopWake", yes(ph["hopWake"])), k.set("hover", yes(ph["hover"])), k.set("direct", off(ph["direct"])), k.set("engine", one(ph["engine"], {"own"}, "")), k.set("lowLatency", off(ph["lowLatency"])), k.set("manageApps", manage);
   o.set("phone", k);
 
   k = Json{{"ble", yes(net["ble"])}, {"blePc", off(net["blePc"])}, {"bleWifiOff", yes(net["bleWifiOff"])}, {"bleSteady", off(net["bleSteady"])}, {"autoPhone", off(net["autoPhone"])}, {"hotspots", hotspots(net["hotspots"])},

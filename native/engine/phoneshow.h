@@ -12,6 +12,8 @@ struct ShowTo { // the window's own; each on the session's loop, and only handed
   std::function<void(Scrcpy::Frame &&)> video, audio;
   std::function<void(uint32_t)> audioCodec;
   std::function<void(const std::string &)> log, line;
+  decltype(Scrcpy::Hooks::take) take; // as there, with host
+  std::string host;
 };
 
 class ScrcpyShow final : public PhoneShow {
