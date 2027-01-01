@@ -25,7 +25,7 @@ function start(name, port, multi) {
   return w;
 }
 // Connected, as their pages have it: a's `client` is b; b's guest status is connected.
-const up = (a, b) => a.state.client && a.state.client.id === b.state.macId && b.state.guest.status.state === 'connected';
+const up = (a, b) => a.state.client && a.state.client.id === b.state.macId && b.state.client?.id === a.state.macId && b.state.guest.status.state === 'connected';
 const short = (w) => JSON.stringify([w.state.client, w.state.guest, w.state.pairing, w.state.connect]);
 
 async function pair(multi, port) {
@@ -41,9 +41,16 @@ async function pair(multi, port) {
     if (!ask.code || ask.code !== code) throw new Error(`"${ask.code}" here, "${code}" there`);
     send(b, 'confirmGuestCode'), send(a, 'pairRespond', true);
     await until('connected', () => up(a, b)).catch(() => { throw new Error(short(a) + short(b)); });
+    if (multi) await until('each has selected the other', () => a.state.mesh.selectedId === b.state.macId && b.state.mesh.selectedId === a.state.macId);
     const h = b.state.guest.hosts;
     if (h.length !== 1 || h[0].id !== a.state.macId || h[0].os !== 'mac' || b.state.guest.pairing) throw new Error(short(b));
     if (!a.state.paired.some((p) => p.id === b.state.macId)) throw new Error(JSON.stringify(a.state.paired));
+  });
+  await step(what + 'drag policy changes without turning off file sends', async () => {
+    for (const dragEdge of [false, true]) {
+      send(a, 'setFiles', { dragEdge });
+      await until('peerDrag ' + dragEdge, () => b.state.files.peerDrag === dragEdge);
+    }
   });
   let savedToken;
   await step(`${what}kept in ${file} as today’s app has it`, async () => {
@@ -59,11 +66,6 @@ async function pair(multi, port) {
     await Promise.all([got(a, x), got(b, y)]);
   });
   await step(what + 'nested folders and 200 MB both ways', async () => {
-    const digest = async (p) => {
-      const hash = require('crypto').createHash('sha256');
-      for await (const data of fs.createReadStream(p)) hash.update(data);
-      return hash.digest('hex');
-    };
     const move = async (from, to, label) => {
       const root = path.join(from.data, label), sub = path.join(root, 'one', 'two');
       fs.mkdirSync(sub, { recursive: true });
@@ -85,25 +87,87 @@ async function pair(multi, port) {
     fs.truncateSync(p, 200000000);
     const pending = () => (a.state.files.transfers || []).find(x => x.dir === 'out' && x.id.startsWith('o:') && x.name === name);
     send(a, 'sendFiles', [p]);
-    const row = await until('active transfer', () => pending()?.state === 'active' && pending());
+    const row = await until(() => 'active transfer: ' + JSON.stringify(a.state.files.transfers).slice(0, 900), () => pending()?.state === 'active' && pending());
     const act = (op) => send(a, 'transfer', { op, id: row.id });
     act('pause');
     await until('paused transfer', () => pending()?.state === 'paused');
     act('resume');
     await until('resumed transfer', () => pending()?.state === 'active');
+    act('stop');
+    await until('stopped transfer', () => pending()?.state === 'stopped');
+    act('resume');
+    await until('retry after stop', () => pending()?.state === 'active');
     act('cancel');
     await until('cancelled transfer', () => !pending());
     if (fs.existsSync(path.join(b.data, 'in', name))) throw new Error('cancelled file arrived');
   });
-  await step(what + 'let go of, and Connect again', async () => {
+  await step(what + 'clear received and sent history', async () => {
+    for (const w of [a, b]) {
+      await until('sent and received', () => w.state.files.sent.length && w.state.files.recent.length);
+      send(w, 'clearFiles');
+      await until('empty histories', () => !w.state.files.sent.length && !w.state.files.recent.length);
+    }
+  });
+  const digest = async (p) => {
+    const hash = require('crypto').createHash('sha256');
+    for await (const data of fs.createReadStream(p)) hash.update(data);
+    return hash.digest('hex');
+  };
+  const cut = 'interrupted.bin', source = path.join(a.data, cut);
+  const queued = ['first.txt', 'second.txt', 'third.txt'];
+  const rows = () => a.state.files.transfers.filter(x => x.id.startsWith('o:') && queued.includes(x.name));
+  const act = (name, op) => send(a, 'transfer', { id: rows().find(x => x.name === name).id, op });
+  await step(what + 'let go during a transfer', async () => {
+    fs.writeFileSync(source, 'start');
+    fs.truncateSync(source, 200000000);
+    fs.appendFileSync(source, 'end');
+    const current = () => a.state.files.transfers.find(x => x.id.startsWith('o:') && x.name === cut);
+    send(a, 'sendFiles', [source]);
+    await until('transfer to interrupt', () => current()?.state === 'active');
     send(b, 'disconnect'); await until('gone: ' + short(b), () => !a.state.client && b.state.guest.status.state !== 'connected');
+    await until('interrupted file queued', () => current()?.state === 'waiting');
     await sleep(1500); if (a.state.client) throw new Error('it came back by itself');
+  });
+  await step(what + 'queue while offline, reorder, pause and remove', async () => {
+    for (const name of queued) {
+      const p = path.join(a.data, name);
+      fs.writeFileSync(p, name);
+      send(a, 'sendFiles', multi ? { paths: [p], to: [b.state.macId] } : [p]);
+      await until(name + ' waiting', () => rows().some(x => x.name === name && x.state === 'waiting'));
+    }
+    const order = (...indices) => until('order ' + indices, () => rows().map(x => x.name).join() === indices.map(i => queued[i]).join());
+    await order(0, 1, 2);
+    act(queued[2], 'top');
+    await order(2, 0, 1);
+    act(queued[2], 'down');
+    await order(0, 2, 1);
+    act(queued[1], 'up');
+    await order(0, 1, 2);
+    act(queued[1], 'pause');
+    await until('paused in queue', () => rows()[1]?.state === 'paused');
+    act(queued[2], 'cancel');
+    await order(0, 1);
+  });
+  await step(what + 'let go of, and Connect again', async () => {
     // Several: none is selected after it, as today, so Connect again has nothing to go by; its address does.
     if (multi) b.call('pair', '127.0.0.1:' + port);
     else send(b, 'connectAgain');
     await until('back', () => up(a, b)).catch(() => { throw new Error(short(a) + short(b)); });
     const [saved] = JSON.parse(fs.readFileSync(path.join(b.data, file), 'utf8'));
     if (b.state.guest.pairing || a.state.pairing || !savedToken || saved.token !== savedToken) throw new Error('Connect did not reuse the saved pairing');
+  });
+  await step(what + 'resume the queue after reconnect', async () => {
+    const at = i => path.join(b.data, 'in', queued[i]);
+    const received = i => until('received ' + queued[i], () => fs.existsSync(at(i)) && fs.readFileSync(at(i), 'utf8') === queued[i]);
+    const dest = path.join(b.data, 'in', cut);
+    await until('interrupted transfer completed', () => fs.existsSync(dest), 45000);
+    if (await digest(source) !== await digest(dest)) throw new Error('interrupted file changed');
+    await received(0);
+    if (fs.existsSync(at(1))) throw new Error('paused file arrived');
+    act(queued[1], 'resume');
+    await received(1);
+    await until('queue drained', () => !rows().length);
+    if (fs.existsSync(at(2))) throw new Error('removed file arrived');
   });
   await step(what + 'restarted: it connects by itself', async () => {
     const c = await b.quit(); if (c !== 0) throw new Error('it ended with ' + c);
@@ -118,8 +182,54 @@ async function pair(multi, port) {
   });
   await step(what + 'they quit', async () => { const c = await Promise.all([a.quit(), b.quit()]); if (c.some((x) => x !== 0)) throw new Error(JSON.stringify(c)); });
 }
+// In this test the Mac host uses the Linux window and helper. Check the OS
+// seen over the authenticated connection, plus the bytes at both destinations.
+async function mixed(multi, port) {
+  const startPeer = (mac, n) => {
+    const data = path.join(home, String(n)), folder = path.join(data, 'in');
+    fs.mkdirSync(folder, { recursive: true });
+    fs.writeFileSync(path.join(data, 'settings.json'), JSON.stringify({
+      rev: 99, app: { tcpPort: n, udpPort: n + 1 }, updates: { auto: false },
+      files: { receivedFolder: folder, dropToMac: true, acceptFromMac: true }
+    }));
+    if (multi) fs.writeFileSync(path.join(data, 'multi.json'), JSON.stringify({ on: true }));
+    const program = path.join(ROOT, 'native/engine/out', mac ? 'mac-files-engine' : 'twindesk-engine');
+    const w = new Win(program, path.join(ROOT, 'linux'), data, { TWINDESK_SHELL_QUIET: '1' });
+    all.push([String(n), w]);
+    return Object.assign(w, { data, folder });
+  };
+  const a = startPeer(true, port), b = startPeer(false, port + 10);
+  await Promise.all([a.up(), b.up()]);
+  await b.call('connectAddress', '127.0.0.1:' + port);
+  const code = await until('pair request', () => a.state.pairing?.code);
+  await until('matching code', () => b.state.pairing?.code === code);
+  await b.call('confirmCode');
+  await a.call('respondPair', true);
+  await until(() => JSON.stringify([a.state.session, b.state.peerSession]),
+    () => a.state.session?.os === 'linux' && b.state.peerSession?.os === 'mac');
+  const move = async (from, to, name) => {
+    const root = path.join(from.data, name), sub = path.join(root, 'café');
+    fs.mkdirSync(sub, { recursive: true });
+    const bytes = require('crypto').randomBytes(3000000);
+    fs.writeFileSync(path.join(sub, 'data'), bytes);
+    fs.writeFileSync(path.join(sub, 'empty'), '');
+    await from.call('sendFiles', [root], multi ? [to.state.device.id] : []);
+    const there = path.join(to.folder, name, 'café');
+    await until(() => JSON.stringify([from.state.files, to.state.files]).slice(0, 1300),
+      () => fs.existsSync(path.join(there, 'empty')) && fs.existsSync(path.join(there, 'data')));
+    if (fs.statSync(path.join(there, 'empty')).size || !fs.readFileSync(path.join(there, 'data')).equals(bytes)) throw new Error(name);
+  };
+  await Promise.all([move(a, b, 'from Mac'), move(b, a, 'from Linux')]);
+  const codes = await Promise.all([a.quit(), b.quit()]);
+  if (codes.some(x => x !== 0)) throw new Error(JSON.stringify(codes));
+  console.log('ok   Mac and Linux engine files both ways, ' + (multi ? 'several' : 'one'));
+}
 (async () => {
-  try { await pair(false, 48510); await pair(true, 48550); } catch (e) { bad++; console.log('FAIL', e.message); }
+  try {
+    const run = process.argv[2] === '--mixed' ? mixed : pair;
+    await run(false, 48510);
+    await run(true, 48550);
+  } catch (e) { bad++; console.log('FAIL', e.message); }
   if (bad) say();
   for (const [, w] of all) if (w.code === null) w.p.kill('SIGKILL');
   fs.rmSync(home, { recursive: true, force: true });

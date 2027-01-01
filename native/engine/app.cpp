@@ -8,6 +8,7 @@
 #include "appmacpage.h"
 #ifdef __APPLE__
 #include "appmacfileswire.h"
+#include "appmacendpoints.h"
 #endif
 #include "appmacdock.h"
 #include "appmaclink.h"
@@ -112,7 +113,7 @@ namespace {
 #ifdef _WIN32
 constexpr bool kWin = true, kMac = false;
 const char *const kExe = ".exe", *const kOs = "win", *const kWord = "PC";
-#elif defined(__APPLE__)
+#elif defined(__APPLE__) || defined(TD_TEST_MAC_FILES)
 constexpr bool kWin = false, kMac = true;
 const char *const kExe = "", *const kOs = "mac", *const kWord = "Mac";
 #else
@@ -508,6 +509,11 @@ private:
     });
 
     FileBox::Hooks f;
+#ifdef TD_TEST_MAC_FILES
+    // The mixed-engine test runs both processes on Linux, with Mac's transfer stack here.
+    f.system = Receive::Os::Mac;
+    f.selected = [this] { return mesh_ ? mesh_->hub().selectedId() : ""; };
+#endif
     f.arrived = [this] { if (hub_) hub_->arrived(); };
     f.device = [this](const std::string &id) {
       FileBox::Device d;
@@ -1639,6 +1645,7 @@ private:
     log("Connected: " + c.name + (c.tds ? ", it has TdStream" : ", no TdStream there") + ", " + std::to_string(ids().size()) + " now");
     if (invited_["id"].is(id)) invited_ = Json();
 #ifdef __APPLE__
+    if (mesh_ && !c.host) endpoints_.connected(mesh_->hub().links().get(id));
     if (mac::settles(connect_, id)) connect_ = Json();
 #endif
     meshes_[id] = mesh;
@@ -2297,11 +2304,11 @@ private:
     h.folder = [this] { return box_->folder(); };
     h.target = [this] {
       if (screens_.empty()) return ScreenDisplay{};
-      return mac::DropTarget::display(screens_.begin()->second->displays(), macSettings_.file(),
+      return mac::DropTarget::display(screens().displays(), macSettings_.file(),
           macVirtual_ ? macVirtual_->id() : "", macVirtual_ && macVirtual_->held("apps-open"));
     };
     h.cursor = [this](auto done) { window_->call("cursor", Json{std::initializer_list<std::pair<std::string, Json>>{}}, std::move(done)); };
-    mac::wireDrops(f, finder_, [this]() -> Disk & { return box_->disk(); }, std::move(h));
+    mac::wireDrops(f, dropsAlive_, finder_, [this]() -> Disk & { return box_->disk(); }, std::move(h));
 #endif
 #ifdef __linux__
     const char *type = getenv("XDG_SESSION_TYPE"), *wl = getenv("WAYLAND_DISPLAY"), *desktop = getenv("XDG_CURRENT_DESKTOP");
@@ -3520,6 +3527,9 @@ private:
     push();
   }
   void stop() {
+#ifdef __APPLE__
+    dropsAlive_.reset();
+#endif
     stopping_ = true; // the loop goes on for what follows: nothing for the page, nothing from it
     loop_.cancel(std::exchange(pushing_, 0));
     letGo();
@@ -4569,7 +4579,7 @@ private:
     else if (name == "clearFiles") box_->clearRecent();
     else if (name == "sendFiles") sendFiles(a, plain(args.at(1)));
     else if (name == "chooseSendFiles")
-      window_->call("dialog", Json{{"kind", "open"}, {"win", win_}, {"title", "Send files"}, {"at", ""}, {"button", "Send"}, {"props", Json::List{"openFile", "multiSelections"}}, {"filters", Json::List{}}}, [this, to = a](const Json &l) { sendFiles(l, to); });
+      window_->call("dialog", Json{{"kind", "open"}, {"win", win_}, {"title", "Send files"}, {"at", ""}, {"button", "Send"}, {"props", kMac ? Json::List{"openFile", "openDirectory", "multiSelections"} : Json::List{"openFile", "multiSelections"}}, {"filters", Json::List{}}}, [this, to = a](const Json &l) { sendFiles(l, to); });
     else if (hand_ && hand_->call(name)) return {};
     else if (name == "setMenu") {
       Json m = settings_["app"]["menu"];
@@ -4819,11 +4829,9 @@ private:
 #ifdef __APPLE__
     // The direct address path bypasses discovery. Use the saved link for this endpoint,
     // just as Connect does for a known host. Another port can be a different computer.
-    if (several_) for (const auto &link : mesh_->hub().links().list()) {
+    if (several_) if (const auto link = endpoints_.find(mesh_->hub().links().list(), s, t.port)) {
       const Json &host = link->pairing();
-      if (host["address"].is(s) && host["port"].i() == t.port) {
-        return connectTo(Json{{"id", host["macId"]}, {"name", host["macName"]}, {"os", host["os"]}, {"address", s}, {"port", t.port}}, s);
-      }
+      return connectTo(Json{{"id", host["macId"]}, {"name", host["macName"]}, {"os", host["os"]}, {"address", s}, {"port", t.port}}, s);
     }
 #endif
     t.address = t.macName = s;
@@ -4928,6 +4936,8 @@ private:
   static constexpr const char *kBlue = "#0a84ff";
 #ifdef __APPLE__
   mac::Settings macSettings_;
+  mac::Endpoints endpoints_;
+  std::shared_ptr<bool> dropsAlive_ = std::make_shared<bool>(true);
   Json permissions_{std::initializer_list<std::pair<std::string, Json>>{}};
   std::unique_ptr<mac::ViewerInput> macInput_, webInput_; // … of web devices
   std::unique_ptr<mac::VirtualDisplay> macVirtual_;
