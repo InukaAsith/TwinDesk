@@ -30,7 +30,15 @@ AppDebug::AppDebug(AppPart part, Hooks h) : p_(std::move(part)), h_(std::move(h)
 #else
   s.platform = "linux", s.wayland = wayland();
 #endif
-  s.version = h_.version, s.exe = h_.exe, s.data = p_.data, s.name = h_.name, s.edition = [] { return "standard"; };
+  s.version = h_.version, s.exe = h_.exe, s.data = p_.data, s.name = h_.name, s.edition = [full = h_.fullKvm != nullptr] { return full ? "fullkvm" : "standard"; };
+  if (AppFullKvm *const k = h_.fullKvm) {
+    s.serviceFiles = [k](auto done) { k->logs(std::move(done)); };
+    s.serviceRead = [k](const std::string &file, double from, double len, DebugDone done) {
+      if (file.rfind("service", 0) != 0) return done({Json(), "", "no such log"});
+      k->log(file, from, len, std::move(done));
+    };
+    s.fullkvm = [k](auto done) { k->state([done](const Json &v) { done(v, ""); }); };
+  }
   s.peers = [&hub] {
     std::vector<DebugLocal::Peer> l;
     const Json all = hub.peers(true);
@@ -46,6 +54,17 @@ AppDebug::AppDebug(AppPart part, Hooks h) : p_(std::move(part)), h_(std::move(h)
   };
   s.updates = [this] { return p_.settings()["updates"]; };
   s.relaunch = h_.relaunch, s.away = away;
+  s.updateKind = [this](std::function<void(std::string)> done) {
+    SelfUpdate *const u = h_.updater();
+    if (!u) return done("");
+    u->check([this, done = std::move(done)] { SelfUpdate *const x = h_.updater(); done(x ? x->kind() : ""); });
+  };
+  s.updateFits = [this](const std::string &file) { SelfUpdate *const u = h_.updater(); return u && u->fits(Json{{"name", file}}); };
+  s.install = [this](const std::string &file, int quitMs, std::function<void(std::string)> done) {
+    SelfUpdate *const u = h_.updater();
+    if (!u) return done("this copy of TwinDesk can’t update itself (as it was installed)");
+    u->quitAfter(quitMs), u->install(file, "", std::move(done));
+  };
   s.shot = [this](int display, DebugDone done) { // the shell's, of each display
     p_.window.call("shots", Json{{"off", false}}, [this, display, done = std::move(done), alive = std::weak_ptr<bool>(alive_)](const Json &l) {
       if (alive.expired()) return;
@@ -67,6 +86,7 @@ AppDebug::AppDebug(AppPart part, Hooks h) : p_(std::move(part)), h_(std::move(h)
   local_->part("peers", [&hub] { return hub.peers(true); });
   local_->part("quiet", [this] { return h_.quiet.state(); });
   local_->part("kvm", h_.kvm);
+  if (AppFullKvm *const k = h_.fullKvm) local_->part("fullkvm", DebugLocal::Part([k](const std::function<void(Json)> &done) { k->state(done); }));
 
   DebugDesk::Hooks d;
   d.mesh.send = p_.to;

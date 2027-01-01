@@ -147,13 +147,14 @@ async function mesh() {
   const cert = fs.readFileSync(base + '/cert.pem'), key = fs.readFileSync(base + '/key.pem');
   const fp = P.normFingerprint(new crypto.X509Certificate(cert).fingerprint256);
   const ids = ['A', 'B', 'C'], pcs = {}, rounds = Number(a4 || 4), linked = new Map();
-  const route = (from, to, m) => setImmediate(() => { if (linked.has([from, to].sort().join(''))) pcs[to].message(from, copy(m)); });
+  const said = [], note = (...l) => { said.push([Math.round(process.uptime() * 1000), ...l].join(' ')); if (said.length > 150) said.shift(); }; // the last of it, for when it goes wrong
+  const route = (from, to, m) => note(from, to, m.t, m.p || m.id || '', (m.entries || []).length, (m.entries || []).slice(0, 6).map((e) => e.p + (e.d ? ' gone ' : ' ') + JSON.stringify(e.v))) || setImmediate(() => { if (linked.has([from, to].sort().join(''))) pcs[to].message(from, copy(m)); });
   for (const [k, id] of ids.entries()) {
     const home = path.join(base, id), data = path.join(home, 'data'), trash = path.join(home, 'trash');
     fs.mkdirSync(data, { recursive: true }); fs.mkdirSync(trash);
     const pc = pcs[id] = { id, home, trash, settings: { on: false, folder: path.join(home, 'Drive'), folders: [] } };
     if (a3[k] === 'c') {
-      await new Promise((r) => { pc.o = child(['host', base], (m) => { if (m.port) { pc.port = m.port; r(); } else route(id, m.to, m.m); }); });
+      await new Promise((r) => { pc.o = child(['host', base], (m) => { if (m.port) { pc.port = m.port; r(); } else if (m.log) note(id, m.log); else route(id, m.to, m.m); }); });
       Object.assign(pc, {
         start: async () => pc.o.say({ op: 'start', id, home, data, trash, settings: pc.settings }),
         stop: async () => { pc.settings = await pc.o.ask({ op: 'stop' }); },
@@ -205,7 +206,7 @@ async function mesh() {
   const same = async (what, of, ms = 60000) => {
     let l = [];
     if (process.env.SHOW) console.error(Math.round(process.uptime()), what);
-    await until(() => { try { l = of.map((d) => JSON.stringify(Object.entries(tree(d)).filter(([k]) => !k.endsWith('/')).sort())); return l.every((x) => x === l[0]); } catch (e) { if (e.code !== 'ENOENT') throw e; return false; } }, 'the same: ' + what, ms).catch(async (e) => { const all = l.map((x) => Object.fromEntries(JSON.parse(x))); for (const k of new Set(all.flatMap((o) => Object.keys(o)))) if (new Set(all.map((o) => o[k])).size > 1) e.message += `\nFAIL ${k}: ${all.map((o) => (o[k] || '-').slice(0, 20)).join(' | ')}`; for (const id of ids) console.error(id, JSON.stringify(await pcs[id].view()).slice(0, 1500)); throw e; });
+    await until(() => { try { l = of.map((d) => JSON.stringify(Object.entries(tree(d)).filter(([k]) => !k.endsWith('/')).sort())); return l.every((x) => x === l[0]); } catch (e) { if (e.code !== 'ENOENT') throw e; return false; } }, 'the same: ' + what, ms).catch(async (e) => { const all = l.map((x) => Object.fromEntries(JSON.parse(x))); for (const k of new Set(all.flatMap((o) => Object.keys(o)))) if (new Set(all.map((o) => o[k])).size > 1) e.message += `\nFAIL ${k}: ${all.map((o) => (o[k] || '-').slice(0, 20)).join(' | ')}`; for (const id of ids) console.error(id, JSON.stringify(await pcs[id].view()).slice(0, 300)); console.error(said.join('\n')); throw e; });
   };
   for (const id of ids) { fs.mkdirSync(drive(id), { recursive: true }); for (let i = 0; i < 6; i++) edit(drive(id)); pcs[id].on(true); }
   for (let i = 0; i < (a3.includes('j') ? 60 : 1500); i++) { fs.writeFileSync(path.join(drive('A'), 'many' + i), 'm' + i); fs.utimesSync(path.join(drive('A'), 'many' + i), 1.7e9, 1.7e9); } // an index in two parts; today's takes them slowly

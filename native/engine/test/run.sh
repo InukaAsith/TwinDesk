@@ -23,6 +23,22 @@ printf '%s\n' ownsound test/ownsound |
   xargs -P "$(getconf _NPROCESSORS_ONLN)" -I{} sh -c '$0 -c {}.cpp -o "out/$(echo {} | tr / -).o"' "$cc"
 printf '%s\n' mic appmic test/mic |
   xargs -P "$(getconf _NPROCESSORS_ONLN)" -I{} sh -c '$0 -c {}.cpp -o "out/$(echo {} | tr / -).o"' "$cc"
+printf '%s\n' appfullkvm |
+  xargs -P "$(getconf _NPROCESSORS_ONLN)" -I{} sh -c '$0 -c {}.cpp -o "out/$(echo {} | tr / -).o"' "$cc"
+printf '%s\n' plugstream test/plugstream |
+  xargs -P "$(getconf _NPROCESSORS_ONLN)" -I{} sh -c '$0 -c {}.cpp -o "out/$(echo {} | tr / -).o"' "$cc"
+printf '%s\n' plugwins |
+  xargs -P "$(getconf _NPROCESSORS_ONLN)" -I{} sh -c '$0 -c {}.cpp -o "out/$(echo {} | tr / -).o"' "$cc"
+printf '%s\n' relay test/relay |
+  xargs -P "$(getconf _NPROCESSORS_ONLN)" -I{} sh -c '$0 -c {}.cpp -o "out/$(echo {} | tr / -).o"' "$cc"
+printf '%s\n' enginesview test/enginesview |
+  xargs -P "$(getconf _NPROCESSORS_ONLN)" -I{} sh -c '$0 -c {}.cpp -o "out/$(echo {} | tr / -).o"' "$cc"
+printf '%s\n' iphonebt test/iphonebt |
+  xargs -P "$(getconf _NPROCESSORS_ONLN)" -I{} sh -c '$0 -c {}.cpp -o "out/$(echo {} | tr / -).o"' "$cc"
+printf '%s\n' phonemanage test/phonemanage |
+  xargs -P "$(getconf _NPROCESSORS_ONLN)" -I{} sh -c '$0 -c {}.cpp -o "out/$(echo {} | tr / -).o"' "$cc"
+printf '%s\n' phonekey test/phonekey |
+  xargs -P "$(getconf _NPROCESSORS_ONLN)" -I{} sh -c '$0 -c {}.cpp -o "out/$(echo {} | tr / -).o"' "$cc"
 printf '%s\n' rezume rzlive rzshelf apprezume test/rezume test/rzlive |
   xargs -P "$(getconf _NPROCESSORS_ONLN)" -I{} sh -c '$0 -c {}.cpp -o "out/$(echo {} | tr / -).o"' "$cc"
 printf '%s\n' peerapps apppeerapps test/peerapps |
@@ -141,6 +157,12 @@ $cc out/clipact.o out/modules.o out/test-small.o -o out/small-test -lcrypto -pth
 $cc out/btaudio.o out/loop.o out/test-btaudio.o -o out/btaudio-test -lcrypto -pthread
 $cc out/ownsound.o out/loop.o out/test-ownsound.o -o out/ownsound-test -lcrypto -pthread
 $cc out/mic.o out/loop.o out/test-mic.o -o out/mic-test -lcrypto -pthread
+$cc out/plugstream.o out/web.o out/http.o out/stream.o out/loop.o out/test-plugstream.o -o out/plugstream-test -lssl -lcrypto -pthread
+$cc out/relay.o out/loop.o out/web.o out/test-relay.o -o out/relay-test -lssl -lcrypto -pthread
+$cc out/enginesview.o out/test-enginesview.o -o out/enginesview-test -lcrypto -pthread
+$cc out/iphonebt.o out/test-iphonebt.o -o out/iphonebt-test -lcrypto -pthread
+$cc out/phonemanage.o out/phoneapps.o out/sysapps.o out/test-phonemanage.o -o out/phonemanage-test -lcrypto -pthread
+$cc out/phonekey.o out/unlockkeys.o out/unlockclient.o out/helper.o out/child.o out/places.o out/disk.o out/netlink.o out/program.o out/loop.o out/test-phonekey.o -o out/phonekey-test -lcrypto -pthread
 $cc out/rezume.o out/test-rezume.o out/mediapos.o out/places.o out/ada.o out/disk.o out/loop.o -o out/rezume-test -lcrypto -pthread
 $cc out/rzlive.o out/test-rzlive.o out/shareserver.o out/http.o out/web.o out/loop.o out/disk.o out/places.o out/weburl.o out/ada.o -o out/rzlive-test -lssl -lcrypto -pthread
 $cc out/rzsolo.o out/test-rzsolo.o -o out/rzsolo-test -lcrypto

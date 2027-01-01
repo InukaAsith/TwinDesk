@@ -1,7 +1,11 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
 #include "lantype.h"
 #include "routes.h"
-#ifndef _WIN32
+#ifdef _WIN32
+#include <winsock2.h>
+#include <iphlpapi.h>
+#include <mutex>
+#else
 #include <unistd.h>
 #endif
 
@@ -123,5 +127,53 @@ Ports portsOf(const std::string &text) {
   }
   return o;
 }
+
+#ifdef _WIN32
+namespace {
+std::mutex gate;
+Ports known;
+ULONGLONG lookedAt = 0;
+std::string text(const wchar_t *s) {
+  const int n = s ? WideCharToMultiByte(CP_UTF8, 0, s, -1, nullptr, 0, nullptr, nullptr) : 0;
+  std::string o(size_t(std::max(n, 1)) - 1, 0);
+  if (n > 1) WideCharToMultiByte(CP_UTF8, 0, s, -1, o.data(), n, nullptr, nullptr);
+  return o;
+}
+} // namespace
+Ports here() {
+  const std::lock_guard l(gate);
+  if (lookedAt && GetTickCount64() - lookedAt < 60000) return known;
+  ULONG n = 32768, e = ERROR_BUFFER_OVERFLOW;
+  std::vector<char> b;
+  for (int k = 0; k < 4 && e == ERROR_BUFFER_OVERFLOW; k++)
+    b.resize(n), e = GetAdaptersAddresses(AF_INET, GAA_FLAG_SKIP_ANYCAST | GAA_FLAG_SKIP_MULTICAST | GAA_FLAG_SKIP_DNS_SERVER, nullptr, reinterpret_cast<IP_ADAPTER_ADDRESSES *>(b.data()), &n);
+  lookedAt = GetTickCount64() + 1;
+  if (e != NO_ERROR) return known;
+  known.clear();
+  for (const auto *a = reinterpret_cast<const IP_ADAPTER_ADDRESSES *>(b.data()); a; a = a->Next) known[text(a->FriendlyName)] = text(a->Description);
+  return known;
+}
+std::vector<std::string> gateways() {
+  ULONG n = 16384, e = ERROR_INSUFFICIENT_BUFFER;
+  std::vector<char> b;
+  for (int k = 0; k < 4 && e == ERROR_INSUFFICIENT_BUFFER; k++) b.resize(n), e = GetIpForwardTable(reinterpret_cast<MIB_IPFORWARDTABLE *>(b.data()), &n, FALSE);
+  std::string l; // as route print says them
+  if (const auto *t = reinterpret_cast<const MIB_IPFORWARDTABLE *>(b.data()); e == NO_ERROR)
+    for (DWORD k = 0; k < t->dwNumEntries; k++) {
+      if (t->table[k].dwForwardDest || t->table[k].dwForwardMask) continue;
+      const auto *a = reinterpret_cast<const uint8_t *>(&t->table[k].dwForwardNextHop);
+      l += "0.0.0.0 0.0.0.0 " + std::to_string(a[0]) + "." + std::to_string(a[1]) + "." + std::to_string(a[2]) + "." + std::to_string(a[3]) + "\n";
+    }
+  return Ifaces::gateways(l);
+}
+void refresh() {
+  const std::lock_guard l(gate);
+  lookedAt = 0;
+}
+#else
+Ports here() { return {}; }
+std::vector<std::string> gateways() { return {}; }
+void refresh() {}
+#endif
 
 } // namespace td::lantype

@@ -19,7 +19,7 @@ const args = (a) => Object.entries(a || {}).map(([k, v]) => [k, short(v)]);
 const script = (admin) => (name, a, ms = admin ? 120000 : 60000) => T.ask('script', [name, args(a), admin, ms]);
 T.stand({
   electron: { app: { getPath: () => '/data' } }, fs: myfs,
-  child_process: { execFile: (cmd, a, o, done) => T.ask('run', [[cmd, ...a], o.timeout]).then(() => done(null), () => done(new Error(`Command failed: ${[cmd, ...a].join(' ')}\nmore`))) },
+  child_process: { execFile: (cmd, a, o, done) => T.ask('run', [[cmd.replace(/\\/g, '/'), ...a], o.timeout]).then(() => done(null), () => done(new Error(`Command failed: ${[cmd, ...a].join(' ')}\nmore`))) },
   './ps': { script: script(false), scriptElevated: script(true) }, './helper': { EXE: 'helper.exe' }, './portable': { refuse: () => x.refuse || null },
   './fetchfile': { fetchFile: (url, sha, file) => T.ask('fetch', [url, sha, short(file)]), readResult: (f, missing) => (short(f) in x.files ? x.files[short(f)].trim() : missing) },
 });

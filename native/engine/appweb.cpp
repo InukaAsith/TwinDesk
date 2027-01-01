@@ -61,6 +61,7 @@ AppWeb::AppWeb(AppPart part, Hooks h) : p_(std::move(part)), h_(std::move(h)) {
   x.flick = [this](const Json *m, const std::string &dev) {
     if (Flick *f = h_.flick ? h_.flick() : nullptr) m ? f->message(*m, "web:" + dev, true) : f->closed("web:" + dev);
   };
+  x.ports = lantype::here, x.refreshPorts = lantype::refresh;
   x.log = p_.log;
 #ifndef __APPLE__
   x.touch = true;
@@ -94,6 +95,9 @@ AppWeb::AppWeb(AppPart part, Hooks h) : p_(std::move(part)), h_(std::move(h)) {
 #endif
   w.pasteLater = [this](const std::string &path, const std::string &) { h_.paste({path}); };
   w.helper = h_.input, w.viewer = h_.viewer;
+#ifdef __linux__
+  w.multitouch = [this] { return p_.settings()["pcScreen"]["multitouch"].yes(); };
+#endif
 #ifndef __APPLE__
   w.home = h_.home;
 #endif

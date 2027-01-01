@@ -20,6 +20,7 @@ public:
     std::function<bool()> allowed; // this computer may be controlled now
     std::function<bool()> swap;    // Ctrl and Cmd change places (a Mac there)
     std::function<void(const std::string &cmd, const Json &args)> helper;
+    std::function<bool()> multi;   // Linux: real touch with several screens too (pcScreen.multitouch); may be missing
   };
   struct Where { // what of this computer the device sees; x and y are 0–1 over it
     std::function<void(double x, double y)> move;

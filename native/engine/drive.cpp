@@ -511,28 +511,32 @@ bool Drive::keepAsConflict(const std::string &rel) {
 std::string Drive::temp() const { return places::join(places::join(h_.folder, kTmp), "dl-" + randomHex(8)); }
 void Drive::adopt(Pull p, const std::string &tmp, std::function<void(bool)> then) {
   post([this, p = std::move(p), tmp, then = std::move(then)] {
-    const bool ok = !stopped() && place(p, tmp);
-    if (!ok) places::remove(tmp);
+    const std::string why = stopped() ? "stopped" : place(p, tmp);
+    if (!why.empty()) places::remove(tmp);
     release(p);
-    back([then, ok] { then(ok); });
+    back([this, then, why, p = p.p] {
+      if (!why.empty()) h_.log("[drive] " + p + " not put in place: " + why);
+      then(why.empty());
+    });
   });
 }
-bool Drive::place(const Pull &p, const std::string &tmp) {
-  if (hash(tmp) != p.h) return false;
+std::string Drive::place(const Pull &p, const std::string &tmp) {
+  if (hash(tmp) != p.h) return "not what was asked for";
   const Entry *l = find(p.p);
-  if (l && cmp(p.entry.v, l->v) == Older) return false; // something newer came meanwhile
+  if (l && cmp(p.entry.v, l->v) == Older) return "something newer came meanwhile";
   const auto skip = [&] {
     std::lock_guard<std::mutex> g(lock_);
-    return skipped_.insert(p.p), false;
+    return skipped_.insert(p.p), "it can't be here";
   };
   if (!within(p.p)) return skip();
   const std::string to = abs(p.p);
   const auto st = places::look(to);
-  if (st.there && (!p.expect || st.size != p.expectS || st.whole != p.expectM)) return false; // it changed here, or appeared
+  if (st.there && (!p.expect || st.size != p.expectS || st.whole != p.expectM)) return "it changed here"; // or appeared
   if (caseClash(p.p)) return skip();
-  if (!places::folder(places::dir(to)).empty()) return false;
+  if (const std::string why = places::folder(places::dir(to)); !why.empty()) return why;
   if (st.there) trash(to); // the old version
-  if (off() || !places::over(tmp, to).empty()) return false;
+  if (off()) return "stopped";
+  if (const std::string why = places::over(tmp, to); !why.empty()) return why;
   places::touch(to, p.m > 0 ? p.m : double(now()));
   const auto is = places::look(to);
   Entry e = p.entry;
@@ -544,7 +548,7 @@ bool Drive::place(const Pull &p, const std::string &tmp) {
   }
   changed({e}, p.echo ? p.from : 0, p.echo ? Paths{e.p} : Paths());
   tell();
-  return true;
+  return "";
 }
 // "Report.txt" and "report.txt" are one file on a Mac or a PC: the second can't come.
 bool Drive::caseClash(const std::string &rel) const {

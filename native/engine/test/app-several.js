@@ -17,7 +17,8 @@ const start = (name, port, display) => {
   fs.writeFileSync(path.join(data, 'settings.json'), JSON.stringify({ rev: 99, app: { tcpPort: port, udpPort: port + 1 }, updates: { auto: false }, files: { receivedFolder: down, dropToMac: true, acceptFromMac: true }, clipboard: { enabled: true, mode: 'instant', keepHistory: false }, kvm: { mouse: true, keyboard: true, driveOther: true, beDriven: true, linked: true, resistancePx: 0, speed: 1 }, pcScreen: { codec: 'h264' } }));
   if (name !== 'a') fs.writeFileSync(path.join(data, 'multi.json'), JSON.stringify({ on: true }));
   screens.push(cp.spawn('Xvfb', [display, '-screen', '0', '1280x800x24', '-nolisten', 'tcp'], { stdio: 'ignore' }));
-  const make = () => Object.assign(new Win(exe, app, data, { TWINDESK_SHELL_QUIET: '1', DISPLAY: display, GDK_BACKEND: 'x11', WAYLAND_DISPLAY: '', XDG_SESSION_TYPE: 'x11', DBUS_SESSION_BUS_ADDRESS: 'unix:path=/nowhere', MACSHARE_HELPER_TEST_XTEST: name === 'a' ? '1' : '0' }), { down, data, display });
+  if (name === 'c') fs.writeFileSync(path.join(home, 'its.AppImage'), 'old');
+  const make = () => Object.assign(new Win(exe, app, data, { TWINDESK_SHELL_QUIET: '1', ...(name === 'c' ? { APPIMAGE: path.join(home, 'its.AppImage') } : {}), DISPLAY: display, GDK_BACKEND: 'x11', WAYLAND_DISPLAY: '', XDG_SESSION_TYPE: 'x11', DBUS_SESSION_BUS_ADDRESS: 'unix:path=/nowhere', MACSHARE_HELPER_TEST_XTEST: name === 'a' ? '1' : '0' }), { down, data, display });
   return make;
 };
 const id = (w) => w.state.device.id, peer = (w, of) => w.state.peers.find((p) => p.id === id(of)) || {}, on = (w, ...l) => w.state.peers && l.every((x) => peer(w, x).connected);
@@ -108,6 +109,20 @@ const id = (w) => w.state.device.id, peer = (w, of) => w.state.peers.find((p) =>
         await until('home', () => mode(a) === 'home' && mode(to) === 'home', 5000);
       }
     });
+    await step('a jump shortcut from here takes the pointer there; one another app has is said so', async () => {
+      const mode = (w) => w.state.kvmState.mode, held = [], on = a._on.bind(a);
+      a._on = (m) => { if (m.op === 'key') return held.push(m.a), a.event({ r: m.i, v: m.a !== 'Control+Alt+9' }); on(m); };
+      await a.call('setKvm', { jumps: { [id(b)]: 'Control+Alt+8', [id(c)]: 'Control+Alt+9' } });
+      await until('one refused: ' + JSON.stringify([held, a.state.kvmState.jumpErrors]), () => held.length === 2 && JSON.stringify(a.state.kvmState.jumpErrors) === JSON.stringify({ [id(c)]: 'Another app uses this shortcut' }));
+      a.event({ e: 'key', a: 'Control+Alt+8' });
+      await until('there', () => mode(a) === 'driving' && mode(b) === 'driven', 5000);
+      a.event({ e: 'key', a: 'Control+Alt+9' }); await sleep(200);
+      is(mode(c) === 'home', 'a shortcut we don’t have worked');
+      await a.call('setKvm', { jumps: { self: 'Control+Alt+8' } }); await sleep(200);
+      a.event({ e: 'key', a: 'Control+Alt+8' });
+      await until('home', () => mode(a) === 'home' && mode(b) === 'home', 5000);
+      a._on = on;
+    });
     await step('one goes, the other stays; and it’s back by itself', async () => {
       await a.call('setActivePeer', id(b));
       is(await c.quit() === 0, 'it ended badly');
@@ -128,6 +143,14 @@ const id = (w) => w.state.device.id, peer = (w, of) => w.state.peers.find((p) =>
       a.call('setMulti', false).catch(() => {});
       await until('ended', () => a.code !== null); a = make[0](); await a.up();
       is(!a.state.mesh, a.state.mesh);
+    });
+    await step('an update sent to it through Debug is put in, and is what starts once it has gone', async () => {
+      const its = path.join(home, 'its.AppImage'), dir = path.join(c.data, 'mesh-update'); let bye; const was = c._on.bind(c);
+      c._on = (m) => { if (m.op === 'bye') bye = m; was(m); };
+      fs.mkdirSync(dir, { recursive: true }); for (const n of ['TwinDesk-9-FullKVM.AppImage', 'TwinDesk-9.deb']) fs.writeFileSync(path.join(dir, n), 'new');
+      const no = await c.call('debugAsk', 'self', 'update', { name: 'TwinDesk-9.deb' }); is(/isn’t what a appimage install takes/.test(no.error), no);
+      const r = await c.call('debugAsk', 'self', 'update', { name: 'TwinDesk-9-FullKVM.AppImage' }); is(r.data && r.data.installing === 'appimage', r);
+      await until('gone', () => c.code !== null, 10000); is(fs.readFileSync(its, 'utf8') === 'new' && bye && bye.again && bye.again.exe === its, bye);
     });
     await step('they quit', async () => { const l = await Promise.all([a.quit(), b.quit(), c.quit()]); is(l.every((x) => x === 0), l); });
   } catch (e) { bad++; console.log('FAIL', e.message); }

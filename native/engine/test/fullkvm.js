@@ -27,7 +27,7 @@ fs.mkdtempSync = (p) => { const d = path.join(TMP, path.basename(p) + ++made); r
 const held = (dir) => real.readdirSync(dir, { recursive: true }).map((f) => path.join(dir, f)).filter((f) => real.statSync(f).isFile()).sort().map((f) => [f.slice(dir.length), real.readFileSync(f, 'utf8')]);
 const execFile = (cmd, args, o, cb) => {
   const c = [cmd, ...args];
-  T.ask('run', [[...c, ...c.filter((a) => a.startsWith(TMP)).map((a) => held(path.join(TMP, a.slice(TMP.length + 1).split('/')[0])))], o.timeout]).then((a) => cb(a.code ? Object.assign(new Error('x'), { code: a.code < 0 ? 'ENOENT' : a.code }) : null, a.out, a.err));
+  T.ask('run', [[...c, ...c.filter((a) => a.startsWith(TMP)).map((a) => held(path.join(TMP, a.slice(TMP.length + 1).split(/[\\/]/)[0])))], o.timeout]).then((a) => cb(a.code ? Object.assign(new Error('x'), { code: a.code < 0 ? 'ENOENT' : a.code }) : null, a.out, a.err));
 };
 let spawned;
 const spawn = (...a) => { spawned = [a[0], ...a[1]]; return Object.assign(new EventEmitter(), { unref() {} }); };
@@ -48,7 +48,7 @@ const DO = {
     if (v.appImage) process.env.APPIMAGE = v.appImage; else delete process.env.APPIMAGE;
     process.env.USERDOMAIN = v.domain;
     const f = dir[v.windows ? 'win32' : 'linux'];
-    delete require.cache[f];
+    delete require.cache[path.resolve(f)];
     const svc = Object.assign(new EventEmitter(), { send: (c, a) => say('tell', c, a), request: (c, a, ms) => T.ask(c, { ...a, ms }) });
     Object.defineProperty(svc, 'connected', { get: () => x.facts.service }); Object.defineProperty(svc, 'serviceVersion', { get: () => x.facts.version });
     const helper = { svc }; Object.defineProperty(helper, 'viaService', { get: () => x.facts.service });
@@ -72,8 +72,9 @@ const F = path.join(ROOT, 'linux/fullkvm'), WF = path.join(ROOT, 'windows/fullkv
 const json = (o) => JSON.stringify(o);
 const etc = () => pick([{}, {}, { [UNIT]: 'ExecStart=/x', [CONF]: '{"mode":"simple"}' }, { [UNIT]: `[Service]\nExecStart=${RT}/twindesk /b\n`, [CONF]: '{"mode":"system"}' }, { [UNIT]: `ExecStart=${RT}/twindesk /b`, [CONF]: 'junk' }, { [UNIT]: '', [CONF]: '{"mode":"system","declarative":true}' }, { '/etc/NIXOS': '' }, { [UNIT]: '' }]);
 const VERSIONS = ['4.0.0', '3.9', '4.0.0-beta.2', '4.1.0', '', 'dev'];
-const files = () => ({ ...etc(), [ROOT + '/linux/package.json']: '{"version":"4.0.0"}', [path.join(ROOT, 'linux/package.json')]: '{"version":"4.0.0"}', [F + '/install.sh']: '#!/bin/sh\necho "é"\n', [path.join(F, 'install.sh')]: '#!/bin/sh\necho "é"\n', [ROOT + '/linux/fullkvm/install.sh']: '#!/bin/sh\necho "é"\n', ...(yes(0.9) ? { [F + '/bin/pam_twindesk.so']: '\x7fELF module' } : {}), ...(yes(0.8) ? { [RT + '/resources/app/package.json']: pick([json({ version: pick(VERSIONS) }), 'junk', '{"version":[]}']) } : {}),
-  ...(yes(0.95) ? { [WF + '/bin/twindesk-fullkvm.exe']: '' } : {}), ...(yes(0.9) ? { [WF + '/bin/TwinDeskUnlock.dll']: '' } : {}), '/data/device.json': '{"id":"d"}', ...(yes() ? { '/data/pairings.json': '[]', '/data/settings.json': '{"é":1}' } : {}), ...(yes(0.8) ? { '/data/identity/identity.pfx': 'pfx', '/data/identity/identity.pass': 'sealed' } : {}) });
+const both = (d, name, text) => ({ [d + '/bin/' + name]: text, [path.join(d, 'bin', name)]: text }); // as either writes it on Windows
+const files = () => ({ ...etc(), [ROOT + '/linux/package.json']: '{"version":"4.0.0"}', [path.join(ROOT, 'linux/package.json')]: '{"version":"4.0.0"}', [F + '/install.sh']: '#!/bin/sh\necho "é"\n', [path.join(F, 'install.sh')]: '#!/bin/sh\necho "é"\n', [ROOT + '/linux/fullkvm/install.sh']: '#!/bin/sh\necho "é"\n', ...(yes(0.9) ? both(F, 'pam_twindesk.so', '\x7fELF module') : {}), ...(yes(0.8) ? { [RT + '/resources/app/package.json']: pick([json({ version: pick(VERSIONS) }), 'junk', '{"version":[]}']) } : {}),
+  ...(yes(0.95) ? both(WF, 'twindesk-fullkvm.exe', '') : {}), ...(yes(0.9) ? both(WF, 'TwinDeskUnlock.dll', '') : {}), '/data/device.json': '{"id":"d"}', ...(yes() ? { '/data/pairings.json': '[]', '/data/settings.json': '{"é":1}' } : {}), ...(yes(0.8) ? { '/data/identity/identity.pfx': 'pfx', '/data/identity/identity.pass': 'sealed' } : {}) });
 const KEY = () => ({ user: 'me', key: 'key_phone1', pub: 'A'.repeat(90), kind: pick(['fingerprint', 'hello']), name: pick(['Pixel 9', '', 'Ann’s “phone” ' + 'x'.repeat(80), '<>', undefined]), secret: pick(['pass"word é', 'x', '']), k: may('a2V5'), wrapped: may('d3JhcA==') });
 async function script() {
   const windows = yes(0.4);
@@ -112,7 +113,7 @@ async function script() {
     x = { facts: { files: yes(0.8) ? { [pick(['/usr/bin/systemd-run', '/bin/systemd-run'])]: '' } : {} }, version: '1' };
     const keep = { ...process.env }; for (const n of ENV) delete process.env[n]; Object.assign(process.env, env);
     process.argv = [argv[0], ...args];
-    delete require.cache[M]; x.loading = true; const today = require(M); x.loading = false;
+    delete require.cache[path.resolve(M)]; x.loading = true; const today = require(M); x.loading = false;
     today.attach({ helper: { svc: Object.assign(new EventEmitter(), { connected: false }) }, hub: { peers: () => [], sessions: new Map(), bus: { on() {}, onPeer() {} } } });
     lines.push(JSON.stringify(['guard', { pid: process.pid, uid: process.getuid(), from: process.cwd(), again: [env.APPIMAGE || process.execPath, ...args], run: Object.keys(x.facts.files)[0] || '', env }]));
     want.push(J(spawned)); process.argv = argv; process.env = keep; await quiet();

@@ -96,6 +96,7 @@ public:
   // The control session came up, back: after a rest. The caller keeps it until lost() or drop() returned.
   void up(PhoneControl *c, bool back = false);
   void lost();                  // it ended by itself
+  void home() { goHome(); }     // the pointer comes back by itself: a question came up here
   void drop() { set(nullptr); } // it's ended from here, the pointer stays (a rest, a move onto the cable)
 
   void handle(const Json &m); // the crossing's: kvm.*, k.*

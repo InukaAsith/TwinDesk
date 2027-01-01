@@ -2,6 +2,7 @@
 // Today's discovery.js behind finder.cpp's words. node finder.js <linux|windows> <{udp, standard, ifaces, gateways, rc}>
 'use strict';
 
+const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const cp = require('child_process');
@@ -17,6 +18,7 @@ function own(l) {
   return [A.mine(f), A.mine(f, { preferDirect: true, platform: 'darwin' }), tail];
 }
 const say = (m) => process.stdout.write(`${JSON.stringify(m)}\n`);
+const onWindows = (peer, l) => new Function('link', 'interfaces', 'isIPv4', 'ipToInt', `${/function ownAddresses\(\) \{[\s\S]*?\n\}/.exec(fs.readFileSync(path.join(__dirname, '../../../windows/main.js'), 'utf8'))[0]}; return ownAddresses();`)({ snapshot: () => ({ link: { address: peer } }) }, () => l.slice(), L.isIPv4, L.ipToInt); // today's, out of its file
 const mac = sys === 'mac', rank = (a) => ({ 1: 3, 2: 2, 3: 2 }[a.split('.')[2]] || 1);
 console.error = (...a) => say(['log', a.join(' ')]);
 let ports = '';
@@ -65,7 +67,7 @@ require('readline').createInterface({ input: process.stdin }).on('line', (l) => 
       const s = Ports.settings(o.app), g = [];
       P.DISCOVERY_PORT = set.standard;
       for (const m of set.gateways.matchAll(/0\.0\.0\.0\s+0\.0\.0\.0\s+([0-9.]+)/g)) if (D.isIPv4(m[1]) && !m[1].startsWith('127.') && !m[1].startsWith('0.') && !g.includes(m[1])) g.push(m[1]);
-      return say(['pure', L.rankAddresses(l, o), L.defaultIface(o.routes), L.ifaceChoices(l), s.tcpPort || P.PORT, s.udpPort || STANDARD, s.onePort, g]);
+      return say(['pure', L.rankAddresses(l, o), onWindows(o.peer, l), L.defaultIface(o.routes), L.ifaceChoices(l), s.tcpPort || P.PORT, s.udpPort || STANDARD, s.onePort, g]);
     }
   }
 }).on('close', () => process.exit(0));

@@ -1,6 +1,7 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
 #include "plugstream.h"
 #include "uri.h"
+#include <cmath>
 
 namespace td {
 
@@ -71,7 +72,7 @@ void PluginStreams::take(const A &a) {
     const auto off = [&] { if (x["n"]) ask_(id, Json{{"off", x["n"]}}, [](bool, const Json &) {}); };
     if (a->gone()) return off();
     if (!ok) return none(a, 502);
-    if (size < 0 || size > kSafe || !type(x["type"].s())) return off(), none(a, 404);
+    if (size < 0 || size > kSafe || size != std::floor(size) || !type(x["type"].s())) return off(), none(a, 404);
     const std::string *h = a->request.header("range");
     int64_t first = 0, last = int64_t(size) - 1;
     const int part = h ? range(*h, int64_t(size), first, last) : 0;
@@ -96,11 +97,11 @@ void PluginStreams::more(const L &l) {
   if (l->asking || !live_.count(l) || l->a->waiting() >= size_t(kPiece)) return;
   l->asking = true;
   const int64_t len = std::min(kPiece, l->last - l->at + 1);
-  ask_(l->id, Json{{"n", l->n}, {"at", l->at}, {"len", len}}, [this, l, len, alive = std::weak_ptr<bool>(alive_)](bool ok, const Json &x) {
+  ask_(l->id, Json{{"n", l->n}, {"at", l->at}, {"len", len}}, [this, l, alive = std::weak_ptr<bool>(alive_)](bool ok, const Json &x) {
     if (alive.expired() || !live_.count(l)) return;
     l->asking = false;
     const std::string b = ok ? js::unbase64(x.s()) : "";
-    if (b.empty() || int64_t(b.size()) > len) return ends(l), l->a->destroy(); // the page sees it isn't all
+    if (b.empty() || int64_t(b.size()) > l->last - l->at + 1) return ends(l), l->a->destroy(); // the page sees it isn't all
     l->at += int64_t(b.size());
     l->a->write(b);
     if (l->at <= l->last) return more(l);

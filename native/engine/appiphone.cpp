@@ -2,7 +2,9 @@
 #include "appiphone.h"
 #include "appcallaudio.h"
 #include "crypto.h"
+#include "firewall.h"
 #include "js.h"
+#include "places.h"
 
 namespace td {
 namespace {
@@ -157,6 +159,22 @@ bool AppIphone::call(const std::string &name, const Json &a) {
   return true;
 }
 bool AppIphone::waits(const std::string &name, const Json &a, const std::function<void(const Json &)> &answer) {
+#ifdef __linux__
+  if (name == "iphoneBt" && !a.is("ask")) { // set up for its messages and contacts
+    const auto here = [alive = std::weak_ptr<bool>(alive_)](auto fn) { return [alive, fn = std::move(fn)](const auto &...x) { if (!alive.expired()) fn(x...); }; };
+    if (!bluetooth_) {
+      IphoneBt::Hooks h;
+      h.run = [here, run = runner(p_.loop)](const std::vector<std::string> &c, int ms, std::function<void(const IphoneBt::Ran &)> done) {
+        run(c, ms, here([done = std::move(done)](const Firewall::Ran &r) { done({r.code, r.out, r.err}); }));
+      };
+      h.after = [this, here](int ms, std::function<void()> fn) { p_.loop.after(ms, here(std::move(fn))); };
+      h.exists = [](const std::string &p) { return places::taken(p); };
+      h.read = [](const std::string &p) { return places::read(p); };
+      bluetooth_ = std::make_unique<IphoneBt>(std::move(h));
+    }
+    return bluetooth_->act(a, answer), true;
+  }
+#endif
   if (name != "ancsDo") return false;
   if (a["do"].is("reply")) ancs_->act(a, answer);
   else answer(ancs_->act(a));

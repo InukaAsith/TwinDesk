@@ -32,7 +32,7 @@ private:
   void open(One &o, const char *page, const char *preload, int w, int h);
   void on(One &o, std::function<void()> fn);
   void at(std::function<void(double x, double y, const Json &display)> fn); // the pointer, and the screen it's on
-  Json near(double x, double y) const; // the display a point is on, or the nearest
+  Json nearest(double x, double y) const; // the display a point is on, or the nearest
   void rest(One &o, int ms);
   bool pops() const;
   Json named(const Json &v) const;

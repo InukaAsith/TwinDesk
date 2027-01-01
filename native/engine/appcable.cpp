@@ -28,6 +28,7 @@ AppCable::AppCable(Loop &loop, Net *net, std::shared_ptr<AppAndroid::Shared> sha
   w.ice = [this] { return turn_ ? turn_->ice() : Json(); };
   const char *const emulator = getenv("TWINDESK_EMULATOR"); // development: this computer's Android emulator counts as a phone on a cable
   w.emulator = !h_.send && emulator && std::string(emulator) == "1";
+  if (const char *const preview = getenv("TWINDESK_PREVIEW"); preview && *preview) w.app += ".preview";
   wired_ = std::make_unique<Wired>(loop, std::move(w), &hop_);
   usb_.onChange = [this](bool) { wired_->poll(); };
   adb->track().onChange = [this] { wired_->poll(); };

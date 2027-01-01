@@ -106,7 +106,7 @@ AppAirplay::AppAirplay(AppPart part, std::function<std::string()> name, T t) : p
       [done = std::move(done)](const Json &x) { done(x.s().empty() ? "" : "data:image/png;base64," + x.s()); });
   };
   h.via = [](const std::string &ip) -> std::string {
-    const std::string k = lantype::kindOf(lantype::ifaceFor(ip, Ifaces::list(true)), kOs, {});
+    const std::string k = lantype::kindOf(lantype::ifaceFor(ip, Ifaces::list(true)), kOs, lantype::here());
     return k == "Thunderbolt" || k == "Ethernet" ? "ethernet" : k == "Wi-Fi" ? "wifi" : "";
   };
   host_ = std::make_unique<AirPlayHost>(p_.loop, p_.data, std::move(h));

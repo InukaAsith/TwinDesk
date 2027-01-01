@@ -238,7 +238,7 @@ void PhotoBackup::resolve(const std::string &key, const Json &v) {
 // The phone connected, a setting changed, or its library did: a pass, now or once the one that runs ends. now false: a minute after the
 // last at the soonest, as a phone says so often while photos are taken.
 void PhotoBackup::kick(bool now) {
-  if (gone_ || !wanted() || !can()) return;
+  if (!wanted() || !can()) return;
   if (running_) return void(again_ = true);
   const int64_t gap = last_ + kGapMs - clock_.now();
   if (!now && gap > 0) {
@@ -257,11 +257,10 @@ void PhotoBackup::kick(bool now) {
 // The phone went: what waits gives up.
 void PhotoBackup::stop() {
   if (later_) clock_.cancel(later_), later_ = 0;
-  stops_++, gone_ = true;
+  stops_++;
   std::vector<std::string> keys;
   for (const auto &x : waits_) keys.push_back(x.first);
   for (const auto &k : keys) resolve(k, Json());
-  gone_ = false;
 }
 void PhotoBackup::finish() {
   running_ = false;

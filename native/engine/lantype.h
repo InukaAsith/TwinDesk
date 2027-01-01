@@ -17,4 +17,8 @@ int rankOf(const std::string &address, const std::vector<Iface> &l, const std::s
 bool usbLink(const std::string &iface, const std::string &address, const std::string &os, const Ports &p);
 Ports portsOf(const std::string &text); // what the Mac's networksetup -listallhardwareports says
 
+Ports here(); // Windows: what each adapter is, looked at again after a minute. Empty elsewhere
+std::vector<std::string> gateways(); // Windows: the ways to the internet. Empty elsewhere
+void refresh(); // another cable: looked at again now
+
 } // namespace td::lantype

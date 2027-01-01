@@ -11,7 +11,7 @@ permissions:
 jobs:
   engine:
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 75
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -19,6 +19,7 @@ jobs:
       # The clients of old releases, to connect with.
       - run: for t in v2.0.0 v2.5.3 v3.0.0 v3.4.2 v3.6.5; do git fetch -q --depth 1 origin "refs/tags/$t:refs/tags/$t"; done
       - run: sudo apt-get update -q && sudo apt-get install -y -q libpng-dev librsvg2-2 sway >/dev/null
+      - run: sudo sysctl -q vm.mmap_rnd_bits=28 # with more, the memory checkers' programs sometimes die as they start
       - run: native/engine/test/run.sh
       - run: native/engine/test/vdd-sway.sh native/engine/out/vdd-test
   # The same pieces on Windows, against today's app there.
@@ -130,6 +131,13 @@ jobs:
         with: { name: preview-seen, path: seen, if-no-files-found: ignore }
       - uses: actions/upload-artifact@v4
         with: { name: TwinDesk-4-Preview, path: windows/dist/TwinDesk 4 Preview, include-hidden-files: true }
+      - name: Its installer puts it in, it starts from there, and the uninstaller takes it out
+        if: ${{ !cancelled() && steps.packed.outcome == 'success' }}
+        shell: pwsh
+        run: native/shell/test/installer.ps1
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() && steps.packed.outcome == 'success' }}
+        with: { name: TwinDesk-4-Windows-Installer, path: windows/dist/TwinDesk-4-Setup.exe, if-no-files-found: ignore }
   # Linux's own clipboard on X11 and Wayland, against Electron's and wlclip.js.
   clipboard-linux:
     runs-on: ubuntu-24.04
@@ -242,6 +250,12 @@ jobs:
           cd native/engine; mkdir -p out
           c++ -std=c++17 -O1 -g -Wall -Wextra -Werror -Wno-maybe-uninitialized -Wno-missing-field-initializers -fsanitize=address,undefined -fno-sanitize-recover=all kvm.cpp kvmmap.cpp kvmparts.cpp meshkvm.cpp lane.cpp loop.cpp layout.cpp layoutsync.cpp cliprules.cpp keys.cpp presets.cpp portals.cpp input.cpp kvminput.cpp helper.cpp child.cpp desktopinput.cpp program.cpp test/kvminput.cpp ../tdfast/target/release/libtdfast.a -lssl -lcrypto -lpthread -lm -o out/kvminput-test
           sh test/kvmreal.sh
+      - name: A tablet's pen over a shown screen
+        if: "!cancelled()"
+        run: |
+          sudo apt-get install -y -q xserver-xorg-core xserver-xorg-video-dummy xserver-xorg-input-libinput linux-modules-extra-$(uname -r) >/dev/null || sudo apt-get install -y -q xserver-xorg-core xserver-xorg-video-dummy xserver-xorg-input-libinput
+          c++ -std=c++17 -O1 -g -Wall -Wextra -Wno-missing-field-initializers native/screen/test/penx11.cpp -o /tmp/penx11 -lX11 -lXi -lXtst -pthread
+          sudo native/screen/test/pentablet.sh /tmp/penx11 "$PWD/linux-helper/bin/macshare-linuxhelper"
   # The engine's parts that are for the Mac too.
   engine-mac:
     runs-on: macos-latest
@@ -287,6 +301,28 @@ jobs:
             $CXX -std=c++17 -Wall -Wextra -Werror -Wno-missing-field-initializers -fsyntax-only appmic.cpp &&
             $CXX -std=c++17 -O1 -g -Wall -Wextra -Werror -Wno-missing-field-initializers -fsanitize=address,undefined -fno-sanitize-recover=all mic.cpp loop.cpp test/mic.cpp -o out/mic-test -lcrypto &&
             node test/mic.js out/mic-test 200 $(($(date +%s) % 1000000)))
+          (cd native/engine && mkdir -p out &&
+            $CXX -std=c++17 -Wall -Wextra -Werror -Wno-missing-field-initializers -fsyntax-only appfullkvm.cpp)
+          (cd native/engine && mkdir -p out &&
+            $CXX -std=c++17 -O1 -g -Wall -Wextra -Werror -Wno-missing-field-initializers -fsanitize=address,undefined -fno-sanitize-recover=all plugstream.cpp web.cpp http.cpp stream.cpp loop.cpp test/plugstream.cpp -o out/plugstream-test -lssl -lcrypto &&
+            node test/plugstream.js out/plugstream-test 300 $(($(date +%s) % 1000000)))
+          (cd native/engine && mkdir -p out &&
+            $CXX -std=c++17 -Wall -Wextra -Werror -Wno-missing-field-initializers -fsyntax-only plugwins.cpp)
+          (cd native/engine && mkdir -p out &&
+            $CXX -std=c++17 -O1 -g -Wall -Wextra -Werror -Wno-missing-field-initializers -fsanitize=address,undefined -fno-sanitize-recover=all relay.cpp loop.cpp web.cpp test/relay.cpp -o out/relay-test -lssl -lcrypto &&
+            node test/relay.js out/relay-test 200 $(($(date +%s) % 1000000)))
+          (cd native/engine && mkdir -p out &&
+            $CXX -std=c++17 -O1 -g -Wall -Wextra -Werror -Wno-missing-field-initializers -fsanitize=address,undefined -fno-sanitize-recover=all enginesview.cpp test/enginesview.cpp -o out/enginesview-test -lcrypto &&
+            node test/enginesview.js out/enginesview-test 1 $(($(date +%s) % 1000000)))
+          (cd native/engine && mkdir -p out &&
+            $CXX -std=c++17 -O1 -g -Wall -Wextra -Werror -Wno-missing-field-initializers -fsanitize=address,undefined -fno-sanitize-recover=all iphonebt.cpp test/iphonebt.cpp -o out/iphonebt-test -lcrypto &&
+            node test/iphonebt.js out/iphonebt-test 300 $(($(date +%s) % 1000000)))
+          (cd native/engine && mkdir -p out &&
+            $CXX -std=c++17 -O1 -g -Wall -Wextra -Werror -Wno-missing-field-initializers -fsanitize=address,undefined -fno-sanitize-recover=all phonemanage.cpp phoneapps.cpp sysapps.cpp test/phonemanage.cpp -o out/phonemanage-test -lcrypto &&
+            node test/phonemanage.js out/phonemanage-test 300 $(($(date +%s) % 1000000)))
+          (cd native/engine && mkdir -p out &&
+            $CXX -std=c++17 -O1 -g -Wall -Wextra -Werror -Wno-missing-field-initializers -fsanitize=address,undefined -fno-sanitize-recover=all phonekey.cpp unlockkeys.cpp unlockclient.cpp helper.cpp child.cpp places.cpp disk.cpp netlink.cpp program.cpp loop.cpp test/phonekey.cpp -o out/phonekey-test -lcrypto &&
+            node test/phonekey.js out/phonekey-test 200 $(($(date +%s) % 1000000)))
           (cd native/engine && mkdir -p out &&
             $CXX -std=c++17 -Wall -Wextra -Werror -Wno-missing-field-initializers -fsyntax-only apprezume.cpp &&
             $CXX -std=c++17 -Wall -Wextra -Werror -Wno-missing-field-initializers -fsyntax-only rzshelf.cpp &&
@@ -442,6 +478,7 @@ jobs:
           c++ -std=c++17 -Wall -Wextra native/screen/test/picture.cpp -o /tmp/picture && /tmp/picture
           c++ -std=c++17 -Wall -Wextra -Werror native/screen/test/windowcapture.cpp -o /tmp/windowcapture && /tmp/windowcapture
           c++ -std=c++17 -Wall -Wextra native/screen/test/hands.cpp -o /tmp/hands && /tmp/hands
+          c++ -std=c++17 -Wall -Wextra -Werror native/screen/test/pen.cpp -o /tmp/pen -pthread && node native/screen/test/pen.js /tmp/pen 500
           native/tdstream/tests/real.sh
   mac:
     runs-on: macos-latest
@@ -474,7 +511,7 @@ jobs:
       - uses: actions/checkout@v4
       - run: |
           sudo apt-get update -qq
-          sudo apt-get install -y -qq libavcodec-dev libavutil-dev libswscale-dev libsdl2-dev libpango1.0-dev libpipewire-0.3-dev libwayland-dev libglib2.0-dev pipewire weston dbus-daemon libx11-dev libxext-dev libxdamage-dev libxfixes-dev libxcomposite-dev libssl-dev xvfb libopus-dev libpulse-dev pulseaudio pulseaudio-utils >/dev/null
+          sudo apt-get install -y -qq libavcodec-dev libavutil-dev libswscale-dev libsdl2-dev libpango1.0-dev libpipewire-0.3-dev libwayland-dev libglib2.0-dev pipewire weston dbus-daemon libx11-dev libxext-dev libxdamage-dev libxfixes-dev libxcomposite-dev libxi-dev libxtst-dev libssl-dev xvfb libopus-dev libpulse-dev pulseaudio pulseaudio-utils >/dev/null
       - run: native/screen/build-linux.sh
       - name: A virtual screen through TdStream
         run: |
@@ -489,7 +526,7 @@ jobs:
   # TwinDesk without Node.js, two of them: paired with a code, each shows the other its screen.
   app-linux:
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -498,11 +535,11 @@ jobs:
           sudo apt-get update -qq
           sudo apt-get install -y -qq libavcodec-dev libavutil-dev libswscale-dev libsdl2-dev libpango1.0-dev libpipewire-0.3-dev libwayland-dev libx11-dev libxext-dev libxdamage-dev libxfixes-dev libxcomposite-dev libxi-dev libxtst-dev libxrandr-dev libglib2.0-dev libgtk-3-dev libxcb-xfixes0-dev libpng-dev libssl-dev xvfb ffmpeg libopus-dev libpulse-dev >/dev/null
       - run: native/screen/build-linux.sh && native/engine/build-linux.sh && sh linux-helper/build.sh
-      - run: node native/engine/test/app-pair.js && node native/engine/test/app-iphone.js && sudo apt-get install -y -qq xdotool xclip >/dev/null && node native/engine/test/app-drag.js && node native/engine/test/app-web.js && node native/engine/test/app-plugins.js && node native/engine/test/app-phone.js && node native/engine/test/app-android.js
+      - run: node native/engine/test/app-pair.js && node native/engine/test/app-iphone.js && sudo apt-get install -y -qq xdotool xclip picom pulseaudio pulseaudio-utils >/dev/null && node native/engine/test/app-drag.js && node native/engine/test/app-web.js && node native/engine/test/app-plugins.js && node native/engine/test/app-phone.js && node native/engine/test/app-android.js
       # Multi-device: three computers, two phones at once, and a phone's features as with one device.
       - run: node native/engine/test/app-extend.js && node native/engine/test/app-system.js
       - run: node native/engine/test/app-hand.js && node native/engine/test/app-hand.js several
-      - run: node native/engine/test/app-several.js && node native/engine/test/app-pairs.js && node native/engine/test/app-phones.js && node native/engine/test/app-cable.js && node native/engine/test/app-tools.js && node native/engine/test/app-tools.js several && node native/engine/test/app-guard.js && node native/engine/test/app-guard.js several && node native/engine/test/app-drive.js && node native/engine/test/app-drive.js several && sudo apt-get install -y -qq openbox xterm xdotool wmctrl ffmpeg picom >/dev/null && node native/engine/test/app-flick.js && node native/engine/test/app-flick.js several && node native/engine/test/app-apps.js && node native/engine/test/app-apps.js several && node native/engine/test/app-peerapps.js && node native/engine/test/app-peerapps.js several && node native/engine/test/app-macapps.js && node native/engine/test/app-macapps.js several && node native/engine/test/app-plays.js && node native/engine/test/app-plays.js several && (which pulseaudio || sudo apt-get install -y -qq pulseaudio pulseaudio-utils) >/dev/null && node native/engine/test/app-small.js && node native/engine/test/app-small.js several && node native/engine/test/app-mic.js && node native/engine/test/app-mic.js several && node native/engine/test/app-rezume.js && node native/engine/test/app-rezume.js several && SEVERAL=1 node native/engine/test/app-phone.js && SEVERAL=1 node native/engine/test/app-android.js
+      - run: node native/engine/test/app-several.js && node native/engine/test/app-pairs.js && node native/engine/test/app-phones.js && node native/engine/test/app-cable.js && node native/engine/test/app-tools.js && node native/engine/test/app-tools.js several && node native/engine/test/app-guard.js && node native/engine/test/app-guard.js several && node native/engine/test/app-drive.js && node native/engine/test/app-drive.js several && sudo apt-get install -y -qq openbox xterm xdotool wmctrl ffmpeg picom >/dev/null && node native/engine/test/app-flick.js && node native/engine/test/app-flick.js several && node native/engine/test/app-apps.js && node native/engine/test/app-apps.js several && node native/engine/test/app-peerapps.js && node native/engine/test/app-peerapps.js several && node native/engine/test/app-macapps.js && node native/engine/test/app-macapps.js several && node native/engine/test/app-plays.js && node native/engine/test/app-plays.js several && (which pulseaudio || sudo apt-get install -y -qq pulseaudio pulseaudio-utils) >/dev/null && node native/engine/test/app-small.js && node native/engine/test/app-small.js several && node native/engine/test/app-mic.js && node native/engine/test/app-mic.js several && node native/engine/test/app-fullkvm.js && node native/engine/test/app-fullkvm.js several && node native/engine/test/app-relay.js && node native/engine/test/app-relay.js several && node native/engine/test/app-rezume.js && node native/engine/test/app-rezume.js several && SEVERAL=1 node native/engine/test/app-phone.js && SEVERAL=1 node native/engine/test/app-android.js
       # File Shelf in the real window program.
       - if: "!cancelled()"
         run: sudo apt-get install -y -qq openbox xdotool imagemagick x11-utils dbus-x11 libwebkit2gtk-4.1-dev libayatana-appindicator3-dev libsecret-1-dev libxss-dev >/dev/null && sh native/shell/build-linux.sh && ONLY=Shelf LINES_=300 sh native/shell/test/run.sh --many=1 && node native/engine/test/app-shelf.js && node native/engine/test/app-shelf.js several
@@ -520,7 +557,7 @@ jobs:
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
           sudo apt-get update -qq
-          sudo apt-get install -y -qq libavcodec-dev libavutil-dev libswscale-dev libsdl2-dev libpango1.0-dev libpipewire-0.3-dev libwayland-dev libglib2.0-dev pipewire weston dbus-daemon libx11-dev libxext-dev libxdamage-dev libxfixes-dev libxcomposite-dev libssl-dev xvfb ffmpeg libopus-dev libpulse-dev pulseaudio pulseaudio-utils >/dev/null
+          sudo apt-get install -y -qq libavcodec-dev libavutil-dev libswscale-dev libsdl2-dev libpango1.0-dev libpipewire-0.3-dev libwayland-dev libglib2.0-dev pipewire weston dbus-daemon libx11-dev libxext-dev libxdamage-dev libxfixes-dev libxcomposite-dev libxi-dev libxtst-dev libssl-dev xvfb ffmpeg libopus-dev libpulse-dev pulseaudio pulseaudio-utils >/dev/null
       - name: The page over both pictures
         run: |
           mkdir /tmp/pw && cd /tmp/pw && npm init -y >/dev/null && npm i --silent playwright && npx playwright install --with-deps chromium >/dev/null
@@ -577,7 +614,7 @@ jobs:
       - name: This computer's screen through TdStream
         shell: bash
         run: |
-          for how in "6 60 h265" "6 60 h264 window"; do
+          for how in "6 60 h265" "6 60 h264 window" "8 60 h264 window pen"; do
             echo "== $how"; timeout 40 native/screen/out/tdloop.exe $how || bad=1
           done
           exit ${bad:-0}

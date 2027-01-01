@@ -41,6 +41,7 @@ private:
   // The page. The web view takes a moment to be there: what's asked of it before waits.
   void make();
   void made(ICoreWebView2Controller *c);
+  void shut();
   void again(HRESULT why);
   void ready();
   void web(std::function<void()> fn);
@@ -73,6 +74,9 @@ private:
   WINDOWPLACEMENT before_{}; // full screen
   LONG_PTR beforeStyle_ = 0;
   std::string last_; // the state the engine knows
+  Json now_;         // the same, as it is
+  int within_ = 0;   // the window it lies in, over the page there
+  bool may_ = false, filled_ = false; // a plugin's page may fill the screen; what of the page does
   COLORREF back_ = 0xffffff;
   HICON big_ = nullptr, small_ = nullptr;
   std::shared_ptr<bool> alive_ = std::make_shared<bool>(true);

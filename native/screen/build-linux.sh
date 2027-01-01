@@ -1,12 +1,12 @@
 #!/bin/sh
 # Linux's native capture, encoder, decoder and viewer with TdStream, and tdloop, which measures them.
-# Needs libopus, libpulse, libavcodec, libavutil, libswscale, SDL2, Pango, PipeWire 0.3, GLib (gio-unix), wayland-client, OpenSSL, and X11 with Xext, Xdamage, Xfixes and Xcomposite (the -dev packages).
+# Needs libopus, libpulse, libavcodec, libavutil, libswscale, SDL2, Pango, PipeWire 0.3, GLib (gio-unix), wayland-client, OpenSSL, and X11 with Xext, Xdamage, Xfixes, Xcomposite and Xi (the -dev packages).
 set -e
 cd "$(dirname "$0")"
 cargo build --release --lib --manifest-path ../tdstream/Cargo.toml
 cargo build --release --lib --manifest-path ../tdvoice/Cargo.toml
 mkdir -p out
-P="libavcodec libavutil libswscale sdl2 pangocairo libpipewire-0.3 x11 xext xdamage xfixes xcomposite openssl opus libpulse"
+P="libavcodec libavutil libswscale sdl2 pangocairo libpipewire-0.3 x11 xext xdamage xfixes xcomposite xi openssl opus libpulse"
 S="opus libpulse openssl"
 G="gio-unix-2.0 wayland-client" # tdscreen's own
 cc="${CXX:-c++} -std=c++17 -O2 -Wall -Wextra -Wno-missing-field-initializers $CXXFLAGS -I../tdstream/include -I../tdvoice/include $(pkg-config --cflags $P $G | sed 's/-I/-isystem /g')"

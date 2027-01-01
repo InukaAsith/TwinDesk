@@ -35,7 +35,7 @@ private:
     std::string buf, ours;
     int step = 0, timer = 0; // step 2: packets
     std::unique_ptr<Relay> relay;
-    std::unique_ptr<Packets> packets;
+    std::unique_ptr<IpPackets> packets;
   };
   using L = std::shared_ptr<Line>;
   void accept(std::shared_ptr<TcpSock> s);

@@ -149,6 +149,7 @@ void RemoteInput::release() {
 RemoteInput::Where RemoteInput::screen(double x, double y, double w, double h) const { // pcscreen.js _input
   const auto at = [=](double u, double v) { return std::pair(std::floor(x + u * (w - 1) + 0.5), std::floor(y + v * (h - 1) + 0.5)); }; // Math.round
   const auto helper = on_.helper;
+  const auto multi = on_.multi;
   Where o;
   o.move = [=](double u, double v) {
     const auto [a, b] = at(u, v);
@@ -164,7 +165,9 @@ RemoteInput::Where RemoteInput::screen(double x, double y, double w, double h) c
       const auto [a, b] = at(c.at(1).num(), c.at(2).num());
       p += (p.empty() ? "" : ";") + std::to_string(c.at(0).i()) + "," + Json::number(a) + "," + Json::number(b);
     }
-    helper("touch", Json{{"p", p}});
+    Json m;
+    if (multi && multi()) m.set("multi", true);
+    m.set("p", p), helper("touch", m);
   };
   return o;
 }

@@ -45,6 +45,7 @@ private:
   void message(const char *s, size_t n);
   void load(const std::string &at, const std::string &why = "");
   gboolean decide(WebKitPolicyDecision *d, WebKitPolicyDecisionType t);
+  void frames(WebKitPolicyDecision *d, const std::string &to);
   GdkWindow *gdk() const { return gtk_widget_get_window(win_); }
 
   Shell &shell_;
