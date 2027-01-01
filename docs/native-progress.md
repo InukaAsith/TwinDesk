@@ -1117,6 +1117,8 @@ GitHub, run 52910494931 (`21ab6a63`): `engine-windows`, `engine-mac` and `safe` 
 - **What plugins had only through Electron is TwinDesk's own** (docs/plugins.md, TwinDesk 4): a window on the desktop under all others, Windows' Mica and Acrylic behind a part of one and its place over the
   taskbar (`shell/windows/behind.cpp`), TwinDesk's own pill coming and going, devices coming and going on Windows. Neko is drawn with it, without a program of its own; Notchie uses the rest.
   Tested on Linux with the real window program (`test/app-cat.js`), `app-plugins.js`, `app-pair.js` (the pill). On Windows and the Mac only compiled: how the material looks and that it stays over the taskbar while Start is open is to be seen on a real Windows 11.
+- **A connection no longer ends short on a busy Mac**: no room to send for a moment (`ENOBUFS`) was taken for an error, and what was left never went; a plugin wasn't told either, as an error after its `end()` was kept quiet.
+  Now it waits, as Node does (`net::full`), and the error is said. `test/plugins.sh` does it on purpose on Linux (`test/noroom.c`). Not for TLS: OpenSSL's own writes still take it for an error.
 - **Next:** the row `folders`.
 - Tested: `test/plugins.sh` (in `files.sh`, and on Windows): the same random steps with today's, on three computers at once for `plughost`; scripts
   that hang, fail or fill memory. Not tested: in the app, on real computers.

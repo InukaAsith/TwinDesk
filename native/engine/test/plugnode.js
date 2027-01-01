@@ -71,7 +71,9 @@ const PARTS = {
     const s = net.createServer({ allowHalfOpen: true }, (c) => { const b = []; c.on('data', (x) => b.push(x)); c.on('end', () => c.end(Buffer.concat(b))); });
     await new Promise((d) => s.listen(0, '127.0.0.1', d));
     const go = (n) => new Promise((ok, no) => { const c = net.connect(s.address().port, '127.0.0.1'); let k = 0; c.on('data', (x) => { k += x.length; }); c.on('close', (e) => ok([k, e])); c.on('error', no); c.end(Buffer.alloc(n)); });
-    out(await Promise.all([0, 1, 100000, 5000000].map(go))); s.close(); out(await go(1).catch((e) => [e.code, e.syscall]));
+    out(await Promise.all([0, 1, 100000, 5000000].map(go)));
+    const cut = net.createServer((c) => { c.on('error', () => {}); c.once('data', () => c.destroy()); }); await new Promise((d) => cut.listen(0, '127.0.0.1', d)); // let go of in the middle: said, not taken for an end
+    out(await new Promise((d) => { const l = [], c = net.connect(cut.address().port, '127.0.0.1'); c.on('error', (e) => l.push(['ECONNRESET', 'EPIPE'].includes(e.code))); c.on('close', (e) => d([l, e])); c.resume(); c.end(Buffer.alloc(20000000)); })); cut.close(); s.close(); out(await go(1).catch((e) => [e.code, e.syscall]));
     const a = dgram.createSocket('udp4'), b = dgram.createSocket({ type: 'udp4', reuseAddr: true }); await new Promise((d) => a.bind(0, '127.0.0.1', d));
     const m = new Promise((d) => a.once('message', (x, r) => d([String(x), r.address, r.family, r.size]))); b.send('hey', a.address().port, '127.0.0.1', (e) => out(e)); out(await m); a.close(); b.close(() => out('closed'));
     out(['1.2.3.4', '::1', 'a.b', '1.2.3', '::ffff:1.2.3.4'].map(net.isIP));

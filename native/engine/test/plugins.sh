@@ -30,5 +30,9 @@ node test/plugapp.js check & ids="$ids $!"
 for part in files phones; do node test/plugpeers.js out/plughost-test $part & ids="$ids $!"; done
 for os in win linux mac; do node test/plugservices.js out/plughost-test $os & ids="$ids $!"; done
 for part in files streams web sockets numbers words threads programs databases; do node test/plugnode.js out/plugins-test "$part" & ids="$ids $!"; done
+if [ "$(uname)" = Linux ]; then # again, with no room to send now and then
+  ${CC:-cc} -shared -fPIC -o out/noroom.so test/noroom.c -ldl
+  ASAN_OPTIONS="$ASAN_OPTIONS:verify_asan_link_order=0" LD_PRELOAD="$PWD/out/noroom.so" node test/plugnode.js out/plugins-test sockets & ids="$ids $!"
+fi
 for id in $ids; do wait "$id" || bad=1; done
 exit ${bad:-0}

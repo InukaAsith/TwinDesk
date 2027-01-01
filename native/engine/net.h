@@ -147,5 +147,7 @@ inline bool pending(int e) { return e == EINPROGRESS; }
 #endif
 
 inline bool again(int e) { return e == EAGAIN || e == EWOULDBLOCK || e == EINTR; }
+// For what's being sent. The Mac has no room for a moment when much goes at once, and Node (libuv) waits then too.
+inline bool full(int e) { return again(e) || e == ENOBUFS; }
 
 } // namespace td::net
