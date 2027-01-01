@@ -1,6 +1,7 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
 #include "filebox.h"
 #include "crypto.h"
+#include <filesystem>
 #include <algorithm>
 #include <chrono>
 
@@ -246,6 +247,16 @@ std::vector<std::pair<Receive *, int>> FileBox::recent() {
 void FileBox::reveal(int n) {
   if (!all_) return unit("").receive->reveal(n);
   if (const auto l = recent(); n >= 0 && n < int(l.size())) l[size_t(n)].first->reveal(l[size_t(n)].second);
+}
+std::vector<std::string> FileBox::out(const Json &at) { // received.js dragOut()
+  for (const auto &[r, k] : recent()) {
+    const Receive::Recent x = r->recent()[size_t(k)];
+    if (at.kind() != Json::Number || double(x.at) != at.num() || !x.ok || x.path.empty()) continue;
+    std::vector<std::string> l;
+    for (const std::string &p : x.all.empty() ? std::vector<std::string>{x.path} : x.all) if (std::error_code e; l.size() < 1000 && std::filesystem::exists(std::filesystem::u8path(p), e)) l.push_back(p);
+    return l;
+  }
+  return {};
 }
 std::vector<std::string> FileBox::arrived() {
   std::vector<std::string> l;

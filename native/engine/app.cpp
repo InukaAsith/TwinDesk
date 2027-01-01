@@ -17,6 +17,10 @@
 #include "perf.h"
 #include "appflick.h"
 #include "apphud.h"
+#include "btaudio.h"
+#include "clipact.h"
+#include "modules.h"
+#include "ownsound.h"
 #include "appprogress.h"
 #include "appandroid.h"
 #include "appguard.h"
@@ -70,6 +74,7 @@
 #include "screens.h"
 #include "screenset.h"
 #include "vdd_linux.h"
+#include "vddwin.h"
 #include "server.h"
 #include "settings.h"
 #include "sound.h"
@@ -178,6 +183,11 @@ public:
     device_ = Json{{"id", macSettings_.file()["macId"]}};
 #else
     settings_ = settings::normalize(store_.read("settings.json", first), kWin);
+    offAtStart_ = modules::clean(settings_["modules"])["off"];
+    hwAtStart_ = !store_.read("encoder.json", Json())["hw"].is(false);
+#ifdef _WIN32
+    if (!hwAtStart_) _putenv_s("TWINDESK_SOFTWARE_ENCODER", "1"); // tdscreen's
+#endif
     device_ = store_.read("device.json", Json());
     if (device_["id"].s().empty()) device_ = Json{{"id", randomHex(16)}}, store_.write("device.json", device_);
 #endif
@@ -367,9 +377,15 @@ private:
     ho.command = AppSystem::command(helperFile_), ho.canRun = AppSystem::canRun(helperFile_);
     ho.log = [this](const std::string &s) { log(s); };
     helper_ = std::make_unique<Helper>(loop_, ho);
-    helper_->onReady.push_back([this] { log("Mouse and keys: ready"), push(); });
+    helper_->onReady.push_back([this] {
+      log("Mouse and keys: ready"), push();
+      if (quickWifi_) helper_->send("wifiLowLatency", Json{{"on", true}}); // one that started again forgot it
+    });
     helper_->onExit.push_back([this] { push(); });
-    helper_->onEvent.push_back([this](const std::string &name, const Json &) { if (pcApps_) pcApps_->helperSaid(name); });
+    helper_->onEvent.push_back([this](const std::string &name, const Json &m) {
+      if (pcApps_) pcApps_->helperSaid(name);
+      if (name == "a2dp.state" && bt_) bt_->said(m["state"].s());
+    });
     input_ = std::make_unique<RemoteInput>(RemoteInput::Hooks{[this] { return !settings_["pcScreen"].has("input") || settings_["pcScreen"]["input"].yes(); },
       [this] { const auto c = who(inputFrom_); return c && c->os == "mac" && settings_["keys"]["swapCtrlCmd"].yes(); }, [this](const std::string &c, const Json &a) { kvm_->helper(c, a); }});
 #ifdef __APPLE__
@@ -401,6 +417,7 @@ private:
 #endif
     pages_ = std::make_unique<Pages>(*window_, app_, [this] { return ++ids_; });
     known_.flickOff = off("edgeflick");
+    hideShares(); // before the first window
     if (kWin) window_->send("app.id", Json{{"id", installed() ? std::string("org.macshare.windows") : self()}}); // whose the notifications are
     addPhone();
     crossing(ho);
@@ -410,7 +427,7 @@ private:
 
     hud_ = std::make_unique<AppHud>(part(), [this] { return device_["name"].s(); });
     remotes();
-#ifdef __linux__
+#ifndef __APPLE__
     virtualMonitor();
 #endif
     // The clipboard with the one device. Another program may be slow with it: Board has a thread of its own.
@@ -840,11 +857,14 @@ private:
   }
   // Both ways of a session's start: what the other is told of us.
   void came(const Peer &c) {
+    if (c.android() && btPhone().empty()) btFrom_ = c.deviceId;
+    if (bt_ && c.android() && btPhone() == c.deviceId) bt_->apply();
     if (plays_) plays_->welcome(c);
     if (wake_) wake_->welcome(c), wake_->nearby(), wake_->changed();
     if (phoneOs(c.os)) to(c.deviceId, Json{{"t", "phone.mac"}, {"hotkey", hotkey(settings_["keys"]["hotkey"].s())}}); // its Keyboard page names it
   }
   void left(const std::string &id) {
+    if (id == btFrom_) btFrom_.clear(), bt_ ? bt_->closed() : void();
     if (plays_) plays_->closed(id);
     if (wake_) wake_->nearby(), wake_->changed();
   }
@@ -1092,6 +1112,8 @@ private:
       const auto c = who(id);
       hud_->show("away", c ? Json{{"key", text}, {"vars", Json{{"name", c->name}, {"Name", c->name}}}} : Json{{"key", text}});
     };
+#endif
+#ifndef __APPLE__
     if (!ch) s.extend = [this, id](PcScreen::Hooks &h) {
       vdd_->join(h);
       h.needDriver = [this] { open("pc-mac"); }; // the Share screen tab, where Install is
@@ -1261,7 +1283,6 @@ private:
   }
   // Whom the tray's and the page's Mode act on.
   PcScreen &sharing() { return screensOf(set_ ? set_->active() : "").pcScreen(); }
-#ifdef __linux__
   // May this device go on Extend? One that left gives the virtual display up here; it stays on, and this one takes it over.
   bool extendFree(const std::string &id) {
     for (auto &[other, x] : screens_) {
@@ -1284,12 +1305,13 @@ private:
       const double k = std::max(1.0, 720 / std::min(w, h));
       const int iw = int(std::round(w * k / 2)) * 2, ih = int(std::round(h * k / 2)) * 2;
       webExtends_ = true;
-      vdd_->addMode(iw, ih);
+      vdd_->addMode(iw, ih); // (off: it's read when it starts)
       vdd_->setOn(true, [this, iw, ih, done](bool, std::optional<PcScreen::Monitor> mon) {
         if (!mon || mon->name.empty()) return webExtends_ = false, done({});
         vdd_->setMode(iw, ih, [this, done, was = *mon](std::optional<PcScreen::Monitor> n) {
           const PcScreen::Monitor now = n ? *n : was;
           screens().findMonitors([this, done, now] {
+#ifdef __linux__
             const char *type = getenv("XDG_SESSION_TYPE");
             const bool wl = type && std::string_view(type) == "wayland";
             for (const ScreenDisplay &d : screens().displays()) {
@@ -1300,6 +1322,13 @@ private:
             ScreenDisplay d;
             d.id = now.name, d.x = now.x, d.y = now.y, d.w = now.w, d.h = now.h, d.scale = 1;
             done(d);
+#else
+            for (const ScreenDisplay &d : screens().displays()) {
+              const ScreenRect r = PcScreen::screenRect(d, false);
+              if (r.x == now.x && r.y == now.y) return done(d);
+            }
+            done({});
+#endif
           });
         });
       });
@@ -1307,6 +1336,83 @@ private:
     x.release = [this] { if (std::exchange(webExtends_, false)) vdd_->setOn(false, [](bool, std::optional<PcScreen::Monitor>) {}); };
     return x;
   }
+#ifdef _WIN32
+  void virtualMonitor() { // the Virtual Display Driver
+    VddWin::Hooks h;
+    const auto ps = std::make_shared<ps::Run>(ps::real(loop_));
+    const auto run = std::make_shared<Firewall::Run>(runner(loop_));
+    const std::string scripts = fs::weakly_canonical(app_ / "scripts").u8string();
+    h.helper = [this](const std::string &c, const Json &a, std::function<void(const std::string &, const Json &)> fn) { helper_->request(c, a, std::move(fn)); };
+    h.script = [ps, scripts](const std::string &name, const ps::Args &args, bool admin, int ms, VddWin::Said fn) { (*ps)(admin ? ps::elevated(scripts, name, args) : ps::script(scripts, name, args), ms, std::move(fn)); };
+    h.refuse = [](const std::string &name) { return ps::refuse({getenv("PORTABLE_EXECUTABLE_DIR") != nullptr, ps::admin()}, name); };
+    h.fetch = [this](const std::string &url, const std::string &sha, const std::string &file, std::function<void(const std::string &)> fn) { ps::fetch(loop_, url, sha, file, std::move(fn)); };
+    h.run = [run](const std::vector<std::string> &c, int ms, std::function<void(bool)> fn) { (*run)(c, ms, [fn = std::move(fn)](const Firewall::Ran &r) { fn(r.code == 0); }); };
+    h.read = [](const std::string &p) { return places::taken(p) ? std::optional<std::string>(ps::result(p, "")) : std::nullopt; };
+    h.write = [](const std::string &p, const std::string &x) { // in place: we may change what's in that folder, and it's the driver's
+      std::ofstream o(fs::u8path(p), std::ios::binary | std::ios::trunc);
+      return o.write(x.data(), std::streamsize(x.size())), o.close(), bool(o);
+    };
+    h.remove = [](const std::string &p) { places::remove(p); };
+    h.change = [this] { push(); };
+    const char *const root = getenv("SystemRoot");
+    vdd_ = std::make_unique<VddWin>(loop_, VddWin::Here{data_.u8string(), helperFile_, std::string(root && *root ? root : "C:\\Windows") + "\\System32\\schtasks.exe"}, std::move(h));
+    // Once the helper is there: one a crash left on goes, then the added ones come.
+    helper_->onReady.push_back([this] {
+      if (std::exchange(vddLooked_, true)) return;
+      vdd_->check([this] { extras(); });
+    });
+  }
+  void extras() { if (several_) vdd_->setExtras(settings_["pcScreen"]["virtuals"], [this] { eachScreens([](Screens &x) { x.findMonitors([] {}); }), push(); }); }
+  // An added display's own id, "" while it isn't on the desktop: the driver's monitor of that slot, by its place as Extend's.
+  std::string virtualDisplay(const Json &slot) const {
+    const Json all = vdd_->extrasView();
+    const auto m = std::find_if(all.list().begin(), all.list().end(), [&](const Json &x) { return x["slot"].num(-1) == slot.num(); });
+    if (m == all.list().end() || screens_.empty()) return "";
+    std::string best;
+    double gap = 16;
+    for (const ScreenDisplay &d : screens_.begin()->second->displays()) {
+      const ScreenRect r = PcScreen::screenRect(d, false);
+      const double g = std::abs(r.x - (*m)["x"].num()) + std::abs(r.y - (*m)["y"].num());
+      if (g <= gap) best = d.id, gap = g;
+    }
+    return best;
+  }
+  // Share screen › Add virtual display: one more monitor of the driver, shared to a device like any screen. Up to ten.
+  void addedDisplays(const std::string &name, const Json &a, const Json &b) {
+    static const std::pair<int, int> kSizes[] = {{1280, 720}, {1920, 1080}, {2560, 1440}, {3840, 2160}};
+    const Json &size = name == "addVirtual" ? a : b;
+    const auto is = std::find_if(std::begin(kSizes), std::end(kSizes), [&](const auto &s) { return size["width"].num() == s.first && size["height"].num() == s.second; });
+    const Json::List was = settings_["pcScreen"]["virtuals"].list();
+    const auto at = [&](double slot) { return std::any_of(was.begin(), was.end(), [&](const Json &v) { return v["slot"].num() == slot; }); };
+    Json::List next;
+    if (name == "addVirtual") {
+      int slot = 1;
+      while (at(slot)) slot++;
+      if (slot > 10 || !vdd_->view()["installed"].yes()) return;
+      const auto [w, h] = is == std::end(kSizes) ? kSizes[1] : *is;
+      next = was, next.push_back(Json{{"slot", slot}, {"width", w}, {"height", h}});
+    } else if (a.kind() != Json::Number || !at(a.num())) return;
+    else if (name == "resizeVirtual") {
+      if (is == std::end(kSizes)) return;
+      for (Json v : was) {
+        if (v["slot"].num() == a.num()) {
+          if (v["width"].num() == is->first && v["height"].num() == is->second) return;
+          v.set("width", is->first), v.set("height", is->second);
+        }
+        next.push_back(v);
+      }
+    } else { // the devices it was shared to get nothing
+      const std::string gone = virtualDisplay(a);
+      if (!gone.empty() && set_) {
+        const Json now = set_->view();
+        for (const Json &t : now["targets"].list()) if (t["mode"].is("mirror") && t["monitor"].is(gone.c_str())) set_->setTarget(t["id"].s(), Json{{"mode", "off"}});
+      }
+      for (const Json &v : was) if (v["slot"].num() != a.num()) next.push_back(v);
+    }
+    settings_.ref("pcScreen").set("virtuals", Json(std::move(next)));
+    save(), extras(), push();
+  }
+#elif defined __linux__
   void virtualMonitor() {
     Vdd::Hooks h = Vdd::real(loop_);
     h.change = [this] { push(); };
@@ -1793,6 +1899,7 @@ private:
     if (from && cam_ && cam_->message(from->deviceId, x)) return;
     if (from && picked) near_->message(x);
     if (AppAndroid *const a = phones ? droidOf(id) : nullptr; a && a->message(x)) return;
+    if (bt_ && from && t == "hub.state" && btPhone() == from->deviceId) bt_->hubState(x);
     if (phones && iphone_->message(x, from->deviceId)) return;
     if (from && t == "kvm.take") takenAt_ = loop_.now(), takenBy_ = id;
     if (from && t == "kvm.home" && x["drag"]["count"] && kvm_->seen().mode == MeshKvm::Driving) box_->expectHome(id); // its files are next
@@ -1916,7 +2023,7 @@ private:
     h.busy = [this](const std::string &id, bool on) { if (mesh_) mesh_->hub().setBusy(id, on ? std::optional<bool>(true) : std::nullopt); };
     h.releaseInput = [this] { letGo(); };
     h.moveWindow = [this](const Json &m, const std::string &to) { if (pcApps_) pcApps_->moveWindow(m, to); };
-    h.numbers = [this](const std::string &) { missing("identifyDisplays"); };
+    h.numbers = [this](const std::string &list) { hud_->numbers(list); };
     h.change = [this](const KvmInput::Seen &) {
       eachScreens([](Screens &x) { x.input(); });
       if (pcApps_) pcApps_->modeChanged();
@@ -1994,7 +2101,7 @@ private:
   }
   // A module that's off, for this run.
   bool off(const char *module) const {
-    const Json &l = settings_["modules"]["off"];
+    const Json &l = offAtStart_;
     return std::any_of(l.list().begin(), l.list().end(), [&](const Json &x) { return x.is(module); });
   }
   // The animation of files over an edge, and how far files are that move.
@@ -2269,7 +2376,7 @@ private:
     };
     h.cam = [this] { return cam_.get(); };
     h.tdscreen = screenProgram_, h.tdsound = soundProgram_;
-#ifdef __linux__
+#ifndef __APPLE__
     if (vdd_) h.extend = webExtend();
 #endif
     h.share = WebHost::Share{[this] { return tools_ ? tools_->share() : Json(); }, [this](bool on) { if (tools_) tools_->share(on); }, [this](const std::string &dir) { if (tools_) tools_->choose(dir); }};
@@ -2741,6 +2848,28 @@ private:
     playsToo_ = [](std::function<void(std::string, std::string)> fn) { fn("own", ""); }; // all but what we play ourselves
 #endif
     audio_ = settings_["audio"];
+    OwnSound::Hooks own;
+    own.cfg = [this] { return settings_["audio"]; };
+    own.save = [this](const Json &p) {
+      for (const auto &[k, v] : p.map()) settings_.ref("audio").set(k, v);
+      audio_ = settings_["audio"], save();
+    };
+    own.change = [this] { push(); };
+    const Sound::Hooks s = soundHooks("");
+    own.acquire = [acquire = s.acquire](std::function<void(bool, const std::string &)> fn) { acquire(std::move(fn)); };
+    own.release = s.release;
+    own.play = [this](const Json &outs, const std::string &label) {
+      if (!outs) return void(loop_.post([this] { if (!ownSound_ || !ownSound_->view()["playing"].yes()) ownProgram_.reset(); }));
+      ownSay(Json{{"t", "own"}, {"outs", outs}, {"label", label}});
+    };
+    ownSound_ = std::make_unique<OwnSound>(std::move(own), kWin ? "Needs Windows 10 build 20348 or later: TwinDesk would hear its own copies and echo"
+      : "PulseAudio or PipeWire couldn’t give TwinDesk this computer’s sound without its own, so nothing plays on more speakers");
+    loop_.post([this] {
+      if (!ownSound_) return;
+      ownSound_->apply();
+      phoneSound();
+      if (const Json l = kWin && several_ ? store_.read("speakers.json", Json()) : Json(); l.kind() == Json::Array && !l.list().empty() && l.list().size() <= 32) ownSpeakers(l); // known with no window open
+    });
     if (!several_) return void(sound_ = std::make_unique<Sound>(soundHooks("")));
     SoundMesh::Hooks o;
     o.edge = [this](const std::string &id) { return soundHooks(id); };
@@ -2754,6 +2883,31 @@ private:
     };
     o.selected = [this] { return mesh_ ? mesh_->hub().selectedId() : ""; };
     soundAll_ = std::make_unique<SoundMesh>(o);
+  }
+  // The program for this computer's own speakers: what plays on more of them, and which there are.
+  void ownSay(const Json &m) {
+    if (!ownProgram_) ownProgram_ = std::make_unique<Child>(loop_, std::vector<std::string>{soundProgram_}, [this](const Json &x) {
+      if (x["t"].is("own")) return ownSound_ ? ownSound_->failed() : void();
+      if (!x["t"].is("speakers")) return;
+      for (const auto &fn : std::exchange(speakersAsked_, {})) fn(x["outs"]);
+      if (ownSound_) ownSound_->system(x["outs"]);
+      ownSpeakers(x["outs"]);
+      loop_.post([this] { if (ownSound_ && !ownSound_->view()["playing"].yes() && speakersAsked_.empty()) ownProgram_.reset(); }); // it isn't kept for this
+    }, [this] {
+      ownProgram_.reset();
+      for (const auto &fn : std::exchange(speakersAsked_, {})) fn(Json(Json::List{}));
+      if (ownSound_) ownSound_->failed();
+    });
+    ownProgram_->say(m);
+  }
+  void speakers(std::function<void(const Json &)> fn = nullptr) {
+    if (fn) speakersAsked_.push_back(std::move(fn));
+    ownSay(Json{{"t", "speakers"}});
+  }
+  // Every device's mixer shows them, before any sound plays.
+  void ownSpeakers(const Json &l) {
+    sounds([&](auto &x) { x.setSpeakers(l); });
+    if (kWin && several_ && store_.read("speakers.json", Json()).text() != l.text()) store_.write("speakers.json", l);
   }
   Sound *soundOf(const std::string &id) { return sound_ ? sound_.get() : soundAll_ ? soundAll_->of(id) : nullptr; }
   Sound::Hooks soundHooks(const std::string &id) {
@@ -2869,14 +3023,19 @@ private:
       kvm_->shutdown([this] { loop_.stop(); });
       loop_.run(), loop_.cancel(late);
     }
-#ifdef __linux__
-    if (vdd_ && vdd_->view()["on"].yes()) { // sharing ends with the app; the virtual monitor too
-      eachScreens([](Screens &x) { x.pcScreen().shutdown(); });
+    if (vdd_) { // sharing ends with the app; every virtual monitor too
+      const bool on = vdd_->view()["on"].yes();
+      if (on) eachScreens([](Screens &x) { x.pcScreen().shutdown(); });
       const int late = loop_.after(3000, [this] { loop_.stop(); });
-      vdd_->setOn(false, [this](bool, std::optional<PcScreen::Monitor>) { loop_.stop(); });
-      loop_.run(), loop_.cancel(late);
-    }
+#ifdef __linux__
+      if (on) vdd_->setOn(false, [this](bool, std::optional<PcScreen::Monitor>) { loop_.stop(); }), loop_.run();
+#else
+      bool over = false;
+      vdd_->shutdown([&] { over = true, loop_.stop(); });
+      if (!over) loop_.run();
 #endif
+      loop_.cancel(late);
+    }
     remote_.reset(), cam_.reset();
     if (chats_) chats_->stop();
     chats_.reset(), history_.reset(), historySafe_.reset(); // what's still to be written is
@@ -2889,13 +3048,15 @@ private:
     decks_.clear(), deck_.reset(), deckHere_.reset();
     pcApps_.reset();
     screens_.clear();
-#ifdef __linux__
     vdd_.reset();
-#endif
+    if (bt_) bt_->stop();
+    bt_.reset(), btPlug_.reset();
+    if (loopback_) loopback_->shutdown(); // before its users let go: that takes longer than we have
+    if (ownSound_) ownSound_->stop();
+    ownSound_.reset(), ownProgram_.reset();
     sound_.reset(), soundAll_.reset(), tdsound_.clear();
     if (near_) near_->phones = nullptr, near_->apple = nullptr;
     hub_.reset(), iphone_.reset(), callwin_.reset(), near_.reset(), bleLine_ = nullptr;
-    if (loopback_) loopback_->shutdown();
     if (local_) local_->shutdown(); // through the helper
     if (helper_) helper_->stop();
     fclip_.reset(), fm_.reset(), clip_.reset(), clipAll_.reset(), board_.reset(), loopback_.reset(), local_.reset(), discovery_.reset();
@@ -2914,7 +3075,7 @@ private:
   PcScreen::Config screenConfig() const {
     const Json &p = settings_["pcScreen"];
     PcScreen::Config c;
-    c.monitor = p["monitor"].s(), c.extendSize = p["extendSize"].s(), c.mbps = p["mbps"].num(30), c.fps = p["fps"].i(), c.maxHeight = p["maxHeight"].i();
+    c.monitor = p["monitor"].s(), c.extendSize = p["extendSize"].s(), c.mbps = p["mbps"].num(30), c.fps = p["fps"].i(), c.maxHeight = p["maxHeight"].is("extend") ? -1 : p["maxHeight"].i();
     c.sound = p["sound"].yes(), c.remote = p["remote"].yes(), c.input = p["input"].yes(), c.codec = p["codec"].s();
     c.webrtc = p["webrtc"].yes();
     c.steady = settings_["monitor"]["pacing"].is("steady");
@@ -2981,7 +3142,10 @@ private:
     const Json went = link_ ? link_->snapshot() : Json(); // us as a guest
     const Json req = pairing_ ? pairing_->pendingView() : Json(), guests = this->guests();
     o.set("device", device_);
-    o.set("modules", Json{{"off", settings_["modules"]["off"]}, {"atStart", settings_["modules"]["off"]}, {"restart", false}, {"restore", Json::List{}}});
+    o.set("modules", modules::view(settings_["modules"], offAtStart_));
+    o.set("btAudio", bt_ ? bt_->view() : Json());
+    if (ownSound_) o.ref("audio").set("own", ownSound_->view());
+    if (kWin) o.set("encoder", encoder());
     o.set("link", c && c->host ? Json{{"state", "connected"}, {"rtt", c->rtt >= 0 ? Json(c->rtt) : Json()}, {"message", ""}, {"busy", ""}, {"macName", c->name}, {"address", c->address}, {"transport", c->ble ? "ble" : "ip"}} : went["link"]);
     o.set("pairing", req ? Json{{"phase", "request"}, {"role", "host"}, {"macName", req["name"]}, {"os", req["os"]}, {"code", req["code"].s()}, {"allowed", req["allowed"]}, {"wired", req["wired"]}, {"qr", req["qr"]}, {"address", ""}} : Json());
     if (!req) o.set("pairing", went["pairing"]);
@@ -3030,8 +3194,15 @@ private:
       if (set_) p = over(p, set_->view());
       p.set("own", true);
       if (mine["out"]) p.set("stats", mine["out"]);
-#ifdef __linux__
+#ifndef __APPLE__
       p.set("vdd", vdd_->view());
+#endif
+#ifdef _WIN32
+      if (several_) {
+        Json l = Json::List{};
+        for (Json v : settings_["pcScreen"]["virtuals"].list()) v.set("displayId", virtualDisplay(v["slot"])), l.push(v);
+        p.set("virtuals", l), p.set("vddInstalled", vdd_->view()["installed"].yes());
+      }
 #endif
       o.set("pcScreen", p);
       Json w = over(base_["stream"], v["watch"]);
@@ -3116,6 +3287,8 @@ private:
       if (!e.empty()) return;
       permissions_.set("inputMonitoring", r["inputMonitoring"].yes());
       if (r["screen"].yes()) permissions_.set("screen", "granted"); // the helper sees a fresh grant first
+      if (!settings_["setup"]["done"].yes() && permissions_["screen"].is("granted") && permissions_["accessibility"].yes() && r["inputMonitoring"].yes()) settings_.ref("setup").set("done", true), save(); // it shows once
+      stalePermissions();
       push();
     });
   }
@@ -3284,6 +3457,56 @@ private:
     connect_ = mac::report("Looking at " + at + "…", false, Json{{"messageKey", "Looking at {address}…"}, {"messageVars", Json{{"address", at}}}}), connect_.set("busy", true), push();
     discovery_->ask(at, [this, at](const Json &d) { connectTo(d, at); });
   }
+  // Updated to one signed differently, macOS still lists TwinDesk as allowed, but for the old signature: once for each new one,
+  // what's missing is reset, so Allow asks afresh (main.js clearStalePermissions).
+  static std::string bundle() { // our .app, or "": a run from the repository
+    const std::string self = Program::self();
+    const size_t at = self.find(".app/Contents/");
+    return at == self.npos ? "" : self.substr(0, at + 4);
+  }
+  void stalePermissions() {
+    const std::string app = bundle();
+    if (app.empty() || std::exchange(staleLooked_, true)) return;
+    const auto run = std::make_shared<Firewall::Run>(runner(loop_));
+    (*run)({"/usr/bin/codesign", "-dr", "-", app}, 10000, [this, run, app](const Firewall::Ran &r) {
+      const std::string all = r.out + r.err, key = "designated => ";
+      const size_t at = all.find(key);
+      if (at == all.npos) return;
+      const std::string sign = all.substr(at + key.size(), all.find('\n', at) - at - key.size());
+      if (sign.empty() || macSettings_.file()["app"]["signature"].is(sign)) return;
+      std::vector<std::string> services;
+      if (!permissions_["screen"].is("granted")) services.push_back("ScreenCapture");
+      if (!permissions_["accessibility"].yes()) services.push_back("Accessibility");
+      if (permissions_["inputMonitoring"].is(false)) services.push_back("ListenEvent");
+      const auto kept = [this, sign] { macSettings_.file().ref("app").set("signature", sign), save(), permissions(); };
+      if (services.empty()) return kept();
+      // Never another app's: only by an identity that's read from this copy.
+      (*run)({"/usr/bin/plutil", "-extract", "CFBundleIdentifier", "raw", "-o", "-", app + "/Contents/Info.plist"}, 10000, [this, run, services, kept](const Firewall::Ran &r) {
+        const std::string id = js::trim(r.out);
+        if (r.code || id.find('.') == id.npos || id.front() == '.' || id.back() == '.' || id.find("..") != id.npos || !std::all_of(id.begin(), id.end(), [](char c) { return isalnum(uint8_t(c)) || c == '.' || c == '-'; }))
+          return log("[permissions] reset skipped or failed: could not determine this app’s bundle identifier");
+        const auto left = std::make_shared<std::pair<size_t, bool>>(services.size(), false);
+        for (const std::string &s : services) (*run)({"/usr/bin/tccutil", "reset", s, id}, 10000, [this, run, left, kept](const Firewall::Ran &r) {
+          left->second |= r.code != 0;
+          if (--left->first) return;
+          left->second ? log("[permissions] reset skipped or failed") : kept();
+        });
+      });
+    });
+  }
+  // General › Appearance › Logo, in the Dock; else the bundle's, or a run from the repository would show none.
+  void dockLogo() {
+    static const std::set<std::string> kinds{"own", "glass", "flat", "first", "classic"};
+    std::string v = settings_["ui"]["logo"].s();
+    const size_t dash = v.find('-');
+    const std::string side = dash == v.npos ? "" : v.substr(dash);
+    if (!kinds.count(v.substr(0, dash)) || (side.empty() ? v == "own" : side != "-dark" && side != "-light")) v.clear();
+    if (side == "-dark" && !v.empty()) v.resize(dash);
+    if (v.empty() && !bundle().empty() && logo_.empty()) return;
+    if (v.empty()) v = "own";
+    if (v == logo_) return;
+    logo_ = v, window_->send("app.icon", Json{{"icon", picture("logo-" + v + ".png")}});
+  }
   void hostAsks() { // a computer we're a guest of wants us back
     const bool in = bool(server_->current);
     if (in) server_->release();
@@ -3293,10 +3516,6 @@ private:
     try {
       if (!waits(name, plain(args.at(0)), args, [](const Json &) {})) call(name, args);
     } catch (const std::exception &e) { log(name + ": " + e.what()); }
-  }
-  bool extendFree(const std::string &id) { // one virtual display for all
-    for (auto &[other, x] : screens_) if (other != id && x->pcScreen().mode() == "extend") return false;
-    return true;
   }
 #else
   static const Json &shown(const Json &s) { return s; }
@@ -3313,6 +3532,7 @@ private:
       if (shelf_) shelf_->push();
       const Json now = state();
       if (appSystem_) appSystem_->show(now);
+      if (kWin) quickWifi(now);
       if (hand_) {
         filemenu::Peers computers, all;
         const Json l = several_ ? mesh_->hub().peers() : Json(Json::List{now["peer"]});
@@ -3325,11 +3545,18 @@ private:
       }
 #ifdef __APPLE__
       macExtras_->apply();
-      dockIcons(), pendingLink();
+      dockIcons(), pendingLink(), dockLogo();
 #endif
       if (loaded_) page("state", shown(now));
       if (pairs_) pairs_->check(); // what changed here is told
     });
+  }
+
+  // Windows: Wi-Fi without its background scans while the pointer is away or another's screen is shown (Wlan.cs).
+  void quickWifi(const Json &now) {
+    const Json &mode = now["kvmState"]["mode"];
+    const bool on = (mode.kind() == Json::String && !mode.is("home")) || std::any_of(screens_.begin(), screens_.end(), [](auto &x) { return x.second->screen().view()["state"].is("on"); });
+    if (on != quickWifi_) quickWifi_ = on, helper_->send("wifiLowLatency", Json{{"on", on}});
   }
 
   // ---- the window ----
@@ -3363,6 +3590,9 @@ private:
     add("language", appSystem_->words().language()), add("line", "All your computers and phones as one workspace"), add("by", "by inukaasith\nv" + version_);
     for (const char *k : {"style", "backdrop", "brand"}) add(k[0] == 's' ? "look" : k, l[k].s());
     add("accent", l["color"].s());
+    std::string off;
+    for (const Json &x : offAtStart_.list()) off += (off.empty() ? "" : ",") + x.s();
+    add("off", off);
     if (plug_) {
       const Json more = plug_->query();
       for (const auto &[k, v] : more.map()) add(k.c_str(), v.s());
@@ -3378,6 +3608,9 @@ private:
   void show() {
     if (shown_) return;
     shown_ = true;
+#ifdef __APPLE__
+    window_->send("app.policy", Json{{"p", "regular"}}); // in the Dock while its window is there
+#endif
     window_->send("win.show", Json{{"id", win_}, {"on", true}, {"focus", true}});
   }
   void close() {
@@ -3385,6 +3618,9 @@ private:
     save();
     window_->send("win.gone", Json{{"id", win_}});
     win_ = 0, loaded_ = front_ = false;
+#ifdef __APPLE__
+    window_->send("app.policy", Json{{"p", "accessory"}});
+#endif
     if (cam_) cam_->window();
   }
 
@@ -3441,6 +3677,7 @@ private:
 #ifdef __APPLE__
       if (front_) permissions();
 #endif
+      if (!front_ && recordTimer_) stopRecord();
       if (was != maximized_) in(Json{{"w", Json{{"on", maximized_}, {"full", m["full"].yes()}}}}), page("win:maximized", maximized_);
     } else if (e == "leave" || e == "popup") window_->send("open", Json{{"url", m["url"]}});
     else if (e == "crashed") {
@@ -3520,7 +3757,60 @@ private:
     else if (section == "remote") remote_->allowed();
     else if (section == "terminal") tools_->terminal();
     else if (section == "rezume") rezume_ ? rezume_->apply() : void();
-    else if (section == "audio") audio_ = settings_["audio"], sounds([](auto &x) { x.apply(); }), plays_ ? plays_->apply() : void();
+    else if (section == "audio") audio_ = settings_["audio"], sounds([](auto &x) { x.apply(); }), plays_ ? plays_->apply() : void(), phoneSound();
+    else if (section == "app") hideShares();
+  }
+  // General › Privacy › Hide TwinDesk from screen shares (hideshare.js). Linux has nothing like it.
+  void hideShares() {
+    const bool on = settings_["app"]["hideFromShares"].yes();
+    if ((kWin || kMac) && on != std::exchange(unseen_, on)) window_->send("protect", Json{{"on", on}});
+  }
+  // General › Advanced › Hardware encoder (encoder.js): read at startup; off: in software.
+  Json encoder() const {
+    const Json e = store_.read("encoder.json", Json());
+    const bool hw = !e["hw"].is(false), by = e["auto"].yes() && !hw;
+    return Json{{"hw", hw}, {"auto", by}, {"reason", js::cut(e["reason"].s(), 200)}, {"atStart", hwAtStart_}, {"restart", hw != hwAtStart_}};
+  }
+  // Audio › Play phone sound here (Bluetooth): this computer as its speaker. One phone's at a time: the first that came.
+  std::string btPhone() const {
+    if (!several_) return now() ? now()->deviceId : "";
+    return !btFrom_.empty() && who(btFrom_) ? btFrom_ : "";
+  }
+  void phoneSound() {
+    if (bt_ || !settings_["audio"]["phoneBt"].yes()) return bt_ ? bt_->apply() : void();
+    BtAudio::Hooks h;
+#ifdef _WIN32
+    h.list = [this](BtAudio::Listed fn) {
+      helper_->request("a2dpList", Json(), [fn](const std::string &why, const Json &m) {
+        Json l = Json::List{};
+        for (const Json &d : m["devices"].list()) l.push(Json{{"id", js::orNone(d["id"])}, {"name", js::orNone(d["name"])}});
+        fn(why, l);
+      }, 15000);
+    };
+    h.open = [this](const std::string &id, BtAudio::Done fn) { helper_->request("a2dpOpen", Json{{"dev", id}}, [fn](const std::string &why, const Json &) { fn(why); }, 40000); };
+    h.close = [this](BtAudio::Done fn) { helper_->request("a2dpClose", Json(), [fn](const std::string &why, const Json &) { fn(why); }, 3000); };
+#else
+    const auto run = std::make_shared<Firewall::Run>(runner(loop_));
+    btPlug_ = std::make_unique<BtPlug>([run](const std::vector<std::string> &c, int ms, std::function<void(const std::string &, const std::string &)> fn) {
+      (*run)(c, ms, [fn = std::move(fn)](const Firewall::Ran &r) {
+        std::string why = r.code ? js::trim(r.err) : "";
+        if (r.code && why.empty()) why = "Command failed";
+        fn(why.substr(why.rfind('\n') + 1), r.out);
+      });
+    }, [this](const std::string &s) { if (bt_) bt_->said(s); });
+    h.list = [this](BtAudio::Listed fn) { btPlug_->list(std::move(fn)); };
+    h.open = [this](const std::string &id, BtAudio::Done fn) { btPlug_->open(id, std::move(fn)); };
+    h.close = [this](BtAudio::Done fn) { btPlug_->close(std::move(fn)); };
+#endif
+    h.phone = [this] {
+      const auto c = who(btPhone());
+      return c ? Json{{"name", c->name}, {"os", c->os}} : Json();
+    };
+    h.cfg = [this] { return settings_["audio"]; };
+    h.keep = [this](const std::string &id) { settings_.ref("audio").set("phoneBtDevice", id), audio_ = settings_["audio"], save(); };
+    h.change = [this] { push(); };
+    bt_ = std::make_unique<BtAudio>(loop_, std::move(h));
+    bt_->apply();
   }
   static Json plain(const Json &v) { return v["$u"].is(1) ? Json() : v; } // undefined
 
@@ -3544,6 +3834,8 @@ private:
     if (peerApps_ && peerApps_->call(name, args, answer)) return true;
     if (name == "wallpaper") return paper_ ? paper_->get([answer](const std::string &b) { answer(b.empty() ? "" : "data:image/jpeg;base64," + b); }) : answer(""), true;
     if (name == "soundVolume") local_->volume(a, answer); // the helper's to say
+    else if (name == "speakers") speakers(answer); // not the page's own: the bridge's, for a web view that doesn't know them
+    else if (name == "recordPresetKey") recordKey(a.is(true), std::move(answer));
     else if (name == "deckApps") d ? d->apps(or_(Json::List{})) : answer(Json::List{});
     else if (name == "deckState") d ? d->state(a.yes(), a.is("mix"), or_(none)) : answer(none);
     else if (name == "deckSetObs") d && a.kind() == Json::Object ? d->setObs(a, or_(Json{{"on", false}})) : answer(Json{{"on", false}});
@@ -3556,6 +3848,31 @@ private:
       window_->call("dialog", Json{{"kind", "open"}, {"win", win_}, {"title", script ? "Choose a script" : ""}, {"at", ""}, {"button", script ? "Choose" : ""}, {"props", what}, {"filters", Json::List{}}}, [answer](const Json &l) { answer(l.at(0).s()); });
     } else return false;
     return true;
+  }
+  // Keyboard › Key presets: the next shortcut pressed on the computer that drives this one. Only for the settings window, until it
+  // loses the keys, a minute has gone, Escape or one shortcut (preset-input.js registerRecorder).
+  void recordKey(bool on, std::function<void(const Json &)> answer) {
+    if (!on || !front_ || !win_) {
+      if (!on) stopRecord();
+      return answer("");
+    }
+    stopRecord();
+    const int n = ++recording_;
+    recordTimer_ = loop_.after(60000, [this] { stopRecord(); });
+    crossing([&](auto &k) {
+      k.presets().record([this, n, answer](const std::string &key, const std::vector<std::string> &physical) {
+        loop_.post([this, n, answer, key, physical] {
+          if (n == recording_) loop_.cancel(recordTimer_), recordTimer_ = 0;
+          Json l = Json::List{};
+          for (const auto &x : physical) l.push(x);
+          answer(key.empty() || physical.empty() ? Json(key) : Json{{"key", key}, {"physical", l}});
+        });
+      });
+    });
+  }
+  void stopRecord() {
+    loop_.cancel(recordTimer_), recordTimer_ = 0;
+    if (kvm_) crossing([](auto &k) { k.presets().record(nullptr); });
   }
   Json call(const std::string &name, const Json &args) {
     const Json a = plain(args.at(0));
@@ -3614,9 +3931,12 @@ private:
 #endif
       sharing().setMode(a.s()), push();
     }
-#ifdef __linux__
+#ifndef __APPLE__
     else if (name == "installVdd") vdd_->install();
     else if (name == "removeVdd") vdd_->remove();
+#endif
+#ifdef _WIN32
+    else if (name == "addVirtual" || name == "resizeVirtual" || name == "removeVirtual") addedDisplays(name, a, plain(args.at(1)));
 #endif
     else if (name == "openMonitor") screens().screen().open(), push();
     else if (name == "remoteScreen") {
@@ -3701,7 +4021,28 @@ private:
     else if (name == "moveKvm") kvm_->one([&](Kvm &x) { x.moveTo(a["side"].s(), a["along"]); });
     else if (name == "setPortals") crossing([&](auto &x) { x.setPortals(a["rules"], a["peer"].s()); });
     else if (name == "identifyDisplays") kvm_->one([](Kvm &x) { x.identify(); });
-    else if (name == "soundSpeakers") {} // the web view's names for them, which only it knows: tdsound lists its own
+    else if (name == "soundSpeakers") {
+      if (ownSound_ && a.kind() == Json::Array && a.list().size() <= 32) ownSound_->page(a), speakers();
+    } else if (name == "soundOwn") { if (ownSound_) ownSound_->call(a); }
+    else if (name == "phoneBtPick") { if (bt_ && !a.s().empty()) bt_->pick(a.s()); }
+    else if (name == "openClip") { // Recent's Open, Email, Call: from the app's own copy
+      clips([&](auto &c) {
+        const auto l = c.recent();
+        const size_t k = a.kind() == Json::Number && a.num() >= 0 ? size_t(a.num()) : l.size();
+        if (k >= l.size() || l[k].picture) return;
+        if (const auto x = clipact::of(l[k].text); !x.url.empty()) window_->send("open", Json{{"url", x.url}});
+      });
+    } else if (name == "setModules") {
+      if (a.kind() != Json::Object) return Json();
+      settings_.set("modules", a["restored"].kind() == Json::String ? modules::restored(settings_["modules"], a["restored"].s()) : modules::set(settings_["modules"], a["id"].s(), a["on"].is(true), a["wasOn"].is(true), a["gone"].is(true)));
+      save(), push();
+    } else if (name == "dragReceived") { // Files › Recent: out of the window
+      Json l = Json::List{};
+      for (const std::string &f : box_->out(a)) l.push(f);
+      if (!l.list().empty()) window_->call("image", Json{{"from", "path"}, {"path", (app_ / "assets" / "sidebar-icon@2x.png").u8string()}, {"width", 48}, {"out", "png"}}, [this, l](const Json &png) { window_->send("win.drag", Json{{"id", win_}, {"files", l}, {"icon", png.s()}}); });
+    }
+    else if (kWin && name == "netLocation") window_->send("open", Json{{"url", "ms-settings:privacy-location"}}); // netsh's Wi-Fi commands need it
+    else if (kWin && name == "setEncoder") store_.write("encoder.json", Json{{"hw", !a.is(false)}, {"auto", false}, {"reason", ""}}), push();
     else if (name == "openLink") link(a.s());
     else if (name.rfind("deck", 0) == 0 && deckHere_) {
       Decks &d = deckHere_->decks;
@@ -3971,6 +4312,8 @@ private:
   std::unique_ptr<mac::ExtraDisplays> macExtras_;
   std::unique_ptr<mac::Dock> macDock_;
   std::vector<std::string> links_; // macshare://…, come before all was up
+  bool staleLooked_ = false;
+  std::string logo_; // the Dock's
   std::string linkApp_;            // an app of the other computer, till it's connected
   int64_t linkUntil_ = 0;
 #endif
@@ -4043,8 +4386,11 @@ private:
   std::vector<std::pair<std::string, std::string>> placed_; // screens_' key, and our monitor
 #ifdef __linux__
   std::unique_ptr<Vdd> vdd_; // Extend's
-  bool webExtends_ = false;  // it's a web device's
+#else
+  std::unique_ptr<VddWin> vdd_; // Extend's, and the added ones
 #endif
+  bool webExtends_ = false; // it's a web device's
+  bool vddLooked_ = false, quickWifi_ = false;
   std::map<std::string, std::unique_ptr<Screens>> screens_; // by device; one at a time: ""
   std::unique_ptr<Board> board_;
   std::unique_ptr<ClipOne> clip_;
@@ -4057,6 +4403,15 @@ private:
   Json audio_; // settings.audio, as Sound writes in it
   std::unique_ptr<Loopback> loopback_; // Linux
   std::unique_ptr<SoundLocal> local_;
+  std::unique_ptr<OwnSound> ownSound_; // this computer's sound on more of its speakers
+  std::unique_ptr<Child> ownProgram_;
+  std::vector<std::function<void(const Json &)>> speakersAsked_;
+  std::unique_ptr<BtPlug> btPlug_; // Linux
+  std::unique_ptr<BtAudio> bt_;
+  std::string btFrom_;
+  Json offAtStart_ = Json::List{}; // modules
+  bool hwAtStart_ = true, unseen_ = false;
+  int recording_ = 0, recordTimer_ = 0;
   std::unique_ptr<Sound> sound_;
   std::unique_ptr<SoundMesh> soundAll_; // several
   std::map<std::string, std::unique_ptr<Child>> tdsound_; // a program for each Sound

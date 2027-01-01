@@ -51,7 +51,7 @@ std::vector<Loopback::Input> Loopback::parseInputs(const std::string &text) {
         std::string v = l.substr(at + std::string(k).size());
         v = v.substr(0, v.find('"'));
         std::transform(v.begin(), v.end(), v.begin(), [](char c) { return char(tolower(uint8_t(c))); });
-        if (has(v, "loopback")) in->loop = true;
+        if (has(v, "loopback") || v == "twindesk on a chosen speaker") in->loop = true; // the second is tdsound's: it stays where it was put
       }
   }
   return out;
