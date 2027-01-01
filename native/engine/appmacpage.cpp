@@ -234,6 +234,7 @@ std::optional<std::vector<Call>> asked(const std::string &name, const Json &a, c
   if (name == "refreshDiscovery") return one("refreshFound");
   // The system
   if (name == "allowPermission") return paneOf(a.s()) ? one("mac:access", a) : L{};
+  if (name == "bleFind" || name == "connectBle") return one(name.c_str(), a);
   if (name == "openSettings") return paneOf(a.s()) ? one("mac:url", paneOf(a.s())) : L{};
   if (name == "allowFullDisk") return one("mac:url", paneOf("fullDisk"));
   if (name == "openSharingSettings") return one("mac:url", "x-apple.systempreferences:com.apple.Sharing-Settings.extension");
