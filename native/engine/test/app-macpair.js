@@ -52,6 +52,11 @@ async function pair(multi, port) {
       await until('peerDrag ' + dragEdge, () => b.state.files.peerDrag === dragEdge);
     }
   });
+  const digest = async (p) => {
+    const hash = require('crypto').createHash('sha256');
+    for await (const data of fs.createReadStream(p)) hash.update(data);
+    return hash.digest('hex');
+  };
   let savedToken;
   await step(`${what}kept in ${file} as today’s app has it`, async () => {
     const [h] = JSON.parse(fs.readFileSync(path.join(b.data, file), 'utf8'));
@@ -108,14 +113,10 @@ async function pair(multi, port) {
       await until('empty histories', () => !w.state.files.sent.length && !w.state.files.recent.length);
     }
   });
-  const digest = async (p) => {
-    const hash = require('crypto').createHash('sha256');
-    for await (const data of fs.createReadStream(p)) hash.update(data);
-    return hash.digest('hex');
-  };
   const cut = 'interrupted.bin', source = path.join(a.data, cut);
   const queued = ['first.txt', 'second.txt', 'third.txt'];
-  const rows = () => a.state.files.transfers.filter(x => x.id.startsWith('o:') && queued.includes(x.name));
+  const names = [cut, ...queued];
+  const rows = () => a.state.files.transfers.filter(x => x.id.startsWith('o:'));
   const act = (name, op) => send(a, 'transfer', { id: rows().find(x => x.name === name).id, op });
   await step(what + 'let go during a transfer', async () => {
     fs.writeFileSync(source, 'start');
@@ -135,18 +136,21 @@ async function pair(multi, port) {
       send(a, 'sendFiles', multi ? { paths: [p], to: [b.state.macId] } : [p]);
       await until(name + ' waiting', () => rows().some(x => x.name === name && x.state === 'waiting'));
     }
-    const order = (...indices) => until('order ' + indices, () => rows().map(x => x.name).join() === indices.map(i => queued[i]).join());
-    await order(0, 1, 2);
+    const order = (...indices) => until(() => 'order ' + indices + ', saw ' + rows().map(x => x.name),
+      () => rows().map(x => x.name).join() === indices.map(i => names[i]).join());
+    await order(0, 1, 2, 3);
     act(queued[2], 'top');
-    await order(2, 0, 1);
+    await order(3, 0, 1, 2);
     act(queued[2], 'down');
-    await order(0, 2, 1);
+    await order(0, 3, 1, 2);
+    act(queued[2], 'down');
+    await order(0, 1, 3, 2);
     act(queued[1], 'up');
-    await order(0, 1, 2);
+    await order(0, 1, 2, 3);
     act(queued[1], 'pause');
-    await until('paused in queue', () => rows()[1]?.state === 'paused');
+    await until('paused in queue', () => rows().some(x => x.name === queued[1] && x.state === 'paused'));
     act(queued[2], 'cancel');
-    await order(0, 1);
+    await order(0, 1, 2);
   });
   await step(what + 'let go of, and Connect again', async () => {
     // Several: none is selected after it, as today, so Connect again has nothing to go by; its address does.
@@ -194,7 +198,7 @@ async function mixed(multi, port) {
     }));
     if (multi) fs.writeFileSync(path.join(data, 'multi.json'), JSON.stringify({ on: true }));
     const program = path.join(ROOT, 'native/engine/out', mac ? 'mac-files-engine' : 'twindesk-engine');
-    const w = new Win(program, path.join(ROOT, 'linux'), data, { TWINDESK_SHELL_QUIET: '1' });
+    const w = new Win(program, path.join(ROOT, mac ? 'mac' : 'linux'), data, { TWINDESK_SHELL_QUIET: '1' });
     all.push([String(n), w]);
     return Object.assign(w, { data, folder });
   };
