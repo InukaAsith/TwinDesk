@@ -614,6 +614,9 @@ the link's line in the log (`LinkStats`, with `TWINDESK_LINK_STATS=1`), and with
   another phone counts as a change (`phoneEpoch`); the Mac's stops. The C++ one does as each does.
 - `shared/keylayout.js` `press()`: a Mac that drives a phone throws on a key pressed before the helper's first answer about the keyboard
   (`this.dead` isn't there yet), and the key is lost. The C++ one sends it.
+- **`fx2-engine.js` `_stop()`: a cancelled file can spoil the next one.** It closes the file 50 ms after, also when a write still waits for a slow disk; the next file gets the same number and
+  the old bytes land in it. The hashes are made of what came, so nothing is said. Seen once on GitHub's Windows; made to happen on Linux with slow writes, 3 of 3 times, between two of today's too.
+  `fx2engine.cpp` closes a file once its last write is done. The tests' stand-in for today's does so too (`test/lateclose.js`).
 - `fx2-engine.js`: a host whose guest went after some of a file's ranges, before it asked for the rest, notices nothing for 10 minutes
   (no connection is open to break). The receiver's `file.done {again}` ends it, but only for a file that can go on where it stopped
   (`filedrop.js`). The C++ one waits as long.
