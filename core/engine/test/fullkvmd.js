@@ -92,6 +92,9 @@ const STEPS = [
   try {
     for (const [name, ms, act] of STEPS) {
       act(js); act(cc); await wait(ms * (Number(process.env.SLOW) || 1));
+      // The helpers say they let go by themselves, some time after the service told them.
+      const ends = (s) => { try { return fs.readFileSync(s.dir + '/ends', 'utf8'); } catch (_) { return ''; } };
+      for (let k = 0; k < 100 && ends(js) !== ends(cc); k++) await wait(50);
       const a = js.look(), b = cc.look();
       try { assert.deepStrictEqual(b, a); if (!a.heard.length && !a.log[1]) console.log('(nothing heard: ' + name + ')'); } catch (e) { bad++; console.error(`FAIL ${name}\n${e.message.slice(0, 2500)}`); }
     }
