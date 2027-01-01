@@ -45,6 +45,11 @@ void tds_key(tds *s);
 /* sharer, before the first picture: every time the viewer has to start over it gets a key frame, also when the encoder is busy
  * as it asks. Without it such a wish is mostly lost: fewer key frames, and now and then a longer wait for one. */
 void tds_strict(tds *s);
+/* This device's own addresses, comma-separated: the other side is told, both measure every way between them, and each sends on
+   the best one from then on, or on another when that one breaks. Without it, or with an older side: only the way from tds_peer. */
+void tds_here(tds *s, const char *ips);
+/* The address it sends to just now, "" if none. */
+void tds_where(const tds *s, char *out, size_t len);
 /* sharer: no more pictures a second than this (0: as many as there are), each as much larger: the viewer's decoder is behind */
 void tds_fps(tds *s, double most);
 void tds_sound(tds *s, const uint8_t *opus, size_t len);

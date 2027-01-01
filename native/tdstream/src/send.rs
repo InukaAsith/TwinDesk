@@ -299,6 +299,23 @@ impl Sender {
         id
     }
 
+    /// It goes another way from here on: what was measured is the old one's. gone: that one broke, so nothing says the new
+    /// one is as quick.
+    pub fn moved(&mut self, now: u64, gone: bool) {
+        self.base.clear();
+        self.quick.clear();
+        self.waits.clear();
+        self.trains.clear();
+        self.caps.clear();
+        (self.cap, self.gain, self.easy, self.line, self.trip, self.drain) = (None, GAIN, 0, 0.0, 0, None);
+        (self.empty, self.raised) = (now, now);
+        if gone {
+            self.rate = (self.rate * 0.5).clamp(self.cfg.min, self.cfg.max);
+            self.out.clear(); // what's on the old one won't be heard of
+            self.flying = 0;
+        }
+    }
+
     /// Packets are waiting for their turn.
     pub fn busy(&self) -> bool {
         !self.queue.is_empty()

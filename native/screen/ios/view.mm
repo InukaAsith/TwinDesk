@@ -3,6 +3,7 @@
 // not by the layer: then a picture that can't be decoded is known at once, and a key frame asked for. ../android/view.cpp is
 // the same for Android, ../mac/view.mm for the Mac.
 #include "view.h"
+#include "../here.h"
 #include "../picture.h"
 #include "../screensound.h"
 #include "tdstream.h"
@@ -41,7 +42,9 @@ public:
     };
     tds_ = tds_open(0, key, 0, 0, 0, 0, 0, cb);
     rx_ = tds_;
-    return tds_ && tds_peer(tds_, ip, port);
+    if (!tds_ || !tds_peer(tds_, ip, port)) return false;
+    tds_here(tds_, here().c_str());
+    return true;
   }
   uint16_t port() const { return tds_port(tds_); }
   tds_stats line() const { return tds_get_stats(tds_); }
