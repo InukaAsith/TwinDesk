@@ -4,6 +4,16 @@ The Mac app without Electron and Node.js is written and joined: today's pages (`
 All ten steps of [the plan](native-mac-plan.md) are done. **Nobody has tried it on a real Mac.** What "tried" means below is GitHub's Mac (a virtual one: no Bluetooth, Wi-Fi, trackpad, camera or
 second screen) or Linux. Older notes are in this file's history.
 
+## Everything is on `native-all`
+
+Since 1 January 2027, on the owner's word, all of TwinDesk 4 is collected on `native-all`: `native-mac`, `native-stitch`, `native-tdstream`, `native-plugins`, the memory and size work, and the mouse's tdv3. New work starts from it and is merged into it, not into the branches it came from. `main-backup` is `main` as it was (3.6.5, `30de8413`).
+
+What's left, in this order:
+1. `native-all` green on Linux, Windows and the Mac.
+2. The old app's code goes (`docs/unused-code.txt`); the tests in `native/` read it from `main-backup` first. The pages (`shared/web`, the windows' HTML and their scripts) stay.
+3. "native" goes out of the names: folders, workflows, programs.
+4. It becomes `main`, once the owner says so.
+
 ## Where it stands
 
 Steps 1 to 9 and the page test, on GitHub's Mac (`f354975d`): engine, pages and two Macs [green](https://github.com/InukaAsith/TwinDesk/actions/runs/53138266516); the package and the viewer on Apple's chips [green](https://github.com/InukaAsith/TwinDesk/actions/runs/53138266534), the viewer on
