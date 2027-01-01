@@ -118,6 +118,7 @@ function setupIpc(ctx) {
       if (plan.inviting) { // the popup says Pair has to be pressed on the phone, for a minute at most
         const inv = { id: plan.id, name: plan.name };
         connect.inviting = inv;
+        setTimeout(() => connect.inviting === inv && discovery.invite(plan.address), 700); // UDP may drop one
         setTimeout(() => { if (connect.inviting === inv) { connect.inviting = null; pushState(); } }, 60 * 1000);
       }
       return report(plan.message, false, plan.pending, plan.messageKey, plan.messageVars);
