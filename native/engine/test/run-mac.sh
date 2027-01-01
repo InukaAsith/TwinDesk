@@ -15,7 +15,7 @@ node test/appmacfront.js out/appmacfront-test
 test/mac-drop-wire.sh
 ${CXX:-c++} $f test/appmachelper.cpp appmachelper.cpp helper.cpp child.cpp usbadb.cpp program.cpp places.cpp disk.cpp loop.cpp $l -o out/appmachelper-test -lcrypto -lpthread
 node test/appmachelper.js out/appmachelper-test
-${CXX:-c++} $f test/appmacsystem.cpp appmacsystem.cpp -framework IOKit -framework CoreFoundation -o out/appmacsystem-test
+${CXX:-c++} $f test/appmacsystem.cpp appmacsystem.cpp $macfw -o out/appmacsystem-test
 node test/appmacsystem.js out/appmacsystem-test
 test/mac-drag.sh
 ${CXX:-c++} $f appmaccut.cpp test/appmaccut.cpp -o out/appmaccut-test -lpthread & cut=$!
