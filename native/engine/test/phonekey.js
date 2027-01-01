@@ -85,7 +85,9 @@ class Native {
 async function main() {
   const sides = [new Today(), new Native(process.argv[2])], seen = {};
   let said = [];
-  for (let n = 0; n < count; n++) {
+  const ALL = ['punlock.key', 'punlock.sign', 'done true ', 'punlock.no failed', 'punlock.no phone', 'punlock.no net', 'punlock.no off', 'punlock.no busy', 'punlock.no cancelled', 'punlock.forget', 'done false quiet', 'done false silent', 'done false closed'];
+  let played = 0;
+  for (let n = 0; n < count || (count >= 200 && n < count * 5 && ALL.some((t) => !seen[t])); n++, played++) { // on until everything there is came once
     const kind = pick(['hello', 'hello', 'mac']), phone = { os: 'android', deviceId: 'phone0', name: pick(['Pixel', '', 'P'.repeat(70)]), address: '192.168.1.7', transport: 'ip' };
     const facts = { kind, phone }, set = { fingerUnlock: yes(0.9) }, trace = [];
     for (const x of sides) Object.assign(x, { phones: [new Phone(0), new Phone(1)], ids: new Map(), asked: [], last: {} });
@@ -187,7 +189,7 @@ async function main() {
     for (const x of sides) for (const p of x.phones) if (p.codeNow && x.kept && x.kept[p.id] && x.kept[p.id].key === p.key) assert.strictEqual(x.kept[p.id].code, p.codeNow);
   }
   sides[1].c.stdin.end();
-  for (const t of ['punlock.key', 'punlock.sign', 'done true ', 'punlock.no failed', 'punlock.no phone', 'punlock.no net', 'punlock.no off', 'punlock.no busy', 'punlock.no cancelled', 'punlock.forget', 'done false quiet', 'done false silent', 'done false closed']) assert.ok(count < 200 || seen[t], t + ' never came');
-  process.stdout.write(`phonekey: ${count} scenes the same as today's (${Object.values(seen).reduce((a, b) => a + b, 0)} words, ${seen['punlock.sign'] || 0} times opened)\n`);
+  for (const t of ALL) assert.ok(count < 200 || seen[t], t + ' never came');
+  process.stdout.write(`phonekey: ${played} scenes the same as today's (${Object.values(seen).reduce((a, b) => a + b, 0)} words, ${seen['punlock.sign'] || 0} times opened)\n`);
 }
 main().catch((e) => { console.error(`FAIL phonekey, seed ${seed}`, e); process.exit(1); });
