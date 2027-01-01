@@ -7,7 +7,7 @@ $ErrorActionPreference = 'Stop'
 $at = "$env:ProgramFiles\TwinDesk"
 function Tree {
   $all = Get-CimInstance Win32_Process | Select-Object ProcessId, ParentProcessId, Name, ExecutablePath, CommandLine
-  $ours = @($all | Where-Object { $_.ExecutablePath -like "$at\*" })
+  $ours = @($all | Where-Object { $_.ExecutablePath -like "$at\*" -or ($_.Name -eq 'msedgewebview2.exe' -and $_.CommandLine -like '*TwinDesk*') }) # a browser of an administrator's app isn't its child
   for ($grew = $true; $grew;) {
     $more = @($all | Where-Object { $p = $_; $ours.ProcessId -contains $p.ParentProcessId -and $ours.ProcessId -notcontains $p.ProcessId })
     $grew = $more.Count -gt 0; $ours += $more
@@ -34,6 +34,34 @@ Add-Type -Name W -Namespace T -MemberDefinition '
   [DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y);
   [DllImport("user32.dll")] public static extern void mouse_event(uint f, int x, int y, uint d, UIntPtr e);
   public struct R { public int l, t, r, b; }'
+Add-Type -TypeDefinition @'
+using System; using System.Collections.Generic; using System.Runtime.InteropServices;
+public static class Pages { // a process's own pages in memory, by what they are
+  [StructLayout(LayoutKind.Sequential)] struct M { public IntPtr Base, Alloc; public uint AllocProtect, Pad; public IntPtr Size; public uint State, Protect, Type, Pad2; }
+  [StructLayout(LayoutKind.Sequential)] struct X { public IntPtr At; public ulong Flags; }
+  [DllImport("kernel32.dll")] static extern IntPtr OpenProcess(uint a, bool b, int c);
+  [DllImport("kernel32.dll")] static extern IntPtr VirtualQueryEx(IntPtr p, IntPtr at, out M m, IntPtr n);
+  [DllImport("psapi.dll")] static extern bool QueryWorkingSetEx(IntPtr p, [In, Out] X[] x, int n);
+  [DllImport("psapi.dll", CharSet = CharSet.Unicode)] static extern uint GetMappedFileNameW(IntPtr p, IntPtr at, System.Text.StringBuilder s, uint n);
+  public static string Of(int id) {
+    IntPtr p = OpenProcess(0x410, false, id); var sum = new Dictionary<string, long>(); M m; long at = 0;
+    while (VirtualQueryEx(p, (IntPtr)at, out m, (IntPtr)Marshal.SizeOf(typeof(M))) != IntPtr.Zero) {
+      long size = (long)m.Size;
+      if (m.State == 0x1000) {
+        var x = new X[size / 4096]; for (int i = 0; i < x.Length; i++) x[i].At = (IntPtr)((long)m.Base + i * 4096L);
+        QueryWorkingSetEx(p, x, x.Length * 16); long own = 0; foreach (var k in x) if ((k.Flags & 1) != 0 && (k.Flags & (1UL << 15)) == 0) own += 4096;
+        string kind = m.Type == 0x20000 ? ((m.Protect & 0xF0) != 0 ? "code made" : (m.Protect & 0x100) != 0 || size < 1 << 16 ? "small and stacks" : "data") : m.Type == 0x40000 ? "mapped" : "image";
+        if (m.Type == 0x1000000 && own > 0) { var n = new System.Text.StringBuilder(600); GetMappedFileNameW(p, m.Base, n, 600); kind = System.IO.Path.GetFileName(n.ToString()); }
+        long v; sum.TryGetValue(kind, out v); sum[kind] = v + own;
+      }
+      at = (long)m.Base + size;
+    }
+    var l = new List<KeyValuePair<string, long>>(sum); l.Sort((a, b) => b.Value.CompareTo(a.Value)); var r = new List<string>();
+    foreach (var k in l) if (k.Value >= 65536 && r.Count < 16) r.Add(k.Key + " " + (k.Value / 1048576.0).ToString("0.00"));
+    return string.Join(", ", r.ToArray());
+  }
+}
+'@
 function Window { for ($k = 0; $k -lt 60; $k++) { $w = [T.W]::FindWindowW('TwinDeskWindow', 'TwinDesk'); if ($w -ne [IntPtr]::Zero) { return $w }; Start-Sleep -Milliseconds 500 }; throw 'no window' }
 
 function Past($w) { # the first start's "Get started"
@@ -51,10 +79,7 @@ function Quit { Tree | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -Er
 $args_ = @('--hidden') + @($Extra -split ' ' | Where-Object { $_ })
 Start-Process "$at\TwinDesk.exe" -ArgumentList $args_
 Start-Sleep 25; $tray = Look 'the tray, just started'
-foreach ($p in Tree | Where-Object { $_.Name -like 'macshare-*' -and $_.CommandLine -notmatch '--cursor-guard' }) {
-  Write-Host "-- what $($p.Name) $($p.ProcessId) (of $($p.ParentProcessId)) has loaded of .NET"
-  Write-Host ((Get-Process -Id $p.ProcessId).Modules | Where-Object { $_.FileName -match 'assembly|Microsoft.NET|winmd' } | ForEach-Object { '{0} {1:n1}' -f $_.ModuleName, ($_.ModuleMemorySize / 1MB) } | Join-String -Separator ', ')
-}
+foreach ($p in Tree) { Write-Host "-- its own pages of $($p.Name) $($p.ProcessId): $([Pages]::Of($p.ProcessId))" }
 Start-Process "$at\TwinDesk.exe"; $w = Window
 Start-Sleep 8; Past $w; Start-Sleep 12; Picture window; $with = Look 'the window open'
 Start-Sleep 25; $with = Look 'the window open, a while later'
@@ -78,7 +103,7 @@ if ($Try) {
   foreach ($k in $ways.Keys) {
     $env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS = $ways[$k]
     Start-Process "$at\TwinDesk.exe" -ArgumentList $args_; Start-Sleep 5
-    Start-Process "$at\TwinDesk.exe"; $w = Window; Start-Sleep 30
+    Start-Process "$at\TwinDesk.exe"; $w = Window; Start-Sleep 22
     Picture ($k -replace '\W+', '-'); [void](Look "try: $k"); Quit
   }
   $env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS = $null
