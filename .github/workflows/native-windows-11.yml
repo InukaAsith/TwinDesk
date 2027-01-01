@@ -1,0 +1,31 @@
+name: Windows 11 now
+on:
+  push:
+    paths: ['.github/workflows/native-windows-11.yml']
+permissions: { contents: read, actions: read }
+env: { VERSION: 4.0.0, OLD: v3.6.5 }
+jobs:
+  # And on Windows 11's generation, where more of it runs (the right-click menu is a package there), with one device and with several.
+  windows-11:
+    runs-on: windows-2025
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - run: gh run download 53113796037 -n TwinDesk-4-Windows-Installer -D new
+        env: { GH_TOKEN: '${{ github.token }}' }
+      - run: gh run download 53104784566 -n TwinDesk-4-Windows-Installer -D crashed
+        env: { GH_TOKEN: '${{ github.token }}' }
+      - shell: pwsh
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: |
+          gh release download $env:OLD -p "TwinDesk-Setup-$($env:OLD.Substring(1)).exe" -D old
+          $a = (Resolve-Path "new/TwinDesk-Setup-$env:VERSION.exe"), (Resolve-Path "old/TwinDesk-Setup-$($env:OLD.Substring(1)).exe"), $env:VERSION
+          native/shell/test/installer.ps1 @a
+          '{"on":true}' | Set-Content "$env:APPDATA/MacShare/multi.json"
+          native/shell/test/installer.ps1 @a
+          Get-Content "$env:APPDATA/MacShare/logs/TwinDesk.log" -Tail 60
+      - name: The one that crashed, to see that this would have caught it
+        if: always()
+        continue-on-error: true
+        shell: pwsh
+        run: native/shell/test/installer.ps1 (Resolve-Path crashed/TwinDesk-Setup-4.0.0.exe) (Resolve-Path old/TwinDesk-Setup-3.6.5.exe) 4.0.0
