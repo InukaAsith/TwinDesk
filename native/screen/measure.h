@@ -81,6 +81,7 @@ template <class PageFn> int measure(const Args &a, ShareOptions o, PageFn page) 
   printf("taken -> arrived ms: half %.1f, 99%% %.1f\n", part(seen.arrive, .5), part(seen.arrive, .99));
   printf("taken -> decoded ms: half %.1f, 95%% %.1f, 99%% %.1f\n", part(seen.whole, .5), part(seen.whole, .95), part(seen.whole, .99));
   printf("encoder %.1f ms, %.1f Mb/s allowed\n", st.encodeMs, line.rate / 1e6);
+  printf("line: %.1f ms there and back, %.1f%% lost, started over %llu times\n", line.rtt_ms, line.loss * 100, (unsigned long long)line.restarts);
   if (!err.empty()) printf("error: %s\n", err.c_str());
   return !(err.empty() && seen.whole.size() > 30 && seen.bad == 0);
 }
