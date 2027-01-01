@@ -48,7 +48,7 @@ const DO = {
     if (v.appImage) process.env.APPIMAGE = v.appImage; else delete process.env.APPIMAGE;
     process.env.USERDOMAIN = v.domain;
     const f = dir[v.windows ? 'win32' : 'linux'];
-    delete require.cache[f];
+    delete require.cache[path.resolve(f)];
     const svc = Object.assign(new EventEmitter(), { send: (c, a) => say('tell', c, a), request: (c, a, ms) => T.ask(c, { ...a, ms }) });
     Object.defineProperty(svc, 'connected', { get: () => x.facts.service }); Object.defineProperty(svc, 'serviceVersion', { get: () => x.facts.version });
     const helper = { svc }; Object.defineProperty(helper, 'viaService', { get: () => x.facts.service });
@@ -113,7 +113,7 @@ async function script() {
     x = { facts: { files: yes(0.8) ? { [pick(['/usr/bin/systemd-run', '/bin/systemd-run'])]: '' } : {} }, version: '1' };
     const keep = { ...process.env }; for (const n of ENV) delete process.env[n]; Object.assign(process.env, env);
     process.argv = [argv[0], ...args];
-    delete require.cache[M]; x.loading = true; const today = require(M); x.loading = false;
+    delete require.cache[path.resolve(M)]; x.loading = true; const today = require(M); x.loading = false;
     today.attach({ helper: { svc: Object.assign(new EventEmitter(), { connected: false }) }, hub: { peers: () => [], sessions: new Map(), bus: { on() {}, onPeer() {} } } });
     lines.push(JSON.stringify(['guard', { pid: process.pid, uid: process.getuid(), from: process.cwd(), again: [env.APPIMAGE || process.execPath, ...args], run: Object.keys(x.facts.files)[0] || '', env }]));
     want.push(J(spawned)); process.argv = argv; process.env = keep; await quiet();

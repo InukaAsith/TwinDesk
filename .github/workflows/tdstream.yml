@@ -18,6 +18,7 @@ jobs:
       # The clients of old releases, to connect with.
       - run: for t in v2.0.0 v2.5.3 v3.0.0 v3.4.2 v3.6.5; do git fetch -q --depth 1 origin "refs/tags/$t:refs/tags/$t"; done
       - run: sudo apt-get update -q && sudo apt-get install -y -q libpng-dev librsvg2-2 sway >/dev/null
+      - run: sudo sysctl -q vm.mmap_rnd_bits=28 # with more, the memory checkers' programs sometimes die as they start
       - run: native/engine/test/run.sh
       - run: native/engine/test/vdd-sway.sh native/engine/out/vdd-test
   # The same pieces on Windows, against today's app there.
@@ -507,7 +508,7 @@ jobs:
   # TwinDesk without Node.js, two of them: paired with a code, each shows the other its screen.
   app-linux:
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

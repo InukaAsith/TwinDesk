@@ -115,7 +115,7 @@ static void host(Loop &loop, const std::string &dir) {
         for (const auto &x : there) l.push_back({x, x, x == "phone" ? "android" : "linux", true});
         return l;
       };
-      h.stableMs = 300, h.heldMs = 300;
+      h.stableMs = 300, h.heldMs = 300, h.log = [](const std::string &l) { say(Json{{"log", l}}); };
       d = std::make_unique<DriveHost>(loop, disk, net, std::move(h));
     } else if (!d) return; // closed: what was still on its way to it
     else if (op.is("stop")) d.reset(), say(Json{{"q", o["q"]}, {"v", settings}});
