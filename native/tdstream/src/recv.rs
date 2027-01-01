@@ -9,6 +9,9 @@ use std::collections::{BTreeMap, VecDeque};
 const KEEP: usize = 16; // frames the decoder may still draw on top of
 const FRAMES: u32 = 400; // frames ahead of the shown one that are kept
 const REORDER: u64 = 1_500; // µs a packet may be overtaken by
+const SILENT: u64 = 5_000; // µs without any packet, after which the first ones are given …
+const BACK: u64 = 4_000; // … so long for what was asked for to be among them
+const OUT: u64 = 30_000; // µs more to wait for it when nothing comes at all
 const REPORT: u64 = 5_000; // µs between reports, at most this often without a reason
 
 struct Block {
@@ -55,6 +58,8 @@ pub struct Receiver {
     refresh: bool,
     fresh: bool, // something worth reporting at once
     last_report: u64,
+    came: u64, // when the last packet did
+    back: u64, // … and the first one after a silence
     wide: f64, // µs between two packets of a picture, at most, lately
 }
 
@@ -76,6 +81,8 @@ impl Receiver {
             refresh: false,
             fresh: false,
             last_report: 0,
+            came: 0,
+            back: 0,
             wide: 5_000.0,
         }
     }
@@ -101,6 +108,10 @@ impl Receiver {
         let Some((VIDEO, seq, body)) = self.open.open(pkt) else { return };
         let Some((v, cut, shard)) = Video::read(&body) else { return };
         self.log.insert(seq, now);
+        if now > self.came + SILENT {
+            self.back = now;
+        }
+        self.came = self.came.max(now);
         self.rtt = v.rtt as u64 * 64;
         let shown = self.over();
         if v.frame <= shown || (shown > 0 && v.frame > shown + FRAMES) {
@@ -197,11 +208,15 @@ impl Receiver {
         let mut out = vec![];
         // A resend takes a round trip; past that and a margin it was lost too, or the line is slow.
         let again = self.rtt + self.rtt / 4 + 8_000;
+        // Where nothing at all came since, the other side or the line stood still, and what was asked for is on its way with the
+        // rest: giving up on it costs more than it does.
+        let (came, back) = (self.came, self.back);
+        let given_up = |at: u64| now > at + again && if came > at { now > back + BACK } else { now > at + again + OUT };
         // From the newest frame that can be drawn once whole: older ones aren't needed any more.
         let from = self.parts.iter().rev().find(|(_, p)| self.drawable(p.v.refs)).map(|(&id, _)| id);
         let mut late = false;
         if from.is_none() || self.refresh {
-            late |= self.gone.values().any(|&(at, asked)| asked && now > at + again);
+            late |= self.gone.values().any(|&(at, asked)| asked && given_up(at));
         }
         for (&f, g) in self.gone.iter_mut() {
             if g.1 || now < g.0 + REORDER || self.refresh || from.is_some_and(|x| f < x) {
@@ -222,7 +237,7 @@ impl Receiver {
             // Every packet of it that comes by itself is past.
             let ended = (newest > f && now > p.last + REORDER) || now > p.last + (3 * gap).max(quiet);
             if let Some(at) = p.asked {
-                if now > at + again {
+                if given_up(at) {
                     late = true;
                     p.asked = Some(now); // and ask for the rest once more, meanwhile
                     p.blocks.iter_mut().for_each(|b| b.asked.iter_mut().for_each(|a| *a = 0));
@@ -276,7 +291,12 @@ impl Receiver {
 
     /// A report to send now, if there's one. Call it after packets came and every millisecond or so.
     pub fn poll(&mut self, now: u64) -> Option<Vec<u8>> {
-        let nacks = self.nacks(now);
+        self.poll_if(now, true)
+    }
+
+    /// sure: every packet that came was given to handle(). Else it's only said what did.
+    pub fn poll_if(&mut self, now: u64, sure: bool) -> Option<Vec<u8>> {
+        let nacks = if sure { self.nacks(now) } else { vec![] };
         let high = self.log.keys().next_back().copied().unwrap_or(0);
         let news = high > self.reported[0];
         let due = now >= self.last_report + REPORT;
