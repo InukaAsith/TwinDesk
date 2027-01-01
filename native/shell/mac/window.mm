@@ -173,7 +173,6 @@ void tell(id o, const char *what, NSUInteger v) {
   if ([o respondsToSelector:s]) reinterpret_cast<void (*)(id, SEL, NSUInteger)>(objc_msgSend)(o, s, v);
 }
 
-id gPool; // WebKit's own, the same for every page
 bool gAgain = false; // a key the engine has let through
 
 // Keys before the page and the menus have them, and which button is down (a drag of the window or of files starts with it).
@@ -250,7 +249,6 @@ Window::Window(Shell &s, const Json &o) : shell_(s), id_(o["id"].i()), token_(o[
   }
 
   WKWebViewConfiguration *c = [WKWebViewConfiguration new];
-  gPool = [c valueForKey:@"processPool"];
   c.websiteDataStore = store(o["partition"].s(), shell_);
   c.mediaTypesRequiringUserActionForPlayback = WKAudiovisualMediaTypeNone; // Electron's own rule
   c.preferences.javaScriptCanOpenWindowsAutomatically = YES; // asked of the engine, never opened here
@@ -744,13 +742,5 @@ void Window::state() {
 // With no window left: our own pages' store is on the disk, and WebKit's network program stays for as long as we hold it.
 // Others stay: a page from the web may be signed in by what is only in memory.
 void forgetOwn() { gStores.erase(""); }
-
-// WebKit's graphics program (7 MB) waits for the next page until macOS is short of memory. With no page left nothing is in it,
-// and the next one starts another, as the first one did.
-void endGraphics() {
-  const SEL s = sel_registerName("_gpuProcessIdentifier");
-  if (![gPool respondsToSelector:s]) return;
-  if (const pid_t p = reinterpret_cast<pid_t (*)(id, SEL)>(objc_msgSend)(gPool, s); p > 1) kill(p, SIGTERM);
-}
 
 } // namespace td

@@ -295,12 +295,13 @@ namespace MacShare
                 bool other = false;
                 PROCESSENTRY32 p = new PROCESSENTRY32();
                 p.size = Marshal.SizeOf(typeof(PROCESSENTRY32));
-                for (bool more = Process32FirstW(list, ref p); more && !other; more = Process32NextW(list, ref p))
+                bool read = Process32FirstW(list, ref p);
+                for (bool more = read; more && !other; more = Process32NextW(list, ref p))
                     foreach (string name in names)
                         if (p.pid != own && String.Equals(p.file, name + ".exe", StringComparison.OrdinalIgnoreCase)) other = true;
                 CloseHandle(list);
-                if (!other) Recover();
-                return;
+                if (read && !other) Recover();
+                if (read) return;
             }
 #endif
             foreach (string name in names)

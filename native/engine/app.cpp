@@ -412,11 +412,6 @@ private:
     Helper::Options ho;
     helperFile_ = fs::weakly_canonical(helper).u8string();
     ho.command = AppSystem::command(helperFile_), ho.canRun = AppSystem::canRun(helperFile_);
-    if (kWin || kMac) ho.command = [c = ho.command] { // not the mouse's: it goes without what only that one needs
-      auto v = c();
-      v.push_back("--beside");
-      return v;
-    };
     ho.log = [this](const std::string &s) { log(s); };
     helper_ = std::make_unique<Helper>(loop_, ho);
     helper_->onReady.push_back([this] {
@@ -3777,21 +3772,20 @@ private:
     return l;
   }
 #endif
-  // Memory nobody uses any more goes back to the system, a moment later and only with no window.
+  // Memory nobody uses any more goes back to the system, a moment later and only with no window. (Windows does so by itself.)
   void giveBack() {
+#ifndef _WIN32
     if (trim_ < 0) return;
     loop_.cancel(trim_), trim_ = loop_.after(5000, [this] {
       trim_ = 0;
       if (win_) return;
-#ifdef _WIN32
-      HEAP_OPTIMIZE_RESOURCES_INFORMATION o{HEAP_OPTIMIZE_RESOURCES_CURRENT_VERSION, 0};
-      HeapSetInformation(nullptr, HeapOptimizeResources, &o, sizeof o);
-#elif defined(__APPLE__)
+#ifdef __APPLE__
       malloc_zone_pressure_relief(nullptr, 0);
 #else
       malloc_trim(0);
 #endif
     });
+#endif
   }
   void listening(const std::string &fp) {
     hostError_.clear();
@@ -3895,7 +3889,9 @@ private:
 #ifdef __APPLE__
     spaces_.reset();
 #endif
+#ifndef _WIN32
     loop_.cancel(trim_), trim_ = -1;
+#endif
     if (helper_) helper_->stop();
     fclip_.reset(), fm_.reset(), clip_.reset(), clipAll_.reset(), board_.reset(), loopback_.reset(), local_.reset(), discovery_.reset();
     lane_ = nullptr;
@@ -5332,7 +5328,9 @@ private:
   int64_t linkUntil_ = 0;
 #endif
   Loop &loop_;
+#ifndef _WIN32
   int trim_ = 0;
+#endif
 #ifdef __APPLE__
   host::Tools finder_{loop_};
 #endif
