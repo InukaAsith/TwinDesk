@@ -3,6 +3,12 @@
 #include "../screen.h"
 #include <cassert>
 
+@interface TestDrag : NSObject
+@property(nonatomic,strong) NSPasteboard *draggingPasteboard;
+@property(nonatomic) NSPoint draggingLocation;
+@end
+@implementation TestDrag
+@end
 using namespace td;
 static void shot(int k, bool dark) {
   NSApp.appearance = [NSAppearance appearanceNamed:dark ? NSAppearanceNameDarkAqua : NSAppearanceNameAqua];
@@ -65,6 +71,16 @@ int main() {
     assert(window.level == NSFloatingWindowLevel && pressed == "mirror");
     click(@"pin");
     assert(window.level == NSNormalWindowLevel && pressed == "mirror");
+    bool dropped = false;
+    view->onDrop([&](const auto &paths, double x, double y) {
+      assert(paths.size() == 2 && paths[0] == "/tmp/a b" && paths[1] == "/tmp/é" && x == -1 && y == -1);
+      dropped = true;
+    });
+    TestDrag *drag = [TestDrag new];
+    drag.draggingPasteboard = [NSPasteboard pasteboardWithUniqueName];
+    [drag.draggingPasteboard writeObjects:@[[NSURL fileURLWithPath:@"/tmp/a b"], [NSURL fileURLWithPath:@"/tmp/é"]]];
+    assert([picture performDragOperation:(id<NSDraggingInfo>)drag] && dropped);
+    [drag.draggingPasteboard releaseGlobally];
     for (int k : {1,2}) for (bool dark : {false,true}) shot(k,dark);
   }
 }

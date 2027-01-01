@@ -82,10 +82,24 @@ fragment float4 frag(V v [[stage_in]], texture2d<float> y [[texture(0)]], textur
 @interface TDPicture : NSView
 @property(nonatomic, copy) BOOL (^key)(NSEvent *); // NO: the window may use it
 @property(nonatomic, copy) void (^mouse)(NSEvent *);
+@property(nonatomic, copy) void (^drag)(BOOL);
+@property(nonatomic, copy) BOOL (^drop)(NSArray<NSURL *> *, NSPoint);
 @property(nonatomic, copy) BOOL (^bare)(void); // our own pointer isn't shown over it
 @end
 @implementation TDPicture {
   NSCursor *_none;
+}
+- (NSDragOperation)draggingEntered:(id<NSDraggingInfo>)sender {
+  if (!self.drop || !(sender.draggingSourceOperationMask & NSDragOperationCopy)) return NSDragOperationNone;
+  self.drag(YES);
+  return NSDragOperationCopy;
+}
+- (void)draggingExited:(id<NSDraggingInfo>)sender { if (self.drag) self.drag(NO); }
+- (BOOL)performDragOperation:(id<NSDraggingInfo>)sender {
+  if (!self.drop) return NO;
+  self.drag(NO);
+  NSArray *files = [sender.draggingPasteboard readObjectsForClasses:@[NSURL.class] options:@{NSPasteboardURLReadingFileURLsOnlyKey:@YES}];
+  return self.drop(files, [self convertPoint:sender.draggingLocation fromView:nil]);
 }
 - (BOOL)isFlipped {
   return YES;
@@ -230,6 +244,7 @@ public:
     if (cache_) CFRelease(cache_);
     [timer_ invalidate];
     if (ups_) [NSEvent removeMonitor:ups_];
+    picture_.drop = nil, picture_.drag = nil;
     picture_.key = nil, picture_.mouse = nil, picture_.bare = nil;
     window_.delegate = nil;
     [window_ orderOut:nil];
@@ -239,6 +254,7 @@ public:
     std::lock_guard<std::mutex> l(m_);
     closeDecoder();
     sets_.clear();
+    size_ = 0;
     if (!pipeline_ || !layer_.drawableSize.width) return;
     @autoreleasepool {
       if (id<CAMetalDrawable> to = [layer_ nextDrawable]) { // black
@@ -264,6 +280,20 @@ public:
     if (!window_) return fn("failed");
     delegate_.told = ^(const char *what) { fn(what); };
     fn("shown");
+  }
+  void onDrop(std::function<void(const std::vector<std::string> &, double, double)> fn) override {
+    if (!window_ || kind_ != Screen) return;
+    [picture_ registerForDraggedTypes:@[NSPasteboardTypeFileURL]];
+    picture_.drag = ^(BOOL on) { overlay_.dragging(on); };
+    picture_.drop = ^BOOL(NSArray<NSURL *> *files, NSPoint p) {
+      std::vector<std::string> paths;
+      for (NSURL *url in files) if (url.isFileURL && url.path.isAbsolutePath) paths.emplace_back(url.fileSystemRepresentation);
+      if (paths.empty() || !fn) return NO;
+      double x, y;
+      if (!Hands::spot(p.x, p.y, box(), x, y)) x = y = -1;
+      fn(paths, x, y);
+      return YES;
+    };
   }
   void onPress(std::function<void(const std::string &)> fn) override { press_ = std::move(fn); }
   void onHand(std::function<void(const Hand &)> fn) override { hands_.say = fn; }
