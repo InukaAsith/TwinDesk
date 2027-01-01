@@ -3892,7 +3892,7 @@ private:
   PcScreen::Config screenConfig() const {
     const Json &p = settings_["pcScreen"];
     PcScreen::Config c;
-    c.monitor = p["monitor"].s(), c.extendSize = p["extendSize"].s(), c.mbps = p["mbps"].num(30), c.fps = p["fps"].i(), c.maxHeight = p["maxHeight"].is("extend") ? -1 : p["maxHeight"].i();
+    c.monitor = p["monitor"].s(), c.extendSize = js::str(p["extendSize"]), c.mbps = p["mbps"].num(30), c.fps = p["fps"].i(), c.maxHeight = p["maxHeight"].is("extend") ? -1 : p["maxHeight"].i();
     c.sound = p["sound"].yes(), c.remote = p["remote"].yes(), c.input = p["input"].yes(), c.codec = p["codec"].s();
     c.webrtc = p["webrtc"].yes(), c.capture = p["capture"].s();
     c.colors = p["colors"].s(), c.soundKbps = p["soundKbps"].i();

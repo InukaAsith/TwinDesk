@@ -40,7 +40,7 @@ async function scene(name, lang, wayland, f, steps) {
   for (const [what, v] of steps) {
     if (what === 'facts') { facts = v; win.event({ e: 'facts', v }); } else if (what === 'show') {
       win.event({ e: 'facts', v: facts }); win.event({ e: 'show', seconds: 15, away: v }); now = facts; p.show({ seconds: 15, away: v, cancel, ready }); ours = w;
-      s = await until('open', () => [...win.small.values()].pop()); await until('loaded', () => s.url);
+      s = await until('open', () => [...win.small.values()].pop()); await until('loaded, and kept out of pictures', () => s.url && s.did.some((d) => d.k === 'protect')); // said right after it opened
       const q = Object.fromEntries(new URL(s.url).searchParams), o = ours.o;
       assert.deepStrictEqual([q, s.m.title, s.m.background, s.m.width, s.m.height, s.m.top, s.m.skipTaskbar, s.m.focusable, s.m.resizable], [ours.query, o.title, o.backgroundColor, o.width, o.height, !!ours.top, o.skipTaskbar, o.focusable, o.resizable], name);
       if (!wayland) assert.deepStrictEqual([s.m.x, s.m.y], [o.x, o.y], name);
@@ -49,7 +49,7 @@ async function scene(name, lang, wayland, f, steps) {
     await sleep(40); // what shouldn't come has come by now, and what should has a while
     for (let k = 0; k < 400 && (heard().length < said.length || (s && (s.said.length < ours.said.length || s.gone !== !!ours.gone || (!s.gone && s.did.some((d) => d.op === 'win.show') !== !!ours.visible)))); k++) await sleep(25);
     assert.deepStrictEqual(heard(), said, `${name}: ${what}`);
-    if (s) { assert.deepStrictEqual(s.said.map((x) => x.a[0]), ours.said, name); assert.strictEqual(s.gone, !!ours.gone, `${name}: ${what}, gone`); if (!s.gone) assert.strictEqual(s.did.some((d) => d.op === 'win.show'), !!ours.visible, name); }
+    if (s) { assert.deepStrictEqual(s.said.map((x) => x.a[0]), ours.said, `${name}: ${what}, said ${JSON.stringify(s.said.map((x) => x.a))}, not ${JSON.stringify(ours.said)}`); assert.strictEqual(s.gone, !!ours.gone, `${name}: ${what}, gone`); if (!s.gone) assert.strictEqual(s.did.some((d) => d.op === 'win.show'), !!ours.visible, `${name}: ${what}, shown ${JSON.stringify(s.did)}`); }
   }
   if (s && s.did.some((d) => d.op === 'win.show')) { const d = s.did.find((x) => x.op === 'win.show'); assert.strictEqual(d.focus, wayland, name); assert(s.did.some((x) => x.op === 'win.js' && x.code.includes('Escape')), name); }
   assert.strictEqual(await win.quit(), 0, name + win.log.slice(-2000));
