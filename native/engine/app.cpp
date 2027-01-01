@@ -203,6 +203,7 @@ public:
     watchdog_ = std::make_unique<Watchdog>(loop_, *log_, std::move(w));
     log("TwinDesk " + version_ + " without Node.js, " + systemName() + ". Its things: " + data_.u8string());
     {
+      words_ = Words((app_ / ".." / "shared" / "lang").u8string(), Words::pick(settings_["ui"]["language"].s(), sys_["locale"].s())); // before any part: some name things as they're made
       const Quit end{*this}; // whatever happens, and while the window still listens: its parts have their own there
       start();
       system();
@@ -278,7 +279,7 @@ private:
   void outside() {
     AppHand::Hooks h;
     h.command = [this](const Json &argv) { return plug_ && plug_->argv(argv); };
-    h.t = [this](const std::string &key, const Json &vars) { return appSystem_->words()(key, vars); };
+    h.t = [this](const std::string &key, const Json &vars) { return words_(key, vars); };
     h.popup = [this](const char *kind, const Json &text, const Json &sub) { hud_->show(kind, text, sub); };
     h.me = [this] { return device_["name"].s(); };
     h.received = [this] { return box_->folder(); };
@@ -644,7 +645,7 @@ private:
       const auto c = who(id);
       return c ? c->name : known(id)["name"].s();
     };
-    h.words = [this] { return appSystem_ ? appSystem_->words() : Words(); };
+    h.words = [this] { return words_; };
     h.dark = [this] { return sys_["dark"].yes(); };
     h.popup = [this](const char *kind, const Json &text) { if (hud_) hud_->show(kind, text); };
     h.closeViews = [this](const std::string &id) { if (AppAndroid *const a = droidOf(id)) a->closeAway(); };
@@ -712,13 +713,13 @@ private:
     h.monitor = [this, key](const Json &list) {
       Json l = Json::List{};
       for (Json w : list.list()) {
-        if (w["title"].s().empty()) w.set("title", appSystem_->words()("Mac app", Json()));
+        if (w["title"].s().empty()) w.set("title", words_("Mac app", Json()));
         l.push(w);
       }
       screensOf(key).cuts(l);
     };
     h.popup = [this](const Json &text) { if (hud_) hud_->show("away", text); };
-    h.text = [this](const std::string &k, const Json &vars) { return appSystem_->words()(k, vars); };
+    h.text = [this](const std::string &k, const Json &vars) { return words_(k, vars); };
     h.watch = [this, key] { screensOf(key).appsChanged(); };
     h.ensureHidden = [this, key] { screensOf(key).ensureHidden(); };
     return (x = std::make_unique<AppMacApps>(part(), std::move(h))).get();
@@ -769,7 +770,7 @@ private:
     h.hold = [this](const std::string &a, std::function<void()> fn) { return holdKey(a, std::move(fn), [this] { if (rezume_) rezume_->apply(); }); };
     h.release = [this](const std::string &a) { letKey(a); };
     h.popup = [this](const char *kind, const Json &x) { if (hud_) hud_->show(kind, x); };
-    h.language = [this] { return appSystem_ ? appSystem_->words().language() : std::string("en"); };
+    h.language = [this] { return words_.language(); };
     h.dark = [this] { return dark(); };
     h.offer = [this](const Json &o) { tellPlugins("rezume", Json::List{o}); };
     rezume_ = std::make_unique<AppReZume>(part(), std::move(h));
@@ -783,7 +784,7 @@ private:
     h.name = [this](const std::string &id) { const auto c = who(id); return c ? c->name : ""; };
     h.address = [this](const std::string &id) { const auto c = who(id); return c ? c->address : ""; };
     h.popup = [this](const std::string &kind, const Json &text) { if (hud_) hud_->show(kind.c_str(), text); };
-    h.text = [this](const std::string &key, const Json &vars) { return appSystem_ ? appSystem_->words()(key, vars) : Words()(key, vars); };
+    h.text = [this](const std::string &key, const Json &vars) { return words_(key, vars); };
     h.pointer = [this](std::function<void(const Json &)> fn) { window_->call("cursor", Json{std::initializer_list<std::pair<std::string, Json>>{}}, std::move(fn)); };
     h.ownApps = [](AppPeerApps::Done done) { done(Json::List{}); }; // pcApps_ has them
     h.dock = [](const std::string &, const Json &) {};
@@ -889,7 +890,7 @@ private:
     h.send = [this](const std::string &id, const Json &m) { return to(id, m); };
     h.wifi = [this](const std::string &why, std::function<void()> then, std::function<void()> failed) { near_->wifi(why, std::move(then), std::move(failed)); };
     h.noWifi = [this](const std::string &why) { if (near_) near_->letGo(why); };
-    h.t = [this](const std::string &key, const Json &vars) { return appSystem_ ? appSystem_->words()(key, vars) : Words()(key, vars); };
+    h.t = [this](const std::string &key, const Json &vars) { return words_(key, vars); };
     h.phones = [this] { return near_ ? near_->linkedPhones() : Json(Json::List{}); };
     h.invite = [this](const std::string &id) { if (near_) near_->invite(id); };
     h.cabled = [this] { return cable_ ? cable_->iphones() : std::vector<std::string>{}; };
@@ -1077,7 +1078,7 @@ private:
     s.place = [this, key](const std::string &there) { placed(key, there); };
     if (several_) s.follows = [this, id, ch] { return !ch && firstMonitor() == id; };
     s.playing = [this] { return Json{{"on", !settings_["monitor"]["mute"].yes()}, {"volume", settings_["monitor"]["volume"]}}; };
-    s.t = [this](const std::string &key, const Json &vars) { return appSystem_ ? appSystem_->words()(key, vars) : Words()(key, vars); };
+    s.t = [this](const std::string &key, const Json &vars) { return words_(key, vars); };
     s.looks = [this] { return Json{{"bar", settings_["monitor"]["bar"]}, {"framegen", settings_["monitor"]["framegen"]}, {"pacing", settings_["monitor"]["pacing"]}}; };
     s.framegen = [this](bool on) { change("monitor", Json{{"framegen", on}}); };
     s.drop = [this, id](const std::vector<std::string> &paths, const Json &at) { if (box_) box_->sending(id).drop(paths, at, false); };
@@ -2100,7 +2101,7 @@ private:
     paper_ = std::make_unique<Wallpaper>(loop_, *window_);
     AppProgress::Hooks m;
     m.popup = [this](const char *kind, const Json &x) { hud_->show(kind, x); };
-    m.t = [this](const std::string &key, const Json &vars) { return appSystem_ ? appSystem_->words()(key, vars) : Words()(key, vars); };
+    m.t = [this](const std::string &key, const Json &vars) { return words_(key, vars); };
     m.name = [this](const std::string &id) { const auto c = who(id); return c ? c->name : std::string("the other computer"); };
     m.icon = (app_ / "assets" / "icon.png").u8string();
     m.aumid = installed() ? "org.macshare.windows" : self();
@@ -2108,7 +2109,7 @@ private:
     if (off("edgeflick")) return; // General › Modules: nothing is drawn, and files flicked here are refused
     AppFlick::Hooks h;
     h.dragging = [this] { return box_ && !box_->dragged().empty(); };
-    h.language = [this] { return appSystem_ ? appSystem_->words().language() : std::string("en"); };
+    h.language = [this] { return words_.language(); };
     h.accent = [] { return std::string(); };
     h.layer = helperAt(app_ / ".." / "linux-helper" / "bin", "twindesk-flick", "").u8string();
     h.several = several_, h.paper = paper_.get(), h.page = [this](const Json &s, Pages::Want &o) { return plug_ && plug_->scene(s, o); };
@@ -2130,7 +2131,7 @@ private:
         fn(l);
       });
     };
-    h.t = [this](const std::string &key, const Json &vars) { return appSystem_ ? appSystem_->words()(key, vars) : Words()(key, vars); };
+    h.t = [this](const std::string &key, const Json &vars) { return words_(key, vars); };
     h.watch = [this](bool on) { kvm_->helper("shelfWatch", Json{{"on", on}}); };
     shelf_ = std::make_unique<AppShelf>(part(), box_->disk(), std::move(h));
   }
@@ -2346,7 +2347,7 @@ private:
     };
     h.phones = [this] { for (const auto &x : phones_) if (x->android) x->android->vcam(); };
     h.closePhones = [this] { for (const auto &x : phones_) if (x->android) x->android->call("phoneCamera", Json::List{false}); };
-    h.t = [this](const std::string &key, const Json &vars) { return appSystem_ ? appSystem_->words()(key, vars) : Words()(key, vars); };
+    h.t = [this](const std::string &key, const Json &vars) { return words_(key, vars); };
     cam_ = std::make_unique<AppCam>(part(), std::move(h));
     PhonePhoto::Hooks p;
     p.send = [this](const Json &m) { several_ ? void(to(active(), m)) : tell(m); };
@@ -2391,7 +2392,7 @@ private:
     h.window = [this] { return win_; };
     h.decks = [this] { return deckHere_ ? &deckHere_->decks : nullptr; };
     h.local = ours_.get(), h.remote = remote_.get(), h.disk = &box_->disk(), h.net = &box_->net;
-    h.t = [this](const std::string &key, const Json &vars) { return appSystem_ ? appSystem_->words()(key, vars) : Words()(key, vars); };
+    h.t = [this](const std::string &key, const Json &vars) { return words_(key, vars); };
     h.displays = [this] {
       auto l = screens().displays();
       if (l.empty() && !std::exchange(webAsked_, true)) loop_.post([this] { screens().findMonitors([this] { push(); }); });
@@ -2488,8 +2489,8 @@ private:
   void plugs() {
     AppPlugins::Hooks h;
     h.version = version_, h.mesh = several_, h.id = device_["id"].s();
-    h.here = [this] { return Json{{"name", device_["name"]}, {"me", device_["id"]}, {"language", appSystem_->words().language()}, {"received", box_->folder()}}; };
-    h.language = [this] { return appSystem_ ? appSystem_->words().language() : std::string("en"); };
+    h.here = [this] { return Json{{"name", device_["name"]}, {"me", device_["id"]}, {"language", words_.language()}, {"received", box_->folder()}}; };
+    h.language = [this] { return words_.language(); };
     h.accent = [this] { return look()["color"].s(); };
     h.shelf = [this](const Json &x) {
       std::vector<std::string> add;
@@ -2540,7 +2541,7 @@ private:
       }
       return best;
     };
-    a.on("words", [this](const Json &x) { return Json(appSystem_->words()(x["s"].s())); });
+    a.on("words", [this](const Json &x) { return Json(words_(x["s"].s())); });
     a.on("api", [this](const Json &x) { return api_->get(x["p"].s()); });
     a.on("apiPost", [this](const std::string &, const Json &x, const Reply &r) {
       std::string wrong;
@@ -3044,7 +3045,7 @@ private:
     h.drivable = [this] { if (several_ && mesh_ && kvm_) known(); };
     h.input = [this](std::function<void()> fn) { if (kvm_) kvm_->post(std::move(fn)); };
     h.vcam = [this] { return cam_ && cam_->ready(); };
-    h.text = [this](const std::string &t) { return appSystem_ ? appSystem_->words()(t, Json()) : t; };
+    h.text = [this](const std::string &t) { return words_(t, Json()); };
     h.manages = [this](const Json &l) { change("phone", Json{{"manageApps", l}}); };
     h.disk = [this]() -> Disk & { return linkDisk(); };
 #ifdef _WIN32
@@ -3647,7 +3648,7 @@ private:
     const Json l = look();
     std::vector<std::pair<std::string, std::string>> q;
     const auto add = [&](const char *k, const std::string &v) { q.push_back({k, v}); };
-    add("language", appSystem_->words().language()), add("line", "All your computers and phones as one workspace"), add("by", "by inukaasith\nv" + version_);
+    add("language", words_.language()), add("line", "All your computers and phones as one workspace"), add("by", "by inukaasith\nv" + version_);
     for (const char *k : {"style", "backdrop", "brand"}) add(k[0] == 's' ? "look" : k, l[k].s());
     add("accent", l["color"].s());
     std::string off;
@@ -4376,6 +4377,7 @@ private:
   std::unique_ptr<AppProgress> moving_;
   std::unique_ptr<AppFlick> flick_;
   std::unique_ptr<AppShelf> shelf_;
+  Words words_;
   std::unique_ptr<AppSystem> appSystem_;
   std::unique_ptr<AppRemote> remote_;
   std::unique_ptr<AppWeb> web_;
