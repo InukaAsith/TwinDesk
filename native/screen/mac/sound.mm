@@ -1,6 +1,6 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
-// The speakers through Core Audio, and the Mac's sound through ScreenCaptureKit, as mac-helper's Audio.swift takes it (needs only
-// Screen Recording).
+// The speakers and microphones through Core Audio, and the Mac's sound through ScreenCaptureKit, as mac-helper's Audio.swift takes it
+// (needs only Screen Recording).
 #import <AudioToolbox/AudioToolbox.h>
 #import <Cocoa/Cocoa.h>
 #import <CoreAudio/CoreAudio.h>
@@ -46,8 +46,8 @@ std::vector<AudioDeviceID> devices() {
   l.resize(n / sizeof(AudioDeviceID));
   return l;
 }
-bool plays(AudioDeviceID d) {
-  const AudioObjectPropertyAddress a{kAudioDevicePropertyStreams, kAudioObjectPropertyScopeOutput, kAudioObjectPropertyElementMain};
+bool plays(AudioDeviceID d, AudioObjectPropertyScope way = kAudioObjectPropertyScopeOutput) { // or hears
+  const AudioObjectPropertyAddress a{kAudioDevicePropertyStreams, way, kAudioObjectPropertyElementMain};
   UInt32 n = 0;
   return AudioObjectGetPropertyDataSize(d, &a, 0, nullptr, &n) == noErr && n > 0;
 }
@@ -75,6 +75,9 @@ int64_t micros(uint64_t host) {
   }();
   return int64_t(double(host) * base.numer / base.denom / 1000);
 }
+
+// A moment of the system's clock as soundClock has it, which counts a Mac's sleep too.
+int64_t clocked(int64_t hostUs) { return soundClock() - (micros(mach_absolute_time()) - hostUs); }
 
 class Unit final : public SoundStream {
 public:
@@ -110,13 +113,117 @@ private:
   AudioUnit unit_ = nullptr;
 };
 
+// A microphone, at the rate it has: made 48 kHz here. Headphones take another rate as their microphone opens; then it begins again.
+class Microphone final : public SoundStream {
+public:
+  Microphone(AudioDeviceID d, SoundSystem::Heard heard, std::function<void(const std::string &)> failed) : dev_(d), heard_(std::move(heard)), failed_(std::move(failed)) {
+    queue_ = dispatch_queue_create("twindesk.microphone", DISPATCH_QUEUE_SERIAL);
+    listener_ = ^(UInt32, const AudioObjectPropertyAddress *) {
+      Float64 r = 0;
+      if (!get(dev_, kAudioDevicePropertyNominalSampleRate, r) || r == rate_) return;
+      end();
+      if (!begin() && !lost_.exchange(true)) failed_("it can’t be opened");
+    };
+  }
+  ~Microphone() override {
+    AudioObjectRemovePropertyListenerBlock(dev_, &kRate, queue_, listener_);
+    dispatch_sync(queue_, ^{ end(); });
+  }
+  bool start() {
+    __block bool ok = false;
+    dispatch_sync(queue_, ^{ ok = begin(); });
+    if (ok) AudioObjectAddPropertyListenerBlock(dev_, &kRate, queue_, listener_);
+    return ok;
+  }
+  bool dead() const override {
+    UInt32 on = 0;
+    return lost_ || !get(dev_, kAudioDevicePropertyDeviceIsAlive, on) || !on;
+  }
+
+private:
+  static constexpr AudioObjectPropertyAddress kRate{kAudioDevicePropertyNominalSampleRate, kAudioObjectPropertyScopeGlobal, kAudioObjectPropertyElementMain};
+
+  bool begin() { // on queue_, as end()
+    const AudioComponentDescription d{kAudioUnitType_Output, kAudioUnitSubType_HALOutput, kAudioUnitManufacturer_Apple, 0, 0};
+    AudioComponent c = AudioComponentFindNext(nullptr, &d);
+    if (!c || AudioComponentInstanceNew(c, &unit_) != noErr) return false;
+    const UInt32 on = 1, off = 0;
+    AudioStreamBasicDescription has{};
+    UInt32 n = sizeof has;
+    if (AudioUnitSetProperty(unit_, kAudioOutputUnitProperty_EnableIO, kAudioUnitScope_Input, 1, &on, sizeof on) != noErr ||
+        AudioUnitSetProperty(unit_, kAudioOutputUnitProperty_EnableIO, kAudioUnitScope_Output, 0, &off, sizeof off) != noErr ||
+        AudioUnitSetProperty(unit_, kAudioOutputUnitProperty_CurrentDevice, kAudioUnitScope_Global, 0, &dev_, sizeof dev_) != noErr ||
+        AudioUnitGetProperty(unit_, kAudioUnitProperty_StreamFormat, kAudioUnitScope_Input, 1, &has, &n) != noErr || has.mSampleRate < 1000 || !has.mChannelsPerFrame) return end(), false;
+    rate_ = has.mSampleRate, channels_ = std::min<UInt32>(has.mChannelsPerFrame, 2);
+    const UInt32 wide = channels_ * 4;
+    const AudioStreamBasicDescription f{rate_, kAudioFormatLinearPCM, kAudioFormatFlagIsFloat | kAudioFormatFlagIsPacked, wide, 1, wide, channels_, 32, 0};
+    const AudioStreamBasicDescription to{kSoundRate, kAudioFormatLinearPCM, kAudioFormatFlagIsFloat | kAudioFormatFlagIsPacked, wide, 1, wide, channels_, 32, 0};
+    if (rate_ != kSoundRate && AudioConverterNew(&f, &to, &rates_) != noErr) return end(), false;
+    UInt32 most = 4096;
+    n = sizeof most;
+    AudioUnitGetProperty(unit_, kAudioUnitProperty_MaximumFramesPerSlice, kAudioUnitScope_Global, 0, &most, &n);
+    took_.assign(size_t(most) * channels_, 0), made_.assign((size_t(double(most) * kSoundRate / rate_) + 64) * channels_, 0), both_.assign(made_.size() / channels_ * 2, 0);
+    const AURenderCallbackStruct cb{[](void *me, AudioUnitRenderActionFlags *flags, const AudioTimeStamp *t, UInt32 bus, UInt32 frames, AudioBufferList *) { return static_cast<Microphone *>(me)->took(flags, t, bus, frames); }, this};
+    if (AudioUnitSetProperty(unit_, kAudioUnitProperty_StreamFormat, kAudioUnitScope_Output, 1, &f, sizeof f) != noErr ||
+        AudioUnitSetProperty(unit_, kAudioOutputUnitProperty_SetInputCallback, kAudioUnitScope_Global, 0, &cb, sizeof cb) != noErr || AudioUnitInitialize(unit_) != noErr || AudioOutputUnitStart(unit_) != noErr) return end(), false;
+    return true;
+  }
+  void end() {
+    if (unit_) AudioOutputUnitStop(unit_), AudioUnitUninitialize(unit_), AudioComponentInstanceDispose(unit_);
+    if (rates_) AudioConverterDispose(rates_);
+    unit_ = nullptr, rates_ = nullptr;
+  }
+
+  struct Left { // what the converter may take still
+    const float *at;
+    UInt32 frames, channels;
+  };
+  OSStatus took(AudioUnitRenderActionFlags *flags, const AudioTimeStamp *t, UInt32 bus, UInt32 frames) {
+    if (size_t(frames) * channels_ > took_.size()) return noErr;
+    AudioBufferList l{1, {{channels_, frames * channels_ * 4, took_.data()}}};
+    if (const OSStatus no = AudioUnitRender(unit_, flags, t, bus, frames, &l); no != noErr) return no;
+    const float *from = took_.data();
+    UInt32 n = frames;
+    if (rates_) {
+      Left left{took_.data(), frames, channels_};
+      AudioBufferList o{1, {{channels_, UInt32(made_.size() * 4), made_.data()}}};
+      n = UInt32(made_.size() / channels_);
+      AudioConverterFillComplexBuffer(rates_, [](AudioConverterRef, UInt32 *packets, AudioBufferList *b, AudioStreamPacketDescription **, void *p) -> OSStatus {
+        Left &x = *static_cast<Left *>(p);
+        const UInt32 now = std::min(*packets, x.frames);
+        *packets = now;
+        b->mBuffers[0].mNumberChannels = x.channels, b->mBuffers[0].mDataByteSize = now * x.channels * 4, b->mBuffers[0].mData = const_cast<float *>(x.at);
+        x.at += size_t(now) * x.channels, x.frames -= now;
+        return now ? noErr : 1; // no more for now: it keeps its place
+      }, &left, &n, &o, nullptr);
+      from = made_.data();
+    }
+    for (UInt32 k = 0; k < n; k++) both_[k * 2] = from[k * channels_], both_[k * 2 + 1] = from[k * channels_ + channels_ - 1];
+    if (n) heard_(both_.data(), n, t->mFlags & kAudioTimeStampHostTimeValid ? clocked(micros(t->mHostTime)) : soundClock());
+    return noErr;
+  }
+
+  const AudioDeviceID dev_;
+  const SoundSystem::Heard heard_;
+  const std::function<void(const std::string &)> failed_;
+  dispatch_queue_t queue_;
+  AudioObjectPropertyListenerBlock listener_;
+  AudioUnit unit_ = nullptr;
+  AudioConverterRef rates_ = nullptr;
+  Float64 rate_ = 0;
+  UInt32 channels_ = 1;
+  std::vector<float> took_, made_, both_;
+  std::atomic<bool> lost_{false};
+};
+
 } // namespace
 
 // Shared with the stream's blocks: what comes after the end finds it closed.
 class ScreenSound {
 public:
   std::mutex lock;
-  SoundSystem::Got got;
+  SoundSystem::Heard got;
+  bool all = false; // TwinDesk's own too
   std::function<void(const std::string &)> failed;
   SCStream *stream = nil;
   TDSoundOut *out = nil;
@@ -155,7 +262,8 @@ public:
     }
     if (block) CFRelease(block);
     std::lock_guard<std::mutex> g(lock);
-    if (!ended && !b.empty()) got(b.data(), n);
+    const CMTime at = CMSampleBufferGetPresentationTimeStamp(sb);
+    if (!ended && !b.empty()) got(b.data(), n, CMTIME_IS_NUMERIC(at) ? clocked(int64_t(CMTimeGetSeconds(at) * 1e6)) : soundClock());
   }
 };
 
@@ -225,7 +333,8 @@ private:
 };
 
 const AudioObjectPropertyAddress kWatched[] = {{kAudioHardwarePropertyDevices, kAudioObjectPropertyScopeGlobal, kAudioObjectPropertyElementMain},
-  {kAudioHardwarePropertyDefaultOutputDevice, kAudioObjectPropertyScopeGlobal, kAudioObjectPropertyElementMain}};
+  {kAudioHardwarePropertyDefaultOutputDevice, kAudioObjectPropertyScopeGlobal, kAudioObjectPropertyElementMain},
+  {kAudioHardwarePropertyDefaultInputDevice, kAudioObjectPropertyScopeGlobal, kAudioObjectPropertyElementMain}};
 
 class CoreAudio final : public SoundSystem {
 public:
@@ -239,13 +348,15 @@ public:
     dispatch_sync(queue_, ^{});
   }
 
-  std::vector<Speaker> speakers() override {
+  std::vector<Speaker> speakers() override { return all(kAudioHardwarePropertyDefaultOutputDevice, kAudioObjectPropertyScopeOutput); }
+  std::vector<Speaker> microphones() override { return all(kAudioHardwarePropertyDefaultInputDevice, kAudioObjectPropertyScopeInput); }
+  static std::vector<Speaker> all(AudioObjectPropertySelector which, AudioObjectPropertyScope way) {
     std::vector<Speaker> l;
     @autoreleasepool {
       AudioDeviceID def = 0;
-      get(kAudioObjectSystemObject, kAudioHardwarePropertyDefaultOutputDevice, def);
+      get(kAudioObjectSystemObject, which, def);
       for (const AudioDeviceID d : devices()) {
-        if (!plays(d)) continue;
+        if (!plays(d, way)) continue;
         const std::string id = text(d, kAudioDevicePropertyDeviceUID), name = text(d, kAudioObjectPropertyName);
         if (!id.empty()) l.push_back({id, name + suffix(d), d == def});
       }
@@ -261,16 +372,32 @@ public:
 
   // TwinDesk's own stays out: this program, the app it belongs to, and all that one started.
   std::unique_ptr<SoundStream> capture(const std::string &app, Got got, std::function<void(const std::string &)> failed) override {
+    return take([got = std::move(got)](const float *b, size_t n, int64_t) { got(b, n); }, std::move(failed), app.empty() || !atoi(app.c_str()) ? getppid() : pid_t(atoi(app.c_str())), false);
+  }
+  std::unique_ptr<SoundStream> listen(const std::string &id, bool speaker, Heard heard, std::function<void(const std::string &)> failed) override {
+    // What the speakers play, for the echo: only where Screen Recording is allowed already, nobody is asked for it here.
+    if (speaker) return CGPreflightScreenCaptureAccess() ? take(std::move(heard), std::move(failed), 0, true) : nullptr;
+    AudioDeviceID dev = 0;
+    if (id.empty()) get(kAudioObjectSystemObject, kAudioHardwarePropertyDefaultInputDevice, dev);
+    else for (const AudioDeviceID d : devices()) if (plays(d, kAudioObjectPropertyScopeInput) && text(d, kAudioDevicePropertyDeviceUID) == id) dev = d;
+    auto m = std::make_unique<Microphone>(dev, std::move(heard), failed);
+    if (dev && m->start()) return m;
+    failed("it can’t be opened");
+    return nullptr;
+  }
+
+private:
+  static std::unique_ptr<SoundStream> take(Heard got, std::function<void(const std::string &)> failed, pid_t parent, bool all) {
     const auto s = std::make_shared<ScreenSound>();
-    s->got = std::move(got), s->failed = std::move(failed), s->parent = app.empty() || !atoi(app.c_str()) ? getppid() : pid_t(atoi(app.c_str()));
+    s->got = std::move(got), s->failed = std::move(failed), s->parent = parent, s->all = all;
     [SCShareableContent getShareableContentExcludingDesktopWindows:NO onScreenWindowsOnly:NO completionHandler:^(SCShareableContent *content, NSError *error) {
       SCDisplay *display = content.displays.firstObject;
       if (!display) return s->fail(std::string("no display to capture audio from: ") + said(error).UTF8String);
       SCStreamConfiguration *c = [SCStreamConfiguration new];
-      c.capturesAudio = YES, c.excludesCurrentProcessAudio = YES, c.sampleRate = kSoundRate, c.channelCount = 2;
+      c.capturesAudio = YES, c.excludesCurrentProcessAudio = !s->all, c.sampleRate = kSoundRate, c.channelCount = 2;
       c.width = c.height = 2, c.minimumFrameInterval = CMTimeMake(1, 1); // it always captures the picture too: tiny and slow
       std::set<pid_t> ids;
-      SCContentFilter *f = [[SCContentFilter alloc] initWithDisplay:display excludingApplications:ours(content, s->parent, ids) exceptingWindows:@[]];
+      SCContentFilter *f = [[SCContentFilter alloc] initWithDisplay:display excludingApplications:(s->all ? @[] : ours(content, s->parent, ids)) exceptingWindows:@[]];
       SCStream *stream;
       {
         std::lock_guard<std::mutex> l(s->lock);
@@ -285,13 +412,12 @@ public:
         return s->fail(std::string("audio output: ") + said(bad).UTF8String);
       [stream startCaptureWithCompletionHandler:^(NSError *e) {
         if (e) return s->fail(std::string("audio capture: ") + said(e).UTF8String);
-        again(s);
+        if (!s->all) again(s);
       }];
     }];
     return std::make_unique<ScreenStream>(s);
   }
 
-private:
   AudioObjectPropertyListenerBlock listener_;
   dispatch_queue_t queue_;
 };
