@@ -100,6 +100,8 @@ async function run(multi, port) {
     await told('on', (m) => m.t === 'rz.policy' && m.on);
     send({ t: 'rz.policy', on: true, web: true, docs: true, apps: true, push: true, windows: false, live: false });
     await until('watched', () => own(true).length, 8000);
+    await sleep(600); // its first look at what's in front
+    is(!/ReZume couldn’t start/.test(w.log), 'it stopped');
   });
   await step(in_ + 'a helper that crashed is asked again', async () => {
     const from = cmds().length;
