@@ -151,6 +151,16 @@ struct KvmInput::There {
     h.accel = [this] { return state.accel; };
 #endif
     h.inject = [this](double x, double y) { help.send("inject", Json{{"ev", Json{{"t", "k.mm"}, {"dx", x}, {"dy", y}}}}); };
+    h.direct = [this]() -> std::function<bool(double, double)> {
+      auto say = help.quick();
+      if (!say) return nullptr;
+      return [say = std::move(say)](double x, double y) {
+        char b[128];
+        snprintf(b, sizeof b, "{\"cmd\":\"inject\",\"ev\":{\"t\":\"k.mm\",\"dx\":%.9g,\"dy\":%.9g}}\n", x, y);
+        KvmMoves::count++;
+        return say(b);
+      };
+    };
     h.phoneOf = [this](const std::string &id) { return device(id).phone; };
     h.phoneReady = [this](const std::string &id) { return device(id).phoneReady; };
     if (bridge) h.phone = [this](const Json &m, const std::string &id) { bridge(m, id); };

@@ -492,7 +492,7 @@ Json settings::normalize(const Json &s, bool win) {
   Json o{{"rev", 12}};
 
   Json k{{"jumps", jumps::clean(kvm["jumps"])}, {"mouse", off(kvm["mouse"])}, {"keyboard", off(kvm["keyboard"])}, {"driveOther", yes(kvm["driveOther"])}, {"beDriven", yes(kvm["beDriven"])},
-    {"resistancePx", whole(num(kvm["resistancePx"], 120, 0, 400))}, {"crossCooldownMs", timing(kvm["crossCooldownMs"], 250, 500)}, {"arrivalGuardMs", timing(kvm["arrivalGuardMs"], 500, 500)},
+    {"resistancePx", whole(num(kvm["resistancePx"], 0, 0, 400))}, {"crossCooldownMs", timing(kvm["crossCooldownMs"], 250, 500)}, {"arrivalGuardMs", timing(kvm["arrivalGuardMs"], 500, 500)},
     {"arrivalGuardPx", timing(kvm["arrivalGuardPx"], 8, 32)}, {"crossingModifier", crossing::modifier(kvm["crossingModifier"])}, {"stayFullscreen", off(kvm["stayFullscreen"])},
     {"portalsOn", off(kvm["portalsOn"])}, {"portalsByPeer", portalsByPeer(kvm["portalsByPeer"])}, {"pcSide", one(kvm["pcSide"], {"left", "right", "top", "bottom"}, "")},
     {"along", finite(kvm["along"]) ? Json(whole(kvm["along"].num())) : Json()}, {"speed", hundredth(num(kvm["speed"], 1, 0.25, 3))}, {"reverseScroll", off(kvm["reverseScroll"])},
@@ -642,7 +642,7 @@ static const char *const kMac = R"json({"macId":null
   ,"bitrateMbps":30
   ,"streamInput":true
   ,"streamMaxHeight":1080
-  ,"kvm":{"pcSide":"right","along":null,"mouse":false,"keyboard":false,"driveOther":true,"beDriven":true,"resistancePx":120,"crossCooldownMs":250,"arrivalGuardMs":500,"arrivalGuardPx":8,"crossingModifier":"","stayFullscreen":false,"speed":1,"reverseScroll":false,"scrollSpeed":1,"linked":true,"linkedBy":{},"portalsOn":false,"portalsByPeer":{},"gestures":true,"shakeHome":false,"crossAnim":true,"syncPads":false,"ble":true,"hotkeySwitch":false}
+  ,"kvm":{"pcSide":"right","along":null,"mouse":false,"keyboard":false,"driveOther":true,"beDriven":true,"resistancePx":0,"crossCooldownMs":250,"arrivalGuardMs":500,"arrivalGuardPx":8,"crossingModifier":"","stayFullscreen":false,"speed":1,"reverseScroll":false,"scrollSpeed":1,"linked":true,"linkedBy":{},"portalsOn":false,"portalsByPeer":{},"gestures":true,"shakeHome":false,"crossAnim":true,"syncPads":false,"ble":true,"hotkeySwitch":false}
   ,"keys":{"swapCtrlCmd":true,"hotkey":"AltRight","lockKeys":"F14","emergencyKeys":"Control+Alt+Command+Escape","modMap":{"on":false,"keys":{}},"presets":null}
   ,"clipboard":{"enabled":false,"send":true,"receive":true,"mode":"instant","skipConcealed":true,"maxKB":256,"historySize":20,"historyPaused":false,"historyToTop":true,"images":false,"queue":true,"queueLatest":false}
   ,"ui":{"tab":"overview","setupSkipped":"","setupDone":false,"language":"","style":"glass","theme":"system","accent":"","themeAccent":"","backdrop":"","logo":"","brand":""}
