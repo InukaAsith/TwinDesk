@@ -1,6 +1,7 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
 // As windows-helper/capture/screen.cpp has it. The newest picture is taken on the caller's thread; Windows' only says
 // that there is one.
+#define _SILENCE_EXPERIMENTAL_COROUTINE_DEPRECATION_WARNINGS // winrt/base.h takes that header in C++17; nothing here uses it
 #include "wgc.h"
 #include <unknwn.h>
 #include <windows.graphics.capture.interop.h>
