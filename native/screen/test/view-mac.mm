@@ -48,6 +48,7 @@ static void shot(int k, bool dark) {
 int main() {
   @autoreleasepool {
     [NSApplication sharedApplication];
+    for (int k : {1,2}) for (bool dark : {false,true}) shot(k,dark);
     auto view = View::make(true, "Test viewer", true);
     NSWindow *window = nil;
     for (NSWindow *w in NSApp.windows) if ([w.title isEqual:@"Test viewer"]) window = w;
@@ -118,6 +119,6 @@ int main() {
     } else puts("SKIPPED Metal generation needs a Metal device");
     decoder->clear();
     assert(decoder->how().ms == 0);
-    for (int k : {1,2}) for (bool dark : {false,true}) shot(k,dark);
+
   }
 }
