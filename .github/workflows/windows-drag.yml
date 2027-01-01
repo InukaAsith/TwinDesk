@@ -16,5 +16,5 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
       - run: cmd /c windows-helper\build.cmd
-      - run: node windows-helper/test/edge-drag.js
+      - run: for ($k = 0; $k -lt 4; $k++) { node windows-helper/test/edge-drag.js; if ($LASTEXITCODE) { $bad = 1 } }; exit $bad
         env: { TIMES: 1 }
