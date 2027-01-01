@@ -2,6 +2,7 @@
 // twindesk-shell [--app=<folder>] [arguments]: the tray and the rest of the desktop here, the app's engine in a process beside it, and the
 // windows in another while one is open (Front in shell.h).
 #include "shelfwindow.h"
+#include <malloc.h>
 #include <csignal>
 #include <gdk/gdkx.h>
 #include <glib-unix.h>
@@ -62,6 +63,7 @@ void Front::drop() {
   if (soon_) g_source_remove(std::exchange(soon_, 0));
   if (here_) *here_ = false;
   if (pages_) std::thread([p = std::shared_ptr<Engine>(std::move(pages_))]() mutable { p.reset(); }).detach(); // it waits for its end
+  malloc_trim(0); // what its windows were sent goes back to the system
 }
 void Front::lost() { // by itself: its windows are closed, as if the person had
   g_printerr("[shell] the windows' program stopped\n");
