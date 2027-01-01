@@ -88,6 +88,11 @@ const id = (w) => w.state.device.id, peer = (w, of) => w.state.peers.find((p) =>
       await sleep(300); await until('the same there: ' + JSON.stringify([x(a), x(b), x(c), a.state.layout.rev]), () => x(a) && x(a) === x(b) && x(a) === x(c));
       is(JSON.parse(fs.readFileSync(path.join(a.data, 'multi.json'))).layout, 'it isn’t kept');
     });
+    await step('a newer layout written into multi.json by another program is taken', async () => {
+      const f = path.join(a.data, 'multi.json'), m = JSON.parse(fs.readFileSync(f)), rev = a.state.layout.rev;
+      fs.writeFileSync(f, JSON.stringify({ ...m, layout: { ...m.layout, rev: rev + 5 } }));
+      await until('taken', () => a.state.layout.rev === rev + 5 && b.state.layout.rev === rev + 5, 5000);
+    });
     await step('the pointer: over one side to one of them, over the other to the other', async () => {
       const mode = (w) => w.state.kvmState.mode, mouse = (...l) => cp.spawnSync(xt, l.map(String), { env: { ...process.env, DISPLAY: a.display } });
       const at = () => a.state.layout.map.world[id(a)], put = async (w, dx) => { const o = at(); is(await a.call('moveOnMap', id(w), o.x + dx, o.y, 0), 'not moved'); await sleep(150); };

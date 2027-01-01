@@ -200,7 +200,7 @@ const PHONES = ['iphone-1a', 'iphone-2b', 'android-1', 'android-2'];
 const hexKey = (n) => String(n).padStart(32, 'a');
 const packet = (f) => { const h = Buffer.alloc(12); h.writeBigUInt64BE((f.config ? 1n << 62n : BigInt(f.pts)) | (f.key ? 1n << 61n : 0n)); h.writeUInt32BE(f.data.length / 2, 8); return h.toString('hex') + f.data; };
 const size = (a, b) => { const h = Buffer.alloc(12); h[0] = 0x80; h.writeUInt32BE(a, 4); h.writeUInt32BE(b, 8); return h.toString('hex'); };
-const aFrame = () => ({ config: chance(0.15), key: chance(0.35), pts: int(0, 1e9), data: Buffer.from('f'.repeat(int(0, 30))).toString('hex') });
+const aFrame = (config = chance(0.15)) => ({ config, key: chance(0.35), pts: int(0, 1e9), data: Buffer.from('f'.repeat(int(config ? 1 : 0, 30))).toString('hex') });
 const stream = () => { let s = ''; for (let k = int(1, 4); k--;) s += chance(0.2) ? size(pick([1170, 0, 20000]), 2532) : packet(aFrame()); return s; };
 const cable = () => UDIDS.filter(() => chance(0.6)).map((id) => ({ id, name: pick(['Ann’s iPhone', '', undefined]), model: 'iPhone17,1', version: pick(['27.1', '27.0', '28', '26.5', '', undefined]) }));
 

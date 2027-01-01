@@ -52,6 +52,7 @@ private:
   std::unique_ptr<DebugLocal> local_;
   std::unique_ptr<DebugDesk> desk_;
   std::unique_ptr<PeerLogs> logs_;
+  std::shared_ptr<bool> alive_ = std::make_shared<bool>(true);
 };
 
 } // namespace td

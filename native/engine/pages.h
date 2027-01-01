@@ -40,6 +40,10 @@ public:
     Box at;
     std::string title = "TwinDesk", background = "#ffffff", type, icon; // icon: a PNG in base64
     bool transparent = false, top = false, taskbar = true, focusable = true, resizable = true, minimizable = true, maximizable = true, shadow = true, autoplay = false, frame = false, inside = false; // inside: `at` is without its frame
+    // A plugin's (plugwins.h): a session of its own, files of `root` (an address) alone, and what its plugin streams to it, at `stream`.
+    std::string partition, root, stream, level = "pop-up-menu"; // level: how far up `top` is
+    int within = 0;    // lies over that window's page, at `at` in it
+    bool full = false; // a plugin's: it may fill the screen
     Json min = Json::List{0, 0}, bar; // bar: Windows' minimize, maximize and close over the page: {color, symbol, height, min, max}
   };
   struct Heard {
@@ -62,6 +66,12 @@ public:
       };
     }
     void run(const std::string &code) { op("win.js", Json{{"code", code}}); }
+    // code in a world of its own beside the page's (""); then: what it gives, null when it failed.
+    void eval(const std::string &code, const std::string &world, std::function<void(const Json &)> then) {
+      shut_ ? then(Json()) : all_.window_.call("win.eval", Json{{"id", id}, {"code", code}, {"world", world}}, std::move(then));
+    }
+    void css(const std::string &key, const Json &css) { op("win.css", Json{{"key", key}, {"css", css}}); } // null: it goes
+    void layer(int world, const std::string &name) { in(Json{{"l", Json::List{world, name}}}); } // page/bridge.js, `layers`
     void set(const char *k, Json v) { op("win.set", Json{{"k", k}, {"v", std::move(v)}}); }
     void place(const Box &b) {
       set("bounds", Json{{"x", b.x}, {"y", b.y}, {"width", b.w}, {"height", b.h}, {"move", b.x != at_.x || b.y != at_.y}, {"size", b.w != at_.w || b.h != at_.h}});
@@ -70,6 +80,7 @@ public:
     void show(bool focus) { op("win.show", Json{{"on", true}, {"focus", focus}}); }
     void hide() { op("win.show", Json{{"on", false}, {"focus", false}}); }
     void raise() { op("win.raise", Json{std::initializer_list<std::pair<std::string, Json>>{}}); }
+    void blur() { op("win.blur", Json{std::initializer_list<std::pair<std::string, Json>>{}}); }
     void focus() { op("win.focus", Json{std::initializer_list<std::pair<std::string, Json>>{}}); }
     const Box &at() const { return at_; }
     const int id;
@@ -106,12 +117,12 @@ public:
     pages_[p->id] = p.get();
     std::string bridge = read(app_ / ".." / "native" / "shell" / "page" / "bridge.js");
     bridge.erase(bridge.find_last_not_of(" \r\n\t") + 1);
-    const Json env{{"platform", os}, {"arch", "x64"}, {"edges", edges}, {"log", true}, {"bar", w.bar}};
+    const Json env{{"platform", os}, {"arch", "x64"}, {"edges", edges}, {"log", true}, {"bar", w.bar}, {"stream", w.stream.empty() ? Json() : Json(Json::List{"td-stream://" + w.partition.substr(7) + "/", w.stream})}};
     window_.send("win.new", Json{{"id", p->id}, {"x", w.at.x}, {"y", w.at.y}, {"width", w.at.w}, {"height", w.at.h}, {"title", w.title}, {"frame", w.frame}, {"titleBarStyle", ""}, {"transparent", w.transparent},
       {"background", w.transparent ? "" : w.background}, {"top", w.top}, {"skipTaskbar", !w.taskbar}, {"focusable", w.focusable}, {"resizable", w.resizable}, {"minimizable", w.minimizable}, {"maximizable", w.maximizable}, {"contentSize", w.inside},
-      {"min", w.min}, {"max", Json::List{0, 0}}, {"type", w.type}, {"shadow", w.shadow}, {"parent", 0}, {"modal", false}, {"icon", w.icon}, {"partition", ""}, {"autoplay", w.autoplay}, {"throttle", !w.autoplay}, {"token", p->token_},
+      {"min", w.min}, {"max", Json::List{0, 0}}, {"type", w.type}, {"shadow", w.shadow}, {"parent", 0}, {"modal", false}, {"icon", w.icon}, {"partition", w.partition}, {"root", w.root}, {"stream", w.stream}, {"within", w.within}, {"full", w.full}, {"autoplay", w.autoplay}, {"throttle", !w.autoplay}, {"token", p->token_},
       {"script", bridge + "(" + Json(p->token_).text() + "," + env.text() + ",[function(require,process,exports,module){" + (w.preload.empty() ? std::string() : read(w.preload)) + "\n}]);"}});
-    if (w.top) p->set("top", Json{{"on", true}, {"level", "pop-up-menu"}});
+    if (w.top) p->set("top", Json{{"on", true}, {"level", w.level}});
     window_.send("win.load", Json{{"id", p->id}, {"url", pageUrl(w.page, w.query)}});
     return p;
   }

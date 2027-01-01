@@ -1,5 +1,6 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
 #include "appdebug.h"
+#include "js.h"
 #include "crypto.h"
 
 namespace td {
@@ -45,6 +46,21 @@ AppDebug::AppDebug(AppPart part, Hooks h) : p_(std::move(part)), h_(std::move(h)
   };
   s.updates = [this] { return p_.settings()["updates"]; };
   s.relaunch = h_.relaunch, s.away = away;
+  s.shot = [this](int display, DebugDone done) { // the shell's, of each display
+    p_.window.call("shots", Json{{"off", false}}, [this, display, done = std::move(done), alive = std::weak_ptr<bool>(alive_)](const Json &l) {
+      if (alive.expired()) return;
+      const int all = int(l.list().size()), n = std::max(0, std::min(all - 1, display));
+      if (!all) return done(DebugAnswer{Json(), "", "no screen"});
+      Json names = Json::List{};
+      for (int k = 1; k <= all; k++) names.push(all == 1 ? "Entire screen" : "Screen " + std::to_string(k));
+      const Json about{{"display", n}, {"displays", all}, {"width", l.at(size_t(n))["w"]}, {"height", l.at(size_t(n))["h"]}, {"names", names}};
+      p_.window.call("image", Json{{"shot", n + 1}, {"ops", Json::List{}}, {"out", "png"}}, [this, about, done, alive](const Json &png) {
+        if (alive.expired()) return;
+        p_.window.send("shots", Json{{"off", true}});
+        png.s().empty() ? done(DebugAnswer{Json(), "", "an empty picture"}) : done(DebugAnswer{about, js::unbase64(png.s()), ""});
+      });
+    });
+  };
   local_ = std::make_unique<DebugLocal>(p_.loop, h_.log, std::move(s));
   local_->part("device", [this, &hub] { return Json{{"id", h_.id}, {"name", h_.name()}, {"version", h_.version}, {"selected", hub.selectedId().empty() ? Json() : Json(hub.selectedId())}}; });
   local_->part("sessions", [this] { return sessions(); });
@@ -83,7 +99,7 @@ AppDebug::AppDebug(AppPart part, Hooks h) : p_(std::move(part)), h_(std::move(h)
   l.away = away, l.log = p_.log;
   logs_ = std::make_unique<PeerLogs>(p_.loop, h_.log.dir(), std::move(l));
 }
-AppDebug::~AppDebug() { logs_.reset(), desk_.reset(), shots_.clear(), local_.reset(); }
+AppDebug::~AppDebug() { alive_.reset(), logs_.reset(), desk_.reset(), shots_.clear(), local_.reset(); }
 
 // The connected device to ask through: itself, or one that's linked to it.
 std::string AppDebug::route(const std::string &id) const {

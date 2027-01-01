@@ -25,6 +25,9 @@ public:
   };
   AppApi(const AppPart &part, Hooks h);
   void apply(); // settings.app.localApi
+  // What plugins read and set through it: layout, pair, audio, kvm. wrong: why it didn't.
+  Json get(const std::string &what) const;
+  Json post(const std::string &what, const Json &body, std::string &wrong);
   Json view() const { return Json{{"on", api_->on()}, {"file", api_->on() ? file_ : ""}, {"notify", api_->on() ? notify_ : ""}}; }
 
 private:
