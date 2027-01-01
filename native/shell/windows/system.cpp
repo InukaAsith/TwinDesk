@@ -1,4 +1,5 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
+#include "shelfwindow.h"
 #include "window.h"
 #include <algorithm>
 #include <cmath>

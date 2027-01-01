@@ -426,8 +426,7 @@ const system = process.argv[3] || 'win';
   assert.strictEqual(worlds[1].shortcuts.size, 1);
   worlds[1].did.length = 0;
   ours.call('crash');
-  await until(() => ours.ended);
-  await wait(20);
+  await until(() => ours.ended && !worlds[1].shortcuts.size && worlds[1].did.some((x) => x[0] === 'scene')).catch(() => {});
   assert.deepStrictEqual([worlds[1].shortcuts.size, worlds[1].did.filter((x) => x[0] === 'scene')], [0, [['scene', null, false]]], 'fell over');
   ours.c.stdin.end();
   if (bad) { console.error(`${system}: ${bad} of ${steps} differ`); process.exit(1); }
