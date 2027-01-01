@@ -183,7 +183,7 @@ PcScreen::Hooks Screens::pcScreenHooks() {
 #ifdef __APPLE__
   h.touch = false;
 #endif
-  h.connected = on_.connected, h.transport = on_.transport, h.peerOs = on_.peerOs, h.send = on_.send, h.config = [this] { return config(); }, h.log = on_.log;
+  h.connected = on_.connected, h.transport = on_.transport, h.peerOs = on_.peerOs, h.send = on_.send, h.config = [this] { return config(); }, h.log = on_.log, h.state = on_.state;
   h.inputAllowed = [this] { return !on_.inputAllowed || on_.inputAllowed(); };
   h.inputRelease = [this] { if (on_.inputRelease) on_.inputRelease(); };
   h.input = [this](const Json &m, const ScreenRect &r) { if (on_.input) on_.input(m, r); };

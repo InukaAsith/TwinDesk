@@ -30,6 +30,7 @@ public:
     std::function<void(std::function<void(bool)>)> field; // has a text field of this computer the keys? It answers, or not at all. May be missing
     std::function<void()> change;
     // These may be missing.
+    std::function<void(Json &)> state; // PcScreen's
     std::function<const void *()> screenSocket; // sender.h
     std::function<Json()> ice;
     std::function<bool()> inputAllowed;
