@@ -157,6 +157,7 @@ object Proto {
         const val NET_JOINED = "net.joined"
         const val NET_RELEASE = "net.release"
         const val NET_HOTSPOT = "net.hotspot"
+        const val NET_FAST = "net.fast" // a direct link for big files only (FastWifi.kt)
         const val NET_LAN = "net.lan" // phone->computer: this phone's own Wi-Fi is back while it hosts a fallback link
         const val DRAG_START = "drag.start"
         // Calls, Messages and Media on the computer (Hub.kt, shared/phonehub.js)

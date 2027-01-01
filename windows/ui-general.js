@@ -101,6 +101,10 @@ UI.tab({
     // Network fallback (shared/netlink.js, off by default; one-to-one): a Wi-Fi link when the network drops.
     const fallbackSw = UI.switch((v) => api.setNet({ fallback: v }), { label: t('Network fallback') });
     const fallbackRow = UI.row(t('Network fallback'), '', [fallbackSw]);
+    // Direct Wi-Fi for big files (native/engine/fastlink.h, off by default): only where the engine says it can.
+    const fastSw = UI.switch((v) => api.setNet({ filesDirect: v }), { label: t('Direct Wi-Fi for big files') });
+    const fastRow = UI.row(t('Direct Wi-Fi for big files'), '', [fastSw]);
+    fastRow.hidden = true;
     const bleWifiSw = UI.switch((v) => api.setNet({ bleWifiOff: v }), { label: t('Turn off Bluetooth on Wi-Fi connections') });
     const steadySw = UI.switch((v) => api.setNet({ bleSteady: v }), { label: t('Bluetooth stability over battery') });
     const steadyRow = UI.row(t('Bluetooth stability over battery'), t('An iPhone’s lost Bluetooth link is looked for every few seconds, here and on the iPhone. Uses more of its battery.'), [steadySw]);
@@ -196,7 +200,7 @@ UI.tab({
         UI.row(t('Tour of TwinDesk'), t('How to install TwinDesk on your other device, connect it, and what each page does.'), [UI.button(t('Show the tour'), () => window.Tour && Tour.start(), 'small')]),
         UI.row(t('What’s new'), t('What came in this version.'), [UI.button(t('Show'), () => window.Tour && Tour.news(), 'small')]),
       ]),
-      UI.card(t('Network and Bluetooth'), [bleRow, blePcRow, bleWifiRow, steadyRow, fallbackRow, wakeRow, ...(UI.bluetoothGuideRow ? [UI.bluetoothGuideRow()] : [])]),
+      UI.card(t('Network and Bluetooth'), [bleRow, blePcRow, bleWifiRow, steadyRow, fallbackRow, fastRow, wakeRow, ...(UI.bluetoothGuideRow ? [UI.bluetoothGuideRow()] : [])]),
       UI.card(t('Right-click menu'), [menuAll, ...menuRows]),
       UI.card(t('Tailscale'), [tailRow, tailHere, tailHow]),
       relayCard ? relayCard.el : null, // your own relay (shared/ui-relay.js)
@@ -319,6 +323,12 @@ UI.tab({
       fallbackSw.set(n.fallback === true);
       fallbackRow.setHint(n.fallback === true ? t('When the Wi-Fi drops, the phone makes a Wi-Fi Direct link and this computer joins it, so screens, sound and files go on. Back on the usual Wi-Fi when the phone sees it again')
         : t('Off: when the Wi-Fi drops, the session goes on through Bluetooth only'));
+      fastRow.hidden = !n.fast;
+      fastSw.set(n.filesDirect === true);
+      fastRow.setHint(n.filesDirect !== true ? t('Off: files go through your router')
+        : n.fast && n.fast.state === 'up' ? t('On: files go straight to the phone now')
+        : n.fast && n.fast.error ? t('Not used for this connection: {error}', { error: n.fast.error })
+        : t('Over 200 MB, an Android phone joins this PC’s own Wi-Fi Direct network for the files only. Both stay on your Wi-Fi'));
       tailSw.set(n.tailscale !== false);
       tailRow.setHint(n.tailscale === false ? t('Off: only this network, Bluetooth and the cable') : t('When the other device isn’t on this network, TwinDesk tries its Tailscale address'));
       tailHere.setHint((n.tailnet || []).length ? n.tailnet.join(', ') : t('Not on Tailscale now'));

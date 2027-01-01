@@ -69,6 +69,16 @@ class Direct(private val ctx: Context) {
         return ok
     }
 
+    // The group's owner, as the one that joined sees it.
+    fun owner(): String? {
+        val done = CountDownLatch(1)
+        var a: String? = null
+        val c = ch ?: return null
+        mgr?.requestConnectionInfo(c) { info -> a = info?.takeIf { it.groupFormed && !it.isGroupOwner }?.groupOwnerAddress?.hostAddress; done.countDown() }
+        done.await(3, TimeUnit.SECONDS)
+        return a
+    }
+
     private val wifi get() = ctx.applicationContext.getSystemService(android.net.wifi.WifiManager::class.java)
 
     // Wi-Fi off: Wi-Fi Direct can't work (Android answers "busy"). Ask the person to switch it on

@@ -821,7 +821,7 @@ class Files(core: Core) : Feature(core) {
 
     private fun download2(f: Incoming, fx: Link.Fx, port: Int) {
         val part = f.part
-        val plan = if (part != null) Fx2.runs(f.size, part.have.keys.toSet()) else Fx2.plan(f.size)
+        val plan = if (part != null) Fx2.runs(f.size, part.have.keys.toSet(), core.fast.asked) else Fx2.plan(f.size)
         val got = java.util.concurrent.atomic.AtomicLong(0)
         val dead = java.util.concurrent.atomic.AtomicBoolean(false)
         val stops = java.util.concurrent.CopyOnWriteArrayList<() -> Unit>()
@@ -830,24 +830,25 @@ class Files(core: Core) : Feature(core) {
         val stopAll = { dead.set(true); for (s in stops) runCatching { s() } }
         f.stop = stopAll
         var error: String? = null
+        var lost = false
         val hashes = java.util.concurrent.atomic.AtomicReferenceArray<String?>(if (part != null) Fx2.segCount(f.size) else plan.size)
         var opened: Pair<java.nio.channels.FileChannel, java.io.Closeable>? = null
         var jobs: List<java.util.concurrent.Future<*>> = emptyList()
         try {
             val (ch, _) = positional(f).also { opened = it }
             // A segment is noted once its bytes are written.
-            val fetch: (Fx2.Range) -> Unit = { r ->
+            val fetch: (Fx2.Range) -> Unit = { r -> viaFast(part != null, fx.address, { dead.get() || incoming[f.id] !== f }) { address ->
                     val md = Fx2.Hasher(f.size, r) { i, hex -> hashes.set(i, hex); part?.add(i, hex) }
                     var pos = r.off
                     var left = r.len
                     val path = Fx2.path(f.id, r, f.size)
                     val body: java.io.InputStream = if (fx.plain != null && fx.plain.fx2Port > 0) {
                         if (dead.get()) throw IOException("stopped")
-                        val b = FxHttp.get(fx.address, port, path, fx.plain.token) { sock -> stopWith { sock.close() }; if (incoming[f.id] !== f) sock.close() }
+                        val b = FxHttp.get(address, port, path, fx.plain.token) { sock -> stopWith { sock.close() }; if (incoming[f.id] !== f) sock.close() }
                         if (b.code != 200) { b.close(); throw IOException("HTTP ${b.code}") }
                         b
                     } else {
-                        val h = if (fx.address.contains(':')) "[${fx.address}]" else fx.address
+                        val h = if (address.contains(':')) "[$address]" else address
                         if (dead.get()) throw IOException("stopped")
                         val call = fx.client.newCall(Request.Builder().url("https://$h:$port$path").header(Proto.FX_HEADER, fx.token).build())
                         stopWith { call.cancel() }
@@ -875,7 +876,7 @@ class Files(core: Core) : Feature(core) {
                         if (unsent > 0) { val d = unsent; io.execute { gotBytes(f, d) } }
                     }
                     if (left != 0L) throw IOException("the transfer stopped")
-            }
+            } }
             for (j in workers(plan, dead, fetch, part?.let { p -> val had = synchronized(p) { p.have.toMap() }; { oldSegs(had, p.ours, f.size, ch, dead) { i, hex -> hashes.set(i, hex) } } }).also { jobs = it }) {
                 try {
                     j.get()
@@ -887,10 +888,11 @@ class Files(core: Core) : Feature(core) {
             }
         } catch (e: Throwable) {
             error = e.message ?: "transfer failed"
+            lost = e is LinkLost // not fx2's fault: the file goes on the usual way
         } finally {
             opened?.let { runCatching { it.second.close() } }
         }
-        val wrote = got.get() > 0
+        val wrote = got.get() > 0 || lost
         io.execute {
             if (error == null) {
                 f.got = f.size
@@ -899,6 +901,18 @@ class Files(core: Core) : Feature(core) {
             pulled2(f, error, wrote)
         }
     }
+
+    // A range, to the computer's address on the direct link while there is one and the file can go on where it stopped
+    // (FastWifi.kt): one that fails there stops the file, which goes on the usual way.
+    private fun viaFast(resumes: Boolean, usual: String, stopped: () -> Boolean, go: (String) -> Unit) {
+        val address = (if (resumes) core.fast.begin() else null) ?: return go(usual)
+        var ok = false
+        try { go(address); ok = true } catch (e: Throwable) {
+            ok = stopped() // stopped here, not by the link
+            throw if (ok) e else LinkLost(e.message ?: "the direct link stopped")
+        } finally { core.fast.done(ok) }
+    }
+    private class LinkLost(message: String) : IOException(message)
 
     // Ranges, 4 at a time (what's left of a file cut off a few times can be more of them than that), and
     // with them `also`: the segments that were there before, read and hashed.
@@ -944,6 +958,7 @@ class Files(core: Core) : Feature(core) {
     private fun gotBytes(f: Incoming, n: Long) {
         awake.touch()
         core.net.touch("files") // a Wi-Fi Direct group made for files stays up while they move
+        core.fast.moved(n)
         if (incoming[f.id] !== f) return // held meanwhile: not counted
         f.counted += n
         batches[f.batch]?.let { it.got += n; it.meter.add(n); it.now = f.name; note(it, false) }
@@ -1256,14 +1271,14 @@ class Files(core: Core) : Feature(core) {
             if (len != f.size) throw NotSeekable("not a file of its size")
             val have = f.have
             if (have != null && mtimeOf(f) != f.mtime) throw NotSeekable("the file changed")
-            val plan = if (have != null) Fx2.runs(f.size, have) else Fx2.plan(f.size)
+            val plan = if (have != null) Fx2.runs(f.size, have, core.fast.asked) else Fx2.plan(f.size)
             val out = java.util.concurrent.atomic.AtomicReferenceArray<String?>(if (have != null) Fx2.segCount(f.size) else plan.size)
             val known = if (have != null) sentHashes.getOrPut("${f.tid}:${f.mtime}") { ConcurrentHashMap() } else null
             val sent = java.util.concurrent.atomic.AtomicLong(0)
             val dead = java.util.concurrent.atomic.AtomicBoolean(false)
             val stops = java.util.concurrent.CopyOnWriteArrayList<() -> Unit>()
             val stopWith: (() -> Unit) -> Unit = { s -> stops.add(s); if (dead.get()) runCatching { s() } }
-            val put: (Fx2.Range) -> Unit = { r ->
+            val put: (Fx2.Range) -> Unit = { r -> viaFast(have != null, fx.address, { dead.get() || !outgoing.contains(f) || f.yielded }) { address ->
                     val md = Fx2.Hasher(f.size, r) { i, hex -> out.set(i, hex); known?.put(i, hex) }
                     val pumpTo: (java.io.OutputStream) -> Unit = { to ->
                         val buf = ByteArray(256 * 1024)
@@ -1286,7 +1301,7 @@ class Files(core: Core) : Feature(core) {
                     val path = Fx2.path(f.id, r, f.size)
                     if (dead.get()) throw IOException("stopped")
                     val code = if (fx.plain != null && fx.plain.fx2Port > 0) {
-                        FxHttp.put(fx.address, port, path, fx.plain.token, r.len, { sock -> stopWith { sock.close() } }, pumpTo)
+                        FxHttp.put(address, port, path, fx.plain.token, r.len, { sock -> stopWith { sock.close() } }, pumpTo)
                     } else {
                         val body = object : RequestBody() {
                             override fun contentType() = "application/octet-stream".toMediaType()
@@ -1294,13 +1309,13 @@ class Files(core: Core) : Feature(core) {
                             override fun isOneShot() = true
                             override fun writeTo(sink: BufferedSink) = pumpTo(sink.outputStream())
                         }
-                        val h = if (fx.address.contains(':')) "[${fx.address}]" else fx.address
+                        val h = if (address.contains(':')) "[$address]" else address
                         val call = fx.client.newCall(Request.Builder().url("https://$h:$port$path").header(Proto.FX_HEADER, fx.token).put(body).build())
                         stopWith { call.cancel() }
                         call.execute().use { it.code }
                     }
                     if (code != 200) throw IOException("HTTP $code")
-            }
+            } }
             val jobs = workers(plan, dead, put, have?.let { h -> { oldSegs(h.associateWith { known!![it] ?: "" }, true, f.size, ch, dead) { i, hex -> out.set(i, hex); known!![i] = hex } } })
             for (j in jobs) {
                 try {
@@ -1310,7 +1325,7 @@ class Files(core: Core) : Feature(core) {
                     for (s in stops) runCatching { s() } // the other ranges stop too
                     for (k in jobs) runCatching { k.get() } // … and are done before the next file
                     val why = e.cause?.message ?: "no answer"
-                    if (sent.get() == 0L && outgoing.contains(f)) throw Early(why)
+                    if (sent.get() == 0L && outgoing.contains(f) && e.cause !is LinkLost) throw Early(why)
                     throw IOException(why)
                 }
             }
@@ -1367,6 +1382,7 @@ class Files(core: Core) : Feature(core) {
         f.sent += n
         awake.touch()
         core.net.touch("files") // a Wi-Fi Direct group made for files stays up while they move
+        core.fast.moved(n.toLong())
         val b = outBatches[f.batch] ?: return
         b.sent += n
         b.meter.add(n.toLong())

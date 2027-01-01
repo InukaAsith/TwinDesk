@@ -297,6 +297,29 @@ Wi-Fi Direct groups and hotspots made by netlink.js carry fx and fx2 as the netw
 to keep `file.chunk`). The link stays up while bytes move: each side touches netlink's `files` need on
 its bytes (`FastFiles.active`, `Netlink.touch`), as `file.chunk` does.
 
+### A direct link for big files
+
+General › Direct Wi-Fi for big files, off by default (`net.filesDirect`, the C++ engine's only; a Windows PC and an Android phone). On the same
+Wi-Fi every byte goes through the air twice, to the router and from it. With the switch on, big files go straight across
+(`native/engine/fastlink.h`, `FastWifi.kt`), with one message, `net.fast`:
+
+- computer `{on: true}`: at the session's start. The phone cuts files that can go on where they stopped into ranges of about 16 MB, so the
+  rest of one on its way can move. Nothing else changes.
+- computer `{ask: true}`: 200 MB or more were offered, either way, and bytes have moved for 3 s. The phone: `{can: true}`, or `{can: false,
+  later: true}` (not now: 80 MB/s already, no Wi-Fi, a link made for something else), or `{can: false, error}`. No answer in 5 s: an older
+  app.
+- computer `{ssid, pass}`: it hosts Wi-Fi Direct's network beside its own Wi-Fi. The phone joins it beside its own, connects to the files
+  engine's port at the group owner's address, and says `{ok: true}`. Ranges it begins from then on go there, with the same token and the
+  same pinned certificate. The session stays where it is, so nothing waits for the link.
+- `{off: true, error?}`: the computer's 20 s after the last byte, when the session moves (Bluetooth has netlink's own link) or the switch
+  goes off; the phone's when it couldn't join, when a range failed there, or when 5 s of it, 10 s after the change, were under 90% of the speed
+  before. That file goes on the usual way from its last whole segment. After a failure it isn't tried again in that session, nor by
+  the phone with that computer until its app starts anew. Neither side swaps who hosts.
+
+Linux and Mac computers don't host it: a phone can't join their access point beside its own Wi-Fi.
+
+Tests: `native/engine/test/fastlink.cpp`, `FastWifiTest.kt`.
+
 ### The files engine on demand
 
 The computers' files engine (`shared/fx2.js`) runs only when something may need it: a session, another
