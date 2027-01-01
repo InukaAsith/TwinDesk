@@ -61,6 +61,8 @@ UI.tab({
     const viaCard = UI.card(t('Phone'), [viaRow]);
     const crossing = UI.crossingOptions(false); // hold a key to cross, the emergency return
     const resistance = UI.slider({ min: 0, max: 400, step: 10, format: (v) => (v ? v + ' px' : t('None')) }, (v) => set({ resistancePx: v }));
+    const flicks = UI.switch((v) => set({ stopFlicks: v }), { label: t('Stop quick flicks') }); // TwinDesk 4
+    const flicksRow = UI.row(t('Stop quick flicks'), t('A quick flick to the edge stops there. Keep pushing for a moment to cross'), [flicks]);
     const crossCooldown = UI.slider({ min: 0, max: 500, step: 10, format: (v) => (v ? v + ' ms' : t('None')) }, (v) => set({ crossCooldownMs: v }));
     const arrivalGuard = UI.slider({ min: 0, max: 500, step: 10, format: (v) => (v ? v + ' ms' : t('None')) }, (v) => set({ arrivalGuardMs: v }));
     const pair = UI.dirCards(
@@ -70,6 +72,7 @@ UI.tab({
       ] },
       { on: { get: (s) => s.kvm.driveOther, set: (v) => set({ driveOther: v }) }, label: t('Use {me}’s mouse and keyboard on {name}'), hint: t('Push the pointer past the edge'), rows: [
         UI.row(t('Edge resistance'), t('Push a little further to cross'), [resistance]),
+        flicksRow,
         UI.row(t('Crossing cooldown'), t('After you arrive, wait this long before crossing back out the same edge (0 = off)'), [crossCooldown]),
         UI.row(t('Arrival guard'), t('Ignore accidental flicks off the edge you just came through (0 = off)'), [arrivalGuard]),
         crossing.modRow,
@@ -130,6 +133,8 @@ UI.tab({
       crossAnim.set(k.crossAnim !== false);
       crossAnimRow.hidden = !!(s.session && s.session.type === 'wayland'); // Wayland: no app may draw there
       resistance.set(k.resistancePx);
+      flicksRow.hidden = k.stopFlicks === undefined; // today's app doesn't have it
+      flicks.set(k.stopFlicks === true);
       crossCooldown.set(k.crossCooldownMs);
       arrivalGuard.set(k.arrivalGuardMs);
       ble.set(k.ble !== false);
