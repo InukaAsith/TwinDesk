@@ -250,6 +250,9 @@ impl Receiver {
                 p.asked = Some(now);
             }
         }
+        // Whole pictures that can't be drawn, and nothing missing that could be asked for: what they're drawn on is too
+        // long ago here. Without a word from us that stays so for good.
+        late |= self.parts.values().next().is_some_and(|p| now > p.first + 2 * again + 30_000);
         if late && !self.refresh {
             self.refresh = true;
             self.fresh = true;
