@@ -223,10 +223,12 @@ module.exports = (io) => {
     if (!wins.size && !heard.has('win')) watch('win', (k, name, ...a) => { const w = wins.get(k); if (w) w(name, a); });
     const n = ++count, placed = EDGES.includes(o.at) || (!!o.at && typeof o.at === 'object'), floats = placed || o.desktop === true || o.over === true || o.transparent === true || o.clickThrough === true || draws;
     const fns = { message: [], closed: [], blur: [], shown: [], hidden: [], drop: [], pointer: [] };
-    let shows = false;
+    const sizing = new Map(); // what was asked how wide it is
+    let shows = false, sizings = 0;
     wins.set(n, (name, a) => {
+      if (name === 'measured') { const r = sizing.get(a[0].n); sizing.delete(a[0].n); if (r) r(a[0].wide); return; }
       if (name === 'shown') shows = true; else if (name === 'hidden' || name === 'closed') shows = false;
-      if (name === 'closed') wins.delete(n);
+      if (name === 'closed') { wins.delete(n); for (const r of sizing.values()) r([]); sizing.clear(); }
       if (name === 'drop' && !wants('files')) return;
       for (const fn of (fns[name] || []).slice()) call(fn, ...a);
     });
@@ -252,6 +254,7 @@ module.exports = (io) => {
       taskbar: (yes) => { floating('taskbar'); if (here().system.os !== 'win') return false; act('taskbar', { on: yes === true }); return true; },
       ...(draws && {
         draw: (list) => { if (!Array.isArray(list)) throw new Error('draw: a list'); act('draw', { list }); },
+        measure: (list) => { if (!Array.isArray(list) || list.length > 64) throw new Error('measure: a list, 64 at most'); return new Promise((r) => { if (!is()) return r([]); sizing.set(++sizings, r); act('measure', { q: sizings, list }); }); },
         image: (name, data) => { if (typeof name !== 'string' || !(data === null || (typeof data === 'string' && /^data:image\/[\w.+-]+;base64,/.test(data)))) throw new Error('image: a name, and a data: address or null'); act('image', { name, data }); },
       }),
       drag: async (paths) => {

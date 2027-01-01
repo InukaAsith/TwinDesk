@@ -91,6 +91,13 @@ struct Drawn::Data final : IDropTarget {
 
 namespace {
 
+// A line of text set in a box. Segoe UI has 400, 600 and 700: the next one there is, as a page takes it. Its digits are all as wide already.
+bool line(const std::string &s, const DrawPaint::Font &o, double w, double h, ComPtr<IDWriteTextFormat> &t, ComPtr<IDWriteTextLayout> &l) {
+  const std::wstring x = wide(s);
+  return dwrite() && SUCCEEDED(dwrite()->CreateTextFormat(L"Segoe UI", nullptr, DWRITE_FONT_WEIGHT(o.weight > 600 ? 700 : o.weight > 500 ? 600 : 400), DWRITE_FONT_STYLE_NORMAL, DWRITE_FONT_STRETCH_NORMAL, f(o.size), L"", &t)) &&
+         SUCCEEDED(dwrite()->CreateTextLayout(x.c_str(), UINT32(x.size()), t.Get(), f(w), f(h), &l));
+}
+
 class Paint final : public DrawPaint {
 public:
   Paint(ID2D1RenderTarget *t, std::map<std::string, ComPtr<ID2D1Bitmap>> &images) : t_(t), images_(images) {}
@@ -124,15 +131,12 @@ public:
     if (g && b && SUCCEEDED(d2d()->CreateStrokeStyle(D2D1_STROKE_STYLE_PROPERTIES{end, end, end, D2D1_LINE_JOIN_ROUND, 10, dashed ? D2D1_DASH_STYLE_CUSTOM : D2D1_DASH_STYLE_SOLID, 0}, dashed ? l : nullptr, dashed ? 2 : 0, &s)))
       t_->DrawGeometry(g.Get(), b.Get(), f(w.width), s.Get());
   }
-  void text(const ShelfBox &b, const std::string &s, double size, int weight, ShelfColour c, Align a) override {
+  void text(const ShelfBox &b, const std::string &s, const Font &font, ShelfColour c, Align a) override {
     ComPtr<IDWriteTextFormat> t;
     ComPtr<IDWriteTextLayout> l;
     ComPtr<IDWriteInlineObject> dots;
     ComPtr<ID2D1SolidColorBrush> ink;
-    const std::wstring x = wide(s);
-    // Segoe UI has 400, 600 and 700: the next one there is, as a page takes it.
-    if (!dwrite() || FAILED(dwrite()->CreateTextFormat(L"Segoe UI", nullptr, DWRITE_FONT_WEIGHT(weight > 600 ? 700 : weight > 500 ? 600 : 400), DWRITE_FONT_STYLE_NORMAL, DWRITE_FONT_STRETCH_NORMAL, f(size), L"", &t)) ||
-        FAILED(dwrite()->CreateTextLayout(x.c_str(), UINT32(x.size()), t.Get(), f(b.w), f(b.h), &l)) || FAILED(t_->CreateSolidColorBrush(D2D1_COLOR_F{f(c.r), f(c.g), f(c.b), f(c.a)}, D2D1_BRUSH_PROPERTIES{1, kPlain}, &ink))) return;
+    if (!line(s, font, b.w, b.h, t, l) || FAILED(t_->CreateSolidColorBrush(D2D1_COLOR_F{f(c.r), f(c.g), f(c.b), f(c.a)}, D2D1_BRUSH_PROPERTIES{1, kPlain}, &ink))) return;
     l->SetWordWrapping(DWRITE_WORD_WRAPPING_NO_WRAP), l->SetParagraphAlignment(DWRITE_PARAGRAPH_ALIGNMENT_CENTER);
     l->SetTextAlignment(a == Middle ? DWRITE_TEXT_ALIGNMENT_CENTER : a == Right ? DWRITE_TEXT_ALIGNMENT_TRAILING : DWRITE_TEXT_ALIGNMENT_LEADING);
     const DWRITE_TRIMMING cut{DWRITE_TRIMMING_GRANULARITY_CHARACTER, 0, 0};
@@ -246,6 +250,13 @@ void Drawn::Data::draw() {
 Drawn::Drawn(HWND win, std::function<void(Json)> say) : d_(new Data(win)) {
   d_->drawing.redraw = [win] { InvalidateRect(win, nullptr, FALSE); };
   d_->drawing.say = std::move(say);
+  d_->drawing.wide = [](const std::string &s, const DrawPaint::Font &font) {
+    ComPtr<IDWriteTextFormat> t;
+    ComPtr<IDWriteTextLayout> l;
+    DWRITE_TEXT_METRICS m{};
+    if (!line(s, font, 1e5, 1e3, t, l) || FAILED(l->SetWordWrapping(DWRITE_WORD_WRAPPING_NO_WRAP)) || FAILED(l->GetMetrics(&m))) return 0.0;
+    return double(m.widthIncludingTrailingWhitespace);
+  };
   RegisterDragDrop(win, d_.get());
 }
 Drawn::~Drawn() { RevokeDragDrop(d_->win), KillTimer(d_->win, kTick), d_->drop(); }
@@ -253,6 +264,7 @@ Drawn::~Drawn() { RevokeDragDrop(d_->win), KillTimer(d_->win, kTick), d_->drop()
 void Drawn::on(const std::string &op, const Json &m) {
   if (op == "win.draw") d_->drawing.set(m["list"]);
   else if (op == "win.image") d_->drawing.image(m["name"].s(), m["data"]);
+  else if (op == "win.measure") d_->drawing.measure(m["n"], m["list"]);
 }
 void Drawn::seen(bool on) { d_->drawing.seen(on), d_->arm(); }
 

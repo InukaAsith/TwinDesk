@@ -629,7 +629,7 @@ void Window::on(const std::string &op, const Json &m, Json &out) {
     if (none_) return no();
     refuse_.push_back(std::move(no));
   }
-  if (op == "win.draw" || op == "win.image") return drawn_ ? drawn_->on(op, m) : void();
+  if (op == "win.draw" || op == "win.image" || op == "win.measure") return drawn_ ? drawn_->on(op, m) : void();
   if (op == "win.js") web([this, code = m["code"].s()] { js(code); });
   else if (op == "win.set") set(m["k"].s(), m["v"]);
   else if (op == "win.load") web([this, url = m["url"].s()] {
