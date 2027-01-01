@@ -29,4 +29,26 @@ return out)";
     }));
   };
 }
+FrontApp::Hooks wireFront(std::weak_ptr<bool> alive, host::Tools &tools, Loop &loop, std::function<Disk &()> disk, FrontApp::Hooks h) {
+  h.ask = [alive, ask = std::move(h.ask)](auto done) {
+    ask([alive, done](bool ok, const Json &m) { if (!alive.expired()) done(ok, m); });
+  };
+  h.script = [alive, &tools](const char *script, auto done) {
+    tools.run({"/usr/bin/osascript", "-e", script}, 3000, [alive, done](const std::string &why, const std::string &out) {
+      if (!alive.expired()) done(why.empty() ? out : "");
+    });
+  };
+  h.there = [alive, disk](const FrontApp::Paths &l, auto done) {
+    disk().run([alive, l, done] {
+      FrontApp::Paths there;
+      for (const auto &p : l) if (places::absolute(p) && places::taken(p)) there.push_back(p);
+      return [alive, done, there] { if (!alive.expired()) done(there); };
+    });
+  };
+  h.put = [alive, put = std::move(h.put)](const FrontApp::Paths &l, auto done) {
+    put(l, [alive, done](bool ok) { if (!alive.expired()) done(ok); });
+  };
+  h.after = [alive, &loop](int ms, auto done) { loop.after(ms, [alive, done] { if (!alive.expired()) done(); }); };
+  return h;
+}
 } // namespace td::mac

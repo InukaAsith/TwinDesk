@@ -10,7 +10,13 @@ ${CXX:-c++} $f test/appmacstop.cpp -o out/appmacstop-test -lpthread
 out/appmacstop-test
 ${CXX:-c++} $f test/appmacfiles.cpp appmacfiles.cpp -o out/appmacfiles-test
 node test/appmacfiles.js out/appmacfiles-test
+${CXX:-c++} $f test/appmacfront.cpp appmacfiles.cpp fclip.cpp -o out/appmacfront-test
+node test/appmacfront.js out/appmacfront-test
 test/mac-drop-wire.sh
+${CXX:-c++} $f test/appmachelper.cpp appmachelper.cpp helper.cpp child.cpp usbadb.cpp program.cpp places.cpp disk.cpp loop.cpp $l -o out/appmachelper-test -lcrypto -lpthread
+node test/appmachelper.js out/appmachelper-test
+${CXX:-c++} $f test/appmacsystem.cpp appmacsystem.cpp -framework IOKit -framework CoreFoundation -o out/appmacsystem-test
+node test/appmacsystem.js out/appmacsystem-test
 test/mac-drag.sh
 ${CXX:-c++} $f appmaccut.cpp test/appmaccut.cpp -o out/appmaccut-test -lpthread & cut=$!
 ${CXX:-c++} $f appmacdock.cpp test/appmacdock.cpp loop.cpp disk.cpp program.cpp $l -o out/appmacdock-test -lcrypto -lpthread & dock=$!

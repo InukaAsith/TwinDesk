@@ -1,5 +1,5 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
-// The app's microphone to and from another computer (Audio › Microphone): mic.h with what the app has around it. Linux: tdsound does it
+// The app's microphone to and from another computer (Audio › Microphone): mic.h with what the app has around it. Linux and the Mac: tdsound does it
 // (native/screen/mic.h). Windows: today's hidden page (shared/mic.html), whose web view has the echo canceller, the devices and WebRTC.
 #pragma once
 #include "apppart.h"

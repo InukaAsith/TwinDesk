@@ -4,8 +4,8 @@
 // One program for them all: it captures once, and what it plays itself stays out of that. It ends when its stdin does.
 //   told  open, close (this device's), audio.offer, audio.answer, audio.ice, audio.stop, start-send {session, label, ice}, stop-send, stop-all, volume, route
 //   told  without an id: own {outs, label} (Audio › This device: what's captured on more of its speakers too, never the default one; none: off), speakers
-//   told  {mic: …}: Audio › Microphone (mic.h, Linux); says the same way, {mic: {ready}} first
-//   told  {call: …}: a phone's call (mic.h, Linux); says the same way
+//   told  {mic: …}: Audio › Microphone (mic.h, not Windows); says the same way, {mic: {ready}} first
+//   told  {call: …}: a phone's call (mic.h, not Windows); says the same way
 //   says  own {error}, speakers {outs}; of a device {ready}, audio.offer, audio.answer, audio.ice, {receiving, sending, error, info: {outs, lat}}
 #include "../tdrtc/peer.h"
 #include "mic.h"
@@ -270,14 +270,14 @@ struct Program {
   std::unique_ptr<SoundSystem> system = SoundSystem::make([this] { loop.post([this] { changed(); }); });
   Capture capture{loop, *system};
   std::unique_ptr<Own> own;
-#ifdef __linux__
+#ifndef _WIN32
   std::unique_ptr<MicPeer> mic;
   std::unique_ptr<CallVoice> call;
 #endif
   bool tells = false; // the speakers were asked for
   explicit Program(Loop &l) : loop(l) {}
   ~Program() {
-#ifdef __linux__
+#ifndef _WIN32
     mic.reset(), call.reset();
 #endif
     own.reset(), devices.clear();
@@ -286,7 +286,7 @@ struct Program {
   void changed() {
     for (const auto &d : devices) d.second->speakers();
     if (own) own->look();
-#ifdef __linux__
+#ifndef _WIN32
     if (mic) mic->changed();
     if (call) call->changed();
 #endif
@@ -302,7 +302,7 @@ struct Program {
     Json m;
     if (!Json::parse(text, m)) return;
     const std::string id = m["id"].s();
-#ifdef __linux__
+#ifndef _WIN32
     if (m.has("mic")) {
       const auto say = [](const Json &m) { std::cout << Json{{"mic", m}}.text() << std::endl; };
       if (!mic) mic = MicPeer::make(loop, *system, say), say(Json{{"ready", true}});
