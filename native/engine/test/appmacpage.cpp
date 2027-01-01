@@ -3,6 +3,7 @@
 #include "../appmacpage.h"
 #include <cstdio>
 #include <deque>
+#include <iostream>
 
 using namespace td;
 static int bad = 0;
@@ -19,14 +20,21 @@ static std::string calls(const char *name, const char *arg, const Json &s, const
   const auto l = mac::asked(name, J(arg), s, file);
   if (!l) return "-";
   std::string o;
-  for (const auto &c : *l) o += c.name + " " + c.arg.text() + (c.second ? " " + c.second.text() : "") + ";";
+  for (const auto &c : *l) o += c.name + " " + c.arg.text() + (c.args.list().size() > 1 ? " " + c.args.at(1).text() : "") + ";";
   return o;
 }
 
-int main() {
+int main(int argc, char **) {
+  if (argc > 1) { // connect-plan.js' questions, a line each (appmacplan.js)
+    for (std::string l; std::getline(std::cin, l);) {
+      const Json q = J(l.c_str());
+      std::cout << mac::plan(q["dev"], q["address"].s(), q["pairedIds"], q["hosts"]).text() << "\n";
+    }
+    return bad != 0;
+  }
   const Json file = J(R"({"bitrateMbps":20,"streamMaxHeight":1080,"streamInput":true,"sharing":{"on":false,"audio":true,"pace":"fast","fps":0,"displayId":null},"virtual":{"enabled":true,"width":1920,"height":1080,"hiDPI":false,"hz":60},"smb":{"secret":"x","connectPc":false}})");
   const Json displays = J(R"([{"id":"1","label":"","x":0,"y":0,"w":1440,"h":900,"scale":2,"hz":60,"internal":true,"primary":true},{"id":"7","label":"TwinDesk","x":1440,"y":0,"w":1920,"h":1080,"scale":1,"hz":60,"internal":false,"primary":false}])");
-  Json s = J(R"({"device":{"id":"me","name":"Mac"},"host":{"on":true,"error":""},"session":{"id":"pc","name":"PC","os":"windows","role":"guest"},"link":{"state":"connected","rtt":3,"message":"","busy":"","address":"10.0.0.2","transport":"ip"},"kvmState":{"mode":"home","helper":""},"pairing":{"phase":"request","macName":"PC","os":"windows","code":"123456"},"guests":[{"id":"pc","name":"PC"}],"paired":{"macId":"h","macName":"Other","os":"mac","address":"10.0.0.3"},"pcScreen":{"mode":"extend","status":"live","name":"TwinDesk","width":1920,"height":1080,"stats":null,"error":""},"files":{"smb":{"mounted":null}}})");
+  Json s = J(R"({"device":{"id":"me","name":"Mac"},"host":{"on":true,"error":""},"session":{"id":"pc","name":"PC","os":"windows","role":"guest"},"link":{"state":"connected","rtt":3,"message":"","busy":"","address":"10.0.0.2","transport":"ip"},"kvmState":{"mode":"home","helper":""},"pairing":{"phase":"request","macName":"PC","os":"windows","code":"123456"},"guests":[{"id":"pc","name":"PC"}],"guest":{"status":{"state":"idle"},"pairing":null,"hosts":[{"id":"h","name":"Other","os":"mac","address":"10.0.0.3"}]},"pcScreen":{"mode":"extend","status":"live","name":"TwinDesk","width":1920,"height":1080,"stats":null,"error":""},"files":{"smb":{"mounted":null}}})");
   const Json p = mac::pageState(s, file, J(R"({"screen":"granted"})"), displays, "7", "");
   same("client", p["client"].text(), J(R"({"id":"pc","name":"PC","os":"windows","role":"guest","address":"10.0.0.2","rttMs":3,"transport":"ip"})").text());
   same("pairing", p["pairing"]["code"].text() + p["guest"]["pairing"].text(), "\"123456\"null");
@@ -43,10 +51,8 @@ int main() {
   same("mirror", calls("setDisplayMode", "\"mirror\"", p, file), R"(mac:file {"part":"virtual","values":{"enabled":false}};mac:file {"part":"sharing","values":{"displayId":1}};setPcScreen {"monitor":"1"};setPcScreenMode "mirror";)");
   same("selectDisplay", calls("selectDisplay", "1", p, file), R"(mac:file {"part":"sharing","values":{"displayId":1}};setPcScreen {"monitor":"1"};)");
   same("setVirtual", calls("setVirtual", R"({"width":99999,"hiDPI":true})", p, file), R"(mac:file {"part":"virtual","values":{"hiDPI":true,"width":3840}};mac:virtual null;)");
-  same("pairWith paired", calls("pairWith", "\"pc\"", s, file), "connectGuest \"pc\";");
-  same("pairWith host", calls("pairWith", "\"h\"", s, file), "connectAgain \"h\";");
-  same("pairWith new", calls("pairWith", "\"new\"", s, file), "pair \"new\";");
-  same("forget", calls("forget", "\"pc\"", s, file) + calls("forget", "\"h\"", s, file), "forgetGuest \"pc\";forget null;");
+  same("pairWith", calls("pairWith", "\"pc\"", s, file), "mac:connect \"pc\";");
+  same("forget", calls("forget", "\"pc\"", s, file) + calls("forget", "\"h\"", s, file), "forgetGuest \"pc\";mac:forgetHost \"h\";");
   same("openSettings", calls("openSettings", "\"rm -rf\"", s, file), "");
   same("setFiles", calls("setFiles", R"({"dragEdge":true,"reveal":false})", s, file), R"(mac:file {"part":"files","values":{"reveal":false}};setFiles {"edgeDrag":true};)");
   same("phoneCamera", calls("phoneCamera", R"({"open":true,"opts":{"show":true}})", s, file), R"(phoneCamera true {"show":true};)");
