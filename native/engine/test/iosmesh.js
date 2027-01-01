@@ -94,6 +94,7 @@ function make(o) {
   const net = Object.assign(new EventEmitter(), { askLink: (u) => { say('ask', ++w.asks, u); const n = w.asks; return new Promise((ok) => w.asking.set(n, ok)); } });
   Object.defineProperty(net, 'view', { get: () => ({ devices: env.apps.map((serial) => ({ serial, app: true })) }) });
   w.net = net;
+  load('ios-ddi.js').IosDdi.xcode = () => ''; // a Mac with Xcode has Apple's image: those are ddi()'s scenes
   w.relay = load('phone-relay.js');
   w.ios = load('ios-mesh.js').iosMesh({
     hub, iosNet: net, store: { get: () => o.links, set: (l) => say('save', l) }, dir: o.dir, onChange: () => say('change'),
