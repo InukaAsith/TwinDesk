@@ -3,7 +3,7 @@
 // administrator, the driver's settings as they leave them, what's said, and when.   node vddwin.js <program> [seed] [PCs]
 'use strict';
 const fs = require('fs'), path = require('path');
-const seed = Number(process.argv[3]) || 1, count = Number(process.argv[4]) || 400;
+const count = Number(process.argv[3]) || 400, seed = Number(process.argv[4]) || 1;
 const T = require('./pretend.js')(seed), { r, int, many, w, say, quiet } = T, pick = (...l) => T.pick(l);
 const FILE = path.join(__dirname, '../../../windows/vdd.js'), XML = 'C:\\VirtualDisplayDriver\\vdd_settings.xml';
 const J = (v) => JSON.parse(JSON.stringify(v === undefined ? null : v));
