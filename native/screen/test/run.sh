@@ -14,6 +14,7 @@ if [ "$(uname)" = Darwin ]; then ./build-mac.sh
 else
   ./build-linux.sh
   ${CXX:-c++} -std=c++17 -O1 -Wall -Wextra test/pixels.cpp -o out/pixels -lX11
+  $cc test/penx11.cpp -o out/penx11-test -lX11 -lXi -lXtst -pthread
 fi
 ids=
 for f in $eng; do $cc -c ../engine/$f.cpp -o "out/e-$f.o" & ids="$ids $!"; done
@@ -33,6 +34,7 @@ for which in tds rtc; do
   if [ "$(uname)" = Darwin ]; then node test/both.js $which out/both-test out/tdscreen || bad=1 # one screen there: ending one's capture interrupts the other's
   else node test/both.js $which out/both-test out/tdscreen $pixels & ids="$ids $!"; fi
 done
+[ -z "$pixels" ] || { xvfb-run -a out/penx11-test & ids="$ids $!"; }
 [ -z "$pixels" ] || { xvfb-run -a -s "-screen 0 1280x720x24" node ../engine/test/engine.js out/engine-app out/both-test out/tdscreen & ids="$ids $!"; }
 # With today's app: ELECTRON=<path to electron>, on Linux.
 [ -z "$ELECTRON" ] || [ -z "$pixels" ] || { node test/today.js "$ELECTRON" out/both-test out/tdscreen $pixels & ids="$ids $!"; }

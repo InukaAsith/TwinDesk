@@ -193,14 +193,14 @@ Json PluginWindows::displays() const { // a Mac's notch is asked of its helper (
   return l;
 }
 
-Json PluginWindows::near(const Json &p) const {
+Json PluginWindows::nearest(const Json &p) const {
   Json best;
   double least = 1e18;
   for (const Json &d : h_.system()["displays"].list()) {
     const Json &b = d["bounds"];
     const double x = p["x"].num(), y = p["y"].num(), l = b["x"].num(), t = b["y"].num(), r = l + b["width"].num(), e = t + b["height"].num();
-    const double far = std::hypot(std::max({l - x, 0., x - r + 1}), std::max({t - y, 0., y - e + 1}));
-    if (far < least) least = far, best = d;
+    const double away = std::hypot(std::max({l - x, 0., x - r + 1}), std::max({t - y, 0., y - e + 1}));
+    if (away < least) least = away, best = d;
   }
   return best ? best : Json{{"bounds", rect(0, 0, 1280, 720)}, {"workArea", rect(0, 0, 1280, 720)}};
 }
@@ -212,7 +212,7 @@ Pages::Box PluginWindows::at(const One &x, const Json &pointer) const {
   if (!edge(a)) return {num(a["x"], -100000, 100000, 0), num(a["y"], -100000, 100000, 0), w, h};
   Json b;
   if (!x.on.empty()) for (const Json &d : h_.system()["displays"].list()) if (js::str(d["id"]) == x.on) b = d["bounds"];
-  if (!b) b = near(pointer)["bounds"];
+  if (!b) b = nearest(pointer)["bounds"];
   const std::string &e = a.s();
   const int bx = b["x"].i(), by = b["y"].i(), bw = b["width"].i(), bh = b["height"].i();
   return {ends(e, "left") ? bx : ends(e, "right") ? bx + bw - w : bx + int(std::floor((bw - w) / 2. + .5)),
@@ -246,7 +246,7 @@ void PluginWindows::open(const std::string &id, int n, const Json &o, std::funct
     x->w = num(o["width"], x->floats ? 1 : 120, 4000, 600), x->h = num(o["height"], x->floats ? 1 : 60, 3000, 420);
     x->where = x->placed ? a : Json(), x->on = o["display"] ? js::str(o["display"]) : "";
     Pages::Want w = sandbox(id, o["html"].s());
-    const Json area = near(pointer)["workArea"];
+    const Json area = nearest(pointer)["workArea"];
     const int aw = area["width"].i(), ah = area["height"].i();
     if (x->placed) w.at = at(*x, pointer);
     else if (o["corner"].is(true)) w.at = {area["x"].i() + std::max(0, aw - x->w - 16), area["y"].i() + std::max(0, ah - x->h - 16), x->w, x->h};
@@ -291,7 +291,7 @@ void PluginWindows::act(const std::string &id, const Json &m) {
     if (x->o["center"].is(true) && !x->shown) return cursor([this, me = std::weak_ptr<One>(x)](const Json &p) {
       const auto x = me.lock();
       if (!x || !x->win || !x->want) return;
-      const Json w = near(p)["workArea"];
+      const Json w = nearest(p)["workArea"];
       x->win->place({w["x"].i() + std::max(0, w["width"].i() - x->w) / 2, w["y"].i() + std::max(0, w["height"].i() - x->h) / 2, x->w, x->h});
       appear(x);
     });

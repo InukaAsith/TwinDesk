@@ -22,7 +22,7 @@ const started = [], start = (cmd, args, env = {}, stdio = 'ignore') => { const c
   const now = Date.now(), pulse = { PULSE_SERVER: `unix:${home}/pulse`, PULSE_RUNTIME_PATH: path.join(home, 'run'), DBUS_SESSION_BUS_ADDRESS: 'unix:path=/nowhere' };
   write('paired.json', [{ id: ID, name: 'Pixel', os: 'android', tokenHash: crypto.createHash('sha256').update(TOKEN).digest('hex'), pairedAt: now, lastSeen: now }]);
   if (several) write('multi.json', { on: true });
-  write('settings.json', { rev: 99, app: { tcpPort: PORT, udpPort: PORT + 1 }, updates: { auto: false }, files: { receivedFolder: into }, modules: { off: ['deck'] } });
+  write('settings.json', { rev: 99, app: { tcpPort: PORT, udpPort: PORT + 1, onePort: true, inputProtocol: 'tcp' }, updates: { auto: false }, files: { receivedFolder: into }, modules: { off: ['deck'] } });
   start('pulseaudio', ['-n', '--daemonize=no', '--exit-idle-time=-1', '--use-pid-file=no', '--disable-shm=yes', '-L', `module-native-protocol-unix socket=${home}/pulse auth-anonymous=1`,
     '-L', 'module-null-sink sink_name=spk rate=48000 sink_properties=device.description=Speakers', '-L', 'module-null-sink sink_name=hdmi rate=48000 sink_properties=device.description=HDMI'], pulse);
   const pactl = (...a) => cp.spawnSync('pactl', a, { env: { ...process.env, ...pulse }, encoding: 'utf8' });
@@ -50,8 +50,12 @@ const started = [], start = (cmd, args, env = {}, stdio = 'ignore') => { const c
     await w.up();
     ws = await until('a connection', () => new Promise((ok) => { const s = new WebSocket(`wss://127.0.0.1:${PORT}`); s.onopen = () => ok(s); s.onerror = () => ok(null); }));
     ws.onmessage = (e) => { const m = JSON.parse(e.data); heard.push(m); if (m.t === 'ping') send({ t: 'pong', ts: m.ts }); };
-    send({ t: 'hello', v: 1, id: ID, name: 'Pixel', os: 'android', token: TOKEN });
+    send({ t: 'hello', v: 1, id: ID, name: 'Pixel', os: 'android', token: TOKEN, fx: 1, fx2: 1 });
     await until('welcomed', () => heard.some((m) => m.t === 'welcome'));
+    await step('everything through one port', async () => {
+      const m = heard.find((x) => x.t === 'welcome');
+      if (!m.one || !m.one.u || !m.one.p || m.fx2 || m.il || w.state.ports.one !== true || !Array.isArray(m.lan)) throw new Error(JSON.stringify([m, w.state.ports]));
+    });
     await step('the modules: off at start, and the switches', async () => {
       const m = () => w.state.modules;
       if (JSON.stringify([m().off, m().atStart]) !== '[["deck"],["deck"]]') throw new Error(JSON.stringify(m()));

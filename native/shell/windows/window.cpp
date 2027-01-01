@@ -1,4 +1,5 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
+#include "plugin.h"
 #include "shelfwindow.h"
 #include "window.h"
 #include <algorithm>
@@ -8,6 +9,8 @@
 #include <shellapi.h>
 #include <shlobj.h>
 #include <shobjidl.h>
+#include <shlwapi.h>
+#include <thread>
 #include <windowsx.h>
 
 namespace td {
@@ -45,13 +48,45 @@ struct Text { // one Windows allocates for us
   std::string str() const { return s ? narrow(s) : ""; }
 };
 
-class Options final : public ICoreWebView2EnvironmentOptions {
+HRESULT give(LPWSTR *v, const wchar_t *s) {
+  const size_t n = (wcslen(s) + 1) * sizeof(wchar_t);
+  if (!(*v = static_cast<wchar_t *>(CoTaskMemAlloc(n)))) return E_OUTOFMEMORY;
+  return memcpy(*v, s, n), S_OK;
+}
+
+// What a plugin streams to its page (td-stream://<plugin>/…): an address of our own, that made() answers.
+class Scheme final : public ICoreWebView2CustomSchemeRegistration {
 public:
   HRESULT STDMETHODCALLTYPE QueryInterface(REFIID id, void **to) override {
     if (!to) return E_POINTER;
+    if (id != __uuidof(IUnknown) && id != __uuidof(ICoreWebView2CustomSchemeRegistration)) return *to = nullptr, E_NOINTERFACE;
+    return *to = static_cast<ICoreWebView2CustomSchemeRegistration *>(this), S_OK;
+  }
+  ULONG STDMETHODCALLTYPE AddRef() override { return 1; } // a static one
+  ULONG STDMETHODCALLTYPE Release() override { return 1; }
+  HRESULT STDMETHODCALLTYPE get_SchemeName(LPWSTR *v) override { return give(v, L"td-stream"); }
+  HRESULT STDMETHODCALLTYPE get_TreatAsSecure(BOOL *v) override { return *v = TRUE, S_OK; }
+  HRESULT STDMETHODCALLTYPE put_TreatAsSecure(BOOL) override { return S_OK; }
+  HRESULT STDMETHODCALLTYPE GetAllowedOrigins(UINT32 *n, LPWSTR **l) override { return *n = 0, *l = nullptr, S_OK; } // pictures only, as today
+  HRESULT STDMETHODCALLTYPE SetAllowedOrigins(UINT32, LPCWSTR *) override { return S_OK; }
+  HRESULT STDMETHODCALLTYPE get_HasAuthorityComponent(BOOL *v) override { return *v = TRUE, S_OK; }
+  HRESULT STDMETHODCALLTYPE put_HasAuthorityComponent(BOOL) override { return S_OK; }
+};
+
+class Options final : public ICoreWebView2EnvironmentOptions, public ICoreWebView2EnvironmentOptions4 {
+public:
+  HRESULT STDMETHODCALLTYPE QueryInterface(REFIID id, void **to) override {
+    if (!to) return E_POINTER;
+    if (id == __uuidof(ICoreWebView2EnvironmentOptions4)) return *to = static_cast<ICoreWebView2EnvironmentOptions4 *>(this), S_OK;
     if (id != __uuidof(IUnknown) && id != __uuidof(ICoreWebView2EnvironmentOptions)) return *to = nullptr, E_NOINTERFACE;
     return *to = static_cast<ICoreWebView2EnvironmentOptions *>(this), S_OK;
   }
+  HRESULT STDMETHODCALLTYPE GetCustomSchemeRegistrations(UINT32 *n, ICoreWebView2CustomSchemeRegistration ***l) override {
+    static Scheme ours;
+    if (!(*l = static_cast<ICoreWebView2CustomSchemeRegistration **>(CoTaskMemAlloc(sizeof **l)))) return E_OUTOFMEMORY;
+    return **l = &ours, *n = 1, S_OK;
+  }
+  HRESULT STDMETHODCALLTYPE SetCustomSchemeRegistrations(UINT32, ICoreWebView2CustomSchemeRegistration **) override { return S_OK; }
   ULONG STDMETHODCALLTYPE AddRef() override { return 1; } // a static one
   ULONG STDMETHODCALLTYPE Release() override { return 1; }
   HRESULT STDMETHODCALLTYPE get_AdditionalBrowserArguments(LPWSTR *v) override {
@@ -71,13 +106,6 @@ public:
   HRESULT STDMETHODCALLTYPE put_TargetCompatibleBrowserVersion(LPCWSTR) override { return S_OK; }
   HRESULT STDMETHODCALLTYPE get_AllowSingleSignOnUsingOSPrimaryAccount(BOOL *v) override { return *v = FALSE, S_OK; }
   HRESULT STDMETHODCALLTYPE put_AllowSingleSignOnUsingOSPrimaryAccount(BOOL) override { return S_OK; }
-
-private:
-  static HRESULT give(LPWSTR *v, const wchar_t *s) {
-    const size_t n = (wcslen(s) + 1) * sizeof(wchar_t);
-    if (!(*v = static_cast<wchar_t *>(CoTaskMemAlloc(n)))) return E_OUTOFMEMORY;
-    return memcpy(*v, s, n), S_OK;
-  }
 };
 
 // The web views' browser: one for all windows, there from the first one on.
@@ -147,13 +175,21 @@ Window::Window(Shell &s, const Json &o) : shell_(s), made_(o), id_(o["id"].i()),
     return RegisterClassExW(&c) != 0;
   }();
   (void)once;
-  transparent_ = o["transparent"].yes(), resizable_ = o["resizable"].yes(), framed_ = o["frame"].yes();
-  thick_ = framed_ || !transparent_;
+  const HWND in = o["within"].i() ? shell_.hwnd(o["within"]) : nullptr;
+  within_ = o["within"].i();
+  transparent_ = o["transparent"].yes(), resizable_ = o["resizable"].yes() && !within_, framed_ = o["frame"].yes() && !within_;
+  thick_ = !within_ && (framed_ || !transparent_), may_ = o["full"].yes();
   plugin_ = o["partition"].s().rfind("plugin-", 0) == 0, throttle_ = o["throttle"].yes();
   back_ = colour(o["background"].s());
   minW_ = o["min"].at(0).i(), minH_ = o["min"].at(1).i(), maxW_ = o["max"].at(0).i(), maxH_ = o["max"].at(1).i();
   at_ = {o["x"].i(), o["y"].i(), std::max(1, o["width"].i()), std::max(1, o["height"].i())};
   skip_ = o["skipTaskbar"].yes();
+  if (within_) { // over the page of another
+    if (in) win_ = CreateWindowExW(0, kClass, L"", WS_CHILD | WS_CLIPSIBLINGS | WS_CLIPCHILDREN, 0, 0, 1, 1, in, nullptr, GetModuleHandleW(nullptr), this);
+    if (win_) place(at_, true, true), make();
+    else none_ = true;
+    return;
+  }
 
   // Without the system's frame it's still an ordinary window (it snaps, has a shadow and edges): said() takes the title bar off.
   DWORD style = thick_ ? WS_CAPTION | WS_SYSMENU | WS_THICKFRAME : WS_POPUP;
@@ -220,6 +256,12 @@ RECT Window::outer(const Rect &r) const {
 }
 void Window::place(const Rect &r, bool move, bool size) {
   at_ = r;
+  if (within_) { // in that page's points
+    const double scale = GetDpiForWindow(win_) / 96.0;
+    const auto px = [scale](int v) { return int(std::lround(v * scale)); };
+    SetWindowPos(win_, HWND_TOP, px(r.x), px(r.y), px(r.x + r.width) - px(r.x), px(r.y + r.height) - px(r.y), SWP_NOACTIVATE);
+    return;
+  }
   const RECT p = outer(r);
   placing_ = true; // its size is ours to say, on a display with another scale too
   SetWindowPos(win_, nullptr, p.left, p.top, p.right - p.left, p.bottom - p.top, SWP_NOZORDER | SWP_NOACTIVATE | SWP_NOOWNERZORDER | (move ? 0 : SWP_NOMOVE) | (size ? 0 : SWP_NOSIZE));
@@ -312,6 +354,7 @@ LRESULT Window::said(UINT m, WPARAM a, LPARAM b) {
   case WM_WINDOWPOSCHANGED: {
     const LRESULT r = DefWindowProcW(win_, m, a, b);
     if (ctl_) ctl_->NotifyParentWindowPositionChanged();
+    if (!within_) for (const auto &[n, w] : shell_.windows) if (w && w->within_ == id_ && w->ctl_) w->ctl_->NotifyParentWindowPositionChanged();
     if (!placing_) state();
     return r;
   }
@@ -320,6 +363,9 @@ LRESULT Window::said(UINT m, WPARAM a, LPARAM b) {
       const RECT &r = *reinterpret_cast<RECT *>(b);
       SetWindowPos(win_, nullptr, r.left, r.top, r.right - r.left, r.bottom - r.top, SWP_NOZORDER | SWP_NOACTIVATE);
     }
+    return 0;
+  case WM_DPICHANGED_AFTERPARENT: // the window it lies in was
+    if (within_) place(at_, true, true);
     return 0;
   case WM_ACTIVATE:
     focused_ = LOWORD(a) != WA_INACTIVE;
@@ -353,7 +399,7 @@ Json Window::told() const {
 }
 
 void Window::state() {
-  if (!win_ || !shown_) return;
+  if (!win_ || !shown_ || within_) return;
   RECT o, c;
   GetWindowRect(win_, &o);
   GetClientRect(win_, &c);
@@ -371,6 +417,12 @@ void Window::state() {
 }
 
 void Window::show(bool on, bool focus) {
+  if (within_) {
+    shown_ = on, hid_ = !on;
+    if (on) place(at_, true, true);
+    ShowWindow(win_, on ? SW_SHOWNA : SW_HIDE);
+    return visible();
+  }
   if (!on) {
     shown_ = false, hid_ = true, last_.clear();
     ShowWindow(win_, SW_HIDE);
@@ -429,6 +481,7 @@ void Window::fullscreen(bool on) {
     SetWindowLongPtrW(win_, GWL_STYLE, (beforeStyle_ & ~LONG_PTR(WS_CAPTION | WS_THICKFRAME | WS_MAXIMIZE)) | WS_POPUP);
     SetWindowPos(win_, nullptr, i.rcMonitor.left, i.rcMonitor.top, i.rcMonitor.right - i.rcMonitor.left, i.rcMonitor.bottom - i.rcMonitor.top, SWP_NOZORDER | SWP_FRAMECHANGED | SWP_NOOWNERZORDER | SWP_NOACTIVATE);
   } else {
+    if (ready_ && std::exchange(filled_, false)) js("document.fullscreenElement&&document.exitFullscreen()");
     full_ = false, placing_ = true;
     SetWindowLongPtrW(win_, GWL_STYLE, (beforeStyle_ & ~LONG_PTR(WS_VISIBLE)) | (shown_ ? WS_VISIBLE : 0));
     if (!shown_) before_.showCmd = SW_HIDE;
@@ -452,6 +505,10 @@ void Window::themed() {
 }
 
 void Window::set(const std::string &k, const Json &v) {
+  if (within_) { // the window it lies in has the rest
+    if (k == "bounds") place({v["x"].i(), v["y"].i(), std::max(1, v["width"].i()), std::max(1, v["height"].i())}, true, true);
+    return;
+  }
   if (k == "bounds") {
     if (max_ || full_) { // one that's moved is an ordinary one again
       if (full_) fullscreen(false);
@@ -555,6 +612,7 @@ void Window::on(const std::string &op, const Json &m, Json &out) {
   });
   else if (op == "win.tools") web([this] { web_->OpenDevToolsWindow(); });
   else if (op == "win.show") show(m["on"].yes(), m["focus"].yes());
+  else if (op == "win.focus" && within_) SetFocus(win_);
   else if (op == "win.focus") SetForegroundWindow(win_), SetFocus(win_);
   else if (op == "win.blur") { if (GetForegroundWindow() == win_) if (const HWND next = GetNextWindow(win_, GW_HWNDNEXT)) SetForegroundWindow(next); }
   else if (op == "win.raise") SetWindowPos(win_, HWND_TOP, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
@@ -694,6 +752,16 @@ void Window::made(ICoreWebView2Controller *c) {
   }).Get(), &t);
   if (ComPtr<ICoreWebView2_27> x; plugin_ && SUCCEEDED(web_.As(&x)))
     x->add_ScreenCaptureStarting(call<ICoreWebView2ScreenCaptureStartingEventHandler, ICoreWebView2 *, ICoreWebView2ScreenCaptureStartingEventArgs *>([](ICoreWebView2 *, ICoreWebView2ScreenCaptureStartingEventArgs *a) { a->put_Cancel(TRUE); }).Get(), &t);
+  // What of a page fills the screen takes its window along; a plugin's only where that's allowed.
+  web_->add_ContainsFullScreenElementChanged(call<ICoreWebView2ContainsFullScreenElementChangedEventHandler, ICoreWebView2 *, IUnknown *>([this](ICoreWebView2 *w, IUnknown *) {
+    BOOL on = FALSE;
+    w->get_ContainsFullScreenElement(&on);
+    if (on && (plugin_ ? !may_ || within_ : false)) return js("document.exitFullscreen()");
+    if (on ? full_ : !std::exchange(filled_, false)) return; // it was full by itself
+    filled_ = on != FALSE;
+    fullscreen(on != FALSE);
+  }).Get(), &t);
+  if (!made_["root"].s().empty()) shut();
   web_->add_DocumentTitleChanged(call<ICoreWebView2DocumentTitleChangedEventHandler, ICoreWebView2 *, IUnknown *>([this](ICoreWebView2 *w, IUnknown *) {
     Text x;
     w->get_DocumentTitle(&x);
@@ -728,6 +796,51 @@ void Window::made(ICoreWebView2Controller *c) {
   themed(), fit(), visible();
 }
 
+// A plugin's page: only files of its own folder load, nothing from the network but what its plugin streams to it.
+void Window::shut() {
+  ComPtr<ICoreWebView2_22> w;
+  if (SUCCEEDED(web_.As(&w))) w->AddWebResourceRequestedFilterWithRequestSourceKinds(L"*", COREWEBVIEW2_WEB_RESOURCE_CONTEXT_ALL, COREWEBVIEW2_WEB_RESOURCE_REQUEST_SOURCE_KINDS_ALL);
+  else web_->AddWebResourceRequestedFilter(L"*", COREWEBVIEW2_WEB_RESOURCE_CONTEXT_ALL);
+  EventRegistrationToken t;
+  web_->add_WebResourceRequested(call<ICoreWebView2WebResourceRequestedEventHandler, ICoreWebView2 *, ICoreWebView2WebResourceRequestedEventArgs *>([this](ICoreWebView2 *, ICoreWebView2WebResourceRequestedEventArgs *a) {
+    ComPtr<ICoreWebView2WebResourceRequest> r;
+    COREWEBVIEW2_WEB_RESOURCE_CONTEXT what = COREWEBVIEW2_WEB_RESOURCE_CONTEXT_ALL;
+    Text to;
+    if (SUCCEEDED(a->get_Request(&r))) r->get_Uri(&to);
+    a->get_ResourceContext(&what);
+    const std::string url = to.str(), &stream = made_["stream"].s(), own = "td-stream://" + made_["partition"].s().substr(7) + "/";
+    const auto answer = [](ICoreWebView2WebResourceRequestedEventArgs *on, int status, const std::string &headers, const std::string &body) {
+      ComPtr<IStream> s;
+      ComPtr<ICoreWebView2WebResourceResponse> x;
+      if (!body.empty()) s.Attach(SHCreateMemStream(reinterpret_cast<const BYTE *>(body.data()), UINT(body.size())));
+      if (gBrowser && SUCCEEDED(gBrowser->CreateWebResourceResponse(s.Get(), status, status < 300 ? L"OK" : L"No", wide(headers).c_str(), &x))) on->put_Response(x.Get());
+    };
+    if (plugin::inside(url, made_["root"].s())) {
+      if (what != COREWEBVIEW2_WEB_RESOURCE_CONTEXT_DOCUMENT) return;
+      const std::string html = plugin::page(url, stream);
+      return answer(a, html.empty() ? 404 : 200, "Content-Type: text/html", html);
+    }
+    if (url.rfind("data:", 0) == 0 || url.rfind("blob:", 0) == 0 || (!stream.empty() && url.rfind(stream, 0) == 0)) return;
+    if (stream.empty() || url.rfind(own, 0) != 0) return answer(a, 403, "", "");
+    // A picture (page/bridge.js gives a song or a film the real address). Not while everything else waits for it.
+    ComPtr<ICoreWebView2HttpRequestHeaders> h;
+    Text range;
+    if (SUCCEEDED(r->get_Headers(&h))) h->GetHeader(L"Range", &range);
+    ComPtr<ICoreWebView2Deferral> later;
+    if (FAILED(a->GetDeferral(&later))) return answer(a, 502, "", "");
+    std::thread([&shell = shell_, alive = std::weak_ptr<bool>(alive_), answer, on = ComPtr<ICoreWebView2WebResourceRequestedEventArgs>(a), later, from = stream + url.substr(own.size()), part = range.str()]() mutable {
+      auto g = std::make_shared<plugin::Got>(plugin::fetch(from, part));
+      // Everything of the browser's is let go of where it was made.
+      shell.post([alive = std::move(alive), answer, on = std::move(on), later = std::move(later), g] {
+        const auto is = alive.lock();
+        if (!is || !*is) return;
+        answer(on.Get(), g->status ? g->status : 502, g->headers, g->body);
+        later->Complete();
+      });
+    }).detach();
+  }).Get(), &t);
+}
+
 void Window::ready() {
   ready_ = !none_;
   const auto l = std::move(none_ ? refuse_ : waiting_);
@@ -753,6 +866,7 @@ void Window::message(const std::string &s) {
   const std::string m = s.substr(token_.size());
   // The window's own: at once, while the button is down.
   if (m == "[\"move\"]" || m.compare(0, 8, "[\"size\",") == 0) {
+    if (within_) return;
     if (!(GetAsyncKeyState(GetSystemMetrics(SM_SWAPBUTTON) ? VK_RBUTTON : VK_LBUTTON) & 0x8000)) return;
     WPARAM where = HTCAPTION;
     if (m[2] == 's') {

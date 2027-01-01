@@ -135,6 +135,20 @@ std::vector<std::string> Ifaces::rank(const std::vector<Iface> &l, const std::st
   for (const Iface &i : s) o.push_back(i.address);
   return o;
 }
+std::vector<std::string> Ifaces::rankWindows(const std::vector<Iface> &l, const std::string &peer) {
+  const auto low = [](std::string s) { return std::transform(s.begin(), s.end(), s.begin(), [](unsigned char c) { return char(c > 64 && c < 91 ? c + 32 : c); }), s; };
+  const auto rank = [&](const Iface &i) {
+    if (isIPv4(peer) && sameNet(i, peer)) return 0;
+    const std::string n = low(i.name);
+    for (const char *x : {"vethernet", "hyper-v", "wsl", "virtualbox", "vmware", "loopback", "tun", "tap", "vpn", "wireguard", "tailscale", "zerotier", "npcap", "bluetooth"}) if (n.find(x) != n.npos) return 4;
+    return n.rfind("ethernet", 0) == 0 ? 1 : n.rfind("wifi", 0) == 0 || n.rfind("wi-fi", 0) == 0 ? 2 : 3;
+  };
+  std::vector<Iface> s = l;
+  std::stable_sort(s.begin(), s.end(), [&](const Iface &a, const Iface &b) { return rank(a) < rank(b); });
+  std::vector<std::string> o;
+  for (const Iface &i : s) o.push_back(i.address);
+  return o;
+}
 Json Ifaces::choices(const std::vector<Iface> &l) {
   Json o = Json::List{};
   std::set<std::string> seen;

@@ -4,12 +4,16 @@
 // wireless debugging (nativescreen.h), and what it says of itself. An iPhone's screen and microphone go through it too.
 #pragma once
 #include "androidfull.h"
+#include "appphone.h"
 #include "apppart.h"
+#include "disk.h"
 #include "http.h"
 #include "iosusb.h"
 #include "mirrorsave.h"
 #include "phonebridge.h"
+#include "phonekey.h"
 #include "phonehub.h"
+#include "phonemanage.h"
 #include "phonepicture.h"
 #include "phoneshow.h"
 #include <atomic>
@@ -32,11 +36,18 @@ public:
     std::function<void(std::function<void()>)> input;      // on input's thread; dropped when that's over
     std::function<bool()> vcam;                            // the virtual camera is ready
     std::function<std::string(const std::string &id)> wired; // its serial on the USB cable its session goes through, or ""
+    std::function<std::weak_ptr<AppPhone::Tray>(AppPhone::Tray::Window)> tray; // the strip of files of one of its windows
     std::string version;
+    std::string self; // this computer's id
     // Several devices (iosmesh.h, androidrelay.h). May be missing.
     std::function<Json(const std::string &phone)> cable; // whose cable a phone is on: {relay: {host, id, os}} or {udid, control}
     std::function<void(const std::string &udid)> usbScreen; // its window opens here: there's one stream for each
     std::function<void(const char *what, int win, const Json &)> plugins; // for plugins' layers over its windows: windows, size, loaded, said {key, m}
+    std::function<std::string(const std::string &)> text; // in the page's language
+    std::function<void(const Json &)> manages; // settings.phone.manageApps is this now
+    std::function<Disk &()> disk;
+    std::vector<std::string> launcher; // Windows: what opens TwinDesk, for a shortcut or the taskbar
+    std::string menu;                  // … and Start › TwinDesk Apps, its folder
     std::function<std::shared_ptr<PhoneShow>(const Json &relay, PhoneViews::ShowHooks, ShowTo)> relay; // a RelayScreen, always. Its pictures are handed on from the main thread
   };
   // Adb is one for every phone.
@@ -73,7 +84,7 @@ public:
   bool asked(const HttpServer::AskedPtr &a) const; // … and it's this one's
 
   bool call(const std::string &name, const Json &args); // what the page asks for
-  bool waits(const std::string &name, const std::function<void(const Json &)> &answer);
+  bool waits(const std::string &name, const Json &a, const std::function<void(const Json &)> &answer);
   void notified(const Json &m); // a notification of its was clicked: {app, appName}
   Json view(Json o) const; // the phone's part of the page's state
   Json brief(Json o) const; // a line of it, for a list of phones
@@ -122,8 +133,15 @@ private:
   void installNext();
   void qrCode(bool on);
   bool rail(int id, const Json &m);
+  void tray(int id, const Json &m);
   MirrorSave &keeps();
   void popup(const char *kind, const Json &text) { h_.popup(kind, text); }
+  // Windows: a phone's app on its own in the taskbar and in Start, which open it
+  Json app(const std::string &key) const;
+  Json start(const std::string &key) const; // {target, args}
+  void icon(const std::string &key, std::function<void(const std::string &file)> then, std::function<void()> first = {});
+  void details(Window &w, const std::string &key, const std::string &name);
+  void pin(const std::string &key, const std::string &name);
 
   const AppPart p_;
   const Hooks h_;
@@ -131,17 +149,19 @@ private:
   Adb *const adb_;
   AdbUse *const use_;
   NativeScreens natives_;
+  std::unique_ptr<PhoneKey> finger_; // Windows Hello opens it
   std::unique_ptr<PhoneBridge> bridge_;
   std::unique_ptr<PhoneViews> views_;
   std::unique_ptr<AdbQr> code_;
   Json qrState_;
   std::map<int, Window *> windows_;
+  std::map<int, std::weak_ptr<AppPhone::Tray>> trays_;
   std::shared_ptr<Hand> hand_; // input's thread's
   std::map<int, std::string> using_; // the control sessions' phones
   PhoneKvm::State state_;
   int session_ = 0;
   bool drivable_ = false;
-  Json info_, state0_, apps_ = Json::List{}, profiles_ = Json::List{}; // state0_: adb.state
+  Json info_, state0_, apps_ = Json::List{}, profiles_ = Json::List{}, users_ = Json::List{}; // state0_: adb.state
   std::string wallpaper_, of_;
   int assets_ = 0;
   std::unique_ptr<AndroidFull> full_;
@@ -152,6 +172,8 @@ private:
     size_t total = 0, done = 0;
     bool on = false;
   } apks_;
+  std::vector<std::function<void()>> profiled_; // who asked for the profiles' apps
+  std::unique_ptr<PhoneManage> manage_;
   std::shared_ptr<bool> alive_ = std::make_shared<bool>(true);
 };
 

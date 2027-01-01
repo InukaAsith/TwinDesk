@@ -66,7 +66,7 @@ public:
 
   void onePort() { one_ = std::make_unique<OnePort>(web_); } // everything through this port: before listen()
   void listen();
-  void take(int fd) { web_.take(fd); } // one this computer made (a phone that lets computers connect): TLS comes next on it
+  void take(int fd) { web_.take(fd); } // a connection our own relay brought (relay.h)
   void send(const Ctx &c, const Json &m) override;
   void sendToClient(const Json &m) { send(current, m); }
   void fail(const Ctx &c, const std::string &code, const std::string &message) override;

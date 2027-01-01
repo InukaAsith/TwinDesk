@@ -25,6 +25,8 @@ struct Args {
   }
 };
 
+inline std::function<void(View &)> onView; // tests: the window, once it's made
+
 // page(n): draws the n-th step of something moving, and takes about a frame's time.
 template <class PageFn> int measure(const Args &a, ShareOptions o, PageFn page) {
   struct Seen {
@@ -35,6 +37,7 @@ template <class PageFn> int measure(const Args &a, ShareOptions o, PageFn page) 
     tds *rx = nullptr;
   } seen;
   seen.view = View::make(a.window, "TdStream");
+  if (onView) onView(*seen.view);
   seen.view->decoded = [&](uint32_t at, int w, int h) {
     const double ms = double(uint32_t(clockUs()) - at) / 1000;
     std::lock_guard<std::mutex> l(seen.m);

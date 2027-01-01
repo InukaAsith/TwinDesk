@@ -24,6 +24,7 @@ FullKvmHelper::FullKvmHelper(Loop &loop, Options o, std::unique_ptr<SvcLink> svc
     log_("[fullkvm] the service has the mouse and keyboard (" + where + ")");
     quiet();
     strip([](Json &s) { s.set("on", true), s.set("capturing", false), s.set("back", Json::List{}); });
+    tell();
     Helper::ready(); // the config and the screens go again: to the service now
   };
   svc_->onEvent = [this](const std::string &name, const Json &m) {
@@ -38,7 +39,9 @@ FullKvmHelper::FullKvmHelper(Loop &loop, Options o, std::unique_ptr<SvcLink> svc
     else if (name == "captureEnded") strip([](Json &s) { s.set("capturing", false); });
     Helper::event(name, m);
   };
+  svc_->onVersion = [this] { tell(); };
   svc_->onExit = [this] {
+    tell();
     log_("[fullkvm] the service let go: our own helper again");
     strip([](Json &s) { s.set("on", false); });
     ownRunning() ? Helper::ready() : exit();

@@ -84,7 +84,7 @@ AppPhone::AppPhone(AppPart part, Board &board, AppCallWin &window, std::string &
   o.send = p_.tell;
   o.followDnd = [this] { return p_.settings()["notifs"]["followDnd"].yes(); };
   o.save = [this] { p_.keep("hub", s_); };
-  o.change = [this] { popup(), p_.push(); };
+  o.change = [this] { popup(), trays(), p_.push(); };
   o.data = h_.page;
   o.call = [this](const Json &c, const Json &) { popup(), h_.call(c), h_.called(); };
   o.asked = [this](const PhoneHub::Peer &) { h_.asked(); };
@@ -130,6 +130,7 @@ AppPhone::AppPhone(AppPart part, Board &board, AppCallWin &window, std::string &
 }
 AppPhone::~AppPhone() {
   alive_.reset();
+  trays_.clear(); // their copies go now
   hub_.reset(); // its parts end with it, and still ask the rest
 }
 
@@ -215,26 +216,57 @@ void AppPhone::expect(const std::string &batch, const std::string &dir, std::fun
   h_.expect(batch, e);
 }
 
-// Dragged off Photos or Phone Files, and videos played there.
-std::unique_ptr<PhoneHub::Out> AppPhone::out() {
-  PhoneOut::Hooks o;
+// The phone, and the files that come quietly.
+template <class H> void AppPhone::common(H &o) {
   o.peer = [this] { return here_; }, o.ble = [this] { return ble(); };
   o.on = [this](const char *what) { return s_[what].yes(); };
   o.state = [this] { return hub_ ? hub_->state() : Json(); };
   o.send = p_.tell, o.uuid = Outbox::uuid;
   o.expect = [this](const std::string &batch, const std::string &dir, std::function<void(bool, const std::vector<std::string> &)> done) { expect(batch, dir, std::move(done)); };
   o.progress = h_.progress, o.stopBatch = h_.stopBatch;
+}
+
+std::weak_ptr<AppPhone::Tray> AppPhone::tray(Tray::Window w) {
+  const auto t = std::make_shared<Tray>();
+  const std::weak_ptr<Tray> me = t;
+  PhoneTray::Hooks o;
+  common(o);
+  std::error_code e;
+  o.root = (fs::temp_directory_path(e) / "TwinDesk Tray").u8string();
+  o.recent = [this, device = w.device] { return h_.recent(device()); };
+  o.show = [me, show = std::move(w.show)](const Json &m) { if (const auto x = me.lock(); x && !x->shut_) show(m); };
+  o.drag = [this, me, id = std::move(w.id)](const std::string &file, const std::string &thumb) {
+    const auto x = me.lock();
+    if (x) drag({file}, thumb, id(), [me, up = x->ups_] { const auto y = me.lock(); return y && !y->shut_ && y->ups_ == up; });
+  };
+  o.act = [this](const Json &r) { act(r); };
+  o.device = std::move(w.device), o.adb = std::move(w.adb), o.pull = std::move(w.pull);
+  o.tap = [this](std::function<bool(const Json &)> fn) { return hub_->tap(std::move(fn)); };
+  o.untap = [this](int n) { if (hub_) hub_->untap(n); };
+  o.number = [] { return int(1e9 + double(std::stoul(randomHex(4), nullptr, 16)) / 4294967296.0 * 1e9); };
+  o.gone = [this, me] {
+    p_.loop.post([this, me, alive = std::weak_ptr<bool>(alive_)] { if (alive.lock()) trays_.erase(std::remove(trays_.begin(), trays_.end(), me.lock()), trays_.end()); });
+  };
+  t->it_ = std::make_unique<PhoneTray>(p_.loop, &p_.loop, std::move(o));
+  trays_.push_back(t);
+  return t;
+}
+
+// Dragged off Photos or Phone Files, and videos played there.
+std::unique_ptr<PhoneHub::Out> AppPhone::out() {
+  PhoneOut::Hooks o;
+  common(o);
   std::error_code e;
   o.root = (fs::temp_directory_path(e) / "TwinDesk Pages").u8string(); // its name is known to ui-pfiles.js too
   o.data = h_.page;
-  o.drag = [this](const std::vector<std::string> &files, const std::string &thumb) { drag(files, thumb); };
+  o.drag = [this](const std::vector<std::string> &files, const std::string &thumb) { drag(files, thumb, h_.window(), [this, up = ups_] { return up == ups_; }); };
   o.open = [this](const std::string &f) { p_.window.send("open", Json{{"path", f}}); };
   o.tap = [this](std::function<bool(const Json &)> fn) { return hub_->tap(std::move(fn)); };
   return std::make_unique<PhoneOut>(p_.loop, &p_.loop, std::move(o));
 }
 
 // With the item's own small picture, else the plain one: 64 wide.
-void AppPhone::drag(const std::vector<std::string> &files, const std::string &thumb) {
+void AppPhone::drag(const std::vector<std::string> &files, const std::string &thumb, int window, std::function<bool()> still) {
   Json from;
   std::pair<int, int> size{0, 0};
   const auto look = [&size](std::string_view b) { size = pictureSize(b).value_or(std::pair{0, 0}); };
@@ -256,8 +288,8 @@ void AppPhone::drag(const std::vector<std::string> &files, const std::string &th
   from.set("out", "png");
   Json list = Json::List{};
   for (const auto &f : files) list.push(f);
-  p_.window.call("image", from, [this, list, up = ups_, alive = std::weak_ptr<bool>(alive_)](const Json &png) {
-    if (alive.lock() && up == ups_) p_.window.send("win.drag", Json{{"id", h_.window()}, {"files", list}, {"icon", png.s()}});
+  p_.window.call("image", from, [this, list, window, still = std::move(still), alive = std::weak_ptr<bool>(alive_)](const Json &png) {
+    if (alive.lock() && still()) p_.window.send("win.drag", Json{{"id", window}, {"files", list}, {"icon", png.s()}});
   });
 }
 

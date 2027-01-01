@@ -43,7 +43,7 @@ public:
   const std::string &error() const { return error_; }
 
   static bool allowed(const std::string &cmd); // KVM
-  std::function<void()> onReady, onExit;
+  std::function<void()> onReady, onExit, onVersion; // onVersion: the service said its own; may be missing
   std::function<void(const std::string &name, const Json &m)> onEvent;
 
 private:

@@ -83,9 +83,9 @@ private:
   int timer_ = 0;
 };
 
-class Packets { // IPv4 packets out of a stream, each by its own length
+class IpPackets { // IPv4 packets out of a stream, each by its own length
 public:
-  explicit Packets(std::function<void(std::string_view)> fn) : fn_(std::move(fn)) {}
+  explicit IpPackets(std::function<void(std::string_view)> fn) : fn_(std::move(fn)) {}
   bool push(std::string_view b); // false: the stream is broken
 
 private:

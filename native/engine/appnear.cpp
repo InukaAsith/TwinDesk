@@ -487,7 +487,7 @@ Json AppNear::view() const {
 #ifdef __APPLE__
   const auto &ports = ports_;
 #else
-  const auto ports = [] { return lantype::Ports(); };
+  const auto ports = [] { return lantype::here(); };
 #endif
   o.set("lan", c ? lantype::kindOf(lantype::ifaceFor(c->address, l), kOs, ports()) : "");
   Json mine = Json::List{};

@@ -171,7 +171,7 @@ const SCENES = {
   },
   pure: Object.assign(async (r, any) => {
     const pick = (l) => l[Math.floor(any() * l.length)];
-    const names = ['eth0', 'enp3s0', 'wlan0', 'wlp2s0', 'docker0', 'br-12', 'tailscale0', 'usb0', 'tun0', 'veth9', 'ppp0', 'eno1'];
+    const names = ['eth0', 'enp3s0', 'wlan0', 'wlp2s0', 'docker0', 'br-12', 'tailscale0', 'usb0', 'tun0', 'veth9', 'ppp0', 'eno1', 'Ethernet', 'Ethernet 2', 'Wi-Fi', 'WiFi 3', 'vEthernet (WSL)', 'VirtualBox Host-Only Network', 'My VPN', 'Bluetooth Network Connection', 'LAN'];
     for (let k = 0; k < 150; k++) {
       const l = Array.from({ length: Math.floor(any() * 6) }, () => [pick(names), `10.0.${Math.floor(any() * 3)}.${1 + Math.floor(any() * 250)}`, pick([M24, '255.255.0.0', '255.255.255.252'])]);
       const line = () => [pick(names), pick(['00000000', '0000A8C0']), '0100A8C0', pick(['0003', '0001', '0002', '1']), '0', '0', pick(['100', '600', '0', '20', 'x']), pick(['00000000', '00FFFFFF']), '0', '0', '0'].join(pick(['\t', '  '])) + pick(['', ' ']);

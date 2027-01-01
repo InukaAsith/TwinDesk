@@ -189,7 +189,7 @@ void FullKvm::changeWindows(const std::string &to, Answer done) {
     const std::string dir = to == "system" ? stage() : "";
     if (to == "system" && dir.empty()) return ended("Full KVM could not be changed (no temporary folder)", done);
     // The client the service lets in: this program.
-    h_.run({exe(), "--setup", to, o_.program, dir.empty() ? o_.data : dir, o_.program}, kApprove, [this, done, dir, wipe = h_.wipe, alive = alive_](const Ran &r) {
+    h_.run({exe(), "--setup", to, o_.program, dir.empty() ? o_.data : dir, o_.machine}, kApprove, [this, done, dir, wipe = h_.wipe, alive = alive_](const Ran &r) {
       if (!dir.empty()) wipe(dir);
       if (!*alive) return;
       if (r.code == 5) return ended("The administrator’s approval was not given", done);

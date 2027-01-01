@@ -2,8 +2,12 @@
 #include "appandroid.h"
 #include "callaudio.h"
 #include "child.h"
+#include "cliprules.h"
 #include "js.h"
+#include "macapps.h"
+#include "phoneapps.h"
 #include "places.h"
+#include "png.h"
 #include <cmath>
 #include <cstring>
 #ifndef _WIN32
@@ -125,7 +129,12 @@ struct AppAndroid::Hand : std::enable_shared_from_this<AppAndroid::Hand> {
         });
       });
     };
-    h.finger = [](std::function<void(bool)> done) { done(false); };
+    h.finger = [this](std::function<void(bool)> done) {
+      up([w = weak_from_this(), done = std::move(done)](AppAndroid &a) {
+        const auto said = [in = a.h_.input, w, done](bool ok, const std::string &) { in([w, done, ok] { if (const auto me = w.lock()) done(ok), me->look(); }); };
+        a.finger_ ? a.finger_->open(true, said) : said(false, "");
+      });
+    };
     h.log = [this](const std::string &s) { up([s](AppAndroid &a) { a.p_.log(s); }); };
     kvm = std::make_unique<PhoneKvm>(loop, kOs, false, h);
   }
@@ -361,6 +370,7 @@ AppAndroid::AppAndroid(AppPart part, Hooks h, std::shared_ptr<Shared> shared) : 
     e.closing = [this, id] { return views_->window(id, "close"); };
     w->page = p_.pages.open(o, std::move(e));
     windows_[id] = w.get();
+    if (kWin && how["kind"].is("app")) details(*w, how["app"].s(), how["title"].s());
     return w;
   };
   v.show = [this](int id, PhoneWindow &, const PhoneViews::Want &w, PhoneViews::ShowHooks sh) { return show(id, w, std::move(sh)); };
@@ -374,7 +384,7 @@ AppAndroid::AppAndroid(AppPart part, Hooks h, std::shared_ptr<Shared> shared) : 
     if (bridge_) b.state = bridge_->ready() ? "ready" : bridge_->setupView()["state"].s(), b.serial = bridge_->serial(), b.via = bridge_->via(), b.native = bridge_->mirrorVia() == phonemodes::Native;
     return b;
   };
-  v.phone = [this] { return PhoneViews::Phone{info_, apps_, Json::List{}, profiles_}; };
+  v.phone = [this] { return PhoneViews::Phone{info_, apps_, users_, profiles_}; };
   v.screen = [this] {
     const Json &d = p_.system()["displays"].at(0), &a = d["workArea"];
     return PhoneViews::Screen{a["width"].i(1280), a["height"].i(800), d["scaleFactor"].num(1)};
@@ -399,11 +409,25 @@ AppAndroid::AppAndroid(AppPart part, Hooks h, std::shared_ptr<Shared> shared) : 
   v.tell = [this] { bridge_->views(); }, v.sound = [this] { bridge_->views(); };
   v.waitSerial = [this](int ms, std::function<void(const std::string &)> done) { bridge_->waitSerial(ms, std::move(done)); };
   v.shell = [this](const std::string &serial, const std::string &line, int ms, Adb::Done done) { bridge_->shell(serial, line, ms, std::move(done)); };
-  v.finger = [] { return phonelock::Finger{}; };
+  v.finger = [this] {
+    phonelock::Finger f;
+    if (finger_ && finger_->ready()) f.kind = finger_->kind();
+    f.open = [this](std::function<void(bool, const std::string &)> done) { finger_ ? finger_->open(false, std::move(done)) : done(false, ""); };
+    return f;
+  };
   v.tap = [](int, int) {}, v.power = [](int, bool) {}; // the Mac's
   v.rail = [this](int id, const Json &m) { return rail(id, m); };
-  v.ours = [](int, const std::string &) { return false; };
-  v.gone = [this](int id) { if (keeps_) keeps_->closed(id); };
+  v.ours = [this](int id, const std::string &path) {
+    const auto t = trays_.count(id) ? trays_[id].lock() : nullptr;
+    return t && t->owns(path);
+  };
+  v.gone = [this](int id) {
+    if (const auto t = trays_.find(id); t != trays_.end()) {
+      if (const auto x = t->second.lock()) x->close();
+      trays_.erase(t);
+    }
+    if (keeps_) keeps_->closed(id);
+  };
   v.files = [this](const std::vector<std::string> &l) -> std::string {
     if (l.empty()) return "";
     h_.files(l);
@@ -466,7 +490,7 @@ AppAndroid::AppAndroid(AppPart part, Hooks h, std::shared_ptr<Shared> shared) : 
   b.forget = [this] { reset(); };
   b.connect = h_.connect;
   b.wired = [this](const std::string &id) { return h_.wired ? h_.wired(id) : ""; };
-  b.finger = [] { return std::make_pair(false, Json()); };
+  b.finger = [this] { return std::make_pair(finger_ && finger_->ready(), finger_ ? finger_->state() : Json()); };
   full_ = std::make_unique<AndroidFull>(&p_.loop, AndroidFull::Where{(p_.app / "vendor" / "twindesk-android-full.apk").u8string(), (p_.app / ".." / "android" / "dist").u8string(), h_.version, (p_.data / "android").u8string()});
   b.apk = [this](std::function<void(double)> progress, std::function<void(const std::string &, const std::string &)> done) { full_->file(std::move(progress), std::move(done)); };
   b.log = p_.log;
@@ -502,15 +526,32 @@ AppAndroid::AppAndroid(AppPart part, Hooks h, std::shared_ptr<Shared> shared) : 
   hand.clipboard = [in](int n) { in([n](Hand &h) { if (const auto x = h.all.find(n); x != h.all.end()) x->second->s->getClipboard(); }); };
   PhoneBridge::Options o;
   o.os = kOs, o.several = bool(p_.peers), o.settings = s, o.serial = env("TWINDESK_ADB_SERIAL");
+  if (!env("TWINDESK_PREVIEW").empty()) o.app += ".preview"; // the preview on a computer goes with the phone's (androidapp.js)
   std::ifstream f(p_.data / "phone-adb-known.json", std::ios::binary);
   if (Json l; f && Json::parse(std::string{std::istreambuf_iterator<char>(f), {}}, l) && l.kind() == Json::Array) o.known = l;
   bridge_ = std::make_unique<PhoneBridge>(p_.loop, PhoneBridge::of(*adb_), *use_, o, b, hand);
+
+  if (!kWin || h_.self.empty()) return;
+  PhoneKey::Hooks k;
+  k.phone = [this]() -> std::optional<PhoneKey::Phone> {
+    const auto p = p_.peer();
+    if (!p) return {};
+    return PhoneKey::Phone{p->deviceId, p->name, p->address, p->ble, p->android()};
+  };
+  k.send = p_.tell, k.settings = p_.settings, k.self = h_.self;
+  k.keep = [this](const Json &v) { p_.keep("phoneKeys", v); };
+  k.push = [this] { if (bridge_) bridge_->fingerChanged(); };
+  k.prompt = [this] { if (hand_) h_.input([w = std::weak_ptr<Hand>(hand_)] { if (const auto h = w.lock()) h->kvm->home(), h->look(); }); }; // it may want a PIN or a click
+  finger_ = std::make_unique<PhoneKey>(p_.loop, UnlockClient::hello(p_.helper), std::move(k));
+  p_.helper.onReady.push_back([this, still = std::weak_ptr<bool>(alive_)] { if (!still.expired() && finger_) finger_->look(); });
 }
 
 AppAndroid::~AppAndroid() {
+  for (const auto &[id, t] : trays_) if (const auto x = t.lock()) x->close();
   views_->quit();
   code_.reset(), natives_.closeAll();
   *alive_ = false, alive_.reset();
+  finger_.reset();
   full_.reset(), keeps_.reset(); // what it recorded so far is kept
   const auto b = std::move(bridge_);
   views_.reset();
@@ -691,7 +732,7 @@ std::set<std::string> AppAndroid::blocked() const {
 
 void AppAndroid::reset() {
   if (info_ || state0_ || !apps_.list().empty()) assets_++;
-  info_ = state0_ = Json(), apps_ = profiles_ = Json::List{}, wallpaper_.clear();
+  info_ = state0_ = Json(), apps_ = profiles_ = users_ = Json::List{}, wallpaper_.clear();
 }
 void AppAndroid::welcome(const AppPeer &p) {
   session_++;
@@ -700,9 +741,11 @@ void AppAndroid::welcome(const AppPeer &p) {
   of_ = phone ? p.deviceId : "";
   if (p.android()) p_.tell(Json{{"t", "phone.apps.list"}});
   bridge_->client(peer(p));
+  if (finger_) finger_->client();
 }
 void AppAndroid::closed() {
   reset(), bridge_->info(Json()), bridge_->adbState(Json());
+  if (finger_) finger_->closed();
   bridge_->closed(std::nullopt), views_->closed(), h_.focus();
 }
 void AppAndroid::transport() {
@@ -712,6 +755,7 @@ void AppAndroid::settings() { bridge_->settings(p_.settings()), views_->settings
 
 void AppAndroid::chose(const Json &p, bool shown) {
   settings();
+  if (p.has("fingerUnlock") && finger_) finger_->changed(), bridge_->fingerChanged();
   if (p.has("input") && shown) bridge_->tellVia();
   if (p.has("input") || p.has("mirror") || p.has("soundVia") || p.has("adbHold")) bridge_->modesChanged();
   if (!shown) return;
@@ -738,6 +782,7 @@ bool AppAndroid::message(const Json &m) {
   const std::string &t = m["t"].s();
   const auto p = p_.peer();
   if (!p || (p->os != "android" && p->os != "ios")) return false;
+  if (finger_ && finger_->message(m)) return true;
   if (t == "phone.info") {
     info(m), bridge_->info(info_);
   } else if (t == "adb.state") {
@@ -745,7 +790,12 @@ bool AppAndroid::message(const Json &m) {
                    {"full", !m["full"].is(false)}, {"port", m["port"].i()}, {"net", !m["net"].is(false)}};
     bridge_->adbState(state0_);
   } else if (t == "phone.apps") {
-    if (m["profiles"].kind() == Json::Array) profiles_ = phoneapps::cleanProfiles(m["profiles"]);
+    if (m["profiles"].kind() == Json::Array) {
+      profiles_ = phoneapps::cleanProfiles(m["profiles"]);
+      const auto l = std::move(profiled_);
+      profiled_.clear();
+      for (const auto &fn : l) fn();
+    }
     if (m["apps"].kind() == Json::Array) {
       std::vector<Json> l;
       for (const Json &a : m["apps"].list()) {
@@ -819,6 +869,16 @@ bool AppAndroid::call(const std::string &name, const Json &args) {
   else if (name == "phoneCamera") {
     const Json &o = args.at(1);
     a.is(false) ? shut("camera") : views_->openCamera(o.kind() == Json::Object && !o["$u"].is(1) ? o : Json{std::initializer_list<std::pair<std::string, Json>>{}});
+  } else if (name == "phoneAppMenu") { // right-click on one of its apps (Windows)
+    if (const std::string k = a["id"].s(); !h_.menu.empty() && PhoneManage::key(k)) {
+      const std::string n = js::cut(js::truthy(a["name"]) ? js::str(a["name"]) : k, 100);
+      const auto item = [](int id, const char *label) { return Json{{"id", id}, {"type", "normal"}, {"label", label}, {"enabled", true}}; };
+      p_.window.call("menu", Json{{"win", 0}, {"items", Json::List{item(1, "Open in a Window"), item(2, "Pin to Start")}}}, [this, k, n, w = std::weak_ptr<bool>(alive_)](const Json &i) {
+        if (w.expired()) return;
+        if (i.is(1)) views_->openApp(k, n);
+        else if (i.is(2)) pin(k, n);
+      });
+    }
   } else if (name == "phoneOpenApp") a["id"].s().empty() ? void() : views_->openApp(js::cut(a["id"].s(), 200), js::cut(a["name"].s(), 100));
   else if (name == "phoneCloseView") views_->close(a.i());
   else if (name == "phoneScreenAct") a.is("rotate") || a.is("screenPower") ? views_->screenAct(a.s()) : void();
@@ -831,7 +891,97 @@ bool AppAndroid::call(const std::string &name, const Json &args) {
   else return false;
   return true;
 }
-bool AppAndroid::waits(const std::string &name, const std::function<void(const Json &)> &answer) {
+// ---- the Phone apps page; its apps on their own in Windows' taskbar and Start ----
+
+Json AppAndroid::app(const std::string &key) const {
+  return phoneapps::find(apps_, users_, profiles_, key, [this](const std::string &t) { return h_.text ? h_.text(t) : t; });
+}
+Json AppAndroid::start(const std::string &key) const { // "TwinDesk.exe --phone-app=<package>"
+  std::string args;
+  for (size_t k = 1; k <= h_.launcher.size(); k++) {
+    const std::string x = k < h_.launcher.size() ? h_.launcher[k] : "--phone-app=" + key;
+    args += (k > 1 ? " " : "") + (x.find_first_of(" \t\r\n") != x.npos ? "\"" + x + "\"" : x);
+  }
+  return Json{{"target", h_.launcher.at(0)}, {"args", args}};
+}
+// The app's icon as an .ico: Start's shortcuts and the taskbar's buttons take only files. then: "" without one. first: on the disk's thread.
+void AppAndroid::icon(const std::string &key, std::function<void(const std::string &)> then, std::function<void()> first) {
+  const Json a = app(key);
+  std::string data = a["icon"].s(), name = "phone." + key + ".ico";
+  for (char &c : name) if (c == '@') c = '_';
+  h_.disk().run([data = data.size() > 22 ? data.substr(22) : "", dir = (p_.data / "app-icons").u8string(), name, first = std::move(first), then = std::move(then), w = std::weak_ptr<bool>(alive_)]() -> std::function<void()> {
+    if (first) first();
+    std::string file;
+    const std::string png = js::unbase64(data);
+    const auto size = clip::pngSize(png);
+    const auto at = size && size->w * size->h <= 1024 * 1024 ? png::open(png) : nullptr;
+    const auto little = at ? png::sized(*at, 64, 64) : nullptr;
+    if (const std::string b = little ? png::write(*little) : ""; !b.empty() && places::folder(dir).empty())
+      if (const std::string path = places::join(dir, name); places::write(path, png::ico(b)).empty()) file = path;
+    return [then, file, w] { if (!w.expired()) then(file); };
+  });
+}
+void AppAndroid::details(Window &w, const std::string &key, const std::string &name) {
+  if (const Json a = app(key); a["icon"].s().size() > 22) w.page->set("icon", a["icon"].s().substr(22));
+  icon(key, [this, id = w.id, key, name](const std::string &file) {
+    const auto at = windows_.find(id);
+    if (at == windows_.end()) return;
+    const Json s = start(key);
+    at->second->page->set("details", Json{{"id", "org.macshare.phoneapp." + MacApps::key(key)}, {"start", "\"" + s["target"].s() + "\" " + s["args"].s()}, {"name", name}, {"ico", file}});
+  });
+}
+// A shortcut in Start › TwinDesk Apps (pin it from there).
+void AppAndroid::pin(const std::string &key, const std::string &name) {
+  const Json a = app(key);
+  const std::string called = js::truthy(a) ? a["name"].s() : name.empty() ? key : name;
+  std::string safe = called;
+  for (char &c : safe) if (uint8_t(c) < 32 || std::string("<>:\"/\\|?*").find(c) != std::string::npos) c = '_';
+  safe = js::cut(safe.erase(safe.find_last_not_of(". ") + 1), 100);
+  const std::string path = places::join(h_.menu, (safe.empty() ? "Phone app" : safe) + ".lnk");
+  const auto p = p_.peer();
+  const auto there = std::make_shared<std::pair<std::string, bool>>();
+  icon(key, [this, key, called, there, path, peer = p && !p->name.empty() ? p->name : "the phone"](const std::string &file) {
+    const auto bad = [this, called](const std::string &why) { popup("driven", "Couldn’t add " + called + " to Start: " + why); };
+    if (!there->first.empty()) return bad(there->first);
+    Json o = start(key);
+    o.set("description", called + " on " + peer + " (TwinDesk)"), o.set("appUserModelId", "org.macshare.phoneapp." + MacApps::key(key));
+    if (!file.empty()) o.set("icon", file), o.set("iconIndex", 0);
+    p_.window.call("link", Json{{"path", path}, {"op", there->second ? "replace" : "create"}, {"o", o}}, [this, called, bad, w = std::weak_ptr<bool>(alive_)](const Json &ok) {
+      if (w.expired()) return;
+      ok ? popup("home", called + " is in Start › TwinDesk Apps") : bad("Windows refused the shortcut");
+    });
+  }, [there, path, menu = h_.menu] { there->first = places::folder(menu), there->second = places::taken(path); });
+}
+
+bool AppAndroid::waits(const std::string &name, const Json &a, const std::function<void(const Json &)> &answer) {
+  if (name == "phoneApps") {
+    if (!manage_) {
+      PhoneManage::Hooks h;
+      h.phone = [this]() -> std::optional<PhoneManage::Phone> {
+        const auto p = p_.peer();
+        if (!p || p->deviceId.empty()) return std::nullopt;
+        const Json &caps = info_["caps"];
+        const bool can = !p->ble && std::any_of(caps.list().begin(), caps.list().end(), [](const Json &x) { return x.is("profiles"); });
+        return PhoneManage::Phone{ready(), p->deviceId, session_, can};
+      };
+      h.run = [this](adb::Args l, int ms, Adb::Done done) { adb_->run(std::move(l), std::move(done), ms); };
+      h.find = [this](const std::string &key) { return phoneapps::find(apps_, users_, profiles_, key, [](const std::string &t) { return t; }); };
+      h.users = [this](const Json &u) { users_ = u; };
+      h.profiles = [this](std::function<void()> fn) {
+        const auto once = std::make_shared<std::function<void()>>(std::move(fn));
+        const auto go = [once] { if (const auto f = std::exchange(*once, nullptr)) f(); };
+        profiled_.push_back(go);
+        p_.loop.after(4000, [go, w = std::weak_ptr<bool>(alive_)] { if (!w.expired()) go(); });
+        p_.tell(Json{{"t", "phone.apps.list"}, {"profiles", true}});
+      };
+      if (!h_.menu.empty()) h.pin = [this](const std::string &key, const std::string &n) { pin(key, n); };
+      h.manages = [this] { return p_.settings()["phone"]["manageApps"]; };
+      h.save = h_.manages;
+      h.now = [this] { return double(p_.loop.now()); };
+      manage_ = std::make_unique<PhoneManage>(std::move(h));
+    }
+    return manage_->act(a, answer), true;
+  }
   if (name != "phoneListCameras") return false;
   if (!bridge_->ready()) return answer(Json::List{}), true;
   Scrcpy::listCameras(p_.loop, *adb_, bridge_->serial(), [answer](std::vector<Scrcpy::Camera> l) {
@@ -946,7 +1096,25 @@ MirrorSave &AppAndroid::keeps() {
   }
   return *keeps_;
 }
+// The strip of files to drag out of the window, made when it's first opened.
+void AppAndroid::tray(int id, const Json &m) {
+  if (!trays_.count(id)) {
+    const auto x = windows_.find(id);
+    if (!m["a"].is("open") || !h_.tray || x == windows_.end()) return;
+    AppPhone::Tray::Window w;
+    w.device = [this] { const auto p = p_.peer(); return p ? p->deviceId : std::string(); };
+    w.id = [n = x->second->page->id] { return n; };
+    w.show = [w = x->second](const Json &o) { w->send("tray", o); };
+    w.adb = [this] { return bridge_ && bridge_->ready() && !bridge_->serial().empty(); };
+    w.pull = [this](const std::string &from, const std::string &to, std::function<void(bool)> done) {
+      adb_->run({"-s", bridge_->serial(), "pull", from, to}, [done = std::move(done)](const Adb::Result &r) { done(r.code == 0); }, 10 * 60000);
+    };
+    trays_[id] = h_.tray(std::move(w));
+  }
+  if (const auto t = trays_[id].lock()) t->handle(m);
+}
 bool AppAndroid::rail(int id, const Json &m) {
+  if (m["t"].is("tray")) return tray(id, m), true;
   if (m["t"].is("shot") && m["save"].yes()) return keeps().shot64(m["png"]["$b"].s()), true;
   if (!m["t"].is("rec")) return false;
   const std::string which = js::str(m["id"]);

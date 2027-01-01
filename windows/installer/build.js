@@ -316,6 +316,8 @@ function packNative() {
   if (fs.existsSync(own)) {
     fs.copyFileSync(path.join(shell, 'out', 'twindesk-shell.exe'), path.join(out, 'TwinDesk 4 Native.exe'));
     fs.copyFileSync(own, path.join(out, 'TwinDesk 4 Native Engine.exe'));
+    const login = path.join(ROOT, 'native', 'engine', 'out', 'twindesk-machine.exe'); // Full KVM's, at the login screen
+    if (FULL_KVM && fs.existsSync(login)) fs.copyFileSync(login, path.join(out, 'twindesk-machine.exe'));
     copy(path.join(ROOT, 'native', 'engine', 'page-state.json'), path.join(out, 'app', 'native', 'engine', 'page-state.json'));
   }
   fs.copyFileSync(process.execPath, path.join(out, 'node.exe'));

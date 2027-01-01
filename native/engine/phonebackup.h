@@ -82,7 +82,7 @@ private:
   Phone *its(const std::string &id) const; // its settings, all off the first time
   static std::string folder(const Json &c, const std::string &pictures);
   bool can() const;
-  bool live(const std::string &id) const { return !gone_ && phone() == id && can(); }
+  bool live(const std::string &id) const { return phone() == id && can(); }
   void save();
   void set(const std::string &id, const char *state, size_t left = 0, const char *error = "");
   void changed();
@@ -106,7 +106,7 @@ private:
   mutable std::map<std::string, Phone> phones_;
   std::map<std::string, Json> status_;
   std::map<std::string, Wait> waits_;
-  bool running_ = false, again_ = false, gone_ = false;
+  bool running_ = false, again_ = false;
   int64_t last_ = 0;
   int later_ = 0, dirty_ = 0, stops_ = 0;
   std::shared_ptr<bool> alive_ = std::make_shared<bool>(true);

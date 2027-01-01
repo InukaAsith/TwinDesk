@@ -357,7 +357,7 @@ struct System::Data {
         if (BitBlt(to, 0, 0, w, h, from, s.px.x, s.px.y, SRCCOPY | CAPTUREBLT)) {
           GdiFlush();
           p->w = w, p->h = h, p->px.assign(static_cast<const char *>(bits), size_t(w) * size_t(h) * 4);
-          for (size_t k = 3; k < p->px.size(); k += 4) p->px[k] = char(0xff);
+          for (size_t k = 3; k < p->px.size(); k += 4) p->px[k] = '\xff';
         }
         SelectObject(to, was), DeleteObject(m);
       }
@@ -757,6 +757,11 @@ bool System::said(UINT msg, WPARAM w, LPARAM l, LRESULT &r) {
     if (c->dwData != kSecond || c->cbData > 1 << 20 || !Json::parse(std::string(static_cast<const char *>(c->lpData), c->cbData), m)) return true;
     shell.event({{"e", "second"}, {"argv", m["argv"]}, {"cwd", m["cwd"]}, {"data", m["data"]}});
     return r = 1, true;
+  }
+  case WM_DWMCOLORIZATIONCOLORCHANGED: { // the accent alone
+    Json m = d.theme();
+    m.set("e", "theme");
+    return shell.event(m), false;
   }
   case WM_SETTINGCHANGE:
     if (l && !wcscmp(reinterpret_cast<const wchar_t *>(l), L"ImmersiveColorSet")) {

@@ -53,10 +53,10 @@ void AppHud::at(std::function<void(double, double, const Json &)> fn) {
   p_.window.call("cursor", Json{std::initializer_list<std::pair<std::string, Json>>{}}, [this, fn = std::move(fn), there = std::weak_ptr<bool>(alive_)](const Json &c) {
     if (there.expired()) return;
     const double x = c["x"].num(), y = c["y"].num();
-    if (const Json d = near(x, y)) fn(x, y, d);
+    if (const Json d = nearest(x, y)) fn(x, y, d);
   });
 }
-Json AppHud::near(double x, double y) const {
+Json AppHud::nearest(double x, double y) const {
   const Json *best = nullptr;
   double least = 0;
   for (const Json &d : p_.system()["displays"].list()) {
@@ -193,7 +193,7 @@ void AppHud::flash(Side side, bool leaving, const Json &spot) {
       glow_.hide = p_.loop.after(std::max(kGlowMs, clip ? int(clip["ms"].num()) + 80 : 0), [this] { glow_.hide = 0; if (glow_.page) glow_.page->hide(); });
       rest(glow_, kGlowIdleMs);
     };
-    spot ? draw(spot["x"].num(), spot["y"].num(), near(spot["x"].num(), spot["y"].num())) : at(draw);
+    spot ? draw(spot["x"].num(), spot["y"].num(), nearest(spot["x"].num(), spot["y"].num())) : at(draw);
   });
 #else
   (void)side, (void)leaving, (void)spot;

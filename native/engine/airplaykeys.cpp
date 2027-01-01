@@ -102,7 +102,11 @@ private:
         memcpy(&f, &v, 4), *p = Plist(double(f));
       } else *p = Plist(f64(at + 1));
       break;
-    case 0x3: *p = Plist(f64(at + 1) + kEpoch), p->kind = Plist::Date; break;
+    case 0x3: { // no more than a Date holds
+      const double d = f64(at + 1) + kEpoch;
+      *p = Plist(std::abs(d * 1000) <= 8.64e15 ? d : std::nan("")), p->kind = Plist::Date;
+      break;
+    }
     case 0x4: { const auto [n, s] = len(at); *p = Plist::data(std::string(piece(s, n))); break; }
     case 0x5: {
       const auto [n, s] = len(at);

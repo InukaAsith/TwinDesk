@@ -138,7 +138,7 @@ public:
   int port() const { return port_; }
   bool listening() const { return fd_ >= 0; }
   void close(); // no new ones; the open ones stay
-  void take(int fd) { secure(fd); } // a connection made elsewhere, as if it had come to the port
+  void take(int fd); // one that came another way (relay.h), as if it had come here
 
   std::function<void(std::shared_ptr<WebSocket>)> onSocket;
   std::function<void()> onSecure; // someone's TLS is up

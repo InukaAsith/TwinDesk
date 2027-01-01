@@ -264,7 +264,7 @@ void DriveLink::take(const std::shared_ptr<Exchange> &x, const Drive::Pull &p, s
       if (const auto d = drive.lock()) d->release(p);
       return void(places::remove(path));
     }
-    if (ok) return drive_.adopt(p, path, done);
+    if (ok) return drive_.adopt(p, path, safe([done](bool is) { done(is); })); // by then the link may be gone
     drive_.release(p), done(false);
   };
   x->idle(kIdleMs);
@@ -281,8 +281,9 @@ void DriveLink::get(const Drive::Pull &p, const FilesSession &s, std::function<v
     drive_.release(p), done(false);
   });
   call->onReady = [c] { c->finish(); };
-  call->onClosed = [lost](const std::string &) { lost(); };
+  call->onClosed = safe([this, lost, name = p.p](const std::string &why) { h_.log("[drive] " + h_.peer() + ": " + name + " didn't come: " + why), lost(); });
   call->onAnswer = safe([this, p, done, lost, c](int status) {
+    if (status != 200) h_.log("[drive] " + h_.peer() + ": " + p.p + " didn't come: " + std::to_string(status));
     if (status == 200) return take(c->shared_from_this(), p, done);
     c->onClosed = nullptr, c->onEnd = nullptr, c->onData = nullptr;
     lost();
@@ -296,6 +297,7 @@ void DriveLink::want(const Drive::Pull &p, std::function<void(bool)> done) {
 void DriveLink::wantDone(const std::string &id, bool ok) {
   const auto x = wants_.find(id);
   if (x == wants_.end() || (x->second.started && !ok)) return;
+  if (!ok) h_.log("[drive] " + h_.peer() + ": " + x->second.pull.p + " didn't come");
   const Want w = std::move(x->second);
   wants_.erase(x);
   loop_.cancel(w.timer);

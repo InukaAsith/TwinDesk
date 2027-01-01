@@ -61,6 +61,7 @@ AppSeveral::AppSeveral(Loop &loop, Quiet &quiet, const Store &store, Options o, 
 
   MeshPairing::Hooks p;
   p.change = on_.change, p.request = on_.request, p.isQr = on_.qr, p.isWired = [this](const Json &n) { return (on_.cable && on_.cable(n)) || (on_.qr && on_.qr(n)); }, p.consumeQr = on_.requestDone, p.randomHex = randomHex;
+  p.onePort = on_.onePort;
   p.welcome = [this](Json &w, const std::string &) { lanaddrs::welcome(w, server_->port()); };
   pairing_ = std::make_unique<MeshPairing>(*server_, loop, MeshStore(store, o.mac, o.bare), MeshPairing::Host{o.id, o.name, o.fp, o.win ? "win" : o.mac ? "mac" : "linux"}, std::move(p));
   hub_->attach(*server_, *pairing_, o.fp);

@@ -189,6 +189,71 @@ const tests = {
     w.destroy();
     for (let i = 0; i < 5; i++) { await sleep(60 * i); (await open()).destroy(); }
   },
+  // What engine/pages.h asks for a plugin's page (shared/plugin-windows.js): its own files, what its plugin streams to it, and nothing else.
+  async 'a plugin’s page'() {
+    if (MAC) return;
+    const wire = require('../node/wire.js'), http = require('http'), { pathToFileURL } = require('url');
+    const dir = fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()), 'td plüg-')), own = path.join(dir, 'its own'), asked = [];
+    const png = nativeImage.createFromBitmap(Buffer.alloc(6 * 4 * 4, 200), { width: 6, height: 4 }).toPNG();
+    const wav = Buffer.alloc(44 + 16000);
+    wav.write('RIFF', 0), wav.writeUInt32LE(wav.length - 8, 4), wav.write('WAVEfmt ', 8), wav.writeUInt32LE(16, 16), wav.writeUInt16LE(1, 20), wav.writeUInt16LE(1, 22), wav.writeUInt32LE(8000, 24), wav.writeUInt32LE(16000, 28), wav.writeUInt16LE(2, 32), wav.writeUInt16LE(16, 34), wav.write('data', 36), wav.writeUInt32LE(16000, 40);
+    const server = http.createServer((q, r) => {
+      asked.push(q.url);
+      const b = q.url === '/secret/pic' ? png : q.url === '/secret/song' ? wav : null, m = /^bytes=(\d+)-(\d*)$/.exec(q.headers.range || '');
+      if (!b) return r.writeHead(q.url.startsWith('/secret/') ? 404 : 200, { 'content-type': 'image/png' }).end(q.url.startsWith('/secret/') ? '' : png);
+      const at = m ? Number(m[1]) : 0, last = m && m[2] ? Math.min(Number(m[2]), b.length - 1) : b.length - 1;
+      r.writeHead(m ? 206 : 200, { 'content-type': b === png ? 'image/png' : 'audio/wav', 'content-length': last - at + 1, 'accept-ranges': 'bytes', ...(m ? { 'content-range': `bytes ${at}-${last}/${b.length}` } : {}) }).end(b.subarray(at, last + 1));
+    });
+    server.on('upgrade', (q, k) => { asked.push('ws ' + q.url); k.destroy(); });
+    await new Promise((ok) => server.listen(0, '127.0.0.1', ok));
+    const at = `http://127.0.0.1:${server.address().port}/`, stream = at + 'secret/';
+    fs.mkdirSync(own);
+    fs.writeFileSync(path.join(dir, 'outside.png'), png), fs.writeFileSync(path.join(own, 'pic türe.png'), png), fs.writeFileSync(path.join(own, 'own.js'), 'window.ownRan = true;');
+    fs.writeFileSync(path.join(own, 'in.html'), '<!doctype html><title>in</title>');
+    const page = (policy) => `<!doctype html><html lang="en"><head><meta charset="utf-8">${policy ? `<meta http-equiv="Content-Security-Policy" content="default-src 'self' file:; img-src file: td-stream:; media-src td-stream:; script-src file: 'unsafe-inline'">` : ''}<title>Plügin</title></head><body>
+      <img id="a" src="pic%20t%C3%BCre.png"><img id="b" src="../outside.png"><img id="c" src="td-stream://x/pic"><img id="d" src="${at}other.png"><audio id="e" src="td-stream://x/song" preload="auto"></audio><script src="own.js"></script></body></html>`;
+    fs.writeFileSync(path.join(own, 'page.html'), page(false)), fs.writeFileSync(path.join(own, 'strict.html'), page(true));
+    const main = make({ show: true });
+    await main.loadFile(path.join(__dirname, 'page.html'));
+    const real = wire.send;
+    const open = async (file, more) => {
+      wire.send = (op, m) => real(op, op !== 'win.new' ? m : { ...m, root: pathToFileURL(own).href + '/', stream, full: false, within: 0, ...more, script: m.script.replace('{"platform":', `{"stream":["td-stream://x/",${JSON.stringify(stream)}],"platform":`) });
+      try {
+        const w = make({ webPreferences: { partition: 'plugin-x' } });
+        if (more) w.setBounds({ x: 30, y: 40, width: 220, height: 140 }), w.showInactive();
+        await w.loadFile(path.join(own, file), { query: { language: 'en' } });
+        return w;
+      } finally { wire.send = real; }
+    };
+    for (const [file, more] of [['page.html', null], ['strict.html', null], ['page.html', { within: main.id }]]) {
+      asked.length = 0;
+      const w = await open(file, more), js = (c) => w.webContents.executeJavaScript(c);
+      assert.deepStrictEqual(await js("[...document.images].map((x) => x.naturalWidth)"), [6, 0, 6, 0], file + ': pictures');
+      assert.deepStrictEqual(await js('[window.ownRan, document.title, document.characterSet, document.compatMode, document.documentElement.lang]'), [true, 'Plügin', 'UTF-8', 'CSS1Compat', 'en']);
+      await until(() => js("document.getElementById('e').readyState >= 1 && document.getElementById('e').duration === 1"), file + ': the song');
+      assert.strictEqual(await js("document.getElementById('e').src"), 'td-stream://x/song');
+      const no = `fetch(${JSON.stringify(at + 'f')}, { mode: 'no-cors' }).then(() => 'there', () => 'no')`;
+      assert.strictEqual(await js(no), 'no');
+      assert.strictEqual(await js(`new Promise((ok) => { try { const s = new WebSocket(${JSON.stringify(at.replace('http', 'ws') + 'ws')}); s.onopen = () => ok('open'); s.onerror = s.onclose = () => ok('no'); } catch (_) { ok('no'); } })`), 'no');
+      await js("(() => { const i = document.createElement('iframe'); window.fr = []; i.onload = () => fr.push('loaded'); i.onerror = () => fr.push('no'); i.src = 'in.html'; document.body.append(i); })()");
+      await until(() => js("fr.join()==='loaded'"), 'a page in the page');
+      await js(`(() => { const i = document.createElement('iframe'); i.src = ${JSON.stringify(at + 'frame')}; document.body.append(i); navigator.sendBeacon(${JSON.stringify(at + 'beacon')}, 'x'); })()`);
+      await sleep(400);
+      assert.deepStrictEqual(asked.filter((u) => !/^\/secret\/(pic|song)$/.test(u)), [], file + ': nothing else was asked for');
+      if (more) {
+        await until(async () => (await js('[innerWidth, innerHeight]')).join() === '220,140', 'its place');
+        w.setBounds({ x: 10, y: 10, width: 300, height: 200 });
+        await until(async () => (await js('[innerWidth, innerHeight]')).join() === '300,200', 'its new place ' + await js('[innerWidth, innerHeight, document.visibilityState]'));
+        w.hide(), w.showInactive();
+        if (process.env.SHOTS) { await sleep(500); cp.spawnSync('import', ['-window', 'root', path.join(process.env.SHOTS, 'within.png')]); }
+      }
+      w.destroy();
+    }
+    assert.strictEqual(await main.webContents.executeJavaScript('1 + 1'), 2);
+    main.destroy();
+    server.close();
+    fs.rmSync(dir, { recursive: true, force: true });
+  },
   async 'the clipboard'() {
     clipboard.writeText('héllo\n"x"');
     assert.strictEqual(clipboard.readText(), 'héllo\n"x"');

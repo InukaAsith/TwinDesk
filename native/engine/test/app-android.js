@@ -79,6 +79,30 @@ const step = async (what, fn) => { const at = Date.now(); try { const x = await 
       win.say('phoneview:in', { t: 'rec', begin: true, id: 'r', ext: 'webm' }); win.say('phoneview:in', { t: 'rec', id: 'r', part: { $b: 'AAAA' } }); win.say('phoneview:in', { t: 'rec', id: 'r', end: true });
       await until('the film', () => fs.readdirSync(path.join(data, 'TwinDesk')).some((f) => /\.webm$/.test(f) && fs.statSync(path.join(data, 'TwinDesk', f)).size === 3));
     });
+    await step('its strip of files: a photo of it dragged out', async () => {
+      const real = w._on.bind(w), b = crypto.randomBytes(90000), ok = { perm: 'ok' }, tray = (m) => win.say('phoneview:in', { t: 'tray', ...m });
+      w._on = (m) => { if (m.op === 'win.drag') w.dragged = m; real(m); };
+      const said = (fn) => until('said in the strip: ' + JSON.stringify(win.said.filter((m) => m.c === 'phoneview:tray').slice(-3)).slice(0, 500), () => win.said.filter((m) => m.c === 'phoneview:tray').map((m) => m.a[0]).reverse().find(fn));
+      tray({ a: 'open' });
+      await said((m) => m.sections && m.sections.find((s) => s.id === 'photos').state === 'off'); // Photos is off here
+      tray({ a: 'on', what: 'media' });
+      await told('the policy', (m) => m.t === 'hub.policy' && m.media);
+      send({ t: 'hub.state', calls: ok, messages: ok, media: { ...ok, backup: true }, files: { ...ok, one: true } });
+      const q = await told('its photos', (m) => m.t === 'media.list' && m.kind === 'all');
+      send({ t: 'media.list', before: q.before, items: [{ id: 'i9', name: 'dog.jpg', size: b.length, video: false }] });
+      const key = (await said((m) => m.sections && m.sections.find((s) => s.id === 'photos' && s.items.length))).sections.find((s) => s.id === 'photos').items[0].key;
+      tray({ a: 'drag', key });
+      const r = await told('asked for it', (m) => m.t === 'media.backup' && m.id === 'i9');
+      send({ t: 'file.offer', id: 'tr', name: 'dog.jpg', size: b.length, index: 0, count: 1, drop: 'backup', batch: r.batch, rel: 'dog.jpg', bytes: b.length });
+      await told('taken', (m) => m.t === 'file.accept' && m.id === 'tr');
+      for (let k = 0, n = 0; k < b.length; k += 65536) send({ t: 'file.chunk', id: 'tr', seq: n++, data: b.subarray(k, k + 65536).toString('base64') });
+      send({ t: 'file.end', id: 'tr', sha256: crypto.createHash('sha256').update(b).digest('hex') });
+      const d = await until('the drag', () => w.dragged);
+      if (d.id !== win.id || !/TwinDesk Tray.*dog\.jpg$/.test(d.files[0]) || !fs.readFileSync(d.files[0]).equals(b)) throw new Error(JSON.stringify(d).slice(0, 300));
+      const n = heard.length; win.say('phoneview:drop', d.files); await sleep(300); // let go of over its own window
+      if (heard.slice(n).some((m) => m.t === 'file.offer')) throw new Error('it was sent back');
+      w._on = real;
+    });
     await step('closed, its session ends', async () => {
       w.event({ e: 'close', id: win.id }); await until('gone', () => win.gone && s.over && !bridge().windows.length);
     });
@@ -90,6 +114,19 @@ const step = async (what, fn) => { const at = Date.now(); try { const x = await 
       const v = await until('a window', () => view('app')), t = await until('its session', () => phone.find((q) => /new_display=/.test(q.line)));
       await until('it started', () => t.got.includes('com.chat') || phone.ran.some((l) => /com\.chat/.test(l)), 15000);
       await w.call('phoneCloseView', bridge().windows[0].id); await until('gone', () => v.gone && t.over);
+    });
+    await step('the Phone apps page: a cloned app, its details, and managing it', async () => {
+      const ask = (o) => w.call('phoneApps', o), is = (x, why) => { if (!x) throw new Error(why); };
+      phone.answers.push([/pm list users/, { out: 'Users:\n\tUserInfo{0:Owner:4c13} running\n\tUserInfo{999:XSpace:800010} running\n' }], [/query-activities --brief --user 999/, { out: '1 activities found:\n  com.chat/.Main\n  com.other.app/.Main\n' }], [/pm list packages -3 --user 999/, { out: 'package:com.chat\n' }],
+        [/dumpsys package com\.chat/, { out: 'Packages:\n  Package [com.chat] (a):\n    versionName=2.1\n    flags=[ HAS_CODE ]\n    User 0: installed=true stopped=false enabled=0\n' }], [/dumpsys diskstats/, { out: 'Package Names: ["com.chat"]\nApp Sizes: [10]\nApp Data Sizes: [4]\nCache Sizes: [1]\n' }],
+        [/resolve-activity --brief --user 0 -a android.intent.action.MAIN -c android.intent.category.HOME/, { out: 'com.home/.Home\n' }], [/default_input_method/, { out: 'com.keys/.Ime\n' }], [/sms_default_application/, { out: 'com.sms.app\n' }], [/dialer_default_application/, { out: 'com.dial.app\n' }], [/am force-stop/, { out: '' }]);
+      const u = await ask({ a: 'users' }); is(u.ok && u.users[0].kind === 'clone' && u.apps.length === 1 && u.apps[0].id === 'com.chat@999' && u.apps[0].name === 'Chat', JSON.stringify(u));
+      const i = await ask({ a: 'info', id: 'com.chat' }); is(i.ok && i.version === '2.1' && i.state === 'on' && i.size.app === 10 && i.size.data === 5 && !i.manage, JSON.stringify(i));
+      is((await ask({ a: 'stop', id: 'com.chat' })).needsSwitch, 'it ran without the switch');
+      is((await ask({ a: 'manage', on: true })).on, 'the switch'); is((await ask({ a: 'info', id: 'com.chat' })).manage, 'the switch wasn’t kept');
+      is((await ask({ a: 'stop', id: 'com.keys' })).error === 'The phone needs this one', 'its keyboard was stopped');
+      const s = await ask({ a: 'stop', id: 'com.chat' }); is(s.ok && phone.ran.some((l) => /am force-stop --user 0 com\.chat/.test(l)), JSON.stringify(s));
+      is(!(await ask({ a: 'pin', id: 'com.chat' })).ok, 'Linux has no pins');
     });
     await step('a notification of its opens the app', async () => {
       await w.call('setNotifs', { receive: true }); send({ t: 'notif', id: 'n1', app: 'com.chat', appName: 'Chat', title: 'Eve', text: 'Hi' });

@@ -31,6 +31,8 @@ struct Ifaces {
   static std::string defaultOne(const std::string &routes); // /proc/net/route as text -> the interface to the internet, or ""
   static const char *kind(const std::string &name);
   static std::vector<std::string> rank(const std::vector<Iface> &l, const std::string &peer, const std::string &prefer, const std::string &def);
+  // windows/main.js ownAddresses: the connected device's network, Ethernet, Wi-Fi, the rest, virtual ones
+  static std::vector<std::string> rankWindows(const std::vector<Iface> &l, const std::string &peer);
   static Json choices(const std::vector<Iface> &l);
   static std::vector<std::string> gateways(const std::string &s); // what Windows' route print says
 };
