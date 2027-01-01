@@ -1,6 +1,6 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
 // iosnet.cpp against shared/iosnet.js, byte for byte with a usbmuxd and apps that answer as they like; wired.cpp and its PhoneHop against
-// linux/mesh/wired.js and shared/phonehop.js, with an adb that answers as it likes. node wired.js <program> [scenes] [seed]
+// {linux,mac}/mesh/wired.js, mac/wired.js (one device) and shared/phonehop.js, with an adb that answers as it likes. node wired.js <program> [scenes] [seed]
 'use strict';
 const crypto = require('crypto');
 const fs = require('fs');
@@ -38,11 +38,12 @@ const ICE = () => ({ iceServers: [{ urls: 'turn:127.0.0.1:47802?transport=tcp', 
 class TurnThread { start() { say('relay'); return wait().then((ok) => { if (!ok) throw new Error('taken'); }); } ice() { return ICE(); } stop() {} }
 const load = Module._load;
 Module._load = function (name, from, ...rest) {
-  if (from && /[/\\]mesh[/\\]wired\.js$/.test(from.filename)) { if (name.endsWith('/usbadb.js')) return usbadb; if (name.endsWith('/turn.js')) return { TurnThread }; }
+  if (from && /[/\\](linux|mac)[/\\](mesh[/\\])?wired\.js$/.test(from.filename)) { if (name.endsWith('/usbadb.js')) return usbadb; if (name.endsWith('/turn.js')) return { TurnThread }; }
   return load.call(this, name, from, ...rest);
 };
 const { IosNet } = require(path.join(ROOT, 'shared/iosnet.js'));
-const { Wired } = require(path.join(ROOT, 'linux/mesh/wired.js'));
+const KINDS = ['linux/mesh/wired.js', 'mac/mesh/wired.js', 'mac/wired.js'].map((f) => ({ f, one: f === 'mac/wired.js', Wired: require(path.join(ROOT, f)).Wired }));
+let today = KINDS[0];
 const phoneHop = require(path.join(ROOT, 'shared/phonehop.js'));
 const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'td-hop-'));
 
@@ -67,12 +68,12 @@ const make = () => {
     let first = false; // adb for a linked Android phone, as with one device; today's mesh starts it for an iPhone too
     peer.all = () => { const only = first; first = false; return ctxs().filter((c) => c.os === 'android' || (!only && c.os === 'ios')); }; peer.ctxOf = (id) => ctxs().find((c) => c.deviceId === id) || null;
     const run = (a, o) => { say('adb', a.join(' '), o.timeout); return wait((r) => ({ out: '', err: '', ...r })); };
-    js = new Wired({
+    js = new today.Wired({
       adb: { get available() { return env.adb; }, devices: () => { say('devices'); return wait(); }, run, shell: (s, c, o) => run(['-s', s, 'shell', c], o) },
       raw: { port: 47800, get current() { return ctxs()[0] || null; } }, peer, getId: () => 'me-id', getName: () => env.name, hasPhone: () => env.paired,
     });
     js.on('change', () => say('change')); js.peer = peer;
-    const hops = js._hopIce; js._hopIce = function () { hops.call(js); first = env.adb && !js.polling; };
+    const hops = js._hopIce; js._hopIce = function () { hops.call(js); first = !today.one && env.adb && !js.polling; };
   }
 };
 
@@ -100,7 +101,7 @@ async function step(...l) {
   const W = { said: key(plain(said)), value: plain(value), view: plain(view) }, G = { said: key(got.said), value: got.value, view: got.view };
   for (const x of said) { total++; did[x[0]] = (did[x[0]] || 0) + 1; }
   if (w !== 'end' && JSON.stringify(sorted(W)) !== JSON.stringify(sorted(G))) {
-    console.log(`FAIL wired: ${kind}, scene ${scene}, step ${steps}, seed ${seed}: ${JSON.stringify(l).slice(0, 600)}\n  js  ${JSON.stringify(sorted(W)).slice(0, 2500)}\n  c++ ${JSON.stringify(sorted(G)).slice(0, 2500)}\n  env ${JSON.stringify(env)}\n${log.slice(0, -1).map((x) => `    ${JSON.stringify(x).slice(0, 300)}`).join('\n')}`);
+    console.log(`FAIL wired: ${kind === 'cable' ? kind : today.f}, scene ${scene}, step ${steps}, seed ${seed}: ${JSON.stringify(l).slice(0, 600)}\n  js  ${JSON.stringify(sorted(W)).slice(0, 2500)}\n  c++ ${JSON.stringify(sorted(G)).slice(0, 2500)}\n  env ${JSON.stringify(env)}\n${log.slice(0, -1).map((x) => `    ${JSON.stringify(x).slice(0, 300)}`).join('\n')}`);
     process.exit(1);
   }
 }
@@ -152,7 +153,8 @@ async function wiredScene() {
   const note = () => { const f = path.join(folder, 'phone-hop.json'); if (chance(0.3)) { fs.rmSync(f, { force: true }); return; } fs.writeFileSync(f, pick([JSON.stringify({ v: 1, via: ['10.0.0.6', '10.0.0.7', 'x', '300.1.1.1'], at: ['192.168.1.4', '192.168.1.5'], turn: 47900, until: clock.now + 1e9 }), JSON.stringify({ v: 1, via: ['10.0.0.6'], at: ['1.2.3.4'], turn: 1, until: 5 }), '{', JSON.stringify({ v: 2 }), JSON.stringify({ v: 1, via: ['10.0.0.6'], at: [], turn: 7, until: 9e15 })])); fs.utimesSync(f, ++polls, polls); };
   clock.now = 1.75e12 + int(0, 1e9); note();
   // One phone session at a time where that decides: today's looks only at the server's current one.
-  env = { adb: true, paired: chance(0.9), name: pick(['Büro', "Ann's", '']), folder, phones: chance(0.8) ? [phone('p1')] : [] };
+  today = KINDS[(scene >> 1) % KINDS.length];
+  env = { adb: true, paired: today.one || chance(0.9), name: pick(['Büro', "Ann's", '']), folder, phones: chance(0.8) ? [phone('p1')] : [] };
   await step('new', 'wired', clock.now);
   let plugged = chance(0.8) ? [{ serial: S[0], state: 'device' }] : [];
   for (let k = int(30, 80); k--;) {

@@ -19,11 +19,12 @@
 
 const crypto = require('crypto');
 const { EventEmitter } = require('events');
+const phoneHop = require('../../shared/phonehop.js');
 const { TurnThread } = require('../../shared/turn.js');
 const P = require('../../shared/protocol.js');
 const usbadb = require('../../shared/usbadb.js');
 
-const APP_ID = 'com.twindesk.android';
+const { APP_ID, part } = require('../../shared/androidapp.js');
 const TURN_PORT = 47802;
 const POLL_MS = 2000;
 const RETRY_MS = 15000; // a phone without TwinDesk (or not answering yet) is looked at again after this
@@ -45,7 +46,7 @@ class Wired extends EventEmitter {
     this.turnOk = false;
     this.phoneTurn = TURN_PORT; // the relay's port on the phone's side of adb reverse
     // Every session from 127.0.0.1 is a phone through adb reverse: its WebRTC uses the relay.
-    raw.iceFor = (ctx) => (P.isPhoneOs(ctx.os) && isLoopback(ctx.address) && ctx.transport !== 'ble' && this.turnOk ? this._ice() : null);
+    raw.iceFor = (ctx) => this._iceFor(ctx);
     peer.on('t:phone.wired', (m, ctx) => {
       const hit = [...this.plugged].find(([, p]) => p.nonce && p.nonce === m.nonce);
       if (!hit || !ctx.deviceId) {
@@ -88,8 +89,16 @@ class Wired extends EventEmitter {
     const known = this.byDevice.get(deviceId);
     if (known) return this.plugged.has(known) ? known : null;
     const taken = new Set(this.byDevice.values());
-    const free = [...this.plugged.keys()].filter((s) => !taken.has(s));
+    // A phone without TwinDesk on the cable (one that only shares its internet, say) isn't this one.
+    const free = [...this.plugged.keys()].filter((s) => !taken.has(s) && !(this.plugged.get(s) || {}).noApp);
     return free.length === 1 ? free[0] : null;
+  }
+
+  // TwinDesk isn't on the phone on this cable: kept as plugged (looked at again after RETRY_MS), never
+  // taken for the phone a session is with.
+  _noApp(serial) {
+    const p = this.plugged.get(serial) || { nonce: '', linked: false };
+    this.plugged.set(serial, { ...p, at: Date.now(), noApp: true });
   }
 
   // The session with this phone is on Bluetooth or Wi-Fi while it's on a cable here: ask it onto
@@ -110,7 +119,28 @@ class Wired extends EventEmitter {
     return true;
   }
 
+  // Every session from 127.0.0.1 is a phone through adb reverse: its WebRTC uses the relay. So does a
+  // phone through a phone hop (shared/phonehop.js), at the hop's relay address too.
+  _iceFor(ctx) {
+    if (!P.isPhoneOs(ctx.os) || ctx.transport === 'ble') return null;
+    const hop = phoneHop.match(ctx.address);
+    if (!isLoopback(ctx.address) && !hop) return null;
+    if (!this.turnOk) {
+      if (hop) this._relay(); // _hopIce() gives it to the session once it's up
+      return null;
+    }
+    return phoneHop.ice(this._ice(), hop);
+  }
+
+  // A session through a phone hop that began before the relay was up (or the hop): the relay now.
+  _hopIce() {
+    for (const c of this.peer.all()) {
+      if (c && !c.ice && phoneHop.match(c.address)) c.ice = this._iceFor(c);
+    }
+  }
+
   async _poll() {
+    this._hopIce();
     if (this.polling || !this.adb.available) return;
     this.polling = true;
     try {
@@ -142,7 +172,7 @@ class Wired extends EventEmitter {
           continue;
         }
         if (p && (p.linked || Date.now() - p.at < RETRY_MS)) continue;
-        this.plugged.set(s, { nonce: p ? p.nonce : '', at: Date.now(), linked: false });
+        this.plugged.set(s, { nonce: p ? p.nonce : '', at: Date.now(), linked: false, noApp: !!(p && p.noApp) });
         await this._invite(s);
       }
     } finally {
@@ -216,7 +246,7 @@ class Wired extends EventEmitter {
     const has = await this.adb.shell(serial, `pm path ${APP_ID}`, { timeout: 5000 });
     if (!/package:/.test(has.out)) {
       console.log(`[wired] ${serial}: TwinDesk is not installed on it (pm path said: ${(has.out || has.err || 'nothing').trim().slice(0, 120)}): nothing to connect`);
-      return;
+      return this._noApp(serial);
     }
     await this._tcpip(serial);
     const port = await this._reverse(serial, this.raw.port);
@@ -231,7 +261,7 @@ class Wired extends EventEmitter {
     await this.adb.shell(serial, `cmd deviceidle tempwhitelist -d 30000 ${APP_ID}`, { timeout: 5000 });
     // Known before the broadcast: the phone may answer (pair.start) before adb returns.
     this.plugged.set(serial, { nonce, at: Date.now(), linked: false });
-    const r = await this.adb.shell(serial, `am broadcast -f 32 -n ${APP_ID}/.WiredReceiver --es host ${this.getId()} --ei port ${port} --es nonce ${nonce} --es name ${name}`, { timeout: 8000 });
+    const r = await this.adb.shell(serial, `am broadcast -f 32 -n ${part('WiredReceiver')} --es host ${this.getId()} --ei port ${port} --es nonce ${nonce} --es name ${name}`, { timeout: 8000 });
     if (!/Broadcast completed/.test(r.out)) throw new Error(`${serial}: broadcast failed: ${(r.out || r.err || '').trim()}`);
     this.plugged.set(serial, { nonce, at: Date.now(), linked: true });
     console.log(`[wired] asked ${serial} to connect through the cable (broadcast: ${(r.out || '').trim().replace(/\s+/g, ' ').slice(0, 100)})`);
