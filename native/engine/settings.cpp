@@ -459,7 +459,8 @@ Json look(const Json &ui) { // look.js, and which page is open
   static const std::set<Text> tabs{"home", "explore", "drop", "biounlock", "fullkvm", "meshmgr", "phone", "overview", "connection", "mirror", "papps", "calls", "messages", "media", "pfiles", "mac-pc", "pc-mac",
     "cursor", "keyboard", "activity", "clipboard", "notifications", "files", "mount", "terminal", "audio", "camera", "controller", "remote", "gamepad", "deck", "apps", "rezume", "multi", "debug", "web", "airplay",
     "iossign", "general", "about"};
-  const Text &t = ui["tab"].s();
+  const Json &tab = ui["tab"];
+  const Text t = js::str(tab); // today's takes a list of one for what's in it, and keeps it as it is
   const bool plugin = t.rfind("p-", 0) == 0 && shape(t.substr(2), 1, 62, [](char c) { return small(c) || digit(c) || c == '-'; });
   const Json &o = ui["overview"], &style = ui["style"], &theme = ui["themeAccent"];
   const auto low = [](char c) { return small(c) || digit(c) || c == '-'; };
@@ -473,7 +474,7 @@ Json look(const Json &ui) { // look.js, and which page is open
   const Text accent = lower(ui["accent"].s());
   Json parts = object();
   for (const char *k : {"media", "qs", "notifs", "apps", "clipboard", "files"}) parts.set(k, on(o[k], true));
-  return Json{{"tab", t == "display" || t == "receive" ? "mac-pc" : t == "share" ? "pc-mac" : tabs.count(t) || plugin ? t : Text("overview")}, {"overview", parts}, {"chats", on(ui["chats"], false)},
+  return Json{{"tab", t == "display" || t == "receive" ? Json("mac-pc") : t == "share" ? Json("pc-mac") : (tab.kind() == Json::String && tabs.count(t)) || plugin ? tab : Json("overview")}, {"overview", parts}, {"chats", on(ui["chats"], false)},
     {"language", one(ui["language"], {"en", "zh-CN", "zh-TW", "ru", "tr", "pt-BR", "de", "es", "he", "pl", "pa", "it", "uk", "si", "id", "fr", "ar", "fa", "ko"}, "")},
     {"style", style.is("simple") || skin ? style.s() : Text("glass")}, {"theme", one(ui["theme"], {"light", "dark"}, "system")},
     {"accent", accent.size() == 7 && accent[0] == '#' && shape(accent.substr(1), 6, 6, hex) ? accent : ""}, {"themeAccent", prefixed(theme.s(), 0, 19, lowOrDigit, low) ? theme.s() : ""},

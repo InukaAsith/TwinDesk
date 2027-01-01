@@ -19,6 +19,7 @@ struct Sink final : td::Way {
   std::atomic<size_t> most{64000};
   std::mutex m;
   std::vector<std::vector<uint8_t>> sent; // since the last key frame
+  bool anew = false; // there was one since it was set back
   bool next(size_t &bytes, uint32_t &refs) override {
     bytes = most;
     refs = pictures;
@@ -28,7 +29,7 @@ struct Sink final : td::Way {
     assert(len > 8);
     {
       std::lock_guard<std::mutex> l(m);
-      if (key) sent.clear();
+      if (key) sent.clear(), anew = true;
       sent.emplace_back(d, d + len);
     }
     return ++pictures;
@@ -36,8 +37,8 @@ struct Sink final : td::Way {
   bool asks() override { return false; }
 };
 
-// The brightness of each picture sent, decoded again.
-static std::vector<std::vector<uint8_t>> decoded(const std::vector<std::vector<uint8_t>> &all) {
+// The brightness of each picture sent, decoded again; wide: how many in a row.
+static std::vector<std::vector<uint8_t>> decoded(const std::vector<std::vector<uint8_t>> &all, size_t &wide) {
   std::vector<std::vector<uint8_t>> out;
   CMVideoFormatDescriptionRef format = nullptr;
   VTDecompressionSessionRef dec = nullptr;
@@ -70,10 +71,12 @@ static std::vector<std::vector<uint8_t>> decoded(const std::vector<std::vector<u
     const size_t size = avcc.size();
     assert(CMSampleBufferCreateReady(nullptr, block, format, 1, 0, nullptr, 1, &size, &sample) == noErr);
     std::vector<uint8_t> luma, *to = &luma;
+    size_t *const across = &wide;
     VTDecompressionSessionDecodeFrameWithOutputHandler(dec, sample, 0, nullptr, ^(OSStatus s, VTDecodeInfoFlags, CVImageBufferRef px, CMTime, CMTime) {
       if (s != noErr || !px) return;
       CVPixelBufferLockBaseAddress(px, kCVPixelBufferLock_ReadOnly);
       const size_t w = CVPixelBufferGetWidthOfPlane(px, 0), h = CVPixelBufferGetHeightOfPlane(px, 0), by = CVPixelBufferGetBytesPerRowOfPlane(px, 0);
+      *across = w;
       const auto *y = static_cast<const uint8_t *>(CVPixelBufferGetBaseAddressOfPlane(px, 0));
       for (size_t k = 0; k < h; k++) to->insert(to->end(), y + k * by, y + k * by + w);
       CVPixelBufferUnlockBaseAddress(px, kCVPixelBufferLock_ReadOnly);
@@ -94,16 +97,39 @@ static double apart(const std::vector<uint8_t> &a, const std::vector<uint8_t> &b
   return e > 0 ? 10 * std::log10(65025 * double(a.size()) / e) : 99;
 }
 
+// The grey of each of the squares below, from the top left one on: 80 rows of 160.
+static const std::vector<uint8_t> &greys() {
+  static const std::vector<uint8_t> all = [] {
+    std::vector<uint8_t> g(80 * 160);
+    uint32_t v = 7;
+    for (int row = 79; row >= 0; row--) for (size_t x = 0; x < 160; x++) v = v * 1664525 + 1013904223, g[size_t(row) * 160 + x] = uint8_t(v >> 24);
+    return g;
+  }();
+  return all;
+}
+// A picture of a window `points` wide against what was drawn in it, in dB. How bright the system shows each grey isn't known: it's what the
+// best picture has for it on average.
+static double sharp(const std::vector<uint8_t> &p, const std::vector<uint8_t> &best, size_t wide, size_t points) {
+  assert(wide && p.size() == best.size() && p.size() % wide == 0);
+  const size_t high = p.size() / wide;
+  const auto grey = [&](size_t i) { return greys()[i / wide * 240 / high / 3 * 160 + i % wide * points / wide / 3]; };
+  double sum[256] = {}, n[256] = {}, e = 0;
+  for (size_t i = 0; i < best.size(); i++) sum[grey(i)] += best[i], n[grey(i)]++;
+  for (size_t i = 0; i < p.size(); i++) {
+    const double d = p[i] - sum[grey(i)] / n[grey(i)];
+    e += d * d;
+  }
+  return e > 0 ? 10 * std::log10(65025 * double(p.size()) / e) : 99;
+}
+
 // Small grey squares, as hard to send as a page of text.
 @interface Squares : NSView
 @end
 @implementation Squares
 - (void)drawRect:(NSRect)r {
-  uint32_t v = 7;
-  for (int y = 0; y < 240; y += 3) for (int x = 0; x < 480; x += 3) {
-    v = v * 1664525 + 1013904223;
-    [[NSColor colorWithWhite:(v >> 24) / 255. alpha:1] set];
-    NSRectFill(NSMakeRect(x, y, 3, 3));
+  for (int y = 0; y < 80; y++) for (int x = 0; x < 160; x++) {
+    [[NSColor colorWithWhite:greys()[size_t(79 - y) * 160 + size_t(x)] / 255. alpha:1] set]; // its rows go up
+    NSRectFill(NSMakeRect(x * 3, y * 3, 3, 3));
   }
 }
 @end
@@ -168,11 +194,14 @@ int main() {
     };
     assert(quiet(12) >= 0);
     sink.most = 2500;
+    w.backgroundColor = NSColor.brownColor; // something easy first, for the encoder to have heard of it
+    [w displayIfNeeded];
+    assert(quiet(12) >= 0);
     const uint32_t before2 = sink.pictures;
     size_t from = 0;
     {
       std::lock_guard<std::mutex> l(sink.m);
-      from = sink.sent.size();
+      from = sink.sent.size(), sink.anew = false;
     }
     w.contentView = [Squares new];
     [w displayIfNeeded];
@@ -183,15 +212,21 @@ int main() {
     {
       std::lock_guard<std::mutex> l(sink.m);
       sent = sink.sent;
+      if (sink.anew) from = 0; // a key frame came: it's the first, or after it
     }
-    const auto seen = decoded(sent);
-    if (from >= seen.size()) from = 0; // a key frame came
-    assert(!seen.empty() && from < seen.size());
+    size_t wide = 0;
+    const auto seen = decoded(sent, wide);
+    assert(seen.size() == sent.size() && from < seen.size());
     std::cout << "Still: " << went << " pictures in " << took << " s; from the last one, in dB:";
     for (size_t i = from; i < seen.size(); i += i < from + 5 ? 1 : 10) std::cout << ' ' << std::round(apart(seen[i], seen.back()) * 10) / 10;
-    std::cout << std::endl;
+    const double first = sharp(seen[from], seen.back(), wide, 320), last = sharp(seen.back(), seen.back(), wide, 320);
+    std::cout << "; bytes:";
+    for (size_t i = from; i < sent.size(); i += i < from + 5 ? 1 : 10) std::cout << ' ' << sent[i].size();
+    std::cout << "; against what was drawn: " << std::round(first * 10) / 10 << " at first, " << std::round(last * 10) / 10 << " at last" << std::endl;
     assert(took >= 0 && went > 5 && went < 200);
-    assert(apart(seen[from], seen.back()) < 45); // the first one was poorer
+    // The last one is as good as it gets. The first was poorer, unless the encoder took more room than it was given (GitHub's, without hardware).
+    assert(last > 40 && last >= first);
+    assert(last > first + 1 || sent[from].size() > 2 * 2500);
     capture.reset();
     [w close];
     o.window = UINT32_MAX;
