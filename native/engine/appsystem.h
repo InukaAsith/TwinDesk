@@ -53,6 +53,9 @@ private:
   void bar(const Json &menu);
   void playing(const Json &view);
   void login(bool on);
+#ifdef __APPLE__
+  void oldLogin();
+#endif
   void note(std::string text, bool again);
   std::string image(const std::string &file) { return h_.picture(file); }
   template <class F> auto mine(F f) { return [alive = alive_, f = std::move(f)](const auto &...a) { if (*alive) f(a...); }; }
