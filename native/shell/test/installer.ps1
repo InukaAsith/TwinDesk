@@ -13,6 +13,8 @@ function Runs {
   Start-Sleep 5
   $c = Get-NetTCPConnection -State Listen -LocalPort 47800 -ErrorAction SilentlyContinue | Select-Object -First 1
   if (!$c) { Get-ChildItem "$data\logs" -ErrorAction SilentlyContinue | ForEach-Object { Get-Content $_.FullName -Tail 40 }; throw "nothing on its port; running: $((Ours).Name)" }
+  Start-Sleep 20 # what comes up later may not take it down
+  if (!(Get-Process -Id $c.OwningProcess -ErrorAction SilentlyContinue)) { Get-WinEvent -FilterHashtable @{LogName='Application'; ProviderName='Application Error'} -ErrorAction SilentlyContinue | Select-Object -First 2 | ForEach-Object Message; throw 'it ended by itself' }
   (Get-Process -Id $c.OwningProcess).Name
 }
 Put $old

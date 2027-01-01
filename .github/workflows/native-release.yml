@@ -5,7 +5,7 @@ on:
   workflow_dispatch:
   push:
     branches: [native-stitch, native]
-    paths: ['native/**', 'windows/**', 'android/app/**', 'shared/**', 'web/**', 'windows-helper/**', '!native/*/linux/**']
+    paths: ['native/**', 'windows/**', 'android/app/**', 'shared/**', 'web/**', 'windows-helper/**', '.github/workflows/native-release.yml', '!native/*/linux/**']
 permissions:
   contents: read
 env:
@@ -44,14 +44,60 @@ jobs:
           cmd /c ..\windows-helper\build.cmd; if ($LASTEXITCODE) { exit 1 }
           node installer/build.js release; if ($LASTEXITCODE) { exit 1 }
           Get-ChildItem dist/*.exe | Format-Table Name, Length
+          Copy-Item ../native/engine/out/twindesk-engine.map dist/
       - uses: actions/upload-artifact@v4
         with: { name: TwinDesk-4-Windows-Installer, path: windows/dist/TwinDesk-Setup-*.exe, if-no-files-found: error }
+      - name: The Pro installer
+        shell: pwsh
+        env:
+          TWINDESK_EDITION: full-kvm
+          WIN_CSC_LINK: ${{ secrets.WIN_CSC_LINK }}
+          WIN_CSC_KEY_PASSWORD: ${{ secrets.WIN_CSC_KEY_PASSWORD }}
+        run: |
+          if (!$env:WIN_CSC_LINK) { Remove-Item Env:WIN_CSC_LINK, Env:WIN_CSC_KEY_PASSWORD -ErrorAction SilentlyContinue }
+          cd windows; node installer/build.js release; if ($LASTEXITCODE) { exit 1 }
+      - uses: actions/upload-artifact@v4
+        with: { name: TwinDesk-4-Windows-Pro-Installer, path: windows/dist/TwinDesk-FullKVM-Setup-*.exe, if-no-files-found: error }
+      - uses: actions/upload-artifact@v4 # names a crash report's offset (native/engine/test/where.js)
+        with: { name: engine-map, path: windows/dist/twindesk-engine.map }
       - name: Over the TwinDesk people have
         shell: pwsh
         env: { GH_TOKEN: '${{ github.token }}' }
         run: |
           gh release download $env:OLD -p "TwinDesk-Setup-$($env:OLD.Substring(1)).exe" -D old
           native/shell/test/installer.ps1 (Resolve-Path "windows/dist/TwinDesk-Setup-$env:VERSION.exe") (Resolve-Path "old/TwinDesk-Setup-$($env:OLD.Substring(1)).exe") $env:VERSION
+  # And on Windows 11's generation, where more of it runs (the right-click menu is a package there), with one device and with several.
+  windows-11:
+    needs: windows
+    runs-on: windows-2025
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: TwinDesk-4-Windows-Installer, path: new }
+      - shell: pwsh
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: |
+          gh release download $env:OLD -p "TwinDesk-Setup-$($env:OLD.Substring(1)).exe" -D old
+          $a = (Resolve-Path "new/TwinDesk-Setup-$env:VERSION.exe"), (Resolve-Path "old/TwinDesk-Setup-$($env:OLD.Substring(1)).exe"), $env:VERSION
+          native/shell/test/installer.ps1 @a
+          '{"on":true}' | Set-Content "$env:APPDATA/MacShare/multi.json"
+          native/shell/test/installer.ps1 @a
+          Get-Content "$env:APPDATA/MacShare/logs/TwinDesk.log" -Tail 60
+  windows-pro:
+    needs: windows
+    runs-on: windows-2025
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: TwinDesk-4-Windows-Pro-Installer, path: new }
+      - shell: pwsh
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: |
+          $v = $env:OLD.Substring(1); gh release download $env:OLD -p "TwinDesk-FullKVM-Setup-$v.exe" -D old
+          native/shell/test/installer.ps1 (Resolve-Path "new/TwinDesk-FullKVM-Setup-$env:VERSION.exe") (Resolve-Path "old/TwinDesk-FullKVM-Setup-$v.exe") $env:VERSION
+          native/shell/test/installer-pro.ps1 (Resolve-Path "new/TwinDesk-FullKVM-Setup-$env:VERSION.exe") (Resolve-Path "old/TwinDesk-FullKVM-Setup-$v.exe")
   android:
     runs-on: ubuntu-24.04
     timeout-minutes: 45
