@@ -1,5 +1,5 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
-// What lies over the picture in the window of a shown screen, as windows/monitor.html has it: the toolbar at one of its
+// What lies over the picture in the window of a shown screen, as windows/monitor.html has it (with mac: true, mac/pcview.html): the toolbar at one of its
 // sides, in when the pointer reaches that edge; while there's no picture, what it waits for and Close; the numbers (F9); how
 // files dropped on it are going. Drawn here in memory, the same everywhere; the window puts the sheets over the picture.
 // All of it is the window's thread's. Whose words: told by set(), already in the person's language.
@@ -33,7 +33,7 @@ struct Sheet { // BGRA, premultiplied
 
 class Overlay {
 public:
-  // {wait: {text, close} | null, numbers: "" , drop: {text, kind: ''|ok|bad} | null, bar: {side, buttons: [{id, text, on, off} | null (a line)]}}
+  // {wait: {text, close} | null, numbers: "" , drop: {text, kind: ''|ok|bad} | null, mac, bar: {side, buttons: [{id, text, on, off} | null (a line)]}}
   void set(const Json &look);
   void pinned(bool on) { if (pinned_ != on) pinned_ = on, changed(); }
   void dragging(bool on) { if (dragging_ != on) dragging_ = on, changed(); }
@@ -72,6 +72,7 @@ private:
   bool pinned_ = false, dragging_ = false, dirty_ = true, barIn_ = false;
   int64_t moved_ = -1000, hide_ = 0; // when the bar began to move; when it goes
   double from_ = 0;
+  bool mac_ = false;
   uint64_t last_ = 0;
   Sheet barSheet_;
   std::vector<Sheet> fixed_, out_;
