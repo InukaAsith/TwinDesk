@@ -22,4 +22,10 @@ for (const [k, c] of all.entries()) {
   assert.deepStrictEqual(JSON.parse(got[k]), { ran, on }, JSON.stringify(c));
 }
 assert(seen.true > 50 && seen.false > 50 && seen.null > 50, JSON.stringify(seen));
+if (process.platform === 'darwin') { // mac/proximity-lock.js consoleUnlocked, which needs Electron
+  const info = cp.execFileSync('/usr/sbin/ioreg', ['-n', 'Root', '-d', '1'], { encoding: 'utf8', timeout: 5000 });
+  const open = require('fs').statSync('/dev/console').uid === process.getuid() && /^\s*"IOConsoleLocked" = No\s*$/m.test(info) && !/"CGSSessionScreenIsLocked"\s*=\s*Yes/.test(info);
+  assert.strictEqual(cp.execFileSync(exe, ['console'], { encoding: 'utf8', timeout: 5000 }).trim(), open ? '1' : '0', info);
+  console.log(`this Mac's screen: ${open ? 'unlocked' : 'locked, or somebody else’s'}, as today's app says`);
+}
 console.log(`Universal Control: ${all.length} settings read the same (${JSON.stringify(seen)})`);

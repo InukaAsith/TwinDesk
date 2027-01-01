@@ -96,6 +96,7 @@ void AppSystem::start() {
   light_ = lightBar();
 #else
   startup_ = login_.on();
+  if (const bool on = p_.settings()["app"]["openAtLogin"].yes(); on != startup_ && !h_.self.empty()) login(on); // a copy that moved: set again
 #endif
   connected_ = false, icon();
   for (const char *c : {"", "-connected"}) if (kWin) image(tray::icon(p_.settings()["ui"]["tray"].s(), light_, *c)); // asked for while starting, kept after
