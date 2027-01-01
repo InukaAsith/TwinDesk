@@ -1,0 +1,27 @@
+name: TwinDesk 4 memory
+# What TwinDesk 4 takes in the tray and with its window open, and what its files weigh (tools/memory). RUN: an installer another run made.
+on:
+  workflow_dispatch:
+  push:
+    paths: ['tools/memory/**', '.github/workflows/native-memory.yml']
+permissions:
+  contents: read
+  actions: read
+env:
+  RUN: 53119610004
+jobs:
+  windows:
+    strategy:
+      fail-fast: false
+      matrix: { os: [windows-2025, windows-2022] }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - shell: pwsh
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: |
+          gh run download $env:RUN -n TwinDesk-4-Windows-Installer -D new
+          $s = Get-ChildItem new/*.exe; '{0:n1} MB, the installer' -f ($s.Length / 1MB)
+          Start-Process $s.FullName -ArgumentList '/S' -Wait
+          tools/memory/windows.ps1
