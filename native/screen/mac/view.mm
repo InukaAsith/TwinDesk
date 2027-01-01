@@ -6,6 +6,7 @@
 #import <QuartzCore/CAMetalLayer.h>
 #import <VideoToolbox/VideoToolbox.h>
 #include "sheets.h"
+#include "grid.h"
 #include "../hands.h"
 #include "../picture.h"
 #include "../screen.h"
@@ -34,11 +35,12 @@ fragment float4 frag(V v [[stage_in]], texture2d<float> y [[texture(0)]], textur
 @interface TDWindow : NSObject <NSWindowDelegate>
 @property(nonatomic, copy) void (^told)(const char *);
 @property(nonatomic, copy) void (^placed)(BOOL last);
+@property(nonatomic, copy) void (^exited)(void);
 @property(nonatomic, copy) void (^keys)(BOOL has);
 @end
 @implementation TDWindow
 - (void)windowDidEnterFullScreen:(NSNotification *)n { if (self.placed) self.placed(NO); }
-- (void)windowDidExitFullScreen:(NSNotification *)n { if (self.placed) self.placed(NO); }
+- (void)windowDidExitFullScreen:(NSNotification *)n { if (self.exited) self.exited(); if (self.placed) self.placed(NO); }
 - (void)windowDidMove:(NSNotification *)n {
   if (self.placed) self.placed(NO);
 }
@@ -292,6 +294,22 @@ public:
     delegate_.told = ^(const char *what) { fn(what); };
     fn("shown");
   }
+  void cell(int x, int y, int n, int of) override {
+    if (!window_ || kind_ != Screen) return;
+    double top = NSScreen.screens.firstObject.frame.size.height;
+    for (NSScreen *screen in NSScreen.screens) {
+      NSRect f = screen.frame, a = screen.visibleFrame;
+      if (x < NSMinX(f) || x >= NSMaxX(f) || y < top - NSMaxY(f) || y >= top - NSMinY(f)) continue;
+      Rect4 r = grid({int(a.origin.x), int(top - NSMaxY(a)), int(a.size.width), int(a.size.height)}, n, of);
+      if (r.w < 1 || r.h < 1) return;
+      if (window_.styleMask & NSWindowStyleMaskFullScreen) {
+        bool leaving = delegate_.exited != nil;
+        delegate_.exited = ^{ delegate_.exited = nil; fill(r); };
+        if (!leaving) full(false);
+      } else fill(r);
+      return;
+    }
+  }
   void onAt(std::function<void(const At &)> fn) override {
     at_ = std::move(fn);
     reported_ = false;
@@ -472,6 +490,11 @@ private:
       }
       default: return hands_.move(p.x, p.y, b), hands_.flush(); // macOS has put the places since the last picture together already
     }
+  }
+  void fill(Rect4 r) {
+    if (window_.zoomed) [window_ zoom:nil];
+    window_.contentResizeIncrements = NSMakeSize(1,1);
+    setBounds(r);
   }
   void setBounds(Rect4 r) {
     [window_ setFrame:NSMakeRect(r.x, NSScreen.screens.firstObject.frame.size.height - r.y - r.h, r.w, r.h) display:YES];
