@@ -97,5 +97,6 @@ private:
 };
 
 void forgetOwn(); // what our own pages remember, until the next one of them
+void endGraphics(); // what WebKit keeps for the next page
 
 } // namespace td
