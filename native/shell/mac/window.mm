@@ -564,6 +564,7 @@ void Window::set(const std::string &k, const Json &v) {
   else if (k == "maxSize") maxW_ = v.at(0).num(), maxH_ = v.at(1).num(), limits();
   else if (k == "aspect") aspect_ = v["r"].num(), aspectW_ = v["width"].num(), aspectH_ = v["height"].num();
   else if (k == "opacity") win_.alphaValue = v.num(1);
+  else if (k == "desktop") win_.level = bool(v) ? CGWindowLevelForKey(kCGDesktopIconWindowLevelKey) + 1 : NSNormalWindowLevel; // just above its icons, under every window
   else if (k == "everywhere") {
     NSWindowCollectionBehavior b = win_.collectionBehavior;
     b = v["on"] ? b | NSWindowCollectionBehaviorCanJoinAllSpaces : b & ~NSWindowCollectionBehaviorCanJoinAllSpaces;

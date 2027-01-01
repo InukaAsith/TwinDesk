@@ -615,6 +615,7 @@ private:
     looksForNew();
     notifs_ = std::make_unique<AppNotifs>(part(), *board_, [this](const Json &m) { AppAndroid *const a = several_ && !m["originId"].s().empty() ? droidOf(m["originId"].s()) : &droid(); if (a) a->notified(m); }, [this](const Json &l) { if (history_) history_->fresh(l); },
       [this] { if (history_) history_->cleared(HistoryKeeper::Notifs); });
+    notifs_->pill = [this](bool on) { tellPlugins("pill", Json::List{on}); };
     kept();
     nearby(me.fp);
     iphone(me);
@@ -3110,6 +3111,14 @@ private:
       return Json();
     });
     a.on("fileIcon", [this](const std::string &, const Json &x, const Reply &r) { window_->call("icon", Json{{"path", x["path"]}}, [r](const Json &b) { r(true, b); }); });
+    a.on("pill", [this](const Json &) { return Json(notifs_ && notifs_->pills()); });
+    a.on("windowPid", [](const Json &) { return Json(
+#ifdef __linux__
+      int(getppid())
+#else
+      0
+#endif
+    ); });
     a.on("dark", [this](const Json &) { return Json{{"app", dark()}, {"bar", sys_["bar"].kind() == Json::Bool ? sys_["bar"].yes() : sys_["dark"].yes()}}; });
     a.on("look", [this](const std::string &, const Json &, const Reply &r) {
       if (!win_ || !loaded_) return r(true, Json());
@@ -4555,6 +4564,7 @@ private:
 #endif
     if (e == "activate") return open();
     if (e == "tray" || (kMac && e == "menu")) return void(appSystem_ && appSystem_->event(m));
+    if (e == "devices") return tellPlugins("devices"); // Windows: some device came or went
     if (e == "theme") return sys_.set("dark", m["dark"]), sys_.set("bar", m["bar"]), sys_.set("accent", m["accent"]), appSystem_ ? appSystem_->themed() : void(), tellPlugins("theme"), push();
     if (e == "note" && ((notifs_ && notifs_->noted(m)) || (web_ && web_->noted(m)) || (plug_ && plug_->noted(m)) || (tools_ && tools_->noted(m)) || (guard_ && guard_->noted(m)))) return;
     if (e == "power") {
