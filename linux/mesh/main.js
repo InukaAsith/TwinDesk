@@ -1534,7 +1534,10 @@ function connectPhoneDev(d) {
   }
   if (String(d.address).startsWith('ble:')) return discovery.invite(d.address); // near over Bluetooth only (BlePhones)
   if (paired) phone.connect(d.id);
-  else discovery.invite(d.address);
+  else {
+    discovery.invite(d.address);
+    setTimeout(() => phoneInvite && phoneInvite.id === d.id && discovery.invite(d.address), 700); // UDP may drop one
+  }
 }
 function phoneInviteView(s) {
   if (phoneInvite && (Date.now() > phoneInvite.until || s.pairing || (s.peer && s.peer.id === phoneInvite.id))) phoneInvite = null;

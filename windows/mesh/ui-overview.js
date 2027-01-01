@@ -268,16 +268,16 @@ UI.tab({
       const live = s.peer && connected ? s.peer.id : '';
       const peers = s.peers || [];
       const up = new Set(peers.filter((d) => d.connected).map((d) => d.id)); // every connected device
-      const fk = JSON.stringify([s.found, [...known], [...up], busy, blocked]);
+      const fk = JSON.stringify([s.found, [...known], [...up], busy, blocked, UI.mapFull(s)]);
       if (fk !== foundKey) {
         foundKey = fk;
         let focus = null;
-        const rows = s.found.flatMap((dev) => {
+        const rows = UI.foundOnce(s.found, known).flatMap((dev) => {
           const isKnown = known.has(dev.id);
           const online = up.has(dev.id);
           // A Mac hosts; with a PC or Linux the one who clicks is the guest. A phone is asked to pair.
           // Another computer can be paired while others are connected.
-          const btn = online || isKnown ? null : UI.button(dev.os === 'mac' || dev.os === 'android' || dev.os === 'ios' ? t('Pair') : t('Connect'), () => api.pair(dev.id), 'small' + (dev.invited ? ' primary' : ''));
+          const btn = online || isKnown ? null : UI.pairButton(dev.os === 'mac' || dev.os === 'android' || dev.os === 'ios' ? t('Pair') : t('Connect'), s, dev, () => api.pair(dev.id), 'small' + (dev.invited ? ' primary' : ''));
           if (btn) btn.disabled = busy;
           // Paired: Take over (the computer we're a guest of: a takeover hello; one that connects to us:
           // invited, and its hello takes the session from whoever has it).
@@ -294,7 +294,7 @@ UI.tab({
           r.classList.add('with-ico');
           if (!many) return [r];
           return [r, ...routes.map((x) => {
-            const b = UI.button(btn.textContent, () => api.pair(dev.id, x.address), 'small' + (dev.invited ? ' primary' : ''));
+            const b = UI.pairButton(btn.textContent, s, dev, () => api.pair(dev.id, x.address), 'small' + (dev.invited ? ' primary' : ''));
             b.disabled = busy;
             const sub = UI.row(x.via ? x.via + ', ' + x.address : x.address, x.local ? t('From {address} here', { address: x.local }) : '', [b], { literal: true });
             sub.classList.add('route-row');
@@ -302,6 +302,7 @@ UI.tab({
           })];
         });
         if (!rows.length && !blocked) rows.push(UI.row(t('Looking for computers…'), t('Open TwinDesk on the other computer.')));
+        if (UI.mapFull(s)) rows.unshift(UI.mapFullRow());
         foundList.replaceChildren(...rows);
         if (focus) focus.focus();
       }
