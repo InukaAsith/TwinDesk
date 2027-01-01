@@ -17,17 +17,28 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
-      - run: brew install --quiet openssl@3 opus || true; native/screen/build-mac.sh
+      - run: native/screen/test/view-mac.sh
+        timeout-minutes: 3
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: viewer-${{ matrix.runner }}, path: native/screen/shots }
+      - name: Build the screen programs
+        if: success() || failure()
+        timeout-minutes: 10
+        run: brew install --quiet openssl@3 opus || true; native/screen/build-mac.sh
       - name: This Mac's speakers and its sound
+        if: success() || failure()
         timeout-minutes: 10
         run: perl -e 'alarm 70; exec @ARGV' native/screen/out/soundreal
       - name: One window through ScreenCaptureKit
+        if: success() || failure()
         timeout-minutes: 10
         run: |
           cd native/screen
           clang++ -std=c++17 -fobjc-arc -O2 -Wall -Wextra -Werror -fsanitize=address,undefined -Wno-unused-parameter -Wno-missing-field-initializers -I../tdstream/include mac/share.mm test/window-mac.mm ../tdstream/target/release/libtdstream.a -o out/window-test -framework Cocoa -framework CoreMedia -framework CoreVideo -framework VideoToolbox -framework ScreenCaptureKit -framework Security
           perl -e 'alarm 45; exec @ARGV' out/window-test
       - name: This Mac's screen through TdStream
+        if: success() || failure()
         timeout-minutes: 10
         run: |
           sysctl -n machdep.cpu.brand_string; sw_vers -productVersion
@@ -36,6 +47,7 @@ jobs:
           done
           exit ${bad:-0}
       - name: Shared start to finish between two engines
+        if: success() || failure()
         timeout-minutes: 10
         run: |
           o=$(brew --prefix openssl@3)

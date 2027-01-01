@@ -5,6 +5,7 @@
 #import <Metal/Metal.h>
 #import <QuartzCore/CAMetalLayer.h>
 #import <VideoToolbox/VideoToolbox.h>
+#include "sheets.h"
 #include "../hands.h"
 #include "../picture.h"
 #include "../screen.h"
@@ -173,7 +174,7 @@ public:
   MacView(bool window, const std::string &title, bool hidden, Kind kind) : kind_(kind) {
     if (!window) return;
     device_ = MTLCreateSystemDefaultDevice();
-    if (!device_) return;
+    if (device_) {
     commands_ = [device_ newCommandQueue];
     NSError *e = nil;
     id<MTLLibrary> lib = [device_ newLibraryWithSource:kShader options:nil error:&e];
@@ -183,6 +184,7 @@ public:
     d.colorAttachments[0].pixelFormat = MTLPixelFormatBGRA8Unorm;
     pipeline_ = lib ? [device_ newRenderPipelineStateWithDescriptor:d error:&e] : nil;
     CVMetalTextureCacheCreate(nullptr, nullptr, device_, nullptr, &cache_);
+    }
     layer_ = [CAMetalLayer layer];
     layer_.device = device_;
     layer_.pixelFormat = MTLPixelFormatBGRA8Unorm;
@@ -209,6 +211,10 @@ public:
     picture_.layer = layer_;
     picture_.wantsLayer = YES;
     listen();
+    if (kind == Screen) {
+      timer_ = [NSTimer timerWithTimeInterval:1.0 / 60 repeats:YES block:^(NSTimer *) { paint(); }];
+      [NSRunLoop.mainRunLoop addTimer:timer_ forMode:NSRunLoopCommonModes];
+    }
     if (!hidden && kind == Screen) [window_ makeKeyAndOrderFront:nil];
   }
 
@@ -216,6 +222,7 @@ public:
     std::lock_guard<std::mutex> l(m_);
     closeDecoder();
     if (cache_) CFRelease(cache_);
+    [timer_ invalidate];
     if (ups_) [NSEvent removeMonitor:ups_];
     picture_.key = nil, picture_.mouse = nil, picture_.bare = nil;
     window_.delegate = nil;
@@ -242,6 +249,11 @@ public:
     }
   }
   // From here to frame() on the main thread, as AppKit wants.
+  void over(const Json &look) override {
+    if (!window_ || kind_ != Screen) return;
+    overlay_.set(look);
+    paint(); // update button geometry before the next event
+  }
   void onWindow(std::function<void(const char *)> fn) override {
     if (!window_) return fn("failed");
     delegate_.told = ^(const char *what) { fn(what); };
@@ -323,6 +335,15 @@ public:
 
 private:
   // ---- the hand, on the main thread ----
+
+  static int64_t now() { return int64_t(CACurrentMediaTime() * 1000); }
+  void paint() {
+    const double k = window_.backingScaleFactor;
+    const NSSize b = picture_.bounds.size;
+    overlay_.size(int(b.width * k), int(b.height * k), k);
+    const auto t = now();
+    if (overlay_.due(t)) sheets(layer_, overlay_.draw(t), k);
+  }
 
   void listen() {
     delegate_ = [TDWindow new];
@@ -493,6 +514,8 @@ private:
   TDPicture *picture_ = nil;
   id ups_ = nil;
   const Kind kind_;
+  Overlay overlay_;
+  NSTimer *timer_ = nil;
   Hands hands_;
   std::function<void(const Place &)> placed_;
   std::atomic<uint64_t> size_{0}; // the picture's
