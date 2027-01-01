@@ -6,7 +6,13 @@ second screen) or Linux. Older notes are in this file's history.
 
 ## Where it stands
 
-@@RUNS@@
+Steps 1 to 9 and the page test, on GitHub's Mac (`f354975d`): engine, pages and two Macs [green](https://github.com/InukaAsith/TwinDesk/actions/runs/53138266516); the package and the viewer on Apple's chips [green](https://github.com/InukaAsith/TwinDesk/actions/runs/53138266534), the viewer on
+Intel red there: on a still screen nothing came after a start (fixed in `share.mm`, see [the screen's notes](native-mac-screen.md)); the window program [green](https://github.com/InukaAsith/TwinDesk/actions/runs/53138266561).
+
+Added after that, so first tried by the run of the push that has this text: the Intel fix, the jobs in `tdstream.yml`, the package's own libraries for macOS 13 (`native/mac-libs.sh`), the old login item taken away.
+
+On Linux, the same code: the full build with `-Werror`, `run-mac.sh`, all 43 runs of the app tests, `run.sh` (four comparisons ran out of memory there and passed by themselves; one was the clock of its
+test, put right).
 
 ## What works, and where it was tried
 
