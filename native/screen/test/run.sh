@@ -4,7 +4,7 @@
 # BUILT=1: only runs what is built. `run.sh both`: only builds.
 set -e
 cd "$(dirname "$0")/.."
-eng="loop web turn quiet server pairing link upgrade lantype discovery child pcscreen screen screens sender http"
+eng="loop web turn quiet server pairing link upgrade lantype discovery child pcscreen screen screenlook screens sender http"
 alone="engine remoteinput helper safe identity" # … and what engine.cpp, the engine by itself, needs more
 cc="${CXX:-c++} -std=c++17 -O1 -g -Wall -Wextra -Werror -Wno-missing-field-initializers -fsanitize=address,undefined -fno-sanitize-recover=all"
 pixels=

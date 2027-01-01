@@ -648,7 +648,7 @@ void Screens::relay(const Json &m) {
   if (m["sdp"].kind() != Json::String) return;
   watched_ = 0, watching_ = m["session"], in_ = Json();
   look_.offer(), relook();
-  viewer_->say(Json{{"t", "rtc.offer"}, {"session", watching_}, {"sdp", m["sdp"]}, {"ice", m["ice"]}, {"steady", on_.config().steady}});
+  viewer_->say(Json{{"t", "rtc.offer"}, {"session", watching_}, {"sdp", m["sdp"]}, {"ice", m["ice"]}, {"steady", on_.config().steady}, {"pacing", on_.looks ? on_.looks()["pacing"] : Json()}});
 }
 
 // The picture has ended; the window waits for the next one.

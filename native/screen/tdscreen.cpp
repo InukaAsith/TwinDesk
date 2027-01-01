@@ -366,7 +366,7 @@ private:
     }
     if (app_) view_->input(true);
     rtc_ = true;
-    watching_ = std::make_unique<RtcViewer>(*view_, sound_, m, m["steady"].yes(), say);
+    watching_ = std::make_unique<RtcViewer>(*view_, sound_, m, m["steady"].yes() ? "steady" : m["pacing"].s(), say);
   }
   void leave() {
     if (app_) view_->input(false);
@@ -411,7 +411,7 @@ public:
     if (t.is("rtc.offer")) {
       watching_.reset(), view_->clear();
       session_ = m["session"];
-      watching_ = std::make_unique<RtcViewer>(*view_, none_, m, false, say);
+      watching_ = std::make_unique<RtcViewer>(*view_, none_, m, "", say);
     } else if (t.is("rtc.ice")) {
       if (watching_ && m["session"].text() == session_.text()) watching_->ice(m);
     } else if (t.is("stream.stop")) watching_.reset(), view_->clear();

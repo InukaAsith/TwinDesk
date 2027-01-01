@@ -250,7 +250,7 @@ void AppPeerApps::tell(Window &w, const Json &m) {
   if (t.is("offer")) {
     w.session = m["session"], w.n = m["n"], w.line = ++number_;
     if (m["key"]) w.child->say({{"op", "join"}, {"session", w.line}, {"key", m["key"]}, {"ip", m["ip"]}, {"port", m["port"]}});
-    else w.child->say({{"t", "rtc.offer"}, {"session", w.line}, {"sdp", m["sdp"]}, {"ice", m["ice"]}, {"steady", m["pacing"].is("steady")}});
+    else w.child->say({{"t", "rtc.offer"}, {"session", w.line}, {"sdp", m["sdp"]}, {"ice", m["ice"]}, {"steady", m["pacing"].is("steady")}, {"pacing", m["pacing"]}});
   } else if (t.is("rtc2.ice")) {
     Json x = m;
     x.set("t", "rtc.ice"), x.set("session", w.line);

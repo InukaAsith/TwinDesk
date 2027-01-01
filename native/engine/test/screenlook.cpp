@@ -1,5 +1,6 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
 #include "../screenlook.h"
+#include "../words.h"
 #include "world.h"
 #include <memory>
 using namespace td;

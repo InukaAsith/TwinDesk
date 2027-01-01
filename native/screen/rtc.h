@@ -9,6 +9,8 @@
 #include "screen.h"
 #include "screensound.h"
 #include <atomic>
+#include <deque>
+#include <functional>
 #include <mutex>
 #include <thread>
 
@@ -72,14 +74,24 @@ private:
 // The viewer: answers an offer; its pictures go to `view`.
 class RtcViewer {
 public:
-  RtcViewer(View &view, ScreenSoundIn &sound, const Json &offer, bool steady, Say say); // {t:'rtc.offer', session, sdp, codecs: 'h264' only}
-  ~RtcViewer() { line_.end(); }
+  RtcViewer(View &view, ScreenSoundIn &sound, const Json &offer, const std::string &pacing, Say say); // {t:'rtc.offer', session, sdp, codecs: 'h264' only}
+  ~RtcViewer() { line_.end(), *alive_ = false; }
   void ice(const Json &m);
   void stats(int width, int height, int shown, const View::How &how); // says them, once a second
 
 private:
   const Say say_;
+  void paced();
   const Json session_;
+  const std::string pacing_; // smooth: about a picture of buffer; steady: as the line is uneven; else each at once
+  struct Held { int64_t due; std::vector<uint8_t> data; uint32_t at; };
+  std::deque<Held> held_;
+  int64_t pictureTime_ = -1, early_ = 0; // the last one's; the least its time here was past the sharer's, µs
+  double uneven_ = 0; // µs
+  int64_t pastWas_ = 0;
+  bool waits_ = false;
+  std::shared_ptr<bool> alive_ = std::make_shared<bool>(true); // while it runs, on its thread
+  std::function<void(Held &)> show_;
   int64_t soundTime_ = -1; // the last packet's, counted on past 32 bits
   int keys_ = 0, refused_ = 0; // on its thread, as the rest
   struct { uint64_t bytes = 0, at = 0; } last_;
