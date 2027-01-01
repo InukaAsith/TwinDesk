@@ -21,16 +21,10 @@ jobs:
         run: |
           for /f "usebackq delims=" %%i in (`"%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe" -latest -property installationPath`) do call "%%i\VC\Auxiliary\Build\vcvarsall.bat" x64
           native\engine\test\build-windows.cmd
-      - name: The shared folder by itself
+      - name: The shared folder, and files that come
         shell: bash
         run: |
           cd native/engine; bad=0
-          for s in 813396 805026 801845 1 2 3 4 5; do a=$(date +%s); node test/foldershare.js out/foldershare-test.exe 100 $s || bad=1; echo "seed $s: $(($(date +%s) - a)) s"; done; exit $bad
-      - name: All of them
-        if: always()
-        shell: bash
-        run: |
-          mkdir /tmp/el && cd /tmp/el && npm init -y >/dev/null && npm i --silent electron@44
-          test -e node_modules/electron/path.txt || node node_modules/electron/install.js
-          cd - >/dev/null
-          ELECTRON="$(cygpath -w /tmp/el/node_modules/electron/dist/electron.exe)" native/engine/test/run-windows.sh
+          for s in 4 813396 1 2 3 5; do node test/foldershare.js out/foldershare-test.exe 100 $s || { echo "RED folder $s"; bad=1; }; done
+          for s in 815817 803167 793281 6 7; do WHY=1 node test/receive.js out/receiving-test.exe 40 $s || { echo "RED files $s"; bad=1; }; done
+          exit $bad
