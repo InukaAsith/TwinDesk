@@ -100,7 +100,7 @@ private:
       const std::string &b = out_.front();
       const ssize_t n = net::send(fd_, b.data() + at_, std::min<size_t>(b.size() - at_, 1 << 20));
       if (n < 0 && net::error() == EINTR) continue;
-      if (n < 0 && net::again(net::error())) return wants();
+      if (n < 0 && net::full(net::error())) return wants();
       if (n <= 0) return gone(netError(net::error()));
       at_ += size_t(n), waiting_ -= size_t(n);
       if (at_ == b.size()) out_.pop_front(), at_ = 0;

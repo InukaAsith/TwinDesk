@@ -30,7 +30,7 @@ class Socket extends Duplex {
     this.id = 0;
     const bad = v && v !== 'stalled' ? v : '';
     if (this.connecting) { this.connecting = false; this.destroy(fail('connect', bad || 'ECONNRESET', this._to)); return; }
-    if (bad && !this._w.ending) { this.destroy(/^[A-Z]+$/.test(bad) ? fail('read', bad) : Object.assign(new Error(bad), { code: 'ERR_SSL' })); return; }
+    if (bad && (!this._w.ending || /^E[A-Z]+$/.test(bad))) { this.destroy(/^[A-Z]+$/.test(bad) ? fail('read', bad) : Object.assign(new Error(bad), { code: 'ERR_SSL' })); return; }
     this.push(null);
     if (this._held) { const h = this._held; this._held = null; h(this._w.ending ? null : fail('write', 'EPIPE')); }
     if (!this._w.ending) this.end();
