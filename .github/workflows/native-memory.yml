@@ -9,7 +9,7 @@ permissions:
   contents: read
   actions: read
 env:
-  RUN: 53119610004
+  RUN: 53148681725
 jobs:
   build:
     runs-on: windows-2022
@@ -24,6 +24,12 @@ jobs:
           call native\engine\test\build-windows.cmd engine || exit /b 1
       - shell: cmd
         run: windows-helper\build.cmd
+      - name: The helper's JSON next to the Framework's
+        shell: cmd
+        run: |
+          cd windows-helper
+          %WINDIR%\Microsoft.NET\Framework64\v4.0.30319\csc.exe /nologo /optimize+ /out:bin\JsonTest.exe /r:System.Web.Extensions.dll test\JsonTest.cs src\Json.cs || exit /b 1
+          bin\JsonTest.exe || exit /b 1
       - shell: pwsh
         run: |
           New-Item -ItemType Directory -Force over/resources/app/windows-helper/bin | Out-Null
@@ -51,5 +57,8 @@ jobs:
           Start-Process (Get-ChildItem new/*.exe).FullName -ArgumentList '/S' -Wait
           Get-Process | Where-Object { $_.Path -like "$env:ProgramFiles\TwinDesk\*" } | Stop-Process -Force; Start-Sleep 2
           Copy-Item over/* "$env:ProgramFiles\TwinDesk" -Recurse -Force
-          tools/memory/windows.ps1
+          tools/memory/windows.ps1 -Try
           Get-Content "$env:APPDATA/MacShare/logs/TwinDesk.log" -Tail 40
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: 'pictures-${{ matrix.os }}', path: pictures, retention-days: 5 }
