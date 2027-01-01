@@ -1,3 +1,25 @@
+# Mac builds: start here · 1 January 2027, `6d8c1121`
+
+**The newest notes are at the top; the sections under the line are older.** Updated with every step. Order of work: [the plan](native-mac-plan.md), who does what: [the split](native-mac-split.md).
+
+| Step | State |
+|---|---|
+| 1–4 | Done, *Native Mac* green at `d6c6d3f0` |
+| 5, 7, 9's sound, phones, system | On `native-mac-files` (not marked ready yet, its CI was queued). It has `docs/native-mac-files.md` |
+| 8, 9's two-Mac tests | On `native-mac-window` (not marked ready yet, *Native Mac* green at `b33f57b3`) |
+| 6 Spaces | **Being written**: `appmacspaces.{h,cpp}` joins `macspaces.h` and `displayshots.h` (both written and tested) to the app |
+| 9's settings, sessions, screen, mouse; 10 package, CI | Open, main's |
+
+**Merged:** `native-stitch` through `93cc58da`: TdStream or WebRTC chosen on Share and Receive screen, H.264 or H.265 really used, a text field's keyboard on a phone. The Mac's own pages and settings have
+them since `6d8c1121` (`sharing.webrtc`, `receive.webrtc`). `textfield_mac.mm` has never been built on a Mac: look there first if *Native Mac* on `6d8c1121` is red.
+
+**How to go on**
+1. `git fetch`, be on `native-mac`, commit as inukaasith without trailers, push only `native-mac`. A push cancels the branch's running CI; `[skip ci]` in the message starts none.
+2. Merge a helper's branch when a commit of it starts with `Ready: step N`: look with `git log origin/native-mac..origin/native-mac-files`. Both merged cleanly on trial at `6d8c1121`.
+3. On Linux before a push: `native/engine/test/run-mac.sh`, and `CXXFLAGS="-Werror -O0" native/engine/build-linux.sh`. The Mac's own code compiles only in *Native Mac*.
+
+---
+
 # TwinDesk 4 Mac handoff · 1 January 2027, 08:43 UTC
 
 **Step 3 passed. Continue at step 4 of [the plan](native-mac-plan.md).** Work solo on native-mac, push only there, no PR or release. This update supersedes the earlier resume instructions.
