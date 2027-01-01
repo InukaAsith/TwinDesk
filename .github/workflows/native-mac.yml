@@ -39,3 +39,15 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: shots, path: '${{ runner.temp }}/shots' }
+  mixed-files:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq libxcb-xfixes0-dev libpng-dev libssl-dev xvfb libxi-dev libxtst-dev libxrandr-dev libxfixes-dev libgtk-3-dev
+      - run: CXXFLAGS="-Werror -O0" native/engine/build-linux.sh && sh linux-helper/build.sh
+      - run: xvfb-run -a native/engine/test/mac-linux-files.sh
