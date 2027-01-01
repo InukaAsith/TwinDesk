@@ -55,6 +55,24 @@ jobs:
         run: |
           gh release download $env:OLD -p "TwinDesk-Setup-$($env:OLD.Substring(1)).exe" -D old
           native/shell/test/installer.ps1 (Resolve-Path "windows/dist/TwinDesk-Setup-$env:VERSION.exe") (Resolve-Path "old/TwinDesk-Setup-$($env:OLD.Substring(1)).exe") $env:VERSION
+  # And on Windows 11's generation, where more of it runs (the right-click menu is a package there), with one device and with several.
+  windows-11:
+    needs: windows
+    runs-on: windows-2025
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: TwinDesk-4-Windows-Installer, path: new }
+      - shell: pwsh
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: |
+          gh release download $env:OLD -p "TwinDesk-Setup-$($env:OLD.Substring(1)).exe" -D old
+          $a = (Resolve-Path "new/TwinDesk-Setup-$env:VERSION.exe"), (Resolve-Path "old/TwinDesk-Setup-$($env:OLD.Substring(1)).exe"), $env:VERSION
+          native/shell/test/installer.ps1 @a
+          '{"on":true}' | Set-Content "$env:APPDATA/MacShare/multi.json"
+          native/shell/test/installer.ps1 @a
+          Get-Content "$env:APPDATA/MacShare/logs/TwinDesk.log" -Tail 60
   android:
     runs-on: ubuntu-24.04
     timeout-minutes: 45
