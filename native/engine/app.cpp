@@ -2949,7 +2949,11 @@ private:
       for (const Json &s : x["steps"].list()) ops.push(s["size"] ? Json{{"resize", s["size"]}} : Json{{"crop", s["crop"]}});
       window_->call("image", picture(x["src"], ops, x["type"].is("jpeg") ? "jpeg" : "png", x["q"].i(80)), [r](const Json &b) { r(true, b); });
     });
+#ifdef __APPLE__
+    a.on("screenAllowed", [this](const Json &) { return Json(permissions_["screen"].is("granted")); });
+#else
     a.on("screenAllowed", [](const Json &) { return Json(true); }); // the Mac asks
+#endif
     a.on("shots", [this](const std::string &, const Json &, const Reply &r) {
       window_->call("shots", Json{{"off", false}}, [this, r](const Json &l) {
         Json all = Json::List{};

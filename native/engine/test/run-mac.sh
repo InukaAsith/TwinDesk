@@ -32,3 +32,5 @@ node test/appmacble.js out/appmacble-test
 out/appmacpage-test
 node test/appmacengines.js out/appmacpage-test
 node test/appmacplan.js out/appmacpage-test
+# Your own relay, in the app (build-mac.sh made it).
+if [ "$(uname)" = Darwin ] && [ -x out/twindesk-engine ]; then node test/app-relay.js && node test/app-relay.js several; fi

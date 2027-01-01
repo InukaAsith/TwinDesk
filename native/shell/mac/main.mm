@@ -70,11 +70,7 @@ void Shell::on(const Json &m) {
     unseen = m["on"].yes();
     for (const auto &x : windows) x.second->ns().sharingType = unseen ? NSWindowSharingNone : NSWindowSharingReadOnly;
   } else if (op == "win.gone") {
-    const auto x = windows.find(m["id"].i());
-    if (x != windows.end()) {
-      const auto w = std::move(x->second); // out of the list before it goes
-      windows.erase(x);
-    }
+    drop(m["id"].i());
   } else if (op.rfind("win.", 0) == 0) {
     if (Window *w = window(m["id"])) {
       answered = op == "win.eval";
@@ -84,15 +80,30 @@ void Shell::on(const Json &m) {
   else if (op == "shelf.gone") shelves.erase(m["id"].i());
   else if (op.rfind("shelf.", 0) == 0) {
     if (const auto x = shelves.find(m["id"].i()); x != shelves.end()) std::shared_ptr<ShelfWindow>(x->second)->on(op, m);
+  } else if (op == "windows") {
+    Json l = Json::List{};
+    for (const auto &[id, w] : windows) l.push(w->told());
+    out = Json{{"list", l}, {"blind", false}};
   } else if (op == "bye") {
     code = m["code"].i(), again = m["again"];
-    shelves.clear(), windows.clear(); // gone at once; the engine ends by itself
+    clear(); // gone at once; the engine ends by itself
   } else if (!gSystem->on(op, m, out, answered) && getenv("TWINDESK_SHELL_LOG")) fprintf(stderr, "[shell] not here: %s\n", op.c_str());
   if (!answered) answer(m, std::move(out));
 }
 
+void Shell::drop(int id) {
+  const auto x = windows.find(id);
+  if (x == windows.end()) return;
+  const auto w = std::move(x->second);
+  windows.erase(x);
+}
+void Shell::clear() {
+  shelves.clear();
+  while (!windows.empty()) drop(windows.begin()->first); // one may take others with it
+}
+
 void Shell::finish(int status) {
-  shelves.clear(), windows.clear();
+  clear();
   if (WIFEXITED(status)) code = WEXITSTATUS(status);
   else code = 1, fprintf(stderr, "[shell] the engine stopped (signal %d)\n", WTERMSIG(status));
   if (gEnding) [NSApp replyToApplicationShouldTerminate:YES]; // the Mac is shutting down: this doesn't come back
@@ -216,7 +227,7 @@ int main(int argc, char **argv) {
       for (dispatch_source_t d in asked) dispatch_source_cancel(d);
       code = shell.code, again = shell.again;
       gSystem = nullptr, gShell = nullptr;
-      shell.shelves.clear(), shell.windows.clear();
+      shell.clear();
     }
     shell.engine = nullptr;
     [NSProcessInfo.processInfo endActivity:busy];
