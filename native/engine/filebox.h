@@ -69,6 +69,9 @@ public:
   std::string folder(); // where they go now
   void redirect(const std::string &dir, int64_t until) { received_.redirect(dir, until); } // there for a while: Explorer's Import from phone
   Json view(); // over the state's files
+  Json engines() { // Advanced › Engines in use: how the next file goes, and the ranges' engine
+    return Json{{"files", unit("").own ? unit("").own->describe() : all_->way([this] { return unit("").id; }).describe()}, {"engine", fx2_ ? fx2_->state() : "off"}};
+  }
   void act(const std::string &op, const Json &id) { queue_.act(op, id.s()); } // a button of the list
   void reveal(int recent);
   std::vector<std::string> out(const Json &at); // the files of the one in Recent that came then: dragged out of the window

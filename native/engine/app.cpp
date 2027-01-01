@@ -56,6 +56,7 @@
 #include "deckhere.h"
 #include "discovery.h"
 #include "drivehost.h"
+#include "enginesview.h"
 #include "fclip.h"
 #include "fetch.h"
 #include "helper.h"
@@ -660,6 +661,22 @@ private:
     pcApps_ = std::make_unique<AppPcApps>(part(), std::move(h));
 #endif
   }
+  Disk &linkDisk() { // for the icons and links of a Mac's and a phone's apps
+    if (!macDisk_) macDisk_ = std::make_unique<Disk>(loop_);
+    return *macDisk_;
+  }
+#ifdef _WIN32
+  std::string startMenu() const { // Start › TwinDesk Apps
+    const std::string programs = places::join(places::join(places::join(places::join(data_.parent_path().u8string(), "Microsoft"), "Windows"), "Start Menu"), "Programs");
+    return places::join(programs, "TwinDesk Apps");
+  }
+  std::vector<std::string> launcher() const { // what a shortcut starts
+    if (const char *exe = getenv("PORTABLE_EXECUTABLE_FILE"); exe && *exe) return {exe}; // not the copy it unpacked this run
+    std::vector<std::string> l{self()};
+    for (const Json &a : selfArgs()) l.push_back(a.s());
+    return l;
+  }
+#endif
   // A Mac's apps here, cut out of its screen.
   AppMacApps *macAppsOf(const std::string &id) {
     const auto c = several_ ? who(id) : now();
@@ -667,21 +684,18 @@ private:
     const std::string key = several_ ? c->deviceId : "";
     auto &x = macApps_[key];
     if (x) return x.get();
-    if (!macDisk_) macDisk_ = std::make_unique<Disk>(loop_);
     std::vector<std::string> start{self()};
     std::string menu;
 #ifdef _WIN32
-    menu = places::join(places::join(places::join(places::join(data_.parent_path().u8string(), "Microsoft"), "Windows"), "Start Menu"), "Programs");
-    menu = places::join(menu, "TwinDesk Apps");
-    if (const char *exe = getenv("PORTABLE_EXECUTABLE_FILE"); exe && *exe) start = {exe};
+    menu = startMenu(), start = launcher();
 #else
     const char *data = getenv("XDG_DATA_HOME"), *home = getenv("HOME");
     menu = (data && *data ? std::string(data) : std::string(home ? home : "") + "/.local/share") + "/applications";
     start = startlogin::command(self());
     start.pop_back(); // --hidden
-#endif
     if (start[0] == self()) for (const Json &a : selfArgs()) start.push_back(a.s());
-    AppMacApps::Hooks h{*macDisk_, kWin, menu, start, {}, {}, {}, {}, {}, {}, {}, {}};
+#endif
+    AppMacApps::Hooks h{linkDisk(), kWin, menu, start, {}, {}, {}, {}, {}, {}, {}, {}};
     h.peerName = [this, key] { const auto p = several_ ? who(key) : now(); return p ? p->name : known(key)["name"].s(); };
     h.allowed = [this, key] { return several_ ? may(key, "apps", false) : settings_["macApps"]["on"].yes(); };
     h.send = [this, key](const Json &m) {
@@ -1502,6 +1516,7 @@ private:
     MeshKvm::Peer p;
     p.id = id, p.name = c.name, p.os = c.os, p.ble = c.ble, p.mesh = mesh, p.dialled = c.host, p.lane = std::move(lane);
     const uint32_t padLane = p.lane ? p.lane->id() : 0;
+    pulses_[id] = p.lane ? p.lane->pulse() : nullptr;
     kvm_->up(std::move(p));
     if (discovery_) discovery_->wantProbes = false;
     if (set_) set_->came(id);
@@ -2893,7 +2908,7 @@ private:
     MeshKvm::Peer p;
     p.id = c.deviceId, p.name = c.name, p.os = c.os, p.ble = c.ble, p.mesh = false, p.dialled = c.host;
     if (laneOf_ == c.deviceId) p.lane = std::move(lane_);
-    lane_ = nullptr, padLane_ = p.lane ? p.lane->id() : 0;
+    lane_ = nullptr, padLane_ = p.lane ? p.lane->id() : 0, pulses_[c.deviceId] = p.lane ? p.lane->pulse() : nullptr;
     kvm_->up(std::move(p));
   }
 
@@ -2972,6 +2987,12 @@ private:
     h.drivable = [this] { if (several_ && mesh_ && kvm_) known(); };
     h.input = [this](std::function<void()> fn) { if (kvm_) kvm_->post(std::move(fn)); };
     h.vcam = [this] { return cam_ && cam_->ready(); };
+    h.text = [this](const std::string &t) { return appSystem_ ? appSystem_->words()(t, Json()) : t; };
+    h.manages = [this](const Json &l) { change("phone", Json{{"manageApps", l}}); };
+    h.disk = [this]() -> Disk & { return linkDisk(); };
+#ifdef _WIN32
+    h.launcher = launcher(), h.menu = startMenu();
+#endif
     h.tray = [this](AppPhone::Tray::Window w) { return hub_ ? hub_->tray(std::move(w)) : std::weak_ptr<AppPhone::Tray>(); };
     h.wired = [this](const std::string &id) { return cable_ ? cable_->serialOf(id) : ""; };
     if (several_) {
@@ -3361,6 +3382,14 @@ private:
     if (peer) peer.erase("at");
     return peer;
   }
+  Json enginesView(const Json &o) const { // General › Advanced › Engines in use, while connected
+    const auto c = several_ ? who(mesh_ ? mesh_->hub().selectedId() : "") : now();
+    if (!c || !box_) return Json();
+    engines::Session s{c->ble, c->address, std::nullopt, Lane::off()};
+    if (const auto l = pulses_.find(c->deviceId); !c->ble && l != pulses_.end() && l->second) s.lane = l->second->load();
+    const Json f = box_->engines();
+    return engines::view(s, o["net"], o["net"]["lan"].s(), f["files"], f["engine"].s(), several_ || !screensNow() ? Json() : screensNow()->view()["out"]);
+  }
   Json state() const {
     Json o = base_;
     for (const auto &[k, v] : settings_.map()) o.set(k, base_.has(k) ? over(v, base_[k]) : v); // {...settings.x, ...x.view()}
@@ -3402,6 +3431,7 @@ private:
     if (kWin && hand_) o.ref("files").set("importTo", hand_->importTo());
     if (fclip_) o.ref("files").set("clip", fclip_->view());
     if (near_) o.set("net", over(o["net"], near_->view()));
+    o.set("engines", enginesView(o));
     if (relay_) o.ref("net").set("relay", over(settings_["net"]["relay"], relay_->view()));
     else o.ref("net").erase("relay"); // several devices have none, as today
     if (iphone_) o.set("ancs", iphone_->view()), o.set("phoneMedia", iphone_->plays(plays_ ? plays_->view() : Json()));
@@ -3781,7 +3811,7 @@ private:
     Decks *d = deckHere_ ? &deckHere_->decks : nullptr;
     if (name == "notifReply" && a["chat"]) return answer(chats_ && chats_->reply(js::str(a["chat"]), a["text"], a["image"], a["remove"].is(true))), true;
     if ((notifs_ && notifs_->waits(name, a, answer)) || (web_ && web_->waits(name, a, answer)) || (tools_ && tools_->call(name, args, answer))) return true;
-    if ((iphone_ && iphone_->waits(name, a, answer)) || (hub_ && hub_->waits(name, answer)) || droid().waits(name, answer)) return true;
+    if ((iphone_ && iphone_->waits(name, a, answer)) || (hub_ && hub_->waits(name, answer)) || droid().waits(name, a, answer)) return true;
     if (pcApps_ && pcApps_->waits(name, a, answer)) return true;
     if (managers_ && managers_->call(name, args, answer)) return true;
     if (sysApps_ && sysApps_->call(name, args, answer)) return true;
@@ -4295,6 +4325,7 @@ private:
   uint64_t drags_ = 0;
   std::shared_ptr<KvmInput::Line> line_;
   uint32_t padLane_ = 0; // the session's lane, by its id
+  std::map<std::string, Lane::Pulse> pulses_; // each session's lane
   LanePtr lane_; // offered to laneOf_, until it's connected
   std::string laneOf_;
   std::unique_ptr<RemoteInput> input_;

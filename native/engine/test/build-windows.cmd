@@ -28,6 +28,9 @@ set e=%e% appfullkvm
 set e=%e% plugstream
 set e=%e% plugwins
 set e=%e% relay
+set e=%e% enginesview
+set e=%e% iphonebt
+set e=%e% phonemanage
 set e=%e% rezume rzlive rzshelf apprezume
 set e=%e% sysapps appsysapps
 set e=%e% meshmgr appmeshmgr
@@ -66,6 +69,9 @@ for %%f in (ownsound) do set list=!list! test\%%f.cpp
 for %%f in (mic) do set list=!list! test\%%f.cpp
 for %%f in (plugstream) do set list=!list! test\%%f.cpp
 for %%f in (relay) do set list=!list! test\%%f.cpp
+for %%f in (enginesview) do set list=!list! test\%%f.cpp
+for %%f in (iphonebt) do set list=!list! test\%%f.cpp
+for %%f in (phonemanage) do set list=!list! test\%%f.cpp
 for %%f in (rezume) do set list=!list! test\%%f.cpp
 for %%f in (rzpick) do set list=!list! test\%%f.cpp
 for %%f in (sysapps) do set list=!list! test\%%f.cpp
@@ -113,6 +119,15 @@ for %%p in (plugstream:plugstream) do for /f "tokens=1,2 delims=:" %%a in ("%%p"
   link /nologo /MANIFEST:NO /OUT:out\%%b-test.exe out\t\%%a.obj out\t\binmode.obj out\engine.res out\engine.lib %libs% || exit /b 1
 )
 for %%p in (relay:relay) do for /f "tokens=1,2 delims=:" %%a in ("%%p") do (
+  link /nologo /MANIFEST:NO /OUT:out\%%b-test.exe out\t\%%a.obj out\t\binmode.obj out\engine.res out\engine.lib %libs% || exit /b 1
+)
+for %%p in (enginesview:enginesview) do for /f "tokens=1,2 delims=:" %%a in ("%%p") do (
+  link /nologo /MANIFEST:NO /OUT:out\%%b-test.exe out\t\%%a.obj out\t\binmode.obj out\engine.res out\engine.lib %libs% || exit /b 1
+)
+for %%p in (iphonebt:iphonebt) do for /f "tokens=1,2 delims=:" %%a in ("%%p") do (
+  link /nologo /MANIFEST:NO /OUT:out\%%b-test.exe out\t\%%a.obj out\t\binmode.obj out\engine.res out\engine.lib %libs% || exit /b 1
+)
+for %%p in (phonemanage:phonemanage) do for /f "tokens=1,2 delims=:" %%a in ("%%p") do (
   link /nologo /MANIFEST:NO /OUT:out\%%b-test.exe out\t\%%a.obj out\t\binmode.obj out\engine.res out\engine.lib %libs% || exit /b 1
 )
 for %%p in (rezume:rezume) do for /f "tokens=1,2 delims=:" %%a in ("%%p") do (

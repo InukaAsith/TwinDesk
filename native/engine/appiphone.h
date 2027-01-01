@@ -5,6 +5,7 @@
 #include "ancscall.h"
 #include "ancspeople.h"
 #include "appcallwin.h"
+#include "iphonebt.h"
 #include <thread>
 
 namespace td {
@@ -55,6 +56,7 @@ private:
   std::unique_ptr<AncsApp> app_;
   std::thread reads_; // a book of contacts: thousands of cards take a moment
   void tell(const std::string &id, const Json &m) { p_.to ? void(p_.to(id, m)) : p_.tell(m); }
+  std::unique_ptr<IphoneBt> bluetooth_; // Linux: made when first asked for
   std::map<std::string, AncsApp::Peer> peers_; // the iPhones in a session
   int session_ = 0;
   std::shared_ptr<bool> alive_ = std::make_shared<bool>(true);
