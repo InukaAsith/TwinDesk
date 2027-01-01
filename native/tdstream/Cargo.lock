@@ -226,6 +226,7 @@ version = "0.1.0"
 dependencies = [
  "aes-gcm",
  "hkdf",
+ "libc",
  "sha2",
  "socket2",
 ]

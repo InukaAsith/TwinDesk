@@ -48,9 +48,10 @@ namespace MacShare
             // Per-monitor v2: every coordinate is in physical pixels.
             try { if (!Native.SetProcessDpiAwarenessContext(new IntPtr(-4))) Native.SetProcessDPIAware(); }
             catch (Exception) { Native.SetProcessDPIAware(); }
-            if (args.Length == 2 && args[0] == "--cursor-guard") return CursorGuard(args[1]);
+            if (args.Length == 2 && args[0] == "--cursor-guard") { LeaveConsole(); return CursorGuard(args[1]); }
             Console.InputEncoding = new UTF8Encoding(false);
             Console.OutputEncoding = new UTF8Encoding(false);
+            LeaveConsole();
             if (args.Length == 1 && args[0] == "--recover-cursor")
             {
                 HideCursor.Recover();
@@ -150,14 +151,37 @@ namespace MacShare
 
         static void LaunchCursorGuard()
         {
+            string pid = Process.GetCurrentProcess().Id.ToString();
+            // The small program that only does this (guard\guard.cpp); this one where it isn't there or can't run.
+            string small = Path.Combine(Path.GetDirectoryName(Application.ExecutablePath), "twindesk-cursor.exe");
+            if (File.Exists(small) && Launch(small, pid)) return;
+            Launch(Application.ExecutablePath, "--cursor-guard " + pid); // without a ready guard HideCursor leaves the pointer visible
+        }
+
+        static bool Launch(string file, string args)
+        {
             try
             {
-                ProcessStartInfo si = new ProcessStartInfo(Application.ExecutablePath, "--cursor-guard " + Process.GetCurrentProcess().Id);
+                ProcessStartInfo si = new ProcessStartInfo(file, args);
                 si.UseShellExecute = true;
+                si.ErrorDialog = false;
                 si.WindowStyle = ProcessWindowStyle.Hidden;
-                Process.Start(si);
+                using (Process.Start(si)) { }
+                return true;
             }
-            catch (Exception) { /* HideCursor will leave the pointer visible without a ready guard */ }
+            catch (Exception) { return false; }
+        }
+
+        // The console nobody sees costs a program of its own (conhost, 6 MB). One that's ours alone goes; a terminal we were
+        // started in stays. In and out are pipes, opened first with the encodings above (Console needs its console for those).
+        static void LeaveConsole()
+        {
+            try
+            {
+                GC.KeepAlive(Console.In); GC.KeepAlive(Console.Out); GC.KeepAlive(Console.Error);
+                if (Native.GetConsoleProcessList(new uint[2], 2) == 1) Native.FreeConsole();
+            }
+            catch (Exception) { /* it stays */ }
         }
 
         static int CursorGuard(string pidText)

@@ -268,9 +268,12 @@ void DriveLink::take(const std::shared_ptr<Exchange> &x, const Drive::Pull &p, s
     drive_.release(p), done(false);
   };
   x->idle(kIdleMs);
-  x->onData = [sink](std::string_view b) { sink->add(b); };
-  x->onEnd = [sink] { sink->finish(true); };
-  x->onClosed = [sink](const std::string &) { sink->finish(false); };
+  // The request lets go of it at its end: what comes after (done) holds the request.
+  const auto hold = std::make_shared<std::shared_ptr<Sink>>(sink);
+  const auto end = [hold](bool ok) { if (const auto s = std::exchange(*hold, nullptr)) s->finish(ok); };
+  x->onData = [hold](std::string_view b) { if (const auto s = *hold) s->add(b); };
+  x->onEnd = [end] { end(true); };
+  x->onClosed = [end](const std::string &) { end(false); };
 }
 void DriveLink::get(const Drive::Pull &p, const FilesSession &s, std::function<void(bool)> done) {
   const auto call = client_.request(s.address, s.port, s.fp, "GET", std::string(kPath) + "f?p=" + uri::encode(p.p) + "&h=" + p.h + (folder_.empty() ? "" : "&f=" + uri::encode(folder_)), {{kHeader, s.token}});

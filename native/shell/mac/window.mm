@@ -151,10 +151,10 @@ NSColor *colour(const std::string &s) { // #rgb, #rrggbb, or Electron's #aarrggb
   return [NSColor colorWithSRGBRed:double(v >> 16 & 255) / 255 green:double(v >> 8 & 255) / 255 blue:double(v & 255) / 255 alpha:a];
 }
 
-// What a page remembers, by partition: Electron's sessions. Kept for as long as we run.
+// What a page remembers, by partition: Electron's sessions. Kept for as long as we run, but for our own pages' (forgetOwn).
+std::map<std::string, WKWebsiteDataStore *> gStores;
 WKWebsiteDataStore *store(const std::string &partition, const Shell &shell) {
-  static std::map<std::string, WKWebsiteDataStore *> all;
-  __strong WKWebsiteDataStore *&s = all[partition];
+  __strong WKWebsiteDataStore *&s = gStores[partition];
   if (s) return s;
   // The app's own pages keep it, and so does a persist: one; others forget it all.
   if (!partition.empty() && partition.rfind("persist:", 0) != 0) return s = WKWebsiteDataStore.nonPersistentDataStore;
@@ -564,6 +564,7 @@ void Window::set(const std::string &k, const Json &v) {
   else if (k == "maxSize") maxW_ = v.at(0).num(), maxH_ = v.at(1).num(), limits();
   else if (k == "aspect") aspect_ = v["r"].num(), aspectW_ = v["width"].num(), aspectH_ = v["height"].num();
   else if (k == "opacity") win_.alphaValue = v.num(1);
+  else if (k == "desktop") win_.level = bool(v) ? CGWindowLevelForKey(kCGDesktopIconWindowLevelKey) + 1 : NSNormalWindowLevel; // just above its icons, under every window
   else if (k == "everywhere") {
     NSWindowCollectionBehavior b = win_.collectionBehavior;
     b = v["on"] ? b | NSWindowCollectionBehaviorCanJoinAllSpaces : b & ~NSWindowCollectionBehaviorCanJoinAllSpaces;
@@ -727,5 +728,9 @@ void Window::state() {
   last_ = std::move(s), now_ = m;
   shell_.event(m);
 }
+
+// With no window left: our own pages' store is on the disk, and WebKit's network program stays for as long as we hold it.
+// Others stay: a page from the web may be signed in by what is only in memory.
+void forgetOwn() { gStores.erase(""); }
 
 } // namespace td

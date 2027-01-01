@@ -442,14 +442,15 @@ Json virtuals(const Json &v) { // more monitors of the display driver
     if (in(x["slot"], 1, 10) && in(x["width"], 640, 3840) && in(x["height"], 480, 2160) && o.list().size() < 10) o.push(Json{{"slot", x["slot"]}, {"width", x["width"]}, {"height", x["height"]}});
   return o;
 }
-Text extendSize(const Json &v, bool win) {
+Json extendSize(const Json &v, bool win) {
   const Text s = one(v, {"mac", "1920x1080", "2560x1440", "3840x2160"}, "");
-  if (!s.empty() || !win || v.kind() != Json::String) return s.empty() ? "mac" : s;
-  const size_t x = v.s().find('x');
+  if (!s.empty() || !win) return s.empty() ? Text("mac") : s;
+  const Text t = js::truthy(v) ? js::str(v) : ""; // today's takes a list of one for what's in it, and keeps it as it is
+  const size_t x = t.find('x');
   if (x == Text::npos) return "mac";
-  const Text w = v.s().substr(0, x), h = v.s().substr(x + 1);
+  const Text w = t.substr(0, x), h = t.substr(x + 1);
   const auto ok = [](const Text &n) { return shape(n, 3, 4, digit) && atoi(n.c_str()) >= 320 && atoi(n.c_str()) <= 7680; };
-  return ok(w) && ok(h) ? v.s() : "mac";
+  return ok(w) && ok(h) ? v : Json("mac");
 }
 
 bool prefixed(const Text &s, size_t from, size_t max, const std::function<bool(char)> &head, const std::function<bool(char)> &rest) { // [head][rest]{0,max}
@@ -459,7 +460,8 @@ Json look(const Json &ui) { // look.js, and which page is open
   static const std::set<Text> tabs{"home", "explore", "drop", "biounlock", "fullkvm", "meshmgr", "phone", "overview", "connection", "mirror", "papps", "calls", "messages", "media", "pfiles", "mac-pc", "pc-mac",
     "cursor", "keyboard", "activity", "clipboard", "notifications", "files", "mount", "terminal", "audio", "camera", "controller", "remote", "gamepad", "deck", "apps", "rezume", "multi", "debug", "web", "airplay",
     "iossign", "general", "about"};
-  const Text &t = ui["tab"].s();
+  const Json &tab = ui["tab"];
+  const Text t = js::str(tab); // today's takes a list of one for what's in it, and keeps it as it is
   const bool plugin = t.rfind("p-", 0) == 0 && shape(t.substr(2), 1, 62, [](char c) { return small(c) || digit(c) || c == '-'; });
   const Json &o = ui["overview"], &style = ui["style"], &theme = ui["themeAccent"];
   const auto low = [](char c) { return small(c) || digit(c) || c == '-'; };
@@ -473,7 +475,7 @@ Json look(const Json &ui) { // look.js, and which page is open
   const Text accent = lower(ui["accent"].s());
   Json parts = object();
   for (const char *k : {"media", "qs", "notifs", "apps", "clipboard", "files"}) parts.set(k, on(o[k], true));
-  return Json{{"tab", t == "display" || t == "receive" ? "mac-pc" : t == "share" ? "pc-mac" : tabs.count(t) || plugin ? t : Text("overview")}, {"overview", parts}, {"chats", on(ui["chats"], false)},
+  return Json{{"tab", t == "display" || t == "receive" ? Json("mac-pc") : t == "share" ? Json("pc-mac") : (tab.kind() == Json::String && tabs.count(t)) || plugin ? tab : Json("overview")}, {"overview", parts}, {"chats", on(ui["chats"], false)},
     {"language", one(ui["language"], {"en", "zh-CN", "zh-TW", "ru", "tr", "pt-BR", "de", "es", "he", "pl", "pa", "it", "uk", "si", "id", "fr", "ar", "fa", "ko"}, "")},
     {"style", style.is("simple") || skin ? style.s() : Text("glass")}, {"theme", one(ui["theme"], {"light", "dark"}, "system")},
     {"accent", accent.size() == 7 && accent[0] == '#' && shape(accent.substr(1), 6, 6, hex) ? accent : ""}, {"themeAccent", prefixed(theme.s(), 0, 19, lowOrDigit, low) ? theme.s() : ""},
@@ -590,7 +592,7 @@ Json settings::normalize(const Json &s, bool win) {
   else k.set("panel", yes(ph["panel"]));
   k.set("enterSends", yes(ph["enterSends"])), k.set("enterAll", off(ph["enterAll"])), k.set("uhid", off(ph["uhid"])), k.set("arrowSwipe", off(ph["arrowSwipe"])), k.set("adbHold", yes(ph["adbHold"]));
   if (win) k.set("fingerUnlock", off(ph["fingerUnlock"]));
-  k.set("hopWake", yes(ph["hopWake"])), k.set("hover", yes(ph["hover"])), k.set("direct", off(ph["direct"])), k.set("engine", one(ph["engine"], {"own"}, "")), k.set("lowLatency", off(ph["lowLatency"])), k.set("manageApps", manage);
+  k.set("hopWake", yes(ph["hopWake"])), k.set("hover", yes(ph["hover"])), k.set("direct", off(ph["direct"])), k.set("engine", one(ph["engine"], {"own"}, "")), k.set("fps", one(ph["fps"], {30, 120}, 60)), k.set("lowLatency", off(ph["lowLatency"])), k.set("manageApps", manage);
   o.set("phone", k);
 
   k = Json{{"ble", yes(net["ble"])}, {"blePc", off(net["blePc"])}, {"bleWifiOff", yes(net["bleWifiOff"])}, {"bleSteady", off(net["bleSteady"])}, {"autoPhone", off(net["autoPhone"])}, {"hotspots", hotspots(net["hotspots"])},

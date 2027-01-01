@@ -25,7 +25,7 @@ import java.util.concurrent.TimeUnit
 
 // may: is there room for a picture now? Asked on the thread of its own, as broken is told. surface: what the screen draws into.
 // w, h: the encoder's; tw, th: the texture's; turned: how many quarter turns bring it upright.
-class EncodeGate(private val encoder: Surface, private val w: Int, private val h: Int, private val tw: Int, private val th: Int, turned: Int, private val may: () -> Boolean, private val broken: (Throwable) -> Unit) {
+class EncodeGate(private val encoder: Surface, private val w: Int, private val h: Int, private val tw: Int, private val th: Int, turned: Int, private val pace: EncodePace, private val may: () -> Boolean, private val broken: (Throwable) -> Unit) {
     private val thread = HandlerThread("td-mirror-gate", Process.THREAD_PRIORITY_URGENT_DISPLAY).apply { start() }
     private val on = Handler(thread.looper)
     private var display: EGLDisplay = EGL14.EGL_NO_DISPLAY
@@ -110,13 +110,17 @@ class EncodeGate(private val encoder: Surface, private val w: Int, private val h
     private fun look() {
         on.removeCallbacks(look)
         if (over || !drawn) return
+        val wait = pace.wait(SystemClock.elapsedRealtimeNanos() / 1000)
+        if (wait > 0) { on.postDelayed(look, (wait + 999) / 1000); return }
         if (!may()) { on.postDelayed(look, if (fresh) 2 else 50); return }
         try {
             texture?.getTransformMatrix(its)
             Matrix.multiplyMM(matrix, 0, its, 0, turn, 0)
             GLES20.glUniformMatrix4fv(matrixAt, 1, false, matrix, 0)
             GLES20.glDrawArrays(GLES20.GL_TRIANGLE_STRIP, 0, 4)
-            EGLExt.eglPresentationTimeANDROID(display, target, SystemClock.elapsedRealtimeNanos())
+            val at = SystemClock.elapsedRealtimeNanos() / 1000
+            EGLExt.eglPresentationTimeANDROID(display, target, at * 1000)
+            pace.went(at) // first: it may be out before the next line is
             check(EGL14.eglSwapBuffers(display, target)) { "eglSwapBuffers" }
         } catch (e: Throwable) {
             over = true

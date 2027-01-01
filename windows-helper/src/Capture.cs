@@ -549,9 +549,21 @@ namespace MacShare
 
             if (msg == Native.WM_MOUSEMOVE)
             {
-                int dx = m.pt.x - parked.X, dy = m.pt.y - parked.Y;
+                // A move is measured from where the pointer is. That's the parked spot, unless a program or Windows itself put it elsewhere
+                // after Begin: measured from the spot, every move from then on was wrong by that much, and the pointer there shot to one side.
+                int fromX = parked.X, fromY = parked.Y;
+                Native.POINT at;
+                if (Native.GetCursorPos(out at) && (Math.Abs(at.x - parked.X) > 2 || Math.Abs(at.y - parked.Y) > 2))
+                {
+                    fromX = at.x; fromY = at.y;
+                    Native.SetCursorPos(parked.X, parked.Y);
+                }
+                int dx = m.pt.x - fromX, dy = m.pt.y - fromY;
                 if ((DateTime.UtcNow - parkedAt).TotalMilliseconds < StaleMs && (Math.Abs(dx) > StalePx || Math.Abs(dy) > StalePx))
-                    return (IntPtr)1; // from before the park
+                {
+                    Native.SetCursorPos(parked.X, parked.Y); // from before the park; it may have undone it, and the next one counts
+                    return (IntPtr)1;
+                }
                 if (dx != 0 || dy != 0)
                 {
                     double s = Screens.Scale(parked.X, parked.Y);

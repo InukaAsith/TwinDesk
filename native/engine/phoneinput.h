@@ -6,6 +6,7 @@
 #include "json.h"
 #include "loop.h"
 #include <set>
+#include <string_view>
 
 namespace td {
 
@@ -45,6 +46,16 @@ public:
   virtual void finger(int /*action*/, int64_t /*which*/, double /*x*/, double /*y*/, double /*w*/, double /*h*/) {}
   virtual void pinch(double /*x*/, double /*y*/, double /*from*/, double /*to*/, bool /*vertical*/) {} // a whole one, without fingers()
   void tap(int keycode, int meta = 0) { key(android::Down, keycode, meta), key(android::Up, keycode, meta); }
+};
+
+// What takes a phone's screen over TdStream (phonetake.h), for as long as it's kept. What the phone is told goes back on it, beside the
+// way it always had: numbered on both, and the phone does each once and in order, whichever way brings it first (InOrder.kt). So
+// neither a lost packet of the one nor the end of the other holds a finger down.
+class PhoneLine {
+public:
+  virtual ~PhoneLine() = default;
+  virtual void tell(std::string_view b) = 0; // at most kMost
+  static constexpr size_t kMost = 800;
 };
 
 // scrcpy's (scrcpy.h), with what only it can.

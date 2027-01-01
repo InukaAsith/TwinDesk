@@ -81,6 +81,8 @@ module.exports = (io) => {
     _bytes(type, q) { const b = now('picture', { src: this.src, steps: this.steps, type, q }); if (!b) throw new Error('The picture is gone'); return Buffer.from(b, 'base64'); }
     toJPEG(q) { return this._bytes('jpeg', q); }
     toPNG() { return this._bytes('png', 0); }
+    toBitmap() { return this._bytes('raw', 0); } // BGRA
+    toDataURL() { return `data:image/png;base64,${this.toPNG().toString('base64')}`; }
   }
   const image = (src) => { const s = now('pictureOf', { src }) || [0, 0]; return new Image(src, s[0], s[1]); };
   const pages = new Map(); // a phone's window → its page
@@ -125,6 +127,21 @@ module.exports = (io) => {
     systemPreferences: { getMediaAccessStatus: () => (now('screenAllowed') ? 'granted' : 'denied') },
     ipcMain: { on: (ch, fn) => watch('pageSaid', (win, m) => fn({ sender: pageOf(win) }, m)) },
   };
+
+  // What a plugin gets for require('electron'), which those of TwinDesk 3 ask for: what only reads or draws, of the app's own. No windows and no
+  // pages of TwinDesk's: ctx.window and ctx.look() are for that. The person's yes to the screen counts here as everywhere (plugapp.cpp needs()).
+  const tellers = (names, pick) => { const s = speaks(names, pick), x = { on: (n, fn) => { s.on(n, fn); return x; }, off: (n, fn) => { s.removeListener(n, fn); return x; }, once: (n, fn) => { const f = (...a) => { x.off(n, f); fn(...a); }; return x.on(n, f); } }; x.addListener = x.on; x.removeListener = x.off; return x; };
+  const bytesOf = (b) => { const s = now('pictureOf', { src: { b64: b } }) || [0, 0]; return new Image({ b64: b }, s[0], s[1]); };
+  const electron = () => ({
+    screen: Object.assign(tellers({ 'display-added': 'displays', 'display-removed': 'displays', 'display-metrics-changed': 'displays' }, () => []), el.screen),
+    nativeTheme: Object.defineProperties(tellers({ updated: 'theme' }, () => []), {
+      shouldUseDarkColors: { get: () => !!(one('dark') || {}).app }, shouldUseDarkColorsForSystemIntegratedUI: { get: () => !!(one('dark') || {}).bar },
+    }),
+    powerMonitor: el.powerMonitor, nativeImage: { ...el.nativeImage, createEmpty: () => new Image(null, 0, 0) }, desktopCapturer: el.desktopCapturer, systemPreferences: el.systemPreferences,
+    clipboard: { ...el.clipboard, writeImage: (i) => tell('clipPicture', { b64: i.toPNG().toString('base64') }) },
+    app: Object.assign(tellers({}), { isPackaged: true, getVersion: () => here().system.version, getFileIcon: async (file) => bytesOf((await ask('fileIcon', { path: String(file) })) || '') }),
+    BrowserWindow: { getAllWindows: () => [] },
+  });
 
   // ---- TwinDesk ----
   const helper = {
@@ -203,7 +220,7 @@ module.exports = (io) => {
     if (!insidePath(o.html, /\.html$/)) throw new Error('html: an .html file inside the plugin');
     if (wins.size >= 6) throw new Error('Too many windows open');
     if (!wins.size && !heard.has('win')) watch('win', (k, name, ...a) => { const w = wins.get(k); if (w) w(name, a); });
-    const n = ++count, placed = EDGES.includes(o.at) || (!!o.at && typeof o.at === 'object'), floats = placed || o.over === true || o.transparent === true || o.clickThrough === true;
+    const n = ++count, placed = EDGES.includes(o.at) || (!!o.at && typeof o.at === 'object'), floats = placed || o.desktop === true || o.over === true || o.transparent === true || o.clickThrough === true;
     const fns = { message: [], closed: [], blur: [], shown: [], hidden: [], drop: [] };
     let shows = false;
     wins.set(n, (name, a) => {
@@ -230,6 +247,8 @@ module.exports = (io) => {
       shape: (r) => { floating('shape'); if (here().system.os === 'mac') return false; act('shape', { r: isObj(r) ? plain(r) : null }); return true; },
       keyboard: (yes) => { floating('keyboard'); act('keyboard', { on: yes === true }); },
       clickThrough: (yes) => { floating('clickThrough'); act('clickThrough', { on: yes === true }); },
+      material: (kind, r) => { floating('material'); if (kind && !materials().includes(kind)) return false; act('material', { kind: kind || '', r: isObj(r) ? plain(r) : null }); return true; },
+      taskbar: (yes) => { floating('taskbar'); if (here().system.os !== 'win') return false; act('taskbar', { on: yes === true }); return true; },
       drag: async (paths) => {
         if (!wants('files')) throw new Error('drag: needs files');
         const files = (Array.isArray(paths) ? paths : [paths]).filter((p) => typeof p === 'string' && path.isAbsolute(p) && require('fs').existsSync(p)).slice(0, 200);
@@ -237,6 +256,7 @@ module.exports = (io) => {
       },
     };
   }
+  const materials = () => (here().system.os === 'win' && Number(require('os').release().split('.')[2]) >= 22621 ? ['mica', 'acrylic'] : []); // Windows 11 22H2
   let questions = 0;
   const windows = {
     asks: [], all: new Map(), open,
@@ -313,8 +333,9 @@ module.exports = (io) => {
   };
 
   const V2 = { actions: 'actions', events: 'events', phone: 'phone', control: 'control', confirm: 'confirm', shortcuts: 'shortcuts', window: 'window', phonewindow: 'phoneWindow', crossing: 'crossing', flick: 'flick', computer: 'computer', screen: 'screen', input: 'input' };
+  let shown = null;
   return {
-    own: OWN, event, changed, V2,
+    own: OWN, event, changed, V2, electron: () => (shown ||= electron()),
     // What ctx has beside plugctx.h's own.
     give(ctx, l, can) {
       made = true;
@@ -323,6 +344,7 @@ module.exports = (io) => {
         ctx.peer.sendFile = async (...a) => { if (io.live() !== l) throw new Error('plugin stopped'); return (l.carry ||= carry().api(id, l)).sendFile(...a); };
         ctx.peer.onFile = (...a) => { if (io.live() === l) (l.carry ||= carry().api(id, l)).onFile(...a); };
       }
+      ctx.look = () => ask('look');
       ctx.stream = (fn) => { stream = typeof fn === 'function' ? fn : null; };
       const pl = { m, dir: here().dir };
       if (m.phone) { ctx.phonePage = phones().api(id, pl); phones().tell(); }
@@ -343,6 +365,17 @@ module.exports = (io) => {
         if (!can(cap)) continue;
         try { const x = services().v2(cap, h); if (x) ctx[name] = x; } catch (e) { log(`${cap}: ${io.told(e)}`); }
       }
+      if (ctx.window) {
+        ctx.window.materials = materials;
+        ctx.window.pid = () => now('windowPid') || 0;
+        ctx.window.pill = (fn) => { // TwinDesk's own pill at the top: is it there, and fn(on) as it comes and goes
+          if (typeof fn !== 'function') return !!now('pill');
+          const off = watch('pill', (on) => h.safe(fn, on === true));
+          h.onStop(off);
+          return off;
+        };
+      }
+      if (ctx.computer) ctx.computer = Object.assign(Object.create(ctx.computer), { onDevices: (fn) => { const off = watch('devices', () => h.safe(fn)); h.onStop(off); return off; } }); // Windows: some device came or went
       if (ctx.phone) { const l = ctx.phone.notifications, was = l.picture; l.picture = (n, dev) => (was(n, dev) ? now('notifPicture', { id: n }) || '' : ''); }
     },
     file: (m, from) => carry().message(m, from),

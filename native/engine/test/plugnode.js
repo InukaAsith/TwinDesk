@@ -71,7 +71,9 @@ const PARTS = {
     const s = net.createServer({ allowHalfOpen: true }, (c) => { const b = []; c.on('data', (x) => b.push(x)); c.on('end', () => c.end(Buffer.concat(b))); });
     await new Promise((d) => s.listen(0, '127.0.0.1', d));
     const go = (n) => new Promise((ok, no) => { const c = net.connect(s.address().port, '127.0.0.1'); let k = 0; c.on('data', (x) => { k += x.length; }); c.on('close', (e) => ok([k, e])); c.on('error', no); c.end(Buffer.alloc(n)); });
-    out(await Promise.all([0, 1, 100000, 5000000].map(go))); s.close(); out(await go(1).catch((e) => [e.code, e.syscall]));
+    out(await Promise.all([0, 1, 100000, 5000000].map(go)));
+    const cut = net.createServer((c) => { c.on('error', () => {}); c.once('data', () => c.destroy()); }); await new Promise((d) => cut.listen(0, '127.0.0.1', d)); // let go of in the middle: said, not taken for an end
+    out(await new Promise((d) => { const l = [], c = net.connect(cut.address().port, '127.0.0.1'); c.on('error', (e) => l.push(['ECONNRESET', 'EPIPE'].includes(e.code))); c.on('close', (e) => d([l, e])); c.resume(); c.end(Buffer.alloc(20000000)); })); cut.close(); s.close(); out(await go(1).catch((e) => [e.code, e.syscall]));
     const a = dgram.createSocket('udp4'), b = dgram.createSocket({ type: 'udp4', reuseAddr: true }); await new Promise((d) => a.bind(0, '127.0.0.1', d));
     const m = new Promise((d) => a.once('message', (x, r) => d([String(x), r.address, r.family, r.size]))); b.send('hey', a.address().port, '127.0.0.1', (e) => out(e)); out(await m); a.close(); b.close(() => out('closed'));
     out(['1.2.3.4', '::1', 'a.b', '1.2.3', '::ffff:1.2.3.4'].map(net.isIP));
@@ -117,6 +119,19 @@ const PARTS = {
     const go = (say) => new Promise((ok) => { const l = [], w = new Worker(f, { workerData: { a: new Map([[1, 2]]) } }); w.on('message', (m) => l.push(m)); w.on('error', (e) => l.push(e.message)); w.on('exit', (c) => ok([say[0] === 'bad' ? l.sort((a, b) => (typeof a === 'string') - (typeof b === 'string')) : l, c])); /* which is heard first there is the system's */ for (const s of say) w.postMessage(s); if (say.includes('hang')) setTimeout(() => w.terminate().then((c) => l.push(c)), 400); });
     for (const s of [['end'], [{ x: 1 }, 'end'], ['bad'], ['hang']]) out(await go(s));
   },
+  databases: async ({ out, path, tmp }) => { // another program's SQLite file, as Notchie reads Windows' notifications
+    const { DatabaseSync } = require('node:sqlite'), f = path.join(tmp, 'a é.db');
+    const e = (fn) => { try { const x = fn(); return x === undefined ? 'nothing' : x; } catch (x) { return `${x.code}: ${x.message}`; } };
+    out(e(() => new DatabaseSync(path.join(tmp, 'none.db'), { readOnly: true }) && 'opened'));
+    require('child_process').execFileSync('python3', ['-c', "import sqlite3,sys;d=sqlite3.connect(sys.argv[1]);d.execute('create table t(id integer, name text, n real, b blob, x)');d.executemany('insert into t values(?,?,?,?,?)',[(1,'one é 😀',1.5,b'\\x00\\xff<toast>',None),(2,'',-3.25,b'',7),(133000000000000000,'big',1e300,b'x',2)]);d.commit()", f]);
+    const d = new DatabaseSync(f, { readOnly: true });
+    out(e(() => d.exec('PRAGMA busy_timeout = 200')));
+    const q = d.prepare("SELECT id, name, n, b, x, CAST(id / 10000 - 11644473600000 AS INTEGER) AS at FROM t WHERE id < 100 ORDER BY id DESC");
+    out(q.all(), q.get(), Object.getPrototypeOf(q.get()));
+    const p = d.prepare('SELECT name FROM t WHERE id = ? AND n > ?');
+    out(p.get(1, 1.25), p.all(1, 9), e(() => p.get(9, 9)), e(() => p.get(1, 1, 1)), e(() => d.prepare('SELEC')), e(() => d.prepare('SELECT * FROM none')), e(() => d.exec('DELETE FROM t')));
+    d.close(); out(e(() => d.prepare('SELECT 1')), e(() => d.close()));
+  },
 };
 const inner = async (name) => {
   const fs = require('fs'), path = require('path'), tmp = fs.mkdtempSync(path.join(require('os').tmpdir(), 'td-plugnode-'));
@@ -136,7 +151,7 @@ const inner = async (name) => {
 if (process.argv[2] === 'inner') inner(process.argv[3]);
 else {
   let bad = 0;
-  const run = (exe, part) => new Promise((ok) => cp.execFile(exe, [__filename, 'inner', part], { env: { ...process.env, ELECTRON_RUN_AS_NODE: '1', NO_COLOR: '1' }, timeout: 40000, maxBuffer: 1e8 }, (e, a, b) => ok(`${a}${b ? `\nERR ${b}` : ''}${e ? `\nend ${e.code} ${e.signal}` : ''}`)));
+  const run = (exe, part) => new Promise((ok) => cp.execFile(exe, [__filename, 'inner', part], { env: { ...process.env, ELECTRON_RUN_AS_NODE: '1', NODE_NO_WARNINGS: '1', NO_COLOR: '1' }, timeout: 40000, maxBuffer: 1e8 }, (e, a, b) => ok(`${a}${b ? `\nERR ${b}` : ''}${e ? `\nend ${e.code} ${e.signal}` : ''}`)));
   Promise.all(Object.keys(PARTS).filter((p) => !process.argv[3] || p === process.argv[3]).map(async (part) => {
     const [want, got] = (await Promise.all([run(process.execPath, part), run(require('path').resolve(process.argv[2]), part)])).map((t) => t.split('\n'));
     let l = 0;

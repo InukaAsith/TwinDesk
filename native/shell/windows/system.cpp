@@ -128,7 +128,7 @@ constexpr wchar_t kLook[] = L"Software\\Microsoft\\Windows\\CurrentVersion\\Them
 bool Shell::dark() const { return how == "system" ? !number(HKEY_CURRENT_USER, kLook, L"AppsUseLightTheme", 1) : how == "dark"; }
 
 constexpr UINT kTray = WM_APP + 2;
-constexpr UINT_PTR kSoon = 1;
+constexpr UINT_PTR kSoon = 1, kDevices = 2;
 constexpr ULONG_PTR kSecond = 0x54445348; // what another TwinDesk sends us
 
 struct System::Data {
@@ -215,7 +215,7 @@ struct System::Data {
     const DWORD c = number(HKEY_CURRENT_USER, L"Software\\Microsoft\\Windows\\DWM", L"AccentColor", 0);
     char accent[16] = "";
     if (c) snprintf(accent, sizeof accent, "%02x%02x%02xff", unsigned(c & 255), unsigned(c >> 8 & 255), unsigned(c >> 16 & 255));
-    return {{"dark", !number(HKEY_CURRENT_USER, kLook, L"AppsUseLightTheme", 1)}, {"accent", accent}};
+    return {{"dark", !number(HKEY_CURRENT_USER, kLook, L"AppsUseLightTheme", 1)}, {"bar", !number(HKEY_CURRENT_USER, kLook, L"SystemUsesLightTheme", 1)}, {"accent", accent}}; // bar: the taskbar's
   }
   // Windows' own menus, dark or light: nothing public says it, every system app does it so.
   void menusThemed() const {
@@ -775,7 +775,11 @@ bool System::said(UINT msg, WPARAM w, LPARAM l, LRESULT &r) {
   case WM_DISPLAYCHANGE: case WM_DPICHANGED:
     SetTimer(shell.hidden, kSoon, 150, nullptr); // a change comes as several
     return false;
+  case WM_DEVICECHANGE: // some device came or went: several times for one
+    if (w == 7 /* DBT_DEVNODES_CHANGED */) SetTimer(shell.hidden, kDevices, 300, nullptr);
+    return false;
   case WM_TIMER:
+    if (w == kDevices) return KillTimer(shell.hidden, kDevices), shell.event({{"e", "devices"}}), true;
     if (w != kSoon) return false;
     KillTimer(shell.hidden, kSoon);
     return d.displaysNow(), true;

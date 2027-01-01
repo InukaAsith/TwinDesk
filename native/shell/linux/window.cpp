@@ -57,7 +57,13 @@ void evaluated(GObject *o, GAsyncResult *r, gpointer p) {
 
 } // namespace
 
-Window::Window(Shell &s, const Json &o) : shell_(s), id_(o["id"].i()), token_(o["token"].s()) {
+bool Window::graphics() {
+  const std::unique_ptr<GDir, decltype(&g_dir_close)> d(g_dir_open("/dev/dri", 0, nullptr), g_dir_close);
+  while (const char *n = d ? g_dir_read_name(d.get()) : nullptr) if (g_str_has_prefix(n, "renderD")) return true;
+  return false;
+}
+
+Window::Window(Pages &s, const Json &o) : shell_(s), id_(o["id"].i()), token_(o["token"].s()) {
   const std::string &type = o["type"].s();
   Window *in = o["within"].i() ? shell_.window(o["within"]) : nullptr;
   within_ = in ? in->id_ : 0;
@@ -93,11 +99,7 @@ Window::Window(Shell &s, const Json &o) : shell_(s), id_(o["id"].i()), token_(o[
   webkit_settings_set_javascript_can_open_windows_automatically(how.get(), TRUE); // asked of the engine, never opened here
   webkit_settings_set_enable_page_cache(how.get(), FALSE);
   // No graphics chip: layers would be drawn by the processor, each kept in memory (twice what Electron takes).
-  static const bool gpu = [] {
-    const std::unique_ptr<GDir, decltype(&g_dir_close)> d(g_dir_open("/dev/dri", 0, nullptr), g_dir_close);
-    while (const char *n = d ? g_dir_read_name(d.get()) : nullptr) if (g_str_has_prefix(n, "renderD")) return true;
-    return false;
-  }();
+  static const bool gpu = Window::graphics();
   webkit_settings_set_hardware_acceleration_policy(how.get(), gpu ? WEBKIT_HARDWARE_ACCELERATION_POLICY_ALWAYS : WEBKIT_HARDWARE_ACCELERATION_POLICY_NEVER);
   webkit_settings_set_media_playback_requires_user_gesture(how.get(), !o["autoplay"]);
   WebKitWebsitePolicies *play = webkit_website_policies_new_with_policies("autoplay", o["autoplay"] ? WEBKIT_AUTOPLAY_ALLOW : WEBKIT_AUTOPLAY_ALLOW_WITHOUT_SOUND, nullptr);
@@ -341,6 +343,7 @@ void Window::set(const std::string &k, const Json &v) {
   if (k == "bounds") bounds(v);
   else if (k == "title") gtk_window_set_title(gtk(), v.c());
   else if (k == "top") gtk_window_set_keep_above(gtk(), bool(v["on"]));
+  else if (k == "desktop") gtk_window_set_keep_below(gtk(), bool(v)); // under every window
   else if (k == "max") v ? gtk_window_maximize(gtk()) : gtk_window_unmaximize(gtk());
   else if (k == "min") v ? gtk_window_iconify(gtk()) : gtk_window_deiconify(gtk());
   else if (k == "full") v ? gtk_window_fullscreen(gtk()) : gtk_window_unfullscreen(gtk());

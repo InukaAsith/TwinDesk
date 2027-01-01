@@ -723,11 +723,14 @@ std::shared_ptr<PhoneShow> AppAndroid::show(int id, const PhoneViews::Want &w, P
   }
   const auto peer = p_.peer();
   const std::string host = peer && peer->address.rfind("127.", 0) && peer->address != "::1" ? peer->address : "";
-  const auto make = [to, picture, &loop = p_.loop, log = p_.log, w = std::weak_ptr<bool>(alive_), host, program = h_.tdscreen, on = shared_->shows.get()](std::function<bool()> opus) {
+  const auto make = [to, picture, &loop = p_.loop, log = p_.log, w = std::weak_ptr<bool>(alive_), host, program = h_.tdscreen, on = shared_->shows.get(), hears = w.options["audioSource"].is("mic") ? "" : p_.tdsound](std::function<bool()> opus) {
     ShowTo t;
     t.host = host;
     if (!program.empty()) t.take = [program, on](const std::string &ip, int port, const std::string &key, std::function<void(std::string_view)> bytes, std::function<void()> gone) {
       return std::make_shared<PhoneTake>(on->loop(), program, ip, port, key, std::move(bytes), std::move(gone));
+    };
+    if (!hears.empty()) t.sound = [hears, on, to](const std::string &ip, int port, int ms, const std::string &key) {
+      return std::make_shared<PhoneHear>(on->loop(), hears, ip, port, ms, key, [to](bool heard) { to("phoneview:netaudio", Json{{"line", heard}, {"p", Json::List{}}}); }); // the page is silent then
     };
     t.log = [&loop, log, w](const std::string &s) { loop.post([log, w, s] { if (!w.expired()) log(s); }); };
     t.video = picture;

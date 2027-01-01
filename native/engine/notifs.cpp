@@ -263,7 +263,8 @@ void Notifs::raise(const Json &item, const Json &m, const std::string &from, con
   live_[id] = {item["id"].s(), click, os_ == Windows ? "" : code};
   const bool waits = h_.note(id, n);
   if (const auto l = live_.find(id); l != live_.end() && !waits) l->second.timer = clock_.after(60000, [this, id] { live_[id].old = true, live_[id].timer = 0; });
-  if (live_.size() > 200) clock_.cancel(live_.begin()->second.timer), live_.erase(live_.begin());
+  // Many: one that's long past goes. Never one that may still be on the screen, which has to go when it goes on the phone.
+  if (live_.size() > 200) if (const auto l = std::find_if(live_.begin(), live_.end(), [](const auto &x) { return x.second.old; }); l != live_.end()) live_.erase(l);
   shown_++;
 }
 void Notifs::noted(int id, const Json &m) {

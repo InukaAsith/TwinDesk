@@ -6,7 +6,7 @@
 #include <gtk/gtk.h>
 #include <map>
 #include <memory>
-#include <webkit2/webkit2.h>
+#include <set>
 
 namespace td {
 
@@ -44,34 +44,60 @@ std::string png(GdkPixbuf *p);
 
 uint64_t xid(GdkWindow *w); // 0 on Wayland
 
-class Window;
 class ShelfWindow;
 
 class Shell {
 public:
   Engine *engine = nullptr;
   std::string name = "TwinDesk", dataDir;
-  std::vector<std::string> own; // what starts us
 
-  void on(const Json &m);
+  virtual ~Shell() = default;
   void event(Json m) { engine->event(std::move(m)); }
-  Window *window(const Json &id) const;
-  GtkWindow *gtk(const Json &id) const;
-  void finish(int status);
-  int code = 0;
+  virtual GtkWindow *gtk(const Json &id) const = 0;
 
-  std::map<int, std::unique_ptr<Window>> windows;
+protected:
+  void answer(const Json &m, Json v) {
+    if (m["s"]) engine->answer(std::move(v));
+    else if (m["i"]) engine->result(m["i"], std::move(v));
+  }
+};
+
+// The program people start (main.cpp): the tray, the clipboard, notifications, File Shelf, and no page. Linking WebKit alone takes 11 MB,
+// and what a page leaves behind some 20 more, so the windows with a page are in a program of their own, twindesk-pages (pages.cpp),
+// there while one is open. What's asked of a window goes on to it, and what it says to the engine.
+class Front : public Shell {
+public:
+  explicit Front(std::string exe) : exe_(std::move(exe)) {}
+  ~Front() override;
+  void on(const Json &m);
+  GtkWindow *gtk(const Json &id) const override;
+  void finish(int status);
+  void begin(); // the pages' program, before it's asked for
+  int code = 0;
   std::map<int, std::shared_ptr<ShelfWindow>> shelves; // File Shelf
   Json again; // start this once the engine has ended
 
 private:
-  void answer(const Json &m, Json v);
+  void pass(const Json &m); // to the pages
+  void said(const Json &m); // by the pages
+  void lost();              // the pages' program is gone
+  void spare();             // no window any more
+  void drop();
+
+  const std::string exe_;
+  std::unique_ptr<Engine> pages_;
+  std::shared_ptr<bool> here_; // false: that program was let go of
+  std::set<int> open_;         // its windows
+  std::set<int> waiting_;      // what was asked of it and not answered yet
+  bool sync_ = false;          // the engine stands still until it answers
+  Json theme_;
+  guint soon_ = 0;
 };
 
 // system.cpp: the clipboard, menus, tray, notifications, dialogs, displays …
 class System {
 public:
-  explicit System(Shell &s);
+  explicit System(Shell &s, bool pages = false); // pages: the menus and dialogs of its windows, nothing else
   ~System();
   bool on(const std::string &op, const Json &m, Json &out, bool &answered); // false: not one of its own
   GtkWidget *menu(const Json &items, std::function<void(int)> picked);

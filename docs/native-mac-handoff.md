@@ -4,6 +4,20 @@ The Mac app without Electron and Node.js is written and joined: today's pages (`
 All ten steps of [the plan](native-mac-plan.md) are done. **Nobody has tried it on a real Mac.** What "tried" means below is GitHub's Mac (a virtual one: no Bluetooth, Wi-Fi, trackpad, camera or
 second screen) or Linux. Older notes are in this file's history.
 
+## Everything is on `native-all`
+
+Since 1 January 2027, on the owner's word, all of TwinDesk 4 is collected on `native-all`: `native-mac`, `native-stitch`, `native-tdstream`, `native-plugins`, the memory and size work, and the mouse's tdv3. New work starts from it and is merged into it, not into the branches it came from. `main-backup` is `main` as it was (3.6.5, `30de8413`).
+
+What's left, in this order:
+1. `native-all` green on Linux, Windows and the Mac.
+2. The old app's code goes (`docs/unused-code.txt`). The pages (`shared/web`, the windows' HTML and their scripts) stay. The tests compare with that code as it
+   is here, which is 2357 lines more than on `main`: so right before it goes, `native-all` is kept as the branch `old-app`, and `node tools/old-app.js` puts
+   the files back in their places from there, for the tests only (git doesn't see them; `--away` takes them away). No test has to change; each CI job that
+   compares runs it first, the jobs that make packages don't, so they show if something still needs an old file. Tried here: 1073 files, 209379 lines, all put
+   back byte for byte. What then can't be made from here any more, as only Electron's packages have it: the Microsoft Store's, Portable, AppImage, ARM, AUR, NixOS.
+3. "native" goes out of the names: folders, workflows, programs.
+4. It becomes `main`, once the owner says so.
+
 ## Where it stands
 
 Steps 1 to 9 and the page test, on GitHub's Mac (`f354975d`): engine, pages and two Macs [green](https://github.com/InukaAsith/TwinDesk/actions/runs/53138266516); the package and the viewer on Apple's chips [green](https://github.com/InukaAsith/TwinDesk/actions/runs/53138266534), the viewer on
@@ -14,7 +28,15 @@ The run of `15bc34af` ([here](https://github.com/InukaAsith/TwinDesk/actions/run
 - The Windows engine didn't link: `appmac.cpp` and `appmacdrag.cpp`, which the shared code uses, weren't in `build-windows.cmd`. It links since, on GitHub's Windows. **A new file of the engine goes into that list too**; Linux and the Mac take every file by themselves.
 
 The run of `b4d283a9` ([here](https://github.com/InukaAsith/TwinDesk/actions/runs/53148681129)): the app tests, the viewer on Apple's chips, clipboard, safe and lane green on the Mac; the Windows installers all green ([here](https://github.com/InukaAsith/TwinDesk/actions/runs/53148681725)). Red, and put right since: two tests that raced (a phone call's sound on Linux, files let go at once on the Mac), Linux' comparisons out of memory (12 at once now), the Intel viewer (pictures went twice while the screen moved), the package (`tccutil` didn't know the copied app). `debug-mac` hung once; its test says where if it does again.
-The run of `4279e2bb` ([here](https://github.com/InukaAsith/TwinDesk/actions/runs/53157030826)): package, debug, app and the viewer on Apple's chips green. Found with it and put right: signing expired iPhone apps again began afresh when the saved session was read late, and could say there was nothing to refresh (`iossign`, red now and then since it was made); `hub.js` looked too early. `foldershare.js` on Windows: an address with two slashes answered 404 instead of 500, and too many tests at once; `receive.js` didn't wait for a slow disk.
+The run of `4279e2bb` ([here](https://github.com/InukaAsith/TwinDesk/actions/runs/53157030826)): package, debug, app and the viewer on Apple's chips green. Found with it and put right: signing expired iPhone apps again began afresh when the saved session was read late, and could say there was nothing to refresh (`iossign`, red now and then since it was made); `hub.js` looked too early. `foldershare.js` on Windows: an address with two slashes answered 404 instead of 500, and too many tests at once; `receive.js` didn't wait for a slow disk. `notifs`: after 200 shown notifications the oldest was forgotten, also one still on the screen, so it stayed when it went on the phone.
+The viewer on GitHub's Intel Mac swings widely, and has since it was made (12 to 124 pictures in 8 s). Measured 16 times ([here](https://github.com/InukaAsith/TwinDesk/actions/runs/53161373699)): all 8 without sanitizers well (59 to 106 pictures), 7 of 8 with them, where once macOS didn't start the capture for 3 s. So `tdloop` is built without them there and has a second go.
+**For who does TdStream:** on the same computer, with 0 % lost, it starts over 17 to 121 times in 8 s there. It seems to take a stall of a busy computer (over 5 ms within a picture, a resend not back within the round trip and 8 ms: `recv.rs`, `nacks`) for loss. Not looked into further, nothing changed.
+The run of `83e0a689` ([here](https://github.com/InukaAsith/TwinDesk/actions/runs/53164191449)): 22 of 25 green, with the package, both viewers and Linux' whole engine. Red, all three put right in the tests since:
+- `app-mac`: a text copied on one Mac didn't come to the other, once. Supposed, not shown: the Mac stood still between clearing its clipboard and writing (*Found on the way* in `docs/native-progress.md`). The test says how long that took if it comes again.
+- `engine-mac`: `iosmesh.js` looked for Xcode's image on today's side alone, and GitHub's Mac has it. Four comparisons after it in the same step (AirPlay twice, `iossign`, `phonepicture`) didn't get their turn in that run.
+- `engine-windows`: five that didn't wait long enough for a busy computer; one of them, `filesmesh.js` (today's hub counted a file of 9 MB twice), isn't explained and has a second go.
+
+Once `native-mac` is green: the memory and size work (`claude/stoic-noether-78vj87`) is merged, with a full run of its own.
 
 With that push also: the Windows helper's drag to the edge (*Found on the way* in `docs/native-progress.md`).
 

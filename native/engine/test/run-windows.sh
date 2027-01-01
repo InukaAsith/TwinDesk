@@ -5,7 +5,7 @@ cd "$(dirname "$0")/.."
 [ -n "$WS_MODULE" ] || { [ -d out/node_modules/ws ] || npm install --silent --no-save --prefix out ws@8 >/dev/null; export WS_MODULE="$PWD/out/node_modules/ws"; }
 seed=${1:-$(date +%s)}; n=$((seed % 1000000)); bad=0
 # These wait on real clocks and sockets: with the same seed a difference comes again, a busy computer's doesn't.
-timed='test/@(link|links|airplay|discovery|receive).js'; shopt -s extglob
+timed='test/@(link|links|airplay|discovery|receive|filesmesh).js'; shopt -s extglob
 part() { # 12 at once, as in run.sh; what each said comes whole, and any that isn't the same fails it all
   local ids= k=0
   for c in "$@"; do k=$((k + 1)); while [ "$(jobs -rp | wc -l)" -ge 12 ]; do sleep 0.2; done; (once() { bash -c "$c" > "out/said$k.txt" 2>&1; }; once; r=$?; case "$r$c" in 0*) ;; *$timed*) grep -aE "^FAIL" "out/said$k.txt" | head -5 | cut -c1-600; echo "== again: $c"; once; r=$?;; esac; echo "== $c: $r"; [ $r = 0 ] || grep -aE -A4 "^FAIL|Error" "out/said$k.txt" | cut -c1-600 | head -40; tail -c 3000 "out/said$k.txt"; exit $r) & ids="$ids $!"; done
@@ -52,7 +52,7 @@ part "node test/turn.js out/turn-test.exe 200 $n" "node test/oneport.js out/host
 part "node test/files.js out/mover-test.exe waits $n" "node test/files.js out/mover-test.exe moves0 $n" "node test/files.js out/mover-test.exe moves1 $n" "node test/files.js out/mover-test.exe moves2 $n"
 part "node test/filesmesh.js out/meshmover-test.exe fx2" "node test/filesmesh.js out/meshmover-test.exe fx" "node test/keeping.js out/keeping-test.exe 60 $n" "node test/receive.js out/receiving-test.exe 40 $n" "node test/dragin.js out/dragin-test.exe 14 $n" "node test/outbox.js out/outbox-test.exe 100 $n" "node test/sending.js out/sending-test.exe 40 $n"
 part "node test/debug.js out/debug-test.exe 40 $n" "node test/debugdesk.js out/debugdesk-test.exe 20 $n" "node test/history.js out/history-test.exe 30 $n" "node test/chats.js out/chats-test.exe 40 $n" "node test/searchindex.js out/searchindex-test.exe" # what's kept, the logs and the Debug tab
-part "node test/plugnode.js out/plugins-test.exe files" "node test/plugnode.js out/plugins-test.exe streams" "node test/plugnode.js out/plugins-test.exe web" "node test/plugnode.js out/plugins-test.exe sockets" "node test/plugnode.js out/plugins-test.exe numbers" "node test/plugnode.js out/plugins-test.exe words" "node test/plugnode.js out/plugins-test.exe threads" "node test/plugnode.js out/plugins-test.exe programs"
+part "node test/plugnode.js out/plugins-test.exe files" "node test/plugnode.js out/plugins-test.exe streams" "node test/plugnode.js out/plugins-test.exe web" "node test/plugnode.js out/plugins-test.exe sockets" "node test/plugnode.js out/plugins-test.exe numbers" "node test/plugnode.js out/plugins-test.exe words" "node test/plugnode.js out/plugins-test.exe threads" "node test/plugnode.js out/plugins-test.exe programs" "node test/plugnode.js out/plugins-test.exe databases"
 part "node test/drive.js out/drive-test.exe engine 100 $n" "node test/drive.js out/drive-test.exe mesh ccc 2 $n" "node test/drive.js out/drive-test.exe mesh cjc 2 $n" # TwinDesk Drive
 part "node test/plugpeers.js out/plughost-test.exe files" "node test/plugpeers.js out/plughost-test.exe phones" "node test/plugservices.js out/plughost-test.exe win" # what plugins get of TwinDesk
 part "node test/plugmodel.js out/plugmodel-test.exe $n" "node test/localapi.js out/localapi-test.exe $n" "node test/plughost.js out/plughost-test.exe $n 300" "node test/plugins.js out/plugins-test.exe $n 100" # plugins, the Local API

@@ -67,9 +67,10 @@ const at = (w) => (WINDOWS ? w.state.session : w.state.peerSession); // Linux's 
       a.event({ e: 'note', id: n.id, what: 'action', index: 0 });
       await until('stopped, seen here', () => b.state.peerCtl.ringing === false);
     });
-    for (const s of ['a', 'b']) if (!WINDOWS) screens.push(cp.spawn('ffplay', ['-loglevel', 'quiet', '-an', '-f', 'lavfi', 'testsrc=size=640x480:rate=60'], { stdio: 'ignore', env: { ...process.env, SDL_VIDEODRIVER: 'x11', DISPLAY: s === 'a' ? ':91' : ':92' } }).on('error', () => {}));
     for (const [from, to, n] of [[a, b, 'the one connected to'], [b, a, 'the one that connects']])
       await step(`the screen of ${n}`, async () => {
+        // Something that moves on it, over the window that showed the other's: that one stays till it's closed.
+        if (!WINDOWS) screens.push(cp.spawn('ffplay', ['-loglevel', 'quiet', '-an', '-f', 'lavfi', 'testsrc=size=640x480:rate=60'], { stdio: 'ignore', env: { ...process.env, SDL_VIDEODRIVER: 'x11', DISPLAY: from === a ? ':91' : ':92' } }).on('error', () => {}));
         await from.call('setPcScreenMode', 'mirror');
         await until('a picture: ' + JSON.stringify([from.state.pcScreen, to.state.stream]).slice(0, 700), () => to.state.stream.state === 'on' && to.state.stream.width > 0 && to.state.stream.stats, 25000);
         await sleep(3000);
@@ -93,7 +94,17 @@ const at = (w) => (WINDOWS ? w.state.session : w.state.peerSession); // Linux's 
       if (v.title !== 'Bank' || v.code !== '482913') throw new Error(JSON.stringify(v));
       pop.say('notifpop:size', 140); await until('there', () => pop.did.some((m) => m.op === 'win.show' && m.on));
       pop.say('notifpop:close'); await until('closed', () => pop.gone);
-      if (b.state.notifs.history.length !== 2) throw new Error(JSON.stringify(b.state.notifs.history));
+      // As a pill at the top, which a plugin hears of (ctx.window.pill).
+      const dir = path.join(home, 'pill'); fs.mkdirSync(dir);
+      fs.writeFileSync(path.join(dir, 'twindesk-plugin.json'), JSON.stringify({ id: 'pill', name: 'Pill', version: '1.0.0', description: 'x', author: 'x', license: 'MIT', engines: { api: 1, twindesk: '>=3.0.0' }, main: 'main.js', needs: ['window'] }));
+      fs.writeFileSync(path.join(dir, 'main.js'), "exports.activate = (ctx) => { ctx.log('pill at first', ctx.window.pill()); ctx.window.pill((on) => ctx.log('pill now', on, ctx.window.pill())); };");
+      await b.call('plugins', { do: 'open', known: [], accent: '#0a84ff', icons: {} }); const pw = await until('the Plugins window', () => [...b.small.values()].find((w) => w.url.includes('plugins-window.html')));
+      await pw.ask('plugins', { do: 'allowManual', on: true }); b.answers.dialog = [path.join(dir, 'twindesk-plugin.json')]; await pw.ask('plugins', { do: 'manual' }); await pw.ask('plugins', { do: 'set', id: 'pill', on: true });
+      await until('it on', () => /pill at first false/.test(b.log));
+      await b.call('setNotifs', { look: 'capsule' }); await until('told', () => b.state.notifs.look === 'capsule'); show('Pill', 'Here');
+      const pill = await until('the pill', () => [...b.small.values()].find((w) => /notifpop\.html\?.*look=capsule/.test(w.url))); await until('the plugin told', () => /pill now true true/.test(b.log));
+      pill.say('notifpop:close'); await until('the plugin told it went', () => /pill now false false/.test(b.log));
+      await until('all three kept', () => b.state.notifs.history.length === 3);
       await b.call('clearNotifHistory'); await until('cleared', () => !b.state.notifs.history.length);
     });
     await step('TwinDesk Drive: a file here is there, and gone there it’s gone here; a shared folder is offered', async () => {

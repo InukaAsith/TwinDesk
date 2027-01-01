@@ -176,7 +176,9 @@ async function forReal() {
   const res = await Promise.all(all.map(async (x) => {
     let a = await ask(p.port, x);
     for (let k = 0; k < 3 && a.includes('<still open>') && !/long:/.test(x[0]); k++) a = await ask(p.port, x); // today's loses what comes while it asks the phone, now and then
-    return [a, await ask(port, x)];
+    const b = await ask(port, x);
+    for (let k = 0; k < 5 && a.length && a.length < b.length && a.equals(b.subarray(0, a.length)); k++) a = await ask(p.port, x); // and the last of a big answer, when the phone's side closes first
+    return [a, b];
   }));
   res.forEach(([a, b], k) => {
     if (/\/\/hi:|CONNECT hi:|\x02hi/.test(all[k].map((x) => x.toString('latin1')).join(''))) { // what came right with the phone's OK: today's loses it, ours doesn't

@@ -552,6 +552,11 @@ the link's line in the log (`LinkStats`, with `TWINDESK_LINK_STATS=1`), and with
 
 ## Found on the way
 
+- Windows' helper, in 3.6.5 too: while the mouse is on another device, each move was measured from the middle, where the pointer is parked. Put elsewhere by another
+  program in that time, it was wrong by that much on every move: the pointer there shot to one side and never came home. Now measured from where the pointer is, which is
+  parked again (`Capture.cs`). Found by `native-drive.js` in CI, which now does it on purpose.
+- Android, in 3.6.5 too: the computer's screen left and opened again at once could stay empty. The app had told the computer to stop, its "off" wasn't here yet,
+  so the app took the screen for shared and didn't ask for it. It now waits for that "off" and then asks (`Web.kt`, `stopping`). Found by *The tablet* in CI.
 - `mac/pcview-renderer.js`: after a session that broke off and came back, "Reconnecting…" stays over the picture until `playing` comes again. The C++ one does the same.
 - `windows-helper` (today's app and ours have the same): a file held at the edge nudged the mouse every 15 ms from the thread that answers the mouse hook. Let go at that moment, each waited for the other: the mouse stood still for a second and the release was lost. And as it moved by 0 px, the file crossed only once it was let go. **Put right** (`DragSource.cs` `Step`, `DropEdge.cs` `Nudge`; 48 of 48 drags on GitHub's Windows, `windows-helper/test/edge-drag.js`).
 - `mac/wired.js`, `mac/mesh/wired.js`: three later fixes of Linux' were missing (a phone without TwinDesk on the cable, a phone hop's relay, the preview app's name). **Put right in today's files.** `windows/wired.js` and `windows/mesh/wired.js` still lack the first two.
@@ -563,9 +568,16 @@ the link's line in the log (`LinkStats`, with `TWINDESK_LINK_STATS=1`), and with
   themselves: they come and go. For their owners.
 - `foldershare.js`: a phone that comes back while its folder is still being unmounted (up to 15 s after it went) is told where this computer's folder is, and then that server is
   closed. Also: a whole disk as the shared folder shows nothing (on Windows nothing is shared then: making the folder `C:\` fails), and a phone that goes in the middle of a file leaves the file manager's request open for good.
+- **Put right, for today's app too** (`linux-helper/src/drop.c`): files thrown at a border on the left and held there came onto the strip twice within a millisecond, and the helper said `hold` twice.
+  The other computer took the first and, 250 ms not being over, not the second: the picture there stayed where it was and didn't go when the files were taken back. `app-flick.js several` showed it only when
+  the other computer was on the left, which the ids decide.
+- `macshare-helper` (`Pasteboard.swift`), and ours as it: a copy whose program stops for over 250 ms between clearing the Mac's clipboard and writing to it is taken for an empty one,
+  and what's written after isn't noticed, as macOS counts only the clearing. Not seen outside GitHub's slow Mac, and there only supposed.
 - `phonedrive.js`: the Mount page switched off while it's still mounting leaves a volume without a server, which hangs the file manager.
 - `phonenet.js` `dial()`: what comes from a server in the same piece as the phone's OK is lost: `unshift` gives it to a stream that flows with nobody listening. Seen in
   `test/phonenet.js`; servers that speak first (SSH, mail) are the ones hit. The C++ one hands it on.
+- `phonenet.js` `_pipe()`: when the phone's side closes, the program's side is destroyed at once, with what wasn't written yet: a big answer can lose its end on a busy computer. Seen on
+  GitHub's Mac (2,995,932 of 3,000,000 bytes); the C++ one gave all of them. `test/phonenet.js` asks today's again then.
 - `tether.js`: stopped while `adb reverse` runs, the phone is offered a port whose server is closed. The C++ one starts anew.
 - `{linux,windows}/settings.js` leave out `deckGitHub`: the Deck's GitHub token is forgotten at the next start. The C++ ones do the same.
 - `discovery.js`: a phone whose beacon has no name gets none, and with a second device in the list sorting throws
@@ -602,6 +614,9 @@ the link's line in the log (`LinkStats`, with `TWINDESK_LINK_STATS=1`), and with
   another phone counts as a change (`phoneEpoch`); the Mac's stops. The C++ one does as each does.
 - `shared/keylayout.js` `press()`: a Mac that drives a phone throws on a key pressed before the helper's first answer about the keyboard
   (`this.dead` isn't there yet), and the key is lost. The C++ one sends it.
+- **`fx2-engine.js` `_stop()`: a cancelled file can spoil the next one.** It closes the file 50 ms after, also when a write still waits for a slow disk; the next file gets the same number and
+  the old bytes land in it. The hashes are made of what came, so nothing is said. Seen once on GitHub's Windows; made to happen on Linux with slow writes, 3 of 3 times, between two of today's too.
+  `fx2engine.cpp` closes a file once its last write is done. The tests' stand-in for today's does so too (`test/lateclose.js`).
 - `fx2-engine.js`: a host whose guest went after some of a file's ranges, before it asked for the rest, notices nothing for 10 minutes
   (no connection is open to break). The receiver's `file.done {again}` ends it, but only for a file that can go on where it stopped
   (`filedrop.js`). The C++ one waits as long.
@@ -1079,13 +1094,10 @@ GitHub, run 52910494931 (`21ab6a63`): `engine-windows`, `engine-mac` and `safe` 
 - `plugins`: `shared/plugins-app.js`: `plugins.json`, install, update, uninstall, by hand, themes, and what the Plugins window and the main one ask (`fromWindow`,
   `fromMain`: ipc `plugins`). The same files, so either app goes on with the other's. `plugget.h`: its downloads, through `fetch.h`; `storeGet` itself wasn't tried.
 - **Joined** (`appplug`, `test/app-plugins.js`): the Plugins window, loading by hand, their pages of rows in our window, notifications, files, the clipboard, TwinDesk's questions, messages between computers and to web
-  devices, themes, and of `plugapp.h`: `settings`, `state`, `action`, `goTab`, `plugins`, `setPlugin`, `tellDevice`, `helper`, `helperSend`, `clipText`, `clipPut`, `screens`, `confirm`, the Deck's. Not yet, so a plugin that needs one is refused with that
-  reason: `phone`, `phonewindow`, `shortcuts`, `window` (and HTML pages in our window), `crossing`, `flick`, `screen`, `input`. The store itself wasn't tried.
+  devices, themes, and of `plugapp.h`: `settings`, `state`, `action`, `goTab`, `plugins`, `setPlugin`, `tellDevice`, `helper`, `helperSend`, `clipText`, `clipPut`, `screens`, `confirm`, the Deck's. The rest (`phone`, `phonewindow`, `shortcuts`, `screen`, `input`, `crossing`, `flick`) is in `app.cpp` `answers()`.
 - **To join it (main):** first in `main()`: if the first argument is `plugin`, `return td::plug::runScript();`. One `Plugins` with
   `Hooks::host.command` = this program and `plugin`, `get` = `storeGet(loop)`, `seal`/`unseal` of `safe.h`; the session's and mesh's `plugin.hi` and `plugin` to `message()`, `up` and `down` with each device.
 - A script has: `peer`, `devices`, `notify`, `open`, `files`, `clipboard`, settings, secrets, pages, cards, timers, its own files with `require('./…')`.
-  Not yet: peer files and streams, phone pages, and the rest of `plugin-services.js` (actions, control, window, screen, input…); a plugin that needs
-  one of those is refused, with that reason. So none of the store's 13 plugins runs whole yet.
 - What the plugins ask of Node is there, as our own modules inside the engine: `fs`, `path`, `os`, `crypto`, `http(s)`, `net`, `tls`, `dgram`, `zlib`,
   `child_process`, `worker_threads` (each on a thread of its own), `stream`, `fetch`, `Intl` and the like: `plugfiles`, `plugsys`, `plugwatch` in C++,
   the rest in JavaScript in `plugnode/*.inc`. `Program`, `Fetch` and `Wire` got a few additions for it. A script may read any file, as today.
@@ -1104,6 +1116,14 @@ GitHub, run 52910494931 (`21ab6a63`): `engine-windows`, `engine-mac` and `safe` 
   `test/plugservices.js`, `answer`, is a whole made-up app to go by. The person's yes to the screen and the keyboard is looked at in `PluginApp` too, not only in the script's program.
 - Tested on Linux: `test/plugservices.js`, one plugin that uses everything, in today's app and in ours, as Windows (775 steps), Linux (710) and the Mac (720): the same.
   `test/plugpeers.js`: files between a plugin here and today's on another computer, and pages on phones. Not tested: joined to the app; a plugin's windows are held against a made-up window only.
+- **The store's plugins run in the app** (`test/app-store.js <twindesk-plugins folder | store>`): all 17 are installed, run and open their pages, on Linux, unchanged as they are published.
+  What stopped them: the app called itself `windows` where manifests say `win`, so on Windows none was offered; `net` and `exec` weren't in `gives`. Also new: `require('electron')` for plugins
+  (`electron()` in `plugnode/host.inc`, the little they ask of it), `ctx.look()` (`pluglook.h`), `node:sqlite` to read (`plugsql.h`: the system's own SQLite).
+- **What plugins had only through Electron is TwinDesk's own** (docs/plugins.md, TwinDesk 4): a window on the desktop under all others, Windows' Mica and Acrylic behind a part of one and its place over the
+  taskbar (`shell/windows/behind.cpp`), TwinDesk's own pill coming and going, devices coming and going on Windows. Neko is drawn with it, without a program of its own; Notchie uses the rest.
+  Tested on Linux with the real window program (`test/app-cat.js`), `app-plugins.js`, `app-pair.js` (the pill). On Windows and the Mac only compiled: how the material looks and that it stays over the taskbar while Start is open is to be seen on a real Windows 11.
+- **A connection no longer ends short on a busy Mac**: no room to send for a moment (`ENOBUFS`) was taken for an error, and what was left never went; a plugin wasn't told either, as an error after its `end()` was kept quiet.
+  Now it waits, as Node does (`net::full`), and the error is said. `test/plugins.sh` does it on purpose on Linux (`test/noroom.c`). Not for TLS: OpenSSL's own writes still take it for an error.
 - **Next:** the row `folders`.
 - Tested: `test/plugins.sh` (in `files.sh`, and on Windows): the same random steps with today's, on three computers at once for `plughost`; scripts
   that hang, fail or fill memory. Not tested: in the app, on real computers.
@@ -1144,6 +1164,19 @@ to the session's port, as that port is `web`'s; once for each connection, not fo
 
 **What comes next, in this order**
 1. Joining several devices and what's dragged to the app (main).
+
+### memory
+
+What TwinDesk takes, each program's own memory added up; the `TwinDesk 4 memory` job and `tools/memory/{windows.ps1,mac.sh}` measure it. Aim: 10 MB in the tray, 100 with the window open.
+
+- Two helpers on Windows stay two: the mouse's may never wait for the other.
+- What gives the pointer back when a helper is killed is a program of its own (`windows-helper/guard`), 0.5 MB; the helper does it itself where that isn't there. `test/CursorGuardTest.cs` kills helpers with both.
+- `windows-helper/src/Json.cs` reads and writes plain JSON itself and hands anything unusual to the Framework's, which is big and loaded only then. `test/JsonTest.cs` compares the two.
+- The pages are a program of their own on Linux, gone with the window (`docs/native-shell.md`). Not on the Mac, where WebKit's graphics program stays until macOS wants its memory.
+- `giveBack()` in `app.cpp`: after the window, the start and the look for updates.
+- The engine is built for size but for `native/engine/quick.txt`. Something that has to be quick goes into that list.
+- The rest of the Windows tray is .NET itself: two helpers of 7 and 9 to 13 MB. Under 10 MB needs the helper in C++ (13,800 lines; the mouse's part, `Inject.cs` and the hooks, alone would save about 6).
+- Tried, and not worth it: .NET's own limits, V8 for size, the browser's network or graphics inside its main program (1 to 3 MB, and one failing takes the other along).
 
 ### shell-mac
 

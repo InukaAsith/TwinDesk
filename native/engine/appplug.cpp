@@ -32,7 +32,7 @@ int ms(const Json &v, double least, double most, double other) { // plugin-windo
 AppPlugins::AppPlugins(AppPart part, Hooks h) : p_(std::move(part)), h_(std::move(h)) {
   plug::Plugins::Hooks o;
 #ifdef _WIN32
-  o.host.system = "windows";
+  o.host.system = "win"; // as manifests and the store's list say it
 #elif defined(__APPLE__)
   o.host.system = "mac";
 #else
@@ -82,7 +82,7 @@ AppPlugins::AppPlugins(AppPart part, Hooks h) : p_(std::move(part)), h_(std::mov
     if (h_.watching) h_.watching(name, on);
   };
   o.host.log = p_.log;
-  o.host.gives = {"peer", "devices", "notify", "open", "files", "clipboard", "actions", "events", "control", "confirm", "computer", "window"}; // what a script can have
+  o.host.gives = {"peer", "devices", "notify", "open", "files", "clipboard", "actions", "events", "control", "confirm", "computer", "window", "net", "exec"}; // what a script can have: the last two are said to the person, and every script has them
   o.host.gives.insert(o.host.gives.end(), h_.gives.begin(), h_.gives.end());
   o.root = p_.data.u8string();
   o.get = plug::storeGet(p_.loop);

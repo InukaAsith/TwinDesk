@@ -13,6 +13,7 @@ fs.mkdirSync(FULL);
 fs.writeFileSync(path.join(FULL, 'twindesk-plugin.json'), JSON.stringify({ id: 'full', name: 'Full', version: '1.0.0', description: 'For a test.', author: 'TwinDesk', license: 'GPL-3.0', engines: { api: 1 }, main: 'main.js',
   needs: ['actions', 'events', 'confirm', 'clipboard'], wants: ['peer', 'notify', 'window', 'shortcuts', 'screen', 'input', 'crossing', 'flick', 'control', 'devices'], page: { html: 'own.html', title: 'Own', width: 420, height: 300 }, contributes: { pages: [{ id: 'main', title: 'Full', desc: 'A page', icon: 'deck', color: '#5e5ce6' }, { id: 'web', title: 'Web', desc: 'Its own', icon: 'deck', color: '#5e5ce6', html: 'own.html' }] } }));
 for (const n of ['own', 'strip', 'scene']) fs.writeFileSync(path.join(FULL, n + '.html'), `<p>${n}`);
+const PNG = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
 const SONG = Buffer.from(Array.from({ length: 600000 }, (_, k) => (k * 7) & 255));
 fs.writeFileSync(path.join(FULL, 'main.js'), `exports.activate = (ctx) => {
   const got = []; let level = 40;
@@ -26,6 +27,13 @@ fs.writeFileSync(path.join(FULL, 'main.js'), `exports.activate = (ctx) => {
   ctx.handle('keys', ({ a }) => ctx.shortcuts.set('go', a, () => got.push(['key'])));
   ctx.handle('command', () => ctx.shortcuts.command('now', () => got.push(['command'])));
   ctx.handle('shot', async (o) => { const p = await ctx.screen.capture(o); return { ...p, data: p.data.length }; });
+  ctx.handle('look', () => ctx.look());
+  ctx.handle('electron', async ({ png }) => { // what TwinDesk 3's plugins ask Electron for
+    const el = require('electron'), i = el.nativeImage.createFromBuffer(Buffer.from(png, 'base64')), small = i.resize({ width: 2, height: 2 }), none = () => {};
+    el.nativeTheme.on('updated', none); el.nativeTheme.off('updated', none); el.screen.on('display-added', none); el.screen.off('display-added', none); el.app.on('browser-window-created', none); el.app.off('browser-window-created', none);
+    el.clipboard.writeImage(i);
+    return { size: i.getSize(), small: small.getSize(), url: small.toDataURL().slice(0, 22), bytes: small.toBitmap().length, dark: el.nativeTheme.shouldUseDarkColors, windows: el.BrowserWindow.getAllWindows().length, icon: (await el.app.getFileIcon('/x')).isEmpty(), at: el.screen.getCursorScreenPoint(), base: typeof el.BaseWindow, menu: typeof el.ShareMenu, main: typeof el.ipcMain };
+  });
   ctx.handle('cap', ({ path, args }) => { let at = ctx, fn = ctx; for (const p of path.split('.')) { at = fn; fn = fn[p]; } return fn.apply(at, args || []); });
 };`);
 const HID = (m) => m.op === 'win.show' && m.on === false;
@@ -101,6 +109,13 @@ const is = (what, x) => { if (!x) throw new Error(what); };
       await op('win', { what: 'place', args: [{ at: 'top', width: 200, height: 40 }] });
       await until('it moved', () => s.did.some((m) => m.op === 'win.set' && JSON.stringify(m).includes('"x":540')) );
       await op('win', { what: 'close' }); await until('it closed', () => s.gone); await heard('the end', 'closed');
+      // On the desktop, under every window; and what only Windows has: its own material behind it, and the taskbar's place.
+      await op('open', { html: 'strip.html', at: { x: 40, y: 50 }, width: 60, height: 60, desktop: true }); const low = await until('the one on the desktop', () => [...w.small.values()].find((x) => x.url.includes('/strip.html') && x !== s && !x.gone));
+      await until('it low', () => low.did.some((m) => m.op === 'win.set' && m.k === 'desktop' && m.v === true)); is('on top too', !low.m.top && !low.did.some((m) => m.k === 'top'));
+      const has = await op('win', { what: 'material', args: ['mica', { x: 1, y: 2, width: 30, height: 40 }] }), bar = await op('win', { what: 'taskbar', args: [true] });
+      if (process.platform !== 'win32') is('a material here ' + JSON.stringify([has, bar]), has === false && bar === false);
+      else { is('no taskbar', bar === true); await until('it told', () => low.did.some((m) => m.k === 'taskbar' && m.v === true)); if (has) await until('its material', () => low.did.some((m) => m.k === 'material' && m.v.kind === 'mica' && m.v.at.height === 40)); }
+      await op('win', { what: 'close' }); await until('it closed', () => low.gone);
     });
     await step('its page beside the cards; Open goes to its place', async () => {
       const n = await w.call('plugins', { do: 'view', id: 'full', what: 'web', rect: { x: 200, y: 50, width: 700, height: 500 } }); is(JSON.stringify(n), !n || n.ok !== false);
@@ -137,6 +152,17 @@ const is = (what, x) => { if (!x) throw new Error(what); };
       await op('cap', { path: 'flick.preview', args: [{}] });
       const s = await until('its page over the screen', () => page('/scene.html'), 5000); is('another size ' + JSON.stringify(s.m), (s.m.bounds || s.m).width === 1280);
       await until('told', () => s.said.some((x) => JSON.stringify(x).includes('"a":1')));
+    });
+    await step('how TwinDesk looks, and what TwinDesk 3’s plugins ask Electron for', async () => {
+      w.answers['win.eval'] = JSON.stringify({ vars: { '--text': '#111' }, dark: false });
+      const l = await op('look'); is(JSON.stringify(l), l.vars['--text'] === '#111' && l.dark === false);
+      w.answers['win.eval'] = null; is('not null', (await op('look')) === null);
+      w.answers.image = { w: 8, h: 4 }; w.answers.icon = ''; w.answers.cursor = { x: 7, y: 9 };
+      const shot = (m) => (m.out === 'size' ? { w: 8, h: 4 } : m.out === 'raw' ? Buffer.alloc(16).toString('base64') : PNG), was = w._on.bind(w);
+      w._on = (m) => { if (m.op === 'image') w.answers.image = shot(m); was(m); };
+      const e = await op('electron', { png: PNG }); w._on = was;
+      is(JSON.stringify(e), e.size.width === 8 && e.size.height === 4 && e.small.width === 2 && e.url === 'data:image/png;base64,' && e.bytes === 16 && e.dark === false && e.windows === 0 && e.at.x === 7);
+      is('more than it may have ' + JSON.stringify(e), e.base === 'undefined' && e.menu === 'undefined' && e.main === 'undefined');
     });
     await step('switched off: its program ends', async () => {
       await w.call('plugins', { do: 'set', id: 'full', on: false });

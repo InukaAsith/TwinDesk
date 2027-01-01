@@ -439,6 +439,41 @@ class Input(core: Core) : Feature(core) {
 
     override fun onClosed() { told = null; loggedInput = false; InputService.running?.softKeyboard(false) }
 
+    // A computer that mirrors this phone may send each one twice, the quicker way counts (InOrder.kt). `for`: which of its mirrors,
+    // the newest few; the session says when one begins.
+    private val orders = object : LinkedHashMap<String, InOrder<JSONObject>>() {
+        override fun removeEldestEntry(e: MutableMap.MutableEntry<String, InOrder<JSONObject>>?) = size > 8
+    }
+    private fun inOrder(m: JSONObject, session: Boolean) {
+        val no = m.optLong("no")
+        if (no <= 0) return act(m)
+        val its = m.optString("for")
+        val order = if (session) orders.getOrPut(its) { InOrder(::act) } else orders[its] ?: return
+        order.take(no, m, session)
+    }
+    fun early(m: JSONObject) { if (m.optLong("no") > 0) inOrder(m, false) }
+
+    private fun act(m: JSONObject) {
+        val s = InputService.running ?: return
+        val x = m.optDouble("x", 0.0).toFloat()
+        val y = m.optDouble("y", 0.0).toFloat()
+        when (val a = m.optString("a")) {
+            "d", "m", "u" -> if (x.isFinite() && y.isFinite()) s.touch(a, x, y)
+            "s" -> {
+                val h = m.optDouble("h", 0.0)
+                val v = m.optDouble("v", 0.0)
+                if (x.isFinite() && y.isFinite() && h.isFinite() && v.isFinite()) s.scroll(x, y, h, v)
+            }
+            "z" -> {
+                val from = m.optDouble("from", 0.0).toFloat()
+                val to = m.optDouble("to", 0.0).toFloat()
+                if (x.isFinite() && y.isFinite() && from.isFinite() && to.isFinite()) s.pinch(x, y, from, to, m.optInt("vert") == 1)
+            }
+            "g" -> s.system(m.optString("n"))
+            "k" -> s.key(m.optInt("d") == 1, m.optInt("k"), m.optInt("m"), m.optString("c").take(8))
+        }
+    }
+
     override fun onMessage(t: String, m: JSONObject): Boolean {
         when (t) {
             Proto.T.PHONE_IN -> {
@@ -446,24 +481,7 @@ class Input(core: Core) : Feature(core) {
                     Log.i("TwinDesk", "phone.in accessibility=$on")
                     loggedInput = true
                 }
-                val s = InputService.running ?: return true
-                val x = m.optDouble("x", 0.0).toFloat()
-                val y = m.optDouble("y", 0.0).toFloat()
-                when (val a = m.optString("a")) {
-                    "d", "m", "u" -> if (x.isFinite() && y.isFinite()) s.touch(a, x, y)
-                    "s" -> {
-                        val h = m.optDouble("h", 0.0)
-                        val v = m.optDouble("v", 0.0)
-                        if (x.isFinite() && y.isFinite() && h.isFinite() && v.isFinite()) s.scroll(x, y, h, v)
-                    }
-                    "z" -> {
-                        val from = m.optDouble("from", 0.0).toFloat()
-                        val to = m.optDouble("to", 0.0).toFloat()
-                        if (x.isFinite() && y.isFinite() && from.isFinite() && to.isFinite()) s.pinch(x, y, from, to, m.optInt("vert") == 1)
-                    }
-                    "g" -> s.system(m.optString("n"))
-                    "k" -> s.key(m.optInt("d") == 1, m.optInt("k"), m.optInt("m"), m.optString("c").take(8))
-                }
+                inOrder(m, true)
                 if (!on) {
                     told = null
                     changed()

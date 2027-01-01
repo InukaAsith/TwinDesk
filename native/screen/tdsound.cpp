@@ -183,7 +183,8 @@ private:
         if (std::exchange(s->on, false)) report();
       } else if (s->laneOn && now - s->since > 2000000) {
         s->since = now, s->lane->tell();
-        if (!std::exchange(s->on, true) | outs_.measure(s->lane->rtt())) report();
+        const bool back = !std::exchange(s->on, true);
+        if (outs_.measure(s->lane->rtt()) || back) report();
       }
       look(s);
     });

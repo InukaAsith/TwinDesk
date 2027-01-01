@@ -484,7 +484,13 @@ public:
   void line(const std::string &text) {
     Json m;
     uint8_t key[32];
-    if (!Json::parse(text, m) || !m["op"].is("take") || tds_) return;
+    if (!Json::parse(text, m)) return;
+    if (m["op"].is("tell") && tds_) { // to the phone; one that's lost goes the other way too
+      const std::string b = js::unbase64(m["data"].s());
+      tds_message(tds_, reinterpret_cast<const uint8_t *>(b.data()), b.size());
+      return;
+    }
+    if (!m["op"].is("take") || tds_) return;
     tds_callbacks cb{};
     cb.frame = [](void *, uint32_t, uint32_t, uint32_t, const uint8_t *d, size_t n) {
       say({{"say", "video"}, {"data", js::base64(std::string_view(reinterpret_cast<const char *>(d), n))}});

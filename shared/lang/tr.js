@@ -4841,6 +4841,7 @@
   "Automatic is 128 kbps, and less while the network is slow.": "Otomatik 128 kbps'dir, ağ yavaşken daha azdır.",
   "Full, sharper text": "Tam, daha net metin",
   "Full keeps coloured text sharp where the other computer can show it. It takes more of both computers.": "Tam, diğer bilgisayar gösterebiliyorsa renkli metni net tutar. İki bilgisayarı da daha çok yorar.",
+  "120 fps is smoother where the phone’s screen runs at 120 Hz. It takes more of its battery. For windows opened from now on.": "Telefonun ekranı 120 Hz’de çalışıyorsa 120 fps daha akıcıdır. Telefonun pilini daha çok kullanır. Bundan sonra açılan pencereler için.",
   "TwinDesk, new": "TwinDesk, yeni",
   "Sent by": "Gönderen",
   "TwinDesk sends the picture over UDP on Wi-Fi: less delay when the network is busy. Needs TwinDesk on the phone. Where it can’t, scrcpy takes over. For windows opened from now on.": "TwinDesk görüntüyü Wi-Fi'de UDP ile gönderir: ağ meşgulken daha az gecikme. Telefonda TwinDesk gerekir. Yapamadığı yerde scrcpy devralır. Bundan sonra açılan pencereler için.",

@@ -299,7 +299,9 @@ async function host(s) {
   await sleep(3100), await s.note('players', undefined, 100);
   for (const c of ['toggle', 'next', 'play', 'nothing']) await s.say('Ann', { t: 'media.do', cmd: c }), await sleep(650), await s.note('after ' + c);
   // and out
-  await s.act('webDisconnect', 'x'), await s.act('webDisconnect', B), await s.act('webForget', B), await s.act('webForget', null);
+  await s.act('webDisconnect', 'x'), s.raw('act', 'webDisconnect', B), s.raw('act', 'webForget', B), s.raw('act', 'webForget', null);
+  for (const end = Date.now() + 5000; s.pages.Bob.ws.readyState !== 3 && Date.now() < end;) await sleep(10); // its page is closed 200 ms after
+  await s.note('Bob is out');
   await s.say('Ann', { t: 'cam.offer', sdp: 'cam z' }), await s.say('Ann', { t: 'screen.start', video: true, audio: true });
   s.pages.Ann.ws.close(), await sleep(80), await s.note('left');
   await s.view('left');

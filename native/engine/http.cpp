@@ -281,7 +281,7 @@ void Wire::flush() {
     } else {
       n = int(net::send(fd_, b.data() + at_, left));
       if (n < 0 && net::error() == EINTR) continue;
-      if (n < 0 && net::again(net::error())) return wants();
+      if (n < 0 && net::full(net::error())) return wants();
       if (n <= 0) return gone(netError(net::error()));
     }
     at_ += size_t(n), waiting_ -= size_t(n), still_ = 0;

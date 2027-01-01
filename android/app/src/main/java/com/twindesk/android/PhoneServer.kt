@@ -6,7 +6,8 @@
 // It takes the words and speaks the packets that the computer's side already speaks with scrcpy-server, so either can do the work; the code
 // is our own. The picture goes over TdStream (ScreenEncoder.kt), and through adb's socket until and unless that gets through.
 //   stdin: the key for TdStream (64 hex digits, or an empty line: none), then held open; when it closes this ends.
-//   stdout: "TDSTREAM <port>"; whatever else is for the log.
+//   stdout: "SOUND <port> <ms>": its sound goes there too, by the sound lane. "TDSTREAM <port> hands": what it's told on the third socket it also takes there ('W', the word's number, the word:
+//   InOrder.kt); whatever else is for the log.
 // What it can't do here (cameras, sound before Android 12) it says, and ends: the computer starts scrcpy-server then.
 package com.twindesk.android
 
@@ -69,7 +70,13 @@ object PhoneServer {
         val screen = if (video) Screen(phone, o) else null
         if (screen != null && key.length == 64) {
             val port = screen.encoder.open(ByteArray(32) { key.substring(it * 2, it * 2 + 2).toInt(16).toByte() })
-            if (port != 0) println("TDSTREAM $port")
+            if (port != 0) println("TDSTREAM $port" + if (control) " hands" else "")
+        }
+        // Its sound by the sound lane as well (docs/protocol.md): a key of its own, as the picture's may not be used twice.
+        val sound = if (audio) ShellSound(phone) else null
+        if (sound != null && key.length == 64 && (o["audio_source"] ?: "output") == "output") {
+            val port = sound.lane(java.security.MessageDigest.getInstance("SHA-256").digest("twindesk phone sound $key".toByteArray()))
+            if (port != 0) println("SOUND $port ${ShellSound.LANE_MS}")
         }
         // One connection after the other, in this order; the first is told a byte that means nothing, as adb takes connections before we do.
         val door = LocalServerSocket("scrcpy_" + o["scid"])
@@ -89,6 +96,8 @@ object PhoneServer {
         }
         if (o["keep_active"] == "true") kotlin.concurrent.thread(isDaemon = true) { while (true) { phone.active(); Thread.sleep(10_000) } }
 
+        val hands = c?.let { PhoneHands(phone, screen, DataOutputStream(it.outputStream)) }
+        if (hands != null) { screen?.told = hands::heard; atEnd { hands.close() } } // before its picture, and so its line, starts
         if (v != null && screen != null) {
             atEnd { screen.close() }
             screen.encoder.connection = true
@@ -103,13 +112,11 @@ object PhoneServer {
                 }
             }
         }
-        if (a != null) kotlin.concurrent.thread(name = "td-server-sound") { gone { ShellSound(phone).send(DataOutputStream(a.outputStream), o["audio_codec"] != "raw", o["audio_source"] ?: "output") } }
-        if (c != null) {
-            val out = DataOutputStream(c.outputStream)
-            val hands = PhoneHands(phone, screen, out)
-            atEnd { hands.close() }
+        if (a != null) kotlin.concurrent.thread(name = "td-server-sound") { gone { sound!!.send(DataOutputStream(a.outputStream), o["audio_codec"] != "raw", o["audio_source"] ?: "output") } }
+        if (c != null && hands != null) {
             if (o["clipboard_autosync"] != "false") hands.watchClipboard()
-            gone { hands.read(DataInputStream(c.inputStream.buffered())) }
+            kotlin.concurrent.thread(name = "td-server-words") { gone { hands.read(DataInputStream(c.inputStream.buffered())) } }
+            gone { hands.work() }
         }
     }
     // A connection that ends, ends all.
@@ -159,12 +166,14 @@ object PhoneServer {
                 if (fresh == null) { mirror?.close(); mirror = phone.mirror(id, into, w, h); return }
                 val d = own
                 if (d != null) { d.surface = into; return }
-                own = phone.display(this@Screen.w, this@Screen.h, dpi, into).also { id = it.display.displayId; println("its own display: $id") }
+                own = phone.display(this@Screen.w, this@Screen.h, dpi, into, fps).also { id = it.display.displayId; println("its own display: $id") }
             }
             override fun hide() { mirror?.close(); mirror = null; own?.surface = null }
             override fun sized(w: Int, h: Int, sw: Int, sh: Int) {}
             override fun failed(e: Throwable) { println("ERROR: ${e.message}"); end(1) }
+            override fun told(b: ByteArray) { told?.invoke(b) }
         })
+        @Volatile var told: ((ByteArray) -> Unit)? = null // over TdStream
 
         // Turned, folded or resized: a new picture of its size.
         fun watch() {

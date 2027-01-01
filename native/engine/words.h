@@ -5,7 +5,6 @@
 #include "json.h"
 #include <memory>
 #include <string>
-#include <unordered_map>
 
 namespace td {
 
@@ -19,7 +18,7 @@ public:
   static std::string pick(const std::string &chosen, const std::string &system); // General › Language, else the system's, else English
 
 private:
-  using Catalog = std::unordered_map<std::string, std::string>;
+  class Catalog;
   std::shared_ptr<const Catalog> own_, english_;
   std::string language_ = "en";
 };
