@@ -73,3 +73,14 @@ jobs:
       - if: always()
         uses: actions/upload-artifact@v4
         with: { name: 'pictures-${{ matrix.os }}', path: pictures, retention-days: 5 }
+  mac:
+    if: ${{ !contains(github.event.head_commit.message, '[helper]') }}
+    runs-on: macos-15
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v4
+      - run: native/build-app-mac.sh
+      - run: tools/memory/mac.sh "$PWD/native/shell/out/TwinDesk.app"
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: pictures-mac, path: '*.png', retention-days: 5 }
