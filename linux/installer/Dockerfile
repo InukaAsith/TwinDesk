@@ -6,6 +6,7 @@ RUN apt-get update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq 
   libgtk-3-dev libwebkit2gtk-4.1-dev libayatana-appindicator3-dev libsecret-1-dev libxss-dev libssl-dev libpng-dev libxcb1-dev libxcb-xfixes0-dev \
   libsdl2-dev libpango1.0-dev libpipewire-0.3-dev libwayland-dev libglib2.0-dev libx11-dev libxext-dev libxdamage-dev libxfixes-dev libxcomposite-dev \
   libxi-dev libxtst-dev libxrandr-dev libopus-dev libpulse-dev libva-dev libx264-dev libdrm-dev libpam0g-dev libgtk-layer-shell-dev >/dev/null
-RUN command -v cargo >/dev/null || curl -sSf https://static.rust-lang.org/rustup/dist/$(uname -m)-unknown-linux-gnu/rustup-init -o /tmp/r && [ ! -e /tmp/r ] || { chmod +x /tmp/r && RUSTUP_HOME=/opt/rustup CARGO_HOME=/opt/cargo /tmp/r -y --no-modify-path --profile minimal >/dev/null; }
-ENV PATH=/opt/cargo/bin:$PATH RUSTUP_HOME=/opt/rustup
+ENV RUSTUP_HOME=/opt/rustup CARGO_HOME=/opt/cargo
+RUN curl -sSf https://static.rust-lang.org/rustup/dist/$(uname -m)-unknown-linux-gnu/rustup-init -o /tmp/rustup-init && chmod +x /tmp/rustup-init && /tmp/rustup-init -y --no-modify-path --profile minimal
+ENV PATH=/opt/cargo/bin:$PATH
 WORKDIR /src
