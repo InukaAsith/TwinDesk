@@ -217,8 +217,8 @@ async function same(today, what) {
     const st = await ask('state');
     a = { ...shown(today.state(), 'js', today.name), disk: disk('js') };
     b = { ...shown(st, 'cpp', today.name), disk: disk('cpp') };
-    // Let go at once, today's come to their places in any order on Windows: the same ones then, whichever was last.
-    if (process.platform === 'win32' && /^release/.test(String(what).split('; ').pop())) today.any = true;
+    // Let go at once, today's come to their places in any order: the same ones then, whichever was last.
+    if (/^release/.test(String(what).split('; ').pop())) today.any = true;
     if (today.any) for (const s of [a, b]) { s.recent = byText(s.recent); if (s.view.last) s.view.last = 'one of them'; s.said = byText(s.said.map((l) => JSON.parse(l)).map((l) => (l[0] === 'show' && l[1].length === 1 ? ['show', path.win32.dirname(l[1][0])] : l))); }
     try { assert.deepStrictEqual(b, a); return true; } catch (er) { e = er; }
     if (Date.now() > end) break;

@@ -30,6 +30,8 @@ static int stripSide, stripBack; // the side it covers, and whether as the way b
 static Window source;   // the drag over the strip
 static int hasUris, requested, taken;
 static double takenAt;
+static double dropAt; // let go before its files were read: they are on the way, and it is answered then
+static double nudgeAt; static int nudges; // a drag that stands still on the strip
 static int flickSides[4], nFlick, stripFlick, over; // over: a drag of files is held over such a side
 static double told, upAt;
 static struct { int on, d; double at; } throws[4]; // by side: the nearest so far, when pulled away; this drag's
@@ -98,6 +100,17 @@ static void hide(void) {
 static void reset(void) {
   source = 0;
   hasUris = requested = taken = over = 0;
+  dropAt = 0;
+}
+
+static void reply(Window to, Atom type, long l1, long l4);
+
+// The drag's drop on the strip answered: taken or not.
+static void finish(int ok) {
+  Window src = source;
+  reply(src, A_FINISHED, ok ? 1 : 0, ok ? (long)A_COPY : 0);
+  reset();
+  hide();
 }
 
 // Shown only while the left button is held at home with edge crossing on, along the outer edge of
@@ -109,10 +122,15 @@ void drop_tick(int capturing, int side, int driveOther, int leftDown, int backSi
   int back = !capturing && backSide != SIDE_NONE;
   if (!leftDown && !back && pulling) { memset(throws, 0, sizeof throws); pulling = 0; }
   if (!leftDown && !shown && !taken && !back) return;
+  if (!leftDown) nudges = 0;
   Window rr, cr;
   int x = 0, y = 0, wx, wy, mx, my, mw, mh;
   unsigned mask = 0;
   XQueryPointer(dpy_in, root_in, &rr, &cr, &x, &y, &wx, &wy, &mask);
+  if (dropAt && !taken) { // the files it was asked for never came: not taken
+    if (now_ms() - dropAt > 1000) finish(0);
+    return;
+  }
   if (taken) {
     // A drag that never ended, or one that came back home and was dropped somewhere else.
     if (now_ms() - takenAt > 60000 || (!capturing && !(mask & Button1Mask) && now_ms() - takenAt > 500)) { reset(); hide(); }
@@ -159,6 +177,16 @@ void drop_tick(int capturing, int side, int driveOther, int leftDown, int backSi
   stripBack = back;
   stripFlick = flick;
   stripThrown = !flick && threw;
+  // The pointer got there before the strip, or before the drag began: pressed against the edge it no longer moves, and a
+  // drag asks what is under it only when it does.
+  if (source || x < sx || x >= sx + sw || y < sy || y >= sy + sh) nudges = 0;
+  else if (now_ms() - nudgeAt > (nudges < 20 ? 30 : 150)) {
+    int in = side == SIDE_LEFT || side == SIDE_TOP ? 1 : -1, across = side == SIDE_LEFT || side == SIDE_RIGHT;
+    nudges++;
+    nudgeAt = now_ms();
+    XWarpPointer(dpy_in, None, root_in, 0, 0, 0, 0, across ? x + in : x, across ? y : y + in);
+    XWarpPointer(dpy_in, None, root_in, 0, 0, 0, 0, x, y);
+  }
   XFlush(dpy_in);
 }
 
@@ -231,12 +259,13 @@ static void got_uris(void) {
     int x = 0, y = 0, wx, wy;
     unsigned m;
     XQueryPointer(dpy_in, root_in, &rr, &cr, &x, &y, &wx, &wy, &m);
-    if (stripFlick) { over = 1; upAt = 0; tell("hold", x, y, out); free(out); return; }
+    if (stripFlick) { over = 1; upAt = 0; tell("hold", x, y, out); free(out); if (dropAt) { tell("drop", x, y, NULL); finish(1); } return; }
     taken = 1;
     takenAt = now_ms();
     if (stripThrown) tell("thrown", x, y, NULL);
     if (stripBack) capture_drag_return(out, x, y, stripSide);
-    else capture_drag_cross(out, x, y, sx, sy, sw, sh);
+    else capture_drag_cross(out, x, y, stripSide, sx, sy, sw, sh);
+    if (dropAt) { finish(1); capture_drag_dropped(); }
   }
   free(out);
 }
@@ -278,6 +307,7 @@ void drop_xevent(XEvent *e) {
   } else if (t == A_DROP) {
     Window src = (Window)l[0];
     int was = taken, ok = was || over;
+    if (!ok && requested && src == source) { dropAt = now_ms(); return; } // thrown: its files are still on the way (got_uris)
     reply(src, A_FINISHED, ok ? 1 : 0, ok ? (long)A_COPY : 0);
     if (over) tell("drop", 0, 0, NULL);
     reset();

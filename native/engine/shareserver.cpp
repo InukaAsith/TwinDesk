@@ -294,7 +294,9 @@ void ShareServer::answer(const A &a, const ShareState &s) {
         std::error_code e;
         if (!d.dir || (fs::directory_iterator(fs::u8path(p), e), e)) return say(404);
         std::vector<std::string> names = places::names(p);
+#ifndef _WIN32 // Node sorts them everywhere but there, where they come as the disk has them
         std::sort(names.begin(), names.end());
+#endif
         Json items = Json::List{};
         for (const std::string &n : names) {
           if (ours(n) || js::utf8(n) != n) continue;
