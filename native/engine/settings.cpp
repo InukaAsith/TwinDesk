@@ -561,9 +561,9 @@ Json settings::normalize(const Json &s, bool win) {
 
   Json height = one(pcs["maxHeight"], {0, 1080, 1440, 2160}, 1080);
   if (win && pcs["maxHeight"].is("extend")) height = "extend"; // it follows the screen made for the viewer
-  k = Json{{"monitor", pcs["monitor"].s()}, {"mbps", one(pcs["mbps"], {10, 20, 30, 50, 80}, 30)}, {"maxHeight", height}, {"fps", one(pcs["fps"], {0, 30, 60}, 0)}, {"extendSize", extendSize(pcs["extendSize"], win)},
+  k = Json{{"monitor", pcs["monitor"].s()}, {"mbps", one(pcs["mbps"], {10, 20, 30, 50, 80}, 30)}, {"maxHeight", height}, {"fps", one(pcs["fps"], {0, 30, 60, 120}, 0)}, {"soundKbps", one(pcs["soundKbps"], {0, 64, 96, 128, 192}, 0)}, {"extendSize", extendSize(pcs["extendSize"], win)},
     {"sound", off(pcs["sound"])}, {"input", yes(pcs["input"])}, {"codec", one(pcs["codec"], {"h265"}, "h264")}, {"webrtc", off(pcs["webrtc"])}};
-  if (!win) k.set("multitouch", pcs["multitouch"].yes());
+  if (!win) k.set("colors", one(pcs["colors"], {"full"}, "")), k.set("multitouch", pcs["multitouch"].yes());
   if (win) k.set("capture", one(pcs["capture"], {"auto", "chromium", "dda", "wgc"}, "chromium"));
   k.set("remote", yes(pcs["remote"])), k.set("stopOnDrop", off(pcs["stopOnDrop"]));
   if (win) k.set("virtuals", virtuals(pcs["virtuals"]));
@@ -590,7 +590,7 @@ Json settings::normalize(const Json &s, bool win) {
   else k.set("panel", yes(ph["panel"]));
   k.set("enterSends", yes(ph["enterSends"])), k.set("enterAll", off(ph["enterAll"])), k.set("uhid", off(ph["uhid"])), k.set("arrowSwipe", off(ph["arrowSwipe"])), k.set("adbHold", yes(ph["adbHold"]));
   if (win) k.set("fingerUnlock", off(ph["fingerUnlock"]));
-  k.set("hopWake", yes(ph["hopWake"])), k.set("hover", yes(ph["hover"])), k.set("direct", off(ph["direct"])), k.set("lowLatency", off(ph["lowLatency"])), k.set("manageApps", manage);
+  k.set("hopWake", yes(ph["hopWake"])), k.set("hover", yes(ph["hover"])), k.set("direct", off(ph["direct"])), k.set("engine", one(ph["engine"], {"own"}, "")), k.set("lowLatency", off(ph["lowLatency"])), k.set("manageApps", manage);
   o.set("phone", k);
 
   k = Json{{"ble", yes(net["ble"])}, {"blePc", off(net["blePc"])}, {"bleWifiOff", yes(net["bleWifiOff"])}, {"bleSteady", off(net["bleSteady"])}, {"autoPhone", off(net["autoPhone"])}, {"hotspots", hotspots(net["hotspots"])},
@@ -601,6 +601,7 @@ Json settings::normalize(const Json &s, bool win) {
     for (const char ch : net["iface"].s()) if (iface.size() < 32 && (alnum(ch) || (ch && strchr("_.:@-", ch)))) iface += ch;
     k.set("keepWifi", yes(net["keepWifi"])), k.set("iface", iface);
   }
+  if (off(net["filesDirect"])) k.set("filesDirect", true); // only the C++ engine has it (fastlink.h)
   o.set("net", k);
   o.set("mount", Json{{"on", off(s["mount"]["on"])}});
   o.set("drive", drive(s["drive"], win));

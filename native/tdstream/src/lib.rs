@@ -5,6 +5,7 @@
 pub mod fec;
 pub mod ffi;
 pub mod lane;
+pub mod paths;
 pub mod recv;
 pub mod send;
 pub mod sim;

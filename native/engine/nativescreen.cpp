@@ -47,6 +47,7 @@ void NativeScreen::start(std::function<void(const Scrcpy::Why *)> done) {
   if (c->ble) return refuse("Screens need Wi-Fi: the phone is connected through Bluetooth");
   live();
   Json m{{"t", "phone.mirror.want"}, {"on", true}, {"key", secret_}, {"maxSize", o_.maxSize}, {"bitrate", o_.videoBitRate ? o_.videoBitRate : 8000000}, {"fps", o_.maxFps ? o_.maxFps : 60}};
+  if (h_.take) m.set("tds", true);
   if (c->os == "ios" && h_.airplay) {
     const auto [name, off] = h_.airplay();
     if (!name.empty()) m.set("airplay", js::cut(name, 100));
@@ -78,7 +79,28 @@ void NativeScreen::state(const Json &m) {
     on_ = true;
     if (timer_) clock_.cancel(std::exchange(timer_, 0));
     if (const auto done = std::exchange(done_, nullptr)) done(nullptr);
+    if (!alive.expired() && !closed_) take(m["tds"]);
   } else if (on_) shut({"stopped", "", Json()});
+}
+
+// Each start of the phone's has a key of its own; a turned phone says the same one again.
+void NativeScreen::take(const Json &from) {
+  const std::string &key = from["key"].s();
+  const int port = from["port"].i();
+  if (!h_.take || port <= 0 || port > 65535 || key.size() != 64 || key == taken_) return;
+  taken_ = key;
+  const auto it = std::make_shared<std::shared_ptr<void>>();
+  const auto drop = [&clock = clock_, it] { // it may be what's calling
+    if (*it) clock.after(0, [gone = std::move(*it)] {});
+  };
+  const int n = stream(drop);
+  const auto over = [this, n, drop, alive = std::weak_ptr<bool>(alive_)] {
+    if (!alive.expired()) end(n);
+    drop();
+  };
+  *it = h_.take(port, key, [this, n, over, alive = std::weak_ptr<bool>(alive_)](std::string_view b) {
+    if (alive.expired() || !feed(n, b)) over();
+  }, over);
 }
 
 void NativeScreen::stop() {

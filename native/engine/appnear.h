@@ -6,6 +6,7 @@
 #include "apppart.h"
 #include "ble.h"
 #include "discovery.h"
+#include "fastlink.h"
 #include "link.h"
 #include "meshserver.h"
 #include "netlink.h"
@@ -62,9 +63,13 @@ public:
   const NetLink &net() const { return *net_; }
   void closed();
   void transport();
-  void message(const Json &m) { net_->onMessage(m); }
+  void message(const Json &m) {
+    if (m["t"].is("file.offer")) offered(m);
+    if (!fast_->message(m)) net_->onMessage(m);
+  }
+  void offered(const Json &m) { fast_->offered(m["size"].num()); } // either way: many bytes get a direct link (fastlink.h)
   bool hold(const Json &m); // true: it waits for Wi-Fi, and goes later
-  void active() { net_->touch("files"); }
+  void active() { net_->touch("files"), fast_->bytes(); }
   SockPtr route(const SockPtr &a, const SockPtr &b, const Json &m);
   MeshSockPtr route(const MeshSockPtr &a, const MeshSockPtr &b, const Json &m);
   void screens(); // one may have been opened, or shared: Bluetooth can't carry it
@@ -132,6 +137,7 @@ private:
   std::atomic<bool> keepWifi_{true}; // asked on its threads
 #endif
   std::unique_ptr<NetLink> net_;
+  std::unique_ptr<FastLink> fast_;
   NetLink::Session session_;
   ble::WifiQuiet wifiQuiet_;
   bool off_ = false; // quiet: the session is on the same Wi-Fi

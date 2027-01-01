@@ -30,6 +30,12 @@ const driver = (motion) => {
       return { stdin: { write: (b) => { if (!ended) say('feed', id, b.toString('base64')); }, end: () => { ended = true; say('feed end', id); } }, kill() {} };
     } };
 };
+const fresh = (id, n) => {
+  const u = x.units[id];
+  if (!x.up[id] || !u.made || !u.made.padProc || (n <= (u.n || 0) && u.n - n < 10000)) return false;
+  u.n = n;
+  return true;
+};
 const DO = {
   bytes: (v) => [PR.padBytes(v).toString('base64'), PR.motionBytes(v).toString('base64'), PR.padTouched(PR.padBytes(v))],
   clean,
@@ -46,15 +52,20 @@ const DO = {
     for (const id of ['a', 'b']) y.units[id] = { link: Object.defineProperty(Object.assign(new EventEmitter(), { sendToClient: (m) => say('tell', id, m) }), 'current', { get: () => (y.up[id] ? { os: 'android' } : null) }) };
     const opts = { helper: { send: (what, m) => say('helper', what, m), request: () => T.ask('keyLayout') }, getSettings: () => y.settings, atHome: () => y.home, onChange: () => say('changed', y.p ? y.p.view : null),
       save: () => say('saved', y.settings), padNote: v.note, ...(v.driver ? { loadPad: () => driver(v.motion) } : null) };
-    y.p = phoneRemote({ PhoneRemote: PR.PhoneRemote, opts, wanted: () => y.settings.remote.allow || y.settings.kvm.keyboard, phones: () => ({ active: y.units[y.active], all: Object.values(y.units) }) });
+    const PhoneRemote = class extends PR.PhoneRemote { constructor(o) { super(o); Object.values(y.units).find((u) => u.link === o.server).made = this; } };
+    y.p = phoneRemote({ PhoneRemote, opts, wanted: () => y.settings.remote.allow || y.settings.kvm.keyboard, phones: () => ({ active: y.units[y.active], all: Object.values(y.units) }) });
     for (const u of Object.values(y.units)) y.p.unit(u);
   },
-  up(id, on) { x.up[id] = on; if (!x.remote) { if (on) x.p.hello(id); } else if (!on) x.units[id].link.emit('closed'); },
+  up(id, on) { x.up[id] = on; if (!x.remote) { if (on) x.p.hello(id); } else if (!on) x.units[id].n = 0, x.units[id].link.emit('closed'); },
   home(on) { x.home = on; x.p.refresh(); },
   active(id) { x.active = id; },
   allow: (on) => x.p.setAllow(on), load: () => { x.p.load(); }, keyboard(on) { x.settings.kvm.keyboard = on; }, pad: (on) => x.p.setPad(on), kind: (k) => x.p.setPadKind(k),
-  said(id, m) { if (x.remote) x.units[id].link.emit(`t:${m.t}`, m); else if (x.on[m.t]) x.on[m.t](m, id); },
-  fast(id, n, m) { if (x.lanes[id]) x.lanes[id].emit('pad', n, PR.padBytes(m)); },
+  said(id, m) { if (x.remote && m.n && !fresh(id, m.n)) return; if (x.remote) x.units[id].link.emit(`t:${m.t}`, m); else if (x.on[m.t]) x.on[m.t](m, id); },
+  // Today's has no lane for phones: it's to do just what the same state's remote.pad would, when it's the first copy and no newer one came.
+  fast(id, n, m, moves) {
+    if (x.remote) { if (fresh(id, n)) x.units[id].link.emit('t:remote.pad', moves ? m : { ...m, b: (Number(m.b) >>> 0) & 0x3fff, g: undefined, a: undefined, tp: undefined }); }
+    else if (x.lanes[id]) x.lanes[id].emit('pad', n, PR.padBytes(m));
+  },
   window: (m) => x.p.fromWindow(m), set: (m) => x.p.set(m), stop: () => x.p.stop(),
   gone(id, failed) { if (gone[id]) gone[id](failed ? 1 : 0); },
   answer: (k, why, v) => { if (w.asked.has(k)) T.answer(k, why, v); else say('never asked', k); },
@@ -105,7 +116,7 @@ async function remoteScript() {
     if (what === 'm') await ask('said', id, pick([{ t: 'remote.mm', dx: pick([3, -9000, 'x', '4', null]), dy: num(), smooth: pick([true, 1]) }, { t: 'remote.md', b: pick([0, 1, 4, 5, '0', 1.5]) }, { t: 'remote.mu', b: 0 }, { t: 'remote.wh', dx: 1, dy: num() },
       { t: 'remote.kd', code: pick(['KeyA', 'Key-A', '', 'x'.repeat(33), 4]), voice: may(true) }, { t: 'remote.ku', code: 'KeyA', voice: may(true) }, { t: 'remote.text', text: pick(['Привет\u0007', '\u0001', 'é'.repeat(70), '😀\u0085b', 5]), voice: may(true) },
       { t: 'remote.laser', on: pick([true, true, false]) }, { t: 'remote.release' }, { t: 'remote.padKind', kind: pick(['xbox', 'ds4', 'x', null]) }]));
-    else if (what === 'pads') for (let k = int(1, 3); k--;) { await ask('said', id, { t: 'remote.pad', ...state() }); if (yes()) await ask('tick', int(1, 200)); }
+    else if (what === 'pads') for (let k = int(1, 3); k--;) { const n = pick([int(1, 30), int(1, 30), int(1, 30), 20000]); await (yes() ? ask('said', id, { t: 'remote.pad', n: may(n), ...state() }) : ask('fast', id, n, state(), yes())); if (yes()) await ask('tick', int(1, 200)); }
     else if (what === 'hello') await ask('said', id, { t: 'remote.hello' });
     else if (what === 'home') await ask('home', r() < 0.7);
     else if (what === 'allow') { const on = r() < 0.7; await ask('allow', on); if (on) await ask('load'); }

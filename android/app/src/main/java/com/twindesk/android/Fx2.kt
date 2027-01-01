@@ -29,10 +29,12 @@ object Fx2 {
     fun segBytes(size: Long, i: Int): Long = minOf(segSize(size), size - i * segSize(size))
 
     // What still has to go: whole segments in a row, none longer than a quarter of it.
-    fun runs(size: Long, have: Set<Int>): List<Range> {
+    // small: cut to about 16 MB, so what hasn't begun can change its way while the file goes (FastWifi.kt).
+    fun runs(size: Long, have: Set<Int>, small: Boolean = false): List<Range> {
         val seg = segSize(size)
         val n = segCount(size)
-        val max = maxOf(1, (n - have.size + RANGES - 1) / RANGES)
+        val quarter = maxOf(1, (n - have.size + RANGES - 1) / RANGES)
+        val max = if (small) minOf(quarter, maxOf(1, (16 * ALIGN / seg).toInt())) else quarter
         val out = mutableListOf<Range>()
         var i = 0
         while (i < n) {

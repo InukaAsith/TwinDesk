@@ -122,6 +122,23 @@ public:
   }
 
 private:
+  // Windows 10's shorter periods, some 5 ms instead of 10, where the speaker's driver has them and it plays what we have as it is.
+  // How many frames in one; 0: not here, and `c` is none.
+  static UINT32 quick(IMMDevice *d, ComPtr<IAudioClient> &c) {
+    ComPtr<IAudioClient3> x;
+    if (FAILED(d->Activate(__uuidof(IAudioClient3), CLSCTX_ALL, nullptr, &x))) return 0;
+    WAVEFORMATEX *mix = nullptr;
+    if (FAILED(x->GetMixFormat(&mix)) || !mix) return 0;
+    UINT32 usual = 0, step = 0, least = 0, longest = 0, n = 0;
+    const bool same = mix->nSamplesPerSec == DWORD(kSoundRate) && mix->nChannels == 2 && mix->wBitsPerSample == 32; // Windows mixes in floats
+    if (same && SUCCEEDED(x->GetSharedModeEnginePeriod(mix, &usual, &step, &least, &longest)) && step) {
+      n = std::max(least, (UINT32(kSoundRate / 200) + step - 1) / step * step);
+      if (n >= usual || n > longest || FAILED(x->InitializeSharedAudioStream(AUDCLNT_STREAMFLAGS_EVENTCALLBACK, n, mix, nullptr))) n = 0;
+    }
+    CoTaskMemFree(mix);
+    if (n) c = x;
+    return n;
+  }
   void once() {
     again_ = false;
     const auto e = enumerator();
@@ -130,24 +147,32 @@ private:
     ComPtr<IAudioRenderClient> r;
     const WAVEFORMATEX f = format(true);
     UINT32 size = 0;
-    if (!e || FAILED(id_.empty() ? e->GetDefaultAudioEndpoint(eRender, eConsole, &d) : e->GetDevice(id_.c_str(), &d)) || FAILED(d->Activate(__uuidof(IAudioClient), CLSCTX_ALL, nullptr, &c)) ||
-        FAILED(c->Initialize(AUDCLNT_SHAREMODE_SHARED, AUDCLNT_STREAMFLAGS_EVENTCALLBACK | kConvert, kBuffer, 0, &f, nullptr)) || FAILED(c->SetEventHandle(ready_)) || FAILED(c->GetBufferSize(&size)) ||
+    if (!e || FAILED(id_.empty() ? e->GetDefaultAudioEndpoint(eRender, eConsole, &d) : e->GetDevice(id_.c_str(), &d))) return;
+    const UINT32 period = quick(d.Get(), c);
+    if ((!period && (FAILED(d->Activate(__uuidof(IAudioClient), CLSCTX_ALL, nullptr, &c)) ||
+        FAILED(c->Initialize(AUDCLNT_SHAREMODE_SHARED, AUDCLNT_STREAMFLAGS_EVENTCALLBACK | kConvert, kBuffer, 0, &f, nullptr)))) || FAILED(c->SetEventHandle(ready_)) || FAILED(c->GetBufferSize(&size)) ||
         FAILED(c->GetService(IID_PPV_ARGS(&r))))
       return;
     REFERENCE_TIME late = 0;
     c->GetStreamLatency(&late);
     bool begun = false;
+    UINT32 most = period ? std::min(size, period * 2) : size; // kept ready: more once it has run dry twice in ten seconds
+    int64_t since = 0, dryAt = -1000000000;
     while (!stop_ && !again_) {
       UINT32 has = 0;
       if (FAILED(c->GetCurrentPadding(&has))) break;
+      if (const int64_t now = soundClock(); begun && !has && most < size && now - since > 1000000) {
+        if (now - dryAt < 10000000) most = std::min(size, most * 2), dryAt = -1000000000;
+        else dryAt = now;
+      }
       BYTE *b = nullptr;
-      if (size > has) {
-        if (FAILED(r->GetBuffer(size - has, &b))) break;
-        pull_(reinterpret_cast<float *>(b), size - has, int64_t(has) * 1000000 / kSoundRate + late / 10);
-        if (FAILED(r->ReleaseBuffer(size - has, 0))) break;
+      if (most > has) {
+        if (FAILED(r->GetBuffer(most - has, &b))) break;
+        pull_(reinterpret_cast<float *>(b), most - has, int64_t(has) * 1000000 / kSoundRate + late / 10);
+        if (FAILED(r->ReleaseBuffer(most - has, 0))) break;
       }
       if (!begun && FAILED(c->Start())) break;
-      begun = true;
+      if (!begun) begun = true, since = soundClock();
       WaitForSingleObject(ready_, 200);
     }
     c->Stop();

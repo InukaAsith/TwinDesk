@@ -3,6 +3,7 @@
 // The systems' own parts: linux/sound.cpp, mac/, windows/.
 #pragma once
 #include <algorithm>
+#include <atomic>
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
@@ -30,8 +31,11 @@ public:
   SoundEncoder(int ms, Out out);
   ~SoundEncoder();
   void push(const float *stereo, size_t frames, int64_t nowUs);
+  void bitrate(int bps) { bitrate_ = bps; } // from any thread
 
 private:
+  std::atomic<int> bitrate_{128000}; // as sound-renderer.js opusStereo()
+  int set_ = 0;
   const size_t frame_;
   const Out out_;
   OpusEncoder *enc_;

@@ -20,6 +20,7 @@
 
 namespace td {
 
+class Child;
 class AppAndroid {
 public:
   using Back = std::function<void(const Json &m, const std::string &id)>; // KvmInput's Bridge
@@ -39,6 +40,7 @@ public:
     std::function<std::weak_ptr<AppPhone::Tray>(AppPhone::Tray::Window)> tray; // the strip of files of one of its windows
     std::string version;
     std::string self; // this computer's id
+    std::string tdscreen; // the program, for a phone's own screen (phonetake.h). "": none
     // Several devices (iosmesh.h, androidrelay.h). May be missing.
     std::function<Json(const std::string &phone)> cable; // whose cable a phone is on: {relay: {host, id, os}} or {udid, control}
     std::function<void(const std::string &udid)> usbScreen; // its window opens here: there's one stream for each
@@ -152,6 +154,9 @@ private:
   NativeScreens natives_;
   std::unique_ptr<PhoneKey> finger_; // Windows Hello opens it
   std::unique_ptr<PhoneBridge> bridge_;
+  void soundLane(const Json &m);
+  std::unique_ptr<Child> lane_; // plays its sound
+  std::string laneNow_;
   std::unique_ptr<PhoneViews> views_;
   std::unique_ptr<AdbQr> code_;
   Json qrState_;
