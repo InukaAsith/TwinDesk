@@ -17,6 +17,10 @@ cp.execFileSync('openssl', ['req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-s
 fs.writeFileSync(top + '/before.js', `const M = require('module'), l = M._load, fs = require('fs'), at = (p) => (typeof p === 'string' && process.env.TWINDESK_DRM ? p.replace('/sys/class/drm', process.env.TWINDESK_DRM) : p);
 M._load = function (n, ...a) { return l.call(this, n === 'ws' ? ${JSON.stringify(WS)} : n, ...a); };
 for (const f of ['readFileSync', 'readdirSync']) { const o = fs[f]; fs[f] = (p, ...a) => o.call(fs, at(p), ...a); }\n`);
+// Different on purpose (docs/native-progress.md): the pointer crosses at once. In today's program, and where its files are read here.
+const atOnce = { KVM_EDGE_DWELL_MS: 0, RESISTANCE_PX: 0 };
+fs.appendFileSync(top + '/before.js', `\nObject.assign(require(${JSON.stringify(ROOT + '/shared/protocol.js')}), ${JSON.stringify(atOnce)});\n`);
+Object.assign(require(ROOT + '/shared/protocol.js'), atOnce);
 
 class Side { // one of the two programs, with its service
   constructor(kind, port, scene) {
