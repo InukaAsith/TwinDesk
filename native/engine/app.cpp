@@ -2892,6 +2892,8 @@ private:
   void looksForNew() {
     Updates::Options o;
     o.current = version_, o.platform = kOs, o.arch = "x64", o.prefer = installed() ? !kWin && !getenv("APPIMAGE") ? "deb" : "" : kWin ? "portable" : "appimage";
+    std::error_code e;
+    o.full = fs::exists(app_ / ".." / "shared" / "fullkvm" / "svc-link.js", e); // Pro takes only its own files, with its module off too
     Updates::Hooks h;
     h.settings = [this]() -> Json & { return settings_; };
     h.save = [this] { save(); };
