@@ -114,7 +114,7 @@ const PARTS = {
   async threads({ out, fs, path, tmp }) {
     const { Worker } = require('worker_threads'), f = path.join(tmp, 'w.js');
     fs.writeFileSync(f, "const { parentPort: p, workerData: d, isMainThread } = require('worker_threads'); p.postMessage({ d, isMainThread }); p.on('message', (m) => { if (m === 'end') p.close(); else if (m === 'bad') throw new Error('bad'); else if (m === 'hang') for (;;); else p.postMessage({ m, n: new Uint8Array([1, 2]) }); });");
-    const go = (say) => new Promise((ok) => { const l = [], w = new Worker(f, { workerData: { a: new Map([[1, 2]]) } }); w.on('message', (m) => l.push(m)); w.on('error', (e) => l.push(e.message)); w.on('exit', (c) => ok([l, c])); for (const s of say) w.postMessage(s); if (say.includes('hang')) setTimeout(() => w.terminate().then((c) => l.push(c)), 400); });
+    const go = (say) => new Promise((ok) => { const l = [], w = new Worker(f, { workerData: { a: new Map([[1, 2]]) } }); w.on('message', (m) => l.push(m)); w.on('error', (e) => l.push(e.message)); w.on('exit', (c) => ok([say[0] === 'bad' ? l.sort((a, b) => (typeof a === 'string') - (typeof b === 'string')) : l, c])); /* which is heard first there is the system's */ for (const s of say) w.postMessage(s); if (say.includes('hang')) setTimeout(() => w.terminate().then((c) => l.push(c)), 400); });
     for (const s of [['end'], [{ x: 1 }, 'end'], ['bad'], ['hang']]) out(await go(s));
   },
 };

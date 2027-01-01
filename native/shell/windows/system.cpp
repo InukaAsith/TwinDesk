@@ -357,7 +357,7 @@ struct System::Data {
         if (BitBlt(to, 0, 0, w, h, from, s.px.x, s.px.y, SRCCOPY | CAPTUREBLT)) {
           GdiFlush();
           p->w = w, p->h = h, p->px.assign(static_cast<const char *>(bits), size_t(w) * size_t(h) * 4);
-          for (size_t k = 3; k < p->px.size(); k += 4) p->px[k] = char(0xff);
+          for (size_t k = 3; k < p->px.size(); k += 4) p->px[k] = '\xff';
         }
         SelectObject(to, was), DeleteObject(m);
       }
