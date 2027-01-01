@@ -58,6 +58,8 @@ rem The virtual camera (windows/vcam.js), C++: built when Visual Studio's C++ to
 call "%~dp0vcam\build.cmd" || exit /b 1
 rem Real gamepad (windows/gamepad.js: Remote), C++ likewise.
 call "%~dp0pad\build.cmd" || exit /b 1
+rem The pointer back if the helper ends with it hidden (Program.cs: StartCursorGuard): C++ likewise.
+call "%~dp0guard\build.cmd" || exit /b 1
 rem The shared screen with Windows' own pointer (windows/native-screen.js): C++ likewise.
 call "%~dp0capture\build.cmd" || exit /b 1
 rem Windows 11's first-level right-click menu (windows/shellmenu.js): C++ likewise, and its sparse packages.
