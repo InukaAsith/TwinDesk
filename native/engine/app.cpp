@@ -5,6 +5,7 @@
 //   twindesk-engine <app folder> [--user-data-dir=<folder>] [--hidden]
 #include "appmac.h"
 #include "appmacpage.h"
+#include "appmacdock.h"
 #include "appmaclink.h"
 #include "appmacown.h"
 #include "appplays.h"
@@ -392,6 +393,11 @@ private:
     macExtras_ = std::make_unique<mac::ExtraDisplays>(std::move(eh));
     helper_->onEvent.push_back([this](const std::string &name, const Json &m) { if (name == "displayTerminated") m["slot"].num() > 0 ? macExtras_->gone(m["slot"].i()) : macVirtual_->gone(); });
     helper_->onReady.push_back([this] { permissions(); });
+    mac::Dock::Options dock;
+    dock.stub = helper.parent_path() / "macshare-dockstub", dock.home = fs::u8path(getenv("HOME") ? getenv("HOME") : "/");
+    dock.log = [this](const std::string &t) { log(t); };
+    macDock_ = std::make_unique<mac::Dock>(loop_, std::move(dock));
+    loop_.after(20000, [this] { if (macDock_) macDock_->sweep(); });
 #endif
     pages_ = std::make_unique<Pages>(*window_, app_, [this] { return ++ids_; });
     known_.flickOff = off("edgeflick");
@@ -790,7 +796,14 @@ private:
     h.text = [this](const std::string &key, const Json &vars) { return appSystem_ ? appSystem_->words()(key, vars) : Words()(key, vars); };
     h.pointer = [this](std::function<void(const Json &)> fn) { window_->call("cursor", Json{std::initializer_list<std::pair<std::string, Json>>{}}, std::move(fn)); };
     h.ownApps = [](AppPeerApps::Done done) { done(Json::List{}); }; // pcApps_ has them
+#ifdef __APPLE__
+    h.dock = [this](const std::string &, const Json &id) { // Add to Dock
+      const Json v = peerApps_->view();
+      for (const Json &a : v["apps"].list()) if (a["id"].is(id.s())) return keepInDock({a["id"].s(), a["name"].s(), a["icon"].s()});
+    };
+#else
     h.dock = [](const std::string &, const Json &) {};
+#endif
     peerApps_ = std::make_unique<AppPeerApps>(part(), std::move(h));
     sysApps_ = std::make_unique<AppSysApps>(part(), AppSysApps::Hooks{[this] { return droid().bridge(); }, [this] { return droid().adb(); }});
   }
@@ -3139,12 +3152,87 @@ private:
       else did(c.name, c.args);
     }
   }
+  // The other computer's and the phones' apps with windows here: a Dock icon each (appmacdock.h).
+  void keepInDock(mac::Dock::App a) {
+    macDock_->add(a, [this, name = a.name](bool ok) { if (hud_) hud_->show(ok ? "home" : "driven", Json{{"key", ok ? "{app} is in the Dock" : "Couldn’t add {app} to the Dock"}, {"vars", Json{{"app", name}}}}); });
+  }
+  static mac::Dock::App phoneApp(const AppAndroid &p, const std::string &id, const std::string &title) {
+    mac::Dock::App o{"phone:" + id, title.empty() ? id : title, ""};
+    const Json all = p.assets()["apps"];
+    const std::string pkg = id.substr(0, id.find('@'));
+    for (const Json &a : all.list()) {
+      if (a["id"].is(id)) o.name = a["name"].s();
+      if (a["id"].is(id) || (a["id"].is(pkg) && o.icon.empty())) o.icon = a["icon"].s();
+    }
+    return o;
+  }
+  void dockIcons() {
+    if (!macDock_) return;
+    std::map<std::string, mac::Dock::Icon> pcs, phones;
+    const Json l = peerApps_ ? peerApps_->docked() : Json();
+    for (const Json &a : l.list()) {
+      const std::string key = a["key"].s();
+      mac::Dock::Icon &i = pcs[key];
+      i.app = {a["id"].s(), a["name"].s(), a["icon"].s()};
+      for (const Json &t : a["titles"].list()) i.titles.push_back(t.s());
+      i.said = [this, key](const std::string &what, int n) { if (peerApps_) peerApps_->docked(key, what, n); };
+    }
+    for (const auto &x : phones_) {
+      const Json views = x->android->windows();
+      for (const Json &v : views.list()) {
+        const std::string app = v["app"].s();
+        if (!v["kind"].is("app") || app.empty()) continue;
+        mac::Dock::Icon &i = phones[x->id + "\n" + app];
+        if (i.titles.empty()) i.app = phoneApp(*x->android, app, v["title"].s());
+        i.titles.push_back(v["title"].s());
+        i.said = [this, id = x->id, app](const std::string &what, int) {
+          for (const auto &x : phones_) if (x->id == id) {
+            const Json views = x->android->windows();
+            for (const Json &v : views.list()) if (v["kind"].is("app") && v["app"].is(app)) {
+              if (what != "quit") return void(x->android->call("phoneOpenApp", Json(Json::List{Json{{"id", app}, {"name", v["title"]}}}))); // there already: in front
+              x->android->call("phoneCloseView", Json(Json::List{v["id"]}));
+            }
+          }
+        };
+      }
+    }
+    macDock_->show("pc", std::move(pcs)), macDock_->show("phone", std::move(phones));
+  }
+  // macshare://…, from Finder's menu, a kept Dock icon, Launchpad or Spotlight. It can come before all is up.
+  void opened(const std::string &url) {
+    const mac::Opened l = mac::link(url);
+    if (!hand_ || !peerApps_ || !window_) return links_.size() < 20 ? links_.push_back(url) : void();
+    if (l.what == "qr") { if (!l.value.empty()) hand_->qr({l.value}); }
+    else if (l.what == "send") { if (!l.value.empty()) sendFiles(Json::List{l.value}, Json()); }
+    else if (l.what == "share") { if (!l.value.empty() && drive_) drive_->ask(l.value); }
+    else if (l.what == "files" && !l.paths.empty()) {
+      const auto c = now();
+      if (!c) return hud_ ? hud_->show("away", Json{{"key", "Not connected"}}, Json{{"key", "Open TwinDesk on the other computer first"}}) : void();
+      Json paths = Json::List{};
+      for (const std::string &p : l.paths) paths.push(p);
+      sendFiles(paths, Json());
+      if (hud_) hud_->show("away", Json{{"key", l.paths.size() == 1 ? "Sending {count} item to {name}" : "Sending {count} items to {name}"}, {"vars", Json{{"count", l.paths.size()}, {"name", c->name}}}});
+    } else if (l.what == "app" && l.value.rfind("phone:", 0) == 0) hand_->second(Json::List{"--phone-app=" + l.value.substr(6)});
+    else if (l.what == "app") {
+      if (!settings_["macApps"]["on"].yes()) did("setMacApps", Json(Json::List{Json{{"on", true}}}));
+      linkApp_ = l.value, linkUntil_ = loop_.now() + 120000, pendingLink();
+      if (!linkApp_.empty() && hud_) hud_->show("driven", Json{{"key", "Opening it when the other computer connects…"}});
+    }
+  }
+  void pendingLink() {
+    if (!links_.empty() && hand_ && peerApps_) for (const std::string &u : std::exchange(links_, {})) opened(u);
+    if (linkApp_.empty()) return;
+    if (loop_.now() > linkUntil_) return linkApp_.clear();
+    const auto c = now();
+    if (c && !phoneOs(c->os)) peerApps_->launch(std::exchange(linkApp_, ""));
+  }
   void phoneAppMenu(const Json &a) { // a right-click on a phone's app
     const std::string id = a["id"].s(), name = js::cut(a["name"].s().empty() ? id : a["name"].s(), 100);
     if (id.empty() || id.size() > 206) return;
     const auto t = [this](const char *s) { return appSystem_ ? appSystem_->words()(s, Json()) : std::string(s); };
-    window_->call("menu", Json{{"win", 0}, {"items", Json::List{Json{{"id", 1}, {"label", t("Open in a Window")}, {"enabled", true}}}}}, [this, id, name](const Json &v) {
+    window_->call("menu", Json{{"win", 0}, {"items", Json::List{Json{{"id", 1}, {"label", t("Open in a Window")}, {"enabled", true}}, Json{{"id", 2}, {"label", t("Add to Dock")}, {"enabled", true}}}}}, [this, id, name](const Json &v) {
       if (v.i() == 1) did("phoneOpenApp", Json(Json::List{Json{{"id", id}, {"name", name}}}));
+      else if (v.i() == 2) keepInDock(phoneApp(droid(), id, name));
     });
   }
   // ipc.js connectTo: a device that was found, or an address nobody answered at.
@@ -3237,6 +3325,7 @@ private:
       }
 #ifdef __APPLE__
       macExtras_->apply();
+      dockIcons(), pendingLink();
 #endif
       if (loaded_) page("state", shown(now));
       if (pairs_) pairs_->check(); // what changed here is told
@@ -3304,6 +3393,9 @@ private:
     if (stopping_) return void(pages_ && pages_->event(m)); // a second "quit" too: what's being waited for has its own limit
     if (e == "quit") return loop_.stop();
     if (e == "second") return hand_->second(m["argv"]);
+#ifdef __APPLE__
+    if (e == "openurl") return opened(m["url"].s());
+#endif
     if (e == "activate") return open();
     if (e == "tray") return void(appSystem_ && appSystem_->event(m));
     if (e == "theme") return sys_.set("dark", m["dark"]), sys_.set("accent", m["accent"]), appSystem_ ? appSystem_->themed() : void(), push();
@@ -3877,6 +3969,10 @@ private:
   std::unique_ptr<mac::ViewerInput> macInput_;
   std::unique_ptr<mac::VirtualDisplay> macVirtual_;
   std::unique_ptr<mac::ExtraDisplays> macExtras_;
+  std::unique_ptr<mac::Dock> macDock_;
+  std::vector<std::string> links_; // macshare://…, come before all was up
+  std::string linkApp_;            // an app of the other computer, till it's connected
+  int64_t linkUntil_ = 0;
 #endif
   Loop &loop_;
   const fs::path app_, data_;
