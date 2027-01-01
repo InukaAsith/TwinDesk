@@ -102,11 +102,16 @@ TwinDesk 4 has no Electron and no Node.js. Each plugin runs in a program of its 
     | `{path: 'M0 0h9v9z'}` `{box: [x, y, w, h], round: 8}` `{circle: [x, y, r, ry]}` | a shape with `fill`, `stroke`, `width`, `dash: [on, off]`, `ends: 'flat'`. `path` is an SVG path's; `round` one radius or four, from the left top |
     | `{text, box, size, weight, fill, align, even}` | one line in the middle of the box's height, cut with … `align`: `left`, `middle`, `right`. `even: true`: digits all as wide, for what counts |
     | `{image: name, box, round}` | a picture that `win.image` gave, stretched over the box |
+    | `{lens: name, box, of: [x, y, w, h], round, …}` | that picture seen through thick glass, as over a picture of what is behind the window (`ctx.window.lens` is true where it is known); see below |
     | `{in: [...], clip: shape}` | several, cut to a shape |
     | `{reel: [[...], [...]], ms, name}` | turns from one list to the next every `ms`, by itself: for what goes on while the plugin rests. Drawn again with the same name it goes on |
 
     On each: `at: [a, b, c, d, e, f]` (as SVG's `matrix`), `seen` (0 to 1). A colour is `#rrggbb` or `#rrggbbaa`, or `{line: [x, y, x2, y2], stops: [[0, '#…'], [1, '#…']]}`, or
     `{round: [x, y, r], stops}`. What can't be read is left out.
+    A lens fills its box (clip it to its own shape). `of`: where the picture is. `round`: its corners; `flat: [left, top, right, bottom]`: true where it goes on past the
+    edge of the screen. `tint: '#rrggbbaa'`, `frost` (0 clear to 1 blurred, by `blur` points, 9), `light` along its rim (0 to 2), `bright` (1), `melt: ['top', from, to]`: out of
+    black from that side, `mend: [x, y, w, h]`: this part of the picture is drawn over with what is beside it (the window itself was in it), `rough: true` while it moves.
+    It is drawn by the processor, and only again when something of it changes.
   - `win.image(name, 'data:image/png;base64,…')`: a picture for `{image: name}`; `null`: it's done with. At most 32, 8 MB each.
   - `await win.measure([{text, size, weight, even}])`: how wide each would be, in points; 64 at most. `[]` when the window has gone.
   - `on('pointer', (e) => …)`: `e.type` is `enter`, `move`, `leave`, `down`, `up` (`button`: 0 left, 1 middle, 2 right), `wheel` (`dx`, `dy`), `files` (held over it) or

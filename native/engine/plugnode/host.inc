@@ -375,7 +375,7 @@ module.exports = (io) => {
       }
       if (ctx.window) {
         ctx.window.materials = materials;
-        ctx.window.draws = true; // {draw: true} is known
+        ctx.window.draws = ctx.window.lens = true; // {draw: true} is known, and a {lens} in it
         ctx.window.pid = () => now('windowPid') || 0;
         ctx.window.pill = (fn) => { // TwinDesk's own pill at the top: is it there, and fn(on) as it comes and goes
           if (typeof fn !== 'function') return !!now('pill');

@@ -12,7 +12,7 @@ fs.writeFileSync(path.join(data, 'settings.json'), JSON.stringify({ rev: 99, app
 fs.writeFileSync(path.join(plugin, 'twindesk-plugin.json'), JSON.stringify({ id: 'paint', name: 'Paint', version: '1.0.0', description: 'For a test.', author: 'TwinDesk', license: 'GPL-3.0', engines: { api: 1 }, main: 'main.js', wants: ['window', 'files'] }));
 const RED = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAEElEQVR4nGP8zwACTGCSAQANHQEDgslx/wAAAABJRU5ErkJggg==';
 fs.writeFileSync(path.join(plugin, 'main.js'), `exports.activate = (ctx) => {
-  ctx.log('draws ' + ctx.window.draws);
+  ctx.log('draws ' + (ctx.window.draws && ctx.window.lens));
   const win = ctx.window.open({ draw: true, at: { x: 100, y: 100 }, width: 400, height: 200, over: true, focusable: false, focus: false });
   win.image('red', '${RED}');
   win.draw([
@@ -25,6 +25,7 @@ fs.writeFileSync(path.join(plugin, 'main.js'), `exports.activate = (ctx) => {
     { image: 'red', box: [300, 20, 40, 40], round: 20 },
     { text: 'A long line of text that is far too wide for its box', box: [20, 90, 120, 20], size: 14, weight: 600, fill: '#ffffff' },
     { reel: [[{ box: [200, 90, 40, 40], fill: '#ffffff' }], [{ box: [260, 90, 40, 40], fill: '#ffffff' }]], ms: 400, name: 'r' },
+    { lens: 'red', box: [340, 90, 40, 40], of: [300, 50, 120, 120], tint: '#0000ff80', light: 0, melt: ['top', 0.2, 0.6] }, { lens: 'none', box: [0, 0, 400, 200], of: [0, 0, 1, 1] }, { lens: 'red', box: [0, 0, 400, 200] },
     { nonsense: true }, null, { path: 'hello', fill: '#fff' }, { box: 'no', fill: 3 },
   ]);
   try { win.image('bad', '/etc/passwd'); ctx.log('bad: taken'); } catch (e) { ctx.log('bad: ' + e.message); }
@@ -69,6 +70,7 @@ const X = (...a) => run('xdotool', ...a.map(String));
   is('colours along a line, its left', 84, 40, [230, 0, 25]); is('its right', 116, 40, [25, 0, 230]); is('colours outwards', 160, 40, [250, 250, 250]);
   is('moved and clipped', 210, 40, [255, 255, 0]); is('what is cut off', 230, 40, [16, 32, 64]); is('a line of arcs and curves', 280, 40, [255, 0, 255]);
   is('a picture', 320, 40, [255, 0, 0]); is('with round corners', 302, 22, [16, 32, 64]);
+  is('through glass, with its tint', 360, 124, [127, 0, 128]); is('out of black', 360, 92, [0, 0, 0]);
   let n = 0, beyond = 0; for (let y = 90; y < 110; y++) for (let x = 20; x < 200; x++) if (at(x, y)[0] > 150) x < 141 ? n++ : beyond++; ok('text, cut where it ends', n > 100 && !beyond, `${n} and ${beyond} dots`);
   const turns = new Set(); for (let i = 0; i < 8; i++) { at = shot(); turns.add(at(220, 110)[0] > 200 ? 'a' : at(280, 110)[0] > 200 ? 'b' : '?'); await sleep(170); } ok('pictures that turn by themselves', [...turns].sort().join('') === 'ab', [...turns].join());
   X('mousemove', 150, 150); await heard('the pointer comes', 'pointer {"type":"enter","x":50,"y":50}');

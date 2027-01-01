@@ -58,6 +58,30 @@ public:
     cairo_paint_with_alpha(c_, seen), cairo_restore(c_);
   }
   void forget(const std::string &name) override { images_.erase(name); }
+  double dense() const override {
+    double x = 1, y = 0, sx = 1, sy = 1;
+    return cairo_user_to_device_distance(c_, &x, &y), cairo_surface_get_device_scale(cairo_get_target(c_), &sx, &sy), std::hypot(x, y) * sx;
+  }
+  lens::Pixels pixels(const std::string &bytes) override {
+    lens::Pixels o;
+    const Ref<GdkPixbuf> i = picture(bytes);
+    if (!i) return o;
+    const int n = gdk_pixbuf_get_n_channels(i.get()), row = gdk_pixbuf_get_rowstride(i.get());
+    const guchar *from = gdk_pixbuf_read_pixels(i.get());
+    o.w = gdk_pixbuf_get_width(i.get()), o.h = gdk_pixbuf_get_height(i.get()), o.px.resize(size_t(o.w) * size_t(o.h) * 4);
+    for (int y = 0; y < o.h; y++) for (int x = 0; x < o.w; x++) {
+      const guchar *a = from + y * row + x * n;
+      uint8_t *b = &o.px[(size_t(y) * size_t(o.w) + size_t(x)) * 4];
+      b[0] = a[2], b[1] = a[1], b[2] = a[0], b[3] = 255;
+    }
+    return o;
+  }
+  void pixels(const lens::Pixels &p, const ShelfBox &b) override { // (cairo reads it as it is: blue first)
+    cairo_surface_t *s = cairo_image_surface_create_for_data(const_cast<uint8_t *>(p.px.data()), CAIRO_FORMAT_RGB24, p.w, p.h, p.w * 4);
+    cairo_save(c_), cairo_translate(c_, b.x, b.y), cairo_scale(c_, b.w / p.w, b.h / p.h), cairo_set_source_surface(c_, s, 0, 0);
+    cairo_pattern_set_filter(cairo_get_source(c_), CAIRO_FILTER_BILINEAR), cairo_pattern_set_extend(cairo_get_source(c_), CAIRO_EXTEND_PAD);
+    cairo_rectangle(c_, 0, 0, p.w, p.h), cairo_fill(c_), cairo_restore(c_), cairo_surface_destroy(s);
+  }
 
 private:
   void path(const ShelfPath &p) {
