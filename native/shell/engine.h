@@ -96,6 +96,15 @@ public:
 #endif
   }
   Engine(const Engine &) = delete;
+#ifndef _WIN32
+  // The other end, in a program that was started so (linux/pages.cpp): what it's asked comes in on 4, what it says goes out on 3.
+  explicit Engine(Post post) : post_(std::move(post)), requests_(4), events_(3) {
+    for (const int fd : {3, 4, 5}) fcntl(fd, F_SETFD, FD_CLOEXEC);
+    signal(SIGPIPE, SIG_IGN);
+    writer_ = std::thread([this] { writes(); });
+    reader_ = std::thread([this] { reads(); });
+  }
+#endif
 
   bool ok() const { return pid_ != 0; }
   Pid pid() const { return pid_; }
@@ -105,6 +114,7 @@ public:
   void failed(const Json &id, const std::string &why) { event({{"r", id}, {"err", why.empty() ? "failed" : why}}); }
   // To the one waiting in wire.ask: at once (it reads nothing else until then).
   void answer(Json v) {
+    if (answers_ == End(-1)) return event({{"a", std::move(v)}}); // the other end: linux/main.cpp hands it on
     std::string b = frame(Json{{"v", std::move(v)}}.text());
     all(answers_, b);
   }
@@ -184,7 +194,7 @@ private:
     GetExitCodeProcess(process_, &code);
     status = int(code);
 #else
-    while (waitpid(pid_, &status, 0) < 0 && errno == EINTR) {}
+    while (pid_ && waitpid(pid_, &status, 0) < 0 && errno == EINTR) {}
 #endif
     post_([this, status] { if (ended) ended(status); });
   }
