@@ -176,7 +176,7 @@ FrameGen::FrameGen(SDL_Renderer *r) : r_(r) {
   if (SDL_GetRendererInfo(r, &i) < 0 || std::string(i.name).rfind("opengl", 0) != 0) return;
   SDL_RenderFlush(r);
   auto g = std::make_unique<Gl>();
-  g->win = SDL_RenderGetWindow(r), g->its = SDL_GL_GetCurrentContext();
+  g->win = SDL_GL_GetCurrentWindow(), g->its = SDL_GL_GetCurrentContext();
   int shared = 0;
   SDL_GL_GetAttribute(SDL_GL_SHARE_WITH_CURRENT_CONTEXT, &shared);
   SDL_GL_SetAttribute(SDL_GL_SHARE_WITH_CURRENT_CONTEXT, 1);

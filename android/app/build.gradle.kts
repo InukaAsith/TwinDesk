@@ -16,6 +16,10 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         versionCode = 30606
         versionName = "3.6.6"
+        providers.gradleProperty("appVersion").orNull?.let { v -> // -PappVersion=4.0.0
+            versionName = v
+            versionCode = v.split('.').let { it[0].toInt() * 10000 + it[1].toInt() * 100 + it[2].toInt() }
+        }
         manifestPlaceholders["appLabel"] = if (preview) "TwinDesk 4 Preview" else "TwinDesk"
         if (preview) {
             applicationIdSuffix = ".preview"
