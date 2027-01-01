@@ -6,6 +6,7 @@
 #include "../picture.h"
 #include "../screen.h"
 #include "../windowcapture.h"
+#include "wgc.h"
 #include "win.h"
 #include <atomic>
 #include <chrono>
@@ -61,7 +62,7 @@ class Screen {
 public:
   // The display's rectangle on the desktop.
   int w = 0, h = 0;
-  std::string how;
+  const char *how = "";
 
   bool open(const ShareOptions &want) {
     const uint32_t display = want.display;
@@ -95,7 +96,9 @@ public:
     else if (!out_) rect_ = {0, 0, GetSystemMetrics(SM_CXSCREEN), GetSystemMetrics(SM_CYSCREEN)};
     if (!makeDevice(on.Get(), device, context)) return false;
     if (!textures()) return false;
-    if (!turned_ && duplicate()) how = "Desktop Duplication";
+    if (want.capture == "wgc" && graphics()) how = "Windows Graphics Capture";
+    else if (!turned_ && duplicate()) how = "Desktop Duplication";
+    else if (want.capture != "dda" && want.capture != "wgc" && Wgc::borderless() && graphics()) how = "Windows Graphics Capture";
     else how = "GDI";
     return true;
   }
@@ -133,12 +136,20 @@ public:
       Sleep(DWORD(ms));
       return false;
     }
+    if (wgc_ || !strcmp(how, "Windows Graphics Capture")) {
+      if (!wgc_ && !graphics()) return Sleep(DWORD(ms)), false; // lost for now: a new mode
+      bool lost = false;
+      const bool yes = wgc_->next(ms, context.Get(), clean_.Get(), w, h, lost);
+      if (lost) wgc_.reset();
+      if (yes) at = clockUs(), have_ = true;
+      return yes;
+    }
     if (!dup_) {
-      if (how != "GDI" && !duplicate()) { // lost for now: the secure desktop, a new mode
+      if (strcmp(how, "GDI") && !duplicate()) { // lost for now: the secure desktop, a new mode
         Sleep(DWORD(ms));
         return false;
       }
-      if (how == "GDI") return gdi();
+      if (!strcmp(how, "GDI")) return gdi();
     }
     bool yes = false;
     for (int wait = ms;; wait = 0) {
@@ -204,6 +215,7 @@ public:
   uint64_t at = 0;
 
 private:
+  bool graphics() { return bool(wgc_ = Wgc::open(device.Get(), rect_, cursor_)); }
   bool duplicate() {
     if (!out_) return false;
     return SUCCEEDED(out_->DuplicateOutput(device.Get(), &dup_));
@@ -254,6 +266,7 @@ private:
   }
 
   ComPtr<IDXGIOutput1> out_;
+  std::unique_ptr<Wgc> wgc_;
   ComPtr<IDXGIOutputDuplication> dup_;
   ComPtr<ID3D11Texture2D> clean_, staging_;
   HWND window_ = nullptr;
@@ -596,7 +609,7 @@ private:
         // Windows' own encoder doesn't scale: the screen as it is.
         if (!e.open(s, gpu ? w : s.w, gpu ? h : s.h, opt_.fps, h265, gpu, bps)) continue;
         std::lock_guard<std::mutex> l(m_);
-        stats_.hardware = gpu, stats_.codec = e.codec;
+        stats_.hardware = gpu, stats_.codec = e.codec, stats_.how = s.how;
         w_ = gpu ? w : s.w, h_ = gpu ? h : s.h;
         if (opt_.window) stats_.width = w_, stats_.height = h_;
         return true;

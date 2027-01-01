@@ -265,11 +265,26 @@ class Screen(core: Core) : Feature(core) {
     fun resize(h: WebHost, w: Int, hpx: Int) {
         if (host !== h || !viewing || w <= 0 || hpx <= 0) return
         if (core.link.ble) waitWifi = w to hpx
-        else core.send(msg("screen.policy", "accept" to true, "width" to w, "height" to hpx))
+        else wanted(w, hpx)
     }
 
+    // webrtc: this phone takes the picture through WebRTC, not TdStream (TwinDesk 4; older ones take no notice).
+    private fun wanted(w: Int, hpx: Int) {
+        asked = w to hpx
+        core.send(msg("screen.policy", "accept" to true, "width" to w, "height" to hpx, "webrtc" to webrtc))
+    }
+    private var asked: Pair<Int, Int>? = null
+    val webrtc get() = core.store.flag("screen.webrtc", false)
+    fun setWebrtc(on: Boolean) {
+        core.store.setFlag("screen.webrtc", on)
+        if (viewing && !core.link.ble) asked?.let { wanted(it.first, it.second) }
+        core.changed()
+    }
+
+    var onField: ((Boolean) -> Unit)? = null // after a tap: a text field of the computer has the keys, or not
+
     private fun policy(w: Int, hpx: Int) {
-        core.send(msg("screen.policy", "accept" to true, "width" to w, "height" to hpx))
+        wanted(w, hpx)
         // Show the Mac's screen = the Mac starts sharing, in the mode used last.
         if (state == null) wantStart = true else startIfNeeded()
         core.changed()
@@ -354,7 +369,8 @@ class Screen(core: Core) : Feature(core) {
     fun opts(): JSONObject = msg("opts", "sound" to core.store.flag("screen.sound", false), "pacing" to (core.store.flag("screen.smooth", false).let { if (it) "smooth" else "fast" }),
         "inputOn" to pointerInput(), "name" to (core.host?.name ?: "the computer"), "touch" to (if (core.store.flag("screen.touchpad", true)) "pad" else "direct"),
         "speed" to core.remote.speed.toDouble(), "tap" to core.remote.tapClick, "pen" to core.store.flag("screen.pen", true),
-        "penFast" to core.store.flag("screen.penFast", false), "touchpadZoom" to true)
+        "penFast" to core.store.flag("screen.penFast", false), "touchpadZoom" to true,
+        "mouse" to core.store.flag("screen.mouse", false), "autoKeyboard" to core.store.flag("screen.autoKeyboard", false), "mac" to (core.host?.os == "mac"))
 
     // The touchpad settings changed on the Remote page: an open viewer follows.
     fun repost() { host?.post(opts()) }
@@ -397,6 +413,7 @@ class Screen(core: Core) : Feature(core) {
         val p = picture
         val h = host
         if (p == null || h == null || !viewing) { core.link.sendFor(route.marker, msg("tds.leave", "session" to session)); return }
+        if (webrtc) { core.link.sendFor(route.marker, msg("tds.leave", "session" to session, "why" to "webrtc")); return } // it didn't take it from screen.policy
         resetVideo()
         videoSession = session
         videoMarker = route.marker
@@ -900,6 +917,7 @@ class Screen(core: Core) : Feature(core) {
             "tds.stop" -> if (m.optInt("session") == videoSession) { resetVideo(keepDoctor = true); host?.post(msg("stream.stop")); core.changed() }
             "stream.stop" -> { resetVideo(keepDoctor = true); host?.post(m); core.changed() }
             "rtc.ice" -> host?.post(m)
+            "screen.field" -> if (viewing) onField?.invoke(m.optBoolean("text"))
             else -> return false
         }
         return true

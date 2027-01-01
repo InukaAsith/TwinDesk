@@ -28,6 +28,7 @@ public:
     std::function<std::optional<Full>()> full; // in full screen (Windows): that monitor in real pixels (docs/capabilities.md)
     std::function<bool()> follows; // multi-device: may its window open by itself?
     std::function<void(bool)> input; // the sharer takes our pointer and keys, or not
+    std::function<bool()> webrtc; // the picture is wanted through WebRTC (Receive screen's own)
   };
   struct Remote { // its screen.state
     bool on = false, remote = true;
@@ -42,6 +43,7 @@ public:
   void message(const Json &m, const std::string &peer); // screen.state, stream.info, stream.stop, stream.input
   void stats(const Json &st);
   void windowChanged() { policy(); } // shown, hidden, minimized, restored, moved, gone
+  void wayChanged() { if (!sentSize_.empty()) policy(); } // `webrtc` may have
   void monitorsChanged() { if (!sentSize_.empty()) policy(); } // ours: the size it was told
   void windowClosed(); // its close button
   void hide() { on_.hide(); }

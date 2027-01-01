@@ -254,7 +254,6 @@
   "Has sent notifications": "Has sent notifications",
   "Help and feedback": "Help and feedback",
   "Hide": "Sembunyikan",
-  "Hide keyboard": "Hide keyboard",
   "Hide the message text": "Hide the message text",
   "High": "High",
   "History": "History",
@@ -1858,5 +1857,10 @@
   "Open TwinDesk on the other device, on this network or in Bluetooth range": "Buka TwinDesk di perangkat lain, di jaringan ini atau dalam jangkauan Bluetooth",
   "Phones": "Ponsel",
   "Phones, tablets and TVs nearby can find this one": "Ponsel, tablet, dan TV di sekitar dapat menemukan perangkat ini",
-  "Your launcher may take a moment to show it, or put it back in the app list": "Launcher mungkin perlu waktu untuk menampilkannya, atau mengembalikannya ke daftar aplikasi"
+  "Your launcher may take a moment to show it, or put it back in the app list": "Launcher mungkin perlu waktu untuk menampilkannya, atau mengembalikannya ke daftar aplikasi",
+  "Comes up by itself when you tap a text field. Needs TwinDesk 4 on {name}.": "",
+  "Keyboard for text fields": "",
+  "Lies beside the pointer, with two buttons and a wheel. Slide it to move the pointer.": "",
+  "On-screen mouse": "",
+  "TdStream is the fastest. Where it can’t get through, WebRTC takes over.": ""
 }
