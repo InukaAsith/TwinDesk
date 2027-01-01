@@ -364,6 +364,7 @@ public:
   void cancel() { for (auto *s : all()) s->cancel(); }
   void abandon(const std::string &peer, const std::string &root) { if (auto *s = find(peer)) s->abandon(root); }
   Json view(Outbox &outbox) const;
+  static Json macView(Outbox &outbox, const std::vector<FileSend *> &units, const FileSend *selected);
 
 private:
   const Hooks on_;

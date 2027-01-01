@@ -1278,21 +1278,24 @@ bool FileSenders::cancelBatch(const std::string &batch) {
   for (auto *s : all()) if (s->has(batch)) return s->cancelBatch(batch);
   return false;
 }
-Json FileSenders::view(Outbox &outbox) const {
+Json FileSenders::macView(Outbox &outbox, const std::vector<FileSend *> &l, const FileSend *s) {
   const Json wait = outbox.view();
-  if (const auto l = each<FileSend>(); !l.empty()) {
-    Json::List sending, out;
-    double more = 0;
-    for (auto *s : l) {
-      const Json v = s->view();
-      more += v["sendingMore"].num();
-      for (const auto &x : v["sending"].list()) sending.size() < 5 ? sending.push_back(x) : void(more++);
-      for (const auto &x : v["outBatches"].list()) out.push_back(x);
-    }
-    const auto *s = dynamic_cast<FileSend *>(selected());
-    const auto &r = *l[0]->recent(); // one list for every device
-    return Json{{"peerDrag", !s || s->peerDrag()}, {"sending", std::move(sending)}, {"sendingMore", more}, {"outBatches", std::move(out)}, {"outbox", wait}, {"outboxPeer", outbox.last().name}, {"sent", Json::List(r.begin(), r.end())}};
+  const std::deque<Json> empty;
+  Json::List sending, out;
+  double more = 0;
+  for (auto *s : l) {
+    const Json v = s->view();
+    more += v["sendingMore"].num();
+    for (const auto &x : v["sending"].list()) sending.size() < 5 ? sending.push_back(x) : void(more++);
+    for (const auto &x : v["outBatches"].list()) out.push_back(x);
   }
+  const auto &r = l.empty() ? empty : *l[0]->recent(); // one list for every device
+  return Json{{"peerDrag", !s || s->peerDrag()}, {"sending", std::move(sending)}, {"sendingMore", more}, {"outBatches", std::move(out)}, {"outbox", wait}, {"outboxPeer", outbox.last().name}, {"sent", Json::List(r.begin(), r.end())}};
+}
+
+Json FileSenders::view(Outbox &outbox) const {
+  if (const auto l = each<FileSend>(); !l.empty()) return macView(outbox, l, dynamic_cast<FileSend *>(selected()));
+  const Json wait = outbox.view();
   // What the selected device's sends, else any that sends; the newest result.
   Json at, last;
   double queued = 0;

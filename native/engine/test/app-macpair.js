@@ -58,6 +58,43 @@ async function pair(multi, port) {
     send(b, 'sendFiles', [x]), send(a, 'sendFiles', [y]);
     await Promise.all([got(a, x), got(b, y)]);
   });
+  await step(what + 'nested folders and 200 MB both ways', async () => {
+    const digest = async (p) => {
+      const hash = require('crypto').createHash('sha256');
+      for await (const data of fs.createReadStream(p)) hash.update(data);
+      return hash.digest('hex');
+    };
+    const move = async (from, to, label) => {
+      const root = path.join(from.data, label), sub = path.join(root, 'one', 'two');
+      fs.mkdirSync(sub, { recursive: true });
+      fs.writeFileSync(path.join(sub, 'empty'), '');
+      const name = 'Grüße-é.bin', source = path.join(sub, name);
+      const fd = fs.openSync(source, 'w');
+      for (let k = 0; k < 200; k++) fs.writeFileSync(fd, Buffer.alloc(1000000, k ^ label.charCodeAt(0)));
+      fs.closeSync(fd);
+      send(from, 'sendFiles', multi ? { paths: [root], to: [to.state.macId] } : [root]);
+      const dest = path.join(to.data, 'in', label, 'one', 'two');
+      await until(label, () => fs.existsSync(path.join(dest, name)) && fs.existsSync(path.join(dest, 'empty')), 45000);
+      if (fs.statSync(path.join(dest, 'empty')).size || await digest(source) !== await digest(path.join(dest, name))) throw new Error('different file contents');
+    };
+    await Promise.all([move(a, b, 'A folder'), move(b, a, 'B folder')]);
+  });
+  await step(what + 'pause, resume and cancel on the Files page', async () => {
+    const name = 'cancel-me.bin', p = path.join(a.data, name);
+    fs.writeFileSync(p, '');
+    fs.truncateSync(p, 200000000);
+    const pending = () => (a.state.files.transfers || []).find(x => x.dir === 'out' && x.id.startsWith('o:') && x.name === name);
+    send(a, 'sendFiles', [p]);
+    const row = await until('active transfer', () => pending()?.state === 'active' && pending());
+    const act = (op) => send(a, 'transfer', { op, id: row.id });
+    act('pause');
+    await until('paused transfer', () => pending()?.state === 'paused');
+    act('resume');
+    await until('resumed transfer', () => pending()?.state === 'active');
+    act('cancel');
+    await until('cancelled transfer', () => !pending());
+    if (fs.existsSync(path.join(b.data, 'in', name))) throw new Error('cancelled file arrived');
+  });
   await step(what + 'let go of, and Connect again', async () => {
     send(b, 'disconnect'); await until('gone: ' + short(b), () => !a.state.client && b.state.guest.status.state !== 'connected');
     await sleep(1500); if (a.state.client) throw new Error('it came back by itself');

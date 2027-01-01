@@ -6,6 +6,9 @@
 #include "appmac.h"
 #include "deckhost.h"
 #include "appmacpage.h"
+#ifdef __APPLE__
+#include "appmacfileswire.h"
+#endif
 #include "appmacdock.h"
 #include "appmaclink.h"
 #include "appmacown.h"
@@ -305,7 +308,7 @@ private:
     h.me = [this] { return device_["name"].s(); };
     h.received = [this] { return box_->folder(); };
     h.redirect = [this](const std::string &dir, int64_t until) { box_->redirect(dir, until); };
-    h.sending = [this](const std::string &id) -> FileDrop & { return box_->sending(id); };
+    h.sending = [this](const std::string &id) -> FileSender & { return box_->sending(id); };
     h.name = [this](const std::string &id) {
       if (several_ && !id.empty()) return known(id)["name"].s();
       const auto c = now();
@@ -504,6 +507,19 @@ private:
     f.arrived = [this] { if (hub_) hub_->arrived(); };
     f.device = [this](const std::string &id) {
       FileBox::Device d;
+#ifdef __APPLE__
+      d.socket = [this, id]() -> std::shared_ptr<const void> {
+        if (several_) {
+          const auto s = mesh_ ? mesh_->hub().connected(id) : nullptr;
+          if (!s || !s->socket()) return {};
+          if (s->guest()) return s->link()->socket();
+          return s->ctx()->ws;
+        }
+        if (const auto c = guest()) return !c->released && c->ws && c->ws->ws && c->ws->ws->open() ? c->ws : nullptr;
+        const auto w = link_ && link_->authed() ? link_->socket() : nullptr;
+        return w && w->open() ? w : nullptr;
+      };
+#endif
       d.session = [this, id] { return fileSession(id); };
       d.send = [this, id](const Json &m) { return to(id, m); };
       d.peer = [this, id] { const auto c = who(id); return c ? Receive::Peer{c->deviceId, c->name} : Receive::Peer{}; };
@@ -1167,7 +1183,14 @@ private:
     s.t = [this](const std::string &key, const Json &vars) { return appSystem_ ? appSystem_->words()(key, vars) : Words()(key, vars); };
     s.looks = [this] { return Json{{"bar", settings_["monitor"]["bar"]}, {"framegen", settings_["monitor"]["framegen"]}, {"pacing", settings_["monitor"]["pacing"]}}; };
     s.framegen = [this](bool on) { change("monitor", Json{{"framegen", on}}); };
-    s.drop = [this, id](const std::vector<std::string> &paths, const Json &at) { if (box_) box_->sending(id).drop(paths, at, false); };
+    s.drop = [this, id](const std::vector<std::string> &paths, const Json &at) { if (!box_) return;
+#ifdef __APPLE__
+      (void)at;
+      box_->sending(id).send(paths);
+#else
+      box_->drop(id).drop(paths, at, false);
+#endif
+    };
     s.sound = playsToo_, s.soundOff = playsNoMore_;
 #ifdef __linux__
     s.popup = [this, id](const std::string &text) {
@@ -1867,7 +1890,10 @@ private:
     AppPhone::Hooks h; // … and one with our app
     h.page = [this](const Json &m) { page("hub", m); };
     h.window = [this] { return win_; };
-    h.asked = [this] { box_->receive(hubPhone_).askedSends(); };
+    h.asked = [this] { box_->grantAsked(hubPhone_); };
+#ifdef __APPLE__
+    h.unasked = [this] { if (box_) box_->clearAsked(); };
+#endif
     h.files = [this](const std::vector<std::string> &l, const std::string &batch, std::function<void(bool)> then) {
       box_->sending(hubPhone_).sendBatch(l, "send", batch, [then = std::move(then)](const FileSender::Sent &x) { then(!x.batch.empty()); });
     };
@@ -1995,7 +2021,7 @@ private:
     if (phones && iphone_->message(x, from->deviceId)) return;
     if (from && t == "kvm.take") takenAt_ = loop_.now(), takenBy_ = id;
     if (from && t == "kvm.home" && x["drag"]["count"] && kvm_->seen().mode == MeshKvm::Driving) box_->expectHome(id); // its files are next
-    if (!from || box_->message(x, id) || remote_->message(x, *from)) return;
+    if (!from || box_->message(x, id, sock) || remote_->message(x, *from)) return;
     if (Screens::ours(x)) screenSaid(id, x, sock);
     else if (mic_ && mic_->message(id, x)) {}
     else if (t.rfind("audio.", 0) == 0) { if (Sound *s = sound_ ? sound_.get() : soundAll_->of(id)) s->message(x); }
@@ -2139,13 +2165,15 @@ private:
       if (!kWin && !kMac && name == "shortcut" && fclip_ && (m["action"].is("copy") || m["action"].is("paste"))) fclip_->shortcut(m["action"].is("copy"));
     };
     // Files that go over with the pointer: looked at once it's there, and not sent when it came back before that.
+#ifndef __APPLE__
     h.begin = [this](const MeshKvm::Drag &d, const std::vector<std::string> &paths, const std::string &to) {
-      box_->sending(to).prepareDrag(paths, [this, to, id = d.id, n = ++drags_](FileDrop::Drag x) {
+      box_->drop(to).prepareDrag(paths, [this, to, id = d.id, n = ++drags_](FileDrop::Drag x) {
         if (x.id.empty()) return log("[drag] out: nothing in it can be sent");
-        if (n == drags_) x.id = id, box_->sending(to).begin(x);
+        if (n == drags_) x.id = id, box_->drop(to).begin(x);
       });
     };
-    h.unsent = [this](const std::string &id) { drags_++, box_->sending(id).cancelRelease(); };
+    h.unsent = [this](const std::string &id) { drags_++, box_->drop(id).cancelRelease(); };
+#endif
     h.dragCancel = h.dragGone = [this] { box_->home(); };
     h.dragDrop = [this] { box_->release(); };
     h.clipboard = [this] { clips([](auto &c) { c.sendIfChanged("switch"); }); };
@@ -2254,6 +2282,23 @@ private:
       kvm_->know(known_);
     };
     if (kWin) f.drags = [this](const char *cmd, const Json &m) { kvm_->helper(cmd, m); };
+#ifdef __APPLE__
+    f.home = getenv("HOME") ? getenv("HOME") : "";
+    f.selected = [this] { return mesh_ ? mesh_->hub().selectedId() : ""; };
+    f.revealReceived = [this] { return macSettings_.file()["files"]["reveal"].yes(); };
+    f.toClipboard = [this](const auto &paths) { board_->putFiles(uris(paths), [](bool) {}); };
+    f.policy = [this] { if (mesh_) known(); push(); };
+    mac::DropTarget::Hooks h;
+    h.desktop = desktop_;
+    h.folder = [this] { return box_->folder(); };
+    h.target = [this] {
+      if (screens_.empty()) return ScreenDisplay{};
+      return mac::DropTarget::display(screens_.begin()->second->displays(), macSettings_.file(),
+          macVirtual_ ? macVirtual_->id() : "", macVirtual_ && macVirtual_->held("apps-open"));
+    };
+    h.cursor = [this](auto done) { window_->call("cursor", Json{std::initializer_list<std::pair<std::string, Json>>{}}, std::move(done)); };
+    mac::wireDrops(f, finder_, [this]() -> Disk & { return box_->disk(); }, std::move(h));
+#endif
 #ifdef __linux__
     const char *type = getenv("XDG_SESSION_TYPE"), *wl = getenv("WAYLAND_DISPLAY"), *desktop = getenv("XDG_CURRENT_DESKTOP");
     FileManager::Hooks h;
@@ -2774,7 +2819,7 @@ private:
     a.on("openApp", [phone](const Json &x) { if (AppAndroid *p = phone(x)) p->openApp(x["app"].s(), x["name"].s()); return Json(); });
     a.on("openScreen", [phone](const Json &x) { if (AppAndroid *p = phone(x)) p->openScreen(); return Json(); });
     a.on("hubPhone", [this](const Json &) { const auto c = several_ ? who(hubPhone_) : phoneNow(); return hub_ && c && phoneOs(c->os) ? Json(c->deviceId) : Json(); });
-    a.on("asked", [this](const Json &x) { return box_->receive(several_ ? x["id"].s() : "").askedSends(), Json(); });
+    a.on("asked", [this](const Json &x) { return box_->grantAsked(several_ ? x["id"].s() : ""), Json(); });
     const auto window = [this](const Json &x) -> AppAndroid * {
       for (const auto &p : phones_) if (p->android && p->android->has(x["win"].i())) return p->android.get();
       return nullptr;
@@ -4286,6 +4331,9 @@ private:
     Json p{std::initializer_list<std::pair<std::string, Json>>{}};
     for (const auto &[k, v] : partial.map()) if (settings_[section].has(k)) p.set(k, settings_[section][k]);
     kvm_->change(section, p);
+#ifdef __APPLE__
+    if (section == std::string("files")) box_->sendPolicy();
+#endif
     if (section == std::string("files")) kvm_->post([k = fileKeys_, f = settings_["files"]] { k->set(f); }), refused_.clear(), fclip_->apply(), tools_ ? tools_->files() : void();
   }
   // A setting that's switched from somewhere else than its page, with what comes of it (ipc.js AFTER).
@@ -4635,11 +4683,24 @@ private:
     return Json{{"$u", 1}};
   }
   void sendFiles(const Json &l, const Json &to) {
+#ifdef __APPLE__
+    if (several_ && l.kind() == Json::Object) {
+      if (l["paths"].kind() == Json::Array) sendFiles(l["paths"], l["to"]);
+      return;
+    }
+#endif
     std::vector<std::string> paths;
     for (const Json &p : l.list()) if (p.kind() == Json::String && places::absolute(p.s()) && paths.size() < 1000) paths.push_back(p.s());
     if (paths.empty()) return;
     int n = 0; // now, or when the device is back
+#ifdef __APPLE__
+    if (several_) {
+      int seen = 0;
+      for (const Json &id : to.list()) if (id.kind() == Json::String && ++seen <= 10 && known(id.s())) box_->sending(id.s()).send(paths), n++;
+    }
+#else
     if (several_) for (const Json &id : to.list()) if (n < 10 && known(id.s())) box_->outbox().add(paths, id.s()), n++;
+#endif
     if (!n) box_->outbox().add(paths, several_ ? mesh_->hub().selectedId() : "");
   }
   // A call that ends what a phone came through: nothing waits to lock for it. True: whatever was seen of it doesn't count any more either.
