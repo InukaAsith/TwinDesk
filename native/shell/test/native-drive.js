@@ -56,6 +56,13 @@ const pasteKeys = () => does(['key', 'ctrl+alt+v'], '17,18,86|%{[W.U]::keybd_eve
       if (!(m[m.length - 1].x > m[0].x && m[m.length - 1].y > m[0].y)) throw new Error('not the right way');
       return `${took.sort((a, b) => a - b)[20].toFixed(0)} ms from the hand to the tablet, the program that moves it included`;
     });
+    if (WIN) await step('put elsewhere by another program, its moves stay right', async () => { // it was wrong by that much on every move, and never came home
+      await move(5, 0), await sleep(200);
+      const x = heard.filter((m) => m.t === 'phone.pointer').pop().x;
+      for (let k = 0; k < 6; k++) { await middle(); await move(k % 2 ? 9 : -9, 0); await sleep(60); }
+      const far = Math.max(...heard.filter((m) => m.t === 'phone.pointer').slice(-5).map((m) => Math.abs(m.x - x)));
+      if (far > 60) throw new Error(`${far} px off`);
+    });
     await step('a click', async () => { const n = heard.length; await button(true); await until('down', () => at(n, input('d'))); await button(false); await until('up', () => at(n, input('u'))); });
     await step('the wheel', async () => { const n = heard.length; await wheel(); const m = await until('there', () => at(n, input('s'))); if (!(m.v < 0)) throw new Error('v ' + m.v); });
     await step('a key', async () => { const n = heard.length; await key(true); await until('down', () => at(n, (m) => input('k')(m) && m.k === 29 && m.d === 1)); await key(false); await until('up', () => at(n, (m) => input('k')(m) && m.k === 29 && m.d === 0)); });

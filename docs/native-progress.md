@@ -552,6 +552,9 @@ the link's line in the log (`LinkStats`, with `TWINDESK_LINK_STATS=1`), and with
 
 ## Found on the way
 
+- Windows' helper, in 3.6.5 too: while the mouse is on another device, each move was measured from the middle, where the pointer is parked. Put elsewhere by another
+  program in that time, it was wrong by that much on every move: the pointer there shot to one side and never came home. Now measured from where the pointer is, which is
+  parked again (`Capture.cs`). Found by `native-drive.js` in CI, which now does it on purpose.
 - Android, in 3.6.5 too: the computer's screen left and opened again at once could stay empty. The app had told the computer to stop, its "off" wasn't here yet,
   so the app took the screen for shared and didn't ask for it. It now waits for that "off" and then asks (`Web.kt`, `stopping`). Found by *The tablet* in CI.
 - `mac/pcview-renderer.js`: after a session that broke off and came back, "Reconnecting…" stays over the picture until `playing` comes again. The C++ one does the same.
