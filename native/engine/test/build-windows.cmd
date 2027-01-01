@@ -28,6 +28,7 @@ set e=%e% appfullkvm
 set e=%e% plugstream
 set e=%e% plugwins
 set e=%e% relay
+set e=%e% phonetake
 set e=%e% enginesview
 set e=%e% iphonebt
 set e=%e% phonemanage
