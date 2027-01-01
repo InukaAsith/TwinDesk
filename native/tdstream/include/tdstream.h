@@ -22,7 +22,8 @@ typedef struct {
 } tds_callbacks; /* any of them may be NULL */
 
 typedef struct {
-  double rate, rtt_ms, loss; /* sharer: bits a second, and the line as it is */
+  double rate, rtt_ms, loss; /* sharer: bits a second, and the line as it is. viewer: rtt_ms of the way in use (0: not known), and the
+                                share of the sound's packets that were lost lately, before the next ones brought them again */
   uint64_t heard_ms;         /* since the other side was last heard; UINT64_MAX: never */
   uint64_t restarts;         /* sharer: times the viewer had to start over */
   uint64_t paused_ms;        /* sharer: how long the line carried nothing, in all */
@@ -45,6 +46,13 @@ void tds_key(tds *s);
 /* sharer, before the first picture: every time the viewer has to start over it gets a key frame, also when the encoder is busy
  * as it asks. Without it such a wish is mostly lost: fewer key frames, and now and then a longer wait for one. */
 void tds_strict(tds *s);
+/* This device's own addresses, comma-separated: the other side is told, both measure every way between them, and each sends on
+   the best one from then on, or on another when that one breaks. Without it, or with an older side: only the way from tds_peer. */
+void tds_here(tds *s, const char *ips);
+/* The address it sends to just now, "" if none. */
+void tds_where(const tds *s, char *out, size_t len);
+/* sharer: no more pictures a second than this (0: as many as there are), each as much larger: the viewer's decoder is behind */
+void tds_fps(tds *s, double most);
 void tds_sound(tds *s, const uint8_t *opus, size_t len);
 
 /* both: 0 if too long (128 and 900 bytes) or the other side is gone: send it over the session */

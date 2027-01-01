@@ -128,6 +128,7 @@ keys  = HKDF-SHA256(key, empty salt, "twindesk-il-v1 host" | "twindesk-il-v1 gue
 3 MOVE    u32 route, u32 mn, u32 es, f64 cx, f64 cy      56 bytes on the wire
 4 EVENTS  u8 n, then n × {u32 es, u16 len, JSON}         the last ≤ 4 events, for redundancy
 5 PAD     u32 n, then a controller state's 12 bytes      shared controller (shared/pad-share.js), newest n wins
+                                                      … or 28, with a DualShock's gyro and touchpad (a phone's only)
 ```
 
 - `route` names the crossing, and it's reset each time the pointer moves to the other side.
@@ -167,6 +168,20 @@ vectors are in `shared/test/inputlane-vectors.json`, and `native/tdfast` is test
 - **Priority.** The socket is marked voice-class DSCP (`IP_TOS 0xB8`; a qWAVE voice flow on Windows,
   which ignores `IP_TOS`), so Wi-Fi's WMM voice queue sends input ahead of video and files. While
   you drive, Windows also turns on its Wi-Fi low-latency mode (`Wlan.cs`).
+
+#### A phone's gamepad
+
+While its gamepad page is open as a real controller, an Android phone asks for a lane for just that: `remote.lane {v: 1, port}` on the
+session, answered with `remote.lane {v: 1, port, key}` by the C++ engine (`native/engine/appremote.cpp`). It's the same lane with only PING,
+PONG and PAD used (`PadLane.kt`), apart from `il`, which the crossing would drive the phone on. Today's computers don't answer, and the
+states go on the session alone. Never through a cable or Bluetooth: they carry no UDP.
+
+- Each state is whole, goes at once, and again after 8 and 24 ms unless a newer one went. A button or a trigger never waits; the sticks go at
+  most every 4 ms.
+- Each goes on the session too, as `remote.pad` with the same number in `n` (sticks at most every 16 ms while the lane is up, the last
+  always). The first copy counts and an older one never undoes a newer. A number 10000 or more below the newest is a phone that started again.
+- A controller plugged into the phone or paired to it is read by the app as its events come, not by the page once a frame (`PadInput.kt`).
+- It ends with the page (`remote.release`) or the session.
 
 #### tdv3: as quick as the network, and even
 
@@ -271,6 +286,9 @@ input for the same event loop. A file was one stream, and verifying it meant rea
   read twice.
 - **Receivers** use one hook (target, adopt, fail) and never see fx2's bytes.
 - **Small files.** Up to 16 at once, asynchronous writes with backpressure on every receiver.
+- **How many at once** (the C++ engine and Android): 16 files under 1 MB or 4 of up to 8 MB, but never more than the link carried in
+  the last second (4 MB at least), and one bigger one, which has its 4 ranges. More at once goes no faster on a slow link; it only fills
+  the router's buffer, and the session, the pointer and the screen wait behind it.
 - **Hardening.** A file stops at its offered size, a full disk fails cleanly, and a sender can't name
   a temporary file.
 - **Fallback.** Anything wrong before the first byte went sends that file, and the rest of the
@@ -315,6 +333,29 @@ pipe the same way (`hello {resume}` over the pipe), so neither move ends the ses
 Wi-Fi Direct groups and hotspots made by netlink.js carry fx and fx2 as the network does (they used
 to keep `file.chunk`). The link stays up while bytes move: each side touches netlink's `files` need on
 its bytes (`FastFiles.active`, `Netlink.touch`), as `file.chunk` does.
+
+### A direct link for big files
+
+General › Direct Wi-Fi for big files, off by default (`net.filesDirect`, the C++ engine's only; a Windows PC and an Android phone). On the same
+Wi-Fi every byte goes through the air twice, to the router and from it. With the switch on, big files go straight across
+(`native/engine/fastlink.h`, `FastWifi.kt`), with one message, `net.fast`:
+
+- computer `{on: true}`: at the session's start. The phone cuts files that can go on where they stopped into ranges of about 16 MB, so the
+  rest of one on its way can move. Nothing else changes.
+- computer `{ask: true}`: 200 MB or more were offered, either way, and bytes have moved for 3 s. The phone: `{can: true}`, or `{can: false,
+  later: true}` (not now: 80 MB/s already, no Wi-Fi, a link made for something else), or `{can: false, error}`. No answer in 5 s: an older
+  app.
+- computer `{ssid, pass}`: it hosts Wi-Fi Direct's network beside its own Wi-Fi. The phone joins it beside its own, connects to the files
+  engine's port at the group owner's address, and says `{ok: true}`. Ranges it begins from then on go there, with the same token and the
+  same pinned certificate. The session stays where it is, so nothing waits for the link.
+- `{off: true, error?}`: the computer's 20 s after the last byte, when the session moves (Bluetooth has netlink's own link) or the switch
+  goes off; the phone's when it couldn't join, when a range failed there, or when 5 s of it, 10 s after the change, were under 90% of the speed
+  before. That file goes on the usual way from its last whole segment. After a failure it isn't tried again in that session, nor by
+  the phone with that computer until its app starts anew. Neither side swaps who hosts.
+
+Linux and Mac computers don't host it: a phone can't join their access point beside its own Wi-Fi.
+
+Tests: `native/engine/test/fastlink.cpp`, `FastWifiTest.kt`.
 
 ### The files engine on demand
 
@@ -413,6 +454,22 @@ one is held and goes on after.
 
 `FILE_MAX_BYTES` is 16 TiB (it was 4 GiB, #143). Offers above an older app's 4 GiB are refused there
 with `too_big`, as before.
+
+## The sound lane
+
+One device's sound on another, between computers and between a computer and an Android phone, both ways: `native/screen/soundlane.h`.
+It's TdStream's sound alone: encrypted UDP, 5 ms of Opus in a packet (48 kHz, stereo, no look-ahead), and each packet also carries the two
+before it, so that a lost one costs no wait. The bitrate follows the line (256, 160 or 96 kbit/s), and so does how long the one that plays
+waits. Both keep to the best way between them, as the screen does.
+
+1. The one that sends opens a UDP socket and makes a key of its own for it. It says `lane {port, key, ms}` in its `audio.offer`, next to the
+   usual `sdp`; a phone, which offers no WebRTC of its sound, in `phone.sound.lane {port, key, ms}`.
+2. The one that plays joins it at the session's address, and says where it is: `audio.ice {lane: {port}}`, or `phone.sound.lane {port}`.
+3. Once it hears the other (also while nothing plays) it says `audio.answer {lane: true}`, and there is no WebRTC. After 1.2 s without it
+   takes the `sdp` as before. A phone sends over the session (`phone.sound`, 40 ms in a message) until it's heard, and again when it isn't for 3 s.
+4. Quiet for 3 s (it slept, or is on another network now): the computer that sends makes a new offer.
+
+Not over Bluetooth, the USB cable or one port, which carry no UDP. An older device knows no `lane`, and it's WebRTC or the session with it.
 
 ## The phone's state
 

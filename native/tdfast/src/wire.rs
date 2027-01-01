@@ -19,6 +19,7 @@ pub const MOVE: u8 = 3;
 pub const EVENTS: u8 = 4;
 pub const PAD: u8 = 5; // a shared controller's state: n u32 LE, its 12 bytes. Whole each time, so nothing is sent again.
 pub const PAD_BODY: usize = 16;
+pub const PAD_MOTION: usize = 32; // … or 28: with a DualShock's gyro and touchpad, from a phone
 // tdv3, only to a side that said it knows them (docs/protocol.md):
 pub const MOVE3: u8 = 6; // a MOVE, when it was made (us u64 LE, the sender's clock), 1: a copy of one sent before
 pub const REPORT: u8 = 7; // how the moves come: half, most (f32 LE, ms; play.rs)

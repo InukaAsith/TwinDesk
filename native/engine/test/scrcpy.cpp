@@ -4,6 +4,7 @@
 #include "../scrcpy.h"
 #include "hand.h"
 #include "lines.h"
+#include <fstream>
 #include <cmath>
 #ifndef _WIN32
 #include <sys/stat.h>
@@ -103,6 +104,17 @@ int main() {
       h.closed = [ev](const Scrcpy::Why &w) { ev("closed", of(w)); };
       h.log = [ev](const std::string &s) { ev("log", s); };
       h.relays = {dir + "/vendor/twindesk-relay.jar"};
+      // The phone's own TwinDesk (scrcpyown.js): what came over TdStream is in a file by now.
+      h.host = m["host"].s();
+      if (m["udp"]) h.take = [ev, &loop, dir](const std::string &host, int port, const std::string &key, std::function<void(std::string_view)> bytes, std::function<void()> gone) {
+        ev("take", Json::List{host, port, key.size()});
+        loop.after(200, [bytes, dir] {
+          std::ifstream f(dir + "/udp.bin", std::ios::binary);
+          bytes(std::string(std::istreambuf_iterator<char>(f), {}));
+        });
+        loop.after(500, gone);
+        return std::shared_ptr<void>(nullptr, [ev](void *) { ev("untaken", {}); });
+      };
       sessions[n] = std::make_unique<Scrcpy>(loop, *adbs.at(dir), m["serial"].s(), Scrcpy::options(m["opts"]), h);
       ev("id", sessions[n]->id());
     } else if (op == "start") sessions.at(n)->start([say](const Scrcpy::Why *e) { say(e ? of(*e) : Json(true)); });

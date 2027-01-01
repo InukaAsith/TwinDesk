@@ -73,6 +73,7 @@ class Remote(core: Core) : Feature(core) {
         ble = core.link.ble
         return msg("opts", "mode" to mode, "name" to (core.host?.name ?: tr("the computer")), "me" to core.store.deviceName, "connected" to (core.host != null),
             "os" to (core.host?.os ?: ""), "ble" to core.link.ble, "speed" to speed.toDouble(), "tap" to tapClick, "flip" to flipScroll, "smooth" to smooth, "pad" to padMap(), "layout" to layout(), "opacity" to overOpacity / 100.0,
+            "nativePad" to (direct && hand != null),
             "bt" to (core.btPadMade && core.btPad.connected), "btName" to (if (core.btPadMade) core.btPad.hostName else ""),
             "canUnlock" to core.unlock.canUnlockHost(),
             // The gamepad's Keys: its controls and what each can press.
@@ -98,7 +99,75 @@ class Remote(core: Core) : Feature(core) {
 
     // The session moved between Bluetooth and Wi-Fi (Core.onChange): an open page follows.
     fun linkChanged() {
-        if (host != null && ble != core.link.ble) host?.post(opts())
+        if (host != null && ble != core.link.ble) { host?.post(opts()); laneWanted() }
+    }
+
+    // ---- the gamepad as a real controller there ----
+    // Its states: from the page (TD.padState) and from a controller here (PadInput), as one, numbered, on the gamepad's own
+    // lane (PadLane) and on the session.
+    private val padLock = Any()
+    private var lane: PadLane? = null
+    private var touch = PadState()
+    private var hand: PadState? = null // null: none was used yet
+    private var motion: PadMotion? = null
+    private var sent = PadState()
+    private var sure = 0L // when the session last had one
+    private var sureDue = false
+    private val sureTimer by lazy { java.util.concurrent.Executors.newSingleThreadScheduledExecutor { r -> Thread(r, "pad-sure").apply { isDaemon = true } } }
+    private var padN = (System.currentTimeMillis() / 4).toInt() // goes on upwards after a restart too: never more than 250 a second
+    @Volatile private var real = false // the computer's last answer: it takes them
+    val input by lazy { PadInput(this, core.ctx.getSystemService(android.hardware.input.InputManager::class.java)) }
+    val direct: Boolean get() = real && active && mode == "gamepad" && core.link.connected && !(core.btPadMade && core.btPad.connected)
+
+    fun padState(s: PadState, m: PadMotion?) = synchronized(padLock) { touch = s; motion = m; padOut() }
+    fun controller(s: PadState?) {
+        val news = synchronized(padLock) { val was = hand; hand = s; padOut(); (was == null) != (s == null) }
+        if (news) host?.post(opts()) // the page leaves it to us (nativePad)
+    }
+
+    private fun padRest() {
+        input.rest()
+        synchronized(padLock) { touch = PadState(); hand = null; motion = null; sent = PadState() }
+    }
+
+    private fun padOut() {
+        if (!core.link.connected) return
+        val s = hand?.let { touch.with(it) } ?: touch
+        val now = s.pressed(sent)
+        sent = s
+        padN++
+        val l = lane
+        l?.put(padN, PadWire.state(s, motion))
+        // The sure copy. With the lane up a stick's goes less often, the last one always.
+        val pace = if (core.link.ble) 33L else if (l != null && l.up) 16L else 8L
+        val wait = if (now && !core.link.ble) 0 else pace - (System.nanoTime() / 1_000_000 - sure)
+        if (wait <= 0) padSure()
+        else if (!sureDue) { sureDue = true; sureTimer.schedule({ runCatching { synchronized(padLock) { if (sureDue) padSure() } } }, wait, java.util.concurrent.TimeUnit.MILLISECONDS) }
+    }
+    private fun padSure() {
+        sureDue = false
+        sure = System.nanoTime() / 1_000_000
+        core.link.sendPad(padN, sent, motion)
+    }
+
+    // Asked for while the page is open and the computer has the controller; an older computer doesn't answer.
+    private fun laneWanted() {
+        val want = real && active && mode == "gamepad" && core.link.connected && !core.link.ble && !core.link.wired
+        if (!want) return laneDown()
+        if (lane != null) return
+        val l = runCatching { PadLane({ android.util.Log.i("TwinDesk", "gamepad lane $it") }, { android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_URGENT_DISPLAY) }) }.getOrNull() ?: return
+        synchronized(padLock) { lane = l }
+        core.send(msg(Proto.T.REMOTE_LANE, "v" to 1, "port" to l.port))
+    }
+    private fun laneDown() {
+        val l = synchronized(padLock) { lane.also { lane = null; if (sureDue) padSure() } }
+        l?.close()
+    }
+    private fun laneAnswer(m: JSONObject) {
+        val l = lane ?: return
+        val at = core.link.endpoint()?.first ?: return
+        val a = runCatching { java.net.InetAddress.getByName(at) }.getOrNull() ?: return // an address: nothing is looked up
+        if (a.isLoopbackAddress || !l.start(a, m.optInt("port", 0), m.optString("key"))) laneDown()
     }
 
     private fun hello() { if (core.link.connected) core.send(msg(Proto.T.REMOTE_HELLO)) }
@@ -117,26 +186,39 @@ class Remote(core: Core) : Feature(core) {
         if (host !== h) return
         host = null
         active = false
+        laneDown()
+        padRest()
         if (core.link.connected) core.send(msg(Proto.T.REMOTE_RELEASE))
         core.changed()
     }
 
     override fun onWelcome(host: Host) {
         allowed = null
+        real = false
+        laneDown()
+        padRest()
         this.host?.post(opts())
         if (active) hello()
     }
 
     override fun onClosed() {
         allowed = null
+        real = false
+        laneDown()
+        padRest()
         host?.post(opts())
     }
 
     override fun onMessage(t: String, m: JSONObject): Boolean {
+        if (t == Proto.T.REMOTE_LANE) { laneAnswer(m); return true }
         if (t != Proto.T.REMOTE_STATE) return false
         allowed = m.optBoolean("allowed", false)
         why = m.optString("why")
+        val was = real
+        real = m.optBoolean("pad", false)
         host?.post(m)
+        if (was && !real) { padRest(); host?.post(opts()) } // a controller here presses keys again: the page's
+        laneWanted()
         core.changed()
         return true
     }
@@ -231,8 +313,16 @@ class RemoteActivity : ComponentActivity() {
         if (mode != "voice") Fold.stand(this, lower = true)
     }
 
+    override fun onAttachedToWindow() {
+        super.onAttachedToWindow()
+        if (mode == "gamepad") PadInput.prompt(this)
+    }
+
+    override fun dispatchGenericMotionEvent(e: android.view.MotionEvent): Boolean = Core.get(this).remote.input.move(e) || super.dispatchGenericMotionEvent(e)
+
     // The presentation remote: the volume keys go back (up) and forward (down) a slide, as on a clicker.
     override fun dispatchKeyEvent(e: android.view.KeyEvent): Boolean {
+        if (mode == "gamepad" && Core.get(this).remote.input.key(e)) return true
         val dir = when (e.keyCode) { android.view.KeyEvent.KEYCODE_VOLUME_UP -> 1; android.view.KeyEvent.KEYCODE_VOLUME_DOWN -> -1; else -> 0 }
         if (mode != "present" || dir == 0) return super.dispatchKeyEvent(e)
         if (e.action == android.view.KeyEvent.ACTION_DOWN && e.repeatCount == 0) host?.post(JSONObject().put("t", "volkey").put("dir", dir))

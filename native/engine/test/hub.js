@@ -84,7 +84,9 @@ const TESTS = {
     }
     say(await a.ask('send', 'sent', { id: 'nobody', m: { t: 'x' } }));
     // One goes: another is selected; it comes back by itself.
-    c.p.kill('SIGKILL'); await c.exit; await Promise.all([a.up('b'), b.up('a')]); say(await a.view()); say(await b.view());
+    c.p.kill('SIGKILL'); await c.exit; await Promise.all([a.up('b'), b.up('a')]);
+    const gone = (x) => x.shows('c gone', (v) => v.peers.some((p) => p.id === 'c' && p.state === 'waiting')); // for a moment it may still be there through the other
+    say(await gone(a)); say(await gone(b));
   },
   async 'a chain, not joined: the far end is known through the middle'(mk, say) {
     const a = mk('a'), b = mk('b'), c = mk('c');

@@ -256,6 +256,20 @@ void Files::reset() {
 
 // ---- sending ----
 
+void Files::went(int64_t n) {
+  const int64_t now = loop_.now();
+  if (!went_.empty() && now - went_.back().first < 100) went_.back().second += n;
+  else went_.emplace_back(now, n);
+  while (now - went_.front().first > 4000) went_.pop_front();
+}
+int64_t Files::speed() {
+  const int64_t now = loop_.now();
+  while (!went_.empty() && now - went_.front().first > 4000) went_.pop_front();
+  int64_t n = 0;
+  for (const auto &x : went_) n += x.second;
+  return went_.empty() ? 0 : n * 1000 / std::max<int64_t>(now - went_.front().first, 250);
+}
+
 void Files::send(const std::string &id, const std::string &path, int64_t size, Bytes tell, Done done, const Json &rs) {
   if (outgoing_.count(id) || out2_.count(id)) return later(std::move(done), {"file is already transferring"});
   const auto s = on_.session();
@@ -275,7 +289,7 @@ void Files::send(const std::string &id, const std::string &path, int64_t size, B
     });
   }
   // The computer stays awake while the bytes go.
-  Bytes bytes = [this, tell = std::move(tell)](int64_t n) { active(), tell(n); };
+  Bytes bytes = [this, tell = std::move(tell)](int64_t n) { active(), went(n), tell(n); };
   if (s->host) offer(id, path, size, std::move(bytes), std::move(done));
   else put(*s, id, path, size, std::move(bytes), std::move(done));
 }
@@ -563,7 +577,7 @@ void Files::send2(const FilesSession &s, const std::string &id, const std::strin
     note("fx2", "send");
     done(nullptr, sha256Hex(all));
   };
-  Bytes bytes = [this, tell = std::move(tell)](int64_t n) { active(), tell(n); };
+  Bytes bytes = [this, tell = std::move(tell)](int64_t n) { active(), went(n), tell(n); };
   const std::weak_ptr<bool> alive = alive_;
   if (!s.host) {
     return ranges_->put(id, path, size, to2(s), std::move(bytes), rs, [=](const FileError *e, std::vector<std::string> hashes) {

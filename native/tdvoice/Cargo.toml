@@ -10,6 +10,7 @@ publish = false
 crate-type = ["staticlib"]
 
 [dependencies]
+tdstream = { path = "../tdstream" } # tdsound has both, and two Rust libraries don't go into one program
 sonora = "0.3"
 
 [profile.release]
