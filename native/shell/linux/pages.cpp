@@ -65,6 +65,9 @@ void Pages::on(const Json &m) {
 int main(int argc, char **argv) {
   using namespace td;
   if (fcntl(3, F_GETFD) < 0 || fcntl(4, F_GETFD) < 0) return g_printerr("twindesk-pages is started by twindesk-shell\n"), 2;
+  // No graphics chip: the pages are drawn without one (window.cpp), yet WebKit and GTK would each try the processor's stand-in for it
+  // first, 30 MB here and 20 in the page's program.
+  if (!td::Window::graphics()) g_setenv("WEBKIT_DISABLE_DMABUF_RENDERER", "1", FALSE), g_setenv("GDK_GL", "disable", FALSE);
   g_set_prgname("twindesk"); // the window class its .desktop file names
   if (!gtk_init_check(&argc, &argv)) return 1;
   // At a logout everybody is asked to end: the engine is first, and then we do.
