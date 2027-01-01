@@ -3338,7 +3338,8 @@ private:
     for (const mac::Call &c : *l) {
       if (c.name == "mac:url") window_->send("open", Json{{"url", c.arg}});
       else if (c.name == "mac:access") helper_->request("requestAccess", Json{{"kind", c.arg}}, [this, c](const std::string &e, const Json &r) {
-        if (!e.empty() || !r["granted"].yes()) for (const mac::Call &u : *mac::asked("openSettings", c.arg, Json(), Json())) window_->send("open", Json{{"url", u.arg}});
+        const auto there = mac::asked("openSettings", c.arg, Json(), Json()); // kept while it's gone through
+        if (there && (!e.empty() || !r["granted"].yes())) for (const mac::Call &u : *there) window_->send("open", Json{{"url", u.arg}});
         permissions();
       });
       else if (c.name == "mac:file") {
@@ -4461,7 +4462,7 @@ private:
   std::unique_ptr<VddWin> vdd_; // Extend's, and the added ones
 #endif
   bool webExtends_ = false; // it's a web device's
-  bool vddLooked_ = false, quickWifi_ = false;
+  [[maybe_unused]] bool vddLooked_ = false, quickWifi_ = false;
   std::map<std::string, std::unique_ptr<Screens>> screens_; // by device; one at a time: ""
   std::unique_ptr<Board> board_;
   std::unique_ptr<ClipOne> clip_;

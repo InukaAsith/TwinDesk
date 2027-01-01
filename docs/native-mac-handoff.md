@@ -20,6 +20,9 @@ beside the menu bar icon, Finder's Quick Actions, Engines in use. Not run after 
    (today's Mac has no such switch). Put right in `apppairs.cpp` and `appmac.cpp`; whether it's green now is in the newest run of *Native Mac*.
 2. The same test, *let go of, and Connect again* with several devices: it stays at the code (`pairing.phase: code`) and doesn't connect.
 
+**The package's engine build** (`build-app-mac.sh` on `native-mac-screen`) takes warnings for errors, `build-mac.sh` doesn't. It stopped at `app.cpp` and `apphud.cpp`; all six warnings of run 53073761192
+are put right here, one of them a real fault (opening System Settings after a refused permission). Merge `native-mac` into that branch and run the package again.
+
 **Next, found by holding what the engine asks the Mac's helper against what `mac-helper` answers. None of it is written yet:**
 1. **Files between the two are still Linux'.** `filebox.cpp` makes a `FileDrop` and `DragIn` on every system. The Mac needs `FileSend` (`drop.h`, made and tested) and the Mac's side of
    `Receive`, with its `point`, `dragHold`, `dragPath`, `dragArrived`, `asked`. `FileSend::opened()` comes before `connected()`; `drag.policy` has to reach it (`FileBox::message` leaves it out);
