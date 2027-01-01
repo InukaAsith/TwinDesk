@@ -59,6 +59,7 @@ const load = (s) => {
   store.saveSettings(s);
   const out = JSON.parse(JSON.stringify(store.loadSettings()));
   if (!Object.hasOwn(Object((s || {}).kvm || {}), 'resistancePx')) out.kvm.resistancePx = 0; // different on purpose: crosses at once (docs/native-progress.md)
+  if (!('stopFlicks' in out.kvm)) out.kvm.stopFlicks = false; // today's has none
   return out;
 };
 const first = JSON.stringify(load({}));

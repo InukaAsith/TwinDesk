@@ -35,6 +35,8 @@ UI.tab({
     const drive = UI.switch((v) => api.setKvm({ driveOther: v }), { label: I18n.t('Use here, control there') });
     const driven = UI.switch((v) => api.setKvm({ beDriven: v }), { label: I18n.t('Let it control this computer') });
     const resistance = UI.slider({ min: 0, max: 400, step: 10, format: (v) => `${v} px` }, (v) => api.setKvm({ resistancePx: v }));
+    const flicks = UI.switch((v) => api.setKvm({ stopFlicks: v }), { label: I18n.t('Stop quick flicks') }); // TwinDesk 4
+    const flicksRow = UI.row(I18n.t('Stop quick flicks'), I18n.t('A quick flick to the edge stops there. Keep pushing for a moment to cross'), [flicks]);
     const crossCooldown = UI.slider({ min: 0, max: 500, step: 10, format: (v) => (v ? `${v} ms` : I18n.t('None')) }, (v) => api.setKvm({ crossCooldownMs: v }));
     const arrivalGuard = UI.slider({ min: 0, max: 500, step: 10, format: (v) => (v ? `${v} ms` : I18n.t('None')) }, (v) => api.setKvm({ arrivalGuardMs: v }));
     const crossingModifier = UI.select([
@@ -117,6 +119,7 @@ UI.tab({
           UI.card(I18n.t('Emergency return'), [UI.row(I18n.t('Return shortcut'), I18n.t('Stops input sharing and returns the pointer if the input helper responds. Set separately on each Mac.'), [emergencyKey.el])]),
           UI.card(I18n.t('Feel'), [
         UI.row(I18n.t('Edge resistance'), I18n.t('Push a little further to cross'), [resistance]),
+        flicksRow,
         UI.row(I18n.t('Crossing cooldown'), I18n.t('After you arrive, wait this long before crossing back out the same edge (0 = off)'), [crossCooldown]),
         UI.row(I18n.t('Arrival guard'), I18n.t('Ignore accidental flicks off the edge you just came through (0 = off)'), [arrivalGuard]),
         crossingModifierRow = UI.row(I18n.t('Hold key to switch'), I18n.t('Hold this key when leaving this Mac. On return, the other computer needs a compatible version.'), [crossingModifier.el]),
@@ -161,6 +164,8 @@ UI.tab({
       drive.set(k.driveOther);
       driven.set(k.beDriven);
       resistance.set(k.resistancePx);
+      flicksRow.hidden = k.stopFlicks === undefined; // today's app doesn't have it
+      flicks.set(k.stopFlicks === true);
       crossCooldown.set(k.crossCooldownMs);
       arrivalGuard.set(k.arrivalGuardMs);
       crossingModifierRow.hidden = !!s.mesh;

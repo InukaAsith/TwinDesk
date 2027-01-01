@@ -499,7 +499,7 @@ Json settings::normalize(const Json &s, bool win) {
     {"linked", yes(kvm["linked"])}, {"linkedBy", linkedBy(kvm["linkedBy"])}, {"gestures", yes(kvm["gestures"])}, {"shakeHome", off(kvm["shakeHome"])}};
   if (!k["pcSide"]) k.set("pcSide", Json());
   if (win) k.set("shakeLevel", one(kvm["shakeLevel"], {"gentle", "normal", "firm"}, "normal"));
-  k.set("crossAnim", yes(kvm["crossAnim"])), k.set("syncPads", off(kvm["syncPads"])), k.set("hotkeySwitch", off(kvm["hotkeySwitch"])), k.set("ble", yes(kvm["ble"]));
+  k.set("crossAnim", yes(kvm["crossAnim"])), k.set("syncPads", off(kvm["syncPads"])), k.set("hotkeySwitch", off(kvm["hotkeySwitch"])), k.set("ble", yes(kvm["ble"])), k.set("stopFlicks", off(kvm["stopFlicks"]));
   o.set("kvm", k);
 
   k = Json{{"swapCtrlCmd", yes(keys["swapCtrlCmd"])}};
@@ -642,7 +642,7 @@ static const char *const kMac = R"json({"macId":null
   ,"bitrateMbps":30
   ,"streamInput":true
   ,"streamMaxHeight":1080
-  ,"kvm":{"pcSide":"right","along":null,"mouse":false,"keyboard":false,"driveOther":true,"beDriven":true,"resistancePx":0,"crossCooldownMs":250,"arrivalGuardMs":500,"arrivalGuardPx":8,"crossingModifier":"","stayFullscreen":false,"speed":1,"reverseScroll":false,"scrollSpeed":1,"linked":true,"linkedBy":{},"portalsOn":false,"portalsByPeer":{},"gestures":true,"shakeHome":false,"crossAnim":true,"syncPads":false,"ble":true,"hotkeySwitch":false}
+  ,"kvm":{"pcSide":"right","along":null,"mouse":false,"keyboard":false,"driveOther":true,"beDriven":true,"resistancePx":0,"stopFlicks":false,"crossCooldownMs":250,"arrivalGuardMs":500,"arrivalGuardPx":8,"crossingModifier":"","stayFullscreen":false,"speed":1,"reverseScroll":false,"scrollSpeed":1,"linked":true,"linkedBy":{},"portalsOn":false,"portalsByPeer":{},"gestures":true,"shakeHome":false,"crossAnim":true,"syncPads":false,"ble":true,"hotkeySwitch":false}
   ,"keys":{"swapCtrlCmd":true,"hotkey":"AltRight","lockKeys":"F14","emergencyKeys":"Control+Alt+Command+Escape","modMap":{"on":false,"keys":{}},"presets":null}
   ,"clipboard":{"enabled":false,"send":true,"receive":true,"mode":"instant","skipConcealed":true,"maxKB":256,"historySize":20,"historyPaused":false,"historyToTop":true,"images":false,"queue":true,"queueLatest":false}
   ,"ui":{"tab":"overview","setupSkipped":"","setupDone":false,"language":"","style":"glass","theme":"system","accent":"","themeAccent":"","backdrop":"","logo":"","brand":""}

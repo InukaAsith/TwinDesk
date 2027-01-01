@@ -9,9 +9,12 @@
 namespace td {
 namespace kvmpart {
 
-constexpr int kTakeMs = 1000, kSilenceMs = 2000, kSilenceBleMs = 6000, kMoveBleMs = 16, kMoveMaxMs = 16, kDwellMs = 0, kKeepaliveMs = 500, kDeadmanMs = 1500, kDoubleTapMs = 400,
+constexpr int kTakeMs = 1000, kSilenceMs = 2000, kSilenceBleMs = 6000, kMoveBleMs = 16, kMoveMaxMs = 16, kFlickMs = 150, kKeepaliveMs = 500, kDeadmanMs = 1500, kDoubleTapMs = 400,
               kToggleGapMs = 300, kRequestMs = 3000, kPortalVersion = 3;
 constexpr double kBleBacklog = 512, kIpBacklog = 64 * 1024;
+// Stop quick flicks (`stopFlicks`, off): a push has to last before it crosses, and be one: the helpers don't wait with no resistance.
+inline int dwellMs(const Json &kvm) { return kvm["stopFlicks"].is(true) ? kFlickMs : 0; }
+inline Json resistance(const Json &kvm) { return kvm["stopFlicks"].is(true) && kvm["resistancePx"].num() < 1 ? Json(1) : kvm["resistancePx"]; }
 inline const char *const kOffBle = "Cursor sharing is off over Bluetooth";
 [[maybe_unused]] inline const char *const kOs[] = {"mac", "win", "linux"}, *const kMode[] = {"home", "driving", "driven"};
 
