@@ -25,6 +25,7 @@ T.stand({
 });
 // Its path for schtasks is Linux' here.
 process.env.SystemRoot = '/w';
+const SCH = JSON.stringify(require('path').join('/w', 'System32', 'schtasks.exe')).slice(1, -1); // a PC's own slashes, when this runs on one
 const Vdd = require(FILE);
 T.clock();
 
@@ -50,7 +51,7 @@ async function step(...q) {
     const k = m[0] === 'ask' ? `${m[2]} ${m[3][0]}`.slice(0, 40) : m[0] === 'turned' ? `turned ${m[1]}: ${m[2]}` : m[0] === 'changed' && m[1].message ? m[1].message.replace(/: .*/, '') : m[0];
     seen[k] = (seen[k] || 0) + 1;
   }
-  want.push(J(w.log));
+  want.push(JSON.parse(JSON.stringify(w.log).split(SCH).join('/w/System32/schtasks.exe')));
 }
 
 // ---- the PC ----

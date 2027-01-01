@@ -205,7 +205,7 @@ async function parse([, kind, a, b, c]) {
 // ---- for real ----
 const DAY = new Date('2024-05-06T07:08:09.123Z');
 function tree(at) { // two that are the same
-  for (const d of ['MacShare/Keep/deep', 'MacShare/Empty', 'Photos/2024', 'Out']) fs.mkdirSync(path.join(at, d), { recursive: true });
+  for (const d of ['MacShare/Keep/deep', 'MacShare/Bare', 'Photos/2024', 'Out']) fs.mkdirSync(path.join(at, d), { recursive: true });
   const w = (f, b) => fs.writeFileSync(path.join(at, f), b);
   w('MacShare/a.txt', 'hello'); w('MacShare/empty', ''); w('MacShare/Keep/b.bin', Buffer.alloc(700000, 'xyz')); w(`MacShare/Keep/deep/ü & +${process.platform === 'win32' ? '' : '?'}.txt`, 'odd'); w('MacShare/.DS_Store', 'x'); w('MacShare/._a', 'x'); w('MacShare/Desktop.ini', 'x');
   w('Photos/cat.jpg', 'meow'); w('Out/secret', 'no');
@@ -287,7 +287,7 @@ async function servers() {
     same(`${method} ${url} ${JSON.stringify(headers)}`, seen(a), seen(b));
     return a;
   };
-  const PLACES = ['', 'a.txt', 'empty', 'Keep', 'Keep/b.bin', 'Keep/deep', 'Keep/deep/ü & +?.txt', 'Empty', 'way out', 'way out/secret', 'inner', 'inner/b.bin', 'broken', 'new', 'new/x', 'n2', 'Keep/n3', '..', '../Out/secret', 'Keep/../a.txt', './a.txt', '/a.txt', '//Keep//', 'a\\b', 'x\u0001', 'nowhere/at/all', 'a.txt/x', 'Photos', 'Photos/cat.jpg', 'Mac', 'MacShare', 'MacShare/a.txt'];
+  const PLACES = ['', 'a.txt', 'empty', 'Keep', 'Keep/b.bin', 'Keep/deep', 'Keep/deep/ü & +?.txt', 'Bare', 'way out', 'way out/secret', 'inner', 'inner/b.bin', 'broken', 'new', 'new/x', 'n2', 'Keep/n3', '..', '../Out/secret', 'Keep/../a.txt', './a.txt', '/a.txt', '//Keep//', 'a\\b', 'x\u0001', 'nowhere/at/all', 'a.txt/x', 'Photos', 'Photos/cat.jpg', 'Mac', 'MacShare', 'MacShare/a.txt'];
   const WIN = process.platform === 'win32';
   if (WIN) PLACES.splice(PLACES.indexOf('Keep/deep/ü & +?.txt'), 1, 'Keep/deep/ü & +.txt');
   const RANGES = ['bytes=0-3', 'bytes=2-', 'bytes=-3', 'bytes=-', 'bytes=9-', 'bytes=3-1', 'bytes=0-99999999999999999999', 'bytes=-0', 'bytes=-99999999', 'bytes=1-2,4-5', 'chars=1-2', 'bytes=300000-699999', 'bytes=99999999999999999999-'];
