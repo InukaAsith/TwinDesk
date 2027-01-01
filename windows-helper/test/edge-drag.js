@@ -29,9 +29,11 @@ async function one(multi, side, name, start, steps, hold) {
   await new Promise((r) => d.on('exit', r));
   clearTimeout(stop);
   await sleep(200);
+  const hung = /let go, (\d+) ms/.exec(said), when = (x) => parseInt(times.find((t) => t.includes(x)) || 'x', 10); // a hook that doesn't answer holds the mouse up
   const edges = events.filter((e) => e.event === 'edge'), ups = events.map((e, i) => (e.event === 'ev' && e.ev.t === 'k.mu' && e.ev.b === 0 ? i : -1)).filter((i) => i >= 0);
   const files = edges[0] && edges[0].drag ? edges[0].drag.paths.map((f) => path.win32.basename(f)).join() : '';
-  const ok = edges.length === 1 && files === 'a b.txt,c.txt' && ups.length === 1 && ups[0] > events.indexOf(edges[0]) && edges[0].side === side;
+  const ok = edges.length === 1 && files === 'a b.txt,c.txt' && ups.length === 1 && ups[0] > events.indexOf(edges[0]) && edges[0].side === side && !!hung && Number(hung[1]) < 200
+    && (hold < 400 || when('"event":"edge"') < when('hand let go')); // held there long enough: it crosses before it's let go
   if (!ok) bad++;
   console.log(`${ok ? 'PASS' : 'FAIL'} ${multi ? 'several devices' : 'one device'}, ${side}: ${name}${ok ? '' : `\n  crossed ${edges.length} (${files}), let go ${ups.length}; ${said.trim().replace(/\r?\n/g, '; ')}\n${log.split(/\r?\n/).filter((l) => /drag/.test(l)).slice(-12).map((l) => '  ' + l).join('\n')}`}`);
   if (!ok || process.env.TIMES) console.log(times.map((t) => `    ${t}`).join('\n'));
