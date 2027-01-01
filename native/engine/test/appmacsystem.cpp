@@ -5,7 +5,12 @@
 
 using namespace td;
 
-int main() {
+int main(int argc, char **) {
+#ifdef __APPLE__
+  if (argc > 1) return printf("%d\n", mac::consoleUnlocked()), 0;
+#else
+  (void)argc;
+#endif
   for (std::string line; std::getline(std::cin, line);) {
     Json c, ran = Json::List{};
     if (!Json::parse(line, c)) return 1;
