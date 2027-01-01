@@ -437,6 +437,7 @@ private:
     });
 
     FileBox::Hooks f;
+    f.arrived = [this] { if (hub_) hub_->arrived(); };
     f.device = [this](const std::string &id) {
       FileBox::Device d;
       d.session = [this, id] { return fileSession(id); };
@@ -1774,6 +1775,7 @@ private:
     h.progress = [this](const std::string &batch) { return box_->progress(batch); };
     h.stopBatch = [this](const std::string &batch) { box_->stopBatch(batch); };
     h.busy = [this] { return box_->busy(); };
+    h.recent = [this](const std::string &id) { return box_->recentOf(id); };
     AppPart p = part();
     if (several_) p.peer = [this] { return who(hubPhone_); }, p.tell = [this](const Json &m) { to(hubPhone_, m); };
     hub_ = std::make_unique<AppPhone>(p, *board_, *callwin_, noCalls_, h);
@@ -2970,6 +2972,7 @@ private:
     h.drivable = [this] { if (several_ && mesh_ && kvm_) known(); };
     h.input = [this](std::function<void()> fn) { if (kvm_) kvm_->post(std::move(fn)); };
     h.vcam = [this] { return cam_ && cam_->ready(); };
+    h.tray = [this](AppPhone::Tray::Window w) { return hub_ ? hub_->tray(std::move(w)) : std::weak_ptr<AppPhone::Tray>(); };
     h.wired = [this](const std::string &id) { return cable_ ? cable_->serialOf(id) : ""; };
     if (several_) {
       h.cable = [this](const std::string &id) { return cable_ ? cable_->cableFor(id) : Json(); };
@@ -3203,6 +3206,13 @@ private:
     o.id = device_["id"].s(), o.name = device_["name"].s(), o.fp = fp, o.port = port();
     o.ports.tcp = port(), o.ports.udp = udp_;
     o.win = kWin, o.reclaim = !several_, o.log = [this](const std::string &x) { log(x); };
+#ifdef _WIN32
+    // On a phone's hotspot that's the phone, which may not get broadcasts its own hotspot passes on.
+    o.gateways = [l = std::vector<std::string>(), at = int64_t(-1)]() mutable {
+      if (const int64_t t = int64_t(GetTickCount64()); at < 0 || t - at > 30000) at = t, l = lantype::gateways();
+      return l;
+    };
+#endif
     discovery_ = std::make_unique<Discovery>(loop_, o);
     discovery_->onChange = [this] {
       if (wake_) wake_->nearby();

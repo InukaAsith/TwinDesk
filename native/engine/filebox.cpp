@@ -62,7 +62,11 @@ FileBox::Unit &FileBox::unit(const std::string &to) {
   if (on_.relayDir) r.relayDir = [this, &u](const std::string &to, const std::string &batch) { return on_.relayDir(u.id, to, batch); };
   r.peer = u.of.peer;
   r.connected = [&u] { return u.of.session().has_value() || !u.of.peer().id.empty(); };
-  r.changed = r.recent = [this] { on_.change(); };
+  r.changed = [this] { on_.change(); };
+  r.recent = [this] {
+    on_.change();
+    if (on_.arrived) on_.arrived();
+  };
   r.batch = [this, &u](const Receive::Ended &e) {
     on_.log("[files] " + std::to_string(e.files) + " of " + std::to_string(e.count) + " came" + (e.ok ? "" : ", not all"));
     if (on_.came) on_.came(u.id, e);
@@ -267,6 +271,11 @@ std::vector<std::string> FileBox::arrived() {
   std::vector<std::string> l;
   const auto all = recent();
   for (size_t k = 0; k < all.size() && k < 40; k++) if (const Receive::Recent &r = all[k].first->recent()[size_t(all[k].second)]; r.ok && !r.path.empty()) l.push_back(r.path);
+  return l;
+}
+std::vector<std::pair<std::string, int64_t>> FileBox::recentOf(const std::string &device) {
+  std::vector<std::pair<std::string, int64_t>> l;
+  each([&](Unit &u) { for (const auto &r : u.receive->recentOf(device)) l.emplace_back(r.path, r.at); });
   return l;
 }
 void FileBox::clearRecent() {

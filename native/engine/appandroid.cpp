@@ -402,8 +402,17 @@ AppAndroid::AppAndroid(AppPart part, Hooks h, std::shared_ptr<Shared> shared) : 
   v.finger = [] { return phonelock::Finger{}; };
   v.tap = [](int, int) {}, v.power = [](int, bool) {}; // the Mac's
   v.rail = [this](int id, const Json &m) { return rail(id, m); };
-  v.ours = [](int, const std::string &) { return false; };
-  v.gone = [this](int id) { if (keeps_) keeps_->closed(id); };
+  v.ours = [this](int id, const std::string &path) {
+    const auto t = trays_.count(id) ? trays_[id].lock() : nullptr;
+    return t && t->owns(path);
+  };
+  v.gone = [this](int id) {
+    if (const auto t = trays_.find(id); t != trays_.end()) {
+      if (const auto x = t->second.lock()) x->close();
+      trays_.erase(t);
+    }
+    if (keeps_) keeps_->closed(id);
+  };
   v.files = [this](const std::vector<std::string> &l) -> std::string {
     if (l.empty()) return "";
     h_.files(l);
@@ -508,6 +517,7 @@ AppAndroid::AppAndroid(AppPart part, Hooks h, std::shared_ptr<Shared> shared) : 
 }
 
 AppAndroid::~AppAndroid() {
+  for (const auto &[id, t] : trays_) if (const auto x = t.lock()) x->close();
   views_->quit();
   code_.reset(), natives_.closeAll();
   *alive_ = false, alive_.reset();
@@ -946,7 +956,25 @@ MirrorSave &AppAndroid::keeps() {
   }
   return *keeps_;
 }
+// The strip of files to drag out of the window, made when it's first opened.
+void AppAndroid::tray(int id, const Json &m) {
+  if (!trays_.count(id)) {
+    const auto x = windows_.find(id);
+    if (!m["a"].is("open") || !h_.tray || x == windows_.end()) return;
+    AppPhone::Tray::Window w;
+    w.device = [this] { const auto p = p_.peer(); return p ? p->deviceId : std::string(); };
+    w.id = [n = x->second->page->id] { return n; };
+    w.show = [w = x->second](const Json &o) { w->send("tray", o); };
+    w.adb = [this] { return bridge_ && bridge_->ready() && !bridge_->serial().empty(); };
+    w.pull = [this](const std::string &from, const std::string &to, std::function<void(bool)> done) {
+      adb_->run({"-s", bridge_->serial(), "pull", from, to}, [done = std::move(done)](const Adb::Result &r) { done(r.code == 0); }, 10 * 60000);
+    };
+    trays_[id] = h_.tray(std::move(w));
+  }
+  if (const auto t = trays_[id].lock()) t->handle(m);
+}
 bool AppAndroid::rail(int id, const Json &m) {
+  if (m["t"].is("tray")) return tray(id, m), true;
   if (m["t"].is("shot") && m["save"].yes()) return keeps().shot64(m["png"]["$b"].s()), true;
   if (!m["t"].is("rec")) return false;
   const std::string which = js::str(m["id"]);
