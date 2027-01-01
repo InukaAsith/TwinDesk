@@ -63,6 +63,7 @@
 #include "remoteinput.h"
 #include "role.h"
 #include "screens.h"
+#include "screenset.h"
 #include "vdd_linux.h"
 #include "server.h"
 #include "settings.h"
@@ -951,8 +952,11 @@ private:
     out();
   }
   // The screens of one device, both ways. Made when it's first there and kept; "": what the pages show while nobody is.
-  Screens &screensOf(const std::string &id) {
-    auto &x = screens_[several_ ? id : ""];
+  // ch: another stream of the same device (shared/screen-ch.js).
+  static std::string stream(const std::string &id, int ch) { return ch ? id + "#" + std::to_string(ch) : id; }
+  Screens &screensOf(const std::string &id, int ch = 0) {
+    const std::string key = stream(several_ ? id : "", ch);
+    auto &x = screens_[key];
     if (x) return *x;
     Screens::Hooks s;
     s.connected = [this, id] { return bool(who(id)); };
@@ -985,6 +989,12 @@ private:
       if (m["what"].is("closed")) return void(to(id, Json{{"t", "app.close"}, {"wid", m["wid"]}}));
       if (x != macApps_.end() && x->second && m["what"].is("made")) screensOf(id).dress(x->second->dress(m, screensOf(id).screen().view()));
     };
+    if (ch) s.apps = nullptr, s.cut = nullptr; // a Mac's come out of its main one
+    s.monitor = [this](const Json &at) { return monitorAt(at); };
+    s.bounds = [this] { return monitorBounds(); };
+    s.closing = [this](const Json &at) { keepMonitor(at); };
+    s.place = [this, key](const std::string &there) { placed(key, there); };
+    if (several_) s.follows = [this, id, ch] { return !ch && firstMonitor() == id; };
     s.playing = [this] { return Json{{"on", !settings_["monitor"]["mute"].yes()}, {"volume", settings_["monitor"]["volume"]}}; };
     s.sound = playsToo_, s.soundOff = playsNoMore_;
 #ifdef __linux__
@@ -992,15 +1002,175 @@ private:
       const auto c = who(id);
       hud_->show("away", c ? Json{{"key", text}, {"vars", Json{{"name", c->name}, {"Name", c->name}}}} : Json{{"key", text}});
     };
-    s.extend = [this, id](PcScreen::Hooks &h) {
+    if (!ch) s.extend = [this, id](PcScreen::Hooks &h) {
       vdd_->join(h);
       h.needDriver = [this] { open("pc-mac"); }; // the Share screen tab, where Install is
       if (several_) h.extendFree = [this, id] { return extendFree(id); };
     };
 #endif
-    x = std::make_unique<Screens>(loop_, screenProgram_, s);
+    x = std::make_unique<Screens>(loop_, screenProgram_, s, several_ ? Screens::Which{ch, device_["id"].s()} : Screens::Which{-1, ""});
     return *x;
   }
+  Screens *streamOf(const std::string &id, int ch) { // if it's there
+    const auto x = screens_.find(stream(id, ch));
+    return x == screens_.end() ? nullptr : x->second.get();
+  }
+  template <class F> void streams(const std::string &id, F fn) { // a device's, the main one first
+    fn(screensOf(id));
+    if (several_) for (int ch = 1; ch <= ScreenSet::kMore; ch++) if (Screens *x = streamOf(id, ch)) fn(*x);
+  }
+  // More screens of one computer, each a window of its own: made when the first one starts and kept for the next time.
+  void screenSaid(const std::string &id, const Json &m, const void *ws) {
+    const bool state = m["t"].is("screen.state"), on = m["on"].yes();
+    if (!several_ || !js::truthy(m["ch"])) {
+      screensOf(id).message(m, ws);
+      return several_ && state && on ? follow(id, m) : void();
+    }
+    const int ch = m["ch"].i();
+    if (!m["ch"].is(ch) || ch < 1 || ch > ScreenSet::kMore) return;
+    Screens *x = streamOf(id, ch);
+    if (!x && !(state && on)) return;
+    if (!x) x = &screensOf(id, ch);
+    x->message(m, ws);
+    if (!state) return;
+    if (on && !x->shown()) x->screen().open();
+    else if (!on) x->hide();
+  }
+  // Monitor 2 per device (#256, shared/screen-viewers.js). The first one stays with its device while it's open, and is the
+  // selected one's again once it's closed; "": that one has a window of its own.
+  bool showing(const std::string &id) const {
+    const auto x = screens_.find(id);
+    return x != screens_.end() && x->second->shown();
+  }
+  const std::string &firstMonitor() const {
+    if (first_.empty() || !showing(first_)) {
+      const std::string id = mesh_ ? mesh_->hub().selectedId() : "";
+      first_ = showing(id) ? "" : id;
+    }
+    return first_;
+  }
+  // The first Monitor 2 open and showing nothing goes to a device that starts sharing: a PC driving this one shared its Extend
+  // screen while another device was selected, and nothing came.
+  void follow(const std::string &from, const Json &m) {
+    const std::string first = firstMonitor();
+    if (from == first || !showing(first) || screensOf(first).screen().view()["state"].is("on") || showing(from)) return;
+    if (m["by"] && !m["by"].is(device_["id"].s())) return; // another computer asked it to: it watches it, not us
+    log("[screen] Monitor 2 follows " + from + ": it shares its screen");
+    mesh_->hub().select(from);
+    screensOf(first).hide(), first_ = from;
+    screensOf(from).screen().open();
+  }
+  // The page's device's Monitor 2, else the first one.
+  const std::string &monitorOf() const {
+    static const std::string kOne;
+    if (!several_ || !mesh_) return kOne;
+    const std::string &id = mesh_->hub().selectedId(), &first = firstMonitor();
+    return first.empty() || showing(id) ? id : first;
+  }
+  Screens &monitor2() { return screensOf(monitorOf()); }
+
+  // ---- where its window is: our monitors as the pages count them, against the system's pixels ----
+
+  Json monitorAt(const Json &at) const { // the one with most of it, or the main one
+    const Json *best = nullptr;
+    double most = 0;
+    for (const Json &d : sys_["displays"].list()) {
+      const Json &n = d["native"];
+      const double w = std::min(at["x"].num() + at["w"].num(), n["x"].num() + n["width"].num()) - std::max(at["x"].num(), n["x"].num());
+      const double h = std::min(at["y"].num() + at["h"].num(), n["y"].num() + n["height"].num()) - std::max(at["y"].num(), n["y"].num());
+      if (w > 0 && h > 0 && w * h > most) most = w * h, best = &d;
+      else if (!best && d["primary"].yes()) best = &d;
+    }
+    if (!best) return {};
+    const Json &n = (*best)["native"], &b = (*best)["bounds"];
+    return Json{{"w", b["width"]}, {"h", b["height"]}, {"width", n["width"]}, {"height", n["height"]}, {"scale", (*best)["scaleFactor"]}, {"native", n}, {"bounds", b}};
+  }
+  Json monitorBounds() const { // settings.windows.monitor, in points, as today's app keeps it
+    const Json &b = settings_["windows"]["monitor"], main = monitorAt(Json());
+    if (!main) return {};
+    const double w = b["width"].num(1280), h = b["height"].num(720);
+    if (b["x"].kind() == Json::Number && b["y"].kind() == Json::Number)
+      for (const Json &d : sys_["displays"].list()) {
+        const Json &p = d["bounds"], &n = d["native"];
+        const double x = b["x"].num() + w / 2, y = b["y"].num() + h / 2, k = d["scaleFactor"].num(1);
+        if (x < p["x"].num() || y < p["y"].num() || x >= p["x"].num() + p["width"].num() || y >= p["y"].num() + p["height"].num()) continue;
+        return Json{{"x", std::round(n["x"].num() + (b["x"].num() - p["x"].num()) * k)}, {"y", std::round(n["y"].num() + (b["y"].num() - p["y"].num()) * k)}, {"w", std::round(w * k)}, {"h", std::round(h * k)}};
+      }
+    const Json &n = main["native"];
+    const double k = main["scale"].num(1), pw = std::round(w * k), ph = std::round(h * k);
+    return Json{{"x", std::round(n["x"].num() + (n["width"].num() - pw) / 2)}, {"y", std::round(n["y"].num() + (n["height"].num() - ph) / 2)}, {"w", pw}, {"h", ph}};
+  }
+  void keepMonitor(const Json &at) {
+    const Json m = monitorAt(at);
+    if (!m || at["w"].num() < 1) return;
+    const double k = m["scale"].num(1);
+    const Json &n = m["native"], &b = m["bounds"];
+    settings_.ref("windows").set("monitor", Json{{"x", std::round(b["x"].num() + (at["x"].num() - n["x"].num()) / k)}, {"y", std::round(b["y"].num() + (at["y"].num() - n["y"].num()) / k)},
+      {"width", std::round(at["w"].num() / k)}, {"height", std::round(at["h"].num() / k)}});
+    save();
+  }
+  // shared/screen-place.js: a window whose device put it on one of our monitors fills it; two or more share it in a grid. One
+  // whose place goes keeps where it is.
+  void placed(const std::string &key, std::string there) {
+    const auto x = screens_.find(key);
+    if (x == screens_.end() || !x->second || !x->second->there()) there.clear();
+    const auto was = std::find_if(placed_.begin(), placed_.end(), [&](const auto &p) { return p.first == key; });
+    const std::string before = was == placed_.end() ? "" : was->second;
+    if (before == there) return;
+    if (there.empty()) placed_.erase(was);
+    else if (was != placed_.end()) was->second = there;
+    else placed_.push_back({key, there});
+    if (!before.empty()) layOut(before);
+    if (!there.empty()) layOut(there);
+  }
+  void layOut(const std::string &there) {
+    for (const Json &d : sys_["displays"].list()) {
+      if (js::str(d["id"]) != there) continue;
+      std::vector<Screens *> here;
+      for (const auto &[key, p] : placed_) if (p == there) here.push_back(screens_[key].get());
+      const Json &n = d["native"];
+      for (size_t k = 0; k < here.size(); k++) here[k]->cell(n["x"].num() + n["width"].num() / 2, n["y"].num() + n["height"].num() / 2, int(k), int(here.size()));
+    }
+  }
+
+  // ---- this computer's screen to several devices (screenset.h) ----
+
+  static bool wayland() {
+#ifdef __linux__
+    const char *type = getenv("XDG_SESSION_TYPE");
+    return type && std::string_view(type) == "wayland";
+#else
+    return false;
+#endif
+  }
+
+  void screenSet() {
+    ScreenSet::Hooks h;
+    h.connected = [this] { return ids(); };
+    h.selected = [this] { return mesh_->hub().selectedId(); };
+    h.device = [this](const std::string &id) { const auto c = who(id); return Json{{"name", c ? c->name : ""}, {"os", c ? c->os : ""}}; };
+    h.displays = [this] { return shareable(); };
+    h.unit = [this](const std::string &id, int ch) -> ScreenUnit & { return screensOf(id, ch).pcScreen(); };
+    h.change = [this] { push(); };
+    set_ = std::make_unique<ScreenSet>(std::move(h));
+  }
+  // PcScreen.displayModel: our monitors in pixels, the main one's corner at 0, by the capture's own names.
+  Json shareable() const {
+    const auto any = screens_.empty() ? nullptr : screens_.begin()->second.get();
+    if (!any) return Json(Json::List{});
+    const auto &all = any->displays();
+    double ox = 0, oy = 0;
+    for (const auto &d : all) if (d.primary) { const ScreenRect r = PcScreen::screenRect(d, wayland()); ox = r.x, oy = r.y; break; }
+    Json l = Json::List{};
+    for (const auto &d : all) {
+      const ScreenRect r = PcScreen::screenRect(d, wayland());
+      const Json m = monitorAt(Json{{"x", r.x}, {"y", r.y}, {"w", r.w}, {"h", r.h}});
+      l.push(Json{{"id", d.id}, {"name", !d.label.empty() ? d.label : d.internal ? "Built-in screen" : "Monitor " + std::to_string(l.list().size() + 1)}, {"x", r.x - ox}, {"y", r.y - oy}, {"w", r.w}, {"h", r.h}, {"scale", m ? m["scale"] : Json(1)}, {"primary", d.primary}});
+    }
+    return normalizeDisplays(l);
+  }
+  // Whom the tray's and the page's Mode act on.
+  PcScreen &sharing() { return screensOf(set_ ? set_->active() : "").pcScreen(); }
 #ifdef __linux__
   // May this device go on Extend? One that left gives the virtual display up here; it stays on, and this one takes it over.
   bool extendFree(const std::string &id) {
@@ -1060,7 +1230,7 @@ private:
   }
 #endif
   const Screens *screensNow() const {
-    const auto x = screens_.find(several_ && mesh_ ? mesh_->hub().selectedId() : "");
+    const auto x = screens_.find(monitorOf());
     const auto y = x == screens_.end() ? screens_.find("") : x;
     return y == screens_.end() ? nullptr : y->second.get();
   }
@@ -1160,6 +1330,7 @@ private:
     h.transport = [this](const std::string &id) { moved(id); };
     h.message = [this](const std::string &id, const Json &m, const void *sock) { message(m, sock, id); };
     mesh_ = std::make_unique<AppSeveral>(loop_, *quiet_, store_, std::move(o), std::move(h));
+    screenSet();
   }
   void arrived(const Peer &c, bool mesh, LanePtr lane) {
     const std::string id = c.deviceId;
@@ -1174,7 +1345,8 @@ private:
     const uint32_t padLane = p.lane ? p.lane->id() : 0;
     kvm_->up(std::move(p));
     if (discovery_) discovery_->wantProbes = false;
-    screensOf(id).welcome(), clipAll_->welcome(id);
+    if (set_) set_->came(id);
+    streams(id, [](Screens &x) { x.welcome(); }), clipAll_->welcome(id);
     soundAll_->added(id);
     if (Sound *x = soundAll_->of(id)) x->welcome();
     box_->connected(id), refused_.clear(), fclip_->connected(true), notifs_->welcome(id), hud_->session(true), hand_->welcome(id);
@@ -1224,7 +1396,8 @@ private:
     if (const auto d = decks_.find(id); d != decks_.end() && d->second) d->second->closed();
     if (inputFrom_ == id || !any) input_->release();
     if (pcApps_) pcApps_->closed(id); // its windows' pictures end before what sends them
-    screensOf(id).closed(), clipAll_->closed(id);
+    streams(id, [](Screens &x) { x.closed(); }), clipAll_->closed(id);
+    if (set_ && !who(id)) set_->gone(id);
     if (settings_["pcScreen"]["stopOnDrop"].yes()) loop_.after(0, [this, id] { stopGone(id); });
     if (Sound *x = soundAll_->of(id)) x->closed(name);
     soundAll_->removed(), box_->closed(id), fclip_->closed(id), fclip_->connected(any);
@@ -1365,11 +1538,11 @@ private:
     n.bluetoothOff = [this] { if (guard_) guard_->bluetoothOff(); };
     n.wifiDown = [this] { if (guard_) guard_->wifiDown(); };
     n.apps = [this] { return peerApps_ && peerApps_->open() > 0; };
-    n.watching = [this] { return screens().screen().watching(); };
+    n.watching = [this] { return monitor2().screen().watching(); };
     n.folders = [this] { return tools_ && tools_->foldersHold(); };
-    n.sharing = [this] { return !screens().view()["share"]["mode"].is("off"); };
-    n.policy = [this] { screens().screen().policy(); };
-    n.stopSharing = [this] { screens().pcScreen().setMode("off"); };
+    n.sharing = [this] { return sharing().mode() != "off"; };
+    n.policy = [this] { monitor2().screen().policy(); };
+    n.stopSharing = [this] { sharing().setMode("off"); };
     n.inputOver = [this](bool ble) { if (!several_) kvm_->one([ble](Kvm &k) { k.inputOver(ble); }); };
     n.seal = [this](const std::string &x) { return safe().keep(x); };
     n.unseal = [this](const std::string &x) { return safe().unkeep(x); };
@@ -1531,7 +1704,7 @@ private:
     if (from && t == "kvm.take") takenAt_ = loop_.now(), takenBy_ = id;
     if (from && t == "kvm.home" && x["drag"]["count"] && kvm_->seen().mode == MeshKvm::Driving) box_->expectHome(id); // its files are next
     if (!from || box_->message(x, id) || remote_->message(x, *from)) return;
-    if (Screens::ours(x)) screensOf(id).message(x, sock);
+    if (Screens::ours(x)) screenSaid(id, x, sock);
     else if (t.rfind("audio.", 0) == 0) { if (Sound *s = sound_ ? sound_.get() : soundAll_->of(id)) s->message(x); }
     else if (t.rfind("kvm.", 0) == 0 || t.rfind("k.", 0) == 0 || t == "drag.policy" || (several_ && (t == "layout" || t == "layout.displays"))) kvm_->message(x, from->deviceId);
     else if (t == "clip" || t.rfind("clip.", 0) == 0) clip_ ? clip_->message(x) : clipAll_->message(id, x, sock);
@@ -1550,7 +1723,7 @@ private:
     if (c && several_) kvm_->mesh([&](MeshKvm &k, LayoutSync &) { k.transport(id, c->ble); });
     else if (c) kvm_->one([&](Kvm &k) { k.transport(c->ble); });
     if (AppAndroid *const a = droidOf(id)) a->transport();
-    screensOf(id).transport();
+    streams(id, [](Screens &x) { x.transport(); });
     if (drive_ && c) drive_->moved(c->deviceId);
     if (tools_ && c) tools_->transport(c->deviceId);
     if (!several_ || id == mesh_->hub().selectedId()) near_->transport();
@@ -2581,6 +2754,7 @@ private:
     macApps_.clear(), macDisk_.reset();
     wake_.reset(), plays_.reset(), peerApps_.reset(), managers_.reset(), sysApps_.reset();
     if (pcApps_) pcApps_->shutdown(); // moved windows come back while the helper's there
+    eachScreens([](Screens &x) { x.keep(); });
     if (kvm_) { // the pointer comes home first, and the other device hears of it
       const int late = loop_.after(1500, [this] { loop_.stop(); });
       kvm_->shutdown([this] { loop_.stop(); });
@@ -2732,9 +2906,12 @@ private:
     if (updates_) o.set("updates", updates_->view());
     if (const Screens *screens = screensNow()) {
       const Json v = screens->view();
-      Json p = over(over(settings_["pcScreen"], base_["pcScreen"]), v["share"]);
+      const Screens *to = set_ ? const_cast<App *>(this)->streamOf(set_->active(), 0) : screens;
+      const Json mine = to && to != screens ? to->view() : v; // Share screen's own: the device it acts on
+      Json p = over(over(settings_["pcScreen"], base_["pcScreen"]), mine["share"]);
+      if (set_) p = over(p, set_->view());
       p.set("own", true);
-      if (v["out"]) p.set("stats", v["out"]);
+      if (mine["out"]) p.set("stats", mine["out"]);
 #ifdef __linux__
       p.set("vdd", vdd_->view());
 #endif
@@ -3041,6 +3218,10 @@ private:
     const Json a = plain(args.at(0));
     if (name == "getState") return state();
     if (name == "win:isMaximized") return maximized_;
+    if (name == "setPcScreenTarget" && set_) {
+      const Json done = a.kind() == Json::String && args.at(1).kind() == Json::Object ? set_->setTarget(a.s(), args.at(1)) : Json();
+      return push(), done;
+    }
     if (name == "setMulti") return AppSeveral::on(store_) != a.yes() ? AppSeveral::turn(store_, a.yes()), again_ = true, loop_.stop(), Json(true) : Json(false);
     if (guard_ && before(name, a)) guard_->reset();
     if (Json r; guard_ && guard_->call(name, args, r)) return r;
@@ -3084,7 +3265,7 @@ private:
       else if (d) expect(a.s()), discovery_->invite(d["address"].s());
     } else if (name == "qrPair") return qrPair();
     else if (name == "setPcScreen") turn("pcScreen", a);
-    else if (name == "setPcScreenMode") screens().pcScreen().setMode(a.s()), push();
+    else if (name == "setPcScreenMode") sharing().setMode(a.s()), push();
 #ifdef __linux__
     else if (name == "installVdd") vdd_->install();
     else if (name == "removeVdd") vdd_->remove();
@@ -3092,7 +3273,7 @@ private:
     else if (name == "openMonitor") screens().screen().open(), push();
     else if (name == "remoteScreen") {
       const Json &on = a["share"];
-      screens().screen().control(on.kind() == Json::Bool ? std::optional<bool>(on.yes()) : std::nullopt, a["mode"].s()), push();
+      monitor2().screen().control(on.kind() == Json::Bool ? std::optional<bool>(on.yes()) : std::nullopt, a["mode"].s()), push();
     }
     else if (name == "setMonitor") turn("monitor", a);
     else if (name == "setAudio") turn("audio", a);
@@ -3387,7 +3568,7 @@ private:
       const KvmInput::Seen &k = kvm_->seen();
       f.set("mode", k.mode == MeshKvm::Driving ? "driving" : k.mode == MeshKvm::Driven ? "driven" : "home");
       f.set("linked", k.linked), f.set("paused", k.paused), f.set("locked", k.locked), f.set("me", device_["name"]);
-      f.set("watching", screensNow() && screens().screen().watching()), f.set("moved", pcApps_ ? int(pcApps_->moved()) : 0), f.set("rezume", rezume_ ? rezume_->tray() : Json());
+      f.set("watching", screensNow() && monitor2().screen().watching()), f.set("moved", pcApps_ ? int(pcApps_->moved()) : 0), f.set("rezume", rezume_ ? rezume_->tray() : Json());
       return f;
     };
     h.act = [this](const Json &what) { clicked(what); };
@@ -3400,7 +3581,7 @@ private:
   void clicked(const Json &what) { // in its menu: tray.h says what may come
     const std::string &w = what.at(0).s();
     const Json &a = what.at(1);
-    const auto share = [&](auto fn) { fn(screens().pcScreen()); };
+    const auto share = [&](auto fn) { fn(sharing()); };
     if (w == "open") open();
     else if (w == "quit") loop_.stop();
     else if (w == "go") open(a.s());
@@ -3411,7 +3592,7 @@ private:
     else if (w == "share") share([&](auto &x) { x.setMode(a.yes() ? "last" : "off"); });
     else if (w == "extend") share([&](auto &x) { a.yes() ? x.extend() : x.setMode("off"); });
     else if (w == "mirror") share([&](auto &x) { x.setMode(a.yes() ? "mirror" : "off"); });
-    else if (w == "receive") a.yes() ? screens().screen().open() : screens().screen().close();
+    else if (w == "receive") a.yes() ? monitor2().screen().open() : monitor2().screen().close();
     else if (w == "look") discovery_ ? discovery_->probe() : void();
     else if (w == "connect") connect();
     else if (w == "disconnect") guard_->cancel(), disconnect();
@@ -3494,6 +3675,9 @@ private:
   std::function<void()> playsNoMore_;
 #ifdef __linux__
   std::unique_ptr<Vdd> vdd_; // Extend's
+  std::unique_ptr<ScreenSet> set_; // with several devices
+  mutable std::string first_; // whose screen the first Monitor 2 shows
+  std::vector<std::pair<std::string, std::string>> placed_; // screens_' key, and our monitor
   bool webExtends_ = false;  // it's a web device's
 #endif
   std::map<std::string, std::unique_ptr<Screens>> screens_; // by device; one at a time: ""

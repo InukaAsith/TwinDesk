@@ -4,6 +4,7 @@
 #pragma once
 #include "json.h"
 #include "loop.h"
+#include "screenset.h"
 #include <map>
 #include <memory>
 #include <optional>
@@ -20,7 +21,7 @@ struct ScreenRect {
   double x = 0, y = 0, w = 0, h = 0;
 };
 
-class PcScreen {
+class PcScreen final : public ScreenUnit {
 public:
   struct Config { // settings.pcScreen, and steady: settings.monitor.pacing
     std::string monitor, extendSize = "mac";
@@ -74,7 +75,7 @@ public:
   };
 
   PcScreen(Clock &clock, Hooks hooks, std::shared_ptr<Picked> picked, bool wayland, int channel = -1); // channel: a stream of multi-device
-  ~PcScreen();
+  ~PcScreen() override;
   PcScreen(const PcScreen &) = delete;
   PcScreen &operator=(const PcScreen &) = delete;
 
@@ -89,18 +90,25 @@ public:
   void displaysChanged() { apply(); } // the way there changed too
   void awake(); // unlocked, or back from sleep
 
-  void setMode(std::string mode); // off, mirror, extend, last
+  void setMode(std::string mode) override; // off, mirror, extend, last
   void sizeExtend();
   void giveUp() { mode_ = "off"; } // its device left: the virtual display goes to another one as it is
-  bool busy() const { return busy_; }
+  bool busy() const override { return busy_; }
   void apply();
-  void sendState();
+  void sendState() override;
   void applyInput();
   Json monitors() const;
   void shutdown();
-  void place(const std::string &monitor, const std::string &there) { monitorId_ = monitor, place_ = there; } // the sharing map
+  void place(const std::string &monitor, const std::string &there) override { monitorId_ = monitor, place_ = there; } // the sharing map
+  void place(const std::string &there) override { place_ = there; }
+  void fail(const std::string &error) override { status_.error = error; }
 
-  const std::string &mode() const { return mode_; }
+  const std::string &mode() const override { return mode_; }
+  std::string monitor() const override { return monitorId_; }
+  std::string placed() const override { return place_; }
+  bool takesMore() const override { return mac_.multi && *mac_.multi; }
+  bool watched() const override { return mac_.accept; }
+  std::pair<std::string, std::string> how() const override { return {status_.status, status_.error}; }
   int session() const { return sending_ ? sending_->session : 0; }
   Json view() const;
   static ScreenRect screenRect(const ScreenDisplay &d, bool wayland);

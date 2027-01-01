@@ -81,11 +81,13 @@ void Screen::policy() {
   // on (else the main one) in points, as the Mac sends it, so text is the size it is here; a
   // portrait monitor gives a portrait screen. Sent again when that size changes.
   const auto size = on_.size();
-  const std::string key = std::to_string(size.first) + "x" + std::to_string(size.second);
+  const auto full = on_.full ? on_.full() : std::nullopt;
+  const std::string key = std::to_string(size.first) + "x" + std::to_string(size.second) + (full ? " " + std::to_string(full->width) + "x" + std::to_string(full->height) : "");
   if (accept == sentAccept_ && key == sentSize_) return;
   sentAccept_ = accept, sentSize_ = key;
   Json m{{"t", "screen.policy"}, {"accept", accept}};
   if (size.first > 0) m.set("width", size.first), m.set("height", size.second); // 0: not known yet
+  if (full) m.set("full", Json{{"width", full->width}, {"height", full->height}, {"scale", full->scale}});
   if (multi_) m.set("multi", true); // Multi-device opens a window per extra stream
   on_.send(m);
   on_.change();
@@ -122,7 +124,7 @@ void Screen::onState(const Json &m) {
   // was this computer that asked (by), or the sharer's own menu (no by).
   const Window w = on_.window();
   const bool ours = !m["by"] || selfId_.empty() || m["by"].is(selfId_);
-  if (r.on && was && !was->on && !(w.there && w.shown) && ours) open();
+  if (r.on && was && !was->on && !(w.there && w.shown) && ours && (!on_.follows || on_.follows())) open();
 }
 
 void Screen::onInfo(const std::string &name, int width, int height, const std::string &peer) {
