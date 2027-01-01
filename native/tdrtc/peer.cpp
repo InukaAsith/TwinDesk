@@ -212,6 +212,7 @@ bool Peer::remote(const Description &d) {
       auto x = std::make_shared<Assembler::Frame>(std::move(f));
       later([this, k, x] { if (onFrame) onFrame(int(k), std::move(*x)); });
     };
+    a->atOnce = soundAtOnce;
     a->onLost = [this, k] { wantKey(tracks_[k]); };
   }
   auto l = d.candidates;

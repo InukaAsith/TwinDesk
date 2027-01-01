@@ -44,6 +44,7 @@ class PhoneSound(core: Core) : Feature(core) {
     override fun onClosed() = want(false)
 
     override fun onMessage(t: String, m: org.json.JSONObject): Boolean {
+        if (t == Proto.T.PHONE_SOUND_LANE) { SoundService.running?.joined(m.optInt("port")); return true }
         if (t != Proto.T.PHONE_SOUND_WANT) return false
         want(m.optBoolean("on"))
         return true
@@ -146,6 +147,10 @@ class SoundService : Service() {
     private var screen: ScreenStreamer? = null
     private lateinit var core: Core
 
+    private var lane: LaneSay? = null
+
+    fun joined(port: Int) { lane?.joined(port) }
+
     val soundOn get() = capturing
     val screenOn get() = screen?.running == true
 
@@ -236,22 +241,35 @@ class SoundService : Service() {
             }
         }.getOrNull()
         codec = if (codecs != null) "opus" else "pcm"
+        lane = LaneSay(core).also { it.open() }
         r.startRecording()
         capturing = true
         Quiet.hush(core)
         thread = Thread({ loop(r) }, "td-sound").apply { start() }
     }
 
+    // In pieces of 5 ms: by the sound lane as they come, else four together over the session.
     private fun loop(r: AudioRecord) {
+        android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_URGENT_AUDIO)
         val pcm = ByteArray(FRAME * 4)
+        val piece = java.nio.ByteBuffer.allocateDirect(FRAME).order(java.nio.ByteOrder.nativeOrder())
+        val wifi = WifiFast(this).also { it.hold(true) }
+        try { pieces(r, pcm, piece) } finally { wifi.hold(false) }
+    }
+
+    private fun pieces(r: AudioRecord, pcm: ByteArray, piece: java.nio.ByteBuffer) {
         val info = MediaCodec.BufferInfo()
         val out = JSONArray()
         var batched = 0
         while (capturing) {
             var n = 0
             while (n < pcm.size && capturing) {
-                val k = r.read(pcm, n, pcm.size - n)
+                piece.clear()
+                val k = r.read(piece, minOf(piece.capacity(), pcm.size - n)) // waits for it
                 if (k <= 0) { if (k < 0) capturing = false; break }
+                if (lane?.push(piece, k) == true) { n = 0; batched = 0; while (out.length() > 0) out.remove(0); continue }
+                piece.position(0)
+                piece.get(pcm, n, k)
                 n += k
             }
             if (n < pcm.size) continue
@@ -287,6 +305,7 @@ class SoundService : Service() {
         capturing = false
         runCatching { thread?.join(500) }
         thread = null
+        lane?.close(); lane = null
         runCatching { record?.stop() }
         runCatching { record?.release() }
         runCatching { codecs?.stop() }

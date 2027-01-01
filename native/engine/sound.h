@@ -33,6 +33,7 @@ public:
     std::function<bool()> sends; // … whether this one's sound goes to it (soundmesh.h), instead of the Send switch
     std::function<bool()> carried; // the Mac: its sound goes with its screen now, so not here too; apply() when that changes
     std::function<Json()> ice; // a phone on the USB cable (or over Tailscale): WebRTC through its relay
+    std::function<std::string()> at; // the other device's address, where UDP gets to it: the sound lane (docs/protocol.md). "": not
     std::function<void(const std::string &)> log;
   };
   explicit Sound(Hooks h);
@@ -56,6 +57,10 @@ private:
   void log(std::initializer_list<std::string> a);
   void stopSend(bool tell);
   void toWin(const Json &m);
+  Json placed(Json m) { // with where it is
+    if (const std::string a = on_.at ? on_.at() : ""; !a.empty() || m.has("at")) m.set("at", a); // never the other one's word
+    return m;
+  }
   Json ice() { return on_.ice ? on_.ice() : Json(); }
 
   const Hooks on_;

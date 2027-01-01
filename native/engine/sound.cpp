@@ -44,12 +44,12 @@ void Sound::message(const Json &m) {
     accepts_ = accept;
     apply();
   } else if (t.is("audio.offer")) {
-    const bool take = dir.is("m2w") && on("receive") && m["sdp"].kind() == Json::String;
+    const bool take = dir.is("m2w") && on("receive") && (m["sdp"].kind() == Json::String || m.has("lane"));
     log({"offer from", who(), "dir", said(m, "dir"), "session", said(m, "session"), take ? "answering" : "ignored (Play is off for it)"});
     if (!take) return;
     Json x = m;
     x.set("ice", ice());
-    toWin(x);
+    toWin(placed(std::move(x)));
   } else if (t.is("audio.answer")) {
     const bool take = dir.is("w2m") && sending_ && m["session"].is(sending_);
     log({"answer from", who(), "session", said(m, "session"), take ? "" : "(not ours: ignored)"});
@@ -123,7 +123,7 @@ void Sound::apply() {
       if (ok) {
         if (sending_ != me) return on_.release();
         loop_ = true;
-        return toWin(Json{{"t", "start-send"}, {"session", me}, {"label", said}, {"ice", ice()}});
+        return toWin(placed(Json{{"t", "start-send"}, {"session", me}, {"label", said}, {"ice", ice()}}));
       }
       if (sending_ != me) return;
       log({"capture failed:", said});

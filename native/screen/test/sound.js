@@ -101,7 +101,7 @@ async function run() {
       if (own && !l.startsWith('@')) return;
       const m = JSON.parse(own ? l.slice(1) : l);
       delete m.id;
-      if (m.ready) { s.tell({ t: 'route', outs: audio.route || null, sync: 0, volume: 1, buffer: 0 }); if (audio.send) s.tell({ t: 'start-send', session: 1, label: 'TwinDesk-Sound' }); else hear({ t: 'audio.policy', accept: true }); }
+      if (m.ready) { s.tell({ t: 'route', outs: audio.route || null, sync: 0, volume: 1, buffer: 0 }); if (audio.send) s.tell({ t: 'start-send', session: 1, label: 'TwinDesk-Sound', ...(audio.at ? { at: audio.at } : {}) }); else hear({ t: 'audio.policy', accept: true }); }
       else if (m.view || m.info) s.state = m.view || m;
       else hear(m);
     });
@@ -109,8 +109,10 @@ async function run() {
   }
   const swap = (m) => (m.dir ? { ...m, dir: m.dir === 'm2w' ? 'w2m' : 'm2w' } : m); // one hosts the session (shared/protocol.js swapRole)
 
-  async function pair(from, to) {
-    const name = `${from} → ${to}`, a = await computer(`a-${from}-${to}`), b = await computer(`b-${from}-${to}`);
+  // at: where each says the other is, for the sound lane (soundlane.h); nobody is at 198.51.100.1, so there it's WebRTC after all.
+  async function pair(from, to, how = '', at = '') {
+    const name = `${from} → ${to}${how && `, ${how}`}`, a = await computer(`a-${from}-${to}-${how.length}`), b = await computer(`b-${from}-${to}-${how.length}`);
+    let lane = false;
     if (from === 'C++') { // engine/loopback.cpp's part: what the apps play, and nothing of ours
       a.pactl('load-module', 'module-null-sink', 'sink_name=twindesk_cap', 'sink_properties=device.description=TwinDesk-Capture', 'rate=48000');
       a.pactl('load-module', 'module-remap-source', 'master=twindesk_cap.monitor', 'source_name=twindesk_sound', 'source_properties=device.description=TwinDesk-Sound');
@@ -118,8 +120,8 @@ async function run() {
     }
     let A, B;
     const wait = []; // said before the other was there
-    A = side(from, a, { send: true, receive: false, volume: 1 }, (m) => (B ? B.tell(swap(m)) : wait.push(m)));
-    B = side(to, b, { send: false, receive: true, volume: 1 }, (m) => { if (m.t !== 'audio.policy' || from === 'today') A.tell(swap(m)); });
+    A = side(from, a, { send: true, receive: false, volume: 1, at }, (m) => { if (at && m.t === 'audio.offer') m.at = at, how.startsWith('as a phone') && delete m.sdp; if (B) B.tell(swap(m)); else wait.push(m); });
+    B = side(to, b, { send: false, receive: true, volume: 1 }, (m) => { lane = lane || (m.t === 'audio.answer' && m.lane === true); if (m.t !== 'audio.policy' || from === 'today') A.tell(swap(m)); });
     for (const m of wait) B.tell(swap(m));
     if (to === 'C++' && from === 'today') await sleep(2500), A.tell({ t: 'audio.policy', accept: true });
     const t = tone(a.env);
@@ -134,13 +136,13 @@ async function run() {
     const says = B.state.info ? B.state.info.lat : B.state.local && B.state.local.lat;
     A.stop(); B.stop();
     await Promise.all([A.gone, B.gone]);
-    const ok = y.secs > 7 && says > 0 && says < 150 && Math.abs(y.level - (y.mono ? 0.15 : 0.3)) < 0.03 && y.mono === (to === 'today') && y.off < (to === 'today' ? 0.05 : 0.01) && late.length >= 5;
+    const ok = y.secs > 7 && says > 0 && says < 150 && Math.abs(y.level - (y.mono ? 0.15 : 0.3)) < 0.03 && y.mono === (to === 'today') && y.off < (to === 'today' ? 0.05 : 0.01) && late.length >= 5 && lane === how.endsWith('by the lane');
     return { ok, ms, name, text: `${ok ? 'ok  ' : 'FAIL'} ${name}: level ${y.level.toFixed(3)} of 0.3${y.mono ? ' (both channels in one)' : ''}, off ${(y.off * 100).toFixed(2)}% (as played: ${(x.off * 100).toFixed(2)}%), late ${ms === undefined ? '?' : ms.toFixed(0)} ms, says ${says} ms` };
   }
 
-  const pairs = [['C++', 'C++'], ...(electron ? [['today', 'C++'], ['C++', 'today'], ['today', 'today']] : [])];
+  const pairs = [['C++', 'C++'], ['C++', 'C++', 'by the lane', '127.0.0.1'], ['C++', 'C++', 'as a phone’s, by the lane', '127.0.0.1'], ['C++', 'C++', 'no way for the lane', '198.51.100.1'], ...(electron ? [['today', 'C++'], ['C++', 'today'], ['today', 'today']] : [])];
   const done = [];
-  for (let k = 0; k < pairs.length; k += 2) done.push(...await Promise.all(pairs.slice(k, k + 2).map((p) => pair(...p).catch((e) => ({ ok: false, text: `FAIL ${p.join(' → ')}: ${e.message}` }))))); // more at once, and what's measured is the computer
+  for (let k = 0; k < pairs.length; k += 2) done.push(...await Promise.all(pairs.slice(k, k + 2).map((p) => pair(...p).catch((e) => ({ ok: false, text: `FAIL ${p.slice(0, 3).join(' → ')}: ${e.message}` }))))); // more at once, and what's measured is the computer
   for (const d of done) console.log(d.text);
   return done.some((d) => !d.ok);
 }

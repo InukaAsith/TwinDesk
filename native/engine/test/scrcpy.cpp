@@ -107,6 +107,10 @@ int main() {
       h.relays = {dir + "/vendor/twindesk-relay.jar"};
       // The phone's own TwinDesk (scrcpyown.js): what came over TdStream is in a file by now.
       h.host = m["host"].s();
+      if (m["udp"]) h.sound = [ev](const std::string &host, int port, int ms, const std::string &key) {
+        ev("sound", Json::List{host, port, ms, key});
+        return std::shared_ptr<void>(nullptr, [ev](void *) { ev("unsound", {}); });
+      };
       if (m["udp"]) h.take = [ev, &loop, dir](const std::string &host, int port, const std::string &key, std::function<void(std::string_view)> bytes, std::function<void()> gone) {
         ev("take", Json::List{host, port, key.size()});
         loop.after(200, [bytes, dir] {

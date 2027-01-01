@@ -371,6 +371,7 @@ bool Scrcpy::retreat(const std::string &why) {
     pushes().noOwn.insert(serial_);
   }
   own_ = false, secret_.clear(), host_.clear(), said_.clear();
+  hear_.reset();
   endTake();
   if (timer_) loop_.cancel(std::exchange(timer_, 0));
   // Not here: this may be one of their own calls.
@@ -582,6 +583,9 @@ void Scrcpy::said(const std::string &piece) {
     if (said_.size() > 50) said_.erase(said_.begin());
     if (h_.line) h_.line(l);
     if (own_ && l.rfind("TDSTREAM ", 0) == 0) hands_ = l.find(" hands") != std::string::npos, taken(std::atoi(l.c_str() + 9));
+    int port = 0, ms = 0;
+    if (own_ && h_.sound && o_.audio && !hear_ && !secret_.empty() && !closed_ && sscanf(l.c_str(), "SOUND %d %d", &port, &ms) == 2 && port > 0 && port < 65536)
+      hear_ = h_.sound(host_, port, ms, sha256Hex("twindesk phone sound " + secret_)); // never the picture's own key
     if (loud(l)) log(l);
   }
 }
@@ -755,7 +759,7 @@ void Scrcpy::close(const Why &w) {
   if (std::exchange(closed_, true)) return;
   why_ = w;
   const bool connecting = !streams_.empty(); // else what it waits for looks itself, and only the relay is ended here
-  resize_.reset();
+  resize_.reset(), hear_.reset();
   endTake();
   if (timer_) loop_.cancel(std::exchange(timer_, 0));
   // Not here: this may be one of their own calls.

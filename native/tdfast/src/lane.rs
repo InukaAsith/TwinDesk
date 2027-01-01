@@ -337,7 +337,7 @@ impl Lane {
                     }
                 }
             }
-            PAD if body.len() == PAD_BODY => out.push(Out::Pad(u32::from_le_bytes(body[..4].try_into().unwrap()), body[4..].to_vec())),
+            PAD if body.len() == PAD_BODY || body.len() == PAD_MOTION => out.push(Out::Pad(u32::from_le_bytes(body[..4].try_into().unwrap()), body[4..].to_vec())),
             _ => {}
         }
     }
@@ -711,7 +711,7 @@ pub fn send_event_lane(id: u32, json: &[u8], es: u32) {
 /// A shared controller's state. False: the lane isn't up.
 pub fn send_pad_lane(id: u32, n: u32, state: &[u8]) -> bool {
     with(id, |l, _| {
-        if state.len() != PAD_BODY - 4 || !l.sess.as_ref().map_or(false, |s| s.up) {
+        if (state.len() != PAD_BODY - 4 && state.len() != PAD_MOTION - 4) || !l.sess.as_ref().map_or(false, |s| s.up) {
             return false;
         }
         let mut b = n.to_le_bytes().to_vec();

@@ -22,7 +22,8 @@ typedef struct {
 } tds_callbacks; /* any of them may be NULL */
 
 typedef struct {
-  double rate, rtt_ms, loss; /* sharer: bits a second, and the line as it is */
+  double rate, rtt_ms, loss; /* sharer: bits a second, and the line as it is. viewer: rtt_ms of the way in use (0: not known), and the
+                                share of the sound's packets that were lost lately, before the next ones brought them again */
   uint64_t heard_ms;         /* since the other side was last heard; UINT64_MAX: never */
   uint64_t restarts;         /* sharer: times the viewer had to start over */
   uint64_t paused_ms;        /* sharer: how long the line carried nothing, in all */

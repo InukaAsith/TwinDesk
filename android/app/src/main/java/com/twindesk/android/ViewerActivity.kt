@@ -121,6 +121,15 @@ class ViewerActivity : ComponentActivity() {
         Fold.stand(this, lower = false)
     }
 
+    override fun onAttachedToWindow() {
+        super.onAttachedToWindow()
+        PadInput.prompt(this)
+    }
+
+    // A controller here, while the on-screen gamepad is open: read as its events come (PadInput.kt).
+    override fun dispatchKeyEvent(e: android.view.KeyEvent): Boolean = Core.get(this).remote.input.key(e) || super.dispatchKeyEvent(e)
+    override fun dispatchGenericMotionEvent(e: android.view.MotionEvent): Boolean = Core.get(this).remote.input.move(e) || super.dispatchGenericMotionEvent(e)
+
     override fun onStart() {
         super.onStart()
         started = true

@@ -139,7 +139,7 @@ private:
     if (!id.empty() && std::none_of(inputs_.begin(), inputs_.end(), [&](const Speaker &x) { return x.id == id; })) return fail("it isn’t there");
     if (inputs_.empty()) return fail("no microphone");
     const std::weak_ptr<Side> weak = send_;
-    s->enc = std::make_shared<SoundEncoder>(20, [this, weak](int64_t time, const uint8_t *b, size_t n) {
+    s->enc = std::make_shared<SoundEncoder>(10, [this, weak](int64_t time, const uint8_t *b, size_t n) {
       loop_.post([weak, time, d = rtc::Bytes(reinterpret_cast<const char *>(b), n)] {
         if (const auto s = weak.lock(); s && s->on) s->peer->send(0, d, time * 125 / 6);
       });

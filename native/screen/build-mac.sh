@@ -20,6 +20,6 @@ done
 # The sound's program (test/soundreal.cpp tries its Mac part).
 voice="linux/mic.cpp linux/voice.cpp linux/call.cpp ../tdvoice/target/release/libtdvoice.a"
 for main in "tdsound.cpp $voice ${rtc#rtc.cpp } -o out/tdsound" "test/soundreal.cpp -o out/soundreal" ${MIC_TEST:+"test/mic-mac.mm $voice ${rtc#rtc.cpp } -framework AVFoundation -o out/mic-mac"}; do
-  clang++ -std=c++17 -fobjc-arc -O2 -Wall -Wextra -Werror $SCREEN_FLAGS -Wno-unused-parameter -Wno-missing-field-initializers -I../tdvoice/include -I$o/include -I$u/include -I$u/include/opus \
-    $snd $main -framework Cocoa -framework CoreAudio -framework AudioToolbox -framework CoreMedia -framework ScreenCaptureKit
+  clang++ -std=c++17 -fobjc-arc -O2 -Wall -Wextra -Werror $SCREEN_FLAGS -Wno-unused-parameter -Wno-missing-field-initializers -I../tdstream/include -I../tdvoice/include -I$o/include -I$u/include -I$u/include/opus \
+    $snd $main -framework Cocoa -framework Security -framework CoreAudio -framework AudioToolbox -framework CoreMedia -framework ScreenCaptureKit
 done

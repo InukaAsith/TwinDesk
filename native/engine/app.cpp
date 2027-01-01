@@ -3380,6 +3380,7 @@ private:
     return o;
   }
   void tell(const Json &m) {
+    if (near_ && m["t"].is("file.offer")) near_->offered(m);
     if (!near_ || !near_->hold(m)) put(m);
   }
   void put(const Json &m) { // at once: Wi-Fi isn't waited for
@@ -3675,6 +3676,10 @@ private:
     o.current = [this, id] {
       const auto c = who(id);
       return c ? Json{{"deviceId", c->deviceId}, {"name", c->name}} : Json();
+    };
+    o.at = [this, id] { // as its screens have it: not over Bluetooth, the USB cable or one port
+      const auto c = who(id);
+      return c && c->tds && !c->ble && c->address.rfind("127.", 0) && c->address != "::1" ? c->address : "";
     };
     o.cfg = [this]() -> Json & { return audio_; };
     o.save = [this] { change("audio", Json(audio_)); };

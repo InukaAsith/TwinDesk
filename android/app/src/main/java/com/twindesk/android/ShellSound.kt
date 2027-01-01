@@ -10,10 +10,31 @@ import android.media.MediaCodec
 import android.media.MediaFormat
 import android.media.MediaRecorder
 import android.os.Process
+import android.os.SystemClock
 import java.io.DataOutputStream
 import java.nio.ByteBuffer
 
 class ShellSound(private val phone: ShellPhone) {
+    // By the sound lane too, from the moment the computer is heard there. The connection carries it all the same: the computer plays that
+    // whenever the lane is silent, and records from it.
+    private var line = 0L
+    private val said = LongArray(2)
+    private var askedAt = 0L
+    private var heard = false
+    private val piece = ByteBuffer.allocateDirect(PIECE)
+
+    // Our port, or 0: it can't. Before send().
+    fun lane(key: ByteArray): Int { line = TdNative.laneSay(key); return if (line == 0L) 0 else TdNative.lanePort(line) }
+
+    private fun listen(r: AudioRecord, b: ByteArray): Int {
+        val got = r.read(b, 0, b.size)
+        if (line == 0L || got <= 0) return got
+        val now = SystemClock.elapsedRealtime()
+        if (now - askedAt >= if (heard) 500 else 50) { askedAt = now; TdNative.laneStats(line, said); heard = said[0] in 0..3000 }
+        if (heard) { piece.clear(); piece.put(b, 0, got); TdNative.lanePush(line, piece, got) }
+        return got
+    }
+
     @SuppressLint("MissingPermission", "NewApi") // the shell has it; PhoneServer asks for Android 12
     fun send(out: DataOutputStream, opus: Boolean, source: String) {
         Process.setThreadPriority(Process.THREAD_PRIORITY_URGENT_AUDIO)
@@ -40,7 +61,7 @@ class ShellSound(private val phone: ShellPhone) {
         val b = ByteArray(PIECE)
         var n = 0L
         while (true) {
-            val got = r.read(b, 0, b.size)
+            val got = listen(r, b)
             if (got <= 0) throw IllegalStateException("sound: $got")
             out.write(ScreenEncoder.frameHead(n * 1_000_000 / RATE, false, false, got) + b.copyOf(got)) // in one piece
             n += got / 4
@@ -61,7 +82,7 @@ class ShellSound(private val phone: ShellPhone) {
                 val b = ByteArray(PIECE)
                 var n = 0L
                 while (true) {
-                    val got = r.read(b, 0, b.size)
+                    val got = listen(r, b)
                     if (got <= 0) break
                     val i = c.dequeueInputBuffer(200_000)
                     if (i >= 0) { c.getInputBuffer(i)!!.put(b, 0, got); c.queueInputBuffer(i, 0, got, n * 1_000_000 / RATE, 0) }
@@ -83,10 +104,11 @@ class ShellSound(private val phone: ShellPhone) {
         }
     }
 
-    private companion object {
-        const val RATE = 48000
-        const val PIECE = RATE / 200 * 4 // 5 ms
-        const val OPUS = 0x6f707573
-        const val RAW = 0x00726177
+    companion object {
+        const val LANE_MS = 5 // lane.cpp
+        private const val RATE = 48000
+        private const val PIECE = RATE / 200 * 4 // 5 ms
+        private const val OPUS = 0x6f707573
+        private const val RAW = 0x00726177
     }
 }

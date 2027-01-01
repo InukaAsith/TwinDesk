@@ -26,5 +26,5 @@ link /nologo /OUT:out\tdloop.exe out\obj\share.obj out\obj\wgc.obj out\obj\view.
 set "sound=out\obj\sound.obj out\obj\wasapi.obj "%OPUS%\lib\opus.lib" ole32.lib oleaut32.lib mmdevapi.lib avrt.lib propsys.lib user32.lib uuid.lib runtimeobject.lib"
 link /nologo /OUT:out\tdscreen.exe out\obj\share.obj out\obj\wgc.obj out\obj\view.obj out\obj\fonts.obj out\obj\overlay.obj out\obj\program.obj out\obj\tdscreen.obj out\obj\rtc.obj out\obj\peer.obj out\obj\relay.obj out\obj\sdp.obj out\obj\rtp.obj out\obj\srtp.obj out\obj\stun.obj out\obj\engine-loop.obj out\obj\screensound.obj out\obj\soundouts.obj %sound% %libs% %ssl% || exit /b 1
 rem The sound's program, and what tries this PC's sound.
-link /nologo /OUT:out\tdsound.exe out\obj\tdsound.obj out\obj\soundouts.obj out\obj\peer.obj out\obj\relay.obj out\obj\sdp.obj out\obj\rtp.obj out\obj\srtp.obj out\obj\stun.obj out\obj\engine-loop.obj %sound% ws2_32.lib winmm.lib bcrypt.lib advapi32.lib ntdll.lib %ssl% || exit /b 1
+link /nologo /OUT:out\tdsound.exe out\obj\tdsound.obj out\obj\soundouts.obj out\obj\peer.obj out\obj\relay.obj out\obj\sdp.obj out\obj\rtp.obj out\obj\srtp.obj out\obj\stun.obj out\obj\engine-loop.obj %sound% %libs% %ssl% || exit /b 1
 link /nologo /OUT:out\soundreal.exe out\obj\soundreal.obj %sound% || exit /b 1
