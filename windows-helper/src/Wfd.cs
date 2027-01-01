@@ -6,7 +6,6 @@
 // 11 24H2 netsh's Wi-Fi details need it, and netsh, in System32, never gets Windows' prompt for it).
 using System;
 using System.Collections.Generic;
-using System.Runtime.InteropServices;
 using System.Threading.Tasks;
 using Windows.Devices.Enumeration;
 using Windows.Devices.Radios;
@@ -29,36 +28,6 @@ namespace MacShare
         // host: it can host; wifi: it has Wi-Fi (joins).
         public async Task<Dictionary<string, object>> Caps()
         {
-            // Asked at every start: the plain way first, as the other leaves up to 6 MB in here.
-            bool? can = Adapter();
-            int wlan = can == false ? Wlan.Adapters() : -1;
-            Dictionary<string, object> r = new Dictionary<string, object>();
-            r["host"] = can ?? await AdapterWinRT();
-            r["wifi"] = (bool)r["host"] || (wlan >= 0 ? wlan > 0 : await WifiRadio() != null);
-            return r;
-        }
-
-        // The same adapters as NetAdapters; null: Windows didn't say.
-        static bool? Adapter()
-        {
-            try
-            {
-                Guid net = new Guid("CAC88484-7515-4C03-82E6-71A87ABAC361");
-                int n;
-                if (CM_Get_Device_Interface_List_SizeW(out n, ref net, null, 0 /* the enabled ones */) != 0) return null;
-                char[] all = new char[n + 64];
-                if (CM_Get_Device_Interface_ListW(ref net, null, all, all.Length, 0) != 0) return null;
-                return new string(all).IndexOf("#vwifimp_wfd#", StringComparison.OrdinalIgnoreCase) >= 0;
-            }
-            catch (Exception) { return null; }
-        }
-        [DllImport("cfgmgr32.dll", CharSet = CharSet.Unicode)]
-        static extern int CM_Get_Device_Interface_List_SizeW(out int length, ref Guid kind, string device, int flags);
-        [DllImport("cfgmgr32.dll", CharSet = CharSet.Unicode)]
-        static extern int CM_Get_Device_Interface_ListW(ref Guid kind, string device, [Out] char[] list, int length, int flags);
-
-        static async Task<bool> AdapterWinRT()
-        {
             bool wfd = false;
             try
             {
@@ -66,7 +35,10 @@ namespace MacShare
                     if (d.Id.IndexOf("#vwifimp_wfd#", StringComparison.OrdinalIgnoreCase) >= 0) wfd = true;
             }
             catch (Exception e) { Net.Log("wfd adapters: " + e.Message); }
-            return wfd;
+            Dictionary<string, object> r = new Dictionary<string, object>();
+            r["host"] = wfd;
+            r["wifi"] = wfd || await WifiRadio() != null;
+            return r;
         }
 
         static async Task<Radio> WifiRadio()
