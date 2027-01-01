@@ -33,6 +33,12 @@ const tree = (base) => { const o = {}; const go = (d) => { for (const f of fs.re
   await today.sweep(); ask([{ op: 'sweep' }]);
   same('swept', tree(home('c')), tree(home('js')));
 
+  // Finder's Quick Actions: as they are now, over an older one, and not again.
+  const finder = require(path.join(ROOT, 'mac/finder.js'));
+  for (const h of ['js', 'c']) fs.mkdirSync(path.join(home(h), 'Library/Services/Share with phone (TwinDesk).workflow/Contents'), { recursive: true });
+  finder.install(); same('the Quick Actions', [ask([{ op: 'services' }]), ask([{ op: 'services' }])], [[true], [false]]);
+  same('what they are', tree(home('c')), tree(home('js')));
+
   const f = path.join(at, 'a file é.txt'), d = path.join(at, 'a folder'); fs.writeFileSync(f, ''); fs.mkdirSync(d);
   const hex = (s) => Buffer.from(s).toString('hex');
   const links = []; for (const what of ['send-files', 'qr-share', 'share-folder']) for (const h of [hex(f), hex(d), hex(d + '/'), hex(d).toUpperCase(), hex('/nowhere/at all'), hex('relative'), 'zz', 'abc', '', hex(d + '/../a folder')]) links.push(`macshare://${what}?h=${h}`, `macshare:${what}?x=1&h=${h}`, `macshare:///${what}?h=${h}#z`);

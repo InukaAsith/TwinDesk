@@ -38,6 +38,7 @@ public:
   void looked(); // the window opens: Task Manager can turn the start at login off
   void show(const Json &state); // the icons, by the state the page gets
   bool event(const Json &m);    // e: tray
+  void title(const std::string &text) { if (tray_) p_.window.send("tray.title", Json{{"id", tray_}, {"text", text}, {"mono", true}}); } // the Mac: beside the icon
   void themed();                // light or dark changed
   void state(Json &o) const;    // its part of it; helper: why it can't run, or ""
   bool call(const std::string &name, const Json &a);

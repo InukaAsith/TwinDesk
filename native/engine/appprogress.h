@@ -6,6 +6,7 @@
 #include "drop.h"
 #include "program.h"
 #include "receive.h"
+#include <map>
 
 namespace td {
 
@@ -17,6 +18,7 @@ public:
     std::function<std::string(const std::string &id)> name; // that device's
     std::string icon; // Linux: a file
     std::string aumid; // Windows
+    std::function<void(const std::string &)> title; // the Mac, one device: beside the menu bar icon; missing with several
   };
   AppProgress(AppPart part, Hooks h) : p_(std::move(part)), h_(std::move(h)) {}
   void coming(const std::string &id, const Receive::Progress &b);
@@ -42,6 +44,15 @@ private:
   const Hooks h_;
   Live live_[2];
   int64_t popped_ = -1000;
+  struct Way { double got = 0, total = 0; int64_t at = 0; };
+  std::map<std::string, Way> way_[2]; // the Mac: what's on its way
+#ifdef __APPLE__ // the percentages: of all that's on its way, each way
+  void moved(Tag tag, const std::string &key, double got, double total);
+  void titled();
+  std::string title_;
+  int timer_ = 0;
+  std::shared_ptr<bool> alive_ = std::make_shared<bool>(true);
+#endif
 };
 
 } // namespace td
