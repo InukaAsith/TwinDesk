@@ -67,6 +67,16 @@
   ipcRenderer.off = ipcRenderer.removeListener;
   const contextBridge = { exposeInMainWorld: (name, api) => defineProperty(window, name, { value: api, enumerable: true, configurable: false, writable: false }) };
 
+  // A plugin's layer in a phone's window runs in a world of its own, which shares the page's document alone. What it says and hears goes as
+  // events by a name the engine gave the two of them (pageRun in engine/appandroid.cpp, which makes its end): nobody else knows it.
+  const layers = create(null);
+  contextBridge.exposeInIsolatedWorld = (world, name, api) => {
+    const at = layers[world];
+    if (!at) return;
+    document.addEventListener(at + '>', (e) => api.send(JSON.parse(e.data)));
+    api.on((m) => document.dispatchEvent(new MessageEvent(at + '<', { data: stringify(m) })));
+  };
+
   // A dropped or chosen file's path: the shell sends the paths just before the page gets the files.
   let dropped = [];
   const due = [];
@@ -126,7 +136,8 @@
       if (!w) return;
       if (m.e !== undefined) w.no(new Error(`Error invoking remote method '${w.ch}': ${m.e}`));
       else w.ok(dec(m.v));
-    } else if (m.w) bar(m.w);
+    } else if (m.l) layers[m.l[0]] = m.l[1];
+    else if (m.w) bar(m.w);
     else if (m.p) { dropped = m.p; const then = due.shift(); if (then) then(); }
   } });
 
@@ -282,7 +293,7 @@
   }
 
   for (const preload of preloads) {
-    const need = (m) => { if (m === 'electron') return { contextBridge, ipcRenderer, webUtils, webFrame: {}, sharedTexture: { setSharedTextureReceiver() {} } }; throw new Error(`module not found: ${m}`); };
+    const need = (m) => { if (m === 'electron') return { contextBridge, ipcRenderer, webUtils, webFrame: { setIsolatedWorldInfo() {} }, sharedTexture: { setSharedTextureReceiver() {} } }; throw new Error(`module not found: ${m}`); };
     try { preload(need, { platform: ENV.platform, arch: ENV.arch, versions: {}, env: {}, argv: [], type: 'renderer' }, {}, { exports: {} }); } catch (e) { post('log', 3, 'preload: ' + line([e])); }
   }
 })

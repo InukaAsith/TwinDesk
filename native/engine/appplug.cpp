@@ -69,16 +69,21 @@ AppPlugins::AppPlugins(AppPart part, Hooks h) : p_(std::move(part)), h_(std::mov
     std::vector<int> l;
     for (const auto &q : asks_) if (q->id == id) l.push_back(q->n);
     for (const int n : l) answer(n, "deny");
+    if (wins_) wins_->stop(id);
   };
+  o.host.refreshed = [this](const std::string &id) { if (wins_) wins_->refreshed(id); };
   o.host.app = [this](const std::string &id, const std::string &what, const Json &a, const plug::Reply &r) {
     theirs();
     app_->ask(id, what, a, r);
   };
   o.host.ended = [this](const std::string &id) { if (app_) app_->ended(id); };
-  o.host.watch = [this](const std::string &name, bool on) { on ? void(watched_.insert(name)) : void(watched_.erase(name)); };
+  o.host.watch = [this](const std::string &name, bool on) {
+    on ? void(watched_.insert(name)) : void(watched_.erase(name));
+    if (h_.watching) h_.watching(name, on);
+  };
   o.host.log = p_.log;
-  // What a script can have. Not yet: phones, their app windows, its own windows, shortcuts, the screen, the keyboard, crossing and Flick.
-  o.host.gives = {"peer", "devices", "notify", "open", "files", "clipboard", "actions", "events", "control", "confirm", "computer"};
+  o.host.gives = {"peer", "devices", "notify", "open", "files", "clipboard", "actions", "events", "control", "confirm", "computer", "window"}; // what a script can have
+  o.host.gives.insert(o.host.gives.end(), h_.gives.begin(), h_.gives.end());
   o.root = p_.data.u8string();
   o.get = plug::storeGet(p_.loop);
   o.seal = h_.seal, o.unseal = h_.unseal;
@@ -101,6 +106,15 @@ AppPlugins::AppPlugins(AppPart part, Hooks h) : p_(std::move(part)), h_(std::mov
       {"filters", Json::List{Json{{"name", "TwinDesk plugin"}, {"extensions", Json::List{"tdplugin", "json"}}}}}}, [r = std::move(r)](const Json &l) { r(l.at(0).s()); });
   };
   o.relaunch = h_.relaunch;
+  o.page = [this](const std::string &id) { return wins_ && wins_->openPage(id); };
+  o.surface = [this](const std::string &id, const std::string &what, const Json &rect) { return wins_ && wins_->view(id, what, rect); };
+  PluginWindows::Hooks v;
+  v.app = p_.app, v.host = [this] { return plugins_ ? plugins_->host() : nullptr; };
+  v.dir = [this](const std::string &id) { return (p_.data / "plugins" / fs::u8path(id)).u8string(); };
+  v.system = p_.system, v.query = [this] { return asked(); }, v.background = [this] { return background(false); }, v.main = h_.window;
+  v.said = [this](const std::string &id, const Json &args) { if (plugins_ && plugins_->host()) plugins_->host()->event("win", args, id); };
+  v.log = p_.log;
+  wins_ = std::make_unique<PluginWindows>(p_.loop, p_.window, p_.pages, std::move(v));
   plugins_ = std::make_unique<plug::Plugins>(p_.loop, *h_.disk, std::move(o));
   if (!h_.web) return;
   WebHub::Plugins w; // their pages on web devices
@@ -118,7 +132,7 @@ AppPlugins::~AppPlugins() {
   alive_.reset();
   if (h_.web) h_.web->setPlugins({});
   for (auto &q : asks_) p_.loop.cancel(q->timer);
-  page_.reset(), app_.reset(), plugins_.reset();
+  page_.reset(), app_.reset(), wins_.reset(), plugins_.reset();
 }
 
 bool AppPlugins::message(const Json &m, const std::string &from) {
@@ -205,6 +219,7 @@ int AppPlugins::queue(const std::string &id, Json ask, int wait, std::function<v
 }
 
 void AppPlugins::next() {
+  if (wins_) wins_->cover(!asks_.empty()); // nothing of theirs lies over a question
   if (asks_.empty() || asks_.front()->page) return;
   Ask &q = *asks_.front();
   const int n = q.n;
@@ -249,12 +264,27 @@ void AppPlugins::answer(int n, const std::string &how) {
   next();
 }
 
+// A shortcut set in the system's own settings: twindesk --plugin=<id>/<name> (Linux, where an app can't take one on Wayland).
+bool AppPlugins::argv(const Json &l) {
+  for (const Json &a : l.list()) {
+    if (a.s().rfind("--plugin=", 0) != 0) continue;
+    const std::string key = a.s().substr(9);
+    const size_t at = key.find('/');
+    const auto name = [](const std::string &s, size_t least, size_t most) {
+      return s.size() >= least && s.size() <= most && s[0] >= 'a' && s[0] <= 'z' && s.find_first_not_of("abcdefghijklmnopqrstuvwxyz0123456789-") == s.npos;
+    };
+    if (at == key.npos || !name(key.substr(0, at), 2, 40) || !name(key.substr(at + 1), 1, 20)) return false;
+    return event("command", Json::List{key}), true;
+  }
+  return false;
+}
+
 // ---- what they ask of the app ----
 
 void AppPlugins::theirs() {
   if (app_) return;
   plug::PluginApp::Hooks o;
-  o.decks = h_.decks(), o.sys = h_.sys, o.layout = h_.mesh;
+  o.decks = h_.decks(), o.sys = h_.sys, o.layout = h_.mesh, o.flash = h_.flash;
   { // the window's calls, as its preload script has them
     std::ifstream f(p_.app / (h_.mesh ? "mesh/preload-app.js" : "preload-app.js"), std::ios::binary);
     const std::string s{std::istreambuf_iterator<char>(f), {}};
@@ -305,6 +335,26 @@ void AppPlugins::theirs() {
     if (const auto q = confirms_.find(id + "/" + js::str(x["n"])); q != confirms_.end()) answer(q->second, "deny");
     r(true, Json());
   });
+  a.on("asking", [this](const Json &) { return Json(!asks_.empty()); });
+  a.on("winOpen", [this](const std::string &id, const Json &x, const Reply &r) { wins_->open(id, x["n"].i(), x["o"], [r](const std::string &why) { r(true, why); }); });
+  a.on("win", [this](const std::string &id, const Json &x, const Reply &r) { wins_->act(id, x), r(true, Json()); });
+  a.on("winDrag", [this](const std::string &id, const Json &x, const Reply &r) { wins_->drag(id, x["n"].i(), x["files"], [r](bool ok) { r(true, ok); }); });
+  a.on("displays", [this](const std::string &, const Json &, const Reply &r) {
+#ifdef __APPLE__
+    p_.helper.request("notch", none(), [this, r, alive = std::weak_ptr<bool>(alive_)](const std::string &, const Json &v) { // an older helper: none
+      if (alive.expired()) return;
+      Json l = Json::List{};
+      for (Json d : wins_->displays().list()) {
+        for (const Json &n : v["notch"].list()) if (js::str(n["id"]) == d["id"].s()) d.set("notch", Json{{"width", n["w"]}, {"height", n["h"]}});
+        l.push(std::move(d));
+      }
+      r(true, l);
+    }, 1500);
+#else
+    r(true, wins_->displays());
+#endif
+  });
+  if (h_.answers) h_.answers(a);
 }
 
 } // namespace td

@@ -40,6 +40,10 @@ void Shell::on(const Json &m) {
   else if (op == "shelf.gone") shelves.erase(m["id"].i());
   else if (op.rfind("shelf.", 0) == 0) {
     if (const auto s = shelves.find(m["id"].i()); s != shelves.end()) s->second->on(op, m);
+  } else if (op == "windows") { // blind: where they are isn't known
+    Json l = Json::List{};
+    for (const auto &[id, w] : windows) l.push(w->told());
+    out = Json{{"list", l}, {"blind", !GDK_IS_X11_DISPLAY(gdk_display_get_default())}};
   } else if (op == "bye") {
     code = m["code"].i(), again = m["again"];
     shelves.clear(), windows.clear(); // gone at once; the engine ends by itself

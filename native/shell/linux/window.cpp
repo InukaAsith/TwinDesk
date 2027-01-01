@@ -403,6 +403,12 @@ void Window::show(bool on, bool focus) {
   state();
 }
 
+Json Window::told() const {
+  Json m = now_ ? now_ : Json{{"id", id_}};
+  m.set("shown", shown_), m.set("focusable", bool(gtk_window_get_accept_focus(gtk())));
+  return m;
+}
+
 void Window::state() {
   if (!gdk() || !shown_) return;
   GdkRectangle f;
@@ -414,6 +420,7 @@ void Window::state() {
   const Json m{{"e", "state"}, {"id", id_}, {"bounds", Json{{"x", f.x}, {"y", f.y}, {"width", f.width}, {"height", f.height}}},
                {"inset", Json{{"x", x - f.x}, {"y", y - f.y}, {"width", f.width - w}, {"height", f.height - h}}},
                {"focused", bool(gtk_window_is_active(gtk()))}, {"max", bool(flags_ & GDK_WINDOW_STATE_MAXIMIZED)}, {"min", bool(flags_ & GDK_WINDOW_STATE_ICONIFIED)}, {"full", bool(flags_ & GDK_WINDOW_STATE_FULLSCREEN)}};
+  now_ = m;
   std::string s = m.text();
   if (s == last_) return;
   last_ = std::move(s);

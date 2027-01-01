@@ -105,4 +105,14 @@ void AppApi::apply() {
   p_.push();
 }
 
+Json AppApi::get(const std::string &what) const {
+  return what == "layout" ? layout_ ? layout_->get() : Json() : what == "pair" ? control_->pairs() : what == "audio" ? control_->audio() : what == "kvm" ? control_->kvm() : Json();
+}
+Json AppApi::post(const std::string &what, const Json &body, std::string &wrong) {
+  if (what == "layout" && !layout_) return wrong = "not in Multi-device", Json();
+  if (what != "layout" && what != "pair" && what != "audio") return wrong = "No such thing", Json();
+  ControlApi::Done d = what == "layout" ? layout_->set(body) : what == "pair" ? control_->setPair(body) : control_->setAudio(body);
+  return wrong = d.error, d.body;
+}
+
 } // namespace td

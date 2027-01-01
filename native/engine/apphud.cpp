@@ -53,16 +53,19 @@ void AppHud::at(std::function<void(double, double, const Json &)> fn) {
   p_.window.call("cursor", Json{std::initializer_list<std::pair<std::string, Json>>{}}, [this, fn = std::move(fn), there = std::weak_ptr<bool>(alive_)](const Json &c) {
     if (there.expired()) return;
     const double x = c["x"].num(), y = c["y"].num();
-    const Json *best = nullptr;
-    double least = 0;
-    for (const Json &d : p_.system()["displays"].list()) {
-      const Json &b = d["bounds"];
-      const double dx = std::max({b["x"].num() - x, 0.0, x - b["x"].num() - b["width"].num() + 1}), dy = std::max({b["y"].num() - y, 0.0, y - b["y"].num() - b["height"].num() + 1});
-      const double n = dx * dx + dy * dy;
-      if (!best || n < least) best = &d, least = n;
-    }
-    if (best) fn(x, y, *best);
+    if (const Json d = near(x, y)) fn(x, y, d);
   });
+}
+Json AppHud::near(double x, double y) const {
+  const Json *best = nullptr;
+  double least = 0;
+  for (const Json &d : p_.system()["displays"].list()) {
+    const Json &b = d["bounds"];
+    const double dx = std::max({b["x"].num() - x, 0.0, x - b["x"].num() - b["width"].num() + 1}), dy = std::max({b["y"].num() - y, 0.0, y - b["y"].num() - b["height"].num() + 1});
+    const double n = dx * dx + dy * dy;
+    if (!best || n < least) best = &d, least = n;
+  }
+  return best ? *best : Json();
 }
 void AppHud::rest(One &o, int ms) {
   p_.loop.cancel(o.idle);
@@ -149,24 +152,31 @@ void AppHud::numbers(const std::string &list) {
 }
 
 // X11 only, with something that draws see-through windows: Wayland doesn't let an app place one.
-void AppHud::flash(Side side, bool leaving) {
+const char *AppHud::cantFlash() {
 #ifdef __linux__
   const char *type = getenv("XDG_SESSION_TYPE"), *wl = getenv("WAYLAND_DISPLAY");
-  if ((wl && *wl) || (type && std::string(type) == "wayland") || !p_.helper.composited()) return;
+  if ((wl && *wl) || (type && std::string(type) == "wayland")) return "Wayland doesn’t let an app draw at the edge of the screen";
+#endif
+  return "";
+}
+void AppHud::flash(Side side, bool leaving, const Json &spot) {
+#ifdef __linux__
+  if (*cantFlash() || !p_.helper.composited()) return;
   if (!moves_) {
     if (asked_) return;
     Program::Options o;
     o.ms = 1500;
-    asked_ = std::make_unique<Program>(p_.loop, std::vector<std::string>{"gsettings", "get", "org.gnome.desktop.interface", "enable-animations"}, o, [this, side, leaving](const Program::Result &r) {
+    asked_ = std::make_unique<Program>(p_.loop, std::vector<std::string>{"gsettings", "get", "org.gnome.desktop.interface", "enable-animations"}, o, [this, side, leaving, spot](const Program::Result &r) {
       moves_ = r.code != 0 || r.out.compare(0, 5, "false");
-      flash(side, leaving);
+      flash(side, leaving, spot);
     });
     return;
   }
   if (!*moves_) return;
+  if (!glow_.page) has_ = "null";
   open(glow_, "edgeflash.html", nullptr, kGlow, kGlow);
-  on(glow_, [this, side, leaving] {
-    at([this, side, leaving](double px, double py, const Json &display) {
+  on(glow_, [this, side, leaving, spot] {
+    const auto draw = [this, side, leaving](double px, double py, const Json &display) {
       if (!glow_.there) return;
       const Json &d = display["bounds"];
       const auto put = [](double p, double from, double size) { return std::round(std::max(from, std::min(from + size - kGlow, p - kGlow / 2))); };
@@ -175,15 +185,18 @@ void AppHud::flash(Side side, bool leaving) {
       color = "#" + color.substr(color.rfind('#', 0) == 0, 6);
       if (color.size() != 7 || color.find_first_not_of("0123456789abcdefABCDEF", 1) != color.npos) color = "#3584e4";
       glow_.page->place({int(x), int(y), kGlow, kGlow});
+      if (has_ != anim_.text()) glow_.page->run("window.setAnim(" + (has_ = anim_.text()) + ")");
+      const Json &clip = anim_[(std::string(leaving ? "leave" : "arrive") + (side == NoSide ? "Spot" : "")).c_str()];
       glow_.page->run("window.play && window.play(" + Json{{"px", px - x}, {"py", py - y}, {"side", side == NoSide ? Json() : Json(kSides[side])}, {"leaving", leaving}, {"color", color}}.text() + ")");
       glow_.page->show(false);
       p_.loop.cancel(glow_.hide);
-      glow_.hide = p_.loop.after(kGlowMs, [this] { glow_.hide = 0; if (glow_.page) glow_.page->hide(); });
+      glow_.hide = p_.loop.after(std::max(kGlowMs, clip ? int(clip["ms"].num()) + 80 : 0), [this] { glow_.hide = 0; if (glow_.page) glow_.page->hide(); });
       rest(glow_, kGlowIdleMs);
-    });
+    };
+    spot ? draw(spot["x"].num(), spot["y"].num(), near(spot["x"].num(), spot["y"].num())) : at(draw);
   });
 #else
-  (void)side, (void)leaving;
+  (void)side, (void)leaving, (void)spot;
 #endif
 }
 

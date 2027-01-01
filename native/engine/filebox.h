@@ -81,6 +81,7 @@ public:
   // Files we asked for, into a folder of their own and without a word (a backup's): whichever device sends them.
   void expect(const std::string &batch, const Receive::Expect &e) { each([&](Unit &u) { u.receive->expect(batch, e); }); }
   Json progress(const std::string &batch);
+  Json moving() const; // {live: the keys of what moves, last: the newest that ended}
   void stopBatch(const std::string &batch) { each([&](Unit &u) { u.receive->stopBatch(batch); }); }
   bool busy(); // files of the person's own are coming
   Disk &disk() { return disk_; }

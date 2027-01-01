@@ -336,7 +336,7 @@ AppFlick::AppFlick(AppPart part, Hooks h) : p_(std::move(part)), h_(std::move(h)
     if (able_) return std::make_unique<FlickLayer>(p_.loop, std::vector<std::string>{h_.layer}, p_.log);
 #endif
     FlickWindow::Hooks w;
-    w.language = h_.language, w.accent = h_.accent, w.dragging = h_.dragging;
+    w.language = h_.language, w.accent = h_.accent, w.dragging = h_.dragging, w.page = h_.page;
 #ifndef __linux__
     w.still = [this](const flick::Box &b, double scale, const Json &display, std::function<void(const std::string &)> then) {
       Json at{{"x", b.x}, {"y", b.y}, {"width", b.w}, {"height", b.h}};

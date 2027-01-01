@@ -18,7 +18,9 @@ public:
   void show(const char *kind, const Json &text, const Json &sub = Json());
   void session(bool on); // its window stays for the next one while there's one
   void numbers(const std::string &list); // Identify: a big number on each monitor for a moment. x,y,width,height,number;…
-  void flash(Side side, bool leaving); // Linux; Windows' helper draws its own
+  void flash(Side side, bool leaving, const Json &at = Json()); // Linux; Windows' helper draws its own. at: {x, y}, else where the pointer is
+  void anim(const Json &a) { anim_ = a; } // a plugin's, in place of ours (shared/crossanim.js); null: ours
+  static const char *cantFlash(); // why nothing can be drawn there, or ""
 
 private:
   struct One { // a window that goes when it wasn't used for a while
@@ -30,12 +32,15 @@ private:
   void open(One &o, const char *page, const char *preload, int w, int h);
   void on(One &o, std::function<void()> fn);
   void at(std::function<void(double x, double y, const Json &display)> fn); // the pointer, and the screen it's on
+  Json near(double x, double y) const; // the display a point is on, or the nearest
   void rest(One &o, int ms);
   bool pops() const;
   Json named(const Json &v) const;
   const AppPart p_;
   const std::function<std::string()> me_;
   One hud_, glow_;
+  Json anim_;
+  std::string has_ = "null"; // has_: what glow_'s page was given
   std::list<One> numbers_;
   bool session_ = false, dropped_ = false;
   std::optional<bool> moves_; // the desktop's animations are on

@@ -37,6 +37,7 @@ public:
   void drag(const std::string &id, int n, const Json &files, std::function<void(bool)> then);
   bool scene(const std::string &id, const std::string &html, Pages::Want &o); // for Flick's window: what it loads. false: it's off
   Json displays() const;
+  bool has(int win) const { return std::any_of(all_.begin(), all_.end(), [&](const OneP &x) { return x->win && x->win->id == win; }); }
   void displaysChanged();
   void refreshed(const std::string &id);                     // ctx.refresh()
   void cover(bool on);                                       // a question is open

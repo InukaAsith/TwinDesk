@@ -31,6 +31,7 @@ public:
   void on(const std::string &op, const Json &m, Json &out);
   GtkWindow *gtk() const { return GTK_WINDOW(win_); }
   int id() const { return id_; }
+  Json told() const; // {id, shown, focusable, bounds, focused, min, …}
 
 private:
   void set(const std::string &k, const Json &v);
@@ -60,6 +61,7 @@ private:
   int minW_ = 0, minH_ = 0, maxW_ = 0, maxH_ = 0;
   GdkWindowState flags_ = GdkWindowState(0);
   std::string last_; // the state the engine knows
+  Json now_;         // … and as it is
   std::vector<GdkRectangle> shape_;
   bool shaped_ = false;
   std::map<std::string, WebKitUserStyleSheet *> styles_;

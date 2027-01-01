@@ -208,6 +208,7 @@ struct AppAndroid::Window final : PhoneWindow {
   std::unique_ptr<Pages::Page> page;
   Box at{0, 0, 0, 0}, in{0, 0, 0, 0}; // in: how much its frame takes, on each side
   bool min = false, seen = false, foc = false, max = false, fil = false, pin = false, loaded = false, known = false;
+  std::map<int, std::string> worlds; // of plugins' layers: what each is spoken to by
   struct Stream { // its picture and sound, on the thread for them
     std::function<void(const char *, const Json &)> tell; // none: its page isn't there yet
     std::vector<std::pair<const char *, Json>> early;
@@ -234,6 +235,7 @@ struct AppAndroid::Window final : PhoneWindow {
         for (const auto &[c, x] : std::exchange(s->early, {})) tell(c, x);
       });
       happened("shown"), happened("loaded");
+      if (app.h_.plugins) app.h_.plugins("loaded", id, Json());
     } else if (what == "log" && m.at(1).num() >= 2) app.p_.log("[phone] window: " + js::cut(m.at(2).s(), 300));
     else if (what == "state") state(m);
     else if (what == "resized") happened("resized");
@@ -353,6 +355,7 @@ AppAndroid::AppAndroid(AppPart part, Hooks h, std::shared_ptr<Shared> shared) : 
       if (c == "phoneview:in") views_->said(id, m);
       else if (c == "phoneview:drop") views_->dropped(id, m);
       else if (c == "viewer-close") views_->close(id);
+      else if (c == "phoneview:layer" && h_.plugins) h_.plugins("said", id, m);
     };
     e.happened = [w = w.get()](const std::string &what, const Json &m) { w->event(what, m); };
     e.closing = [this, id] { return views_->window(id, "close"); };
@@ -387,7 +390,11 @@ AppAndroid::AppAndroid(AppPart part, Hooks h, std::shared_ptr<Shared> shared) : 
   v.popup = [this](const std::string &where, const Json &t) { popup(where.c_str(), t.kind() == Json::String ? Json{{"key", t}} : t); };
   v.t = [](const std::string &text, const Json &vars) { return put(text, vars); };
   v.save = [this](const Json &ph) { p_.keep("phone", ph), settings(); };
-  v.change = [this] { if (bridge_) bridge_->views(), h_.focus(), p_.push(); };
+  v.change = [this] {
+    if (bridge_) bridge_->views(), h_.focus(), p_.push();
+    if (h_.plugins) h_.plugins("windows", 0, Json());
+  };
+  v.sized = [this](int id) { if (h_.plugins) h_.plugins("size", id, Json()); };
   v.focus = [this] { h_.focus(); };
   v.tell = [this] { bridge_->views(); }, v.sound = [this] { bridge_->views(); };
   v.waitSerial = [this](int ms, std::function<void(const std::string &)> done) { bridge_->waitSerial(ms, std::move(done)); };
@@ -512,6 +519,39 @@ AppAndroid::~AppAndroid() {
 // ---- a call's sound over the connection ----
 
 std::string AppAndroid::ready() const { return bridge_->ready() ? bridge_->serial() : ""; }
+// ---- plugins' layers ----
+
+bool AppAndroid::loading(int win) const {
+  const auto w = windows_.find(win);
+  return w != windows_.end() && !w->second->loaded;
+}
+void AppAndroid::layer(int win, const Json &m) {
+  if (const auto w = windows_.find(win); w != windows_.end()) w->second->page->tell("phoneview:layer", m);
+}
+void AppAndroid::css(int win, const std::string &key, const Json &css) {
+  if (const auto w = windows_.find(win); w != windows_.end()) w->second->page->css(key, css);
+}
+// Electron has a world for the preload and one for each layer. Here the preload is hidden in the page's own (shell/page/bridge.js): what runs
+// for it runs there. A layer's world is given its end of the line between them, and nothing that reaches the network.
+void AppAndroid::run(int win, int world, const std::string &code, std::function<void(bool, const Json &)> then) {
+  const auto w = windows_.find(win);
+  if (w == windows_.end()) return then(false, "the window is closed");
+  Pages::Page &page = *w->second->page;
+  constexpr int kPreload = 999;
+  const auto done = [then = std::move(then)](const Json &v) { v ? then(true, Json()) : then(false, "it failed"); };
+  if (world == kPreload) { // twindeskLayers(key, world, name)
+    const size_t at = code.find(", ");
+    const int of = at == std::string::npos ? 0 : atoi(code.c_str() + at + 2);
+    page.layer(of, w->second->worlds[of] = "td-" + randomHex(16));
+    return page.eval("(" + code + ", 1)", "", done);
+  }
+  const std::string name = Json(w->second->worlds[world]).text();
+  page.eval("((() => { if (globalThis.twindeskLayer) return;"
+            " for (const k of ['fetch', 'XMLHttpRequest', 'WebSocket', 'EventSource', 'WebTransport', 'RTCPeerConnection', 'Worker', 'SharedWorker']) Object.defineProperty(globalThis, k, { value: undefined });"
+            " const at = " + name + "; globalThis.twindeskLayer = { send: (m) => { document.dispatchEvent(new MessageEvent(at + '>', { data: JSON.stringify(m) })); },"
+            " on: (fn) => { document.addEventListener(at + '<', (e) => fn(JSON.parse(e.data))); } }; })(), " + code + "\n, 1)", "plugin-" + std::to_string(world), done);
+}
+
 Json AppAndroid::told() const {
   const Json b = bridge_->view();
   return Json{{"info", info_}, {"bridge", Json{{"state", b["state"]}, {"message", b["message"]}}}};
