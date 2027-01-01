@@ -178,4 +178,15 @@ std::string systemName() {
   return "macOS";
 }
 
+// macOS 27 (Darwin 27) drops made-up swipes of the trackpad without a word: from there they go as Mission Control and shortcuts (mac/gesture-mode.js).
+bool dockSwipes(const std::string &darwin, bool keys) { return !keys && atoi(darwin.c_str()) < 27; }
+std::string darwin() {
+#ifdef __APPLE__
+  char b[64] = "";
+  size_t n = sizeof b - 1;
+  if (!sysctlbyname("kern.osrelease", b, &n, nullptr, 0)) return b;
+#endif
+  return "";
+}
+
 } // namespace td::mac

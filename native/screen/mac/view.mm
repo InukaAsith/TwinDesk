@@ -475,9 +475,11 @@ private:
   }
   bool key(NSEvent *e) {
     const std::string code = keyOfUsage(usageOfKey(e.keyCode));
+    const NSEventModifierFlags f = e.modifierFlags; // viewer-keys.js
+    const int mods = (f & NSEventModifierFlagShift ? 1 : 0) | (f & NSEventModifierFlagControl ? 2 : 0) | (f & NSEventModifierFlagOption ? 4 : 0) | (f & NSEventModifierFlagCommand ? 8 : 0);
     if (e.type == NSEventTypeFlagsChanged) {
-      if (code != "CapsLock") return hands_.key(code, modifierDown(e.keyCode, e.modifierFlags));
-      hands_.key(code, true); // a whole tap each time: the Mac tells of it being on or off
+      if (code != "CapsLock") return hands_.key(code, modifierDown(e.keyCode, e.modifierFlags), mods);
+      hands_.key(code, true, mods); // a whole tap each time: the Mac tells of it being on or off
       return hands_.key(code, false);
     }
     const bool down = e.type == NSEventTypeKeyDown;
@@ -485,7 +487,7 @@ private:
       if (down && !e.isARepeat) [window_ toggleFullScreen:nil];
       return true;
     }
-    return hands_.key(code, down);
+    return hands_.key(code, down, mods);
   }
   // A pen over the picture (shared/viewer-pen.js), told of as a page tells it: its events are the mouse's, with a subtype. false: the mouse's.
   bool pen(NSEvent *e, const NSPoint &p, const Hands::Box &b) {

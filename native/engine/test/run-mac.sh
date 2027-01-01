@@ -4,6 +4,7 @@ set -e
 cd "$(dirname "$0")/.."
 o=$(brew --prefix openssl@3 2>/dev/null || true)
 f="-std=c++17 -g -Wall -Wextra -Werror -Wno-missing-field-initializers -fsanitize=address,undefined ${o:+-I$o/include}"; l="${o:+-L$o/lib}"
+macfw=; [ "$(uname)" != Darwin ] || macfw="-framework CoreFoundation -framework IOKit"
 mkdir -p out
 ${CXX:-c++} $f test/appmacstop.cpp -o out/appmacstop-test -lpthread
 out/appmacstop-test
@@ -27,6 +28,8 @@ out/appmac-test
 node test/appmacset.js out/appmacset-test
 wait $look
 node test/screenlookmac.js out/screenlook-test
+${CXX:-c++} $f appmacspaces.cpp test/appmacspaces.cpp macspaces.cpp displayshots.cpp $macfw -o out/appmacspaces-test -lpthread
+out/appmacspaces-test
 wait $cut
 out/appmaccut-test
 wait $dock

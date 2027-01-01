@@ -85,7 +85,7 @@ void Screens::findMonitors(std::function<void()> then) {
   if (then) found_.push_back(std::move(then));
   finder_ = std::make_unique<Child>(loop_, std::vector<std::string>{program_, "monitors"}, [this](const Json &m) {
     if (!m["say"].is("monitors")) return;
-    displays_.clear();
+    displays_.clear(), knows_ = true;
     for (const auto &d : m["monitors"].list()) {
       ScreenDisplay x;
       x.id = d["id"].s(), x.label = d["label"].s();
@@ -184,7 +184,7 @@ PcScreen::Hooks Screens::pcScreenHooks() {
 #ifdef __APPLE__
   h.touch = false;
 #endif
-  h.connected = on_.connected, h.transport = on_.transport, h.peerOs = on_.peerOs, h.send = on_.send, h.config = [this] { return config(); }, h.log = on_.log;
+  h.connected = on_.connected, h.transport = on_.transport, h.peerOs = on_.peerOs, h.send = on_.send, h.config = [this] { return config(); }, h.log = on_.log, h.state = on_.state;
   h.inputAllowed = [this] { return !on_.inputAllowed || on_.inputAllowed(); };
   h.inputRelease = [this] { if (on_.inputRelease) on_.inputRelease(); };
   h.input = [this](const Json &m, const ScreenRect &r) { if (on_.input) on_.input(m, r); };
@@ -485,6 +485,7 @@ void Screens::endViewer() {
   watched_ = 0, watching_ = in_ = Json();
   viewer_.reset();
   window_ = {}, quiet_ = false;
+  if (std::exchange(has_, false) && on_.front) on_.front();
   if (on_.place) on_.place("");
   screen_.stop(on_.peerName());
   screen_.windowChanged();
@@ -516,7 +517,10 @@ void Screens::applyAudio() {
 void Screens::openWindow(bool quiet) {
   if (viewer_) {
     viewer_->say({{"op", "front"}});
-    if (std::exchange(quiet_, false)) window_ = {true, true, false}, screen_.windowChanged();
+    if (std::exchange(quiet_, false)) {
+      window_ = {true, true, false}, screen_.windowChanged();
+      if (on_.full && on_.full()) full(true);
+    }
     return;
   }
   quiet_ = quiet;
@@ -595,10 +599,13 @@ void Screens::viewerSaid(const Json &m) {
     if (m["what"].is("closed")) return loop_.post([this, alive = alive_, was = viewer_.get()] { if (*alive && viewer_ && viewer_.get() == was) screen_.windowClosed(); });
     if (m["what"].is("failed")) return; // the program ends too
     if (quiet_) return;
-    window_.shown = true, window_.minimized = m["what"].is("minimized");
+    const bool first = !std::exchange(window_.shown, true);
+    window_.minimized = m["what"].is("minimized");
+    if (first && on_.full && on_.full()) full(true);
     return screen_.windowChanged();
   }
   if (say.is("focus")) {
+    if (std::exchange(has_, m["on"].yes()) != has_ && on_.front) on_.front();
     if (on_.focus && screen_.view()["state"].is("on")) on_.focus(m["on"].yes());
     return;
   }

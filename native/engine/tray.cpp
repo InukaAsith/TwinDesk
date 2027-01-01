@@ -339,6 +339,19 @@ std::string glyph(bool pause, int scale, bool light) {
   return o;
 }
 
+Json roled(const Json &menu) {
+  static const std::map<std::string, const char *> names{{"hide", "Hide TwinDesk"}, {"hideOthers", "Hide Others"}, {"unhide", "Show All"}, {"undo", "Undo"}, {"redo", "Redo"}, {"cut", "Cut"}, {"copy", "Copy"}, {"paste", "Paste"},
+    {"pasteAndMatchStyle", "Paste and Match Style"}, {"delete", "Delete"}, {"selectAll", "Select All"}, {"minimize", "Minimize"}, {"zoom", "Zoom"}, {"front", "Bring All to Front"}, {"windowMenu", "Window"}};
+  Json o = Json::List{};
+  for (Json i : menu.list()) {
+    if (i["role"].is("windowMenu")) i.set("submenu", Json::List{Json{{"role", "minimize"}}, Json{{"role", "zoom"}}, sep(), Json{{"role", "front"}}});
+    if (const auto x = names.find(i["role"].s()); x != names.end() && i["label"].s().empty()) i.set("label", x->second);
+    if (i.has("submenu")) i.set("submenu", roled(i["submenu"]));
+    o.push(i);
+  }
+  return o;
+}
+
 Json Shown::list(const Json &items, bool keys) {
   Json o = Json::List{};
   for (const Json &i : items.list()) {

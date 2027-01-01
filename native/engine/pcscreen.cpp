@@ -417,10 +417,23 @@ void PcScreen::sendState() {
   Json m{{"t", "screen.state"}, {"on", mode_ != "off"}, {"mode", mode_}, {"remote", cfg.remote}, {"input", cfg.input && on_.inputAllowed()}, {"modes", list}};
   if (on_.touch) m.set("touch", true);
   if (!place_.empty() && mode_ != "off") m.set("place", place_);
+  if (on_.state) on_.state(m);
   const std::string key = m.text();
   if (key == stateKey_) return;
   stateKey_ = key;
   on_.send(m);
+}
+
+Json PcScreen::seen() const {
+  Json want;
+  const auto all = on_.displays();
+  if (mode_ == "extend") want = sending_ ? Json(sending_->displayId) : Json(); // the virtual one, once it's there
+  else {
+    const std::string id = monitorId_.empty() ? on_.config().monitor : monitorId_;
+    for (const auto &d : all) if (d.primary) want = d.id;
+    for (const auto &d : all) if (d.id == id) want = d.id;
+  }
+  return Json{{"viewer", mac_.accept}, {"waiting", policyTimer_ && !mac_.told}, {"sharing", mode_ != "off"}, {"mode", mode_}, {"want", want}, {"activeId", sending_ ? Json(sending_->displayId) : Json()}, {"session", sending_ ? sending_->session : 0}};
 }
 
 void PcScreen::viewerOff() { // the picked screen is kept, so its next start goes without the picker
