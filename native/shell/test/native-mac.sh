@@ -15,3 +15,4 @@ kill $p; for k in 1 2 3 4 5 6 7 8 9 10; do kill -0 $p 2>/dev/null || break; slee
 kill -9 $p 2>/dev/null && { echo "FAIL it doesn't quit"; exit 1; }
 if grep -E "\[page\]|didn't load|crashed" "$out/log.txt"; then echo "FAIL its page has errors"; exit 1; fi
 echo "ok   it starts, draws and quits"
+node native/shell/test/native-pages-mac.js "$shell" "$PWD/native/engine/out/twindesk-engine" "$PWD/mac" "$out"
