@@ -112,7 +112,8 @@ class Files(core: Core) : Feature(core) {
     private val awake = Awake(core.ctx) // the phone stays awake while file bytes move
     val moving: Boolean get() = awake.busy
     private val io = Executors.newSingleThreadExecutor { r -> Thread(r, "td-files-in").apply { isDaemon = true } }
-    private val pump = Executors.newSingleThreadExecutor { r -> Thread(r, "td-files-out").apply { isDaemon = true } }
+    private val pump = Executors.newCachedThreadPool { r -> Thread(r, "td-files-out").apply { isDaemon = true } }
+    private val store = Executors.newFixedThreadPool(4) { r -> Thread(r, "td-files-store").apply { isDaemon = true } } // the phone's list of files (MediaStore): each asks it twice
     private val pulls = Executors.newCachedThreadPool { r -> Thread(r, "td-files-fx").apply { isDaemon = true } }
     @Volatile private var fxBroken = false // fast files failed before a byte went: file.chunk for the rest of the session
     @Volatile private var fx2Broken = false // fx2 failed before a byte went: the fx way for the rest of the session
@@ -414,8 +415,8 @@ class Files(core: Core) : Feature(core) {
             Proto.T.FILE_CHUNK -> io.execute { chunk(m) }
             Proto.T.FILE_END -> io.execute { end(m) }
             Proto.T.FILE_PULL -> io.execute { pull(m) }
-            Proto.T.FILE_CANCEL -> io.execute { cancelled(m) }
-            "files.ctl" -> io.execute { ctl(m) }
+            Proto.T.FILE_CANCEL -> io.execute { opened(); cancelled(m) }
+            "files.ctl" -> io.execute { opened(); ctl(m) }
             Proto.T.FILE_ACCEPT -> {
                 outgoing.find { it.id == m.optString("id") }?.let { if (it.state == "offered") accepted(it, m) }
                 pump.execute { pumpNext() }
@@ -445,6 +446,7 @@ class Files(core: Core) : Feature(core) {
                 }
             }
             "drag.cancel" -> io.execute {
+                opened()
                 val id = m.optString("drag")
                 drags.remove(id)
                 expected.remove(id)
@@ -465,6 +467,7 @@ class Files(core: Core) : Feature(core) {
 
     override fun onClosed() {
         io.execute {
+            opened()
             for (b in batches.values) b.paused = true // not a failure: it goes on, or is sent again, when the computer is back
             for (id in incoming.keys.toList()) abort(id, "disconnected", false)
             for (b in batches.values) Notify.cancelFiles(core.ctx, b.key)
@@ -493,7 +496,7 @@ class Files(core: Core) : Feature(core) {
 
     private fun offer(m: JSONObject) {
         val id = m.optString("id")
-        if (id.isEmpty() || incoming.containsKey(id)) return
+        if (id.isEmpty() || incoming.containsKey(id) || id in opening) return
         val drop = m.optString("drop")
         if (drop != "send" && drop != "paste" && drop != "drag" && drop != "rezume") return refuse(id, "not_allowed") // rezume: a document taken here (Rezume.kt), only when asked
         val size = m.optLong("size", -1)
@@ -541,9 +544,24 @@ class Files(core: Core) : Feature(core) {
                     put(MediaStore.Downloads.RELATIVE_PATH, dir)
                     put(MediaStore.Downloads.IS_PENDING, 1)
                 }
+                if (!canGoOn) { // many small ones: made beside each other
+                    val into: Batch = batch
+                    val made = java.util.concurrent.FutureTask<Pair<Uri, OutputStream>> {
+                        val uri = core.ctx.contentResolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values) ?: throw IllegalStateException("no space")
+                        uri to (runCatching { core.ctx.contentResolver.openOutputStream(uri)!! }.onFailure { runCatching { core.ctx.contentResolver.delete(uri, null, null) } }.getOrThrow())
+                    }
+                    opening[id] = {
+                        try {
+                            val (uri, out) = made.get()
+                            took(into, Incoming(id, batchId, name, rel.joinToString("/"), size, out, uri, null, null))
+                        } catch (e: Exception) { notTaken(into, id, name, e.cause ?: e) }
+                    }
+                    store.execute { made.run(); io.execute { opening.remove(id)?.invoke() } }
+                    return
+                }
                 val uri = core.ctx.contentResolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values) ?: throw IllegalStateException("no space")
-                val part = if (canGoOn) parts.make(host!!, tid, batch.root, rel.joinToString("/"), size, mtime, uri, batch.ctl) else null
-                Incoming(id, batchId, name, rel.joinToString("/"), size, if (part != null) NoOut else core.ctx.contentResolver.openOutputStream(uri)!!, uri, null, part)
+                val part = parts.make(host!!, tid, batch.root, rel.joinToString("/"), size, mtime, uri, batch.ctl)
+                Incoming(id, batchId, name, rel.joinToString("/"), size, NoOut, uri, null, part)
             } else {
                 var f = File(batch.target.dir!!, rel.joinToString("/"))
                 if (batch.target.keepBoth && rel.size == 1 && !batch.saved) {
@@ -556,16 +574,27 @@ class Files(core: Core) : Feature(core) {
                 f.parentFile?.mkdirs()
                 Incoming(id, batchId, name, rel.joinToString("/"), size, f.outputStream(), null, f)
             }
-            incoming[id] = inc
-            val part = inc.part
-            core.send(if (part != null) msg(Proto.T.FILE_ACCEPT, "id" to id, "rs" to JSONObject().put("have", Fx2.pack(part.have.keys))) else msg(Proto.T.FILE_ACCEPT, "id" to id))
-            if (part != null) { inc.counted = part.held; batch.got += inc.counted }
-            note(batch, batch.lastNote == 0L)
+            took(batch, inc)
         } catch (e: Exception) {
-            Log.w("TwinDesk", "offer $name: ${e.message}")
-            refuse(id, "not_allowed")
-            fileFinished(batch, false)
+            notTaken(batch, id, name, e)
         }
+    }
+
+    // Files being made for an offer (io's): what's left to do once one is there. Everything about a batch or its files waits for them.
+    private val opening = LinkedHashMap<String, () -> Unit>()
+    private fun opened() { while (opening.isNotEmpty()) opening.remove(opening.keys.first())?.invoke() }
+
+    private fun took(batch: Batch, inc: Incoming) {
+        incoming[inc.id] = inc
+        val part = inc.part
+        core.send(if (part != null) msg(Proto.T.FILE_ACCEPT, "id" to inc.id, "rs" to JSONObject().put("have", Fx2.pack(part.have.keys))) else msg(Proto.T.FILE_ACCEPT, "id" to inc.id))
+        if (part != null) { inc.counted = part.held; batch.got += inc.counted }
+        note(batch, batch.lastNote == 0L)
+    }
+    private fun notTaken(batch: Batch, id: String, name: String, e: Throwable) {
+        Log.w("TwinDesk", "offer $name: ${e.message}")
+        refuse(id, "not_allowed")
+        fileFinished(batch, false)
     }
 
     private fun chunk(m: JSONObject) {
@@ -611,8 +640,14 @@ class Files(core: Core) : Feature(core) {
             return
         }
         if (f.uri != null) {
-            core.ctx.contentResolver.update(f.uri, ContentValues().apply { put(MediaStore.Downloads.IS_PENDING, 0) }, null, null)
-            batch?.placed?.add(f.uri to mimeOf(f.name))
+            store.execute { // beside each other too: the gallery looks at each one
+                runCatching { core.ctx.contentResolver.update(f.uri, ContentValues().apply { put(MediaStore.Downloads.IS_PENDING, 0) }, null, null) }.onFailure { Log.w("TwinDesk", "file ${f.name}: ${it.message}") }
+                io.execute {
+                    core.send(msg(Proto.T.FILE_DONE, "id" to f.id, "ok" to true, "path" to (batch?.target?.where?.ifEmpty { null } ?: SaveTo.downloads(core.store)) + "/${f.rel}"))
+                    if (batch != null && batches[f.batch] === batch) { batch.placed.add(f.uri to mimeOf(f.name)); fileFinished(batch, true) }
+                }
+            }
+            return
         } else if (f.file != null) {
             // (only FileClip's folder is shared through the FileProvider; a folder on the storage isn't)
             if (batch?.saved == true) { // the folder chosen on Flick: known to the phone's other apps, and opened from the notification
@@ -732,10 +767,10 @@ class Files(core: Core) : Feature(core) {
             }
             run {
                 body.use { s ->
-                    val buf = ByteArray(256 * 1024)
+                    val buf = ByteArray(minOf(1024L * 1024, maxOf(f.size, 1L)).toInt())
                     while (true) {
-                        val n = s.read(buf)
-                        if (n < 0) break
+                        val n = s.readNBytesCompat(buf)
+                        if (n == 0) break
                         if (incoming[f.id] !== f) throw IOException("cancelled")
                         if (f.got + n > f.size) throw IOException("more than offered")
                         wrote = true
@@ -822,11 +857,11 @@ class Files(core: Core) : Feature(core) {
                         res.body.byteStream()
                     }
                     body.use { s ->
-                        val buf = ByteArray(256 * 1024)
+                        val buf = ByteArray(minOf(1024L * 1024, maxOf(r.len, 1L)).toInt()) // filled before it's written: the connection gives 8 KB at a time
                         var unsent = 0L
                         while (true) {
-                            val n = s.read(buf)
-                            if (n < 0) break
+                            val n = s.readNBytesCompat(buf)
+                            if (n == 0) break
                             if (incoming[f.id] !== f || dead.get()) throw IOException("cancelled")
                             if (n > left) throw IOException("more than offered")
                             val bb = java.nio.ByteBuffer.wrap(buf, 0, n)
@@ -850,7 +885,6 @@ class Files(core: Core) : Feature(core) {
                     throw (e.cause ?: e)
                 }
             }
-            ch.force(false)
         } catch (e: Throwable) {
             error = e.message ?: "transfer failed"
         } finally {
@@ -1108,83 +1142,105 @@ class Files(core: Core) : Feature(core) {
         override fun removeEldestEntry(e: MutableMap.MutableEntry<String, ConcurrentHashMap<Int, String>>) = size > 20
     })
 
+    // Several at once, as the computers send (native/engine/files.h parallelFor): 16 small ones or 4 of up to 8 MB, but no more than the
+    // link carries in about a second, so a slow one isn't flooded; one big one, which has 4 connections of its own. One at a time each
+    // small file waited for the one before it to be answered. file.chunk: one at a time.
+    private val lanes = Any()
+    private var busy = 0
+    private fun atOnce(f: Outgoing): Int {
+        val fx = (if (fxBroken) null else core.link.fx()) ?: return 1
+        if (Fx2.big(f.size) && fx.fx2Port > 0 && !fx2Broken) return 1
+        val most = maxOf(4L * 1024 * 1024, outBatches[f.batch]?.meter?.speed ?: 0) / maxOf(f.size, 1)
+        return most.coerceIn(1, if (f.size < 1024 * 1024) 16 else 4).toInt()
+    }
+
     private fun pumpNext() {
         while (true) {
-            val f = (if (outBatches.size < 2) outgoing.firstOrNull { it.state == "accepted" } else outgoing.filter { it.state == "accepted" }.minByOrNull { orderOf(it) }) ?: return
-            f.state = "sending"
-            outBatches[f.batch]?.now = f.name
-            val fx = if (fxBroken) null else core.link.fx()
-            val port2 = fx?.let { if (it.plain != null && it.plain.fx2Port > 0) it.plain.fx2Port else it.fx2Port } ?: 0
-            if (fx != null && port2 > 0 && !fx2Broken) {
-                val hashes = try {
-                    upload2(f, fx, port2)
-                } catch (e: NotSeekable) {
-                    if (f.have != null) { again(f, e.message ?: "", true); continue } // it changed
-                    null // this file can't be read at offsets: the fx way, this file only
-                } catch (e: Early) {
-                    if (f.have?.isNotEmpty() == true) { again(f, e.message ?: "", true); continue }
-                    f.have = null // from its start then
-                    Log.w("TwinDesk", "fast file (fx2) ${f.name}: ${e.message}: the fx way for this session")
-                    fx2Broken = true
-                    null
-                } catch (e: Exception) {
-                    if (f.have != null) { if (outgoing.contains(f) && core.link.connected) again(f, e.message ?: "", true); continue }
-                    Log.w("TwinDesk", "send ${f.name}: ${e.message}")
-                    core.send(msg(Proto.T.FILE_CANCEL, "id" to f.id))
-                    outgoing.remove(f)
-                    continue
-                }
-                if (hashes != null) {
-                    if (f.have != null) {
-                        if (mtimeOf(f) != f.mtime) { again(f, "the file changed while it was sent", true); continue }
-                        ended[f.id] = f
-                    }
-                    core.send(msg(Proto.T.FILE_END, "id" to f.id, "sha256" to Fx2.joined(hashes), "fx2" to org.json.JSONArray(hashes)))
-                    outgoing.remove(f)
-                    continue
-                }
+            val f = synchronized(lanes) {
+                val f = (if (outBatches.size < 2) outgoing.firstOrNull { it.state == "accepted" } else outgoing.filter { it.state == "accepted" }.minByOrNull { orderOf(it) }) ?: return
+                if (busy >= atOnce(f)) return // whoever ends next comes back for it
+                busy++
+                f.state = "sending"
+                f
             }
-            if (fx != null) {
-                val sha = try {
-                    upload(f, fx)
-                } catch (e: Early) {
-                    Log.w("TwinDesk", "fast file ${f.name}: ${e.message}: file.chunk for this session")
-                    fxBroken = true
-                    null
-                } catch (e: Exception) {
-                    Log.w("TwinDesk", "send ${f.name}: ${e.message}")
-                    core.send(msg(Proto.T.FILE_CANCEL, "id" to f.id))
-                    outgoing.remove(f)
-                    continue
-                }
-                if (sha != null) {
-                    core.send(msg(Proto.T.FILE_END, "id" to f.id, "sha256" to sha))
-                    outgoing.remove(f)
-                    continue
-                }
+            pump.execute { pumpNext() } // the next one beside it
+            try { sendOne(f) } finally { synchronized(lanes) { busy-- } }
+        }
+    }
+
+    private fun sendOne(f: Outgoing) {
+        outBatches[f.batch]?.now = f.name
+        val fx = if (fxBroken) null else core.link.fx()
+        val port2 = fx?.let { if (it.plain != null && it.plain.fx2Port > 0) it.plain.fx2Port else it.fx2Port } ?: 0
+        if (fx != null && port2 > 0 && !fx2Broken) {
+            val hashes = try {
+                upload2(f, fx, port2)
+            } catch (e: NotSeekable) {
+                if (f.have != null) { again(f, e.message ?: "", true); return } // it changed
+                null // this file can't be read at offsets: the fx way, this file only
+            } catch (e: Early) {
+                if (f.have?.isNotEmpty() == true) { again(f, e.message ?: "", true); return }
+                f.have = null // from its start then
+                Log.w("TwinDesk", "fast file (fx2) ${f.name}: ${e.message}: the fx way for this session")
+                fx2Broken = true
+                null
+            } catch (e: Exception) {
+                if (f.have != null) { if (outgoing.contains(f) && core.link.connected) again(f, e.message ?: "", true); return }
+                Log.w("TwinDesk", "send ${f.name}: ${e.message}")
+                core.send(msg(Proto.T.FILE_CANCEL, "id" to f.id))
+                outgoing.remove(f)
+                return
             }
-            val md = MessageDigest.getInstance("SHA-256")
-            var seq = 0
-            try {
-                core.ctx.contentResolver.openInputStream(f.uri)!!.use { s ->
-                    val buf = ByteArray(Proto.FILE_CHUNK_BYTES)
-                    while (true) {
-                        if (!outgoing.contains(f) || !core.link.connected) return
-                        while (core.link.queued() > 1024 * 1024) Thread.sleep(5)
-                        val n = s.readNBytesCompat(buf)
-                        if (n <= 0) break
-                        md.update(buf, 0, n)
-                        core.send(msg(Proto.T.FILE_CHUNK, "id" to f.id, "seq" to seq++, "data" to Base64.getEncoder().encodeToString(buf.copyOf(n))))
-                        sentBytes(f, n)
-                    }
+            if (hashes != null) {
+                if (f.have != null) {
+                    if (mtimeOf(f) != f.mtime) { again(f, "the file changed while it was sent", true); return }
+                    ended[f.id] = f
                 }
-                core.send(msg(Proto.T.FILE_END, "id" to f.id, "sha256" to md.digest().hex()))
+                core.send(msg(Proto.T.FILE_END, "id" to f.id, "sha256" to Fx2.joined(hashes), "fx2" to org.json.JSONArray(hashes)))
+                outgoing.remove(f)
+                return
+            }
+        }
+        if (fx != null) {
+            val sha = try {
+                upload(f, fx)
+            } catch (e: Early) {
+                Log.w("TwinDesk", "fast file ${f.name}: ${e.message}: file.chunk for this session")
+                fxBroken = true
+                null
             } catch (e: Exception) {
                 Log.w("TwinDesk", "send ${f.name}: ${e.message}")
                 core.send(msg(Proto.T.FILE_CANCEL, "id" to f.id))
+                outgoing.remove(f)
+                return
             }
-            outgoing.remove(f)
+            if (sha != null) {
+                core.send(msg(Proto.T.FILE_END, "id" to f.id, "sha256" to sha))
+                outgoing.remove(f)
+                return
+            }
         }
+        val md = MessageDigest.getInstance("SHA-256")
+        var seq = 0
+        try {
+            core.ctx.contentResolver.openInputStream(f.uri)!!.use { s ->
+                val buf = ByteArray(Proto.FILE_CHUNK_BYTES)
+                while (true) {
+                    if (!outgoing.contains(f) || !core.link.connected) return
+                    while (core.link.queued() > 1024 * 1024) Thread.sleep(5)
+                    val n = s.readNBytesCompat(buf)
+                    if (n <= 0) break
+                    md.update(buf, 0, n)
+                    core.send(msg(Proto.T.FILE_CHUNK, "id" to f.id, "seq" to seq++, "data" to Base64.getEncoder().encodeToString(buf.copyOf(n))))
+                    sentBytes(f, n)
+                }
+            }
+            core.send(msg(Proto.T.FILE_END, "id" to f.id, "sha256" to md.digest().hex()))
+        } catch (e: Exception) {
+            Log.w("TwinDesk", "send ${f.name}: ${e.message}")
+            core.send(msg(Proto.T.FILE_CANCEL, "id" to f.id))
+        }
+        outgoing.remove(f)
     }
 
     private class Early(message: String) : IOException(message)
@@ -1278,7 +1334,7 @@ class Files(core: Core) : Feature(core) {
                     md.update(buf, 0, n)
                     out.write(buf, 0, n)
                     sent += n
-                    sentBytes(f, n)
+                    synchronized(progress) { sentBytes(f, n) }
                 }
             }
         }
