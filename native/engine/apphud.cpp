@@ -14,6 +14,7 @@ constexpr int kGlow = 420, kGlowMs = 800, kGlowIdleMs = 60000;
 
 AppHud::~AppHud() {
   for (One *o : {&hud_, &glow_}) p_.loop.cancel(o->hide), p_.loop.cancel(o->idle);
+  for (One &o : numbers_) p_.loop.cancel(o.hide);
 }
 
 void AppHud::open(One &o, const char *page, const char *preload, int w, int h) {
@@ -117,6 +118,34 @@ void AppHud::show(const char *kind, const Json &text, const Json &sub) {
       });
     });
   });
+}
+
+// kvm-map.js identify(). Wayland doesn't let an app place a window: there the helper draws them, if it can.
+void AppHud::numbers(const std::string &list) {
+#ifdef __linux__
+  if (const char *wl = getenv("WAYLAND_DISPLAY"); wl && *wl && !list.empty() && p_.helper.running() && p_.helper.send("identify", Json{{"list", list}})) return;
+#endif
+  for (size_t from = 0; from < list.size();) {
+    const size_t end = std::min(list.find(';', from), list.size());
+    int x, y, w, h, n;
+    const bool all = sscanf(list.substr(from, end - from).c_str(), "%d,%d,%d,%d,%d", &x, &y, &w, &h, &n) == 5;
+    from = end + 1;
+    if (!all) continue;
+    constexpr int kSize = 200;
+    One &o = numbers_.emplace_back();
+    open(o, "edgeflash.html", nullptr, kSize, kSize); // a bare page of ours; what's on it is this
+    if (!o.page) { numbers_.pop_back(); continue; }
+    on(o, [&o, n, spot = Pages::Box{int(std::lround(x + (w - kSize) / 2.0)), int(std::lround(y + (h - kSize) / 2.0)), kSize, kSize}] {
+      o.page->place(spot);
+      o.page->run("document.body.style.cssText='margin:0;display:flex;align-items:center;justify-content:center;height:100vh;font:600 120px -apple-system,system-ui,Segoe UI,sans-serif;color:#fff;"
+        "background:rgba(0,0,0,.55);border-radius:36px;overflow:hidden';document.body.textContent='" + std::to_string(n) + "'");
+      o.page->show(false);
+    });
+    o.hide = p_.loop.after(1800, [this, &o] {
+      o.hide = 0;
+      numbers_.remove_if([&](const One &x) { return &x == &o; });
+    });
+  }
 }
 
 // X11 only, with something that draws see-through windows: Wayland doesn't let an app place one.

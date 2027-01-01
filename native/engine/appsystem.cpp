@@ -191,6 +191,8 @@ void AppSystem::state(Json &o) const {
 #else
   if (fw["ok"].is(false) && !checking && !js::truthy(fw["error"])) miss.push("firewall");
   if (!helper.empty() && helper != "starting") miss.push("helper");
+  const Json &driver = o["pcScreen"]["vdd"]; // Extend's: optional
+  if (driver["checked"].yes() && !driver["installed"].yes()) miss.push("driver");
 #endif
   const auto has = [](const Json &l, const char *x) { return std::any_of(l.list().begin(), l.list().end(), [&](const Json &v) { return v.is(x); }); };
   if (!set["done"].yes() && !checking && miss.list().empty()) p_.keep("setup", Json{{"done", true}});

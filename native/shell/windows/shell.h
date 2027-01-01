@@ -67,6 +67,7 @@ public:
   bool dark() const;
   int code = 0;
 
+  bool unseen = false; // every window is left out of screen shares
   std::map<int, std::unique_ptr<Window>> windows;
   std::map<int, std::shared_ptr<ShelfWindow>> shelves; // File Shelf
   Json again; // start this once the engine has ended

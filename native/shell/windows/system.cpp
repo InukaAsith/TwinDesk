@@ -810,6 +810,10 @@ bool System::on(const std::string &op, const Json &m, Json &out, bool &answered)
     wchar_t *p = nullptr;
     if (x != ids.end() && SUCCEEDED(SHGetKnownFolderPath(x->second, 0, nullptr, &p))) out = narrow(p);
     CoTaskMemFree(p);
+  } else if (op == "protect") {
+    shell.unseen = m["on"].yes();
+    for (const auto &x : shell.windows) x.second->covered();
+    for (const auto &x : shell.shelves) x.second->cover(shell.unseen);
   } else if (op == "theme") {
     shell.how = m["v"].s();
     d.menusThemed();

@@ -15,6 +15,7 @@ public:
   ShelfWindow(const ShelfWindow &) = delete;
   void on(const std::string &op, const Json &m); // it may be gone from the shell's list when this returns
   HWND hwnd() const;
+  void cover(bool on) { SetWindowDisplayAffinity(hwnd(), on ? 0x11 /* WDA_EXCLUDEFROMCAPTURE */ : WDA_NONE); } // left out of screen shares
 
 private:
   struct Data;
