@@ -207,6 +207,9 @@ else
   echo "note: no camera extension (Camera › Virtual camera): needs MAC_IDENTITY, MAC_TEAM_ID (or APPLE_TEAM_ID), MAC_APP_PROFILE and MAC_CAMERA_PROFILE"
 fi
 
+# The names of our own functions are for a debugger, and more than half of the engine. (Signed below.)
+strip "$C/MacOS/TwinDesk" "$C/MacOS/twindesk-engine" "$STAGE"/native/screen/out/{tdscreen,tdsound}
+
 # Inspect every architecture of every executable and library, including the Swift helpers.
 python3 - "$APP" "$dist/code" <<'CHECK'
 from pathlib import Path

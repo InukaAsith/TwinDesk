@@ -96,4 +96,6 @@ private:
   std::map<int, NSEvent *> held_; // keys the engine is asked about
 };
 
+void forgetOwn(); // what our own pages remember, until the next one of them
+
 } // namespace td
