@@ -7,6 +7,7 @@
 //   of the app      settings* {k} → that group    state* {k} → that part of the window's state    action {n, a: [args]} → what the window's own call n gives
 //                   words* {s} → translated    goTab {id}    shelf {…}    plugins* → Plugins' switches    setPlugin* {id, on} → {ok, …}
 //                   api* {p: layout | pair | audio | kvm} → Local API's GET    apiPost {p, v} → its POST    styles* → names    asking*, ownFocused* → bool
+//                   look → how the window looks: {vars, font, dark, card, as} or null: closed    dark* → {app: TwinDesk's colours are dark, bar: the system's own are}
 //                   ownPlaces* → [{x, y, width, height}] of TwinDesk's windows, null: Wayland doesn't say    quiet {k, on}, awake: files are on their way
 //   devices         remote* {id} → {remote: its state}    tellDevice {id, cmd}    peek {id}    near* → discovery's list    battery → {battery, charging}
 //                   link* {id} → a link of ours to it    connect {id}    sendFiles* {id, paths, batch?} → bool    sends* → {live: [ids], last: id}
@@ -15,14 +16,14 @@
 //                   openApp {id, app, name}    openScreen {id}    phoneInput {win, m}    hubPhone* → the one the pages are on    asked {id}
 //                   pageLoading* {win}    pageSend {win, m}    pageRun {win, world, code, url}    pageCss {win, css} → key    pageCssOff {win, key}
 //   notifications   notifs* → history    takes* {id} → bool    notifPicture* {id} → data:    notifAct {id, i}    notifDismiss {id}
-//   this computer   helper {cmd, args, ms}    helperSend {cmd, args}    clipText → text    clipPut {text}    clipSecret → concealed?    share {paths}
+//   this computer   helper {cmd, args, ms}    helperSend {cmd, args}    clipText → text    clipPut {text}    clipPicture {b64: png}    clipSecret → concealed?    share {paths}
 //                   screens* → [{id, label, bounds, scaleFactor, primary}]    pointer* → {x, y}    dip* {p, to: dip | screen} → {x, y}    idle* → {seconds, locked?}
 //                   keyTaken* {a}    key* {a, on} → bool: Electron's accelerator (pressed: pressed(a))
-//                   pictureOf* {src} → [w, h]    picture* {src: {file} | {b64} | {shot}, steps: [{size: [w, h]} | {crop: [x, y, w, h]}], type: jpeg | png, q} → base64
+//                   pictureOf* {src} → [w, h]    picture* {src: {file} | {b64} | {shot}, steps: [{size: [w, h]} | {crop: [x, y, w, h]}], type: jpeg | png | raw (BGRA), q} → base64
 //                   shots {w, h} → [{display, n, w, h}], `n` for src.shot    screenAllowed* → bool    shotTool*, shotAll: Wayland's (debuglocal.js) → base64
 //   its windows     winOpen* {n, o} → why not    win {n, a: send | close | show | hide | place | shape | keyboard | clickThrough, msg | p | r | on}    winDrag {n, files} → bool
-//                   displays    confirm {n, o} → the answer    unconfirm {n}    crossAnim {anim}    flashWhy*, flashPlay (Linux)    scene {scene, drag}    flickWhy*    flickPreview* {arriving, drag} → why not
-// What it's told: PluginHost::event(name, args) while watch(name) is on: helper [event, m], helperReady, lock, unlock, resume, near, transfers, batch [b],
+//                   displays    fileIcon {path} → png, base64    confirm {n, o} → the answer    unconfirm {n}    crossAnim {anim}    flashWhy*, flashPlay (Linux)    scene {scene, drag}    flickWhy*    flickPreview* {arriving, drag} → why not
+// What it's told: PluginHost::event(name, args) while watch(name) is on: helper [event, m], helperReady, lock, unlock, resume, near, theme, displays, transfers, batch [b],
 // rezume [offer], where […], phoneWindows [phone], phoneWindowSize [phone, window], pageLoaded [win], pageSaid [win, m]; and for one plugin
 // alone: win [n, message | closed | blur | shown | hidden | drop, …].
 #pragma once

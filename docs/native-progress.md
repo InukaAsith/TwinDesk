@@ -1084,13 +1084,10 @@ GitHub, run 52910494931 (`21ab6a63`): `engine-windows`, `engine-mac` and `safe` 
 - `plugins`: `shared/plugins-app.js`: `plugins.json`, install, update, uninstall, by hand, themes, and what the Plugins window and the main one ask (`fromWindow`,
   `fromMain`: ipc `plugins`). The same files, so either app goes on with the other's. `plugget.h`: its downloads, through `fetch.h`; `storeGet` itself wasn't tried.
 - **Joined** (`appplug`, `test/app-plugins.js`): the Plugins window, loading by hand, their pages of rows in our window, notifications, files, the clipboard, TwinDesk's questions, messages between computers and to web
-  devices, themes, and of `plugapp.h`: `settings`, `state`, `action`, `goTab`, `plugins`, `setPlugin`, `tellDevice`, `helper`, `helperSend`, `clipText`, `clipPut`, `screens`, `confirm`, the Deck's. Not yet, so a plugin that needs one is refused with that
-  reason: `phone`, `phonewindow`, `shortcuts`, `window` (and HTML pages in our window), `crossing`, `flick`, `screen`, `input`. The store itself wasn't tried.
+  devices, themes, and of `plugapp.h`: `settings`, `state`, `action`, `goTab`, `plugins`, `setPlugin`, `tellDevice`, `helper`, `helperSend`, `clipText`, `clipPut`, `screens`, `confirm`, the Deck's. The rest (`phone`, `phonewindow`, `shortcuts`, `screen`, `input`, `crossing`, `flick`) is in `app.cpp` `answers()`.
 - **To join it (main):** first in `main()`: if the first argument is `plugin`, `return td::plug::runScript();`. One `Plugins` with
   `Hooks::host.command` = this program and `plugin`, `get` = `storeGet(loop)`, `seal`/`unseal` of `safe.h`; the session's and mesh's `plugin.hi` and `plugin` to `message()`, `up` and `down` with each device.
 - A script has: `peer`, `devices`, `notify`, `open`, `files`, `clipboard`, settings, secrets, pages, cards, timers, its own files with `require('./…')`.
-  Not yet: peer files and streams, phone pages, and the rest of `plugin-services.js` (actions, control, window, screen, input…); a plugin that needs
-  one of those is refused, with that reason. So none of the store's 13 plugins runs whole yet.
 - What the plugins ask of Node is there, as our own modules inside the engine: `fs`, `path`, `os`, `crypto`, `http(s)`, `net`, `tls`, `dgram`, `zlib`,
   `child_process`, `worker_threads` (each on a thread of its own), `stream`, `fetch`, `Intl` and the like: `plugfiles`, `plugsys`, `plugwatch` in C++,
   the rest in JavaScript in `plugnode/*.inc`. `Program`, `Fetch` and `Wire` got a few additions for it. A script may read any file, as today.
@@ -1109,6 +1106,10 @@ GitHub, run 52910494931 (`21ab6a63`): `engine-windows`, `engine-mac` and `safe` 
   `test/plugservices.js`, `answer`, is a whole made-up app to go by. The person's yes to the screen and the keyboard is looked at in `PluginApp` too, not only in the script's program.
 - Tested on Linux: `test/plugservices.js`, one plugin that uses everything, in today's app and in ours, as Windows (775 steps), Linux (710) and the Mac (720): the same.
   `test/plugpeers.js`: files between a plugin here and today's on another computer, and pages on phones. Not tested: joined to the app; a plugin's windows are held against a made-up window only.
+- **The store's plugins run in the app** (`test/app-store.js <twindesk-plugins folder | store>`): all 17 are installed, run and open their pages, on Linux, unchanged as they are published.
+  What stopped them: the app called itself `windows` where manifests say `win`, so on Windows none was offered; `net` and `exec` weren't in `gives`. Also new: `require('electron')` for plugins
+  (`electron()` in `plugnode/host.inc`, the little they ask of it), `ctx.look()` (`pluglook.h`), `node:sqlite` to read (`plugsql.h`: the system's own SQLite).
+  Not there: Acrylic behind Notchie and its place over Start on Windows 11 (`BaseWindow`), and Notchie making room for TwinDesk's own pop-ups. Not tried on a real Windows or Mac.
 - **Next:** the row `folders`.
 - Tested: `test/plugins.sh` (in `files.sh`, and on Windows): the same random steps with today's, on three computers at once for `plughost`; scripts
   that hang, fail or fill memory. Not tested: in the app, on real computers.

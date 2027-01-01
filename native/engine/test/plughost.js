@@ -44,7 +44,7 @@ exports.activate = (ctx) => {
   ctx.handle('text', () => { throw 'only text'; });
   ctx.handle('nothing', () => {});
   ctx.handle('got', () => got.splice(0));
-  ctx.handle('gave', () => Object.keys(ctx).filter((k) => k !== 'stream').sort()) /* stream: not in C++ yet */;
+  ctx.handle('gave', () => Object.keys(ctx).filter((k) => k !== 'stream' && k !== 'look').sort()) /* stream: not in C++ yet; look: new in TwinDesk 4 */;
   ctx.handle('lib', (a) => [lib.twice(4), lib.name, require('./data.json').x, a]);
   ctx.handle('files', async () => [await ctx.pickFiles(), await ctx.pickFiles({ folders: true }), ctx.receivedFolder(), await ctx.clipboard.read()]);
   ctx.handle('notify', ({ click }) => { ctx.notify('T', 'body', click ? () => note('clicked') : undefined); ctx.clipboard.write('w'); return ctx.open('https://a.test'); });

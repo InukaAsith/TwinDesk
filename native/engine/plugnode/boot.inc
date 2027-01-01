@@ -77,8 +77,9 @@ vm: () => { // a page's scripts tried without a page: what's in the object is th
     },
   };
   const NAMES = new Set(['assert', 'buffer', 'child_process', 'crypto', 'dgram', 'events', 'fs', 'http', 'https', 'net', 'os', 'path', 'process', 'querystring', 'stream', 'string_decoder', 'tls', 'url', 'util', 'worker_threads', 'zlib', ...Object.keys(MORE)]);
+  const ONLY = new Set(['test', 'sqlite']); // only as node:…
   const ready = new Map();
-  const builtin = (n) => { if (n === 'test') return inner('test'); if (!MORE[n]) return inner(n); if (!ready.has(n)) ready.set(n, MORE[n]()); return ready.get(n); };
+  const builtin = (n) => { if (ONLY.has(n)) return inner(n); if (!MORE[n]) return inner(n); if (!ready.has(n)) ready.set(n, MORE[n]()); return ready.get(n); };
   const cache = Object.create(null);
   let main = null;
   const kind = (p) => { try { return sys.job('stat', [p])[0]; } catch (_) { return 0; } };
@@ -114,7 +115,7 @@ vm: () => { // a page's scripts tried without a page: what's in the object is th
   function requirer(from, parent) {
     const dir = inner('path').dirname(from);
     const known = (n) => (typeof n === 'string' && n.startsWith('node:') ? n.slice(5) : NAMES.has(n) ? n : '');
-    const require = (name) => { const k = known(name); if (k && (NAMES.has(k) || k === 'test')) return builtin(k); if (k) throw Object.assign(new Error(`No such built-in module: ${name}`), { code: 'ERR_UNKNOWN_BUILTIN_MODULE' }); return load(find(name, dir), parent); };
+    const require = (name) => { const k = known(name); if (k && (NAMES.has(k) || ONLY.has(k))) return builtin(k); if (name === 'electron' && host && host.electron) return host.electron(); if (k) throw Object.assign(new Error(`No such built-in module: ${name}`), { code: 'ERR_UNKNOWN_BUILTIN_MODULE' }); return load(find(name, dir), parent); };
     require.resolve = (name) => (known(name) ? name : find(name, dir));
     require.cache = cache; require.extensions = {}; require.main = main;
     return require;
