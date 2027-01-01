@@ -572,13 +572,16 @@ void DebugLocal::shot(const Json &args, DebugDone done) {
   s_.shot(int(std::max(0.0, std::min(100.0, d))), std::move(done));
 }
 
+std::vector<std::string> DebugLocal::screenTool(const std::string &file) {
+  for (const std::vector<std::string> &t : {std::vector<std::string>{"spectacle", "-b", "-n", "-f", "-o", file}, {"grim", file}, {"gnome-screenshot", "-f", file}}) if (there(t[0])) return t;
+  return {};
+}
 void DebugLocal::tool(DebugDone done) {
   static int count = 0;
   const auto file = fs::temp_directory_path() / ("twindesk-shot-" + s_.pid + "-" + std::to_string(++count) + ".png");
-  const std::vector<std::string> tools[] = {{"spectacle", "-b", "-n", "-f", "-o", file.u8string()}, {"grim", file.u8string()}, {"gnome-screenshot", "-f", file.u8string()}};
-  const auto t = std::find_if(std::begin(tools), std::end(tools), [](const auto &x) { return there(x[0]); });
-  if (t == std::end(tools)) return done(fail("wayland: no screenshot tool (spectacle, grim or gnome-screenshot)"));
-  exec(*t, 20000, [this, file, name = (*t)[0], done = std::move(done)](const Json &, const std::string &out) {
+  const auto t = screenTool(file.u8string());
+  if (t.empty()) return done(fail("wayland: no screenshot tool (spectacle, grim or gnome-screenshot)"));
+  exec(t, 20000, [this, file, name = t[0], done = std::move(done)](const Json &, const std::string &out) {
     s_.away([file, name, out, done]() -> std::function<void()> {
       std::ifstream f(file, std::ios::binary);
       auto b = std::make_shared<std::string>((std::istreambuf_iterator<char>(f)), std::istreambuf_iterator<char>());

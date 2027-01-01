@@ -18,6 +18,7 @@ namespace td {
 
 class DebugLocal final : public DebugTools {
 public:
+  static std::vector<std::string> screenTool(const std::string &file); // Wayland: what's installed that puts a picture of every display there; empty: nothing
   struct Peer { std::string id, name, address; int port = 0; };
   struct System {
     std::string platform; // "linux", "win32", "darwin"

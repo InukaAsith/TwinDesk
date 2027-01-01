@@ -1,6 +1,8 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
+#include "shelfwindow.h"
 #include "window.h"
 #include <algorithm>
+#include <mutex>
 #include <cmath>
 #include <commctrl.h>
 #include <dpapi.h>
@@ -334,9 +336,52 @@ struct System::Data {
     return {};
   }
 
-  static Json image(const Json &m) {
+  // A picture of each display, in their order; they stay here, as `image` with {shot: its number}, until `off`.
+  struct Shots {
+    std::mutex lock;
+    std::vector<std::shared_ptr<const Picture>> all;
+  };
+  const std::shared_ptr<Shots> shots = std::make_shared<Shots>();
+  static Json shoot(const std::vector<Screen> &l, Shots &keep) {
+    std::vector<std::shared_ptr<const Picture>> all;
+    Json sizes = Json::List{};
+    const HDC from = GetDC(nullptr), to = CreateCompatibleDC(from);
+    for (const Screen &s : l) {
+      const auto p = std::make_shared<Picture>();
+      const int w = s.px.width, h = s.px.height;
+      BITMAPINFO b{};
+      b.bmiHeader.biSize = sizeof b.bmiHeader, b.bmiHeader.biWidth = w, b.bmiHeader.biHeight = -h, b.bmiHeader.biPlanes = 1, b.bmiHeader.biBitCount = 32;
+      void *bits = nullptr;
+      if (const HBITMAP m = CreateDIBSection(from, &b, DIB_RGB_COLORS, &bits, nullptr, 0)) {
+        const HGDIOBJ was = SelectObject(to, m);
+        if (BitBlt(to, 0, 0, w, h, from, s.px.x, s.px.y, SRCCOPY | CAPTUREBLT)) {
+          GdiFlush();
+          p->w = w, p->h = h, p->px.assign(static_cast<const char *>(bits), size_t(w) * size_t(h) * 4);
+          for (size_t k = 3; k < p->px.size(); k += 4) p->px[k] = char(0xff);
+        }
+        SelectObject(to, was), DeleteObject(m);
+      }
+      sizes.push(Json{{"w", p->w}, {"h", p->h}}), all.push_back(p);
+    }
+    DeleteDC(to), ReleaseDC(nullptr, from);
+    const std::lock_guard<std::mutex> g(keep.lock);
+    keep.all = std::move(all);
+    return sizes;
+  }
+  static Json imageOf(const Json &m, Shots &of) {
+    std::shared_ptr<const Picture> p;
+    {
+      const std::lock_guard<std::mutex> g(of.lock);
+      const size_t n = size_t(m["shot"].i() - 1);
+      if (n < of.all.size()) p = of.all[n];
+    }
+    return p ? image(m, p.get()) : Json();
+  }
+
+  static Json image(const Json &m, const Picture *shot = nullptr) {
     Picture p;
-    if (m["raw"]) {
+    if (shot) p = *shot;
+    else if (m["raw"]) {
       p = {m["w"].i(), m["h"].i(), un64(m["raw"].s())};
       if (p.w < 1 || p.h < 1 || p.px.size() < size_t(p.w) * size_t(p.h) * 4) return {};
       p.px.resize(size_t(p.w) * size_t(p.h) * 4);
@@ -782,6 +827,10 @@ bool System::on(const std::string &op, const Json &m, Json &out, bool &answered)
     GetCursorPos(&p), p = toPoints(p);
     out = Json{{"x", int(p.x)}, {"y", int(p.y)}};
   } else if (op == "clip") out = d.clip(m);
+  else if (op == "shots") {
+    if (!m["off"].yes()) answered = true, d.away_(m["i"], [l = screens(true), keep = d.shots] { return Data::shoot(l, *keep); });
+    else { const std::lock_guard<std::mutex> g(d.shots->lock); d.shots->all.clear(); }
+  } else if (op == "image" && m["shot"]) answered = true, d.away_(m["i"], [m, of = d.shots] { return Data::imageOf(m, *of); });
   else if (op == "image") out = Data::image(m);
   else if (op == "thumb") answered = true, d.away_(m["i"], [p = m["path"].s(), w = m["w"].i(), h = m["h"].i()] { return Data::thumb(p, w, h); });
   else if (op == "icon") answered = true, d.away_(m["i"], [p = m["path"].s()] { return Data::fileIcon(p); });

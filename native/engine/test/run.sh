@@ -21,6 +21,8 @@ printf '%s\n' btaudio test/btaudio |
   xargs -P "$(getconf _NPROCESSORS_ONLN)" -I{} sh -c '$0 -c {}.cpp -o "out/$(echo {} | tr / -).o"' "$cc"
 printf '%s\n' ownsound test/ownsound |
   xargs -P "$(getconf _NPROCESSORS_ONLN)" -I{} sh -c '$0 -c {}.cpp -o "out/$(echo {} | tr / -).o"' "$cc"
+printf '%s\n' mic appmic test/mic |
+  xargs -P "$(getconf _NPROCESSORS_ONLN)" -I{} sh -c '$0 -c {}.cpp -o "out/$(echo {} | tr / -).o"' "$cc"
 printf '%s\n' rezume rzlive rzshelf apprezume test/rezume test/rzlive |
   xargs -P "$(getconf _NPROCESSORS_ONLN)" -I{} sh -c '$0 -c {}.cpp -o "out/$(echo {} | tr / -).o"' "$cc"
 printf '%s\n' peerapps apppeerapps test/peerapps |
@@ -138,6 +140,7 @@ $cc out/vddwin.o out/pcscreen.o out/loop.o out/test-vddwin.o -o out/vddwin-test 
 $cc out/clipact.o out/modules.o out/test-small.o -o out/small-test -lcrypto -pthread
 $cc out/btaudio.o out/loop.o out/test-btaudio.o -o out/btaudio-test -lcrypto -pthread
 $cc out/ownsound.o out/loop.o out/test-ownsound.o -o out/ownsound-test -lcrypto -pthread
+$cc out/mic.o out/loop.o out/test-mic.o -o out/mic-test -lcrypto -pthread
 $cc out/rezume.o out/test-rezume.o out/mediapos.o out/places.o out/ada.o out/disk.o out/loop.o -o out/rezume-test -lcrypto -pthread
 $cc out/rzlive.o out/test-rzlive.o out/shareserver.o out/http.o out/web.o out/loop.o out/disk.o out/places.o out/weburl.o out/ada.o -o out/rzlive-test -lssl -lcrypto -pthread
 $cc out/rzsolo.o out/test-rzsolo.o -o out/rzsolo-test -lcrypto

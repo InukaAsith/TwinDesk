@@ -67,6 +67,16 @@
   ipcRenderer.off = ipcRenderer.removeListener;
   const contextBridge = { exposeInMainWorld: (name, api) => defineProperty(window, name, { value: api, enumerable: true, configurable: false, writable: false }) };
 
+  // A plugin's layer in a phone's window runs in a world of its own, which shares the page's document alone. What it says and hears goes as
+  // events by a name the engine gave the two of them (pageRun in engine/appandroid.cpp, which makes its end): nobody else knows it.
+  const layers = create(null);
+  contextBridge.exposeInIsolatedWorld = (world, name, api) => {
+    const at = layers[world];
+    if (!at) return;
+    document.addEventListener(at + '>', (e) => api.send(JSON.parse(e.data)));
+    api.on((m) => document.dispatchEvent(new MessageEvent(at + '<', { data: stringify(m) })));
+  };
+
   // A dropped or chosen file's path: the shell sends the paths just before the page gets the files.
   let dropped = [];
   const due = [];
@@ -126,7 +136,8 @@
       if (!w) return;
       if (m.e !== undefined) w.no(new Error(`Error invoking remote method '${w.ch}': ${m.e}`));
       else w.ok(dec(m.v));
-    } else if (m.w) bar(m.w);
+    } else if (m.l) layers[m.l[0]] = m.l[1];
+    else if (m.w) bar(m.w);
     else if (m.p) { dropped = m.p; const then = due.shift(); if (then) then(); }
   } });
 
@@ -250,8 +261,39 @@
   }, true);
   addEventListener('unhandledrejection', (e) => post('log', 3, 'Uncaught (in promise) ' + line([e.reason])));
 
+  // What a plugin streams to its page (td-stream:, shared/plugin-stream.js): the system's view plays no song or film from such an address, so
+  // those get the real one. Pictures go by their own.
+  if (ENV.stream) {
+    const [from, to] = ENV.stream;
+    const real = (u) => { const s = String(u).trim(); return s.slice(0, from.length).toLowerCase() === from ? to + s.slice(from.length) : u; };
+    const ours = (u) => (typeof u === 'string' && u.startsWith(to) ? from + u.slice(to.length) : u);
+    const { getAttribute, setAttribute } = Element.prototype;
+    const media = (e) => e instanceof HTMLMediaElement || e instanceof HTMLSourceElement;
+    const mend = (e) => { // one the page's HTML made
+      const was = getAttribute.call(e, 'src'), now = was && real(was);
+      if (now === was) return;
+      setAttribute.call(e, 'src', now);
+      if (e.parentNode instanceof HTMLMediaElement) load.call(e.parentNode);
+    };
+    const all = (e) => { if (media(e)) mend(e); for (const x of e.querySelectorAll('audio, video, source')) mend(x); };
+    const { load, play } = HTMLMediaElement.prototype;
+    HTMLMediaElement.prototype.load = function () { all(this); return load.call(this); };
+    HTMLMediaElement.prototype.play = function () { all(this); return play.call(this); };
+    for (const c of [HTMLMediaElement, HTMLSourceElement]) {
+      const d = Object.getOwnPropertyDescriptor(c.prototype, 'src');
+      defineProperty(c.prototype, 'src', { ...d, get() { return ours(d.get.call(this)); }, set(v) { d.set.call(this, real(v)); } });
+    }
+    const at = Object.getOwnPropertyDescriptor(HTMLMediaElement.prototype, 'currentSrc');
+    defineProperty(HTMLMediaElement.prototype, 'currentSrc', { ...at, get() { return ours(at.get.call(this)); } });
+    Element.prototype.setAttribute = function (k, v) { return setAttribute.call(this, k, media(this) && String(k).toLowerCase() === 'src' ? real(v) : v); };
+    Element.prototype.getAttribute = function (k) { const v = getAttribute.call(this, k); return media(this) ? ours(v) : v; };
+    const Own = window.Audio;
+    window.Audio = new Proxy(Own, { construct: (_, a, n) => Reflect.construct(Own, a.length ? [real(a[0])] : [], n) });
+    new MutationObserver((l) => { for (const m of l) for (const n of m.addedNodes) if (n.nodeType === 1) all(n); }).observe(document, { childList: true, subtree: true });
+  }
+
   for (const preload of preloads) {
-    const need = (m) => { if (m === 'electron') return { contextBridge, ipcRenderer, webUtils, webFrame: {}, sharedTexture: { setSharedTextureReceiver() {} } }; throw new Error(`module not found: ${m}`); };
+    const need = (m) => { if (m === 'electron') return { contextBridge, ipcRenderer, webUtils, webFrame: { setIsolatedWorldInfo() {} }, sharedTexture: { setSharedTextureReceiver() {} } }; throw new Error(`module not found: ${m}`); };
     try { preload(need, { platform: ENV.platform, arch: ENV.arch, versions: {}, env: {}, argv: [], type: 'renderer' }, {}, { exports: {} }); } catch (e) { post('log', 3, 'preload: ' + line([e])); }
   }
 })

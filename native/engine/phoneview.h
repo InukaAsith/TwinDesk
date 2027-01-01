@@ -106,6 +106,7 @@ public:
     std::function<std::string(const std::string &text, const Json &vars)> t; // in the person's language
     std::function<void(const Json &phone)> save; // settings.phone
     std::function<void()> change;               // PhoneBridge::views, the page, the Dock's
+    std::function<void(int id)> sized;          // its picture is of another size; may be missing
     std::function<void()> focus;                // a window got or lost it, or may hold a side now (blocksEdge)
     std::function<void()> tell, sound;          // the bridge's: what the phone's pages show; where its sound comes from
     std::function<void(int ms, std::function<void(const std::string &serial)>)> waitSerial;
@@ -181,6 +182,7 @@ public:
   bool nativeScreenSound() const, screenWithSound() const;
   bool anyAdb() const; // one goes through adb: it isn't let go of
   const std::string &activeApp() const { return active_; }
+  Json all() const; // for plugins: those that show something, as phoneview.js' views are
   bool a11y() const { return a11y_; }
   std::shared_ptr<PhoneShow> usbSession(const std::string &udid) const; // so a second stream isn't opened
 

@@ -1,11 +1,12 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
 // Plugins in TwinDesk without Node.js (plugins.h): the Plugins window (General › Plugins & Modules), TwinDesk's own questions, their
 // notifications, their messages over the session, the mesh and TwinDesk Web, and what they ask of the app (plugapp.h). Each one's script runs in a
-// program of its own; the store and the disk are on threads of theirs. Not yet: their own windows and pages, and phones' app windows.
+// program of its own; the store and the disk are on threads of theirs. Their own windows and pages: plugwins.h.
 #pragma once
 #include "apppart.h"
 #include "plugapp.h"
 #include "plugins.h"
+#include "plugwins.h"
 #include <deque>
 
 namespace td {
@@ -36,6 +37,10 @@ public:
     std::function<Decks *()> decks;
     std::function<void(const Json &)> shelf;             // {view, add}: File Shelf, files put on it
     DeckSys *sys = nullptr;
+    std::vector<std::string> gives;                      // what a script can have beside what is here
+    std::function<void(plug::PluginApp &)> answers;      // what else they ask of the app: once one asks
+    bool flash = false;                                  // crossing's animation is ours to draw (Linux)
+    std::function<void(const std::string &what, bool on)> watching; // the first listens for it; the last stopped
   };
   AppPlugins(AppPart part, Hooks h);
   ~AppPlugins();
@@ -48,7 +53,14 @@ public:
   void down(const std::string &id) { plugins_->down(id); }
   bool message(const Json &m, const std::string &from); // true: theirs alone
   void event(const char *name, const Json &args) { if (watched_.count(name) && plugins_->host()) plugins_->host()->event(name, args); }
+  bool watched(const char *name) const { return watched_.count(name); }
   bool noted(const Json &m);
+  void mainGone() { wins_->mainGone(); }              // the main window closed
+  void displaysChanged() { wins_->displaysChanged(); }
+  bool scene(const Json &s, Pages::Want &o) { return wins_->scene(s["id"].s(), s["html"].s(), o); } // for Flick's window; false: it's off
+  void pressed(const std::string &accelerator) { if (app_) app_->pressed(accelerator); }
+  bool its(int win) const { return wins_->has(win); } // a window of a plugin's own
+  bool argv(const Json &l);                          // twindesk --plugin=<id>/<name>: true, it was one
   void quit(std::function<void()> gone) { plugins_->quit(std::move(gone)); }
 
 private:
@@ -74,6 +86,7 @@ private:
   const Hooks h_;
   std::unique_ptr<plug::PluginApp> app_; // once one asks
   std::unique_ptr<plug::Plugins> plugins_;
+  std::unique_ptr<PluginWindows> wins_;
   std::unique_ptr<Pages::Page> page_;
   std::deque<std::unique_ptr<Ask>> asks_;
   std::map<std::string, int> confirms_; // plugin and its number: the question

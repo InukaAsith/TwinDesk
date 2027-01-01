@@ -96,8 +96,9 @@ async function run(scene) {
   try {
     for (const k of ['js', 'cpp']) l.push(new Side(k, await freePort(), scene));
     await Promise.all(l.map((s) => s.start()));
-    const same = async (what, quiet) => {
+    const same = async (what, quiet, none) => {
       await wait(350);
+      if (none) for (const s of l) for (const d of Object.values(s.devices)) d.heard = d.heard.filter((m) => m.t !== none);
       for (const s of l) { const b = s.devices[B.id]; const t = b && b.heard.filter((m) => m.t === 'kvm.take').pop(); if (t) b.route = t.route; }
       const [js, cpp] = l.map((s) => s.look(quiet));
       try { assert.deepStrictEqual(cpp, js); } catch (e) { throw new Error(`${scene.name}, ${what}: ${e.message}\n${l.map((s) => `--- ${s.kind}\n${s.text.slice(-1500)}`).join('\n')}`); }
@@ -107,7 +108,7 @@ async function run(scene) {
     for (const s of l) s.p.kill('SIGTERM');
     const ends = await Promise.race([Promise.all(l.map((s) => s.over)), wait(6000)]);
     assert.deepStrictEqual(ends, [0, 0], scene.name + ': the end ' + l[1].text.slice(-3000));
-    await same('the end');
+    await same('the end', false, 'kvm.caps'); // said once the helper has answered, which an ending one may not wait for
   } finally { for (const s of l) { if (s.p) s.p.kill('SIGKILL'); if (s.srv) s.srv.close(); if (s.c) s.c.destroy(); for (const d of Object.values(s.devices)) d.ws.terminate(); } }
   console.log(`${scene.name}: ${scene.steps.length} steps the same`);
 }
