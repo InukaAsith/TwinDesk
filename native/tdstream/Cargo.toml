@@ -15,6 +15,9 @@ hkdf = "0.12"
 sha2 = "0.10"
 socket2 = "0.5"
 
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"
+
 [profile.release]
 opt-level = 3
 lto = true
