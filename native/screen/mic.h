@@ -19,6 +19,16 @@ public:
   static std::unique_ptr<MicPeer> make(Loop &loop, SoundSystem &system, std::function<void(const Json &)> say);
 };
 
+// A phone's call on this computer's speaker and microphone (shared/callsound-renderer.js), 16 kHz mono, 16 bits, in base64.
+//   told  {pcm}, {mute}      says  {on: true} once, {mic}, {error}
+class CallVoice {
+public:
+  virtual ~CallVoice() = default;
+  virtual void told(const Json &m) = 0;
+  virtual void changed() = 0; // which devices there are
+  static std::unique_ptr<CallVoice> make(Loop &loop, SoundSystem &system, std::function<void(const Json &)> say);
+};
+
 // The microphone as others hear it: without what this computer's speakers play, the room's noise, and too quiet or too loud.
 class Voice {
 public:

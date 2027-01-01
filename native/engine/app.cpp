@@ -28,6 +28,7 @@
 #include "appcable.h"
 #include "appmic.h"
 #include "tailturn.h"
+#include "plugwatch.h"
 #include "appcam.h"
 #include "phonemount.h"
 #include "phonephoto.h"
@@ -366,11 +367,12 @@ private:
     known_.flickOff = off("edgeflick");
     hideShares(); // before the first window
     if (kWin) window_->send("app.id", Json{{"id", installed() ? std::string("org.macshare.windows") : self()}}); // whose the notifications are
+    soundProgram_ = (program.parent_path() / (std::string("tdsound") + kExe)).u8string();
     addPhone();
     crossing(ho);
 
     screenProgram_ = fs::weakly_canonical(program).u8string();
-    sounds((program.parent_path() / (std::string("tdsound") + kExe)).u8string());
+    sounds();
 
     hud_ = std::make_unique<AppHud>(part(), [this] { return device_["name"].s(); });
     remotes();
@@ -1370,6 +1372,7 @@ private:
       for (const auto &[k, y] : v.map()) x.set(k, y);
       save(), push();
     };
+    p.tdsound = soundProgram_;
     if (!several_) return p;
     p.peers = [this] { return all(); };
     p.to = [this](const std::string &id, const Json &m) { return to(id, m); };
@@ -1444,6 +1447,18 @@ private:
     h.message = [this](const std::string &id, const Json &m, const void *sock) { message(m, sock, id); };
     mesh_ = std::make_unique<AppSeveral>(loop_, *quiet_, store_, std::move(o), std::move(h));
     screenSet();
+    layoutWatch_ = std::make_unique<plug::Watcher>(loop_, data_.u8string(), false, [this](const char *, const std::string &name) {
+      if (name != "multi.json") return;
+      loop_.cancel(layoutSoon_), layoutSoon_ = loop_.after(400, [this] { layoutSoon_ = 0, layoutEdited(); });
+    });
+  }
+  // Another program wrote a newer layout into multi.json (multi-layout-watch.js). Our own is never newer than what we have.
+  void layoutEdited() {
+    const Json l = store_.read("multi.json", Json())["layout"];
+    if (!kvm_ || l.kind() != Json::Object) return;
+    bool took = false;
+    kvm_->mesh([&](MeshKvm &, LayoutSync &s) { took = s.importIfNewer(l); });
+    if (took) push();
   }
   void arrived(const Peer &c, bool mesh, LanePtr lane) {
     const std::string id = c.deviceId;
@@ -2729,8 +2744,7 @@ private:
   }
 
   // Sound both ways, and this computer's with its screen. One program captures and plays it, there while it's needed.
-  void sounds(const std::string &program) {
-    soundProgram_ = program;
+  void sounds() {
     SoundLocal::Hooks l;
 #ifdef _WIN32
     l.request = [this](const char *cmd, Json a, int ms, std::function<void(bool, const Json &)> done) {
@@ -2777,7 +2791,7 @@ private:
       if (const Json l = kWin && several_ ? store_.read("speakers.json", Json()) : Json(); l.kind() == Json::Array && !l.list().empty() && l.list().size() <= 32) ownSpeakers(l); // known with no window open
     });
     AppMic::Hooks mic;
-    mic.program = soundProgram_, mic.pactl = l.pactl;
+    mic.pactl = l.pactl;
     mic.ice = [this](const std::string &id) {
       if (!several_) return !guest() && link_ ? link_->oneIce() : Json();
       const LinkPtr k = mesh_->hub().links().get(id);
@@ -2969,6 +2983,7 @@ private:
     vdd_.reset();
     if (bt_) bt_->stop();
     bt_.reset(), btPlug_.reset();
+    layoutWatch_.reset(), loop_.cancel(layoutSoon_);
     if (mic_) mic_->stop();
     if (loopback_) loopback_->shutdown(); // before its users let go: that takes longer than we have
     if (ownSound_) ownSound_->stop();
@@ -4007,6 +4022,8 @@ private:
   Json audio_; // settings.audio, as Sound writes in it
   std::unique_ptr<Loopback> loopback_; // Linux
   std::unique_ptr<SoundLocal> local_;
+  std::unique_ptr<plug::Watcher> layoutWatch_; // multi.json
+  int layoutSoon_ = 0;
   std::unique_ptr<AppMic> mic_; // Audio › Microphone
   TailTurn tail_{{[this] { return !settings_["net"]["tailscale"].is(false); }, [] {
     std::vector<std::string> l;

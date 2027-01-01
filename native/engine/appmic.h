@@ -11,7 +11,6 @@ namespace td {
 class AppMic {
 public:
   struct Hooks {
-    std::string program; // tdsound
     std::function<Json(const std::string &id)> ice;
     std::function<void(const std::vector<std::string> &args, Mic::Done)> pactl; // Linux
     // Several devices. selected missing: one at a time.
