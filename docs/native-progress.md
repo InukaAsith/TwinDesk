@@ -576,6 +576,8 @@ the link's line in the log (`LinkStats`, with `TWINDESK_LINK_STATS=1`), and with
 - `phonedrive.js`: the Mount page switched off while it's still mounting leaves a volume without a server, which hangs the file manager.
 - `phonenet.js` `dial()`: what comes from a server in the same piece as the phone's OK is lost: `unshift` gives it to a stream that flows with nobody listening. Seen in
   `test/phonenet.js`; servers that speak first (SSH, mail) are the ones hit. The C++ one hands it on.
+- `phonenet.js` `_pipe()`: when the phone's side closes, the program's side is destroyed at once, with what wasn't written yet: a big answer can lose its end on a busy computer. Seen on
+  GitHub's Mac (2,995,932 of 3,000,000 bytes); the C++ one gave all of them. `test/phonenet.js` asks today's again then.
 - `tether.js`: stopped while `adb reverse` runs, the phone is offered a port whose server is closed. The C++ one starts anew.
 - `{linux,windows}/settings.js` leave out `deckGitHub`: the Deck's GitHub token is forgotten at the next start. The C++ ones do the same.
 - `discovery.js`: a phone whose beacon has no name gets none, and with a second device in the list sorting throws
