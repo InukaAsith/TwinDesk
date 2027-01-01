@@ -16,6 +16,7 @@
 #include "clipact.h"
 #include "modules.h"
 #include "ownsound.h"
+#include "appfullkvm.h"
 #include "appprogress.h"
 #include "appandroid.h"
 #include "appguard.h"
@@ -370,6 +371,7 @@ private:
     if (kWin) window_->send("app.id", Json{{"id", installed() ? std::string("org.macshare.windows") : self()}}); // whose the notifications are
     soundProgram_ = (program.parent_path() / (std::string("tdsound") + kExe)).u8string();
     addPhone();
+    if (fullKvm()) lockScreen();
     crossing(ho);
 
     screenProgram_ = fs::weakly_canonical(program).u8string();
@@ -597,7 +599,7 @@ private:
   }
   void guard() {
     AppGuard::Hooks h;
-    h.name = device_["name"].s(), h.several = several_, h.unlocks = !several_; // several: only for a mesh manager, which isn't here yet
+    h.name = device_["name"].s(), h.several = several_, h.unlocks = !several_ || fullKvm(); // several: only a mesh manager unlocks, so only the Full KVM edition
     h.seats = [this] {
       std::vector<AppGuard::Seat> l;
       sessions([&](const auto &c) { l.push_back(seat(c)); });
@@ -767,9 +769,25 @@ private:
   // The Full KVM edition: its code is there, and it isn't switched off.
   bool fullKvm() const {
     std::error_code e;
-    const Json &off = settings_["modules"]["off"];
+    const Json &off = offAtStart_;
     const char *no = getenv("TWINDESK_NO_FULLKVM");
     return !(no && std::string(no) == "1") && std::none_of(off.list().begin(), off.list().end(), [](const Json &x) { return x.is("fullkvm"); }) && fs::exists(app_ / ".." / "shared" / "fullkvm" / "svc-link.js", e);
+  }
+  // Its tab and its service (docs/full-kvm.md), and who may unlock this computer.
+  void lockScreen() {
+    AppFullKvm::Hooks h;
+    h.several = several_, h.version = version_, h.again = {self()};
+    for (const Json &a : selfArgs()) h.again.push_back(a.s());
+    for (const Json &a : args_.list()) h.again.push_back(a.s());
+    h.name = [this] { return device_["name"].s(); };
+    h.peers = [this] { return all(); };
+    h.send = [this](const std::string &id, const Json &m) { return to(id, m); };
+    h.may = [this](const std::string &id) { return managers_ && managers_->mayUnlock(id); };
+#ifdef _WIN32
+    h.passphrase = [this] { return Identity::passphrase(data_, safe()); };
+#endif
+    h.kvm = [this]() -> KvmInput & { return *kvm_; };
+    fullKvm_ = std::make_unique<AppFullKvm>(part(), std::move(h));
   }
   // Multi-device › Mesh managers. Theirs is in multi.json, not in the settings.
   // What plays here and on the phones; and Wake on LAN, sleep, the display kept on and a phone that comes near.
@@ -825,7 +843,7 @@ private:
         for (const std::string &id : mesh_->hub().connectedIds()) if (meshes_[id]) l.push_back(id);
         return l;
       },
-      [this](const std::string &id) { return wake_ && wake_->wake(id); }, {}});
+      [this](const std::string &id) { return wake_ && wake_->wake(id); }, [this] { if (fullKvm_) fullKvm_->changed(); }});
   }
   // The network folders, the terminals and TwinDesk iPhone's signing.
   void tools() {
@@ -882,7 +900,7 @@ private:
     pairs_ = std::make_unique<AppPairs>(loop_, several_, std::move(p));
 
     if (several_) {
-      AppDebug::Hooks d{*log_, *quiet_, *mesh_, box_->disk(), device_["id"].s(), version_, self(), {}, {}, {}, {}, {}, {}};
+      AppDebug::Hooks d{*log_, *quiet_, *mesh_, box_->disk(), device_["id"].s(), version_, self(), {}, {}, {}, {}, {}, {}, fullKvm_.get()};
       d.name = [this] { return device_["name"].s(); };
       d.kvm = [this] {
         const KvmInput::Seen &s = kvm_->seen();
@@ -1504,6 +1522,7 @@ private:
     macCame(id);
     if (rezume_) rezume_->welcome(id);
     if (managers_) managers_->welcome(id);
+    if (fullKvm_) fullKvm_->welcome(id);
     came(c);
     push();
   }
@@ -1526,6 +1545,7 @@ private:
       if (flick_) flick_->flick().closed(id);
       if (moving_) moving_->closed(id, name);
       if (managers_) managers_->closed(id);
+      if (fullKvm_) fullKvm_->closed(id);
       left(id);
       infos_.erase(id);
       if (photo_ && !canPhoto()) photo_->ended();
@@ -1772,6 +1792,7 @@ private:
     if (pcApps_) pcApps_->welcome("");
     if (peerApps_) peerApps_->welcome("", c.os);
     if (rezume_) rezume_->welcome("");
+    if (fullKvm_) fullKvm_->welcome(c.deviceId);
     came(c);
     macCame("");
     if (!c.host) pairing_->clearReturn(""); // a guest of another computer now: a phone doesn't come back by itself
@@ -1788,6 +1809,7 @@ private:
     if (pcApps_) pcApps_->closed("");
     if (peerApps_) peerApps_->closed("");
     if (rezume_) rezume_->closed("");
+    if (fullKvm_) fullKvm_->closed(id);
     left(id);
     if (const auto a = macApps_.find(""); a != macApps_.end() && a->second) a->second->closed();
     if (flick_) flick_->flick().closed("");
@@ -1826,6 +1848,7 @@ private:
     if (from && rezume_ && rezume_->message(x, several_ ? id : "")) return;
     if (from && peerApps_ && peerApps_->message(x, several_ ? id : "")) return;
     if (from && pcApps_ && pcApps_->message(x, several_ ? id : "")) return;
+    if (from && fullKvm_ && fullKvm_->message(x, id.empty() ? from->deviceId : id)) return;
     if (from && managers_ && (t.rfind("mgr.", 0) == 0 || t.rfind("mesh.", 0) == 0) && managers_->message(x, id)) return;
     if (t == "dev.do" || t == "dev.state" || t == "perf.ask") return ctl_ ? ctl_->message(x) : from && ctlAll_ ? ctlAll_->message(id, x) : void();
     if (from && t == "flick") return flick_ ? flick_->flick().message(x, several_ ? id : "") : void();
@@ -1936,6 +1959,7 @@ private:
     ho.log = [this](const std::string &s) { loop_.post([this, s] { log(s); }); };
     ho.command = AppSystem::command(helperFile_), ho.canRun = AppSystem::canRun(helperFile_); // its thread has its own
     o.helper = ho;
+    if (fullKvm_) o.makeHelper = fullKvm_->helper();
     o.phone = [this](Loop &loop, KvmInput::Options::Bridge back) -> KvmInput::Options::Bridge { // on its thread, waited for
       if (!several_) return droid().hand(loop, std::move(back));
       handLoop_ = &loop, handBack_ = std::move(back), hands_ = std::make_shared<std::map<std::string, KvmInput::Options::Bridge>>();
@@ -1970,6 +1994,7 @@ private:
     o.fileKeysReset = [k = fileKeys_] { k->reset(); };
     h.event = [this](const std::string &name, const Json &m) { // Linux: the helper watches the shortcuts at home
       tellPlugins("helper", Json::List{name, m});
+      if (fullKvm_) fullKvm_->service(name, m);
       if (name == "shelfShake" && shelf_) shelf_->shaken(m);
       if (name.rfind("drag", 0) == 0 && box_) box_->helperSaid(name, m);
       if (!kWin && name == "shortcut" && fclip_ && (m["action"].is("copy") || m["action"].is("paste"))) fclip_->shortcut(m["action"].is("copy"));
@@ -3257,7 +3282,7 @@ private:
     for (const auto &x : phones_) x->android->letGo();
     hands_.reset(), handBack_ = nullptr;
     flick_.reset(), moving_.reset(), paper_.reset();
-    kvm_.reset(), phones_.clear(), adb_.reset(), hud_.reset();
+    kvm_.reset(), fullKvm_.reset(), phones_.clear(), adb_.reset(), hud_.reset();
     mesh_.reset();
     if (link_) link_->destroy();
     dialled_ = nullptr;
@@ -3500,10 +3525,11 @@ private:
     std::string bridge = slurp(app_ / ".." / "native" / "shell" / "page" / "bridge.js");
     bridge.erase(bridge.find_last_not_of(" \r\n\t") + 1);
     const Json env{{"platform", kWin ? "win32" : "linux"}, {"arch", "x64"}, {"edges", !kWin}, {"log", true}, {"bar", Json()}};
+    const std::string more = fullKvm_ ? ",function(require,process,exports,module){" + slurp(app_ / "fullkvm" / "preload.js") + "\n}" : ""; // its tab's calls
     window_->send("win.new", Json{{"id", win_}, {"x", x}, {"y", y}, {"width", w}, {"height", h}, {"title", "TwinDesk"}, {"frame", false}, {"titleBarStyle", "hidden"}, {"transparent", false},
       {"background", settings_["ui"]["style"].is("simple") ? (dark() ? "#1e1e1f" : "#f2f2f5") : dark() ? "#151518" : "#f2f2f5"}, {"top", false}, {"skipTaskbar", false}, {"focusable", true}, {"resizable", true}, {"minimizable", true},
       {"maximizable", true}, {"contentSize", false}, {"min", Json::List{720, 480}}, {"max", Json::List{0, 0}}, {"type", ""}, {"shadow", true}, {"parent", 0}, {"modal", false}, {"icon", picture(kIcon)}, {"partition", ""}, {"autoplay", false},
-      {"throttle", true}, {"token", token_}, {"script", bridge + "(" + Json(token_).text() + "," + env.text() + ",[function(require,process,exports,module){" + slurp(several_ ? app_ / "mesh" / "preload-app.js" : app_ / "preload-app.js") + "\n}]);"}});
+      {"throttle", true}, {"token", token_}, {"script", bridge + "(" + Json(token_).text() + "," + env.text() + ",[function(require,process,exports,module){" + slurp(several_ ? app_ / "mesh" / "preload-app.js" : app_ / "preload-app.js") + "\n}" + more + "]);"}});
     const Json l = look();
     std::vector<std::pair<std::string, std::string>> q;
     const auto add = [&](const char *k, const std::string &v) { q.push_back({k, v}); };
@@ -3606,6 +3632,11 @@ private:
       Json back{{"r", m.at(3)}};
       const auto later = [this, back, w = win_](const Json &v) mutable { if (win_ == w) back.set("v", v), in(back); };
       try {
+        if (fullKvm_ && m.at(1).is("fullkvm"))
+          return fullKvm_->call(m.at(2), [this, back, w = win_](const std::string &why, const Json &v) mutable {
+            why.empty() ? back.set("v", v) : back.set("e", "Error: " + why);
+            if (win_ == w) in(back);
+          });
         if (waits(m.at(1).s(), plain(m.at(2).at(0)), m.at(2), later)) return;
         back.set("v", call(m.at(1).s(), m.at(2)));
       } catch (const std::exception &e) {
@@ -4240,6 +4271,7 @@ private:
   std::unique_ptr<Quiet> quiet_;
   std::unique_ptr<FileBox> box_; // the server's connections are on its thread
   std::unique_ptr<Helper> helper_;
+  std::unique_ptr<AppFullKvm> fullKvm_; // that edition only. After the crossing, whose helper it makes
   std::unique_ptr<KvmInput> kvm_;
   KvmInput::State known_; // what it was told
   int64_t takenAt_ = 0; // when the other computer said it drives us

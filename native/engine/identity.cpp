@@ -112,6 +112,8 @@ std::string passOf(const fs::path &file, Safe &safe) {
 
 } // namespace
 
+std::string Identity::passphrase(const fs::path &settings, Safe &safe) { return passOf(settings / "identity" / "identity.pass", safe); }
+
 Identity Identity::load(const fs::path &settings) {
   const fs::path dir = settings / "identity", keyFile = dir / "key.pem", certFile = dir / "cert.pem";
   if (!fs::exists(keyFile) || !fs::exists(certFile)) {

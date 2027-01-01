@@ -29,13 +29,13 @@ int main() {
     if (op == "new") {
       k.reset(), w = World(), made = 0, facts = v["facts"];
       FullKvm::Options o;
-      o.windows = v["windows"].yes(), o.program = v["program"].s(), o.appImage = v["appImage"].s(), o.app = v["app"].s(), o.script = o.app + "/linux/fullkvm/install.sh", o.data = "/data", o.version = v["version"].s(), o.domain = v["domain"].s();
+      o.windows = v["windows"].yes(), o.program = o.machine = v["program"].s(), o.appImage = v["appImage"].s(), o.app = v["app"].s(), o.script = o.app + "/linux/fullkvm/install.sh", o.data = "/data", o.version = v["version"].s(), o.domain = v["domain"].s();
       FullKvm::Hooks h;
       const std::string tmp = v["tmp"].s();
       h.run = [&, tmp](const std::vector<std::string> &c, int ms, std::function<void(const FullKvm::Ran &)> done) {
         Json l = Json::List{};
         for (const auto &x : c) l.push(x);
-        for (const auto &x : c) if (x.rfind(tmp, 0) == 0) l.push(held(tmp + x.substr(tmp.size(), x.find('/', tmp.size() + 1) - tmp.size())));
+        for (const auto &x : c) if (x.rfind(tmp, 0) == 0) l.push(held(tmp + x.substr(tmp.size(), x.find_first_of("/\\", tmp.size() + 1) - tmp.size())));
         w.ask("run", Json::List{l, ms}, [done](const std::string &, const Json &r) { done({int(r["code"].i()), r["out"].s(), r["err"].s()}); });
       };
       h.read = [&](const std::string &p) { return facts["files"].has(p) ? std::optional<std::string>(facts["files"][p].s()) : std::nullopt; };

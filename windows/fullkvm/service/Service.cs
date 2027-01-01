@@ -238,14 +238,14 @@ namespace TwinDesk.FullKvm
         {
             try
             {
-                string name = null, cmd = null;
+                string name = null, cmd = null, exe = cfg.client.Replace(" Engine.exe", ".exe"); // TwinDesk 4: its engine connects, its window is what starts
                 using (RegistryKey k = Registry.Users.OpenSubKey(sid + @"\Software\Microsoft\Windows\CurrentVersion\Run"))
                 {
                     if (k == null) return;
                     foreach (string n in k.GetValueNames())
                     {
                         string v = k.GetValue(n) as string;
-                        if (v != null && cfg.client.Length > 0 && v.IndexOf(cfg.client, StringComparison.OrdinalIgnoreCase) >= 0) { name = n; cmd = v; break; }
+                        if (v != null && exe.Length > 0 && v.IndexOf(exe, StringComparison.OrdinalIgnoreCase) >= 0) { name = n; cmd = v; break; }
                     }
                 }
                 if (cmd == null) return; // Start with Windows is off

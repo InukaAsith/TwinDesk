@@ -14,6 +14,7 @@ struct Identity {
   // Throws std::runtime_error with why. The first time takes a moment (an RSA key).
   static Identity load(const std::filesystem::path &settings); // PEM
   static Identity load(const std::filesystem::path &settings, Safe &safe); // Windows' way
+  static std::string passphrase(const std::filesystem::path &settings, Safe &safe); // Windows': what opens identity.pfx
 };
 
 } // namespace td
