@@ -111,20 +111,23 @@ namespace {
 
 #ifdef _WIN32
 constexpr bool kWin = true, kMac = false;
-const char *const kExe = ".exe", *const kOs = "win", *const kWord = "PC", *const kName = "TwinDesk 4 Native";
+const char *const kExe = ".exe", *const kOs = "win", *const kWord = "PC";
 #elif defined(__APPLE__)
 constexpr bool kWin = false, kMac = true;
-const char *const kExe = "", *const kOs = "mac", *const kWord = "Mac", *const kName = "TwinDesk 4 Native";
+const char *const kExe = "", *const kOs = "mac", *const kWord = "Mac";
 #else
 constexpr bool kWin = false, kMac = false;
-const char *const kExe = "", *const kOs = "linux", *const kWord = "computer", *const kName = "TwinDesk 4 Native";
+const char *const kExe = "", *const kOs = "linux", *const kWord = "computer";
 #endif
 #if defined(__aarch64__) || defined(_M_ARM64)
 const char *const kArch = "arm64", *const kArchName = kMac ? "Apple silicon (arm64)" : "64-bit ARM (arm64)";
 #else
 const char *const kArch = "x64", *const kArchName = "64-bit Intel/AMD (x64)";
 #endif
-constexpr int kTcp = 47820, kUdp = 47821; // its own, beside a TwinDesk that's installed
+// A release is TwinDesk itself: its name, ports and settings folder, in place of the one before. A build that isn't packed as
+// one (no "release" beside its package.json) has its own, beside a TwinDesk that's installed.
+bool gRelease = false;
+const char *name() { return gRelease ? "TwinDesk" : "TwinDesk 4 Native"; }
 
 std::string slurp(const fs::path &p) {
   std::ifstream f(p, std::ios::binary);
@@ -149,14 +152,15 @@ std::string hostName() {
 #endif
 }
 fs::path dataFolder() {
+  const char *const kFolder = gRelease ? "MacShare" : name(); // its name before TwinDesk, where everything is kept
 #ifdef _WIN32
   wchar_t b[32768];
-  return fs::path(std::wstring(b, GetEnvironmentVariableW(L"APPDATA", b, 32768))) / kName;
+  return fs::path(std::wstring(b, GetEnvironmentVariableW(L"APPDATA", b, 32768))) / kFolder;
 #elif defined(__APPLE__)
-  return mac::dataFolder(kName);
+  return mac::dataFolder(kFolder);
 #else
   const char *x = getenv("XDG_CONFIG_HOME"), *h = getenv("HOME");
-  return x && *x ? fs::path(x) / kName : fs::path(h ? h : ".") / ".config" / kName;
+  return x && *x ? fs::path(x) / kFolder : fs::path(h ? h : ".") / ".config" / kFolder;
 #endif
 }
 #ifdef _WIN32
@@ -187,7 +191,7 @@ public:
     log_ = std::make_unique<AppLog>(data_ / "logs", std::move(o));
     version_ = parsed(app_ / "package.json")["version"].s();
     base_ = parsed(app_ / ".." / "native" / "engine" / "page-state.json");
-    Json first{{"app", Json{{"tcpPort", kTcp}, {"udpPort", kUdp}}}};
+    const Json first = gRelease ? Json() : Json{{"app", Json{{"tcpPort", 47820}, {"udpPort", 47821}}}};
 #ifdef __APPLE__
     settings_ = macSettings_.open(store_.read("settings.json", first));
     if (macSettings_.file()["macId"].s().empty()) macSettings_.file().set("macId", mac::newId()), store_.write("settings.json", macSettings_.file());
@@ -213,7 +217,7 @@ public:
 #else
     const int pid = int(getpid());
 #endif
-    sys_ = window_->ask("hello", Json{{"name", kName}, {"pid", pid}});
+    sys_ = window_->ask("hello", Json{{"name", name()}, {"pid", pid}});
     window_->send("data", Json{{"dir", data_.u8string()}});
     if (!window_->ask("lock", Json{{"name", data_.u8string()}, {"argv", args_}, {"cwd", ""}, {"data", Json()}})) return log_->handover({}), bye(0);
     window_->send("theme", Json{{"v", settings_["ui"]["theme"].s()}});
@@ -4865,7 +4869,7 @@ private:
 
   void system() {
     AppSystem::Hooks h;
-    h.self = self(), h.name = kName, h.args = selfArgs();
+    h.self = self(), h.name = name(), h.args = selfArgs();
     h.bin = fs::weakly_canonical(app_ / ".." / "linux-helper" / "bin").u8string();
     h.tcp = ports::of(settings_["app"]).tcp, h.udp = udp_, h.several = several_;
     h.read = [this](const char *file) { return store_.read(file, Json()); };
@@ -5124,7 +5128,7 @@ int start(const std::vector<std::string> &args) {
   if (!args.empty() && args[0] == "plugin") return td::plug::runScript();
   const std::string from = Watchdog::cameFrom(); // the stuck one before is gone
   std::string app;
-  fs::path data = dataFolder();
+  fs::path data;
   bool hidden = false;
   Json rest = Json::List{};
   for (const std::string &a : args) {
@@ -5134,6 +5138,9 @@ int start(const std::vector<std::string> &args) {
     else rest.push(a);
   }
   if (app.empty()) throw std::runtime_error("twindesk-engine <app folder>, started by the window");
+  std::error_code e;
+  gRelease = fs::exists(fs::u8path(app) / ".." / "release", e);
+  if (data.empty()) data = dataFolder();
   Loop loop;
   App a(loop, fs::u8path(app), data, hidden, rest);
   try {

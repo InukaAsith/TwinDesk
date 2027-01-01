@@ -8,6 +8,7 @@
 #include "json.h"
 #include "loop.h"
 #include <atomic>
+#include <chrono>
 #include <set>
 #include <thread>
 #include <unordered_map>
@@ -166,6 +167,7 @@ private:
   const std::shared_ptr<Gate> gate_ = std::make_shared<Gate>();
   int next_ = 0;
   bool loaded_ = false; // the index was read: it may be written
+  std::chrono::steady_clock::time_point looked_{}; // when it last began to
   int saveTimer_ = 0, retry_ = 0, soon_ = 0;
   std::unique_ptr<plug::Watcher> watcher_;
   std::shared_ptr<bool> alive_ = std::make_shared<bool>(true);

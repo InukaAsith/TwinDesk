@@ -233,6 +233,7 @@ void PcScreen::sizeExtend() {
     else last();
   });
   const auto fit = safe([this, size, end] {
+    if (on_.windows && mode_ != "extend") return end();
     on_.virtualFind(safe([this, size, end](std::optional<Monitor> m) {
       if (m && (!on_.windows || mode_ == "extend")) on_.virtualSize(*m, size.first, size.second, end);
       else end();

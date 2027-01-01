@@ -1,25 +1,42 @@
 # TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
-# The installer of the app without Node.js (windows/installer/native.nsi), from the folder `build.js native` made: made, put in
-# silently, started from where it is, put over the running one, and taken out.
+# TwinDesk 4's installer over the TwinDesk people have: it takes its place, keeps its device and its pairings, starts, goes over
+# itself while it runs, and the uninstaller takes it out.   installer.ps1 <the new setup> <the old setup> <version>
+param($new, $old, $version)
 $ErrorActionPreference = 'Stop'
-$name = 'TwinDesk 4 Native'; $root = Resolve-Path "$PSScriptRoot\..\..\.."; $dist = "$root\windows\dist"; $out = "$dist\TwinDesk-4-Setup.exe"
-$nsis = "${env:ProgramFiles(x86)}\NSIS\makensis.exe"
-if (!(Test-Path $nsis)) { choco install nsis -y --no-progress | Select-Object -Last 2 }
-& $nsis -V2 "-DFROM=$dist\TwinDesk 4 Preview" '-DVERSION=4.0.0' "-DOUT=$out" "$root\windows\installer\native.nsi"
-if ($LASTEXITCODE) { throw 'makensis' }
-'{0:n0} MB' -f ((Get-Item $out).Length / 1MB)
-$at = "$env:LOCALAPPDATA\Programs\$name"; $key = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\$name"
-function Put { Start-Process $out -ArgumentList '/S' -Wait; foreach ($f in "$name.exe", "$name Engine.exe", 'app\native\engine\page-state.json') { if (!(Test-Path "$at\$f")) { throw "not there: $f" } } }
+$at = "$env:ProgramFiles\TwinDesk"; $data = "$env:APPDATA\MacShare"
+function Entry { @(Get-ItemProperty 'HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall\*' -ErrorAction SilentlyContinue | Where-Object { $_.DisplayName -like 'TwinDesk*' }) }
+function Put($exe) { $p = Start-Process $exe -ArgumentList '/S' -PassThru; if (!$p.WaitForExit(240000)) { throw "$exe doesn't end" }; if ($p.ExitCode) { throw "$exe ended with $($p.ExitCode)" } }
 function Ours { @(Get-Process | Where-Object { $_.Path -like "$at\*" }) }
-Put
-Start-Process "$at\$name.exe"
-Start-Sleep 12
-if ((Ours).Count -lt 2) { throw "it doesn't run: $((Ours).Name)" }
-"runs: $((Ours).Name -join ', ')"
-Put # over the one that runs
-if ((Ours).Count) { throw 'the old one still runs' }
-if ((Get-ItemProperty $key).DisplayVersion -ne '4.0.0') { throw 'not in Installed apps' }
-Start-Process "$at\Uninstall $name.exe" -ArgumentList '/S' -Wait
-for ($k = 0; $k -lt 40 -and (Test-Path $at); $k++) { Start-Sleep -Milliseconds 500 } # it goes on as a copy of itself
-if ((Test-Path $at) -or (Test-Path $key)) { throw "left: $(Get-ChildItem $at -Recurse -ErrorAction SilentlyContinue | Select-Object -First 5)" }
+function Runs {
+  Start-Process "$at\TwinDesk.exe"
+  for ($k = 0; $k -lt 60; $k++) { Start-Sleep 1; if (Get-NetTCPConnection -State Listen -LocalPort 47800 -ErrorAction SilentlyContinue) { break } }
+  Start-Sleep 5
+  $c = Get-NetTCPConnection -State Listen -LocalPort 47800 -ErrorAction SilentlyContinue | Select-Object -First 1
+  if (!$c) { Get-ChildItem "$data\logs" -ErrorAction SilentlyContinue | ForEach-Object { Get-Content $_.FullName -Tail 40 }; throw "nothing on its port; running: $((Ours).Name)" }
+  (Get-Process -Id $c.OwningProcess).Name
+}
+Put $old
+"the old one: $((Entry).DisplayVersion), run by $(Runs)"
+$id = (Get-Content "$data\device.json" -Raw | ConvertFrom-Json).id
+if (!$id) { throw 'the old one kept no device id' }
+$cert = (Get-ChildItem $data -File | Where-Object { $_.Name -match 'identity|cert' } | ForEach-Object { "$($_.Name) $((Get-FileHash $_.FullName).Hash)" }) -join "`n"
+Put $new # over the one that runs
+$e = Entry
+if ($e.Count -ne 1 -or $e[0].DisplayVersion -ne $version) { throw "Installed apps: $($e.DisplayName -join ', ') $($e.DisplayVersion -join ', ')" }
+if (Test-Path "$at\resources\app\app.pack") { throw 'the old app is still there' }
+if (Get-ChildItem $at -Filter '*.pak') { throw 'Electron is still there' }
+$by = Runs
+if ($by -ne 'TwinDesk Engine') { throw "its port belongs to $by" }
+if ((Get-Content "$data\device.json" -Raw | ConvertFrom-Json).id -ne $id) { throw 'it is another device now: the pairings are lost' }
+$now = (Get-ChildItem $data -File | Where-Object { $_.Name -match 'identity|cert' } | ForEach-Object { "$($_.Name) $((Get-FileHash $_.FullName).Hash)" }) -join "`n"
+if ($now -ne $cert) { throw "its certificate changed: the pairings are lost`n$cert`n$now" }
+"the new one: $version, run by $((Ours).Name -join ', '), the same device"
+if (!(Get-NetFirewallRule -DisplayName 'TwinDesk Engine' -ErrorAction SilentlyContinue)) { throw 'no firewall rule' }
+Put $new
+if ((Ours).Count) { throw "the old one still runs: $((Ours).Name)" }
+'over itself: ok; ' + (Runs)
+Start-Process "$at\Uninstall TwinDesk.exe" -ArgumentList '/S' -Wait
+for ($k = 0; $k -lt 120 -and ((Test-Path "$at\TwinDesk.exe") -or (Entry)); $k++) { Start-Sleep -Milliseconds 500 } # it goes on as a copy of itself
+if ((Test-Path "$at\TwinDesk.exe") -or (Entry)) { throw "left: $(Get-ChildItem $at -Recurse -ErrorAction SilentlyContinue | Select-Object -First 5)" }
+if (!(Test-Path "$data\device.json")) { throw 'the settings went with it' }
 'ok   the installer'
