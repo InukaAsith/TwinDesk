@@ -58,7 +58,7 @@ async function run(files, { serial = '192.168.1.7:5555', host = '', udp = true, 
   const socks = [];
   const server = net.createServer((c) => {
     c.on('error', () => {});
-    if (!/app_process/.test(log())) return void c.end(); // adb's forward is there before it is
+    if (!(fs.existsSync(path.join(dir, 'broken')) ? /scrcpy\.Server/ : /app_process/).test(log())) return void c.end(); // adb's forward is there before it is, and one that doesn't start sends nothing
     c.data = Buffer.alloc(0), c.on('data', (b) => { c.data = Buffer.concat([c.data, b]); });
     socks.push(c);
     if (socks.length > 1) return;
@@ -115,7 +115,7 @@ async function run(files, { serial = '192.168.1.7:5555', host = '', udp = true, 
       assert.strictEqual(l.of('unsound').length, 1);
       assert.strictEqual(s.of('sound').length, 0, 'nobody asked for sound');
       const c = await run({ apk: `package:${APK}\n` }, { serial: 'R58M123', host: '192.168.1.7' });
-      await until('a picture', () => c.of('video').length >= 3);
+      await until('a picture, and what its stdin said', () => c.of('video').length >= 3 && fs.existsSync(path.join(c.dir, 'key')) && fs.statSync(path.join(c.dir, 'key')).size);
       assert.deepStrictEqual([c.of('take'), fs.readFileSync(path.join(c.dir, 'key'), 'utf8')], [[], '\n']);
       await c.end();
     })(),
