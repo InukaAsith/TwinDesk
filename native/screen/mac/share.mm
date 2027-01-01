@@ -130,9 +130,15 @@ private:
     // macOS may start a capture and then give nothing, without an error: seen after the program that had one before was
     // killed. The first picture comes at once otherwise, of a still screen too.
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 3 * NSEC_PER_SEC), queue_, ^{ if (out.owner) self->again(round); });
+    list(round, 0);
+  }
+
+  void list(uint64_t round, unsigned attempt) {
+    MacShare *self = this;
+    TDCapture *out = output_;
     [SCShareableContent getShareableContentExcludingDesktopWindows:NO onScreenWindowsOnly:YES completionHandler:^(SCShareableContent *content, NSError *err) {
       dispatch_async(out.queue, ^{
-        if (out.owner && round == self->round_) self->open(content, err); // still here
+        if (out.owner && round == self->round_) self->open(content, err, attempt); // still here
       });
     }];
   }
@@ -154,7 +160,7 @@ private:
     begin();
   }
 
-  void open(SCShareableContent *content, NSError *err) {
+  void open(SCShareableContent *content, NSError *err, unsigned attempt) {
     if (err || !content.displays.count) return fail(err ? err.localizedDescription.UTF8String : "no display");
     const CGDirectDisplayID want = opt_.display ? opt_.display : CGMainDisplayID();
     SCDisplay *d = content.displays.firstObject;
@@ -168,7 +174,18 @@ private:
     if (opt_.window) {
       SCWindow *chosen = nil;
       for (SCWindow *window in content.windows) if (window.windowID == opt_.window) { chosen = window; break; }
-      if (!chosen) return fail("the window isn’t there");
+      if (!chosen) {
+        // AppKit can assign the window number before ScreenCaptureKit publishes
+        // it. Recheck just that ID, never substitute a display or another window.
+        if (attempt >= 4) return fail("the window isn’t there");
+        MacShare *self = this;
+        TDCapture *out = output_;
+        const uint64_t round = round_;
+        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 50 * NSEC_PER_MSEC), queue_, ^{
+          if (out.owner && round == self->round_) self->list(round, attempt + 1);
+        });
+        return;
+      }
       filter = [[SCContentFilter alloc] initWithDesktopIndependentWindow:chosen];
       CGFloat scale = 1;
       if (@available(macOS 14.0, *)) scale = filter.pointPixelScale;
@@ -233,6 +250,7 @@ private:
     codec_ = stats_.codec = h265 ? H265 : H264;
     if (opt_.window) stats_.width = w_, stats_.height = h_;
     stats_.hardware = hw && CFBooleanGetValue(hw);
+    software_ = !stats_.hardware;
     if (hw) CFRelease(hw);
     return VTCompressionSessionPrepareToEncodeFrames(enc_) == noErr;
   }
@@ -258,13 +276,15 @@ private:
     NSDictionary *opt = key ? @{(id)kVTEncodeFrameOptionKey_ForceKeyFrame: @YES} : nil;
     encoding_++;
     auto *job = new Job{key, at, clockUs()};
-    // Stamps must rise, and two captures can carry one display time.
-    pts_ = std::max(pts_ + 1, at);
+    // The software encoder budgets bits by presentation time. When it cannot
+    // keep up, a gap must not give one frame several frames' worth of bytes.
+    // TdStream still gets the actual capture time from Job::at.
+    pts_ = software_ && pts_ ? pts_ + 1000000 / std::max(1, opt_.fps) : std::max(pts_ + 1, at);
     if (VTCompressionSessionEncodeFrame(enc_, px, CMTimeMake((int64_t)pts_, 1000000), kCMTimeInvalid, (__bridge CFDictionaryRef)opt, job, nullptr) != noErr) {
       encoding_--;
       gate_.failed(key);
       delete job;
-    } else if (encoding_.load() >= 2 && !stats().hardware) {
+    } else if (encoding_.load() >= 2 && software_) {
       // The Intel software encoder can buffer both pictures despite MaxFrameDelayCount.
       // No third submission is possible. Drain on the capture queue, away from input.
       VTCompressionSessionCompleteFrames(enc_, kCMTimeInvalid);
@@ -385,7 +405,7 @@ private:
   double bps_ = 0;
   uint64_t pts_ = 0, heldAt_ = 0, turn_ = 0;
   CVPixelBufferRef held_ = nullptr, last_ = nullptr;
-  bool watching_ = false;
+  bool watching_ = false, software_ = false;
   uint64_t round_ = 0;
   const char *stage_ = "";
   SCStreamConfiguration *config_ = nil;
