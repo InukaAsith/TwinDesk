@@ -107,6 +107,18 @@ int main(int argc, char **argv) {
     ph.virtualOn(true, got), run();
     same("can't", v.error() + std::to_string(none), "no3");
     fails = false;
+    const size_t before = said.size();
+    std::string told;
+    v.hold("apps", true, [&] { told += "a"; }), run();
+    v.hold("apps-open", true, [&] { told += "b"; }), run();
+    same("held without Extend, made once", told + std::to_string(said.size() - before) + (v.id().empty() ? "none" : ""), "ab1");
+    ph.virtualOn(true, got), run(), ph.virtualOn(false, got), run();
+    same("Extend goes off, what's held stays", v.id().empty() ? "gone" : "there", "there");
+    v.hold("apps", false, [&] { told += "c"; }), run();
+    same("one still holds it", told + (v.id().empty() ? "gone" : "there"), "abcthere");
+    v.hold("apps-open", false, [&] { told += "d"; }), run();
+    same("let go", told + said.back() + (v.id().empty() ? "gone" : "there"), "abcddestroyDisplaygone");
+    none = 3;
     ph.virtualOn(true, got);
   }
   run(); // it's gone before the answer

@@ -5,6 +5,9 @@ cd "$(dirname "$0")/.."
 o=$(brew --prefix openssl@3 2>/dev/null || true)
 f="-std=c++17 -g -Wall -Wextra -Werror -Wno-missing-field-initializers -fsanitize=address,undefined ${o:+-I$o/include}"; l="${o:+-L$o/lib}"
 mkdir -p out
+${CXX:-c++} $f appmaccut.cpp test/appmaccut.cpp -o out/appmaccut-test -lpthread & cut=$!
 ${CXX:-c++} $f appmacpage.cpp test/appmacpage.cpp remoteinput.cpp pcscreen.cpp -o out/appmacpage-test -lpthread
+wait $cut
+out/appmaccut-test
 out/appmacpage-test
 node test/appmacplan.js out/appmacpage-test
