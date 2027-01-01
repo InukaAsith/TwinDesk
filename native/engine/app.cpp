@@ -4351,11 +4351,11 @@ private:
         const std::string id = js::trim(r.out);
         if (r.code || id.find('.') == id.npos || id.front() == '.' || id.back() == '.' || id.find("..") != id.npos || !std::all_of(id.begin(), id.end(), [](char c) { return isalnum(uint8_t(c)) || c == '.' || c == '-'; }))
           return log("[permissions] reset skipped or failed: could not determine this app’s bundle identifier");
-        const auto left = std::make_shared<std::pair<size_t, bool>>(services.size(), false);
+        const auto left = std::make_shared<std::pair<size_t, std::string>>(services.size(), "");
         for (const std::string &s : services) (*run)({"/usr/bin/tccutil", "reset", s, id}, 10000, [this, run, left, kept](const Firewall::Ran &r) {
-          left->second |= r.code != 0;
+          if (r.code && left->second.empty()) left->second = ": tccutil " + std::to_string(r.code) + " " + js::trim(r.err + r.out);
           if (--left->first) return;
-          left->second ? log("[permissions] reset skipped or failed") : kept();
+          left->second.empty() ? kept() : log("[permissions] reset skipped or failed" + left->second);
         });
       });
     });
