@@ -96,6 +96,7 @@ public:
     std::function<void()> closeViews, closeScreens, releasePanel;  // closeScreens: NativeScreen's; releasePanel: the Mac's
     std::function<void(bool)> sound, netSound;
     std::function<void(bool, const std::string &out)> mic, netMic;
+    std::function<void(const Json &)> netLane; // its sound by the sound lane: {port, key, ms}; null: not, or no more. Said again and again. May be missing
     std::function<void(const Json &)> netAudio, netMicAudio, screenState;
   };
   struct Options {
@@ -264,6 +265,7 @@ private:
     bool asked = false, on = false, waiting = false;
     std::string error;
   } net_, iosMic_;
+  Json lane_; // where its sound lane is, as it said
 
   bool resting_ = false, back_ = false, waking_ = false, asked_ = false;
   int64_t usedAt_, nudged_ = INT64_MIN / 2;

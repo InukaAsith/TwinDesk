@@ -423,6 +423,22 @@ one is held and goes on after.
 `FILE_MAX_BYTES` is 16 TiB (it was 4 GiB, #143). Offers above an older app's 4 GiB are refused there
 with `too_big`, as before.
 
+## The sound lane
+
+One device's sound on another, between computers and between a computer and an Android phone, both ways: `native/screen/soundlane.h`.
+It's TdStream's sound alone: encrypted UDP, 5 ms of Opus in a packet (48 kHz, stereo, no look-ahead), and each packet also carries the two
+before it, so that a lost one costs no wait. The bitrate follows the line (256, 160 or 96 kbit/s), and so does how long the one that plays
+waits. Both keep to the best way between them, as the screen does.
+
+1. The one that sends opens a UDP socket and makes a key of its own for it. It says `lane {port, key, ms}` in its `audio.offer`, next to the
+   usual `sdp`; a phone, which offers no WebRTC of its sound, in `phone.sound.lane {port, key, ms}`.
+2. The one that plays joins it at the session's address, and says where it is: `audio.ice {lane: {port}}`, or `phone.sound.lane {port}`.
+3. Once it hears the other (also while nothing plays) it says `audio.answer {lane: true}`, and there is no WebRTC. After 1.2 s without it
+   takes the `sdp` as before. A phone sends over the session (`phone.sound`, 40 ms in a message) until it's heard, and again when it isn't for 3 s.
+4. Quiet for 3 s (it slept, or is on another network now): the computer that sends makes a new offer.
+
+Not over Bluetooth, the USB cable or one port, which carry no UDP. An older device knows no `lane`, and it's WebRTC or the session with it.
+
 ## The phone's state
 
 `near.want`, `near.key`, `near.state`, `near.lock` and `contacts.dump`: [phone-state.md](phone-state.md).

@@ -3677,6 +3677,10 @@ private:
       const auto c = who(id);
       return c ? Json{{"deviceId", c->deviceId}, {"name", c->name}} : Json();
     };
+    o.at = [this, id] { // as its screens have it: not over Bluetooth, the USB cable or one port
+      const auto c = who(id);
+      return c && c->tds && !c->ble && c->address.rfind("127.", 0) && c->address != "::1" ? c->address : "";
+    };
     o.cfg = [this]() -> Json & { return audio_; };
     o.save = [this] { change("audio", Json(audio_)); };
     o.change = [this] { push(); };

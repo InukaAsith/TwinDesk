@@ -199,11 +199,17 @@ impl SoundOut {
 pub struct SoundIn {
     open: Open,
     seen: u32,
+    sent: f64, // lately, and how many of them didn't come themselves
+    missed: f64,
 }
 
 impl SoundIn {
     pub fn new(key: &[u8; 32]) -> SoundIn {
-        SoundIn { open: wire::lane_keys(key, false, " sound").1, seen: 0 }
+        SoundIn { open: wire::lane_keys(key, false, " sound").1, seen: 0, sent: 0.0, missed: 0.0 }
+    }
+    /// The share of packets that were lost lately, also where the next ones brought what was in them.
+    pub fn loss(&self) -> f64 {
+        self.missed.max(0.0) / self.sent.max(1.0)
     }
     /// The sound packets that are new, in order: (number, Opus). A gap in the numbers: that one is lost.
     pub fn handle(&mut self, pkt: &[u8]) -> Vec<(u32, Vec<u8>)> {
@@ -212,6 +218,16 @@ impl SoundIn {
         }
         let Some((_, _, b)) = self.open.open(pkt) else { return vec![] };
         let Some(n) = b.get(..4).map(|x| u32::from_le_bytes(x.try_into().expect("four"))) else { return vec![] };
+        if n > self.seen {
+            let new = if self.seen == 0 { 1 } else { n - self.seen };
+            self.sent += new as f64;
+            self.missed += (new - 1).min(200) as f64;
+            if self.sent > 2_000.0 {
+                (self.sent, self.missed) = (self.sent / 2.0, self.missed / 2.0);
+            }
+        } else {
+            self.missed -= 1.0; // it was only late
+        }
         let (mut out, mut i, mut at) = (vec![], 4, n);
         while let Some(l) = b.get(i..i + 2) {
             let l = u16::from_le_bytes([l[0], l[1]]) as usize;

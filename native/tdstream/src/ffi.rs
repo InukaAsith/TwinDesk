@@ -115,7 +115,7 @@ impl Shared {
                 if let Some(p) = v.poll(now) {
                     send(p);
                 }
-                e.heard.is_some_and(|h| now < h + 200_000)
+                v.begun() && e.heard.is_some_and(|h| now < h + 200_000) // sound alone has nothing to report
             }
         }
     }
@@ -412,8 +412,8 @@ pub unsafe extern "C" fn tds_get_stats(s: *const Tds) -> Stats {
     let e = s.lock();
     let heard_ms = e.heard.map_or(u64::MAX, |h| s.now().saturating_sub(h) / 1000);
     match &e.side {
-        Side::Sharer(x, _) => Stats { rate: x.rate, rtt_ms: x.rtt as f64 / 1000.0, loss: x.loss, heard_ms, restarts: x.restarts, paused_ms: x.paused / 1000 },
-        _ => Stats { rate: 0.0, rtt_ms: 0.0, loss: 0.0, heard_ms, restarts: 0, paused_ms: 0 },
+        Side::Sharer(x, _) => Stats { rate: x.rate, rtt_ms: if x.last() > 0 { x.rtt as f64 } else { e.paths.trip() } / 1000.0, loss: x.loss, heard_ms, restarts: x.restarts, paused_ms: x.paused / 1000 },
+        Side::Viewer(_, sound) => Stats { rate: 0.0, rtt_ms: e.paths.trip() / 1000.0, loss: sound.loss(), heard_ms, restarts: 0, paused_ms: 0 },
     }
 }
 

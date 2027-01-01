@@ -24,7 +24,7 @@ void ScreenSoundIn::push(int64_t time, const uint8_t *opus, size_t len) {
   bool first = false;
   {
     std::lock_guard<std::mutex> l(lock_);
-    if (!playout_) playout_ = std::make_shared<SoundPlayout>(), first = true;
+    if (!playout_) playout_ = std::make_shared<SoundPlayout>(), playout_->hold(hold_), first = true;
     p = playout_;
   }
   if (first) woken_.notify_one();

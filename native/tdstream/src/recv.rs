@@ -269,6 +269,11 @@ impl Receiver {
         out
     }
 
+    /// Did any picture come?
+    pub fn begun(&self) -> bool {
+        self.newest > 0 || !self.log.is_empty()
+    }
+
     /// A report to send now, if there's one. Call it after packets came and every millisecond or so.
     pub fn poll(&mut self, now: u64) -> Option<Vec<u8>> {
         let nacks = self.nacks(now);

@@ -92,6 +92,7 @@ object Proto {
         const val PHONE_CAMERA = "phone.camera"
         const val PHONE_SOUND_WANT = "phone.sound.want"
         const val PHONE_SOUND = "phone.sound"
+        const val PHONE_SOUND_LANE = "phone.sound.lane" // {port, key, ms} to the computer, {port} back
         const val PHONE_SOUND_STATE = "phone.sound.state"
         const val PEER_SOUND = "peer.sound"
         const val PEER_SOUND_WANT = "peer.sound.want"

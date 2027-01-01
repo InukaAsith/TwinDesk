@@ -99,7 +99,7 @@ void SoundPlayout::decode(int64_t now) {
   }
   // Lost if there's one after it; else it's only late: its time isn't used up, and it's played when it comes.
   const bool gap = first != packets_.end();
-  int n = gap ? int(std::min<int64_t>(first->first - next_, span_)) : 480;
+  int n = gap ? int(std::min<int64_t>(first->first - next_, span_)) : std::min(span_, 480);
   n = std::max(120, n / 120 * 120);
   if (opus_decode_float(dec_, nullptr, 0, pcm, n, 0) != n) std::fill(pcm, pcm + n * 2, 0.f);
   put(pcm, size_t(n));
