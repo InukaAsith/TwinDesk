@@ -97,6 +97,9 @@ void AppSystem::start() {
 #else
   startup_ = login_.on();
   if (const bool on = p_.settings()["app"]["openAtLogin"].yes(); on != startup_ && !h_.self.empty()) login(on); // a copy that moved: set again
+#ifdef __APPLE__
+  else if (on) oldLogin(); // the login item of a TwinDesk before the LaunchAgent
+#endif
 #endif
   connected_ = false, icon();
   for (const char *c : {"", "-connected"}) if (kWin) image(tray::icon(p_.settings()["ui"]["tray"].s(), light_, *c)); // asked for while starting, kept after
@@ -226,8 +229,16 @@ void AppSystem::looked() {
   startup_ = login_.on();
 #endif
 }
+#ifdef __APPLE__
+void AppSystem::oldLogin() { // it opened the window: off (login.js dropLoginItem)
+  p_.window.call("app.logins", Json{{"path", h_.self}}, mine([this](const Json &v) { if (v["openAtLogin"].yes()) p_.window.send("app.login", Json{{"on", false}}); }));
+}
+#endif
 void AppSystem::login(bool on) {
   if (h_.self.empty()) return;
+#ifdef __APPLE__
+  oldLogin();
+#endif
 #ifdef _WIN32
   p_.window.send("app.login", Json{{"path", h_.self}, {"args", Json::List{"--hidden"}}, {"on", on}});
 #else
