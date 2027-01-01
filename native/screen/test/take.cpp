@@ -29,10 +29,10 @@ struct Phone {
   std::mutex m;
   std::vector<std::string> told;
   std::thread thread;
-  explicit Phone(int w) {
+  explicit Phone(int w, int fps = 60) {
     uint8_t k[32];
     for (size_t i = 0; i < 32; i++) k[i] = uint8_t(strtoul(key.substr(i * 2, 2).c_str(), nullptr, 16));
-    t = tds_open(1, k, 0, 60, 8e6, 5e5, 2e7, [this] {
+    t = tds_open(1, k, 0, fps, 8e6, 5e5, 2e7, [this] {
       tds_callbacks cb{};
       cb.ctx = this;
       cb.message = [](void *c, const uint8_t *d, size_t n) {
@@ -43,10 +43,10 @@ struct Phone {
       return cb;
     }());
     check(t, "no socket for the phone");
-    thread = std::thread([this, w] {
+    thread = std::thread([this, w, fps] {
       uint32_t last = 0;
       while (on) {
-        std::this_thread::sleep_for(std::chrono::milliseconds(16));
+        std::this_thread::sleep_for(std::chrono::microseconds(1000000 / fps - 200));
         size_t bytes = 0;
         uint32_t refs = 0;
         if (tds_get_stats(t).heard_ms > 1000 || !tds_next(t, &bytes, &refs)) continue;
@@ -114,11 +114,14 @@ int main(int, char **argv) {
         check(Json::parse(session[k], m) && m["no"].i() == int(k) + 1 && m["for"].s() == want["key"].s(), "a number");
       }
     }
-    phone = std::make_unique<Phone>(720); // it started again
+    phone = std::make_unique<Phone>(720, 120); // it started again
+    pictures = 0, late = worst = 0;
     s->state(phone->state(want));
   });
   loop.after(2500, [&] {
     check(programs == 2 && wide == 720, "nothing after it started again");
+    printf("take: 120 a second: %d of %d pictures, %.1f ms late, worst %.1f\n", pictures, phone->sent.load(), late / pictures, worst);
+    check(pictures > 70, "too few pictures at 120 a second");
     // It goes back to the request by itself: TdStream's ends with it.
     Mirrored *m = all.find(want["key"].s());
     check(m, "not found for the request");

@@ -4834,6 +4834,7 @@
   "Automatic is 128 kbps, and less while the network is slow.": "Otomatis berarti 128 kbps, dan lebih rendah saat jaringan lambat.",
   "Full, sharper text": "Penuh, teks lebih tajam",
   "Full keeps coloured text sharp where the other computer can show it. It takes more of both computers.": "Penuh menjaga teks berwarna tetap tajam jika komputer lain bisa menampilkannya. Ini lebih membebani kedua komputer.",
+  "120 fps is smoother where the phone’s screen runs at 120 Hz. It takes more of its battery. For windows opened from now on.": "120 fps lebih mulus jika layar ponsel berjalan pada 120 Hz. Baterainya lebih banyak terpakai. Untuk jendela yang dibuka mulai sekarang.",
   "TwinDesk, new": "TwinDesk, baru",
   "Sent by": "Dikirim oleh",
   "TwinDesk sends the picture over UDP on Wi-Fi: less delay when the network is busy. Needs TwinDesk on the phone. Where it can’t, scrcpy takes over. For windows opened from now on.": "TwinDesk mengirim gambar lewat UDP di Wi-Fi: lebih sedikit jeda saat jaringan sibuk. Perlu TwinDesk di ponsel. Jika tidak bisa, scrcpy mengambil alih. Untuk jendela yang dibuka mulai sekarang.",

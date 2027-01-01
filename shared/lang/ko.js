@@ -5243,6 +5243,7 @@
   "Automatic is 128 kbps, and less while the network is slow.": "자동은 128 kbps이며, 네트워크가 느리면 더 낮아집니다.",
   "Full, sharper text": "전체, 더 선명한 글자",
   "Full keeps coloured text sharp where the other computer can show it. It takes more of both computers.": "전체는 다른 컴퓨터가 표시할 수 있을 때 색이 있는 글자를 선명하게 유지합니다. 두 컴퓨터의 부담이 커집니다.",
+  "120 fps is smoother where the phone’s screen runs at 120 Hz. It takes more of its battery. For windows opened from now on.": "휴대폰 화면이 120Hz로 작동하면 120fps가 더 부드럽습니다. 휴대폰 배터리를 더 많이 사용합니다. 지금부터 여는 창에 적용됩니다.",
   "TwinDesk, new": "TwinDesk, 신규",
   "Sent by": "보내는 방식",
   "TwinDesk sends the picture over UDP on Wi-Fi: less delay when the network is busy. Needs TwinDesk on the phone. Where it can’t, scrcpy takes over. For windows opened from now on.": "TwinDesk는 Wi-Fi에서 UDP로 화면을 보내 네트워크가 바쁠 때 지연이 적습니다. 휴대폰에 TwinDesk가 있어야 합니다. 안 되는 경우 scrcpy가 대신합니다. 지금부터 여는 창에 적용됩니다.",

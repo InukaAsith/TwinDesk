@@ -160,7 +160,7 @@ object PhoneServer {
                 if (fresh == null) { mirror?.close(); mirror = phone.mirror(id, into, w, h); return }
                 val d = own
                 if (d != null) { d.surface = into; return }
-                own = phone.display(this@Screen.w, this@Screen.h, dpi, into).also { id = it.display.displayId; println("its own display: $id") }
+                own = phone.display(this@Screen.w, this@Screen.h, dpi, into, fps).also { id = it.display.displayId; println("its own display: $id") }
             }
             override fun hide() { mirror?.close(); mirror = null; own?.surface = null }
             override fun sized(w: Int, h: Int, sw: Int, sh: Int) {}

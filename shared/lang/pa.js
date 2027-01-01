@@ -4834,6 +4834,7 @@
   "Automatic is 128 kbps, and less while the network is slow.": "ਆਟੋਮੈਟਿਕ 128 kbps ਹੈ, ਅਤੇ ਨੈੱਟਵਰਕ ਹੌਲੀ ਹੋਣ 'ਤੇ ਘੱਟ।",
   "Full, sharper text": "ਪੂਰਾ, ਵਧੇਰੇ ਸਾਫ਼ ਲਿਖਤ",
   "Full keeps coloured text sharp where the other computer can show it. It takes more of both computers.": "ਪੂਰਾ ਰੰਗਦਾਰ ਲਿਖਤ ਨੂੰ ਸਾਫ਼ ਰੱਖਦਾ ਹੈ ਜੇ ਦੂਜਾ ਕੰਪਿਊਟਰ ਇਸਨੂੰ ਦਿਖਾ ਸਕੇ। ਇਹ ਦੋਵਾਂ ਕੰਪਿਊਟਰਾਂ 'ਤੇ ਵੱਧ ਭਾਰ ਪਾਉਂਦਾ ਹੈ।",
+  "120 fps is smoother where the phone’s screen runs at 120 Hz. It takes more of its battery. For windows opened from now on.": "ਜਦੋਂ ਫ਼ੋਨ ਦੀ ਸਕ੍ਰੀਨ 120 Hz ’ਤੇ ਚੱਲਦੀ ਹੈ ਤਾਂ 120 fps ਵਧੇਰੇ ਰਵਾਨ ਹੁੰਦਾ ਹੈ। ਇਹ ਫ਼ੋਨ ਦੀ ਬੈਟਰੀ ਵੱਧ ਵਰਤਦਾ ਹੈ। ਹੁਣ ਤੋਂ ਖੋਲ੍ਹੀਆਂ ਵਿੰਡੋਆਂ ਲਈ।",
   "TwinDesk, new": "TwinDesk, ਨਵਾਂ",
   "Sent by": "ਭੇਜਣ ਵਾਲਾ",
   "TwinDesk sends the picture over UDP on Wi-Fi: less delay when the network is busy. Needs TwinDesk on the phone. Where it can’t, scrcpy takes over. For windows opened from now on.": "TwinDesk Wi-Fi 'ਤੇ ਤਸਵੀਰ UDP ਰਾਹੀਂ ਭੇਜਦਾ ਹੈ: ਨੈੱਟਵਰਕ ਰੁੱਝਿਆ ਹੋਵੇ ਤਾਂ ਘੱਟ ਦੇਰੀ। ਫ਼ੋਨ 'ਤੇ TwinDesk ਚਾਹੀਦਾ ਹੈ। ਜਿੱਥੇ ਇਹ ਨਾ ਕਰ ਸਕੇ, ਉੱਥੇ scrcpy ਕਰਦਾ ਹੈ। ਹੁਣ ਤੋਂ ਖੁੱਲ੍ਹਣ ਵਾਲੀਆਂ ਵਿੰਡੋਆਂ ਲਈ।",
