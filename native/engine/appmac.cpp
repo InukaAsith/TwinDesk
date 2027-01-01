@@ -20,8 +20,8 @@ namespace {
 struct Name { const char *part, *key, *macPart, *macKey; }; // macPart "": at the top of the file
 constexpr Name kNames[] = {
   {"pcScreen", "mbps", "", "bitrateMbps"}, {"pcScreen", "maxHeight", "", "streamMaxHeight"}, {"pcScreen", "input", "", "streamInput"},
-  {"pcScreen", "fps", "sharing", "fps"}, {"pcScreen", "sound", "sharing", "audio"}, {"pcScreen", "codec", "sharing", "codec"}, {"pcScreen", "remote", "sharing", "remote"},
-  {"monitor", "pacing", "sharing", "pace"}, {"monitor", "framegen", "receive", "framegen"}, {"monitor", "bar", "receive", "bar"},
+  {"pcScreen", "fps", "sharing", "fps"}, {"pcScreen", "sound", "sharing", "audio"}, {"pcScreen", "codec", "sharing", "codec"}, {"pcScreen", "webrtc", "sharing", "webrtc"}, {"pcScreen", "remote", "sharing", "remote"},
+  {"monitor", "pacing", "sharing", "pace"}, {"monitor", "framegen", "receive", "framegen"}, {"monitor", "bar", "receive", "bar"}, {"monitor", "webrtc", "receive", "webrtc"},
   {"pcApps", "allow", "apps", "offer"}, {"pcApps", "moveWindows", "apps", "moveWindows"}, {"pcApps", "moveKey", "apps", "moveKey"}, {"pcApps", "hidden", "apps", "hidden"},
   {"macApps", "on", "papps", "on"}, {"setup", "done", "ui", "setupDone"},
   {"files", "receivedFolder", "files", "folder"}, {"files", "edgeDrag", "files", "dragEdge"}, {"files", "acceptFromMac", "files", "acceptDrops"},
