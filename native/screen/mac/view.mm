@@ -325,7 +325,7 @@ public:
     picture_.drag = ^(BOOL on) { overlay_.dragging(on); };
     picture_.drop = ^BOOL(NSArray<NSURL *> *files, NSPoint p) {
       std::vector<std::string> paths;
-      for (NSURL *url in files) if (url.isFileURL && url.path.isAbsolutePath) paths.emplace_back(url.fileSystemRepresentation);
+      for (NSURL *url in files) if (url.isFileURL && url.path.isAbsolutePath) paths.emplace_back(url.path.precomposedStringWithCanonicalMapping.UTF8String);
       if (paths.empty() || !fn) return NO;
       double x, y;
       if (!Hands::spot(p.x, p.y, box(), x, y)) x = y = -1;

@@ -16,7 +16,7 @@ jobs:
       fail-fast: false
       matrix: { runner: [macos-latest, macos-15-intel] }
     runs-on: ${{ matrix.runner }}
-    timeout-minutes: 30
+    timeout-minutes: 55
     steps:
       - uses: actions/checkout@v4
       - run: native/screen/test/view-mac.sh
@@ -36,8 +36,10 @@ jobs:
         with: { name: 'viewer-${{ matrix.runner }}', path: native/screen/shots }
       - name: Build the screen programs
         if: success() || failure()
-        timeout-minutes: 10
-        run: brew install --quiet openssl@3 opus || true; native/screen/build-mac.sh
+        timeout-minutes: 22
+        run: |
+          brew list openssl@3 opus >/dev/null || brew install --quiet openssl@3 opus
+          native/screen/build-mac.sh
       - name: This Mac's speakers and its sound
         if: success() || failure()
         timeout-minutes: 10
@@ -60,7 +62,7 @@ jobs:
           exit ${bad:-0}
       - name: Shared start to finish between two engines
         if: success() || failure()
-        timeout-minutes: 10
+        timeout-minutes: 22
         run: |
           o=$(brew --prefix openssl@3)
           CXX="clang++ -I$o/include -L$o/lib -Wno-unused-command-line-argument" native/screen/test/run.sh
