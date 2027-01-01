@@ -30,6 +30,8 @@ repo=$PWD
 cd "$tmp"
 # Finder tells macOS of an app before it starts; tccutil knows no other.
 /System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -f "$app"
+# It takes that in by and by: asked as the app will ask, until it knows it.
+for i in {1..60}; do tccutil reset Accessibility org.macshare.mac >/dev/null 2>&1 && break; sleep 0.5; done
 MACSHARE_PROFILE="$tmp/profile" "$app/Contents/MacOS/TwinDesk" > "$out/log.txt" 2>&1 &
 pid=$!
 trap 'cat "$out/log.txt"; if [[ -n "$pid" ]]; then kill "$pid" 2>/dev/null || true; fi' EXIT
