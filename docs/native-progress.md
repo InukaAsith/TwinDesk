@@ -1138,6 +1138,9 @@ GitHub, run 52910494931 (`21ab6a63`): `engine-windows`, `engine-mac` and `safe` 
 - **A connection no longer ends short on a busy Mac**: no room to send for a moment (`ENOBUFS`) was taken for an error, and what was left never went; a plugin wasn't told either, as an error after its `end()` was kept quiet.
   Now it waits, as Node does (`net::full`), and the error is said. `test/plugins.sh` does it on purpose on Linux (`test/noroom.c`). Not for TLS: OpenSSL's own writes still take it for an error.
 - **Next:** the row `folders`.
+- **A plugin can draw its window itself, without a page** (docs/plugins.md, Drawn windows): `native/shell/drawing.h` holds what it drew and what the pointer does, the same on every system; each paints it with its own
+  (`linux/drawn.cpp` Cairo in `twindesk-shell`, so no WebKit is loaded; `windows/drawn.cpp` Direct2D by the processor; `mac/drawn.mm` AppKit). `svgpath.h` reads SVG paths for it and for File Shelf. Linux' windows
+  share `linux/frame.cpp`, with a page or without. Tested: `app-drawn.js` (Linux, a real pointer and a real drag of files), `a drawn window` in `shell/test/main.js` (what is on the screen, on each system).
 - Tested: `test/plugins.sh` (in `files.sh`, and on Windows): the same random steps with today's, on three computers at once for `plughost`; scripts
   that hang, fail or fill memory. Not tested: in the app, on real computers.
 

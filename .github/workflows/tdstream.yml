@@ -657,6 +657,9 @@ jobs:
       # File Shelf in the real window program.
       - if: "!cancelled()"
         run: sudo apt-get install -y -qq openbox xdotool imagemagick x11-utils dbus-x11 libwebkit2gtk-4.1-dev libayatana-appindicator3-dev libsecret-1-dev libxss-dev >/dev/null && sh native/shell/build-linux.sh && ONLY=Shelf LINES_=300 sh native/shell/test/run.sh --many=1 && node native/engine/test/app-shelf.js && node native/engine/test/app-shelf.js several
+      # A plugin's window without a page, drawn by the same program.
+      - if: "!cancelled()"
+        run: node native/engine/test/app-drawn.js
       # … and over Bluetooth, on networks of their own.
       - run: sudo "$(which node)" native/engine/test/app-near.js
   # The Android app's viewer on an emulated tablet, with the C++ engine sharing its screen.

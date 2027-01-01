@@ -447,6 +447,48 @@ const tests = {
     wire.send('shelf.gone', { id }); state(items, true); await sleep(200);
     assert.ok(screen.getAllDisplays().length); // it still answers
   },
+  // A plugin's window without a page (../drawing.h): each of what it can draw, looked at on the screen; its picture goes into the log on GitHub.
+  async 'a drawn window'() {
+    const wire = require('../node/wire.js'), a = screen.getPrimaryDisplay().workArea, id = 9002, at = { x: a.x + 60, y: a.y + 60 }, k = screen.getPrimaryDisplay().scaleFactor;
+    wire.send('win.new', { id, draw: true, ...at, width: 400, height: 200, title: 'Drawn', transparent: true, top: true, skipTaskbar: true, focusable: false, type: MAC ? 'panel' : '', partition: 'plugin-x' });
+    wire.send('win.image', { id, name: 'red', data: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAEElEQVR4nGP8zwACTGCSAQANHQEDgslx/wAAAABJRU5ErkJggg==' });
+    wire.send('win.draw', { id, list: [
+      { box: [0, 0, 400, 200], round: [0, 0, 40, 40], fill: '#102040' }, { box: [20, 20, 40, 40], fill: '#00ff00', seen: 0.5 },
+      { circle: [100, 40, 20], fill: { line: [80, 0, 120, 0], stops: [[0, '#ff0000'], [1, '#0000ff']] } }, { circle: [160, 40, 20], fill: { round: [160, 40, 20], stops: [[0, '#ffffff'], [1, '#000000']] } },
+      { at: [1, 0, 0, 1, 200, 20], clip: { box: [0, 0, 20, 40] }, in: [{ path: 'M0 0h40v40h-40z', fill: '#ffff00' }] }, { path: 'M260 20a20 20 0 1 1 0 40q-10-10 0-20t0-20', stroke: '#ff00ff', width: 4 },
+      { image: 'red', box: [300, 20, 40, 40], round: 20 }, { text: 'A long line of text that is far too wide for its box', box: [20, 90, 120, 20], size: 14, weight: 600, fill: '#ffffff' },
+      { path: 'M180 100h40', stroke: { line: [180, 0, 220, 0], stops: [[0, '#ffffff'], [1, '#ffffff']] }, width: 8, dash: [8, 8], ends: 'flat' }, { reel: [[{ box: [300, 90, 40, 40], fill: '#ffffff' }], [{ box: [300, 90, 40, 40], fill: '#000000' }]], ms: 250, name: 'r' },
+      { nonsense: true }, null, { path: 'hello', fill: '#fff' }, { box: 'no', fill: 3 }] });
+    wire.send('win.show', { id, on: true, focus: false });
+    await sleep(1200);
+    const f = path.join(os.tmpdir(), `drawn-${process.pid}.png`), r = [at.x, at.y, 400, 200].map((x) => Math.round(x * (MAC ? 1 : k)));
+    const look = () => { // the screen there → (x, y) => [r, g, b]
+      if (MAC) cp.spawnSync('screencapture', ['-x', '-R', r.join(), f]);
+      else if (process.platform === 'win32') cp.spawnSync('powershell', ['-NoProfile', '-Command', `Add-Type -AssemblyName System.Drawing; $i = New-Object System.Drawing.Bitmap ${r[2]}, ${r[3]}; [System.Drawing.Graphics]::FromImage($i).CopyFromScreen(${r[0]}, ${r[1]}, 0, 0, $i.Size); $i.Save('${f}')`]);
+      else if (cp.spawnSync('import', ['-window', 'root', '-crop', `${r[2]}x${r[3]}+${r[0]}+${r[1]}`, '+repage', `PNG32:${f}`]).error) return null;
+      const b = fs.readFileSync(f), w = b.readUInt32BE(16), h = b.readUInt32BE(20), n = { 2: 3, 6: 4 }[b[25]], idat = [];
+      assert.ok(n && b[24] === 8, `a picture of another kind: ${b[24]} ${b[25]}`);
+      for (let p = 8; p < b.length; p += 12 + b.readUInt32BE(p)) if (b.toString('latin1', p + 4, p + 8) === 'IDAT') idat.push(b.subarray(p + 8, p + 8 + b.readUInt32BE(p)));
+      const d = require('zlib').inflateSync(Buffer.concat(idat)), o = Buffer.alloc(w * h * n), s = w * n;
+      for (let y = 0; y < h; y++) for (let x = 0, t = d[y * (s + 1)]; x < s; x++) {
+        const l = x >= n ? o[y * s + x - n] : 0, u = y ? o[(y - 1) * s + x] : 0, c = x >= n && y ? o[(y - 1) * s + x - n] : 0, q = l + u - c, e = [Math.abs(q - l), Math.abs(q - u), Math.abs(q - c)];
+        o[y * s + x] = d[y * (s + 1) + 1 + x] + [0, l, u, (l + u) >> 1, e[0] <= e[1] && e[0] <= e[2] ? l : e[1] <= e[2] ? u : c][t];
+      }
+      return (x, y) => [...o.subarray((Math.floor(y * h / 200) * w + Math.floor(x * w / 400)) * n).subarray(0, 3)];
+    };
+    const px = look();
+    if (!px) { console.log('no pictures of the screen here'); wire.send('win.gone', { id }); return; }
+    if (process.env.CI) console.log(`SEEN drawn ${fs.readFileSync(f).toString('base64')}`);
+    const wrong = [], is = (what, x, y, c) => { const g = px(x, y); if (!g.every((v, i) => Math.abs(v - c[i]) < 42)) wrong.push(`${what}: ${g}, not ${c}`); }; // (a Mac's screen has colours of its own)
+    is('a box', 380, 100, [16, 32, 64]); is('half seen', 40, 40, [8, 143, 32]); is('a line of colours', 84, 40, [230, 0, 25]); is('its end', 116, 40, [25, 0, 230]); is('from the middle', 160, 40, [250, 250, 250]);
+    is('clipped', 210, 40, [255, 255, 0]); is('cut off', 230, 40, [16, 32, 64]); is('arcs and curves', 280, 40, [255, 0, 255]); is('a picture', 320, 40, [255, 0, 0]); is('its corner', 302, 22, [16, 32, 64]); is('dashes', 184, 100, [255, 255, 255]); is('between them', 192, 100, [16, 32, 64]);
+    let n = 0, beyond = 0; for (let y = 90; y < 110; y++) for (let x = 20; x < 175; x++) if (px(x, y)[0] > 150) x < 142 ? n++ : beyond++;
+    if (n < 80 || beyond) wrong.push(`text: ${n} dots, ${beyond} beside it`);
+    const turns = new Set(); for (let i = 0; i < 12 && turns.size < 2; i++) { turns.add(look()(320, 110)[0] > 128); await sleep(90); } if (turns.size < 2) wrong.push('pictures that turn by themselves do not');
+    wire.send('win.gone', { id }); wire.send('win.draw', { id, list: [] }); fs.rmSync(f, { force: true });
+    assert.deepStrictEqual(wrong, []);
+    assert.ok(screen.getAllDisplays().length); // it still answers
+  },
   async 'a process of ours'() {
     const f = path.join(os.tmpdir(), `shelltest-${process.pid}.js`);
     fs.writeFileSync(f, 'process.parentPort.on("message", (e) => process.parentPort.postMessage({ got: e.data }));');

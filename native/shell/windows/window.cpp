@@ -219,11 +219,13 @@ Window::Window(Shell &s, const Json &o) : shell_(s), made_(o), id_(o["id"].i()),
   }
   if (o["icon"]) set("icon", o["icon"]);
   themed();
-  make();
+  if (o["draw"].yes()) none_ = true, drawn_ = std::make_unique<Drawn>(win_, [this](Json m) { m.set("e", "draw"), m.set("id", id_), shell_.event(std::move(m)); });
+  else make();
 }
 
 Window::~Window() {
   *alive_ = false;
+  drawn_.reset();
   waiting_.clear();
   if (ctl_) ctl_->Close();
   web_.Reset(), ctl_.Reset();
@@ -289,6 +291,7 @@ LRESULT Window::hit(LPARAM at) const {
 }
 
 LRESULT Window::said(UINT m, WPARAM a, LPARAM b) {
+  if (LRESULT r; drawn_ && drawn_->said(m, a, b, r)) return r;
   switch (m) {
   case WM_NCCALCSIZE:
     if (framed_ || !a) break;
@@ -626,6 +629,7 @@ void Window::on(const std::string &op, const Json &m, Json &out) {
     if (none_) return no();
     refuse_.push_back(std::move(no));
   }
+  if (op == "win.draw" || op == "win.image") return drawn_ ? drawn_->on(op, m) : void();
   if (op == "win.js") web([this, code = m["code"].s()] { js(code); });
   else if (op == "win.set") set(m["k"].s(), m["v"]);
   else if (op == "win.load") web([this, url = m["url"].s()] {
@@ -644,7 +648,7 @@ void Window::on(const std::string &op, const Json &m, Json &out) {
     if (SUCCEEDED(web_.As(&w))) w->put_IsMuted(on);
   });
   else if (op == "win.tools") web([this] { web_->OpenDevToolsWindow(); });
-  else if (op == "win.show") show(m["on"].yes(), m["focus"].yes());
+  else if (op == "win.show") show(m["on"].yes(), m["focus"].yes()), drawn_ ? drawn_->seen(shown_) : void();
   else if (op == "win.focus" && within_) SetFocus(win_);
   else if (op == "win.focus") SetForegroundWindow(win_), SetFocus(win_);
   else if (op == "win.blur") { if (GetForegroundWindow() == win_) if (const HWND next = GetNextWindow(win_, GW_HWNDNEXT)) SetForegroundWindow(next); }

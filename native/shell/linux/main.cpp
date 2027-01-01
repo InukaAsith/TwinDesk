@@ -1,6 +1,7 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
 // twindesk-shell [--app=<folder>] [arguments]: the tray and the rest of the desktop here, the app's engine in a process beside it, and the
 // windows in another while one is open (Front in shell.h).
+#include "drawn.h"
 #include "shelfwindow.h"
 #include <malloc.h>
 #include <csignal>
@@ -19,6 +20,7 @@ Front::~Front() {
   if (soon_) g_source_remove(soon_);
 }
 GtkWindow *Front::gtk(const Json &id) const {
+  if (const auto d = drawn.find(id.i()); d != drawn.end()) return d->second->gtk();
   const auto s = shelves.find(id.i());
   return s == shelves.end() ? nullptr : s->second->gtk();
 }
@@ -47,8 +49,18 @@ void Front::said(const Json &m) {
   }
   if (m.has("a")) return sync_ = false, engine->answer(m["a"]);
   if (m.has("r")) waiting_.erase(m["r"].i());
-  engine->event(m);
+  if (!drawn.empty() && m["v"].has("blind")) { // `windows`: ours too
+    Json all = m["v"], l = all["list"];
+    const Json mine = windows();
+    for (const Json &w : mine.list()) l.push(w);
+    all.set("list", std::move(l)), engine->result(m["r"], std::move(all));
+  } else engine->event(m);
   if (m.has("r") && open_.empty()) spare(); // a dialog outlived its window
+}
+Json Front::windows() const {
+  Json l = Json::List{};
+  for (const auto &[id, w] : drawn) l.push(w->told());
+  return l;
 }
 void Front::spare() {
   if (!pages_ || soon_) return;
@@ -79,7 +91,9 @@ void Front::on(const Json &m) {
   const std::string &op = m["op"].s();
   Json out;
   bool answered = false;
-  if (op == "win.new") {
+  if (op == "win.new" && m["draw"]) drawn[m["id"].i()] = std::make_shared<DrawnWindow>(*this, m);
+  else if (const auto d = op.rfind("win.", 0) == 0 ? drawn.find(m["id"].i()) : drawn.end(); d != drawn.end()) op == "win.gone" ? void(drawn.erase(d)) : d->second->on(op, m, out);
+  else if (op == "win.new") {
     begin();
     if (pages_) open_.insert(m["id"].i()), answered = true, pass(m);
   } else if (op == "win.gone") {
@@ -90,7 +104,7 @@ void Front::on(const Json &m) {
     if (pages_ && open_.count(m["id"].i())) answered = true, pass(m);
     else if (m["i"]) answered = true, engine->failed(m["i"], "the window is gone");
   } else if (op == "windows" && pages_) answered = true, pass(m);
-  else if (op == "windows") out = Json{{"list", Json::List{}}, {"blind", !GDK_IS_X11_DISPLAY(gdk_display_get_default())}};
+  else if (op == "windows") out = Json{{"list", windows()}, {"blind", !GDK_IS_X11_DISPLAY(gdk_display_get_default())}};
   else if ((op == "menu" || op == "dialog" || op == "message") && pages_ && open_.count(m["win"].i())) answered = true, pass(m);
   else if (op == "shelf.new") shelves[m["id"].i()] = std::make_shared<ShelfWindow>(*this, m);
   else if (op == "shelf.gone") shelves.erase(m["id"].i());
@@ -98,7 +112,7 @@ void Front::on(const Json &m) {
     if (const auto s = shelves.find(m["id"].i()); s != shelves.end()) s->second->on(op, m);
   } else if (op == "bye") {
     code = m["code"].i(), again = m["again"];
-    shelves.clear(), open_.clear(), drop(); // gone at once; the engine ends by itself
+    shelves.clear(), drawn.clear(), open_.clear(), drop(); // gone at once; the engine ends by itself
   } else {
     if (op == "theme") theme_ = m["v"];
     if (pages_ && (op == "theme" || op == "data" || op == "menu.close")) pages_->event(m);
@@ -108,7 +122,7 @@ void Front::on(const Json &m) {
 }
 
 void Front::finish(int status) {
-  shelves.clear(), open_.clear(), drop();
+  shelves.clear(), drawn.clear(), open_.clear(), drop();
   if (WIFEXITED(status)) code = WEXITSTATUS(status);
   else code = 1, g_printerr("[shell] the engine stopped (signal %d)\n", WTERMSIG(status));
   gtk_main_quit();
