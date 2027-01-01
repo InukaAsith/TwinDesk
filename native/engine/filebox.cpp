@@ -223,6 +223,11 @@ std::vector<FileBox::Unit *> FileBox::pointer() {
   each([&](Unit &u) { l.push_back(&u); });
   return l;
 }
+Json FileBox::moving() const {
+  Json l = Json::List{};
+  for (const auto &t : tx_.live()) l.push(t.key);
+  return Json{{"live", l}, {"last", tx_.finished.empty() ? "" : tx_.finished.front().id}};
+}
 Json FileBox::progress(const std::string &batch) {
   for (auto &u : units_) if (Json p = u->receive->progress(batch); p.kind() != Json::Null) return p;
   return {};

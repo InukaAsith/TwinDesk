@@ -66,6 +66,12 @@ public:
       };
     }
     void run(const std::string &code) { op("win.js", Json{{"code", code}}); }
+    // code in a world of its own beside the page's (""); then: what it gives, null when it failed.
+    void eval(const std::string &code, const std::string &world, std::function<void(const Json &)> then) {
+      shut_ ? then(Json()) : all_.window_.call("win.eval", Json{{"id", id}, {"code", code}, {"world", world}}, std::move(then));
+    }
+    void css(const std::string &key, const Json &css) { op("win.css", Json{{"key", key}, {"css", css}}); } // null: it goes
+    void layer(int world, const std::string &name) { in(Json{{"l", Json::List{world, name}}}); } // page/bridge.js, `layers`
     void set(const char *k, Json v) { op("win.set", Json{{"k", k}, {"v", std::move(v)}}); }
     void place(const Box &b) {
       set("bounds", Json{{"x", b.x}, {"y", b.y}, {"width", b.w}, {"height", b.h}, {"move", b.x != at_.x || b.y != at_.y}, {"size", b.w != at_.w || b.h != at_.h}});

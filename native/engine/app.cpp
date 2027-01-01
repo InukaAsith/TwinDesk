@@ -269,6 +269,7 @@ private:
   }
   void outside() {
     AppHand::Hooks h;
+    h.command = [this](const Json &argv) { return plug_ && plug_->argv(argv); };
     h.t = [this](const std::string &key, const Json &vars) { return appSystem_->words()(key, vars); };
     h.popup = [this](const char *kind, const Json &text, const Json &sub) { hud_->show(kind, text, sub); };
     h.me = [this] { return device_["name"].s(); };
@@ -449,7 +450,7 @@ private:
     };
     f.settings = [this]() -> const Json & { return settings_["files"]; };
     f.change = [this] {
-      push();
+      tellPlugins("transfers"), push();
       if (box_) for (auto &[key, x] : screens_) if (x && x->there()) x->dropped(box_->sending(key.substr(0, key.find('#'))).view());
     };
     f.busy = [this](bool on) {
@@ -464,6 +465,12 @@ private:
     };
     f.log = [this](const std::string &x) { log(x); };
     f.came = [this](const std::string &id, const Receive::Ended &e) {
+      if (plug_ && plug_->watched("batch")) {
+        Json l = Json::List{};
+        for (const auto &p : e.placed) l.push(p);
+        const auto from = several_ ? who(id) : now();
+        tellPlugins("batch", Json::List{Json{{"id", e.batch}, {"from", from ? from->deviceId : id}, {"kind", e.kind}, {"to", e.to}, {"files", e.files}, {"count", e.count}, {"ok", e.ok}, {"flick", e.flick}, {"placed", l}}});
+      }
       if (hand_ && hand_->relayed(e)) return; // a phone's batch for another device: passed on
       moving_->came(id, e);
       if (e.kind == "send" && photo_ && photo_->arrived(e.placed)) return; // a photo is copied; a scan's PDF stays in the received files
@@ -738,6 +745,7 @@ private:
     h.popup = [this](const char *kind, const Json &x) { if (hud_) hud_->show(kind, x); };
     h.language = [this] { return appSystem_ ? appSystem_->words().language() : std::string("en"); };
     h.dark = [this] { return dark(); };
+    h.offer = [this](const Json &o) { tellPlugins("rezume", Json::List{o}); };
     rezume_ = std::make_unique<AppReZume>(part(), std::move(h));
     rezume_->load();
   }
@@ -1961,6 +1969,7 @@ private:
     };
     o.fileKeysReset = [k = fileKeys_] { k->reset(); };
     h.event = [this](const std::string &name, const Json &m) { // Linux: the helper watches the shortcuts at home
+      tellPlugins("helper", Json::List{name, m});
       if (name == "shelfShake" && shelf_) shelf_->shaken(m);
       if (name.rfind("drag", 0) == 0 && box_) box_->helperSaid(name, m);
       if (!kWin && name == "shortcut" && fclip_ && (m["action"].is("copy") || m["action"].is("paste"))) fclip_->shortcut(m["action"].is("copy"));
@@ -2006,7 +2015,8 @@ private:
       const auto c = several_ ? who(kvm_->seen().partner) : std::nullopt;
       return c ? Json{{"key", key}, {"vars", Json{{"name", c->name}, {"Name", c->name}}}} : Json{{"key", key}};
     };
-    h.where = [this, with](KvmInput::Mode mode, KvmInput::Mode) {
+    h.where = [this, with](KvmInput::Mode mode, KvmInput::Mode was) {
+      tellPlugins("where", Json::List{whereIs(mode), whereIs(was)});
       if (remote_) remote_->home(); // the phone's Remote is taken only with the mouse at home
       if (mode == MeshKvm::Driving) hud_->show("away", with(kvm_->seen().keyboardOnly ? "Typing on {name}" : "Using {name}"));
       else if (mode == MeshKvm::Driven) {
@@ -2017,7 +2027,7 @@ private:
     h.lock = [this](bool on, KvmInput::Mode mode) { // where the pointer is; the other computer shows its own
       if (mode != MeshKvm::Driving) hud_->show("lock", Json{{"key", on ? "Cursor locked on {name}" : "Cursor unlocked"}, {"vars", Json{{"name", device_["name"]}}}});
     };
-    h.helper = [this](bool on, const std::string &why) { if (!on && box_) box_->helperGone(); if (on && pcApps_) pcApps_->helperReady(); if (on && shelf_) shelf_->ready(); log(on ? "The crossing: ready" : "The crossing stopped: " + why), push(); };
+    h.helper = [this](bool on, const std::string &why) { if (!on && box_) box_->helperGone(); if (on && pcApps_) pcApps_->helperReady(); if (on && shelf_) shelf_->ready(); if (on) helperCame(); log(on ? "The crossing: ready" : "The crossing stopped: " + why), push(); };
     h.log = [this](const std::string &x) { log(x); };
     kvm_ = std::make_unique<KvmInput>(loop_, std::move(o), std::move(h));
   }
@@ -2042,7 +2052,7 @@ private:
     h.language = [this] { return appSystem_ ? appSystem_->words().language() : std::string("en"); };
     h.accent = [] { return std::string(); };
     h.layer = helperAt(app_ / ".." / "linux-helper" / "bin", "twindesk-flick", "").u8string();
-    h.several = several_, h.paper = paper_.get();
+    h.several = several_, h.paper = paper_.get(), h.page = [this](const Json &s, Pages::Want &o) { return plug_ && plug_->scene(s, o); };
     flick_ = std::make_unique<AppFlick>(part(), std::move(h));
   }
   // File Shelf, once there are files, a clipboard and the crossing's helper.
@@ -2408,8 +2418,245 @@ private:
     h.disk = &box_->disk(), h.web = &web_->hub();
     h.decks = [this] { return deckHere_ ? &deckHere_->decks : nullptr; };
     if (deckHere_) h.sys = &deckHere_->sys();
+    h.gives = {"phone", "phonewindow", "shortcuts", "screen", "input", "crossing"};
+    if (flick_) h.gives.push_back("flick");
+    h.answers = [this](plug::PluginApp &a) { answers(a); };
+    h.flash = !kWin;
     plug_ = std::make_unique<AppPlugins>(part(), std::move(h));
   }
+  // What plugins ask of the app beside what AppPlugins has itself: the names, args and answers are plugapp.h's.
+  void answers(plug::PluginApp &a) {
+    using plug::Reply;
+    const auto did = [](const Reply &r) { r(true, Json()); };
+    const auto inside = [](const Json &l, double x, double y, const char *of) { // the display that point is on, or the nearest
+      Json best;
+      double least = 0;
+      for (const Json &d : l.list()) {
+        const Json &b = d[of];
+        const double dx = std::max({b["x"].num() - x, 0.0, x - b["x"].num() - b["width"].num() + 1}), dy = std::max({b["y"].num() - y, 0.0, y - b["y"].num() - b["height"].num() + 1}), n = dx * dx + dy * dy;
+        if (!best || n < least) best = d, least = n;
+      }
+      return best;
+    };
+    a.on("words", [this](const Json &x) { return Json(appSystem_->words()(x["s"].s())); });
+    a.on("api", [this](const Json &x) { return api_->get(x["p"].s()); });
+    a.on("apiPost", [this](const std::string &, const Json &x, const Reply &r) {
+      std::string wrong;
+      const Json v = api_->post(x["p"].s(), x["v"], wrong);
+      wrong.empty() ? r(true, v) : r(false, wrong);
+    });
+    a.on("styles", [this](const Json &) {
+      Json l = Json::List{"glass", "simple"};
+      for (const Json &k : skins_.list()) l.push(k["id"]);
+      return l;
+    });
+    a.on("quiet", [this](const Json &x) { return quiet_->hold(x["k"].s(), x["on"].yes()), Json(); });
+    a.on("awake", [this](const Json &) { // as awake.js touch(): for a minute after the last
+      window_->send("awake", Json{{"id", kPluginsAwake}, {"type", "prevent-app-suspension"}}), quiet_->hold("files", true);
+      loop_.cancel(pluginsAwake_);
+      pluginsAwake_ = loop_.after(60000, [this] {
+        pluginsAwake_ = 0, window_->send("awake", Json{{"id", kPluginsAwake}, {"off", true}});
+        if (!box_->moving()["live"].list().size()) quiet_->hold("files", false);
+      });
+      return Json();
+    });
+    // TwinDesk's own windows: a plugin's input never goes there.
+    const auto windows = [this](std::function<void(const Json &)> fn) { window_->call("windows", Json{std::initializer_list<std::pair<std::string, Json>>{}}, std::move(fn)); };
+    a.on("ownFocused", [windows](const std::string &, const Json &, const Reply &r) {
+      windows([r](const Json &w) { r(true, std::any_of(w["list"].list().begin(), w["list"].list().end(), [](const Json &x) { return x["shown"].yes() && x["focused"].yes(); })); });
+    });
+    a.on("ownPlaces", [this, windows](const std::string &, const Json &, const Reply &r) {
+      windows([this, r](const Json &w) {
+        Json l = Json::List{};
+        for (const Json &x : w["list"].list()) if (x["shown"].yes() && x["focusable"].yes() && !x["min"].yes() && !(plug_ && plug_->its(x["id"].i()))) l.push(x["bounds"]);
+        r(true, l.list().empty() || !w["blind"].yes() ? l : Json());
+      });
+    });
+
+    // devices
+    const auto control = [this](const std::string &id) -> DevCtl * {
+      if (ctlAll_) return ctlAll_->of(id);
+      const auto c = now();
+      return c && c->deviceId == id ? ctl_.get() : nullptr;
+    };
+    a.on("remote", [control](const Json &x) { const DevCtl *c = control(x["id"].s()); return c ? Json{{"remote", c->view()}} : Json(); });
+    a.on("peek", [control](const Json &x) { if (DevCtl *c = control(x["id"].s())) c->peek(); return Json(); });
+    a.on("near", [this](const Json &) { return Json(discovery_ ? discovery_->list() : Json::List{}); });
+    a.on("battery", [this](const std::string &, const Json &, const Reply &r) { ours_->state([r](const Json &s) { r(true, Json{{"battery", s["battery"]}, {"charging", s["charging"]}}); }); });
+    a.on("link", [this](const Json &x) { return Json(several_ && mesh_->hub().links().get(x["id"].s())); });
+    a.on("connect", [this](const Json &x) { if (const LinkPtr l = several_ ? mesh_->hub().links().get(x["id"].s()) : nullptr) l->connect(); return Json(); });
+    a.on("sendFiles", [this](const Json &x) {
+      const std::string id = several_ ? x["id"].s() : "";
+      std::vector<std::string> l;
+      std::error_code e;
+      for (const Json &p : x["paths"].list()) if (places::absolute(p.s()) && fs::exists(fs::u8path(p.s()), e) && l.size() < 1000) l.push_back(p.s());
+      if (l.empty() || (several_ && !who(id))) return Json(false);
+      x["batch"] ? box_->sending(id).sendBatch(l, "send", x["batch"].s(), [](const FileSender::Sent &) {}) : box_->sending(id).send(l);
+      return Json(true);
+    });
+    a.on("sends", [this](const Json &) { return box_->moving(); });
+    a.on("kvm", [this](const Json &) {
+      const KvmInput::Seen &s = kvm_->seen();
+      const auto c = now();
+      return Json{{"partner", several_ ? s.partner : s.mode != MeshKvm::Home && c ? c->deviceId : ""}, {"mode", whereIs(s.mode)}, {"sub", s.passing}};
+    });
+    a.on("kvmHome", [this](const Json &) { return crossing([](auto &k) { k.home(); }), Json(); });
+    a.on("kvmTo", [this](const Json &x) { bool ok = false; return crossing([&](auto &k) { ok = k.jumpTo(x["id"].s(), x["to"]); }), Json(ok); });
+    a.on("portals", [this](const Json &) { return kvm_->seen().view["portals"]; });
+    a.on("displaysOf", [this](const Json &x) {
+      Json l;
+      if (several_) kvm_->mesh([&](MeshKvm &, LayoutSync &s) { l = s.allDisplays()[x["id"].s().c_str()]; });
+      else for (const Json &p : kvm_->seen().view["portals"]["peers"].list()) if (p["id"].s() == x["id"].s()) l = p["displays"];
+      return l ? l : Json(Json::List{});
+    });
+
+    // phones, and their windows
+    a.on("phones", [this](const Json &) {
+      Json l = Json::List{};
+      for (const auto &x : all()) if (phoneOs(x.os)) l.push(x.deviceId);
+      return l;
+    });
+    const auto phone = [this](const Json &x) { const auto c = who(x["id"].s()); return c && phoneOs(c->os) ? droidOf(x["id"].s()) : nullptr; };
+    a.on("phoneInfo", [phone](const Json &x) {
+      const AppAndroid *p = phone(x);
+      const Json info = p ? p->told()["info"] : Json();
+      return p ? Json{{"info", info ? info : Json{std::initializer_list<std::pair<std::string, Json>>{}}}, {"activeApp", p->front()}, {"views", true}} : Json();
+    });
+    a.on("phoneApps", [phone](const Json &x) { const AppAndroid *p = phone(x); return p ? p->assets()["apps"] : Json(Json::List{}); });
+    a.on("phoneWindows", [phone](const Json &x) { const AppAndroid *p = phone(x); return p ? p->windows() : Json(Json::List{}); });
+    a.on("openApp", [phone](const Json &x) { if (AppAndroid *p = phone(x)) p->openApp(x["app"].s(), x["name"].s()); return Json(); });
+    a.on("openScreen", [phone](const Json &x) { if (AppAndroid *p = phone(x)) p->openScreen(); return Json(); });
+    a.on("hubPhone", [this](const Json &) { const auto c = several_ ? who(hubPhone_) : phoneNow(); return hub_ && c && phoneOs(c->os) ? Json(c->deviceId) : Json(); });
+    a.on("asked", [this](const Json &x) { return box_->receive(several_ ? x["id"].s() : "").askedSends(), Json(); });
+    const auto window = [this](const Json &x) -> AppAndroid * {
+      for (const auto &p : phones_) if (p->android && p->android->has(x["win"].i())) return p->android.get();
+      return nullptr;
+    };
+    a.on("phoneInput", [window](const Json &x) { if (AppAndroid *p = window(x)) p->input(x["win"].i(), x["m"]); return Json(); });
+    a.on("pageLoading", [window](const Json &x) { const AppAndroid *p = window(x); return Json(p && p->loading(x["win"].i())); });
+    a.on("pageSend", [window](const Json &x) { if (AppAndroid *p = window(x)) p->layer(x["win"].i(), x["m"]); return Json(); });
+    a.on("pageRun", [window](const std::string &, const Json &x, const Reply &r) {
+      AppAndroid *p = window(x);
+      p ? p->run(x["win"].i(), x["world"].i(), x["code"].s(), r) : r(false, "That window is closed");
+    });
+    a.on("pageCss", [this, window](const Json &x) {
+      const std::string key = "plugin-" + std::to_string(++ids_);
+      if (AppAndroid *p = window(x)) p->css(x["win"].i(), key, x["css"]);
+      return Json(key);
+    });
+    a.on("pageCssOff", [window](const Json &x) { if (AppAndroid *p = window(x)) p->css(x["win"].i(), x["key"].s(), Json()); return Json(); });
+
+    // notifications. Their pictures are large: each by itself.
+    a.on("notifs", [this](const Json &) {
+      Json l = Json::List{};
+      for (Json n : notifs_->all().history().list()) {
+        if (n["pic"]) n.set("pic", true);
+        n.erase("avatar"), l.push(std::move(n));
+      }
+      return l;
+    });
+    a.on("notifPicture", [this](const Json &x) {
+      for (const Json &n : notifs_->all().history().list()) if (n["id"].s() == x["id"].s()) return n["pic"];
+      return Json();
+    });
+    a.on("takes", [this](const Json &x) { return Json(notifs_->all().takes(x["id"].s())); });
+    a.on("notifAct", [this](const Json &x) { return Json(notifs_->all().act(x["id"].s(), x["i"])); });
+    a.on("notifDismiss", [this](const Json &x) { return Json(notifs_->all().dismiss(x["id"].s())); });
+
+    // this computer
+    a.on("clipSecret", [this](const std::string &, const Json &, const Reply &r) { board_->info([r](const Board::Info &i) { r(true, i.concealed); }); });
+    a.on("pointer", [this](const std::string &, const Json &, const Reply &r) { window_->call("cursor", Json{std::initializer_list<std::pair<std::string, Json>>{}}, [r](const Json &p) { r(true, p); }); });
+    a.on("idle", [this](const std::string &, const Json &, const Reply &r) {
+      window_->call("idle", Json{std::initializer_list<std::pair<std::string, Json>>{}}, [this, r](const Json &s) { r(true, Json{{"seconds", std::floor(s.num())}, {"locked", screenLocked_}}); });
+    });
+    a.on("dip", [this, inside](const Json &x) {
+      const bool dip = x["to"].is("dip");
+      const double px = x["p"]["x"].num(), py = x["p"]["y"].num();
+      const Json d = inside(sys_["displays"], px, py, dip ? "native" : "bounds"), &from = d[dip ? "native" : "bounds"], &to = d[dip ? "bounds" : "native"];
+      const double k = d["scaleFactor"].num(1);
+      if (!d || k <= 0) return x["p"];
+      const auto on = [&](const char *c, double v) { return std::round(to[c].num() + (v - from[c].num()) * (dip ? 1 / k : k)); };
+      return Json{{"x", on("x", px)}, {"y", on("y", py)}};
+    });
+    a.on("keyTaken", [this](const Json &x) { return Json(grabbed_.count(x["a"].s()) > 0); });
+    a.on("key", [this](const std::string &, const Json &x, const Reply &r) {
+      const std::string k = x["a"].s();
+      if (!x["on"].yes()) return letKey(k), r(true, false);
+      if (grabbed_.count(k)) return r(true, false);
+      grabbed_[k] = [this, k] { if (plug_) plug_->pressed(k); };
+      window_->call("key", Json{{"a", k}}, [this, k, r](const Json &ok) {
+        if (!ok.yes()) grabbed_.erase(k);
+        r(true, ok.yes());
+      });
+    });
+    const auto picture = [](const Json &src, const Json &ops, const char *out, int quality) {
+      Json m{{"ops", ops}, {"out", out}, {"quality", quality}};
+      if (src["file"]) m.set("path", src["file"]);
+      else if (src["b64"]) m.set("data", src["b64"]);
+      else m.set("shot", src["shot"]);
+      return m;
+    };
+    a.on("pictureOf", [this, picture](const std::string &, const Json &x, const Reply &r) {
+      window_->call("image", picture(x["src"], Json::List{}, "size", 80), [r](const Json &s) { r(true, Json::List{s["w"].i(), s["h"].i()}); });
+    });
+    a.on("picture", [this, picture](const std::string &, const Json &x, const Reply &r) {
+      Json ops = Json::List{};
+      for (const Json &s : x["steps"].list()) ops.push(s["size"] ? Json{{"resize", s["size"]}} : Json{{"crop", s["crop"]}});
+      window_->call("image", picture(x["src"], ops, x["type"].is("jpeg") ? "jpeg" : "png", x["q"].i(80)), [r](const Json &b) { r(true, b); });
+    });
+    a.on("screenAllowed", [](const Json &) { return Json(true); }); // the Mac asks
+    a.on("shots", [this](const std::string &, const Json &, const Reply &r) {
+      window_->call("shots", Json{{"off", false}}, [this, r](const Json &l) {
+        Json all = Json::List{};
+        const Json &on = sys_["displays"];
+        for (size_t k = 0; k < l.list().size(); k++) if (l.at(k)["w"].i() > 0) all.push(Json{{"display", js::str(on.at(k)["id"])}, {"n", int(k) + 1}, {"w", l.at(k)["w"]}, {"h", l.at(k)["h"]}});
+        loop_.cancel(shotsKept_);
+        shotsKept_ = loop_.after(30000, [this] { shotsKept_ = 0, window_->send("shots", Json{{"off", true}}); }); // large, and nobody says when it's done with them
+        r(true, all);
+      });
+    });
+    a.on("shotTool", [](const Json &) { const auto t = DebugLocal::screenTool(""); return Json(t.empty() ? "" : t[0]); });
+    a.on("shotAll", [this](const std::string &, const Json &, const Reply &r) {
+      const auto file = fs::temp_directory_path() / ("twindesk-shot-" + randomHex(8) + ".png");
+      const auto t = DebugLocal::screenTool(file.u8string());
+      if (t.empty() || shooting_) return r(false, t.empty() ? "wayland: no screenshot tool (spectacle, grim or gnome-screenshot)" : "One is being taken");
+      Program::Options o;
+      o.ms = 20000;
+      shooting_ = std::make_unique<Program>(loop_, t, o, [this, file, r, name = t[0]](const Program::Result &) {
+        const auto was = std::move(shooting_);
+        box_->disk().run([file, r, name]() -> std::function<void()> {
+          std::ifstream f(file, std::ios::binary);
+          const std::string b{std::istreambuf_iterator<char>(f), {}};
+          f.close();
+          std::error_code e;
+          fs::remove(file, e);
+          return [r, name, v = js::base64(b)] { v.empty() ? r(false, name + ": no picture") : r(true, v); };
+        });
+      });
+    });
+
+    // the crossing, and Flick
+    a.on("crossAnim", [this](const Json &x) {
+      crossAnim_ = x["anim"];
+      kWin ? void(helper_->send("crossAnim", Json{{"anim", crossAnim_}})) : hud_->anim(crossAnim_);
+      return Json();
+    });
+    a.on("flashWhy", [](const Json &) { return Json(AppHud::cantFlash()); });
+    a.on("flashPlay", [this](const Json &x) {
+      const Json &s = x["side"];
+      hud_->flash(s.is("left") ? Left : s.is("right") ? Right : s.is("top") ? Top : s.is("bottom") ? Bottom : NoSide, x["leaving"].yes(), x["at"]);
+      return Json();
+    });
+    a.on("scene", [this, did](const std::string &id, const Json &x, const Reply &r) { if (flick_) flick_->flick().scene(id, x["scene"], x["drag"].yes()); did(r); });
+    a.on("flickWhy", [this](const Json &) { return Json(flick_ ? flick_->flick().cant() : "Not in this app"); });
+    a.on("flickPreview", [this](const Json &x) { return Json(flick_ ? flick_->flick().preview(x["arriving"].yes(), x["drag"].yes()) : "Not in this app"); });
+  }
+  void helperCame() {
+    if (kWin && crossAnim_) helper_->send("crossAnim", Json{{"anim", crossAnim_}});
+    tellPlugins("helperReady");
+  }
+  static const char *whereIs(KvmInput::Mode m) { return m == MeshKvm::Driving ? "driving" : m == MeshKvm::Driven ? "driven" : "home"; }
+  void tellPlugins(const char *name, Json args = Json::List{}) { if (plug_ && plug_->watched(name)) plug_->event(name, args); }
   // The Deck (deck.js startDeck): the buttons a phone shows, which run here. Off with its module, until the next start.
   void decks() {
     for (const Json &m : settings_["modules"]["off"].list()) if (m.is("deck")) return;
@@ -2671,6 +2918,18 @@ private:
       board_->decode(std::make_shared<const std::string>(png), [this](Board::Look l) { if (l && board_) board_->putPicture(std::move(l), [](bool) {}); });
     };
     h.files = [this, me](const std::vector<std::string> &l) { box_->sending(me->id).send(l); };
+    h.plugins = [this, me](const char *what, int win, const Json &m) {
+      if (!plug_) return;
+      const auto c = now();
+      const std::string id = several_ ? me->id : c ? c->deviceId : "", x = what;
+      if (x == "windows") tellPlugins("phoneWindows", Json::List{id});
+      else if (x == "loaded") tellPlugins("pageLoaded", Json::List{win});
+      else if (x == "said") tellPlugins("pageSaid", Json::List{win, m});
+      else if (plug_->watched("phoneWindowSize") && me->android) {
+        const Json l = me->android->windows();
+        for (const Json &w : l.list()) if (w["id"].i() == win) tellPlugins("phoneWindowSize", Json::List{id, w});
+      }
+    };
     h.connect = [this](const std::string &id) { if (const Json d = seen(id)) expect(id), discovery_->invite(d["address"].s()); };
     h.wifi = [this, me](std::function<void()> then) { near_ && now() && now()->ble && (!several_ || now()->deviceId == me->id) ? near_->wifi("phone", std::move(then)) : then(); };
     h.focus = [this] {
@@ -2918,7 +3177,7 @@ private:
     discovery_ = std::make_unique<Discovery>(loop_, o);
     discovery_->onChange = [this] {
       if (wake_) wake_->nearby();
-      push();
+      tellPlugins("near"), push();
     };
     if (near_) near_->found(*discovery_);
     discovery_->onInvite = [this](const Json &d) {
@@ -3275,6 +3534,7 @@ private:
     if (!win_) return;
     save();
     window_->send("win.gone", Json{{"id", win_}});
+    if (plug_) plug_->mainGone(); // their pages lie in it
     win_ = 0, loaded_ = front_ = false;
     if (cam_) cam_->window();
   }
@@ -3291,6 +3551,9 @@ private:
     if (e == "power") {
       if (guard_) guard_->power(m["what"].s());
       if (wake_) wake_->power(m["what"].s());
+      if (m["what"].is("lock-screen")) screenLocked_ = true, tellPlugins("lock");
+      else if (m["what"].is("unlock-screen")) screenLocked_ = false, tellPlugins("unlock");
+      else if (m["what"].is("resume")) tellPlugins("resume");
       return pcApps_ ? pcApps_->power(m["what"].s()) : void();
     }
     if (rezume_ && rezume_->event(m)) return;
@@ -3301,7 +3564,7 @@ private:
       if (k != grabbed_.end()) std::function<void()>(k->second)();
       return;
     }
-    if (e == "displays") return sys_.set("displays", m["list"]), kvm_->displays(monitors()), eachScreens([](Screens &x) { x.findMonitors(); }), push();
+    if (e == "displays") return sys_.set("displays", m["list"]), kvm_->displays(monitors()), eachScreens([](Screens &x) { x.findMonitors(); }), plug_ ? plug_->displaysChanged() : void(), push();
     for (const auto &[id, a] : macApps_) if (a && a->event(m)) return;
     if (pages_ && pages_->event(m)) return;
     if (e == "shelf") return void(shelf_ && shelf_->event(m));
@@ -3938,7 +4201,7 @@ private:
     push();
   }
 
-  static constexpr int kFilesAwake = 1;
+  static constexpr int kFilesAwake = 1, kPluginsAwake = 9;
   static constexpr const char *kIcon = kWin ? "window.ico" : "icon.png";
   std::map<std::string, std::string> pictures_;
   static constexpr const char *kBlue = "#0a84ff";
@@ -4017,6 +4280,10 @@ private:
   std::unique_ptr<FileManager> fm_; // Linux
   std::unique_ptr<FileClip> fclip_;
   std::shared_ptr<FileKeys> fileKeys_ = std::make_shared<FileKeys>(false); // input's thread's, once that runs
+  int pluginsAwake_ = 0, shotsKept_ = 0;
+  std::unique_ptr<Program> shooting_; // Wayland's tool, for a plugin
+  Json crossAnim_;                    // a plugin's
+  bool screenLocked_ = false;
   std::map<std::string, std::function<void()>> grabbed_; // shortcuts the system gives us, and what each does
   std::set<std::string> refused_;
   Json audio_; // settings.audio, as Sound writes in it

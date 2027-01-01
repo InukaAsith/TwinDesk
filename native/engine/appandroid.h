@@ -36,6 +36,7 @@ public:
     // Several devices (iosmesh.h, androidrelay.h). May be missing.
     std::function<Json(const std::string &phone)> cable; // whose cable a phone is on: {relay: {host, id, os}} or {udid, control}
     std::function<void(const std::string &udid)> usbScreen; // its window opens here: there's one stream for each
+    std::function<void(const char *what, int win, const Json &)> plugins; // for plugins' layers over its windows: windows, size, loaded, said {key, m}
     std::function<std::shared_ptr<PhoneShow>(const Json &relay, PhoneViews::ShowHooks, ShowTo)> relay; // a RelayScreen, always. Its pictures are handed on from the main thread
   };
   // Adb is one for every phone.
@@ -87,6 +88,17 @@ public:
   Adb *adb() const { return adb_; }
   Json assets() const { return Json{{"wallpaper", wallpaper_}, {"apps", apps_}}; }
   void closeAway() { views_->closeAway(); }
+  // Plugins' (shared/plugin-phonewindow.js): its windows, and what runs in the page of one. win: PhoneViews' number.
+  Json windows() const { return views_->all(); }
+  const std::string &front() const { return views_->activeApp(); }
+  void openApp(const std::string &key, const std::string &name) { views_->openApp(key, name); }
+  void openScreen() { views_->openScreen(); }
+  bool has(int win) const { return windows_.count(win); }
+  bool loading(int win) const;
+  void input(int win, const Json &m) { views_->said(win, m); }
+  void layer(int win, const Json &m);
+  void run(int win, int world, const std::string &code, std::function<void(bool ok, const Json &)> then);
+  void css(int win, const std::string &key, const Json &css);
   void openRelay(const Json &relay) { if (h_.relay) views_->openRelay(relay); } // another computer's phone: {host, id, os, name}
   bool openCable(const std::string &phone, const std::string &name) { return views_->openCable(phone, name); }
   std::shared_ptr<SharedShow> usbSession(const std::string &udid) const { return std::dynamic_pointer_cast<SharedShow>(views_->usbSession(udid)); } // IosMesh's borrow

@@ -69,6 +69,7 @@ public:
   bool reply(const std::string &id, const std::string &text);
   void open(const Json &item); // a pop-up was clicked
   void clear();
+  bool takes(const std::string &id) const; // that device's are shown here
   const Json &history() const { return history_; }
   void history(Json items); // with the kept ones back
   Json view() const;
@@ -86,7 +87,6 @@ private:
   bool muted(const std::string &app) const;
   bool accepts(const std::string &id) const;
   bool sendsTo(const std::string &id) const;
-  bool takes(const std::string &id) const;
   bool anyAccepts() const;
   std::string peerName() const;
   std::string nameOf(const std::string &origin, const Json &on, const std::string &from) const;

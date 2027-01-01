@@ -275,6 +275,7 @@ module.exports = (io) => {
     if (S) return S;
     S = new (io.app('plugin-services').PluginServices)({ system: here().system.os, deps: () => d, net: () => net, windows: () => windows, plugins: () => ({ list: () => now('plugins') || [], set: (id, on) => now('setPlugin', { id, on }) }), log, electron: el });
     S.made.deck = deck;
+    if (wants('shortcuts')) watch('command', (k) => S.runCommand(k));
     let input = null;
     Object.defineProperty(S.made, 'input', { get: () => (input ||= new (io.app('plugin-input').PluginInput)(S, { own: { asking: () => !!now('asking'), focused: () => !!now('ownFocused'), places: () => now('ownPlaces') } })), set: () => {} });
     return S;

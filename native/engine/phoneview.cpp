@@ -147,6 +147,17 @@ Json PhoneViews::list() const {
   return l;
 }
 
+Json PhoneViews::all() const {
+  Json l = Json::List{};
+  for (const V &v : views_) {
+    if (hiddenKind(*v) || v->gone) continue;
+    Json o{{"id", v->id}, {"kind", v->kind}, {"app", v->app}, {"title", v->title}, {"focused", v->win->focused()}, {"native", v->native}, {"relay", bool(v->relay)}, {"usb", !v->usb.empty()}};
+    if (v->size) o.set("size", Json{{"width", double(v->size->first)}, {"height", double(v->size->second)}});
+    l.push(std::move(o));
+  }
+  return l;
+}
+
 bool PhoneViews::focused() const {
   return find([this](const View &v) { return live(v) && v.win->focused(); }) != nullptr;
 }
@@ -642,6 +653,7 @@ std::shared_ptr<PhoneShow> PhoneViews::make(const V &v, const Json &options, con
     v->size = {w, t};
     if (os_ != Mac) h_.focus(); // its edges hold the pointer now
     send(*v, "size", Json{{"width", w}, {"height", t}});
+    if (h_.sized) h_.sized(v->id);
     const bool turns = on("autoRotate");
     if (v->kind == "app") {
       std::optional<PhoneWindow::Box> b;

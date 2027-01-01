@@ -86,6 +86,7 @@ public:
     std::function<std::string()> language, accent;
     std::string layer;  // Linux: the program that draws on Wayland
     bool several = false;
+    std::function<bool(const Json &scene, Pages::Want &)> page; // a plugin's (plugwins.h)
     Wallpaper *paper = nullptr;
   };
   AppFlick(AppPart part, Hooks h);
