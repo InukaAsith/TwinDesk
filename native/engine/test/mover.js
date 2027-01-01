@@ -1,6 +1,7 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
 // Today's files over HTTPS (shared/fastfile.js, shared/fx2.js) behind mover.cpp's words.
 'use strict';
+require('./lateclose.js');
 
 const crypto = require('crypto');
 const fs = require('fs');

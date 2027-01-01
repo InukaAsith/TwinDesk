@@ -398,16 +398,20 @@ function compare(name, l, who) {
     }
   }
 }
+const nodes = /js ended \(3221226505\)[^]*deps.uv.src.win.req-inl\.h/; // Node's own end on Windows now and then, when a connection is reset: once more
 async function scene(name, fn, how) {
   if (skip(name)) return;
-  const l = await Promise.all(KINDS.map(async (kinds) => {
+  const l = await Promise.all(KINDS.map(async function one(kinds, _k, again) {
     const p = new Pair(kinds, how);
     try {
       await p.open();
       const out = await fn(p);
       await p.close();
       return out;
-    } catch (e) { bad++; console.log(`FAIL ${name}, ${kinds}: ${e.stack}`); return [`failed ${kinds}`]; }
+    } catch (e) {
+      if (again !== true && nodes.test(e.message)) { console.log(`Node itself ended, again: ${name}, ${kinds}`); return one(kinds, 0, true); }
+      bad++; console.log(`FAIL ${name}, ${kinds}: ${e.stack}`); return [`failed ${kinds}`];
+    }
   }));
   compare(name, l, KINDS);
 }
@@ -449,7 +453,7 @@ async function storm(kinds, how) {
 }
 async function storms(name, how) {
   if (skip(name)) return;
-  await Promise.all(KINDS.slice(1).map((kinds) => storm(kinds, how).then(() => good++, (e) => { bad++; console.log(`FAIL ${name} ${seed}, ${kinds}: ${e.stack}`); })));
+  await Promise.all(KINDS.slice(1).map((kinds) => storm(kinds, how).catch((e) => { if (!nodes.test(e.message)) throw e; console.log(`Node itself ended, again: ${name}, ${kinds}`); return storm(kinds, how); }).then(() => good++, (e) => { bad++; console.log(`FAIL ${name} ${seed}, ${kinds}: ${e.stack}`); })));
 }
 async function twice(name, fn) {
   if (skip(name)) return;
