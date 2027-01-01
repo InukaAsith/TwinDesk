@@ -65,7 +65,7 @@ int main(int argc, char **argv) {
   same("setSharing", calls("setSharing", "true", p, file), "setPcScreenMode \"extend\";");
   same("setSharing off", calls("setSharing", "false", p, file), "setPcScreenMode \"off\";");
   same("mirror", calls("setDisplayMode", "\"mirror\"", p, file), R"(mac:file {"part":"virtual","values":{"enabled":false}};mac:file {"part":"sharing","values":{"displayId":1}};setPcScreen {"monitor":"1"};setPcScreenMode "mirror";)");
-  same("selectDisplay", calls("selectDisplay", "1", p, file), R"(mac:file {"part":"sharing","values":{"displayId":1}};setPcScreen {"monitor":"1"};)");
+  same("selectDisplay", calls("selectDisplay", "1", p, file), R"(mac:file {"part":"sharing","values":{"displayId":1}};setPcScreen {"monitor":"1"};setPcScreenMode "mirror";)");
   same("setVirtual", calls("setVirtual", R"({"width":99999,"hiDPI":true})", p, file), R"(mac:file {"part":"virtual","values":{"hiDPI":true,"width":3840}};mac:virtual null;)");
   same("pairWith", calls("pairWith", "\"pc\"", s, file), "mac:connect \"pc\";");
   same("forget", calls("forget", "\"pc\"", s, file) + calls("forget", "\"h\"", s, file), "forgetGuest \"pc\";mac:forgetHost \"h\";");
