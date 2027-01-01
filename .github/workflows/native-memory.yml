@@ -4,7 +4,7 @@ name: TwinDesk 4 memory
 on:
   workflow_dispatch:
   push:
-    paths: ['tools/memory/**', '!tools/memory/look*', '.github/workflows/native-memory.yml']
+    paths: ['tools/memory/**', '.github/workflows/native-memory.yml']
 permissions:
   contents: read
   actions: read

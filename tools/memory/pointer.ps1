@@ -29,3 +29,15 @@ Write-Host "helpers that can hide it: $told; the pointer after the engine was ki
 [void][T.P]::SystemParametersInfo(0x57, 0, [IntPtr]::Zero, 0)
 Get-Process | Where-Object { $_.Path -like "$at\*" } | Stop-Process -Force; Start-Sleep 2
 if ($gone -and !$Say) { throw 'the pointer stayed hidden' }
+
+# One left hidden by something that is gone comes back with the next helper, unless another helper is running: it may be hidden by that one.
+$helper = "$at\resources\app\windows-helper\bin\macshare-winhelper.exe"
+function Helper { $i = New-Object Diagnostics.ProcessStartInfo $helper; $i.UseShellExecute = $false; $i.RedirectStandardInput = $true; $i.RedirectStandardOutput = $true; $i.CreateNoWindow = $true; $p = [Diagnostics.Process]::Start($i); [void]$p.StandardOutput.ReadLine(); $p }
+if (![T.P]::Hide()) { throw 'it did not hide' }
+$a = Helper; $alone = [T.P]::Gone()
+if (![T.P]::Hide()) { throw 'it did not hide again' }
+$b = Helper; $beside = [T.P]::Gone()
+foreach ($p in $a, $b) { $p.StandardInput.Close(); if (!$p.WaitForExit(5000)) { $p.Kill() } }
+[void][T.P]::SystemParametersInfo(0x57, 0, [IntPtr]::Zero, 0)
+Write-Host "a helper alone: $(if ($alone) { 'GONE' } else { 'back' }); beside another: $(if ($beside) { 'left alone' } else { 'BACK' })"
+if (($alone -or !$beside) -and !$Say) { throw 'not as it should be' }
