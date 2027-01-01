@@ -61,6 +61,7 @@ template <class PageFn> int measure(const Args &a, ShareOptions o, PageFn page) 
   seen.rx = rx;
   tds_peer(rx, "127.0.0.1", tds_port(tx));
   o.fps = a.fps, o.h265 = a.h265;
+  if (const char *c = getenv("TDLOOP_CAPTURE")) o.capture = c; // wgc, dda
   auto share = Share::start(tx, o);
   const uint64_t end = clockUs() + uint64_t(a.seconds * 1e6);
   for (int n = 0; clockUs() < end; n++) page(n);
@@ -75,7 +76,7 @@ template <class PageFn> int measure(const Args &a, ShareOptions o, PageFn page) 
     std::sort(v.begin(), v.end());
     return v[std::min(v.size() - 1, size_t(double(v.size()) * q))];
   };
-  printf("%dx%d %s %s\n", seen.w, seen.h, st.codec == 2 ? "H.265" : "H.264", st.hardware ? "in hardware" : "in software");
+  printf("%dx%d %s %s %s\n", seen.w, seen.h, st.codec == 2 ? "H.265" : "H.264", st.hardware ? "in hardware" : "in software", st.how);
   printf("captured %llu, encoded %llu, left out %llu, arrived %zu, decoded %zu, refused %d\n", (unsigned long long)st.captured, (unsigned long long)st.encoded, (unsigned long long)st.left, seen.arrive.size(), seen.whole.size(), seen.bad);
   printf("taken -> arrived ms: half %.1f, 99%% %.1f\n", part(seen.arrive, .5), part(seen.arrive, .99));
   printf("taken -> decoded ms: half %.1f, 95%% %.1f, 99%% %.1f\n", part(seen.whole, .5), part(seen.whole, .95), part(seen.whole, .99));

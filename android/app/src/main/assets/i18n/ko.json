@@ -254,7 +254,6 @@
   "Has sent notifications": "알림을 보낸 적 있음",
   "Help and feedback": "도움말 및 피드백",
   "Hide": "숨기기",
-  "Hide keyboard": "키보드 숨기기",
   "Hide the message text": "메시지 내용 숨기기",
   "High": "높음",
   "History": "기록",
@@ -1858,5 +1857,10 @@
   "Open TwinDesk on the other device, on this network or in Bluetooth range": "이 네트워크나 Bluetooth 범위 안의 다른 기기에서 TwinDesk를 여세요",
   "Phones": "휴대폰",
   "Phones, tablets and TVs nearby can find this one": "주변의 휴대폰, 태블릿, TV가 이 기기를 찾을 수 있습니다",
-  "Your launcher may take a moment to show it, or put it back in the app list": "런처에 표시되기까지 잠시 걸리거나 앱 목록으로 돌아갈 수 있습니다"
+  "Your launcher may take a moment to show it, or put it back in the app list": "런처에 표시되기까지 잠시 걸리거나 앱 목록으로 돌아갈 수 있습니다",
+  "Comes up by itself when you tap a text field. Needs TwinDesk 4 on {name}.": "",
+  "Keyboard for text fields": "",
+  "Lies beside the pointer, with two buttons and a wheel. Slide it to move the pointer.": "",
+  "On-screen mouse": "",
+  "TdStream is the fastest. Where it can’t get through, WebRTC takes over.": ""
 }

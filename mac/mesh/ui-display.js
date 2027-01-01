@@ -89,6 +89,8 @@ UI.tab({
     ], (v) => api.setBitrate(Number(v)));
 
     const paceRow = UI.paceRow();
+    const codecRow = UI.codecRow((v) => api.setSharingOpts({ codec: v }));
+    const wayRow = UI.wayRow((v) => api.setSharingOpts({ webrtc: v })); // TdStream or WebRTC (TwinDesk 4)
     // Frame rate: the display's refresh rate unless capped (stream.js; a change starts a new session).
     const frameRate = UI.select([
       { value: 0, label: I18n.t('Match the display') },
@@ -174,7 +176,7 @@ UI.tab({
       helperNote,
       UI.groupedSections([
         { id: 'screens', title: I18n.t('Screens'), cards: [...(shareMap ? [shareMap.el] : []), screens, screenCard, virtCard, vdCard] },
-        { id: 'quality', title: I18n.t('Quality'), cards: [UI.card(I18n.t('Quality'), [UI.row(I18n.t('Resolution'), '', [streamSize]), UI.row(I18n.t('Quality'), '', [quality]), UI.row(I18n.t('Frame rate'), '', [frameRate]), paceRow], { cls: 'keep-on' })] },
+        { id: 'quality', title: I18n.t('Quality'), cards: [UI.card(I18n.t('Quality'), [UI.row(I18n.t('Resolution'), '', [streamSize]), UI.row(I18n.t('Quality'), '', [quality]), UI.row(I18n.t('Frame rate'), '', [frameRate]), paceRow, wayRow, codecRow], { cls: 'keep-on' })] },
         { id: 'sound', title: I18n.t('Sound and control'), cards: [UI.card(I18n.t('Sound and control'), [remoteRow, soundRow, inputRow], { cls: 'keep-on' })] },
         { id: 'stats', title: I18n.t('Statistics'), cards: [UI.card(I18n.t('Details'), Object.values(stats), { cls: 'keep-on' })] },
       ]),
@@ -256,6 +258,8 @@ UI.tab({
       soundSw.set(sh.audio);
       remoteSw.set(sh.remote !== false);
       paceRow.render(s);
+      wayRow.render(sh.webrtc, sh.ways);
+      codecRow.render(sh.codec, sh.ways);
       inputSw.set(s.streamInput);
       const c = s.client;
 

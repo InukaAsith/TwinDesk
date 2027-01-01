@@ -82,12 +82,13 @@ void Screen::policy() {
   // portrait monitor gives a portrait screen. Sent again when that size changes.
   const auto size = on_.size();
   const auto full = on_.full ? on_.full() : std::nullopt;
-  const std::string key = std::to_string(size.first) + "x" + std::to_string(size.second) + (full ? " " + std::to_string(full->width) + "x" + std::to_string(full->height) : "");
+  const std::string key = std::to_string(size.first) + "x" + std::to_string(size.second) + (full ? " " + std::to_string(full->width) + "x" + std::to_string(full->height) : "") + (on_.webrtc && on_.webrtc() ? " webrtc" : "");
   if (accept == sentAccept_ && key == sentSize_) return;
   sentAccept_ = accept, sentSize_ = key;
   Json m{{"t", "screen.policy"}, {"accept", accept}};
   if (size.first > 0) m.set("width", size.first), m.set("height", size.second); // 0: not known yet
   if (full) m.set("full", Json{{"width", full->width}, {"height", full->height}, {"scale", full->scale}});
+  if (on_.webrtc && on_.webrtc()) m.set("webrtc", true);
   if (multi_) m.set("multi", true); // Multi-device opens a window per extra stream
   on_.send(m);
   on_.change();

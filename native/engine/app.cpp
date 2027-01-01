@@ -29,6 +29,7 @@
 #include "appcable.h"
 #include "appmic.h"
 #include "tailturn.h"
+#include "textfield.h"
 #include "plugwatch.h"
 #include "appcam.h"
 #include "phonemount.h"
@@ -1058,6 +1059,8 @@ private:
     s.focus = [this](bool in) { clips([&](auto &c) { in ? c.sendIfChanged("focus") : c.request(); }); };
     s.inputRelease = [this] { if (input_) input_->release(); };
     s.config = [this] { return screenConfig(); };
+    s.viaRtc = [this] { return settings_["monitor"]["webrtc"].yes(); };
+    s.field = [this](std::function<void(bool)> fn) { (field_ ? field_ : field_ = TextField::make(loop_))->ask(std::move(fn)); };
     s.log = [this](const std::string &x) { log(x); };
     s.change = [this] {
       if (near_) near_->screens();
@@ -3390,7 +3393,7 @@ private:
     PcScreen::Config c;
     c.monitor = p["monitor"].s(), c.extendSize = p["extendSize"].s(), c.mbps = p["mbps"].num(30), c.fps = p["fps"].i(), c.maxHeight = p["maxHeight"].is("extend") ? -1 : p["maxHeight"].i();
     c.sound = p["sound"].yes(), c.remote = p["remote"].yes(), c.input = p["input"].yes(), c.codec = p["codec"].s();
-    c.webrtc = p["webrtc"].yes();
+    c.webrtc = p["webrtc"].yes(), c.capture = p["capture"].s();
     c.steady = settings_["monitor"]["pacing"].is("steady");
     return c;
   }
@@ -3518,7 +3521,7 @@ private:
       const Json mine = to && to != screens ? to->view() : v; // Share screen's own: the device it acts on
       Json p = over(over(settings_["pcScreen"], base_["pcScreen"]), mine["share"]);
       if (set_) p = over(p, set_->view());
-      p.set("own", true);
+      p.set("own", true), p.set("ways", true); // ways: TdStream or WebRTC, which the pages let choose
       if (mine["out"]) p.set("stats", mine["out"]);
       p.set("vdd", vdd_->view());
 #ifndef __linux__
@@ -3809,7 +3812,7 @@ private:
   }
   void after(const std::string &section) {
     if (section == "clipboard") clips([](auto &c) { c.apply(); });
-    else if (section == "monitor") eachScreens([](Screens &x) { x.applyAudio(), x.relook(), x.pcScreen().apply(); });
+    else if (section == "monitor") eachScreens([](Screens &x) { x.applyAudio(), x.relook(), x.screen().wayChanged(), x.pcScreen().apply(); });
     else if (section == "pcScreen") eachScreens([](Screens &x) { x.pcScreen().applyInput(), x.pcScreen().apply(); });
     else if (section == "notifs") notifs_->all().applySettings();
     else if (section == "remote") remote_->allowed();
@@ -4376,6 +4379,7 @@ private:
   std::unique_ptr<WindowPipe> window_;
   std::unique_ptr<Pages> pages_;
   std::unique_ptr<AppHud> hud_;
+  std::shared_ptr<TextField> field_; // made when a phone first asks
   std::unique_ptr<Wallpaper> paper_;
   std::unique_ptr<AppProgress> moving_;
   std::unique_ptr<AppFlick> flick_;

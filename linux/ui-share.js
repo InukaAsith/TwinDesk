@@ -66,6 +66,7 @@ UI.tab({
       { value: 30, label: t('30 fps, lighter') },
     ], (v) => set({ fps: Number(v) }));
     const codecRow = UI.codecRow((v) => set({ codec: v })); // Encoder (shared/screencodec.js)
+    const wayRow = UI.wayRow((v) => set({ webrtc: v })); // TdStream or WebRTC (TwinDesk 4)
     const sound = UI.switch((v) => set({ sound: v }), { label: t('Include sound') });
     const input = UI.switch((v) => set({ input: v }), { label: t('Receive input') });
     const inputRow = UI.row(t('Receive input'), '', [input], { literal: true }); // "Receive input from Mac" / "from PC2"
@@ -147,7 +148,7 @@ UI.tab({
     body.append(
       UI.groupedSections([
         { id: 'screens', title: t('Screens'), cards: [...(shareMap ? [shareMap.el] : []), screens, screenCard, kdeCard, note] },
-        { id: 'quality', title: t('Quality'), cards: [UI.card(t('Quality'), [UI.row(t('Resolution'), '', [streamSize]), UI.row(t('Quality'), '', [quality]), UI.row(t('Frame rate'), '', [frameRate]), paceRow, codecRow], { cls: 'keep-on' })] },
+        { id: 'quality', title: t('Quality'), cards: [UI.card(t('Quality'), [UI.row(t('Resolution'), '', [streamSize]), UI.row(t('Quality'), '', [quality]), UI.row(t('Frame rate'), '', [frameRate]), paceRow, wayRow, codecRow], { cls: 'keep-on' })] },
         { id: 'sound', title: t('Sound and control'), cards: [UI.card(t('Sound and control'), [UI.row(t('Include sound'), '', [sound]), inputRow, multitouchRow], { cls: 'keep-on' }), UI.card(t('Remote'), [remoteRow, stopOnDropRow], { cls: 'keep-on' })] },
         { id: 'stats', title: t('Statistics'), cards: [details] },
         // The display driver last: installed once, rarely touched.
@@ -195,7 +196,8 @@ UI.tab({
       quality.set(p.mbps);
       frameRate.set(p.fps || 0);
       paceRow.render(s);
-      codecRow.render(p.codec);
+      wayRow.render(p.webrtc, p.ways);
+      codecRow.render(p.codec, p.ways);
       sound.set(p.sound);
       input.set(p.input);
       multitouch.set(p.multitouch === true);

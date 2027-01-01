@@ -254,7 +254,6 @@
   "Has sent notifications": "Já enviou notificações",
   "Help and feedback": "Ajuda e feedback",
   "Hide": "Ocultar",
-  "Hide keyboard": "Ocultar teclado",
   "Hide the message text": "Ocultar o texto da mensagem",
   "High": "Altura",
   "History": "Histórico",
@@ -1858,5 +1857,10 @@
   "Open TwinDesk on the other device, on this network or in Bluetooth range": "Abra o TwinDesk no outro dispositivo, nesta rede ou ao alcance do Bluetooth",
   "Phones": "Telefones",
   "Phones, tablets and TVs nearby can find this one": "Telefones, tablets e TVs próximos podem encontrar este",
-  "Your launcher may take a moment to show it, or put it back in the app list": "O launcher pode demorar um instante para mostrá-lo ou devolvê-lo à lista de apps"
+  "Your launcher may take a moment to show it, or put it back in the app list": "O launcher pode demorar um instante para mostrá-lo ou devolvê-lo à lista de apps",
+  "Comes up by itself when you tap a text field. Needs TwinDesk 4 on {name}.": "",
+  "Keyboard for text fields": "",
+  "Lies beside the pointer, with two buttons and a wheel. Slide it to move the pointer.": "",
+  "On-screen mouse": "",
+  "TdStream is the fastest. Where it can’t get through, WebRTC takes over.": ""
 }

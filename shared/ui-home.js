@@ -115,6 +115,19 @@
 
   // Found nearby, each phone once. Two TwinDesk apps on one phone are two devices with one name and address, and what's
   // sent to that address reaches only one of them: a second row would do nothing. The paired ones stay.
+  // TwinDesk 4: whether the screen's picture goes through TdStream or WebRTC. set(true) is WebRTC. On Share screen it's for
+  // what this computer sends, on Receive screen for what it shows; either one's WebRTC counts. Render(webrtc, there).
+  UI.wayRow = (set) => {
+    const pick = UI.segmented([{ value: false, label: 'TdStream' }, { value: true, label: 'WebRTC' }], (v) => { pick.set(v); set(v); });
+    const row = UI.row(tr('Stream'), '', [pick]);
+    row.render = (v, there) => {
+      row.hidden = !there;
+      pick.set(!!v);
+      row.setHint(v ? tr('The way web browsers do it') : tr('TwinDesk’s own, the fastest. Where it can’t get through, WebRTC takes over'));
+    };
+    return row;
+  };
+
   UI.foundOnce = (found, paired = new Set()) => {
     const at = (d) => (d && (d.os === 'android' || d.os === 'ios') && /^[\d.]+$/.test(d.address || '') ? JSON.stringify([d.os, d.name, d.address]) : '');
     const seen = new Set((found || []).filter((d) => at(d) && paired.has(d.id)).map(at));
