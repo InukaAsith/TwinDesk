@@ -47,6 +47,10 @@ for (const file of ['mac/ipc.js', 'mac/mesh/ipc.js']) {
     }
   }
 }
+{ // Stop quick flicks, on from the page: in the file
+  const o = cp.spawnSync(process.argv[2], { input: JSON.stringify([JSON.parse(first), 'setKvm', { stopFlicks: true }]) + '\n' });
+  assert.strictEqual(JSON.parse(o.stdout.toString()).kvm.stopFlicks, true, 'Stop quick flicks is kept');
+}
 const c = cp.spawnSync(process.argv[2], { input: asked.map((x) => JSON.stringify([x.s, x.name, { [x.key]: x.v }]) + '\n').join(''), maxBuffer: 1 << 30 });
 assert.strictEqual(c.status, 0, String(c.stderr).slice(0, 2000));
 const out = c.stdout.toString('utf8').split('\n'), bad = new Map();
@@ -54,6 +58,7 @@ asked.forEach((x, k) => {
   const fn = schemaOf(x.file)[x.part][x.key], s = JSON.parse(JSON.stringify(x.s));
   s[x.part][x.key] = fn(x.v);
   const want = kept(s), got = kept(JSON.parse(out[k]));
+  want.kvm.stopFlicks = false; // Stop quick flicks: today's app has none
   for (const p of new Set([...Object.keys(want), ...Object.keys(got)])) {
     const a = JSON.stringify(got[p]), b = JSON.stringify(want[p]);
     try { assert.deepStrictEqual(got[p], want[p]); } catch { const w = `${x.name} ${x.part}.${x.key} → ${p}`; if (!bad.has(w)) bad.set(w, `${JSON.stringify(x.v)}: ${diff(got[p], want[p]) || `${a} for ${b}`}`); }
