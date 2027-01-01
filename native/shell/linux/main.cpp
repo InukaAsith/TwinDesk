@@ -72,8 +72,13 @@ int main(int argc, char **argv) {
     else rest.push_back(a);
   }
   // A package: this program, node and app/ in one folder. A checkout: node/ here, any Node.js.
-  const bool packaged = app.empty() && g_file_test((here + "/app/linux/package.json").c_str(), G_FILE_TEST_EXISTS);
-  const std::string js = packaged ? here + "/app/native/shell/node" : here + "/../node";
+  // A release: resources/app, as the packages before have it, and the engine beside this program.
+  const auto there = [](const std::string &f) { return bool(g_file_test(f.c_str(), G_FILE_TEST_EXISTS)); };
+  const std::string root = here + (there(here + "/resources/app/linux/package.json") ? "/resources/app" : "/app");
+  const bool packaged = app.empty() && there(root + "/linux/package.json");
+  const bool given = !own.empty(); // else it's found again when it starts us again (an AppImage is somewhere else each time)
+  if (!given && there(exe + "-engine")) own = exe + "-engine";
+  const std::string js = packaged ? root + "/native/shell/node" : here + "/../node";
   node = g_file_test((here + "/node").c_str(), G_FILE_TEST_IS_EXECUTABLE) ? here + "/node" : g_getenv("TWINDESK_NODE") ? g_getenv("TWINDESK_NODE") : "node";
   // As Electron with ELECTRON_RUN_AS_NODE: what TwinDesk starts of itself (fullkvm, twindesk-notify).
   if (g_getenv("ELECTRON_RUN_AS_NODE")) {
@@ -82,7 +87,7 @@ int main(int argc, char **argv) {
     execvp(node.c_str(), argv);
     return 127;
   }
-  if (packaged) app = here + "/app/linux";
+  if (packaged) app = root + "/linux";
   else if (app.empty() && !rest.empty() && rest[0][0] != '-') app = rest[0], rest.erase(rest.begin());
   if (app.empty()) return g_printerr("twindesk-shell --app=<folder>\n"), 2;
 
@@ -99,7 +104,7 @@ int main(int argc, char **argv) {
     std::vector<std::string> env{"TWINDESK_SHELL=" + exe};
     if (packaged) env.push_back("TWINDESK_PACKAGED=1");
     else env.push_back("TWINDESK_SHELL_APP=" + app); // what we were started with, for when it starts us again
-    if (!own.empty()) env.push_back("TWINDESK_SHELL_ENGINE=" + own);
+    if (given) env.push_back("TWINDESK_SHELL_ENGINE=" + own);
     Engine engine(run, env, [](std::function<void()> f) {
       g_idle_add_full(G_PRIORITY_DEFAULT, [](gpointer p) -> gboolean { return (*static_cast<std::function<void()> *>(p))(), G_SOURCE_REMOVE; }, new std::function<void()>(std::move(f)), [](gpointer p) { delete static_cast<std::function<void()> *>(p); });
     });

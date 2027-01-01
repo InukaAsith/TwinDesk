@@ -27,6 +27,9 @@
 !macroend
 
 !macro customUnInit
+  nsExec::Exec 'taskkill /f /im "TwinDesk Engine.exe"'
+  nsExec::Exec 'taskkill /f /im tdscreen.exe'
+  nsExec::Exec 'taskkill /f /im tdsound.exe'
   nsExec::Exec 'taskkill /f /im macshare-winhelper.exe'
   nsExec::Exec 'taskkill /f /im macshare-winhelper-multi.exe'
   nsExec::Exec 'taskkill /f /im macshare-calls.exe'
@@ -39,6 +42,9 @@
 ; app folder goes, so every file is the new version's (none left over from earlier releases).
 !macro customCheckAppRunning
   nsExec::Exec 'taskkill /f /t /im TwinDesk.exe'
+  nsExec::Exec 'taskkill /f /im "TwinDesk Engine.exe"'
+  nsExec::Exec 'taskkill /f /im tdscreen.exe'
+  nsExec::Exec 'taskkill /f /im tdsound.exe'
   nsExec::Exec 'taskkill /f /im macshare-winhelper.exe'
   nsExec::Exec 'taskkill /f /im macshare-winhelper-multi.exe'
   nsExec::Exec 'taskkill /f /im macshare-calls.exe'
@@ -59,6 +65,18 @@
   ; This PC also listens (PC ↔ PC host), so the port gets its own rule.
   nsExec::Exec 'netsh advfirewall firewall delete rule name="TwinDesk (TCP 47800)"'
   nsExec::Exec 'netsh advfirewall firewall add rule name="TwinDesk (TCP 47800)" dir=in action=allow protocol=TCP localport=47800 program="$INSTDIR\TwinDesk.exe" profile=any enable=yes'
+  ; TwinDesk 4: the connections are its engine's, the picture and the sound their own programs'.
+  nsExec::Exec 'netsh advfirewall firewall delete rule name="TwinDesk Engine"'
+  ${If} ${FileExists} "$INSTDIR\TwinDesk Engine.exe"
+    nsExec::Exec 'netsh advfirewall firewall add rule name="TwinDesk Engine" dir=in action=allow program="$INSTDIR\TwinDesk Engine.exe" profile=any enable=yes'
+    nsExec::Exec 'netsh advfirewall firewall add rule name="TwinDesk Engine" dir=in action=allow program="$INSTDIR\resources\app\native\screen\out\tdscreen.exe" profile=any enable=yes'
+    nsExec::Exec 'netsh advfirewall firewall add rule name="TwinDesk Engine" dir=in action=allow program="$INSTDIR\resources\app\native\screen\out\tdsound.exe" profile=any enable=yes'
+    ReadRegStr $0 HKLM "SOFTWARE\WOW6432Node\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}" "pv"
+    ${If} $0 == ""
+    ${OrIf} $0 == "0.0.0.0"
+      nsExec::Exec '"$INSTDIR\resources\app\windows\MicrosoftEdgeWebview2Setup.exe" /silent /install'
+    ${EndIf}
+  ${EndIf}
   ; A phone: adb finds its wireless debugging over mDNS (phone-bridge.js).
   nsExec::Exec 'netsh advfirewall firewall delete rule name="TwinDesk (adb)"'
   nsExec::Exec 'netsh advfirewall firewall add rule name="TwinDesk (adb)" dir=in action=allow program="$INSTDIR\resources\app\windows\vendor\adb\adb.exe" profile=any enable=yes'
@@ -96,6 +114,7 @@
   nsExec::Exec 'certutil -delstore TrustedPeople TwinDesk'
   nsExec::Exec 'netsh advfirewall firewall delete rule name="TwinDesk" program="$INSTDIR\TwinDesk.exe"'
   nsExec::Exec 'netsh advfirewall firewall delete rule name="TwinDesk (TCP 47800)"'
+  nsExec::Exec 'netsh advfirewall firewall delete rule name="TwinDesk Engine"'
   nsExec::Exec 'netsh advfirewall firewall delete rule name="TwinDesk (adb)"'
   nsExec::Exec 'netsh advfirewall firewall delete rule name="TwinDesk (input lane)"'
   ; The pinned Mac apps' Start menu folder is per user (the app makes it in Roaming).
