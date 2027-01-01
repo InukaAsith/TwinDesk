@@ -1,7 +1,7 @@
 # TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
 # What an installed TwinDesk 4 takes on Windows: each program's memory of its own (Task Manager's column) in the tray, with the
 # window open, and in the tray again; and what its files weigh.   windows.ps1 [-Most <MB in the tray>] [-Open <MB with the window>] [-Try]
-# -Try: the window once more with each of the browser's settings below, next to each other.
+# -Try: the window once more with each of the settings below, next to each other.
 param([double]$Most = 0, [double]$Open = 0, [string]$Extra = '', [switch]$Try)
 $ErrorActionPreference = 'Stop'
 $at = "$env:ProgramFiles\TwinDesk"
@@ -88,25 +88,18 @@ Start-Sleep 15; $again = Look 'the tray again'
 Start-Sleep 25; $again = Look 'the tray again, a while later'
 Quit
 if ($Try) {
-  $off = '--disable-features=msSmartScreenProtection,CalculateNativeWinOcclusion,msWebOOUI,msPdfOOUI,GetDisplayMediaRequiresUserActivation,WebRtcHideLocalIpsWithMdns'
   $ways = [ordered]@{
-    'as it is' = ''
-    'graphics in the browser' = '--in-process-gpu'
-    'network in the browser' = '--enable-features=NetworkServiceInProcess2'
-    'no crash reporter' = '--disable-breakpad --disable-crash-reporter'
-    'V8 for size' = '--js-flags=--optimize-for-size'
-    'storage and audio in the browser' = "$off,StorageServiceOutOfProcess,AudioServiceOutOfProcess"
-    'no spare page, no extras' = "$off,SpareRendererForSitePerProcess,msEdgeExtensions,Translate,OptimizationHints,MediaRouter,msUndersideButton,AutofillServerCommunication --disable-extensions --disable-sync --disable-default-apps"
-    'all but the graphics' = "$off,StorageServiceOutOfProcess,AudioServiceOutOfProcess,SpareRendererForSitePerProcess,Translate,OptimizationHints,MediaRouter --enable-features=NetworkServiceInProcess2 --disable-breakpad --disable-crash-reporter --js-flags=--optimize-for-size --disable-extensions"
-    'all' = "$off,StorageServiceOutOfProcess,AudioServiceOutOfProcess,SpareRendererForSitePerProcess,Translate,OptimizationHints,MediaRouter --enable-features=NetworkServiceInProcess2 --disable-breakpad --disable-crash-reporter --js-flags=--optimize-for-size --disable-extensions --in-process-gpu"
+    'as it is' = @{}
+    '.NET with 1 MB for what is new' = @{ COMPlus_GCgen0size = '100000' }
+    '.NET with 256 KB for what is new' = @{ COMPlus_GCgen0size = '40000' }
+    'network in the browser' = @{ WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS = '--enable-features=NetworkServiceInProcess2' }
   }
   foreach ($k in $ways.Keys) {
-    $env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS = $ways[$k]
-    Start-Process "$at\TwinDesk.exe" -ArgumentList $args_; Start-Sleep 5
-    Start-Process "$at\TwinDesk.exe"; $w = Window; Start-Sleep 22
-    Picture ($k -replace '\W+', '-'); [void](Look "try: $k"); Quit
+    foreach ($v in $ways[$k].Keys) { Set-Item "env:$v" $ways[$k][$v] }
+    Start-Process "$at\TwinDesk.exe" -ArgumentList $args_; Start-Sleep 20; [void](Look "try: $k, the tray")
+    Start-Process "$at\TwinDesk.exe"; $w = Window; Start-Sleep 25; [void](Look "try: $k, the window"); Quit
+    foreach ($v in $ways[$k].Keys) { Remove-Item "env:$v" }
   }
-  $env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS = $null
 }
 Write-Host '== the files'
 Get-ChildItem $at -Recurse -File | Sort-Object Length -Descending | Select-Object -First 40 | ForEach-Object { Write-Host ('{0,8:n2} MB  {1}' -f ($_.Length / 1MB), $_.FullName.Substring($at.Length + 1)) }
