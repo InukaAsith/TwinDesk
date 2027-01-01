@@ -109,6 +109,13 @@ const is = (what, x) => { if (!x) throw new Error(what); };
       await op('win', { what: 'place', args: [{ at: 'top', width: 200, height: 40 }] });
       await until('it moved', () => s.did.some((m) => m.op === 'win.set' && JSON.stringify(m).includes('"x":540')) );
       await op('win', { what: 'close' }); await until('it closed', () => s.gone); await heard('the end', 'closed');
+      // On the desktop, under every window; and what only Windows has: its own material behind it, and the taskbar's place.
+      await op('open', { html: 'strip.html', at: { x: 40, y: 50 }, width: 60, height: 60, desktop: true }); const low = await until('the one on the desktop', () => [...w.small.values()].find((x) => x.url.includes('/strip.html') && x !== s && !x.gone));
+      await until('it low', () => low.did.some((m) => m.op === 'win.set' && m.k === 'desktop' && m.v === true)); is('on top too', !low.m.top && !low.did.some((m) => m.k === 'top'));
+      const has = await op('win', { what: 'material', args: ['mica', { x: 1, y: 2, width: 30, height: 40 }] }), bar = await op('win', { what: 'taskbar', args: [true] });
+      if (process.platform !== 'win32') is('a material here ' + JSON.stringify([has, bar]), has === false && bar === false);
+      else { is('no taskbar', bar === true); await until('it told', () => low.did.some((m) => m.k === 'taskbar' && m.v === true)); if (has) await until('its material', () => low.did.some((m) => m.k === 'material' && m.v.kind === 'mica' && m.v.at.height === 40)); }
+      await op('win', { what: 'close' }); await until('it closed', () => low.gone);
     });
     await step('its page beside the cards; Open goes to its place', async () => {
       const n = await w.call('plugins', { do: 'view', id: 'full', what: 'web', rect: { x: 200, y: 50, width: 700, height: 500 } }); is(JSON.stringify(n), !n || n.ok !== false);

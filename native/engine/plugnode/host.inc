@@ -220,7 +220,7 @@ module.exports = (io) => {
     if (!insidePath(o.html, /\.html$/)) throw new Error('html: an .html file inside the plugin');
     if (wins.size >= 6) throw new Error('Too many windows open');
     if (!wins.size && !heard.has('win')) watch('win', (k, name, ...a) => { const w = wins.get(k); if (w) w(name, a); });
-    const n = ++count, placed = EDGES.includes(o.at) || (!!o.at && typeof o.at === 'object'), floats = placed || o.over === true || o.transparent === true || o.clickThrough === true;
+    const n = ++count, placed = EDGES.includes(o.at) || (!!o.at && typeof o.at === 'object'), floats = placed || o.desktop === true || o.over === true || o.transparent === true || o.clickThrough === true;
     const fns = { message: [], closed: [], blur: [], shown: [], hidden: [], drop: [] };
     let shows = false;
     wins.set(n, (name, a) => {
@@ -247,6 +247,8 @@ module.exports = (io) => {
       shape: (r) => { floating('shape'); if (here().system.os === 'mac') return false; act('shape', { r: isObj(r) ? plain(r) : null }); return true; },
       keyboard: (yes) => { floating('keyboard'); act('keyboard', { on: yes === true }); },
       clickThrough: (yes) => { floating('clickThrough'); act('clickThrough', { on: yes === true }); },
+      material: (kind, r) => { floating('material'); if (kind && !materials().includes(kind)) return false; act('material', { kind: kind || '', r: isObj(r) ? plain(r) : null }); return true; },
+      taskbar: (yes) => { floating('taskbar'); if (here().system.os !== 'win') return false; act('taskbar', { on: yes === true }); return true; },
       drag: async (paths) => {
         if (!wants('files')) throw new Error('drag: needs files');
         const files = (Array.isArray(paths) ? paths : [paths]).filter((p) => typeof p === 'string' && path.isAbsolute(p) && require('fs').existsSync(p)).slice(0, 200);
@@ -254,6 +256,7 @@ module.exports = (io) => {
       },
     };
   }
+  const materials = () => (here().system.os === 'win' && Number(require('os').release().split('.')[2]) >= 22621 ? ['mica', 'acrylic'] : []); // Windows 11 22H2
   let questions = 0;
   const windows = {
     asks: [], all: new Map(), open,
@@ -362,6 +365,17 @@ module.exports = (io) => {
         if (!can(cap)) continue;
         try { const x = services().v2(cap, h); if (x) ctx[name] = x; } catch (e) { log(`${cap}: ${io.told(e)}`); }
       }
+      if (ctx.window) {
+        ctx.window.materials = materials;
+        ctx.window.pid = () => now('windowPid') || 0;
+        ctx.window.pill = (fn) => { // TwinDesk's own pill at the top: is it there, and fn(on) as it comes and goes
+          if (typeof fn !== 'function') return !!now('pill');
+          const off = watch('pill', (on) => h.safe(fn, on === true));
+          h.onStop(off);
+          return off;
+        };
+      }
+      if (ctx.computer) ctx.computer = Object.assign(Object.create(ctx.computer), { onDevices: (fn) => { const off = watch('devices', () => h.safe(fn)); h.onStop(off); return off; } }); // Windows: some device came or went
       if (ctx.phone) { const l = ctx.phone.notifications, was = l.picture; l.picture = (n, dev) => (was(n, dev) ? now('notifPicture', { id: n }) || '' : ''); }
     },
     file: (m, from) => carry().message(m, from),
