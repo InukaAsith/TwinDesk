@@ -61,6 +61,11 @@ FileBox::Unit &FileBox::unit(const std::string &to) {
   r.folder = [this] { return folder(); };
   if (on_.relayDir) r.relayDir = [this, &u](const std::string &to, const std::string &batch) { return on_.relayDir(u.id, to, batch); };
   r.peer = u.of.peer;
+  if (on_.mac()) {
+    r.point = on_.point;
+    r.reveal = on_.revealReceived;
+    r.open = [&u](uint64_t n) { return n && u.connection().conn == n; };
+  }
   r.connected = [&u] { return u.of.session().has_value() || !u.of.peer().id.empty(); };
   r.changed = [this] { on_.change(); };
   r.recent = [this] {
@@ -75,23 +80,23 @@ FileBox::Unit &FileBox::unit(const std::string &to) {
   r.show = [this](const std::vector<std::string> &l, bool pasted) {
     if (l.empty()) return;
     if (on_.show) on_.show(l);
-    else if (pasted) on_.helper("selectItems", Json{{"dir", places::dir(l[0])}, {"names", names(l)}}, {});
+    else if (pasted && !on_.mac()) on_.helper("selectItems", Json{{"dir", places::dir(l[0])}, {"names", names(l)}}, {});
     else on_.reveal(l[0]);
   };
   r.clipReceived = [this] { return on_.settings()["clipReceived"].yes(); };
   if (on_.toClipboard) r.toClipboard = on_.toClipboard;
-  else r.toClipboard = [this](const std::vector<std::string> &l) { on_.helper("clipFiles", Json{{"paths", paths(l)}}, {}); };
+  else if (!on_.mac()) r.toClipboard = [this](const std::vector<std::string> &l) { on_.helper("clipFiles", Json{{"paths", paths(l)}}, {}); };
   r.flickOpen = [this] { return on_.settings()["flickOpen"].yes(); };
   if (on_.front) r.front = on_.front;
-  else r.front = [this](std::function<void(Receive::Front)> go) {
+  else if (!on_.mac()) r.front = [this](std::function<void(Receive::Front)> go) {
     on_.helper("frontFolder", Json(), [go](const Json &m) { go({m["path"].s(), m["path"].s().empty() && m["app"] ? Json{{"hwnd", m["hwnd"]}} : Json()}); });
   };
   if (on_.into) r.into = on_.into;
-  else r.into = [this](const std::vector<std::string> &l, const Json &app) { on_.helper("pasteFiles", Json{{"paths", paths(l)}, {"hwnd", app["hwnd"]}}, {}); };
-  if (!on_.show) r.flickShow = [this](const std::string &d, const std::vector<std::string> &l) { on_.helper("selectItems", Json{{"dir", d}, {"names", names(l)}}, {}); };
+  else if (!on_.mac()) r.into = [this](const std::vector<std::string> &l, const Json &app) { on_.helper("pasteFiles", Json{{"paths", paths(l)}, {"hwnd", app["hwnd"]}}, {}); };
+  if (!on_.mac() && !on_.show) r.flickShow = [this](const std::string &d, const std::vector<std::string> &l) { on_.helper("selectItems", Json{{"dir", d}, {"names", names(l)}}, {}); };
   if (on_.under) r.under = [this](std::function<void(std::string)> go) { on_.under([go](std::string d, bool) { go(std::move(d)); }); };
   r.claims = [&u](const Json &m) { return u.drag->mine(m); }; // a paste Explorer copies itself
-  u.receive = std::make_unique<Receive>(shared_, incoming_, r);
+  u.receive = std::make_unique<Receive>(shared_, incoming_, r, on_.system, on_.home);
 
   DragIn::Hooks d;
   d.send = r.send, d.accepts = r.accepts, d.folder = r.folder, d.log = on_.log, d.under = on_.under, d.helper = on_.drags, d.popup = on_.popup, d.show = on_.show;
@@ -129,7 +134,11 @@ FileBox::Unit &FileBox::unit(const std::string &to) {
   if (on_.going) s.batch = [this, &u](const FileSender::Progress &x) { on_.going(u.id, x); };
   s.allowed = [this, &u] { return on_.allowed ? on_.allowed(u.id, true) : on_.settings()["dropToMac"].yes(); };
   s.awake = [this] { move(); };
-  u.sending = std::make_unique<FileDrop>(loop_, disk_, tx_, outbox_, id, s);
+  if (on_.mac()) {
+    s.allowed = [this] { return !on_.settings()["edgeDrag"].is(false); };
+    s.policy = on_.policy, s.dragEnded = on_.dragEnded;
+    u.sending = std::make_unique<FileSend>(loop_, disk_, tx_, outbox_, id, s, sent_);
+  } else u.sending = std::make_unique<FileDrop>(loop_, disk_, tx_, outbox_, id, s);
   return u;
 }
 
@@ -183,6 +192,7 @@ void FileBox::move() {
 
 void FileBox::connected(const std::string &id) {
   Unit &u = unit(id);
+  if (on_.mac()) macSend(u.id).opened();
   if (all_) return all_->find(u.id)->changed(true), u.sending->connected();
   const auto s = u.of.session();
   if (fx2_) fx2_->need(s && !s->host ? "guest" : "host", true);
@@ -192,13 +202,42 @@ void FileBox::closed(const std::string &id) {
   Unit *u = known(on_.devices ? id : "");
   if (!u) return;
   if (!all_ && fx2_) fx2_->need("host", false), fx2_->need("guest", false);
+  u->receive->asked.clear();
   u->sending->closed();
   all_ ? all_->find(u->id)->changed(false) : u->own->reset();
   u->drag->closed(), u->receive->closed();
 }
 
-bool FileBox::message(const Json &m, const std::string &from) {
+// A resumed session may keep its device id and replace the socket. A weak reference
+// distinguishes the original socket even when its address has since been reused.
+AskedSends::From FileBox::Unit::connection(const void *source) {
+  const auto live = of.socket ? of.socket() : nullptr;
+  if (!live || (source && source != live.get())) return {};
+  if (socket.lock() != live) socket = live, ++serial;
+  return {serial, of.peer().id};
+}
+void FileBox::grantAsked(const std::string &id) {
+  if (!on_.mac()) return receive(id).askedSends();
+  clearAsked();
+  Unit &u = unit(id);
+  u.receive->asked.grant(u.connection());
+}
+void FileBox::clearAsked() { each([](Unit &u) { u.receive->asked.clear(); }); }
+void FileBox::sendPolicy() {
+  if (on_.mac()) each([](Unit &u) { if (!u.of.peer().id.empty()) static_cast<FileSend &>(*u.sending).sendPolicy(); });
+}
+bool FileBox::peerDragOf(const std::string &id) {
+  const auto u = known(on_.devices ? id : "");
+  return !u || !on_.mac() || static_cast<FileSend &>(*u->sending).peerDrag();
+}
+bool FileBox::anyPeerDrag() {
+  if (!on_.devices) return peerDragOf("");
+  for (const auto &id : on_.devices()) if (peerDragOf(id)) return true;
+  return false;
+}
+bool FileBox::message(const Json &m, const std::string &from, const void *source) {
   const std::string &t = m["t"].s();
+  if (on_.mac() && t == "drag.policy") return sending(from).message(m), true;
   if (t.rfind("files.", 0) != 0 && t.rfind("file.", 0) != 0 && t != "drag.start" && t != "drag.cancel" && t != "drag.end") return false;
   Unit &u = unit(from);
   if (t == "files.done" || t == "files.ctl") return u.sending->message(m), true;
@@ -207,13 +246,13 @@ bool FileBox::message(const Json &m, const std::string &from) {
   if (t == "drag.end") return u.sending->message(m), true;
   if (t.rfind("file.", 0) != 0) return false;
   if ((all_ ? all_->find(u.id)->files() : *u.own).incoming(m)) return true;
-  if (t == "file.offer" && u.drag->mine(m)) return u.drag->offer(m), true;
+  if (!on_.mac() && t == "file.offer" && u.drag->mine(m)) return u.drag->offer(m), true;
   if (u.drag->has(m["id"].s())) {
     if (t == "file.chunk") return u.drag->chunk(m), true;
     if (t == "file.end") return u.drag->end(m), true;
     if (t == "file.cancel") return u.drag->cancel(m), true;
   }
-  if (t == "file.offer") u.receive->offer(m);
+  if (t == "file.offer") u.receive->offer(m, on_.mac() && source ? u.connection(source) : AskedSends::From{});
   else if (t == "file.chunk") u.receive->chunk(m);
   else if (t == "file.end") u.receive->end(m);
   else if (t == "file.cancel") u.receive->cancel(m), u.sending->message(m);
@@ -279,14 +318,38 @@ std::vector<std::pair<std::string, int64_t>> FileBox::recentOf(const std::string
   return l;
 }
 void FileBox::clearRecent() {
-  each([](Unit &u) { u.receive->clearRecent(), u.sending->clear(); });
+  each([this](Unit &u) {
+    u.receive->clearRecent();
+    if (!on_.mac()) static_cast<FileDrop &>(*u.sending).clear();
+  });
+  sent_->clear();
   on_.change();
 }
 
-std::string FileBox::folder() { return received_.folder(on_.settings()["receivedFolder"].s(), downloads_, clockNow()); }
+std::string FileBox::folder() {
+  const auto &dir = on_.settings()["receivedFolder"].s();
+  if (on_.mac()) return dir.empty() ? downloads_ : dir;
+  return received_.folder(dir, downloads_, clockNow());
+}
 
 // Several: what the selected device's sends, else any that does; the newest result of all of them.
 Json FileBox::view() {
+  if (on_.mac()) {
+    std::vector<FileSend *> senders;
+    std::vector<Receive *> receivers;
+    const std::string id = on_.selected ? on_.selected() : "";
+    FileSend *picked = nullptr;
+    each([&](Unit &u) {
+      senders.push_back(static_cast<FileSend *>(u.sending.get()));
+      receivers.push_back(u.receive.get());
+      if (u.id == id) picked = senders.back();
+    });
+    Json o = FileSenders::macView(outbox_, senders, picked);
+    const Json in = Receivers::macView(receivers, downloads_);
+    for (const auto &[k, v] : in.map()) o.set(k, v);
+    o.set("transfers", queue_.view());
+    return o;
+  }
   Json::List recent;
   if (all_) for (const auto &[r, k] : this->recent()) recent.push_back(Receive::shown(r->recent()[size_t(k)]));
   else for (const auto &r : unit("").receive->recent()) recent.push_back(Receive::shown(r));

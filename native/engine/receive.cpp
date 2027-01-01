@@ -1105,13 +1105,14 @@ bool Receivers::busy() const {
   const auto l = all();
   return std::any_of(l.begin(), l.end(), [](const Receive *r) { return r->busy(); });
 }
-std::vector<Receive::Recent> Receivers::recent() const {
+static std::vector<Receive::Recent> mergedRecent(const std::vector<Receive *> &units, Receive::Os os) {
   std::vector<Receive::Recent> o;
-  for (auto *r : all()) o.insert(o.end(), r->recent().begin(), r->recent().end());
+  for (auto *r : units) o.insert(o.end(), r->recent().begin(), r->recent().end());
   std::stable_sort(o.begin(), o.end(), [](const auto &a, const auto &b) { return a.at > b.at; });
-  if (os_ == Receive::Os::Mac && o.size() > 20) o.resize(20);
+  if (os == Receive::Os::Mac && o.size() > 20) o.resize(20);
   return o;
 }
+std::vector<Receive::Recent> Receivers::recent() const { return mergedRecent(all(), os_); }
 Json Receivers::view() const {
   if (os_ != Receive::Os::Mac) {
     int n = 0;
@@ -1122,17 +1123,21 @@ Json Receivers::view() const {
     }
     return Json{{"receiving", n}, {"last", last}};
   }
+  return macView(all(), "");
+}
+Json Receivers::macView(const std::vector<Receive *> &units, const std::string &fallback) {
   Json::List receiving, in, recent_;
   double more = 0;
   std::string folder;
-  for (auto *r : all()) {
+  for (auto *r : units) {
     const Json v = r->view();
     more += v["receivingMore"].num();
     for (const Json &x : v["receiving"].list()) receiving.size() < 5 ? receiving.push_back(x) : void(more++);
     for (const Json &x : v["inBatches"].list()) in.push_back(x);
     if (folder.empty()) folder = v["defaultFolder"].s();
   }
-  for (const auto &r : recent()) recent_.push_back(Receive::shown(r, os_));
+  if (folder.empty()) folder = fallback;
+  for (const auto &r : mergedRecent(units, Receive::Os::Mac)) recent_.push_back(Receive::shown(r, Receive::Os::Mac));
   return Json{{"receiving", receiving}, {"receivingMore", more}, {"inBatches", in}, {"recent", recent_}, {"defaultFolder", folder}};
 }
 

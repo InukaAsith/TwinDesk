@@ -311,6 +311,7 @@ public:
   void stopBatch(const std::string &batch) { for (auto *r : all()) r->stopBatch(batch); }
   bool busy() const;
   Json view() const;
+  static Json macView(const std::vector<Receive *> &units, const std::string &fallback);
   std::vector<Receive::Recent> recent() const; // every device's, newest first
 
 private:

@@ -88,7 +88,7 @@ AppPhone::AppPhone(AppPart part, Board &board, AppCallWin &window, std::string &
   o.data = h_.page;
   o.call = [this](const Json &c, const Json &) { popup(), h_.call(c), h_.called(); };
   o.asked = [this](const PhoneHub::Peer &) { h_.asked(); };
-  o.unasked = [] {}; // Windows and Linux take them for a short time, whoever is here
+  o.unasked = [this] { if (h_.unasked) h_.unasked(); }; // Windows and Linux take them for a short time, whoever is here
   o.uuid = Outbox::uuid;
   o.log = p_.log;
   o.readable = [](const std::string &b) {

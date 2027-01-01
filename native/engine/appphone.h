@@ -14,6 +14,7 @@ public:
   struct Hooks {
     std::function<void(const Json &)> page;   // an answer, for our window
     std::function<int()> window;              // its number
+    std::function<void()> unasked;
     std::function<void()> asked;              // files come that were asked for here
     std::function<void(const std::vector<std::string> &, const std::string &batch, std::function<void(bool)>)> files;
     std::function<void()> bluetooth;          // this computer's settings of it

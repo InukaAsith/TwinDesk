@@ -22,7 +22,7 @@ public:
     std::function<std::string()> me;       // this computer's name
     std::function<std::string()> received; // where files that come go
     std::function<void(const std::string &dir, int64_t until)> redirect; // … or there for a while; "": not any more
-    std::function<FileDrop &(const std::string &id)> sending;
+    std::function<FileSender &(const std::string &id)> sending;
     std::function<std::string(const std::string &id)> name; // a device's; "": it isn't known, or there's none
     std::function<bool(const std::string &id)> connected;   // "": the one that's selected
     std::function<Json()> addresses;                        // our own

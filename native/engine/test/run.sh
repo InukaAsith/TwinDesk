@@ -7,6 +7,8 @@ mkdir -p out
 cc="${CXX:-c++} -std=c++17 -O1 -g -Wall -Wextra -Werror -Wno-missing-field-initializers -fsanitize=address,undefined -fno-sanitize-recover=all"
 $cc test/appmacstop.cpp -o out/appmacstop-test -lpthread
 out/appmacstop-test
+$cc test/appmacfiles.cpp appmacfiles.cpp -o out/appmacfiles-test
+node test/appmacfiles.js out/appmacfiles-test
 # As many at a time as there are processors: all at once takes more memory than there is.
 cargo build --quiet --release --manifest-path ../tdfast/Cargo.toml # the lane's lines, for kvm-test
 printf '%s\n' plays wakes appplays test/plays |
