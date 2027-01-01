@@ -56,6 +56,7 @@ public:
   std::string size() const; // settings.virtual as PcScreen asks for it
   void set(bool on, Found fn);
   void hold(const std::string &reason, bool on, std::function<void()> then); // it's needed without Extend
+  void web(double w, double h, Found fn); // a web device's, in its shape (its own pixels; 0: as the settings have it), until hold("web", false)
   bool held(const std::string &reason) const { return holds_.count(reason) > 0; }
   void gone(); // the helper ended, or macOS took it away
   const std::string &id() const { return id_; }

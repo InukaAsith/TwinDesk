@@ -333,6 +333,12 @@ void VirtualDisplay::hold(const std::string &reason, bool on, std::function<void
   if (on) return here() ? done(here()) : make(on_.wanted()["width"].i(1920), on_.wanted()["height"].i(1080), on_.wanted()["hiDPI"].yes(), done);
   holds_.empty() && !extend_ ? drop(done) : done(here());
 }
+void VirtualDisplay::web(double w, double h, Found fn) {
+  holds_.insert("web");
+  const Json v = on_.wanted();
+  if (w > 0 && h > 0) return make(int(std::max(480.0, std::floor(w / 2 + 0.5))), int(std::max(360.0, std::floor(h / 2 + 0.5))), true, std::move(fn)); // HiDPI (setOverride)
+  make(v["width"].i(1920), v["height"].i(1080), v["hiDPI"].yes(), std::move(fn));
+}
 void VirtualDisplay::set(bool on, Found fn) {
   extend_ = on;
   if (!on && !holds_.empty()) return fn(std::nullopt); // the windows there keep it
