@@ -3878,9 +3878,7 @@ private:
 #ifdef __APPLE__
     spaces_.reset();
 #endif
-#ifndef _WIN32
     loop_.cancel(trim_), trim_ = -1;
-#endif
     if (helper_) helper_->stop();
     fclip_.reset(), fm_.reset(), clip_.reset(), clipAll_.reset(), board_.reset(), loopback_.reset(), local_.reset(), discovery_.reset();
     lane_ = nullptr;
@@ -5313,9 +5311,7 @@ private:
   int64_t linkUntil_ = 0;
 #endif
   Loop &loop_;
-#ifndef _WIN32
   int trim_ = 0;
-#endif
 #ifdef __APPLE__
   host::Tools finder_{loop_};
 #endif
