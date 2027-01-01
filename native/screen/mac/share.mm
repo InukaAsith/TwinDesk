@@ -288,6 +288,14 @@ private:
       // The Intel software encoder can buffer both pictures despite MaxFrameDelayCount.
       // No third submission is possible. Drain on the capture queue, away from input.
       VTCompressionSessionCompleteFrames(enc_, kCMTimeInvalid);
+    } else if (software_) {
+      // One alone it may keep as well, until another comes: on a still screen that's never.
+      const uint64_t mine = pts_;
+      MacShare *self = this;
+      TDCapture *out = output_;
+      dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 50 * NSEC_PER_MSEC), queue_, ^{
+        if (out.owner && self->enc_ && self->pts_ == mine && self->encoding_.load()) VTCompressionSessionCompleteFrames(self->enc_, kCMTimeInvalid);
+      });
     }
   }
 

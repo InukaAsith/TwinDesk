@@ -2,7 +2,7 @@
 # The tests in native/ still compare with much of it: point them at that branch before anything here goes.
 # In use: 375 files (365 by the native programs and their pages, the rest by the phone apps and the installers).
 
-# Unused: 116 files, 32367 lines
+# Unused: 116 files, 32427 lines
 linux/own-sound.html
 linux/scripts/cdp.js
 mac/activity.js
