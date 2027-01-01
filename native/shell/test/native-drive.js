@@ -46,6 +46,7 @@ const pasteKeys = () => does(['key', 'ctrl+alt+v'], '17,18,86|%{[W.U]::keybd_eve
     const over = async () => { const n = heard.length; await middle(); for (let k = 0; k < 80 && !at(n, (m) => m.t === 'phone.pointer' && m.on) && !at(n, (m) => m.t === 'phone.input.ask'); k++) await move(40, 0), await sleep(8); return n; };
     const step = async (what, fn) => { const t = Date.now(); try { const x = await fn(); console.log(`ok   ${what}, ${x || `${Date.now() - t} ms`}`); } catch (e) { bad++; console.log(`FAIL ${what}: ${e.message}`); } };
     await step('without leave there it’s asked for', async () => { const n = await over(); await until('asked', () => at(n, (m) => m.t === 'phone.input.ask')); if (at(n, (m) => m.t === 'phone.pointer' && m.on)) throw new Error('it went over'); });
+    await sleep(300), await middle(), await sleep(200); // off the edge: its last push there crossed already, now and then, just as the leave came
     send({ t: 'phone.input', on: true, via: 'auto' });
     await sleep(500);
     await step('over the edge', async () => { const n = await over(); const m = await until('there', () => at(n, (x) => x.t === 'phone.pointer' && x.on)); if (m.x > 200) throw new Error('it came in at ' + m.x); await until('woken', () => at(n, (x) => x.t === 'phone.wake')); });
