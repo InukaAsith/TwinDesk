@@ -68,6 +68,7 @@
 #include "link.h"
 #include "loopback.h"
 #include "pastefiles.h"
+#include "relay.h"
 #include "remoteinput.h"
 #include "role.h"
 #include "screens.h"
@@ -522,6 +523,7 @@ private:
     measure();
     helper_->start(), kvm_->start();
     if (mesh_) return mesh_->start();
+    relay_->apply(settings_["net"]["relay"]);
     server_->listen();
     link_->start();
   }
@@ -787,6 +789,7 @@ private:
     h.passphrase = [this] { return Identity::passphrase(data_, safe()); };
 #endif
     h.kvm = [this]() -> KvmInput & { return *kvm_; };
+    h.relay = [this](const std::string &address) { return relay_ && relay_->brought(address); };
     fullKvm_ = std::make_unique<AppFullKvm>(part(), std::move(h));
   }
   // Multi-device › Mesh managers. Theirs is in multi.json, not in the settings.
@@ -988,6 +991,7 @@ private:
     h.listening = [this, fp = me.fp] { listening(fp); };
     h.randomHex = randomHex;
     server_ = std::make_unique<Server>(loop_, *quiet_, me.keyPem, me.certPem, tcp, kWord, h);
+    relay_ = std::make_unique<Relay>(loop_, me.fp, [this](int fd) { server_->take(fd); }, [this] { push(); }, RelayHost::Times());
 
     Pairing::Hooks p;
     p.change = [this] { push(); };
@@ -999,7 +1003,7 @@ private:
     p.isWired = [this, qr = p.isQr](const Json &n) { return (cable_ && cable_->knows(n)) || qr(n); };
     p.consumeQr = [this] { qr_.clear(); };
     p.randomHex = randomHex;
-    p.welcome = [this](Json &w) { w.set("lan", addresses()), w.set("lanPort", server_->port()); };
+    p.welcome = [this](Json &w) { w.set("lan", addresses()), w.set("lanPort", server_->port()), w.set("relay", relay_->welcome()); };
     pairing_ = std::make_unique<Pairing>(*server_, loop_, store_, Pairing::Host{device_["id"].s(), device_["name"].s(), me.fp, kOs, kWord}, p);
     out();
   }
@@ -3287,7 +3291,7 @@ private:
     if (link_) link_->destroy();
     dialled_ = nullptr;
     if (server_) server_->current = nullptr;
-    link_.reset(), pairing_.reset(), server_.reset(), box_.reset(), input_.reset(), helper_.reset(), quiet_.reset();
+    link_.reset(), pairing_.reset(), relay_.reset(), server_.reset(), box_.reset(), input_.reset(), helper_.reset(), quiet_.reset();
   }
 
   PcScreen::Config screenConfig() const {
@@ -3388,6 +3392,8 @@ private:
     if (kWin && hand_) o.ref("files").set("importTo", hand_->importTo());
     if (fclip_) o.ref("files").set("clip", fclip_->view());
     if (near_) o.set("net", over(o["net"], near_->view()));
+    if (relay_) o.ref("net").set("relay", over(settings_["net"]["relay"], relay_->view()));
+    else o.ref("net").erase("relay"); // several devices have none, as today
     if (iphone_) o.set("ancs", iphone_->view()), o.set("phoneMedia", iphone_->plays(plays_ ? plays_->view() : Json()));
     if (hub_) o.set("hub", hub_->view());
     if (wake_) o.set("wake", wake_->view());
@@ -3669,6 +3675,7 @@ private:
     if (!settings::apply(settings_, section, partial, kWin)) return false;
     for (const auto &x : phones_) x->android->settings();
     save(), push();
+    if (relay_ && section == std::string("net")) relay_->apply(settings_["net"]["relay"]);
     if (guard_) guard_->changed(section);
     if (pcApps_) pcApps_->changed(section);
     if (peerApps_ && (section == std::string("macApps") || section == std::string("pcApps"))) peerApps_->apply();
@@ -4287,6 +4294,7 @@ private:
   std::map<std::string, std::shared_ptr<KvmInput::Line>> lines_;
   int lineTimer_ = 0;
   std::unique_ptr<Server> server_;
+  std::unique_ptr<Relay> relay_; // one device at a time has it
   std::unique_ptr<Pairing> pairing_;
   std::unique_ptr<Link> link_;
   Peer there_; // what its welcome said

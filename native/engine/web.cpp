@@ -558,14 +558,14 @@ void WebServer::accept() {
       }
       return;
     }
-    nonblocking(fd);
-    if (!onRelay) {
-      secure(fd);
-      continue;
-    }
-    silent_[fd] = loop_.after(kFirstMs, [this, fd] { silent_.erase(fd), loop_.unwatch(fd), net::close(fd); });
-    loop_.watch(fd, false, [this, fd](bool, bool) { first(fd); });
+    take(fd);
   }
+}
+void WebServer::take(int fd) {
+  nonblocking(fd);
+  if (!onRelay) return secure(fd);
+  silent_[fd] = loop_.after(kFirstMs, [this, fd] { silent_.erase(fd), loop_.unwatch(fd), net::close(fd); });
+  loop_.watch(fd, false, [this, fd](bool, bool) { first(fd); });
 }
 void WebServer::first(int fd) {
   uint8_t b = 0;
