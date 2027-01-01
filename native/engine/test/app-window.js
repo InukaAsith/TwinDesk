@@ -25,7 +25,7 @@ class Win {
     const v = this.answers[m.op] === undefined ? null : this.answers[m.op];
     if (m.s) this._put(5, { v });
     else if (m.i) this.event({ r: m.i, v });
-    if (m.op === 'win.new') m.titleBarStyle === 'hidden' ? this.id = m.id : this.small.set(m.id, new Small(this, m)); // its small windows' pages
+    if (m.op === 'win.new') String(m.titleBarStyle).startsWith('hidden') ? this.id = m.id : this.small.set(m.id, new Small(this, m)); // its small windows' pages
     else if (this.small.has(m.id) && m.op.startsWith('win.')) this.small.get(m.id)._on(m);
     else if (m.op === 'win.load') for (const at of ['commit', 'done']) this.event({ e: 'load', id: this.id, at });
     else if (m.op === 'note') this.notes.push(m);
