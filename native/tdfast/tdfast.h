@@ -39,6 +39,7 @@ void td_done(uint32_t es);
 /* multi-device: one lane per device, id > 0 (#273) */
 uint16_t td_lane_bind(uint32_t id);
 int32_t td_lane_start(uint32_t id, int32_t role, const char *key_hex, const char *ip, uint16_t port, td_callback cb, void *ctx);
+void td_lane_v3(uint32_t id, int32_t on); /* after start: both sides know tdv3 (docs/protocol.md) */
 void td_lane_stop(uint32_t id);
 void td_lane_close(uint32_t id);
 int32_t td_lane_up(uint32_t id);

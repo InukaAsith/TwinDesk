@@ -15,6 +15,9 @@ hkdf = "0.12"
 sha2 = "0.10"
 socket2 = { version = "0.5", features = ["all"] }
 
+[target."cfg(unix)".dependencies]
+libc = "0.2"
+
 [target.'cfg(windows)'.dependencies]
 windows-sys = { version = "0.59", features = ["Win32_Networking_WinSock", "Win32_NetworkManagement_QoS", "Win32_Foundation", "Win32_Security", "Win32_System_Threading"] }
 

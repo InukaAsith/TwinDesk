@@ -9,7 +9,7 @@
 namespace td {
 namespace kvmpart {
 
-constexpr int kTakeMs = 1000, kSilenceMs = 2000, kSilenceBleMs = 6000, kMoveBleMs = 16, kMoveMaxMs = 16, kDwellMs = 150, kKeepaliveMs = 500, kDeadmanMs = 1500, kDoubleTapMs = 400,
+constexpr int kTakeMs = 1000, kSilenceMs = 2000, kSilenceBleMs = 6000, kMoveBleMs = 16, kMoveMaxMs = 16, kDwellMs = 0, kKeepaliveMs = 500, kDeadmanMs = 1500, kDoubleTapMs = 400,
               kToggleGapMs = 300, kRequestMs = 3000, kPortalVersion = 3;
 constexpr double kBleBacklog = 512, kIpBacklog = 64 * 1024;
 inline const char *const kOffBle = "Cursor sharing is off over Bluetooth";

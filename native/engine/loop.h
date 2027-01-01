@@ -2,11 +2,13 @@
 // The engine's one thread: sockets, timers, and what other threads hand it. Everything in the engine runs here,
 // so nothing needs a lock, as in the JavaScript one.
 #pragma once
+#include <atomic>
 #include <cstdint>
 #include <functional>
 #include <map>
 #include <memory>
 #include <mutex>
+#include <thread>
 #include <vector>
 
 namespace td {
@@ -58,6 +60,7 @@ private:
   int next_ = 0;
   std::mutex lock_;
   std::vector<std::function<void()>> posts_;
+  std::atomic<std::thread::id> running_{}; // the thread that's in run()
   bool stop_ = false; // under lock_
   int wake_[2] = {-1, -1};
 };
