@@ -28,6 +28,8 @@ PY
 swiftc native/test/app-package-mac.swift -o "$tmp/check"
 repo=$PWD
 cd "$tmp"
+# Finder tells macOS of an app before it starts; tccutil knows no other.
+/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -f "$app"
 MACSHARE_PROFILE="$tmp/profile" "$app/Contents/MacOS/TwinDesk" > "$out/log.txt" 2>&1 &
 pid=$!
 trap 'cat "$out/log.txt"; if [[ -n "$pid" ]]; then kill "$pid" 2>/dev/null || true; fi' EXIT

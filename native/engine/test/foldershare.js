@@ -342,8 +342,8 @@ async function servers() {
   const disk = path.parse(base).root;
   both({ shareServe: true, shareFolder: disk });
   await start();
-  const inDisk = await Promise.all([0, 1].map((k) => request(https, { port: heard[k].say.port, path: `/${heard[k].say.token}/stat?p=${encodeURIComponent(path.relative(disk, homes[1]).split(path.sep).join('/'))}` }, null, agents[k])));
-  if (inDisk[0].code !== 400 || inDisk[1].code !== 200 || JSON.parse(inDisk[1].body).name !== 'cpp') die('a whole disk', inDisk.map((x) => x.code));
+  const inDisk = await Promise.all([0, 1].map((k) => request(https, { port: heard[k].say.port, path: `/${heard[k].say.token}/stat?p=${encodeURIComponent(path.relative(disk, homes[1]).split(path.sep).join('/'))}` }, null, false))); // not on a line kept from before, which today's may be closing
+  if (inDisk[0].code !== 400 || inDisk[1].code !== 200 || JSON.parse(inDisk[1].body).name !== 'cpp') die('a whole disk', inDisk.map((x) => x.code || x.error));
 
   // The phone's folder, through both proxies
   const seenThere = [];
