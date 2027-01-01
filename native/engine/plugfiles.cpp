@@ -1,5 +1,6 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
 #include "plugfiles.h"
+#include "plugsql.h"
 #include "loop.h"
 #include "program.h"
 #include "../ada/ada.h"
@@ -894,6 +895,15 @@ const std::map<std::string, Op> &ops() {
          if (all_) freeaddrinfo(all_);
          if (e || l.list().empty()) return wrong("ENOTFOUND", "getaddrinfo ENOTFOUND " + a[0].s);
          return value(std::move(l));
+       }},
+      {"sql.open", [](A &a) { int n = 0; const std::string e = sql::open(a[0].s, n); return e.empty() ? value(n) : wrong("ERR_SQLITE_ERROR", e); }},
+      {"sql.wait", [](A &a) { return sql::wait(int(a[0].n), int(std::clamp(a[1].n, 0.0, 5000.0))), fine(); }},
+      {"sql.close", [](A &a) { return sql::close(int(a[0].n)), fine(); }},
+      {"sql.run", [](A &a) { // which, its text, what goes in, rows at most
+         Json with, rows;
+         if (!Json::parse(a[2].s, with)) return wrong("ERR_SQLITE_ERROR", "what goes in");
+         const std::string e = sql::run(int(a[0].n), a[1].s, with, int(a[3].n), rows);
+         return e.empty() ? value(std::move(rows)) : wrong("ERR_SQLITE_ERROR", e);
        }},
       {"networks", [](A &) { return value(networks()); }},
       {"computer", [](A &) { return value(computer()); }},

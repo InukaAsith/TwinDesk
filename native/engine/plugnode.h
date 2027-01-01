@@ -58,6 +58,9 @@ inline const NodeModule kModules[] = {
     {"querystring",
 #include "plugnode/querystring.inc"
     },
+    {"sqlite",
+#include "plugnode/sqlite.inc"
+    },
     {"stream",
 #include "plugnode/stream.inc"
     },

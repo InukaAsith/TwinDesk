@@ -29,6 +29,6 @@ node test/plugins.js out/plugins-test "$seed" 150 & ids="$ids $!"
 node test/plugapp.js check & ids="$ids $!"
 for part in files phones; do node test/plugpeers.js out/plughost-test $part & ids="$ids $!"; done
 for os in win linux mac; do node test/plugservices.js out/plughost-test $os & ids="$ids $!"; done
-for part in files streams web sockets numbers words threads programs; do node test/plugnode.js out/plugins-test "$part" & ids="$ids $!"; done
+for part in files streams web sockets numbers words threads programs databases; do node test/plugnode.js out/plugins-test "$part" & ids="$ids $!"; done
 for id in $ids; do wait "$id" || bad=1; done
 exit ${bad:-0}

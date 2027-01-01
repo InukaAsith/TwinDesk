@@ -215,7 +215,7 @@ struct System::Data {
     const DWORD c = number(HKEY_CURRENT_USER, L"Software\\Microsoft\\Windows\\DWM", L"AccentColor", 0);
     char accent[16] = "";
     if (c) snprintf(accent, sizeof accent, "%02x%02x%02xff", unsigned(c & 255), unsigned(c >> 8 & 255), unsigned(c >> 16 & 255));
-    return {{"dark", !number(HKEY_CURRENT_USER, kLook, L"AppsUseLightTheme", 1)}, {"accent", accent}};
+    return {{"dark", !number(HKEY_CURRENT_USER, kLook, L"AppsUseLightTheme", 1)}, {"bar", !number(HKEY_CURRENT_USER, kLook, L"SystemUsesLightTheme", 1)}, {"accent", accent}}; // bar: the taskbar's
   }
   // Windows' own menus, dark or light: nothing public says it, every system app does it so.
   void menusThemed() const {

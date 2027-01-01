@@ -59,6 +59,7 @@
 #include "appweb.h"
 #include "appplug.h"
 #include "startlogin.h"
+#include "pluglook.h"
 #include "plugrun.h"
 #include "appphone.h"
 #include "chats.h"
@@ -3104,6 +3105,19 @@ private:
       const auto on = [&](const char *c, double v) { return std::round(to[c].num() + (v - from[c].num()) * (dip ? 1 / k : k)); };
       return Json{{"x", on("x", px)}, {"y", on("y", py)}};
     });
+    a.on("clipPicture", [this](const Json &x) {
+      board_->decode(std::make_shared<const std::string>(js::unbase64(x["b64"].s())), [this](Board::Look l) { if (l && board_) board_->putPicture(std::move(l), [](bool) {}); });
+      return Json();
+    });
+    a.on("fileIcon", [this](const std::string &, const Json &x, const Reply &r) { window_->call("icon", Json{{"path", x["path"]}}, [r](const Json &b) { r(true, b); }); });
+    a.on("dark", [this](const Json &) { return Json{{"app", dark()}, {"bar", sys_["bar"].kind() == Json::Bool ? sys_["bar"].yes() : sys_["dark"].yes()}}; });
+    a.on("look", [this](const std::string &, const Json &, const Reply &r) {
+      if (!win_ || !loaded_) return r(true, Json());
+      window_->call("win.eval", Json{{"id", win_}, {"code", kPluginLook}, {"world", ""}}, [r](const Json &t) {
+        Json v;
+        r(true, Json::parse(t.s(), v) ? v : Json());
+      });
+    });
     a.on("keyTaken", [this](const Json &x) { return Json(grabbed_.count(x["a"].s()) > 0); });
     a.on("key", [this](const std::string &, const Json &x, const Reply &r) {
       const std::string k = x["a"].s();
@@ -3128,7 +3142,7 @@ private:
     a.on("picture", [this, picture](const std::string &, const Json &x, const Reply &r) {
       Json ops = Json::List{};
       for (const Json &s : x["steps"].list()) ops.push(s["size"] ? Json{{"resize", s["size"]}} : Json{{"crop", s["crop"]}});
-      window_->call("image", picture(x["src"], ops, x["type"].is("jpeg") ? "jpeg" : "png", x["q"].i(80)), [r](const Json &b) { r(true, b); });
+      window_->call("image", picture(x["src"], ops, x["type"].is("jpeg") ? "jpeg" : x["type"].is("raw") ? "raw" : "png", x["q"].i(80)), [r](const Json &b) { r(true, b); });
     });
 #ifdef __APPLE__
     a.on("screenAllowed", [this](const Json &) { return Json(permissions_["screen"].is("granted")); });
@@ -4541,7 +4555,7 @@ private:
 #endif
     if (e == "activate") return open();
     if (e == "tray" || (kMac && e == "menu")) return void(appSystem_ && appSystem_->event(m));
-    if (e == "theme") return sys_.set("dark", m["dark"]), sys_.set("accent", m["accent"]), appSystem_ ? appSystem_->themed() : void(), push();
+    if (e == "theme") return sys_.set("dark", m["dark"]), sys_.set("bar", m["bar"]), sys_.set("accent", m["accent"]), appSystem_ ? appSystem_->themed() : void(), tellPlugins("theme"), push();
     if (e == "note" && ((notifs_ && notifs_->noted(m)) || (web_ && web_->noted(m)) || (plug_ && plug_->noted(m)) || (tools_ && tools_->noted(m)) || (guard_ && guard_->noted(m)))) return;
     if (e == "power") {
       if (guard_) guard_->power(m["what"].s());
@@ -4563,7 +4577,7 @@ private:
       if (k != grabbed_.end()) std::function<void()>(k->second)();
       return;
     }
-    if (e == "displays") return sys_.set("displays", m["list"]), kvm_->displays(monitors()), eachScreens([](Screens &x) { x.findMonitors(); }), plug_ ? plug_->displaysChanged() : void(), push();
+    if (e == "displays") return sys_.set("displays", m["list"]), kvm_->displays(monitors()), eachScreens([](Screens &x) { x.findMonitors(); }), plug_ ? plug_->displaysChanged() : void(), tellPlugins("displays"), push();
     for (const auto &[id, a] : macApps_) if (a && a->event(m)) return;
     if (pages_ && pages_->event(m)) return;
     if (e == "shelf") return void(shelf_ && shelf_->event(m));
@@ -4885,7 +4899,7 @@ private:
     else if (name == "setLook") {
       Json p{std::initializer_list<std::pair<std::string, Json>>{}};
       for (const char *k : {"style", "theme", "accent", "themeAccent", "backdrop", "tray", "logo", "brand"}) if (a[k].kind() == Json::String) p.set(k, a[k]);
-      if (!p.map().empty() && change("ui", p)) window_->send("theme", Json{{"v", settings_["ui"]["theme"].s()}}), appSystem_->themed();
+      if (!p.map().empty() && change("ui", p)) window_->send("theme", Json{{"v", settings_["ui"]["theme"].s()}}), appSystem_->themed(), tellPlugins("theme");
       if (kMac && p.has("style") && win_) set("vibrancy", p["style"].is("simple") ? "sidebar" : ""); // applyLook()
     } else if (name == "setLanguage") {
       if (change("ui", Json{{"language", a}})) again_ = true, loop_.stop();
