@@ -375,6 +375,11 @@ public:
   }
   void top(bool on) override { overlay_.pinned(on); window_.level = on ? NSFloatingWindowLevel : NSNormalWindowLevel; }
 
+  How how() override {
+    double elapsed = decodeMs_;
+    return elapsed > 0 ? How{"VideoToolbox", hardware_.load(), elapsed} : How{};
+  }
+
   bool frame(const uint8_t *data, size_t len, uint32_t at) override {
     Picture p;
     if (!read(data, len, p)) return false;
@@ -400,6 +405,7 @@ public:
     const OSStatus made = CMSampleBufferCreateReady(nullptr, block, format_, 1, 0, nullptr, 1, &n, &sample);
     CFRelease(block);
     if (made != noErr) return false;
+    began_ = CACurrentMediaTime();
     const OSStatus s = VTDecompressionSessionDecodeFrame(dec_, sample, kVTDecodeFrame_1xRealTimePlayback, (void *)(uintptr_t)at, nullptr);
     CFRelease(sample);
     return s == noErr;
@@ -543,6 +549,10 @@ private:
     NSDictionary *want = @{(id)kCVPixelBufferPixelFormatTypeKey: @(kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange), (id)kCVPixelBufferMetalCompatibilityKey: @YES};
     VTDecompressionOutputCallbackRecord cb = {decodedOne, this};
     if (VTDecompressionSessionCreate(nullptr, format_, nullptr, (__bridge CFDictionaryRef)want, &cb, &dec_) != noErr) return dec_ = nullptr, false;
+    CFBooleanRef hw = nullptr;
+    VTSessionCopyProperty(dec_, kVTDecompressionPropertyKey_UsingHardwareAcceleratedVideoDecoder, nullptr, &hw);
+    hardware_ = hw && CFBooleanGetValue(hw);
+    if (hw) CFRelease(hw);
     VTSessionSetProperty(dec_, kVTDecompressionPropertyKey_RealTime, kCFBooleanTrue);
     return true;
   }
@@ -554,6 +564,7 @@ private:
       CFRelease(dec_);
       dec_ = nullptr;
     }
+    decodeMs_ = 0;
     if (format_) CFRelease(format_);
     format_ = nullptr;
   }
@@ -561,6 +572,8 @@ private:
   static void decodedOne(void *ctx, void *ref, OSStatus status, VTDecodeInfoFlags, CVImageBufferRef img, CMTime, CMTime) {
     auto *self = static_cast<MacView *>(ctx);
     if (status != noErr || !img) return;
+    const double elapsed = (CACurrentMediaTime() - self->began_) * 1000, previous = self->decodeMs_;
+    self->decodeMs_ = previous ? previous * .9 + elapsed * .1 : elapsed;
     self->size_ = uint64_t(CVPixelBufferGetWidth(img)) << 32 | uint32_t(CVPixelBufferGetHeight(img));
     if (self->pipeline_) self->draw(img);
     if (self->pixels) self->hand(img);
@@ -615,6 +628,8 @@ private:
   }
 
   std::mutex m_;
+  std::atomic<double> began_{0}, decodeMs_{0};
+  std::atomic<bool> hardware_{false};
   VTDecompressionSessionRef dec_ = nullptr;
   CMVideoFormatDescriptionRef format_ = nullptr;
   std::vector<uint8_t> sets_;

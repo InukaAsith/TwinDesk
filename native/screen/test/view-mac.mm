@@ -91,6 +91,16 @@ int main() {
     [drag.draggingPasteboard writeObjects:@[[NSURL fileURLWithPath:@"/tmp/a b"], [NSURL fileURLWithPath:@"/tmp/é"]]];
     assert([picture performDragOperation:(id<NSDraggingInfo>)drag] && dropped);
     [drag.draggingPasteboard releaseGlobally];
+    // A single black 128 x 128 Annex B key frame.
+    NSData *data = [[NSData alloc] initWithBase64EncodedString:@"AAAAAWdkAAussgQI2AiAAAADAIAAABlHihUkAAAAAWjrw8siwAAAAWWIhASv/vet34FNwys1a7pXOLTLq5Q0Ph5D6WIhMZ8tv89BXtGgAKyBAAABZQQiIQEr//73rd+BTcMrNWu6Vzi0y6uUND4eQ+liITGfLb/PQV7RoACsgQ==" options:0];
+    std::vector<uint8_t> frame{1,1,128,0,128,0,0,0};
+    auto bytes = static_cast<const uint8_t *>(data.bytes);
+    frame.insert(frame.end(),bytes,bytes+data.length);
+    auto decoder = View::make(false,"");
+    assert(decoder->how().ms == 0 && decoder->frame(frame.data(),frame.size(),1));
+    assert(std::string(decoder->how().decoder) == "VideoToolbox" && decoder->how().ms > 0);
+    decoder->clear();
+    assert(decoder->how().ms == 0);
     for (int k : {1,2}) for (bool dark : {false,true}) shot(k,dark);
   }
 }
