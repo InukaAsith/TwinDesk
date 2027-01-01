@@ -26,6 +26,9 @@ One UDP socket, each lane with its own AES-256-GCM keys and packet numbers:
 
 - Pictures never queue. The encoder is asked for a frame when the line is free, at the size it carries now.
 - A queue building up in the network lowers the rate at once. Lost packets alone don't: they get more repairs.
+- When a packet came is what the system says, not when the app got round to reading it (`came.rs`; Windows doesn't say). A viewer held up for
+  60 ms four times a second, nothing lost: 30 Mb/s stay 30, and were 1 before. What isn't read yet isn't missing, and after a silence what was
+  asked for gets a moment to come before the picture starts over.
 - Repairs are counted for a spell of losses one packet longer than usual, and a picture's missing end is asked for after the longest
   quiet such a line has between packets (1.5 to 5 ms): a picture that waits for a round trip is the one that's seen to stutter.
 - Without a graphics card, Linux's viewer turns the picture into colours right in the window's shared memory (`screen/linux/shmwindow.h`).
