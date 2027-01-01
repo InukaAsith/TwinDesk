@@ -13,6 +13,8 @@ The run of `15bc34af` ([here](https://github.com/InukaAsith/TwinDesk/actions/run
 - The viewer on Apple's chips: the encoder let a picture go, and on a still screen no other followed. It goes again now (`lost()` in `share.mm`).
 - The Windows engine didn't link: `appmac.cpp` and `appmacdrag.cpp`, which the shared code uses, weren't in `build-windows.cmd`. It links since, on GitHub's Windows. **A new file of the engine goes into that list too**; Linux and the Mac take every file by themselves.
 
+The run of `b4d283a9` ([here](https://github.com/InukaAsith/TwinDesk/actions/runs/53148681129)): the app tests, the viewer on Apple's chips, clipboard, safe and lane green on the Mac; the Windows installers all green ([here](https://github.com/InukaAsith/TwinDesk/actions/runs/53148681725)). Red, and put right since: two tests that raced (a phone call's sound on Linux, files let go at once on the Mac), Linux' comparisons out of memory (12 at once now), the Intel viewer (pictures went twice while the screen moved), the package (`tccutil` didn't know the copied app). Open: `debug-mac` hung once, its test says where if it does again; `foldershare.js` on Windows.
+
 With that push also: the Windows helper's drag to the edge (*Found on the way* in `docs/native-progress.md`).
 
 On Linux, the same code: the full build with `-Werror`, `run-mac.sh`, all 43 runs of the app tests, `run.sh` (four comparisons ran out of memory there and passed by themselves; one was the clock of its
