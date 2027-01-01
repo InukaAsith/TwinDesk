@@ -65,6 +65,7 @@
 #include "screens.h"
 #include "screenset.h"
 #include "vdd_linux.h"
+#include "vddwin.h"
 #include "server.h"
 #include "settings.h"
 #include "sound.h"
@@ -339,7 +340,10 @@ private:
     ho.command = AppSystem::command(helperFile_), ho.canRun = AppSystem::canRun(helperFile_);
     ho.log = [this](const std::string &s) { log(s); };
     helper_ = std::make_unique<Helper>(loop_, ho);
-    helper_->onReady.push_back([this] { log("Mouse and keys: ready"), push(); });
+    helper_->onReady.push_back([this] {
+      log("Mouse and keys: ready"), push();
+      if (quickWifi_) helper_->send("wifiLowLatency", Json{{"on", true}}); // one that started again forgot it
+    });
     helper_->onExit.push_back([this] { push(); });
     helper_->onEvent.push_back([this](const std::string &name, const Json &) { if (pcApps_) pcApps_->helperSaid(name); });
     input_ = std::make_unique<RemoteInput>(RemoteInput::Hooks{[this] { return !settings_["pcScreen"].has("input") || settings_["pcScreen"]["input"].yes(); },
@@ -355,9 +359,7 @@ private:
 
     hud_ = std::make_unique<AppHud>(part(), [this] { return device_["name"].s(); });
     remotes();
-#ifdef __linux__
     virtualMonitor();
-#endif
     // The clipboard with the one device. Another program may be slow with it: Board has a thread of its own.
     board_ = systemBoard(loop_, [this](const Clip::Copy &c) { if (!(kWin && c.initial)) clips([&](auto &x) { x.copied(c); }); }, [this](std::string x) { log(x); });
     const auto common = [this](auto &b) { // the hooks both kinds have
@@ -1009,12 +1011,12 @@ private:
       const auto c = who(id);
       hud_->show("away", c ? Json{{"key", text}, {"vars", Json{{"name", c->name}, {"Name", c->name}}}} : Json{{"key", text}});
     };
+#endif
     if (!ch) s.extend = [this, id](PcScreen::Hooks &h) {
       vdd_->join(h);
       h.needDriver = [this] { open("pc-mac"); }; // the Share screen tab, where Install is
       if (several_) h.extendFree = [this, id] { return extendFree(id); };
     };
-#endif
     x = std::make_unique<Screens>(loop_, screenProgram_, s, several_ ? Screens::Which{ch, device_["id"].s()} : Screens::Which{-1, ""});
     return *x;
   }
@@ -1178,7 +1180,6 @@ private:
   }
   // Whom the tray's and the page's Mode act on.
   PcScreen &sharing() { return screensOf(set_ ? set_->active() : "").pcScreen(); }
-#ifdef __linux__
   // May this device go on Extend? One that left gives the virtual display up here; it stays on, and this one takes it over.
   bool extendFree(const std::string &id) {
     for (auto &[other, x] : screens_) {
@@ -1201,12 +1202,13 @@ private:
       const double k = std::max(1.0, 720 / std::min(w, h));
       const int iw = int(std::round(w * k / 2)) * 2, ih = int(std::round(h * k / 2)) * 2;
       webExtends_ = true;
-      vdd_->addMode(iw, ih);
+      vdd_->addMode(iw, ih); // (off: it's read when it starts)
       vdd_->setOn(true, [this, iw, ih, done](bool, std::optional<PcScreen::Monitor> mon) {
         if (!mon || mon->name.empty()) return webExtends_ = false, done({});
         vdd_->setMode(iw, ih, [this, done, was = *mon](std::optional<PcScreen::Monitor> n) {
           const PcScreen::Monitor now = n ? *n : was;
           screens().findMonitors([this, done, now] {
+#ifdef __linux__
             const char *type = getenv("XDG_SESSION_TYPE");
             const bool wl = type && std::string_view(type) == "wayland";
             for (const ScreenDisplay &d : screens().displays()) {
@@ -1217,6 +1219,13 @@ private:
             ScreenDisplay d;
             d.id = now.name, d.x = now.x, d.y = now.y, d.w = now.w, d.h = now.h, d.scale = 1;
             done(d);
+#else
+            for (const ScreenDisplay &d : screens().displays()) {
+              const ScreenRect r = PcScreen::screenRect(d, false);
+              if (r.x == now.x && r.y == now.y) return done(d);
+            }
+            done({});
+#endif
           });
         });
       });
@@ -1224,6 +1233,83 @@ private:
     x.release = [this] { if (std::exchange(webExtends_, false)) vdd_->setOn(false, [](bool, std::optional<PcScreen::Monitor>) {}); };
     return x;
   }
+#ifndef __linux__
+  void virtualMonitor() { // the Virtual Display Driver
+    VddWin::Hooks h;
+    const auto ps = std::make_shared<ps::Run>(ps::real(loop_));
+    const auto run = std::make_shared<Firewall::Run>(runner(loop_));
+    const std::string scripts = fs::weakly_canonical(app_ / "scripts").u8string();
+    h.helper = [this](const std::string &c, const Json &a, std::function<void(const std::string &, const Json &)> fn) { helper_->request(c, a, std::move(fn)); };
+    h.script = [ps, scripts](const std::string &name, const ps::Args &args, bool admin, int ms, VddWin::Said fn) { (*ps)(admin ? ps::elevated(scripts, name, args) : ps::script(scripts, name, args), ms, std::move(fn)); };
+    h.refuse = [](const std::string &name) { return ps::refuse({getenv("PORTABLE_EXECUTABLE_DIR") != nullptr, ps::admin()}, name); };
+    h.fetch = [this](const std::string &url, const std::string &sha, const std::string &file, std::function<void(const std::string &)> fn) { ps::fetch(loop_, url, sha, file, std::move(fn)); };
+    h.run = [run](const std::vector<std::string> &c, int ms, std::function<void(bool)> fn) { (*run)(c, ms, [fn = std::move(fn)](const Firewall::Ran &r) { fn(r.code == 0); }); };
+    h.read = [](const std::string &p) { return places::taken(p) ? std::optional<std::string>(ps::result(p, "")) : std::nullopt; };
+    h.write = [](const std::string &p, const std::string &x) { // in place: we may change what's in that folder, and it's the driver's
+      std::ofstream o(fs::u8path(p), std::ios::binary | std::ios::trunc);
+      return o.write(x.data(), std::streamsize(x.size())), o.close(), bool(o);
+    };
+    h.remove = [](const std::string &p) { places::remove(p); };
+    h.change = [this] { push(); };
+    const char *const root = getenv("SystemRoot");
+    vdd_ = std::make_unique<VddWin>(loop_, VddWin::Here{data_.u8string(), helperFile_, std::string(root && *root ? root : "C:\\Windows") + "\\System32\\schtasks.exe"}, std::move(h));
+    // Once the helper is there: one a crash left on goes, then the added ones come.
+    helper_->onReady.push_back([this] {
+      if (std::exchange(vddLooked_, true)) return;
+      vdd_->check([this] { extras(); });
+    });
+  }
+  void extras() { if (several_) vdd_->setExtras(settings_["pcScreen"]["virtuals"], [this] { eachScreens([](Screens &x) { x.findMonitors([] {}); }), push(); }); }
+  // An added display's own id, "" while it isn't on the desktop: the driver's monitor of that slot, by its place as Extend's.
+  std::string virtualDisplay(const Json &slot) const {
+    const Json all = vdd_->extrasView();
+    const auto m = std::find_if(all.list().begin(), all.list().end(), [&](const Json &x) { return x["slot"].num(-1) == slot.num(); });
+    if (m == all.list().end() || screens_.empty()) return "";
+    std::string best;
+    double gap = 16;
+    for (const ScreenDisplay &d : screens_.begin()->second->displays()) {
+      const ScreenRect r = PcScreen::screenRect(d, false);
+      const double g = std::abs(r.x - (*m)["x"].num()) + std::abs(r.y - (*m)["y"].num());
+      if (g <= gap) best = d.id, gap = g;
+    }
+    return best;
+  }
+  // Share screen › Add virtual display: one more monitor of the driver, shared to a device like any screen. Up to ten.
+  void addedDisplays(const std::string &name, const Json &a, const Json &b) {
+    static const std::pair<int, int> kSizes[] = {{1280, 720}, {1920, 1080}, {2560, 1440}, {3840, 2160}};
+    const Json &size = name == "addVirtual" ? a : b;
+    const auto is = std::find_if(std::begin(kSizes), std::end(kSizes), [&](const auto &s) { return size["width"].num() == s.first && size["height"].num() == s.second; });
+    const Json::List was = settings_["pcScreen"]["virtuals"].list();
+    const auto at = [&](double slot) { return std::any_of(was.begin(), was.end(), [&](const Json &v) { return v["slot"].num() == slot; }); };
+    Json::List next;
+    if (name == "addVirtual") {
+      int slot = 1;
+      while (at(slot)) slot++;
+      if (slot > 10 || !vdd_->view()["installed"].yes()) return;
+      const auto [w, h] = is == std::end(kSizes) ? kSizes[1] : *is;
+      next = was, next.push_back(Json{{"slot", slot}, {"width", w}, {"height", h}});
+    } else if (a.kind() != Json::Number || !at(a.num())) return;
+    else if (name == "resizeVirtual") {
+      if (is == std::end(kSizes)) return;
+      for (Json v : was) {
+        if (v["slot"].num() == a.num()) {
+          if (v["width"].num() == is->first && v["height"].num() == is->second) return;
+          v.set("width", is->first), v.set("height", is->second);
+        }
+        next.push_back(v);
+      }
+    } else { // the devices it was shared to get nothing
+      const std::string gone = virtualDisplay(a);
+      if (!gone.empty() && set_) {
+        const Json now = set_->view();
+        for (const Json &t : now["targets"].list()) if (t["mode"].is("mirror") && t["monitor"].is(gone.c_str())) set_->setTarget(t["id"].s(), Json{{"mode", "off"}});
+      }
+      for (const Json &v : was) if (v["slot"].num() != a.num()) next.push_back(v);
+    }
+    settings_.ref("pcScreen").set("virtuals", Json(std::move(next)));
+    save(), extras(), push();
+  }
+#else
   void virtualMonitor() {
     Vdd::Hooks h = Vdd::real(loop_);
     h.change = [this] { push(); };
@@ -2172,7 +2258,7 @@ private:
     };
     h.cam = [this] { return cam_.get(); };
     h.tdscreen = screenProgram_, h.tdsound = soundProgram_;
-#ifdef __linux__
+#ifndef __APPLE__
     if (vdd_) h.extend = webExtend();
 #endif
     h.share = WebHost::Share{[this] { return tools_ ? tools_->share() : Json(); }, [this](bool on) { if (tools_) tools_->share(on); }, [this](const std::string &dir) { if (tools_) tools_->choose(dir); }};
@@ -2767,14 +2853,19 @@ private:
       kvm_->shutdown([this] { loop_.stop(); });
       loop_.run(), loop_.cancel(late);
     }
-#ifdef __linux__
-    if (vdd_ && vdd_->view()["on"].yes()) { // sharing ends with the app; the virtual monitor too
-      eachScreens([](Screens &x) { x.pcScreen().shutdown(); });
+    if (vdd_) { // sharing ends with the app; every virtual monitor too
+      const bool on = vdd_->view()["on"].yes();
+      if (on) eachScreens([](Screens &x) { x.pcScreen().shutdown(); });
       const int late = loop_.after(3000, [this] { loop_.stop(); });
-      vdd_->setOn(false, [this](bool, std::optional<PcScreen::Monitor>) { loop_.stop(); });
-      loop_.run(), loop_.cancel(late);
-    }
+#ifdef __linux__
+      if (on) vdd_->setOn(false, [this](bool, std::optional<PcScreen::Monitor>) { loop_.stop(); }), loop_.run();
+#else
+      bool over = false;
+      vdd_->shutdown([&] { over = true, loop_.stop(); });
+      if (!over) loop_.run();
 #endif
+      loop_.cancel(late);
+    }
     remote_.reset(), cam_.reset();
     if (chats_) chats_->stop();
     chats_.reset(), history_.reset(), historySafe_.reset(); // what's still to be written is
@@ -2787,9 +2878,7 @@ private:
     decks_.clear(), deck_.reset(), deckHere_.reset();
     pcApps_.reset();
     screens_.clear();
-#ifdef __linux__
     vdd_.reset();
-#endif
     sound_.reset(), soundAll_.reset(), tdsound_.clear();
     if (near_) near_->phones = nullptr, near_->apple = nullptr;
     hub_.reset(), iphone_.reset(), callwin_.reset(), near_.reset(), bleLine_ = nullptr;
@@ -2812,7 +2901,7 @@ private:
   PcScreen::Config screenConfig() const {
     const Json &p = settings_["pcScreen"];
     PcScreen::Config c;
-    c.monitor = p["monitor"].s(), c.extendSize = p["extendSize"].s(), c.mbps = p["mbps"].num(30), c.fps = p["fps"].i(), c.maxHeight = p["maxHeight"].i();
+    c.monitor = p["monitor"].s(), c.extendSize = p["extendSize"].s(), c.mbps = p["mbps"].num(30), c.fps = p["fps"].i(), c.maxHeight = p["maxHeight"].is("extend") ? -1 : p["maxHeight"].i();
     c.sound = p["sound"].yes(), c.remote = p["remote"].yes(), c.input = p["input"].yes(), c.codec = p["codec"].s();
     c.webrtc = p["webrtc"].yes();
     c.steady = settings_["monitor"]["pacing"].is("steady");
@@ -2919,8 +3008,13 @@ private:
       if (set_) p = over(p, set_->view());
       p.set("own", true);
       if (mine["out"]) p.set("stats", mine["out"]);
-#ifdef __linux__
       p.set("vdd", vdd_->view());
+#ifndef __linux__
+      if (several_) {
+        Json l = Json::List{};
+        for (Json v : settings_["pcScreen"]["virtuals"].list()) v.set("displayId", virtualDisplay(v["slot"])), l.push(v);
+        p.set("virtuals", l), p.set("vddInstalled", vdd_->view()["installed"].yes());
+      }
 #endif
       o.set("pcScreen", p);
       Json w = over(base_["stream"], v["watch"]);
@@ -2991,6 +3085,7 @@ private:
       if (shelf_) shelf_->push();
       const Json now = state();
       if (appSystem_) appSystem_->show(now);
+      if (kWin) quickWifi(now);
       if (hand_) {
         filemenu::Peers computers, all;
         const Json l = several_ ? mesh_->hub().peers() : Json(Json::List{now["peer"]});
@@ -3004,6 +3099,13 @@ private:
       if (loaded_) page("state", now);
       if (pairs_) pairs_->check(); // what changed here is told
     });
+  }
+
+  // Windows: Wi-Fi without its background scans while the pointer is away or another's screen is shown (Wlan.cs).
+  void quickWifi(const Json &now) {
+    const Json &mode = now["kvmState"]["mode"];
+    const bool on = (mode.kind() == Json::String && !mode.is("home")) || std::any_of(screens_.begin(), screens_.end(), [](auto &x) { return x.second->screen().view()["state"].is("on"); });
+    if (on != quickWifi_) quickWifi_ = on, helper_->send("wifiLowLatency", Json{{"on", on}});
   }
 
   // ---- the window ----
@@ -3273,9 +3375,10 @@ private:
     } else if (name == "qrPair") return qrPair();
     else if (name == "setPcScreen") turn("pcScreen", a);
     else if (name == "setPcScreenMode") sharing().setMode(a.s()), push();
-#ifdef __linux__
     else if (name == "installVdd") vdd_->install();
     else if (name == "removeVdd") vdd_->remove();
+#ifndef __linux__
+    else if (name == "addVirtual" || name == "resizeVirtual" || name == "removeVirtual") addedDisplays(name, a, plain(args.at(1)));
 #endif
     else if (name == "openMonitor") screens().screen().open(), push();
     else if (name == "remoteScreen") {
@@ -3685,8 +3788,11 @@ private:
   std::vector<std::pair<std::string, std::string>> placed_; // screens_' key, and our monitor
 #ifdef __linux__
   std::unique_ptr<Vdd> vdd_; // Extend's
-  bool webExtends_ = false;  // it's a web device's
+#else
+  std::unique_ptr<VddWin> vdd_; // Extend's, and the added ones
 #endif
+  bool webExtends_ = false; // it's a web device's
+  bool vddLooked_ = false, quickWifi_ = false;
   std::map<std::string, std::unique_ptr<Screens>> screens_; // by device; one at a time: ""
   std::unique_ptr<Board> board_;
   std::unique_ptr<ClipOne> clip_;

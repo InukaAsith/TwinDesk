@@ -13,6 +13,8 @@ printf '%s\n' screenset test/screenset |
   xargs -P "$(getconf _NPROCESSORS_ONLN)" -I{} sh -c '$0 -c {}.cpp -o "out/$(echo {} | tr / -).o"' "$cc"
 printf '%s\n' screenlook test/screenlook |
   xargs -P "$(getconf _NPROCESSORS_ONLN)" -I{} sh -c '$0 -c {}.cpp -o "out/$(echo {} | tr / -).o"' "$cc"
+printf '%s\n' vddwin test/vddwin |
+  xargs -P "$(getconf _NPROCESSORS_ONLN)" -I{} sh -c '$0 -c {}.cpp -o "out/$(echo {} | tr / -).o"' "$cc"
 printf '%s\n' rezume rzlive rzshelf apprezume test/rezume test/rzlive |
   xargs -P "$(getconf _NPROCESSORS_ONLN)" -I{} sh -c '$0 -c {}.cpp -o "out/$(echo {} | tr / -).o"' "$cc"
 printf '%s\n' peerapps apppeerapps test/peerapps |
@@ -124,6 +126,7 @@ $cc out/macapps.o out/test-macapps.o -o out/macapps-test -lcrypto
 $cc out/plays.o out/wakes.o out/places.o out/disk.o out/loop.o out/test-plays.o -o out/plays-test -lcrypto -pthread
 $cc out/screenset.o out/layout.o out/layoutsync.o out/cliprules.o out/loop.o out/test-screenset.o -o out/screenset-test -lcrypto -pthread
 $cc out/screenlook.o out/words.o out/places.o out/disk.o out/loop.o out/test-screenlook.o -o out/screenlook-test -lcrypto -pthread
+$cc out/vddwin.o out/pcscreen.o out/loop.o out/test-vddwin.o -o out/vddwin-test -lcrypto -pthread
 $cc out/rezume.o out/test-rezume.o out/mediapos.o out/places.o out/ada.o out/disk.o out/loop.o -o out/rezume-test -lcrypto -pthread
 $cc out/rzlive.o out/test-rzlive.o out/shareserver.o out/http.o out/web.o out/loop.o out/disk.o out/places.o out/weburl.o out/ada.o -o out/rzlive-test -lssl -lcrypto -pthread
 $cc out/rzsolo.o out/test-rzsolo.o -o out/rzsolo-test -lcrypto

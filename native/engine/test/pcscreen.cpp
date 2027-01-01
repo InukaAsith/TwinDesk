@@ -30,7 +30,7 @@ struct Time final : Clock {
 };
 
 int main(int, char **argv) {
-  const bool wayland = std::string(argv[1]) == "wayland";
+  const bool wayland = std::string(argv[1]) == "wayland", windows = std::string(argv[1]) == "windows";
   const auto say = [](Json::List l) { std::cout << Json(std::move(l)).text() << '\n'; };
   Time time;
   Json e{{"transport", "ip"}, {"os", "win"}, {"allowed", true}, {"sound", "loop"}, {"extendFree", true}, {"virtual", Json{{"checked", true}}}, {"channel", -1}, {"size", Json::List{0, 0}}};
@@ -90,6 +90,7 @@ int main(int, char **argv) {
   h.popup = [&](const std::string &t) { say({"popup", t}); };
   h.log = [&](const std::string &t) { say({"log", t}); };
   h.needDriver = [&] { say({"needDriver"}); };
+  h.windows = windows;
   h.extendFree = [&] { return e["extendFree"].yes(); };
 
   Screen::Window win;
@@ -132,7 +133,7 @@ int main(int, char **argv) {
       if (v.has("extendSize")) cfg.extendSize = v["extendSize"].s();
       if (v.has("mbps")) cfg.mbps = v["mbps"].num();
       if (v.has("fps")) cfg.fps = v["fps"].i();
-      if (v.has("maxHeight")) cfg.maxHeight = v["maxHeight"].i();
+      if (v.has("maxHeight")) cfg.maxHeight = v["maxHeight"].is("extend") ? -1 : v["maxHeight"].i();
       for (auto [k, b] : {std::make_pair("sound", &cfg.sound), {"remote", &cfg.remote}, {"input", &cfg.input}, {"steady", &cfg.steady}}) if (v.has(k)) *b = v[k].yes();
     } else if (op == "answer") {
       if (!waiting.empty()) {

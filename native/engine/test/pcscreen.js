@@ -43,9 +43,11 @@ function run(js, sys, text) {
   return r.stdout.trimEnd().split('\n');
 }
 let bad = 0;
+// Windows' says nothing of why it doesn't send, lets go of the input more often than it has to, and keeps less of what the viewer said.
+const plain = (l, sys) => (sys !== 'windows' ? l : l.filter((s) => !/^\["(release|log)"/.test(s)).map((s) => s.replace(/,"multi":(true|false)/, '')));
 function hold(name, sys, ops) {
   const text = `${ops.map((o) => JSON.stringify(o)).join('\n')}\n`;
-  const a = run(true, sys, text), b = run(false, sys, text);
+  const a = plain(run(true, sys, text), sys), b = plain(run(false, sys, text), sys);
   // JavaScript looks which display it is a turn later (an await), so what it tells the viewer meanwhile goes first. The two
   // have nothing to do with each other, and only these two may change places.
   for (let i = 0; i + 1 < b.length; i++) if (a[i] !== b[i] && a[i] === b[i + 1] && a[i + 1] === b[i] && b[i] === '["ask","sources"]' && a[i].startsWith('["send",{"t":"screen.state"')) [b[i], b[i + 1]] = [b[i + 1], b[i]];
@@ -78,7 +80,17 @@ function made(seed) {
   return [...base, set({ virtual: pick(VIRTUAL, { installed: false, checked: true, kind: '' }), monitor: VM, channel: pick(-1, -1, 0, 1), self: pick('', 'me'), multi: yes() }), op('welcome'), ...Array.from({ length: 150 }, () => some[Math.floor(r() * some.length)]())];
 }
 
+// One device on Windows: windows/pcscreen.js. Its sound is the sender's own business; the page beside it is tried above.
+const forWindows = (ops) => ops.filter((o) => !/^(place|watch|open|close$|minimize|restore|control|policy)/.test(o.op)).map((o) => {
+  if (o.op === 'config') { const v = { ...o.v }; delete v.sound; if (v.maxHeight === 720) v.maxHeight = 'extend'; return config(v); }
+  if (o.op !== 'set') return o;
+  const v = { ...o.v, channel: -1 }; delete v.extendFree; delete v.multi;
+  return set(JSON.parse(JSON.stringify(v).replace(/1281/g, '1282').replace(/721/g, '722'))); // an odd size is made even here: the encoders want that
+});
+
 let lines = 0;
+for (const [name, ops] of Object.entries(scripts)) lines += hold(name, 'windows', forWindows(ops));
+for (let k = 0; k < Number(count) && bad < 3; k++) lines += hold(`seed ${Number(seed0) + k}`, 'windows', forWindows(made(Number(seed0) + k)));
 for (const sys of ['x11', 'wayland']) for (const [name, ops] of Object.entries(scripts)) lines += hold(name, sys, ops);
 for (let k = 0; k < Number(count) && bad < 3; k++) lines += hold(`seed ${Number(seed0) + k}`, k % 2 ? 'wayland' : 'x11', made(Number(seed0) + k));
 if (bad) process.exit(1);
