@@ -24,6 +24,8 @@ std::filesystem::path dataFolder(const char *name); // ~/Library/Application Sup
 std::string hostName(); // without .local; $MACSHARE_DEV_NAME (identity.js)
 std::string newId(); // crypto.randomUUID()
 std::string systemName();
+std::string darwin(); // the kernel's version: 25.1.0
+bool dockSwipes(const std::string &darwin, bool keys); // does macOS take made-up trackpad swipes? keys: $MACSHARE_GESTURE_KEYS
 std::function<lantype::Ports()> ports(); // what networksetup says, asked once on a thread of its own; none until it has // "macOS 15.5"
 
 } // namespace td::mac

@@ -873,6 +873,7 @@ private:
   void peerApps() {
     AppPeerApps::Hooks h;
     h.os = kOs, h.program = screenProgram_;
+    h.front = [this] { held(); };
     h.selected = [this] { return several_ ? mesh_->hub().selectedId() : ""; };
     h.name = [this](const std::string &id) { const auto c = who(id); return c ? c->name : ""; };
     h.address = [this](const std::string &id) { const auto c = who(id); return c ? c->address : ""; };
@@ -1181,9 +1182,13 @@ private:
     s.input = [this, id](const Json &m, const ScreenRect &r) { inputFrom_ = id, input_->handle(m, input_->screen(r.x, r.y, r.w, r.h)); };
 #endif
     s.mayTouch = [this] {
+#ifdef __APPLE__
+      if (macSettings_.file()["receive"]["input"].is(false)) return false; // Receive screen › Control it
+#endif
       const Json m = kvm_ ? kvm_->seen().view["mode"] : Json();
       return !m || m.is("home");
     };
+    s.front = [this] { held(); };
     s.focus = [this](bool in) { clips([&](auto &c) { in ? c.sendIfChanged("focus") : c.request(); }); };
     s.inputRelease = [this] { letGo(); };
     s.config = [this] { return screenConfig(); };
@@ -1210,6 +1215,9 @@ private:
     if (several_) s.follows = [this, id, ch] { return !ch && firstMonitor() == id; };
     s.playing = [this] { return Json{{"on", !settings_["monitor"]["mute"].yes()}, {"volume", settings_["monitor"]["volume"]}}; };
     s.t = [this](const std::string &key, const Json &vars) { return words_(key, vars); };
+#ifdef __APPLE__
+    s.full = [this] { return macSettings_.file()["receive"]["fullScreen"].yes(); };
+#endif
     s.looks = [this] { return Json{{"bar", settings_["monitor"]["bar"]}, {"framegen", settings_["monitor"]["framegen"]}, {"pacing", settings_["monitor"]["pacing"]}}; };
     s.framegen = [this](bool on) { change("monitor", Json{{"framegen", on}}); };
     s.drop = [this, id](const std::vector<std::string> &paths, const Json &at) { if (!box_) return;
@@ -2263,6 +2271,23 @@ private:
       return [l = hands_](const Json &m, const std::string &id) { if (const auto x = l->find(id); x != l->end()) x->second(m, id); };
     };
     KvmInput::Hooks h;
+#ifdef __APPLE__
+    const char *keys = getenv("MACSHARE_GESTURE_KEYS");
+    o.gestureKeys = keys && *keys, o.dockSwipes = mac::dockSwipes(mac::darwin(), o.gestureKeys);
+    h.missionControl = [](const std::string &arg) { // its own app; its program started directly is ended by macOS 27
+      std::vector<std::string> c{"/usr/bin/open", "-a", "Mission Control"};
+      if (!arg.empty()) c.insert(c.end(), {"--args", arg});
+      Program::alone(c);
+    };
+    h.launcher = [this](std::function<void()> none) { // Apps (macOS 26), else Launchpad, else Spotlight
+      const auto open = [this](const char *name, std::function<void()> or_) {
+        opening_ = std::make_unique<Program>(loop_, std::vector<std::string>{"/usr/bin/open", "-a", name}, Program::Options{}, [this, or_ = std::move(or_)](const Program::Result &r) {
+          if (r.code) loop_.post(or_);
+        });
+      };
+      open("Apps", [open, none = std::move(none)] { open("Launchpad", none); });
+    };
+#endif
     h.send = [this](const std::string &id, const Json &m) { to(id, m); };
     h.save = [this](const std::string &section, const Json &v) {
       if (several_ && section != "kvm") return mesh_ ? mesh_->keep(section.c_str(), v), push() : void(); // the map
@@ -2361,6 +2386,19 @@ private:
     h.helper = [this](bool on, const std::string &why) { if (!on && box_) box_->helperGone(); if (on && pcApps_) pcApps_->helperReady(); if (on && shelf_) shelf_->ready(); if (on) helperCame(); log(on ? "The crossing: ready" : "The crossing stopped: " + why), push(); };
     h.log = [this](const std::string &x) { log(x); };
     kvm_ = std::make_unique<KvmInput>(loop_, std::move(o), std::move(h));
+  }
+  // The sides the mouse doesn't cross: a phone's window in front reaches them, or on a Mac the other computer's screen or app is in front.
+  void held() {
+    if (!kvm_) return;
+    std::set<std::string> l;
+    for (const auto &x : phones_) if (x->android) l.merge(x->android->blocked());
+#ifdef __APPLE__
+    bool in = peerApps_ && peerApps_->focused();
+    eachScreens([&](Screens &x) { in = in || x.has(); });
+    if (in) l = {"", "left", "right", "top", "bottom"}; // "": the one device's, and a portal
+#endif
+    if (!several_ && l.count(settings_["kvm"]["pcSide"].s())) l.insert(""); // the one device's side
+    if (l != known_.blocked) known_.blocked = std::move(l), kvm_->know(known_);
   }
   // A module that's off, for this run.
   bool off(const char *module) const {
@@ -3409,12 +3447,7 @@ private:
     };
     h.connect = [this](const std::string &id) { if (const Json d = seen(id)) expect(id), discovery_->invite(d["address"].s()); };
     h.wifi = [this, me](std::function<void()> then) { near_ && now() && now()->ble && (!several_ || now()->deviceId == me->id) ? near_->wifi("phone", std::move(then)) : then(); };
-    h.focus = [this] {
-      if (!kvm_) return;
-      std::set<std::string> l;
-      for (const auto &x : phones_) if (x->android) l.merge(x->android->blocked());
-      if (l != known_.blocked) known_.blocked = std::move(l), kvm_->know(known_);
-    };
+    h.focus = [this] { held(); };
     h.drivable = [this] { if (several_ && mesh_ && kvm_) known(); };
     h.input = [this](std::function<void()> fn) { if (kvm_) kvm_->post(std::move(fn)); };
     h.vcam = [this] { return cam_ && cam_->ready(); };
@@ -4030,6 +4063,10 @@ private:
         macSettings_.file().set(c.arg["part"].s(), over(part, c.arg["values"]));
         if (settings_[c.arg["part"].s()].kind() == Json::Object) for (const auto &[k, v] : c.arg["values"].map()) settings_.ref(c.arg["part"].s()).set(k, v);
         save(), push();
+        if (c.arg["part"].is("receive")) eachScreens([&](Screens &x) { // pcview.js applySettings
+          x.input();
+          if (const Json &on = c.arg["values"]["fullScreen"]; on.kind() == Json::Bool) x.full(on.yes());
+        });
       } else if (c.name == "mac:virtual") { if (sharing().mode() == "extend") macVirtual_->set(true, [this](auto) { sharing().apply(); }); }
       else if (c.name == "mac:closeView") monitor2().screen().close(), push();
       else if (c.name == "mac:connect") { if (const Json d = discovery_ ? discovery_->get(js::str(c.arg)) : Json()) connectTo(d, ""); }
@@ -4304,7 +4341,7 @@ private:
         hand_->state(computers, all);
       }
 #ifdef __APPLE__
-      macExtras_->apply(), headless();
+      macExtras_->apply(), headless(), held();
       dockIcons(), pendingLink(), dockLogo();
       for (const std::string &id : ids()) if (const auto x = screens_.find(several_ ? id : ""); x != screens_.end()) x->second->pcScreen().sendState();
       if (spaces_) spaces_->sent();
@@ -5217,6 +5254,7 @@ private:
   std::unique_ptr<FileClip> fclip_;
   std::shared_ptr<FileKeys> fileKeys_ = std::make_shared<FileKeys>(false); // input's thread's, once that runs
   int pluginsAwake_ = 0, shotsKept_ = 0;
+  std::unique_ptr<Program> opening_; // a Mac's launcher, for a trackpad's gesture
   std::unique_ptr<Program> shooting_; // Wayland's tool, for a plugin
   Json crossAnim_;                    // a plugin's
   bool screenLocked_ = false;
