@@ -558,6 +558,8 @@ the link's line in the log (`LinkStats`, with `TWINDESK_LINK_STATS=1`), and with
   themselves: they come and go. For their owners.
 - `foldershare.js`: a phone that comes back while its folder is still being unmounted (up to 15 s after it went) is told where this computer's folder is, and then that server is
   closed. Also: a whole disk as the shared folder shows nothing (on Windows nothing is shared then: making the folder `C:\` fails), and a phone that goes in the middle of a file leaves the file manager's request open for good.
+- `macshare-helper` (`Pasteboard.swift`), and ours as it: a copy whose program stops for over 250 ms between clearing the Mac's clipboard and writing to it is taken for an empty one,
+  and what's written after isn't noticed, as macOS counts only the clearing. Not seen outside GitHub's slow Mac, and there only supposed.
 - `phonedrive.js`: the Mount page switched off while it's still mounting leaves a volume without a server, which hangs the file manager.
 - `phonenet.js` `dial()`: what comes from a server in the same piece as the phone's OK is lost: `unshift` gives it to a stream that flows with nobody listening. Seen in
   `test/phonenet.js`; servers that speak first (SSH, mail) are the ones hit. The C++ one hands it on.

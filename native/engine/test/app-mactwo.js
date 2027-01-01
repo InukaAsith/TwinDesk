@@ -94,7 +94,14 @@ async function work(from, to, there) {
 }
 
 const jxa = (code, ...args) => new Promise((ok, no) => cp.execFile('osascript', ['-l', 'JavaScript', '-e', `ObjC.import('AppKit'); function run(a) { const b = $.NSPasteboard.pasteboardWithName(a[0]); ${code} }`, ...args], { encoding: 'utf8', timeout: 8000 }, (e, out, err) => (e ? no(new Error(err || e.message)) : ok(out.trim()))));
-const comes = async (w, get, want) => { let last; await until(() => `there: ${last}`, async () => (last = await get(w)) === want, 10000); };
+const comes = async (w, get, want) => { let last; await until(() => `there: ${last} (copied within ${copied.join(', ')} ms)`, async () => (last = await get(w)) === want, 10000); };
+// macOS counts the clearing of a clipboard, not what's put on it after. A look between the two (every 250 ms, today's too) sees an empty
+// one and nothing of the rest. Programs do both at once; on a Mac that stands still meanwhile it's copied again, as somebody would.
+let copied = [];
+async function copy(code, ...args) {
+  copied = [];
+  do copied.push(Number(await jxa(`const at = Date.now(); b.clearContents; ${code}; return String(Date.now() - at)`, ...args))); while (copied[copied.length - 1] > 200 && copied.length < 6);
+}
 const textOf = (w) => jxa('return ObjC.unwrap(b.stringForType($.NSPasteboardTypeString)) || ""', w.board);
 const PNG = 'iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAIAAACQkWg2AAAAFklEQVR42mP436BAEmIY1TCqYfhqAAB/VJ8Q/1k3SQAAAABJRU5ErkJggg==';
 
@@ -165,16 +172,16 @@ async function run(multi, port) {
   if (mac) {
     await step('the clipboard: a text, both ways', async () => {
       for (const [x, y, t] of [[a, b, 'Grüße 漢 1'], [b, a, 'zurück 2']]) {
-        await jxa('b.clearContents; b.setStringForType($(a[1]), $.NSPasteboardTypeString)', x.board, t);
+        await copy('b.setStringForType($(a[1]), $.NSPasteboardTypeString)', x.board, t);
         await comes(y, textOf, t);
       }
     });
     await step('the clipboard: a formatted text goes as its text', async () => {
-      await jxa('b.clearContents; b.setStringForType($("{\\\\rtf1 \\\\b fat}"), $.NSPasteboardTypeRTF); b.setStringForType($("<b>fat 3</b>"), $.NSPasteboardTypeHTML); b.setStringForType($(a[1]), $.NSPasteboardTypeString)', a.board, 'fat 3');
+      await copy('b.setStringForType($("{\\\\rtf1 \\\\b fat}"), $.NSPasteboardTypeRTF); b.setStringForType($("<b>fat 3</b>"), $.NSPasteboardTypeHTML); b.setStringForType($(a[1]), $.NSPasteboardTypeString)', a.board, 'fat 3');
       await comes(b, textOf, 'fat 3');
     });
     await step('the clipboard: a picture', async () => {
-      await jxa('b.clearContents; b.setDataForType($.NSData.alloc.initWithBase64EncodedStringOptions($(a[1]), 0), $.NSPasteboardTypePNG)', b.board, PNG);
+      await copy('b.setDataForType($.NSData.alloc.initWithBase64EncodedStringOptions($(a[1]), 0), $.NSPasteboardTypePNG)', b.board, PNG);
       const size = (w) => jxa('const i = $.NSBitmapImageRep.imageRepWithData(b.dataForType($.NSPasteboardTypePNG) || $.NSData.data); return i.isNil() ? "" : i.pixelsWide + "x" + i.pixelsHigh', w.board);
       await comes(a, size, '16x16');
     });
