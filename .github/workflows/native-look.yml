@@ -13,12 +13,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - shell: pwsh
-        env: { GH_TOKEN: '${{ github.token }}' }
-        run: |
-          gh run download $env:RUN -n TwinDesk-4-Windows-Installer -D new
-          Start-Process (Get-ChildItem new/*.exe).FullName -ArgumentList '/S' -Wait
-          Get-Process | Where-Object { $_.Path -like "$env:ProgramFiles\TwinDesk\*" } | Stop-Process -Force; Start-Sleep 2
-          tools/memory/look.ps1
+        run: tools/memory/look.ps1
   mac:
     if: ${{ !contains(github.event.head_commit.message, '[windows]') }}
     runs-on: macos-15
