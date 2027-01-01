@@ -85,11 +85,13 @@ struct KvmService::Process : std::enable_shared_from_this<Process> {
   std::unique_ptr<Stream> in, out, err;
   std::function<void(int)> gone;
   int kill = 0, open = 0;
-  bool over = false;
+  bool over = false, told = false;
   explicit Process(Loop &l) : loop(l) {}
   ~Process() {
     loop.cancel(kill);
-    if (!over && pid > 0) ::kill(pid, SIGKILL), ::waitpid(pid, nullptr, 0);
+    if (over || pid <= 0) return;
+    if (told) ::waitpid(pid, nullptr, WNOHANG); // the service ends meanwhile: it lets go of the keys and ends by itself
+    else ::kill(pid, SIGKILL), ::waitpid(pid, nullptr, 0);
   }
   struct As {
     uid_t uid = 0;
@@ -137,7 +139,7 @@ struct KvmService::Process : std::enable_shared_from_this<Process> {
     loop.after(std::min(200, 2 + tries * 5), [weak = weak_from_this(), tries] { if (const auto me = weak.lock()) if (!me->over) me->reap(tries + 1); });
   }
   void end(int signal, int ms) { // told to end; made to, if it hasn't by then
-    in.reset();
+    told = true, in.reset();
     if (signal && !over) ::kill(pid, signal);
     kill = loop.after(ms, [me = shared_from_this()] {
       me->kill = 0;
