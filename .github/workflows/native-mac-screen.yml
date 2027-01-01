@@ -80,3 +80,14 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: package, path: '${{ runner.temp }}/package' }
+      - name: Mac file pasteboard and shortcut comparison
+        if: success() || failure()
+        timeout-minutes: 5
+        run: |
+          cd native/engine
+          o=$(brew --prefix openssl@3)
+          flags=(-std=c++17 -O1 -Wall -Wextra -Werror -Wno-missing-field-initializers -fsanitize=address,undefined -fno-sanitize-recover=all -I"$o/include" -L"$o/lib")
+          clang++ "${flags[@]}" fclip.cpp cliprules.cpp test/fclip.cpp -lcrypto -o "$RUNNER_TEMP/fclip"
+          node test/fclip.js "$RUNNER_TEMP/fclip" 150
+          clang++ "${flags[@]}" -fobjc-arc loop.cpp clip.cpp cliprules.cpp board_mac.mm test/files-mac.mm -framework Cocoa -lcrypto -o "$RUNNER_TEMP/files"
+          perl -e 'alarm 30; exec @ARGV' "$RUNNER_TEMP/files"

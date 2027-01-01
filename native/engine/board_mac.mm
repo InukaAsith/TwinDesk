@@ -129,6 +129,28 @@ public:
     }
     fn(ok);
   }
+  void putFiles(const std::string &s, std::function<void(bool)> fn) override {
+    bool ok = false;
+    @autoreleasepool {
+      NSString *list = [[NSString alloc] initWithBytes:s.data() length:s.size() encoding:NSUTF8StringEncoding];
+      NSMutableArray<NSURL *> *files = [NSMutableArray array];
+      for (NSString *line in [list componentsSeparatedByString:@"\r\n"]) {
+        if (!line.length) continue;
+        NSURL *url = [NSURL URLWithString:line];
+        if (![line hasPrefix:@"file:///"] || !url.isFileURL || !url.path.length) {
+          [files removeAllObjects];
+          break;
+        }
+        [files addObject:url];
+      }
+      if (files.count) {
+        NSPasteboard *b = NSPasteboard.generalPasteboard;
+        [b clearContents];
+        ok = [b writeObjects:files];
+      }
+    }
+    fn(ok);
+  }
   void putPicture(Look p, std::function<void(bool)> fn) override {
     bool ok = false;
     @autoreleasepool {

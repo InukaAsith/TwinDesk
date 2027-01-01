@@ -39,3 +39,12 @@ The AppKit, CoreText, VideoToolbox, Metal, ScreenCaptureKit, signing and install
 - native/engine/screenlook.cpp:9–53 supplies Windows waiting strings and only inserts separators beside available remote controls. Compare PcView.show, onOffer, showRemote and the two permanent separators in mac/pcview.html.
 - native/screen/overlay.cpp:101–147 and :153–239 need Mac-specific styling and timing for exact visual parity.
 - native/shell/mac/main.mm:146–163 and :188 default to Node and the resource root. The package supplies --engine and --app in a linked entry point. Native bundle detection here would allow using the unmodified shell binary directly.
+
+## Unclaimed Mac work after the engine handoff
+
+- **File shortcuts, partial.** The Mac now asks Swift for `fileSource.front` instead of asking for Windows' `frontFolder`. It uses the Finder folder script from mac/fclip.js, with a Desktop fallback, and writes file URLs to NSPasteboard for the existing Command–V path. The Linux sanitizer run of test/fclip.js matched all 12,192 steps in 150 conversations (seed 0). This exercises simulated hooks. test/files-mac.mm checks the actual pasteboard on CI. Neither a real shortcut nor Finder Automation was verified here. Copy still uses copied URLs and lacks Finder selection lookup. Flick still needs mac/drop.js destination handling and a second foreground check before pasting.
+- **Dragging into the Mac, open.** A Finder drop into the viewer is separate from dragging across the edge from another machine. Port mac/dragin.js and check folder, desktop and cancellation on two machines.
+- **File transport, open.** Check the FileBox sender and receiver selection against mac/filesend.js and mac/drop.js. Wire the Mac paths and test send, receive, resume and cancellation with an older peer and mesh.
+- **Other helper requests, open for audit.** ReZume already uses Mac foreground and icon queries in front.cpp. The clipboard frontActivity call is Windows-only. Check the separate app-window icon, foreground, pen and touch paths against Swift on a Mac before claiming parity.
+
+On a Mac, copy two files including a Unicode name, try the file paste shortcut with a Finder folder open, then with no Finder window, then in a mail draft. Check the destination, both attachment names and the result with Automation denied.
