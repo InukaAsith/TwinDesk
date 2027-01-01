@@ -1,6 +1,6 @@
 # Mac viewer and package
 
-Branch `native-mac-screen`, starting at `c8bd0532`. Last engine merge includes `a203f8fb`.
+Branch `native-mac-screen`, starting at `c8bd0532`. Last engine merge includes `e33a9290`.
 [Mac workflow](https://github.com/InukaAsith/TwinDesk/actions/runs/53073076497). A queued, cancelled or failed run is not proof of a pass.
 
 | Piece | Today's source | Check |
@@ -22,6 +22,8 @@ The AppKit, CoreText, VideoToolbox, Metal, ScreenCaptureKit, signing and install
 
 [Run 53073076497](https://github.com/InukaAsith/TwinDesk/actions/runs/53073076497) ran soundreal, window-test, three tdloop modes and test/run.sh successfully on Apple silicon. Intel passed soundreal but buffered frames without delivering enough for the other tests. The follow-up drains a full software encoder on the capture queue. Both viewer tests reached the Unicode file drop assertion and failed. The follow-up uses precomposed paths. The downloaded reference images were both light and 800×450, so the comparison needs a fresh run. The package stopped compiling in the engine before signing or launch.
 
+[Run 53076856184](https://github.com/InukaAsith/TwinDesk/actions/runs/53076856184) passed the Intel viewer test including the drop. The four downloaded native images were 800×450 and 1600×900. Compared with the earlier reference the waiting text was larger. The Intel reference capture failed. The next test also renders a live primary stream advertising Extend and Mirror, using ScreenLook::over, and presses both buttons.
+
 ## Differences and real Mac checks
 
 - Control–Command–F stays local. F9 and F11 go to the peer as in attachKeys, even though the shared interface describes Windows shortcuts. Finder drops are an explicit native requirement beyond pcview-renderer.js.
@@ -33,7 +35,7 @@ The AppKit, CoreText, VideoToolbox, Metal, ScreenCaptureKit, signing and install
 
 ## Needs from the engine side
 
-- native/engine/app.cpp:3115 at e6f9d93c iterates a value inside a temporary returned by mac::asked. Keep the optional alive for the loop. native/engine/apphud.cpp:11 and :30 have unused constants and an unused this capture. The package job stopped at the dangling reference and unused capture. At a203f8fb the locations are app.cpp:3341 and apphud.cpp:31. See the [engine build log](https://github.com/InukaAsith/TwinDesk/actions/runs/53071517655).
+- Resolved upstream in `e33a9290` and merged here. The dangling reference in app.cpp and the unused diagnostics in apphud.cpp stopped the earlier package build.
 - native/engine/screenlook.cpp:9–53 supplies Windows waiting strings and only inserts separators beside available remote controls. Compare PcView.show, onOffer, showRemote and the two permanent separators in mac/pcview.html.
 - native/screen/overlay.cpp:101–147 and :153–239 need Mac-specific styling and timing for exact visual parity.
 - native/shell/mac/main.mm:146–163 and :188 default to Node and the resource root. The package supplies --engine and --app in a linked entry point. Native bundle detection here would allow using the unmodified shell binary directly.
