@@ -44,6 +44,8 @@ Json Settings::open(const Json &file) {
     if (all[n.part].kind() != Json::Object) all.set(n.part, object());
     all.ref(n.part).set(n.key, v);
   }
+  if (all["files"].kind() != Json::Object) all.set("files", object());
+  all.ref("files").set("dropToMac", true); // a Mac has no switch for sending files. Not in its file: it never differs
   was_ = settings::normalize(all, false);
   return was_;
 }
