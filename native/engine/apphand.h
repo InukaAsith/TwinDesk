@@ -50,6 +50,7 @@ public:
   void welcome(const std::string &id);
   void phoneSaid(const Json &m); // cam.capture
   void state(const filemenu::Peers &computers, const filemenu::Peers &all); // with every push; written only when they're others
+  void qr(const std::vector<std::string> &paths) { queue(paths); } // Finder's Share by QR code
   void menu();     // settings.app.menu changed
   void language();
 
