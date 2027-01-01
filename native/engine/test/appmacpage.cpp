@@ -24,7 +24,14 @@ static std::string calls(const char *name, const char *arg, const Json &s, const
   return o;
 }
 
-int main(int argc, char **) {
+int main(int argc, char **argv) {
+  if (argc > 1 && std::string(argv[1]) == "state") { // the app's own state in, the page's out (appmacstate.js)
+    std::string l;
+    std::getline(std::cin, l);
+    const Json q = J(l.c_str());
+    std::cout << mac::pageState(q["state"], q["file"], Json(), q["displays"], "", "").text() << "\n";
+    return 0;
+  }
   if (argc > 1) { // connect-plan.js' questions, a line each (appmacplan.js)
     for (std::string l; std::getline(std::cin, l);) {
       const Json q = J(l.c_str());
@@ -100,10 +107,61 @@ int main(int argc, char **) {
     ph.virtualOn(true, got), run();
     same("can't", v.error() + std::to_string(none), "no3");
     fails = false;
+    const size_t before = said.size();
+    std::string told;
+    v.hold("apps", true, [&] { told += "a"; }), run();
+    v.hold("apps-open", true, [&] { told += "b"; }), run();
+    same("held without Extend, made once", told + std::to_string(said.size() - before) + (v.id().empty() ? "none" : ""), "ab1");
+    ph.virtualOn(true, got), run(), ph.virtualOn(false, got), run();
+    same("Extend goes off, what's held stays", v.id().empty() ? "gone" : "there", "there");
+    v.hold("apps", false, [&] { told += "c"; }), run();
+    same("one still holds it", told + (v.id().empty() ? "gone" : "there"), "abcthere");
+    v.hold("apps-open", false, [&] { told += "d"; }), run();
+    same("let go", told + said.back() + (v.id().empty() ? "gone" : "there"), "abcddestroyDisplaygone");
+    none = 3;
     ph.virtualOn(true, got);
   }
   run(); // it's gone before the answer
 
+  { // the added displays
+    Json all = mac::addVirtual(mac::addVirtual(Json(), J(R"({"width":100,"height":900})")), Json());
+    same("added", all.text(), R"([{"slot":1,"name":"TwinDesk 2","width":640,"height":900,"hiDPI":false},{"slot":2,"name":"TwinDesk 3","width":1920,"height":1080,"hiDPI":false}])");
+    std::string log, moved, l;
+    std::deque<std::function<void()>> todo;
+    bool on = false;
+    int id = 20;
+    mac::ExtraDisplays::Hooks e;
+    e.request = [&](const char *c, Json a, std::function<void(const std::string &, const Json &)> fn) {
+      log += std::string(c).substr(0, 1) + a["slot"].text() + " ";
+      todo.push_back([&, fn, a] { a["width"].is(666) ? fn("no", Json()) : fn("", Json{{"displayId", ++id}}); });
+    };
+    e.wanted = [&] { return std::pair(on, all); };
+    e.hz = [] { return 60; };
+    e.change = [] {};
+    e.moved = [&](const std::string &a, const std::string &b) { moved += a + ">" + b; };
+    e.log = [](const std::string &) {};
+    mac::ExtraDisplays x(e);
+    const auto go = [&] { x.apply(); while (!todo.empty()) { auto f = std::move(todo.front()); todo.pop_front(); f(); } return std::exchange(log, ""); };
+    same("not shared", go(), "");
+    on = true;
+    l = go();
+    same("shared", l + x.id(1) + x.id(2) + std::to_string(x.slot("22")), "c1 c2 21222");
+    same("as it is", go(), "");
+    all = mac::resizeVirtual(all, J(R"({"slot":2,"width":800,"height":600})"));
+    l = go();
+    same("resized", l + moved + x.view().at(1)["displayId"].text(), "d2 c2 22>2424");
+    all = mac::resizeVirtual(all, J(R"({"slot":1,"width":666})"));
+    l = go(), l += go();
+    same("can't: once", l + x.view().at(0)["displayId"].text(), "d1 c1 null");
+    x.gone(2);
+    same("taken away: made again", go(), "c2 ");
+    on = false;
+    l = go();
+    same("no more", l + x.id(2), "d2 ");
+  }
+  const Json much = mac::pageState(J(R"({"audio":{"sending":true,"receiving":false,"macAccepts":true},"wake":{"on":true,"waking":"b"},"stream":{"state":"on","width":8,"stats":{"fps":3},"watching":true},"pcScreen":{"mode":"mirror","targets":[{"id":"a","mode":"off","monitor":"7"}]}})"), file, Json(), J("[]"), "", "", J("[]"));
+  same("what it says in the Mac's words", much["audio"]["sending"]["status"].s() + much["audio"]["receiving"].text() + much["wake"]["womp"].text() + much["wake"]["last"]["id"].s() + much["receive"]["status"].s() + much["receive"]["stats"]["width"].text()
+    + much["receive"]["open"].text() + much["apps"]["launched"].text() + much["stream"]["targets"].at(0)["mode"].s() + much["sharing"]["virtualsMax"].text(), "livenulltrueblive8true[]none10");
   std::string sent;
   mac::ViewerInput in([&](const std::string &c, const Json &a) { sent += c + (a["ev"] ? a["ev"].text() + a["bounds"]["x"].text() : "") + ";"; });
   const ScreenRect r{10, 0, 100, 50};

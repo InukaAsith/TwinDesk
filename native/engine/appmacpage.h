@@ -7,13 +7,15 @@
 #include "json.h"
 #include "pcscreen.h"
 #include <functional>
+#include <map>
+#include <set>
 #include <memory>
 #include <optional>
 
 namespace td::mac {
 
 // What the page gets. s: the app's state; file: the Mac's settings.json; permissions as the helper says them, or null.
-Json pageState(const Json &s, const Json &file, const Json &permissions, const Json &displays, const std::string &virtualId, const std::string &virtualError);
+Json pageState(const Json &s, const Json &file, const Json &permissions, const Json &displays, const std::string &virtualId, const std::string &virtualError, const Json &extras = Json());
 
 struct Call {
   Call(std::string n, Json a = Json(), Json b = Json(), Json c = Json(), Json d = Json()) : name(std::move(n)), arg(a) {
@@ -53,6 +55,8 @@ public:
   void join(PcScreen::Hooks &h);
   std::string size() const; // settings.virtual as PcScreen asks for it
   void set(bool on, Found fn);
+  void hold(const std::string &reason, bool on, std::function<void()> then); // it's needed without Extend
+  bool held(const std::string &reason) const { return holds_.count(reason) > 0; }
   void gone(); // the helper ended, or macOS took it away
   const std::string &id() const { return id_; }
   const std::string &error() const { return error_; }
@@ -60,10 +64,45 @@ public:
 private:
   std::optional<PcScreen::Monitor> here() const;
   void make(int w, int h, bool hiDPI, Found fn);
+  void drop(Found fn);
+  std::set<std::string> holds_;
+  bool extend_ = false;
   void wait(int left, int turn, Found fn);
   const Hooks on_;
   std::string id_, error_, key_;
   int turn_ = 0;
+  std::shared_ptr<bool> alive_ = std::make_shared<bool>(true);
+};
+
+// Multi-device's added virtual displays (settings.virtuals, slots 1 to 10): there while a screen is shared.
+constexpr int kMaxExtra = 10;
+Json addVirtual(const Json &list, const Json &size);    // the list after it …
+Json resizeVirtual(const Json &list, const Json &size); // … {slot, width, height, hiDPI}
+Json wantedExtras(const Json &list);
+class ExtraDisplays {
+public:
+  struct Hooks {
+    std::function<void(const char *cmd, Json args, std::function<void(const std::string &error, const Json &)>)> request;
+    std::function<std::pair<bool, Json>()> wanted; // shared now, and settings.virtuals
+    std::function<int()> hz;
+    std::function<void()> change; // look at the displays again
+    std::function<void(const std::string &was, const std::string &now)> moved; // macOS gave it a new id
+    std::function<void(const std::string &)> log;
+  };
+  explicit ExtraDisplays(Hooks h) : on_(std::move(h)) {}
+  ~ExtraDisplays() { *alive_ = false; }
+  void apply(); // cheap when nothing changed
+  void gone(int slot = 0); // macOS took it away; 0: the helper ended, all of them
+  std::string id(int slot) const;
+  int slot(const std::string &id) const;
+  Json view() const;
+
+private:
+  struct One { std::string id, key; };
+  const Hooks on_;
+  std::map<int, One> here_;
+  std::map<int, std::string> last_, failed_; // the id it had; the size that couldn't be made
+  bool busy_ = false;
   std::shared_ptr<bool> alive_ = std::make_shared<bool>(true);
 };
 
