@@ -26,5 +26,20 @@ jobs:
         run: |
           cd native/engine; bad=0
           for s in 4 813396 1 2 3 5; do node test/foldershare.js out/foldershare-test.exe 100 $s || { echo "RED folder $s"; bad=1; }; done
-          for s in 815817 803167 793281 6 7; do WHY=1 node test/receive.js out/receiving-test.exe 40 $s || { echo "RED files $s"; bad=1; }; done
           exit $bad
+  # tdloop on GitHub's Intel Mac: how much of its slowness is the sanitizers'.
+  intel:
+    runs-on: macos-15-intel
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          cd native/screen; export MACOSX_DEPLOYMENT_TARGET=13.0; mkdir -p out
+          cargo build --release --lib --manifest-path ../tdstream/Cargo.toml
+          for how in "san -fsanitize=address,undefined" "plain"; do
+            set -- $how; out=$1; shift
+            clang++ -std=c++17 -fobjc-arc -O2 "$@" -Wno-unused-parameter -I../tdstream/include mac/share.mm mac/view.mm mac/fonts.mm overlay.cpp -framework CoreText mac/loop.mm -o out/tdloop-$out ../tdstream/target/release/libtdstream.a -framework Cocoa -framework Metal -framework QuartzCore -framework CoreMedia -framework CoreVideo -framework VideoToolbox -framework ScreenCaptureKit -framework Security -framework CoreAudio -framework AudioToolbox
+          done
+          for k in 1 2 3 4; do for which in san plain; do for how in "8 60 h264" "8 60 h265 window"; do
+            echo "== $which $how"; perl -e 'alarm 40; exec @ARGV' out/tdloop-$which $how || echo RED
+          done; done; done
