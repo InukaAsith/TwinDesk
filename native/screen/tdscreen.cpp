@@ -14,6 +14,8 @@
 //                       too, and says place (screen.h)
 //                       A Mac's apps cut out of its screen: told {op:'cuts', list: [{wid, x, y, w, h, title}]}, {op:'dress', wid, width, height, aspect,
 //                       w, h, px, app, start, name, ico}, hide; says cut {wid, what: made|closed, x, y, pixels} (where it is) and app.focus {wid}
+//   tdscreen take       a phone's own screen: told {op:'take', key, ip, port}; says ready, video {data} (base64, one whole picture as the
+//                       phone packed it) and failed
 //   tdscreen camera     a web device's camera: told rtc.offer, rtc.ice, stream.stop and {op:'camera', vcam, rotate, mirror};
 //                       says rtc.answer, rtc.ice, line {state}, preview {jpeg} (base64, 12 a second) and, while vcam is
 //                       on, ring {name} once and frame {n} up to 30 a second: where in it the picture is (camring.h, camout.h)
@@ -474,6 +476,36 @@ private:
   std::unique_ptr<View> view_; // last: its thread uses all of the above
 };
 
+// A phone's own screen (engine/phonetake.h): its pictures as they come, for the engine.
+class Taker {
+public:
+  ~Taker() { if (tds_) tds_close(tds_); }
+  bool over() const { return over_; }
+  void line(const std::string &text) {
+    Json m;
+    uint8_t key[32];
+    if (!Json::parse(text, m) || !m["op"].is("take") || tds_) return;
+    tds_callbacks cb{};
+    cb.frame = [](void *, uint32_t, uint32_t, uint32_t, const uint8_t *d, size_t n) {
+      say({{"say", "video"}, {"data", js::base64(std::string_view(reinterpret_cast<const char *>(d), n))}});
+    };
+    if (!keyOf(m, key) || !(tds_ = tds_open(0, key, 0, 0, 0, 0, 0, cb)) || !tds_peer(tds_, m["ip"].c(), uint16_t(m["port"].i()))) return fail("no socket");
+    line_ = {};
+    tds_here(tds_, here().c_str());
+    say({{"say", "ready"}, {"port", int(tds_port(tds_))}});
+  }
+  void tick() {
+    if (!tds_ || over_) return;
+    if (line_.dead(tds_get_stats(tds_))) fail(line_.up ? "the other side has gone" : "the line didn’t come up");
+  }
+
+private:
+  void fail(const char *why) { over_ = true, say({{"say", "failed"}, {"error", why}}); }
+  tds *tds_ = nullptr;
+  Line line_;
+  bool over_ = false;
+};
+
 // A web device's camera: shared/web/webrecv-renderer.js with vcam-feed.js.
 class Camera {
 public:
@@ -562,11 +594,14 @@ int main(int argc, char **argv) {
   } else if (what == "portal") {
     return runPortal();
 #endif
+  } else if (what == "take") {
+    Taker t;
+    runProgram([&](const std::string &l) { t.line(l); }, [&] { t.tick(); }, [&] { return t.over(); });
   } else if (what == "camera") {
     Camera c;
     runProgram([&](const std::string &l) { c.line(l); }, [] {}, [] { return false; });
   } else {
-    std::cerr << "tdscreen monitors | share | view | camera\n";
+    std::cerr << "tdscreen monitors | share | view | take | camera\n";
     return 2;
   }
   return 0;

@@ -3456,6 +3456,7 @@ private:
     };
     AppAndroid::Hooks h;
     h.self = device_["id"].s();
+    h.tdscreen = screenProgram_;
     h.popup = [this](const char *kind, const Json &text) { if (hud_) hud_->show(kind, text); };
     h.copied = [this, me](const std::string &text) {
       const Json m{{"t", "clip"}, {"text", text}};

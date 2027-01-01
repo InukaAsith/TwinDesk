@@ -2,7 +2,7 @@
 // Connect with Android › Screen (Peer.kt): the other phone's screen here, to look at (no control).
 // The phone being looked at: Android's screen capture (its own Start, PeerGrantActivity) in a service
 // of its own (PeerCaptureService, apart from the computer's SoundService), the hardware H.264 encoder,
-// and scrcpy's 12-byte packets (ScreenStreamer's). The bytes go in one HTTPS stream to or from the
+// and scrcpy's 12-byte packets (ScreenEncoder's). The bytes go in one HTTPS stream to or from the
 // host: the guest POSTs its screen (/peer/screen), or GETs the host's after screen.ready.
 // The phone looking: PeerViewActivity, a SurfaceView fed by the hardware decoder.
 //   q screen.start {maxSize}  →  screen.ready (host's screen)  …  screen.stop / screen.state {on, error}
@@ -782,7 +782,7 @@ class PeerCaptureService : Service() {
         val d = display
         if (d == null) display = pr.createVirtualDisplay("TwinDesk peer", w, h, dpi, DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR, input, null, null)
         else { d.resize(w, h, dpi); d.surface = input }
-        PeerScreen.put(ScreenStreamer.sessionPacket(w, h), true, session = true)
+        PeerScreen.put(ScreenEncoder.sessionPacket(w, h), true, session = true)
         val my = ++gen
         Thread({ drain(codec, my) }, "td-peer-enc").start()
     }
@@ -823,7 +823,7 @@ class PeerCaptureService : Service() {
                     buf.position(info.offset); buf.get(data)
                     val config = info.flags and MediaCodec.BUFFER_FLAG_CODEC_CONFIG != 0
                     val key = info.flags and MediaCodec.BUFFER_FLAG_KEY_FRAME != 0
-                    PeerScreen.put(ScreenStreamer.framePacket(info.presentationTimeUs, config, key, data), config || key, config = config)
+                    PeerScreen.put(ScreenEncoder.framePacket(info.presentationTimeUs, config, key, data), config || key, config = config)
                 }
             } finally { runCatching { c.releaseOutputBuffer(i, false) } }
         }
@@ -913,7 +913,7 @@ class PeerViewActivity : Activity(), SurfaceHolder.Callback {
         }, "td-peer-view").start()
     }
 
-    // The packets (ScreenStreamer's): a session one at each new size, then the encoder's.
+    // The packets (ScreenEncoder's): a session one at each new size, then the encoder's.
     fun feed(input: InputStream) {
         ready.await(5, TimeUnit.SECONDS)
         val s = DataInputStream(input)

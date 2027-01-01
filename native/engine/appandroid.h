@@ -39,6 +39,7 @@ public:
     std::function<std::weak_ptr<AppPhone::Tray>(AppPhone::Tray::Window)> tray; // the strip of files of one of its windows
     std::string version;
     std::string self; // this computer's id
+    std::string tdscreen; // the program, for a phone's own screen (phonetake.h). "": none
     // Several devices (iosmesh.h, androidrelay.h). May be missing.
     std::function<Json(const std::string &phone)> cable; // whose cable a phone is on: {relay: {host, id, os}} or {udid, control}
     std::function<void(const std::string &udid)> usbScreen; // its window opens here: there's one stream for each

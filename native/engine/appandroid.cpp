@@ -6,6 +6,7 @@
 #include "js.h"
 #include "macapps.h"
 #include "phoneapps.h"
+#include "phonetake.h"
 #include "places.h"
 #include "png.h"
 #include <cmath>
@@ -676,6 +677,11 @@ std::shared_ptr<PhoneShow> AppAndroid::show(int id, const PhoneViews::Want &w, P
       return p ? std::make_optional(NativeScreen::Peer{p->os, p->ble}) : std::nullopt;
     };
     n.send = p_.tell;
+    // On the cable the phone is at 127.0.0.1, which carries no UDP.
+    if (const auto p = p_.peer(); p && !h_.tdscreen.empty() && !p->address.empty() && p->address.rfind("127.", 0) && p->address != "::1")
+      n.take = [&loop = p_.loop, program = h_.tdscreen, ip = p->address](int port, const std::string &key, std::function<void(std::string_view)> bytes, std::function<void()> gone) {
+        return std::make_shared<PhoneTake>(loop, program, ip, port, key, std::move(bytes), std::move(gone));
+      };
     return std::make_shared<NativeShow>(p_.loop, natives_, w, std::move(h), std::move(t), std::move(n));
   }
   if (w.kind == "usb" || w.kind == "relay") { // it comes on the main one, and is made what the page takes on theirs
@@ -696,8 +702,14 @@ std::shared_ptr<PhoneShow> AppAndroid::show(int id, const PhoneViews::Want &w, P
     if (w.kind == "usb") return std::make_shared<IosUsbScreen>(shared_->iphones(), IosUsbScreen::options(w), std::move(h), std::move(t));
     return h_.relay(w.relay, std::move(h), std::move(t));
   }
-  const auto make = [to, picture, &loop = p_.loop, log = p_.log, w = std::weak_ptr<bool>(alive_)](std::function<bool()> opus) {
+  const auto peer = p_.peer();
+  const std::string host = peer && peer->address.rfind("127.", 0) && peer->address != "::1" ? peer->address : "";
+  const auto make = [to, picture, &loop = p_.loop, log = p_.log, w = std::weak_ptr<bool>(alive_), host, program = h_.tdscreen, on = shared_->shows.get()](std::function<bool()> opus) {
     ShowTo t;
+    t.host = host;
+    if (!program.empty()) t.take = [program, on](const std::string &ip, int port, const std::string &key, std::function<void(std::string_view)> bytes, std::function<void()> gone) {
+      return std::make_shared<PhoneTake>(on->loop(), program, ip, port, key, std::move(bytes), std::move(gone));
+    };
     t.log = [&loop, log, w](const std::string &s) { loop.post([log, w, s] { if (!w.expired()) log(s); }); };
     t.video = picture;
     t.audio = [to, opus = std::move(opus)](Scrcpy::Frame &&f) {
