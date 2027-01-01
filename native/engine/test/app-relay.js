@@ -1,11 +1,11 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
 // Your own relay in the app without Node.js: today's relay (relay/twindesk-relay.js), a phone away from this network that comes through it.
-//   node native/engine/test/app-relay.js [several]   Linux; needs Xvfb and the helper built
+//   node native/engine/test/app-relay.js [several]   Linux, which needs Xvfb and the helper built, or a Mac
 'use strict';
 process.env.NODE_TLS_REJECT_UNAUTHORIZED = '0'; process.removeAllListeners('warning');
 const cp = require('child_process'), crypto = require('crypto'), fs = require('fs'), net = require('net'), os = require('os'), path = require('path');
 const { Win, until, sleep } = require('./app-window.js');
-const several = process.argv.includes('several'), ROOT = path.join(__dirname, '../../..'), exe = path.join(ROOT, 'native/engine/out/twindesk-engine'), PORT = several ? 48410 : 48400;
+const MAC = process.platform === 'darwin', several = process.argv.includes('several'), ROOT = path.join(__dirname, '../../..'), exe = path.join(ROOT, 'native/engine/out/twindesk-engine'), PORT = several ? 48410 : 48400;
 const home = fs.mkdtempSync(path.join(os.tmpdir(), 'tdrelay-')), data = path.join(home, 'data'), ID = 'c'.repeat(32), TOKEN = 'cd'.repeat(32), KEY = 'a key';
 fs.mkdirSync(data);
 const write = (f, v) => fs.writeFileSync(path.join(data, f), JSON.stringify(v));
@@ -16,13 +16,15 @@ const step = async (what, fn) => { const at = Date.now(); try { const x = await 
   const now = Date.now(), on = several ? ':97' : ':98', at = PORT + 5;
   write('paired.json', [{ id: ID, name: 'Pixel', os: 'android', tokenHash: crypto.createHash('sha256').update(TOKEN).digest('hex'), pairedAt: now, lastSeen: now }]);
   if (several) write('multi.json', { on: true });
-  write('settings.json', { rev: 99, app: { tcpPort: PORT, udpPort: PORT + 1 }, updates: { auto: false } });
-  const x = cp.spawn('Xvfb', [on, '-screen', '0', '1280x800x24', '-nolisten', 'tcp'], { stdio: 'ignore' });
+  write('settings.json', { ...(MAC ? { ui: { setupDone: true } } : { rev: 99 }), app: { tcpPort: PORT, udpPort: PORT + 1 }, updates: { auto: false } });
+  const x = MAC ? null : cp.spawn('Xvfb', [on, '-screen', '0', '1280x800x24', '-nolisten', 'tcp'], { stdio: 'ignore' });
   const relay = cp.spawn(process.execPath, [path.join(ROOT, 'relay/twindesk-relay.js'), '--port', String(at), '--host', '127.0.0.1', '--key', KEY], { stdio: ['ignore', 'pipe', 'inherit'] });
   await Promise.all([new Promise((ok) => relay.stdout.once('data', ok)), sleep(700)]);
-  const w = new Win(exe, path.join(ROOT, 'linux'), data, { TWINDESK_SHELL_QUIET: '1', DISPLAY: on, WAYLAND_DISPLAY: '', XDG_SESSION_TYPE: 'x11', DBUS_SESSION_BUS_ADDRESS: 'unix:path=/nowhere' });
-  const clean = () => { if (w.code === null) w.p.kill('SIGKILL'); relay.kill('SIGKILL'), x.kill('SIGKILL'); fs.rmSync(home, { recursive: true, force: true }); };
+  const w = new Win(exe, path.join(ROOT, MAC ? 'mac' : 'linux'), data, MAC ? { MACSHARE_PROFILE: data, MACSHARE_DEV_NAME: 'My Mac' } : { TWINDESK_SHELL_QUIET: '1', DISPLAY: on, WAYLAND_DISPLAY: '', XDG_SESSION_TYPE: 'x11', DBUS_SESSION_BUS_ADDRESS: 'unix:path=/nowhere' });
+  const clean = () => { if (w.code === null) w.p.kill('SIGKILL'); relay.kill('SIGKILL'); if (x) x.kill('SIGKILL'); fs.rmSync(home, { recursive: true, force: true }); };
   setTimeout(() => { console.log('FAIL it took too long\n' + w.log.slice(-2500)); clean(); process.exit(2); }, 60000).unref();
+  // A switch of the page: the Mac's only says it (mac/preload-control.js), and its state comes by itself.
+  const ask = (name, v) => (MAC ? w.event({ e: 'page', id: w.id, m: JSON.stringify(['send', name, [v]]) }) : w.call(name, v));
   const state = async () => (await w.call('getState')).net.relay;
   // The phone: on this computer's own port, or through the relay (a door of its own here that leads there).
   const phone = (port) => new Promise((ok, no) => {
@@ -46,7 +48,7 @@ const step = async (what, fn) => { const at = Date.now(); try { const x = await 
     await w.up();
     if (several) await step('several devices have none, as today', async () => {
       if (await state() !== undefined) throw new Error(JSON.stringify(await state()));
-      await w.call('setNet', { relay: { addr: `127.0.0.1:${at}`, key: KEY } });
+      await ask('setNet', { relay: { addr: `127.0.0.1:${at}`, key: KEY } });
       await sleep(300);
       if (await state() !== undefined) throw new Error('it started');
     });
@@ -60,11 +62,11 @@ const step = async (what, fn) => { const at = Date.now(); try { const x = await 
         p.s.close();
       });
       await step('a wrong key is said', async () => {
-        await w.call('setNet', { relay: { addr: ` 127.0.0.1:${at} `, key: 'wrong' } });
+        await ask('setNet', { relay: { addr: ` 127.0.0.1:${at} `, key: 'wrong' } });
         await until('said', async () => (await state()).error === 'The relay’s key is wrong');
       });
       await step('the right one', async () => {
-        await w.call('setNet', { relay: { addr: `127.0.0.1:${at}`, key: KEY } });
+        await ask('setNet', { relay: { addr: `127.0.0.1:${at}`, key: KEY } });
         const s = await until('ready', async () => { const s = await state(); return s.state === 'ready' && s; });
         if (s.addr !== `127.0.0.1:${at}` || s.key !== 'akey' || s.error) throw new Error(JSON.stringify(s));
         await sleep(1500); // the phone that just went
@@ -76,16 +78,16 @@ const step = async (what, fn) => { const at = Date.now(); try { const x = await 
       });
       await step('a phone away from here comes through it', async () => {
         const p = await phone(await join(told.id, told.key));
-        const s = await until('in', async () => { const s = (await w.call('getState')).link; return s.state === 'connected' && s; });
+        const s = await until('in', async () => { const s = await w.call('getState'); return MAC ? s.client && s.client.id === ID && { macName: s.client.name } : s.link.state === 'connected' && s.link; });
         p.s.send(JSON.stringify({ t: 'ping', ts: 5 }));
         await until('an answer', () => p.heard.find((m) => m.t === 'pong' && m.ts === 5));
         p.s.close();
         return s.macName;
       });
       await step('off: nobody’s there any more', async () => {
-        await w.call('setNet', { relay: { addr: '', key: '' } });
-        const s = await state();
-        if (s.state !== 'off' || s.addr) throw new Error(JSON.stringify(s));
+        await ask('setNet', { relay: { addr: '', key: '' } });
+        const s = await until('off', async () => { const s = await state(); return s.state === 'off' && s; });
+        if (s.addr) throw new Error(JSON.stringify(s));
         await sleep(200);
         await phone(door.address().port).then(() => { throw new Error('it came in'); }, () => {});
       });

@@ -236,6 +236,10 @@ std::optional<std::vector<Call>> asked(const std::string &name, const Json &a, c
   if (name == "setWakeOnLan") return one("setWake", js::truthy(a));
   if (name == "setLayoutCell") return a.kind() == Json::Object ? L{Call{"setLayoutCell", a["id"], a["x"], a["y"]}} : L{};
   if (name == "moveOnMap" && a.kind() == Json::Object) return L{Call{"moveOnMap", a["id"], a["x"], a["y"], a["snap"]}};
+  // More than one value, which its preload sends as one object.
+  if (name == "setConsent") return a.kind() == Json::Object ? L{Call{"setConsent", a["id"], a["feature"], a["dir"], a["on"]}} : L{};
+  if (name == "setCell") return a.kind() == Json::Object ? L{Call{"setCell", a["from"], a["to"], a["feature"], a["on"]}} : L{};
+  if (name == "unlocker") return a.kind() == Json::Object ? L{Call{"unlocker", a["op"], a["arg"]}} : L{};
   if (name == "refreshDiscovery") return one("refreshFound");
   // The system
   if (name == "allowPermission") return paneOf(a.s()) ? one("mac:access", a) : L{};

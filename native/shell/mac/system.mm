@@ -7,6 +7,7 @@
 #import <IOKit/ps/IOPowerSources.h>
 #import <IOKit/pwr_mgt/IOPMLib.h>
 #import <QuickLookThumbnailing/QuickLookThumbnailing.h>
+#import <ScreenCaptureKit/ScreenCaptureKit.h>
 #import <ServiceManagement/ServiceManagement.h>
 #import <UniformTypeIdentifiers/UniformTypeIdentifiers.h>
 #import <UserNotifications/UserNotifications.h>
@@ -81,6 +82,7 @@ template <class T> struct CF {
   explicit operator bool() const { return v; }
 };
 using Image = CF<CGImageRef>;
+using Shots = std::vector<std::shared_ptr<Image>>;
 
 Image decoded(NSData *d) {
   if (!d.length) return {};
@@ -105,9 +107,10 @@ CF<CGContextRef> canvas(CGImageRef like, size_t w, size_t h) {
 }
 
 // It never keeps the bytes of a picture longer than it takes to answer.
-Json image(const Json &m) {
+Json image(const Json &m, CGImageRef shot = nullptr) {
   Image p;
-  if (m["raw"]) {
+  if (shot) p = CGImageRetain(shot);
+  else if (m["raw"]) {
     NSData *b = un64(m["raw"].s());
     const int w = m["w"].i(), h = m["h"].i();
     if (w < 1 || h < 1 || b.length < size_t(w) * size_t(h) * 4) return {};
@@ -308,6 +311,8 @@ struct System::Data {
   std::string shown, look;
   bool soon = false;
   std::shared_ptr<bool> alive = std::make_shared<bool>(true);
+  Shots shots; // pictures of the displays, until off
+  int shotN = 0;
 
   explicit Data(Shell &s) : shell(s) {}
 
@@ -329,6 +334,58 @@ struct System::Data {
   }
 
   // ---- displays, theme ----
+
+  // A picture of each display, kept for `image`. None without Screen Recording: who asks for that is the page's own matter.
+  void shoot(const Json id) {
+    const int n = ++shotN;
+    shots.clear();
+    Json none = Json::List{};
+    std::vector<CGDirectDisplayID> ids;
+    for (NSScreen *s in NSScreen.screens) ids.push_back([s.deviceDescription[@"NSScreenNumber"] unsignedIntValue]), none.push(Json{{"w", 0}, {"h", 0}});
+    Shell *s = &shell;
+    if (!CGPreflightScreenCaptureAccess()) {
+      if (id && s->engine) s->engine->result(id, none);
+      return;
+    }
+    const std::weak_ptr<bool> w = alive;
+    const auto all = std::make_shared<Shots>(ids.size());
+    void (^done)(void) = ^{
+      Shell::post([this, s, w, n, id, all] {
+        if (w.expired() || !s->engine) return;
+        Json l = Json::List{};
+        for (const auto &x : *all) l.push(Json{{"w", x ? int(CGImageGetWidth(x->v)) : 0}, {"h", x ? int(CGImageGetHeight(x->v)) : 0}});
+        if (n == shotN) shots = *all;
+        if (id) s->engine->result(id, l);
+      });
+    };
+    if (@available(macOS 14.0, *)) {
+      [SCShareableContent getShareableContentExcludingDesktopWindows:NO onScreenWindowsOnly:YES completionHandler:^(SCShareableContent *c, NSError *) {
+        dispatch_group_t g = dispatch_group_create();
+        for (SCDisplay *d in c.displays) {
+          const auto at = std::find(ids.begin(), ids.end(), d.displayID);
+          if (at == ids.end()) continue;
+          const size_t k = size_t(at - ids.begin());
+          SCContentFilter *f = [[SCContentFilter alloc] initWithDisplay:d excludingWindows:@[]];
+          SCStreamConfiguration *how = [SCStreamConfiguration new];
+          how.width = size_t(lround(NSWidth(f.contentRect) * f.pointPixelScale)), how.height = size_t(lround(NSHeight(f.contentRect) * f.pointPixelScale));
+          how.showsCursor = NO;
+          dispatch_group_enter(g);
+          [SCScreenshotManager captureImageWithFilter:f configuration:how completionHandler:^(CGImageRef i, NSError *) {
+            if (i) (*all)[k] = std::make_shared<Image>(CGImageRetain(i)); // each has its own place
+            dispatch_group_leave(g);
+          }];
+        }
+        dispatch_group_notify(g, dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), done);
+      }];
+      return;
+    }
+    // Before macOS 14. By its name: newer SDKs no longer have it.
+    dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
+      const auto take = reinterpret_cast<CGImageRef (*)(CGDirectDisplayID)>(dlsym(RTLD_DEFAULT, "CGDisplayCreateImage"));
+      for (size_t k = 0; take && k < ids.size(); k++) if (CGImageRef i = take(ids[k])) (*all)[k] = std::make_shared<Image>(i);
+      done();
+    });
+  }
 
   static Json displays() {
     Json all = Json::List{};
@@ -797,7 +854,15 @@ bool System::on(const std::string &op, const Json &m, Json &out, bool &answered)
     const CGPoint p = CGEventGetLocation(e.v);
     out = Json{{"x", int(floor(p.x))}, {"y", int(floor(p.y))}};
   } else if (op == "clip") out = Data::clip(m);
-  else if (op == "image") out = image(m);
+  else if (op == "shots") {
+    if (m["off"].yes()) d.shots.clear(), d.shotN++;
+    else answered = true, d.shoot(m["i"]);
+  } else if (op == "image" && m["shot"]) { // a whole screen: away from here
+    const size_t n = size_t(m["shot"].i() - 1);
+    if (n >= d.shots.size() || !d.shots[n]) return true;
+    answered = true;
+    d.away(m["i"], [m, p = d.shots[n]](std::string &) { return image(m, p->v); });
+  } else if (op == "image") out = image(m);
   else if (op == "thumb") {
     answered = true;
     const Json id = m["i"], path = m["path"];

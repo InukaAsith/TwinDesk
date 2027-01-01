@@ -61,6 +61,14 @@ public:
   void fenced(const Totals &t); // as far as this, now
   void done(uint32_t es); // that event is through: a move that waited for it goes
 
+  // The crossing itself (kvm.*): with another app that does so too (KvmInput says it beside `il`), each is numbered (`cs`) and goes here
+  // as well as on the session, which waits for the main threads. Whichever comes first counts, each once and in their order: here only
+  // the very next one, a gap is the session's to fill.
+  void crossings(bool on) { crossings_ = on && calls_; }
+  Json cross(Json m); // before it goes on the session
+  bool next(const Json &m) const { return crossings_ && m["cs"].num() == double(crossIn_) + 1; }
+  bool crossed(const Json &m); // came on either: false: it was here already
+
   // A shared controller's states go past all of this, from and to a thread of their own: both may be called on any thread, by the lane's id.
   static void pads(uint32_t id, std::function<void(uint32_t n, std::string state)> on); // called on tdfast's thread; null: no more
   static bool pad(uint32_t id, uint32_t n, const std::string &state); // 12 bytes; false: the lane isn't up
@@ -83,6 +91,8 @@ private:
   double rtt_ = -1;
   const Pulse pulse_ = std::make_shared<std::atomic<int>>(kDown);
   int64_t told_ = 0;
+  bool crossings_ = false;
+  uint32_t crossOut_ = 0, crossIn_ = 0; // this session's
 };
 using LanePtr = std::shared_ptr<Lane>;
 
@@ -157,6 +167,7 @@ public:
     std::function<void(double, double, const std::string &id)> move; // speed applied
     std::function<void(const Json &, const std::string &id)> deliver;
     std::function<double()> speed;
+    std::function<void(const Json &, const std::string &id)> cross; // a kvm.* from its lane, its turn
   };
   explicit LaneMesh(Options o);
   ~LaneMesh();
@@ -167,6 +178,8 @@ public:
   void attach(const std::string &id); // it came up
   void forget(const std::string &id); // it's gone for good
   bool wire(const Json &m, const std::string &id); // input on the session; false: it goes as always
+  Json cross(const std::string &id, const Json &m); // a message for its session: a kvm.* goes on the lane too
+  bool crossed(const std::string &id, const Json &m); // false: this kvm.* has been here
   void take(const std::string &id, uint32_t route);
   void home(const std::string &id);
   void hold(const std::string &id, bool on); // a drag from there starts where the pointer came in

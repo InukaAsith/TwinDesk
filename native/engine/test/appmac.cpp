@@ -1,7 +1,6 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
 // The Mac's settings as the app's parts read them, and back into the Mac's file (appmac.h).
 #include "../appmac.h"
-#include "../settings.h"
 #include <iostream>
 #define CHECK(x) do { if (!(x)) return std::cerr << "appmac, line " << __LINE__ << ": " #x "\n", 1; } while (0)
 
@@ -15,13 +14,22 @@ int main() {
   CHECK(a["pcApps"]["allow"].yes() && a["files"]["receivedFolder"].is("/Users/a/In") && !a["macApps"]["on"].yes());
   const std::string before = s.file().text();
   CHECK(s.save(a).text() == before); // nothing changed, nothing is written differently
-  CHECK(settings::apply(a, "pcScreen", Json{{"mbps", 20}}, false) && settings::apply(a, "macApps", Json{{"on", true}}, false) && settings::apply(a, "kvm", Json{{"mouse", true}}, false));
+  CHECK(mac::Settings::apply(a, "pcScreen", Json{{"mbps", 20}}) && mac::Settings::apply(a, "macApps", Json{{"on", true}}) && mac::Settings::apply(a, "kvm", Json{{"mouse", true}}));
   const Json g = s.save(a);
   CHECK(g["bitrateMbps"].is(20) && g["papps"]["on"].yes() && g["kvm"]["mouse"].yes() && g["macId"].is("M-1") && !g["files"]["reveal"].yes() && g["odd"]["x"].at(1).is(2));
   CHECK(!g.has("pcScreen") && !g.has("macApps") && g["rev"].is(9));
   mac::Settings again;
   const Json b = again.open(g);
   CHECK(b["pcScreen"].text() == a["pcScreen"].text() && b["kvm"].text() == a["kvm"].text());
+  // What's off stays off, and what only the Mac has is there, after a start too.
+  Json h;
+  CHECK(Json::parse(R"({"streamInput":false,"sharing":{"remote":false},"smb":{"connectPc":true,"secret":"s"},"terminal":{"allowPc":true},"kvm":{"scrollSpeed":2.5,"speed":3.75},"unlocker":{"on":true,"keys":{}}})", h));
+  mac::Settings only;
+  Json c = only.open(h);
+  CHECK(c["pcScreen"]["input"].is(false) && c["pcScreen"]["remote"].is(false));
+  CHECK(c["smb"]["connectPc"].yes() && c["smb"]["secret"].is("s") && c["terminal"]["allowPc"].yes() && c["kvm"]["scrollSpeed"].num() == 2.5 && c["kvm"]["speed"].num() == 3.75 && c["unlocker"]["on"].yes());
+  CHECK(!c.has("sharing") && !c["files"].has("dragEdge"));
+  CHECK(mac::Settings::apply(c, "kvm", Json{{"scrollSpeed", 9}}) && !mac::Settings::apply(c, "kvm", Json{{"scrollSpeed", 9}}) && only.save(c)["kvm"]["scrollSpeed"].is(4) && only.file()["smb"]["secret"].is("s"));
   // No file yet.
   mac::Settings none;
   CHECK(none.open(Json())["pcScreen"]["mbps"].is(30) && none.file()["sharing"]["pace"].is("fast"));

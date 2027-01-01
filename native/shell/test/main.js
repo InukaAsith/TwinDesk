@@ -191,7 +191,6 @@ const tests = {
   },
   // What engine/pages.h asks for a plugin's page (shared/plugin-windows.js): its own files, what its plugin streams to it, and nothing else.
   async 'a plugin’s page'() {
-    if (MAC) return;
     const wire = require('../node/wire.js'), http = require('http'), { pathToFileURL } = require('url');
     const dir = fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()), 'td plüg-')), own = path.join(dir, 'its own'), asked = [];
     const png = nativeImage.createFromBitmap(Buffer.alloc(6 * 4 * 4, 200), { width: 6, height: 4 }).toPNG();
@@ -245,7 +244,7 @@ const tests = {
         w.setBounds({ x: 10, y: 10, width: 300, height: 200 });
         await until(async () => (await js('[innerWidth, innerHeight]')).join() === '300,200', 'its new place ' + await js('[innerWidth, innerHeight, document.visibilityState]'));
         w.hide(), w.showInactive();
-        if (process.env.SHOTS) { await sleep(500); cp.spawnSync('import', ['-window', 'root', path.join(process.env.SHOTS, 'within.png')]); }
+        if (process.env.SHOTS) { await sleep(500); const to = path.join(process.env.SHOTS, 'within.png'); MAC ? cp.spawnSync('screencapture', ['-x', to]) : cp.spawnSync('import', ['-window', 'root', to]); }
       }
       w.destroy();
     }
@@ -253,6 +252,29 @@ const tests = {
     main.destroy();
     server.close();
     fs.rmSync(dir, { recursive: true, force: true });
+  },
+  // What the engine asks for plugins and for its Debug tab.
+  async 'the windows, and a picture of each display'() {
+    const wire = require('../node/wire.js'), w = make({ show: true, width: 420, height: 310 }), hid = make();
+    await w.loadFile(path.join(__dirname, 'page.html'));
+    const its = async (x) => (await wire.call('windows', {})).list.find((y) => y.id === x.id);
+    await until(async () => ((await its(w)) || {}).bounds, 'it is told');
+    const now = await its(w);
+    assert.deepStrictEqual([now.shown, now.focusable, now.bounds.width, now.bounds.height, now.min], [true, true, w.getBounds().width, w.getBounds().height, false]);
+    assert.strictEqual((await its(hid)).shown, false);
+    w.destroy(), hid.destroy();
+    await until(async () => !(await wire.call('windows', {})).list.length, 'none left');
+    const all = await wire.call('shots', { off: false });
+    if (process.platform === 'linux' && !all.length) return; // Wayland
+    assert.strictEqual(all.length, screen.getAllDisplays().length);
+    console.log(`pictures of the displays: ${all.map((x) => `${x.w}x${x.h}`).join(' ')}`);
+    if (all[0].w) {
+      assert.deepStrictEqual(await wire.call('image', { shot: 1, ops: [], out: 'size' }), { w: all[0].w, h: all[0].h });
+      const png = Buffer.from(await wire.call('image', { shot: 1, ops: [{ crop: [0, 0, 40, 20] }], out: 'png' }), 'base64');
+      assert.deepStrictEqual(nativeImage.createFromBuffer(png).getSize(), { width: 40, height: 20 });
+    }
+    wire.send('shots', { off: true });
+    assert.ok(!(await wire.call('image', { shot: 1, ops: [], out: 'size' })));
   },
   async 'the clipboard'() {
     clipboard.writeText('héllo\n"x"');

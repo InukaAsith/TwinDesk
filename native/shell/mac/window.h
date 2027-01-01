@@ -4,9 +4,27 @@
 #include "shell.h"
 #import <WebKit/WebKit.h>
 
-@class TDPage, TDWeb;
+@class TDPage, TDStream, TDWeb;
 
 namespace td {
+
+// A page that's shut in: plugin.mm.
+class Plugin {
+public:
+  Plugin(WKWebViewConfiguration *on, const std::string &cache, const Json &o); // o: partition, root (its folder's address), stream
+  ~Plugin();
+  Plugin(const Plugin &) = delete;
+  void ready(std::function<void()> fn); // once what it may load is known
+  void shut(WKWebView *v);              // nothing else from here on
+  NSData *page(NSURL *u) const;         // what to show in the place of that file; nil: the file
+
+private:
+  const std::string stream_;
+  TDStream *serves_ = nil;
+  WKContentRuleList *filter_ = nil;
+  std::function<void()> then_;
+  const std::shared_ptr<Plugin *> me_ = std::make_shared<Plugin *>(this);
+};
 
 class Window {
 public:
@@ -17,13 +35,16 @@ public:
   void on(const std::string &op, const Json &m, Json &out);
   NSWindow *ns() const { return win_; }
   int id() const { return id_; }
+  Json told() const; // {id, shown, focusable, bounds, focused, min, …}
+  bool has(NSResponder *r) const; // what has the keyboard is this page, not one that lies over it
+  std::vector<int> inside; // pages that lie over ours
 
   // What TDPage hears, the window's and the page's delegate.
   void state();
   void message(const std::string &s);
   void load(const char *at, const std::string &why = "");
   bool goes(WKNavigationAction *a); // whether the page may go there
-  void committed() { own_ = false; }
+  void committed();
   void event(const char *e, Json m = Json());
   void files(NSArray<NSURL *> *l); // their paths, before the page has them
   void js(const std::string &code);
@@ -42,6 +63,8 @@ public:
 
 private:
   void set(const std::string &k, const Json &v);
+  void place(const Json &b);
+  void open(NSURL *u);
   void show(bool on, bool focus);
   void level(bool on, const std::string &name);
   void limits();
@@ -61,11 +84,14 @@ private:
   NSVisualEffectView *glass_ = nil;
   bool transparent_, framed_, inset_, resizable_, focusable_, contentSize_, plugin_, larger_, firstMouse_;
   bool shown_ = false, own_ = false, keys_ = false, turning_ = false, wantFull_ = false, asked_ = false, effect_ = false;
-  int parent_ = 0;
+  int parent_ = 0, within_ = 0; // within: the window it lies in, over the page there
+  std::unique_ptr<Plugin> shut_;
+  std::function<void()> first_; // an empty page goes before the real one: what comes after it
   double aspect_ = 0, aspectW_ = 0, aspectH_ = 0;
   bool wide_ = false, sizing_ = false; // a resize under way, by the width
   double minW_, minH_, maxW_, maxH_;
   std::string last_; // the state the engine knows
+  Json now_;
   int keyN_ = 0;
   std::map<int, NSEvent *> held_; // keys the engine is asked about
 };

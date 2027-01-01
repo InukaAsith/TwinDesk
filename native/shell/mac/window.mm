@@ -2,6 +2,7 @@
 #include "window.h"
 #include "keys.h"
 #include <CommonCrypto/CommonDigest.h>
+#include <algorithm>
 #include <objc/message.h>
 
 using td::Json;
@@ -185,7 +186,7 @@ void watch() {
     Window *w = static_cast<TDPage *>(d).of;
     if (!w) return e;
     if (e.type != NSEventTypeKeyDown && e.type != NSEventTypeKeyUp && e.type != NSEventTypeFlagsChanged) return w->pressed = e, e;
-    return !gAgain && w->key(e) ? nil : e;
+    return !gAgain && w->has(e.window.firstResponder) && w->key(e) ? nil : e;
   }];
 }
 
@@ -203,6 +204,7 @@ Window::Window(Shell &s, const Json &o) : shell_(s), id_(o["id"].i()), token_(o[
   transparent_ = bool(o["transparent"]), framed_ = bool(o["frame"]), inset_ = framed_ && style == "hiddenInset", resizable_ = bool(o["resizable"]), focusable_ = bool(o["focusable"]);
   contentSize_ = bool(o["contentSize"]), plugin_ = o["partition"].s().rfind("plugin-", 0) == 0, larger_ = bool(o["larger"]), firstMouse_ = bool(o["firstMouse"]);
   minW_ = o["min"].at(0).num(), minH_ = o["min"].at(1).num(), maxW_ = o["max"].at(0).num(), maxH_ = o["max"].at(1).num();
+  if (Window *over = o["within"].i() ? shell_.window(o["within"]) : nullptr) within_ = over->id_;
   const bool drawn = !framed_ || style == "hidden" || inset_, panel = type == "panel"; // drawn: the page has the title bar's place too
 
   // Titled also without a frame, as Electron's: round corners, a shadow, full screen.
@@ -245,7 +247,7 @@ Window::Window(Shell &s, const Json &o) : shell_(s), id_(o["id"].i()), token_(o[
   c.preferences.javaScriptCanOpenWindowsAutomatically = YES; // asked of the engine, never opened here
   [c.preferences setValue:@YES forKey:@"allowFileAccessFromFileURLs"]; // Electron's file: pages read their folder
   if (getenv("TWINDESK_SHELL_LOG")) [c.preferences setValue:@YES forKey:@"developerExtrasEnabled"];
-  if (@available(macOS 12.3, *)) c.preferences.elementFullscreenEnabled = YES;
+  if (@available(macOS 12.3, *)) c.preferences.elementFullscreenEnabled = !plugin_ || (o["full"].yes() && !within_);
   if (!o["throttle"]) { // sound, a phone's picture: goes on behind other windows and with none open
     if (@available(macOS 14.0, *)) c.preferences.inactiveSchedulingPolicy = WKInactiveSchedulingPolicyNone;
     tell(c.preferences, "_setHiddenPageDOMTimerThrottlingEnabled:", 0);
@@ -254,6 +256,7 @@ Window::Window(Shell &s, const Json &o) : shell_(s), id_(o["id"].i()), token_(o[
   [c.userContentController addScriptMessageHandler:page_ name:@"td"];
   [c.userContentController addUserScript:[[WKUserScript alloc] initWithSource:td::ns(o["script"].s()) injectionTime:WKUserScriptInjectionTimeAtDocumentStart forMainFrameOnly:YES]];
 
+  if (!o["root"].s().empty()) shut_ = std::make_unique<Plugin>(c, shell_.dataDir, o);
   TDBack *back = [[TDBack alloc] initWithFrame:[win_ contentRectForFrameRect:win_.frame]];
   win_.contentView = back;
   web_ = [[TDWeb alloc] initWithFrame:back.bounds configuration:c];
@@ -269,12 +272,22 @@ Window::Window(Shell &s, const Json &o) : shell_(s), id_(o["id"].i()), token_(o[
   win_.initialFirstResponder = web_;
   [win_ makeFirstResponder:web_];
   effect_ = o["effect"].s() == "active";
+  if (Window *over = within_ ? shell_.window(within_) : nullptr) { // over the page of another: this window never shows
+    over->inside.push_back(id_);
+    web_.hidden = YES;
+    web_.autoresizingMask = NSViewMinYMargin | NSViewMaxXMargin;
+    [over->ns().contentView addSubview:web_];
+    place(o);
+    return;
+  }
   if (const std::string &v = o["vibrancy"].s(); !v.empty()) vibrancy(v);
   if (o["parent"]) set("parent", o["parent"]);
   buttons();
 }
 
 Window::~Window() {
+  for (const int n : std::exchange(inside, {})) shell_.drop(n); // they go with it
+  if (Window *in = within_ ? shell_.window(within_) : nullptr) in->inside.erase(std::remove(in->inside.begin(), in->inside.end(), id_), in->inside.end());
   page_.of = nullptr, web_.of = nullptr;
   [web_ removeObserver:page_ forKeyPath:@"title"];
   web_.navigationDelegate = nil, web_.UIDelegate = nil;
@@ -292,6 +305,42 @@ Window::~Window() {
 
 // ---- the page ----
 
+bool Window::has(NSResponder *r) const { return inside.empty() || ![r isKindOfClass:NSView.class] || [static_cast<NSView *>(r) isDescendantOf:web_]; }
+
+// An empty file of ours.
+static NSURL *nothing() {
+  static NSURL *const u = [] {
+    NSURL *x = [NSURL fileURLWithPath:[NSTemporaryDirectory() stringByAppendingPathComponent:[NSString stringWithFormat:@"twindesk-%@.html", NSUUID.UUID.UUIDString]]];
+    [@"<!doctype html>" writeToURL:x atomically:YES encoding:NSUTF8StringEncoding error:nil];
+    return x;
+  }();
+  return u;
+}
+
+void Window::open(NSURL *u) {
+  NSURL *all = [NSURL fileURLWithPath:@"/" isDirectory:YES];
+  NSData *page = shut_ ? shut_->page(u) : nil;
+  own_ = true;
+  if (!page) {
+    first_ = nullptr;
+    if (shut_) shut_->shut(web_);
+    if (u.fileURL) [web_ loadFileURL:u allowingReadAccessToURL:all];
+    else [web_ loadRequest:[NSURLRequest requestWithURL:u]];
+    return;
+  }
+  // A page from memory may read files only where one from a file was before it.
+  first_ = [this, u, page] {
+    own_ = true;
+    shut_->shut(web_);
+    [web_ loadData:page MIMEType:@"text/html" characterEncodingName:@"utf-8" baseURL:u];
+  };
+  [web_.configuration.userContentController removeAllContentRuleLists];
+  [web_ loadFileURL:nothing() allowingReadAccessToURL:all];
+}
+void Window::committed() {
+  if (!first_) own_ = false;
+}
+
 void Window::event(const char *e, Json m) {
   if (!shell_.engine) return;
   Json x{{"e", e}, {"id", id_}};
@@ -300,10 +349,12 @@ void Window::event(const char *e, Json m) {
 }
 
 void Window::message(const std::string &s) {
+  if (first_) return; // the empty one before it
   if (s.compare(0, token_.size(), token_) != 0) return; // not from bridge.js
   const std::string m = s.substr(token_.size());
   // The window's own: at once, while the button is down.
   if (m == "[\"move\"]") {
+    if (within_) return;
     if ((NSEvent.pressedMouseButtons & 1) && pressed && win_.movable) [win_ performWindowDragWithEvent:pressed];
     return;
   }
@@ -311,6 +362,10 @@ void Window::message(const std::string &s) {
 }
 
 void Window::load(const char *at, const std::string &why) {
+  if (first_) {
+    if (std::string("done") == at || !why.empty()) std::exchange(first_, nullptr)();
+    return;
+  }
   if (!why.empty()) {
     if (own_ && web_.loading) return; // the one before it, ended by a newer load
     own_ = false;
@@ -428,12 +483,11 @@ void Window::on(const std::string &op, const Json &m, Json &out) {
   if (op == "win.js") js(m["code"].s());
   else if (op == "win.set") set(m["k"].s(), m["v"]);
   else if (op == "win.load") {
-    own_ = true;
     NSString *s = td::ns(m["url"].s());
     NSURL *u = [NSURL URLWithString:s];
     if (!u) return load("fail", "not an address: " + m["url"].s());
-    if (u.fileURL) [web_ loadFileURL:u allowingReadAccessToURL:[NSURL fileURLWithPath:@"/" isDirectory:YES]];
-    else [web_ loadRequest:[NSURLRequest requestWithURL:u]];
+    if (shut_) shut_->ready([this, u] { open(u); });
+    else open(u);
   } else if (op == "win.reload") [web_ reloadFromOrigin];
   else if (op == "win.eval") eval(m);
   else if (op == "win.css") {
@@ -455,6 +509,8 @@ void Window::on(const std::string &op, const Json &m, Json &out) {
     Any i = reinterpret_cast<Any (*)(Any, SEL)>(objc_msgSend)(web_, inspector);
     if ([i respondsToSelector:show]) reinterpret_cast<void (*)(Any, SEL)>(objc_msgSend)(i, show);
   } else if (op == "win.show") show(bool(m["on"]), bool(m["focus"]));
+  else if (op == "win.focus" && within_) [web_.window makeFirstResponder:web_];
+  else if (within_ && (op == "win.blur" || op == "win.raise")) {}
   else if (op == "win.focus") {
     [NSApp activateIgnoringOtherApps:YES];
     focusable_ ? [win_ makeKeyAndOrderFront:nil] : [win_ orderFrontRegardless];
@@ -478,7 +534,18 @@ void Window::on(const std::string &op, const Json &m, Json &out) {
   }
 }
 
+// In the points of the page it lies over, from its top left.
+void Window::place(const Json &b) {
+  const double w = std::max(1, b["width"].i()), h = std::max(1, b["height"].i());
+  web_.frame = NSMakeRect(b["x"].num(), NSHeight(web_.superview.bounds) - b["y"].num() - h, w, h);
+}
+
 void Window::set(const std::string &k, const Json &v) {
+  if (within_) { // the window it lies in has the rest
+    if (k == "bounds") place(v);
+    else if (k == "keys") keys_ = bool(v);
+    return;
+  }
   if (k == "bounds") {
     if (!(win_.styleMask & NSWindowStyleMaskFullScreen) && !turning_) [win_ setFrame:frame(v["x"].num(), v["y"].num(), std::max(1, v["width"].i()), std::max(1, v["height"].i())) display:YES];
   } else if (k == "title") win_.title = td::ns(v.s()), buttons();
@@ -617,6 +684,11 @@ NSSize Window::resizing(NSSize to) {
 }
 
 void Window::show(bool on, bool focus) {
+  if (within_) {
+    web_.hidden = !on;
+    if (on && focus) [web_.window makeFirstResponder:web_];
+    return;
+  }
   if (!on) {
     shown_ = false, last_.clear();
     [win_.parentWindow removeChildWindow:win_];
@@ -637,8 +709,14 @@ bool Window::zoomed() const {
   return NSEqualRects(win_.frame, win_.screen.visibleFrame);
 }
 
+Json Window::told() const {
+  Json m = now_ ? now_ : Json{{"id", id_}};
+  m.set("shown", shown_), m.set("focusable", focusable_);
+  return m;
+}
+
 void Window::state() {
-  if (!shown_ || turning_) return;
+  if (within_ || !shown_ || turning_) return;
   const NSRect f = win_.frame, in = [win_ contentRectForFrameRect:f];
   const bool is = win_.styleMask & NSWindowStyleMaskFullScreen;
   const Json m{{"e", "state"}, {"id", id_}, {"bounds", json(f)},
@@ -646,7 +724,7 @@ void Window::state() {
                {"focused", bool(win_.keyWindow)}, {"max", !is && zoomed()}, {"min", bool(win_.miniaturized)}, {"full", is}};
   std::string s = m.text();
   if (s == last_ || !shell_.engine) return;
-  last_ = std::move(s);
+  last_ = std::move(s), now_ = m;
   shell_.event(m);
 }
 
