@@ -18,6 +18,11 @@ What's left, in this order:
 3. "native" goes out of the names: folders, workflows, programs.
 4. It becomes `main`, once the owner says so.
 
+**Step 3 is prepared on `old-js-away`** (not merged): the 1,073 files of `docs/unused-code.txt` are gone; `tools/old-app.js` puts them back in the jobs that compare. The app's own tests
+(`app-linux`, most of `app-mac`) and the package run without them. To do, in this order: `native-all` green → push it as `old-app` too → merge `old-js-away` → a full run and the packages.
+Here, without the helpers built, eight `app-*.js` gave the same with the files and without. Still written for Electron only, to be redone with the packages that are missing: the AppImage and the other
+parts of `linux/installer/build.js` and `windows/installer/build.js` beside `release`, `mac/build-app.sh`, `flake.nix`, `nix/`, the AUR package, `linux/fullkvm/install.sh`.
+
 ## Where it stands
 
 Steps 1 to 9 and the page test, on GitHub's Mac (`f354975d`): engine, pages and two Macs [green](https://github.com/InukaAsith/TwinDesk/actions/runs/53138266516); the package and the viewer on Apple's chips [green](https://github.com/InukaAsith/TwinDesk/actions/runs/53138266534), the viewer on

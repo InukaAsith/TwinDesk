@@ -20,6 +20,7 @@ jobs:
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
+      - run: node tools/old-app.js # what the tests compare with
       - name: Xcode
         run: |
           sudo xcode-select -s "$(bash ios/xcode.sh)"; xcodebuild -version; sw_vers -productVersion
