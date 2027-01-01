@@ -106,6 +106,7 @@
 #include <iostream>
 #include <sstream>
 #ifdef _WIN32
+#include "windows/console.h"
 #include "windows/text.h"
 #endif
 
@@ -5438,6 +5439,9 @@ private:
 int start(const std::vector<std::string> &args) {
   // A plugin's script runs in this program too, started again (plugrun.h), and so do the AI bridge and the command line.
   if (const char *node = std::getenv("ELECTRON_RUN_AS_NODE"); node && std::string(node) == "1") return td::plug::runFile(args);
+#ifdef _WIN32
+  leaveConsole();
+#endif
   if (!args.empty() && args[0] == "plugin") return td::plug::runScript();
   const std::string from = Watchdog::cameFrom(); // the stuck one before is gone
   std::string app;

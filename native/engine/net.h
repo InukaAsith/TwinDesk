@@ -5,6 +5,7 @@
 #include <cerrno>
 #include <cstdint>
 #include <cstring>
+#include <memory>
 #ifdef _WIN32
 #ifndef NOMINMAX
 #define NOMINMAX
@@ -34,6 +35,14 @@ using ssize_t = SSIZE_T;
 #endif
 
 namespace td::net {
+
+// What a thread reads the network into: static thread_local const Room b. Made when the thread first reads; as an array of its own
+// every thread of ours carried it, also those that never do.
+struct Room {
+  static constexpr size_t size = 65536;
+  const std::unique_ptr<char[]> at{new char[size]};
+  operator char *() const { return at.get(); }
+};
 
 #ifdef _WIN32
 

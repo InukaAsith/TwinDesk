@@ -160,7 +160,7 @@ void work(const std::shared_ptr<Program::State> &s, const std::vector<std::strin
     HANDLE give[3] = {};
     size_t gives = 0;
     for (const HANDLE h : {in, pipe[0], pipe[1]}) if (h) give[gives++] = h;
-    const DWORD window = same[0] || same[1] || same[2] ? 0 : CREATE_NO_WINDOW; // in our console, if it's to have it
+    const DWORD window = (same[0] || same[1] || same[2]) && GetConsoleCP() ? 0 : CREATE_NO_WINDOW; // in our console, if it's to have it and we have one
     SIZE_T size = 0;
     InitializeProcThreadAttributeList(nullptr, 1, 0, &size);
     std::vector<char> room(size);
