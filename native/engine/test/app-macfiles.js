@@ -150,7 +150,8 @@ async function pair(multi, port) {
   await step(what + 'no folder set: into Downloads', async () => {
     const p = file(`nowhere ${port}.txt`), to = path.join(os.homedir(), 'Downloads', path.basename(p));
     made.push(to);
-    await b.call('resetDropFolder');
+    b.event({ e: 'page', id: b.id, m: JSON.stringify(['send', 'resetDropFolder', []]) }); // as the page does
+    await until('no folder', () => !(JSON.parse(fs.readFileSync(path.join(b.data, 'settings.json'), 'utf8')).files || {}).receivedFolder);
     b.front('org.macshare.mac');
     await flick(p);
     await until('there', () => same(to, p));
