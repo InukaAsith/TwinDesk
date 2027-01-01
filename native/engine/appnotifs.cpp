@@ -125,7 +125,11 @@ AppNotifs::AppNotifs(AppPart part, Board &board, std::function<void(const Json &
   h.note = [this](int id, const Json &n) { return show(id, n), false; };
   h.unnote = [this](int id) { close(id); };
   p_.helper.onReady.push_back([this, alive = std::weak_ptr<bool>(alive_)] { if (alive.lock()) all_->watchAgain(); });
-  p_.helper.onEvent.push_back([this, alive = std::weak_ptr<bool>(alive_)](const std::string &name, const Json &m) { if (alive.lock() && name == "notif") all_->local(m); });
+  p_.helper.onEvent.push_back([this, alive = std::weak_ptr<bool>(alive_)](const std::string &name, const Json &m) {
+    if (!alive.lock()) return;
+    if (name == "notif") all_->local(m);
+    else if (kOs == Notifs::Mac && name == "notifState") all_->readable(m["state"].is("ok")); // Full Disk Access, given or taken away since
+  });
 #endif
   all_ = std::make_unique<Notifs>(p_.loop, kOs, !p_.peers, "", std::move(h), pop_.get(), codes_);
 }

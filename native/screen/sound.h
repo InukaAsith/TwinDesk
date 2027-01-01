@@ -112,7 +112,7 @@ public:
   // program whose sound is left out). Its failing comes through `failed`, on any thread.
   using Got = std::function<void(const float *stereo, size_t frames)>;
   virtual std::unique_ptr<SoundStream> capture(const std::string &what, Got got, std::function<void(const std::string &why)> failed) = 0;
-  // The microphone (Audio › Microphone), where tdsound has it itself: Linux (linux/mic.cpp).
+  // The microphone (Audio › Microphone), where tdsound has it itself: Linux and the Mac (linux/mic.cpp).
   virtual std::vector<Speaker> outputs() { return speakers(); } // TwinDesk's own too
   virtual std::vector<Speaker> microphones() { return {}; }
   // at: when the first of them was heard or, of a speaker, sounds (soundClock).

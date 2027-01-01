@@ -1,6 +1,10 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
 #include "apprezume.h"
 #include "appandroid.h"
+#ifdef __APPLE__
+#include "appmachelper.h"
+#endif
+#include "js.h"
 #include "places.h"
 #include <regex>
 
@@ -10,10 +14,10 @@ namespace {
 using S = std::string;
 #ifdef _WIN32
 constexpr bool kWin = true;
-constexpr const char *kOs = "win32";
+constexpr const char *kOs = "win";
 #elif defined(__APPLE__)
 constexpr bool kWin = false;
-constexpr const char *kOs = "darwin";
+constexpr const char *kOs = "mac";
 #else
 constexpr bool kWin = false;
 constexpr const char *kOs = "linux";
@@ -76,6 +80,7 @@ void AppReZume::start() {
   front::Front::Hooks f;
   if (kWin || h_.x11) f.request = [this](const char *cmd, Json args, int ms, std::function<void(const S &, const Json &)> done) { ms ? p_.helper.request(cmd, std::move(args), std::move(done), ms) : p_.helper.request(cmd, std::move(args), std::move(done)); };
   f.self = h_.self;
+  f.docs = [this] { return js::truthy(p_.settings()["rezume"]["docs"]); }; // the Mac's asks
   front_ = std::make_unique<front::Front>(p_.loop, *disk_, std::move(f));
   tools_ = std::make_unique<host::Tools>(p_.loop);
   media_ = std::make_unique<AppMediaPos>(p_, AppMediaPos::Hooks{kOs, [this](const Mpris::Args &a, int ms, Mpris::Said said) { tools_->run(a, ms, [said = std::move(said)](const S &why, const S &out) { said(why.empty() ? &out : nullptr); }); }});
@@ -191,6 +196,9 @@ void AppReZume::start() {
       on ? h_.wifi("apps", set, {}) : set();
     };
   }
+#ifdef __APPLE__
+  r.watch = mac::frontWatch(p_.helper); // looks only when what's in front changed, not every 1.5 s
+#endif
   rz_ = std::make_unique<ReZume>(p_.loop, std::move(r));
   shelf_->of(rz_.get());
   rz_->apply();

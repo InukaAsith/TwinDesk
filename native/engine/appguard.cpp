@@ -1,5 +1,8 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
 #include "appguard.h"
+#ifdef __APPLE__
+#include "appmacsystem.h"
+#endif
 #include "crypto.h"
 #include "js.h"
 #include "program.h"
@@ -64,6 +67,9 @@ AppGuard::AppGuard(AppPart part, DevLocal &here, Hooks h) : p_(std::move(part)),
     CloseDesktop(d);
     return !ours;
   };
+#endif
+#ifdef __APPLE__
+  g.console = mac::consoleUnlocked;
 #endif
 #ifdef __linux__
   g.session = [this](std::function<void()> reset, std::function<void()> change) {

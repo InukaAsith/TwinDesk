@@ -9,7 +9,13 @@ $cc test/appmacstop.cpp -o out/appmacstop-test -lpthread
 out/appmacstop-test
 $cc test/appmacfiles.cpp appmacfiles.cpp -o out/appmacfiles-test
 node test/appmacfiles.js out/appmacfiles-test
+$cc test/appmacfront.cpp appmacfiles.cpp fclip.cpp -o out/appmacfront-test
+node test/appmacfront.js out/appmacfront-test
 test/mac-drop-wire.sh
+$cc test/appmachelper.cpp appmachelper.cpp helper.cpp child.cpp usbadb.cpp program.cpp places.cpp disk.cpp loop.cpp -o out/appmachelper-test -lcrypto -lpthread
+node test/appmachelper.js out/appmachelper-test
+$cc test/appmacsystem.cpp appmacsystem.cpp -o out/appmacsystem-test
+node test/appmacsystem.js out/appmacsystem-test
 test/mac-drag.sh
 # As many at a time as there are processors: all at once takes more memory than there is.
 cargo build --quiet --release --manifest-path ../tdfast/Cargo.toml # the lane's lines, for kvm-test
