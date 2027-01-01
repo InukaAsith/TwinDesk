@@ -62,3 +62,17 @@ jobs:
         run: |
           o=$(brew --prefix openssl@3)
           CXX="clang++ -I$o/include -L$o/lib -Wno-unused-command-line-argument" native/screen/test/run.sh
+  package:
+    runs-on: macos-latest
+    timeout-minutes: 55
+    steps:
+      - uses: actions/checkout@v4
+      - run: brew install --quiet openssl@3 libpng opus
+        timeout-minutes: 6
+      - run: native/build-app-mac.sh
+        timeout-minutes: 45
+      - run: native/test/app-package-mac.sh "$RUNNER_TEMP/package"
+        timeout-minutes: 3
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: package, path: '${{ runner.temp }}/package' }
