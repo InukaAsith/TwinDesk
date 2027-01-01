@@ -84,7 +84,7 @@ WebHost::WebHost(Loop &loop, Disk &disk, Net *net, WebHub::Places places, Hooks 
     const Json &os = hub_->input.current["os"];
     return os.is("ios") || os.is("ipados") || os.is("mac");
   };
-  i.helper = on_.helper;
+  i.helper = on_.helper, i.multi = on_.multitouch;
   input_ = std::make_unique<RemoteInput>(std::move(i));
   hub_->input.message = [this](const Json &m) {
     if (m["wid"].kind() != Json::Null || !target_) return;

@@ -75,7 +75,7 @@ int main(int, char **argv) { // linux|windows, {udp, standard, ifaces, gateways,
       else if (op == "pure") {
         const auto l = ifacesOf(m["l"]);
         const auto p = ports::of(m["app"]);
-        say(Json::List{"pure", strings(Ifaces::rank(l, m["peer"].s(), m["prefer"].s(), m["def"].s())), Ifaces::defaultOne(m["routes"].s()), Ifaces::choices(l), p.tcp, p.udp, p.one, strings(Ifaces::gateways(set["gateways"].s()))});
+        say(Json::List{"pure", strings(Ifaces::rank(l, m["peer"].s(), m["prefer"].s(), m["def"].s())), strings(Ifaces::rankWindows(l, m["peer"].s())), Ifaces::defaultOne(m["routes"].s()), Ifaces::choices(l), p.tcp, p.udp, p.one, strings(Ifaces::gateways(set["gateways"].s()))});
       }
     });
   }

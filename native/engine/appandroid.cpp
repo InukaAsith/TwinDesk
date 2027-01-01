@@ -129,7 +129,12 @@ struct AppAndroid::Hand : std::enable_shared_from_this<AppAndroid::Hand> {
         });
       });
     };
-    h.finger = [](std::function<void(bool)> done) { done(false); };
+    h.finger = [this](std::function<void(bool)> done) {
+      up([w = weak_from_this(), done = std::move(done)](AppAndroid &a) {
+        const auto said = [in = a.h_.input, w, done](bool ok, const std::string &) { in([w, done, ok] { if (const auto me = w.lock()) done(ok), me->look(); }); };
+        a.finger_ ? a.finger_->open(true, said) : said(false, "");
+      });
+    };
     h.log = [this](const std::string &s) { up([s](AppAndroid &a) { a.p_.log(s); }); };
     kvm = std::make_unique<PhoneKvm>(loop, kOs, false, h);
   }
@@ -404,7 +409,12 @@ AppAndroid::AppAndroid(AppPart part, Hooks h, std::shared_ptr<Shared> shared) : 
   v.tell = [this] { bridge_->views(); }, v.sound = [this] { bridge_->views(); };
   v.waitSerial = [this](int ms, std::function<void(const std::string &)> done) { bridge_->waitSerial(ms, std::move(done)); };
   v.shell = [this](const std::string &serial, const std::string &line, int ms, Adb::Done done) { bridge_->shell(serial, line, ms, std::move(done)); };
-  v.finger = [] { return phonelock::Finger{}; };
+  v.finger = [this] {
+    phonelock::Finger f;
+    if (finger_ && finger_->ready()) f.kind = finger_->kind();
+    f.open = [this](std::function<void(bool, const std::string &)> done) { finger_ ? finger_->open(false, std::move(done)) : done(false, ""); };
+    return f;
+  };
   v.tap = [](int, int) {}, v.power = [](int, bool) {}; // the Mac's
   v.rail = [this](int id, const Json &m) { return rail(id, m); };
   v.ours = [this](int id, const std::string &path) {
@@ -480,7 +490,7 @@ AppAndroid::AppAndroid(AppPart part, Hooks h, std::shared_ptr<Shared> shared) : 
   b.forget = [this] { reset(); };
   b.connect = h_.connect;
   b.wired = [this](const std::string &id) { return h_.wired ? h_.wired(id) : ""; };
-  b.finger = [] { return std::make_pair(false, Json()); };
+  b.finger = [this] { return std::make_pair(finger_ && finger_->ready(), finger_ ? finger_->state() : Json()); };
   full_ = std::make_unique<AndroidFull>(&p_.loop, AndroidFull::Where{(p_.app / "vendor" / "twindesk-android-full.apk").u8string(), (p_.app / ".." / "android" / "dist").u8string(), h_.version, (p_.data / "android").u8string()});
   b.apk = [this](std::function<void(double)> progress, std::function<void(const std::string &, const std::string &)> done) { full_->file(std::move(progress), std::move(done)); };
   b.log = p_.log;
@@ -519,6 +529,20 @@ AppAndroid::AppAndroid(AppPart part, Hooks h, std::shared_ptr<Shared> shared) : 
   std::ifstream f(p_.data / "phone-adb-known.json", std::ios::binary);
   if (Json l; f && Json::parse(std::string{std::istreambuf_iterator<char>(f), {}}, l) && l.kind() == Json::Array) o.known = l;
   bridge_ = std::make_unique<PhoneBridge>(p_.loop, PhoneBridge::of(*adb_), *use_, o, b, hand);
+
+  if (!kWin || h_.self.empty()) return;
+  PhoneKey::Hooks k;
+  k.phone = [this]() -> std::optional<PhoneKey::Phone> {
+    const auto p = p_.peer();
+    if (!p) return {};
+    return PhoneKey::Phone{p->deviceId, p->name, p->address, p->ble, p->android()};
+  };
+  k.send = p_.tell, k.settings = p_.settings, k.self = h_.self;
+  k.keep = [this](const Json &v) { p_.keep("phoneKeys", v); };
+  k.push = [this] { if (bridge_) bridge_->fingerChanged(); };
+  k.prompt = [this] { if (hand_) h_.input([w = std::weak_ptr<Hand>(hand_)] { if (const auto h = w.lock()) h->kvm->home(), h->look(); }); }; // it may want a PIN or a click
+  finger_ = std::make_unique<PhoneKey>(p_.loop, UnlockClient::hello(p_.helper), std::move(k));
+  p_.helper.onReady.push_back([this, still = std::weak_ptr<bool>(alive_)] { if (!still.expired() && finger_) finger_->look(); });
 }
 
 AppAndroid::~AppAndroid() {
@@ -526,6 +550,7 @@ AppAndroid::~AppAndroid() {
   views_->quit();
   code_.reset(), natives_.closeAll();
   *alive_ = false, alive_.reset();
+  finger_.reset();
   full_.reset(), keeps_.reset(); // what it recorded so far is kept
   const auto b = std::move(bridge_);
   views_.reset();
@@ -715,9 +740,11 @@ void AppAndroid::welcome(const AppPeer &p) {
   of_ = phone ? p.deviceId : "";
   if (p.android()) p_.tell(Json{{"t", "phone.apps.list"}});
   bridge_->client(peer(p));
+  if (finger_) finger_->client();
 }
 void AppAndroid::closed() {
   reset(), bridge_->info(Json()), bridge_->adbState(Json());
+  if (finger_) finger_->closed();
   bridge_->closed(std::nullopt), views_->closed(), h_.focus();
 }
 void AppAndroid::transport() {
@@ -727,6 +754,7 @@ void AppAndroid::settings() { bridge_->settings(p_.settings()), views_->settings
 
 void AppAndroid::chose(const Json &p, bool shown) {
   settings();
+  if (p.has("fingerUnlock") && finger_) finger_->changed(), bridge_->fingerChanged();
   if (p.has("input") && shown) bridge_->tellVia();
   if (p.has("input") || p.has("mirror") || p.has("soundVia") || p.has("adbHold")) bridge_->modesChanged();
   if (!shown) return;
@@ -753,6 +781,7 @@ bool AppAndroid::message(const Json &m) {
   const std::string &t = m["t"].s();
   const auto p = p_.peer();
   if (!p || (p->os != "android" && p->os != "ios")) return false;
+  if (finger_ && finger_->message(m)) return true;
   if (t == "phone.info") {
     info(m), bridge_->info(info_);
   } else if (t == "adb.state") {

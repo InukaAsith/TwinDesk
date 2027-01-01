@@ -134,6 +134,7 @@ public:
   void pair(const std::string &code, const std::string &where);
   void paired(); // some other way: AdbQr
   void modesChanged();
+  void fingerChanged() { changed(), tell(); } // what finger() says is another
   void install();
   void relayHold(bool on); // another computer shows this phone's screen through us
   void nudge();            // something else runs adb itself

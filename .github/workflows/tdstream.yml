@@ -313,6 +313,9 @@ jobs:
             $CXX -std=c++17 -O1 -g -Wall -Wextra -Werror -Wno-missing-field-initializers -fsanitize=address,undefined -fno-sanitize-recover=all phonemanage.cpp phoneapps.cpp sysapps.cpp test/phonemanage.cpp -o out/phonemanage-test -lcrypto &&
             node test/phonemanage.js out/phonemanage-test 300 $(($(date +%s) % 1000000)))
           (cd native/engine && mkdir -p out &&
+            $CXX -std=c++17 -O1 -g -Wall -Wextra -Werror -Wno-missing-field-initializers -fsanitize=address,undefined -fno-sanitize-recover=all phonekey.cpp unlockkeys.cpp unlockclient.cpp helper.cpp child.cpp places.cpp disk.cpp netlink.cpp program.cpp loop.cpp test/phonekey.cpp -o out/phonekey-test -lcrypto &&
+            node test/phonekey.js out/phonekey-test 200 $(($(date +%s) % 1000000)))
+          (cd native/engine && mkdir -p out &&
             $CXX -std=c++17 -Wall -Wextra -Werror -Wno-missing-field-initializers -fsyntax-only apprezume.cpp &&
             $CXX -std=c++17 -Wall -Wextra -Werror -Wno-missing-field-initializers -fsyntax-only rzshelf.cpp &&
             $CXX -std=c++17 -O1 -w -c ../ada/ada.cpp -o out/ada-rz.o &&
