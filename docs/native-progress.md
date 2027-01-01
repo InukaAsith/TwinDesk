@@ -548,6 +548,7 @@ the link's line in the log (`LinkStats`, with `TWINDESK_LINK_STATS=1`), and with
 ## Found on the way
 
 - `mac/pcview-renderer.js`: after a session that broke off and came back, "Reconnecting…" stays over the picture until `playing` comes again. The C++ one does the same.
+- `windows-helper` (today's app and ours have the same): a file held at the edge nudged the mouse every 15 ms from the thread that answers the mouse hook. Let go at that moment, each waited for the other: the mouse stood still for a second and the release was lost. And as it moved by 0 px, the file crossed only once it was let go. **Put right** (`DragSource.cs` `Step`, `DropEdge.cs` `Nudge`; 48 of 48 drags on GitHub's Windows, `windows-helper/test/edge-drag.js`).
 - `mac/wired.js`, `mac/mesh/wired.js`: three later fixes of Linux' were missing (a phone without TwinDesk on the cable, a phone hop's relay, the preview app's name). **Put right in today's files.** `windows/wired.js` and `windows/mesh/wired.js` still lack the first two.
 - `mac/mesh/ui-multi.js` `setMapWhole(selected, v)`: the Mac's preload sends one argument of a call, so the switch itself is always lost on the way. The C++ one gets the same and does the same.
 - `devlocal.js`: a ringing that ends by itself leaves its two-minute timer, which can cut the next one short (the C++ one clears it). Stopped after two minutes, the other device isn't told until
@@ -556,7 +557,7 @@ the link's line in the log (`LinkStats`, with `TWINDESK_LINK_STATS=1`), and with
 - `test/ble.js` (as a host, seed 86) and `test/meshserver.js` ("silence", Linux) failed once each beside other work and passed when run again by
   themselves: they come and go. For their owners.
 - `foldershare.js`: a phone that comes back while its folder is still being unmounted (up to 15 s after it went) is told where this computer's folder is, and then that server is
-  closed. Also: a whole disk as the shared folder shows nothing, and a phone that goes in the middle of a file leaves the file manager's request open for good.
+  closed. Also: a whole disk as the shared folder shows nothing (on Windows nothing is shared then: making the folder `C:\` fails), and a phone that goes in the middle of a file leaves the file manager's request open for good.
 - `phonedrive.js`: the Mount page switched off while it's still mounting leaves a volume without a server, which hangs the file manager.
 - `phonenet.js` `dial()`: what comes from a server in the same piece as the phone's OK is lost: `unshift` gives it to a stream that flows with nobody listening. Seen in
   `test/phonenet.js`; servers that speak first (SSH, mail) are the ones hit. The C++ one hands it on.

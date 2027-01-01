@@ -258,8 +258,31 @@ namespace MacShare
             if (isNew) { Show(); looked = false; Console.Error.WriteLine("[drag] strip on the " + side + " edge (" + (stripBack ? "the way back" : "out") + "), " + r.X + "," + r.Y + " " + r.Width + "x" + r.Height); }
             // The pointer got there before the strip, or before the drag began: pressed against the edge it no longer moves,
             // and a drag asks what is under it only when it does.
-            if (r.Contains(p.x, p.y)) Native2.Nudge();
+            if (r.Contains(p.x, p.y)) Nudge(p, side, m);
             if (!isNew && !looked && r.Contains(p.x, p.y)) Look(p);
+        }
+
+        // One pixel along the edge and back, for a moment after the pointer came to rest on the strip. Not when the press began at that
+        // edge: that's a scroll bar or a window's border, and it would tremble.
+        Point rest, beside;
+        int restAt, steppedAt;
+        void Nudge(Native.POINT p, string side, Rectangle m)
+        {
+            bool upright = side == "left" || side == "right";
+            int from = side == "left" ? pressed.x - m.Left : side == "right" ? m.Right - 1 - pressed.x : side == "top" ? pressed.y - m.Top : m.Bottom - 1 - pressed.y;
+            if (from >= 0 && from <= 40) return;
+            int now = Environment.TickCount;
+            Point at = new Point(p.x, p.y);
+            if (at != rest && at != beside)
+            {
+                rest = at;
+                beside = upright ? new Point(p.x, p.y + (p.y + 1 < m.Bottom ? 1 : -1)) : new Point(p.x + (p.x + 1 < m.Right ? 1 : -1), p.y);
+                restAt = now;
+            }
+            else if (now - steppedAt < 40) return;
+            if (now - restAt > 1500 && at == rest) return;
+            steppedAt = now;
+            Native2.Step(at, at == rest ? beside : rest);
         }
 
         // The pointer is on the strip and no drag came: what Windows has there (another window on top of
@@ -300,7 +323,7 @@ namespace MacShare
             pendingAt = new Point(p.x, p.y);
             // Leave the drag loop's callback, then a marked left-up while the pointer is still on
             // the strip: Explorer's drag ends with a (copy) drop here, which does nothing.
-            BeginInvoke((MethodInvoker)delegate { if ((Native.GetAsyncKeyState(0x01) & 0x8000) != 0) Native2.Button(false); });
+            BeginInvoke((MethodInvoker)delegate { if ((Native.GetAsyncKeyState(0x01) & 0x8000) != 0) Native2.Release(); });
             System.Windows.Forms.Timer t = new System.Windows.Forms.Timer();
             t.Interval = 600;
             t.Tick += delegate { t.Stop(); t.Dispose(); if (taken) { taken = false; pending = null; edge.Hold(false); Hide(); Console.Error.WriteLine("[drag] strip: Explorer didn't drop in 600 ms"); } }; // no drop came

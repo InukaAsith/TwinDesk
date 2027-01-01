@@ -47,6 +47,7 @@ struct ShareStats {
   uint8_t codec = 0;
   int width = 0, height = 0; // a window's, which has its own
   const char *how = ""; // Windows: what it's captured with
+  uint64_t failed = 0, newestAt = 0, sentAt = 0; // the Mac: given to the encoder and nothing came; when the newest was captured, and the newest that went
 };
 
 class Share {
