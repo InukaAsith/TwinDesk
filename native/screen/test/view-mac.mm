@@ -1,4 +1,5 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
+#include "../mac/view.mm"
 #include "../mac/sheets.h"
 #include "../screen.h"
 #include <cassert>
@@ -99,6 +100,16 @@ int main() {
     auto decoder = View::make(false,"");
     assert(decoder->how().ms == 0 && decoder->frame(frame.data(),frame.size(),1));
     assert(std::string(decoder->how().decoder) == "VideoToolbox" && decoder->how().ms > 0);
+    if (auto device = MTLCreateSystemDefaultDevice()) {
+      Generated check([CAMetalLayer layer],[device newCommandQueue],kShader);
+      assert(check.ok());
+      view->generate(true);
+      for (int i = 0; i < 3; ++i) {
+        assert(view->frame(frame.data(), frame.size(), i));
+        [NSRunLoop.mainRunLoop runUntilDate:[NSDate dateWithTimeIntervalSinceNow:.04]];
+      }
+      view->generate(false);
+    } else puts("SKIPPED Metal generation needs a Metal device");
     decoder->clear();
     assert(decoder->how().ms == 0);
     for (int k : {1,2}) for (bool dark : {false,true}) shot(k,dark);
