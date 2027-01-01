@@ -6,6 +6,7 @@
 #include "appmac.h"
 #include "deckhost.h"
 #include "appmacpage.h"
+#include "appmacspaces.h"
 #ifdef __APPLE__
 #include "appmacfileswire.h"
 #include "appmacendpoints.h"
@@ -429,6 +430,7 @@ private:
     eh.change = [this] { eachScreens([](Screens &x) { x.findMonitors(); }), push(); };
     eh.moved = [this](const std::string &was, const std::string &now) { retarget(was, Json{{"mode", "mirror"}, {"displayId", now}}); };
     macExtras_ = std::make_unique<mac::ExtraDisplays>(std::move(eh));
+    desktops();
     helper_->onEvent.push_back([this](const std::string &name, const Json &m) { if (name == "displayTerminated") m["slot"].num() > 0 ? macExtras_->gone(m["slot"].i()) : macVirtual_->gone(); });
     helper_->onReady.push_back([this] { permissions(); });
     mac::Dock::Options dock;
@@ -942,6 +944,9 @@ private:
   }
   // Both ways of a session's start: what the other is told of us.
   void came(const Peer &c) {
+#ifdef __APPLE__
+    if (spaces_) spaces_->came(c.deviceId);
+#endif
     if (c.android() && btPhone().empty()) btFrom_ = c.deviceId;
     if (bt_ && c.android() && btPhone() == c.deviceId) bt_->apply();
     if (plays_) plays_->welcome(c);
@@ -949,6 +954,9 @@ private:
     if (phoneOs(c.os)) to(c.deviceId, Json{{"t", "phone.mac"}, {"hotkey", hotkey(settings_["keys"]["hotkey"].s())}}); // its Keyboard page names it
   }
   void left(const std::string &id) {
+#ifdef __APPLE__
+    if (spaces_) spaces_->gone(id);
+#endif
     if (id == btFrom_) btFrom_.clear(), bt_ ? bt_->closed() : void();
     if (plays_) plays_->closed(id);
     if (wake_) wake_->nearby(), wake_->changed();
@@ -1158,6 +1166,7 @@ private:
       if (x != screens_.end()) for (const ScreenDisplay &d : x->second->displays()) if (const ScreenRect px = PcScreen::screenRect(d, false); px.x == r.x && px.y == r.y && px.w == r.w)
         return macInput_->handle(m, {d.x, d.y, d.w, d.h}, id, who(id) && who(id)->os != "mac" && settings_["keys"]["swapCtrlCmd"].yes());
     };
+    if (!ch) s.state = [this, id](Json &m) { if (spaces_ && who(id)) spaces_->state(who(id)->deviceId, m); };
     if (!ch) s.extend = [this, id](PcScreen::Hooks &h) {
       macVirtual_->join(h);
       if (several_) h.extendFree = [this, id] { return extendFree(id); };
@@ -1230,6 +1239,76 @@ private:
     fn(screensOf(id));
     if (several_) for (int ch = 1; ch <= ScreenSet::kMore; ch++) if (Screens *x = streamOf(id, ch)) fn(*x);
   }
+#ifdef __APPLE__
+  // The desktops and displays of this Mac, for who watches it.
+  void desktops() {
+    mac::Spaces::Hooks h;
+    h.request = [this](const char *c, Json a, int ms, spaces::Done fn) { ms ? helper_->request(c, std::move(a), std::move(fn), ms) : helper_->request(c, std::move(a), std::move(fn)); };
+    h.ids = [this] { return ids(); };
+    h.line = [this](const std::string &id) -> std::optional<mac::Spaces::Line> {
+      mac::Spaces::Line l;
+      const auto came = [&l](const auto &c) {
+        if (!c) return;
+        l.ctx = {c, c->ws.get(), c->alt.get(), c->authed, c->released, c->ws && c->ws->ws->open()};
+      };
+      const auto went = [&l](const auto &k, std::shared_ptr<const void> of) { // what it's on stands for it
+        if (const auto s = k.socket()) l.link = {of ? std::move(of) : s, s.get(), nullptr, k.authed(), false, s->open()};
+      };
+      if (several_) {
+        const auto s = mesh_ ? mesh_->hub().find(id) : nullptr;
+        if (!s) return {};
+        if (s->link()) went(*s->link(), s->link());
+        return came(s->ctx()), l.linkUp = s->guest(), l.hostUp = s->hosting(), l;
+      }
+      const SessionPtr c = guest();
+      if (c && c->deviceId == id) return came(c), l.hostUp = true, l;
+      if (c || !link_ || !link_->authed() || !now() || now()->deviceId != id) return {};
+      return went(*link_, nullptr), l.linkUp = true, l;
+    };
+    h.screen = [this](const std::string &id) {
+      const auto x = screens_.find(several_ ? id : "");
+      if (x == screens_.end()) return Json();
+      Json s = x->second->pcScreen().seen();
+      if (s["mode"].is("extend")) s.set("want", macVirtual_->id().empty() ? Json() : Json(macVirtual_->id()));
+      return s;
+    };
+    h.displays = [this] {
+      Json l = Json::List{};
+      const Json more = macExtras_->view();
+      if (!screens_.empty()) for (const ScreenDisplay &d : screens().displays()) {
+        bool made = d.id == macVirtual_->id();
+        for (const Json &e : more.list()) made |= bool(e["displayId"]) && js::str(e["displayId"]) == d.id;
+        l.push(Json{{"id", strtod(d.id.c_str(), nullptr)}, {"label", !d.label.empty() ? d.label : d.internal ? std::string("Built-in display") : "Display " + d.id}, {"primary", d.primary}, {"virtual", made}, {"w", std::round(d.w * d.scale)}, {"h", std::round(d.h * d.scale)}});
+      }
+      return l;
+    };
+    h.held = [this] { return macVirtual_->held("apps-open"); };
+    h.remote = [this] { return settings_["pcScreen"]["remote"].yes(); };
+    h.input = [this] { return settings_["pcScreen"]["input"].yes(); };
+    h.home = [this] {
+      const Json m = kvm_ ? kvm_->seen().view["mode"] : Json();
+      return !m || m.is("home");
+    };
+    h.sharing = [this] { return sharing().mode() != "off"; };
+    h.send = [this](const std::string &id, const Json &m) { to(id, m); };
+    h.locked = mac::consoleLocked;
+    h.change = [this] { push(); };
+    h.again = [this](const std::string &id) { screensOf(id).pcScreen().tellAgain(); };
+    h.mirror = [this](const Json &display, bool start) { // as Mirror does, without the main display
+      Json part = macSettings_.file()["sharing"];
+      part.set("displayId", display), macSettings_.file().set("sharing", part);
+      Json v = macSettings_.file()["virtual"];
+      v.set("enabled", false), macSettings_.file().set("virtual", v), settings_.set("virtual", v);
+      if (settings_["sharing"].kind() == Json::Object) settings_.ref("sharing").set("displayId", display);
+      settings_.ref("pcScreen").set("monitor", js::str(display));
+      save();
+      if (start || sharing().mode() == "extend") sharing().setMode("mirror");
+      else sharing().apply();
+      push();
+    };
+    spaces_ = std::make_unique<mac::Spaces>(loop_, std::move(h), several_);
+  }
+#endif
   // More screens of one computer, each a window of its own: made when the first one starts and kept for the next time.
   void screenSaid(const std::string &id, const Json &m, const void *ws) {
     const bool state = m["t"].is("screen.state"), on = m["on"].yes();
@@ -2041,6 +2120,9 @@ private:
     if (from && t == "kvm.take") takenAt_ = loop_.now(), takenBy_ = id;
     if (from && t == "kvm.home" && x["drag"]["count"] && kvm_->seen().mode == MeshKvm::Driving) box_->expectHome(id); // its files are next
     if (!from || box_->message(x, id, sock) || remote_->message(x, *from)) return;
+#ifdef __APPLE__
+    if (spaces_ && x["t"].s().rfind("screen.", 0) == 0 && !js::truthy(x["ch"]) && spaces_->message(from->deviceId, x, sock)) return;
+#endif
     if (Screens::ours(x)) screenSaid(id, x, sock);
     else if (mic_ && mic_->message(id, x)) {}
     else if (t.rfind("audio.", 0) == 0) { if (Sound *s = sound_ ? sound_.get() : soundAll_->of(id)) s->message(x); }
@@ -3637,6 +3719,9 @@ private:
     if (near_) near_->phones = nullptr, near_->apple = nullptr;
     hub_.reset(), iphone_.reset(), callwin_.reset(), near_.reset(), bleLine_ = nullptr;
     if (local_) local_->shutdown(); // through the helper
+#ifdef __APPLE__
+    spaces_.reset();
+#endif
     if (helper_) helper_->stop();
     fclip_.reset(), fm_.reset(), clip_.reset(), clipAll_.reset(), board_.reset(), loopback_.reset(), local_.reset(), discovery_.reset();
     lane_ = nullptr;
@@ -4184,6 +4269,8 @@ private:
 #ifdef __APPLE__
       macExtras_->apply();
       dockIcons(), pendingLink(), dockLogo();
+      for (const std::string &id : ids()) if (const auto x = screens_.find(several_ ? id : ""); x != screens_.end()) x->second->pcScreen().sendState();
+      if (spaces_) spaces_->sent();
 #endif
       if (loaded_) page("state", shown(now));
       if (pairs_) pairs_->check(); // what changed here is told
@@ -4280,6 +4367,9 @@ private:
       if (guard_) guard_->power(m["what"].s());
       if (wake_) wake_->power(m["what"].s());
       if (m["what"].is("resume") || m["what"].is("unlock-screen")) quiet_->wake(); // every link is looked at now
+#ifdef __APPLE__
+      if (m["what"].is("lock-screen") && spaces_) spaces_->locked();
+#endif
       if (m["what"].is("lock-screen")) screenLocked_ = true, tellPlugins("lock");
       else if (m["what"].is("unlock-screen")) screenLocked_ = false, tellPlugins("unlock");
       else if (m["what"].is("resume")) tellPlugins("resume");
@@ -4991,6 +5081,7 @@ private:
   std::unique_ptr<mac::VirtualDisplay> macVirtual_;
   std::unique_ptr<mac::ExtraDisplays> macExtras_;
   std::unique_ptr<mac::Dock> macDock_;
+  std::unique_ptr<mac::Spaces> spaces_;
   std::vector<std::string> links_; // macshare://…, come before all was up
   bool staleLooked_ = false;
   std::string logo_; // the Dock's
