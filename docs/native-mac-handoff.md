@@ -1,3 +1,55 @@
+# Files and helper (steps 5, 7 and 9's sound, phones and system parts)
+
+Written by session 2 on `native-mac-files`. "Compared" means: the C++ next to today's JavaScript in random scenes. Nobody has tried any of it on a real Mac.
+
+## Step 7: what the Mac's helper is asked
+
+Every command `native/` sends was held against what `mac-helper` answers, and every command today's JavaScript sends against `native/`.
+
+| Command or event | On the Mac |
+|---|---|
+| `frontActivity`, `activeWindow`, `windows`, `icons` | Not asked there. What's in front comes from `frontWatch` (`appmachelper`), what's open in it from `osascript` (`front.cpp`, `mac()`) |
+| `frontFolder`, `clipFiles`, `pasteFiles`, `selectItems` | Not asked there. `appmacfiles` does it: Finder by `osascript`, the pasteboard, then Command+V |
+| `screenStill` | Not asked there (`appflick.cpp`) |
+| `moveTo`, `pen`, `touch` | Never reached: windows of a Mac's own apps use `appmacown.h`, screens and web devices `ViewerInput` |
+| `deckAppOpen`, `deckDesks`, `deckMedia`, `wifiLowLatency`, `a2dp*`, `toast*` | Windows' or Linux' only, not reached |
+| `clipboardWatch`, `clipboardText` | `board_mac.mm` does it in the engine |
+| `audioCapture` | `native/screen/mac/sound.mm` does it in `tdsound` |
+| `displayShotCancel` | Step 6, main's |
+| `usbWatch`, `notifState`, `crossAnim`, `crossingPreviews` | Were missing, joined now |
+
+**For main, not changed:** plugins hear only the events of the crossing's helper on Windows and Linux. What the other helper tells (`sysWatch`'s `sys`) doesn't reach them there; on the Mac it does now.
+
+## Step 9: today's files and their native counterparts
+
+| Today | Native | How it was checked | Not tried |
+|---|---|---|---|
+| `audio.js`, `audio-rtc.js`, `mesh/audioset.js` | `sound`, `soundmesh`, `soundroute`, `tdsound` | Compared with Linux' file, which does the same (`test/sound.js`); the Mac's read line by line: its `m2w` and `w2m` are turned round by `role.h`, as `shared/protocol.js` does | Heard on a Mac |
+| `audiohub.js` | `soundlocal`, `mac/sound.mm` | Compared (`test/soundlocal.js`); the capture tried on GitHub's Mac (`soundreal`) | *Capture engine: system* was Chromium's own and has no counterpart; there is one engine |
+| `shared/mic.js` on the Mac | `mic`, `appmic`, `tdsound` (`linux/{mic,voice,call}.cpp`, `mac/sound.mm`) | **Didn't work at all**: `tdsound` had it on Linux only, and macOS wasn't asked. Compared (`test/mic.js`); real Core Audio over two virtual cables: `native/screen/test/mic-mac.mm` | A real microphone, the echo, headphones that change their rate |
+| `callaudio.js`, `shared/callsound.js` | `callaudio`, `callsound`, `appandroid` | Compared (`test/callaudio.js`, the Mac's too); a call's sound over the cables in `mic-mac.mm`; macOS is asked for the microphone now | A real call |
+| `phone.js`, `mesh/phones.js` | `phonehub`, `appandroid`, `appmacpage` | The Linux app tests with a made-up phone; the differences between the Mac's and Linux' files read | A phone on a Mac |
+| `phone-bridge.js`, `mesh/phone-bridge.js` | `phonebridge`, `phonekvm` | Compared, the Mac's two files too (`test/phonebridge.js`, `test/phonekvm.js`) | A phone on a Mac |
+| `phoneview.js`, `scrcpy.js` | `phoneview` | Compared, the Mac's too (`test/phoneview.js`) | The same |
+| `wired.js`, `mesh/wired.js` | `wired`, `appcable`, `usbadb` | Compared with Linux' file (`test/wired.js`). The Mac's lacks three later fixes of it (a phone's second address on the cable, a phone without the app): the native one has them. Plugging in is heard from the helper now, no more asking every 2 s only | A phone on a cable of a Mac |
+| `vcam.js` | `camdriver` | Compared (`test/cameras.js`, the Mac's too) | The camera extension, OBS |
+| `ble-android.js` | `appmacble` | Compared (`test/appmacble.js`) | Bluetooth on a Mac |
+| `wake.js` | `wakes`, `appplays` | Read line by line. Put right: the address macOS gives out instead of the real one isn't sent; who doesn't say its address is where it's connected from | Waking a Mac |
+| `activity.js` | `front` | Compared (`test/front.js`, the Mac's too); Finder by real `osascript` on GitHub's Mac (`app-macfiles.js`) | Browsers and editors on a Mac |
+| `finder.js` | `appmacdock` (session 3) | Compared there | The menu in Finder |
+| `smb.js`, `mesh/smbset.js` | `smb`, `apptools` | Compared (`test/smb.js`, kind `mac`) | A real share |
+| `hud.js` | `apphud` | Read line by line. Put right: its width, over full-screen apps, made when a session starts | Seen over a full-screen app |
+| `notifs.js`, `mesh/notifs.js` | `notifs`, `appnotifs` | Compared, the Mac's too (`test/notifs.js`) | Full Disk Access, a notification's Reply |
+| `dockstub.js` | `appmacdock` (session 3) | Compared (`test/appmacdock.js`) | |
+| `permission-reset.js` | `app.cpp` `stalePermissions` | Read line by line | After an update |
+| `proximity-lock.js` | `proximitylock`, `appguard`, `appmacsystem` | **Crashed**: nothing said whether the screen is unlocked. Now read from the system, held against `ioreg` (`test/appmacsystem.js`) | A phone that leaves a real Mac |
+| `login.js` | `startlogin`, `appsystem` | Compared (`test/systembits.js`). Put right: a copy that moved is set again at start. The *system login item* of versions before the LaunchAgent isn't taken away: the shell has no call for it | A login |
+| `shared/universalcontrol.js` | `appmacsystem` | Was missing. Compared (`test/appmacsystem.js`), in the app by `app-macfiles.js` | |
+
+Also put right: the Debug tab ran Linux' tools on the Mac.
+
+---
+
 # TwinDesk 4 Mac handoff · 1 January 2027, 08:43 UTC
 
 **Step 3 passed. Continue at step 4 of [the plan](native-mac-plan.md).** Work solo on native-mac, push only there, no PR or release. This update supersedes the earlier resume instructions.
