@@ -1006,7 +1006,7 @@ private:
     h.listening = [this, fp = me.fp] { listening(fp); };
     h.randomHex = randomHex;
     server_ = std::make_unique<Server>(loop_, *quiet_, me.keyPem, me.certPem, tcp, kWord, h);
-    relay_ = std::make_unique<Relay>(loop_, me.fp, [this](int fd) { server_->take(fd); }, [this] { push(); }, RelayHost::Times());
+    relay_ = std::make_unique<HomeRelay>(loop_, me.fp, [this](int fd) { server_->take(fd); }, [this] { push(); }, RelayHost::Times());
 
     Pairing::Hooks p;
     p.change = [this] { push(); };
@@ -4335,7 +4335,7 @@ private:
   std::map<std::string, std::shared_ptr<KvmInput::Line>> lines_;
   int lineTimer_ = 0;
   std::unique_ptr<Server> server_;
-  std::unique_ptr<Relay> relay_; // one device at a time has it
+  std::unique_ptr<HomeRelay> relay_; // one device at a time has it
   std::unique_ptr<Pairing> pairing_;
   std::unique_ptr<Link> link_;
   Peer there_; // what its welcome said

@@ -77,7 +77,7 @@ void TetherServer::hello(const L &l, std::string_view d) {
   h.write = [s = l->sock.get()](std::string p) { s->write(std::move(p)); };
   h.dns = h_.dns, h.random = h_.random;
   l->relay = std::make_unique<Relay>(clock_, net_, std::move(h));
-  l->packets = std::make_unique<Packets>([r = l->relay.get()](std::string_view p) { r->feed(p); });
+  l->packets = std::make_unique<IpPackets>([r = l->relay.get()](std::string_view p) { r->feed(p); });
   h_.log("the phone is on this computer’s internet");
   h_.stream(l->relay->counts);
   const std::string rest = std::exchange(l->buf, "");
