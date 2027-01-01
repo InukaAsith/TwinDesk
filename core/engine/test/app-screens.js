@@ -11,7 +11,7 @@ const home = fs.mkdtempSync(path.join(os.tmpdir(), 'tdscreens-')), heard = path.
 // The app's folder, with this helper beside it.
 for (const d of [app, data, path.join(home, 'linux-helper/bin')]) fs.mkdirSync(d, { recursive: true });
 for (const f of fs.readdirSync(path.join(ROOT, 'linux'))) fs.symlinkSync(path.join(ROOT, 'linux', f), path.join(app, f));
-for (const f of ['shared', 'native', 'package.json']) if (fs.existsSync(path.join(ROOT, f))) fs.symlinkSync(path.join(ROOT, f), path.join(home, f));
+for (const f of ['shared', 'core', 'package.json']) if (fs.existsSync(path.join(ROOT, f))) fs.symlinkSync(path.join(ROOT, f), path.join(home, f));
 fs.writeFileSync(heard, '');
 fs.writeFileSync(path.join(home, 'linux-helper/bin/macshare-linuxhelper'), `#!${process.execPath}
 const fs = require('fs'), say = (m) => process.stdout.write(JSON.stringify(m) + '\\n');
