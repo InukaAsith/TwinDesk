@@ -5,6 +5,7 @@
 #pragma once
 #include "json.h"
 #include "loop.h"
+#include <atomic>
 #include <functional>
 #include <map>
 #include <memory>
@@ -36,6 +37,10 @@ public:
   bool started() const { return bool(calls_); }
   bool up() const { return up_; }
   double rtt() const { return rtt_; } // ms; -1: not known yet
+  // What the page shows of it, read on any thread, also after its end: its time in ms, kNew up without one yet, kDown.
+  enum { kDown = -2, kNew = -1 };
+  using Pulse = std::shared_ptr<std::atomic<int>>;
+  const Pulse &pulse() const { return pulse_; }
   void active(bool on); // driving or driven: asked more often whether it's there
 
   // Driving. The lane a route went to last is the one move() and fence() use.
@@ -76,6 +81,7 @@ private:
   std::shared_ptr<LaneCalls> calls_; // this session's
   bool up_ = false, active_ = false, driving_ = false;
   double rtt_ = -1;
+  const Pulse pulse_ = std::make_shared<std::atomic<int>>(kDown);
   int64_t told_ = 0;
 };
 using LanePtr = std::shared_ptr<Lane>;

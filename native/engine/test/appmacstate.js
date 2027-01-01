@@ -6,7 +6,7 @@ const cp = require('child_process'), fs = require('fs'), os = require('os'), pat
 const { Win } = require('./app-window.js');
 const ROOT = path.join(__dirname, '../../..'), [page, exe] = process.argv.slice(2).map((p) => path.resolve(p));
 // What comes later, or isn't on a Mac: each has its reason.
-const LATER = new Set(['engines']);
+const LATER = new Set();
 let bad = 0;
 (async () => {
   for (const multi of [false, true]) {
