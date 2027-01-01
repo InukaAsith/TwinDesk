@@ -260,7 +260,12 @@ void ShareServer::answer(const A &a, const ShareState &s) {
   if (!s.allowed) return a->destroy(); // kept alive from before the session moved
   WebUrl u;
   std::string token, op;
-  if (WebUrl::parse("http://x" + a->request.path, u)) {
+  // As a link on a page: two slashes begin with a computer's name. One that can't be: today's answers 500.
+  const std::string &asked = a->request.path;
+  const bool named = asked.size() > 1 && asked[0] == '/' && (asked[1] == '/' || asked[1] == '\\');
+  const bool parsed = WebUrl::parse((named ? "http:" : "http://x") + asked, u);
+  if (named && !parsed) return done(a, 500);
+  if (parsed) {
     std::vector<std::string> parts;
     for (size_t at = 0; at <= u.path.size();) {
       const size_t e = std::min(u.path.find('/', at), u.path.size());
