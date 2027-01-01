@@ -254,7 +254,6 @@
   "Has sent notifications": "傳送過通知",
   "Help and feedback": "說明與回饋",
   "Hide": "隱藏",
-  "Hide keyboard": "隱藏鍵盤",
   "Hide the message text": "隱藏訊息內容",
   "High": "高",
   "History": "歷史記錄",
@@ -1858,5 +1857,10 @@
   "Open TwinDesk on the other device, on this network or in Bluetooth range": "在此網路中或藍牙範圍內的另一部裝置上開啟 TwinDesk",
   "Phones": "手機",
   "Phones, tablets and TVs nearby can find this one": "附近的手機、平板和電視可以找到此裝置",
-  "Your launcher may take a moment to show it, or put it back in the app list": "啟動器可能需要片刻才會顯示，或將其放回 App 列表"
+  "Your launcher may take a moment to show it, or put it back in the app list": "啟動器可能需要片刻才會顯示，或將其放回 App 列表",
+  "Comes up by itself when you tap a text field. Needs TwinDesk 4 on {name}.": "",
+  "Keyboard for text fields": "",
+  "Lies beside the pointer, with two buttons and a wheel. Slide it to move the pointer.": "",
+  "On-screen mouse": "",
+  "TdStream is the fastest. Where it can’t get through, WebRTC takes over.": ""
 }

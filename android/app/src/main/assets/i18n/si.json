@@ -254,7 +254,6 @@
   "Has sent notifications": "Notifications යවා ඇත",
   "Help and feedback": "උදවු සහ ප්‍රතිපෝෂණ",
   "Hide": "සඟවන්න",
-  "Hide keyboard": "Keyboard සඟවන්න",
   "Hide the message text": "පණිවිඩ පෙළ සඟවන්න",
   "High": "ඉහළ",
   "History": "ඉතිහාසය",
@@ -1858,5 +1857,10 @@
   "Open TwinDesk on the other device, on this network or in Bluetooth range": "මෙම ජාලයේ හෝ Bluetooth පරාසයේ අනෙක් උපාංගයේ TwinDesk විවෘත කරන්න",
   "Phones": "දුරකථන",
   "Phones, tablets and TVs nearby can find this one": "අවට දුරකථන, ටැබ්ලට් සහ රූපවාහිනීවලට මෙය සොයාගත හැක",
-  "Your launcher may take a moment to show it, or put it back in the app list": "දියත්කරණයට එය පෙන්වීමට මොහොතක් ගත විය හැක, නැතහොත් එය යෙදුම් ලැයිස්තුවට ආපසු දැමිය හැක"
+  "Your launcher may take a moment to show it, or put it back in the app list": "දියත්කරණයට එය පෙන්වීමට මොහොතක් ගත විය හැක, නැතහොත් එය යෙදුම් ලැයිස්තුවට ආපසු දැමිය හැක",
+  "Comes up by itself when you tap a text field. Needs TwinDesk 4 on {name}.": "",
+  "Keyboard for text fields": "",
+  "Lies beside the pointer, with two buttons and a wheel. Slide it to move the pointer.": "",
+  "On-screen mouse": "",
+  "TdStream is the fastest. Where it can’t get through, WebRTC takes over.": ""
 }

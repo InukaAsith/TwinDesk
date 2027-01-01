@@ -199,6 +199,15 @@ async function sound(from, to, a, b) {
       await guest.view('it through WebRTC, as chosen', (v) => v.watch.state === 'on' && v.in && v.in.fps > 0);
       host.op('config', { webrtc: false });
       await host.sent('tds.offer');
+      // Chosen where it's watched: the same.
+      guest.op('config', { viaRtc: true });
+      await host.sent('rtc2.offer');
+      await guest.view('it through WebRTC, as the viewer chose', (v) => v.watch.state === 'on' && v.in && v.in.fps > 0);
+      guest.op('config', { viaRtc: false });
+      await host.sent('tds.offer');
+      // A phone's tap: has a text field the keys?
+      host.op('hear', { m: { t: 'screen.field', n: 7 } });
+      assert((await host.sent('screen.field')).text === true);
       // A line that breaks after it came up gets another try; twice in a minute, and it's WebRTC.
       const breaking = async (next) => {
         await host.view('live', (v) => v.share.status === 'live');

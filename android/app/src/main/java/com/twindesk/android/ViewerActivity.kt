@@ -31,13 +31,16 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.DisposableEffect
@@ -47,12 +50,20 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import androidx.compose.ui.unit.sp
@@ -164,6 +175,22 @@ private fun Viewer(core: Core, host: WebHost, picture: TdPicture?, started: Bool
     // really on screen. Before Android 11 an adjustNothing window can't rely on that, so there the flag stays.
     var keyboardAsked by remember { mutableStateOf(false) }
     val keyboard = if (Build.VERSION.SDK_INT >= 30) WindowInsets.isImeVisible else keyboardAsked
+    // The keys a phone's keyboard lacks, over the picture's bottom (viewer.js); above the keyboard while that's up.
+    var keysOn by remember { mutableStateOf(core.store.flag("screen.keysBar", false)) }
+    LaunchedEffect(keysOn) { host.post(msg("keys", "on" to keysOn)) }
+    val density = LocalDensity.current
+    val covered = if (keyboard) WindowInsets.ime.getBottom(density) else 0
+    LaunchedEffect(covered) { host.post(msg("bottom", "px" to (covered / density.density).toDouble())) }
+    // Keyboard for text fields (the Screen page): what came up by itself goes by itself too.
+    var broughtUp by remember { mutableStateOf(false) }
+    val keyboardNow by rememberUpdatedState(keyboard)
+    DisposableEffect(host) {
+        core.screen.onField = { text ->
+            if (text && !keyboardNow) { broughtUp = true; keyboardAsked = true; core.screen.keyboard(true) }
+            else if (!text && keyboardNow && broughtUp) { broughtUp = false; keyboardAsked = false; core.screen.keyboard(false) }
+        }
+        onDispose { core.screen.onField = null }
+    }
     var autoRotate by remember { mutableStateOf(rail.autoOn) }
     var overview by remember(core.host?.id) { mutableStateOf(false) }
     val reduceMotion = android.provider.Settings.Global.getFloat(
@@ -237,49 +264,36 @@ private fun Viewer(core: Core, host: WebHost, picture: TdPicture?, started: Bool
                     horizontalArrangement = Arrangement.spacedBy(4.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Text(name, color = Color.White, modifier = Modifier.padding(start = 8.dp))
+                    Text(name, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 8.dp).widthIn(max = 120.dp))
                     Text(
                         doctorTransport(core), color = Color.White, fontSize = 11.sp,
                         modifier = Modifier.padding(end = 4.dp).clip(RoundedCornerShape(6.dp))
                             .background(if (core.link.wired) Color(0xFF30D158).copy(alpha = 0.35f) else Color(0x33FFFFFF)).padding(horizontal = 6.dp, vertical = 2.dp),
                     )
-                    if (canUnlock) FilledTonalButton(onClick = { u.want(); bar = true }) { Text(tr("Unlock")) }
+                    if (canUnlock) BarButton(Ico.unlock, tr("Unlock"), on = true) { u.want(); bar = true }
                     if (s.remote) {
                         if (!sheetReady) {
                             for (mode in listOf("mirror", "extend")) {
                                 val on = s.sharing && (s.mode == mode || (mode == "mirror" && s.mode == "custom" && s.displayId.isNotEmpty()))
-                                val label = if (mode == "mirror") tr("Mirror") else tr("Extend")
-                                if (on) FilledTonalButton(onClick = { bar = true }) { Text(label) }
-                                else TextButton(onClick = { s.pick(mode); bar = true }) { Text(label, color = Color.White) }
+                                BarButton(if (mode == "mirror") Ico.display else Ico.extend, if (mode == "mirror") tr("Mirror") else tr("Extend"), on) { if (!on) s.pick(mode); bar = true }
                             }
                         }
-                        if (s.sharing) TextButton(onClick = { s.control(share = false) }) { Text(tr("Stop"), color = Color.White) }
+                        if (s.sharing) BarButton(Ico.stop, tr("Stop")) { s.control(share = false) }
                     }
-                    if (sheetReady) {
-                        TextButton(
-                            onClick = { overview = true; bar = true },
-                            modifier = Modifier.heightIn(min = 48.dp),
-                        ) { Text(tr("Displays & desktops"), color = Color.White) }
-                    }
+                    if (sheetReady) BarButton(Ico.desktops, tr("Displays & desktops"), overview) { overview = true; bar = true }
                     // What a finger does on the picture, the Screen page's Touchpad switch: clicks where it is, or moves the pointer.
                     val touchpad = core.store.flag("screen.touchpad", true)
-                    for ((pad, label) in listOf(false to tr("Touch"), true to tr("Touchpad"))) {
-                        if (touchpad == pad) FilledTonalButton(onClick = { bar = true }) { Text(label) }
-                        else TextButton(onClick = { s.setOpt("screen.touchpad", pad); bar = true }) { Text(label, color = Color.White) }
-                    }
-                    TextButton(onClick = { keyboardAsked = !keyboard; s.keyboard(keyboardAsked); bar = true }) { Text(if (keyboard) tr("Hide keyboard") else tr("Keyboard"), color = Color.White) }
-                    if (padSetting) {
-                        if (padOn) FilledTonalButton(onClick = { padShown = false; bar = true }) { Text(tr("Gamepad")) }
-                        else TextButton(onClick = { padShown = true; bar = false }) { Text(tr("Gamepad"), color = Color.White) }
-                    }
-                    TextButton(onClick = { rail.screenshot(); bar = true }) { Text(tr("Screenshot"), color = Color.White) }
-                    TextButton(onClick = {
+                    BarButton(Ico.touch, tr("Touch"), !touchpad) { s.setOpt("screen.touchpad", false); bar = true }
+                    BarButton(Ico.touchpad, tr("Touchpad"), touchpad) { s.setOpt("screen.touchpad", true); bar = true }
+                    BarButton(Ico.keyboard, tr("Keyboard"), keyboard) { broughtUp = false; keyboardAsked = !keyboard; s.keyboard(keyboardAsked); bar = true }
+                    BarButton(Ico.keys, tr("Keys"), keysOn) { keysOn = !keysOn; core.store.setFlag("screen.keysBar", keysOn); bar = true }
+                    if (padSetting) BarButton(Ico.gamepad, tr("Gamepad"), padOn) { padShown = !padOn; bar = !padShown }
+                    BarButton(Ico.screenshot, tr("Screenshot")) { rail.screenshot(); bar = true }
+                    BarButton(Ico.rotate, if (autoRotate) tr("Auto-rotate on") else tr("Auto-rotate off"), autoRotate) {
                         rail.toggleAuto(); autoRotate = rail.autoOn; bar = true
                         if (padOn) activity.requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
-                    }) {
-                        Text(if (autoRotate) tr("Auto-rotate on") else tr("Auto-rotate off"), color = Color.White)
                     }
-                    TextButton(onClick = { s.end(); close() }) { Text(tr("Close"), color = Color.White) }
+                    BarButton(Ico.close, tr("Close")) { s.end(); close() }
                 }
                 if (s.viewing && s.videoPlaying && s.sharing) s.doctorSummary?.let {
                     Text(it, color = Color(0xFFB9BDC6), fontSize = 11.sp,
@@ -329,6 +343,21 @@ private fun Viewer(core: Core, host: WebHost, picture: TdPicture?, started: Bool
                 )
             }
         }
+    }
+}
+
+// One of the bar's: its icon, and its name beside it only while it's on, so that all of them fit.
+@androidx.compose.runtime.Composable
+private fun BarButton(icon: ImageVector, label: String, on: Boolean = false, onClick: () -> Unit) {
+    val ink = if (on) Color(0xFF202124) else Color.White
+    Row(
+        Modifier.heightIn(min = 48.dp).widthIn(min = 44.dp).clip(RoundedCornerShape(24.dp)).background(if (on) Color(0xFFE8EAED) else Color.Transparent)
+            .clickable(role = Role.Button, onClickLabel = label, onClick = onClick)
+            .semantics(mergeDescendants = true) { contentDescription = label; selected = on }.padding(horizontal = if (on) 14.dp else 11.dp),
+        horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally), verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(icon, null, Modifier.size(22.dp), tint = ink)
+        if (on) Text(label, color = ink, fontSize = 14.sp, maxLines = 1)
     }
 }
 
