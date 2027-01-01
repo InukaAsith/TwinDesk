@@ -1,5 +1,5 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
-// The tests in native/ compare with the old app's code. Once that's gone from here, this puts it back in its place from the branch
+// The tests in core/ compare with the old app's code. Once that's gone from here, this puts it back in its place from the branch
 // it's kept on, for the tests only: what this checkout has stays as it is, and git doesn't see what's put.
 //   node tools/old-app.js [branch or commit]   puts it (old-app of origin, which it fetches)
 //   node tools/old-app.js --away               takes away what it put, except what was changed since
@@ -8,7 +8,7 @@ const cp = require('child_process'), crypto = require('crypto'), fs = require('f
 process.chdir(path.join(__dirname, '..'));
 const git = (...a) => cp.execFileSync('git', a, { maxBuffer: 1 << 30 }), line = (...a) => String(git(...a)).trim();
 const LIST = line('rev-parse', '--git-path', 'old-app.json'), EXCLUDE = line('rev-parse', '--git-path', 'info/exclude'), MARK = '# tools/old-app.js';
-const FOLDERS = ['mac', 'windows', 'linux', 'shared', 'native/shell/node'];
+const FOLDERS = ['mac', 'windows', 'linux', 'shared', 'native/shell/node'], now = (f) => f.replace(/^native\//, 'core/'); // the folder's name there
 const id = (b) => crypto.createHash('sha1').update(`blob ${b.length}\0`).update(b).digest('hex'); // as git names it
 const put = fs.existsSync(LIST) ? JSON.parse(fs.readFileSync(LIST, 'utf8')) : {};
 const excluded = (l) => {
@@ -31,7 +31,7 @@ if (process.argv[2] === '--away') {
   let from = process.argv[2];
   if (!from) git('fetch', '-q', '--depth=1', 'origin', 'old-app'), from = line('rev-parse', 'FETCH_HEAD');
   const tracked = new Set(String(git('ls-files', '-z')).split('\0'));
-  const want = String(git('ls-tree', '-r', '-z', from, '--', ...FOLDERS)).split('\0').filter(Boolean).map((l) => /^(\d+) (\w+) (\w+)\t([^]*)$/.exec(l)).filter((m) => m && m[2] === 'blob' && m[1] !== '120000' && !tracked.has(m[4]) && !fs.existsSync(m[4]));
+  const want = String(git('ls-tree', '-r', '-z', from, '--', ...FOLDERS)).split('\0').filter(Boolean).map((l) => /^(\d+) (\w+) (\w+)\t([^]*)$/.exec(l)).map((m) => m && [...m.slice(0, 4), now(m[4])]).filter((m) => m && m[2] === 'blob' && m[1] !== '120000' && !tracked.has(m[4]) && !fs.existsSync(m[4]));
   const all = want.length && cp.execFileSync('git', ['cat-file', '--batch'], { input: want.map((m) => m[3]).join('\n') + '\n', maxBuffer: 1 << 30 });
   let at = 0;
   for (const [, mode, , h, f] of want) {

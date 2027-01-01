@@ -241,7 +241,7 @@ void local_allow(int on); // kvmConfig takeBack
 void local_watch(int on);
 int local_note(double dx, double dy, int click); // 1: it took it back (the return watch stops)
 
-// ---- lane.c: the input lane in the helper (native/tdfast; only with -DTDFAST) ----
+// ---- lane.c: the input lane in the helper (core/tdfast; only with -DTDFAST) ----
 #ifdef TDFAST
 int lane_fd(void); // the main loop polls it: moves from the lane's thread
 void lane_drain(void (*inject)(double dx, double dy));

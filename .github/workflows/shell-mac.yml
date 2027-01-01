@@ -1,7 +1,7 @@
 name: Shell on the Mac
 on:
   push:
-    paths: ['native/shell/**', '.github/workflows/shell-mac.yml']
+    paths: ['core/shell/**', '.github/workflows/shell-mac.yml']
 permissions:
   contents: read
 jobs:
@@ -18,13 +18,13 @@ jobs:
         with: { node-version: 22 }
       # The app's own helper beside the shell; ws, all the app needs of npm.
       - run: |
-          native/shell/build-mac.sh & A=$!
+          core/shell/build-mac.sh & A=$!
           if [ -z "$ASAN" ]; then mac-helper/build.sh > helper.log 2>&1 || { tail -20 helper.log; exit 1; }; fi
           npm i --silent --prefix "$RUNNER_TEMP/ws" ws@8 && mkdir -p mac/node_modules && cp -R "$RUNNER_TEMP/ws/node_modules/ws" mac/node_modules/
           wait $A
-      - run: mkdir -p shots && SHOTS=$PWD/shots native/shell/test/run-mac.sh
+      - run: mkdir -p shots && SHOTS=$PWD/shots core/shell/test/run-mac.sh
       - if: "!cancelled() && matrix.asan == ''"
-        run: SHOW=1 SHOTS=$PWD/shots WS_MODULE=$PWD/mac/node_modules/ws node native/shell/test/app-mac.js
+        run: SHOW=1 SHOTS=$PWD/shots WS_MODULE=$PWD/mac/node_modules/ws node core/shell/test/app-mac.js
       - if: always()
         run: screencapture -x shots/end.png
       - if: always()

@@ -68,7 +68,7 @@ object PadWire {
         return Opened(head[3].toInt(), ByteBuffer.wrap(head, 4, 8).order(ByteOrder.LITTLE_ENDIAN).long, body)
     }
 
-    // As native/engine/pads.cpp writes them: 12 bytes, or 28 with the motion.
+    // As core/engine/pads.cpp writes them: 12 bytes, or 28 with the motion.
     fun state(s: PadState, m: PadMotion? = null): ByteArray {
         fun whole(v: Double) = floor(v + 0.5).toInt()
         val o = ByteBuffer.allocate(if (m == null) 12 else 28).order(ByteOrder.LITTLE_ENDIAN)

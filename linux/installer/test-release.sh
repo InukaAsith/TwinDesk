@@ -15,7 +15,7 @@ id=$(cat $data/device.json)
 apt-get install -y -qq "$new" >/tmp/apt.log 2>&1 || { tail -20 /tmp/apt.log; fail "the new one doesn't go in over it"; }
 [ "$(dpkg-query -W -f '${Version}' twindesk)" = "$version" ] || fail "it's $(dpkg-query -W twindesk)"
 [ ! -e /opt/TwinDesk/chrome-sandbox ] && [ ! -e /opt/TwinDesk/resources/app/app.pack ] || fail "the old app is still there"
-missing=$(for f in /opt/TwinDesk/twindesk /opt/TwinDesk/twindesk-pages /opt/TwinDesk/twindesk-engine $(find /opt/TwinDesk/resources/app/native /opt/TwinDesk/resources/app/linux-helper -type f -perm -1); do ldd "$f" 2>/dev/null | grep 'not found' | sed "s|^|$f|"; done)
+missing=$(for f in /opt/TwinDesk/twindesk /opt/TwinDesk/twindesk-pages /opt/TwinDesk/twindesk-engine $(find /opt/TwinDesk/resources/app/core /opt/TwinDesk/resources/app/linux-helper -type f -perm -1); do ldd "$f" 2>/dev/null | grep 'not found' | sed "s|^|$f|"; done)
 [ -z "$missing" ] || fail "missing: $missing"
 command -v twindesk >/dev/null || fail "no twindesk command"
 run() {

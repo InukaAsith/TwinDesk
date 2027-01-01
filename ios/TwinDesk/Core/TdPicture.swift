@@ -1,8 +1,8 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
-// The computer's screen through TdStream (docs/tdstream.md), as android/…/TdPicture.kt: native/screen/ios/view.mm takes it off
+// The computer's screen through TdStream (docs/tdstream.md), as android/…/TdPicture.kt: core/screen/ios/view.mm takes it off
 // the network, decodes it and shows it on a layer under viewer.html. The page stays on top, see-through, with all it does:
 // touch, the Pencil, zoom, keyboard, the gamepad. With an older computer, on the cable, over Bluetooth, or in a build without
-// the library (native/screen/ios/build.sh), the page plays WebRTC itself as before.
+// the library (core/screen/ios/build.sh), the page plays WebRTC itself as before.
 import AVFoundation
 import UIKit
 #if targetEnvironment(simulator)
@@ -210,7 +210,7 @@ final class TdPicture {
 }
 
 #if targetEnvironment(simulator)
-// For native/screen/test/ios.js: -td.pair address:port pairs with it by itself (once), and the viewer opens.
+// For core/screen/test/ios.js: -td.pair address:port pairs with it by itself (once), and the viewer opens.
 enum TdTry {
     static func start(_ core: Core, _ ui: AppUI) {
         guard let a = UserDefaults.standard.string(forKey: "td.pair"), let c = a.lastIndex(of: ":"), let port = UInt16(a[a.index(after: c)...]) else { return }

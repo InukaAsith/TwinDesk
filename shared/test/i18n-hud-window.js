@@ -43,7 +43,7 @@ app.whenReady().then(async () => {
       fs.writeFileSync(path.join(process.env.TWINDESK_I18N_SCREENSHOTS, platform + '-hud-' + locale + '.png'), (await win.webContents.capturePage()).toPNG());
     }
     win.webContents.send('hud', { kind: 'home', text: literal }); await delay(20);
-    assert.equal(await read("document.getElementById('text').textContent"), literal, 'raw native/user text remains literal');
+    assert.equal(await read("document.getElementById('text').textContent"), literal, 'raw core/user text remains literal');
     win.webContents.send('hud', { kind: 'home', text: 'Not connected' }); await delay(20);
     assert.equal(await read("document.getElementById('text').textContent"), 'Not connected', 'raw/native strings are not translated by catalog coincidence');
     win.webContents.send('hud', { kind: 'hide' }); await delay(20);

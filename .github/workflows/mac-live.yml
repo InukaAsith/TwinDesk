@@ -1,11 +1,11 @@
-# Two Macs of GitHub's, side by side on one page while the tests run on them (native/test/live/watch.js). They and whoever watches are in a
+# Two Macs of GitHub's, side by side on one page while the tests run on them (core/test/live/watch.js). They and whoever watches are in a
 # private network (Tailscale, secret TS_AUTHKEY: an ephemeral, reusable key), as this repository's logs are everyone's: no address here opens without it.
-# Started by a push that changes native/test/live/run.txt.
+# Started by a push that changes core/test/live/run.txt.
 name: Mac live
 on:
   push:
-    branches: [native-mac-window]
-    paths: [native/test/live/run.txt]
+    branches: [main]
+    paths: [core/test/live/run.txt]
   workflow_dispatch:
 permissions:
   contents: read
@@ -31,13 +31,13 @@ jobs:
       - name: The screen, for who watches
         run: |
           touch "$RUNNER_TEMP/live.log"
-          nohup node native/test/live/watch.js 8080 "$RUNNER_TEMP/live.log" > "$RUNNER_TEMP/watch.log" 2>&1 &
+          nohup node core/test/live/watch.js 8080 "$RUNNER_TEMP/live.log" > "$RUNNER_TEMP/watch.log" 2>&1 &
           echo "Watch: http://$ME:8080 (inside the private network)"
       - name: Build
         run: |
           set -o pipefail
-          { brew list openssl@3 opus >/dev/null || brew install --quiet openssl@3 opus; mac-helper/build.sh; native/engine/build-mac.sh; native/shell/build-mac.sh; } 2>&1 | tee -a "$RUNNER_TEMP/live.log" | tail -40
+          { brew list openssl@3 opus >/dev/null || brew install --quiet openssl@3 opus; mac-helper/build.sh; core/engine/build-mac.sh; core/shell/build-mac.sh; } 2>&1 | tee -a "$RUNNER_TEMP/live.log" | tail -40
       - name: Two engines on this Mac
         run: |
           set -o pipefail
-          { for t in app-macpage app-macpair app-macdrag app-mactwo; do echo "== $t"; node native/engine/test/$t.js || bad=1; done; exit ${bad:-0}; } 2>&1 | tee -a "$RUNNER_TEMP/live.log"
+          { for t in app-macpage app-macpair app-macdrag app-mactwo; do echo "== $t"; node core/engine/test/$t.js || bad=1; done; exit ${bad:-0}; } 2>&1 | tee -a "$RUNNER_TEMP/live.log"

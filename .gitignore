@@ -31,8 +31,8 @@ mac/vendor/twindesk-android-full.apk
 .env
 result
 result-*
-# The input lane's native library (native/tdfast) and the copies the helpers link
-native/tdfast/target/
+# The input lane's native library (core/tdfast) and the copies the helpers link
+core/tdfast/target/
 mac-helper/lib/
 linux-helper/lib/
 windows/fullkvm/bin/
@@ -43,9 +43,9 @@ shared/icon/flat/
 shared/icon/first/
 shared/icon/classic/
 __pycache__/
-native/tdstream/target/
-native/tdvoice/target/
-native/out/
-native/screen/out/
-native/screen/android/out/
-native/screen/ios/out/
+core/tdstream/target/
+core/tdvoice/target/
+core/out/
+core/screen/out/
+core/screen/android/out/
+core/screen/ios/out/

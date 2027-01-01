@@ -1,5 +1,5 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
-// The computer's screen through TdStream (docs/tdstream.md): native/screen/android/view.cpp takes it off the network and
+// The computer's screen through TdStream (docs/tdstream.md): core/screen/android/view.cpp takes it off the network and
 // decodes it onto a Surface under viewer.html. The page stays on top, see-through, with all it does: touch, pen,
 // zoom, keyboard, the gamepad. With an older computer, on the cable, or in a build without the library, the page
 // plays WebRTC itself as before.
@@ -30,7 +30,7 @@ object TdNative {
     external fun sound(h: Long, on: Boolean) // the sound that comes with it
     external fun close(h: Long)
 
-    // This phone's own screen (Mirror.kt), native/screen/android/share.cpp.
+    // This phone's own screen (Mirror.kt), core/screen/android/share.cpp.
     external fun shareOpen(key: ByteArray, fps: Int, start: Int, least: Int, most: Int): Long // bits a second; 0: it can't
     external fun sharePort(h: Long): Int
     external fun shareNext(h: Long): Int // 0: no room for a picture now, 1: encode one, 2: a key frame
@@ -39,7 +39,7 @@ object TdNative {
     external fun shareHeard(h: Long, ms: Int): ByteArray? // the next thing the computer said there, or null after that long
     external fun shareClose(h: Long) // no other call may still be running
 
-    // The sound lane (SoundLane.kt), native/screen/android/lane.cpp.
+    // The sound lane (SoundLane.kt), core/screen/android/lane.cpp.
     external fun laneHear(key: ByteArray, ms: Int, hold: Int): Long // a computer's sound, played here; 0: it can't
     external fun laneSay(key: ByteArray): Long // this phone's, there
     external fun lanePort(h: Long): Int

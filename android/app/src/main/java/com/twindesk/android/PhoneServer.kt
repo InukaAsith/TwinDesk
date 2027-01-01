@@ -1,6 +1,6 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
 // This phone for a computer that has adb: its screen, an app on a display of its own, sound, touch, keys, clipboard and more, with no
-// Start to tap. Not part of the running app: adb starts it from the installed one's file, as the shell user (native/engine/scrcpy.cpp,
+// Start to tap. Not part of the running app: adb starts it from the installed one's file, as the shell user (core/engine/scrcpy.cpp,
 // Options::own):
 //   CLASSPATH=<base.apk> app_process / com.twindesk.android.PhoneServer <version> scid=… video_bit_rate=… …
 // It takes the words and speaks the packets that the computer's side already speaks with scrcpy-server, so either can do the work; the code

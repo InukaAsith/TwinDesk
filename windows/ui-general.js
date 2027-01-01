@@ -101,7 +101,7 @@ UI.tab({
     // Network fallback (shared/netlink.js, off by default; one-to-one): a Wi-Fi link when the network drops.
     const fallbackSw = UI.switch((v) => api.setNet({ fallback: v }), { label: t('Network fallback') });
     const fallbackRow = UI.row(t('Network fallback'), '', [fallbackSw]);
-    // Direct Wi-Fi for big files (native/engine/fastlink.h, off by default): only where the engine says it can.
+    // Direct Wi-Fi for big files (core/engine/fastlink.h, off by default): only where the engine says it can.
     const fastSw = UI.switch((v) => api.setNet({ filesDirect: v }), { label: t('Direct Wi-Fi for big files') });
     const fastRow = UI.row(t('Direct Wi-Fi for big files'), '', [fastSw]);
     fastRow.hidden = true;

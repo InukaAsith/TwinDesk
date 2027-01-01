@@ -1,7 +1,7 @@
 # TdStream
 
-TwinDesk's own protocol for screens, beside WebRTC. Status: the core (`native/tdstream`, Rust) and its
-tests on a simulated network, and the C++ engine sharing a screen with it (`native/engine/screens.cpp`). The app people
+TwinDesk's own protocol for screens, beside WebRTC. Status: the core (`core/tdstream`, Rust) and its
+tests on a simulated network, and the C++ engine sharing a screen with it (`core/engine/screens.cpp`). The app people
 have doesn't use it yet.
 
 ## Rules
@@ -45,7 +45,7 @@ One UDP socket, each lane with its own AES-256-GCM keys and packet numbers:
 - Sound without a picture, and a phone's: the sound lane in [protocol.md](protocol.md).
 - No clock and no sockets in the core, so the tests run a minute of sharing in a moment.
 
-`cargo run --release --example bench` in `native/tdstream` prints the measurements. They leave out capture,
+`cargo run --release --example bench` in `core/tdstream` prints the measurements. They leave out capture,
 encoding, decoding and drawing.
 
 ## In a session

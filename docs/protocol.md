@@ -137,7 +137,7 @@ keys  = HKDF-SHA256(key, empty salt, "twindesk-il-v1 host" | "twindesk-il-v1 gue
 - `es` is the number of the last event sent before this move.
 
 Packets are at most 1200 bytes. `shared/inputlane.js` is the reference implementation. Its golden
-vectors are in `shared/test/inputlane-vectors.json`, and `native/tdfast` is tested against them.
+vectors are in `shared/test/inputlane-vectors.json`, and `core/tdfast` is tested against them.
 
 #### The guarantees
 
@@ -172,7 +172,7 @@ vectors are in `shared/test/inputlane-vectors.json`, and `native/tdfast` is test
 #### A phone's gamepad
 
 While its gamepad page is open as a real controller, an Android phone asks for a lane for just that: `remote.lane {v: 1, port}` on the
-session, answered with `remote.lane {v: 1, port, key}` by the C++ engine (`native/engine/appremote.cpp`). It's the same lane with only PING,
+session, answered with `remote.lane {v: 1, port, key}` by the C++ engine (`core/engine/appremote.cpp`). It's the same lane with only PING,
 PONG and PAD used (`PadLane.kt`), apart from `il`, which the crossing would drive the phone on. Today's computers don't answer, and the
 states go on the session alone. Never through a cable or Bluetooth: they carry no UDP.
 
@@ -186,7 +186,7 @@ states go on the session alone. Never through a cable or Bluetooth: they carry n
 #### tdv3: as quick as the network, and even
 
 Between two apps that both say `"v3": 1` in their `il` (the native engine; anything else gets tdv2 as above, and ignores the field). The
-packets, keys, totals, fences and events stay tdv2's. Three types are added (`native/tdfast/src/{wire,play}.rs`):
+packets, keys, totals, fences and events stay tdv2's. Three types are added (`core/tdfast/src/{wire,play}.rs`):
 
 ```
 6 MOVE3   a MOVE, then u64 made_us (the sender's clock), u8 copy     in place of MOVE
@@ -207,8 +207,8 @@ packets, keys, totals, fences and events stay tdv2's. Three types are added (`na
 - **Awake.** A Wi-Fi radio dozes off when it hears nothing, and then holds the next move back for up to 100 ms. KEEP prevents that while the
   pointer is over, until 30 s after the last move.
 
-`cargo test --test smooth -- --nocapture` in `native/tdfast` plays tdv2 and tdv3 on made-up networks and prints both.
-`native/engine/test/kvmlatency.sh` measures the whole way between two X displays on one computer, and the same for Barrier.
+`cargo test --test smooth -- --nocapture` in `core/tdfast` plays tdv2 and tdv3 on made-up networks and prints both.
+`core/engine/test/kvmlatency.sh` measures the whole way between two X displays on one computer, and the same for Barrier.
 
 What it's measured against is a KVM switch: a good one that passes USB through adds under 1 ms to a move, and takes from 0.2 to 2 s to switch
 (makers' and testers' figures, not ours). Here a move takes about 0.35 ms more than X alone, a click, scroll or key about 0.5, and a crossing
@@ -217,7 +217,7 @@ What it's measured against is a KVM switch: a good one that passes USB through a
 
 #### Native: tdfast
 
-`native/tdfast` is the lane in Rust, with a C ABI (`tdfast.h`):
+`core/tdfast` is the lane in Rust, with a C ABI (`tdfast.h`):
 
 - `td_bind`, `td_start`, `td_active`, `td_drive_reset`, `td_move`, `td_fence`, `td_send_event`,
   `td_driven`, `td_hold`, `td_fence_apply` and `td_close`.
@@ -254,7 +254,7 @@ Node lane on the other is fine. Mesh uses the Node lane, one per device session.
 - `shared/test/inputlane-kvm.js`
 - `shared/test/tdfast-interop.js`: JS ↔ Rust on real UDP with 30% loss, IPv4 and IPv6.
 - `{windows,linux}/mesh/test/kvm-lane.test.js`
-- `cargo test` in `native/tdfast`.
+- `cargo test` in `core/tdfast`.
 
 ## Files
 
@@ -338,7 +338,7 @@ its bytes (`FastFiles.active`, `Netlink.touch`), as `file.chunk` does.
 
 General › Direct Wi-Fi for big files, off by default (`net.filesDirect`, the C++ engine's only; a Windows PC and an Android phone). On the same
 Wi-Fi every byte goes through the air twice, to the router and from it. With the switch on, big files go straight across
-(`native/engine/fastlink.h`, `FastWifi.kt`), with one message, `net.fast`:
+(`core/engine/fastlink.h`, `FastWifi.kt`), with one message, `net.fast`:
 
 - computer `{on: true}`: at the session's start. The phone cuts files that can go on where they stopped into ranges of about 16 MB, so the
   rest of one on its way can move. Nothing else changes.
@@ -355,7 +355,7 @@ Wi-Fi every byte goes through the air twice, to the router and from it. With the
 
 Linux and Mac computers don't host it: a phone can't join their access point beside its own Wi-Fi.
 
-Tests: `native/engine/test/fastlink.cpp`, `FastWifiTest.kt`.
+Tests: `core/engine/test/fastlink.cpp`, `FastWifiTest.kt`.
 
 ### The files engine on demand
 
@@ -457,7 +457,7 @@ with `too_big`, as before.
 
 ## The sound lane
 
-One device's sound on another, between computers and between a computer and an Android phone, both ways: `native/screen/soundlane.h`.
+One device's sound on another, between computers and between a computer and an Android phone, both ways: `core/screen/soundlane.h`.
 It's TdStream's sound alone: encrypted UDP, 5 ms of Opus in a packet (48 kHz, stereo, no look-ahead), and each packet also carries the two
 before it, so that a lost one costs no wait. The bitrate follows the line (256, 160 or 96 kbit/s), and so does how long the one that plays
 waits. Both keep to the best way between them, as the screen does.

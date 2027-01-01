@@ -12,14 +12,14 @@ if pkg-config --exists gio-2.0 2>/dev/null; then
 else
   echo "gio-2.0 not found: building without Bluetooth (install libglib2.0-dev)" >&2
 fi
-# The input lane (native/tdfast, docs/protocol.md), when cargo is there: libtdfast.a, and the helpers
+# The input lane (core/tdfast, docs/protocol.md), when cargo is there: libtdfast.a, and the helpers
 # built with -DTDFAST. Without cargo they build as before and Node keeps its own lane.
 TDFAST=""
 if [ -z "$TWINDESK_NO_TDFAST" ] && command -v cargo >/dev/null 2>&1; then
-  if cargo build --release --manifest-path ../native/tdfast/Cargo.toml --lib; then
+  if cargo build --release --manifest-path ../core/tdfast/Cargo.toml --lib; then
     mkdir -p lib
-    cp ../native/tdfast/target/release/libtdfast.a lib/libtdfast.a
-    TDFAST="-DTDFAST -I../native/tdfast -Llib -ltdfast -ldl"
+    cp ../core/tdfast/target/release/libtdfast.a lib/libtdfast.a
+    TDFAST="-DTDFAST -I../core/tdfast -Llib -ltdfast -ldl"
   else
     echo "tdfast didn't build: the helpers go without the native lane" >&2
   fi

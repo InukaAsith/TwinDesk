@@ -72,8 +72,8 @@
   nsExec::Exec 'netsh advfirewall firewall delete rule name="TwinDesk Engine"'
   ${If} ${FileExists} "$INSTDIR\TwinDesk Engine.exe"
     nsExec::Exec 'netsh advfirewall firewall add rule name="TwinDesk Engine" dir=in action=allow program="$INSTDIR\TwinDesk Engine.exe" profile=any enable=yes'
-    nsExec::Exec 'netsh advfirewall firewall add rule name="TwinDesk Engine" dir=in action=allow program="$INSTDIR\resources\app\native\screen\out\tdscreen.exe" profile=any enable=yes'
-    nsExec::Exec 'netsh advfirewall firewall add rule name="TwinDesk Engine" dir=in action=allow program="$INSTDIR\resources\app\native\screen\out\tdsound.exe" profile=any enable=yes'
+    nsExec::Exec 'netsh advfirewall firewall add rule name="TwinDesk Engine" dir=in action=allow program="$INSTDIR\resources\app\core\screen\out\tdscreen.exe" profile=any enable=yes'
+    nsExec::Exec 'netsh advfirewall firewall add rule name="TwinDesk Engine" dir=in action=allow program="$INSTDIR\resources\app\core\screen\out\tdsound.exe" profile=any enable=yes'
     ReadRegStr $0 HKLM "SOFTWARE\WOW6432Node\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}" "pv"
     ${If} $0 == ""
     ${OrIf} $0 == "0.0.0.0"
@@ -83,7 +83,7 @@
   ; A phone: adb finds its wireless debugging over mDNS (phone-bridge.js).
   nsExec::Exec 'netsh advfirewall firewall delete rule name="TwinDesk (adb)"'
   nsExec::Exec 'netsh advfirewall firewall add rule name="TwinDesk (adb)" dir=in action=allow program="$INSTDIR\resources\app\windows\vendor\adb\adb.exe" profile=any enable=yes'
-  ; The input lane in the helper (native/tdfast, Lane.cs): its UDP socket is the helper's.
+  ; The input lane in the helper (core/tdfast, Lane.cs): its UDP socket is the helper's.
   nsExec::Exec 'netsh advfirewall firewall delete rule name="TwinDesk (input lane)"'
   nsExec::Exec 'netsh advfirewall firewall add rule name="TwinDesk (input lane)" dir=in action=allow protocol=UDP program="$INSTDIR\resources\app\windows-helper\bin\macshare-winhelper.exe" profile=any enable=yes'
   ; The phone as a drive goes through Windows' WebDAV client (phonedrive.js), which refuses files

@@ -1,13 +1,13 @@
 @echo off
 rem TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
-rem Builds the input lane (native/tdfast, docs/protocol.md) for the helper: bin\x64\tdfast.dll and,
+rem Builds the input lane (core/tdfast, docs/protocol.md) for the helper: bin\x64\tdfast.dll and,
 rem when Rust has the target, bin\arm64\tdfast.dll (Lane.cs loads the one of the helper's own
 rem architecture). Optional: without cargo, or with TWINDESK_NO_TDFAST set, nothing is built and
 rem Node keeps its own lane (shared/inputlane.js), which speaks the same wire.
 setlocal
 if defined TWINDESK_NO_TDFAST exit /b 0
 where cargo >nul 2>nul || (echo note: no cargo: no tdfast.dll, the input lane stays in Node & exit /b 0)
-set CRATE=%~dp0..\native\tdfast
+set CRATE=%~dp0..\core\tdfast
 set BIN=%~dp0bin
 call :arch x86_64-pc-windows-msvc x64
 rustup target list --installed 2>nul | findstr /b /c:"aarch64-pc-windows-msvc" >nul && call :arch aarch64-pc-windows-msvc arm64

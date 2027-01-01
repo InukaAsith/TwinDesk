@@ -106,4 +106,4 @@ function render(locale) {
 }
 render('en');
 render('zh-CN');
-console.log('i18n-mac-general: General/About/Setup translate both locales and preserve native/user values');
+console.log('i18n-mac-general: General/About/Setup translate both locales and preserve core/user values');

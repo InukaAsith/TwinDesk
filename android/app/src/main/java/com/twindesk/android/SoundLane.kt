@@ -1,5 +1,5 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
-// Sound over TdStream's sound lane (docs/protocol.md "The sound lane", native/screen/android/lane.cpp): encrypted UDP, 5 ms of sound in
+// Sound over TdStream's sound lane (docs/protocol.md "The sound lane", core/screen/android/lane.cpp): encrypted UDP, 5 ms of sound in
 // a packet, and each carries the two before it, so a lost one holds nothing back. Where it can't get through (the USB cable, a network
 // that blocks it, an older computer) sound goes as before: a computer's through WebRTC in audio.html, this phone's over the session.
 package com.twindesk.android

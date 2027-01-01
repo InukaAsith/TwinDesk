@@ -2,7 +2,7 @@ name: Release Windows (unsigned)
 
 # The Windows installers built and put straight onto a release, with no code signing (no SignPath,
 # no Authenticode): for betas and anything SignPath isn't set up for yet. Build Windows stays the
-# signed path. The input lane (native/tdfast) is required here: the run fails rather than ship an
+# signed path. The input lane (core/tdfast) is required here: the run fails rather than ship an
 # installer without tdfast.dll for x64 and arm64 (windows-helper/tdfast.cmd skips it quietly).
 
 on:

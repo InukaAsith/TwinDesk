@@ -229,7 +229,7 @@ func handle(_ line: String) {
   case "inject":
     if let ev = msg["ev"] as? [String: Any] { injector.injectRel(ev) }
 #if TDFAST
-  case "lane": // the input lane (Lane.swift, native/tdfast)
+  case "lane": // the input lane (Lane.swift, core/tdfast)
     NativeLane.shared.handle(msg, id: id)
 #endif
   case "notch": // each display's notch, for a plugin's window around it (shared/plugin-windows.js)

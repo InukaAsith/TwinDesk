@@ -1,11 +1,11 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
-// The app's own viewer in the simulator, with the C++ engine sharing the Mac's screen (native/screen/test/ios.js starts both
+// The app's own viewer in the simulator, with the C++ engine sharing the Mac's screen (core/screen/test/ios.js starts both
 // and reads what the engine and the app say): paired, the picture through TdStream, a tap on it, the app away and back, a pinch,
 // and again with sound. As android/…/TdPictureTest.kt.
 import XCTest
 
 final class TdPictureTest: XCTestCase {
-    private let colours = [0xc02020, 0x20a040, 0x2040c0, 0xd0c020] // native/screen/test/paint.mm
+    private let colours = [0xc02020, 0x20a040, 0x2040c0, 0xd0c020] // core/screen/test/paint.mm
     private let env = ProcessInfo.processInfo.environment
     private let app = XCUIApplication()
 
