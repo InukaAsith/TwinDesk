@@ -484,6 +484,7 @@ void Screens::endViewer() {
   watched_ = 0, watching_ = in_ = Json();
   viewer_.reset();
   window_ = {}, quiet_ = false;
+  if (std::exchange(has_, false) && on_.front) on_.front();
   if (on_.place) on_.place("");
   screen_.stop(on_.peerName());
   screen_.windowChanged();
@@ -515,7 +516,10 @@ void Screens::applyAudio() {
 void Screens::openWindow(bool quiet) {
   if (viewer_) {
     viewer_->say({{"op", "front"}});
-    if (std::exchange(quiet_, false)) window_ = {true, true, false}, screen_.windowChanged();
+    if (std::exchange(quiet_, false)) {
+      window_ = {true, true, false}, screen_.windowChanged();
+      if (on_.full && on_.full()) full(true);
+    }
     return;
   }
   quiet_ = quiet;
@@ -594,10 +598,13 @@ void Screens::viewerSaid(const Json &m) {
     if (m["what"].is("closed")) return loop_.post([this, alive = alive_, was = viewer_.get()] { if (*alive && viewer_ && viewer_.get() == was) screen_.windowClosed(); });
     if (m["what"].is("failed")) return; // the program ends too
     if (quiet_) return;
-    window_.shown = true, window_.minimized = m["what"].is("minimized");
+    const bool first = !std::exchange(window_.shown, true);
+    window_.minimized = m["what"].is("minimized");
+    if (first && on_.full && on_.full()) full(true);
     return screen_.windowChanged();
   }
   if (say.is("focus")) {
+    if (std::exchange(has_, m["on"].yes()) != has_ && on_.front) on_.front();
     if (on_.focus && screen_.view()["state"].is("on")) on_.focus(m["on"].yes());
     return;
   }

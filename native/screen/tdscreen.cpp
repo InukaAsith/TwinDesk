@@ -259,7 +259,9 @@ public:
         case Hand::Down: return say({{"t", "in.md"}, {"x", h.x}, {"y", h.y}, {"b", h.button}});
         case Hand::Up: return say({{"t", "in.mu"}, {"x", h.x}, {"y", h.y}, {"b", h.button}});
         case Hand::Wheel: return say({{"t", "in.wh"}, {"dx", h.x}, {"dy", h.y}});
-        case Hand::KeyDown: return say({{"t", "in.kd"}, {"code", h.code}});
+        case Hand::KeyDown:
+          if (h.mods >= 0) return say({{"t", "in.kd"}, {"code", h.code}, {"mods", h.mods}}); // one whose key-up never came is let go of there
+          return say({{"t", "in.kd"}, {"code", h.code}});
         case Hand::KeyUp: return say({{"t", "in.ku"}, {"code", h.code}});
         case Hand::Focus: case Hand::Blur: return say({{"say", "focus"}, {"on", h.what == Hand::Focus}});
       }

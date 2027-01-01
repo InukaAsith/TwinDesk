@@ -35,6 +35,7 @@ struct Hand {
   std::string code; // as KeyboardEvent.code
   bool pen = false; // Move, Down, Up: a pen did it
   PenInk ink{};
+  int mods = -1; // KeyDown, where the system says: the modifiers really down, 1 Shift, 2 Control, 4 Option, 8 Command
 };
 
 class Hands {
@@ -104,13 +105,13 @@ public:
     flushed();
     tell({Hand::Wheel, dx, dy, 0, ""});
   }
-  bool key(const std::string &code, bool down) { // false: not ours, the window may use it
+  bool key(const std::string &code, bool down, int mods = -1) { // false: not ours, the window may use it
     std::lock_guard<std::mutex> l(m_);
     if (!on_) return false;
     if (code.empty()) return true;
     if (down) keys_.insert(code);
     else if (!keys_.erase(code) && code != "PrintScreen") return true; // pressed before the window had the keys (Windows tells of PrintScreen only when it's let go)
-    tell({down ? Hand::KeyDown : Hand::KeyUp, 0, 0, 0, code});
+    tell({down ? Hand::KeyDown : Hand::KeyUp, 0, 0, 0, code, false, {}, down ? mods : -1});
     return true;
   }
   static bool spot(double px, double py, const Box &b, double &x, double &y) { return place(px, py, b, false, x, y); } // where in the picture
