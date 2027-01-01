@@ -8,7 +8,7 @@ namespace td {
 namespace {
 
 constexpr int kW = 380, kH = 64, kShowMs = 1400, kBigW = 460, kBigH = 230, kBigMs = 2200, kFadeMs = 400, kIdleMs = 30000;
-constexpr int kGlow = 420, kGlowMs = 800, kGlowIdleMs = 60000;
+[[maybe_unused]] constexpr int kGlow = 420, kGlowMs = 800, kGlowIdleMs = 60000;
 
 } // namespace
 
@@ -28,7 +28,7 @@ void AppHud::open(One &o, const char *page, const char *preload, int w, int h) {
   n.transparent = n.top = true, n.taskbar = n.focusable = n.resizable = n.minimizable = n.maximizable = n.shadow = false;
   Pages::Heard x;
   x.said = [](const std::string &, const Json &) {};
-  x.happened = [this, &o](const std::string &what, const Json &m) {
+  x.happened = [&o](const std::string &what, const Json &m) {
     if (what == "closed") { // the desktop took it away
       const auto was = std::move(o.page);
       o.there = false, o.then.clear();
