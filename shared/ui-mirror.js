@@ -57,10 +57,14 @@
       // by default: adb's forward as before), and the encoder's low-latency profile (settings.phone.lowLatency).
       const direct = UI.switch((v) => api.setPhone({ direct: v }), { label: tr('Skip adbd') });
       const lowLatency = UI.switch((v) => api.setPhone({ lowLatency: v }), { label: tr('Low latency') });
+      // TwinDesk 4: who sends the phone's screen and apps here (settings.phone.engine).
+      const engine = UI.select([{ value: '', label: 'scrcpy' }, { value: 'own', label: tr('TwinDesk, new') }], (v) => api.setPhone({ engine: v }));
+      const engineRow = UI.row(tr('Sent by'), tr('TwinDesk sends the picture over UDP on Wi-Fi: less delay when the network is busy. Needs TwinDesk on the phone. Where it can’t, scrcpy takes over. For windows opened from now on.'), [engine]);
       const soundRow = UI.row(tr('Play phone sound here'), tr('Android 11 or later'), [sound]);
       const rows = [
         soundRow,
         UI.row(tr('Picture quality'), tr('For the phone screen and app windows'), [quality]),
+        engineRow,
         UI.row(tr('Skip adbd'), tr('Over Wi-Fi, the picture, sound and input go straight to this computer, encrypted, instead of through wireless debugging. Falls back on its own if the phone can’t be reached'), [direct]),
         UI.row(tr('Low latency'), tr('The phone’s encoder sends each frame as soon as it’s ready. Some phones ignore it'), [lowLatency]),
       ];
@@ -157,6 +161,8 @@
         quality.set(String(st.bitrateMbps || 8));
         direct.set(!!st.direct);
         lowLatency.set(!!st.lowLatency);
+        engine.set(st.engine || '');
+        engineRow.hidden = !(s.pcScreen && s.pcScreen.ways);
         if (controls) controls.set(st.controls === 'side');
         if (enterSends) enterSends.set(st.enterSends !== false);
         if (enterAll) { enterAll.set(st.enterAll === true); enterAllRow.hidden = st.enterSends === false; }

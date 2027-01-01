@@ -1,5 +1,6 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
 #include "scrcpy.h"
+#include "packets.h"
 #include "crypto.h"
 #include "js.h"
 #include "net.h"
@@ -17,6 +18,7 @@ namespace {
 
 constexpr const char *kJar = "/data/local/tmp/twindesk-scrcpy-server.jar", *kRelay = "/data/local/tmp/twindesk-relay.jar";
 constexpr uint32_t kH264 = 0x68323634;
+constexpr const char *kOwn = "com.twindesk.android";
 
 Scrcpy::Why local(std::string key, Json vars = Json({})) {
   std::string s = key;
@@ -46,6 +48,7 @@ struct Pushes {
   std::mutex lock;
   std::map<std::string, One> all;
   std::set<std::string> noOpus; // phones that couldn't make it
+  std::set<std::string> noOwn;  // phones whose TwinDesk couldn't do it
 };
 Pushes &pushes() {
   static Pushes p;
@@ -305,6 +308,7 @@ Scrcpy::Options Scrcpy::options(const Json &m) {
   o.newDisplay = text("newDisplay"), o.cameraId = text("cameraId");
   if (m.has("displayId")) o.displayId = m["displayId"].i();
   o.audioSource = m["audioSource"].s(), o.videoSource = m["videoSource"].s(), o.cameraFacing = m["cameraFacing"].s();
+  o.own = m["own"].yes();
   o.cameraSize = m["cameraSize"].s(), o.cameraAspectRatio = m["cameraAspectRatio"].s();
   return o;
 }
@@ -329,6 +333,114 @@ bool Scrcpy::gone() {
 void Scrcpy::start(std::function<void(const Why *)> done) {
   done_ = std::move(done), starting_ = true;
   if (closed_) return loop_.post(safe([this] { gone(); }));
+  bool can = o_.own && o_.videoSource != "camera";
+  if (can) {
+    std::lock_guard<std::mutex> g(pushes().lock);
+    can = !pushes().noOwn.count(serial_);
+  }
+  can ? ours() : theirs();
+}
+
+// ---- the phone's TwinDesk instead of scrcpy's server ----
+
+// It's in the app that's on the phone, and runs from there: nothing to copy.
+void Scrcpy::ours() {
+  own_ = true;
+  adb_.shell(serial_, std::string("pm path ") + kOwn + " || pm path " + kOwn + ".preview", safe([this](const Adb::Result &r) {
+    if (gone()) return;
+    for (size_t at = 0; at < r.out.size() && apk_.empty();) { // package:/data/app/…/base.apk, and more of them if it's split
+      const size_t e = std::min(r.out.find('\n', at), r.out.size());
+      const std::string l = trim(r.out.substr(at, e - at));
+      at = e + 1;
+      if (l.rfind("package:/", 0) == 0 && l.size() > 17 && l.compare(l.size() - 9, 9, "/base.apk") == 0 && l.find_first_of(" '\"`$;&|<>()\\*?") == std::string::npos) apk_ = l.substr(8);
+    }
+    if (apk_.empty()) return void(retreat("TwinDesk isn’t on the phone"));
+    host_ = directHost(serial_);
+    if (host_.empty() && serial_.find("._adb") != std::string::npos) host_ = h_.host; // on the cable it stays on the cable
+    if (h_.take && !host_.empty()) secret_ = randomHex(32);
+    forward();
+  }), 8000);
+}
+
+// Not up yet, and it won't be: scrcpy's. false: that's what is running already.
+bool Scrcpy::retreat(const std::string &why) {
+  if (closed_ || up_ || !own_) return false;
+  log("the phone’s own TwinDesk can’t do it (" + why + "); scrcpy’s server");
+  {
+    std::lock_guard<std::mutex> g(pushes().lock);
+    pushes().noOwn.insert(serial_);
+  }
+  own_ = false, secret_.clear(), host_.clear(), said_.clear();
+  endTake();
+  if (timer_) loop_.cancel(std::exchange(timer_, 0));
+  // Not here: this may be one of their own calls.
+  struct Rest {
+    std::vector<Stream> streams;
+    std::unique_ptr<Wire> trying;
+    std::unique_ptr<Program> server;
+  };
+  const auto rest = std::make_shared<Rest>();
+  rest->streams = std::move(streams_), rest->trying = std::move(trying_), rest->server = std::move(server_);
+  streams_.clear();
+  for (auto &s : rest->streams) if (s.wire) s.wire->tell({});
+  if (rest->trying) rest->trying->tell({});
+  loop_.post(safe([this, rest] { theirs(); }));
+  if (port_) adb_.unforward(serial_, std::exchange(port_, 0));
+  return true;
+}
+
+// Its picture comes over TdStream from here on, and through adb whenever that carries nothing.
+void Scrcpy::taken(int port) {
+  if (tds_ || secret_.empty() || closed_ || port < 1 || port > 65535) return;
+  in_ = std::make_unique<Packets>();
+  const auto over = safe([this] { endTake(); });
+  tds_ = h_.take(host_, port, secret_, safe([this](std::string_view b) {
+    if (closed_ || !in_) return;
+    const std::weak_ptr<bool> alive = alive_;
+    const auto on = [&] { return !alive.expired() && !closed_ && in_; };
+    if (in_->feed(b, [&](uint32_t w, uint32_t h) { return pictured(w, h), on(); }, [&](Frame &&f) { return pictured(std::move(f)), on(); }) == Packets::Rubbish) endTake();
+  }), over);
+}
+void Scrcpy::endTake() {
+  if (tds_) loop_.post([gone = std::move(tds_)] {}); // it may be what's calling
+  tds_ = nullptr;
+}
+
+// The picture comes two ways, now this, now that, and starts anew on each with its size and setup. One that was still on its way when
+// the other took over is left out, with what came before it.
+void Scrcpy::pictured(uint32_t w, uint32_t h) {
+  if (own_) return void(size_.emplace(w, h));
+  width_ = w, height_ = h;
+  if (h_.size) h_.size(w, h);
+}
+void Scrcpy::pictured(Frame &&f) {
+  if (own_) {
+    if (f.config) return void(setup_ = std::move(f));
+    const bool sized = size_ && (size_->first != width_ || size_->second != height_);
+    if (size_ && f.pts > newest_) width_ = size_->first, height_ = size_->second;
+    size_.reset();
+    auto setup = std::move(setup_);
+    setup_.reset();
+    if (f.pts <= newest_) return;
+    newest_ = f.pts;
+    const std::weak_ptr<bool> alive = alive_;
+    if (sized && h_.size) h_.size(width_, height_);
+    if (alive.expired() || closed_) return;
+    if (setup && h_.video) h_.video(std::move(*setup));
+    if (alive.expired() || closed_) return;
+  }
+  if (!f.config && !std::exchange(videoStarted_, true) && resize_) {
+    const std::pair<int, int> r = *resize_;
+    resize_.reset();
+    resizeDisplay(r.first, r.second);
+  }
+  if (h_.video) h_.video(std::move(f));
+}
+
+// ---- scrcpy's ----
+
+void Scrcpy::theirs() {
+  if (gone()) return;
   push(loop_, adb_, serial_, adb_.server(), kJar, alive_, [this](const Adb::Result &r) {
     if (gone()) return;
     if (r.code != 0) return fail(local("Couldn’t copy the screen helper to the phone ({error})", Json{{"error", words(r)}}));
@@ -445,8 +557,17 @@ void Scrcpy::server() {
   if (o_.cameraTorch) add("camera_torch=true");
   Program::Options o;
   o.out = o.err = safe([this](const std::string &s) { said(s); });
-  server_ = adb_.spawn({"-s", serial_, "shell", "CLASSPATH=" + jar_ + " app_process / com.genymobile.scrcpy.Server " + kVersion + " " + l}, std::move(o),
-                       safe([this](const Adb::Result &) { close(local("the screen helper stopped")); }));
+  if (own_) o.input = secret_ + "\n", o.hold = true;
+  server_ = adb_.spawn({"-s", serial_, "shell", "CLASSPATH=" + (own_ ? apk_ : jar_) + " app_process / " + (own_ ? std::string(kOwn) + ".PhoneServer " : "com.genymobile.scrcpy.Server ") + kVersion + " " + l}, std::move(o),
+                       safe([this, own = own_](const Adb::Result &) {
+                         if (own != own_) return; // it was left already
+                         if (own_ && retreat(said_.empty() ? "it stopped" : said_.back())) return;
+                         if (own_ && o_.video && !videoStarted_) { // up, and never a picture: not again
+                           std::lock_guard<std::mutex> g(pushes().lock);
+                           pushes().noOwn.insert(serial_);
+                         }
+                         close(local("the screen helper stopped"));
+                       }));
   for (int k = 0; k < 3; k++) if (k == 0 ? o_.video : k == 1 ? o_.audio : o_.control) streams_.push_back({}), streams_.back().kind = k;
   streams_.empty() ? up() : first(0);
 }
@@ -460,6 +581,7 @@ void Scrcpy::said(const std::string &piece) {
     said_.push_back(l);
     if (said_.size() > 50) said_.erase(said_.begin());
     if (h_.line) h_.line(l);
+    if (own_ && l.rfind("TDSTREAM ", 0) == 0) taken(std::atoi(l.c_str() + 9));
     if (loud(l)) log(l);
   }
 }
@@ -467,6 +589,7 @@ void Scrcpy::said(const std::string &piece) {
 // adb accepts the forward before the server listens: tried again until the first byte, which means nothing, arrives.
 void Scrcpy::first(int tries) {
   if (closed_) return fail(why_);
+  if (tries >= 100 && own_ && retreat("it didn’t start")) return;
   if (tries >= 100) return fail(said_.empty() ? local("The phone’s screen helper didn’t start") : local("The phone’s screen helper didn’t start ({error})", Json{{"error", said_.back()}}));
   const auto again = [this, tries] {
     loop_.post([w = std::shared_ptr<Wire>(std::move(trying_))] {}); // not inside its own call
@@ -503,12 +626,13 @@ void Scrcpy::next() {
   if (s == streams_.end()) return up();
   const bool direct = !key_.empty();
   Wire::Told t;
-  t.failed = [this](const std::string &why) { fail({why, "", {}}); };
+  t.failed = [this](const std::string &why) { if (!retreat(why)) fail({why, "", {}}); };
   t.open = [this] { loop_.post(safe([this] { next(); })); };
   s->wire = std::make_unique<Wire>(loop_, direct ? host_ : "127.0.0.1", direct ? relayPort_ : port_, key_, std::move(t));
 }
 
 void Scrcpy::up() {
+  up_ = true;
   if (!streams_.empty()) streams_[0].first = true;
   const std::weak_ptr<bool> alive = alive_;
   if (h_.ready) h_.ready();
@@ -606,9 +730,8 @@ bool Scrcpy::step(Stream &s, std::string_view b, size_t &at) {
     if (b.size() < 12) return false;
     const auto h = take(12);
     if (s.kind == 0 && uint8_t(h[0]) & 0x80) {
-      width_ = get32(h.substr(4)), height_ = get32(h.substr(8));
-      if (h_.size) h_.size(width_, height_);
-      return true;
+      const uint32_t w = get32(h.substr(4));
+      return pictured(w, get32(h.substr(8))), true;
     }
     s.flags = uint64_t(get32(h)) << 32 | get32(h.substr(4)), s.want = get32(h.substr(8));
     if (s.want > kMost) return close(local("the connection closed")), false;
@@ -625,9 +748,7 @@ bool Scrcpy::step(Stream &s, std::string_view b, size_t &at) {
     return true;
   }
   f.key = s.flags >> 61 & 1;
-  if (!f.config && !std::exchange(videoStarted_, true)) if (const auto r = std::exchange(resize_, {})) resizeDisplay(r->first, r->second);
-  if (h_.video) h_.video(std::move(f));
-  return true;
+  return pictured(std::move(f)), true;
 }
 
 void Scrcpy::close(const Why &w) {
@@ -635,6 +756,7 @@ void Scrcpy::close(const Why &w) {
   why_ = w;
   const bool connecting = !streams_.empty(); // else what it waits for looks itself, and only the relay is ended here
   resize_.reset();
+  endTake();
   if (timer_) loop_.cancel(std::exchange(timer_, 0));
   // Not here: this may be one of their own calls.
   struct Rest {
