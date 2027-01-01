@@ -4829,4 +4829,9 @@
   "Screens, sound, files, mouse and keyboard all use the TCP port, for networks that open only one. Turn it on on the computer the others connect to. A little slower. Needs a restart": "ਸਕ੍ਰੀਨਾਂ, ਆਵਾਜ਼, ਫਾਈਲਾਂ, ਮਾਊਸ ਅਤੇ ਕੀਬੋਰਡ ਸਾਰੇ TCP ਪੋਰਟ ਵਰਤਦੇ ਹਨ, ਉਹਨਾਂ ਨੈੱਟਵਰਕਾਂ ਲਈ ਜੋ ਸਿਰਫ਼ ਇੱਕ ਖੋਲ੍ਹਦੇ ਹਨ। ਇਸਨੂੰ ਉਸ ਕੰਪਿਊਟਰ 'ਤੇ ਚਾਲੂ ਕਰੋ ਜਿਸ ਨਾਲ ਬਾਕੀ ਜੁੜਦੇ ਹਨ। ਥੋੜ੍ਹਾ ਹੌਲੀ। ਮੁੜ ਚਾਲੂ ਕਰਨ ਦੀ ਲੋੜ ਹੈ",
   "Use 80, 443 or a number from 1024 to 65535": "80, 443 ਜਾਂ 1024 ਤੋਂ 65535 ਤੱਕ ਦਾ ਨੰਬਰ ਵਰਤੋ",
   "Port {port} can’t be used here. Use another one": "ਪੋਰਟ {port} ਇੱਥੇ ਨਹੀਂ ਵਰਤਿਆ ਜਾ ਸਕਦਾ। ਕੋਈ ਹੋਰ ਵਰਤੋ",
+  "120 fps": "120 fps",
+  "Sound quality": "ਆਵਾਜ਼ ਦੀ ਗੁਣਵੱਤਾ",
+  "Automatic is 128 kbps, and less while the network is slow.": "ਆਟੋਮੈਟਿਕ 128 kbps ਹੈ, ਅਤੇ ਨੈੱਟਵਰਕ ਹੌਲੀ ਹੋਣ 'ਤੇ ਘੱਟ।",
+  "Full, sharper text": "ਪੂਰਾ, ਵਧੇਰੇ ਸਾਫ਼ ਲਿਖਤ",
+  "Full keeps coloured text sharp where the other computer can show it. It takes more of both computers.": "ਪੂਰਾ ਰੰਗਦਾਰ ਲਿਖਤ ਨੂੰ ਸਾਫ਼ ਰੱਖਦਾ ਹੈ ਜੇ ਦੂਜਾ ਕੰਪਿਊਟਰ ਇਸਨੂੰ ਦਿਖਾ ਸਕੇ। ਇਹ ਦੋਵਾਂ ਕੰਪਿਊਟਰਾਂ 'ਤੇ ਵੱਧ ਭਾਰ ਪਾਉਂਦਾ ਹੈ।",
 });

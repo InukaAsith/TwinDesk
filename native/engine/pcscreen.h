@@ -31,6 +31,8 @@ public:
     bool webrtc = false; // through WebRTC also where both have TdStream (screens.cpp)
     std::string codec; // h264 or h265: sender.cpp's
     std::string capture; // Windows: auto, dda or wgc (native/screen)
+    std::string colors; // full: 4:4:4 where the viewer shows it (TdStream)
+    int soundKbps = 0; // 0: by the line (TdStream)
   };
   struct Source { std::string id, name, displayId; };
   struct Start { // what sender.js gets

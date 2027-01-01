@@ -4829,4 +4829,9 @@
   "Screens, sound, files, mouse and keyboard all use the TCP port, for networks that open only one. Turn it on on the computer the others connect to. A little slower. Needs a restart": "Layar, suara, file, mouse, dan keyboard semuanya memakai port TCP, untuk jaringan yang hanya membuka satu. Aktifkan di komputer tempat yang lain terhubung. Sedikit lebih lambat. Perlu mulai ulang",
   "Use 80, 443 or a number from 1024 to 65535": "Gunakan 80, 443, atau angka dari 1024 sampai 65535",
   "Port {port} can’t be used here. Use another one": "Port {port} tidak bisa dipakai di sini. Gunakan yang lain",
+  "120 fps": "120 fps",
+  "Sound quality": "Kualitas suara",
+  "Automatic is 128 kbps, and less while the network is slow.": "Otomatis berarti 128 kbps, dan lebih rendah saat jaringan lambat.",
+  "Full, sharper text": "Penuh, teks lebih tajam",
+  "Full keeps coloured text sharp where the other computer can show it. It takes more of both computers.": "Penuh menjaga teks berwarna tetap tajam jika komputer lain bisa menampilkannya. Ini lebih membebani kedua komputer.",
 });

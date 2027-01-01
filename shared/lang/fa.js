@@ -5263,4 +5263,9 @@
   "Screens, sound, files, mouse and keyboard all use the TCP port, for networks that open only one. Turn it on on the computer the others connect to. A little slower. Needs a restart": "صفحه‌ها، صدا، فایل‌ها، ماوس و صفحه‌کلید همه از درگاه TCP استفاده می‌کنند؛ برای شبکه‌هایی که فقط یکی را باز می‌کنند. روی رایانه‌ای روشن کنید که بقیه به آن وصل می‌شوند. کمی کندتر است. نیاز به راه‌اندازی دوباره دارد",
   "Use 80, 443 or a number from 1024 to 65535": "از 80، 443 یا عددی بین 1024 تا 65535 استفاده کنید",
   "Port {port} can’t be used here. Use another one": "از درگاه {port} نمی‌توان اینجا استفاده کرد. درگاه دیگری انتخاب کنید",
+  "120 fps": "120 فریم بر ثانیه",
+  "Sound quality": "کیفیت صدا",
+  "Automatic is 128 kbps, and less while the network is slow.": "خودکار یعنی 128 kbps، و تا وقتی شبکه کند است کمتر.",
+  "Full, sharper text": "کامل، متن واضح‌تر",
+  "Full keeps coloured text sharp where the other computer can show it. It takes more of both computers.": "کامل، متن رنگی را واضح نگه می‌دارد اگر رایانهٔ دیگر بتواند نشانش دهد. از هر دو رایانه بیشتر کار می‌کشد.",
 });

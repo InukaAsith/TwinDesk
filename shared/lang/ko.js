@@ -5238,4 +5238,9 @@
   "Screens, sound, files, mouse and keyboard all use the TCP port, for networks that open only one. Turn it on on the computer the others connect to. A little slower. Needs a restart": "화면, 소리, 파일, 마우스와 키보드가 모두 TCP 포트를 사용합니다. 포트를 하나만 여는 네트워크용입니다. 다른 기기가 연결하는 컴퓨터에서 켜세요. 조금 느려집니다. 다시 시작해야 합니다",
   "Use 80, 443 or a number from 1024 to 65535": "80, 443 또는 1024~65535 사이의 숫자를 사용하세요",
   "Port {port} can’t be used here. Use another one": "{port} 포트는 여기에서 사용할 수 없습니다. 다른 포트를 사용하세요",
+  "120 fps": "120fps",
+  "Sound quality": "소리 품질",
+  "Automatic is 128 kbps, and less while the network is slow.": "자동은 128 kbps이며, 네트워크가 느리면 더 낮아집니다.",
+  "Full, sharper text": "전체, 더 선명한 글자",
+  "Full keeps coloured text sharp where the other computer can show it. It takes more of both computers.": "전체는 다른 컴퓨터가 표시할 수 있을 때 색이 있는 글자를 선명하게 유지합니다. 두 컴퓨터의 부담이 커집니다.",
 });

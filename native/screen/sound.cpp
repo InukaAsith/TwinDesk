@@ -7,7 +7,7 @@
 namespace td {
 
 namespace {
-constexpr int kMostPackets = 500, kBitrate = 192000; // three of them in a packet still fit (tdstream's lane.rs)
+constexpr int kMostPackets = 500;
 constexpr size_t kFade = 240, kLeastLag = 120, kMostLag = 600; // samples: 5 ms, and 2.5 to 12.5 ms cut or added at once
 constexpr double kMostWait = 500; // ms
 constexpr int64_t kWindow = 8000000; // µs: how long a late one counts
@@ -18,7 +18,6 @@ double ms(double samples) { return samples * 1000 / kSoundRate; }
 
 SoundEncoder::SoundEncoder(int ms, Out out) : frame_(size_t(kSoundRate / 1000 * ms)), out_(std::move(out)), enc_(opus_encoder_create(kSoundRate, 2, OPUS_APPLICATION_RESTRICTED_LOWDELAY, nullptr)) {
   if (!enc_) return;
-  opus_encoder_ctl(enc_, OPUS_SET_BITRATE(kBitrate));
   opus_encoder_ctl(enc_, OPUS_SET_COMPLEXITY(9));
 }
 SoundEncoder::~SoundEncoder() {
@@ -27,6 +26,7 @@ SoundEncoder::~SoundEncoder() {
 
 void SoundEncoder::push(const float *in, size_t frames, int64_t now) {
   if (!enc_) return;
+  if (const int want = bitrate_; want != set_) opus_encoder_ctl(enc_, OPUS_SET_BITRATE(set_ = want));
   // Its time goes on with its samples; after a hole in them it's put right.
   const int64_t end = time_ + int64_t(rest_.size() / 2 + frames), real = began_ < 0 ? end : (now - began_) * kSoundRate / 1000000;
   if (began_ < 0) began_ = now - int64_t(ms(double(end)) * 1000);

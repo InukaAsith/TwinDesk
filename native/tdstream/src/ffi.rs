@@ -252,6 +252,8 @@ fn bind(port: u16) -> std::io::Result<UdpSocket> {
     // A key frame comes as one quick train: room for all of it.
     let _ = s.set_recv_buffer_size(4 << 20);
     let _ = s.set_send_buffer_size(1 << 20);
+    // Video (DSCP CS5): Wi-Fi sends it ahead of downloads, and it waits less for the air. Windows takes no such wish from a program.
+    let _ = s.set_tos(0xa0);
     Ok(s.into())
 }
 

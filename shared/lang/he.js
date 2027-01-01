@@ -4837,4 +4837,9 @@
   "Screens, sound, files, mouse and keyboard all use the TCP port, for networks that open only one. Turn it on on the computer the others connect to. A little slower. Needs a restart": "מסכים, צליל, קבצים, עכבר ומקלדת משתמשים כולם ביציאת ה-TCP, לרשתות שפותחות רק אחת. יש להפעיל במחשב שאליו האחרים מתחברים. מעט איטי יותר. נדרשת הפעלה מחדש",
   "Use 80, 443 or a number from 1024 to 65535": "יש להשתמש ב-80, ב-443 או במספר בין 1024 ל-65535",
   "Port {port} can’t be used here. Use another one": "אי אפשר להשתמש כאן ביציאה {port}. יש לבחור אחרת",
+  "120 fps": "120 fps",
+  "Sound quality": "איכות הצליל",
+  "Automatic is 128 kbps, and less while the network is slow.": "אוטומטי הוא 128 kbps, ופחות כשהרשת איטית.",
+  "Full, sharper text": "מלא, טקסט חד יותר",
+  "Full keeps coloured text sharp where the other computer can show it. It takes more of both computers.": "מלא שומר על טקסט צבעוני חד במקום שהמחשב השני יכול להציג אותו. זה מעמיס יותר על שני המחשבים.",
 });

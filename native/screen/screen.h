@@ -37,6 +37,7 @@ struct ShareOptions {
   std::shared_ptr<Grab> grab;
   bool follow = false;
   std::string capture; // Windows, a monitor: wgc, dda, else as it goes best
+  bool colors = false; // every pixel its own colour (4:4:4) where the viewer says it can show that: coloured text is sharp then
 };
 
 struct ShareStats {
@@ -56,6 +57,8 @@ public:
   virtual std::string error() const = 0;
   // Another size from the next picture on (a phone that zooms in).
   virtual void size(int, int) {}
+  // The viewer shows 4:4:4 too. Linux; elsewhere it stays 4:2:0.
+  virtual void colors() {}
   // An app window's invisible border (GTK's shadow), cut off from the next picture on.
   virtual void inset(int /*left*/, int /*right*/, int /*top*/, int /*bottom*/) {}
   static std::unique_ptr<Share> start(To to, const ShareOptions &);

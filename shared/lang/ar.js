@@ -5263,4 +5263,9 @@
   "Screens, sound, files, mouse and keyboard all use the TCP port, for networks that open only one. Turn it on on the computer the others connect to. A little slower. Needs a restart": "الشاشات والصوت والملفات والماوس ولوحة المفاتيح تستخدم كلها منفذ TCP، للشبكات التي تفتح منفذًا واحدًا فقط. شغّله على الكمبيوتر الذي تتصل به الأجهزة الأخرى. أبطأ قليلًا. يلزم إعادة التشغيل",
   "Use 80, 443 or a number from 1024 to 65535": "استخدم 80 أو 443 أو رقمًا من 1024 إلى 65535",
   "Port {port} can’t be used here. Use another one": "لا يمكن استخدام المنفذ {port} هنا. استخدم منفذًا غيره",
+  "120 fps": "120 إطارًا في الثانية",
+  "Sound quality": "جودة الصوت",
+  "Automatic is 128 kbps, and less while the network is slow.": "تلقائي يعني 128 kbps، وأقل عندما تكون الشبكة بطيئة.",
+  "Full, sharper text": "كامل، نص أوضح",
+  "Full keeps coloured text sharp where the other computer can show it. It takes more of both computers.": "الكامل يُبقي النص الملوّن واضحًا حيث يستطيع الكمبيوتر الآخر عرضه. ويستهلك المزيد من الكمبيوترين.",
 });

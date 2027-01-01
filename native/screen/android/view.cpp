@@ -8,6 +8,7 @@
 #include "tdstream.h"
 #include <android/native_window_jni.h>
 #include <media/NdkMediaCodec.h>
+#include <sys/resource.h>
 #include <atomic>
 #include <chrono>
 #include <condition_variable>
@@ -22,6 +23,14 @@
 namespace td {
 namespace {
 
+// Ahead of everything that isn't a screen too: Android's own THREAD_PRIORITY_URGENT_DISPLAY.
+void urgent() { setpriority(PRIO_PROCESS, 0, -8); }
+// "No picture held back", as each maker calls it: Qualcomm, Samsung, Huawei, Amlogic. A decoder passes over what it doesn't know.
+constexpr struct { const char *key; int value; } kMakers[] = {
+  {"vdec-lowlatency", 1}, // MediaTek
+  {"vendor.qti-ext-dec-low-latency.enable", 1}, {"vendor.qti-ext-dec-picture-order.enable", 1}, {"vendor.rtc-ext-dec-low-latency.enable", 1},
+  {"vendor.hisi-ext-low-latency-video-dec.video-scene-for-low-latency-req", 1}, {"vendor.hisi-ext-low-latency-video-dec.video-scene-for-low-latency-rdy", -1},
+  {"vendor.low-latency.enable", 1}};
 constexpr int64_t kRoom = 10000, kWait = 10000; // µs: a look for the decoder to take a frame, and to give one
 constexpr uint64_t kBehind = 300000, kHung = 1500000; // µs: a frame that waited so long is no use any more; a decoder that takes none is broken
 
@@ -102,6 +111,7 @@ public:
 private:
   // The frames in order into the decoder, as it has room: on a thread of its own.
   void feed() {
+    urgent();
     for (;;) {
       In f;
       {
@@ -187,7 +197,7 @@ private:
       if (!rest.empty()) AMediaFormat_setBuffer(f, "csd-1", rest.data(), rest.size());
       if (quick) {
         AMediaFormat_setInt32(f, "low-latency", 1); // Android 11: no picture held back
-        if (quick > 1) AMediaFormat_setInt32(f, "vdec-lowlatency", 1); // the same on MediaTek's, whose decoders don't know the other
+        if (quick > 1) for (const auto &m : kMakers) AMediaFormat_setInt32(f, m.key, m.value);
         AMediaFormat_setInt32(f, "priority", 0);    // now, not when there's time
       }
       const bool ok = AMediaCodec_configure(codec_, f, win_, nullptr, 0) == AMEDIA_OK && AMediaCodec_start(codec_) == AMEDIA_OK;
@@ -225,6 +235,7 @@ private:
 
   // The decoder's pictures onto the Surface as they come, the newest only.
   void show(AMediaCodec *c, uint32_t now) {
+    urgent();
     while (!stop_) {
       AMediaCodecBufferInfo info;
       ssize_t i = AMediaCodec_dequeueOutputBuffer(c, &info, kWait), next = i;

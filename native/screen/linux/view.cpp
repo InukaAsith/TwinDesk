@@ -22,6 +22,8 @@
 extern "C" {
 #include <libavcodec/avcodec.h>
 #include <libavutil/hwcontext.h>
+#include <libavutil/opt.h>
+#include <libswscale/swscale.h>
 }
 
 namespace td {
@@ -267,7 +269,7 @@ private:
   }
   void upload(Part &p) {
     const AVFrame *f = last_;
-    if (!p.renderer || !f || !f->width) return;
+    if (!p.renderer || !f || !f->width || f->format == AV_PIX_FMT_YUV444P) return;
     const bool nv = f->format == AV_PIX_FMT_NV12;
     const Uint32 format = nv ? SDL_PIXELFORMAT_NV12 : SDL_PIXELFORMAT_IYUV;
     const int x = std::clamp(int(p.c.x * f->width), 0, f->width - 2) & ~1, y = std::clamp(int(p.c.y * f->height), 0, f->height - 2) & ~1;
@@ -430,6 +432,7 @@ private:
     av_frame_free(&f), av_frame_free(&soft), av_frame_free(&last_), av_packet_free(&pkt);
     avcodec_free_context(&ctx_);
     av_buffer_unref(&device_);
+    sws_freeContext(sws_), sws_ = nullptr, av_frame_free(&rgb_);
     frameGen(false);
     parts_.clear();
     for (auto &s : sheets_) SDL_DestroyTexture(s.second);
@@ -494,6 +497,8 @@ private:
         SDL_WINDOW_ALLOW_HIGHDPI | (kind_ == Menu ? SDL_WINDOW_BORDERLESS | SDL_WINDOW_SKIP_TASKBAR | SDL_WINDOW_ALWAYS_ON_TOP | SDL_WINDOW_POPUP_MENU : SDL_WINDOW_RESIZABLE));
     if (!win_) return SDL_QuitSubSystem(SDL_INIT_VIDEO);
     renderer_ = drawsOn(win_);
+    SDL_RendererInfo is{};
+    slow_ = renderer_ && SDL_GetRendererInfo(renderer_, &is) == 0 && (is.flags & SDL_RENDERER_SOFTWARE);
     SDL_SetYUVConversionMode(SDL_YUV_CONVERSION_BT709);
     if (kind_ == Screen) {
       SDL_SetWindowMinimumSize(win_, 320, 200);
@@ -773,10 +778,28 @@ private:
     SDL_SetWindowPosition(win_, std::max(area.x, std::min(x, area.x + area.w - iw)), std::max(area.y, std::min(y, area.y + area.h - ih)));
   }
 
+  // Into the window's own colours over all cores, where SDL can't (4:4:4) or takes one core for it (drawing without a graphics card).
+  const AVFrame *mixed(const AVFrame *f) {
+    const std::array<int, 4> what{f->width, f->height, f->format, f->colorspace};
+    if (!sws_ || what != mixes_) {
+      sws_freeContext(sws_), av_frame_free(&rgb_);
+      if (!(sws_ = sws_alloc_context()) || !(rgb_ = av_frame_alloc())) return nullptr;
+      const auto set = [&](const char *k, int64_t v) { av_opt_set_int(sws_, k, v, 0); };
+      set("srcw", f->width), set("srch", f->height), set("src_format", f->format), set("dstw", f->width), set("dsth", f->height), set("dst_format", AV_PIX_FMT_BGR0);
+      set("sws_flags", SWS_BILINEAR), set("threads", std::clamp(int(std::thread::hardware_concurrency()), 1, 8));
+      rgb_->format = AV_PIX_FMT_BGR0, rgb_->width = f->width, rgb_->height = f->height;
+      if (sws_init_context(sws_, nullptr, nullptr) < 0 || av_frame_get_buffer(rgb_, 0) < 0) return sws_freeContext(sws_), sws_ = nullptr, nullptr;
+      sws_setColorspaceDetails(sws_, sws_getCoefficients(f->colorspace == AVCOL_SPC_BT709 ? SWS_CS_ITU709 : SWS_CS_ITU601), f->color_range == AVCOL_RANGE_JPEG, sws_getCoefficients(SWS_CS_DEFAULT), 1, 0, 1 << 16, 1 << 16);
+      mixes_ = what;
+    }
+    return sws_scale_frame(sws_, rgb_, f) < 0 ? nullptr : rgb_;
+  }
+
   void draw(const AVFrame *f) {
     if (!renderer_) return;
-    const Uint32 format = f->format == AV_PIX_FMT_NV12 ? SDL_PIXELFORMAT_NV12 : SDL_PIXELFORMAT_IYUV;
-    if (f->format != AV_PIX_FMT_NV12 && f->format != AV_PIX_FMT_YUV420P && f->format != AV_PIX_FMT_YUVJ420P) return;
+    const bool full = f->format == AV_PIX_FMT_YUV444P, mix = full || (slow_ && (f->format == AV_PIX_FMT_YUV420P || f->format == AV_PIX_FMT_NV12));
+    const Uint32 format = mix ? Uint32(SDL_PIXELFORMAT_RGB888) : Uint32(f->format == AV_PIX_FMT_NV12 ? SDL_PIXELFORMAT_NV12 : SDL_PIXELFORMAT_IYUV);
+    if (!mix && f->format != AV_PIX_FMT_NV12 && f->format != AV_PIX_FMT_YUV420P && f->format != AV_PIX_FMT_YUVJ420P) return;
     if (!texture_ || tw_ != f->width || th_ != f->height || tf_ != format) {
       if (texture_) SDL_DestroyTexture(texture_);
       // Not for each size: a busy stream may be scaled down and back.
@@ -785,7 +808,11 @@ private:
       tw_ = f->width, th_ = f->height, tf_ = format;
     }
     if (!texture_) return;
-    if (format == SDL_PIXELFORMAT_NV12) SDL_UpdateNVTexture(texture_, nullptr, f->data[0], f->linesize[0], f->data[1], f->linesize[1]);
+    if (mix) {
+      const AVFrame *m = mixed(f);
+      if (!m) return;
+      SDL_UpdateTexture(texture_, nullptr, m->data[0], m->linesize[0]);
+    } else if (format == SDL_PIXELFORMAT_NV12) SDL_UpdateNVTexture(texture_, nullptr, f->data[0], f->linesize[0], f->data[1], f->linesize[1]);
     else SDL_UpdateYUVTexture(texture_, nullptr, f->data[0], f->linesize[0], f->data[1], f->linesize[1], f->data[2], f->linesize[2]);
     if (fgOn_ && kind_ == Screen) frameGen(true);
     if (fg_) return fgAt_ = clock(), fg_->came(texture_, tw_, th_, fgAt_); // drawn at the next refresh
@@ -807,6 +834,10 @@ private:
     SDL_RenderPresent(renderer_);
   }
 
+  SwsContext *sws_ = nullptr;
+  AVFrame *rgb_ = nullptr;
+  std::array<int, 4> mixes_{};
+  bool slow_ = false; // drawn by the processor
   const bool window_, away_;
   const Kind kind_;
   const Rect4 first_;

@@ -4832,4 +4832,9 @@
   "Screens, sound, files, mouse and keyboard all use the TCP port, for networks that open only one. Turn it on on the computer the others connect to. A little slower. Needs a restart": "屏幕、声音、文件、鼠标和键盘都使用 TCP 端口，适合只开放一个端口的网络。请在其他设备要连接的那台电脑上开启。速度会稍慢。需要重新启动",
   "Use 80, 443 or a number from 1024 to 65535": "请使用 80、443 或 1024 到 65535 之间的数字",
   "Port {port} can’t be used here. Use another one": "此处不能使用端口 {port}，请换一个",
+  "120 fps": "120 fps",
+  "Sound quality": "声音质量",
+  "Automatic is 128 kbps, and less while the network is slow.": "自动为 128 kbps，网络较慢时会更低。",
+  "Full, sharper text": "完整，文字更清晰",
+  "Full keeps coloured text sharp where the other computer can show it. It takes more of both computers.": "如果另一台电脑能够显示，“完整”可让彩色文字保持清晰。两台电脑的负担都会更大。",
 });

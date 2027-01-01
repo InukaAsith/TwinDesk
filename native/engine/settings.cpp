@@ -561,9 +561,9 @@ Json settings::normalize(const Json &s, bool win) {
 
   Json height = one(pcs["maxHeight"], {0, 1080, 1440, 2160}, 1080);
   if (win && pcs["maxHeight"].is("extend")) height = "extend"; // it follows the screen made for the viewer
-  k = Json{{"monitor", pcs["monitor"].s()}, {"mbps", one(pcs["mbps"], {10, 20, 30, 50, 80}, 30)}, {"maxHeight", height}, {"fps", one(pcs["fps"], {0, 30, 60}, 0)}, {"extendSize", extendSize(pcs["extendSize"], win)},
+  k = Json{{"monitor", pcs["monitor"].s()}, {"mbps", one(pcs["mbps"], {10, 20, 30, 50, 80}, 30)}, {"maxHeight", height}, {"fps", one(pcs["fps"], {0, 30, 60, 120}, 0)}, {"soundKbps", one(pcs["soundKbps"], {0, 64, 96, 128, 192}, 0)}, {"extendSize", extendSize(pcs["extendSize"], win)},
     {"sound", off(pcs["sound"])}, {"input", yes(pcs["input"])}, {"codec", one(pcs["codec"], {"h265"}, "h264")}, {"webrtc", off(pcs["webrtc"])}};
-  if (!win) k.set("multitouch", pcs["multitouch"].yes());
+  if (!win) k.set("colors", one(pcs["colors"], {"full"}, "")), k.set("multitouch", pcs["multitouch"].yes());
   if (win) k.set("capture", one(pcs["capture"], {"auto", "chromium", "dda", "wgc"}, "chromium"));
   k.set("remote", yes(pcs["remote"])), k.set("stopOnDrop", off(pcs["stopOnDrop"]));
   if (win) k.set("virtuals", virtuals(pcs["virtuals"]));

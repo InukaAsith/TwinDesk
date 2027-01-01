@@ -4829,4 +4829,9 @@
   "Screens, sound, files, mouse and keyboard all use the TCP port, for networks that open only one. Turn it on on the computer the others connect to. A little slower. Needs a restart": "Екрани, звук, файли, миша й клавіатура йдуть через порт TCP, для мереж, де відкрито лише один. Увімкніть на комп’ютері, до якого підключаються інші. Трохи повільніше. Потрібен перезапуск",
   "Use 80, 443 or a number from 1024 to 65535": "Вкажіть 80, 443 або число від 1024 до 65535",
   "Port {port} can’t be used here. Use another one": "Порт {port} тут використати не можна. Вкажіть інший",
+  "120 fps": "120 кадрів/с",
+  "Sound quality": "Якість звуку",
+  "Automatic is 128 kbps, and less while the network is slow.": "Автоматично — 128 kbps, і менше, поки мережа повільна.",
+  "Full, sharper text": "Повний, текст чіткіший",
+  "Full keeps coloured text sharp where the other computer can show it. It takes more of both computers.": "Повний зберігає кольоровий текст чітким, якщо інший комп’ютер може його показати. Більше навантажує обидва комп’ютери.",
 });
