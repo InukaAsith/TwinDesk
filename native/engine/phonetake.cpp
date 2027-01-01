@@ -11,5 +11,6 @@ PhoneTake::PhoneTake(Loop &loop, const std::string &program, const std::string &
       }, gone, 16u << 20) {
   child_.say(Json{{"op", "take"}, {"ip", ip}, {"port", port}, {"key", key}});
 }
+void PhoneTake::tell(std::string_view b) { child_.say(Json{{"op", "tell"}, {"data", js::base64(b)}}); }
 
 } // namespace td

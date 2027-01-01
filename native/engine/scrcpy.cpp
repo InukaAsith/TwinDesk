@@ -581,7 +581,7 @@ void Scrcpy::said(const std::string &piece) {
     said_.push_back(l);
     if (said_.size() > 50) said_.erase(said_.begin());
     if (h_.line) h_.line(l);
-    if (own_ && l.rfind("TDSTREAM ", 0) == 0) taken(std::atoi(l.c_str() + 9));
+    if (own_ && l.rfind("TDSTREAM ", 0) == 0) hands_ = l.find(" hands") != std::string::npos, taken(std::atoi(l.c_str() + 9));
     if (loud(l)) log(l);
   }
 }
@@ -780,8 +780,20 @@ void Scrcpy::stop() { close(local("stopped")); }
 
 // ---- what it's told ----
 
+// One word. The phone's own TwinDesk gets it over TdStream as well (phoneinput.h, PhoneLine): its number is how many there were on the
+// connection, which has them all.
 void Scrcpy::send(std::string b) {
-  if (!closed_) for (auto &s : streams_) if (s.kind == 2 && s.wire) s.wire->write(b);
+  if (closed_) return;
+  for (auto &s : streams_) {
+    if (s.kind != 2 || !s.wire || !s.wire->up()) continue;
+    told_++;
+    if (own_ && hands_ && tds_ && b.size() + 5 <= PhoneLine::kMost) {
+      std::string n{'W'};
+      u32(n, told_);
+      tds_->tell(n + b);
+    }
+    s.wire->write(b);
+  }
 }
 
 void Scrcpy::touch(int action, int64_t pointer, double x, double y, double w, double h, double pressure, int actionButton, int buttons) {

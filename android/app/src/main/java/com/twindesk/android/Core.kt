@@ -629,6 +629,14 @@ class Core private constructor(val ctx: Context) : Link.Events {
         }
     }
 
+    // phone.in on the mirror's TdStream: as in the session, which has it too.
+    fun onPhoneIn(m: JSONObject) {
+        if (m.optString("t") != Proto.T.PHONE_IN) return
+        main.post {
+            if (link.connected && !nearSlot.asks { it.refuses(Proto.T.PHONE_IN, m) }) runCatching { input.early(m) }.onFailure { Log.e("TwinDesk", "phone.in", it) }
+        }
+    }
+
     override fun onClosed(host: Host, code: String?) {
         main.post {
             // bad_token forgets the pair in Link before this runs. A drop keeps the while-away queue.

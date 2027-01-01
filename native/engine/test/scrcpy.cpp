@@ -1,6 +1,7 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
 // engine/scrcpy.cpp and phoneinput.cpp for scrcpy.js: one op a line in, what came of it out, with the op's number.
 #include "../crypto.h"
+#include "../js.h"
 #include "../scrcpy.h"
 #include "hand.h"
 #include "lines.h"
@@ -113,7 +114,14 @@ int main() {
           bytes(std::string(std::istreambuf_iterator<char>(f), {}));
         });
         loop.after(500, gone);
-        return std::shared_ptr<void>(nullptr, [ev](void *) { ev("untaken", {}); });
+        struct Line final : PhoneLine {
+          std::function<void(const char *, const Json &)> ev;
+          ~Line() override { ev("untaken", {}); }
+          void tell(std::string_view b) override { ev("line", js::base64(b)); }
+        };
+        const auto line = std::make_shared<Line>();
+        line->ev = [ev](const char *k, const Json &v) { ev(k, v); };
+        return line;
       };
       sessions[n] = std::make_unique<Scrcpy>(loop, *adbs.at(dir), m["serial"].s(), Scrcpy::options(m["opts"]), h);
       ev("id", sessions[n]->id());

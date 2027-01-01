@@ -31,6 +31,7 @@ class ScreenEncoder(private val of: Of) {
         fun hide() // into nothing
         fun sized(w: Int, h: Int, sw: Int, sh: Int) // the picture's and the screen's
         fun failed(e: Throwable) // on any thread
+        fun told(b: ByteArray) {} // the computer said it over TdStream. On a thread of its own, and soon done
     }
 
     @Volatile var running = false; private set
@@ -51,6 +52,7 @@ class ScreenEncoder(private val of: Of) {
     private val said = LongArray(2)
     @Volatile private var gen = 0 // encoder generation: a rotation makes a new one
     private var steering: HandlerThread? = null
+    private var ears: Thread? = null
 
     // TdStream with this key, one no other stream ever had: our port, or 0. Before start().
     fun open(key: ByteArray): Int {
@@ -76,6 +78,11 @@ class ScreenEncoder(private val of: Of) {
         way = NONE; lost = true; up = false
         queue.clear(); queued.set(0)
         try { encode() } catch (e: Throwable) { stop(); throw e }
+        val h = line
+        if (h != 0L) ears = Thread({
+            runCatching { Process.setThreadPriority(Process.THREAD_PRIORITY_URGENT_DISPLAY) }
+            while (line == h) TdNative.shareHeard(h, 200)?.let { of.told(it) }
+        }, "td-mirror-ears").apply { start() }
         steering = HandlerThread("td-mirror-steer").apply { start(); Handler(looper).let { it.post(Steer(it)) } }
     }
 
@@ -91,7 +98,10 @@ class ScreenEncoder(private val of: Of) {
         stopEncoder()
         val h = line
         line = 0L
-        if (h != 0L) TdNative.shareClose(h)
+        val e = ears
+        ears = null
+        runCatching { e?.join(2000) }
+        if (h != 0L && e?.isAlive != true) TdNative.shareClose(h) // still in there: kept, rather than taken away under it
         queue.clear(); queued.set(0)
     }
 

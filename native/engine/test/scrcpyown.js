@@ -37,7 +37,7 @@ printf '%s\\n' "$*" >>$d/log
 case "$*" in
   *' forward tcp:0'*) cat $d/forward.out;;
   *'pm path'*) [ -e $d/apk ] && cat $d/apk; exit 0;;
-  *PhoneServer*) read k; echo "$k" >$d/key; [ -e $d/broken ] && { echo 'ERROR: no class'; exit 1; }; echo 'TDSTREAM 4242'; exec cat >/dev/null;;
+  *PhoneServer*) read k; echo "$k" >$d/key; [ -e $d/broken ] && { echo 'ERROR: no class'; exit 1; }; echo "TDSTREAM 4242$(cat $d/hands 2>/dev/null)"; exec cat >/dev/null;;
   *'scrcpy.Server'*) exec sleep 60;;
 esac
 `;
@@ -76,8 +76,15 @@ async function run(files, { serial = '192.168.1.7:5555', host = '', udp = true, 
   const udp = Buffer.concat([size(300, 400), picture(0, 'setup', 2n), picture(20, 'udp20', 1n), picture(21, 'udp21')]);
   await Promise.all([
     (async () => { // over adb first, then TdStream, then adb again
-      const s = await run({ apk: `package:${APK}\npackage:${path.dirname(APK)}/split.apk\n`, 'udp.bin': udp });
+      const s = await run({ apk: `package:${APK}\npackage:${path.dirname(APK)}/split.apk\n`, 'udp.bin': udp, hands: ' hands' });
       assert.strictEqual(s.started, true);
+      // What it's told goes both ways, with its number there; on the connection alone once TdStream has ended.
+      await until('the line', () => s.of('take').length);
+      await cpp('tell', { n: s.n, calls: [['backOrScreenOn', [0]], ['text', ['x'.repeat(300)]], ['backOrScreenOn', [1]]] });
+      await until('the quick way', () => s.of('line').length >= 3);
+      const typed = Buffer.concat([Buffer.from([1, 0, 0, 1, 44]), Buffer.alloc(300, 'x')]);
+      const quick = (n, w) => Buffer.concat([Buffer.from('W'), u32(n), Buffer.from(w)]).toString('base64');
+      assert.deepStrictEqual(s.of('line'), [quick(1, [4, 0]), quick(2, typed), quick(3, [4, 1])]);
       await until('the end of TdStream', () => s.of('untaken').length);
       // One that was late, left out with its setup; then a new start through adb.
       s.socks[0].write(Buffer.concat([size(100, 200), picture(0, 'setup', 2n), picture(15, 'late', 1n), picture(30, 'x', 0n), size(300, 400), picture(0, 'setup', 2n), picture(31, 'tcp31', 1n)]));
@@ -88,7 +95,8 @@ async function run(files, { serial = '192.168.1.7:5555', host = '', udp = true, 
       assert.match(fs.readFileSync(path.join(s.dir, 'key'), 'utf8'), /^[0-9a-f]{64}\n$/, 'its key goes through its stdin');
       assert.ok(s.log().includes(`CLASSPATH=${APK} app_process / com.twindesk.android.PhoneServer`) && !/scrcpy\.Server|push| cp /.test(s.log()), 'nothing is copied');
       await cpp('tell', { n: s.n, calls: [['backOrScreenOn', [0]]] });
-      await until('what it’s told', () => s.socks[1] && s.socks[1].data.equals(Buffer.from([4, 0])));
+      await until('what it’s told', () => s.socks[1] && s.socks[1].data.equals(Buffer.concat([Buffer.from([4, 0]), typed, Buffer.from([4, 1, 4, 0])])));
+      assert.strictEqual(s.of('line').length, 3);
       await s.end();
       assert.ok(!/rm -f/.test(s.log()), 'the app is never deleted');
     })(),
