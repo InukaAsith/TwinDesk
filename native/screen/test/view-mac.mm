@@ -40,6 +40,31 @@ static void shot(int k, bool dark) {
 int main() {
   @autoreleasepool {
     [NSApplication sharedApplication];
+    auto view = View::make(true, "Test viewer", true);
+    NSWindow *window = nil;
+    for (NSWindow *w in NSApp.windows) if ([w.title isEqual:@"Test viewer"]) window = w;
+    assert(window);
+    NSView *picture = window.contentView;
+    Json look;
+    std::string pressed;
+    view->onPress([&](const std::string &id) { pressed += id; });
+    auto click = [&](NSString *button) {
+      NSString *json = [NSString stringWithFormat:@"{\"bar\":{\"side\":\"top\",\"buttons\":[{\"id\":\"%@\",\"text\":\"Test\"}]}}",button];
+      assert(Json::parse(json.UTF8String,look));
+      view->over(look);
+      NSPoint p = [picture convertPoint:NSMakePoint(NSMidX(picture.bounds),24) toView:nil];
+      for (auto type : {NSEventTypeMouseMoved,NSEventTypeLeftMouseDown,NSEventTypeLeftMouseUp}) {
+        NSEvent *e = [NSEvent mouseEventWithType:type location:p modifierFlags:0 timestamp:1 windowNumber:window.windowNumber context:nil eventNumber:1 clickCount:1 pressure:1];
+        if (type == NSEventTypeMouseMoved) [picture mouseMoved:e];
+        else if (type == NSEventTypeLeftMouseDown) [picture mouseDown:e];
+        else [picture mouseUp:e];
+      }
+    };
+    click(@"mirror");
+    click(@"pin");
+    assert(window.level == NSFloatingWindowLevel && pressed == "mirror");
+    click(@"pin");
+    assert(window.level == NSNormalWindowLevel && pressed == "mirror");
     for (int k : {1,2}) for (bool dark : {false,true}) shot(k,dark);
   }
 }

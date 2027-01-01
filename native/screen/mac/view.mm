@@ -126,6 +126,7 @@ fragment float4 frag(V v [[stage_in]], texture2d<float> y [[texture(0)]], textur
 - (void)to:(NSEvent *)e {
   if (self.mouse) self.mouse(e);
 }
+- (void)mouseExited:(NSEvent *)e { [self to:e]; }
 - (void)mouseMoved:(NSEvent *)e { [self to:e]; }
 - (void)mouseDragged:(NSEvent *)e { [self to:e]; }
 - (void)rightMouseDragged:(NSEvent *)e { [self to:e]; }
@@ -212,6 +213,11 @@ public:
     picture_.wantsLayer = YES;
     listen();
     if (kind == Screen) {
+      overlay_.pressed = [this](const std::string &id) {
+        if (id == "pin") return top(window_.level != NSFloatingWindowLevel);
+        if (id == "full") return [window_ toggleFullScreen:nil];
+        if (auto fn = press_) fn(id);
+      };
       timer_ = [NSTimer timerWithTimeInterval:1.0 / 60 repeats:YES block:^(NSTimer *) { paint(); }];
       [NSRunLoop.mainRunLoop addTimer:timer_ forMode:NSRunLoopCommonModes];
     }
@@ -259,6 +265,7 @@ public:
     delegate_.told = ^(const char *what) { fn(what); };
     fn("shown");
   }
+  void onPress(std::function<void(const std::string &)> fn) override { press_ = std::move(fn); }
   void onHand(std::function<void(const Hand &)> fn) override { hands_.say = fn; }
   void input(bool on) override {
     hands_.on(on);
@@ -301,7 +308,7 @@ public:
   void full(bool on) override {
     if (window_ && on != ((window_.styleMask & NSWindowStyleMaskFullScreen) != 0)) [window_ toggleFullScreen:nil];
   }
-  void top(bool on) override { window_.level = on ? NSFloatingWindowLevel : NSNormalWindowLevel; }
+  void top(bool on) override { overlay_.pinned(on); window_.level = on ? NSFloatingWindowLevel : NSNormalWindowLevel; }
 
   bool frame(const uint8_t *data, size_t len, uint32_t at) override {
     Picture p;
@@ -354,7 +361,8 @@ private:
     picture_.mouse = ^(NSEvent *e) { mouse(e); };
     picture_.bare = ^BOOL {
       const NSPoint p = [picture_ convertPoint:window_.mouseLocationOutsideOfEventStream fromView:nil];
-      return kind_ == Screen && hands_.over(p.x, p.y, box());
+      const double k = window_.backingScaleFactor;
+      return kind_ == Screen && !overlay_.over(p.x*k, p.y*k) && hands_.over(p.x, p.y, box());
     };
     // AppKit keeps a key let go of with Command down to itself.
     ups_ = [NSEvent addLocalMonitorForEventsMatchingMask:NSEventMaskKeyUp handler:^NSEvent *(NSEvent *e) {
@@ -374,7 +382,7 @@ private:
       return hands_.key(code, false);
     }
     const bool down = e.type == NSEventTypeKeyDown;
-    if (code == "F11" && kind_ == Screen) {
+    if (kind_ == Screen && code == "KeyF" && (e.modifierFlags & NSEventModifierFlagCommand) && (e.modifierFlags & NSEventModifierFlagControl)) {
       if (down && !e.isARepeat) [window_ toggleFullScreen:nil];
       return true;
     }
@@ -384,6 +392,26 @@ private:
     const NSPoint p = [picture_ convertPoint:e.locationInWindow fromView:nil];
     const auto b = box();
     const auto which = [&] { return e.type == NSEventTypeRightMouseDown || e.type == NSEventTypeRightMouseUp ? 1 : e.type == NSEventTypeLeftMouseDown || e.type == NSEventTypeLeftMouseUp ? 0 : int(e.buttonNumber); };
+    if (kind_ == Screen) {
+      const double k = window_.backingScaleFactor, x = p.x * k, y = p.y * k;
+      switch (e.type) {
+        case NSEventTypeMouseExited: return overlay_.left(now());
+        case NSEventTypeScrollWheel:
+          if (overlay_.over(x, y)) return;
+          break;
+        case NSEventTypeLeftMouseDown: case NSEventTypeRightMouseDown: case NSEventTypeOtherMouseDown:
+          if (overlay_.button(which(), true, x, y)) return;
+          break;
+        case NSEventTypeLeftMouseUp: case NSEventTypeRightMouseUp: case NSEventTypeOtherMouseUp:
+          if (overlay_.button(which(), false, x, y)) return;
+          break;
+        default: {
+          const bool mine = overlay_.move(x, y, hands_.holds(), now());
+          [picture_ cursorUpdate:e];
+          if (mine) return;
+        }
+      }
+    }
     switch (e.type) {
       case NSEventTypeLeftMouseDown:
       case NSEventTypeRightMouseDown:
@@ -514,6 +542,7 @@ private:
   TDPicture *picture_ = nil;
   id ups_ = nil;
   const Kind kind_;
+  std::function<void(const std::string &)> press_;
   Overlay overlay_;
   NSTimer *timer_ = nil;
   Hands hands_;
