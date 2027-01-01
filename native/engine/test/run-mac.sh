@@ -7,3 +7,4 @@ f="-std=c++17 -g -Wall -Wextra -Werror -Wno-missing-field-initializers -fsanitiz
 mkdir -p out
 ${CXX:-c++} $f appmacpage.cpp test/appmacpage.cpp remoteinput.cpp pcscreen.cpp -o out/appmacpage-test -lpthread
 out/appmacpage-test
+node test/appmacplan.js out/appmacpage-test

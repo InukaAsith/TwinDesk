@@ -53,14 +53,9 @@ Json pageState(const Json &s, const Json &file, const Json &permissions, const J
   const bool asks = pair["phase"].is("request");
   o.set("pairing", asks ? Json{{"name", pair["macName"]}, {"os", pair["os"]}, {"code", pair["code"]}, {"allowed", pair["allowed"]}, {"wired", pair["wired"]}, {"qr", pair["qr"]}} : Json());
   o.set("paired", s["guests"].kind() == Json::Array ? s["guests"] : Json(Json::List{}));
-  Json hosts = Json::List{}, out;
-  const Json &to = s["paired"];
-  if (to["macId"]) hosts.push(Json{{"id", to["macId"]}, {"name", to["macName"]}, {"os", to["os"]}, {"address", to["address"]}});
-  if (pair && !asks) out = Json{{"phase", pair["phase"]}, {"address", pair["address"]}, {"port", pair["port"]}, {"name", pair["macName"]}, {"code", pair["code"]}, {"error", pair["error"]}};
-  o.set("guest", Json{{"status", Json{{"state", link["state"]}, {"message", link["message"]}, {"busy", link["busy"]}}}, {"pairing", out}, {"hosts", hosts}});
-  const Json &inv = s["inviting"];
-  Json connect{{"busy", false}, {"message", ""}, {"error", false}};
-  if (inv) connect.set("inviting", inv);
+  if (!s["guest"]) o.set("guest", Json{{"status", Json{{"state", "idle"}, {"message", ""}, {"busy", ""}}}, {"pairing", Json()}, {"hosts", Json::List{}}});
+  Json connect = over(report(""), s["connect"]);
+  connect.set("inviting", s["inviting"]);
   o.set("connect", connect);
   o.set("permissions", over(Json{{"screen", "unknown"}, {"accessibility", false}, {"inputMonitoring", Json()}}, permissions));
   o.set("helper", Json{{"running", s["kvmState"]["helper"].s().empty()}});
@@ -162,14 +157,20 @@ std::optional<std::vector<Call>> asked(const std::string &name, const Json &a, c
   }
   // Connection
   if (name == "pairRespond") return one("respondPair", a);
-  if (name == "pairWith") {
-    for (const Json &d : s["guests"].list()) if (d["id"].text() == a.text()) return one("connectGuest", a);
-    return one(s["paired"]["macId"].text() == a.text() ? "connectAgain" : "pair", a);
-  }
+  if (name == "pairWith") return one("mac:connect", a);
+  if (name == "connectAddress") return one("mac:address", a);
   if (name == "confirmGuestCode") return one("confirmCode");
   if (name == "cancelGuestPair") return one("cancelPair");
-  if (name == "forget") return s["paired"]["macId"] && s["paired"]["macId"].text() == a.text() ? one("forget") : one("forgetGuest", a);
-  if (name == "forgetHost") return one("forget");
+  if (name == "forget") {
+    for (const Json &h : s["guest"]["hosts"].list()) if (h["id"].text() == a.text()) return one("mac:forgetHost", a);
+    return one("forgetGuest", a);
+  }
+  if (name == "forgetHost") return one("mac:forgetHost", a);
+  // Several devices
+  if (name == "selectPeer") return one("setActivePeer", a);
+  if (name == "setStreamTarget") return a.kind() == Json::Object ? L{Call{"setPcScreenTarget", a["id"], a["choice"]}} : L{};
+  if (name == "setLayoutCell") return a.kind() == Json::Object ? L{Call{"setLayoutCell", a["id"], a["x"], a["y"]}} : L{};
+  if (name == "moveOnMap" && a.kind() == Json::Object) return L{Call{"moveOnMap", a["id"], a["x"], a["y"], a["snap"]}};
   if (name == "refreshDiscovery") return one("refreshFound");
   // The system
   if (name == "allowPermission") return paneOf(a.s()) ? one("mac:access", a) : L{};
@@ -204,12 +205,43 @@ std::optional<std::vector<Call>> asked(const std::string &name, const Json &a, c
     return l;
   }
   if (name == "setPcApps") return one("setMacApps", a); // the other one's, here
-  if (name == "listPcApps") return one("listApps");
-  if (name == "openPcApp") return one("launchApp", a);
+  if (name == "setRezume") return a.kind() == Json::Object ? one("setReZume", a) : L{};
+  if (name == "notifReply" && a.kind() != Json::Object) return L{};
+  if (name == "iosScreen" && a.kind() != Json::String) return L{};
+  if (name == "listApps") return L{}; // as today's: nothing has it there
   if (name == "phoneCamera") return L{Call{"phoneCamera", a["open"], a["opts"]}};
   if (name == "phoneBtPick") return L{};
   return std::nullopt;
 }
+
+Json plan(const Json &dev, const std::string &address, const Json &paired, const Json &hosts) {
+  const auto phone = [](const Json &d) { return d["os"].is("android") || d["os"].is("ios"); };
+  const auto pending = [](const Json &id, const Json &name, const Json &at) { return js::truthy(id) ? Json{{"id", id}, {"name", js::truthy(name) ? name : Json("")}, {"address", js::truthy(at) ? at : Json("")}} : Json(); };
+  Json host;
+  for (const Json &h : hosts.list()) if (!host && (dev ? js::truthy(dev["id"]) && h["id"].text() == dev["id"].text() : !address.empty() && h["address"].is(address))) host = h;
+  const auto invite = [&](bool expect, const char *words, const char *then) {
+    const std::string name = dev["name"].s();
+    std::string message = std::string(words) + name + then, key = std::string(words) + "{name}" + then;
+    if (!expect) message += name + ".", key += "{name}.";
+    return Json{{"action", "invite"}, {"expect", expect}, {"id", dev["id"]}, {"address", dev["address"]}, {"name", dev["name"]}, {"inviting", !expect && phone(dev)}, {"pending", pending(dev["id"], dev["name"], dev["address"])},
+      {"message", message}, {"messageKey", key}, {"messageVars", Json{{"name", dev["name"]}}}};
+  };
+  bool known = false;
+  if (dev) for (const Json &p : paired.list()) known |= p["id"].text() == dev["id"].text();
+  if (known) return phone(dev) ? Json{{"action", "phone"}, {"id", dev["id"]}} : invite(true, "Connecting to ", "…");
+  if (host && !(dev && phone(dev))) { // we're its guest
+    const auto first = [](const Json &a, const Json &b) { return js::truthy(a) ? a : b; };
+    const Json name = first(dev["name"], first(host["name"], address)), at = first(dev["address"], first(host["address"], address));
+    return Json{{"action", "dial"}, {"id", host["id"]}, {"address", at}, {"port", first(dev["port"], host["port"])}, {"name", name}, {"pending", pending(host["id"], name, at)},
+      {"message", "Connecting to " + name.s() + "…"}, {"messageKey", "Connecting to {name}…"}, {"messageVars", Json{{"name", name}}}};
+  }
+  if (dev && !dev["os"].is("mac")) return invite(false, "Asked ", " to connect. Confirm on ");
+  return Json{{"action", "pair"}, {"address", dev ? dev["address"] : Json(address)}, {"port", dev["port"]}, {"name", dev ? dev["name"] : Json(address)}};
+}
+Json report(const std::string &message, bool error, const Json &plan) {
+  return Json{{"busy", false}, {"message", message}, {"error", error}, {"pending", plan["pending"]}, {"messageKey", plan["messageKey"].s()}, {"messageVars", plan["messageVars"] ? plan["messageVars"] : object()}};
+}
+bool settles(const Json &connect, const std::string &id) { return !id.empty() && (connect["pending"]["id"].is(id) || connect["inviting"]["id"].is(id)); }
 
 // ---- the virtual display ----
 
