@@ -9,6 +9,11 @@
 namespace td {
 
 namespace {
+#ifdef __APPLE__
+constexpr bool kPad = false;
+#else
+constexpr bool kPad = true;
+#endif
 bool phoneOs(const std::string &os) { return os == "android" || os == "ios"; }
 Json none() { return Json(std::initializer_list<std::pair<std::string, Json>>{}); }
 } // namespace
@@ -71,7 +76,9 @@ struct AppRemote::Core {
     h.save = [] {}; // put's is saved
     h.change = [this] { change(); };
     h.lane = [this](const std::string &to, uint32_t n, const std::string &b) { if (const auto x = lanes.find(to); x != lanes.end()) Lane::pad(x->second, n, b); };
+#ifndef __APPLE__ // no virtual controller there: it only sends
     h.load = [this] { return load(); };
+#endif
     pads = std::make_unique<PadShare>(loop, std::move(h));
 
     PhoneRemotes::Hooks p;
@@ -122,7 +129,7 @@ struct AppRemote::Core {
     if (!pads || !phones) return;
     const Json v = phones->view(); // null: Remote isn't loaded
     Json o{{"pads", pads->view()}, {"remote", js::truthy(v) ? v : Json{{"allow", false}, {"why", ""}, {"opened", false}, {"using", false},
-      {"pad", Json{{"on", false}, {"supported", true}, {"live", false}, {"busy", ""}, {"message", ""}, {"name", ""}}}}}};
+      {"pad", Json{{"on", false}, {"supported", kPad}, {"live", false}, {"busy", ""}, {"message", ""}, {"name", ""}}}}}};
     std::string t = o.text();
     if (t == shown) return;
     shown = std::move(t);
@@ -141,7 +148,11 @@ struct AppRemote::Core {
     h.save = [] {};
     h.home = [this] { return home; };
     h.laser = [this](bool on) { out->tell([r = &a, on] { r->laser_.set(on); }); };
+#ifdef __APPLE__
+    h.note = "Real gamepad isn’t on the Mac. To use {name} as a gamepad, turn on Remote › As a Bluetooth gamepad on {name}, then pair it with this Mac in System Settings › Bluetooth";
+#else
     h.load = [this] { return load(); };
+#endif
     return h;
   }
   std::unique_ptr<PhoneRemote> make(const std::string &u) {
@@ -163,6 +174,9 @@ struct AppRemote::Core {
       out->tell([r = &a, v] { r->p_.keep("web", Json{{"control", !v["allow"].is(false)}, {"pad", v["pad"].is(true)}}); });
     };
     h.change = [this] { webChange(); };
+#ifdef __APPLE__
+    h.note = "Real gamepad isn’t on the Mac: the gamepad’s buttons work as keys";
+#endif
     web = std::make_unique<PhoneRemote>(loop, std::move(h));
     webChange();
   }

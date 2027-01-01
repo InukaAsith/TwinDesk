@@ -20,6 +20,7 @@ struct Opened { // macshare://…
   std::vector<std::string> paths;
 };
 Opened link(const std::string &url); // what "": not one of ours
+bool services(const std::filesystem::path &home); // Finder's Quick Actions put there; true: written now. On a thread
 
 class Dock {
 public:
@@ -39,6 +40,7 @@ public:
   void show(const std::string &group, std::map<std::string, Icon> icons); // all of that group, by a key each
   void add(App app, std::function<void(bool)> done); // Add to Dock
   void sweep();
+  void finder(); // services(), on its thread
 
   // Waited for, on a thread.
   struct Files {

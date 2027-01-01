@@ -297,6 +297,7 @@ struct System::Data {
   EventHandlerRef hears = nullptr;
   UInt32 keyN = 0;
   NSMenu *popup = nil;
+  NSSharingServicePicker *sharing = nil;
   TDPick *appPick = [TDPick new];
   NSMutableArray *watching = [NSMutableArray array]; // {centre, observer}
   CFRunLoopSourceRef power = nullptr;
@@ -860,6 +861,16 @@ bool System::on(const std::string &op, const Json &m, Json &out, bool &answered)
       if (![NSFileManager.defaultManager trashItemAtURL:[NSURL fileURLWithPath:ns(path)] resultingItemURL:nil error:&e]) why = e ? str(e.localizedDescription) : "failed";
       return Json(true);
     });
+  } else if (op == "share") { // the system's share menu, at the pointer
+    NSMutableArray *items = [NSMutableArray array];
+    for (const Json &p : m["paths"].list()) [items addObject:[NSURL fileURLWithPath:ns(p.s())]];
+    NSWindow *w = shell.nswindow(m["win"]);
+    NSView *v = w ? w.contentView : NSApp.keyWindow.contentView;
+    if (items.count && v) {
+      const NSPoint p = [v convertPoint:[v.window convertPointFromScreen:NSEvent.mouseLocation] fromView:nil];
+      d.sharing = [[NSSharingServicePicker alloc] initWithItems:items];
+      [d.sharing showRelativeToRect:NSMakeRect(p.x, p.y, 1, 1) ofView:v preferredEdge:NSRectEdgeMinY];
+    }
   } else if (op == "menu") {
     answered = true;
     [d.popup cancelTrackingWithoutAnimation];
