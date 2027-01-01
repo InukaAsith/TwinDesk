@@ -10,6 +10,7 @@
 #include "../picture.h"
 #include "../screen.h"
 #include <atomic>
+#include <cmath>
 #include <mutex>
 #include <simd/simd.h>
 
@@ -36,6 +37,8 @@ fragment float4 frag(V v [[stage_in]], texture2d<float> y [[texture(0)]], textur
 @property(nonatomic, copy) void (^keys)(BOOL has);
 @end
 @implementation TDWindow
+- (void)windowDidEnterFullScreen:(NSNotification *)n { if (self.placed) self.placed(NO); }
+- (void)windowDidExitFullScreen:(NSNotification *)n { if (self.placed) self.placed(NO); }
 - (void)windowDidMove:(NSNotification *)n {
   if (self.placed) self.placed(NO);
 }
@@ -186,7 +189,7 @@ static bool modifierDown(int k, NSEventModifierFlags f) {
 
 class MacView final : public View {
 public:
-  MacView(bool window, const std::string &title, bool hidden, Kind kind) : kind_(kind) {
+  MacView(bool window, const std::string &title, bool hidden, Kind kind, const Rect4 &at) : kind_(kind) {
     if (!window) return;
     device_ = MTLCreateSystemDefaultDevice();
     if (device_) {
@@ -225,6 +228,14 @@ public:
     window_.collectionBehavior = NSWindowCollectionBehaviorFullScreenPrimary;
     picture_.layer = layer_;
     picture_.wantsLayer = YES;
+    if (kind == Screen) {
+      const NSRect area = NSScreen.screens.firstObject.visibleFrame;
+      const double w = std::round(area.size.width * .8), h = std::min(area.size.height, std::round(w * 9 / 16));
+      [window_ setContentSize:NSMakeSize(w,h)];
+      [window_ setFrameTopLeftPoint:NSMakePoint(area.origin.x + std::round((area.size.width-w)/2),
+                                               NSMaxY(area) - std::round((area.size.height-h)/2))];
+      if (at.w > 0 && at.h > 0) setBounds(at);
+    }
     listen();
     if (kind == Screen) {
       overlay_.pressed = [this](const std::string &id) {
@@ -281,6 +292,11 @@ public:
     delegate_.told = ^(const char *what) { fn(what); };
     fn("shown");
   }
+  void onAt(std::function<void(const At &)> fn) override {
+    at_ = std::move(fn);
+    reported_ = false;
+    where(false);
+  }
   void onDrop(std::function<void(const std::vector<std::string> &, double, double)> fn) override {
     if (!window_ || kind_ != Screen) return;
     [picture_ registerForDraggedTypes:@[NSPasteboardTypeFileURL]];
@@ -334,6 +350,7 @@ public:
   void front() override {
     [window_ deminiaturize:nil];
     [window_ makeKeyAndOrderFront:nil];
+    if (kind_ == Screen) where(false);
   }
   void full(bool on) override {
     if (window_ && on != ((window_.styleMask & NSWindowStyleMaskFullScreen) != 0)) [window_ toggleFullScreen:nil];
@@ -456,7 +473,22 @@ private:
       default: return hands_.move(p.x, p.y, b), hands_.flush(); // macOS has put the places since the last picture together already
     }
   }
+  void setBounds(Rect4 r) {
+    [window_ setFrame:NSMakeRect(r.x, NSScreen.screens.firstObject.frame.size.height - r.y - r.h, r.w, r.h) display:YES];
+  }
   void where(bool last) {
+    if (kind_ == Screen && window_ && at_ && !window_.miniaturized) {
+      NSRect r = window_.frame;
+      At a;
+      a.now = {int(r.origin.x), int(NSScreen.screens.firstObject.frame.size.height - NSMaxY(r)), int(r.size.width), int(r.size.height)};
+      a.full = (window_.styleMask & NSWindowStyleMaskFullScreen) != 0;
+      a.normal = (a.full || window_.zoomed) && said_.normal.w ? said_.normal : a.now;
+      if (reported_ && said_.now == a.now && said_.normal == a.normal && said_.full == a.full) return;
+      reported_ = true;
+      said_ = a;
+      auto fn = at_;
+      return fn(a);
+    }
     if (kind_ == Screen || !there_ || !placed_) return;
     const NSRect out = window_.frame, in = [window_ contentRectForFrameRect:out];
     const CGFloat top = NSScreen.screens.firstObject.frame.size.height;
@@ -573,6 +605,9 @@ private:
   id ups_ = nil;
   const Kind kind_;
   std::function<void(const std::string &)> press_;
+  At said_;
+  bool reported_ = false;
+  std::function<void(const At &)> at_;
   Overlay overlay_;
   NSTimer *timer_ = nil;
   Hands hands_;
@@ -582,6 +617,6 @@ private:
   TDWindow *delegate_ = nil;
 };
 
-std::unique_ptr<View> View::make(bool window, const std::string &title, bool hidden, Kind kind, const Rect4 &) { return std::make_unique<MacView>(window, title, hidden, kind); }
+std::unique_ptr<View> View::make(bool window, const std::string &title, bool hidden, Kind kind, const Rect4 &at) { return std::make_unique<MacView>(window, title, hidden, kind, at); }
 
 } // namespace td

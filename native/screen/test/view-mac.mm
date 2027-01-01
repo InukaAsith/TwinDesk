@@ -2,6 +2,7 @@
 #include "../mac/sheets.h"
 #include "../screen.h"
 #include <cassert>
+#include <cmath>
 
 @interface TestDrag : NSObject
 @property(nonatomic,strong) NSPasteboard *draggingPasteboard;
@@ -50,6 +51,15 @@ int main() {
     NSWindow *window = nil;
     for (NSWindow *w in NSApp.windows) if ([w.title isEqual:@"Test viewer"]) window = w;
     assert(window);
+    View::At last;
+    int reports = 0;
+    view->onAt([&](const View::At &a) { last = a; reports++; });
+    assert(reports == 1 && !last.full && last.now == last.normal);
+    NSRect area = NSScreen.screens.firstObject.visibleFrame;
+    assert(last.now.w == std::round(area.size.width * .8));
+    [window setFrame:NSMakeRect(30,70,500,350) display:YES];
+    [NSRunLoop.mainRunLoop runUntilDate:[NSDate dateWithTimeIntervalSinceNow:.1]];
+    assert(reports > 1 && last.now.w == 500 && last.now.h == 350 && last.now.x == 30);
     NSView *picture = window.contentView;
     Json look;
     std::string pressed;
