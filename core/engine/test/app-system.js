@@ -71,7 +71,7 @@ const start = (name, port, env, set = {}) => {
         ok(b.state.setup.skipped.includes('firewall'), b.state.setup);
       });
       await step('starting at login: on, with what starts it, and off; an installed TwinDesk’s entry stays', async () => {
-        const at = path.join(home, 'config/autostart'), mine = path.join(at, 'twindesk-4-native.desktop');
+        const at = path.join(home, 'config/autostart'), mine = path.join(at, 'twindesk-4-test.desktop');
         fs.mkdirSync(at, { recursive: true }); fs.writeFileSync(path.join(at, 'twindesk.desktop'), 'theirs');
         ok(a.state.startup === false, 'on at first');
         await a.call('setStartup', true); await until('on', () => a.state.startup === true);
