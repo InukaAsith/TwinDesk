@@ -2,14 +2,39 @@
 
 **The newest notes are at the top; the sections under the line are older.** Updated with every step. Order of work: [the plan](native-mac-plan.md), who does what: [the split](native-mac-split.md).
 
+## Main's work is handed over (1 January 2027, about 12:20 UTC)
+
+Whoever reads this is main now: you own `native-mac`, the merging and step 10. The former main has stopped. Everything of its own is pushed, nothing waits elsewhere.
+
+**Where it stands**
+- *Native Mac* was green at `30c7a607`. [Run 53136942031](https://github.com/InukaAsith/TwinDesk/actions/runs/53136942031) tries `6de18dc0`, with all later fixes; it was queued. A push without `[skip ci]` to `native-mac` cancels it.
+- Main's part of step 9 is done (tables below). Nobody has tried anything on a real Mac.
+- Neither helper's branch is marked ready. Their newest *Native Mac* runs, on `cbf32318` (files) and `ef00cae6` (window), hadn't finished. The files run before those failed two tests (*no folder set: into Downloads*, *a helper that crashed is asked again*); `4d19b7b7` was made for both.
+
+**What's left, in this order**
+1. Read run 53136942031's `app-mac`; put right what's red. Logs: `gh api repos/inukaasith/twindesk/actions/jobs/<id>/logs`.
+2. Merge `origin/native-mac-files` once it is ready and green. On trial against `6de18dc0` only `native/engine/app.cpp` conflicts, in two places; **keep both sides** each time: `still();` beside the `macCross_` lines, and `std::string at_;` beside `macCross_` and `universal_`.
+3. Merge `origin/native-mac-window` likewise. On trial against `6de18dc0`, without the files branch in it, nothing conflicts.
+4. On Linux after the merges: `run-mac.sh`, the full `build-linux.sh` and the app tests under Xvfb. The last two were **not** run since main's step 6 and 9 changes, only syntax checks with warnings as errors. Then a push without `[skip ci]`.
+5. Step 10 of [the plan](native-mac-plan.md): package test, the Mac jobs into `tdstream.yml`, `origin/native-stitch` merged once more, this file written new, the Mac's rows in `native-progress.md`.
+6. Tell the owner that `native-mac` is ready. Don't merge it into `native-stitch` yourself.
+
+**Also open, not the Mac's** (`native-stitch`, `3f5bad8d`)
+- The [Windows installer run 53134004301](https://github.com/InukaAsith/TwinDesk/actions/runs/53134004301) is red: `windows-helper/test/edge-drag.js`, *right: there before the drag began*, with one device and with several. Files are caught and cross, but *let go* stays 0. Its other ten cases pass. Cause not looked into. The Windows installer of that run can't be taken as good.
+- *Native* 53134004255 still had `engine-windows` and the Mac jobs to go. Reds of older runs, not checked again: the pen test on Windows, `picture.cpp` (protocol on macOS), `window-mac.mm` line 51, LeakSanitizer at `fetch_curl.cpp:138`, `lane-mac` at 44 ms, the `ipad` test, `engine-mac`.
+
+**The owner's rules:** commits by inukaasith (inukaasith7@gmail.com) alone, no co-author or "generated with" lines, no AI tool's name anywhere, no `claude/` branches, no PR or release, never force-push, don't delete branches, no test skipped or weakened. This handoff is updated with every step. Answers to the owner short and plain, with what wasn't tested.
+
+---
+
 | Step | State |
 |---|---|
 | 1–4 | Done, *Native Mac* green at `d6c6d3f0` |
-| 5, 7, 9's sound, phones, system | On `native-mac-files` (not marked ready yet, its CI was queued). Its notes: the top of that branch's own `docs/native-mac-handoff.md` |
+| 5, 7, 9's sound, phones, system | On `native-mac-files` (not marked ready yet). Its notes: the top of that branch's own `docs/native-mac-handoff.md` |
 | 8, 9's two-Mac tests | On `native-mac-window` (not marked ready yet, *Native Mac* green at `b33f57b3`) |
-| 6 Spaces | **Written and joined** (`appmacspaces.{h,cpp}`), tried on Linux with a made-up helper (`test/appmacspaces.cpp`, in `run-mac.sh`). Compiled on a Mac only by the run of this push: look at it first. See *Step 6* |
-| 9's settings, sessions, screen, mouse | Settings actions held against today's (see *Step 9, main's part*); sessions, screen, mouse open |
-| 10 package, CI | Open, main's |
+| 6 Spaces | **Written and joined** (`appmacspaces.{h,cpp}`), tried with a made-up helper (`test/appmacspaces.cpp`, in `run-mac.sh`); builds on GitHub's Mac, green at `30c7a607`. See *Step 6* |
+| 9's settings, sessions, screen, mouse | Done, see the tables below |
+| 10 package, CI | Open, yours |
 
 **Merged:** `native-stitch` through `3f5bad8d`: TdStream or WebRTC chosen on Share and Receive screen, H.264 or H.265 really used, a text field's keyboard on a phone. The Mac's own pages and settings have
 them since `6d8c1121` (`sharing.webrtc`, `receive.webrtc`). `textfield_mac.mm` has never been built on a Mac: look there first if *Native Mac* on `6d8c1121` is red.
