@@ -2,6 +2,7 @@
 
 For whoever goes on with TwinDesk 4 if the main session ends in the middle, a person or an agent. It holds what isn't in the code:
 what the owner decided, where main stands, what comes next. The pieces and jobs are in `docs/native-progress.md`; read both.
+**The Mac app has a handoff of its own: `docs/native-mac-handoff.md`** (branch `native-mac`, made beside main's).
 **Kept current by main:** in the same push as any change to where main stands. Last: 31 December 2026.
 
 ## In one minute
@@ -87,6 +88,8 @@ A call's sound over the connection is in too (`AppAndroid::sound`; `test/app-and
 
 **Joined after that** (31 December, `apppairs`, `appdebug`, `appapi`, `controls()` and `looksForNew()` in `app.cpp`): the two-way switches, each pair's own with several devices, and the matrix; Debug and the other
 devices' logs; the Local API; Overview's controls; updates put in by themselves; the link's line. `test/app-pairs.js` has three of the app. Not tried: any of it on real devices or Windows, a real update.
+
+**The Mac app**: somebody else makes it, `docs/native-mac-handoff.md`; main goes on with Windows and Linux.
 
 **Next**: the phones' extras (`native-phones`), plugins (`native-files`) and TwinDesk Web (`native-web-host`) when their branches say they're ready; what's left of several devices; the Mac's app.
 **App windows wait** for the row `peer-apps`: free, nobody has it. The rest that's written and not joined: `front` (ReZume isn't ported), `macspaces`, `maclink` and `displayshots` (the Mac's).
