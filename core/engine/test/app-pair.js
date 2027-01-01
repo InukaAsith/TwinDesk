@@ -119,6 +119,7 @@ const at = (w) => (WINDOWS ? w.state.session : w.state.peerSession); // Linux's 
       await a.call('folderShare', { path: more, devices: 'all' });
       const o = await until('offered: ' + JSON.stringify(b.state.folders).slice(0, 400), () => b.state.drive.offers[0]); if (o.name !== 'shared') throw new Error(JSON.stringify(o));
       for (const w of [a, b]) await w.call('setDrive', false);
+      await until('its own list', () => a.state.drive.folders.length);
       await a.call('folderRemove', a.state.drive.folders[0].id);
       await until('off', () => !a.state.drive.on && !b.state.drive.on && !a.state.drive.folders.length);
     });
