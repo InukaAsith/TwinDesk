@@ -177,6 +177,11 @@ void screens_clamp(int x, int y, int fromX, int fromY, int *ox, int *oy) {
   *oy = y < m->y ? m->y : y > m->y + m->h - 1 ? m->y + m->h - 1 : y;
 }
 
+int screens_room(int x, int y, int room) {
+  const Rect *d = monitor_at(x, y);
+  return d && x - d->x >= room && d->x + d->w - x > room && y - d->y >= room && d->y + d->h - y > room;
+}
+
 // Where a relative move from (fromX, fromY) to (x, y) ends: like screens_clamp, but it follows the
 // path monitor by monitor and stops on the edge of a `stops` side where it is an outer edge, so a
 // large jump can't land on a monitor past the return edge (the rest counts toward the resistance).
