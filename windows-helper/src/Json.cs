@@ -168,18 +168,26 @@ namespace MacShare
             return true;
         }
 
+        // No half of a character of two: the serializer puts another in its place.
+        static bool Whole(string s)
+        {
+            for (int i = 0; i < s.Length; i++)
+                if (char.IsSurrogate(s[i]) && !(char.IsHighSurrogate(s[i]) && i + 1 < s.Length && char.IsLowSurrogate(s[++i]))) return false;
+            return true;
+        }
+
         static bool Text(string s, ref int i, out string text)
         {
             text = null;
             int from = ++i;
             while (i < s.Length && s[i] != '"' && s[i] != '\\') { if (s[i] < ' ') return false; i++; }
             if (i >= s.Length) return false;
-            if (s[i] == '"') { text = s.Substring(from, i++ - from); return true; }
+            if (s[i] == '"') { text = s.Substring(from, i++ - from); return Whole(text); }
             StringBuilder b = new StringBuilder(s, from, i - from, Math.Max(16, i - from + 16));
             while (i < s.Length)
             {
                 char c = s[i++];
-                if (c == '"') { text = b.ToString(); return true; }
+                if (c == '"') { text = b.ToString(); return Whole(text); }
                 if (c < ' ') return false;
                 if (c != '\\') { b.Append(c); continue; }
                 if (i >= s.Length) return false;
