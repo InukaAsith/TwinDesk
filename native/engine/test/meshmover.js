@@ -1,6 +1,7 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
 // Today's files with several devices at once (shared/meshfx.js, shared/meshfx2.js) behind meshmover.cpp's words.
 'use strict';
+require('./lateclose.js');
 
 const crypto = require('crypto');
 const fs = require('fs');
