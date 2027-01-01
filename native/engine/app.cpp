@@ -4899,6 +4899,7 @@ private:
     else invited_ = Json{{"id", id}, {"name", d["name"]}}, invitedUntil_ = loop_.now() + 60000, loop_.after(61000, [this] { push(); });
     log("Asked " + d["name"].s() + " to connect");
     discovery_->invite(d["address"].s());
+    if (!known) loop_.after(700, [this, id, at = d["address"].s()] { if (discovery_ && invited_["id"].is(id)) discovery_->invite(at); }); // UDP may drop one
     push();
   }
   Json qrPair() {

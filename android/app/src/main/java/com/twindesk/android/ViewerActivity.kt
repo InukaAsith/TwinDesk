@@ -180,7 +180,7 @@ private fun Viewer(core: Core, host: WebHost, picture: TdPicture?, started: Bool
         if (u.pending != null) u.prompt(activity)
     }
     val padSetting = core.remote.overScreen
-    var padShown by remember { mutableStateOf(true) }
+    var padShown by remember { mutableStateOf(false) } // the bar's Gamepad brings it
     val padOn = padSetting && padShown
     val pad = remember(padOn) {
         if (!padOn) null else WebHost(activity, "remote.html", core, over = true) { ev, _ ->
@@ -260,6 +260,12 @@ private fun Viewer(core: Core, host: WebHost, picture: TdPicture?, started: Bool
                             onClick = { overview = true; bar = true },
                             modifier = Modifier.heightIn(min = 48.dp),
                         ) { Text(tr("Displays & desktops"), color = Color.White) }
+                    }
+                    // What a finger does on the picture, the Screen page's Touchpad switch: clicks where it is, or moves the pointer.
+                    val touchpad = core.store.flag("screen.touchpad", true)
+                    for ((pad, label) in listOf(false to tr("Touch"), true to tr("Touchpad"))) {
+                        if (touchpad == pad) FilledTonalButton(onClick = { bar = true }) { Text(label) }
+                        else TextButton(onClick = { s.setOpt("screen.touchpad", pad); bar = true }) { Text(label, color = Color.White) }
                     }
                     TextButton(onClick = { keyboardAsked = !keyboard; s.keyboard(keyboardAsked); bar = true }) { Text(if (keyboard) tr("Hide keyboard") else tr("Keyboard"), color = Color.White) }
                     if (padSetting) {
