@@ -283,7 +283,7 @@ bool IosSign::vaultOk() {
       if (*inside) return;
       flush();
       if (ok && on()) changed(), automatic();
-      if (*alive && !looking_) sayExpired();
+      if (*alive && owed_ && !looking_) sayExpired();
     });
     *inside = false;
   }
@@ -320,7 +320,7 @@ bool IosSign::haveKept(Then again) {
       reading_ = false, readKept(text);
       if (*inside) return;
       flush();
-      if (*alive && !looking_) sayExpired();
+      if (*alive && owed_ && !looking_) sayExpired();
     });
     *inside = false;
     if (keptRead_) return true;
@@ -956,7 +956,8 @@ Json IosSign::expired(const std::string &udid) const {
 }
 // TwinDesk has expired on a device and nothing here started its refresh: said once for each expiry (cfg.told).
 void IosSign::sayExpired() {
-  if (run_ || reading_ || !on() || (h_.possible && asked_ && possible_ < 0)) return; // a refresh may be about to start
+  owed_ = !run_ && on() && (reading_ || (h_.possible && asked_ && possible_ < 0)); // a refresh may be about to start: once the vault has answered
+  if (run_ || owed_ || !on()) return;
   const Json x = expired(udid()), *td = twindeskOf(x["apps"]);
   if (!td) return;
   const std::string key = x["udid"].s() + " " + Json::number((*td)["expires"].num());
