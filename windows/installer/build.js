@@ -349,6 +349,7 @@ function packNative() {
   for (const d of ['node', 'page']) copy(path.join(shell, d), path.join(out, 'app', 'core', 'shell', d));
   fs.copyFileSync(path.join(shell, 'out', 'twindesk-shell.exe'), path.join(out, 'TwinDesk 4 Preview.exe'));
   for (const f of ['tdscreen.exe', 'tdsound.exe']) copy(path.join(ROOT, 'core', 'screen', 'out', f), path.join(out, 'app', 'core', 'screen', 'out', f)); // shared/tdsend.js; the sound of the app without Node.js
+  copy(path.join(ROOT, 'core', 'screen', 'out', 'tdscreen.exe'), path.join(out, 'app', 'native', 'screen', 'out', 'tdscreen.exe')); // the old app's shared/tdsend.js looks there
   const engine = path.join(ROOT, 'core', 'engine', 'out', 'engine.exe');
   if (fs.existsSync(engine)) fs.copyFileSync(engine, path.join(out, 'TwinDesk 4 Engine.exe')); // the C++ engine by itself (core/engine/engine.cpp)
   // The same app without Node.js, beside it: its own name, folder and ports (core/engine/app.cpp).
