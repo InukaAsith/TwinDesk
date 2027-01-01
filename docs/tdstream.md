@@ -42,6 +42,10 @@ encoding, decoding and drawing.
 | `tds.stop {session}` | sharer to viewer | |
 | `tds.leave {session, why?}` | viewer to sharer | the line didn't come up in 6 s, was silent for 5 s, or the window closed |
 
+A viewer that wants WebRTC (Receive screen › Stream) says `webrtc: true` in its `screen.policy`, and answers a `tds.offer` that comes all
+the same with `tds.leave {why: 'webrtc'}`. On the sharer it's `pcScreen.webrtc` (Share screen › Stream). `screen.field {n}` from a viewer after
+a tap asks whether a text field of the sharer has the keys; `screen.field {n, text}` is the answer, and there may be none.
+
 The address is the session's own, never one from a message.
 
 ## Next

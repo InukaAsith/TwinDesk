@@ -68,6 +68,7 @@ RtcSender::RtcSender(const Json &m, Say say, std::shared_ptr<Grab> grab)
   o.display = uint32_t(strtoul(m["sourceId"].c(), nullptr, 10)); // a Mac's
   o.x = r["x"].i(), o.y = r["y"].i(), o.w = r["w"].i(), o.h = r["h"].i();
   o.width = width_, o.height = height_, o.fps = fps_, o.h265 = codec_ == "h265";
+  o.capture = m["capture"].s();
   o.portal = m["portal"].s(), o.picked = m["sourceId"].s(); // Wayland's
   if (window_) { // "window:<its number>:0"; KDE's comes as it is, with no largest size
     const std::string id = m["sourceId"].s();
@@ -150,7 +151,7 @@ void RtcSender::stats() {
     const bool sent = l.sentPackets > 0 && s.encoded > 0;
     say_(Json{{"session", session_}, {"videoSent", sent}, {"fps", secs > 0 ? int(std::round(double(s.encoded - last_.encoded) / secs)) : 0}, {"width", sent ? w : 0}, {"height", sent ? h : 0},
       {"mbps", secs > 0 ? tenth(double(l.sentBytes - last_.bytes) * 8 / secs / 1e6) : 0.0}, {"targetMbps", std::min(mbps_, tenth(l.target / 1e6))}, {"encoder", ""}, {"codec", name(line_.peer->codec(0))},
-      {"encodeMs", tenth(s.encodeMs)}, {"hw", s.hardware}, {"dropped", s.left}, {"rttMs", live_ ? Json(l.rttMs) : Json()}, {"captured", s.captured}, {"encoded", s.encoded}});
+      {"encodeMs", tenth(s.encodeMs)}, {"hw", s.hardware}, {"how", s.how}, {"dropped", s.left}, {"rttMs", live_ ? Json(l.rttMs) : Json()}, {"captured", s.captured}, {"encoded", s.encoded}});
     last_ = {l.sentBytes, s.encoded, now};
   });
 }

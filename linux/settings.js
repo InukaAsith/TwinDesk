@@ -116,6 +116,7 @@ function normalize(s) {
       queueLatest: bool(c.queueLatest, false), // … and the latest of those it sends lands on this clipboard
     },
     monitor: {
+      webrtc: bool(mon.webrtc, false), // TwinDesk 4: the other's screen comes through WebRTC, not TdStream
       volume: Math.round(num(mon.volume, 1, 0, 1) * 100) / 100,
       mute: bool(mon.mute, false),
       // Playback of shared screens, both directions, the same on both computers (pair.sync
@@ -233,6 +234,7 @@ function normalize(s) {
       input: bool(pcs.input, true), // the Mac's mouse and keyboard drive this PC
       multitouch: pcs.multitouch === true, // a viewer's fingers stay real touch with several screens, where the desktop may put them on the wrong one (#573)
       codec: pcs.codec === 'h265' ? 'h265' : 'h264', // Encoder (shared/screencodec.js)
+      webrtc: bool(pcs.webrtc, false), // TwinDesk 4: ours goes through WebRTC, not TdStream
       remote: bool(pcs.remote, true), // The viewer may start/stop and switch it (screen.ctl)
       stopOnDrop: bool(pcs.stopOnDrop, false), // Multi-device: a device that disconnects is no longer shared to; off, it goes on when it's back
     },
