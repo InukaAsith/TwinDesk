@@ -183,14 +183,14 @@ UI.tab({
       discRow.setHint(!d.localNetwork ? tr('Allow Local Network for TwinDesk, or connect by address.') : d.error);
       discFix.hidden = d.localNetwork;
       const pairedIds = new Set([...s.paired.map((x) => x.id), ...g.hosts.map((x) => x.id)]);
-      const fk = JSON.stringify([s.found, [...pairedIds], c && c.id, blocked]);
+      const fk = JSON.stringify([s.found, [...pairedIds], c && c.id, blocked, UI.mapFull(s)]);
       if (fk !== foundKey) {
         foundKey = fk;
-        const rows = s.found.map((dev) => {
+        const rows = UI.foundOnce(s.found, pairedIds).map((dev) => {
           const online = c && c.id === dev.id;
           const known = pairedIds.has(dev.id);
           const label = online ? null : known ? tr('Take over') : dev.os === 'mac' ? tr('Pair') : tr('Connect');
-          const btn = label && UI.button(tr(label), () => api.pairWith(dev.id), `small${dev.invited ? ' primary' : ''}`);
+          const btn = label && (known ? UI.button(tr(label), () => api.pairWith(dev.id), 'small') : UI.pairButton(tr(label), s, dev, () => api.pairWith(dev.id), `small${dev.invited ? ' primary' : ''}`));
           const r = UI.row(dev.name, dev.invited ? tr('{address} · wants to connect', { address: dev.address }) : dev.address,
             [online ? el('span', { class: 'pill good', text: tr('Connected') }) : known ? el('span', { class: 'pill muted', text: tr('Paired') }) : null, btn], { literal: true });
           r.querySelector('.text').prepend(UI.osIcon(UI.osOf ? UI.osOf(dev) : dev.os));
@@ -198,6 +198,7 @@ UI.tab({
           return r;
         });
         if (!rows.length && !blocked) rows.push(UI.row(tr('Looking for computers…'), tr('Open TwinDesk on the other computer.')));
+        if (UI.mapFull(s)) rows.unshift(UI.mapFullRow());
         foundList.replaceChildren(...rows);
       }
 
