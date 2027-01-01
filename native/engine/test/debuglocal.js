@@ -117,6 +117,11 @@ function programs() {
     }
   }
 }
+// Ours writes its log on a thread of its own, into the folder both look at: until it stands still.
+async function written() {
+  const size = () => { try { return fs.statSync(at('logs', 'TwinDesk.log')).size; } catch (_) { return -1; } };
+  for (let was = size(), still = Date.now(), end = still + 5000; Date.now() - still < 100 && Date.now() < end;) { await new Promise((r) => setTimeout(r, 10)); if (size() !== was) was = size(), still = Date.now(); }
+}
 let port, shut;
 async function begin() {
   for (const d of ['js', 'cpp']) fs.rmSync(at(d), { recursive: true, force: true }), fs.mkdirSync(at(d));
@@ -182,7 +187,7 @@ const print1 = (k) => pick([undefined, k]);
       else if (c < 0.77 && env.wayland) await act('shot', print1({ display: 1 }));
       else if (c < 0.8) await same({ op: 'hello' }, async () => { const h = await L.hello(); return { data: h, bin: '', said }; });
       else if (c < 0.83) await act('restart', { what: pick(['service', undefined, 'App']) });
-      else if (c < 0.86) await same({ op: 'files' }, async () => ({ data: (await L.files()).map(({ name, size }) => ({ name, size })), bin: '', said }));
+      else if (c < 0.86) await written(), await same({ op: 'files' }, async () => ({ data: (await L.files()).map(({ name, size }) => ({ name, size })), bin: '', said }));
       else if (c < 0.9) await (async () => { const a = { file: pick(['crash.log', 'link-stats.1.log', '../js', 'service', 'crash.1.log2']), from: pick([0, 4000, 9999]), len: pick([1, 100, 3000]) }; await same({ op: 'read', args: a }, () => answer(/log$/.test(a.file) ? Promise.resolve({ bin: fs.readFileSync(at('logs', a.file)).subarray(a.from, a.from + a.len) }) : L.read(a.file, a.from, a.len)).then((v) => (v.bin === '' && !v.error ? { data: null, bin: '', said } : v.error ? v : { ...v, data: null }))); })();
       else if (c < 0.93) await act('put', { name: pick(['x.exe', 'x.sh', 'a/b.dmg', 'ü.deb', 'x.exe.', 'X.EXE', undefined]), size: pick([10, 0, -1, 1.5, '10', 2 ** 31, 'x', undefined]), sha256: pick(['a'.repeat(64), 'zz', undefined]), at: pick([0, 5, -1, 0.5, 9, undefined]) }, { n: pick([1, 5, 6]), of: 'x' });
       else await sent();
