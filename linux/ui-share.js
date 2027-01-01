@@ -154,8 +154,8 @@ UI.tab({
       UI.groupedSections([
         { id: 'screens', title: t('Screens'), cards: [...(shareMap ? [shareMap.el] : []), screens, screenCard, kdeCard, note] },
         { id: 'quality', title: t('Quality'), cards: [UI.card(t('Quality'), [UI.row(t('Resolution'), '', [streamSize]), UI.row(t('Quality'), '', [quality]), UI.row(t('Frame rate'), '', [frameRate]), paceRow, wayRow, codecRow, colorsRow, soundQualityRow], { cls: 'keep-on' })] },
-        { id: 'sound', title: t('Sound and control'), cards: [UI.card(t('Sound and control'), [UI.row(t('Include sound'), '', [sound]), inputRow, multitouchRow], { cls: 'keep-on' }), UI.card(t('Remote'), [remoteRow, stopOnDropRow], { cls: 'keep-on' })] },
-        { id: 'stats', title: t('Statistics'), cards: [details] },
+        { id: 'sound', title: t('Sound and control'), cards: [UI.card(t('Sound and control'), [UI.row(t('Include sound'), '', [sound]), inputRow, multitouchRow], { cls: 'keep-on' }), UI.card(t('Remote'), [remoteRow, stopOnDropRow], { cls: 'keep-on' }), UI.padShortcut && UI.padShortcut()] },
+        { id: 'stats', title: t('Statistics'), cards: [UI.untitled(details)] },
         // The display driver last: installed once, rarely touched.
         { id: 'driver', title: t('Display driver'), cards: [driverCard] },
       ]),

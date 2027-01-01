@@ -42,6 +42,8 @@
   const stick = (x, y) => `<circle class="px-scr" cx="${x}" cy="${y}" r="4"/>`;
   // One thing on two devices' screens: grey where it was, coloured where it goes on. draw(x, its class), 24 wide.
   const across = (draw) => screen(6, 14, 36, 26, draw(12, 'line')) + screen(54, 14, 36, 26, draw(60, 'acc')) + '<path class="px-dash" d="M44 27h8"/>';
+  // TwinDesk's own icon on a dark taskbar: its two windows in the colours given, and the pointer.
+  const tray = (windows) => '<rect x="6" y="8" width="84" height="44" rx="8" fill="#2a2a30"/>' + windows + '<path d="M43 20v17l4.6-4.2 3 6.6 3-1.3-3-6.6h6.2z" fill="#fff" stroke="#16161a" stroke-width="1.4" stroke-linejoin="round"/>';
   const PICS = {
     off: () => screen(28, 11, 40, 28) + '<path class="px-stroke" d="M48 18.5v6 M43.8 21.2a6 6 0 1 0 8.4 0"/>',
     mirror: () => screen(6, 14, 38, 26, win(13, 20, 22, 13)) + screen(52, 14, 38, 26, win(59, 20, 22, 13)),
@@ -104,6 +106,9 @@
     'rz-mirror': () => screen(16, 5, 64, 41, r('dev', 38, 10, 18, 31, 3) + r('acc', 40, 13, 14, 25, 1.5)),
     'at-bar': () => screen(16, 5, 64, 41, r('line', 18, 37, 60, 7, 1) + r('win', 36, 38.5, 4, 4, 1) + r('acc', 43, 37.5, 6, 6, 1.5) + r('win', 52, 38.5, 4, 4, 1)),
     'at-tray': () => screen(16, 5, 64, 41, r('line', 18, 37, 60, 7, 1) + r('win', 58, 38.5, 4, 4, 2) + r('win', 64, 38.5, 4, 4, 2) + r('acc', 70, 37.5, 6, 6, 3)),
+    // The tray icon itself, beside the clock: in colour, or plain
+    'tray-colour': () => tray('<rect x="33" y="16" width="20" height="16" rx="4" fill="#3b8cff"/><rect x="42" y="24" width="20" height="17" rx="4" fill="#9a4bf5"/>'),
+    'tray-plain': () => tray('<rect x="33" y="16" width="20" height="16" rx="4" fill="#fff"/><rect x="42" y="24" width="20" height="17" rx="4" fill="#a9a9ae"/>'),
     'at-menubar': () => screen(16, 5, 64, 41, r('line', 18, 7, 60, 6, 1) + r('win', 60, 8, 4, 4, 2) + r('acc', 67, 7, 6, 6, 3)),
     // The logo and name: heading the sidebar, or small in the title bar
     'brand-side': () => r('win', 12, 8, 72, 44, 4) + r('scr', 12, 14, 24, 38, 4) + r('acc', 16, 18, 7, 7, 2) + r('line', 25, 20, 8, 3, 1.5) + [30, 36, 42].map((y) => r('line', 16, y, 16, 3, 1.5)).join('') + r('line', 42, 21, 34, 3, 1.5) + r('line', 42, 28, 34, 3, 1.5) + r('line', 42, 35, 22, 3, 1.5),
@@ -315,7 +320,7 @@
 
   // The tray icon: in colour or plain.
   UI.trayRow = (onChange) => {
-    const seg = UI.segmented([{ value: '', label: t('Colour') }, { value: 'plain', label: t('Plain') }], onChange);
+    const seg = UI.pictures([{ value: '', label: t('Colour'), pic: 'tray-colour' }, { value: 'plain', label: t('Plain'), pic: 'tray-plain' }], onChange, t('Tray icon'));
     const row = UI.row(t('Tray icon'), t('Plain is white, or black on a light taskbar'), [seg.el]);
     row.render = (v) => seg.set(v || '');
     return row;
@@ -395,6 +400,9 @@
       return b;
     }));
   };
+
+  // A card without its heading, in a group that has one of its own.
+  UI.untitled = (card) => { const h = [...card.children].find((x) => x.classList.contains('card-title')); if (h) h.remove(); return card; };
 
   // A block that isn't a card (File Sharing's two direction cards) as a titled section for UI.sections.
   UI.titled = (title, block) => UI.el('div', { class: 'card-wrap' }, [UI.el('div', { class: 'card-title' }, [UI.el('span', { text: title })]), block]);
@@ -507,8 +515,8 @@
     return wrap;
   };
 
-  // A long page's scrolling list, by groups: each group a heading over its cards, the list beside them
-  // following the scroll. A group with nothing shown has no heading and no link.
+  // A long page by groups, as General's sections: the list of them beside the one that is open, a heading over its
+  // cards. A group with nothing shown has no link.
   //   UI.groupedSections([{ id, title, cards }])
   UI.groupedSections = (groups) => {
     const adders = {};
@@ -530,7 +538,7 @@
     adders[g.id] = (c) => { box.append(c); cards.push(c); heed(c); sync(); };
     sync();
     return box;
-    }));
+    }), { tabs: true });
     wrap.add = (id, card) => { if (adders[id]) adders[id](card); return !!adders[id]; }; // a plugin's (shared/ui-plugins.js)
     return wrap;
   };
@@ -620,8 +628,8 @@
       const s = document.getElementById('content');
       if (s && other && wrap.offsetParent) s.scrollTop = 0;
     }
-    // A section by something in it, or by its title in English.
-    wrap.reveal = (x) => open(typeof x === 'string' ? cards[titles.indexOf(I18n.t(x))] : cards.find((c) => c.contains(x)));
+    // A section by something in it, by its id (a group's), or by its title in English.
+    wrap.reveal = (x) => open(typeof x === 'string' ? cards.find((c) => c.dataset.sec === x) || cards[titles.indexOf(I18n.t(x))] : cards.find((c) => c.contains(x)));
     wrap.spy = () => {};
     show();
     pullOn(wrap, (dir) => {

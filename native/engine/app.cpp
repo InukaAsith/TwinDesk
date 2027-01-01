@@ -5213,11 +5213,15 @@ private:
     if (!port() || l.list().empty()) return Json{{"url", ""}, {"why", l.list().empty() ? "No network" : "Starting…"}};
     std::string at;
     for (size_t k = 0; k < l.list().size() && k < 4; k++) at += (k ? "," : "") + l.at(k).s();
+    // Its Tailscale address last: a phone tries each in turn, so the same code pairs away from this network too.
+    if (!settings_["net"]["tailscale"].is(false))
+      for (const Iface &i : Ifaces::list(true))
+        if (tailnet::is(i.address) && i.address.find(':') == std::string::npos && ("," + at + ",").find("," + i.address + ",") == std::string::npos) { at += "," + i.address; break; }
     return Json{{"url", "twindesk://pair?id=" + pagePercent(device_["id"].s(), "-_.*") + "&n=" + pagePercent(device_["name"].s(), "-_.*") + "&a=" + pagePercent(at, "-_.*") + "&p=" + std::to_string(port()) + "&k=" + qr_}, {"until", qrUntil_}};
   }
   void link(const std::string &k) { // about.js LINKS
     static const std::map<std::string, std::string> links{{"portfolio", "https://inukaasith.com"}, {"github", "https://github.com/InukaAsith/TwinDesk"}, {"releases", "https://github.com/InukaAsith/TwinDesk/releases"},
-      {"licence", "https://github.com/InukaAsith/TwinDesk/blob/main/LICENSE"}, {"siteDownload", "https://twindesk.org/#download"}, {"siteIphone", "https://twindesk.org/#iphone"}, {"siteAndroid", "https://twindesk.org/#android"}, {"phoneLink", "ms-phone:"}};
+      {"licence", "https://github.com/InukaAsith/TwinDesk/blob/main/LICENSE"}, {"siteDownload", "https://twindesk.org/#download"}, {"siteIphone", "https://twindesk.org/#iphone"}, {"siteAndroid", "https://twindesk.org/#android"}, {"tailscale", "https://tailscale.com/download"}, {"phoneLink", "ms-phone:"}};
     const auto x = links.find(k);
     if (x != links.end()) window_->send("open", Json{{"url", x->second}});
     else if (k == "logs") window_->send("open", Json{{"path", (data_ / "logs").u8string()}});
