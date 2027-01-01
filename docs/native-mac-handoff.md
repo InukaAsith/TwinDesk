@@ -10,7 +10,11 @@ Since 1 January 2027, on the owner's word, all of TwinDesk 4 is collected on `na
 
 What's left, in this order:
 1. `native-all` green on Linux, Windows and the Mac.
-2. The old app's code goes (`docs/unused-code.txt`); the tests in `native/` read it from `main-backup` first. The pages (`shared/web`, the windows' HTML and their scripts) stay.
+2. The old app's code goes (`docs/unused-code.txt`). The pages (`shared/web`, the windows' HTML and their scripts) stay. The tests compare with that code as it
+   is here, which is 2357 lines more than on `main`: so right before it goes, `native-all` is kept as the branch `old-app`, and `node tools/old-app.js` puts
+   the files back in their places from there, for the tests only (git doesn't see them; `--away` takes them away). No test has to change; each CI job that
+   compares runs it first, the jobs that make packages don't, so they show if something still needs an old file. Tried here: 1073 files, 209379 lines, all put
+   back byte for byte. What then can't be made from here any more, as only Electron's packages have it: the Microsoft Store's, Portable, AppImage, ARM, AUR, NixOS.
 3. "native" goes out of the names: folders, workflows, programs.
 4. It becomes `main`, once the owner says so.
 
