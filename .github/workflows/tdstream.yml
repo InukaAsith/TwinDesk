@@ -265,6 +265,9 @@ jobs:
             $CXX -std=c++17 -O1 -g -Wall -Wextra -Werror -Wno-missing-field-initializers -fsanitize=address,undefined -fno-sanitize-recover=all plays.cpp wakes.cpp places.cpp disk.cpp loop.cpp test/plays.cpp -o out/plays-test -lcrypto &&
             node test/plays.js out/plays-test 700 $(($(date +%s) % 1000000)))
           (cd native/engine && mkdir -p out &&
+            $CXX -std=c++17 -O1 -g -Wall -Wextra -Werror -Wno-missing-field-initializers -fsanitize=address,undefined -fno-sanitize-recover=all screenset.cpp layout.cpp layoutsync.cpp cliprules.cpp loop.cpp test/screenset.cpp -o out/screenset-test -lcrypto &&
+            node test/screenset.js out/screenset-test 600 $(($(date +%s) % 1000000)))
+          (cd native/engine && mkdir -p out &&
             $CXX -std=c++17 -Wall -Wextra -Werror -Wno-missing-field-initializers -fsyntax-only apprezume.cpp &&
             $CXX -std=c++17 -Wall -Wextra -Werror -Wno-missing-field-initializers -fsyntax-only rzshelf.cpp &&
             $CXX -std=c++17 -O1 -w -c ../ada/ada.cpp -o out/ada-rz.o &&

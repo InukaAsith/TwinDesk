@@ -58,14 +58,19 @@ struct Screens::Portal : std::enable_shared_from_this<Screens::Portal> {
   }
 };
 
-Screens::Screens(Loop &loop, std::string program, Hooks hooks)
-    : loop_(loop), program_(std::move(program)), on_(std::move(hooks)), portal_(Portal::here(loop, program_)), sender_(senderHooks()),
+Screens::Hooks Screens::tagged(Hooks h, int ch) { // shared/screen-ch.js
+  if (ch > 0) h.send = [was = h.send, ch](const Json &m) { Json x = m; x.set("ch", ch), was(x); };
+  return h;
+}
+
+Screens::Screens(Loop &loop, std::string program, Hooks hooks, Which which)
+    : loop_(loop), program_(std::move(program)), on_(tagged(std::move(hooks), which.ch)), portal_(Portal::here(loop, program_)), sender_(senderHooks()),
 #ifdef __APPLE__
-      pcScreen_(loop, pcScreenHooks(), std::make_shared<PcScreen::Picked>(), false),
+      pcScreen_(loop, pcScreenHooks(), std::make_shared<PcScreen::Picked>(), false, which.ch),
 #else
-      pcScreen_(loop, pcScreenHooks(), portal_ ? portal_->picked : std::make_shared<PcScreen::Picked>(), portal_ != nullptr),
+      pcScreen_(loop, pcScreenHooks(), portal_ ? portal_->picked : std::make_shared<PcScreen::Picked>(), portal_ != nullptr, which.ch),
 #endif
-      screen_(screenHooks()) {
+      screen_(screenHooks(), which.self, which.ch == 0) {
   findMonitors();
 }
 
@@ -427,6 +432,7 @@ Screen::Hooks Screens::screenHooks() {
   h.open = [this] { openWindow(); };
   h.apps = [this] { return on_.apps && on_.apps(); };
   h.hide = [this] { // the program goes with its window, if no app there needs it
+    keep();
     if (!viewer_ || !on_.apps || !on_.apps()) return endViewer();
     viewer_->say({{"op", "hide"}});
     quiet_ = true, window_ = {true, false, false};
@@ -434,18 +440,35 @@ Screen::Hooks Screens::screenHooks() {
   };
   h.title = [this](const std::string &t) { title_ = t, sayTitle(); };
   h.size = [this] {
+    const Json m = on_.monitor ? on_.monitor(at_) : Json();
+    const auto even = [](const Json &v) { return int(std::floor(v.num() / 2 + 0.5)) * 2; };
+    if (m) return std::make_pair(even(m["w"]), even(m["h"]));
     for (const auto &d : displays_) if (d.primary) return std::make_pair(int(d.w), int(d.h));
     return std::make_pair(0, 0);
   };
+#ifdef _WIN32
+  h.full = [this]() -> std::optional<Screen::Hooks::Full> {
+    const Json m = window_.shown && at_["full"].yes() && on_.monitor ? on_.monitor(at_) : Json();
+    if (!m) return {};
+    return Screen::Hooks::Full{int(m["width"].num()) / 2 * 2, int(m["height"].num()) / 2 * 2, m["scale"].num(1)};
+  };
+#endif
+  h.place = on_.place, h.follows = on_.follows;
   return h;
+}
+
+void Screens::keep() {
+  if (viewer_ && !quiet_ && at_ && !window_.minimized && !at_["full"].yes() && on_.closing) on_.closing(at_);
 }
 
 void Screens::endViewer() {
   letGo(), touch_ = false;
+  at_ = Json();
   if (watched_) on_.send({{"t", "tds.leave"}, {"session", watched_}});
   watched_ = 0, watching_ = in_ = Json();
   viewer_.reset();
   window_ = {}, quiet_ = false;
+  if (on_.place) on_.place("");
   screen_.stop(on_.peerName());
   screen_.windowChanged();
 }
@@ -482,6 +505,7 @@ void Screens::openWindow(bool quiet) {
   quiet_ = quiet;
   std::vector<std::string> view{program_, "view"};
   if (quiet) view.push_back("hidden");
+  if (const Json b = on_.bounds ? on_.bounds() : Json(); b) view.push_back("at=" + Json::number(b["x"].num()) + "," + Json::number(b["y"].num()) + "," + Json::number(b["w"].num()) + "," + Json::number(b["h"].num()));
   viewer_ = std::make_unique<Child>(loop_, view, [this](const Json &m) { viewerSaid(m); }, [this, alive = alive_] {
     loop_.post([this, alive, was = viewer_.get()] { if (*alive && viewer_ && viewer_.get() == was) screen_.windowClosed(); });
   });
@@ -509,13 +533,13 @@ void Screens::touched(const Json &m) {
   else if (t == "in.ku") keys_.erase(m["code"].s());
   else if (t == "in.md") buttons_.insert(m["b"].i());
   else if (t == "in.mu") buttons_.erase(m["b"].i());
-  if (m["x"].kind() == Json::Number) at_ = {m["x"].num(), m["y"].num()};
+  if (m["x"].kind() == Json::Number) last_ = {m["x"].num(), m["y"].num()};
   on_.send(m);
 }
 void Screens::letGo() {
   if (on_.connected()) {
     for (const auto &c : keys_) on_.send({{"t", "in.ku"}, {"code", c}});
-    for (const int b : buttons_) on_.send({{"t", "in.mu"}, {"x", at_.first}, {"y", at_.second}, {"b", b}});
+    for (const int b : buttons_) on_.send({{"t", "in.mu"}, {"x", last_.first}, {"y", last_.second}, {"b", b}});
   }
   keys_.clear(), buttons_.clear();
 }
@@ -532,6 +556,10 @@ void Screens::viewerSaid(const Json &m) {
   if (say.is("focus")) {
     if (on_.focus && screen_.view()["state"].is("on")) on_.focus(m["on"].yes());
     return;
+  }
+  if (say.is("at")) {
+    at_ = m;
+    return quiet_ ? void() : screen_.windowChanged();
   }
   if (say.is("cut")) return on_.cut ? on_.cut(m) : void();
   if (m["t"].is("app.focus")) return on_.send(m);

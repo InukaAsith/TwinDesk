@@ -24,6 +24,9 @@ public:
     std::function<void(int, int)> shape; // the window takes the picture's shape
     std::function<bool()> apps; // the other computer's app windows are open: they show the same stream
     std::function<void(const std::string &)> place; // multi-device: which of our monitors it fills
+    struct Full { int width = 0, height = 0; double scale = 1; };
+    std::function<std::optional<Full>()> full; // in full screen (Windows): that monitor in real pixels (docs/capabilities.md)
+    std::function<bool()> follows; // multi-device: may its window open by itself?
     std::function<void(bool)> input; // the sharer takes our pointer and keys, or not
   };
   struct Remote { // its screen.state
@@ -41,6 +44,7 @@ public:
   void windowChanged() { policy(); } // shown, hidden, minimized, restored, moved, gone
   void monitorsChanged() { if (!sentSize_.empty()) policy(); } // ours: the size it was told
   void windowClosed(); // its close button
+  void hide() { on_.hide(); }
   void retitle(const std::string &peer) { title(peer); }
 
   void open();

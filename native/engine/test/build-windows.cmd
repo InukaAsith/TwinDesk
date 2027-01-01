@@ -17,6 +17,7 @@ set e=%e% rzsolo apprzsolo
 set e=%e% mediapos appmediapos
 set e=%e% rzpick apprzpick
 set e=%e% plays wakes appplays
+set e=%e% screenset
 set e=%e% rezume rzlive rzshelf apprezume
 set e=%e% sysapps appsysapps
 set e=%e% meshmgr appmeshmgr
@@ -46,6 +47,7 @@ for %%f in (macapps) do set list=!list! test\%%f.cpp
 for %%f in (rzsolo) do set list=!list! test\%%f.cpp
 for %%f in (mediapos) do set list=!list! test\%%f.cpp
 for %%f in (plays) do set list=!list! test\%%f.cpp
+for %%f in (screenset) do set list=!list! test\%%f.cpp
 for %%f in (rezume) do set list=!list! test\%%f.cpp
 for %%f in (rzpick) do set list=!list! test\%%f.cpp
 for %%f in (sysapps) do set list=!list! test\%%f.cpp
@@ -66,6 +68,9 @@ for %%p in (mediapos:mediapos) do for /f "tokens=1,2 delims=:" %%a in ("%%p") do
   link /nologo /MANIFEST:NO /OUT:out\%%b-test.exe out\t\%%a.obj out\t\binmode.obj out\engine.res out\engine.lib %libs% || exit /b 1
 )
 for %%p in (plays:plays) do for /f "tokens=1,2 delims=:" %%a in ("%%p") do (
+  link /nologo /MANIFEST:NO /OUT:out\%%b-test.exe out\t\%%a.obj out\t\binmode.obj out\engine.res out\engine.lib %libs% || exit /b 1
+)
+for %%p in (screenset:screenset) do for /f "tokens=1,2 delims=:" %%a in ("%%p") do (
   link /nologo /MANIFEST:NO /OUT:out\%%b-test.exe out\t\%%a.obj out\t\binmode.obj out\engine.res out\engine.lib %libs% || exit /b 1
 )
 for %%p in (rezume:rezume) do for /f "tokens=1,2 delims=:" %%a in ("%%p") do (

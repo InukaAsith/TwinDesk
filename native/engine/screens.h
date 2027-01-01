@@ -46,9 +46,17 @@ public:
     std::function<bool()> apps; // a Mac's app windows are open here, or opening
     std::function<void(const Json &)> cut; // what the viewer says of one: `made`, `closed`
     std::function<Json()> playing; // {on, volume}: Receive screen's own (monitor.mute, monitor.volume)
+    // Its window. at: where it is, {x, y, w, h, full, whole (maximized)} in the system's pixels, or null: not known.
+    std::function<Json(const Json &at)> monitor; // the monitor it's on, or the main one: {w, h} in points, {width, height} in pixels, scale
+    std::function<Json()> bounds;                // where it opens: {x, y, w, h}
+    std::function<void(const Json &at)> closing; // where it was
+    std::function<void(const std::string &)> place; // the sharer's map: which of our monitors it fills
+    std::function<bool()> follows;                  // may it open by itself?
   };
+  // Multi-device: each stream has one of these, `ch` 0 the main one, 1 to 3 the more of our screens there, or theirs here.
+  struct Which { int ch = -1; std::string self; };
 
-  Screens(Loop &loop, std::string program, Hooks hooks); // program: where tdscreen is
+  Screens(Loop &loop, std::string program, Hooks hooks, Which which = {-1, ""}); // program: where tdscreen is
   ~Screens();
 
   // From the session (Server's or Link's hooks).
@@ -61,6 +69,12 @@ public:
   PcScreen &pcScreen() { return pcScreen_; }
   const std::vector<ScreenDisplay> &displays() const { return displays_; }
   Screen &screen() { return screen_; }
+  const Screen &screen() const { return screen_; }
+  bool there() const { return bool(viewer_); } // its window's program
+  bool shown() const { return window_.there && window_.shown; }
+  void keep(); // its window's place, for the next time
+  void hide() { if (viewer_) screen_.hide(); } // no picture for it any more
+  void cell(double x, double y, int n, int of) { if (viewer_) viewer_->say({{"op", "cell"}, {"x", x}, {"y", y}, {"n", n}, {"of", of}}); } // its part of the monitor that has x, y
   void input(); // `mayTouch` may have changed
   void applyAudio(); // `playing` has changed
   void findMonitors(std::function<void()> then = nullptr); // and again when they may have changed
@@ -109,6 +123,8 @@ private:
   void viewerGone();
   void sayTitle();
 
+  static Hooks tagged(Hooks h, int ch);
+
   Loop &loop_;
   const std::string program_;
   const Hooks on_;
@@ -140,11 +156,12 @@ private:
   int fps_ = 60, told_ = 0;
   std::pair<int64_t, Json> minute_; // its numbers a minute ago
   Screen::Window window_;
+  Json at_; // where it is
   std::string title_;
   bool touch_ = false; // its window sends our mouse and keys
   std::set<std::string> keys_; // held there, as the next
   std::set<int> buttons_;
-  std::pair<double, double> at_{0.5, 0.5};
+  std::pair<double, double> last_{0.5, 0.5};
   std::shared_ptr<bool> alive_ = std::make_shared<bool>(true);
   std::shared_ptr<Portal> portal_; // none: not on Wayland
   Sender sender_;
