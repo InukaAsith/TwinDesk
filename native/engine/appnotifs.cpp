@@ -18,7 +18,7 @@ constexpr Notifs::Os kOs = Notifs::Linux;
 // A pop-up (shared/notifpop.html) in a window of the shell's.
 class Pop final : public PopWindow {
 public:
-  Pop(const AppPart &p, int key, bool capsule, int w, int h, std::function<void(int, const Json &)> said, std::function<void(int)> closed) : key_(key), said_(std::move(said)) {
+  Pop(const AppPart &p, int key, bool capsule, int w, int h, std::function<void(int, const Json &)> said, std::function<void(int)> closed, std::function<void()> end) : key_(key), said_(std::move(said)), end_(std::move(end)) {
     Pages::Want o;
     o.page = p.app / ".." / "shared" / "notifpop.html", o.preload = p.app / ".." / "shared" / "preload-notifpop.js";
     const std::string &lang = p.settings()["ui"]["language"].s();
@@ -43,6 +43,7 @@ public:
     x.happened = [key, closed = std::move(closed)](const std::string &what, const Json &) { if (what == "closed") closed(key); };
     page_ = p.pages.open(o, std::move(x));
   }
+  ~Pop() override { if (end_) end_(); }
   void place(const Box &b) override { page_->place({int(b.x), int(b.y), int(b.w), int(b.h)}); }
   void state(const Json &v) override { answer_ ? answer_(v) : page_->tell("notifpop:state", v); }
   void show() override { page_->show(false); }
@@ -51,6 +52,7 @@ public:
 private:
   const int key_;
   const std::function<void(int, const Json &)> said_;
+  const std::function<void()> end_;
   std::function<void(const Json &)> answer_; // its page waits for it
   std::unique_ptr<Pages::Page> page_;
 };
@@ -71,7 +73,9 @@ AppNotifs::AppNotifs(AppPart part, Board &board, std::function<void(const Json &
 
   NotifPop::Hooks o;
   o.window = [this](int key, bool capsule, int w, int h) -> std::unique_ptr<PopWindow> {
-    return std::make_unique<Pop>(p_, key, capsule, w, h, [this](int k, const Json &m) { pop_->said(k, m); }, [this](int k) { pop_->closed(k); });
+    if (capsule && !pills_++ && pill) pill(true);
+    return std::make_unique<Pop>(p_, key, capsule, w, h, [this](int k, const Json &m) { pop_->said(k, m); }, [this](int k) { pop_->closed(k); },
+      capsule ? [this] { if (!--pills_ && pill) pill(false); } : std::function<void()>());
   };
   o.area = [this] {
     for (const Json &d : p_.system()["displays"].list())
@@ -134,6 +138,7 @@ AppNotifs::AppNotifs(AppPart part, Board &board, std::function<void(const Json &
   all_ = std::make_unique<Notifs>(p_.loop, kOs, !p_.peers, "", std::move(h), pop_.get(), codes_);
 }
 AppNotifs::~AppNotifs() {
+  pill = nullptr;
   pop_->closeAll();
   for (const auto &x : shown_) p_.window.send("note.close", Json{{"id", x.first}});
 }
