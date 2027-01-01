@@ -119,7 +119,7 @@ Json pageState(const Json &s, const Json &file, const Json &permissions, const J
   Json seen = pictures ? w["stats"] : Json();
   if (pictures) for (const char *k : {"width", "height"}) if (!seen.has(k)) seen.set(k, w[k]);
   part("receive", Json{{"session", live ? Json(1) : Json()}, {"kind", ""}, {"status", pictures ? "live" : live ? "connecting" : "off"}, {"stats", seen}, {"open", w["watching"].yes()}, {"remote", w["remote"]}});
-  part("apps", over(Json{{"launched", Json::List{}}, {"windows", s["pcApps"]["open"].num()}, {"sent", 0}}, s["pcApps"])), part("papps", s["apps"]);
+  part("apps", over(Json{{"launched", Json::List{}}, {"windows", 0}, {"sent", 0}}, s["pcApps"])), part("papps", s["apps"]);
   // audio.js view: what goes each way is a session there.
   const auto way = [](const Json &v) { return v.kind() == Json::Bool ? v.yes() ? Json{{"session", 1}, {"status", "live"}} : Json() : v; };
   Json sound = s["audio"];
@@ -327,11 +327,22 @@ std::string VirtualDisplay::size() const {
   const Json v = on_.wanted();
   return std::to_string(v["width"].i(1920)) + "x" + std::to_string(v["height"].i(1080));
 }
+void VirtualDisplay::hold(const std::string &reason, bool on, std::function<void()> then) {
+  on ? void(holds_.insert(reason)) : void(holds_.erase(reason));
+  const auto done = [then = std::move(then)](auto) { then(); };
+  if (on) return here() ? done(here()) : make(on_.wanted()["width"].i(1920), on_.wanted()["height"].i(1080), on_.wanted()["hiDPI"].yes(), done);
+  holds_.empty() && !extend_ ? drop(done) : done(here());
+}
 void VirtualDisplay::set(bool on, Found fn) {
+  extend_ = on;
+  if (!on && !holds_.empty()) return fn(std::nullopt); // the windows there keep it
   if (on) {
     const Json v = on_.wanted();
     return make(v["width"].i(1920), v["height"].i(1080), v["hiDPI"].yes(), std::move(fn));
   }
+  drop(std::move(fn));
+}
+void VirtualDisplay::drop(Found fn) {
   turn_++, error_.clear();
   const bool had = !id_.empty();
   id_.clear(), key_.clear();

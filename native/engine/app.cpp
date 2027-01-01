@@ -6,6 +6,7 @@
 #include "appmac.h"
 #include "appmacpage.h"
 #include "appmaclink.h"
+#include "appmacown.h"
 #include "appplays.h"
 #include "appseveral.h"
 #include "appshelf.h"
@@ -661,8 +662,7 @@ private:
   }
   // This computer's apps on the others, and Move windows.
   void pcApps() {
-#ifndef __APPLE__
-    AppPcApps::Hooks h;
+    PcApps::Hooks h;
     h.several = several_, h.input = kvm_.get();
     h.screens = [this](const std::string &id) -> Screens & { return screensOf(id); };
     h.selected = [this] { return mesh_->hub().selectedId(); };
@@ -674,8 +674,17 @@ private:
 #endif
     h.returnWindow = [this](double w) { return peerApps_ && peerApps_->returnWindow(w); };
     h.returnFocused = [this](const std::string &id) { return peerApps_ && peerApps_->returnFocused(id); };
-    pcApps_ = std::make_unique<AppPcApps>(part(), std::move(h));
+#ifdef __APPLE__
+    h.hold = [this](const char *reason, bool on, std::function<void()> then) {
+      macVirtual_->hold(reason, on, [this, then = std::move(then)] { then(), sharing().apply(); });
+    };
+    h.virtualId = [this] { return macVirtual_->id(); };
+    h.file = [this] { return macSettings_.file(); };
+    h.sharing = [this] { return sharing().mode() != "off"; };
+    h.share = [this](bool on) { sharing().setMode(on ? macSettings_.file()["virtual"]["enabled"].yes() ? "extend" : "mirror" : "off"), push(); };
+    h.stream = [this] { return screens_.empty() ? Json() : screens().view()["share"]; };
 #endif
+    pcApps_ = std::make_unique<PcApps>(part(), std::move(h));
   }
   // A Mac's apps here, cut out of its screen.
   AppMacApps *macAppsOf(const std::string &id) {
@@ -2898,7 +2907,9 @@ private:
     c.steady = settings_["monitor"]["pacing"].is("steady");
 #ifdef __APPLE__
     const Json &pick = macSettings_.file()["sharing"]["displayId"];
-    c.monitor = pick ? js::str(pick) : "", c.extendSize = macVirtual_ && !(now() && phoneOs(now()->os)) ? macVirtual_->size() : "mac";
+    c.monitor = pick ? js::str(pick) : "";
+    if (macVirtual_ && !macVirtual_->id().empty() && (!pick || macVirtual_->held("apps-open"))) c.monitor = macVirtual_->id(); // there without Extend: what's on it is shown
+    c.extendSize = macVirtual_ && !(now() && phoneOs(now()->os)) ? macVirtual_->size() : "mac";
 #endif
     return c;
   }
@@ -3505,7 +3516,12 @@ private:
       else if (d) expect(a.s()), discovery_->invite(d["address"].s());
     } else if (name == "qrPair") return qrPair();
     else if (name == "setPcScreen") turn("pcScreen", a);
-    else if (name == "setPcScreenMode") sharing().setMode(a.s()), push();
+    else if (name == "setPcScreenMode") {
+#ifdef __APPLE__
+      if (pcApps_) pcApps_->sharingChosen();
+#endif
+      sharing().setMode(a.s()), push();
+    }
 #ifdef __linux__
     else if (name == "installVdd") vdd_->install();
     else if (name == "removeVdd") vdd_->remove();
@@ -3968,7 +3984,12 @@ private:
   std::unique_ptr<PhoneMount> mount_;
   std::unique_ptr<AppTools> tools_;
   std::unique_ptr<AppGuard> guard_;
-  std::unique_ptr<AppPcApps> pcApps_;
+#ifdef __APPLE__
+  using PcApps = mac::OwnApps;
+#else
+  using PcApps = AppPcApps;
+#endif
+  std::unique_ptr<PcApps> pcApps_;
   std::unique_ptr<Disk> macDisk_;
   std::map<std::string, std::unique_ptr<AppMacApps>> macApps_; // by device; "": the one there is
   std::pair<std::string, int64_t> pendingMacApp_; // and until when

@@ -8,6 +8,7 @@
 #include "pcscreen.h"
 #include <functional>
 #include <map>
+#include <set>
 #include <memory>
 #include <optional>
 
@@ -54,6 +55,8 @@ public:
   void join(PcScreen::Hooks &h);
   std::string size() const; // settings.virtual as PcScreen asks for it
   void set(bool on, Found fn);
+  void hold(const std::string &reason, bool on, std::function<void()> then); // it's needed without Extend
+  bool held(const std::string &reason) const { return holds_.count(reason) > 0; }
   void gone(); // the helper ended, or macOS took it away
   const std::string &id() const { return id_; }
   const std::string &error() const { return error_; }
@@ -61,6 +64,9 @@ public:
 private:
   std::optional<PcScreen::Monitor> here() const;
   void make(int w, int h, bool hiDPI, Found fn);
+  void drop(Found fn);
+  std::set<std::string> holds_;
+  bool extend_ = false;
   void wait(int left, int turn, Found fn);
   const Hooks on_;
   std::string id_, error_, key_;

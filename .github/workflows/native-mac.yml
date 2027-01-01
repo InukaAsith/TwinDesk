@@ -17,6 +17,7 @@ jobs:
       - run: brew install --quiet ccache && echo "/opt/homebrew/opt/ccache/libexec" >> "$GITHUB_PATH"
       - uses: actions/cache@v4
         with: { path: ~/Library/Caches/ccache, key: 'ccache-${{ github.sha }}', restore-keys: ccache- }
+      - run: mac-helper/build.sh > helper.txt 2>&1 || (tail -40 helper.txt; exit 1)
       - run: native/engine/build-mac.sh
       - run: native/engine/test/run-mac.sh
       - run: PRINT=1 node native/engine/test/appmacstate.js native/engine/out/appmacpage-test native/engine/out/twindesk-engine
