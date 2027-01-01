@@ -4,5 +4,5 @@
 #include "filebox.h"
 #include "deckhost.h"
 namespace td::mac {
-void wireDrops(FileBox::Hooks &, host::Tools &, std::function<Disk &()>, DropTarget::Hooks);
+void wireDrops(FileBox::Hooks &, std::weak_ptr<bool>, host::Tools &, std::function<Disk &()>, DropTarget::Hooks);
 }

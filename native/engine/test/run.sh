@@ -9,6 +9,7 @@ $cc test/appmacstop.cpp -o out/appmacstop-test -lpthread
 out/appmacstop-test
 $cc test/appmacfiles.cpp appmacfiles.cpp -o out/appmacfiles-test
 node test/appmacfiles.js out/appmacfiles-test
+test/mac-drop-wire.sh
 # As many at a time as there are processors: all at once takes more memory than there is.
 cargo build --quiet --release --manifest-path ../tdfast/Cargo.toml # the lane's lines, for kvm-test
 printf '%s\n' plays wakes appplays test/plays |
