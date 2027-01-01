@@ -245,7 +245,7 @@ void Smb::state(const F &f, const std::string &share, bool mounted, const std::s
 
 void Smb::mount(const F &f, bool now, std::function<void()> then) {
   if (mac()) return mountMac(f, std::move(then));
-  if (!allowed(f->id)) return;
+  if (!now && !allowed(f->id)) return; // Open connects it all the same
   if (!now && h_.ble(f->id)) { // it waits for Wi-Fi; Open connects it over Wi-Fi Direct
     f->error.clear();
     return h_.change();
