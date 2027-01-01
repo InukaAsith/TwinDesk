@@ -31,6 +31,7 @@ fs.writeFileSync(path.join(plugin, 'main.js'), `exports.activate = (ctx) => {
   win.on('pointer', (e) => ctx.log('pointer ' + JSON.stringify(e)));
   win.on('drop', (l) => ctx.log('drop ' + JSON.stringify(l)));
   win.on('shown', () => ctx.log('shown'));
+  win.measure([{ text: 'Hello', size: 20 }, { text: 'Hello', size: 40 }, { text: 'Hello Hello', size: 20 }, { text: '' }, { text: '1111', size: 20, even: true }, { text: '8888', size: 20, even: true }]).then((l) => ctx.log('wide ' + JSON.stringify(l)));
 };`);
 const env = { HOME: home, XDG_CACHE_HOME: home, XDG_RUNTIME_DIR: home, TWINDESK_SHELL_QUIET: '1', DISPLAY: D, GDK_BACKEND: 'x11', WAYLAND_DISPLAY: '', XDG_SESSION_TYPE: 'x11', DBUS_SESSION_BUS_ADDRESS: 'unix:path=/nowhere', LIBGL_ALWAYS_SOFTWARE: '1' };
 const run = (c, ...a) => cp.spawnSync(c, a, { env: { ...process.env, ...env }, maxBuffer: 64 << 20 }), start = (c, ...a) => { const p = cp.spawn(c, a, { env: { ...process.env, ...env }, stdio: 'ignore' }); procs.push(p); return p; };
@@ -60,6 +61,7 @@ const X = (...a) => run('xdotool', ...a.map(String));
   await p.ask('plugins', { do: 'set', id: 'paint', on: true });
   const said = (re) => (w.log.match(new RegExp(re, 'g')) || []).length, heard = (what, re) => until(what, () => said(re), 5000).then(() => ok(what, true), () => ok(what, false));
   await heard('it is known', 'draws true'); await heard('it shows', '\\bshown'); await heard('only a picture itself is taken', 'bad: image: a name');
+  await heard('how wide a text is', 'wide \\['); { const l = JSON.parse(w.log.match(/wide (\[[^\]]*\])/)[1]); ok('twice as large is twice as wide, and digits are all as wide', l.length === 6 && l[0] > 30 && l[0] < 80 && Math.abs(l[1] - 2 * l[0]) < 3 && l[2] > 2 * l[0] && l[3] === 0 && l[4] === l[5], l.join()); }
   await sleep(600);
   let at = shot(); if (process.env.SHOT) run('import', '-window', 'root', '-crop', '420x220+90+90', process.env.SHOT);
   const is = (what, x, y, c) => ok(what, like(at(x, y), c), at(x, y).join());

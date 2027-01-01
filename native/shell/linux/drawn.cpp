@@ -6,6 +6,19 @@ namespace {
 
 template <class F> void connect(gpointer o, const char *signal, F fn, gpointer d) { g_signal_connect(o, signal, G_CALLBACK(+fn), d); }
 
+Ref<PangoLayout> line(PangoLayout *of, const std::string &s, const DrawPaint::Font &t) { // one line of it
+  Ref<PangoLayout> l(of);
+  PangoFontDescription *f = pango_font_description_from_string("sans-serif");
+  pango_font_description_set_absolute_size(f, t.size * PANGO_SCALE), pango_font_description_set_weight(f, PangoWeight(t.weight));
+  pango_layout_set_font_description(of, f), pango_font_description_free(f);
+  if (t.even) {
+    PangoAttrList *a = pango_attr_list_new();
+    pango_attr_list_insert(a, pango_attr_font_features_new("tnum=1")), pango_layout_set_attributes(of, a), pango_attr_list_unref(a);
+  }
+  pango_layout_set_text(of, s.c_str(), int(s.size())), pango_layout_set_single_paragraph_mode(of, TRUE);
+  return l;
+}
+
 } // namespace
 
 class DrawnWindow::Paint final : public DrawPaint {
@@ -26,12 +39,8 @@ public:
     const double d[] = {w.on, w.off};
     cairo_set_dash(c_, d, w.on + w.off > 0 ? 2 : 0, 0), cairo_stroke(c_);
   }
-  void text(const ShelfBox &b, const std::string &s, double size, int weight, ShelfColour c, Align a) override {
-    const Ref<PangoLayout> l(pango_cairo_create_layout(c_));
-    PangoFontDescription *f = pango_font_description_from_string("sans-serif");
-    pango_font_description_set_absolute_size(f, size * PANGO_SCALE), pango_font_description_set_weight(f, PangoWeight(weight));
-    pango_layout_set_font_description(l.get(), f), pango_font_description_free(f);
-    pango_layout_set_text(l.get(), s.c_str(), int(s.size())), pango_layout_set_single_paragraph_mode(l.get(), TRUE);
+  void text(const ShelfBox &b, const std::string &s, const Font &f, ShelfColour c, Align a) override {
+    const Ref<PangoLayout> l = line(pango_cairo_create_layout(c_), s, f);
     pango_layout_set_width(l.get(), int(b.w * PANGO_SCALE)), pango_layout_set_ellipsize(l.get(), PANGO_ELLIPSIZE_END);
     pango_layout_set_alignment(l.get(), a == Middle ? PANGO_ALIGN_CENTER : a == Right ? PANGO_ALIGN_RIGHT : PANGO_ALIGN_LEFT);
     int h = 0;
@@ -73,6 +82,10 @@ private:
 DrawnWindow::DrawnWindow(Shell &s, const Json &o) : Frame(s, o), area_(gtk_drawing_area_new()) {
   drawing_.redraw = [this] { gtk_widget_queue_draw(area_); };
   drawing_.say = [this](Json m) { m.set("e", "draw"), m.set("id", id_), all_.event(std::move(m)); };
+  drawing_.wide = [this](const std::string &s, const DrawPaint::Font &f) {
+    int w = 0;
+    return pango_layout_get_size(line(gtk_widget_create_pango_layout(area_, nullptr), s, f).get(), &w, nullptr), double(w) / PANGO_SCALE;
+  };
   gtk_widget_add_events(area_, GDK_BUTTON_PRESS_MASK | GDK_BUTTON_RELEASE_MASK | GDK_POINTER_MOTION_MASK | GDK_ENTER_NOTIFY_MASK | GDK_LEAVE_NOTIFY_MASK | GDK_SCROLL_MASK | GDK_SMOOTH_SCROLL_MASK);
   gtk_container_add(GTK_CONTAINER(win_), area_), gtk_widget_show(area_);
 
@@ -156,6 +169,7 @@ void DrawnWindow::left(bool now) { // GTK says a drag has left just before it's 
 void DrawnWindow::on(const std::string &op, const Json &m, Json &out) {
   if (op == "win.draw") drawing_.set(m["list"]);
   else if (op == "win.image") drawing_.image(m["name"].s(), m["data"]);
+  else if (op == "win.measure") drawing_.measure(m["n"], m["list"]);
   else Frame::on(op, m, out);
   if (op == "win.show") drawing_.seen(shown_), arm(), shown_ ? drawing_.redraw() : void();
 }

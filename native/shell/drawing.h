@@ -32,7 +32,12 @@ public:
   virtual void clip(const ShelfPath &p) = 0;
   virtual void fill(const ShelfPath &p, const Ink &i, double seen) = 0;
   virtual void stroke(const ShelfPath &p, const Ink &i, const Pen &w, double seen) = 0;
-  virtual void text(const ShelfBox &b, const std::string &s, double size, int weight, ShelfColour c, Align a) = 0; // one line in the middle of its height, cut with … where it doesn't fit
+  struct Font {
+    double size = 13;
+    int weight = 400;
+    bool even = false; // digits all as wide as each other: a time that counts stands still
+  };
+  virtual void text(const ShelfBox &b, const std::string &s, const Font &f, ShelfColour c, Align a) = 0;     // one line in the middle of its height, cut with … where it doesn't fit
   virtual void image(const std::string &name, const std::string &bytes, const ShelfBox &b, double seen) = 0;        // all of it in b. bytes: a PNG, a JPEG…; the same for a name until forget()
   virtual void forget(const std::string &name) = 0;
 };
@@ -105,6 +110,7 @@ public:
   // redraw: it looks different. say: what the pointer did, {k, x, y, …}. Neither calls back into it before it returns.
   std::function<void()> redraw;
   std::function<void(Json)> say;
+  std::function<double(const std::string &, const DrawPaint::Font &)> wide; // how wide a line of text would be
 
   // What it shows from now on (docs/plugins.md, Drawn windows).
   void set(const Json &list) {
@@ -123,6 +129,15 @@ public:
     if (b.empty() || b.size() > 8u << 20 || (!images_.count(name) && images_.size() >= 32)) images_.erase(name);
     else images_[name] = std::move(b);
     redraw();
+  }
+  void measure(const Json &n, const Json &list) { // said back: {k: measured, n, wide: [...]}
+    Json l = Json::List{};
+    for (const Json &v : list.list()) {
+      if (l.list().size() >= 64) break;
+      const std::string t = v["text"].s().substr(0, 2000);
+      l.push(t.empty() ? 0.0 : std::ceil(wide(t, font(v)) * 10) / 10);
+    }
+    say(Json{{"k", "measured"}, {"n", n}, {"wide", std::move(l)}});
   }
   void paint(DrawPaint &p) {
     for (const auto &n : gone_) p.forget(n);
@@ -178,8 +193,8 @@ private:
     DrawPaint::Pen pen;
     ShelfBox box;
     std::string text; // or the image's, the reel's name
-    double size = 13; // or a reel's ms for each
-    int weight = 400;
+    double ms = 100; // a reel's, for each
+    DrawPaint::Font font;
     DrawPaint::Align align = DrawPaint::Left;
     std::vector<Part> in;
   };
@@ -187,6 +202,7 @@ private:
   static Json at(const char *k, double x, double y) { return Json{{"k", k}, {"x", std::round(x * 10) / 10}, {"y", std::round(y * 10) / 10}}; }
   void tell(Json m) { told_ = now(), say(std::move(m)); }
 
+  static DrawPaint::Font font(const Json &v) { return {std::min(400.0, std::max(1.0, drawing::number(v["size"], 13))), std::min(900, std::max(100, v["weight"].i(400))), v["even"].is(true)}; }
   static DrawPaint::Ink ink(const Json &v) {
     DrawPaint::Ink i;
     if (v.kind() == Json::String) {
@@ -231,7 +247,7 @@ private:
       if (v["clip"].kind() == Json::Object) p.clipped = shape(v["clip"], p.path);
       for (const Json &x : in.list()) add(p, x, deep + 1);
     } else if (const Json &reel = v["reel"]; reel.kind() == Json::Array) {
-      p.kind = Part::Reel, p.size = std::max(16.0, drawing::number(v["ms"], 100)), p.text = v["name"].s();
+      p.kind = Part::Reel, p.ms = std::max(16.0, drawing::number(v["ms"], 100)), p.text = v["name"].s();
       for (const Json &x : reel.list()) {
         Part one;
         for (const Json &y : x.list()) add(one, y, deep + 1);
@@ -242,8 +258,7 @@ private:
       reels_.push_back(p.text);
     } else if (v["text"].kind() == Json::String) {
       p.kind = Part::Text, p.text = v["text"].s().substr(0, 2000), p.box = rect(v["box"]), p.fill = ink(v["fill"]);
-      p.size = std::min(400.0, std::max(1.0, drawing::number(v["size"], 13))), p.weight = std::min(900, std::max(100, v["weight"].i(400)));
-      p.align = v["align"].is("middle") ? DrawPaint::Middle : v["align"].is("right") ? DrawPaint::Right : DrawPaint::Left;
+      p.font = font(v), p.align = v["align"].is("middle") ? DrawPaint::Middle : v["align"].is("right") ? DrawPaint::Right : DrawPaint::Left;
       if (p.fill.kind != DrawPaint::Ink::Plain || p.text.empty()) return;
     } else if (v["image"].kind() == Json::String) {
       p.kind = Part::Image, p.text = v["image"].s(), p.box = rect(v["box"]);
@@ -269,15 +284,15 @@ private:
       if (x.stroke.kind != DrawPaint::Ink::None) p.stroke(x.path, x.stroke, x.pen, seen);
     } else if (x.kind == Part::Text) {
       ShelfColour c = x.fill.c;
-      c.a *= seen, p.text(x.box, x.text, x.size, x.weight, c, x.align);
+      c.a *= seen, p.text(x.box, x.text, x.font, c, x.align);
     } else if (x.kind == Part::Image) {
       if (const auto i = images_.find(x.text); i != images_.end()) p.image(i->first, i->second, x.box, seen);
     } else if (x.kind == Part::Group) for (const Part &y : x.in) part(p, y, seen, at);
     else {
       const auto b = began_.find(x.text);
-      const double gone = std::max(0.0, at - (b == began_.end() ? 0 : b->second)), n = std::floor(gone / x.size);
+      const double gone = std::max(0.0, at - (b == began_.end() ? 0 : b->second)), n = std::floor(gone / x.ms);
       for (const Part &y : x.in[size_t(std::fmod(n, double(x.in.size())))].in) part(p, y, seen, at);
-      if (x.in.size() > 1) next_ = std::min(next_, at - gone + (n + 1) * x.size);
+      if (x.in.size() > 1) next_ = std::min(next_, at - gone + (n + 1) * x.ms);
     }
     if (keep) p.restore();
   }

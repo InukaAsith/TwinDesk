@@ -24,6 +24,10 @@ struct DrawHand { // what the view tells it; null once the window has gone
 namespace td {
 namespace {
 
+NSFont *font(const DrawPaint::Font &f) {
+  const NSFontWeight w = f.weight > 600 ? NSFontWeightBold : f.weight > 500 ? NSFontWeightSemibold : f.weight > 400 ? NSFontWeightMedium : NSFontWeightRegular;
+  return f.even ? [NSFont monospacedDigitSystemFontOfSize:f.size weight:w] : [NSFont systemFontOfSize:f.size weight:w];
+}
 NSColor *colour(ShelfColour c, double seen = 1) { return [NSColor colorWithSRGBRed:c.r green:c.g blue:c.b alpha:c.a * seen]; }
 
 class Paint final : public DrawPaint {
@@ -60,11 +64,11 @@ public:
     CGContextReplacePathWithStrokedPath(c), CGContextClip(c), shade(i, seen);
     [NSGraphicsContext restoreGraphicsState];
   }
-  void text(const ShelfBox &b, const std::string &s, double size, int weight, ShelfColour c, Align a) override {
+  void text(const ShelfBox &b, const std::string &s, const Font &f, ShelfColour c, Align a) override {
     NSMutableParagraphStyle *p = [NSMutableParagraphStyle new];
     p.alignment = a == Middle ? NSTextAlignmentCenter : a == Right ? NSTextAlignmentRight : NSTextAlignmentLeft;
     p.lineBreakMode = NSLineBreakByTruncatingTail;
-    NSDictionary *how = @{NSFontAttributeName : [NSFont systemFontOfSize:size weight:weight > 600 ? NSFontWeightBold : weight > 500 ? NSFontWeightSemibold : weight > 400 ? NSFontWeightMedium : NSFontWeightRegular], NSParagraphStyleAttributeName : p, NSForegroundColorAttributeName : colour(c)};
+    NSDictionary *how = @{NSFontAttributeName : font(f), NSParagraphStyleAttributeName : p, NSForegroundColorAttributeName : colour(c)};
     const double h = [ns(s) sizeWithAttributes:how].height;
     [ns(s) drawWithRect:NSMakeRect(b.x, b.y + (b.h - h) / 2, b.w, h) options:NSStringDrawingUsesLineFragmentOrigin | NSStringDrawingTruncatesLastVisibleLine attributes:how context:nil];
   }
@@ -182,6 +186,7 @@ Drawn::Drawn(NSView *in, std::function<void(Json)> say) : d_(new Data) {
   v.of = &d_->hand;
   d_->hand.drawing.redraw = [v] { v.needsDisplay = YES; };
   d_->hand.drawing.say = std::move(say);
+  d_->hand.drawing.wide = [](const std::string &s, const DrawPaint::Font &f) { return double([ns(s) sizeWithAttributes:@{NSFontAttributeName : font(f)}].width); };
   [v registerForDraggedTypes:@[ NSPasteboardTypeFileURL ]];
   [in addSubview:v];
 }
@@ -194,6 +199,7 @@ Drawn::~Drawn() {
 void Drawn::on(const std::string &op, const Json &m) {
   if (op == "win.draw") d_->hand.drawing.set(m["list"]);
   else if (op == "win.image") d_->hand.drawing.image(m["name"].s(), m["data"]);
+  else if (op == "win.measure") d_->hand.drawing.measure(m["n"], m["list"]);
 }
 void Drawn::seen(bool on) { d_->hand.drawing.seen(on), d_->hand.after(); }
 
