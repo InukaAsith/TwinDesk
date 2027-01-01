@@ -222,8 +222,13 @@ public:
     window_->send("data", Json{{"dir", data_.u8string()}});
     if (!window_->ask("lock", Json{{"name", data_.u8string()}, {"argv", args_}, {"cwd", ""}, {"data", Json()}})) return log_->handover({}), bye(0);
     window_->send("theme", Json{{"v", settings_["ui"]["theme"].s()}});
+#ifdef __APPLE__ // mac/drop.js: os.homedir() and these names
+    const std::string home = getenv("HOME") ? getenv("HOME") : "/";
+    downloads_ = places::join(home, "Downloads"), desktop_ = places::join(home, "Desktop");
+#else
     downloads_ = window_->ask("folder", Json{{"name", "downloads"}}).s();
     desktop_ = window_->ask("folder", Json{{"name", "desktop"}}).s();
+#endif
     window_->listen();
     log_->started(version_);
     if (!from.empty()) log(from);
