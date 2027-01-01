@@ -26,6 +26,7 @@
 #include "../engine/js.h"
 #include "../engine/json.h"
 #include "camout.h"
+#include "pace.h"
 #include "picture.h"
 #include "rtc.h"
 #include "screen.h"
@@ -35,7 +36,9 @@
 #include "linux/kde.h"
 #include "linux/portal.h"
 #endif
+#include <algorithm>
 #include <atomic>
+#include <deque>
 #include <iostream>
 #include <mutex>
 
@@ -114,10 +117,11 @@ public:
       }
     }
     const double most = std::clamp(m["mbps"].num(20), 1.0, 500.0) * 1e6;
-    if (!keyOf(m, key) || !(tds_ = tds_open(1, key, 0, o.fps, most, 1e6, most, tds_callbacks{}))) {
+    if (!keyOf(m, key) || !(tds_ = tds_open(1, key, 0, o.fps, most, 1e6, most, hears()))) {
       fail("line", "no socket");
       return;
     }
+    line_to_ = tds_;
     To to(tds_);
     if (m["strict"].yes()) to.strict = true, tds_strict(tds_); // TwinDesk without Node.js
     share_ = Share::start(to, o);
@@ -153,6 +157,17 @@ public:
   }
 
 private:
+  // What the viewer says on TdStream's own way: {"t":"pace","fps":60}, its decoder is behind (pace.h).
+  tds_callbacks hears() {
+    tds_callbacks cb{};
+    cb.ctx = this;
+    cb.message = [](void *c, const uint8_t *d, size_t n) {
+      Json x;
+      tds *t = static_cast<TdsSending *>(c)->line_to_;
+      if (t && Json::parse(std::string(reinterpret_cast<const char *>(d), n), x) && x["t"].is("pace")) tds_fps(t, x["fps"].num());
+    };
+    return cb;
+  }
   void tell(Json m) {
     if (session_) m.set("session", session_);
     say_(m);
@@ -164,6 +179,7 @@ private:
   const Say say_;
   const Json session_;
   tds *tds_ = nullptr;
+  std::atomic<tds *> line_to_{nullptr}; // the same, for its own thread
   std::unique_ptr<Share> share_;
   std::unique_ptr<ScreenSoundOut> sound_;
   Line line_;
@@ -270,8 +286,9 @@ public:
       if (!strcmp(what, "focus")) return say({{"t", "app.focus"}, {"wid", double(wid)}});
       say({{"say", "cut"}, {"wid", double(wid)}, {"what", what}, {"x", r.x}, {"y", r.y}, {"pixels", r.pixels}});
     });
-    view_->decoded = [this](uint32_t, int w, int h) {
+    view_->decoded = [this](uint32_t at, int w, int h) {
       bool first, began;
+      done(at);
       {
         std::lock_guard<std::mutex> l(m_);
         pictures_++;
@@ -339,6 +356,23 @@ public:
   }
 
 private:
+  // How long the decoder takes with each picture, and so how many it manages (pace.h).
+  void came(uint32_t at) {
+    std::lock_guard<std::mutex> l(paceM_);
+    const uint64_t now = clockUs();
+    pace_.in(now), under_.emplace_back(at, now);
+    if (under_.size() > 600) under_.pop_front();
+  }
+  void done(uint32_t at) {
+    std::lock_guard<std::mutex> l(paceM_); // held to the end: leave() closes the line only without it
+    const auto it = std::find_if(under_.begin(), under_.end(), [&](const auto &u) { return u.first == at; });
+    if (it == under_.end()) return;
+    const int fps = pace_.out(clockUs(), it->second);
+    under_.erase(under_.begin(), it + 1);
+    if (fps < 0 || !says_) return;
+    const std::string m = Json{{"t", "pace"}, {"fps", fps}}.text();
+    tds_message(says_, reinterpret_cast<const uint8_t *>(m.data()), m.size());
+  }
   void join(const Json &m) {
     leave(), view_->clear();
     uint8_t key[32];
@@ -349,6 +383,7 @@ private:
       auto *v = static_cast<Viewer *>(c);
       v->bytes_ += n;
       if (n > 1) v->codec_ = d[0], v->keys_ += d[1] != 0;
+      v->came(at);
       if (v->view_->frame(d, n, at)) return;
       if (tds *t = v->rx_) tds_key(t);
       std::lock_guard<std::mutex> l(v->m_);
@@ -365,6 +400,10 @@ private:
     }
     line_ = {};
     bytes_ = keys_ = 0;
+    {
+      std::lock_guard<std::mutex> l(paceM_);
+      says_ = tds_;
+    }
     if (app_) view_->input(true);
     say({{"say", "ready"}, {"session", session_.load()}, {"port", int(tds_port(tds_))}});
   }
@@ -382,6 +421,10 @@ private:
   void leave() {
     if (app_) view_->input(false);
     watching_.reset(), rtc_ = false;
+    {
+      std::lock_guard<std::mutex> l(paceM_);
+      says_ = nullptr, pace_ = {}, under_.clear();
+    }
     if (tds_) tds_close(tds_); // after it no callback runs
     tds_ = nullptr, rx_ = nullptr;
     sound_.end();
@@ -400,6 +443,10 @@ private:
   Line line_;
   int ticks_ = 0;
   std::mutex m_;
+  std::mutex paceM_;
+  Pace pace_;
+  tds *says_ = nullptr; // the line, while it's open
+  std::deque<std::pair<uint32_t, uint64_t>> under_; // in the decoder: its stamp, and when it came
   std::atomic<uint64_t> bytes_{0}, keys_{0}; // TdStream's, as the next
   std::atomic<uint8_t> codec_{0};
   bool blank_ = false; // no picture of it yet
