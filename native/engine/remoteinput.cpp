@@ -20,18 +20,16 @@ bool whole(const Json &v) { return v.kind() == Json::Number && std::isfinite(v.n
 
 double in(const Json &v, double lo, double hi, double other = 0) { return v.kind() == Json::Number && std::isfinite(v.num()) ? std::min(hi, std::max(lo, v.num())) : other; }
 
+} // namespace
+
 Json penOf(const Json &v) { // P.penOf
   if (v.kind() != Json::Object && v.kind() != Json::Array) return {};
   const bool out = v["out"].yes(), c = v["c"].yes() && !out;
   return Json{{"p", c ? in(v["p"], 0, 1) : 0.0}, {"tx", in(v["tx"], -90, 90)}, {"ty", in(v["ty"], -90, 90)}, {"tw", std::fmod(std::fmod(in(v["tw"], -720, 720), 360) + 360, 360)},
     {"c", c}, {"er", v["er"].yes()}, {"bar", v["bar"].yes() && !out}, {"out", out}};
 }
-struct Sample {
-  double x, y;
-  Json pen;
-};
-std::vector<Sample> penPoints(const Json &v, const Json &pen) { // P.penPoints
-  std::vector<Sample> l;
+std::vector<PenPoint> penPoints(const Json &v, const Json &pen) { // P.penPoints
+  std::vector<PenPoint> l;
   if (v.kind() != Json::Array || !pen["c"].yes() || v.list().size() > 32) return l;
   for (const Json &a : v.list()) {
     const double x = in(a.at(0), 0, 1, kNo), y = in(a.at(1), 0, 1, kNo);
@@ -42,6 +40,9 @@ std::vector<Sample> penPoints(const Json &v, const Json &pen) { // P.penPoints
   }
   return l;
 }
+
+namespace {
+
 std::optional<std::vector<Json>> touchesOf(const Json &v) { // P.touchesOf
   if (v.kind() != Json::Array || v.list().size() > 10) return {};
   std::vector<Json> l;
@@ -88,7 +89,7 @@ void RemoteInput::handle(const Json &m, const Where &w, bool force) {
     if (const Json pen = w.pen ? penOf(m["pen"]) : Json(); pen) {
       if (!std::isfinite(x) || !std::isfinite(y)) return;
       if (down && w.before) w.before();
-      if (t == "in.mm") for (const Sample &q : penPoints(m["pts"], pen)) w.pen(q.x, q.y, q.pen); // the stroke's samples before this one
+      if (t == "in.mm") for (const PenPoint &q : penPoints(m["pts"], pen)) w.pen(q.x, q.y, q.pen); // the stroke's samples before this one
       w.pen(unit(x), unit(y), pen);
       if (down) held_ = true;
       return;

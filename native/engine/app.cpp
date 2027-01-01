@@ -4,6 +4,7 @@
 // isn't here yet is written to the log once, and shown as it is when it's off (page-state.json).
 //   twindesk-engine <app folder> [--user-data-dir=<folder>] [--hidden]
 #include "appmac.h"
+#include "appmacpage.h"
 #include "appplays.h"
 #include "appseveral.h"
 #include "appshelf.h"
@@ -368,6 +369,21 @@ private:
     helper_->onEvent.push_back([this](const std::string &name, const Json &) { if (pcApps_) pcApps_->helperSaid(name); });
     input_ = std::make_unique<RemoteInput>(RemoteInput::Hooks{[this] { return !settings_["pcScreen"].has("input") || settings_["pcScreen"]["input"].yes(); },
       [this] { const auto c = who(inputFrom_); return c && c->os == "mac" && settings_["keys"]["swapCtrlCmd"].yes(); }, [this](const std::string &c, const Json &a) { kvm_->helper(c, a); }});
+#ifdef __APPLE__
+    macInput_ = std::make_unique<mac::ViewerInput>([this](const std::string &c, const Json &a) { kvm_->helper(c, a); });
+    mac::VirtualDisplay::Hooks vh;
+    vh.request = [this](const char *c, Json a, std::function<void(const std::string &, const Json &)> fn) { helper_->request(c, std::move(a), std::move(fn)); };
+    vh.look = [this](std::function<void()> then) { screens().findMonitors(std::move(then)); };
+    vh.list = [this]() -> const std::vector<ScreenDisplay> & { return screens().displays(); };
+    vh.wanted = [this] { return macSettings_.file()["virtual"]; };
+    vh.later = [this](int ms, std::function<void()> fn) { loop_.after(ms, std::move(fn)); };
+    vh.change = [this] { push(); };
+    vh.log = [this](const std::string &x) { log(x); };
+    macVirtual_ = std::make_unique<mac::VirtualDisplay>(std::move(vh));
+    helper_->onExit.push_back([this] { macVirtual_->gone(); });
+    helper_->onEvent.push_back([this](const std::string &name, const Json &m) { if (name == "displayTerminated" && m["slot"].num() <= 0) macVirtual_->gone(); });
+    helper_->onReady.push_back([this] { permissions(); });
+#endif
     pages_ = std::make_unique<Pages>(*window_, app_, [this] { return ++ids_; });
     known_.flickOff = off("edgeflick");
     if (kWin) window_->send("app.id", Json{{"id", installed() ? std::string("org.macshare.windows") : self()}}); // whose the notifications are
@@ -995,13 +1011,26 @@ private:
     s.send = [this, id](const Json &m) { to(id, m); };
     s.ice = [this] { return !several_ && !guest() && link_ ? link_->oneIce() : Json(); };
     s.inputAllowed = [this] { return settings_["pcScreen"]["input"].yes(); };
+#ifdef __APPLE__
+    s.input = [this, id, key](const Json &m, const ScreenRect &r) { // its bounds in points: input.js
+      inputFrom_ = id;
+      const auto x = screens_.find(key);
+      if (x != screens_.end()) for (const ScreenDisplay &d : x->second->displays()) if (const ScreenRect px = PcScreen::screenRect(d, false); px.x == r.x && px.y == r.y && px.w == r.w)
+        return macInput_->handle(m, {d.x, d.y, d.w, d.h}, id, who(id) && who(id)->os != "mac" && settings_["keys"]["swapCtrlCmd"].yes());
+    };
+    if (!ch) s.extend = [this, id](PcScreen::Hooks &h) {
+      macVirtual_->join(h);
+      if (several_) h.extendFree = [this, id] { return extendFree(id); };
+    };
+#else
     s.input = [this, id](const Json &m, const ScreenRect &r) { inputFrom_ = id, input_->handle(m, input_->screen(r.x, r.y, r.w, r.h)); };
+#endif
     s.mayTouch = [this] {
       const Json m = kvm_ ? kvm_->seen().view["mode"] : Json();
       return !m || m.is("home");
     };
     s.focus = [this](bool in) { clips([&](auto &c) { in ? c.sendIfChanged("focus") : c.request(); }); };
-    s.inputRelease = [this] { if (input_) input_->release(); };
+    s.inputRelease = [this] { letGo(); };
     s.config = [this] { return screenConfig(); };
     s.log = [this](const std::string &x) { log(x); };
     s.change = [this] {
@@ -1425,7 +1454,7 @@ private:
       if (photo_ && !canPhoto()) photo_->ended();
     }
     if (const auto d = decks_.find(id); d != decks_.end() && d->second) d->second->closed();
-    if (inputFrom_ == id || !any) input_->release();
+    if (inputFrom_ == id || !any) letGo();
     if (pcApps_) pcApps_->closed(id); // its windows' pictures end before what sends them
     streams(id, [](Screens &x) { x.closed(); }), clipAll_->closed(id);
     if (set_ && !who(id)) set_->gone(id);
@@ -1684,7 +1713,7 @@ private:
     if (const auto a = macApps_.find(""); a != macApps_.end() && a->second) a->second->closed();
     if (flick_) flick_->flick().closed("");
     if (moving_) moving_->closed(id, name);
-    input_->release(), screens().closed(), clip_->closed(), sound_->closed(name), box_->closed(), fclip_->closed(id), fclip_->connected(false);
+    letGo(), screens().closed(), clip_->closed(), sound_->closed(name), box_->closed(), fclip_->closed(id), fclip_->connected(false);
     if (notifs_) notifs_->closed(id);
     if (hud_) hud_->session(false);
     if (near_) near_->closed();
@@ -1842,7 +1871,7 @@ private:
     };
     h.select = [this](const std::string &id) { if (mesh_) mesh_->hub().select(id); };
     h.busy = [this](const std::string &id, bool on) { if (mesh_) mesh_->hub().setBusy(id, on ? std::optional<bool>(true) : std::nullopt); };
-    h.releaseInput = [this] { input_->release(); };
+    h.releaseInput = [this] { letGo(); };
     h.moveWindow = [this](const Json &m, const std::string &to) { if (pcApps_) pcApps_->moveWindow(m, to); };
     h.numbers = [this](const std::string &) { missing("identifyDisplays"); };
     h.change = [this](const KvmInput::Seen &) {
@@ -2772,7 +2801,7 @@ private:
   void stop() {
     stopping_ = true; // the loop goes on for what follows: nothing for the page, nothing from it
     loop_.cancel(std::exchange(pushing_, 0));
-    if (input_) input_->release();
+    letGo();
     if (plug_) { // their scripts undo what they did, with all of the app still here
       const int late = loop_.after(2500, [this] { loop_.stop(); });
       plug_->quit([this] { loop_.stop(); });
@@ -2842,6 +2871,10 @@ private:
     c.sound = p["sound"].yes(), c.remote = p["remote"].yes(), c.input = p["input"].yes(), c.codec = p["codec"].s();
     c.webrtc = p["webrtc"].yes();
     c.steady = settings_["monitor"]["pacing"].is("steady");
+#ifdef __APPLE__
+    const Json &pick = macSettings_.file()["sharing"]["displayId"];
+    c.monitor = pick ? js::str(pick) : "", c.extendSize = macVirtual_ && !(now() && phoneOs(now()->os)) ? macVirtual_->size() : "mac";
+#endif
     return c;
   }
 
@@ -3006,6 +3039,61 @@ private:
     return Json{{"app", Json{{"name", kWin ? "TwinDesk for Windows" : kMac ? "TwinDesk for Mac" : "TwinDesk for Linux"}, {"thanks", ""}, {"version", version_}, {"electron", ""}, {"chrome", ""}, {"node", ""}, {"arch", kArchName}}},
       {"pc", Json{{"host", device_["name"]}, {"os", systemName()}, {"kernel", ""}, {"cpu", ""}, {"cores", int(std::thread::hardware_concurrency())}, {"memory", ""}, {"arch", kArchName}}}};
   }
+  void letGo() { // what a viewer held down here
+    if (input_) input_->release();
+#ifdef __APPLE__
+    if (macInput_) macInput_->release();
+#endif
+  }
+#ifdef __APPLE__
+  // The Mac's own pages (appmacpage.h): their state, and what they ask.
+  Json shown(const Json &s) const {
+    Json l = Json::List{};
+    if (!screens_.empty()) for (const ScreenDisplay &d : screens_.begin()->second->displays())
+      l.push(Json{{"id", d.id}, {"label", d.label}, {"x", d.x}, {"y", d.y}, {"w", d.w}, {"h", d.h}, {"scale", d.scale}, {"hz", d.hz}, {"internal", d.internal}, {"primary", d.primary}});
+    return mac::pageState(s, macSettings_.file(), permissions_, l, macVirtual_ ? macVirtual_->id() : "", macVirtual_ ? macVirtual_->error() : "");
+  }
+  void permissions() {
+    window_->call("access", Json{{"k", "screen"}}, [this](const Json &v) { if (!permissions_["screen"].is("granted")) permissions_.set("screen", v), push(); });
+    window_->call("trusted", Json{{"ask", false}}, [this](const Json &v) { permissions_.set("accessibility", v.yes()), push(); });
+    helper_->request("permissions", Json{std::initializer_list<std::pair<std::string, Json>>{}}, [this](const std::string &e, const Json &r) {
+      if (!e.empty()) return;
+      permissions_.set("inputMonitoring", r["inputMonitoring"].yes());
+      if (r["screen"].yes()) permissions_.set("screen", "granted"); // the helper sees a fresh grant first
+      push();
+    });
+  }
+  void asked(const std::string &name, const Json &args) { // a page's ipcRenderer.send
+    const auto l = mac::asked(name, plain(args.at(0)), shown(state()), macSettings_.file());
+    if (!l) return did(name, args);
+    for (const mac::Call &c : *l) {
+      if (c.name == "mac:url") window_->send("open", Json{{"url", c.arg}});
+      else if (c.name == "mac:access") helper_->request("requestAccess", Json{{"kind", c.arg}}, [this, c](const std::string &e, const Json &r) {
+        if (!e.empty() || !r["granted"].yes()) for (const mac::Call &u : *mac::asked("openSettings", c.arg, Json(), Json())) window_->send("open", Json{{"url", u.arg}});
+        permissions();
+      });
+      else if (c.name == "mac:file") {
+        Json part = macSettings_.file()[c.arg["part"].s()];
+        macSettings_.file().set(c.arg["part"].s(), over(part, c.arg["values"])), save(), push();
+      } else if (c.name == "mac:virtual") { if (sharing().mode() == "extend") macVirtual_->set(true, [this](auto) { sharing().apply(); }); }
+      else if (c.name == "mac:closeView") monitor2().screen().close(), push();
+      else if (c.name == "mac:setup") {}
+      else did(c.name, c.second ? Json(Json::List{c.arg, c.second}) : Json(Json::List{c.arg}));
+    }
+  }
+  void did(const std::string &name, const Json &args) {
+    try {
+      if (!waits(name, plain(args.at(0)), args, [](const Json &) {})) call(name, args);
+    } catch (const std::exception &e) { log(name + ": " + e.what()); }
+  }
+  bool extendFree(const std::string &id) { // one virtual display for all
+    for (auto &[other, x] : screens_) if (other != id && x->pcScreen().mode() == "extend") return false;
+    return true;
+  }
+#else
+  static const Json &shown(const Json &s) { return s; }
+  void asked(const std::string &, const Json &) {}
+#endif
   // Many things may change at once: one state for all of them.
   void push() {
     if (pushing_ || !window_ || stopping_) return;
@@ -3027,7 +3115,7 @@ private:
         }
         hand_->state(computers, all);
       }
-      if (loaded_) page("state", now);
+      if (loaded_) page("state", shown(now));
       if (pairs_) pairs_->check(); // what changed here is told
     });
   }
@@ -3048,15 +3136,15 @@ private:
     appSystem_->looked();
     win_ = ++ids_, loaded_ = shown_ = minimized_ = maximized_ = false, go_ = tab, token_ = randomHex(24);
     const Json &b = settings_["windows"]["main"], &area = sys_["displays"].at(0)["workArea"];
-    const int w = b["width"].i(900), h = b["height"].i(680);
+    const int w = b["width"].i(kMac ? 1060 : 900), h = b["height"].i(kMac ? 720 : 680);
     const int x = b["x"].kind() == Json::Number ? b["x"].i() : area["x"].i() + (area["width"].i(1280) - w) / 2, y = b["y"].kind() == Json::Number ? b["y"].i() : area["y"].i() + (area["height"].i(800) - h) / 2;
     std::string bridge = slurp(app_ / ".." / "native" / "shell" / "page" / "bridge.js");
     bridge.erase(bridge.find_last_not_of(" \r\n\t") + 1);
     const Json env{{"platform", kWin ? "win32" : kMac ? "darwin" : "linux"}, {"arch", kArch}, {"edges", !kWin && !kMac}, {"log", true}, {"bar", Json()}};
-    window_->send("win.new", Json{{"id", win_}, {"x", x}, {"y", y}, {"width", w}, {"height", h}, {"title", "TwinDesk"}, {"frame", false}, {"titleBarStyle", "hidden"}, {"transparent", false},
-      {"background", settings_["ui"]["style"].is("simple") ? (dark() ? "#1e1e1f" : "#f2f2f5") : dark() ? "#151518" : "#f2f2f5"}, {"top", false}, {"skipTaskbar", false}, {"focusable", true}, {"resizable", true}, {"minimizable", true},
-      {"maximizable", true}, {"contentSize", false}, {"min", Json::List{720, 480}}, {"max", Json::List{0, 0}}, {"type", ""}, {"shadow", true}, {"parent", 0}, {"modal", false}, {"icon", picture(kIcon)}, {"partition", ""}, {"autoplay", false},
-      {"throttle", true}, {"token", token_}, {"script", bridge + "(" + Json(token_).text() + "," + env.text() + ",[function(require,process,exports,module){" + slurp(several_ ? app_ / "mesh" / "preload-app.js" : app_ / "preload-app.js") + "\n}]);"}});
+    window_->send("win.new", Json{{"id", win_}, {"x", x}, {"y", y}, {"width", w}, {"height", h}, {"title", "TwinDesk"}, {"frame", kMac}, {"titleBarStyle", kMac ? "hiddenInset" : "hidden"}, {"vibrancy", kMac && settings_["ui"]["style"].is("simple") ? "sidebar" : ""}, {"transparent", false},
+      {"background", kMac ? "#00000000" : settings_["ui"]["style"].is("simple") ? (dark() ? "#1e1e1f" : "#f2f2f5") : dark() ? "#151518" : "#f2f2f5"}, {"top", false}, {"skipTaskbar", false}, {"focusable", true}, {"resizable", true}, {"minimizable", true},
+      {"maximizable", true}, {"contentSize", false}, {"min", kMac ? Json::List{760, 520} : Json::List{720, 480}}, {"max", Json::List{0, 0}}, {"type", ""}, {"shadow", true}, {"parent", 0}, {"modal", false}, {"icon", picture(kIcon)}, {"partition", ""}, {"autoplay", false},
+      {"throttle", true}, {"token", token_}, {"script", bridge + "(" + Json(token_).text() + "," + env.text() + ",[function(require,process,exports,module){" + slurp((several_ ? app_ / "mesh" : app_) / (kMac ? "preload-control.js" : "preload-app.js")) + "\n}]);"}});
     const Json l = look();
     std::vector<std::pair<std::string, std::string>> q;
     const auto add = [&](const char *k, const std::string &v) { q.push_back({k, v}); };
@@ -3067,7 +3155,7 @@ private:
       const Json more = plug_->query();
       for (const auto &[k, v] : more.map()) add(k.c_str(), v.s());
     }
-    window_->send("win.load", Json{{"id", win_}, {"url", pageUrl(several_ ? app_ / "mesh" / "app.html" : app_ / "app.html", q)}});
+    window_->send("win.load", Json{{"id", win_}, {"url", pageUrl((several_ ? app_ / "mesh" : app_) / (kMac ? "control.html" : "app.html"), q)}});
   }
   // As a PNG, whatever it is. Waits for the window: asked for while starting, kept after.
   const std::string &picture(const std::string &name) {
@@ -3135,6 +3223,9 @@ private:
       if (!maximized_ && !minimized_ && !m["full"].yes()) bounds_ = m["bounds"];
       if (m["focused"].yes() && !std::exchange(front_, m["focused"].yes())) ctls([](auto &c) { c.look(); }); // back on screen: a fresh state of the other side
       front_ = m["focused"].yes();
+#ifdef __APPLE__
+      if (front_) permissions();
+#endif
       if (was != maximized_) in(Json{{"w", Json{{"on", maximized_}, {"full", m["full"].yes()}}}}), page("win:maximized", maximized_);
     } else if (e == "leave" || e == "popup") window_->send("open", Json{{"url", m["url"]}});
     else if (e == "crashed") {
@@ -3162,6 +3253,7 @@ private:
       if (c == "win:minimize") set("min", true);
       else if (c == "win:maximize") set("max", !maximized_);
       else if (c == "win:close") close();
+      else if (kMac) asked(c, m.at(2));
       else missing(c);
     } else if (kind == "log") {
       if (m.at(1).num() >= 3) log("[page] " + m.at(2).s().substr(0, 600));
@@ -3252,7 +3344,7 @@ private:
   }
   Json call(const std::string &name, const Json &args) {
     const Json a = plain(args.at(0));
-    if (name == "getState") return state();
+    if (name == "getState") return shown(state());
     if (name == "win:isMaximized") return maximized_;
     if (name == "setPcScreenTarget" && set_) {
       const Json done = a.kind() == Json::String && args.at(1).kind() == Json::Object ? set_->setTarget(a.s(), args.at(1)) : Json();
@@ -3648,11 +3740,14 @@ private:
   }
 
   static constexpr int kFilesAwake = 1;
-  static constexpr const char *kIcon = kWin ? "window.ico" : "icon.png";
+  static constexpr const char *kIcon = kWin ? "window.ico" : kMac ? "logo-own.png" : "icon.png";
   std::map<std::string, std::string> pictures_;
   static constexpr const char *kBlue = "#0a84ff";
 #ifdef __APPLE__
   mac::Settings macSettings_;
+  Json permissions_{std::initializer_list<std::pair<std::string, Json>>{}};
+  std::unique_ptr<mac::ViewerInput> macInput_;
+  std::unique_ptr<mac::VirtualDisplay> macVirtual_;
 #endif
   Loop &loop_;
   const fs::path app_, data_;

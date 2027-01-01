@@ -1,0 +1,9 @@
+#!/bin/sh
+# What the Mac's own parts of the engine are tried with that needs nothing built (also on Linux).
+set -e
+cd "$(dirname "$0")/.."
+o=$(brew --prefix openssl@3 2>/dev/null || true)
+f="-std=c++17 -g -Wall -Wextra -Werror -Wno-missing-field-initializers -fsanitize=address,undefined ${o:+-I$o/include}"; l="${o:+-L$o/lib}"
+mkdir -p out
+${CXX:-c++} $f appmacpage.cpp test/appmacpage.cpp remoteinput.cpp pcscreen.cpp -o out/appmacpage-test -lpthread
+out/appmacpage-test

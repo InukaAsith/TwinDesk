@@ -13,6 +13,7 @@ class Settings {
 public:
   Json open(const Json &file); // what settings.json holds, or null: as the app's parts read it
   const Json &save(const Json &now); // … and what the file holds then
+  const Json &file() const { return file_; }
   Json &file() { return file_; } // as mac/store.js has it: what only the Mac knows is asked and changed here
 
 private:
