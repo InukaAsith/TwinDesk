@@ -33,7 +33,7 @@ int main(int, char **argv) { // folder, id, name, os
     on.log = [&](const std::string &x) { std::cerr << x << std::endl; };
     Links::Options lo;
     lo.inboundWait = 600;
-    hub = std::make_unique<MeshHub>(loop, quiet, MeshStore(Store(dir)), lo, o, on);
+    hub = std::make_unique<MeshHub>(loop, quiet, MeshStore(Store(dir), os == "mac"), lo, o, on);
     MeshServer::Hooks h;
     h.preauth = [&](const MeshSessionPtr &c, const Json &m) { pairing->message(c, m); };
     h.client = [&](const MeshSessionPtr &c) { hub->client(c); };
@@ -48,7 +48,7 @@ int main(int, char **argv) { // folder, id, name, os
     p.change = [] {};
     p.request = [&] { say(Json::List{"request", pairing->pendingView()["code"]}); };
     p.randomHex = randomHex;
-    pairing = std::make_unique<MeshPairing>(*server, loop, MeshStore(Store(dir)), MeshPairing::Host{id, name, file(dir + "/fp"), os}, p);
+    pairing = std::make_unique<MeshPairing>(*server, loop, MeshStore(Store(dir), os == "mac"), MeshPairing::Host{id, name, file(dir + "/fp"), os}, p);
     hub->attach(*server, *pairing, file(dir + "/fp"));
     server->listen(), hub->start();
     lines(loop, [&](const std::string &line) {

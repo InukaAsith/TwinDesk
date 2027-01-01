@@ -433,6 +433,7 @@ private:
     desktops();
     helper_->onEvent.push_back([this](const std::string &name, const Json &m) { if (name == "displayTerminated") m["slot"].num() > 0 ? macExtras_->gone(m["slot"].i()) : macVirtual_->gone(); });
     helper_->onReady.push_back([this] { permissions(); });
+    still();
     mac::Dock::Options dock;
     dock.stub = helper.parent_path() / "macshare-dockstub", dock.home = fs::u8path(getenv("HOME") ? getenv("HOME") : "/");
     dock.log = [this](const std::string &t) { log(t); };
@@ -2374,6 +2375,7 @@ private:
     h.where = [this, with](KvmInput::Mode mode, KvmInput::Mode was) {
       tellPlugins("where", Json::List{whereIs(mode), whereIs(was)});
       if (remote_) remote_->home(); // the phone's Remote is taken only with the mouse at home
+      if (kMac && peerApps_) peerApps_->driven(mode == MeshKvm::Driven); // a moved window's copy shows this Mac's pointer then
       if (mode == MeshKvm::Driving) hud_->show("away", with(kvm_->seen().keyboardOnly ? "Typing on {name}" : "Using {name}"));
       else if (mode == MeshKvm::Driven) {
         if (loop_.now() - dropSaid_ >= 1500) hud_->show("driven", with("{name} is using {me}")); // input's thread can say it after what was dragged along did
@@ -4035,6 +4037,18 @@ private:
     const Json l = set_ ? set_->view()["targets"] : Json();
     for (const Json &t : l.list()) if (t["mode"].is("mirror") && js::str(t["monitor"]) == display) set_->setTarget(t["id"].s(), choice);
   }
+  // With the window open: what's switched on in System Settings shows without a click on the window first, and so does a new address.
+  void still() {
+    loop_.after(3000, [this] {
+      still();
+      if (stopping_) return;
+      std::string at;
+      const Json l = addresses();
+      for (const Json &x : l.list()) at += x.s() + ' ';
+      if (std::exchange(at_, at) != at) push();
+      if (shown_ && !minimized_ && (!permissions_["screen"].is("granted") || !permissions_["accessibility"].yes() || permissions_["inputMonitoring"].is(false))) permissions();
+    });
+  }
   void permissions() {
     window_->call("access", Json{{"k", "screen"}}, [this](const Json &v) { if (!permissions_["screen"].is("granted")) permissions_.set("screen", v), push(); });
     window_->call("trusted", Json{{"ask", false}}, [this](const Json &v) { permissions_.set("accessibility", v.yes()), push(); });
@@ -5163,6 +5177,7 @@ private:
   mac::Endpoints endpoints_;
   std::shared_ptr<bool> dropsAlive_ = std::make_shared<bool>(true);
   Json permissions_{std::initializer_list<std::pair<std::string, Json>>{}};
+  std::string at_; // this Mac's addresses, as last looked at
   std::unique_ptr<mac::ViewerInput> macInput_, webInput_; // … of web devices
   std::unique_ptr<mac::VirtualDisplay> macVirtual_;
   std::unique_ptr<mac::ExtraDisplays> macExtras_;
