@@ -101,6 +101,9 @@
 #include "uri.h"
 #include "watchdog.h"
 #include "window.h"
+#ifdef __linux__
+#include <malloc.h>
+#endif
 #include <ctime>
 #include <fstream>
 #include <iostream>
@@ -3822,6 +3825,9 @@ private:
 #ifdef __APPLE__
     spaces_.reset();
 #endif
+#ifdef __linux__
+    loop_.cancel(trim_), trim_ = -1;
+#endif
     if (helper_) helper_->stop();
     fclip_.reset(), fm_.reset(), clip_.reset(), clipAll_.reset(), board_.reset(), loopback_.reset(), local_.reset(), discovery_.reset();
     lane_ = nullptr;
@@ -4494,6 +4500,9 @@ private:
     window_->send("app.policy", Json{{"p", "accessory"}});
 #endif
     if (cam_) cam_->window();
+#ifdef __linux__
+    if (trim_ >= 0) loop_.cancel(trim_), trim_ = loop_.after(5000, [this] { trim_ = 0; if (!win_) malloc_trim(0); }); // what its page was sent goes back to the system
+#endif
   }
 
   void said(const Json &m) {
@@ -5251,6 +5260,9 @@ private:
   int64_t linkUntil_ = 0;
 #endif
   Loop &loop_;
+#ifdef __linux__
+  int trim_ = 0;
+#endif
 #ifdef __APPLE__
   host::Tools finder_{loop_};
 #endif
