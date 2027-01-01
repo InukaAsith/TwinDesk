@@ -1,0 +1,17 @@
+# The Mac app while it's being made (branch native-mac); its jobs go into tdstream.yml when that's merged.
+name: Native Mac
+on:
+  push:
+    branches: [native-mac]
+    paths: ['native/**', 'mac-helper/**', '.github/workflows/native-mac.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency: { group: native-mac, cancel-in-progress: true }
+jobs:
+  app-mac:
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - run: native/engine/build-mac.sh
