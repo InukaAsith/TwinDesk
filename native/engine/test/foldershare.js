@@ -322,18 +322,21 @@ async function servers() {
   await go('GET', '/TOKEN/file?p=Photos/big');
   await go('PUT', '/TOKEN/file?p=Photos/big2', Buffer.alloc(20e6, 'other way '));
   same('the big ones', look(homes[0]), look(homes[1]));
+  const begun = [0, 0]; // the big file's answer came
   const cutOff = [0, 1].map((k) => {
     const o = { host: '127.0.0.1', rejectUnauthorized: false, port: heard[k].say.port, agent: false }, u = (p) => `/${heard[k].say.token}/file?p=${p}`;
-    const down = new Promise((ok) => { const q = https.get({ ...o, path: u('Photos/big') }, (a) => { a.pause(); a.on('close', () => ok(a.complete ? 'whole' : 'cut')); a.on('error', () => {}); setTimeout(() => a.resume(), 1500); }); q.on('error', () => ok('cut')); });
+    const down = new Promise((ok) => { const q = https.get({ ...o, path: u('Photos/big') }, (a) => { begun[k] = a.statusCode; a.pause(); a.on('close', () => ok(a.complete ? 'whole' : 'cut')); a.on('error', () => {}); setTimeout(() => a.resume(), 1500); }); q.on('error', () => ok('cut')); });
     const stays = new Promise((ok) => { const q = https.get({ ...o, path: u('macshare%202/big') }, (a) => { let n = 0; a.pause(); a.on('data', (d) => { n += d.length; }); a.on('close', () => ok(n)); a.on('error', () => {}); setTimeout(() => a.resume(), 1500); }); q.on('error', () => ok('cut')); });
     const up = new Promise((ok) => { const q = https.request({ ...o, method: 'PUT', path: u('Photos/half'), headers: { 'Content-Length': 5e6 } }, (a) => { a.resume(); ok(a.statusCode); }); q.on('error', () => ok('cut')); q.write(Buffer.alloc(1e6)); });
     return { down, stays, up };
   });
   for (const h of homes) fs.writeFileSync(path.join(h, 'Third/big'), Buffer.alloc(12e6, 'third ')); // before the requests get there or after: a 404 or all of it
+  await until('both read', () => begun[0] && begun[1]);
+  same('the big file, begun', begun, [200, 200]);
   await until('both write', () => homes.every((h) => fs.existsSync(path.join(h, 'Photos/half.twindesk-part'))));
   both({ shareServe: true }, [{ id: 'cccccccc', name: 'macshare 2', path: 'Third', devices: 'all' }]);
   js.host(); tell({ act: ['odd', {}] }); tell({ act: ['serve', { on: true }] });
-  for (const c of cutOff) { if (await c.down !== 'cut') die('a file of a folder that isn’t shared any more went on'); if (await c.up !== 'cut') die('one that came went on'); }
+  for (const [k, c] of cutOff.entries()) { const who = k ? 'ours' : 'today’s'; if (await c.down !== 'cut') die(`a file of a folder that isn’t shared any more went on (${who}, seed ${seed})`); if (await c.up !== 'cut') die(`one that came went on (${who}, seed ${seed})`); }
   await until('no half files', () => homes.every((h) => !fs.existsSync(path.join(h, 'Photos/half.twindesk-part'))));
   same('what stays shared', typeof await cutOff[0].stays, typeof await cutOff[1].stays);
   same('the folders after that', look(homes[0]), look(homes[1]));
