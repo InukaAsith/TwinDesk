@@ -4276,6 +4276,9 @@ private:
 #ifdef __APPLE__
     if (e == "openurl") return opened(m["url"].s());
 #endif
+#if defined(__APPLE__) || defined(TD_TEST_MAC_FILES)
+    if (e == "stall" && getenv("TWINDESK_TEST_STALL")) return void(usleep(300000)); // test/app-mactwo.js: this thread stuck, as a crossing must not notice
+#endif
     if (e == "activate") return open();
     if (e == "tray") return void(appSystem_ && appSystem_->event(m));
     if (e == "theme") return sys_.set("dark", m["dark"]), sys_.set("accent", m["accent"]), appSystem_ ? appSystem_->themed() : void(), push();
