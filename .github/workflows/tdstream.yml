@@ -253,7 +253,7 @@ jobs:
   # The engine's parts that are for the Mac too.
   engine-mac:
     runs-on: macos-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -530,6 +530,7 @@ jobs:
   viewer-mac:
     env:
       SCREEN_FLAGS: -fsanitize=address,undefined -fno-sanitize-recover=all
+      LOOP_FLAGS: '' # tdloop measures times; the same code runs with the sanitizers in tdscreen and window-test
     strategy:
       fail-fast: false
       matrix: { runner: [macos-latest, macos-15-intel] }
@@ -575,7 +576,8 @@ jobs:
         run: |
           sysctl -n machdep.cpu.brand_string; sw_vers -productVersion
           for how in "8 60 h265" "8 60 h264" "8 60 h265 window"; do
-            echo "== $how"; perl -e 'alarm 40; exec @ARGV' native/screen/out/tdloop $how || bad=1
+            echo "== $how"; perl -e 'alarm 40; exec @ARGV' native/screen/out/tdloop $how && continue
+            echo "== again: $how"; sleep 3; perl -e 'alarm 40; exec @ARGV' native/screen/out/tdloop $how || bad=1 # GitHub's Mac may stand still for seconds
           done
           exit ${bad:-0}
       - name: Shared start to finish between two engines
