@@ -23,9 +23,9 @@ int main(int argc, char **argv) {
   Loop loop;
   std::atomic<bool> over{false};
   std::vector<std::thread> phones;
-  std::unique_ptr<Relay> r;
+  std::unique_ptr<HomeRelay> r;
   const auto say = [&] { puts(r->view().text().c_str()), fflush(stdout); };
-  r = std::make_unique<Relay>(loop, argv[3], [&](int fd) {
+  r = std::make_unique<HomeRelay>(loop, argv[3], [&](int fd) {
     phones.emplace_back([fd, &over] {
       char b[4096];
       while (!over) {

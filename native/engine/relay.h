@@ -53,9 +53,9 @@ private:
 };
 
 // The app's one: started, changed and stopped with settings.net.relay.
-class Relay {
+class HomeRelay {
 public:
-  Relay(Loop &loop, std::string fp, std::function<void(int fd)> give, std::function<void()> changed, RelayHost::Times times) : loop_(loop), fp_(std::move(fp)), give_(std::move(give)), changed_(std::move(changed)), times_(times) {}
+  HomeRelay(Loop &loop, std::string fp, std::function<void(int fd)> give, std::function<void()> changed, RelayHost::Times times) : loop_(loop), fp_(std::move(fp)), give_(std::move(give)), changed_(std::move(changed)), times_(times) {}
   void apply(const Json &relay); // {addr, key}, as the settings keep it
   Json view() const;    // {state, error, addr}
   Json welcome() const; // what a device is told as it connects; null: none

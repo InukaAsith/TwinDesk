@@ -276,7 +276,7 @@ void RelayHost::take(const std::string &n) {
   d->start(to_, times_.take);
 }
 
-void Relay::apply(const Json &relay) {
+void HomeRelay::apply(const Json &relay) {
   const std::string addr = RelayHost::parse(relay["addr"].s()).host.empty() ? "" : trim(relay["addr"].s()), key = addr.empty() ? "" : RelayHost::key(relay["key"].s());
   const std::string now = Json(Json::List{addr, key}).text();
   if (now == applied_) return;
@@ -290,11 +290,11 @@ void Relay::apply(const Json &relay) {
   }, changed_, times_);
   host_->start();
 }
-Json Relay::view() const {
+Json HomeRelay::view() const {
   Json v = host_ ? host_->view() : Json{{"state", "off"}, {"error", ""}};
   v.set("addr", host_ ? host_->to().host + ":" + std::to_string(host_->to().port) : "");
   return v;
 }
-Json Relay::welcome() const { return host_ ? Json{{"addr", addr_}, {"key", key_}, {"id", RelayHost::idOf(fp_)}} : Json(); }
+Json HomeRelay::welcome() const { return host_ ? Json{{"addr", addr_}, {"key", key_}, {"id", RelayHost::idOf(fp_)}} : Json(); }
 
 } // namespace td

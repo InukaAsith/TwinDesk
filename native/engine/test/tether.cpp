@@ -47,7 +47,7 @@ int main(int argc, char **argv) {
   FakeNet net;
   net.say = [](Json::List l) { said.push(Json(std::move(l))); };
   std::unique_ptr<Relay> relay;
-  std::unique_ptr<Packets> packets;
+  std::unique_ptr<IpPackets> packets;
   std::unique_ptr<Tether> t;
   std::map<int, Adb::Done> asked;
   int asks = 0;
@@ -67,7 +67,7 @@ int main(int argc, char **argv) {
         h.write = [](std::string p) { said.push(Json::List{"out", toHex(p)}); };
         h.dns = [] { return std::string("9.9.9.9"); }, h.dnsPort = 5353, h.random = shuffled;
         relay = std::make_unique<Relay>(clock, net, h);
-        packets = std::make_unique<Packets>([&](std::string_view p) { relay->feed(p); });
+        packets = std::make_unique<IpPackets>([&](std::string_view p) { relay->feed(p); });
       } else {
         Tether::Hooks h;
         h.peer = []() -> std::optional<PhoneHub::Peer> {

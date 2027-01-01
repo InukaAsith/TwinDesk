@@ -331,7 +331,7 @@ void Relay::sweep() {
 
 // ---- the stream ----
 
-bool Packets::push(std::string_view b) {
+bool IpPackets::push(std::string_view b) {
   if (!buf_.empty()) buf_.append(b), b = buf_;
   size_t at = 0;
   while (b.size() - at >= 20) {
