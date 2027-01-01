@@ -96,8 +96,7 @@ public:
     } else if (nvenc_ && s.w == in_->width && s.h == in_->height) {
       for (int y = 0; y < s.h; y++) memcpy(in_->data[0] + y * in_->linesize[0], s.data + size_t(y) * s.stride, size_t(s.w) * 4);
     } else {
-      sws_ = sws_getCachedContext(sws_, s.w, s.h, s.rgb ? AV_PIX_FMT_RGB0 : AV_PIX_FMT_BGR0, in_->width, in_->height, AVPixelFormat(in_->format), SWS_FAST_BILINEAR, nullptr, nullptr, nullptr);
-      if (!sws_) return false;
+      if (!scaler(s.w, s.h, s.rgb ? AV_PIX_FMT_RGB0 : AV_PIX_FMT_BGR0)) return false;
       sws_setColorspaceDetails(sws_, sws_getCoefficients(SWS_CS_DEFAULT), 1, sws_getCoefficients(SWS_CS_ITU709), 0, 0, 1 << 16, 1 << 16);
       const uint8_t *src[4] = {s.data};
       const int stride[4] = {s.stride};
@@ -140,9 +139,23 @@ public:
   }
 
 private:
+  // Not SWS_FAST_BILINEAR: it smears each line sideways, also where nothing is scaled. By area when it gets smaller, as
+  // text stays sharp so. In a few threads: at 4K it's 20 ms of one.
+  bool scaler(int w, int h, AVPixelFormat from) {
+    const std::array<int, 5> what{w, h, from, in_->width, in_->height};
+    if (sws_ && what == scales_) return true;
+    sws_freeContext(sws_);
+    if (!(sws_ = sws_alloc_context())) return false;
+    const auto set = [&](const char *k, int64_t v) { av_opt_set_int(sws_, k, v, 0); };
+    set("srcw", w), set("srch", h), set("src_format", from), set("dstw", in_->width), set("dsth", in_->height), set("dst_format", in_->format);
+    set("sws_flags", in_->width < w || in_->height < h ? SWS_AREA : SWS_BILINEAR);
+    set("threads", std::clamp(int(std::thread::hardware_concurrency()) / 2, 1, 4));
+    if (sws_init_context(sws_, nullptr, nullptr) < 0) return sws_freeContext(sws_), sws_ = nullptr, false;
+    scales_ = what;
+    return true;
+  }
   bool planes(const Shot &s) {
-    sws_ = sws_getCachedContext(sws_, s.w, s.h, AV_PIX_FMT_YUV420P, in_->width, in_->height, AVPixelFormat(in_->format), SWS_FAST_BILINEAR, nullptr, nullptr, nullptr);
-    if (!sws_) return false;
+    if (!scaler(s.w, s.h, AV_PIX_FMT_YUV420P)) return false;
     if (!s.bt709) sws_setColorspaceDetails(sws_, sws_getCoefficients(SWS_CS_ITU601), 0, sws_getCoefficients(SWS_CS_ITU709), 0, 0, 1 << 16, 1 << 16);
     const int half = (s.stride + 1) / 2;
     const size_t y = size_t(s.stride) * s.h;
@@ -164,6 +177,7 @@ private:
   AVFrame *in_ = nullptr;
   AVPacket *packet_ = nullptr;
   SwsContext *sws_ = nullptr;
+  std::array<int, 5> scales_{};
 };
 
 class LinuxShare final : public Share {
