@@ -913,6 +913,12 @@ void IosSign::revive(const Json &o) {
   all(req, u);
   if (req["refresh_all"].list().empty()) return fail(Json{{"kind", "other"}, {"message", "There’s nothing to refresh on the device"}});
   for (const Json &a : req["refresh_all"].list()) tried_[u + " " + a["bundle"].s()] = clock_.now();
+  revive(o, u, std::move(req));
+}
+// The same once the vault is read, with the apps as they were when it was asked for: they may be read again meanwhile.
+void IosSign::revive(const Json &o, const std::string &u, Json req) {
+  if (run_ || !info_) return;
+  const auto fail = failHere("here");
   std::string email = o["email"].s();
   const auto space = [](char c) { return c == ' ' || (c >= 9 && c <= 13); };
   while (!email.empty() && space(email.back())) email.pop_back();
@@ -921,13 +927,13 @@ void IosSign::revive(const Json &o) {
     req.set("email", js::cut(email, 200)), req.set("password", str(o["password"], 500));
     if (pending_["udid"].is(u)) req.set("state", pending_["state"]); // the same certificate and identity as before
     else if (factsOf(u).kind() == Json::Object) {
-      if (!haveKept([this, o] { revive(o); })) return;
+      if (!haveKept([this, o, u, req] { revive(o, u, req); })) return;
       if (kept_.has(u)) req.set("state", kept_[u]);
     }
     return start("here", u, std::move(req));
   }
   if (const Json s = saved(u); s.kind() == Json::Object) {
-    if (!haveKept([this, o] { revive(o); })) return;
+    if (!haveKept([this, o, u, req] { revive(o, u, req); })) return;
     if (kept_.has(s["udid"].s())) return req.set("state", kept_[s["udid"].s()]), start("kept", u, std::move(req));
   }
   if (signedIn()) return want(Json{{"now", true}, {"all", true}});

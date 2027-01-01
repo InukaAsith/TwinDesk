@@ -136,7 +136,7 @@ private:
   void refreshKept(bool update = false);
   void refresh();
   void refreshAll(bool read = false);
-  void revive(const Json &o);
+  void revive(const Json &o); void revive(const Json &o, const std::string &u, Json req);
   Json expired(const std::string &udid) const;
   void sayExpired();
   void updateTwinDesk();
