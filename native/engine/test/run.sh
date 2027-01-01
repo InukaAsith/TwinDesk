@@ -12,6 +12,8 @@ node test/appmacfiles.js out/appmacfiles-test
 $cc test/appmacfront.cpp appmacfiles.cpp fclip.cpp -o out/appmacfront-test
 node test/appmacfront.js out/appmacfront-test
 test/mac-drop-wire.sh
+$cc test/appmachelper.cpp appmachelper.cpp helper.cpp child.cpp usbadb.cpp program.cpp places.cpp disk.cpp loop.cpp -o out/appmachelper-test -lcrypto -lpthread
+node test/appmachelper.js out/appmachelper-test
 test/mac-drag.sh
 # As many at a time as there are processors: all at once takes more memory than there is.
 cargo build --quiet --release --manifest-path ../tdfast/Cargo.toml # the lane's lines, for kvm-test

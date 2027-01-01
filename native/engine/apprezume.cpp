@@ -1,6 +1,9 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
 #include "apprezume.h"
 #include "appandroid.h"
+#ifdef __APPLE__
+#include "appmachelper.h"
+#endif
 #include "places.h"
 #include <regex>
 
@@ -10,10 +13,10 @@ namespace {
 using S = std::string;
 #ifdef _WIN32
 constexpr bool kWin = true;
-constexpr const char *kOs = "win32";
+constexpr const char *kOs = "win";
 #elif defined(__APPLE__)
 constexpr bool kWin = false;
-constexpr const char *kOs = "darwin";
+constexpr const char *kOs = "mac";
 #else
 constexpr bool kWin = false;
 constexpr const char *kOs = "linux";
@@ -191,6 +194,9 @@ void AppReZume::start() {
       on ? h_.wifi("apps", set, {}) : set();
     };
   }
+#ifdef __APPLE__
+  r.watch = mac::frontWatch(p_.helper); // looks only when what's in front changed, not every 1.5 s
+#endif
   rz_ = std::make_unique<ReZume>(p_.loop, std::move(r));
   shelf_->of(rz_.get());
   rz_->apply();
