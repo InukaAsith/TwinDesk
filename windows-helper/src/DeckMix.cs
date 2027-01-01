@@ -294,10 +294,34 @@ namespace MacShare
             catch (Exception) { return ""; }
         }
 
+        static string TitleOf(GlobalSystemMediaTransportControlsSession s)
+        {
+            try { return s.TryGetMediaPropertiesAsync().AsTask().Result.Title ?? ""; } catch (Exception) { return ""; }
+        }
+
+        // The session to show: Windows' current one can be an app that plays nothing, or a browser that says no title, while
+        // another plays (#915). So the current one when it plays and has a title, else one that does, else any with a title.
+        static GlobalSystemMediaTransportControlsSession Chosen(GlobalSystemMediaTransportControlsSessionManager m)
+        {
+            GlobalSystemMediaTransportControlsSession cur = m.GetCurrentSession(), titled = null;
+            if (cur != null && TitleOf(cur).Length > 0)
+            {
+                if (State(cur) == "playing") return cur;
+                titled = cur;
+            }
+            foreach (GlobalSystemMediaTransportControlsSession s in m.GetSessions())
+            {
+                if (TitleOf(s).Length == 0) continue;
+                if (State(s) == "playing") return s;
+                if (titled == null) titled = s;
+            }
+            return titled ?? cur;
+        }
+
         static void Media(Dictionary<string, object> c, Dictionary<string, object> r)
         {
             GlobalSystemMediaTransportControlsSessionManager m = Manager();
-            GlobalSystemMediaTransportControlsSession cur = m.GetCurrentSession();
+            GlobalSystemMediaTransportControlsSession cur = Chosen(m);
             r["playing"] = cur == null ? null : Describe(cur, true, Json.Bool(c, "art", false));
             List<object> list = new List<object>();
             foreach (GlobalSystemMediaTransportControlsSession s in m.GetSessions()) list.Add(Describe(s, false, false));
@@ -313,7 +337,7 @@ namespace MacShare
             foreach (GlobalSystemMediaTransportControlsSession x in m.GetSessions())
                 if ((id.Length > 0 && x.SourceAppUserModelId == id) || (app.Length > 0 && string.Equals(AppOf(x.SourceAppUserModelId), app, StringComparison.OrdinalIgnoreCase))) { s = x; break; }
             if (s == null && app.Length > 0) throw new Exception(app + " isn’t open");
-            if (s == null) s = m.GetCurrentSession();
+            if (s == null) s = Chosen(m); // the one that's shown
             if (s == null) throw new Exception("Nothing is playing");
             bool ok;
             switch (Json.Str(c, "a", "toggle"))

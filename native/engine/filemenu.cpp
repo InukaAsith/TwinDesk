@@ -154,7 +154,8 @@ std::vector<std::string> names(const Json &m) {
 
 namespace {
 std::string quoted(const std::string &s) { return "'" + swap(s, "'", "'\\''") + "'"; } // for sh
-std::string desk(const std::string &s) { // a desktop entry's Exec
+std::string desk(const std::string &path) { // a desktop entry's Exec; a % in it is %%, or it would be a field code (PR 992)
+  const std::string s = swap(path, "%", "%%");
   if (s.find_first_of(" \t\n\v\f\r\"'\\$`") == s.npos) return s;
   std::string o = "\"";
   for (const char c : s) o += strchr("\"\\$`", c) ? std::string("\\") + c : std::string(1, c);

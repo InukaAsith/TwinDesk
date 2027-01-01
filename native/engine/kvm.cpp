@@ -695,9 +695,8 @@ void Kvm::message(const Json &m) {
     mac_ ? onTakeMac(m) : onTake(m);
     if (mac_ && mode_ == Driven) caps_.expect();
   } else if (t == "kvm.home") {
-    if (mac_ && mode_ == Home) caps_.expect(); // today's asks before the crossing is over: it never takes the Caps Lock home
     if (mine) onHome(m);
-    if (mine && !mac_) caps_.expect();
+    if (mine || (mac_ && mode_ == Home)) caps_.expect(); // after the crossing is over, or its Caps Lock never comes home
   } else if (t == "kvm.accept") {
     if (!mine) return;
     clearAccept();

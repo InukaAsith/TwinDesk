@@ -7,6 +7,7 @@
 #include "cliprules.h"
 #include "firewall.h"
 #include <map>
+#include <set>
 
 namespace td {
 

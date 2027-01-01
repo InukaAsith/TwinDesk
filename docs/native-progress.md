@@ -398,6 +398,17 @@ release tags for the old clients: `git fetch --tags`.
   made. The lane sends the last eight events in each packet instead of four, and asks every 50 ms once an answer is missing while in use
   (`native/tdfast`; today's helpers get that last part too when they're built again).
 - `kvm`: with one device on Linux, a jump starts the helper's capture (*Found on the way*).
+- `kvm`: with one device on a Mac, Caps Lock comes home with the pointer (*Found on the way*).
+- `phonehub`: unread is said of the newest one that came in, text or picture message (PR 994); a backup leaves out a message without an id that
+  comes twice (PR 996). `vcard`: a line break in an address goes (PR 998). `pairing`: `::1` is never locked out (PR 997). `zipstream`: a file that
+  goes while its folder is listed is left out (PR 999). `terminals`, `startlogin`, `filemenu`, `adb`: PRs 991 to 993 and 995.
+- `deck`: a slider at rest for 300 ms has the levels told again, or the device goes back to what it was told before (#686).
+- `phoneapps`: a lock screen that only needs a swipe is opened first (#894). `pcmedia`: a look that fails leaves what was playing (#915).
+- `link`, `web`, `http` on Windows: a VPN that takes the local network's route is gone around, by starting from our own address there (`ownnet.h`, `test/ownnet.cpp`, #1008).
+- `appmacdrag`: a folder isn't put over one of that name that has something in it, and a file that never came isn't taken for moved (#932).
+- `updates`: a release taken back, or a newer one, while its file is on the way: that file isn't installed.
+- `devlocal`: a ringing stopped after its two minutes is told to the other devices. `settings`: the Deck's GitHub token is kept.
+- `screenlook` on a Mac: a line that's back after a picture takes "Reconnecting…" away.
 - `kvm`: files that cross with the pointer are counted by their paths; whether they can be read is looked at off the mouse's thread.
 - Messages before pairing or hello may be 256 KB at most, not 16 MB.
 - A route has to be a real IPv4 address (`127.0.0.300` was taken before).
@@ -557,13 +568,15 @@ the link's line in the log (`LinkStats`, with `TWINDESK_LINK_STATS=1`), and with
   parked again (`Capture.cs`). Found by `native-drive.js` in CI, which now does it on purpose.
 - Android, in 3.6.5 too: the computer's screen left and opened again at once could stay empty. The app had told the computer to stop, its "off" wasn't here yet,
   so the app took the screen for shared and didn't ask for it. It now waits for that "off" and then asks (`Web.kt`, `stopping`). Found by *The tablet* in CI.
-- `mac/pcview-renderer.js`: after a session that broke off and came back, "Reconnecting…" stays over the picture until `playing` comes again. The C++ one does the same.
+- `mac/pcview-renderer.js`: after a session that broke off and came back, "Reconnecting…" stays over the picture until `playing` comes again. The C++ one takes it away.
 - `windows-helper` (today's app and ours have the same): a file held at the edge nudged the mouse every 15 ms from the thread that answers the mouse hook. Let go at that moment, each waited for the other: the mouse stood still for a second and the release was lost. And as it moved by 0 px, the file crossed only once it was let go. **Put right** (`DragSource.cs` `Step`, `DropEdge.cs` `Nudge`; 48 of 48 drags on GitHub's Windows, `windows-helper/test/edge-drag.js`).
 - `mac/wired.js`, `mac/mesh/wired.js`: three later fixes of Linux' were missing (a phone without TwinDesk on the cable, a phone hop's relay, the preview app's name). **Put right in today's files.** `windows/wired.js` and `windows/mesh/wired.js` still lack the first two.
-- `mac/mesh/ui-multi.js` `setMapWhole(selected, v)`: the Mac's preload sends one argument of a call, so the switch itself is always lost on the way. The C++ one gets the same and does the same.
+- `mac/mesh/ui-multi.js` `setMapWhole(selected, v)`: the Mac's preload sends one argument of a call, so the switch itself is always lost on the way; `flickPreview` with one device and several too. **Put right**, for both apps (`preload-control.js`).
 - `devlocal.js`: a ringing that ends by itself leaves its two-minute timer, which can cut the next one short (the C++ one clears it). Stopped after two minutes, the other device isn't told until
-  the next state; the C++ one does the same.
+  the next state; the C++ one tells it.
 - `test/front.js` (seed 77, `detect`) and `test/obs.js` (seed 78) failed once each in a whole `run.sh` and passed when run again by themselves: they come and go. For their owners.
+- `test/iosmesh.js` (seed 4711, scene 55): Shift goes down in a window while the phone's picture starts anew; today's forgets it, the C++ one doesn't
+  and is right. Seldom; for its owners.
 - `test/ble.js` (as a host, seed 86) and `test/meshserver.js` ("silence", Linux) failed once each beside other work and passed when run again by
   themselves: they come and go. For their owners.
 - `foldershare.js`: a phone that comes back while its folder is still being unmounted (up to 15 s after it went) is told where this computer's folder is, and then that server is
@@ -579,7 +592,7 @@ the link's line in the log (`LinkStats`, with `TWINDESK_LINK_STATS=1`), and with
 - `phonenet.js` `_pipe()`: when the phone's side closes, the program's side is destroyed at once, with what wasn't written yet: a big answer can lose its end on a busy computer. Seen on
   GitHub's Mac (2,995,932 of 3,000,000 bytes); the C++ one gave all of them. `test/phonenet.js` asks today's again then.
 - `tether.js`: stopped while `adb reverse` runs, the phone is offered a port whose server is closed. The C++ one starts anew.
-- `{linux,windows}/settings.js` leave out `deckGitHub`: the Deck's GitHub token is forgotten at the next start. The C++ ones do the same.
+- `{linux,windows}/settings.js` leave out `deckGitHub`: the Deck's GitHub token is forgotten at the next start. The C++ ones keep it.
 - `discovery.js`: a phone whose beacon has no name gets none, and with a second device in the list sorting throws
   (`undefined.localeCompare`). The C++ one gives it an empty name.
 - `linux/x11clip.js` (KDE on Wayland): **pictures from another computer stop arriving.** Once something else was copied it connects to X
@@ -607,7 +620,7 @@ the link's line in the log (`LinkStats`, with `TWINDESK_LINK_STATS=1`), and with
 - `linux/kvm.js` `jumpTo`: with one device it never starts the helper's capture (Windows' `_take` does, and so does `linux/mesh/kvm.js`), so
   the other computer waits for a mouse and keyboard that stay here. The C++ one starts it.
 - `mac/kvm.js`: with one device, coming home never takes the other computer's Caps Lock along: it asks whether we're home before the
-  crossing is over. The C++ one does as it does.
+  crossing is over. The C++ one asks after.
 - `{linux,windows,mac}/mesh/phone-bridge.js`: a phone that leaves while its `adb` is being looked for makes it read `server.current.deviceId` of
   nothing: a rejection nobody takes. The C++ one stops there.
 - `{linux,windows}/phone-bridge.js`: a phone that leaves during a look is still set up and given its control session afterwards, since only
@@ -641,7 +654,7 @@ the link's line in the log (`LinkStats`, with `TWINDESK_LINK_STATS=1`), and with
   `native/shell/linux/system.cpp` only asks the Secret Service (*Handover*, `keyring`).
 
 - `updates`: when the copy out of a Mac's disk image fails, today's app leaves the half-copied, hidden `.TwinDesk-update-….app` in Applications.
-- `updates`: a release taken back while its file is on the way is still installed (`shared/updates.js`). The C++ does the same.
+- `updates`: a release taken back while its file is on the way is still installed (`shared/updates.js`). The C++ one leaves it.
 - `shared/web/webrecv.js`: an offer from the device that has it already ends with `dev` empty (the window's `off` for the old one comes after), so its later ICE candidates and its stop are ignored.
 - `shared/web/webhub.js`: files of one name sent at once are written over each other, and all but one are answered with an error (`freeName` looks before any is there).
 - `shared/iossign.js`: with a copy of the session kept by an older version (no `keptFacts` yet), Refresh all writes down that there is none before it has read the vault, and the saved session is gone from the page. `iossign.cpp` reads first.

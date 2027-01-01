@@ -619,6 +619,7 @@ Json settings::normalize(const Json &s, bool win) {
   o.set("modules", modules(s["modules"]));
   o.set("deckOff", s["deckOff"].yes());
   o.set("deck", isObject(s["deck"]) && js::length(s["deck"].text()) < 400000 ? s["deck"] : Json());
+  if (const Json &git = s["deckGitHub"]; git.kind() == Json::String && !git.s().empty() && js::length(git.s()) < 2000) o.set("deckGitHub", git); // sealed
   const Json &op = obs["port"], &pass = obs["pass"];
   o.set("deckObs", isObject(obs) ? Json{{"port", integer(op) && op.num() > 0 && op.num() < 65536 ? op : Json(4455)}, {"pass", pass.kind() == Json::String && js::length(pass.s()) < 2000 ? pass : Json("")}} : Json());
   return o;
