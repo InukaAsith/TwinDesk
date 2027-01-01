@@ -67,9 +67,10 @@ const at = (w) => (WINDOWS ? w.state.session : w.state.peerSession); // Linux's 
       a.event({ e: 'note', id: n.id, what: 'action', index: 0 });
       await until('stopped, seen here', () => b.state.peerCtl.ringing === false);
     });
-    for (const s of ['a', 'b']) if (!WINDOWS) screens.push(cp.spawn('ffplay', ['-loglevel', 'quiet', '-an', '-f', 'lavfi', 'testsrc=size=640x480:rate=60'], { stdio: 'ignore', env: { ...process.env, SDL_VIDEODRIVER: 'x11', DISPLAY: s === 'a' ? ':91' : ':92' } }).on('error', () => {}));
     for (const [from, to, n] of [[a, b, 'the one connected to'], [b, a, 'the one that connects']])
       await step(`the screen of ${n}`, async () => {
+        // Something that moves on it, over the window that showed the other's: that one stays till it's closed.
+        if (!WINDOWS) screens.push(cp.spawn('ffplay', ['-loglevel', 'quiet', '-an', '-f', 'lavfi', 'testsrc=size=640x480:rate=60'], { stdio: 'ignore', env: { ...process.env, SDL_VIDEODRIVER: 'x11', DISPLAY: from === a ? ':91' : ':92' } }).on('error', () => {}));
         await from.call('setPcScreenMode', 'mirror');
         await until('a picture: ' + JSON.stringify([from.state.pcScreen, to.state.stream]).slice(0, 700), () => to.state.stream.state === 'on' && to.state.stream.width > 0 && to.state.stream.stats, 25000);
         await sleep(3000);
