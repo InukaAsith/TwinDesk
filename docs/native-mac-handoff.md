@@ -41,7 +41,7 @@ is shown, `Hooks::state` adds to `screen.state`. Not tried: the helper's real an
 | `kvm.js`, `mesh/kvm.js` | `kvm`, `meshkvm` | Compared: 90 scenes with one device, 90 with several, the same | |
 | `main.js`, `mesh/main.js`: what joins them (who may connect, Bluetooth, Wi-Fi links, TwinDesk Web, popups, notes, the menu bar's percentages) | `app.cpp`, `appnear`, `appweb`, `appprogress` | Read line by line | Three things that were missing: a permission switched on in System Settings shows within 3 s without a click on the window, a new network address shows by itself, and a moved window's copy shows this Mac's pointer while it is used from the other computer |
 
-None of this ran on a Mac yet. The comparisons ran on Linux.
+The comparisons ran on Linux. *Native Mac* was green at `30c7a607` ([run 53134063647](https://github.com/InukaAsith/TwinDesk/actions/runs/53134063647), 1 January): the app builds there with step 6, and its page, pairing and dragging tests pass. What came after it, this table's fixes included, was started by hand as its own run; look at the newest *Native Mac* on `native-mac`.
 
 **Step 9 is done on main's side.** What's left of it is in the helpers' branches.
 
