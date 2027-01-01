@@ -544,6 +544,7 @@ the link's line in the log (`LinkStats`, with `TWINDESK_LINK_STATS=1`), and with
 
 ## Found on the way
 
+- `mac/mesh/ui-multi.js` `setMapWhole(selected, v)`: the Mac's preload sends one argument of a call, so the switch itself is always lost on the way. The C++ one gets the same and does the same.
 - `devlocal.js`: a ringing that ends by itself leaves its two-minute timer, which can cut the next one short (the C++ one clears it). Stopped after two minutes, the other device isn't told until
   the next state; the C++ one does the same.
 - `test/front.js` (seed 77, `detect`) and `test/obs.js` (seed 78) failed once each in a whole `run.sh` and passed when run again by themselves: they come and go. For their owners.
