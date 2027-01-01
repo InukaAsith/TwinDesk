@@ -1,7 +1,7 @@
 name: Mac viewer and package
 on:
   push:
-    branches: [native-mac-screen]
+    branches: [native-mac-screen, native-mac-window]
   workflow_dispatch:
 permissions:
   contents: read
