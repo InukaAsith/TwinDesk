@@ -35,6 +35,7 @@ set e=%e% phonekey
 set e=%e% rezume rzlive rzshelf apprezume
 set e=%e% sysapps appsysapps
 set e=%e% meshmgr appmeshmgr
+set e=%e% appmac appmacdrag
 set e=%e% flick appflick wallpaper appprogress fileshelf appshelf zipstream qrshare filemenu apphand
 for %%f in (%e%) do if exist %%f.cpp set list=!list! %%f.cpp
 set list=!list! board_win.cpp png.cpp windows\png_win.cpp
