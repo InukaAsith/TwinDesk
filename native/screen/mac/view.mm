@@ -73,14 +73,14 @@ fragment float4 frag(V v [[stage_in]], texture2d<float> y [[texture(0)]], textur
 
 // A menu never has the keys; the others do, without a frame too.
 @interface TDPanel : NSWindow
-@property(nonatomic) BOOL menu;
+@property(nonatomic) BOOL menuPanel;
 @end
 @implementation TDPanel
 - (BOOL)canBecomeKeyWindow {
-  return !self.menu;
+  return !self.menuPanel;
 }
 - (BOOL)canBecomeMainWindow {
-  return !self.menu;
+  return !self.menuPanel;
 }
 @end
 
@@ -196,15 +196,15 @@ public:
     if (!window) return;
     device_ = MTLCreateSystemDefaultDevice();
     if (device_) {
-    commands_ = [device_ newCommandQueue];
-    NSError *e = nil;
-    id<MTLLibrary> lib = [device_ newLibraryWithSource:kShader options:nil error:&e];
-    MTLRenderPipelineDescriptor *d = [MTLRenderPipelineDescriptor new];
-    d.vertexFunction = [lib newFunctionWithName:@"vert"];
-    d.fragmentFunction = [lib newFunctionWithName:@"frag"];
-    d.colorAttachments[0].pixelFormat = MTLPixelFormatBGRA8Unorm;
-    pipeline_ = lib ? [device_ newRenderPipelineStateWithDescriptor:d error:&e] : nil;
-    CVMetalTextureCacheCreate(nullptr, nullptr, device_, nullptr, &cache_);
+      commands_ = [device_ newCommandQueue];
+      NSError *e = nil;
+      id<MTLLibrary> lib = [device_ newLibraryWithSource:kShader options:nil error:&e];
+      MTLRenderPipelineDescriptor *d = [MTLRenderPipelineDescriptor new];
+      d.vertexFunction = [lib newFunctionWithName:@"vert"];
+      d.fragmentFunction = [lib newFunctionWithName:@"frag"];
+      d.colorAttachments[0].pixelFormat = MTLPixelFormatBGRA8Unorm;
+      pipeline_ = lib ? [device_ newRenderPipelineStateWithDescriptor:d error:&e] : nil;
+      CVMetalTextureCacheCreate(nullptr, nullptr, device_, nullptr, &cache_);
     }
     layer_ = [CAMetalLayer layer];
     layer_.device = device_;
@@ -222,7 +222,7 @@ public:
                                          styleMask:kind == Menu ? NSWindowStyleMaskBorderless
                                                                 : NSWindowStyleMaskTitled | NSWindowStyleMaskClosable | NSWindowStyleMaskMiniaturizable | NSWindowStyleMaskResizable
                                            backing:NSBackingStoreBuffered defer:NO];
-    window_.menu = kind == Menu;
+    window_.menuPanel = kind == Menu;
     if (kind == Menu) window_.level = NSPopUpMenuWindowLevel, window_.hasShadow = YES;
     window_.contentView = picture_ = [TDPicture new];
     window_.initialFirstResponder = picture_;
@@ -271,6 +271,7 @@ public:
     stopFrames();
     sets_.clear();
     size_ = 0;
+    resetFit_ = true;
     if (!pipeline_ || !layer_.drawableSize.width) return;
     @autoreleasepool {
       if (id<CAMetalDrawable> to = [layer_ nextDrawable]) { // black
@@ -424,7 +425,24 @@ private:
   // ---- the hand, on the main thread ----
 
   static int64_t now() { return int64_t(CACurrentMediaTime() * 1000); }
+  // PcView._fit runs on video resize and fits only once per offer.
+  void fit() {
+    const uint64_t size = size_;
+    if (resetFit_.exchange(false)) fitted_ = false, previousSize_ = 0;
+    if (!size || previousSize_ == size) return;
+    previousSize_ = size;
+    const double w = double(size >> 32), h = double(uint32_t(size));
+    window_.contentAspectRatio = NSMakeSize(w,h);
+    if (fitted_ || (window_.styleMask & NSWindowStyleMaskFullScreen)) return;
+    fitted_ = true;
+    const NSRect area = (window_.screen ?: NSScreen.screens.firstObject).visibleFrame;
+    const double k = std::min({1.0, area.size.width * .9 / w, area.size.height * .9 / h});
+    [window_ setContentSize:NSMakeSize(std::round(w*k), std::round(h*k))];
+    NSRect r = window_.frame;
+    [window_ setFrameOrigin:NSMakePoint(std::round(NSMidX(area) - r.size.width/2), std::round(NSMidY(area) - r.size.height/2))];
+  }
   void paint() {
+    fit();
     const double k = window_.backingScaleFactor;
     const NSSize b = picture_.bounds.size;
     overlay_.size(int(b.width * k), int(b.height * k), k);
@@ -676,6 +694,9 @@ private:
   NSTimer *timer_ = nil;
   Hands hands_;
   std::function<void(const Place &)> placed_;
+  bool fitted_ = false;
+  std::atomic<bool> resetFit_{false};
+  uint64_t previousSize_ = 0;
   std::atomic<uint64_t> size_{0}; // the picture's
   bool there_ = false;
   TDWindow *delegate_ = nil;
