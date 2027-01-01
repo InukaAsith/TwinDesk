@@ -5,22 +5,36 @@
 
 namespace td {
 
+void ScreenLook::opened(const std::string &peer, const Json &r) {
+  if (!mac_ || session_) return;
+  name_ = peer;
+  if (peer.empty()) return wait("Waiting for the other computer…"), void(as_ = true);
+  wait(r && !r["on"].yes() && r["remote"].yes() ? "Starting " + peer + "’s screen…" : "Choose what to share in TwinDesk on " + peer), as_ = true;
+}
+void ScreenLook::gone() {
+  if (!mac_) return;
+  session_ = seen_ = false, name_.clear();
+  wait("Waiting for the other computer…");
+}
 void ScreenLook::info(const std::string &name) {
+  if (mac_) return;
   name_ = name;
   if (!session_) wait(named("Waiting for {name}…", "Waiting for the other computer…"), Json{{"name", name_}});
 }
 void ScreenLook::offer() {
   session_ = true, seen_ = false;
+  if (mac_) return wait("Connecting…");
   wait(named("Connecting to {name}…", "Connecting to the other computer…"), Json{{"name", name_}});
 }
 void ScreenLook::line(const std::string &s) {
   if (!session_) return;
-  if (s == "failed") wait("Reconnecting…");
+  if (s == "failed" || (mac_ && s == "disconnected")) wait("Reconnecting…");
+  else if (mac_) return; // the next picture takes it away
   else if (s == "disconnected") wait("The video connection was interrupted…");
   else if (s == "connected" && seen_) wait("");
 }
 void ScreenLook::picture() { seen_ = true, wait(""); }
-void ScreenLook::failed(const std::string &error) { session_ = true, seen_ = false, wait("Could not start the video: {error}", Json{{"error", error}}); }
+void ScreenLook::failed(const std::string &error) { session_ = true, seen_ = false, wait(mac_ ? "Could not show the screen: {error}" : "Could not start the video: {error}", Json{{"error", error}}); }
 void ScreenLook::stop() {
   session_ = seen_ = false;
   wait(named("{name} stopped sharing", "The other computer stopped sharing"), Json{{"name", name_}});
@@ -28,13 +42,13 @@ void ScreenLook::stop() {
 // While its picture isn't here, what is happening.
 void ScreenLook::remote(const Json &r) {
   remote_ = r;
-  if (session_ || !r) return;
+  if (mac_ || session_ || !r) return;
   if (r["on"].yes()) wait(named("Waiting for {name}…", "Waiting for the picture…"), Json{{"name", name_}});
   else wait(r["remote"].yes() ? "Starting the screen over there…" : "Not sharing. Turn on sharing over there.");
 }
 
 Json ScreenLook::over(const std::function<std::string(const std::string &, const Json &)> &t, const Json &settings, const Json &st) const {
-  Json o{{"wait", wait_.empty() ? Json() : Json{{"text", t(wait_, vars_)}, {"close", t("Close", Json())}}}};
+  Json o{{"wait", wait_.empty() ? Json() : Json{{"text", as_ ? wait_ : t(wait_, vars_)}, {"close", t("Close", Json())}}}};
 
   // The bar. No state from there (an older app): only what works here.
   const Json &r = remote_;
@@ -43,13 +57,16 @@ Json ScreenLook::over(const std::function<std::string(const std::string &, const
   const auto button = [&](const char *id, const char *text, bool lit, bool off) { l.push(Json{{"id", id}, {"text", t(text, Json())}, {"on", lit}, {"off", off}}); };
   for (const auto &[id, text] : {std::pair("extend", "Extend"), std::pair("mirror", "Mirror")})
     for (const Json &m : r["modes"].list()) if (m.is(id)) { button(id, text, on && r["mode"].is(id), !can); break; }
-  if (!l.list().empty()) l.push(Json());
+  if (mac_ || !l.list().empty()) l.push(Json());
   button("fg", "Frame generation", settings["framegen"].yes(), false);
   button("pin", "Keep on top", false, false);
   button("full", "Full screen", false, false);
-  if (on) l.push(Json()), button("stop", "Stop", false, !can);
+  if (on || mac_) l.push(Json());
+  if (on) button("stop", "Stop", false, !can);
   const std::string side = settings["bar"].s();
   o.set("bar", Json{{"side", side.empty() ? "top" : side}, {"buttons", l}});
+
+  if (mac_) o.set("mac", true);
 
   o.set("framegen", settings["framegen"].yes());
 

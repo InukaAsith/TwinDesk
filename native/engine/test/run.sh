@@ -201,7 +201,7 @@ part() { # runs what it's given at once, waits for all
     *) exit 1;; esac) & ids="$ids $!"; done
   for id in $ids; do wait "$id" || bad=1; done
 }
-case "${2:-1}" in 1) part "node test/peerapps.js out/peerapps-test 200 $n";; esac
+case "${2:-1}" in 1) part "node test/peerapps.js out/peerapps-test 200 $n" "node test/screenlookmac.js out/screenlook-test 300 $n";; esac
 case "${2:-1}" in 1) part "node test/macapps.js out/macapps-test 200 $n";; esac
 case "${2:-1}" in 1) part "node test/plays.js out/plays-test 700 $n" "node test/rezume.js out/rezume-test 60 $n" "node test/rzlive.js out/rzlive-test 300 $n";; esac
 case "${2:-1}" in 1) part "node test/rzsolo.js out/rzsolo-test 200 $n";; esac

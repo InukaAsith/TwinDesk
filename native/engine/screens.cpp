@@ -123,6 +123,7 @@ void Screens::closed() {
   sender_.closed();
   pcScreen_.closed();
   screen_.closed(on_.peerName());
+  look_.gone(), relook();
 }
 
 void Screens::message(const Json &m, const void *ws) {
@@ -516,7 +517,7 @@ void Screens::openWindow(bool quiet) {
   touch_ = false;
   title_ = on_.peerName().empty() ? "TwinDesk" : on_.peerName();
   sayTitle();
-  look_.remote(screen_.view()["remote"]);
+  look_.remote(screen_.view()["remote"]), look_.opened(on_.connected() ? on_.peerName() : "", screen_.view()["remote"]);
   relook();
   applyAudio();
   if (!cuts_.list().empty()) cuts(Json(cuts_));
@@ -656,7 +657,7 @@ void Screens::viewerGone() {
   if (!watched_ && watching_.kind() == Json::Null) return;
   watched_ = 0, watching_ = in_ = Json();
   if (viewer_) viewer_->say({{"t", "stream.stop"}});
-  look_.stop();
+  look_.peer(on_.peerName()), look_.stop();
   relook();
   screen_.stop(on_.peerName());
 }

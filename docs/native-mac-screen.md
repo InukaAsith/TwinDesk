@@ -27,7 +27,7 @@ The AppKit, CoreText, VideoToolbox, Metal, ScreenCaptureKit, signing and install
 ## Differences and real Mac checks
 
 - Control–Command–F stays local. F9 and F11 go to the peer as in attachKeys, even though the shared interface describes Windows shortcuts. Finder drops are an explicit native requirement beyond pcview-renderer.js.
-- The shared overlay has a solid translucent toolbar without CSS backdrop blur, different radii, colors, font metrics, easing, hover and drag behavior. Close lacks the page's press animation and keyboard focus ring. Screenshot fixtures render the overlay over black, not a live stream.
+- The toolbar and the waiting texts are the Mac's (`mac: true` in the look): radii, colors, easing, hover and the two lines of mac/pcview.html, the words of mac/pcview.js and mac/pcview-renderer.js (native/engine/test/screenlookmac.js). Still different: no CSS backdrop blur under the toolbar, and it doesn't come while a button is held over the picture. The page's does, and then keeps the release for itself. Close lacks the page's press animation and keyboard focus ring. Screenshot fixtures render the overlay over black, not a live stream.
 - VideoToolbox reports its own hardware flag and smoothed callback time. WebRTC reports interval averages. Metal uses the display's nominal refresh rate with a dispatch timer and arrival timestamps, while the page uses animation frames and expected display times.
 - The bundle builds for its host CPU. It uses the native shell's base plist plus today's extra fields, unjoined page scripts and the app's current version. There are no Electron frameworks, Node runtime or npm modules. Existing local signing credentials are used if available. Ad hoc signatures cannot preserve permissions across updates.
 - On a real Mac open Receive with an old peer and a current peer. Check all four bar edges, disabled buttons, Close, pin, full screen, movement between Retina and standard displays, and two viewers sharing a display. Drop two files inside and beside a letterboxed picture. Try a 30 fps source on a 120 Hz display, toggle generation and disconnect mid-stream. Check motion, latency and pressed keys on blur.
@@ -36,8 +36,8 @@ The AppKit, CoreText, VideoToolbox, Metal, ScreenCaptureKit, signing and install
 ## Needs from the engine side
 
 - Resolved upstream in `e33a9290` and merged here. The dangling reference in app.cpp and the unused diagnostics in apphud.cpp stopped the earlier package build.
-- native/engine/screenlook.cpp:9–53 supplies Windows waiting strings and only inserts separators beside available remote controls. Compare PcView.show, onOffer, showRemote and the two permanent separators in mac/pcview.html.
-- native/screen/overlay.cpp:101–147 and :153–239 need Mac-specific styling and timing for exact visual parity.
+- Done: the Mac's waiting strings, its two permanent separators, styling and timing.
+- Done: a pen over the picture (view.mm `pen`), with the signs Electron's Chromium gives a page: a tilt up is negative. Checked with made-up events only (test/view-mac.mm), not with a tablet or Sidecar.
 - native/shell/mac/main.mm:146–163 and :188 default to Node and the resource root. The package supplies --engine and --app in a linked entry point. Native bundle detection here would allow using the unmodified shell binary directly.
 
 ## Unclaimed Mac work after the engine handoff
