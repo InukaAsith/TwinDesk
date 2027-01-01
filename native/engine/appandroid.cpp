@@ -526,6 +526,7 @@ AppAndroid::AppAndroid(AppPart part, Hooks h, std::shared_ptr<Shared> shared) : 
   hand.clipboard = [in](int n) { in([n](Hand &h) { if (const auto x = h.all.find(n); x != h.all.end()) x->second->s->getClipboard(); }); };
   PhoneBridge::Options o;
   o.os = kOs, o.several = bool(p_.peers), o.settings = s, o.serial = env("TWINDESK_ADB_SERIAL");
+  if (!env("TWINDESK_PREVIEW").empty()) o.app += ".preview"; // the preview on a computer goes with the phone's (androidapp.js)
   std::ifstream f(p_.data / "phone-adb-known.json", std::ios::binary);
   if (Json l; f && Json::parse(std::string{std::istreambuf_iterator<char>(f), {}}, l) && l.kind() == Json::Array) o.known = l;
   bridge_ = std::make_unique<PhoneBridge>(p_.loop, PhoneBridge::of(*adb_), *use_, o, b, hand);

@@ -758,6 +758,11 @@ bool System::said(UINT msg, WPARAM w, LPARAM l, LRESULT &r) {
     shell.event({{"e", "second"}, {"argv", m["argv"]}, {"cwd", m["cwd"]}, {"data", m["data"]}});
     return r = 1, true;
   }
+  case WM_DWMCOLORIZATIONCOLORCHANGED: { // the accent alone
+    Json m = d.theme();
+    m.set("e", "theme");
+    return shell.event(m), false;
+  }
   case WM_SETTINGCHANGE:
     if (l && !wcscmp(reinterpret_cast<const wchar_t *>(l), L"ImmersiveColorSet")) {
       Json m = d.theme();

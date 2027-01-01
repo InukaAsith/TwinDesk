@@ -54,6 +54,17 @@ AppDebug::AppDebug(AppPart part, Hooks h) : p_(std::move(part)), h_(std::move(h)
   };
   s.updates = [this] { return p_.settings()["updates"]; };
   s.relaunch = h_.relaunch, s.away = away;
+  s.updateKind = [this](std::function<void(std::string)> done) {
+    SelfUpdate *const u = h_.updater();
+    if (!u) return done("");
+    u->check([this, done = std::move(done)] { SelfUpdate *const x = h_.updater(); done(x ? x->kind() : ""); });
+  };
+  s.updateFits = [this](const std::string &file) { SelfUpdate *const u = h_.updater(); return u && u->fits(Json{{"name", file}}); };
+  s.install = [this](const std::string &file, int quitMs, std::function<void(std::string)> done) {
+    SelfUpdate *const u = h_.updater();
+    if (!u) return done("this copy of TwinDesk can’t update itself (as it was installed)");
+    u->quitAfter(quitMs), u->install(file, "", std::move(done));
+  };
   s.shot = [this](int display, DebugDone done) { // the shell's, of each display
     p_.window.call("shots", Json{{"off", false}}, [this, display, done = std::move(done), alive = std::weak_ptr<bool>(alive_)](const Json &l) {
       if (alive.expired()) return;

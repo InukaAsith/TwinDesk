@@ -95,6 +95,9 @@ AppWeb::AppWeb(AppPart part, Hooks h) : p_(std::move(part)), h_(std::move(h)) {
 #endif
   w.pasteLater = [this](const std::string &path, const std::string &) { h_.paste({path}); };
   w.helper = h_.input;
+#ifdef __linux__
+  w.multitouch = [this] { return p_.settings()["pcScreen"]["multitouch"].yes(); };
+#endif
 #ifndef __APPLE__
   w.home = h_.home;
 #endif
