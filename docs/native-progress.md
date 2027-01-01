@@ -154,6 +154,9 @@ Nothing may hold up the pointer, clicks or keys: not files, the clipboard, a sha
 - **The test**, `test/input.cpp`: the main thread stops for 300 ms at a time while the mouse moves and clicks a thousand times a second.
   Through one computer, 95 of 100 took less than: moves 2.2 ms and clicks and keys 0.4 ms, the same as without the stops, in order, each
   once. On the main thread, as it was: 288 and 285 ms, which the test has to see too.
+- **The crossing itself** goes on the lane as well (`Lane::cross`, `docs/protocol.md` `il`): over, back and let go of no longer wait for either main
+  thread. Only between two native engines, and not with files, whose work is the main thread's. Without a lane (Input protocol: TCP, one port for
+  all, Bluetooth) it waits for the session as before. `test/kvminput.cpp`: 100 times over and back with the main thread stuck all along.
 - **Every other piece:** big work (pictures, files, encoding) goes on a thread of its own, not on the main one, and never on input's.
 
 ## What "done" means
@@ -545,8 +548,6 @@ the link's line in the log (`LinkStats`, with `TWINDESK_LINK_STATS=1`), and with
 ## Found on the way
 
 - `mac/pcview-renderer.js`: after a session that broke off and came back, "Reconnecting…" stays over the picture until `playing` comes again. The C++ one does the same.
-- A crossing that starts while the engine's main thread is stuck waits for it on both computers (`kvm.take` goes over the session): nothing done meanwhile is lost, but it comes late.
-  Over there already, the mouse and keys go on by their lane. Without one (Input protocol: TCP, or one port for all) they wait too. `test/app-mactwo.js`; for `kvm`'s owner.
 - `mac/mesh/ui-multi.js` `setMapWhole(selected, v)`: the Mac's preload sends one argument of a call, so the switch itself is always lost on the way. The C++ one gets the same and does the same.
 - `devlocal.js`: a ringing that ends by itself leaves its two-minute timer, which can cut the next one short (the C++ one clears it). Stopped after two minutes, the other device isn't told until
   the next state; the C++ one does the same.

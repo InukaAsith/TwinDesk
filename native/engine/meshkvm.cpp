@@ -23,7 +23,8 @@ MeshKvm::MeshKvm(Clock &clock, LayoutSync &layout, Options o, Hooks h)
               },
               [this](const std::string &id) { const Peer *p = peer(id); return p ? p->lane : LanePtr(); },
               [this] { return partner_; }, [this] { return uint32_t(peerRoute_); }, [this](double x, double y, const std::string &id) { laneMove(x, y, id); },
-              [this](const Json &m, const std::string &id) { m["t"].is("k.ge") ? gesture(m, id) : mac_ ? inputMac(m, id) : input(m, id); }, [this] { return k()["speed"].num(1); }}),
+              [this](const Json &m, const std::string &id) { m["t"].is("k.ge") ? gesture(m, id) : mac_ ? inputMac(m, id) : input(m, id); }, [this] { return k()["speed"].num(1); },
+              [this](const Json &m, const std::string &id) { message(m, id); }}),
       keys_(clock, calls(), [this] { return win_ && s_["keys"]["typeTheirs"].yes(); }), presets_(PresetInput::Os(o_.os), [this](const Json &m) { injectEv(m); }, [this] { keys_.refresh(); }),
       lockKey_([this] { return s_["keys"]["lockKeys"].s(); }), jumps_([this] { return k()["jumps"]; }, [this](const std::string &id) { jumpTo(id); }),
       caps_(clock, calls(), CapsSync::Os(o_.os), o_.soon),
@@ -811,7 +812,7 @@ void MeshKvm::onNext(const Json &m, const std::string &from) {
 }
 
 void MeshKvm::message(const Json &m, const std::string &from) {
-  if (from.empty()) return;
+  if (from.empty() || !lanes_.crossed(from, m)) return;
   const std::string &t = m["t"].s();
   const bool mine = mode_ == Driving && from == partner_ && isNumber(m["route"]) && m["route"].num() == route_;
   if (isInput(m) || t == "k.ge" || (mac_ && t == "k.mod")) return wire(m, from);

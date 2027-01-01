@@ -4,6 +4,7 @@ extern "C" {
 #include "../tdfast/tdfast.h"
 }
 #include "crypto.h"
+#include "js.h"
 #include <atomic>
 #include <cstdlib>
 
@@ -137,7 +138,7 @@ void Lane::stop() {
   calls_->lane = nullptr;
   calls_ = nullptr;
   td_lane_stop(id_);
-  driving_ = false, rtt_ = -1, *pulse_ = kDown;
+  driving_ = crossings_ = false, crossOut_ = crossIn_ = 0, rtt_ = -1, *pulse_ = kDown;
   if (!up_) return;
   up_ = false;
   const auto fn = onDown;
@@ -175,6 +176,19 @@ Lane::Went Lane::move(double dx, double dy, Totals &t) {
 }
 uint32_t Lane::fence(Totals &t, bool waits) { return driving_ ? (waits ? td_fence : td_fence_free)(&t.route, &t.mn, &t.cx, &t.cy) : 0; }
 void Lane::event(const std::string &json, uint32_t es) { td_lane_send_event(id_, reinterpret_cast<const uint8_t *>(json.data()), json.size(), es); }
+
+Json Lane::cross(Json m) {
+  if (!crossings_) return m;
+  m.set("cs", uint64_t(++crossOut_));
+  if (up_ && !js::truthy(m["drag"])) event(m.text(), 0); // files: the main thread has to be there for them
+  return m;
+}
+bool Lane::crossed(const Json &m) {
+  if (!crossings_ || !whole(m["cs"])) return true;
+  if (m["cs"].num() <= crossIn_) return false;
+  crossIn_ = u32(m["cs"]);
+  return true;
+}
 
 void Lane::pads(uint32_t id, std::function<void(uint32_t, std::string)> on) {
   std::lock_guard<std::mutex> g(lock);
@@ -327,6 +341,7 @@ void LaneDriven::event(const Json &m, bool lane) {
 // ---- every device's ----
 
 LaneMesh::LaneMesh(Options o) : drive([this] { return o_.lane(o_.partner()); }), o_(std::move(o)) {}
+static bool crossing(const Json &m) { return m["t"].s().rfind("kvm.", 0) == 0; }
 LaneMesh::~LaneMesh() {
   for (const auto &[id, e] : lanes_) unhook(e);
 }
@@ -346,7 +361,11 @@ void LaneMesh::attach(const std::string &id) {
   lanes_[id] = {l, l->id(), d};
   l->onStart = [d] { d->reset(); };
   l->onMove = [this, id](double dx, double dy) { o_.move(dx, dy, id); };
-  l->onEvent = [d](const Json &m) { if (laneType(m)) d->event(m, true); };
+  l->onEvent = [this, d, id, lane = std::weak_ptr<Lane>(l)](const Json &m) {
+    if (laneType(m)) return d->event(m, true);
+    const LanePtr l = lane.lock();
+    if (l && o_.cross && l->next(m) && crossing(m)) o_.cross(m, id);
+  };
 }
 void LaneMesh::forget(const std::string &id) {
   const auto x = lanes_.find(id);
@@ -368,6 +387,14 @@ bool LaneMesh::wire(const Json &m, const std::string &id) {
   if (move) d->wssMove(m);
   else d->event(m, false);
   return true;
+}
+Json LaneMesh::cross(const std::string &id, const Json &m) {
+  const LanePtr l = crossing(m) ? o_.lane(id) : nullptr;
+  return l ? l->cross(m) : m;
+}
+bool LaneMesh::crossed(const std::string &id, const Json &m) {
+  const LanePtr l = crossing(m) ? o_.il(id) : nullptr;
+  return !l || l->crossed(m);
 }
 void LaneMesh::take(const std::string &id, uint32_t route) {
   if (const auto d = driven(id)) d->take(route);

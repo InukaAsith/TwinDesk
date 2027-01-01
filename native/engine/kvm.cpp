@@ -26,7 +26,8 @@ Kvm::Kvm(Clock &clock, Options o, Hooks h)
       lanes_({[this](const std::string &) { return connected_ && !peer_.ble && !overBle_ && !bridged() && peer_.lane && peer_.lane->started() ? peer_.lane : LanePtr(); },
               [this](const std::string &) { return peer_.lane; }, [] { return std::string(kSelf); }, [this] { return uint32_t(peerRoute_); },
               [this](double x, double y, const std::string &) { if (mode_ == Driven) injectMoves_.add(x, y); }, // our own speed is in it already
-              [this](const Json &m, const std::string &) { m["t"].is("k.ge") ? gesture(m) : mac_ ? inputMac(m) : input(m); }, [this] { return k()["speed"].num(1); }}),
+              [this](const Json &m, const std::string &) { m["t"].is("k.ge") ? gesture(m) : mac_ ? inputMac(m) : input(m); }, [this] { return k()["speed"].num(1); },
+              [this](const Json &m, const std::string &) { message(m); }}),
       keys_(clock, calls(), [this] { return win_ && s_["keys"]["typeTheirs"].yes(); }), presets_(PresetInput::Os(o_.os), [this](const Json &m) { injectEv(m); }, [this] { keys_.refresh(); }),
       lockKey_([this] { return s_["keys"]["lockKeys"].s(); }), caps_(clock, calls(), CapsSync::Os(o_.os), o_.soon),
       gestures_(clock, {int(o_.os), o_.dockSwipes, o_.gestureKeys, win_, h_.helper, h_.missionControl, h_.launcher}) {
@@ -668,7 +669,11 @@ void Kvm::driveEvent(const Json &m) {
   lanes_.drive.event(m, [this](const Json &x) { send(x); });
 }
 
+void Kvm::send(const Json &m) {
+  if (connected_) h_.send(peer_.id, lanes_.cross(kSelf, m));
+}
 void Kvm::message(const Json &m) {
+  if (!lanes_.crossed(kSelf, m)) return;
   const std::string &t = m["t"].s();
   const bool mine = mode_ == Driving && isNumber(m["route"]) && m["route"].num() == route_;
   if (isInput(m) || t == "k.ge" || t == "k.mod") return wire(m);
