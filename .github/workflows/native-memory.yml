@@ -28,7 +28,7 @@ jobs:
           %CSC% /nologo /out:bin\CursorGuardTest.exe test\CursorGuardTest.cs src\CursorImages.cs || exit /b 1
           bin\CursorGuardTest.exe bin || exit /b 1
   build:
-    if: ${{ !contains(github.event.head_commit.message, '[helper]') && !contains(github.event.head_commit.message, '[mac]') }}
+    if: ${{ !contains(github.event.head_commit.message, '[helper]') && !contains(github.event.head_commit.message, '[installer]') && !contains(github.event.head_commit.message, '[mac]') }}
     runs-on: windows-2022
     timeout-minutes: 40
     steps:
@@ -74,7 +74,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with: { name: 'pictures-${{ matrix.os }}', path: pictures, retention-days: 5 }
   mac:
-    if: ${{ !contains(github.event.head_commit.message, '[helper]') }}
+    if: ${{ !contains(github.event.head_commit.message, '[helper]') && !contains(github.event.head_commit.message, '[installer]') }}
     runs-on: macos-15
     timeout-minutes: 50
     steps:
@@ -85,3 +85,38 @@ jobs:
       - if: always()
         uses: actions/upload-artifact@v4
         with: { name: pictures-mac, path: '*.png', retention-days: 5 }
+  installer: # its size, and it goes over the TwinDesk people have; not signed
+    if: ${{ contains(github.event.head_commit.message, '[installer]') }}
+    runs-on: windows-2022
+    timeout-minutes: 75
+    env: { VERSION: 4.0.0, TWINDESK_VERSION: 4.0.0, OLD: v3.6.5 }
+    steps:
+      - run: git config --global core.autocrlf false
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: rustup target add aarch64-pc-windows-msvc
+      - shell: cmd
+        run: |
+          for /f "usebackq delims=" %%i in (`"%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe" -latest -property installationPath`) do call "%%i\VC\Auxiliary\Build\vcvarsall.bat" x64
+          call native\shell\build-windows.cmd || exit /b 1
+          call native\screen\build-windows.cmd || exit /b 1
+          call native\engine\test\build-windows.cmd engine || exit /b 1
+      - shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force windows/dist | Out-Null
+          Invoke-WebRequest 'https://go.microsoft.com/fwlink/p/?LinkId=2124703' -OutFile windows/dist/MicrosoftEdgeWebview2Setup.exe
+          $s = Get-AuthenticodeSignature windows/dist/MicrosoftEdgeWebview2Setup.exe
+          if ($s.Status -ne 'Valid' -or $s.SignerCertificate.Subject -notmatch 'O=Microsoft Corporation') { throw 'not Microsoft''s' }
+          cd windows; npm install --no-audit --no-fund; if ($LASTEXITCODE) { exit 1 }
+          cmd /c ..\windows-helper\build.cmd; if ($LASTEXITCODE) { exit 1 }
+          node installer/build.js release; if ($LASTEXITCODE) { exit 1 }
+          Get-ChildItem dist/*.exe | Format-Table Name, Length
+      - shell: pwsh
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: |
+          gh release download $env:OLD -p "TwinDesk-Setup-$($env:OLD.Substring(1)).exe" -D old
+          native/shell/test/installer.ps1 (Resolve-Path "windows/dist/TwinDesk-Setup-$env:VERSION.exe") (Resolve-Path "old/TwinDesk-Setup-$($env:OLD.Substring(1)).exe") $env:VERSION
+      - if: always()
+        shell: pwsh
+        run: Get-ChildItem "$env:ProgramFiles/TwinDesk" -Recurse -File -ErrorAction SilentlyContinue | Sort-Object Length -Descending | Select-Object -First 25 | ForEach-Object { '{0,8:n2} MB  {1}' -f ($_.Length / 1MB), $_.FullName }
