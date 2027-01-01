@@ -17,6 +17,7 @@ const [bin, count = '120', seed = '1'] = process.argv.slice(2);
 const { r, pick, chance } = F.random(seed);
 const int = (n) => Math.floor(r() * n);
 const ROOT = path.join(__dirname, '../../..');
+process.getuid = process.getuid || (() => 1000); // Linux' mounter asks
 const { FolderShare } = require(path.join(ROOT, 'shared/foldershare.js'));
 const { cleanFolders } = require(path.join(ROOT, 'shared/drive-folders.js'));
 const plain = (x) => JSON.parse(JSON.stringify(x === undefined ? null : x));

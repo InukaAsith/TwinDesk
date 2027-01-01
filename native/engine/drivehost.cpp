@@ -161,7 +161,7 @@ void DriveHost::startUnit(const std::string &f) {
   auto &u = *(units_[f] = std::make_unique<Unit>());
   Drive::Hooks d;
   d.me = h_.me, d.name = h_.name, d.folder = pathOf(f), d.index = places::join(h_.data, f.empty() ? "drive-index.json" : "drive-index-" + f + ".json");
-  d.trash = h_.trash, d.change = h_.push, d.watch = h_.watch, d.platform = h_.platform;
+  d.trash = h_.trash, d.change = h_.push, d.watch = h_.watch, d.log = h_.log, d.platform = h_.platform;
   u.drive = std::make_shared<Drive>(loop_, std::move(d));
   u.drive->start([this, f, alive = std::weak_ptr<bool>(alive_)](const std::string &why) {
     const auto x = units_.find(f);

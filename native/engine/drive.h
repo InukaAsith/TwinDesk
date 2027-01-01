@@ -77,6 +77,7 @@ public:
     std::string platform; // win, mac, linux; "": this one
     std::function<int64_t()> now; // any thread; missing: the clock
     std::function<void()> change = [] {}; // status
+    std::function<void(const std::string &)> log = [](const std::string &) {}; // on the loop
   };
   // What this device changed, for the others; the numbers they got. from, known: these paths came by that link just as they are now.
   using Changed = std::function<void(const std::vector<drive::Entry> &, const Range &, int from, const std::set<std::string> &known)>;
@@ -122,7 +123,7 @@ private:
   void look(std::vector<drive::Entry> &changed);
   void doScan();
   Merged doMerge(const Json &remote, const std::string &peer, int from);
-  bool place(const Pull &p, const std::string &tmp);
+  std::string place(const Pull &p, const std::string &tmp); // "", or why not
   void load();
   void save();
   void saveSoon();
