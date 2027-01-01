@@ -314,6 +314,10 @@ function packRelease() {
   fs.rmSync(out, { recursive: true, force: true });
   fs.mkdirSync(path.dirname(app), { recursive: true });
   fs.renameSync(STAGE, app);
+  // The engine is x64 on every PC and starts its own kind (iossignhost.cpp, iosusb.cpp); AirPlay's playfair is built into it.
+  for (const d of ['ios-signer', 'ios-control']) fs.rmSync(path.join(app, d, 'bin', 'arm64'), { recursive: true, force: true });
+  const fair = path.join(app, 'shared', 'airplay', 'playfair');
+  if (fs.existsSync(fair)) for (const f of fs.readdirSync(fair)) if (f !== 'LICENSE.md') fs.rmSync(path.join(fair, f), { recursive: true, force: true });
   for (const f of ['package.json', path.join('windows', 'package.json')]) {
     const m = JSON.parse(fs.readFileSync(path.join(app, f), 'utf8'));
     fs.writeFileSync(path.join(app, f), JSON.stringify({ ...m, version: VERSION }, null, 2));
