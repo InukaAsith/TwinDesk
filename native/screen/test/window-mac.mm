@@ -166,32 +166,40 @@ int main() {
       }
       return -1.;
     };
-    assert(quiet(12) >= 0);
-    sink.most = 2500;
-    const uint32_t before2 = sink.pictures;
-    size_t from = 0;
-    {
-      std::lock_guard<std::mutex> l(sink.m);
-      from = sink.sent.size();
+    // Apple's encoder may have a good one at once in little room: less then, until the first is a poor one.
+    bool poor = false;
+    for (const size_t room : {2500, 1000, 400, 150}) {
+      w.contentView = [NSView new];
+      sink.most = 64000;
+      [w displayIfNeeded];
+      assert(quiet(12) >= 0);
+      sink.most = room;
+      const uint32_t before2 = sink.pictures;
+      size_t from = 0;
+      {
+        std::lock_guard<std::mutex> l(sink.m);
+        from = sink.sent.size();
+      }
+      w.contentView = [Squares new];
+      [w displayIfNeeded];
+      for (int i = 0; i < 60 && sink.pictures == before2; i++) run(0.05);
+      const double took = quiet(14);
+      const uint32_t went = sink.pictures - before2;
+      std::vector<std::vector<uint8_t>> sent;
+      {
+        std::lock_guard<std::mutex> l(sink.m);
+        sent = sink.sent;
+      }
+      const auto seen = decoded(sent);
+      if (from >= seen.size()) from = 0; // a key frame came
+      assert(!seen.empty() && from < seen.size());
+      std::cout << "Still, " << room << " bytes: " << went << " pictures in " << took << " s; from the last one, in dB:";
+      for (size_t i = from; i < seen.size(); i += i < from + 5 ? 1 : 10) std::cout << ' ' << std::round(apart(seen[i], seen.back()) * 10) / 10;
+      std::cout << std::endl;
+      assert(took >= 0 && went > 5 && went < 200);
+      if ((poor = apart(seen[from], seen.back()) < 45)) break; // the first one was poorer
     }
-    w.contentView = [Squares new];
-    [w displayIfNeeded];
-    for (int i = 0; i < 60 && sink.pictures == before2; i++) run(0.05);
-    const double took = quiet(14);
-    const uint32_t went = sink.pictures - before2;
-    std::vector<std::vector<uint8_t>> sent;
-    {
-      std::lock_guard<std::mutex> l(sink.m);
-      sent = sink.sent;
-    }
-    const auto seen = decoded(sent);
-    if (from >= seen.size()) from = 0; // a key frame came
-    assert(!seen.empty() && from < seen.size());
-    std::cout << "Still: " << went << " pictures in " << took << " s; from the last one, in dB:";
-    for (size_t i = from; i < seen.size(); i += i < from + 5 ? 1 : 10) std::cout << ' ' << std::round(apart(seen[i], seen.back()) * 10) / 10;
-    std::cout << std::endl;
-    assert(took >= 0 && went > 5 && went < 200);
-    assert(apart(seen[from], seen.back()) < 45); // the first one was poorer
+    assert(poor);
     capture.reset();
     [w close];
     o.window = UINT32_MAX;
