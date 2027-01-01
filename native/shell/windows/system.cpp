@@ -128,7 +128,7 @@ constexpr wchar_t kLook[] = L"Software\\Microsoft\\Windows\\CurrentVersion\\Them
 bool Shell::dark() const { return how == "system" ? !number(HKEY_CURRENT_USER, kLook, L"AppsUseLightTheme", 1) : how == "dark"; }
 
 constexpr UINT kTray = WM_APP + 2;
-constexpr UINT_PTR kSoon = 1;
+constexpr UINT_PTR kSoon = 1, kDevices = 2;
 constexpr ULONG_PTR kSecond = 0x54445348; // what another TwinDesk sends us
 
 struct System::Data {
@@ -775,7 +775,11 @@ bool System::said(UINT msg, WPARAM w, LPARAM l, LRESULT &r) {
   case WM_DISPLAYCHANGE: case WM_DPICHANGED:
     SetTimer(shell.hidden, kSoon, 150, nullptr); // a change comes as several
     return false;
+  case WM_DEVICECHANGE: // some device came or went: several times for one
+    if (w == 7 /* DBT_DEVNODES_CHANGED */) SetTimer(shell.hidden, kDevices, 300, nullptr);
+    return false;
   case WM_TIMER:
+    if (w == kDevices) return KillTimer(shell.hidden, kDevices), shell.event({{"e", "devices"}}), true;
     if (w != kSoon) return false;
     KillTimer(shell.hidden, kSoon);
     return d.displaysNow(), true;

@@ -27,6 +27,8 @@ public:
   Json view() const { return all_->view(); }
   Notifs &all() { return *all_; }
   std::function<void(const Json &)> web; // TwinDesk Web, once it wants them
+  std::function<void(bool)> pill;        // TwinDesk's own pill (Pop-ups: capsule) is on the screen, or the last one went: for plugins there too
+  bool pills() const { return pills_ > 0; }
 
 private:
   void show(int id, const Json &n); // the system's own, through the shell
@@ -37,6 +39,7 @@ private:
   notif::Codes codes_;
   std::map<int, int> shown_; // the shell's number: ours
   std::string icon_;         // TwinDesk's own
+  int pills_ = 0;
   std::unique_ptr<NotifPop> pop_;
 #ifdef __linux__
   std::unique_ptr<NotifyWatch> watch_;

@@ -1,6 +1,7 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
 // One window with a page in it: node/electron.js's BrowserWindow.
 #pragma once
+#include "behind.h"
 #include "shell.h"
 #include <WebView2.h>
 
@@ -34,6 +35,7 @@ private:
   void layered();
   void shapes();
   void taskbar();
+  void lower();
   void fullscreen(bool on);
   void fit();
   void visible();
@@ -71,6 +73,8 @@ private:
   double aspect_ = 0, opacity_ = 1;
   int minW_ = 0, minH_ = 0, maxW_ = 0, maxH_ = 0;
   std::vector<Rect> shape_;
+  std::unique_ptr<Behind> behind_; // a plugin's
+  bool low_ = false;               // on the desktop, under every window
   WINDOWPLACEMENT before_{}; // full screen
   LONG_PTR beforeStyle_ = 0;
   std::string last_; // the state the engine knows
