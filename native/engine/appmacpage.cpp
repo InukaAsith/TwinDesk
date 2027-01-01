@@ -1,6 +1,8 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
 #include "appmacpage.h"
 #include "js.h"
+#include <set>
+#include <chrono>
 #include "remoteinput.h"
 #include <algorithm>
 #include <cmath>
@@ -36,7 +38,7 @@ const char *modeOf(const Json &file) { return file["virtual"]["enabled"].yes() ?
 
 } // namespace
 
-Json pageState(const Json &s, const Json &file, const Json &permissions, const Json &displays, const std::string &virtualId, const std::string &virtualError) {
+Json pageState(const Json &s, const Json &file, const Json &permissions, const Json &displays, const std::string &virtualId, const std::string &virtualError, const Json &extras) {
   Json o = s;
   const Json &dev = s["device"], &session = s["session"], &link = s["link"], &pc = s["pcScreen"];
   o.set("macName", dev["name"]), o.set("macId", dev["id"]);
@@ -76,6 +78,13 @@ Json pageState(const Json &s, const Json &file, const Json &permissions, const J
     if (d["primary"].yes()) first = id;
     if (pick && number(id).text() == pick.text()) target = id;
   }
+  const Json plain = list;
+  if (extras) list = Json::List{};
+  if (extras) for (const Json &d : plain.list()) { // the added ones, by their names
+    Json x = d;
+    for (const Json &e : extras.list()) if (e["displayId"] && e["displayId"].text() == d["id"].text()) x.set("extra", e["slot"]), x.set("label", e["name"]);
+    list.push(x);
+  }
   if (mode == "extend" && !virtualId.empty()) target = virtualId;
   if (target.empty()) target = first;
   const Json &sh = file["sharing"];
@@ -83,16 +92,49 @@ Json pageState(const Json &s, const Json &file, const Json &permissions, const J
   o.set("sharing", Json{{"on", on}, {"audio", sh["audio"].yes()}, {"remote", !sh["remote"].is(false)}, {"pace", sh["pace"]}, {"codec", sh["codec"]}, {"fps", sh["fps"]}, {"displayId", sh["displayId"]},
     {"bitrateMbps", file["bitrateMbps"]}, {"streamMaxHeight", file["streamMaxHeight"]}, {"displays", list}, {"targetId", number(target)},
     {"virtual", over(file["virtual"], Json{{"active", !virtualId.empty()}, {"error", virtualError.empty() ? Json() : Json(virtualError)}})}});
+  if (extras) o.ref("sharing").set("virtuals", extras), o.ref("sharing").set("virtualsMax", kMaxExtra);
   const Json &st = pc["stats"];
   const std::string &status = pc["status"].s();
   o.set("stream", Json{{"status", !on ? std::string("off") : status.empty() ? std::string("waiting") : status}, {"display", pc["name"]}, {"width", pc["width"]}, {"height", pc["height"]}, {"fps", st["fps"].num()}, {"mbps", st["mbps"].num()},
     {"encoder", st["encoder"].s()}, {"codec", st["codec"].s()}, {"error", pc["error"]}});
+  if (pc["targets"].kind() == Json::Array) { // streams.js view: each device's
+    Json l = Json::List{};
+    for (const Json &t : pc["targets"].list()) {
+      Json x = t;
+      x.set("displayId", t["monitor"]), x.set("mode", t["mode"].is("off") ? Json("none") : t["mode"]);
+      l.push(x);
+    }
+    Json &to = o.ref("stream");
+    to.set("targets", l), to.set("displays", pc["displays"]), to.set("deviceId", pc["deviceId"]);
+  }
+  if (st.kind() == Json::Object) for (const char *k : {"encodeMs", "targetMbps", "limit"}) if (st.has(k)) o.ref("stream").set(k, st[k]);
   o.set("streamInput", !file["streamInput"].is(false)), o.set("displayMode", mode);
 
   const auto part = [&](const char *k, const Json &live) { o.set(k, over(file[k], live)); };
   part("ui", s["ui"]), part("app", Json()), part("kvm", Json()), part("keys", Json());
   part("files", s["files"]);
-  part("receive", s["screen"]), part("apps", s["pcApps"]), part("papps", s["apps"]);
+  // The other one's screen here (pcview.js view).
+  const Json &w = s["stream"];
+  const bool live = w["state"].is("on"), pictures = live && js::truthy(w["stats"]);
+  Json seen = pictures ? w["stats"] : Json();
+  if (pictures) for (const char *k : {"width", "height"}) if (!seen.has(k)) seen.set(k, w[k]);
+  part("receive", Json{{"session", live ? Json(1) : Json()}, {"kind", ""}, {"status", pictures ? "live" : live ? "connecting" : "off"}, {"stats", seen}, {"open", w["watching"].yes()}, {"remote", w["remote"]}});
+  part("apps", over(Json{{"launched", Json::List{}}, {"windows", s["pcApps"]["open"].num()}, {"sent", 0}}, s["pcApps"])), part("papps", s["apps"]);
+  // audio.js view: what goes each way is a session there.
+  const auto way = [](const Json &v) { return v.kind() == Json::Bool ? v.yes() ? Json{{"session", 1}, {"status", "live"}} : Json() : v; };
+  Json sound = s["audio"];
+  if (sound.kind() == Json::Object) {
+    sound.set("sending", way(sound["sending"])), sound.set("receiving", way(sound["receiving"]));
+    sound.set("peerAccepts", sound["macAccepts"].yes()), sound.set("screenCarries", on && status == "live" && sh["audio"].yes());
+    o.set("audio", sound);
+  }
+  Json wake = s["wake"]; // wake.js view
+  if (wake.kind() == Json::Object) {
+    wake.set("womp", wake["on"]);
+    wake.set("last", wake["waking"].s().empty() ? Json() : Json{{"id", wake["waking"]}, {"at", double(std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::system_clock::now().time_since_epoch()).count())}});
+    o.set("wake", wake);
+  }
+  if (o["input"].kind() == Json::Object && !o["input"].has("lockError")) o.ref("input").set("lockError", "");
   part("terminal", s["terminal"]);
   Json smb = file["smb"];
   smb.erase("secret"); // never to a page
@@ -169,6 +211,24 @@ std::optional<std::vector<Call>> asked(const std::string &name, const Json &a, c
   // Several devices
   if (name == "selectPeer") return one("setActivePeer", a);
   if (name == "setStreamTarget") return a.kind() == Json::Object ? L{Call{"setPcScreenTarget", a["id"], a["choice"]}} : L{};
+  if (name == "addVirtual" || name == "resizeVirtual") return L{Call{"mac:virtuals", name == "addVirtual" ? addVirtual(file["virtuals"], a) : resizeVirtual(file["virtuals"], a)}};
+  if (name == "removeVirtual") {
+    Json l = Json::List{};
+    for (const Json &v : file["virtuals"].list()) if (v["slot"].text() != a.text()) l.push(v);
+    return L{Call{"mac:virtuals", l, a}};
+  }
+  if (name == "phonePick") return a.kind() == Json::String ? one("mac:phone", a) : L{};
+  if (name == "phoneAppMenu") return one("mac:phoneApp", a);
+  // Network folders (smb.js)
+  if (name == "setSmb") {
+    Json p = object();
+    for (const auto &[k, v] : a.map()) if ((k == "connectPc" && v.kind() == Json::Bool) || (k == "from" && (v.is("all") || v.kind() == Json::Array))) p.set(k, v);
+    return L{Call{"mac:file", Json{{"part", "smb"}, {"values", p}}}, Call{"mac:smb"}};
+  }
+  if (name == "setShareMac") return one("setShareOn", a.yes());
+  if (name == "stopSharingFolder") return one("removeShare");
+  if (name == "openPcShare") return one("openMacDrive");
+  if (name == "setWakeOnLan") return one("setWake", js::truthy(a));
   if (name == "setLayoutCell") return a.kind() == Json::Object ? L{Call{"setLayoutCell", a["id"], a["x"], a["y"]}} : L{};
   if (name == "moveOnMap" && a.kind() == Json::Object) return L{Call{"moveOnMap", a["id"], a["x"], a["y"], a["snap"]}};
   if (name == "refreshDiscovery") return one("refreshFound");
@@ -316,6 +376,87 @@ void VirtualDisplay::gone() {
   if (id_.empty()) return;
   turn_++, id_.clear(), key_.clear();
   on_.change();
+}
+
+// ---- the added ones ----
+
+namespace {
+double within(const Json &v, double lo, double hi, double none) { return v.kind() == Json::Number && std::isfinite(v.num()) ? std::round(std::clamp(v.num(), lo, hi)) : none; }
+std::string keyOf(const Json &v) { return Json(Json::List{v["width"], v["height"], js::truthy(v["hiDPI"]), v["name"].s()}).text(); }
+bool isSlot(const Json &v) { return v.kind() == Json::Number && v.num() == std::floor(v.num()); }
+} // namespace
+Json addVirtual(const Json &list, const Json &size) {
+  Json l = Json::List{};
+  std::set<int> taken;
+  for (const Json &v : list.list()) if (isSlot(v["slot"])) l.push(v), taken.insert(v["slot"].i());
+  int slot = 1;
+  while (taken.count(slot)) slot++;
+  if (slot > kMaxExtra) return list;
+  return l.push(Json{{"slot", slot}, {"name", "TwinDesk " + std::to_string(slot + 1)}, {"width", within(size["width"], 640, 3840, 1920)}, {"height", within(size["height"], 480, 2160, 1080)}, {"hiDPI", false}}), l;
+}
+Json resizeVirtual(const Json &list, const Json &size) {
+  Json l = Json::List{};
+  for (const Json &v : list.list()) {
+    Json x = v;
+    if (isSlot(size["slot"]) && v["slot"].text() == size["slot"].text())
+      x.set("width", within(size["width"], 640, 3840, v["width"].num())), x.set("height", within(size["height"], 480, 2160, v["height"].num())), x.set("hiDPI", js::truthy(size["hiDPI"]));
+    l.push(x);
+  }
+  return l;
+}
+Json wantedExtras(const Json &list) {
+  Json l = Json::List{};
+  for (const Json &v : list.list()) if (isSlot(v["slot"]) && v["slot"].num() > 0 && v["slot"].num() <= kMaxExtra && v["width"].num() > 0 && v["height"].num() > 0) l.push(v);
+  return l;
+}
+void ExtraDisplays::apply() { // one at a time, as displays.js' queue
+  if (busy_) return;
+  const auto [on, all] = on_.wanted();
+  const Json want = on ? wantedExtras(all) : Json(Json::List{});
+  const auto next = [this, alive = alive_](auto then) { return [this, alive, then](const std::string &e, const Json &r) { if (*alive) busy_ = false, then(e, r), on_.change(), apply(); }; };
+  for (const auto &[slot, x] : here_) {
+    bool keep = false;
+    for (const Json &v : want.list()) keep |= v["slot"].i() == slot && keyOf(v) == x.key;
+    if (keep) continue;
+    const int s = slot;
+    here_.erase(s), busy_ = true;
+    return on_.request("destroyDisplay", Json{{"slot", s}}, next([](const std::string &, const Json &) {}));
+  }
+  if (!on) failed_.clear();
+  for (const Json &v : want.list()) {
+    const int slot = v["slot"].i();
+    const std::string key = keyOf(v), name = v["name"].s().empty() ? "TwinDesk " + std::to_string(slot + 1) : v["name"].s();
+    if (here_.count(slot) || (failed_.count(slot) && failed_[slot] == key)) continue;
+    busy_ = true;
+    return on_.request("createDisplay", Json{{"slot", slot}, {"width", v["width"]}, {"height", v["height"]}, {"hiDPI", js::truthy(v["hiDPI"])}, {"hz", on_.hz()}, {"name", name}}, next([this, slot, key](const std::string &e, const Json &r) {
+      if (!e.empty() || r["displayId"].num() <= 0) return failed_[slot] = key, on_.log("[displays] added virtual display " + std::to_string(slot) + ": " + (e.empty() ? "no display" : e));
+      const std::string id = js::str(r["displayId"]), was = std::exchange(last_[slot], id);
+      here_[slot] = {id, key}, failed_.erase(slot);
+      on_.log("[displays] added virtual display " + std::to_string(slot) + " (" + id + ")");
+      if (!was.empty() && was != id) on_.moved(was, id);
+    }));
+  }
+}
+void ExtraDisplays::gone(int slot) {
+  slot ? void(here_.erase(slot)) : here_.clear();
+  on_.change();
+}
+std::string ExtraDisplays::id(int slot) const {
+  const auto x = here_.find(slot);
+  return x == here_.end() ? "" : x->second.id;
+}
+int ExtraDisplays::slot(const std::string &id) const {
+  for (const auto &[n, x] : here_) if (x.id == id) return n;
+  return 0;
+}
+Json ExtraDisplays::view() const {
+  Json l = Json::List{};
+  const Json all = wantedExtras(on_.wanted().second);
+  for (const Json &v : all.list()) {
+    const std::string d = id(v["slot"].i());
+    l.push(Json{{"slot", v["slot"]}, {"name", v["name"].s()}, {"width", v["width"]}, {"height", v["height"]}, {"hiDPI", js::truthy(v["hiDPI"])}, {"displayId", d.empty() ? Json() : number(d)}});
+  }
+  return l;
 }
 
 // ---- a viewer's input ----
