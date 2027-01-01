@@ -43,6 +43,7 @@ public:
   void on(const std::string &op, const Json &m, Json &out);
   GtkWindow *gtk() const { return GTK_WINDOW(win_); }
   int id() const { return id_; }
+  static bool graphics(); // this computer has a graphics chip
   Json told() const; // {id, shown, focusable, bounds, focused, min, …}
 
 private:
