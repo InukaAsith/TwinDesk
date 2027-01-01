@@ -161,6 +161,9 @@ void Lane::went(bool up, double rtt) {
   if (fn) fn();
 }
 
+void Lane::v3() {
+  if (calls_) td_lane_v3(id_, 1);
+}
 void Lane::active(bool on) {
   if (on != active_) active_ = on, td_lane_active(id_, on);
 }

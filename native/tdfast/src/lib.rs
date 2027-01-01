@@ -3,6 +3,8 @@
 // so a native peer and a JS peer always interoperate; a C ABI (tdfast.h) for Swift, C and C#.
 pub mod ffi;
 pub mod lane;
+pub mod play;
+mod prio;
 mod qos;
 mod wait;
 pub mod wire;
