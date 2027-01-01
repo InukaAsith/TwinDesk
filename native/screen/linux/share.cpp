@@ -5,6 +5,7 @@
 #include "../gate.h"
 #include "../picture.h"
 #include "../screen.h"
+#include "../settle.h"
 #include "grab.h"
 #include <array>
 #include <atomic>
@@ -249,13 +250,21 @@ private:
     const auto gap = std::chrono::microseconds(1000000 / opt_.fps);
     auto turn = std::chrono::steady_clock::now(), due = turn;
     bool waiting = false; // a change that isn't sent yet
+    Settle settle;
+    bool again = false; // nothing changed: the same, only better
     std::vector<uint8_t> out;
     while (!stop_) {
       std::this_thread::sleep_until(turn);
       if (!waiting) {
-        const bool changed = grab->changed(50);
+        again = false;
+        const bool changed = grab->changed(settle.wait(clockUs()));
         if (!changed && !grab->error().empty()) return fail(grab->error());
-        if (!changed && !gate_.asks() && !resized_) continue;
+        if (!changed && !gate_.asks() && !resized_) {
+          if (!settle.due(clockUs())) continue;
+          again = true;
+        } else {
+          settle.moved(clockUs());
+        }
         resized_ = false;
         waiting = true;
         due = std::chrono::steady_clock::now() + gap;
@@ -267,7 +276,9 @@ private:
       if (!gate_.ask(bytes, key)) {
         // Asked before the picture is taken, so what goes out when there's room is the screen as it is then.
         const auto until = std::chrono::steady_clock::now() + std::chrono::milliseconds(2);
-        if (grab->changed(2) && until >= due) { // each move of the pointer is a change: one picture a turn counts
+        const bool changed = grab->changed(2);
+        if (changed) again = false, settle.moved(clockUs());
+        if (changed && until >= due) { // each move of the pointer is a change: one picture a turn counts
           due = until + gap;
           std::lock_guard<std::mutex> l(m_);
           stats_.captured++, stats_.left++; // the one before it never went
@@ -275,7 +286,7 @@ private:
         std::this_thread::sleep_until(until);
         continue;
       }
-      turn = std::max(turn + gap, std::chrono::steady_clock::now() - gap);
+      turn = std::max(again ? turn : turn + gap, std::chrono::steady_clock::now() - gap); // the same once more takes no turn: a change may come any moment
       Shot shot;
       if (!grab->take(shot)) {
         gate_.failed(key);
@@ -305,6 +316,7 @@ private:
         gate_.failed(key);
         continue;
       }
+      settle.sent(clockUs(), opt_.fps, out.size(), bytes);
       std::lock_guard<std::mutex> l(m_);
       out[0] = stats_.codec, out[1] = isKey;
       stats_.encoded++;
