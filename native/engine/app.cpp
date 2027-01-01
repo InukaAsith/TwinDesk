@@ -9,6 +9,7 @@
 #ifdef __APPLE__
 #include "appmacfileswire.h"
 #include "appmachelper.h"
+#include "appmacsystem.h"
 #include "appmacendpoints.h"
 #endif
 #include "appmacdock.h"
@@ -1692,6 +1693,9 @@ private:
     if (pcApps_) pcApps_->welcome(id);
     if (peerApps_) peerApps_->welcome(id, c.os);
     macCame(id);
+#ifdef __APPLE__
+    universalControl();
+#endif
     if (rezume_) rezume_->welcome(id);
     if (managers_) managers_->welcome(id);
     if (fullKvm_) fullKvm_->welcome(id);
@@ -1978,6 +1982,9 @@ private:
     if (fullKvm_) fullKvm_->welcome(c.deviceId);
     came(c);
     macCame("");
+#ifdef __APPLE__
+    universalControl();
+#endif
     if (!c.host) pairing_->clearReturn(""); // a guest of another computer now: a phone doesn't come back by itself
     if (deck_ && guest()) deck_->client(); // those that come to us; a computer we go to has a Deck of its own
   }
@@ -3896,7 +3903,19 @@ private:
     Json l = Json::List{};
     if (!screens_.empty()) for (const ScreenDisplay &d : screens_.begin()->second->displays())
       l.push(Json{{"id", d.id}, {"label", d.label}, {"x", d.x}, {"y", d.y}, {"w", d.w}, {"h", d.h}, {"scale", d.scale}, {"hz", d.hz}, {"internal", d.internal}, {"primary", d.primary}});
-    return mac::pageState(s, macSettings_.file(), permissions_, l, macVirtual_ ? macVirtual_->id() : "", macVirtual_ ? macVirtual_->error() : "", several_ && macExtras_ ? macExtras_->view() : Json());
+    Json o = mac::pageState(s, macSettings_.file(), permissions_, l, macVirtual_ ? macVirtual_->id() : "", macVirtual_ ? macVirtual_->error() : "", several_ && macExtras_ ? macExtras_->view() : Json());
+    return o.set("universalControl", universal_), o;
+  }
+  // macOS's own pointer sharing: read as another Mac connects and as the window comes to the front, only while one is there.
+  void universalControl() {
+    const auto l = ids();
+    if (std::none_of(l.begin(), l.end(), [&](const std::string &id) { const auto c = who(id); return c && c->os == "mac"; })) return;
+    mac::UniversalControl::Hooks h;
+    h.there = [this](const std::string &p, std::function<void(bool)> fn) { linkDisk().run([p, fn]() -> std::function<void()> { std::error_code e; return [fn, is = fs::exists(p, e)] { fn(is); }; }); };
+    h.run = [this](const std::vector<std::string> &c, int ms, std::function<void(bool, const std::string &)> fn) { finder_.run(c, ms, [fn](const std::string &why, const std::string &out) { fn(why.empty(), out); }); };
+    mac::UniversalControl::read(h, [this, alive = std::weak_ptr<bool>(dropsAlive_)](const Json &on) {
+      if (!alive.expired() && on.text() != universal_.text()) universal_ = on, push();
+    });
   }
   void retarget(const std::string &display, const Json &choice) { // the devices shown that display
     const Json l = set_ ? set_->view()["targets"] : Json();
@@ -4335,7 +4354,7 @@ private:
       if (m["focused"].yes() && !std::exchange(front_, m["focused"].yes())) ctls([](auto &c) { c.look(); }); // back on screen: a fresh state of the other side
       front_ = m["focused"].yes();
 #ifdef __APPLE__
-      if (front_) permissions();
+      if (front_) permissions(), universalControl();
 #endif
       if (!front_ && recordTimer_) stopRecord();
       if (was != maximized_) in(Json{{"w", Json{{"on", maximized_}, {"full", m["full"].yes()}}}}), page("win:maximized", maximized_);
@@ -5003,6 +5022,7 @@ private:
   std::shared_ptr<bool> dropsAlive_ = std::make_shared<bool>(true);
   Json permissions_{std::initializer_list<std::pair<std::string, Json>>{}};
   std::unique_ptr<mac::CrossAnim> macCross_;
+  Json universal_; // true: allowed, false: turned off
   std::unique_ptr<mac::ViewerInput> macInput_, webInput_; // … of web devices
   std::unique_ptr<mac::VirtualDisplay> macVirtual_;
   std::unique_ptr<mac::ExtraDisplays> macExtras_;

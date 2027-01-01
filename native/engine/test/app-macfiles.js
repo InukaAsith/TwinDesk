@@ -142,6 +142,11 @@ async function pair(multi, port) {
     await sleep(900);
     is(!b.keys(from), b.keys(from));
   });
+  await step(what + 'Universal Control as today’s app reads it', async () => {
+    const on = await new Promise((ok) => require('../../../shared/universalcontrol.js').read(ok));
+    if (on !== null) await until(() => `${on}: ${a.state.universalControl} ${b.state.universalControl}`, () => a.state.universalControl === on && b.state.universalControl === on, 8000);
+    return String(on);
+  });
   await step(what + 'no folder set: into Downloads', async () => {
     const p = file(`nowhere ${port}.txt`), to = path.join(os.homedir(), 'Downloads', path.basename(p));
     made.push(to);
