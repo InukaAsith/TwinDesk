@@ -15,6 +15,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
+      - run: node tools/old-app.js # what the tests compare with
       # The clients of old releases, to connect with.
       - run: for t in v2.0.0 v2.5.3 v3.0.0 v3.4.2 v3.6.5; do git fetch -q --depth 1 origin "refs/tags/$t:refs/tags/$t"; done
       - run: sudo apt-get update -q && sudo apt-get install -y -q libpng-dev librsvg2-2 sway >/dev/null
@@ -30,6 +31,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
+      - run: node tools/old-app.js # what the tests compare with
       - shell: bash
         run: for t in v2.0.0 v2.5.3 v3.0.0 v3.4.2 v3.6.5; do git fetch -q --depth 1 origin "refs/tags/$t:refs/tags/$t"; done
       - shell: cmd
@@ -52,6 +54,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
+      - run: node tools/old-app.js # what the tests compare with
       - shell: cmd
         run: |
           for /f "usebackq delims=" %%i in (`"%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe" -latest -property installationPath`) do call "%%i\VC\Auxiliary\Build\vcvarsall.bat" x64
@@ -136,6 +139,7 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
+      - run: node tools/old-app.js # what the tests compare with
       - run: |
           sudo apt-get update -q && sudo apt-get install -y -q xvfb libxcb1-dev libpng-dev sway wl-clipboard >/dev/null
           mkdir /tmp/el && cd /tmp/el && npm init -y >/dev/null && npm i --silent electron@44
@@ -149,6 +153,7 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
+      - run: node tools/old-app.js # what the tests compare with
       - run: |
           o=$(brew --prefix openssl@3)
           mkdir /tmp/el && cd /tmp/el && npm init -y >/dev/null && npm i --silent electron@44
@@ -197,6 +202,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
+      - run: node tools/old-app.js # what the tests compare with
       - run: |
           o=$(brew --prefix openssl@3)
           CXX="clang++ -I$o/include -L$o/lib -Wno-unused-command-line-argument" native/engine/test/debug-mac.sh
@@ -208,6 +214,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
+      - run: node tools/old-app.js # what the tests compare with
       - run: cargo test --release --manifest-path native/tdfast/Cargo.toml
       - run: node native/engine/test/ports.js
       - run: |
@@ -233,6 +240,7 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
+      - run: node tools/old-app.js # what the tests compare with
       - run: |
           sudo apt-get update -q
           sudo apt-get install -y -q xvfb xdotool xinput libx11-dev libxi-dev libxtst-dev libxrandr-dev libxfixes-dev libxcomposite-dev libglib2.0-dev libgtk-3-dev libssl-dev
@@ -258,6 +266,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
+      - run: node tools/old-app.js # what the tests compare with
       - run: |
           o=$(brew --prefix openssl@3)
           export CXX="clang++ -I$o/include -L$o/lib -Wno-unused-command-line-argument"
@@ -446,6 +455,7 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
+      - run: node tools/old-app.js # what the tests compare with
       - if: runner.os == 'Linux'
         run: |
           mkdir /tmp/el && cd /tmp/el && npm init -y >/dev/null && npm i --silent electron@44
@@ -466,6 +476,7 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
+      - run: node tools/old-app.js # what the tests compare with
       - run: cargo test --release --manifest-path native/tdstream/Cargo.toml
       - if: runner.os != 'Windows'
         run: |
@@ -485,10 +496,16 @@ jobs:
         with: { path: ~/Library/Caches/ccache, key: 'ccache-${{ github.sha }}', restore-keys: ccache- }
       - run: mac-helper/build.sh > helper.txt 2>&1 || (tail -40 helper.txt; exit 1)
       - run: native/engine/build-mac.sh
+      - run: node tools/old-app.js # what the tests compare with
       - run: native/engine/test/run-mac.sh
       - run: PRINT=1 node native/engine/test/appmacstate.js native/engine/out/appmacpage-test native/engine/out/twindesk-engine
         if: success() || failure()
         timeout-minutes: 3
+      - run: node native/engine/test/app-macfiles.js
+        if: success() || failure()
+        timeout-minutes: 3
+      - run: node tools/old-app.js --away # the app itself runs without
+        if: success() || failure()
       - run: node native/engine/test/app-macpage.js
         if: success() || failure()
         timeout-minutes: 6
@@ -498,15 +515,12 @@ jobs:
       - run: node native/engine/test/app-macdrag.js
         if: success() || failure()
         timeout-minutes: 2
-      - run: node native/engine/test/app-macfiles.js
-        if: success() || failure()
-        timeout-minutes: 3
       - run: node native/engine/test/app-machelper.js
         if: success() || failure()
         timeout-minutes: 3
       - run: native/shell/build-mac.sh
         if: success() || failure()
-      - run: native/shell/test/native-mac.sh "$RUNNER_TEMP/shots"
+      - run: node tools/old-app.js && native/shell/test/native-mac.sh "$RUNNER_TEMP/shots"
         if: success() || failure()
         timeout-minutes: 3
       - run: for f in "$RUNNER_TEMP"/shots/*.png; do sips -s format jpeg -s formatOptions 40 -Z 1000 "$f" --out s.jpg > /dev/null; echo "PICTURE $(basename "$f") $(base64 -i s.jpg | tr -d '\n')"; done
@@ -521,6 +535,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
+      - run: node tools/old-app.js # what the tests compare with
       - run: |
           sudo apt-get update -qq
           sudo apt-get install -y -qq libxcb-xfixes0-dev libpng-dev libssl-dev xvfb libxi-dev libxtst-dev libxrandr-dev libxfixes-dev libgtk-3-dev
@@ -538,6 +553,7 @@ jobs:
     timeout-minutes: 55
     steps:
       - uses: actions/checkout@v4
+      - run: node tools/old-app.js # what the tests compare with
       - run: native/screen/test/view-mac.sh
         timeout-minutes: 3
       - name: Today's viewer
@@ -615,6 +631,7 @@ jobs:
           o=$(brew --prefix openssl@3)
           flags=(-std=c++17 -O1 -Wall -Wextra -Werror -Wno-missing-field-initializers -fsanitize=address,undefined -fno-sanitize-recover=all -I"$o/include" -L"$o/lib")
           clang++ "${flags[@]}" fclip.cpp cliprules.cpp test/fclip.cpp -lcrypto -o "$RUNNER_TEMP/fclip"
+          node ../../tools/old-app.js # what it's compared with
           node test/fclip.js "$RUNNER_TEMP/fclip" 150
           clang++ "${flags[@]}" -fobjc-arc loop.cpp clip.cpp cliprules.cpp board_mac.mm test/files-mac.mm -framework Cocoa -lcrypto -o "$RUNNER_TEMP/files"
           perl -e 'alarm 30; exec @ARGV' "$RUNNER_TEMP/files"
@@ -623,6 +640,7 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
+      - run: node tools/old-app.js # what the tests compare with
       - run: |
           sudo apt-get update -qq
           sudo apt-get install -y -qq libavcodec-dev libavutil-dev libswscale-dev libsdl2-dev libpango1.0-dev libpipewire-0.3-dev libwayland-dev libglib2.0-dev pipewire weston dbus-daemon libx11-dev libxext-dev libxdamage-dev libxfixes-dev libxcomposite-dev libxi-dev libxtst-dev libssl-dev xvfb libopus-dev libpulse-dev pulseaudio pulseaudio-utils >/dev/null
@@ -649,22 +667,25 @@ jobs:
           sudo apt-get update -qq
           sudo apt-get install -y -qq libavcodec-dev libavutil-dev libswscale-dev libsdl2-dev libpango1.0-dev libpipewire-0.3-dev libwayland-dev libx11-dev libxext-dev libxdamage-dev libxfixes-dev libxcomposite-dev libxi-dev libxtst-dev libxrandr-dev libglib2.0-dev libgtk-3-dev libxcb-xfixes0-dev libpng-dev libssl-dev xvfb ffmpeg libopus-dev libpulse-dev >/dev/null
       - run: native/screen/build-linux.sh && native/engine/build-linux.sh && sh linux-helper/build.sh
-      - run: node native/engine/test/app-pair.js && node native/engine/test/app-iphone.js && sudo apt-get install -y -qq xdotool xclip picom pulseaudio pulseaudio-utils >/dev/null && node native/engine/test/app-drag.js && node native/engine/test/app-web.js && node native/engine/test/app-plugins.js && node native/engine/test/app-store.js store && node native/engine/test/app-phone.js && node native/engine/test/app-android.js
+      - run: node native/engine/test/app-pair.js && sudo apt-get install -y -qq xdotool xclip picom pulseaudio pulseaudio-utils >/dev/null && node native/engine/test/app-drag.js && node native/engine/test/app-web.js && node native/engine/test/app-plugins.js && node native/engine/test/app-store.js store && node native/engine/test/app-phone.js && node native/engine/test/app-android.js
       # Multi-device: three computers, two phones at once, and a phone's features as with one device.
       - run: node native/engine/test/app-extend.js && node native/engine/test/app-system.js
       - run: node native/engine/test/app-hand.js && node native/engine/test/app-hand.js several
-      - run: node native/engine/test/app-several.js && node native/engine/test/app-pairs.js && node native/engine/test/app-phones.js && node native/engine/test/app-cable.js && node native/engine/test/app-tools.js && node native/engine/test/app-tools.js several && node native/engine/test/app-guard.js && node native/engine/test/app-guard.js several && node native/engine/test/app-drive.js && node native/engine/test/app-drive.js several && sudo apt-get install -y -qq openbox xterm xdotool wmctrl ffmpeg picom >/dev/null && node native/engine/test/app-flick.js && node native/engine/test/app-flick.js several && node native/engine/test/app-apps.js && node native/engine/test/app-apps.js several && node native/engine/test/app-peerapps.js && node native/engine/test/app-peerapps.js several && node native/engine/test/app-macapps.js && node native/engine/test/app-macapps.js several && node native/engine/test/app-plays.js && node native/engine/test/app-plays.js several && (which pulseaudio || sudo apt-get install -y -qq pulseaudio pulseaudio-utils) >/dev/null && node native/engine/test/app-small.js && node native/engine/test/app-small.js several && node native/engine/test/app-mic.js && node native/engine/test/app-mic.js several && node native/engine/test/app-fullkvm.js && node native/engine/test/app-fullkvm.js several && node native/engine/test/app-relay.js && node native/engine/test/app-relay.js several && node native/engine/test/app-rezume.js && node native/engine/test/app-rezume.js several && SEVERAL=1 node native/engine/test/app-phone.js && SEVERAL=1 node native/engine/test/app-android.js
+      - run: node native/engine/test/app-several.js && node native/engine/test/app-pairs.js && node native/engine/test/app-phones.js && node native/engine/test/app-cable.js && node native/engine/test/app-tools.js && node native/engine/test/app-tools.js several && node native/engine/test/app-guard.js && node native/engine/test/app-guard.js several && node native/engine/test/app-drive.js && node native/engine/test/app-drive.js several && sudo apt-get install -y -qq openbox xterm xdotool wmctrl ffmpeg picom >/dev/null && node native/engine/test/app-flick.js && node native/engine/test/app-flick.js several && node native/engine/test/app-apps.js && node native/engine/test/app-apps.js several && node native/engine/test/app-peerapps.js && node native/engine/test/app-peerapps.js several && node native/engine/test/app-macapps.js && node native/engine/test/app-macapps.js several && node native/engine/test/app-plays.js && node native/engine/test/app-plays.js several && (which pulseaudio || sudo apt-get install -y -qq pulseaudio pulseaudio-utils) >/dev/null && node native/engine/test/app-small.js && node native/engine/test/app-small.js several && node native/engine/test/app-mic.js && node native/engine/test/app-mic.js several && node native/engine/test/app-relay.js && node native/engine/test/app-relay.js several && node native/engine/test/app-rezume.js && node native/engine/test/app-rezume.js several && SEVERAL=1 node native/engine/test/app-phone.js && SEVERAL=1 node native/engine/test/app-android.js
       # File Shelf in the real window program.
       - if: "!cancelled()"
         run: sudo apt-get install -y -qq openbox xdotool imagemagick x11-utils dbus-x11 libwebkit2gtk-4.1-dev libayatana-appindicator3-dev libsecret-1-dev libxss-dev >/dev/null && sh native/shell/build-linux.sh && ONLY=Shelf LINES_=300 sh native/shell/test/run.sh --many=1 && node native/engine/test/app-shelf.js && node native/engine/test/app-shelf.js several
       # … and over Bluetooth, on networks of their own.
       - run: sudo "$(which node)" native/engine/test/app-near.js
+      # With the old app's code beside it.
+      - run: node tools/old-app.js && node native/engine/test/app-iphone.js && node native/engine/test/app-fullkvm.js && node native/engine/test/app-fullkvm.js several
   # The Android app's viewer on an emulated tablet, with the C++ engine sharing its screen.
   android:
     runs-on: ubuntu-24.04
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
+      - run: node tools/old-app.js # what the tests compare with
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: 21 }
       - run: |
