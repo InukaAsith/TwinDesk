@@ -254,7 +254,6 @@
   "Has sent notifications": "Bildirim gönderdi",
   "Help and feedback": "Yardım ve geri bildirim",
   "Hide": "Gizle",
-  "Hide keyboard": "Klavyeyi gizle",
   "Hide the message text": "Mesaj metnini gizle",
   "High": "Yükseklik",
   "History": "Geçmiş",
@@ -1858,5 +1857,10 @@
   "Open TwinDesk on the other device, on this network or in Bluetooth range": "Diğer cihazda, bu ağda veya Bluetooth menzilinde TwinDesk’i açın",
   "Phones": "Telefonlar",
   "Phones, tablets and TVs nearby can find this one": "Yakındaki telefonlar, tabletler ve TV’ler bunu bulabilir",
-  "Your launcher may take a moment to show it, or put it back in the app list": "Başlatıcının göstermesi biraz sürebilir veya onu uygulama listesine geri koyabilir"
+  "Your launcher may take a moment to show it, or put it back in the app list": "Başlatıcının göstermesi biraz sürebilir veya onu uygulama listesine geri koyabilir",
+  "Comes up by itself when you tap a text field. Needs TwinDesk 4 on {name}.": "",
+  "Keyboard for text fields": "",
+  "Lies beside the pointer, with two buttons and a wheel. Slide it to move the pointer.": "",
+  "On-screen mouse": "",
+  "TdStream is the fastest. Where it can’t get through, WebRTC takes over.": ""
 }

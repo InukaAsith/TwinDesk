@@ -144,6 +144,7 @@ function normalize(s) {
       queueLatest: bool(c.queueLatest, false), // … and the latest of those it sends lands on this clipboard
     },
     monitor: {
+      webrtc: bool(mon.webrtc, false), // TwinDesk 4: the other's screen comes through WebRTC, not TdStream
       volume: Math.round(num(mon.volume, 1, 0, 1) * 100) / 100,
       mute: bool(mon.mute, false),
       // Playback of shared screens, both directions, the same on both computers (pair.sync
@@ -259,6 +260,7 @@ function normalize(s) {
       sound: bool(pcs.sound, false), // the screen's sound in the same session
       input: bool(pcs.input, true), // the Mac's mouse and keyboard drive this PC
       codec: pcs.codec === 'h265' ? 'h265' : 'h264', // Encoder (shared/screencodec.js)
+      webrtc: bool(pcs.webrtc, false), // TwinDesk 4: ours goes through WebRTC, not TdStream
       // Capture (native-screen.js): 'chromium' the original, by default (the pointer at its 32 × 32 size);
       // 'auto' our helper, Desktop Duplication on Windows 10 and WGC on 11; or one of those two.
       capture: ['auto', 'chromium', 'dda', 'wgc'].includes(pcs.capture) ? pcs.capture : 'chromium',

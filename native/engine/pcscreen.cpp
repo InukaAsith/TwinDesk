@@ -335,6 +335,7 @@ void PcScreen::applyOnce(Next done) {
     for (const double v : {rect.x, rect.y, rect.w, rect.h, double(width), cfg.mbps, double(cfg.sound), double(fps), double(steady)}) key += "," + Json::number(v);
     key += "," + transport;
     if (cfg.webrtc) key += ",webrtc";
+    for (const std::string &v : {cfg.codec, cfg.capture}) if (!v.empty()) key += "," + v;
     if (sending_ && sending_->key == key) return done();
     const std::string pickKey = wayland_ ? mode_ + ":" + d->id : "";
     const auto was = pickKey.empty() ? picked_->end() : picked_->find(pickKey);

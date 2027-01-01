@@ -60,6 +60,7 @@ UI.tab({
       { value: 30, label: t('30 fps, lighter') },
     ], (v) => set({ fps: Number(v) }));
     const codecRow = UI.codecRow((v) => set({ codec: v })); // Encoder (shared/screencodec.js)
+    const wayRow = UI.wayRow((v) => set({ webrtc: v })); // TdStream or WebRTC (TwinDesk 4)
     const captureRow = UI.captureRow((v) => set({ capture: v })); // Capture (native-screen.js)
     const sound = UI.switch((v) => set({ sound: v }), { label: t('Include sound') });
     const input = UI.switch((v) => set({ input: v }), { label: t('Receive input') });
@@ -85,7 +86,7 @@ UI.tab({
       missing,
       UI.groupedSections([
         { id: 'screens', title: t('Screens'), cards: [UI.card(t('Screen'), [UI.row(t('Mode'), '', [mode]), monitorRow, extendRow, customRow, scaleNote])] },
-        { id: 'quality', title: t('Quality'), cards: [UI.card(t('Quality'), [UI.row(t('Resolution'), t('Limits video height, preserving aspect ratio. Full size sends the original pixels.'), [streamSize]), UI.row(t('Quality'), '', [quality]), UI.row(t('Frame rate'), '', [frameRate]), paceRow, codecRow, captureRow], { cls: 'keep-on' })] },
+        { id: 'quality', title: t('Quality'), cards: [UI.card(t('Quality'), [UI.row(t('Resolution'), t('Limits video height, preserving aspect ratio. Full size sends the original pixels.'), [streamSize]), UI.row(t('Quality'), '', [quality]), UI.row(t('Frame rate'), '', [frameRate]), paceRow, wayRow, codecRow, captureRow], { cls: 'keep-on' })] },
         { id: 'sound', title: t('Sound and control'), cards: [UI.card(t('Sound and control'), [UI.row(t('Include sound'), '', [sound]), inputRow], { cls: 'keep-on' }), UI.card(t('Remote'), [remoteRow], { cls: 'keep-on' })] },
         { id: 'stats', title: t('Statistics'), cards: [details] },
         // The display driver last: installed once, rarely touched.
@@ -113,8 +114,9 @@ UI.tab({
       quality.set(p.mbps);
       frameRate.set(p.fps || 0);
       paceRow.render(s);
-      codecRow.render(p.codec);
-      captureRow.render(p.capture, p.own);
+      wayRow.render(p.webrtc, p.ways);
+      codecRow.render(p.codec, p.ways);
+      captureRow.render(p.capture, p.own, p.ways);
       sound.set(p.sound);
       input.set(p.input);
       remote.set(p.remote);
