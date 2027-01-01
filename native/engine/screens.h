@@ -76,6 +76,7 @@ public:
 
   PcScreen &pcScreen() { return pcScreen_; }
   const std::vector<ScreenDisplay> &displays() const { return displays_; }
+  bool looked() const { return knows_; } // it knows them: none is none
   Screen &screen() { return screen_; }
   const Screen &screen() const { return screen_; }
   bool there() const { return bool(viewer_); } // its window's program
@@ -140,6 +141,7 @@ private:
   const std::string program_;
   const Hooks on_;
   std::vector<ScreenDisplay> displays_;
+  bool knows_ = false;
   std::unique_ptr<Child> finder_, sharer_, viewer_;
   std::vector<std::function<void()>> found_, foundNext_; // who waits for the monitors as they are now
   int sending_ = 0, watched_ = 0; // TdStream's sessions, ours out and theirs in

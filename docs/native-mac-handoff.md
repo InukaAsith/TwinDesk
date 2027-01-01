@@ -11,7 +11,7 @@
 | 9's settings, sessions, screen, mouse | Settings actions held against today's (see *Step 9, main's part*); sessions, screen, mouse open |
 | 10 package, CI | Open, main's |
 
-**Merged:** `native-stitch` through `93cc58da`: TdStream or WebRTC chosen on Share and Receive screen, H.264 or H.265 really used, a text field's keyboard on a phone. The Mac's own pages and settings have
+**Merged:** `native-stitch` through `3f5bad8d`: TdStream or WebRTC chosen on Share and Receive screen, H.264 or H.265 really used, a text field's keyboard on a phone. The Mac's own pages and settings have
 them since `6d8c1121` (`sharing.webrtc`, `receive.webrtc`). `textfield_mac.mm` has never been built on a Mac: look there first if *Native Mac* on `6d8c1121` is red.
 
 **Step 6, what it does.** Who watches this Mac gets `spaces`, `desktops`, `spaceHold`, `input` in `screen.state`, and with one device the displays to pick from; `screen.space`, `screen.desktops` and
@@ -23,6 +23,12 @@ is shown, `Hooks::state` adds to `screen.state`. Not tried: the helper's real an
 | Today | Native | How it was checked | Not tried |
 |---|---|---|---|
 | `ipc.js`, `mesh/ipc.js` | `appmacpage.cpp` `asked()`, `app.cpp` | Read line by line, both files. Put right: a viewer hears `stream.input` when *Receive input* changes and when it connects; a display picked while Extend is on is the one shown, and the page says so (`custom`); *Full Disk Access* shows TwinDesk in Finder; a woken computer is called again after 8 s. Mapping tested in `test/appmacpage.cpp` | On a Mac. A picked display that's unplugged while Extend is on: today goes to the virtual one, native to the main one |
+| `displays.js`, `stream.js`, `input.js` and the mesh's | `appmacpage.cpp` `VirtualDisplay`, `ExtraDisplays`, `ViewerInput`, `pcscreen.cpp`, `screens.cpp`, `app.cpp` | Read line by line. Put right: *Receive input* off, or our pointer away, really stops a viewer's mouse and keys; what it held is let go of when its window loses the focus; a Mac without any screen shares the virtual one (`App::headless`, three tries); Extend takes the size of a computer's viewer in full screen. `test/appmacpage.cpp` has the size | On a Mac: all of it, a Mac without a screen above all. Today also leaves out displays that macOS lists but can't capture (`uncapturable`): native doesn't |
+
+**Still to hold against today's:** `pcview*.js`, `viewer-keys.js`; sessions (`control.js`, `link.js`, `peer.js`, `pairsync.js`, `mesh/{session,hub,server,peer,autojoin,layout-sync,links}.js`); mouse and keys (`kvm.js`, `mesh/kvm.js`, `gesture-mode.js`, `emergency-shortcut.js`); `main.js` and `mesh/main.js`.
+
+**Checking the app's Mac half on Linux:** copy `native/engine/*.{h,cpp}` to a scratch folder, write `TD_MAC` for `__APPLE__` there, make an empty `xlocale.h` that includes `locale.h`, and
+`g++ -std=c++17 -fsyntax-only -DTD_MAC -U__linux__ app.cpp`. It finds what would otherwise wait an hour for a Mac.
 
 **How to go on**
 1. `git fetch`, be on `native-mac`, commit as inukaasith without trailers, push only `native-mac`. A push cancels the branch's running CI; `[skip ci]` in the message starts none.

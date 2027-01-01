@@ -85,7 +85,7 @@ void Screens::findMonitors(std::function<void()> then) {
   if (then) found_.push_back(std::move(then));
   finder_ = std::make_unique<Child>(loop_, std::vector<std::string>{program_, "monitors"}, [this](const Json &m) {
     if (!m["say"].is("monitors")) return;
-    displays_.clear();
+    displays_.clear(), knows_ = true;
     for (const auto &d : m["monitors"].list()) {
       ScreenDisplay x;
       x.id = d["id"].s(), x.label = d["label"].s();
