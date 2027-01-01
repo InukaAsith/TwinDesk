@@ -5,6 +5,7 @@
 //   twindesk-engine <app folder> [--user-data-dir=<folder>] [--hidden]
 #include "appmac.h"
 #include "appmacpage.h"
+#include "appmaclink.h"
 #include "appplays.h"
 #include "appseveral.h"
 #include "appshelf.h"
@@ -1680,6 +1681,9 @@ private:
   // What a session is to the rest of it, whichever side opened it.
   void welcome(const Peer &c) {
     invited_ = Json();
+#ifdef __APPLE__
+    if (mac::settles(connect_, c.deviceId)) connect_ = Json();
+#endif
     linkUp(c), droid().welcome(c);
     log("Connected: " + c.name + (c.tds ? ", it has TdStream" : ", no TdStream there"));
     if (discovery_) discovery_->wantProbes = false;
@@ -1794,6 +1798,15 @@ private:
   // ---- this computer goes to another one (link.js) ----
 
   void out() {
+#ifdef __APPLE__ // it keeps every computer it paired with (mac/link.js)
+    MacLink::Options o;
+    o.id = device_["id"].s(), o.name = device_["name"].s();
+    o.load = [this] { const Json l = store_.read("hosts.json", Json(Json::List{})); return l.kind() == Json::Array ? l : Json(Json::List{}); };
+    o.save = [this](const Json &l) { if (!store_.write("hosts.json", l)) log("The pairing couldn't be saved"); };
+    o.resolve = [this](const std::string &id) { return discovery_ ? discovery_->get(id) : Json(); };
+    o.canConnect = [this] { return !server_->current && !(pairing_ && pairing_->pendingView()) && !server_->phoneHolds(); };
+    o.hello = [this](Json &m) {
+#else
     Link::Options o;
     o.id = device_["id"].s(), o.name = device_["name"].s(), o.win = kWin, o.mac = kMac;
     o.load = [this] {
@@ -1809,13 +1822,14 @@ private:
     o.resolve = [this](const std::string &id) { return discovery_ ? discovery_->get(id) : Json(); };
     o.blocked = [this] { return server_->current || server_->phoneHolds(); }; // a phone keeps it while it may come back
     o.hello = [this](Json &m, bool) {
+#endif
       m.set("tds", 1);
       if (box_->warm()) m.set("fx2", 1);
       Json il;
       dialled_ = kvm_->lane(il);
       if (dialled_) m.set("il", il);
     };
-    link_ = std::make_unique<Link>(loop_, *quiet_, std::move(o));
+    link_ = std::make_unique<OneLink>(loop_, *quiet_, std::move(o));
     link_->heard = [this] { heard(); };
     link_->onState([this] { push(); });
     link_->on("welcome", [this](const Json &m) {
@@ -2789,7 +2803,11 @@ private:
     };
     if (near_) near_->found(*discovery_);
     discovery_->onInvite = [this](const Json &d) {
-      if (several_ || !link_->pairing() || !d["id"].is(link_->pairing()["macId"].s())) return push(), open("connection"); // a computer wants to connect: Pair is there
+#ifdef __APPLE__
+      const Json hosts = several_ ? Json(Json::List{}) : link_->hosts();
+      for (const Json &h : hosts.list()) if (h["id"].text() == d["id"].text()) return hostAsks();
+#endif
+      if (several_ || kMac || !link_->pairing() || !d["id"].is(link_->pairing()["macId"].s())) return push(), open("connection"); // a computer wants to connect: Pair is there
       discovery_->clearInvite(d["id"].s()); // our host asks us back
       const bool busy = server_->current || server_->phoneHolds();
       if (busy) server_->release();
@@ -2936,12 +2954,15 @@ private:
     o.set("link", c && c->host ? Json{{"state", "connected"}, {"rtt", c->rtt >= 0 ? Json(c->rtt) : Json()}, {"message", ""}, {"busy", ""}, {"macName", c->name}, {"address", c->address}, {"transport", c->ble ? "ble" : "ip"}} : went["link"]);
     o.set("pairing", req ? Json{{"phase", "request"}, {"role", "host"}, {"macName", req["name"]}, {"os", req["os"]}, {"code", req["code"].s()}, {"allowed", req["allowed"]}, {"wired", req["wired"]}, {"qr", req["qr"]}, {"address", ""}} : Json());
     if (!req) o.set("pairing", went["pairing"]);
-    o.set("inviting", invited_ && !req && loop_.now() < invitedUntil_ && !(c && invited_["id"].is(c->deviceId)) ? Json{{"name", invited_["name"]}} : Json());
+    o.set("inviting", invited_ && !req && loop_.now() < invitedUntil_ && !(c && invited_["id"].is(c->deviceId)) ? Json{{"id", invited_["id"]}, {"name", invited_["name"]}} : Json());
     o.set("paired", went["paired"]), o.set("guests", guests);
     o.set("session", c ? Json{{"role", c->host ? "host" : "guest"}, {"id", c->deviceId}, {"name", c->name}, {"os", c->os}} : Json());
     o.set("host", Json{{"on", hostError_.empty() && port() > 0}, {"error", hostError_}});
     o.erase("pairSync"), o.erase("pairAsk"), o.set("localApi", api_ ? api_->view() : Json());
     if (several_ && mesh_) severalState(o);
+#ifdef __APPLE__
+    o.set("guest", several_ && mesh_ ? mesh_->hub().links().view() : went["guest"]), o.set("connect", connect_);
+#endif
     if (!kWin && !kMac) { // there the page has it as peerSession, and `session` is the desktop's
       const Json at = o["session"];
       o.set("peerSession", at), o.set("session", over(at, desktop()));
@@ -3077,9 +3098,68 @@ private:
         macSettings_.file().set(c.arg["part"].s(), over(part, c.arg["values"])), save(), push();
       } else if (c.name == "mac:virtual") { if (sharing().mode() == "extend") macVirtual_->set(true, [this](auto) { sharing().apply(); }); }
       else if (c.name == "mac:closeView") monitor2().screen().close(), push();
-      else if (c.name == "mac:setup") {}
-      else did(c.name, c.second ? Json(Json::List{c.arg, c.second}) : Json(Json::List{c.arg}));
+      else if (c.name == "mac:connect") { if (const Json d = discovery_ ? discovery_->get(js::str(c.arg)) : Json()) connectTo(d, ""); }
+      else if (c.name == "mac:address") connectAddress(c.arg);
+      else if (c.name == "mac:forgetHost") {
+        if (guard_) guard_->removed(js::str(c.arg));
+        several_ ? mesh_->hub().links().forget(js::str(c.arg)) : link_->forget(js::str(c.arg)), push();
+      } else if (c.name == "mac:setup") {}
+      else did(c.name, c.args);
     }
+  }
+  // ipc.js connectTo: a device that was found, or an address nobody answered at.
+  void connectTo(const Json &dev, const std::string &address) {
+    const Json p = mac::plan(dev, address, guests(), several_ ? mesh_->hub().links().view()["hosts"] : link_->hosts());
+    const std::string id = p["id"].s();
+    const auto up = several_ ? who(id) : now();
+    if (!id.empty() && up && up->deviceId == id) return connect_ = Json(), push();
+    connect_ = p["message"] ? mac::report(p["message"].s(), false, p) : Json();
+    if (p["action"].is("phone")) did("connectPhone", Json(Json::List{id}));
+    else if (p["action"].is("invite")) {
+      if (p["expect"].yes() && !several_) expect(id);
+      discovery_->clearInvite(id), discovery_->invite(p["address"].s());
+      if (p["inviting"].yes()) invited_ = Json{{"id", id}, {"name", p["name"]}}, invitedUntil_ = loop_.now() + 60000, loop_.after(61000, [this] { push(); });
+    } else if (p["action"].is("dial")) {
+      const auto go = [this, p, id] {
+        if (!several_) return link_->connect(true, id, p["address"].s(), p["port"].i());
+        const LinkPtr l = mesh_->hub().links().get(id);
+        if (!l) return;
+        if (!p["address"].s().empty() && !l->pairing()["address"].is(p["address"].s())) l->changePairing([&](Json &k) { k.set("address", p["address"]); if (p["port"].num() > 0) k.set("port", p["port"]); });
+        l->connect(true);
+      };
+      // Another one connected to us goes first.
+      bool in = !several_ && server_->current;
+      if (in) server_->release();
+      else if (several_) {
+        const auto l = mesh_->server().clients();
+        for (const auto &x : l) if (!in && x->deviceId == id) in = true, mesh_->server().release(x);
+      }
+      in ? void(loop_.after(800, go)) : go();
+    } else if (p["action"].is("pair")) {
+      Link::Target t;
+      t.address = p["address"].s(), t.port = p["port"].num() > 0 ? p["port"].i() : int(ports::kTcp), t.macName = p["name"].s(), t.id = dev["id"].s();
+      pairWith(t);
+    }
+    push();
+  }
+  void connectAddress(const Json &typed) {
+    const std::string at = js::trim(js::truthy(typed) ? js::str(typed) : "");
+    int parts = 0, digits = 0;
+    bool good = true;
+    for (const char c : at + ".") {
+      if (c == '.') good = good && digits > 0 && digits < 4, digits = 0, parts++;
+      else good = good && c >= '0' && c <= '9', digits++;
+    }
+    if (!good || parts != 4) return connect_ = mac::report("Type an address like 192.168.1.20.", true), push();
+    const Json mine = addresses();
+    for (const Json &a : mine.list()) if (a.is(at)) return connect_ = mac::report("That’s this Mac.", true), push();
+    connect_ = mac::report("Looking at " + at + "…", false, Json{{"messageKey", "Looking at {address}…"}, {"messageVars", Json{{"address", at}}}}), connect_.set("busy", true), push();
+    discovery_->ask(at, [this, at](const Json &d) { connectTo(d, at); });
+  }
+  void hostAsks() { // a computer we're a guest of wants us back
+    const bool in = bool(server_->current);
+    if (in) server_->release();
+    loop_.after(in ? 800 : 0, [this] { link_->connect(true); });
   }
   void did(const std::string &name, const Json &args) {
     try {
@@ -3800,7 +3880,13 @@ private:
   int lineTimer_ = 0;
   std::unique_ptr<Server> server_;
   std::unique_ptr<Pairing> pairing_;
-  std::unique_ptr<Link> link_;
+#ifdef __APPLE__
+  using OneLink = mac::OneLink;
+  Json connect_; // what Connect said last (mac/connect-plan.js)
+#else
+  using OneLink = Link;
+#endif
+  std::unique_ptr<OneLink> link_;
   Peer there_; // what its welcome said
   LanePtr dialled_; // in our hello
   std::string screenProgram_, soundProgram_;

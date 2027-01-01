@@ -18,11 +18,16 @@ jobs:
       - run: native/engine/test/run-mac.sh
       - run: node native/engine/test/app-macpage.js
         timeout-minutes: 6
+      - run: node native/engine/test/app-macpair.js
+        if: success() || failure()
+        timeout-minutes: 4
       - run: native/shell/build-mac.sh
         if: success() || failure()
       - run: native/shell/test/native-mac.sh "$RUNNER_TEMP/shots"
         if: success() || failure()
         timeout-minutes: 3
+      - run: for f in "$RUNNER_TEMP"/shots/*.png; do sips -s format jpeg -s formatOptions 40 -Z 1000 "$f" --out s.jpg > /dev/null; echo "PICTURE $(basename "$f") $(base64 -i s.jpg | tr -d '\n')"; done
+        if: always()
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: shots, path: '${{ runner.temp }}/shots' }

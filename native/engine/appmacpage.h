@@ -16,13 +16,24 @@ namespace td::mac {
 Json pageState(const Json &s, const Json &file, const Json &permissions, const Json &displays, const std::string &virtualId, const std::string &virtualError);
 
 struct Call {
-  Call(std::string n, Json a = Json(), Json b = Json()) : name(std::move(n)), arg(std::move(a)), second(std::move(b)) {}
+  Call(std::string n, Json a = Json(), Json b = Json(), Json c = Json(), Json d = Json()) : name(std::move(n)), arg(a) {
+    args.push(std::move(a));
+    if (b || c || d) args.push(std::move(b));
+    if (c || d) args.push(std::move(c));
+    if (d) args.push(std::move(d));
+  }
   std::string name;
-  Json arg, second;
+  Json arg, args = Json::List{}; // the first one, and all
 };
 // An action of the Mac's page as the app has it. none: it goes on under its own name.
-//   Names with "mac:" are for the Mac alone: mac:url, mac:access (what), mac:file ({part, key: value}), mac:virtual.
+//   Names with "mac:" are for the Mac alone: mac:url, mac:access (what), mac:file ({part, key: value}), mac:virtual, mac:connect and mac:forgetHost (id), mac:address.
 std::optional<std::vector<Call>> asked(const std::string &name, const Json &a, const Json &s, const Json &file);
+
+// What Connect and Pair do with a device that was found, or with an address nobody answered at (connect-plan.js): {action: phone, invite, dial or pair, …}.
+Json plan(const Json &dev, const std::string &address, const Json &paired, const Json &hosts);
+// Its words on the page, {busy, message, error, pending, …}; after a session with `id` began: as it is then.
+Json report(const std::string &message, bool error = false, const Json &plan = Json());
+bool settles(const Json &connect, const std::string &id);
 
 // Extend's display, made by the helper.
 class VirtualDisplay {
