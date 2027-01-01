@@ -27,6 +27,20 @@ extern "C" {
 namespace td {
 namespace {
 
+// The graphics card, where there's one. Without one (a virtual machine, a missing driver) OpenGL is there all the same, worked out by
+// the processor: at 1080p that takes 10 ms longer than drawing into the window directly, and the decoder's cores.
+SDL_Renderer *drawsOn(SDL_Window *win) {
+  SDL_Renderer *r = SDL_CreateRenderer(win, -1, SDL_RENDERER_ACCELERATED);
+  SDL_RendererInfo is{};
+  if (r && !SDL_GetHint(SDL_HINT_RENDER_DRIVER) && SDL_GetRendererInfo(r, &is) == 0 && !strncmp(is.name, "opengl", 6)) {
+    using Get = const unsigned char *(*)(unsigned);
+    const auto get = reinterpret_cast<Get>(SDL_GL_GetProcAddress("glGetString"));
+    const auto *name = get ? reinterpret_cast<const char *>(get(0x1F01)) : nullptr; // GL_RENDERER
+    if (name && (strstr(name, "llvmpipe") || strstr(name, "softpipe") || strstr(name, "Software Rasterizer"))) SDL_DestroyRenderer(r), r = nullptr;
+  }
+  return r ? r : SDL_CreateRenderer(win, -1, SDL_RENDERER_SOFTWARE);
+}
+
 class LinuxView final : public View {
 public:
   LinuxView(bool window, const std::string &title, bool hidden, Kind kind, const Rect4 &at) : window_(window), away_(hidden), kind_(kind), first_(at), title_(title), thread_([this] { run(); }) {}
@@ -214,8 +228,7 @@ private:
       p->c = c;
       p->win = SDL_CreateWindow(c.title.c_str(), SDL_WINDOWPOS_UNDEFINED, SDL_WINDOWPOS_UNDEFINED, 800, 600, SDL_WINDOW_RESIZABLE | SDL_WINDOW_ALLOW_HIGHDPI | SDL_WINDOW_HIDDEN);
       if (!p->win) continue;
-      p->renderer = SDL_CreateRenderer(p->win, -1, SDL_RENDERER_ACCELERATED);
-      if (!p->renderer) p->renderer = SDL_CreateRenderer(p->win, -1, SDL_RENDERER_SOFTWARE);
+      p->renderer = drawsOn(p->win);
       p->hands.on(hands_.on());
       p->hands.say = [this, wid = c.wid](const Hand &h) {
         if (h.what == Hand::Blur) return;
@@ -480,8 +493,7 @@ private:
       win_ = SDL_CreateWindow(title.c_str(), at->x, at->y, std::max(1, at->w), std::max(1, at->h),
         SDL_WINDOW_ALLOW_HIGHDPI | (kind_ == Menu ? SDL_WINDOW_BORDERLESS | SDL_WINDOW_SKIP_TASKBAR | SDL_WINDOW_ALWAYS_ON_TOP | SDL_WINDOW_POPUP_MENU : SDL_WINDOW_RESIZABLE));
     if (!win_) return SDL_QuitSubSystem(SDL_INIT_VIDEO);
-    renderer_ = SDL_CreateRenderer(win_, -1, SDL_RENDERER_ACCELERATED);
-    if (!renderer_) renderer_ = SDL_CreateRenderer(win_, -1, SDL_RENDERER_SOFTWARE);
+    renderer_ = drawsOn(win_);
     SDL_SetYUVConversionMode(SDL_YUV_CONVERSION_BT709);
     if (kind_ == Screen) {
       SDL_SetWindowMinimumSize(win_, 320, 200);
