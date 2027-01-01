@@ -5,7 +5,7 @@ on:
   workflow_dispatch:
   push:
     branches: [native-stitch, native]
-    paths: ['native/**', 'windows/**', 'android/app/**', 'shared/**', 'web/**', 'windows-helper/**', '!native/*/linux/**']
+    paths: ['native/**', 'windows/**', 'android/app/**', 'shared/**', 'web/**', 'windows-helper/**', '.github/workflows/native-release.yml', '!native/*/linux/**']
 permissions:
   contents: read
 env:
@@ -44,8 +44,11 @@ jobs:
           cmd /c ..\windows-helper\build.cmd; if ($LASTEXITCODE) { exit 1 }
           node installer/build.js release; if ($LASTEXITCODE) { exit 1 }
           Get-ChildItem dist/*.exe | Format-Table Name, Length
+          Copy-Item ../native/engine/out/twindesk-engine.map dist/
       - uses: actions/upload-artifact@v4
         with: { name: TwinDesk-4-Windows-Installer, path: windows/dist/TwinDesk-Setup-*.exe, if-no-files-found: error }
+      - uses: actions/upload-artifact@v4 # names a crash report's offset (native/engine/test/where.js)
+        with: { name: engine-map, path: windows/dist/twindesk-engine.map }
       - name: Over the TwinDesk people have
         shell: pwsh
         env: { GH_TOKEN: '${{ github.token }}' }
