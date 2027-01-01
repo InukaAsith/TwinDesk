@@ -46,7 +46,7 @@ const void *MeshHub::Session::socket() const {
   return hosting() && !ctx_->released && ctx_->ws && ctx_->ws->ws->open() ? ctx_->ws.get() : nullptr;
 }
 bool MeshHub::Session::send(const Json &m) {
-  if (m["t"].s().rfind("app.", 0) == 0 && os() != "mac") return false; // only a Mac has those
+  if (hub_.o_.os != "mac" && m["t"].s().rfind("app.", 0) == 0 && os() != "mac") return false; // only between a Mac and another
   if (!hosting()) return link_ && link_->send(m);
   for (const Json &x : out_(m)) hub_.server_->send(ctx_, x);
   return true;
@@ -182,6 +182,7 @@ void MeshHub::look(const SessionPtr &s) { // something the pages show of it is a
 void MeshHub::turn(const SessionPtr &s, bool up, bool replaced) {
   s->up_ = up;
   if (up) {
+    forgotten_.erase(s->id);
     if (!s->guest()) s->welcome_ = Json();
     s->mesh_ = s->guest() ? js::truthy(s->welcome_["mesh"]) : s->ctx_->mesh;
     s->wasBle_ = s->ble();
@@ -212,7 +213,7 @@ void MeshHub::turn(const SessionPtr &s, bool up, bool replaced) {
 
 void MeshHub::deliver(const SessionPtr &s, const Json &m, const void *sock) {
   const std::string &t = m["t"].s();
-  if (t.rfind("app.", 0) == 0 && s->os() != "mac") return;
+  if (o_.os != "mac" && t.rfind("app.", 0) == 0 && s->os() != "mac") return;
   if (t == "mesh.roster") return roster(s->id, m);
   if (t == "mesh.intro.ask") return asked(m, s->id);
   if (t == "mesh.intro.reply") return replied(m, s->id);
@@ -245,6 +246,7 @@ void MeshHub::cancelPair() {
 }
 void MeshHub::forget(const std::string &id) {
   const std::string who = id; // it may be a name of what goes
+  if (o_.os == "mac") forgotten_.insert(who);
   if (links_->get(who)) links_->forget(who);
   const Json l = pairing_ ? pairing_->list() : Json();
   if (std::any_of(l.list().begin(), l.list().end(), [&](const Json &x) { return x["id"].is(who); })) pairing_->forget(who);
@@ -336,6 +338,12 @@ Json MeshHub::peers(bool indirect) const {
   for (const Json &g : guests.list()) add(g["id"].s());
   for (const std::string &id : connectedIds()) add(id);
   Json out = Json::List{};
+  const Json all = indirect ? known() : Json();
+  const auto through = [&](const Json &k) {
+    Json via = Json::List{};
+    for (const Json &v : k["via"].list()) for (const Entry &e : entries_) if (e.id == v.s()) via.push(e.name.empty() ? e.id : e.name);
+    return via;
+  };
   for (const std::string &id : ids) {
     const SessionPtr s = find(id);
     const bool up = s && s->connected();
@@ -344,22 +352,22 @@ Json MeshHub::peers(bool indirect) const {
     Json host;
     for (const Json &g : guests.list()) if (g["id"].is(id)) host = g;
     if (!up && !gp && !host) continue;
-    out.push(Json{{"id", id},
-                  {"name", up ? s->name() : !gp["macName"].s().empty() ? gp["macName"].s() : host["name"].s()},
-                  {"os", up ? s->os() : gp ? (gp["os"] ? gp["os"].s() : "mac") : host["os"] ? host["os"].s() : "win"},
-                  {"state", up ? "connected" : link ? link->status().state : "waiting"},
-                  {"rtt", up && s->rtt() >= 0 ? Json(s->rtt()) : Json()},
-                  {"address", up && s->hosting() ? s->address() : gp ? gp["address"].s() : ""},
-                  {"role", up ? (s->hosting() ? "host" : "guest") : gp ? "guest" : "host"},
-                  {"selected", id == selected_}, {"connected", up}, {"direct", up ? direct(id) : Json()}});
+    Json x{{"id", id},
+           {"name", up ? s->name() : !gp["macName"].s().empty() ? gp["macName"].s() : host["name"].s()},
+           {"os", up ? s->os() : gp ? (gp["os"] ? gp["os"].s() : "mac") : host["os"] ? host["os"].s() : "win"},
+           {"state", up ? "connected" : link ? link->status().state : "waiting"},
+           {"rtt", up && s->rtt() >= 0 ? Json(s->rtt()) : Json()},
+           {"address", up && s->hosting() ? s->address() : gp ? gp["address"].s() : ""},
+           {"role", up ? (s->hosting() ? "host" : "guest") : gp ? "guest" : "host"},
+           {"selected", id == selected_}, {"connected", up}, {"direct", up ? direct(id) : Json()}};
+    if (o_.os == "mac" && !up && !link && !forgotten_.count(id)) // the Mac says so of a paired one too
+      for (const Json &k : all.list()) if (k["id"].is(id)) x.set("state", "via"), x.set("via", through(k));
+    out.push(x);
   }
   if (indirect) {
-    const Json all = known();
     for (const Json &k : all.list()) {
-      if (std::find(ids.begin(), ids.end(), k["id"].s()) != ids.end()) continue;
-      Json via = Json::List{};
-      for (const Json &v : k["via"].list()) for (const Entry &e : entries_) if (e.id == v.s()) via.push(e.name.empty() ? e.id : e.name);
-      out.push(Json{{"id", k["id"]}, {"name", k["name"]}, {"os", k["os"] ? k["os"].s() : "win"}, {"state", "via"}, {"rtt", Json()}, {"address", ""}, {"role", ""}, {"selected", false}, {"connected", false}, {"direct", Json()}, {"via", via}});
+      if (std::find(ids.begin(), ids.end(), k["id"].s()) != ids.end() || forgotten_.count(k["id"].s())) continue;
+      out.push(Json{{"id", k["id"]}, {"name", k["name"]}, {"os", k["os"] ? k["os"].s() : "win"}, {"state", "via"}, {"rtt", Json()}, {"address", ""}, {"role", ""}, {"selected", false}, {"connected", false}, {"direct", Json()}, {"via", through(k)}});
     }
   }
   return out;

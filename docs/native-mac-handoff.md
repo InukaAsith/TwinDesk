@@ -29,7 +29,21 @@ is shown, `Hooks::state` adds to `screen.state`. Not tried: the helper's real an
 | `main.js` and `mesh/main.js`: the window, the Dock, the menus, the look | `app.cpp`, `appsystem.cpp` `bar()`, `tray.cpp` `menuBar()`, `roled()` | The menu bar was written and never shown: without it ⌘C, ⌘V and ⌘Q do nothing in our window. Now it is, with the tray's own items. The Simple style's see-through background follows a change at once. Universal Control's note is in `native-mac-files` already. `test/tray.js` has the menus | On a Mac: the menu bar, its shortcuts, the look. Of `main.js` the rest is unread: from *previewShots* on (line 860) |
 | All commands of the Mac's helper, all message types, all a page may ask (searched for by name, not read) | `native/engine` with both helper branches | Of 114 helper commands, 312 message types and 227 words of the Mac's preloads, none is missing but: Finder's *Send with TwinDesk* with several devices now asks which ones, as today (`sysWatch` and `deckDragWatch` are in `plugnode/app.h`) | On a Mac: Finder's menu. A name being there doesn't say it does the same |
 
-**Still to hold against today's:** sessions (`control.js`, `link.js`, `peer.js`, `pairsync.js`, `mesh/{session,hub,server,peer,autojoin,layout-sync,links}.js`); `main.js` and `mesh/main.js`.
+**Sessions and `main.js`, held against the native app on 1 January 2027:**
+
+| Today | Native | How it was checked | Put right |
+|---|---|---|---|
+| `link.js`, `mesh/links.js`, `mesh/link.js` | `maclink`, `link`, `links` | Compared: `maclink.js`, `links.js`, seed 11, the same | |
+| `mesh/server.js`, `mesh/session.js` | `meshserver` | Compared with the Mac's file: `meshserver.js <test> mac 11`, the same | |
+| `pairsync.js` | `pairsync` | Compared, the Mac's too: 900 scripts, the same | |
+| `mesh/layout-sync.js` | `layoutsync` | Compared: 90 meshes, the same | |
+| `mesh/hub.js`, `mesh/autojoin.js` | `hub` | Compared for the first time with the Mac's own files: `hub.js <test> - 11 mac`, 16 mixes, two seeds, the same | **With several devices a Mac's app windows could never reach a PC or phone**: every `app.…` message to one that isn't a Mac was dropped, which is right only for a PC. Also: a paired device reached through another says *via …*, and a forgotten one doesn't come back as one |
+| `kvm.js`, `mesh/kvm.js` | `kvm`, `meshkvm` | Compared: 90 scenes with one device, 90 with several, the same | |
+| `main.js`, `mesh/main.js`: what joins them (who may connect, Bluetooth, Wi-Fi links, TwinDesk Web, popups, notes, the menu bar's percentages) | `app.cpp`, `appnear`, `appweb`, `appprogress` | Read line by line | Three things that were missing: a permission switched on in System Settings shows within 3 s without a click on the window, a new network address shows by itself, and a moved window's copy shows this Mac's pointer while it is used from the other computer |
+
+None of this ran on a Mac yet. The comparisons ran on Linux.
+
+**Step 9 is done on main's side.** What's left of it is in the helpers' branches.
 
 **Checking the app's Mac half on Linux:** copy `native/engine/*.{h,cpp}` to a scratch folder, write `TD_MAC` for `__APPLE__` there, make an empty `xlocale.h` that includes `locale.h`, and
 `g++ -std=c++17 -fsyntax-only -DTD_MAC -U__linux__ app.cpp`. It finds what would otherwise wait an hour for a Mac.
@@ -37,7 +51,7 @@ is shown, `Hooks::state` adds to `screen.state`. Not tried: the helper's real an
 **How to go on**
 1. `git fetch`, be on `native-mac`, commit as inukaasith without trailers, push only `native-mac`. A push cancels the branch's running CI; `[skip ci]` in the message starts none.
 2. Merge a helper's branch when a commit of it starts with `Ready: step N`: look with `git log origin/native-mac..origin/native-mac-files`. Both merged cleanly on trial at `6d8c1121`.
-3. **Next for main:** see that *Native Mac* is green with step 6, merge the helpers' ready steps, then step 9's table for settings (`store.js`, `ipc.js`), sessions, screen, mouse and keys, then step 10.
+3. **Next for main:** see that *Native Mac* is green with steps 6 and 9, merge the helpers' branches, then step 10 (the package, CI into `tdstream.yml`, `docs/native-progress.md`), and tell the owner it's ready to merge.
 4. On Linux before a push: `native/engine/test/run-mac.sh`, and `CXXFLAGS="-Werror -O0" native/engine/build-linux.sh`. The Mac's own code compiles only in *Native Mac*.
 
 ---
