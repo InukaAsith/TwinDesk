@@ -61,7 +61,7 @@ void Shell::on(const Json &m) {
     if (const auto x = shelves.find(m["id"].i()); x != shelves.end()) std::shared_ptr<ShelfWindow>(x->second)->on(op, m);
   } else if (op == "windows") {
     Json l = Json::List{};
-    for (const auto &[id, w] : windows) l.push(w->told());
+    for (const auto &[n, w] : windows) l.push(w->told());
     out = Json{{"list", l}, {"blind", false}};
   } else if (op == "bye") {
     code = m["code"].i(), again = m["again"];

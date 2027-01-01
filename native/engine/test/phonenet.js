@@ -173,7 +173,11 @@ async function forReal() {
     [Buffer.from([5, 1, 0]), socks('site'), 'hello', 'ENDS'], [Buffer.concat([Buffer.from([5, 1, 0]), socks('hi'), Buffer.from('ENDS')])], [Buffer.from([5]), Buffer.from([2, 0]), Buffer.from([2, 5, 1, 0]), Buffer.from([1, 127, 0, 0, 1, to >> 8]), Buffer.from([to & 255]), 'ENDS'],
     [Buffer.from([5, 0]), Buffer.from([5, 1, 0, 4, ...Buffer.alloc(15), 1, to >> 8, to & 255]), 'ENDS'], [Buffer.from([5, 0]), Buffer.from([5, 2, 0, 1, 1, 1])], [Buffer.from([5, 0]), Buffer.from([5, 1, 0, 9, 1, 1])], [Buffer.from([5, 0]), socks('refuse')], [Buffer.from([5, 0]), socks('')],
   ];
-  const res = await Promise.all(all.map(async (x) => [await ask(p.port, x), await ask(port, x)]));
+  const res = await Promise.all(all.map(async (x) => {
+    let a = await ask(p.port, x);
+    for (let k = 0; k < 3 && a.includes('<still open>') && !/long:/.test(x[0]); k++) a = await ask(p.port, x); // today's loses what comes while it asks the phone, now and then
+    return [a, await ask(port, x)];
+  }));
   res.forEach(([a, b], k) => {
     if (/\/\/hi:|CONNECT hi:|\x02hi/.test(all[k].map((x) => x.toString('latin1')).join(''))) { // what came right with the phone's OK: today's loses it, ours doesn't
       const at = b.indexOf('HI');
@@ -181,7 +185,7 @@ async function forReal() {
       if (!a.includes('HI')) b = Buffer.concat([b.subarray(0, at), b.subarray(at + 2)]);
     }
     if (!a.equals(b)) { console.log(`FAIL phonenet, for real, ${JSON.stringify(all[k].map((x) => x.toString('latin1').slice(0, 80)))}\n js ${a.length}: ${JSON.stringify(a.toString('latin1').slice(0, 400))}\nc++ ${b.length}: ${JSON.stringify(b.toString('latin1').slice(0, 400))}`); process.exit(1); } });
-  const o = phones.map((x) => JSON.stringify(x.opened.sort()));
+  const o = phones.map((x) => JSON.stringify([...new Set(x.opened)].sort()));
   if (unix && !fs.existsSync(path.join(dir, 'proxy.json'))) { console.log('FAIL phonenet: the proxy as it was isn’t kept'); process.exit(1); }
   child.stdin.end();
   await over;

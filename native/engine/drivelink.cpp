@@ -264,7 +264,7 @@ void DriveLink::take(const std::shared_ptr<Exchange> &x, const Drive::Pull &p, s
       if (const auto d = drive.lock()) d->release(p);
       return void(places::remove(path));
     }
-    if (ok) return drive_.adopt(p, path, done);
+    if (ok) return drive_.adopt(p, path, safe([done](bool is) { done(is); })); // by then the link may be gone
     drive_.release(p), done(false);
   };
   x->idle(kIdleMs);

@@ -108,11 +108,16 @@ Window::Window(Shell &s, const Json &o) : shell_(s), id_(o["id"].i()), token_(o[
   over_ = gtk_overlay_new();
   gtk_container_add(GTK_CONTAINER(win_), over_);
   gtk_widget_show(over_);
+  // Where the pages that lie in it are: WebKit would have them as large as what they show.
+  connect(over_, "get-child-position", [](GtkOverlay *, GtkWidget *w, GdkRectangle *at, gpointer p) -> gboolean {
+    auto *self = static_cast<Window *>(p);
+    for (const int n : self->inside)
+      if (const Window *x = self->shell_.window(n); x && GTK_WIDGET(x->web_) == w) return *at = {std::max(0, x->x_), std::max(0, x->y_), x->w_, x->h_}, TRUE;
+    return FALSE;
+  }, this);
   if (in) {
     in->inside.push_back(id_);
-    gtk_widget_set_halign(GTK_WIDGET(web_), GTK_ALIGN_START), gtk_widget_set_valign(GTK_WIDGET(web_), GTK_ALIGN_START);
     gtk_overlay_add_overlay(GTK_OVERLAY(in->over_), GTK_WIDGET(web_));
-    bounds(Json{{"x", x_}, {"y", y_}, {"width", w_}, {"height", h_}});
   } else {
     gtk_container_add(GTK_CONTAINER(over_), GTK_WIDGET(web_));
     gtk_widget_show(GTK_WIDGET(web_));
@@ -206,6 +211,7 @@ Window::Window(Shell &s, const Json &o) : shell_(s), id_(o["id"].i()), token_(o[
 Window::~Window() {
   // Signals first: destroying sends some, and the engine is done with this window.
   g_signal_handlers_disconnect_by_data(win_, this);
+  g_signal_handlers_disconnect_by_data(over_, this);
   g_signal_handlers_disconnect_by_data(web_, this);
   g_signal_handlers_disconnect_by_data(webkit_web_view_get_user_content_manager(web_), this);
   for (auto &x : styles_) webkit_user_style_sheet_unref(x.second);
@@ -255,10 +261,29 @@ gboolean Window::decide(WebKitPolicyDecision *d, WebKitPolicyDecisionType t) {
     const char *now = webkit_web_view_get_uri(web_);
     const std::string_view here(now ? now : ""), there(uri);
     if (own_ || webkit_navigation_action_is_redirect(a) || webkit_navigation_action_get_navigation_type(a) == WEBKIT_NAVIGATION_TYPE_RELOAD || here.substr(0, here.find('#')) == there.substr(0, there.find('#'))) return own_ = false, FALSE;
+    if (plugin_) return frames(d, uri), TRUE;
     shell_.event({{"e", "leave"}, {"id", id_}, {"url", uri}});
   }
   webkit_policy_decision_ignore(d);
   return TRUE;
+}
+
+// WebKit asks about a page in the page (<iframe>) in the same words as about the page itself. Only a plugin's may have one.
+void Window::frames(WebKitPolicyDecision *d, const std::string &to) {
+  struct Ask {
+    Engine *engine;
+    int id;
+    std::string to;
+    Ref<WebKitPolicyDecision> d;
+  };
+  const std::string js = "[...document.querySelectorAll('iframe,frame,object,embed')].some((x) => (x.src || x.data) === " + Json(to).text() + ")";
+  webkit_web_view_evaluate_javascript(web_, js.c_str(), gssize(js.size()), "td-frames", nullptr, nullptr, [](GObject *o, GAsyncResult *r, gpointer p) {
+    const std::unique_ptr<Ask> a(static_cast<Ask *>(p));
+    const Ref<JSCValue> v(webkit_web_view_evaluate_javascript_finish(WEBKIT_WEB_VIEW(o), r, nullptr));
+    if (v && jsc_value_to_boolean(v.get())) return webkit_policy_decision_use(a->d.get());
+    webkit_policy_decision_ignore(a->d.get());
+    a->engine->event({{"e", "leave"}, {"id", a->id}, {"url", a->to}});
+  }, new Ask{shell_.engine, id_, to, Ref<WebKitPolicyDecision>(WEBKIT_POLICY_DECISION(g_object_ref(d)))});
 }
 
 void Window::eval(const Json &m) {
@@ -372,9 +397,9 @@ void Window::hints() {
 void Window::bounds(const Json &b) {
   x_ = b["x"].i(), y_ = b["y"].i();
   if (within_) {
-    GtkWidget *w = GTK_WIDGET(web_);
-    gtk_widget_set_margin_start(w, std::max(0, x_)), gtk_widget_set_margin_top(w, std::max(0, y_));
-    return gtk_widget_set_size_request(w, std::max(1, b["width"].i()), std::max(1, b["height"].i()));
+    w_ = std::max(1, b["width"].i()), h_ = std::max(1, b["height"].i());
+    if (Window *in = shell_.window(within_)) gtk_widget_queue_resize(in->over_);
+    return;
   }
   if (b["size"]) {
     w_ = std::max(1, b["width"].i()), h_ = std::max(1, b["height"].i());
