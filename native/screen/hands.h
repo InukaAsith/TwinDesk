@@ -16,7 +16,7 @@
 
 namespace td {
 
-struct Ink { // a pen's state, as shared/protocol.js penOf takes it
+struct PenInk { // a pen's state, as shared/protocol.js penOf takes it
   double p = 0; // pressure, 0 to 1
   int tx = 0, ty = 0, tw = 0; // degrees
   bool c = false, er = false, bar = false, out = false; // touches, the eraser, its side button, gone
@@ -34,7 +34,7 @@ struct Hand {
   int button = 0; // 0 left, 1 right, 2 middle, 3 back, 4 forward
   std::string code; // as KeyboardEvent.code
   bool pen = false; // Move, Down, Up: a pen did it
-  Ink ink{};
+  PenInk ink{};
 };
 
 class Hands {
@@ -193,8 +193,8 @@ private:
     double due;
   };
   static int penButton(int which) { return which == 0 || which == 5 ? 0 : which == 2 ? 1 : -1; }
-  Ink ink(const PenSample &s, int which) {
-    Ink i;
+  PenInk ink(const PenSample &s, int which) {
+    PenInk i;
     i.c = (s.buttons & 33) != 0;
     double p = i.c ? std::min(1.0, std::max(0.0, s.p)) : 0;
     if (i.c && p == 0) p = strokeP_ > 0 ? strokeP_ : 0.2;

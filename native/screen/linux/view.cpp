@@ -4,6 +4,7 @@
 #include "../overlay.h"
 #include "../picture.h"
 #include "framegen.h"
+#include "pen.h"
 #include "../screen.h"
 #include <SDL.h>
 #include <SDL_syswm.h>
@@ -421,6 +422,7 @@ private:
     for (auto &s : sheets_) SDL_DestroyTexture(s.second);
     if (texture_) SDL_DestroyTexture(texture_);
     if (renderer_) SDL_DestroyRenderer(renderer_);
+    pens_.reset();
     if (win_) SDL_DestroyWindow(win_), SDL_QuitSubSystem(SDL_INIT_VIDEO);
   }
 
@@ -492,10 +494,46 @@ private:
     present();
   }
 
+  // ---- pens (linux/pen.h) ----
+  static Window xid(SDL_Window *w) {
+    SDL_SysWMinfo i;
+    SDL_VERSION(&i.version);
+    return w && SDL_GetWindowWMInfo(w, &i) && i.subsystem == SDL_SYSWM_X11 ? i.info.x11.window : 0;
+  }
+  void penned(Window w, Pens::What what, const std::vector<PenSample> &l, int which) {
+    Hands *hands = &hands_;
+    Hands::Box in = box();
+    if (w != xid(win_)) {
+      const auto p = std::find_if(parts_.begin(), parts_.end(), [&](const auto &x) { return xid(x->win) == w; });
+      if (p == parts_.end()) return;
+      hands = &(*p)->hands, in = box(**p);
+    } else if (kind_ == Screen && !hands_.penHeld()) { // the toolbar's: a mouse does there, as ours() hears it
+      const double k = ratio();
+      const bool there = overlay_.over(l.back().x * k, l.back().y * k);
+      if (what == Pens::Down) penOurs_ = there;
+      const bool its = there || penOurs_;
+      if (what == Pens::Up) penOurs_ = false;
+      if (its) return hands->penThere() ? hands->penAway(Hands::clock()) : void();
+    }
+    const double now = Hands::clock();
+    if (what == Pens::Move) hands->penMove(l, in, now);
+    else if (what == Pens::Down) hands->penDown(l.back(), which, in, now);
+    else hands->penUp(l.back(), which, in, now);
+  }
+  void pens() {
+    if (!SDL_GetCurrentVideoDriver() || strcmp(SDL_GetCurrentVideoDriver(), "x11") != 0) return;
+    if (!pens_) pens_ = std::make_unique<Pens>([this](Window w, Pens::What what, const std::vector<PenSample> &l, int which) { penned(w, what, l, which); });
+    std::vector<Window> l{xid(win_)};
+    for (const auto &p : parts_) l.push_back(xid(p->win));
+    pens_->windows(l), pens_->run();
+  }
+
   void events() {
     if (!win_) return;
+    pens();
     SDL_Event e;
     while (SDL_PollEvent(&e)) {
+      if (pens_ && (e.type == SDL_MOUSEBUTTONDOWN || e.type == SDL_MOUSEBUTTONUP)) pens_->run(true); // it may be a pen's, which is heard over another line
       if (Part *p = parts_.empty() ? nullptr : of(whose(e))) {
         const int64_t wid = p->c.wid;
         if (!happened(*p, e)) parts_.remove_if([&](auto &x) { return x.get() == p; }), say(wid, "closed");
@@ -509,7 +547,7 @@ private:
         if (kind_ != Screen || !ours(e)) hand(e, hands_, box());
         continue;
       }
-      if (e.window.event == SDL_WINDOWEVENT_LEAVE) overlay_.left(SDL_GetTicks());
+      if (e.window.event == SDL_WINDOWEVENT_LEAVE) overlay_.left(SDL_GetTicks()), hands_.penThere() && !hands_.penHeld() ? hands_.penAway(Hands::clock()) : void();
       if (e.window.event == SDL_WINDOWEVENT_EXPOSED) present();
       else if (e.window.event == SDL_WINDOWEVENT_CLOSE) tell("closed");
       else if (e.window.event == SDL_WINDOWEVENT_MINIMIZED) tell("minimized");
@@ -541,11 +579,13 @@ private:
       case SDL_WINDOWEVENT_MAXIMIZED: largest(p); break;
       case SDL_WINDOWEVENT_FOCUS_GAINED: p.hands.focus(true); break;
       case SDL_WINDOWEVENT_FOCUS_LOST: p.hands.focus(false); break;
+      case SDL_WINDOWEVENT_LEAVE: if (p.hands.penThere() && !p.hands.penHeld()) p.hands.penAway(Hands::clock()); break;
     }
     return true;
   }
   void hand(const SDL_Event &e, Hands &hands, const Hands::Box &in) {
     const bool screen = kind_ == Screen && &hands == &hands_;
+    if ((e.type == SDL_MOUSEMOTION || e.type == SDL_MOUSEBUTTONDOWN || e.type == SDL_MOUSEBUTTONUP) && !hands.holds() && hands.penRecent(Hands::clock())) return; // the one the system makes of a pen
     if (e.type == SDL_MOUSEMOTION) hands.move(e.motion.x, e.motion.y, in);
     else if (e.type == SDL_MOUSEBUTTONDOWN || e.type == SDL_MOUSEBUTTONUP) {
       const int b = e.button.button == SDL_BUTTON_LEFT ? 0 : e.button.button == SDL_BUTTON_RIGHT ? 1 : e.button.button == SDL_BUTTON_MIDDLE ? 2 : e.button.button == SDL_BUTTON_X1 ? 3 : e.button.button == SDL_BUTTON_X2 ? 4 : -1;
@@ -798,6 +838,8 @@ private:
   bool saidOnce_ = false;
   std::array<uint64_t, 10> where_{};
   bool hidden_ = false; // our own pointer, over the picture
+  std::unique_ptr<Pens> pens_;
+  bool penOurs_ = false; // it was pressed on the toolbar
   SDL_Window *win_ = nullptr;
   SDL_Renderer *renderer_ = nullptr;
   SDL_Texture *texture_ = nullptr;
