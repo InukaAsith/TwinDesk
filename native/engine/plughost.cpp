@@ -269,7 +269,7 @@ void PluginHost::run(const std::string &id, std::function<void(const std::string
   l->child = std::make_unique<Child>(loop_, h_.command, [this, w](const Json &m) {
     if (const auto l = w.lock()) heard(l, m);
   }, [this, id, w] {
-    if (const auto l = w.lock(); l && live(id) == l) return fail(l, "It stopped by itself", "its program ended");
+    if (const auto l = w.lock(); l && live(id) == l) fail(l, "It stopped by itself", "its program ended"); // what it had goes now, its program won't say when
     if (const auto e = ending_.find(id); e != ending_.end()) {
       const auto was = e->second;
       loop_.cancel(was->timer);
