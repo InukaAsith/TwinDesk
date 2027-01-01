@@ -1,6 +1,7 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
 #include "appandroid.h"
 #include "callaudio.h"
+#include "child.h"
 #include "js.h"
 #include "places.h"
 #include <cmath>
@@ -534,6 +535,22 @@ std::unique_ptr<PhoneHub::Sound> AppAndroid::sound(std::function<void()> change,
   };
   h.log = [log = p_.log](const std::string &s) { log("[callsound] " + s); };
   h.window = [this](CallSound::Ear ear) -> std::unique_ptr<CallSound::Window> {
+#ifdef __linux__
+    struct Native final : CallSound::Window { // the web view has neither the microphone nor an echo canceller
+      std::unique_ptr<Child> program;
+      void mute(bool on) override { program->say(Json{{"call", Json{{"mute", on}}}}); }
+      void play(std::string_view pcm) override { program->say(Json{{"call", Json{{"pcm", js::base64(pcm)}}}}); }
+    };
+    auto n = std::make_unique<Native>();
+    n->program = std::make_unique<Child>(p_.loop, std::vector<std::string>{p_.tdsound}, [ear](const Json &x) {
+      const Json &m = x["call"];
+      if (m["mic"].kind() == Json::String) ear.sound(js::unbase64(m["mic"].s()));
+      else if (js::truthy(m["error"])) ear.failed(js::cut(m["error"].s(), 200));
+      else if (m["on"].yes()) ear.ready();
+    }, [ear] { ear.failed("its program went"); });
+    n->program->say(Json{{"call", Json{{"mute", false}}}});
+    return n;
+#else
     struct Speaker final : CallSound::Window {
       std::unique_ptr<Pages::Page> page;
       void mute(bool on) override { page->tell("callsound", Json{{"mute", on}}); }
@@ -553,6 +570,7 @@ std::unique_ptr<PhoneHub::Sound> AppAndroid::sound(std::function<void()> change,
     auto w = std::make_unique<Speaker>();
     w->page = p_.pages.open(o, std::move(x));
     return w;
+#endif
   };
   return std::make_unique<CallSound>(p_.loop, std::move(h), std::move(change));
 }

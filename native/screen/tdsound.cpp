@@ -5,6 +5,7 @@
 //   told  open, close (this device's), audio.offer, audio.answer, audio.ice, audio.stop, start-send {session, label, ice}, stop-send, stop-all, volume, route
 //   told  without an id: own {outs, label} (Audio › This device: what's captured on more of its speakers too, never the default one; none: off), speakers
 //   told  {mic: …}: Audio › Microphone (mic.h, Linux); says the same way, {mic: {ready}} first
+//   told  {call: …}: a phone's call (mic.h, Linux); says the same way
 //   says  own {error}, speakers {outs}; of a device {ready}, audio.offer, audio.answer, audio.ice, {receiving, sending, error, info: {outs, lat}}
 #include "../tdrtc/peer.h"
 #include "mic.h"
@@ -271,12 +272,13 @@ struct Program {
   std::unique_ptr<Own> own;
 #ifdef __linux__
   std::unique_ptr<MicPeer> mic;
+  std::unique_ptr<CallVoice> call;
 #endif
   bool tells = false; // the speakers were asked for
   explicit Program(Loop &l) : loop(l) {}
   ~Program() {
 #ifdef __linux__
-    mic.reset();
+    mic.reset(), call.reset();
 #endif
     own.reset(), devices.clear();
   }
@@ -286,6 +288,7 @@ struct Program {
     if (own) own->look();
 #ifdef __linux__
     if (mic) mic->changed();
+    if (call) call->changed();
 #endif
     if (tells) speakers();
   }
@@ -304,6 +307,10 @@ struct Program {
       const auto say = [](const Json &m) { std::cout << Json{{"mic", m}}.text() << std::endl; };
       if (!mic) mic = MicPeer::make(loop, *system, say), say(Json{{"ready", true}});
       return mic->told(m["mic"]);
+    }
+    if (m.has("call")) {
+      if (!call) call = CallVoice::make(loop, *system, [](const Json &m) { std::cout << Json{{"call", m}}.text() << std::endl; });
+      return call->told(m["call"]);
     }
 #endif
     if (m["t"].is("speakers")) return tells = true, speakers();

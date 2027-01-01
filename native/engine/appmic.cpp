@@ -122,7 +122,7 @@ void AppMic::open() {
   };
   page_ = p_.pages.open(o, std::move(x));
 #else
-  program_ = std::make_unique<Child>(p_.loop, std::vector<std::string>{h_.program}, [this](const Json &x) {
+  program_ = std::make_unique<Child>(p_.loop, std::vector<std::string>{p_.tdsound}, [this](const Json &x) {
     const Json &m = x["mic"];
     if (m["ready"].yes()) mic_->ready();
     else if (m.kind() == Json::Object) mic_->fromWin(m);
