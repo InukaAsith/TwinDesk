@@ -7,6 +7,7 @@
 #import <VideoToolbox/VideoToolbox.h>
 #include "sheets.h"
 #include "grid.h"
+#include "generate.h"
 #include "../hands.h"
 #include "../picture.h"
 #include "../screen.h"
@@ -254,6 +255,7 @@ public:
   ~MacView() override {
     std::lock_guard<std::mutex> l(m_);
     closeDecoder();
+    stopFrames();
     if (cache_) CFRelease(cache_);
     [timer_ invalidate];
     if (ups_) [NSEvent removeMonitor:ups_];
@@ -266,6 +268,7 @@ public:
   void clear() override {
     std::lock_guard<std::mutex> l(m_);
     closeDecoder();
+    stopFrames();
     sets_.clear();
     size_ = 0;
     if (!pipeline_ || !layer_.drawableSize.width) return;
@@ -375,6 +378,12 @@ public:
   }
   void top(bool on) override { overlay_.pinned(on); window_.level = on ? NSFloatingWindowLevel : NSNormalWindowLevel; }
 
+  void generate(bool on) override {
+    if (kind_ != Screen || !window_) return;
+    const int hz = int(window_.screen.maximumFramesPerSecond);
+    const int wanted = on ? (hz > 0 ? hz : 60) : 0;
+    if (rate_.exchange(wanted) != wanted) stopFrames();
+  }
   How how() override {
     double elapsed = decodeMs_;
     return elapsed > 0 ? How{"VideoToolbox", hardware_.load(), elapsed} : How{};
@@ -544,6 +553,7 @@ private:
                                        : CMVideoFormatDescriptionCreateFromH264ParameterSets(nullptr, sets.size(), sets.data(), sizes.data(), 4, &f);
     if (s != noErr) return false;
     closeDecoder();
+    stopFrames();
     format_ = f;
     sets_ = flat;
     NSDictionary *want = @{(id)kCVPixelBufferPixelFormatTypeKey: @(kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange), (id)kCVPixelBufferMetalCompatibilityKey: @YES};
@@ -593,6 +603,10 @@ private:
     CVPixelBufferUnlockBaseAddress(px, kCVPixelBufferLock_ReadOnly);
   }
 
+  void stopFrames() {
+    if (auto g = std::atomic_exchange(&frames_, std::shared_ptr<Generated>{})) g->stop();
+  }
+
   void draw(CVPixelBufferRef px) {
     @autoreleasepool {
       const size_t w = CVPixelBufferGetWidth(px), h = CVPixelBufferGetHeight(px);
@@ -601,6 +615,16 @@ private:
       CVMetalTextureCacheCreateTextureFromImage(nullptr, cache_, px, nullptr, MTLPixelFormatRG8Unorm, w / 2, h / 2, 1, &c);
       if (y && c) {
         if (layer_.drawableSize.width != w || layer_.drawableSize.height != h) layer_.drawableSize = CGSizeMake(w, h);
+        if (int hz = rate_) {
+          auto g = std::atomic_load(&frames_);
+          if (!g) {
+            g = std::make_shared<Generated>(layer_, commands_, kShader);
+            std::atomic_store(&frames_,g);
+          }
+          if (rate_ == hz && g->came(pipeline_,CVMetalTextureGetTexture(y),CVMetalTextureGetTexture(c),hz,y,c)) return;
+          stopFrames();
+          rate_ = 0;
+        }
         if (id<CAMetalDrawable> to = [layer_ nextDrawable]) {
           MTLRenderPassDescriptor *pass = [MTLRenderPassDescriptor renderPassDescriptor];
           pass.colorAttachments[0].texture = to.texture;
@@ -627,6 +651,8 @@ private:
     }
   }
 
+  std::atomic<int> rate_{0};
+  std::shared_ptr<Generated> frames_;
   std::mutex m_;
   std::atomic<double> began_{0}, decodeMs_{0};
   std::atomic<bool> hardware_{false};
