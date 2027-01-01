@@ -14,6 +14,7 @@ public:
 
   void on(const std::string &op, const Json &m, Json &out);
   HWND hwnd() const { return win_; }
+  Json told() const; // {id, shown, focusable, bounds, focused, min, …}
   void themed();
   void covered(); // after shell_.hidden changed
   static void closeBrowser(); // before the program ends

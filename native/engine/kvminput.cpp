@@ -103,7 +103,7 @@ struct KvmInput::There {
         s.mode = k.mode(), s.keyboardOnly = k.keyboardOnly(), s.linked = k.linked(), s.paused = k.paused(), s.locked = k.locked();
         s.peerDrags = k.peerDrags(), s.rtt = k.laneRtt(), s.view = k.view();
       };
-      if (mesh) read(*mesh), s.partner = mesh->partner();
+      if (mesh) read(*mesh), s.partner = mesh->partner(), s.passing = mesh->passing();
       else read(*one);
       tell([s = std::move(s)](Hooks &h, Seen &seen) mutable {
         s.layout = std::move(seen.layout); // it comes by itself

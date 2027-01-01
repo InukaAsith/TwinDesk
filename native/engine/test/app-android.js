@@ -21,8 +21,15 @@ const step = async (what, fn) => { const at = Date.now(); try { const x = await 
   fs.writeFileSync(path.join(data, 'settings.json'), JSON.stringify({ rev: 99, app: { tcpPort: 48270, udpPort: 48271 }, updates: { auto: false }, phone: { mirror: 'adb', soundVia: 'adb', adbHold: true, wallpaper: false } }));
   const x = cp.spawn('Xvfb', [':98', '-screen', '0', '1280x800x24', '-nolisten', 'tcp'], { stdio: 'ignore' });
   await sleep(700);
-  const w = new Win(exe, phone.app, data, { TWINDESK_SHELL_QUIET: '1', DISPLAY: ':98', GDK_BACKEND: 'x11', WAYLAND_DISPLAY: '', XDG_SESSION_TYPE: 'x11', DBUS_SESSION_BUS_ADDRESS: 'unix:path=/nowhere', MACSHARE_HELPER_TEST_XTEST: '1', ...phone.env });
-  const clean = () => { if (w.code === null) w.p.kill('SIGKILL'); x.kill(); phone.stop(); fs.rmSync(home, { recursive: true, force: true }); };
+  // A speaker, and a microphone in which somebody talks.
+  const pulse = { PULSE_SERVER: `unix:${home}/pulse`, PULSE_RUNTIME_PATH: path.join(home, 'pulse-run') }, pa = [];
+  const sound = (cmd, args, out) => { const c = cp.spawn(cmd, args, { stdio: ['ignore', out || 'ignore', 'ignore'], env: { ...process.env, DBUS_SESSION_BUS_ADDRESS: 'unix:path=/nowhere', ...pulse } }); pa.push(c); return c; };
+  const tone = (hz, rate, secs, loud, bytes) => { const b = Buffer.alloc(rate * secs * bytes); for (let k = 0; k < rate * secs; k++) { const v = loud * Math.max(0, Math.sin(14.5 * k / rate + Math.sin(k / rate))) * [1, 2, 3].reduce((s, h) => s + Math.sin(2 * Math.PI * hz * h * k / rate) / h, 0); if (bytes === 2) b.writeInt16LE(Math.round(v * 32767), k * 2); else b.writeFloatLE(v, k * 4); } return b; };
+  sound('pulseaudio', ['-n', '--daemonize=no', '--exit-idle-time=-1', '--use-pid-file=no', '--disable-shm=yes', '-L', `module-native-protocol-unix socket=${home}/pulse auth-anonymous=1`,
+    '-L', 'module-null-sink sink_name=spk rate=48000', '-L', 'module-null-sink sink_name=room rate=48000', '-L', 'module-remap-source master=room.monitor source_name=mic']);
+  await until('PulseAudio', () => cp.spawnSync('pactl', ['set-default-sink', 'spk'], { env: { ...process.env, ...pulse } }).status === 0 && cp.spawnSync('pactl', ['set-default-source', 'mic'], { env: { ...process.env, ...pulse } }).status === 0);
+  const w = new Win(exe, phone.app, data, { ...pulse, TWINDESK_SHELL_QUIET: '1', DISPLAY: ':98', GDK_BACKEND: 'x11', WAYLAND_DISPLAY: '', XDG_SESSION_TYPE: 'x11', DBUS_SESSION_BUS_ADDRESS: 'unix:path=/nowhere', MACSHARE_HELPER_TEST_XTEST: '1', ...phone.env });
+  const clean = () => { for (const c of pa) c.kill('SIGKILL'); if (w.code === null) w.p.kill('SIGKILL'); x.kill(); phone.stop(); fs.rmSync(home, { recursive: true, force: true }); };
   setTimeout(() => { console.log('FAIL it took too long\n' + w.log.slice(-2500)); clean(); process.exit(2); }, 80000).unref();
   let ws, heard = [];
   const send = (m) => ws.send(JSON.stringify(m)), told = (what, fn, ms) => until(`${what}: ${JSON.stringify(heard.slice(-5)).slice(0, 600)}`, () => heard.find(fn), ms);
@@ -137,14 +144,16 @@ const step = async (what, fn) => { const at = Date.now(); try { const x = await 
       send({ t: 'hub.state', calls: { perm: 'ok' }, messages: { perm: 'ok' }, media: { perm: 'ok' }, files: { perm: 'ok' } }); await until('its calls', () => w.state.hub.supported);
       await w.call('hub', { do: 'set', what: 'calls', on: true }); await w.call('hub', { do: 'opt', callVia: 'link' }); send({ t: 'call.state', state: 'offhook', number: '+1555', name: 'Eve', dir: 'in' }); await until('a call', () => w.state.hub.call);
       await w.call('hub', { do: 'audio', a: 'here' });
-      const v = await until('its hidden window: ' + JSON.stringify(w.state.hub), () => [...w.small.values()].find((q) => /callsound\.html/.test(q.url)));
-      if (v.did.some((d) => d.op === 'win.show')) throw new Error('it’s shown');
-      v.say('callsound:state', { on: true });
-      const c = await until('the helper', () => phone.calls.find((q) => q.up)); await until('it on', () => w.state.hub.link && w.state.hub.link.state === 'on').catch((e) => { throw new Error(e.message + JSON.stringify(w.state.hub)); });
-      c.sock.write(Buffer.alloc(640, 5)); await until('their voices', () => v.said.some((m) => m.c === 'callsound' && m.a[0].pcm && Buffer.from(m.a[0].pcm.$b, 'base64')[3] === 5));
-      v.say('callsound:mic', { $b: Buffer.alloc(320, 9).toString('base64') }); await until('the microphone', () => c.got.length === 320 && c.got[7] === 9);
+      const c = await until('the helper', () => phone.calls.find((q) => q.up)).catch((e) => { throw new Error(e.message + JSON.stringify(w.state.hub.link)); }); await until('it on', () => w.state.hub.link && w.state.hub.link.state === 'on').catch((e) => { throw new Error(e.message + JSON.stringify(w.state.hub)); });
+      fs.writeFileSync(path.join(home, 'talk'), tone(300, 48000, 6, 0.2, 4)); sound('pacat', ['--raw', '--format=float32le', '--rate=48000', '--channels=1', '-d', 'room', path.join(home, 'talk')]);
+      const heard = [], rec = sound('parec', ['--raw', '--format=float32le', '--rate=48000', '--channels=1', '--latency-msec=20', '-d', 'spk.monitor'], 'pipe'), voice = tone(440, 16000, 3, 0.3, 2); rec.stdout.on('data', (d) => heard.push(d));
+      for (let k = 0; k < voice.length; k += 640) { c.sock.write(voice.subarray(k, k + 640)); await sleep(18); }
+      const loud = (b, n, at) => { let s = 0; for (let k = 0; k < n; k++) s += at(k) ** 2; return Math.sqrt(s / Math.max(1, n)); }, h = Buffer.concat(heard), g = c.got.subarray(Math.max(0, c.got.length - 48000) & ~1);
+      const here = loud(h, h.length >> 2, (k) => h.readFloatLE(k * 4)), there = loud(g, g.length >> 1, (k) => g.readInt16LE(k * 2) / 32768);
+      if (!(here > 0.03 && there > 0.02 && c.got.length > 50000)) throw new Error(`theirs is ${here.toFixed(3)} here, ours ${there.toFixed(3)} there, ${c.got.length} bytes`);
       await w.call('hub', { do: 'chat', a: 'find' }); await until('who’s in a chat: ' + JSON.stringify(w.state.hub.link), () => ((w.state.hub.link.chats || {}).items || []).some((q) => q.name === 'Chat now'));
-      send({ t: 'call.state', state: 'idle' }); await until('all over', () => c.over && v.gone);
+      send({ t: 'call.state', state: 'idle' }); await until('all over', () => c.over);
+      return `theirs ${here.toFixed(3)}, ours ${there.toFixed(3)}`;
     });
     await step('its connection breaks: it’s made again', async () => {
       const c = phone.control(); c.end(); await until('another', () => phone.control() && phone.control() !== c && bridge().state === 'ready', 15000);

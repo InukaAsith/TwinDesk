@@ -346,6 +346,12 @@ LRESULT Window::said(UINT m, WPARAM a, LPARAM b) {
   return DefWindowProcW(win_, m, a, b);
 }
 
+Json Window::told() const {
+  Json m = now_ ? now_ : Json{{"id", id_}};
+  m.set("shown", shown_), m.set("focusable", !(GetWindowLongPtrW(win_, GWL_EXSTYLE) & WS_EX_NOACTIVATE));
+  return m;
+}
+
 void Window::state() {
   if (!win_ || !shown_) return;
   RECT o, c;
@@ -356,6 +362,7 @@ void Window::state() {
   const Rect f = min_ ? at_ : toPoints(o), in = min_ ? at_ : toPoints(c);
   const Json m{{"e", "state"}, {"id", id_}, {"bounds", json(f)}, {"inset", json({in.x - f.x, in.y - f.y, f.width - in.width, f.height - in.height})},
                {"focused", focused_}, {"max", max_}, {"min", min_}, {"full", full_}};
+  now_ = m;
   std::string s = m.text();
   if (s == last_) return;
   last_ = std::move(s);

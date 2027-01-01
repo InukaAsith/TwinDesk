@@ -112,6 +112,13 @@ public:
   // program whose sound is left out). Its failing comes through `failed`, on any thread.
   using Got = std::function<void(const float *stereo, size_t frames)>;
   virtual std::unique_ptr<SoundStream> capture(const std::string &what, Got got, std::function<void(const std::string &why)> failed) = 0;
+  // The microphone (Audio › Microphone), where tdsound has it itself: Linux (linux/mic.cpp).
+  virtual std::vector<Speaker> outputs() { return speakers(); } // TwinDesk's own too
+  virtual std::vector<Speaker> microphones() { return {}; }
+  // at: when the first of them was heard or, of a speaker, sounds (soundClock).
+  using Heard = std::function<void(const float *stereo, size_t frames, int64_t at)>;
+  // id "": the default one. speaker: what the default speaker plays instead, every program's.
+  virtual std::unique_ptr<SoundStream> listen(const std::string &, bool /* speaker */, Heard, std::function<void(const std::string &why)>) { return nullptr; }
   // First, on the main thread, in a program that plays what others may have to leave out: a Mac can leave out only an app
   // with a window. This makes it one: a window nobody sees, no Dock icon.
   static void known();

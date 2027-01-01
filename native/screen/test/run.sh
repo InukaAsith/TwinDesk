@@ -39,4 +39,5 @@ done
 for id in $ids; do wait "$id" || bad=1; done
 # Sound, on Linux: when nothing else runs, as it looks at how late things are.
 [ -z "$pixels" ] || { out/sound-test && node test/sound.js out/tdsound $ELECTRON; } || bad=1
+[ -z "$pixels" ] || node test/mic.js out/tdsound || bad=1
 exit $bad

@@ -86,6 +86,7 @@ struct System::Data {
   guint lockWatch = 0;
   std::string shown;
   guint soon = 0;
+  std::vector<std::shared_ptr<GdkPixbuf>> shots; // of each display, for {shot: n} in `image`
   struct Key {
     int code = 0;
     unsigned mods = 0;
@@ -309,9 +310,26 @@ struct System::Data {
 
   // ---- pictures ----
 
-  Json image(const Json &m) const {
+  // A picture of each display, in their order; they stay here, as `image` with {shot: its number}, until `off`. X11 alone.
+  Json shoot(bool off) {
+    shots.clear();
+    Json l = Json::List{};
+    GdkDisplay *d = gdk_display_get_default();
+    if (off || !GDK_IS_X11_DISPLAY(d)) return l;
+    GdkWindow *root = gdk_get_default_root_window();
+    for (int k = 0; k < gdk_display_get_n_monitors(d); k++) {
+      GdkRectangle b;
+      gdk_monitor_get_geometry(gdk_display_get_monitor(d, k), &b);
+      const std::shared_ptr<GdkPixbuf> p(gdk_pixbuf_get_from_window(root, b.x, b.y, b.width, b.height), [](GdkPixbuf *x) { if (x) g_object_unref(x); });
+      shots.push_back(p);
+      l.push(Json{{"w", p ? gdk_pixbuf_get_width(p.get()) : 0}, {"h", p ? gdk_pixbuf_get_height(p.get()) : 0}});
+    }
+    return l;
+  }
+  static Json image(const Json &m, const std::shared_ptr<GdkPixbuf> &shot = nullptr) {
     Ref<GdkPixbuf> p;
-    if (m["raw"]) {
+    if (shot) p.reset(GDK_PIXBUF(g_object_ref(shot.get())));
+    else if (m["raw"]) {
       std::string b = un64(m["raw"].s());
       const int w = m["w"].i(), h = m["h"].i();
       if (w < 1 || h < 1 || b.size() < size_t(w) * size_t(h) * 4) return {};
@@ -724,7 +742,16 @@ bool System::on(const std::string &op, const Json &m, Json &out, bool &answered)
     gdk_device_get_position(gdk_seat_get_pointer(gdk_display_get_default_seat(gdk_display_get_default())), nullptr, &x, &y);
     out = Json{{"x", x}, {"y", y}};
   } else if (op == "clip") out = d.clip(m);
-  else if (op == "image") out = d.image(m);
+  else if (op == "shots") out = d.shoot(m["off"].yes());
+  else if (op == "image" && m["shot"]) { // a whole screen: away from here
+    const size_t n = size_t(m["shot"].i() - 1);
+    if (n >= d.shots.size() || !d.shots[n]) return true;
+    answered = true;
+    std::thread([&shell, m, p = d.shots[n]] {
+      g_idle_add_full(G_PRIORITY_DEFAULT, [](gpointer f) -> gboolean { return (*static_cast<std::function<void()> *>(f))(), G_SOURCE_REMOVE; },
+        new std::function<void()>([&shell, i = m["i"], v = Data::image(m, p)] { shell.engine->result(i, v); }), [](gpointer f) { delete static_cast<std::function<void()> *>(f); });
+    }).detach();
+  } else if (op == "image") out = Data::image(m);
   else if (op == "thumb" || op == "icon") {
     Json x{{"path", m["path"]}, {"out", "png"}};
     if (op == "thumb") { // a big picture takes a while: away from here

@@ -45,6 +45,7 @@ public:
     std::function<void(const std::string &name, bool on)> watch = [](const std::string &, bool) {}; // someone listens for it: event(name)
     std::function<void(const std::string &id)> ended = [](const std::string &) {}; // its program is gone, after what it still undid
     std::function<void(const std::string &id)> push = [](const std::string &) {}; // something of it changed; "": of any
+    std::function<void(const std::string &id)> refreshed = [](const std::string &) {}; // ctx.refresh(): state() is another
     std::function<void(const std::string &)> log = [](const std::string &) {};
   };
   PluginHost(Loop &loop, Hooks h);
@@ -71,6 +72,7 @@ public:
   void stop(const std::string &id, std::function<void()> gone = nullptr); // gone: its program has ended, so its folder is free
   void stopAll(std::function<void()> gone = nullptr);
   bool running(const std::string &id) const { return live_.count(id); }
+  const Json &manifestOf(const std::string &id) const; // a running one's; null: it isn't
 
   void call(const std::string &id, const std::string &op, const Json &args, const Reply &r);
   bool setSettings(const std::string &id, const Json &partial);

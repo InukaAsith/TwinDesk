@@ -122,6 +122,7 @@ public:
   bool setPortals(const Json &rules, const std::string &peer);
   bool jumpTo(const std::string &id, const Json &to = Json());
   void home();
+  bool passing() const { return bool(sub_); } // what drives us goes on to a phone of ours
   void shutdown();
 
   Mode mode() const { return mode_; }
