@@ -21,7 +21,7 @@ jobs:
       - shell: bash
         env: { ELECTRON_DISABLE_SANDBOX: '1' }
         run: |
-          export TWINDESK_APP="$PWD/app" APP="$PWD/app"; [ "$RUNNER_OS" = Windows ] && export TWINDESK_APP="$(cygpath -w "$PWD/app")" APP="$(cygpath -w "$PWD/app")"
+          set +e; export TWINDESK_APP="$PWD/app" APP="$PWD/app"; [ "$RUNNER_OS" = Windows ] && export TWINDESK_APP="$(cygpath -w "$PWD/app")" APP="$(cygpath -w "$PWD/app")"
           E="$PWD/el/node_modules/electron/dist/$(cat el/node_modules/electron/path.txt)"; X=; [ "$RUNNER_OS" = Linux ] && X='xvfb-run -a'
           cd p; bad=0
           go() { echo "== $*"; timeout 150 $X "$E" --no-sandbox "$1" > out.txt 2>&1; r=$?; grep -vE 'dbus|ERROR:' out.txt | tail -25; echo "RESULT $r $1 $NOTCHIE_PART"; [ $r = 0 ] || bad=1; }
