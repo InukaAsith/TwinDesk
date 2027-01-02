@@ -11,6 +11,8 @@ Everyone who sent code, reported a problem or tested is thanked under their vers
 
 ## Unreleased
 
+- **Fewer Bluetooth scans on Android** while the phone is near and still, on phones that can wake it when it moves (#1027).
+
 ## Released
 
 ## 3.6.6

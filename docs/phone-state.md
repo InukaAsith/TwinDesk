@@ -57,19 +57,28 @@ The phone listens in short looks, filtered to the current token, ended by the th
 
 | State | Next look | Looks an hour | Radio on, 3 s each (the most) | About 1 s each |
 |---|---|---|---|---|
-| Near, nothing changing | 60 s | 60 | 5 % | 1.7 % |
+| Near, settled strong signal, motion sensor armed | 5 min | 12 | 1 % | 0.3 % |
+| Near, settled strong signal, no motion sensor armed | 60 s | 60 | 5 % | 1.7 % |
 | Near, weak signal | 30 s | 120 | 10 % | 3.3 % |
 | Something changing, a few looks at a time | 15 s | | 20 % | 6.7 % |
 | Away for a while | 120 s | 30 | 2.5 % | (always 3 s: nothing ends it) |
 
-At an assumed 10 to 15 mA for the receiver, near and settled comes to 0.2 to 0.8 mA on average, about 0.1 to 0.4 %
-of a 4500 mAh battery in 24 connected hours. **Calculated, not measured on a phone.**
-There is no alarm and no wakelock, and the timers stand still while the phone sleeps. When it wakes, what
-it knew is stale: unknown, so away, until the look that starts at once. Notifications held for less than 20 s by
-that go as usual.
+At an assumed 10 to 15 mA for the receiver, near and settled at 60 s comes to 0.2 to 0.8 mA on average,
+about 0.1 to 0.4 % of a 4500 mAh battery in 24 connected hours. At 5 min it scans one fifth as often.
+**Calculated, not measured on a phone.**
+There is no alarm and no wakelock, and the timers stand still while the phone sleeps. Android's one-shot
+significant motion sensor can wake the phone for a look; then it looks at 15, 30 and 30 s again before settling.
+The sensor doesn't keep the phone awake to finish a scan. Without a finished look, what the phone knew
+goes stale after 100 s from motion, or after 5 min 40 s from the last look if the signal is settled and
+the sensor remains armed without motion. Both include time asleep. When TwinDesk next checks, it counts
+that as away and looks again.
+Notifications held for less than 20 s by that go as usual.
 
 Judging: near at -78 dBm (median of the look), away after two looks in a row under -86 or with nothing heard, so
-leaving is noticed in up to about 75 s. At the desk uses the measured level minus 6 and minus 14.
+leaving is noticed in up to about 75 s when looking every 60 s. With the sensor armed, moving the phone
+prompts a look as soon as Android takes another scan. If the computer moves away and the phone stays put
+(or Android doesn't report motion), it can take about 5 minutes plus the second look, while the timers run.
+At the desk uses the measured level minus 6 and minus 14.
 
 The computer: one helper command and one timer every 5 minutes, and one small message to the phone, while a phone asks.
 
@@ -94,7 +103,8 @@ phone measures. Listening doesn't start anything.
 ### Lock when the phone moves away
 
 General > Security, off (`settings.app.proximityLockAway`), apart from the lock on disconnect and with the same 15 second prompt.
-Only a phone that was near and then measured as `far` or `lost` counts; Bluetooth switched off, or a phone that slept, doesn't.
+Only a phone that was near and then measured as `far` or `lost` counts. Bluetooth switched off or an unknown
+signal doesn't lock it, including when the last look was already stale before the phone moved.
 Any other phone still near keeps the computer unlocked.
 
 ## Contacts backup

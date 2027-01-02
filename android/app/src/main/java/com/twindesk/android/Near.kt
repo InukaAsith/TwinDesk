@@ -9,10 +9,11 @@
 // session). The phone decides and enforces it (Core.onMessage and
 // Core.send ask here); the computer is told, to show it (near.state), and may lock itself (near.lock).
 // Nothing runs unless a switch is on (or the computer asked for its lock) and a session is up. By Bluetooth
-// it looks for a second or three, 15 s apart while something changes, 1 to 2 minutes when nothing does,
+// it looks for a second or three, 15 s apart while something changes, up to 5 minutes when nothing does,
 // for that beacon alone, on its own beside Ble.kt's scan, which this never touches; a session through
-// Bluetooth is read by its own link, with no scan. No alarm, no wakelock: a sleeping phone isn't woken,
-// and what it knew goes stale. What it costs: docs/phone-state.md
+// Bluetooth is read by its own link, with no scan. No alarm, no wakelock: motion can wake the phone,
+// but without a finished look, near goes stale after 100 s from motion or 5 min 40 s while armed.
+// What it costs: docs/phone-state.md
 package com.twindesk.android
 
 import android.annotation.SuppressLint
@@ -27,6 +28,10 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.hardware.Sensor
+import android.hardware.SensorManager
+import android.hardware.TriggerEvent
+import android.hardware.TriggerEventListener
 import android.net.ConnectivityManager
 import android.net.LinkProperties
 import android.net.Network
@@ -143,8 +148,10 @@ class Near(core: Core) : Feature(core) {
             return
         }
         synchronized(this) {
-            levels = NearMeter.levels(meterLevel(id), desk(id))
-            meter.set(levels)
+            val next = NearMeter.levels(meterLevel(id), desk(id))
+            if (next != levels) watchMotion(false)
+            levels = next
+            meter.set(next)
         }
         val beaconWanted = byBeacon(id) && !byLink()
         if (!running) {
@@ -169,7 +176,7 @@ class Near(core: Core) : Feature(core) {
         watchNet(false)
         stopScan()
         measuring = false
-        synchronized(this) { meter.reset() }
+        synchronized(this) { watchMotion(false); meter.reset() }
     }
 
     private val radioWatch = object : BroadcastReceiver() {
@@ -392,6 +399,39 @@ class Near(core: Core) : Feature(core) {
     // While the signal decides something: not on the cable, not in the hour of "I'm at this computer".
     private fun wants() = running && byBeacon(hostId) && !core.link.wired && !here && core.bleOn && core.ble.radioOn && core.ble.allowed()
 
+    private val sensors by lazy { core.ctx.getSystemService(SensorManager::class.java) }
+    private var motion: TriggerEventListener? = null
+
+    // Called with the meter's lock held. Android delivers trigger sensors on the main looper.
+    private fun watchMotion(on: Boolean) {
+        if (on == (motion != null)) return
+        if (!on) {
+            val listener = motion
+            motion = null
+            meter.still = false
+            runCatching { sensors?.cancelTriggerSensor(listener, null) }
+            return
+        }
+        val listener = object : TriggerEventListener() {
+            override fun onTrigger(event: TriggerEvent) {
+                synchronized(this@Near) {
+                    if (motion !== this) return // stopped, or belongs to another session
+                    motion = null // one-shot: Android has already disarmed it
+                    meter.moved(clock())
+                    look()
+                    refresh()
+                }
+            }
+        }
+        if (runCatching {
+            val sensor = sensors?.getDefaultSensor(Sensor.TYPE_SIGNIFICANT_MOTION, true) ?: return
+            sensors?.requestTriggerSensor(listener, sensor) == true
+        }.getOrDefault(false)) {
+            motion = listener
+            meter.still = true
+        }
+    }
+
     // One look now, or as soon as Android takes another scan. endLook plans the next.
     private fun look() {
         main.removeCallbacks(due)
@@ -415,7 +455,11 @@ class Near(core: Core) : Feature(core) {
         core.ble.onRssi = null
         if (!count) return
         val l = synchronized(readings) { readings.toList() }
-        val next = synchronized(this) { meter.look(l, clock()); meter.next() }
+        val next = synchronized(this) {
+            meter.look(l, clock())
+            watchMotion(meter.settled && wants() && !byLink())
+            meter.next()
+        }
         refresh()
         main.postDelayed(due, next)
     }

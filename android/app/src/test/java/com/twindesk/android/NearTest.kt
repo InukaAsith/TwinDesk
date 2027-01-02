@@ -105,6 +105,120 @@ class NearTest {
         assertTrue("back with the next look", m.look(listOf(-60, -60), t + 200_000))
     }
 
+    @Test fun stillNeedsASettledStrongSignal() {
+        val m = room
+        m.still = true
+        m.feed(0, -60)
+        assertEquals(15_000L, m.next())
+        m.feed(15_000, -60, -60)
+        assertEquals(30_000L, m.next())
+        m.feed(75_000, -60)
+        assertEquals(300_000L, m.next())
+        m.feed(375_000, -82)
+        assertEquals(30_000L, m.next())
+    }
+
+    @Test fun motionStartsTheQuickLooksAgain() {
+        val m = room
+        val t = m.feed(0, -60, -60, -60, -60)
+        m.still = true
+        m.moved(t)
+        assertFalse(m.still)
+        m.feed(t + 1_000, -60)
+        assertEquals(15_000L, m.next())
+        m.feed(t + 16_000, -60)
+        assertEquals(30_000L, m.next())
+        m.feed(t + 46_000, -60)
+        assertEquals(30_000L, m.next())
+        m.feed(t + 76_000, -60)
+        assertEquals(60_000L, m.next())
+        m.still = true
+        assertEquals(300_000L, m.next())
+    }
+
+    @Test fun theOldCadenceWithoutAnArmedSensor() {
+        val m = room
+        assertEquals(15_000L, m.next())
+        m.feed(0, -60)
+        assertEquals(15_000L, m.next())
+        m.feed(15_000, -60, -60)
+        assertEquals(30_000L, m.next())
+        m.feed(75_000, -60)
+        assertEquals(60_000L, m.next())
+        m.feed(135_000, -82)
+        assertEquals(30_000L, m.next())
+        m.feed(165_000, 0, 0, 0, 0, 0, 0)
+        assertEquals(60_000L, m.next())
+        m.feed(330_000, 0, 0, 0, 0)
+        assertEquals(120_000L, m.next())
+    }
+
+    @Test fun aStillSignalExpiresIfARefreshIsLateOrTheSensorIsDisarmed() {
+        val m = room
+        val t = m.feed(0, -60, -60, -60, -60)
+        m.still = true
+        assertTrue(m.eval(t + 340_000))
+        assertTrue(m.stale(t + 340_001))
+        m.still = false
+        assertFalse(m.eval(t + 340_001))
+        assertEquals("searching", m.why)
+        val late = room
+        late.feed(0, -60, -60, -60, -60)
+        late.still = true
+        assertFalse(late.eval(t + 340_001))
+        assertEquals("searching", late.why)
+    }
+
+    @Test fun oneBadStillLookIsFollowedSoon() {
+        val m = room
+        val t = m.feed(0, -60, -60, -60, -60)
+        m.still = true
+        m.feed(t + 300_000, 0)
+        assertTrue(m.near)
+        assertEquals(NearMeter.SOON_MS, m.next())
+        m.feed(t + 315_000, 0)
+        assertFalse(m.near)
+        assertEquals("lost", m.why)
+    }
+
+    @Test fun noLookFor100SecondsAfterMotionIsUnknownNotLost() {
+        val m = room
+        val t = m.feed(0, -60, -60, -60, -60) + 240_000
+        m.still = true
+        m.moved(t)
+        assertTrue(m.eval(t + 100_000))
+        assertTrue(m.stale(t + 100_001))
+        assertFalse(m.eval(t + 100_001))
+        assertEquals("searching", m.why)
+    }
+
+    @Test fun leavingAfterBeingStillCanStillLockTheComputer() {
+        val input = NearIn("room", beacon = "on")
+        for ((rssi, why) in listOf(emptyList<Int>() to "lost", listOf(-90, -90, -90) to "far")) {
+            val m = room
+            val t = m.feed(0, -60, -60, -60, -60) + 240_000
+            m.still = true
+            val states = mutableListOf(NearRules.decide(input, m, t))
+            m.moved(t)
+            states += NearRules.decide(input, m, t)
+            m.look(rssi, t + 30_000) // the phone slept after the sensor woke it
+            states += NearRules.decide(input, m, t + 30_000)
+            assertEquals(15_000L, m.next())
+            m.look(rssi, t + 45_000)
+            states += NearRules.decide(input, m, t + 45_000)
+            assertEquals(List(3) { NearOut(true, "signal") } + NearOut(false, why), states)
+        }
+    }
+
+    @Test fun motionDoesNotReviveAStaleSignal() {
+        val m = room
+        val t = m.feed(0, -60, -60, -60, -60) + 340_001
+        m.still = true
+        m.moved(t)
+        assertFalse(m.eval(t))
+        assertEquals("searching", m.why)
+    }
+
     @Test fun theDeskFollowsWhatWasMeasured() {
         assertEquals(-56 to -64, NearMeter.levels("desk", -50))
         assertEquals(-62 to -70, NearMeter.levels("desk", 0))
