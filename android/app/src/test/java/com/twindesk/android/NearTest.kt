@@ -105,6 +105,87 @@ class NearTest {
         assertTrue("back with the next look", m.look(listOf(-60, -60), t + 200_000))
     }
 
+    // ---- the phone lies still (#1027): Near.kt arms the motion sensor after a look that says settled ----
+
+    // An hour of looks at that level, the sensor armed as Near.kt does; moves: it fires whenever it's armed.
+    private fun hour(rssi: Int, moves: Boolean = false, sensor: Boolean = true): Int {
+        val m = room
+        var t = 0L
+        var n = 0
+        while (t < 3_600_000) {
+            m.look(if (rssi == 0) emptyList() else listOf(rssi, rssi, rssi), t); n++
+            m.still = sensor && m.settled
+            t += if (m.still && moves) 5_000 + m.moved(t + 5_000) else m.next()
+        }
+        return n
+    }
+
+    @Test fun aStillPhoneHardlyLooks() {
+        assertTrue("near: ${hour(-60)}", hour(-60) <= 16) // was 63
+        assertTrue("near, weak: ${hour(-82)}", hour(-82) <= 33) // was 121
+        assertTrue("away: ${hour(0)}", hour(0) <= 20) // was 38
+    }
+
+    @Test fun aPhoneCarriedAboutLooksNoMoreThanWithoutTheSensor() {
+        for (r in listOf(-60, -82, 0)) assertTrue("$r: ${hour(r, moves = true)}", hour(r, moves = true) <= hour(r, sensor = false))
+    }
+
+    // Near and still; when the last look was.
+    private fun still(m: NearMeter): Long { val t = m.feed(0, -60, -60, -60, -60); assertTrue(m.settled); m.still = true; assertEquals(NearMeter.STILL_MS, m.next()); return t }
+
+    @Test fun takenAwayAfterLyingStillIsNoticedAsFastAsEver() {
+        for ((rssi, why) in listOf(emptyList<Int>() to "lost", listOf(-95, -95, -95) to "far")) {
+            val m = room
+            val t = still(m) + 240_000
+            val input = NearIn("room", beacon = "on")
+            assertEquals("it looks at once", 0L, m.moved(t))
+            assertTrue("and near holds until then", NearRules.decide(input, m, t).near)
+            m.look(listOf(-62, -62, -62), t) // the first steps
+            assertFalse("not still yet, wherever it's going", m.settled)
+            assertEquals(NearMeter.NEAR_MS, m.next())
+            m.look(rssi, t + 60_000)
+            assertTrue(NearRules.decide(input, m, t + 60_000).near)
+            m.look(rssi, t + 75_000) // measured as gone, never "searching" between: the computer locks itself
+            assertEquals(NearOut(false, why), NearRules.decide(input, m, t + 75_000))
+        }
+    }
+
+    @Test fun aMotionRightAfterALookWaitsItsTurn() {
+        val m = room
+        val t = still(m)
+        assertEquals(50_000L, m.moved(t + 10_000))
+        assertTrue(m.eval(t + 60_000))
+        m.look(listOf(-60, -60, -60), t + 60_000)
+        assertFalse(m.settled)
+        m.look(listOf(-60, -60, -60), t + 120_000)
+        assertTrue("two looks later it's still again", m.settled)
+    }
+
+    @Test fun aStillPhoneThatSleptIsUnknownNotLost() {
+        val m = room
+        val t = still(m)
+        assertTrue(m.eval(t + 340_000))
+        assertFalse(m.eval(t + 340_001)); assertEquals("searching", m.why)
+        val late = room
+        val u = still(late)
+        late.moved(u + 400_000)
+        assertFalse("a motion doesn't bring back what's too old", late.eval(u + 400_000)); assertEquals("searching", late.why)
+        val moved = room
+        val v = still(moved)
+        moved.moved(v + 240_000)
+        assertTrue(moved.eval(v + 280_000))
+        assertFalse("moved, and no look since", moved.eval(v + 280_001)); assertEquals("searching", moved.why)
+    }
+
+    @Test fun oneBadLookWhileStillIsFollowedSoon() {
+        val m = room
+        val t = still(m) + 300_000
+        m.look(emptyList(), t)
+        assertFalse(m.settled)
+        assertEquals(NearMeter.SOON_MS, m.next())
+        assertTrue(m.near)
+    }
+
     @Test fun theDeskFollowsWhatWasMeasured() {
         assertEquals(-56 to -64, NearMeter.levels("desk", -50))
         assertEquals(-62 to -70, NearMeter.levels("desk", 0))

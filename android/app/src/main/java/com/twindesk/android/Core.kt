@@ -30,6 +30,11 @@ internal fun lateResumeDue(now: Long, resumeUntil: Long, lateTried: Long, busy: 
 // none, or a computer that stays near and fails would be dialed without a break.
 internal fun lateResumeWindow(onNet: Boolean) = if (onNet) Proto.PHONE_GRACE_MS else 0L
 
+// How long after a failed try to return to a computer the next one is (Core.returnTick): twice as long each
+// time, to half a minute. Nobody looking (the screen off) and the computer not seen on the network: to four
+// minutes, or a phone away from home dialed it all day. A change of network starts over.
+internal fun returnWait(failures: Int, slow: Boolean) = if (failures <= 0) 0L else 1000L shl failures.coerceAtMost(if (slow) 8 else 5)
+
 abstract class Feature(val core: Core) {
     open fun onWelcome(host: Host) {}
     open fun onClosed() {}
@@ -86,6 +91,7 @@ class Core private constructor(val ctx: Context) : Link.Events {
     @Volatile private var returnGeneration = 0
     @Volatile private var returnAfter = 0L
     private var returnFailures = 0
+    private var returnFailed = 0L // when, by elapsedRealtime
 
     val sync = PairSync(this)
     val clip = Clip(this)
@@ -203,6 +209,12 @@ class Core private constructor(val ctx: Context) : Link.Events {
                 MainActivity.shown
         }
         nearSlot.start()
+        // Another network (home again): a return that had slowed down starts over. Android tells, nothing asks.
+        runCatching {
+            ctx.getSystemService(android.net.ConnectivityManager::class.java).registerDefaultNetworkCallback(object : android.net.ConnectivityManager.NetworkCallback() {
+                override fun onAvailable(n: android.net.Network) { bg.execute { runCatching { if (returnHost() != null) returnNow() } } }
+            })
+        }
         // The screen came on or the phone was unlocked: look at the session now (a dead one is found
         // within seconds instead of at the next quiet ping).
         runCatching {
@@ -240,7 +252,7 @@ class Core private constructor(val ctx: Context) : Link.Events {
         bank.opened() // Banking apps: Restore when TwinDesk opens
         phoneDrive.opened()
         link.wake()
-        if (returnHost() != null) { returnAfter = 0L; returnTick(); return }
+        if (returnHost() != null) { returnNow(); return }
         val h = resumeLater ?: return
         resumeLater = null
         if (link.connected || link.state == "connecting" || link.pair != null || peer.connected) return
@@ -254,8 +266,9 @@ class Core private constructor(val ctx: Context) : Link.Events {
     fun near() {
         if (bank.pending) return // a banking app is open: connecting would turn debugging back on under it
         link.wake()
-        if (returnHost() != null) { returnAfter = 0L; returnTick() }
+        if (returnHost() != null) returnNow()
     }
+    @Synchronized private fun returnNow() { returnAfter = 0L; returnFailures = 0; returnTick() }
     private fun inBackground() = !reconnectBg && !MainActivity.shown
 
     // Every 2 s: Bluetooth scans while it may be needed (not connected, or connected through it),
@@ -654,8 +667,8 @@ class Core private constructor(val ctx: Context) : Link.Events {
         if (returnHost()?.id == host.id) {
             if (link.state == "failed" || code in setOf("local", "reclaim", "bad_message", Proto.E.VERSION_MISMATCH, Proto.E.RELEASED, Proto.E.REPLACED, Proto.E.BAD_TOKEN)) stopReturn()
             else {
-                returnFailures = (returnFailures + 1).coerceAtMost(5)
-                returnAfter = System.currentTimeMillis() + (1000L shl returnFailures)
+                returnFailures = (returnFailures + 1).coerceAtMost(8)
+                returnFailed = android.os.SystemClock.elapsedRealtime()
             }
             return
         }
@@ -702,6 +715,9 @@ class Core private constructor(val ctx: Context) : Link.Events {
         val now = System.currentTimeMillis()
         if (now < returnAfter) return
         val seen = discovery.found[h.id]
+        val since = android.os.SystemClock.elapsedRealtime() - returnFailed
+        if (since < returnWait(returnFailures, slow = false)) return
+        if (since < returnWait(returnFailures, slow = true) && seen == null && ctx.getSystemService(android.os.PowerManager::class.java)?.isInteractive == false) return
         if (seen != null && (seen.os !in RETURN_OS || !seen.rc)) return
         val gen = returnGeneration
         returnAfter = now + 5000L

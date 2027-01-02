@@ -43,6 +43,7 @@ import org.json.JSONObject
 
 class DevCtl(core: Core) : Feature(core) {
     companion object {
+        private const val TOP_MS = 10 * 60_000L
         const val DO = "dev.do"
         const val STATE = "dev.state"
         private const val RING_MS = 120_000L
@@ -344,7 +345,15 @@ class DevCtl(core: Core) : Feature(core) {
     }
 
     // The most used apps of the last week, with Usage access (wireless debugging grants it).
+    // Looked up at most every TOP_MS: a week of Android's records, and this is asked at each volume step.
+    private var topAt = 0L
+    private var topWas: List<String>? = null
     private fun top(): List<String>? {
+        val now = android.os.SystemClock.elapsedRealtime()
+        if (topWas == null || now - topAt >= TOP_MS) { topWas = lookTop(); topAt = now }
+        return topWas
+    }
+    private fun lookTop(): List<String>? {
         val ops = ctx.getSystemService(AppOpsManager::class.java)
         @Suppress("DEPRECATION")
         val mode = runCatching { ops.checkOpNoThrow(AppOpsManager.OPSTR_GET_USAGE_STATS, Process.myUid(), ctx.packageName) }.getOrDefault(AppOpsManager.MODE_IGNORED)
@@ -375,7 +384,12 @@ class DevCtl(core: Core) : Feature(core) {
         override fun onTorchModeChanged(cameraId: String, enabled: Boolean) { torchOn = enabled; later(100) }
     }
     private val poll = object : Runnable {
-        override fun run() { later(0); main.postDelayed(this, 60_000) } // volume and the most used apps
+        // The signal, storage, the most used apps: what nothing tells of. Not with the screen off: the phone
+        // can sleep, and the session stays quiet.
+        override fun run() {
+            if (ctx.getSystemService(PowerManager::class.java)?.isInteractive != false) later(0)
+            main.postDelayed(this, 60_000)
+        }
     }
 
     private fun watch(on: Boolean) = main.post {
