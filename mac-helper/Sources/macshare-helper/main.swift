@@ -268,6 +268,9 @@ func handle(_ line: String) {
   case "deckDragWatch": // for plugins: a window held by its title bar (WindowDrag.swift)
     WindowDrag.set(on: (msg["on"] as? Bool) ?? false)
     reply(id)
+  case "padEdges": // for plugins: a finger along the trackpad's edge (PadEdges.swift)
+    let edges = (msg["edges"] as? String) ?? "", size = (msg["size"] as? NSNumber)?.doubleValue ?? 0.06
+    DispatchQueue.global(qos: .userInitiated).async { reply(id, PadEdges.set(edges, size)) }
   case "notifWatch":
     NotifWatch.shared.set(on: (msg["on"] as? Bool) ?? false)
     reply(id, ["readable": NotifWatch.shared.readable()])
@@ -411,7 +414,7 @@ func handle(_ line: String) {
       case .failure(let e): replyError(id, e.message)
       }
     }
-  case "deckAudio", "deckAudioDefault", "deckVolume", "deckBt", "deckBtRadio", "deckBtConnect", "deckBright", "deckBrightSet",
+  case "deckAudio", "deckAudioDefault", "deckVolume", "deckBt", "deckBtRadio", "deckBtConnect", "deckBright", "deckBrightSet", "deckKeyLight", "deckKeyLightSet",
        "deckWins", "deckWinFrame", "deckWinOp", "deckSys", "deckState": // the Deck (Deck.swift)
     Deck.handle(cmd, msg, id)
   case "touchCan", "touchCreate", "touchWrap", "touchSign", "touchDelete": // Biometric unlock from this Mac (Unlock.swift)

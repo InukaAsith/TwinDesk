@@ -3,6 +3,9 @@
   if (typeof module === 'object' && module.exports) module.exports = messages;
   else (root.TwinDeskLanguages = root.TwinDeskLanguages || {})["he"] = messages;
 })(typeof globalThis !== 'undefined' ? globalThis : this, {
+  "Use the edges of this computer’s trackpad as sliders": "להשתמש בקצוות משטח המגע של המחשב הזה כמחוונים",
+  "No trackpad found": "לא נמצא משטח מגע",
+  "TwinDesk can’t read the touchpad yet. Allow mouse and keyboard access in Settings.": "TwinDesk עדיין לא יכול לקרוא את משטח המגע. אפשרו גישה לעכבר ולמקלדת בהגדרות.",
   "screen to screen": "ממסך למסך",
   "lower latency than the leading alternative": "פחות השהיה מהחלופה המובילה",
   "1080p at 60 fps, measured on a stable test network.": "1080p ב‑60 fps, נמדד ברשת בדיקה יציבה.",

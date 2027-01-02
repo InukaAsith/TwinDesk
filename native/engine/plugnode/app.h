@@ -977,6 +977,7 @@ const CAPS = {
   crossing: (S, h) => (S.made.crossing ||= new (require('./crossanim.js').CrossAnim)(S)).api(h),
   flick: (S, h) => flick(S, h),
   screen: (S, h) => (S.made.screen ||= new (require('./plugin-screen.js').PluginScreen)(S)).api(h),
+  trackpad: (S, h) => require('./plugin-trackpad.js').api(S, h),
   input: (S, h) => (S.made.input ||= new (require('./plugin-input.js').PluginInput)(S)).api(h),
   phonewindow: (S, h) => (S.made.pw ||= new (require('./plugin-phonewindow.js').PhoneWindows)(S)).api(h),
 };
@@ -1268,6 +1269,10 @@ function api(S) {
     list: async () => (((await sys().bright()) || {}).displays || []).map((d) => ({ id: String(d.id), name: str(d.name, 200), level: d.level, internal: !!d.internal })),
     set: async (v, id) => { await sys().setBright(id === undefined ? '' : String(id), level(v)); return true; },
   };
+  const keyboard = {
+    get: async () => { const k = (await sys().keyLight()) || {}; return Number.isFinite(k.level) ? { level: k.level } : null; },
+    set: async (v) => { await sys().setKeyLight(level(v)); return true; },
+  };
   const bluetooth = {
     get: async () => { const b = (await sys().bt()) || {}; return { on: !!b.radio, devices: (b.devices || []).map((d) => ({ id: String(d.id), name: str(d.name, 200), connected: !!d.connected, audio: !!d.audio })) }; },
     set: async (on) => { await sys().btRadio(on === true); return true; },
@@ -1332,13 +1337,13 @@ function api(S) {
   };
   const can = () => {
     const c = sys().caps();
-    return { sound: !!c.audio, mixer: !!c.mixer, media: true, brightness: !!c.bright, bluetooth: !!c.bt, windows: !!c.windows, apps: true, share: mac || win };
+    return { sound: !!c.audio, mixer: !!c.mixer, media: true, brightness: !!c.bright, keyboard: mac || (!win && !!c.bright), bluetooth: !!c.bt, windows: !!c.windows, apps: true, share: mac || win };
   };
   const state = async () => {
     const st = (await sys().state()) || {}, p = sys().perf(st);
     return { dark: !!st.dark, cpu: p.cpu, memory: p.ram, temp: Number.isFinite(p.temp) ? p.temp : null };
   };
-  return { can, sound, mixer, media, brightness, bluetooth, windows, apps, share, state };
+  return { can, sound, mixer, media, brightness, keyboard, bluetooth, windows, apps, share, state };
 }
 module.exports = { api };
 )js"},
@@ -1758,6 +1763,49 @@ class PluginInput {
   }
 }
 module.exports = { PluginInput, ownWindows, codesOf };
+)js"},
+    {"plugin-trackpad", R"js('use strict';
+const EDGES = ['left', 'right', 'top', 'bottom'];
+const SIZE = [0.02, 0.2];
+function api(S, h) {
+  const on = new Set(); // {edges, size, fn}
+  let off = null, pads = 0, denied = false;
+  const ask = async () => {
+    const edges = EDGES.filter((e) => [...on].some((x) => x.edges.includes(e)));
+    const r = await S.d.padEdges({ edges, size: Math.max(0, ...[...on].map((x) => x.size)) });
+    pads = (r && r.pads) || 0;
+    denied = !!(r && r.denied);
+  };
+  const quietly = () => ask().catch(() => {});
+  const heard = (name, m) => {
+    if (name !== 'padEdge' || !m || !EDGES.includes(m.edge)) return;
+    const n = (v) => (Number.isFinite(v) ? v : 0);
+    for (const x of [...on]) if (x.edges.includes(m.edge)) h.safe(x.fn, { at: m.at, edge: m.edge, by: n(m.by), pos: n(m.pos) });
+  };
+  const listen = () => {
+    const { helper } = S.d;
+    if (off || !helper) return;
+    helper.on('event', heard);
+    helper.on('ready', quietly); // a helper that started again knows nothing of it
+    off = () => { helper.removeListener('event', heard); helper.removeListener('ready', quietly); off = null; };
+  };
+  const why = () => (pads ? '' : denied ? S.t('TwinDesk can’t read the touchpad yet. Allow mouse and keyboard access in Settings.') : S.t('No trackpad found'));
+  return {
+    edges: (o, fn) => {
+      const edges = EDGES.filter((e) => o && Array.isArray(o.edges) && o.edges.includes(e));
+      if (!edges.length || typeof fn !== 'function') throw new Error('{edges: left, right, top or bottom}, and a function');
+      const x = { edges, size: Math.min(SIZE[1], Math.max(SIZE[0], Number.isFinite(o.size) ? o.size : 0.06)), fn };
+      on.add(x);
+      listen();
+      quietly();
+      const stop = () => { if (!on.delete(x)) return; if (!on.size && off) off(); quietly(); };
+      h.onStop(stop);
+      return stop;
+    },
+    info: async () => { await ask(); return { here: pads > 0, why: why() }; },
+  };
+}
+module.exports = { api };
 )js"},
     {"plugin-phonewindow", R"js('use strict';
 const fs = require('fs');
@@ -2515,6 +2563,7 @@ const CAPS = {
   flick: { label: 'Change the animation shown when files are dragged or flicked to another device, with their names and small pictures', since: '3.6.0' },
   screen: { label: 'See this computer’s screen, once you allow it', since: '3.5.0', ask: true }, // ask: nothing of it before the person says yes
   input: { label: 'Use this computer’s mouse and keyboard, once you allow it', since: '3.5.2', ask: true },
+  trackpad: { label: 'Use the edges of this computer’s trackpad as sliders', since: '4.0.0' },
   net: { label: 'Access the local network or the internet', listed: true },
   exec: { label: 'Run programs on this computer', listed: true },
 };
@@ -2708,12 +2757,12 @@ const from = (range) => { const m = />=(\d+(?:\.\d+){0,2})/.exec(String(range ||
 const LABELS = { mac: 'Mac', win: 'Windows', linux: 'Linux' };
 function fit(m, system, version) {
   if (!m.platforms.includes(system)) return { ok: false, why: `Not made for ${LABELS[system] || system}` };
-  if (m.twindesk && !satisfies(version, m.twindesk)) return { ok: false, why: from(m.twindesk) && !satisfies(version, `>=${from(m.twindesk)}`) ? `Requires TwinDesk ${from(m.twindesk)} or later` : 'Not made for this version of TwinDesk' };
+)js"},
+    {"plugin-model", R"js(  if (m.twindesk && !satisfies(version, m.twindesk)) return { ok: false, why: from(m.twindesk) && !satisfies(version, `>=${from(m.twindesk)}`) ? `Requires TwinDesk ${from(m.twindesk)} or later` : 'Not made for this version of TwinDesk' };
   return { ok: true, why: '' };
 }
 function value(d, v) {
-)js"},
-    {"plugin-model", R"js(  if (d.type === 'bool') return typeof v === 'boolean' ? v : d.default;
+  if (d.type === 'bool') return typeof v === 'boolean' ? v : d.default;
   if (d.type === 'text') return typeof v === 'string' ? v.slice(0, d.max) : d.default;
   if (d.type === 'number') return v !== '' && v !== null && Number.isFinite(Number(v)) ? Math.min(d.max, Math.max(d.min, Number(v))) : d.default;
   if (d.type === 'color') return colorOf(d.options, v) || d.default;

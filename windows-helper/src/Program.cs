@@ -510,6 +510,7 @@ namespace MacShare
                     case "sysWatch": // plugins' events, told by Windows (SysWatch.cs)
                         SysWatch.Set(Json.Str(c, "who", ""), Json.Bool(c, "on", false), Emit);
                         break;
+                    case "padEdges": PadEdges.Set(Json.Str(c, "edges", ""), Json.Num(c, "size", 0.06), c); break; // for plugins: a finger along the touchpad's edge (PadEdges.cs)
                     // The Deck (DeckSys.cs): sound devices, Bluetooth, brightness, windows, lock and sleep, apps
                     case "deckAudio": case "deckAudioDefault": case "deckVolume": case "deckBt": case "deckBtRadio": case "deckBtConnect":
                     case "deckBright": case "deckBrightSet": case "deckWinFront": case "deckMinWins": case "deckDesks": case "deckDeskMove": case "deckDragWatch": case "deckWinFrame": case "deckWinOp": case "deckSys":

@@ -3,6 +3,9 @@
   if (typeof module === 'object' && module.exports) module.exports = messages;
   else (root.TwinDeskLanguages = root.TwinDeskLanguages || {})["ko"] = messages;
 })(typeof globalThis !== 'undefined' ? globalThis : this, {
+  "Use the edges of this computer’s trackpad as sliders": "이 컴퓨터의 트랙패드 가장자리를 슬라이더로 사용합니다",
+  "No trackpad found": "트랙패드를 찾을 수 없습니다",
+  "TwinDesk can’t read the touchpad yet. Allow mouse and keyboard access in Settings.": "TwinDesk가 아직 터치패드를 읽을 수 없습니다. 설정에서 마우스와 키보드 접근을 허용하세요.",
   "screen to screen": "화면에서 화면까지",
   "lower latency than the leading alternative": "대표적인 대안보다 낮은 지연",
   "1080p at 60 fps, measured on a stable test network.": "1080p 60fps, 안정적인 테스트 네트워크에서 측정.",

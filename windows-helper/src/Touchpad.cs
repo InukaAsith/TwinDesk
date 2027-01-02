@@ -173,6 +173,7 @@ namespace MacShare
         DateTime lastZoom;
         double zoomAcc;
         public bool Active;        // Capture: we are capturing and gestures are on
+        public bool Driving;       // Capture: another computer has the mouse now
 
         static void Centroid(List<Contact> c, out double x, out double y)
         {
@@ -191,6 +192,7 @@ namespace MacShare
         void Frame(List<Contact> c)
         {
             int n = c.Count;
+            if (PadEdges.Watching) PadEdges.Frame(n, n > 0 ? c[0].Id : 0, n > 0 ? c[0].X : 0, n > 0 ? c[0].Y : 0, Driving);
             DateTime now = DateTime.UtcNow;
             if (n == 0)
             {

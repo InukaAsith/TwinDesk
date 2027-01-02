@@ -16,7 +16,8 @@
 //                   openApp {id, app, name}    openScreen {id}    phoneInput {win, m}    hubPhone* → the one the pages are on    asked {id}
 //                   pageLoading* {win}    pageSend {win, m}    pageRun {win, world, code, url}    pageCss {win, css} → key    pageCssOff {win, key}
 //   notifications   notifs* → history    takes* {id} → bool    notifPicture* {id} → data:    notifAct {id, i}    notifDismiss {id}
-//   this computer   helper {cmd, args, ms}    helperSend {cmd, args}    clipText → text    clipPut {text}    clipPicture {b64: png}    clipSecret → concealed?    share {paths}
+//   this computer   padEdges* {edges: [left | right | top | bottom], size} → {pads, denied}; none: off. Done here, over helper
+//                   helper {cmd, args, ms}    helperSend {cmd, args}    clipText → text    clipPut {text}    clipPicture {b64: png}    clipSecret → concealed?    share {paths}
 //                   screens* → [{id, label, bounds, scaleFactor, primary}]    pointer* → {x, y}    dip* {p, to: dip | screen} → {x, y}    idle* → {seconds, locked?}
 //                   keyTaken* {a}    key* {a, on} → bool: Electron's accelerator (pressed: pressed(a))
 //                   pictureOf* {src} → [w, h]    picture* {src: {file} | {b64} | {shot}, steps: [{size: [w, h]} | {crop: [x, y, w, h]}], type: jpeg | png | raw (BGRA), q} → base64
@@ -55,12 +56,14 @@ public:
 
 private:
   void pass(const std::string &id, const std::string &what, const Json &args, const Reply &r);
+  void edges(const std::string &id, const Reply &r);
 
   PluginHost &host_;
   const Hooks h_;
   std::map<std::string, Fn> rest_;
   std::map<std::string, std::string> keys_; // accelerator → whose
   std::map<std::string, std::set<bool>> scenes_; // plugin → drags or flicks it draws
+  std::map<std::string, Json> pads_; // plugin → the trackpad edges it listens to: {edges, size}
   std::string anim_; // whose crossing animation it is
 };
 

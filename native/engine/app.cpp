@@ -2973,7 +2973,7 @@ private:
     h.disk = &box_->disk(), h.web = &web_->hub();
     h.decks = [this] { return deckHere_ ? &deckHere_->decks : nullptr; };
     if (deckHere_) h.sys = &deckHere_->sys();
-    h.gives = {"phone", "phonewindow", "shortcuts", "screen", "input", "crossing"};
+    h.gives = {"phone", "phonewindow", "shortcuts", "screen", "input", "crossing", "trackpad"};
     if (flick_) h.gives.push_back("flick");
     h.answers = [this](plug::PluginApp &a) { answers(a); };
     h.flash = !kWin && !kMac; // their helpers draw

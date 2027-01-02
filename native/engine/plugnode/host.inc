@@ -191,6 +191,7 @@ module.exports = (io) => {
     devctl: { byId: { get: ctl }, local: { _readBattery: () => ask('battery') } },
     kvm, files: { unit: sends, tx }, drop: speaks({ batch: 'batch' }),
     get helper() { return app().helper ? helper : null; },
+    padEdges: (o) => put('padEdges', o),
     api: { get layout() { return app().layout ? api('layout') : undefined; }, control: { pair: api('pair'), audio: api('audio'), kvm: api('kvm') } },
     goTab: (id) => tell('goTab', { id }), shelf: (o) => tell('shelf', o), clipboard: () => el.clipboard,
     get flash() { return app().flash ? () => ({ why: () => now('flashWhy') || '', setAnim: (anim) => tell('crossAnim', { anim }), play: (o) => tell('flashPlay', o) }) : undefined; },
@@ -280,7 +281,7 @@ module.exports = (io) => {
 
   // ---- the Deck's way into this computer ---- (engine deck.h)
   const D = { // shared/deck-sys.js → DeckSys
-    volume: (o) => o, setDefault: (id, input) => ({ id, input }), mixSet: (o) => o, btRadio: (on) => ({ on }), btConnect: (id, on) => ({ id, on }), setBright: (id, level) => ({ id, level }), frame: (wid, r) => ({ wid, ...r }),
+    volume: (o) => o, setDefault: (id, input) => ({ id, input }), mixSet: (o) => o, btRadio: (on) => ({ on }), btConnect: (id, on) => ({ id, on }), setBright: (id, level) => ({ id, level }), keyLight: 0, setKeyLight: (level) => ({ level }), frame: (wid, r) => ({ wid, ...r }),
     deskGo: (id) => ({ id }), deskMove: (wid, id) => ({ wid, id }), winOp: (wid, op) => ({ wid, op }), openApp: (id) => ({ id }), sys: (what) => ({ what }), audio: 0, mix: 0, bt: 0, bright: 0, wins: 0, desks: 0, state: 0, apps: 0,
   };
   const sys = { caps: () => one('deckCaps') || {}, displays: () => now('deckDisplays') || [], perf: (st) => now('deckPerf', { st }) || {} };
@@ -340,7 +341,7 @@ module.exports = (io) => {
     return phone;
   };
 
-  const V2 = { actions: 'actions', events: 'events', phone: 'phone', control: 'control', confirm: 'confirm', shortcuts: 'shortcuts', window: 'window', phonewindow: 'phoneWindow', crossing: 'crossing', flick: 'flick', computer: 'computer', screen: 'screen', input: 'input' };
+  const V2 = { actions: 'actions', events: 'events', phone: 'phone', control: 'control', confirm: 'confirm', shortcuts: 'shortcuts', window: 'window', phonewindow: 'phoneWindow', crossing: 'crossing', flick: 'flick', computer: 'computer', screen: 'screen', input: 'input', trackpad: 'trackpad' };
   let shown = null;
   return {
     own: OWN, event, changed, V2, electron: () => (shown ||= electron()),

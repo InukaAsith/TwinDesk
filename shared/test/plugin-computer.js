@@ -17,6 +17,8 @@ function made(system, extra = {}) {
   const net = { mesh: !!extra.mesh, ids: () => ['pc2', 'ph'], info: (id) => ({ name: id, os: id === 'ph' ? 'android' : 'windows' }), on() {}, onUp() {}, onDown() {}, send: () => true };
   const calls = {};
   for (const n of ['openMonitor', 'remoteScreen', 'setActivePeer', 'selectPeer', 'rezumeDo'].filter((x) => !(extra.without || []).includes(x))) calls[n] = (...a) => did.push([n, ...a]);
+  let light = 0.4;
+  const pad = []; // what the helper would watch
   const S = new PluginServices({
     system, net: () => net, log() {}, windows: () => ({}), electron: { powerMonitor: new EventEmitter(), nativeImage: {} },
     deckSys: {
@@ -24,13 +26,14 @@ function made(system, extra = {}) {
       audio: async () => ({ volume: 0.5, muted: false, micVolume: 1, outputs: [{ id: 'a', name: 'Speakers', on: true }], inputs: [] }),
       volume: async (v) => did.push(['volume', v]), setDefault: async (id, i) => did.push(['default', id, i]),
       mix: async () => [{ name: 'Player', level: 1, muted: false, id: 9 }], mixSet: async (o) => did.push(['mix', o]),
+      keyLight: async () => (system === 'mac' ? { level: light } : { level: null }), setKeyLight: async (v) => { light = v; },
       wins: async () => ({ windows: [{ wid: 1, app: 'A', title: 't', x: 0, y: 0, w: 5, h: 6 }], minimized: [{ wid: 2, app: 'B' }], front: 1 }), winOp: async (...a) => did.push(['win', ...a]), frame: async (id, r) => did.push(['frame', id, r]), displays: () => [{ id: '1', x: 0, y: 0, w: 1000, h: 800 }, { id: '2', x: 1000, y: 0, w: 2000, h: 1000 }],
       apps: async () => [{ id: 'x', name: 'X', icon: 'data:,' }], state: async () => ({ dark: true }), perf: () => ({ cpu: 0.1, ram: 0.2 }),
     },
-    deps: () => ({ settings, t: (s) => s, helper, actions: { ...calls }, state: () => extra.state || {}, files: extra.files }),
+    deps: () => ({ settings, t: (s) => s, helper, padEdges: async (o) => { pad.push(o); return extra.pads || { pads: 1, denied: false }; }, actions: { ...calls }, state: () => extra.state || {}, files: extra.files }),
   });
   const h = { id: 'p', m: { name: 'P' }, safe: (fn, ...a) => fn(...a), onStop() {}, alive: () => true };
-  return { S, helper, did, c: S.v2('computer', h), events: S.v2('events', h), control: S.v2('control', h) };
+  return { S, helper, did, pad, trackpad: S.v2('trackpad', h), c: S.v2('computer', h), events: S.v2('events', h), control: S.v2('control', h) };
 }
 
 (async () => {
@@ -40,7 +43,7 @@ function made(system, extra = {}) {
 
   const { S, helper, did, c, events, control } = made('win');
   assert.deepStrictEqual(helper.asked, [], 'making it asks nothing');
-  assert.deepStrictEqual(c.can(), { sound: true, mixer: true, media: true, brightness: true, bluetooth: false, windows: true, apps: true, share: true });
+  assert.deepStrictEqual(c.can(), { sound: true, mixer: true, media: true, brightness: true, keyboard: false, bluetooth: false, windows: true, apps: true, share: true });
 
   // ---- sound ----
   assert.deepStrictEqual(await c.sound.get(), { level: 0.5, muted: false, mic: { level: 1, muted: false }, outputs: [{ id: 'a', name: 'Speakers', on: true }], inputs: [] });
@@ -202,6 +205,31 @@ function made(system, extra = {}) {
   const { _parse } = require('../mpris.js');
   const out = "({'Metadata': <{'mpris:trackid': <objectpath '/org/mpris/1'>, 'mpris:length': <int64 200000000>, 'mpris:artUrl': <'file:///tmp/a.png'>, 'xesam:title': <'S'>}>},)";
   assert.deepStrictEqual([_parse.num(out, 'mpris:length'), _parse.field(out, 'mpris:artUrl'), _parse.field(out, 'mpris:trackid')], [200000000, 'file:///tmp/a.png', '/org/mpris/1']);
+
+  // ---- the light under the keys ----
+  const keys = made('mac').c;
+  assert.ok(keys.can().keyboard && !made('win').c.can().keyboard);
+  await keys.keyboard.set(0.8);
+  assert.deepStrictEqual(await keys.keyboard.get(), { level: 0.8 });
+  assert.strictEqual(await made('linux').c.keyboard.get(), null, 'no keyboard light here');
+
+  // ---- the trackpad's edges: watched only while someone listens ----
+  const t = made('mac'), moves = [], tops = [];
+  assert.deepStrictEqual(t.pad, []);
+  const halt = t.trackpad.edges({ edges: ['right', 'nope', 'left'], size: 0.05 }, (e) => moves.push(e)), offTop = t.trackpad.edges({ edges: ['top'], size: 9 }, (e) => tops.push(e.at));
+  assert.deepStrictEqual(t.pad.at(-1), { edges: ['left', 'right', 'top'], size: 0.2 });
+  t.helper.emit('event', 'padEdge', { at: 'move', edge: 'left', by: 0.25, pos: 0.5, more: 1 });
+  t.helper.emit('event', 'padEdge', { at: 'move', edge: 'bottom', by: 0.25, pos: 0.5 });
+  t.helper.emit('event', 'padEdge', { at: 'end', edge: 'top', by: 0.1, pos: 0.5 });
+  assert.deepStrictEqual([moves, tops], [[{ at: 'move', edge: 'left', by: 0.25, pos: 0.5 }], ['end']]);
+  t.helper.emit('ready');
+  assert.strictEqual(t.pad.length, 3, 'a helper that started again is asked again');
+  halt(); halt(); offTop();
+  assert.deepStrictEqual(t.pad.at(-1), { edges: [], size: 0 });
+  assert.strictEqual(t.helper.listenerCount('event'), 0);
+  assert.deepStrictEqual(await t.trackpad.info(), { here: true, why: '' });
+  assert.match((await made('linux', { pads: { pads: 0, denied: true } }).trackpad.info()).why, /read the touchpad/);
+  assert.throws(() => t.trackpad.edges({ edges: [] }, () => {}));
 
   await wait(5);
   S.stop();
