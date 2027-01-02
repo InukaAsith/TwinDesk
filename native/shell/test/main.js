@@ -484,7 +484,7 @@ const tests = {
     if (!px) { console.log('no pictures of the screen here'); wire.send('win.gone', { id }); return; }
     if (process.env.CI) console.log(`SEEN drawn ${fs.readFileSync(f).toString('base64')}`);
     const wrong = [], is = (what, x, y, c) => { const g = px(x, y); if (!g.every((v, i) => Math.abs(v - c[i]) < 42)) wrong.push(`${what}: ${g}, not ${c}`); }; // (a Mac's screen has colours of its own)
-    is('a box', 380, 100, [16, 32, 64]); is('half seen', 40, 40, [8, 143, 32]); is('a line of colours', 84, 40, [230, 0, 25]); is('its end', 116, 40, [25, 0, 230]); is('from the middle', 160, 40, [250, 250, 250]);
+    is('a box', 380, 100, [16, 32, 64]); is('its own corners, none of the system’s', 2, 2, [16, 32, 64]); is('half seen', 40, 40, [8, 143, 32]); is('a line of colours', 84, 40, [230, 0, 25]); is('its end', 116, 40, [25, 0, 230]); is('from the middle', 160, 40, [250, 250, 250]);
     is('clipped', 210, 40, [255, 255, 0]); is('cut off', 230, 40, [16, 32, 64]); is('arcs and curves', 280, 40, [255, 0, 255]); is('a picture', 320, 40, [255, 0, 0]); is('its corner', 302, 22, [16, 32, 64]); is('dashes', 184, 100, [255, 255, 255]); is('between them', 192, 100, [16, 32, 64]);
     let n = 0, beyond = 0; for (let y = 90; y < 110; y++) for (let x = 20; x < 175; x++) if (px(x, y)[0] > 150) x < 142 ? n++ : beyond++;
     if (n < 80 || beyond) wrong.push(`text: ${n} dots, ${beyond} beside it`);
