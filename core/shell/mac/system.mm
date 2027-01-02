@@ -774,7 +774,11 @@ struct System::Data {
       i = [[NSImage alloc] initWithContentsOfFile:f];
       NSString *two = [[f.stringByDeletingPathExtension stringByAppendingString:@"@2x"] stringByAppendingPathExtension:f.pathExtension];
       if (NSImageRep *r = i ? [NSBitmapImageRep imageRepWithContentsOfFile:two] : nil) r.size = i.size, [i addRepresentation:r];
-    } else i = picture(m["icon"].s());
+    } else if (const Image one = decoded(un64(m["icon"].s()))) {
+      NSBitmapImageRep *r = [[NSBitmapImageRep alloc] initWithCGImage:one.v];
+      i = [[NSImage alloc] initWithSize:r.size]; // picture()'s snapshot can win over the 2x one
+      [i addRepresentation:r];
+    }
     if (const Image two = decoded(un64(m["icon2"].s())); i && two) {
       NSBitmapImageRep *r = [[NSBitmapImageRep alloc] initWithCGImage:two.v];
       r.size = i.size;

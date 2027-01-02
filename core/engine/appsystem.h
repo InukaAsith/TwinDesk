@@ -49,6 +49,7 @@ public:
   static std::function<std::string()> canRun(const std::string &helper);
 
 private:
+  Json trayIcon();
   void icon();
   void bar(const Json &menu);
   void playing(const Json &view);
