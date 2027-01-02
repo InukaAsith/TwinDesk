@@ -1,4 +1,4 @@
-name: Windows, the installed window
+name: The installed window
 
 # A published installer, put in over an older one as people do: does its window show its page? Its picture and logs are in the job's log.
 on:
@@ -6,12 +6,14 @@ on:
     inputs:
       tag: { description: The release, required: true, default: v4.0.0 }
       old: { description: The one before, required: true, default: v3.6.5 }
+      what: { description: Which system, type: choice, options: [all, windows, mac], default: all }
 
 permissions:
   contents: write # drafts too
 
 jobs:
   page:
+    if: inputs.what != 'mac'
     strategy:
       fail-fast: false
       matrix:
@@ -27,3 +29,20 @@ jobs:
           $r = $env:GITHUB_REPOSITORY; $v = $env:TAG.TrimStart('v'); $o = $env:OLD.TrimStart('v'); $arm = if ($env:PROCESSOR_ARCHITECTURE -eq 'ARM64') { '-arm64' } else { '' }
           gh release download $env:TAG -R $r -p "TwinDesk-Setup-$v$arm.exe"; gh release download $env:OLD -R $r -p "TwinDesk-Setup-$o$arm.exe"
           ./core/shell/test/installed-page.ps1 "TwinDesk-Setup-$v$arm.exe" $(if ($env:HOW -eq 'over') { "TwinDesk-Setup-$o$arm.exe" } else { '' })
+  mac:
+    if: inputs.what != 'windows'
+    strategy:
+      fail-fast: false
+      matrix:
+        include: [{ os: macos-latest, name: arm64 }, { os: macos-15-intel, name: x64_Intel }]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - env: { GH_TOKEN: '${{ github.token }}', TAG: '${{ inputs.tag }}', GH_REPO: '${{ github.repository }}' }
+        run: |
+          gh release download "$TAG" -p "TwinDesk-${TAG#v}-${{ matrix.name }}.dmg"
+          m=$(mktemp -d); hdiutil attach TwinDesk-*.dmg -nobrowse -readonly -mountpoint "$m" >/dev/null; ditto "$m/TwinDesk.app" /Applications/TwinDesk.app
+          open /Applications/TwinDesk.app --stdout /tmp/app.log --stderr /tmp/app.log; sleep 40
+          osascript -e 'tell application "System Events" to get name of every process whose visible is true' || true
+          for k in 1 2; do open /Applications/TwinDesk.app; sleep 6; screencapture -x s$k.png; sips -s format jpeg -s formatOptions 60 -Z 1100 s$k.png --out s$k.jpg >/dev/null; echo "PICTURE mac$k $(base64 -i s$k.jpg | tr -d '\n')"; done
+          ps -axo comm | grep -iE "twindesk|WebContent" || true; tail -40 /tmp/app.log "$HOME/Library/Application Support/MacShare/logs/"*.log || true
