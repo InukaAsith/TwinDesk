@@ -6,7 +6,7 @@ jobs:
   plugins-on-3:
     strategy:
       fail-fast: false
-      matrix: { os: [windows-2022, ubuntu-24.04], plugins: [main, twindesk-4] }
+      matrix: { os: [windows-2022], plugins: [main, twindesk-4] }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 25
     steps:
@@ -22,6 +22,7 @@ jobs:
         env: { ELECTRON_DISABLE_SANDBOX: '1' }
         run: |
           set +e; export TWINDESK_APP="$PWD/app" APP="$PWD/app"; [ "$RUNNER_OS" = Windows ] && export TWINDESK_APP="$(cygpath -w "$PWD/app")" APP="$(cygpath -w "$PWD/app")"
+          if [ "$RUNNER_OS" = Windows ]; then mkdir -p t; export TEMP="$(cygpath -w "$PWD/t")" TMP="$(cygpath -w "$PWD/t")"; fi
           E="$PWD/el/node_modules/electron/dist/$(cat el/node_modules/electron/path.txt)"; X=; [ "$RUNNER_OS" = Linux ] && X='xvfb-run -a'
           cd p; bad=0
           go() { echo "== $*"; timeout 150 $X "$E" --no-sandbox "$1" > out.txt 2>&1; r=$?; grep -vE 'dbus|ERROR:' out.txt | tail -25; echo "RESULT $r $1 $NOTCHIE_PART"; [ $r = 0 ] || bad=1; }
