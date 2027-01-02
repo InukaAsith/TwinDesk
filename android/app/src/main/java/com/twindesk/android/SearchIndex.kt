@@ -39,6 +39,7 @@ object SearchIndex {
         Entry("Text messages on the computer", { tr("Text messages on the computer") }, "sms, texts, whatsapp, chat, send message", "Messages", "p2c"),
         Entry("What’s playing on the computer", { tr("What’s playing on the computer") }, "media controls, play pause, music, spotify, volume, next track", "Media", "c2p"),
         Entry("Pick up where you left off", { tr("Pick up where you left off") }, "rezume, continue, handoff, resume, tabs, documents", "Rezume", ""),
+        Entry("The computer’s terminal on the phone", { tr("The computer’s terminal on the phone") }, "terminal, ssh, command line, shell, console, bash, powershell, termux, remote shell, run command", "Terminal", "c2p"),
         Entry("Shortcuts on Home", { tr("Shortcuts on Home") }, "quick actions, tiles, home buttons, add shortcut, rows", "Overview", ""),
         Entry("Pair a device", { tr("Pair a device") }, "pair, connect, add phone, add computer, qr code, link, setup", "Connection", ""),
         Entry("Connect over Bluetooth or Wi-Fi Direct", { tr("Connect over Bluetooth or Wi-Fi Direct") }, "no wifi, offline, bluetooth, wifi direct, hotspot, cable, usb", "Connection", ""),

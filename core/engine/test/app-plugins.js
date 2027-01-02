@@ -20,6 +20,7 @@ fs.writeFileSync(path.join(FULL, 'main.js'), `exports.activate = (ctx) => {
   ctx.ui.page('main', () => [{ title: 'Controls', rows: [{ label: 'Slider', slider: { op: 'level', value: level, min: 0, max: 100, step: 5 } }] }]);
   ctx.handle('level', ({ value }) => { level = value; got.push(['level', value]); ctx.ui.refresh(); });
   ctx.handle('got', () => got);
+  ctx.handle('bytes', ({ data }) => ({ was: [data instanceof Uint8Array, data.length, data[256]], data: new Uint8Array(data).map((b) => b ^ 255), none: undefined }));
   ctx.stream((what) => what === 'song' ? { size: 600000, type: 'audio/ogg', read: async (at, n) => Buffer.from(Array.from({ length: n }, (_, k) => ((at + k) * 7) & 255)) } : null);
   let win = null;
   ctx.handle('open', (o) => { win = ctx.window.open(o); for (const n of ['message', 'closed', 'blur', 'shown', 'hidden', 'drop']) win.on(n, (x) => got.push([n, x])); });
@@ -78,6 +79,14 @@ const is = (what, x) => { if (!x) throw new Error(what); };
       await until('its page', async () => /Controls/.test(JSON.stringify(await w.call('plugins', { do: 'surface', id: 'full', kind: 'page', what: 'main' }))), 5000);
       await op('level', { value: 70 }); await sleep(100);
       is('not told', JSON.stringify(await op('got')).includes('["level",70]'));
+    });
+    await step('bytes from its page and back, as they are', async () => {
+      const b = Buffer.from(Array.from({ length: 300000 }, (_, k) => (k * 7) & 255)), r = await op('bytes', { data: { $b: b.toString('base64') } });
+      is('in: ' + JSON.stringify(r.was), r.was[0] === true && r.was[1] === b.length && r.was[2] === b[256]);
+      is('back: ' + JSON.stringify(r).slice(0, 200), r.data && Buffer.from(r.data.$b, 'base64').equals(b.map((x) => x ^ 255)));
+    });
+    if (process.platform === 'linux') await step('the twindesk command can tell that it runs', async () => {
+      const pid = Number(fs.readlinkSync(path.join(data, 'SingletonLock')).split('-').pop()); process.kill(pid, 0); is('another program', pid === w.p.pid);
     });
     await step('it writes the clipboard, and reads it', async () => {
       await op('cap', { path: 'clipboard.write', args: ['From a plugin'] });

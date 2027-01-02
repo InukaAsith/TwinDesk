@@ -52,6 +52,13 @@ for (const f of makers) if (/^(windows|linux)\/installer\//.test(f)) used.set(f,
 made(makers.filter((f) => !ONLY_OLD.test(f)), 'new');
 for (const f of makers) if (/^(windows|linux)\/installer\/.*\.js$/.test(f)) for (const m of strip(read(f)).matchAll(/\brequire\(["'](\.[^"']+)["']\)/g)) for (const e of ['', '.js']) { const x = path.join(path.dirname(f), m[1]) + e; if (!ONLY_OLD.test(x)) use(x, f); }
 follow(true);
+const COMMAND = require('./leave-unused').COMMAND, load = [...COMMAND]; // what the twindesk command (the plugin TwinDesk CLI) loads when TwinDesk isn't running: all of it has to be here
+for (const f of load) { // grows
+  if (!here.has(f)) { console.error(`FAIL the twindesk command loads ${f}, and it isn't here`); process.exit(1); }
+  for (const l of read(f).split('\n')) if (/^\S/.test(l)) for (const m of l.matchAll(/\brequire\('(\.[^']+?)(?:\.js)?'\)/g)) { const x = path.join(path.dirname(f), m[1]) + '.js'; if (!load.includes(x)) load.push(x); }
+}
+for (const f of load) use(f, 'the twindesk command');
+follow(true);
 const inUse = used.size;
 made(makers, 'old');
 for (const f of app) if (f.startsWith('core/shell/node/')) use(f, 'core/shell/*/main'); // the window without an engine, in a checkout

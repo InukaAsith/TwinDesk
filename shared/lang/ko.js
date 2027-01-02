@@ -5253,4 +5253,7 @@
   "TwinDesk, new": "TwinDesk, 신규",
   "Sent by": "보내는 방식",
   "TwinDesk sends the picture over UDP on Wi-Fi: less delay when the network is busy. Needs TwinDesk on the phone. Where it can’t, scrcpy takes over. For windows opened from now on.": "TwinDesk는 Wi-Fi에서 UDP로 화면을 보내 네트워크가 바쁠 때 지연이 적습니다. 휴대폰에 TwinDesk가 있어야 합니다. 안 되는 경우 scrcpy가 대신합니다. 지금부터 여는 창에 적용됩니다.",
+  "Phones and tablets": "휴대폰 및 태블릿",
+  "May open a terminal on this computer": "이 컴퓨터의 터미널을 열 수 있음",
+  "In TwinDesk on the phone, open Terminal. This computer asks once whether it may.": "휴대폰의 TwinDesk에서 터미널을 여세요. 이 컴퓨터가 허용 여부를 한 번 묻습니다.",
 });

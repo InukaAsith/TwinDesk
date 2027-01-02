@@ -138,6 +138,7 @@ class Core private constructor(val ctx: Context) : Link.Events {
     val appList = AppList(this) // the phone's apps, for the pages that pick some (Notifications, Banking apps)
     val bank = BankGuard(this) // a banking app opened: debugging off, and TwinDesk exits (General › Banking apps)
     val pcApps = PcApps(this) // the computer's apps here, each window in its own window (the Apps page)
+    val term = Term(this) // the computer's terminal here: the Terminal page
     val pcMedia = PcMedia(this) // what plays on the computer: the Media page and a media notification here
     val debugLog = DebugLog(this) // this app's own log, kept in files, for the computers' Debug (shared/phone-debug.js)
     val pcPerf = PcPerf(this) // the PC performance widget's numbers (Widgets.kt)
@@ -151,7 +152,7 @@ class Core private constructor(val ctx: Context) : Link.Events {
     // shown and its features hear nothing from the computer.
     val modulesAtStart: Set<String> = Modules.off(store)
     fun moduleOn(id: String) = id in Modules.FIXED || id !in modulesAtStart
-    private val features: List<Feature> = listOf(pluginPages, net, fast, sync, clip, notifs, files, fclip, info, apps, wake, adb, pointer, flickIn, input, drive, pcApps, screen, macSound, shortcuts, kvm, remote, hub, share, phoneDrive, sound, mirror, shots, nowPlaying, rezume, dev, mesh, pcMedia, deck, tether, phoneNet, drop, unlock, phoneKey, debugLog, pcPerf, wakePc)
+    private val features: List<Feature> = listOf(pluginPages, net, fast, sync, clip, notifs, files, fclip, info, apps, wake, adb, pointer, flickIn, input, drive, pcApps, screen, macSound, shortcuts, kvm, remote, hub, share, phoneDrive, sound, mirror, shots, nowPlaying, rezume, dev, mesh, pcMedia, term, deck, tether, phoneNet, drop, unlock, phoneKey, debugLog, pcPerf, wakePc)
         .filter { f ->
             when (f) {
                 clip, fclip -> moduleOn("clipboard")
@@ -162,6 +163,7 @@ class Core private constructor(val ctx: Context) : Link.Events {
                 pcMedia, nowPlaying -> moduleOn("media")
                 sound, macSound -> moduleOn("sound")
                 hub -> listOf("calls", "messages", "photos", "fileaccess").any(::moduleOn)
+                term -> moduleOn("terminal")
                 deck -> moduleOn("deck")
                 pcApps -> moduleOn("apps")
                 pluginPages -> moduleOn("plugins")

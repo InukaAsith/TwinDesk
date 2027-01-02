@@ -20,6 +20,8 @@ What's left, in this order:
    describes something (a display's `native` size, the phone's `mirror: 'native'`). `tools/old-app.js` puts the old `native/shell/node` into `core/shell/node`.
 4. It becomes `main`, once the owner says so.
 
+**38 of the old scripts stay** (the list starts from `COMMAND` in `tools/leave-unused.js`): the plugin TwinDesk CLI changes the settings of a TwinDesk that isn't running with them.
+
 **Step 3 is prepared on `old-js-away`** (not merged): the 1,073 files of `docs/unused-code.txt` are gone; `tools/old-app.js` puts them back in the jobs that compare. The app's own tests
 (`app-linux`, most of `app-mac`) and the package run without them. To do, in this order: `native-all` green → push it as `old-app` too → merge `old-js-away` → a full run and the packages.
 Here, without the helpers built, eight `app-*.js` gave the same with the files and without. Still written for Electron only, to be redone with the packages that are missing: the AppImage and the other
