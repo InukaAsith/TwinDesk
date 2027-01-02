@@ -1,7 +1,7 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
 // The small windows of a stand-in (app-window.js) drawn by the real window program (native/shell) on its display: realShell(win, page, env).
 // It's started with this file for its engine, which passes the pipes on. Windows whose page is `page` (a RegExp) are its own, and so are the
-// pointer's place and pictures, and File Shelf (win.shelves: what was said of it).
+// pointer's place and pictures (the screen's too, where the test has none), and File Shelf (win.shelves: what was said of it).
 'use strict';
 const cp = require('child_process'), fs = require('fs'), net = require('net'), os = require('os'), path = require('path');
 if (process.env.TDREAL_SOCKET && require.main === module) {
@@ -31,7 +31,7 @@ if (process.env.TDREAL_SOCKET && require.main === module) {
   const s = await up, mine = new Set(), asked = new Set(), on = win._on.bind(win), wanted = new Map();
   const put = (m) => { const x = Buffer.from(JSON.stringify(m)), h = Buffer.alloc(4); h.writeUInt32LE(x.length); s.write(Buffer.concat([h, x])); };
   win._on = (m) => {
-    if (['cursor', 'thumb', 'image', 'shots'].includes(m.op) && m.i) { asked.add(m.i); return put(m); }
+    if ((['cursor', 'thumb', 'image'].includes(m.op) || (m.op === 'shots' && !win.answers.shots)) && m.i) { asked.add(m.i); return put(m); }
     // File Shelf's windows are the shell's own, with their menus.
     if (String(m.op).startsWith('shelf.')) { (win.shelves ||= []).push(m); if (m.op === 'shelf.new') mine.add(m.id); return put(m); }
     if (m.op === 'menu' && mine.has(m.win)) { asked.add(m.i); (win.shelves ||= []).push(m); return put(m); }
@@ -42,7 +42,8 @@ if (process.env.TDREAL_SOCKET && require.main === module) {
       l.push(m);
       if (m.op === 'win.load') { wanted.delete(m.id); if (page.test(m.url)) { mine.add(m.id); for (const x of l) put(x); const e = win.event; win.event = () => {}; try { for (const x of l) on(x); } finally { win.event = e; } return; } for (const x of l) on(x); }
       return;
-    } else if (mine.has(m.id) && String(m.op).startsWith('win.')) put(m);
+    } else if (mine.has(m.id) && m.op === 'win.eval' && m.i) { asked.add(m.i); return put(m); } // its answer is the page's
+    else if (mine.has(m.id) && String(m.op).startsWith('win.')) put(m);
     else return on(m);
     if (mine.has(m.id)) { const e = win.event; win.event = () => {}; try { on(m); } finally { win.event = e; } }
     if (m.op === 'win.gone') mine.delete(m.id);
