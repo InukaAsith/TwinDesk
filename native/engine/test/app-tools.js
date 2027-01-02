@@ -93,9 +93,9 @@ const start = (name, port) => {
     });
     await step('signing asks before it is switched on', async () => {
       if (!a.state.iosSign || a.state.iosSign.on) throw new Error(JSON.stringify(a.state.iosSign));
-      a.answers.message = 0; await a.call('iosSign', { a: 'enable' }); await sleep(300);
+      a.answers.message = { button: 0 }; await a.call('iosSign', { a: 'enable' }); await sleep(300);
       if (a.state.iosSign.on) throw new Error('on without a yes');
-      a.answers.message = 1; await a.call('iosSign', { a: 'enable' }); await until('on: ' + JSON.stringify(a.state.iosSign), () => a.state.iosSign.on, 5000);
+      a.answers.message = { button: 1 }; await a.call('iosSign', { a: 'enable' }); await until('on: ' + JSON.stringify(a.state.iosSign), () => a.state.iosSign.on, 5000);
     });
     await step('an iPhone in the session tells what it holds', async () => {
       await b.call('disconnect'); await until('free', () => !a.state.peerSession);
