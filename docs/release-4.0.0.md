@@ -4,26 +4,40 @@
 
 <p align="center"><img src="https://raw.githubusercontent.com/InukaAsith/TwinDesk/main/.github/assets/v40-native.jpg" alt="Meet TwinDesk 4" width="100%"></p>
 
+**The fastest remote and local screen sharing, with the lowest latency. The fastest KVM. The fastest phone mirroring, with key mapping. The fastest way to send files.** And the phone link with the most features, all in one free, open-source app for Windows, Mac, Linux, Android and iPhone.
+
+| | TwinDesk 4 | |
+|---|---|---|
+| 🖥 **Screen sharing and remote desktop** | **16 ms** screen to screen | Moonlight with Sunshine: 34 ms at best. **2.1× lower latency** |
+| 🖱 **KVM: one mouse and keyboard** | **1.7 ms** to the next screen | TwinDesk 3.4: 150 ms. **85× lower latency** |
+| 📁 **Sending files** | **764 MB/s** | scp: 516 MB/s, rsync: 517 MB/s. **1.5× faster** |
+| 📱 **Phone mirroring** | on TdStream, up to 120 fps | with your keyboard and mouse mapped to phone games |
+| 🪶 **Memory in the tray** | **75 MB** | TwinDesk 3.4: 654 MB. **8.7× less** |
+
+<sub>[How these were measured](#how-these-were-measured)</sub>
+
+- **The best phone link:** calls, messages, notifications, photos, apps in windows, the camera as a webcam, clipboard and files, with Android and iPhone.
+- **The best KVM and connectivity tool for your computers:** Windows, Mac and Linux, across the screen's edge, with files, sound, shared folders and a terminal.
+- **The best-in-line remote desktop:** see and control a computer beside you or far away. On the same Wi-Fi, by cable, over **Tailscale** from anywhere, or with no network at all over Bluetooth and Wi-Fi Direct.
+
+## What changed
+
 TwinDesk is rewritten. The app on Windows, Mac and Linux is now native C++, with no Electron and no Node.js. Same pages, same settings, same pairings: install it over the TwinDesk you have and go on.
 
-- **85× lower latency** for the pointer on its way to the next screen: 1.7 ms, where it waited 150.
-- **8.7× less memory** in the tray: 75 MB, where it took 654.
 - **A fifth of the download:** the Windows installer is 29 MB, where 3.6.5's is 133.
-
-<sub>Compared with TwinDesk 3.4. Latency: over an edge with its resistance off. Memory: hidden in the tray on Linux, every program's resident memory added up.</sub>
 
 ## TdStream: screens with less delay
 
 <p align="center"><img src="https://raw.githubusercontent.com/InukaAsith/TwinDesk/main/.github/assets/v40-stream.jpg" alt="TdStream: 16 ms screen to screen" width="100%"></p>
 
-**TdStream** is TwinDesk's own way to send a screen: encrypted, with lost packets repaired on the way and no queue of old pictures. In our test it took **16 ms** from one screen to the other at 1080p and 60 fps, 2.1× quicker than the leading alternative. Sound has a lane of its own.
+**TdStream** is TwinDesk's own way to send a screen: encrypted, with lost packets repaired on the way and no queue of old pictures. It takes **16 ms** from one screen to the other at 1080p and 60 fps, where Moonlight with Sunshine takes 34 to 46. Its slowest 5 % take 21 to 24 ms, theirs 41 to 53. Sound has a lane of its own.
 
-It's used by itself when both sides run TwinDesk 4; with an older one, or in a browser, screens go as before. Android and iPhone show a computer's screen with it too. <sub>Measured on one computer with a simulated, stable network; yours will differ.</sub>
+It's used by itself when both sides run TwinDesk 4; with an older one, or in a browser, screens go as before. Android and iPhone show a computer's screen with it too.
 
 ## The mouse, files and everything else
 
 - **The mouse and keyboard** have an engine of their own, apart from everything that could hold them up.
-- **Files** have a new engine too, tdfast2.
+- **Files** have a new engine too, tdfast2: 764 MB/s where TwinDesk 3.6 sent 530.
 - **Engines in use** (General › Advanced) names what your session runs on.
 - **Android:** a computer's screen has a *Statistics* button, and looking for your computer takes less battery.
 
@@ -58,6 +72,13 @@ Throw a photo off your phone and watch it land on your computer. **Flick** moves
 - **Your choice:** turn off the animation, or flicking to a device.
 
 [How Flick works](https://github.com/InukaAsith/TwinDesk/blob/main/docs/flick.md)
+
+## How these were measured
+
+- **Screens:** 1080p at 60 fps, from painted on one screen to seen on the other, TwinDesk and Moonlight with Sunshine on the same computer and the same stable test network, without a graphics card ([details](https://github.com/InukaAsith/TwinDesk/blob/main/docs/tdstream.md)).
+- **The pointer:** from the screen's edge to the next screen, edge resistance off, compared with TwinDesk 3.4.
+- **Files:** a 1 GB file from memory to memory on one four-core Linux computer, encrypted, the middle of five runs (scp of three, rsync of two). Between your devices the network sets the limit.
+- **Memory:** hidden in the tray on Linux, every program's resident memory added up, compared with TwinDesk 3.4.
 
 ## Before you update
 
