@@ -3,6 +3,15 @@
   if (typeof module === 'object' && module.exports) module.exports = messages;
   else (root.TwinDeskLanguages = root.TwinDeskLanguages || {})["pa"] = messages;
 })(typeof globalThis !== 'undefined' ? globalThis : this, {
+  "With no edge resistance, the pointer reaches the next screen in {now} ms. In 3.4 it took {was} ms.": "ਕਿਨਾਰੇ ਦੇ ਵਿਰੋਧ ਤੋਂ ਬਿਨਾਂ, ਪੁਆਇੰਟਰ {now} ms ਵਿੱਚ ਅਗਲੀ ਸਕ੍ਰੀਨ ’ਤੇ ਪਹੁੰਚਦਾ ਹੈ। 3.4 ਵਿੱਚ {was} ms ਲੱਗਦੇ ਸਨ।",
+  "Pictures never wait in line. You always see the newest one.": "ਤਸਵੀਰਾਂ ਕਦੇ ਕਤਾਰ ਵਿੱਚ ਨਹੀਂ ਰੁਕਦੀਆਂ। ਤੁਸੀਂ ਹਮੇਸ਼ਾ ਸਭ ਤੋਂ ਨਵੀਂ ਦੇਖਦੇ ਹੋ।",
+  "Powered by": "ਤਕਨੀਕ",
+  "TwinDesk 4 is fully native": "TwinDesk 4 ਪੂਰੀ ਤਰ੍ਹਾਂ ਨੇਟਿਵ ਹੈ",
+  "Rewritten in C++ and Rust. No Electron, no Node.js.": "C++ ਅਤੇ Rust ਵਿੱਚ ਮੁੜ ਲਿਖਿਆ ਗਿਆ। ਨਾ Electron, ਨਾ Node.js।",
+  "Up to 100 times faster than TwinDesk 3.4": "TwinDesk 3.4 ਨਾਲੋਂ 100 ਗੁਣਾ ਤੱਕ ਤੇਜ਼",
+  "The fastest screen sharing and remote desktop.": "ਸਭ ਤੋਂ ਤੇਜ਼ ਸਕ੍ਰੀਨ ਸਾਂਝਾਕਰਨ ਅਤੇ ਰਿਮੋਟ ਡੈਸਕਟਾਪ।",
+  "The fastest KVM": "ਸਭ ਤੋਂ ਤੇਜ਼ KVM",
+  "Flick from this computer": "ਇਸ ਕੰਪਿਊਟਰ ਤੋਂ Flick",
   "Allow this device to open apps": "ਇਸ ਡਿਵਾਈਸ ਨੂੰ ਐਪਾਂ ਖੋਲ੍ਹਣ ਦਿਓ",
   "Opens this computer’s apps there, each in a window of its own. Needs control.": "ਇਸ ਕੰਪਿਊਟਰ ਦੀਆਂ ਐਪਾਂ ਉੱਥੇ ਖੋਲ੍ਹਦਾ ਹੈ, ਹਰੇਕ ਆਪਣੀ ਵਿੰਡੋ ਵਿੱਚ। ਕੰਟਰੋਲ ਲੋੜੀਂਦਾ ਹੈ।",
   "The service will restart briefly. Your settings and pairings will stay the same.": "ਸੇਵਾ ਥੋੜ੍ਹੀ ਦੇਰ ਲਈ ਮੁੜ ਚਾਲੂ ਹੋਵੇਗੀ। ਤੁਹਾਡੀਆਂ ਸੈਟਿੰਗਾਂ ਅਤੇ ਜੋੜੇ ਬਣੇ ਰਹਿਣਗੇ।",
@@ -3174,8 +3183,6 @@
   "Load plugin": "ਪਲੱਗਇਨ ਲੋਡ ਕਰੋ",
   "Select a .tdplugin file, or the twindesk-plugin.json file in a plugin’s folder": "ਇੱਕ .tdplugin ਫ਼ਾਈਲ, ਜਾਂ ਪਲੱਗਇਨ ਦੇ ਫੋਲਡਰ ਵਿਚਲੀ twindesk-plugin.json",
   "All plugins are up to date. Built-in features are updated with TwinDesk.": "ਸਾਰੇ ਪਲੱਗਇਨ ਅੱਪ ਟੂ ਡੇਟ ਹਨ। TwinDesk ਦੇ ਨਾਲ ਆਉਣ ਵਾਲੀਆਂ ਵਿਸ਼ੇਸ਼ਤਾਵਾਂ ਇਸ ਦੇ ਨਾਲ ਹੀ ਅੱਪਡੇਟ ਹੁੰਦੀਆਂ ਹਨ।",
-  "Flick and plugins": "Flick ਅਤੇ ਪਲੱਗਇਨ",
-  "Send files with a flick, and add what you like.": "ਇੱਕ ਝਟਕੇ ਨਾਲ ਫ਼ਾਈਲਾਂ ਭੇਜੋ, ਅਤੇ ਜੋ ਚਾਹੋ ਜੋੜੋ।",
   "Push a photo or file off the phone’s screen and it lands on this computer. Drag one over the screen edge here and it goes back.": "ਫ਼ੋਟੋ ਜਾਂ ਫ਼ਾਈਲ ਨੂੰ ਫ਼ੋਨ ਦੀ ਸਕ੍ਰੀਨ ਤੋਂ ਬਾਹਰ ਧੱਕੋ ਅਤੇ ਉਹ ਇਸ ਕੰਪਿਊਟਰ ’ਤੇ ਆ ਜਾਂਦੀ ਹੈ। ਇੱਥੇ ਸਕ੍ਰੀਨ ਦੇ ਕਿਨਾਰੇ ਤੋਂ ਪਾਰ ਘਸੀਟੋ ਅਤੇ ਉਹ ਵਾਪਸ ਜਾਂਦੀ ਹੈ।",
   "Music, files and devices at the top of the screen": "ਸਕ੍ਰੀਨ ਦੇ ਉੱਪਰ ਸੰਗੀਤ, ਫ਼ਾਈਲਾਂ ਅਤੇ ਡਿਵਾਈਸਾਂ",
   "Agents that use this computer and your phone": "ਏਜੰਟ ਜੋ ਇਹ ਕੰਪਿਊਟਰ ਅਤੇ ਤੁਹਾਡਾ ਫ਼ੋਨ ਵਰਤਦੇ ਹਨ",
@@ -4751,7 +4758,7 @@
   "Show the switches": "Show the switches",
   "Showing": "Showing",
   "Signing again: the certificate or Apple ID changed": "Signing again: the certificate or Apple ID changed",
-  "Skip": "Skip",
+  "Skip": "ਛੱਡੋ",
   "Skip intro": "Skip intro",
   "Skipped: a free Apple ID runs 3 apps at a time.": "Skipped: a free Apple ID runs 3 apps at a time.",
   "Skipped: no app ID left this week.": "Skipped: no app ID left this week.",

@@ -3,6 +3,15 @@
   if (typeof module === 'object' && module.exports) module.exports = messages;
   else (root.TwinDeskLanguages = root.TwinDeskLanguages || {})["ar"] = messages;
 })(typeof globalThis !== 'undefined' ? globalThis : this, {
+  "With no edge resistance, the pointer reaches the next screen in {now} ms. In 3.4 it took {was} ms.": "بدون مقاومة الحافة، يصل المؤشر إلى الشاشة التالية خلال {now} مللي ثانية. في 3.4 كان يستغرق {was}.",
+  "Pictures never wait in line. You always see the newest one.": "الصور لا تنتظر في طابور أبدًا. ترى الأحدث دائمًا.",
+  "Powered by": "مدعوم من",
+  "TwinDesk 4 is fully native": "TwinDesk 4 أصلي بالكامل",
+  "Rewritten in C++ and Rust. No Electron, no Node.js.": "أُعيدت كتابته بلغتي C++ وRust. بلا Electron وبلا Node.js.",
+  "Up to 100 times faster than TwinDesk 3.4": "أسرع حتى 100 مرة من TwinDesk 3.4",
+  "The fastest screen sharing and remote desktop.": "أسرع مشاركة شاشة وسطح مكتب بعيد.",
+  "The fastest KVM": "أسرع KVM",
+  "Flick from this computer": "Flick من هذا الكمبيوتر",
   "Allow this device to open apps": "السماح لهذا الجهاز بفتح التطبيقات",
   "Opens this computer’s apps there, each in a window of its own. Needs control.": "يفتح تطبيقات هذا الكمبيوتر هناك، كل منها في نافذة خاصة به. يتطلب التحكم.",
   "KDE window sharing": "مشاركة نوافذ KDE",
@@ -3168,8 +3177,6 @@
   "Load plugin": "تحميل إضافة",
   "Select a .tdplugin file, or the twindesk-plugin.json file in a plugin’s folder": "اختر ملف ‎.tdplugin، أو ملف twindesk-plugin.json من مجلد الإضافة",
   "All plugins are up to date. Built-in features are updated with TwinDesk.": "كل الإضافات محدَّثة. الميزات المدمجة تُحدَّث مع TwinDesk.",
-  "Flick and plugins": "Flick والإضافات",
-  "Send files with a flick, and add what you like.": "أرسل الملفات بنقرة سحب، وأضف ما يعجبك.",
   "Push a photo or file off the phone’s screen and it lands on this computer. Drag one over the screen edge here and it goes back.": "ادفع صورة أو ملفًا خارج شاشة الهاتف فيصل إلى هذا الكمبيوتر. اسحب ملفًا عبر حافة الشاشة هنا فيعود.",
   "Music, files and devices at the top of the screen": "الموسيقى والملفات والأجهزة أعلى الشاشة",
   "Agents that use this computer and your phone": "وكلاء يستخدمون هذا الكمبيوتر وهاتفك",

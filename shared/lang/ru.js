@@ -3,6 +3,15 @@
   if (typeof module === 'object' && module.exports) module.exports = messages;
   else (root.TwinDeskLanguages = root.TwinDeskLanguages || {})["ru"] = messages;
 })(typeof globalThis !== 'undefined' ? globalThis : this, {
+  "With no edge resistance, the pointer reaches the next screen in {now} ms. In 3.4 it took {was} ms.": "Без сопротивления края указатель переходит на соседний экран за {now} мс. В 3.4 на это уходило {was} мс.",
+  "Pictures never wait in line. You always see the newest one.": "Кадры не стоят в очереди. Вы всегда видите самый новый.",
+  "Powered by": "Работает на",
+  "TwinDesk 4 is fully native": "TwinDesk 4 полностью нативный",
+  "Rewritten in C++ and Rust. No Electron, no Node.js.": "Переписан на C++ и Rust. Без Electron и Node.js.",
+  "Up to 100 times faster than TwinDesk 3.4": "До 100 раз быстрее, чем TwinDesk 3.4",
+  "The fastest screen sharing and remote desktop.": "Самая быстрая трансляция экрана и удалённый рабочий стол.",
+  "The fastest KVM": "Самый быстрый KVM",
+  "Flick from this computer": "Flick с этого компьютера",
   "Allow this device to open apps": "Разрешить этому устройству открывать приложения",
   "Opens this computer’s apps there, each in a window of its own. Needs control.": "Открывает там приложения этого компьютера, каждое в своём окне. Требуется управление.",
   "The service will restart briefly. Your settings and pairings will stay the same.": "Служба ненадолго перезапустится. Настройки и сопряжения сохранятся.",
@@ -3176,8 +3185,6 @@
   "Load plugin": "Загрузить плагин",
   "Select a .tdplugin file, or the twindesk-plugin.json file in a plugin’s folder": "Файл .tdplugin или twindesk-plugin.json из папки плагина",
   "All plugins are up to date. Built-in features are updated with TwinDesk.": "Все плагины обновлены. Функции, входящие в TwinDesk, обновляются вместе с ним.",
-  "Flick and plugins": "Flick и плагины",
-  "Send files with a flick, and add what you like.": "Отправляйте файлы одним движением и добавляйте что нравится.",
   "Push a photo or file off the phone’s screen and it lands on this computer. Drag one over the screen edge here and it goes back.": "Смахните фото или файл за край экрана телефона, и он окажется на этом компьютере. Перетащите файл за край экрана здесь, и он вернётся.",
   "Music, files and devices at the top of the screen": "Музыка, файлы и устройства у верхнего края экрана",
   "Agents that use this computer and your phone": "Агенты, которые работают с этим компьютером и телефоном",
@@ -4753,7 +4760,7 @@
   "Show the switches": "Show the switches",
   "Showing": "Showing",
   "Signing again: the certificate or Apple ID changed": "Signing again: the certificate or Apple ID changed",
-  "Skip": "Skip",
+  "Skip": "Пропустить",
   "Skip intro": "Skip intro",
   "Skipped: a free Apple ID runs 3 apps at a time.": "Skipped: a free Apple ID runs 3 apps at a time.",
   "Skipped: no app ID left this week.": "Skipped: no app ID left this week.",

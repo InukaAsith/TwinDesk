@@ -3,6 +3,15 @@
   if (typeof module === 'object' && module.exports) module.exports = messages;
   else (root.TwinDeskLanguages = root.TwinDeskLanguages || {})["tr"] = messages;
 })(typeof globalThis !== 'undefined' ? globalThis : this, {
+  "With no edge resistance, the pointer reaches the next screen in {now} ms. In 3.4 it took {was} ms.": "Kenar direnci olmadan imleç sonraki ekrana {now} ms’de ulaşır. 3.4’te {was} ms sürüyordu.",
+  "Pictures never wait in line. You always see the newest one.": "Görüntüler asla sırada beklemez. Her zaman en yenisini görürsünüz.",
+  "Powered by": "Altyapı",
+  "TwinDesk 4 is fully native": "TwinDesk 4 tamamen yerel",
+  "Rewritten in C++ and Rust. No Electron, no Node.js.": "C++ ve Rust ile yeniden yazıldı. Electron yok, Node.js yok.",
+  "Up to 100 times faster than TwinDesk 3.4": "TwinDesk 3.4’ten 100 kata kadar daha hızlı",
+  "The fastest screen sharing and remote desktop.": "En hızlı ekran paylaşımı ve uzak masaüstü.",
+  "The fastest KVM": "En hızlı KVM",
+  "Flick from this computer": "Bu bilgisayardan Flick",
   "Allow this device to open apps": "Bu cihazın uygulama açmasına izin ver",
   "Opens this computer’s apps there, each in a window of its own. Needs control.": "Bu bilgisayarın uygulamalarını orada, her birini kendi penceresinde açar. Kontrol gerektirir.",
   "The service will restart briefly. Your settings and pairings will stay the same.": "Hizmet kısa süreliğine yeniden başlatılacak. Ayarlarınız ve eşleştirmeleriniz korunacak.",
@@ -3176,8 +3185,6 @@
   "Load plugin": "Eklenti yükle",
   "Select a .tdplugin file, or the twindesk-plugin.json file in a plugin’s folder": "Bir .tdplugin dosyası veya eklenti klasöründeki twindesk-plugin.json",
   "All plugins are up to date. Built-in features are updated with TwinDesk.": "Tüm eklentiler güncel. TwinDesk ile gelen özellikler onunla birlikte güncellenir.",
-  "Flick and plugins": "Flick ve eklentiler",
-  "Send files with a flick, and add what you like.": "Dosyaları bir fiskeyle gönderin, istediğinizi ekleyin.",
   "Push a photo or file off the phone’s screen and it lands on this computer. Drag one over the screen edge here and it goes back.": "Bir fotoğrafı veya dosyayı telefonun ekranından dışarı itin, bu bilgisayara gelsin. Burada birini ekran kenarından öteye sürükleyin, geri gitsin.",
   "Music, files and devices at the top of the screen": "Ekranın üstünde müzik, dosyalar ve cihazlar",
   "Agents that use this computer and your phone": "Bu bilgisayarı ve telefonunuzu kullanan aracılar",

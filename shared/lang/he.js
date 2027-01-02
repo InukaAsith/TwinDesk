@@ -3,6 +3,15 @@
   if (typeof module === 'object' && module.exports) module.exports = messages;
   else (root.TwinDeskLanguages = root.TwinDeskLanguages || {})["he"] = messages;
 })(typeof globalThis !== 'undefined' ? globalThis : this, {
+  "With no edge resistance, the pointer reaches the next screen in {now} ms. In 3.4 it took {was} ms.": "ללא התנגדות בקצה, הסמן מגיע למסך הבא תוך {now} אלפיות שנייה. ב‑3.4 זה לקח {was}.",
+  "Pictures never wait in line. You always see the newest one.": "התמונות אף פעם לא ממתינות בתור. תמיד רואים את החדשה ביותר.",
+  "Powered by": "מופעל על ידי",
+  "TwinDesk 4 is fully native": "TwinDesk 4 נייטיב לחלוטין",
+  "Rewritten in C++ and Rust. No Electron, no Node.js.": "נכתב מחדש ב‑C++ וב‑Rust. בלי Electron ובלי Node.js.",
+  "Up to 100 times faster than TwinDesk 3.4": "מהיר עד פי 100 מ‑TwinDesk 3.4",
+  "The fastest screen sharing and remote desktop.": "שיתוף המסך ושולחן העבודה המרוחק המהירים ביותר.",
+  "The fastest KVM": "ה‑KVM המהיר ביותר",
+  "Flick from this computer": "Flick מהמחשב הזה",
   "Allow this device to open apps": "לאפשר למכשיר הזה לפתוח אפליקציות",
   "Opens this computer’s apps there, each in a window of its own. Needs control.": "פותח שם את האפליקציות של המחשב הזה, כל אחת בחלון משלה. דורש שליטה.",
   "The service will restart briefly. Your settings and pairings will stay the same.": "השירות יופעל מחדש לזמן קצר. ההגדרות והשיוכים שלך יישמרו.",
@@ -4083,8 +4092,6 @@
   "Load plugin": "טעינת תוסף",
   "Select a .tdplugin file, or the twindesk-plugin.json file in a plugin’s folder": "קובץ ‎.tdplugin או הקובץ twindesk-plugin.json שבתיקיית תוסף",
   "All plugins are up to date. Built-in features are updated with TwinDesk.": "כל התוספים מעודכנים. התכונות שמגיעות עם TwinDesk מתעדכנות יחד איתו.",
-  "Flick and plugins": "Flick ותוספים",
-  "Send files with a flick, and add what you like.": "שלחו קבצים בהחלקה, והוסיפו מה שתרצו.",
   "Push a photo or file off the phone’s screen and it lands on this computer. Drag one over the screen edge here and it goes back.": "דחפו תמונה או קובץ אל מחוץ למסך הטלפון והם ינחתו במחשב הזה. גררו כאן קובץ מעבר לקצה המסך והוא יחזור.",
   "Music, files and devices at the top of the screen": "מוזיקה, קבצים ומכשירים בראש המסך",
   "Agents that use this computer and your phone": "סוכנים שמשתמשים במחשב הזה ובטלפון שלכם",

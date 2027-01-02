@@ -3,6 +3,15 @@
   if (typeof module === 'object' && module.exports) module.exports = messages;
   else (root.TwinDeskLanguages = root.TwinDeskLanguages || {})["zh-TW"] = messages;
 })(typeof globalThis !== 'undefined' ? globalThis : this, {
+  "With no edge resistance, the pointer reaches the next screen in {now} ms. In 3.4 it took {was} ms.": "沒有邊緣阻力時，指標 {now} 毫秒即可到達下一個螢幕。3.4 需要 {was} 毫秒。",
+  "Pictures never wait in line. You always see the newest one.": "畫面從不排隊，您看到的始終是最新的一格。",
+  "Powered by": "技術支援",
+  "TwinDesk 4 is fully native": "TwinDesk 4 完全原生",
+  "Rewritten in C++ and Rust. No Electron, no Node.js.": "以 C++ 和 Rust 重寫，不再使用 Electron 和 Node.js。",
+  "Up to 100 times faster than TwinDesk 3.4": "最高比 TwinDesk 3.4 快 100 倍",
+  "The fastest screen sharing and remote desktop.": "最快的螢幕分享和遠端桌面。",
+  "The fastest KVM": "最快的 KVM",
+  "Flick from this computer": "從這台電腦使用 Flick",
   "Allow this device to open apps": "允許此裝置開啟應用程式",
   "Opens this computer’s apps there, each in a window of its own. Needs control.": "在該裝置上開啟這部電腦的應用程式，每個都有自己的視窗。需要控制權限。",
   "The service will restart briefly. Your settings and pairings will stay the same.": "服務將短暫重新啟動，並保留現有設定和配對。",
@@ -3221,8 +3230,6 @@
   "Load plugin": "載入外掛程式",
   "Select a .tdplugin file, or the twindesk-plugin.json file in a plugin’s folder": ".tdplugin 檔案，或外掛程式資料夾中的 twindesk-plugin.json",
   "All plugins are up to date. Built-in features are updated with TwinDesk.": "所有外掛程式都是最新版本。TwinDesk 內建的功能會隨其一起更新。",
-  "Flick and plugins": "Flick 與外掛",
-  "Send files with a flick, and add what you like.": "輕輕一甩即可傳送檔案，並加入你喜歡的功能。",
   "Push a photo or file off the phone’s screen and it lands on this computer. Drag one over the screen edge here and it goes back.": "把照片或檔案推出手機螢幕，它就會落到這部電腦上。在這裡把檔案拖過螢幕邊緣，它就會回去。",
   "Music, files and devices at the top of the screen": "螢幕頂端的音樂、檔案和裝置",
   "Agents that use this computer and your phone": "可使用這部電腦和你手機的代理程式",
@@ -4754,7 +4761,7 @@
   "Show the switches": "Show the switches",
   "Showing": "Showing",
   "Signing again: the certificate or Apple ID changed": "Signing again: the certificate or Apple ID changed",
-  "Skip": "Skip",
+  "Skip": "略過",
   "Skip intro": "Skip intro",
   "Skipped: a free Apple ID runs 3 apps at a time.": "Skipped: a free Apple ID runs 3 apps at a time.",
   "Skipped: no app ID left this week.": "Skipped: no app ID left this week.",

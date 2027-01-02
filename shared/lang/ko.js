@@ -3,6 +3,15 @@
   if (typeof module === 'object' && module.exports) module.exports = messages;
   else (root.TwinDeskLanguages = root.TwinDeskLanguages || {})["ko"] = messages;
 })(typeof globalThis !== 'undefined' ? globalThis : this, {
+  "With no edge resistance, the pointer reaches the next screen in {now} ms. In 3.4 it took {was} ms.": "가장자리 저항이 없으면 포인터가 {now}ms 만에 다음 화면에 도달합니다. 3.4에서는 {was}ms가 걸렸습니다.",
+  "Pictures never wait in line. You always see the newest one.": "화면은 줄을 서지 않습니다. 항상 가장 최신 화면이 보입니다.",
+  "Powered by": "제공 기술",
+  "TwinDesk 4 is fully native": "TwinDesk 4는 완전한 네이티브 앱입니다",
+  "Rewritten in C++ and Rust. No Electron, no Node.js.": "C++와 Rust로 다시 작성했습니다. Electron도 Node.js도 없습니다.",
+  "Up to 100 times faster than TwinDesk 3.4": "TwinDesk 3.4보다 최대 100배 빠름",
+  "The fastest screen sharing and remote desktop.": "가장 빠른 화면 공유와 원격 데스크톱.",
+  "The fastest KVM": "가장 빠른 KVM",
+  "Flick from this computer": "이 컴퓨터에서 Flick",
   "Allow this device to open apps": "이 기기에서 앱 열기 허용",
   "Opens this computer’s apps there, each in a window of its own. Needs control.": "이 컴퓨터의 앱을 그 기기에서 각각 별도 창으로 엽니다. 제어 권한이 필요합니다.",
   "The service will restart briefly. Your settings and pairings will stay the same.": "서비스가 잠시 다시 시작됩니다. 설정과 페어링은 그대로 유지됩니다.",
@@ -3169,8 +3178,6 @@
   "Load plugin": "플러그인 불러오기",
   "Select a .tdplugin file, or the twindesk-plugin.json file in a plugin’s folder": ".tdplugin 파일 또는 플러그인 폴더의 twindesk-plugin.json 파일을 선택하세요",
   "All plugins are up to date. Built-in features are updated with TwinDesk.": "모든 플러그인이 최신 상태입니다. 내장 기능은 TwinDesk와 함께 업데이트됩니다.",
-  "Flick and plugins": "Flick과 플러그인",
-  "Send files with a flick, and add what you like.": "파일을 튕겨서 보내고, 원하는 기능을 추가하세요.",
   "Push a photo or file off the phone’s screen and it lands on this computer. Drag one over the screen edge here and it goes back.": "휴대폰 화면 밖으로 사진이나 파일을 밀면 이 컴퓨터에 도착합니다. 여기서 화면 가장자리 너머로 끌면 다시 돌아갑니다.",
   "Music, files and devices at the top of the screen": "화면 위쪽에 음악, 파일, 기기",
   "Agents that use this computer and your phone": "이 컴퓨터와 휴대폰을 사용하는 에이전트",

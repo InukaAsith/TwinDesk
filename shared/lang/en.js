@@ -3,6 +3,15 @@
   if (typeof module === 'object' && module.exports) module.exports = messages;
   else (root.TwinDeskLanguages = root.TwinDeskLanguages || {})["en"] = messages;
 })(typeof globalThis !== 'undefined' ? globalThis : this, {
+  "With no edge resistance, the pointer reaches the next screen in {now} ms. In 3.4 it took {was} ms.": "With no edge resistance, the pointer reaches the next screen in {now} ms. In 3.4 it took {was} ms.",
+  "Pictures never wait in line. You always see the newest one.": "Pictures never wait in line. You always see the newest one.",
+  "Powered by": "Powered by",
+  "TwinDesk 4 is fully native": "TwinDesk 4 is fully native",
+  "Rewritten in C++ and Rust. No Electron, no Node.js.": "Rewritten in C++ and Rust. No Electron, no Node.js.",
+  "Up to 100 times faster than TwinDesk 3.4": "Up to 100 times faster than TwinDesk 3.4",
+  "The fastest screen sharing and remote desktop.": "The fastest screen sharing and remote desktop.",
+  "The fastest KVM": "The fastest KVM",
+  "Flick from this computer": "Flick from this computer",
   "Allow this device to open apps": "Allow this device to open apps",
   "Opens this computer’s apps there, each in a window of its own. Needs control.": "Opens this computer’s apps there, each in a window of its own. Needs control.",
   "The service will restart briefly. Your settings and pairings will stay the same.": "The service will restart briefly. Your settings and pairings will stay the same.",
@@ -3176,8 +3185,6 @@
   "Load plugin": "Load plugin",
   "Select a .tdplugin file, or the twindesk-plugin.json file in a plugin’s folder": "Select a .tdplugin file, or the twindesk-plugin.json file in a plugin’s folder",
   "All plugins are up to date. Built-in features are updated with TwinDesk.": "All plugins are up to date. Built-in features are updated with TwinDesk.",
-  "Flick and plugins": "Flick and plugins",
-  "Send files with a flick, and add what you like.": "Send files with a flick, and add what you like.",
   "Push a photo or file off the phone’s screen and it lands on this computer. Drag one over the screen edge here and it goes back.": "Push a photo or file off the phone’s screen and it lands on this computer. Drag one over the screen edge here and it goes back.",
   "Music, files and devices at the top of the screen": "Music, files and devices at the top of the screen",
   "Agents that use this computer and your phone": "Agents that use this computer and your phone",

@@ -7,7 +7,7 @@
 // → how to connect (the real Connection page) → a demo device in the sidebar and the real pages of
 // what it does, each pointed at over the window. Skip is always there; after that it is only in
 // General › Tutorial (Tour.start). What's new (Tour.news): once per release that has a list, never
-// on a new install, never with pictures. Nothing here is an image: the drawings are CSS and the app
+// on a new install. Nothing here is an image: the drawings are CSS and the app
 // icon the sidebar already has, so the installers don't grow by anything but this text.
 //
 // The tour only looks: a shade over the window takes the clicks, the pages are the real ones (a page
@@ -25,7 +25,9 @@
   const MESH = () => !!document.querySelector('.mesh-pill');
 
   // What's new, newest first: shown once when the app's version starts with `v` (3.1.0, 3.1.2…).
+  // pages: TwinDesk 4's are the setup's own (TwinWelcome.news, shared/ui-welcome.js), once for all of 4.
   const NEWS = [
+    { v: '4', pages: true },
     { v: '3.2', items: [
       ['TwinDesk pop-ups', 'Pick TwinDesk’s own pop-ups for a phone’s notifications: Reply right there, the app’s buttons, pictures, a one-time code’s Copy and progress that fills in place. In Notifications › Showing here; the system’s stay the default.'],
       ['Each app its own way', 'Show, No pop-ups or Hide for each phone app, pop-ups paused on a schedule, and codes copied by themselves, kept out of the clipboard’s history.'],
@@ -515,6 +517,7 @@
     if (root) return;
     const n = newsFor(version) || NEWS[0];
     if (!n) return;
+    if (n.pages) { if (window.TwinWelcome) TwinWelcome.news(); return; }
     const card = open('news');
     point(null);
     const key = MAC ? '⌘K' : 'Ctrl K';
@@ -570,7 +573,8 @@
       wait(() => { save({ tour: true, news: version }); if (setup) TwinWelcome.start(); else start(); }); // once, even if it's skipped or the app quits half way
       return;
     }
-    if (newsFor(version) && seen.news !== version) {
+    const n = newsFor(version);
+    if (n && seen.news !== version && !(n.pages && newsFor(seen.news) === n)) {
       wait(() => { save({ news: version }); news(version); });
     }
   }
