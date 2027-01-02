@@ -9,13 +9,15 @@ switches on only when both sides have it ([how that's decided](docs/capabilities
 Numbers like (#143) are [issues and pull requests](https://github.com/InukaAsith/TwinDesk/issues).
 Everyone who sent code, reported a problem or tested is thanked under their version.
 
-## Unreleased
+## 4.0.0
 
 - **What TwinDesk 4 is, in four pages:** native, TdStream, Flick with its switch for this computer, and the plugin store with Notchie. Once after the
   update, and part of the setup on a new computer.
 - **TdStream has a sign.** At the bottom of Share screen and Receive screen, and in a shown screen's window, on the phone too, while there's no
   picture yet. Not where the picture comes through WebRTC.
 
+- **Plugins' pages on an Android phone can record** (`record`): after a tap, 45 seconds at most, with a sign while it does; nothing is kept.
+- **Every kind of download:** Windows on ARM, TwinDesk Portable, AppImage, ARM and Arch on Linux, Pro. The ARM AppImage no longer needs zlib's development files.
 - **Plugins can use the trackpad's edges** as sliders (`trackpad`), and the light under the keys (`computer.keyboard`).
 
 Bugs from the issues and pull requests that TwinDesk 4 still had:
@@ -41,9 +43,7 @@ Bugs from the issues and pull requests that TwinDesk 4 still had:
 - **Updates:** a release taken back while it was downloading isn't installed.
 - **Deck's GitHub token** is still there after a restart. A computer that rang for two minutes tells the other device that it stopped.
 
-## Released
-
-## 3.6.6
+## 3.6.6 (never released on its own: part of 4.0.0)
 
 - **A title bar of TwinDesk's own** on Windows and Linux (#990 by [@anonysoul](https://github.com/anonysoul)). The logo and name head the sidebar, and glide up into the
   bar once you scroll. General › Appearance › Logo and name keeps them in the title bar instead.

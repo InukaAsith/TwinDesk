@@ -18,7 +18,26 @@
     },
     "root": {
       "inputs": {
+        "twindesk3": "twindesk3"
+      }
+    },
+    "twindesk3": {
+      "inputs": {
         "nixpkgs": "nixpkgs"
+      },
+      "locked": {
+        "lastModified": 1798549710,
+        "narHash": "sha256-6GmGS44BJZUD89DIuzRo17cwMhONGBQ0M3bcIIqi4dI=",
+        "owner": "InukaAsith",
+        "repo": "TwinDesk",
+        "rev": "e8d920def01af51afb7ab27480f2dd48850ee930",
+        "type": "github"
+      },
+      "original": {
+        "owner": "InukaAsith",
+        "ref": "v3.6.5",
+        "repo": "TwinDesk",
+        "type": "github"
       }
     }
   },
