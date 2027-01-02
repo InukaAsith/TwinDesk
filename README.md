@@ -4,7 +4,7 @@
 
 <h1 align="center"><a href="https://www.twindesk.org/changelog/">TwinDesk 4</a></h1>
 
-<p align="center"><b>Now native on C++, with <a href="#tdstream">TdStream</a></b></p>
+<p align="center"><b>Now native on C++, with <a href="[#tdstream](https://github.com/InukaAsith/tdstream)">TdStream</a></b></p>
 
 <p align="center">
   <b>The fastest screen sharing, remote desktop, KVM and file sending. The most complete phone link. One app.</b><br>
@@ -257,7 +257,7 @@ Electron and Node.js are gone.
 
 <a name="tdstream"></a>
 
-## 🖥 TdStream: the picture is never in a queue
+## 🖥 [TdStream: Worlds fastest screen broadcasting stack](https://github.com/InukaAsith/tdstream)
 
 <p align="center"><img src=".github/assets/v40-stream.jpg" alt="TdStream: 16 ms screen to screen" width="100%"></p>
 
