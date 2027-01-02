@@ -57,11 +57,12 @@ electron "$HOME/b" 2 # the engine first, then Electron
 
 if [ $d != GNOME ]; then # what a preview's window kept in the Secret Service still opens, and the wallet's stays first
   mine=$(XDG_CURRENT_DESKTOP=GNOME; echo '{"op":"seal","v":"b2xk"}' | ask | sed 's/^\["\(.*\)"\]$/\1/')
-  [ "$(printf '%s\n' "{\"op\":\"open\",\"v\":\"$mine\"}" '{"op":"seal","v":"eA=="}' | ask)" = "[\"b2xk\"]
-[\"$sealed\"]" ] || fail "the preview's"
+  said=$(printf '%s\n' "{\"op\":\"open\",\"v\":\"$mine\"}" '{"op":"seal","v":"eA=="}' | ask)
+  [ "$said" = "[\"b2xk\"]
+[\"$sealed\"]" ] || fail "the preview's: $mine, sealed $sealed, said $said, the keyring $(tail -5 "$HOME/keyring"), the wallet $(cat "$HOME/calls")"
 fi
 # The session's bus goes away: the engine stays. Of its own, with a keyring of its own.
-exec 3< <(dbus-daemon --session --nofork --print-address=1 2>/dev/null & echo "pid $!"; wait)
+exec 3< <(dbus-daemon --session --nofork --print-address=1 2>/dev/null & echo "pid $!"; wait $!)
 read -r _ bus <&3; read -r at <&3
 ( export DBUS_SESSION_BUS_ADDRESS=$at XDG_CURRENT_DESKTOP=GNOME; { echo '{"op":"available"}'; sleep 2; kill "$bus"; sleep 1; echo '{"op":"open","v":""}'; } | "$t" system TwinDesk "$HOME/a" > "$HOME/end" ) || fail "ended with the bus: $?"
 [ "$(tail -1 "$HOME/end")" = '[null]' ] && [ "$(wc -l < "$HOME/end")" -eq 2 ] || fail "ended with the bus: $(cat "$HOME/end")"
