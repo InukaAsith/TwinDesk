@@ -10,7 +10,7 @@
 // Core.send ask here); the computer is told, to show it (near.state), and may lock itself (near.lock).
 // Nothing runs unless a switch is on (or the computer asked for its lock) and a session is up. By Bluetooth
 // it looks for a second or three, 15 s apart while something changes, 1 to 2 minutes when nothing does, and
-// as seldom as is picked (Advanced, 1 minute at first) while the phone lies still (Android's motion sensor says when it doesn't any more, #1027),
+// as seldom as is picked (Advanced, 4 minutes at first) while the phone lies still (Android's motion sensor says when it doesn't any more, #1027),
 // for that beacon alone, on its own beside Ble.kt's scan, which this never touches; a session through
 // Bluetooth is read by its own link, with no scan. No alarm: only a motion wakes a sleeping phone, and what
 // it knew goes stale. A wakelock only while it looks. What it costs: docs/phone-state.md

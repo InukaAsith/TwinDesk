@@ -138,8 +138,8 @@ class NearTest {
         }
         val first = NearMeter.levels("room", 0).let { NearMeter(it.first, it.second) }
         val t = first.feed(0, -60, -60, -60, -60); first.still = true
-        assertEquals("1 minute, unless another is picked", 60_000L, first.next())
-        assertTrue(first.eval(t + 100_000)); assertFalse(first.eval(t + 100_001))
+        assertEquals("4 minutes, unless another is picked", 240_000L, first.next())
+        assertTrue(first.eval(t + 280_000)); assertFalse(first.eval(t + 280_001))
     }
 
     @Test fun aPhoneCarriedAboutLooksNoMoreThanWithoutTheSensor() {
