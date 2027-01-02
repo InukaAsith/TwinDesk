@@ -4,31 +4,24 @@ The Mac app without Electron and Node.js is written and joined: today's pages (`
 All ten steps of [the plan](mac-plan.md) are done. **Nobody has tried it on a real Mac.** What "tried" means below is GitHub's Mac (a virtual one: no Bluetooth, Wi-Fi, trackpad, camera or
 second screen) or Linux. Older notes are in this file's history.
 
-## Everything is on `native-all`
+## One tree
 
-Since 1 January 2027, on the owner's word, all of TwinDesk 4 is collected on `native-all`: `native-mac`, `native-stitch`, `native-tdstream`, `native-plugins`, the memory and size work, and the mouse's tdv3. New work starts from it and is merged into it, not into the branches it came from. `main-backup` is `main` as it was (3.6.5, `30de8413`).
+Since 2 January 2027 all of TwinDesk 4 is in this tree, made to be `main`: the apps, the plugins, TdStream, the mouse's lane, the memory work, the Connection page, the terminal on phones and the intro.
+New work starts from `main`.
 
-What's left, in this order:
-1. `native-all` green on Linux, Windows and the Mac.
-2. The old app's code goes (`docs/unused-code.txt`). The pages (`shared/web`, the windows' HTML and their scripts) stay. The tests compare with that code as it
-   is here, which is 2357 lines more than on `main`: so right before it goes, `native-all` is kept as the branch `old-app`, and `node tools/old-app.js` puts
-   the files back in their places from there, for the tests only (git doesn't see them; `--away` takes them away). No test has to change; each CI job that
-   compares runs it first, the jobs that make packages don't, so they show if something still needs an old file. Tried here: 1073 files, 209379 lines, all put
-   back byte for byte. What then can't be made from here any more, as only Electron's packages have it: the Microsoft Store's, Portable, AppImage, ARM, AUR, NixOS.
-3. "native" goes out of the names: folders, workflows, programs. **Written**, on branch `plain-names`: the folder `native/` is `core/`, the run *Native* is *TwinDesk checks*
-   (`checks.yml`), the packages come from `packages.yml` and `packages-linux.yml`, and these notes lost the word in front. Branches keep their names, and the word stays where it
-   describes something (a display's `native` size, the phone's `mirror: 'native'`). `tools/old-app.js` puts the old `native/shell/node` into `core/shell/node`.
-4. It becomes `main`, once the owner says so.
+| Branch | What it is |
+|---|---|
+| `main-backup` | `main` as it was before TwinDesk 4 (`30de8413`) |
+| `old-app` | the old app's JavaScript, with the folder still called `native/`. The tests compare with it |
+| `native-all` | where the work was collected before the folders got their names; nothing new goes there |
 
-**In `plain-names` on 2 January**: the plugins (`native-plugins`, `native-plugins-rest`), the Connection page, the receiving window and the terminal on phones (`claude/optimistic-mendel-wtpgiw`), the memory work.
-On Windows the helper's guard of the pointer runs now; that showed a helper without a console failing on every line it wrote to its error output (`LeaveConsole` in `Program.cs`), which ended a crossing halfway.
-
-**38 of the old scripts stay** (the list starts from `COMMAND` in `tools/leave-unused.js`): the plugin TwinDesk CLI changes the settings of a TwinDesk that isn't running with them.
-
-**Step 3 is prepared on `old-js-away`** (not merged): the 1,073 files of `docs/unused-code.txt` are gone; `tools/old-app.js` puts them back in the jobs that compare. The app's own tests
-(`app-linux`, most of `app-mac`) and the package run without them. To do, in this order: `native-all` green → push it as `old-app` too → merge `old-js-away` → a full run and the packages.
-Here, without the helpers built, eight `app-*.js` gave the same with the files and without. Still written for Electron only, to be redone with the packages that are missing: the AppImage and the other
-parts of `linux/installer/build.js` and `windows/installer/build.js` beside `release`, `mac/build-app.sh`, `flake.nix`, `nix/`, the AUR package, `linux/fullkvm/install.sh`.
+- `native/` is `core/`. The word stays only where it describes something (a display's `native` size, the phone's `mirror: 'native'`).
+- The JavaScript left in `mac/`, `windows/`, `linux/` and `shared/` is the pages' (the system's web view shows them), and 38 scripts the plugin TwinDesk CLI changes the settings of a TwinDesk with that
+  isn't running (`COMMAND` in `tools/leave-unused.js`). `node tools/unused.js --check` fails when something unused comes in.
+- `node tools/old-app.js` puts the old code in its places for the tests that compare, `--away` takes it away again; git sees neither. The jobs that make packages don't run it.
+- Not made from here any more, as only Electron's packages had it, until somebody redoes it: the AppImage, Portable, ARM Linux, Arch (AUR), the Microsoft Store's, NixOS, Full KVM on Linux.
+  Their workflows (`build-*.yml`, `store-windows.yml`, `release-windows.yml`) still are for the old app.
+- On Windows the helper and the engine leave their console (`LeaveConsole`), which saves 4 to 19 MB. The way back is on `claude/stoic-noether-78vj87` (`3194890e`).
 
 ## Where it stands
 
