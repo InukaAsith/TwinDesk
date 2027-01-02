@@ -57,7 +57,7 @@ The phone listens in short looks, filtered to the current token, ended by the th
 
 | State | Next look | Looks an hour | Radio on, 3 s each (the most) | About 1 s each |
 |---|---|---|---|---|
-| Near, the phone lies still | as picked: 1 min at first, 2, 4, 5 or 10 | 60 to 6 | 5 to 0.5 % | 1.7 to 0.2 % |
+| Near, the phone lies still | as picked: 4 min at first, or 1, 2, 5 or 10 | 60 to 6 | 5 to 0.5 % | 1.7 to 0.2 % |
 | Near, weak signal, still | as picked, 2 min at most | 60 or 30 | 5 or 2.5 % | 1.7 or 0.8 % |
 | Near, it moves (or has no motion sensor) | 60 s | 60 | 5 % | 1.7 % |
 | Near, weak signal, it moves | 30 s | 120 | 10 % | 3.3 % |

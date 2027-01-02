@@ -56,7 +56,7 @@ class NearMeter(private var enter: Int, private var leave: Int) {
         const val SOON_MS = 15_000L // never more often: Android refuses an app's sixth scan in 30 s, Ble.kt's among them
         const val NEAR_MS = 60_000L // near, nothing changing
         const val AWAY_MS = 120_000L // away for a while (the screen coming on looks at once)
-        const val STILL_MS = 60_000L // the phone hasn't moved (#1027): as long as is picked under Advanced, this at first
+        const val STILL_MS = 240_000L // the phone hasn't moved (#1027): as long as is picked under Advanced, this at first
         val STILL_MINUTES = listOf(1, 2, 4, 5, 10) // what can be picked
         const val STILL_WEAK_MS = 120_000L // … but the signal is near the edge
         const val STALE_MS = 100_000L
