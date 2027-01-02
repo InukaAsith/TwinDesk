@@ -104,7 +104,7 @@ void AppSystem::start() {
   connected_ = false, icon();
   for (const char *c : {"", "-connected"}) if (kWin) image(tray::icon(p_.settings()["ui"]["tray"].s(), light_, *c)); // asked for while starting, kept after
   tray_ = p_.number();
-  if (!p_.window.ask("tray.new", Json{{"id", tray_}, {"icon", image(icon_)}})) tray_ = 0, p_.log("No tray here");
+  if (!p_.window.ask("tray.new", trayIcon())) tray_ = 0, p_.log("No tray here");
 #ifndef __APPLE__ // the Mac's asks by itself
   firewall_->check();
 #endif
@@ -112,11 +112,17 @@ void AppSystem::start() {
 
 // ---- the tray ----
 
+Json AppSystem::trayIcon() {
+  Json m{{"id", tray_}, {"icon", image(icon_)}};
+  if (kMac) m.set("icon2", image("trayTemplate@2x.png")), m.set("template", true);
+  return m;
+}
+
 void AppSystem::icon() {
-  const std::string &style = p_.settings()["ui"]["tray"].s(), file = kWin ? tray::icon(style, light_, connected_) : kMac ? "trayTemplate@2x.png" : style == "plain" ? "tray-plain.png" : "tray.png";
+  const std::string &style = p_.settings()["ui"]["tray"].s(), file = kWin ? tray::icon(style, light_, connected_) : kMac ? "trayTemplate.png" : style == "plain" ? "tray-plain.png" : "tray.png";
   if (file == icon_) return;
   icon_ = file;
-  if (tray_) p_.window.send("tray.icon", Json{{"id", tray_}, {"icon", image(file)}});
+  if (tray_) p_.window.send("tray.icon", trayIcon());
 }
 
 void AppSystem::themed() {
@@ -154,13 +160,17 @@ void AppSystem::playing(const Json &view) {
   const std::string t = m.text();
   if (media_ && t == mediaMenu_) return;
   mediaMenu_ = t;
-  png::Bitmap b;
   const Json &sys = p_.system();
-  const int scale = sys["displays"].at(0)["scaleFactor"].num(1) > 1 ? 2 : 1;
-  b.w = b.h = unsigned(16 * scale), b.px = tray::glyph(m["playing"].yes(), scale, !sys.has("dark") || sys["dark"].yes());
-  const std::string img = js::base64(png::write(b));
-  if (!media_) p_.window.send("tray.new", Json{{"id", media_ = p_.number()}, {"icon", img}});
-  else p_.window.send("tray.icon", Json{{"id", media_}, {"icon", img}});
+  const bool light = !sys.has("dark") || sys["dark"].yes();
+  const auto glyph = [&](int scale) {
+    const unsigned n = 16 * scale;
+    return js::base64(png::write({n, n, tray::glyph(m["playing"].yes(), scale, light)}));
+  };
+  const std::string img = glyph(kMac ? 1 : sys["displays"].at(0)["scaleFactor"].num(1) > 1 ? 2 : 1);
+  const char *op = media_ ? "tray.icon" : "tray.new";
+  Json args{{"id", media_ ? media_ : (media_ = p_.number())}, {"icon", img}};
+  if (kMac) args.set("icon2", glyph(2));
+  p_.window.send(op, std::move(args));
   p_.window.send("tray.tip", Json{{"id", media_}, {"text", m["tip"].s().empty() ? words_("Phone media") : m["tip"].s()}});
   p_.window.send("tray.menu", Json{{"id", media_}, {"items", mediaShown_.wire(tray::mediaMenu(m, words_))}});
 }
