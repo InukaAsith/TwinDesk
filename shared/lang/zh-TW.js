@@ -3,11 +3,12 @@
   if (typeof module === 'object' && module.exports) module.exports = messages;
   else (root.TwinDeskLanguages = root.TwinDeskLanguages || {})["zh-TW"] = messages;
 })(typeof globalThis !== 'undefined' ? globalThis : this, {
+  "Meet TwinDesk 4": "認識 TwinDesk 4",
+  "Fully native, in C++ and Rust. No Electron, no Node.js.": "完全原生，使用 C++ 和 Rust。沒有 Electron，沒有 Node.js。",
+  "smaller to download. On Windows it’s {now} MB, it was {was}.": "下載量減少。Windows 版為 {now} MB，之前是 {was} MB。",
   "With no edge resistance, the pointer reaches the next screen in {now} ms. In 3.4 it took {was} ms.": "沒有邊緣阻力時，指標 {now} 毫秒即可到達下一個螢幕。3.4 需要 {was} 毫秒。",
   "Pictures never wait in line. You always see the newest one.": "畫面從不排隊，您看到的始終是最新的一格。",
   "Powered by": "技術支援",
-  "TwinDesk 4 is fully native": "TwinDesk 4 完全原生",
-  "Rewritten in C++ and Rust. No Electron, no Node.js.": "以 C++ 和 Rust 重寫，不再使用 Electron 和 Node.js。",
   "Up to 100 times faster than TwinDesk 3.4": "最高比 TwinDesk 3.4 快 100 倍",
   "The fastest screen sharing and remote desktop.": "最快的螢幕分享和遠端桌面。",
   "The fastest KVM": "最快的 KVM",
