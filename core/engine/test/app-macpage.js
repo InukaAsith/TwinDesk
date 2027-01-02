@@ -7,7 +7,7 @@ const fs = require('fs'), os = require('os'), path = require('path');
 const { Win, until, sleep } = require('./app-window.js');
 const ROOT = path.join(__dirname, '../../..'), exe = process.argv[2] || path.join(ROOT, 'core/engine/out/twindesk-engine');
 const home = fs.mkdtempSync(path.join(os.tmpdir(), 'tdmacpage-'));
-// Still to come (docs/mac-handoff.md): a button that isn't here and has nothing behind it fails.
+// A button that isn't here and has nothing behind it fails.
 const LATER = new Set();
 // What ends or restarts it, or opens something of the system.
 const NOT = new Set(['relaunch', 'setLanguage', 'setMulti', 'openUpdate', 'checkUpdates', 'disconnect', 'setWakeOnLan', 'setShareMac', 'chooseShareFolder']);

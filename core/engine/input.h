@@ -1,5 +1,5 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
-// The mouse's and the keyboard's own thread (docs/progress.md, The mouse never waits). Every lane lives here and whatever
+// The mouse's and the keyboard's own thread: the mouse never waits. Every lane lives here and whatever
 // decides where a move, click or key goes; nothing else does: no disk, no picture, no big message. The main thread may wait
 // for this one (ask); this one only leaves things for the main one (tell), so there is no way for it to wait.
 #pragma once

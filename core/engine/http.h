@@ -12,7 +12,7 @@
 namespace td {
 
 // A thread for connections with a lot on them: reading, writing and encryption are there, not on the engine's main one,
-// so that a big file never holds up the pointer (docs/progress.md, "The mouse never waits").
+// so that a big file never holds up the pointer.
 class Net {
 public:
   Net() : thread_([l = loop_] { l->run(); }) {}

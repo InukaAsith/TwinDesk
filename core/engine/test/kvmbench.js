@@ -38,7 +38,7 @@ require(path.join(root, 'shared/blepipe.js')).backlog = () => b.env.bleQueued;
 const print = console.log;
 console.log = (...a) => say('log', a.map((x) => (typeof x === 'string' ? x : JSON.stringify(x))).join(' '));
 const P = require('../../../shared/protocol.js');
-P.KVM_EDGE_DWELL_MS = 0; // different on purpose: a push at the edge never waits (docs/progress.md)
+P.KVM_EDGE_DWELL_MS = 0; // different on purpose: a push at the edge never waits
 
 const seed = Number(process.argv[3]) || 1, scenes = Number(process.argv[4]) || 90;
 let s = seed;

@@ -1,6 +1,6 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
 // For today's files engine in the tests: a file is closed once nothing is being written to it. Today's closes one that's cancelled after 50 ms, and on
-// a slow disk what was still to be written lands in the next file, which got the same number (docs/progress.md, Found on the way).
+// a slow disk what was still to be written lands in the next file, which got the same number.
 'use strict';
 const fs = require('fs'), write = fs.write, close = fs.closeSync, on = new Map(), closing = new Set();
 fs.write = (fd, ...a) => {

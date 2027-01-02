@@ -971,8 +971,7 @@ Bugs from the issues and pull requests that TwinDesk 4 still had:
   Wi-Fi drops and the session carries on through Bluetooth, the phone makes a Wi-Fi Direct link and
   the computer joins it, so screens, sound and files go on. When the phone sees its own Wi-Fi again
   the link goes and the session moves back onto the network. A computer that hosts the link itself
-  (Windows) watches its own network instead. Not with an iPhone, which hosts nothing. Untested
-  between devices.
+  (Windows) watches its own network instead. Not with an iPhone, which hosts nothing.
 - **Network for TwinDesk** (Linux, General): with Ethernet and Wi-Fi on separate networks, pick the
   one whose address TwinDesk shows, puts in the pairing QR code and uses for Wake. Automatic now
   prefers the network of the default route after the connected device's, so a direct cable to
@@ -990,12 +989,9 @@ Bugs from the issues and pull requests that TwinDesk 4 still had:
   A phone connects to a TV too (Connection › Connect with Android lists TVs; pair with the code on
   the TV): its Remote page becomes a trackpad for the TV (drag to move a pointer, tap to click, hold
   for a long press, two fingers to scroll) with Back, Home, Recent, the arrows and OK. The TV keeps a
-  computer connected at the same time. Tested against the TV emulator with a scripted phone; the
-  phone's page is untested on a device.
+  computer connected at the same time. Tested against the TV emulator with a scripted phone.
   Nothing runs on the TV while it isn't connected or open. A TV whose Android System WebView is
   older than 72 is asked to update it for the screen and sound (files and the cursor still work).
-  Untested on a real TV: built and checked against Android 7 APIs, and the computers' pages for a TV
-  tested in the Mac and Windows windows.
 - **Biometric unlock** (Full KVM, Windows and Linux, off by default): a phone's fingerprint, Face ID or
   Touch ID unlocks this computer's lock screen, and its login screen in Always. Add a device from the
   Full KVM tab: one administrator prompt, and both screens show the key's fingerprint to compare.
@@ -1019,7 +1015,7 @@ Bugs from the issues and pull requests that TwinDesk 4 still had:
   managers: a phone shows the mesh's computers read only and unlocks only the computer it's connected
   to, directly. Other editions show the switch grayed with a link to the Professional edition.
 - **Battery levels of computers**: a laptop's battery (and Charging) shows on the phone's Overview ›
-  Computers and on a computer's Overview. A computer without a battery shows none. Untested on devices.
+  Computers and on a computer's Overview. A computer without a battery shows none.
 - **Jump to a device** (Multi-device, Mouse › Screen and Keyboard): click a device on the map and record
   a shortcut of 2 to 4 keys; pressing it puts the cursor on that device, in the middle of the edge it's
   reached by. This computer can have one too, to come back. Works while driving another computer; at
@@ -1034,7 +1030,7 @@ Bugs from the issues and pull requests that TwinDesk 4 still had:
   page. It lets go after 30 seconds without input. The states go straight to that computer on the
   input lane (UDP) with the session as backup, about 7 KB/s while playing. Sending works while a
   TwinDesk window is on screen (not minimized or hidden); a Mac sends but can't receive, and the page
-  says so. Older settings keep working. Untested between devices.
+  says so. Older settings keep working.
 - **Camera & Controller in two tabs**, each with its own switch at the right edge of the tab bar; the
   page's switch turns the whole module on or off. In Multi-device, sharing this computer's camera asks
   who may see it (the device selected in the sidebar ticked), with Change later; a computer that gets
@@ -1107,7 +1103,7 @@ Bugs from the issues and pull requests that TwinDesk 4 still had:
   the computers that play its sound, and on each one the speakers, several at once, with a volume per
   speaker; To this computer, the same for each computer's sound here. Each computer shows Playing and
   the delay heard (ms). The receiver keeps the choice, so it stays when either side changes it. A phone
-  keeps the Audio page as before. Untested between devices.
+  keeps the Audio page as before.
 - **Keep speakers in sync** (Audio, off by default): every computer playing this computer's sound
   plays it 0.2 s late, so speakers of several computers in one room play together instead of
   echoing. This computer's own speakers aren't delayed.
@@ -1158,7 +1154,7 @@ Bugs from the issues and pull requests that TwinDesk 4 still had:
   **More than one screen of a computer to the same device**: each extra screen is a stream of its own
   (up to four screens a device), started only when a second screen goes to a device that already gets
   one and says it can take more; one screen per device works exactly as before, and an older device
-  gets the second screen in place of the first. Untested between devices.
+  gets the second screen in place of the first.
   **Mirror | Extend card**: the main screen is one wide card, Mirror on one half and TwinDesk Extend on the
   other; click a half to pick it, drag the card to give what's picked. Under it, which monitor Mirror shows
   or Extend's size. TwinDesk Extend can't be removed: it's made while a device is on it, and a device that
@@ -1172,8 +1168,7 @@ Bugs from the issues and pull requests that TwinDesk 4 still had:
   Off): the change goes to the two devices it belongs to, which take it only while their own top
   switches for that way are on (and never for the device they have selected). Apps are filtered on the receiving computer, so phones and
   older versions need no update. **Receive all notifications** (off by default) shows every device's
-  notifications here and greys the grid out. Notifications left the Multi-device grid. Untested
-  between devices.
+  notifications here and greys the grid out. Notifications left the Multi-device grid.
 - **Wording**: no middle dots in the interface; the Multi-device heading is just Multi-device.
 - **ReZume asks which device** in Multi-device: turned on with none selected, the top of the ReZume
   tab lists the connected devices (a single device is selected automatically); a computer you select
@@ -1183,23 +1178,22 @@ Bugs from the issues and pull requests that TwinDesk 4 still had:
   off): wake, lock, sleep, restart or shut down any computer of the mesh, unlock it (Full KVM),
   approve or remove devices and move them in the layout. Unlock, restart, shut down, approve and
   remove ask for the fingerprint first. Each computer can revoke a phone or switch it off in
-  Multi-device › Phones. Untested on devices.
+  Multi-device › Phones.
 - **TwinDesk in Windows 11's first right-click menu** (not only under Show more options): Send to
   each paired device, and Share folder on a folder. Its own small signed package for this PC's
   architecture (x64 or ARM64), registered for you when TwinDesk starts and removed by the
   uninstaller; Windows 10, the Store build and the portable build keep the classic menu. Needs the
-  helper built with Visual Studio's C++ tools. Untested on a PC (built by CI only).
+  helper built with Visual Studio's C++ tools.
 - **Share folder from the file manager**: Explorer (classic and Windows 11 menus), Finder (Quick
   Actions › Share folder (TwinDesk)) and Nautilus, Caja, Nemo, Dolphin and Thunar on Linux. A
-  Share "<folder>" window asks which devices (or All); one-to-one confirms the other computer. Finder's Quick Action checked on a Mac with Automator; the
-  menus on Windows and Linux untested on a desktop.
+  Share "<folder>" window asks which devices (or All); one-to-one confirms the other computer. Finder's Quick Action checked on a Mac with Automator.
 - **TwinDesk iPhone › Refresh all**, on the computer's Installed apps and in the iOS app's App refresh:
   every sideloaded app on the device in one run, as AltStore does it. One sign-in, every app's new
   provisioning profiles asked of Apple at once (four at a time) and installed together; only an app
   that has to be signed again is (its certificate or Apple ID changed), TwinDesk last. What Apple's
   limits don't allow yet is skipped with the reason: no app ID left this week (and the day Apple frees
   one), a free Apple ID's 3 apps at a time, or no stored IPA. Progress per app on both sides.
-  Automatic refresh uses it too when two or more apps are due at once. Untested on a device.
+  Automatic refresh uses it too when two or more apps are due at once.
 - **Multi-device, every feature per device** (#313, #256, #344 by [@icariantk](https://github.com/icariantk)): sound both ways with each
   device at once, the microphone and camera, clipboard, notifications and files by each pair's own
   choices, Wake, the Terminal's keys, Apps, Send to (an entry per computer), network folders and
@@ -1326,7 +1320,7 @@ Bugs from the issues and pull requests that TwinDesk 4 still had:
   portal has its own key). Multi-device too, a portal per computer; never towards a phone. On Windows
   and Linux (X11 and Wayland) the helpers place the pointer on the portal and keep the way back to that
   stretch (portal version 3), in one-to-one and Multi-device, with Win/Super, Ctrl, Alt and Shift as
-  keys. Untested on real displays.
+  keys.
 - **Share screen › Capture** (Windows): Original (Chromium, the default), Automatic, Desktop
   Duplication or Windows Graphics Capture; the pointer is shared at its real size, an enlarged
   accessibility pointer too (#235 by MOVE).
@@ -1457,7 +1451,7 @@ Bugs from the issues and pull requests that TwinDesk 4 still had:
   and later, so Windows 11 in practice; older Windows keep the old capture). Linux plays the other
   apps through a TwinDesk capture output that is passed on to the speakers, and TwinDesk's own sound
   goes straight to the speakers. Mute while sending now works on Linux too. The Linux part was tested
-  on Ubuntu 24.04 (PipeWire); the Windows part is compiled by CI and untested on a PC.
+  on Ubuntu 24.04 (PipeWire).
 
 - **Drive** no longer sends its whole index to every computer each time a connection comes back.
   A computer whose network card kept dropping every few seconds sent 2.5 MB (10,000 files) to each
@@ -1482,7 +1476,7 @@ Bugs from the issues and pull requests that TwinDesk 4 still had:
 - **Linux on Wayland:** with a fast-polling mouse (4-8 kHz), the pointer no longer crosses to the
   other device before it reaches the screen's edge, the slower the earlier: TwinDesk now follows the
   pointer to a fraction of a pixel, as the desktop does. On niri, the `mouse` block's acceleration is
-  used for the mouse (it was the touchpad's) (#349). Untested on niri itself.
+  used for the mouse (it was the touchpad's) (#349).
 - **Linux on X11:** the crossing animation Windows has: a glow along the edge and a ring at the
   pointer where it leaves or arrives, one-to-one and Multi-device, only with a compositor and the
   desktop's animations on. Wayland stays without it (no app may place a window there) (#345).

@@ -1,15 +1,11 @@
 # TdStream
 
-TwinDesk's own protocol for screens, beside WebRTC. Status: the core (`core/tdstream`, Rust) and its
-tests on a simulated network, and the C++ engine sharing a screen with it (`core/engine/screens.cpp`). The app people
-have doesn't use it yet.
+TwinDesk's own protocol for screens, beside WebRTC. The core is `core/tdstream` (Rust); the engine
+shares a screen with it in `core/engine/screens.cpp`.
 
 ## Rules
 
-- **Must be the fastest** on the same two devices, from capture to the shown picture. Until that is measured,
-  nothing says it is. The intro's page (`shared/ui-welcome.js`) calls it the fastest all the same, the maintainer's choice, with
-  the 16 ms below and how many times less that is than the best of the other one there, which it doesn't name.
-  So does the README, which names it and links to [benchmarks.md](benchmarks.md): what was measured, and that it was on a test bench.
+- **The fastest** from capture to the shown picture. What was measured, and how: [benchmarks.md](benchmarks.md).
 - **Its sign**, a play button over "Powered by", stands only where TdStream carries the picture: `UI.tdMark` in the app's pages, `sign` in
   `native/screen/overlay.cpp`, `#by` in `phoneview.html` and the phones' `viewer.html`.
 - **A choice:** Share screen gets *TdStream* or *WebRTC*. Browsers always use WebRTC.

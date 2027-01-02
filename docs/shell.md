@@ -1,12 +1,9 @@
-# TwinDesk 4: native
+# TwinDesk 4: the engine and the window
 
-TwinDesk without Electron, and then without Node.js. The pages stay as they are.
+TwinDesk is C++ on every computer: the engine (`core/engine`) and the window (`core/shell`), with the pages of `mac`, `windows`, `linux` and `shared`.
 
 ## Rules
 
-- **A close rewrite.** Each piece of the engine moves to C++ as it is: the same messages, settings files, names and
-  order of events. Nothing is designed again on the way.
-- **One piece at a time.** The JavaScript one stays until the C++ one passes the same tests.
 - **Old versions connect.** Pairing, keys, saved devices and the protocol (docs/protocol.md) don't change. What's new
   is a capability in hello/welcome; the other side not having it means today's way.
 - **Screens and sound.** TdStream (docs/tdstream.md) only where both sides have it and it comes up; otherwise today's
@@ -24,10 +21,8 @@ TwinDesk without Electron, and then without Node.js. The pages stay as they are.
 
 ## The shell (core/shell)
 
-Today the shell is the program people start; it changes places with the engine (above) as the engine moves to C++.
-It has the windows (the system's web view in each), the tray, menus, clipboard,
-notifications, dialogs. The engine runs beside it and says what to do over three pipes (`engine.h`, `node/wire.js`);
-`node/electron.js` answers its `require('electron')`, and `page/bridge.js` is what a preload gets in the page.
+The engine is the program people start; it opens the shell, which has the windows (the system's web view in each), the tray,
+menus, clipboard, notifications and dialogs, and does what the engine says.
 
     core/shell/build-linux.sh
     core/shell/out/twindesk-shell --app=linux
@@ -41,24 +36,12 @@ On Windows (`core/shell/windows`):
 
     core\shell\build-windows.cmd              needs Visual Studio; gets WebView2's SDK from NuGet
     core/shell/test/run-windows.sh
-    node windows/installer/build.js native       the preview: a folder with today's app, the shell and Node.js
-
-The preview (`preview.json` beside the app) has a name, settings folder and ports of its own (47810, 47811), and leaves the
-right-click menus and Send to of an installed TwinDesk alone. Android's is an app of its own too
-(`gradlew -Ppreview assembleFullDebug`, `com.twindesk.android.preview`), always signed with `android/preview.keystore`; `shared/androidapp.js`
-is what adb calls it. `core/shell/test/preview.ps1` starts it in CI.
-
-Not here yet on Linux: `desktopCapturer` and WebRTC in the pages (WebKitGTK has none: the native viewers replace it),
-`protocol.handle` (what plugins stream to their pages), global shortcuts, the tray's click, positions on Wayland, KWallet.
-On Windows: `sharedTexture` (the picture goes through the browser's own capture instead), monitors only in
-`desktopCapturer`, `protocol.handle`.
 
 On the Mac (`core/shell/mac`: `main.mm` the program and its run loop, `window.mm` a window with its page, `system.mm` the rest):
 
     core/shell/build-mac.sh                   out/TwinDesk Shell.app, and out/twindesk-shell, a link into it; ASAN=1 with the checkers
     core/shell/out/twindesk-shell --app=mac
     core/shell/test/run-mac.sh
-    WS_MODULE=<ws> node core/shell/test/app-mac.js     today's whole Mac app under it, with a stand-in device
 
 - macOS 12 and later. Below 14, every page but a plugin's shares one store of what pages remember (WebKit has no others there).
 - A window has the system's title bar also without a frame, as Electron's: round corners, a shadow, full screen.
@@ -66,6 +49,3 @@ On the Mac (`core/shell/mac`: `main.mm` the program and its run loop, `window.mm
 - What the engine asks goes on while a menu is open or a window is dragged (`Shell::post`): each job lets the next one in first.
 - Notifications need a `.app` (the system knows a program by it); run otherwise they say `failed`.
 - `safeStorage` uses Electron's own password in the Keychain, so what's saved is readable both ways. macOS asks once whether this program may use it.
-
-Not here yet on the Mac: `desktopCapturer` and `getDisplayMedia` in the pages (the native viewers replace it), `protocol.handle`, a plugin's page
-inside another window (`WebContentsView`), `setIgnoreMenuShortcuts`, `setJumpList`.

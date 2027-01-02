@@ -1,5 +1,5 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
-// Today's files as the tests compare with them where the C++ does better on purpose (docs/progress.md, Different on purpose): what the file
+// Today's files as the tests compare with them where the C++ does better on purpose: what the file
 // says is changed as it's loaded, the file stays. mend('shared/vcard.js', [from, to], …), before it's required.
 'use strict';
 const fs = require('fs'), path = require('path'), Module = require('module');
