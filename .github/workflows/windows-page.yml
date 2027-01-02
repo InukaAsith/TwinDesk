@@ -45,4 +45,7 @@ jobs:
           open /Applications/TwinDesk.app --stdout /tmp/app.log --stderr /tmp/app.log; sleep 40
           osascript -e 'tell application "System Events" to get name of every process whose visible is true' || true
           for k in 1 2; do open /Applications/TwinDesk.app; sleep 6; screencapture -x s$k.png; sips -s format jpeg -s formatOptions 60 -Z 1100 s$k.png --out s$k.jpg >/dev/null; echo "PICTURE mac$k $(base64 -i s$k.jpg | tr -d '\n')"; done
+          f="$HOME/Library/Application Support/MacShare/settings.json"; pkill -f TwinDesk.app/ || true; sleep 4
+          python3 -c 'import json,sys; p=sys.argv[1]; s=json.load(open(p)); s["modules"]={"off":["camera"]}; json.dump(s,open(p,"w"))' "$f"
+          open /Applications/TwinDesk.app; sleep 30; screencapture -x s3.png; sips -s format jpeg -s formatOptions 60 -Z 1100 s3.png --out s3.jpg >/dev/null; echo "PICTURE mac-module-off $(base64 -i s3.jpg | tr -d '\n')"
           ps -axo comm | grep -iE "twindesk|WebContent" || true; tail -40 /tmp/app.log "$HOME/Library/Application Support/MacShare/logs/"*.log || true

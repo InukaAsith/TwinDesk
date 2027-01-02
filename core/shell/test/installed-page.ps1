@@ -48,5 +48,11 @@ Start-Sleep 15; $script:h = [IntPtr]::Zero; $n2 = @(Shot 'later')[-1]
 Get-CimInstance Win32_Process | Where-Object { $_.ExecutablePath -like "$at\*" -or $_.Name -like 'msedgewebview2*' } | ForEach-Object { "  $($_.Name) $("$($_.CommandLine)"[0..160] -join '')" }
 Get-ChildItem "$env:APPDATA\MacShare" -ErrorAction SilentlyContinue | ForEach-Object { "  $($_.Name)" }
 Get-ChildItem "$env:APPDATA\MacShare\logs" -File -ErrorAction SilentlyContinue | ForEach-Object { "== $($_.Name)"; Get-Content $_.FullName -Tail 60 }
+# With a module off the window loads other files: it has to open then too.
+function Stop-It { Get-Process | Where-Object { $_.Path -like "$at\*" } | Stop-Process -Force; Start-Sleep 3 }
+Stop-It
+$f = "$env:APPDATA\MacShare\settings.json"; $j = Get-Content $f -Raw | ConvertFrom-Json -AsHashtable; $j['modules'] = @{ off = @('camera') }; [IO.File]::WriteAllText($f, ($j | ConvertTo-Json -Depth 50))
+Start-Process "$at\TwinDesk.exe"; Start-Sleep 30; $script:h = [IntPtr]::Zero; $n3 = @(Shot 'module-off')[-1]; Stop-It
+if ($n3 -lt 12) { throw "the window is blank with a module off: $n3 colours" }
 if ($n2 -lt 12) { throw "the window is blank: $n, then $n2 colours" }
 "ok   the page is there: $n2 colours"
