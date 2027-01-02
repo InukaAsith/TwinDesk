@@ -5,13 +5,30 @@ permissions:
 jobs:
   android-units:
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        ref: [plain-names, twindesk3]
     steps:
       - uses: actions/checkout@v4
-        with: { ref: plain-names }
+        with: { ref: '${{ matrix.ref }}' }
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: 21 }
-      - run: cd android && ./gradlew --no-daemon :app:testFullDebugUnitTest -Ppreview 2>&1 | tail -60; exit ${PIPESTATUS[0]}
-        shell: bash
-      - if: always()
-        run: cd android/app/build/test-results && grep -rhoE '<testsuite [^>]*' . | grep -oE 'name="[^"]*"|tests="[0-9]*"|failures="[0-9]*"|errors="[0-9]*"' | paste - - - - | sort
+      - shell: bash
+        run: |
+          cat > /tmp/log.gradle <<'G'
+          allprojects { tasks.withType(Test).configureEach { testLogging { events 'started', 'passed', 'failed', 'skipped'; exceptionFormat 'full' } } }
+          G
+          cd android
+          timeout 1200 ./gradlew --no-daemon --console=plain -I /tmp/log.gradle :app:testFullDebugUnitTest -Ppreview > /tmp/out.txt 2>&1 & g=$!
+          # Four minutes without a word: what every thread is doing.
+          while kill -0 $g 2>/dev/null; do
+            sleep 15
+            if [ $(( $(date +%s) - $(stat -c %Y /tmp/out.txt) )) -gt 240 ]; then
+              for p in $(jps -l | grep -i worker | cut -d' ' -f1); do jstack $p | grep -A40 -E '"(Test worker|main|SDK)' | head -120; done
+              kill $g; break
+            fi
+          done
+          wait $g; r=$?
+          grep -E ' FAILED|^e: |BUILD|tests completed' /tmp/out.txt | head -60; echo "passed: $(grep -c ' PASSED' /tmp/out.txt)"; tail -40 /tmp/out.txt; exit $r
