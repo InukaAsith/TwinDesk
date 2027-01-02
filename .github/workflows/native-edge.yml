@@ -1,0 +1,94 @@
+name: TwinDesk 4 edge
+on:
+  push:
+    paths: ['.github/workflows/native-edge.yml']
+permissions: { contents: read }
+jobs:
+  shell-windows:
+    strategy: { fail-fast: false, matrix: { time: [1, 2] } }
+    runs-on: windows-2022 # as the releases: the helpers don't build with a newer Visual Studio
+    timeout-minutes: 25
+    steps:
+      - run: git config --global core.autocrlf false
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - shell: cmd
+        run: |
+          for /f "usebackq delims=" %%i in (`"%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe" -latest -property installationPath`) do call "%%i\VC\Auxiliary\Build\vcvarsall.bat" x64
+          call native\shell\build-windows.cmd || exit /b 1
+          call native\screen\build-windows.cmd || exit /b 1
+          native\engine\test\build-windows.cmd engine
+      - shell: bash
+        run: native/shell/test/run-windows.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: 'shell-windows-${{ matrix.time }}', path: native/shell/out/twindesk-shell.exe, if-no-files-found: ignore }
+      - name: Today's app offers its screen through TdStream
+        run: node native/screen/test/tdsend.js native/screen/out/tdscreen.exe
+      - name: The engine by itself starts
+        if: ${{ !cancelled() }}
+        shell: bash
+        run: |
+          (sleep 6; echo q) | native/engine/out/engine.exe screen="$(cygpath -w $PWD/native/screen/out/tdscreen.exe)" helper="$(cygpath -w $PWD/windows-helper/bin/macshare-winhelper.exe)" > started.txt 2>&1 || true
+          cat started.txt; grep -q Ready started.txt
+      # TwinDesk itself in it: the preview, a folder that runs beside an installed TwinDesk.
+      - name: The preview, packed
+        id: packed
+        if: ${{ !cancelled() }}
+        shell: cmd
+        run: |
+          for /f "usebackq delims=" %%i in (`"%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe" -latest -property installationPath`) do call "%%i\VC\Auxiliary\Build\vcvarsall.bat" x64
+          cd windows
+          call npm install --omit=dev --no-audit --no-fund
+          node installer\build.js native
+      - name: The preview runs
+        if: ${{ !cancelled() && steps.packed.outcome == 'success' }}
+        shell: pwsh
+        run: native/shell/test/preview.ps1
+      - name: The same without Node.js
+        if: ${{ !cancelled() && steps.packed.outcome == 'success' }}
+        shell: pwsh
+        run: native/shell/test/preview.ps1 -name 'TwinDesk 4 Native' -port 47820 -ready 'Mouse and keys. ready' -seenIn seen\native
+      - name: A tablet gets the preview's screen
+        if: ${{ !cancelled() && steps.packed.outcome == 'success' }}
+        shell: bash
+        run: WS_MODULE="$PWD/windows/node_modules/ws" node native/shell/test/preview-share.js "windows/dist/TwinDesk 4 Preview" native/screen/out/tdscreen.exe
+      - name: Text and pictures copied, without Node.js
+        if: ${{ !cancelled() && steps.packed.outcome == 'success' }}
+        shell: bash
+        run: WS_MODULE="$PWD/windows/node_modules/ws" node native/shell/test/native-clip.js "windows/dist/TwinDesk 4 Preview/TwinDesk 4 Native.exe"
+      - name: Files that come in, without Node.js
+        if: ${{ !cancelled() && steps.packed.outcome == 'success' }}
+        shell: bash
+        run: WS_MODULE="$PWD/windows/node_modules/ws" node native/shell/test/native-files.js "windows/dist/TwinDesk 4 Preview/TwinDesk 4 Native.exe"
+      - name: Files that go out, without Node.js
+        if: ${{ !cancelled() && steps.packed.outcome == 'success' }}
+        shell: bash
+        run: WS_MODULE="$PWD/windows/node_modules/ws" node native/shell/test/native-send.js "windows/dist/TwinDesk 4 Preview/TwinDesk 4 Native.exe"
+      - name: Sound, without Node.js
+        if: ${{ !cancelled() && steps.packed.outcome == 'success' }}
+        shell: bash
+        run: WS_MODULE="$PWD/windows/node_modules/ws" node native/shell/test/native-sound.js native/screen/out "windows/dist/TwinDesk 4 Preview/TwinDesk 4 Native.exe"
+      - name: The mouse and keys on a tablet, without Node.js
+        if: ${{ !cancelled() && steps.packed.outcome == 'success' }}
+        shell: bash
+        run: WS_MODULE="$PWD/windows/node_modules/ws" node native/shell/test/native-drive.js "windows/dist/TwinDesk 4 Preview/TwinDesk 4 Native.exe"
+      - name: Files copied and pasted with the shortcuts, without Node.js
+        if: ${{ !cancelled() && steps.packed.outcome == 'success' }}
+        shell: bash
+        run: WS_MODULE="$PWD/windows/node_modules/ws" node native/shell/test/native-fclip.js "windows/dist/TwinDesk 4 Preview/TwinDesk 4 Native.exe"
+      - name: Going to another computer, without Node.js
+        if: ${{ !cancelled() && steps.packed.outcome == 'success' }}
+        shell: bash
+        run: WS_MODULE="$PWD/windows/node_modules/ws" node native/shell/test/native-guest.js "windows/dist/TwinDesk 4 Preview/TwinDesk 4 Native.exe"
+      - name: Every page, and Start with Windows, without Node.js
+        if: ${{ !cancelled() && steps.packed.outcome == 'success' }}
+        shell: bash
+        run: WS_MODULE="$PWD/windows/node_modules/ws" node native/shell/test/native-pages.js "windows/dist/TwinDesk 4 Preview/TwinDesk 4 Native.exe" seen/pages
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: preview-seen, path: seen, if-no-files-found: ignore }
+      - uses: actions/upload-artifact@v4
+        with: { name: TwinDesk-4-Preview, path: windows/dist/TwinDesk 4 Preview, include-hidden-files: true }
+  # Linux's own clipboard on X11 and Wayland, against Electron's and wlclip.js.
