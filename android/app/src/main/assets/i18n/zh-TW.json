@@ -960,6 +960,8 @@
   "Not recording": "未錄製",
   "OBS is off": "OBS 未執行",
   "Paused": "已暫停",
+  "Something else on this phone is using the microphone.": "此手機上的其他程式正在使用麥克風。",
+  "Allow TwinDesk to use the microphone in this phone’s settings.": "請在此手機的設定中允許 TwinDesk 使用麥克風。",
   "Recording": "正在錄製",
   "Showing": "正在顯示",
   "1 day": "1 天",

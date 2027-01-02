@@ -29,7 +29,7 @@ const day = { background: '#F6F6F4', card: '#ffffff', text: '#1d1d1f', accent: '
 const FULL = {
   id: 'demo', name: 'Demo', version: '1.0.0', main: 'main.js', engines: { api: 1, twindesk: '>=3.4.2 <4' }, platforms: ['mac', 'win', 'linux'], needs: ['peer', 'exec', 'page', 'peer'], wants: ['net', 'exec', 'later', 'screen'],
   description: 'What it does', author: 'A', license: 'MIT', homepage: 'https://a.test', page: { title: 'P', desc: 'd', html: 'ui/index.html' },
-  phone: { title: 'Ph', desc: 'd', html: 'phone/index.html', uses: ['voice', 'notify', 'x'], away: true, scene: true },
+  phone: { title: 'Ph', desc: 'd', html: 'phone/index.html', uses: ['voice', 'notify', 'x', 'record'], away: true, scene: true },
   settings: [{ key: 'on', type: 'bool', label: 'On', default: true }, { key: 'name', type: 'text', max: 20, default: 'n' }, { key: 'size', type: 'number', min: 1, max: 9, default: 4 },
     { key: 'mode', type: 'choice', options: [{ value: 'a', label: 'A' }, { value: 'b' }], default: 'b' }, { key: 'c', type: 'color', options: [{ value: 'system', label: 'S' }, { value: '#FFFFFF', color: '#0a0a0a' }, { value: 'multi', colors: ['#ff0000', '#00FF00'] }], default: 'system' }],
   contributes: {

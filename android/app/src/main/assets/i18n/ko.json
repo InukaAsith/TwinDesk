@@ -960,6 +960,8 @@
   "Not recording": "녹화 중 아님",
   "OBS is off": "OBS가 꺼져 있습니다",
   "Paused": "일시정지됨",
+  "Something else on this phone is using the microphone.": "이 휴대폰의 다른 기능이 마이크를 사용하고 있습니다.",
+  "Allow TwinDesk to use the microphone in this phone’s settings.": "이 휴대폰의 설정에서 TwinDesk의 마이크 사용을 허용하세요.",
   "Recording": "녹화 중",
   "Showing": "표시 중",
   "1 day": "1일",

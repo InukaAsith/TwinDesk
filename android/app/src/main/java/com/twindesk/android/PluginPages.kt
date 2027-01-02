@@ -94,7 +94,7 @@ class PluginPages(core: Core) : Feature(core) {
         private const val MAX = 8 * 1024 * 1024
         private const val KEEP = 2 * 1024 * 1024
         private val AWAY = setOf("away.json", "state.json", "kept")
-        val USES = setOf("notify", "voice", "motion", "clipboard", "share", "open") // shared/plugin-model.js PHONE_USES
+        val USES = setOf("notify", "voice", "record", "motion", "clipboard", "share", "open") // shared/plugin-model.js PHONE_USES
         // A path inside the plugin's folder, and nowhere else.
         fun path(p: String) = p.length in 1..200 && p.split('/').all { PART.matches(it) }
 
@@ -368,8 +368,14 @@ class PluginActivity : ComponentActivity() {
 
     private var web: PluginWeb? = null
     var away by mutableStateOf(false) // the page on the screen opened without its computer
+    var recording by mutableStateOf(0L) // since when the page has the microphone; 0: it hasn't
     private var picked: ValueCallback<Array<Uri>>? = null
     private val pick = registerForActivityResult(ActivityResultContracts.GetMultipleContents()) { l -> picked?.onReceiveValue(l.toTypedArray()); picked = null }
+
+    private var asked: ((Boolean) -> Unit)? = null
+    private val permit = registerForActivityResult(ActivityResultContracts.RequestPermission()) { ok -> asked?.invoke(ok); asked = null }
+    // The microphone, asked for the first time.
+    fun microphone(done: (Boolean) -> Unit) { if (PageSound.allowed(this)) done(true) else { asked?.invoke(false); asked = done; permit.launch(android.Manifest.permission.RECORD_AUDIO) } }
 
     private var spoken: ((String) -> Unit)? = null
     private val listen = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
@@ -407,6 +413,7 @@ class PluginActivity : ComponentActivity() {
                     if (ready?.ver == page.ver) { web?.back(); return@LaunchedEffect }
                     core.pluginPages.fetch(page, { at = it }) { e -> runOnUiThread { if (e.isEmpty()) ready = page else why = e } }
                 }
+                LaunchedEffect(there, page == null) { if (!there || page == null) web?.noMic(tr("The computer didn’t answer.")) }
                 Column(Modifier.fillMaxSize().background(pal.content)) {
                     // Opened without its computer: said above it, until that one is back.
                     if (ready != null && away) Text(tr("As it was on {name}. Read-only until it’s connected.", "name" to core.pluginPages.savedFrom(id)), color = pal.muted, fontSize = 13.sp,
@@ -424,6 +431,7 @@ class PluginActivity : ComponentActivity() {
                             DisposableEffect(Unit) { onDispose { web?.destroy(); web = null } }
                         }
                     }
+                    if (recording != 0L) Recording(recording, Modifier.align(Alignment.TopCenter)) { web?.endMic() }
                     if (page == null || r == null) Column(Modifier.align(Alignment.Center).padding(32.dp).clip(RoundedCornerShape(16.dp)).background(pal.card).padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                         Text(when {
                             page == null && core.host == null -> tr("Waiting for the computer…")
@@ -448,6 +456,17 @@ class PluginActivity : ComponentActivity() {
     // Its state comes only while it is on the screen.
     override fun onStart() { super.onStart(); web?.back() }
     override fun onStop() { web?.away(); super.onStop() }
+}
+
+// Over the page while it has the microphone; a tap ends it.
+@Composable
+private fun Recording(since: Long, modifier: Modifier, end: () -> Unit) {
+    var s by remember { mutableStateOf(0L) }
+    LaunchedEffect(since) { while (true) { s = (android.os.SystemClock.elapsedRealtime() - since) / 1000; kotlinx.coroutines.delay(500) } }
+    Row(modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top)).padding(top = 8.dp).clip(RoundedCornerShape(18.dp)).background(Color(0xFFC62828)).clickable { end() }.padding(horizontal = 14.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.size(9.dp).clip(RoundedCornerShape(5.dp)).background(Color.White))
+        Text("${tr("Recording")} · ${String.format(java.util.Locale.ROOT, "%d:%02d", s / 60, s % 60)} · ${tr("Stop")}", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = 8.dp))
+    }
 }
 
 private val none get() = WebResourceResponse("text/plain", "utf-8", 404, "Not found", emptyMap(), ByteArrayInputStream(ByteArray(0)))
@@ -480,11 +499,49 @@ private class PluginWeb(private val ctx: Context, private val act: PluginActivit
     private var motion: Motion? = null
     // assets/web/plugin-bridge.js, the same on iPhone, told how the app looks.
     private val bridge: ByteArray by lazy {
-        val look = JSONObject().put("dark", dark).put("accent", "#%06x".format(accent and 0xFFFFFF)).put("os", "android").put("name", Build.MODEL).put("away", away).put("can", org.json.JSONArray(page.uses.toList()))
+        val look = JSONObject().put("dark", dark).put("accent", "#%06x".format(accent and 0xFFFFFF)).put("os", "android").put("name", Build.MODEL).put("away", away).put("can", org.json.JSONArray(page.uses.filter { it != "record" || PageSound.there(ctx) }))
         "window.__tdLook=$look;\n".toByteArray() + ctx.assets.open("web/plugin-bridge.js").use { it.readBytes() }
     }
 
+    // ---- the microphone ---- (TwinDesk.phone.record; PageSound.kt). Only after a tap in the page, one at a time, on the main thread.
+    private var mic: PageSound? = null
+    private var micFor = 0 // the page's question that waits for the sound; 0: none
+    private var touched = 0L
+    private fun record(i: Int, a: JSONObject) {
+        if (!a.optBoolean("tap") && android.os.SystemClock.elapsedRealtime() - touched > 5000) return js(i, "record: only after a tap", "null")
+        if (away || core.host == null) return js(i, tr("The computer didn’t answer."), "null")
+        if (!PageSound.there(ctx)) return js(i, tr("Couldn’t record"), "null")
+        if (micFor != 0) return js(i, PageSound.taken, "null")
+        micFor = i
+        act.microphone { ok ->
+            if (micFor != i) return@microphone // stopped while it was asked
+            if (!ok) return@microphone noMic(tr("Allow TwinDesk to use the microphone in this phone’s settings."))
+            if (gone || !shown || core.host == null) return@microphone noMic(tr("Couldn’t record"))
+            fun sound(b: ByteArray, type: String) = JSONObject().put("audio", Base64.encodeToString(b, Base64.NO_WRAP)).put("type", type).toString()
+            lateinit var s: PageSound
+            s = PageSound(act.applicationContext, if (a.optBoolean("parts")) { b -> val v = sound(b, "audio/aac"); main.post { if (mic === s) js(-4, "", v) } } else null) { b, why ->
+                val v = if (b != null) sound(b, "audio/mp4") else "null"
+                main.post { if (mic === s) { mic = null; micFor = 0; act.recording = 0; js(i, why, v) } }
+            }
+            mic = s
+            act.recording = android.os.SystemClock.elapsedRealtime()
+            s.start()
+        }
+    }
+    // The page gets what there is.
+    fun endMic() { val m = mic; if (m != null) m.stop() else noMic(tr("Couldn’t record")) }
+    // What there is goes, and the page hears why.
+    fun noMic(why: String) {
+        val i = micFor
+        if (i == 0) return
+        mic?.cancel(why)
+        mic = null; micFor = 0; act.recording = 0
+        js(i, why, "null")
+    }
+
+    @SuppressLint("ClickableViewAccessibility") // it only looks; the page gets every touch
     val view: WebView = WebView(ctx).apply {
+        setOnTouchListener { _, e -> if (e.actionMasked == android.view.MotionEvent.ACTION_DOWN || e.actionMasked == android.view.MotionEvent.ACTION_UP) touched = android.os.SystemClock.elapsedRealtime(); false }
         layoutParams = FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
         settings.javaScriptEnabled = true
         settings.allowFileAccess = false
@@ -529,7 +586,7 @@ private class PluginWeb(private val ctx: Context, private val act: PluginActivit
     // The phone's own things. What its manifest doesn't name is refused.
     private fun own(i: Int, op: String, a: JSONObject) {
         fun ok(v: String = "true") = js(i, "", v)
-        val need = when (op) { "@copy", "@paste" -> "clipboard"; "@share" -> "share"; "@open" -> "open"; "@voice" -> "voice"; "@motion" -> "motion"; else -> "" }
+        val need = when (op) { "@copy", "@paste" -> "clipboard"; "@share" -> "share"; "@open" -> "open"; "@voice" -> "voice"; "@motion" -> "motion"; "@record", "@stopRecord" -> "record"; else -> "" }
         if (need.isNotEmpty() && need !in page.uses) return js(i, "phone.uses: $need", "null")
         // Kept for when the computer is away: also as the page goes off the screen.
         if (op == "@keep" || op == "@kept") { core.bg.execute {
@@ -552,6 +609,8 @@ private class PluginWeb(private val ctx: Context, private val act: PluginActivit
             "@open" -> { val u = Uri.parse(a.str("url", 2000)); if (u.scheme != "https" || u.host.isNullOrEmpty()) return js(i, "an https address", "null"); runCatching { act.startActivity(Intent(Intent.ACTION_VIEW, u).addCategory(Intent.CATEGORY_BROWSABLE)) }; ok() }
             "@voice" -> act.voice { t -> if (t == null) js(i, tr("This phone has no speech service."), "null") else ok(JSONObject().put("text", t).toString()) }
             "@motion" -> { motion?.stop(); motion = if (a.optBoolean("on")) Motion(ctx) { m -> js(-2, "", m) }.also { it.start() } else null; ok() }
+            "@record" -> record(i, a)
+            "@stopRecord" -> { endMic(); ok() }
             "@get" -> ok(JSONObject().put("v", core.pluginPages.get(page.id, a.str("key", 100))).toString())
             "@set" -> if (core.pluginPages.set(page.id, a.str("key", 101), a.optString("v"))) ok() else js(i, "full", "null")
             "@close" -> { ok(); act.finish() }
@@ -570,6 +629,6 @@ private class PluginWeb(private val ctx: Context, private val act: PluginActivit
         if (away) { away = false; act.away = false; js(-3, "", "false") }
         core.pluginPages.show(page.id) { s -> js(-1, "", s) }
     }
-    fun away() { shown = false; motion?.stop(); motion = null; core.pluginPages.hide(page.id); if (!gone) view.onPause() }
-    fun destroy() { shown = false; motion?.stop(); motion = null; core.pluginPages.hide(page.id); gone = true; view.stopLoading(); (view.parent as? ViewGroup)?.removeView(view); view.destroy() }
+    fun away() { shown = false; noMic(tr("Couldn’t record")); motion?.stop(); motion = null; core.pluginPages.hide(page.id); if (!gone) view.onPause() }
+    fun destroy() { shown = false; noMic(""); motion?.stop(); motion = null; core.pluginPages.hide(page.id); gone = true; view.stopLoading(); (view.parent as? ViewGroup)?.removeView(view); view.destroy() }
 }

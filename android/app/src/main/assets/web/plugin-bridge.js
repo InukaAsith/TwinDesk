@@ -6,8 +6,9 @@
 'use strict';
 (() => {
   const droid = window.TDPlugin, look = window.__tdLook || {}, waits = new Map(), states = [], moves = new Set(), aways = [];
+  const act = navigator.userActivation, acts = act && Object.getOwnPropertyDescriptor(Object.getPrototypeOf(act), 'isActive'); // the browser's own word for a tap just now
   const post = droid ? (i, op, a) => droid.call(i, op, a) : (i, op, a) => window.webkit.messageHandlers.TDPlugin.postMessage({ i, op, a });
-  let n = 0, last, had = false, back = null, away = !!look.away;
+  let n = 0, heard = null, last, had = false, back = null, away = !!look.away;
   try { delete window.TDPlugin; delete window.__tdLook; } catch (_) { /* stays */ }
   // Its only way out is this one.
   for (const k of ['RTCPeerConnection', 'webkitRTCPeerConnection', 'WebTransport', 'WebSocket', 'EventSource']) try { Object.defineProperty(window, k, { value: undefined }); } catch (_) { /* the page's rules stop it too */ }
@@ -15,6 +16,7 @@
     if (i === -1) { last = v; had = true; for (const f of states) f(v); return; }
     if (i === -3) { away = !!v; for (const f of aways) f(away); return; }
     if (i === -2) { const m = [v, ...more]; for (const f of moves) f(v === null ? null : { rot: m.slice(0, 3), up: m.slice(3, 6), dt: m[6] }); return; }
+    if (i === -4) { if (heard) heard(v); return; }
     const w = waits.get(i);
     if (!w) return;
     waits.delete(i);
@@ -47,6 +49,14 @@
       share: (o) => ask('@share', { title: String((o && o.title) || ''), text: String((o && o.text) || '') }),
       open: (url) => ask('@open', { url: String(url) }), // an https address, in the browser
       voice: () => ask('@voice').then((r) => r.text), // one sentence, spoken: '' if nothing was
+      // The microphone, after a tap: {audio, type}, base64 of an .m4a, 45 seconds at most. f({audio, type}), about every 2 seconds: so far, as
+      // 'audio/aac'. Not in every TwinDesk: can('record').
+      record: async (f) => {
+        const mine = typeof f === 'function' ? f : null, r = ask('@record', { tap: !!(acts && acts.get && acts.get.call(act)), parts: !!mine });
+        if (!heard) heard = mine;
+        try { return await r; } finally { if (heard === mine) heard = null; }
+      },
+      stopRecord: () => ask('@stopRecord'), // record() gives the sound then
       // f({rot, up, dt}): how fast it turns and which way is up, both by the phone's x, y and z; null: no gyroscope. Returns a function that ends it.
       motion: (f) => { moves.add(f); if (moves.size === 1) ask('@motion', { on: true }).catch(() => { moves.delete(f); f(null); }); return () => { if (moves.delete(f) && !moves.size) ask('@motion', { on: false }).catch(() => {}); }; },
       // Kept on this phone, for this plugin: up to 256 KB.

@@ -960,6 +960,8 @@
   "Not recording": "Не записывает",
   "OBS is off": "OBS выключен",
   "Paused": "Пауза",
+  "Something else on this phone is using the microphone.": "Микрофон на этом телефоне занят чем-то другим.",
+  "Allow TwinDesk to use the microphone in this phone’s settings.": "Разрешите TwinDesk использовать микрофон в настройках этого телефона.",
   "Recording": "Идёт запись",
   "Showing": "Показывается",
   "1 day": "1 день",

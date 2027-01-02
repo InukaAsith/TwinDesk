@@ -960,6 +960,8 @@
   "Not recording": "در حال ضبط نیست",
   "OBS is off": "OBS خاموش است",
   "Paused": "متوقف‌شده",
+  "Something else on this phone is using the microphone.": "چیز دیگری در این گوشی از میکروفون استفاده می‌کند.",
+  "Allow TwinDesk to use the microphone in this phone’s settings.": "در تنظیمات این گوشی به TwinDesk اجازه دهید از میکروفون استفاده کند.",
   "Recording": "در حال ضبط",
   "Showing": "در حال نمایش",
   "1 day": "1 روز",

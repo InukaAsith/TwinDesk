@@ -384,7 +384,7 @@ bool asksFor(const Json &m, const std::string &c) { return in(m["needs"], c) || 
 
 Checked manifest(const Json &raw) {
   const auto bad = [](std::string why) { return Checked{Json(), std::move(why)}; };
-  static const std::vector<std::string> systems = {"mac", "win", "linux"}, uses = {"notify", "voice", "motion", "clipboard", "share", "open"};
+  static const std::vector<std::string> systems = {"mac", "win", "linux"}, uses = {"notify", "voice", "record", "motion", "clipboard", "share", "open"};
   if (!isObj(raw)) return bad("not a JSON object");
   if (!text(raw["id"]) || !isId(raw["id"].s())) return bad("id: 2–40 lowercase letters, digits and dashes, starting with a letter");
   if (!text(raw["version"]) || !isVersion(raw["version"].s())) return bad("version: like 1.0.0");
