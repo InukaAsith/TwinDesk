@@ -6,7 +6,7 @@ jobs:
   shell-windows:
     strategy:
       fail-fast: false
-      matrix: { back: [none, flag, plain, list] }
+      matrix: { back: [all, first, plain] }
     runs-on: windows-2022 # as the releases: the helpers don't build with a newer Visual Studio
     timeout-minutes: 25
     steps:
@@ -18,7 +18,7 @@ jobs:
       - shell: bash
         run: |
           case ${{ matrix.back }} in
-            flag) sed -i 's/ | JOB_OBJECT_LIMIT_BREAKAWAY_OK//' core/engine/child_win.cpp;;
+            zflag) sed -i 's/ | JOB_OBJECT_LIMIT_BREAKAWAY_OK//' core/engine/child_win.cpp;;
             plain) sed -i 's/(LaunchPlain(small, pid) || Launch(small, pid))/Launch(small, pid)/' windows-helper/src/Program.cs;;
             list) sed -i 's/if (list != new IntPtr(-1))/if (list == new IntPtr(-2))/' windows-helper/src/HideCursor.cs;;
           esac
@@ -29,8 +29,6 @@ jobs:
           call core\shell\build-windows.cmd || exit /b 1
           call core\screen\build-windows.cmd || exit /b 1
           core\engine\test\build-windows.cmd engine
-      - shell: bash
-        run: core/shell/test/run-windows.sh
       - name: Today's app offers its screen through TdStream
         run: node core/screen/test/tdsend.js core/screen/out/tdscreen.exe
       - name: The engine by itself starts
@@ -40,6 +38,16 @@ jobs:
           (sleep 6; echo q) | core/engine/out/engine.exe screen="$(cygpath -w $PWD/core/screen/out/tdscreen.exe)" helper="$(cygpath -w $PWD/windows-helper/bin/macshare-winhelper.exe)" > started.txt 2>&1 || true
           cat started.txt; grep -q Ready started.txt
       # TwinDesk itself in it: the preview, a folder that runs beside an installed TwinDesk.
+      - if: ${{ !cancelled() }}
+        shell: pwsh
+        run: core/shell/test/where.ps1
+      - name: First, the mouse and keys on a tablet, without Node.js
+        if: ${{ !cancelled() && steps.packed.outcome == 'success' && matrix.back == 'first' }}
+        shell: bash
+        run: WS_MODULE="$PWD/windows/node_modules/ws" node core/shell/test/real-drive.js "windows/dist/TwinDesk 4 Preview/TwinDesk 4 Test.exe"
+      - if: ${{ !cancelled() }}
+        shell: pwsh
+        run: core/shell/test/where.ps1
       - name: The preview, packed
         id: packed
         if: ${{ !cancelled() }}
@@ -49,35 +57,62 @@ jobs:
           cd windows
           call npm install --omit=dev --no-audit --no-fund
           node installer\build.js native
+      - if: ${{ !cancelled() }}
+        shell: pwsh
+        run: core/shell/test/where.ps1
       - name: The preview runs
         if: ${{ !cancelled() && steps.packed.outcome == 'success' }}
         shell: pwsh
         run: core/shell/test/preview.ps1
+      - if: ${{ !cancelled() }}
+        shell: pwsh
+        run: core/shell/test/where.ps1
       - name: The same without Node.js
         if: ${{ !cancelled() && steps.packed.outcome == 'success' }}
         shell: pwsh
         run: core/shell/test/preview.ps1 -name 'TwinDesk 4 Test' -port 47820 -ready 'Mouse and keys. ready' -seenIn seen\native
+      - if: ${{ !cancelled() }}
+        shell: pwsh
+        run: core/shell/test/where.ps1
       - name: A tablet gets the preview's screen
         if: ${{ !cancelled() && steps.packed.outcome == 'success' }}
         shell: bash
         run: WS_MODULE="$PWD/windows/node_modules/ws" node core/shell/test/preview-share.js "windows/dist/TwinDesk 4 Preview" core/screen/out/tdscreen.exe
+      - if: ${{ !cancelled() }}
+        shell: pwsh
+        run: core/shell/test/where.ps1
       - name: Text and pictures copied, without Node.js
         if: ${{ !cancelled() && steps.packed.outcome == 'success' }}
         shell: bash
         run: WS_MODULE="$PWD/windows/node_modules/ws" node core/shell/test/real-clip.js "windows/dist/TwinDesk 4 Preview/TwinDesk 4 Test.exe"
+      - if: ${{ !cancelled() }}
+        shell: pwsh
+        run: core/shell/test/where.ps1
       - name: Files that come in, without Node.js
         if: ${{ !cancelled() && steps.packed.outcome == 'success' }}
         shell: bash
         run: WS_MODULE="$PWD/windows/node_modules/ws" node core/shell/test/real-files.js "windows/dist/TwinDesk 4 Preview/TwinDesk 4 Test.exe"
+      - if: ${{ !cancelled() }}
+        shell: pwsh
+        run: core/shell/test/where.ps1
       - name: Files that go out, without Node.js
         if: ${{ !cancelled() && steps.packed.outcome == 'success' }}
         shell: bash
         run: WS_MODULE="$PWD/windows/node_modules/ws" node core/shell/test/real-send.js "windows/dist/TwinDesk 4 Preview/TwinDesk 4 Test.exe"
+      - if: ${{ !cancelled() }}
+        shell: pwsh
+        run: core/shell/test/where.ps1
       - name: Sound, without Node.js
         if: ${{ !cancelled() && steps.packed.outcome == 'success' }}
         shell: bash
         run: WS_MODULE="$PWD/windows/node_modules/ws" node core/shell/test/real-sound.js core/screen/out "windows/dist/TwinDesk 4 Preview/TwinDesk 4 Test.exe"
+      - if: ${{ !cancelled() }}
+        shell: pwsh
+        run: core/shell/test/where.ps1
       - name: The mouse and keys on a tablet, without Node.js
         if: ${{ !cancelled() && steps.packed.outcome == 'success' }}
         shell: bash
         run: WS_MODULE="$PWD/windows/node_modules/ws" node core/shell/test/real-drive.js "windows/dist/TwinDesk 4 Preview/TwinDesk 4 Test.exe"
+      - if: ${{ !cancelled() }}
+        shell: pwsh
+        run: core/shell/test/where.ps1

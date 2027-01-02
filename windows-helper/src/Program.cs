@@ -61,6 +61,8 @@ namespace MacShare
             // (background ones only), so a collection doesn't hold a move or a click.
             try { System.Runtime.GCSettings.LatencyMode = System.Runtime.GCLatencyMode.SustainedLowLatency; } catch (Exception) { }
 
+            Application.ThreadException += delegate (object o, System.Threading.ThreadExceptionEventArgs e) { System.IO.File.AppendAllText(Path.Combine(Path.GetTempPath(), "tdex.txt"), DateTime.Now.ToString("HH:mm:ss.fff") + " " + Process.GetCurrentProcess().Id + " " + e.Exception + "\r\n"); };
+            AppDomain.CurrentDomain.UnhandledException += delegate (object o, UnhandledExceptionEventArgs e) { System.IO.File.AppendAllText(Path.Combine(Path.GetTempPath(), "tdex.txt"), "unhandled " + e.ExceptionObject + "\r\n"); };
             invoker = new Control();
             invoker.CreateControl();
             IntPtr force = invoker.Handle; // the handle must exist before BeginInvoke from other threads
