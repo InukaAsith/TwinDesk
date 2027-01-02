@@ -459,6 +459,10 @@ const tests = {
       { image: 'red', box: [300, 20, 40, 40], round: 20 }, { text: 'A long line of text that is far too wide for its box', box: [20, 90, 120, 20], size: 14, weight: 600, fill: '#ffffff' },
       { path: 'M180 100h40', stroke: { line: [180, 0, 220, 0], stops: [[0, '#ffffff'], [1, '#ffffff']] }, width: 8, dash: [8, 8], ends: 'flat' }, { reel: [[{ box: [300, 90, 40, 40], fill: '#ffffff' }], [{ box: [300, 90, 40, 40], fill: '#000000' }]], ms: 250, name: 'r' },
       { nonsense: true }, null, { path: 'hello', fill: '#fff' }, { box: 'no', fill: 3 }] });
+    const told = new Promise((ok) => { app.on('drawn', (m) => { if (m.id === id && m.k === 'measured') ok(m); }); });
+    wire.send('win.measure', { id, n: 7, list: [{ text: 'Hello', size: 20 }, { text: 'Hello', size: 40, weight: 600 }, { text: '' }, { text: '1111', size: 20, even: true }, { text: '8888', size: 20, even: true }, 5] });
+    const { n: which, wide } = await told;
+    assert.ok(which === 7 && wide.length === 6 && wide[0] > 30 && wide[0] < 80 && wide[1] > 1.8 * wide[0] && wide[2] === 0 && Math.abs(wide[3] - wide[4]) < 0.3 && wide[5] === 0, `how wide: ${wide}`);
     wire.send('win.show', { id, on: true, focus: false });
     await sleep(1200);
     const f = path.join(os.tmpdir(), `drawn-${process.pid}.png`), r = [at.x, at.y, 400, 200].map((x) => Math.round(x * (MAC ? 1 : k)));

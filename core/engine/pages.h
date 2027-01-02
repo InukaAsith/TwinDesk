@@ -72,6 +72,7 @@ public:
     }
     // One without a page (Want::draw): what it shows, and the pictures in it by name.
     void draw(const Json &list) { op("win.draw", Json{{"list", list}}); }
+    void measure(const Json &n, const Json &list) { op("win.measure", Json{{"n", n}, {"list", list}}); } // said back as what the pointer does is
     void image(const std::string &name, const Json &data) { op("win.image", Json{{"name", name}, {"data", data}}); }
     void css(const std::string &key, const Json &css) { op("win.css", Json{{"key", key}, {"css", css}}); } // null: it goes
     void layer(int world, const std::string &name) { in(Json{{"l", Json::List{world, name}}}); } // page/bridge.js, `layers`

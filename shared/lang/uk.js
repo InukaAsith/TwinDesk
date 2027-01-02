@@ -736,6 +736,7 @@
   "Join every device automatically": "Автоматично підключати всі пристрої",
   "Joining": "Приєднання",
   "Joining {ssid}…": "Підключення до {ssid}…",
+  "Hide bar": "Сховати панель",
   "Keep on top": "Будьте в курсі подій",
   "Wake and unlock the phone to open this app.": "Розблокуйте телефон, щоб відкрити цей додаток.",
   "Keep phone screen off while using apps": "Під час користування додатками екран телефону має залишатися вимкненим",

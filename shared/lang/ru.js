@@ -736,6 +736,7 @@
   "Join every device automatically": "Автоматически присоединять все устройства",
   "Joining": "Присоединение",
   "Joining {ssid}…": "Подключение к {ssid}…",
+  "Hide bar": "Скрыть панель",
   "Keep on top": "Поверх других окон",
   "Wake and unlock the phone to open this app.": "Включите экран и разблокируйте телефон, чтобы открыть это приложение.",
   "Keep phone screen off while using apps": "Держать экран телефона выключенным при использовании приложений",

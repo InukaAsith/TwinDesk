@@ -736,6 +736,7 @@
   "Join every device automatically": "모든 기기에 자동으로 참가",
   "Joining": "참가 중",
   "Joining {ssid}…": "{ssid}에 연결 중…",
+  "Hide bar": "막대 숨기기",
   "Keep on top": "항상 위에 표시",
   "Wake and unlock the phone to open this app.": "이 앱을 열려면 휴대폰 잠금을 해제하세요.",
   "Keep phone screen off while using apps": "앱 사용 중 휴대폰 화면 끄기 유지",

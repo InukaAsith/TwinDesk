@@ -730,6 +730,7 @@
   "Join every device automatically": "Jedes Gerät automatisch beitreten lassen",
   "Joining": "Tritt bei",
   "Joining {ssid}…": "Tritt {ssid} bei …",
+  "Hide bar": "Leiste ausblenden",
   "Keep on top": "Im Vordergrund halten",
   "Wake and unlock the phone to open this app.": "Entsperre das Smartphone, um diese App zu öffnen.",
   "Keep phone screen off while using apps": "Smartphone-Bildschirm bei App-Nutzung aus lassen",

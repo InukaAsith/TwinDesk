@@ -22,6 +22,7 @@ AppTools::AppTools(AppPart part, Hooks h) : p_(std::move(part)), h_(std::move(h)
   s.os = "linux";
 #endif
   TermSystem::who(s);
+  os_ = s.os, user_ = s.user;
   s.data = p_.data.u8string(), s.scripts = (p_.app / "scripts").u8string();
   s.away = [this](std::function<std::function<void()>()> job) { disk_.run(std::move(job)); };
   s.run = runner(p_.loop), s.alone = [](const std::vector<std::string> &c) { return Program::alone(c); };
@@ -81,6 +82,37 @@ AppTools::AppTools(AppPart part, Hooks h) : p_(std::move(part)), h_(std::move(h)
   terms_ = std::make_unique<Terminals>(p_.loop, std::move(s), std::move(t));
   terms_->apply();
 
+  PhoneTerm::Hooks y;
+  y.name = h_.name, y.open = [this](int cols, int rows, Pty::Hooks k, std::string &why) { return Pty::open(p_.loop, cols, rows, std::move(k), why); };
+  y.peer = [this](const std::string &id) -> std::optional<PhoneTerm::Peer> {
+    const auto p = id.empty() ? std::nullopt : h_.peer(id);
+    return p ? std::make_optional(PhoneTerm::Peer{p->name, p->os == "android" || p->os == "ios"}) : std::nullopt;
+  };
+  y.on = [this] {
+    for (const Json &m : p_.settings()["modules"]["off"].list()) if (m.is("terminal")) return false;
+    return true;
+  };
+  y.allowed = [this] {
+    std::vector<std::string> l;
+    for (const Json &x : p_.settings()["terminal"]["phones"].list()) if (!x.s().empty()) l.push_back(x.s());
+    return l;
+  };
+  y.allow = [this](const std::vector<std::string> &l) {
+    Json o = Json::List{};
+    for (const std::string &x : l) o.push(x);
+    p_.keep("terminal", Json{{"phones", o}});
+  };
+  y.ask = [this](const std::string &name, std::function<void(bool)> done) {
+    const Json v{{"name", name}};
+    p_.window.call("message", Json{{"type", "question"}, {"title", "TwinDesk"}, {"buttons", Json::List{h_.t("Don’t Allow", Json()), h_.t("Allow", Json())}}, {"def", 0}, {"cancel", 0}, {"message", h_.t("{name} wants to open a terminal on this computer", v)},
+                     {"detail", h_.t("It can run commands as you from now on, whenever it’s connected. Change it any time on the Terminal page.", v)}, {"win", h_.window()}},
+                   [done = std::move(done), alive = std::weak_ptr<bool>(alive_)](const Json &r) { if (!alive.expired()) done(r["button"].is(1)); });
+  };
+  y.send = [this](const std::string &id, const Json &m) { h_.send(id, m); };
+  y.ssh = [this] { return sshd_ ? Json{{"user", user_}, {"port", 22}} : Json(); };
+  y.changed = p_.push, y.log = [this](const std::string &x) { p_.log("[terminal] " + x); };
+  shells_ = std::make_unique<PhoneTerm>(p_.loop, std::move(y));
+
   for (const Json &m : p_.settings()["modules"]["off"].list()) if (m.is("iossign")) return;
   IosSignHost::Hooks i;
   i.current = [this] {
@@ -97,7 +129,7 @@ AppTools::AppTools(AppPart part, Hooks h) : p_(std::move(part)), h_(std::move(h)
   };
   i.warn = [this](const std::string &message, const std::string &detail, const std::string &button, std::function<void(bool)> done) {
     p_.window.call("message", Json{{"type", "warning"}, {"title", "TwinDesk"}, {"buttons", Json::List{"Cancel", button}}, {"def", 0}, {"cancel", 0}, {"message", message}, {"detail", detail}, {"win", h_.window()}},
-                   [done = std::move(done), alive = std::weak_ptr<bool>(alive_)](const Json &r) { if (!alive.expired()) done(r.is(1)); });
+                   [done = std::move(done), alive = std::weak_ptr<bool>(alive_)](const Json &r) { if (!alive.expired()) done(r["button"].is(1)); });
   };
   i.pick = [this](std::function<void(const std::string &)> then) {
     p_.window.call("dialog", Json{{"kind", "open"}, {"win", h_.window()}, {"title", "Choose an IPA…"}, {"at", ""}, {"button", ""}, {"props", Json::List{"openFile"}}, {"filters", Json::List{Json{{"name", "IPA"}, {"extensions", Json::List{"ipa"}}}}}},
@@ -107,7 +139,7 @@ AppTools::AppTools(AppPart part, Hooks h) : p_(std::move(part)), h_(std::move(h)
 }
 AppTools::~AppTools() {
   alive_.reset();
-  sign_.reset(), terms_.reset(), smb_.reset();
+  sign_.reset(), shells_.reset(), terms_.reset(), smb_.reset();
 }
 
 // The first iPhone that connects is held until it leaves; the others aren't heard meanwhile; then the next one that's there.
@@ -117,21 +149,27 @@ void AppTools::hold() {
 }
 void AppTools::welcome(const std::string &id) {
   smb_->up(id), terms_->welcome(id);
+  if (const auto p = h_.peer(id); p && (p->os == "android" || p->os == "ios")) {
+    disk_.run([this, id, alive = std::weak_ptr<bool>(alive_)]() -> std::function<void()> { // for another terminal app there
+      const bool up = ssh::answers(22, 600);
+      return [this, id, up, alive] { if (!alive.expired()) sshd_ = up, shells_->welcome(id); };
+    });
+  }
   if (const auto p = h_.peer(id); p && p->os == "ios" && held_ == id) sign_->sign().welcome();
   else hold();
 }
 void AppTools::closed(const std::string &id) {
-  terms_->closed(id);
+  terms_->closed(id), shells_->closed(id);
   if (held_.empty() || held_ != id) return;
   held_.clear(), sign_->sign().closed();
   hold();
 }
 void AppTools::transport(const std::string &id) { smb_->moved(id), terms_->transport(id); }
 void AppTools::selected(const std::string &id) { terms_->selected(id); }
-void AppTools::forgot(const std::string &id) { terms_->forget(id); }
+void AppTools::forgot(const std::string &id) { terms_->forget(id), id.empty() ? void() : shells_->forget(id); }
 bool AppTools::message(const Json &m, const std::string &from) {
   if (m["t"].s().rfind("smb.", 0) == 0) return smb_->message(from, m), true;
-  if (terms_->message(m, from)) return true;
+  if (shells_->message(m, from) || terms_->message(m, from)) return true;
   if (m["t"].s().rfind("sign.", 0)) return false;
   return (sign_ && from == held_ && sign_->sign().message(m)) || true;
 }
@@ -141,7 +179,19 @@ bool AppTools::noted(const Json &m) {
   return true;
 }
 void AppTools::files() { smb_->apply(); }
-void AppTools::terminal(bool there) { terms_->apply(there); }
+void AppTools::terminal(bool there) { terms_->apply(there), shells_->apply(); }
+Json AppTools::terminals() const {
+  Json o = terms_->view();
+  Json known = h_.several ? h_.known() : Json(Json::List{});
+  if (!h_.several) for (const AppPeer &p : h_.peers()) known.push(Json{{"id", p.deviceId}, {"name", p.name}, {"os", p.os}});
+  return o.set("shells", shells_->view(known)), o;
+}
+void AppTools::adbShell(const std::string &adb, const std::string &serial, const std::string &name, std::function<void(const Json &)> done) {
+  disk_.run([os = os_, adb, serial, name, done = std::move(done)]() -> std::function<void()> {
+    for (const auto &c : terminalWays(os, name, {adb, "-s", serial, "shell"})) if (Program::alone(c)) return [done] { done(Json{{"ok", true}}); };
+    return [done] { done(Json{{"ok", false}, {"error", "No terminal app found."}}); };
+  });
+}
 
 void AppTools::pick(const char *title, std::function<void(const std::string &)> then) {
   p_.window.call("dialog", Json{{"kind", "open"}, {"win", h_.window()}, {"title", title}, {"at", ""}, {"button", ""}, {"props", Json::List{"openDirectory", "createDirectory"}}, {"filters", Json::List{}}},
@@ -156,6 +206,7 @@ bool AppTools::call(const std::string &name, const Json &args, std::function<voi
   else if (name == "openDrive") { if (!a.s().empty()) smb_->open(a.s()); }
   else if (name == "iosSign") { if (sign_) sign_->act(a); }
   else if (name == "iosSignIpa") { if (sign_) sign_->pickIpa(); }
+  else if (name == "termMesh" && a["phone"].kind() == Json::String) shells_->set(a["phone"].s(), a["on"].yes()), p_.push();
   else return terms_->act(name, args, std::move(done));
   done(Json());
   return true;

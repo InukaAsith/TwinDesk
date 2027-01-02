@@ -130,9 +130,9 @@ UI.tab({
     // One section at a time, as General: Nearby (the device connected, this computer, who's around and Connect device), Paired (devices, TwinDesk Web, ANCS), Tailscale, Settings.
     body.append(UI.groupedSections([
       { id: 'nearby', title: t('Nearby'), cards: [
+          UI.card('', [addrRow, ipRow], { cls: 'cx-top' }),
           ...(webCard ? [webCard.hero] : []),
           hero,
-          UI.card('', [addrRow, ipRow], { cls: 'cx-top' }),
           ...lists.cards, ...(ancsNear ? [ancsNear.el] : []), UI.connect.big(),
       ] },
       { id: 'paired', title: t('Paired'), cards: [
@@ -239,7 +239,7 @@ UI.tab({
         fixList.replaceChildren(...broken.map((p) => {
           const [cls, label] = ADB[p.state] || ADB.error;
           const pill = el('span', { class: `pill ${cls}`, text: label });
-          const fix = UI.button(t('Fix'), () => Promise.resolve(api.setActivePeer(p.id)).then(() => api.phoneRetry(p.id)), 'small primary');
+          const fix = UI.button(t('Fix'), () => Promise.resolve(api.setActivePeer(p.id)).then(() => { api.phoneRetry(p.id); if (p.state !== 'missing') UI.adbSetup(); }), 'small primary');
           return UI.row(p.name || t('Phone'), t(p.message || '') || FIX_HINT[p.state] || '', [pill, fix], { literal: true });
         }));
       }

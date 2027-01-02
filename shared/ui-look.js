@@ -584,8 +584,8 @@
   // The icon of a page's section, by its name; a plugin's own gets a plugin's.
   const SECTIONS = {
     lock: ['Permissions', 'Security', 'Unlock'], power: ['Startup'], hide: ['Privacy'], sparkle: ['Appearance', 'Look and feel'], globe: ['Language', 'Tailscale'],
-    doc: ['Tutorial', 'Your files'], wifi: ['Network and Bluetooth', 'Nearby'], terminal: ['Wireless debugging'], cursor: ['Right-click menu', 'Feel'], swap: ['Your own relay'],
-    system: ['This computer', 'Screen', 'Screens'], link: ['Connections', 'Paired'], gear: ['Advanced', 'Settings', 'Controls'], share: ['Sharing'], devices: ['Devices', 'Right now'],
+    doc: ['Tutorial', 'Your files'], wifi: ['Network and Bluetooth', 'Nearby'], terminal: ['Wireless debugging'], cursor: ['Right-click menu', 'Feel', 'Input'], camera: ['Video and audio'], swap: ['Your own relay'],
+    system: ['This computer', 'Screen', 'Screens', 'Display'], link: ['Connections', 'Paired', 'Connection'], gear: ['Advanced', 'Settings', 'Controls'], share: ['Sharing'], devices: ['Devices', 'Right now'],
     data: ['Statistics'], speaker: ['Sound and control', 'Sound'], disk: ['Portable', 'Display driver'], sun: ['Quality'], keypad: ['More', 'Hotkey'], apps: ['Plugins & Modules'],
   };
   let sectionIcons = null;

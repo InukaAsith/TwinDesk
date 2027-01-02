@@ -732,6 +732,7 @@
   "Join every device automatically": "پیوستن خودکار به همه دستگاه‌ها",
   "Joining": "در حال پیوستن",
   "Joining {ssid}…": "در حال پیوستن به {ssid}…",
+  "Hide bar": "پنهان کردن نوار",
   "Keep on top": "نگه داشتن در بالا",
   "Wake and unlock the phone to open this app.": "برای باز کردن این برنامه، قفل گوشی را باز کنید.",
   "Keep phone screen off while using apps": "خاموش نگه داشتن صفحه گوشی هنگام استفاده از برنامه‌ها",

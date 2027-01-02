@@ -24,6 +24,10 @@ struct DrawHand { // what the view tells it; null once the window has gone
 namespace td {
 namespace {
 
+NSFont *font(const DrawPaint::Font &f) {
+  const NSFontWeight w = f.weight > 600 ? NSFontWeightBold : f.weight > 500 ? NSFontWeightSemibold : f.weight > 400 ? NSFontWeightMedium : NSFontWeightRegular;
+  return f.even ? [NSFont monospacedDigitSystemFontOfSize:f.size weight:w] : [NSFont systemFontOfSize:f.size weight:w];
+}
 NSColor *colour(ShelfColour c, double seen = 1) { return [NSColor colorWithSRGBRed:c.r green:c.g blue:c.b alpha:c.a * seen]; }
 
 class Paint final : public DrawPaint {
@@ -60,11 +64,11 @@ public:
     CGContextReplacePathWithStrokedPath(c), CGContextClip(c), shade(i, seen);
     [NSGraphicsContext restoreGraphicsState];
   }
-  void text(const ShelfBox &b, const std::string &s, double size, int weight, ShelfColour c, Align a) override {
+  void text(const ShelfBox &b, const std::string &s, const Font &f, ShelfColour c, Align a) override {
     NSMutableParagraphStyle *p = [NSMutableParagraphStyle new];
     p.alignment = a == Middle ? NSTextAlignmentCenter : a == Right ? NSTextAlignmentRight : NSTextAlignmentLeft;
     p.lineBreakMode = NSLineBreakByTruncatingTail;
-    NSDictionary *how = @{NSFontAttributeName : [NSFont systemFontOfSize:size weight:weight > 600 ? NSFontWeightBold : weight > 500 ? NSFontWeightSemibold : weight > 400 ? NSFontWeightMedium : NSFontWeightRegular], NSParagraphStyleAttributeName : p, NSForegroundColorAttributeName : colour(c)};
+    NSDictionary *how = @{NSFontAttributeName : font(f), NSParagraphStyleAttributeName : p, NSForegroundColorAttributeName : colour(c)};
     const double h = [ns(s) sizeWithAttributes:how].height;
     [ns(s) drawWithRect:NSMakeRect(b.x, b.y + (b.h - h) / 2, b.w, h) options:NSStringDrawingUsesLineFragmentOrigin | NSStringDrawingTruncatesLastVisibleLine attributes:how context:nil];
   }
@@ -75,6 +79,33 @@ public:
     [i drawInRect:NSMakeRect(b.x, b.y, b.w, b.h) fromRect:NSZeroRect operation:NSCompositingOperationSourceOver fraction:seen respectFlipped:YES hints:nil];
   }
   void forget(const std::string &name) override { images_.erase(name); }
+  double dense() const override {
+    const CGSize s = CGContextConvertSizeToDeviceSpace(NSGraphicsContext.currentContext.CGContext, CGSizeMake(1, 0));
+    return std::hypot(s.width, s.height);
+  }
+  lens::Pixels pixels(const std::string &bytes) override {
+    lens::Pixels o;
+    NSBitmapImageRep *i = [NSBitmapImageRep imageRepWithData:[NSData dataWithBytes:bytes.data() length:bytes.size()]];
+    if (!i.CGImage) return o;
+    const int w = int(CGImageGetWidth(i.CGImage)), h = int(CGImageGetHeight(i.CGImage));
+    std::vector<uint8_t> px(size_t(w) * size_t(h) * 4);
+    const CGColorSpaceRef s = CGColorSpaceCreateWithName(kCGColorSpaceSRGB);
+    const CGContextRef c = CGBitmapContextCreate(px.data(), size_t(w), size_t(h), 8, size_t(w) * 4, s, uint32_t(kCGImageAlphaNoneSkipFirst) | uint32_t(kCGBitmapByteOrder32Little));
+    if (c) CGContextDrawImage(c, CGRectMake(0, 0, w, h), i.CGImage), CGContextRelease(c), o = {w, h, std::move(px)};
+    return CGColorSpaceRelease(s), o;
+  }
+  void pixels(const lens::Pixels &p, const ShelfBox &b) override {
+    const CFDataRef d = CFDataCreate(nullptr, p.px.data(), CFIndex(p.px.size()));
+    const CGDataProviderRef from = CGDataProviderCreateWithCFData(d);
+    const CGColorSpaceRef s = CGColorSpaceCreateWithName(kCGColorSpaceSRGB);
+    const CGImageRef i = CGImageCreate(size_t(p.w), size_t(p.h), 8, 32, size_t(p.w) * 4, s, uint32_t(kCGImageAlphaNoneSkipFirst) | uint32_t(kCGBitmapByteOrder32Little), from, nullptr, true, kCGRenderingIntentDefault);
+    const CGContextRef c = NSGraphicsContext.currentContext.CGContext;
+    if (i) { // the view counts from the top, a picture from the bottom
+      CGContextSaveGState(c), CGContextTranslateCTM(c, b.x, b.y + b.h), CGContextScaleCTM(c, 1, -1);
+      CGContextDrawImage(c, CGRectMake(0, 0, b.w, b.h), i), CGContextRestoreGState(c), CGImageRelease(i);
+    }
+    CGColorSpaceRelease(s), CGDataProviderRelease(from), CFRelease(d);
+  }
 
 private:
   static NSBezierPath *path(const ShelfPath &p) {
@@ -182,6 +213,7 @@ Drawn::Drawn(NSView *in, std::function<void(Json)> say) : d_(new Data) {
   v.of = &d_->hand;
   d_->hand.drawing.redraw = [v] { v.needsDisplay = YES; };
   d_->hand.drawing.say = std::move(say);
+  d_->hand.drawing.wide = [](const std::string &s, const DrawPaint::Font &f) { return double([ns(s) sizeWithAttributes:@{NSFontAttributeName : font(f)}].width); };
   [v registerForDraggedTypes:@[ NSPasteboardTypeFileURL ]];
   [in addSubview:v];
 }
@@ -194,6 +226,7 @@ Drawn::~Drawn() {
 void Drawn::on(const std::string &op, const Json &m) {
   if (op == "win.draw") d_->hand.drawing.set(m["list"]);
   else if (op == "win.image") d_->hand.drawing.image(m["name"].s(), m["data"]);
+  else if (op == "win.measure") d_->hand.drawing.measure(m["n"], m["list"]);
 }
 void Drawn::seen(bool on) { d_->hand.drawing.seen(on), d_->hand.after(); }
 

@@ -736,6 +736,7 @@
   "Join every device automatically": "Tüm cihazlara otomatik katıl",
   "Joining": "Katılıyor",
   "Joining {ssid}…": "{ssid} ağına katılıyor…",
+  "Hide bar": "Çubuğu gizle",
   "Keep on top": "Üstte tut",
   "Wake and unlock the phone to open this app.": "Bu uygulamayı açmak için telefonun ekranını uyandırın ve kilidini açın.",
   "Keep phone screen off while using apps": "Uygulamaları kullanırken telefon ekranını kapalı tut",

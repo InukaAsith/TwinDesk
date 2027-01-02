@@ -729,6 +729,7 @@
   "Join every device automatically": "חבר כל מכשיר באופן אוטומטי",
   "Joining": "מצטרף",
   "Joining {ssid}…": "מצטרף אל {ssid}…",
+  "Hide bar": "הסתרת הסרגל",
   "Keep on top": "השאר מעל הכול",
   "Wake and unlock the phone to open this app.": "בטל את נעילת הטלפון כדי לפתוח אפליקציה זו.",
   "Keep phone screen off while using apps": "השאר את מסך הטלפון כבוי בזמן שימוש באפליקציות",

@@ -736,6 +736,7 @@
   "Join every device automatically": "Automatycznie dołączaj wszystkie urządzenia",
   "Joining": "Dołączanie",
   "Joining {ssid}…": "Dołączanie do sieci {ssid}…",
+  "Hide bar": "Ukryj pasek",
   "Keep on top": "Zawsze na wierzchu",
   "Wake and unlock the phone to open this app.": "Odblokuj telefon, aby otworzyć tę aplikację.",
   "Keep phone screen off while using apps": "Utrzymuj wyłączony ekran telefonu podczas korzystania z aplikacji",

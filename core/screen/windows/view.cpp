@@ -395,8 +395,8 @@ private:
     const uint64_t s = picture_;
     return {double(r.right), double(r.bottom), p.c.w * std::max(1.0, double(s >> 32)), p.c.h * std::max(1.0, double(uint32_t(s))), p.c.x, p.c.y, p.c.w, p.c.h};
   }
-  static void shaped(HWND w, WPARAM a, RECT &r, double aspect) { // WM_SIZING
-    const SIZE edge = around(w, 0, 0);
+  static void shaped(HWND w, WPARAM a, RECT &r, double aspect, const SIZE *own = nullptr) { // WM_SIZING. own: what's around the picture, where it isn't the system's frame
+    const SIZE edge = own ? *own : around(w, 0, 0);
     const double iw = double(r.right) - r.left - edge.cx, ih = double(r.bottom) - r.top - edge.cy;
     const bool tall = a == WMSZ_TOP || a == WMSZ_BOTTOM;
     const int cx = int((tall ? ih * aspect : iw) + 0.5) + edge.cx, cy = int((tall ? ih : iw / aspect) + 0.5) + edge.cy;
@@ -523,8 +523,8 @@ private:
     m.cbSize = sizeof m;
     if (!GetWindowRect(win, &out) || !GetClientRect(win, &in) || !GetMonitorInfoW(MonitorFromWindow(win, MONITOR_DEFAULTTONEAREST), &m)) return;
     const RECT &area = m.rcWork;
-    const int edgeW = out.right - out.left - in.right, edgeH = out.bottom - out.top - in.bottom;
-    const double a = double(w) / h, side = std::max(in.right, in.bottom);
+    const int edgeW = out.right - out.left - in.right, edgeH = out.bottom - out.top - in.bottom + strip_;
+    const double a = double(w) / h, side = std::max(in.right, in.bottom - LONG(strip_));
     const double nw = a >= 1 ? side : side * a, nh = a >= 1 ? side / a : side;
     const double k = std::min({1.0, (area.right - area.left - edgeW) / nw, (area.bottom - area.top - edgeH) / nh});
     const int iw = std::max(64, int(nw * k + 0.5)) + edgeW, ih = std::max(64, int(nh * k + 0.5)) + edgeH;
@@ -538,7 +538,9 @@ private:
     RECT r{};
     GetClientRect(w, &r);
     const uint64_t p = picture_;
-    return {double(r.right), double(r.bottom), double(p >> 32), double(uint32_t(p))};
+    Hands::Box b{double(r.right), double(r.bottom), double(p >> 32), double(uint32_t(p))};
+    b.top = strip_, b.h = std::max(1.0, b.h - b.top);
+    return b;
   }
   void full(HWND w) {
     const LONG_PTR style = GetWindowLongPtrW(w, GWL_STYLE);
@@ -673,10 +675,72 @@ private:
     if (fn) fn(id);
   }
   void onTop(HWND w, bool on) { SetWindowPos(w, on ? HWND_TOPMOST : HWND_NOTOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE), overlay_.pinned(on); }
+  static std::string narrow(const std::wstring &s) {
+    std::string o(size_t(std::max(0, WideCharToMultiByte(CP_UTF8, 0, s.c_str(), int(s.size()), nullptr, 0, nullptr, nullptr))), 0);
+    WideCharToMultiByte(CP_UTF8, 0, s.c_str(), int(s.size()), &o[0], int(o.size()), nullptr, nullptr);
+    return o;
+  }
+
+  // ---- the title bar: ours, where the system's would be (its edges, shadow and snapping stay) ----
+
+  SIZE edges(HWND w) const { // all that isn't picture
+    RECT in{}, out{};
+    GetClientRect(w, &in), GetWindowRect(w, &out);
+    return {out.right - out.left - in.right, out.bottom - out.top - in.bottom + LONG(strip_)};
+  }
+  static int thick(HWND w) { // an edge to resize by
+    const UINT d = GetDpiForWindow(w);
+    return GetSystemMetricsForDpi(SM_CYSIZEFRAME, d) + GetSystemMetricsForDpi(SM_CXPADDEDBORDER, d);
+  }
+  bool framed(HWND w, UINT m, WPARAM a, LPARAM b, LRESULT &done) {
+    if (!(GetWindowLongPtrW(w, GWL_STYLE) & WS_CAPTION)) return false; // full screen
+    switch (m) {
+      case WM_NCCALCSIZE: {
+        if (!a) return false;
+        RECT &r = reinterpret_cast<NCCALCSIZE_PARAMS *>(b)->rgrc[0];
+        const LONG top = r.top;
+        DefWindowProcW(w, m, a, b);
+        r.top = top + (IsZoomed(w) ? thick(w) : 0); // as large as it goes, its edges are outside the screen
+        return done = 0, true;
+      }
+      case WM_NCHITTEST: {
+        done = DefWindowProcW(w, m, a, b);
+        if (done != HTCLIENT) return true;
+        POINT p{GET_X_LPARAM(b), GET_Y_LPARAM(b)};
+        ScreenToClient(w, &p);
+        if (p.y >= int(strip_)) return true;
+        const auto part = overlay_.part(p.x, p.y);
+        if (!IsZoomed(w) && p.y < thick(w) / 2) return done = HTTOP, true;
+        if (part == Overlay::Part::Title) done = HTCAPTION;
+        if (part == Overlay::Part::Largest) done = HTMAXBUTTON; // Windows 11 shows its layouts there
+        return true;
+      }
+      // That button's are told of as the frame's.
+      case WM_NCMOUSEMOVE: {
+        POINT p{GET_X_LPARAM(b), GET_Y_LPARAM(b)};
+        ScreenToClient(w, &p);
+        if (!ncTracked_) {
+          TRACKMOUSEEVENT t{sizeof t, TME_LEAVE | TME_NONCLIENT, w, 0};
+          ncTracked_ = TrackMouseEvent(&t);
+        }
+        overlay_.move(p.x, p.y, false, int64_t(GetTickCount64()));
+        return false;
+      }
+      case WM_NCMOUSELEAVE: return ncTracked_ = false, tracked_ ? void() : overlay_.left(int64_t(GetTickCount64())), false;
+      case WM_NCLBUTTONDOWN: case WM_NCLBUTTONDBLCLK: return a == HTMAXBUTTON ? (maxHeld_ = true, done = 0, true) : false;
+      case WM_NCLBUTTONUP:
+        if (!std::exchange(maxHeld_, false) || a != HTMAXBUTTON) return false;
+        return ShowWindow(w, IsZoomed(w) ? SW_RESTORE : SW_MAXIMIZE), done = 0, true;
+      case WM_NCACTIVATE: return done = DefWindowProcW(w, m, a, -1), true; // without drawing the system's title bar
+    }
+    return false;
+  }
   void overlays(HWND w) { // drawn again when something of it changed
     RECT r{};
     GetClientRect(w, &r);
+    overlay_.state(!(GetWindowLongPtrW(w, GWL_STYLE) & WS_CAPTION), IsZoomed(w), GetForegroundWindow() == w);
     overlay_.size(r.right, r.bottom, GetDpiForWindow(w) / 96.0);
+    strip_ = overlay_.strip();
     const int64_t now = int64_t(GetTickCount64());
     if (!overlay_.due(now)) return;
     auto l = std::make_shared<std::vector<Sheet>>(overlay_.draw(now));
@@ -783,6 +847,7 @@ private:
 
   LRESULT heard(HWND w, UINT m, WPARAM a, LPARAM b) {
     LRESULT done = 0;
+    if (kind_ == Screen && framed(w, m, a, b, done)) return done;
     if (kind_ == Screen && ours(w, m, a, b)) return m == WM_XBUTTONDOWN;
     if (m == WM_TIMER && a == 2) return overlays(w), 0;
     if (hand(w, m, a, b, hands_, box(w), went_, kind_ == Screen, done)) return done;
@@ -792,7 +857,10 @@ private:
       case WM_MOUSEACTIVATE: if (kind_ == Menu) return MA_NOACTIVATE; break;
       case WM_SIZING:
         if (kind_ != Screen || aspect_ <= 0) break;
-        return shaped(w, a, *reinterpret_cast<RECT *>(b), aspect_), TRUE;
+        {
+          const SIZE edge = edges(w);
+          return shaped(w, a, *reinterpret_cast<RECT *>(b), aspect_, &edge), TRUE;
+        }
       case kOver: {
         const std::unique_ptr<Json> j(reinterpret_cast<Json *>(b));
         return overlay_.set(*j), 0;
@@ -805,7 +873,7 @@ private:
       case WM_GETMINMAXINFO:
         if (kind_ == Screen) {
           const double k = GetDpiForWindow(w) / 96.0;
-          reinterpret_cast<MINMAXINFO *>(b)->ptMinTrackSize = {LONG(320 * k), LONG(200 * k)};
+          reinterpret_cast<MINMAXINFO *>(b)->ptMinTrackSize = {LONG(360 * k), LONG(236 * k)};
         }
         if (kind_ == App && mostW_ > 0 && mostH_ > 0) {
           const SIZE s = around(w, mostW_, mostH_);
@@ -860,6 +928,7 @@ private:
       case WM_SIZE:
         if (a == SIZE_MINIMIZED) small_ = true, tell("minimized");
         else if (std::exchange(small_, false)) tell("restored");
+        if (kind_ == Screen && a != SIZE_MINIMIZED) overlays(w); // the title bar is as wide at once
         where(w, false), whereNow(w);
         return 0;
       case kEnd: {
@@ -869,6 +938,7 @@ private:
       }
       case kTitle: {
         const std::unique_ptr<std::wstring> t(reinterpret_cast<std::wstring *>(b));
+        if (kind_ == Screen) overlay_.titled(narrow(*t));
         return SetWindowTextW(w, t->c_str()), 0;
       }
       case kFront: return ShowWindow(w, IsIconic(w) ? SW_RESTORE : SW_SHOW), SetForegroundWindow(w), whereNow(w), 0;
@@ -1191,12 +1261,13 @@ private:
     const bool some = lastY_ && w_ > 0 && h_ > 0, main = win == win_ && kind_ == Screen;
     if (!some && !main) return void(chain->Present(0, tear_ ? DXGI_PRESENT_ALLOW_TEARING : 0));
     const bool made = main && fg_ && fg_->now();
-    const float pw = float(w_ * part.w), ph = float(h_ * part.h), by = some ? std::min(float(w) / pw, float(h) / ph) : 0;
-    const D3D11_VIEWPORT port{0, 0, float(w), float(h), 0, 1};
+    const float pw = float(w_ * part.w), ph = float(h_ * part.h), by = some ? std::min(float(w) / pw, (float(h) - (main ? float(int(strip_)) : 0)) / ph) : 0;
+    const float top = main ? std::min(float(int(strip_)), float(h) - 1) : 0, tall = float(h) - top; // the title bar is above the picture
+    const D3D11_VIEWPORT port{0, top, float(w), tall, 0, 1}, whole{0, 0, float(w), float(h), 0, 1};
     context_->OMSetRenderTargets(1, target.GetAddressOf(), nullptr);
     context_->RSSetViewports(1, &port);
-    picture(pw * by / w, ph * by / h, part, made ? fg_->now() : nullptr, some);
-    if (main) overPicture(w, h);
+    picture(pw * by / w, ph * by / tall, part, made ? fg_->now() : nullptr, some);
+    if (main) context_->RSSetViewports(1, &whole), overPicture(w, h);
     chain->Present(0, tear_ ? DXGI_PRESENT_ALLOW_TEARING : 0);
   }
 
@@ -1224,7 +1295,13 @@ private:
     Dropping target(*this);
     const bool ole = w && kind_ == Screen && SUCCEEDED(OleInitialize(nullptr));
     if (w && kind_ == Screen) {
+      overlay_.frame(Overlay::Frame::Own), overlay_.titled(title);
+      overlays(w);
+      SetWindowPos(w, nullptr, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED);
       overlay_.pressed = [this, w](const std::string &id) {
+        if (id == "min") return void(ShowWindow(w, SW_MINIMIZE));
+        if (id == "max") return void(ShowWindow(w, IsZoomed(w) ? SW_RESTORE : SW_MAXIMIZE)); // by a pen
+        if (id == "shut") return void(PostMessageW(w, WM_CLOSE, 0, 0));
         if (id == "full") return full(w), whereNow(w);
         if (id == "pin") return onTop(w, !(GetWindowLongPtrW(w, GWL_EXSTYLE) & WS_EX_TOPMOST));
         press(id);
@@ -1245,7 +1322,7 @@ private:
   Overlay overlay_; // the window's thread's, as the next
   At said_;
   double aspect_ = 0;
-  bool penOurs_ = false, tracked_ = false, dropping_ = false;
+  bool penOurs_ = false, tracked_ = false, ncTracked_ = false, maxHeld_ = false, dropping_ = false;
   std::function<void(const std::string &)> pressed_; // under tell_, as the next two
   std::function<void(const std::vector<std::string> &, double, double)> dropped_;
   std::function<void(const At &)> atSaid_;
@@ -1254,6 +1331,7 @@ private:
   ComPtr<ID3D11PixelShader> overFrag_;
   ComPtr<ID3D11BlendState> mix_;
   std::atomic<bool> blank_{true};
+  std::atomic<int> strip_{0}; // the title bar's height; 0: full screen
   static double clock() { return double(clockUs()) / 1000; }
   std::unique_ptr<FrameGen> fg_; // under m_, as the next two
   double fgAt_ = 0, began_ = 0;
