@@ -3,119 +3,29 @@ on: push
 permissions:
   contents: read
 jobs:
-  shell-windows:
+  plugins-on-3:
     strategy:
       fail-fast: false
-      matrix: { back: [all, first, plain] }
-    runs-on: windows-2022 # as the releases: the helpers don't build with a newer Visual Studio
+      matrix: { os: [windows-2022, ubuntu-24.04], plugins: [main, twindesk-4] }
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 25
     steps:
-      - run: git config --global core.autocrlf false
       - uses: actions/checkout@v4
+        with: { ref: main, path: app }
+      - uses: actions/checkout@v4
+        with: { repository: InukaAsith/twindesk-plugins, ref: '${{ matrix.plugins }}', path: p }
       - uses: actions/setup-node@v4
-        with: { node-version: 22 }
-      - run: node tools/old-app.js # what the tests compare with
+        with: { node-version: 24 }
       - shell: bash
+        run: mkdir el && cd el && npm init -y >/dev/null && npm i --silent electron@44 && (test -e node_modules/electron/path.txt || node node_modules/electron/install.js) && cat node_modules/electron/package.json | grep '"version"'
+      - shell: bash
+        env: { ELECTRON_DISABLE_SANDBOX: '1' }
         run: |
-          case ${{ matrix.back }} in
-            zflag) sed -i 's/ | JOB_OBJECT_LIMIT_BREAKAWAY_OK//' core/engine/child_win.cpp;;
-            plain) sed -i 's/(LaunchPlain(small, pid) || Launch(small, pid))/Launch(small, pid)/' windows-helper/src/Program.cs;;
-            list) sed -i 's/if (list != new IntPtr(-1))/if (list == new IntPtr(-2))/' windows-helper/src/HideCursor.cs;;
-          esac
-          git diff --stat; git diff | grep '^[+-]' || true
-      - shell: cmd
-        run: |
-          for /f "usebackq delims=" %%i in (`"%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe" -latest -property installationPath`) do call "%%i\VC\Auxiliary\Build\vcvarsall.bat" x64
-          call core\shell\build-windows.cmd || exit /b 1
-          call core\screen\build-windows.cmd || exit /b 1
-          core\engine\test\build-windows.cmd engine
-      - name: Today's app offers its screen through TdStream
-        run: node core/screen/test/tdsend.js core/screen/out/tdscreen.exe
-      - name: The engine by itself starts
-        if: ${{ !cancelled() }}
-        shell: bash
-        run: |
-          (sleep 6; echo q) | core/engine/out/engine.exe screen="$(cygpath -w $PWD/core/screen/out/tdscreen.exe)" helper="$(cygpath -w $PWD/windows-helper/bin/macshare-winhelper.exe)" > started.txt 2>&1 || true
-          cat started.txt; grep -q Ready started.txt
-      # TwinDesk itself in it: the preview, a folder that runs beside an installed TwinDesk.
-      - if: ${{ !cancelled() }}
-        shell: pwsh
-        run: core/shell/test/where.ps1
-      - if: ${{ !cancelled() }}
-        shell: pwsh
-        run: core/shell/test/where.ps1
-      - name: The preview, packed
-        id: packed
-        if: ${{ !cancelled() }}
-        shell: cmd
-        run: |
-          for /f "usebackq delims=" %%i in (`"%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe" -latest -property installationPath`) do call "%%i\VC\Auxiliary\Build\vcvarsall.bat" x64
-          cd windows
-          call npm install --omit=dev --no-audit --no-fund
-          node installer\build.js native
-      - if: ${{ !cancelled() }}
-        shell: pwsh
-        run: core/shell/test/where.ps1
-      - name: First, the mouse and keys on a tablet, without Node.js
-        if: ${{ !cancelled() && steps.packed.outcome == 'success' && matrix.back == 'first' }}
-        shell: bash
-        run: WS_MODULE="$PWD/windows/node_modules/ws" node core/shell/test/real-drive.js "windows/dist/TwinDesk 4 Preview/TwinDesk 4 Test.exe"
-      - if: ${{ !cancelled() }}
-        shell: pwsh
-        run: core/shell/test/where.ps1
-      - name: The preview runs
-        if: ${{ !cancelled() && steps.packed.outcome == 'success' }}
-        shell: pwsh
-        run: core/shell/test/preview.ps1
-      - if: ${{ !cancelled() }}
-        shell: pwsh
-        run: core/shell/test/where.ps1
-      - name: The same without Node.js
-        if: ${{ !cancelled() && steps.packed.outcome == 'success' }}
-        shell: pwsh
-        run: core/shell/test/preview.ps1 -name 'TwinDesk 4 Test' -port 47820 -ready 'Mouse and keys. ready' -seenIn seen\native
-      - if: ${{ !cancelled() }}
-        shell: pwsh
-        run: core/shell/test/where.ps1
-      - name: A tablet gets the preview's screen
-        if: ${{ !cancelled() && steps.packed.outcome == 'success' }}
-        shell: bash
-        run: WS_MODULE="$PWD/windows/node_modules/ws" node core/shell/test/preview-share.js "windows/dist/TwinDesk 4 Preview" core/screen/out/tdscreen.exe
-      - if: ${{ !cancelled() }}
-        shell: pwsh
-        run: core/shell/test/where.ps1
-      - name: Text and pictures copied, without Node.js
-        if: ${{ !cancelled() && steps.packed.outcome == 'success' }}
-        shell: bash
-        run: WS_MODULE="$PWD/windows/node_modules/ws" node core/shell/test/real-clip.js "windows/dist/TwinDesk 4 Preview/TwinDesk 4 Test.exe"
-      - if: ${{ !cancelled() }}
-        shell: pwsh
-        run: core/shell/test/where.ps1
-      - name: Files that come in, without Node.js
-        if: ${{ !cancelled() && steps.packed.outcome == 'success' }}
-        shell: bash
-        run: WS_MODULE="$PWD/windows/node_modules/ws" node core/shell/test/real-files.js "windows/dist/TwinDesk 4 Preview/TwinDesk 4 Test.exe"
-      - if: ${{ !cancelled() }}
-        shell: pwsh
-        run: core/shell/test/where.ps1
-      - name: Files that go out, without Node.js
-        if: ${{ !cancelled() && steps.packed.outcome == 'success' }}
-        shell: bash
-        run: WS_MODULE="$PWD/windows/node_modules/ws" node core/shell/test/real-send.js "windows/dist/TwinDesk 4 Preview/TwinDesk 4 Test.exe"
-      - if: ${{ !cancelled() }}
-        shell: pwsh
-        run: core/shell/test/where.ps1
-      - name: Sound, without Node.js
-        if: ${{ !cancelled() && steps.packed.outcome == 'success' }}
-        shell: bash
-        run: WS_MODULE="$PWD/windows/node_modules/ws" node core/shell/test/real-sound.js core/screen/out "windows/dist/TwinDesk 4 Preview/TwinDesk 4 Test.exe"
-      - if: ${{ !cancelled() }}
-        shell: pwsh
-        run: core/shell/test/where.ps1
-      - name: The mouse and keys on a tablet, without Node.js
-        if: ${{ !cancelled() && steps.packed.outcome == 'success' }}
-        shell: bash
-        run: WS_MODULE="$PWD/windows/node_modules/ws" node core/shell/test/real-drive.js "windows/dist/TwinDesk 4 Preview/TwinDesk 4 Test.exe"
-      - if: ${{ !cancelled() }}
-        shell: pwsh
-        run: core/shell/test/where.ps1
+          export TWINDESK_APP="$PWD/app" APP="$PWD/app"; [ "$RUNNER_OS" = Windows ] && export TWINDESK_APP="$(cygpath -w "$PWD/app")" APP="$(cygpath -w "$PWD/app")"
+          E="$PWD/el/node_modules/electron/dist/$(cat el/node_modules/electron/path.txt)"; X=; [ "$RUNNER_OS" = Linux ] && X='xvfb-run -a'
+          cd p; bad=0
+          go() { echo "== $*"; timeout 150 $X "$E" --no-sandbox "$1" > out.txt 2>&1; r=$?; grep -vE 'dbus|ERROR:' out.txt | tail -25; echo "RESULT $r $1 $NOTCHIE_PART"; [ $r = 0 ] || bad=1; }
+          for part in dock widget made music new tray more looks mac next; do NOTCHIE_PART=$part go plugins/notchie/test/window.js; done
+          go plugins/command-palette/test/window.js; go plugins/key-mapping/test/editor-window.js
+          for t in neko/test/window.js neko/test/test.js notchie/test/notchie.test.js notchie/test/island.test.js mesh-library/test/library.js twindesk-cli/test/offline.js twindesk-cli/test/online.js twindesk-cli/test/shells.js shared-notepad/test/notepad.js automations/test/plugin.js; do timeout 150 node plugins/$t > out.txt 2>&1; r=$?; [ $r = 0 ] || tail -25 out.txt; echo "RESULT $r $t"; done
+          exit $bad
