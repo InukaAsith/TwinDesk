@@ -34,7 +34,7 @@ cp ../native/engine/page-state.json "$STAGE/native/engine/"
 # Finder passes no --engine or --app. Supply both to the same shell entry point,
 # relative to this executable even after moving the bundle.
 clang++ -std=c++17 -fobjc-arc -O2 -Wall -Wextra -Werror -Wno-unused-parameter -Wno-missing-field-initializers \
-  ../native/shell/out/mac-{window,plugin,system,shelf}.o -framework Cocoa -framework WebKit -framework Carbon -framework IOKit \
+  ../native/shell/out/mac-{window,drawn,plugin,system,shelf}.o -framework Cocoa -framework WebKit -framework Carbon -framework IOKit \
   -framework AVFoundation -framework QuickLookThumbnailing -framework ServiceManagement -framework UniformTypeIdentifiers \
   -framework UserNotifications -framework Security -framework ImageIO -weak_framework ScreenCaptureKit -x objective-c++ - -o "$C/MacOS/TwinDesk" <<'MAIN'
 #define main shellMain
