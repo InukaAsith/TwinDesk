@@ -2,6 +2,7 @@ name: Release
 
 # A release in three steps, by hand (Actions › Release › Run workflow):
 #   files      a draft with docs/release-<version>.md as its notes; every installer is built, tried over the last release's and put on it
+#   title      the draft's title is changed, and nothing else of it
 #   checksums  once they're all there: SHA256SUMS.txt
 #   publish    the draft as it is, if its files are still those of the checksums; winget hears of it (a release published by a
 #              workflow starts no other by itself)
@@ -13,13 +14,13 @@ on:
         required: true
         default: v4.0.0
       title:
-        description: Its title (for files)
+        description: Its title (for files and title)
         required: false
         default: 'TwinDesk 4: fully native, with the lowest latency'
       step:
         description: files first, checksums when every file is there, then publish
         type: choice
-        options: [files, checksums, publish]
+        options: [files, title, checksums, publish]
         default: files
 
 permissions:
@@ -45,6 +46,8 @@ jobs:
             gh release create "$TAG" --draft --target main --title "$TITLE" --notes-file "$notes"
           fi
           for w in packages.yml packages-linux.yml build-ios.yml; do gh workflow run "$w" --ref main -f tag="$TAG"; done
+      - if: inputs.step == 'title'
+        run: gh release edit "$TAG" --title "$TITLE"
       - if: inputs.step == 'checksums'
         run: |
           v=${TAG#v}; mkdir files; gh release download "$TAG" -D files; rm -f files/SHA256SUMS.txt
