@@ -36,6 +36,7 @@ struct PenTry {
       SetWindowPos(w, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE);
       RECT r{};
       GetWindowRect(w, &r);
+      Sleep(1000); // a pen that's just been made: Windows may still give its first touch as a mouse's
       int x = (r.left + r.right) / 2, failed = 0;
       const int y = (r.top + r.bottom) / 2;
       const auto put = [&](POINTER_FLAGS f, UINT32 p, PEN_FLAGS flags = 0, POINTER_FLAGS near_ = POINTER_FLAG_INRANGE) {
