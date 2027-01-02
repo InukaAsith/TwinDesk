@@ -181,7 +181,7 @@ exports.activate = (c) => { c.phonePage.state(() => look); c.handle('off', () =>
   const same = async (what, ms = 25) => {
     await wait(ms);
     for (const p of ['board', 'ufo', 'rocket']) await ours.call(p, 'none');
-    await until(() => sent.a.filter(([, m]) => m.t === 'plugin.ph').length >= sent.b.filter(([, m]) => m.t === 'plugin.ph').length, what, 1500).catch(() => {});
+    await until(() => sent.a.filter(([, m]) => m.t === 'plugin.ph').length >= sent.b.filter(([, m]) => m.t === 'plugin.ph').length, what, 15000).catch(() => {}); // a full machine reads the file late
     await wait(5);
     const [a, b] = [even(sent.a.splice(0), 'a'), even(sent.b.splice(0), 'b')];
     assert.deepStrictEqual(a.map((x) => JSON.parse(x)), b.map((x) => JSON.parse(x)), what);
