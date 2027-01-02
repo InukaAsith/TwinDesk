@@ -12,7 +12,7 @@ function fixture() {
   const video = { videoWidth: 1920, videoHeight: 1080, style: {}, currentTime: 0,
     play: async () => {}, requestVideoFrameCallback: callback => frames.push(callback),
     addEventListener: (event, callback) => videoEvents.set(event, callback) };
-  const elements = { video, audio: {}, overlay: { classList: { toggle() {} } },
+  const elements = { video, by: { hidden: true, firstChild: {}, classList: { toggle() {} } }, audio: {}, overlay: { classList: { toggle() {} } },
     kbd: { addEventListener() {}, blur() {}, focus() {} } };
   const window = { innerWidth: 1000, innerHeight: 800, devicePixelRatio: 1,
     addEventListener: (event, callback) => events.set(event, callback),
