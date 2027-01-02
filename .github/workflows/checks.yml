@@ -321,7 +321,7 @@ jobs:
             $CXX -std=c++17 -O1 -g -Wall -Wextra -Werror -Wno-missing-field-initializers -fsanitize=address,undefined -fno-sanitize-recover=all iphonebt.cpp test/iphonebt.cpp -o out/iphonebt-test -lcrypto &&
             node test/iphonebt.js out/iphonebt-test 300 $(($(date +%s) % 1000000)))
           (cd core/engine && mkdir -p out &&
-            $CXX -std=c++17 -O1 -g -Wall -Wextra -Werror -Wno-missing-field-initializers -fsanitize=address,undefined -fno-sanitize-recover=all phonemanage.cpp phoneapps.cpp sysapps.cpp test/phonemanage.cpp -o out/phonemanage-test -lcrypto &&
+            $CXX -std=c++17 -O1 -g -Wall -Wextra -Werror -Wno-missing-field-initializers -fsanitize=address,undefined -fno-sanitize-recover=all phonemanage.cpp phonelock.cpp phoneapps.cpp sysapps.cpp test/phonemanage.cpp -o out/phonemanage-test -lcrypto &&
             node test/phonemanage.js out/phonemanage-test 300 $(($(date +%s) % 1000000)))
           (cd core/engine && mkdir -p out &&
             $CXX -std=c++17 -O1 -g -Wall -Wextra -Werror -Wno-missing-field-initializers -fsanitize=address,undefined -fno-sanitize-recover=all phonekey.cpp unlockkeys.cpp unlockclient.cpp helper.cpp child.cpp places.cpp disk.cpp netlink.cpp program.cpp loop.cpp test/phonekey.cpp -o out/phonekey-test -lcrypto &&
@@ -371,7 +371,7 @@ jobs:
           node test/phonekvm.js out/phonekvm-test 600 $(($(date +%s) % 1000000))
           $CXX -std=c++17 -O1 -g -Wall -Wextra -Werror -Wno-missing-field-initializers -fsanitize=address,undefined -fno-sanitize-recover=all loop.cpp program.cpp adb.cpp phoneinput.cpp phonebridge.cpp test/phonebridge.cpp -o out/phonebridge-test -lcrypto
           node test/phonebridge.js out/phonebridge-test 180 $(($(date +%s) % 1000000))
-          $CXX -std=c++17 -O1 -g -Wall -Wextra -Werror -Wno-missing-field-initializers -fsanitize=address,undefined -fno-sanitize-recover=all loop.cpp phoneinput.cpp ownscreen.cpp phoneapps.cpp test/phoneapps.cpp -o out/phoneapps-test -lcrypto
+          $CXX -std=c++17 -O1 -g -Wall -Wextra -Werror -Wno-missing-field-initializers -fsanitize=address,undefined -fno-sanitize-recover=all loop.cpp phoneinput.cpp ownscreen.cpp phonelock.cpp phoneapps.cpp test/phoneapps.cpp -o out/phoneapps-test -lcrypto
           node test/phoneapps.js out/phoneapps-test 150 $(($(date +%s) % 1000000))
           $CXX -std=c++17 -O1 -g -Wall -Wextra -Werror -Wno-missing-field-initializers -fsanitize=address,undefined -fno-sanitize-recover=all loop.cpp phoneinput.cpp phonekeys.cpp phonelock.cpp apppanel.cpp phoneapps.cpp phoneview.cpp test/phoneview.cpp -o out/phoneview-test -lcrypto
           node test/phoneview.js out/phoneview-test 90 $(($(date +%s) % 1000000))
