@@ -1764,6 +1764,7 @@
   "Use apps from the other computer in their own windows.": "다른 컴퓨터의 앱을 별도 창으로 사용합니다.",
   "Use here, control there": "Use here, control there",
   "Use hotspot": "핫스팟 사용",
+  "Use USB": "USB 사용",
   "Use several devices at once": "여러 기기를 동시에 사용",
   "Use the phone as this computer’s touchpad, keyboard or gamepad.": "휴대폰을 이 컴퓨터의 터치패드, 키보드 또는 게임패드로 사용합니다.",
   "No pop-ups, and nothing in the system’s notification center: they go in Recent only": "팝업이나 시스템 알림 센터에는 표시하지 않고 최근 항목에만 넣습니다",

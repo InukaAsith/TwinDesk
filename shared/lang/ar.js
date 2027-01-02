@@ -1763,6 +1763,7 @@
   "Use apps from the other computer in their own windows.": "استخدم تطبيقات الكمبيوتر الآخر في نوافذ خاصة بها.",
   "Use here, control there": "الاستخدام هنا، والتحكم هناك",
   "Use hotspot": "استخدام نقطة الاتصال",
+  "Use USB": "استخدام USB",
   "Use several devices at once": "استخدم عدة أجهزة في الوقت نفسه",
   "Use the phone as this computer’s touchpad, keyboard or gamepad.": "استخدم الهاتف كلوحة لمس أو لوحة مفاتيح أو ذراع تحكم لهذا الكمبيوتر.",
   "No pop-ups, and nothing in the system’s notification center: they go in Recent only": "بلا نوافذ منبثقة، ولا شيء في مركز إشعارات النظام: تذهب إلى «الأخيرة» فقط",

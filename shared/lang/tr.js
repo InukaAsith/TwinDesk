@@ -1769,6 +1769,7 @@
   "Use apps from the other computer in their own windows.": "Diğer bilgisayarın uygulamalarını kendi pencerelerinde kullanın.",
   "Use here, control there": "Burada kullan, orada kontrol et",
   "Use hotspot": "Erişim noktası kullan",
+  "Use USB": "USB kullan",
   "Use several devices at once": "Birkaç cihazı aynı anda kullanın",
   "Use the phone as this computer’s touchpad, keyboard or gamepad.": "Telefonu bu bilgisayarın dokunmatik yüzeyi, klavyesi veya oyun kumandası olarak kullanın.",
   "No pop-ups, and nothing in the system’s notification center: they go in Recent only": "Açılır bildirim yok, sistemin bildirim merkezine de gitmez: yalnızca Son kullanılanlar'da görünür",

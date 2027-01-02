@@ -1761,6 +1761,7 @@
   "Use apps from the other computer in their own windows.": "Utilisez les apps de l’autre ordinateur dans leurs propres fenêtres.",
   "Use here, control there": "Utiliser ici, contrôler l’autre appareil",
   "Use hotspot": "Utiliser le point d’accès",
+  "Use USB": "Utiliser l’USB",
   "Use several devices at once": "Utiliser plusieurs appareils en même temps",
   "Use the phone as this computer’s touchpad, keyboard or gamepad.": "Utilisez le téléphone comme pavé tactile, clavier ou manette de cet ordinateur.",
   "No pop-ups, and nothing in the system’s notification center: they go in Recent only": "Ni bannière, ni centre de notifications du système : uniquement dans Récent",

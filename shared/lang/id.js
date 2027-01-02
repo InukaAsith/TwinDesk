@@ -1741,6 +1741,7 @@
   "Use apps from the other computer in their own windows.": "Use apps from the other computer in their own windows.",
   "Use here, control there": "Use here, control there",
   "Use hotspot": "Use hotspot",
+  "Use USB": "Gunakan USB",
   "Use several devices at once": "Use several devices at the same time",
   "Use the phone as this computer’s touchpad, keyboard or gamepad.": "Use the phone as this computer’s touchpad, keyboard or gamepad.",
   "No pop-ups, and nothing in the system’s notification center: they go in Recent only": "No pop-ups, and nothing in the system’s notification center: they go in Recent only",

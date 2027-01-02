@@ -1769,6 +1769,7 @@
   "Use apps from the other computer in their own windows.": "අනෙක් පරිගණකයේ apps ඒවායේ තමන්ගේම කවුළු වල භාවිත කරන්න.",
   "Use here, control there": "මෙතැනින් භාවිත කර, එතැනින් පාලනය කරන්න",
   "Use hotspot": "Hotspot භාවිත කරන්න",
+  "Use USB": "USB භාවිත කරන්න",
   "Use several devices at once": "උපාංග කිහිපයක් එකවර භාවිත කරන්න",
   "Use the phone as this computer’s touchpad, keyboard or gamepad.": "දුරකථනය මෙම පරිගණකයේ touchpad, keyboard හෝ gamepad ලෙස භාවිත කරන්න.",
   "No pop-ups, and nothing in the system’s notification center: they go in Recent only": "Pop-ups නැත, පද්ධතියේ notification center එකේද නැත: ඒවා Recent හි පමණක් යයි",
