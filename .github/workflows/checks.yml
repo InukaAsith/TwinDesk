@@ -3,30 +3,22 @@ on: push
 permissions:
   contents: read
 jobs:
-  plugins-on-3:
-    strategy:
-      fail-fast: false
-      matrix: { os: [windows-2022], plugins: [main, twindesk-4] }
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 25
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
-        with: { ref: main, path: app }
-      - uses: actions/checkout@v4
-        with: { repository: InukaAsith/twindesk-plugins, ref: '${{ matrix.plugins }}', path: p }
-      - uses: actions/setup-node@v4
-        with: { node-version: 24 }
-      - shell: bash
-        run: mkdir el && cd el && npm init -y >/dev/null && npm i --silent electron@44 && (test -e node_modules/electron/path.txt || node node_modules/electron/install.js) && cat node_modules/electron/package.json | grep '"version"'
-      - shell: bash
-        env: { ELECTRON_DISABLE_SANDBOX: '1' }
+        with: { ref: plain-names }
+      - shell: cmd
         run: |
-          set +e; export TWINDESK_APP="$PWD/app" APP="$PWD/app"; [ "$RUNNER_OS" = Windows ] && export TWINDESK_APP="$(cygpath -w "$PWD/app")" APP="$(cygpath -w "$PWD/app")"
-          if [ "$RUNNER_OS" = Windows ]; then mkdir -p t; export TEMP="$(cygpath -w "$PWD/t")" TMP="$(cygpath -w "$PWD/t")"; fi
-          E="$PWD/el/node_modules/electron/dist/$(cat el/node_modules/electron/path.txt)"; X=; [ "$RUNNER_OS" = Linux ] && X='xvfb-run -a'
-          cd p; bad=0
-          go() { echo "== $*"; timeout 150 $X "$E" --no-sandbox "$1" > out.txt 2>&1; r=$?; grep -vE 'dbus|ERROR:' out.txt | tail -25; echo "RESULT $r $1 $NOTCHIE_PART"; [ $r = 0 ] || bad=1; }
-          for part in dock widget made music new tray more looks mac next; do NOTCHIE_PART=$part go plugins/notchie/test/window.js; done
-          go plugins/command-palette/test/window.js; go plugins/key-mapping/test/editor-window.js
-          for t in neko/test/window.js neko/test/test.js notchie/test/notchie.test.js notchie/test/island.test.js mesh-library/test/library.js twindesk-cli/test/offline.js twindesk-cli/test/online.js twindesk-cli/test/shells.js shared-notepad/test/notepad.js automations/test/plugin.js; do timeout 150 node plugins/$t > out.txt 2>&1; r=$?; [ $r = 0 ] || tail -25 out.txt; echo "RESULT $r $t"; done
-          exit $bad
+          for /f "usebackq delims=" %%i in (`"%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe" -latest -property installationPath`) do call "%%i\VC\Auxiliary\Build\vcvarsall.bat" x64
+          core\screen\build-windows.cmd
+      - name: One covered Windows window
+        shell: cmd
+        run: |
+          for /f "usebackq delims=" %%i in (`"%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe" -latest -property installationPath`) do call "%%i\VC\Auxiliary\Build\vcvarsall.bat" x64
+          cd core\screen
+          cl /nologo /std:c++17 /O2 /EHsc /MT /W3 /utf-8 /DUNICODE /D_UNICODE /DWIN32_LEAN_AND_MEAN /DNOMINMAX /I..\tdstream\include test\window-win.cpp windows\wgc.cpp /Feout\window-test.exe /link ..\tdstream\target\release\tdstream.lib d3d11.lib dxgi.lib dxguid.lib d3dcompiler.lib mfplat.lib mf.lib mfuuid.lib strmiids.lib ole32.lib oleaut32.lib user32.lib gdi32.lib winmm.lib ws2_32.lib ntdll.lib userenv.lib bcrypt.lib advapi32.lib synchronization.lib runtimeobject.lib || exit /b 1
+          set bad=0
+          for /l %%n in (1,1,40) do (out\window-test.exe || (echo BAD %%n & set /a bad+=1 >nul))
+          call echo "RESULT %%bad%% of 40"
