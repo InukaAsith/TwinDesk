@@ -48,10 +48,9 @@ namespace MacShare
             // Per-monitor v2: every coordinate is in physical pixels.
             try { if (!Native.SetProcessDpiAwarenessContext(new IntPtr(-4))) Native.SetProcessDPIAware(); }
             catch (Exception) { Native.SetProcessDPIAware(); }
-            if (args.Length == 2 && args[0] == "--cursor-guard") { LeaveConsole(); return CursorGuard(args[1]); }
+            if (args.Length == 2 && args[0] == "--cursor-guard") return CursorGuard(args[1]);
             Console.InputEncoding = new UTF8Encoding(false);
             Console.OutputEncoding = new UTF8Encoding(false);
-            LeaveConsole();
             if (args.Length == 1 && args[0] == "--recover-cursor")
             {
                 HideCursor.Recover();
@@ -196,25 +195,6 @@ namespace MacShare
             }
             catch (Exception) { return false; }
         }
-
-        // The console nobody sees costs a program of its own (conhost, 6 MB). One that's ours alone goes; a terminal we were
-        // started in stays. In and out are pipes, opened first with the encodings above (Console needs its console for those).
-        static void LeaveConsole()
-        {
-            try
-            {
-                GC.KeepAlive(Console.In); GC.KeepAlive(Console.Out); GC.KeepAlive(Console.Error);
-                if (Native.GetConsoleProcessList(new uint[2], 2) != 1) return;
-                // What goes to the console itself (TwinDesk 4 gives us no pipe for errors) has nowhere to go without it: a line
-                // written there would throw, in the middle of a crossing for one ("[cursor] hidden").
-                if (!Piped(-12 /* STD_ERROR_HANDLE */)) Console.SetError(TextWriter.Null);
-                if (!Piped(-11 /* STD_OUTPUT_HANDLE */)) Console.SetOut(TextWriter.Null);
-                Native.FreeConsole();
-            }
-            catch (Exception) { /* it stays */ }
-        }
-
-        static bool Piped(int which) { uint type = Native.GetFileType(Native.GetStdHandle(which)) & 0x7fff; return type == 1 /* FILE_TYPE_DISK */ || type == 3 /* FILE_TYPE_PIPE */; }
 
         static int CursorGuard(string pidText)
         {

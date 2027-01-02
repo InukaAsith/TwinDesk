@@ -286,42 +286,11 @@ namespace MacShare
         internal static void RecoverIfAlone()
         {
             int own = Process.GetCurrentProcess().Id;
-            string[] names = { "macshare-winhelper", "macshare-winhelper-multi" };
-#if !CURSOR_TEST
-            // Windows' plain list: .NET's own way asks all about every process, and a megabyte of that stays.
-            IntPtr list = CreateToolhelp32Snapshot(2 /* TH32CS_SNAPPROCESS */, 0);
-            if (list != new IntPtr(-1))
-            {
-                bool other = false;
-                PROCESSENTRY32 p = new PROCESSENTRY32();
-                p.size = Marshal.SizeOf(typeof(PROCESSENTRY32));
-                bool read = Process32FirstW(list, ref p);
-                for (bool more = read; more && !other; more = Process32NextW(list, ref p))
-                    foreach (string name in names)
-                        if (p.pid != own && String.Equals(p.file, name + ".exe", StringComparison.OrdinalIgnoreCase)) other = true;
-                CloseHandle(list);
-                if (read && !other) Recover();
-                if (read) return;
-            }
-#endif
-            foreach (string name in names)
+            foreach (string name in new[] { "macshare-winhelper", "macshare-winhelper-multi" })
                 foreach (Process process in Process.GetProcessesByName(name))
                     using (process) if (process.Id != own) return;
             Recover();
         }
-#if !CURSOR_TEST
-        [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
-        struct PROCESSENTRY32
-        {
-            public int size, usage, pid;
-            public IntPtr heap;
-            public int module, threads, parent, priority, flags;
-            [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 260)] public string file;
-        }
-        [DllImport("kernel32.dll", SetLastError = true)] static extern IntPtr CreateToolhelp32Snapshot(uint what, uint pid);
-        [DllImport("kernel32.dll", CharSet = CharSet.Unicode)] static extern bool Process32FirstW(IntPtr list, ref PROCESSENTRY32 p);
-        [DllImport("kernel32.dll", CharSet = CharSet.Unicode)] static extern bool Process32NextW(IntPtr list, ref PROCESSENTRY32 p);
-#endif
 
         public static void Retry()
         {
