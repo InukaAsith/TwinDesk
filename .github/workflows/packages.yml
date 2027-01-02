@@ -16,6 +16,10 @@ on:
         description: Only the Windows files; the Mac's and the phones' stay as they are.
         type: boolean
         default: false
+      android_only:
+        description: Only the Android files; the others stay as they are.
+        type: boolean
+        default: false
   push:
     branches: [main]
     paths: ['core/**', 'windows/**', 'android/app/**', 'shared/**', 'web/**', 'windows-helper/**', '.github/workflows/packages.yml', '!core/*/linux/**']
@@ -28,7 +32,7 @@ env:
   OLD: v3.6.5
 jobs:
   windows:
-    if: ${{ !inputs.arm_from }}
+    if: ${{ !inputs.arm_from && !inputs.android_only }}
     runs-on: windows-2022
     timeout-minutes: 75
     steps:
@@ -183,14 +187,15 @@ jobs:
           gh release download $OLD -p "TwinDesk-${OLD#v}.apk" -p "TwinDesk-${OLD#v}-full.apk" -p "TwinDesk-TV-${OLD#v}.apk" -D old
           t=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
           who() { "$t/apksigner" verify --print-certs "$1" | grep -m1 'SHA-256'; }
+          IFS=. read -r x y z <<< "$VERSION"; code=$((x * 10000 + y * 100 + z))
           for k in "" -full; do
             a=old/TwinDesk-${OLD#v}$k.apk b=android/dist/TwinDesk-$VERSION$k.apk
             [ "$(who $a)" = "$(who $b)" ] || { echo "another signature"; exit 1; }
-            "$t/aapt2" dump badging $b | grep -m1 "^package: name='com.twindesk.android' versionCode='40000' versionName='$VERSION'"
+            "$t/aapt2" dump badging $b | grep -m1 "^package: name='com.twindesk.android' versionCode='$code' versionName='$VERSION'"
             unzip -l $b | grep '\.so$'
           done
           [ "$(who old/TwinDesk-TV-${OLD#v}.apk)" = "$(who android/dist/TwinDesk-TV-$VERSION.apk)" ] || { echo "another signature: TV"; exit 1; }
-          "$t/aapt2" dump badging android/dist/TwinDesk-TV-$VERSION.apk | grep -m1 "versionCode='40000' versionName='$VERSION'"
+          "$t/aapt2" dump badging android/dist/TwinDesk-TV-$VERSION.apk | grep -m1 "versionCode='$code' versionName='$VERSION'"
       - uses: actions/upload-artifact@v4
         with: { name: TwinDesk-4-Android, path: android/dist/TwinDesk-*.apk, if-no-files-found: error }
       - name: Onto the release
@@ -200,7 +205,7 @@ jobs:
         run: gh release upload "${{ inputs.tag }}" android/dist/TwinDesk-*.apk --clobber
   # The disk images, one on a Mac of each kind: signed as the one people have, and put over it. By hand only: Macs are few.
   mac:
-    if: ${{ github.event_name == 'workflow_dispatch' && !inputs.arm_from && !inputs.windows_only }}
+    if: ${{ github.event_name == 'workflow_dispatch' && !inputs.arm_from && !inputs.windows_only && !inputs.android_only }}
     env: { TAG: '${{ inputs.tag }}' }
     strategy:
       fail-fast: false
