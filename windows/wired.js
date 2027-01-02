@@ -142,7 +142,9 @@ class Wired extends EventEmitter {
           continue;
         }
         if (p && (p.linked || Date.now() - p.at < RETRY_MS)) continue;
+        const fresh = !p;
         this.plugged.set(s, { nonce: p ? p.nonce : '', at: Date.now(), linked: false });
+        if (fresh) this.emit('change');
         await this._invite(s);
       }
     } finally {

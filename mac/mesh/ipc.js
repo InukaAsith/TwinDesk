@@ -163,6 +163,9 @@ function setupIpc(ctx) {
       ctx.proximityLock?.cancel();
       ctx.phone.connect(String(deviceId));
     },
+    connectUsb(deviceId) {
+      return ctx.phone.connectUsb(deviceId);
+    },
     disconnectPhone() {
       ctx.proximityLock?.cancel();
       ctx.phone.disconnect();

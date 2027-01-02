@@ -128,6 +128,13 @@ class Phone extends EventEmitter {
     this.emit('change');
   }
 
+  // Ask a connected Android phone on a USB cable to move its session onto the cable.
+  connectUsb(id) {
+    const c = this.server.current;
+    if (!c || c.os !== P.OS.ANDROID || !this.wired || (id && String(id) !== c.deviceId)) return false;
+    return this.wired.toCable(c.deviceId);
+  }
+
   // Let the phone go: it won't resume, and the computer reconnects by itself.
   // A dropped phone that is only inside the grace window has no socket to bye, so the block is
   // recorded here too. release() records it again when a session is up.
@@ -178,7 +185,7 @@ class Phone extends EventEmitter {
     const returning = !isPhone(c) && this.pairing.returnPhone && this.pairing.list().find((p) => p.id === this.pairing.returnPhone);
     return {
       nearby: this.nearby(),
-      connected: isPhone(c) ? { id: c.deviceId, name: c.name, os: c.os, rttMs: c.rttMs, usb: !!c.ice } : null,
+      connected: isPhone(c) ? { id: c.deviceId, name: c.name, os: c.os, rttMs: c.rttMs, usb: !!c.ice, cable: c.os === P.OS.ANDROID && !!(this.wired && this.wired.cableSerial(c.deviceId)) } : null,
       connecting: this.connecting ? { id: this.connecting.id, name: this.connecting.name } : null,
       returning: returning ? { id: returning.id, name: returning.name } : null,
       message: this.message,
