@@ -1,12 +1,13 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
 // The setup, in the main window, on a first start (shared/ui-tour.js starts it; Home's Get started too):
-//   0 all your devices (the intro, shared/ui-intro.js)   1 the language   2 the features of each kind of
-//   device (the pages' own scenes, shared/feature-art.js)   3 Flick and the plugin store   4 one device or several (Multi-device)
-//   5 connect one: the real pairing (the phone pairing QR code, Allow / Deny here, the Connection page)
-//   6 set up: Finish, or Show me around (shared/ui-tour.js).
+//   all your devices (the intro, shared/ui-intro.js), the language, what TwinDesk 4 is (native, TdStream, Flick, the plugin
+//   store), the features of each kind of device (the pages' own scenes, shared/feature-art.js), one device or several
+//   (Multi-device), connect one: the real pairing (the phone pairing QR code, Allow / Deny here, the Connection page),
+//   and set up: Finish, or Show me around (shared/ui-tour.js).
+// Someone who updated to TwinDesk 4 gets its four pages alone (TwinWelcome.news(), from shared/ui-tour.js).
 // A new language or Multi-device restarts TwinDesk: where it was is kept (localStorage) and it goes on
 // there. A page opened from it (the Connection page…) shows with a small Continue setup button.
-//   TwinWelcome.start()   TwinWelcome.resume() → true when it went on from a restart
+//   TwinWelcome.start()   TwinWelcome.news()   TwinWelcome.resume() → true when it went on from a restart
 'use strict';
 
 (function () {
@@ -129,7 +130,8 @@
   // The app's own list and flags (General › Language); Traditional Chinese has none.
   const { LANGS } = UI;
   const DOWNLOAD = 'https://github.com/InukaAsith/TwinDesk/releases/latest'; // every app's download, the same page for all
-  const STEPS = 6; // language, devices, Flick and plugins, how many, connect, done
+  const FOUR = ['native', 'stream', 'flick', 'plugins']; // what TwinDesk 4 is
+  const SETUP = ['intro', 'language', ...FOUR, 'features', 'howMany', 'connect', 'done'];
 
   // ---- small DOM kit ----
   const el = (tag, props = {}, kids = []) => {
@@ -177,17 +179,25 @@
 
 
   // ---- the steps ----
-  const st = { step: 0, kind: 'android', feat: 0, many: null, later: false, multi: false, mac: MAC, lang: I18n.locale };
-  const save = () => keep({ open: true, step: st.step, kind: st.kind, many: st.many, later: st.later, wantsTour: !!st.wantsTour });
+  const st = { step: 'intro', news: false, kind: 'android', feat: 0, many: null, later: false, multi: false, mac: MAC, lang: I18n.locale };
+  const save = () => !st.news && keep({ open: true, step: st.step, kind: st.kind, many: st.many, later: st.later, wantsTour: !!st.wantsTour });
   let timers = [];
   const every = (fn, ms) => { timers.push(setInterval(fn, ms)); };
   let wrap = null;
   let pill = null;
-  const go = (n) => { st.step = n; save(); draw(); };
+  let refresh = null; // (state) => a shown switch as it is now
+  const go = (name) => { st.step = name; save(); draw(); };
+  // The steps there are: no Flick where it's switched off (General › Plugins & Modules).
+  const steps = () => {
+    const off = (window.TdModules && TdModules.off) || [];
+    return (st.news ? FOUR : SETUP).filter((n) => n !== 'flick' || !(off.includes('edgeflick') || off.includes('files')));
+  };
+  const near = (by) => { const l = steps(); return l[l.indexOf(st.step) + by]; };
   const close = (tour) => {
     for (const x of timers) clearInterval(x);
     timers = [];
-    keep({ open: false });
+    refresh = null;
+    if (!st.news) keep({ open: false });
     if (wrap) wrap.remove();
     if (pill) pill.remove();
     wrap = pill = null;
@@ -220,16 +230,21 @@
       document.body.append(wrap);
       document.body.classList.toggle('mac-shell', MAC);
     }
-    const dots = el('div', { class: 'dots' }, st.step ? Array.from({ length: STEPS }, (_, i) => el('i', { class: i < st.step ? 'on' : '' })) : []);
+    refresh = null;
+    const l = steps();
+    const at = l.indexOf(st.step);
+    const from = st.news ? 0 : 1; // the intro has no dot
+    const dots = el('div', { class: 'dots' }, at >= from ? l.slice(from).map((_, i) => el('i', { class: i + from <= at ? 'on' : '' })) : []);
     wrap.replaceChildren(el('div', { class: 'top' }, [dots]));
-    if (st.step > 1 && st.step < STEPS) wrap.append(btn(t('Back'), () => go(st.step - 1), 'back'));
-    if (st.step && st.step < STEPS) wrap.append(btn(t('Set up later'), () => close(false), 'later'));
+    const last = at === l.length - 1;
+    if (at > from && (st.news || !last)) wrap.append(btn(t('Back'), () => go(near(-1)), 'back'));
+    if (at >= from && !last) wrap.append(btn(t(st.news ? 'Skip' : 'Set up later'), () => close(false), 'later'));
     const step = el('div', { class: 'step' });
     wrap.append(step);
-    const next = (label = t('Continue'), to = st.step + 1) => btn(label, () => go(to), 'pri');
-    [intro, language, features, extras, howMany, connect, done][st.step](step, next);
+    const next = () => btn(t(st.news && last ? 'Done' : 'Continue'), () => (near(1) ? go(near(1)) : close(false)), 'pri');
+    PAGES[st.step](step, next);
   }
-  // 0: all your devices.
+  // All your devices.
   function intro() {
     wrap.hidden = true;
     TwinIntro.play(document.body, {
@@ -238,12 +253,12 @@
         if (c === 'skip') { close(false); return; }
         st.wantsTour = c === 'tour';
         wrap.hidden = false;
-        go(1);
+        go('language');
       },
     });
   }
 
-  // 1: the language. A new one restarts TwinDesk; the setup comes back here.
+  // The language. A new one restarts TwinDesk; the setup comes back here.
   function language(step, next) {
     step.append(el('h1', { text: t('Choose your language') }), el('p', { class: 'lead', text: t('You can change it later in General.') }));
     const g = el('div', { class: 'langs', role: 'radiogroup', 'aria-label': t('Language') });
@@ -254,8 +269,8 @@
       g.append(b);
     }
     const goOn = btn(t('Continue'), async () => {
-      if (st.lang === I18n.locale) { go(2); return; }
-      st.step = 2;
+      if (st.lang === I18n.locale) { go(near(1)); return; }
+      st.step = near(1);
       await save();
       goOn.disabled = true;
       goOn.textContent = t('Restarting…');
@@ -265,7 +280,7 @@
     step.append(g, el('div', { class: 'go' }, [goOn]));
   }
 
-  // 2: the features of each kind of device, with the pages' own scenes.
+  // The features of each kind of device, with the pages' own scenes.
   function features(step) {
     step.append(el('h1', { text: t('Features by device') }), el('p', { class: 'lead', text: t('Select a device type to see its features.') }));
     const tabs = el('div', { class: 'kinds', role: 'tablist' });
@@ -296,37 +311,100 @@
       b.onclick = () => { show(i); restart(); };
       list.append(b);
     });
-    const later = btn(t('I’ll add devices later'), () => { st.later = true; go(3); }, 'big');
-    const conn = btn(t('Connect device'), () => { st.later = false; go(3); }, 'pri');
+    const later = btn(t('I’ll add devices later'), () => { st.later = true; go('howMany'); }, 'big');
+    const conn = btn(t('Connect device'), () => { st.later = false; go('howMany'); }, 'pri');
     step.append(tabs, el('div', { class: 'show' }, [stage, list]), el('div', { class: 'go' }, [later, conn]));
     show(Math.min(st.feat, F.length - 1));
     restart();
   }
 
-  // 3: Flick as it looks (flick-demo.webp, from its video: off the phone, then back), and what the plugin store adds, with the
-  // store's own icons (plugin-icon-….webp).
+  // ---- what TwinDesk 4 is: on a first start, and alone after an update ----
   const HERE = document.currentScript.src.replace(/[^/]*$/, '');
-  // The store's own plugins by name (names stay as they are).
-  const PLUGINS = [['notchie', 'Notchie', 'Music, files and devices at the top of the screen'], ['ai-agents', 'AI agents', 'Agents that use this computer and your phone'],
-    ['command-palette', 'Command palette', 'Every device and action from the keyboard'], ['key-mapping', 'Key mapping', 'Phone games with the keyboard and mouse'], ['crossing-animations', 'Crossing animations', 'Styles for the pointer’s way across']];
-  function extras(step, next) {
-    step.append(el('h1', { text: t('Flick and plugins') }), el('p', { class: 'lead', text: t('Send files with a flick, and add what you like.') }));
-    const flick = el('div', { class: 'extra' }, [el('img', { class: 'fl', src: HERE + 'flick-demo.webp', alt: '' }), el('b', { text: t('Flick') }),
-      el('small', { text: t('Push a photo or file off the phone’s screen and it lands on this computer. Drag one over the screen edge here and it goes back.') })]);
-    const list = el('div', { class: 'pl' }, PLUGINS.map(([id, name, line]) => el('div', {}, [el('img', { src: `${HERE}plugin-icon-${id}.webp`, alt: '' }),
-      el('span', {}, [el('b', { text: name, 'data-literal': '' }), el('small', { text: t(line) })])])));
-    const store = el('div', { class: 'extra' }, [list, el('b', { text: t('Plugin store') }), el('small', { text: t('Add tools, pages, animations and themes at any time from Plugins & Modules.') })]);
-    step.append(el('div', { class: 'extras' }, [flick, store]), el('div', { class: 'go' }, [next()]));
+  // One layout for all four: the words and buttons, and next to them what it looks like.
+  const page = (step, words, sight, foot) => step.append(el('div', { class: 'two' }, [el('div', { class: 'say' }, words), el('div', { class: 'see' }, [sight]), foot]));
+  const h = (title) => el('h1', { text: t(title) });
+  const say = (s, v, cls) => el('p', cls ? { class: cls, text: t(s, v) } : { text: t(s, v) });
+  const sum = (n, label) => el('div', {}, [el('b', { text: n, 'data-literal': '' }), say(label)]);
+  const go4 = (...b) => el('div', { class: 'go' }, b);
+  // The logo with a 4 of glass on its corner: the logo is seen through it, blurred, under a light tint, a lit rim and a shine.
+  const FOUR_D = 'M140 104 117 143H165M151 126V166';
+  const LOGO4 = `<svg viewBox="0 0 176 176" aria-hidden="true"><defs>
+    <linearGradient id="tw-4t" gradientUnits="userSpaceOnUse" x1="115" y1="97" x2="160" y2="174"><stop offset="0" stop-color="#fff" stop-opacity=".62"/><stop offset=".45" stop-color="#cfe2ff" stop-opacity=".2"/><stop offset="1" stop-color="#7fd0ff" stop-opacity=".38"/></linearGradient>
+    <linearGradient id="tw-4r" gradientUnits="userSpaceOnUse" x1="115" y1="97" x2="165" y2="174"><stop offset="0" stop-color="#fff"/><stop offset=".5" stop-color="#fff" stop-opacity=".35"/><stop offset="1" stop-color="#fff" stop-opacity=".85"/></linearGradient>
+    <filter id="tw-4b" x="-10%" y="-10%" width="120%" height="120%"><feGaussianBlur stdDeviation="3.2"/></filter>
+    <filter id="tw-4s" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="4"/></filter>
+    <filter id="tw-4h" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation=".7"/></filter>
+    <mask id="tw-4m" maskUnits="userSpaceOnUse" x="0" y="0" width="176" height="176"><path class="d" d="${FOUR_D}" stroke="#fff" stroke-width="16"/></mask>
+    <mask id="tw-4e" maskUnits="userSpaceOnUse" x="0" y="0" width="176" height="176"><path class="d" d="${FOUR_D}" stroke="#fff" stroke-width="16"/><path class="d" d="${FOUR_D}" stroke="#000" stroke-width="14.2"/></mask></defs>
+    <image href="${HERE}logo-own.webp" width="154" height="154"/>
+    <path class="d" d="${FOUR_D}" stroke="#0a0820" stroke-opacity=".5" stroke-width="15" transform="translate(0 4)" filter="url(#tw-4s)"/>
+    <g mask="url(#tw-4m)"><rect width="176" height="176" fill="#2563f0"/><image href="${HERE}logo-own.webp" width="162" height="162" x="-3" y="-3" filter="url(#tw-4b)"/><rect width="176" height="176" fill="url(#tw-4t)"/></g>
+    <path class="d" d="${FOUR_D}" stroke="url(#tw-4r)" stroke-width="17" mask="url(#tw-4e)"/>
+    <path class="d" d="M137 103 115.500 139M147.500 125V134M147.500 152V164" stroke="#fff" stroke-opacity=".6" stroke-width="2" filter="url(#tw-4h)"/></svg>`;
+  // TdStream's sign, large: glass behind, and the play button in front of it.
+  const PLAY = '<svg viewBox="0 0 24 24" aria-hidden="true"><defs><linearGradient id="tw-p1" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#7cc4ff"/><stop offset="1" stop-color="#0a5bd8"/></linearGradient>'
+    + '<linearGradient id="tw-p2" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="#c3dcff"/></linearGradient></defs>'
+    + '<g stroke-width="3" stroke-linejoin="round"><path d="M3.500 4.500v15L15 12z" fill="url(#tw-p1)" stroke="url(#tw-p1)"/><path d="M9.500 5.500v13L20.500 12z" fill="url(#tw-p2)" stroke="url(#tw-p2)" opacity=".94"/></g></svg>';
+
+  // Native, with what was measured against 3.4.2:
+  //   latency   the pointer's way over an edge: KVM_EDGE_DWELL_MS, 150 ms, and now 1.73 (native/engine/test/kvmlatency.sh, half of them), where
+  //             the edge has no resistance, a new install's. Someone who keeps the old 120 px has about 30.
+  //   memory    hidden in the tray on Linux, every program's resident memory (RSS) added up: 654 MB, and now 75
+  function native(step, next) {
+    page(step, [el('h1', { class: 'meet', text: t('Meet TwinDesk 4') }), say('Fully native C++. New engine, new protocols. No Electron, no Node.js.', null, 'on'),
+      el('div', { class: 'sums' }, [sum('85×', 'lower latency'), sum('8.7×', 'less memory')]),
+      say('Compared with TwinDesk 3.4. Latency: pointer to the next screen, edge resistance off. Memory: in the tray, Linux (RSS).', null, 'fine'),
+      go4(next())], el('div', { class: 'logo4', html: LOGO4 }));
   }
 
-  // 4: one device or several. Multi-device on or off restarts TwinDesk; the setup comes back at Connect.
+  // TdStream. docs/tdstream.md has the measurement: 16 ms from painted to seen, Moonlight with Sunshine 34 at its best there.
+  // One computer and a simulated network: until it's measured on real ones, the page says test network.
+  function stream(step, next) {
+    const part = (sign, name, line) => {
+      const i = el('i');
+      if (UI.glassIcon) UI.glassIcon(i, 'linear-gradient(#3a4358, #232a3a)', sign);
+      return el('div', {}, [i, el('b', { text: name, 'data-literal': '' }), el('span', { text: t(line) })]);
+    };
+    page(step, [el('h1', { class: 'td-name', html: UI.tdMark(44) + '<span data-literal>TdStream</span>' }), say('The fastest screen sharing and remote desktop.', null, 'on'),
+      say('Encrypted UDP transport with forward error correction and no frame queue.'),
+      el('div', { class: 'sums' }, [sum('16 ms', 'screen to screen'), sum('2.1×', 'lower latency than the leading alternative')]),
+      say('1080p at 60 fps, measured on a stable test network.', null, 'fine'), go4(next())], el('div', { class: 'play', html: PLAY }),
+    el('div', { class: 'parts' }, [part('cursor', 'TdV3', 'The fastest KVM'), part('doc', 'tdfast2', 'Faster file transfers')]));
+  }
+
+  // Flick as it looks (flick-demo.webp, from its video: off the phone, then back), and its switch for this computer (files.flickThrow).
+  function flick(step, next) {
+    const sw = UI.switch((v) => UI.api.setFiles({ flickThrow: v }), { label: t('Flick from this computer') });
+    refresh = (s) => sw.set(!!(s && s.files && s.files.flickThrow === true));
+    refresh(UI.state);
+    page(step, [h('Flick'), say('Push a photo or file off the phone’s screen and it lands on this computer. Drag one over the screen edge here and it goes back.'),
+      el('div', { class: 'sw' }, [el('b', { text: t('Flick from this computer') }), sw.el]),
+      say('Dragging a file, pull it away from the edge, then throw it at the edge and let go. It goes to Downloads there', null, 'fine'), go4(next())],
+    el('img', { class: 'fl', src: HERE + 'flick-demo.webp', alt: '' }));
+    // Switched elsewhere meanwhile (the Files page in another window): as it is.
+    every(() => api.state().then((s) => refresh && refresh(s), () => {}), 1000);
+  }
+
+  // The plugin store: Notchie with its own picture, then others with their icons (plugin-icon-….webp).
+  const PLUGINS = [['notchie', 'Notchie', 'Music, files and devices at the top of the screen'], ['ai-agents', 'AI agents', 'Agents that use this computer and your phone'],
+    ['command-palette', 'Command palette', 'Every device and action from the keyboard'], ['key-mapping', 'Key mapping', 'Phone games with the keyboard and mouse'],
+    ['crossing-animations', 'Crossing animations', 'Styles for the pointer’s way across']];
+  const item = ([id, name, line]) => el('div', {}, [el('img', { src: `${HERE}plugin-icon-${id}.webp`, alt: '' }),
+    el('span', {}, [el('b', { text: name, 'data-literal': '' }), el('small', { text: t(line) })])]);
+  function plugins(step, next) {
+    const open = UI.openPlugins && UI.api.plugins ? btn(t('Open in plugin store'), () => UI.openPlugins('notchie'), 'big') : null;
+    page(step, [h('Plugin store'), say('Add tools, pages, animations and themes at any time from Plugins & Modules.'), el('div', { class: 'pl' }, PLUGINS.slice(1).map(item)), go4(next(), open)],
+      el('div', { class: 'star' }, [el('img', { class: 'cover', src: HERE + 'plugin-notchie.webp', alt: '' }), item(PLUGINS[0])]));
+  }
+
+  // One device or several. Multi-device on or off restarts TwinDesk; the setup comes back at Connect.
   function howMany(step) {
     step.append(el('h1', { text: t('How many devices will you use with this computer?') }),
       el('p', { class: 'lead', text: t('Two or more turns on Multi-device mode: every device connects to every other, and this computer lists them all. You can change it later.') }));
     const c = el('div', { class: 'choices' });
     const pick = async (many, b) => {
       st.many = many;
-      const after = st.later ? 6 : 5;
+      const after = st.later ? 'done' : 'connect';
       if (many === st.multi) { go(after); return; }
       st.step = after;
       await save();
@@ -343,7 +421,7 @@
     if (st.many !== null && st.many !== st.multi) step.append(el('p', { class: 'note', text: t('Changing the mode restarts TwinDesk. Setup continues after it.') }));
   }
 
-  // 5: connect one, with the app's real pairing.
+  // Connect one, with the app's real pairing.
   function connect(step) {
     const k = KINDS.find((x) => x[0] === st.kind);
     const TITLE = { android: 'Connect your Android phone', ios: 'Connect your iPhone or iPad', computer: 'Connect your other computer', tv: 'Connect your Android TV', web: 'Connect a browser' };
@@ -409,10 +487,10 @@
     }
     const how = el('ol', { class: 'how' }, steps.map(([text, b]) => el('li', {}, [el('div', {}, [el('div', { text }), b || null])])));
     step.append(el('div', { class: 'conn' }, [left, el('div', {}, [how, ask, status])]));
-    const goOn = btn(t('Continue'), () => go(6), 'pri');
+    const goOn = btn(t('Continue'), () => go('done'), 'pri');
     goOn.disabled = true;
-    const later = btn(t('I’ll add it later'), () => { st.later = true; go(6); }, 'big');
-    const other = btn(t('Connect something else'), () => go(2), 'big');
+    const later = btn(t('I’ll add it later'), () => { st.later = true; go('done'); }, 'big');
+    const other = btn(t('Connect something else'), () => go('features'), 'big');
     step.append(el('div', { class: 'go' }, [later, other, goOn]));
 
     let askKey = '';
@@ -441,7 +519,7 @@
     every(poll, 1000);
   }
 
-  // 6: set up.
+  // Set up.
   function done(step) {
     step.append(el('div', { class: 'ok', style: 'color:#fff', html: ICON('check', 44, 2.6) }), el('h1', { text: t('You’re set up') }));
     const line = st.later ? t('Add a device at any time from the Connection page.')
@@ -455,26 +533,29 @@
   }
 
 
+  const PAGES = { intro, language, native, stream, flick, plugins, features, howMany, connect, done };
+
   document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape' && wrap && !wrap.hidden && st.step > 0 && st.step < STEPS) close(false);
+    if (e.key === 'Escape' && wrap && !wrap.hidden && st.step !== 'intro' && st.step !== 'done') close(false);
   });
 
   function begin(from) {
     if (wrap) return;
-    Object.assign(st, { kind: 'android', feat: 0, many: null, later: false, wantsTour: false }, from || {});
+    Object.assign(st, { news: false, kind: 'android', feat: 0, many: null, later: false, wantsTour: false }, from || {});
     st.multi = !!(UI.state && Array.isArray(UI.state.peers)); // Multi-device runs (its state lists the devices)
     st.lang = I18n.locale;
     draw();
   }
   window.TwinFeatures = { FEATS, KINDS, ICON, DOWNLOAD }; // Explore shows the same (shared/ui-explore.js)
   window.TwinWelcome = {
-    start: () => begin({ step: 0 }),
+    start: () => begin({ step: 'intro' }),
+    news: () => begin({ step: 'native', news: true }),
     // After a restart for a new language or Multi-device: on at the step it was at.
     resume() {
       const s = load();
       if (!s || s.open !== true) return false;
       const k = ['android', 'ios', 'computer', 'tv', 'web'];
-      begin({ step: Math.max(1, Math.min(STEPS, s.step | 0)), kind: k.includes(s.kind) ? s.kind : 'android', many: typeof s.many === 'boolean' ? s.many : null, later: s.later === true, wantsTour: s.wantsTour === true });
+      begin({ step: SETUP.includes(s.step) ? s.step : 'language', kind: k.includes(s.kind) ? s.kind : 'android', many: typeof s.many === 'boolean' ? s.many : null, later: s.later === true, wantsTour: s.wantsTour === true });
       return true;
     },
   };

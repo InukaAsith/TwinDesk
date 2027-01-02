@@ -1,5 +1,6 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE. TwinDesk Web in Ukrainian.
 window.TwinDeskWeb = { lang: 'uk', messages: {
+  "Powered by": "Працює на",
   "Another device uses {name}’s apps now.": "Додатками {name} зараз користується інший пристрій.",
   "No tiles on this page yet.": "На цій сторінці ще немає плиток.",
   "Opacity": "Непрозорість",

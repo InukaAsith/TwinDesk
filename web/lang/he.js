@@ -1,5 +1,6 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE. TwinDesk Web in Hebrew (web/lang/pick.js loads it).
 window.TwinDeskWeb = { lang: 'he', messages: {
+  "Powered by": "מופעל על ידי",
   "Another device uses {name}’s apps now.": "מכשיר אחר משתמש עכשיו באפליקציות של {name}.",
   "No tiles on this page yet.": "אין עדיין אריחים בדף הזה.",
   "Opacity": "אטימות",

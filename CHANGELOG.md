@@ -11,6 +11,11 @@ Everyone who sent code, reported a problem or tested is thanked under their vers
 
 ## Unreleased
 
+- **What TwinDesk 4 is, in four pages:** native, TdStream, Flick with its switch for this computer, and the plugin store with Notchie. Once after the
+  update, and part of the setup on a new computer.
+- **TdStream has a sign.** At the bottom of Share screen and Receive screen, and in a shown screen's window, on the phone too, while there's no
+  picture yet. Not where the picture comes through WebRTC.
+
 Bugs from the issues and pull requests that TwinDesk 4 still had:
 
 - **Android, less battery** (#1027, after #1030 by [@bercedev](https://github.com/bercedev)): *When this phone isn't near* by Bluetooth scans every 5 minutes

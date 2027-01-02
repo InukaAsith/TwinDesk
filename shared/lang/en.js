@@ -3,6 +3,19 @@
   if (typeof module === 'object' && module.exports) module.exports = messages;
   else (root.TwinDeskLanguages = root.TwinDeskLanguages || {})["en"] = messages;
 })(typeof globalThis !== 'undefined' ? globalThis : this, {
+  "screen to screen": "screen to screen",
+  "lower latency than the leading alternative": "lower latency than the leading alternative",
+  "1080p at 60 fps, measured on a stable test network.": "1080p at 60 fps, measured on a stable test network.",
+  "Fully native C++. New engine, new protocols. No Electron, no Node.js.": "Fully native C++. New engine, new protocols. No Electron, no Node.js.",
+  "lower latency": "lower latency",
+  "less memory": "less memory",
+  "Compared with TwinDesk 3.4. Latency: pointer to the next screen, edge resistance off. Memory: in the tray, Linux (RSS).": "Compared with TwinDesk 3.4. Latency: pointer to the next screen, edge resistance off. Memory: in the tray, Linux (RSS).",
+  "Encrypted UDP transport with forward error correction and no frame queue.": "Encrypted UDP transport with forward error correction and no frame queue.",
+  "Meet TwinDesk 4": "Meet TwinDesk 4",
+  "Powered by": "Powered by",
+  "The fastest screen sharing and remote desktop.": "The fastest screen sharing and remote desktop.",
+  "The fastest KVM": "The fastest KVM",
+  "Flick from this computer": "Flick from this computer",
   "Allow this device to open apps": "Allow this device to open apps",
   "Opens this computer’s apps there, each in a window of its own. Needs control.": "Opens this computer’s apps there, each in a window of its own. Needs control.",
   "The service will restart briefly. Your settings and pairings will stay the same.": "The service will restart briefly. Your settings and pairings will stay the same.",
@@ -3176,8 +3189,6 @@
   "Load plugin": "Load plugin",
   "Select a .tdplugin file, or the twindesk-plugin.json file in a plugin’s folder": "Select a .tdplugin file, or the twindesk-plugin.json file in a plugin’s folder",
   "All plugins are up to date. Built-in features are updated with TwinDesk.": "All plugins are up to date. Built-in features are updated with TwinDesk.",
-  "Flick and plugins": "Flick and plugins",
-  "Send files with a flick, and add what you like.": "Send files with a flick, and add what you like.",
   "Push a photo or file off the phone’s screen and it lands on this computer. Drag one over the screen edge here and it goes back.": "Push a photo or file off the phone’s screen and it lands on this computer. Drag one over the screen edge here and it goes back.",
   "Music, files and devices at the top of the screen": "Music, files and devices at the top of the screen",
   "Agents that use this computer and your phone": "Agents that use this computer and your phone",
