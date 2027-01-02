@@ -19,6 +19,13 @@ class LateResumeTest {
         assertEquals(Proto.PHONE_GRACE_MS, lateResumeWindow(onNet = true))
     }
 
+    @Test fun aReturnSlowsDownAndMoreSoUnseenWithTheScreenOff() {
+        assertEquals(0L, returnWait(0, slow = true))
+        assertEquals(2_000L, returnWait(1, slow = false))
+        assertEquals(listOf(32_000L, 32_000L), listOf(5, 8).map { returnWait(it, slow = false) })
+        assertEquals(listOf(32_000L, 64_000L, 256_000L, 256_000L), listOf(5, 6, 8, 20).map { returnWait(it, slow = true) })
+    }
+
     @Test fun theGuardsHold() {
         assertFalse("within the grace window", lateResumeDue(now, now, 0, false, bluetoothOnly))
         assertFalse("tried a moment ago", lateResumeDue(now, 0, now - LATE_RESUME_MS + 1, false, bluetoothOnly))

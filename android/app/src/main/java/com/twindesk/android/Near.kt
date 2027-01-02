@@ -9,10 +9,11 @@
 // session). The phone decides and enforces it (Core.onMessage and
 // Core.send ask here); the computer is told, to show it (near.state), and may lock itself (near.lock).
 // Nothing runs unless a switch is on (or the computer asked for its lock) and a session is up. By Bluetooth
-// it looks for a second or three, 15 s apart while something changes, 1 to 2 minutes when nothing does,
+// it looks for a second or three, 15 s apart while something changes, 1 to 2 minutes when nothing does, 5
+// while the phone lies still (Android's motion sensor says when it doesn't any more, #1027),
 // for that beacon alone, on its own beside Ble.kt's scan, which this never touches; a session through
-// Bluetooth is read by its own link, with no scan. No alarm, no wakelock: a sleeping phone isn't woken,
-// and what it knew goes stale. What it costs: docs/phone-state.md
+// Bluetooth is read by its own link, with no scan. No alarm: only a motion wakes a sleeping phone, and what
+// it knew goes stale. A wakelock only while it looks. What it costs: docs/phone-state.md
 package com.twindesk.android
 
 import android.annotation.SuppressLint
@@ -27,12 +28,17 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.hardware.Sensor
+import android.hardware.SensorManager
+import android.hardware.TriggerEvent
+import android.hardware.TriggerEventListener
 import android.net.ConnectivityManager
 import android.net.LinkProperties
 import android.net.Network
 import android.os.Handler
 import android.os.Looper
 import android.os.ParcelUuid
+import android.os.PowerManager
 import android.os.SystemClock
 import android.provider.Settings
 import android.util.Base64
@@ -143,8 +149,10 @@ class Near(core: Core) : Feature(core) {
             return
         }
         synchronized(this) {
-            levels = NearMeter.levels(meterLevel(id), desk(id))
-            meter.set(levels)
+            val l = NearMeter.levels(meterLevel(id), desk(id))
+            if (l != levels) watchMotion(false) // the meter starts over
+            levels = l
+            meter.set(l)
         }
         val beaconWanted = byBeacon(id) && !byLink()
         if (!running) {
@@ -169,7 +177,7 @@ class Near(core: Core) : Feature(core) {
         watchNet(false)
         stopScan()
         measuring = false
-        synchronized(this) { meter.reset() }
+        synchronized(this) { watchMotion(false); meter.reset() }
     }
 
     private val radioWatch = object : BroadcastReceiver() {
@@ -392,6 +400,46 @@ class Near(core: Core) : Feature(core) {
     // While the signal decides something: not on the cable, not in the hour of "I'm at this computer".
     private fun wants() = running && byBeacon(hostId) && !core.link.wired && !here && core.bleOn && core.ble.radioOn && core.ble.allowed()
 
+    // Android's significant motion sensor: kept by the phone's own sensor chip while the processor sleeps, it
+    // fires once, when the phone is carried off, and wakes it. No permission. Without one (or if it can't be
+    // armed) the looks stay as often as they were. With this object's lock held; it fires on the main thread.
+    private val sensors by lazy { core.ctx.getSystemService(SensorManager::class.java) }
+    private var motion: TriggerEventListener? = null
+    private fun watchMotion(on: Boolean) {
+        if (on == (motion != null)) { meter.still = on; return }
+        val sensor = runCatching { sensors?.getDefaultSensor(Sensor.TYPE_SIGNIFICANT_MOTION, true) }.getOrNull()
+        if (!on) {
+            runCatching { sensors?.cancelTriggerSensor(motion, sensor) }
+            motion = null
+            meter.still = false
+            return
+        }
+        if (sensor == null) return
+        val l = object : TriggerEventListener() {
+            override fun onTrigger(e: TriggerEvent) {
+                val wait = synchronized(this@Near) {
+                    if (motion !== this) return // let go meanwhile
+                    motion = null // it fires once
+                    meter.moved(clock())
+                }
+                if (looking) return // endLook plans the next
+                main.removeCallbacks(due)
+                if (wait > 0) main.postDelayed(due, wait) else look()
+                refresh()
+            }
+        }
+        if (runCatching { sensors?.requestTriggerSensor(l, sensor) }.getOrNull() != true) return
+        motion = l
+        meter.still = true
+    }
+
+    // Awake while it looks: a phone that fell asleep in the middle left the radio on at full until something
+    // else woke it. LOOK_MS and a little at most, mostly under a second.
+    private val awake by lazy {
+        runCatching { core.ctx.getSystemService(PowerManager::class.java).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "TwinDesk:near") }
+            .getOrNull()?.apply { setReferenceCounted(false) }
+    }
+
     // One look now, or as soon as Android takes another scan. endLook plans the next.
     private fun look() {
         main.removeCallbacks(due)
@@ -415,7 +463,11 @@ class Near(core: Core) : Feature(core) {
         core.ble.onRssi = null
         if (!count) return
         val l = synchronized(readings) { readings.toList() }
-        val next = synchronized(this) { meter.look(l, clock()); meter.next() }
+        val next = synchronized(this) {
+            meter.look(l, clock())
+            watchMotion(meter.settled && wants() && !byLink())
+            meter.next()
+        }
         refresh()
         main.postDelayed(due, next)
     }
@@ -441,12 +493,14 @@ class Near(core: Core) : Feature(core) {
             )
         }
         lookedAt = now
+        if (looking) runCatching { awake?.acquire(LOOK_MS + 1000) }
         return runCatching { sc.startScan(filters, ScanSettings.Builder().setScanMode(ScanSettings.SCAN_MODE_LOW_LATENCY).build(), heard); scanner = sc }
-            .onFailure { Log.w("TwinDesk", "near: scan: ${it.message}") }.isSuccess
+            .onFailure { Log.w("TwinDesk", "near: scan: ${it.message}"); stopScan() }.isSuccess
     }
 
     @SuppressLint("MissingPermission")
     private fun stopScan() {
+        runCatching { if (awake?.isHeld == true) awake?.release() }
         val sc = scanner ?: return
         scanner = null
         runCatching { sc.stopScan(heard) }

@@ -193,7 +193,8 @@ class Ble(
 
         private fun opLoop() {
             while (alive) {
-                val (kind, op) = ops.poll(1, TimeUnit.SECONDS) ?: continue
+                val (kind, op) = ops.take() // asleep until there's one; close() puts one in to end it
+                if (!alive) return
                 val latch = java.util.concurrent.CountDownLatch(1)
                 opKind = kind
                 opLatch = latch
@@ -379,6 +380,7 @@ class Ble(
         fun close() {
             if (!alive) return
             alive = false
+            op("") { false }
             ready = false
             runCatching { sock?.close() }
             sock = null
