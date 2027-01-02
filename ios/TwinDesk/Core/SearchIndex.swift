@@ -35,6 +35,7 @@ enum SearchIndex {
         Entry(en: "Use the computer’s camera on the phone", title: { tr("Use the computer’s camera on the phone") }, k: "pc camera on phone, webcam", page: "camera", dir: "c2p"),
         Entry(en: "Text messages on the computer", title: { tr("Text messages on the computer") }, k: "sms, texts, whatsapp, chat, send message", page: "messages", dir: "p2c"),
         Entry(en: "What’s playing on the computer", title: { tr("What’s playing on the computer") }, k: "media controls, play pause, music, spotify, volume, next track", page: "media", dir: "c2p"),
+        Entry(en: "The computer’s terminal on the phone", title: { tr("The computer’s terminal on the phone") }, k: "terminal, ssh, command line, shell, console, bash, powershell, termux, remote shell, run command", page: "terminal", dir: "c2p"),
         Entry(en: "AirPlay to this computer", title: { tr("AirPlay to this computer") }, k: "airplay receiver, cast, smb, files app, iphone", page: "airplay", dir: ""),
         Entry(en: "Shortcuts on Home", title: { tr("Shortcuts on Home") }, k: "quick actions, tiles, home buttons, add shortcut, rows", page: "overview", dir: ""),
         Entry(en: "Shortcuts app actions", title: { tr("Shortcuts app actions") }, k: "siri, automation, shortcuts app", page: "shortcuts", dir: ""),

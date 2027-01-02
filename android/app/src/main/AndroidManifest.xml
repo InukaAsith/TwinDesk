@@ -210,6 +210,16 @@
             android:windowSoftInputMode="adjustResize"
             android:launchMode="singleTask" />
 
+        <!-- The computer's terminal, full screen (Term.kt). -->
+        <activity
+            android:name=".TermActivity"
+            android:exported="false"
+            android:label="@string/label_terminal"
+            android:theme="@style/Theme.TwinDesk"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|density|uiMode|keyboard|keyboardHidden|navigation"
+            android:windowSoftInputMode="adjustResize"
+            android:launchMode="singleTop" />
+
         <!-- The Deck full screen (Deck.kt): held landscape unless the computer's Deck says portrait. -->
         <receiver android:name=".DeskReceiver" android:exported="false">
             <intent-filter>

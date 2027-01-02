@@ -9,6 +9,7 @@
     <string name="input_service_desc">يتيح للكمبيوتر الذي أقرنته في TwinDesk النقر والتمرير والكتابة على هذا الهاتف بالماوس ولوحة المفاتيح عندما لا يتوفر تصحيح الأخطاء اللاسلكي (مثلًا عبر Bluetooth). لا ينفّذ TwinDesk إلا ما يرسله ذلك الكمبيوتر أثناء مشاركتك مؤشره، ولا يقرأ شاشتك. الاستثناء الوحيد، وفقط إذا شغّلته: لفتح قفل هذا الهاتف من الكمبيوتر، يبحث عن لوحة PIN في شاشة القفل أو قفل التطبيقات ويُدخل قفلك هناك.</string>
     <string name="label_screen">شاشة الـ Mac</string>
     <string name="label_remote">التحكم عن بعد</string>
+    <string name="label_terminal">الطرفية</string>
     <string name="label_deck">لوحة الأزرار</string>
     <string name="label_send">إرسال إلى الكمبيوتر</string>
     <string name="label_copy">النسخ إلى الكمبيوتر</string>
