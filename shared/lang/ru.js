@@ -4,7 +4,7 @@
   else (root.TwinDeskLanguages = root.TwinDeskLanguages || {})["ru"] = messages;
 })(typeof globalThis !== 'undefined' ? globalThis : this, {
   "Meet TwinDesk 4": "Встречайте TwinDesk 4",
-  "Fully native, in C++ and Rust. No Electron, no Node.js.": "Полностью нативный, на C++ и Rust. Без Electron и Node.js.",
+  "Fully native, in C++. No Electron, no Node.js.": "Полностью нативный, на C++. Без Electron и Node.js.",
   "smaller to download. On Windows it’s {now} MB, it was {was}.": "меньше загрузка. В Windows — {now} МБ, было {was}.",
   "With no edge resistance, the pointer reaches the next screen in {now} ms. In 3.4 it took {was} ms.": "Без сопротивления края указатель переходит на соседний экран за {now} мс. В 3.4 на это уходило {was} мс.",
   "Pictures never wait in line. You always see the newest one.": "Кадры не стоят в очереди. Вы всегда видите самый новый.",
