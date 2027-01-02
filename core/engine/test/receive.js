@@ -253,6 +253,11 @@ async function script(k, name) {
   const NAMES = ['a.txt', 'b.bin', 'photo é.jpg', 'x', '.hid', 'tar.tar.gz', 'c?.txt', 'nul'], TOPS = ['', '', 'Photos/', 'Photos/2024/', 'dir/'];
   // Today's Linux and Mac write two files of the same name that come at once into one temp file: no more to compare then.
   let mixed = false;
+  const claimed = () => {
+    // … nor does a dragged file keep off a name that a batch's file is on its way to.
+    const taken = new Set([...t.r.batches.values()].flatMap((b) => b.placed.map((p) => path.basename(p).toLowerCase())));
+    if (name !== 'windows' && [...(t.r.active || t.r.files).values(), ...((t.r.drag && t.r.drag.waiting) || [])].some((g) => !g.batch && taken.has(g.name.toLowerCase()))) mixed = true;
+  };
   const offer = async (f) => {
     await both('offer', { m: f.m });
     files.set(f.m.id, f);
@@ -260,6 +265,7 @@ async function script(k, name) {
     if (name !== 'windows' && new Set(l).size < l.length) mixed = true;
     // Nor when one is there already (the rest of a batch that was resumed under another number): they write over it, Windows' and ours don't.
     if (name !== 'windows' && g && g.final && fs.existsSync(g.final)) mixed = true;
+    claimed(); // here too: a small one is there before the step is over
   };
   const whole = async (f, how) => {
     const l = [];
@@ -338,9 +344,7 @@ async function script(k, name) {
       what = `set ${k1} ${JSON.stringify(v)}`;
       await both('set', { k: k1, v });
     } else if (op === 21) { what = 'asked'; await both('asked'); } else if (op === 22 && batches.size) { const b = pick([...batches.values()]); what = `stop ${b.id}`; const [p, q] = await both('progress', { batch: b.id }); assert.deepStrictEqual(q, p); if (rnd(2)) await both('stopBatch', { batch: b.id }); } else if (op === 23 && roots.length) { const id = pick(roots); what = `cancelIn ${id}`; await both('cancelIn', { id }); } else if (op === 24) { const o = pick([['arm'], ['cancelDrag'], ['abortDrag', { id: 'D' }], ['clearRecent']]); what = o[0]; await both(...o); } else if (op === 25) { what = 'reveal'; await both('reveal', { n: rnd(5) - 1 }); } else continue;
-    // … nor does a dragged file keep off a name that a batch's file is on its way to.
-    const taken = new Set([...t.r.batches.values()].flatMap((b) => b.placed.map((p) => path.basename(p).toLowerCase())));
-    if (name !== 'windows' && [...(t.r.active || t.r.files).values(), ...((t.r.drag && t.r.drag.waiting) || [])].some((g) => !g.batch && taken.has(g.name.toLowerCase()))) mixed = true;
+    claimed();
     if (mixed) { mixes++; return; }
     steps1.push(what);
     steps++;
