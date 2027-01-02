@@ -9,6 +9,13 @@ switches on only when both sides have it ([how that's decided](docs/capabilities
 Numbers like (#143) are [issues and pull requests](https://github.com/InukaAsith/TwinDesk/issues).
 Everyone who sent code, reported a problem or tested is thanked under their version.
 
+## 4.0.1
+
+- **Mac:** TwinDesk no longer crashes when the display turns off, the Mac sleeps or it's locked (#1034, #1035 by [@bercedev](https://github.com/bercedev)).
+- **Mac:** the menu bar icon has its size and its colour again, in light and dark (#1036, #1038 by [@bercedev](https://github.com/bercedev)).
+- **Windows:** when the window's page can't start, TwinDesk says so, with the error's code, in place of an empty window (#1037 by [@bercedev](https://github.com/bercedev)).
+- **Android:** Search finds the Terminal's settings and *When this phone isn't near*'s Advanced.
+
 ## 4.0.0
 
 - **What TwinDesk 4 is, in four pages:** native, TdStream, Flick with its switch for this computer, and the plugin store with Notchie. Once after the
