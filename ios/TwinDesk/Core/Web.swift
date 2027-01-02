@@ -71,7 +71,9 @@ final class WebHost: NSObject, WKScriptMessageHandler, WKNavigationDelegate, WKU
         if picture != nil { uc.addUserScript(WKUserScript(source: Self.pictureShim, injectionTime: .atDocumentStart, forMainFrameOnly: true)) }
         uc.addUserScript(WKUserScript(source: I18n.shared.webScript, injectionTime: .atDocumentStart, forMainFrameOnly: true))
         cfg.userContentController = uc
-        view = WKWebView(frame: CGRect(x: 0, y: 0, width: 10, height: 10), configuration: cfg)
+        // The terminal has a bar of keys of its own over the keyboard: not WebKit's too.
+        let at = CGRect(x: 0, y: 0, width: 10, height: 10)
+        view = page == "term.html" ? BareWebView(frame: at, configuration: cfg) : WKWebView(frame: at, configuration: cfg)
         super.init()
         uc.add(WeakHandler(self), name: "td")
         view.isOpaque = false
@@ -189,6 +191,11 @@ final class WebHost: NSObject, WKScriptMessageHandler, WKNavigationDelegate, WKU
         picture?.pageGone()
         webView.reload()
     }
+}
+
+// Without the arrows and Done WebKit puts over the keyboard.
+private final class BareWebView: WKWebView {
+    override var inputAccessoryView: UIView? { nil }
 }
 
 // WKUserContentController keeps its handlers strongly: this breaks the cycle.

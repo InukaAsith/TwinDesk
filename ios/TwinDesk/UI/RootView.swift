@@ -7,7 +7,7 @@ import SwiftUI
 import UniformTypeIdentifiers
 
 enum Page: String, CaseIterable, Identifiable, Hashable {
-    case overview, connection, flick, receive, share, remote, apps, deck, plugins, clipboard, notifications, files, drop, activity, photos, phone, messages, audio, camera, media, airplay, shortcuts, signing, unlock, general, about
+    case overview, connection, flick, receive, share, remote, apps, terminal, deck, plugins, clipboard, notifications, files, drop, activity, photos, phone, messages, audio, camera, media, airplay, shortcuts, signing, unlock, general, about
     var id: String { rawValue }
 
     var title: String {
@@ -19,6 +19,7 @@ enum Page: String, CaseIterable, Identifiable, Hashable {
         case .share: return tr("Share screen")
         case .remote: return tr("Remote")
         case .apps: return tr("Apps")
+        case .terminal: return tr("Terminal")
         case .deck: return tr("Deck")
         case .plugins: return tr("Plugins")
         case .clipboard: return tr("Clipboard")
@@ -50,6 +51,7 @@ enum Page: String, CaseIterable, Identifiable, Hashable {
         case .share: return "rectangle.on.rectangle"
         case .remote: return "gamecontroller.fill"
         case .apps: return "macwindow.on.rectangle"
+        case .terminal: return "terminal.fill"
         case .deck: return "square.grid.3x3.fill"
         case .plugins: return "puzzlepiece.extension.fill"
         case .clipboard: return "doc.on.clipboard.fill"
@@ -81,6 +83,7 @@ enum Page: String, CaseIterable, Identifiable, Hashable {
         case .deck: return Color(red: 0.62, green: 0.38, blue: 0.95)
         case .plugins: return Color(red: 0.49, green: 0.36, blue: 1)
         case .apps: return Color(red: 0.37, green: 0.36, blue: 0.9)
+        case .terminal: return Color(white: 0.27)
         case .phone, .messages: return TDColor.good
         case .clipboard: return Color(red: 0.35, green: 0.78, blue: 0.85)
         case .notifications: return TDColor.bad
@@ -103,7 +106,7 @@ enum Page: String, CaseIterable, Identifiable, Hashable {
     static var groups: [[NavItem]] { NavOrder.load() == nil ? defaultGroups.map { NavOrder.items($0) } : [NavOrder.ordered(), NavOrder.items(NavOrder.fixed)] }
     static let defaultGroups: [[Page]] = [
         [.overview, .connection, .flick],
-        [.receive, .share, .remote, .apps, .deck, .plugins],
+        [.receive, .share, .remote, .apps, .terminal, .deck, .plugins],
         [.clipboard, .notifications, .files, .drop, .activity, .photos, .phone, .messages],
         [.audio, .camera, .media],
         [.airplay, .shortcuts, .signing, .unlock],
@@ -142,8 +145,8 @@ enum Page: String, CaseIterable, Identifiable, Hashable {
 
 // What's over the pages now (full screen).
 enum Cover: Identifiable, Equatable {
-    case viewer, remote(String), peerScreen, deck, pcApp, plugin(String)
-    var id: String { switch self { case .viewer: return "viewer"; case .peerScreen: return "peerScreen"; case .deck: return "deck"; case .pcApp: return "pcApp"; case .plugin(let p): return "plugin." + p; case .remote(let m): return "remote." + m } }
+    case viewer, remote(String), peerScreen, deck, pcApp, term, plugin(String)
+    var id: String { switch self { case .viewer: return "viewer"; case .peerScreen: return "peerScreen"; case .deck: return "deck"; case .pcApp: return "pcApp"; case .term: return "term"; case .plugin(let p): return "plugin." + p; case .remote(let m): return "remote." + m } }
 }
 
 // iPhone's tabs: a page of its own, or More (the rest, as a list).
@@ -382,6 +385,7 @@ private struct Covers: ViewModifier {
         case .peerScreen: PeerScreenView()
         case .deck: DeckScreen()
         case .pcApp: PcWindowScreen()
+        case .term: TermScreen()
         case .plugin(let id): PluginScreen(id: id)
         }
     }
@@ -659,6 +663,7 @@ struct PageView: View {
         case .deck: DeckView()
         case .plugins: PluginsView()
         case .apps: PcAppsView()
+        case .terminal: TermView()
         case .clipboard: ClipboardView()
         case .notifications: NotificationsView()
         case .files: FilesView()
@@ -777,7 +782,7 @@ private struct OwnTabBar: View {
 // opened. Pages: gone once the page is shown; a feature: once it's seen (NewMark.see).
 enum NewMark {
     private static let key = "new.seen"
-    private static let pages: Set<String> = ["activity", "camera", "general"] // this version's: Activity, Scan document, Modules
+    private static let pages: Set<String> = ["activity", "camera", "general", "terminal"] // this version's: Activity, Scan document, Modules, Terminal
     private static let features: Set<String> = ["photo-backup"]
     private static var seen: Set<String> { Set(UserDefaults.standard.stringArray(forKey: key) ?? []) }
     static func isNew(_ id: String) -> Bool { (pages.contains(id) || features.contains(id)) && !seen.contains(id) }

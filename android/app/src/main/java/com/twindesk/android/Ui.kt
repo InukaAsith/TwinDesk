@@ -190,6 +190,7 @@ object Ico {
     val link = lineIcon("link", "M8.5 11.5a3.2 3.2 0 0 0 4.5 0l2.5-2.5a3.2 3.2 0 0 0-4.5-4.5l-.8.8 M11.5 8.5a3.2 3.2 0 0 0-4.5 0L4.5 11a3.2 3.2 0 0 0 4.5 4.5l.8-.8")
     val display = lineIcon("display", "M3 4h14v9H3z M7 17h6 M10 13v4")
     val cursor = lineIcon("cursor", "M5 3l10 6-4.5 1.2L8.5 15z")
+    val terminal = lineIcon("terminal", "M2.5 4h15v12h-15z M5.5 7.5l2.5 2.5-2.5 2.5 M10 13h4")
     val keyboard = lineIcon("keyboard", "M2.5 6h15v8h-15z M5.5 9h1 M8.5 9h1 M11.5 9h1 M14.5 9h0 M6.5 11.5h7")
     val rezume = lineIcon("rezume", "M2 4.5h8v6H2z M1 12.5h10 M13.5 6.5h4.5v10h-4.5z M15.2 14.5h1.1 M3.5 16h6 M8 14.4l1.6 1.6L8 17.6")
     val apps = lineIcon("apps", "M3.5 3.5h5v5h-5z M11.5 3.5h5v5h-5z M3.5 11.5h5v5h-5z M14 11v6 M11 14h6")
@@ -335,7 +336,7 @@ fun NavItem(icon: ImageVector, colors: List<Color>, label: String, selected: Boo
 // opened. Pages: gone once the page is shown; a feature: once it's used (NewMark.see).
 object NewMark {
     private const val KEY = "new.seen"
-    private val PAGES = setOf("Activity", "Camera") // this version's: Activity, Scan document
+    private val PAGES = setOf("Activity", "Camera", "Terminal") // this version's: Activity, Scan document, Terminal
     private val FEATURES = setOf("photo-backup")
     private fun seen(core: Core) = core.store.prefsString(KEY, "").split(',').filter { it.isNotEmpty() }.toSet()
     fun page(core: Core, name: String) = name in PAGES && name !in seen(core)

@@ -36,6 +36,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -164,6 +166,7 @@ private enum class Tab(val title: String, val icon: ImageVector, val colors: Lis
     Keyboard("Keyboard", Ico.keyboard, grad(0xFFD1D1D6, 0xFF8E8E93), "Input"),
     Remote("Remote", Ico.remote, grad(0xFFBF5AF2, 0xFF8944AB), "Input"),
     Apps("Apps", Ico.apps, grad(0xFF64D2FF, 0xFF5E5CE6), "Display"), // the computer's apps, each window in its own window (PcAppsPage.kt)
+    Terminal("Terminal", Ico.terminal, grad(0xFF5A5A62, 0xFF1F1F24), "Input"), // the computer's, only while it has one for phones (Term.kt)
     Deck("Deck", Ico.deck, grad(0xFFBF5AF2, 0xFF5E5CE6), "Input"), // only while the computer offers it (Deck.kt)
     Plugins("Plugins", Ico.plugins, grad(0xFFA48BFF, 0xFF7C5CFF), "More"), // only while a plugin on the computer has a page for the phone (PluginPages.kt)
     Clipboard("Clipboard", Ico.clipboard, grad(0xFF64D2FF, 0xFF30B0C7), "Share"),
@@ -206,7 +209,7 @@ private fun navKind(core: Core) = when { core.host != null -> "computer"; !core.
 // in the bar by default first when there is none yet.
 private fun arrangeStart(core: Core, kind: String, default: Boolean, own: Boolean): ArrangeStart {
     val caps = if (kind == "tv") setOf("tv", "trackpad") else core.peer.defaultCaps(kind)
-    val has = { t: Tab -> core.moduleOn(t.name.lowercase()) && (kind == "computer" || (if (kind == NavOrder.NONE) t != Tab.Deck else if (kind == navKind(core)) peerShown(core, t) else peerHas(t, core.peer.myCaps()) { it in caps })) }
+    val has = { t: Tab -> core.moduleOn(t.name.lowercase()) && (kind == "computer" || (if (kind == NavOrder.NONE) t != Tab.Deck && t != Tab.Terminal else if (kind == navKind(core)) peerShown(core, t) else peerHas(t, core.peer.myCaps()) { it in caps })) }
     val saved = if (default) null else NavOrder.load(core.store, kind)
     val first = defaultBar(kind).filter(has).take(4)
     val tabs = (if (saved != null) ordered(core, kind, own) else navs(core, first + (Tab.entries - first.toSet()), own)).filter { it.group != "bottom" && has(it.tab ?: Tab.Plugins) }
@@ -234,6 +237,7 @@ private fun defaultBar(kind: String) = if (kind == "computer" || kind == NavOrde
 // Home always; with a phone, only what it can do.
 private fun shown(core: Core, t: Tab) = core.moduleOn(t.name.lowercase()) && // General › Modules (Modules.kt)
     (t != Tab.Deck || (core.host != null && core.deck.offered)) && // the computer has the Deck on
+    (t != Tab.Terminal || core.term.offered) &&
     (t != Tab.Plugins || core.pluginPages.pages.isNotEmpty()) &&
     (t != Tab.Apps || core.host?.os.let { it == null || it == "mac" || it == "win" || it == "linux" }) && // a computer's apps
     if (peerMode(core)) peerShown(core, t) else true
@@ -425,7 +429,8 @@ fun App(core: Core, resumed: Int) {
                 // Line icons; the open page's is a pill in the accent with its name.
                 // The bar floats off the edges, rounded (the tablet keeps the sidebar). Search is the
                 // round button at the right (Search.kt). Holding the bar opens Arrange.
-                PhoneBottomChrome(buildList {
+                // Typing in the terminal: its own keys are there instead.
+                if (more || tab != Tab.Terminal || WindowInsets.ime.getBottom(androidx.compose.ui.platform.LocalDensity.current) == 0) PhoneBottomChrome(buildList {
                     for (n in BOTTOM) add(BottomDest(
                         if (n.tab == Tab.Connection) tr("Connect") else n.title,
                         n.icon, !more && n.tab == tab, n.tab != null && isOn(core, n.tab),
@@ -586,6 +591,11 @@ private fun Page(core: Core, v: Int, resumed: Int, tab: Tab, modifier: Modifier)
         Column(modifier.fillMaxHeight().padding(horizontal = 24.dp, vertical = 20.dp)) { Column(Modifier.widthIn(max = 820.dp).weight(1f).align(Alignment.CenterHorizontally)) { DropPage(core, v) } }
         return
     }
+    // Terminal: all of the page.
+    if (tab == Tab.Terminal && !peerMode(core)) {
+        Box(modifier.fillMaxSize()) { TermPage(core, resumed) }
+        return
+    }
     // Flick: its list is the height of the screen.
     if (tab == Tab.Flick) {
         var intro by remember { mutableStateOf(Flick.linked(core) && core.store.prefsString("flick.tour", "").isEmpty()) }
@@ -617,7 +627,7 @@ private fun Page(core: Core, v: Int, resumed: Int, tab: Tab, modifier: Modifier)
                 Tab.Files -> FilesPage(core, v)
                 Tab.Flick -> Unit // above
                 Tab.Rezume -> RezumePage(core, v)
-                Tab.Drop -> Unit // above
+                Tab.Drop, Tab.Terminal -> Unit // above
                 Tab.Activity -> ActivityPage(core, v)
                 Tab.Sound -> SoundPage(core, v)
                 Tab.Media -> MediaPage(core, v)
