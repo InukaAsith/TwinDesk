@@ -84,7 +84,7 @@ const shown = () => {
     if (!b.hidden) buttons.push({ id: m[1], text: t(m[2]), on: b.cls.has('on'), off: b.disabled });
   }
   if (lines !== 2) throw new Error('the lines of the bar');
-  return { wait, bar: { side: e.bar.dataset.side || 'top', buttons }, framegen: e['b-fg'].cls.has('on'), mac: true };
+  return { wait, bar: { side: e.bar.dataset.side || 'top', buttons, hide: t('Hide bar') }, framegen: e['b-fg'].cls.has('on'), mac: true };
 };
 let live = false;
 async function ask(op, ...a) {

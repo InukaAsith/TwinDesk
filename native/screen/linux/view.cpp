@@ -146,6 +146,8 @@ public:
     later([this, look] {
       if (look["scale"].num() > 0) scale_ = look["scale"].num();
       overlay_.set(look);
+      int h = 0, w = 0;
+      if (win_ && kind_ == Screen && renderer_ && SDL_GetRendererOutputSize(renderer_, &w, &h) == 0) sized(w, h);
     });
   }
   void generate(bool on) override { later([this, on] { fgOn_ = on; if (!on) frameGen(false); }); }
@@ -390,7 +392,7 @@ private:
       }
       if (win_ && kind_ == Screen && overlay_.due(SDL_GetTicks())) present();
       if (win_ && straight_ && !fg_ && !fine_ && !in.len && texture_ && last_->width && clock() - drew_ > 150) fine_ = true, present();
-      if (win_ && !title.empty()) SDL_SetWindowTitle(win_, title.c_str());
+      if (win_ && !title.empty()) SDL_SetWindowTitle(win_, title.c_str()), overlay_.titled(title);
       if (win_ && front) SDL_ShowWindow(win_), SDL_RestoreWindow(win_), SDL_RaiseWindow(win_);
       if (win_ && top >= 0) onTop(top);
       if (win_ && full >= 0) SDL_SetWindowFullscreen(win_, full ? SDL_WINDOW_FULLSCREEN_DESKTOP : 0);
@@ -494,7 +496,7 @@ private:
       title = title_;
     }
     const bool placed = first_.w > 0 && first_.h > 0;
-    if (!at) win_ = SDL_CreateWindow(title.c_str(), placed ? first_.x : int(SDL_WINDOWPOS_UNDEFINED), placed ? first_.y : int(SDL_WINDOWPOS_UNDEFINED), placed ? first_.w : 1280, placed ? first_.h : 720, SDL_WINDOW_RESIZABLE | SDL_WINDOW_ALLOW_HIGHDPI | (away_ ? SDL_WINDOW_HIDDEN : 0));
+    if (!at) win_ = SDL_CreateWindow(title.c_str(), placed ? first_.x : int(SDL_WINDOWPOS_UNDEFINED), placed ? first_.y : int(SDL_WINDOWPOS_UNDEFINED), placed ? first_.w : 1280, placed ? first_.h : 756, SDL_WINDOW_RESIZABLE | (kind_ == Screen ? SDL_WINDOW_BORDERLESS : 0) | SDL_WINDOW_ALLOW_HIGHDPI | (away_ ? SDL_WINDOW_HIDDEN : 0));
     if (at)
       win_ = SDL_CreateWindow(title.c_str(), at->x, at->y, std::max(1, at->w), std::max(1, at->h),
         SDL_WINDOW_ALLOW_HIGHDPI | (kind_ == Menu ? SDL_WINDOW_BORDERLESS | SDL_WINDOW_SKIP_TASKBAR | SDL_WINDOW_ALWAYS_ON_TOP | SDL_WINDOW_POPUP_MENU : SDL_WINDOW_RESIZABLE));
@@ -505,8 +507,13 @@ private:
     straight_ = slow_;
     SDL_SetYUVConversionMode(SDL_YUV_CONVERSION_BT709);
     if (kind_ == Screen) {
-      SDL_SetWindowMinimumSize(win_, 320, 200);
+      SDL_SetWindowMinimumSize(win_, 360, 236);
+      overlay_.frame(Overlay::Frame::Own), overlay_.titled(title);
+      SDL_SetWindowHitTest(win_, [](SDL_Window *, const SDL_Point *at, void *me) { return static_cast<LinuxView *>(me)->holds(*at); }, this);
       overlay_.pressed = [this](const std::string &id) {
+        if (id == "min") return SDL_MinimizeWindow(win_);
+        if (id == "max") return largestSwitch();
+        if (id == "shut") return tell("closed");
         if (id == "full") return fullSwitch();
         if (id == "pin") return onTop(!(SDL_GetWindowFlags(win_) & SDL_WINDOW_ALWAYS_ON_TOP));
         press(id);
@@ -572,8 +579,9 @@ private:
       if (e.window.event == SDL_WINDOWEVENT_EXPOSED) present();
       else if (e.window.event == SDL_WINDOWEVENT_CLOSE) tell("closed");
       else if (e.window.event == SDL_WINDOWEVENT_MINIMIZED) tell("minimized");
-      else if (e.window.event == SDL_WINDOWEVENT_RESTORED) tell("restored");
-      else if (kind_ != Menu && e.window.event == SDL_WINDOWEVENT_FOCUS_GAINED) hands_.focus(true);
+      else if (e.window.event == SDL_WINDOWEVENT_RESTORED || (e.window.event == SDL_WINDOWEVENT_SHOWN && state_ == "minimized")) tell("restored"); // some window managers only show it again
+      if (kind_ == Screen && (e.window.event == SDL_WINDOWEVENT_MAXIMIZED || e.window.event == SDL_WINDOWEVENT_RESTORED || e.window.event == SDL_WINDOWEVENT_FOCUS_GAINED || e.window.event == SDL_WINDOWEVENT_FOCUS_LOST)) present(); // the title bar says so
+      if (kind_ != Menu && e.window.event == SDL_WINDOWEVENT_FOCUS_GAINED) hands_.focus(true);
       else if (kind_ != Menu && e.window.event == SDL_WINDOWEVENT_FOCUS_LOST) hands_.focus(false);
     }
     kind_ != Screen ? where() : whereNow();
@@ -590,7 +598,9 @@ private:
   Hands::Box box() const {
     int w = 0, h = 0;
     SDL_GetWindowSize(win_, &w, &h);
-    return {double(w), double(h), double(tw_), double(th_)};
+    Hands::Box b{double(w), double(h), double(tw_), double(th_)};
+    if (kind_ == Screen) b.top = overlay_.strip() / ratio(), b.h = std::max(1.0, b.h - b.top);
+    return b;
   }
   bool happened(Part &p, const SDL_Event &e) { // false: closed
     if (e.type != SDL_WINDOWEVENT) return hand(e, p.hands, box(p)), true;
@@ -645,8 +655,72 @@ private:
     if (fn) fn(id);
   }
   void fullSwitch() { SDL_SetWindowFullscreen(win_, SDL_GetWindowFlags(win_) & SDL_WINDOW_FULLSCREEN_DESKTOP ? 0 : SDL_WINDOW_FULLSCREEN_DESKTOP); }
+  void largestSwitch() { SDL_GetWindowFlags(win_) & SDL_WINDOW_MAXIMIZED ? SDL_RestoreWindow(win_) : SDL_MaximizeWindow(win_); }
+  // The title bar, on X11: dragged, the window manager moves the window; pressed twice, it's as large as it goes. Not with SDL's
+  // hit test, which hands over each press at once: a quick one is over by then, and the window hangs on the pointer.
+  bool titled(const SDL_Event &e) {
+    const bool down = e.type == SDL_MOUSEBUTTONDOWN, move = e.type == SDL_MOUSEMOTION;
+    if (e.type == SDL_MOUSEBUTTONUP && e.button.button == SDL_BUTTON_LEFT) titleHeld_ = false;
+    if (!down && !move) return false;
+    if (down) {
+      const double k = ratio();
+      if (e.button.button != SDL_BUTTON_LEFT || !xid(win_) || overlay_.part(e.button.x * k, e.button.y * k) != Overlay::Part::Title) return false;
+      if (e.button.clicks == 2) return largestSwitch(), true;
+      return titleHeld_ = true, titleOn_ = {e.button.x, e.button.y}, true;
+    }
+    if (!titleHeld_) return false;
+    if (std::abs(e.motion.x - titleOn_.x) + std::abs(e.motion.y - titleOn_.y) < 4) return true;
+    titleHeld_ = false;
+    SDL_SysWMinfo i;
+    SDL_VERSION(&i.version);
+    if (!SDL_GetWindowWMInfo(win_, &i) || i.subsystem != SDL_SYSWM_X11) return true;
+    Display *d = i.info.x11.display;
+    const Window root = DefaultRootWindow(d), w = i.info.x11.window;
+    Window c;
+    int x = 0, y = 0;
+    XTranslateCoordinates(d, w, root, titleOn_.x, titleOn_.y, &x, &y, &c);
+    XEvent up{}; // its end goes to the window manager: SDL would think the button is still held
+    up.xbutton.type = ButtonRelease, up.xbutton.window = w, up.xbutton.root = root, up.xbutton.button = Button1, up.xbutton.x = titleOn_.x, up.xbutton.y = titleOn_.y, up.xbutton.same_screen = True;
+    XSendEvent(d, w, False, ButtonReleaseMask, &up);
+    XUngrabPointer(d, CurrentTime);
+    XEvent m{};
+    m.xclient.type = ClientMessage, m.xclient.window = w, m.xclient.format = 32, m.xclient.message_type = XInternAtom(d, "_NET_WM_MOVERESIZE", False);
+    m.xclient.data.l[0] = x, m.xclient.data.l[1] = y, m.xclient.data.l[2] = 8, m.xclient.data.l[3] = Button1, m.xclient.data.l[4] = 1; // 8: moved
+    XSendEvent(d, root, False, SubstructureRedirectMask | SubstructureNotifyMask, &m);
+    XFlush(d);
+    return true;
+  }
+  // What of the window the system takes: its edges, and the title bar where there's no button. Asked at each press and move.
+  SDL_HitTestResult holds(const SDL_Point &p) {
+    const Uint32 f = SDL_GetWindowFlags(win_);
+    if (f & SDL_WINDOW_FULLSCREEN_DESKTOP) return SDL_HITTEST_NORMAL;
+    int w = 0, h = 0;
+    SDL_GetWindowSize(win_, &w, &h);
+    if (!(f & SDL_WINDOW_MAXIMIZED) && !hands_.holds()) {
+      const int edge = 5, corner = 14;
+      const bool l = p.x < edge, r = p.x >= w - edge, t = p.y < edge, b = p.y >= h - edge;
+      if (l || r || t || b) {
+        const bool lc = p.x < corner, rc = p.x >= w - corner, tc = p.y < corner, bc = p.y >= h - corner;
+        return tc && lc ? SDL_HITTEST_RESIZE_TOPLEFT : tc && rc ? SDL_HITTEST_RESIZE_TOPRIGHT : bc && lc ? SDL_HITTEST_RESIZE_BOTTOMLEFT : bc && rc ? SDL_HITTEST_RESIZE_BOTTOMRIGHT
+          : l ? SDL_HITTEST_RESIZE_LEFT : r ? SDL_HITTEST_RESIZE_RIGHT : t ? SDL_HITTEST_RESIZE_TOP : SDL_HITTEST_RESIZE_BOTTOM;
+      }
+    }
+    if (overlay_.part(p.x * ratio(), p.y * ratio()) != Overlay::Part::Title) return SDL_HITTEST_NORMAL;
+    return xid(win_) ? SDL_HITTEST_NORMAL : SDL_HITTEST_DRAGGABLE; // X11: titled()
+  }
+  void sized(int w, int h) {
+    int ww = 0, wh = 0;
+    SDL_GetWindowSize(win_, &ww, &wh);
+    const double k = ww > 0 ? double(w) / ww : 1;
+    const Uint32 f = SDL_GetWindowFlags(win_);
+    const int was = overlay_.strip();
+    overlay_.state(f & SDL_WINDOW_FULLSCREEN_DESKTOP, f & SDL_WINDOW_MAXIMIZED, f & SDL_WINDOW_INPUT_FOCUS);
+    overlay_.size(w, h, k > 1.01 ? k : scale_);
+    if (was != overlay_.strip() && tw_ && th_) aspect(win_, double(tw_) / th_, int(overlay_.strip() / ratio() + 0.5));
+  }
   void onTop(bool on) { SDL_SetWindowAlwaysOnTop(win_, on ? SDL_TRUE : SDL_FALSE), overlay_.pinned(on); }
   bool ours(const SDL_Event &e) {
+    if (titled(e)) return true;
     const double k = ratio();
     if (e.type == SDL_MOUSEMOTION) return overlay_.move(e.motion.x * k, e.motion.y * k, e.motion.state != 0, SDL_GetTicks());
     if (e.type == SDL_MOUSEBUTTONDOWN || e.type == SDL_MOUSEBUTTONUP) return overlay_.button(e.button.button == SDL_BUTTON_LEFT ? 0 : 1, e.type == SDL_MOUSEBUTTONDOWN, e.button.x * k, e.button.y * k);
@@ -700,7 +774,7 @@ private:
     SDL_SetWindowSize(win_, std::max(1, w - left - right), std::max(1, h - top - bottom));
     SDL_SetWindowPosition(win_, r.x + n % cols * w + left, r.y + n / cols * h + top);
   }
-  static void aspect(SDL_Window *w, double a) { // its shape stays; 0: any
+  static void aspect(SDL_Window *w, double a, int top = 0) { // its shape stays, of what's below `top`; 0: any
     SDL_SysWMinfo i;
     SDL_VERSION(&i.version);
     if (!SDL_GetWindowWMInfo(w, &i) || i.subsystem != SDL_SYSWM_X11) return;
@@ -709,16 +783,15 @@ private:
     XGetWMNormalHints(i.info.x11.display, i.info.x11.window, &s, &got);
     if (a > 0) s.flags |= PAspect;
     else s.flags &= ~long(PAspect);
+    if (top && a > 0) s.flags |= PBaseSize, s.base_width = 0, s.base_height = top;
+    else s.flags &= ~long(PBaseSize);
     s.min_aspect.x = s.max_aspect.x = int(a * 10000 + 0.5), s.min_aspect.y = s.max_aspect.y = 10000;
     XSetWMNormalHints(i.info.x11.display, i.info.x11.window, &s);
   }
   const std::vector<Sheet> &sheetsOf(int w, int h) {
     static const std::vector<Sheet> none;
     if (kind_ != Screen) return none;
-    int ww = 0, wh = 0;
-    SDL_GetWindowSize(win_, &ww, &wh);
-    const double k = ww > 0 ? double(w) / ww : 1;
-    overlay_.size(w, h, k > 1.01 ? k : scale_);
+    sized(w, h);
     return overlay_.draw(SDL_GetTicks());
   }
   void sheets(int w, int h) {
@@ -773,16 +846,17 @@ private:
   // The window takes the picture's shape, in the room it has: a portrait screen isn't a small one between black bars.
   void shape(int w, int h) {
     if (kind_ != Screen) return;
-    aspect(win_, double(w) / h);
+    const int top = int(overlay_.strip() / ratio() + 0.5);
+    aspect(win_, double(w) / h, top);
     if (SDL_GetWindowFlags(win_) & (SDL_WINDOW_FULLSCREEN | SDL_WINDOW_MAXIMIZED)) return;
     int x = 0, y = 0, ww = 0, wh = 0;
     SDL_GetWindowPosition(win_, &x, &y), SDL_GetWindowSize(win_, &ww, &wh);
     SDL_Rect area;
     if (SDL_GetDisplayUsableBounds(std::max(0, SDL_GetWindowDisplayIndex(win_)), &area) < 0) return;
-    const double a = double(w) / h, side = std::max(ww, wh);
+    const double a = double(w) / h, side = std::max(ww, wh - top);
     double nw = a >= 1 ? side : side * a, nh = a >= 1 ? side / a : side;
-    const double k = std::min({1.0, area.w / nw, area.h / nh});
-    const int iw = std::max(64, int(nw * k + 0.5)), ih = std::max(64, int(nh * k + 0.5));
+    const double k = std::min({1.0, area.w / nw, (area.h - top) / nh});
+    const int iw = std::max(64, int(nw * k + 0.5)), ih = std::max(64, int(nh * k + 0.5)) + top;
     SDL_SetWindowSize(win_, iw, ih);
     SDL_SetWindowPosition(win_, std::max(area.x, std::min(x, area.x + area.w - iw)), std::max(area.y, std::min(y, area.y + area.h - ih)));
   }
@@ -823,6 +897,7 @@ private:
     const AVFrame *f = last_;
     if (!f || !f->width || !shm_.open(win_)) return false;
     const int w = shm_.width(), h = shm_.height();
+    if (kind_ == Screen) sized(w, h);
     const SDL_Rect at = fits(w, h);
     if (at.w < 2 || at.h < 2) return false;
     for (int y = 0; y < h; y++) {
@@ -844,9 +919,11 @@ private:
   }
   // Where the picture goes in a window of w x h.
   SDL_Rect fits(int w, int h) const {
+    const int top = kind_ == Screen ? std::min(overlay_.strip(), h - 2) : 0;
+    h -= top;
     const double by = std::min(double(w) / tw_, double(h) / th_);
     SDL_Rect at{0, 0, std::min(w, int(tw_ * by + 0.5)), std::min(h, int(th_ * by + 0.5))};
-    at.x = (w - at.w) / 2, at.y = (h - at.h) / 2;
+    at.x = (w - at.w) / 2, at.y = top + (h - at.h) / 2;
     return at;
   }
 
@@ -880,6 +957,7 @@ private:
     if (!renderer_) return;
     int w = 0, h = 0;
     SDL_GetRendererOutputSize(renderer_, &w, &h);
+    if (kind_ == Screen) sized(w, h);
     if (texture_ && straight_ && !fg_) {
       if (straight()) return;
       straight_ = false; // this window can't: through SDL, from the next picture on
@@ -945,6 +1023,8 @@ private:
   std::array<uint64_t, 10> where_{};
   bool hidden_ = false; // our own pointer, over the picture
   std::unique_ptr<Pens> pens_;
+  bool titleHeld_ = false; // the title bar is, since there
+  SDL_Point titleOn_{};
   bool penOurs_ = false; // it was pressed on the toolbar
   SDL_Window *win_ = nullptr;
   SDL_Renderer *renderer_ = nullptr;

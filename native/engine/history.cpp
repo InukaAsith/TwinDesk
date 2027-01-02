@@ -50,6 +50,9 @@ std::string keyOf(const Json &x) {
   const Json &t = x["text"];
   return "t" + js::str(x["at"]) + ":" + (js::truthy(t) ? js::str(t) : js::orNone(x["title"]));
 }
+// What a removed one leaves in the log while it's sealed: {at, gone: {id} | {text, dir}}.
+bool same(const Json &x, const Json &gone) { return js::truthy(gone["id"]) ? js::str(x["id"]) == js::str(gone["id"]) : !js::truthy(x["id"]) && x["text"].s() == gone["text"].s() && x["dir"].s() == gone["dir"].s(); }
+Json goneOf(const Json &x) { return js::truthy(x["id"]) ? Json{{"id", x["id"]}} : Json{{"text", x["text"]}, {"dir", x["dir"]}}; }
 Json merge(const Json &a, const Json &b, double max) { return merge(a.list(), b.list(), max, atOf, keyOf); }
 
 // What's kept of each.
@@ -246,13 +249,16 @@ Json HistKeep::unlock(int64_t now) {
     std::string priv = wrap_.decrypt(js::unbase64(k["priv"].s()));
     if (priv.size() != 48 || priv.compare(0, 16, kPrivHead) != 0) fail("the key is broken");
     priv.erase(0, 16);
-    std::vector<Json> all;
+    std::vector<Json> all, gone;
     for (size_t n = sealed.size(); n--;) { // the newest line's first, as each was merged before what was there
       try {
         Json rec;
         if (!Json::parse(sealed[n], rec) || rec.kind() != Json::Object || (rec.has("t") && old(rec["t"], now))) continue;
         Json l = open(rec, priv);
-        for (Json &x : l.items()) all.push_back(std::move(x));
+        for (Json &x : l.items()) {
+          if (x.has("gone")) gone.push_back(x["gone"]);
+          else if (std::none_of(gone.begin(), gone.end(), [&](const Json &g) { return same(x, g); })) all.push_back(std::move(x));
+        }
       } catch (const std::exception &) { // a broken line: skipped
       }
     }
@@ -292,6 +298,20 @@ void HistKeep::clear() {
   if (on_) unlocked_ = Json(Json::List{});
   else unlocked_.reset();
   drop(file_);
+}
+void HistKeep::remove(const Json &items) {
+  if (!on_ || items.list().empty()) return;
+  if (unlocked_) {
+    auto &l = unlocked_->items();
+    l.erase(std::remove_if(l.begin(), l.end(), [&](const Json &x) { return std::any_of(items.list().begin(), items.list().end(), [&](const Json &i) { return same(x, goneOf(i)); }); }), l.end());
+    return compact();
+  }
+  Json l = Json::List{}; // still sealed: the log says it, and the next opening leaves them out
+  for (const Json &x : items.list()) if (atOf(x) != 0) l.push(Json{{"at", x["at"]}, {"gone", goneOf(x)}});
+  try {
+    if (!l.list().empty()) write(file_, seal(l).text() + "\n", true);
+  } catch (const std::exception &) {
+  }
 }
 void HistKeep::forget() { unlocked_.reset(), drop(file_), drop(keyFile_); }
 
@@ -377,6 +397,15 @@ void HistoryKeeper::fresh(const Json &items) {
 void HistoryKeeper::cleared(What w) {
   parts_[w].gone++;
   if (js::truthy(cfg_["save"])) later([this, w] { parts_[w].keep.clear(); });
+}
+void HistoryKeeper::removed(const clip::Item &i) {
+  if (!js::truthy(cfg_["save"])) return;
+  if (Json x = pick(i); js::truthy(x)) later([this, l = Json(Json::List{std::move(x)})] { parts_[Clip].keep.remove(l); });
+}
+void HistoryKeeper::removed(const Json &notifs) {
+  Json l = Json::List{};
+  for (const Json &n : notifs.list()) if (Json x = pick(n); js::truthy(x)) l.push(std::move(x));
+  if (js::truthy(cfg_["save"]) && !l.list().empty()) later([this, l = std::move(l)] { parts_[Notifs].keep.remove(l); });
 }
 
 Json HistoryKeeper::now(What w) const {

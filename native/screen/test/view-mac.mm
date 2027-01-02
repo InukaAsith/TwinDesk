@@ -31,6 +31,7 @@ static void shot(int k, bool dark, bool live) {
   const auto &buttons = look["bar"]["buttons"];
   assert(buttons.at(live ? 0 : 1)["id"].is(live ? "extend" : "fg") && !buttons.at(live ? 2 : 0));
   if (live) assert(buttons.at(0)["on"].yes() && buttons.at(1)["id"].is("mirror") && !buttons.at(1)["off"].yes());
+  o.state(true, false, true); // the toolbar over the picture is full screen's
   o.size(800*k, 450*k, k);
   o.set(look);
   assert(o.draw(0).size() == (live ? 0u : 1u));
@@ -57,7 +58,7 @@ static void shot(int k, bool dark, bool live) {
     const auto &bar = o.draw(300).back();
     double x = bar.x + (24 + 4)*k; // outside shadow, inside padding
     for (const char *label : {"Extend", "Mirror"}) {
-      int width = font->text(label,12*k,1.5,false,0,true).w + 20*k;
+      int width = font->text(label,12*k,1.5,false,0,true).w + 40*k; // its icon too
       assert(o.button(0,true,x+width/2,24*k));
       assert(o.button(0,false,x+width/2,24*k));
       x += width + 4*k;
@@ -85,6 +86,8 @@ int main() {
     [NSRunLoop.mainRunLoop runUntilDate:[NSDate dateWithTimeIntervalSinceNow:.1]];
     assert(reports > 1 && last.now.w == 500 && last.now.h == 350 && last.now.x == 30);
     view->cell(0,0,1,2);
+    NSView *strip = window.titlebarAccessoryViewControllers.firstObject.view; // the toolbar
+    assert(strip);
     assert(window.frame.size.width == std::floor(area.size.width / 2));
     assert(window.frame.origin.x == area.origin.x + std::floor(area.size.width / 2));
     NSView *picture = window.contentView;
@@ -95,12 +98,12 @@ int main() {
       NSString *json = [NSString stringWithFormat:@"{\"bar\":{\"side\":\"top\",\"buttons\":[{\"id\":\"%@\",\"text\":\"Test\"}]}}",button];
       assert(Json::parse(json.UTF8String,look));
       view->over(look);
-      NSPoint p = [picture convertPoint:NSMakePoint(NSMidX(picture.bounds),24) toView:nil];
+      NSPoint p = [strip convertPoint:NSMakePoint(20,NSMidY(strip.bounds)) toView:nil];
       for (auto type : {NSEventTypeMouseMoved,NSEventTypeLeftMouseDown,NSEventTypeLeftMouseUp}) {
         NSEvent *e = [NSEvent mouseEventWithType:type location:p modifierFlags:0 timestamp:1 windowNumber:window.windowNumber context:nil eventNumber:1 clickCount:1 pressure:1];
-        if (type == NSEventTypeMouseMoved) [picture mouseMoved:e];
-        else if (type == NSEventTypeLeftMouseDown) [picture mouseDown:e];
-        else [picture mouseUp:e];
+        if (type == NSEventTypeMouseMoved) [strip mouseMoved:e];
+        else if (type == NSEventTypeLeftMouseDown) [strip mouseDown:e];
+        else [strip mouseUp:e];
       }
     };
     click(@"mirror");

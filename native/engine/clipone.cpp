@@ -472,6 +472,13 @@ void ClipOne::clearHistory() {
   recent_.clear();
   changed();
 }
+void ClipOne::removeHistory(size_t n, double at) {
+  if (busy_) return later_.push_back([this, n, at] { removeHistory(n, at); });
+  const auto was = recent_.take(n, at);
+  if (!was) return;
+  if (h_.removed) h_.removed(*was);
+  changed();
+}
 void ClipOne::recent(std::function<std::vector<clip::Item>(std::vector<clip::Item>)> change) {
   if (busy_) return later_.push_back([this, change] { recent(change); });
   recent_.put(change(recent_.all()));

@@ -71,6 +71,8 @@ contextBridge.exposeInMainWorld('macshare', {
   clearHistory: call('clearHistory'),
   clearNotifHistory: call('clearNotifHistory'),
   pinHistory: call('pinHistory'),
+  removeHistory: call('removeHistory'), // one of Recent: {index, at}
+  removeNotifs: call('removeNotifs'), // … of the notifications: their ids
   setTab: call('setTab'),
   setMulti: call('setMulti'),
   setModules: call('setModules'), // General › Modules

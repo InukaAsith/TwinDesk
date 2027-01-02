@@ -184,6 +184,13 @@ bool Recent::pin(size_t k, bool on) {
   items_[k].pinned = on;
   return true;
 }
+std::optional<Item> Recent::take(size_t k, double at) {
+  if (k >= items_.size() || double(items_[k].at) != at) // something came since the page was drawn
+    k = size_t(std::find_if(items_.begin(), items_.end(), [&](const Item &x) { return double(x.at) == at; }) - items_.begin());
+  if (k >= items_.size()) return {};
+  Item o = std::move(items_[k]);
+  return items_.erase(items_.begin() + ptrdiff_t(k)), o;
+}
 Json Recent::view(const Item &h) {
   Json o{{"dir", h.dir}, {"at", h.at}, {"size", h.size}, {"text", h.picture ? std::string() : js::cut(h.text, 300)}};
   if (h.picture) o.set("image", Json{{"w", h.w}, {"h", h.h}, {"thumb", h.thumb}, {"shot", h.shot}, {"copy", bool(h.png)}});

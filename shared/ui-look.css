@@ -404,6 +404,13 @@ html:not(.skin) .dr-row[data-level=bad] .dr-sign { background: oklch(0.75 0.13 2
 .nf-row.pinned .nf-acts { opacity: 1; }
 .nf-acts { display: flex; align-items: center; gap: 2px; align-self: center; opacity: 0; transition: opacity .15s; }
 .nf-row:hover .nf-acts, .nf-row:focus-within .nf-acts { opacity: 1; }
+/* Swept aside, or deleted: shared/ui-feed.js. */
+.nf-row { touch-action: pan-y; }
+.nf-list { overflow-x: clip; }
+.nf-note { user-select: none; }
+.nf-swiping { cursor: grabbing; will-change: transform; }
+.nf-leaving { pointer-events: none; overflow: hidden; }
+.nf-del:hover, .nf-del:focus-visible { color: var(--bad, #e5484d); }
 
 /* A feature's two directions in one card (UI.dirSection / UI.dirOne): main row, then a full-width Options row */
 .card.dir-one { padding: 0; }
