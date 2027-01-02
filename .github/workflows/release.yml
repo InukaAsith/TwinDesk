@@ -8,6 +8,7 @@ name: Release
 #   publish    the draft as it is, if its files are still those of the checksums; winget hears of it (a release published by a
 #              workflow starts no other by itself)
 #   draft      a published one goes back to a draft, with its files and notes; the one before is the latest again
+#   delete     a release that a newer one took the place of goes, with its files; its tag stays
 on:
   workflow_dispatch:
     inputs:
@@ -22,7 +23,7 @@ on:
       step:
         description: files first, checksums when every file is there, then publish
         type: choice
-        options: [files, title, notes, checksums, publish, draft]
+        options: [files, title, notes, checksums, publish, draft, delete]
         default: files
 
 permissions:
@@ -71,3 +72,8 @@ jobs:
           gh workflow run winget.yml --ref main -f tag="$TAG"
       - if: inputs.step == 'draft'
         run: gh release edit "$TAG" --draft
+      - if: inputs.step == 'delete'
+        run: |
+          latest=$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" -q .tag_name)
+          [ "$TAG" != "$latest" ] && [ "$(printf '%s\n' "$TAG" "$latest" | sort -V | tail -1)" = "$latest" ] || { echo "$TAG isn't older than the latest, $latest"; exit 1; }
+          gh release delete "$TAG" --yes
