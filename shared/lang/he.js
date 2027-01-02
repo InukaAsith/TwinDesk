@@ -3,6 +3,19 @@
   if (typeof module === 'object' && module.exports) module.exports = messages;
   else (root.TwinDeskLanguages = root.TwinDeskLanguages || {})["he"] = messages;
 })(typeof globalThis !== 'undefined' ? globalThis : this, {
+  "screen to screen": "ממסך למסך",
+  "lower latency than the leading alternative": "פחות השהיה מהחלופה המובילה",
+  "1080p at 60 fps, measured on a stable test network.": "1080p ב‑60 fps, נמדד ברשת בדיקה יציבה.",
+  "Fully native C++. New engine, new protocols. No Electron, no Node.js.": "C++ נייטיב לגמרי. מנוע חדש, פרוטוקולים חדשים. בלי Electron ובלי Node.js.",
+  "lower latency": "פחות השהיה",
+  "less memory": "פחות זיכרון",
+  "Compared with TwinDesk 3.4. Latency: pointer to the next screen, edge resistance off. Memory: in the tray, Linux (RSS).": "בהשוואה ל‑TwinDesk 3.4. השהיה: מעבר הסמן למסך הבא, ללא התנגדות בקצה. זיכרון: במגש, Linux (RSS).",
+  "Encrypted UDP transport with forward error correction and no frame queue.": "תעבורת UDP מוצפנת עם תיקון שגיאות וללא תור פריימים.",
+  "Meet TwinDesk 4": "הכירו את TwinDesk 4",
+  "Powered by": "מופעל על ידי",
+  "The fastest screen sharing and remote desktop.": "שיתוף המסך ושולחן העבודה המרוחק המהירים ביותר.",
+  "The fastest KVM": "ה‑KVM המהיר ביותר",
+  "Flick from this computer": "Flick מהמחשב הזה",
   "Allow this device to open apps": "לאפשר למכשיר הזה לפתוח אפליקציות",
   "Opens this computer’s apps there, each in a window of its own. Needs control.": "פותח שם את האפליקציות של המחשב הזה, כל אחת בחלון משלה. דורש שליטה.",
   "The service will restart briefly. Your settings and pairings will stay the same.": "השירות יופעל מחדש לזמן קצר. ההגדרות והשיוכים שלך יישמרו.",
@@ -4083,8 +4096,6 @@
   "Load plugin": "טעינת תוסף",
   "Select a .tdplugin file, or the twindesk-plugin.json file in a plugin’s folder": "קובץ ‎.tdplugin או הקובץ twindesk-plugin.json שבתיקיית תוסף",
   "All plugins are up to date. Built-in features are updated with TwinDesk.": "כל התוספים מעודכנים. התכונות שמגיעות עם TwinDesk מתעדכנות יחד איתו.",
-  "Flick and plugins": "Flick ותוספים",
-  "Send files with a flick, and add what you like.": "שלחו קבצים בהחלקה, והוסיפו מה שתרצו.",
   "Push a photo or file off the phone’s screen and it lands on this computer. Drag one over the screen edge here and it goes back.": "דחפו תמונה או קובץ אל מחוץ למסך הטלפון והם ינחתו במחשב הזה. גררו כאן קובץ מעבר לקצה המסך והוא יחזור.",
   "Music, files and devices at the top of the screen": "מוזיקה, קבצים ומכשירים בראש המסך",
   "Agents that use this computer and your phone": "סוכנים שמשתמשים במחשב הזה ובטלפון שלכם",

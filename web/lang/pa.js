@@ -1,5 +1,6 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE. TwinDesk Web in Punjabi (web/lang/pick.js loads it).
 window.TwinDeskWeb = { lang: 'pa', messages: {
+  "Powered by": "ਤਕਨੀਕ",
   "Another device uses {name}’s apps now.": "ਹੁਣ ਕੋਈ ਹੋਰ ਡਿਵਾਈਸ {name} ਦੀਆਂ ਐਪਾਂ ਵਰਤ ਰਹੀ ਹੈ।",
   "No tiles on this page yet.": "ਇਸ ਪੰਨੇ ਉੱਤੇ ਹਾਲੇ ਕੋਈ ਟਾਈਲ ਨਹੀਂ ਹੈ।",
   "Opacity": "ਧੁੰਦਲਾਪਨ",

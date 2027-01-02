@@ -1,5 +1,6 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE. TwinDesk Web in Brazilian Portuguese (web/lang/pick.js loads it).
 window.TwinDeskWeb = { lang: 'pt-BR', messages: {
+  "Powered by": "Com tecnologia",
   "Another device uses {name}’s apps now.": "Outro dispositivo está usando os apps de {name} agora.",
   "No tiles on this page yet.": "Ainda não há blocos nesta página.",
   "Opacity": "Opacidade",

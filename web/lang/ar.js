@@ -1,5 +1,6 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE. TwinDesk Web in Arabic (web/lang/pick.js loads it).
 window.TwinDeskWeb = { lang: 'ar', messages: {
+  "Powered by": "مدعوم من",
   "Another device uses {name}’s apps now.": "يستخدم جهاز آخر تطبيقات {name} الآن.",
   "No tiles on this page yet.": "لا توجد مربعات في هذه الصفحة بعد.",
   "Opacity": "التعتيم",

@@ -3,6 +3,19 @@
   if (typeof module === 'object' && module.exports) module.exports = messages;
   else (root.TwinDeskLanguages = root.TwinDeskLanguages || {})["tr"] = messages;
 })(typeof globalThis !== 'undefined' ? globalThis : this, {
+  "screen to screen": "ekrandan ekrana",
+  "lower latency than the leading alternative": "önde gelen alternatiften daha az gecikme",
+  "1080p at 60 fps, measured on a stable test network.": "60 fps’de 1080p, kararlı bir test ağında ölçüldü.",
+  "Fully native C++. New engine, new protocols. No Electron, no Node.js.": "Tamamen yerel C++. Yeni motor, yeni protokoller. Electron yok, Node.js yok.",
+  "lower latency": "daha az gecikme",
+  "less memory": "daha az bellek",
+  "Compared with TwinDesk 3.4. Latency: pointer to the next screen, edge resistance off. Memory: in the tray, Linux (RSS).": "TwinDesk 3.4 ile karşılaştırma. Gecikme: imlecin sonraki ekrana geçişi, kenar direnci kapalı. Bellek: tepside, Linux (RSS).",
+  "Encrypted UDP transport with forward error correction and no frame queue.": "İleri hata düzeltmeli, kare kuyruğu olmayan şifreli UDP aktarımı.",
+  "Meet TwinDesk 4": "TwinDesk 4 ile tanışın",
+  "Powered by": "Altyapı",
+  "The fastest screen sharing and remote desktop.": "En hızlı ekran paylaşımı ve uzak masaüstü.",
+  "The fastest KVM": "En hızlı KVM",
+  "Flick from this computer": "Bu bilgisayardan Flick",
   "Allow this device to open apps": "Bu cihazın uygulama açmasına izin ver",
   "Opens this computer’s apps there, each in a window of its own. Needs control.": "Bu bilgisayarın uygulamalarını orada, her birini kendi penceresinde açar. Kontrol gerektirir.",
   "The service will restart briefly. Your settings and pairings will stay the same.": "Hizmet kısa süreliğine yeniden başlatılacak. Ayarlarınız ve eşleştirmeleriniz korunacak.",
@@ -3176,8 +3189,6 @@
   "Load plugin": "Eklenti yükle",
   "Select a .tdplugin file, or the twindesk-plugin.json file in a plugin’s folder": "Bir .tdplugin dosyası veya eklenti klasöründeki twindesk-plugin.json",
   "All plugins are up to date. Built-in features are updated with TwinDesk.": "Tüm eklentiler güncel. TwinDesk ile gelen özellikler onunla birlikte güncellenir.",
-  "Flick and plugins": "Flick ve eklentiler",
-  "Send files with a flick, and add what you like.": "Dosyaları bir fiskeyle gönderin, istediğinizi ekleyin.",
   "Push a photo or file off the phone’s screen and it lands on this computer. Drag one over the screen edge here and it goes back.": "Bir fotoğrafı veya dosyayı telefonun ekranından dışarı itin, bu bilgisayara gelsin. Burada birini ekran kenarından öteye sürükleyin, geri gitsin.",
   "Music, files and devices at the top of the screen": "Ekranın üstünde müzik, dosyalar ve cihazlar",
   "Agents that use this computer and your phone": "Bu bilgisayarı ve telefonunuzu kullanan aracılar",

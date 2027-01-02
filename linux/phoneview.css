@@ -31,6 +31,13 @@ body.full #stage { top: 0; }
 #stage { position: absolute; top: 32px; left: 0; right: 0; bottom: 0; display: grid; place-items: center; }
 #screen { max-width: 100%; max-height: 100%; outline: none; cursor: default; touch-action: none; }
 #status { position: absolute; color: var(--muted); text-align: center; padding: 0 24px; }
+/* What carries the picture, under what it waits for (the page is told when it's TdStream). */
+#by { position: absolute; bottom: 24px; left: 0; right: 0; color: #fff; opacity: .6; text-align: center; pointer-events: none; }
+#by[hidden], #stage:has(#status[hidden]) #by { display: none; }
+@media (max-height: 300px) { #by { display: none; } }
+#by small{display:block;font-size:10.5px;line-height:1.2;margin-bottom:3px;opacity:.8}
+#by b{display:flex;align-items:center;justify-content:center;gap:7px;direction:ltr;font-size:23px;line-height:1.2;font-weight:700;letter-spacing:-.03em}
+#by svg{width:24px;height:24px}
 body.app #b-recents, body.app #b-notifs, body.app #b-rotate { display: none; }
 #b-torch, #b-flip, #b-zoomin, #b-zoomout { display: none; }
 body.camera #b-torch, body.camera #b-flip, body.camera #b-zoomin, body.camera #b-zoomout { display: grid; }

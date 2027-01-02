@@ -1,5 +1,6 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE. TwinDesk Web in Indonesian (web/lang/pick.js loads it).
 window.TwinDeskWeb = { lang: 'id', messages: {
+  "Powered by": "Didukung oleh",
   "Another device uses {name}’s apps now.": "Perangkat lain sedang memakai aplikasi {name}.",
   "No tiles on this page yet.": "Belum ada ubin di halaman ini.",
   "Opacity": "Opasitas",

@@ -713,6 +713,7 @@ std::shared_ptr<PhoneShow> AppAndroid::show(int id, const PhoneViews::Want &w, P
   const auto to = [its = std::weak_ptr<Window::Stream>(x == windows_.end() ? nullptr : x->second->stream)](const char *what, Json m) {
     if (const auto s = its.lock()) (*s)(what, std::move(m));
   };
+  const auto by = [to] { to("phoneview:status", Json{{"tds", true}}); }; // its picture comes over TdStream
   const auto picture = [to](Scrcpy::Frame &&f) { to("phoneview:video", Json{{"config", f.config}, {"key", f.key}, {"pts", double(f.pts)}, {"data", bytes(f.data)}}); };
   if (w.kind == "native") {
     ShowTo t;
@@ -726,7 +727,8 @@ std::shared_ptr<PhoneShow> AppAndroid::show(int id, const PhoneViews::Want &w, P
     n.send = p_.tell;
     // On the cable the phone is at 127.0.0.1, which carries no UDP.
     if (const auto p = p_.peer(); p && !h_.tdscreen.empty() && !p->address.empty() && p->address.rfind("127.", 0) && p->address != "::1")
-      n.take = [&loop = p_.loop, program = h_.tdscreen, ip = p->address](int port, const std::string &key, std::function<void(std::string_view)> bytes, std::function<void()> gone) {
+      n.take = [by, &on = *shared_->shows, &loop = p_.loop, program = h_.tdscreen, ip = p->address](int port, const std::string &key, std::function<void(std::string_view)> bytes, std::function<void()> gone) {
+        on.post(by);
         return std::make_shared<PhoneTake>(loop, program, ip, port, key, std::move(bytes), std::move(gone));
       };
     return std::make_shared<NativeShow>(p_.loop, natives_, w, std::move(h), std::move(t), std::move(n));
@@ -751,10 +753,11 @@ std::shared_ptr<PhoneShow> AppAndroid::show(int id, const PhoneViews::Want &w, P
   }
   const auto peer = p_.peer();
   const std::string host = peer && peer->address.rfind("127.", 0) && peer->address != "::1" ? peer->address : "";
-  const auto make = [to, picture, &loop = p_.loop, log = p_.log, w = std::weak_ptr<bool>(alive_), host, program = h_.tdscreen, on = shared_->shows.get(), hears = w.options["audioSource"].is("mic") ? "" : p_.tdsound](std::function<bool()> opus) {
+  const auto make = [to, by, picture, &loop = p_.loop, log = p_.log, w = std::weak_ptr<bool>(alive_), host, program = h_.tdscreen, on = shared_->shows.get(), hears = w.options["audioSource"].is("mic") ? "" : p_.tdsound](std::function<bool()> opus) {
     ShowTo t;
     t.host = host;
-    if (!program.empty()) t.take = [program, on](const std::string &ip, int port, const std::string &key, std::function<void(std::string_view)> bytes, std::function<void()> gone) {
+    if (!program.empty()) t.take = [program, on, by](const std::string &ip, int port, const std::string &key, std::function<void(std::string_view)> bytes, std::function<void()> gone) {
+      by();
       return std::make_shared<PhoneTake>(on->loop(), program, ip, port, key, std::move(bytes), std::move(gone));
     };
     if (!hears.empty()) t.sound = [hears, on, to](const std::string &ip, int port, int ms, const std::string &key) {

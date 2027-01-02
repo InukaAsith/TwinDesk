@@ -3,6 +3,19 @@
   if (typeof module === 'object' && module.exports) module.exports = messages;
   else (root.TwinDeskLanguages = root.TwinDeskLanguages || {})["fa"] = messages;
 })(typeof globalThis !== 'undefined' ? globalThis : this, {
+  "screen to screen": "از صفحه به صفحه",
+  "lower latency than the leading alternative": "تأخیر کمتر از جایگزین پیشرو",
+  "1080p at 60 fps, measured on a stable test network.": "1080p با 60 فریم در ثانیه، اندازه‌گیری‌شده در شبکهٔ آزمایشی پایدار.",
+  "Fully native C++. New engine, new protocols. No Electron, no Node.js.": "C++ کاملاً بومی. موتور جدید، پروتکل‌های جدید. بدون Electron و بدون Node.js.",
+  "lower latency": "تأخیر کمتر",
+  "less memory": "حافظهٔ کمتر",
+  "Compared with TwinDesk 3.4. Latency: pointer to the next screen, edge resistance off. Memory: in the tray, Linux (RSS).": "در مقایسه با TwinDesk 3.4. تأخیر: رسیدن نشانگر به صفحهٔ بعدی، بدون مقاومت لبه. حافظه: در سینی سیستم، Linux (RSS).",
+  "Encrypted UDP transport with forward error correction and no frame queue.": "انتقال UDP رمزگذاری‌شده با تصحیح خطا و بدون صف فریم.",
+  "Meet TwinDesk 4": "با TwinDesk 4 آشنا شوید",
+  "Powered by": "با قدرت",
+  "The fastest screen sharing and remote desktop.": "سریع‌ترین اشتراک صفحه و دسکتاپ راه دور.",
+  "The fastest KVM": "سریع‌ترین KVM",
+  "Flick from this computer": "Flick از این رایانه",
   "Allow this device to open apps": "اجازه به این دستگاه برای باز کردن برنامه‌ها",
   "Opens this computer’s apps there, each in a window of its own. Needs control.": "برنامه‌های این رایانه را آنجا باز می‌کند، هرکدام در پنجره‌ای جداگانه. به کنترل نیاز دارد.",
   "KDE window sharing": "اشتراک‌گذاری پنجره KDE",
@@ -3168,8 +3181,6 @@
   "Load plugin": "بارگذاری افزونه",
   "Select a .tdplugin file, or the twindesk-plugin.json file in a plugin’s folder": "یک فایل .tdplugin یا فایل twindesk-plugin.json در پوشه افزونه را انتخاب کنید",
   "All plugins are up to date. Built-in features are updated with TwinDesk.": "همه افزونه‌ها به‌روز هستند. قابلیت‌های داخلی همراه با TwinDesk به‌روزرسانی می‌شوند.",
-  "Flick and plugins": "Flick و افزونه‌ها",
-  "Send files with a flick, and add what you like.": "فایل‌ها را با یک حرکت بفرستید و هر چه دوست دارید اضافه کنید.",
   "Push a photo or file off the phone’s screen and it lands on this computer. Drag one over the screen edge here and it goes back.": "یک عکس یا فایل را از صفحهٔ تلفن بیرون بکشید تا روی این رایانه بیاید. اینجا یکی را از لبهٔ صفحه رد کنید تا برگردد.",
   "Music, files and devices at the top of the screen": "موسیقی، فایل‌ها و دستگاه‌ها بالای صفحه",
   "Agents that use this computer and your phone": "عامل‌هایی که از این رایانه و تلفن شما استفاده می‌کنند",

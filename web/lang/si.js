@@ -1,5 +1,6 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE. TwinDesk Web in Sinhala (web/lang/pick.js loads it).
 window.TwinDeskWeb = { lang: 'si', messages: {
+  "Powered by": "බලගන්වන්නේ",
   "Another device uses {name}’s apps now.": "දැන් වෙනත් උපාංගයක් {name} හි apps භාවිත කරයි.",
   "No tiles on this page yet.": "මෙම පිටුවේ තවම tiles නැත.",
   "Opacity": "පාරාන්ධතාව",
