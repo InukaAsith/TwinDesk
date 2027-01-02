@@ -410,6 +410,12 @@ void FileDrop::queued(const BatchPtr &b) {
 void FileDrop::sortQueue() {
   std::map<std::string, std::pair<double, size_t>> rank; // its place in the outbox's order, then which was here first
   for (const auto &j : queue_) if (!rank.count(j->batch)) rank[j->batch] = {j->batch.empty() ? 0 : outbox_.rank(j->batch), rank.size()};
+  // In order already: left alone. Files of two drags with a paste between them stay as they came.
+  const auto before = [&](const JobPtr &a, const JobPtr &b) {
+    const double x = rank[a->batch].first, y = rank[b->batch].first;
+    return x != y ? x < y : a->batch == b->batch && a->index < b->index;
+  };
+  if (std::adjacent_find(queue_.begin(), queue_.end(), [&](const JobPtr &a, const JobPtr &b) { return before(b, a); }) == queue_.end()) return;
   std::stable_sort(queue_.begin(), queue_.end(), [&](const JobPtr &a, const JobPtr &b) {
     const auto x = rank[a->batch], y = rank[b->batch];
     return x != y ? x < y : a->index < b->index;
